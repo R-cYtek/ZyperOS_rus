@@ -58,6 +58,12 @@ Add, the extras when nothing can go on that card).
    offered, unless an image file you choose is for it. Before a release
    carries the R36S or the TrimUI Smart Pro, each is offered only for an
    image file that is for it (boot partition `R36SBOOT` or `SMARTBOOT`).
+   The TrimUI Brick Pro (TG4040 only, said under its name) has no image of
+   its own: the Brick's carries it, and it is offered for a Brick image file
+   that has its device tree (`a/brickpro.dtb`). Its card is the Brick's
+   image with `zy_handheld=brickpro` in `brick-boot.txt` on the boot
+   partition (`src-tauri/src/carried.rs`); a Brick image from before it is
+   refused.
    None is chosen at first, unless a card in the computer already
    has ZyperOS: it names its device. An image file dropped on the window on
    this step chooses its device. Each handheld is a card, side by side
@@ -67,7 +73,9 @@ Add, the extras when nothing can go on that card).
    keys go from card to card, and Enter or Space chooses. The chosen card's
    picture becomes its 3D model, with ZyperOS's home on its screen, turning
    slowly: a drag turns it, the pointer over it stops it, and nothing moves
-   when the computer asks for reduced motion.
+   when the computer asks for reduced motion. Its poster shows until its
+   model is ready, and stays when the computer's web view can't draw 3D
+   (WebKitGTK on some Linux systems has no WebGL). No other step shows it.
 2. **Card:** put the card in. It shows up by itself, with what is on it.
    The only card is chosen by itself; with several, click one. A card with
    its lock switch down is shown, but can't be chosen. Past this step, a
@@ -165,30 +173,33 @@ Add, the extras when nothing can go on that card).
    tick, and its button is in warning's color, off until the box is
    ticked. The button starts the write.
 
-**The handheld in the side.** On every step after Handheld, and while the
-card is written, the handheld chosen stays at the right, small, with its
-name, so it is always clear which handheld the card is for. It turns slowly
-there too, at 30 frames a second, as smooth at its size for a quarter of the
-work; the pointer over it, a drag, reduced motion or a hidden window stop
-it. Its picture shows until its model is ready, and stays in its place when
-the computer's web view can't draw 3D (WebKitGTK on some Linux systems has
-no WebGL) or a model can't be read: the window never waits for it.
-
-**The Brick's graphics and Wi-Fi files.** The Brick needs closed files for
-its graphics and its Wi-Fi and Bluetooth: Imagination's PowerVR driver and
-GPU firmware, and XRadio's firmware, which come with its chip and which
-ZyperOS does not pass on. For a Brick card, Install and Update first get
-them from where they are published, Creality's Sonic Pad SDK on GitHub (at
-commit 7f37a7f), and for the Wi-Fi firmware itself TrimUI's own, which
-Knulli carries on GitHub (at commit 7dabcbb), check each against the sums
-plastron's build checks, and put them only on that card, in `closed/` on its
-boot partition, each by its name on the card (its sum's first 16 digits
-and its own name), as plastron's `board/brick/closed-files.txt` lists them.
-System Update never writes over one: when a new system needs other bytes,
-it fetches them from the same place, under their own name, before it
-switches (docs/updates.md, "Closed files"). They are fetched before anything is written:
-when one can't be had, the installer says which and why, and writes nothing.
-A copy is kept on the computer, so the next Brick card needs no download.
+**The Brick's graphics and Wi-Fi files.** The Brick (and the Smart Pro,
+which runs its system) needs closed files for its graphics and its Wi-Fi
+and Bluetooth: Imagination's PowerVR driver and GPU firmware, and XRadio's
+firmware, which come with its chip and which ZyperOS does not pass on. The
+image says which: its system's own lists, `/usr/share/zyperos/closed/*.list`,
+which the handheld checks the card against at every start. So for such a
+card, Install and Update first read those lists out of the image itself
+(the system partition is a squashfs; `squashfs.rs` reads just the lists,
+which takes the image's decompression once, a few seconds), then get each
+file they name from where they say it is published, check it against
+their size and SHA-256, and put it only on that card, in `closed/` on its
+boot partition, under the name the list gives it. An image whose lists
+name other files than this installer's release did gets its own, so an
+installer never writes a card its image can't start; an image from before
+the lists (1.0.5 and older) carries its own copies and gets none. Images
+from 1.0.6 to 1.1.0 list only each file's size and name: for those the
+installer knows the sum and URL they were built against (Creality's Sonic
+Pad SDK on GitHub, at commit 7f37a7f). From 1.1.1 on, each line has its
+sum and URL too (the Wi-Fi firmware itself is TrimUI's own, which Knulli
+carries on GitHub, at commit 7dabcbb). System Update never writes over a
+file: when a new system needs other bytes, it fetches them from the same
+place, under their own name, before it switches (docs/updates.md, "Closed
+files"). They are fetched before anything is written: when one can't be
+had, the installer says which and why, and writes nothing. A copy is kept
+on the computer, so the next card needs no download. On Linux, where the
+write runs as root through `pkexec`, the helper reads the lists from the
+image again itself and checks each file against them.
 
 Everything written is read back and compared. When it's done, the card is
 ejected, ready to go in the handheld, and **Done** goes to the Card step for
@@ -206,6 +217,23 @@ card now, and **Back** goes to the review with every choice as it was.
   the one confirmed, at the size confirmed. A card swapped in the same reader
   meanwhile is refused.
 - A card with its lock switch down is shown, but can't be chosen.
+- A handheld's Flash Drive is never written an image. It is only the
+  ZYPEROS part of the card in the handheld, shared as a disk of its own with
+  no partition table and no system around it, so a card image written there
+  would land inside ZYPEROS and the card would no longer start. The
+  installer knows it by what the drive says it is (its vendor, ZyperOS, the
+  same from every ZyperOS that has Flash Drive), not by what is on it. An
+  update, an erase or Add asked of it is refused before anything is opened.
+- A Flash Drive whose handheld says what it is (its `.zyperos-handheld`,
+  from a ZyperOS with Update over Flash Drive) can be chosen for one thing:
+  **Update over Flash Drive**. The installer puts the release the handheld
+  takes on its Update Channel in one folder on its card, each file checked
+  against the release's SHA256SUMS, and ejects it; the handheld installs it
+  from MENU > System Update, after checking the list's signature and every
+  file itself ([docs/updates.md](../docs/updates.md#over-flash-drive)).
+  Nothing else on the card is written, and no password is asked. A Flash
+  Drive with no note (an older ZyperOS), or whose handheld takes no update,
+  is shown with why, and says to put the card in a card reader.
 
 ### Its own updates
 
@@ -302,6 +330,7 @@ it is published; its device is offered even when the release has no image
 for it. The page also opens in a plain browser, on made-up cards and a
 made-up write, to look at the design: serve `ui/` and open it (add
 `?r36s` for an image file that is the R36S's, which shows its board choice,
+`?image=brickpro` for a Brick image file that carries the TrimUI Brick Pro,
 `?release` for a release to download, the Pixel 2's only, `&brick` for the
 Brick's too, `?nocard` for no card, and
 `?update=available` for a newer installer to update to; `downloading`,
@@ -313,7 +342,7 @@ card whose games partition isn't mounted and a locked card; `?image=bad`
 makes the image file one it refuses, `?image=smartpro` the TrimUI Smart
 Pro's, with no `SHA256SUMS` beside it; `?fail=get` stops the write with a
 failed download, `?fail=write` partway through the write; `?no3d` is a web
-view with no WebGL, which shows each handheld's picture in place of its
+view with no WebGL, which shows each handheld's poster in place of its
 model).
 
 ### The installer's own updates

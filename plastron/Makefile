@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-qemu third-party
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-qemu third-party third-party-r36s third-party-g350
 
 all: image
 
@@ -146,6 +146,22 @@ r36s: builder volume cores
 		-v $(VOLUME):/work $(IMAGE) env FLAVOR=r36s sh /src/scripts/build.sh $(R36S_TARGET)
 	$(if $(R36S_TARGET),,$(MAKE) copy-out OUTPUT=output-r36s CARD=r36s-sdcard.img)
 
+# ZyperOS on the BatleXP G350 (ZyperOS's docs/devices/g350.md): the Pixel 2's
+# RK3326 system with the G350's kernel, device trees, panel overlays, card and
+# launcher (FLAVOR=g350, configs/g350_defconfig), into out/g350-sdcard.img.
+G350_CPUS ?= 0-3
+g350: builder volume cores
+	docker run --rm -t --cpuset-cpus=$(G350_CPUS) $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) \
+		-v $(VOLUME):/work $(IMAGE) env FLAVOR=g350 sh /src/scripts/build.sh $(G350_TARGET)
+	$(if $(G350_TARGET),,$(MAKE) copy-out OUTPUT=output-g350 CARD=g350-sdcard.img)
+
+# The BatleXP G350's kernel and device trees alone, into out/g350-kernel.
+g350-kernel: builder volume
+	docker run --rm -t --cpus=$(or $(JOBS),4) -e JOBS=$(or $(JOBS),4) $(STAMP) -v $(CURDIR):/src:ro \
+		-v $(VOLUME):/work $(IMAGE) sh /src/scripts/build-g350-kernel.sh
+	rm -rf out/g350-kernel && mkdir -p out/g350-kernel
+	docker run --rm -v $(VOLUME):/work:ro $(IMAGE) tar -C /work/g350-kernel/images -cf - . | tar -C out/g350-kernel -xf -
+
 # The R36S's kernel and device tree (docs/devices/r36s.md), a start: the
 # Pixel 2's kernel and config with board/r36s's fragment, ROCKNIX's R36S
 # device tree, built by scripts/build-r36s-kernel.sh into the volume's
@@ -156,6 +172,18 @@ r36s-kernel: builder volume
 		-v $(VOLUME):/work $(IMAGE) sh /src/scripts/build-r36s-kernel.sh
 	rm -rf out/r36s-kernel && mkdir -p out/r36s-kernel
 	docker run --rm -v $(VOLUME):/work:ro $(IMAGE) tar -C /work/r36s-kernel/images -cf - . | tar -C out/r36s-kernel -xf -
+
+# board/px2/linux.config, which the Pixel 2's and the R36S's kernels are
+# built from, made again from linux.config.rocknix and linux-px2.config by
+# scripts/kernel-config.sh: after a change to either, or to a kernel patch's
+# Kconfig. kernel-config-check makes it in the container alone and fails,
+# with the difference, unless it is the committed one. Both unpack the
+# kernel into the container's memory (a tmpfs), not into the volume.
+KERNEL_CONFIG_RUN := docker run --rm --tmpfs /tmp:exec,size=4g -v $(VOLUME):/work:ro
+kernel-config: builder volume
+	$(KERNEL_CONFIG_RUN) -v $(CURDIR):/src $(IMAGE) sh /src/scripts/kernel-config.sh
+kernel-config-check: builder volume
+	$(KERNEL_CONFIG_RUN) -v $(CURDIR):/src:ro $(IMAGE) sh /src/scripts/kernel-config.sh --check
 
 # The TrimUI Brick's kernel and the modules it loads: Allwinner's Linux 4.9
 # with board/brick/linux/patches, built by scripts/build-brick-kernel.sh in
@@ -312,6 +340,11 @@ third-party-r36s:
 	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
 		/work/release-output-r36s/legal-info/manifest.csv r36s > buildroot/board/r36s/third-party-packages.md
 
+# The BatleXP G350's, from its release build (make release-g350), on its own
+third-party-g350:
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
+		/work/release-output-g350/legal-info/manifest.csv g350 > buildroot/board/g350/third-party-packages.md
+
 release-pixel2: cores
 	@mkdir -p out
 	$(DOCKER_RUN) sh /src/scripts/release.sh $(VERSION) pixel2 > out/release-pixel2.log 2>&1 || \
@@ -323,6 +356,12 @@ release-r36s: cores
 	@mkdir -p out
 	$(DOCKER_RUN) sh /src/scripts/release.sh $(VERSION) r36s > out/release-r36s.log 2>&1 || \
 		{ tail -30 out/release-r36s.log; exit 1; }
+
+# The BatleXP G350's, on the Pixel 2's RK3326 system (board/g350)
+release-g350: cores
+	@mkdir -p out
+	$(DOCKER_RUN) sh /src/scripts/release.sh $(VERSION) g350 > out/release-g350.log 2>&1 || \
+		{ tail -30 out/release-g350.log; exit 1; }
 
 # The Brick's closed files there first, as release has them (its kernel from
 # make brick-kernel: board/brick/post-image.sh stops without it)
@@ -442,13 +481,18 @@ charge-limit-check:
 # The Pixel 2's battery level at a start (board/px2/start-soc-check.c): the
 # voltage at rest and where a start's level comes from, taken out of its
 # kernel patch as they stand (rk817_rest_uv and rk817_start_from, with
-# RK817_START_CHARGING_UA and rk817_start_level out of the wear3-charger-start
-# patch), the full charge a start measures out of the wear patch
+# RK817_START_CHARGING_UA out of the wear3-charger-start patch and the level
+# a start begins from, rk817_kept_soc, rk817_start_keeps_full and
+# rk817_start_soc, out of the wear4-kept-level patch), the full charge a
+# start measures out of the wear patch
 # (rk817_learn_fcc), the empty end out of the wear2-empty patch
 # (rk817_empty_due and its RK817_EMPTY_ limits) with ZyperOS's own
-# BATT_EMPTY_PCT beside them, and the OCV table, the internal resistance and
-# the charge's end current out of its device tree. No Docker, no kernel, no
-# device. Into out/.
+# BATT_EMPTY_PCT beside them, a full charge from another charger out of the
+# wear5-external-charger patch (rk817_external_full_due and its
+# RK817_EXT_FULL_ limits), and the OCV table, the internal resistance and
+# the charge's end current out of its device tree, with the R36S's and the
+# clones' battery values out of theirs. No Docker, no kernel, no device.
+# Into out/.
 START_SOC_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-start-soc.patch
 START_SOC_DTS := buildroot/board/px2/dts/rk3326s-gkd-pixel2.dts
 START_SOC_OUT := out/start-soc-check
@@ -458,10 +502,20 @@ WEAR_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear.patch
 # before it: Buildroot applies a folder's patches in LC_ALL=C order of their
 # names, so it must sort after it
 EMPTY_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear2-empty.patch
-# and a charger's start (RK817_START_CHARGING_UA as it is now, and
-# rk817_start_level), which needs all three before it
+# and a charger's start (RK817_START_CHARGING_UA as it is now), which needs
+# all three before it
 CHARGER_START_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear3-charger-start.patch
-SOC_PATCH_ORDER := $(notdir $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH))
+# and the level a start begins from (the level kept over a power-off, and
+# after a full charge), which needs all four before it
+KEPT_LEVEL_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear4-kept-level.patch
+# and a full charge from another charger (the R36S's DC port), which needs
+# all five before it
+EXTERNAL_PATCH := buildroot/board/px2/patches/linux/9-px2-rk817-wear5-external-charger.patch
+# with the R36S's battery (its design maximum, resistance and the voltage its
+# own OCV table calls 100%) and the clones' design maximum, out of their trees
+R36S_BATTERY_DTSI := buildroot/board/r36s/dts/rk3326-gameconsole-r3xs.dtsi
+R36S_CLONE_DTS := buildroot/board/r36s/dts/rk3326-gameconsole-eeclone.dts
+SOC_PATCH_ORDER := $(notdir $(START_SOC_PATCH) $(WEAR_PATCH) $(EMPTY_PATCH) $(CHARGER_START_PATCH) $(KEPT_LEVEL_PATCH) $(EXTERNAL_PATCH))
 start-soc-check:
 	@[ "$$(printf '%s\n' $(SOC_PATCH_ORDER) | LC_ALL=C sort | tr '\n' ' ')" = "$(SOC_PATCH_ORDER) " ] || \
 		{ echo "start-soc-check: the battery's patches must sort in this order, each after what it" \
@@ -475,13 +529,22 @@ start-soc-check:
 		  sed -n '/^+static int rk817_learn_fcc(/,/^+}/s/^+//p' $(WEAR_PATCH) && \
 		  sed -n 's/^+\(#define RK817_EMPTY_[A-Z_]*[[:space:]]\)/\1/p' $(EMPTY_PATCH) && \
 		  sed -n '/^+static bool rk817_empty_due(/,/^+}/s/^+//p' $(EMPTY_PATCH) && \
-		  sed -n '/^+static int rk817_start_level(/,/^+}/s/^+//p' $(CHARGER_START_PATCH) && \
+		  for f in 'int rk817_kept_soc' 'bool rk817_start_keeps_full' 'int rk817_start_soc'; do \
+			sed -n "/^+static $$f(/,/^+}/s/^+//p" $(KEPT_LEVEL_PATCH); \
+		  done && \
+		  sed -n 's/^+\(#define RK817_EXT_FULL_[A-Z_]*[[:space:]]\)/\1/p' $(EXTERNAL_PATCH) && \
+		  sed -n '/^+static bool rk817_external_full_due(/,/^+}/s/^+//p' $(EXTERNAL_PATCH) && \
 		  sed -n 's/^#define BATT_EMPTY_PCT[[:space:]]/#define ZYPEROS_BATT_EMPTY_PCT /p' \
 			$(ZYPEROS_SRC)/src/status.h; \
 		} > $(START_SOC_OUT)/rule.c && \
 		{ sed -n 's/.*factory-internal-resistance-micro-ohms = <\([0-9]*\)>;.*/#define PX2_R_UOHM \1/p' $(START_SOC_DTS) && \
 		  sed -n 's/.*voltage-min-design-microvolt = <\([0-9]*\)>;.*/#define PX2_VMIN_UV \1/p' $(START_SOC_DTS) && \
 		  sed -n 's/.*charge-term-current-microamp = <\([0-9]*\)>;.*/#define PX2_TERM_UA \1/p' $(START_SOC_DTS) && \
+		  sed -n 's/.*voltage-max-design-microvolt = <\([0-9]*\)>;.*/#define PX2_VMAX_UV \1/p' $(START_SOC_DTS) && \
+		  sed -n 's/.*voltage-max-design-microvolt = <\([0-9]*\)>;.*/#define R36S_VMAX_UV \1/p' $(R36S_BATTERY_DTSI) && \
+		  sed -n 's/.*factory-internal-resistance-micro-ohms = <\([0-9]*\)>;.*/#define R36S_R_UOHM \1/p' $(R36S_BATTERY_DTSI) && \
+		  sed -n 's/.*ocv-capacity-table-0 *= *<\([0-9]*\) 100>.*/#define R36S_OCV_FULL_UV \1/p' $(R36S_BATTERY_DTSI) && \
+		  sed -n 's/.*voltage-max-design-microvolt = <\([0-9]*\)>;.*/#define CLONE_VMAX_UV \1/p' $(R36S_CLONE_DTS) && \
 		  echo 'static const int PX2_OCV[][2] = {' && \
 		  sed -n '/ocv-capacity-table-0/,/;/p' $(START_SOC_DTS) | grep -o '<[0-9]* [0-9]*>' | \
 			sed 's/<\([0-9]*\) \([0-9]*\)>/	{ \1, \2 },/' && \

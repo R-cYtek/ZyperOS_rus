@@ -294,8 +294,11 @@ pub enum Progress {
     Checking { done: u64, total: u64 },
     /// A local image read once, against the SHA256SUMS beside it
     Verifying { done: u64, total: u64 },
-    /// The Brick's closed files coming from their publisher, by count,
-    /// before anything is written (closed.rs)
+    /// The image read for its system's lists of the closed files it needs,
+    /// in bytes, in two passes (closed.rs, squashfs.rs)
+    Reading { done: u64, total: u64 },
+    /// ...and those files coming from where they are published, in bytes,
+    /// before anything is written
     Fetching { done: u64, total: u64 },
     /// The player's PICO-8 going on the card (pico8.rs), by count of its two
     /// files: into Bios/PICO-8, or into the image's boot partition

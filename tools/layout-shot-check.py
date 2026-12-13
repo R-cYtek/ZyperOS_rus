@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(os.environ.get('LAYOUT_SHOTS_OUT', ROOT / 'build-native/layout-shots'))
 BIN = ROOT / 'build-native/zyperos'
 STATUS = '10:08 24h wifi=3 bt batt=82'
-LONG = '10:08 24h wifi=3 bt phones=on batt=100 chg xfer=on eta=595 icon=time'
+LONG = '10:08 24h wifi=3 bt phones=on batt=100 chg xfer=on eta=595 icon=both'
 GAME = 'Chrono Trigger (USA).sfc'
 GBA = 'Metroid Fusion (USA).gba'
 UNDER = (40, 612, 780, 650)   # ink of cap 628
@@ -122,8 +122,8 @@ for theme in ('light', 'dark'):
          f'{theme}: the play time rows {min(pr)}..{max(pr)}, the system {min(fr)}..{max(fr)}')
 
 LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it')
-CLOCK = (0, 16, 200, 56)     # top left: the clock only
-RIGHT = (200, 16, 1024, 56)  # top right: marks and battery text
+CLOCK = (0, 44, 200, 84)     # top left: the clock only
+RIGHT = (200, 44, 1024, 84)  # top right: marks and battery text
 for lang in LANGS:
     for kind, extra in (('diatom', ['dual']), ('port', ['port'])):
         for theme in (('light', 'dark') if lang == 'en' else ('light',)):

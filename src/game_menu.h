@@ -96,7 +96,7 @@ const char *gm_pak_other(const char *value);           /* the one it steps to */
 const char *gm_pak_name(const char *value);            /* "Rumble Pak" ... */
 void gm_pak_key(const char *tag, const char *file, char *out, size_t n);
 
-#define GI_MAX 13         /* seven facts at most, Favorite, Add to Collection, Buttons and three actions */
+#define GI_MAX 14         /* eight facts at most, Favorite, Add to Collection, Buttons and three actions */
 
 /* The genre line, from the scrape. Sized from the card rather than guessed:
  * measured 2026-09-17 over 1,704 rows, the whole comma-separated value has a
@@ -173,6 +173,12 @@ typedef struct {
 	/* The game has a key of its own on the card (rms_game): its buttons
 	 * differ from the system's, so the Buttons row shows them */
 	bool  own_buttons;
+	/* The card it is on, on a handheld with two card slots once a second
+	 * card's games were in the library since the start (DESIGN.md 11.69,
+	 * "A second card"): the card's mark and "System Card" or "Second Card",
+	 * "(out)" after it while that card is out (MENU_GLYPH_MARK); "" for no
+	 * Card row, as on every other handheld */
+	char  card[96];
 } game_info;
 
 /* `net` is whether there is a network, asked by the caller and passed in: the
@@ -241,9 +247,13 @@ typedef enum {
 	GM_MAX_ROWS
 } gm_row;
 
-/* The Player 2 row's value for its state: off (a start that failed too),
- * waiting for a friend, or one connected */
-const char *gm_player2_value(p2_state st);
+/* The Player 2 row's value: who plays player 2 (`c`, p2.h's p2_choice) and,
+ * for a friend's, the state of the phone's Player 2 (`st`) on its link (`l`):
+ * Off (a start that failed too), Same Buttons, Phone · Waiting, Phone ·
+ * Connected, or Cable · ... while the USB cable is the way *(my pick in the Player 2 Row
+ * lab, 2026-12-10: who and the state)*. The words are kept until the next
+ * call. */
+const char *gm_player2_value(p2_choice c, p2_state st, p2_link l);
 
 /* The Link Cable row's value for its state (src/link.h): Waiting while this
  * handheld hosts, Linked, Lost after the other one went; Off otherwise */
@@ -321,8 +331,9 @@ typedef struct {
 	bool        undo;
 	/* A Nintendo 64 game's Pak, as gm_pak_name says it; NULL for no row */
 	const char *pak;
-	/* Player 2 is offered on this game's core (p2_offered), and its row's
-	 * value (gm_player2_value) */
+	/* Player 2 is offered on this game: Same Buttons on its system
+	 * (p2_same_offered), or a friend's phone on its core (p2_offered); and
+	 * its row's value (gm_player2_value) */
 	bool        player2;
 	const char *player2_value;
 	/* The Link Cable is offered on this game's core (link_offered), its

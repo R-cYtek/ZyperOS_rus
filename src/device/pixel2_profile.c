@@ -7,6 +7,7 @@
  * that both together can show the battery on its four side lights. */
 #include "profile.h"
 #include "pixel2_input.h"
+#include "pixel2_gpio.h"
 #include "pixel2_levels.h"   /* PX2_BATT_EMPTY_MV */
 #include "../sidelights.h"   /* LIGHTS_ALL */
 
@@ -42,7 +43,7 @@ const device_profile device_profile_pixel2 = {
 	.name = "GKD Pixel 2",
 	.short_name = "Pixel 2",
 	/* ROCKNIX's RK3326 patches, its Pixel 2 device tree */
-	.kernel = { "ROCKNIX", "Pixel 2" },
+	.kernel = "ROCKNIX",
 	.userdata = "pixel2",
 	.boot_label = "PX2BOOT",
 	.screen = {
@@ -73,6 +74,7 @@ const device_profile device_profile_pixel2 = {
 	.link_wifi = true,
 	.link_cable = true,
 	.usb_shared_port = true,
+	.card_slots = 1,          /* one card slot */
 	.screen_colors = true,
 	/* Its four side lights show every part (DESIGN.md 11.27) */
 	.side_lights = LIGHTS_ALL,
@@ -80,4 +82,8 @@ const device_profile device_profile_pixel2 = {
 	.thermal_zones = pixel2_zones,
 	/* 3.45 V: 50 mV over its battery's 3.40 V design minimum (pixel2_levels.h) */
 	.batt_empty_mv = PX2_BATT_EMPTY_MV,
+	.gpio = PIXEL2_GPIO,
+	.n_gpio = (int)(sizeof PIXEL2_GPIO / sizeof PIXEL2_GPIO[0]),
+	/* The port's 5 V: its rk817's OTG_SWITCH, the controller's vbus-supply (rk3326s-gkd-pixel2.dts) */
+	.usb_5v = "otg_switch",
 };

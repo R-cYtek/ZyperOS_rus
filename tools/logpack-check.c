@@ -5,8 +5,8 @@
  *
  * The masking on lines a log really carries - a network, a headset, an
  * account, a Bluetooth address both ways BlueZ writes one - and then a whole
- * pack built from a folder of logs, unpacked with the same tar and read back;
- * and the ports' own logs: the newest only, each its end only, masked, and
+ * pack built from a folder of logs and System Update's log, unpacked with the
+ * same tar and read back; and the ports' own logs: the newest only, each its end only, masked, and
  * never through a link out of the Ports folder.
  *
  * No SDL, no device.
@@ -87,10 +87,11 @@ static void lines(void)
 
 static void pack(void)
 {
-	char dir[] = "/tmp/logpack-check.XXXXXX", p[600], out[600], cmd[1400], line[512], ports[600];
+	char dir[] = "/tmp/logpack-check.XXXXXX", p[600], out[600], cmd[1400], line[512], ports[600], upd[600];
 	char err[128];
 	FILE *f;
-	bool found_net = false, found_mac = false, found_about = false, found_sys = false;
+	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_upd = false,
+	     found_upd1 = false;
 	int files = 0;
 
 	printf("a whole pack, unpacked again\n");
@@ -127,12 +128,26 @@ static void pack(void)
 	logpack_system_logs[0] = sys;
 	logpack_system_logs[1] = NULL;
 
+	/* System Update's log, in its state folder beside the logs: the one
+	 * now and the one before it rotated; the rest of the folder stays out */
+	snprintf(upd, sizeof upd, "%s/update", dir);
+	mkdir(upd, 0755);
+	snprintf(p, sizeof p, "%s/log", upd);
+	if ((f = fopen(p, "w"))) {
+		fputs("2026-12-09T10:00:00Z no-rollback: ZyperOS 0.2.0 needs system 0.2.0 or newer, and slot a holds 0.1.0\n", f);
+		fclose(f);
+	}
+	snprintf(p, sizeof p, "%s/log.1", upd);
+	if ((f = fopen(p, "w"))) { fputs("2026-12-01T09:00:00Z apply: went back from 0.2.0 to 0.1.0\n", f); fclose(f); }
+	snprintf(p, sizeof p, "%s/status", upd);
+	if ((f = fopen(p, "w"))) { fputs("state uptodate\n", f); fclose(f); }
+
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
 	/* No Ports folder on the card (a handheld that runs no ports, or a card
 	 * that has none yet): the pack is what it was before ports' logs */
 	snprintf(ports, sizeof ports, "%s/Ports", dir);
-	CHECK(logpack_build(p, ports, "ZyperOS 1.0.3\nss: ericr\n",
+	CHECK(logpack_build(p, upd, ports, "ZyperOS 1.0.3\nss: ericr\n",
 	                    "Nov 21 22:10:01 zyperos daemon.err bluetoothd[812]: a2dp-source profile connect failed for C0:86:B3:A7:48:7F\n"
 	                    "Nov 21 22:10:02 zyperos daemon.info udhcpc: lease of 192.168.1.5 obtained from ReinFi\n",
 	                    SECRETS, NSECRETS,
@@ -150,12 +165,15 @@ static void pack(void)
 			if (strstr(line, "XX:XX:XX:XX:XX:7F")) found_mac = true;
 			if (strstr(line, "ss: e...r")) found_about = true;
 			if (strstr(line, "left stick 1050")) found_sys = true;
+			if (strstr(line, "no-rollback: ZyperOS 0.2.0 needs system 0.2.0")) found_upd = true;
+			if (strstr(line, "apply: went back from 0.2.0 to 0.1.0")) found_upd1 = true;
 		}
 		pclose(f);
 	}
-	CHECK(files == 9, "three logs (wifi.log among them), the kernel's log, the system log, the card checks, a crash report, sppad.log and about.txt, "
-	      "not the other files: %d", files);
+	CHECK(files == 11, "three logs (wifi.log among them), the kernel's log, the system log, the card checks, a crash report, sppad.log, "
+	      "System Update's two logs and about.txt, not the other files: %d", files);
 	CHECK(found_sys, "the system's log from outside the folder went in");
+	CHECK(found_upd && found_upd1, "System Update's log and the one before it went in: %d %d", found_upd, found_upd1);
 	CHECK(found_net && found_mac && found_about,
 	      "each masked, in the logs and in about.txt: %d %d %d",
 	      found_net, found_mac, found_about);
@@ -239,7 +257,7 @@ static void tail(void)
 	logpack_system_logs[0] = NULL;
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, NULL, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
+	CHECK(logpack_build(p, NULL, NULL, "", NULL, SECRETS, NSECRETS, "t", out, err, sizeof err), "built: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && wc -c < t/wifi.log && cat t/wifi.log", dir);
 	if ((f = popen(cmd, "r"))) {
 		if (fgets(line, sizeof line, f)) size = atol(line);
@@ -366,7 +384,7 @@ static void ports(void)
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(q, sizeof q, "%s/Ports", dir);
 	snprintf(out, sizeof out, "%s/pack.tar.gz", dir);
-	CHECK(logpack_build(p, q, "", NULL, SECRETS, NSECRETS, "pk", out, err, sizeof err),
+	CHECK(logpack_build(p, NULL, q, "", NULL, SECRETS, NSECRETS, "pk", out, err, sizeof err),
 	      "built with the ports' logs alone: %s", err);
 	snprintf(cmd, sizeof cmd, "cd '%s' && tar -xzf pack.tar.gz && ls pk/ports | wc -l", dir);
 	if ((f = popen(cmd, "r"))) {

@@ -10,6 +10,7 @@
  * lights.c), so the setting's line is held to the gauge's own reading.
  */
 #include "../src/sidelights.h"
+#include "../src/design.h"
 #include "../plastron/buildroot/package/gauge/src/lights.h"
 
 #include <errno.h>
@@ -154,6 +155,104 @@ static void gauge_reads(void)
 		      c.level == side_lights_has(on, LP_LEVEL) && c.done == side_lights_has(on, LP_DONE) &&
 		      c.cheer == side_lights_has(on, LP_CHEER) && !c.battery && !side_lights_has(on, LP_BATTERY),
 		      "\"%s\": the gauge and the launcher agree, Battery Level off", OLD[i]);
+	}
+}
+
+/* RGB lights at rest (side_rest): kept above the parts' bits, written as
+ * words only away from their defaults, read back as themselves and as the
+ * gauge reads them, in the line's room with every word said */
+static void rest(void)
+{
+	static const char *const zones[] = { "center", "left", "right", NULL };
+	struct lights_cfg c;
+	char l[SIDE_LIGHTS_LINE_MAX], line[48];
+	side_rest r, back;
+	side_lights on;
+	side_lights_preview pv;
+	int e, col, g;
+	unsigned u;
+
+	side_lights_env(0xbef23c, zones);
+	r = side_rest_of(LIGHTS_DEFAULT);
+	CHECK(r.effect == SL_REST_OFF && r.color == SIDE_COLOR_ACCENT && r.glow == SL_GLOW_MEDIUM && !r.unlit,
+	      "a setting with no rest bits: Off, Theme Accent, Medium, every zone on");
+	CHECK(side_lights_parts(side_rest_put(LIGHTS_DEFAULT, (side_rest){ SL_REST_BREATHE, 4, SL_GLOW_HIGH, 5 })) ==
+	      LIGHTS_DEFAULT, "the rest settings change no part");
+	side_lights_line(side_rest_put(LIGHTS_DEFAULT, SIDE_REST_DEFAULT), l, sizeof l);
+	CHECK(!strcmp(l, "auto level done cheer -battery"), "at their defaults, the line it always was: \"%s\"", l);
+
+	/* Every look, round the line and back, and as the gauge reads it */
+	for (e = 0; e < SL_REST_EFFECTS; e++)
+		for (col = 0; col <= DS_ACCENTS; col++)
+			for (g = 0; g < SL_GLOW_LEVELS; g++)
+				for (u = 0; u < 8; u++) {
+					r = (side_rest){ (side_rest_effect)e, col, (side_glow)g, u };
+					on = side_rest_put(ON(LP_BAR) | ON(LP_CHEER), r);
+					side_lights_line(on, l, sizeof l);
+					back = side_rest_of(side_lights_parse(l));
+					CHECK(side_lights_parse(l) == on && back.effect == r.effect && back.color == r.color &&
+					      back.glow == r.glow && back.unlit == r.unlit, "\"%s\" reads back as itself", l);
+					memset(&c, 0x55, sizeof c);
+					lights_parse(&c, l);
+					CHECK(c.rest == (e == SL_REST_STEADY ? REST_STEADY : e == SL_REST_BREATHE ? REST_BREATHE : REST_OFF) &&
+					      (e == SL_REST_OFF || c.rgb == side_rest_rgb(col)) &&
+					      c.glow == (g == SL_GLOW_LOW ? GLOW_LOW : g == SL_GLOW_HIGH ? GLOW_HIGH : GLOW_MEDIUM) &&
+					      c.bar && !c.low && !c.level && !c.done && c.cheer && !c.battery,
+					      "the gauge reads \"%s\" as the launcher meant it", l);
+					CHECK(!strstr(l, "unlit=") == !u, "unlit= only with a zone off: \"%s\"", l);
+				}
+	/* The longest line there is: every part's word, every rest word, every
+	 * zone off, the longest accent's id */
+	r = (side_rest){ SL_REST_BREATHE, 5, SL_GLOW_HIGH, 7 };
+	side_lights_line(side_rest_put(0, r), l, sizeof l);
+	CHECK(strlen(l) < 120 && side_rest_of(side_lights_parse(l)).unlit == 7,
+	      "the longest line, %zu bytes, in the room (%d): \"%s\"", strlen(l), SIDE_LIGHTS_LINE_MAX, l);
+	memset(&c, 0x55, sizeof c);
+	lights_parse(&c, l);
+	CHECK(!strcmp(c.unlit, "center,left,right") && c.rest == REST_BREATHE && c.glow == GLOW_HIGH,
+	      "and the gauge reads its zones by their words: %s", c.unlit);
+
+	/* Theme Accent's colour is the theme's, said by the launcher; a named
+	 * one is its accent's */
+	side_lights_env(0x74b0ff, zones);
+	side_lights_line(side_rest_put(LIGHTS_DEFAULT, (side_rest){ SL_REST_STEADY, SIDE_COLOR_ACCENT, SL_GLOW_MEDIUM, 0 }),
+	                 l, sizeof l);
+	CHECK(strstr(l, " rest=steady rgb=74B0FF") && !strstr(l, "color="), "Theme Accent: the theme's colour: \"%s\"", l);
+	CHECK(side_rest_rgb(1) == 0xbef23c && side_rest_rgb(DS_ACCENTS) == 0xd3d5cf && !strcmp(side_rest_color_id(4), "blue"),
+	      "the accents' colours and ids, as Theme has them");
+	side_lights_line(side_rest_put(LIGHTS_DEFAULT, (side_rest){ SL_REST_OFF, 6, SL_GLOW_MEDIUM, 0 }), l, sizeof l);
+	CHECK(strstr(l, " color=pink") && !strstr(l, "rgb=") && !strstr(l, "rest="),
+	      "a colour chosen with Effect Off: kept, and nothing for the gauge to show: \"%s\"", l);
+	/* Words from another release, and a zone this handheld has not */
+	r = side_rest_of(side_lights_parse("auto rest=sparkle color=gold glow=max unlit=top,left"));
+	CHECK(r.effect == SL_REST_OFF && r.color == SIDE_COLOR_ACCENT && r.glow == SL_GLOW_MEDIUM && r.unlit == 2,
+	      "words it does not know: the defaults; a zone it has not: left alone");
+	side_lights_env(0xbef23c, NULL);
+	CHECK(!side_rest_of(side_lights_parse("auto unlit=left")).unlit, "no zones: none off");
+	CHECK(side_lights_parse("auto rest=steady") == side_rest_put(LIGHTS_ALL & ~ON(LP_BATTERY),
+	                                                             (side_rest){ SL_REST_STEADY, 0, SL_GLOW_MEDIUM, 0 }) &&
+	      side_lights_parts(side_lights_parse("off rest=steady")) == 0,
+	      "the rest words are no part, and leave the parts to the others");
+
+	/* The look's preview, said again each second and at once when it changes */
+	memset(&pv, 0, sizeof pv);
+	r = (side_rest){ SL_REST_BREATHE, 4, SL_GLOW_LOW, 0 };
+	CHECK(side_lights_preview_rest(&pv, r, 1000, line, sizeof line) && !strcmp(line, "preview rest 74B0FF breathe low"),
+	      "the look as a preview line: %s", line);
+	CHECK(!side_lights_preview_rest(&pv, r, 1500, line, sizeof line), "the same look within a second: nothing");
+	CHECK(side_lights_preview_rest(&pv, r, 2000, line, sizeof line), "again after a second");
+	r.glow = SL_GLOW_HIGH;
+	CHECK(side_lights_preview_rest(&pv, r, 2100, line, sizeof line) && !strcmp(line, "preview rest 74B0FF breathe high"),
+	      "another look at once: %s", line);
+	CHECK(side_lights_preview_step(&pv, LP_BAR, 2200, line, sizeof line) && !strcmp(line, "preview bar"),
+	      "a part's row after it at once: %s", line);
+	{
+		struct lights_state st;
+
+		lights_init(&st);
+		lights_line(&st, &c, "preview rest 74B0FF breathe high", 0);
+		CHECK(st.pv_part == PV_REST && st.pv_rgb == 0x74b0ff && st.pv_rest == REST_BREATHE && st.pv_glow == GLOW_HIGH,
+		      "the gauge reads the launcher's preview line");
 	}
 }
 
@@ -350,7 +449,7 @@ static void moves(void)
 	      !strcmp(l, "move 400000 0"), "across the wrap: \"%s\"", l);
 }
 
-/* MENU > Side Lights: the row under the cursor on the lights, said again
+/* MENU > LED Lights: the row under the cursor on the lights, said again
  * every SIDE_LIGHTS_PREVIEW_MS, another row at once, "preview off" as the
  * page closes */
 static void previews(void)
@@ -393,6 +492,7 @@ int main(void)
 	batches();
 	moves();
 	previews();
+	rest();
 	printf("sidelights-check: %d checks, %d failed\n", checks, fails);
 	return fails != 0;
 }

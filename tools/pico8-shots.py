@@ -16,6 +16,7 @@ Bios/PICO-8 two files of made-up bytes standing in for the player's own
 import sys
 import shutil
 import sqlite3
+from contextlib import closing
 import subprocess
 from pathlib import Path
 from PIL import Image
@@ -118,7 +119,7 @@ print('pico8-shots:', ', '.join(s.name for s in shots), '->', sheet_of(shots, 's
 # starts, src/portmenu.h) and over a GBA game, each tab, in both themes, at
 # Sharp Pixels with CRT 70% and Blur, so every Display row a game would show
 # is there; the cursor on a row each tab has
-with sqlite3.connect(base / 'userdata/zyperos.db') as db:
+with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db, db:
     for tag in ('PICO8', 'GBA'):
         for key, value in (('display', 'integer'), ('shader', 'crt'), ('shader_strength', '70'),
                            ('border', 'blur')):

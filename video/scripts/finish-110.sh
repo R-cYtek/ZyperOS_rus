@@ -17,13 +17,14 @@
 #
 #   npx remotion render Release110 out/v110/zyperos-1.1-raw.mp4 --crf=6 --concurrency=4
 #   npx remotion render Reddit110 out/reddit110/zyperos-1.1-reddit-raw.mp4 --crf=6 --concurrency=4
-#   sh video/scripts/finish-110.sh [DIR]
-#   DIR defaults to ~/Documents/ZyperOS/video
+#   sh video/scripts/finish-110.sh DIR
+#   DIR is required: the first argument, or VIDEO_OUT in the environment
 set -eu
 VIDEO=$(cd "$(dirname "$0")/.." && pwd)
 RAW="$VIDEO/out/v110/zyperos-1.1-raw.mp4"
 RAW_REDDIT="$VIDEO/out/reddit110/zyperos-1.1-reddit-raw.mp4"
-DIR=${1:-$HOME/Documents/ZyperOS/video}
+DIR=${1:-${VIDEO_OUT:-}}
+[ -n "$DIR" ] || { echo "no output folder: give it as the first argument, or as VIDEO_OUT (a folder outside the repository)" >&2; exit 1; }
 MASTER="$DIR/zyperos-1.1-master.mp4"
 DISCORD="$DIR/zyperos-1.1-discord.mp4"
 REDDIT="$DIR/zyperos-1.1-reddit.mp4"

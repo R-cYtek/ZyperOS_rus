@@ -12,10 +12,12 @@
  *   MENU on its own      with --menu (OpenBOR, a port), the in-game menu (menu_show)
  *
  * And over any port, "Getting hot" when the chip passes the kernel's trip, as
- * over a game (heat_check), and POWER and a battery run flat (end_port); over
- * your PICO-8 the low-battery disc and On-Screen Stats too (over_tick), all
- * of it in one frame on the cursor window (scene_put), and the player's
- * hotkeys, SELECT and a button (hot_do), and Auto Off (idle_tick).
+ * over a game (heat_check), "Battery almost empty" before the battery runs
+ * out, as a port keeps no save state (batt_save_note), and POWER and a
+ * battery run flat (end_port); over your PICO-8 the low-battery disc and
+ * On-Screen Stats too (over_tick), all of it in one frame on the cursor
+ * window (scene_put), and the player's hotkeys, SELECT and a button
+ * (hot_do), and Auto Off (idle_tick).
  *
  * WHAT A KEY MEANS is tools/pkkeys.c's, which tools/pkkeys-check.c holds:
  * the events of every device are handled in the order of their times, so
@@ -102,12 +104,14 @@
  * table, src/device/<id>_input.h: MENU, the volume keys, the Brick's own
  * brightness keys F1 and F2), with its thermal zones and its battery's
  * empty voltage; how its codec, its backlight and its battery are driven is
- * tools/pkdev_<backend>.c's (tools/pkdev.h). The bar, the screenshot and the
- * overlays are the DRM display's, the Pixel 2's (and QEMU's): on the Brick,
- * whose display is a framebuffer (fb0) with no master to borrow, each of them
- * finds no display and says so in the log, and the keys, POWER, the battery
- * run flat, the heat and Auto Off go on without them. The in-game menu is
- * the Brick's too: there every program that draws has a PowerVR display
+ * tools/pkdev_<backend>.c's (tools/pkdev.h). The cursor window is the DRM
+ * display's, the Pixel 2's (and QEMU's). The Brick's display (and the Brick
+ * Pro's and the Smart Pro's) is a framebuffer, fb0, on a display engine with
+ * no master to borrow; the bar, the notices, the disc and the line go there
+ * on a layer of the engine's own above fb0's (pkdev_layer, tools/pklayer.h,
+ * "the overlay on a layer of its own" below), the same pictures in one frame,
+ * and the screenshot reads the page fb0's pan shows. The in-game menu is the
+ * Brick's too: there every program that draws has a PowerVR display
  * context of its own on fb0's pages, the menu's launcher as well, so the menu
  * needs nothing let go of, only the port's frame kept and put back
  * (menu_show_fb, tools/pkfb.h). */
@@ -161,9 +165,11 @@ struct dma_buf_sync { __u64 flags; };
 #include "p8fx.h"
 #include "hotkeys.h"
 #include "menukeys.h"
+#include "canvasfit.h"
 #include "device/profile.h"
 #include "pkdev.h"
 #include "pkfb.h"
+#include "pklayer.h"
 #include "thermal.h"
 #include "pkhot.h"
 #include "pkkbd.h"
@@ -176,6 +182,7 @@ struct dma_buf_sync { __u64 flags; };
 #include "pkssh.h"
 #include "pkvpad.h"
 #include "powerhold.h"
+#include "fnswitch.h"   /* the FN switch's job: Mute cuts a port's sound */
 #include "portmenu.h"
 #include "ctl.h"
 #include "zychord.h"
@@ -222,13 +229,26 @@ _Static_assert(PK_KEY_VOLUMEUP == KEY_VOLUMEUP && PK_KEY_VOLUMEDOWN == KEY_VOLUM
  * empty voltage. How its hardware is driven is tools/pkdev_<backend>.c's. */
 extern const device_profile ZYPEROS_PROFILE;
 #define DEV ZYPEROS_PROFILE
+
+/* tools/pkdev.h's: the FN switch cuts the sound (its job Mute), read from
+ * the database as the port starts */
+bool pkdev_switch_mutes;
 /* Its MENU, by its table (main): BTN_TRIGGER_HAPPY1 on the Pixel 2,
  * BTN_MODE on the Brick; and its battery's empty voltage, in mV (its
  * profile's batt_empty_mv). tools/portkeys-flow-check.c has its own. */
 static int menu_code = PK_BTN_MENU, batt_empty_mv;
 
 #define CARD       "/dev/dri/card0"
-#define PANEL_S    0.625f            /* the panel's pixels per launcher unit */
+
+/* The launcher's units on the panel (src/canvasfit.h): the canvas the
+ * panel's shape makes, as the launcher has it there, and the panel's pixels
+ * to a unit of it - 0.625 on the 640x480 panels, 0.9375 on a 720x720 one -
+ * from the mode the port's display is in (find_crtc, panel_fit), the panel
+ * as it is seen, landscape. All 0 until a display has been found: the bar's
+ * size, the notices' pixels and the line's are made at the scale then. */
+static float          pk_s;
+static canvasfit_size pk_canvas;
+static int            pk_lw, pk_lh;
 
 static int mixer = -1, jack = -1;
 static pk_levels L = { -1, -1 };     /* positions; -1 not known yet */
@@ -348,7 +368,7 @@ static struct {
 	int drawn_theme;
 } B;
 
-static int bw, bh;               /* the bar as the player sees it: 373 x 58 */
+static int bw, bh;               /* the bar as the player sees it: 373 x 58 on 640x480 (panel_fit) */
 
 /* The low-battery disc and On-Screen Stats' line over your PICO-8, and what
  * is on the window: see "the disc and the stats line", below */
@@ -373,7 +393,7 @@ static struct {
 	pk_fps fps;
 	unsigned long long cpu_busy, cpu_all;
 } O = { .vfd = -1 };
-static uint32_t hud_px[640 * 160];
+static uint32_t hud_px[1024 * 160];
 
 /* The cursor window refused a frame of everything (scene_put): the bar alone
  * on an overlay plane from then on, and no notice, disc or line */
@@ -392,6 +412,13 @@ static struct {
 	unsigned hud;                /* O.gen drawn, 0 for none */
 } S;
 
+/* The overlay on a layer of its own, where the display has one (pkdev_layer,
+ * tools/pklayer.h): its panel, and whether it opened as portkeys started
+ * (layer_start). Shown and taken down by the same frames as the cursor
+ * window (scene_put, release), closed as portkeys ends (overlay_end). */
+static pklayer_panel LP;
+static bool lay_ok;
+
 
 /* The very ioctl the fallback needs, asked to set plane 0, which there is
  * none of: the master is refused for that (ENOENT), anyone else for not
@@ -408,6 +435,15 @@ static void release(bool port_gone)
 {
 	int i;
 
+	/* On a layer of its own (pkdev_layer): the layer off, its buffers kept
+	 * for the next show, and nothing let go of, as nothing was borrowed.
+	 * A bar cut short goes away as below. */
+	if (pkdev_layer) {
+		if (S.on) pkdev_layer->hide();
+		memset(&S, 0, sizeof S);
+		if (B.live) pk_boost_gone(db, &BO);
+		B.live = false;
+	}
 	if (G.fd < 0) return;
 	for (i = 0; i < 2; i++) {
 		if (G.map[i]) munmap(G.map[i], G.size);
@@ -476,6 +512,25 @@ static bool held(void)
 	return true;
 }
 
+/* The launcher's units on the panel, seen landscape lw x lh (pk_s), and
+ * everything made at them, made again when the panel is not the one they
+ * were made for */
+static void notices_fit(void);
+
+static void panel_fit(int lw, int lh)
+{
+	if (lw == pk_lw && lh == pk_lh) return;
+	pk_lw = lw;
+	pk_lh = lh;
+	pk_canvas = canvasfit_for(lw, lh);
+	pk_s = canvasfit_scale(pk_canvas, lw, lh);
+	osdbar_size(pk_s, &bw, &bh);
+	notices_fit();
+	O.hw = O.hh = 0;             /* the line painted again at it (hud_update) */
+	fprintf(stderr, "portkeys: the %dx%d panel, the launcher's %dx%d units at %.4f\n", lw, lh,
+	        pk_canvas.w, pk_canvas.h, pk_s);
+}
+
 /* The CRTC lighting the panel, its place in the card's list and its mode. */
 static bool find_crtc(int fd)
 {
@@ -497,6 +552,8 @@ static bool find_crtc(int fd)
 			G.crtc_index = (int)i;
 			G.pw = c.mode.hdisplay;
 			G.ph = c.mode.vdisplay;
+			/* Turned where it is portrait, as the bar always was */
+			panel_fit(G.ph > G.pw ? G.ph : G.pw, G.ph > G.pw ? G.pw : G.ph);
 			return true;
 		}
 	}
@@ -743,13 +800,13 @@ static bool put(const osdbar_look *look, float alpha, float rise)
 	/* In the theme bar_show resolved at the last press, the one the shelf
 	 * would be in at that minute, so over a port the bar is the shelf's.
 	 * The buffers are osdbar_size's, the boost's room included (buffers). */
-	osdbar_render_look(flat, bw, bh, bw, PANEL_S, B.theme, look, alpha, true);
+	osdbar_render_look(flat, bw, bh, bw, pk_s, B.theme, look, alpha, true);
 	for (y = 0; y < bh; y++)
 		for (x = 0; x < bw; x++)
 			dst[(size_t)(bw - 1 - x) * (G.pitch / 4) + y] = flat[(size_t)y * bw + x];
 
-	lx = (int)(OSDBAR_X * PANEL_S + 0.5f);
-	ly = (int)((OSDBAR_Y - rise) * PANEL_S + 0.5f);
+	lx = (int)(OSDBAR_X_ON(pk_canvas.w) * pk_s + 0.5f);
+	ly = (int)((OSDBAR_Y - rise) * pk_s + 0.5f);
 	px = ly;
 	py = G.ph - lx - bw;
 	if (G.cursor) {
@@ -802,12 +859,21 @@ static struct {
 	long at, until;
 } PEND;
 
+/* When the hold the bar shows was done (bar_hold_done), 0 for not yet:
+ * MENU's check comes in from then */
+static long bar_done_at;
+
 static void bar_show(int kind, int level, int max)
 {
 	long now = now_ms();
 	float a, rise;
 
-	if (!held() && !borrow()) {
+	/* Another bar, or a hold under way: not done */
+	if (kind != B.kind || level < max) bar_done_at = 0;
+
+	/* On a layer of its own, the one opened as portkeys started; else the
+	 * port's display, borrowed now if it is not yet */
+	if (pkdev_layer ? !lay_ok : (!held() && !borrow())) {
 		if (last_find < 0) {
 			const long w = pk_looks_wait(&LOOKS, now);
 
@@ -861,13 +927,21 @@ static void bar_fade(void)
 	if (B.live && now - B.changed < OSDBAR_HOLD_MS) B.changed = now - OSDBAR_HOLD_MS;
 }
 
+/* The same, only while the bar is `kind`'s: not a level's bar that came
+ * over SELECT's hold meanwhile (sel_bar) */
+static void bar_fade_kind(int kind)
+{
+	if (B.kind == kind) bar_fade();
+}
+
 /* ---- "Getting hot" over a port ----------------------------------------------
  *
  * DESIGN.md 11.23's notice with the thermometer, which Diatom shows over a
  * game when the chip passes the kernel's second trip. The launcher renders it
- * as it hands over to the port (src/portmenu.h), in both themes, and here it
- * is read once at the start, scaled to the panel as Diatom scales it (the
- * launcher's 1024 units to 640) and kept. When src/heat.h's rules say so -
+ * as it hands over to the port (src/portmenu.h), in both themes, in its
+ * units, and here it is read once at the start and kept, and scaled to the
+ * panel as Diatom scales it (src/canvasfit.h: 0.625 on 640x480) once the
+ * panel is known (panel_fit). When src/heat.h's rules say so -
  * two readings at 85 C or more, 5 s apart, then quiet until the chip has
  * cooled under 80 C and five minutes have passed - it goes up for
  * DS_MS_HOLD_HEAT where Diatom puts it, at the bottom, centered, on the
@@ -880,7 +954,9 @@ static bool batt_level(int *pct, bool *charging);   /* the same */
 
 static heat_state H;
 static struct {
-	uint32_t *px[DS_THEMES];     /* premultiplied ARGB, landscape, panel pixels */
+	uint32_t *u[DS_THEMES];      /* premultiplied ARGB, landscape, the launcher's units */
+	int uw[DS_THEMES], uh[DS_THEMES];
+	uint32_t *px[DS_THEMES];     /* the same in the panel's pixels (notices_fit) */
 	int w[DS_THEMES], h[DS_THEMES];
 	bool live;                   /* up */
 	long until;
@@ -890,6 +966,28 @@ static struct {
 	const uint32_t *own;
 	int own_w, own_h;
 } N;
+
+/* ---- "Battery almost empty" over a port -----------------------------------
+ *
+ * DESIGN.md 11.78. A port keeps no save state: what the player has not saved
+ * in the game itself is lost when the battery runs out and the port ends
+ * (end_port, below). So at the first battery reading at the critical level,
+ * status.h's STATUS_BATT_CRITICAL off the charger (batt_save_note, with the
+ * empty battery's reading), the notice the launcher rendered as it handed
+ * over (src/portmenu.h's PORT_BATT_LIGHT and PORT_BATT_DARK): the battery
+ * mark and "Save your game now.", where the heat notice goes, held
+ * DS_MS_HOLD_SAVE_NOW, over any port and your PICO-8. Once until the charger
+ * has been in. Due until it is up: a program still starting has no display
+ * to show it on, so it goes up once the display has settled, where a heat
+ * notice with nowhere to go is let go (bar_tick_now). It takes no key: a
+ * press in play would take it down before it was read. */
+static struct {
+	uint32_t *u[DS_THEMES];      /* premultiplied ARGB, landscape, the launcher's units */
+	int uw[DS_THEMES], uh[DS_THEMES];
+	uint32_t *px[DS_THEMES];     /* the same in the panel's pixels (notices_fit) */
+	int w[DS_THEMES], h[DS_THEMES];
+	bool due;                    /* said by a reading, not up yet */
+} BN;
 
 /* The keys' judge, defined with the devices below */
 static pkkeys K;
@@ -910,79 +1008,100 @@ static bool chip_temp(int *mc)
 	return true;
 }
 
-/* A notice from the launcher's file: scaled by PANEL_S with a bilinear
- * sample of the premultiplied pixels, which keeps the text's edges as
- * Diatom's GPU does; malloc'd, NULL when there is none. With `slot`, the
- * empty square a "SLOT" trailer names (notice.h's NOTICE_SLOT: x, y, side,
- * corner), scaled the same way, or all 0 for none. */
+/* A notice from the launcher's file, in its units, premultiplied; malloc'd,
+ * NULL when there is none. With `slot`, the empty square a "SLOT" trailer
+ * names (notice.h's NOTICE_SLOT: x, y, side, corner), or all 0 for none. */
 static uint32_t *dtov_read(const char *path, int *pw, int *ph, int slot[4])
 {
 	FILE *f = fopen(path, "rb");
 	uint8_t hdr[8], tr[12];
-	uint32_t *src = NULL, *dst = NULL;
-	int sw, sh, w, h, x, y;
+	uint32_t *src = NULL;
+	int sw, sh, x;
 
 	if (slot) memset(slot, 0, 4 * sizeof *slot);
 	if (!f) return NULL;
 	if (fread(hdr, 1, 8, f) != 8 || memcmp(hdr, "DTOV", 4)) goto done;
 	sw = hdr[4] | hdr[5] << 8;
 	sh = hdr[6] | hdr[7] << 8;
-	w = (int)(sw * PANEL_S + 0.5f);
-	h = (int)(sh * PANEL_S + 0.5f);
-	if (sw <= 0 || sh <= 0 || w < 2 || h < 2 || sw > 1024 || sh > 768) goto done;
-	if (!(src = malloc((size_t)sw * sh * 4)) || fread(src, 4, (size_t)sw * sh, f) != (size_t)sw * sh) goto done;
+	if (sw <= 0 || sh <= 0 || sw > CANVAS_W_MAX || sh > CANVAS_H_MAX) goto done;
+	if (!(src = malloc((size_t)sw * sh * 4)) || fread(src, 4, (size_t)sw * sh, f) != (size_t)sw * sh) {
+		free(src);
+		src = NULL;
+		goto done;
+	}
 	if (slot && fread(tr, 1, sizeof tr, f) == sizeof tr && !memcmp(tr, "SLOT", 4))
-		for (x = 0; x < 4; x++) slot[x] = (int)((tr[4 + x * 2] | tr[5 + x * 2] << 8) * PANEL_S + 0.5f);
+		for (x = 0; x < 4; x++) slot[x] = tr[4 + x * 2] | tr[5 + x * 2] << 8;
 	for (x = 0; x < sw * sh; x++) {              /* BGRA bytes are ARGB words: premultiplied */
 		uint32_t c = src[x], a = c >> 24;
 
 		src[x] = a << 24 | (((c >> 16) & 255) * a / 255) << 16 | (((c >> 8) & 255) * a / 255) << 8 |
 		         ((c & 255) * a / 255);
 	}
-	if (!(dst = malloc((size_t)w * h * 4))) goto done;
+	*pw = sw;
+	*ph = sh;
+done:
+	fclose(f);
+	return src;
+}
+
+/* A notice read by dtov_read, `sw` x `sh` units, scaled by `k` with a
+ * bilinear sample of the premultiplied pixels, which keeps the text's edges
+ * as Diatom's GPU does; malloc'd, NULL for none. With `slot`, its square in
+ * units scaled the same way into `out`. */
+static uint32_t *dtov_scale(const uint32_t *src, int sw, int sh, float k, int *pw, int *ph,
+                            const int slot[4], int out[4])
+{
+	uint32_t *dst;
+	int w, h, x, y;
+
+	if (out) memset(out, 0, 4 * sizeof *out);
+	if (!src || k <= 0) return NULL;
+	w = (int)(sw * k + 0.5f);
+	h = (int)(sh * k + 0.5f);
+	if (w < 2 || h < 2 || !(dst = malloc((size_t)w * h * 4))) return NULL;
+	if (slot && out)
+		for (x = 0; x < 4; x++) out[x] = (int)(slot[x] * k + 0.5f);
 	for (y = 0; y < h; y++)
 		for (x = 0; x < w; x++) {
-			float fx = (x + 0.5f) / PANEL_S - 0.5f, fy = (y + 0.5f) / PANEL_S - 0.5f;
+			float fx = (x + 0.5f) / k - 0.5f, fy = (y + 0.5f) / k - 0.5f;
 			int x0 = fx < 0 ? 0 : (int)fx, y0 = fy < 0 ? 0 : (int)fy;
 			int x1 = x0 + 1 < sw ? x0 + 1 : x0, y1 = y0 + 1 < sh ? y0 + 1 : y0;
 			float tx = fx - x0, ty = fy - y0;
 			uint32_t c00 = src[y0 * sw + x0], c10 = src[y0 * sw + x1];
-			uint32_t c01 = src[y1 * sw + x0], c11 = src[y1 * sw + x1], out = 0;
-			int k;
+			uint32_t c01 = src[y1 * sw + x0], c11 = src[y1 * sw + x1], o = 0;
+			int b;
 
 			if (tx < 0) tx = 0;
 			if (ty < 0) ty = 0;
-			for (k = 0; k < 32; k += 8) {
-				float v = (((c00 >> k) & 255) * (1 - tx) + ((c10 >> k) & 255) * tx) * (1 - ty) +
-				          (((c01 >> k) & 255) * (1 - tx) + ((c11 >> k) & 255) * tx) * ty;
+			for (b = 0; b < 32; b += 8) {
+				float v = (((c00 >> b) & 255) * (1 - tx) + ((c10 >> b) & 255) * tx) * (1 - ty) +
+				          (((c01 >> b) & 255) * (1 - tx) + ((c11 >> b) & 255) * tx) * ty;
 
-				out |= (uint32_t)(v + 0.5f) << k;
+				o |= (uint32_t)(v + 0.5f) << b;
 			}
-			dst[(size_t)y * w + x] = out;
+			dst[(size_t)y * w + x] = o;
 		}
 	*pw = w;
 	*ph = h;
-done:
-	free(src);
-	fclose(f);
 	return dst;
 }
 
-/* One theme's heat notice */
+/* One theme's heat notice, in its units (notices_fit scales it) */
 static void notice_load(int theme, const char *path)
 {
 	int w = 0, h = 0;
-	uint32_t *px = dtov_read(path, &w, &h, NULL);
+	uint32_t *u = dtov_read(path, &w, &h, NULL);
 
-	if (!px) return;
-	N.px[theme] = px;
-	N.w[theme] = w;
-	N.h[theme] = h;
+	if (!u) return;
+	N.u[theme] = u;
+	N.uw[theme] = w;
+	N.uh[theme] = h;
 }
 
 /* The most either theme's notice needs of a buffer, turned, in rows of its own
  * width padded to 16 pixels, as the bar's are (buffers): the heat notice's,
- * and the screenshot's pop-up, which goes up in its place (shot_popup) */
+ * the battery's, and the screenshot's pop-up, which go up in its place
+ * (batt_save_up, shot_popup) */
 static void shot_notice_size(int theme, int *w, int *h);
 
 static size_t notice_bytes(void)
@@ -994,6 +1113,8 @@ static size_t notice_bytes(void)
 		size_t n = (size_t)((N.h[t] + 15) / 16 * 16) * 4 * (size_t)N.w[t];
 
 		if (N.px[t] && n > most) most = n;
+		n = (size_t)((BN.h[t] + 15) / 16 * 16) * 4 * (size_t)BN.w[t];
+		if (BN.px[t] && n > most) most = n;
 		shot_notice_size(t, &w, &h);
 		n = (size_t)((h + 15) / 16 * 16) * 4 * (size_t)w;
 		if (n > most) most = n;
@@ -1008,7 +1129,7 @@ static void heat_check(long now)
 	heat_poll(&H, (unsigned)now, chip_temp);
 	if (!heat_take(&H, (unsigned)now)) return;
 	N.theme = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL), THEME_FILE);
-	if (!N.px[N.theme]) {
+	if (!N.u[N.theme]) {
 		fprintf(stderr, "portkeys: getting hot (%d mC), but no notice to show\n", H.mc);
 		return;
 	}
@@ -1031,12 +1152,59 @@ static void notice_show(const uint32_t *px, int w, int h, long ms)
 	N.until = now_ms() + ms;
 }
 
+/* The battery reading that said it (batt_save_note): up at the next frame
+ * that has the program's display, whenever that is */
+static void batt_save_show(int pct)
+{
+	fprintf(stderr, "portkeys: battery %d%%, almost empty; the save-now notice over the port\n", pct);
+	BN.due = true;
+}
+
+/* The charger in: one not up yet is not wanted now */
+static void batt_save_drop(void)
+{
+	if (BN.due) fprintf(stderr, "portkeys: on the charger; the save-now notice not wanted now\n");
+	BN.due = false;
+}
+
+/* With the program's display borrowed, or on a layer of its own
+ * (pkdev_layer): the one due up now, in the theme the bar would be in at
+ * this minute. The overlay plane's fallback has no room for a notice
+ * (bar_tick_now), and a launcher that left no file none to show; either is
+ * said, and it is let go. */
+static void batt_save_up(void)
+{
+	const int t = pkset_bar_theme(appearance_read ? appearance_word : NULL, time(NULL), THEME_FILE);
+
+	BN.due = false;
+	if (!pkdev_layer && !G.cursor) {
+		fprintf(stderr, "portkeys: no cursor window; no save-now notice\n");
+		return;
+	}
+	if (!BN.px[t]) {
+		fprintf(stderr, "portkeys: battery almost empty, but no notice to show\n");
+		return;
+	}
+	notice_show(BN.px[t], BN.w[t], BN.h[t], DS_MS_HOLD_SAVE_NOW);
+}
+
+static char sel_mark[8];             /* MENU's key on SELECT's pill (mk_keys_load) */
+
 /* What the bar shows now: the level's as its boost has it (pkkeys.h), which
- * moves while it charges, opens, fills or folds, and POWER's hold as it was */
+ * moves while it charges, opens, fills or folds, POWER's hold as it was,
+ * SELECT's as MENU with MENU's key, and MENU+START's with its house */
 static void bar_look(osdbar_look *l, long now)
 {
 	if (B.kind == OSDBAR_VOLUME || B.kind == OSDBAR_BRIGHT)
 		pk_boost_look(&BO, B.kind == OSDBAR_BRIGHT ? PK_BRIGHT : PK_VOLUME, (uint32_t)now, l);
+	else if (B.kind == OSDBAR_MENU || B.kind == OSDBAR_HOME) {
+		if (B.kind == OSDBAR_MENU) osdbar_look_menu(l, B.level, B.max, sel_mark);
+		else osdbar_look_plain(l, B.kind, B.level, B.max);
+		/* Done: its check in, or its house solid, in quick */
+		if (bar_done_at)
+			l->done = now - bar_done_at >= DS_MS_QUICK ? 1.0f
+			        : ds_out((float)(now - bar_done_at) / DS_MS_QUICK);
+	}
 	else
 		osdbar_look_plain(l, B.kind, B.level, B.max);
 }
@@ -1189,7 +1357,8 @@ static void hud_update(int lw, int lh)
 	O.hw = O.hh = 0;
 	O.gen++;
 	if (!text[0]) return;
-	hud_size(text, PANEL_S, &O.st, &w, &h);
+	if (pk_s <= 0) return;   /* no display found yet to size it for (panel_fit) */
+	hud_size(text, pk_s, &O.st, &w, &h);
 	if (w <= 0 || h <= 0 || (size_t)w * h > sizeof hud_px / sizeof hud_px[0]) return;
 	{
 		ds_theme c;
@@ -1198,9 +1367,9 @@ static void hud_update(int lw, int lh)
 		/* With no database, the colors the launcher left, as Diatom
 		 * reads them (themefile_read_bar) */
 		if (!appearance_read && themefile_read_bar(THEME_FILE, &c) == theme) colors = &c;
-		hud_render(hud_px, w, h, w, PANEL_S, text, &O.st, colors, true);
+		hud_render(hud_px, w, h, w, pk_s, text, &O.st, colors, true);
 	}
-	hud_place(&O.st, PANEL_S, w, h, lw, lh, &O.hx, &O.hy);
+	hud_place(&O.st, pk_s, w, h, lw, lh, &O.hx, &O.hy);
 	O.hw = w;
 	O.hh = h;
 }
@@ -1298,12 +1467,71 @@ static int over_tick(long now, int lw, int lh)
 	return wait;
 }
 
-/* Everything up into one frame on the cursor window (tools/pkover.h): the
- * line, the notice, the bar at `a` and `rise` when `look` is given, the disc.
- * False when it did not go up (and then the copy may have been let go of). */
-static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
+/* Everything up, as one scene on the landscape surface lw x lh
+ * (tools/pkover.h): the line, the notice, the bar at `a` and `rise` when
+ * `look` is given, the disc. The same scene for the cursor window and for a
+ * layer of its own. */
+static void scene_fill(pk_scene *sc, int lw, int lh, const osdbar_look *look, float a, float rise,
+                       bool disc)
 {
 	static uint32_t flat[OSDBAR_W * OSDBAR_H];
+
+	memset(sc, 0, sizeof *sc);
+	sc->lw = lw;
+	sc->lh = lh;
+	if (O.allowed && O.hud_on && O.hw)
+		sc->layer[PK_LAYER_HUD] = (pk_layer){ hud_px, O.hx, O.hy, O.hw, O.hh };
+	if (N.live) {
+		const uint32_t *px = N.own ? N.own : N.px[N.theme];
+		int nw = N.own ? N.own_w : N.w[N.theme], nh = N.own ? N.own_h : N.h[N.theme];
+
+		if (px) sc->layer[PK_LAYER_NOTICE] = (pk_layer){ px, (lw - nw) / 2, lh - nh - lh / 24, nw, nh };
+	}
+	if (look && a > 0) {
+		/* In the theme bar_show resolved at the last press, the one the
+		 * shelf would be in at that minute, so over a port the bar is the
+		 * shelf's */
+		osdbar_render_look(flat, bw, bh, bw, pk_s, B.theme, look, a, true);
+		sc->layer[PK_LAYER_BAR] = (pk_layer){ flat, (int)(OSDBAR_X_ON(pk_canvas.w) * pk_s + 0.5f),
+		                                      (int)((OSDBAR_Y - rise) * pk_s + 0.5f), bw, bh };
+	}
+	sc->disc = disc;
+}
+
+/* The scene as one frame on a layer of its own (pkdev_layer): made in this
+ * process's memory as for the cursor window, then into a buffer of the
+ * layer's not on the panel and switched to (tools/pklayer.h). False when it
+ * did not go up. */
+static bool layer_put(const osdbar_look *look, float a, float rise, bool disc)
+{
+	static uint32_t *out, *scratch;
+	static size_t room;
+	int lw, lh;
+	pk_scene sc;
+	pk_window w;
+
+	pklayer_landscape(&LP, &lw, &lh);
+	if (!out) {
+		/* The largest window, the surface's and a margin, padded to 16 */
+		room = (size_t)(lw + 80) * (size_t)(lh + 80);
+		out = malloc(room * 4);
+		scratch = malloc(room * 4);
+		if (!out || !scratch) {
+			free(out);
+			free(scratch);
+			out = scratch = NULL;
+			return false;
+		}
+	}
+	scene_fill(&sc, lw, lh, look, a, rise, disc);
+	return pklayer_put(pkdev_layer, &LP, &sc, out, room, scratch, room, &w);
+}
+
+/* Everything up into one frame on the cursor window (tools/pkover.h), or on
+ * a layer of its own: scene_fill's. False when it did not go up (and then the
+ * copy may have been let go of). */
+static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
+{
 	static uint32_t *scratch;
 	const bool turned = G.ph > G.pw;
 	const int lw = turned ? G.ph : G.pw, lh = turned ? G.pw : G.ph;
@@ -1313,27 +1541,9 @@ static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
 	pk_window w;
 	struct drm_mode_cursor c;
 
+	if (pkdev_layer) return layer_put(look, a, rise, disc);
 	if (!scratch && !(scratch = malloc((size_t)(lw + 64) * (lh + 64) * 4))) return false;
-	memset(&sc, 0, sizeof sc);
-	sc.lw = lw;
-	sc.lh = lh;
-	if (O.allowed && O.hud_on && O.hw)
-		sc.layer[PK_LAYER_HUD] = (pk_layer){ hud_px, O.hx, O.hy, O.hw, O.hh };
-	if (N.live) {
-		const uint32_t *px = N.own ? N.own : N.px[N.theme];
-		int nw = N.own ? N.own_w : N.w[N.theme], nh = N.own ? N.own_h : N.h[N.theme];
-
-		if (px) sc.layer[PK_LAYER_NOTICE] = (pk_layer){ px, (lw - nw) / 2, lh - nh - lh / 24, nw, nh };
-	}
-	if (look && a > 0) {
-		/* In the theme bar_show resolved at the last press, the one the
-		 * shelf would be in at that minute, so over a port the bar is the
-		 * shelf's */
-		osdbar_render_look(flat, bw, bh, bw, PANEL_S, B.theme, look, a, true);
-		sc.layer[PK_LAYER_BAR] = (pk_layer){ flat, (int)(OSDBAR_X * PANEL_S + 0.5f),
-		                                     (int)((OSDBAR_Y - rise) * PANEL_S + 0.5f), bw, bh };
-	}
-	sc.disc = disc;
+	scene_fill(&sc, lw, lh, look, a, rise, disc);
 	u = pkover_union(&sc);
 	if (!u.w) return false;
 	if (u.w > lw + 64 || u.h > lh + 64) return false;
@@ -1385,8 +1595,19 @@ static bool scene_put(const osdbar_look *look, float a, float rise, bool disc)
  * show, where a window kept on with nothing in it would have cost none after
  * the first; but a copy kept between shows keeps the port's master with it
  * (see the top of this file), which only the disc and the line over your
- * PICO-8 do. */
+ * PICO-8 do. On a layer of its own (pkdev_layer) the same frames go on the
+ * layer, which is turned off as the last thing up goes, and nothing is
+ * borrowed or let go of. */
 static int bar_tick_now(void);
+
+/* The window empty, or the layer off: the frame of ours on the panel gone */
+static void window_off(void)
+{
+	struct drm_mode_cursor c = { .flags = DRM_MODE_CURSOR_BO, .crtc_id = G.crtc };
+
+	if (pkdev_layer) pkdev_layer->hide();
+	else ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c);
+}
 
 /* bar_tick_now, and a press's bar waiting for the port's display (PEND) */
 static int bar_tick(void)
@@ -1419,7 +1640,7 @@ static int bar_tick_now(void)
 	float a = 0, rise = 0;
 	bool alive = false, disc, changed;
 	osdbar_look look;
-	int wait = -1, ow, lw = 640, lh = 480;
+	int wait = -1, ow, lw = pk_lw, lh = pk_lh;
 
 	memset(&look, 0, sizeof look);
 	heat_check(now);
@@ -1430,33 +1651,46 @@ static int bar_tick_now(void)
 	}
 	ow = over_tick(now, lw, lh);
 	disc = O.allowed && pkover_disc_on(O.lowbat, (uint64_t)now);
-	if (!B.live && !N.live && !over_wanted()) {
-		if (G.fd >= 0) release(false);
+	if (!B.live && !N.live && !BN.due && !over_wanted()) {
+		if (G.fd >= 0 || S.on) release(false);
 		return -1;
 	}
-	if (G.fd < 0) {
+	if (pkdev_layer) {
+		/* A layer of its own, opened as portkeys started (layer_start):
+		 * nothing to borrow, and nothing to show on without it */
+		if (!lay_ok) {
+			/* Notices with no display to go on, ever: let go */
+			N.live = false;
+			BN.due = false;
+			return -1;
+		}
+	} else if (G.fd < 0) {
 		/* The bar borrows at its press (bar_show); the notice, the disc
 		 * and the line here */
 		if (!N.live && now < O.retry) return (int)(O.retry - now);
 		if (!borrow()) {
 			/* A display file not settled yet: looked at again as it
-			 * settles, PK_SETTLE_MS on, and copied only then */
+			 * settles, PK_SETTLE_MS on, and copied only then. The
+			 * battery's notice waits for it (BN); a heat notice
+			 * with no display to go on is let go. */
 			const long w = last_find < 0 ? pk_looks_wait(&LOOKS, now) : -1;
 
-			N.live = false;          /* a notice with no display to go on */
+			N.live = false;
 			O.retry = now + (w >= 0 ? (w < 10 ? 10 : w) : 1000);
-			return over_wanted() ? (int)(O.retry - now) : -1;
+			return over_wanted() || BN.due ? (int)(O.retry - now) : -1;
 		}
 	} else if (!held()) {
 		O.retry = now + 1000;
-		return over_wanted() || N.live ? 200 : -1;
+		return over_wanted() || N.live || BN.due ? 200 : -1;
 	}
+	/* The display is the program's and ours: the battery's notice up */
+	if (BN.due) batt_save_up();
 	if (B.live) {
 		alive = osdbar_envelope((uint32_t)(now - B.shown), (uint32_t)(now - B.changed), &a, &rise);
 		if (!alive) a = 0, rise = 0;
 		bar_look(&look, now);
 	}
-	if (!G.cursor) {
+	if (!pkdev_layer && !G.cursor) {
 		/* The overlay plane's fallback: the bar alone, as before the
 		 * window held more; a notice has nowhere to go */
 		N.live = false;
@@ -1480,15 +1714,11 @@ static int bar_tick_now(void)
 			if (!bar && !note && !disc && !(O.hud_on && O.hw)) {
 				/* Nothing to show this frame (the line has nothing to
 				 * say yet, the disc blinks off): the window empty */
-				if (S.on) {
-					struct drm_mode_cursor c = { .flags = DRM_MODE_CURSOR_BO, .crtc_id = G.crtc };
-
-					ioctl(G.fd, DRM_IOCTL_MODE_CURSOR, &c);
-				}
+				if (S.on) window_off();
 				S.on = false;
 			} else if (scene_put(B.live ? &look : NULL, a, rise, disc)) {
 				S.on = true;
-			} else if (G.fd < 0) {
+			} else if (!pkdev_layer && G.fd < 0) {
 				return -1;
 			} else if (alive) {
 				return 16;
@@ -1518,6 +1748,9 @@ static int bar_tick_now(void)
 		 * the top while its hold charges: every frame until it stops, as
 		 * the launcher draws it (plat_osd_until) */
 		if (B.kind != OSDBAR_POWER && pk_boost_moving(&BO, (uint32_t)now)) return 16;
+		/* MENU's check coming in, Home's house going solid: every frame of it */
+		if ((B.kind == OSDBAR_MENU || B.kind == OSDBAR_HOME) && bar_done_at && now - bar_done_at < DS_MS_QUICK)
+			return 16;
 		{
 			uint32_t bw_ = osdbar_next_change((uint32_t)(now - B.shown), (uint32_t)(now - B.changed));
 
@@ -1527,6 +1760,38 @@ static int bar_tick_now(void)
 	if (N.live && (wait < 0 || N.until - now < wait)) wait = (int)(N.until - now);
 	if (ow >= 0 && (wait < 0 || ow < wait)) wait = ow;
 	return wait;
+}
+
+/* ---- the overlay on a layer of its own -----------------------------------------
+ *
+ * Where the display has a layer of its own for the overlay (pkdev_layer,
+ * tools/pklayer.h: the A133's display engine on the Brick, the Brick Pro and
+ * the Smart Pro), there is no master to borrow: the engine's layer above
+ * fb0's is nobody's, so the bar, the notices, the disc and the line go on
+ * it without waiting for the port's display to settle and without a copy of
+ * anything of the port's. The same frames as on the cursor window
+ * (scene_fill), at the launcher's units on the engine's panel (panel_fit),
+ * turned where fb0 is turned. Opened as portkeys starts, which also turns
+ * off a frame a portkeys killed with the layer up left there; the layer off
+ * when the last thing up goes (release); closed as portkeys ends. */
+static void layer_start(void)
+{
+	int lw, lh;
+
+	if (!pkdev_layer || !(lay_ok = pkdev_layer->open(&LP))) return;
+	pklayer_landscape(&LP, &lw, &lh);
+	panel_fit(lw, lh);
+}
+
+/* As portkeys ends (TERM from launch.sh as the port ends, no keys left):
+ * the layer off and given back, so no frame of ours stays on the panel after
+ * this process. One killed with the layer up leaves it to the next portkeys
+ * and to the launcher, each of which turns it off as it starts
+ * (src/device/brick.c). */
+static void overlay_end(void)
+{
+	if (lay_ok) pkdev_layer->close();
+	lay_ok = false;
 }
 
 /* ---- the keys ---------------------------------------------------------------- */
@@ -1690,6 +1955,19 @@ static void buzz(int pct, const char *what)
 static void boost_buzz(int did)
 {
 	buzz(pk_buzz_pct(db, did), "boost");
+}
+
+/* The hold the bar shows is done (SELECT's as MENU, sel_bar; MENU+START's,
+ * home_bar): its check or its solid house from now, and the motor's tap
+ * (the arm-tap, PK_BUZZ_MS) at MENU > Sound > Rumble's share, once until
+ * another bar or a hold under way */
+static void bar_hold_done(void)
+{
+	const long now = now_ms();
+
+	if (bar_done_at) return;
+	bar_done_at = now ? now : 1;
+	buzz(pk_rumble_pct(db), B.kind == OSDBAR_HOME ? "Home hold" : "MENU hold");
 }
 
 /* One step from tools/pkkeys.c, through the boost past the top (pk_press):
@@ -2759,14 +3037,44 @@ static void shot_pick(const frame_map *m)
  * pixels, and the badge's own rounded corners (src/notice.c's draw_badge)
  * cut over the slab, at the theme the bar would be in now */
 static struct {
-	uint32_t *px[DS_THEMES], *show;
+	uint32_t *u[DS_THEMES];      /* in the launcher's units, its square in them */
+	int uw[DS_THEMES], uh[DS_THEMES], uslot[DS_THEMES][4];
+	uint32_t *px[DS_THEMES], *show;   /* in the panel's pixels (notices_fit) */
 	int w[DS_THEMES], h[DS_THEMES], slot[DS_THEMES][4];
 } SN;
 
 static void shot_notice_load(void)
 {
-	SN.px[DS_LIGHT] = dtov_read(PORT_SHOT_LIGHT, &SN.w[DS_LIGHT], &SN.h[DS_LIGHT], SN.slot[DS_LIGHT]);
-	SN.px[DS_DARK] = dtov_read(PORT_SHOT_DARK, &SN.w[DS_DARK], &SN.h[DS_DARK], SN.slot[DS_DARK]);
+	SN.u[DS_LIGHT] = dtov_read(PORT_SHOT_LIGHT, &SN.uw[DS_LIGHT], &SN.uh[DS_LIGHT], SN.uslot[DS_LIGHT]);
+	SN.u[DS_DARK] = dtov_read(PORT_SHOT_DARK, &SN.uw[DS_DARK], &SN.uh[DS_DARK], SN.uslot[DS_DARK]);
+}
+
+/* The heat notice, the battery's and the screenshot's pop-up in the panel's
+ * pixels, at pk_s (panel_fit): made again only when the panel is a new one.
+ * Nothing holds the old pixels past this: a frame up is put again from N's
+ * (its pointer changed, scene_put), the battery's notice up goes on with its
+ * new pixels, and the pop-up shows a copy (SN.show). */
+static void notices_fit(void)
+{
+	int t;
+
+	for (t = 0; t < DS_THEMES; t++) {
+		const bool batt_up = N.own && N.own == BN.px[t];
+
+		free(N.px[t]);
+		N.px[t] = dtov_scale(N.u[t], N.uw[t], N.uh[t], pk_s, &N.w[t], &N.h[t], NULL, NULL);
+		free(BN.px[t]);
+		BN.px[t] = dtov_scale(BN.u[t], BN.uw[t], BN.uh[t], pk_s, &BN.w[t], &BN.h[t], NULL, NULL);
+		if (batt_up) {
+			N.own = BN.px[t];
+			N.own_w = BN.w[t];
+			N.own_h = BN.h[t];
+			if (!N.own) N.live = false;
+		}
+		free(SN.px[t]);
+		SN.px[t] = dtov_scale(SN.u[t], SN.uw[t], SN.uh[t], pk_s, &SN.w[t], &SN.h[t], SN.uslot[t],
+		                      SN.slot[t]);
+	}
 }
 
 /* Its size in a theme, 0 x 0 for none, for the buffers (notice_bytes) */
@@ -2811,6 +3119,51 @@ static void shot_feel(void)
 		fprintf(stderr, "portkeys: no shutter: %s\n", pkshutter_busy() ? "the last one still sounds" : "none was read");
 }
 
+/* The shot out of the frame `m`: your PICO-8's own 128 x 128 picture
+ * (shot_pick), or the whole frame turned back to landscape into `*whole`,
+ * its size in *w and *h, with the pop-up's thumbnail; false on no memory */
+static bool shot_read(const frame_map *m, bool p8, uint8_t **whole, int *w, int *h)
+{
+	if (p8) {
+		shot_pick(m);
+		return true;
+	}
+	if (!(*whole = pkshot_frame(m->px, (int)m->w, (int)m->h, m->pitch, w, h))) return false;
+	pkshot_thumb(*whole, *w, *h, g_shot);
+	return true;
+}
+
+/* The shot on a framebuffer panel (pkdev_menu_fb): the page fb0's pan
+ * shows, as the in-game menu keeps it (tools/pkfb.h), read and nothing
+ * written. Landscape on every such panel: the Smart Pro's kernel turns the
+ * page onto its panel after (its G2D), so the page is the program's frame. */
+static bool shot_fb(bool p8, uint8_t **whole, int *w, int *h)
+{
+	frame_map m;
+	pkfb fb;
+	bool ok;
+
+	if (!pkfb_open(&fb, pkdev_menu_fb)) {
+		fprintf(stderr, "portkeys: screenshot: %s cannot be read (%s)\n", pkdev_menu_fb, strerror(errno));
+		return false;
+	}
+	ok = pkfb_keep(&fb) && fb.xrgb;
+	if (ok) {
+		memset(&m, 0, sizeof m);
+		m.dmabuf = -1;
+		m.px = fb.kept;
+		m.w = fb.w;
+		m.h = fb.h;
+		m.pitch = fb.line;
+		ok = shot_read(&m, p8, whole, w, h);
+	} else {
+		fprintf(stderr, "portkeys: screenshot: the frame on the panel cannot be read (%u bits a pixel)\n",
+		        fb.bpp);
+	}
+	pkfb_close(&fb);
+	return ok;
+}
+
 static void shot_take(void)
 {
 	char when[32], path[1200], tmp[1210];
@@ -2831,26 +3184,25 @@ static void shot_take(void)
 		fprintf(stderr, "portkeys: screenshot: no folder handed over\n");
 		return;
 	}
-	/* The display borrowed for the bar, or a master's copy for the read */
-	mine = !held();
-	if (mine && !master_copy_settled()) {
-		fprintf(stderr, "portkeys: screenshot: no program holds the display\n");
-		return;
-	}
-	memset(&c, 0, sizeof c);
-	c.crtc_id = G.crtc;
-	ok = ioctl(G.fd, DRM_IOCTL_MODE_GETCRTC, &c) == 0 && c.fb_id && frame_open(c.fb_id, &m);
-	if (ok) {
-		if (p8) {
-			shot_pick(&m);
-		} else if ((whole = pkshot_frame(m.px, (int)m.w, (int)m.h, m.pitch, &w, &h))) {
-			pkshot_thumb(whole, w, h, g_shot);
-		} else {
-			ok = false;
+	if (pkdev_menu_fb) {
+		/* A framebuffer panel: no master to borrow (pkfb.h) */
+		ok = shot_fb(p8, &whole, &w, &h);
+	} else {
+		/* The display borrowed for the bar, or a master's copy for the read */
+		mine = !held();
+		if (mine && !master_copy_settled()) {
+			fprintf(stderr, "portkeys: screenshot: no program holds the display\n");
+			return;
 		}
-		frame_close(&m);
+		memset(&c, 0, sizeof c);
+		c.crtc_id = G.crtc;
+		ok = ioctl(G.fd, DRM_IOCTL_MODE_GETCRTC, &c) == 0 && c.fb_id && frame_open(c.fb_id, &m);
+		if (ok) {
+			ok = shot_read(&m, p8, &whole, &w, &h);
+			frame_close(&m);
+		}
+		if (mine) release(false);
 	}
-	if (mine) release(false);
 	if (!ok) return;
 	shot_feel();
 	localtime_r(&now, &tm);
@@ -2902,6 +3254,24 @@ static void mk_keys_load(void)
 	pkkeys_menu_keys(&K, hk_button(t.key[MK_SHOT]), hk_button(t.key[MK_LOCK]));
 	fprintf(stderr, "portkeys: MENU's chords: +%s the screenshot, +%s the lock, %u ms to unlock\n",
 	        hk_key_name(t.key[MK_SHOT]), hk_key_name(t.key[MK_LOCK]), t.hold_ms);
+	/* The MENU Button: R3, L3 or SELECT held is MENU here too. As the
+	 * launcher left it beside its socket (src/ctl.h's CTL_MENU_NAME): its
+	 * choice for the handheld the boot named, which on an image that
+	 * carries more than one (the R36H on the R36S's) is not this build's
+	 * own profile. With no word left, the database's for this build's */
+	{
+		char w[16];
+		mb_choice c;
+		const bool left = ctl_menu_read(ctl_dir(), w, sizeof w) && mb_of_word(w, &c);
+
+		if (!left) c = pk_menu_button_load(db, &DEV);
+		pkkeys_menu_as(&K, mb_stand_in(c));
+		fprintf(stderr, "portkeys: MENU Button %s (%s)\n", mb_word(c), left ? "the launcher's" : "the database's");
+		/* MENU's key on the pill over SELECT's hold, as the launcher wrote
+		 * it for the handheld the boot named; this build's own with none */
+		if (!left || !ctl_menu_mark_read(ctl_dir(), sel_mark, sizeof sel_mark))
+			mb_menu_mark(&DEV, c, sel_mark, sizeof sel_mark);
+	}
 }
 
 /* MENU's lock over the program: 1 when the launcher locked over it, and the
@@ -3344,6 +3714,29 @@ static batt_verdict batt_flat(bool ok, int pct, bool charging, int mv)
 	return was == BATT_FINE ? batt_said : BATT_FINE;
 }
 
+/* Before that, "Battery almost empty" (DESIGN.md 11.78, BN above), over any
+ * port and your PICO-8 alike: at the first reading at the critical level
+ * off the charger, status_batt_level's 2, the one that blinks the corner's
+ * battery and your PICO-8's disc (batt_save_show); once a crossing, so
+ * again only after a reading on the charger, which also lets go of one not
+ * up yet (batt_save_drop). A reading that failed changes nothing. True when
+ * this reading said it: the next pass puts it up (bar_tick), at once. */
+static bool batt_save_said;
+
+static bool batt_save_note(bool ok, int pct, bool charging)
+{
+	if (!ok) return false;
+	if (charging) {
+		if (batt_save_said) batt_save_drop();
+		batt_save_said = false;
+		return false;
+	}
+	if (batt_save_said || status_batt_level(pct, charging) < 2) return false;
+	batt_save_said = true;
+	batt_save_show(pct);
+	return true;
+}
+
 /* Auto Off's look, once a pass of the loop (idle_c, over your PICO-8):
  * whether a key came since the last (key_seen), the charger as the battery
  * was last read. The clock starts again after a gap of more than
@@ -3364,9 +3757,12 @@ static void idle_tick(long now)
 /* A press, or with MENU > Power Button on Hold a hold of POWERHOLD_MS, as
  * the launcher reads it (src/powerhold.h): PW is the key's state, and the
  * bar shows the hold's power kind for as long as it is under way, full when
- * it is done, gone at once when it is let go early (pw_bar). */
+ * it is done, gone at once when it is let go early (pw_bar). While MP4 plays
+ * behind the port (your PICO-8's, pk_mp4_heard) a press is a hold whatever
+ * the row says, and a click of it is the launcher's lock, as MENU's lock
+ * chord (pw_lock, the loop's lock_show). */
 static powerhold PW;
-static bool pw_shown;
+static bool pw_shown, pw_lock;
 
 static void pw_bar(long now)
 {
@@ -3394,7 +3790,14 @@ static void power_read(void)
 			/* A repeat is neither a press nor a let-go */
 			if (ev[k].type != EV_KEY || ev[k].code != KEY_POWER || ev[k].value == 2)
 				continue;
-			if (!powerhold_key(&PW, ev[k].value == 1, (unsigned)now_ms())) continue;
+			if (!powerhold_key_music(&PW, ev[k].value == 1, (unsigned)now_ms(),
+			                         ev[k].value == 1 && !PW.down && pk_mp4_heard(&BO))) {
+				if (powerhold_clicked(&PW)) {
+					fprintf(stderr, "portkeys: POWER clicked with MP4 playing, the lock\n");
+					pw_lock = true;
+				}
+				continue;
+			}
 			fprintf(stderr, "portkeys: POWER, the port ends\n");
 			end_port();
 		}
@@ -3405,6 +3808,75 @@ static void power_read(void)
 		PW = (powerhold){ 0 };
 	}
 	pw_bar(now_ms());
+}
+
+/* SELECT held as the MENU Button (src/menubutton.h), on the bar as the
+ * launcher's screens and Diatom show it (src/platform.c's menu_pill): the
+ * MENU kind filling over MB_HOLD_MS while SELECT waits alone, full while it
+ * is MENU with nothing made under it, its check and the motor's tap as it
+ * is (bar_hold_done), MENU's key on its left (sel_mark);
+ * gone at once when let go early, made a chord, taken by MENU's chord or a
+ * step, or let go as MENU (the in-game menu, menu_show). The port still sees
+ * SELECT: portkeys holds no pad. */
+static bool sel_shown;
+
+static void sel_bar(long now)
+{
+	const int held = pkkeys_select_hold(&K, now);
+
+	if (held >= 0) {
+		if (!sel_shown) fprintf(stderr, "portkeys: SELECT held as MENU, its pill up\n");
+		bar_show(OSDBAR_MENU, osdbar_hold_lit((uint32_t)held, MB_HOLD_MS), OSDBAR_HOLD_STEPS);
+		/* Full: MENU, the check and the tap */
+		if (held >= MB_HOLD_MS) bar_hold_done();
+		sel_shown = true;
+	} else if (sel_shown) {
+		sel_shown = false;
+		fprintf(stderr, "portkeys: SELECT's pill down\n");
+		bar_fade_kind(OSDBAR_MENU);
+	}
+}
+
+/* The ms to SELECT's pill's next segment, -1 for none */
+static int sel_bar_next(long now)
+{
+	const int held = pkkeys_select_hold(&K, now);
+
+	return held < 0 ? -1 : osdbar_hold_next_ms((uint32_t)held, MB_HOLD_MS);
+}
+
+/* MENU+START, the way Home (tools/zyhome.c, which ends the port and draws
+ * nothing), on the bar as the launcher's screens and Diatom show it
+ * (src/platform.c's home_pill): the Home kind filling over HOME_HOLD_MS
+ * from the moment both are held, the house's outline on its left; full,
+ * the house solid and the motor's tap (bar_hold_done) as zyhome ends the
+ * port; let go early, gone at once. MENU's own pill gives way to it
+ * (pkkeys_home_hold: MENU's hold ends there). */
+static bool home_shown;
+
+static void home_bar(long now)
+{
+	const int held = pkkeys_home_hold(&K, now);
+
+	if (held >= 0) {
+		if (!home_shown) fprintf(stderr, "portkeys: MENU+START held, its pill up\n");
+		bar_show(OSDBAR_HOME, osdbar_hold_lit((uint32_t)held, HOME_HOLD_MS), OSDBAR_HOLD_STEPS);
+		/* Full: Home, the solid house and the tap */
+		if (held >= HOME_HOLD_MS) bar_hold_done();
+		home_shown = true;
+	} else if (home_shown) {
+		home_shown = false;
+		fprintf(stderr, "portkeys: MENU+START's pill down\n");
+		bar_fade_kind(OSDBAR_HOME);
+	}
+}
+
+/* The ms to Home's pill's next segment, -1 for none */
+static int home_bar_next(long now)
+{
+	const int held = pkkeys_home_hold(&K, now);
+
+	return held < 0 ? -1 : osdbar_hold_next_ms((uint32_t)held, HOME_HOLD_MS);
 }
 
 /* Every pass: a hold of POWER done ends the port as a press does */
@@ -3675,7 +4147,6 @@ int main(int argc, char **argv)
 	/* Over your PICO-8, its keyboard for CTRL-R first of all, so PICO-8's
 	 * SDL finds it as it starts (SDL watches for one made later too) */
 	if (menu_tag && port_resets(menu_tag)) kbd = pkkbd_open("/dev/uinput");
-	osdbar_size(PANEL_S, &bw, &bh);
 	pkkeys_init(&K);
 	pkhot_init(&HOT);
 	mixer = open("/dev/snd/controlC0", O_RDWR | O_CLOEXEC);
@@ -3732,6 +4203,15 @@ int main(int argc, char **argv)
 
 		if (pkset_text(db, POWERHOLD_KEY, pb, sizeof pb)) powerhold_set_mode(!strcmp(pb, "hold"));
 	}
+	/* MENU > System > FN Switch, the same way: Mute, or the profile's job
+	 * where the card chose none (src/fnswitch.h). Its other jobs keep what
+	 * the launcher left as the port started */
+	{
+		char job[16] = "";
+
+		pkset_text(db, FNS_KEY, job, sizeof job);
+		pkdev_switch_mutes = fns_job_parse(job, (fns_job)ZYPEROS_PROFILE.fn_switch_job) == FNS_MUTE;
+	}
 	pkset_zone_load(argc > 2 ? argv[2] : NULL);
 	/* Night Mode: the launcher left the table right as the port started */
 	{
@@ -3746,6 +4226,9 @@ int main(int argc, char **argv)
 	heat_init(&H);
 	notice_load(DS_LIGHT, PORT_HEAT_LIGHT);
 	notice_load(DS_DARK, PORT_HEAT_DARK);
+	/* ...and the battery's, the same way (batt_save_up) */
+	BN.u[DS_LIGHT] = dtov_read(PORT_BATT_LIGHT, &BN.uw[DS_LIGHT], &BN.uh[DS_LIGHT], NULL);
+	BN.u[DS_DARK] = dtov_read(PORT_BATT_DARK, &BN.uw[DS_DARK], &BN.uh[DS_DARK], NULL);
 	/* The low-battery disc and On-Screen Stats over your PICO-8 (over_tick) */
 	O.allowed = menu_tag && port_menu_overlays(menu_tag);
 	pkover_fps_init(&O.fps);
@@ -3754,6 +4237,9 @@ int main(int argc, char **argv)
 	 * screenshot's pop-up the launcher left (keys_load, shot_take) */
 	keys_load();
 	shot_notice_load();
+	/* The overlay's layer, where the display has one of its own: its panel
+	 * and the launcher's units on it, the notices at them (layer_start) */
+	layer_start();
 
 	/* Every event device with a volume key, MENU or a brightness key (by
 	 * the handheld's table: MENU is BTN_TRIGGER_HAPPY1 on the Pixel 2's
@@ -3815,11 +4301,13 @@ int main(int argc, char **argv)
 		int64_t cutoff;
 
 		if (g_term) {
+			overlay_end();
 			pkssh_stop();
 			return 0;
 		}
 		if (!n && G.fd < 0) {
 			fprintf(stderr, "portkeys: no keys left to read\n");
+			overlay_end();
 			pkssh_stop();
 			return 0;
 		}
@@ -3837,6 +4325,14 @@ int main(int argc, char **argv)
 		{
 			int hw = powerhold_next_ms(&PW, (unsigned)now_ms(), OSDBAR_POWER_STEPS);
 
+			if (hw >= 0 && (wait < 0 || hw < wait)) wait = hw;
+		}
+		/* SELECT held as MENU, and MENU+START: their pills' next segment,
+		 * which no event marks */
+		{
+			int sw = sel_bar_next(now_ms()), hw = home_bar_next(now_ms());
+
+			if (sw >= 0 && (wait < 0 || sw < wait)) wait = sw;
 			if (hw >= 0 && (wait < 0 || hw < wait)) wait = hw;
 		}
 		/* While the port's file is borrowed, look at it at least five times a
@@ -3866,6 +4362,9 @@ int main(int argc, char **argv)
 				if (ok) idle_charging = charging;
 				/* The low-battery disc's level (lowbat_reading) */
 				if (ok) lowbat_reading(pct, charging);
+				/* "Battery almost empty" before the end (batt_save_note):
+				 * up at the next pass, which comes at once */
+				if (batt_save_note(ok, pct, charging)) wait = 0;
 				v = batt_flat(ok, pct, charging, mv);
 				if (v == BATT_EMPTY_VOLTAGE)
 					fprintf(stderr, "portkeys: battery %d mV, under %d mV on %d readings in a row, at %d%%; empty, the port ends\n",
@@ -3911,7 +4410,10 @@ int main(int argc, char **argv)
 		/* poll is only a wakeup hint. A key may arrive on an fd after poll
 		 * checked it but before another fd woke us. Read ALL open inputs,
 		 * then handle a single ordered batch, within the stated bounds. */
-		if (!ev_clock_us(&cutoff)) return 1;
+		if (!ev_clock_us(&cutoff)) {
+			overlay_end();
+			return 1;
+		}
 		for (i = 0; i < n; i++) {
 			if ((fds[i].revents & POLLNVAL) ||
 			    !read_device(i, keys, &nk, &unreliable, &plugged) ||
@@ -3948,6 +4450,15 @@ int main(int argc, char **argv)
 				resync_devices(&plugged);
 			}
 		}
+		/* POWER clicked while MP4 plays behind the port (power_read): the
+		 * same lock */
+		if (pw_lock) {
+			pw_lock = false;
+			if (lock_show()) {
+				power_drain();
+				resync_devices(&plugged);
+			}
+		}
 		/* SELECT's hotkeys over your PICO-8 (hot_do): Reset Game's question
 		 * is a menu too, after which the keys start again in the same way */
 		if (hot_pending) {
@@ -3970,6 +4481,10 @@ int main(int argc, char **argv)
 		/* A held key's repeats, on the launcher's clock */
 		m = pkkeys_tick(&K, now_ms(), s, 2);
 		for (i = 0; i < m; i++) press(&s[i]);
+		/* SELECT's hold as MENU, and then MENU+START's, on the bar, as
+		 * this pass left them */
+		sel_bar(now_ms());
+		home_bar(now_ms());
 		/* And the boost's, after this pass's steps (boost_clock) */
 		boost_clock(&K);
 	}

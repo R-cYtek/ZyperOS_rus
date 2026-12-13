@@ -53,8 +53,10 @@ void device_display_take(void) {}
 unsigned device_game_wait(unsigned ms) { return ms; }
 void device_levels_forget(void) {}
 bool device_power_pressed(void) { return false; }
-/* POWER's hold (src/powerhold.h): none under way */
+/* POWER's hold (src/powerhold.h): none under way, and no click with music */
 int plat_power_hold(void) { return -1; }
+bool plat_power_clicked(void) { return false; }
+bool plat_power_by_music(void) { return false; }
 int  plat_brightness_get(void) { return -1; }
 void plat_brightness_set(int level) { (void)level; }
 int  plat_coreopt_count(const char *tag) { (void)tag; return 0; }
@@ -62,6 +64,9 @@ void plat_coreopts_invalidate(void) {}
 
 const char *plat_coreopt(const char *tag, int i) { (void)tag; (void)i; return NULL; }
 bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
+/* The FN switch (src/fnswitch.h): none here */
+bool fns_poll(bool own_volume) { (void)own_volume; return false; }
+bool fns_ffwd_held(void) { return false; }
 bool plat_muted(void) { return false; }
 void plat_set_power_pressed(bool on) { (void)on; }
 void plat_side_lights_say(const char *line) { (void)line; }

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* make check-udcpeer: a computer from the gadget controller's state alone
  * (src/udcpeer.h), as the R36S's port reads it while File Transfer holds it
- * (its usb_port's peer, src/device/r36s.c; nothing holding it, the port is
+ * (its profile's usb_port, src/device/r36s_profile.c; nothing holding it, the port is
  * a host and usbport_peer answers USB_PEER_UNKNOWN before this is asked):
  * a Mac enumerating the gadget, idle a moment, idle for good (an unplug
  * reads so on the R36S), unplugged; nothing on the cable; a

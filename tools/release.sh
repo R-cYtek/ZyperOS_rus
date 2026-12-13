@@ -243,11 +243,13 @@ HEAD=$(git rev-parse HEAD)
 # notes changed. Each version file's change is its version line alone
 # version_blank FILE REV: FILE at REV with ZyperOS's version line blanked, as
 # tools/set-version.sh finds it: the Makefile's VERSION, the installer's
-# package version, and its entry's in Cargo.lock (not a dependency's)
+# package version, its entry's in Cargo.lock (not a dependency's), and the
+# Android installer's versionName
 version_blank() {
 	git show "$2:$1" | case $1 in
 	Makefile) sed 's/^VERSION ?= .*/VERSION ?= -/' ;;
 	installer/src-tauri/Cargo.toml) awk '!done && /^version = "/ { $0 = "version = -"; done = 1 } { print }' ;;
+	android/app/build.gradle.kts) sed 's/^\( *versionName = \)".*"$/\1-/' ;;
 	*) awk 'prev == "name = \"zyperos-installer\"" && /^version = "/ { $0 = "version = -" } { print; prev = $0 }' ;;
 	esac
 }
@@ -256,7 +258,7 @@ kit_change() {
 	CHANGED=$(git diff --name-only "$BASE" HEAD) || stop "git can't compare $(git rev-parse --short HEAD) with main"
 	for f in $CHANGED; do
 		case $f in
-		Makefile | installer/src-tauri/Cargo.toml | installer/src-tauri/Cargo.lock)
+		Makefile | installer/src-tauri/Cargo.toml | installer/src-tauri/Cargo.lock | android/app/build.gradle.kts)
 			[ "$(version_blank "$f" "$BASE")" = "$(version_blank "$f" HEAD)" ] ||
 				stop "a kit changes only the version line of $f; this commit changes more of it" ;;
 		"$NOTES") ;;
@@ -289,6 +291,9 @@ fi
 # The patched cores against their stamps now, not an hour into the build,
 # where mk/payload.sh asks the same (mk/core-stamp.sh)
 sh mk/core-stamp.sh check "$VENDOR" || stop "a patched core in $VENDOR is stale or unstamped"
+# ...and libco's old aarch64 co_switch in no core, as mk/payload.sh asks too
+# (mk/libco-aarch64.sh)
+sh mk/libco-aarch64.sh scan "$VENDOR/cores/"*.so || stop "a core in $VENDOR has libco's old co_switch"
 # With no public key in res/update/keys the image has System Update off, and
 # the release has no update files. With one, a published release must carry a
 # signed list: the private key is checked for now, before the long build.

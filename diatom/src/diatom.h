@@ -349,6 +349,12 @@ typedef enum {
 	DIATOM_MSG_PLAYER2,    /* report whether it is on, and what it gives */
 	DIATOM_MSG_SETPLAYER2, /* turn it on or off: `on` = 1 | 0; for an on,
 	                        * `buttons` and `players` */
+	/* Same Buttons (ZyperOS's in-game Player 2 row): the handheld's own
+	 * buttons are player 2's too, port 1 answering as port 0, for a game
+	 * played in turns on one handheld. Only while a game is loaded, and
+	 * never while a guest has port 1 (env.c's diatom_input_set_same). */
+	DIATOM_MSG_SAME,       /* report whether it is on */
+	DIATOM_MSG_SETSAME,    /* turn it on or off: `on` = 1 | 0 */
 	/* POWER held, with the launcher's Power Button on Hold: the settings
 	 * pill fills over the game while it is. `on` = 1 with `ms` (the hold's
 	 * length, in `count`) and `at` (how far it has got, in `index`); `on` =
@@ -368,6 +374,15 @@ typedef enum {
 	 * (cheats.h), empty for none. Answered CHEATS count=N, or ERROR
 	 * code=bad_cheats with the codes as they were. */
 	DIATOM_MSG_SETCHEATS,
+	/* Fast Forward held by the launcher (ZyperOS's FN switch on Fast
+	 * Forward, src/fnswitch.h): `on` = 1 to Fast Forward's speed, 0 back
+	 * to 1x, at the game's next turn; the hotkeys still step it between.
+	 * Answered SPEED, as a step is. */
+	DIATOM_MSG_SETFFWD,
+	/* The screen's colors file (PANELGAMMA_COLOR_FILE) changed: the port
+	 * reads it again at the next frame, as it does when it takes the
+	 * display (diatom_port_screen_again). No answer. */
+	DIATOM_MSG_SETSCREEN,
 	/* The launcher went away - or was displaced by a newer one, which means
 	 * the same thing. The game keeps running. */
 	DIATOM_MSG_HANGUP
@@ -460,6 +475,15 @@ typedef struct {
 	 * the lock, "shot:l1,lock:l2" (chord.h, mchord); absent, none, as
 	 * ever: MENU's buttons the game's */
 	char menukeys[48];
+	/* RUN menu=: the player's MENU Button where it is not the handheld's own
+	 * key (ZyperOS's src/menubutton.h): "r3" or "l3", that stick's press is
+	 * MENU; "select", SELECT alone held a second is MENU (chord.h's
+	 * chord_menu_hold). Absent, the handheld's own MENU, as ever */
+	char menu[8];
+	/* RUN menumark=, beside menu=select: MENU's key as the launcher writes
+	 * it, for the settings pill over SELECT's hold (diatom_port_menu_hold):
+	 * "" its three dots, else its word (MENU, FN). Absent, the dots */
+	char menumark[8];
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */
@@ -542,6 +566,20 @@ uint32_t diatom_input_stick_keys(uint32_t *hold);
  * RUN that does not say so. SETLSTICK says it again over a game that runs
  * or is paused: the in-game menu's Controls tab's row. */
 void diatom_input_set_lstick(bool on);
+/* RUN menu=r3 or menu=l3, the player's MENU Button (ZyperOS's
+ * src/menubutton.h): that stick's press (DIATOM_BIT) is MENU, in the pad
+ * Diatom and the core read, so the core never sees it; 0, the handheld's own
+ * MENU alone, at every RUN that does not say so */
+void diatom_input_set_menu_as(uint32_t bit);
+uint32_t diatom_env_menu_as(void);
+/* Same Buttons: port 1 answers as port 0, its joypad and its sticks, read
+ * through the same map, turbo and SELECT chords, so a game played in turns
+ * hears the same pad as player 2 (my pick in the Take Turns lab, 2026-12-10:
+ * both controllers at once). Port 1 is a guest's while player 2 is on
+ * (player2.h): a guest wins over this, whatever it says. Off at every RUN
+ * and every end of a game (main.c), and until said. */
+void diatom_input_set_same(bool on);
+bool diatom_input_same(void);
 /* The pad read now, and the pad as it is, with the left stick's d-pad in
  * both where RUN lstick=dpad says so: what Diatom reads the pad with, for
  * itself and for the core, in place of the port's own two */

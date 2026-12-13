@@ -4,8 +4,9 @@
 # reads: the packages pvr-ge8300 and xr829-firmware (the sums they check, the
 # links, and the image's lists in /usr/share/zyperos/closed, which
 # init.d/brick checks the card against at every start), make brick-fetch
-# (scripts/fetch-brick-inputs.sh), the ZyperOS Installer (its build.rs), and
-# System Update (ZyperOS's tools/update-pack.py, from the image's lists).
+# (scripts/fetch-brick-inputs.sh), and, from the image's lists, the ZyperOS
+# Installer (it reads them out of the image it writes) and System Update
+# (ZyperOS's tools/update-pack.py).
 # ZyperOS's make check-brick-closed holds them to it.
 #
 # A line a file: its package; its path in that package's folder (BRICK_GPU

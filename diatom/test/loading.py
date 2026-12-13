@@ -4,8 +4,9 @@
     w= h= seq= stage=) as the load starts, so the launcher has the hold to
     draw it; a stand-in launcher writes it at once, and nothing reaches the
     panel before the hold: then its frames, first what the panel showed,
-    then the picture. RUNNING follows the load, and the game's frames
-    replace the picture.
+    then the picture, as Diatom's log counts them and the panel ends on.
+    The load is held open until the panel shows the picture, then let go:
+    RUNNING follows it, and the game's frames replace the picture.
   - A load inside the hold is asked for too, LOADING always before its
     RUNNING (the launcher stops its drawing at the RUNNING), and costs
     nothing past the request: the stand-in writes a picture for each, as the
@@ -23,7 +24,7 @@ file (DIATOM_DESKFB), which is how the launcher's desk mode sees them.
 
     python3 test/loading.py [diatom stubcore.so]
 """
-import os, socket, struct, subprocess, sys, tempfile, time
+import os, re, socket, struct, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BIN = sys.argv[1] if len(sys.argv) > 2 else f"{ROOT}/build/desktop/diatom"
@@ -133,7 +134,13 @@ RUN = f"RUN\tcore={STUB}"
 LOAD = f"\tloading={PIC}\tloadhold=300\tloadin=100"
 
 # ---- a slow start ----------------------------------------------------------
-d = Diatom("slow", STUBCORE_LOAD_MS="1500")
+# The load held open until this side lets it go (STUBCORE_LOAD_UNTIL), once
+# the panel has shown the picture: a fixed 1.5 s load ended before the
+# picture was whole on a machine that ran Diatom late, and the frames this
+# side looked for were gone
+GO = f"{TMP}/slow.go"
+d = Diatom("slow", STUBCORE_LOAD_UNTIL=GO)
+first = None
 t0 = time.monotonic()
 d.send(RUN + LOAD)
 got = d.lines("LOADING", 10)
@@ -148,28 +155,65 @@ if asked:
     check("...and says the load's stage", f.get("stage") == "load", f)
     picture(PIC, int(f["seq"]), W, H)
     before = d.pixel()[1]
-    while time.monotonic() - t0 < 0.27:
-        time.sleep(0.005)
-    check("nothing is shown before the hold", d.pixel()[1] == before, d.pixel()[1] - before)
-    # the first frames come in from `from`; by the load-in's end, `to`
-    first, seen, end = None, set(), time.time() + 1.0
+    # the first frame, then the panel on the picture: waited for, under a
+    # ceiling only a machine that never shows them reaches. Which frames of
+    # the load-in pass this side's look is the machine's; Diatom's log says
+    # what it drew and handed to the panel (below)
+    first, end = None, time.time() + 10
     while time.time() < end:
         c, n = d.pixel()
-        if first is None and n != before: first = time.monotonic() - t0
-        seen.add(c)
+        if n != before:
+            if first is None: first = time.monotonic() - t0
+            if c == TO: break
         time.sleep(0.005)
-    check("its first frame at the hold, the picture ready (within two frames of 300 ms)",
-          first is not None and 0.29 <= first <= 0.38, f"{(first or 0) * 1000:.0f} ms")
-    check("its frames reach the panel: from what it showed to the picture",
-          FROM in seen or any(c not in (TO, 0) for c in seen), sorted(hex(c) for c in seen)[:6])
-    check("...and end on the picture", d.pixel()[0] == TO, hex(d.pixel()[0]))
+    check("...and the panel ends on the picture, the load still going", d.pixel()[0] == TO, hex(d.pixel()[0]))
+    open(GO, "w").close()
     got = d.lines("RUNNING", 10)
     check("RUNNING follows the load", any(l[1].startswith("RUNNING") for l in got), got)
-    time.sleep(0.3)
+    end = time.time() + 10
+    while time.time() < end and d.pixel()[0] == TO:
+        time.sleep(0.005)
     check("the game's frames replace the picture", d.pixel()[0] != TO, hex(d.pixel()[0]))
 d.send("STOP")
 d.lines("EXIT", 10)
 log = d.close()
+# The first frame at the hold, the picture ready for it: by Diatom's own
+# clock and count, as its log says them (src/loading.c, show). Its first look
+# after the hold found the launcher's file complete and drew it, so the
+# picture was not waited for past the hold; and never before the hold, by
+# Diatom's clock or by this side's (which began before Diatom's). How late
+# after the hold the thread woke is the machine's: with Diatom off the CPU
+# 400 ms around the hold this side saw the first frame at 510 ms, as a train's
+# check-linux did at a load of 70, while Diatom drew it at its first look.
+hold = re.search(r"loading: the hold, (\d+) ms, at (\d+) ms in: its picture's file (complete|not there yet)", log)
+look = re.search(r"loading: its picture at look (\d+) ", log)
+# Nothing before the hold: the picture thread's first look, the first thing
+# it does past the request and before any frame, came at the hold or after by
+# Diatom's own clock. This side's look at its own 270 ms said so only when
+# this side was on time: a test taken off the CPU across the hold saw the
+# frames that came after it and read them as early.
+check("nothing is shown before the hold (Diatom's first look at or past it)",
+      hold is not None and int(hold.group(2)) >= int(hold.group(1)) == 300,
+      hold.group(0) if hold else [l for l in log.splitlines() if "loading" in l])
+check("its first frame at the hold, the picture ready (the hold's first look found it and drew it)",
+      first is not None and first >= 0.29 and hold is not None and look is not None
+      and int(hold.group(2)) >= int(hold.group(1)) == 300 and hold.group(3) == "complete"
+      and look.group(1) == "1",
+      f"{(first or 0) * 1000:.0f} ms here; Diatom: {hold.group(0) if hold else None}, "
+      f"{look.group(0) if look else None}")
+# The load-in as Diatom drew it and handed it to the panel (src/loading.c,
+# show): over the launcher's picture of what the panel showed, its first
+# frame all of that (0/256 of the picture), and a later frame the picture
+# whole. Read from its log, not caught as the frames pass: a busy machine's
+# look here missed the load-in's 100 ms, or the whole picture before the
+# load ended
+loadin = re.search(r"loading: its load-in, (\d+) ms, over (.+?): frame 1 at (\d+)/256 of the picture; "
+                   r"the picture whole at frame (\d+), (\d+) ms after it came", log)
+check("its frames reach the panel: from what it showed to the picture",
+      first is not None and loadin is not None and loadin.group(1) == "100"
+      and loadin.group(2) == "the launcher's picture of what the panel showed"
+      and loadin.group(3) == "0" and int(loadin.group(4)) >= 2 and int(loadin.group(5)) >= 100,
+      loadin.group(0) if loadin else [l for l in log.splitlines() if "loading" in l])
 check("Diatom says the picture came and what it cost",
       "its picture shown" in log and "of CPU" in log,
       [l for l in log.splitlines() if "loading" in l])
@@ -243,7 +287,9 @@ if asked:
     time.sleep(0.2)
     check("a picture for another request is not shown", d.pixel()[0] != TO, hex(d.pixel()[0]))
     picture(PIC, int(f["seq"]), W, H)
-    end = time.time() + 1.0
+    # waited for under a ceiling only a Diatom that never shows it reaches: a
+    # fixed second ran out on a busy machine before Diatom's next look
+    end = time.time() + 10
     while time.time() < end and d.pixel()[0] != TO:
         time.sleep(0.01)
     check("...this one's is", d.pixel()[0] == TO, hex(d.pixel()[0]))

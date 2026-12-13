@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * ZyperOS's BatleXP G350 device tree: ROCKNIX's (rk3326-batlexp-g350.dts,
+ * unchanged beside it) with ZyperOS's boot-card order (mmc0 = TF1 sdmmc),
+ * stock G350 battery curve, active-high headphone jack detection, VOP gamma
+ * LUT, hardware watchdog, 90-phase SDR104 tuning, clean 1 kHz PWM0 rumble
+ * motor (with boot-time GPIO hog so it does not buzz before joypad probe),
+ * single-port USB-C device mode, stock dc_det_gpio monitor, green power
+ * LED on gpio2 PB5, and 328/528/666 MHz DDR scaling.
+ */
+#include "rk3326-batlexp-g350.dts"
+
+/ {
+	aliases {
+		mmc0 = &sdmmc;
+		mmc1 = &sdio;
+	};
+};
+
+/*
+ * Stock BatleXP G350 battery (rk3326-batlexp-linux.dtb): 3151 mAh design
+ * capacity, 146 mOhm internal resistance, 21-point OCV curve from 4.172 V
+ * (100%) down to 3.400 V (0%). Max charge voltage held at 4.20 V (as
+ * arkos4clone and mainline RK817 do; stock uses 4.25 V).
+ */
+&battery {
+	charge-full-design-microamp-hours = <3151000>;
+	charge-term-current-microamp = <320000>;
+	constant-charge-current-max-microamp = <2000000>;
+	constant-charge-voltage-max-microvolt = <4200000>;
+	factory-internal-resistance-micro-ohms = <146000>;
+	voltage-max-design-microvolt = <4172000>;
+	voltage-min-design-microvolt = <3400000>;
+	ocv-capacity-table-0 =
+		<4172000 100>, <4092000 95>, <4035000 90>, <3990000 85>,
+		<3939000 80>,  <3895000 75>, <3852000 70>, <3807000 65>,
+		<3762000 60>,  <3713000 55>, <3672000 50>, <3647000 45>,
+		<3629000 40>,  <3613000 35>, <3598000 30>, <3578000 25>,
+		<3550000 20>,  <3519000 15>, <3479000 10>, <3438000 5>,
+		<3400000 0>;
+};
+
+/*
+ * Headphone jack detection: gpio2 PC6, active high as in ROCKNIX's
+ * rk3326-gameconsole-r3xs.dtsi (inherited unchanged). Proven on real
+ * BatleXP G350 hardware (2026-12-07): gpio2-22 has input pull-down and
+ * reads low ("in lo") with nothing in the jack; overriding it to
+ * GPIO_ACTIVE_LOW falsely reported headphones plugged in and routed audio
+ * to HP, muting the speaker on SPKO.
+ */
+
+/*
+ * Power LED: green LED on gpio2 PB5 (active low — driven low keeps it solid
+ * green while powered on; verified on real BatleXP G350 hardware 2026-12-07).
+ * The separate orange LED is hardware-wired to the charger IC. Disable
+ * r3xs.dtsi's unused blue heartbeat LED on gpio0 PC1.
+ */
+&blue_led {
+	status = "disabled";
+};
+
+&leds {
+	power_led: led-1 {
+		color = <LED_COLOR_ID_GREEN>;
+		function = LED_FUNCTION_POWER;
+		gpios = <&gpio2 RK_PB5 GPIO_ACTIVE_LOW>;
+		default-state = "on";
+	};
+};
+
+/*
+ * VOP-B gamma LUT range, as on the Pixel 2 and R36S (kernel patch 7):
+ * enables Screen Colors, Night Mode, sub-floor brightness dimming (rungs 9
+ * and 13), and Brightness Boost.
+ */
+&vopb {
+	reg = <0x0 0xff460000 0x0 0x260>, <0x0 0xff460a00 0x0 0x400>;
+	reg-names = "regs", "gamma_lut";
+};
+
+/*
+ * Stock dc_det_gpio on gpio0 PB3 exposed read-only as gpio-charger
+ * (dc-charger), so both rk817-charger and dc-charger are observable in
+ * sysfs and logs on real hardware.
+ */
+/ {
+	dc_charger: dc-charger {
+		compatible = "gpio-charger";
+		charger-type = "mains";
+		gpios = <&gpio0 RK_PB3 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&dc_det>;
+	};
+};
+
+/*
+ * Hardware watchdog, petted by the kernel until plastron's hwdog takes over.
+ */
+&wdt {
+	status = "okay";
+};
+
+/*
+ * Boot card SDR104 tuning in 4-degree steps (90 phases instead of 360), as
+ * on the Pixel 2 and R36S.
+ */
+&sdmmc {
+	rockchip,desired-num-phases = <90>;
+};
+
+/*
+ * PWM0 rumble motor on GPIO0_B7: held low as a GPIO from gpio0 probe until
+ * rocknix-singleadc-joypad switches the pin to PWM0 and settles it at 0%
+ * duty (kernel patch 8-px2-joypad-rumble), avoiding a ~300 ms buzz during
+ * boot. 1 kHz PWM period (1000000 ns, normal polarity) instead of ROCKNIX's
+ * 200 ms (5 Hz), matching the Pixel 2's smooth partial-strength vibration.
+ */
+&gpio0 {
+	rumble-off-hog {
+		gpio-hog;
+		gpios = <RK_PB7 GPIO_ACTIVE_HIGH>;
+		output-low;
+		line-name = "rumble-off";
+	};
+};
+
+&pwm0 {
+	/delete-property/ pinctrl-names;
+	/delete-property/ pinctrl-0;
+	status = "okay";
+};
+
+&joypad {
+	pinctrl-0 = <&btn_pins &pwm0_pin>;
+	/delete-property/ pinctrl-1;
+	pwms = <&pwm0 0 1000000 0>;
+	pwm-names = "enable";
+};
+
+/*
+ * Single top USB-C DC/OTG port: proven on real BatleXP G350 hardware
+ * (2026-12-07) that enabling u2phy_otg permanently reads USB-HOST=1 with no
+ * cable plugged in (ID pin grounded on PCB, matching why stock
+ * rk3326-batlexp-linux.dtb and r3xs.dtsi disable u2phy_otg). Keep u2phy_otg
+ * disabled (inherited from r3xs.dtsi), keep otg_switch off at boot, and drop
+ * role-switch-default-mode so dwc2 never sources 5 V onto a charger or PC.
+ */
+&otg_switch {
+	/delete-property/ regulator-boot-on;
+};
+
+&usb20_otg {
+	vbus-supply = <&otg_switch>;
+	/delete-property/ role-switch-default-mode;
+	status = "okay";
+};
+
+/*
+ * DDR scaling: stock rk3326-batlexp-linux.dtb enables 528, 666 and 786 MHz,
+ * arkos4clone runs max_ddrfreq=666, and stock ddr_timing matches kernel
+ * patch 2-rk3326-037's px30_default_timing field-for-field. 328 MHz for a
+ * still shelf, 528 MHz intermediate, and 666 MHz at full speed, switched in
+ * vertical blank (9-px2-px30-dmc-vblank.patch). Each step's voltage is
+ * rk3326.dtsi's own for that rate (its dmc_opp_table: 0.95 V at 328 MHz,
+ * 0.975 V at 528 and 1.05 V at 666), all in vdd_logic's 0.95 to 1.15 V
+ * (r3xs.dtsi).
+ */
+/ {
+	g350_dmc_opp_table: opp-table-dmc-g350 {
+		compatible = "operating-points-v2";
+
+		opp-328000000 {
+			opp-hz = /bits/ 64 <328000000>;
+			opp-microvolt = <950000>;
+		};
+
+		opp-528000000 {
+			opp-hz = /bits/ 64 <528000000>;
+			opp-microvolt = <975000>;
+		};
+
+		opp-666000000 {
+			opp-hz = /bits/ 64 <666000000>;
+			opp-microvolt = <1050000>;
+		};
+	};
+};
+
+&dmc {
+	center-supply = <&vdd_logic>;
+	operating-points-v2 = <&g350_dmc_opp_table>;
+	status = "okay";
+};

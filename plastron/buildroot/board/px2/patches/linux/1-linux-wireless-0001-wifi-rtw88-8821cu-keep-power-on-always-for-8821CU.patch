@@ -1,0 +1,163 @@
+From: Ping-Ke Shih <pkshih@realtek.com>
+Date: Tue, 28 May 2024 11:48:13 +0800
+Subject: [PATCH] wifi: rtw88: 8821cu: keep power on always for 8821CU
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+This chip fails to reliably wake up from power off.
+
+Reported-by: Marcin Ślusarz <marcin.slusarz@gmail.com>
+Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
+Link: https://lore.kernel.org/linux-wireless/20240614121339.525935-1-mslusarz@renau.com/
+Upstream: not merged. Ping-Ke Shih, rtw88's maintainer at Realtek, wrote
+it in the thread "wifi: rtw88: 8821CU hangs after some number of
+power-off/on cycles" (https://lore.kernel.org/linux-wireless/3cc9cc75468d487c988dbacd8dfc5f57@realtek.com/),
+Marcin Slusarz posted it as [PATCH v2 1/2] on 2024-06-14, and the review
+asked only for a longer commit message and no Change-Id line (dropped
+here). No v3 followed; rtw-next does not have it (2026-12-10).
+
+Why ZyperOS carries it: rtw88 powers the 8821C off whenever the radio
+is idle (IPS) and on again, with a new firmware download, for each scan.
+An RTL8811CU stick on the R36S's dwc2 OTG port resets itself at those
+cycles and drops off USB again and again (it comes back as its CD-drive
+id, 0bda:1a2b). With this patch and the next one, on the same R36S and
+kernel, the stick stayed connected for 11 minutes, with no drop and
+scans working. Only a USB 8821C (8821CU, 8811CU) is kept powered: every
+other rtw88 chip powers off as before. Ported to 7.1.2 with no change to
+the hunks.
+---
+ drivers/net/wireless/realtek/rtw88/mac80211.c |  2 +-
+ drivers/net/wireless/realtek/rtw88/main.c     | 10 ++++++++--
+ drivers/net/wireless/realtek/rtw88/main.h     |  2 ++
+ drivers/net/wireless/realtek/rtw88/ps.c       |  5 ++++-
+ drivers/net/wireless/realtek/rtw88/ps.h       |  2 +-
+ drivers/net/wireless/realtek/rtw88/usb.c      |  3 +++
+ drivers/net/wireless/realtek/rtw88/wow.c      |  2 +-
+ 7 files changed, 20 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/mac80211.c b/drivers/net/wireless/realtek/rtw88/mac80211.c
+index 766f22d..7f7e555 100644
+--- a/drivers/net/wireless/realtek/rtw88/mac80211.c
++++ b/drivers/net/wireless/realtek/rtw88/mac80211.c
+@@ -98,7 +98,7 @@ static int rtw_ops_config(struct ieee80211_hw *hw, int radio_idx, u32 changed)
+ 	if ((changed & IEEE80211_CONF_CHANGE_IDLE) &&
+ 	    (hw->conf.flags & IEEE80211_CONF_IDLE) &&
+ 	    !test_bit(RTW_FLAG_SCANNING, rtwdev->flags))
+-		rtw_enter_ips(rtwdev);
++		rtw_enter_ips(rtwdev, false);
+ 
+ out:
+ 	mutex_unlock(&rtwdev->mutex);
+diff --git a/drivers/net/wireless/realtek/rtw88/main.c b/drivers/net/wireless/realtek/rtw88/main.c
+index cd92543..aa3a683 100644
+--- a/drivers/net/wireless/realtek/rtw88/main.c
++++ b/drivers/net/wireless/realtek/rtw88/main.c
+@@ -327,7 +327,7 @@ static void rtw_ips_work(struct work_struct *work)
+ 
+ 	mutex_lock(&rtwdev->mutex);
+ 	if (rtwdev->hw->conf.flags & IEEE80211_CONF_IDLE)
+-		rtw_enter_ips(rtwdev);
++		rtw_enter_ips(rtwdev, false);
+ 	mutex_unlock(&rtwdev->mutex);
+ }
+ 
+@@ -668,7 +668,7 @@ free:
+ 	rtw_iterate_stas_atomic(rtwdev, rtw_reset_sta_iter, rtwdev);
+ 	rtw_iterate_vifs_atomic(rtwdev, rtw_reset_vif_iter, rtwdev);
+ 	bitmap_zero(rtwdev->hw_port, RTW_PORT_NUM);
+-	rtw_enter_ips(rtwdev);
++	rtw_enter_ips(rtwdev, true);
+ }
+ 
+ static void rtw_fw_recovery_work(struct work_struct *work)
+@@ -1378,6 +1378,9 @@ int rtw_power_on(struct rtw_dev *rtwdev)
+ 	bool wifi_only;
+ 	int ret;
+ 
++	if (rtwdev->always_power_on && test_bit(RTW_FLAG_POWERON, rtwdev->flags))
++		return 0;
++
+ 	ret = rtw_hci_setup(rtwdev);
+ 	if (ret) {
+ 		rtw_err(rtwdev, "failed to setup hci\n");
+@@ -1538,6 +1541,9 @@ int rtw_core_start(struct rtw_dev *rtwdev)
+ 
+ void rtw_power_off(struct rtw_dev *rtwdev)
+ {
++	if (rtwdev->always_power_on)
++		return;
++
+ 	rtw_hci_stop(rtwdev);
+ 	rtw_coex_power_off_setting(rtwdev);
+ 	rtw_mac_power_off(rtwdev);
+diff --git a/drivers/net/wireless/realtek/rtw88/main.h b/drivers/net/wireless/realtek/rtw88/main.h
+index 9c0b746..217b6af 100644
+--- a/drivers/net/wireless/realtek/rtw88/main.h
++++ b/drivers/net/wireless/realtek/rtw88/main.h
+@@ -2113,6 +2113,8 @@ struct rtw_dev {
+ 	bool beacon_loss;
+ 	struct completion lps_leave_check;
+ 
++	bool always_power_on;
++
+ 	struct rtw_debugfs *debugfs;
+ 
+ 	u8 sta_cnt;
+diff --git a/drivers/net/wireless/realtek/rtw88/ps.c b/drivers/net/wireless/realtek/rtw88/ps.c
+index add5a20..a4092d4 100644
+--- a/drivers/net/wireless/realtek/rtw88/ps.c
++++ b/drivers/net/wireless/realtek/rtw88/ps.c
+@@ -24,8 +24,11 @@ static int rtw_ips_pwr_up(struct rtw_dev *rtwdev)
+ 	return ret;
+ }
+ 
+-int rtw_enter_ips(struct rtw_dev *rtwdev)
++int rtw_enter_ips(struct rtw_dev *rtwdev, bool force)
+ {
++	if (!force && rtwdev->always_power_on)
++		return 0;
++
+ 	if (!test_bit(RTW_FLAG_POWERON, rtwdev->flags))
+ 		return 0;
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/ps.h b/drivers/net/wireless/realtek/rtw88/ps.h
+index 5ae83d2..92057d0 100644
+--- a/drivers/net/wireless/realtek/rtw88/ps.h
++++ b/drivers/net/wireless/realtek/rtw88/ps.h
+@@ -15,7 +15,7 @@
+ #define LEAVE_LPS_TRY_CNT	5
+ #define LEAVE_LPS_TIMEOUT	msecs_to_jiffies(100)
+ 
+-int rtw_enter_ips(struct rtw_dev *rtwdev);
++int rtw_enter_ips(struct rtw_dev *rtwdev, bool force);
+ int rtw_leave_ips(struct rtw_dev *rtwdev);
+ 
+ void rtw_power_mode_change(struct rtw_dev *rtwdev, bool enter);
+diff --git a/drivers/net/wireless/realtek/rtw88/usb.c b/drivers/net/wireless/realtek/rtw88/usb.c
+index 718940e..d8ffaf6 100644
+--- a/drivers/net/wireless/realtek/rtw88/usb.c
++++ b/drivers/net/wireless/realtek/rtw88/usb.c
+@@ -1268,6 +1268,9 @@ int rtw_usb_probe(struct usb_interface *intf, const struct usb_device_id *id)
+ 	rtwdev->hci.ops = &rtw_usb_ops;
+ 	rtwdev->hci.type = RTW_HCI_TYPE_USB;
+ 
++	if (rtwdev->chip->id == RTW_CHIP_TYPE_8821C)
++		rtwdev->always_power_on = true;
++
+ 	rtwusb = rtw_get_usb_priv(rtwdev);
+ 	rtwusb->rtwdev = rtwdev;
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/wow.c b/drivers/net/wireless/realtek/rtw88/wow.c
+index 16ddee5..a90c8b3 100644
+--- a/drivers/net/wireless/realtek/rtw88/wow.c
++++ b/drivers/net/wireless/realtek/rtw88/wow.c
+@@ -620,7 +620,7 @@ static int rtw_wow_restore_ps(struct rtw_dev *rtwdev)
+ 	int ret = 0;
+ 
+ 	if (rtw_wow_no_link(rtwdev) && rtwdev->wow.ips_enabled)
+-		ret = rtw_enter_ips(rtwdev);
++		ret = rtw_enter_ips(rtwdev, false);
+ 
+ 	return ret;
+ }

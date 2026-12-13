@@ -2,29 +2,39 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # make check-portlibs: the libraries PortMaster's ports and their runtimes
 # load from the system (plastron's buildroot/board/zyperos/ports-libs.txt),
-# and the commands their scripts run from it (ports-cmds.txt beside it), are
-# asked for in the image of every device whose ZyperOS runs ports.
+# the commands their scripts run from it (ports-cmds.txt beside it), and the
+# Python modules they import from its Python (ports-python.txt), are asked
+# for in the image of every device whose ZyperOS runs ports.
 #
 # A library a port loads from the system and the image lacks stops the port
 # at its start: every Westonpack port (PortMaster's Weston and Xwayland
 # runtime, weston_pkg_0.2) did, "wp_weston: error while loading shared
 # libraries: libevdev.so.2", on 1.1.0-rc.6, and libudev.so.1 on 1.1.0. A
 # command missing stops a port where its script runs it: the GameMaker ports
-# did at "zip -r -0 game.port ./assets/" on 1.1.0. So, for each device with
-# HAS_PORTS=1 in its sd/<device>/device.sh (the Pixel 2, the R36S, the Brick
-# and the Smart Pro), each line's option is set in the device's Buildroot
-# config (its defconfig with the fragments plastron's scripts/build.sh merges
-# over it, in its flavor's order: board/zyperos/zyperos.config on the Pixel 2
-# and the R36S, board/zyperos/ports.config on all four, and the R36S's own
+# did at "zip -r -0 game.port ./assets/" on 1.1.0. A Python module missing
+# stops whatever imports it: the katanazero port stopped at its start on
+# 1.1.1, "No module named '_bz2'", as Python's bz2 module was off while
+# libbz2 itself was in the image. So, for each device with
+# HAS_PORTS=1 in its sd/<device>/device.sh (every handheld in
+# config/handhelds is asked: today the Pixel 2, the R36S, the Brick and the
+# Smart Pro all run them), each line's option is set in the device's
+# Buildroot config (its defconfig with the fragments plastron's
+# scripts/build.sh merges over it, in its flavor's order: today
+# board/zyperos/zyperos.config on the Pixel 2 and the R36S,
+# board/zyperos/ports.config on all four, and the R36S's own
 # board/r36s/r36s.config last), and
 # each line's package is in the device's package list
 # (board/<board>/third-party-packages.md, which plastron's make release holds
 # to the build's own manifest). The board's own list of libraries goes with
 # the shared one where it has one (board/px2/ports-libs.txt, the Pixel 2's
-# GPU libraries). A line whose
+# GPU libraries, which hold for the R36S's same Mesa too), and Mesa's own
+# meson options must build each of Mesa's there (OpenGL ES 1.1 was off on
+# 1.1.1). A line whose
 # option is "-" is a library another package brings in; its package must
-# still be listed. The same for each command. A busybox applet's option is
-# BusyBox's own (CONFIG_PGREP), which no Buildroot config holds: it must be
+# still be listed. The same for each command and each Python module (its
+# package python3, its option the one that builds it). A busybox applet's
+# option is BusyBox's own (CONFIG_PGREP), which no Buildroot config holds:
+# it must be
 # set in the BusyBox fragments the device's defconfig lists, the last word on
 # it in their order "=y", as BusyBox's merge reads them. Buildroot's own
 # BusyBox config is not here, so an applet counts only when a fragment asks
@@ -39,13 +49,18 @@
 # relative links as Buildroot makes them, in /usr/lib or /lib) passes; one
 # missing, or a link to nothing, fails and names it; an empty list or no
 # folder is an error, not a pass. The same for the commands: executables in
-# /usr/bin, /bin, /usr/sbin or /sbin, files or relative links. No image is
-# built: plastron's release checks the real one.
+# /usr/bin, /bin, /usr/sbin or /sbin, files or relative links; the Python
+# modules: files in /usr/lib/python3.<minor>/lib-dynload. No image is
+# built: plastron's release checks the real one. GNU grep's options are asked
+# for the same way (ports-cmds.txt's grep, BR2_PACKAGE_GREP): BusyBox's grep,
+# which a link to busybox is, does not count for a command whose package is
+# not busybox, and the ports' scripts need --line-buffered and -P.
 set -u
 
 P=plastron/buildroot
 LIST=$P/board/zyperos/ports-libs.txt
 CMDS=$P/board/zyperos/ports-cmds.txt
+PY=$P/board/zyperos/ports-python.txt
 LIBS=plastron/scripts/ports-libs.sh
 D=build-native/portlibs-check
 fails=0
@@ -54,6 +69,7 @@ ok() { echo "  ok   $*"; }
 
 [ -f "$LIST" ] || { echo "FAIL no $LIST"; exit 1; }
 [ -f "$CMDS" ] || { echo "FAIL no $CMDS"; exit 1; }
+[ -f "$PY" ] || { echo "FAIL no $PY"; exit 1; }
 
 # The list itself: four fields or more, a soname, an option or "-", once each
 lines=$(grep -v '^[[:space:]]*#' "$LIST" | grep -c '[^[:space:]]')
@@ -91,6 +107,24 @@ fi
 twice=$(grep -v '^[[:space:]]*#' "$CMDS" | awk 'NF { print $1 }' | sort | uniq -d)
 [ -z "$twice" ] || fail "listed twice in $CMDS: $twice"
 
+# The Python modules' list: a module's name, Python's own package and an
+# option of its, once each
+mods=$(grep -v '^[[:space:]]*#' "$PY" | grep -c '[^[:space:]]')
+[ "$mods" -gt 0 ] || fail "$PY lists no Python module"
+grep -v '^[[:space:]]*#' "$PY" | while read -r mod pkg opt who; do
+	[ -n "$mod" ] || continue
+	case $mod in *[!A-Za-z0-9_]* | [0-9]*) echo "  FAIL '$mod' in $PY is no module name" ;; esac
+	[ "$pkg" = python3 ] || echo "  FAIL $mod: its package is $pkg, not python3"
+	case $opt in BR2_PACKAGE_PYTHON3 | BR2_PACKAGE_PYTHON3_*) ;; *) echo "  FAIL $mod: '$opt' is not an option of Python's" ;; esac
+	[ -n "$who" ] || echo "  FAIL $mod: no word of what imports it"
+done > "$D.py"
+if [ -s "$D.py" ]; then
+	cat "$D.py"
+	fails=$((fails + $(wc -l < "$D.py")))
+fi
+twice=$(grep -v '^[[:space:]]*#' "$PY" | awk 'NF { print $1 }' | sort | uniq -d)
+[ -z "$twice" ] || fail "listed twice in $PY: $twice"
+
 # The BusyBox fragments CONFIGS list (the last word on
 # BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES), as paths here, one a line
 bbfragments() {
@@ -116,8 +150,10 @@ applets() {
 	done
 }
 
-# device NAME CONFIGS... -- PACKAGES [BOARD_LIBS]: each line's option set,
-# its package listed, the board's own libraries' lines with the rest
+# device NAME CONFIGS... -- PACKAGES [BOARD_LIBS]: for a device that runs
+# ports, each line's option set, its package listed (PACKAGES "-": an image
+# no release builds yet, which has no list), the board's own libraries'
+# lines with the rest
 device() {
 	name=$1
 	shift
@@ -126,18 +162,13 @@ device() {
 	shift
 	pkgs=$1
 	board=${2:-}
-	if ! grep -qx 'HAS_PORTS=1' "sd/$name/device.sh" &&
-		! grep -q '^HAS_PORTS=1[[:space:]]' "sd/$name/device.sh"; then
-		ok "$name runs no ports (sd/$name/device.sh), so its image is not held to the list"
-		return
-	fi
 	for c in $configs; do [ -f "$c" ] || { fail "$name: no $c"; return; }; done
-	[ -f "$pkgs" ] || { fail "$name: no $pkgs"; return; }
+	[ "$pkgs" = - ] || [ -f "$pkgs" ] || { fail "$name: no $pkgs"; return; }
 	[ -z "$board" ] || [ -f "$board" ] || { fail "$name: no $board"; return; }
 	before=$fails
 	all=$lines
 	[ -n "$board" ] && all=$((lines + $(grep -v '^[[:space:]]*#' "$board" | grep -c '[^[:space:]]')))
-	cat "$LIST" ${board:+"$board"} "$CMDS" | while read -r so pkg opt who; do
+	cat "$LIST" ${board:+"$board"} "$CMDS" "$PY" | while read -r so pkg opt who; do
 		case $so in '' | '#'*) continue ;; esac
 		case $opt in CONFIG_*) opt=- ;; esac # BusyBox's, below
 		if [ "$opt" != - ]; then
@@ -148,7 +179,7 @@ device() {
 			[ "$last" = "$opt=y" ] ||
 				echo "  FAIL $name: $so needs $opt=y in$configs ($who)"
 		fi
-		grep -q "^| $pkg |" "$pkgs" ||
+		[ "$pkgs" = - ] || grep -q "^| $pkg |" "$pkgs" ||
 			echo "  FAIL $name: $so's package $pkg is not in $pkgs"
 	done > "$D.dev"
 	# shellcheck disable=SC2086
@@ -157,8 +188,10 @@ device() {
 		cat "$D.dev"
 		fails=$((fails + $(wc -l < "$D.dev")))
 	fi
+	listed=", and its package listed"
+	[ "$pkgs" != - ] || listed=" (no package list: no release builds its image yet, its flavor has no RELEASE=1)"
 	[ "$fails" -eq "$before" ] &&
-		ok "$name: every library the ports load ($all) and command they run ($cmds) is asked for, and its package listed"
+		ok "$name: every library the ports load ($all), command they run ($cmds) and Python module they import ($mods) is asked for$listed"
 }
 
 # A board's own list, as the shared one: a soname, an option or "-", once each
@@ -178,16 +211,94 @@ for b in $P/board/*/ports-libs.txt; do
 	fi
 done
 
-echo "the image of each device that runs ports asks for every library they load and command they run"
-device pixel2 "$P/configs/px2_defconfig" "$P/board/zyperos/zyperos.config" "$P/board/zyperos/ports.config" -- \
-	"$P/board/px2/third-party-packages.md" "$P/board/px2/ports-libs.txt"
-# The R36S's system is the Pixel 2's with its own last fragment; its release
-# reads no board list of its own (it has no board/r36s/ports-libs.txt)
-device r36s "$P/configs/r36s_defconfig" "$P/board/zyperos/zyperos.config" "$P/board/zyperos/ports.config" \
-	"$P/board/r36s/r36s.config" -- "$P/board/r36s/third-party-packages.md"
-device brick "$P/configs/brick_defconfig" "$P/board/zyperos/ports.config" -- "$P/board/brick/third-party-packages.md"
-device smartpro "$P/configs/smartpro_defconfig" "$P/board/zyperos/ports.config" -- \
-	"$P/board/smartpro/third-party-packages.md"
+echo "the image of each device that runs ports asks for every library they load, command they run and Python module they import"
+# Every handheld in config/handhelds, each from its plastron flavor as its
+# release reads it (plastron/scripts/release.sh): its defconfig with the
+# fragments over it in the flavor's order, its board's package list where a
+# release builds the image (RELEASE=1 in its flavor: release.sh holds the
+# list to the build; an image no release builds yet has none), and its
+# board's own list of libraries where the board has one (the Pixel 2's; the
+# R36S's board has none, so its release reads none, but its image has the
+# Pixel 2's Mesa, so the check holds it to that list too). A handheld another's
+# image carries (a line "id image" there) is held to that image's. A
+# handheld that runs ports and has no one flavor fails.
+PLASTRON_BOARDS=$P/board
+. plastron/scripts/flavor.sh
+. tools/kernelcfg.sh
+for name in $(kernel_handhelds); do
+	img=$(handheld_image "$name")
+	of=
+	[ "$img" = "$name" ] || of=" (the image of $img, config/handhelds)"
+	if ! grep -Eq '^HAS_PORTS=1([[:space:]]|$)' "sd/$img/device.sh" 2>/dev/null; then
+		ok "$name runs no ports (sd/$img/device.sh), so its image is not held to the list"
+		continue
+	fi
+	fl=$(flavor_of_device "$img")
+	if [ "$(printf '%s\n' "$fl" | grep -c .)" != 1 ]; then
+		fail "$name runs ports$of, and not one of plastron's flavors says DEVICE=$img: no image to read"
+		continue
+	fi
+	board=${fl%/*}
+	configs=$P/configs/$(flavor_get "$fl" DEFCONFIG)
+	for f in $(flavor_get "$fl" FRAGMENTS); do configs="$configs $P/board/$f"; done
+	pkgs=$board/third-party-packages.md
+	[ "$(flavor_get "$fl" RELEASE)" = 1 ] || [ -f "$pkgs" ] || pkgs=-
+	blibs=
+	[ -f "$board/ports-libs.txt" ] && blibs=$board/ports-libs.txt
+	# A flavor on the Pixel 2's system (its zyperos.config fragment) with no
+	# board list of its own, the R36S's and the G350's, is held to the Pixel
+	# 2's GPU libraries: the same Mesa is in its image
+	case " $(flavor_get "$fl" FRAGMENTS) " in
+	*" zyperos/zyperos.config "*) [ -n "$blibs" ] || blibs=$P/board/px2/ports-libs.txt ;;
+	esac
+	# shellcheck disable=SC2086 # plastron's paths, one a word
+	device "$name$of" $configs -- "$pkgs" $blibs
+done
+
+# Mesa's own libraries among them (package mesa3d-px2, the Pixel 2's, the
+# R36S's and QEMU's) are only there when its meson options build them:
+# libGLESv1_CM gles1, libGLESv2 gles2, libEGL egl, libgbm gbm, each
+# "-D<option>=enabled" in the device's build of it (MESA3D_PX2_CONF_OPTS, not
+# the build machine's HOST_ one). 1.1.1's had -Dgles1=disabled, so no
+# libGLESv1_CM.so.1, and Return to Castle Wolfenstein, an OpenGL ES 1.1 port,
+# got no context at any mode ("Couldn't get a visual", an R36S).
+MESA_MK=$P/package/mesa3d-px2/mesa3d-px2.mk
+BL=$P/board/px2/ports-libs.txt
+# mesa_built MK LIST: each of LIST's mesa3d-px2 libraries built by MK's options
+mesa_built() {
+	opts=$(sed -n '/^MESA3D_PX2_CONF_OPTS = /,/^$/p' "$1")
+	[ -n "$opts" ] || { echo "  FAIL $1 has no MESA3D_PX2_CONF_OPTS"; return; }
+	grep -v '^[[:space:]]*#' "$2" | while read -r so pkg opt who; do
+		[ "$pkg" = mesa3d-px2 ] || continue
+		case $so in
+		libGLESv1_CM.*) m=gles1 ;;
+		libGLESv2.*) m=gles2 ;;
+		libEGL.*) m=egl ;;
+		libgbm.*) m=gbm ;;
+		*) echo "  FAIL $so: no word here of which of Mesa's options builds it"; continue ;;
+		esac
+		printf '%s\n' "$opts" | grep -q -- "-D$m=enabled" ||
+			echo "  FAIL $so needs -D$m=enabled in $1's MESA3D_PX2_CONF_OPTS ($who)"
+	done
+}
+out=$(mesa_built "$MESA_MK" "$BL")
+nm=$(grep -v '^[[:space:]]*#' "$BL" | awk '$2 == "mesa3d-px2"' | grep -c .)
+if [ -z "$out" ] && [ "$nm" -gt 0 ]; then
+	ok "Mesa's options build each of its $nm libraries the ports load ($BL)"
+else
+	printf '%s\n' "${out:-  FAIL no mesa3d-px2 library in $BL}"
+	fails=$((fails + $(printf '%s\n' "${out:-x}" | grep -c .)))
+fi
+# Mesa as 1.1.1 built it, with no OpenGL ES 1: fails on libGLESv1_CM.so.1 alone
+sed 's/-Dgles1=enabled/-Dgles1=disabled/' "$MESA_MK" > "$D.mesa.mk"
+out=$(mesa_built "$D.mesa.mk" "$BL")
+if printf '%s\n' "$out" | grep -q 'libGLESv1_CM.so.1 needs -Dgles1=enabled' &&
+	[ "$(printf '%s\n' "$out" | grep -c FAIL)" -eq 1 ]; then
+	ok "Mesa as 1.1.1 built it (-Dgles1=disabled): fails on libGLESv1_CM.so.1 alone"
+else
+	fail "Mesa with -Dgles1=disabled did not fail on libGLESv1_CM.so.1 alone: $out"
+fi
+rm -f "$D.mesa.mk"
 
 # The fragments as 1.1.1-rc.7 had them: the Brick's alone, with no pgrep or
 # pkill, fails on those two and names them; the Pixel 2's had both
@@ -234,13 +345,14 @@ while read -r so pkg; do
 	fi
 done < "$D/names"
 # The commands, the same way: in each of the four folders in turn, and every
-# third one a relative link to busybox, as Buildroot installs its applets
+# BusyBox applet a relative link to busybox, as Buildroot installs them
 mkdir -p "$D/full/usr/bin" "$D/full/bin" "$D/full/usr/sbin" "$D/full/sbin"
 printf '#!/bin/sh\n' > "$D/full/bin/busybox"
 chmod 755 "$D/full/bin/busybox"
 grep -v '^[[:space:]]*#' "$CMDS" | awk 'NF { print $1 }' > "$D/cmdnames"
+grep -v '^[[:space:]]*#' "$CMDS" | awk 'NF { print $1, $2 }' > "$D/cmdpkgs"
 i=0
-while read -r cmd; do
+while read -r cmd cpkg; do
 	i=$((i + 1))
 	case $((i % 4)) in
 	0) dir=usr/bin up=../../bin ;;
@@ -248,13 +360,21 @@ while read -r cmd; do
 	2) dir=usr/sbin up=../../bin ;;
 	*) dir=sbin up=../bin ;;
 	esac
-	if [ $((i % 3)) -eq 0 ]; then
+	# a BusyBox applet is a link to busybox; any other package's command a file
+	if [ "$cpkg" = busybox ] && [ $((i % 2)) -eq 0 ]; then
 		ln -s "$up/busybox" "$D/full/$dir/$cmd"
 	else
 		printf '#!/bin/sh\n' > "$D/full/$dir/$cmd"
 		chmod 755 "$D/full/$dir/$cmd"
 	fi
-done < "$D/cmdnames"
+done < "$D/cmdpkgs"
+# The Python modules, as Buildroot's python3 installs them in lib-dynload
+PYD=usr/lib/python3.14/lib-dynload
+mkdir -p "$D/full/$PYD"
+grep -v '^[[:space:]]*#' "$PY" | awk 'NF { print $1 }' > "$D/pynames"
+while read -r mod; do
+	: > "$D/full/$PYD/$mod.cpython-314-aarch64-linux-gnu.so"
+done < "$D/pynames"
 # Where a made-up root keeps CMD (one folder only)
 cmdpath() {
 	for d in usr/bin bin usr/sbin sbin; do
@@ -297,7 +417,7 @@ fi
 # A command gone, one that is a link to nothing (busybox gone under an
 # applet), and one that is there but no program (not executable)
 cfirst=$(awk 'NR == 1 { print $1 }' "$D/cmdnames")
-clink=$(awk 'NR == 3 { print $1 }' "$D/cmdnames")
+clink=$(awk '$2 == "busybox" && NR % 2 == 0 { print $1; exit }' "$D/cmdpkgs")
 clast=$(awk 'END { print $1 }' "$D/cmdnames")
 cp -R "$D/full" "$D/cmd-gone"
 rm -f "$(cmdpath "$D/cmd-gone" "$cfirst")"
@@ -329,6 +449,21 @@ if [ "$s" -eq 1 ] && printf '%s\n' "$out" | grep -q "the command $clast is not i
 	ok "$clast there but not a program: fails and names it"
 else
 	fail "$clast not a program: exit $s, $out"
+fi
+
+# A Python module gone: _bz2, which the image lacked on every handheld up to
+# 1.1.1 (libbz2 itself was there, for Westonpack's Xwayland), so the
+# katanazero port stopped at its start ("No module named '_bz2'")
+cp -R "$D/full" "$D/py-gone"
+grep -qx _bz2 "$D/pynames" || fail "_bz2 is not in $PY: the katanazero port imports it"
+rm -f "$D/py-gone/$PYD/_bz2.cpython-314-aarch64-linux-gnu.so"
+out=$(sh "$LIBS" "$D/py-gone" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 1 ] &&
+	printf '%s\n' "$out" | grep -q "the Python module _bz2 is not in the image (python3, BR2_PACKAGE_PYTHON3_BZIP2): the katanazero port"; then
+	ok "an image without Python's _bz2 (1.1.1's): fails on it alone, and names the katanazero port"
+else
+	fail "an image without Python's _bz2: exit $s, $out"
 fi
 
 # The two the Westonpack runtime lacked on 1.1.0-rc.6, the image without
@@ -401,6 +536,83 @@ else
 	fail "an image without libwebp and libmodplug: exit $s, $out"
 fi
 
+# And what 1.1.1's lacked: what the libraries ports carry from Debian and
+# Ubuntu load from the system. Yatka stopped at its start on the R36S
+# ("./yatka: error while loading shared libraries: libzstd.so.1": its
+# libtiff.so.5's), and past that the system's loader stops it at
+# libpulse-simple.so.0, GLib's three, libsndfile.so.1 and libdbus-1.so.3
+# (its FluidSynth's and MikMod's) on the Pixel 2 and the R36S; the Brick
+# and the Smart Pro had GLib and D-Bus from their Bluetooth
+cp -R "$D/full" "$D/v111"
+yatka="libzstd.so.1 libpulse-simple.so.0 libpulse.so.0 libsndfile.so.1 libglib-2.0.so.0 libgobject-2.0.so.0 libgmodule-2.0.so.0 libdbus-1.so.3"
+for so in $yatka; do
+	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: the libraries Yatka and other ports carry load it"
+	rm -f "$D/v111/usr/lib/$so" "$D/v111/usr/lib/$so.real"
+done
+out=$(sh "$LIBS" "$D/v111" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 8 ] &&
+	printf '%s\n' "$out" | grep -q 'libzstd.so.1 is not in the image (zstd, BR2_PACKAGE_ZSTD): the libtiff.so.5 ports carry' &&
+	printf '%s\n' "$out" | grep -q 'libpulse-simple.so.0 is not in the image (libpulse, BR2_PACKAGE_LIBPULSE)' &&
+	printf '%s\n' "$out" | grep -q 'libdbus-1.so.3 is not in the image (dbus, BR2_PACKAGE_DBUS)'; then
+	ok "an image without what Yatka's libraries load (1.1.1's): fails on those eight, libzstd.so.1 (its libtiff.so.5), libpulse-simple.so.0 and libdbus-1.so.3 among them"
+else
+	fail "an image without what Yatka's libraries load: exit $s, $out"
+fi
+# The Brick's and the Smart Pro's 1.1.1: GLib and D-Bus there, the other
+# four not
+cp -R "$D/full" "$D/v111a133"
+for so in libzstd.so.1 libpulse-simple.so.0 libpulse.so.0 libsndfile.so.1; do
+	rm -f "$D/v111a133/usr/lib/$so" "$D/v111a133/usr/lib/$so.real"
+done
+out=$(sh "$LIBS" "$D/v111a133" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 4 ] &&
+	! printf '%s\n' "$out" | grep -q 'libglib-2.0.so.0 is not in the image'; then
+	ok "the Brick's 1.1.1 (GLib and D-Bus there): fails on the other four"
+else
+	fail "the Brick's 1.1.1 without zstd, libpulse and libsndfile: exit $s, $out"
+fi
+
+# And what 1.1.2-rc.1 lacked on every handheld: ICU, which PortMaster's .NET
+# runtime loads (Stardew Valley Mainline: "Couldn't find a valid ICU package
+# installed on the system"), all three libraries of it
+cp -R "$D/full" "$D/rc1"
+for so in libicuuc.so.78 libicui18n.so.78 libicudata.so.78; do
+	grep -q "^$so " "$D/names" || fail "$so is not in $LIST: PortMaster's .NET runtime loads ICU"
+	rm -f "$D/rc1/usr/lib/$so" "$D/rc1/usr/lib/$so.real"
+done
+out=$(sh "$LIBS" "$D/rc1" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 3 ] &&
+	printf '%s\n' "$out" | grep -q 'libicuuc.so.78 is not in the image (icu, BR2_PACKAGE_ICU)'; then
+	ok "an image without ICU (1.1.2-rc.1's): fails on its three libraries"
+else
+	fail "an image without ICU: exit $s, $out"
+fi
+# And the grep it had: BusyBox's applet, a link to busybox, where the ports
+# need GNU grep's options (--line-buffered, -P). It is a program and in the
+# right folder, so only its being BusyBox's fails; GNU grep's own file passes
+cp -R "$D/full" "$D/bbgrep"
+grep -qx 'grep grep' "$D/cmdpkgs" || fail "grep is not in $CMDS as GNU grep's (package grep): LCEReborn's launch script needs --line-buffered"
+f=$(cmdpath "$D/bbgrep" grep)
+rm -f "$f"
+ln -s "$(dirname "$f" | sed -e "s#^$D/bbgrep/##" -e 's#[^/]*#..#g')/bin/busybox" "$f"
+out=$(sh "$LIBS" "$D/bbgrep" 2>&1)
+s=$?
+if [ -L "$f" ] && [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'BusyBox')" -eq 1 ] &&
+	printf '%s\n' "$out" | grep -q "the command grep in the image is BusyBox's, not grep's (BR2_PACKAGE_GREP)"; then
+	ok "an image whose grep is BusyBox's (1.1.2-rc.1's): fails on grep alone"
+else
+	fail "an image whose grep is BusyBox's: exit $s, $out"
+fi
+# A BusyBox applet of BusyBox's own (pgrep) stays a link and passes
+if [ -L "$(cmdpath "$D/full" "$clink")" ] && sh "$LIBS" "$D/full" > /dev/null 2>&1; then
+	ok "a BusyBox applet ($clink) that is a link to busybox: passes, as BusyBox's own"
+else
+	fail "a BusyBox applet ($clink) as a link to busybox did not pass"
+fi
+
 # A board's own list (the Pixel 2's GPU libraries) read after the shared
 # one: all there passes, counting both; one of its own gone fails and names it
 BL=$P/board/px2/ports-libs.txt
@@ -435,11 +647,14 @@ if [ "$s" -eq 2 ]; then ok "a list of no library: an error"; else fail "a list o
 out=$(PORTS_CMDS=$D/empty-list/list.txt sh "$LIBS" "$D/full" 2>&1)
 s=$?
 if [ "$s" -eq 2 ]; then ok "a list of no command: an error"; else fail "a list of no command: exit $s, $out"; fi
+out=$(PORTS_PYTHON=$D/empty-list/list.txt sh "$LIBS" "$D/full" 2>&1)
+s=$?
+if [ "$s" -eq 2 ]; then ok "a list of no Python module: an error"; else fail "a list of no Python module: exit $s, $out"; fi
 out=$(sh "$LIBS" "$D/no-such-root" 2>&1)
 s=$?
 if [ "$s" -eq 2 ]; then ok "no root folder: an error"; else fail "no root folder: exit $s, $out"; fi
 
-rm -rf "$D" "$D.list" "$D.cmds" "$D.dev" "$D.board"
+rm -rf "$D" "$D.list" "$D.cmds" "$D.py" "$D.dev" "$D.board"
 if [ "$fails" -gt 0 ]; then
 	echo "check-portlibs: $fails failed"
 	exit 1

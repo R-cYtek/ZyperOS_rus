@@ -1,0 +1,20 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] A panic restarts the handheld 10 s later, as the Brick's does.
+ board/brick/linux/patches/0056 puts CONFIG_PANIC_TIMEOUT=10 in
+ brick_defconfig, but smartpro_defconfig (0001 here) is a copy made before
+ it. The same change, here
+
+---
+diff --git a/arch/arm64/configs/smartpro_defconfig b/arch/arm64/configs/smartpro_defconfig
+index 1731855..46e8c31 100644
+--- a/arch/arm64/configs/smartpro_defconfig
++++ b/arch/arm64/configs/smartpro_defconfig
+@@ -280,6 +280,7 @@ CONFIG_MESSAGE_LOGLEVEL_DEFAULT=7
+ CONFIG_DEBUG_INFO=y
+ CONFIG_DEBUG_FS=y
+ CONFIG_MAGIC_SYSRQ=y
++CONFIG_PANIC_TIMEOUT=10
+ # CONFIG_SCHED_DEBUG is not set
+ # CONFIG_DEBUG_PREEMPT is not set
+ CONFIG_STACKTRACE=y

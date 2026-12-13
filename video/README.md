@@ -29,10 +29,14 @@ sh video/scripts/prepare-assets.sh   # fonts, music, sounds, the device render (
 cd video && npm install
 npm run stills                       # out/contact-sheet.jpg: three stills a scene, to look at first
 npx remotion render ZyperOSTour out/zyperos-tour-raw.mp4
-sh scripts/finish.sh                 # the master, site/zyperos-tour.mp4 and both posters
+sh scripts/finish.sh MASTER          # the master, site/zyperos-tour.mp4 and the README's poster
 ```
 
 `npm run preview` opens Remotion Studio to scrub the timeline.
+
+The `scripts/finish*.sh` scripts write their masters outside the repository:
+give the folder (or, for `finish.sh` and `finish-reddit.sh`, the master's file)
+as the first argument, or set `VIDEO_OUT` to the folder.
 
 ## The footage
 
@@ -76,7 +80,7 @@ its game on the demonstration card, then render again:
 ```sh
 SNAP_SOURCE=/path/to/snap.mp4 SNAP_GAME='PS1|Castlevania - Symphony of the Night (USA).chd' \
   SNAP_START=2 python3 video/footage/takes.py snap
-cd video && npx remotion render ZyperOSTour out/zyperos-tour-raw.mp4 --crf=6 && sh scripts/finish.sh
+cd video && npx remotion render ZyperOSTour out/zyperos-tour-raw.mp4 --crf=6 && sh scripts/finish.sh MASTER
 ```
 
 `SNAP_GAME` is the system's tag and the file on the card (`video/footage/card.py`
@@ -103,7 +107,7 @@ clip itself stays outside the repository.
   nothing of its interface) and the power off and on, with their timers.
 - `rec/snapsub.c`: for the video snap beat, gives the host build's `--snap` turn a
   frame of the game's snap in place of its test picture (no MP4 on the host).
-- `src/Poster.tsx`: the site's poster, and the README's with a play button.
+- `src/Poster.tsx`: the README's poster, with a play button (`PosterPlay`), or without one (`Poster`).
 - `device/render-device.py`: the Pixel 2 straight on, from
   `tools/build-pixel2-model.py`'s scene, with its screen cut out.
 - `public/`: made by the scripts above, and ignored. `LICENSES.md` says where
@@ -143,7 +147,7 @@ sh video/scripts/prepare-assets.sh
 python3 video/footage/phone-presses.py   # Player 2's phone, pressed
 cd video && npm run stills:reddit   # out/reddit/contact-sheet.jpg
 npx remotion render Reddit105 out/reddit/zyperos-1.0.5-reddit-raw.mp4 --crf=6
-sh scripts/finish-reddit.sh         # the master, outside the repository
+sh scripts/finish-reddit.sh MASTER  # the master, outside the repository
 ```
 
 `src/reddit/timeline.ts` lays its scenes on the music's sections, as the
@@ -182,7 +186,7 @@ python3 video/footage/portal-pages.py
 sh video/scripts/prepare-assets.sh
 cd video && npm run stills:106      # out/v106/contact-sheet.jpg
 npx remotion render Release106 out/v106/zyperos-1.0.6-raw.mp4 --crf=6 --concurrency=4
-sh scripts/finish-106.sh            # the master, and the Discord file at 10 MB or less, outside the repository
+sh scripts/finish-106.sh DIR        # the master, and the Discord file at 10 MB or less, outside the repository
 ```
 
 Each scene's last piece of footage is a `fit` step (`src/timeline.ts`): from
@@ -237,7 +241,7 @@ sh video/scripts/prepare-assets.sh
 cd video && npm run stills:110 && npm run stills:reddit110
 npx remotion render Release110 out/v110/zyperos-1.1-raw.mp4 --crf=6 --concurrency=4
 npx remotion render Reddit110 out/reddit110/zyperos-1.1-reddit-raw.mp4 --crf=6 --concurrency=4
-sh scripts/finish-110.sh            # the master, the Discord file at 10 MB or less, the Reddit cut, outside the repository
+sh scripts/finish-110.sh DIR        # the master, the Discord file at 10 MB or less, the Reddit cut, outside the repository
 ```
 
 ## The Brick introduction: ZyperOS on the TrimUI Brick, for r/trimui
@@ -261,7 +265,7 @@ SNAP_SOURCE=/path/to/sotn.mp4 SNAP_START=2 python3 video/footage/takes.py bi-vvi
                                      # the snap file is made once a run, from SNAP_SOURCE
 cd video && npm run stills:brick-intro
 npx remotion render BrickIntro out/brick-intro/zyperos-brick-raw.mp4 --crf=6 --concurrency=4
-sh scripts/finish-brick-intro.sh     # the master and the Reddit file, outside the repository
+sh scripts/finish-brick-intro.sh DIR # the master and the Reddit file, outside the repository
 ```
 
 Since desk mode (1.1), the host build rests in `SDL_WaitEventTimeout` and
@@ -307,7 +311,7 @@ sh video/scripts/prepare-assets.sh         # the track and its long cut, Pixelif
 cd video && npm run stills:r36             # out/r36s/contact-sheet.jpg
 npx remotion still R36Launch out/r36s/frame0.png --frame=0
 npx remotion render R36Launch out/r36s/zyperos-r36s-raw.mp4 --crf=6 --concurrency=4
-sh scripts/finish-r36s.sh                  # the master and the Reddit file, outside the repository
+sh scripts/finish-r36s.sh DIR              # the master and the Reddit file, outside the repository
 ```
 
 

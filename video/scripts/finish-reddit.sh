@@ -5,12 +5,14 @@
 # (Remotion writes full range, which phones show washed out or crushed).
 #
 #   npx remotion render Reddit105 out/reddit/zyperos-1.0.5-reddit-raw.mp4 --crf=6
-#   sh scripts/finish-reddit.sh [MASTER]
-#   MASTER defaults to ~/Documents/ZyperOS/video/zyperos-1.0.5-reddit.mp4
+#   sh scripts/finish-reddit.sh MASTER
+#   MASTER is required: the first argument, or VIDEO_OUT/zyperos-1.0.5-reddit.mp4
+#   from the environment
 set -eu
 VIDEO=$(cd "$(dirname "$0")/.." && pwd)
 RAW="$VIDEO/out/reddit/zyperos-1.0.5-reddit-raw.mp4"
-MASTER=${1:-$HOME/Documents/ZyperOS/video/zyperos-1.0.5-reddit.mp4}
+MASTER=${1:-${VIDEO_OUT:+$VIDEO_OUT/zyperos-1.0.5-reddit.mp4}}
+[ -n "$MASTER" ] || { echo "no master file: give it as the first argument, or VIDEO_OUT (a folder outside the repository)" >&2; exit 1; }
 [ -f "$RAW" ] || { echo "no $RAW: npx remotion render Reddit105 out/reddit/zyperos-1.0.5-reddit-raw.mp4" >&2; exit 1; }
 mkdir -p "$(dirname "$MASTER")"
 

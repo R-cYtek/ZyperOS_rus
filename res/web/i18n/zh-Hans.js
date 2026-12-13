@@ -2,13 +2,13 @@
 window.ZYPEROS_LANG = "zh-Hans";
 window.ZYPEROS_PLURAL = n => 1;
 window.ZYPEROS_STRINGS = {
-  "play.name": "多人游戏",
+  "play.name": "玩家 2",
   "play.state.connecting": "正在连接",
   "play.state.player": "玩家 %d",
   "play.state.full": "游戏人数已满",
-  "play.state.stopped": "主机已关闭多人游戏",
+  "play.state.stopped": "主机已停止玩家 2",
   "play.state.ended": "游戏已结束",
-  "play.pin_closed": "PIN 错误次数过多。请让主机关闭再打开多人游戏，以获取新的代码。",
+  "play.pin_closed": "PIN 错误次数过多。请让主机停止玩家 2 后再开始，以获取新的代码。",
   "play.old_browser": "此应用版本过旧，无法显示游戏。请更新后再试，或用其他应用打开此页面。",
   "play.picture_off": "关闭画面",
   "play.dpad": "方向键",
@@ -28,6 +28,10 @@ window.ZYPEROS_STRINGS = {
   "gate.session_ended_sending": "会话已结束。请重新输入 PIN，发送会从中断处继续。",
   "side.folders": "存储卡上的文件夹",
   "room.free": "%s 可用，共 %s",
+  "room.card": "%s：%s 可用，共 %s",
+  "room.system_card": "系统存储卡",
+  "crumb.system_card": "%s · 系统存储卡",
+  "card2.note": "存储卡原样显示：文件夹名称是它自己的，掌机也这样读取。",
   "ssh.note": "密码就是 PIN。用 ssh-copy-id 添加你的密钥，下次就不用输入了。",
   "ssh.copy": "复制",
   "settings": "设置",

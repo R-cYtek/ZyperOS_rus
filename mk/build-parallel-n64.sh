@@ -29,6 +29,15 @@
 # and Conker's Bad Fur Day crashed (the patch says more). mk/core-stamp.sh
 # stamps the core with it, so a core built without it is never put on a card.
 #
+# And the libco every cothread core here is built with (mk/libco-aarch64.sh,
+# mk/patches/libco-aarch64-fpregs.patch): the dynarec needs libco (the core
+# stops its build without it), and the emulation, the HLE RSP and Glide64 run
+# on its cothread, switched to at every retro_run and back at every new
+# picture. The core's own copy of libretro-common's libco/aarch64.c saved
+# x8-x15 and none of d8-d15, and no FPCR, at each switch, so they went across
+# between the frontend and the cothread: Super Mario 64's round-toward-zero
+# reached the frontend. Stamped with that patch as well.
+#
 # Glide64 embeds __DATE__ ("G64 Mk2Date: …"), so the sha256 would change every
 # day. SOURCE_DATE_EPOCH freezes that to the day the pin below was first
 # produced (Nov 8 2026 UTC).
@@ -40,7 +49,7 @@ SRC=${1:-/tmp/zyperos-parallel-n64}
 PIN=334998e6129debe50f7ef9c5cd1e995460ae2da8   # libretro/parallel-n64, ROGUE OS's "2.0-rc2 334998e"
 TAR_SHA=8fa8b47f718c8f8d003108c22c67b906995c8315aa9dd385eb413bb70b68d7d7
 SOURCE_DATE_EPOCH=1794096000   # 2026-11-08T00:00:00Z; __DATE__ "Nov  8 2026"
-SHA=46ee274c8190fa3053b75479f860eeac398e01ae21ab06dde2070d79540a3243
+SHA=bf58fb3cc489c877f082c18737ad2b67b097b005e18729572f9846071552f61c
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -55,6 +64,7 @@ rm -rf "$SRC/parallel-n64-$PIN"
 tar -xzf "$TAR" -C "$SRC"
 (cd "$SRC/parallel-n64-$PIN" &&
  patch -s -p1 < "$ROOT/mk/patches/parallel-n64-andimm64-genimm.patch")
+sh "$ROOT/mk/libco-aarch64.sh" install "$SRC/parallel-n64-$PIN/libretro-common/libco/aarch64.c"
 
 docker run --rm --platform linux/arm64 -v "$SRC/parallel-n64-$PIN:/src" -w /src \
 	-e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" zyperos-flycast2021 bash -c '

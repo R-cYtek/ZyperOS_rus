@@ -1,0 +1,8 @@
+# The BatleXP G350's kernel config fragment over board/px2/linux.config:
+# RK3326/PX30, RK817 PMIC/codec/charger, Panfrost, rocknix-singleadc-joypad
+# (with amux-channel-mapping and PWM0 rumble), rocknix generic-dsi, and
+# px30_dmc are all already enabled in board/px2/linux.config.
+
+# Expose stock dc_det_gpio (gpio0 PB3) as mainline gpio-charger (dc-charger)
+# beside rk817-charger so charging is reported and observable on real hardware.
+CONFIG_CHARGER_GPIO=y

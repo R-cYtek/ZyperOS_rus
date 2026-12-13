@@ -2,13 +2,13 @@
 window.ZYPEROS_LANG = "fr";
 window.ZYPEROS_PLURAL = n => n > 1 ? 1 : 0;
 window.ZYPEROS_STRINGS = {
-  "play.name": "Multijoueur",
+  "play.name": "Joueur 2",
   "play.state.connecting": "Connexion en cours",
   "play.state.player": "Joueur %d",
   "play.state.full": "La partie est complète",
-  "play.state.stopped": "L'hôte a désactivé le multijoueur",
+  "play.state.stopped": "L'hôte a arrêté Joueur 2",
   "play.state.ended": "La partie est terminée",
-  "play.pin_closed": "Trop de PIN incorrects. Demandez à l'hôte de désactiver puis réactiver le multijoueur pour obtenir un nouveau code.",
+  "play.pin_closed": "Trop de PIN incorrects. Demandez à l'hôte d'arrêter Joueur 2 puis de le redémarrer pour obtenir un nouveau code.",
   "play.old_browser": "Ce navigateur est trop ancien pour afficher le jeu. Mettez-le à jour ou ouvrez cette page dans un autre navigateur.",
   "play.picture_off": "Sans image",
   "play.dpad": "Croix",
@@ -28,6 +28,10 @@ window.ZYPEROS_STRINGS = {
   "gate.session_ended_sending": "Session terminée. Saisissez de nouveau le PIN, et l'envoi reprend là où il s'est arrêté.",
   "side.folders": "Dossiers de la carte",
   "room.free": "%s libres sur %s",
+  "room.card": "%s : %s libres sur %s",
+  "room.system_card": "Carte système",
+  "crumb.system_card": "%s · carte système",
+  "card2.note": "La carte telle quelle : ses propres noms de dossiers, tels que la console les lit.",
   "ssh.note": "Le mot de passe est le PIN. Ajoutez votre clé avec ssh-copy-id pour ne plus le saisir la prochaine fois.",
   "ssh.copy": "Copier",
   "settings": "Paramètres",

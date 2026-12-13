@@ -818,27 +818,6 @@
       "sha256": "10ad0a5584094d2512a9d89eebfc5ccd5367f39c1cdd5afab916d1bed3f01b06"
     },
     {
-      "file": "light/ports-menu.png",
-      "card": "portdocs",
-      "args": [
-        "--theme",
-        "light",
-        "--screen",
-        "systems",
-        "--phase",
-        "3200",
-        "--status",
-        "10:08 24h wifi=off batt=82",
-        "--fn-volume",
-        "--screen",
-        "games",
-        "--gamemenu",
-        "0",
-        "port"
-      ],
-      "sha256": "e09493a701568a3b5798f89a239caa400d2554268e8fe74880ba0a79ee7e1b10"
-    },
-    {
       "file": "light/ports-controls.png",
       "card": "portdocs",
       "args": [
@@ -980,29 +959,6 @@
         "{card}/media-art"
       ],
       "sha256": "f0c5292eb5e257281ad42c9c231eb144b6e047e89119559a2399909eed5ade3a",
-      "source_commit": "71c6122259150af55603b3a45d326ca486cc693c"
-    },
-    {
-      "file": "light/media-video.png",
-      "card": "demo",
-      "args": [
-        "--theme",
-        "light",
-        "--screen",
-        "systems",
-        "--phase",
-        "3200",
-        "--status",
-        "10:08 24h wifi=off batt=82",
-        "--fn-volume",
-        "--screen",
-        "games",
-        "--media",
-        "video",
-        "--media-art",
-        "{card}/media-art"
-      ],
-      "sha256": "02da9b86d186129b8a1d445cbb35db6b73d542ece17f6376d52ac9e4c6556b9c",
       "source_commit": "71c6122259150af55603b3a45d326ca486cc693c"
     },
     {
@@ -1222,27 +1178,6 @@
       "source_commit": "71c6122259150af55603b3a45d326ca486cc693c"
     },
     {
-      "file": "light/topbar-paused.png",
-      "card": "demo",
-      "args": [
-        "--theme",
-        "light",
-        "--screen",
-        "systems",
-        "--phase",
-        "3200",
-        "--status",
-        "10:08 24h wifi=3 phones=on batt=62",
-        "--fn-volume",
-        "--home",
-        "spotlight",
-        "--song",
-        "Night Drive",
-        "--song-paused"
-      ],
-      "sha256": "4c591db9629a9527dade993c08426dcb9e584266d5b13f14b1aaa1bca0c740f7"
-    },
-    {
       "file": "light/topbar-long.png",
       "card": "demo",
       "args": [
@@ -1353,28 +1288,6 @@
       "sha256": "c2a4f340882560f3b1910c38df7a27a3c5cc6874c67315dcc1b378694e507263"
     },
     {
-      "file": "light/gamemenu.png",
-      "card": "demo",
-      "args": [
-        "--theme",
-        "light",
-        "--screen",
-        "systems",
-        "--phase",
-        "3200",
-        "--status",
-        "10:08 24h wifi=off batt=82",
-        "--fn-volume",
-        "--screen",
-        "games",
-        "--gamemenu",
-        "3",
-        "--backdrop",
-        "{art}/Sony_-_PlayStation/Named_Snaps/Spyro the Dragon (USA).png"
-      ],
-      "sha256": "aa0dbfbd8b3c35d6d77fe7b9cd1e36d9f39d7b03105d58af0fea3e8d1d4ddbea"
-    },
-    {
       "file": "light/gamemenu-shader.png",
       "card": "demo",
       "args": [
@@ -1398,29 +1311,6 @@
       ],
       "sha256": "cf68899f35c88464f548e02b6061647d670b96f3762d0033c0b444c71a8dbac2",
       "source_commit": "71c6122259150af55603b3a45d326ca486cc693c"
-    },
-    {
-      "file": "light/controls-ps1.png",
-      "card": "demo",
-      "args": [
-        "--theme",
-        "light",
-        "--screen",
-        "systems",
-        "--phase",
-        "3200",
-        "--status",
-        "10:08 24h wifi=off batt=82",
-        "--fn-volume",
-        "--screen",
-        "games",
-        "--gamecontrols",
-        "0",
-        "PS1",
-        "--backdrop",
-        "{art}/Sony_-_PlayStation/Named_Snaps/Spyro the Dragon (USA).png"
-      ],
-      "sha256": "d0c691526d2a32c63c709ae54bd8192cd26f565eb88d510fd755de438d52ab7e"
     },
     {
       "file": "light/controls-hotkeys.png",
@@ -1790,14 +1680,15 @@
         "3200",
         "--status",
         "10:08 24h wifi=off batt=82",
-        "--fn-volume",
+        "--device",
+        "pixel2",
         "--screen",
         "games",
         "--player2",
         "hotspot"
       ],
-      "sha256": "9bced84c5ff87cf7143fd79b775573576604d699eb6dde903031f56ea7e15cb2",
-      "source_commit": "5116943ba47f5521766afe4d5b25ae4b5b15b15a"
+      "sha256": "029727f098ad1f90637450b7cbff688ddb481f0885cea4433868fbb87d6bc97f",
+      "source_commit": "08c1835b56937f7458a5df02720331d39b79a928"
     },
     {
       "file": "light/play-phone.png",
@@ -1843,24 +1734,6 @@
       ],
       "sha256": "762bcd00d7fcaeb7029a06e39ee89d6335258fe56cda913b44aed4d060bca87e",
       "source_commit": "71c6122259150af55603b3a45d326ca486cc693c"
-    },
-    {
-      "file": "light/folder-inside.png",
-      "card": "demo",
-      "args": [
-        "--theme",
-        "light",
-        "--screen",
-        "systems",
-        "--phase",
-        "3200",
-        "--status",
-        "10:08 24h wifi=off batt=82",
-        "--fn-volume",
-        "--screen",
-        "games"
-      ],
-      "sha256": "c4920dcb914c1aec2a24e940f03d62b54519771c77fab9cfec7ae003c23fb3bd"
     },
     {
       "file": "light/list.png",
@@ -4409,6 +4282,745 @@
       "sha256": "7e8d5e3b3c21306f0e6ef48fe511577f58b680da3da47abbf66d7793210c74f9",
       "source_commit": "7d413e7b60c7bc624fa4906d0651cd5c95f77ee5",
       "note": "The R36S at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'r36s' (--device r36s)"
+    },
+    {
+      "file": "g350/systems.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--home",
+        "spotlight"
+      ],
+      "sha256": "19b2a691a8d6abddcf814eae76fe9420d2ae8dc48ffd162918bf01e528a671a4",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/home-grid.png",
+      "card": "systems",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--home",
+        "grid"
+      ],
+      "sha256": "b9036a6c7fce66e1cb92d240346db221f9e11e1e556c47d09955cf88a21707d6",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/shelf-n64.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games"
+      ],
+      "sha256": "8c8e5ade91aadb12d01796013d4fce91c037f96e8355d28d7808106a7a4c33ae",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/shelf-snes.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games"
+      ],
+      "sha256": "c136f5d2b4223013f9150147ea580c1f1c43d557aeecbe6667696cd7e49c8553",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/info.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games",
+        "--info"
+      ],
+      "sha256": "f9aef4ccc8f115fcb825201e956d6f7607fcf11e06bc21a3f1059b2ba8075045",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/cheevos-waiting.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--cheevos-screen",
+        "0",
+        "--cheevos-waiting",
+        "2",
+        "--cheevos-badge",
+        "{card}/Roms/PlayStation/.cheevos/Hagane.set",
+        "b#"
+      ],
+      "sha256": "f1cd45ecf3ffd5cbc4afd9be3213dc4761a03807a23a6b2a2deb735fd9d0b1b6",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/menu.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--menu",
+        "Search Games"
+      ],
+      "sha256": "0829a7b2b561881e74e977cc110a6c6b93929d9a82ab0252257329932894b7f6",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/theme.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--look-page",
+        "theme",
+        "0"
+      ],
+      "sha256": "e9c76c2bac3bb7fa71a50588653dc4e81ce10714d822f1082c992e9790fae9fa",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/mp4.png",
+      "card": "media",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games"
+      ],
+      "sha256": "9d584de8f0d1dcf0790aef69c2ec14d987726c65399be912ee30c8cfdf73abb1",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/nowplaying.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--nowplaying",
+        "0",
+        "0",
+        "83"
+      ],
+      "sha256": "7a11ee9276abaabbcf49f642c8254850eefa3c3957190e50e81e8c30ec141af4",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/hare.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--hare",
+        "http://192.168.1.42",
+        "1 connected",
+        "Tobu Tobu Girl.gb"
+      ],
+      "sha256": "13e59049861e17ee797149be7222a7557d3bc9a38a344e6e65eac7d63d11b0b6",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/folders.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games"
+      ],
+      "sha256": "c71784b3a97d518592d98a20a861084d0d483a16c55786585fe63933cf0bedee",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/list.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games",
+        "--view",
+        "list"
+      ],
+      "sha256": "43c4eba1d6c0cb1beb1e8a0c517fed05ef2dc45d4bd807c048f444be6c1d1d23",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/grid-favorites.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games",
+        "--view",
+        "grid"
+      ],
+      "sha256": "1dcc637f8745f2957d5b0a746e89a46b30d83ea7c6911f1b9647db41bb9871fb",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/scraper.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--scraper-page",
+        "1"
+      ],
+      "sha256": "74463b7f5700dfb6574c7470bc46598302717139ca7d2d9b7044145aafe7ddf0",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/update.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--update"
+      ],
+      "sha256": "c2da90b1e411f7c1f0f011b352ba16d6a1632d29c843a5a9c667c30fbf0e992d",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/screensaver.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--saver",
+        "--saver-pic",
+        "{art}/Sony_-_PlayStation/Named_Snaps/Metal Gear Solid (USA).png"
+      ],
+      "sha256": "692ef7648aca32156df4cf7e0b52df574748fab59ea88eabc19224f3bafd017f",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/storage.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--storage",
+        "main"
+      ],
+      "sha256": "368d4ffe70b01320824938a32f8267e5e0da5ec8810f09c2b040bf31257983ee",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/storage-system.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--storage",
+        "system"
+      ],
+      "sha256": "b5aca7e59af88aa780aa8244a5b29c924f981281c864e2957ac4c108a34a5627",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/storage-music.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--storage",
+        "music"
+      ],
+      "sha256": "d54de36c37215dd394c503e34160d0e9adcecf2dd0478d355333889f33f2339e",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/media.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games",
+        "--media",
+        "page",
+        "--media-art",
+        "{card}/media-art"
+      ],
+      "sha256": "621b404e97259af3658edfdf4b642fb66f153efbb07299b8f0482b78e3d9e324",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/tour-home.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--device",
+        "g350",
+        "--tour",
+        "home",
+        "2000",
+        "--tour-music",
+        "--tour-pick",
+        "1"
+      ],
+      "sha256": "c40e398d62ba76ece118bfaa081e8226ee48506449fea487920cb6dc8ea011e6",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/heat.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--heatpop",
+        "1600"
+      ],
+      "sha256": "2a8a648b7dc0e046e1235a824d9c8ac98306c6b20053b7f7e9705a3c204f94f5",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/tour-language.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--device",
+        "g350",
+        "--tour",
+        "lang",
+        "3000",
+        "--tour-pick",
+        "1"
+      ],
+      "sha256": "13cb7f5522f531df9ad9a1e271314ac3baec1615b3f5b5021eb2347d52136fbb",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/battery.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=3 batt=62 eta=205 icon=time",
+        "--device",
+        "g350",
+        "--menu",
+        "Battery Icon"
+      ],
+      "sha256": "7724e27df271fc1bb30a0faa22397faa9760a218bb7b30758254011382041b01",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/topbar.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=3 phones=on batt=62",
+        "--device",
+        "g350",
+        "--home",
+        "spotlight",
+        "--song",
+        "Night Drive"
+      ],
+      "sha256": "28f77df3aca2718eb7d022e4f5b421668f50f860e1d7ca6cb4fedc509fc004ae",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/gamemenu-shader.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games",
+        "--gamemenu",
+        "1",
+        "--gm-tab",
+        "1",
+        "--backdrop",
+        "{art}/Sony_-_PlayStation/Named_Snaps/Spyro the Dragon (USA).png"
+      ],
+      "sha256": "47aa6dc26bc30dfa96614d78a5523696295747f73ccbd456e43b9696a92c9f66",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/controls-tab.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games",
+        "--gamemenu",
+        "5",
+        "--gm-tab",
+        "2",
+        "--gm-press",
+        "left,left",
+        "--shot-at",
+        "400",
+        "--backdrop",
+        "{art}/Sony_-_PlayStation/Named_Snaps/Spyro the Dragon (USA).png"
+      ],
+      "sha256": "ae14e0e68d2d34b925da5b7e2aa65638bb48498f577de4c0ccc48fbe2a59487f",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/controls-hotkeys.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games",
+        "--gamecontrols",
+        "2",
+        "PS1",
+        "--backdrop",
+        "{art}/Sony_-_PlayStation/Named_Snaps/Spyro the Dragon (USA).png"
+      ],
+      "sha256": "cdf7065c08d156213f4726bd1b58b630bb6c50184b1c3e42e355238532a64661",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/dark/systems.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "dark",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--home",
+        "spotlight"
+      ],
+      "sha256": "0b68c90724a3f2e204a8de71c0cffe21163993856483a87145fff6451b191070",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/dark/shelf-n64.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "dark",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--screen",
+        "games"
+      ],
+      "sha256": "4a195d78a4b0898a51b3cd1b53eccd2b20d02b6419775a794cb960df03b974f3",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "g350/dark/menu.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "dark",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "g350",
+        "--menu",
+        "Search Games"
+      ],
+      "sha256": "86859a65e4f3c6073a18d62777d9565015f726c82104a8d67d6de72ee94d8fa7",
+      "source_commit": "7be2cb98c2545a7629c288a4038110a33600f886",
+      "note": "The BatleXP G350 at its own 640x480 screen's 4:3, by the Pixel 2 shot's name: tools/readme-shots.py with DEVICE set to 'g350' (--device g350)"
+    },
+    {
+      "file": "light/player2-same.png",
+      "card": "demo",
+      "args": [
+        "--theme",
+        "light",
+        "--screen",
+        "systems",
+        "--phase",
+        "3200",
+        "--status",
+        "10:08 24h wifi=off batt=82",
+        "--device",
+        "pixel2",
+        "--screen",
+        "games",
+        "--player2",
+        "same"
+      ],
+      "sha256": "96fe219e4346ca8a408fd6a0a4ebbfad19f91ed490be1c4b2182bfdef39826ab",
+      "source_commit": "08c1835b56937f7458a5df02720331d39b79a928"
     }
   ],
   "capture_note": "Screenshots refreshed separately record their own source_commit; other screenshots use the top-level source_commit."

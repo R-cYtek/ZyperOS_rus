@@ -40,6 +40,7 @@ build-native/homesys-groups-shots/."""
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 import subprocess
 import time
 from pathlib import Path
@@ -91,14 +92,14 @@ def card(name, hidden, coll=None, games=GAMES):
                         'ZYPEROS_WEB': str(base), 'ZYPEROS_FONT': str(ROOT / 'res/fonts/menu.ttf')}
     env.pop('ZYPEROS_AUTOLAUNCH', None)
     run(env, '--shot', str(base / 'first.png'), '--screen', 'systems', '--status', STATUS)
-    with sqlite3.connect(base / 'shared/.zyperos/library.db') as lib:
+    with closing(sqlite3.connect(base / 'shared/.zyperos/library.db')) as lib, lib:
         for tag, game in FAVS:
             lib.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', (f'fav.{tag}\t{game}', '1'))
         for i, (tag, game) in enumerate(PLAYED):
             when = 1763000000 - 3600 * (i + 1)
             lib.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)',
                         (f'sess.{when}.{900 + i}.{tag}\t{game}', '600\tquit'))
-    with sqlite3.connect(base / 'userdata/zyperos.db') as dev:
+    with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as dev, dev:
         dev.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)')
         dev.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', ('home.hidden', hidden))
     return base, env

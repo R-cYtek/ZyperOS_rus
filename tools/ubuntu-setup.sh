@@ -22,7 +22,7 @@ SUDO=
 PKGS="build-essential pkg-config git file zip unzip xz-utils curl ca-certificates
 lsof sqlite3 python3 python3-pip python3-venv python3-pil
 libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev libsqlite3-dev liblzma-dev zlib1g-dev
-libasound2-dev libcurl4-openssl-dev libssl-dev busybox
+libasound2-dev libcurl4-openssl-dev libssl-dev busybox device-tree-compiler
 libegl-dev libgles-dev libgbm-dev libdrm-dev"
 
 missing=

@@ -41,6 +41,10 @@ void plat_night(const struct night_cfg *n)
 	kept_calls++;
 }
 
+/* src/fnswitch.h's: the FN switch on Night Mode, held or not */
+static bool switch_holds_night;
+bool fns_night_held(void) { return switch_holds_night; }
+
 static void zone(const char *tz)
 {
 	setenv("TZ", tz, 1);
@@ -275,6 +279,16 @@ static void migrate_db(void)
 	}
 	n = night_load();
 	ck(n.mode == NIGHT_HOURS && n.from == 22 * 60 + 10 && n.until == 6 * 60, "night_load reads it back");
+	/* The FN switch on Night Mode, held: a change kept as chosen, Off, and
+	 * shown On, its warmth at once (src/fnswitch.h) */
+	switch_holds_night = true;
+	night_keep(&(night_cfg){ NIGHT_OFF, 3, 22 * 60, 6 * 60 });
+	db_get_str(db_dev(), "night.mode", w, sizeof w, "");
+	ck(!strcmp(w, "off") && kept_on_display.mode == NIGHT_ON && kept_on_display.warmth == 3,
+	   "night_keep with the FN switch holding Night Mode: kept Off, shown On at warmth 3");
+	switch_holds_night = false;
+	night_keep(&(night_cfg){ NIGHT_OFF, 3, 22 * 60, 6 * 60 });
+	ck(kept_on_display.mode == NIGHT_OFF, "and with the switch off, shown Off");
 	db_shutdown();
 	unlink(dev);
 	unlink(lib);

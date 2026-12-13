@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * ZyperOS's device tree for the R36S clone boards: ROCKNIX's Generic EE clone
+ * (rk3326-gameconsole-eeclone.dts, unchanged beside it), whose buttons,
+ * sticks, power rails and I/O voltages are the clones' own, with what the
+ * clones' stock trees say where they differ from it and the parts ZyperOS's
+ * R36S tree adds (rk3326-gameconsole-r36s-zyperos.dts): the card the board
+ * boots from first, the watchdog, the OTG port's 5 V under the controller,
+ * the light, the DC port, the gamma table and the card's tuning.
+ *
+ * The clones' stock trees: the six boards printed R36S-V12 2023-08-18 whose
+ * device trees dArkOSen-R36S ships for its clones (djparentx/dArkOSen-R36S,
+ * MIT, at 28f5427f7ae953ee6e813618705baf569fef0f27, boot/dtb/clone/R36S-V12
+ * 2023-08-18 Variant N .../rk3326-r36s-linux.dtb), read as data. All six agree
+ * on everything here. What they differ in (the panel, its reset and power,
+ * the sticks' enable line, the speaker's amplifier, the battery) is in each
+ * board's overlay (board/r36s/overlays/clone-*.dts, made from its stock
+ * tree by plastron/scripts/r36s-panel.py --clone), which r36s-boot.txt's
+ * zy_clone= picks (board/r36s/boot-prelude.cmd). This tree alone drives
+ * no clone's panel: ROCKNIX's EE clone panel is a 720x720 one.
+ *
+ * The K36 and the R36 Ultra run on it too: their stock trees (their vendors'
+ * own, rk3326-evb-lp3-v12-linux.dtb) have these buttons, sticks' lines, DC
+ * port, OTG port's 5 V and jack, and their overlays say how they differ
+ * (board/r36s/overlays/README).
+ *
+ * A genuine R36S never boots this tree: its buttons are on other pins
+ * (docs/devices/r36s.md, "Clones").
+ */
+#include "rk3326-gameconsole-eeclone.dts"
+
+/ {
+	model = "R36S clone";
+
+	/*
+	 * The card the board boots from first among the SD cards, as on the
+	 * genuine R36S (rk3326-gameconsole-r36s-zyperos.dts says why): the
+	 * boot card mmcblk0, the other slot mmcblk1. ROCKNIX's EE clone boots
+	 * from its eMMC, which every V12 clone's stock tree turns off (below).
+	 */
+	aliases {
+		mmc0 = &sdmmc;
+		mmc1 = &sdio;
+		/delete-property/ mmc2;
+	};
+};
+
+/*
+ * No eMMC: disabled in all six stock trees. The V12 clones boot from the SD
+ * card, as the genuine R36S does. The K36's and the R36 Ultra's stock trees
+ * turn theirs on, and both start ZyperOS from the card with it off (a K36
+ * and an R36 Ultra on 1.1.2-rc.1): an R36 Ultra's eMMC holds its stock
+ * system, which ZyperOS leaves alone.
+ */
+&emmc {
+	status = "disabled";
+};
+
+/*
+ * The serial console on UART5, as ROCKNIX's EE clone has it and as the
+ * stock trees' fiq-debugger (serial-id 5, 1500000 baud): the kernel's
+ * console=ttyS2 is UART5 here, by the EE clone's serial2 alias. Its TX and
+ * RX alone, as the stock trees' uart5-xfer: px30.dtsi's default adds CTS
+ * and RTS, gpio3 PA3 and PA5, which are Variant 1's panel power and every
+ * V12 clone's DC port line (below). UART2, the genuine R36S's console, stays
+ * off as in the EE clone: its pins, gpio2 PB4 and PB6, are Variant 2's
+ * sticks' enable and R3.
+ */
+&uart5 {
+	pinctrl-0 = <&uart5_xfer>;
+};
+
+/*
+ * The stock trees' rails where ROCKNIX's EE clone has others: the logic's
+ * top at 1.15 V (as the genuine R36S's, rk3326-gameconsole-r3xs.dtsi; the
+ * GPU's top step asks 1.125 V), the boot card's I/O at 1.8 V and its power
+ * to 3.0 V (as the genuine R36S's too), and LDO8 at 3.3 V: the second
+ * slot's power, and the panel's on Variant 2.
+ */
+&vdd_logic {
+	regulator-max-microvolt = <1150000>;
+};
+
+&vccio_sd {
+	regulator-max-microvolt = <1800000>;
+};
+
+&vcc_sd {
+	regulator-max-microvolt = <3000000>;
+};
+
+&vcc3v0_dvp {
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+};
+
+/*
+ * The panel's supply on generic-dsi's own names, vdd and iovcc, as ZyperOS's
+ * R36S tree has them (the EE clone's vcc is its ST7703 driver's). Each
+ * board's overlay names the rail its panel is on.
+ */
+&internal_display {
+	/delete-property/ vcc-supply;
+	vdd-supply = <&vcc18_lcd0>;
+};
+
+/*
+ * The joypad as the genuine R36S's in the system's eyes: ROCKNIX's EE clone
+ * gives its r36s_Gamepad the genuine R36S's product and revision but no
+ * vendor, and SDL and the ports know the pad by all three
+ * (src/device/r36s_input.h, R36S_SDL_PAD). Its buttons are the V12 clones'
+ * pins already, the same in all six stock trees.
+ */
+&joypad {
+	joypad-vendor = <0x0001>;
+};
+
+/*
+ * The volume keys: on the ADC, channel 2, in all six stock trees ("rockchip,
+ * key", vol-up at 9 and vol-down at 166 of 1023, 16 and 292 mV of the ADC's
+ * 1.8 V), which ROCKNIX's EE clone has as adc-keys at 15 and 300 mV, off
+ * for its overlay to turn on. The K36's and the R36 Ultra's stock trees
+ * have them as adc-keys on channel 2 too, at 15 and 295 mV, released at
+ * 1.8 V.
+ */
+&adc_keys {
+	status = "okay";
+};
+
+/*
+ * The speaker's amplifier line, off until a board's overlay names it: the
+ * stock trees of Variants 1 and 3 and Variant 2 Panel 1 A put it on
+ * gpio3 PA7 (the codec's spk-ctl-gpios), the K36's and the R36 Ultra's too
+ * (the K36's on its sound card, spk-con-gpio), Variant 2 Panel 1's and the
+ * G80 boards' have none, and a pin no board says it has is left alone.
+ *
+ * Where the speaker is, the stock kernel's codec says (the Rockchip BSP's
+ * rk817_codec.c, rockchip-linux/kernel develop-4.4, rk817_playback_path_put
+ * and rk817_digital_mute): with use-ext-amplifier in the codec's node its
+ * speaker path powers the headphone output, the speaker on an amplifier fed
+ * from it; without, its speaker path powers the RK817's own class D (SPKO)
+ * and leaves the headphone output off. Either way it raises the amplifier
+ * line with the speaker path (rk817_codec_ctl_gpio, CODEC_SET_SPK). Variant
+ * 1 and Variant 2 Panel 1 A name use-ext-amplifier; Variant 3, the K36 and
+ * the R36 Ultra name the line without it. Each overlay turns on one of three
+ * cards, the board's: the EE clone's with the amplifier, the speaker on it
+ * fed from the headphone output (HP); the one below, the speaker on the class
+ * D with the amplifier behind it (SPK); or the EE clone's without one, the
+ * speaker on the class D alone (SPK). lcdyk0517/arkos4clone's own K36 and R36
+ * Ultra trees (MIT, at de38c910be11d9de9e287db0e80eecab5523ca24,
+ * boot/dArkOS/consoles/k36/rk3326-k36-linux.dtb and r36ultra/
+ * rk3326-r36ultra-linux.dtb) play their speaker on the class D too: no
+ * use-ext-amplifier there.
+ */
+&spk_amp {
+	status = "disabled";
+};
+
+/*
+ * The card for a speaker on the class D behind an amplifier line: the EE
+ * clone's card with the amplifier, its amplifier fed from SPKO instead of
+ * HPOL and HPOR, so the line is up whenever the codec plays, as the stock
+ * codec raises it with the speaker path. No "Internal Speakers Switch", so
+ * jackswitch plays the speaker at SPK (package/jackswitch). Its name is the
+ * other cards' (rk817_ext), so nothing else tells them apart.
+ */
+/ {
+	rk817-sound-classd-amp {
+		compatible = "simple-audio-card";
+		pinctrl-names = "default";
+		pinctrl-0 = <&hp_det>;
+		simple-audio-card,name = "rk817_ext";
+		simple-audio-card,aux-devs = <&spk_amp>;
+		simple-audio-card,format = "i2s";
+		simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,widgets =
+			"Headphone", "Headphones",
+			"Speaker", "Internal Speakers";
+		/* Both of the amplifier's channels, as the EE clone's card routes
+		 * them, or the second keeps it on */
+		simple-audio-card,routing =
+			"Headphones", "HPOL",
+			"Headphones", "HPOR",
+			"Internal Speakers", "Speaker Amp OUTL",
+			"Internal Speakers", "Speaker Amp OUTR",
+			"Speaker Amp INL", "SPKO",
+			"Speaker Amp INR", "SPKO";
+
+		status = "disabled";
+
+		simple-audio-card,codec {
+			sound-dai = <&rk817>;
+		};
+
+		simple-audio-card,cpu {
+			sound-dai = <&i2s1_2ch>;
+		};
+	};
+};
+
+/*
+ * The headphone jack's line, gpio2 PC6 with its pull-up (the EE clone's
+ * hp_det, as the stock trees pull it): active high, as the EE clone has it,
+ * low with nothing in the jack. A G80CA-MB Panel 8 read it low at two
+ * starts that played nothing at all, "gpio-22 ... in lo" with the pin's
+ * pull up, and its headphones play at HP, where it was held, so none were
+ * in; in a later test the line moved with each plug (a tester's logs,
+ * 2026-12-11). Read active low, as the clones' stock trees write it, the
+ * kernel said headphones were in with none there. Nothing in the
+ * stock firmware reads that flag: it holds "Playback Path" at SPK_HP, both
+ * outputs, whatever the jack says (alsa_path = SPK_HP for every board in
+ * dArkOSRE's boot/dtb/r36_devices.ini, southoz/dArkOSRE-R36 at
+ * 3f372c85aa53a26b265c3dc0c2661ec0fae5faf0). The BatleXP G350, the same
+ * codec on the same line, reads low with nothing in its jack too
+ * (rk3326-batlexp-g350-zyperos.dts). jackswitch moves the sound by this
+ * switch on a clone (board/r36s/boot-prelude.cmd, zy_audio).
+ */
+&{/rk817-sound-amplified} {
+	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
+};
+
+&{/rk817-sound-simple} {
+	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
+};
+
+/*
+ * The light: one LED line, gpio0 PC1, the stock trees' battery's low line
+ * (bat_low_gpio on Variant 2; the same pin as charge_red_gpio in the
+ * battery nodes the others copied) and the EE clone's red charging LED.
+ * Named as the genuine R36S's light, red:status, so plastron's gauge drives
+ * it the same way (board/r36s's etc/default/gauge, ONE_LIGHT): lit is red.
+ * The EE clone's blue power LED, gpio0 PA0, is no V12 clone's in any stock
+ * tree, so it is not driven.
+ */
+&leds {
+	/delete-node/ led-0;
+	/delete-node/ led-1;
+
+	red_status_led: led-2 {
+		color = <LED_COLOR_ID_RED>;
+		function = LED_FUNCTION_STATUS;
+		gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
+		default-state = "off";
+	};
+};
+
+&led_pins {
+	rockchip,pins = <0 RK_PC1 RK_FUNC_GPIO &pcfg_pull_none>;
+};
+
+/*
+ * The DC port on its own line, as on the genuine R36S
+ * (rk3326-gameconsole-r36s-zyperos.dts, dc-charger, says why), on the V12
+ * clones' pin: gpio3 PA5, high with a charger in (the BSP charger's
+ * dc_det_gpio in all six stock trees). Named dc-charger as there, which the
+ * launcher reads (src/device/r36s.c, RK_DC_ONLINE).
+ */
+/ {
+	dc_charger: dc-charger {
+		compatible = "gpio-charger";
+		charger-type = "mains";
+		gpios = <&gpio3 RK_PA5 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&dc_det_clone>;
+	};
+};
+
+&pinctrl {
+	pmic {
+		dc_det_clone: dc-det-clone {
+			rockchip,pins = <3 RK_PA5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+/*
+ * The OTG port's 5 V: its own switch on gpio3 PA4, as the EE clone and all
+ * six stock trees have it, but under the controller and not always on, as
+ * on the genuine R36S (rk3326-gameconsole-r36s-zyperos.dts, vcc_host): a
+ * host from the probe, its 5 V off for File Transfer, where a computer
+ * gives the port its own.
+ */
+&vcc_host {
+	/delete-property/ regulator-always-on;
+	/delete-property/ regulator-boot-on;
+};
+
+&usb20_otg {
+	vbus-supply = <&vcc_host>;
+	role-switch-default-mode = "host";
+};
+
+/*
+ * No camera on the V12 clones: the ISP and its PHY, on in the EE clone, are
+ * off.
+ */
+&isp {
+	status = "disabled";
+};
+
+&isp_mmu {
+	status = "disabled";
+};
+
+&csi_dphy {
+	status = "disabled";
+};
+
+/*
+ * The watchdog, the VOP's gamma table and the boot card's tuning steps, as
+ * on the genuine R36S (rk3326-gameconsole-r36s-zyperos.dts says why for
+ * each): the same SoC, the same Pixel 2 U-Boot, which starts the watchdog.
+ */
+&wdt {
+	status = "okay";
+};
+
+&vopb {
+	reg = <0x0 0xff460000 0x0 0x260>, <0x0 0xff460a00 0x0 0x400>;
+	reg-names = "regs", "gamma_lut";
+};
+
+&sdmmc {
+	rockchip,desired-num-phases = <90>;
+};

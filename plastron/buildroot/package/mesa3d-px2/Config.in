@@ -16,7 +16,8 @@ config BR2_PACKAGE_MESA3D_PX2
 	help
 	  Mesa with only what the Pixel 2 needs: the Panfrost driver for its
 	  Mali-G31, GBM and EGL for drawing straight to the display, and
-	  OpenGL ES, plus desktop OpenGL through EGL for PortMaster's ports
+	  OpenGL ES (1.1, and 2.0 up; 1.1 for PortMaster's ports built for
+	  it), plus desktop OpenGL through EGL for PortMaster's ports
 	  (and the GL headers SDL2's OpenGL support is built against). Buildroot's own mesa3d ties Panfrost to building LLVM
 	  and clang for the device, because Mesa 25.1 and later precompile
 	  some Panfrost GPU kernels at build time. They need LLVM only on

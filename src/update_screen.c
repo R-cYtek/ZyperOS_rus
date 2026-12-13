@@ -203,7 +203,7 @@ void update_page_draw(app *a, const char *heading, const su_page *p,
 	{
 		const int root = ds_flex_begin(&F, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H,
 		                               &(ds_box){ .dir = DS_COL,
-		                                          .pad = { UP_X, 0, UP_X, ZYPEROS_SCREEN_H - DS_FOOT_Y - UP_KEY_H / 2 } });
+		                                          .pad = { UP_X, 0, UP_X, CANVAS_H - DS_FOOT_Y - UP_KEY_H / 2 } });
 		const int head = ds_flex_add(&F, root, &(ds_box){ .h = UP_HEAD_H });
 		const int top = ds_flex_add(&F, root, &(ds_box){ .h = UP_TOP_H });
 		const int news = ds_flex_add(&F, root, &(ds_box){ .grow = 1 });
@@ -254,11 +254,13 @@ void update_page_draw(app *a, const char *heading, const su_page *p,
 	}
 
 	/* A problem, in full: **menu** **text**, up to three balanced lines from
-	 * y 348 every 52, a **warning** bar beside them, where What's New goes */
+	 * y 348 every 52, a **warning** bar beside them, where What's New goes;
+	 * under a two-line sub a little lower, as What's New is, or the sub's
+	 * second line sits on the bar and the problem's first line */
 	if (p->warn[0]) {
 		char lines[4][LB_LINE];
 		int n = ui_balance_lines(fm, p->warn, UP_W - 34, 4, lines), k;
-		const int y0 = nb.y + UP_LINE_IN;
+		const int y0 = nb.y + UP_LINE_IN + (sub_lines > 1 ? UP_NOTE_GAP : 0);
 		SDL_Rect mark = { nb.x, y0 - 30, 8, (n - 1) * 52 + 60 };
 
 		ui_round_rect(r, &mark, 4, warn);
@@ -374,11 +376,17 @@ su_action update_page_key(const su_page *p, const char *button)
 
 static void update_screen_body(app *a);
 
+/* The page said a folder from the computer was refused (su_page's
+ * refused_said): once, so it goes when the page closes */
+static bool g_up_refused_said;
+
 void update_screen(app *a)
 {
 	g_up_shown = true;
+	g_up_refused_said = false;
 	update_screen_body(a);
 	g_up_shown = false;
+	if (g_up_refused_said) up_drive_refused_said();
 }
 
 static void update_screen_body(app *a)
@@ -393,9 +401,10 @@ static void update_screen_body(app *a)
 	g_up_scroll = 0;
 	unsigned notes_at = plat_now_ms();
 
-	/* Opened with a network and nothing in hand: it looks now, one small
-	 * request (a look within the last ten minutes stands) */
-	if (!v->running && v->wifi &&
+	/* Opened with a network (or the folder from the computer) and nothing
+	 * in hand: it looks now, one small request (a look within the last ten
+	 * minutes stands) */
+	if (!v->running && (v->wifi || v->drive) &&
 	    (v->st.state == SU_IDLE || v->st.state == SU_UPTODATE || v->st.state == SU_ERROR) &&
 	    (!v->st.time || time(NULL) - (time_t)v->st.time > 600))
 		up_spawn("check");
@@ -405,6 +414,7 @@ static void update_screen_body(app *a)
 
 		v = up_view(false);
 		su_page_build(v, &p);
+		if (p.refused_said) g_up_refused_said = true;
 		/* What's New comes with the list a look keeps: read again now and
 		 * then, not every frame */
 		if (plat_now_ms() - notes_at > 1000) { nnotes = up_notes(notes); notes_at = plat_now_ms(); }
@@ -435,6 +445,10 @@ static void update_screen_body(app *a)
 		case SUA_DOWNLOAD:
 			uisound_play(DS_SOUND_ACCEPT);
 			up_spawn("download");
+			break;
+		case SUA_CANCEL:
+			uisound_play(DS_SOUND_BACK);
+			up_cancel();
 			break;
 		case SUA_ROLLBACK: {
 			char msg[192], prog[512], dev[64];

@@ -2,13 +2,13 @@
 window.ZYPEROS_LANG = "it";
 window.ZYPEROS_PLURAL = n => n === 1 ? 0 : 1;
 window.ZYPEROS_STRINGS = {
-  "play.name": "Multigiocatore",
+  "play.name": "Giocatore 2",
   "play.state.connecting": "Connessione in corso",
   "play.state.player": "Giocatore %d",
   "play.state.full": "La partita è al completo",
-  "play.state.stopped": "L'host ha disattivato il multigiocatore",
+  "play.state.stopped": "L'host ha fermato Giocatore 2",
   "play.state.ended": "La partita è finita",
-  "play.pin_closed": "Troppi PIN errati. Chiedi all'host di disattivare e riattivare il multigiocatore per avere un nuovo codice.",
+  "play.pin_closed": "Troppi PIN errati. Chiedi all'host di fermare Giocatore 2 e riavviarlo per avere un nuovo codice.",
   "play.old_browser": "Questo browser è troppo vecchio per mostrare il gioco. Aggiornalo o apri questa pagina in un altro browser.",
   "play.picture_off": "Senza immagine",
   "play.dpad": "Croce",
@@ -28,6 +28,10 @@ window.ZYPEROS_STRINGS = {
   "gate.session_ended_sending": "Sessione terminata. Inserisci di nuovo il PIN e l'invio riprende da dove si era fermato.",
   "side.folders": "Cartelle sulla scheda",
   "room.free": "%s liberi su %s",
+  "room.card": "%s: %s liberi su %s",
+  "room.system_card": "Scheda di sistema",
+  "crumb.system_card": "%s · scheda di sistema",
+  "card2.note": "La scheda così com'è: i suoi nomi delle cartelle, come li legge la console.",
   "ssh.note": "La password è il PIN. Aggiungi la tua chiave con ssh-copy-id per non doverla inserire la prossima volta.",
   "ssh.copy": "Copia",
   "settings": "Impostazioni",

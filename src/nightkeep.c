@@ -9,6 +9,8 @@
 
 /* platform.h's, without its SDL: the kept settings on the display */
 void plat_night(const struct night_cfg *n);
+/* src/fnswitch.h's: the FN switch holds Night Mode on */
+bool fns_night_held(void);
 
 night_cfg night_load(void)
 {
@@ -41,7 +43,14 @@ void night_keep(const night_cfg *in)
 	db_set_int(db_dev(), "night.warmth", n.warmth);
 	db_set_int(db_dev(), "night.from", n.from);
 	db_set_int(db_dev(), "night.until", n.until);
-	plat_night(&n);
+	{
+		/* Kept as chosen, and shown On while the FN switch holds Night
+		 * Mode (src/fnswitch.h): a warmth chosen then shows at once */
+		night_cfg shown = n;
+
+		if (fns_night_held()) shown.mode = NIGHT_ON;
+		plat_night(&shown);
+	}
 	night_theme_hours(&n);
 }
 

@@ -1,0 +1,3 @@
+# plastron's /usr/sbin/crashlog on ZyperOS for the BatleXP G350: write crash
+# reports to the G350 userdata folder (and G350BOOT via datapart's BOOT_LABEL).
+CRASH_DIR=/mnt/SDCARD/.userdata/g350/logs

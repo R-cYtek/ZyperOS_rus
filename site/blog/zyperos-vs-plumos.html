@@ -4,7 +4,7 @@ summary: Two young systems: plumOS's 86 systems and A/B updates from a file, bes
 crumb: ZyperOS vs plumOS
 topic: compare
 published: 2026-11-07
-updated: 2026-12-01
+updated: 2026-12-09
 image: menu
 image_alt: The ZyperOS menu, with its settings for the device
 related: best-custom-firmware-gkd-pixel-2, zyperos-vs-tortos, gkd-pixel-2-wifi-adapter
@@ -66,7 +66,7 @@ weight: 50
 <p>ZyperOS opens one web page in any browser, behind a PIN, over Wi-Fi or over the USB cable, and with no network around the handheld makes its own for your phone. <a href="/blog/add-games-gkd-pixel-2/">The adding games guide</a> shows it.</p>
 
 <h2>Wi-Fi</h2>
-<p>Neither can charge and use a Wi-Fi adapter at once without extra hardware, since the Pixel 2 has one USB-C port; plumOS's README says so too. plumOS lists the adapters it has validated: the UGREEN AC650 and other RTL8811CU and RTL8821CU adapters, with a driver it builds for them, and older RTL8188EU adapters on the stock driver, which its own test, with one adapter and one access point, found too slow for big transfers. ZyperOS is tested with the TP-Link TL-WN725N, an RTL8188EUS, which can also be the handheld's own network; it has no driver for the RTL8811CU and RTL8821CU. <a href="/blog/gkd-pixel-2-wifi-adapter/">The Wi-Fi guide</a> has the details.</p>
+<p>Neither can charge and use a Wi-Fi adapter at once without extra hardware, since the Pixel 2 has one USB-C port; plumOS's README says so too. plumOS lists the adapters it has validated: the UGREEN AC650 and other RTL8811CU and RTL8821CU adapters, with a driver it builds for them, and older RTL8188EU adapters on the stock driver, which its own test, with one adapter and one access point, found too slow for big transfers. ZyperOS is tested with the TP-Link TL-WN725N, an RTL8188EUS, which can also be the handheld's own network; its kernel has the RTL8811CU's and RTL8821CU's driver too (rtw88's), not tested yet. <a href="/blog/gkd-pixel-2-wifi-adapter/">The Wi-Fi guide</a> has the details.</p>
 
 <h2>Box art, achievements and video</h2>
 <p>plumOS's Scraping app downloads box art, title screens or screenshots from libretro's thumbnails, with no account. Its system list turns scraping on for cartridge systems such as the NES and the Game Boy Advance, and off for the disc systems, the arcade sets, the Nintendo 64 and the DS. ZyperOS asks libretro, ScreenScraper with an account, and SteamGridDB with your key, all from one Downloads page in 1.1.0, and can play a few seconds of a game in place of its cover. ZyperOS signs in to RetroAchievements on the handheld; I found no source on RetroAchievements in plumOS. ZyperOS's MP4 plays videos and audiobooks as well as music.</p>

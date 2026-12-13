@@ -1,7 +1,8 @@
 # What the boot reads from the root, in the order it reads it, for the
 # squashfs's file order (board/zyperos/boot-sort.sh, external.mk): these
 # files first, packed together at the image's front, so they come off the
-# card in a few large reads. The Pixel 2's and the R36S's.
+# card in a few large reads. The Pixel 2's, the R36S's and the BatleXP
+# G350's.
 #
 # A program or a library brings the libraries it loads after it, so they are
 # not listed. "needs" brings the libraries alone of a program the boot runs
@@ -29,6 +30,8 @@ usr/sbin/crashlog
 etc/default/crashlog
 etc/zyperos/system
 etc/init.d/zyperos
+# The swap, zram's, beside ZyperOS's start: busybox's own mkswap and swapon
+etc/init.d/zram
 
 # launch.sh: the kernel's log into ZyperOS's, then Diatom and the launcher,
 # from the card
@@ -64,7 +67,8 @@ lib/modules/*/modules.builtin
 etc/init.d/S40network
 etc/network/interfaces
 etc/network/if-pre-up.d/wait_iface
-etc/network/if-up.d/wpasupplicant
+# wpa_supplicant's, in no image of a handheld with no Wi-Fi (the G350's)
+maybe etc/network/if-up.d/wpasupplicant
 etc/hostname
 etc/hosts
 etc/init.d/S40usbgadget
@@ -72,7 +76,8 @@ usr/lib/zyperos/cableid
 usr/sbin/usbrole
 etc/default/usbrole
 usr/sbin/jackswitch
-usr/sbin/gauge
+# In no image of a handheld with no side lights (the G350's)
+maybe usr/sbin/gauge
 maybe etc/init.d/S50dropbear
 usr/sbin/dropbear
 etc/init.d/S99bootdone

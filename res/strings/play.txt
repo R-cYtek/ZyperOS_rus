@@ -8,15 +8,15 @@
 # printed on the handheld (A, B, SELECT, START), never translated.
 
 [play.name]
-note = The page's name, in the browser's tab until the handheld says which player this browser is, and over the too-old message: friends play a game on the handheld from their phones or laptops
-en = Multiplayer
-zh-Hans = 多人游戏
-es = Multijugador
-pt-BR = Multijogador
-fr = Multijoueur
-de = Mehrspieler
-ja = マルチプレイ
-it = Multigiocatore
+note = The page's name, in the browser's tab until the handheld says which player this browser is, and over the too-old message: a friend plays a game on the handheld as player 2 from a phone or laptop. The handheld's name for it, player2.row: one name everywhere.
+en = Player 2
+zh-Hans = 玩家 2
+es = Jugador 2
+pt-BR = Jogador 2
+fr = Joueur 2
+de = Spieler 2
+ja = プレイヤー 2
+it = Giocatore 2
 
 # ---- the status, at the top -----------------------------------------------
 
@@ -54,15 +54,15 @@ ja = このゲームは満員です
 it = La partita è al completo
 
 [play.state.stopped]
-note = The status when the handheld's player turned multiplayer off while the game goes on (the same words for every player's browser): the page keeps trying every 2 seconds and plays again if it is turned on again
-en = The host turned multiplayer off
-zh-Hans = 主机已关闭多人游戏
-es = El anfitrión desactivó el multijugador
-pt-BR = O anfitrião desativou o multijogador
-fr = L'hôte a désactivé le multijoueur
-de = Der Host hat den Mehrspielermodus ausgeschaltet
-ja = ホストがマルチプレイをオフにしました
-it = L'host ha disattivato il multigiocatore
+note = The status when the handheld's player stopped Player 2 while the game goes on (the same words for every player's browser): the page keeps trying every 2 seconds and plays again if it is started again. Player 2 as player2.row names it, never multiplayer.
+en = The host stopped Player 2
+zh-Hans = 主机已停止玩家 2
+es = El anfitrión detuvo el Jugador 2
+pt-BR = O anfitrião parou o Jogador 2
+fr = L'hôte a arrêté Joueur 2
+de = Der Host hat Spieler 2 beendet
+ja = ホストがプレイヤー 2 を停止しました
+it = L'host ha fermato Giocatore 2
 
 [play.state.ended]
 note = The status when the game on the handheld ended: quit, turned off, or another game started there
@@ -76,15 +76,15 @@ ja = ゲームが終了しました
 it = La partita è finita
 
 [play.pin_closed]
-note = On the PIN screen, after 10 wrong PINs in all for this game's code, from any browser: the handheld takes no PIN until its player turns multiplayer off and on again, which makes a new code to scan. "The host" is the handheld's player, as in play.state.stopped
-en = Too many wrong PINs. Ask the host to turn multiplayer off and on again for a new code.
-zh-Hans = PIN 错误次数过多。请让主机关闭再打开多人游戏，以获取新的代码。
-es = Demasiados PIN incorrectos. Pide al anfitrión que desactive y vuelva a activar el multijugador para tener un código nuevo.
-pt-BR = Muitos PINs incorretos. Peça ao anfitrião para desativar e ativar o multijogador de novo para ter um código novo.
-fr = Trop de PIN incorrects. Demandez à l'hôte de désactiver puis réactiver le multijoueur pour obtenir un nouveau code.
-de = Zu viele falsche PINs. Bitte den Host, den Mehrspielermodus aus- und wieder einzuschalten, um einen neuen Code zu bekommen.
-ja = PIN の誤りが多すぎます。新しいコードをもらうには、ホストにマルチプレイをオフにしてからオンにしてもらってください。
-it = Troppi PIN errati. Chiedi all'host di disattivare e riattivare il multigiocatore per avere un nuovo codice.
+note = On the PIN screen, after 10 wrong PINs in all for this game's code, from any browser: the handheld takes no PIN until its player stops Player 2 and starts it again, which makes a new code to scan. "The host" is the handheld's player, as in play.state.stopped; Player 2 as player2.row names it.
+en = Too many wrong PINs. Ask the host to stop Player 2 and start it again for a new code.
+zh-Hans = PIN 错误次数过多。请让主机停止玩家 2 后再开始，以获取新的代码。
+es = Demasiados PIN incorrectos. Pide al anfitrión que detenga el Jugador 2 y lo inicie de nuevo para tener un código nuevo.
+pt-BR = Muitos PINs incorretos. Peça ao anfitrião para parar o Jogador 2 e iniciá-lo de novo para ter um código novo.
+fr = Trop de PIN incorrects. Demandez à l'hôte d'arrêter Joueur 2 puis de le redémarrer pour obtenir un nouveau code.
+de = Zu viele falsche PINs. Bitte den Host, Spieler 2 zu beenden und neu zu starten, um einen neuen Code zu bekommen.
+ja = PIN の誤りが多すぎます。新しいコードをもらうには、ホストにプレイヤー 2 を停止してから開始してもらってください。
+it = Troppi PIN errati. Chiedi all'host di fermare Giocatore 2 e riavviarlo per avere un nuovo codice.
 
 [play.old_browser]
 note = Instead of the game, on a browser that cannot unpack the game's pictures (Safari before 16.4, Chrome before 103). review: zh-Hans says "this app" (应用): the font cut has no 浏 for 浏览器

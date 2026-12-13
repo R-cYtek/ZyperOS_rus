@@ -29,8 +29,10 @@
  * comes after them, before the choices (my picks in the stick calibration
  * lab, 2026-12-01): the calibration's measure on the stage (src/stickcal.h,
  * the caller's to run), both sticks let go and then each spun round its
- * edge, ending by itself; a press of any button is a wrong one, START
- * skips, and a skip leaves the sticks as they were.
+ * edge, ending by itself; a press of any button is a wrong one, but Y once a
+ * stick's spin has begun: it skips that stick, which keeps what it had (a
+ * broken stick never ends its spin), and with both skipped the step is left
+ * with nothing kept. START skips, and a skip leaves the sticks as they were.
  *
  * Then four choices make the handheld the player's (2026-11-06, and
  * my picks in the onboarding lab): the theme, the home screen's layout, the
@@ -83,15 +85,14 @@ typedef enum {
 /* The first step asks for the language (DESIGN.md 11.30; my picks in
  * the languages lab, 2026-11-07): Zyper as on the welcome, his bubble saying
  * hello in the language under the cursor, the languages beside him, each in
- * its own words. Until a press, the cursor steps to the next language every
- * TOUR_LANG_STEP_MS, so the screen greets in each in turn (My note);
- * any press stops it there. UP and DOWN (LEFT and RIGHT too) move it, A
+ * its own words. The cursor starts on the language that was on and moves
+ * only when the player moves it (2026-12-09: it used to step to the next
+ * language every second until a press, and a press meant for one language
+ * could land on the next): UP and DOWN (LEFT and RIGHT too) move it, A
  * keeps it and goes on to the welcome, in it. START skips the rest, keeping
- * the one under the cursor if UP or DOWN put it there, else the one that was
- * on: going round alone chooses nothing. The caller draws each language as
- * the cursor reaches it (tour_lang_focus) and saves tour_lang_kept. */
-#define TOUR_LANGS        LANG_COUNT
-#define TOUR_LANG_STEP_MS 1000
+ * the one under the cursor. The caller draws each language as the cursor
+ * reaches it (tour_lang_focus) and saves tour_lang_kept. */
+#define TOUR_LANGS LANG_COUNT
 
 /* The thirteen steps that teach a button, or two pressed one after the
  * other (Leave a Game, MENU then X), together (Lock the Screen, MENU and
@@ -144,13 +145,16 @@ typedef enum {
 	 * 1.1.1-rc.3: the shot was taken and Settings went on waiting, as a
 	 * chord leaves no MENU press of its own). */
 	TK_SHOT,
+	/* HOME (the Brick Pro's), which goes Home through zyhome, outside the
+	 * launcher: nothing in every step, never a wrong press */
+	TK_HOME,
 	TK_KEYS
 } tour_key;
 
 /* What a launcher button is to the tutorial: the d-pad's four, the faces,
  * the shoulders (L1/R1 and L2/R2, a wrong press in every step but L1/R1's jump in Move Around), START, SELECT, MENU,
  * both volume keys as TK_VOL, both brightness keys as TK_BRIGHT, POWER,
- * the sticks' clicks and the right stick's four as TK_RS_*. Every button
+ * the sticks' clicks, the right stick's four as TK_RS_*, and HOME. Every button
  * is one (tools/inmodel-check.c); TK_KEYS for IN_NONE or anything out of
  * range. */
 tour_key tour_key_of(in_button b);
@@ -335,11 +339,10 @@ typedef struct {
 	int       pick[TOUR_CHOICES];
 	int       kept[TOUR_CHOICES];
 	bool      music;         /* the card has menu music: tour_set_music */
-	/* The language step (TOUR_LANG): the language that was on, the one the
-	 * cursor is on once a press stopped them going round, whether a press
-	 * did, whether UP or DOWN moved the cursor, and the one kept */
-	int       lang_start, lang_pick, lang_kept;
-	bool      lang_touched, lang_moved, from_lang;
+	/* The language step (TOUR_LANG): the one under the cursor and the one
+	 * kept; whether the welcome came from it */
+	int       lang_pick, lang_kept;
+	bool      from_lang;
 	/* When the welcome's words come in: his hello's moment, or the moment
 	 * the language step handed over to it, Zyper already there */
 	uint32_t  say_at;
@@ -357,8 +360,8 @@ typedef struct {
 /* The language that was on when the tutorial started, which the cursor
  * starts on and a skip goes back to (anything out of range: the first) */
 void tour_lang_from(tour *t, int lang);
-/* The language under the cursor at `now`, 0 to TOUR_LANGS - 1 */
-int  tour_lang_focus(const tour *t, uint32_t now);
+/* The language under the cursor, 0 to TOUR_LANGS - 1 */
+int  tour_lang_focus(const tour *t);
 /* The language to keep, once the step is left or the tutorial skipped */
 int  tour_lang_kept(const tour *t);
 
@@ -369,6 +372,9 @@ void tour_start(tour *t, uint32_t now, const dev_chords *c, const td_model *mode
 /* The MENU key's word as the handheld prints it (dev_menu_word: "FN" on the
  * R36S), for the tutorial's words that name the key; MENU until set */
 void tour_menu_word(const char *w);
+/* MENU is opened by holding that key (the MENU Button's Hold SELECT,
+ * src/menubutton.h): the lines that say to press it say to hold it */
+void tour_menu_held(bool held);
 
 /* One press. Returns the sound it plays (a ds_sound, src/design.h), or
  * TOUR_QUIET for none. VOL and BRIGHT are the levels' keys, which the caller
@@ -425,6 +431,10 @@ void tour_sticks_at(tour *t, int stage, int stick);
 /* The measure done and kept: the step's reward. The sound it plays, or
  * TOUR_QUIET outside the step or once it has landed. */
 int tour_sticks_done(tour *t, uint32_t now);
+/* Both sticks skipped (Y, which the caller reads in a stick's spin): nothing
+ * was kept, so no reward and no "Saved": the step is left for the next, as
+ * if it were passed. The sound to play, TOUR_QUIET out of the step. */
+int tour_sticks_skipped(tour *t, uint32_t now);
 /* The progress strip: how many segments, and which this step is (the
  * finish: all of them, done). The welcome has none. */
 int tour_segments(const tour *t);

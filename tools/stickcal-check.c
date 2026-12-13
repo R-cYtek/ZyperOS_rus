@@ -28,6 +28,12 @@
  *     learns a direction as it goes (its gain negative) measured on the
  *     scale that gain comes to.
  *
+ *   - a stick skipped (a broken one never ends its spin): the left
+ *     skipped, the right measured and kept alone, the left's reaches
+ *     unchanged and its gains what they were; the right skipped after the
+ *     left measured; both skipped keep nothing and put the gains back; no
+ *     skip before the spin (the rest has no stick);
+ *
  * Each case from before the stick readers had a file each runs as it
  * did, through the shared calibration and the R36S's reader. The shared
  * files naming no handheld and no reader: tools/stickcal-modular-check.py,
@@ -259,6 +265,146 @@ static void measure_checks(void)
 	CHECK(stickcal_hold_fill(&r, 16000) == 0.0f, "a gentle spin filled the ring");
 }
 
+/* A stick skipped (src/stickcal.h's stickcal_skip, stickcal_finish): the
+ * card's database `d` and the reader's folder `dir` as a player's, the
+ * gains before the measure `was` (a calibrated left, the right as the
+ * device tree has it) */
+static void skip_checks(db *d)
+{
+	static const int board[STICKCAL_DIRS] = { 200, 200, 200, 200, 200, 200, 200, 200 };
+	static const int left_kept[4] = { 700, 900, 800, 750 };
+	static const int was[STICKCAL_DIRS] = { 257, 200, 225, 240, 180, 180, 180, 180 };
+	const int zero[2] = { 0, 0 };
+	stickcal_run r;
+	uint32_t at = 0;
+	int g[STICKCAL_DIRS], reach[4], i, n;
+	sc_event e;
+
+	/* The rest has no stick: a skip there does nothing */
+	stickcal_begin(&r, board, 0);
+	CHECK(stickcal_skip(&r, 0) == SC_EV_NONE && r.stage == SC_REST && !stickcal_skipped(&r, 0),
+	      "a skip in the rest took effect");
+
+	/* The left skipped, the right measured: the right kept alone, the left
+	 * as it was (kept: the same reaches and gains) */
+	for (i = 0; i < STICKCAL_DIRS; i++) db_del(d, stickcal_key(i));
+	stickcal_keep(d, 0, left_kept);
+	rocknix_sticks_at(dir);
+	files_fresh();
+	write_at(dir, was);
+	CHECK(read_at(dir, g), "the gains before not read");
+	measure_at(dir);
+	stickcal_begin(&r, g, 0);
+	rest(&r, 0);
+	spin(&r, 0, 0.5f, 1000, 800, NULL);
+	e = stickcal_skip(&r, 2000);
+	CHECK(e == SC_EV_NEXT && r.stick == 1 && r.stage == SC_GO && stickcal_skipped(&r, 0) &&
+	      !stickcal_skipped(&r, 1), "the left skipped did not give the right's turn (%d)", (int)e);
+	e = spin(&r, 1, 1.0f, 2016, 12000, &at);
+	CHECK(e == SC_EV_DONE && r.stage == SC_DONE, "the right stick's spin did not end after the left's skip (%d)", (int)e);
+	n = stickcal_finish(&r, d, g);
+	CHECK(n == 1, "left skipped, right measured: %d kept, not 1", n);
+	for (i = 0; i < 4; i++) {
+		CHECK(db_get_int(d, stickcal_key(i), 0) == left_kept[i], "the skipped left's %s changed: %d, not %d",
+		      stickcal_key(i), db_get_int(d, stickcal_key(i), 0), left_kept[i]);
+		stickcal_reaches(&r, 1, reach);
+		CHECK(db_get_int(d, stickcal_key(4 + i), 0) == reach[i] && reach[i] > 500, "the right's %s: %d, not its reach %d",
+		      stickcal_key(4 + i), db_get_int(d, stickcal_key(4 + i), 0), reach[i]);
+	}
+	CHECK(read_at(dir, g), "the gains after not read");
+	for (i = 0; i < 4; i++) {
+		char want[16];
+
+		snprintf(want, sizeof want, "%d\n", stickcal_gain(left_kept[i]));
+		CHECK(!strcmp(file(i), want), "the skipped left's %s: \"%s\", not %s", stickcal_name(i), file(i), want);
+	}
+	for (i = 4; i < STICKCAL_DIRS; i++) {
+		char want[16];
+
+		stickcal_reaches(&r, 1, reach);
+		snprintf(want, sizeof want, "%d\n", stickcal_gain(reach[i - 4]));
+		CHECK(!strcmp(file(i), want), "the right's %s: \"%s\", not %s", stickcal_name(i), file(i), want);
+	}
+
+	/* The left skipped with none kept: the left is Default, the gains it
+	 * had, not the measure's 100 */
+	for (i = 0; i < STICKCAL_DIRS; i++) db_del(d, stickcal_key(i));
+	files_fresh();
+	write_at(dir, was);
+	read_at(dir, g);
+	measure_at(dir);
+	stickcal_begin(&r, g, 0);
+	rest(&r, 0);
+	spin(&r, 0, 0.5f, 1000, 800, NULL);
+	stickcal_skip(&r, 2000);
+	spin(&r, 1, 1.0f, 2016, 12000, &at);
+	n = stickcal_finish(&r, d, g);
+	CHECK(n == 1 && !db_has(d, "stick.x.neg") && !db_has(d, "stick.y.pos") && db_has(d, "stick.rx.neg"),
+	      "left skipped with none kept: %d kept, left %d", n, (int)db_has(d, "stick.x.neg"));
+	for (i = 0; i < 4; i++) {
+		char want[16];
+
+		snprintf(want, sizeof want, "%d\n", was[i]);
+		CHECK(!strcmp(file(i), want), "Default left's %s: \"%s\", not %s (the gains it had)", stickcal_name(i),
+		      file(i), want);
+	}
+	CHECK(stickcal_kept(d), "the right not kept");
+
+	/* The left measured, the right skipped: the left alone */
+	for (i = 0; i < STICKCAL_DIRS; i++) db_del(d, stickcal_key(i));
+	files_fresh();
+	write_at(dir, was);
+	read_at(dir, g);
+	measure_at(dir);
+	stickcal_begin(&r, g, 0);
+	rest(&r, 0);
+	e = spin(&r, 0, 1.0f, 1000, 12000, &at);
+	CHECK(e == SC_EV_NEXT, "the left stick's spin did not end (%d)", (int)e);
+	e = stickcal_skip(&r, at + 100);
+	CHECK(e == SC_EV_DONE && r.stage == SC_DONE && stickcal_skipped(&r, 1), "the right skipped did not end it (%d)", (int)e);
+	n = stickcal_finish(&r, d, g);
+	CHECK(n == 1 && db_has(d, "stick.x.neg") && !db_has(d, "stick.rx.neg") && !db_has(d, "stick.ry.pos"),
+	      "left measured, right skipped: %d kept, the right %d", n, (int)db_has(d, "stick.rx.neg"));
+	for (i = 4; i < STICKCAL_DIRS; i++) {
+		char want[16];
+
+		snprintf(want, sizeof want, "%d\n", was[i]);
+		CHECK(!strcmp(file(i), want), "Default right's %s: \"%s\", not %s", stickcal_name(i), file(i), want);
+	}
+
+	/* Both skipped: nothing kept, every gain as it was; a calibration
+	 * that was kept stays as it was too */
+	for (i = 0; i < STICKCAL_DIRS; i++) db_del(d, stickcal_key(i));
+	stickcal_keep(d, 1, left_kept);
+	files_fresh();
+	write_at(dir, was);
+	read_at(dir, g);
+	measure_at(dir);
+	stickcal_begin(&r, g, 0);
+	rest(&r, 0);
+	spin(&r, 0, 0.5f, 1000, 800, NULL);
+	CHECK(stickcal_skip(&r, 2000) == SC_EV_NEXT, "the left not skipped");
+	CHECK(stickcal_skip(&r, 2100) == SC_EV_DONE, "the right not skipped");
+	n = stickcal_finish(&r, d, g);
+	CHECK(n == 0, "both skipped, %d kept", n);
+	CHECK(!db_has(d, "stick.x.neg") && db_get_int(d, "stick.rx.neg", 0) == 700,
+	      "both skipped changed the database");
+	for (i = 0; i < 4; i++) {
+		char want[16];
+
+		snprintf(want, sizeof want, "%d\n", was[i]);
+		CHECK(!strcmp(file(i), want), "both skipped, %s: \"%s\", not %s", stickcal_name(i), file(i), want);
+	}
+	for (i = 4; i < STICKCAL_DIRS; i++) {
+		char want[16];
+
+		snprintf(want, sizeof want, "%d\n", stickcal_gain(left_kept[i - 4]));
+		CHECK(!strcmp(file(i), want), "both skipped, the kept right's %s: \"%s\", not %s", stickcal_name(i), file(i), want);
+	}
+	(void)zero;
+	for (i = 0; i < STICKCAL_DIRS; i++) db_del(d, stickcal_key(i));
+}
+
 int main(void)
 {
 	char dbpath[96];
@@ -419,6 +565,8 @@ int main(void)
 	}
 
 	measure_checks();
+	rocknix_sticks_at(dir);
+	skip_checks(d);
 
 	db_close(d);
 	{

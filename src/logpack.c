@@ -451,8 +451,8 @@ static bool packed(const char *name)
 
 const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS] = { "/tmp/sppad.log", NULL };
 
-bool logpack_build(const char *logs_dir, const char *ports_dir, const char *about,
-                   const char *syslog, const char *const *secrets, int n,
+bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
+                   const char *about, const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en)
 {
 	char stage[] = "/tmp/zyperos-logpack.XXXXXX", dir[512], path[1024], from[1024];
@@ -476,6 +476,21 @@ bool logpack_build(const char *logs_dir, const char *ports_dir, const char *abou
 			                strncmp(e->d_name, "wifi.log", 8) ? 0 : LOGPACK_WIFI_TAIL)) logs++;
 		}
 		closedir(d);
+	}
+	/* System Update's own log, in its state folder beside the logs: what
+	 * zyperos-update did at each check, download and Roll Back and why it
+	 * refused one, and what the boot switch (update/apply.sh) did at each
+	 * start. The one before it rotated too, as the program keeps it. Its
+	 * end only, as wifi.log's */
+	if (update_dir) {
+		static const char *const NAMES[][2] = { { "log", "update.log" }, { "log.1", "update.log.1" } };
+		size_t i;
+
+		for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
+			snprintf(from, sizeof from, "%s/%s", update_dir, NAMES[i][0]);
+			snprintf(path, sizeof path, "%s/%s", dir, NAMES[i][1]);
+			if (copy_masked(from, path, secrets, n, LOGPACK_WIFI_TAIL)) logs++;
+		}
 	}
 	/* The system log, its Bluetooth lines alone and masked, into the pack
 	 * only (src/logpack.h) */

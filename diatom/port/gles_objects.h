@@ -35,7 +35,7 @@
 	glBindTexture(GL_TEXTURE_2D, g_overlay_tex);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-	/* Linear going down (ov_scale, 0.625 here), as the launcher's own text
+	/* Linear going down (unit_scale, 0.625 on 640x480), as the launcher's own text
 	 * is scaled to this panel; at 1, on whole pixels, it is the same */
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);

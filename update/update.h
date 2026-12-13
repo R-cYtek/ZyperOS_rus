@@ -120,9 +120,15 @@ typedef struct {
 	uint64_t size;          /* the new folder, every file */
 	char kind[16];          /* "system" for a system update, else empty */
 	char slot[4], other[32];/* the slot that runs, the other slot's version */
+	char rb_folder[8];      /* Roll Back to the other slot's system, what becomes
+	                         * of the ZyperOS folder: "back" (ZyperOS.prev, that
+	                         * system's own, goes back with it), "stays" (this
+	                         * one runs on it) or "refused" (no Roll Back) */
 	int files_done, files_total;
 	uint64_t need;          /* state space: the free room it needs, its margin in */
 	char channel[8];        /* "test" on the Test channel, else empty */
+	char source[8];         /* "drive": the folder ZyperOS Installer put on
+	                         * the card over Flash Drive, else empty */
 	char message[160];
 } up_status;
 void up_status_write(up_status *s);

@@ -4,6 +4,8 @@
 #include "inmodel.h"   /* the buttons' words */
 
 #include "../device.h"
+#include "../db.h"         /* db_reads: `stats`' lib_reads */
+#include "../texload.h"    /* texload_idle: `state`'s art */
 #include "deskface.h"
 #include "keymap.h"
 #include "profile.h"
@@ -860,7 +862,11 @@ void desk_wait(unsigned ms)
  * One command a connection, one JSON line back, as simulator/simctl's: a
  * thread takes the line and hands it to the main thread as an event, which
  * wakes the launcher's wait; the main thread does it between frames and
- * answers. A tap's let-go and a wait for frames come back the same way. */
+ * answers. A tap's let-go and a wait for frames come back the same way.
+ * The line ends at its newline, so a client sends it and reads to the end:
+ * no shutdown(SHUT_WR) after it. The answer can come and the socket close
+ * before that call, and macOS then refuses it with ENOTCONN (Linux takes
+ * it), so a client that half-closes fails only on a busy Mac. */
 
 enum { CTL_LINE, CTL_RELEASE, CTL_REDRAW };
 
@@ -1023,6 +1029,60 @@ static bool g_lit = true, g_dim;
 void desk_note_backlight(bool on) { g_lit = on; }
 void desk_note_dim(bool dim) { g_dim = dim; }
 
+/* The memory's clock: full, as a launcher starts, until a still screen
+ * asks for the slow one; and what it was as the socket's last press went
+ * down, before the launcher read it */
+static bool g_ram_slow, g_ram_slow_pressed;
+
+void desk_note_ram(bool slow) { g_ram_slow = slow; }
+
+/* Zyper's song pop-up, up or not, as the shelf last drew it */
+static bool g_songpop_up;
+
+void desk_note_songpop(bool up) { g_songpop_up = up; }
+
+static void json_copy(char *out, size_t cap, const char *in);
+
+/* The library's pop-up as drawn, and the home's row's arrivals */
+static bool     g_libpop_up;
+static unsigned g_libpop_ms, g_arrivals;
+static char     g_libpop_head[160], g_libpop_body[200], g_came[200];
+
+void desk_note_libpop(bool up, unsigned ms, const char *head, const char *body)
+{
+	g_libpop_up = up;
+	g_libpop_ms = ms;
+	json_copy(g_libpop_head, sizeof g_libpop_head, up ? head : "");
+	json_copy(g_libpop_body, sizeof g_libpop_body, up ? body : "");
+}
+
+void desk_note_arrival(unsigned arrivals, const char *came)
+{
+	g_arrivals = arrivals;
+	json_copy(g_came, sizeof g_came, came);
+}
+
+/* The stick gains last given, as a driver would hold them */
+static int  g_stick_gains[8];
+static bool g_stick_gains_set;
+
+void desk_note_stick_gains(const int g[8])
+{
+	memcpy(g_stick_gains, g, sizeof g_stick_gains);
+	g_stick_gains_set = true;
+}
+
+/* `state`'s stick gains: null until the launcher has given any */
+static void gains_json(char *out, size_t cap)
+{
+	if (!g_stick_gains_set) {
+		snprintf(out, cap, "null");
+		return;
+	}
+	snprintf(out, cap, "[%d,%d,%d,%d,%d,%d,%d,%d]", g_stick_gains[0], g_stick_gains[1], g_stick_gains[2],
+	         g_stick_gains[3], g_stick_gains[4], g_stick_gains[5], g_stick_gains[6], g_stick_gains[7]);
+}
+
 /* `state`'s colors: null until the launcher has put any on the panel */
 static void colors_json(char *out, size_t cap)
 {
@@ -1125,19 +1185,37 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 	sscanf(line, "%31s %511s %63s", verb, a1, a2);
 
 	if (!strcmp(verb, "state")) {
-		char held[256], colors[160], trail[TRAIL_MAX * 7 + 1];
+		char held[256], colors[160], trail[TRAIL_MAX * 7 + 1], gains[128];
 		bool lost = g_trail_lost;
+		int osd_kind, osd_level;
+
+		/* osd: the settings pill's kind and level (src/osdbar.h), 0 for none;
+		 * osd_done: its hold done (MENU's check, the unlock's open padlock) */
+		plat_osd_now(&osd_kind, &osd_level);
 		held_json(held, sizeof held);
 		colors_json(colors, sizeof colors);
+		gains_json(gains, sizeof gains);
 		trail_json(trail, sizeof trail);
 		g_trail_lost = false;
+		/* art: the art workers have nothing queued, decoding or waiting to
+		 * be taken (texload_idle), so what a screen asked for is on it;
+		 * songpop: Zyper's pop-up with the menu music's song is up, as the
+		 * shelf last drew it (desk_note_songpop). A check
+		 * that compares a shot with a later one waits for art and no
+		 * songpop first: until then the screen still changes by itself */
 		reply(fd, "{\"ok\":true,\"device\":\"%s\",\"panel\":[%d,%d],\"zoom\":%.2f,\"frame\":%s,"
 		          "\"hz\":%.0f,\"fps\":%.0f,\"held\":[%s],\"screen\":\"%s\",\"cursor\":%d,\"focus\":\"%s\","
-		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s}",
+		          "\"colors\":%s,\"game\":%s,\"lit\":%s,\"dim\":%s,\"trail\":[%s],\"trail_lost\":%s,"
+		          "\"art\":%s,\"songpop\":%s,\"ram_slow\":%s,\"ram_slow_pressed\":%s,"
+		          "\"libpop\":{\"up\":%s,\"ms\":%u,\"head\":\"%s\",\"body\":\"%s\"},"
+		          "\"arrivals\":%u,\"came\":\"%s\",\"stick_gains\":%s,\"osd\":[%d,%d],\"osd_done\":%s}",
 		      plat_profile()->id, g_pw, g_ph, g_zoom * g_ratio, face_on() ? "true" : "false", g_hz,
 		      fps_last_second(), held, g_focus_screen, g_focus_cursor, g_focus_name, colors,
 		      g_game ? "true" : "false", g_lit ? "true" : "false", g_dim ? "true" : "false", trail,
-		      lost ? "true" : "false");
+		      lost ? "true" : "false", texload_idle() ? "true" : "false", g_songpop_up ? "true" : "false",
+		      g_ram_slow ? "true" : "false", g_ram_slow_pressed ? "true" : "false",
+		      g_libpop_up ? "true" : "false", g_libpop_ms, g_libpop_head, g_libpop_body, g_arrivals, g_came,
+		      gains, osd_kind, osd_level, plat_osd_is_done() ? "true" : "false");
 	} else if (!strcmp(verb, "press") || !strcmp(verb, "release") || !strcmp(verb, "tap") ||
 	           !strcmp(verb, "latency")) {
 		Uint32 m = chord(a1);
@@ -1148,6 +1226,7 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 			bool down = strcmp(verb, "release") != 0;
 			if (!strcmp(verb, "latency")) g_press_t0 = -1;    /* this press is the one timed */
 			for (int b = 0; b < IN_COUNT; b++) if (m >> b & 1) set_btn(st, (in_button)b, down);
+			if (down) g_ram_slow_pressed = g_ram_slow;
 			if (!strcmp(verb, "tap") || !strcmp(verb, "latency")) {
 				for (int b = 0; b < IN_COUNT; b++)
 					if (g_game && g_fb && (m >> b & 1) && diatom_buttons(1u << b)) {
@@ -1180,8 +1259,8 @@ static void ctl_event(const SDL_Event *e, in_state *st)
 		for (unsigned i = 0; i < n; i++)
 			used += (size_t)snprintf(lat + used, sizeof lat - used, "%s%.1f", i ? "," : "",
 			                         g_lat[(g_nlat - n + i) % 16]);
-		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s]}",
-		      fps_last_second(), g_presents, lat);
+		reply(fd, "{\"ok\":true,\"fps\":%.0f,\"frames\":%u,\"press_to_present_ms\":[%s],\"lib_reads\":%ld}",
+		      fps_last_second(), g_presents, lat, db_reads(db_lib()));
 	} else if (!strcmp(verb, "zoom") && atof(a1) > 0) {
 		zoom_to((float)atof(a1));
 		reply(fd, "{\"ok\":true,\"zoom\":%.2f}", g_zoom * g_ratio);

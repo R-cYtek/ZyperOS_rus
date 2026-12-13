@@ -163,6 +163,7 @@ typedef struct {
 	sc_stage     stage;
 	int          stick;                 /* the one measured: 0 left, 1 right */
 	stickcal_rec rec[2];
+	bool         skipped[2];            /* a stick given up on: its calibration stays as it was */
 	int          scale[STICKCAL_DIRS];  /* the gains a game had before, percent */
 	/* The rest: since when the reads have held still, and their spread */
 	uint32_t     rest_t0;
@@ -193,6 +194,24 @@ void stickcal_begin(stickcal_run *r, const int scale[STICKCAL_DIRS], uint32_t no
 /* One read of both sticks at the measure (x then y, each -1800..1800) at
  * `now`: the measure's step, and what it did */
 sc_event stickcal_step(stickcal_run *r, const int left[2], const int right[2], uint32_t now);
+
+/* The stick being measured given up on (a stick that is broken never
+ * finishes its spin): its calibration stays as it was, kept or Default, and
+ * the other one's measure goes on (the left skipped: the right's turn,
+ * SC_EV_NEXT; the right skipped: the measure is over, SC_EV_DONE). Only in
+ * a stick's spin or hold: the rest has no stick yet, and SC_EV_NONE. */
+sc_event stickcal_skip(stickcal_run *r, uint32_t now);
+
+/* Whether stick `stick` was skipped */
+bool stickcal_skipped(const stickcal_run *r, int stick);
+
+/* The measure over (SC_EV_DONE): the reaches of each stick not skipped kept
+ * in d and every direction given its gain; the gains `before` (as
+ * stickcal_read took them, NULL when none were read) put back first, so a
+ * stick skipped keeps what it had, its calibration or the reader's own,
+ * and not the measure's gain 100. How many sticks were kept: none when both
+ * were skipped, which changes nothing. */
+int stickcal_finish(stickcal_run *r, db *d, const int before[STICKCAL_DIRS]);
 
 /* A read of stick `stick` on today's scale, of full scale (1 the end) */
 void stickcal_today(const stickcal_run *r, int stick, const int raw[2], float *x, float *y);

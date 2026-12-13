@@ -211,6 +211,17 @@ de = %s Download
 ja = ダウンロード %s
 it = %s da scaricare
 
+[update.size_drive]
+note = The line under the versions for an update ZyperOS Installer put on the card over Flash Drive: %s is its size ("From the computer · 300 MB")
+en = From the computer · %s
+zh-Hans = 来自电脑 · %s
+es = Desde la computadora · %s
+pt-BR = Do computador · %s
+fr = Depuis l'ordinateur · %s
+de = Vom Computer · %s
+ja = パソコンから · %s
+it = Dal computer · %s
+
 [update.bytes]
 note = A size under a kilobyte ("950 bytes"); larger ones are KB and MB in every language
 en = %llu bytes
@@ -232,6 +243,17 @@ fr = Télécharger
 de = Herunterladen
 ja = ダウンロード
 it = Scarica
+
+[update.install]
+note = The A button's label when an update ZyperOS Installer put on the card over Flash Drive is there: it installs from the card, nothing is downloaded
+en = Install
+zh-Hans = 安装
+es = Instalar
+pt-BR = Instalar
+fr = Installer
+de = Installieren
+ja = インストール
+it = Installa
 
 [update.need_wifi_download]
 note = Where the bar goes, when an update is there but there is no network
@@ -475,6 +497,28 @@ de = Der Updateserver ist nicht erreichbar. Prüfe das WLAN und versuche es erne
 ja = アップデートサーバーに接続できませんでした。Wi-Fi を確認して、もう一度お試しください。
 it = Impossibile raggiungere il server degli aggiornamenti. Controlla il Wi-Fi e riprova.
 
+[update.drive_not_installed]
+note = The line under the version when the update ZyperOS Installer put on the card over Flash Drive was refused and removed (it may wrap to two lines)
+en = The update from the computer was not installed
+zh-Hans = 来自电脑的更新未安装
+es = La actualización de la computadora no se instaló
+pt-BR = A atualização do computador não foi instalada
+fr = La mise à jour venue de l'ordinateur n'a pas été installée
+de = Das Update vom Computer wurde nicht installiert
+ja = パソコンからの更新はインストールされませんでした
+it = L'aggiornamento dal computer non è stato installato
+
+[update.drive_bad]
+note = The problem said in full, once, when the files ZyperOS Installer put on the card over Flash Drive did not pass the handheld's checks (signature or checksums), so they were removed
+en = Its files did not pass the checks, so they were removed. Copy them again with the ZyperOS Installer.
+zh-Hans = 它的文件未通过检查，已被删除。请用 ZyperOS 安装器重新复制。
+es = Sus archivos no pasaron las comprobaciones, así que se borraron. Cópialos de nuevo con el instalador de ZyperOS.
+pt-BR = Os arquivos dela não passaram nas verificações e foram apagados. Copie de novo com o instalador do ZyperOS.
+fr = Ses fichiers n'ont pas passé les vérifications, ils ont donc été supprimés. Copiez-les à nouveau avec l'installateur ZyperOS.
+de = Seine Dateien haben die Prüfung nicht bestanden und wurden gelöscht. Kopiere sie mit dem ZyperOS Installer erneut.
+ja = ファイルがチェックを通らなかったため、削除しました。ZyperOS Installer でもう一度コピーしてください。
+it = I suoi file non hanno superato i controlli, quindi sono stati eliminati. Copiali di nuovo con l'installer di ZyperOS.
+
 [update.card_full]
 note = The problem, said in full
 en = The card is too full for the update. Make room on it, then try again.
@@ -552,6 +596,28 @@ de = Sonst geht es beim nächsten Start zurück.
 ja = または次回起動時に戻ります。
 it = Oppure torna indietro al prossimo avvio.
 
+[update.rollback_stays]
+note = The problem, said in full, while a Roll Back to the system in the other slot waits for the restart: %s is this ZyperOS folder's version, which stays as it is, as it runs on that system too (the player may expect it to go back with the system)
+en = ZyperOS %s stays: it runs on that system too.
+zh-Hans = ZyperOS %s 保持不变：它也能在该系统上运行。
+es = ZyperOS %s se queda: también funciona con ese sistema.
+pt-BR = O ZyperOS %s continua: ele também roda nesse sistema.
+fr = ZyperOS %s reste : il fonctionne aussi sur ce système.
+de = ZyperOS %s bleibt: Es läuft auch auf diesem System.
+ja = ZyperOS %s はそのまま残ります。そのシステムでも動作します。
+it = ZyperOS %s resta: funziona anche su quel sistema.
+
+[update.no_rollback]
+note = The problem, said in full, when Roll Back to the system in the other slot is refused: the first %s is this ZyperOS folder's version, the second the other slot's system, which it does not run on (it needs a newer one)
+en = ZyperOS %s does not run on system %s, so there is no Roll Back to it.
+zh-Hans = ZyperOS %s 无法在系统 %s 上运行，因此不能回退到该系统。
+es = ZyperOS %s no funciona con el sistema %s, así que no se puede revertir a él.
+pt-BR = O ZyperOS %s não roda no sistema %s, então não dá para reverter para ele.
+fr = ZyperOS %s ne fonctionne pas sur le système %s, il n'est donc pas possible d'y revenir.
+de = ZyperOS %s läuft nicht auf System %s, daher ist kein Zurückstufen darauf möglich.
+ja = ZyperOS %s はシステム %s では動作しないため、そこへは戻せません。
+it = ZyperOS %s non funziona sul sistema %s, quindi non si può tornare a quello.
+
 [update.back_on]
 note = The line under the version: a new version did not start, and %s is the version it is on again
 en = Back on %s
@@ -628,6 +694,17 @@ fr = ZyperOS %s est prêt à installer
 de = ZyperOS %s kann installiert werden
 ja = ZyperOS %s をインストールできます
 it = ZyperOS %s è pronto da installare
+
+[update.news_drive]
+note = Zyper's bubble on the shelf, or a notice over a game, the first time the launcher finds an update ZyperOS Installer put on the card over Flash Drive: %s is its version. Short: the bubble's first line breaks onto two at most, and update.news_where under it says where to install it. Sentence case, no full stop.
+en = ZyperOS %s is on the card
+zh-Hans = ZyperOS %s 已在卡上
+es = ZyperOS %s está en la tarjeta
+pt-BR = O ZyperOS %s está no cartão
+fr = ZyperOS %s est sur la carte
+de = ZyperOS %s ist auf der Karte
+ja = ZyperOS %s がカードにあります
+it = ZyperOS %s è sulla scheda
 
 [update.news_where]
 note = The second line of Zyper's bubble (and of the notice over a game) under update.news_available or update.news_ready: where to go, the MENU row by its name there (sysmenu.update, the short form).

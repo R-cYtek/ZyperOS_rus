@@ -43,14 +43,16 @@ jobs:
       - uses: actions/checkout@v4
 
       # BusyBox for check-wifi-watch: the watcher runs under its sh, the
-      # handheld's own shell; Chrome for the portal and the play page is
-      # the runner's own (tools/readme-shots.py finds google-chrome)
-      - name: SDL2, SQLite, xz, ALSA, curl, OpenSSL and BusyBox for the host launcher, Diatom and the checks
+      # handheld's own shell; dtc for check-r36s-clones (each overlay's
+      # .dtbo is dtc's build of its .dts); Chrome for the portal and the
+      # play page is the runner's own (tools/readme-shots.py finds
+      # google-chrome)
+      - name: SDL2, SQLite, xz, ALSA, curl, OpenSSL, BusyBox and dtc for the host launcher, Diatom and the checks
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq pkg-config libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev \
             libsqlite3-dev liblzma-dev zlib1g-dev libasound2-dev libcurl4-openssl-dev libssl-dev \
-            busybox
+            busybox device-tree-compiler
 
       - uses: actions/setup-python@v5
         with:
@@ -74,15 +76,17 @@ jobs:
   # What only a Mac can check, and nothing else: the simulator's Swift
   # tests (SimCore draws with CoreGraphics) and tools/qemu-run.sh start's
   # key (the script is a Mac's: hvf, hdiutil), which say they skipped on
-  # Linux. A few minutes on one runner.
+  # Linux; and check-libco, which runs aarch64 code and so needs this
+  # runner's Apple silicon (on the Ubuntu parts it says it skipped). A few
+  # minutes on one runner.
   check-macos:
     runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
-      - name: make check-simulator check-qemu-image
-        run: make check-simulator check-qemu-image
+      - name: make check-simulator check-qemu-image check-libco
+        run: make check-simulator check-qemu-image check-libco
 
   # The suite's one line on a pull request, green only when every part and
   # the Mac's checks passed (the name the single job had, so "check" still

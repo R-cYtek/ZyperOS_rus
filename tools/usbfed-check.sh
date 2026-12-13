@@ -19,9 +19,11 @@
 #     usbrole reads it; and on the other end the feeding handheld's kernel
 #     sets it at the first SET_CONFIGURATION (9-px2-usbfed-3's zyperos-fed,
 #     a device driver's choose_configuration, its pick taken out of the
-#     patch and run), built into both kernels that feed (the Pixel 2's and
-#     the R36S's), with no switch from userspace after it, which showed the
-#     fed one a computer's configuration for a moment;
+#     patch and run), built into the kernels that feed (the Pixel 2's and
+#     the R36S's; the Brick's, whose 4.9 core has no such hook, the same
+#     pick first in usb_choose_configuration, its patch 0062), with no
+#     switch from userspace after it, which showed the fed one a computer's
+#     configuration for a moment;
 #  3. the RK817's input_current_limit can be written, a cap for the cable
 #     that is in, let go at its plug-in and plug-out, and its pick of the
 #     table's step (rk817_ilim_pick), replayed for each port and cap;
@@ -144,17 +146,32 @@ grep -qx 'BR2_LINUX_KERNEL_PATCH="$(BR2_EXTERNAL_PX2_PATH)/board/px2/patches/lin
 KN=$(sed -n 's/^+#define ZYPEROS_FED_CONFIG[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$HOST" 2>/dev/null)
 [ "$KN" = "$FED_N" ] && ok "zyperos-fed sets configuration $FED_N, S40usbgadget's \"Fed by a handheld\"" ||
 	bad "zyperos-fed's ZYPEROS_FED_CONFIG '$KN' is not S40usbgadget's configuration $FED_N"
-# zyperos_fed_pick as the patch has it, run on its own
+# The TrimUI Brick's port feeds too (its USB host, board/brick's kernel
+# patches, which the Smart Pro's applies first): its 4.9 core has no device
+# drivers' choose_configuration, so the same pick sits first in
+# usb_choose_configuration (its patch's new side, in order)
+BHOST=$(ls $B/board/brick/linux/patches/*-usb-core-a-ZyperOS-handheld-this-port-feeds*.patch 2>/dev/null | head -1)
+[ -n "$BHOST" ] && awk '/^\+\+\+ b\/drivers\/usb\/core\/generic.c$/ { f = 1 } f && /^[+ ]int usb_choose_configuration\(/ { c = 1 }
+	c && /usb_device_is_owned/ { o = NR } c && o && /^\+\ti = zyperos_fed_config\(udev\);$/ { z = NR }
+	c && z && /^\+\t\treturn i;$/ { r = NR } c && /^[+ ]\tbest = NULL;$/ { b = NR; exit }
+	END { exit !(o && z && r && b && o < z && z < r && r < b) }' "$BHOST" &&
+	ok "the Brick's kernel picks it first in usb_choose_configuration ($(basename "$BHOST"))" ||
+	bad "the Brick's kernel does not pick the fed configuration first in usb_choose_configuration"
+BKN=$(sed -n 's/^+#define ZYPEROS_FED_CONFIG[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$BHOST" 2>/dev/null)
+[ "$BKN" = "$FED_N" ] && ok "the Brick's kernel sets configuration $FED_N too" ||
+	bad "the Brick's ZYPEROS_FED_CONFIG '$BKN' is not S40usbgadget's configuration $FED_N"
+# zyperos_fed_pick as each patch has it, run on its own
 T=build-native/usbfed-check
 mkdir -p $T
+for HP in "$HOST" "$BHOST"; do
 {
 	echo '#include <errno.h>'
 	echo '#include <stdbool.h>'
 	echo '#include <stdio.h>'
 	echo '#include <string.h>'
 	echo 'typedef unsigned char u8;'
-	sed -n 's/^+\(#define ZYPEROS_FED_CONFIG[[:space:]]\)/\1/p' "$HOST" 2>/dev/null
-	sed -n '/^+static int zyperos_fed_pick(/,/^+}/s/^+//p' "$HOST" 2>/dev/null
+	sed -n 's/^+\(#define ZYPEROS_FED_CONFIG[[:space:]]\)/\1/p' "$HP" 2>/dev/null
+	sed -n '/^+static int zyperos_fed_pick(/,/^+}/s/^+//p' "$HP" 2>/dev/null
 	cat <<'PICK'
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("  FAIL "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
@@ -172,17 +189,22 @@ int main(void)
 	CHECK(zyperos_fed_pick("zyperos", true, two, 2) == -ENODEV, "another maker's name set");
 	CHECK(zyperos_fed_pick(NULL, true, two, 2) == -ENODEV, "a device with no manufacturer string set");
 	if (!fails)
-		printf("  ok   zyperos_fed_pick: configuration 2 for a ZyperOS handheld directly on the port that has it; "
-		       "every other device (one configuration, behind a hub, another maker, none named) left to the USB core\n");
+		printf("  ok   zyperos_fed_pick (%s): configuration 2 for a ZyperOS handheld directly on the port that has it; "
+		       "every other device (one configuration, behind a hub, another maker, none named) left to the USB core\n",
+		       WHO);
 	return fails != 0;
 }
 PICK
 } > $T/host.c
-if cc -std=c11 -Wall -Wextra -Werror -O1 -o $T/host $T/host.c 2>$T/host-cc.log; then
+if [ -z "$HP" ]; then
+	bad "no Brick patch with the fed configuration's pick to run"
+elif cc -std=c11 -Wall -Wextra -Werror -O1 -DWHO="\"$(basename "$HP" .patch | cut -c1-40)\"" -o $T/host $T/host.c \
+	2>$T/host-cc.log; then
 	$T/host || fails=$((fails + 1))
 else
-	bad "zyperos_fed_pick out of $(basename "$HOST") did not build ($T/host-cc.log)"
+	bad "zyperos_fed_pick out of $(basename "$HP") did not build ($T/host-cc.log)"
 fi
+done
 
 # 3. The RK817's input limit for a cable
 [ -r "$CAP" ] && ok "the kernel has $(basename "$CAP")" || bad "no $CAP"
@@ -196,9 +218,12 @@ grep -q '^+	.set_property = rk817_chg_set_prop,' "$CAP" 2>/dev/null &&
 awk '/^\+static int rk817_chg_set_prop\(/ { on = 1 } on && /return -ENODEV;/ { n = 1 } on && /^\+}/ { exit } END { exit !n }' "$CAP" 2>/dev/null &&
 	ok "a write with no cable in is refused (-ENODEV), so a cap never outlives its cable" ||
 	bad "rk817_chg_set_prop takes a cap with no cable in"
-grep -q '^#define INPUT_LIMIT SUPPLY "/input_current_limit"' $R/usbrole.c &&
-	grep -q '^#define SUPPLY[[:space:]]*"/sys/class/power_supply/rk817-charger"$' $R/usbrole.c &&
-	ok "usbrole writes the cap to rk817-charger's input_current_limit" ||
+# The supply is a board's (SUPPLY= in its defaults), the RK817's charger
+# where it names none, as the Pixel 2's do not
+grep -q '^#define SUPPLY_DEFAULT "rk817-charger"$' $R/usbrole.c &&
+	grep -q 'snprintf(input_limit, sizeof input_limit, "/sys/class/power_supply/%s/input_current_limit", supply);' $R/usbrole.c &&
+	! grep -q '^SUPPLY=' $B/board/px2/rootfs-overlay/etc/default/usbrole &&
+	ok "usbrole writes the cap to rk817-charger's input_current_limit (its default supply; the Pixel 2's defaults name no other)" ||
 	bad "usbrole does not write /sys/class/power_supply/rk817-charger/input_current_limit"
 # Buildroot applies a folder's patches in LC_ALL=C order of their names: the
 # cap rewrites rk817_set_input_limit as the DCP and charge limit patches left it
@@ -390,7 +415,7 @@ int main(int argc, char **argv)
 	snprintf(path, sizeof path, "%s/udc-class/fake.usb/state", dir);
 	put(path, "configured\n");
 	put(gudc, "\n");
-	gadget_init(&(gadget_cfg){ NULL, uclass, gudc, net, "usb0", "10.42.0.2", true, after_bind, ms });
+	gadget_init(&(gadget_cfg){ NULL, uclass, gudc, net, "usb0", "10.42.0.2", true, after_bind, ms, NULL });
 
 	/* 1. a computer's power: usbrole binds the gadget, nobody answered */
 	put(gudc, "fake.usb\n");
@@ -440,7 +465,7 @@ int main(int argc, char **argv)
 }
 EOF
 if cc -std=gnu11 -Wall -Wextra -Werror -O1 -o $T2/consent $T2/consent.c src/gadget.c src/hwput.c src/klog.c \
-	src/cablefresh.c src/linksteps.c 2>$T2/cc.log; then
+	src/cablefresh.c src/linkowner.c src/linksteps.c 2>$T2/cc.log; then
 	$T2/consent "$PWD/$T2" 2>$T2/run.log || { fails=$((fails + 1)); echo "  (its log: $T2/run.log)"; }
 else
 	bad "src/gadget.c's consent did not build ($T2/cc.log): no gadget_ours?"
@@ -469,7 +494,8 @@ LWORDS=$(sed -n 's/.*static const char \*const words\[\] = { \(.*\) };.*/\1/p' s
 grep -q 'g_want = !g_asked && fed_lets_ask();' src/usblink.c &&
 	awk '/^static bool fed_lets_ask\(void\)/ { f = 1 } f && /p\.fed == USBPOWER_FED_HANDHELD/ { h = 1 } h && /g_asked = true;/ { a = 1 }
 	     f && /^}/ { exit } END { exit !a }' src/usblink.c &&
-	grep -q 'bool plat_usb_power(usb_power \*out) { return usbpower_read(USBROLE_RUN, out); }' src/device/pixel2.c &&
+	grep -q 'bool plat_usb_power(usb_power \*out) { return usbpower_read(USBROLE_RUN, out); }' src/device/usbhost.c &&
+	grep -q '^#include "usbhost.c"$' src/device/pixel2.c &&
 	ok "the launcher asks only once usbrole says, and takes a handheld's configuration as answered (the Pixel 2 reads usbrole's state)" ||
 	bad "src/usblink.c does not wait for fed= before Computer Connected, or does not take \"handheld\" as answered"
 
@@ -477,8 +503,9 @@ grep -q 'g_want = !g_asked && fed_lets_ask();' src/usblink.c &&
 D=plastron/buildroot/package/usbdrive
 dfn() { awk -v f="$1" 'index($0, f) == 1 { on = 1 } on { print } on && /^}/ { exit }' $D/src/usbdrive.c; }
 dfn 'static bool export_on(void)' | awk '/if \(cfg_aside\(GADGET, &aside\)\) \{/ { a = NR } a && !r && /return false;/ { r = NR }
-	/configs\/c\.1\/mass_storage\.0/ { m = NR } /gadget_bind\(true\);/ { b = NR }
+	/luns_on\(GADGET, / { m = NR } /gadget_bind\(true\)/ { b = NR }
 	END { exit !(a && r && m && b && a < r && r < m && m < b) }' &&
+	grep -q '"%s/configs/c.1/mass_storage.0"' $D/src/luns.c &&
 	dfn 'static void export_off(void)' | grep -q 'if (cfg_back(GADGET, &aside))' &&
 	grep -q '$(@D)/cfgaside.c' $D/usbdrive.mk &&
 	ok "USB Drive offers the drive alone: the other configurations (the Pixel 2's c.2) set aside before it goes in c.1, made again after" ||

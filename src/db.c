@@ -12,6 +12,7 @@
 #include "brightseed.h"
 #include "db.h"
 #include "titletext.h"
+#include "fnswitch.h"   /* FNS_KEY, for the boot env */
 
 struct db { sqlite3 *h; };
 
@@ -31,7 +32,10 @@ static const db_default device_defaults[] = {
 	{ "audioout",   "auto" },  /* auto | speaker - see src/audioout.h */
 	{ "channels",   "auto" },  /* auto | stereo | mono | left | right - ditto */
 	{ "home",       "spotlight" }, /* home layout, independent of Appearance */
-	{ "battery_icon", "bars" },  /* bars | percentage | time: the corner's battery */
+	/* bars | percentage | time | both: the corner's battery; the charge in
+	 * the cell on a new card (2026-12-11; bars before, which a card that
+	 * has it keeps, as seeding writes only what is absent) */
+	{ "battery_icon", "percentage" },
 	{ "autooff",    "120" },   /* seconds without input, 0 is off */
 	{ "wifi",       "0"  },    /* what THIS device was last doing, not the */
 	{ "bluetooth",  "0"  },    /* shipped default - seeding merges the two */
@@ -1042,16 +1046,33 @@ void db_shutdown(void)
 db *db_dev(void) { return g_dev; }
 db *db_lib(void) { return g_lib; }
 
+long db_reads(db *d)
+{
+	int hit = 0, miss = 0, most = 0;
+
+	if (!d) return 0;
+	sqlite3_db_status(d->h, SQLITE_DBSTATUS_CACHE_HIT, &hit, &most, 0);
+	sqlite3_db_status(d->h, SQLITE_DBSTATUS_CACHE_MISS, &miss, &most, 0);
+	return (long)hit + miss;
+}
+
 /* --- boot.env, see db.h -------------------------------------------------- */
 bool db_write_boot_env(void)
 {
 	static char last[512];
 	char body[512];
 	char tmp[1100];
+	char fns[16];
 	FILE *f;
 	int n;
 
 	if (!g_dev || !g_lib || !g_boot_env[0]) return false;
+	/* MENU > System > FN Switch's job as kept, "" for none kept: a device
+	 * file whose switch holds Wi-Fi off brings no Wi-Fi up at the start
+	 * (sd/brick/device.sh; src/fnswitch.h). One word of a-z, quoted */
+	db_get_str(g_dev, FNS_KEY, fns, sizeof fns, "");
+	for (n = 0; fns[n]; n++)
+		if (fns[n] < 'a' || fns[n] > 'z') { fns[0] = '\0'; break; }
 
 	/* Shell-read (launch.sh's boot_env, which reads these lines as they are
 	 * and no longer sources them), so every value is quoted and nothing is
@@ -1064,9 +1085,10 @@ bool db_write_boot_env(void)
 	             "# authoritative: delete it and the next settings change\n"
 	             "# rewrites it. Read by launch.sh before zyperos.elf runs.\n"
 	             "WIFI='%d'\n"
-	             "BLUETOOTH='%d'\n",
+	             "BLUETOOTH='%d'\n"
+	             "FNSWITCH='%s'\n",
 	             db_get_int(g_dev, "wifi", 0) ? 1 : 0,
-	             db_get_int(g_dev, "bluetooth", 0) ? 1 : 0);
+	             db_get_int(g_dev, "bluetooth", 0) ? 1 : 0, fns);
 	if (n < 0 || n >= (int)sizeof body) return false;
 
 	/* NOTHING TO DO IF NOTHING CHANGED, and this is not an optimization for

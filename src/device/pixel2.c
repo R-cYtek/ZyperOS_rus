@@ -7,7 +7,10 @@
  * ZyperOS draws exactly as it does on the Brick, at 1024x768 landscape, into an
  * offscreen texture; plat_present scales that to 640x480 and turns it onto the
  * panel. Measured on this GPU 2026-10-01: a turned present holds the panel's
- * full 60 fps.
+ * full 60 fps. The same code runs the R36S, whose 640x480 panel is not
+ * turned, and QEMU's display: the canvas is the profile's (src/canvas.h),
+ * and where it goes on the panel is the panel's mode's (pic, from
+ * src/canvasfit.h), never a size written here.
  *
  * The display is shared with Diatom by passing DRM master:
  * device_display_release before a game presents, device_display_take when the
@@ -211,6 +214,11 @@ static SDL_Window   *win;
 static SDL_Renderer *ren;
 static SDL_Texture  *screen_tex;       /* ZYPEROS_SCREEN_W x H, what ZyperOS draws on */
 static int           panel_w, panel_h; /* the panel as it is, portrait */
+/* The canvas on the panel, in the panel's pixels before the turn: the whole
+ * panel for the canvas its shape makes (src/canvasfit.h) - 640x480 on the
+ * Pixel 2's and the R36S's - in the panel's middle, and turned about that
+ * middle onto a portrait one. Set with the panel (plat_video_init). */
+static SDL_Rect      pic;
 /* The panel's turn: -90 on the Pixel 2, whose 480x640 panel is mounted
  * turned; none on a landscape display, which is QEMU's (plastron's
  * qemu_defconfig, docs/qemu.md), where the same picture goes on unturned. */
@@ -375,18 +383,18 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
 	SDL_SetRenderDrawBlendMode(ren, mode);
 }
 
-/* The video picture at the panel's own size: its rectangle on the 1024x768
- * screen scaled to the 640x480 one, and turned with it about the panel's
+/* The video picture at the panel's own size: its rectangle on the canvas
+ * scaled as the canvas is (pic), and turned with it about the panel's
  * middle - so it lands exactly where the screen's own scaled picture puts it. */
 static void show_under(void)
 {
-	float s = 640.0f / ZYPEROS_SCREEN_W;
-	float w = under.dst.w * s, h = under.dst.h * s;
+	const float sx = (float)pic.w / ZYPEROS_SCREEN_W, sy = (float)pic.h / ZYPEROS_SCREEN_H;
+	float w = under.dst.w * sx, h = under.dst.h * sy;
 	/* Its middle from the landscape picture's middle, then the panel's turn:
 	 * a quarter turn counter-clockwise on the Pixel 2, (dx, dy) going to
-	 * (dy, -dx); none on a landscape display (QEMU's). */
-	float dx = (under.dst.x + under.dst.w / 2.0f) * s - 320.0f;
-	float dy = (under.dst.y + under.dst.h / 2.0f) * s - 240.0f;
+	 * (dy, -dx); none on a landscape display (the R36S's, QEMU's). */
+	float dx = (under.dst.x + under.dst.w / 2.0f) * sx - pic.w / 2.0f;
+	float dy = (under.dst.y + under.dst.h / 2.0f) * sy - pic.h / 2.0f;
 	float cx = panel_w / 2.0f + (panel_turn ? dy : dx);
 	float cy = panel_h / 2.0f + (panel_turn ? -dx : dy);
 	SDL_FRect r = { cx - w / 2, cy - h / 2, w, h };
@@ -398,7 +406,7 @@ static void show_under(void)
 		                  NULL, SDL_FLIP_NONE);
 }
 
-/* screen_tex at dest, 1024x768 down to 640x480 and turned onto the panel,
+/* screen_tex at dest, the canvas scaled to it (pic) and turned onto the panel,
  * through the screens' shader when one is on (src/screenfx.h): CRT Curved's
  * bend in place of the plain copy, then the mask over it at the panel's own
  * pixels, one more pass. Off is the plain copy alone, as it always was. */
@@ -417,9 +425,10 @@ bool plat_screen_shader_in_frame(void) { return false; }
 /* ZyperOS draws on screen_tex, which show_screen copies to the panel */
 bool plat_screen_kept(void) { return true; }
 
-/* Black around the picture, then the picture: 1024x768 down to 640x480 and a
- * quarter turn counter-clockwise, which on this panel ("Left Side Up") is the
- * right way up - checked by eye 2026-10-01 with a marker drawn top-left.
+/* Black around the picture, then the picture: the canvas scaled to pic and,
+ * on the Pixel 2, a quarter turn counter-clockwise, which on this panel
+ * ("Left Side Up") is the right way up - checked by eye 2026-10-01 with a
+ * marker drawn top-left.
  *
  * Over a video, the screen is mostly clear (plat_video_under) and goes on top
  * of it. What was drawn into the clear texture is premultiplied by alpha -
@@ -427,7 +436,7 @@ bool plat_screen_kept(void) { return true; }
  * not SRC_ALPHA, or every soft edge over the picture would come out dark. */
 static void show_screen(void)
 {
-	SDL_Rect dest = { (panel_w - 640) / 2, (panel_h - 480) / 2, 640, 480 };
+	SDL_Rect dest = pic;
 
 	SDL_SetRenderTarget(ren, NULL);
 	if (under.on) {
@@ -521,7 +530,7 @@ SDL_Texture *plat_shown(void) { return screen_tex; }
  * the panel before "One moment"). */
 bool plat_save_screen_hidden(const char *path)
 {
-	SDL_Rect dest = { (panel_w - 640) / 2, (panel_h - 480) / 2, 640, 480 };
+	SDL_Rect dest = pic;
 	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
 	SDL_Texture *t = SDL_CreateTexture(ren, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, panel_w, panel_h);
 	void *px = malloc(n);
@@ -549,7 +558,7 @@ bool plat_save_screen_hidden(const char *path)
  * on a landscape display). */
 bool plat_save_screen(const char *path)
 {
-	SDL_Rect dest = { (panel_w - 640) / 2, (panel_h - 480) / 2, 640, 480 };
+	SDL_Rect dest = pic;
 	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
 	void *px = malloc(n);
 	FILE *f;
@@ -628,8 +637,8 @@ bool plat_video_init(void)
 	video_thread = pthread_self();
 	video_thread_known = true;
 
-	/* Linear, so the scale from 1024x768 to 640x480 is smooth rather than
-	 * dropping every third line. */
+	/* Linear, so the scale from the canvas to the panel (1024x768 to 640x480)
+	 * is smooth rather than dropping every third line. */
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
 	SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengles2");
 	/* Batched, as SDL batches when no driver is named: naming one turns it
@@ -653,6 +662,16 @@ bool plat_video_init(void)
 	panel_w = mode.w;
 	panel_h = mode.h;
 	panel_turn = panel_h > panel_w ? -90 : 0;
+	{
+		/* The panel as it is seen, landscape, and the canvas on it */
+		const int sw = panel_turn ? panel_h : panel_w, sh = panel_turn ? panel_w : panel_h;
+		const canvasfit_box b = canvasfit_place((canvasfit_size){ ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H },
+		                                        sw, sh);
+
+		pic = (SDL_Rect){ (panel_w - b.w) / 2, (panel_h - b.h) / 2, b.w, b.h };
+		fprintf(stderr, "video: the %dx%d canvas on the %dx%d panel at %dx%d\n", ZYPEROS_SCREEN_W,
+		        ZYPEROS_SCREEN_H, sw, sh, b.w, b.h);
+	}
 	win = SDL_CreateWindow("ZyperOS", 0, 0, panel_w, panel_h,
 	                       SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_SHOWN);
 	if (!win) {
@@ -2070,7 +2089,7 @@ static void link_setup(void)
 	if (done) return;
 	done = true;
 	gadget_init(&(gadget_cfg){ NULL, "/sys/class/udc", GADGET_UDC, NULL, "usb0", CABLE_PEER, true,
-	                           after_bind, plat_now_ms });
+	                           after_bind, plat_now_ms, NULL });
 }
 
 /* A gadget usbrole bound at the computer's power (plastron's
@@ -2240,144 +2259,8 @@ bool plat_cable_sense(link_sense *o)
 	return true;
 }
 
-/* plastron's usbrole: its state, USB Accessory and the setting (usbpower.h) */
-#define USBROLE_RUN "/run/usbrole"
-
-bool plat_usb_power(usb_power *out) { return usbpower_read(USBROLE_RUN, out); }
-
-bool plat_usb_power_grant(unsigned plug)
-{
-	bool ok = usbpower_request(USBROLE_RUN, plug);
-
-	fprintf(stderr, "usb: power the device on the port (plug %u)%s\n", plug, ok ? "" : ": not written");
-	return ok;
-}
-
-bool plat_usb_power_mode(bool automatic)
-{
-	bool ok = usbpower_mode(USBROLE_RUN, automatic);
-
-	fprintf(stderr, "usb: accessories %s%s\n", automatic ? "powered automatically" : "asked about",
-	        ok ? "" : ": not written");
-	return ok;
-}
-
-/* A phone's USB tethering (phonelink.h). The phone's network interface, by
- * its driver, renamed PHONELINK_IF while still down (the kernel gave it
- * "usb0" when that was free, and USB File Transfer's gadget needs that
- * name), brought up, and a lease asked of the phone's DHCP server once, as
- * Wi-Fi's is (plastron's wifi-dhcp): udhcpc stays and renews, its script
- * sets the address and a default route through the phone (whose internet the
- * handheld then has: the clock syncs, as on Wi-Fi). When the interface goes
- * (the cable out, tethering off), the client goes too. All that only with
- * `act` (the plug answered Phone); otherwise it is only looked at. A few
- * small reads; asked twice a second at most. */
-#define PHONE_DHCP_PID "/var/run/udhcpc." PHONELINK_IF ".pid"
-
-static pid_t phone_dhcp_running(void)
-{
-	char buf[16] = "";
-	pid_t pid;
-
-	if (!read_small(PHONE_DHCP_PID, buf, sizeof buf)) return 0;
-	pid = (pid_t)atoi(buf);
-	return pid > 0 && kill(pid, 0) == 0 ? pid : 0;
-}
-
-static void phone_dhcp_start(const char *ifname)
-{
-	pid_t pid = fork();
-
-	if (pid < 0) return;
-	if (pid == 0) {
-		if (fork() == 0) {
-			char *argv[] = { "/sbin/udhcpc", "-i", (char *)ifname, "-S", "-t", "10", "-T", "3",
-			                 "-b", "-p", PHONE_DHCP_PID, NULL };
-			int null = open("/dev/null", O_RDWR);
-
-			if (null >= 0) { dup2(null, 1); dup2(null, 2); }
-			execv(argv[0], argv);
-			_exit(127);
-		}
-		_exit(0);
-	}
-	waitpid(pid, NULL, 0);
-	fprintf(stderr, "usb: the phone's network %s: asking it for an address\n", ifname);
-}
-
-static bool netdev_up(const char *ifname)
-{
-	char path[96], buf[32];
-
-	snprintf(path, sizeof path, "/sys/class/net/%s/flags", ifname);
-	return read_small(path, buf, sizeof buf) && (strtoul(buf, NULL, 16) & 1);   /* IFF_UP */
-}
-
-bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
-{
-	char names[16][IFNAMSIZ], drivers[16][32], name[IFNAMSIZ];
-	const char *np[16], *dp[16];
-	DIR *d = opendir("/sys/class/net");
-	struct dirent *e;
-	int count = 0, k, fd;
-
-	if (ifname && in) ifname[0] = '\0';
-	if (ip && n) ip[0] = '\0';
-	while (d && count < 16 && (e = readdir(d))) {
-		char path[300], link[256];
-		ssize_t got;
-		const char *base;
-
-		if (e->d_name[0] == '.') continue;
-		snprintf(names[count], sizeof names[count], "%.*s", IFNAMSIZ - 1, e->d_name);
-		snprintf(path, sizeof path, "/sys/class/net/%s/device/driver", e->d_name);
-		got = readlink(path, link, sizeof link - 1);
-		link[got > 0 ? got : 0] = '\0';
-		base = strrchr(link, '/');
-		snprintf(drivers[count], sizeof drivers[count], "%.31s", base ? base + 1 : link);
-		np[count] = names[count];
-		dp[count] = drivers[count];
-		count++;
-	}
-	if (d) closedir(d);
-	if ((k = phonelink_pick(np, dp, count)) < 0) {
-		pid_t pid = act ? phone_dhcp_running() : 0;
-
-		if (pid) {
-			kill(pid, SIGTERM);
-			unlink(PHONE_DHCP_PID);
-			fprintf(stderr, "usb: the phone's network went\n");
-		}
-		return false;
-	}
-	snprintf(name, sizeof name, "%s", names[k]);
-	if (act && strcmp(name, PHONELINK_IF) && !netdev_up(name)) {
-		char *argv[] = { "/sbin/ip", "link", "set", "dev", name, "name", PHONELINK_IF, NULL };
-		int r = spawn_capture(argv, NULL, 0, 3);
-
-		fprintf(stderr, "usb: the phone's network (%s, %s) renamed %s (%d)\n", name, drivers[k],
-		        PHONELINK_IF, r);
-		if (r == 0) snprintf(name, sizeof name, "%s", PHONELINK_IF);
-	}
-	if (act && !netdev_up(name)) {
-		char *argv[] = { "/sbin/ip", "link", "set", name, "up", NULL };
-
-		fprintf(stderr, "usb: the phone's network up (%d)\n", spawn_capture(argv, NULL, 0, 3));
-	}
-	if (act && !phone_dhcp_running()) phone_dhcp_start(name);
-	if (ifname && in) snprintf(ifname, in, "%s", name);
-	if (ip && n && (fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0)) >= 0) {
-		struct ifreq ifr;
-
-		memset(&ifr, 0, sizeof ifr);
-		snprintf(ifr.ifr_name, sizeof ifr.ifr_name, "%s", name);
-		ifr.ifr_addr.sa_family = AF_INET;
-		if (ioctl(fd, SIOCGIFADDR, &ifr) == 0)
-			inet_ntop(AF_INET, &((struct sockaddr_in *)&ifr.ifr_addr)->sin_addr, ip, (socklen_t)n);
-		close(fd);
-	}
-	return true;
-}
+/* plastron's usbrole and what the port powers (usbhost.c, shared) */
+#include "usbhost.c"
 
 /* The Link Cable's joiner (usbpeer.h): usb0's own address off, and kept off,
  * while it joins; back after only where the drop took it off a live link
@@ -2399,27 +2282,6 @@ void plat_cable_join(bool on)
 		fprintf(stderr, "usb: the Link Cable joins no more: usb0's address back\n");
 		net_ask(NET_UP);
 	}
-}
-
-/* The device on the port's bus is an iPhone (or an iPad): the bus's first
- * device, while the port is a host */
-bool plat_usb_iphone(void)
-{
-	char v[16], prod[64];
-
-	return read_small("/sys/bus/usb/devices/1-1/idVendor", v, sizeof v) &&
-	       read_small("/sys/bus/usb/devices/1-1/product", prod, sizeof prod) &&
-	       phonelink_is_iphone(v, prod);
-}
-
-/* ...or another ZyperOS handheld, the Link Cable's other end: its gadget's
- * maker, the same first device */
-bool plat_usb_handheld(void)
-{
-	char maker[32];
-
-	return read_small("/sys/bus/usb/devices/1-1/manufacturer", maker, sizeof maker) &&
-	       phonelink_is_handheld(maker);
 }
 
 /* The USB controller lets go of the cable and takes it again, so the computer
@@ -2509,7 +2371,7 @@ void plat_wifi_radio_off(void) { }
 
 side_lights plat_side_lights(void)
 {
-	char text[128] = "";
+	char text[SIDE_LIGHTS_LINE_MAX] = "";
 	int fd = open(SIDE_LIGHTS_FILE, O_RDONLY | O_CLOEXEC);
 	ssize_t n;
 
@@ -2522,7 +2384,7 @@ side_lights plat_side_lights(void)
 
 void plat_side_lights_set(side_lights on)
 {
-	char line[96];
+	char line[SIDE_LIGHTS_LINE_MAX];
 	FILE *f = atomic_open(SIDE_LIGHTS_FILE, 0644);
 
 	if (!f) return;

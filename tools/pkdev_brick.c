@@ -7,6 +7,7 @@
  * which the launcher and Diatom's Brick port read too. The Smart Pro runs
  * this board's code (its backend is the Brick's). */
 #include "pkdev.h"
+#include "pklayer.h"
 
 #include <fcntl.h>
 #include <string.h>
@@ -31,17 +32,24 @@ const char *const pkdev_backlight_file = NULL;
  * the GPU alone, with no display to set (diatom/port/brick.c) */
 const char *const pkdev_menu_fb = "/dev/fb0";
 
-/* The mute switch, DOWN (1) muted, as the launcher reads it (brick.c's
- * mute_switch_down): read at every step, so a level set under it stays cut.
- * Only where the profile has one (its mute_switch, as the launcher's
- * plat_has_mute_switch): the Smart Pro's start script exports the same pin,
- * which is no switch there, so its reading never cuts a port's sound. */
+/* And no cursor window to borrow: the display engine's own layer above fb0's
+ * takes the overlay, as TrimUI's system puts its notices there
+ * (tools/pklayer_sunxi.c). The panel and its turn are read as portkeys
+ * starts, so the Brick, the Brick Pro and the Smart Pro are one code. */
+const struct pklayer_ops *const pkdev_layer = &pklayer_sunxi;
+
+/* The FN switch, DOWN (1) on, as the launcher reads it (brick.c's
+ * plat_fn_switch): read at every step, so a level set under it stays cut.
+ * Only where the profile has one (its fn_switch) and its job is Mute
+ * (pkdev_switch_mutes, from MENU > System > FN Switch as portkeys starts):
+ * on another job the switch never cuts a port's sound. */
 #define MUTE_GPIO "/sys/class/gpio/gpio243/value"
 extern const device_profile ZYPEROS_PROFILE;
 
 void pkdev_volume(int mixer, int vol, bool jack)
 {
-	const bool cut = vol == 0 || (ZYPEROS_PROFILE.mute_switch && pkdev_read_int(MUTE_GPIO) == 1);
+	const bool cut = vol == 0 ||
+	                 (ZYPEROS_PROFILE.fn_switch && pkdev_switch_mutes && pkdev_read_int(MUTE_GPIO) == 1);
 	const long raw = cut ? GAIN_RAW_MAX
 	               : aout_level_to_raw(vol, VOL_MAX, jack ? HP_RAW_TOP : SPK_RAW_TOP,
 	                                   jack ? HP_RAW_BOTTOM : SPK_RAW_BOTTOM);

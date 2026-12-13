@@ -1,0 +1,6 @@
+# plastron's lastoff (package/zyperos/zyperos-lastoff), the last step of a
+# power-off ZyperOS asked for, on the BatleXP G350: proven on real hardware
+# (2026-12-07) that charging goes through an external charger IC reported by
+# dc-charger (gpio0 PB3, stock dc_det_gpio) while rk817-charger/online stays
+# 0. With a charger in by the end, the G350 restarts onto the charging screen.
+ONLINE=/sys/class/power_supply/dc-charger/online

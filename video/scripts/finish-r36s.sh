@@ -12,13 +12,14 @@
 # beside it as NAME-poster.jpg.
 #
 #   npx remotion render R36Launch out/r36s/zyperos-r36s-raw.mp4 --crf=6 --concurrency=4
-#   sh video/scripts/finish-r36s.sh [DIR]
-#   DIR defaults to ~/Documents/ZyperOS/video/r36s-launch
+#   sh video/scripts/finish-r36s.sh DIR
+#   DIR is required: the first argument, or VIDEO_OUT/r36s-launch from the environment
 set -eu
 VIDEO=$(cd "$(dirname "$0")/.." && pwd)
 cd "$VIDEO"
 RAW="$VIDEO/out/r36s/zyperos-r36s-raw.mp4"
-DIR=${1:-$HOME/Documents/ZyperOS/video/r36s-launch}
+DIR=${1:-${VIDEO_OUT:+$VIDEO_OUT/r36s-launch}}
+[ -n "$DIR" ] || { echo "no output folder: give it as the first argument, or as VIDEO_OUT (a folder outside the repository)" >&2; exit 1; }
 MASTER="$DIR/zyperos-r36s-master.mp4"
 REDDIT="$DIR/zyperos-r36s-reddit.mp4"
 [ -f "$RAW" ] || { echo "no $RAW: npx remotion render R36Launch out/r36s/zyperos-r36s-raw.mp4" >&2; exit 1; }

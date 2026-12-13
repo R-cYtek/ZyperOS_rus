@@ -10,6 +10,7 @@
 #include "../hwput.h"
 #include "../linksteps.h"
 #include "../platform.h"
+#include "../usbport.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -26,9 +27,20 @@ static const char *root(void)
 
 	if (!looked) {
 		const char *r = getenv("ZYPEROS_DESK_CABLE");
+		static char run[600], bus[600], role[600], udc[600];
 
 		looked = true;
 		g_root = r && *r ? r : NULL;
+		/* A port that is a host by default (the worn profile's, src/usbport.h)
+		 * holds and reads in the folder too, never the computer's own
+		 * /run/usbrole and /sys */
+		if (g_root) {
+			snprintf(run, sizeof run, "%s/usbrole", g_root);
+			snprintf(bus, sizeof bus, "%s/bus", g_root);
+			snprintf(role, sizeof role, "%s/usb_role", g_root);
+			snprintf(udc, sizeof udc, "%s/udc", g_root);
+			usbport_set_dirs(run, bus, role, udc);
+		}
 	}
 	return g_root;
 }
@@ -75,7 +87,7 @@ static void setup(void)
 	snprintf(gadget, sizeof gadget, "%s/gadget/UDC", root());
 	snprintf(net, sizeof net, "%s/net", root());
 	snprintf(g_answers, sizeof g_answers, "%s/answers", root());
-	gadget_init(&(gadget_cfg){ udc, NULL, gadget, net, "usb0", plat_cable_id()->peer, true, NULL, plat_now_ms });
+	gadget_init(&(gadget_cfg){ udc, NULL, gadget, net, "usb0", plat_cable_id()->peer, true, NULL, plat_now_ms, NULL });
 	cable_fresh_test_probe(answers);
 	if (d) hwput_test_delay((unsigned)atoi(d));
 	/* 1.1.0's, for the check's "before": every write waited for */
@@ -96,6 +108,10 @@ usb_peer deskcable_peer(void)
 {
 	setup();
 	gadget_pump();
+	/* A port with a policy of its own says what is on it, as on the handheld
+	 * (the Pixel 2's file, which the R36S's includes): while it is held, the
+	 * gadget controller's state in udc/ (usbport_udc_peer) */
+	if (plat_usb_port()->peer) return usbport_peer();
 	return file_is("peer", "computer") ? USB_PEER_COMPUTER
 	     : file_is("peer", "charger") ? USB_PEER_CHARGER : USB_PEER_NONE;
 }

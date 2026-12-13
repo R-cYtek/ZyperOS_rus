@@ -45,6 +45,7 @@ import importlib.util
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 import struct
 import subprocess
 import sys
@@ -73,7 +74,7 @@ def module(name, path):
 
 def settings(card, put):
     """Settings into the handheld's database, as the launcher keeps them"""
-    with sqlite3.connect(card / 'userdata/zyperos.db') as db:
+    with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
         for k, v in put.items():
             db.execute('INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)', (k, v))
 

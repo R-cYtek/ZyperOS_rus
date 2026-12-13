@@ -2,13 +2,13 @@
 window.ZYPEROS_LANG = "en";
 window.ZYPEROS_PLURAL = n => n === 1 ? 0 : 1;
 window.ZYPEROS_STRINGS = {
-  "play.name": "Multiplayer",
+  "play.name": "Player 2",
   "play.state.connecting": "Connecting",
   "play.state.player": "Player %d",
   "play.state.full": "The game is full",
-  "play.state.stopped": "The host turned multiplayer off",
+  "play.state.stopped": "The host stopped Player 2",
   "play.state.ended": "The game ended",
-  "play.pin_closed": "Too many wrong PINs. Ask the host to turn multiplayer off and on again for a new code.",
+  "play.pin_closed": "Too many wrong PINs. Ask the host to stop Player 2 and start it again for a new code.",
   "play.old_browser": "This browser is too old to show the game. Update it, or open this page in another browser.",
   "play.picture_off": "Picture off",
   "play.dpad": "D-pad",
@@ -28,6 +28,10 @@ window.ZYPEROS_STRINGS = {
   "gate.session_ended_sending": "Session ended. Enter the PIN again, and sending goes on from where it stopped.",
   "side.folders": "Folders on the card",
   "room.free": "%s free of %s",
+  "room.card": "%s: %s free of %s",
+  "room.system_card": "System Card",
+  "crumb.system_card": "%s · system card",
+  "card2.note": "The card as it is: its own folder names, as the handheld reads them.",
   "ssh.note": "The password is the PIN. Add your key with ssh-copy-id to skip it next time.",
   "ssh.copy": "Copy",
   "settings": "Settings",

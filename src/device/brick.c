@@ -14,11 +14,14 @@
 #include "db.h"
 #include "device.h"
 #include "fileio.h"
+#include "linkowner.h"
 #include "linksteps.h"
+#include "fnswitch.h"   /* the FN switch's job: plat_mute_poll mutes while it holds Mute */
 #include "nightkeep.h"
 #include "levels.h"
 #include "panelgamma.h"
 #include "panelgamma_sunxi.h"
+#include "sunxi_layer.h"
 #include "portmenu.h"   /* plat_load_screen: the still's form */
 #include "platform.h"
 #include "screenfx_draw.h"
@@ -31,6 +34,7 @@
 #ifdef ZYPEROS_DESK
 #include "desk.h"
 #include "deskcable.h"
+#include "usbport.h"   /* plat_usb_port: the worn profile's port */
 #endif
 
 /* The Brick's own hardware: a device build's alone (mk/cross.mk). The host
@@ -1070,8 +1074,9 @@ void plat_input_poll(in_state *st)
 	plat_in_battery(ask_gauge);
 	plat_in_begin(st);
 	plat_audio_jack_poll();
-	/* And the mute switch, for the same reason and on the same frame. */
-	plat_mute_poll(true);
+	/* And the FN switch, for the same reason and on the same frame: its job
+	 * (src/fnswitch.h), the mute among them, which is plat_mute_poll's. */
+	fns_poll(true);
 	SDL_Event e;
 #ifdef ZYPEROS_DESK
 	if (desk_on()) desk_poll_begin(st);
@@ -1106,13 +1111,22 @@ void plat_input_poll(in_state *st)
 #ifdef BRICK_HW
 static void display_gamma(const char *when);
 static void screen_colors_init(void);
+/* A game has the display (device_display_release to device_display_take):
+ * its table is Diatom's then, which the launcher tells to read the file
+ * again (SETSCREEN, src/fnswitch.h's Night Mode over a game), and the
+ * launcher's newest goes on at the take, as the Pixel 2's display_held */
+static bool display_lent;
 #endif
 /* In the host's desk mode the window shows Diatom's frames while a game
- * runs (src/device/desk.h); on the Brick, nothing. */
+ * runs (src/device/desk.h); on the Brick, the display's table left to the
+ * game. */
 void device_display_release(void)
 {
 #ifdef ZYPEROS_DESK
 	if (desk_on()) desk_game_begin();
+#endif
+#ifdef BRICK_HW
+	display_lent = true;
 #endif
 }
 unsigned device_game_wait(unsigned ms)
@@ -1128,6 +1142,7 @@ void device_display_take(void)
 	if (desk_on()) desk_game_end();
 #endif
 #ifdef BRICK_HW
+	display_lent = false;
 	display_gamma("taking the display back");
 	motor_safe();
 #endif
@@ -1370,7 +1385,11 @@ static int jack_was = -1;         /* last state acted on; -1 = never asked */
  * disagree. A file that always holds the truth cannot drift.
  *
  * DOWN, which reads 1, is muted. Eric's call: "off" is what the position says,
- * and on a mute switch that labels the sound.
+ * and on a mute switch that labels the sound. Since MENU > System > FN Switch
+ * it is the FN switch, down (1) is on, and its job is chosen there
+ * (src/fnswitch.h): mute is one of them, the one it ships with. The Smart
+ * Pro's switch on its bottom edge is the same pin (TrimUI's own start script
+ * exports it as its "DIP Switch PH19").
  *
  * Opened once and pread, not opened per poll: this runs from plat_input_poll,
  * which every screen calls once a frame. */
@@ -1386,14 +1405,17 @@ static int mute_fd = -1;
  * prevent, and found by reading its comment. */
 static int muted = -1;
 
-static bool mute_switch_down(void)
+/* The FN switch's position (plat_fn_switch): 1 down, 0 up, -1 where the pin
+ * cannot be read or the handheld has no switch */
+int plat_fn_switch(void)
 {
 	char c = 0;
 
+	if (!plat_has_fn_switch()) return -1;
 	if (mute_fd < 0) mute_fd = open(MUTE_GPIO, O_RDONLY | O_CLOEXEC);
-	if (mute_fd < 0) return false;
-	if (pread(mute_fd, &c, 1, 0) != 1) return false;
-	return c == '1';
+	if (mute_fd < 0) return -1;
+	if (pread(mute_fd, &c, 1, 0) != 1) return -1;
+	return c == '1' ? 1 : 0;
 }
 
 static void apply_volume(int v)
@@ -1505,113 +1527,83 @@ const char *plat_cable_addr(void)
 }
 
 /* The cable as on the Pixel 2 (src/usblink.h): charging only until asked.
- * plastron's usbgadget script makes the network gadget at boot and binds it
- * only in Developer Mode (a development image's); ZyperOS asks once a plug
- * when a computer is on the cable, and binds it for File Transfer or
- * Developer, or hands the card over for Flash Drive.
+ * ZyperOS asks once a plug when a computer is on the cable, and the link is
+ * bound for File Transfer or Developer, or the card handed over for Flash
+ * Drive.
  *
- * Telling a computer from a charger is the Brick's own problem: the
- * AXP2202's BC1.2 reads a computer's port as a dedicated charger (plastron's
- * kernel patch 0029, measured on a Mac's USB-A port), and its Type-C CC
- * says nothing either through a USB-A cable. The one tell is the computer:
- * it resets the bus and configures a device it sees, which a charger never
- * does. So each plug is probed: the gadget bound for up to USB_PROBE_MS,
- * and a reset or a configuration in that time (the controller's state off
- * "not attached") is a computer, left bound until the player answers
- * (Charge Only lets it go, as on the Pixel 2); none is a charger, and the
- * probe let go. The probe is this file's, not the link's: plat_usb_link
- * answers for what usblink set, and the probe's binding never shows there.
- * A computer sees the Brick's network device for the probe's moment, or
- * until the question is answered: no way to ask the computer without it. */
-#define CABLE_GADGET "/sys/kernel/config/usb_gadget/brick/UDC"
-#define CABLE_ONLINE "/sys/class/power_supply/axp2202-usb/online"
-#define USB_PROBE_MS 3000u
+ * One program alone writes this USB controller: plastron's usbrole, which the
+ * board's defaults give the gadget (LINK_GADGET), the AXP2202's USB input and
+ * no role switch. It follows the cable's power all the time, a game's too,
+ * so Developer Mode's link comes back after a replug with no launcher; and
+ * it tells a computer from a charger at each plug. That is the Brick's own
+ * problem: the AXP2202's BC1.2 reads a computer's port as a dedicated
+ * charger (plastron's kernel patch 0029, measured on a Mac's USB-A port), and
+ * its Type-C CC says nothing either through a USB-A cable. The one tell is
+ * the computer: it resets the bus and configures a device it sees, which a
+ * charger never does. So usbrole binds the gadget at each plug for up to
+ * 3 s, and a reset or a configuration in that time is a computer, left
+ * bound until the player answers (Charge Only lets it go); none is a
+ * charger, and it lets go. Its state line says which (peer=).
+ *
+ * Here, every bind, unbind and fresh link is a request to it (gadget.h,
+ * with an owner; linkowner.h): this side never writes the gadget's UDC file
+ * or soft_connect. Two writers, each following the cable's power on its own
+ * clock, met inside each other's writes (2026-12-05: a Brick froze as the
+ * cable went back in). */
+#define CABLE_OWNER "/run/usbrole"
 
-enum { PLUG_OUT, PLUG_PROBING, PLUG_COMPUTER, PLUG_CHARGER };
-static int plug_state = PLUG_OUT;
-static unsigned plug_t0;
+static int      peer_was = LINKOWNER_NONE;
+static unsigned peer_plug;
 static bool link_on;          /* what usblink set: plat_usb_link's answer */
 
 /* A bind that ended (gadget.h): its network, when it is the link usblink
- * asked for, and never for the probe's, whose bind is not the player's
- * answer (usb0 stays down then, nothing on the handheld reachable) */
+ * asked for (usb0 stays down otherwise, nothing on the handheld reachable) */
 static void after_bind(void)
 {
 	if (link_on) cablenet_ask(CN_UP);
 }
 
-/* The link's work in the background (gadget.h): the gadget's binds and
- * unbinds in hwput's child, never waited on */
+/* The link's work in the background (gadget.h): requests to the owner,
+ * never waited on */
 static void link_setup(void)
 {
 	static bool done;
 
 	if (done) return;
 	done = true;
-	gadget_init(&(gadget_cfg){ CABLE_UDC, NULL, CABLE_GADGET, NULL, "usb0", CABLE_PEER, false,
-	                           after_bind, plat_now_ms });
-}
-
-/* The gadget on the controller, or asked to be: true when it is bound or
- * will be once the work asked is done */
-static bool gadget_bound(void)
-{
-	link_setup();
-	return gadget_link(-1);
-}
-
-static bool gadget_bind(bool on)
-{
-	link_setup();
-	return gadget_link(on ? 1 : 0);
-}
-
-/* A host on the bus: the controller past "not attached" (reset, addressed,
- * configured), which only a computer's reset moves it to */
-static bool host_seen(void)
-{
-	return file_starts(CABLE_UDC "/state", "default") ||
-	       file_starts(CABLE_UDC "/state", "addressed") ||
-	       file_starts(CABLE_UDC "/state", "configured");
+	gadget_init(&(gadget_cfg){ CABLE_UDC, NULL, NULL, NULL, "usb0", CABLE_PEER, false,
+	                           after_bind, plat_now_ms, CABLE_OWNER });
 }
 
 usb_peer plat_usb_peer(void)
 {
+	linkowner_state st;
+	int peer;
+
 	/* The link's work, at every look at the port (gadget.h) */
 	link_setup();
 	gadget_pump();
-	if (!file_starts(CABLE_ONLINE, "1")) {
-		/* Out: the probe's binding goes with it (the link's is usblink's
-		 * to let go, which it does when it sees this) */
-		if (plug_state != PLUG_OUT && !link_on) gadget_bind(false);
-		if (plug_state == PLUG_COMPUTER) fprintf(stderr, "usb: the cable came out\n");
-		plug_state = PLUG_OUT;
-		return USB_PEER_NONE;
+	peer = linkowner_read(CABLE_OWNER, &st) ? st.peer : LINKOWNER_NONE;
+	if (peer != peer_was || (peer != LINKOWNER_NONE && st.plug != peer_plug)) {
+		if (peer == LINKOWNER_COMPUTER)
+			fprintf(stderr, "usb: a computer on the cable (plug %u)\n", st.plug);
+		else if (peer == LINKOWNER_CHARGER)
+			fprintf(stderr, "usb: a charger on the cable (plug %u)\n", st.plug);
+		else if (peer == LINKOWNER_NONE && peer_was == LINKOWNER_COMPUTER)
+			fprintf(stderr, "usb: the cable came out\n");
+		peer_was = peer;
+		peer_plug = peer != LINKOWNER_NONE ? st.plug : 0;
 	}
-	switch (plug_state) {
-	case PLUG_OUT:
-		/* A new plug, or the cable already in at the start: probed */
-		plug_t0 = plat_now_ms();
-		plug_state = PLUG_PROBING;
-		if (!gadget_bind(true)) fprintf(stderr, "usb: the gadget would not bind to probe the cable\n");
-		return USB_PEER_NONE;
-	case PLUG_PROBING:
-		if (host_seen()) {
-			plug_state = PLUG_COMPUTER;
-			fprintf(stderr, "usb: a computer on the cable (it reset the bus in %u ms)\n",
-			        plat_now_ms() - plug_t0);
-			return USB_PEER_COMPUTER;
-		}
-		if (plat_now_ms() - plug_t0 < USB_PROBE_MS) return USB_PEER_NONE;
-		plug_state = PLUG_CHARGER;
-		if (!link_on) gadget_bind(false);
-		fprintf(stderr, "usb: a charger on the cable (no reset in %u ms)\n", USB_PROBE_MS);
-		return USB_PEER_CHARGER;
-	case PLUG_COMPUTER:
-		return USB_PEER_COMPUTER;
-	default:
-		return USB_PEER_CHARGER;
-	}
+	return peer == LINKOWNER_COMPUTER ? USB_PEER_COMPUTER
+	     : peer == LINKOWNER_CHARGER ? USB_PEER_CHARGER : USB_PEER_NONE;
+}
+
+/* Developer Mode, for the owner: it keeps the link of a computer's plug
+ * bound with no launcher (a game's replug) while this says 1 */
+void plat_usb_developer(bool on)
+{
+	if (!linkowner_dev(CABLE_OWNER, on))
+		fprintf(stderr, "usb: Developer Mode not told to the link's owner (%s)\n", strerror(errno));
 }
 
 /* usblink's link: -1 asks, 0 lets it go (charging only), 1 binds it, 2 a
@@ -1668,16 +1660,34 @@ bool plat_cable_sense(link_sense *o)
 	}
 	return true;
 }
-bool plat_usb_power(usb_power *out) { (void)out; return false; }
-bool plat_usb_power_grant(unsigned plug) { (void)plug; return false; }
-bool plat_usb_power_mode(bool automatic) { (void)automatic; return false; }
-bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
+/* plastron's usbrole, which makes the port a host for what wants power on
+ * the AXP2202's Type-C logic's word, and what the port then powers: a
+ * phone's tethering, an iPhone, the Link Cable's other handheld (usbhost.c,
+ * shared with the Pixel 2's) */
+#include "usbhost.c"
+
+/* The Link Cable's joiner (usbpeer.h): usb0's address taken off while it
+ * joins, where it is up (Developer Mode's boot bind, a File Transfer before):
+ * down, as the link let go takes it (brick_cablenet.c's cn_net_down), the
+ * kernel keeps no local route to it, so should the other one's cable
+ * network be the same block (cableid.h), the hello and the game's
+ * connection still leave the handheld. Back up after only where the join
+ * took it down. */
+static bool cable_join_took;
+
+void plat_cable_join(bool on)
 {
-	(void)act; (void)ifname; (void)in; (void)ip; (void)n;
-	return false;
+	link_setup();
+	if (on && !cable_join_took && cn_there() && cn_up()) {
+		cable_join_took = true;
+		fprintf(stderr, "usb: usb0 down while the Link Cable joins over the cable\n");
+		cablenet_ask(CN_DOWN);
+	} else if (!on && cable_join_took) {
+		cable_join_took = false;
+		fprintf(stderr, "usb: the Link Cable joins no more: usb0 up again\n");
+		cablenet_ask(CN_UP);
+	}
 }
-bool plat_usb_iphone(void) { return false; }
-void plat_cable_join(bool on) { (void)on; }
 
 /* The controller lets go of the cable and takes it again, so the computer
  * sees the Brick plugged in afresh, when the link needs it (cablefresh.h):
@@ -1704,11 +1714,11 @@ bool plat_mute_poll(bool own_volume)
 {
 	int now;
 
-	/* The Smart Pro runs this file and its system exports the same pin, but
-	 * has no switch on it: whatever PH19 reads there is not a mute, and
-	 * there is nothing to say */
-	if (!plat_has_mute_switch()) return false;
-	now = mute_switch_down() ? 1 : 0;
+	/* The switch muting is its job holding (src/fnswitch.h): the switch on
+	 * with FN Switch on Mute. With another job, or none, the switch never
+	 * mutes; a handheld with no switch has nothing to say */
+	if (!plat_has_fn_switch()) return false;
+	now = fns_mute_held() ? 1 : 0;
 	if (now == muted) return false;
 	muted = now;
 	mute_say(now);
@@ -1788,6 +1798,12 @@ static void apply_brightness(int b)
 	ioctl(disp_fd, DISP_LCD_SET_BRIGHTNESS, a);
 }
 
+/* /dev/disp's ioctl as src/sunxi_layer.h takes it */
+static int disp_ioctl(int fd, unsigned long request, void *arg)
+{
+	return ioctl(fd, request, arg);
+}
+
 void plat_settings_init(void)
 {
 	int v = -1, b = -1;
@@ -1796,6 +1812,12 @@ void plat_settings_init(void)
 	disp_fd  = open("/dev/disp", O_RDWR);
 	if (mixer_fd < 0) fprintf(stderr, "settings: no /dev/snd/controlC0\n");
 	if (disp_fd  < 0) fprintf(stderr, "settings: no /dev/disp\n");
+	/* The display engine's layer portkeys puts its overlay on over a port
+	 * (src/sunxi_layer.h) off: a frame a portkeys killed with it up left
+	 * there, which the engine would keep over everything after, as the
+	 * Pixel 2's launcher hides the cursor frame one leaves there */
+	if (disp_fd >= 0 && sunxi_layer_clear(disp_fd, disp_ioctl) < 0)
+		fprintf(stderr, "settings: the overlay's layer cannot be turned off (%s)\n", strerror(errno));
 	mixer_defaults();
 	if (jack_fd < 0) input_scan();
 	if (jack_fd < 0) fprintf(stderr, "settings: no headphone jack input node; "
@@ -1877,7 +1899,7 @@ static panelgamma_color screen_color;
 
 static void display_gamma(const char *when)
 {
-	if (disp_fd < 0) return;
+	if (disp_fd < 0 || display_lent) return;
 	if (panelgamma_sunxi_apply(disp_fd, &screen_color) == 0)
 		fprintf(stderr, "video: the display's gamma table %s, %s\n",
 		        panelgamma_color_standard(&screen_color) ? "off" : "set", when);
@@ -2090,16 +2112,24 @@ static void apply_volume(int v) { cur_vol = v; }
 static void apply_brightness(int b) { cur_bright = b; }
 /* No jack on the host, so nothing can be plugged into it. */
 void plat_audio_jack_poll(void) { }
-/* And no switch to flip: ZYPEROS_MUTE_SWITCH=on stands for one down, under
- * a profile that has one (--device brick), for the shots and the checks */
+/* And no switch to flip: ZYPEROS_FN_SWITCH=on stands for one down (on),
+ * anything else for one up, under a profile that has one (--device brick,
+ * brickpro, smartpro), for the shots and the checks; its job is the card's
+ * (src/fnswitch.h) */
 static int muted = -1;
+int plat_fn_switch(void)
+{
+	const char *e = getenv("ZYPEROS_FN_SWITCH");
+
+	if (!plat_has_fn_switch()) return -1;
+	return e && !strcmp(e, "on") ? 1 : 0;
+}
 bool plat_mute_poll(bool own_volume)
 {
-	const char *e = getenv("ZYPEROS_MUTE_SWITCH");
-	int now = e && !strcmp(e, "on");
+	int now = fns_mute_held() ? 1 : 0;
 
 	(void)own_volume;
-	if (!plat_has_mute_switch()) return false;
+	if (!plat_has_fn_switch()) return false;
 	if (now == muted) return false;
 	muted = now;
 	mute_say(now);
@@ -2107,7 +2137,7 @@ bool plat_mute_poll(bool own_volume)
 }
 bool plat_muted(void)
 {
-	plat_mute_poll(true);
+	fns_poll(true);
 	return muted == 1;
 }
 bool plat_headphones_present(void) { return false; }
@@ -2144,6 +2174,17 @@ usb_peer plat_usb_peer(void)
 #endif
 	return USB_PEER_UNKNOWN;
 }
+#ifdef ZYPEROS_DESK
+/* The worn handheld's port (its profile's, usbport_of), with desk mode's
+ * stand-in cable alone: with no cable there is no port to hold for a
+ * computer. The cable's first look (deskcable_on) points usbport's folders
+ * into its own, so a port that is a host by default holds and reads there,
+ * never in the computer's /run and /sys (deskcable.h). */
+const usb_port *plat_usb_port(void)
+{
+	return usbport_of(deskcable_on() ? plat_profile() : NULL);
+}
+#endif
 bool plat_usb_link(int op)
 {
 #ifdef ZYPEROS_DESK
@@ -2221,7 +2262,16 @@ bool plat_screen_saturation_here(void) { return true; }
 static bool desk_sticks_here(void) { return plat_profile()->stick_gains; }
 static int desk_sticks_none(void) { return 0; }
 static bool desk_sticks_read(int g[STICKCAL_DIRS]) { (void)g; return false; }
-static int desk_sticks_write(const int g[STICKCAL_DIRS]) { (void)g; return 0; }
+static int desk_sticks_write(const int g[STICKCAL_DIRS])
+{
+#ifdef ZYPEROS_DESK
+	/* held for desk's `state`, as a handheld's driver holds them */
+	desk_note_stick_gains(g);
+#else
+	(void)g;
+#endif
+	return 0;
+}
 static const stickcal_gains desk_sticks = {
 	.here = desk_sticks_here, .measure = desk_sticks_none, .read = desk_sticks_read,
 	.write = desk_sticks_write, .own = desk_sticks_none,
@@ -2398,7 +2448,7 @@ void plat_wifi_radio_off(void)
 
 side_lights plat_side_lights(void)
 {
-	char text[128] = "";
+	char text[SIDE_LIGHTS_LINE_MAX] = "";
 	int fd = open(SIDE_LIGHTS_FILE, O_RDONLY | O_CLOEXEC);
 	ssize_t n;
 
@@ -2411,7 +2461,7 @@ side_lights plat_side_lights(void)
 
 void plat_side_lights_set(side_lights on)
 {
-	char line[96];
+	char line[SIDE_LIGHTS_LINE_MAX];
 	FILE *f = atomic_open(SIDE_LIGHTS_FILE, 0644);
 
 	if (!f) return;
@@ -2430,7 +2480,14 @@ void plat_side_lights_say(const char *line) { (void)line; }
 #endif
 
 /* The A133's DRAM clock is its kernel's, with nothing here to lower. */
-void plat_ram_idle(bool idle) { (void)idle; }
+void plat_ram_idle(bool idle)
+{
+#ifdef ZYPEROS_DESK
+	desk_note_ram(idle);
+#else
+	(void)idle;
+#endif
+}
 /* No clock of its own changes under the Brick's sound */
 void plat_sound_clocks(bool playing) { (void)playing; }
 

@@ -62,8 +62,34 @@
  * And it loads the driver for anything plugged in that has one as a module,
  * by the alias the kernel gives the device, as udev would: a USB Wi-Fi
  * adapter's, whose driver and wireless stack are modules so a boot without
- * one starts none of it. Everything else here is built in, and modprobe
- * finds nothing to load for it.
+ * one starts none of it, and a Wi-Fi chip's on the board's SDIO slot (the
+ * RK915 on the R36S clones that carry one), which the kernel finds at boot.
+ * Everything else here is built in, and modprobe finds nothing to load for
+ * it.
+ *
+ * And the gadget's link, where the board's DEFAULTS name the gadget
+ * (LINK_GADGET, and SUPPLY for the cable's power: the TrimUI Brick's and the
+ * Smart Pro's): usbrole is then the one writer of its UDC file and of the
+ * controller's soft_connect, following the cable and taking ZyperOS's and
+ * usbdrive's requests (link.h says why, linkio.h how). Their role is the
+ * otg manager's (below); while the port is a host, the link stands aside:
+ * the power on the cable is then the port's own, and no plug. A port with
+ * no role to set (ROLE=device, or a kernel without the otg manager) has the
+ * role's part above off, and the link is all it follows.
+ *
+ * And it runs usb_modeswitch for a device that starts in a mode of no use
+ * here, as usb_modeswitch_data's udev rule (40-usb_modeswitch.rules) has udev
+ * do it: a Wi-Fi adapter that shows a CD drive with its Windows driver first
+ * (0bda:1a2b, an RTL8821CU's), which the dispatcher ejects so that it comes
+ * back as the Wi-Fi device, whose driver the alias above then loads. The
+ * same program the rule runs (/lib/udev/usb_modeswitch), for a device whose
+ * id the dispatcher has a config for, in the dispatcher's own folders.
+ *
+ * Or a port whose role is Allwinner's otg manager's (otg_role, the TrimUI
+ * Brick's and the Smart Pro's 4.9 kernel: no role switch, no extcon), whose
+ * other end the PMIC's Type-C logic tells (PIN=cc: the board's USB supply's
+ * scope, SUPPLY= in DEFAULTS): the same rule, a sink on CC its pin and a
+ * source on CC power coming in (rule.h, ur_otg_*).
  */
 #include <dirent.h>
 #include <errno.h>
@@ -83,6 +109,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "linkio.h"
 #include "rule.h"
 
 /* Room for a directory name of the most a name can be, 255 */
@@ -97,12 +124,29 @@ static char role_file[320];    /* the role switch */
 static int run_ok;             /* RUN_DIR is root's own directory */
 static const char *fixed_role; /* "host" or "device" for good, or NULL */
 #define DEFAULTS   "/etc/default/usbrole"
-/* Power coming in from the other end: a computer or a charger */
-#define SUPPLY  "/sys/class/power_supply/rk817-charger"
-#define VBUS_IN SUPPLY "/online"
+/* Power coming in from the other end: a computer or a charger. The supply is
+ * the board's (SUPPLY= in DEFAULTS, the AXP2202's "axp2202-usb" on the TrimUI
+ * Brick and Smart Pro), the RK817's charger where it names none. */
+#define SUPPLY_DEFAULT "rk817-charger"
+static char vbus_in[320];      /* its "online" */
 /* Its input current limit, which a write caps for the cable in (the
  * kernel's 9-px2-usbfed-2-rk817-input-cap.patch) */
-#define INPUT_LIMIT SUPPLY "/input_current_limit"
+static char input_limit[320];
+/* The role is Allwinner's otg manager's (its otg_role), and the pin the
+ * PMIC's Type-C state (the supply's scope, PIN=cc in DEFAULTS): rule.h's
+ * ur_otg_* */
+static int otg;
+static char scope_file[320];
+/* The gadget's link, usbrole's alone where the board names the gadget
+ * (LINK_GADGET= in DEFAULTS): link.h says why, linkio.h how */
+static char link_gadget[200];
+static ul_io gadget_link;
+static int link_on;
+/* A port with no role to set where the board names the gadget's link: a
+ * device for good (ROLE=device) with no role switch, or the otg manager's
+ * port (PIN=cc) on a kernel without the manager. No role, no pin and no
+ * facts to follow, only the link */
+static int role_off;
 
 static void log_to_kernel(const char *text)
 {
@@ -129,6 +173,10 @@ static int read_line(const char *path, char *out, size_t n)
 	out[strcspn(out, "\n")] = '\0';
 	return 0;
 }
+
+/* Allwinner's otg manager (drivers/usb/sunxi_usb/manager), its platform
+ * driver's folder: its device has otg_role */
+#define OTG_DRIVER "/sys/bus/platform/drivers/otg manager"
 
 /* The USB-HOST cable, among every extcon's cables, and the role switch */
 static int find_files(void)
@@ -165,7 +213,23 @@ static int find_files(void)
 		}
 		closedir(d);
 	}
-	return (host_state[0] || fixed_role) && role_file[0] ? 0 : -1;
+	/* No role switch: Allwinner's otg manager, by its driver's name, and
+	 * its otg_role */
+	if (!role_file[0] && (d = opendir(OTG_DRIVER))) {
+		while ((e = readdir(d)) && !role_file[0]) {
+			char path[320];
+
+			if (e->d_name[0] == '.')
+				continue;
+			snprintf(path, sizeof path, OTG_DRIVER "/%s/otg_role", e->d_name);
+			if (access(path, W_OK) == 0) {
+				snprintf(role_file, sizeof role_file, "%s", path);
+				otg = 1;
+			}
+		}
+		closedir(d);
+	}
+	return (host_state[0] || scope_file[0] || fixed_role) && role_file[0] ? 0 : -1;
 }
 
 /* DEFAULTS' text, kept for the board's diagnostics (log_facts) */
@@ -339,9 +403,10 @@ static void read_request(void)
  * computer's session: "configured"), and the USB devices on the bus. What a
  * rule for that port can be built from: whether a computer's power reaches
  * anything the system can read (my R36S, 2026-11-28). Nothing written
- * to any of them. Each second since test.3, whose logs had none of it from
- * the session the cable went in: the card's log now follows the kernel's
- * (sd/r36s/device.sh), with the kernel's time on each line. A USB supply's
+ * to any of them. Looked at each second since test.3, whose logs had none
+ * of it from the session the cable went in, and said only when a fact
+ * changed: the card's log now follows the kernel's (launch.sh's follow,
+ * src/kfollow.h), with the kernel's time on each line. A USB supply's
  * voltage_avg in words too (the RK817's VUSB ADC: 5.0 V in test.3 with
  * online 0, the RK817 feeding the pin itself), and the controller's
  * registers in words (rule.c, ur_dwc2_line). */
@@ -423,7 +488,7 @@ static int dwc2_bound(unsigned long base)
 	return found;
 }
 
-static int dwc2_line(char *out, size_t n)
+static int dwc2_line(char *out, size_t n, char *lines, size_t ln)
 {
 	char regs[160];
 	unsigned gintsts;
@@ -433,6 +498,7 @@ static int dwc2_line(char *out, size_t n)
 		dwc2_tried = 1;
 		dwc2_regs = map_named_page("FACTS_DWC2", &dwc2_base, dwc2_why, sizeof dwc2_why);
 	}
+	if (ln) snprintf(lines, ln, "-");
 	if (!dwc2_regs && !dwc2_why[0])
 		return 0;
 	if (!dwc2_regs) {
@@ -452,6 +518,7 @@ static int dwc2_line(char *out, size_t n)
 		snprintf(regs + k, sizeof regs - (size_t)k, "DCTL = 0x%08x\nDSTS = 0x%08x\n",
 		         dwc2_regs[0x804 / 4], dwc2_regs[0x808 / 4]);
 	ur_dwc2_line(regs, out, n);
+	if (ln) ur_dwc2_lines(regs, lines, ln);
 	return 1;
 }
 
@@ -466,7 +533,7 @@ static int line_probe(void)
 {
 	DIR *d;
 	struct dirent *e;
-	char path[320], words[700], line[800];
+	char path[320], words[700], lines[96], line[900];
 	int ran = 0;
 
 	if (!fixed_role || !(d = opendir("/sys/class/udc")))
@@ -484,20 +551,16 @@ static int line_probe(void)
 		}
 		usleep(100000);
 		words[0] = '\0';
-		dwc2_line(words, sizeof words);        /* device mode: DCTL, DSTS */
+		dwc2_line(words, sizeof words, lines, sizeof lines);   /* device mode: DCTL, DSTS */
 		if (write(fd, "connect", 7) != 7) { /* said by the facts that follow */ }
 		close(fd);
-		/* the device side's part alone: the host port's lines follow it */
-		k = strstr(words, "device side");
-		{
-			char *semi = k ? strchr(k, ';') : NULL;
-
-			if (semi) *semi = '\0';
-		}
-		snprintf(line, sizeof line, "usbrole: the line probe, %s's pull-up off: %s: %s\n", e->d_name,
+		/* the device side's lines */
+		k = strstr(lines, "device side");
+		snprintf(line, sizeof line, "usbrole: the line probe, %s's pull-up off: %s: %s; %s\n", e->d_name,
 		         !k ? "the lines unreadable" : strstr(k, "D+ 1") ? "D+ high, something pulls it up "
 		         "(a powered hub's or a device's upstream port on the lines)"
-		         : "D+ low (nothing pulls it up: no powered hub on the lines)", words[0] ? words : "-");
+		         : "D+ low (nothing pulls it up: no powered hub on the lines)", words[0] ? words : "-",
+		         lines);
 		log_to_kernel(line);
 		ran = 1;
 	}
@@ -509,8 +572,10 @@ static int line_probe(void)
  *
  * - FACTS_REGULATORS, regulators by their names, each one's state, voltage
  *   and users (/sys/class/regulator): the R36S's vcc_host, the OTG port's
- *   5 V as the controller's vbus-supply, usb_midu, the RK817's boost, and
- *   otg_switch, the RK817's switch out of its charger input (the DC side);
+ *   5 V as the controller's vbus-supply, usb_midu, the RK817's boost,
+ *   otg_switch, the RK817's switch out of its charger input (the DC side),
+ *   and the RK817's LDO9, vcc_wifi where a board's overlay names it (the
+ *   R36XX's Wi-Fi chip on the port's lines), LDO_REG9 where none does;
  * - FACTS_DWC2, the DWC2 controller's register base: the registers of the
  *   mode it is in (dwc2_line), through /dev/mem, read-only;
  * - FACTS_PX30_USB2PHY, the RK3326's USB2 PHY's GRF base: its OTG port's
@@ -560,24 +625,19 @@ static void regulator_words(const char *name, char *out, size_t n)
 	if (d) closedir(d);
 }
 
-/* Each second for FACTS_BURST_MS after the role is set, or after a USB
- * device or the gadget controller comes or goes, the facts said even when
- * none changed: a plug's first
- * seconds, where a line or a session can come and go between two changes */
-#define FACTS_BURST_MS 10000u
-static unsigned burst_until, burst_said;
-static void facts_burst(void)
-{
-	burst_until = now_ms() + FACTS_BURST_MS;
-	burst_said = now_ms() - FACTS_MS;
-}
-
+/* The port's facts, a block in the kernel's log when one changed
+ * (ur_facts_head), and the D+ D- lines of that moment under it, which move
+ * with the bus's traffic and never make a block of their own. A block each
+ * second for ten seconds after a plug or a role (1.1.1), and the
+ * lines in the facts, made one each second a stick was in, and 8 in 0.35 s
+ * as a stick's uevents came: more than the kernel's 32 KB ring, so its
+ * other lines were gone before a log pack read them. */
 static void log_facts(void)
 {
 	static char last[4096];
 	static int said;
-	int each = (int)(burst_until - now_ms()) > 0 && now_ms() - burst_said >= FACTS_MS - 50;
-	char all[4096] = "", path[320], v[512], line[700];
+	const char *head;
+	char all[4096] = "", path[320], v[512], line[700], dl[96] = "-", pl[96] = "";
 	size_t used = 0;
 	DIR *d;
 	struct dirent *e;
@@ -653,7 +713,7 @@ static void log_facts(void)
 	 * the mode, the sessions and the ID it sees, a forced role, then the
 	 * pull-up and the device side's state and lines, or the host port's
 	 * power, connection and lines */
-	if (dwc2_line(v, sizeof v))
+	if (dwc2_line(v, sizeof v, dl, sizeof dl))
 		ADD("controller", v);
 	{
 		char names[256], *tok, *save = NULL;
@@ -671,6 +731,7 @@ static void log_facts(void)
 	if (phy_grf) {
 		ur_usb2phy_line((long)phy_grf[0x120 / 4], (long)phy_grf[0x100 / 4], v, sizeof v);
 		ADD("PHY otg-port", v);
+		ur_usb2phy_lines((long)phy_grf[0x120 / 4], pl, sizeof pl);
 	} else if (phy_grf_why[0]) {
 		ADD("PHY otg-port", phy_grf_why);
 	}
@@ -692,18 +753,20 @@ static void log_facts(void)
 		closedir(d);
 	}
 #undef ADD
-	if (said && !strcmp(all, last) && !each)
+	if (!(head = ur_facts_head(said, all, last)))
 		return;
-	if (each) burst_said = now_ms();
-	log_to_kernel(!said ? "usbrole: the port's facts, at the start:\n"
-	              : strcmp(all, last) ? "usbrole: the port's facts changed:\n"
-	              : "usbrole: the port's facts, the same a second on (10 s after a role or a plug):\n");
+	log_to_kernel(head);
 	snprintf(last, sizeof last, "%s", all);
 	said = 1;
 	for (char *l = all, *nl; *l; l = nl + 1) {
 		if (!(nl = strchr(l, '\n'))) break;
 		*nl = '\0';
 		snprintf(line, sizeof line, "usbrole:   %s\n", l);
+		log_to_kernel(line);
+	}
+	if (strcmp(dl, "-") || pl[0]) {
+		snprintf(line, sizeof line, "usbrole:   lines now: controller %s%s%s\n", dl,
+		         pl[0] ? "; PHY otg-port " : "", pl);
 		log_to_kernel(line);
 	}
 }
@@ -836,10 +899,10 @@ static void fed_look(void)
 	fed_word = ur_fed_word(told, fed.data_was, conf);
 	if (!fed_input[0])
 		return;
-	v = read_line(VBUS_IN, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
+	v = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
 	if (!ur_fed_cap(&fed, v, conf))
 		return;
-	fd = open(INPUT_LIMIT, O_WRONLY | O_CLOEXEC);
+	fd = open(input_limit, O_WRONLY | O_CLOEXEC);
 	ok = fd >= 0 && write(fd, fed_input, strlen(fed_input)) == (ssize_t)strlen(fed_input);
 	snprintf(line, sizeof line, ok ? "usbrole: fed by a ZyperOS handheld (configuration %d): the input held to "
 	         "%s uA until the cable comes out\n" : "usbrole: fed by a ZyperOS handheld (configuration %d), "
@@ -897,14 +960,14 @@ static int device_asked(void)
  * long until it wants to look again with no event, 0 for not. */
 static unsigned follow_pin(void)
 {
-	char state[8], role[16], vbus[8], ext[256] = "";
+	char state[16], role[16], vbus[8], ext[256] = "";
 	ur_sense in;
-	const char *want;
+	const char *want, *w;
 	unsigned again;
 	int fd;
 	static unsigned said;   /* the plug last said to wait for an answer */
 
-	if (read_line(role_file, role, sizeof role) < 0)
+	if (role_off || read_line(role_file, role, sizeof role) < 0)
 		return 0;
 	if (fixed_role) {
 		static int probed;
@@ -924,7 +987,6 @@ static unsigned follow_pin(void)
 				         want, why, udc[0] ? udc : "-");
 				log_to_kernel(line);
 				snprintf(role, sizeof role, "%s", want);
-				facts_burst();
 			}
 			close(fd);
 		}
@@ -934,18 +996,25 @@ static unsigned follow_pin(void)
 		log_facts();
 		return FACTS_MS;
 	}
-	in.pin = read_line(host_state, state, sizeof state) < 0 ? -1 : !strcmp(state, "1");
-	in.vbus = read_line(VBUS_IN, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
-	/* Every cable of the PHY's extcon, one a line: its charger detection */
+	in.vbus = read_line(vbus_in, vbus, sizeof vbus) < 0 ? -1 : !strcmp(vbus, "1");
 	in.charger = 0;
-	if ((fd = open(ext_state, O_RDONLY | O_CLOEXEC)) >= 0) {
-		ssize_t got = read(fd, ext, sizeof ext - 1);
+	if (otg) {
+		/* The PMIC's Type-C state: a sink on CC the pin, a source on CC
+		 * power coming in (rule.h, ur_otg_sense); no charger detection */
+		ur_otg_sense(scope_file[0] && read_line(scope_file, state, sizeof state) == 0 ? state : NULL,
+		             in.vbus, &in);
+	} else {
+		in.pin = read_line(host_state, state, sizeof state) < 0 ? -1 : !strcmp(state, "1");
+		/* Every cable of the PHY's extcon, one a line: its charger detection */
+		if ((fd = open(ext_state, O_RDONLY | O_CLOEXEC)) >= 0) {
+			ssize_t got = read(fd, ext, sizeof ext - 1);
 
-		close(fd);
-		ext[got > 0 ? got : 0] = '\0';
-		in.charger = strstr(ext, "SDP=1") || strstr(ext, "CDP=1") || strstr(ext, "DCP=1");
+			close(fd);
+			ext[got > 0 ? got : 0] = '\0';
+			in.charger = strstr(ext, "SDP=1") || strstr(ext, "CDP=1") || strstr(ext, "DCP=1");
+		}
 	}
-	in.computer = !strcmp(role, "host") && computer_on_bus();
+	in.computer = !strcmp(otg ? ur_otg_role(role) : role, "host") && computer_on_bus();
 	want = ur_decide(&rule, &in, now_ms(), &again) == UR_HOST ? "host" : "device";
 	write_state(&in, want);
 	if (rule.can_ask && said != rule.plug) {
@@ -956,17 +1025,35 @@ static unsigned follow_pin(void)
 	}
 	if (in.computer)
 		log_to_kernel("usbrole: a computer on the bus: device until it is unplugged\n");
-	if (strcmp(role, want) && (fd = open(role_file, O_WRONLY | O_CLOEXEC)) >= 0) {
-		if (write(fd, want, strlen(want)) > 0)
+	/* The gadget's link stands aside before the port's own 5 V goes out:
+	 * that power is no plug (link.h) */
+	if (link_on && !strcmp(want, "host"))
+		ul_io_host(&gadget_link, 1);
+	/* The otg manager's role by its own words (ur_otg_write), the switch's
+	 * as they are */
+	w = otg ? ur_otg_write(role, want) : strcmp(role, want) ? want : NULL;
+	if (w && (fd = open(role_file, O_WRONLY | O_CLOEXEC)) >= 0) {
+		if (write(fd, w, strlen(w)) > 0)
 			log_to_kernel(strcmp(want, "host") ?
 			              "usbrole: device, nothing plugged in wants power\n" :
 			              "usbrole: host, something plugged in wants power\n");
+		else if (otg)
+			log_to_kernel(strcmp(want, "host") ? "usbrole: device, and the manager said no\n"
+			              : "usbrole: host, and the manager said no\n");
 		close(fd);
 	}
+	/* and follows the cable's power again once the port is a device */
+	if (link_on && strcmp(want, "host"))
+		ul_io_host(&gadget_link, 0);
 	/* power in from a data port only on a device port: a host's power
 	 * reading is its own 5 V; and the state line again, its fed= now */
 	fed_follow(strcmp(want, "device") ? 0 : in.vbus, ext);
 	write_state(&in, want);
+	/* The otg manager's port: its facts at each event, as a port for good
+	 * says them, for what a test on the handheld reads (its regulators,
+	 * the USB supply's scope, the devices on the bus) */
+	if (otg)
+		log_facts();
 	return again;
 }
 
@@ -1014,13 +1101,36 @@ static void dac_full(int card)
 	}
 }
 
-/* The driver for a device, by its alias ("usb:v0BDAp8179..."). Not waited
- * for: SIGCHLD is ignored, so nothing has to reap it. */
+/* The driver for a device, by its alias ("usb:v0BDAp8179...",
+ * "sdio:c00v0296d5347"; ur_module_alias). Not waited for: SIGCHLD is
+ * ignored, so nothing has to reap it. */
 static void load_driver(const char *alias)
 {
-	if (strncmp(alias, "usb:", 4) || fork() != 0)
+	if (!ur_module_alias(alias) || fork() != 0)
 		return;
 	execl("/sbin/modprobe", "modprobe", "-q", alias, (char *)NULL);
+	_exit(127);
+}
+
+/* usb_modeswitch_dispatcher's configs: its override folder, then the data's
+ * (usb_modeswitch_dispatcher.tcl's setup(dbdir_etc) and setup(dbdir)) */
+static const char *const switch_dirs[] = { "/etc/usb_modeswitch.d", "/usr/share/usb_modeswitch", NULL };
+
+/* The device name ("1-1") to usb_modeswitch's own udev program, as the rule
+ * gives it ('/%k'), when the dispatcher has a config for its id
+ * ("0bda:1a2b"); the program starts the dispatcher and returns. Not waited
+ * for. udev runs its programs with every signal at its default, and so does
+ * this: the dispatcher waits for usb_modeswitch to read how it went, which
+ * an ignored SIGCHLD (ours, inherited) would lose. */
+static void switch_mode(const char *name, const char *id)
+{
+	char arg[64];
+
+	if (!ur_switch_config(switch_dirs, id) || fork() != 0)
+		return;
+	signal(SIGCHLD, SIG_DFL);
+	snprintf(arg, sizeof arg, "/%s", name);
+	execl("/lib/udev/usb_modeswitch", "usb_modeswitch", arg, (char *)NULL);
 	_exit(127);
 }
 
@@ -1041,6 +1151,42 @@ static void load_present(void)
 		snprintf(path, sizeof path, "/sys/bus/usb/devices/%s/modalias", e->d_name);
 		if (read_line(path, alias, sizeof alias) == 0)
 			load_driver(alias);
+		/* A whole device ("1-1", an interface is "1-1:1.0"), switched as
+		 * its bind's event would have it */
+		if (!strchr(e->d_name, ':')) {
+			char vendor[8], product[8], id[24];
+
+			snprintf(path, sizeof path, "/sys/bus/usb/devices/%s/idVendor", e->d_name);
+			if (read_line(path, vendor, sizeof vendor) < 0)
+				continue;
+			snprintf(path, sizeof path, "/sys/bus/usb/devices/%s/idProduct", e->d_name);
+			if (read_line(path, product, sizeof product) < 0)
+				continue;
+			snprintf(id, sizeof id, "%s:%s", vendor, product);
+			switch_mode(e->d_name, id);
+		}
+	}
+	closedir(d);
+}
+
+/* The SDIO cards the kernel found at boot, before this started: a Wi-Fi
+ * chip soldered on the sdio slot, which is there from the boot on. A card
+ * found later says so with its own event, as a USB device does. */
+static void load_present_sdio(void)
+{
+	DIR *d = opendir("/sys/bus/sdio/devices");
+	struct dirent *e;
+
+	if (!d)
+		return;
+	while ((e = readdir(d))) {
+		char path[320], alias[256];
+
+		if (e->d_name[0] == '.')
+			continue;
+		snprintf(path, sizeof path, "/sys/bus/sdio/devices/%s/modalias", e->d_name);
+		if (read_line(path, alias, sizeof alias) == 0)
+			load_driver(alias);
 	}
 	closedir(d);
 }
@@ -1048,15 +1194,34 @@ static void load_present(void)
 int main(void)
 {
 	struct sockaddr_nl addr = { .nl_family = AF_NETLINK, .nl_groups = 1 };
-	char msg[4096];
+	char msg[4096], supply[64], pin[16];
 	int sock;
 
 	fixed_role = read_fixed();
+	if (!ur_default(defaults, "SUPPLY", supply, sizeof supply) || strchr(supply, '/'))
+		snprintf(supply, sizeof supply, "%s", SUPPLY_DEFAULT);
+	snprintf(vbus_in, sizeof vbus_in, "/sys/class/power_supply/%s/online", supply);
+	snprintf(input_limit, sizeof input_limit, "/sys/class/power_supply/%s/input_current_limit", supply);
+	/* The pin is the supply's Type-C state where the board says so */
+	if (ur_default(defaults, "PIN", pin, sizeof pin) && !strcmp(pin, "cc"))
+		snprintf(scope_file, sizeof scope_file, "/sys/class/power_supply/%s/scope", supply);
+	if (!ur_default(defaults, "LINK_GADGET", link_gadget, sizeof link_gadget))
+		link_gadget[0] = '\0';
 	if (find_files() < 0) {
-		log_to_kernel("usbrole: no USB-HOST cable or no role switch\n");
-		/* init respawns us; don't spin */
-		sleep(10);
-		return 1;
+		/* A port that is a device for good and has no role switch: the
+		 * link is all there is to follow, where the board names it */
+		if (link_gadget[0] && !role_file[0] && fixed_role && !strcmp(fixed_role, "device")) {
+			role_off = 1;
+		} else if (link_gadget[0] && !role_file[0] && scope_file[0] && !fixed_role) {
+			log_to_kernel("usbrole: no otg manager's otg_role: the port stays a device, and the "
+			              "gadget's link is all usbrole follows\n");
+			role_off = 1;
+		} else {
+			log_to_kernel("usbrole: no USB-HOST cable or no role switch\n");
+			/* init respawns us; don't spin */
+			sleep(10);
+			return 1;
+		}
 	}
 	sock = socket(AF_NETLINK, SOCK_DGRAM | SOCK_CLOEXEC, NETLINK_KOBJECT_UEVENT);
 	if (sock < 0 || bind(sock, (struct sockaddr *)&addr, sizeof addr) < 0) {
@@ -1068,6 +1233,13 @@ int main(void)
 	signal(SIGCHLD, SIG_IGN);
 	run_dir();
 	fed_setup();
+	if (link_gadget[0] && run_ok) {
+		ul_io_start(&gadget_link, &(ul_cfg){ RUN_DIR, link_gadget, "/sys/class/udc", vbus_in, "/dev/kmsg",
+		                              now_ms });
+		link_on = 1;
+	} else if (link_gadget[0]) {
+		log_to_kernel("usbrole: no run directory of its own: the gadget's link is left as it is\n");
+	}
 	int watch = run_ok ? inotify_init1(IN_NONBLOCK | IN_CLOEXEC) : -1;
 
 	if (watch >= 0 && inotify_add_watch(watch, RUN_DIR, IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE) < 0) {
@@ -1079,19 +1251,34 @@ int main(void)
 	for (int card = 1; card < 8; card++)
 		dac_full(card);
 	load_present();
+	load_present_sdio();
 	/* The PHY's extcon announces each change of its cables as a uevent:
 	 * "change@/devices/.../extcon/extcon0". A sound card's controls arrive
 	 * as "add@/devices/.../sound/card1/controlC1", the node already made. */
 	for (;;) {
 		/* poll() leaves out an entry whose fd is -1 */
-		struct pollfd p[3] = { { .fd = sock, .events = POLLIN }, { .fd = watch, .events = POLLIN },
+		struct pollfd p[5] = { { .fd = sock, .events = POLLIN }, { .fd = watch, .events = POLLIN },
 		                       { .fd = fed_state_fd, .events = POLLPRI } };
 		ssize_t got;
 		const char *last;
-		int r;
+		unsigned wait = again;
+		int r, n = 3;
 
+		/* The link: its controller's state and a job's end, and its clock */
+		if (link_on) {
+			unsigned lw = ul_io_wait(&gadget_link);
+
+			n += ul_io_fds(&gadget_link, p + 3);
+			if (lw && (!wait || lw < wait))
+				wait = lw;
+		}
 		/* The grace running out: looked at again on time, events or not */
-		r = poll(p, 3, again ? (int)again : -1);
+		r = poll(p, (nfds_t)n, wait ? (int)wait : -1);
+		/* The link looks at everything of its own at each wake: a job's
+		 * end, the power, the controller's state, a request, Developer
+		 * Mode, the clock; a few small files */
+		if (link_on)
+			ul_io_look(&gadget_link);
 		if (r == 0) {
 			again = follow_pin();
 			continue;
@@ -1127,10 +1314,7 @@ int main(void)
 		/* The pin's cable, and the charger's input, which can settle
 		 * after it */
 		if (strstr(msg, "/extcon/") || strstr(msg, "/power_supply/") ||
-		    strstr(msg, "/usb1/1-") || (fixed_role && (strstr(msg, "/udc/") || strstr(msg, "/usb")))) {
-			/* a plug's first seconds said each second (log_facts) */
-			if (fixed_role && (strstr(msg, "/usb1/1-") || strstr(msg, "/udc/")))
-				facts_burst();
+		    strstr(msg, "/usb1/1-") || ((fixed_role || otg) && (strstr(msg, "/udc/") || strstr(msg, "/usb")))) {
 			again = follow_pin();
 		}
 		else if (!strncmp(msg, "add@", 4) && last && !strncmp(last, "/controlC", 9) &&
@@ -1141,5 +1325,13 @@ int main(void)
 			for (const char *f = msg + strlen(msg) + 1; f < msg + got; f += strlen(f) + 1)
 				if (!strncmp(f, "MODALIAS=", 9))
 					load_driver(f + 9);
+		/* A whole device bound, its interfaces made: usb_modeswitch, if its
+		 * id has a config */
+		{
+			char name[64], id[16];
+
+			if (ur_switch_event(msg, (unsigned long)got, name, sizeof name, id, sizeof id))
+				switch_mode(name, id);
+		}
 	}
 }

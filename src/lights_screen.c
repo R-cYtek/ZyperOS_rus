@@ -1,5 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "lights_screen.h"
+#include "menu_panel.h"
+#include "menu_pick.h"
+#include "design.h"
+#include "look.h"
+#include "theme.h"
 #include "shelfbuild.h"
 
 #include "app.h"
@@ -29,42 +34,241 @@
  * (src/sidelights.h, sys_menu_lights_rows). Each change goes to the card at
  * once and the gauge reads it again, so the lights follow the row. The row
  * under the cursor plays its part on the lights, On or Off, while the
- * cursor stays on it (side_lights_preview_step, each pass of the menu). */
+ * cursor stays on it (side_lights_preview_step, each pass of the menu).
+ *
+ * Where the lights are RGB (plat_rgb_lights), a rule and the look at rest
+ * under the parts (sys_menu_lights_rest_rows): Color, Effect and
+ * Brightness, each opening its list on A, and each zone a switch. Their
+ * rows show the look at rest on the lights while the cursor is on them, and
+ * a list the choice under its cursor (side_lights_preview_rest), saved only
+ * when A takes it. */
+#define LIGHTS_ROWS (LP_COUNT + LIGHTS_REST_ROWS)
+#define ID_REST 100          /* a row's id: a part, ID_REST + LR_*, or -1 the rule */
+
 typedef struct {
-	unsigned char sound[LP_COUNT];
+	unsigned char sound[LIGHTS_ROWS];
+	int ids[LIGHTS_ROWS];
+	menu_choice choice[LIGHTS_ROWS];
 	int sel;                      /* the menu's cursor (menu_style.sel_out) */
 	side_lights_preview pv;
 } lights_page;
 
+/* The page that is open, for its lists' cursor (LIGHTS_REST_HOVER) */
+static lights_page *g_lights_pg;
+
+/* The zones' words and their rows' names, from the profile */
+static const char *g_zone_word[SIDE_ZONES_MAX + 1], *g_zone_name[SIDE_ZONES_MAX];
+static int g_zones;
+
+/* What the setting's line needs that it does not hold: the theme's accent
+ * now, for Theme Accent, and the zones' words (side_lights_env). Before any
+ * read or write of the setting. */
+void lights_rest_env(void)
+{
+	const dev_light_zone *z = plat_light_zones();
+	const ds_rgb ac = DS_ACCENT[look_now()->accent];
+
+	for (g_zones = 0; z && z[g_zones].word && g_zones < SIDE_ZONES_MAX; g_zones++) {
+		g_zone_word[g_zones] = z[g_zones].word;
+		g_zone_name[g_zones] = T((str_id)z[g_zones].name);
+	}
+	g_zone_word[g_zones] = NULL;
+	side_lights_env((unsigned)ac.r << 16 | (unsigned)ac.g << 8 | ac.b, g_zones ? g_zone_word : NULL);
+}
+
+/* The theme's accent changed (Theme, its Reset): the line again where the
+ * lights show it, Theme Accent at rest, so the gauge has its new colour */
+void lights_accent_changed(void)
+{
+	side_lights on;
+	side_rest r;
+
+	if (!plat_rgb_lights()) return;
+	lights_rest_env();
+	on = plat_side_lights();
+	r = side_rest_of(on);
+	if (r.effect != SL_REST_OFF && r.color == SIDE_COLOR_ACCENT) plat_side_lights_set(on);
+}
+
+/* A list of the look at rest: the choice under its cursor on the lights
+ * (lights_rest_at, below) */
+static void lights_rest_at(void *ctx, int k);
+static const ds_hover LIGHTS_REST_HOVER = { .at = lights_rest_at };
+
+/* Color, Effect and Brightness's choices, in the order their Left and
+ * Right go, with Effect's notes and Brightness's one */
+static void lights_choices(lights_page *pg, int n, side_rest r)
+{
+	static const char *colors[1 + DS_ACCENTS], *effects[SL_REST_EFFECTS], *enotes[SL_REST_EFFECTS];
+	static const char *glows[SL_GLOW_LEVELS], *gnotes[SL_GLOW_LEVELS];
+	int i;
+
+	for (i = 0; i <= DS_ACCENTS; i++) colors[i] = side_rest_color_name(i);
+	for (i = 0; i < SL_REST_EFFECTS; i++) {
+		effects[i] = side_rest_effect_name((side_rest_effect)i);
+		enotes[i] = side_rest_effect_note((side_rest_effect)i);
+	}
+	for (i = 0; i < SL_GLOW_LEVELS; i++) {
+		glows[i] = side_glow_name((side_glow)i);
+		gnotes[i] = side_glow_note();
+	}
+	memset(pg->choice, 0, sizeof pg->choice);
+	for (i = 0; i < n; i++) {
+		switch (pg->ids[i]) {
+		case ID_REST + LR_COLOR:
+			pg->choice[i] = (menu_choice){ .n = 1 + DS_ACCENTS, .cur = (unsigned char)r.color,
+			                               .labels = colors, .hover = &LIGHTS_REST_HOVER };
+			break;
+		case ID_REST + LR_EFFECT:
+			pg->choice[i] = (menu_choice){ .n = SL_REST_EFFECTS, .cur = (unsigned char)r.effect,
+			                               .labels = effects, .notes = enotes, .hover = &LIGHTS_REST_HOVER };
+			break;
+		case ID_REST + LR_GLOW:
+			pg->choice[i] = (menu_choice){ .n = SL_GLOW_LEVELS, .cur = (unsigned char)r.glow,
+			                               .labels = glows, .notes = gnotes, .hover = &LIGHTS_REST_HOVER };
+			break;
+		}
+	}
+}
+
+/* The page's rows: the parts, then the look at rest where the lights are
+ * RGB. Each row's id in pg->ids. */
+static int lights_rows(lights_page *pg, menu_row *rows)
+{
+	side_light_part parts[LP_COUNT];
+	int rest[LIGHTS_REST_ROWS];
+	side_lights on;
+	int n, m, i;
+
+	if (plat_rgb_lights()) lights_rest_env();
+	on = plat_side_lights();
+	n = sys_menu_lights_rows(on, plat_side_light_parts(), rows, parts);
+	for (i = 0; i < n; i++) pg->ids[i] = (int)parts[i];
+	if (plat_rgb_lights()) {
+		m = sys_menu_lights_rest_rows(on, g_zone_name, g_zones, rows + n, rest);
+		for (i = 0; i < m; i++) pg->ids[n + i] = rest[i] == LR_NONE ? -1 : ID_REST + rest[i];
+		n += m;
+	}
+	for (i = 0; i < n; i++) pg->sound[i] = pg->ids[i] >= 0 ? MENU_SND_RING : 0;
+	lights_choices(pg, n, side_rest_of(on));
+	return n;
+}
+
+/* The look at rest as row `id` would make it with choice `k` (k < 0: as
+ * it is). Color and Brightness show it steady while Effect is Off, so
+ * there is something to see. */
+static side_rest lights_look(int id, int k)
+{
+	side_rest r = side_rest_of(plat_side_lights());
+	const bool off = r.effect == SL_REST_OFF;
+
+	if (id == ID_REST + LR_EFFECT && k >= 0) r.effect = (side_rest_effect)k;
+	else if (off && id != ID_REST + LR_EFFECT) r.effect = SL_REST_STEADY;
+	if (id == ID_REST + LR_COLOR && k >= 0) r.color = k;
+	if (id == ID_REST + LR_GLOW && k >= 0) r.glow = (side_glow)k;
+	return r;
+}
+
+/* The row under the cursor on the lights: a part's pattern, or the look at
+ * rest */
+static void lights_preview(lights_page *pg, int n, int k)
+{
+	char line[48];
+	const int at = pg->sel < 0 ? 0 : pg->sel >= n ? n - 1 : pg->sel, id = n > 0 ? pg->ids[at] : -1;
+	bool say;
+
+	if (id >= ID_REST) say = side_lights_preview_rest(&pg->pv, lights_look(id, k), plat_now_ms(), line, sizeof line);
+	else               say = side_lights_preview_step(&pg->pv, id >= 0 ? (side_light_part)id : LP_COUNT,
+	                                                  plat_now_ms(), line, sizeof line);
+	if (say) plat_side_lights_say(line);
+}
+
+/* A list of the look at rest: the choice under its cursor on the lights,
+ * said again each second as the gauge wants (ds_hover's `at`, every pass) */
+static void lights_rest_at(void *ctx, int k)
+{
+	lights_page *pg = g_lights_pg;
+	menu_row rows[LIGHTS_ROWS];
+	int n;
+
+	(void)ctx;
+	if (!pg || k < 0) return;
+	n = lights_rows(pg, rows);
+	lights_preview(pg, n, k);
+}
+
 static int lights_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	lights_page *pg = ctx;
-	side_light_part ids[LP_COUNT];
-	char line[48];
-	int n, i;
+	int n;
 
 	(void)max;
 	*heading = T(S_PANEL_SIDE_LIGHTS);
-	n = sys_menu_lights_rows(plat_side_lights(), plat_side_light_parts(), rows, ids);
-	for (i = 0; i < n; i++) pg->sound[i] = MENU_SND_RING;
-	if (n > 0 && side_lights_preview_step(&pg->pv, ids[pg->sel < 0 ? 0 : pg->sel >= n ? n - 1 : pg->sel],
-	                                      plat_now_ms(), line, sizeof line))
-		plat_side_lights_say(line);
+	n = lights_rows(pg, rows);
+	lights_preview(pg, n, -1);
 	return n;
+}
+
+/* `v` stepped by `d` over `n`: round, or stopping at the ends */
+static int lights_step(int v, int d, int n, bool round)
+{
+	v += d;
+	if (round) return (v % n + n) % n;
+	return v < 0 ? 0 : v >= n ? n - 1 : v;
 }
 
 static menu_result lights_key(app *a, void *ctx, in_button key, int sel)
 {
-	menu_row rows[LP_COUNT];
-	side_light_part ids[LP_COUNT];
-	side_lights on = plat_side_lights();
-	int n = sys_menu_lights_rows(on, plat_side_light_parts(), rows, ids);
+	lights_page *pg = ctx;
+	menu_row rows[LIGHTS_ROWS];
+	const int d = key == IN_LEFT ? -1 : 1;
+	int n = lights_rows(pg, rows), id;
+	side_lights on;
+	side_rest r;
 
-	(void)a; (void)ctx;
+	(void)a;
 	if (key != IN_LEFT && key != IN_RIGHT && key != IN_ACCEPT) return MENU_STAY;
-	if (sel < 0 || sel >= n) return MENU_STAY;
-	plat_side_lights_set(side_lights_flip(on, ids[sel]));
-	return MENU_STAY;
+	if (sel < 0 || sel >= n || (id = pg->ids[sel]) < 0) return MENU_STAY;
+	on = plat_side_lights();
+	if (id < ID_REST) {
+		plat_side_lights_set(side_lights_flip(on, (side_light_part)id));
+		return MENU_STAY;
+	}
+	/* The look at rest: Color and Effect go round, a set of names;
+	 * Brightness, a scale, stops at its ends; a zone turns over. A on the
+	 * three opens their list (the runner's) and never comes here. */
+	r = side_rest_of(on);
+	switch (id - ID_REST) {
+	case LR_COLOR:  r.color = lights_step(r.color, d, 1 + DS_ACCENTS, true); break;
+	case LR_EFFECT: r.effect = (side_rest_effect)lights_step((int)r.effect, d, SL_REST_EFFECTS, true); break;
+	case LR_GLOW: {
+		const int g = lights_step((int)r.glow, d, SL_GLOW_LEVELS, false);
+
+		if (g == (int)r.glow) return MENU_STAY;
+		r.glow = (side_glow)g;
+		break;
+	}
+	default:
+		r.unlit ^= 1u << (id - ID_REST - LR_ZONE);
+		break;
+	}
+	plat_side_lights_set(side_rest_put(on, r));
+	return MENU_CHANGED;
+}
+
+/* The Color row's colour, a dot before its value as Theme's Accent row
+ * has one: the colour the lights show at rest */
+static void lights_row_mark(app *a, const menu_row *row, int right, int cy, float on_fill)
+{
+	unsigned rgb;
+
+	(void)on_fill;
+	if (row->label != T(S_LIGHTS_COLOR)) return;
+	rgb = side_rest_rgb(side_rest_of(plat_side_lights()).color);
+	ui_round_rect(a->r, &(SDL_Rect){ right - 34, cy - 17, 34, 34 }, 17, ui_col(theme()->edge, 255));
+	ui_round_rect(a->r, &(SDL_Rect){ right - 32, cy - 15, 30, 30 }, 15, ui_col(theme()->surface, 255));
+	ui_round_rect(a->r, &(SDL_Rect){ right - 28, cy - 11, 22, 22 }, 11,
+	              (SDL_Color){ (Uint8)(rgb >> 16), (Uint8)(rgb >> 8), (Uint8)rgb, 255 });
 }
 
 /* A language on from the next frame: its words (src/i18n.h) and its faces
@@ -169,14 +373,48 @@ void language_screen(app *a)
  * handheld has no lights, as MENU has no row there. */
 void lights_shot_draw(app *a, int row)
 {
-	menu_row rows[LP_COUNT];
-	side_light_part ids[LP_COUNT];
+	static lights_page pg;
+	menu_row rows[LIGHTS_ROWS];
 	int n;
 
 	if (!plat_side_light_parts()) return;
-	n = sys_menu_lights_rows(plat_side_lights(), plat_side_light_parts(), rows, ids);
+	memset(&pg, 0, sizeof pg);
+	n = lights_rows(&pg, rows);
 	ui_scrim(a->r, 0);
+	g_row_mark = lights_row_mark;
 	menu_draw(a, T(S_PANEL_SIDE_LIGHTS), rows, n, row >= 0 && row < n ? row : 0, menu_std_width(a), MENU_ZYPEROS);
+	g_row_mark = NULL;
+}
+
+/* --lights-pick ROW: that row's choices (Color's, Effect's or
+ * Brightness's) and its label, for the host shot of its list open over
+ * the page; NULL for a row with none */
+const menu_choice *lights_shot_choice(int row, const char **label)
+{
+	static lights_page pg;
+	static menu_row rows[LIGHTS_ROWS];
+	int n;
+
+	if (!plat_side_light_parts()) return NULL;
+	memset(&pg, 0, sizeof pg);
+	n = lights_rows(&pg, rows);
+	if (row < 0 || row >= n || !pg.choice[row].n) return NULL;
+	*label = rows[row].label;
+	return &pg.choice[row];
+}
+
+/* --rows-report: the page's rows where the handheld has the lights
+ * (menu_rows_print, tools/menu-rows-check.py) */
+void lights_rows_report(void)
+{
+	static lights_page pg;
+	menu_row rows[LIGHTS_ROWS];
+	int n;
+
+	if (!plat_side_light_parts()) return;
+	memset(&pg, 0, sizeof pg);
+	n = lights_rows(&pg, rows);
+	menu_rows_print("lights", rows, n, pg.sound, pg.choice);
 }
 
 void lights_screen(app *a)
@@ -184,9 +422,11 @@ void lights_screen(app *a)
 	lights_page pg = { .sel = 0 };
 	char line[48];
 
+	g_lights_pg = &pg;
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = pg.sound,
-	                           .sel_out = &pg.sel },
+	                           .choices = pg.choice, .sel_out = &pg.sel, .row_mark = lights_row_mark },
 	         lights_build, lights_key, &pg);
+	g_lights_pg = NULL;
 	/* The lights back to what they show on their own */
 	if (side_lights_preview_end(&pg.pv, line, sizeof line)) plat_side_lights_say(line);
 }

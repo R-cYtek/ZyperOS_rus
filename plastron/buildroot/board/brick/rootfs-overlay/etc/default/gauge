@@ -11,7 +11,10 @@
 # has, the 23 are four runs in their order on the chain; a tester's photo of
 # L2+R2 at a known level says which run is where, and these numbers change,
 # nothing else. FRAME_LEVEL is a lit channel, of the kernel's 60 at most
-# (TrimUI's own limit).
+# (TrimUI's own limit). FRAME_LEVELS are MENU > LED Lights' Brightness, Low,
+# Medium and High: half of it, it, and that limit. No FRAME_ZONES here: until
+# a tester has seen which LED is where, the Brick (and the Brick Pro, which
+# runs this file) offers no zones to turn off.
 #
 # The Smart Pro runs the Brick's system with the same 23 LEDs in other
 # places: its own file (board/smartpro/rootfs-overlay/etc/default/gauge)
@@ -24,3 +27,4 @@ FRAME=/sys/class/led/frame
 FRAME_LEDS=23
 FRAME_LIGHTS="0-5 6-11 12-17 18-22"
 FRAME_LEVEL=40
+FRAME_LEVELS="20 40 60"

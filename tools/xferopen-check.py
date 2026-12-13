@@ -62,7 +62,6 @@ def ask(sock, line, timeout=15):
     s.settimeout(timeout)
     s.connect(str(sock))
     s.sendall((line + '\n').encode())
-    s.shutdown(socket.SHUT_WR)
     out = b''
     while True:
         b = s.recv(4096)

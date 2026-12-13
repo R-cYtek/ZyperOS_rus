@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Write docs/design/mock/portal.js: the File Transfer page's own pieces for
-a design lab that draws the page.
+"""Write portal.js: the File Transfer page's own pieces for a design lab that
+draws the page.
 
-    python3 tools/mockportal.py [OUT]
+    python3 tools/mockportal.py OUT
+
+OUT is the file to write, beside the lab page that loads it. Labs are kept
+out of the repository, and so is this file: it is made again from the
+repository whenever a lab needs it, so it never drifts from res/web.
 
 A lab that draws the page (res/web) should draw it with the page's real
 stylesheet and the shelf's real system icons, not with a copy that drifts.
@@ -33,7 +37,9 @@ def data_uri(path, mime):
 
 
 def main():
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "docs", "design", "mock", "portal.js")
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: tools/mockportal.py OUT (portal.js beside the lab page, outside the repository)")
+    out = sys.argv[1]
     web = os.path.join(ROOT, "res", "web")
     with open(os.path.join(web, "app.css")) as f:
         css = f.read()

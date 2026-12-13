@@ -17,7 +17,11 @@ Diatom and the launcher write to its log at each load that reaches the hold:
 loading: the start's picture, 640x480 over the panel's frame, 3 lines, written in 212 ms
 diatom: loading: the hold, 500 ms, at 503 ms in: its picture's file complete
 diatom: loading: its picture at look 1 (one each 33 ms from the hold), 503 ms in
+diatom: loading: its load-in, 200 ms, over the launcher's picture of what the panel showed: frame 1 at 0/256 of the picture; the picture whole at frame 8, 231 ms after it came
 ```
+
+The last line says how the picture came in over what the panel showed, frame
+by frame as Diatom drew it; `test/loading.py` in diatom/ reads the same line.
 
 `tools/loading-hold.py` reads them: one line a load, `ok` for a picture up
 at the first look, `LATE` for one that came at a later look (and how far

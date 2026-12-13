@@ -127,7 +127,9 @@ static void show(unsigned gen)
 	char path[sizeof L.path];
 	uint32_t *frame = NULL, *shown = NULL, seq;
 	uint64_t t0, asked, came = 0;
-	unsigned in_ms, hold_ms, frames = 0, looks = 0;
+	unsigned in_ms, hold_ms, frames = 0, looks = 0, first_share = 0;
+	const char *over = "nothing";
+	bool whole = false;
 	int w, h;
 	loadpic_stage stage0;
 	loadpic pic;
@@ -193,6 +195,9 @@ static void show(unsigned gen)
 				        have ? "complete" : "not there yet");
 			if (have) {
 				came = now;
+				/* What the load-in comes in over, for its line below */
+				over = pic.from ? "the launcher's picture of what the panel showed"
+				     : shown ? "the panel as it was" : "nothing";
 				if (!pic.from) pic.from = shown;
 				fprintf(stderr, "diatom: loading: its picture at look %u (one each %u ms from "
 				        "the hold), %u ms in\n", looks, LOADING_FRAME_US / 1000u,
@@ -203,9 +208,24 @@ static void show(unsigned gen)
 			}
 		}
 		if (have) {
-			loadpic_frame(&pic, frame, (unsigned)((now - came) / 1000u), in_ms, stage, progress);
+			unsigned t = (unsigned)((now - came) / 1000u);
+			/* loadpic_frame's share of the picture in this frame */
+			unsigned share = pic.from && in_ms && t < in_ms ? t * 256u / in_ms : 256u;
+
+			loadpic_frame(&pic, frame, t, in_ms, stage, progress);
 			diatom_port_loading(frame, w, h);
-			frames++;
+			if (++frames == 1) first_share = share;
+			/* The load-in as it was drawn and handed to the panel, by this
+			 * thread's own clock and count: where it began and the frame
+			 * that was the picture whole. A check reads it rather than
+			 * catching the frames as they pass (test/loading.py), and a
+			 * handheld's log says how its load-in went */
+			if (!whole && share >= 256u) {
+				whole = true;
+				fprintf(stderr, "diatom: loading: its load-in, %u ms, over %s: frame 1 at %u/256 "
+				        "of the picture; the picture whole at frame %u, %u ms after it came\n",
+				        in_ms, over, first_share, frames, t);
+			}
 		}
 		pthread_mutex_lock(&L.mx);
 		if (have) L.shown = true;

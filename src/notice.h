@@ -66,7 +66,7 @@ bool notice_render(const char *heading, const char *body, const char *path,
  * notice: the heading (the achievement's name) over a strip in
  * **accent-ink** on **track**, `value` of `target` filled, and `body` (the
  * count, "74 / 100") under it in **meta** **text**. My picks in the
- * achievements lab, 2026-11-05 (docs/design/mock/cheevos-lab.html). */
+ * achievements lab, 2026-11-05. */
 bool notice_render_ex(const char *heading, const char *body, const char *badge,
                       unsigned look, int value, int target, const char *path,
                       int theme_ix);
@@ -75,6 +75,9 @@ bool notice_render_ex(const char *heading, const char *body, const char *badge,
 typedef enum {
 	NOTICE_MARK_NONE,
 	NOTICE_MARK_HEAT,   /* a thermometer in **warning**: "Getting hot" */
+	NOTICE_MARK_BATTERY, /* the status corner's battery mark at the critical
+	                      * level, in **warning**: "Battery almost empty"
+	                      * over a port (DESIGN.md 11.78) */
 } notice_mark;
 
 /* The slab with `mark` at its left as tall as the two lines, the lines

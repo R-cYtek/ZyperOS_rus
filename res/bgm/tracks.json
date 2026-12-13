@@ -1,5 +1,5 @@
 {
-  "about": "ZyperOS's own menu music: played while a card's Roms/BGM has no tracks of its own (src/bgm.h). Picked by me in the menu music lab (docs/design/mock/menu-music-lab.html, 2026-11-06). Each source is the exact file the OGG was made from, by its SHA-256; tools/bgm-tracks.py encode makes res/bgm/<title>.ogg from it and writes the ogg facts here, and make check-bgm-tracks holds the files to this.",
+  "about": "ZyperOS's own menu music: played while a card's Roms/BGM has no tracks of its own (src/bgm.h). Picked by me in the menu music lab (2026-11-06). Each source is the exact file the OGG was made from, by its SHA-256; tools/bgm-tracks.py encode makes res/bgm/<title>.ogg from it and writes the ogg facts here, and make check-bgm-tracks holds the files to this.",
   "tracks": [
     {
       "id": "napping-on-a-cloud",

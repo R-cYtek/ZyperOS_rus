@@ -16,13 +16,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/canvasfit.h"
 #include "../src/hud.h"
 #include "../src/osdbar.h"
 #include "pkover.h"
 
-#define PANEL_S 0.625f
+/* The Pixel 2's panel as portkeys finds it, landscape, and the launcher's
+ * units on it as portkeys takes them (src/canvasfit.h): 0.625 */
 #define LW 640
 #define LH 480
+#define PANEL_S canvasfit_surface_scale(LW, LH)
+#define BAR_X   OSDBAR_X_ON(canvasfit_for(LW, LH).w)
 
 static int fails;
 #define CHECK(cond, what) do { if (!(cond)) { printf("  FAIL %s\n", what); fails++; } } while (0)
@@ -58,7 +62,7 @@ int main(void)
 	printf("the bar alone, as put() put it:\n");
 	{
 		pk_scene s = { .lw = LW, .lh = LH };
-		int lx = (int)(OSDBAR_X * PANEL_S + 0.5f), ly = (int)((OSDBAR_Y - 6) * PANEL_S + 0.5f);
+		int lx = (int)(BAR_X * PANEL_S + 0.5f), ly = (int)((OSDBAR_Y - 6) * PANEL_S + 0.5f);
 		int cw = (bh + 15) / 16 * 16;
 		pk_rect u;
 		pk_window w;
@@ -195,7 +199,7 @@ int main(void)
 	printf("all at once:\n");
 	for (turn = 0; turn < 2; turn++) {
 		pk_scene s = { .lw = LW, .lh = LH, .disc = true };
-		int lx = (int)(OSDBAR_X * PANEL_S + 0.5f), ly = (int)(OSDBAR_Y * PANEL_S + 0.5f);
+		int lx = (int)(BAR_X * PANEL_S + 0.5f), ly = (int)(OSDBAR_Y * PANEL_S + 0.5f);
 		pk_rect u;
 		pk_window w;
 		bool turned = turn == 1;

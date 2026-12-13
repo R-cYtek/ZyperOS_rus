@@ -56,10 +56,12 @@
 #include "brick_motor.h"
 #include "diatom_port.h"
 #include "ladder.h"
+#include "canvasfit.h"
 #include "hud.h"
 #include "osdbar.h"
 #include "panelgamma.h"
 #include "panelgamma_sunxi.h"
+#include "cpuborder.h"
 #include "port_clock.h"
 #include "port_cpufreq.h"
 #include "themefile.h"
@@ -120,9 +122,26 @@ static SDL_AudioDeviceID g_audio;
 static int               g_pad_fd = -1;  /* "Brick Gamepad": every button */
 static bool              g_quit;
 static uint32_t          g_buttons;
+/* MENU as the host says it besides MENU's own key (diatom_port_input_menu):
+ * the buttons that are MENU too, and MENU held by its rule */
+static uint32_t g_menu_also;
+static bool     g_menu_held;
+
+void diatom_port_input_menu(uint32_t also, bool held)
+{
+	g_menu_also = also;
+	g_menu_held = held;
+}
+
+/* MENU held, its own key or the player's MENU Button */
+static bool menu_down(void)
+{
+	return (g_buttons & (DIATOM_BIT(DIATOM_BTN_MENU) | g_menu_also)) || g_menu_held;
+}
 /* The pad's sticks, where it has them (the Smart Pro's, ABS_X and ABS_Y,
- * ABS_RX and ABS_RY from tools/sppad.c): the Brick's has none. g_axis_max is
- * ABS_X's end, 0 for no sticks. */
+ * ABS_RX and ABS_RY from tools/sppad.c; the Brick Pro's, the same axes from
+ * brick-pad): the Brick's has none. g_axis_max is ABS_X's end, 0 for no
+ * sticks. */
 static int16_t           g_axes[4];
 static int               g_axis_max;
 static uint32_t          g_pressed;     /* went down during the last poll */
@@ -332,12 +351,18 @@ static time_t           g_night_looked;
 /* The brightness boost's lift (diatom_port_level_lift), never in the file:
  * put on what is read at each take */
 static int              g_gamma_lift;
+/* The file changed over the game (diatom_port_screen_again): read as at a
+ * take, at the next frame */
+static int              g_gamma_again;
+
+void diatom_port_screen_again(void) { __atomic_store_n(&g_gamma_again, 1, __ATOMIC_RELAXED); }
 
 static void display_gamma(bool take)
 {
 	time_t now = time(NULL);
 	char msg[96];
 
+	if (__atomic_exchange_n(&g_gamma_again, 0, __ATOMIC_RELAXED)) take = true;
 	if (take) {
 		panelgamma_screen_read(PANELGAMMA_COLOR_FILE, &g_gamma_color, &g_gamma_night);
 		g_gamma_color.night = panelgamma_night_at(&g_gamma_night, (long long)now);
@@ -380,14 +405,25 @@ static uint64_t g_osd_shown, g_osd_changed;
 static bool     g_osd_on;
 static int      g_osd_level;    /* what the bar shows - volume OR brightness */
 static int      g_osd_max = GAIN_LEVELS;   /* out of what: the two differ now */
-static int      g_osd_kind;     /* 0 volume, 1 brightness, 2 POWER's hold */
-/* POWER held, with the launcher's Power Button on Hold (SETPOWERHOLD): the
- * bar's power kind filling on this clock from g_hold_t0 over g_hold_ms;
+static int      g_osd_kind;     /* 0 volume, 1 brightness, 2 POWER's hold,
+                                 * 3 SELECT's as MENU, 4 MENU+START's */
+/* A hold filling the bar on this clock from g_hold_t0 over g_hold_ms;
  * hold_tick turns it into the bar's level each frame. The frame loop's
- * thread, as the rest of the bar. */
+ * thread, as the rest of the bar. g_hold_kind is whose: 2 POWER held, with
+ * the launcher's Power Button on Hold (SETPOWERHOLD), which then holds and
+ * fades; 3 SELECT held as the MENU Button (diatom_port_menu_hold), full for
+ * as long as it is on, MENU's key g_hold_mark on its left; 4 MENU+START, the
+ * way Home (diatom_port_home_hold), full for as long as it is on */
 static bool     g_hold_on;
 static uint64_t g_hold_t0;
 static unsigned g_hold_ms;
+static int      g_hold_kind;
+static char     g_hold_mark[8];
+/* When MENU's or Home's hold was full on this clock (0 not yet), and its
+ * check's or solid house's way in from then, 0..1, in quick (osdbar_look's
+ * done) */
+static uint64_t g_hold_full;
+static float    g_osd_done;
 static int      g_osd_theme;    /* DS_LIGHT or DS_DARK */
 /* The bar's colors in that theme, as the player's look has them (the theme
  * file's second line, themefile_read_bar); the gen moves when they do */
@@ -599,8 +635,9 @@ static void gain_apply(void)
 	 * mute came off. */
 }
 
-/* The hold's segments by now: the bar kept up while they fill, then left to
- * hold and fade as after a level step once all are lit */
+/* The hold's segments by now: the bar kept up while they fill, then
+ * POWER's left to hold and fade as after a level step once all are lit, and
+ * MENU's kept up full while it is on */
 static void hold_tick(uint64_t now)
 {
 	uint64_t t;
@@ -608,14 +645,21 @@ static void hold_tick(uint64_t now)
 
 	if (!g_hold_on) return;
 	t = (now - g_hold_t0) / 1000;
-	lit = t >= g_hold_ms ? OSDBAR_POWER_STEPS
-	                     : (int)(t * OSDBAR_POWER_STEPS / g_hold_ms);
+	lit = osdbar_hold_lit(t > UINT32_MAX ? UINT32_MAX : (uint32_t)t, g_hold_ms);
 	g_osd_on = true;
-	g_osd_kind = 2;
-	g_osd_max = OSDBAR_POWER_STEPS;
+	g_osd_kind = g_hold_kind;
+	g_osd_max = OSDBAR_HOLD_STEPS;
 	g_osd_level = lit;
 	g_osd_changed = now;
-	if (lit >= OSDBAR_POWER_STEPS) g_hold_on = false;
+	if (lit >= OSDBAR_HOLD_STEPS && (g_hold_kind == 3 || g_hold_kind == 4)) {
+		const float k = (float)(now - (g_hold_full ? g_hold_full : (g_hold_full = now))) / 1000.0f / DS_MS_QUICK;
+
+		g_osd_done = k >= 1 ? 1.0f : ds_out(k);
+	} else {
+		g_hold_full = 0;
+		g_osd_done = 0;
+	}
+	if (lit >= OSDBAR_HOLD_STEPS && g_hold_kind == 2) g_hold_on = false;
 }
 
 static void osd_show(int kind, int level, int max)
@@ -656,9 +700,17 @@ static void osd_show(int kind, int level, int max)
  * yet). Under g_mx on the GPU path's thread (port/gles_present.h). */
 static void osd_look_now(osdbar_look *l)
 {
-	const int kind = g_osd_kind == 2 ? OSDBAR_POWER : g_osd_kind ? OSDBAR_BRIGHT : OSDBAR_VOLUME;
+	const int kind = g_osd_kind == 4 ? OSDBAR_HOME : g_osd_kind == 3 ? OSDBAR_MENU
+	               : g_osd_kind == 2 ? OSDBAR_POWER : g_osd_kind ? OSDBAR_BRIGHT : OSDBAR_VOLUME;
 
-	if (g_osd_kind != 2 && g_osd_look.kind == kind) *l = g_osd_look;
+	if (kind == OSDBAR_MENU) {
+		osdbar_look_menu(l, g_osd_level, g_osd_max, g_hold_mark);
+		l->done = g_osd_done;
+	} else if (kind == OSDBAR_HOME) {
+		osdbar_look_plain(l, kind, g_osd_level, g_osd_max);
+		l->done = g_osd_done;
+	}
+	else if (g_osd_kind != 2 && g_osd_look.kind == kind) *l = g_osd_look;
 	else osdbar_look_plain(l, kind, g_osd_level, g_osd_max);
 	/* The launcher's SETMUTE, the side switch down: the volume's bar says
 	 * so, with no steps moving that play nothing (#482). No word here: the
@@ -707,15 +759,22 @@ static bool dot_visible(void)
 	return g_lowbat && (!g_lowbat_blink || (diatom_port_now_us() / 1000000u) % 2 == 0);
 }
 
-/* The Border (diatom_port_border) in the pages' pixels, xres x yres, or NULL
- * for black: what lies outside the picture. The bars are painted once, when
- * the pages are (clear_pages), and whatever was drawn over a bar and comes
- * down (the low battery's dot, a notice, the level bar) puts the border's
- * pixel back where black was. Never read from a page: from here. */
-static uint32_t *g_bd_px;
-/* A new border to paint, at the next frame this path draws: not from the
- * host's call, which may come while the launcher shows the pages (paused) */
-static bool      g_bd_repaint;
+/* The Border (diatom_port_border): the host's picture as it was handed, and
+ * the panel-size copy made from it when this path paints the pages
+ * (port/cpuborder.h). A frame with a Border and room around it is the GPU
+ * path's (gl_wanted), so this path paints one only when the GPU path is off.
+ * g_bd_px is what the pages were last painted with, xres x yres in the
+ * pages' pixels, or NULL for black: what lies outside the picture. The bars
+ * are painted once, when the pages are (clear_pages), and whatever was drawn
+ * over a bar and comes down (the low battery's dot, a notice, the level bar)
+ * puts the border's pixel back where black was. Never read from a page:
+ * from here. */
+static cpuborder       g_cpu_bd;
+static const uint32_t *g_bd_px;
+/* A new border to paint, at the next frame this path draws with room around
+ * it: not from the host's call, which may come while the launcher shows the
+ * pages (paused) */
+static bool            g_bd_repaint;
 
 static inline uint32_t bd_px(int x, int y)
 {
@@ -888,8 +947,8 @@ static void overlay_page(uint8_t *base, int page, diatom_rect dst)
 /* The level bar: the launcher's own pill, from the same code (osdbar.c, which
  * is ZyperOS's src/osdbar.c), so a volume press looks the same in a game as on
  * the shelf, over a port and in a game on the Pixel 2. At the launcher's
- * scale: the panel's height over its 768 units, whatever the panel's width
- * (ZyperOS's src/canvas.h). The Brick's 1024x768 is one pixel a unit, so it
+ * scale on the canvas the panel's shape makes (canvasfit.h, ZyperOS's
+ * src/canvasfit.h). The Brick's 1024x768 is one pixel a unit, so it
  * is drawn at scale 1: 476 x 92 pixels with its shadow, the pill 452 x 64 at
  * 22 under the top edge, centered; the Smart Pro's 1280x720 at 0.9375. Drawn into ordinary memory, premultiplied, and again only when
  * the level, the fade or the theme moves; the slide is where it goes on the
@@ -927,7 +986,7 @@ static void bar_frame(void)
 	static int drawn_theme;
 	static float drawn_alpha;
 	static unsigned colors_seen;
-	const float s = (float)g_vinfo.yres / 768.0f;
+	const float s = canvasfit_surface_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
 	const uint64_t now = diatom_port_now_us();
 	osdbar_look look;
 	float alpha, rise;
@@ -963,7 +1022,8 @@ static void bar_frame(void)
 		drawn_theme = g_osd_theme;
 		drawn_alpha = alpha;
 	}
-	/* In the panel's middle: OSDBAR_X is that on a 4:3 one */
+	/* In the panel's middle, as the launcher puts it in its canvas's
+	 * (OSDBAR_X_ON) */
 	g_bar_x = ((int)g_vinfo.xres - g_bar_w) / 2;
 	g_bar_y = (int)roundf((OSDBAR_Y - rise) * s);
 	r.x = g_bar_x > 0 ? g_bar_x : 0;
@@ -1064,7 +1124,7 @@ static uint8_t *page_base(int page)
 	return g_fb + (size_t)page * g_vinfo.yres * g_finfo.line_length;
 }
 
-static void clear_pages(void);
+static void clear_pages(bool border);
 
 /* The last frame parked where a launcher's two pages are not, after a stop
  * that had presented: the CPU path's, and the GPU path's give_display */
@@ -1423,7 +1483,7 @@ bool diatom_port_init(diatom_port_caps *out)
 		g_opaque = ((1u << g_vinfo.transp.length) - 1) << g_vinfo.transp.offset;
 
 	/* Opaque black, not memset zero: zero alpha is invisible, see g_opaque. */
-	clear_pages();
+	clear_pages(false);
 
 	/* Start from a known page. The mailbox needs three pages - front, in
 	 * flight, drawing; fewer, or a refused pan, means single-buffered
@@ -1848,15 +1908,19 @@ static void blit(uint8_t *page, const void *src, int w, int h, size_t pitch,
 }
 
 /* Wipe every page to opaque black. Needed when the rect shrinks, or the
- * previous mode's picture stays framing the new one. */
-static void clear_pages(void)
+ * previous mode's picture stays framing the new one. With `border` (the
+ * picture leaves room for it), the Border over every page's panel too, its
+ * panel-size copy made here if a new picture was handed since the last. */
+static void clear_pages(bool border)
 {
 	uint32_t *p = (uint32_t *)g_fb;
 	size_t n = g_fb_size / sizeof *p, i;
 	int pg, y;
 
 	for (i = 0; i < n; i++) p[i] = g_opaque;
-	/* And the Border over every page's panel, from the copy kept for it */
+	g_bd_px = border ? cpuborder_panel(&g_cpu_bd, (int)g_vinfo.xres, (int)g_vinfo.yres, g_vinfo.red.offset,
+	                                   g_vinfo.green.offset, g_vinfo.blue.offset, g_opaque)
+	                 : NULL;
 	if (!g_bd_px) return;
 	for (pg = 0; pg < g_pages; pg++)
 		for (y = 0; y < (int)g_vinfo.yres; y++)
@@ -1864,59 +1928,26 @@ static void clear_pages(void)
 			       g_bd_px + (size_t)y * g_vinfo.xres, (size_t)g_vinfo.xres * sizeof *p);
 }
 
-/* The host's picture in the pages' pixels at the panel's size: stretched,
- * smoothly (bilinear: a small picture is soft by being stretched, one of the
- * panel's size is itself), opaque. Built once a call. */
+/* The host's picture, kept: the panel-size copy is made when a CPU frame
+ * paints the pages (clear_pages), never here. The Blur calls this every
+ * sixth frame; the GPU path, which draws it then, never reads that copy. */
 static void cpu_border(const uint8_t *bgra, int w, int h)
 {
-	const unsigned ro = g_vinfo.red.offset, go = g_vinfo.green.offset, bo = g_vinfo.blue.offset;
-	const int W = (int)g_vinfo.xres, H = (int)g_vinfo.yres;
-	uint32_t *px;
-	int x, y;
-
 	g_bd_repaint = true;
-	if (!bgra || w <= 0 || h <= 0 || W <= 0 || H <= 0) {
-		free(g_bd_px);
-		g_bd_px = NULL;
-		return;
-	}
-	px = g_bd_px ? g_bd_px : malloc((size_t)W * (size_t)H * sizeof *px);
-	if (!px) return;
-	for (y = 0; y < H; y++) {
-		/* The panel pixel's centre in the picture's pixels */
-		const float fy = ((float)y + 0.5f) * (float)h / (float)H - 0.5f;
-		const int y0 = fy < 0 ? 0 : (int)fy, y1 = y0 + 1 < h ? y0 + 1 : h - 1;
-		const float ty = fy < 0 ? 0 : fy - (float)y0;
-
-		for (x = 0; x < W; x++) {
-			const float fx = ((float)x + 0.5f) * (float)w / (float)W - 0.5f;
-			const int x0 = fx < 0 ? 0 : (int)fx, x1 = x0 + 1 < w ? x0 + 1 : w - 1;
-			const float tx = fx < 0 ? 0 : fx - (float)x0;
-			const uint8_t *a = bgra + ((size_t)y0 * w + x0) * 4, *b = bgra + ((size_t)y0 * w + x1) * 4;
-			const uint8_t *c = bgra + ((size_t)y1 * w + x0) * 4, *d = bgra + ((size_t)y1 * w + x1) * 4;
-			unsigned ch[3];
-			int k;
-
-			for (k = 0; k < 3; k++) {
-				const float top = a[k] + (b[k] - a[k]) * tx, bot = c[k] + (d[k] - c[k]) * tx;
-
-				ch[k] = (unsigned)(top + (bot - top) * ty + 0.5f);
-			}
-			px[(size_t)y * W + x] = (ch[2] << ro) | (ch[1] << go) | (ch[0] << bo) | g_opaque;
-		}
-	}
-	g_bd_px = px;
+	if (!cpuborder_keep(&g_cpu_bd, bgra, w, h))
+		diatom_port_log(DIATOM_LOG_WARN, "brick: no memory for the Border; black around the game");
 }
 
 /* ---------- the GPU path ------------------------------------------------------
  *
  * The GPU draws a frame here when the frame needs it: an old screen's shader
  * or its strength (the CRT, the scanlines, the LCD grid, which the launcher
- * offers where plat_gpu_shaders says), a GPU core's frame (SET_HW_RENDER), or
- * every frame when told to (below). Nearest and Sharp-Shimmerless stay the
- * CPU's blit, as kit 2 proved them. Both paths put the frame in one of fb0's
- * pages and hand the page to the same flip thread, so the panel never knows
- * which one drew it.
+ * offers where plat_gpu_shaders says), a GPU core's frame (SET_HW_RENDER), a
+ * frame with a Border around it (gl_wanted), or every frame when told to
+ * (below). Nearest and Sharp-Shimmerless stay the CPU's blit, as kit 2
+ * proved them, where nothing is around the picture. Both paths put the
+ * frame in one of fb0's pages and hand the page to the same flip thread, so
+ * the panel never knows which one drew it.
  *
  * No window surface. The PowerVR's null window system has one swap chain on
  * this display, and the launcher's SDL window holds it while a game runs (the
@@ -1994,9 +2025,6 @@ static void port_logf(diatom_log_level lvl, const char *fmt, ...)
 	va_end(ap);
 	diatom_port_log(lvl, msg);
 }
-
-/* port/gles_present.h's, which the drawing needs first */
-static float ov_scale(void);
 
 /* A page's first row in memory is the panel's top: the display reads fb0
  * from the page's first byte, the dma-buf import makes that byte the image's
@@ -2284,11 +2312,14 @@ static bool gl_ensure(void)
 
 /* The frame wanted from the GPU: an old screen drawn by a shader, a DS
  * frame's two screens (planes: the GPU draws each as its own quad, the CPU
- * blit only one), or every frame when told to */
-static bool gl_wanted(diatom_filter filter)
+ * blit only one), a Border around the picture (one quad where the clear
+ * was, however often the Blur moves it; the CPU path paints every page of
+ * fb0 again each time it moves), or every frame when told to */
+static bool gl_wanted(diatom_filter filter, diatom_rect dst)
 {
 	return (g_gl_all || g_nplanes > 0 ||
-	        (filter != DIATOM_FILTER_NEAREST && filter != DIATOM_FILTER_SHARP)) &&
+	        (filter != DIATOM_FILTER_NEAREST && filter != DIATOM_FILTER_SHARP) ||
+	        cpuborder_gpu(&g_cpu_bd, dst, (int)g_vinfo.xres, (int)g_vinfo.yres)) &&
 	       gl_ensure();
 }
 
@@ -2411,10 +2442,9 @@ static void hud_cpu_update(void)
 	g_hudc_style = st;
 	g_hudc_colors = colors;
 	g_hudc_rect.w = 0;
-	/* At the launcher's scale, the panel's height over its 768 units: 1 on
-	 * the Brick, 0.9375 on the Smart Pro's 1280x720 (ZyperOS's
-	 * src/canvas.h) */
-	const float k = g_vinfo.yres < 768 ? (float)g_vinfo.yres / 768.0f : 1.0f;
+	/* At the launcher's scale (canvasfit.h): 1 on the Brick, 0.9375 on the
+	 * Smart Pro's 1280x720 */
+	const float k = canvasfit_surface_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
 	hud_size(text, k, &st, &w, &h);
 	if (!w || w > 1024 || h > 128 || w > (int)g_vinfo.xres || h > (int)g_vinfo.yres) return;
 	hud_render(g_hudc_px, w, h, w, k, text, &st, &colors, false);
@@ -2480,8 +2510,9 @@ void diatom_port_overlay(const uint8_t *bgra, int w, int h, unsigned ms)
 	if (g_thread_running) gl_overlay(bgra, w, h, ms);
 }
 
-/* The Border to both: the CPU path keeps it at the panel's size and paints
- * the pages with it at its next frame, the GPU path uploads it */
+/* The Border to both: the CPU path keeps the picture and makes its
+ * panel-size copy when it paints the pages, the GPU path uploads it at its
+ * next frame */
 void diatom_port_border(const uint8_t *bgra, int w, int h)
 {
 	cpu_border(bgra, w, h);
@@ -2517,7 +2548,7 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
                         diatom_filter filter)
 {
 	uint64_t t0 = 0, t1 = 0;
-	bool rect_changed;
+	bool rect_changed, room;
 	int page;
 
 	/* Planes (a DS frame's two screens) go to the GPU (gl_wanted). Only
@@ -2591,10 +2622,13 @@ static void cpu_present(const void *src, int w, int h, size_t pitch,
 		return;
 	}
 	/* A smaller rect leaves the old picture around the new one. Only on a mode
-	 * change, so the cost of wiping every page does not matter. */
-	if (rect_changed || g_bd_repaint) {
+	 * change, so the cost of wiping every page does not matter. A new Border
+	 * too, where there is room to see it: here only when the GPU path is off
+	 * (gl_wanted); with none, it waits for a rect that leaves room. */
+	room = cpuborder_room(dst, (int)g_vinfo.xres, (int)g_vinfo.yres);
+	if (rect_changed || (g_bd_repaint && room)) {
 		g_bd_repaint = false;
-		clear_pages();
+		clear_pages(room);
 		memset(g_bar_painted, 0, sizeof g_bar_painted);
 		memset(g_dot_painted, 0, sizeof g_dot_painted);
 		memset(g_ov_painted, 0, sizeof g_ov_painted);
@@ -2686,7 +2720,7 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
                          diatom_pixfmt fmt, diatom_rect dst,
                          diatom_filter filter)
 {
-	bool gpu = gl_wanted(filter);
+	bool gpu = gl_wanted(filter, dst);
 
 	if (!src || w <= 0 || h <= 0) {
 		if (!gpu) cpu_present(src, w, h, pitch, fmt, dst, filter);
@@ -2700,7 +2734,7 @@ void diatom_port_present(const void *src, int w, int h, size_t pitch,
 		if (gl_drew_last()) {
 			drain();
 			flip_drain();
-			clear_pages();
+			clear_pages(cpuborder_room(dst, (int)g_vinfo.xres, (int)g_vinfo.yres));
 			g_map_valid = false;
 			memset(g_bar_painted, 0, sizeof g_bar_painted);
 			memset(g_ov_painted, 0, sizeof g_ov_painted);
@@ -2801,12 +2835,14 @@ size_t diatom_port_audio_queued(void)
 	return SDL_GetQueuedAudioSize(g_audio) / AUDIO_FRAME_BYTES;
 }
 
-/* Kernel code -> Diatom button: the launcher's table of the Brick's keys
- * (ZyperOS's src/device/brick_input.h: brick-pad sends the Pixel 2's codes,
- * MENU BTN_MODE, the two front keys BTN_THUMBL and BTN_THUMBR; the Smart
- * Pro's reader sends the same codes and no front keys), its game buttons as
- * port/padmap.h has them. */
-static padmap_row keymap[sizeof BRICK_KEYS / sizeof BRICK_KEYS[0]];
+/* Kernel code -> Diatom button: the launcher's table of every key a pad on
+ * the Brick's system sends (ZyperOS's src/device/brick_input.h,
+ * BRICKPRO_KEYS: brick-pad sends the Pixel 2's codes, MENU BTN_MODE, the two
+ * front keys BTN_THUMBL and BTN_THUMBR, and on the Brick Pro L3 and R3 and
+ * HOME on codes the Brick never sends; the Smart Pro's reader sends the same
+ * codes and no front keys), its game buttons as port/padmap.h has them. One
+ * table for the three: a code one of them does not send is never read. */
+static padmap_row keymap[sizeof BRICKPRO_KEYS / sizeof BRICKPRO_KEYS[0]];
 static size_t keymap_n;
 
 /* The four level buttons, as level keys: volume on its own two, brightness on
@@ -2816,7 +2852,7 @@ static size_t keymap_n;
  * key the events say is held is checked against the kernel, so a release this
  * port never saw cannot leave the host repeating. The stepping and the repeat
  * are the host's. */
-static struct { int code; uint32_t key; } level_buttons[sizeof BRICK_KEYS / sizeof BRICK_KEYS[0]];
+static struct { int code; uint32_t key; } level_buttons[sizeof BRICKPRO_KEYS / sizeof BRICKPRO_KEYS[0]];
 static size_t level_n;
 #define LEVEL_BUTTONS level_n
 
@@ -2826,11 +2862,11 @@ static void keymap_ready(void)
 	size_t i;
 
 	if (keymap_n) return;
-	keymap_n = padmap_build(BRICK_KEYS, sizeof BRICK_KEYS / sizeof BRICK_KEYS[0], keymap);
-	for (i = 0; i < sizeof BRICK_KEYS / sizeof BRICK_KEYS[0]; i++)
-		if (padmap_level(BRICK_KEYS[i].b))
-			level_buttons[level_n++] = (__typeof__(level_buttons[0])){ BRICK_KEYS[i].code,
-			                                                          padmap_level(BRICK_KEYS[i].b) };
+	keymap_n = padmap_build(BRICKPRO_KEYS, sizeof BRICKPRO_KEYS / sizeof BRICKPRO_KEYS[0], keymap);
+	for (i = 0; i < sizeof BRICKPRO_KEYS / sizeof BRICKPRO_KEYS[0]; i++)
+		if (padmap_level(BRICKPRO_KEYS[i].b))
+			level_buttons[level_n++] = (__typeof__(level_buttons[0])){ BRICKPRO_KEYS[i].code,
+			                                                          padmap_level(BRICKPRO_KEYS[i].b) };
 }
 static uint32_t g_level_down;      /* held, by the events */
 static uint32_t g_level_pressed;   /* went down since the host last asked */
@@ -2967,7 +3003,7 @@ void diatom_port_input_poll(void)
 			}
 			g_vol_key[key].down    = true;
 			g_vol_key[key].pressed = true;
-			g_vol_key[key].bright  = (g_buttons & DIATOM_BIT(DIATOM_BTN_MENU)) != 0;
+			g_vol_key[key].bright  = menu_down();
 		}
 	}
 }
@@ -2983,13 +3019,26 @@ bool diatom_port_input_axes(int16_t axes[4])
 }
 
 /* The left stick as the d-pad's: as the core has it, since the Smart Pro's
- * reader already took its dead middle out (ZyperOS's SMARTPRO_INPUT, dead 0) */
+ * reader and the Brick Pro's brick-pad already took its dead middle out
+ * (ZyperOS's SMARTPRO_INPUT and BRICKPRO_INPUT, dead 0) */
 bool diatom_port_input_lstick(int16_t *x, int16_t *y)
 {
 	if (g_axis_max <= 0) return false;
 	*x = g_axes[0];
 	*y = g_axes[1];
 	return true;
+}
+
+/* A push of either stick as the reader gave it, its dead middle already out
+ * (see above): any axis that is not 0 */
+bool diatom_port_input_sticks_pushed(void)
+{
+	int i;
+
+	if (g_axis_max <= 0) return false;
+	for (i = 0; i < 4; i++)
+		if (g_axes[i]) return true;
+	return false;
 }
 
 /* ---- the rumble motor ----------------------------------------------------
@@ -3339,29 +3388,74 @@ bool diatom_port_level_plugged(void)
 
 int diatom_port_level_boost_cells(void) { return 0; }   /* every handheld's own */
 
+/* A hold coming up on the bar: `kind` 2, 3 or 4, `ms` long, `at` of it gone
+ * already */
+static void hold_start(int kind, unsigned ms, unsigned at, int theme, const ds_theme *colors)
+{
+	const uint64_t now = diatom_port_now_us();
+	float a, rise;
+
+	if (theme != g_osd_theme || memcmp(&colors->ground, &g_osd_colors.ground,
+	                                   sizeof colors->ground * 18)) {
+		g_osd_colors = *colors;
+		g_osd_colors_gen++;
+	}
+	if (!g_osd_on || !osdbar_envelope((uint32_t)((now - g_osd_shown) / 1000),
+	                                  (uint32_t)((now - g_osd_changed) / 1000), &a, &rise))
+		g_osd_shown = now;
+	g_osd_theme = theme;
+	g_hold_kind = kind;
+	g_hold_full = 0;
+	g_osd_done = 0;
+	g_hold_ms = ms ? ms : 2000;
+	g_hold_t0 = now - (uint64_t)(at < g_hold_ms ? at : g_hold_ms) * 1000;
+	g_hold_on = true;
+	hold_tick(now);
+}
+
+void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark)
+{
+	ds_theme colors;
+	uint64_t now = diatom_port_now_us();
+
+	if (on) {
+		const int theme = themefile_read_bar(THEME_FILE, &colors);
+
+		snprintf(g_hold_mark, sizeof g_hold_mark, "%s", mark ? mark : "");
+		hold_start(3, ms, at, theme, &colors);
+		return;
+	}
+	if (g_hold_kind == 3) g_hold_on = false;
+	/* Out at once, as POWER's hold let go early */
+	if (g_osd_on && g_osd_kind == 3 && now - g_osd_changed < (uint64_t)OSDBAR_HOLD_MS * 1000)
+		g_osd_changed = now - (uint64_t)OSDBAR_HOLD_MS * 1000;
+}
+
+void diatom_port_home_hold(bool on, unsigned ms, unsigned at)
+{
+	ds_theme colors;
+	uint64_t now = diatom_port_now_us();
+
+	if (on) {
+		hold_start(4, ms, at, themefile_read_bar(THEME_FILE, &colors), &colors);
+		return;
+	}
+	if (g_hold_kind == 4) g_hold_on = false;
+	/* Out at once, as MENU's let go early */
+	if (g_osd_on && g_osd_kind == 4 && now - g_osd_changed < (uint64_t)OSDBAR_HOLD_MS * 1000)
+		g_osd_changed = now - (uint64_t)OSDBAR_HOLD_MS * 1000;
+}
+
 void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done)
 {
 	ds_theme colors;
 	int theme = themefile_read_bar(THEME_FILE, &colors);
 	uint64_t now = diatom_port_now_us();
-	float a, rise;
 
 	if (on) {
-		if (theme != g_osd_theme || memcmp(&colors.ground, &g_osd_colors.ground,
-		                                   sizeof colors.ground * 18)) {
-			g_osd_colors = colors;
-			g_osd_colors_gen++;
-		}
-		if (!g_osd_on || !osdbar_envelope((uint32_t)((now - g_osd_shown) / 1000),
-		                                  (uint32_t)((now - g_osd_changed) / 1000), &a, &rise))
-			g_osd_shown = now;
-		g_osd_theme = theme;
-		g_hold_ms = ms ? ms : 2000;
-		g_hold_t0 = now - (uint64_t)(at < g_hold_ms ? at : g_hold_ms) * 1000;
-		g_hold_on = true;
-		hold_tick(now);
+		hold_start(2, ms, at, theme, &colors);
 	} else {
-		g_hold_on = false;
+		if (g_hold_kind == 2) g_hold_on = false;
 		if (g_osd_on && g_osd_kind == 2) {
 			if (done) {
 				g_osd_level = g_osd_max;

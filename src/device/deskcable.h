@@ -15,6 +15,18 @@
  *   address              1 once it answers at its address
  *   answers              1: the computer answers an ARP request
  *
+ * And for a worn profile whose port is a host by default (the R36S's,
+ * src/usbport.h), usbport's folders, so its hold and its peer run as on the
+ * handheld with a stand-in usbrole beside it (tools/usbmode-check.py):
+ *
+ *   usbrole/device       the launcher's hold, usbrole's request
+ *   usb_role/<sw>/role   the role switch: host, or device once usbrole took the hold
+ *   bus/                 the USB bus's devices: none, the port free for a cable
+ *
+ * There the `peer` file is not read: the port's peer is the controller's
+ * state in udc/ while the port is held, and nothing is known while it is
+ * not, as on the R36S.
+ *
  * ZYPEROS_DESK_CABLE_DELAY_MS makes each controller write that slow (hwput's
  * child waits it out first). The writes are hwput's and the link gadget.h's,
  * the device's own code: only the files are not. Host only (mk/native.mk). */
@@ -25,6 +37,8 @@
 #include "../linksteps.h"
 #include "../usbpeer.h"
 
+/* Whether ZYPEROS_DESK_CABLE names a folder; its first call also points
+ * usbport's folders into it (usbport_set_dirs) */
 bool     deskcable_on(void);
 bool     deskcable_link(char *addr, size_t n);
 usb_peer deskcable_peer(void);

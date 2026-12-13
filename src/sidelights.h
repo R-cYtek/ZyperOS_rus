@@ -32,8 +32,9 @@
  * Every part but Battery Level on for a new card and for one that said Auto;
  * Battery Level is on only once the line names it. L2+R2 flashes the
  * level in all four in every setting: it is a press made on purpose (
- * 2026-11-05). The lights are on or off, nothing between (GPIO pins, no PWM),
- * so there is no brightness to offer.
+ * 2026-11-05). The Pixel 2's lights are on or off, nothing between (GPIO
+ * pins, no PWM), so there is no brightness to offer there; RGB lights have a
+ * color, an effect and a brightness of their own (below).
  *
  * The setting is a line in a file the gauge reads (plat_side_lights), not a
  * row in the database: the gauge starts long before the launcher and reads it
@@ -66,7 +67,9 @@ typedef unsigned side_lights;
 #define LIGHTS_DEFAULT (LIGHTS_ALL & ~(1u << LP_BATTERY))
 
 /* The setting's line, and back. NULL, empty or unknown first words read as
- * auto, which is LIGHTS_DEFAULT. */
+ * auto, which is LIGHTS_DEFAULT. A line is at most SIDE_LIGHTS_LINE_MAX - 1
+ * bytes, the rest words (below) with every one of them said included. */
+#define SIDE_LIGHTS_LINE_MAX 192
 side_lights side_lights_parse(const char *text);
 void side_lights_line(side_lights on, char *out, size_t cap);
 
@@ -80,6 +83,69 @@ const char *side_lights_value(side_lights on, side_lights parts, char *buf, size
 static inline bool side_lights_has(side_lights on, side_light_part p) { return (on >> p) & 1u; }
 static inline side_lights side_lights_flip(side_lights on, side_light_part p) { return on ^ (1u << p); }
 
+/* ---- RGB lights at rest ------------------------------------------------------
+ *
+ * Where the lights are RGB LEDs the gauge writes as one frame (the profile's
+ * rgb_lights: the TrimUI Brick's, Brick Pro's and Smart Pro's 23), LED
+ * Lights' page has four more things under its parts (DESIGN.md 11.27): the
+ * colour the lights show at rest, when they have nothing else to say;
+ * its Effect, Off (as it ships: dark at rest, as before), Steady or
+ * Breathe; Brightness, Low, Medium (as it ships: the level the lights
+ * always had) or High, for every light, the parts' too; and each zone on or
+ * off where the profile names zones (the Smart Pro's centre light and its
+ * two stick rings), for the colour at rest alone. A part shows over the
+ * colour in its own colours, as it always did.
+ *
+ * Kept in the same side_lights, above the parts' bits, so every device's
+ * plat_side_lights and plat_side_lights_set carry them with no change, and
+ * written on the same line as words an older gauge leaves alone: "rest=",
+ * "color=" (Theme Accent or an accent's id, the row's), "rgb=" (the colour
+ * itself, as the gauge cannot know the theme), "glow=" and "unlit=" (the
+ * zones turned off, by the words the board's gauge file and the profile
+ * share). A setting at its defaults writes none of them, so its line is
+ * the line it always was. */
+typedef enum { SL_REST_OFF, SL_REST_STEADY, SL_REST_BREATHE, SL_REST_EFFECTS } side_rest_effect;
+typedef enum { SL_GLOW_LOW, SL_GLOW_MEDIUM, SL_GLOW_HIGH, SL_GLOW_LEVELS } side_glow;
+/* Color's choices: the theme's accent, then each accent of DS_ACCENT */
+#define SIDE_COLOR_ACCENT 0
+#define SIDE_ZONES_MAX 4
+
+typedef struct {
+	side_rest_effect effect;
+	int color;         /* SIDE_COLOR_ACCENT, or 1 + an accent's place in DS_ACCENT */
+	side_glow glow;
+	unsigned unlit;    /* the zones turned off, a bit each in the profile's order */
+} side_rest;
+
+#define SIDE_REST_DEFAULT ((side_rest){ SL_REST_OFF, SIDE_COLOR_ACCENT, SL_GLOW_MEDIUM, 0 })
+
+/* The rest settings in a side_lights, and a side_lights with them */
+side_rest side_rest_of(side_lights on);
+side_lights side_rest_put(side_lights on, side_rest r);
+/* The parts' bits alone */
+static inline side_lights side_lights_parts(side_lights on) { return on & LIGHTS_ALL; }
+
+/* What the line needs that the setting does not hold: the theme's accent
+ * now, 0xRRGGBB, for Theme Accent; and the device's zones' words, in its
+ * profile's order, NULL-ended (NULL: none). The launcher says both before
+ * it reads or writes the setting (lights_rest_env). */
+void side_lights_env(unsigned accent_rgb, const char *const *zone_words);
+
+/* The colour a Color choice shows, 0xRRGGBB: the accent's, or the theme's
+ * for SIDE_COLOR_ACCENT */
+unsigned side_rest_rgb(int color);
+/* A Color choice's words: "accent", or the accent's id */
+const char *side_rest_color_id(int color);
+/* The choices' names in the language that is on: Theme Accent or the
+ * accent's (Theme's own names), Off, Steady or Breathe, and what each
+ * Effect does for its list's note; Low, Medium or High, and Brightness's
+ * one note */
+const char *side_rest_color_name(int color);
+const char *side_rest_effect_name(side_rest_effect e);
+const char *side_rest_effect_note(side_rest_effect e);
+const char *side_glow_name(side_glow g);
+const char *side_glow_note(void);
+
 /* ---- what the launcher tells the gauge --------------------------------------
  *
  * Beside the setting, the launcher sends plastron's gauge one line for each
@@ -90,6 +156,12 @@ static inline side_lights side_lights_flip(side_lights on, side_light_part p) { 
 
 #define SIDE_LIGHTS_DONE     "done"     /* a File Transfer batch or a Scraper run finished */
 #define SIDE_LIGHTS_CHEER    "cheer"    /* an achievement unlocked */
+/* The FN switch on Lights Off (src/fnswitch.h): every light dark while the
+ * switch holds it, but MENU's previews and L2+R2, which are asked for; a
+ * state the gauge keeps until told otherwise, so it is said at the start
+ * and at each flip. An older gauge leaves both lines alone. */
+#define SIDE_LIGHTS_DARK_ON  "dark on"
+#define SIDE_LIGHTS_DARK_OFF "dark off"
 
 /* "level volume 12 20" or "level brightness 3 11": the level as it changes,
  * val of max. snprintf's answer. */
@@ -154,7 +226,7 @@ bool side_lights_move_end(side_lights_move *m, char *line, size_t cap);
  * every SIDE_LIGHTS_PREVIEW_MS, as the gauge keeps a preview 2.5 s past its
  * last line; another row at once; "preview off" as the page closes. */
 #define SIDE_LIGHTS_PREVIEW_MS 1000u
-typedef struct { bool on; int part; unsigned at; } side_lights_preview;
+typedef struct { bool on; int part; unsigned at; char said[40]; } side_lights_preview;
 
 /* One pass of the page, with the part under the cursor (not a part: none).
  * True with the line in `line` when the gauge is to hear one. */
@@ -164,5 +236,12 @@ bool side_lights_preview_step(side_lights_preview *p, side_light_part part, unsi
 /* The page closing: "preview off" if a preview was said, and the state as
  * new. True with the line when there is one to say. */
 bool side_lights_preview_end(side_lights_preview *p, char *line, size_t cap);
+
+/* MENU > LED Lights: the rows under the cursor that are the look at rest
+ * (Color, Effect, Brightness, a zone) preview it as `r` would make it
+ * ("preview rest RRGGBB EFFECT GLOW"), said again every
+ * SIDE_LIGHTS_PREVIEW_MS and at once when it changes; the gauge keeps it
+ * as it keeps a part's. True with the line when the gauge is to hear one. */
+bool side_lights_preview_rest(side_lights_preview *p, side_rest r, unsigned now_ms, char *line, size_t cap);
 
 #endif

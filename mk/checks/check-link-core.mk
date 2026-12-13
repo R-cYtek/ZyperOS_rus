@@ -3,7 +3,8 @@ CHECKS += check-link-core
 #| decision of 2026-11-27), in desk mode on a card of its own (tools/link-core-check.py): the row on
 #| mgba, A asking Restart on Gambatte with Cancel first and B the same, Restart starting the game
 #| again on gambatte with its page open at once, core.GB.<file> gambatte and the shelf's core
-#| untouched, another Game Boy game still on mgba, the first on its own gambatte, its details
+#| untouched, B while it joins stopping the join with the page still open on its tiles and B on the
+#| tiles closing it, another Game Boy game still on mgba, the first on its own gambatte, its details
 #| page's Core row stepping back to the shelf's (the key gone) and the game on mgba again. Skips
 #| without Gambatte built for this computer (tools/gblink-core.sh)
 

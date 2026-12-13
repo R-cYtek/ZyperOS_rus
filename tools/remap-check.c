@@ -19,6 +19,7 @@
 #include "../src/device/brick_input.h"
 #include "../src/device/pixel2_input.h"
 #include "../src/device/r36s_input.h"
+#include "../src/device/g350_input.h"
 #include "../src/device/smartpro_input.h"
 #include "../src/padglyph.h"
 #include "../src/remap.h"
@@ -324,7 +325,7 @@ static bool gives(const char *tag, const rm_table *t, int button, const char *wa
 	};
 	char s[64];
 
-	ctl_remap_say(tag, NULL, t->b[button], s, sizeof s);
+	ctl_remap_say(tag, NULL, NULL, t->b[button], s, sizeof s);
 	if (strcmp(s, want)) printf("    %s: %s gives \"%s\", wanted \"%s\"\n", tag, NAME[button], s, want);
 	return !strcmp(s, want);
 }
@@ -416,7 +417,7 @@ static bool says(const char *tag, rm_choice c, const char *want)
 {
 	char s[64];
 
-	ctl_remap_say(tag, NULL, c, s, sizeof s);
+	ctl_remap_say(tag, NULL, NULL, c, s, sizeof s);
 	if (strcmp(s, want)) printf("    %s said \"%s\", wanted \"%s\"\n", tag, s, want);
 	return !strcmp(s, want);
 }
@@ -428,17 +429,17 @@ static void choices_dc(void)
 		"Turbo A", "Turbo B", "Turbo X", "Turbo Y", "Nothing"
 	};
 	rm_choice c[24];
-	int n = ctl_remap_choices("DC", NULL, DC_MAP, c, 24), i;
+	int n = ctl_remap_choices("DC", NULL, NULL, DC_MAP, c, 24), i;
 	bool ok = n == 12;
 
 	for (i = 0; ok && i < n; i++) {
 		char s[64];
 
-		ctl_remap_say("DC", NULL, c[i], s, sizeof s);
+		ctl_remap_say("DC", NULL, NULL, c[i], s, sizeof s);
 		if (strcmp(s, want[i])) { printf("    %d: \"%s\" not \"%s\"\n", i, s, want[i]); ok = false; }
 	}
 	/* a short list is cut, not overrun */
-	ok = ok && ctl_remap_choices("DC", NULL, DC_MAP, c, 5) == 5;
+	ok = ok && ctl_remap_choices("DC", NULL, NULL, DC_MAP, c, 5) == 5;
 	ok = ok && c[11].to == RM_NONE;
 	report(ok, "choices_dc");
 }
@@ -446,16 +447,16 @@ static void choices_dc(void)
 static void choices_others(void)
 {
 	rm_choice c[24];
-	int n = ctl_remap_choices("PS1", NULL, "", c, 24);
+	int n = ctl_remap_choices("PS1", NULL, NULL, "", c, 24);
 	/* the PlayStation: four faces, six others, four turbos, nothing */
 	bool ok = n == 4 + 6 + 4 + 1;
 
 	/* circle, cross, triangle, square first */
 	ok = ok && c[0].to == RT_A && c[1].to == RT_B && c[2].to == RT_X && c[3].to == RT_Y;
 	ok = ok && says("PS1", c[1], PAD_CROSS) && says("PS1", (rm_choice){ RT_B, 3 }, "Turbo " PAD_CROSS);
-	ok = ok && ctl_remap_choices("NOPE", NULL, "", c, 24) == 0;
+	ok = ok && ctl_remap_choices("NOPE", NULL, NULL, "", c, 24) == 0;
 	/* the N64: its cap A gives the core's B, which the N64 calls A */
-	n = ctl_remap_choices("N64", NULL, N64_MAP, c, 24);
+	n = ctl_remap_choices("N64", NULL, NULL, N64_MAP, c, 24);
 	ok = ok && n > 0 && says("N64", c[0], "A") && says("N64", c[1], "B");
 	report(ok, "choices_others");
 }
@@ -818,12 +819,13 @@ static int store_checks(void)
                  "start:b9,leftshoulder:b4,rightshoulder:b5,dpup:b10,dpdown:b11,dpleft:b12," \
                  "dpright:b13,lefttrigger:b6,righttrigger:b7,crc:d243,platform:Linux,"
 static const dev_sdl_pad PX2_PAD = PIXEL2_SDL_PAD, BRICK_PAD = BRICK_SDL_PAD, SP_PAD = SMARTPRO_SDL_PAD,
-                         R36S_PAD = R36S_SDL_PAD;
+                         R36S_PAD = R36S_SDL_PAD, G350_PAD = G350_SDL_PAD;
 #define BRICK_HEAD "19001eec427269636b2047616d657000,Brick Gamepad,a:b1,b:b0,x:b2,y:b3,"
 #define SP_HEAD    "06002fd7536d6172742050726f204700,Smart Pro Gamepad,a:b1,b:b0,x:b2,y:b3,"
 /* The R36S's A cap sends BTN_EAST, b1, and its B cap BTN_SOUTH, b0: O on the
  * B cap at the bottom and X on the A cap at the right, as on the Pixel 2 */
 #define R36S_HEAD "19003982010000008811000088010000,r36s_Gamepad,a:b0,b:b1,x:b2,y:b3,"
+#define G350_HEAD "19009b4d4b4800000111000000010000,retrogame_joypad,a:b0,b:b1,x:b2,y:b3,"
 
 static void pico8_pad_line(void)
 {
@@ -885,6 +887,11 @@ static void pico8_pad_line(void)
 	t = parsed("a:b,b:a");
 	p8_pad_line(&t, &R36S_PAD, line, sizeof line);
 	report(strstr(line, ",a:b1,b:b0,x:b2,") != NULL, "pico8 pad: on the R36S, A and B swapped: O on the A cap (b1)");
+	rm_identity(&t);
+	report(p8_pad_line(&t, &G350_PAD, line, sizeof line) &&
+	       !strncmp(line, G350_HEAD, sizeof G350_HEAD - 1) &&
+	       strstr(line, ",dpup:b13,dpdown:b14,dpleft:b15,dpright:b16,") && strstr(line, ",crc:4d9b,platform:Linux,"),
+	       "pico8 pad: the G350's line, O on its B cap (b0) and X on its A cap (b1), its d-pad from b13");
 	rm_identity(&t);
 	/* portkeys's pad (tools/pkvpad.h): its GUID and name, the Pixel 2's
 	 * joypad's body, no checksum */

@@ -16,6 +16,16 @@
 # GLideN64 hands over a frame only when there is a new picture, not at every
 # vertical interrupt (the patch says why).
 #
+# And the libco every cothread core here is built with (mk/libco-aarch64.sh,
+# mk/patches/libco-aarch64-fpregs.patch): the core runs the whole emulation,
+# the dynarec, the HLE RSP and GLideN64, on a libco cothread, and switches to
+# it at every retro_run and back at every vertical interrupt. Its own copy of
+# libretro-common's libco/aarch64.c saved x8-x15 and none of d8-d15, and no
+# FPCR, at each switch, so they went across between the frontend and the
+# cothread: the frontend got the cothread's d8 back from the first retro_run,
+# and a game's round-toward-zero now and then (Super Mario 64, Mario Kart
+# 64). mk/core-stamp.sh stamps the core with the patch too.
+#
 # In the image mk/build-flycast2021.sh builds the Dreamcast core in
 # (mk/flycast2021.Dockerfile): Debian bullseye's GCC 10, libGLESv2 to link
 # against and zlib, which is all this core needs too.
@@ -30,7 +40,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:-/tmp/zyperos-mupen64plus-next}
 PIN=f275caf4b2bfa1e6d1c51636746ea793f3d80320   # libretro/mupen64plus-libretro-nx, ROCKNIX's mupen64plus-nx-lr pin
 TAR_SHA=1810b7bbdc4abfdeee8a9f7f99c4a91dab601a228935802317c25a43d7cf9dbb
-SHA=4d54a1878e98a4d2ea6ca3795762d3994a772440e2ea44558f1594913d156b45
+SHA=73e23aaf2309841674eeebc9bc7d8980722f5af8f1a91fb5d18e2adcfb793f89
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
 command -v curl   >/dev/null || { echo "need curl" >&2; exit 1; }
@@ -45,6 +55,7 @@ rm -rf "$SRC/mupen64plus-libretro-nx-$PIN"
 tar -xzf "$TAR" -C "$SRC"
 (cd "$SRC/mupen64plus-libretro-nx-$PIN" &&
  patch -s -p1 < "$ROOT/mk/patches/mupen64plus-next-new-frame-swap.patch")
+sh "$ROOT/mk/libco-aarch64.sh" install "$SRC/mupen64plus-libretro-nx-$PIN/libretro-common/libco/aarch64.c"
 
 docker run --rm --platform linux/arm64 -v "$SRC/mupen64plus-libretro-nx-$PIN:/src" -w /src \
 	zyperos-flycast2021 bash -c '

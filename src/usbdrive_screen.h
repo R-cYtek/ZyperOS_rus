@@ -67,9 +67,9 @@ typedef struct {
 
 /* What main.c uses of it; each is described where it is defined */
 extern bool shot_usb_drive;
-extern bool shot_drive_key;
 extern const ud_rows UD_PAGE;
 extern int shot_usbdrive_vals;
+extern bool shot_drive_two;
 extern const int UP_MARK[UP_TILES];
 extern unsigned g_power_ask;
 extern replug_state g_replug;
@@ -82,13 +82,21 @@ SDL_Rect ud_page_tile(bool in);
 void ud_page_foot(SDL_Renderer *r, const char *k1, const char *l1, const char *k2, const char *l2);
 ds_page_frame page_top(app *a, float smile);
 void usb_drive_draw(app *a, int which);
+/* Whether the second card goes to the computer too (a handheld with a
+ * second card slot, a card cardslot can lend): then the connected page
+ * drawn next names both drives (DESIGN.md 11.18) */
+bool usb_drive_second(void);
+/* At the launcher's start: the second card left held by a usbdrive that did
+ * not end given back to cardslot ("release"), on a handheld with a second
+ * card slot */
+void usb_drive_start(void);
 /* Flash Drive (DESIGN.md 11.18): its pictures saved, ZyperOS leaves and
  * launch.sh starts plastron's usbdrive; from Computer Connected's tile, and
- * on a port that is a host by default from File Transfer's Y */
+ * on a port that is a host by default from File Transfer's question */
 void usb_drive(app *a);
-/* Whether File Transfer's way in over the cable offers Y for Flash Drive
- * (usbport_drive_key), on this image */
-bool usb_drive_key(bool cable, bool met, bool configured);
+/* Whether File Transfer over the cable asks Web Portal or Flash Drive
+ * (usbport_xfer_ask), on this image */
+bool usb_xfer_ask(bool cable, bool met, bool configured);
 bool usb_drive_atlas(app *a, const char *raw, const char *txt, FILE *shot);
 void usb_ask(app *a);
 int usb_power_rows(menu_row rows[UP_TILES + 1]);

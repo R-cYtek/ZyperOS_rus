@@ -43,6 +43,12 @@ void wifi_down(void);
  * its pid for spawn_ended, or -1 when it could not be started. The stop
  * takes up to two seconds, its own script's wait for the supplicant to go. */
 long wifi_down_begin(void);
+/* The radio on or off without waiting for it, for the FN switch's Wi-Fi Off
+ * (src/fnswitch.h): the service's start or stop as a program of its own
+ * (spawn_detached), and only when the supplicant is not already as asked,
+ * so a radio that is on keeps its network. The status corner and the Wi-Fi
+ * screen see it come and go as they always do. */
+void wifi_turn(bool on);
 
 /* Trigger a scan and read the results, strongest first, one entry per SSID.
  * Returns the count, or -1 if the supplicant is not reachable. Hidden

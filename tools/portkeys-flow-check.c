@@ -21,6 +21,7 @@
 #include <sys/wait.h>
 #include "battempty.h"
 #include "device/pixel2_levels.h"
+#include "eqdsp.h"
 #include "idle.h"
 #include "osdbar.h"
 #include "pkhot.h"
@@ -89,21 +90,42 @@ static void put(int id, int64_t us, int type, int code, int value)
 	e->code = (uint16_t)code;
 	e->value = value;
 }
+/* One event that reaches its device only from the pass after poll `call`
+ * (put_at), as a key let go a while after the press is read at a later pass */
+static struct { int call, id, code, value; int64_t us; bool on; } later[4];
+static void put_at(int call, int id, int64_t us, int code, int value)
+{
+	for (int i = 0; i < 4; i++)
+		if (!later[i].on) {
+			later[i] = (typeof(later[i])){ call, id, code, value, us, true };
+			return;
+		}
+	assert(0);
+}
 static long now_ms(void) { return (long)mono_ms; }
 static int bar_tick(void) { return -1; }
 /* Night Mode's hour (night_tick): no clock here, so never due */
 static void night_tick(void) {}
 static int night_wait(void) { return -1; }
 /* The bar's POWER kind while a hold fills it (pw_bar): how often, the last
- * level, and how often it was let go to fade at once */
-static int bar_shows, bar_level, bar_fades;
+ * level, and how often it was let go to fade at once; and its MENU kind
+ * over SELECT's hold as the MENU Button (sel_bar) the same */
+static int bar_shows, bar_level, bar_fades, sel_shows, sel_level, sel_fades, sel_dones;
 static void bar_show(int kind, int level, int max)
 {
 	(void)max;
 	if (kind == OSDBAR_POWER) { bar_shows++; bar_level = level; }
+	if (kind == OSDBAR_MENU) { sel_shows++; sel_level = level; }
 }
 static void bar_fade(void) { bar_fades++; }
+static void bar_fade_kind(int kind) { if (kind == OSDBAR_MENU) sel_fades++; else bar_fade(); }
+/* ...and its hold done, the check and the motor's tap (bar_hold_done) */
+static void bar_hold_done(void) { sel_dones++; }
 static void release(bool unused) { (void)unused; }
+/* The overlay's layer closed as portkeys ends (overlay_end, outside the
+ * extracted code): how often, at each way out of the loop */
+static int overlay_ends;
+static void overlay_end(void) { overlay_ends++; }
 /* A plug in or out (plug_changed, outside the extracted code: the output's
  * window and the volume boost), and the boost's clock after each pass's
  * steps (boost_clock): how often each was asked for */
@@ -120,8 +142,11 @@ static void press(const pk_step *s)
 	pk_apply(NULL, &levels, s, line, sizeof line);
 }
 /* The battery's readings, one per call, the last one repeated: the level,
- * and the voltage (3800 mV, a battery far from empty, unless a test says) */
-static int batt_seq[4], batt_mv_seq[4], batt_len, batt_i;
+ * and the voltage (3800 mV, a battery far from empty, unless a test says),
+ * on the charger throughout (batt_charging) or at the readings whose bit
+ * batt_chg_bits has */
+static int batt_seq[8], batt_mv_seq[8], batt_len, batt_i;
+static unsigned batt_chg_bits;
 static bool batt_charging;
 static bool batt_now(int *pct, bool *charging, int *mv)
 {
@@ -131,9 +156,23 @@ static bool batt_now(int *pct, bool *charging, int *mv)
 	*pct = batt_seq[i];
 	*mv = batt_mv_seq[i] ? batt_mv_seq[i] : 3800;
 	batt_i++;
-	*charging = batt_charging;
+	*charging = batt_charging || ((batt_chg_bits >> i) & 1);
 	return true;
 }
+/* "Battery almost empty" (batt_save_show, batt_save_drop, outside the
+ * extracted code: the notice due up over the program, and one not up yet let
+ * go of on the charger): how often each, the level it was said at, the
+ * reading it was said at, and whether a USR1 had gone before it */
+static int save_shows, save_pct, save_at, save_drops;
+static bool save_after_kill;
+static void batt_save_show(int pct)
+{
+	save_shows++;
+	save_pct = pct;
+	save_at = batt_i;
+	save_after_kill = save_after_kill || kills > 0;
+}
+static void batt_save_drop(void) { save_drops++; }
 /* The in-game menu (menu_show, outside the extracted code): how often it was
  * asked for, what it answers, and the power key's file read after it */
 static int menu_shows, menu_answer;
@@ -232,6 +271,11 @@ static ssize_t mock_read(int fd, void *out, size_t count)
 		put(0, 1000001, EV_KEY, PK_BTN_MENU, 1);
 		inject_menu = 0;
 	}
+	for (int i = 0; i < 4; i++)
+		if (later[i].on && calls >= later[i].call && later[i].id == id) {
+			put(id, later[i].us, EV_KEY, later[i].code, later[i].value);
+			later[i].on = false;
+		}
 	int size = qlen[id] - qpos[id], max = (int)(count / sizeof(struct input_event));
 	if (!size) { errno = EAGAIN; return -1; }
 	if (size > max) size = max;
@@ -326,6 +370,10 @@ static int mock_unlink(const char *p) { (void)p; return 0; }
 static int kbd = -1;
 static void menu_fb_checks(void);
 static void menu_waiting_checks(void);
+
+/* portkeys.c's boost, for its shared file (pk_mp4_heard): no file but the
+ * one a case names */
+static pk_boost BO;
 
 #define read mock_read
 #define close mock_close
@@ -446,11 +494,16 @@ static void reset(void)
 	powfd = -1; kills = kill_sig = 0; kill_pid = 0; parent_pid = 4242;
 	batt_next = 0; batt_run = (batt_empty){ 0 }; batt_said = BATT_FINE;
 	batt_len = batt_i = 0; batt_charging = false; memset(batt_mv_seq, 0, sizeof batt_mv_seq);
+	batt_chg_bits = 0; batt_save_said = false;
+	save_shows = save_pct = save_at = save_drops = 0; save_after_kill = false;
 	menu_shows = 0; menu_answer = 1;
 	lowbat_calls = lowbat_pct = 0; lowbat_charging = false; vbl_fd = -1; vbl_reads = 0;
-	powerhold_set_mode(false); PW = (powerhold){ 0 }; pw_shown = false;
+	powerhold_set_mode(false); PW = (powerhold){ 0 }; pw_shown = pw_lock = false;
 	bar_shows = bar_level = bar_fades = 0;
+	sel_shows = sel_level = sel_fades = sel_dones = 0; sel_shown = false;
+	memset(later, 0, sizeof later);
 	plugs = boost_clocks = 0;
+	overlay_ends = 0;
 	for (int i = 0; i < 8; i++) { clocks[i] = 1000100; times[i] = 1000; waits[i] = -99; }
 	wall_us = clocks[0]; mono_ms = times[0];
 	fds[0] = (struct pollfd){10, POLLIN, 0}; fds[1] = (struct pollfd){11, POLLIN, 0};
@@ -652,6 +705,16 @@ int main(void)
 	reset(); fail_clock_read = 1;
 	put(0, 900000, EV_KEY, PK_KEY_VOLUMEUP, 1);
 	ck(run_loop() == 1 && steps == 0, "failed cutoff clock read stops before applying any keys");
+	ck(overlay_ends == 1, "and closes the overlay's layer as it stops");
+	/* TERM from launch.sh as the port ends: the loop ends at once, the
+	 * overlay's layer closed (off, so no frame of ours stays on the panel),
+	 * and no key read; and with no keys left to read, the same */
+	reset(); has_vol[0] = true; g_term = 1;
+	put(0, 900000, EV_KEY, PK_KEY_VOLUMEUP, 1);
+	ck(run_loop() == 0 && overlay_ends == 1 && steps == 0, "TERM ends the loop with the overlay's layer closed");
+	g_term = 0;
+	reset(); n = 0;
+	ck(run_loop() == 0 && overlay_ends == 1, "no keys left ends the loop with the overlay's layer closed");
 	/* POWER over a port, on its own file (fd 12, after the two devices):
 	 * the press goes to launch.sh, the parent, as USR1, once, and neither its
 	 * release nor a repeat is a second press or a volume step; with the
@@ -689,6 +752,85 @@ int main(void)
 	put(2, 1000000, EV_KEY, KEY_POWER, 1); put(2, 1000300, EV_KEY, KEY_POWER, 0);
 	run_loop();
 	ck(kills == 0, "Hold: a press let go early ends nothing");
+	/* SELECT held as the MENU Button (src/menubutton.h): the bar's MENU
+	 * kind up as SELECT goes down alone, the loop woken for its next
+	 * segment, full at the hold and kept full while SELECT is MENU; let go
+	 * as MENU, the in-game menu, and the pill gone at once. Let go early,
+	 * or a button pressed under it first (its chord): gone at once, no
+	 * menu. Another MENU Button: no pill at all. Each later key is read at
+	 * its own pass (put_at). */
+	for (int c = 0; c < 4; c++) {
+		reset(); has_vol[0] = has_menu[1] = true; limit = 4;
+		pkkeys_menu_as(&K, c == 3 ? IN_NONE : IN_SELECT);
+		times[0] = 1000; times[1] = 1000 + MB_HOLD_MS / 2; times[2] = 1000 + MB_HOLD_MS + 50;
+		times[3] = 1000 + MB_HOLD_MS + 400;
+		for (int k = 0; k < 4; k++) clocks[k] = times[k] * 1000 + 100;
+		put(0, 1000000, EV_KEY, PKHOT_BTN_SELECT, 1);
+		if (c == 1) put_at(2, 0, 1200000, PKHOT_BTN_SELECT, 0);
+		if (c == 2) put_at(2, 0, 1200000, PKHOT_BTN_SOUTH, 1);
+		if (c == 0 || c == 3) put_at(4, 0, (1000 + MB_HOLD_MS + 300) * 1000, PKHOT_BTN_SELECT, 0);
+		run_loop();
+		if (c == 0) {
+			ck(sel_shows >= 3 && sel_level == OSDBAR_HOLD_STEPS,
+			   "Hold SELECT over a port: its pill fills, and is full at the hold");
+			ck(waits[1] > 0 && waits[1] <= MB_HOLD_MS / OSDBAR_HOLD_STEPS,
+			   "Hold SELECT: the loop wakes for the pill's next segment");
+			ck(menu_shows == 1 && sel_fades == 1,
+			   "Hold SELECT: let go as MENU, the in-game menu, and the pill gone at once");
+			ck(sel_dones >= 1, "Hold SELECT: full, the hold is done: its check and the motor's tap");
+		} else if (c == 3) {
+			ck(sel_shows == 0 && menu_shows == 0 && sel_dones == 0, "another MENU Button: SELECT held shows no pill");
+		} else {
+			ck(sel_shows >= 1 && sel_level < OSDBAR_HOLD_STEPS && sel_fades == 1 && menu_shows == 0 && sel_dones == 0,
+			   c == 1 ? "Hold SELECT: let go early, the pill gone at once, no menu"
+			          : "Hold SELECT: A under it first (its chord), the pill gone at once, no menu");
+		}
+	}
+	/* While MP4 plays behind the port (your PICO-8's: the shared file's
+	 * cut, src/powerhold.h), on Press too: a click of POWER is the
+	 * launcher's lock and ends nothing; POWER held is the turn-off, the bar
+	 * filling; with no cut a press ends the port at once, as before */
+	{
+		char sp[] = "/tmp/portkeys-flow-eqXXXXXX";
+		int sfd = mkstemp(sp);
+		FILE *sf = sfd >= 0 ? fdopen(sfd, "w") : NULL;
+		eq_share sh;
+
+		for (int cut = 1; sf && cut >= 0; cut--) {
+			memset(&sh, 0, sizeof sh);
+			sh.magic = EQ_SHARE_MAGIC;
+			eq_share_cut_put(&sh, cut);
+			rewind(sf);
+			fwrite(&sh, sizeof sh, 1, sf);
+			fflush(sf);
+			pk_boost_free(&BO);
+			BO.share_path = sp;
+			reset(); has_vol[0] = has_menu[1] = true; powfd = 12; ready = 1 << 2; limit = 2;
+			times[0] = 1000; times[1] = 1000 + POWERHOLD_MS + 50;
+			put(2, 1000000, EV_KEY, KEY_POWER, 1);
+			if (cut) put(2, 1000040, EV_KEY, KEY_POWER, 0);
+			run_loop();
+			if (cut)
+				ck(kills == 0 && lock_shows == 1,
+				   "MP4 playing, Press: a click of POWER is the launcher's lock, and ends nothing");
+			else
+				ck(kills == 1 && kill_sig == SIGUSR1 && lock_shows == 0 && bar_shows == 0,
+				   "no MP4, Press: a press ends the port at once, no lock, no bar");
+			if (!cut) break;
+			reset(); has_vol[0] = has_menu[1] = true; powfd = 12; ready = 1 << 2; limit = 3;
+			times[0] = 1000; times[1] = 1000 + POWERHOLD_MS / 2; times[2] = 1000 + POWERHOLD_MS + 50;
+			put(2, 1000000, EV_KEY, KEY_POWER, 1);
+			run_loop();
+			ck(kills == 1 && kill_sig == SIGUSR1 && lock_shows == 0 && bar_shows >= 2 &&
+			   bar_level == OSDBAR_POWER_STEPS,
+			   "MP4 playing, Press: POWER held for its time, the bar filling, is one USR1 to launch.sh");
+		}
+		ck(sf != NULL, "the shared file for the cut made");
+		if (sf) fclose(sf);
+		remove(sp);
+		pk_boost_free(&BO);
+		BO.share_path = NULL;
+	}
 	/* The battery run flat over a port: two readings at BATT_EMPTY_PCT, 5 s
 	 * apart, off the charger, are one USR1, and a third is not a second; on
 	 * the charger, a point above, or one stray reading, nothing */
@@ -705,7 +847,60 @@ int main(void)
 		   c == 1 ? "on the charger, an empty reading powers nothing off" :
 		   c == 2 ? "a point above empty powers nothing off" :
 		            "one stray empty reading powers nothing off");
+		/* ...with "Battery almost empty" said once at its first reading,
+		 * before the end, off the charger, and never on it */
+		ck(c == 1 ? save_shows == 0 : save_shows == 1 && save_at == 1 && !save_after_kill,
+		   c == 1 ? "on the charger, an empty reading says no save-now notice" :
+		            "an empty battery's first reading says the save-now notice once, before any USR1");
 	}
+	/* "Battery almost empty" (DESIGN.md 11.78) over a port: the first reading
+	 * at the critical level off the charger says it, once, and nothing else
+	 * changes: no USR1, the disc's readings as before (lowbat_reading, over
+	 * your PICO-8: the same reading says both). 8% is low, not critical. */
+	reset(); has_vol[0] = has_menu[1] = true; limit = 3;
+	times[0] = 6000; times[1] = 11000; times[2] = 16000;
+	batt_len = 4; batt_seq[0] = 8; batt_seq[1] = STATUS_BATT_CRITICAL; batt_seq[2] = 4; batt_seq[3] = 3;
+	run_loop();
+	ck(save_shows == 1 && save_pct == STATUS_BATT_CRITICAL && save_at == 2 && save_drops == 0 && kills == 0,
+	   "over a port, the first reading at the critical level says the save-now notice once");
+	ck(waits[0] == 5000 && waits[1] == 0 && waits[2] == 5000,
+	   "the pass after the reading that says it comes at once, to put it up; the battery's 5 s after");
+	ck(lowbat_calls == 4, "and every reading still goes to your PICO-8's disc beside it");
+	/* Low, never critical: nothing */
+	reset(); has_vol[0] = has_menu[1] = true; limit = 3;
+	times[0] = 6000; times[1] = 11000; times[2] = 16000;
+	batt_len = 1; batt_seq[0] = STATUS_BATT_LOW;
+	run_loop();
+	ck(save_shows == 0, "a low battery that is not critical says no save-now notice");
+	/* On the charger at the critical level: nothing, at any reading */
+	reset(); has_vol[0] = has_menu[1] = true; limit = 3;
+	times[0] = 6000; times[1] = 11000; times[2] = 16000;
+	batt_len = 1; batt_seq[0] = 3; batt_charging = true;
+	run_loop();
+	ck(save_shows == 0 && save_drops == 0, "on the charger, a critical battery says no save-now notice");
+	/* Once a crossing: a reading back over the line and down again (a
+	 * gauge's wobble) says it no second time */
+	reset(); has_vol[0] = has_menu[1] = true; limit = 4;
+	times[0] = 6000; times[1] = 11000; times[2] = 16000; times[3] = 21000;
+	batt_len = 5; batt_seq[0] = 6; batt_seq[1] = 5; batt_seq[2] = 6; batt_seq[3] = 5; batt_seq[4] = 4;
+	run_loop();
+	ck(save_shows == 1 && save_at == 2 && batt_i == 5,
+	   "a battery that wobbles over the critical line and back says the save-now notice once");
+	/* ...and again only after the charger came and went: said, then on the
+	 * charger (one not up yet let go of), then off it, still critical */
+	reset(); has_vol[0] = has_menu[1] = true; limit = 4;
+	times[0] = 6000; times[1] = 11000; times[2] = 16000; times[3] = 21000;
+	batt_len = 5; for (int i = 0; i < 5; i++) batt_seq[i] = 4;
+	batt_chg_bits = 1u << 1 | 1u << 2;
+	run_loop();
+	ck(save_shows == 2 && save_at == 4 && save_drops == 1 && kills == 0,
+	   "the charger in and out again says the save-now notice once more, and lets go of one on its way");
+	/* A reading that failed changes nothing: no notice from no reading */
+	reset(); has_vol[0] = has_menu[1] = true; limit = 3;
+	times[0] = 6000; times[1] = 11000; times[2] = 16000;
+	batt_len = 0;
+	run_loop();
+	ck(save_shows == 0 && save_drops == 0, "no battery reading, no save-now notice");
 	/* And by the voltage, whatever the level says (src/battempty.h): three
 	 * readings in a row under the Pixel 2's empty voltage at 50%, off the
 	 * charger, are one USR1; two and then one at the voltage itself, or on

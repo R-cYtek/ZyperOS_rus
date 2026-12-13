@@ -5,8 +5,8 @@
  * board has its own facts gets them from there (usbdrive.mk names its
  * board/<id>/usbdrive.h as USBDRIVE_FACTS: the R36S's). Else the GKD Pixel
  * 2's unless the build says USBDRIVE_BRICK (usbdrive.mk, from the image's
- * device), the TrimUI Brick's, and with USBDRIVE_SMARTPRO the Smart Pro's,
- * which is the Brick's board.
+ * system), the TrimUI Brick's, which the Smart Pro's board shares. What the
+ * drive tells a computer it is, the same on every handheld, is inquiry.h's.
  *
  * The pages ZyperOS leaves in FRAMES are 640x480 on all (its
  * usbdrive_screen.c lays the atlas out in those units): the Pixel 2's as its
@@ -25,18 +25,16 @@
 #define DEV_PART_STAT  "/sys/class/block/mmcblk0p5/stat"
 #define DEV_GADGET     "/sys/kernel/config/usb_gadget/brick"
 #define DEV_VBUS_IN    "/sys/class/power_supply/axp2202-usb/online"
-#ifdef USBDRIVE_SMARTPRO
-#define DEV_INQUIRY    "ZyperOS Smart Pro card"
-#else
-#define DEV_INQUIRY    "ZyperOS TrimUI Brick card"
-#endif
 #define DEV_TURNED     false
+/* One program alone writes the board's USB controller (plastron's usbrole,
+ * LINK_GADGET in its defaults): the gadget's binds are asked of it here
+ * (gbind.h), never written */
+#define DEV_LINK_OWNER "/run/usbrole"
 #else
 #define DEV_PART       "/dev/mmcblk0p3"
 #define DEV_PART_STAT  "/sys/class/block/mmcblk0p3/stat"
 #define DEV_GADGET     "/sys/kernel/config/usb_gadget/px2"
 #define DEV_VBUS_IN    "/sys/class/power_supply/rk817-charger/online"
-#define DEV_INQUIRY    "ZyperOS GKD Pixel 2 card"
 #define DEV_TURNED     true
 #endif
 
@@ -50,6 +48,12 @@
  * needs to hold. */
 #ifndef DEV_PORT_HOLD
 #define DEV_PORT_HOLD  NULL
+#endif
+
+/* The USB link's owner's folder (gbind.h), or NULL where this writes the
+ * gadget's UDC file itself */
+#ifndef DEV_LINK_OWNER
+#define DEV_LINK_OWNER NULL
 #endif
 
 /* The joypad's A and B caps and FUNCTION (the launcher's MENU) as its

@@ -31,17 +31,26 @@ MESA3D_PX2_DEPENDENCIES = \
 	zlib
 
 # Panfrost only (kmsro, which pairs it with the Rockchip display, comes with
-# it), and llvmpipe beside it in QEMU's image (Config.in). GLES without
-# desktop GL. No X11 or Wayland: everything draws straight to the display. The shader cache stays, so GL starts faster after the
-# first time a program runs; xmlconfig (driconf files read at every start)
-# doesn't.
+# it), and llvmpipe beside it in QEMU's image (Config.in). OpenGL ES 1.1,
+# OpenGL ES 2.0 to 3.1 and desktop GL, all through EGL (no GLX). No X11 or
+# Wayland: everything draws straight to the display. The shader cache stays,
+# so GL starts faster after the first time a program runs; xmlconfig
+# (driconf files read at every start) doesn't.
+#
+# OpenGL ES 1.1 (libGLESv1_CM.so.1) for PortMaster's ports built for it:
+# Return to Castle Wolfenstein (handheld-iortcw, USE_OPENGLES=1) asks SDL
+# for an ES 1.1 context, and with no ES 1 in Mesa every try failed, at
+# every mode ("Couldn't get a visual", an R36S on 1.1.1). The other systems
+# for these handhelds have it: ROCKNIX builds its Mesa with gles1 (its
+# mesa package.mk, OPENGLES_SUPPORT), the stock systems' Mali driver has
+# it, and so does the Brick's PowerVR one (package/pvr-ge8300).
 MESA3D_PX2_CONF_OPTS = \
 	-Dplatforms= \
 	-Dgallium-drivers=panfrost$(if $(BR2_PACKAGE_MESA3D_PX2_LLVMPIPE),$(comma)llvmpipe) \
 	-Dvulkan-drivers= \
 	-Degl=enabled \
 	-Dgbm=enabled \
-	-Dgles1=disabled \
+	-Dgles1=enabled \
 	-Dgles2=enabled \
 	-Dopengl=true \
 	-Dglx=disabled \

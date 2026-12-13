@@ -412,7 +412,7 @@ static void fixed_and_facts(void)
 		text[got] = '\0';
 		CHECK(ur_fixed_role(text) && !strcmp(ur_fixed_role(text), "host"), "the R36S's port is a host for good");
 		CHECK(got < sizeof text - 1, "the R36S's file fits usbrole's room for it");
-		CHECK(ur_default(text, "FACTS_REGULATORS", out, sizeof out) && !strcmp(out, "vcc_host usb_midu otg_switch"),
+		CHECK(ur_default(text, "FACTS_REGULATORS", out, sizeof out) && !strcmp(out, "vcc_host usb_midu otg_switch vcc_wifi LDO_REG9"),
 		      "the R36S's facts name its port's regulators: '%s'", out);
 		CHECK(ur_default(text, "FACTS_PX30_USB2PHY", out, sizeof out) && !strcmp(out, "0xff2c0000"),
 		      "the R36S's facts name its USB2 PHY's GRF: '%s'", out);
@@ -447,27 +447,53 @@ static void r36s_facts(void)
 
 	ur_dwc2_line(t3, a, sizeof a);
 	CHECK(!strcmp(a, "device mode; B session 1 (the driver's override, 1), A session 0, ID B; "
-	                 "forced device; pull-up on; device side suspended 1, speed full, lines D+ 1 D- 0; "
-	                 "host port power 0, connected 0, enabled 0, lines D+ 1 D- 0"),
+	                 "forced device; pull-up on; device side suspended 1, speed full; "
+	                 "host port power 0, connected 0, enabled 0"),
 	      "test.3's registers in words: '%s'", a);
+	ur_dwc2_lines(t3, b, sizeof b);
+	CHECK(!strcmp(b, "device side D+ 1 D- 0; host port D+ 1 D- 0"), "and their lines apart: '%s'", b);
 	ur_dwc2_line(t3b, b, sizeof b);
 	CHECK(!strcmp(a, b), "a mode mismatch and a frame number are no change: '%s' / '%s'", a, b);
 	ur_dwc2_line("GOTGCTL = 0x000c0000\nGINTSTS = 0x00000001\nGUSBCFG = 0x2000140f\n"
 	             "DCTL = 0x00000002\nHPRT0 = 0x00001005\n", a, sizeof a);
 	CHECK(!strcmp(a, "host mode; B session 1, A session 1, ID A; forced host; pull-up off; "
-	                 "host port power 1, connected 1, enabled 1, lines D+ 0 D- 0"),
+	                 "host port power 1, connected 1, enabled 1"),
 	      "a host with a device on its port, no override: '%s'", a);
 	/* what usbrole's dwc2_line reads now: the mode's own registers alone */
 	ur_dwc2_line("GOTGCTL = 0x000d0000\nGUSBCFG = 0x2000140f\nGINTSTS = 0x04000021\n"
 	             "HPRT0 = 0x00001000\n", a, sizeof a);
 	CHECK(!strcmp(a, "host mode; B session 1, A session 1, ID B; forced host; "
-	                 "host port power 1, connected 0, enabled 0, lines D+ 0 D- 0"),
+	                 "host port power 1, connected 0, enabled 0"),
 	      "a host's own registers, no device side: '%s'", a);
 	ur_dwc2_line("GOTGCTL = 0x000980dc\nGUSBCFG = 0x4000140f\nGINTSTS = 0x04008020\n"
 	             "DCTL = 0x00000002\nDSTS = 0x00400003\n", a, sizeof a);
 	CHECK(!strcmp(a, "device mode; B session 1 (the driver's override, 1), A session 0, ID B; "
-	                 "forced device; pull-up off; device side suspended 1, speed full, lines D+ 1 D- 0"),
+	                 "forced device; pull-up off; device side suspended 1, speed full"),
 	      "a device's own registers, no host port: '%s'", a);
+	/* A tester's R36S-V22 with a computer on the cable (2026-12-10): the
+	 * same session, its D+ moving with the traffic, made a block each time.
+	 * The lines are a sample, not a fact: the facts read the same */
+	ur_dwc2_line("GOTGCTL = 0x000980dc\nGUSBCFG = 0x4000140f\nGINTSTS = 0x04008020\n"
+	             "DCTL = 0x00000000\nDSTS = 0x00400000\n", a, sizeof a);
+	ur_dwc2_line("GOTGCTL = 0x000980dc\nGUSBCFG = 0x4000140f\nGINTSTS = 0x04008020\n"
+	             "DCTL = 0x00000000\nDSTS = 0x00000000\n", b, sizeof b);
+	CHECK(!strcmp(a, b), "a device's D+ moving is no change: '%s' / '%s'", a, b);
+	ur_dwc2_line("GOTGCTL = 0x000d0000\nGUSBCFG = 0x2000140f\nGINTSTS = 0x04000021\n"
+	             "HPRT0 = 0x00001405\n", a, sizeof a);
+	ur_dwc2_line("GOTGCTL = 0x000d0000\nGUSBCFG = 0x2000140f\nGINTSTS = 0x04000021\n"
+	             "HPRT0 = 0x00001005\n", b, sizeof b);
+	CHECK(!strcmp(a, b), "nor a host port's, a stick on it: '%s' / '%s'", a, b);
+	ur_dwc2_lines("HPRT0 = 0x00001405\n", a, sizeof a);
+	CHECK(!strcmp(a, "host port D+ 1 D- 0"), "its lines, apart: '%s'", a);
+	ur_dwc2_lines("", a, sizeof a);
+	CHECK(!strcmp(a, "-"), "no lines read: '%s'", a);
+	/* and a block only for a change: the same facts never again */
+	CHECK(ur_facts_head(0, "role: host\n", "") &&
+	      strstr(ur_facts_head(0, "role: host\n", ""), "at the start"), "the first block");
+	CHECK(ur_facts_head(1, "role: device\n", "role: host\n") &&
+	      strstr(ur_facts_head(1, "role: device\n", "role: host\n"), "changed"), "a fact changed");
+	CHECK(ur_facts_head(1, "role: host\n", "role: host\n") == NULL,
+	      "the same facts, a second after a plug or not: no block");
 	ur_dwc2_line("", a, sizeof a);
 	CHECK(!strcmp(a, "-"), "no registers: '%s'", a);
 	ur_dwc2_line(t3, a, 20);
@@ -551,7 +577,7 @@ static void diag_facts(void)
 {
 	const char *def = "# a comment\nROLE=host\nFACTS_REGULATORS=\"otg_switch usb_midu\"\n"
 	                  "FACTS_PX30_USB2PHY=0xff2c0000\nEMPTY=\n";
-	char v[64], a[300];
+	char v[64], a[300], b[300];
 
 	CHECK(ur_default(def, "FACTS_REGULATORS", v, sizeof v) && !strcmp(v, "otg_switch usb_midu"),
 	      "a quoted value: '%s'", v);
@@ -571,11 +597,20 @@ static void diag_facts(void)
 	CHECK(!strcmp(a, "-"), "nothing read: '%s'", a);
 
 	ur_usb2phy_line(0x240, 0, a, sizeof a);
-	CHECK(!strcmp(a, "ID high (B), B-valid 1, A-valid 0, lines D+ 0 D- 0 (status 0x00000240); "
+	CHECK(!strcmp(a, "ID high (B), B-valid 1, A-valid 0; "
 	                 "control 0x0000 (the controller's own)"), "a B device with 5 V on: '%s'", a);
 	ur_usb2phy_line(0x410, 0xffff01d1, a, sizeof a);
-	CHECK(!strcmp(a, "ID grounded (A), B-valid 0, A-valid 1, lines D+ 1 D- 0 (status 0x00000410); "
+	CHECK(!strcmp(a, "ID grounded (A), B-valid 0, A-valid 1; "
 	                 "control 0x01d1 (suspended by the PHY's driver)"), "an A device, suspended: '%s'", a);
+	/* the tester's V22, its status read 0x00080819 and 0x00080008 a second
+	 * apart with nothing changed but the bus's traffic */
+	ur_usb2phy_line(0x00080819, 0x0452, a, sizeof a);
+	ur_usb2phy_line(0x00080008, 0x0452, b, sizeof b);
+	CHECK(!strcmp(a, b), "the PHY's lines moving is no change: '%s' / '%s'", a, b);
+	ur_usb2phy_lines(0x00080819, a, sizeof a);
+	CHECK(!strcmp(a, "D+ 1 D- 0 (status 0x00080819)"), "its lines and status, apart: '%s'", a);
+	ur_usb2phy_lines(-1, a, sizeof a);
+	CHECK(!strcmp(a, "status unread"), "unread: '%s'", a);
 	ur_usb2phy_line(-1, 0x12, a, sizeof a);
 	CHECK(!strcmp(a, "status unread; control 0x0012"), "unread status, other control: '%s'", a);
 	ur_usb2phy_line(0x240, -1, a, 20);
@@ -745,6 +780,239 @@ static void fed_link_cable(void)
 	      "the R36S's usbrole defaults name a fed gadget or cap: its port is a host by default, its charger on the DC side");
 }
 
+/* ---- the otg manager's port (rule.h, ur_otg_*: the A133's) -------------- */
+
+/* A reading of the A133's port: the USB supply's scope (NULL unreadable)
+ * and its online */
+typedef struct { unsigned at; const char *scope; int online; } cc_step;
+
+/* The rule run on readings as usbrole makes them from the scope and online
+ * (ur_otg_sense), with run()'s safety check at each host: the pin, no power
+ * in, no detection, no computer, the answer for that plug */
+static int run_cc(const char *what, const cc_step *cs, int n, unsigned end, int grant_all, int auto_mode,
+                  unsigned *asked_at)
+{
+	step st[16];
+
+	for (int i = 0; i < n && i < 16; i++) {
+		memset(&st[i], 0, sizeof st[i]);
+		st[i].at = cs[i].at;
+		ur_otg_sense(cs[i].scope, cs[i].online, &st[i].in);
+	}
+	return run(what, st, n, end, grant_all, auto_mode, asked_at);
+}
+
+/* The scope and the power as the rule's pin and power: a sink on CC wants
+ * power, a source on CC is power coming in before its 5 V is up, and a
+ * reading that failed is never a plug nor no power */
+static void otg_sense(void)
+{
+	static const struct { const char *scope; int online, pin, vbus; } t[] = {
+		{ "System",  0,  1,  0 },   /* a sink there, nothing coming in: wants power */
+		{ "System",  1,  1,  1 },   /* a sink that feeds the port anyway */
+		{ "System", -1,  1, -1 },
+		{ "Device",  0,  0,  1 },   /* a source there, its 5 V not up yet */
+		{ "Device",  1,  0,  1 },
+		{ "Device", -1,  0,  1 },
+		{ "Unknown", 0,  0,  0 },   /* nothing, or no Type-C logic (the Smart Pro) */
+		{ "Unknown", 1,  0,  1 },
+		{ "Unknown", -1, 0, -1 },
+		{ NULL,      0, -1,  0 },   /* unreadable */
+		{ NULL,      1, -1,  1 },
+		{ "",        0,  0,  0 },
+	};
+	ur_sense in;
+
+	for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+		memset(&in, 0, sizeof in);
+		ur_otg_sense(t[i].scope, t[i].online, &in);
+		CHECK(in.pin == t[i].pin && in.vbus == t[i].vbus, "scope %s online %d: pin %d power %d (want %d %d)",
+		      t[i].scope ? t[i].scope : "(unread)", t[i].online, in.pin, in.vbus, t[i].pin, t[i].vbus);
+	}
+}
+
+/* otg_role's words both ways: written only to change the role, never a
+ * device over the manager's own start ("null") */
+static void otg_role(void)
+{
+	static const struct { const char *now, *want, *write; } t[] = {
+		{ "usb_device", "host",   "usb_host" },
+		{ "null",       "host",   "usb_host" },
+		{ "usb_host",   "host",   NULL },
+		{ "usb_host",   "device", "usb_device" },
+		{ "usb_device", "device", NULL },
+		{ "null",       "device", NULL },   /* the manager's start makes it a device */
+		{ "",           "device", NULL },
+		{ NULL,         "device", NULL },
+		{ "usb_device", NULL,     NULL },
+	};
+
+	CHECK(!strcmp(ur_otg_role("usb_host"), "host") && !strcmp(ur_otg_role("usb_device"), "device") &&
+	      !strcmp(ur_otg_role("null"), "none") && !strcmp(ur_otg_role(NULL), "none") &&
+	      !strcmp(ur_otg_role("usb_hostx"), "none"), "otg_role's words read wrong");
+	for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+		const char *w = ur_otg_write(t[i].now, t[i].want);
+
+		CHECK(t[i].write ? w && !strcmp(w, t[i].write) : !w, "otg_role %s, wanted %s: wrote %s (want %s)",
+		      t[i].now ? t[i].now : "(unread)", t[i].want ? t[i].want : "(none)", w ? w : "nothing",
+		      t[i].write ? t[i].write : "nothing");
+	}
+}
+
+/* Plugs on the A133's port, as the PMIC's Type-C logic reads them */
+static void otg_plugs(void)
+{
+	/* An OTG adapter with a pad: a sink on CC, nothing coming in; asked
+	 * about, powered on the answer; the adapter out ends it */
+	static const cc_step adapter[] = {
+		{ 0, "Unknown", 0 }, { 5000, "System", 0 }, { 12000, "Unknown", 0 },
+	};
+	/* Two handhelds on a USB-C cable: this one's CC took the source. Once a
+	 * host, its own 5 V reads as power in, which is the port's own */
+	static const cc_step gives[] = {
+		{ 0, "Unknown", 0 }, { 5000, "System", 0 }, { 5300, "System", 1 }, { 20000, "Unknown", 0 },
+	};
+	/* ...and the other one, whose CC took the sink: a source on CC before
+	 * the 5 V comes, then the 5 V; never asked, never a host */
+	static const cc_step takes[] = {
+		{ 0, "Unknown", 0 }, { 5000, "Device", 0 }, { 5400, "Device", 1 }, { 20000, "Unknown", 0 },
+	};
+	/* A charger, a computer: the same as the other handheld */
+	static const cc_step charger[] = {
+		{ 0, "Device", 0 }, { 150, "Device", 1 }, { 9000, "Unknown", 0 }, { 9500, "Device", 1 },
+	};
+	/* An adapter that shows a sink and feeds the port anyway (a charging
+	 * OTG adapter with its charger in): power in, never a host */
+	static const cc_step feeds[] = { { 0, "System", 1 } };
+	/* The Smart Pro: its Type-C logic off, the scope always Unknown, whatever
+	 * is on the cable */
+	static const cc_step smartpro[] = {
+		{ 0, "Unknown", 0 }, { 4000, "Unknown", 1 }, { 9000, "Unknown", 0 },
+	};
+	/* Readings that fail: an unreadable scope, an unreadable power with a
+	 * sink on CC */
+	static const cc_step no_scope[] = { { 0, NULL, 0 } };
+	static const cc_step no_power[] = { { 0, "System", -1 } };
+	/* The adapter out and a charger in within a second, while a host: a
+	 * source on CC ends the host before the charger's 5 V is up */
+	static const cc_step swap[] = {
+		{ 0, "System", 0 }, { 6000, "System", 1 }, { 9000, "Device", 1 }, { 9050, "Device", 1 },
+	};
+	unsigned asked;
+	ur_state s;
+	ur_sense in;
+	unsigned again;
+
+	CHECK(run_cc("adapter", adapter, 3, 20000, 1, 0, &asked) == 1, "an OTG adapter's pad was not powered on the answer");
+	CHECK(asked >= UR_GRACE_MS && asked <= 5010, "the adapter was asked about at %u", asked);
+	CHECK(!run_cc("adapter, no answer", adapter, 3, 20000, 0, 0, NULL), "an adapter was powered unanswered");
+	CHECK(run_cc("gives", gives, 4, 30000, 1, 0, NULL) == 1, "the end whose CC took the source did not give power");
+	CHECK(!run_cc("takes", takes, 4, 30000, 1, 0, &asked) && !asked,
+	      "the end whose CC took the sink was asked about or went host");
+	CHECK(!run_cc("takes, Automatic", takes, 4, 30000, 0, 1, NULL), "the fed end went host on Automatic");
+	CHECK(!run_cc("charger", charger, 4, 30000, 1, 0, &asked) && !asked, "a charger was asked about or fed");
+	CHECK(!run_cc("charger, Automatic", charger, 4, 30000, 0, 1, NULL), "a charger was fed on Automatic");
+	CHECK(!run_cc("feeds", feeds, 1, 30000, 1, 1, NULL), "a port with power in went host");
+	CHECK(!run_cc("smartpro", smartpro, 3, 30000, 1, 1, &asked) && !asked, "a port with no Type-C logic was asked about");
+	CHECK(!run_cc("no scope", no_scope, 1, 30000, 1, 1, NULL), "an unreadable scope went host");
+	CHECK(!run_cc("no power", no_power, 1, 30000, 1, 1, NULL), "an unreadable power went host");
+
+	/* Automatic: the adapter after its settle */
+	CHECK(run_cc("adapter, Automatic", adapter, 3, 20000, 0, 1, NULL) == 1, "Automatic did not power the adapter");
+
+	/* The swap, step by step: host, then a source on CC is device at once */
+	memset(&s, 0, sizeof s);
+	memset(&in, 0, sizeof in);
+	ur_otg_sense("System", 0, &in);
+	ur_decide(&s, &in, 0, &again);
+	ur_decide(&s, &in, UR_GRACE_MS, &again);
+	CHECK(ur_grant(&s, s.plug) && ur_decide(&s, &in, UR_GRACE_MS + 10, &again) == UR_HOST, "the adapter not powered");
+	ur_otg_sense("System", 1, &in);                  /* its own 5 V */
+	CHECK(ur_decide(&s, &in, UR_GRACE_MS + 400, &again) == UR_HOST, "a host's own 5 V ended it");
+	ur_otg_sense("Device", 0, &in);                  /* a charger's CC, its 5 V not up */
+	CHECK(ur_decide(&s, &in, UR_GRACE_MS + 900, &again) == UR_DEVICE, "a source on CC left the port a host");
+	CHECK(run_cc("swap", swap, 4, 20000, 1, 0, NULL) == 1, "the swap went host other than once, on the adapter");
+
+	/* Answered, then a source shows on CC before the role changed */
+	memset(&s, 0, sizeof s);
+	memset(&in, 0, sizeof in);
+	ur_otg_sense("System", 0, &in);
+	ur_decide(&s, &in, 0, &again);
+	ur_decide(&s, &in, UR_GRACE_MS, &again);
+	CHECK(ur_grant(&s, s.plug), "the answer refused");
+	ur_otg_sense("Device", 0, &in);
+	CHECK(ur_decide(&s, &in, UR_GRACE_MS + 10, &again) == UR_DEVICE, "host with a source on CC");
+	ur_otg_sense("System", 0, &in);
+	CHECK(ur_decide(&s, &in, UR_GRACE_MS + 20, &again) == UR_DEVICE,
+	      "a plug went host on an answer from before a source showed");
+}
+
+/* The otg manager's role over a plug as usbrole writes it: nothing at the
+ * start (the manager's own device), the host on the answer, the device back
+ * at the cable out; never two writes for one change */
+static void otg_writes(void)
+{
+	const char *now = "null", *w;
+	int writes = 0;
+	ur_state s;
+	ur_sense in;
+	unsigned again;
+	const char *want;
+
+#define LOOK(sc, on, t) do { \
+	ur_otg_sense((sc), (on), &in); \
+	want = ur_decide(&s, &in, (t), &again) == UR_HOST ? "host" : "device"; \
+	if ((w = ur_otg_write(now, want))) { writes++; now = w; } \
+} while (0)
+	memset(&s, 0, sizeof s);
+	memset(&in, 0, sizeof in);
+	LOOK("Unknown", 0, 0);
+	CHECK(!writes && !strcmp(now, "null"), "written over the manager's start: %s", now);
+	now = "usb_device";                              /* the manager's start */
+	LOOK("Unknown", 0, 1000);
+	LOOK("System", 0, 5000);
+	CHECK(!writes, "written before the answer");
+	ur_grant(&s, s.plug);
+	LOOK("System", 0, 5100);
+	LOOK("System", 1, 5400);
+	LOOK("System", 1, 9000);
+	CHECK(writes == 1 && !strcmp(now, "usb_host"), "the answer: %d writes, %s", writes, now);
+	LOOK("Unknown", 1, 12000);
+	LOOK("Unknown", 0, 12100);
+	CHECK(writes == 2 && !strcmp(now, "usb_device"), "the cable out: %d writes, %s", writes, now);
+#undef LOOK
+}
+
+/* The Brick's /etc/default/usbrole (the Smart Pro runs the same root): the
+ * AXP2202's USB supply and its Type-C state as the pin, no role for good */
+static void otg_board(void)
+{
+	char out[256], *t = slurp("plastron/buildroot/board/brick/rootfs-overlay/etc/default/usbrole");
+
+	CHECK(t != NULL, "the Brick's /etc/default/usbrole is there");
+	if (!t) return;
+	CHECK(!ur_fixed_role(t), "the Brick's port has a role for good: it follows its Type-C state");
+	CHECK(ur_default(t, "SUPPLY", out, sizeof out) && !strcmp(out, "axp2202-usb"),
+	      "the Brick's SUPPLY is not the AXP2202's USB input: '%s'", out);
+	CHECK(ur_default(t, "PIN", out, sizeof out) && !strcmp(out, "cc"), "the Brick's pin is not its Type-C state: '%s'", out);
+	CHECK(!ur_default(t, "FED_GADGET", out, sizeof out), "the Brick's defaults bind a gadget at a data port's power");
+}
+
+/* The aliases usbrole loads a driver for: a USB device's and an SDIO card's
+ * (the RK915's functions on an R36S clone's sdio slot, as the kernel gives
+ * them), nothing else */
+static void module_aliases(void)
+{
+	CHECK(ur_module_alias("usb:v0BDAp8179d0000dc00dsc00dp00icFFiscFFipFFin00"), "a USB adapter's alias");
+	CHECK(ur_module_alias("sdio:c07v0296d5347"), "the RK915's function 1");
+	CHECK(ur_module_alias("sdio:c00v0296d5347"), "an SDIO function of class 0");
+	CHECK(!ur_module_alias("platform:rk915"), "a platform device's alias");
+	CHECK(!ur_module_alias("of:Nwifi@1T(null)Crockchip,rk915"), "a device tree node's alias");
+	CHECK(!ur_module_alias("mmc:block"), "an SD card's");
+	CHECK(!ur_module_alias("usb"), "a word with no colon");
+	CHECK(!ur_module_alias(""), "nothing");
+}
+
 int main(void)
 {
 	fixed_and_facts();
@@ -766,12 +1034,18 @@ int main(void)
 	fed_computer_charger();
 	fed_word();
 	fed_link_cable();
+	otg_sense();
+	otg_role();
+	otg_plugs();
+	otg_writes();
+	otg_board();
+	module_aliases();
 	if (fails) {
 		fprintf(stderr, "usbrole rule-check: %d failed\n", fails);
 		return 1;
 	}
 	printf("usbrole rule-check: the Mac's plugs of 2026-11-10 never host unanswered; the quick swap and a "
 	       "game's plug asked and powered on the answer; Power Automatically after its settle, fed to the Mac's dropping port at most once; never with "
-	       "power in, a detection, a failed reading or a computer on the bus; a port that is a host for good a device only while the launcher holds it or a computer's session lasts, and a host again when its launcher is gone; the facts one line each, the R36S's regulators and PHY in words; a handheld fed by another one's port bound at each data port's power, capped once a cable on UR_FED_CONFIG and never on a computer's, a charger never bound, fed= for the launcher never \"computer\" on the Link Cable and \"computer\" for a computer only once configured, the boards' FED_ keys\n");
+	       "power in, a detection, a failed reading or a computer on the bus; a port that is a host for good a device only while the launcher holds it or a computer's session lasts, and a host again when its launcher is gone; the facts one line each, the R36S's regulators and PHY in words; a handheld fed by another one's port bound at each data port's power, capped once a cable on UR_FED_CONFIG and never on a computer's, a charger never bound, fed= for the launcher never \"computer\" on the Link Cable and \"computer\" for a computer only once configured, the boards' FED_ keys; a driver loaded for a USB device's alias and an SDIO card's, nothing else; the A133's otg manager's port never a host with a source on its CC, power in or a failed reading, the other end's sink asked about and powered on the answer, its role written only to change it and never over the manager's start, the Brick's defaults its AXP2202's supply and Type-C state\n");
 	return 0;
 }

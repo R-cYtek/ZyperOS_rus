@@ -57,12 +57,30 @@ candidate's:
   2. Otherwise a first look: every shot in English, the pseudo-locale (the
      longest words), German (the longest real ones: where a line breaks moves
      with them, and the pseudo-locale's padding does not break where they do)
-     and Chinese (the CJK face) in light, English in dark, and every language
-     whose strings changed or that the change's C names (LANG_JA ...), in
-     light.
+     and Chinese (the CJK face) in light, English in dark, and in light every
+     language a string changed in (below) or that the change's C names
+     (LANG_JA ...).
   3. Every screen that changed anywhere in that first look is shot in every
      language and theme asked, on both sides, and compared as the full gate
      does.
+A language a string changed in is one where a screen can draw a text
+differently while English draws the same there:
+  - a string the base has (in any language) whose text in it changed, whose
+    translation came (it drew English's before) or went (it draws English's
+    now). English counts with the pseudo-locale, which is made from it; an
+    English text changed counts only those two: a language with a text of its
+    own draws it as before, one without draws the new English, which
+    English's frames show already.
+  - a line of the change's C that drew one string and now draws another with
+    the same English (a string renamed, or split in two for a language that
+    says it two ways): each language the two differ in.
+A string new here, or gone here, counts in no language by itself: the C that
+draws it changed with it, so where it is drawn English's frames move in the
+first look and step 3 shoots those screens in every language. Counting its
+every language, as the gate did, made a feature that adds strings in all
+eight a first look of 10 (theme, language) pairs where 5 find the same
+screens: twice the shots, 12,260 a side for one handheld's 1,226 screens
+(2026-12-10). A note, or a string moved to another file, counts nothing.
 What a change alters only in a language and theme the first look leaves out,
 with no string of that language changed, is missed: the full gate before a
 release catches it. (Measured 2026-11-18: one note line's height in the delete
@@ -504,34 +522,60 @@ def version_changed(sha):
 
 
 def string_langs(sha, i18n):
-    """The languages whose strings differ between the base and this tree
-    (the pseudo-locale with English, which it is made from)"""
+    """The languages where this tree can draw a text differently from the
+    base while English draws the same there (--targeted, above), and the
+    pseudo-locale with English, which it is made from"""
+    import re
+
     def texts():
         got = {}
         for s in i18n.parse([]):
             for code, text in s.text.items():
                 got[(s.id, code)] = repr(text)
         return got
-    if not any(f.startswith("res/strings/") for f in changed_files(sha)):
+    files = changed_files(sha)
+    strings = any(f.startswith("res/strings/") for f in files)
+    if not strings and not any(f.startswith("src/") for f in files):
         return set()
-    here = texts()
-    import io
-    import tarfile
-    with tempfile.TemporaryDirectory(prefix="zyperos-gate-strings-") as tmp:
-        tar = subprocess.run(["git", "archive", "--format=tar", sha, "res/strings"], cwd=ROOT,
-                             stdout=subprocess.PIPE, check=True).stdout
-        with tarfile.open(fileobj=io.BytesIO(tar)) as t:
-            for m in t.getmembers():
-                if m.isfile() and m.name.endswith(".txt"):
-                    Path(tmp, os.path.basename(m.name)).write_bytes(t.extractfile(m).read())
-        kept = i18n.SRC_DIR
-        i18n.SRC_DIR = tmp
-        try:
-            base = texts()
-        finally:
-            i18n.SRC_DIR = kept
-    langs = {code for _, code in set(here) ^ set(base)}
-    langs |= {code for k in set(here) & set(base) if here[k] != base[k] for code in [k[1]]}
+    here = base = texts()
+    if strings:
+        import io
+        import tarfile
+        with tempfile.TemporaryDirectory(prefix="zyperos-gate-strings-") as tmp:
+            tar = subprocess.run(["git", "archive", "--format=tar", sha, "res/strings"], cwd=ROOT,
+                                 stdout=subprocess.PIPE, check=True).stdout
+            with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+                for m in t.getmembers():
+                    if m.isfile() and m.name.endswith(".txt"):
+                        Path(tmp, os.path.basename(m.name)).write_bytes(t.extractfile(m).read())
+            kept = i18n.SRC_DIR
+            i18n.SRC_DIR = tmp
+            try:
+                base = texts()
+            finally:
+                i18n.SRC_DIR = kept
+    old = {sid for sid, _ in base}
+    new = {sid for sid, _ in here}
+    # A string on both sides: each language whose text changed, came or went.
+    # One on a side only moves English's frames where it is drawn.
+    langs = {k[1] for k in set(base) | set(here)
+             if k[0] in old and k[0] in new and base.get(k) != here.get(k)}
+    # A line of C that drew one string and now draws another with the same
+    # English: English's frames show nothing there
+    names = {i18n.cname(sid): sid for sid in old | new}
+    took, put = set(), set()
+    for line in capture(["git", "diff", "-U0", sha, "--", "src/"]).splitlines():
+        side = (None if line.startswith(("+++", "---")) else put if line.startswith("+")
+                else took if line.startswith("-") else None)
+        if side is not None:
+            side.update(names[n] for n in re.findall(r"\bS_[A-Z0-9_]+\b", line) if n in names)
+    english = {}
+    for b in put & new:
+        english.setdefault(here.get((b, "en")), []).append(b)
+    for a in took & old:
+        for b in english.get(base.get((a, "en")), []):
+            if a != b:
+                langs |= {code for code in i18n.CODES if base.get((a, code)) != here.get((b, code))}
     if "en" in langs:
         langs.add(i18n.PSEUDO)
     return langs

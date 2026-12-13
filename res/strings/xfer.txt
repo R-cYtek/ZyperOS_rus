@@ -834,17 +834,6 @@ de = Hotspot wird beendet ...
 ja = ホットスポットを終了中…
 it = Chiusura dell'hotspot...
 
-[xfer.scanning]
-note = One line on a panel after File Transfer while the shelves are read again for the new games.
-en = Scanning...
-zh-Hans = 正在扫描…
-es = Escaneando...
-pt-BR = Escaneando...
-fr = Analyse...
-de = Wird eingelesen ...
-ja = スキャン中…
-it = Scansione...
-
 [xfer.key_removed]
 note = Shown on the File Transfer web page after its SteamGridDB key is removed.
 en = Key removed.
@@ -888,3 +877,36 @@ fr = Clé USB
 de = USB-Stick
 ja = USBメモリ
 it = Chiavetta USB
+
+[xfer.mode_portal]
+note = MENU > USB File Transfer's question with a computer on the cable (DESIGN.md 11.18), a list as What did you plug in? is: the first row's name, the File Transfer page in the computer's browser, which the row opened before the question. Its mark is a globe. The other row's name is xfer.tile_usb_drive's (Flash Drive). Title Case in English, as the tiles' names.
+en = Web Portal
+zh-Hans = 网页门户
+es = Portal web
+pt-BR = Portal web
+fr = Portail web
+de = Webportal
+ja = ウェブポータル
+it = Portale web
+
+[xfer.mode_portal_line]
+note = The small line under Web Portal in that list: the card's files in the computer's browser, opened with the PIN the handheld shows. Lowercase, as xfer.tile_computer_sub. One line in the row at meta size (about 640 units), two at most.
+en = files in a browser, with the PIN
+zh-Hans = 在网页中传文件，凭 PIN 码
+es = archivos en un navegador, con el PIN
+pt-BR = arquivos num navegador, com o PIN
+fr = fichiers dans un navigateur, avec le PIN
+de = Dateien im Browser, mit der PIN
+ja = ブラウザでファイル転送（PIN を入力）
+it = file in un browser, con il PIN
+
+[xfer.mode_drive_line]
+note = The small line under Flash Drive in that list: the card becomes the computer's USB drive, in each language's everyday word for a USB stick, word for word as the end of xfer.tile_computer_sub. Lowercase. One line at meta size, two at most.
+en = the card as a flash drive
+zh-Hans = 把存储卡当 U 盘
+es = la tarjeta como memoria USB
+pt-BR = o cartão como pen drive
+fr = la carte comme clé USB
+de = die Karte als USB-Stick
+ja = カードを USBメモリとして
+it = la scheda come chiavetta USB

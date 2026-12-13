@@ -26,6 +26,7 @@ card with games on the SNES and the GBA:
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 import subprocess
 from pathlib import Path
 
@@ -78,7 +79,7 @@ def hidden(base):
     db = base / 'userdata/zyperos.db'
     if not db.exists():
         return None
-    with sqlite3.connect(db) as dev:
+    with closing(sqlite3.connect(db)) as dev, dev:
         row = dev.execute("SELECT value FROM settings WHERE key = 'home.hidden'").fetchone()
     return row[0] if row else None
 
@@ -98,7 +99,7 @@ def check(ok, what):
 
 def forget_played(base):
     """No game played: the sessions Recents is built from gone"""
-    with sqlite3.connect(base / 'shared/.zyperos/library.db') as lib:
+    with closing(sqlite3.connect(base / 'shared/.zyperos/library.db')) as lib, lib:
         lib.execute("DELETE FROM settings WHERE key LIKE 'sess.%'")
 
 
@@ -121,7 +122,7 @@ check(hidden(base) == 'SFC,N64' and 'installer' not in log, 'the next start, wit
 base, env = card('own-setting')
 db = base / 'userdata/zyperos.db'
 run(env, '--shot', str(OUT / 'own-setting-first.png'), '--screen', 'systems')
-with sqlite3.connect(db) as dev:
+with closing(sqlite3.connect(db)) as dev, dev:
     dev.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)')
     dev.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('home.hidden', 'GBA')")
 setup = base / 'userdata/home-setup.txt'
@@ -167,7 +168,7 @@ check(not snes and 'every system with games is off the home' not in log and hidd
 # The same with a favorite: Favorites is the home, the systems stay off it
 base, env = card('all-off-favorite')
 run(env, '--shot', str(OUT / 'all-off-favorite-first.png'), '--screen', 'systems')
-with sqlite3.connect(base / 'shared/.zyperos/library.db') as lib:
+with closing(sqlite3.connect(base / 'shared/.zyperos/library.db')) as lib, lib:
     lib.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)',
                 ('fav.SFC\t' + GAMES['SFC'][1], '1'))
 setup = base / 'userdata/home-setup.txt'

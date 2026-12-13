@@ -112,6 +112,7 @@ def launch_sh(tmp):
         # second; --port-played said; the follower and the menu as stand-ins
         put(zy / 'zyperos.elf', f'''#!/bin/sh
 case $1 in
+--kernel-follow) exit 0 ;;
 --port-played) echo "port-played" >> "{calls}"; exit 0 ;;
 --mp4-follow) trap 'exit 0' TERM; while :; do sleep 0.05; done ;;
 --port-menu) exit 10 ;;

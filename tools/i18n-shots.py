@@ -19,7 +19,7 @@ config/handhelds: the Pixel 2, the README's, first, then the Brick, the
 Smart Pro and the R36S), with its own keys,
 rows and words: the Brick's MENU is the word on its key, wider than the
 Pixel 2's three dots, and it has rows the Pixel 2 has not (Bluetooth) and
-the other way round (Side Lights); the Smart Pro's canvas is 1368 units wide
+the other way round (LED Lights); the Smart Pro's canvas is 1368 units wide
 (src/canvas.h). A string must fit on each, and is drawn if any draws it.
 
 A layout drawn for English meets words up to half again as long in French or
@@ -47,6 +47,7 @@ skips cleanly without SDL2.
 """
 import argparse
 import concurrent.futures
+import fcntl
 import importlib.util
 import os
 from pathlib import Path
@@ -70,7 +71,7 @@ _spec.loader.exec_module(R)
 # the README's first, whose every row a shot finds (a missing one is a renamed
 # row), then the rest, which may lack one (the Brick's Strength row, with no
 # GPU shaders); the Smart Pro for its wide canvas
-from handhelds import ids  # noqa: E402
+from handhelds import ids, rows as handheld_rows  # noqa: E402
 DEVICES = ids()
 
 # The string IDs of a text the launcher drew: src/ui.c says the text, not the
@@ -93,7 +94,7 @@ class Strings:
                 if i18n.FMT_RE.search(piece):
                     pattern, pos, literal = "", 0, 0
                     for m in i18n.FMT_RE.finditer(piece):
-                        pattern += re.escape(piece[pos:m.start()]) + (r"%" if m.group(0) == "%%" else r"(.+?)")
+                        pattern += re.escape(piece[pos:m.start()]) + conv_pattern(m)
                         literal += m.start() - pos
                         pos = m.end()
                     pattern += re.escape(piece[pos:])
@@ -153,6 +154,24 @@ COMPOSED = ("controls.page.", "audio.", "tour.key.", "art.why_", "clock.short_",
             "slots.sep", "slots.oct", "slots.nov", "slots.dec", "slots.am", "slots.pm")
 
 STRINGS = {}
+
+
+def conv_pattern(m):
+    """What a conversion of a format (an i18n.FMT_RE match) stands for in a
+    drawn text: a number for an integer's (printf writes its digits alone;
+    a count drawn apart from its unit leaves the unit's " folders" or "s"),
+    anything for a string's or another. "%d folder" is "7 folders"' format,
+    never "NES: no such folder"'s."""
+    conv = m.group(6)
+    if conv == "%":
+        return r"%"
+    if conv in "di":
+        return r"( *-?\d*)"          # a width pads with spaces ("%2d")
+    if conv == "u":
+        return r"( *\d*)"
+    if conv in "xXo":
+        return r"( *[0-9A-Fa-f]*)"
+    return r"(.+?)"
 
 
 def strings_of(code):
@@ -301,6 +320,10 @@ EXTRA = {
     # Achievements offline: the list with unlocks waiting, Zyper saying they
     # went, and the rows of a game never played with a network
     "cheevos-waiting": ("demo", "PS1", ["--cheevos-screen", "0", "--cheevos-waiting", "2"]),
+    # The list moved down to its last titles: "Blazing through the Skies"
+    # fits English's panel, and a language's panel narrower than English's
+    # cut it (Chinese's, before the floor took English's, menu_shelf_width)
+    "cheevos-end": ("demo", "PS1", ["--cheevos-screen", "6"]),
     "ranews": ("demo", "PS1", ["--ranews", "3"]),
     "ranews-one": ("demo", "PS1", ["--ranews", "1"]),
     "gamemenu-unchecked": ("demo", "PS1", ["--gamemenu", "0", "--cheevos-unchecked"]),
@@ -323,7 +346,9 @@ EXTRA = {
     # ...and of a game the launcher has no hash for: a PSP game ("system"),
     # a PlayStation .chd ("file"), one in each screen; the Achievements row
     # is on the in-game menu's Game tab
-    "gamemenu-nohash": ("demo", "PS1", ["--gamemenu", "0", "--cheevos-no-hash", "system"]),
+    # On the Achievements row (7: under Player 2, which the PlayStation's
+    # Game tab has since Same Buttons), so its value is in sight
+    "gamemenu-nohash": ("demo", "PS1", ["--gamemenu", "7", "--cheevos-no-hash", "system"]),
     # The Achievements tab (1.0.5), in every state it has: the list (with
     # unlocks waiting too), every one earned, and the sentence where a game
     # has no list (src/achtab.h)
@@ -370,7 +395,7 @@ EXTRA = {
                                        "--video-size", "1920x1080", "--video-trouble", "too-big"]),
     "video-no-picture": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--video", "hidden",
                                           "--video-size", "1920x1080", "--video-trouble", "no-picture"]),
-    # MP4's lock screen, its panel with the bar a hold fills: over music, and
+    # MP4's lock screen, its panel, and the pill a hold fills over it: over music, and
     # over a video, where the panel is the same and the picture is under it
     # The home on MP4 with the card's one film: its line counts "1 video"
     # (shelf.videos' one form). Until 2026-12-01 no shot drew it: a question's
@@ -416,9 +441,13 @@ EXTRA = {
     # asks MusicBrainz, which no shot can hold still)
     "mp4-menu-art": ("media", "MP4", ["--screen", "games", "--menu", "Album Art"]),
     "mp4-locked": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked"]),
+    # ...with music playing: how to turn off, POWER held, under how to unlock
+    "mp4-locked-music": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked-music"]),
     # MENU+L2's lock on any screen (src/menukeys_screen.h), its unlock held
-    # half way; and MENU+L1's notice over the shelf
+    # half way (the pill over it); as a press shows it, no hold; and MENU+L1's
+    # notice over the shelf
     "menu-locked": ("demo", "PS1", ["--menu-lock", ".5"]),
+    "menu-locked-press": ("demo", "PS1", ["--menu-lock", "0"]),
     "menu-shot-notice": ("demo", "PS1", ["--screen", "games", "--menu-shot-notice"]),
     "mp4-locked-video": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--video", "hidden", "--locked"]),
     "tour-lang": ("demo", "PS1", ["--tour", "lang", "3500"]),
@@ -439,7 +468,7 @@ EXTRA = {
     "tour-lock": ("demo", "PS1", ["--tour", "lock", "2600"]),
     "tour-lock-wrong": ("demo", "PS1", ["--tour", "lock", "3000", "--tour-wrong", "l2", "420"]),
     "tour-lock-wrong-menu": ("demo", "PS1", ["--tour", "lock", "3000", "--tour-wrong", "menu", "420"]),
-    # Unlock the Screen: SELECT and START held, the lock's bar filling, and
+    # Unlock the Screen: SELECT and START held, the unlock's pill filling, and
     # a wrong press's answer
     "tour-unlock": ("demo", "PS1", ["--tour", "unlock", "2000", "--tour-held", "1000"]),
     "tour-unlock-wrong": ("demo", "PS1", ["--tour", "unlock", "3000", "--tour-wrong", "a", "420"]),
@@ -496,6 +525,10 @@ EXTRA = {
     "usb-ask-drive": ("demo", "PS1", ["--usb-ask", "2", "plain", "drive"]),
     "usb-ask-drive-0": ("demo", "PS1", ["--usb-ask", "0", "plain", "drive"]),
     "usb-ask-drive-dev": ("demo", "PS1", ["--usb-ask", "3", "drive"]),
+    # MENU > USB File Transfer's question with a computer on the cable: Web
+    # Portal, where it starts, and Flash Drive
+    "usb-mode": ("demo", "PS1", ["--usb-mode", "0"]),
+    "usb-mode-drive": ("demo", "PS1", ["--usb-mode", "1"]),
     "usb-drive-0": ("demo", "PS1", ["--usb-drive", "0"]),
     "usb-drive-1": ("demo", "PS1", ["--usb-drive", "1"]),
     "usb-drive-2": ("demo", "PS1", ["--usb-drive", "2"]),
@@ -585,11 +618,9 @@ EXTRA = {
     "downloads-all-done": ("demo", "PS1", ["--downloads", "17"]),
     "downloads-stopped": ("demo", "PS1", ["--downloads", "18"]),
     "downloads-on-the-card": ("demo", "PS1", ["--downloads", "19"]),
-    "downloads-ra-account": ("demo", "PS1", ["--downloads", "20"]),
     "downloads-console": ("demo", "PS1", ["--downloads", "21"]),
     "downloads-videos-for": ("demo", "PS1", ["--downloads", "22"]),
     "downloads-cheats": ("demo", "PS1", ["--downloads", "23"]),
-    "downloads-ra-signed-out": ("demo", "PS1", ["--downloads", "24"]),
     "downloads-on-names": ("demo", "PS1", ["--downloads", "25"]),
     "downloads-covers-complete": ("demo", "PS1", ["--downloads", "26"]),
     "downloads-no-accounts": ("demo", "PS1", ["--downloads", "27"]),
@@ -714,12 +745,6 @@ for _way, _states in (("usb", ("unplugged", "taking", "opening", "nocomputer", "
 # a host until File Transfer holds it (src/usbport.h, cable_hint)
 EXTRA.setdefault("steps-usb-cable-note", ("demo", "PS1", ["--hare-cable-note", "--hare-steps", "usb", "taking"]))
 EXTRA.setdefault("steps-usb-cable-note-unplugged", ("demo", "PS1", ["--hare-cable-note", "--hare-steps", "usb", "unplugged"]))
-# and Y for Flash Drive in its legend once a computer has the link (src/usbport.h,
-# usbport_drive_key): under the loading bar, on the way in, and under a stalled
-# step's hint
-for _state in ("taking", "browser", "noaddress"):
-    EXTRA.setdefault("steps-usb-drive-key-" + _state,
-                     ("demo", "PS1", ["--hare-drive-key", "--hare-cable-note", "--hare-steps", "usb", _state]))
 # the hotspot once someone came in: the news, network and PIN in the heading
 EXTRA.setdefault("hotspot-in", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7mx-3kpa", "1 signed in", "Tobu Tobu Girl.gb", "--hotspot-in"]))
 # What did you plug in? (DESIGN.md 11.36): each row focused, and the
@@ -750,14 +775,34 @@ CONFIRM_QUESTIONS = (
     "screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
-    "link-gambatte", "update-test", "phone-net")
+    "link-gambatte", "update-test", "phone-net", "card2-ask")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
+# A second card (DESIGN.md "A second card", 2026-12-10): its question with
+# one game and with its games at the card's top; its pop-ups; a game of it
+# grey while it is out (A's word, the List's grey row) and its details' Card
+# row in each state; the corner while it is read
+EXTRA.setdefault("ask-card2-ask-one", ("demo", "PS1", ["--ask", "card2-ask", "1"]))
+EXTRA.setdefault("ask-card2-ask-top", ("demo", "PS1", ["--ask", "card2-ask", "top"]))
+EXTRA.setdefault("ask-card2-ask-top-one", ("demo", "PS1", ["--ask", "card2-ask", "top1"]))
+for _p in ("joined", "joined-1", "not-now", "out", "put-back", "back", "ready", "ready-1",
+           "joined-unread", "back-unread-1", "ready-unread-some",
+           "joined-put-in", "not-now-put-in", "back-unread-put-in", "put-in"):
+    EXTRA.setdefault("card2-pop-" + _p, ("demo", "PS1", ["--card2", "pop-" + _p]))
+EXTRA.setdefault("card2-grey", ("demo", "PS1", ["--screen", "games", "--card2", "grey"]))
+EXTRA.setdefault("card2-grey-list", ("demo", "PS1", ["--screen", "games", "--view", "list", "--card2", "grey"]))
+EXTRA.setdefault("card2-grey-grid", ("demo", "PS1", ["--screen", "games", "--view", "grid", "--card2", "grey"]))
+EXTRA.setdefault("card2-grey-video", ("demo", "PS1", ["--screen", "games", "--view", "video", "--card2", "grey"]))
+EXTRA.setdefault("card2-info-second", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "second"]))
+EXTRA.setdefault("card2-info-system", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "system"]))
+EXTRA.setdefault("card2-info-out", ("demo", "PS1", ["--screen", "games", "--info", "--card2", "grey"]))
+EXTRA.setdefault("card2-corner", ("demo", "PS1", ["--status", "10:08 24h wifi=3 batt=82", "--card2", "busy"]))
 # System Update (DESIGN.md 11.17, 2026-11-11): What's New scrolled to its
 # end, the corner's mark of a download behind the shelf, and Zyper's news
+# (drive: a release ZyperOS Installer put on the card over Flash Drive)
 EXTRA.setdefault("update-notes-end", ("demo", "PS1", ["--update", "--update-scroll", "99"]))
 EXTRA.setdefault("update-mark", ("demo", "PS1", ["--status", "10:08 24h wifi=3 batt=82 update=42"]))
-for _k in ("available", "ready"):
+for _k in ("available", "ready", "drive"):
     EXTRA.setdefault("update-news-" + _k, ("demo", "PS1", ["--upnews", _k]))
 # The last start's restart (DESIGN.md 11.70): Zyper's bubble with the
 # longest code of a start that did not finish and of a freeze while playing,
@@ -765,6 +810,20 @@ for _k in ("available", "ready"):
 EXTRA.setdefault("lastboot-start", ("demo", "PS1", ["--lastboot", "stage=L1;reason=W;kernel_time=118.4"]))
 EXTRA.setdefault("lastboot-froze", ("demo", "PS1", ["--lastboot", "stage=H;reason=P;kernel_time=18342.5"]))
 EXTRA.setdefault("about-0-restart", ("demo", "PS1", ["--about", "0"]))
+# Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
+# 11.79): the games found so far, and at its end what changed, each count in
+# its forms (one, many), or that nothing did
+EXTRA.setdefault("libpop-found", ("demo", "PS1", ["--libpop", "found:12345"]))
+EXTRA.setdefault("libpop-found-one", ("demo", "PS1", ["--libpop", "found:1"]))
+EXTRA.setdefault("libpop-result", ("demo", "PS1", ["--libpop", "result:43070,0,12"]))
+EXTRA.setdefault("libpop-result-one", ("demo", "PS1", ["--libpop", "result:1,0,1"]))
+EXTRA.setdefault("libpop-result-gone", ("demo", "PS1", ["--libpop", "result:40,12345,0"]))
+EXTRA.setdefault("libpop-result-gone-one", ("demo", "PS1", ["--libpop", "result:0,1,0"]))
+EXTRA.setdefault("libpop-result-shelves", ("demo", "PS1", ["--libpop", "result:0,43070,0"]))
+EXTRA.setdefault("libpop-same", ("demo", "PS1", ["--libpop", "same"]))
+# ...and over a games shelf, where MENU > Rescan Folder reads the card again
+EXTRA.setdefault("libpop-shelf", ("demo", "PS1", ["--screen", "games", "--libpop", "found:600"]))
+EXTRA.setdefault("libpop-shelf-result", ("demo", "PS1", ["--screen", "games", "--libpop", "result:600,0,1"]))
 EXTRA.setdefault("hotspot-waiting", ("demo", "PS1", ["--hotspot", "ZyperOS-7A2B", "q7mx-3kpa", "0 joined", "waiting"]))
 EXTRA.setdefault("gamemenu-dual", ("demo", "PS1", ["--gamemenu", "0", "dual"]))
 # ...and its Display tab, where the screens' three rows are, on the Stylus row
@@ -784,6 +843,9 @@ EXTRA.setdefault("screens-crt-curved-home", ("demo", "PS1", ["--home", "spotligh
 EXTRA.setdefault("screens-scanlines-shelf", ("demo", "PS1", ["--screen", "games"]))
 EXTRA.setdefault("screens-lcd-menu", ("demo", "PS1", ["--menu", "Search Games"]))
 
+# Shots of a row only some handhelds have (MENU > System > FN Switch): a
+# handheld without it says so, the first one too, and fails nothing
+SOME_HANDHELDS = set()
 # The README's shots' own settings, and these shots'
 SHOT_SETTINGS = {**R.SHOT_SETTINGS,
                  "menu-shader": {"launcher_shader": "crt-curved", "shader.PS1": "shimmerless"},
@@ -1036,13 +1098,20 @@ for _i, _name in enumerate(("rest", "left", "left-hold", "right", "right-hold", 
 # Try It's other pushes, so each of its words is drawn: both sticks let go
 # (Still), the right stick fully right (R3, Right, Run), the left half left
 # (Walk), the left 60% up and the right 50% down (Look Up, Look Down, Zyper's
-# head that way); and the left fully up (Jump, at its top) and fully down
-# (Lie Down)
+# head that way); and the left fully up (Jump, at its top), fully down (Lie
+# Down) and down with 30% left (Crawl)
 for _name, _push in (("still", ["0", "0", "0"]), ("right", ["1", "100", "0"]), ("walk", ["0", "-50", "0"]),
                      ("up", ["0", "0", "-60"]), ("down", ["1", "0", "50"]),
-                     ("jump", ["0", "0", "-100"]), ("lie", ["0", "0", "100"])):
+                     ("jump", ["0", "0", "-100"]), ("lie", ["0", "0", "100"]), ("crawl", ["0", "-30", "95"])):
     EXTRA.setdefault("stickcal-try-" + _name, ("demo", "PS1", ["--stickcal", "5", "--sticks-kept", "1",
                                                               "--stickcal-push"] + _push))
+# Zyper partway through what a stick held 5 s does in Try It (nothing on the
+# screen says it is there): asleep, curled up with his z's; waking, in his
+# bow with a yawn, then stretching his hind legs; in his cape (the accent);
+# flying off; and coming back
+for _i, _name in enumerate(("asleep", "bow", "reach", "cape", "fly", "back")):
+    EXTRA.setdefault("stickcal-egg-" + _name, ("demo", "PS1", ["--stickcal", "5", "--sticks-kept", "1",
+                                                              "--stickcal-egg", str(_i + 1)]))
 EXTRA.setdefault("stickcal-game", ("demo", "N64", ["--screen", "games", "--gm-tab", "2", "--gamemenu", "40",
                                                    "--stickcal", "1", "--sticks-kept", "0"]))
 # A Nintendo 64 game's Pak row, back in the Controls tab
@@ -1065,6 +1134,14 @@ SHOT_SETTINGS["menu-rumble-list-low"] = {"rumble": "low"}
 # And at Off: the note that says so
 EXTRA.setdefault("menu-rumble-list-off", ("demo", "PS1", ["--menu", "Rumble", "--press", "a"]))
 SHOT_SETTINGS["menu-rumble-list-off"] = {"rumble": "off"}
+# MENU > System > FN Switch (DESIGN.md 11.82), on a handheld with the switch
+# alone: its row, and its list opened on each job, the job's note under it
+EXTRA.setdefault("menu-fnswitch", ("demo", "PS1", ["--menu", "FN Switch"]))
+SOME_HANDHELDS.add("menu-fnswitch")
+for _job in ("mute", "ffwd", "night", "lightsoff", "wifioff", "nothing"):
+    EXTRA.setdefault("menu-fnswitch-list-" + _job, ("demo", "PS1", ["--menu", "FN Switch", "--press", "a"]))
+    SHOT_SETTINGS["menu-fnswitch-list-" + _job] = {"fnswitch": _job}
+    SOME_HANDHELDS.add("menu-fnswitch-list-" + _job)
 CTL_FOCUS = {"gamemenu-pak": "Mario Kart 64 (USA).z64",
              "gamemenu-rumble": "Mario Kart 64 (USA).z64",
              "gamemenu-rumble-list": "Mario Kart 64 (USA).z64",
@@ -1134,10 +1211,20 @@ SHOT_SETTINGS["menu-homesys"] = _HS_OFF
 EXTRA.setdefault("homesys-page", ("demo", "PS1", ["--homesys-page", "4"]))
 SHOT_SETTINGS["homesys-page"] = _HS_OFF
 EXTRA.setdefault("homesys-last", ("openbor", "OPENBOR", ["--homesys-page", "3"]))
-# MENU > Side Lights (DESIGN.md 11.27), where the handheld has the lights (the
+# MENU > LED Lights (DESIGN.md 11.27), where the handheld has the lights (the
 # Pixel 2; nothing over the shelf on the Brick): its page, the cursor on
 # Battery Level, Off as on a new card
 EXTRA.setdefault("lights-page", ("demo", "PS1", ["--lights-page", "2"]))
+# ...and its look at rest where the lights are RGB (the TrimUI Brick, Brick
+# Pro and Smart Pro; nothing more on the others): the rows, the cursor on
+# Effect and on the last zone's (the Smart Pro's), and each list over the
+# page, Effect's once for each choice's note
+EXTRA.setdefault("lights-rest", ("demo", "PS1", ["--lights-page", "8"]))
+EXTRA.setdefault("lights-zones", ("demo", "PS1", ["--lights-page", "12"]))
+EXTRA.setdefault("lights-color", ("demo", "PS1", ["--lights-pick", "7", "--pick-at", "5"]))
+for _i, _name in enumerate(("off", "steady", "breathe")):
+    EXTRA.setdefault("lights-effect-" + _name, ("demo", "PS1", ["--lights-pick", "8", "--pick-at", str(_i)]))
+EXTRA.setdefault("lights-glow", ("demo", "PS1", ["--lights-pick", "9", "--pick-at", "2"]))
 for _name, _flags in (("home-recents", []), ("shelf-recents", ["--screen", "games"]),
                       # when each was last played, under its name, in every View
                       ("shelf-recents-grid", ["--screen", "games", "--view", "grid"]),
@@ -1394,7 +1481,8 @@ def set_lib(card, settings, on):
     if not settings:
         return
     import sqlite3
-    with sqlite3.connect(card / "shared/.zyperos/library.db") as db:
+    from contextlib import closing
+    with closing(sqlite3.connect(card / "shared/.zyperos/library.db")) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)")
         for key, value in settings.items():
             if on:
@@ -1421,17 +1509,21 @@ EXTRA.setdefault("menu-saver-off", ("demo", "PS1", ["--menu-tab", "1", "--menu",
 # cursor does under it, from a system's menu and from the in-game menu
 EXTRA.setdefault("menu-autooff-list", ("demo", "PS1", ["--menu", "Auto Off", "--press", "a"]))
 # MENU's values off their defaults, each on its row: the clock in 12 hours
-# and the battery's icon as a percentage and as time left (the shot's own
-# --status, SHOT_STATUS), Auto Off off, and the systems in release order
+# and the battery's icon as the mark alone, as time left and as both (the
+# shot's own --status, SHOT_STATUS; Time Left also on the hour, so each of
+# the time's three short forms is drawn), Auto Off off, and the systems in
+# release order
 SHOT_STATUS = {}
 EXTRA.setdefault("menu-hours-12h", ("demo", "PS1", ["--menu", "Language"]))
 # On a day of two digits, as the Date & Time row's widest: with no date= it
 # was the day the check ran, so the row fitted on the 19th and was tight on
 # the 20th (German on the Brick, 2026-11-20)
 SHOT_STATUS["menu-hours-12h"] = "10:08 12h wifi=off batt=82 date=2026-11-28"
-for _icon in ("percentage", "time"):
+for _icon in ("bars", "time", "both"):
     EXTRA.setdefault("menu-battery-" + _icon, ("demo", "PS1", ["--menu-tab", "1", "--menu", "Battery Icon"]))
     SHOT_STATUS["menu-battery-" + _icon] = "10:08 24h wifi=off batt=82 eta=95 icon=" + _icon
+EXTRA.setdefault("menu-battery-time-hours", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Battery Icon"]))
+SHOT_STATUS["menu-battery-time-hours"] = "10:08 24h wifi=off batt=82 eta=180 icon=time"
 EXTRA.setdefault("menu-autooff-never", ("demo", "PS1", ["--menu", "Auto Off"]))
 SHOT_SETTINGS["menu-autooff-never"] = {"autooff": "0"}
 EXTRA.setdefault("menu-order-release", ("demo", "PS1", ["--menu-tab", "1", "--menu", "System Order"]))
@@ -1446,7 +1538,9 @@ EXTRA.setdefault("gamemenu-display-list", ("demo", "PS1", ["--gamemenu", "0", "-
 # on, the game's list (the player's file, libretro's two under their seams,
 # Turn All Off), its end, the first cheat's question, the Achievements tab
 # while paused, and the two lists with none: libretro has none, not checked
-EXTRA.setdefault("cheats-row", ("demo", "PS1", ["--gamemenu", "4", "--cheats"]))
+# On the Cheats row itself (6: under Player 2, which the PlayStation's Game
+# tab has since Same Buttons)
+EXTRA.setdefault("cheats-row", ("demo", "PS1", ["--gamemenu", "6", "--cheats"]))
 EXTRA.setdefault("cheats-page", ("demo", "PS1", ["--gamemenu", "0", "--cheats-page", "2"]))
 EXTRA.setdefault("cheats-page-end", ("demo", "PS1", ["--gamemenu", "0", "--cheats-page", "99"]))
 EXTRA.setdefault("cheats-ask", ("demo", "PS1", ["--gamemenu", "0", "--cheats-page", "4", "--cheats-ask"]))
@@ -1715,8 +1809,9 @@ SHOT_STATUS["night-page-off-auto"] = "10:08 12h wifi=off batt=82"
 # What a list's cursor shows (src/ds/hover.h, DESIGN.md 11.3): each list
 # with its cursor off the choice kept, the screen showing the one under it
 # and the tick on the kept one (Theme's three are above)
-EXTRA.setdefault("menu-battery-list-percentage", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Battery Icon",
-                                                                   "--press", "a", "--pick-at", "1"]))
+EXTRA.setdefault("menu-battery-list-both", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Battery Icon",
+                                                             "--press", "a", "--pick-at", "3"]))
+SHOT_STATUS["menu-battery-list-both"] = "10:08 24h wifi=off batt=82 eta=45"
 EXTRA.setdefault("menu-home-list-gallery", ("demo", "PS1", ["--menu-tab", "1", "--menu", "Home Screen",
                                                              "--press", "a", "--pick-at", "1"]))
 EXTRA.setdefault("system-menu-view-list-grid", ("demo", "NES", ["--screen", "games", "--menu", "View",
@@ -1737,11 +1832,13 @@ SHOT_SETTINGS["hud-pick-corner-bottom-right"] = {"hud": "1"}
 # on_speed), each as it says: the slot saved, loaded, empty or failed, a game
 # whose core keeps no states, and the speed at a half step and a whole one;
 # the ones over a game started fresh: a DS game in a new Game Language, and
-# a game whose resume the shelf's other core left; and NES Player 2's, a
+# a game whose resume the shelf's other core left; "Battery almost empty",
+# which portkeys shows over a port (DESIGN.md 11.78); and NES Player 2's, a
 # friend's browser joining and leaving
 for _kind in ("saved", "loaded", "save_failed", "load_failed", "slot_empty", "no_states", "dslang",
-              "corestate", "stick_on", "stick_off", "player2_joined", "player2_left",
-              "player2_stopped", "shot", "shader", "display", "cheats", "cheats_one",
+              "corestate", "battsave", "stick_on", "stick_off", "player2_joined", "player2_left",
+              "player2_stopped", "player2_same", "player2_off", "player2_same_off",
+              "player2_waiting", "player2_cable", "shot", "shader", "display", "cheats", "cheats_one",
               "link_linked", "link_lost", "link_left"):
     EXTRA.setdefault("popup-" + _kind, ("demo", "PS1", ["--popup", _kind]))
 # A Famicom Disk System game's disk as L1 and R1 move it (src/diskpopup.h)
@@ -1753,7 +1850,8 @@ EXTRA.setdefault("popup-speed-whole", ("demo", "PS1", ["--popup", "speed", "4"])
 EXTRA.setdefault("popup-speed-max", ("demo", "PS1", ["--popup", "speed", "0"]))
 EXTRA.setdefault("popup-speed-one", ("demo", "PS1", ["--popup", "speed", "2"]))
 # The Hotkeys list (src/hotkeys_screen.h): MENU > System's, at its top and its
-# end (Home, Reset Hotkeys, the footer for MENU's chords); a game's, Applies To on each
+# end (Home, Reset Hotkeys, the footer for MENU's chords), on the Microphone
+# with its own footer; a game's, Applies To on each
 # of its three and All Controls at the end; the capture screen waiting and
 # with SELECT and Y down; the swap question; Reset Hotkeys' question for each
 # scope; and Reset Game's question over the game
@@ -1775,8 +1873,20 @@ for _name, _flags in (
         ("menu-keys", ["--hotkeys", "109"]),
         ("menu-capture", ["--hotkeys", "107", "--hk-capture", "1"]),
         ("menu-capture-keys", ["--hotkeys", "107", "--hk-capture", "2", "--hk-key", "4"]),
-        ("menu-swap", ["--hotkeys", "107", "--hk-ask", "1"])):
+        ("menu-swap", ["--hotkeys", "107", "--hk-ask", "1"]),
+        # MENU Button (src/menubutton.h), first of MENU's rows, its footer
+        ("menu-button", ["--hotkeys", "110"]),
+        # the Microphone (HK_MIC), last of the game's hotkeys, its footer
+        ("mic", ["--hotkeys", "9"])):
     EXTRA.setdefault("hotkeys-" + _name, ("demo", "PS1", _flags))
+# MENU Button set to SELECT held (its words), to R3 and to L3 (the stick's
+# glyph where the handheld has it, its own key's where it has none to offer)
+EXTRA.setdefault("hotkeys-menu-button-hold", ("demo", "PS1", ["--hotkeys", "110", "--menu-button", "select"]))
+EXTRA.setdefault("hotkeys-menu-button-r3", ("demo", "PS1", ["--hotkeys", "110", "--menu-button", "r3"]))
+EXTRA.setdefault("hotkeys-menu-button-l3", ("demo", "PS1", ["--hotkeys", "110", "--menu-button", "l3"]))
+# ...and its chords' rows with it, MENU drawn as the button that opens it
+EXTRA.setdefault("hotkeys-menu-keys-r3", ("demo", "PS1", ["--hotkeys", "109", "--menu-button", "r3"]))
+EXTRA.setdefault("hotkeys-menu-keys-hold", ("demo", "PS1", ["--hotkeys", "109", "--menu-button", "select"]))
 # Fast Forward and its speed under it (src/hotkeys.h): as they come, None and
 # 2x; set, SELECT+Y and Max, both in the accent-ink, in MENU > System's and a
 # game's; and its capture screen
@@ -1788,19 +1898,34 @@ EXTRA.setdefault("hotkeys-ff-game", ("demo", "PS1", ["--screen", "games", "--hk-
                                                      "--hotkeys", "120"]))
 SHOT_LIB["hotkeys-ff-game"] = {"hotkeys": "1;ffwd:y,ffspeed:max"}
 EXTRA.setdefault("hotkeys-ff-capture", ("demo", "PS1", ["--hotkeys", "9", "--hk-capture", "2", "--hk-key", "3"]))
-# NES Player 2 (src/p2.h): its page over a paused NES game in every state
-# (--player2), the code on the hotspot with nobody yet and its address under
-# it, a player connected, the cable, before A on each link, with neither
-# plugged in, after a failure, the hotspot's start, and the stop on each
-# link; on the joined Wi-Fi network its code with the PIN, before A, coming
-# back from the hotspot, the hotspot with Y back to the network, and a long
-# network name; and the in-game menu on its row, which says connected
+# Player 2 (src/p2.h): its one page over a paused NES game in every state
+# (--player2), the choice of who plays player 2 at its top. Under the phone:
+# the code on the hotspot with nobody yet and its address under it, a player
+# connected, the cable, before A on each link, with neither plugged in,
+# after a failure, the hotspot's start, and the stop on each link; on the
+# joined Wi-Fi network its code with the game's PIN, before A, coming back
+# from the hotspot, the hotspot with Y back to the network, and a long
+# network name; a system with three players (two lines, one a friend's in).
+# Off and Same Buttons under the cursor, before A and once
+# on, each with a friend's phone on (Off stops it, Same Buttons cannot be
+# taken), Same Buttons on with the cursor on the phone, and a game with no
+# phone (two choices). The in-game menu on its row: connected (Phone ·
+# Connected), Same Buttons, the cable (Cable · Waiting and Connected),
+# and an SNES game's row, which has Same Buttons alone
 for _kind in ("hotspot", "connected", "cable", "off", "off-cable", "none", "failed", "starting",
               "closing", "closing-cable", "network", "network-off", "joining", "network-own",
-              "network-long"):
+              "network-long", "cable-connected", "players3", "pick-off", "pick-same", "same", "same-off", "same-phone", "taken",
+              "off-stops", "nophone", "nophone-same"):
     EXTRA.setdefault("player2-" + _kind, ("demo", "NES", ["--screen", "games", "--player2", _kind]))
 EXTRA.setdefault("gamemenu-player2", ("demo", "NES", ["--screen", "games", "--gamemenu", "4",
                                                        "--player2", "connected"]))
+EXTRA.setdefault("gamemenu-player2-same", ("demo", "NES", ["--screen", "games", "--gamemenu", "4",
+                                                            "--player2", "same"]))
+EXTRA.setdefault("gamemenu-player2-cable", ("demo", "NES", ["--screen", "games", "--gamemenu", "4",
+                                                             "--player2", "cable"]))
+EXTRA.setdefault("gamemenu-player2-cable-connected", ("demo", "NES", ["--screen", "games", "--gamemenu", "4",
+                                                                       "--player2", "cable-connected"]))
+EXTRA.setdefault("gamemenu-player2-snes", ("demo", "SFC", ["--screen", "games", "--gamemenu", "4"]))
 # The Game Boy's Link Cable (src/link.h, DESIGN.md 11.72): its page over a
 # paused Game Boy game in every state (--link), Host and Join, the host's
 # network starting and waiting, the joiner looking and the hosts found, joining,
@@ -1813,8 +1938,17 @@ for _kind in ("tiles", "starting", "waiting", "looking", "found", "joining", "li
               "failed-code", "cable-tiles", "cable-waiting", "cable-joining", "failed-cable",
               "cable-tiles-host", "failed-cable-join", "held", "lost-ask"):
     EXTRA.setdefault("link-" + _kind, ("demo", "GB", ["--screen", "games", "--link", _kind]))
-# ...and the joiner's keyboard asking for the code the host shows
-EXTRA.setdefault("keyboard-link", ("demo", "PS1", ["--keyboard", "0", "48", "--kb-link"]))
+# ...and the joiner's number pad asking for the code the host shows (DESIGN.md
+# 11.5): its four places empty and the focus on 1, as it opens; two digits
+# typed and the focus on the 8 just typed; all four, on done; and three,
+# on delete
+EXTRA.setdefault("keypad-link", ("demo", "PS1", ["--keypad", "4", "--kb-link"]))
+EXTRA.setdefault("keypad-link-typed", ("demo", "PS1", ["--keypad", "4", "48", "--kpsel", "2", "1",
+                                                       "--kb-link"]))
+EXTRA.setdefault("keypad-link-full", ("demo", "PS1", ["--keypad", "4", "4821", "--kpsel", "3", "2",
+                                                      "--kb-link"]))
+EXTRA.setdefault("keypad-link-delete", ("demo", "PS1", ["--keypad", "4", "482", "--kpsel", "3", "0",
+                                                        "--kb-link"]))
 for _name, _kind in (("gamemenu-link", "linked"), ("gamemenu-link-waiting", "waiting"),
                      ("gamemenu-link-lost", "lost"), ("gamemenu-link-no-adapter", "no-adapter")):
     EXTRA.setdefault(_name, ("demo", "GB", ["--screen", "games", "--gamemenu", "4", "--link", _kind]))
@@ -1843,6 +1977,15 @@ UPDATE_STATES = {
     # A download cut short, Wi-Fi gone: it says it goes on by itself
     "update-stopped-offline": ("state stopped\ninstalled 0.1.0\nversion 0.1.1\nkind system\n"
                                "done 31000000\ntotal 83000000\ndownload 83000000\ntime {now}\n", False),
+    # At work: the program runs (UPDATE_RUNNING), so B goes on in the background
+    # and Y is Cancel, while it downloads or checks its files; written into its
+    # slot, only B
+    "update-downloading": ("state downloading\ninstalled 0.1.0\nversion 0.1.1\nkind system\n"
+                           "done 31000000\ntotal 83000000\ndownload 83000000\ntime {now}\n", True),
+    "update-verifying": ("state verifying\ninstalled 0.1.0\nversion 0.1.1\nkind system\n"
+                         "done 52000000\ntotal 83000000\nfiles 214 301\ntime {now}\n", True),
+    "update-installing": ("state installing\ninstalled 0.1.0\nversion 0.1.1\nkind system\n"
+                          "done 24000000\ntotal 83000000\ntime {now}\n", True),
     "update-error": ("state error\ntime {now}\n", True),
     "update-error-download": ("state error\nversion 0.1.1\ndownload 83000000\nkind system\ntime {now}\n", True),
     "update-needs-system": ("state needs-system\nversion 0.3.0\ntime {now}\n", True),
@@ -1854,14 +1997,37 @@ UPDATE_STATES = {
     "update-space-old": ("state space\nversion 0.2.0\ndownload 14200000\ntime {now}\n", True),
     "update-available-offline": ("state available\nversion 0.1.1\ndownload 83000000\nkind system\ntime {now}\n", False),
     "update-ready": ("state ready\nversion 0.1.1\nkind system\ntime {now}\n", True),
+    # Roll Back to the other system slot: going back with this folder, which
+    # runs on that system, said in full; and one refused, as this folder does
+    # not run on it (docs/updates.md, "A system update")
+    "update-rollback-stays": ("state rollback\nversion 0.0.9\nkind system\nother 0.0.9\n"
+                              "rollback-folder stays\ntime {now}\n", True),
+    "update-no-rollback": ("state no-rollback\nother 0.0.9\nrollback-folder refused\ntime {now}\n", True),
     # The update channel (docs/updates.md, "Channels"): a test build on
     # Stable waits for a newer stable release, said where the bar goes
     # (UPDATE_VERSION's installed version); and the Test channel, said there
     "update-stable-waits": ("state uptodate\nversion 1.1.0\ntime {now}\n", True),
     "update-test-channel": ("state available\nversion 1.1.1-rc.8\ndownload 14200000\nchannel test\n"
                             "time {now}\n", True),
+    # Over Flash Drive (docs/updates.md), no network: ZyperOS's release that
+    # ZyperOS Installer put on the card, found there (its size from the
+    # computer, A installs), and a folder whose files did not pass the checks,
+    # removed (the program back at idle, the refusal said once)
+    "update-drive": ("state available\nversion 0.1.1\ndownload 14200000\nsize 168000000\nsource drive\n"
+                     "time {now}\n", False),
+    "update-drive-refused": ("state idle\nmessage the folder ZyperOS Installer put on the card was refused, "
+                             "and removed\ntime {now}\n", False),
 }
 EXTRA.update({name: ("demo", "PS1", ["--update"]) for name in UPDATE_STATES})
+# What the update program and ZyperOS Installer leave in the state folder
+# for those (src/main.c, up_view): the installer's folder with this device's
+# list (named by the card's userdata folder, as on a handheld its device's),
+# and the program's mark of a folder it refused
+# The states where the update program is at work: the shot holds the lock the
+# launcher asks (src/main.c, up_running) while it is taken
+UPDATE_RUNNING = {"update-downloading", "update-verifying", "update-installing"}
+UPDATE_FILES = {"update-drive": {"drive/ZyperOS-{device}-update.txt": ""},
+                "update-drive-refused": {"drive-refused": "error\n"}}
 # The installed version a state's shot stands on (the card's ZyperOS/VERSION),
 # 0.1.0 for every other shot
 UPDATE_VERSION = {"update-stable-waits": "1.1.1-rc.7", "menu-update-row-installed": "1.1.1-smartpro.dram.1"}
@@ -1912,6 +2078,12 @@ UPDATE_PROGRAM |= set(UPDATE_ROW)
 # measure: "Not measured yet") and measured worn ("81% estimate"). The
 # launcher reads these files for the gauge's folder (ZYPEROS_BATTERY_DIR,
 # plat_battery_info_path), made for the shot.
+# The shots that draw a second card (by their names' starts): the image's
+# "has" line names cardslot for them (ZYPEROS_SYSTEM_FILE), as a system with
+# cardslot has it, and nothing of a second card shows without it
+# (card2_offered, src/card2lib.h)
+CARDSLOT_SHOTS = ("card2-", "ask-card2-", "storage-tabs", "storage-card2", "menu-storage-two")
+
 BATTERY_DIRS = {
     "about-1-unmeasured": {"charge_full": "1730000\n", "charge_full_design": "1730000\n",
                            "charge_full_learned": "0\n"},
@@ -1920,6 +2092,69 @@ BATTERY_DIRS = {
 }
 for _name in BATTERY_DIRS:
     EXTRA.setdefault(_name, ("demo", "PS1", ["--about", "1"]))
+
+# MENU > System > Storage on a handheld with a second card slot (the R36S,
+# DESIGN.md 11.32): a tab for each card, the second card's tab in each of
+# cardslot's states, Eject's wait and refusal, Games on Both Cards' question
+# and the pop-ups, on the launcher's stand-in cards (--storage card2...,
+# src/storage_screen.c). A handheld with one slot draws the page as it was.
+for _name, _flags in {
+    "storage-tabs": ["main"],
+    "storage-card2": ["card2"],
+    "storage-card2-off": ["card2-off"],
+    "storage-card2-eject": ["card2", "eject"],
+    "storage-card2-both-row": ["card2", "both"],
+    "storage-card2-system": ["card2", "system"],
+    "storage-card2-other": ["card2", "other"],
+    "storage-card2-both": ["card2-both"],
+    "storage-card2-many": ["card2-many", "both"],
+    "storage-card2-both-many": ["card2-both-many"],
+    "storage-card2-ejecting": ["card2-ejecting"],
+    "storage-card2-busy": ["card2-busy"],
+    "storage-card2-out": ["card2-out"],
+    "storage-card2-ejected": ["card2-ejected"],
+    "storage-card2-reading": ["card2-reading"],
+    "storage-card2-checking": ["card2-checking"],
+    "storage-card2-unreadable": ["card2-unreadable"],
+    "storage-card2-held": ["card2-held"],
+    "storage-card2-first": ["card2-first"],
+    "storage-card2-pop-joined": ["card2-pop-joined"],
+    "storage-card2-pop-left": ["card2-pop-left"],
+    "storage-card2-pop-ejected": ["card2-pop-ejected"],
+    "storage-card2-unread": ["card2-unread", "unread"],
+    "storage-card2-unread-many": ["card2-unread-many", "unread"],
+    "storage-card2-unread-one": ["card2-unread-one", "unread"],
+    "storage-card2-repair-row": ["card2-unread", "repair"],
+    "storage-card2-checked": ["card2-checked", "repair"],
+    "storage-card2-repair": ["card2-repair"],
+    "storage-card2-repairing": ["card2-repairing"],
+    "storage-card2-repaired": ["card2-repaired"],
+    "storage-card2-repaired-some": ["card2-repaired-some"],
+    "storage-card2-repaired-unread": ["card2-repaired-unread"],
+    "storage-card2-repaired-unread-one": ["card2-repaired-unread-one"],
+    "storage-card2-repair-busy": ["card2-repair-busy"],
+    "storage-card2-repair-refused": ["card2-repair-refused"],
+    "storage-card2-pop-unread": ["card2-pop-unread", "unread"],
+}.items():
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--storage", *_flags]))
+
+# cardslot's state file for a shot (src/card2.h's stand-ins): the text of
+# ZYPEROS_CARDSLOT_STATE, and a folder made for ZYPEROS_CARD2, the mount.
+# MENU > System's Storage row with a second card in: "36.2 + 76.8 GB free".
+# Flash Drive's page for two drives (DESIGN.md 11.18), on a handheld with a
+# second card slot (the R36S; one with a single slot draws its page for one):
+# the second card's state as plastron's cardslot writes it, the card's own
+# label, and with no label "the second card"
+CARD2_STATES = {
+    "menu-storage-two": "seq 3\nstate mounted\nslot TF2\nfs exfat\nkind exFAT\nlabel GAMES\n"
+                        "serial 1A2B-3C4D\nsize 255869321216\n",
+    "usb-drive-two": "seq 3\nstate mounted\nslot TF2\ndisk mmcblk1\ndev /dev/mmcblk1p1\nfs exfat\nkind exFAT\n"
+                     "label GAMES\nserial 1A2B-3C4D\nsize 255869321216\nmount /mnt/SDCARD2\n",
+    "usb-drive-two-unnamed": "seq 3\nstate unreadable\nslot TF2\ndisk mmcblk1\ndev \nlabel \nsize 255869321216\n",
+}
+EXTRA.setdefault("menu-storage-two", ("demo", "PS1", ["--menu-tab", "4", "--menu", "Storage"]))
+for _name in ("usb-drive-two", "usb-drive-two-unnamed"):
+    EXTRA.setdefault(_name, ("demo", "PS1", ["--usb-drive", "0", "two"]))
 
 # The Install PortMaster page (src/pminstall.c) in its states with the
 # longest words: its status as res/portmaster/pm-install.py writes it, and
@@ -1969,6 +2204,14 @@ EXTRA["portmaster-details"] = ("pmcard", "PRT", ["--screen", "games", "--info"])
 # contrast and Zyper's frame, in English)
 EXTRA["portload"] = ("portdocs", "PRT", ["--portload", "Star Farm"])
 EXTRA["portload-later"] = ("portdocs", "PRT", ["--portload-later", "--portload", "Star Farm"])
+# Where SELECT held opens MENU (MENU > System > Hotkeys > MENU Button) on a
+# handheld with no MENU key of its own, the words say to hold SELECT: the way
+# back from the port loading screen, the tutorial's Settings and Leave a Game.
+# A handheld with its own key keeps its key's words in these shots
+for _name, _flags in (("portload-later-hold", ["--portload-later", "--portload", "Star Farm"]),):
+    EXTRA[_name] = ("portdocs", "PRT", _flags + ["--menu-button", "select"])
+EXTRA["tour-menu-hold"] = ("demo", "PS1", ["--tour", "menu", "2000", "--menu-button", "select"])
+EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-button", "select"])
 
 # A game's loading picture (src/loadstate.c, DESIGN.md 11.73): a start's, the
 # cover zoomed in, at each of its three lines (a zip unpacking, its bar part
@@ -2140,6 +2383,15 @@ def all_systems_card(card):
 # fails.
 KNOWN_KEYS = set()
 
+# Strings that slide where a layout made before the taller canvas shows them,
+# each its own change to come (DESIGN.md section 14), said and not failed:
+# Date & Time's note "Wi-Fi sets the clock when connected" is wider than
+# MENU's panel on every handheld; on a 768-unit canvas it is under the rows
+# and seen only when the list goes round (no shot shows it there), and on the
+# R36S Plus's 1024 the panel has room for it, so it is in view and slides, as
+# it does on 4:3 when it is seen.
+KNOWN_SLIDES = {"datetime.wifi_sets"}
+
 
 # The scratch cards every run shoots from, by name
 CARDS = ["demo", "empty", "scummvm", "openbor", "ports", "all", "portdocs", "media", "pmcard", "psp",
@@ -2189,11 +2441,37 @@ def clone(src, dst):
         shutil.copytree(src, dst, symlinks=True)
 
 
+# A card's folders that nothing writes while it is shot, as make_cards made
+# them: the system icons on every card, the menu music, the tutorial's
+# pictures and the Shader list's from res/, and the stand-in BIOS files. No
+# shot's files go there (SHOT_FILES, SHOT_TEXT), and the launcher writes
+# only STATE.
+READ_ONLY = ("ZyperOS/res", "ZyperOS/system-icons", "Bios")
+
+
+def clone_card(src, dst):
+    """A card of make_cards as dst, a run's own to write but for READ_ONLY,
+    which are src's, linked. Each run copied its cards whole: where the file
+    system clones (APFS) that cost nothing, but where it cannot (ext4 and
+    overlayfs, as in Docker and on GitHub's runners) it was 316 MB a run,
+    49 MB of each card the same res/ folders, and every handheld and
+    language at once (72 runs in tools/merge-train.py's Linux half) ran the disk
+    out: ENOSPC under /tmp/zyperos-i18n-en-.../demo, more with each
+    handheld added. What a run copies now is what its shots may write, about
+    3 MB, whatever the file system."""
+    def read_only(folder, names):
+        return [n for n in names if (Path(folder) / n).relative_to(src).as_posix() in READ_ONLY]
+
+    shutil.copytree(src, dst, symlinks=True, ignore=read_only)
+    for rel in READ_ONLY:
+        if (src / rel).is_dir():
+            (dst / rel).symlink_to(src / rel, target_is_directory=True)
+
+
 def clone_cards(template, tmp):
-    """The cards of make_cards into tmp/, a run's own to write: eighteen
-    runs share one copy's blocks and take a quarter of a second each"""
+    """The cards of make_cards into tmp/, a run's own to write (clone_card)"""
     for name in CARDS:
-        clone(template / name, Path(tmp) / name)
+        clone_card(template / name, Path(tmp) / name)
     return {name: Path(tmp) / name for name in CARDS}
 
 
@@ -2221,6 +2499,82 @@ def reset_state(template, card):
 STOP = threading.Event()
 # Every scratch folder this run made, deleted at its end whatever happens
 SCRATCH = []
+
+
+# THE ROOM ON A TALLER CANVAS (DESIGN.md 2). A handheld whose image is
+# another's (config/handhelds' second word: the R36S Plus, carried by the
+# R36S's image) and whose canvas is taller than that one's (1024 x 1024
+# against 1024 x 768) is held to it on every English shot: what sits by an
+# edge of the screen on the 4:3 canvas keeps to that edge (the top bar, the
+# key hints at the foot), and a piece in the middle stays there, so each edge's
+# plain band (rows with nothing drawn in them) grows by at most half the
+# height the taller canvas adds, and a little more. A part made for the 4:3
+# block's foot and left at y 720 leaves the whole added height plain under it,
+# and fails. An edge with nothing near it on the 4:3 canvas (a band a quarter
+# of its height or more: a page that ends high) has nothing to keep there.
+ROOM_ROW = 8         # units a row of the measure
+ROOM_SLACK = 16      # units an edge may move past half the added height
+ROOM_NEAR = 192      # a band this tall on the 4:3 canvas: nothing near that edge
+ROOM_STEP = 6        # levels of gray a plain band's next row may differ by
+ROOM_SEEN = {}       # (handheld, shot): (top band, bottom band, the canvas's height)
+ROOM_LOCK = threading.Lock()
+
+
+def room_pairs():
+    """(taller, its image's handheld) for each carried handheld"""
+    return [(d, image) for d, image in handheld_rows() if d != image]
+
+
+def room_edges(png):
+    """(top band, bottom band, height) of a shot, in canvas units: the plain
+    rows (each 8 units, 32 samples across within 3 levels of gray) from each
+    edge, each within ROOM_STEP of the row before it. A ground the screen
+    did not draw changes slowly if at all (a blur, a gradient); a step is the
+    edge of something drawn, such as a picture's flat ground in the
+    screenshot viewer, which is not room left plain. None without Pillow."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    im = Image.open(png).convert("L")
+    w, h = im.size
+    n = h // ROOM_ROW
+    raw = im.resize((32, n), Image.BOX).tobytes()
+    rows = [raw[r * 32:(r + 1) * 32] for r in range(n)]
+    plain = [max(row) - min(row) <= 3 for row in rows]
+    mean = [sum(row) / 32 for row in rows]
+
+    def band(order):
+        k = 0
+        for i, r in enumerate(order):
+            if not plain[r] or (i and abs(mean[r] - mean[order[i - 1]]) > ROOM_STEP):
+                break
+            k += 1
+        return k
+    return band(range(n)) * ROOM_ROW, band(range(n - 1, -1, -1)) * ROOM_ROW, h
+
+
+def room_check(runs):
+    """What does not keep to its edge on a taller canvas, as failures of the
+    taller handheld's English run"""
+    bad = {}
+    for tall, short in room_pairs():
+        if (tall, "en") not in runs or (short, "en") not in runs:
+            continue
+        for (d, name), (t, b, h) in sorted(ROOM_SEEN.items()):
+            if d != tall or (short, name) not in ROOM_SEEN:
+                continue
+            t0, b0, h0 = ROOM_SEEN[(short, name)]
+            most = (h - h0) // 2 + ROOM_SLACK
+            if h <= h0:
+                continue
+            for edge, here, there in (("top", t, t0), ("foot", b, b0)):
+                if there < ROOM_NEAR and here - there > most:
+                    bad.setdefault(tall, []).append(
+                        "en/%s: off its %s edge on the %d-unit canvas: %d units plain there, %d on %s's %d "
+                        "(at most %d more): keep it to the edge, or the piece in the middle (src/canvas.h)"
+                        % (name, edge, h, here, there, short, h0, most))
+    return bad
 
 
 def run_language(code, shots, binary, keep, theme="light", device="pixel2", first=True, template=None):
@@ -2263,6 +2617,10 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     source.write_text("file:///nonexistent\n")
                 elif source.exists():
                     source.unlink()
+                for _rel, _text in UPDATE_FILES.get(name, {}).items():
+                    _f = up / _rel.format(device=(card / "userdata").name)
+                    _f.parent.mkdir(parents=True, exist_ok=True)
+                    _f.write_text(_text)
             elif up.is_dir():
                 # Back to the demonstration card's own, for the shots after
                 (up / "status").write_text((UPDATE_ROW.get(name) or UPDATE_STATUS_FOR.get(name, R.UPDATE_STATUS)).format(now=int(time.time())))
@@ -2281,6 +2639,16 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 pm.mkdir(exist_ok=True)
                 (pm / "status").write_text(PM_STATES[name][0])
                 env["ZYPEROS_PM_STATUS"] = str(pm / "status")
+            if name in CARD2_STATES:
+                c2 = Path(tmp) / ("card2-" + name)
+                (c2 / "mount").mkdir(parents=True, exist_ok=True)
+                (c2 / "state").write_text(CARD2_STATES[name])
+                env["ZYPEROS_CARDSLOT_STATE"] = str(c2 / "state")
+                env["ZYPEROS_CARD2"] = str(c2 / "mount")
+            if name.startswith(CARDSLOT_SHOTS):
+                system = Path(tmp) / "system-cardslot"
+                system.write_text("has cardslot\n")
+                env["ZYPEROS_SYSTEM_FILE"] = str(system)
             if name in BATTERY_DIRS:
                 bat = Path(tmp) / ("battery-" + name)
                 bat.mkdir(exist_ok=True)
@@ -2297,8 +2665,16 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 set_lib(card, SHOT_LIB.get(name), True)
                 set_files(card, SHOT_FILES.get(name), True)
                 set_text(card, SHOT_TEXT.get(name), True)
-                r = subprocess.run(command, cwd=ROOT, env=env, text=True, errors="replace",
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                busy = None
+                if name in UPDATE_RUNNING:
+                    busy = open(up / "lock", "w")
+                    fcntl.flock(busy, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                try:
+                    r = subprocess.run(command, cwd=ROOT, env=env, text=True, errors="replace",
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                finally:
+                    if busy:
+                        busy.close()
                 R.set_settings(card, SHOT_SETTINGS.get(name), False)
                 set_lib(card, SHOT_LIB.get(name), False)
                 set_files(card, SHOT_FILES.get(name), False)
@@ -2308,9 +2684,11 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
             def failed(r):
                 # A row this handheld has not (the Strength row where there are
                 # no GPU shaders) is said, not failed: on the first handheld a
-                # missing row is a renamed one, and fails
+                # missing row is a renamed one, and fails, but for a row only
+                # some handhelds have (SOME_HANDHELDS)
                 ok_anyway = name in R.CORNER_OWN and R.CORNER_OWN[name] in r.stdout
-                if not first and r.returncode and re.search(r"--menu: no row called", r.stdout):
+                if (not first or name in SOME_HANDHELDS) and r.returncode and \
+                        re.search(r"--menu: no row called", r.stdout):
                     return False
                 return bool(r.returncode and not ok_anyway) or not target.is_file()
 
@@ -2359,12 +2737,17 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 elif line.startswith("i18n: "):
                     notes.append("%s/%s: %s" % (code, name, line[6:]))
             row = re.search(r"--menu: no row called (.*)", r.stdout)
-            if not first and r.returncode and row:
+            if (not first or name in SOME_HANDHELDS) and r.returncode and row:
                 print("not on %s: %s/%s: no row %s" % (device, code, name, row.group(1).strip()))
                 continue
             if failed(r):
                 failures.append("%s/%s: the shot failed twice (exit %d): %s" % (
                     code, name, r.returncode, last_words(r)))
+            elif code == "en" and any(device in pair for pair in room_pairs()):
+                edges = room_edges(target)
+                if edges:
+                    with ROOM_LOCK:
+                        ROOM_SEEN[(device, name)] = edges
     return device, code, notes, failures, data, drawn
 
 
@@ -2645,6 +3028,11 @@ def check():
         for n in sorted(listed - set(gone)):
             print("note %s is in tools/i18n-unshot.txt but is drawn (or gone): "
                   "python3 tools/i18n-shots.py --write-unshot" % n)
+    if any((t, "en") in runs and (o, "en") in runs for t, o in room_pairs()):
+        if importlib.util.find_spec("PIL") is None:
+            print("note the room on a taller canvas is not measured: no Pillow (python3 -m pip install Pillow)")
+        for device, said_bad in room_check(runs).items():
+            results[(device, "en")][1].extend(said_bad)
     bad = 0
     for device, code in runs:
         notes, failures = results[(device, code)][:2]
@@ -2655,6 +3043,8 @@ def check():
         # said, not failed, until its own fix (DESIGN.md section 14)
         known = [n for n in notes if " into a key or a more mark " in n and
                  n.split(": ")[0].split(":")[-1].split("/")[-1] in KNOWN_KEYS]
+        known += [n for n in notes if ": slides: " in n and n not in known and
+                  KNOWN_SLIDES & set(strings_of(code).label(n.split(": slides: ", 1)[1]).split("/"))]
         for n in known:
             print("known " + n)
         notes = [n for n in notes if n not in known]

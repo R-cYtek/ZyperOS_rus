@@ -477,6 +477,14 @@ bits, ax = live_run("ffset", "60:select;63:select+x;67:;90:select;93:select+x;97
                     "SETHOTKEYS\tkeys=ffwd:x\tffspeed=1.5\n", 130)
 check("SETHOTKEYS keys=ffwd:x ffspeed=1.5: SELECT+X goes to 1.5x and back",
       "HOTKEYS\tok=1" in got and speeds() == ["1.5", "1"], (got, speeds()))
+# The launcher's FN switch on Fast Forward (SETFFWD, ZyperOS's src/fnswitch.h):
+# said after the RUN, the game goes to its speed at its next turn with no
+# press, and Fast Forward's hotkey still turns it back
+bits, ax = live_run("ffhold", "", "SETFFWD\ton=1\n", 60, "\tffspeed=3")
+check("SETFFWD on=1 after RUN ffspeed=3: 3x at once, no press", speeds() == ["3"], speeds())
+bits, ax = live_run("ffholdkey", "60:select;63:select+y;67:;", "SETFFWD\ton=1\n", 100,
+                    "\thotkeys=faster:r2,slower:l2,ffwd:y")
+check("SETFFWD on=1, then Fast Forward's hotkey: 2x, then 1x", speeds() == ["2", "1"], speeds())
 bits, ax = live_run("ffsteps", "40:select;43:select+r2;46:select;49:select+r2;52:select;"
                     "55:select+r2;58:select;61:select+r2;64:select;67:select+r2;70:;",
                     "", 110)

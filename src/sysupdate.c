@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* What MENU > System Update says. See src/sysupdate.h, and the update lab
- * (docs/design/mock/update-lab.html) for the page this lays out. */
+ * (2026-11-05) for the page this lays out. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,7 +18,7 @@ static const struct { const char *word; su_state st; } STATES[] = {
 	{ "installing", SU_INSTALLING },
 	{ "ready", SU_READY }, { "stopped", SU_STOPPED }, { "error", SU_ERROR },
 	{ "battery", SU_BATTERY }, { "space", SU_SPACE }, { "rollback", SU_ROLLBACK },
-	{ "too-big", SU_TOO_BIG },
+	{ "too-big", SU_TOO_BIG }, { "no-rollback", SU_NO_ROLLBACK },
 };
 
 void su_status_parse(const char *text, su_status *out)
@@ -63,10 +63,18 @@ void su_status_parse(const char *text, su_status *out)
 			out->system = !strcmp(val, "system");
 		} else if (!strcmp(line, "other")) {
 			snprintf(out->other, sizeof out->other, "%s", val);
+		} else if (!strcmp(line, "rollback-folder")) {
+			out->rb_folder = !strcmp(val, "back")    ? SU_RB_BACK :
+			                 !strcmp(val, "stays")   ? SU_RB_STAYS :
+			                 !strcmp(val, "refused") ? SU_RB_REFUSED : SU_RB_UNSAID;
 		} else if (!strcmp(line, "message")) {
 			snprintf(out->message, sizeof out->message, "%s", val);
 		} else if (!strcmp(line, "time")) {
 			out->time = strtoll(val, NULL, 10);
+		} else if (!strcmp(line, "pid")) {
+			out->pid = strtol(val, NULL, 10);
+		} else if (!strcmp(line, "source")) {
+			out->drive = !strcmp(val, "drive");
 		}
 	}
 }
@@ -164,12 +172,23 @@ static void key(su_page *p, const char *button, const char *label, su_action act
 	p->nkeys++;
 }
 
-/* "14 MB to download · 168 MB in all" */
+/* Somewhere to look and install from: a network, or the folder ZyperOS
+ * Installer put on the card over Flash Drive */
+static bool reach(const su_view *v)
+{
+	return v->wifi || v->drive;
+}
+
+/* "14 MB to download · 168 MB in all"; from the folder on the card, "From
+ * the computer · 168 MB" */
 static void size_line(const su_view *v, char *buf, size_t n)
 {
 	char d[24], t[24];
 	su_size(v->st.download > 1 ? v->st.download : 0, d, sizeof d);
-	if (v->st.system)
+	if (v->st.drive && v->drive && !v->st.system) {
+		su_size(v->st.size ? v->st.size : v->st.download, t, sizeof t);
+		snprintf(buf, n, T(S_UPDATE_SIZE_DRIVE), t);
+	} else if (v->st.system)
 		/* The system's root and kernel, and with them its ZyperOS */
 		snprintf(buf, n, T(S_UPDATE_SIZE_SYSTEM), d);
 	else if (v->st.size) {
@@ -184,7 +203,7 @@ static void size_line(const su_view *v, char *buf, size_t n)
  * it cannot work */
 static void download_key(su_page *p, const su_view *v, const char *label)
 {
-	if (!v->wifi) {
+	if (!reach(v)) {
 		snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_NEED_WIFI_DOWNLOAD));
 	} else if (v->battery < SU_MIN_BATTERY && !v->charging) {
 		snprintf(p->warn, sizeof p->warn,
@@ -197,7 +216,9 @@ static void download_key(su_page *p, const su_view *v, const char *label)
 static void rollback_key(su_page *p, const su_view *v)
 {
 	char l[sizeof p->keys[0].label];
-	if (!v->prev[0]) return;
+	/* None where the update program said it would refuse: the folder
+	 * does not run on the other slot's system */
+	if (!v->prev[0] || v->st.rb_folder == SU_RB_REFUSED) return;
 	snprintf(l, sizeof l, T(S_UPDATE_ROLL_BACK_TO), v->prev);
 	key(p, "Y", l, SUA_ROLLBACK);
 }
@@ -205,10 +226,13 @@ static void rollback_key(su_page *p, const su_view *v)
 /* The version a status is about. A system's (kind system) is the running
  * system's: the folder can be ahead of it, as after an updater too old to
  * read the system's list took the folder's alone, and the system is still
- * the one to update. A folder's, and a step back, the folder's. */
+ * the one to update. A step back to the other slot's system is a system's
+ * too: the folder may stay as it is (rollback-folder stays), and the step
+ * is done once that system runs. A folder's, and a folder's step back, the
+ * folder's. */
 static const char *have(const su_view *v)
 {
-	if (v->st.system && v->system[0] && v->st.state != SU_ROLLBACK) return v->system;
+	if (v->st.system && v->system[0]) return v->system;
 	return v->installed;
 }
 
@@ -243,7 +267,7 @@ void su_page_build(const su_view *v, su_page *p)
 		snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_UNSUPPORTED));
 		snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_UNSUPPORTED_HOW));
 		/* The check is cheap and says the same if nothing changed */
-		if (v->wifi && !running) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
+		if (reach(v) && !running) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
 		key(p, "B", T(S_UPDATE_BACK), SUA_BACK);
 		return;
 	}
@@ -259,12 +283,14 @@ void su_page_build(const su_view *v, su_page *p)
 
 	switch (s) {
 	case SU_IDLE:
-		if (v->wifi) {
+		if (reach(v)) {
 			snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_NOT_LOOKED));
 			key(p, "A", T(S_UPDATE_LOOK), SUA_CHECK);
 		} else {
 			snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_NEED_WIFI_LOOK));
 		}
+		/* The folder from the computer was refused: that is the news */
+		if (v->drive_refused) snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_DRIVE_NOT_INSTALLED));
 		break;
 	case SU_CHECKING:
 		snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_LOOKING));
@@ -285,14 +311,15 @@ void su_page_build(const su_view *v, su_page *p)
 		 * (docs/updates.md, "Channels") */
 		if (!v->test && strchr(v->installed, '-'))
 			snprintf(p->line, sizeof p->line, T(S_UPDATE_STABLE_WAITS), v->installed);
-		if (v->wifi) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
+		if (reach(v)) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
 		break;
 	}
 	case SU_AVAILABLE:
 	case SU_BATTERY:
 		size_line(v, p->sub, sizeof p->sub);
 		p->notes = v->notes;
-		download_key(p, v, T(S_UPDATE_DOWNLOAD));
+		/* From the folder on the card nothing is downloaded: A installs */
+		download_key(p, v, v->st.drive && v->drive ? T(S_UPDATE_INSTALL) : T(S_UPDATE_DOWNLOAD));
 		break;
 	case SU_COPYING:
 	case SU_DOWNLOADING:
@@ -306,7 +333,9 @@ void su_page_build(const su_view *v, su_page *p)
 			snprintf(p->bar_right, sizeof p->bar_right, T(S_UPDATE_FILES_OF), v->st.files_done, v->st.files_total);
 			p->frac = frac((unsigned long long)v->st.files_done, (unsigned long long)v->st.files_total);
 		} else if (s == SU_DOWNLOADING) {
-			snprintf(p->bar_left, sizeof p->bar_left, "%s", T(S_UPDATE_DOWNLOADING));
+			/* From the folder on the card: read off it, no network */
+			snprintf(p->bar_left, sizeof p->bar_left, "%s",
+			         v->st.drive ? T(S_UPDATE_INSTALLING) : T(S_UPDATE_DOWNLOADING));
 			of_size(v->st.done, v->st.total, p->bar_right, sizeof p->bar_right);
 			p->frac = frac(v->st.done, v->st.total);
 		} else if (s == SU_INSTALLING) {
@@ -320,13 +349,16 @@ void su_page_build(const su_view *v, su_page *p)
 			p->frac = frac(v->st.done, v->st.total);
 		}
 		key(p, "B", T(S_UPDATE_BACK_GOES_ON), SUA_BACK);
+		/* Cancel while it downloads or checks its files; once the root is
+		 * being written into its slot it goes on to the end */
+		if (s != SU_INSTALLING) key(p, "Y", T(S_PANEL_CANCEL), SUA_CANCEL);
 		return;
 	case SU_STOPPED:
 		size_line(v, p->sub, sizeof p->sub);
 		/* With no network it waits, and says it goes on by itself: the
 		 * launcher continues a cut download once Wi-Fi is back (main.c,
 		 * tick_update_daily), from the byte it stopped at */
-		if (!v->wifi) snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_RESUMES));
+		if (!reach(v)) snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_RESUMES));
 		p->notes = v->notes;
 		if (v->st.total) {
 			p->bar = true;
@@ -348,11 +380,11 @@ void su_page_build(const su_view *v, su_page *p)
 		if (v->st.version[0]) {
 			size_line(v, p->sub, sizeof p->sub);
 			snprintf(p->warn, sizeof p->warn, "%s", T(S_UPDATE_DOWNLOAD_FAILED));
-			if (v->wifi) key(p, "A", T(S_UPDATE_TRY_AGAIN), SUA_DOWNLOAD);
+			if (reach(v)) key(p, "A", T(S_UPDATE_TRY_AGAIN), SUA_DOWNLOAD);
 		} else {
 			snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_COULD_NOT_LOOK));
 			snprintf(p->warn, sizeof p->warn, "%s", T(S_UPDATE_NO_SERVER));
-			if (v->wifi) key(p, "A", T(S_UPDATE_TRY_AGAIN), SUA_CHECK);
+			if (reach(v)) key(p, "A", T(S_UPDATE_TRY_AGAIN), SUA_CHECK);
 		}
 		break;
 	case SU_SPACE:
@@ -373,13 +405,13 @@ void su_page_build(const su_view *v, su_page *p)
 		} else {
 			snprintf(p->warn, sizeof p->warn, "%s", T(S_UPDATE_CARD_FULL));
 		}
-		if (v->wifi) key(p, "A", T(S_UPDATE_CHECK_AGAIN), SUA_DOWNLOAD);
+		if (reach(v)) key(p, "A", T(S_UPDATE_CHECK_AGAIN), SUA_DOWNLOAD);
 		else snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_NEED_WIFI_DOWNLOAD));
 		break;
 	case SU_NEEDS_SYSTEM:
 		snprintf(p->sub, sizeof p->sub, T(S_UPDATE_NEEDS_SYSTEM), v->st.version);
 		snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_USE_INSTALLER));
-		if (v->wifi && !running) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
+		if (reach(v) && !running) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
 		break;
 	case SU_TOO_BIG:
 		/* A card keeps the slot size it was laid out with
@@ -387,14 +419,24 @@ void su_page_build(const su_view *v, su_page *p)
 		snprintf(p->sub, sizeof p->sub, "%s", T(S_UPDATE_NEEDS_FRESH));
 		snprintf(p->warn, sizeof p->warn, "%s", T(S_UPDATE_TOO_BIG));
 		snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_USE_INSTALLER));
-		if (v->wifi && !running) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
+		if (reach(v) && !running) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
 		break;
 	case SU_ROLLBACK:
 		snprintf(p->sub, sizeof p->sub, T(S_UPDATE_GOING_BACK_TO), v->st.version);
 		snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_GOES_BACK_NEXT_START));
+		/* Back to the other slot's system with this folder, which runs
+		 * on it: said, as the player may expect the folder to go too */
+		if (v->st.rb_folder == SU_RB_STAYS && v->installed[0])
+			snprintf(p->warn, sizeof p->warn, T(S_UPDATE_ROLLBACK_STAYS), v->installed);
 		key(p, "A", T(S_UPDATE_RESTART_NOW), SUA_RESTART);
 		key(p, "B", T(S_UPDATE_LATER), SUA_BACK);
 		return;
+	case SU_NO_ROLLBACK:
+		/* Asked for anyway (a page that had no word on the other slot
+		 * yet): refused, and why */
+		snprintf(p->warn, sizeof p->warn, T(S_UPDATE_NO_ROLLBACK), v->installed, v->st.other);
+		if (v->wifi && !running) key(p, "A", T(S_UPDATE_LOOK_AGAIN), SUA_CHECK);
+		break;
 	case SU_UNSUPPORTED:
 		break;
 	}
@@ -409,6 +451,12 @@ void su_page_build(const su_view *v, su_page *p)
 	if (v->test && !p->bar && !p->line[0] && !p->warn[0] &&
 	    (s == SU_IDLE || s == SU_UPTODATE || s == SU_AVAILABLE))
 		snprintf(p->line, sizeof p->line, "%s", T(S_UPDATE_ON_TEST));
+	/* A folder from the computer refused (update/drive-refused): said
+	 * once, where a problem is said, and the screen lets it go after */
+	if (v->drive_refused && !p->warn[0]) {
+		snprintf(p->warn, sizeof p->warn, "%s", T(S_UPDATE_DRIVE_BAD));
+		p->refused_said = true;
+	}
 	key(p, "B", T(S_UPDATE_BACK), SUA_BACK);
 	rollback_key(p, v);
 	/* A problem takes What's New's place */
@@ -422,16 +470,19 @@ bool su_channel_next(bool test, int answer)
 
 su_auto_do su_auto_step(su_auto *a, const su_view *v, unsigned now_ms, long long now_s)
 {
-	bool joined = v->wifi && !a->wifi_was, cut;
+	bool joined = reach(v) && !a->wifi_was, cut;
 
-	a->wifi_was = v->wifi;
+	a->wifi_was = reach(v);
 	if (!a->backoff) a->backoff = 120000;
-	if (v->st.state == SU_UNSUPPORTED || v->running || !v->wifi) return SU_AUTO_NONE;
+	if (v->st.state == SU_UNSUPPORTED || v->running || !reach(v)) return SU_AUTO_NONE;
+	/* A folder from the computer, not looked at yet: a look at once */
+	if (v->drive && !v->drive_looked) return SU_AUTO_CHECK;
 	/* Cut short: stopped, or killed at work (the power went) */
 	cut = v->st.state == SU_STOPPED || v->st.state == SU_DOWNLOADING || v->st.state == SU_COPYING ||
 	      v->st.state == SU_VERIFYING || v->st.state == SU_INSTALLING;
-	/* Over a phone's mobile data nothing large starts by itself */
-	if (cut && v->metered) return SU_AUTO_NONE;
+	/* Over a phone's mobile data nothing large starts by itself; from the
+	 * folder on the card nothing comes over it */
+	if (cut && v->metered && !v->drive) return SU_AUTO_NONE;
 	if (cut) {
 		if (joined) a->backoff = 120000;
 		if (!joined && a->resumed_at && now_ms - a->resumed_at < a->backoff) return SU_AUTO_NONE;
@@ -454,7 +505,8 @@ const char *su_menu_value(const su_view *v, char *buf, size_t n)
 	case SU_DOWNLOADING:
 	case SU_VERIFYING:
 	case SU_INSTALLING:
-		if (v->running) snprintf(buf, n, "%s", T(S_UPDATE_VALUE_DOWNLOADING));
+		if (v->running)
+			snprintf(buf, n, "%s", v->st.drive ? T(S_UPDATE_INSTALLING) : T(S_UPDATE_VALUE_DOWNLOADING));
 		else snprintf(buf, n, T(S_UPDATE_VALUE_AVAILABLE), v->st.version);
 		break;
 	case SU_AVAILABLE:

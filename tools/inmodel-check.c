@@ -34,6 +34,7 @@
 #include "../src/i18n.h"
 #include "../src/inengine.h"
 #include "../src/inmodel.h"
+#include "../src/menubutton.h"
 #include "../src/menukeys.h"
 #include "../src/tour.h"
 #include "../src/device/evcode.h"
@@ -132,6 +133,8 @@ static void rig_init(rig *r, const device_profile *p)
 	r->e.battery = battery;
 	ie_init(&r->e, p);
 	r->sk = (ie_sink){ &r->st, s_set, s_hold, s_press, s_hand };
+	/* Its first MENU Button, as the launcher starts with it */
+	ie_menu_as(&r->e, &r->sk, mb_stand_in(mb_default(p)));
 	r->now = 100000u;
 	g_capture = false;
 	g_caught = -1;
@@ -292,6 +295,29 @@ static int code_of(const device_profile *p, in_button b)
 	return -1;
 }
 
+/* The code that is MENU on `p` with its first MENU Button (src/menubutton.h):
+ * its own key's, or on a handheld with none the stick's press that is MENU
+ * there (the R36H's R3) */
+static int menu_code(const device_profile *p)
+{
+	return code_of(p, mb_button(mb_default(p)));
+}
+
+/* What `b`'s code is on `p` with its first MENU Button: MENU for the
+ * stick's press that is MENU there (the R36H's R3), else `b` */
+static in_button as_worn(const device_profile *p, in_button b)
+{
+	const in_button as = mb_stand_in(mb_default(p));
+
+	return b == as && (as == IN_R3 || as == IN_L3) ? IN_MENU : b;
+}
+
+/* The word MENU is named by on `p`, as the launcher names it (mb_shown) */
+static const char *menu_word_of(const device_profile *p)
+{
+	return mb_menu_word(p, mb_shown(p, mb_default(p)));
+}
+
 static int count_true(const bool *v, int n)
 {
 	int i, c = 0;
@@ -390,6 +416,10 @@ static void table(const device_profile *p)
 	if (p->chords.stick_dpad)
 		ck(p->input.stick[DEV_STICK_L].present && p->input.stick[DEV_STICK_L].first == IN_LEFT &&
 		   printed(p, IN_L3), "%s: the pages' left stick is its d-pad, by L3", p->id);
+	/* The pages name HOME for Home where it prints one and sends it (the
+	 * Brick Pro), and never where it does not */
+	ck(p->chords.home_key == (printed(p, IN_HOME) && code_of(p, IN_HOME) >= 0),
+	   "%s: Home named by a HOME key exactly where it has one", p->id);
 }
 
 /* ---- the caps the codes are under ------------------------------------------ */
@@ -420,8 +450,9 @@ static void codes(const device_profile *p)
 	rig r;
 
 	for (i = 0; i < p->input.n_keys; i++) {
-		const in_button k = p->input.keys[i].b;
-		const char *name = in_info_of(k)->name;
+		/* The MENU Button's stick press is MENU, by its own name */
+		const in_button k = as_worn(p, p->input.keys[i].b);
+		const char *name = in_info_of(p->input.keys[i].b)->name;
 		const bool tap = (k == IN_L2 || k == IN_R2) && p->chords.lr2_taps;
 		int down_presses;
 
@@ -449,10 +480,10 @@ static void codes(const device_profile *p)
 
 	/* MENU and a volume key: brightness where it has no keys for it */
 	rig_init(&r, p);
-	key(&r, code_of(p, IN_MENU), 1);
+	key(&r, menu_code(p), 1);
 	key(&r, code_of(p, IN_VOLUP), 1);
 	key(&r, code_of(p, IN_VOLUP), 0);
-	key(&r, code_of(p, IN_MENU), 0);
+	key(&r, menu_code(p), 0);
 	idle(&r);
 	if (p->chords.bright == DEV_BRIGHT_MENU_VOL)
 		ck(r.presses[IN_BRIGHTUP] == 1 && !r.presses[IN_VOLUP] && !r.presses[IN_MENU],
@@ -482,10 +513,10 @@ static void codes(const device_profile *p)
 
 static void chord(rig *r, in_button k)
 {
-	key(r, code_of(r->p, IN_MENU), 1);
+	key(r, menu_code(r->p), 1);
 	key(r, code_of(r->p, k), 1);
 	key(r, code_of(r->p, k), 0);
-	key(r, code_of(r->p, IN_MENU), 0);
+	key(r, menu_code(r->p), 0);
 	idle(r);
 }
 
@@ -504,6 +535,11 @@ static void chords(const device_profile *p)
 			ck(!r.presses[b] && !r.presses[IN_MENU], "%s: MENU+%s is the chord alone", p->id, hk_key_name(k));
 			ck(act == MK_SHOT ? g_shots == 1 && !g_locks : g_locks == 1 && !g_shots,
 			   "%s: MENU+%s does its job once", p->id, hk_key_name(k));
+		} else if (b == IN_START) {
+			/* Home's chord (tools/zyhome.c): START goes through, and MENU's
+			 * hold ends there, so MENU opens nothing (Home's pill, 11.6) */
+			ck(r.presses[b] == 1 && !r.presses[IN_MENU] && !g_shots && !g_locks,
+			   "%s: MENU+START let go early is START, and MENU opens nothing", p->id);
 		} else {
 			ck(r.presses[b] == 1 && r.presses[IN_MENU] == 1 && !g_shots && !g_locks,
 			   "%s: MENU+%s, no chord, is %s, then MENU", p->id, hk_key_name(k), hk_key_name(k));
@@ -555,6 +591,40 @@ static void capture(const device_profile *p)
 
 /* ---- the sticks --------------------------------------------------------------- */
 
+/* Auto Off's hand on stick `i` (ie_sticks_pushed), the sticks read as they
+ * are (`raw`, the calibration's and Try It's) or as buttons: a push past
+ * the dead middle but short of the d-pad's line, which is no button either
+ * way, and a whole push, which is one only while not raw, are a hand on
+ * it; let go, none */
+static void pushed(rig *r, int i, bool raw)
+{
+	const dev_stick *s = &r->p->input.stick[i];
+	const int dead = s->dead > AX_FLAT ? s->dead : AX_FLAT;
+	/* A third of the way past the dead middle: under the d-pad's half */
+	const float part = (float)(dead + (AX_MAX - dead) / 3) / AX_MAX;
+	const char *how = raw ? "read as it is" : "as buttons";
+	const char *which = i ? "right" : "left";
+	int d;
+
+	ie_sticks_raw(&r->e, raw);
+	idle(r);
+	for (d = 0; d < 4; d++) {
+		const float fx = d == 0 ? -1.0f : d == 1 ? 1.0f : 0.0f, fy = d == 2 ? -1.0f : d == 3 ? 1.0f : 0.0f;
+
+		stick(r, i, fx * part, fy * part);
+		ck(ie_sticks_pushed(&r->e) && count_true(r->st.held, IN_COUNT) == 0,
+		   "%s: the %s stick %s, pushed short of the d-pad's line: a hand on it, no button", r->p->id, which, how);
+		stick(r, i, fx, fy);
+		ck(ie_sticks_pushed(&r->e) && (count_true(r->st.held, IN_COUNT) == 0) == raw,
+		   "%s: the %s stick %s, pushed all the way: a hand on it, %s", r->p->id, which, how,
+		   raw ? "no button" : "its button");
+		stick(r, i, 0, 0);
+		ck(!ie_sticks_pushed(&r->e), "%s: the %s stick %s, let go: no hand on it", r->p->id, which, how);
+	}
+	ie_sticks_raw(&r->e, false);
+	idle(r);
+}
+
 static void sticks(const device_profile *p)
 {
 	static const float DIR[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
@@ -571,6 +641,9 @@ static void sticks(const device_profile *p)
 		stick(&r, i, -drift, drift);
 		ck(count_true(r.st.held, IN_COUNT) == 0, "%s: the %s stick resting off its middle is still",
 		   p->id, i ? "right" : "left");
+		ck(!ie_sticks_pushed(&r.e), "%s: ...and no hand on it, for Auto Off", p->id);
+		pushed(&r, i, false);
+		pushed(&r, i, true);
 		for (d = 0; d < 4; d++) {
 			const in_button want = (in_button)(s->first + d);
 
@@ -613,6 +686,8 @@ static outcome expect(const device_profile *p, tour_step s, in_button b)
 	if (s == TOUR_UNLOCK && (b == IN_SELECT || b == IN_START)) return X_QUIET;
 	if (b == IN_START) return X_SKIP;
 	if (b == IN_POWER) return s == TOUR_POWER ? X_DONE : X_CALLER;
+	/* HOME goes Home through zyhome, outside the launcher: no lesson's */
+	if (b == IN_HOME) return X_QUIET;
 	if (b == IN_VOLUP || b == IN_VOLDN)
 		return s == TOUR_VOL ? X_DONE : s == TOUR_BRIGHT ? X_WRONG : X_QUIET;
 	if (b == IN_BRIGHTUP || b == IN_BRIGHTDN) return s == TOUR_BRIGHT ? X_DONE : X_QUIET;
@@ -641,7 +716,7 @@ static const char *said(const device_profile *p, in_button b)
 		return b == IN_RS_UP ? "Up on the right stick" : b == IN_RS_DOWN ? "Down on the right stick"
 		     : b == IN_RS_LEFT ? "Left on the right stick" : "Right on the right stick";
 	case IK_LEVEL:  return b == IN_VOLUP || b == IN_VOLDN ? "volume" : "brightness";
-	case IK_KEY:    if (b == IN_MENU) return dev_menu_word(p); break;
+	case IK_KEY:    if (b == IN_MENU) return menu_word_of(p); break;
 	case IK_FACE:
 	case IK_SHOULDER:
 	case IK_POWER:
@@ -684,7 +759,7 @@ static void answered(rig *r, tour_step s, const char *what, outcome want, const 
 static void tutorial(const device_profile *p)
 {
 	static const float DIR[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
-	const char *menu = dev_menu_word(p);
+	const char *menu = menu_word_of(p);
 	const bool fn = p->chords.bright == DEV_BRIGHT_MENU_VOL;
 	char what[64], also[32];
 	int s, i, d;
@@ -696,7 +771,7 @@ static void tutorial(const device_profile *p)
 	for (s = TOUR_FIRST_LESSON; s < TOUR_FIRST_LESSON + TOUR_LESSONS; s++) {
 		/* Every code alone */
 		for (i = 0; i < p->input.n_keys; i++) {
-			const in_button b = p->input.keys[i].b;
+			const in_button b = as_worn(p, p->input.keys[i].b);
 			outcome want = expect(p, (tour_step)s, b);
 			const char *ext = NULL;
 
@@ -766,9 +841,9 @@ static void tutorial(const device_profile *p)
 	 * the reward (the R36S test of 1.1.1-test.3: X had none) */
 	rig_init(&r, p);
 	tour_on(&r, TOUR_QUIT);
-	key(&r, code_of(p, IN_MENU), 1);
+	key(&r, menu_code(p), 1);
 	ck(!tour_key_checked(&r.t, 0), "%s: %s held in Leave a Game is not counted yet", p->id, menu);
-	key(&r, code_of(p, IN_MENU), 0);
+	key(&r, menu_code(p), 0);
 	idle(&r);
 	ck(tour_key_checked(&r.t, 0) && !tour_key_checked(&r.t, 1),
 	   "%s: %s let go in Leave a Game checks its glyph, X's not yet", p->id, menu);
@@ -816,8 +891,8 @@ static void tutorial(const device_profile *p)
 
 	/* The right stick wherever the tutorial judges a press, not the
 	 * lessons alone: wrong on the welcome and in every choice, named; on
-	 * the language step a press, which stops the languages going round;
-	 * nothing at the finish, which takes A alone */
+	 * the language step nothing, the cursor where it was; nothing at the
+	 * finish, which takes A alone */
 	if (p->input.stick[DEV_STICK_R].present) {
 		static const tour_step judged[] = { TOUR_WELCOME, TOUR_THEME, TOUR_HOME, TOUR_SOUNDS, TOUR_MUSIC };
 		size_t j;
@@ -841,10 +916,11 @@ static void tutorial(const device_profile *p)
 			}
 		rig_init(&r, p);
 		tour_on(&r, TOUR_LANG);
+		tour_lang_from(&r.t, 2);
 		stick(&r, DEV_STICK_R, 1, 0);
 		stick(&r, DEV_STICK_R, 0, 0);
-		ck(r.t.lang_touched && !r.t.lang_moved && r.t.step == TOUR_LANG,
-		   "%s: the right stick stops the languages going round, and moves no cursor", p->id);
+		ck(tour_lang_focus(&r.t) == 2 && r.t.step == TOUR_LANG,
+		   "%s: the right stick moves no cursor in the language step", p->id);
 		rig_init(&r, p);
 		tour_on(&r, TOUR_FINISH);
 		stick(&r, DEV_STICK_R, 1, 0);
@@ -861,7 +937,7 @@ static void tutorial(const device_profile *p)
  * nothing, MENU alone the menu, MENU+VOL the backlight where it is MENU's */
 static void portkeys(const device_profile *p)
 {
-	int k, menu = code_of(p, IN_MENU), vol = code_of(p, IN_VOLUP);
+	int k, menu = menu_code(p), vol = code_of(p, IN_VOLUP);
 	int64_t t = 0;
 	pk_step s[16];
 	pkkeys pk;
@@ -877,6 +953,7 @@ static void portkeys(const device_profile *p)
 		for (a = 0; a < 2; a++) {
 			pkkeys_init(&pk);
 			pkkeys_use(&pk, &p->input);
+			pkkeys_menu_as(&pk, mb_stand_in(mb_default(p)));
 			pkkeys_menu_keys(&pk, a == 0 ? b : IN_NONE, a == 1 ? b : IN_NONE);
 			e[0] = (pk_key){ t, (uint16_t)menu, 1 };
 			e[1] = (pk_key){ t + 5000, (uint16_t)c, 1 };
@@ -885,19 +962,20 @@ static void portkeys(const device_profile *p)
 			pkkeys_pass(&pk, e, 4, INT64_MAX, 0, s, 16);
 			acts = pkkeys_menu_acts(&pk);
 			ck(acts == 1u << (a == 0 ? MK_SHOT : MK_LOCK) && !pkkeys_menu_tapped(&pk),
-			   "%s: portkeys: %s+%s is the %s, and MENU opens nothing", p->id, dev_menu_word(p),
+			   "%s: portkeys: %s+%s is the %s, and MENU opens nothing", p->id, menu_word_of(p),
 			   hk_key_name(k), a == 0 ? "screenshot" : "lock");
 		}
 	}
 	pkkeys_init(&pk);
 	pkkeys_use(&pk, &p->input);
+	pkkeys_menu_as(&pk, mb_stand_in(mb_default(p)));
 	pkkeys_menu_keys(&pk, IN_L1, IN_L2);
 	{
 		pk_key e[2] = { { t, (uint16_t)menu, 1 }, { t + 80000, (uint16_t)menu, 0 } };
 
 		pkkeys_pass(&pk, e, 2, INT64_MAX, 0, s, 16);
 		ck(pkkeys_menu_tapped(&pk) && !pkkeys_menu_acts(&pk), "%s: portkeys: %s alone is the menu", p->id,
-		   dev_menu_word(p));
+		   menu_word_of(p));
 	}
 	if (p->chords.bright == DEV_BRIGHT_MENU_VOL) {
 		pk_key e[4] = { { t, (uint16_t)menu, 1 }, { t + 5000, (uint16_t)vol, 1 },
@@ -905,7 +983,7 @@ static void portkeys(const device_profile *p)
 		const int m = pkkeys_pass(&pk, e, 4, INT64_MAX, 0, s, 16);
 
 		ck(m == 1 && s[0].kind == PK_BRIGHT && !pkkeys_menu_tapped(&pk) && !pkkeys_menu_acts(&pk),
-		   "%s: portkeys: %s+VOL+ is the backlight, and MENU opens nothing", p->id, dev_menu_word(p));
+		   "%s: portkeys: %s+VOL+ is the backlight, and MENU opens nothing", p->id, menu_word_of(p));
 	}
 }
 

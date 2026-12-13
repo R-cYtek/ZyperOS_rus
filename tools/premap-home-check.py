@@ -31,6 +31,7 @@ import re
 import shutil
 import socket
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -109,12 +110,12 @@ class Run:
         subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
         # The handheld's own database, as the launcher's db_dev keeps it:
         # MENU's settings with no --set of their own (home.hidden, core.GB)
-        with sqlite3.connect(card / 'userdata/zyperos.db') as db:
+        with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
             for kv in settings:
                 db.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', tuple(kv.split('=', 1)))
         # The card's own library, as db_lib keeps it: Favorites ("fav.<TAG>\t<file>")
         if library:
-            with sqlite3.connect(card / 'shared/.zyperos/library.db') as db:
+            with closing(sqlite3.connect(card / 'shared/.zyperos/library.db')) as db, db:
                 for k, v in library:
                     db.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', (k, v))
         pid = os.getpid()

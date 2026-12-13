@@ -85,18 +85,24 @@ static bool kv(const char *text, const char *key, char *out, int cap)
 	return false;
 }
 
+#define SAID_MAX (16 * 1024)   /* 80 kernel lines and the firmware's, with room */
 bool wifi_up(void)
 {
-	char out[128];
+	char out[128], *said;
 	int i;
 
 	if (wpa(out, sizeof out, "ping", NULL, NULL, NULL) == 0 &&
 	    strstr(out, "PONG")) return true;
 
+	/* What the script says goes to the log if Wi-Fi does not come up: why,
+	 * as far as the system can tell (the Brick's names its chip driver's
+	 * kernel lines and its firmware files' sums), all a player with no
+	 * network has to send. A longer answer is cut at SAID_MAX */
+	said = malloc(SAID_MAX);
 	{
 		char *argv[] = { (char *)"/etc/init.d/wpa_supplicant",
 		                 (char *)"start", NULL };
-		spawn_capture(argv, NULL, 0, 0);
+		spawn_capture(argv, said, said ? SAID_MAX : 0, 0);
 	}
 	/* The stock start_service retries `ifconfig wlan0 up` five times with
 	 * usleep 500000 between, so the socket is not there the instant this
@@ -104,8 +110,11 @@ bool wifi_up(void)
 	for (i = 0; i < 20; i++) {
 		sleep(1);
 		if (wpa(out, sizeof out, "ping", NULL, NULL, NULL) == 0 &&
-		    strstr(out, "PONG")) return true;
+		    strstr(out, "PONG")) { free(said); return true; }
 	}
+	fprintf(stderr, "wifi: Wi-Fi On did not come up\n");
+	if (said && said[0]) fprintf(stderr, "%s%s", said, said[strlen(said) - 1] == '\n' ? "" : "\n");
+	free(said);
 	return false;
 }
 
@@ -322,6 +331,16 @@ int wifi_scan(wifi_net *out, int max)
 static bool wpa_running(void)
 {
 	return access(WPA_SOCK "/" WLAN, F_OK) == 0;
+}
+
+void wifi_turn(bool on)
+{
+	char *argv[] = { (char *)"/etc/init.d/wpa_supplicant",
+	                 (char *)(on ? "start" : "stop"), NULL };
+
+	if (on == wpa_running()) return;
+	if (spawn_detached(argv, NULL, NULL) < 0)
+		fprintf(stderr, "wifi: could not %s the service\n", on ? "start" : "stop");
 }
 
 wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
@@ -569,6 +588,7 @@ void wifi_join_temp_end(void)
 bool wifi_up(void) { return false; }
 void wifi_down(void) { }
 long wifi_down_begin(void) { return -1; }
+void wifi_turn(bool on) { (void)on; }
 int wifi_scan(wifi_net *out, int max) { (void)out; (void)max; return -1; }
 int wifi_known(wifi_net *out, int max) { (void)out; (void)max; return 0; }
 bool wifi_scan_start(void) { return false; }

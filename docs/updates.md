@@ -53,7 +53,10 @@ sign <key id> <base64 Ed25519 signature>
   (`res/update/min-system-<id>`, which `tools/update-pack.py` reads for the
   device it packs). Raise a device's in the commit that makes its folder need
   something new from its image (a library, a kernel driver); a device with an
-  older image is then told to use the installer.
+  older image is then told to use the installer. The folder carries it too,
+  as `MIN-SYSTEM` beside `VERSION` (`mk/payload.sh` writes it from the same
+  file, and `update-pack.py` refuses a folder whose `MIN-SYSTEM` is not the
+  list's): Roll Back to the other system slot reads it on the card.
 - Unknown keywords before `end` are read past, so a later format can add a
   line. A change an old updater must not read past changes the first line.
   Format 2 (`zyperos-update 2`) is the one such change so far: a system's
@@ -82,7 +85,9 @@ sign <key id> <base64 Ed25519 signature>
 `zyperos-update` (`update/`, shipped in the folder, linked to the image's
 libcurl, OpenSSL and zlib) does the work beside the launcher, so a download
 goes on when the player leaves the screen. The launcher starts it and reads
-its status file (`.userdata/pixel2/update/status`).
+its status file (`.userdata/pixel2/update/status`). Its log, and the boot
+switch's, is `update/log` beside it (`log.1` the one before, at 256 KB);
+both go into Settings' logs pack as `update.log` and `update.log.1`.
 
 The launcher looks by itself each time Wi-Fi connects (unless it looked in
 the last 5 minutes) and once a day, and says a new release once, by Zyper
@@ -127,6 +132,15 @@ keys and the device, and compares:
    whether the download stopped or the handheld went off in the middle of
    it, and again after 2, 4, 8 ... up to 32 minutes while it keeps stopping
    on the same network. The page says so while there is no network.
+   **Cancel** is different from a cut. The page's Y sends `SIGUSR1` to the
+   running program (its pid is in the status file); it stops as a cut does,
+   then removes `ZyperOS.next/` (or the system's `.zyperos-system/`, closed
+   files and all) and writes `available` again for the same release, with
+   what it takes from the network counted from nothing. Nothing is staged and
+   the next Download starts whole. It is offered while the program downloads
+   or checks its files, not once the update is `ready`, nor while a system is
+   being written into its slot (`installing`); a Cancel that arrives then
+   leaves the status as it is (`update/main.c`, `do_cancel`).
 6. Every file again, read back off the card (the page cache dropped), against
    the signed list. A file that does not match is fetched again once, then
    the update is refused (`error`).
@@ -153,7 +167,10 @@ point leaves a state the next start finishes:
 **Roll Back** (one step) asks the next start to swap `ZyperOS/` and
 `ZyperOS.prev/`, so a step forward is the same again. Refused when the
 previous version is older than the image's own ZyperOS, which the init
-script would copy straight back over it.
+script would copy straight back over it. On a card with two system slots
+and a system in the other one, Roll Back goes to that system instead, and
+the folder goes back with it only when it is that system's own (layer 2,
+"A system update").
 
 What it costs: the download is the changed files only (a launcher-only
 release is a few MB; a release that changes cores, more). The card holds up
@@ -321,10 +338,71 @@ as ZyperOS's web page, then on GitHub Pages (about 0.5 GB a release on a
 the page to a stand-in for the launcher (`tools/portal-serve.c update=on`),
 and `make check-update` installs from a `cable/` folder with the program.
 
+## Over Flash Drive
+
+For a handheld with no network at all and no browser at hand: Flash Drive
+makes the card's ZYPEROS the computer's, so ZyperOS Installer puts the
+update on it itself. The installer is a program, not a page, so GitHub's
+files are no problem for it. As over the cable, the computer only carries
+the files: nothing it puts there is trusted without the signature and the
+hashes.
+
+1. As Flash Drive starts, the launcher writes `.zyperos-handheld` at the
+   card's root: the device, `ZyperOS/VERSION`, the system's version, whether
+   the card has two system slots, the Update Channel, and whether updates
+   work here (`updates on`, or `updates off no-program|no-system|no-key`).
+   It is all the installer reads of the handheld. The launcher's next start
+   removes it.
+2. ZyperOS Installer lists the Flash Drive with that handheld's version and
+   channel, and offers one thing for it: **Update over Flash Drive**. It
+   never writes an image there (installer/README.md).
+3. It picks the release the handheld's own update program would pick
+   (Channels, above): on Stable the newest release, on Test the newest
+   release candidate with this device's list when it is newer. It downloads
+   that release's SHA256SUMS once and checks each file against it: the
+   folder's list and pack, and on a card with slots the system's list and
+   pack when that system is newer than the handheld's. A list must name its
+   pack with the size and SHA-256 the release gives it. A system's closed
+   files (the Brick's and the Smart Pro's) come from where its list says they
+   are published, each checked against the list, into `closed/`.
+4. Before any pack downloads it checks the room: the packs, the closed
+   files, the copy the update program makes of the folder, and the program's
+   own 32 MB margin. A release that needs a newer system than the handheld's
+   with no system to bring is refused there too: only a card reader's Update
+   writes a system then.
+5. Everything goes in `.userdata/<device>/update/drive.new/`, renamed to
+   `drive/` once every file is whole, so a copy cut short is never taken for
+   a whole one (the next start removes a `drive.new/` left behind). The
+   installer writes nothing else on the card and asks no password. Then it
+   ejects the Flash Drive. It trusts the card's folders no more than its
+   files: the volume must be a mount point (a drive's root on Windows), and
+   every folder from there to `drive/`, `closed/` too, must be a plain folder
+   under it, never a link. A card formatted with links (ext4, APFS, HFS+)
+   could otherwise send what is removed and written to the computer's own
+   folders; such a card is refused before anything is written.
+6. The eject ends Flash Drive and ZyperOS starts again. With a folder in
+   `drive/` it looks at once, with no network: `zyperos-update check` and
+   `download` take `drive/` as their source when none is named (a `--source`
+   given, the cable's, goes first), with the same checks as every source.
+   Zyper says it once ("ZyperOS 1.2.0 is on the card"), and
+   MENU > System Update offers **A Install**, then **A Restart Now** as over
+   Wi-Fi.
+7. Once the update program has used the folder (installed, or the release
+   the handheld has), or refused it (a list or a pack changed on the
+   computer), it removes it, under its own lock. A refused folder leaves
+   `drive-refused`, and the page says once that it was not installed. One cut
+   short (the battery, a restart) stays for the next try.
+
+`make check-update` installs from a `drive/` folder with the program (also
+cut short, refused, and with a cable source named);
+`tools/sysupdate-check.c` holds the page's words; the installer's
+`drive.rs` tests what it writes and what it refuses (`cargo test` in
+installer/src-tauri).
+
 ## Layer 2: the system image (two slots)
 
 **Approved by me on 2026-11-05** in the system image lab
-(`docs/design/mock/system-update-lab.html`): two full root slots, the
+(System Update's layer 2): two full root slots, the
 layout on new installs only, the bootloader through the installer only.
 Built and tested in QEMU and on the Pixel 2 (`docs/device-test-ab.md`).
 **512 MB slots since 2026-11-06**: the root with ZyperOS's payload
@@ -430,8 +508,24 @@ the page looks again.
   trial), not by copying over the card's: a system that falls back gets the
   folder that went with it back too.
 - **Roll Back** on a card with slots goes to the system in the other slot
-  (`rollback`: `slot=<other>`), and the folder that came with the newer
-  system goes back with it.
+  (`rollback`: `slot=<other>`). The older image's start never puts its own
+  ZyperOS over a newer one, so the folder is decided here, and the status
+  says which (`rollback-folder`):
+  - `back`: `ZyperOS.prev` is that system's own folder (its `VERSION` is the
+    system's version: the one its first start switched out). It goes back
+    with it: `update/rollback`, which that system's first start swaps in.
+  - `stays`: there is none (an update took the folder alone in between, as
+    an updater too old to read a system's list does), and the running
+    folder runs on that system: its `MIN-SYSTEM` is not newer. The page
+    says the folder stays.
+  - `refused`: neither, or a folder with no `MIN-SYSTEM`. The restart would
+    leave a launcher on a system it does not run on, so there is no Roll
+    Back: the page offers none (the check says `refused`), and a `rollback`
+    asked for anyway changes nothing and says why (`state no-rollback`,
+    `ZyperOS 0.2.0 needs system 0.2.0 or newer, and slot a holds 0.1.0`).
+
+  The step is done once the system it went to runs: a status `rollback`
+  with `kind system` is about the system, not the folder.
 - The loader is never written over the air.
 
 ### Closed files
@@ -450,8 +544,15 @@ System Update brings them.
   the card, and where it is published. The packages check against it and
   write the image's lists from it (`/usr/share/zyperos/closed/*.list`: size,
   name, sum and URL a line), which `init.d/brick` checks the card against at
-  every start. `make brick-fetch` and the installer's `build.rs` read the
-  same file, and `make check-brick-closed` holds them all to it.
+  every start, each file by its size only: reading all their bytes costs boot
+  time. Their sums are read only when the Wi-Fi radio did not come up: the
+  Wi-Fi script (`init.d/wpa_supplicant`) then says in `zyperos.log` which of
+  the XR829's files is whole, damaged or missing, and how to put it back
+  (Update card in the installer, or a System Update to a newer system, below).
+  `make brick-fetch` reads the same file, and `make check-brick-closed` holds
+  them all to it. The installer reads the image's own lists, out of its system
+  partition, so a card always gets the files the system it writes needs,
+  whatever release the installer came with.
 - **Its name is its bytes.** A file's name on the card is its SHA-256's
   first 16 digits, a dash and its own name (`f702cd028538830b-fw_xr829.bin`).
   A file whose bytes change is a new name beside the old one, never written
@@ -465,7 +566,9 @@ System Update brings them.
   copy of TrimUI's firmware, on GitHub, at pinned commits).
 - **Before the switch.** `zyperos-update`, about to install a system, looks
   at each closed file in `closed/`: one that is not there with its size and
-  sum is downloaded from its URL (https only, the folder's `cacert.pem`)
+  sum is taken from the source folder's own `closed/` when the source is a
+  folder (`file://`, as over Flash Drive, where ZyperOS Installer put them),
+  else downloaded from its URL (https only, the folder's `cacert.pem`),
   into the staging's `.closed/` and checked. Then each goes into `closed/`
   as `<name>.new`, checked as it is copied, renamed and read back off the
   card, the boot partition's room counted with the slot's kernel. Only then

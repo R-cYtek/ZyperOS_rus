@@ -52,6 +52,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -146,6 +147,7 @@ def launch_sh(tmp):
         put(zy / 'diatom', '#!/bin/sh\nexit 0\n')
         put(zy / 'zyperos.elf', f'''#!/bin/sh
 case $1 in
+--kernel-follow) exit 0 ;;
 --mp4-follow)
 	echo "follow start $$" >> "{calls}"
 	trap 'echo "follow TERM" >> "{calls}"; exit 0' TERM
@@ -378,7 +380,6 @@ def ask(sock, line, timeout=10):
     s.settimeout(timeout)
     s.connect(str(sock))
     s.sendall((line + '\n').encode())
-    s.shutdown(socket.SHUT_WR)
     out = b''
     while True:
         b = s.recv(4096)
@@ -485,8 +486,9 @@ def launcher(tmp):
         check(rc == 10 and not restart.exists(), f'B is Continue, and no restart file is left ({rc})')
 
         print('On-Screen Stats over your PICO-8:')
-        hud = lambda: (lambda c: (c.execute("SELECT value FROM settings WHERE key='hud'").fetchone() or [None])[0])(
-            sqlite3.connect(str(db)))
+        def hud():
+            with closing(sqlite3.connect(str(db))) as c:
+                return (c.execute("SELECT value FROM settings WHERE key='hud'").fetchone() or [None])[0]
         m = start('menu-hud', ['--port-menu', 'PICO8', cart])
         ok = m.up('Game', 'Continue') and m.step('r1', 'Display', 'Display')
         tab = m.rows() if ok else []

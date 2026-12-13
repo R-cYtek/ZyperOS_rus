@@ -6,8 +6,8 @@
     {
       "key": "PORTMASTER",
       "refs": [
-        "/Users/tarikbc/Programacao/ZyperOS/res/system-art/original/source/PS1-ports.png",
-        "/Users/tarikbc/Programacao/ZyperOS/res/portmaster/icon.png"
+        "res/system-art/original/source/PS1-ports.png",
+        "res/portmaster/icon.png"
       ],
       "prompt": "Use case: stylized-concept.\nCreate original ZyperOS PortMaster pixel art.\nImage 1 is the approved pixel style reference.\nImage 2 shows the existing concept, not the desired detail level.\nDraw a small yellow dock crane lowering a gray game cartridge.\nGive the cartridge a lime-green label with a simple dark gear symbol.\nShow pink, blue, and teal shipping containers on a short gray dock.\nUse a coherent shallow front-right three-quarter view.\nAll container depth edges recede up-right.\nKeep the crane mast vertical and the crane beam horizontal.\nThe hanging cable is vertical, taut, and attached to the cartridge.\nLeave a clear gap between the cartridge and the top container.\nKeep the cartridge clear of the crane mast.\nThe art stands alone on a genuinely transparent background.\nUse a square canvas with generous empty margins.\nUse clear square pixel clusters, dark blue-gray outlines, warm highlights, and cool shadows.\nUse flat color groups with crisp stepped edges.\nKeep the machinery simple and readable at 256 pixels.\nAvoid text, logos, sky, sun, moon, water, gradients, glow, and floor shadows.\nDo not copy any public icon pack.",
       "sourceFile": "source/PORTMASTER.png",
@@ -20,7 +20,7 @@
     {
       "key": "FOLDER",
       "refs": [
-        "/Users/tarikbc/Programacao/ZyperOS/res/system-art/original/source/PS1-ports.png"
+        "res/system-art/original/source/PS1-ports.png"
       ],
       "prompt": "Use case: stylized-concept.\nCreate an original large folder icon for ZyperOS.\nThe reference supplies the pixel art style only.\nDraw one warm manila-gold folder with its raised tab at the upper left.\nUse a shallow front-right three-quarter view.\nShow a narrow right side and a small opening along the top.\nKeep the front face broad and nearly upright.\nPut one blank cream paper label in the center of the front face.\nThe blank label must have room for a short game count.\nDo not draw numbers, letters, symbols, or logos.\nUse clear square pixel clusters, a dark blue-gray outline, and three main gold tones.\nUse restrained warm highlights and cool brown shadows.\nKeep the folder recognizable at 256 pixels.\nPlace it in the center of a square transparent canvas with generous empty margins.\nAvoid photo texture, fine grain, gradients, glow, loose papers, extra objects, and cast shadows.\nDo not copy any public icon pack.",
       "sourceFile": "source/FOLDER.png",

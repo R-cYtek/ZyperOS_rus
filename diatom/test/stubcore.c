@@ -92,6 +92,15 @@
  * cost, its overshoot and the shown log's times are on that clock, not the
  * wall's, so a check of the pacing is the same on any machine.
  *
+ * And a microphone, asked for as dsperate-lr asks for the DS's
+ * (RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE as the game loads):
+ * STUBCORE_MIC=N opens it at frame N, as a DS game's first read of it does,
+ * turns it on, and reads it once a frame after the pad, before the frame
+ * runs; STUBCORE_MIC_LOG=path writes a line a frame, "frame -" before it is
+ * open, else "frame n peak moves sum": the samples read (n, 0 for none, -1
+ * for an error), the loudest, how many differ from the one before, and
+ * their sum (test/mic.py). Closed in retro_unload_game, as dsperate-lr closes it.
+ *
  * And a slow load: STUBCORE_LOAD_MS=N spends N ms in retro_load_game, as a
  * Dreamcast's first start (about 1 s on a Pixel 2) or a Nintendo 64 game's
  * (1.2 s), so a game's loading picture can be asked for (test/loading.py);
@@ -101,10 +110,28 @@
  * resume's load as long as its check wants, its picture up meanwhile
  * (tools/loadstate-check.py).
  *
+ * And a core that names the thread it runs on, as some do for their own
+ * debugging: STUBCORE_RENAME=name sets the calling thread's name, both ways
+ * (prctl and pthread_setname_np), in retro_init, retro_load_game, every
+ * retro_run and retro_reset. On Linux that is what /proc/<pid>/comm says
+ * (test/thname.py).
+ *
+ * And a game's memory: STUBCORE_HEAP_MB=N has retro_load_game take N MB
+ * from the process heap in small pieces (below malloc's mmap threshold, as a
+ * core's many small buffers are), touch them, and put one small block after
+ * them that the process keeps, as the frontend's own allocations made later
+ * are kept. retro_unload_game frees the pieces. The heap cannot shrink past
+ * that block, so what is free in it stays resident unless the frontend gives
+ * it back (test/heaptrim.py).
+ *
  * Test fixture. Not part of Diatom's runtime.
  */
 #define _GNU_SOURCE           /* RTLD_DEFAULT, on glibc */
 #include <dlfcn.h>
+#include <pthread.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -140,7 +167,10 @@ static long     late_at = -1;          /* STUBCORE_LATE_SRAM, or -1 */
 static int      box_x = 96, box_y = 80;
 static double   phase;
 static double   audio_accum;
+static void     heap_take(void);          /* STUBCORE_HEAP_MB, below */
 static void     rumble_configure(void);   /* STUBCORE_RUMBLE, below */
+static void     mic_configure(void);      /* STUBCORE_MIC, below */
+static void     mic_unload(void);
 static uint16_t image[BASE_W * BASE_H];  /* STUBCORE_IMAGE's frame */
 static bool     image_on;
 
@@ -246,8 +276,21 @@ static struct retro_disk_control_ext_callback tray = {
  * against (save.c, test/statereads.py). */
 static int loads;
 
+/* STUBCORE_RENAME: see the top. */
+static void core_renames_thread(void)
+{
+#ifdef __linux__
+	const char *n = getenv("STUBCORE_RENAME");
+
+	if (!n || !*n) return;
+	prctl(PR_SET_NAME, (unsigned long)n, 0, 0, 0);
+	pthread_setname_np(pthread_self(), n);
+#endif
+}
+
 void retro_init(void)
 {
+	core_renames_thread();
 	unsigned v = 0;
 
 	frame = 0;
@@ -551,8 +594,10 @@ static void frame_cost(void)
 bool retro_load_game(const struct retro_game_info *game)
 {
 	enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_RGB565;
+	core_renames_thread();
 	report_load(game);                           /* content is optional here */
 	crash_configure();
+	heap_take();
 	{
 		const char *e = getenv("STUBCORE_LOAD_MS");
 		long ms = e && *e ? strtol(e, NULL, 10) : 0;
@@ -588,6 +633,7 @@ bool retro_load_game(const struct retro_game_info *game)
 		late_at = e && *e ? strtol(e, NULL, 10) : -1;
 	}
 	rumble_configure();
+	mic_configure();
 	{
 		const char *e = getenv("STUBCORE_MESSAGE"), *colon = e ? strchr(e, ':') : NULL;
 
@@ -658,8 +704,41 @@ bool retro_load_game(const struct retro_game_info *game)
 }
 bool retro_load_game_special(unsigned t, const struct retro_game_info *i, size_t n)
 { (void)t; (void)i; (void)n; return false; }
+#define HEAP_PIECE (48 * 1024)
+static void  **heap_piece;
+static size_t  heap_pieces;
+
+static void heap_take(void)
+{
+	const char *e = getenv("STUBCORE_HEAP_MB");
+	size_t i, n = e && *e ? (size_t)strtol(e, NULL, 10) * 1024 * 1024 / HEAP_PIECE : 0;
+
+	if (!n) return;
+	heap_piece = calloc(n, sizeof *heap_piece);
+	if (!heap_piece) return;
+	for (i = 0; i < n; i++) {
+		heap_piece[i] = malloc(HEAP_PIECE);
+		if (!heap_piece[i]) break;
+		memset(heap_piece[i], 0xA5, HEAP_PIECE);
+	}
+	heap_pieces = i;
+	(void)!malloc(64);       /* kept: the heap's top, so it cannot shrink */
+}
+
+static void heap_give(void)
+{
+	size_t i;
+
+	for (i = 0; i < heap_pieces; i++) free(heap_piece[i]);
+	free(heap_piece);
+	heap_piece = NULL;
+	heap_pieces = 0;
+}
+
 void retro_unload_game(void)
 {
+	mic_unload();
+	heap_give();
 	if (shown_log) fclose(shown_log);
 	shown_log = NULL;
 	frame_unshown = false;
@@ -750,11 +829,15 @@ static void input_log(void)
 			if (input_cb(port, RETRO_DEVICE_JOYPAD, 0, id)) bits[port] |= 1u << id;
 	fprintf(f, "%u %u %u %u %u", (unsigned)frame, bits[0], bits[1], bits[2], bits[3]);
 	/* STUBCORE_INPUT_ANALOG=1 adds a sixth column, port 0's left stick x as
-	 * the core read it (test/hotkeys.py: the d-pad as the stick). Off by
+	 * the core read it (test/hotkeys.py: the d-pad as the stick), and a
+	 * seventh, port 1's (test/samebuttons.py: Same Buttons' sticks). Off by
 	 * default so the readers of the other columns stay as they were. */
 	if (getenv("STUBCORE_INPUT_ANALOG"))
-		fprintf(f, " %d", (int)input_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
-		                                RETRO_DEVICE_ID_ANALOG_X));
+		fprintf(f, " %d %d",
+		        (int)input_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
+		                      RETRO_DEVICE_ID_ANALOG_X),
+		        (int)input_cb(1, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
+		                      RETRO_DEVICE_ID_ANALOG_X));
 	fprintf(f, "\n");
 	fflush(f);
 }
@@ -789,6 +872,73 @@ static void rumble_configure(void)
 		rumble_steps[rumble_n].at = (unsigned)strtoul(step, NULL, 10);
 		rumble_steps[rumble_n].on = !strcmp(colon + 1, "on");
 		rumble_n++;
+	}
+}
+
+/* STUBCORE_MIC (above): the interface as the game loads, the microphone
+ * opened at its frame and read at each after */
+static struct retro_microphone_interface mic_if;
+static retro_microphone_t *mic;
+static long  mic_at = -1;
+static FILE *mic_log;
+
+static void mic_configure(void)
+{
+	const char *e = getenv("STUBCORE_MIC");
+
+	mic_at = -1;
+	mic = NULL;
+	memset(&mic_if, 0, sizeof mic_if);
+	if (mic_log) fclose(mic_log);
+	mic_log = NULL;
+	if (!e || !*e || !env) return;
+	mic_if.interface_version = RETRO_MICROPHONE_INTERFACE_VERSION;
+	if (!env(RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE, &mic_if) || !mic_if.open_mic) {
+		memset(&mic_if, 0, sizeof mic_if);
+		return;
+	}
+	mic_at = strtol(e, NULL, 10);
+	e = getenv("STUBCORE_MIC_LOG");
+	if (e && *e) mic_log = fopen(e, "w");
+}
+
+static void mic_unload(void)
+{
+	if (mic) mic_if.close_mic(mic);
+	mic = NULL;
+}
+
+static void mic_tick(void)
+{
+	static int16_t buf[2048];
+	int n, i, peak = 0, moves = 0;
+	long sum = 0;
+
+	if (!mic && mic_if.open_mic && mic_at >= 0 && (long)frame >= mic_at) {
+		retro_microphone_params_t prm = { 48000 };
+
+		mic = mic_if.open_mic(&prm);
+		if (mic && !mic_if.set_mic_state(mic, true)) {
+			mic_if.close_mic(mic);
+			mic = NULL;
+		}
+		if (!mic) mic_if.open_mic = NULL;
+	}
+	if (!mic) {
+		if (mic_log) fprintf(mic_log, "%u -\n", (unsigned)frame);
+		return;
+	}
+	n = mic_if.read_mic(mic, buf, sizeof buf / sizeof buf[0]);
+	for (i = 0; i < n; i++) {
+		const int a = buf[i] < 0 ? -buf[i] : buf[i];
+
+		if (a > peak) peak = a;
+		if (i && buf[i] != buf[i - 1]) moves++;
+		sum += buf[i];
+	}
+	if (mic_log) {
+		fprintf(mic_log, "%u %d %d %d %ld\n", (unsigned)frame, n, peak, moves, sum);
+		fflush(mic_log);
 	}
 }
 
@@ -840,6 +990,7 @@ size_t retro_get_memory_size(unsigned id)
 }
 void retro_reset(void)
 {
+	core_renames_thread();
 	const char *e = getenv("STUBCORE_RESET_MS");
 	long ms = e && *e ? strtol(e, NULL, 10) : 0;
 	struct timespec ts = { ms / 1000, (ms % 1000) * 1000000L };
@@ -883,6 +1034,7 @@ static uint16_t rgb565(int r, int g, int b)
 
 void retro_run(void)
 {
+	core_renames_thread();
 	int x, y, xs;
 	int16_t audio[AUDIO_MAX_FRAMES * 2];
 	size_t n, i;
@@ -947,6 +1099,7 @@ void retro_run(void)
 	late_tick();
 	input_log();
 	rumble_tick();
+	mic_tick();
 
 	/* A box you can drive, so input is verifiable by looking at it. */
 	held = input_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT);

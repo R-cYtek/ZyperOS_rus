@@ -14,8 +14,15 @@ typedef enum {
 	SU_IDLE, SU_UNSUPPORTED, SU_CHECKING, SU_UPTODATE, SU_AVAILABLE,
 	SU_NEEDS_SYSTEM, SU_COPYING, SU_DOWNLOADING, SU_VERIFYING, SU_INSTALLING, SU_READY,
 	SU_STOPPED, SU_ERROR, SU_BATTERY, SU_SPACE, SU_ROLLBACK,
-	SU_TOO_BIG               /* a system bigger than this card's slots */
+	SU_TOO_BIG,              /* a system bigger than this card's slots */
+	SU_NO_ROLLBACK           /* Roll Back to the other slot refused: this
+	                          * ZyperOS folder does not run on its system */
 } su_state;
+
+/* Roll Back to the other slot's system, what becomes of the ZyperOS folder
+ * (zyperos-update's rollback-folder, docs/updates.md): it goes back with
+ * that system, it stays, or there is no Roll Back */
+typedef enum { SU_RB_UNSAID, SU_RB_BACK, SU_RB_STAYS, SU_RB_REFUSED } su_rb_folder;
 
 /* The status file, as update/status.c writes it */
 typedef struct {
@@ -29,7 +36,11 @@ typedef struct {
 	bool system;              /* a system update (kind system): the root and
 	                           * kernel for the other slot, docs/updates.md */
 	char other[32];           /* the version in the other system slot */
+	su_rb_folder rb_folder;   /* and Roll Back there, the folder's part */
 	long long time;           /* when it was written, unix seconds */
+	long pid;                 /* the program that wrote it, for Cancel (SUA_CANCEL) */
+	bool drive;               /* source drive: the release is the one ZyperOS
+	                           * Installer put on the card over Flash Drive */
 } su_status;
 
 /* The text of the status file; a missing or empty one is SU_IDLE. */
@@ -52,13 +63,24 @@ typedef struct {
 	char checked[16];         /* when it last looked, "9:41"; "" for never */
 	unsigned long long card_free; /* the card's free room, read while it says space */
 	bool test;                /* MENU > Update Channel is Test (docs/updates.md, "Channels") */
+	/* Over Flash Drive (docs/updates.md): ZyperOS Installer put a release's
+	 * files in update/drive/, the source of every look and install while
+	 * it is there, so they need no network */
+	bool drive;               /* drive/ holds this device's list */
+	bool drive_looked;        /* and the launcher started a look on it */
+	bool drive_refused;       /* a folder refused, its files not right:
+	                           * said once on the page (update/drive-refused) */
 } su_view;
 
 /* What a button does on the page. SUA_OPEN is the Install PortMaster page's
  * (src/pminstall.h), which is this page with its own words: open what was
  * installed. */
 typedef enum { SUA_NONE, SUA_BACK, SUA_CHECK, SUA_DOWNLOAD, SUA_RESTART, SUA_ROLLBACK,
-               SUA_OPEN } su_action;
+               SUA_OPEN,
+               SUA_CANCEL   /* stop the download or the check of its files, and
+                             * remove what it staged: Y, only while it is at
+                             * that and not yet staged or being installed */
+} su_action;
 
 #define SU_MIN_BATTERY 25
 #define SU_MAX_KEYS 3
@@ -85,6 +107,8 @@ typedef struct {
 	/* A problem, said in full where What's New goes (which steps aside):
 	 * big enough to read at arm's length, not a cut line in **meta** */
 	char warn[256];
+	bool refused_said;       /* warn says the folder from the computer was
+	                          * refused (su_view's drive_refused) */
 	su_key keys[SU_MAX_KEYS];
 	int nkeys;
 } su_page;
@@ -93,15 +117,18 @@ void su_page_build(const su_view *v, su_page *p);
 
 /* What the launcher starts by itself, from every screen's loop and a
  * game's tick (2026-11-11, my first update over slow Wi-Fi):
+ * - a look at a folder ZyperOS Installer put on the card over Flash Drive,
+ *   once, as soon as it is there (its install waits for the player's A);
  * - a look each time Wi-Fi connects (the adapter at boot, a network joined
  *   by hand), unless one came in the last 5 minutes, and once a day;
  * - a download cut short (Wi-Fi gone, the handheld off) going on, from the
  *   byte it stopped at: as Wi-Fi connects, and then after 2, 4, 8 ... up to
  *   32 minutes while it keeps stopping.
- * Nothing while the program is at work, with no network, or on an image
- * without updates. Over a phone's USB tethering (metered: its mobile data,
- * likely) a look still goes, as it is small, but a download cut short waits
- * for the player's A (2026-11-13). */
+ * Nothing while the program is at work, with no network and no such folder,
+ * or on an image without updates. Over a phone's USB tethering (metered: its
+ * mobile data, likely) a look still goes, as it is small, but a download cut
+ * short waits for the player's A (2026-11-13); from the folder on the card
+ * it goes on as over Wi-Fi. */
 typedef enum { SU_AUTO_NONE, SU_AUTO_CHECK, SU_AUTO_RESUME } su_auto_do;
 
 typedef struct {

@@ -85,14 +85,14 @@ done
 # And on a system with the ports' part (board/zyperos/ports.config, which
 # brings bash), every library PortMaster's ports and runtimes load from the
 # system (board/zyperos/ports-libs.txt, and the board's own list where it
-# has one) and every command their scripts run from it (ports-cmds.txt):
-# one missing stops each port that needs it. The Pixel 2's, the Brick's and
-# the Smart Pro's.
+# has one), every command their scripts run from it (ports-cmds.txt) and
+# every Python module they import (ports-python.txt): one missing stops each
+# port that needs it. The Pixel 2's, the Brick's and the Smart Pro's.
 if grep -q '^BR2_PACKAGE_BASH=y' "$OUTPUT/.config"; then
 	BOARD_PORTS=/src/buildroot/board/$BOARD/ports-libs.txt
 	[ -f "$BOARD_PORTS" ] || BOARD_PORTS=
 	if ! sh /src/scripts/ports-libs.sh "$OUTPUT/target" $BOARD_PORTS; then
-		echo "release: a library or command the ports need is not in the image (board/zyperos/ports-libs.txt, ports-cmds.txt${BOARD_PORTS:+, $BOARD_PORTS})" >&2
+		echo "release: a library, command or Python module the ports need is not in the image (board/zyperos/ports-libs.txt, ports-cmds.txt, ports-python.txt${BOARD_PORTS:+, $BOARD_PORTS})" >&2
 		exit 1
 	fi
 fi

@@ -70,6 +70,9 @@ static void ck(int ok, const char *what)
 static int night_calls;
 static night_cfg night_handed;
 
+/* src/fnswitch.h's: no FN switch here */
+bool fns_night_held(void) { return false; }
+
 void plat_night(const struct night_cfg *n)
 {
 	night_calls++;

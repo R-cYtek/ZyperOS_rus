@@ -17,6 +17,15 @@
 # ScummVM's own, and DEPS_SUBMODULES= tells the Makefile not to clone: the
 # build reads nothing from the network.
 #
+# One change of ours, mk/patches/libco-aarch64-fpregs.patch, which
+# mk/libco-aarch64.sh puts over that libretro-common's libco/aarch64.c, as it
+# does in the Nintendo 64 cores: libretro-common's own later file, whose
+# co_switch keeps d8-d15. The pin's lost them at every switch between the
+# frontend and the game's cothread, and King's Quest I crashed in its first
+# screen transition at every start (the patch says more; make check-libco
+# runs both files). mk/core-stamp.sh stamps the core with it, so a core
+# built without it is never put on a card.
+#
 # The core links none of the system's libraries but glibc and libstdc++,
 # and the image is bullseye's g++ 10, mk/scummvm.Dockerfile (flycast2021's
 # digest and snapshot plus zip), so it asks plastron for no newer symbols than
@@ -43,7 +52,7 @@ DEPS_PIN=bab7d258c451c0e7cba4b6a79f1b062c13efff38   # libretro/libretro-deps
 DEPS_SHA=5adffd4f94d21d7efb6c6a224e34f1921faeda3f46083f36d158493dd4c952dd
 COMMON_PIN=879c8d507b0b52e77e27d759239c2b5df1e26dfd # libretro/libretro-common
 COMMON_SHA=b464f796ff9752f9fb53c4ced9a0346e428fdbf7786032abac79d106d7170fcd
-SHA=93b10ce060eca3198528d4a53b4b78557ef57f9dd7ed7712eae30a123ba16226
+SHA=87691325b5452bba9a096087764778b96c2dafe44496a5dc138a0a51c085d25d
 # The data files' contents, not the zip's: the bundle stamps each entry with
 # the time it was zipped. The sha256 of `shasum -a 256` over every file of the
 # unpacked scummvm/ folder, in byte order of their paths.
@@ -74,6 +83,7 @@ tar -xzf "$WORK/libretro-deps-$DEPS_PIN.tar.gz" -C "$DEPS"
 tar -xzf "$WORK/libretro-common-$COMMON_PIN.tar.gz" -C "$DEPS"
 mv "$DEPS/libretro-deps-$DEPS_PIN" "$DEPS/libretro-deps"
 mv "$DEPS/libretro-common-$COMMON_PIN" "$DEPS/libretro-common"
+sh "$ROOT/mk/libco-aarch64.sh" install "$DEPS/libretro-common/libco/aarch64.c"
 
 # The source is mounted read-only at /src-ro and copied to /src inside the
 # container; only the core and its data zip come out, to $WORK/out.
@@ -125,3 +135,5 @@ mv "$WORK/data/scummvm" "$ROOT/vendor/scummvm"
 echo "$PIN" > "$ROOT/vendor/scummvm/.pin"
 echo "  built  scummvm ($PIN)"
 echo "  sha256 $GOT"
+# Which patch is in it, for mk/payload.sh to hold it to (mk/core-stamp.sh)
+sh "$ROOT/mk/core-stamp.sh" write scummvm

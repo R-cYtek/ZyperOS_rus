@@ -57,3 +57,14 @@ libwebp.so.7        webp         BR2_PACKAGE_WEBP        libwebpdemux.so.2 and l
 libsharpyuv.so.0    webp         BR2_PACKAGE_WEBP        libwebp.so.7, so Blupimania through it
 libwebpmux.so.3     webp         BR2_PACKAGE_WEBP_MUX    libwebp's writing half, beside its demux one, for a port built with all of libwebp (none seen yet)
 libmodplug.so.1     libmodplug   BR2_PACKAGE_LIBMODPLUG  Dodgin Diamonds 2D (1.1.0: "./dd2: error while loading shared libraries: libmodplug.so.1")
+libzstd.so.1        zstd         BR2_PACKAGE_ZSTD        the libtiff.so.5 ports carry from Ubuntu, so Yatka through its libSDL_image (1.1.1: "./yatka: error while loading shared libraries: libzstd.so.1")
+libpulse-simple.so.0 libpulse    BR2_PACKAGE_LIBPULSE    the FluidSynth and MikMod ports carry from Debian and Ubuntu, so Yatka through its libSDL_mixer
+libpulse.so.0       libpulse     BR2_PACKAGE_LIBPULSE    libpulse-simple.so.0, and the MikMod some ports carry
+libsndfile.so.1     libsndfile   BR2_PACKAGE_LIBSNDFILE  the FluidSynth and libinstpatch ports carry, so Yatka through its libSDL_mixer
+libglib-2.0.so.0    libglib2     BR2_PACKAGE_LIBGLIB2    the FluidSynth and libinstpatch ports carry, so Yatka through its libSDL_mixer
+libgobject-2.0.so.0 libglib2     BR2_PACKAGE_LIBGLIB2    the FluidSynth and libinstpatch ports carry
+libgmodule-2.0.so.0 libglib2     BR2_PACKAGE_LIBGLIB2    the FluidSynth (libfluidsynth.so.2) ports carry
+libdbus-1.so.3      dbus         BR2_PACKAGE_DBUS        the FluidSynth (libfluidsynth.so.2) ports carry, so Yatka through its libSDL_mixer
+libicuuc.so.78      icu          BR2_PACKAGE_ICU         .NET ports' runtime (PortMaster's .NET 8 one), for culture and text data (Stardew Valley Mainline, 1.1.2-rc.1: "Couldn't find a valid ICU package")
+libicui18n.so.78    icu          BR2_PACKAGE_ICU         the same runtime, for collation and formatting
+libicudata.so.78    icu          BR2_PACKAGE_ICU         libicuuc.so.78 and libicui18n.so.78, which hold the data

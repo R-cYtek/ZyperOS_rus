@@ -24,6 +24,10 @@ more updates this list.
   The kernel turns each page of fb0 onto the panel with the G2D, which probes
   before the display driver (`linux/patches/0005-The-G2D-probes-before-the-display-driver.patch`
   and the `g2d@06480000` node); without it the kernel hangs at fb_init.
+  Each pan turns the page it goes to
+  (`linux/patches/0008-The-G2D-turns-the-page-the-pan-goes-to.patch`); before,
+  the G2D turned the page of the pan before, and the panel showed each frame
+  one present late (`make check-g2d-pan`).
 - Both halves' pads on uart3 and uart4 (the nodes and their serial3 and
   serial4 aliases), which sppad reads as one gamepad.
 - The GPU systems (Dreamcast, NAOMI, Atomiswave, Nintendo 64, PSP, Saturn),
@@ -42,19 +46,27 @@ more updates this list.
 - Left Stick as D-pad (MENU > System, under Hotkeys, On): the left stick moves
   the d-pad in games of systems with no stick, and in your PICO-8 (its
   mapping line names sppad's ABS_X and ABS_Y as `leftx:a0,lefty:a1`).
+- Its switch on the bottom edge, PH19 (GPIO 243) as the Brick's side switch:
+  TrimUI's start script exports it as its "DIP Switch PH19" and its own
+  system runs a job the player picks at each flip. MENU > System > FN Switch
+  gives it one (Mute, Fast Forward, Night Mode, Lights Off, Wi-Fi Off or
+  Nothing), Nothing as it ships, as ZyperOS read nothing there before.
 - Rumble (PH3, GPIO 227, the Brick's motor path), the side lights and L2+R2's
   battery level on its 23 LEDs (`board/smartpro/rootfs-overlay/etc/default/gauge`:
   LED 0, the bottom centre light, then both stick rings in three runs), and
   the low-battery cutoff at 3400 mV.
-- NES Player 2 and the Link Cable over Wi-Fi (no USB host, so no Link Cable
-  over a cable).
+- NES Player 2 and the Link Cable over Wi-Fi. No Link Cable over a cable:
+  the Brick's kernel has the USB host, but its AXP2202's Type-C logic is off
+  (`pmu_usb_typec_used` 0 in TrimUI's tree), so usbrole never makes its port
+  a host.
 - The charging screen when a charger goes in while it is off
   (`CONFIG_TRIMUI_CHARGER_STARTS` in its U-Boot).
 - A computer sees "TrimUI Smart Pro" on the USB cable, and Developer Mode
   reads `.userdata/smartpro/developer`.
 - The release checks its image has dropbear and dropbearkey (`IMAGE_NEEDS`
   in `smartpro.flavor`), which USB File Transfer and Developer Mode run.
-- Not yet seen on a unit: where each group of LEDs starts in the stick rings
+- Not yet seen on a unit: which way the FN switch is on (taken as the
+  Brick's: the way that reads 1), where each group of LEDs starts in the stick rings
   and which way it runs (one line in the gauge file), its own hotspot for
   File Transfer and Player 2 (AP mode), the Charge Limit and the charging
   screen.

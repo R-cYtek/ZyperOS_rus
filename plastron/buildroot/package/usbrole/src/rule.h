@@ -127,10 +127,31 @@ const char *ur_vbus_words(long uv);
  * other bits move), the
  * sessions and the ID it sees and whether the B session is the driver's
  * override (GOTGCTL), whether a device role is forced (GUSBCFG), its pull-up
- * (DCTL), the device side's suspend, speed and D+ D- lines (DSTS), and the
- * host port's power, connection and lines (HPRT0). Registers not found are
- * left out; "-" when none is. Cut at n - 1. */
+ * (DCTL), the device side's suspend and speed (DSTS), and the host port's
+ * power, connection and enabling (HPRT0). Registers not found are left out;
+ * "-" when none is. Cut at n - 1. Not the D+ D- lines: they move with every
+ * packet on the bus, so a line with them changed each second a stick was
+ * in, and usbrole wrote its 15-line block each time (ur_dwc2_lines). */
 void ur_dwc2_line(const char *regdump, char *out, unsigned long n);
+
+/* The D+ D- lines as the same registers read them at that moment, a
+ * sample, not a fact: "device side D+ 1 D- 0" (DSTS), "host port D+ 0 D-
+ * 0" (HPRT0), "; " between, "-" for neither. usbrole says them under its
+ * facts, and they never make a block of their own. Cut at n - 1. */
+void ur_dwc2_lines(const char *regdump, char *out, unsigned long n);
+
+/* And the USB2 PHY's (ur_usb2phy_line): its line state and its status
+ * register whole, "D+ 1 D- 0 (status 0x00080819)", "status unread" when
+ * negative. Cut at n - 1. */
+void ur_usb2phy_lines(long status, char *out, unsigned long n);
+
+/* The heading of usbrole's block of the port's facts (all its fact lines,
+ * `facts`, and the last block's, `last`): the first one's when none was
+ * said yet, "changed" when a fact did, NULL when none did: the same facts
+ * are never written again, whenever they are looked at. A block each
+ * second after a plug said the same lines over and over, and 8 of them in
+ * 0.35 s as a stick's uevents came, more than the kernel's 32 KB ring. */
+const char *ur_facts_head(int said, const char *facts, const char *last);
 
 /* A KEY=value line's value in /etc/default/usbrole's text, its quotes (" or
  * ') taken off, into out (n bytes, always ended): 1 when the key is there
@@ -200,11 +221,78 @@ const char *ur_fed_word(int told, int data, int configuration);
 
 /* The RK3326's (PX30's) USB2 PHY's OTG port from its two GRF registers, as
  * the kernel's phy-rockchip-inno-usb2 reads them (rk3328_phy_cfgs, the
- * PX30's): status at +0x120 (line state bits 5:4, D+ the low one; the ID pin
- * bit 6, 1 high (a B device), 0 grounded (an A device); B-valid bit 9;
- * A-valid bit 10) and control at +0x100 (bits 15:0, phy_sus: 0 the
- * controller's own UTMI, 0x1d1 suspended by the PHY's driver). Negative for
- * a register not read. Into out, cut at n - 1. */
+ * PX30's): status at +0x120 (line state bits 5:4, D+ the low one, which
+ * ur_usb2phy_lines says; the ID pin bit 6, 1 high (a B device), 0 grounded
+ * (an A device); B-valid bit 9; A-valid bit 10) and control at +0x100 (bits
+ * 15:0, phy_sus: 0 the controller's own UTMI, 0x1d1 suspended by the PHY's
+ * driver). Negative for a register not read. Into out, cut at n - 1. */
 void ur_usb2phy_line(long status, long control, char *out, unsigned long n);
+
+/*
+ * A port whose role is Allwinner's otg manager's (the TrimUI Brick's and the
+ * Smart Pro's A133, its 4.9 kernel: no role switch and no extcon). Its
+ * otg_role reads "usb_host", "usb_device" or "null" and takes the first two;
+ * the board's device tree leaves the manager's own scan off (usb_port_type
+ * 0), so the role changes only when usbrole writes it. What is on the other
+ * end is the PMIC's Type-C logic's: the USB supply's scope (the kernel's
+ * AXP2202 patch 0060), "System" when this end took the source, a sink there
+ * (an OTG adapter, a USB-C accessory, another handheld waiting for power),
+ * "Device" when this end took the sink, a source there (a charger, a
+ * computer), "Unknown" for nothing or no Type-C logic (the Smart Pro's is
+ * off). The same rule as the Pixel 2's pin decides (ur_decide), and:
+ *
+ *  - the pin is a sink on CC ("System");
+ *  - power comes in when the supply says so (online), and also as soon as
+ *    a source is on CC ("Device"), before its 5 V is up: the port's own 5 V
+ *    must never meet a charger's or a computer's, and the CC says it first;
+ *  - an unreadable scope is an unreadable pin, an unreadable online with no
+ *    source on CC an unreadable power: never host on either;
+ *  - the role is written only to change it, and never "usb_device" over
+ *    "null": the manager makes the port a device by itself at its start, and
+ *    a write then would take the device down and up again under a
+ *    computer's cable.
+ */
+
+/* The supply's scope text (its line end left out; NULL for unreadable) and
+ * its online (1, 0, -1 unreadable) as the pin and the power the rule takes;
+ * the charger and computer fields are left as they are */
+void ur_otg_sense(const char *scope, int online, ur_sense *in);
+
+/* otg_role's text as the rule's role: "host" for usb_host, "device" for
+ * usb_device, "none" for null or anything else (no role yet) */
+const char *ur_otg_role(const char *otg_role);
+
+/* What to write to otg_role to have the role `want` ("host" or "device")
+ * when it reads `otg_role`: "usb_host", "usb_device", or NULL for nothing
+ * (the role is so already, or it is the manager's own start's to make) */
+const char *ur_otg_write(const char *otg_role, const char *want);
+
+/* usb_modeswitch for a device that starts in a mode of no use here (a Wi-Fi
+ * adapter that shows a CD drive with its Windows driver first, 0bda:1a2b),
+ * as usb_modeswitch_data's udev rule has it run: for a whole USB device whose
+ * id the dispatcher has a config for.
+ *
+ * The kernel's event for a whole device bound, msg its len bytes as recv()
+ * gave them ("bind@<devpath>" and its 0-ended KEY=value fields): 1 for
+ * SUBSYSTEM=usb and DEVTYPE=usb_device with a PRODUCT, its name (the
+ * devpath's last part, "1-1") into name and its id from PRODUCT
+ * ("bda/1a2b/200") as "0bda:1a2b" into id; else 0. The bind and not the add:
+ * the kernel sends it once the device's interfaces are made, which the
+ * dispatcher reads first (the class of the first one). */
+int ur_switch_event(const char *msg, unsigned long len, char *name, unsigned long name_n,
+                    char *id, unsigned long id_n);
+
+/* 1 when one of dirs (NULL-ended) has a config for id ("0bda:1a2b"): a file
+ * whose name starts with it, a plain one ("0bda:1a2b") or one with an
+ * attribute to match ("05c6:1000:uMa=Option"), as usb_modeswitch_dispatcher
+ * looks them up (ConfigGet, "<id>*" in /etc/usb_modeswitch.d and then
+ * /usr/share/usb_modeswitch). */
+int ur_switch_config(const char *const *dirs, const char *id);
+
+/* 1 for a device alias usbrole loads a driver for, as udev would: a USB
+ * device's ("usb:v0BDAp8179..."), and an SDIO card's ("sdio:c00v0296d5347"),
+ * a Wi-Fi chip soldered on the board's sdio slot (Rockchip's RK915 on the
+ * R36S clones that carry one) whose driver is a module too. Nothing else. */
+int ur_module_alias(const char *alias);
 
 #endif

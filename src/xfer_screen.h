@@ -39,6 +39,10 @@
 /* What main.c uses of it; each is described where it is defined */
 extern const int XS_MARKS[2][3];
 const char *const *xs_words(int which);
+/* Download logs' pack (src/logpack.h), as File Transfer makes it: written
+ * to /tmp, its path and its file's name into `path` and `name`; false where
+ * it could not be made. Developer Tools' Logs page saves the same pack. */
+bool xfer_logs_pack(char *path, size_t pn, char *name, size_t nn);
 void hare_head(char *out, size_t n, int room, const char *name, const char *addr,
                const char *pin);
 void xs_way_set(bool cable, bool phone, const char *name, const char *addr, const char *pin);
@@ -47,8 +51,8 @@ void xs_way_set(bool cable, bool phone, const char *name, const char *addr, cons
 int xs_way_rows(menu_row *out, const link_steps *s, bool cable, const char *cable_note,
                 const char *legend);
 bool xs_way_hint(int h);
-/* The way in's legend; `drive`, Y for Flash Drive in it (usb_drive_key) */
-const char *xs_way_legend(bool drive);
+/* The way in's legend */
+const char *xs_way_legend(void);
 void xs_way_draw(app *a, const menu_row *rows, int n);
 float xs_load_target(const link_steps *s, unsigned now);
 void xs_load_draw(app *a, const menu_row *rows, int n, float k);
@@ -66,9 +70,11 @@ void move_page(app *a, const char *heading, const menu_row *rows, int n, mm_pose
 void xs_page_show(app *a, const char *heading, const menu_row *rows, int n);
 /* The screen's views (xfer_screen_way): the way in, the cable's loading bar,
  * a stalled step's steps and hint, the news (Flash Drive's page), the
- * hotspot's way in, which is hot_show's, and the hotspot's loading bar while
- * it starts (the cable's bar and panel, its own line over the bar) */
-enum { XS_VIEW_IN, XS_VIEW_LOAD, XS_VIEW_STEPS, XS_VIEW_NEWS, XS_VIEW_HOT, XS_VIEW_HOT_LOAD };
+ * hotspot's way in, which is hot_show's, the hotspot's loading bar while
+ * it starts (the cable's bar and panel, its own line over the bar), and
+ * Web Portal or Flash Drive over the cable on a port that is a host by
+ * default (usb_mode_draw's, the question MENU's row asks elsewhere) */
+enum { XS_VIEW_IN, XS_VIEW_LOAD, XS_VIEW_STEPS, XS_VIEW_NEWS, XS_VIEW_HOT, XS_VIEW_HOT_LOAD, XS_VIEW_ASK };
 /* One frame of the panel for `view` (not XS_VIEW_HOT), for the screen and
  * the shot harness alike: the rows are the view's own (xs_way_rows,
  * xs_step_rows, xs_page_rows), `head` the heading, `load_k` the bar's fill */
@@ -77,8 +83,22 @@ void xs_view_draw(app *a, int view, const char *head, const menu_row *rows, int 
 void hare_preview(app *a, const char *name, const char *addr, const char *pin,
                   const char *who, const char *ssh, const char *now, str_id word);
 void up_cable_tidy(void);
+/* System Update's own rule: this image takes updates (the program, the
+ * system file, a release key); else why not in `why`, when given */
+bool up_supported(char *why, size_t wn);
+/* The note on this handheld ZyperOS Installer reads over Flash Drive, at the
+ * card's root (docs/updates.md, "Over Flash Drive") */
+#define UP_HANDHELD_FILE ".zyperos-handheld"
+bool up_handheld_write(void);
 bool xs_moving(void);
-void after_start_step(app *a, bool drawn);
+/* The card read again behind the shelves, Zyper's pop-up saying so
+ * (DESIGN.md 11.79): lib_read_step once a pass of the shelf's loop (the
+ * start's read after its first frame, `drawn`; the count; a read that is done
+ * applied); lib_read_again for a read asked for later, by the player
+ * (`asked`: Rescan Folder, closing File Transfer; the pop-up at once and its
+ * end said) or not (the files File Transfer brought behind the shelf) */
+void lib_read_step(app *a, bool drawn);
+void lib_read_again(app *a, bool asked);
 void xs_tick(app *a);
 bool xs_shelf_due(void);
 void xs_mark(status_marks *m);

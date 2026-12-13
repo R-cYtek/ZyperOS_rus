@@ -33,6 +33,16 @@ if test -n "${zy_ovl_ok}"; then
 	fdt resize 8192
 	fdt apply ${zy_ovl_addr}
 fi
+# r36s-boot.txt's zy_board=ID: a genuine board's own parts,
+# overlays/board-ID.dtbo, over the tree and its panel's overlay
+# (boot-prelude.cmd says which boards; never on a clone's tree)
+if test -n "${zy_board}"; then
+	if load ${devtype} ${devnum}:${distro_bootpart} ${zy_ovl_addr} /overlays/board-${zy_board}.dtbo; then
+		fdt addr ${zy_fdt}
+		fdt resize 8192
+		fdt apply ${zy_ovl_addr}
+	fi
+fi
 # A charger started the handheld while it was off (the Pixel 2's U-Boot sets
 # zy_charge=1: board/px2/u-boot/patches/0005): zycharge=1 on the kernel's
 # line, a word without a dot like zytheme's, so the splash finds it in init's
@@ -42,7 +52,8 @@ fi
 setenv zy_charge_arg
 if test "${zy_charge}" = "1"; then setenv zy_charge_arg zycharge=1; fi
 # r36s-boot.txt's zy_audio=HP or SPK: the sound output jackswitch holds,
-# over its /etc/default/jackswitch (board/r36s/rootfs-overlay)
+# over its /etc/default/jackswitch (board/r36s/rootfs-overlay); JACK, a
+# clone board's (boot-prelude.cmd), follows the headphone jack
 setenv zy_audio_arg
 if test -n "${zy_audio}"; then setenv zy_audio_arg zyaudio=${zy_audio}; fi
 # The chip itself reset the handheld, its watchdog or its thermal cut-off,
@@ -53,5 +64,10 @@ if test -n "${zy_audio}"; then setenv zy_audio_arg zyaudio=${zy_audio}; fi
 # the tail had left off.
 setenv zy_reset_arg
 if test -n "${zy_reset}"; then setenv zy_reset_arg zyreset=${zy_reset}; fi
-setenv bootargs "root=${zy_root}${zy_part} ${zy_args} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_charge_arg} ${zy_audio_arg} ${zy_test} ${zy_reset_arg}"
+# zy_handheld (boot-prelude.cmd): zyperos.handheld=ID for a handheld the
+# card names or its panel does (r36splus for zy_panel=plus), so the
+# launcher wears its profile; nothing on an R36S
+setenv zy_handheld_arg
+if test -n "${zy_handheld}"; then setenv zy_handheld_arg zyperos.handheld=${zy_handheld}; fi
+setenv bootargs "root=${zy_root}${zy_part} ${zy_args} zyperos.slot=${slot} zyperos.trial=${trial} ${zy_theme} ${zy_charge_arg} ${zy_audio_arg} ${zy_test} ${zy_reset_arg} ${zy_handheld_arg}"
 booti ${kernel_addr_r} - ${zy_fdt}

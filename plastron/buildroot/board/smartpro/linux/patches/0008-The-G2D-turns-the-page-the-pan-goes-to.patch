@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] The G2D turns the page the pan goes to, not the one shown
+ before it. On the Smart Pro the display scans a buffer of the driver's,
+ which fb_g2d_rot_apply() fills with a turned copy of fb0 at each pan
+ (sunxi_fb_pan_display()). It took the page from the framebuffer's
+ var.yoffset, but the core's fb_pan_display() sets that only after the
+ driver's pan returns: every pan turned the page of the pan before, and the
+ panel showed each frame one pan late. A program that draws only when
+ something changes (PortMaster's menu draws once for a press) showed the
+ screen before the press until the next one; the PowerVR's display class
+ pans fb0 the same way at each eglSwapBuffers, so everything that presents
+ through EGL had it. The pan's own yoffset goes to fb_g2d_rot_apply() now,
+ as Allwinner's later disp2 does (fb_g2d_rot_apply(rot, config, yoffset)
+ from platform_update_fb_output()). Where nothing turns the framebuffer
+ (the Brick) none of this is built
+
+---
+diff --git a/drivers/video/fbdev/sunxi/disp2/disp/dev_fb.c b/drivers/video/fbdev/sunxi/disp2/disp/dev_fb.c
+index 323d7b3..86cb53a 100755
+--- a/drivers/video/fbdev/sunxi/disp2/disp/dev_fb.c
++++ b/drivers/video/fbdev/sunxi/disp2/disp/dev_fb.c
+@@ -736,7 +736,8 @@ static int sunxi_fb_pan_display(struct fb_var_screeninfo *var,
+ #endif
+ #if defined(CONFIG_SUNXI_DISP2_FB_HW_ROTATION_SUPPORT)
+ 				if (g_fbi.fb_rot[sel])
+-					g_fbi.fb_rot[sel]->apply(g_fbi.fb_rot[sel], &config);
++					g_fbi.fb_rot[sel]->apply(g_fbi.fb_rot[sel], &config,
++								 var->yoffset);
+ #endif
+ 				if (mgr->set_layer_config(mgr, &config, 1)
+ 				    != 0) {
+@@ -2325,7 +2326,8 @@ static s32 display_fb_request(u32 fb_id, struct disp_fb_create_info *fb_para)
+ #if defined(CONFIG_SUNXI_DISP2_FB_HW_ROTATION_SUPPORT)
+ 			g_fbi.fb_rot[fb_id] = fb_g2d_rot_create(info, fb_id, &config);
+ 			if (g_fbi.fb_rot[fb_id])
+-				g_fbi.fb_rot[fb_id]->apply(g_fbi.fb_rot[fb_id], &config);
++				g_fbi.fb_rot[fb_id]->apply(g_fbi.fb_rot[fb_id], &config,
++							   y_offset);
+ #endif
+ 
+ #if defined(CONFIG_ION_SUNXI)
+diff --git a/drivers/video/fbdev/sunxi/disp2/disp/fb_g2d_rot.c b/drivers/video/fbdev/sunxi/disp2/disp/fb_g2d_rot.c
+index 81719c5..df9478d 100644
+--- a/drivers/video/fbdev/sunxi/disp2/disp/fb_g2d_rot.c
++++ b/drivers/video/fbdev/sunxi/disp2/disp/fb_g2d_rot.c
+@@ -127,7 +127,8 @@ int fb_g2d_set_degree(struct fb_g2d_rot_t *inst,
+ 	return 0;
+ }
+ 
+-int fb_g2d_rot_apply(struct fb_g2d_rot_t *inst, struct disp_layer_config *config)
++int fb_g2d_rot_apply(struct fb_g2d_rot_t *inst, struct disp_layer_config *config,
++		     unsigned int yoffset)
+ {
+ 	int ret = -1;
+ 
+@@ -156,9 +157,15 @@ int fb_g2d_rot_apply(struct fb_g2d_rot_t *inst, struct disp_layer_config *config
+ 		pr_warn("Not support degree:%d\n", inst->info.flag_h);
+ 		break;
+ 	}
++	/*
++	 * The page the pan goes to. Not the framebuffer's var.yoffset:
++	 * fb_pan_display() sets that only after the driver's pan returns, so
++	 * here it still names the page shown before, and the panel would show
++	 * each frame one pan late.
++	 */
+ 	inst->info.src_image_h.laddr[0] =
+ 	    inst->fb->fix.smem_start +
+-	    inst->fb->fix.line_length * inst->fb->var.yoffset;
++	    inst->fb->fix.line_length * yoffset;
+ 
+ 
+ 	g2d_ioctl_mutex_lock();
+diff --git a/drivers/video/fbdev/sunxi/disp2/disp/fb_g2d_rot.h b/drivers/video/fbdev/sunxi/disp2/disp/fb_g2d_rot.h
+index 69dad8c..9f7a73a 100644
+--- a/drivers/video/fbdev/sunxi/disp2/disp/fb_g2d_rot.h
++++ b/drivers/video/fbdev/sunxi/disp2/disp/fb_g2d_rot.h
+@@ -40,7 +40,7 @@ struct fb_g2d_rot_t {
+ 	struct fb_info *fb;
+ 	int switch_buffer_flag;
+ 	int (*apply)(struct fb_g2d_rot_t *inst,
+-		     struct disp_layer_config *config);
++		     struct disp_layer_config *config, unsigned int yoffset);
+ 	int (*free)(struct fb_g2d_rot_t *inst);
+ 	int (*set_degree)(struct fb_g2d_rot_t *inst,
+ 		      struct disp_layer_config *config, unsigned int degree);

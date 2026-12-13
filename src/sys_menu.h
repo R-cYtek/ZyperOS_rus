@@ -91,6 +91,12 @@
 /* Developer Mode above System Update, on a development image only: the USB link and
  * its SSH always on with the cable in, rather than the question a computer
  * gets (src/usblink.h). My pick in the USB lab, 2026-11-05. */
+/* PM_DEVTOOLS is Developer Tools, About's last row, under Show Tutorial:
+ * the pages for debugging ZyperOS on the handheld (src/devtools.h, DESIGN.md
+ * 11.80), there only while Developer Mode is on (`no_devtools`), so a player
+ * who never unlocks it sees no new row. About's last row, beside the
+ * handheld's facts (2026-12-11); its name in English in every language, as
+ * its pages are. */
 /* PM_LANGUAGE is Language, under Date & Time and Clock: the regional
  * settings together, as a phone keeps Language and Region (My pick in
  * the languages lab, 2026-11-07; DESIGN.md 11.30). Its value is the
@@ -107,6 +113,12 @@
  * Calibrate Sticks (src/stickcal_screen.h, DESIGN.md 11.74), the same as a
  * game's Controls tab's row; only where the sticks can be calibrated
  * (no_sticks). My picks in the stick calibration lab, 2026-12-01. */
+/* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
+ * rows about the handheld's own controls: what the switch does while it is
+ * on (src/fnswitch.h, DESIGN.md 11.82), Mute, Fast Forward, Night Mode,
+ * Lights Off, Wi-Fi Off or Nothing, the ones the handheld can do. Its value
+ * is the job; A opens the list, a note under each. Only where the handheld
+ * has the switch (no_fnswitch). 2026-12-12, asked for on the Discord. */
 /* MENU IS IN TABS (DESIGN.md 11.3, my picks 2026-11-12): Games, Display,
  * Sound, Connections, System and About, L1 and R1 going round them. The rows
  * are in the enum by tab, and in a tab in the enum's order; which tab a row
@@ -156,13 +168,14 @@ typedef enum {
 	/* Sound */
 	PM_AUDIO, PM_CHANNELS, PM_EQ, PM_SOUNDS, PM_MUSIC, PM_RUMBLE,
 	/* Connections: USB Device first, while a plug waits for its answer */
-	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_USB, PM_DEVELOPER,
+	PM_USB_WAIT, PM_WIFI, PM_BT, PM_XFER, PM_USB, PM_DEVELOPER, PM_SS, PM_RA,
 	/* System */
-	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_POWER, PM_SLEEP, PM_CHARGE,
+	PM_CLOCK, PM_HOURS, PM_LANGUAGE, PM_HOTKEYS, PM_STICKS, PM_FNSWITCH, PM_POWER, PM_SLEEP, PM_CHARGE,
 	PM_LIGHTS,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* About */
 	PM_ABOUT, PM_CONTROLS, PM_TOUR,
+	PM_DEVTOOLS,
 	PM_ROWS
 } pm_row;
 
@@ -304,10 +317,11 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * and the two USB rows (USB Device, USB Accessories) 29 in all; 1.0.5's
  * Auto Hours, Theme, Screensaver and Shader made 34, every tab's rows
  * together (a tab shows its own, but the build for every tab, PT_TABS, holds
- * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 is
- * room again. The menu runner holds MENU_RUN_ROWS (main.c), which must stay
- * at least this. */
-#define MENU_MAX_ROWS 44
+ * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 was
+ * room again. The two accounts in Connections made 47, and 48 is room again.
+ * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
+ * least this. */
+#define MENU_MAX_ROWS 48
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -344,6 +358,8 @@ _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
  * have every { label, value, live } initializer warn under -Wextra. */
 typedef struct {
 	char a[24], b[CFG_STR], c[16], d[40], e[8], ch[40], sv[16];
+	/* the two accounts' values: Linked as and the name */
+	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
 	/* And each row's choices by place (menu.h's menu_choice), copied from
 	 * the ones the caller gave by row (sys_ui's pm_choice and the rest), so
@@ -390,13 +406,19 @@ typedef struct {
 	bool        cable_xfer;
 	/* A way out to the internet (Wi-Fi, or a phone's USB tethering: the
 	 * launcher's net_internet), so what fetches from it stays without a
-	 * radio: Achievements, Box Art, Album Art. The Wi-Fi rows do not. */
+	 * radio: Achievements, Box Art, Album Art, the two accounts. The Wi-Fi
+	 * rows do not. */
 	bool        online;
 	/* A release image, which has no Developer Mode (src/usblink.h); false,
 	 * as for the radios, is the row present: a development image. And
 	 * whether Developer Mode is on there. */
 	bool        no_developer;
 	bool        developer;
+	/* Developer Mode off, as the Developer Mode row says it: no Developer
+	 * Tools row (PM_DEVTOOLS). False means present, as for the radios, so
+	 * a check that says nothing gets every row: a handheld with Developer
+	 * Mode on. */
+	bool        no_devtools;
 	/* On no network, the adapter can make one of its own for the transfer
 	 * (hotspot_available): the Wi-Fi row stays live, saying so. */
 	bool        hotspot;
@@ -440,7 +462,14 @@ typedef struct {
 	 * row. Its value otherwise, the look's name; NULL reads Standard. */
 	bool        no_screen_colors;
 	const char *screen_colors;
-	bool        ra_in;
+	/* Connections' two accounts (DESIGN.md 11.53): linked, and as whom; a
+	 * build made with no ScreenScraper key (its row says so; false, as for
+	 * the radios, is the key present); and the row's Sign in again: the
+	 * last sign-in from it failed, or RetroAchievements refused the account
+	 * in a download (src/signin_screen.h) */
+	bool        ss_in, ss_no_key, ss_again;
+	const char *ss_name;     /* only read when ss_in */
+	bool        ra_in, ra_again;
 	const char *ra_name;     /* only read when ra_in */
 	/* The Scraper row's value: "142 missing", "complete", or NULL until a
 	 * count has been taken (art_count_missing, when its screen opens). */
@@ -516,6 +545,10 @@ typedef struct {
 	 * driver can scale here (plat_stick_tuning_here): no row */
 	const char *sticks;
 	bool        no_sticks;
+	/* FN Switch: the job's name, fns_job_name's; NULL reads Nothing. And
+	 * no switch on the handheld (plat_has_fn_switch): no row */
+	const char *fnswitch;
+	bool        no_fnswitch;
 	/* Equalizer, in MENU and MP4's menu: the preset's name for the output
 	 * in use, eq_preset_name's. NULL reads Off. */
 	const char *eq;
@@ -648,6 +681,16 @@ void sys_menu_bytes(unsigned long long n, char *out, size_t outn);
  * device's lights show (`parts`, plat_side_light_parts), On or Off, stepped
  * by Left, Right or A. `ids` gets each row's part. */
 int sys_menu_lights_rows(side_lights on, side_lights parts, menu_row *out, side_light_part *ids);
+
+/* ...and under them, where the lights are RGB (plat_rgb_lights), a rule and
+ * the look at rest (src/sidelights.h, side_rest): Color, Effect and
+ * Brightness, each its choice's name, A opening its list; then each zone
+ * (`zone_names`, `zones` of them, the profile's light_zones), On or Off,
+ * stepped by Left, Right or A. `ids` gets each row's LR_* (LR_ZONE + k for
+ * zone k), LR_NONE for the rule. Returns how many rows, the rule's too. */
+typedef enum { LR_NONE = -1, LR_COLOR, LR_EFFECT, LR_GLOW, LR_ZONE } lights_rest_row;
+#define LIGHTS_REST_ROWS (1 + 3 + SIDE_ZONES_MAX)
+int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int zones, menu_row *out, int *ids);
 
 /* MENU > Display > Home Systems' page (src/homesys.h): Favorites, Recents, Collections (with one) and Screenshots (with one),
  * a rule, then every system the card has games for (`names` and `tags`, `n`

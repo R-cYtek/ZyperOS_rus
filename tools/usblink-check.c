@@ -85,6 +85,11 @@ bool plat_usb_power(usb_power *out)
 	return true;
 }
 
+/* Developer Mode as the link's owner was last told (plat_usb_developer):
+ * -1 never */
+static int g_dev_told = -1;
+void plat_usb_developer(bool on) { g_dev_told = on; }
+
 /* Fresh links (op 2) asked for; and, for a port whose computer is read from
  * the controller's own state (the R36S's udcpeer.h), the computer gone at
  * each one, as the controller lets go of the bus */
@@ -171,6 +176,7 @@ int main(void)
 	CHECK(!usblink_developer(db_dev()), "Developer Mode on a release image");
 	usblink_sync(db_dev(), dir);
 	CHECK(flag() == -1, "a release image wrote the card's file (%d)", flag());
+	CHECK(g_dev_told == 0, "the link's owner not told Developer Mode is off at the start (%d)", g_dev_told);
 	usblink_set_developer(db_dev(), dir, true);
 	CHECK(!usblink_developer(db_dev()) && flag() == -1, "Developer Mode turned on in a release image");
 
@@ -293,6 +299,7 @@ int main(void)
 	printf("  Developer Mode on a release image (src/devmode.h): the link, no question, no file:\n");
 	usblink_release_dev(true);
 	CHECK(usblink_developer(db_dev()), "the launcher's Developer Mode is not Developer Mode");
+	CHECK(g_dev_told == 1, "the link's owner not told Developer Mode is on (%d)", g_dev_told);
 	g_port = USB_PEER_COMPUTER;
 	CHECK(!wants(), "a menu would close for a computer in Developer Mode");
 	CHECK(!step(), "asked about a computer in Developer Mode");
@@ -308,6 +315,7 @@ int main(void)
 	CHECK(flag() == -1, "Developer Mode wrote the card's file on a release image (%d)", flag());
 	usblink_release_dev(false);
 	CHECK(!usblink_developer(db_dev()) && !g_bound, "turned off, Developer Mode kept the link");
+	CHECK(g_dev_told == 0, "the link's owner not told Developer Mode is off again (%d)", g_dev_told);
 	g_port = USB_PEER_NONE;
 	step();
 	g_port = USB_PEER_COMPUTER;
@@ -701,14 +709,18 @@ int main(void)
 		usbport_hand_over();
 		usblink_after_transfer(db_dev());
 		CHECK(usbport_reset() && access(g_request, F_OK) != 0, "a hold handed on was not dropped");
-		/* Flash Drive's key on the way in: over the cable, with usbdrive's
-		 * hold in the image, once a computer configured the link, before
-		 * anyone came in */
-		CHECK(usbport_drive_key(true, true, false, true), "Flash Drive's key not offered");
-		CHECK(!usbport_drive_key(false, true, false, true), "offered with no usbdrive that holds the port");
-		CHECK(!usbport_drive_key(true, false, false, true), "offered over the air");
-		CHECK(!usbport_drive_key(true, true, true, true), "offered after someone came in");
-		CHECK(!usbport_drive_key(true, true, false, false), "offered before a computer had the link");
+		/* File Transfer asks Web Portal or Flash Drive in its way in's
+		 * place: over the cable, with usbdrive's hold in the image, once a
+		 * computer configured the link, before anyone came in */
+		CHECK(usbport_xfer_ask(true, true, false, true), "File Transfer did not ask Web Portal or Flash Drive");
+		CHECK(!usbport_xfer_ask(false, true, false, true), "asked with no usbdrive that holds the port");
+		CHECK(!usbport_xfer_ask(true, false, false, true), "asked over the air");
+		CHECK(!usbport_xfer_ask(true, true, true, true), "asked after someone came in");
+		CHECK(!usbport_xfer_ask(true, true, false, false), "asked before a computer had the link");
+		/* MENU > USB File Transfer opens File Transfer here, as before: File
+		 * Transfer asks, and before the hold no computer can be seen on it */
+		CHECK(!usbport_drive_ask(true, true, false),
+		      "a port that is a host by default asked from MENU's row (File Transfer asks once it holds the port)");
 		/* the next launcher's start: a hold and a link a crash left, dropped */
 		rf = fopen(g_request, "w");
 		if (rf) { fputs("1\n", rf); fclose(rf); }
@@ -740,8 +752,19 @@ int main(void)
 		usbport_hand_over();
 		usbport_hold(false);
 		CHECK(access(g_request, F_OK) != 0, "the default port's hold was handed on");
-		CHECK(!usbport_drive_key(true, true, false, true),
-		      "the default port offered Flash Drive's key (its plug question does)");
+		CHECK(!usbport_xfer_ask(true, true, false, true),
+		      "File Transfer asked on the default port (its plug question and MENU's row do)");
+		/* MENU > USB File Transfer on it: Web Portal or Flash Drive first,
+		 * only with a computer on the cable, usbdrive in the image and File
+		 * Transfer not on behind the shelf; otherwise the row opens File
+		 * Transfer, as it always did */
+		CHECK(usbport_drive_ask(true, true, false),
+		      "a computer on the cable, usbdrive in the image: File Transfer's row did not ask");
+		CHECK(!usbport_drive_ask(false, true, false), "asked on an image with no usbdrive");
+		CHECK(!usbport_drive_ask(true, false, false),
+		      "asked with no computer on the cable (Wi-Fi, the hotspot, a charger, a phone's tethering)");
+		CHECK(!usbport_drive_ask(true, true, true),
+		      "asked with File Transfer on behind the shelf (its row opens it again)");
 		g_bound = true;
 		usblink_port_start();
 		CHECK(g_bound, "the default port's start let its link go");
@@ -771,6 +794,6 @@ int main(void)
 	       "or handed on to the launcher's parent for Flash Drive, once, and dropped at the next launcher's start; "
 	       "File Transfer's watch makes the link of a computer that comes after the open fresh once if it did not take it in 3 s, "
 	       "leaves a link it took alone, once per plug and never in a loop; "
-	       "Flash Drive's key only there, over the cable, once a computer has the link and before anyone came in\n");
+	       "File Transfer's Web Portal or Flash Drive only there, over the cable, once a computer has the link and before anyone came in\n");
 	return 0;
 }

@@ -243,7 +243,7 @@ static void boot_env_says_what_the_shell_needs(void)
 {
 	const char *path = BOOT;
 	char line[256];
-	int seen_bright = 0, seen_tz = 0, seen_wifi = 0, seen_bt = 0;
+	int seen_bright = 0, seen_tz = 0, seen_wifi = 0, seen_bt = 0, seen_fns = 0;
 	/* seen_bright and seen_tz: neither must be in it any more. Only TrimUI's
 	 * launch.sh read the brightness, to set the panel before its boot
 	 * animation, and nothing read the timezone: the launcher sets TZ itself,
@@ -260,6 +260,9 @@ static void boot_env_says_what_the_shell_needs(void)
 	db_set_int(db_dev(), "wifi", 1);
 	db_set_int(db_dev(), "bluetooth", 1);
 	db_set_str(db_lib(), "timezone", "Europe/Berlin");
+	/* MENU > System > FN Switch on Wi-Fi Off (src/fnswitch.h): a device
+	 * file brings no Wi-Fi up while the switch holds it off */
+	db_set_str(db_dev(), "fnswitch", "wifioff");
 
 	ck(db_write_boot_env(), "it writes");
 	f = fopen(path, "r");
@@ -270,12 +273,14 @@ static void boot_env_says_what_the_shell_needs(void)
 		if (!strcmp(line, "WIFI='1'\n"))                seen_wifi = 1;
 		if (!strcmp(line, "BLUETOOTH='1'\n"))           seen_bt = 1;
 		if (!strncmp(line, "TIMEZONE=", 9))            seen_tz = 1;
+		if (!strcmp(line, "FNSWITCH='wifioff'\n"))     seen_fns = 1;
 	}
 	fclose(f);
 	ck(!seen_bright, "brightness is not in it");
 	ck(!seen_tz,     "nor the timezone");
 	ck(seen_wifi,   "wifi is the stored value");
 	ck(seen_bt,     "bluetooth is the stored value, from the device scope");
+	ck(seen_fns,    "and the FN switch's job, from the device scope");
 
 	/* The format is a contract with a reader written in another language:
 	 * launch.sh's boot_env reads it (sd/zyperos/launch.sh, every device's). A
@@ -298,13 +303,13 @@ static void boot_env_says_what_the_shell_needs(void)
 		for (i = 0; i < sizeof scripts / sizeof *scripts; i++) {
 			snprintf(cmd, sizeof cmd,
 			         "sh -c 'eval \"$(sed -n \"/^boot_env()/,/^}$/p\" %s)\"; BOOT_ENV=%s; "
-			         "boot_env; printf \"%%s %%s\" \"$WIFI\" \"$BLUETOOTH\"'",
+			         "boot_env; printf \"%%s %%s %%s\" \"$WIFI\" \"$BLUETOOTH\" \"$FNSWITCH\"'",
 			         scripts[i], path);
 			got[0] = '\0';
 			r = popen(cmd, "r");
 			if (r) { if (!fgets(got, sizeof got, r)) got[0] = '\0'; pclose(r); }
 			printf("  %s: \"%s\"\n", scripts[i], got);
-			ck(!strcmp(got, "1 1"), "launch.sh's boot_env reads it");
+			ck(!strcmp(got, "1 1 wifioff"), "launch.sh's boot_env reads it");
 
 			for (j = 0; j < sizeof junk / sizeof *junk; j++) {
 				FILE *b = fopen(bad, "wb");

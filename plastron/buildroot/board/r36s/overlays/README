@@ -19,6 +19,21 @@ boot/dArkOS/consoles/:
   panel-4     origin panel4 type1/rk3326-r36s-panel4-type1-linux.dtb  NV3051D
   panel-4v22  origin panel4 type2/rk3326-r36s-panel4-type2-linux.dtb  NV3051D, board V22
 
+and the R36S Plus's (board R36S Plus-V20 2025-03-18), from the same repository
+at commit 24618f78f0dec8ef797e31345da727865a5418ee:
+
+  panel-plus  r36splus/rk3326-r36splus-linux.dtb    ST7703, 720x720
+
+Its init sequence and mode are the same in dArkOSen-R36S's and dArkOSRE-R36's
+trees for the board, and in Zenith's R36S Plus tree
+(https://github.com/zenmode-adri/Zenith, commit
+c8f9cd83d426ecceffcd4033e863d882e74f09a8,
+projects/ROCKNIX/devices/RK3326/linux/dts/rockchip/rk3326-gameconsole-r36splus.dts,
+(GPL-2.0+ OR MIT)). Its size is not the trees' (they all say 153 x 85 mm, a
+16:9 panel's): r36s-panel.py's PANEL_SIZE gives 72 x 72, a 4.0 in square.
+zy_panel=plus also names the handheld on the kernel's line, so ZyperOS lays
+itself out for the Plus's square screen (board/r36s/boot-prelude.cmd).
+
 Two have the same init sequence in a tree under the GPL too: panel 0 in
 ArkOS's kernel, christianhaitian/linux branch rg351,
 arch/arm64/boot/dts/rockchip/rk3326-r35s-linux.dts ((GPL-2.0+ OR MIT)), and
@@ -32,3 +47,93 @@ To make one again:
 
     python3 plastron/scripts/r36s-panel.py STOCK.dtb \
         plastron/buildroot/board/r36s/overlays/panel-NAME.dtbo
+
+The clone boards' overlays, clone-ID.dts and clone-ID.dtbo, go on the clone
+boards' tree, dts/rk3326-gameconsole-r36s-clone-zyperos.dts (on ROCKNIX's
+EE clone), not on the genuine R36S's. The card holds them all, and
+r36s-boot.txt's zy_clone=ID picks one, with that tree (boot-prelude.cmd).
+Each holds what its board's stock tree says and the clone tree takes from
+the board: the panel (as above), its reset and its power, the sticks'
+enable line and channels, the speaker's amplifier and sound card, a second
+card slot it does not have, and the battery. Each
+clone-ID.dts is what plastron/scripts/r36s-panel.py --clone writes from the
+stock tree, and clone-ID.dtbo is dtc's build of it. The stock trees are
+dArkOSen-R36S's (MIT, (c) djparentx), commit
+28f5427f7ae953ee6e813618705baf569fef0f27, boot/dtb/clone/, read as data:
+
+  clone-v1p3a  R36S-V12 2023-08-18 Variant 1 Panel 3 A/rk3326-r36s-linux.dtb
+  clone-v1p8a  R36S-V12 2023-08-18 Variant 1 Panel 8 A/rk3326-r36s-linux.dtb
+  clone-v2p1   R36S-V12 2023-08-18 Variant 2 Panel 1/rk3326-r36s-linux.dtb
+  clone-v2p1a  R36S-V12 2023-08-18 Variant 2 Panel 1 A/rk3326-r36s-linux.dtb
+  clone-v3p3   R36S-V12 2023-08-18 Variant 3 Panel 3/rk3326-r36s-linux.dtb
+  clone-v3pa   R36S-V12 2023-08-18 Variant 3 Panel A/rk3326-r36s-linux.dtb
+  clone-g80p8  G80CA-MB V1.2-20250422 Panel 8/rk3326-r36s-linux.dtb
+  clone-g80p9  G80CA-MB V1.2-20250422 Panel 9/rk3326-r36s-linux.dtb
+
+The trees of G80C-MB V1.1-20250319 and G80CA-MB V1.2-20250423 (Panel 8 and
+9) and V1.3-20251212 (Panel 8) give the same overlays, apart from the name.
+
+Two more handhelds run on the same clone board, from their own stock trees
+(their vendors', rk3326-evb-lp3-v12-linux.dtb on their stock cards, read as
+data, by board and folder):
+
+  clone-k36p1    the K36, Panel 1: K36, Stock (Panel1); its Stock
+                 (Panel1 V2) and Stock (Panel1 2TF) give the same overlay
+  clone-k36p4    the K36, Panel 4: K36, Stock (Panel4)
+  clone-ultrav1  the R36 Ultra: R36 Ultra, Stock
+  clone-ultrav2  the R36 Ultra: R36 Ultra, Stock V2 (the same 720x720
+                 panel as Stock, at 45 MHz for 50)
+
+Their joypads are their vendors' drivers' (play_joystick, micro,gamepad):
+the trees name the sticks' lines and the buttons' lines, but not the
+sticks' channels or which way each turns, which those drivers hold. Those
+come from lcdyk0517/arkos4clone's own trees for the two handhelds (MIT),
+commit de38c910be11d9de9e287db0e80eecab5523ca24, boot/dArkOS/consoles/:
+
+  k36/rk3326-k36-linux.dtb              channels 2 3 1 0, both sticks turned
+  r36ultra/rk3326-r36ultra-linux.dtb    channels 2 3 1 0, the left turned
+
+whose sticks' lines are the stock trees' (r36s-panel.py refuses them
+otherwise). A K36 on 1.1.2-rc.1, its left stick turned alone, ran its right
+stick the wrong way.
+
+Each board's sound card is where its stock kernel plays the speaker (the
+clone tree's dts says why): the card with the amplifier fed from the
+headphone output where the codec names use-ext-amplifier (Variant 1,
+Variant 2 Panel 1 A), the class D behind the amplifier line where it names
+the line alone (Variant 3, the K36, the R36 Ultra), the class D alone where
+it names no line (Variant 2 Panel 1, the G80 boards).
+
+A board with no second card slot has its sdio off, unless its stock tree
+names an RK915 Wi-Fi chip there (wireless-wlan, wifi_chip_type "rk915"):
+then the overlay sets the slot up for the chip as
+board/r36s/dts/rk3326-rk915.dtsi does (the R36 Ultra's two), its enable
+line as the slot's power sequence and its interrupt the stock tree's
+host-wake line (docs/devices/r36s.md, "Built-in Wi-Fi: the RK915 clones").
+
+To make one again (NAME only for an overlay that serves several boards, or
+names a board its tree does not; --sticks for a vendor's tree):
+
+    python3 plastron/scripts/r36s-panel.py --clone STOCK.dtb \
+        plastron/buildroot/board/r36s/overlays/clone-ID.dtbo [NAME] [--sticks TREE]
+
+and all of them, compared with the ones here, from a copy of dArkOSen-R36S's
+boot/dtb/clone/, and of the K36's and the R36 Ultra's stock trees (in the
+folders above) with arkos4clone's boot/dArkOS/consoles/:
+
+    python3 plastron/scripts/r36s-clone-check.py --stock DIR
+    python3 plastron/scripts/r36s-clone-check.py --vendor DIR --sticks DIR
+
+The genuine boards' own overlays, board-ID.dts and board-ID.dtbo, go on the
+genuine R36S's tree, after the panel's overlay, for a board with a part of
+its own that tree leaves out. The card holds them all, and r36s-boot.txt's
+zy_board=ID picks one (boot-slots.cmd); never on a clone's tree. Each is
+written by hand from its board's own tree, and board-ID.dtbo is dtc's build
+of it (dtc -@ -I dts -O dtb):
+
+  board-r36xx  the R36XX's Wi-Fi chip: the RK817's LDO9 as vcc_wifi, 3.3 V,
+               always on, from lcdyk0517/arkos4clone (MIT), commit
+               984506ce201e1433aafacba87409a9969fab1943,
+               boot/dArkOS/consoles/r36xx/rk3326-r36xx-linux.dtb
+
+plastron/scripts/r36s-board-check.py (make check-r36s-boards) holds them.

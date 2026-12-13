@@ -1,0 +1,106 @@
+# BatleXP G350 (Rockchip RK3326): the GKD Pixel 2's RK3326 system
+# (configs/px2_defconfig) with the G350's kernel fragment, device trees,
+# panel overlays, card image and launcher. ZyperOS goes on top via
+# board/zyperos/zyperos.config, board/zyperos/ports.config, and
+# board/g350/g350.config (FLAVOR=g350, make g350).
+BR2_PLASTRON_DEVICE="g350"
+
+# CPU and toolchain. glibc, so prebuilt libretro cores and Diatom run as built.
+BR2_aarch64=y
+BR2_cortex_a35=y
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_GCC_VERSION_15_X=y
+BR2_KERNEL_HEADERS_6_19=y
+
+# System: busybox init, devtmpfs, no udev
+BR2_TARGET_GENERIC_HOSTNAME="g350"
+BR2_TARGET_GENERIC_ISSUE="g350"
+BR2_INIT_BUSYBOX=y
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/px2/busybox.fragment $(BR2_EXTERNAL_PX2_PATH)/board/zyperos/ports-busybox.fragment"
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
+# BR2_TARGET_GENERIC_GETTY is not set
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_PX2_PATH)/board/px2/rootfs-overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/px2/post-build.sh"
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_PX2_PATH)/board/g350/post-image.sh"
+
+# Kernel: kernel.org 7.1.2 with board/px2/patches/linux (ROCKNIX RK3326
+# patches, generic-dsi, rocknix-singleadc-joypad with amux-channel-mapping
+# and PWM0 rumble, px30_dmc with vblank switching, VOP gamma LUT), the
+# G350's config fragment, and both ZyperOS's and ROCKNIX's G350 device trees.
+BR2_LINUX_KERNEL=y
+BR2_LINUX_KERNEL_CUSTOM_VERSION=y
+BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="7.1.2"
+BR2_LINUX_KERNEL_PATCH="$(BR2_EXTERNAL_PX2_PATH)/board/px2/patches/linux"
+BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
+BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_PX2_PATH)/board/px2/linux.config"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_PX2_PATH)/board/g350/linux-g350.fragment"
+BR2_LINUX_KERNEL_DTS_SUPPORT=y
+BR2_LINUX_KERNEL_INTREE_DTS_NAME="rockchip/rk3326-batlexp-g350-zyperos rockchip/rk3326-batlexp-g350"
+BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
+BR2_LINUX_KERNEL_NEEDS_HOST_LIBELF=y
+
+# Access over the USB cable
+BR2_PACKAGE_DROPBEAR=y
+
+# Images: FAT boot partition (G350BOOT) and MBR card image
+# BR2_TARGET_ROOTFS_EXT2 is not set
+# BR2_TARGET_ROOTFS_TAR is not set
+BR2_PACKAGE_HOST_DOSFSTOOLS=y
+BR2_PACKAGE_HOST_GENIMAGE=y
+BR2_PACKAGE_HOST_MTOOLS=y
+BR2_PACKAGE_HOST_UBOOT_TOOLS=y
+
+# Display, graphics (Panfrost on Mali-G31) and SDL2 KMSDRM/GLES2
+BR2_PACKAGE_LIBDRM=y
+BR2_PACKAGE_MESA3D_PX2=y
+BR2_PACKAGE_SDL2=y
+BR2_PACKAGE_SDL2_KMSDRM=y
+BR2_PACKAGE_SDL2_OPENGLES=y
+
+# System daemons. No gauge: the G350 has a power LED alone (on from its
+# device tree) and a charge LED its charger IC drives, no light for MENU >
+# Side Lights, so nothing reads /run/gauge (board/px2/post-build.sh takes
+# gauge's line out of inittab when the image has no gauge)
+BR2_PACKAGE_POWERKEY=y
+BR2_PACKAGE_JACKSWITCH=y
+BR2_PACKAGE_ZYPEROS_EQ=y
+BR2_PACKAGE_USBROLE=y
+BR2_PACKAGE_USBDRIVE=y
+BR2_PACKAGE_HWDOG=y
+
+# Sound, time zones, exFAT data partition
+BR2_PACKAGE_ALSA_LIB=y
+BR2_TARGET_TZ_INFO=y
+BR2_PACKAGE_UTIL_LINUX=y
+BR2_PACKAGE_UTIL_LINUX_BINARIES=y
+BR2_PACKAGE_UTIL_LINUX_PARTX=y
+BR2_PACKAGE_EXFATPROGS=y
+# The second card slot, TF2/EXT (package/cardslot, board/g350's
+# etc/default/cardslot), as on the R36S: fsck.fat and e2fsck check a FAT or
+# ext2/3/4 card after a power cut
+BR2_PACKAGE_CARDSLOT=y
+BR2_PACKAGE_DOSFSTOOLS=y
+BR2_PACKAGE_DOSFSTOOLS_FSCK_FAT=y
+BR2_PACKAGE_E2FSPROGS=y
+# BR2_PACKAGE_E2FSPROGS_FSCK is not set
+
+# No Wi-Fi: the G350 has no radio, and its one USB-C port is a device
+# (board/g350's etc/default/usbrole), so no USB adapter can go in. No
+# Realtek firmware, wpa_supplicant or regulatory database, as the Pixel 2
+# and the R36S carry for theirs; board/g350/g350.config leaves out the
+# hotspot's hostapd and rtl8188eu too. curl stays: ZyperOS's online
+# features run it (src/net.c) over whatever network the handheld has, with
+# OpenSSL, which wpa_supplicant and hostapd brought in on the others: named
+# here, or curl's TLS falls back to none.
+BR2_PACKAGE_OPENSSL=y
+BR2_PACKAGE_LIBCURL=y
+BR2_PACKAGE_LIBCURL_CURL=y
+BR2_PACKAGE_LIBCURL_OPENSSL=y
+
+# Read-only LZ4 squashfs root (256 KB blocks)
+BR2_TARGET_ROOTFS_SQUASHFS=y
+BR2_TARGET_ROOTFS_SQUASHFS4_LZ4=y
+BR2_TARGET_ROOTFS_SQUASHFS_BS_256K=y
+# BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set
+# BR2_PACKAGE_URANDOM_SCRIPTS is not set

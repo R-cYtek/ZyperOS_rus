@@ -3,7 +3,8 @@
  *
  * The hotkeys are SELECT held and one more button pressed: SELECT+R1 saves
  * a state to the quick slot, SELECT+L1 loads it, SELECT+R2 runs the game
- * faster and SELECT+L2 slower, until the player gives them other buttons;
+ * faster and SELECT+L2 slower, and SELECT+Y, held, is the microphone in a
+ * game that listens (CHORD_MIC), until the player gives them other buttons;
  * a screenshot, the next shader and display mode, Reset Game, Quit and Fast
  * Forward have none until given one (the launcher's Hotkeys, RUN hotkeys= and
  * SETHOTKEYS). Below, "a shoulder" is any button an act is on. Most systems have a SELECT of their own (NES,
@@ -24,6 +25,16 @@
  *   SELECT alone, held for CHORD_HOLD_MS: the game's from then on, held;
  *       and a shoulder pressed after that, before any other button, is still
  *       a hotkey, so a player who holds SELECT and then finds R1 saves.
+ *
+ * Where SELECT held is the player's MENU Button (RUN menu=select, ZyperOS's
+ * src/menubutton.h; chord_menu_hold), the last rule is another: SELECT alone
+ * held that long is MENU, held (chord_out's menu_held), its chords judged as
+ * MENU's, and the menu opens as it is let go (menu) unless one of them took
+ * it; SELECT never reaches the game for that hold. A game button already
+ * held as SELECT comes makes SELECT the game's at once (the soft reset), the
+ * d-pad aside, which a hand holds to play. A short press is still the
+ * game's as it is let go, so a system that maps SELECT loses only a SELECT
+ * held past the hold, which a player makes to open MENU.
  *
  * Once another button has made a SELECT the game's, the shoulders are the
  * game's too until SELECT is let go. A system with no SELECT (the N64, the
@@ -53,9 +64,15 @@
  * either order. Long enough for that, short of any shoulder held for play. */
 #define CHORD_LEAD_MS 100
 
-/* What a chord asks for. The first four have keys from the start; the rest
- * are none until the player gives them one (the launcher's Hotkeys,
- * RUN hotkeys= and SETHOTKEYS: chord_keys_parse). */
+/* How long SELECT alone is held to be MENU where it is the player's MENU
+ * Button (RUN menu=select): ZyperOS's src/menubutton.h's MB_HOLD_MS, the
+ * launcher's, portkeys' and Home's (tools/menubutton-check.c holds them
+ * equal) */
+#define DIATOM_MENU_HOLD_MS 1000
+
+/* What a chord asks for. The first four and the microphone have keys from
+ * the start; the rest are none until the player gives them one (the
+ * launcher's Hotkeys, RUN hotkeys= and SETHOTKEYS: chord_keys_parse). */
 typedef enum {
 	CHORD_SAVE,       /* SELECT+R1 */
 	CHORD_LOAD,       /* SELECT+L1 */
@@ -67,6 +84,13 @@ typedef enum {
 	CHORD_RESET,      /* reset the game, asked first */
 	CHORD_QUIT,       /* quit, as MENU then X */
 	CHORD_FFWD,       /* fast forward on or off: 1x and the speed it is given */
+	/* SELECT+Y, held: the microphone hears a blow from the chord until its
+	 * key is let go (chord_holding, src/mic.h), for a DS game that asks the
+	 * player to blow or shout on a handheld with no microphone. A hotkey
+	 * only while a core has a microphone open (main.c's live keys), so in
+	 * every other game, and in a DS game until it listens, SELECT+Y is the
+	 * game's as it always was. */
+	CHORD_MIC,
 	CHORD_ACTS
 } chord_act;
 
@@ -88,6 +112,8 @@ typedef struct {
 	 * says otherwise. */
 	int      key[CHORD_ACTS];
 	bool     keyed;
+	/* SELECT held this long alone is MENU (chord_menu_hold), 0 for never */
+	unsigned menu_ms;
 } chord;
 
 /* One turn's answer */
@@ -96,6 +122,13 @@ typedef struct {
 	uint32_t give;        /* buttons the core sees held, though they are not */
 	uint32_t took;        /* shoulders that went down this turn as a chord */
 	unsigned acts;        /* the acts this turn, 1 << chord_act */
+	bool     menu_held;   /* SELECT alone is past the MENU Button's hold: it
+	                       * is MENU, held, and the chords under it MENU's */
+	bool     menu;        /* SELECT was let go inside that hold: MENU opens,
+	                       * unless a chord under it took the press */
+	bool     menu_wait;   /* SELECT alone, down since the chord's down_ms,
+	                       * on its way to the MENU Button's hold: what the
+	                       * settings pill fills over (main.c) */
 } chord_out;
 
 /* A fresh start for SELECT, with the keys from the start (the shoulders'
@@ -105,7 +138,12 @@ void chord_reset(chord *c);
 /* The keys for each act, CHORD_ACTS of them, -1 for none */
 void chord_set_keys(chord *c, const int key[CHORD_ACTS]);
 
-/* The keys from the start: R1, L1, R2, L2 for the four, none for the rest */
+/* SELECT held `ms` alone is MENU (RUN menu=select); 0 for never, as ever.
+ * Kept by chord_set_keys; chord_reset clears it */
+void chord_menu_hold(chord *c, unsigned ms);
+
+/* The keys from the start: R1, L1, R2, L2 for the four, Y for the
+ * microphone, none for the rest */
 void chord_default_keys(int key[CHORD_ACTS]);
 
 /* A launcher's keys, "save:r1,load:l1,shot:y" (an act's name and a button's,
@@ -116,6 +154,12 @@ bool chord_keys_parse(const char *spec, int key[CHORD_ACTS]);
 
 /* The buttons the acts are on, for chord_turn's `live` */
 uint32_t chord_keys(const chord *c);
+
+/* An act held, after the turn: its key went down as its chord (o.took) and
+ * is still down, SELECT let go or not, as the core never sees it until it
+ * is let go. The microphone hears for as long as this is true. A tap between
+ * two polls (chord_view) is held for that one turn. */
+bool chord_holding(const chord *c, chord_act a);
 
 /* An act's key as a mask, 0 for none */
 uint32_t chord_key_of(const chord *c, chord_act a);

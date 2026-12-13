@@ -19,6 +19,9 @@ protocol. What it holds, each a thing added on 2026-11-06:
   - a batch that does not fit the card is asked about before a byte goes,
     with the files that fit offered in their order
   - the uploads show the time left for all of them, once there is a speed
+  - a folder of hundreds of small files, picked whole (2026-12-11: a game's
+    folder of 2,500 went at two or three files a second): each lands to the
+    byte, and the page makes each file's row once, however long the queue
   - a file of an exact multiple of 128 KiB, which Safari over the cable
     never hears the answer to, goes with the page's trailer and lands to the
     byte: an upload, a cover, an update's file (2026-11-07)
@@ -66,6 +69,16 @@ protocol. What it holds, each a thing added on 2026-11-06:
     or a finger held on it says the same and nothing moves, Cmd+A leaves it
     out, the device refuses its move, rename and delete itself, and a
     folder of games in it still moves
+  - the second card (DESIGN.md 11.15, a handheld with a slot for one): a
+    place of its own after ROMs, wearing the card's mark, its tree as the
+    card has it with each system's name under its folder and a note under
+    the list, ROMs's heading saying it is the system card's, and the room a
+    line and a meter for each card by its name; pulled out, the place dim
+    with the card crossed, opening it the handheld's words and no upload,
+    its line gone; put back, as before. A two-slot handheld whose cardslot
+    has said nothing, and a one-slot one, keep today's page. In every
+    language, each word its own, nothing cut in the sidebar, and its
+    pictures, light and dark, in build-native/portal-shots/
   - each game wears the picture the handheld shows for it, and the listing
     names its video, as the launcher's own lookup finds them (2026-11-20,
     metior on the Discord: "The web interface doesn't read from the
@@ -198,11 +211,13 @@ class Page:
 
 
 class Server:
-    """build-native/portal-serve over a card, with its stop question on stdin"""
+    """build-native/portal-serve over a card, with its stop question on stdin;
+    `env`, more of the environment (a second card's stand-ins)"""
 
-    def __init__(self, card, web, *args):
+    def __init__(self, card, web, *args, env=None):
         self.p = subprocess.Popen([str(ROOT / 'build-native/portal-serve'), str(card), str(web), *args],
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                  env={**os.environ, **env} if env else None)
         self.pin, port = self.p.stdout.readline().split()
         self.origin = f'http://127.0.0.1:{port}'
 
@@ -233,10 +248,27 @@ class Relay:
         self.origin = f'http://127.0.0.1:{self.listen.getsockname()[1]}'
         self.port = None
         self.closed = False
+        # Each connection's two ends, to the server of the moment
+        self.lock = threading.Lock()
+        self.pairs = []
         threading.Thread(target=self.accept, daemon=True).start()
 
     def to(self, server):
-        self.port = int(server.origin.rsplit(':', 1)[1])
+        """The next connections go to `server`, and every one still open to
+        the last server is closed first, as a handheld's server closes the
+        browser's connections as it stops. Left to pipe, a close went on
+        only when its thread next ran: on a loaded runner the page's next
+        questions went into a connection whose server was gone, and waited
+        there for the relay"""
+        with self.lock:
+            for pair in self.pairs:
+                for s in pair:
+                    try:
+                        s.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+            self.pairs = []
+            self.port = int(server.origin.rsplit(':', 1)[1])
         return server
 
     def at(self, server):
@@ -252,11 +284,13 @@ class Relay:
             except OSError:
                 return
             near.settimeout(None)
-            try:
-                far = socket.create_connection(('127.0.0.1', self.port))
-            except OSError:
-                near.close()
-                continue
+            with self.lock:
+                try:
+                    far = socket.create_connection(('127.0.0.1', self.port))
+                except OSError:
+                    near.close()
+                    continue
+                self.pairs.append((near, far))
             for a, b in ((near, far), (far, near)):
                 threading.Thread(target=self.pipe, args=(a, b), daemon=True).start()
 
@@ -281,6 +315,29 @@ class Relay:
     def close(self):
         self.closed = True
         self.listen.close()
+
+
+# The page's questions for its link (askLink: a /link.js script of its own
+# beside the one index.html loads, removed once it is answered or failed,
+# the page named after the answer in the same step), counted from here on:
+# WATCH_ASKS, then ASKED once each one made is done. A wait for the page's
+# own answer, so the name it shows then is its last word on the link; the
+# name was waited for a fixed 5 s, a guess at how long the page takes to
+# ask a handheld one line.
+WATCH_ASKS = """(() => {
+    const mine = (n) => n.nodeName === 'SCRIPT' && n.getAttribute('src') === '/link.js';
+    const asks = window.__asks = { made: 0, done: 0 };
+    if (window.__asksSeen) __asksSeen.disconnect();
+    window.__asksSeen = new MutationObserver((ms) => {
+        for (const m of ms) {
+            asks.made += [...m.addedNodes].filter(mine).length;
+            asks.done += [...m.removedNodes].filter(mine).length;
+        }
+    });
+    __asksSeen.observe(document.head, { childList: true });
+    return true;
+})()"""
+ASKED = "!!window.__asks && __asks.made > 0 && __asks.done === __asks.made"
 
 
 def fresh(page, url):
@@ -419,6 +476,9 @@ def _rel(tag, draft=False, pre=True, list_=True):
     return {'tag_name': tag, 'draft': draft, 'prerelease': pre, 'assets': assets}
 
 
+# A game's folder of small files, as a port's is (the folder step)
+FOLDER_FILES = 240
+
 # A Brick's: the folder's list and pack, then the system's (app.js needed())
 BRICK_FILES = ['ZyperOS-brick-update.txt', 'ZyperOS-v0.4.1-brick-update.zpk',
                'ZyperOS-brick-system.txt', 'ZyperOS-v0.4.1-brick-system.zpk']
@@ -470,6 +530,191 @@ class Downloads:
 RELEASE_LIST = [_rel('test/v0.9.0-memtest.1'), _rel('v0.9.0-rc.1', draft=True), _rel('v0.9.0-kit.1'),
                 _rel('v0.6.0-rc.1', list_=False), _rel('v0.5.0-rc.9'), _rel('v0.5.0-rc.10'),
                 _rel('v0.4.1', pre=False)]
+
+
+# ---- the second card ----------------------------------------------------------
+
+LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it')
+SHOTS = ROOT / 'build-native/portal-shots'
+
+
+def string(sid, lang):
+    """A string of res/strings in a language, as tools/i18n.py reads it"""
+    name = sid.split('.')[0]
+    at = None
+    for line in (ROOT / 'res/strings' / f'{name}.txt').read_text(encoding='utf-8').splitlines():
+        if line.startswith('['):
+            at = line.strip('[]')
+        elif at == sid and line.startswith(lang + ' = '):
+            return line[len(lang) + 3:]
+    raise KeyError(f'{sid} {lang}')
+
+
+def card2_card(base):
+    """A second card from another system: ROCKNIX's roms/ with its own
+    folder names, a BIOS folder beside it; and cardslot's state file"""
+    c2 = base / 'card2'
+    for folder in ('psx', 'snes', 'gba', 'nds', 'n64', 'dreamcast', 'psp'):
+        (c2 / 'roms' / folder).mkdir(parents=True)
+    (c2 / 'roms/psx/Crash (USA).chd').write_bytes(b'disc' * 1000)
+    (c2 / 'bios').mkdir()
+    state = base / 'cardslot/state'
+    state.parent.mkdir()
+    return c2, state
+
+
+def card2_state(state, word):
+    """cardslot's state file, written whole and renamed in as cardslot does;
+    None: no file, a cardslot that has said nothing"""
+    if word is None:
+        state.unlink(missing_ok=True)
+        return
+    tmp = state.with_suffix('.new')
+    tmp.write_text(f'state {word}\nslot TF2\nfs exfat\n')
+    tmp.replace(state)
+
+
+def shot(page, name, dark=False):
+    """The page as it is, light or dark, into build-native/portal-shots"""
+    page.dt.call('Emulation.setEmulatedMedia', features=[
+        {'name': 'prefers-reduced-motion', 'value': 'reduce'},
+        {'name': 'prefers-color-scheme', 'value': 'dark' if dark else 'light'}])
+    page.until("document.fonts.status === 'loaded'", 10)
+    data = page.dt.call('Page.captureScreenshot', format='png')['data']
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    (SHOTS / f'{name}.png').write_bytes(base64.b64decode(data))
+    page.dt.call('Emulation.setEmulatedMedia', features=[{'name': 'prefers-reduced-motion', 'value': 'reduce'}])
+
+
+CRUMBS = "document.getElementById('crumbs').textContent"
+SIDE = """(() => { const id = (x) => document.getElementById(x), shown = (x) => id(x) && !id(x).hidden;
+    return { places: [...document.querySelectorAll('#places button')].map((b) => [b.textContent,
+        b.querySelector('img') ? b.querySelector('img').getAttribute('src')
+                               : [...b.classList].find((c) => c.startsWith('i-')), b.classList.contains('dim')]),
+    lines: [id('roomline').textContent, shown('room2') ? id('roomline2').textContent : null],
+    cut: [...document.querySelectorAll('#places button, .room span, #crumbs > *')]
+        .filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
+    crumbs: id('crumbs').textContent,
+    note: shown('card2note') ? id('card2note').textContent : null,
+    out: shown('cardout') ? id('cardoutmsg').textContent : null,
+    tools: !id('tools').hidden,
+    keys: [...document.querySelectorAll('*')].flatMap((e) => [e.getAttribute('aria-label') || '',
+        e.childNodes.length === 1 && e.firstChild.nodeType === 3 ? e.textContent : ''])
+        .filter((w) => /^[a-z_]+(\\.[a-z0-9_]+)+$/.test(w)) }; })()"""
+
+
+def second_card(page, card, web, base):
+    """The second card's place, in and out, and in every language (see the
+    top); the names the handheld's, by res/strings"""
+    c2, state = card2_card(base)
+    env = {'ZYPEROS_CARD2': str(c2), 'ZYPEROS_CARDSLOT_STATE': str(state)}
+    eight = ['ROMs', 'Music', 'Audiobooks', 'Videos', 'Menu Music', 'BIOS', 'Saves', 'Save States']
+
+    print('a two-slot handheld whose cardslot has said nothing: today\'s page')
+    server = Server(card, web, 'card2=TF2', 'space=26.2/64', env=env)
+    check(signed_in(page, server) and page.until("document.getElementById('roomline').textContent !== ''"),
+          'the page came up')
+    got = page.js(SIDE)
+    check([p[0] for p in got['places']] == eight and got['lines'] == ['26.1 GB free of 64.0 GB', None],
+          f"no second card's place, one meter: {got['places']}, {got['lines']}")
+    server.stop()
+
+    print('the second card in:')
+    card2_state(state, 'mounted')
+    server = Server(card, web, 'card2=TF2', 'space=26.2/64', 'space2=76.8/256', env=env)
+    check(signed_in(page, server, 'card2/roms') and page.until("(document.getElementById('roomline2') || {}).textContent"),
+          'the page came up in the second card')
+    got = page.js(SIDE)
+    check([p[0] for p in got['places']] == ['ROMs', 'Second Card'] + eight[1:] and
+          got['places'][1][1:] == ['i-card', False] and got['places'][0][1] == '/icons/ROMS.png',
+          f"the second card is the place after ROMs, wearing the card's mark: {got['places']}")
+    check(got['lines'] == ['System Card: 26.1 GB free of 64.0 GB', 'Second Card: 76.7 GB free of 256.0 GB'],
+          f"a line and a meter for each card, by its name: {got['lines']}")
+    check(got['crumbs'] == 'Second Card›roms' and
+          got['note'] == 'The card as it is: its own folder names, as the handheld reads them.',
+          f"its tree as the card has it, and the note under it: {got['crumbs']}, {got['note']}")
+    rows = page.js("""[...document.querySelectorAll('#list li')].map((li) => [li.querySelector('.name').firstChild.textContent,
+        (li.querySelector('.sys') || {}).textContent || '', (li.querySelector('.sico img') || {}).src || ''])""")
+    psx = next((r for r in rows if r[0] == 'psx'), None)
+    check(psx and psx[1] == 'PlayStation' and psx[2].endswith('/icons/PS1.png'),
+          f"a system's folder by the card's own name, its system's name under it: {psx}")
+    check(page.js("(entries.find((e) => e.name === 'psx') || {}).console === true"), "and it stays where it is")
+    page.js("enqueue([new File(['new disc'], 'Spyro (USA).chd')], 'card2/roms/psx')")
+    check(page.until("queue.length > 0 && queue.every((j) => j.state === 'done')") and
+          (c2 / 'roms/psx/Spyro (USA).chd').read_bytes() == b'new disc',
+          "an upload lands in the card's own folder")
+    page.js("open('roms')")
+    page.until("cwd === 'roms'")
+    crumbs = page.js(CRUMBS)
+    check(crumbs == 'ROMs · system card' and page.js("document.getElementById('card2note').hidden"),
+          f"ROMs says it is the system card's: {crumbs}")
+    shot(page, 'en-card2-roms')
+
+    print('pulled out:')
+    card2_state(state, 'absent')
+    # The page hears it at its next question: the room, asked again until
+    # the handheld's poll has read the state file
+    check(page.until("drawRoom(), roots[1] && roots[1].out === true && document.getElementById('room2').hidden"),
+          'the room says it went')
+    got = page.js(SIDE)
+    check(got['places'][1][1:] == ['i-card-out', True] and got['lines'] == ['System Card: 26.1 GB free of 64.0 GB', None],
+          f"the place dim with the card crossed, its line gone: {got['places'][1]}, {got['lines']}")
+    page.js("open('card2')")
+    check(page.until("!(document.getElementById('cardout') || { hidden: true }).hidden"), 'opening it says so')
+    got = page.js(SIDE)
+    check(got['out'] == 'The second card is not in TF2.' and not got['tools'] and got['note'] is None,
+          f"the handheld's words, by its slot, and no upload: {got['out']}, tools {got['tools']}")
+    shot(page, 'en-card2-out')
+    # On a phone, Upload floats over the page: it goes too, and the page
+    # around the words is the page as it is anywhere else
+    page.dt.call('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=2, mobile=True)
+    phone = page.js("""({ fab: getComputedStyle(document.getElementById('fab')).display,
+        pad: getComputedStyle(document.getElementById('app')).paddingTop })""")
+    check(phone['fab'] == 'none' and phone['pad'] == '0px', f"a phone's Upload goes with the card out: {phone}")
+    shot(page, 'en-card2-out-phone')
+    page.dt.call('Emulation.setDeviceMetricsOverride', width=1280, height=800, deviceScaleFactor=1, mobile=False)
+    page.js("queue.length = 0; enqueue([new File(['late'], 'Late.chd')], 'card2/roms/psx')")
+    check(page.until("queue.length === 1 && queue[0].state === 'failed'") and
+          page.js("queue[0].why") == 'The second card is not in TF2.' and
+          not (c2 / 'roms/psx/Late.chd').exists(),
+          f"an upload to it is refused, and says why: {page.js('queue.length && queue[0].why')}")
+
+    print('put back:')
+    card2_state(state, 'mounted')
+    check(page.until("drawRoom(), roots[1] && roots[1].out === false && !document.getElementById('room2').hidden && "
+                     "document.getElementById('cardout').hidden && cwd === 'card2' && entries.length === 2"),
+          'the place is in again, its tree and its line with it')
+    server.stop()
+
+    print("the second card in every language, light and dark:")
+    for lang in LANGS:
+        card2_state(state, 'mounted')
+        server = Server(card, web, 'card2=TF2', 'space=26.2/64', 'space2=76.8/256', f'lang={lang}', env=env)
+        ok = signed_in(page, server, 'card2/roms') and page.until(
+            "(document.getElementById('roomline2') || {}).textContent")
+        got = page.js(SIDE)
+        second = string('transfer.root_card2', lang)
+        check(ok and got['places'][1][0] == second and got['lines'][0].startswith(string('web.room.system_card', lang)) and
+              got['lines'][1].startswith(second) and got['note'] == string('web.card2.note', lang),
+              f"{lang}: the place, the lines and the note in its words: {got['places'][1][0]}, {got['lines']}, {got['note']}")
+        check(not got['keys'] and not got['cut'], f"{lang}: every word found its string, none cut: {got['keys']}, {got['cut']}")
+        shot(page, f'{lang}-card2')
+        shot(page, f'{lang}-card2-dark', dark=True)
+        page.js("open('roms')")
+        page.until("cwd === 'roms'")
+        crumb = string('web.crumb.system_card', lang).replace('%s', string('transfer.root_roms', lang))
+        crumbs = page.js(CRUMBS)
+        check(crumbs == crumb, f"{lang}: ROMs's heading: {crumbs}")
+        card2_state(state, 'absent')
+        page.until("drawRoom(), roots[1] && roots[1].out === true")
+        page.js("open('card2')")
+        page.until("!(document.getElementById('cardout') || { hidden: true }).hidden")
+        got = page.js(SIDE)
+        check(got['out'] == string('hare.card2_out', lang).replace('%s', 'TF2') and not got['cut'],
+              f"{lang}: the card out, in its words: {got['out']}, cut {got['cut']}")
+        shot(page, f'{lang}-card2-out')
+        server.stop()
+    print(f'  (the pictures: {SHOTS.relative_to(ROOT)}/)')
 
 
 def main():
@@ -650,6 +895,41 @@ def main():
                             if any(part.startswith('.') and part != '.media' for part in p.relative_to(nes).parts))
             check(not hidden, f'nothing hidden but .media reached the card: {hidden}')
             page.js("fresh()")
+
+            print('a folder of hundreds of small files, picked whole:')
+            # 2026-12-11, USB File Transfer on an R36S on 1.1.1: a game's folder of
+            # 2,500 small files went at two or three files a second, and the
+            # browser ground to a halt. Every step of every file made the
+            # page draw its whole list of uploads again, each row made anew,
+            # so each file cost more the longer the queue was. Here a folder
+            # of FOLDER_FILES files in folders, as the Upload folder picker
+            # hands it over: each lands to the byte, and the page makes each
+            # file's row once, whatever the length of the queue.
+            big = base / 'big' / 'Big Game'
+            sent = {}
+            for i in range(FOLDER_FILES):
+                f = big / ('Content', 'Data', 'Maps')[i % 3] / f'Part{i // 40:02d}' / f'Asset{i:04d}.xnb'
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(bytes([i % 251]) * (500 + i % 7 * 300))
+                sent[f.relative_to(big.parent)] = f.read_bytes()
+            ports = card / 'Roms/Ports'
+            page.js("go('roms/Ports', 'none')")
+            page.js(BATCH + """; window.__rows = 0;
+                window.__rowsSeen = new MutationObserver((ms) => { for (const r of ms) for (const a of r.addedNodes)
+                    if (a.nodeType === 1 && a.classList.contains('job')) __rows++; });
+                __rowsSeen.observe(document.getElementById('queuelist'), { childList: true });""")
+            picker = page.dt.call('Runtime.evaluate', expression="document.getElementById('folderpicker')")
+            page.dt.call('DOM.setFileInputFiles', objectId=picker['result']['objectId'], files=[str(big)])
+            went = page.until(f"!sending && __jobs.length === {FOLDER_FILES} && __jobs.every((j) => j.state === 'done')", 180)
+            landed = {p.relative_to(ports): p.read_bytes() for p in (ports / 'Big Game').rglob('*') if p.is_file()}
+            done = page.js("__jobs.filter((j) => j.state === 'done').length")
+            check(went and landed == sent,
+                  f'all {FOLDER_FILES} went up and each is on the card to the byte: '
+                  f'{sum(landed.get(k) == v for k, v in sent.items())} of {len(sent)} on the card, {done} done')
+            rows = page.js("__rowsSeen.disconnect(), __rows")
+            check(rows == FOLDER_FILES, f"the page made each file's row once: {rows} rows for {FOLDER_FILES} files")
+            page.js("fresh()")
+            shutil.rmtree(ports / 'Big Game', ignore_errors=True)
 
             print('files of an exact multiple of 128 KiB, and the rest:')
             # Safari never hears the answer to a PUT of such a size, so the
@@ -1138,27 +1418,32 @@ def main():
                 for link, name in (('usb', 'USB File Transfer'), ('wifi', 'Wi-Fi File Transfer')):
                     server.stop()
                     server = relay.to(Server(card, web, *(['usb'] if link == 'usb' else []), 'update=off'))
+                    page.js(WATCH_ASKS)
                     page.js("go('roms').catch(() => {}), true")
                     gate = "!document.getElementById('gate').hidden"
-                    check(page.until(gate) and
-                          page.until(f"document.querySelector('#gate .pagename').textContent === {json.dumps(name)}", 5),
+                    check(page.until(gate) and page.until(ASKED) and
+                          page.js(f"document.querySelector('#gate .pagename').textContent === {json.dumps(name)}"),
                           f'the next File Transfer over {link}: the PIN screen is {name}: {page.js(names)}')
                     page.js(f"sendPin({json.dumps(server.pin)})")
                     check(page.until("!document.getElementById('app').hidden && "
                                      "document.querySelectorAll('#list li').length > 0") and
-                          page.until(f"{names}.every((n) => n === {json.dumps(name)})", 5),
+                          page.js(f"{names}.every((n) => n === {json.dumps(name)})"),
                           f'past its PIN, the tab is {name}: {page.js(names)}')
                 # The page left for another one, the handheld's File Transfer
                 # changed meanwhile, then Back: the browser brings the page
-                # back as it was (its back/forward cache), not loaded again
+                # back as it was (its back/forward cache), not loaded again.
+                # Kept, it asks its link again (pageshow); loaded again, it
+                # has it from its load.
                 page.js("window.__kept = true")
+                page.js(WATCH_ASKS)
                 page.dt.call('Page.navigate', url='about:blank')
                 page.until("location.href === 'about:blank'")
                 server.stop()
                 server = relay.to(Server(card, web, 'usb', 'update=off'))
                 page.js('history.back(), true')
                 back = page.until("location.href.startsWith('http') && document.readyState === 'complete'")
-                check(back and page.until(f"{names}.every((n) => n === 'USB File Transfer')", 5),
+                check(back and (page.js("window.__kept !== true") or page.until(ASKED)) and
+                      page.js(f"{names}.every((n) => n === 'USB File Transfer')"),
                       f"back to the page ({'kept' if back and page.js('window.__kept === true') else 'loaded again'}), "
                       f'the tab is USB File Transfer: {page.js(names)}')
                 server.stop()
@@ -1372,6 +1657,8 @@ def main():
             check((nes / 'Again.bin').read_bytes() == pattern, 'on the card to the byte')
             offline(False)
             server.stop()
+
+            second_card(page, card, web, base)
         finally:
             page.close()
     if failures:
@@ -1380,7 +1667,8 @@ def main():
     print('\nok: the page wears its art, gives each game the handheld\'s picture and video, hides dot folders, '
           'counts the room, says the time, '
           'follows the handheld\'s stop, updates over the cable, moves files by dragging, '
-          'speaks its language, is named after its link and goes on after a drop')
+          'speaks its language, is named after its link, goes on after a drop '
+          'and has the second card as a place of its own')
     return 0
 
 

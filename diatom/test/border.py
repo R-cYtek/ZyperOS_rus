@@ -105,6 +105,27 @@ if px:
     check("blur: around the game, not black", c != (0, 0, 0), c)
     check("and darker than the game on the whole", sm < gm, (round(sm), round(gm)))
 
+# How often: once in six frames presented (BORDER_BLUR_EVERY), never while the
+# picture covers the surface. Each blur goes to the port, and a port that
+# paints its pages on the CPU paid for each one (the Brick's, 1.1.1: games
+# with room around them at 40 to 54 fps of 60), so a blur made every frame,
+# or made where nothing shows it, is a cost in every game with it on. The
+# summary's line says how many were made and what each cost.
+def blurs(display, frames=120):
+    r = subprocess.run([BIN, "--core", STUB, "--frames", str(frames), "--display", display,
+                        "--save", TMP, "--system", TMP, "--border", "blur"],
+                       env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+    for line in r.stdout.splitlines():
+        if line.startswith("diatom: border blur made "):
+            return int(line.split()[4])
+    return 0
+
+
+n = blurs("integer")
+check("blur at Sharp Pixels: made once in six frames (20 in 120), not every frame", 18 <= n <= 21, n)
+n = blurs("stretch")
+check("blur at Stretch, the surface covered: none made", n == 0, n)
+
 w, h, px = shot("none")
 if px:
     check("no border: black around, as before", px(5, 5) == (0, 0, 0) and px(634, 474) == (0, 0, 0),

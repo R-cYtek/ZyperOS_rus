@@ -1,0 +1,9 @@
+# The BatleXP G350's single top USB-C port: proven on real hardware
+# (2026-12-07) that u2phy_otg permanently reads USB-HOST=1 with no cable
+# plugged in (ID grounded on PCB, matching stock rk3326-batlexp-linux.dtb,
+# which disables u2phy_otg), and charging feeds an external charger IC
+# (dc-charger/online=1, rk817-charger/online=0, in=0 V). Hold the port in
+# device mode so charging and PC USB gadget connections work safely; no
+# FED_GADGET or FED_INPUT_UA because u2phy_otg is disabled and RK817's input
+# is unpowered.
+ROLE=device

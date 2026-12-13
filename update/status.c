@@ -13,6 +13,8 @@
  *   files <done> <all>
  *   need <bytes>        state space: the free room the update needs
  *   channel test        the look was on the Test channel (docs/updates.md)
+ *   source drive        the release is the one ZyperOS Installer put on the
+ *                       card over Flash Drive (docs/updates.md)
  *   message <words>     for the log and the screen's note
  *   pid <pid>           the program, while it runs
  *   time <unix time>    when this was written */
@@ -40,10 +42,12 @@ void up_status_write(up_status *s)
 	if (s->kind[0]) fprintf(f, "kind %s\n", s->kind);
 	if (s->slot[0]) fprintf(f, "slot %s\n", s->slot);
 	if (s->other[0]) fprintf(f, "other %s\n", s->other);
+	if (s->rb_folder[0]) fprintf(f, "rollback-folder %s\n", s->rb_folder);
 	if (s->total) fprintf(f, "done %llu\ntotal %llu\n", (unsigned long long)s->done, (unsigned long long)s->total);
 	if (s->files_total) fprintf(f, "files %d %d\n", s->files_done, s->files_total);
 	if (s->need && !strcmp(s->state, "space")) fprintf(f, "need %llu\n", (unsigned long long)s->need);
 	if (s->channel[0]) fprintf(f, "channel %s\n", s->channel);
+	if (s->source[0]) fprintf(f, "source %s\n", s->source);
 	if (s->message[0]) fprintf(f, "message %s\n", s->message);
 	fprintf(f, "pid %ld\ntime %lld\n", (long)getpid(), (long long)time(NULL));
 	if (fclose(f) == 0) rename(tmp, s->path);

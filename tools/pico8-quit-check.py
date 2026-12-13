@@ -127,6 +127,7 @@ def run(tmp, script, signal_name):
     request = tab.join((f'{zy}/pico8/PICO-8.sh', f'{card}/Roms/PICO-8/celeste.p8', 'PICO8', 'aspect', 'mp4'))
     put(zy / 'zyperos.elf', f'''#!/bin/sh
 case $1 in
+--kernel-follow) exit 0 ;;
 --mp4-follow) trap 'exit 0' TERM; while :; do sleep 0.05; done ;;
 --port-menu) exit 10 ;;
 esac

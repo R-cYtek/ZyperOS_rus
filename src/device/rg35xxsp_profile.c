@@ -54,7 +54,7 @@ const device_profile device_profile_rg35xxsp = {
 	.short_name = "RG35XX SP",
 	/* Linux 7.2.0 with ROCKNIX's H700 patch stack (plastron's
 	 * board/rg35xxsp/patches/linux) */
-	.kernel = { "ROCKNIX", "RG35XX SP" },
+	.kernel = "ROCKNIX",
 	.userdata = "rg35xxsp",
 	.boot_label = "RG35XXSP",
 	.screen = {
@@ -87,7 +87,8 @@ const device_profile device_profile_rg35xxsp = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_rg35xxsp,
 	.speaker_mono = true,   /* one speaker */
-	.mute_switch = false,   /* no side switch */
+	.fn_switch = false,     /* no side switch */
+	.card_slots = 1,         /* one card slot */
 	/* The joypad's motor is on PWM channel 2 and the pad would be its
 	 * FF_RUMBLE device (plastron's dts: pwms "enable"), but this kernel
 	 * does not build the joypad driver yet, so there is no pad and no

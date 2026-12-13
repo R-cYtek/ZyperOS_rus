@@ -39,6 +39,14 @@ if [ -f "$INIT" ] && [ -f "$SEED_VERSION" ]; then
 	grep "^SEED_V=" "$INIT"
 fi
 
+# The side lights' battery (package gauge) is in every image but that of a
+# handheld with no such lights (the BatleXP G350's, configs/g350_defconfig).
+# There, init would run the program it names again every second, and never
+# find it: the inittab line goes, with its comment.
+grep -qx 'BR2_PACKAGE_GAUGE=y' "$BR2_CONFIG" ||
+	sed -i -e '/^# The battery on the lights on the side$/d' \
+		-e '\#^::respawn:/usr/sbin/gauge$#d' "$TARGET_DIR/etc/inittab"
+
 # Finder leaves .DS_Store files in the overlay folders on a Mac
 find "$TARGET_DIR" -name .DS_Store -delete
 
@@ -47,8 +55,42 @@ find "$TARGET_DIR" -name .DS_Store -delete
 # would fail, leaving the card unmounted and ZyperOS with nowhere to start from
 mkdir -p "$TARGET_DIR/mnt/SDCARD"
 
+# The second card slot's owner (package/cardslot), where the image has one:
+# started by init with respawn, after the battery's gauge (or, in an image with
+# no gauge, the BatleXP G350's, after usbrole), as the other daemons are.
+# The line is added here, from what the image installed,
+# because the inittab is the overlay's (board/zyperos), which every
+# Pixel 2 and R36S image shares, and a respawn line for a program the image
+# lacks would start it again and again
+if [ -x "$TARGET_DIR/usr/sbin/cardslot" ]; then
+	INITTAB=$TARGET_DIR/etc/inittab
+	GAUGE='::respawn:/usr/sbin/gauge'
+	grep -qxF "$GAUGE" "$INITTAB" || GAUGE='::respawn:/usr/sbin/usbrole'
+	if ! grep -qxF "$GAUGE" "$INITTAB"; then
+		echo "post-build: $INITTAB has no \"$GAUGE\" line to start cardslot after" >&2
+		exit 1
+	fi
+	if ! grep -qxF '::respawn:/usr/sbin/cardslot' "$INITTAB"; then
+		awk -v g="$GAUGE" '{ print } $0 == g { print "# The second card slot: its card found, checked, mounted (package/cardslot)"; print "::respawn:/usr/sbin/cardslot" }' \
+			"$INITTAB" > "$INITTAB.new"
+		mv "$INITTAB.new" "$INITTAB"
+	fi
+	[ -f "$TARGET_DIR/etc/default/cardslot" ] || {
+		echo "post-build: cardslot is installed but the board has no etc/default/cardslot" >&2
+		exit 1
+	}
+fi
+
 # The ports' part of the system, as on the Brick (board/zyperos/ports-post-build.sh)
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/ports-post-build.sh" "$TARGET_DIR"
+
+# D-Bus is here for its library, which the ports' FluidSynth loads
+# (board/zyperos/ports.config), not for a system bus: this system has no
+# Bluetooth, SDL2 is built without D-Bus, and nothing else here talks on
+# one. So the bus never starts at boot, as on the Brick it does for
+# bluetoothd. A program that asks for it gets "no bus", which libdbus's
+# users handle (FluidSynth only asks it for a real-time priority).
+rm -f "$TARGET_DIR/etc/init.d/S30dbus-daemon"
 
 # The licenses, on the card where a player can find them: a Licenses folder
 # beside ZyperOS's, which the first boot and every ZyperOS update copy onto the

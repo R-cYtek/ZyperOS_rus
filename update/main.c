@@ -10,6 +10,9 @@
  *                              ZyperOS.prev/
  *   zyperos-update status      print the status file
  *
+ * SIGUSR1 to a running copy is Cancel: it stops, removes what it staged and
+ * says the release is there to download again (do_cancel).
+ *
  * Options: --card DIR (/mnt/SDCARD), --device NAME (pixel2), --source URL,
  * --cacert FILE, --keys DIR (/etc/zyperos/update-keys), --system FILE
  * (/etc/zyperos/system), --min-battery PCT (25), --channel stable|test
@@ -73,9 +76,13 @@ static up_status S;
 static bool G_SYS;
 static char g_live_folder[PATH_MAX], g_next_folder[PATH_MAX], g_sysnext[PATH_MAX];
 static volatile sig_atomic_t g_stop;
+/* SIGUSR1: the player's Cancel (do_cancel). It stops the work as SIGTERM
+ * does, then takes the staging away and says what was on offer before. */
+static volatile sig_atomic_t g_cancel;
 static FILE *g_log;
 
 static void on_signal(int sig) { (void)sig; g_stop = 1; }
+static void on_cancel(int sig) { (void)sig; g_cancel = 1; g_stop = 1; }
 
 static void logf_(const char *fmt, ...)
 {
@@ -737,6 +744,23 @@ static uint64_t closed_missing(const up_manifest *m, int *n)
 	return sum;
 }
 
+/* Where closed file c comes from: the source's own closed/<name> when the
+ * source is a folder on the card that has it (the update ZyperOS Installer
+ * puts on the card over Flash Drive, docs/updates.md, "Over Flash Drive":
+ * the computer had the internet the handheld lacks), else where it is
+ * published. Either way its bytes are checked against the list's. */
+static void closed_from(const up_closed *c, char *out, size_t n)
+{
+	char local[PATH_MAX];
+
+	if (!strncmp(C.source, "file://", 7) &&
+	    snprintf(local, sizeof local, "%sclosed/%s", C.source + 7, c->name) < (int)sizeof local &&
+	    access(local, R_OK) == 0 &&
+	    snprintf(out, n, "%sclosed/%s", C.source, c->name) < (int)n)
+		return;
+	snprintf(out, n, "%s", c->url);
+}
+
 /* The ones of m's closed files the boot partition lacks (want[i]), each
  * fetched into the staging's .closed/ and checked there; their bytes in
  * *need. Returns 0, or 2 with the state said: stopped when one could not
@@ -777,10 +801,13 @@ static int closed_stage(const up_manifest *m, bool *want, uint64_t *need)
 		if (!want[i]) continue;
 		snprintf(p, sizeof p, "%s/%s", dir, c->name);
 		if (!closed_is(p, c, false)) {
-			logf_("the system's closed file %s, from %s", c->name, c->url);
+			char from[sizeof C.source + 160];
+
+			closed_from(c, from, sizeof from);
+			logf_("the system's closed file %s, from %s", c->name, from);
 			say("downloading", NULL);
 			snprintf(part, sizeof part, "%s.part", p);
-			if (!fetch_file(c->url, part, c->size, err, sizeof err)) {
+			if (!fetch_file(from, part, c->size, err, sizeof err)) {
 				unlink(part);
 				if (g_stop) { say("stopped", "stopped: it goes on from here next time"); return 2; }
 				say("stopped", "could not get the closed file %s: %s", c->name, err);
@@ -1032,40 +1059,101 @@ static int do_confirm(void)
 	return 0;
 }
 
+/* What Roll Back to the other slot's system (version `other`) does with the
+ * ZyperOS folder. The older image's start never puts its own folder over a
+ * newer one (zyperos.init copies only a newer seed), so the folder that
+ * runs after the restart is the one this decides:
+ * - RB_BACK: ZyperOS.prev is that system's own folder (its VERSION is the
+ *   system's: the image's, switched in at the system's first start), and it
+ *   goes back with it;
+ * - RB_STAYS: there is none, and this folder runs on that system: its
+ *   MIN-SYSTEM, the oldest system it runs on (mk/payload.sh writes it beside
+ *   VERSION from res/update/min-system-<id>, the min-system of its signed
+ *   list), is not newer;
+ * - RB_REFUSED: neither. The restart would leave a launcher on a system it
+ *   does not run on, or one that does not say which it needs. `why` says
+ *   which. */
+typedef enum { RB_BACK, RB_STAYS, RB_REFUSED } rb_plan;
+static const char *const RB_WORD[] = { "back", "stays", "refused" };
+
+static rb_plan rollback_plan(const char *other, char slot, char *why, size_t wn)
+{
+	char p[PATH_MAX], prev[32], have[32], min[32];
+
+	snprintf(p, sizeof p, "%s/VERSION", C.prev);
+	if (read_small(p, prev, sizeof prev) && !strcmp(prev, other)) return RB_BACK;
+	/* g_live_folder: C.live is elsewhere while a system is checked */
+	snprintf(p, sizeof p, "%s/VERSION", g_live_folder);
+	if (!read_small(p, have, sizeof have)) snprintf(have, sizeof have, "?");
+	snprintf(p, sizeof p, "%s/MIN-SYSTEM", g_live_folder);
+	if (!read_small(p, min, sizeof min)) {
+		snprintf(why, wn, "ZyperOS %s does not say which system it needs, and slot %c holds %s", have, slot, other);
+		return RB_REFUSED;
+	}
+	if (up_version_cmp(other, min) < 0) {
+		snprintf(why, wn, "ZyperOS %s needs system %s or newer, and slot %c holds %s", have, min, slot, other);
+		return RB_REFUSED;
+	}
+	snprintf(why, wn, "ZyperOS %s stays: it runs on system %s or newer", have, min);
+	return RB_STAYS;
+}
+
 /* Roll Back on a card with slots, when the other slot holds a system: the
- * next start boots it. The ZyperOS folder that came with the newer system
- * (the image's own, switched in at its first start) goes back with it. */
+ * next start boots it, and the folder goes back with it, stays, or keeps
+ * the system from going back (rollback_plan) */
 static int rollback_system(void)
 {
-	char err[200], p[PATH_MAX], prev[32];
+	char err[200], p[PATH_MAX], why[200];
 	const char *boot, *ver;
 	up_bootstate bs;
 	char other = up_slot_other();
+	rb_plan plan;
 
 	if (!(boot = up_boot_open(err, sizeof err))) { say("error", "%s", err); return 2; }
 	up_bootstate_read(boot, &bs);
 	ver = up_bootstate_version(&bs, other);
 	if (!strcmp(ver, "-")) { up_boot_close(); return 1; }
+	snprintf(S.slot, sizeof S.slot, "%c", up_slot_running());
+	snprintf(S.other, sizeof S.other, "%s", ver);
+	plan = rollback_plan(ver, other, why, sizeof why);
+	snprintf(S.rb_folder, sizeof S.rb_folder, "%s", RB_WORD[plan]);
+	/* Refused with the reason, as do_rollback refuses a folder; its own
+	 * word, so the page tells it from a look that failed */
+	if (plan == RB_REFUSED) { up_boot_close(); say("no-rollback", "%s", why); return 2; }
 	snprintf(S.version, sizeof S.version, "%s", ver);
+	snprintf(S.kind, sizeof S.kind, "system");
+	/* The folder's step back first: the next start's update-apply.sh swaps
+	 * it in once this slot's system runs */
+	snprintf(p, sizeof p, "%s/rollback", C.state);
+	if (plan == RB_BACK && !write_file(p, ver, strlen(ver))) {
+		up_boot_close();
+		say("error", "cannot write %s", p);
+		return 2;
+	}
 	snprintf(bs.slot, sizeof bs.slot, "%c", other);
 	strcpy(bs.trial, "0");
 	strcpy(bs.try_, "0");
-	if (!up_bootstate_write(boot, &bs)) { up_boot_close(); say("error", "cannot write bootstate.txt"); return 2; }
-	up_boot_close();
-	snprintf(p, sizeof p, "%s/VERSION", C.prev);
-	if (read_small(p, prev, sizeof prev) && !strcmp(prev, S.version)) {
-		snprintf(p, sizeof p, "%s/rollback", C.state);
-		write_file(p, prev, strlen(prev));
+	if (!up_bootstate_write(boot, &bs)) {
+		up_boot_close();
+		if (plan == RB_BACK) unlink(p);
+		say("error", "cannot write bootstate.txt");
+		return 2;
 	}
+	up_boot_close();
+	/* The folder stays: no step back of it from an earlier Roll Back waits */
+	if (plan == RB_STAYS) unlink(p);
 	sync();
-	say("rollback", "restart to go back to system %s", S.version);
+	if (plan == RB_STAYS) say("rollback", "restart to go back to system %s; %s", S.version, why);
+	else say("rollback", "restart to go back to system %s and ZyperOS %s", S.version, S.version);
 	return 0;
 }
 
-/* The other slot's version and the running slot, for the page */
+/* The other slot's version and the running slot, for the page, and what
+ * Roll Back there would do with the folder: none is offered where it would
+ * be refused */
 static void slots_status(void)
 {
-	char err[200];
+	char err[200], why[200];
 	const char *boot;
 	up_bootstate bs;
 
@@ -1074,7 +1162,11 @@ static void slots_status(void)
 	if (!(boot = up_boot_open(err, sizeof err))) return;
 	if (up_bootstate_read(boot, &bs)) {
 		const char *v = up_bootstate_version(&bs, up_slot_other());
-		if (strcmp(v, "-")) snprintf(S.other, sizeof S.other, "%s", v);
+		if (strcmp(v, "-")) {
+			snprintf(S.other, sizeof S.other, "%s", v);
+			snprintf(S.rb_folder, sizeof S.rb_folder, "%s",
+			         RB_WORD[rollback_plan(v, up_slot_other(), why, sizeof why)]);
+		}
 	}
 	up_boot_close();
 }
@@ -1282,11 +1374,22 @@ static int refuse_test_build(const char *version)
  * Returns 0 when there is something to install (or it is staged), 1 when
  * up to date, 2 otherwise. On 0 the checked list is kept as latest.txt, for
  * download. */
+/* What a look says when there is a release to download: what it takes from
+ * the network, by what is staged already */
+static void say_available(const up_manifest *m)
+{
+	int nfiles;
+
+	S.download = download_size(m, &nfiles);
+	if (G_SYS) S.download += closed_missing(m, &nfiles);
+	if (!S.download) S.download = 1;   /* nothing to fetch still has a step */
+	say("available", "%s: %d files, %llu bytes to download", m->version, nfiles, (unsigned long long)S.download);
+}
+
 static int do_check(up_manifest *m, bool keep)
 {
 	char url[1200], err[300], p[PATH_MAX];
 	struct membuf b;
-	int nfiles = 0;
 
 	installed_version(S.installed, sizeof S.installed);
 	if (!read_system()) {
@@ -1352,10 +1455,7 @@ static int do_check(up_manifest *m, bool keep)
 		say("ready", "%s is downloaded and checked: restart to install it", m->version);
 		return 0;
 	}
-	S.download = download_size(m, &nfiles);
-	if (G_SYS) S.download += closed_missing(m, &nfiles);
-	if (!S.download) S.download = 1;   /* nothing to fetch still has a step */
-	say("available", "%s: %d files, %llu bytes to download", m->version, nfiles, (unsigned long long)S.download);
+	say_available(m);
 	return 0;
 }
 
@@ -1962,6 +2062,38 @@ fail_nojournal:
 	return 2;
 }
 
+/* The player's Cancel (SIGUSR1) came while the work ran, and the work has
+ * stopped as a stop does. A stop keeps what came, to go on from; a Cancel
+ * does not: the partial staging goes (ZyperOS.next, or the system's folder
+ * with the closed files in it), nothing is left staged, and the status says
+ * what it said before the download: the release is there to download. Too
+ * late when the update is staged (ready) or being written into its slot
+ * (installing): that is not undone here, and the status stays as it is. */
+static int do_cancel(void)
+{
+	up_manifest m;
+	char p[PATH_MAX], err[400];
+
+	if (strcmp(S.state, "stopped") && strcmp(S.state, "downloading") && strcmp(S.state, "copying") &&
+	    strcmp(S.state, "verifying")) {
+		logf_("cancel: too late, the state is %s", S.state);
+		return 0;
+	}
+	rm_rf(C.next);
+	sync();
+	S.done = S.total = 0;
+	S.files_done = S.files_total = 0;
+	snprintf(p, sizeof p, "%s/%s", C.state, latest_name());
+	if (!manifest_from_file(p, &m, err, sizeof err)) {
+		say("idle", "cancelled: %s", err);
+		return 0;
+	}
+	logf_("cancel: the staging is removed");
+	say_available(&m);
+	up_manifest_free(&m);
+	return 0;
+}
+
 /* rollback: the swap happens at the next start (update/apply.sh). Refused
  * when the previous version is older than the system image's own ZyperOS,
  * which /etc/init.d/zyperos would copy straight back over it. */
@@ -1989,6 +2121,68 @@ static int do_rollback(void)
  * ZyperOS folder (the image's, switched in at its first start). A release
  * with no system list, or none newer, leaves the folder's check to say what
  * there is. do_check's return. */
+/* ---- over Flash Drive (docs/updates.md, "Over Flash Drive") ---------------
+ *
+ * ZyperOS Installer puts a release's files for this handheld in the state
+ * folder's drive/ while the card is the computer's Flash Drive: the lists, the
+ * packs, and for a system its closed files in closed/ (closed_from). While it
+ * holds a list, it is the source of every check and download that names none
+ * (--source names the cable's folder), so the handheld installs from it with
+ * no network. Nothing is trusted for having come that way: the list's
+ * signature and every file's sum are checked as for any source. Once used it
+ * goes: ready or up to date, its bytes are staged or not needed. Refused (a
+ * list or a file that is not right, a release that needs another system or
+ * does not fit the slots), it is of no use, and it goes too; for a list or a
+ * file that is not right, drive-refused says so for the page to say once,
+ * and the status goes back to idle, as nothing was looked for anywhere else.
+ * Stopped, short of room or of battery, it waits for the next try. */
+static bool g_drive;
+
+static void drive_dir(char *out, size_t n) { snprintf(out, n, "%s/drive", C.state); }
+
+static void drive_pick(void)
+{
+	char dir[PATH_MAX], p[PATH_MAX], src[sizeof C.source];
+
+	drive_dir(dir, sizeof dir);
+	snprintf(p, sizeof p, "%s/ZyperOS-%s-update.txt", dir, C.device);
+	if (access(p, R_OK)) {
+		snprintf(p, sizeof p, "%s/ZyperOS-%s-system.txt", dir, C.device);
+		if (access(p, R_OK)) return;
+	}
+	if (snprintf(src, sizeof src, "file://%s/", dir) >= (int)sizeof src) return;
+	snprintf(C.source, sizeof C.source, "%s", src);
+	C.source_given = true;
+	g_drive = true;
+	snprintf(S.source, sizeof S.source, "drive");
+	/* A new folder: the last one's refusal is old news */
+	snprintf(p, sizeof p, "%s/drive-refused", C.state);
+	unlink(p);
+	logf_("the source: the folder ZyperOS Installer put on the card, %s", dir);
+}
+
+static void drive_done(void)
+{
+	char dir[PATH_MAX], p[PATH_MAX];
+	bool used = !strcmp(S.state, "ready") || !strcmp(S.state, "uptodate");
+	bool bad = !strcmp(S.state, "error") || !strcmp(S.state, "unsupported");
+
+	if (!used && !bad && strcmp(S.state, "needs-system") && strcmp(S.state, "too-big")) return;
+	drive_dir(dir, sizeof dir);
+	rm_rf(dir);
+	logf_("the folder ZyperOS Installer put on the card is removed (%s)", S.state);
+	if (!strcmp(S.state, "error")) {
+		snprintf(p, sizeof p, "%s/drive-refused", C.state);
+		write_file(p, "error\n", 6);
+		S.source[0] = 0;
+		S.version[0] = S.kind[0] = 0;
+		S.download = S.size = S.done = S.total = 0;
+		S.files_done = S.files_total = 0;
+		say("idle", "the folder ZyperOS Installer put on the card was refused, and removed");
+	}
+	sync();
+}
+
 static int check_all(void)
 {
 	up_manifest m;
@@ -2155,12 +2349,14 @@ int main(int argc, char **argv)
 	signal(SIGTERM, on_signal);
 	signal(SIGINT, on_signal);
 	signal(SIGHUP, on_signal);
+	signal(SIGUSR1, on_cancel);
 	signal(SIGPIPE, SIG_IGN);
 	curl_global_init(CURL_GLOBAL_DEFAULT);
 	g_curl = curl_easy_init();
 	if (!g_curl) { fprintf(stderr, "zyperos-update: no curl\n"); return 2; }
 
 	g_slots = up_slots_init();
+	if (!source && (!strcmp(cmd, "check") || !strcmp(cmd, "download"))) drive_pick();
 	if (!strcmp(cmd, "check")) {
 		channel_switch();
 		rc = check_all();
@@ -2169,7 +2365,13 @@ int main(int argc, char **argv)
 		setpriority(PRIO_PROCESS, 0, 10);
 		/* On another channel than the last look: look again first, as
 		 * check does, for the lists the download takes */
-		rc = channel_switch() ? check_all() : 0;
+		{
+			bool switched = channel_switch();
+
+			/* From the folder over Flash Drive: its own lists, read
+			 * first, never those of a look elsewhere */
+			rc = switched || g_drive ? check_all() : 0;
+		}
 		if (rc == 0) {
 			S.version[0] = 0;
 			S.download = S.size = 0;
@@ -2187,6 +2389,8 @@ int main(int argc, char **argv)
 	} else {
 		usage();
 	}
+	if (g_cancel) rc = do_cancel();
+	if (g_drive) drive_done();
 	curl_easy_cleanup(g_curl);
 	curl_global_cleanup();
 	if (g_log) fclose(g_log);

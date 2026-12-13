@@ -123,27 +123,34 @@ static void sticks_end(void)
 	g_ts.on = false;
 }
 
-/* One frame of the measure: its sounds, and the step's reward once kept */
-static void sticks_frame(tour *t, uint32_t now)
+/* One frame of the measure: its sounds, and the step's reward once kept.
+ * Y, from a stick's spin on, skips the stick being measured: the other
+ * one's turn, the step's end with nothing kept when it was the last. */
+static void sticks_frame(tour *t, const bool pressed[IN_COUNT], uint32_t now)
 {
-	sc_event e;
+	sc_event e = SC_EV_NONE;
 	int i;
 
+	if (pressed[IN_Y] && g_ts.run.stage != SC_REST) {
+		fprintf(stderr, "tour: the %s stick skipped\n", g_ts.run.stick ? "right" : "left");
+		e = stickcal_skip(&g_ts.run, now);
+	}
 	for (i = 0; i < 2; i++)
 		if (!plat_stick_at(i, &g_ts.raw[i][0], &g_ts.raw[i][1])) g_ts.raw[i][0] = g_ts.raw[i][1] = 0;
-	e = stickcal_step(&g_ts.run, g_ts.raw[0], g_ts.raw[1], now);
+	if (e == SC_EV_NONE) e = stickcal_step(&g_ts.run, g_ts.raw[0], g_ts.raw[1], now);
 	tour_sticks_at(t, g_ts.run.stage == SC_REST ? 0 : g_ts.run.stage == SC_GO ? 1 : 2, g_ts.run.stick);
 	if (e == SC_EV_RESTED) uisound_play(DS_SOUND_MOVE);
 	else if (e == SC_EV_WAY) uisound_cue((uis_cue){ DS_SOUND_MOVE, DS_SOUND_HELD_LEVEL });
 	else if (e == SC_EV_NEXT) uisound_play(DS_SOUND_ACCEPT);
 	else if (e == SC_EV_DONE) {
-		int reach[4];
+		const int n = stickcal_finish(&g_ts.run, db_dev(), g_ts.have_before ? g_ts.before : NULL);
 
-		for (i = 0; i < 2; i++) {
-			stickcal_reaches(&g_ts.run, i, reach);
-			stickcal_keep(db_dev(), i, reach);
+		if (!n) {
+			/* Both skipped: nothing kept, the step left as it is passed */
+			fprintf(stderr, "tour: both sticks skipped, nothing kept\n");
+			tour_sound(tour_sticks_skipped(t, now));
+			return;
 		}
-		stickcal_apply(db_dev());
 		g_ts.saved = true;
 		fprintf(stderr, "tour: the sticks calibrated and kept\n");
 		tour_sound(tour_sticks_done(t, now));
@@ -263,7 +270,8 @@ void tour_run(app *a, bool first)
 		tour_menu_keys(mk_in_of(m->key[MK_SHOT]), mk_in_of(m->key[MK_LOCK]), shot, lock);
 		tour_lock_hold(m->hold_ms);
 	}
-	tour_menu_word(dev_menu_word(plat_profile()));
+	tour_menu_word(mk_menu_word());
+	tour_menu_held(mk_menu_held());
 	mk_tour(true);
 	tour_start(&t, plat_now_ms(), &plat_profile()->chords,
 	           dev_tutorial_model(plat_profile(), &plat_profile()->chords));
@@ -351,7 +359,7 @@ void tour_run(app *a, bool first)
 		 * is left */
 		if (t.step == TOUR_STICKS && !t.over && !g_ts.on) sticks_begin(now);
 		if (g_ts.on && (t.step != TOUR_STICKS || t.over)) sticks_end();
-		if (g_ts.on && !t.done) sticks_frame(&t, now);
+		if (g_ts.on && !t.done) sticks_frame(&t, a->in.pressed, now);
 		/* Each step as it comes on, for the checks that press through it
 		 * (check-menukeys) */
 		if (t.step != said_step) {
@@ -359,11 +367,11 @@ void tour_run(app *a, bool first)
 			fprintf(stderr, "tour: the %s step\n", TOUR_STEP_NAMES[t.step]);
 		}
 		/* The language step (DESIGN.md 11.30): the screen in the language
-		 * under the cursor from the frame it lands on, going round or
-		 * moved, and the one kept saved once A leaves the step or START
-		 * skips the rest */
+		 * under the cursor from the frame the player moves it there, and
+		 * the one kept saved once A leaves the step or START skips the
+		 * rest */
 		if (t.step == TOUR_LANG && !t.over) {
-			const lang f = (lang)tour_lang_focus(&t, now);
+			const lang f = (lang)tour_lang_focus(&t);
 
 			if (f != i18n_lang()) language_apply(a, f, false);
 		} else if (!lang_kept) {

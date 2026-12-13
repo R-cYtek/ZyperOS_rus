@@ -174,6 +174,14 @@ def main():
             have = f.read().strip()
         if have != a.version:
             sys.exit("update-pack: %s says %s, not %s" % (vfile, have, a.version))
+    # The folder's own MIN-SYSTEM (mk/payload.sh) is the list's: Roll Back on
+    # the device reads it, and the list's min-system is what check enforces
+    mfile = os.path.join(a.payload, "MIN-SYSTEM")
+    if a.kind == "folder" and os.path.isfile(mfile):
+        with open(mfile) as f:
+            have = f.read().strip()
+        if have != min_system:
+            sys.exit("update-pack: %s says %s, not the min-system %s" % (mfile, have, min_system))
 
     closed = []
     if a.closed:

@@ -225,10 +225,12 @@ static void choices(void)
 	   "a shot can put the focus on any choice, mid-slide");
 }
 
-/* The first step, the language (DESIGN.md 11.30): round a language a
- * second until a press, any press stopping it where it is; UP and DOWN round
- * the eight, A keeps one and the welcome comes with Zyper already there;
- * START keeps the one moved to, or the one that was on */
+/* The first step, the language (DESIGN.md 11.30): the cursor on the
+ * language that was on, moved by nothing but UP and DOWN (2026-12-09: it
+ * went round a language a second until a press, and a press could land on
+ * the language that had just come); UP and DOWN round the eight, A keeps one
+ * and the welcome comes with Zyper already there; START keeps the one under
+ * the cursor */
 static void language(void)
 {
 	tour t;
@@ -236,40 +238,43 @@ static void language(void)
 
 	printf("the language step:\n");
 	tour_start(&t, T0, DEV(false));
-	tour_lang_from(&t, 3);
+	tour_lang_from(&t, 5);
 	ck(t.step == TOUR_LANG && tour_segment(&t) == -1, "the tutorial starts on it, with no segment");
-	ck(tour_lang_focus(&t, T0 + 999) == 3 && tour_lang_focus(&t, T0 + 1000) == 4,
-	   "it starts on the language that was on, and steps a second later");
-	ck(tour_lang_focus(&t, T0 + 1000 * TOUR_LANGS) == 3, "and goes round them all");
-	ck(tour_press(&t, TK_VOL, T0 + 2500) == TOUR_QUIET && tour_lang_focus(&t, T0 + 9000) == 5,
-	   "a press of any button stops it where it is, a volume key's too");
-	ck(tour_press(&t, TK_DOWN, T0 + 2600) == DS_SOUND_MOVE && tour_lang_focus(&t, T0 + 2600) == 6,
+	tour_tick(&t, T0 + 999);
+	ck(tour_lang_focus(&t) == 5, "it starts on the language that was on");
+	tour_tick(&t, T0 + 60000);
+	ck(tour_lang_focus(&t) == 5, "and a minute with no press leaves it there");
+	ck(tour_press(&t, TK_VOL, T0 + 60100) == TOUR_QUIET && tour_lang_focus(&t) == 5,
+	   "a volume key moves nothing");
+	ck(tour_press(&t, TK_DOWN, T0 + 60200) == DS_SOUND_MOVE && tour_lang_focus(&t) == 6,
 	   "DOWN moves to the next");
-	ck(tour_press(&t, TK_DOWN, T0 + 2700) == DS_SOUND_MOVE &&
-	   tour_press(&t, TK_DOWN, T0 + 2800) == DS_SOUND_EDGE && tour_lang_focus(&t, T0) == 0,
+	ck(tour_press(&t, TK_DOWN, T0 + 60300) == DS_SOUND_MOVE &&
+	   tour_press(&t, TK_DOWN, T0 + 60400) == DS_SOUND_EDGE && tour_lang_focus(&t) == 0,
 	   "and past the last round to the first, heard as the edge");
-	ck(tour_press(&t, TK_UP, T0 + 2900) == DS_SOUND_EDGE && tour_lang_focus(&t, T0) == TOUR_LANGS - 1,
+	ck(tour_press(&t, TK_UP, T0 + 60500) == DS_SOUND_EDGE && tour_lang_focus(&t) == TOUR_LANGS - 1,
 	   "UP back round");
-	ck(tour_press(&t, TK_X, T0 + 3000) == TOUR_QUIET && !t.wrong && t.step == TOUR_LANG,
+	ck(tour_press(&t, TK_X, T0 + 60600) == TOUR_QUIET && !t.wrong && t.step == TOUR_LANG,
 	   "another button is nothing, and no wrong press");
-	ck(tour_press(&t, TK_A, T0 + 3100) == DS_SOUND_ACCEPT && t.step == TOUR_WELCOME &&
+	ck(tour_press(&t, TK_A, T0 + 60700) == DS_SOUND_ACCEPT && t.step == TOUR_WELCOME &&
 	   tour_lang_kept(&t) == TOUR_LANGS - 1, "A keeps it and the welcome comes");
-	z = tour_zyper_now(&t, T0 + 3101);
-	ck(z.hello && z.scale > 0.99f && t.say_at == T0 + 3100,
+	z = tour_zyper_now(&t, T0 + 60701);
+	ck(z.hello && z.scale > 0.99f && t.say_at == T0 + 60700,
 	   "with Zyper already there, and only its words coming in");
 
 	tour_start(&t, T0, DEV(false));
 	tour_lang_from(&t, 2);
+	tour_tick(&t, T0 + 4500);
 	ck(tour_press(&t, TK_START, T0 + 4500) == DS_SOUND_BACK && t.over && tour_lang_kept(&t) == 2,
-	   "START after it went round alone keeps the one that was on");
+	   "START with no move keeps the one that was on");
 	tour_start(&t, T0, DEV(false));
 	tour_lang_from(&t, 2);
 	tour_press(&t, TK_DOWN, T0 + 300);
-	ck(tour_press(&t, TK_START, T0 + 400) == DS_SOUND_BACK && tour_lang_kept(&t) == 3,
+	tour_tick(&t, T0 + 4000);
+	ck(tour_press(&t, TK_START, T0 + 4000) == DS_SOUND_BACK && tour_lang_kept(&t) == 3,
 	   "START after a move keeps the one moved to");
 	tour_start(&t, T0, DEV(false));
 	tour_lang_from(&t, 99);
-	ck(tour_lang_focus(&t, T0) == 0, "a language out of range starts on the first");
+	ck(tour_lang_focus(&t) == 0, "a language out of range starts on the first");
 }
 
 static void deaf(void)
@@ -616,13 +621,13 @@ static void keys(void)
 		{ IN_L2, TK_L2 }, { IN_R2, TK_R2 },
 		{ IN_L3, TK_L3 }, { IN_R3, TK_R3 },
 		{ IN_RS_LEFT, TK_RS_LEFT }, { IN_RS_RIGHT, TK_RS_RIGHT }, { IN_RS_UP, TK_RS_UP },
-		{ IN_RS_DOWN, TK_RS_DOWN },
+		{ IN_RS_DOWN, TK_RS_DOWN }, { IN_HOME, TK_HOME },
 	};
 	static const char *const names[TK_KEYS] = {
 		"Up", "Down", "Left", "Right", "A", "B", "X", "Y", "L1", "R1", "L2", "R2",
 		"START", "SELECT", "MENU", "volume", "brightness", "POWER", "L3", "R3",
 		"Left on the right stick", "Right on the right stick", "Up on the right stick",
-		"Down on the right stick", "lock", "screenshot" };
+		"Down on the right stick", "lock", "screenshot", "HOME" };
 	size_t i;
 	int k;
 
@@ -684,6 +689,18 @@ static void buttons(void)
 	pressed[IN_POWER] = true;
 	ck(tour_buttons(&t, pressed, NULL, 0, T0, snd) == 0 && !t.done,
 	   "POWER is the caller's, not the frame's: tour_takes_power says");
+	/* HOME (the Brick Pro's) goes Home through zyhome: nothing in every
+	 * step, never a wrong press */
+	for (i = TOUR_FIRST_LESSON; i < TOUR_FIRST_LESSON + TOUR_LESSONS; i++) {
+		char what[80];
+
+		tour_pose(&t, (tour_step)i, T0, 2000, -1, DEV(false));
+		memset(pressed, 0, sizeof pressed);
+		pressed[IN_HOME] = true;
+		n = tour_buttons(&t, pressed, NULL, 0, T0, snd);
+		snprintf(what, sizeof what, "HOME in %s is nothing, no wrong press", tour_step_info((tour_step)i)->title);
+		ck((n == 0 || (n == 1 && snd[0] == TOUR_QUIET)) && !t.wrong && !t.done && !t.over, what);
+	}
 	tour_pose(&t, TOUR_A, T0, 2000, -1, DEV(false));
 	memset(pressed, 0, sizeof pressed);
 	pressed[IN_START] = true;
@@ -780,7 +797,7 @@ static void every_key(void)
 				if ((key == TK_VOL && st != TOUR_VOL && st != TOUR_BRIGHT) ||
 				    (key == TK_BRIGHT && st != TOUR_BRIGHT) ||
 				    (key == TK_POWER && st != TOUR_POWER) || (key == TK_LOCK && st != TOUR_LOCK) ||
-				    (key == TK_SHOT && st != TOUR_MENU))
+				    (key == TK_SHOT && st != TOUR_MENU) || key == TK_HOME)
 					quiet = true;
 				want = lands ? DS_SOUND_REWARD
 				     : key == TK_START && st != TOUR_UNLOCK ? DS_SOUND_BACK
@@ -1287,12 +1304,27 @@ static void sticks(void)
 	   !strcmp(t.hint, "That's B. Use the sticks."), "a button while one spins: use the sticks");
 	ck(tour_press(&t, TK_RIGHT, T0 + DS_MS_TOUR_REWARD + 900) == DS_SOUND_DENY && !t.done,
 	   "the d-pad too");
+	/* Y skips the stick being measured: no wrong press, from a stick's spin
+	 * on; at the rest it is one as any button is */
+	ck(tour_press(&t, TK_Y, T0 + DS_MS_TOUR_REWARD + 950) == TOUR_QUIET && !t.done && !t.over,
+	   "Y while a stick spins: no wrong press, the caller skips the stick");
+	tour_sticks_at(&t, 0, 0);
+	ck(tour_press(&t, TK_Y, T0 + DS_MS_TOUR_REWARD + 970) == DS_SOUND_DENY,
+	   "Y while it rests: a wrong press");
 	tour_sticks_at(&t, 2, 1);
 	ck(!strcmp(tour_step_info(TOUR_STICKS)->note, "Saving in a moment."), "the right stick's hold");
 	ck(tour_sticks_done(&t, T0 + DS_MS_TOUR_REWARD + 1000) == DS_SOUND_REWARD && t.done, "kept: rewarded");
 	ck(tour_sticks_done(&t, T0 + DS_MS_TOUR_REWARD + 1100) == TOUR_QUIET, "once");
 	tour_tick(&t, T0 + 2 * DS_MS_TOUR_REWARD + 1000);
 	ck(t.step == TOUR_THEME, "and Theme comes on");
+	/* Both sticks skipped: nothing kept, no reward; the next step comes on */
+	tour_pose(&t, TOUR_POWER, T0, 2000, 0, DEV(false));
+	tour_set_sticks(&t, true);
+	tour_tick(&t, T0 + DS_MS_TOUR_REWARD);
+	tour_sticks_at(&t, 1, 1);
+	ck(tour_sticks_skipped(&t, T0 + DS_MS_TOUR_REWARD + 500) == DS_SOUND_BACK && t.step == TOUR_THEME && !t.done,
+	   "both skipped: Theme comes on at once, with no reward");
+	ck(tour_sticks_skipped(&t, T0 + DS_MS_TOUR_REWARD + 600) == TOUR_QUIET, "and only in its step");
 	tour_pose(&t, TOUR_STICKS, T0, 2000, -1, DEV(false));
 	ck(tour_press(&t, TK_START, T0) == DS_SOUND_BACK && t.over && t.skipped, "START skips it");
 	tour_pose(&t, TOUR_THEME, T0, 2000, -1, DEV(false));

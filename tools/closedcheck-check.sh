@@ -22,8 +22,9 @@
 #     package's folder, and stops on one that is not the list's.
 #   - The log pack's count of them (src/device/brick_hw.c, closed_count) over
 #     the image's lists, whose lines are longer than a short line buffer.
-# The installer reads the same list (installer/src-tauri/build.rs; its test
-# the_list_is_plastrons holds it to every line).
+# The installer reads the image's own lists, which the packages write from
+# it (installer/src-tauri/src/closed.rs; its tests run this closed_check on
+# a card it filled).
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CL=$ROOT/plastron/buildroot/board/brick/closed-files.sh
 INIT=$ROOT/plastron/buildroot/board/brick/rootfs-overlay/etc/init.d/brick

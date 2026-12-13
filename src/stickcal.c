@@ -329,6 +329,40 @@ sc_event stickcal_step(stickcal_run *r, const int left[2], const int right[2], u
 	return SC_EV_DONE;
 }
 
+sc_event stickcal_skip(stickcal_run *r, uint32_t now)
+{
+	if (r->stage != SC_GO && r->stage != SC_HOLD) return SC_EV_NONE;
+	r->skipped[r->stick] = true;
+	if (r->stick == 0) {
+		r->stick = 1;
+		r->stage = SC_GO;
+		r->go_t0 = now;
+		return SC_EV_NEXT;
+	}
+	r->stage = SC_DONE;
+	return SC_EV_DONE;
+}
+
+bool stickcal_skipped(const stickcal_run *r, int stick)
+{
+	return stick >= 0 && stick < 2 && r->skipped[stick];
+}
+
+int stickcal_finish(stickcal_run *r, db *d, const int before[STICKCAL_DIRS])
+{
+	int reach[4], i, n = 0;
+
+	if (before) stickcal_write(before);
+	for (i = 0; i < 2; i++) {
+		if (r->skipped[i]) continue;
+		stickcal_reaches(r, i, reach);
+		stickcal_keep(d, i, reach);
+		n++;
+	}
+	stickcal_apply(d);
+	return n;
+}
+
 float stickcal_rest_fill(const stickcal_run *r, uint32_t now)
 {
 	float k;

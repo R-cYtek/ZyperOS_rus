@@ -1,0 +1,269 @@
+From 1a1c851bbd706ea9f3a9756c2d3db28523506d3b Mon Sep 17 00:00:00 2001
+From: Peter Chen <peter.chen@nxp.com>
+Date: Tue, 27 Aug 2019 03:10:55 +0800
+Subject: [PATCH] usb: gadget: configfs: fix concurrent issue between composite
+ APIs
+
+commit 1a1c851bbd706ea9f3a9756c2d3db28523506d3b upstream.
+
+We meet several NULL pointer issues if configfs_composite_unbind
+and composite_setup (or composite_disconnect) are running together.
+These issues occur when do the function switch stress test, the
+configfs_compsoite_unbind is called from user mode by
+echo "" to /sys/../UDC entry, and meanwhile, the setup interrupt
+or disconnect interrupt occurs by hardware. The composite_setup
+will get the cdev from get_gadget_data, but configfs_composite_unbind
+will set gadget data as NULL, so the NULL pointer issue occurs.
+This concurrent is hard to reproduce by native kernel, but can be
+reproduced by android kernel.
+
+In this commit, we introduce one spinlock belongs to structure
+gadget_info since we can't use the same spinlock in usb_composite_dev
+due to exclusive running together between composite_setup and
+configfs_composite_unbind. And one bit flag 'unbind' to indicate the
+code is at unbind routine, this bit is needed due to we release the
+lock at during configfs_composite_unbind sometimes, and composite_setup
+may be run at that time.
+
+(The upstream message goes on with the oops traces, among them
+composite_setup from android_setup and composite_disconnect from
+android_disconnect, in interrupt context.)
+
+Signed-off-by: Peter Chen <peter.chen@nxp.com>
+Signed-off-by: Felipe Balbi <felipe.balbi@linux.intel.com>
+
+[ Backported to the A133's 4.9.191 kernel (TrimUI Brick, Smart Pro) by
+  Tarik Caramanico. This kernel builds CONFIG_USB_CONFIGFS_UEVENT, whose
+  driver template takes android_setup() and android_disconnect() in place
+  of composite_setup() and composite_disconnect(): those two get the same
+  check as upstream's configfs_composite_setup() and
+  configfs_composite_disconnect(), under the gadget's new lock, with
+  android_setup()'s own cdev->lock and its flags kept as they were inside
+  it. The upstream wrappers for setup and disconnect are built only
+  without CONFIG_USB_CONFIGFS_UEVENT, where the template uses them; the
+  suspend and resume wrappers are used by both. The spinlock's
+  spin_lock_init() is the next patch, upstream's 093edc2baad2. ]
+---
+diff --git a/drivers/usb/gadget/configfs.c b/drivers/usb/gadget/configfs.c
+index a44036a..97cb602 100644
+--- a/drivers/usb/gadget/configfs.c
++++ b/drivers/usb/gadget/configfs.c
+@@ -176,6 +176,8 @@ struct gadget_info {
+ 	bool use_os_desc;
+ 	char b_vendor_code;
+ 	char qw_sign[OS_STRING_QW_SIGN_LEN];
++	spinlock_t spinlock;
++	bool unbind;
+ #ifdef CONFIG_USB_CONFIGFS_UEVENT
+ 	bool connected;
+ 	bool sw_connected;
+@@ -1363,6 +1365,7 @@ static int configfs_composite_bind(struct usb_gadget *gadget,
+ 	int				ret;
+ 
+ 	/* the gi->lock is hold by the caller */
++	gi->unbind = 0;
+ 	cdev->gadget = gadget;
+ 	set_gadget_data(gadget, cdev);
+ 	ret = composite_dev_prepare(composite, cdev);
+@@ -1560,19 +1563,118 @@ static void configfs_composite_unbind(struct usb_gadget *gadget)
+ {
+ 	struct usb_composite_dev	*cdev;
+ 	struct gadget_info		*gi;
++	unsigned long flags;
+ 
+ 	/* the gi->lock is hold by the caller */
+ 
+ 	cdev = get_gadget_data(gadget);
+ 	gi = container_of(cdev, struct gadget_info, cdev);
++	spin_lock_irqsave(&gi->spinlock, flags);
++	gi->unbind = 1;
++	spin_unlock_irqrestore(&gi->spinlock, flags);
+ 
+ 	kfree(otg_desc[0]);
+ 	otg_desc[0] = NULL;
+ 	purge_configs_funcs(gi);
+ 	composite_dev_cleanup(cdev);
+ 	usb_ep_autoconfig_reset(cdev->gadget);
++	spin_lock_irqsave(&gi->spinlock, flags);
+ 	cdev->gadget = NULL;
+ 	set_gadget_data(gadget, NULL);
++	spin_unlock_irqrestore(&gi->spinlock, flags);
++}
++
++#ifndef CONFIG_USB_CONFIGFS_UEVENT
++static int configfs_composite_setup(struct usb_gadget *gadget,
++		const struct usb_ctrlrequest *ctrl)
++{
++	struct usb_composite_dev *cdev;
++	struct gadget_info *gi;
++	unsigned long flags;
++	int ret;
++
++	cdev = get_gadget_data(gadget);
++	if (!cdev)
++		return 0;
++
++	gi = container_of(cdev, struct gadget_info, cdev);
++	spin_lock_irqsave(&gi->spinlock, flags);
++	cdev = get_gadget_data(gadget);
++	if (!cdev || gi->unbind) {
++		spin_unlock_irqrestore(&gi->spinlock, flags);
++		return 0;
++	}
++
++	ret = composite_setup(gadget, ctrl);
++	spin_unlock_irqrestore(&gi->spinlock, flags);
++	return ret;
++}
++
++static void configfs_composite_disconnect(struct usb_gadget *gadget)
++{
++	struct usb_composite_dev *cdev;
++	struct gadget_info *gi;
++	unsigned long flags;
++
++	cdev = get_gadget_data(gadget);
++	if (!cdev)
++		return;
++
++	gi = container_of(cdev, struct gadget_info, cdev);
++	spin_lock_irqsave(&gi->spinlock, flags);
++	cdev = get_gadget_data(gadget);
++	if (!cdev || gi->unbind) {
++		spin_unlock_irqrestore(&gi->spinlock, flags);
++		return;
++	}
++
++	composite_disconnect(gadget);
++	spin_unlock_irqrestore(&gi->spinlock, flags);
++}
++#endif
++
++static void configfs_composite_suspend(struct usb_gadget *gadget)
++{
++	struct usb_composite_dev *cdev;
++	struct gadget_info *gi;
++	unsigned long flags;
++
++	cdev = get_gadget_data(gadget);
++	if (!cdev)
++		return;
++
++	gi = container_of(cdev, struct gadget_info, cdev);
++	spin_lock_irqsave(&gi->spinlock, flags);
++	cdev = get_gadget_data(gadget);
++	if (!cdev || gi->unbind) {
++		spin_unlock_irqrestore(&gi->spinlock, flags);
++		return;
++	}
++
++	composite_suspend(gadget);
++	spin_unlock_irqrestore(&gi->spinlock, flags);
++}
++
++static void configfs_composite_resume(struct usb_gadget *gadget)
++{
++	struct usb_composite_dev *cdev;
++	struct gadget_info *gi;
++	unsigned long flags;
++
++	cdev = get_gadget_data(gadget);
++	if (!cdev)
++		return;
++
++	gi = container_of(cdev, struct gadget_info, cdev);
++	spin_lock_irqsave(&gi->spinlock, flags);
++	cdev = get_gadget_data(gadget);
++	if (!cdev || gi->unbind) {
++		spin_unlock_irqrestore(&gi->spinlock, flags);
++		return;
++	}
++
++	composite_resume(gadget);
++	spin_unlock_irqrestore(&gi->spinlock, flags);
+ }
+ 
+ #ifdef CONFIG_USB_CONFIGFS_UEVENT
+@@ -1580,11 +1682,23 @@ static int android_setup(struct usb_gadget *gadget,
+ 			const struct usb_ctrlrequest *c)
+ {
+ 	struct usb_composite_dev *cdev = get_gadget_data(gadget);
+-	unsigned long flags;
+-	struct gadget_info *gi = container_of(cdev, struct gadget_info, cdev);
++	unsigned long flags, gi_flags;
++	struct gadget_info *gi;
+ 	int value = -EOPNOTSUPP;
+ 	struct usb_function_instance *fi;
+ 
++	/* As configfs_composite_setup(): nothing once unbind has begun */
++	if (!cdev)
++		return 0;
++
++	gi = container_of(cdev, struct gadget_info, cdev);
++	spin_lock_irqsave(&gi->spinlock, gi_flags);
++	cdev = get_gadget_data(gadget);
++	if (!cdev || gi->unbind) {
++		spin_unlock_irqrestore(&gi->spinlock, gi_flags);
++		return 0;
++	}
++
+ 	spin_lock_irqsave(&cdev->lock, flags);
+ 	if (!gi->connected) {
+ 		gi->connected = 1;
+@@ -1613,6 +1727,7 @@ static int android_setup(struct usb_gadget *gadget,
+ 		schedule_work(&gi->work);
+ 	}
+ 	spin_unlock_irqrestore(&cdev->lock, flags);
++	spin_unlock_irqrestore(&gi->spinlock, gi_flags);
+ 
+ 	return value;
+ }
+@@ -1621,6 +1736,7 @@ static void android_disconnect(struct usb_gadget *gadget)
+ {
+ 	struct usb_composite_dev        *cdev = get_gadget_data(gadget);
+ 	struct gadget_info *gi = container_of(cdev, struct gadget_info, cdev);
++	unsigned long flags;
+ 
+ 	/* FIXME: There's a race between usb_gadget_udc_stop() which is likely
+ 	 * to set the gadget driver to NULL in the udc driver and this drivers
+@@ -1634,6 +1750,14 @@ static void android_disconnect(struct usb_gadget *gadget)
+ 		return;
+ 	}
+ 
++	/* As configfs_composite_disconnect(): nothing once unbind has begun */
++	spin_lock_irqsave(&gi->spinlock, flags);
++	cdev = get_gadget_data(gadget);
++	if (!cdev || gi->unbind) {
++		spin_unlock_irqrestore(&gi->spinlock, flags);
++		return;
++	}
++
+ 	/* accessory HID support can be active while the
+ 		accessory function is not actually enabled,
+ 		so we need to inform it when we are disconnected.
+@@ -1645,6 +1769,7 @@ static void android_disconnect(struct usb_gadget *gadget)
+ 	gi->connected = 0;
+ 	schedule_work(&gi->work);
+ 	composite_disconnect(gadget);
++	spin_unlock_irqrestore(&gi->spinlock, flags);
+ }
+ #endif
+ 
+@@ -1656,12 +1781,12 @@ static const struct usb_gadget_driver configfs_driver_template = {
+ 	.reset          = android_disconnect,
+ 	.disconnect     = android_disconnect,
+ #else
+-	.setup          = composite_setup,
+-	.reset          = composite_disconnect,
+-	.disconnect     = composite_disconnect,
++	.setup          = configfs_composite_setup,
++	.reset          = configfs_composite_disconnect,
++	.disconnect     = configfs_composite_disconnect,
+ #endif
+-	.suspend	= composite_suspend,
+-	.resume		= composite_resume,
++	.suspend	= configfs_composite_suspend,
++	.resume		= configfs_composite_resume,
+ 
+ 	.max_speed	= USB_SPEED_SUPER,
+ 	.driver = {

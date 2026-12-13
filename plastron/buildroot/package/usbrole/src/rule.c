@@ -2,6 +2,7 @@
 /* See rule.h. */
 #include "rule.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
@@ -192,13 +193,35 @@ void ur_dwc2_line(const char *dump, char *out, unsigned long n)
 	if (dump && reg_in(dump, "DCTL", &v))
 		PUT("pull-up %s", (v >> 1) & 1 ? "off" : "on");
 	if (dump && reg_in(dump, "DSTS", &v))
-		PUT("device side suspended %lu, speed %s, lines D+ %lu D- %lu",
-		    v & 1, speed[(v >> 1) & 3], (v >> 22) & 1, (v >> 23) & 1);
+		PUT("device side suspended %lu, speed %s", v & 1, speed[(v >> 1) & 3]);
 	if (dump && reg_in(dump, "HPRT0", &v))
-		PUT("host port power %lu, connected %lu, enabled %lu, lines D+ %lu D- %lu",
-		    (v >> 12) & 1, v & 1, (v >> 2) & 1, (v >> 10) & 1, (v >> 11) & 1);
+		PUT("host port power %lu, connected %lu, enabled %lu", (v >> 12) & 1, v & 1, (v >> 2) & 1);
 #undef PUT
 	if (!used) snprintf(out, n, "-");
+}
+
+void ur_dwc2_lines(const char *dump, char *out, unsigned long n)
+{
+	unsigned long v, used = 0;
+	int k;
+
+	if (!n) return;
+	out[0] = '\0';
+	if (dump && reg_in(dump, "DSTS", &v)) {
+		k = snprintf(out, n, "device side D+ %lu D- %lu", (v >> 22) & 1, (v >> 23) & 1);
+		if (k > 0) used = (unsigned long)k < n ? (unsigned long)k : n - 1;
+	}
+	if (dump && reg_in(dump, "HPRT0", &v) && used + 1 < n)
+		snprintf(out + used, n - used, "%shost port D+ %lu D- %lu", used ? "; " : "",
+		         (v >> 10) & 1, (v >> 11) & 1);
+	if (!out[0]) snprintf(out, n, "-");
+}
+
+const char *ur_facts_head(int said, const char *facts, const char *last)
+{
+	if (!said) return "usbrole: the port's facts, at the start:\n";
+	if (!facts || !last || strcmp(facts, last)) return "usbrole: the port's facts changed:\n";
+	return NULL;
 }
 
 static int udc_session(const char *state)
@@ -290,6 +313,16 @@ void ur_regulator_line(const char *state, const char *microvolts, const char *us
 	if (k <= 0 || !out[0]) snprintf(out, n, "-");
 }
 
+void ur_usb2phy_lines(long status, char *out, unsigned long n)
+{
+	if (!n) return;
+	if (status >= 0)
+		snprintf(out, n, "D+ %ld D- %ld (status 0x%08lx)", (status >> 4) & 1, (status >> 5) & 1,
+		         (unsigned long)status);
+	else
+		snprintf(out, n, "status unread");
+}
+
 void ur_usb2phy_line(long status, long control, char *out, unsigned long n)
 {
 	unsigned long used = 0;
@@ -298,10 +331,9 @@ void ur_usb2phy_line(long status, long control, char *out, unsigned long n)
 	if (!n) return;
 	out[0] = '\0';
 	if (status >= 0)
-		k = snprintf(out, n, "ID %s, B-valid %ld, A-valid %ld, lines D+ %ld D- %ld (status 0x%08lx)",
+		k = snprintf(out, n, "ID %s, B-valid %ld, A-valid %ld",
 		             (status >> 6) & 1 ? "high (B)" : "grounded (A)", (status >> 9) & 1,
-		             (status >> 10) & 1, (status >> 4) & 1, (status >> 5) & 1,
-		             (unsigned long)status);
+		             (status >> 10) & 1);
 	else
 		k = snprintf(out, n, "status unread");
 	if (k > 0) used = (unsigned long)k < n ? (unsigned long)k : n - 1;
@@ -339,6 +371,11 @@ int ur_fed_cap(ur_fed *f, int vbus, int configuration)
 	return 1;
 }
 
+int ur_module_alias(const char *alias)
+{
+	return !strncmp(alias, "usb:", 4) || !strncmp(alias, "sdio:", 5);
+}
+
 const char *ur_fed_word(int told, int data, int configuration)
 {
 	if (!told)
@@ -348,4 +385,95 @@ const char *ur_fed_word(int told, int data, int configuration)
 	if (configuration <= 0)
 		return "wait";
 	return configuration == UR_FED_CONFIG ? "handheld" : "computer";
+}
+
+void ur_otg_sense(const char *scope, int online, ur_sense *in)
+{
+	int sink = scope && !strcmp(scope, "System");      /* a sink on CC: wants power */
+	int source = scope && !strcmp(scope, "Device");    /* a source on CC: power coming */
+
+	in->pin = scope ? sink : -1;
+	in->vbus = source || online == 1 ? 1 : online == 0 ? 0 : -1;
+}
+
+const char *ur_otg_role(const char *otg_role)
+{
+	if (otg_role && !strcmp(otg_role, "usb_host"))
+		return "host";
+	if (otg_role && !strcmp(otg_role, "usb_device"))
+		return "device";
+	return "none";
+}
+
+const char *ur_otg_write(const char *otg_role, const char *want)
+{
+	const char *now = ur_otg_role(otg_role);
+
+	if (!want)
+		return NULL;
+	if (!strcmp(want, "host"))
+		return strcmp(now, "host") ? "usb_host" : NULL;
+	/* a device: only out of host; "none" is the manager's own start's */
+	return !strcmp(now, "host") ? "usb_device" : NULL;
+}
+
+int ur_switch_event(const char *msg, unsigned long len, char *name, unsigned long name_n,
+                    char *id, unsigned long id_n)
+{
+	const char *end = msg + len, *last, *product = NULL;
+	int usb = 0, device = 0;
+	unsigned long vendor, prod, k;
+	char *stop;
+
+	if (!name_n || !id_n || len < 6 || strncmp(msg, "bind@", 5) || !memchr(msg, '\0', len))
+		return 0;
+	last = strrchr(msg, '/');
+	if (!last || !last[1])
+		return 0;
+	for (const char *f = msg + strlen(msg) + 1; f < end; f += strnlen(f, (size_t)(end - f)) + 1) {
+		if (!memchr(f, '\0', (size_t)(end - f)))
+			break;
+		if (!strcmp(f, "SUBSYSTEM=usb"))
+			usb = 1;
+		else if (!strcmp(f, "DEVTYPE=usb_device"))
+			device = 1;
+		else if (!strncmp(f, "PRODUCT=", 8))
+			product = f + 8;
+	}
+	if (!usb || !device || !product)
+		return 0;
+	vendor = strtoul(product, &stop, 16);
+	if (stop == product || *stop != '/' || vendor > 0xffff)
+		return 0;
+	product = stop + 1;
+	prod = strtoul(product, &stop, 16);
+	if (stop == product || *stop != '/' || prod > 0xffff)
+		return 0;
+	k = strlen(last + 1);
+	if (k + 1 > name_n || (unsigned long)snprintf(id, id_n, "%04lx:%04lx", vendor, prod) + 1 > id_n)
+		return 0;
+	memcpy(name, last + 1, k + 1);
+	return 1;
+}
+
+int ur_switch_config(const char *const *dirs, const char *id)
+{
+	size_t len = strlen(id);
+
+	if (!len)
+		return 0;
+	for (; *dirs; dirs++) {
+		DIR *d = opendir(*dirs);
+		struct dirent *e;
+		int found = 0;
+
+		if (!d)
+			continue;
+		while (!found && (e = readdir(d)))
+			found = !strncmp(e->d_name, id, len);
+		closedir(d);
+		if (found)
+			return 1;
+	}
+	return 0;
 }

@@ -41,7 +41,27 @@ struct lights_cfg {
 	int battery; /* the level all the time, still, as L2+R2 shows it, under
 	              * everything else: off the cable, and on it with the bar
 	              * off */
+
+	/* RGB lights (a frame board, below): MENU > LED Lights' Color, Effect,
+	 * Brightness and zones. The lights at rest, when nothing else shows:
+	 * `rest` REST_OFF as it ships (dark, as before), REST_STEADY or
+	 * REST_BREATHE ("rest=steady", "rest=breathe"); `rgb` their colour,
+	 * 0xRRGGBB ("rgb=RRGGBB": the launcher works the theme's accent out,
+	 * as the gauge cannot); `glow` how bright every light is, the four's
+	 * and the rest colour alike, GLOW_MEDIUM as it ships ("glow=low",
+	 * "glow=high"); `unlit` the zones the rest colour leaves dark, their
+	 * words as the board's FRAME_ZONES names them ("unlit=left,right").
+	 * An older gauge leaves these words alone. */
+	int rest;
+	unsigned rgb;
+	int glow;
+	char unlit[64];
 };
+
+enum { REST_OFF, REST_STEADY, REST_BREATHE };
+enum { GLOW_LOW, GLOW_MEDIUM, GLOW_HIGH, GLOW_LEVELS };
+#define BREATHE_MS      4000   /* one breath, dim to bright and back */
+#define BREATHE_STEP_MS 100    /* a step of it */
 
 /* The patterns that come and go (lights_frame shows the newest) */
 enum { LE_NONE, LE_LEVEL, LE_DONE, LE_CHEER };
@@ -49,8 +69,9 @@ enum { LE_NONE, LE_LEVEL, LE_DONE, LE_CHEER };
 /* The way files move, for the wave */
 enum { MV_IN, MV_OUT };
 
-/* MENU > Side Lights' previews: the part under the cursor */
-enum { PV_NONE, PV_BAR, PV_LOW, PV_LEVEL, PV_DONE, PV_CHEER, PV_BATTERY };
+/* MENU > Side Lights' previews: the part under the cursor; PV_REST the
+ * look at rest (Color, Effect, Brightness and the zones' rows) */
+enum { PV_NONE, PV_BAR, PV_LOW, PV_LEVEL, PV_DONE, PV_CHEER, PV_BATTERY, PV_REST };
 
 struct lights_state {
 	/* The battery, as gauge.c last read it */
@@ -80,8 +101,23 @@ struct lights_state {
 	int  pv_part;     /* PV_*, PV_NONE for none */
 	long pv_at;       /* when it began: the loop's phase */
 	long pv_last;     /* its last line */
+	/* PV_REST's look, as its line says it */
+	int  pv_rest, pv_glow;
+	unsigned pv_rgb;
 
 	long asked_at;    /* L2+R2 (SIGUSR1), or -1 */
+
+	/* The launcher's "dark on": every light dark under the preview and
+	 * L2+R2, which are asked for, until "dark off" (ZyperOS's FN switch on
+	 * Lights Off) */
+	int  dark;
+	/* What lights_frame leaves for a frame board's text (lights_look_of):
+	 * how bright a lit channel is now, and the rest colour, when it shows */
+	int  glow_now;    /* GLOW_* */
+	int  rest_on;     /* the rest colour shows this frame */
+	unsigned rest_rgb;
+	int  rest_scale;  /* of 1000: Breathe's step, 1000 steady */
+	long rest_at;     /* when it began to show, Breathe's phase; -1 not showing */
 };
 
 void lights_parse(struct lights_cfg *c, const char *text);
@@ -91,7 +127,11 @@ void lights_init(struct lights_state *s);
  * the red flash's when the level falls under LOW or VERY_LOW. */
 void lights_battery(struct lights_state *s, int pct, int plugged, int held, long now);
 
-/* One line from the launcher, without its newline:
+/* One line from the launcher, without its newline (and on RGB lights
+ * "preview rest RRGGBB EFFECT GLOW", EFFECT off|steady|breathe and GLOW
+ * low|medium|high: the look at rest as Color, Effect or Brightness's choice
+ * under the cursor would make it, on the zones that are on, over
+ * everything but L2+R2, as a part's preview is):
  *   "level volume V MAX", "level brightness V MAX"   while it changes
  *   "done"                                           files or covers finished
  *   "cheer"                                          an achievement unlocked
@@ -108,6 +148,9 @@ void lights_battery(struct lights_state *s, int pct, int plugged, int held, long
  *                                                    the last line or "preview
  *                                                    off"; the same part said
  *                                                    again goes on, not over
+ *   "dark on", "dark off"                            every light dark, the low
+ *                                                    red too, but a preview and
+ *                                                    L2+R2; until "dark off"
  * Anything else is left alone, so a newer launcher can say more. A part the
  * setting turns off is not shown, and not kept for later. */
 void lights_line(struct lights_state *s, const struct lights_cfg *c, const char *line, long now);
@@ -177,10 +220,22 @@ int lights_default(const char *text, const char *key, char *out, unsigned long n
 #define FRAME_LEDS_MAX 64
 #define FRAME_NONE     0xff
 
+#define FRAME_ZONES_MAX 8
+#define FRAME_ZONE_WORD 16
+
 struct lights_map {
 	int count;                           /* the LEDs in the chain */
 	unsigned char light[FRAME_LEDS_MAX]; /* each LED's light, 0 to 3, or FRAME_NONE */
 	int level;                           /* a lit channel, 1 to 255 */
+	/* A lit channel at each Brightness, GLOW_LOW to GLOW_HIGH: the board's
+	 * FRAME_LEVELS, or `level` at all three */
+	int levels[GLOW_LEVELS];
+	/* The zones a player turns on and off for the rest colour, where the
+	 * board says which LEDs are where (FRAME_ZONES): each LED's zone, or
+	 * FRAME_NONE, and each zone's word. 0 zones: none named. */
+	int zones;
+	unsigned char zone[FRAME_LEDS_MAX];
+	char zone_word[FRAME_ZONES_MAX][FRAME_ZONE_WORD];
 };
 
 /* `groups` is four groups of LEDs, bottom to top, a space between them, each
@@ -190,9 +245,42 @@ struct lights_map {
  * LED twice. */
 int lights_map_parse(struct lights_map *m, const char *groups, int count, int level);
 
+/* The board's FRAME_LEVELS: three lit channels, Low, Medium and High, each
+ * 1 to 255 and none under the one before ("20 40 60"). 0, and the map's
+ * levels left at its level, when they are not three such numbers. */
+int lights_map_levels(struct lights_map *m, const char *levels);
+
+/* The board's FRAME_ZONES: up to FRAME_ZONES_MAX zones, a space between
+ * them, each "word:LEDs" with the LEDs as a light's group is written
+ * ("center:0 left:1-11 right:12-22"), a word of letters up to
+ * FRAME_ZONE_WORD - 1. 0, and no zones, when a zone names an LED past the
+ * chain, one LED twice, or one word twice. */
+int lights_map_zones(struct lights_map *m, const char *zones);
+
+/* The zones a setting's `unlit` names (cfg's), a bit each in the board's
+ * order; a word the board does not name is left alone */
+unsigned lights_map_unlit(const struct lights_map *m, const char *words);
+
+/* How a frame board draws a frame besides the four lights' bits: how bright
+ * a lit channel is, and the rest colour where it shows */
+struct lights_look {
+	int glow;          /* GLOW_*: the map's levels[glow] */
+	int rest;          /* 1: the rest colour on the LEDs it lights */
+	unsigned rgb;      /* 0xRRGGBB, at the lit channel's level */
+	int scale;         /* of 1000 (Breathe's step) */
+	unsigned unlit;    /* zones it leaves dark (lights_map_unlit) */
+};
+
+/* The look lights_frame left in `s`, with the setting's dark zones */
+void lights_look_of(const struct lights_state *s, unsigned unlit, struct lights_look *out);
+
 /* `bits` (lights_frame's) as the frame's text, every LED's word and a
  * newline, into out (cap bytes, ended): its length, or 0 when it does not
- * fit */
-unsigned long lights_frame_text(const struct lights_map *m, int bits, char *out, unsigned long cap);
+ * fit. A lit light at `look`'s level (NULL: the map's level); at rest, the
+ * rest colour scaled so its brightest channel is that level, times its
+ * scale, on every LED of a zone that is on (and every LED where the board
+ * names no zones). */
+unsigned long lights_frame_text(const struct lights_map *m, int bits, const struct lights_look *look,
+                                char *out, unsigned long cap);
 
 #endif

@@ -3,8 +3,10 @@ SDL2: a video driver for PowerVR GPUs on the Linux framebuffer
 Imagination's EGL with its null window system (libpvrNULL_WSEGL), as the
 TrimUI Brick's GE8300 runs it: one display, the framebuffer's size and
 format, every window full screen, the EGL surface on native window 0, input
-from the Linux input devices. Off unless asked for, with
---enable-video-pvrfb (autotools) or SDL_PVRFB (CMake).
+from the Linux input devices, and SDL_GetWindowWMInfo answered as SDL's
+other drivers without a window system answer it (no window manager, so
+SDL_SYSWM_UNKNOWN). Off unless asked for, with --enable-video-pvrfb
+(autotools) or SDL_PVRFB (CMake).
 
 diff -ruN a/CMakeLists.txt b/CMakeLists.txt
 --- a/CMakeLists.txt
@@ -167,7 +169,7 @@ diff -ruN a/src/video/SDL_video.c b/src/video/SDL_video.c
 diff -ruN a/src/video/pvrfb/SDL_pvrfbvideo.c b/src/video/pvrfb/SDL_pvrfbvideo.c
 --- a/src/video/pvrfb/SDL_pvrfbvideo.c
 +++ b/src/video/pvrfb/SDL_pvrfbvideo.c
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,216 @@
 +/*
 +  PowerVR on the Linux framebuffer: SDL video for Imagination's EGL with the
 +  null window system (libpvrNULL_WSEGL), as on the TrimUI Brick's GE8300.
@@ -187,6 +189,7 @@ diff -ruN a/src/video/pvrfb/SDL_pvrfbvideo.c b/src/video/pvrfb/SDL_pvrfbvideo.c
 +#include <unistd.h>
 +
 +#include "../SDL_sysvideo.h"
++#include "SDL_syswm.h"
 +#include "../../events/SDL_events_c.h"
 +#ifdef SDL_INPUT_LINUXEV
 +#include "../../core/linux/SDL_evdev.h"
@@ -329,6 +332,23 @@ diff -ruN a/src/video/pvrfb/SDL_pvrfbvideo.c b/src/video/pvrfb/SDL_pvrfbvideo.c
 +    SDL_free(device);
 +}
 +
++/* There is no window system to describe: the display is the framebuffer and
++ * the EGL surface is made on native window 0. So the call answers as SDL's
++ * other drivers without one do (raspberry, vita, psp, pandora): it succeeds
++ * for a program built with SDL 2, with the SDL_SYSWM_UNKNOWN that
++ * SDL_GetWindowWMInfo has already put in info->subsystem, and nothing is
++ * written into info->info, whose size is that of the SDL headers the program
++ * was built with. A program that asks before it makes its GL context, as a
++ * port's engine does, would otherwise take the failure as no display. */
++static SDL_bool PVRFB_GetWindowWMInfo(_THIS, SDL_Window *window, struct SDL_SysWMinfo *info)
++{
++    if (info->version.major > SDL_MAJOR_VERSION) {
++        SDL_SetError("application not compiled with SDL %d", SDL_MAJOR_VERSION);
++        return SDL_FALSE;
++    }
++    return SDL_TRUE;
++}
++
 +static SDL_VideoDevice *PVRFB_Create(void)
 +{
 +    SDL_VideoDevice *device = (SDL_VideoDevice *)SDL_calloc(1, sizeof(*device));
@@ -345,6 +365,7 @@ diff -ruN a/src/video/pvrfb/SDL_pvrfbvideo.c b/src/video/pvrfb/SDL_pvrfbvideo.c
 +    device->CreateSDLWindow = PVRFB_CreateWindow;
 +    device->DestroyWindow = PVRFB_DestroyWindow;
 +    device->PumpEvents = PVRFB_PumpEvents;
++    device->GetWindowWMInfo = PVRFB_GetWindowWMInfo;
 +    device->GL_LoadLibrary = PVRFB_GLES_LoadLibrary;
 +    device->GL_GetProcAddress = SDL_EGL_GetProcAddress;
 +    device->GL_UnloadLibrary = SDL_EGL_UnloadLibrary;

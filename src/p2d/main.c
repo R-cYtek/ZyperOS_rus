@@ -101,6 +101,10 @@ static struct stat g_share_st;     /* the file it was, to tell it from a new one
 static uint32_t g_buttons;         /* the RetroPad bits a guest may press */
 static int g_places;               /* players - 1: the guests' ports */
 static long g_start_ms;            /* when p2d started, for the log's times */
+/* The loop's pass before this one (ms, as now_ms()): a rule that fires in
+ * this pass was not due then, so the log says both and each rule's time is
+ * read from p2d's own clock however late a busy machine ran this pass */
+static long g_pass_before;
 
 static guest g_guest[GUESTS];
 static int g_nguests;              /* slots in use: a guest a port, and REFUSING */
@@ -243,7 +247,8 @@ static void leave(int k)
 	guests_set();
 	/* With why, and when (ms since p2d started), so a log of a guest that
 	 * came and went says what took it */
-	fprintf(stderr, "p2d: player %d left at %ld ms: %s\n", k + 2, now_ms() - g_start_ms,
+	fprintf(stderr, "p2d: player %d left at %ld ms (the pass before at %ld ms): %s\n", k + 2,
+	        now_ms() - g_start_ms, g_pass_before - g_start_ms,
 	        g_guest[i].why ? g_guest[i].why : "p2d is going");
 }
 
@@ -264,7 +269,11 @@ static void seat(guest *g)
 		         k + 2, (unsigned)g_buttons);
 		guest_text(g, st);
 		guests_set();
-		fprintf(stderr, "p2d: player %d joined at %ld ms\n", k + 2, now_ms() - g_start_ms);
+		/* At the time its silence is counted from (in_ms: its open, or the
+		 * poll that read its PIN), not a later read of the clock: the join
+		 * and the "5 s silent" leave in the log are then that rule's own
+		 * two times */
+		fprintf(stderr, "p2d: player %d joined at %ld ms\n", k + 2, g->in_ms - g_start_ms);
 	} else {
 		guest_text(g, TAKEN);
 		guest_close(g, 1000);
@@ -858,7 +867,7 @@ int main(int argc, char **argv)
 	fprintf(stderr, "p2d: http on port %d\n", httpd_port());
 	if (g_want_dns) dns_open();
 
-	last_beat = last_look = now_ms();
+	last_beat = last_look = now = now_ms();
 	for (;;) {
 		bool moved = false;
 
@@ -871,6 +880,7 @@ int main(int argc, char **argv)
 			return finish(0, ended ? "ended" : "stopped");
 		}
 		if (httpd_poll(on_request, NULL, NULL) > 0) moved = true;
+		g_pass_before = now;
 		now = now_ms();
 		if (guests_poll(now)) moved = true;
 		if (send_frames()) moved = true;
@@ -878,8 +888,9 @@ int main(int argc, char **argv)
 		for (int k = 0; k < g_places; k++)
 			if (g_place[k].pad && now - g_place[k].pad_ms >= PAD_QUIET_MS) {
 				pad_set(k, 0);
-				fprintf(stderr, "p2d: player %d's pad let go at %ld ms, %ld ms after its last\n", k + 2,
-				        now - g_start_ms, now - g_place[k].pad_ms);
+				fprintf(stderr, "p2d: player %d's pad let go at %ld ms, %ld ms after its last "
+				        "(%ld at the pass before)\n", k + 2, now - g_start_ms, now - g_place[k].pad_ms,
+				        g_pass_before - g_place[k].pad_ms);
 			}
 		if (now - last_beat >= BEAT_MS) {
 			beat();

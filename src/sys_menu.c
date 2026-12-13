@@ -46,14 +46,18 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 	int n = 0, r;
 
 	for (r = 0; r < PM_ROWS; r++) {
-		/* Everything that needs the network, including both sign-ins: an
-		 * account nobody can reach is a row that can only fail. Audio Output
-		 * stays, since a cable and the speaker are still two places. */
+		/* Everything that needs the network: an account nobody can reach
+		 * is a row that can only fail. The two accounts stay while a phone's
+		 * USB tethering is the way out (u->online), as what fetches from the
+		 * internet does. Audio Output stays, since a cable and the speaker
+		 * are still two places. */
 		if (u->no_wifi && r == PM_WIFI) continue;
+		if (u->no_wifi && !u->online && (r == PM_SS || r == PM_RA)) continue;
 		/* Unless the files go over a cable, which needs no radio. */
 		if (u->no_wifi && !u->cable_xfer && r == PM_XFER) continue;
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
+		if (u->no_devtools && r == PM_DEVTOOLS) continue;
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
 		if (u->no_lights && r == PM_LIGHTS) continue;
 		if (u->no_charge_limit && r == PM_CHARGE) continue;
@@ -70,6 +74,8 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_rumble && r == PM_RUMBLE) continue;
 		/* Sticks where the driver can scale them */
 		if (u->no_sticks && r == PM_STICKS) continue;
+		/* FN Switch where the handheld has one */
+		if (u->no_fnswitch && r == PM_FNSWITCH) continue;
 		out[n++] = (pm_row)r;
 	}
 	return n;
@@ -88,13 +94,13 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
 	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_USB:
-	case PM_DEVELOPER:
+	case PM_DEVELOPER: case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
-	case PM_POWER: case PM_SLEEP:
+	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 		return PT_SYSTEM;
-	case PM_ABOUT: case PM_CONTROLS: case PM_TOUR:
+	case PM_ABOUT: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
 		return PT_ABOUT;
 	case PM_ROWS:
 		break;
@@ -228,6 +234,27 @@ int sys_menu_lights_rows(side_lights on, side_lights parts, menu_row *out, side_
 	return n;
 }
 
+int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int zones, menu_row *out, int *ids)
+{
+	const side_rest r = side_rest_of(on);
+	int n = 0, k;
+
+	ids[n] = LR_NONE;
+	out[n++] = MENU_RULE;
+	ids[n] = LR_COLOR;
+	out[n++] = (menu_row){ T(S_LIGHTS_COLOR), side_rest_color_name(r.color), true };
+	ids[n] = LR_EFFECT;
+	out[n++] = (menu_row){ T(S_LIGHTS_EFFECT), side_rest_effect_name(r.effect), true };
+	ids[n] = LR_GLOW;
+	out[n++] = (menu_row){ T(S_LIGHTS_GLOW), side_glow_name(r.glow), true };
+	for (k = 0; k < zones && k < SIDE_ZONES_MAX; k++) {
+		ids[n] = LR_ZONE + k;
+		out[n++] = (menu_row){ zone_names[k],
+		                       (r.unlit >> k) & 1u ? T(S_MENU_OFF_TITLE) : T(S_MENU_ON_TITLE), true };
+	}
+	return n;
+}
+
 int sys_menu_homesys_rows(const homesys_ui *u, menu_row *out, const char **ids)
 {
 	static const char *const groups[HS_GROUPS] = { HOMESYS_FAV, HOMESYS_RECENT, HOMESYS_COLL, HOMESYS_SHOT };
@@ -324,6 +351,8 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	[PM_SOUNDS]     = MENU_SND_OWN,
 	[PM_SLEEP]      = MENU_SND_NO_A,
 	[PM_POWER]      = MENU_SND_RING,
+	/* Its jobs round; A opens the list */
+	[PM_FNSWITCH]   = MENU_SND_RING,
 	[PM_CHARGE]     = MENU_SND_RING,
 	[PM_SAVER]      = MENU_SND_NO_A,
 	[PM_APPEARANCE] = MENU_SND_RING,
@@ -715,6 +744,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The sticks' calibration, the Controls tab's row (src/stickcal_screen.h):
 	 * A opens it */
 	full[PM_STICKS]       = (menu_row){ T(S_STICKS_ROW), u->sticks ? u->sticks : T(S_CONTROLS_DEFAULT), true };
+	/* What the FN switch does while it is on (src/fnswitch.h): A opens the
+	 * list of its jobs */
+	full[PM_FNSWITCH]     = (menu_row){ T(S_FNSWITCH_ROW), u->fnswitch ? u->fnswitch : T(S_CONTROLS_NOTHING), true };
 	/* Press or Hold: what turns the handheld off (src/powerhold.h) */
 	full[PM_POWER]        = (menu_row){ T(S_SYSMENU_POWER_BUTTON),
 	                                   u->power_hold ? T(S_SYSMENU_POWER_HOLD)
@@ -734,7 +766,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_SAVER]        = (menu_row){ T(S_SYSMENU_SCREENSAVER), b->sv, true };
 	full[PM_HOME] = (menu_row){ T(S_SYSMENU_HOME_SCREEN), u->home ? u->home : T(S_HOME_SPOTLIGHT), true };
 	/* The systems' order on the home, A to Z or by release date, stepped
-	 * round like Home Screen (docs/design/mock/controls-lab.html) */
+	 * round like Home Screen (the controls lab, 2026-11-06) */
 	full[PM_ORDER] = (menu_row){ T(S_SYSMENU_SYSTEM_ORDER), u->order ? u->order : sys_menu_order_name(false), true };
 	/* Which shelves the home shows (src/homesys.h); A opens the switches */
 	full[PM_HOMESYS] = (menu_row){ T(S_SYSMENU_HOME_SYSTEMS),
@@ -770,8 +802,30 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The first-launch tutorial again, as often as anyone likes. Needs
 	 * nothing either: it is drawn from shapes, not from the library. */
 	full[PM_TOUR]         = (menu_row){ T(S_SYSMENU_TUTORIAL), NULL, true  };
+	/* Its name in English in every language, as Developer Tools' pages are
+	 * (src/devtools.h): a tool for people who use SSH, kept from the
+	 * translations */
+	full[PM_DEVTOOLS]     = (menu_row){ "Developer Tools", NULL, true  };
 	full[PM_DEVELOPER]    = (menu_row){ T(S_SYSMENU_DEVELOPER),
 	                                   u->developer ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
+	/* The two accounts (DESIGN.md 11.53): the row is the account's page. Its
+	 * value says where the account is - Link (Sign in, RetroAchievements'
+	 * own word), Linked as and the name, Sign in again after a refusal - and
+	 * A does what that says (src/signin_screen.c). A build with no
+	 * ScreenScraper key says so, as Album Art's source does, and its A says
+	 * why no account can be linked: a kind that needs the account still has
+	 * a row to send the player to. */
+	snprintf(b->ss, sizeof b->ss, "%s",
+	         u->ss_no_key ? T(S_SYSMENU_NOT_IN_BUILD) :
+	         u->ss_again  ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SC_LINK));
+	if (!u->ss_no_key && !u->ss_again && u->ss_in && u->ss_name)
+		snprintf(b->ss, sizeof b->ss, T(S_SYSMENU_SC_LINKED_AS), u->ss_name);
+	snprintf(b->ra, sizeof b->ra, "%s",
+	         u->ra_again ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SIGN_IN));
+	if (!u->ra_again && u->ra_in && u->ra_name)
+		snprintf(b->ra, sizeof b->ra, T(S_SYSMENU_SC_LINKED_AS), u->ra_name);
+	full[PM_SS] = (menu_row){ "ScreenScraper", b->ss, true };
+	full[PM_RA] = (menu_row){ "RetroAchievements", b->ra, true };
 	/* Ask or Automatic, stepped round; Automatic says its one risk once,
 	 * as it is chosen (main.c) */
 	full[PM_USB]          = (menu_row){ T(S_SYSMENU_USB_ACCESSORIES),

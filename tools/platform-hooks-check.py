@@ -18,8 +18,10 @@ file (ZYDEV_STICKS: src/device/<sticks>_sticks.c, what reads its sticks for
 the stick calibration) is held the same, and defines plat_stick_gains.
 
 Then a link: a platform file with only the required hooks (each one a stub
-written from its declaration), linked with platform_default.c and a file
-that takes every required and optional hook's address, leaves none of them
+written from its declaration), linked with platform_default.c, the profile
+module with a profile (src/profile.c and the desktop's, as a handheld has
+its own: the defaults may ask the profile, plat_profile) and a file that
+takes every required and optional hook's address, leaves none of them
 undefined. That is what a new handheld's first platform file links with.
 
     python3 tools/platform-hooks-check.py    (make check-platform-hooks)
@@ -210,9 +212,13 @@ def link(required, optional, hooks):
         flags = ['-std=gnu11', '-D_GNU_SOURCE', '-Werror=implicit-function-declaration', '-Werror=return-type',
                  '-I' + os.path.join(ROOT, 'src')] + sdl
         objs = []
-        for src in (os.path.join(d, 'stubs.c'), os.path.join(d, 'refs.c'), os.path.join(ROOT, DEFAULTS)):
+        # the profile module as a device build has it: its one profile
+        prof = ['-DZYPEROS_PROFILE=device_profile_desktop']
+        for src, more in ((os.path.join(d, 'stubs.c'), []), (os.path.join(d, 'refs.c'), []),
+                          (os.path.join(ROOT, DEFAULTS), []), (os.path.join(ROOT, 'src/profile.c'), prof),
+                          (os.path.join(ROOT, 'src/device/desktop_profile.c'), [])):
             obj = os.path.join(d, os.path.basename(src) + '.o')
-            r = subprocess.run(cc + flags + ['-c', src, '-o', obj], capture_output=True, text=True)
+            r = subprocess.run(cc + flags + more + ['-c', src, '-o', obj], capture_output=True, text=True)
             if r.returncode:
                 fail(f'{os.path.basename(src)} does not compile:\n{r.stderr}')
                 return

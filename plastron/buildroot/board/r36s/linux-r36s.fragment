@@ -30,3 +30,10 @@ CONFIG_DRM_PANEL_SITRONIX_ST7703=y
 # gpio-charger, whose online the launcher reads for the charging it shows.
 # The Pixel 2 charges through the RK817's own input and has no such line.
 CONFIG_CHARGER_GPIO=y
+
+# The clone boards' speaker amplifier (rk3326-gameconsole-eeclone.dts,
+# audio-amplifier, which a clone board's overlay turns on with its enable
+# line, the stock tree's spk-ctl-gpios): mainline's simple-audio-amplifier,
+# an aux device of the sound card that drives that line with the speaker's
+# path. The genuine R36S's tree has no such node, so nothing binds to it there.
+CONFIG_SND_SOC_SIMPLE_AMPLIFIER=y

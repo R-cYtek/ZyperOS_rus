@@ -14,6 +14,7 @@ import os
 import shutil
 import socket
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from handhelds import ids  # noqa: E402
 BINARY = ROOT / 'build-native/zyperos'
 fails = []
 
@@ -44,7 +47,6 @@ def ask(sock, line, timeout=10):
     s.settimeout(timeout)
     s.connect(str(sock))
     s.sendall((line + '\n').encode())
-    s.shutdown(socket.SHUT_WR)
     out = b''
     while True:
         b = s.recv(4096)
@@ -78,7 +80,7 @@ def until(get, ok, secs=5.0):
 
 def view(card):
     """MP4's shelf's View as the handheld's database keeps it"""
-    with sqlite3.connect(card / 'userdata/zyperos.db') as db:
+    with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
         row = db.execute("SELECT value FROM settings WHERE key='view.MP4'").fetchone()
     return row[0] if row else 'covers'
 
@@ -162,7 +164,7 @@ def main():
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-mp4views-'))
     try:
-        for device in ('pixel2', 'brick'):
+        for device in ids():   # every handheld in config/handhelds
             print(f'{device}:')
             run(desk, rs, tmp, device)
     finally:

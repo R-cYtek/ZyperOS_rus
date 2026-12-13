@@ -3,6 +3,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "card2_shelf.h"
 #include "ctl_channel.h"
 #include "platform.h"
 #include "fileio.h"
@@ -112,6 +113,19 @@ static bool desk_cable(void)
 	return e && *e == '1';
 }
 
+/* Desk mode as the Wi-Fi's joiner, for a check of the Join page and the
+ * code typed on its number pad (tools/link-code-check.py): with
+ * ZYPEROS_DESK_LINK_WIFI naming hosts ("Pixel 2 0C11,Brick B3E4") a scan
+ * finds their networks at once, and a join says in the log the network and
+ * the password it would join with, and waits, never joined. This
+ * computer's own Wi-Fi is never touched. */
+static const char *desk_wifi(void)
+{
+	const char *e = getenv("ZYPEROS_DESK_LINK_WIFI");
+
+	return e && *e ? e : NULL;
+}
+
 /* The host it meets: ZYPEROS_DESK_LINK_HOST (a stand-in, or one handheld
  * of two), or NULL for the other end of this computer's cable network */
 static const char *desk_cable_host(void)
@@ -195,6 +209,7 @@ static int desk_cable_addr(char *addr, unsigned n, char *host, unsigned hn)
 #define lop_udp_send linknet_send
 static bool lop_resident(const char *line) { return plat_resident_line("%s", line); }
 static bool desk_cable(void) { return false; }
+static const char *desk_wifi(void) { return NULL; }
 static int desk_cable_addr(char *addr, unsigned n, char *host, unsigned hn)
 {
 	(void)addr; (void)n; (void)host; (void)hn;
@@ -250,10 +265,11 @@ static link_medium medium_now(void)
 {
 	link_medium m = link_medium_now();
 
-	/* The cable only where two of this device can link on one
-	 * (plat_link_cable): a Brick's port is never read for it */
+	/* The cable only where this device can link on one (plat_link_cable):
+	 * the G350's port is never read for it */
 	return m != LINK_NONE ? m
-	     : link_medium_of(hotspot_available(), plat_link_cable() && cable_side() != LINK_SIDE_NONE);
+	     : link_medium_of(hotspot_available() || desk_wifi(),
+	                      plat_link_cable() && cable_side() != LINK_SIDE_NONE);
 }
 
 static void view_now(link_view *v, bool stopping)
@@ -619,7 +635,12 @@ link_page_end link_page(app *a, SDL_Texture *bg)
 
 		plat_input_poll(&a->in);
 		ui_sounds_follow();
-		if (menu_leaving(a)) done = true;
+		/* MENU closes every screen. B is this page's own (below): it
+		 * closes the tiles and a link that is up, and while the page hosts
+		 * or joins it stops that and the tiles come back. Left to
+		 * menu_leaving, B closed the page with the network still up, and
+		 * the game's end stopped it */
+		if (menu_leaving(a) && menu_closing()) done = true;
 		levels_keys(&a->in, BOOST_HIDE);
 		/* Power stops the game from here, as from the in-game menu's
 		 * other pages; the game's end stops the link */
@@ -701,9 +722,12 @@ link_page_end link_page(app *a, SDL_Texture *bg)
 
 					uisound_play(DS_SOUND_ACCEPT);
 					/* The code the host's page shows, typed here: the
-					 * network's password, new each time it hosts */
+					 * network's password, new each time it hosts. Four
+					 * digits and nothing else, so the number pad, its four
+					 * places shown (DESIGN.md 11.5, 11.72) */
 					snprintf(title, sizeof title, T(S_LINK_CODE_ASK), v.hosts[host_sel]);
-					if (keyboard_prompt(a, title, typed, (int)sizeof typed) == KB_ACCEPT && a->running &&
+					if (keyboard_prompt_digits(a, title, typed, (int)sizeof typed,
+					                           LINK_CODE_LEN) == KB_ACCEPT && a->running &&
 					    !link_join_pick(host_sel, typed))
 						uisound_play(DS_SOUND_DENY);
 					memset(typed, 0, sizeof typed);
@@ -722,12 +746,8 @@ link_page_end link_page(app *a, SDL_Texture *bg)
 			if (a->in.pressed[IN_BACK]) {
 				/* Linked, B closes the page and the link stays; otherwise it
 				 * stops what it started, back to the tiles */
-				if (st == LINK_LINKED) {
-					done = true;
-				} else {
-					uisound_play(DS_SOUND_BACK);
-					stop_shown(a, bg);
-				}
+				if (st == LINK_LINKED) done = true;
+				else stop_shown(a, bg);   /* heard as back by menu_leaving */
 			}
 		}
 		if (a->in.pressed[IN_ACCEPT] || a->in.pressed[IN_BACK]) {
@@ -980,7 +1000,8 @@ bool link_restart_on_core(app *a)
 	if (o < 0) return false;
 	s = &a->sys.systems[o];
 	if (!core_ready(s, LINK_CORE)) return false;
-	snprintf(rom, sizeof rom, "%s/%s/%s", P_ROMS, s->folder, sv->list.items[sv->cursor].file);
+	snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, &sv->list.items[sv->cursor]),
+	         game_folder(s, &sv->list.items[sv->cursor]), sv->list.items[sv->cursor].file);
 	/* This game's own core from now on (my pick, 2026-11-27): the
 	 * shelf and its other games stay as they are; the game's details page
 	 * steps it back (its Core row) */
@@ -1012,24 +1033,47 @@ static bool g_radio_known, g_radio_was_off;
 
 static bool lop_scan_start(void)
 {
+	if (desk_wifi()) return true;
 	if (!g_radio_known) {
 		g_radio_was_off = wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
 		g_radio_known = true;
 	}
 	return wifi_up() && wifi_scan_start();
 }
-static int  lop_scan_poll(void) { return wifi_scan_poll(); }
+static int  lop_scan_poll(void) { return desk_wifi() ? 1 : wifi_scan_poll(); }
 
 static int lop_scan_take(char ssids[][LINK_SSID_MAX], int max)
 {
 	wifi_net nets[WIFI_MAX_NETS];
-	int n = wifi_scan_take(nets, WIFI_MAX_NETS), i;
+	const char *p = desk_wifi();
+	int n, i;
 
+	/* Desk mode's hosts, each by its name's network */
+	if (p) {
+		for (i = 0; *p && i < max; i++) {
+			char name[LINK_NAME_MAX];
+			size_t len = strcspn(p, ",");
+
+			snprintf(name, sizeof name, "%.*s", (int)len, p);
+			link_ssid(name, ssids[i], LINK_SSID_MAX);
+			p += len;
+			if (*p == ',') p++;
+		}
+		return i;
+	}
+	n = wifi_scan_take(nets, WIFI_MAX_NETS);
 	for (i = 0; i < n && i < max; i++) snprintf(ssids[i], LINK_SSID_MAX, "%s", nets[i].ssid);
 	return i;
 }
 
-static bool lop_join_start(const char *ssid, const char *pass) { return wifi_join_temp(ssid, pass); }
+static bool lop_join_start(const char *ssid, const char *pass)
+{
+	if (desk_wifi()) {
+		fprintf(stderr, "link: desk mode joins %s with the password %s, and waits\n", ssid, pass);
+		return true;
+	}
+	return wifi_join_temp(ssid, pass);
+}
 
 /* The supplicant asked at most twice a second: each ask is a fork of
  * wpa_cli out of the launcher */
@@ -1038,6 +1082,7 @@ static int lop_join_poll(char *addr, unsigned n)
 	static unsigned at;
 	unsigned now = plat_now_ms();
 
+	if (desk_wifi()) return 0;
 	if (at && now - at < 500u) return 0;
 	at = now ? now : 1;
 	return wifi_join_temp_poll(addr, (int)n);
@@ -1045,7 +1090,7 @@ static int lop_join_poll(char *addr, unsigned n)
 
 static void lop_join_end(void)
 {
-	wifi_join_temp_end();
+	if (!desk_wifi()) wifi_join_temp_end();
 	if (g_radio_known && g_radio_was_off) wifi_down();
 	g_radio_known = g_radio_was_off = false;
 }

@@ -1,8 +1,8 @@
 # Device test: two system slots on the GKD Pixel 2
 
-The test for layer 2 of System Update (docs/updates.md) on real hardware. It
-needs me: it is a fresh install on his **32 GB test card**, which erases
-it. Never on the ROGUE card, and never on a card someone uses.
+How I test layer 2 of System Update (docs/updates.md) on real hardware. I run
+it myself, on my **32 GB test card**: it is a fresh install, which erases
+the card. Never on my everyday card, and never on a card someone uses.
 
 QEMU has run the same steps (the ZyperOS and plastron PRs say how they
 went). What only the device can show: the Pixel 2's own U-Boot running
@@ -12,7 +12,7 @@ partition after root B, and the real start times.
 
 ## Before
 
-1. Copy off anything wanted from the test card's games partition (saves in
+1. I copy off anything I want from the test card's games partition (saves in
    `Saves/`, states in `.userdata/`): the fresh install erases the card.
 2. A signing key the image trusts. There is no release key yet (I make
    it at the first release), so the test image carries a **throwaway** one:
@@ -30,10 +30,9 @@ partition after root B, and the real start times.
      same kernel and device tree, `--kind system`, version e.g. 0.1.1;
    - **bad**: a root that does not mount (a few MB of random bytes as
      `root.squashfs`), version 0.1.2.
-   Served over HTTPS from the Mac on the USB link with a throwaway CA, as in
+   Served over HTTPS from my Mac on the USB link with a throwaway CA, as in
    the layer 1 test (`.userdata/pixel2/update/source`: the URL, then
    `cacert <file>`).
-5. Take `/tmp/px2-lock` for each step on the device; the Pixel is shared.
 
 ## Steps
 
@@ -59,5 +58,5 @@ partition after root B, and the real start times.
 
 - Delete the throwaway key's public file from `res/update/keys`.
 - The card keeps the A/B layout: it is the layout new installs get.
-- Note the start times from step 4 and any step that differs from QEMU in
-  the PRs.
+- I note the start times from step 4, and any step that differs from QEMU,
+  in the PRs.

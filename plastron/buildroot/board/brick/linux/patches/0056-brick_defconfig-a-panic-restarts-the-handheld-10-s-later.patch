@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] brick_defconfig: a panic restarts the handheld 10 s later
+ (CONFIG_PANIC_TIMEOUT=10), as the Pixel 2's and the R36S's panic=10 do. With
+ the default, 0, a panic stopped the Brick for good: the screen kept its last
+ frame, POWER did nothing, and only the PMIC's power cut, POWER held, ended
+ it. The restart is the one the launcher's watchdog already uses (patch 0049,
+ SysRq's emergency restart), and plastron's crashlog reports it at the next
+ start as the chip's own reset.
+
+---
+diff --git a/arch/arm64/configs/brick_defconfig b/arch/arm64/configs/brick_defconfig
+index 7aad348..a3a6e0f 100644
+--- a/arch/arm64/configs/brick_defconfig
++++ b/arch/arm64/configs/brick_defconfig
+@@ -275,6 +275,7 @@ CONFIG_MESSAGE_LOGLEVEL_DEFAULT=7
+ CONFIG_DEBUG_INFO=y
+ CONFIG_DEBUG_FS=y
+ CONFIG_MAGIC_SYSRQ=y
++CONFIG_PANIC_TIMEOUT=10
+ # CONFIG_SCHED_DEBUG is not set
+ # CONFIG_DEBUG_PREEMPT is not set
+ CONFIG_STACKTRACE=y

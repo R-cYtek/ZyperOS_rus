@@ -225,11 +225,14 @@ bool diatom_port_shown(void *xrgb, int w, int h);
  * and opaque whatever its alpha: under the game and under every overlay,
  * which stay on top. 8-bit BGRA, `w * 4` bytes a row.
  *
- * COPIED, unlike the overlay: it stays for the whole game, and a port that
- * draws on the CPU keeps its own copy at the surface's size anyway. Uploaded
- * or painted once a call, so a picture held costs nothing a frame but its
- * pixels drawn where black was. Held until the next call; NULL clears it to
- * black, as before any. */
+ * COPIED, unlike the overlay: it stays for the whole game. The Blur calls
+ * this every sixth frame, so a call costs a copy and no more: a GPU uploads
+ * it at its next frame, and a port that paints its pages on the CPU makes
+ * its copy at the surface's size only when it paints them (the Brick's,
+ * port/cpuborder.h, which draws a frame with a Border around it on its GPU
+ * path). A picture held costs nothing a frame but its pixels drawn where
+ * black was. Held until the next call; NULL clears it to black, as before
+ * any. */
 void diatom_port_border(const uint8_t *bgra, int w, int h);
 
 /* Stop presenting, without tearing down. Returns when nothing is pending and
@@ -412,6 +415,18 @@ bool diatom_port_input_axes(int16_t axes[4]);
  * written, on a handheld with no left stick. */
 bool diatom_port_input_lstick(int16_t *x, int16_t *y);
 
+/* Whether a hand is on a stick: either of the handheld's two, either axis,
+ * off its dead middle, whatever the core or the d-pad does with it (the
+ * analog games read both sticks, the d-pad takes the left one, a core may
+ * read neither). The dead middle is the launcher's own for this handheld
+ * (its src/inengine.c, ie_sticks_pushed: its table's or the kernel's flat,
+ * whichever is wider, from the middle of the axis's range), so a stick at
+ * rest inside it is nobody; where the handheld's reader already took the
+ * middle out (the Smart Pro, the Brick Pro) any push the reader reports is
+ * one. For Auto Off, with the buttons (SETIDLE). Read at the last poll.
+ * False on a handheld with no sticks. */
+bool diatom_port_input_sticks_pushed(void);
+
 /* The buttons that went down during the last poll, whether they are held now
  * or were let go again before it ended: a tap that went down and up between
  * two polls is here and not in diatom_port_input_state. A slow game polls
@@ -422,6 +437,16 @@ bool diatom_port_input_lstick(int16_t *x, int16_t *y);
  * core reads the state only, as libretro polls it. Each poll starts it again
  * and diatom_port_input_reset clears it. */
 uint32_t diatom_port_input_pressed(void);
+
+/* Where the player's MENU Button is not the handheld's own MENU key
+ * (ZyperOS's src/menubutton.h): `also`, the buttons (DIATOM_BIT) that are
+ * MENU too (R3 or L3, 0 for none), said at each game's start; and `held`,
+ * MENU held by the host's own rule (SELECT alone held a second, chord.h),
+ * said at every turn. The port reads MENU for itself in one place only:
+ * whether a volume key that goes down is brightness (MENU+VOL, the Pixel
+ * 2's and the R36S's), which it decides under either as under MENU. It
+ * reports the buttons as they are; the host turns `also` into MENU. */
+void diatom_port_input_menu(uint32_t also, bool held);
 
 /* Called when a pause ends, before the next poll. While paused nothing polls,
  * and the launcher's menu was time somebody spent pressing buttons: a port
@@ -565,6 +590,14 @@ void diatom_port_hud_style(const diatom_hud_words *w);
  * these as no-ops and is correct. */
 void diatom_port_hud(bool on, double fps, double speed);
 
+/* The screen's colors file (PANELGAMMA_COLOR_FILE, Screen Colors and Night
+ * Mode as the launcher keeps them) changed while the game runs (SETSCREEN:
+ * the launcher's FN switch turned Night Mode): read it again and load the
+ * display's table at the next frame, as at the display's take. Any thread;
+ * the load is the presenting one's. A port with no table implements this as
+ * a no-op and is correct. */
+void diatom_port_screen_again(void);
+
 /* POWER held, with the launcher's Power Button on Hold (SETPOWERHOLD): the
  * level bar's power kind (osdbar.h, OSDBAR_POWER) over the game, its
  * segments filling on the port's own clock over `ms`, `at` of which have
@@ -573,6 +606,30 @@ void diatom_port_hud(bool on, double fps, double speed);
  * after a level step. A port with no screen of its own implements this as a
  * no-op and is correct. */
 void diatom_port_power_hold(bool on, unsigned ms, unsigned at, bool done);
+
+/* SELECT held as the launcher's MENU Button (RUN menu=select, chord.h): the
+ * level bar's MENU kind (osdbar.h, OSDBAR_MENU) over the game, its segments
+ * filling on the port's own clock over `ms`, `at` of which have gone
+ * already, and then full for as long as it stays on: SELECT is MENU then,
+ * and opens the menu as it is let go. `mark` is MENU's key as the launcher
+ * writes it (RUN menumark=): "" its three dots, else its word. on=false
+ * takes it off at once, as the bar goes after a level step: let go early, a
+ * chord, or the menu opening. A port with no screen of its own implements
+ * this as a no-op and is correct. */
+void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark);
+/* (Full, the port draws MENU's check coming in at the pill's right end on
+ * its own clock, in quick: osdbar_look's done.) */
+
+/* MENU and START held together, the way Home (ZyperOS's tools/zyhome.c,
+ * which ends the game, and draws nothing): the level bar's Home kind
+ * (osdbar.h, OSDBAR_HOME) over the game, its segments filling on the port's
+ * own clock over `ms` (src/homehold.h's HOME_HOLD_MS), `at` of which have
+ * gone already, the house's outline on its left; full, the house goes solid
+ * on the port's clock, in quick (osdbar_look's done), and the bar stays full
+ * for as long as it is on. on=false takes it off at once, as the bar goes
+ * after a level step: one of the two let go early. A port with no screen of
+ * its own implements this as a no-op and is correct. */
+void diatom_port_home_hold(bool on, unsigned ms, unsigned at);
 
 /* Hold the CPU at its top clock (`cpu`), and the GPU at its top with it
  * (`gpu`), or give each clock back to its governor. The host says true while

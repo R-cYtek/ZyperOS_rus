@@ -21,6 +21,7 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import urllib.parse
@@ -241,7 +242,7 @@ def build(card, cache=ART_CACHE, more=False):
         rs.stand_in_badge(badges / f'b{i + 1}.png', color)
     dbdir = card / 'shared/.zyperos'
     dbdir.mkdir(exist_ok=True)
-    with sqlite3.connect(dbdir / 'library.db') as db:
+    with closing(sqlite3.connect(dbdir / 'library.db')) as db, db:
         db.execute('CREATE TABLE games(folder TEXT NOT NULL,file TEXT NOT NULL,year TEXT,publisher TEXT,'
                    'developer TEXT,players TEXT,genres TEXT,esrb TEXT,note TEXT,synopsis TEXT,scraped INTEGER,'
                    'PRIMARY KEY(folder,file))')
@@ -362,7 +363,7 @@ def v110(card, cache=ART_CACHE):
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
     now = datetime.now(ZoneInfo(env_for(card)['TZ']))
-    with sqlite3.connect(card / 'shared/.zyperos/library.db') as db:
+    with closing(sqlite3.connect(card / 'shared/.zyperos/library.db')) as db, db:
         for n, (tag, folder, file, lr, days, hour, minute) in enumerate(RECENTS):
             day = now - timedelta(days=days)
             at = datetime(day.year, day.month, day.day, hour, minute, tzinfo=now.tzinfo).timestamp()
@@ -400,7 +401,7 @@ def device_settings(card, binary, **kv):
     """The device's settings (userdata/zyperos.db), after the launcher made it"""
     subprocess.run([str(binary), '--dump'], cwd=ROOT, env=env_for(card), check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    with sqlite3.connect(card / 'userdata/zyperos.db') as db:
+    with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
         for k, v in kv.items():
             db.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)', (k, str(v)))
 

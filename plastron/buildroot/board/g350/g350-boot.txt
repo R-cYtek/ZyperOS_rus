@@ -1,0 +1,27 @@
+# The BatleXP G350 card's boot settings, read by boot.scr before starting
+# Linux. Edit on any computer; a line starting with # is off.
+#
+# BLACK SCREEN? BatleXP G350 units ship with two panels in stock firmware:
+#   0 = ST7703  (stock rk3326-batlexp-linux.dtb, default)
+#   1 = NV3051D (stock rk3326-batlexp-linux1.dtb, rev 1)
+# With nothing set here the card drives panel 0. If the screen stays black,
+# remove the # from zy_panel=1 below, save, and restart the G350.
+#zy_panel=1
+#
+# For another panel, convert your stock DTB with plastron/scripts/r36s-panel.py
+# and copy it to overlays/mipi-panel.dtbo (used when zy_panel is unset), or:
+#zy_overlay=overlays/my-panel.dtbo
+#
+# Sound output override (normally jackswitch switches SPK <-> HP automatically
+# via the 3.5 mm jack switch on gpio2 PC6). Uncomment to force one output:
+#zy_audio=SPK
+#zy_audio=HP
+#
+# Device tree override:
+#zy_dtb=rk3326-batlexp-g350.dtb
+#
+# Kernel command line override (serial console is ttyS2 at 1500000):
+#zy_args=rootfstype=squashfs ro rootwait console=ttyS2,1500000 console=tty1 panic=0 loglevel=8 watchdog.open_timeout=60
+#
+# Disable PMIC reset arming on watchdog/thermal reset:
+#zy_pmicrst=0

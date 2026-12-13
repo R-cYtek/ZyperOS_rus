@@ -13,12 +13,13 @@
 # beside it as NAME-poster.jpg.
 #
 #   npx remotion render Release106 out/v106/zyperos-1.0.6-raw.mp4 --crf=6 --concurrency=4
-#   sh video/scripts/finish-106.sh [DIR]
-#   DIR defaults to ~/Documents/ZyperOS/video
+#   sh video/scripts/finish-106.sh DIR
+#   DIR is required: the first argument, or VIDEO_OUT in the environment
 set -eu
 VIDEO=$(cd "$(dirname "$0")/.." && pwd)
 RAW="$VIDEO/out/v106/zyperos-1.0.6-raw.mp4"
-DIR=${1:-$HOME/Documents/ZyperOS/video}
+DIR=${1:-${VIDEO_OUT:-}}
+[ -n "$DIR" ] || { echo "no output folder: give it as the first argument, or as VIDEO_OUT (a folder outside the repository)" >&2; exit 1; }
 MASTER="$DIR/zyperos-1.0.6-master.mp4"
 DISCORD="$DIR/zyperos-1.0.6-discord.mp4"
 # Bytes the Discord file may take: under 10 MB, with room for the container

@@ -4,8 +4,10 @@
  * tutorial's lessons and on the Controls tab (src/device/brick_model.c). */
 #include "profile.h"
 #include "brick_input.h"
+#include "brick_gpio.h"
 #include "brick_buttons.h"
 #include "../sidelights.h"   /* LIGHTS_ALL */
+#include "../fnswitch.h"    /* FNS_MUTE */
 
 /* Its core options (src/device/brick_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_brick[];
@@ -22,7 +24,7 @@ const device_profile device_profile_brick = {
 	.name = "TrimUI Brick",
 	.short_name = "Brick",
 	/* Allwinner's Linux 4.9 for the A133 (plastron/THIRD-PARTY.md) */
-	.kernel = { "Allwinner", "Brick" },
+	.kernel = "Allwinner",
 	.userdata = "brick",
 	.boot_label = "BRICKBOOT",
 	.screen = {
@@ -53,7 +55,10 @@ const device_profile device_profile_brick = {
 	 * (src/device/brick_coreopts.c) */
 	.coreopts = dev_coreopts_brick,
 	.speaker_mono = false,
-	.mute_switch = true,   /* the side switch, gpio243, 1 when down */
+	/* The side switch, gpio243, 1 when down: Mute, as it always was, until
+	 * MENU > System > FN Switch gives it another job */
+	.fn_switch = true,
+	.fn_switch_job = FNS_MUTE,
 	/* PH3 (GPIO 227) on BLDO3: two testers felt kit v1.0.7-kit.1's
 	 * Hardware Check buzz it (a white and a red Brick, 2026-11-20 and 21),
 	 * so games run it, as a duty cycle (diatom/port/brick_motor.h) */
@@ -64,20 +69,28 @@ const device_profile device_profile_brick = {
 	 * (1.1.1's test images). */
 	.player2 = true,
 	/* The Link Cable over its own Wi-Fi, with a Brick or a Pixel 2, the
-	 * same hotspot as Player 2's. Not on the USB cable: plastron's kernel
-	 * has no USB host (patch 0019 took TrimUI's out, the device tree has no
-	 * ehci0/ohci0, and its AXP2202 regulator driver has no drivevbus, the
-	 * boost that powers the port), though the board can be one: TrimUI's
-	 * own firmware powers USB-C sound dongles there (NextUI's issues 485,
-	 * 715, 865). Bringing it back needs a Brick to try it on */
+	 * same hotspot as Player 2's; and over one USB-C cable (link_cable).
+	 * plastron's kernel has its USB host back as TrimUI's firmware has it
+	 * (which powers USB-C sound dongles there: NextUI's issues 485, 715,
+	 * 865): ehci0 and ohci0, the AXP2202's drivevbus, Allwinner's USB
+	 * manager (kernel patches 0059 to 0061). The AXP2202's Type-C logic
+	 * takes one side at each plug: where it took the source (a sink on the
+	 * other end), usbrole lets the port be the host for that plug, so this
+	 * one gives the power and joins; where it took the sink, the port is
+	 * fed and this one hosts at its own cable address (link.h). Not tried
+	 * on a Brick yet */
 	.link_wifi = true,
-	.link_cable = false,
+	.link_cable = true,
 	.usb_shared_port = false,
+	.card_slots = 1,          /* one card slot */
 	/* The A133's TCON has a gamma table, set through /dev/disp
 	 * (src/panelgamma_sunxi.h), and its display engine a saturation */
 	.screen_colors = true,
 	/* Its LEDs as the Pixel 2's four lights show every part (DESIGN.md 11.27) */
 	.side_lights = LIGHTS_ALL,
+	/* RGB, with Color, Effect and Brightness at rest; no zones, since
+	 * which LED is where is not seen on a unit yet */
+	.rgb_lights = true,
 	.wifi = DEV_WIFI_BUILTIN,
 	.thermal_zones = brick_zones,
 	/* 3.40 V, a careful guess, nothing measured: no cutoff is set or named
@@ -85,4 +98,8 @@ const device_profile device_profile_brick = {
 	 * voltage and its device tree gives none; Allwinner's other AXP drivers
 	 * default to 3.3 V), a 4.2 V cell whose own gauge reads its level */
 	.batt_empty_mv = 3400,
+	.gpio = BRICK_GPIO,
+	.n_gpio = (int)(sizeof BRICK_GPIO / sizeof BRICK_GPIO[0]),
+	/* The port's 5 V: the AXP2202's DRIVEVBUS (sun50iw10p1-trimui-brick.dts) */
+	.usb_5v = "axp2202-drivevbus",
 };

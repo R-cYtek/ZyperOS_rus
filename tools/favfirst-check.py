@@ -19,6 +19,7 @@ shelf's own keys (--shelf-press, which logs the game each press lands on):
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 import subprocess
 import time
 from pathlib import Path
@@ -61,7 +62,7 @@ def fixture():
                         'ZYPEROS_USERDATA': str(OUT / 'userdata'), 'ZYPEROS_SHARED': str(OUT / 'shared'),
                         'ZYPEROS_WEB': str(OUT), 'ZYPEROS_FONT': str(ROOT / 'res/fonts/menu.ttf')}
     run(env, '--shot', str(OUT / 'first.png'), '--screen', 'systems')
-    with sqlite3.connect(OUT / 'shared/.zyperos/library.db') as lib:
+    with closing(sqlite3.connect(OUT / 'shared/.zyperos/library.db')) as lib, lib:
         for g in FAVS:
             lib.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', (f'fav.NES\t{g}', '1'))
     return env
@@ -74,7 +75,7 @@ def run(env, *args):
 
 
 def setting(key, value, db='userdata/zyperos.db'):
-    with sqlite3.connect(OUT / db) as dev:
+    with closing(sqlite3.connect(OUT / db)) as dev, dev:
         if value is None:
             dev.execute('DELETE FROM settings WHERE key = ?', (key,))
         else:

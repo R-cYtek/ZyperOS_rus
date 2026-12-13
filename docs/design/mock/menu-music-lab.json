@@ -1,5 +1,5 @@
 {
-  "about": "The menu music lab's candidates (docs/design/mock/menu-music-lab.html): free 8-bit tracks a GPL-3.0 project may ship on its card image and in its public repository. Each source is the exact file downloaded, by its SHA-256. tools/bgm-tracks.py lab makes the lab's audio from these; the picks go to res/bgm/tracks.json.",
+  "about": "The menu music lab's candidates (2026-11-06): free 8-bit tracks a GPL-3.0 project may ship on its card image and in its public repository. Each source is the exact file downloaded, by its SHA-256. tools/bgm-tracks.py lab makes the lab's audio from these; the picks go to res/bgm/tracks.json.",
   "tracks": [
     {
       "id": "napping-on-a-cloud",

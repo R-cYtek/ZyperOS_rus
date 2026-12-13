@@ -1,0 +1,29 @@
+config BR2_PACKAGE_LIBPULSE
+	bool "libpulse"
+	depends on BR2_USE_WCHAR
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_USE_MMU # fork()
+	# The same libraries, with the server: never both
+	depends on !BR2_PACKAGE_PULSEAUDIO
+	select BR2_PACKAGE_LIBSNDFILE
+	help
+	  PulseAudio's client libraries alone, libpulse.so.0 and
+	  libpulse-simple.so.0 (with libpulsecommon, which both load),
+	  for the programs that are linked against them and run where
+	  no sound server runs: the libraries PortMaster's ports carry
+	  from Debian and Ubuntu (FluidSynth, MikMod), which load them
+	  at their start and stop there without them.
+
+	  No server, no modules, no client programs: PulseAudio built
+	  with -Ddaemon=false. Only the libraries go into the image: no
+	  header, no pkg-config file, nothing in staging. So no package
+	  built here finds a libpulse and builds a PulseAudio output
+	  (FFmpeg, OpenAL and SDL2 keep ALSA), and with no pulseaudio
+	  program in the image nothing can start a server either.
+
+	  https://www.freedesktop.org/wiki/Software/PulseAudio/
+
+comment "libpulse needs a toolchain w/ wchar, threads, dynamic library"
+	depends on BR2_USE_MMU
+	depends on !BR2_USE_WCHAR || !BR2_TOOLCHAIN_HAS_THREADS || BR2_STATIC_LIBS

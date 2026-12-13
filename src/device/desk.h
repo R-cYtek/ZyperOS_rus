@@ -71,6 +71,27 @@ void desk_note_colors(const screen_colors *c, bool keep);
 void desk_note_backlight(bool on);
 void desk_note_dim(bool dim);
 
+/* The memory's clock as the launcher last asked for it (plat_ram_idle):
+ * slow, the screen still, or full, for `state`'s "ram_slow", and as it was
+ * when the socket's last press went down, "ram_slow_pressed": the host has
+ * no DDR to slow, so this is where a script sees which a screen runs at and
+ * which a press was read at (tools/playtime-frames-check.py) */
+void desk_note_ram(bool slow);
+
+/* Zyper's song pop-up up or not, as the shelf last drew it (song_popup_draw),
+ * for `state`'s "songpop": a script that compares two shots of the home
+ * waits for it to go (tools/lockground-check.py) */
+void desk_note_songpop(bool up);
+
+/* Zyper's library pop-up (src/libpop.h) as the shelf last drew it: up or
+ * not, how many ms into the start's read of the card that frame was, and
+ * its two lines, for `state`'s "libpop"; and the home's row making room
+ * for the systems that came (home_arrive): how many arrivals it has drawn
+ * and the systems that came in the last, for "arrivals" and "came"
+ * (tools/libpop-check.py) */
+void desk_note_libpop(bool up, unsigned ms, const char *head, const char *body);
+void desk_note_arrival(unsigned arrivals, const char *came);
+
 /* A game, from the launcher's device_display_release to its
  * device_display_take: Diatom's frames from the desk frame file
  * (ZYPEROS_DESK_FB, diatom/include/diatom_deskfb.h) in the window, the keys,
@@ -99,5 +120,12 @@ int desk_power_edge(void);
  * also says each cursor drawn since its last ask (`trail`), so a held key's
  * every step is read however late the ask comes. */
 void desk_note_focus(const char *screen, int cursor, const char *name);
+
+/* The eight stick gains last given to the host's stand-in stick reader
+ * (src/device/brick.c's plat_stick_gains: the host has no driver to hold
+ * them), for `state`'s "stick_gains" (null until the launcher gives any):
+ * a walk reads what a calibration gave, as a handheld's driver would hold
+ * it (tools/stickcal-try-check.py) */
+void desk_note_stick_gains(const int g[8]);
 
 #endif

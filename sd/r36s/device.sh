@@ -95,7 +95,6 @@ device_log() {
 		dmesg 2> /dev/null | grep -iE 'jackswitch' | sed 's/^/kernel: /'
 		device_bootstage
 	} >> "$LOG" 2>&1 &
-	device_usb_follow >> "$LOG" 2>&1 &
 	device_jack_follow >> "$LOG" 2>&1 &
 }
 
@@ -105,9 +104,9 @@ device_log() {
 # each mark in microseconds on the chip's timer, which already counts when
 # U-Boot starts (its board_init_f came at 672 ms on a Pixel 2, 2026-10-01:
 # the boot ROM's and Rockchip's loaders' time), start_kernel the last. With
-# the kernel's own times (from 0 at start_kernel) and the start's lines
-# device_usb_follow keeps, the log has a start from the chip's reset to the
-# home. The R36S has no serial console to say it.
+# the kernel's own times (from 0 at start_kernel) and the kernel's lines that
+# launch.sh's follow keeps (src/kfollow.h), the log has a start from the
+# chip's reset to the home. The R36S has no serial console to say it.
 device_bootstage() {
 	for kind in mark accum; do
 		for d in /proc/device-tree/bootstage/*; do
@@ -145,38 +144,5 @@ device_jack_follow() {
 		fi
 		n=$((n + 1))
 		sleep 1
-	done
-}
-
-# The kernel's lines about the USB port, from the start and as they come, for
-# the whole session: usbrole's facts at each change (the role, every power
-# supply, the extcon, the gadget controller's state, the DWC2's registers,
-# the line probe), the gadget's binding and the controller's own lines, each
-# with the kernel's time in seconds. device_log's one look at the kernel's
-# log came a second into the start, before S40usbgadget and usbrole had
-# said anything, so test.3's log of the session the cable went in had none
-# of it. /dev/kmsg gives one record a read, so cat, never the shell's read;
-# the shutdown's kill ends it before the card is unmounted.
-# And the start's own times, which come after that look too: the root's
-# mount, the splash's start and its "panel lit" (the first picture, and how
-# long its mode-set took), the launcher's first frame (the home), and the
-# start's steps (zyboot:), every start, not only a first one's setup log.
-device_usb_follow() {
-	cat /dev/kmsg 2> /dev/null | while IFS= read -r rec; do
-		case "$rec" in
-		" "*) continue ;;                  # a record's key=value lines
-		esac
-		msg=${rec#*;}
-		case "$msg" in
-		*"Mode Mismatch"*) continue ;;      # a register read in the other mode
-		*usbrole*|*dwc2*|*"usb "[0-9]*|*usb[0-9]*|*gadget*|*udc*|*UDC*|*ncm*|*extcon*) ;;
-		"VFS: Mounted root"*|"splash: "*|"zyperos: first frame at "*|"zyboot: "*) ;;
-		*) continue ;;
-		esac
-		us=$(echo "${rec%%;*}" | cut -d, -f3)
-		case "$us" in
-		''|*[!0-9]*) echo "kernel: $msg" ;;
-		*) printf 'kernel: [%5d.%06d] %s\n' $((us / 1000000)) $((us % 1000000)) "$msg" ;;
-		esac
 	done
 }

@@ -1,5 +1,5 @@
 /* What MENU > System Update says in each state (src/sysupdate.c), against
- * the update lab's screens (docs/design/mock/update-lab.html). No SDL, no
+ * the update lab's screens (2026-11-05). No SDL, no
  * device: the rows are a function of the status and what the device knows.
  *
  *     make check-sysupdate */
@@ -103,7 +103,8 @@ int main(void)
 	su_page_build(&v, &pg);
 	CHECK(pg.bar && !strcmp(pg.bar_left, "Downloading") && !strcmp(pg.bar_right, "6.1 of 14 MB"), "Downloading 6.1 of 14 MB");
 	CHECK(pg.frac > 0.42f && pg.frac < 0.44f, "the bar is 43% full");
-	CHECK(pg.nkeys == 1 && is(&pg, "B", "Continue in background", SUA_BACK), "only B, and it goes on");
+	CHECK(pg.nkeys == 2 && is(&pg, "B", "Continue in background", SUA_BACK) &&
+	      is(&pg, "Y", "Cancel", SUA_CANCEL), "B goes on, Y Cancel");
 	CHECK(!strcmp(su_menu_value(&v, buf, sizeof buf), "Downloading"), "MENU's row: downloading");
 
 	/* The same status with nothing running: it was cut short */
@@ -120,6 +121,22 @@ int main(void)
 	v.running = true;
 	su_page_build(&v, &pg);
 	CHECK(!strcmp(pg.bar_left, "Checking files") && !strcmp(pg.bar_right, "214 of 301"), "Checking files 214 of 301");
+	CHECK(is(&pg, "Y", "Cancel", SUA_CANCEL), "checking the files: Y Cancel");
+	v = base("state copying\nversion 0.2.0\nfiles 120 301\n");
+	v.running = true;
+	su_page_build(&v, &pg);
+	CHECK(is(&pg, "Y", "Cancel", SUA_CANCEL), "preparing: Y Cancel");
+
+	/* Being written into its slot (a system update): it goes on to the end */
+	v = base("state installing\nversion 0.2.0\nkind system\ndone 1\ntotal 4\n");
+	v.running = true;
+	su_page_build(&v, &pg);
+	CHECK(pg.nkeys == 1 && is(&pg, "B", "Continue in background", SUA_BACK) && !btn(&pg, "Y"),
+	      "installing: no Cancel");
+
+	/* The status names the program, for Cancel */
+	su_status_parse("state downloading\npid 4242\ntime 1\n", &v.st);
+	CHECK(v.st.pid == 4242, "the status's pid is read");
 
 	/* Ready */
 	v = base("state ready\nversion 0.2.0\n");
@@ -254,6 +271,57 @@ int main(void)
 	su_page_build(&v, &pg);
 	CHECK(!pg.to[0] && is(&pg, "A", "Look Again", SUA_CHECK), "the system switched to it: up to date");
 
+	/* Roll Back to the other slot's system, and the folder's part as the
+	 * update program says it (rollback-folder): slot b runs 0.2.0 and its
+	 * folder, slot a holds 0.1.0. main.c gives the other slot's version as
+	 * the one Roll Back goes to. */
+	v = base("state uptodate\nkind system\nother 0.1.0\nrollback-folder back\n");
+	snprintf(v.installed, sizeof v.installed, "0.2.0");
+	snprintf(v.system, sizeof v.system, "0.2.0");
+	snprintf(v.prev, sizeof v.prev, "0.1.0");
+	CHECK(v.st.rb_folder == SU_RB_BACK, "the folder's part of a Roll Back reads back");
+	su_page_build(&v, &pg);
+	CHECK(is(&pg, "Y", "Roll Back to 0.1.0", SUA_ROLLBACK), "slot a's folder goes back with it: Y Roll Back to 0.1.0");
+	v.st.rb_folder = SU_RB_STAYS;
+	su_page_build(&v, &pg);
+	CHECK(is(&pg, "Y", "Roll Back to 0.1.0", SUA_ROLLBACK), "this folder runs on slot a's system: Y Roll Back to 0.1.0");
+	v.st.rb_folder = SU_RB_REFUSED;
+	su_page_build(&v, &pg);
+	CHECK(!btn(&pg, "Y"), "this folder does not run on slot a's system: no Roll Back");
+
+	/* Asked for: the system goes back, and the folder with it or not */
+	v = base("state rollback\nversion 0.1.0\nkind system\nother 0.1.0\nrollback-folder back\n");
+	snprintf(v.installed, sizeof v.installed, "0.2.0");
+	snprintf(v.system, sizeof v.system, "0.2.0");
+	su_page_build(&v, &pg);
+	CHECK(!strcmp(pg.from, "0.2.0") && !strcmp(pg.to, "0.1.0") && !strcmp(pg.sub, "Going back to 0.1.0") &&
+	      !pg.warn[0] && is(&pg, "A", "Restart Now", SUA_RESTART), "system rollback, its folder too: 0.2.0 to 0.1.0, A Restart Now");
+	v.st.rb_folder = SU_RB_STAYS;
+	su_page_build(&v, &pg);
+	CHECK(!strcmp(pg.sub, "Going back to 0.1.0") && !strcmp(pg.warn, "ZyperOS 0.2.0 stays: it runs on that system too.") &&
+	      is(&pg, "A", "Restart Now", SUA_RESTART), "system rollback, the folder stays: said in full");
+	CHECK(!strcmp(su_menu_value(&v, buf, sizeof buf), "Restart to go back"), "system rollback: MENU's row, Restart to go back");
+	/* Slot a's system runs, the folder still 0.2.0: the step is done */
+	snprintf(v.system, sizeof v.system, "0.1.0");
+	su_page_build(&v, &pg);
+	CHECK(!pg.to[0] && !pg.warn[0] && is(&pg, "A", "Look Again", SUA_CHECK), "the system it went back to runs: up to date");
+	CHECK(!strcmp(su_menu_value(&v, buf, sizeof buf), "0.2.0"), "the system it went back to runs: MENU's row is the version");
+
+	/* Asked for anyway, from a page with no word on the other slot yet:
+	 * refused, and why */
+	v = base("state no-rollback\nother 0.1.0\nrollback-folder refused\nmessage ZyperOS 0.2.0 needs system 0.2.0 or newer, and slot a holds 0.1.0\n");
+	snprintf(v.installed, sizeof v.installed, "0.2.0");
+	snprintf(v.system, sizeof v.system, "0.2.0");
+	snprintf(v.prev, sizeof v.prev, "0.1.0");
+	CHECK(v.st.state == SU_NO_ROLLBACK, "a refused Roll Back reads back");
+	su_page_build(&v, &pg);
+	CHECK(!pg.to[0] && !strcmp(pg.warn, "ZyperOS 0.2.0 does not run on system 0.1.0, so there is no Roll Back to it.") &&
+	      is(&pg, "A", "Look Again", SUA_CHECK) && is(&pg, "B", "Back", SUA_BACK) && !btn(&pg, "Y"),
+	      "Roll Back refused: why in full, A Look Again, no Roll Back");
+	v.wifi = false;
+	su_page_build(&v, &pg);
+	CHECK(pg.warn[0] && !btn(&pg, "A"), "Roll Back refused, no network: no Look Again");
+
 	/* A cut download, with no network: it says it goes on by itself */
 	v = base("state stopped\nversion 0.3.0\nkind system\ndone 50\ntotal 200\n");
 	v.wifi = false;
@@ -353,6 +421,74 @@ int main(void)
 	v = base("state uptodate\nversion 0.1.0\ntime 1793900000\n");
 	su_page_build(&v, &pg);
 	CHECK(!pg.line[0], "Stable on a release: nothing more said, as before");
+
+	/* Over Flash Drive (docs/updates.md, "Over Flash Drive"): the folder
+	 * ZyperOS Installer put on the card is somewhere to install from with
+	 * no network. A installs it, nothing says to download or to join
+	 * Wi-Fi, and the bar says Installing as it reads the card */
+	v = base("state available\nversion 0.2.0\ndownload 291000000\nsize 300000000\nsource drive\n");
+	CHECK(v.st.drive, "the status's source drive reads back");
+	v.wifi = false;
+	v.drive = true;
+	su_page_build(&v, &pg);
+	CHECK(!strcmp(pg.to, "0.2.0") && is(&pg, "A", "Install", SUA_DOWNLOAD) && !pg.line[0],
+	      "from the computer, no Wi-Fi: A installs, nothing says Wi-Fi");
+	CHECK(!strcmp(pg.sub, "From the computer · 300 MB"), "  ...and the line says it came from the computer");
+	v.battery = 10;
+	su_page_build(&v, &pg);
+	CHECK(!btn(&pg, "A") && strstr(pg.warn, "10%"), "  ...the battery rule as over Wi-Fi");
+	v = base("state downloading\nversion 0.2.0\ndone 1000\ntotal 291000000\nsource drive\n");
+	v.wifi = false;
+	v.drive = true;
+	v.running = true;
+	su_page_build(&v, &pg);
+	CHECK(pg.bar && !strcmp(pg.bar_left, "Installing"), "  ...the bar says Installing, not Downloading");
+	CHECK(!strcmp(su_menu_value(&v, buf, sizeof buf), "Installing"), "  ...and so does MENU's row");
+	v = base("state stopped\nversion 0.2.0\ndone 1000\ntotal 291000000\nsource drive\n");
+	v.wifi = false;
+	v.drive = true;
+	su_page_build(&v, &pg);
+	CHECK(is(&pg, "A", "Continue", SUA_DOWNLOAD) && !strstr(pg.sub, "Wi-Fi"),
+	      "  ...cut short: A goes on from the card, nothing waits for Wi-Fi");
+	v = base("state idle\n");
+	v.wifi = false;
+	v.drive = true;
+	su_page_build(&v, &pg);
+	CHECK(is(&pg, "A", "Look for Updates", SUA_CHECK), "  ...not looked at yet: A looks, with no Wi-Fi");
+	/* Refused and removed by the update program (update/drive-refused):
+	 * said once where a problem goes, and the page knows it said it */
+	v = base("state idle\n");
+	v.wifi = false;
+	v.drive_refused = true;
+	su_page_build(&v, &pg);
+	CHECK(!strcmp(pg.sub, "The update from the computer was not installed") &&
+	      strstr(pg.warn, "did not pass the checks") && pg.refused_said && !btn(&pg, "A"),
+	      "a folder from the computer refused: the page says why");
+	v.drive_refused = false;
+	su_page_build(&v, &pg);
+	CHECK(!pg.warn[0] && !pg.refused_said, "  ...and only while it is there to say");
+	{
+		su_auto au;
+		const long long T0 = 1793900000;
+
+		/* Looked at once as it comes, with no network; never installed by
+		 * itself; a cut install goes on as over Wi-Fi */
+		memset(&au, 0, sizeof au);
+		v = base("state available\nversion 0.2.0\n");
+		v.st.time = T0;
+		v.wifi = false;
+		v.drive = true;
+		CHECK(su_auto_step(&au, &v, 1000, T0 + 1) == SU_AUTO_CHECK, "auto: a folder from the computer, a look at once");
+		v.drive_looked = true;
+		CHECK(su_auto_step(&au, &v, 3000, T0 + 2) == SU_AUTO_NONE, "auto: looked at, it waits for A");
+		memset(&au, 0, sizeof au);
+		v = base("state stopped\nversion 0.2.0\nsource drive\n");
+		v.wifi = true;
+		v.metered = true;
+		v.drive = v.drive_looked = true;
+		CHECK(su_auto_step(&au, &v, 1000, T0) == SU_AUTO_RESUME,
+		      "auto: cut, from the card over a phone's link: goes on, nothing comes over it");
+	}
 
 	if (fails) { printf("check-sysupdate: %d failed\n", fails); return 1; }
 	printf("check-sysupdate: all passed\n");

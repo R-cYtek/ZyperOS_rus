@@ -3,7 +3,6 @@
   "id": "console-cartridges",
   "created": "2026-11-12",
   "generator": "built-in image_gen",
-  "contract": "OVERRIDES.md",
   "sourcePolicy": "All selected source PNGs are unchanged generated outputs. The renderer crops and transforms layers without rewriting them. Original console sources and modules stay unchanged.",
   "motionPolicy": "Cubic smoothstep with insertion, seated hold, withdrawal and hold. Width and height remain fixed during each motion. Slot lips occlude cartridges.",
   "validation": {
@@ -33,7 +32,6 @@
       "sha256": "026839d6b7cb7919324d7cf2395ab775fb432a487eaef5d5433f50fd85589cc7",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-031674d4-83bd-456d-9562-d03e3060202b.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated Sega 32X cartridge animation layer. Image 1 is the approved console: exact camera, colors, light and chunky pixel style. Image 2 is a real 32X game cartridge: use ONLY its physical shell shape, never its pixels or game label art. Create one original pixel-art cartridge. Match the real shell: black wide rectangular case about 1.55 times wider than tall, gently rounded top corners, broad recessed rectangular label with rounded lower corners, smooth vertical grip panels at both sides, a subtly curved horizontal molded line under the label, and six short vertical indentations along the lower face. There are NO horizontal fins across the top, and NO 32X adaptor oval badge. The front label is an original simple orange field with a narrow gold stripe at its left reading 32X in black. No Doom artwork or game title. Connector edge points downward. Face the cartridge almost straight toward camera, with horizontal across edges, a narrow top edge visible and a thin right face, aligned with image 1's top slot. Draw ONLY the complete cartridge centered on a truly transparent square canvas, filling 70 percent of width. Crisp square pixel clusters, dark blue-grey outlines, lavender-grey shadows, cream upper-left edges. No console, cables, controller, hands, external shadows, floor or decoration. Redraw from scratch; do not reduce or pixelate the photo.",
       "styleReference": {
         "file": "source/32X.png",
@@ -145,7 +143,6 @@
       "sha256": "ee583f605ea139d888cecd4018531d8e2e950ee68e68b8a7f784f9771628cd12",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-6c440b8d-ddda-4b9e-9460-6aefc0f46962.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console, provided ONLY as the exact pixel style, lighting and camera reference. Create ONLY ONE Atari 2600 original black game cartridge. Compact tall rectangular shell with a softly rounded top, short grooved side grips, broad plain black front face and a small end label wrapping over the TOP edge reading ATARI. Its large picture label is on the far side and cannot be visible. Bottom connector edge downward. Front view from slightly above, no horizontal tilt, across axis horizontal parallel to the reference central slot. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights, matching the console. Draw the complete cartridge alone, floating centered on a truly transparent square canvas. It fills about 70 percent of image width with generous transparent margins. No console, controller, cable, hand, ground, shadow outside the cartridge, scene, arrow, stand or duplicate. Hardware must use the real cartridge shape. This is original generated pixel art; do not reduce a photograph or copy icon-pack pixels. Keep the front face upright for rigid vertical insertion. No fake perspective vanishing point or decorative glow.",
       "styleReference": {
         "file": "source/A2600.png",
@@ -249,7 +246,6 @@
       "sha256": "73358c522814d74da6ea41e6c33793fbe64a6ec5cfb7ef40bd652c9fab5f9f08",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-f977f716-4ccc-4389-ae24-2ec31a470f40.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console, provided ONLY as the exact pixel style, lighting and camera reference. Create ONLY ONE Atari 5200 original black game cartridge. Distinctive broad rectangular cartridge with stepped shoulders and diagonal bevels at the upper corners. Flat black front face, restrained silver label strip at its upper edge, no game scene. Connector edge downward. Match reference camera: across edges slope down-right about 5 degrees, right side visible, top face recedes up-right. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights, matching the console. Draw the complete cartridge alone, floating centered on a truly transparent square canvas. It fills about 70 percent of image width with generous transparent margins. No console, controller, cable, hand, ground, shadow outside the cartridge, scene, arrow, stand or duplicate. Hardware must use the real cartridge shape. This is original generated pixel art; do not reduce a photograph or copy icon-pack pixels. Keep the front face upright for rigid vertical insertion. No fake perspective vanishing point or decorative glow.",
       "styleReference": {
         "file": "source/A5200.png",
@@ -351,7 +347,6 @@
       "sha256": "536203323500f6056e67657bc70a56197b6fe2b9c3095b4ae7439443a1f1e278",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-5db74b99-44af-4cf9-a189-2f8945757a3f.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console, provided ONLY as the exact pixel style, lighting and camera reference. Create ONLY ONE Atari 7800 original black game cartridge. Tall compact black rectangular shell with rounded upper corners and fine vertical ribbing on its sides. Show the plain reverse face with one small recessed screw and small molded ATARI text; the large game label faces the rear of the console and must NOT face this camera. Connector edge downward. Match reference camera: across edges almost horizontal with only 1 degree downward-right tilt, small right side visible, top depth recedes up-right. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights, matching the console. Draw the complete cartridge alone, floating centered on a truly transparent square canvas. It fills about 70 percent of image width with generous transparent margins. No console, controller, cable, hand, ground, shadow outside the cartridge, scene, arrow, stand or duplicate. Hardware must use the real cartridge shape. This is original generated pixel art; do not reduce a photograph or copy icon-pack pixels. Keep the front face upright for rigid vertical insertion. No fake perspective vanishing point or decorative glow.",
       "styleReference": {
         "file": "source/A7800.png",
@@ -453,7 +448,6 @@
       "sha256": "396f65dcf37b94e99c45feeca12b99bfb14be6e48de7d1f1a1c9627bbc9c6d8b",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-885ffe6b-0522-4b3c-838b-6fca23896a4a.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console and serves ONLY as the exact camera, lighting and pixel style reference. Draw ONLY a real original Sega Genesis cartridge, black rounded-shoulder rectangular shell, wider than tall, ribbed grip area at both sides, large inset FRONT label panel with a simple blue abstract design and small SEGA text, no game scene, connector edge downward. Its front face is almost directly front-facing, viewed slightly from above, across edges horizontal and a small right side visible, exactly matching the slot on image 1. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights to match the approved console. One complete cartridge alone centered with transparent margins on a truly transparent square canvas. Fill about 70 percent of width. No console, controller, cable, hand, floor, external shadow, scene, arrow, stand or second cartridge. Original pixel art only; no photo reduction or copied icon pixels. Correct real hardware proportions. No glow.",
       "styleReference": {
         "file": "source/GENESIS.png",
@@ -554,7 +548,6 @@
       "sha256": "015f9fd24ecc0060373e9aad49c561b7258411d959052a958c53f3c2122654e7",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-d5ad2013-9b27-48b0-8e7c-a8a044874bc3.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console and serves ONLY as the exact camera, lighting and pixel style reference. Draw ONLY a real Nintendo 64 Game Pak, medium grey broad rectangular shell with the characteristic raised rounded arch across the top center, stepped curved shoulders, indented upper side grip lines, small rectangular front label with a simple red abstract field and small NINTENDO 64 text, connector edge downward. Front-facing camera slightly above, across edges horizontal, shallow top visible, matching image 1. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights to match the approved console. One complete cartridge alone centered with transparent margins on a truly transparent square canvas. Fill about 70 percent of width. No console, controller, cable, hand, floor, external shadow, scene, arrow, stand or second cartridge. Original pixel art only; no photo reduction or copied icon pixels. Correct real hardware proportions. No glow.",
       "styleReference": {
         "file": "source/N64.png",
@@ -655,7 +648,6 @@
       "sha256": "05b029fdeca0b9734becf4510e0bcca1536cc99e3f3179130a1a3622e69ee22b",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-26960316-71e1-46d2-b183-2424ba54e1ee.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console and serves ONLY as the exact camera, lighting and pixel style reference. Draw ONLY a real Neo Geo AES home cartridge, a very large thick black upright rectangular shell with broadly rounded upper corners and horizontal grip ribs near the top and sides. Wide nearly square broad face, a narrow white label wrapped across the top edge with small NEO GEO text, a plain front face with fine molded lines. Do not use the MVS arcade cartridge. Connector edge downward. Almost straight front view slightly above, horizontal across edges, thin right side visible, exactly matching image 1. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights to match the approved console. One complete cartridge alone centered with transparent margins on a truly transparent square canvas. Fill about 70 percent of width. No console, controller, cable, hand, floor, external shadow, scene, arrow, stand or second cartridge. Original pixel art only; no photo reduction or copied icon pixels. Correct real hardware proportions. No glow.",
       "styleReference": {
         "file": "source/NEOGEO.png",
@@ -789,7 +781,6 @@
       "sha256": "43c6a972fed4cdb7c973042dc10f3890b7a571380cfee8ec918b5d43d1814758",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-e0d0e79b-6833-487e-b21e-ce613765e8ef.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console and serves ONLY as the exact camera, lighting and pixel style reference. Draw ONLY a real US TurboGrafx-16 TurboChip / HuCard, an extremely THIN flat white credit-card-shaped game card with rounded corners, black connector/contact region across the far short edge, a simple small orange TURBOCHIP label. It lies FLAT horizontally on the same plane as the recessed card channel on image 1. This is NOT an upright thick cartridge. Across/width edges slope slightly down-right about 4 degrees. Length/depth edges recede steeply up-right; projected depth direction is vector (80,-190) for a width vector (200,12). Show its TOP surface with foreshortening. The far upper connector edge points toward the back upper-right, ready to slide rearward along the channel. Do not add a console.. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights to match the approved console. One complete cartridge alone centered with transparent margins on a truly transparent square canvas. Fill about 70 percent of width. No console, controller, cable, hand, floor, external shadow, scene, arrow, stand or second cartridge. Original pixel art only; no photo reduction or copied icon pixels. Correct real hardware proportions. No glow.",
       "styleReference": {
         "file": "source/PCE.png",
@@ -901,7 +892,6 @@
       "sha256": "63f0c2de91c37a4c2c87cdbf79a62a151ce58181dbef23ee1884169f12a65c2d",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-249af3ad-225a-46a3-a548-b447e3fa746b.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console and serves ONLY as the exact camera, lighting and pixel style reference. Draw ONLY a real Sega Master System game cartridge. Black upright rectangular shell, shallow chamfered top corners, horizontal textured grip bands around the top and sides. Large front label is white with a simple fine grey grid and small red SEGA text, no game scene. Connector edge downward. Camera matches the console: almost straight front with level across edges, top face visible and a slim right side visible. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights to match the console. One complete cartridge alone centered with transparent margins on a truly transparent square canvas. Fill about 70 percent of width. No console, controller, cable, hand, floor, external shadow, scene, arrow, stand or second cartridge. Original pixel art only; no photo reduction or copied icon pixels. Correct real hardware proportions. No glow.",
       "styleReference": {
         "file": "source/SMS.png",
@@ -1002,7 +992,6 @@
       "sha256": "eef72ac9b6797bf8e49b326c1176b34f5cc4e0bce1e2a29935d0b0c0eaed0fe5",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-0e7b032c-a19e-4ea0-8cc1-84745b253508.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console and serves ONLY as the exact camera, lighting and pixel style reference. Draw ONLY a real Nintendo Virtual Boy Game Pak. Black compact thin flat rectangular card with rounded corners, a recessed red label panel on the TOP with tiny white VIRTUAL BOY text, no game scene. Its connector is on the far upper edge, no dust cover. The card lies FLAT, label facing UP. This console loads the cartridge horizontally into its underside below the broad red front shell, not vertically into its top. Show the card alone at that exact horizontal plane: width edges horizontal; depth edges recede up-right, projected across direction (270,0) and depth direction (60,-110). View from above. Make one thin black card, not an upright cartridge and not a handheld. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights to match the console. One complete cartridge alone centered with transparent margins on a truly transparent square canvas. Fill about 70 percent of width. No console, controller, cable, hand, floor, external shadow, scene, arrow, stand or second cartridge. Original pixel art only; no photo reduction or copied icon pixels. Correct real hardware proportions. No glow.",
       "styleReference": {
         "file": "source/VB.png",
@@ -1106,7 +1095,6 @@
       "sha256": "b2531b7565029682ceeafc974b53aa8aa3dd0d37d8a1c8f858fde8007833963f",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-37edcbbb-1590-4252-b373-d84f96e547ac.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console and serves ONLY as the exact camera, lighting and pixel style reference. Draw ONLY a real original ColecoVision cartridge. Black upright compact rectangular shell with rounded top corners and raised horizontal grip ribs on its back edges. A simple cream front label panel bears small COLECO text and a narrow rainbow stripe, no game scene. Connector edge downward. Front view slightly above, level across edges, top and narrow right side visible, exactly parallel to the reference console's small top-right cartridge slot. Do not confuse the cartridge slot with the large controller storage bays. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights to match the console. One complete cartridge alone centered with transparent margins on a truly transparent square canvas. Fill about 70 percent of width. No console, controller, cable, hand, floor, external shadow, scene, arrow, stand or second cartridge. Original pixel art only; no photo reduction or copied icon pixels. Correct real hardware proportions. No glow.",
       "styleReference": {
         "file": "source/COLECO.png",
@@ -1234,7 +1222,6 @@
       "sha256": "21a03826de9347f1e2c9401dcb1f63662c3257355d72304abc08e1e5869d39cb",
       "sourceImmutable": true,
       "generator": "built-in image_gen",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-3324-76e0-824d-2c0f11f214a5/exec-06acefb5-4e3d-40e9-97bb-96155524f83a.png",
       "prompt": "Use case: stylized-concept. Asset type: isolated cartridge animation layer for ZyperOS. Image 1 is the approved console and serves ONLY as the exact camera, lighting and pixel style reference. Draw ONLY a real standard MSX game cartridge, Konami-style black plastic shell, upright compact rectangle with gently rounded top corners, small ribbed side grip bands, broad simple cream front label bearing small MSX text and an orange stripe, no game scene. Connector edge downward. Almost front view, across edges level, narrow top and right faces visible. Match the approved Panasonic FS-A1 keyboard's camera, ready for its real top-right cartridge slot under the rectangular flap. Use crisp chunky square pixel clusters, near-black outlines, lavender-grey plastic shading and warm cream upper-left highlights to match the console. One complete cartridge alone centered with transparent margins on a truly transparent square canvas. Fill about 70 percent of width. No console, controller, cable, hand, floor, external shadow, scene, arrow, stand or second cartridge. Original pixel art only; no photo reduction or copied icon pixels. Correct real hardware proportions. No glow.",
       "styleReference": {
         "file": "source/MSX2.png",

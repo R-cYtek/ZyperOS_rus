@@ -40,7 +40,8 @@ night_cfg night_load(void);
 void night_theme_hours(const night_cfg *n);
 
 /* n put right and kept, and on the display at once: the table now and the
- * file Diatom and portkeys read (plat_night); and its hours Auto's
+ * file Diatom and portkeys read (plat_night), Night Mode On there while the
+ * FN switch holds it (fns_night_held); and its hours Auto's
  * (night_theme_hours) */
 void night_keep(const night_cfg *n);
 

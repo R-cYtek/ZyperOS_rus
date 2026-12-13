@@ -28,8 +28,7 @@
     {
       "key": "AW_CARTRIDGE",
       "reason": "The first generated cartridge had a false gold JAMMA edge connector at the front. A built-in image edit removed it.",
-      "prompt": "Use case: precise-object-edit. Asset type: transparent animation overlay for ZyperOS Atomiswave icon. Image 1 is the approved empty red Atomiswave motherboard illustration. Image 2 is Sammy's cartridge installation drawing for hardware geometry. Create ONLY the removable red-orange ROM game cartridge that fits the empty central bay in image 1. Remove the whole motherboard, ports, badge, and case from the output, leaving a separate cartridge on a transparent canvas. Keep the exact same viewing angle and chunky pixel style as image 1. The cartridge is a low flat rectangular red-orange plastic cassette, with two small side hook tabs, a plain small cream top label and a downward connector. It is NOT a tall upright game cartridge. Its top is a parallelogram: rear-left (490,350), rear-right (790,430), front-right (580,665), front-left (310,550) on a 1254-square reference canvas. Cartridge side thickness is about 45 reference pixels vertically. Preserve these projected edge directions. Center the isolated cartridge on a square transparent canvas with generous margins. Use dark outlines, red-orange plastic, dark red side shadows and cream highlight pixels. No motherboard, no second cartridge, no hands, no arrows, no text, no scenery, no outside shadow. Draw original pixels; do not copy the manual image.",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-64cd-7261-ae8a-43cfc8490e04/exec-36704227-c5fb-43f8-bb20-969af28aee8a.png"
+      "prompt": "Use case: precise-object-edit. Asset type: transparent animation overlay for ZyperOS Atomiswave icon. Image 1 is the approved empty red Atomiswave motherboard illustration. Image 2 is Sammy's cartridge installation drawing for hardware geometry. Create ONLY the removable red-orange ROM game cartridge that fits the empty central bay in image 1. Remove the whole motherboard, ports, badge, and case from the output, leaving a separate cartridge on a transparent canvas. Keep the exact same viewing angle and chunky pixel style as image 1. The cartridge is a low flat rectangular red-orange plastic cassette, with two small side hook tabs, a plain small cream top label and a downward connector. It is NOT a tall upright game cartridge. Its top is a parallelogram: rear-left (490,350), rear-right (790,430), front-right (580,665), front-left (310,550) on a 1254-square reference canvas. Cartridge side thickness is about 45 reference pixels vertically. Preserve these projected edge directions. Center the isolated cartridge on a square transparent canvas with generous margins. Use dark outlines, red-orange plastic, dark red side shadows and cream highlight pixels. No motherboard, no second cartridge, no hands, no arrows, no text, no scenery, no outside shadow. Draw original pixels; do not copy the manual image."
     }
   ],
   "assets": [
@@ -63,7 +62,6 @@
       "animationChoice": "The red button cap moves downward by 15 source pixels. The panel, stick, token and all other buttons stay fixed.",
       "animationReview": "Passed local 256-pixel canvas review and the shared animation.js renderer: expected pose count, exact loop return, declared bounds and no edge clipping. Shared browser review remains pending.",
       "limitations": [],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-b650135c-9ebb-4964-8688-f835d337eacb.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -111,8 +109,7 @@
       "animationReview": "Passed local 256-pixel canvas review and the shared animation.js renderer: expected pose count, exact loop return, declared bounds and no edge clipping. Shared browser review remains pending.",
       "limitations": [
         "The loading cue omits hand operation of the two retaining hooks."
-      ],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-8b1fd2d0-4448-4764-b8bd-ae97c5a621e8.png"
+      ]
     },
     {
       "file": "FAVORITES.png",
@@ -144,7 +141,6 @@
       "animationChoice": "The heart alternates between its full size and 88 percent size. Both poses use a fixed center and preserve its silhouette.",
       "animationReview": "Passed local 256-pixel canvas review and the shared animation.js renderer: expected pose count, exact loop return, declared bounds and no edge clipping. Shared browser review remains pending.",
       "limitations": [],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-6e9f9213-0a3e-48ca-9e00-0e7eb2970e64.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -181,7 +177,6 @@
       "animationChoice": "The compass needle turns 45 degrees between two directions. The compass rim, map and tentacle stay fixed.",
       "animationReview": "Passed local 256-pixel canvas review and the shared animation.js renderer: expected pose count, exact loop return, declared bounds and no edge clipping. Shared browser review remains pending.",
       "limitations": [],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-848dc690-06ae-49e6-9161-dae206785612.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -220,7 +215,6 @@
       "limitations": [
         "Software lettering and symbols are original illustrations, not exact official logo reproductions."
       ],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-137cc0cb-9886-43e2-a1a3-3e861d635298.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -262,8 +256,7 @@
       "perspectiveCheck": "Low wedge keyboard, orange key marks, right arrow keys, top-right slot and status lamp match the FS-A1 reference. No monitor or disk drive is invented.",
       "animationChoice": "The tiny red lamp changes from dark to lit and back. The FS-A1 has a real power indicator and no built-in display. The case and all keys remain fixed.",
       "animationReview": "Pending integrated canvas frame checks.",
-      "limitations": [],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-38e87760-a785-4435-807a-f126916fd239.png"
+      "limitations": []
     },
     {
       "file": "MP4.png",
@@ -295,7 +288,6 @@
       "animationChoice": "The music note rises by 60 source pixels and returns. The film frame and play triangle stay fixed.",
       "animationReview": "Passed local 256-pixel canvas review and the shared animation.js renderer: expected pose count, exact loop return, declared bounds and no edge clipping. Shared browser review remains pending.",
       "limitations": [],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-64cd-7261-ae8a-43cfc8490e04/exec-a9d65df3-1323-48c7-a850-43655d6c8fea.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -342,8 +334,7 @@
       "animationReview": "Passed local 256-pixel canvas review and the shared animation.js renderer: expected pose count, exact loop return, declared bounds and no edge clipping. Shared browser review remains pending.",
       "limitations": [
         "The loading cue starts after removal of the four retaining screws."
-      ],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-a3cb0a81-9b45-4e05-8cc6-cee07e68f495.png"
+      ]
     },
     {
       "file": "PICO8.png",
@@ -377,7 +368,6 @@
       "limitations": [
         "Software lettering and symbols are original illustrations, not exact official logo reproductions."
       ],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-4591715f-1c9d-445c-b6d9-1bf473ae6b5e.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -415,7 +405,6 @@
       "animationChoice": "The fist moves upward and right from its ready pose. The impact burst appears in the punch pose.",
       "animationReview": "Passed local 256-pixel canvas review and the shared animation.js renderer: expected pose count, exact loop return, declared bounds and no edge clipping. Shared browser review remains pending.",
       "limitations": [],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-3b8908df-b636-4249-84e0-f9123c1c4612.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -452,7 +441,6 @@
       "animationChoice": "The upper arrow moves right while the lower arrow moves left. The controller stays fixed.",
       "animationReview": "Passed local 256-pixel canvas review and the shared animation.js renderer: expected pose count, exact loop return, declared bounds and no edge clipping. Shared browser review remains pending.",
       "limitations": [],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-e3ce1317-fe26-4d6a-a752-e5098a876435.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -517,8 +505,7 @@
       "animationReview": "Pending integrated canvas frame checks.",
       "limitations": [
         "Startup timing and analog display geometry are approximated. The startup repeats before the cartridge or Mine Storm title."
-      ],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-15d9d657-605f-468a-a7dd-bae7a1592f93.png"
+      ]
     },
     {
       "file": "DOOM.png",
@@ -553,7 +540,6 @@
       "limitations": [
         "Software lettering and symbols are original illustrations, not exact official logo reproductions."
       ],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-831b451d-6115-4007-8a8a-439424f314e8.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -592,7 +578,6 @@
       "limitations": [
         "Software lettering and symbols are original illustrations, not exact official logo reproductions."
       ],
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d30c-f991-7ad2-82e5-73933a18d70a/exec-f2ead1ea-57e7-433d-8ba3-6cff70f7c97d.png",
       "poseCount": 2,
       "frameDurations": [
         400,
@@ -620,7 +605,6 @@
       "height": 1254,
       "sha256": "7b9771b3ecd44ee673c2e0e3927ea1b47a729d3d659684278d31adb142fa1cfb",
       "prompt": "Use case: precise-object-edit. Asset type: transparent animation overlay for ZyperOS Atomiswave icon. Image 1 is the approved empty red Atomiswave motherboard illustration. Image 2 is Sammy's cartridge installation drawing for hardware geometry. Create ONLY the removable red-orange ROM game cartridge that fits the empty central bay in image 1. Remove the whole motherboard, ports, badge, and case from the output, leaving a separate cartridge on a transparent canvas. Keep the exact same viewing angle and chunky pixel style as image 1. The cartridge is a low flat rectangular red-orange plastic cassette, with two small side hook tabs, a plain small cream top label and a downward connector. It is NOT a tall upright game cartridge. Its top is a parallelogram: rear-left (490,350), rear-right (790,430), front-right (580,665), front-left (310,550) on a 1254-square reference canvas. Cartridge side thickness is about 45 reference pixels vertically. Preserve these projected edge directions. Center the isolated cartridge on a square transparent canvas with generous margins. Use dark outlines, red-orange plastic, dark red side shadows and cream highlight pixels. No motherboard, no second cartridge, no hands, no arrows, no text, no scenery, no outside shadow. Draw original pixels; do not copy the manual image.",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-64cd-7261-ae8a-43cfc8490e04/exec-b8185b31-e108-43e3-aab1-aebe06d14a49.png",
       "method": "Built-in image_gen",
       "imageReview": "passed",
       "sourcePolicy": "The generated PNG remains unchanged. Runtime crop and affine projection form the moving overlay.",
@@ -639,7 +623,6 @@
       "height": 1254,
       "sha256": "fb0dfab1ada21cbec907062a51265fc0e84fc2db68935d309cd3be26602c5df5",
       "prompt": "Use case: precise-object-edit. Asset type: transparent loading-animation overlay for the original SEGA NAOMI arcade motherboard icon. Image 1 is the approved empty original ivory NAOMI motherboard. Image 2 is SEGA's ROM BOARD installation diagram. Create ONLY the removable ivory ROM BOARD CASE from the manual, in the pixel style and exact viewing angle of image 1. Remove the entire motherboard, ports and fixed outer case from the output. The removable ROM-board case is a low flat rectangular ivory plastic enclosure with four mounting holes at its corners, small rectangular top ventilation openings along its two long sides, and a recessed central rectangular label panel. It is NOT the whole NAOMI case, NOT NAOMI 2, NOT a green bare motherboard, NOT a hinged lid. Match the slot's projected axes: across goes almost horizontally right with a slight downward slope; depth goes down-left, steeply. Its top plane should match these reference-space corners: rear-left (390,370), rear-right (770,390), front-right (555,710), front-left (125,690). Low side thickness about 45 pixels. Center the complete isolated ROM case with generous clear margins on a square transparent canvas. Keep its original ivory plastic, thick near-black pixel outline, lavender-grey shadows and cream highlights. No text, no arrows, no hands, no separate screws, no background, no external shadow. Draw original pixels; do not copy manual image pixels.",
-      "generatedOutput": "/Users/tarikbc/.codex/generated_images/01a1d33f-64cd-7261-ae8a-43cfc8490e04/exec-63b29e70-cd9a-47ab-96b0-d35d9f063c82.png",
       "method": "Built-in image_gen",
       "imageReview": "passed",
       "sourcePolicy": "The generated PNG remains unchanged. Runtime crop and affine projection form the moving overlay.",

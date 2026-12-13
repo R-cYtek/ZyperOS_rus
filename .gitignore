@@ -34,9 +34,16 @@ __pycache__/
 # Retired things kept for reference, out of the repository
 /attic/
 
-# The menu music lab's MP3s, made by tools/bgm-tracks.py lab (45 MB): published
-# with the lab, never committed. menu-music.js beside them is.
+# The menu music lab's MP3s and data, made by tools/bgm-tracks.py lab (45 MB),
+# and the File Transfer page's pieces, made by tools/mockportal.py: made again
+# beside a lab when it needs them, never committed.
 /docs/design/mock/audio/
+/docs/design/mock/menu-music.js
+/docs/design/mock/portal.js
+
+# Design labs: a page built on the mock kit to pick one design, thrown away
+# once DESIGN.md has the pick. Only the kit in docs/design/mock is kept.
+/docs/design/mock/*lab*.html
 
 # Design specs and plans stay on my computer, not in the repo
 docs/superpowers/

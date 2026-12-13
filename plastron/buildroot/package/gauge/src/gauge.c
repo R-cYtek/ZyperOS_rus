@@ -87,7 +87,9 @@ static int led_fd[5] = { -1, -1, -1, -1, -1 };
 static int one_fd = -1;            /* the R36S's: one light, 1 red, 0 green */
 static int frame_fd = -1;          /* the Brick's: all its LEDs in one write */
 static struct lights_map frame_map;
+static unsigned frame_unlit;       /* the zones the setting leaves dark at rest */
 static int shown = -1;   /* what the lights show now, as bits */
+static char frame_shown[FRAME_LEDS_MAX * 7 + 1];   /* and the frame last written */
 
 static long now_ms(void)
 {
@@ -153,6 +155,7 @@ static void read_mode(struct lights_cfg *c)
 	lights_parse(c, buf);
 	if (one_fd >= 0)
 		lights_one_parts(c);
+	frame_unlit = lights_map_unlit(&frame_map, c->unlit);
 }
 
 /* The board's file, its values over the Pixel 2's paths; the lights it
@@ -193,22 +196,44 @@ static int read_board(void)
 		log_to_kernel(line);
 		return 0;
 	}
+	/* MENU > LED Lights' Brightness and zones, where the board names them:
+	 * without them every Brightness is FRAME_LEVEL and no zone has a row */
+	if (lights_default(text, "FRAME_LEVELS", v, sizeof v) && !lights_map_levels(&frame_map, v)) {
+		char line[256];
+
+		snprintf(line, sizeof line, "gauge: " BOARD "'s FRAME_LEVELS \"%s\" are not three levels\n", v);
+		log_to_kernel(line);
+	}
+	if (lights_default(text, "FRAME_ZONES", v, sizeof v) && !lights_map_zones(&frame_map, v)) {
+		char line[256];
+
+		snprintf(line, sizeof line, "gauge: " BOARD "'s FRAME_ZONES \"%s\" do not work\n", v);
+		log_to_kernel(line);
+	}
 	return 1;
 }
 
 /* Written only when it changes: a write is a GPIO toggle, or a frame's
  * transfer, and most wakes change nothing */
-static void show(int bits)
+static void show(int bits, const struct lights_state *st)
 {
+	/* A frame board's text, written only when it changes: the rest
+	 * colour's breath and brightness change it with the bits alike */
+	if (frame_fd >= 0) {
+		char text[FRAME_LEDS_MAX * 7 + 1];
+		struct lights_look look;
+		unsigned long len;
+
+		lights_look_of(st, frame_unlit, &look);
+		len = lights_frame_text(&frame_map, bits, &look, text, sizeof text);
+		if (len && strcmp(text, frame_shown)) {
+			if (pwrite(frame_fd, text, len, 0) < 0) { /* the lights stay as they were */ }
+			memcpy(frame_shown, text, len + 1);
+		}
+	}
 	if (bits == shown)
 		return;
 	if (one_fd >= 0 && pwrite(one_fd, bits & L_RED ? "1" : "0", 1, 0) < 0) { /* the light stays as it was */ }
-	if (frame_fd >= 0) {
-		char text[FRAME_LEDS_MAX * 7 + 1];
-		unsigned long len = lights_frame_text(&frame_map, bits, text, sizeof text);
-
-		if (len && pwrite(frame_fd, text, len, 0) < 0) { /* the lights stay as they were */ }
-	}
 	for (int i = 0; i < 5; i++)
 		if (led_fd[i] >= 0) {
 			const char *v = bits & (1 << i) ? "1" : "0";
@@ -317,7 +342,7 @@ int main(void)
 			read_at = now;
 		}
 		bits = one_fd >= 0 ? lights_one(&cfg, &st, now, &wait) : lights_frame(&cfg, &st, now, &wait);
-		show(bits);
+		show(bits, &st);
 
 		if (poll(pf, 3, wait) <= 0) {
 			if (wait >= IDLE_MS)
@@ -329,7 +354,8 @@ int main(void)
 
 			while (read(pf[0].fd, &si, sizeof si) == (ssize_t)sizeof si) {
 				if (si.ssi_signo == SIGTERM) {
-					show(0);
+					lights_init(&st);   /* dark, the rest colour too */
+					show(0, &st);
 					return 0;
 				}
 				if (si.ssi_signo == SIGUSR1) {

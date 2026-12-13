@@ -935,6 +935,17 @@ de = Startseite
 ja = ホーム画面
 it = Home
 
+[controls.home_hold]
+note = A Controls row's value beside the wide MENU+START, where MENU+START is the way home (tools/zyhome.c): both held a second, a quick press does nothing, so the value says to hold them, as controls.save_off_hold does for POWER. The Brick Pro's own HOME key, a press, keeps controls.home.
+en = Hold: go home
+zh-Hans = 长按：主屏幕
+es = Mantén: inicio
+pt-BR = Segurar: tela inicial
+fr = Maintien : accueil
+de = Halten: Startseite
+ja = 長押し：ホーム画面
+it = Tieni: home
+
 [controls.power]
 note = Pokémon mini: its power button.
 en = Power

@@ -10,6 +10,9 @@ mode's launcher on a card of its own, driven as a person would:
   - Restart: the game stops and starts again on gambatte, and the Link
     Cable page opens over it at once; the database holds gambatte for that
     game alone (core.GB.<file>), the shelf's core is still mgba.
+  - On that page, Join and then B: the join stops ("link: off") and the
+    tiles come back, the page still open (DESIGN.md 11.72, "B stops");
+    B on the tiles closes it and the game goes on.
   - Another Game Boy game still starts on mgba.
   - The first game starts on gambatte again, on its own core.
   - Its details page (X) says gambatte on its Core row; Right steps it to
@@ -23,7 +26,8 @@ under both names: the launcher's choice is what is checked (its "launch:"
 line, and Diatom's dlopen), not mGBA itself. Skips without that core or
 SDL2.
 """
-import importlib.util, os, shutil, socket, sqlite3, subprocess, sys, tempfile, time
+import importlib.util, json, os, shutil, socket, sqlite3, subprocess, sys, tempfile, time
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -97,7 +101,6 @@ def main():
         s.settimeout(20)
         s.connect(str(sock))
         s.sendall((line + "\n").encode())
-        s.shutdown(socket.SHUT_WR)
         out = b""
         while True:
             b = s.recv(4096)
@@ -128,6 +131,19 @@ def main():
     def status():
         return ctlcmd("status")
 
+    def desk_state():
+        """desk's `state`: the screen last drawn ("screen", a page's
+        heading) and whether the keys go to the game ("game")"""
+        return json.loads(ask("state") or "{}")
+
+    def until_game(secs=5):
+        end = time.time() + secs
+        while time.time() < end:
+            if desk_state().get("game") is True:
+                return True
+            time.sleep(0.1)
+        return False
+
     def until_shelf(secs=10):
         """The states px2-open's status says, one after another, until the
         shelf's. One status is always waiting, so the first moment the
@@ -149,7 +165,7 @@ def main():
            f"{what} quit: back to the shelf, no screen on the way", " > ".join(seen))
 
     def db_core(key):
-        with sqlite3.connect(card / "userdata/zyperos.db") as d:
+        with closing(sqlite3.connect(card / "userdata/zyperos.db")) as d, d:
             r = d.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
         return r[0] if r else None
 
@@ -187,7 +203,25 @@ def main():
         ck(db_core("core.GB.Link One.gb") == "gambatte", "the database: core.GB.Link One.gb is gambatte",
            db_core("core.GB.Link One.gb"))
         ck(db_core("core.GB") in (None, "mgba"), "the shelf's core untouched", db_core("core.GB"))
+        # B while it waits stops what it started and the tiles come back,
+        # the page still open over the paused game (DESIGN.md 11.72, "B
+        # stops"); B on the tiles closes the page. B used to close the page
+        # at once with the join still going, and only the game's end stopped
+        # it ("Bringing the Wi-Fi back" over a game the player had left)
+        here()
+        tap("a", 1)          # Join: this end of the cable gives the power
+        ck(wait_for("link: joining on the cable", 3), "A on Join: it joins and waits", since()[-300:])
+        here()
+        tap("b", 1)
+        off = wait_for("link: off", 3)
+        st = desk_state()
+        ck(off and st.get("screen") == "Link Cable" and st.get("game") is not True,
+           "B while it waits: the join stops, the page stays open on the tiles",
+           f"screen {st.get('screen')!r}, game {st.get('game')}, log: {since()[-300:]!r}")
+        here()
         tap("b", 1)          # the page closes, the game goes on
+        ck(until_game() and "link: off" not in since(), "B on the tiles: the page closes, the game goes on",
+           since()[-300:])
         quit_to_shelf("Link One's")
         here()
         ck(ctlcmd(f"open\tpath={two}").startswith("ok"), "Link Two opens")
@@ -241,7 +275,8 @@ def main():
         print(f"check-link-core: {len(fails)} failed")
         return 1
     print("check-link-core: the Link Cable on mGBA asks, restarts the game on Gambatte for it alone and "
-          "opens its page; the game's Core row takes it back to the shelf's")
+          "opens its page, where B stops a join and keeps the page open; the game's Core row takes it "
+          "back to the shelf's")
     return 0
 
 

@@ -33,6 +33,7 @@ import os
 import shutil
 import socket
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -73,7 +74,6 @@ def ask(sock, line, timeout=10):
     s.settimeout(timeout)
     s.connect(str(sock))
     s.sendall((line + '\n').encode())
-    s.shutdown(socket.SHUT_WR)
     out = b''
     while True:
         b = s.recv(4096)
@@ -84,7 +84,7 @@ def ask(sock, line, timeout=10):
 
 
 def row(card, value=None, set_it=False):
-    with sqlite3.connect(card / 'userdata/zyperos.db') as db:
+    with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
         db.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)')
         if set_it:
             db.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)', (KEY, value))
@@ -182,7 +182,7 @@ def row_now(card):
     here takes the database's write lock from under the launcher's own
     writes"""
     try:
-        with sqlite3.connect(f'file:{card / "userdata/zyperos.db"}?mode=ro', uri=True, timeout=5) as db:
+        with closing(sqlite3.connect(f'file:{card / "userdata/zyperos.db"}?mode=ro', uri=True, timeout=5)) as db, db:
             r = db.execute('SELECT value FROM settings WHERE key=?', (KEY,)).fetchone()
     except sqlite3.Error:
         return None

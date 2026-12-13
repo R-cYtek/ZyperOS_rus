@@ -194,6 +194,24 @@ void tour_menu_word(const char *w)
 	g_menu_word = w && *w ? w : "MENU";
 }
 
+/* MENU opened by holding its button (the MENU Button's Hold SELECT,
+ * src/menubutton.h): the lines that say "press" it say "hold" */
+static bool g_menu_held;
+
+void tour_menu_held(bool held)
+{
+	g_menu_held = held;
+}
+
+/* The line that says how MENU is opened, held where it is held */
+static str_id menu_line(str_id id)
+{
+	if (!g_menu_held) return id;
+	if (id == S_TOUR_MENU_LINE) return S_TOUR_MENU_LINE_HOLD;
+	if (id == S_TOUR_QUIT_LINE) return S_TOUR_QUIT_LINE_HOLD;
+	return id;
+}
+
 /* `id`'s words with the MENU key's word for its %s, into `buf` */
 static const char *with_menu(char *buf, size_t n, str_id id)
 {
@@ -236,7 +254,7 @@ const tour_info *tour_step_info(tour_step s)
 	                       /* POWER held, when MENU > Power Button is Hold
 	                        * (src/powerhold.h): the step lands on the hold */
 	                       s == TOUR_POWER && powerhold_mode() ? T(S_TOUR_POWER_LINE_HOLD)
-	                       : s == TOUR_MENU || s == TOUR_QUIT ? with_menu(line[s], sizeof line[s], d->line)
+	                       : s == TOUR_MENU || s == TOUR_QUIT ? with_menu(line[s], sizeof line[s], menu_line(d->line))
 	                                        : said(d->line),
 	                       with_menu(line_fn[s], sizeof line_fn[s], d->line_fn), said(d->note),
 	                       said(d->note_done), d->glyph, d->label,
@@ -347,6 +365,8 @@ static const char *const KEY_NAME[TK_KEYS] = {
 	[TK_LOCK] = "lock",
 	/* nor the screenshot taken */
 	[TK_SHOT] = "screenshot",
+	/* nor HOME, which goes Home */
+	[TK_HOME] = "HOME",
 };
 static const str_id KEY_WORDS[TK_KEYS] = {
 	[TK_UP] = S_TOUR_KEY_UP, [TK_DOWN] = S_TOUR_KEY_DOWN,
@@ -416,6 +436,7 @@ tour_key tour_key_of(in_button b)
 	case IN_RS_RIGHT: return TK_RS_RIGHT;
 	case IN_RS_UP:    return TK_RS_UP;
 	case IN_RS_DOWN:  return TK_RS_DOWN;
+	case IN_HOME:     return TK_HOME;
 	case IN_COUNT:
 	case IN_NONE:     break;
 	}
@@ -577,6 +598,7 @@ tour_part tour_part_of(in_button b)
 	case IN_RS_RIGHT:
 	case IN_RS_UP:
 	case IN_RS_DOWN:
+	case IN_HOME:
 	case IN_COUNT:
 	case IN_NONE:     break;
 	}
@@ -911,16 +933,12 @@ void tour_start(tour *t, uint32_t now, const dev_chords *c, const td_model *mode
 void tour_lang_from(tour *t, int lang)
 {
 	if (lang < 0 || lang >= TOUR_LANGS) lang = 0;
-	t->lang_start = t->lang_pick = t->lang_kept = lang;
+	t->lang_pick = t->lang_kept = lang;
 }
 
-int tour_lang_focus(const tour *t, uint32_t now)
+int tour_lang_focus(const tour *t)
 {
-	int n;
-
-	if (t->lang_touched || t->step != TOUR_LANG) return t->lang_pick;
-	n = since(now, t->step_at) / TOUR_LANG_STEP_MS;
-	return (t->lang_start + (n > 0 ? n : 0)) % TOUR_LANGS;
+	return t->lang_pick;
 }
 
 int tour_lang_kept(const tour *t)
@@ -1029,13 +1047,6 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 
 	if (k < 0 || k >= TK_KEYS || t->over) return TOUR_QUIET;
 
-	/* Any press stops the languages going round, where they are (my
-	 * note: until the player presses anything) */
-	if (t->step == TOUR_LANG && !t->lang_touched) {
-		t->lang_pick = tour_lang_focus(t, now);
-		t->lang_touched = true;
-	}
-
 	/* The levels' keys keep working in every step, as on every screen; the
 	 * caller has turned the level already. */
 	if (k == TK_VOL || k == TK_BRIGHT) {
@@ -1044,6 +1055,9 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 		if (t->step == TOUR_BRIGHT && k == TK_VOL) return missed(t, k, now);
 		return TOUR_QUIET;
 	}
+	/* HOME goes Home through zyhome, outside the launcher, which the
+	 * tutorial ends with: no step's, never a wrong press */
+	if (k == TK_HOME) return TOUR_QUIET;
 	/* The lock, taken and opened again by the launcher as on any screen:
 	 * its step's press, and nothing in any other (it locked all the same) */
 	if (k == TK_LOCK) {
@@ -1071,9 +1085,9 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 	}
 	if (k == TK_START) {
 		if (in_step < DEAF_MS) return TOUR_QUIET;
-		/* Skipped from the language step: the one the player moved to, or
-		 * the one that was on; going round alone chose nothing */
-		if (t->step == TOUR_LANG) t->lang_kept = t->lang_moved ? t->lang_pick : t->lang_start;
+		/* Skipped from the language step: the one under the cursor, the
+		 * one that was on unless the player moved it */
+		if (t->step == TOUR_LANG) t->lang_kept = t->lang_pick;
 		t->skipped = t->step != TOUR_FINISH;
 		t->over = true;
 		t->end_at = now;
@@ -1087,7 +1101,6 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 			t->pos_from = (float)t->lang_pick;
 			t->lang_pick = (to + TOUR_LANGS) % TOUR_LANGS;
 			t->moved_at = now;
-			t->lang_moved = true;
 			return t->lang_pick != to ? DS_SOUND_EDGE : DS_SOUND_MOVE;
 		}
 		if (k != TK_A) return TOUR_QUIET;
@@ -1148,8 +1161,10 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 		return missed(t, k, now);
 	}
 	/* The sticks step: every press is a wrong one; the measure lands it
-	 * (tour_sticks_done) */
-	if (t->step == TOUR_STICKS) return missed(t, k, now);
+	 * (tour_sticks_done). Y is the exception once a stick's spin has begun:
+	 * it skips that stick (the caller's, tour_sticks_skipped) and is no
+	 * wrong press */
+	if (t->step == TOUR_STICKS) return k == TK_Y && t->sticks_stage != 0 ? TOUR_QUIET : missed(t, k, now);
 	/* Lock the Screen: every press that reaches the step is a wrong one,
 	 * the chord itself coming as TK_LOCK (above); Unlock the Screen's is
 	 * a hold (tour_hold), and any press is a wrong one there too */
@@ -1272,6 +1287,13 @@ int tour_sticks_done(tour *t, uint32_t now)
 	return landed(t, now);
 }
 
+int tour_sticks_skipped(tour *t, uint32_t now)
+{
+	if (t->over || t->step != TOUR_STICKS || t->done) return TOUR_QUIET;
+	enter(t, next_step(t, t->step), now);
+	return DS_SOUND_BACK;
+}
+
 bool tour_takes_power(const tour *t)
 {
 	return !t->over && t->step == TOUR_POWER && !t->done;
@@ -1340,7 +1362,6 @@ void tour_pose_pick(tour *t, int pick, uint32_t now, int ms)
 	if (t->step == TOUR_LANG && pick >= 0 && pick < TOUR_LANGS) {
 		t->pos_from = (float)t->lang_pick;
 		t->lang_pick = pick;
-		t->lang_touched = t->lang_moved = true;
 		t->moved_at = now - (uint32_t)ms;
 		return;
 	}

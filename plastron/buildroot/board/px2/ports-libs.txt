@@ -1,9 +1,13 @@
 # The Pixel 2's part of the libraries PortMaster's ports load from the
 # system (board/zyperos/ports-libs.txt has the rest, and says how both are
 # read): its GPU's, Mesa's (package/mesa3d-px2), which Westonpack's Crusty
-# passes EGL and GLES on to, and its GBM.
+# passes EGL and GLES on to, and its GBM; and OpenGL ES 1.1, which SDL loads
+# by this name for a port that asks for an ES 1 context. The R36S's image
+# has the same Mesa, and ZyperOS's make check-portlibs holds its config to
+# this list too.
 #
 # soname            package      option                  loaded by
 libgbm.so.1         mesa3d-px2   BR2_PACKAGE_MESA3D_PX2  Westonpack's Crusty (without it, westonwrap.sh makes a pretend DRM device)
 libEGL.so           mesa3d-px2   BR2_PACKAGE_MESA3D_PX2  Westonpack's Crusty, which passes EGL on to the system's
 libGLESv2.so        mesa3d-px2   BR2_PACKAGE_MESA3D_PX2  Westonpack's Crusty, under weston and seatd
+libGLESv1_CM.so.1   mesa3d-px2   BR2_PACKAGE_MESA3D_PX2  SDL, for Return to Castle Wolfenstein (iortcw), an OpenGL ES 1.1 port (without it: "Couldn't get a visual")

@@ -7,6 +7,7 @@
 #include "aout_route.h"
 #include "app.h"
 #include "bgm.h"
+#include "biosfile.h"
 #include "bt.h"
 #include "captive.h"
 #include "ds/layout.h"
@@ -28,7 +29,9 @@
 #include "place.h"
 #include "rafetch.h"
 #include "sgdb.h"
+#include "card2_shelf.h"  /* card2_shelf_reread */
 #include "shelfbuild.h"
+#include "shelf_draw.h"   /* g_libpop, no_games */
 #include "signin_screen.h"
 #include "ss.h"
 #include "spawn.h"
@@ -37,8 +40,12 @@
 #include "uisound.h"
 #include "usbdrive_screen.h"
 #include "usblink.h"
+#include "usb_mode_screen.h"
 #include "usbport.h"
 #include "xfer.h"
+#ifdef ZYPEROS_DESK
+#include "device/desk.h"
+#endif
 #include "zyperdraw.h"
 #include "levels.h"
 #include "wdog.h"
@@ -96,7 +103,10 @@
  * do not fit one line of a heading `room` wide (**label**; the steps' panel
  * in Chinese, with the cable's own name), the PIN moves up beside the
  * address and the name has the second line, so neither slides, as
- * hot_head does; `room` 0 for a heading that has the room. */
+ * hot_head does; `room` 0 for a heading that has the room. The page's
+ * heading beside Zyper (xs_page_head_room) is such a line too: a 1024-unit
+ * canvas with the R36S Plus's longer name ("r36splus-4f2a.local") slid
+ * there in Chinese, whose dot and spaces set wider. */
 void hare_head(char *out, size_t n, int room, const char *name, const char *addr,
                const char *pin)
 {
@@ -111,6 +121,16 @@ void hare_head(char *out, size_t n, int room, const char *name, const char *addr
 		snprintf(out, n, "%s\nPIN %s · %s", addr, pin, name);
 	else
 		snprintf(out, n, "%s · PIN %s\n%s", addr, pin, name);
+}
+
+/* The room of the page's heading, ds_page_head's DS_HEAD_TWO line: from
+ * where it starts, beside Zyper or with him off where the tiles start, to
+ * the page's right edge (page_top's frame) */
+static int xs_page_head_room(void)
+{
+	const ds_page_frame f = ds_page_frame_of(!look_zyper_off());
+
+	return f.x1 - f.head_x;
 }
 
 /* THE WAY IN (DESIGN.md 11.35, 2026-11-12: until someone gives the PIN,
@@ -524,7 +544,7 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	wifi_net   nets[WIFI_MAX_NETS];
 	bt_device  bt[BT_MAX];
 	const char *secrets[WIFI_MAX_NETS + BT_MAX + 5];
-	char       now_ssid[WIFI_SSID_MAX] = "", ip[64], logs[CFG_STR * 2], ports[CFG_STR * 2] = "";
+	char       now_ssid[WIFI_SSID_MAX] = "", ip[64], logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2] = "";
 	char       folder[64], about[8192 + HWREPORT_KIT_ROOM], err[128], stamp[32], sysver[64] = "-",
 	           hw[3072 + HWREPORT_KIT_ROOM];
 	hw_facts   facts;
@@ -593,6 +613,8 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 #undef ABOUT
 
 	snprintf(logs, sizeof logs, "%s/logs", P_USERDATA);
+	/* System Update's state folder (update/main.c's C.state), its log in it */
+	snprintf(update, sizeof update, "%s/update", P_USERDATA);
 	/* The kernel's log as it is now, into the pack too (masked as the rest):
 	 * the panel, the GPU's and the Wi-Fi chip's own lines in full */
 	{
@@ -628,7 +650,7 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	snprintf(path, pn, "/tmp/%s", name);
 	/* tar, waited for as long as it takes (wdog.h) */
 	wdog_hold("Download logs");
-	if (!logpack_build(logs, ports, about, slog, secrets, n, folder, path, err, sizeof err)) {
+	if (!logpack_build(logs, update, ports, about, slog, secrets, n, folder, path, err, sizeof err)) {
 		wdog_release();
 		fprintf(stderr, "logs: could not pack them: %s\n", err);
 		return false;
@@ -636,6 +658,11 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	wdog_release();
 	fprintf(stderr, "logs: packed %s, %d names masked\n", name, n);
 	return true;
+}
+
+bool xfer_logs_pack(char *path, size_t pn, char *name, size_t nn)
+{
+	return pack_logs(path, pn, name, nn);
 }
 
 /* A folder about to be deleted whole from Wi-Fi File Transfer, or a folder or file
@@ -838,6 +865,31 @@ static const char *xfer_folder_icon(const char *folder)
 	return s ? home_art_key(s->tag) : NULL;
 }
 
+/* A folder directly in the second card's games folder, as hare_set_card2
+ * asks: a system's when it is named as the system's own folder or as one of
+ * its EmulationStation names, in any case ("psx", "Roms/PS1"), which is how
+ * the shelves read that card; its name, art and color as its folder on the
+ * system card has them */
+static bool xfer_card2_system(const char *folder, const char **name, const char **icon,
+                              unsigned *color)
+{
+	int i, k;
+
+	for (i = 0; g_xfer_sys_ok && i < g_xfer_sys.count; i++) {
+		const system_cfg *s = &g_xfer_sys.systems[i];
+		char es[CFG_STR];
+		bool is = !strcasecmp(s->home, folder) || !strcasecmp(s->folder, folder);
+
+		for (k = 0; !is && cfg_es_at(s, k, es, sizeof es); k++) is = !strcasecmp(es, folder);
+		if (!is) continue;
+		if (name) *name = s->name;
+		if (icon) *icon = home_art_key(s->tag);
+		if (color) *color = look_folder_rgb(s->accent);
+		return true;
+	}
+	return false;
+}
+
 /* The server, and over the cable SSH with it: both end with the screen, and
  * the cable goes back to charging only unless Developer Mode keeps it. Off
  * the cable this screen runs no SSH, and Developer Mode's over Wi-Fi, which
@@ -990,7 +1042,7 @@ void hare_preview(app *a, const char *name, const char *addr, const char *pin,
 	char head[192];
 	int n = xs_page_rows(rows, who, ssh, now, word);
 
-	hare_head(head, sizeof head, 0, name, addr, pin);
+	hare_head(head, sizeof head, xs_page_head_room(), name, addr, pin);
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
 	xs_page_show(a, head, rows, n);
@@ -1089,22 +1141,29 @@ static char *xfer_sgdb(int op, const char *body, size_t n, size_t *len,
 
 xfer_sess g_xs;
 
-/* The way in's legend: B Close, and with `drive` Y for Flash Drive first
- * (DESIGN.md 11.35): on a port that is a host by default no plug question
- * offers it, so File Transfer's way in over the cable does, once a computer
- * has the link and before anyone came in (usb_drive_key). Y as a key that
- * opens another page, beside B's close; its word the tile's, as Computer
- * Connected names it on the other handhelds. */
-const char *xs_way_legend(bool drive)
+/* The way in's legend: B Close */
+const char *xs_way_legend(void)
 {
-	if (!drive) return XS_LEGEND;
-	return keyhints_legend((key_hint[]){ { "Y", T(S_XFER_TILE_USB_DRIVE) }, { "B", T(S_KEYHINT_CLOSE) } }, 2);
+	return XS_LEGEND;
 }
 
-/* That key, now */
-static bool xs_drive_key(void)
+/* Whether the cable's File Transfer asks Web Portal or Flash Drive now
+ * (usb_xfer_ask): on a port that is a host by default, where no plug
+ * question can, once the computer has the link and before anyone came in */
+static bool xs_asks(void)
 {
-	return usb_drive_key(g_xs.cable, g_xs.met, g_xs.sensed && g_xs.sense.configured);
+	return usb_xfer_ask(g_xs.cable, g_xs.met, g_xs.sensed && g_xs.sense.configured);
+}
+
+/* A view's name, for the log and desk mode's walks */
+static const char *xs_view_name(int view)
+{
+	return view == XS_VIEW_LOAD ? "the loading bar"
+	     : view == XS_VIEW_HOT_LOAD ? "the hotspot's loading bar"
+	     : view == XS_VIEW_STEPS ? "the steps"
+	     : view == XS_VIEW_IN ? "the way in"
+	     : view == XS_VIEW_HOT ? "the hotspot"
+	     : view == XS_VIEW_ASK ? "the question" : "the page";
 }
 
 static void xs_stop(app *a, bool panels);
@@ -1175,24 +1234,24 @@ void up_cable_tidy(void)
 /* System Update's own rule (docs/updates.md, "Keys"): an image with no
  * /etc/zyperos/system, or no key to check a list with, takes no update. The
  * same overrides as the program's, for the checks and the VM. */
-static bool up_supported(char *why, size_t wn)
+typedef enum { UPS_ON, UPS_NO_PROGRAM, UPS_NO_SYSTEM, UPS_NO_KEY } up_support;
+
+/* /etc/zyperos/system, or the checks' stand-in */
+static const char *up_system_file(void)
+{
+	return getenv("ZYPEROS_UPDATE_SYSTEM") ? getenv("ZYPEROS_UPDATE_SYSTEM") : "/etc/zyperos/system";
+}
+
+static up_support up_support_now(void)
 {
 	const char *keys = getenv("ZYPEROS_UPDATE_KEYS") ? getenv("ZYPEROS_UPDATE_KEYS")
 	                 : "/etc/zyperos/update-keys";
-	const char *sys = getenv("ZYPEROS_UPDATE_SYSTEM") ? getenv("ZYPEROS_UPDATE_SYSTEM")
-	                : "/etc/zyperos/system";
 	struct dirent *e;
 	bool key = false;
 	DIR *d;
 
-	if (!up_have()) {
-		snprintf(why, wn, "%s", T(S_SYSUPDATE_NO_PROGRAM));
-		return false;
-	}
-	if (access(sys, R_OK) != 0) {
-		snprintf(why, wn, "%s", T(S_SYSUPDATE_NO_SYSTEM_UPDATE));
-		return false;
-	}
+	if (!up_have()) return UPS_NO_PROGRAM;
+	if (access(up_system_file(), R_OK) != 0) return UPS_NO_SYSTEM;
 	if ((d = opendir(keys))) {
 		while (!key && (e = readdir(d))) {
 			size_t n = strlen(e->d_name);
@@ -1201,11 +1260,77 @@ static bool up_supported(char *why, size_t wn)
 		}
 		closedir(d);
 	}
-	if (!key) {
-		snprintf(why, wn, "%s", T(S_SYSUPDATE_NO_RELEASE_KEY));
+	return key ? UPS_ON : UPS_NO_KEY;
+}
+
+bool up_supported(char *why, size_t wn)
+{
+	static const str_id WHY[] = { [UPS_NO_PROGRAM] = S_SYSUPDATE_NO_PROGRAM,
+	                              [UPS_NO_SYSTEM] = S_SYSUPDATE_NO_SYSTEM_UPDATE,
+	                              [UPS_NO_KEY] = S_SYSUPDATE_NO_RELEASE_KEY };
+	up_support s = up_support_now();
+
+	if (s != UPS_ON && why && wn) snprintf(why, wn, "%s", T(WHY[s]));
+	return s == UPS_ON;
+}
+
+/* Booted by its system slots: the image's start names the slot (the update
+ * program's test stand-in for /proc/cmdline too) */
+static bool up_slots(void)
+{
+	const char *at = getenv("ZYPEROS_UPDATE_CMDLINE") ? getenv("ZYPEROS_UPDATE_CMDLINE") : "/proc/cmdline";
+	char cmd[1024] = "";
+	FILE *f;
+
+	if ((f = fopen(at, "r"))) {
+		if (!fgets(cmd, sizeof cmd, f)) cmd[0] = '\0';
+		fclose(f);
+	}
+	return strstr(cmd, "zyperos.slot=") != NULL;
+}
+
+/* The note on this handheld ZyperOS Installer reads over Flash Drive
+ * (docs/updates.md, "Over Flash Drive"), at the card's root as Flash Drive
+ * starts: the device, ZyperOS's version and the system's, whether the card
+ * has system slots, the Update Channel, and whether updates go in at all
+ * (and why not). The installer finds a release on that channel newer than
+ * the handheld's and puts its files in update/drive/; a Flash Drive has no
+ * boot partition to read any of this from. No names and nothing of the
+ * network. Written whole, synced, then renamed; the launcher's next start
+ * removes it (up_drive_tidy, in main.c). False when it could not be
+ * written, and then none is left. */
+bool up_handheld_write(void)
+{
+	static const char *const OFF[] = { [UPS_NO_PROGRAM] = "no-program", [UPS_NO_SYSTEM] = "no-system",
+	                                   [UPS_NO_KEY] = "no-key" };
+	char p[512], tmp[520], ver[32] = "", sysv[64] = "", text[256] = "";
+	up_support s = up_support_now();
+	FILE *f;
+	bool ok;
+
+	snprintf(p, sizeof p, "%s/VERSION", P_ROOT);
+	up_first_line(p, ver, sizeof ver);
+	if (up_read(up_system_file(), text, sizeof text)) sscanf(text, "version %63s", sysv);
+	snprintf(p, sizeof p, "%s/%s", P_CARD, UP_HANDHELD_FILE);
+	snprintf(tmp, sizeof tmp, "%s.tmp", p);
+	if (!(f = fopen(tmp, "w"))) {
+		unlink(p);
 		return false;
 	}
-	return true;
+	fprintf(f, "# ZyperOS: this handheld, for ZyperOS Installer over Flash Drive\n"
+	           "zyperos-handheld 1\ndevice %s\nversion %s\nsystem %s\nslots %s\nchannel %s\nupdates %s%s%s\n",
+	        up_device(), ver[0] ? ver : "-", sysv[0] ? sysv : "-", up_slots() ? "yes" : "no",
+	        g_up_test ? "test" : "stable", s == UPS_ON ? "on" : "off", s == UPS_ON ? "" : " ",
+	        s == UPS_ON ? "" : OFF[s]);
+	ok = fflush(f) == 0 && fsync(fileno(f)) == 0;
+	ok = fclose(f) == 0 && ok;
+	if (ok && !rename(tmp, p)) {
+		sync();
+		return true;
+	}
+	remove(tmp);
+	unlink(p);
+	return false;
 }
 
 /* Start the program on the files the page brought */
@@ -1245,7 +1370,7 @@ static void up_jstr(char *out, size_t n, const char *s)
 static const char *const SU_NAME[] = {
 	"idle", "unsupported", "checking", "uptodate", "available", "needs-system",
 	"copying", "downloading", "verifying", "installing", "ready", "stopped",
-	"error", "battery", "space", "rollback", "too-big",
+	"error", "battery", "space", "rollback", "too-big", "no-rollback",
 };
 
 /* What the page shows: whether updates work here and why not, the versions,
@@ -1262,8 +1387,7 @@ static char *up_state_json(size_t *len, char *why, size_t wn)
 	int k;
 	FILE *f;
 
-	if ((f = fopen(getenv("ZYPEROS_UPDATE_SYSTEM") ? getenv("ZYPEROS_UPDATE_SYSTEM")
-	                                                : "/etc/zyperos/system", "r"))) {
+	if ((f = fopen(up_system_file(), "r"))) {
 		if (fgets(text, sizeof text, f)) sscanf(text, "version %63s", sysv);
 		fclose(f);
 	}
@@ -1376,7 +1500,7 @@ bool xs_moving(void)
  * empty folder. Box Art and the Scraper made one before each try, and the
  * card itself came with one in every console until mk/payload.sh stopped
  * (2026-11-06). As File Transfer ends, and once a start's shelf is up
- * (after_start_thread). */
+ * (read_thread). */
 static void media_tidy(void)
 {
 	DIR *d = opendir(P_ROMS);
@@ -1391,32 +1515,123 @@ static void media_tidy(void)
 	if (d) closedir(d);
 }
 
-/* After a start's first frame, on a thread of their own: the card read again
- * against the shelves the saved library put up (lib_check, src/shelfbuild.h),
- * and media_tidy, which was before the first frame and is not wanted there:
- * each console's .media with box art in it is a folder the scan never reads,
- * and rmdir has to look inside it to find it is not empty, which after a cold
- * boot is a read off the card for each one, 150-195 ms on my card (35
- * folders, 2026-11-07). Both read the card, so both wait until the art the
- * first frame asked for is in (after_start_step). */
+/* The card read again behind the shelves, against what they show (lib_check,
+ * src/shelfbuild.h), on a thread of its own, with Zyper's pop-up saying so
+ * (src/libpop.h, DESIGN.md 11.79). One path for every such read: the start's,
+ * after its first frame, and the ones asked for later (lib_read_again):
+ * Rescan Folder, File Transfer's end, the files it brought behind the shelf.
+ * The shelves stay up and every press works while it reads; the shelves are
+ * built again on the frame's own thread at its end, the place kept.
+ *
+ * The start's waits until the art the first frame asked for is in, or 3 s,
+ * and after it the thread empties the card's .media folders and packs loose
+ * achievement badges, which was before the first frame and is not wanted
+ * there: each console's .media with box art in it is a folder the scan never
+ * reads, and rmdir has to look inside it to find it is not empty, which after
+ * a cold boot is a read off the card for each one, 150-195 ms on my card (35
+ * folders, 2026-11-07). The shelves are built again before that tidying,
+ * which no shelf shows, and which on a card with many loose badges takes as
+ * long as their packing does.
+ *
+ * A read asked for later goes at once, forgets EmulationStation's indexes
+ * first (a gamelist.xml copied on is read again), and builds every shelf
+ * again at its end whatever it found, as a rescan always did: MP4's albums
+ * and the covers are not in what the check compares. One read at a time: one
+ * asked for while another runs comes right after it, the pop-up up between
+ * them, its end saying what they changed together. */
 static struct {
 	lib_check   *check;
-	bool         begun, started;
+	bool         begun;           /* the start's read begun */
+	bool         started;         /* this read's thread started */
+	bool         start;           /* this read is the start's */
+	bool         now;             /* start it at once, art or not */
+	bool         again;           /* another read asked for while this one runs */
+	bool         asked;           /* ...and asked for by the player */
+	bool         force;           /* every shelf built again at its end */
+	bool         forget;          /* EmulationStation's indexes forgotten first */
+	bool         chained;         /* it follows a read the pop-up is still saying */
 	unsigned     at;
-	SDL_atomic_t done;
-} g_after;
+	SDL_atomic_t checked;
+	lib_change   sum;             /* what the reads chained so far changed */
+} g_read;
 
-static int after_start_thread(void *unused)
+/* The read's own part, then the start's tidying. What it reads is taken
+ * as it begins: no next read is made ready before this one says it is done
+ * (`checked`), and the tidying after that reads nothing of it. */
+static int read_thread(void *unused)
 {
+	lib_check *c = g_read.check;
+	bool start = g_read.start;
+
 	(void)unused;
-	if (g_after.check) lib_check_run(g_after.check);
-	if (g_after.check) lib_check_import(g_after.check);
-	media_tidy();
-	/* A card's loose achievement badges into their sets' packs, once: a
-	 * hundred thousand files made fsck.exfat take minutes (src/rapack.h) */
-	radl_badges_migrate(P_ROMS);
-	SDL_AtomicSet(&g_after.done, 1);
+	if (g_read.forget) es_forget();
+	lib_check_run(c);
+	lib_check_import(c);
+	SDL_AtomicSet(&g_read.checked, 1);
+	if (start) {
+		media_tidy();
+		/* A card's loose achievement badges into their sets' packs, once:
+		 * a hundred thousand files made fsck.exfat take minutes
+		 * (src/rapack.h) */
+		radl_badges_migrate(P_ROMS);
+	}
 	return 0;
+}
+
+/* A read made ready: what the shelves show now, to compare the card with.
+ * False with nothing to read (no shelves). */
+static bool read_ready(bool start, unsigned now)
+{
+	if (!(g_read.check = lib_check_begin())) return false;
+	g_read.started = false;
+	g_read.start = start;
+	g_read.now = !start;
+	g_read.force = !start;
+	g_read.forget = !start;
+	g_read.at = now;
+	SDL_AtomicSet(&g_read.checked, 0);
+	return true;
+}
+
+/* Its thread, and the pop-up's life with it */
+static void read_go(unsigned now, bool asked)
+{
+	SDL_Thread *t;
+
+	g_read.started = true;
+	if (!g_read.chained) libpop_begin(&g_libpop, now, asked);
+	else if (asked) libpop_ask(&g_libpop);
+	fprintf(stderr, "library: reading the card again (%s)\n", g_read.start ? "the start" : "asked for");
+	t = SDL_CreateThread(read_thread, "zyperos-read", NULL);
+	if (t) SDL_DetachThread(t);
+	else read_thread(NULL);
+}
+
+void lib_read_again(app *a, bool asked)
+{
+	unsigned now = plat_now_ms();
+
+	(void)a;
+	/* Menu music's folders too, as a rescan always read them: on the
+	 * player's own thread, and quick */
+	bgm_rescan();
+	if (g_read.check) {
+		/* One under way: another right after it, which sees the card as
+		 * it is from now. One not started yet (the start's, waiting for the
+		 * art) goes now, and builds every shelf again. */
+		if (g_read.started) {
+			g_read.again = true;
+			g_read.asked |= asked;
+			if (asked) libpop_ask(&g_libpop);
+		} else {
+			g_read.now = true;
+			g_read.force = true;
+			g_read.forget = true;
+			g_read.asked |= asked;
+		}
+		return;
+	}
+	if (read_ready(false, now)) read_go(now, asked);
 }
 
 /* gamelist.xml's names and favorites, which lib_check_import just wrote to
@@ -1464,42 +1679,79 @@ static void es_imported(const char *folder, const es_import_list *l, void *ctx)
 	}
 }
 
-/* A shelf pass's share of it: begun at the first pass after the first frame,
- * started once texload is idle or 3 s on (art that never settles is no
- * reason to wait for ever), and the check applied here, on this thread, when
- * it is done. `drawn`: the first frame is up. */
-void after_start_step(app *a, bool drawn)
+/* A shelf pass's share of it: the start's read begun at the first pass
+ * after the first frame and started once texload is idle or 3 s on (art that
+ * never settles is no reason to wait for ever); the count to the pop-up; and
+ * a read that is done applied here, on this thread: the shelves built again
+ * if the card is not what they show (always, for a read asked for), the
+ * pop-up's end, and on the home the row making room for the systems that
+ * came (home_arrive). `drawn`: the first frame is up. */
+void lib_read_step(app *a, bool drawn)
 {
 	unsigned now;
 
 	if (!drawn) return;
 	now = plat_now_ms();
-	if (!g_after.begun) {
-		g_after.begun = true;
-		g_after.at = now;
-		g_after.check = lib_check_begin();
+	if (!g_read.begun) {
+		g_read.begun = true;
+		read_ready(true, now);
 		return;
 	}
-	if (!g_after.started) {
-		SDL_Thread *t;
-
-		if (!texload_idle() && now - g_after.at < 3000) return;
-		g_after.started = true;
-		t = SDL_CreateThread(after_start_thread, "zyperos-after", NULL);
-		if (t) SDL_DetachThread(t);
-		else after_start_thread(NULL);
+	if (!g_read.check) return;
+	if (!g_read.started) {
+		if (!g_read.now && !texload_idle() && now - g_read.at < 3000) return;
+		read_go(now, g_read.asked);
 		return;
 	}
-	if (g_after.check && SDL_AtomicGet(&g_after.done)) {
+	libpop_found(&g_libpop, lib_check_found(g_read.check));
+	if (SDL_AtomicGet(&g_read.checked)) {
 		es_apply ea = { a, false, false };
+		lib_change ch;
+		/* The home's row as it was drawn, for the systems that come to
+		 * arrive in it */
+		bool row = a->screen == SCREEN_SYSTEMS && !no_games(a);
 
-		if (lib_check_apply(a, g_after.check)) redraw_now();
-		lib_check_imported(g_after.check, es_imported, &ea);
+		if (lib_check_apply(a, g_read.check, &ch, g_read.force)) {
+			if (row && a->screen == SCREEN_SYSTEMS) home_arrive(&a->home);
+			redraw_now();
+		}
+		/* ...and the second card's, when it is in and used, after a read
+		 * asked for, as after any rescan of the system card */
+		if (g_read.force) card2_shelf_reread();
+		/* The firmware a read finds is looked at too: a System Card with a
+		 * copier's header and an overdump is fixed before a game asks for
+		 * it, and said once (src/biosfile.h) */
+		{
+			char bios[CFG_STR * 2], said[CFG_STR + 160];
+
+			snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
+			if (bios_fix_all(&a->sys, bios, said, sizeof said) > 0) result_message(a, "Bios", said);
+		}
+		g_read.sum.known = ch.known;
+		g_read.sum.added += ch.added;
+		g_read.sum.gone += ch.gone;
+		g_read.sum.systems += ch.systems;
+		lib_check_imported(g_read.check, es_imported, &ea);
 		if (ea.fav) fav_save();
 		/* its copies of the games, with their names and the new ones */
 		if (ea.fav || ea.titles) refresh_favorites_shelf(a);
-		lib_check_free(g_after.check);
-		g_after.check = NULL;
+		lib_check_free(g_read.check);
+		g_read.check = NULL;
+		if (g_read.again) {
+			bool asked = g_read.asked;
+
+			/* The one asked for while it ran: the pop-up stays up, and
+			 * says at the end what both changed */
+			g_read.again = g_read.asked = false;
+			g_read.chained = true;
+			if (read_ready(false, plat_now_ms())) read_go(plat_now_ms(), asked);
+			g_read.chained = false;
+			if (g_read.check) return;
+		}
+		libpop_end(&g_libpop, g_read.sum.known, g_read.sum.added, g_read.sum.gone,
+		           g_read.sum.systems, plat_now_ms());
+		memset(&g_read.sum, 0, sizeof g_read.sum);
+		g_read.asked = false;
 	}
 }
 
@@ -1601,6 +1853,11 @@ static bool xs_open(app *a, int way)
 	/* A console's own folder stays put (xfer_console); without systems.cfg,
 	 * every folder at the top of ROMs is taken for one */
 	xfer_set_systems(g_xfer_sys_ok ? xfer_folder_known : NULL);
+	/* The second card's place, on a handheld with a slot for one: the
+	 * page's place for it, by the slot's printed name, its consoles known
+	 * by EmulationStation's names too (hare_set_card2) */
+	hare_set_card2(plat_card_slots() > 1 ? plat_slot2_name() : NULL,
+	               g_xfer_sys_ok ? xfer_card2_system : NULL);
 	snprintf(path, sizeof path, "%s/system-icons", P_ROOT);
 	hare_set_icons(path);
 	t_sys = plat_now_ms();
@@ -1929,14 +2186,13 @@ static void xs_stop(app *a, bool panels)
 	bgm_rescan();
 	/* The point of the whole feature is getting ROMs onto the card, and the
 	 * shelf is scanned once at startup - so without this the file lands,
-	 * the screen says it landed, and the game is not there. */
+	 * the screen says it landed, and the game is not there. Read behind the
+	 * shelf, as a start's read is, Zyper saying so (lib_read_again): now,
+	 * asked for, as the player closed it; or on the shelf's next pass when
+	 * it ended behind another screen, which a rescan must not change under. */
 	if (changed) {
-		if (panels) {
-			wait_panel(a, g_xs.name, T(S_XFER_SCANNING));
-			rescan_all(a);
-		} else {
-			g_xs.rescan_due = true;
-		}
+		if (panels) lib_read_again(a, true);
+		else g_xs.rescan_due = true;
 	}
 }
 
@@ -2171,7 +2427,14 @@ void xfer_screen_way(app *a, int way)
 	/* which view is up: the way in, the cable's loading bar, the steps, the
 	 * news, the hotspot's */
 	enum { WAY_IN = XS_VIEW_IN, WAY_LOAD = XS_VIEW_LOAD, WAY_STEPS = XS_VIEW_STEPS,
-	       WAY_NEWS = XS_VIEW_NEWS, WAY_HOT = XS_VIEW_HOT, WAY_HOT_LOAD = XS_VIEW_HOT_LOAD } view;
+	       WAY_NEWS = XS_VIEW_NEWS, WAY_HOT = XS_VIEW_HOT, WAY_HOT_LOAD = XS_VIEW_HOT_LOAD,
+	       WAY_ASK = XS_VIEW_ASK } view;
+	/* Web Portal or Flash Drive, over the cable on a port that is a host by
+	 * default (DESIGN.md 11.18): not asked yet, up (asked once the computer
+	 * has the link, xs_asks; down again if the link goes before an answer),
+	 * or answered Web Portal, for as long as this File Transfer is open */
+	enum { ASK_NOT, ASK_UP, ASK_ANSWERED } ask = ASK_NOT;
+	int        ask_sel = USB_MODE_PORTAL;
 	unsigned   cover_at = 0, cover_next = 0;   /* the embedded covers, below */
 	int        cover_left = -1, cover_albums = -1;
 	unsigned long long cover_moved = 0;
@@ -2256,7 +2519,7 @@ void xfer_screen_way(app *a, int way)
 			if (hare_port() == 80) snprintf(name, sizeof name, "%s", mdns_name());
 			else snprintf(name, sizeof name, "%s:%d", mdns_name(), hare_port());
 		}
-		hare_head(head, sizeof head, 0, name, g_xs.addr, g_xs.pin);
+		hare_head(head, sizeof head, xs_page_head_room(), name, g_xs.addr, g_xs.pin);
 		/* Until someone comes in, the way in, or the steps while one before
 		 * the browser stalls; after, the news, whoever leaves (DESIGN.md
 		 * 11.35). The hotspot's way in is its own screen (hot_show). */
@@ -2269,18 +2532,35 @@ void xfer_screen_way(app *a, int way)
 				/* a menu's panel, narrower than the page's */
 				hare_head(head, sizeof head, menu_std_width(a), name, g_xs.addr, g_xs.pin);
 				nrows = xs_step_rows(a, rows, lines, hint, sizeof hint, &g_xs.steps, h,
-				                     g_xs.cable, xs_way_legend(xs_drive_key()));
+				                     g_xs.cable, XS_LEGEND);
 			} else {
 				xs_way_set(g_xs.cable, g_xs.phone, name, g_xs.addr, g_xs.pin);
 				nrows = xs_way_rows(rows, &g_xs.steps, g_xs.cable || g_xs.phone,
 				                    g_xs.cable && plat_usb_port()->cable_hint
-				                    ? T(plat_usb_port()->cable_hint) : NULL,
-				                    xs_way_legend(xs_drive_key()));
+				                    ? T(plat_usb_port()->cable_hint) : NULL, XS_LEGEND);
 				/* Over a cable the device can read, the loading bar until
 				 * the computer has its address and the bar its end */
 				if (g_xs.cable && g_xs.sensed
 				    && xs_load_step(&g_xs.steps, &g_xs.load_k, &g_xs.load_ms, now))
 					view = WAY_LOAD;
+			}
+			/* The computer has the link: the question in the way in's
+			 * place, the same as MENU's row asks on the other handhelds
+			 * (usb_mode_screen.h), until it is answered. The link gone
+			 * before an answer takes it down, and it is asked again when
+			 * the link comes back. */
+			if (ask != ASK_ANSWERED) {
+				if (xs_asks()) {
+					if (ask == ASK_NOT) {
+						ask = ASK_UP;
+						ask_sel = USB_MODE_PORTAL;
+						usb_mode_said_asked();
+					}
+					view = WAY_ASK;
+				} else if (ask == ASK_UP) {
+					ask = ASK_NOT;
+					fprintf(stderr, "usb: USB File Transfer: the question down, the computer's link gone\n");
+				}
 			}
 		} else if (!g_xs.met) {
 			view = WAY_HOT;
@@ -2348,14 +2628,24 @@ void xfer_screen_way(app *a, int way)
 			power_off(a);
 			return;
 		}
-		/* Y on the way in, where its legend says so: Flash Drive in File
-		 * Transfer's place. ZyperOS leaves, and File Transfer's close hands
-		 * the port on to usbdrive (usb_drive) */
-		if (a->in.pressed[IN_Y] && view != WAY_NEWS && xs_drive_key()) {
-			uisound_play(DS_SOUND_ACCEPT);
-			usb_drive(a);
-			if (!a->running) return;
-			continue;
+		/* The question's answer: Web Portal keeps this page, the way in
+		 * where the question was. Flash Drive is File Transfer's place
+		 * taken: ZyperOS leaves, and File Transfer's close hands the port on
+		 * to usbdrive, so it stays the computer's device (usb_drive). B and
+		 * MENU close File Transfer, below, as on the way in. */
+		if (view == WAY_ASK) {
+			int c = usb_mode_keys(a, &ask_sel);
+
+			if (c >= 0) {
+				ask = ASK_ANSWERED;
+				usb_mode_said(c);
+				if (c == USB_MODE_DRIVE) {
+					usb_drive(a);
+					if (!a->running) return;
+				}
+				redraw_now();
+				continue;
+			}
 		}
 		/* The files the question let finish are in: closed */
 		if (hare_closing() && hare_inflight() == 0) { stop = true; done = true; }
@@ -2365,6 +2655,7 @@ void xfer_screen_way(app *a, int way)
 		 * shelf when that file is in. */
 		if (!done && menu_leaving(a)) {
 			done = true;
+			if (view == WAY_ASK) usb_mode_said(-1);
 			if (g_menu_closing || hare_closing()) {
 				/* hidden, still running */
 			} else if (!xs_moving()) {
@@ -2406,6 +2697,8 @@ void xfer_screen_way(app *a, int way)
 			    : view == WAY_LOAD || view == WAY_HOT_LOAD
 			    ? pace_int(pace_int(pace_rows(NULL, rows, nrows, -1, k, a->tint),
 			                        (int)(g_xs.load_k * 1000.0f)), view)
+			    : view == WAY_ASK
+			    ? pace_int(pace_int(pace_rows(NULL, NULL, 0, -1, k, a->tint), ask_sel), view)
 			    : xs_move_key(pace_rows(head, rows, nrows, -1, k, a->tint));
 			/* the bar catching up draws every pass; its creep, slow, by its key */
 			bool moving = xs_moving() || (g_xs.hot && g_xs.hs == HOTSPOT_STARTING)
@@ -2429,7 +2722,13 @@ void xfer_screen_way(app *a, int way)
 			draw_shelf(a);
 			ui_scrim_k(a->r, 0, k);
 			if (view == WAY_HOT) hot_show(a, g_xs.name, g_xs.pin, g_xs.hs == HOTSPOT_STARTING, now_line, legend);
+			else if (view == WAY_ASK) usb_mode_draw(a, ask_sel);
 			else xs_view_draw(a, view, head, rows, nrows, g_xs.load_k);
+#ifdef ZYPEROS_DESK
+			/* which view is up, for desk mode's walks (the question says its
+			 * own row, usb_mode_draw) */
+			if (view != WAY_ASK) desk_note_focus(g_xs.name ? g_xs.name : "", -1, xs_view_name(view));
+#endif
 			plat_draw_osd(a->r);
 			drawn_at = plat_now_ms();
 			plat_present();
@@ -2446,13 +2745,8 @@ void xfer_screen_way(app *a, int way)
 				g_xs.drawn = true;
 				fprintf(stderr, "xfer: the page's first frame %u ms after it was asked for (%s; "
 				        "drawn by %u ms, its present %u ms; the open %u ms, the pass to the draw %u ms)\n",
-				        plat_now_ms() - asked_at,
-				        view == WAY_LOAD ? "the loading bar"
-				        : view == WAY_HOT_LOAD ? "the hotspot's loading bar"
-				        : view == WAY_STEPS ? "the steps"
-				        : view == WAY_IN ? "the way in" : view == WAY_HOT ? "the hotspot" : "the page",
-				        drawn_at - asked_at, plat_now_ms() - drawn_at, opened_at - asked_at,
-				        pass_at - opened_at);
+				        plat_now_ms() - asked_at, xs_view_name(view), drawn_at - asked_at,
+				        plat_now_ms() - drawn_at, opened_at - asked_at, pass_at - opened_at);
 			}
 		}
 		/* Shorter than the usual 8ms: this loop is also the server's, and a

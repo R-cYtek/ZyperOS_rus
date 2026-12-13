@@ -26,8 +26,8 @@ with a handheld's id in it, in lower or upper case (r36s, R36S, PIXEL2), in
 an if, an #if, a case, a test, a ?: or an && / ||.
 
 The ids are config/handhelds' (tools/handhelds.py), so a handheld added
-there is held to all of it at once. A device's behaviour enters through its own file (src/device/,
-src/usbport.h's plat_usb_port) or its board's defaults
+there is held to all of it at once. A device's behaviour enters through its own files (src/device/:
+its profile, such as its USB port's usb_port, src/usbport.h) or its board's defaults
 (board/<board>/rootfs-overlay/etc/default/*). Comments may cite a device.
 
     python3 tools/devices-lint.py        (make check-devices runs it)
@@ -76,11 +76,10 @@ ALLOW = {
 # every handheld (it named the R36S and the Pixel 2 alone until
 # config/handhelds): how many each file has, and why. More fails; fewer
 # says to lower the number, so the debt only goes down. usbdrive takes the
-# Brick's facts and keys on -DUSBDRIVE_BRICK and USBDRIVE_SMARTPRO
-# (usbdrive.mk); moving them into per-board files is a known gap
-# (docs/porting.md, "Known gaps")
+# Brick's facts and keys on -DUSBDRIVE_BRICK (usbdrive.mk); moving them into
+# per-board files is a known gap (docs/porting.md, "Known gaps")
 KNOWN = {
-    'plastron/buildroot/package/usbdrive/src/device.h': 2,
+    'plastron/buildroot/package/usbdrive/src/device.h': 1,
     'plastron/buildroot/package/usbdrive/src/usbdrive.c': 4,
 }
 

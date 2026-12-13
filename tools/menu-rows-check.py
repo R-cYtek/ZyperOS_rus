@@ -54,11 +54,13 @@ OWN = {"Language"}
 LANGS = [code for code in S.i18n.CODES if code != "en"]
 
 
-def report(binary, card, tag, focus, tmp, lang="en"):
+def report(binary, card, tag, focus, tmp, lang="en", device=None):
     (card / "ZyperOS/.last").write_text(tag + "\n" + focus + "\n")
-    shot = Path(tmp) / ("rows-%s-%s.png" % (tag, lang))
+    shot = Path(tmp) / ("rows-%s-%s-%s.png" % (tag, lang, device or "host"))
     cmd = [str(binary), "--shot", str(shot), "--lang", lang, "--screen", "systems",
            "--status", "10:08 24h wifi=off batt=82", "--fn-volume", "--rows-report"]
+    if device:
+        cmd += ["--device", device]
     # The report on stdout alone: the launcher's stderr is line-buffered and
     # its stdout is not when a pipe, so in one pipe a "wrote" line lands in
     # the middle of a row once the rows pass stdout's buffer (4096 bytes on
@@ -90,11 +92,19 @@ def main():
         demo, media = Path(tmp) / "demo", Path(tmp) / "media"
         R.demo_card(demo, None, {"artwork": {}})
         R.media_card(media)
-        reports = report(binary, demo, "PS1", R.FOCUS + ".chd", tmp) + report(binary, media, "MP4", "", tmp)
+        # And MENU > LED Lights' page as the Smart Pro has it, its lights RGB
+        # and in zones: the page's every row (the host has no lights)
+        lights = [r for r in report(binary, demo, "PS1", R.FOCUS + ".chd", tmp, device="smartpro")
+                  if r[0] == "lights"]
+        if not any(r[1] == "Color" for r in lights):
+            fails.append("lights: the Smart Pro's LED Lights page has no Color row")
+        reports = report(binary, demo, "PS1", R.FOCUS + ".chd", tmp) + report(binary, media, "MP4", "", tmp) + lights
         capitals("en", reports, fails)
         for lang in LANGS:
             capitals(lang, report(binary, demo, "PS1", R.FOCUS + ".chd", tmp, lang)
-                     + report(binary, media, "MP4", "", tmp, lang), fails)
+                     + report(binary, media, "MP4", "", tmp, lang)
+                     + [r for r in report(binary, demo, "PS1", R.FOCUS + ".chd", tmp, lang, "smartpro")
+                        if r[0] == "lights"], fails)
     for page, label, value, live, snd, n, cur, none, own, word, _choices in reports:
         snd, n, cur, none, own = int(snd), int(n), int(cur), int(none), int(own)
         where = "%s: %s" % (page, label)

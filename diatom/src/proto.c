@@ -245,11 +245,15 @@ static void parse_line(char *line, diatom_msg *out)
 	else if (!strcmp(field, "SETHOTKEYS")) out->kind = DIATOM_MSG_SETHOTKEYS;
 	else if (!strcmp(field, "PLAYER2"))    out->kind = DIATOM_MSG_PLAYER2;
 	else if (!strcmp(field, "SETPLAYER2")) out->kind = DIATOM_MSG_SETPLAYER2;
+	else if (!strcmp(field, "SAME"))       out->kind = DIATOM_MSG_SAME;
+	else if (!strcmp(field, "SETSAME"))    out->kind = DIATOM_MSG_SETSAME;
 	else if (!strcmp(field, "SETPOWERHOLD")) out->kind = DIATOM_MSG_SETPOWERHOLD;
 	else if (!strcmp(field, "SETHUD"))       out->kind = DIATOM_MSG_SETHUD;
 	else if (!strcmp(field, "SETRUMBLE"))    out->kind = DIATOM_MSG_SETRUMBLE;
 	else if (!strcmp(field, "SETEQ"))        out->kind = DIATOM_MSG_SETEQ;
 	else if (!strcmp(field, "SETCHEATS"))    out->kind = DIATOM_MSG_SETCHEATS;
+	else if (!strcmp(field, "SETFFWD"))      out->kind = DIATOM_MSG_SETFFWD;
+	else if (!strcmp(field, "SETSCREEN"))    out->kind = DIATOM_MSG_SETSCREEN;
 	else {
 		log_(DIATOM_LOG_WARN, "proto: ignoring unknown verb '%s'", field);
 		out->kind = DIATOM_MSG_NONE;
@@ -348,6 +352,10 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->shots, sizeof out->shots, "%s", v);
 		else if (!strcmp(field, "menukeys"))
 			snprintf(out->menukeys, sizeof out->menukeys, "%s", v);
+		else if (!strcmp(field, "menu"))
+			snprintf(out->menu, sizeof out->menu, "%s", v);
+		else if (!strcmp(field, "menumark"))
+			snprintf(out->menumark, sizeof out->menumark, "%s", v);
 		else if (!strcmp(field, "layout"))
 			snprintf(out->layout, sizeof out->layout, "%s", v);
 		else if (!strcmp(field, "swap")) snprintf(out->swap, sizeof out->swap, "%s", v);
@@ -551,6 +559,16 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * the game's while it is MENU's, and MENU then opens nothing.
 		 * Additive: an old Diatom ignores it and MENU's buttons stay the
 		 * game's; an old launcher sends none, and nothing changes. */
+		/* RUN menu= (later, with the launcher's MENU Button): r3 or l3, that
+		 * stick's press is MENU and never the game's; select, SELECT alone
+		 * held a second is MENU (chord.h). Additive: an old Diatom ignores
+		 * it and the handheld's own MENU is MENU, as ever; an old launcher
+		 * sends none, and nothing changes. */
+		/* RUN menumark= (later, with menu=select): MENU's key as the
+		 * launcher writes it, on the settings pill that fills over SELECT's
+		 * hold; "" or absent, its three dots, else its word. Additive: an
+		 * old Diatom ignores it and shows no pill; an old launcher sends
+		 * none, and the pill has the dots. */
 		/* Later still, Fast Forward: a tenth hotkey, ffwd, turns 1x into
 		 * the speed RUN ffspeed= or SETHOTKEYS ffspeed= gives it (1.5, 2,
 		 * 3 or max; 2 without one) and any fast step back into 1x; and a
@@ -559,6 +577,15 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * ffwd key. Not for Max: SELECT+R2 past 3x reaches it under any
 		 * launcher, and one that reads x as a number says 0x; the two
 		 * ship together. */
+		/* Later still, the Microphone: an eleventh hotkey, mic, Y from
+		 * the start, held and not pressed: from its chord until its key
+		 * is let go, a core with a microphone open
+		 * (RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE, src/mic.h) reads a
+		 * blow, and silence otherwise; nothing is said for it. A launcher
+		 * that leaves the keys at ZyperOS's own sends no hotkeys=, and
+		 * Diatom's own have mic:y; one that sends mic: to an old Diatom
+		 * has the whole string refused and the shoulders' four kept. The
+		 * two ship together. */
 		/* proto=13 moves the speed and adds the quick slot: SELECT+R2 and
 		 * SELECT+L2 step it in halves, so SPEED's x may be "1.5", and MENU+R1
 		 * does nothing; SELECT+R1 and SELECT+L1 send HOTKEY key=save|load,
@@ -575,6 +602,13 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * system's RetroPad bits) and players= (2 to 4, the guests ports 1
 		 * to players-1), the NES's 0x01FD and 2 when not said, and PLAYER2
 		 * says both while it is on. */
+		/* SETSAME on=1|0: Same Buttons, the handheld's own buttons player
+		 * 2's too (port 1 answers as port 0), for a game played in turns,
+		 * answered SAME on=1|0; on only while a game runs and no guest of
+		 * SETPLAYER2 has port 1, which an on=1 there turns off. Additive,
+		 * so proto stays 14: an old Diatom ignores the verb and never
+		 * answers, so the launcher's ask waits out its half second and
+		 * says it did not turn on. */
 		/* SETPOWERHOLD on=1 ms= at= | on=0 [done=1]: POWER held over a game,
 		 * with the launcher's Power Button on Hold; the port draws the
 		 * settings pill filling on its own clock (diatom_port_power_hold).
@@ -598,6 +632,15 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * says it at a start. No answer. Additive, so proto stays 14: an
 		 * old Diatom ignores the verb, and the change holds from the
 		 * game's next start. */
+		/* SETFFWD on=1|0: Fast Forward held by the launcher's FN switch
+		 * (ZyperOS's src/fnswitch.h), 1 its speed and 0 back to 1x, at the
+		 * game's next turn, answered SPEED as a step is; sent at each flip
+		 * and after a RUN while the switch holds it, as every game starts
+		 * at 1x. SETSCREEN: the screen's colors file changed (Night Mode
+		 * turned by the switch over a game), read again at the next frame
+		 * (diatom_port_screen_again). Additive, so proto stays 14: an old
+		 * Diatom ignores both verbs, and the change holds from the game's
+		 * next start or the menu's next close. */
 		/* SETEQ bands=5,2,0,0,1: the equalizer for where the game plays
 		 * (ZyperOS's src/eq.h), all 0 flat, from the sound's next push,
 		 * over a game that runs or is paused. Additive, so proto stays 14:

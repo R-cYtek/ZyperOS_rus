@@ -26,6 +26,7 @@
 
 #include "../inbutton.h"
 #include "devinput.h"   /* dev_input: the codes and sticks it reports */
+#include "devgpio.h"    /* dev_gpio: the GPIO lines its device tree names */
 #include "td_model.h"   /* td_model: a handheld's 3D drawing */
 #include "handhelds.h"  /* ZY_HANDHELDS: every handheld in the tree (config/handhelds) */
 
@@ -43,6 +44,9 @@ typedef struct {
 	bool lr2_taps;
 	/* MENU+START held a second goes Home from anything (tools/zyhome.c) */
 	bool home_chord;
+	/* ...and HOME, a key of its own, goes Home too, at its press (the Brick
+	 * Pro's, IN_HOME in its input): the pages name it for Home */
+	bool home_key;
 	/* L2+R2 flashes the battery's level on lights of the device's own */
 	bool battery_chord;
 	/* The pages say beside the d-pad that the left stick moves as it does,
@@ -72,17 +76,24 @@ typedef struct {
  * option tuned on it ("coreopt.<tag>.<option>", src/coreopts.h) */
 typedef struct { const char *key, *value; } dev_default;
 
+/* A zone of RGB lights a player turns on and off for their colour at rest
+ * (MENU > LED Lights, DESIGN.md 11.27): its word, as the board's gauge file
+ * names it (FRAME_ZONES), and its row's name, a string id */
+typedef struct { const char *word; int name; } dev_light_zone;
+
 typedef enum { DEV_WIFI_NONE, DEV_WIFI_ADAPTER, DEV_WIFI_BUILTIN } dev_wifi;
 
 typedef struct device_profile {
 	const char *id;          /* "pixel2": --device, the build's DEVICE */
 	const char *name;        /* "GKD Pixel 2", as people call it */
 	/* "Pixel 2": the model alone, as one handheld names another (the Link
-	 * Cable's "Pixel 2 7F2A"); src/link.h's LINK_MODEL_MAX bytes at most */
+	 * Cable's "Pixel 2 7F2A") and as About's thanks say whose kernel it is
+	 * ("The G350 kernel", where the full name did not fit in every
+	 * language); src/link.h's LINK_MODEL_MAX bytes at most */
 	const char *short_name;
-	/* About's thanks for its kernel: who made it ("ROCKNIX"), and the short
-	 * name it is "the %s kernel" of ("Pixel 2"), in the thanks' own words */
-	struct { const char *by, *of; } kernel;
+	/* About's thanks for its kernel: who made it ("ROCKNIX"), beside "the
+	 * %s kernel" of its short_name */
+	const char *kernel;
 	const char *userdata;    /* the card's .userdata/<this> folder */
 	const char *boot_label;  /* the boot partition's FAT label */
 	/* The glass and its pixels: physical facts only. The layout system
@@ -124,10 +135,16 @@ typedef struct device_profile {
 	 * speaker was heard to take (the R36S's four, src/device/
 	 * r36s_levels.h) */
 	int boost_vol_cells;
-	/* A side switch that mutes every output (the Brick's, gpio243): the top
-	 * bar's muted speaker and the volume bar's Muted follow it. The Smart
-	 * Pro has none, though the pin is exported on its system too */
-	bool mute_switch;
+	/* The FN switch: a switch with two positions the handheld's file reads
+	 * (plat_fn_switch; the TrimUI Brick's and Brick Pro's side switch and
+	 * the Smart Pro's on its bottom edge, PH19, gpio243), and the job MENU >
+	 * System > FN Switch gives it (src/fnswitch.h). fn_switch_job is that
+	 * job on a new card, an fns_job: Mute where the switch always muted (the
+	 * Brick's, so a card from before keeps it), Nothing where it did nothing
+	 * before (the Smart Pro's). With Mute held, the top bar's muted speaker
+	 * and the volume bar's Muted follow it */
+	bool fn_switch;
+	int  fn_switch_job;
 	/* A rumble motor the launcher and Diatom run (Diatom's caps.rumble):
 	 * MENU > Sound > Rumble and the in-game Controls tab's row are here
 	 * alone, and the step's buzz (plat_rumble_buzz) */
@@ -145,6 +162,29 @@ typedef struct device_profile {
 	 * host for the other (usbrole) and the gadget at its own address (link.h) */
 	bool link_cable;
 	bool usb_shared_port;    /* one port for the computer and accessories */
+	/* Its card slots: 1, or 2 where a second card holds games beside the
+	 * system card (the R36S's TF2, which plastron's cardslot mounts at
+	 * /mnt/SDCARD2: src/card2.h). Every handheld states it; a second
+	 * slot's rows, tabs and questions show only where it is 2 */
+	int card_slots;
+	/* The second slot's name as printed on the handheld ("TF2"), which a
+	 * notice names where the person acts ("Put it back in TF2"); NULL
+	 * with one slot. The image's cardslot says the same (its board's
+	 * /etc/default/cardslot SLOT=; tools/cardslot-image-check.py) */
+	const char *slot2_name;
+	/* That port's policy where it is not a USB device first (src/usbport.h,
+	 * usbport_of): a host until a screen holds it for a computer
+	 * (host_default), its far end then the gadget controller's state alone
+	 * (udc_peer: a PHY that cannot tell a computer), and a line on File
+	 * Transfer's way in over the cable about which cable (cable_hint, a
+	 * string id; 0 for none). Data, not code, so every program that links
+	 * the profiles links no USB code with them. All false: a USB device
+	 * first, whose PHY tells a computer by itself */
+	struct {
+		bool host_default;
+		bool udc_peer;
+		int  cable_hint;
+	} usb_port;
 	/* Its battery charges through a charger the system cannot stop: the
 	 * R36S's DC port feeds one of its own, beside the RK817's, which says
 	 * CHRG_OFF with nothing on its input while the battery takes the charge
@@ -162,6 +202,17 @@ typedef struct device_profile {
 	 * one light, red or green and never dark, shows those a colour can say
 	 * (docs/devices/r36s.md, "The light"). */
 	unsigned side_lights;
+	/* Those lights are RGB LEDs that plastron's gauge writes as one frame
+	 * (the TrimUI Brick's, Brick Pro's and Smart Pro's 23, kernel patch
+	 * 0046's /sys/class/led/frame), with three levels of brightness in its
+	 * board file (FRAME_LEVELS): LED Lights' page has their Color, Effect
+	 * and Brightness too (src/sidelights.h). And the zones a player turns on
+	 * and off one by one where it is known which LEDs are where: the board
+	 * file's FRAME_ZONES, the same words in the same order, NULL-ended;
+	 * NULL where it is not known (the Brick's and the Brick Pro's, until a
+	 * tester has seen them lit one by one). */
+	bool rgb_lights;
+	const dev_light_zone *light_zones;
 	dev_wifi wifi;
 	/* The chip's thermal zones by their type, as its device tree names
 	 * them, the hottest of them its temperature (src/thermal.h);
@@ -176,10 +227,20 @@ typedef struct device_profile {
 	 * given at run time under the player's own (src/coreopts.h); ends in
 	 * { NULL, NULL }, or NULL for none */
 	const dev_default *coreopts;
+	/* The GPIO lines its device tree names (src/device/devgpio.h, one table
+	 * a device in src/device/<id>_gpio.h), for Developer Tools' GPIO page;
+	 * NULL and 0 where none is stated (the host's desktop) */
+	const dev_gpio    *gpio;
+	int                n_gpio;
+	/* The regulator that powers the USB port's 5 V out, by the name its
+	 * tree gives it (the controller's vbus-supply): Developer Tools' Power
+	 * and USB page reads whether it is on. NULL where none is known */
+	const char        *usb_5v;
 } device_profile;
 
 /* Each handheld's, device_profile_<id> in src/device/<id>_profile.c, for
- * every id in config/handhelds (src/device/handhelds.h), and the host's */
+ * every id in config/handhelds (src/device/handhelds.h), one another's image
+ * carries among them, and the host's */
 #define ZY_PROFILE_EXTERN(id) extern const device_profile device_profile_##id;
 ZY_HANDHELDS(ZY_PROFILE_EXTERN)
 #undef ZY_PROFILE_EXTERN
@@ -194,10 +255,17 @@ extern const dev_default dev_coreopts_pixel2[];
  * build was told to wear */
 const device_profile *plat_profile(void);
 /* Wear the linked profile named `id`; false, and nothing changed, when the
- * build has none by that name (a device build has its own alone) */
+ * build has none by that name (a device build has its own and the ones its
+ * image carries alone) */
 bool plat_profile_select(const char *id);
+/* Wear the profile the kernel's line names (zyperos.handheld=ID), so an
+ * image that carries another handheld runs as that one: from `line`, or from
+ * /proc/cmdline (ZYPEROS_CMDLINE_FILE in the checks). False, and the build's
+ * own kept, with no such word or no linked profile by that id */
+bool plat_profile_from_cmdline(const char *line);
+bool plat_profile_boot(void);
 /* The `i`th linked profile, from 0, or NULL past the last: every handheld on
- * the host, the device's own alone on a device */
+ * the host, the device's own and the ones its image carries on a device */
 const device_profile *plat_profile_at(int i);
 /* The linked profiles' ids, ", " between them, into `out` (for --device's
  * error: "pixel2, brick, r36s, desktop" on the host, the device's own on a device) */
@@ -221,7 +289,7 @@ static inline const char *dev_menu_word(const device_profile *p)
  * get the buttons this handheld does it with */
 typedef enum {
 	DEV_ROLE_BRIGHTNESS,  /* MENU+VOL on the Pixel 2, F1/F2 where they are keys */
-	DEV_ROLE_HOME,        /* MENU+START held, where zyhome runs */
+	DEV_ROLE_HOME,        /* HOME where it is a key, else MENU+START held, where zyhome runs */
 	DEV_ROLE_BATTERY      /* L2+R2, the battery's level on lights of its own */
 } dev_role;
 /* The buttons `c` does `role` with, as ids' names with "+" for together and
@@ -235,7 +303,7 @@ static inline const char *dev_role_keys(const dev_chords *c, dev_role role)
 	/* The Pixel 2's by the names its glyphs carry, MENU and VOL, as the
 	 * tutorial teaches it (DESIGN.md 12: chords with a plus) */
 	case DEV_ROLE_BRIGHTNESS: return c->bright == DEV_BRIGHT_MENU_VOL ? "MENU+VOL" : "F1/F2";
-	case DEV_ROLE_HOME:       return c->home_chord ? "MENU+START" : (const char *)0;
+	case DEV_ROLE_HOME:       return c->home_key ? "HOME" : c->home_chord ? "MENU+START" : (const char *)0;
 	case DEV_ROLE_BATTERY:    return c->battery_chord ? "L2+R2" : (const char *)0;
 	}
 	return (const char *)0;
@@ -278,9 +346,11 @@ bool plat_gpu_frames(void);
 bool plat_speaker_mono(void);
 /* The profile's boost_vol_cells, 0 for every handheld's own */
 int plat_boost_vol_cells(void);
-/* Whether the handheld has a mute switch (the profile's mute_switch): the
- * Brick's side switch. Where it has none the switch is never read. */
-bool plat_has_mute_switch(void);
+/* Whether the handheld has an FN switch (the profile's fn_switch), and its
+ * job on a new card (fn_switch_job, an fns_job). Where it has none the
+ * switch is never read. */
+bool plat_has_fn_switch(void);
+int plat_fn_switch_job(void);
 /* Whether the handheld has a rumble motor ZyperOS runs (the profile's
  * rumble): the Pixel 2's, on PWM0 through the joypad's force feedback, and
  * the Brick's and the Smart Pro's, GPIO 227 on the bldo3 rail run as a duty
@@ -297,6 +367,11 @@ bool plat_battery_lights(void);
 /* The parts of MENU > Side Lights this device's lights show (the profile's
  * side_lights): its page's rows, and no row in MENU where it is 0. */
 unsigned plat_side_light_parts(void);
+/* Whether those lights are RGB, with a colour, an effect and a brightness
+ * at rest (the profile's rgb_lights), and their zones (light_zones: NULL,
+ * or NULL-ended) */
+bool plat_rgb_lights(void);
+const dev_light_zone *plat_light_zones(void);
 /* Whether NES Player 2 (src/p2.h) is offered here: a device whose own
  * hotspot (hostapd on a USB Wi-Fi adapter or the board's radio) and cable
  * link (the USB network gadget) it was built for, the Pixel 2, the Brick
@@ -307,11 +382,17 @@ bool plat_player2(void);
  * before the link does. The Pixel 2's, the Brick's and the Smart Pro's. */
 bool plat_link_wifi(void);
 /* Whether the Link Cable can also go over one USB-C cable between two of
- * these (the profile's link_cable): the Pixel 2's port can be the host for
- * the other one; the Brick's has no USB host (nor the Smart Pro's, on its
- * kernel), so its link is the Wi-Fi's alone and its port is never read for
- * one. */
+ * these (the profile's link_cable): a port that can be the host for the
+ * other one (the Pixel 2's, the R36S's, the Brick's and the Brick Pro's).
+ * The G350's port is never read for one, nor the Smart Pro's, whose
+ * Type-C logic is off. */
 bool plat_link_cable(void);
+/* The handheld's card slots (the profile's card_slots): 2 where a second
+ * card holds games (src/card2.h), else 1 */
+int plat_card_slots(void);
+/* The second slot's printed name (the profile's slot2_name, "TF2"), or ""
+ * with one slot */
+const char *plat_slot2_name(void);
 /* Whether MENU > Display offers Screen Colors (the profile's screen_colors):
  * Night Light, Contrast and the looks, made by the display's own gamma table */
 bool plat_screen_colors_here(void);

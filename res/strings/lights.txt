@@ -1,9 +1,9 @@
-# MENU > Side Lights (src/sidelights.c): the parts of what the lights on the
-# handheld's sides show, one row each, and the MENU row's value. On and Off
+# MENU > LED Lights (src/sidelights.c): the parts of what the handheld's LEDs
+# show, one row each, and the MENU row's value. On and Off
 # are menu.on_title and menu.off_title.
 
 [lights.bar]
-note = A Side Lights row: the lights fill as the battery charges
+note = An LED Lights row: the lights fill as the battery charges
 en = Charging Bar
 zh-Hans = 充电进度条
 es = Barra de carga
@@ -14,7 +14,7 @@ ja = 充電ゲージ
 it = Barra di carica
 
 [lights.low]
-note = A Side Lights row: the lights warn of a low battery
+note = An LED Lights row: the lights warn of a low battery
 en = Low Battery
 zh-Hans = 电量低
 es = Batería baja
@@ -25,7 +25,7 @@ ja = バッテリー低下
 it = Batteria scarica
 
 [lights.battery]
-note = A Side Lights row: the lights show the battery level all the time (the words of the L2+R2 hint, controls.battery)
+note = An LED Lights row: the lights show the battery level all the time (the words of the L2+R2 hint, controls.battery)
 en = Battery Level
 zh-Hans = 电量
 es = Nivel de batería
@@ -36,7 +36,7 @@ ja = バッテリー残量
 it = Livello batteria
 
 [lights.level]
-note = A Side Lights row: the lights show the level while it changes
+note = An LED Lights row: the lights show the level while it changes
 en = Volume and Brightness
 zh-Hans = 音量和亮度
 es = Volumen y brillo
@@ -47,7 +47,7 @@ ja = 音量と明るさ
 it = Volume e luminosità
 
 [lights.done]
-note = review: a Side Lights row: the lights move while files go to or from the card, and flash when a file transfer or a cover fetch ends. Files and covers, with no word for done or moving: the row is both.
+note = review: an LED Lights row: the lights move while files go to or from the card, and flash when a file transfer or a cover fetch ends. Files and covers, with no word for done or moving: the row is both.
 en = Files and Covers
 zh-Hans = 文件和封面
 es = Archivos y carátulas
@@ -58,7 +58,7 @@ ja = ファイルと画像
 it = File e copertine
 
 [lights.cheer]
-note = A Side Lights row: the lights flash for an achievement
+note = An LED Lights row: the lights flash for an achievement
 en = Achievements
 zh-Hans = 成就
 es = Logros
@@ -69,7 +69,7 @@ ja = 実績
 it = Obiettivi
 
 [lights.all_on]
-note = MENU > Side Lights' value: every part on
+note = MENU > LED Lights' value: every part on
 en = All on
 zh-Hans = 全部开启
 es = Todas activadas
@@ -80,7 +80,7 @@ ja = すべてオン
 it = Tutte attive
 
 [lights.some_on]
-note = MENU > Side Lights' value: how many parts are on, 1 to 4 (es, pt-BR, fr: las luces, as luzes, les lumières). tight: 15 bytes at most. English has one form for both.
+note = MENU > LED Lights' value: how many parts are on, 1 to 4 (es, pt-BR, fr: las luces, as luzes, les lumières). tight: 15 bytes at most. English has one form for both.
 en.one = %d on
 en.other = %d on
 zh-Hans = %d 项开启
@@ -95,3 +95,179 @@ de.other = %d an
 ja = %d 個オン
 it.one = %d attiva
 it.other = %d attive
+
+[lights.color]
+note = A row of MENU > LED Lights, under the parts and a rule, on a handheld whose lights are RGB (the TrimUI Brick, Brick Pro and Smart Pro): the color the lights show at rest, when they show nothing else. Its value is the choice (lights.color_theme, or an accent's name, look.accent_*); A opens the list. Title Case in English
+en = Color
+zh-Hans = 颜色
+es = Color
+pt-BR = Cor
+fr = Couleur
+de = Farbe
+ja = カラー
+it = Colore
+
+[lights.color_theme]
+note = LED Lights' Color: the first choice, the theme's own accent (MENU > Display > Theme > Accent), followed when that accent changes; the accents' names come after it. A value, begun with a capital. Say it as the glossary's Accent is said, with the theme
+en = Theme Accent
+zh-Hans = 主题强调色
+es = Acento del tema
+pt-BR = Destaque do tema
+fr = Accent du thème
+de = Akzent des Designs
+ja = テーマのアクセント
+it = Accento del tema
+
+[lights.effect]
+note = A row of MENU > LED Lights, under Color: how the lights show that color at rest, Off (menu.off_title, as it ships: dark), Steady or Breathe. A opens the list. Title Case in English
+en = Effect
+zh-Hans = 效果
+es = Efecto
+pt-BR = Efeito
+fr = Effet
+de = Effekt
+ja = エフェクト
+it = Effetto
+
+[lights.steady]
+note = LED Lights' Effect: the color shown still, at one brightness. A value, begun with a capital
+en = Steady
+zh-Hans = 常亮
+es = Fijo
+pt-BR = Fixo
+fr = Fixe
+de = Dauerhaft
+ja = 点灯
+it = Fisso
+
+[lights.breathe]
+note = LED Lights' Effect: the color fading slowly in and out, about one breath in four seconds. A value, begun with a capital
+en = Breathe
+zh-Hans = 呼吸
+es = Respiración
+pt-BR = Respiração
+fr = Respiration
+de = Atmen
+ja = 呼吸
+it = Respiro
+
+[lights.off_note]
+note = Under LED Lights' Effect list, for Off: what it does. At most the list's two note lines (760 units each at the menu's size): the panel drops a third
+en = Dark when nothing else shows.
+zh-Hans = 没有其他显示时保持熄灭。
+es = Apagadas cuando no muestran otra cosa.
+pt-BR = Apagadas quando não mostram mais nada.
+fr = Éteintes quand rien d'autre ne s'affiche.
+de = Aus, wenn sonst nichts leuchtet.
+ja = ほかに表示がないときは消灯します。
+it = Spente quando non mostrano altro.
+
+[lights.steady_note]
+note = Under LED Lights' Effect list, for Steady: what it does
+en = The color, still, when nothing else shows.
+zh-Hans = 没有其他显示时，以该颜色常亮。
+es = El color, fijo, cuando no muestran otra cosa.
+pt-BR = A cor, fixa, quando não mostram mais nada.
+fr = La couleur, fixe, quand rien d'autre ne s'affiche.
+de = Die Farbe, ruhig, wenn sonst nichts leuchtet.
+ja = ほかに表示がないとき、その色で点灯します。
+it = Il colore, fisso, quando non mostrano altro.
+
+[lights.breathe_note]
+note = Under LED Lights' Effect list, for Breathe: what it does
+en = The color, slowly in and out, when nothing else shows.
+zh-Hans = 没有其他显示时，该颜色缓缓明暗变化。
+es = El color, que va y viene, si no muestran otra cosa.
+pt-BR = A cor, indo e vindo, quando não mostram mais nada.
+fr = La couleur, qui va et vient, quand rien d'autre ne s'affiche.
+de = Die Farbe, sanft pulsierend, wenn sonst nichts leuchtet.
+ja = ほかに表示がないとき、その色がゆっくり明滅します。
+it = Il colore, che va e viene piano, quando non mostrano altro.
+
+[lights.glow]
+note = A row of MENU > LED Lights, under Effect: how bright every light is, the parts' and the color's alike: Low, Medium (as it ships) or High. A opens the list. Title Case in English; the glossary's brightness
+en = Brightness
+zh-Hans = 亮度
+es = Brillo
+pt-BR = Brilho
+fr = Luminosité
+de = Helligkeit
+ja = 明るさ
+it = Luminosità
+
+[lights.glow_low]
+note = LED Lights' Brightness: the dimmest of three. A value, begun with a capital, agreeing with the language's word for brightness (es brillo, pt-BR brilho: masculine; fr luminosité, it luminosità: feminine)
+en = Low
+zh-Hans = 低
+es = Bajo
+pt-BR = Baixo
+fr = Faible
+de = Niedrig
+ja = 低
+it = Bassa
+
+[lights.glow_medium]
+note = LED Lights' Brightness: the middle one, the brightness the lights always had. A value, begun with a capital, agreeing as lights.glow_low does
+en = Medium
+zh-Hans = 中
+es = Medio
+pt-BR = Médio
+fr = Moyenne
+de = Mittel
+ja = 中
+it = Media
+
+[lights.glow_high]
+note = LED Lights' Brightness: the brightest the handheld's lights are driven (TrimUI's own limit). A value, begun with a capital, agreeing as lights.glow_low does
+en = High
+zh-Hans = 高
+es = Alto
+pt-BR = Alto
+fr = Élevée
+de = Hoch
+ja = 高
+it = Alta
+
+[lights.glow_note]
+note = Under LED Lights' Brightness list, the same under each choice: what the row is for
+en = For everything the lights show, the battery's too.
+zh-Hans = 适用于灯显示的所有内容，包括电量。
+es = Para todo lo que muestran las luces, la batería también.
+pt-BR = Para tudo o que as luzes mostram, a bateria também.
+fr = Pour tout ce que montrent les lumières, la batterie aussi.
+de = Für alles, was die Lichter zeigen, auch den Akku.
+ja = バッテリー表示も含め、ライトが表示するすべてに。
+it = Per tutto ciò che mostrano le luci, anche la batteria.
+
+[lights.zone_center]
+note = A row of MENU > LED Lights, under Brightness, On or Off (menu.on_title, menu.off_title), on the TrimUI Smart Pro: the light at the bottom centre, three dots, shows the color at rest or stays dark. Title Case in English
+en = Center Light
+zh-Hans = 中间灯
+es = Luz central
+pt-BR = Luz central
+fr = Lumière centrale
+de = Licht Mitte
+ja = 中央のライト
+it = Luce centrale
+
+[lights.zone_left]
+note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro: the ring of lights round the left stick shows the color at rest or stays dark. Title Case in English
+en = Left Stick Ring
+zh-Hans = 左摇杆灯环
+es = Aro izquierdo
+pt-BR = Anel esquerdo
+fr = Anneau gauche
+de = Ring links
+ja = 左スティックのリング
+it = Anello sinistro
+
+[lights.zone_right]
+note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro: the ring of lights round the right stick shows the color at rest or stays dark. Title Case in English
+en = Right Stick Ring
+zh-Hans = 右摇杆灯环
+es = Aro derecho
+pt-BR = Anel direito
+fr = Anneau droit
+de = Ring rechts
+ja = 右スティックのリング
+it = Anello destro

@@ -69,6 +69,49 @@ int lights_level_bits(int pct)
 	return L_RED;
 }
 
+/* "RRGGBB", six hex digits and nothing else: 1 and the colour in *rgb */
+static int hex_rgb(const char *v, unsigned *rgb)
+{
+	unsigned x = 0;
+
+	if (strlen(v) != 6)
+		return 0;
+	for (int i = 0; i < 6; i++) {
+		char ch = v[i];
+		int d = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10
+		      : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1;
+
+		if (d < 0)
+			return 0;
+		x = x << 4 | (unsigned)d;
+	}
+	*rgb = x;
+	return 1;
+}
+
+/* RGB lights' words (lights.h): "rest=", "rgb=", "glow=", "unlit=" */
+static int rest_word(struct lights_cfg *c, const char *w)
+{
+	if (!strncmp(w, "rest=", 5)) {
+		c->rest = !strcmp(w + 5, "steady") ? REST_STEADY : !strcmp(w + 5, "breathe") ? REST_BREATHE : REST_OFF;
+		return 1;
+	}
+	if (!strncmp(w, "rgb=", 4)) {
+		if (!hex_rgb(w + 4, &c->rgb))
+			c->rgb = 0;
+		return 1;
+	}
+	if (!strncmp(w, "glow=", 5)) {
+		c->glow = !strcmp(w + 5, "low") ? GLOW_LOW : !strcmp(w + 5, "high") ? GLOW_HIGH : GLOW_MEDIUM;
+		return 1;
+	}
+	if (!strncmp(w, "unlit=", 6)) {
+		snprintf(c->unlit, sizeof c->unlit, "%s", w + 6);
+		return 1;
+	}
+	return 0;
+}
+
 void lights_parse(struct lights_cfg *c, const char *text)
 {
 	char buf[256], *p, *save = NULL;
@@ -77,6 +120,10 @@ void lights_parse(struct lights_cfg *c, const char *text)
 	snprintf(buf, sizeof buf, "%s", text ? text : "");
 	c->bar = c->low = 1;
 	c->battery = 0;   /* off whatever the first word, until a word says so */
+	c->rest = REST_OFF;   /* dark at rest, as before */
+	c->rgb = 0;
+	c->glow = GLOW_MEDIUM;
+	c->unlit[0] = '\0';
 	more = PARTS_AFTER_AUTO;
 	for (p = strtok_r(buf, " \t\r\n", &save); p; p = strtok_r(NULL, " \t\r\n", &save)) {
 		int on = *p != '-';
@@ -94,6 +141,8 @@ void lights_parse(struct lights_cfg *c, const char *text)
 			c->level = c->done = c->cheer = more;
 			more = -1;   /* the defaults are set; only words from here */
 		}
+		if (on && rest_word(c, w))
+			continue;
 		if (!strcmp(w, "bar"))   c->bar = on;
 		else if (!strcmp(w, "low"))   c->low = on;
 		else if (!strcmp(w, "level")) c->level = on;
@@ -109,6 +158,8 @@ void lights_init(struct lights_state *s)
 {
 	memset(s, 0, sizeof *s);
 	s->asked_at = -1;
+	s->glow_now = GLOW_MEDIUM;
+	s->rest_at = -1;
 }
 
 void lights_battery(struct lights_state *s, int pct, int plugged, int held, long now)
@@ -276,13 +327,29 @@ static int preview_bits(const struct lights_state *s, int part, long t, int *w)
 	return 0;
 }
 
+/* "preview rest RRGGBB EFFECT GLOW": 1 and the look in s, else 0 */
+static int preview_rest(struct lights_state *s, const char *line)
+{
+	char rgb[8], effect[12], glow[12], more;
+	unsigned x;
+
+	if (sscanf(line, "preview rest %7s %11s %11s %c", rgb, effect, glow, &more) != 3 || !hex_rgb(rgb, &x))
+		return 0;
+	s->pv_rgb = x;
+	s->pv_rest = !strcmp(effect, "steady") ? REST_STEADY : !strcmp(effect, "breathe") ? REST_BREATHE : REST_OFF;
+	s->pv_glow = !strcmp(glow, "low") ? GLOW_LOW : !strcmp(glow, "high") ? GLOW_HIGH : GLOW_MEDIUM;
+	return 1;
+}
+
 /* "preview WORD": the part's number, PV_NONE for "off", -1 for anything else */
-static int preview_parse(const char *line)
+static int preview_parse(struct lights_state *s, const char *line)
 {
 	const char *w = line + 8;
 
 	if (!strcmp(w, "off"))
 		return PV_NONE;
+	if (!strncmp(w, "rest ", 5))
+		return preview_rest(s, line) ? PV_REST : -1;
 	for (int i = PV_BAR; i <= PV_BATTERY; i++)
 		if (!strcmp(w, PREVIEW_WORD[i]))
 			return i;
@@ -296,7 +363,7 @@ void lights_line(struct lights_state *s, const struct lights_cfg *c, const char 
 	unsigned long long in, out;
 
 	if (!strncmp(line, "preview ", 8)) {
-		int part = preview_parse(line);
+		int part = preview_parse(s, line);
 
 		if (part < 0)
 			return;
@@ -304,6 +371,12 @@ void lights_line(struct lights_state *s, const struct lights_cfg *c, const char 
 			s->pv_at = now;
 		s->pv_part = part;
 		s->pv_last = now;
+		return;
+	}
+
+	/* The FN switch's Lights Off: a state, kept until said otherwise */
+	if (!strcmp(line, "dark on") || !strcmp(line, "dark off")) {
+		s->dark = line[6] == 'n';
 		return;
 	}
 
@@ -449,21 +522,66 @@ static int low_red(const struct lights_cfg *c, const struct lights_state *s, lon
 	return u < LOW_ON_MS;
 }
 
+/* Breathe: a breath's brightness at each BREATHE_STEP_MS, of 1000, from
+ * dim to bright and back on a cosine, never quite dark */
+static const short BREATHE[BREATHE_MS / BREATHE_STEP_MS] = {
+	60, 66, 83, 111, 150, 198, 254, 317, 385, 456, 530, 604, 675, 743, 806, 862, 910, 949, 977, 994,
+	1000, 994, 977, 949, 910, 862, 806, 743, 675, 604, 530, 456, 385, 317, 254, 198, 150, 111, 83, 66,
+};
+
+/* The rest colour this frame, `effect` its Effect: on, its colour and its
+ * scale in s, and *w the next breath's step */
+static void rest_show(struct lights_state *s, int effect, unsigned rgb, long now, int *w)
+{
+	long t;
+
+	if (effect == REST_OFF) {
+		s->rest_on = 0;
+		s->rest_at = -1;
+		return;
+	}
+	if (!s->rest_on || s->rest_at < 0)
+		s->rest_at = now;
+	s->rest_on = 1;
+	s->rest_rgb = rgb;
+	s->rest_scale = 1000;
+	if (effect != REST_BREATHE)
+		return;
+	t = now - s->rest_at;
+	if (t < 0)
+		t = 0;
+	s->rest_scale = BREATHE[t / BREATHE_STEP_MS % (BREATHE_MS / BREATHE_STEP_MS)];
+	soon(w, BREATHE_STEP_MS - t % BREATHE_STEP_MS);
+}
+
 int lights_frame(const struct lights_cfg *c, struct lights_state *s, long now, int *wait)
 {
 	int bits = 0, w = IDLE_MS, previewing = 0;
+	/* Something to say this frame, so no rest colour: the bar, the level,
+	 * files moving, a pattern, a preview of a part, L2+R2, or the battery
+	 * low enough for its flash (dark between two flashes too, so the red
+	 * reads on its own) */
+	int busy = 0;
 
-	if (s->known && s->plugged && c->bar)
+	s->glow_now = c->glow;
+	if (s->known && s->plugged && c->bar) {
 		bits = bar(s, now, &w);
-	else if (s->known && c->battery)
+		busy = 1;
+	} else if (s->known && c->battery) {
 		bits = level_still(c, s);
+		busy = 1;
+	}
+	if (c->low && s->known && !s->plugged && s->pct < LOW)
+		busy = 1;
 
 	/* Files moving, over the bar or the level, for as long as they move */
 	if (s->mv_on) {
 		int b = moving(c, s, now, &w);
 
-		if (b >= 0)
+		if (b >= 0) {
 			bits = b;
+			busy = 1;
+		}
 	}
 
 	/* The newest pattern over the bar or the level, for its time */
@@ -474,21 +592,37 @@ int lights_frame(const struct lights_cfg *c, struct lights_state *s, long now, i
 			s->ev = LE_NONE;
 		} else {
 			bits = b;
+			busy = 1;
 			soon(&w, pw);
 		}
 	}
 
+	/* Dark (the FN switch's Lights Off): nothing of that shows, and nothing
+	 * of it wakes the gauge. What is asked for, below, still does */
+	if (s->dark) {
+		bits = 0;
+		w = IDLE_MS;
+	}
+
 	/* MENU > Side Lights' preview over all of that, the low red included:
-	 * it is what you are looking at */
+	 * it is what you are looking at. The look at rest's (PV_REST) is the
+	 * rest colour as its line says, over everything but L2+R2. */
 	if (s->pv_part != PV_NONE) {
 		if (now - s->pv_last >= PREVIEW_HOLD_MS) {
 			s->pv_part = PV_NONE;
+		} else if (s->pv_part == PV_REST) {
+			bits = 0;
+			busy = 0;
+			s->glow_now = s->pv_glow;
+			soon(&w, s->pv_last + PREVIEW_HOLD_MS - now);
+			previewing = 1;
 		} else {
 			long t = now - s->pv_at;
 
 			bits = preview_bits(s, s->pv_part, t < 0 ? 0 : t, &w);
 			soon(&w, s->pv_last + PREVIEW_HOLD_MS - now);
 			previewing = 1;
+			busy = 1;
 		}
 	}
 
@@ -499,15 +633,27 @@ int lights_frame(const struct lights_cfg *c, struct lights_state *s, long now, i
 		if (t < ASK_MS && t >= 0) {
 			bits = t / ASK_STEP_MS % 2 ? 0 : lights_level_bits(s->pct);
 			soon(&w, ASK_STEP_MS - t % ASK_STEP_MS);
+			busy = 1;
 		} else {
 			s->asked_at = -1;
 		}
 	}
 
 	/* The red flash shows through everything: it is the bottom light's red,
-	 * which no pattern uses but silence */
-	if (low_red(c, s, now, &w) && !previewing)
+	 * which no pattern uses but silence. Not dark: the player asked for
+	 * no light at all */
+	if (!s->dark && low_red(c, s, now, &w) && !previewing)
 		bits |= L_RED;
+
+	/* The rest colour, when nothing else has anything to say; none while
+	 * dark (the FN switch's Lights Off), but its own preview, which is asked
+	 * for */
+	if (busy || (s->dark && s->pv_part != PV_REST))
+		rest_show(s, REST_OFF, 0, now, &w);
+	else if (s->pv_part == PV_REST)
+		rest_show(s, s->pv_rest, s->pv_rgb, now, &w);
+	else
+		rest_show(s, c->rest, c->rgb, now, &w);
 
 	*wait = w;
 	return bits;
@@ -652,6 +798,10 @@ int lights_map_parse(struct lights_map *m, const char *groups, int count, int le
 	int light = 0;
 
 	memset(m->light, FRAME_NONE, sizeof m->light);
+	memset(m->zone, FRAME_NONE, sizeof m->zone);
+	memset(m->zone_word, 0, sizeof m->zone_word);
+	memset(m->levels, 0, sizeof m->levels);
+	m->zones = 0;
 	m->count = 0;
 	m->level = 0;
 	if (count < 1 || count > FRAME_LEDS_MAX || level < 1 || level > 255)
@@ -692,31 +842,167 @@ int lights_map_parse(struct lights_map *m, const char *groups, int count, int le
 		goto bad;
 	m->count = count;
 	m->level = level;
+	for (int i = 0; i < GLOW_LEVELS; i++)
+		m->levels[i] = level;
 	return 1;
 bad:
 	memset(m->light, FRAME_NONE, sizeof m->light);
 	return 0;
 }
 
-unsigned long lights_frame_text(const struct lights_map *m, int bits, char *out, unsigned long cap)
+int lights_map_levels(struct lights_map *m, const char *levels)
+{
+	const char *p = levels ? levels : "";
+	int v[GLOW_LEVELS];
+
+	for (int i = 0; i < GLOW_LEVELS; i++) {
+		while (*p == ' ' || *p == '\t')
+			p++;
+		v[i] = number(&p);
+		if (v[i] < 1 || v[i] > 255 || (i && v[i] < v[i - 1]))
+			return 0;
+	}
+	while (*p == ' ' || *p == '\t')
+		p++;
+	if (*p)
+		return 0;
+	for (int i = 0; i < GLOW_LEVELS; i++)
+		m->levels[i] = v[i];
+	return 1;
+}
+
+int lights_map_zones(struct lights_map *m, const char *zones)
+{
+	const char *p = zones ? zones : "";
+	int z = 0;
+
+	memset(m->zone, FRAME_NONE, sizeof m->zone);
+	memset(m->zone_word, 0, sizeof m->zone_word);
+	m->zones = 0;
+	while (*p) {
+		size_t n = 0;
+
+		while (*p == ' ' || *p == '\t')
+			p++;
+		if (!*p)
+			break;
+		if (z >= FRAME_ZONES_MAX)
+			goto bad;
+		while ((p[n] >= 'a' && p[n] <= 'z') || (p[n] >= 'A' && p[n] <= 'Z'))
+			n++;
+		if (!n || n >= FRAME_ZONE_WORD || p[n] != ':')
+			goto bad;
+		memcpy(m->zone_word[z], p, n);
+		for (int k = 0; k < z; k++)
+			if (!strcmp(m->zone_word[k], m->zone_word[z]))
+				goto bad;
+		p += n + 1;
+		for (;;) {
+			int a = number(&p), b = a;
+
+			if (a < 0)
+				goto bad;
+			if (*p == '-') {
+				p++;
+				if ((b = number(&p)) < a)
+					goto bad;
+			}
+			if (b >= m->count)
+				goto bad;
+			for (int i = a; i <= b; i++) {
+				if (m->zone[i] != FRAME_NONE)
+					goto bad;
+				m->zone[i] = (unsigned char)z;
+			}
+			if (*p != ',')
+				break;
+			p++;
+		}
+		if (*p && *p != ' ' && *p != '\t')
+			goto bad;
+		z++;
+	}
+	m->zones = z;
+	return 1;
+bad:
+	memset(m->zone, FRAME_NONE, sizeof m->zone);
+	memset(m->zone_word, 0, sizeof m->zone_word);
+	m->zones = 0;
+	return 0;
+}
+
+unsigned lights_map_unlit(const struct lights_map *m, const char *words)
+{
+	const char *p = words ? words : "";
+	unsigned off = 0;
+
+	while (*p) {
+		size_t n = strcspn(p, ",");
+
+		for (int z = 0; z < m->zones; z++)
+			if (strlen(m->zone_word[z]) == n && !strncmp(m->zone_word[z], p, n))
+				off |= 1u << z;
+		p += n;
+		if (*p == ',')
+			p++;
+	}
+	return off;
+}
+
+void lights_look_of(const struct lights_state *s, unsigned unlit, struct lights_look *out)
+{
+	out->glow = s->glow_now;
+	out->rest = s->rest_on;
+	out->rgb = s->rest_rgb;
+	out->scale = s->rest_scale;
+	out->unlit = unlit;
+}
+
+/* One channel of the rest colour: `c` of the colour's brightest `top`, so
+ * the brightest is `level`, times `scale` of 1000 */
+static int rest_channel(unsigned c, unsigned top, int level, int scale)
+{
+	return top ? (int)((c * (unsigned)level * (unsigned)scale + top * 500) / (top * 1000)) : 0;
+}
+
+unsigned long lights_frame_text(const struct lights_map *m, int bits, const struct lights_look *look,
+                                char *out, unsigned long cap)
 {
 	unsigned long used = 0;
+	int level = m->level;
+	unsigned rr = 0, rg = 0, rb = 0, top = 0;
 
 	if (!cap)
 		return 0;
 	out[0] = '\0';
 	if ((unsigned long)m->count * 7 + 1 > cap)
 		return 0;
+	if (look && look->glow >= 0 && look->glow < GLOW_LEVELS && m->levels[look->glow] > 0)
+		level = m->levels[look->glow];
+	if (look && look->rest) {
+		rr = look->rgb >> 16 & 0xff;
+		rg = look->rgb >> 8 & 0xff;
+		rb = look->rgb & 0xff;
+		top = rr > rg ? rr : rg;
+		top = rb > top ? rb : top;
+	}
 	for (int i = 0; i < m->count; i++) {
-		int r = 0, g = 0, light = m->light[i];
+		int r = 0, g = 0, b = 0, light = m->light[i];
 
 		if (light == 0) {
-			r = bits & L_RED ? m->level : 0;
-			g = bits & L_GREEN ? m->level : 0;
+			r = bits & L_RED ? level : 0;
+			g = bits & L_GREEN ? level : 0;
 		} else if (light != FRAME_NONE && light <= 3) {
-			g = bits & (L_GREEN << light) ? m->level : 0;
+			g = bits & (L_GREEN << light) ? level : 0;
 		}
-		used += (unsigned long)snprintf(out + used, cap - used, "%02x%02x00%c", r, g,
+		/* At rest the lights have nothing to say (bits 0): the colour on
+		 * every LED of a zone that is on */
+		if (top && !bits && (m->zone[i] == FRAME_NONE || !(look->unlit >> m->zone[i] & 1u))) {
+			r = rest_channel(rr, top, level, look->scale);
+			g = rest_channel(rg, top, level, look->scale);
+			b = rest_channel(rb, top, level, look->scale);
+		}
+		used += (unsigned long)snprintf(out + used, cap - used, "%02x%02x%02x%c", r, g, b,
 		                                i + 1 < m->count ? ' ' : '\n');
 	}
 	return used;

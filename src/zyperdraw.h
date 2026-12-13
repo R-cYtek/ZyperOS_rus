@@ -30,9 +30,23 @@ void draw_zyper(SDL_Renderer *r, float cx, float cy, float h,
 /* His shadow, on Beard only, drawn before him */
 void zyper_shadow_draw(SDL_Renderer *r, float cx, float cy, float h,
                        float tilt, float k);
-/* His whole body from the side, Try It's hero */
+/* His whole body from the side, Try It's hero, his feet on `ground` about
+ * `cx`, and what he has besides his pose (NULL for none): his cape's colors
+ * (the accent, src/zyper.h's ZY_CAPE), where he is off his place as he flies
+ * (by whole cells; his shadow stays on the ground), and his z's asleep */
+typedef struct {
+	uint32_t cape, cape_in;   /* 0xRRGGBB */
+	float    sx, lift;        /* units: along the screen, and up off the ground */
+	float    zees;            /* how much his z's show, 0 to 1 */
+	uint32_t zees_t;          /* ...ms since they began (zy_zee_at) */
+} zy_body_extra;
 void draw_zyper_body(SDL_Renderer *r, const zy_body_pose *p, int face, float cx, float ground,
-                     float shadow, uint32_t now);
+                     float shadow, uint32_t now, const zy_body_extra *x);
+/* His z's asleep (zy_zee), over a head `h` tall about (cx, cy) as
+ * draw_zyper_pose draws it, on its cells: from the cell nearest (ax, ay)
+ * up and to the right, `t` ms after they began, `alpha` of them */
+void draw_zyper_zees(SDL_Renderer *r, float cx, float cy, float h, float ax, float ay, uint32_t t,
+                     float alpha);
 /* His frames, his shadows and his body's texture let go, before the
  * renderer goes */
 void zyper_textures_free(void);
@@ -41,13 +55,19 @@ void zyper_textures_free(void);
 bool battery_now(int *pct, bool *charging);
 bool battery_empty(void);
 /* Minutes of use left before the battery reaches BATT_EMPTY_PCT, where the
- * handheld saves and powers off, from how fast it has been falling
- * (src/battery_eta.h); -1 while there is none to give: off the cable, fewer
- * than two falls seen since the start or the cable came out. */
+ * handheld saves and powers off, at its average use since the cable came
+ * out (src/battery_eta.h); -1 while there is none to give: on the cable, no
+ * fall's worth of time yet since then. */
 int battery_minutes_left(void);
 /* The same with the gauge's own estimate (batt_gauge_left, -1 for none)
- * blended in: it carries the time until the falls have earned its place */
+ * blended in: it carries the time until the average has earned its place */
 int battery_minutes_left_with(int gauge_min);
+/* The average since the cable came out, kept over a power-off: written to
+ * the device's database at the power-off (battery_eta_keep), and taken back
+ * once at the start before the first reading (battery_eta_restore), which
+ * drops it if a charge came in between (batt_eta_load) */
+void battery_eta_keep(void);
+void battery_eta_restore(void);
 /* Has the player been away long enough to power the device off? */
 bool idle_due(app *a);
 /* The update program at work on an update (downloading, checking its files,

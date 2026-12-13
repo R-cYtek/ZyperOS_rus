@@ -672,6 +672,40 @@ static void asked(void)
 	CHECK(at(&c, &s, 0) == L_ALL, "asked: over the patterns");
 }
 
+/* "dark on" (ZyperOS's FN switch on Lights Off): nothing shows, not the bar,
+ * the level, a pattern, files moving or the low red, until "dark off"; a
+ * preview and L2+R2, which are asked for, still do */
+static void dark(void)
+{
+	struct lights_cfg c = cfg("auto battery");
+	struct lights_state s = battery(60, 1, 0);
+	int w;
+
+	CHECK(at(&c, &s, 0) != 0, "dark: the bar shows before");
+	lights_line(&s, &c, "dark on", 0);
+	CHECK(s.dark && at(&c, &s, 0) == 0 && at(&c, &s, 400) == 0 && at(&c, &s, 1200) == 0, "dark: no bar");
+	lights_frame(&c, &s, 1300, &w);
+	CHECK(w == IDLE_MS, "dark: the bar wakes nothing (%d)", w);
+	s.plugged = 0;
+	CHECK(at(&c, &s, 1400) == 0, "dark: no battery level");
+	lights_line(&s, &c, "level volume 10 20", 1500);
+	lights_line(&s, &c, "cheer", 1500);
+	lights_line(&s, &c, "move 2000000 0", 1500);
+	CHECK(at(&c, &s, 1500) == 0 && at(&c, &s, 1650) == 0, "dark: no level, sparkle or wave");
+	s = battery(3, 0, 0);
+	lights_line(&s, &c, "dark on", 0);
+	CHECK(at(&c, &s, 0) == 0 && at(&c, &s, 150) == 0 && at(&c, &s, 300) == 0, "dark: not even the low red");
+	lights_line(&s, &c, "preview bar", 500);
+	CHECK(at(&c, &s, 900) == BAR(1), "dark: a preview still shows");
+	lights_line(&s, &c, "preview off", 1000);
+	lights_ask(&s, 1000);
+	CHECK(at(&c, &s, 1000) == L_RED, "dark: L2+R2 still flashes the level");
+	lights_line(&s, &c, "dark off", 4000);
+	CHECK(!s.dark && (at(&c, &s, 4000) & L_RED), "dark off: the low red is back");
+	lights_line(&s, &c, "dark maybe", 4100);
+	CHECK(!s.dark, "dark: another word changes nothing");
+}
+
 /* No wake of zero ms anywhere: the gauge would spin */
 static void never_spins(void)
 {
@@ -779,17 +813,207 @@ static void board(void)
 	CHECK(!lights_map_parse(&m, NULL, 23, 40), "no groups");
 
 	lights_map_parse(&m, "0 1 2 3", 5, 40);
-	len = lights_frame_text(&m, 0, text, sizeof text);
+	len = lights_frame_text(&m, 0, NULL, text, sizeof text);
 	CHECK(len == 35 && !strcmp(text, "000000 000000 000000 000000 000000\n"), "dark: every word 0: %s", text);
-	lights_frame_text(&m, L_RED, text, sizeof text);
+	lights_frame_text(&m, L_RED, NULL, text, sizeof text);
 	CHECK(!strcmp(text, "280000 000000 000000 000000 000000\n"), "the red flash: the bottom light red: %s", text);
-	lights_frame_text(&m, L_GREEN | (L_GREEN << 2), text, sizeof text);
+	lights_frame_text(&m, L_GREEN | (L_GREEN << 2), NULL, text, sizeof text);
 	CHECK(!strcmp(text, "002800 000000 002800 000000 000000\n"), "greens at the level, by light: %s", text);
-	lights_frame_text(&m, L_RED | L_GREEN, text, sizeof text);
+	lights_frame_text(&m, L_RED | L_GREEN, NULL, text, sizeof text);
 	CHECK(!strcmp(text, "282800 000000 000000 000000 000000\n"), "red and green together: amber: %s", text);
-	lights_frame_text(&m, L_ALL, text, sizeof text);
+	lights_frame_text(&m, L_ALL, NULL, text, sizeof text);
 	CHECK(!strcmp(text, "002800 002800 002800 002800 000000\n"), "all four: an LED in no light stays dark: %s", text);
-	CHECK(!lights_frame_text(&m, L_ALL, text, 20) && !text[0], "a frame that does not fit: nothing");
+	CHECK(!lights_frame_text(&m, L_ALL, NULL, text, 20) && !text[0], "a frame that does not fit: nothing");
+}
+
+/* RGB lights at rest (lights.h): MENU > LED Lights' Color, Effect,
+ * Brightness and zones on a frame board. The rest colour shows only when
+ * the lights have nothing else to say; any part shows over it in its own
+ * colours, the LEDs it does not light dark. */
+static struct lights_look look_at(const struct lights_cfg *c, struct lights_state *s, long now,
+                                  unsigned unlit, int *bits)
+{
+	struct lights_look l;
+	int w;
+
+	*bits = lights_frame(c, s, now, &w);
+	lights_look_of(s, unlit, &l);
+	return l;
+}
+
+static void rest(void)
+{
+	static const char smartpro[] =
+		"FRAME_LIGHTS=\"0 1-4,12-15 5-8,16-19 9-11,20-22\"\n"
+		"FRAME_LEVELS=\"20 40 60\"\n"
+		"FRAME_ZONES=\"center:0 left:1-11 right:12-22\"\n";
+	struct lights_cfg c;
+	struct lights_state s;
+	struct lights_map m;
+	struct lights_look l;
+	char v[128], text[FRAME_LEDS_MAX * 7 + 1];
+	int bits, w, lit;
+
+	/* The words, and an old line's look: dark at rest, Medium */
+	c = cfg("auto level done cheer -battery");
+	CHECK(c.rest == REST_OFF && c.glow == GLOW_MEDIUM && !c.unlit[0] && c.bar && c.done,
+	      "a line with no rest words: dark at rest, Medium, the parts as they were");
+	c = cfg("auto -battery rest=steady rgb=BEF23C glow=high unlit=left,right");
+	CHECK(c.rest == REST_STEADY && c.rgb == 0xbef23c && c.glow == GLOW_HIGH && !strcmp(c.unlit, "left,right") &&
+	      c.bar && c.low && c.level && c.done && c.cheer && !c.battery,
+	      "rest, rgb, glow and unlit read, the parts left as they say");
+	c = cfg("auto rest=breathe rgb=ff94c8 glow=low");
+	CHECK(c.rest == REST_BREATHE && c.rgb == 0xff94c8 && c.glow == GLOW_LOW, "breathe, lower-case hex, low");
+	c = cfg("auto rest=sparkle rgb=12345 glow=dazzling");
+	CHECK(c.rest == REST_OFF && c.rgb == 0 && c.glow == GLOW_MEDIUM, "words it does not know: dark, Medium");
+	c = cfg("off rest=steady rgb=00ff00");
+	CHECK(!c.bar && !c.low && !c.level && c.rest == REST_STEADY && c.rgb == 0x00ff00,
+	      "every part off and the rest colour on: they are apart");
+	c = cfg("auto -rest=steady");
+	CHECK(c.rest == REST_OFF, "a rest word with a minus is no word");
+
+	/* The board: Brightness's three levels and the Smart Pro's zones */
+	lights_default(smartpro, "FRAME_LIGHTS", v, sizeof v);
+	CHECK(lights_map_parse(&m, v, 23, 40) && m.levels[GLOW_LOW] == 40 && m.levels[GLOW_HIGH] == 40 && m.zones == 0,
+	      "no FRAME_LEVELS or FRAME_ZONES: every Brightness the level, no zones");
+	lights_default(smartpro, "FRAME_LEVELS", v, sizeof v);
+	CHECK(lights_map_levels(&m, v) && m.levels[GLOW_LOW] == 20 && m.levels[GLOW_MEDIUM] == 40 &&
+	      m.levels[GLOW_HIGH] == 60, "Low, Medium, High: 20, 40, 60");
+	CHECK(!lights_map_levels(&m, "40 20 60") && m.levels[GLOW_LOW] == 20, "levels going down: refused, kept");
+	CHECK(!lights_map_levels(&m, "20 40") && !lights_map_levels(&m, "20 40 60 80") &&
+	      !lights_map_levels(&m, "0 40 60") && !lights_map_levels(&m, "20 40 300") && !lights_map_levels(&m, NULL),
+	      "two, four, a dark one, one past 255, none: refused");
+	lights_default(smartpro, "FRAME_ZONES", v, sizeof v);
+	CHECK(lights_map_zones(&m, v) && m.zones == 3 && !strcmp(m.zone_word[0], "center") &&
+	      !strcmp(m.zone_word[2], "right") && m.zone[0] == 0 && m.zone[1] == 1 && m.zone[11] == 1 &&
+	      m.zone[12] == 2 && m.zone[22] == 2, "the Smart Pro's centre light and two rings");
+	for (int i = 0, n = 0; i <= 23; i++) {
+		if (i == 23) {
+			CHECK(n == 23, "every one of its LEDs in a zone: %d", n);
+			break;
+		}
+		n += m.zone[i] != FRAME_NONE;
+	}
+	CHECK(lights_map_unlit(&m, "left,right") == 6 && lights_map_unlit(&m, "center") == 1 &&
+	      lights_map_unlit(&m, "") == 0 && lights_map_unlit(&m, "top,right") == 4,
+	      "the setting's words as zone bits, a word the board has not left alone");
+	{
+		struct lights_map z;
+
+		lights_map_parse(&z, "0 1 2 3", 5, 40);
+		CHECK(!lights_map_zones(&z, "a:0 b:0") && z.zones == 0, "one LED in two zones");
+		CHECK(!lights_map_zones(&z, "a:0 a:1"), "one word twice");
+		CHECK(!lights_map_zones(&z, "a:0-5"), "an LED past the chain");
+		CHECK(!lights_map_zones(&z, "a 0"), "a zone with no LEDs");
+		CHECK(!lights_map_zones(&z, "a:0 b:1 c:2 d:3 e:4 f:0"), "an LED twice past the first");
+		CHECK(lights_map_zones(&z, "") && z.zones == 0, "none: no zones");
+	}
+
+	/* At rest: the colour, its brightest channel at the level, on every
+	 * LED of a zone that is on */
+	lights_map_parse(&m, "0 1 2 3", 5, 40);
+	lights_map_levels(&m, "20 40 60");
+	lights_map_zones(&m, "a:0-1 b:2-4");
+	c = cfg("auto -battery rest=steady rgb=ff8000");
+	s = battery(60, 0, 0);
+	l = look_at(&c, &s, 0, 0, &bits);
+	CHECK(!bits && l.rest && l.rgb == 0xff8000 && l.scale == 1000 && l.glow == GLOW_MEDIUM,
+	      "off the cable, nothing to say: the rest colour, steady");
+	lights_frame_text(&m, bits, &l, text, sizeof text);
+	CHECK(!strcmp(text, "281400 281400 281400 281400 281400\n"), "orange at 40: %s", text);
+	l.unlit = 2;
+	lights_frame_text(&m, bits, &l, text, sizeof text);
+	CHECK(!strcmp(text, "281400 281400 000000 000000 000000\n"), "a zone turned off stays dark: %s", text);
+	c.glow = GLOW_HIGH;
+	l = look_at(&c, &s, 0, 0, &bits);
+	lights_frame_text(&m, bits, &l, text, sizeof text);
+	CHECK(!strcmp(text, "3c1e00 3c1e00 3c1e00 3c1e00 3c1e00\n"), "High: the brightest channel 60: %s", text);
+	/* The FN switch's Lights Off ("dark on"): the rest colour goes dark
+	 * too, and comes back at "dark off" */
+	lights_line(&s, &c, "dark on", 0);
+	l = look_at(&c, &s, 0, 0, &bits);
+	CHECK(!bits && !l.rest, "dark on: no rest colour either");
+	lights_line(&s, &c, "dark off", 0);
+	l = look_at(&c, &s, 0, 0, &bits);
+	CHECK(!bits && l.rest && l.rgb == 0xff8000, "dark off: the rest colour is back");
+	c.glow = GLOW_LOW;
+	lights_line(&s, &c, "cheer", 100);
+	l = look_at(&c, &s, 100, 0, &bits);
+	lights_frame_text(&m, bits, &l, text, sizeof text);
+	CHECK(bits && !l.rest && !strcmp(text, "001400 000000 001400 000000 000000\n"),
+	      "a sparkle over it, in its own green at Low's 20, the rest dark: %s", text);
+	l = look_at(&c, &s, 1100, 0, &bits);
+	CHECK(!bits && l.rest, "the sparkle over: the rest colour again");
+
+	/* Anything to say, and no rest colour */
+	c = cfg("auto -battery rest=steady rgb=ffffff");
+	s = battery(60, 1, 0);
+	l = look_at(&c, &s, 0, 0, &bits);
+	CHECK(bits && !l.rest, "on the cable: the bar, no rest colour");
+	c = cfg("charging -battery rest=steady rgb=ffffff");
+	l = look_at(&c, &s, 0, 0, &bits);
+	CHECK(bits && !l.rest, "and full: the bar still, no rest colour");
+	c = cfg("auto battery rest=steady rgb=ffffff");
+	s = battery(60, 0, 0);
+	l = look_at(&c, &s, 0, 0, &bits);
+	CHECK(bits == BAR(3) && !l.rest, "Battery Level on: the level, no rest colour");
+	c = cfg("auto -battery rest=steady rgb=ffffff");
+	s = battery(8, 0, 0);
+	lit = 0;
+	for (long t = 0; t < 6000; t += 100) {
+		l = look_at(&c, &s, t, 0, &bits);
+		lit += l.rest;
+	}
+	CHECK(!lit, "under 10%% off the cable: dark between the red flashes, never the rest colour");
+	c = cfg("auto -low -battery rest=steady rgb=ffffff");
+	l = look_at(&c, &s, 0, 0, &bits);
+	CHECK(!bits && l.rest, "with Low Battery off, the rest colour at 8%% too");
+	c = cfg("auto -battery rest=steady rgb=ffffff");
+	s = battery(60, 0, 0);
+	lights_line(&s, &c, "level volume 10 20", 0);
+	CHECK(!look_at(&c, &s, 0, 0, &bits).rest && look_at(&c, &s, 1600, 0, &bits).rest,
+	      "the volume's level, then the rest colour after its hold");
+	lights_line(&s, &c, "move 2000000 0", 2000);
+	CHECK(!look_at(&c, &s, 2000, 0, &bits).rest && look_at(&c, &s, 3600, 0, &bits).rest,
+	      "files moving, then the rest colour once they stop");
+	lights_ask(&s, 4000);
+	CHECK(!look_at(&c, &s, 4300, 0, &bits).rest, "L2+R2's dark half: still no rest colour");
+	CHECK(look_at(&c, &s, 6100, 0, &bits).rest, "L2+R2 over: the rest colour");
+	lights_line(&s, &c, "preview bar", 7000);
+	CHECK(!look_at(&c, &s, 7000, 0, &bits).rest, "a part's preview: no rest colour");
+
+	/* Breathe: dim to bright and back over BREATHE_MS, from when it began */
+	c = cfg("auto -battery rest=breathe rgb=00ff00");
+	s = battery(60, 0, 0);
+	l = look_at(&c, &s, 500, 0, &bits);
+	CHECK(l.rest && l.scale == 60, "a breath starts dim: %d", l.scale);
+	CHECK(look_at(&c, &s, 500 + BREATHE_MS / 2, 0, &bits).scale == 1000, "bright at its middle");
+	CHECK(look_at(&c, &s, 500 + BREATHE_MS, 0, &bits).scale == 60, "and dim again");
+	lights_frame(&c, &s, 600, &w);
+	CHECK(w >= 1 && w <= BREATHE_STEP_MS, "breathing wakes for each step: %d", w);
+	c = cfg("auto -battery rest=steady rgb=00ff00");
+	lights_frame(&c, &s, 700, &w);
+	CHECK(w == IDLE_MS, "steady sleeps: %d", w);
+	c = cfg("auto -battery");
+	l = look_at(&c, &s, 800, 0, &bits);
+	CHECK(!l.rest && !bits, "Off: dark at rest, as before");
+
+	/* The rest look's preview, over everything but L2+R2 */
+	s = battery(3, 1, 0);
+	lights_line(&s, &c, "preview rest 74B0FF breathe high", 0);
+	l = look_at(&c, &s, 0, 0, &bits);
+	CHECK(!bits && l.rest && l.rgb == 0x74b0ff && l.glow == GLOW_HIGH && l.scale == 60,
+	      "the preview's colour, Breathe and High, over the charging bar");
+	lights_line(&s, &c, "preview rest 74B0FF off low", 100);
+	l = look_at(&c, &s, 100, 0, &bits);
+	CHECK(!bits && !l.rest && l.glow == GLOW_LOW, "the preview of Off: dark, at Low");
+	lights_line(&s, &c, "preview rest nothex steady low", 200);
+	CHECK(s.pv_rest == REST_OFF, "a preview line that is not a colour is left alone");
+	CHECK(look_at(&c, &s, 100 + PREVIEW_HOLD_MS, 0, &bits).glow == GLOW_MEDIUM && bits,
+	      "the preview held 2.5 s past its last line, then the bar at the setting's Brightness");
+	lights_line(&s, &c, "preview rest 74B0FF steady medium", 5000);
+	lights_line(&s, &c, "preview off", 5100);
+	CHECK(!look_at(&c, &s, 5100, 0, &bits).rest, "preview off: the bar again");
 }
 
 /* One light, red or green and never dark: the R36S's (lights.h, lights_one).
@@ -920,8 +1144,10 @@ int main(void)
 	battery_level();
 	previews();
 	asked();
+	dark();
 	never_spins();
 	one_light();
+	rest();
 	printf("gauge-check: %d checks, %d failed\n", checks, fails);
 	return fails != 0;
 }

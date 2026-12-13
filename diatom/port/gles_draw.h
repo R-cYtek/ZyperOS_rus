@@ -198,17 +198,16 @@ static void upload_frame(const mailbox_frame *f)
 	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 }
 
-/* The launcher's scale on this surface: output pixels per unit of its canvas,
- * whose height is 768 units on every handheld (ZyperOS's src/canvas.h), so
- * the surface's height over 768, and 1 on a taller one. 0.625 on the 640x480
- * panel, 1 on the Brick's 1024x768, 0.9375 on the Smart Pro's 1280x720: the
- * Brick's CPU path draws its bar and On-Screen Stats at the same (brick.c's
- * bar_frame and hud_cpu_update). The width is no measure of it: the Smart
- * Pro's 1280 / 1024 is 1.25, and at that the GPU path drew neither the bar
- * nor the line. */
+/* The launcher's scale on this surface: output pixels per unit of the canvas
+ * the surface's shape makes (canvasfit.h, ZyperOS's src/canvasfit.h). 0.625
+ * on the 640x480 panels, 1 on the Brick's 1024x768, 0.9375 on the Smart
+ * Pro's 1280x720 and on a 720x720 one: the Brick's CPU path draws its bar
+ * and On-Screen Stats at the same (brick.c's bar_frame and hud_cpu_update).
+ * The width alone is no measure of it: the Smart Pro's 1280 / 1024 is 1.25,
+ * and at that the GPU path drew neither the bar nor the line. */
 static float unit_scale(void)
 {
-	return g_surface_h > 0 && g_surface_h < 768 ? (float)g_surface_h / 768.0f : 1.0f;
+	return canvasfit_surface_scale(g_surface_w, g_surface_h);
 }
 
 /* The level bar: the launcher's own pill, from the same code (osdbar.c, which
@@ -217,7 +216,7 @@ static float unit_scale(void)
  * (unit_scale) and redrawn only when the look (the level, its mark moving,
  * the boost past the top), the fade or the theme moves; the slide is the
  * quad's place, in the surface's middle as the launcher puts it in its
- * canvas's (OSDBAR_X is that middle on a 4:3 surface alone). A change of the
+ * canvas's (OSDBAR_X_ON). A change of the
  * fade alone is osdbar_render_look's conversion of what it last painted, not
  * a paint. BGRA with straight alpha, the overlay's own layout, so it goes up
  * the overlay's way. */
@@ -446,13 +445,13 @@ static void draw_scene(const mailbox_frame *f, bool border, bool overlay_live, b
 	if (hud_live)
 		draw_hud(hud_repaint, hud_text_now, hud_st, hud_colors, turned);
 	if (overlay_live) {
-		/* The launcher draws a notice in its 1024-unit screen, as the level
+		/* The launcher draws a notice in its canvas's units, as the level
 		 * bar is drawn (draw_level_bar), so it is scaled to the surface the
-		 * same way: 640 wide on this panel. Drawn at the surface's size
-		 * instead, a notice over 640 units wide - most achievements, "Getting
-		 * hot" - was refused, and a narrower one came out 1.6 times too
-		 * large (2026-11-06). */
-		const float s = ov_scale();
+		 * same way (unit_scale): 0.625 on the 640x480 panels. Drawn at the
+		 * surface's size instead, a notice over 640 units wide - most
+		 * achievements, "Getting hot" - was refused, and a narrower one came
+		 * out 1.6 times too large (2026-11-06). */
+		const float s = unit_scale();
 		float ow = roundf(g_ov_w * s), oh = roundf(g_ov_h * s);
 		float x0 = roundf((g_surface_w - ow) / 2.0f);
 		float y0 = roundf(g_surface_h - oh - g_surface_h / 24.0f);

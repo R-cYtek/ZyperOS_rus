@@ -24,6 +24,7 @@ build-native/zyperos must be built (make native)."""
 import os
 import socket
 import sqlite3
+from contextlib import closing
 import struct
 import subprocess
 import sys
@@ -57,7 +58,6 @@ def ask(sock, line, timeout=10):
     s.settimeout(timeout)
     s.connect(str(sock))
     s.sendall((line + '\n').encode())
-    s.shutdown(socket.SHUT_WR)
     out = b''
     while True:
         b = s.recv(4096)
@@ -124,7 +124,7 @@ def run(tmp, name, setup, wait_s=30.0):
                ZYPEROS_SHARED=str(base / 'shared'), ZYPEROS_WEB=str(base / 'web'),
                ZYPEROS_FONT=str(ROOT / 'res/fonts/menu.ttf'))
     subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
-    with sqlite3.connect(base / 'userdata/zyperos.db') as db:
+    with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db, db:
         db.execute("insert or replace into settings(key,value) values('saver','2')")
     (base / 'ZyperOS/.last').write_text('SFC\nAlpha.sfc\n\n')
     sock = Path(tempfile.gettempdir()) / f'zyperos-saverart-{os.getpid()}-{name}.sock'

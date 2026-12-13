@@ -84,7 +84,7 @@ OUT_WEB = os.path.join(ROOT, "res", "web", "i18n")
 # The languages, in the order the picker lists them: the code the setting
 # keeps and theme.txt carries, the name in its own words, the enum's name, and
 # which numbers take the "one" form. English is first and is the fallback.
-# My five (2026-11-07, docs/design/mock/languages-lab.html): the most
+# My five (2026-11-07, the languages lab): the most
 # spoken languages ZyperOS can draw, in the order of how many speak them; and
 # the three I added the same day, German, Japanese and Italian, after them
 # in the same order. Chinese and Japanese have no plural: their counts are

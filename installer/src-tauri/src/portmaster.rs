@@ -337,7 +337,7 @@ pub fn on_card(root: &Path) -> bool {
 /// Free bytes on the volume at `path`, None when the system doesn't say
 #[cfg(unix)]
 #[allow(clippy::unnecessary_cast)] // statvfs's field types differ between systems
-fn free_bytes(path: &Path) -> Option<u64> {
+pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
     use std::os::unix::ffi::OsStrExt;
     let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
     // SAFETY: statvfs fills the struct it is given from a NUL-terminated path
@@ -346,7 +346,7 @@ fn free_bytes(path: &Path) -> Option<u64> {
 }
 
 #[cfg(windows)]
-fn free_bytes(path: &Path) -> Option<u64> {
+pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
     use std::os::windows::ffi::OsStrExt;
     use windows::core::PCWSTR;
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;

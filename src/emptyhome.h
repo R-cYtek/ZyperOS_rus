@@ -82,7 +82,7 @@ unsigned eh_cheer_ms(void);
 void eh_cheer_draw(SDL_Renderer *r, int games, unsigned t, eh_pose_fn zyper, void *ctx);
 
 /* The geometry, in the launcher's 1024x768 units, which the lab drew
- * (docs/design/mock/empty-home-lab.html) and tools/emptyhome-check.c holds:
+ * (the empty home lab, 2026-11-06) and tools/emptyhome-check.c holds:
  * the cards, and the top of the BIOS line under them */
 /* The two cards share the line from inset to inset, EH_CARD_GAP apart: 476
  * each on a 4:3 canvas, wider on a wider one (src/canvas.h) */

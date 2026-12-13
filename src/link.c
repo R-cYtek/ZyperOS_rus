@@ -164,7 +164,7 @@ bool link_name_of_ssid(const char *ssid, char *out, unsigned n)
 
 bool link_code_typed(const char *typed, char *out, unsigned n)
 {
-	char c[5];
+	char c[LINK_CODE_LEN + 1];
 	int k = 0;
 
 	if (n) out[0] = '\0';
@@ -172,11 +172,11 @@ bool link_code_typed(const char *typed, char *out, unsigned n)
 		unsigned char ch = (unsigned char)*typed;
 
 		if (ch == ' ' || ch == '-') continue;
-		if (!isdigit(ch) || k == 4) return false;
+		if (!isdigit(ch) || k == LINK_CODE_LEN) return false;
 		c[k++] = (char)ch;
 	}
-	if (k != 4 || n < 5) return false;
-	c[4] = '\0';
+	if (k != LINK_CODE_LEN || n < LINK_CODE_LEN + 1) return false;
+	c[LINK_CODE_LEN] = '\0';
 	snprintf(out, n, "%s", c);
 	return true;
 }
@@ -602,7 +602,13 @@ bool link_join_pick(int i, const char *typed)
 	return true;
 }
 
-/* The scan's names that are a link's, as the list */
+/* The scan's names that are a link's, as the list. One with this
+ * handheld's own name is another handheld's and is listed: this one's own
+ * network is never in its scan (link_join_look stops its host first,
+ * hostapd ended and the radio back in station mode, and a radio does not
+ * hear its own beacon). The name ends in the address's last two bytes, so
+ * two handhelds of one model can share it, and skipping it hid each from
+ * the other (every TrimUI had one address until 1.1.2, and so one name). */
 static void take_hosts(void)
 {
 	char ssids[24][LINK_SSID_MAX];
@@ -612,8 +618,7 @@ static void take_hosts(void)
 	for (i = 0; i < n && g.nhosts < LINK_HOSTS_MAX; i++) {
 		char name[LINK_NAME_MAX];
 
-		/* Our own name is no host to join */
-		if (!link_name_of_ssid(ssids[i], name, sizeof name) || !strcmp(ssids[i], g.ssid)) continue;
+		if (!link_name_of_ssid(ssids[i], name, sizeof name)) continue;
 		for (k = 0; k < g.nhosts && strcmp(g.hosts[k], name); k++) { }
 		if (k < g.nhosts) continue;
 		snprintf(g.hosts[g.nhosts], sizeof g.hosts[0], "%s", name);

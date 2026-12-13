@@ -830,14 +830,18 @@ def left_and_back(tab, rig, fixture, say):
     page does, so its place is free at once (p2d's 5 s rule would hold it),
     and Back plays again"""
     check(rig.guests == 1, 'p2d has the page as player 2')
+    left = r'p2d: player 2 left at \d+ ms \(the pass before at -?\d+ ms\): (.*)'
+    before = len(re.findall(left, rig.log.read_text(errors='replace')))
     tab.dt.call('Page.navigate', url='about:blank')
     t0 = time.monotonic()
     check(wait_for(lambda: rig.guests == 0, 30), f'left, its place is free: guests {rig.guests}')
     took = time.monotonic() - t0
     # Free because the page's socket went, not by p2d's 5 s rule: as p2d's
     # log says why. A wall clock of 3.5 s told them apart until a loaded
-    # machine took longer (2026-11-24).
-    why = re.findall(r'p2d: player 2 left at \d+ ms: (.*)', rig.log.read_text(errors='replace'))
+    # machine took longer (2026-11-24). p2d writes the line after it clears
+    # guests in the share (src/p2d/main.c leave()), so the line is waited
+    # for as guests was, not read the moment guests showed it.
+    why = wait_for(lambda: re.findall(left, rig.log.read_text(errors='replace'))[before:], 30)
     check(why and why[-1] != '5 s silent with a frame not acked',
           f'its socket went with the page, not by the 5 s rule: {why[-1:]}, in {took:.1f} s')
     tab.js('history.back()')

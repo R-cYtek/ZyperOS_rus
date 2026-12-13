@@ -1,0 +1,115 @@
+# MENU > System > FN Switch (src/fnswitch.c): what the handheld's switch does
+# while it is on, a job from a list, with a note under each. Fast Forward is
+# hotkeys.ffwd, Night Mode sysmenu.night_mode and Nothing controls.nothing,
+# the same words as where those are named. The notes are one short sentence
+# each: the list's note has two lines.
+
+[fnswitch.row]
+note = A MENU row on System, under Sticks: what the handheld's FN switch (the side switch on the TrimUI Brick, the switch on the Smart Pro's bottom edge) does while it is on. Its value is the job; A opens the list. FN as printed, never translated. Title Case in English
+en = FN Switch
+zh-Hans = FN 开关
+es = Interruptor FN
+pt-BR = Chave FN
+fr = Interrupteur FN
+de = FN-Schalter
+ja = FNスイッチ
+it = Interruttore FN
+
+[fnswitch.mute]
+note = A job of the FN switch, the first and the default where the switch always muted: every sound off while it is on. A named choice and the row's value, as a console's own mute setting says it
+en = Mute
+zh-Hans = 静音
+es = Silencio
+pt-BR = Mudo
+fr = Muet
+de = Stumm
+ja = ミュート
+it = Muto
+
+[fnswitch.lights_off]
+note = A job of the FN switch: the LED lights (panel.side_lights) dark while it is on. A named choice and the row's value
+en = Lights Off
+zh-Hans = 关灯
+es = Luces apagadas
+pt-BR = Luzes apagadas
+fr = Lumières éteintes
+de = Lichter aus
+ja = ライト消灯
+it = Luci spente
+
+[fnswitch.wifi_off]
+note = A job of the FN switch: Wi-Fi off while it is on, and back on after if it was on. A named choice and the row's value. Wi-Fi as menu.wifi writes it
+en = Wi-Fi Off
+zh-Hans = 关闭 Wi-Fi
+es = Wi-Fi apagado
+pt-BR = Wi-Fi desligado
+fr = Wi-Fi coupé
+de = WLAN aus
+ja = Wi-Fi オフ
+it = Wi-Fi spento
+
+[fnswitch.note_mute]
+note = Under the FN Switch list, for Mute: no sound while the switch is on, from the speakers or headphones. One short sentence: the list's note has two lines
+en = No sound while the switch is on, headphones too.
+zh-Hans = 开关打开时没有声音，耳机也一样。
+es = Sin sonido al activarlo, ni en auriculares.
+pt-BR = Sem som com a chave ligada, nos fones também.
+fr = Aucun son tant qu'il est activé, casque compris.
+de = Kein Ton, solange der Schalter an ist, auch über Kopfhörer.
+ja = スイッチがオンの間は音が出ません。ヘッドホンも同じです。
+it = Nessun suono con l'interruttore attivo, anche in cuffia.
+
+[fnswitch.note_ffwd]
+note = Under the FN Switch list, for Fast Forward: a game runs at Fast Forward's speed (the Hotkeys list's) while the switch is on. One short sentence
+en = A game runs at Fast Forward's speed while the switch is on.
+zh-Hans = 开关打开时，游戏以快进速度运行。
+es = El juego va en Avance rápido al activarlo.
+pt-BR = O jogo roda em Avanço rápido com a chave ligada.
+fr = Le jeu va en Avance rapide tant qu'il est activé.
+de = Das Spiel läuft im Vorspulen, solange der Schalter an ist.
+ja = スイッチがオンの間、ゲームを早送りします。
+it = Il gioco va in Avanti veloce con l'interruttore attivo.
+
+[fnswitch.note_night]
+note = Under the FN Switch list, for Night Mode: the screen warmer (Night Mode on) while the switch is on, whatever Night Mode's own row says. One short sentence
+en = Night Mode's warmer screen while the switch is on.
+zh-Hans = 开关打开时，屏幕显示夜间模式的暖色。
+es = La pantalla más cálida del Modo nocturno al activarlo.
+pt-BR = A tela mais quente do Modo noturno com a chave ligada.
+fr = L'écran plus chaud du Mode nuit tant qu'il est activé.
+de = Nachtmodus, solange der Schalter an ist.
+ja = スイッチがオンの間、ナイトモードの暖かい画面になります。
+it = Lo schermo della Modalità notte con l'interruttore attivo.
+
+[fnswitch.note_lights]
+note = Under the FN Switch list, for Lights Off: the LED lights (panel.side_lights) stay dark while the switch is on. One short sentence
+en = The LED lights stay dark while the switch is on.
+zh-Hans = 开关打开时 LED 灯保持熄灭。
+es = Las luces LED se apagan con el interruptor activado.
+pt-BR = As luzes LED ficam apagadas com a chave ligada.
+fr = Les lumières LED restent éteintes tant qu'il est activé.
+de = Die LED-Lichter bleiben aus, solange der Schalter an ist.
+ja = スイッチがオンの間、LEDライトを消します。
+it = Le luci LED restano spente con l'interruttore attivo.
+
+[fnswitch.note_wifi]
+note = Under the FN Switch list, for Wi-Fi Off: Wi-Fi off while the switch is on, and as it was (on, if it was on) when the switch goes off. One short sentence; Wi-Fi as menu.wifi writes it
+en = Wi-Fi is off while the switch is on, and back as it was after.
+zh-Hans = 开关打开时关闭 Wi-Fi，关上后恢复原样。
+es = Wi-Fi apagado al activarlo, y luego como estaba.
+pt-BR = Wi-Fi desligado com a chave ligada, e como estava depois.
+fr = Wi-Fi coupé tant qu'il est activé, puis comme avant.
+de = WLAN aus, solange der Schalter an ist, dann wie zuvor.
+ja = オンの間は Wi-Fi をオフにし、後で元に戻します。
+it = Wi-Fi spento con l'interruttore attivo, poi com'era prima.
+
+[fnswitch.note_nothing]
+note = Under the FN Switch list, for Nothing: the switch does nothing. One short sentence
+en = The switch does nothing.
+zh-Hans = 开关不起作用。
+es = El interruptor no hace nada.
+pt-BR = A chave não faz nada.
+fr = L'interrupteur ne fait rien.
+de = Der Schalter tut nichts.
+ja = スイッチは何もしません。
+it = L'interruttore non fa nulla.

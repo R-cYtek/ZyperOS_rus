@@ -44,6 +44,8 @@ FILES = (
     ("frames-light.bin", "light", "pixel2"),
     ("r36s/frames.bin", "dark", "r36s"),
     ("r36s/frames-light.bin", "light", "r36s"),
+    ("r36s/frames.bin", "dark", "g350"),
+    ("r36s/frames-light.bin", "light", "g350"),
     ("r36s/frames.bin", "dark", "rg35xxsp"),
     ("frames-brick.bin", "dark", "brick"),
     ("frames-brick-light.bin", "light", "brick"),
@@ -89,7 +91,7 @@ def to_pixel(device, x, y):
     if device == "pixel2":       # 640x480, turned counter-clockwise onto 480x640
         lx, ly = x * 0.625, y * 0.625
         return ly, 639 - lx
-    if device in ("r36s", "rg35xxsp"):  # the Pixel 2's, turned back
+    if device in ("r36s", "rg35xxsp", "g350"):  # 640x480 landscape, the Pixel 2's turned back
         return x * 0.625, y * 0.625
     if device == "smartpro":     # 960x720 in the middle of 1280x720
         return 160 + x * 0.9375, y * 0.9375
@@ -144,8 +146,10 @@ def hexof(c):
 def main():
     fails = []
     sys.path.insert(0, os.path.join(ROOT, "tools"))
-    from handhelds import ids
-    for d in ids():
+    # The splash is an image's (sd/<id>): a handheld another's image carries
+    # starts on that image's
+    from handhelds import images
+    for d in images():
         if not any(device == d for _, _, device in FILES):
             fails.append("%s (config/handhelds) has no row in FILES: give it its splash frames" % d)
     points = letter_points()

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The Brick's mute switch shows on the screen and in the log (#482).
 
-ZyperOS reads the Brick's side switch as mute and silences every output,
+ZyperOS reads the Brick's side switch, its FN switch, and with MENU > System >
+FN Switch on Mute (the Brick's own job on a new card) silences every output,
 headphones too. The volume bar used to move while nothing played, and nothing
 on the screen or in the log said why. This runs the host launcher as a Brick
-(--device brick) with the switch forced down (ZYPEROS_MUTE_SWITCH=on, read by
-the host's plat_mute_poll) and up, in both themes, with the volume bar up
+(--device brick) with the switch forced down (ZYPEROS_FN_SWITCH=on, read by
+the host's plat_fn_switch) and up, in both themes, with the volume bar up
 (--osd volume 12):
 
 - the log says "brick: mute switch on" once, or "off" once;
@@ -13,9 +14,15 @@ the host's plat_mute_poll) and up, in both themes, with the volume bar up
 - the volume bar writes "Muted" in **text** after the crossed speaker, and
   shows no step, in a pill only as wide as the two, centered, at the bar's
   height and place; not muted, it shows the steps and no word, 452 wide;
-- a profile with no switch (--device desktop, the Smart Pro's case) says
-  nothing of it and shows the steps, the variable set or not.
+- a profile with no switch (--device desktop) says nothing of it and shows
+  the steps, the variable set or not;
+- the switch down with another job (FN Switch on Night Mode, kept on the
+  card), and the Smart Pro's switch down with its own job, Nothing, mute
+  nothing: the corner and the bar as not muted, and the log says the job
+  the switch holds (src/fnswitch.h).
 """
+import sqlite3
+from contextlib import closing
 import importlib.util
 import os
 import shutil
@@ -32,16 +39,26 @@ t.D = os.path.join(ROOT, "build-native", "mute-shot-check")
 # from its left at (1024 - 596) / 2, its middle at 10 + 44
 STEPS = (214 + 156, 54 - 10, 214 + 494, 54 + 10)
 # The corner, from the fan's left to the battery's tip at 960
-CORNER = (800, 52, 962, 77)
+CORNER = (760, 49, 962, 80)
+
+
+def job(word):
+    """MENU > System > FN Switch kept on the card, or none (the handheld's own)"""
+    with closing(sqlite3.connect(os.path.join(t.D, "userdata", "zyperos.db"))) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)")
+        if word:
+            db.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('fnswitch',?)", (word,))
+        else:
+            db.execute("DELETE FROM settings WHERE key='fnswitch'")
 
 
 def run(name, device, muted, *args):
     """A shot, and the lines it said about the switch."""
     path = os.path.join(t.D, name + ".png")
     env = t.env()
-    env.pop("ZYPEROS_MUTE_SWITCH", None)
+    env.pop("ZYPEROS_FN_SWITCH", None)
     if muted:
-        env["ZYPEROS_MUTE_SWITCH"] = "on"
+        env["ZYPEROS_FN_SWITCH"] = "on"
     p = subprocess.run([t.BIN, "--device", device, "--shot", path] + list(args), env=env,
                        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     with open(os.path.join(t.D, "log"), "a") as log:
@@ -49,7 +66,7 @@ def run(name, device, muted, *args):
     if p.returncode != 0 or not os.path.isfile(path):
         t.ck(False, "%s: the shot failed (exit %d), see %s" % (name, p.returncode, os.path.join(t.D, "log")))
         return None, []
-    said = [l for l in p.stdout.decode("utf-8", "replace").splitlines() if "mute switch" in l]
+    said = [l for l in p.stdout.decode("utf-8", "replace").splitlines() if "mute switch" in l or "fnswitch:" in l]
     return t.zc.load(path, 100), said
 
 
@@ -68,15 +85,28 @@ open(os.path.join(t.D, "Roms/NES/Contra.nes"), "w").close()
 
 for theme in ("light", "dark"):
     text, soft = t.TEXT[theme], t.TEXT_SOFT[theme]
+    job(None)
     on, said_on = run("brick-muted-" + theme, "brick", True, "--theme", theme, "--osd", "volume", "12")
     off, said_off = run("brick-" + theme, "brick", False, "--theme", theme, "--osd", "volume", "12")
     desk, said_desk = run("desktop-" + theme, "desktop", True, "--theme", theme, "--osd", "volume", "12")
-    if None in (on, off, desk):
+    sp, said_sp = run("smartpro-on-" + theme, "smartpro", True, "--theme", theme, "--osd", "volume", "12")
+    job("night")
+    night, said_night = run("brick-night-" + theme, "brick", True, "--theme", theme, "--osd", "volume", "12")
+    job(None)
+    if None in (on, off, desk, sp, night):
         continue
     print("%s:" % theme)
-    t.ck(said_on == ["brick: mute switch on"], "muted, the log says it once: %r" % said_on)
-    t.ck(said_off == ["brick: mute switch off"], "not muted, the log says it once: %r" % said_off)
+    t.ck(said_on == ["fnswitch: the switch on, mute held", "brick: mute switch on"],
+         "muted, the log says it once: %r" % said_on)
+    t.ck(said_off == ["fnswitch: the switch off, mute", "brick: mute switch off"],
+         "not muted, the log says it once: %r" % said_off)
     t.ck(said_desk == [], "no switch, no word of one: %r" % said_desk)
+    t.ck(said_night == ["fnswitch: the switch on, night held", "brick: mute switch off"],
+         "the switch on Night Mode: night held, not muted: %r" % said_night)
+    t.ck(said_sp == ["fnswitch: the switch on, nothing", "brick: mute switch off"],
+         "the Smart Pro's switch on, its own job Nothing: not muted: %r" % said_sp)
+    t.ck(t.count(night, soft, CORNER) == t.count(off, soft, CORNER) and t.count(night, text, STEPS) == 0,
+         "on Night Mode: the corner and the bar as not muted")
     soft_on, soft_off = t.count(on, soft, CORNER), t.count(off, soft, CORNER)
     t.ck(soft_on >= soft_off + 40,
          "the corner's crossed speaker in text-soft, muted only (%d pixels against %d)" % (soft_on, soft_off))

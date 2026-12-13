@@ -24,7 +24,10 @@
  * SDL knows it are src/device/smartpro_input.h's. */
 #include "profile.h"
 #include "smartpro_input.h"
+#include "brick_gpio.h"   /* the same SoC and tree lines as the Brick's */
 #include "../sidelights.h"   /* LIGHTS_ALL */
+#include "../fnswitch.h"    /* FNS_NOTHING */
+#include "../i18n_ids.h"     /* S_LIGHTS_ZONE_CENTER ... */
 
 /* The Brick's core options (src/device/brick_coreopts.c), which its build
  * links too: the same A133P and PowerVR GE8300, and none measured on either
@@ -56,13 +59,21 @@ static const dev_button smartpro_buttons[] = {
  * Pro's own is read (the plan's Task 1) */
 static const char *const smartpro_zones[] = { "cpu_thermal_zone", "gpu_thermal_zone", NULL };
 
+/* LED Lights' zones (src/device/profile.h, light_zones) */
+static const dev_light_zone smartpro_zones_lit[] = {
+	{ "center", S_LIGHTS_ZONE_CENTER },
+	{ "left",   S_LIGHTS_ZONE_LEFT },
+	{ "right",  S_LIGHTS_ZONE_RIGHT },
+	{ NULL, 0 },
+};
+
 const device_profile device_profile_smartpro = {
 	.id = "smartpro",
 	.name = "TrimUI Smart Pro",
 	.short_name = "Smart Pro",
 	/* Allwinner's Linux 4.9 for the A133, the Brick's board's
 	 * (plastron/THIRD-PARTY.md) */
-	.kernel = { "Allwinner", "Smart Pro" },
+	.kernel = "Allwinner",
 	.userdata = "smartpro",
 	.boot_label = "SMARTBOOT",
 	.screen = {
@@ -98,6 +109,14 @@ const device_profile device_profile_smartpro = {
 	.gpu_frames = true,
 	.coreopts = dev_coreopts_brick,
 	.speaker_mono = false,
+	/* Its switch on the bottom edge, PH19 (gpio243) as the Brick's: TrimUI's
+	 * own start script for it exports the pin as "DIP Switch PH19", its
+	 * input daemon reads it, and its scene daemon runs the action the player
+	 * picked for it at each change. ZyperOS read nothing there until MENU >
+	 * System > FN Switch, so it does Nothing on a new card; which way is on
+	 * is taken as the Brick's (1 on) and is not yet seen on a unit */
+	.fn_switch = true,
+	.fn_switch_job = FNS_NOTHING,
 	/* PH3 (GPIO 227) on BLDO3, as the Brick's, run as a duty cycle
 	 * (diatom/port/brick_motor.h): moroboshi69 felt the Hardware Check buzz
 	 * it (2026-11-30), and its log shows bldo3 on at 3.3 V and gpio227
@@ -111,11 +130,15 @@ const device_profile device_profile_smartpro = {
 	 * (usb0, its own address, src/cableid.h), the Brick's system's. Not yet tried on a Smart Pro */
 	.player2 = true,
 	/* The Link Cable over its own Wi-Fi, the same hotspot as Player 2's. Not
-	 * on the USB cable: its kernel is the Brick's, which has no USB host
-	 * (src/device/brick_profile.c) */
+	 * on the USB cable: its kernel is the Brick's, with the USB host
+	 * (src/device/brick_profile.c), but its AXP2202's Type-C logic is off
+	 * (TrimUI's own tree: pmu_usb_typec_used 0), so usbrole never sees a
+	 * sink on its port and never makes it the host; and whether another
+	 * handheld's port takes it for a sink to feed is not known */
 	.link_wifi = true,
 	.link_cable = false,
 	.usb_shared_port = false,
+	.card_slots = 1,          /* one card slot */
 	/* The A133's TCON gamma table and its display engine's saturation, as
 	 * on the Brick (src/panelgamma_sunxi.h) */
 	.screen_colors = true,
@@ -123,6 +146,12 @@ const device_profile device_profile_smartpro = {
 	 * bottom centre and a ring of 11 round each stick, every part as the
 	 * Brick's (moroboshi69's Hardware Check walk, 2026-11-30) */
 	.side_lights = LIGHTS_ALL,
+	/* RGB, with Color, Effect and Brightness at rest; and its three
+	 * places one by one, as its gauge file's FRAME_ZONES names them: the
+	 * centre light (LED 0) and the rings round the left (1-11) and right
+	 * (12-22) sticks, moroboshi69's walk of them */
+	.rgb_lights = true,
+	.light_zones = smartpro_zones_lit,
 	.wifi = DEV_WIFI_BUILTIN,
 	.thermal_zones = smartpro_zones,
 	/* 3.40 V, the Brick's: the same AXP717 and a 4.2 V cell. The chip's own
@@ -131,4 +160,8 @@ const device_profile device_profile_smartpro = {
 	 * TrimUI's tree names a safe voltage of 3.5 V (charger0's pmu_safe_vol,
 	 * firmware 1.1.1). Nothing measured on a Smart Pro */
 	.batt_empty_mv = 3400,
+	.gpio = SMARTPRO_GPIO,
+	.n_gpio = (int)(sizeof SMARTPRO_GPIO / sizeof SMARTPRO_GPIO[0]),
+	/* The port's 5 V: the AXP2202's DRIVEVBUS (sun50iw10p1-trimui-smartpro.dts) */
+	.usb_5v = "axp2202-drivevbus",
 };

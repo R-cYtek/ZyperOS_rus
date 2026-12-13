@@ -18,50 +18,23 @@
  * R3, which the launcher names and draws; in a game Diatom gives the core
  * both sticks and both clicks. */
 #include "profile.h"
+#include "r36s_buttons.h"   /* its keys and sensors, the R36S Plus's too */
+#include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "r36s_input.h"
+#include "r36s_gpio.h"
 #include "r36s_levels.h"     /* R36S_BOOST_VOL_CELLS */
 #include "../sidelights.h"   /* LP_BAR ... */
 
 /* Its core options (src/device/r36s_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_r36s[];
 
-static const dev_button r36s_buttons[] = {
-	{ IN_UP,     "UP",     DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_DOWN,   "DOWN",   DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_LEFT,   "LEFT",   DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_RIGHT,  "RIGHT",  DEV_CAP_DPAD,     DEV_ICON_NONE, 0 },
-	{ IN_ACCEPT, "A",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_BACK,   "B",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_X,      "X",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_Y,      "Y",      DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_L1,     "L1",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	{ IN_R1,     "R1",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	{ IN_L2,     "L2",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	{ IN_R2,     "R2",     DEV_CAP_SHOULDER, DEV_ICON_NONE, 0 },
-	/* The sticks, pressed: drawn as the stick, its name on it */
-	{ IN_L3,     "L3",     DEV_CAP_STICK,    DEV_ICON_NONE, 0 },
-	{ IN_R3,     "R3",     DEV_CAP_STICK,    DEV_ICON_NONE, 0 },
-	/* Round blank keys, the words printed on the body under them: the
-	 * glyph is the word */
-	{ IN_SELECT, "SELECT", DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_START,  "START",  DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	/* FN, printed over a round blank key */
-	{ IN_MENU,   "FN",     DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	{ IN_VOLUP,  "VOL+",   DEV_CAP_ROCKER,   DEV_ICON_NONE, 0 },
-	{ IN_VOLDN,  "VOL-",   DEV_CAP_ROCKER,   DEV_ICON_NONE, 0 },
-	{ IN_POWER,  "POWER",  DEV_CAP_PILL,     DEV_ICON_NONE, 0 },
-};
-
-/* The RK3326's two sensors as px30.dtsi names their zones, as on the
- * Pixel 2 */
-static const char *const r36s_zones[] = { "soc-thermal", "gpu-thermal", NULL };
 
 const device_profile device_profile_r36s = {
 	.id = "r36s",
 	.name = "R36S",
 	.short_name = "R36S",
 	/* ROCKNIX's RK3326 patches, its R36S device tree (from JELOS) */
-	.kernel = { "ROCKNIX", "R36S" },
+	.kernel = "ROCKNIX",
 	.userdata = "r36s",
 	.boot_label = "R36SBOOT",
 	.screen = {
@@ -120,6 +93,37 @@ const device_profile device_profile_r36s = {
 	/* Its OTG port is for the computer and accessories alike; its DC port
 	 * charges */
 	.usb_shared_port = true,
+	/* Two card slots: TF1-OS (sdmmc, mmc0, the system card) and TF2-GAME
+	 * (sdio, mmc1), each with its own card-detect pin (TF2's gpio3 PB6,
+	 * rk3326-gameconsole-r3xs.dtsi; plastron's r36s tree pins the mmc
+	 * aliases so TF2 is mmcblk1). The R36S Plus and the clone boards print
+	 * the same names. plastron's cardslot mounts TF2 (board/r36s's
+	 * /etc/default/cardslot) */
+	.card_slots = 2,
+	.slot2_name = "TF2",
+	/* ...and it is a USB host by default, as ArkOS, dArkOSRE-R36 and
+	 * ArkOS4Clone have it: a USB Wi-Fi adapter (the R36S has no Wi-Fi of its
+	 * own) works on a plain USB-C to USB-A adapter with no question and no
+	 * setting, and it charges from its DC port. USB pads and drives would
+	 * need USB HID and usb-storage, which its kernel, the Pixel 2's
+	 * (board/px2/linux.config), leaves out on both. Its board agrees: the
+	 * OTG port's CC lines say "source" (test.2 fed a Mac that took the sink
+	 * side) and nothing reads an ID pin. plastron's usbrole holds it a host
+	 * (board/r36s's etc/default/usbrole, ROLE=host) and makes it a computer's
+	 * device only while File Transfer over the cable or the Link Cable holds
+	 * it.
+	 *
+	 * While it is held, a computer is what the computer did to the gadget,
+	 * the controller's state (udc_peer, src/udcpeer.h): its PHY's otg-port is
+	 * off in every tree it has and its RK817 reads no power there (test.3,
+	 * 2026-11-28). Each change is said in the log with the kernel's clock, to
+	 * read beside its lines (sd/r36s/device.sh).
+	 *
+	 * And File Transfer says which cable: a USB-A to USB-C one from the
+	 * computer, whose A end always gives power and never asks a C port's CC
+	 * lines (a USB-C to USB-C cable meets the R36S's "source" and the Mac
+	 * waits as a sink). docs/devices/r36s.md, "What the port can tell". */
+	.usb_port = { .host_default = true, .udc_peer = true, .cable_hint = S_XFER_CABLE_A_TO_C },
 	/* No Charge Limit: its DC port feeds a charger of its own, beside the
 	 * RK817's, and no line in its stock tree turns it off. With a charger
 	 * in, the RK817's charger says CHRG_OFF and its input reads 0 V while
@@ -135,8 +139,11 @@ const device_profile device_profile_r36s = {
 	 * Battery Level's four steps or the volume's eight (docs/devices/
 	 * r36s.md, "The light") */
 	.side_lights = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER),
-	/* No radio of its own; a USB adapter on the OTG port, as the Pixel 2
-	 * takes one, not yet tried on an R36S */
+	/* A USB adapter on the OTG port, as the Pixel 2 takes one (docs/devices/
+	 * r36s.md, "Wi-Fi"). Most boards have no radio of their own; some, the
+	 * R36S-V22 for one, have an RTL8723BU soldered on the OTG port's own USB
+	 * lines, which the system sees as an adapter in that port (rtl8xxxu,
+	 * rtlwifi/rtl8723bu_nic.bin), so the answer is the same for both */
 	.wifi = DEV_WIFI_ADAPTER,
 	.thermal_zones = r36s_zones,
 	/* None until a real R36S's cutoff is measured: ROCKNIX's battery table
@@ -145,4 +152,8 @@ const device_profile device_profile_r36s = {
 	 * release, 3.40 V since), so the Pixel 2's 3.45 V would power it off
 	 * with a fifth of the battery left. The level's rule alone. */
 	.batt_empty_mv = 0,
+	.gpio = R36S_GPIO,
+	.n_gpio = (int)(sizeof R36S_GPIO / sizeof R36S_GPIO[0]),
+	/* The port's 5 V: a GPIO 5 V switch, the controller's vbus-supply (rk3326-gameconsole-r36s-zyperos.dts) */
+	.usb_5v = "vcc_host",
 };

@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "sysmenu_screen.h"
+#include "signin_screen.h"
+#include "ss.h"
+#include "usb_mode_screen.h"
 #include "hotkeys_screen.h"
 #include "stickcal_screen.h"
 #include "dmodepreview.h"
@@ -18,6 +21,7 @@
 #include "border_pic.h"
 #include "handframe.h"
 #include "app.h"
+#include "card2_shelf.h"
 #include "bgm.h"
 #include "bgm_menu.h"
 #include "bgm_screen.h"
@@ -28,9 +32,11 @@
 #include "clock_screen.h"
 #include "collect_screen.h"
 #include "devmode.h"
+#include "devtools_screen.h"
 #include "esmedia.h"
 #include "folderart.h"
 #include "homesys_screen.h"
+#include "xfer_screen.h"     /* lib_read_again */
 #include "hotspot.h"
 #include "linebreak.h"
 #include "look.h"
@@ -69,6 +75,7 @@
 #include "usblink.h"
 #include "shaderdemo.h"
 #include "rumble.h"
+#include "fnswitch.h"
 
 #include <math.h>
 #include <sys/stat.h>
@@ -90,6 +97,13 @@ static bool dev_offered(void)
 static bool dev_row_on(void)
 {
 	return usblink_dev_image() ? usblink_developer(db_dev()) : devmode_unlocked(db_dev());
+}
+
+/* Developer Tools' row (src/devtools.h): while the Developer Mode row is
+ * there and says On */
+static bool devtools_offered(void)
+{
+	return dev_offered() && dev_row_on();
 }
 
 /* MENU's USB rows: on a device where usbrole decides (or a shot that
@@ -320,8 +334,8 @@ static void sm_pic_preview(void *app_, int k, int x, int y, int w, int h)
 		const game_entry *g = &v->list.items[v->cursor];
 
 		o = shelf_owner(a, a->sys_cursor, v->cursor);
-		game_media(P_ROMS, a->sys.systems[o].folder, g->file, g->name, ES_COVER, true,
-		           cover, sizeof cover);
+		game_media(game_roms_root(&a->sys.systems[o], g), game_folder(&a->sys.systems[o], g), g->file,
+		           g->name, ES_COVER, true, cover, sizeof cover);
 		if (which) {
 			state_path(a, o, g, st, sizeof st);
 			preview_path(a, o, g, frame, sizeof frame);
@@ -799,7 +813,7 @@ static void menu_choices(app *a, int sys, bool games)
 {
 	/* A system's menu and MENU each their own words: the shelf under MENU
 	 * builds a system's rows too, and must not write over MENU's */
-	static ch_pool PS[PS_SLOTS], PM[14];
+	static ch_pool PS[PS_SLOTS], PM[15];
 	ch_pool *P = games ? PS : PM;
 	int i, n, cur;
 
@@ -1018,6 +1032,7 @@ static void menu_choices(app *a, int sys, bool games)
 	P[1].lab[BATT_BARS] = T(S_PANEL_BATTERY_BARS);
 	P[1].lab[BATT_PCT] = T(S_PANEL_BATTERY_PERCENTAGE);
 	P[1].lab[BATT_TIME] = T(S_PANEL_BATTERY_TIME);
+	P[1].lab[BATT_BOTH] = T(S_PANEL_BATTERY_BOTH);
 	g_pm_choice[PM_BATTERY] = ch_make(&P[1], BATT_MODES, g_batt_mode, false);
 	g_pm_choice[PM_BATTERY].hover = &PM_BATT_HOVER;
 	for (i = 0, cur = 0; i < CHARGE_LIMITS_COUNT; i++) {
@@ -1127,42 +1142,53 @@ static void menu_choices(app *a, int sys, bool games)
 		g_pm_choice[PM_RUMBLE].notes = rnotes;
 		g_pm_choice[PM_RUMBLE].hover = &PM_RUMBLE_HOVER;
 	}
+	{
+		/* FN Switch's jobs, the ones this handheld can do, in the order
+		 * Left and Right step them (pm_fnswitch_step), each with what it
+		 * does while the switch is on (src/fnswitch.h) */
+		static const char *fnotes[FNS_JOBS];
+		fns_job jobs[FNS_JOBS];
+		const fns_job on = fns_job_get();
+
+		n = fns_jobs_offered(fns_caps_here(), jobs);
+		for (i = 0, cur = 0; i < n; i++) {
+			if (jobs[i] == on) cur = i;
+			P[14].lab[i] = fns_job_name(jobs[i]);
+			fnotes[i] = fns_job_note(jobs[i]);
+		}
+		g_pm_choice[PM_FNSWITCH] = ch_make(&P[14], n, cur, false);
+		g_pm_choice[PM_FNSWITCH].notes = fnotes;
+	}
 	g_pm_choice[PM_LANGUAGE] = (menu_choice){ .n = LANG_COUNT, .cur = (unsigned char)i18n_lang(), .own = true };
 }
+
+static sys_ui menu_dev(void);
 
 int menu_build(app *a, screen_id screen, int sys,
                menu_row *out, menu_bufs *b, const char **heading)
 {
 	char ss[WIFI_SSID_MAX];
-	sys_ui u = { 0 };
+	/* Which rows the device has: menu_dev's, the one answer the key
+	 * handler, the menu's opening and a jump to a row read too, so a row
+	 * drawn is the row a key acts on. A row's own flag goes there, never
+	 * here alone: FN Switch's, set here only, left the R36S's System tab
+	 * one row off, A on Storage opening LED Lights */
+	sys_ui u = menu_dev();
 
 	/* Asked once. The cache is why - see menu_wifi - and three rows used to
 	 * ask separately, which is how it got expensive in the first place. */
 	u.wifi  = menu_wifi(ss, sizeof ss);
 	u.ssid  = ss;
 	u.games = screen == SCREEN_GAMES;
-	u.no_wifi = !plat_has_wifi();
-	u.no_bt   = !plat_has_bluetooth();
-	/* USB File Transfer over the cable, or over a phone's tethering */
-	u.cable_xfer = xfer_link_up();
-	/* A way out to the internet with no radio: a phone's tethering */
-	u.online = net_internet(NULL);
-	u.no_developer = !dev_offered();
 	u.developer  = dev_row_on();
 	u.hotspot = hotspot_available();     /* two stats, no fork */
 	/* File Transfer behind the shelf: its row says so, under its name */
 	u.xfer = xs_row_value();
 	u.xfer_cable = xs_row_cable();
-	u.no_lights = !plat_side_light_parts();
-	u.no_rumble = !plat_has_rumble();
-	u.no_sticks = !plat_stick_tuning_here();
 	u.sticks = stickcal_row_value();
-	u.no_screen_colors = !plat_screen_colors_here();
-	u.no_charge_limit = !charge_limit_offered();
+	u.fnswitch = fns_job_name(fns_job_get());
 	u.charge_limit = g_charge_limit;
-	u.no_usb_power = !usb_power_offered();
 	u.usb_auto = g_usb_auto;
-	u.no_usb_wait = !usb_wait_row();
 	u.tab = g_tabs.at;
 
 	if (u.games) {
@@ -1231,8 +1257,13 @@ int menu_build(app *a, screen_id screen, int sys,
 	} else {
 		aout_state ao = aout_now();
 
+		u.ss_no_key = !ss_have_dev();
+		u.ss_in     = ss_signed_in();
+		u.ss_name   = u.ss_in ? ss_user() : NULL;
+		u.ss_again  = ss_sign_in_again();
 		u.ra_in     = ra_signed_in();
 		u.ra_name   = u.ra_in ? ra_user() : NULL;
+		u.ra_again  = ra_sign_in_again();
 		/* A check the page started may have ended after it closed */
 		sgdb_try_poll();
 		/* Downloads: how far a run behind the screens has got, else what
@@ -1270,7 +1301,8 @@ int menu_build(app *a, screen_id screen, int sys,
 
 			u.homesys = homesys_value(hs, sizeof hs);
 		}
-		u.battery = g_batt_mode == BATT_TIME ? T(S_PANEL_BATTERY_TIME)
+		u.battery = g_batt_mode == BATT_BOTH ? T(S_PANEL_BATTERY_BOTH)
+		          : g_batt_mode == BATT_TIME ? T(S_PANEL_BATTERY_TIME)
 		          : g_batt_mode == BATT_PCT ? T(S_PANEL_BATTERY_PERCENTAGE) : T(S_PANEL_BATTERY_BARS);
 		u.ui_sounds  = uisound_setting_name(uisound_setting());
 		u.menu_music = bgm_menu_value(bgm_on(), bgm_count());
@@ -1383,6 +1415,8 @@ void look_load(void)
  * again too; cards and marks drawn in the old colors are drawn again. */
 static void look_change(app *a, const look *l)
 {
+	const int was = look_now()->accent;
+
 	look_set(l);
 	look_bar_colors();
 	db_set_str(db_dev(), "look.accent", DS_ACCENT_ID[l->accent]);
@@ -1394,6 +1428,8 @@ static void look_change(app *a, const look *l)
 	db_set_str(db_dev(), "look.focus", look_focus_word(l->focus));
 	theme_init(theme_appearance());
 	theme_changed(a);
+	/* LED Lights' Theme Accent at rest follows it (src/sidelights.h) */
+	if (l->accent != was) lights_accent_changed();
 }
 
 /* A time of day, `m` minutes in, as MENU > Clock writes one: "7:00 AM",
@@ -2402,6 +2438,92 @@ static const int FOCUS_NOTE[LOOK_FOCUSES] = {
  * on the list itself */
 static menu_choice g_lk_choice[LK_ROWS];
 
+/* What the device has, as the tabbed MENU's rows ask it (sys_menu_tab_rows):
+ * one answer for the key handler, the menu's opening and a jump to a row, so
+ * a row's place is the same in all three */
+static sys_ui menu_dev(void)
+{
+	return (sys_ui){ .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(),
+	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
+	                 .no_developer = !dev_offered(),
+	                 .no_devtools = !devtools_offered(),
+	                 .no_lights = !plat_side_light_parts(),
+	                 .no_screen_colors = !plat_screen_colors_here(),
+	                 .no_charge_limit = !charge_limit_offered(),
+	                 .no_usb_power = !usb_power_offered(),
+	                 .no_usb_wait = !usb_wait_row(),
+	                 /* the same rule as the build's (menu_build): a card with
+	                  * the update program has the row */
+	                 .update = up_have() ? "" : NULL,
+	                 .no_strength = !screen_strength_shown(),
+	                 .no_shader = !plat_gpu_shaders(),
+	                 .no_night = !plat_night_here(),
+	                 .no_rumble = !plat_has_rumble(),
+	                 .no_sticks = !plat_stick_tuning_here(),
+	                 .no_fnswitch = !plat_has_fn_switch() };
+}
+
+/* The account a kind that needs one sent the player to (DESIGN.md 11.53):
+ * PM_SS or PM_RA, PM_ROWS for none. Downloads and the Achievements page close
+ * on it (sys_menu_account_pending), and the tabbed MENU opens on Connections
+ * with the cursor on that row (account_land). */
+static pm_row g_to_account = PM_ROWS;
+
+/* Where a row is in Connections as the device has it, -1 for nowhere */
+static int connections_place(const sys_ui *dev, pm_row r)
+{
+	pm_row ids[PM_ROWS];
+	int n = sys_menu_tab_rows(dev, PT_CONNECTIONS, ids), k;
+
+	for (k = 0; k < n && ids[k] != r; k++) ;
+	return k < n ? k : -1;
+}
+
+bool sys_menu_to_account(bool ra)
+{
+	sys_ui dev = menu_dev();
+	pm_row r = ra ? PM_RA : PM_SS;
+
+	/* No row to go to: no radio and no phone's way out */
+	if (connections_place(&dev, r) < 0) return false;
+	g_to_account = r;
+	return true;
+}
+
+bool sys_menu_account_pending(void)
+{
+	return g_to_account != PM_ROWS;
+}
+
+void sys_menu_account_clear(void)
+{
+	g_to_account = PM_ROWS;
+}
+
+/* The jump itself, with the tabbed MENU open: Connections, its name sliding
+ * in from where the tabs were, as L1 and R1 do, and the cursor on the row.
+ * True when it went. */
+static bool account_land(void)
+{
+	sys_ui dev = menu_dev();
+	pm_row r = g_to_account;
+	int k;
+
+	g_to_account = PM_ROWS;
+	if (r == PM_ROWS || (k = connections_place(&dev, r)) < 0) return false;
+	if (g_tabs.at != PT_CONNECTIONS) {
+		g_tabs.from = g_tabs.at;
+		g_tabs.dir = PT_CONNECTIONS > g_tabs.at ? +1 : -1;
+		g_tabs.at = PT_CONNECTIONS;
+		g_tabs.t0 = anim_now();
+		if (!g_tabs.t0) g_tabs.t0 = 1;
+	}
+	g_menu_epoch++;
+	g_tab_row[PT_CONNECTIONS] = r;
+	g_menu_sel_to = k;
+	return true;
+}
+
 const menu_choice *theme_choices(void)
 {
 	return g_lk_choice;
@@ -2747,14 +2869,17 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		/* The system's own color, not the menu's. This acts on the shelf you
 		 * are looking at, and menu_draw already follows that rule everywhere
 		 * else. */
-		if (sel == SM_BOXART)
+		/* A kind there that needs an account closes this menu: the
+		 * account's row is the ZyperOS menu's (zyperos_menu_for) */
+		if (sel == SM_BOXART) {
 			downloads_page(a, a->sys.systems[a->sys_cursor].folder);
+			if (sys_menu_account_pending()) return MENU_DONE;
+		}
+		/* The card read again behind the shelf, as a start reads it, Zyper
+		 * saying so at once (lib_read_again, DESIGN.md 11.79): the menu
+		 * closes, and the shelf works on while it reads */
 		if (sel == SM_RESCAN) {
-			wait_panel(a, a->sys.systems[a->sys_cursor].name, T(S_LIBRARY_SCANNING));
-			rescan_all(a);
-			/* Close, rather than redraw this menu over a shelf that may have
-			 * just lost the system it was built for. Acting and closing is
-			 * also what pressing it means. */
+			lib_read_again(a, true);
 			return MENU_DONE;
 		}
 		return MENU_STAY;
@@ -2763,22 +2888,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	/* The row's identity rather than its position: a device with no radio has
 	 * fewer of them, and the same list the build used says which is which. */
 	{
-		sys_ui dev = { .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(),
-		               .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
-		               .no_developer = !dev_offered(),
-		               .no_lights = !plat_side_light_parts(),
-		               .no_screen_colors = !plat_screen_colors_here(),
-		               .no_charge_limit = !charge_limit_offered(),
-		               .no_usb_power = !usb_power_offered(),
-		               .no_usb_wait = !usb_wait_row(),
-		               /* the same rule as the build's (menu_build): a card with
-		                * the update program has the row */
-		               .update = up_have() ? "" : NULL,
-		               .no_strength = !screen_strength_shown(),
-		               .no_shader = !plat_gpu_shaders(),
-		               .no_night = !plat_night_here(),
-		               .no_rumble = !plat_has_rumble(),
-		               .no_sticks = !plat_stick_tuning_here() };
+		sys_ui dev = menu_dev();
 		pm_row ids[PM_ROWS];
 		int n = sys_menu_tab_rows(&dev, (pm_tab)g_tabs.at, ids);
 
@@ -2819,6 +2929,22 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	/* Power Button, Press or Hold (src/powerhold.h): two choices, so A
 	 * switches it as Left and Right do. Saved as its word, which portkeys
 	 * reads from the same database as a port starts. */
+	/* FN Switch: its jobs round both ways, a set of names, in the list's
+	 * order; A opens the list (its choices). The switch, if on, lets go of
+	 * the old job and takes the new one at once (fns_job_set) */
+	if (sel == PM_FNSWITCH && d) {
+		fns_job jobs[FNS_JOBS];
+		const int n = fns_jobs_offered(fns_caps_here(), jobs);
+		const fns_job was = fns_job_get();
+		int k, at = 0;
+
+		for (k = 0; k < n; k++)
+			if (jobs[k] == was) at = k;
+		if (n < 2) return MENU_STAY;
+		fns_job_set(jobs[((at + d) % n + n) % n]);
+		redraw_now();
+		return MENU_CHANGED;
+	}
 	if (sel == PM_POWER && (d || key == IN_ACCEPT)) {
 		powerhold_set_mode(!powerhold_mode());
 		db_set_str(db_dev(), POWERHOLD_KEY, powerhold_mode() ? "hold" : "press");
@@ -2963,8 +3089,9 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		clock24_save(!g_clock24);
 		return MENU_CHANGED;
 	}
-	/* Bars, Percentage or Time Left: three positions round, as Charge Limit
-	 * goes, Right forward and Left back (A opens the list), saved as its word */
+	/* Bars, Percentage, Time Left or Both: four positions round, as Charge
+	 * Limit goes, Right forward and Left back (A opens the list), saved as its
+	 * word */
 	if (sel == PM_BATTERY && (d || key == IN_ACCEPT)) {
 		g_batt_mode = (g_batt_mode + (d < 0 ? BATT_MODES - 1 : 1)) % BATT_MODES;
 		db_set_str(db_dev(), "battery_icon", BATT_IDS[g_batt_mode]);
@@ -3045,7 +3172,18 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		if (!random_pick(a, true, &g_pick.shelf, &g_pick.game)) break;
 		g_pick.hold_ms = 700;
 		return MENU_DONE;
-	case PM_XFER:         xfer_screen(a); break;
+	/* With a computer on the cable that Flash Drive can take, the menu
+	 * closes and the shelf asks Web Portal or Flash Drive (usb_mode_ask);
+	 * otherwise File Transfer, over the cable or Wi-Fi, as always */
+	case PM_XFER:
+		if (usb_mode_offered()) {
+			g_usb_mode_due = true;
+			return MENU_DONE;
+		}
+		xfer_screen(a);
+		break;
+	case PM_SS:           return ss_account_row(a);
+	case PM_RA:           return ra_account_row(a);
 	case PM_LIGHTS:       lights_screen(a); break;
 	case PM_HOTKEYS:      hotkeys_screen(a); break;
 	case PM_STICKS:       stickcal_screen(a, NULL, NULL); break;
@@ -3053,9 +3191,19 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_HOMESYS:      homesys_screen(a); return MENU_CHANGED;
 	case PM_LANGUAGE:     language_screen(a); return MENU_CHANGED;
 	/* These three say how they went, which is Zyper's to answer */
-	/* Every download of game data (src/dl_screen.h): the Scraper's page,
-	 * the achievements download's and the accounts are behind it */
-	case PM_SCRAPER:      return downloads_screen(a);
+	/* Every download of game data (src/dl_screen.h): the Scraper's page
+	 * and the achievements download's are behind it */
+	case PM_SCRAPER: {
+		menu_result r = downloads_screen(a);
+
+		/* A kind that needs an account sent the player on: this menu, at
+		 * its row in Connections */
+		if (account_land()) {
+			redraw_now();
+			return MENU_STAY;
+		}
+		return r;
+	}
 	case PM_BT:           bt_screen(a); break;
 	case PM_CLOCK:        clock_screen(a); break;
 	case PM_MUSIC:        bgm_screen(a); break;
@@ -3070,6 +3218,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_SCREEN:       screen_colors_page(a, NULL, NULL, NULL); return MENU_CHANGED;
 	case PM_UPDATE:       update_screen(a); break;
 	case PM_ABOUT:        about_screen(a); break;
+	case PM_DEVTOOLS:     devtools_screen(a); break;
 	/* A game by its name: the menu closes once one is picked, and it starts */
 	case PM_SEARCH:
 		if (!search_screen(a, &g_pick.shelf, &g_pick.game)) break;
@@ -3095,20 +3244,7 @@ void zyperos_menu_for(app *a, int screen)
 	st.choices = c.bufs.choice;
 
 	if (st.tabs) {
-		sys_ui dev = { .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(),
-		               .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
-		               .no_developer = !dev_offered(),
-		               .no_lights = !plat_side_light_parts(),
-		               .no_screen_colors = !plat_screen_colors_here(),
-		               .no_charge_limit = !charge_limit_offered(),
-		               .no_usb_power = !usb_power_offered(),
-		               .no_usb_wait = !usb_wait_row(),
-		               .update = up_have() ? "" : NULL,
-		               .no_strength = !screen_strength_shown(),
-		               .no_shader = !plat_gpu_shaders(),
-		               .no_night = !plat_night_here(),
-		               .no_rumble = !plat_has_rumble(),
-		               .no_sticks = !plat_stick_tuning_here() };
+		sys_ui dev = menu_dev();
 		pm_row ids[PM_ROWS];
 		int n, k;
 
@@ -3135,10 +3271,28 @@ void zyperos_menu_for(app *a, int screen)
 	} else {
 		g_pick.shelf = -1;
 		menu_run(a, &st, sysmenu_build, sysmenu_key, &c);
+		/* A console's Downloads sent the player to an account: the
+		 * ZyperOS menu is the home's, so the shelf goes back up to the
+		 * systems (as B does) and the menu opens there, at the row. B
+		 * closes it onto the console's card. */
+		if (sys_menu_account_pending() && a->running && !want_quit) {
+			pm_row r = g_to_account;
+
+			g_to_account = PM_ROWS;
+			a->screen = SCREEN_SYSTEMS;
+			evict_far(&a->view[a->sys_cursor], TEX_KEEP_FAR);
+			g_tabs.at = PT_CONNECTIONS;
+			g_tab_row[PT_CONNECTIONS] = r;
+			zyperos_menu_for(a, SCREEN_SYSTEMS);
+			return;
+		}
 	}
 	/* A game Random Game or Search Games picked, once the menu has gone */
 	if (g_pick.shelf >= 0 && a->running && !want_quit) pick_launch(a);
 	g_pick.shelf = -1;
+	/* USB File Transfer's question, over the shelf the menu closed to */
+	if (g_usb_mode_due && a->running && !want_quit) usb_mode_ask(a);
+	g_usb_mode_due = false;
 }
 
 void zyperos_menu(app *a)
@@ -3221,6 +3375,7 @@ void sysmenu_rows_report(app *a)
 	menu_rows_print("theme", rows, n, LOOK_SOUND, g_lk_choice);
 	n = night_page_build(&nv, rows, MENU_MAX_ROWS, &h);
 	menu_rows_print("night", rows, n, NIGHT_SOUND, g_np_choice);
+	lights_rows_report();
 }
 
 /* MENU > Power Button as saved: "hold" is Hold, anything else Press, the

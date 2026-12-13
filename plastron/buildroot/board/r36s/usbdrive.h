@@ -18,7 +18,6 @@
 #define DEV_PART_STAT  "/sys/class/block/mmcblk0p3/stat"
 #define DEV_GADGET     "/sys/kernel/config/usb_gadget/px2"
 #define DEV_VBUS_IN    NULL
-#define DEV_INQUIRY    "ZyperOS R36S card"
 #define DEV_TURNED     false
 #define DEV_PORT_HOLD  "/run/usbrole/device"
 #define DEV_KEY_A      BTN_EAST

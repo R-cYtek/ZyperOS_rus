@@ -21,6 +21,11 @@ CFLAGS  += -Iinclude -Isrc -Ivendor/rcheevos/include -Ivendor/lz4
 # serialize_size() into a call to a different function entirely and made state
 # saving report "no state" while every freshly built file was correct.
 CFLAGS  += -MMD -MP
+# The first thread's name is kept (src/thname.c): its prctl and
+# pthread_setname_np must be what a core's calls reach, so they are exported
+ifneq ($(shell uname -s),Darwin)
+LDFLAGS += -Wl,--dynamic-list=src/thname.dynlist
+endif
 # zlib for zipped ROMs (src/zip.c), on every port
 LDFLAGS += -lz
 # liblzma, for a zip's LZMA entries (src/zip.c): the system's own, which
@@ -34,7 +39,7 @@ LDFLAGS += $(LZMA_LIBS)
 # Objects live under build/$(PORT)/ so host and cross builds cannot collide:
 # a leftover x86 main.o in a device link fails late and confusingly.
 BUILD := build/$(PORT)
-SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/border.c src/loadpic.c src/loading.c port/$(PORT).c
+SRC   := src/main.c src/cheevos.c src/cheats.c src/core.c src/env.c src/scale.c src/audio.c src/save.c src/proto.c src/options.c src/zip.c src/levels.c src/screens.c src/chord.c src/stick.c src/hw.c src/now.c src/emumeter.c src/corefail.c src/player2.c src/statefile.c src/pace.c src/flipwatch.c src/fdsdisk.c src/sgb.c src/border.c src/loadpic.c src/loading.c src/thname.c src/mic.c port/$(PORT).c
 # Expanded where it is used, not here: a port's block below adds its own files
 # to SRC (the Pixel 2's bar, port/osdbar.c), and := took the list before they
 # were in it, so they were never built and the link failed.
@@ -87,9 +92,19 @@ endif
 
 .PHONY: all clean check check-seam check-proto check-port check-power \
         check-corefacts check-cheevos check-screens check-chord check-stick check-bounds check-copies \
-        check-rumble check-rumble-e2e check-statefile stub run-stub
+        check-rumble check-rumble-e2e check-statefile check-cpuborder stub run-stub
 
 all: $(BIN)
+
+
+# The port's own files (port/$(PORT).c and those its port/$(PORT).mk adds)
+# as its device build compiles them, syntax only: ZyperOS's
+# check-device-compile runs it for each handheld's port (ZYDEV_DIATOM_PORT),
+# on Linux with the port's libraries' headers, so the files compiled are
+# the ones the port's build names, never a list kept beside it
+.PHONY: port-syntax
+port-syntax:
+	$(CC) $(filter-out -MMD -MP,$(CFLAGS)) -fsyntax-only $(filter port/%,$(SRC))
 
 
 # A libretro core that is not an emulator, so Diatom can be exercised end to end
@@ -119,7 +134,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-coreend check-rtc check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-mic
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -247,6 +262,28 @@ $(BORDER_TEST): test/border_test.c src/border.c src/border.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-result -O2 \
 	      -Isrc -o $@ test/border_test.c src/border.c
+
+# The Border on the Brick's CPU path (port/cpuborder.h): the host's picture
+# kept as handed and the panel-size copy made only when a CPU frame paints,
+# once a picture, never at each of the Blur's (every sixth frame); a frame
+# with a Border and room around it the GPU's. Then port/brick.c itself, which
+# needs the device to build: gl_wanted sends such a frame to the GPU, and
+# cpu_border makes no panel-size copy. Offline: the header alone.
+CPUBORDER_TEST := $(BUILD)/cpuborder-test
+
+check-cpuborder: $(CPUBORDER_TEST)
+	@./$(CPUBORDER_TEST)
+	@awk '/^static bool gl_wanted\(/,/^}/' port/brick.c | grep -q 'cpuborder_gpu(' || \
+		{ echo "  FAIL port/brick.c: gl_wanted keeps a bordered frame on the CPU (no cpuborder_gpu)"; exit 1; }
+	@awk '/^static void cpu_border\(/,/^}/' port/brick.c > $(BUILD)/cpu_border.c; \
+	grep -q 'cpuborder_keep(' $(BUILD)/cpu_border.c && ! grep -q 'cpuborder_panel(' $(BUILD)/cpu_border.c || \
+		{ echo "  FAIL port/brick.c: cpu_border makes more than a kept copy of each picture handed"; exit 1; }
+	@echo "cpuborder: port/brick.c routes a bordered frame to the GPU and keeps the host's picture only"
+
+$(CPUBORDER_TEST): test/cpuborder_test.c port/cpuborder.h include/diatom_port.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
+	      -Iinclude -Iport -o $@ test/cpuborder_test.c
 
 # The frame loop's rule for a late turn at 1x (src/pace.h): a debt kept, a
 # stall's dropped, and the rest of one dropped once the sound queue is back at
@@ -549,6 +586,26 @@ check-hotkeys:
 	@python3 test/hotkeys.py
 .PHONY: check-hotkeys
 
+# The Microphone hotkey (src/mic.h, test/mic.py): the stub core asks for a
+# microphone as dsperate-lr asks for the DS's and opens it at a frame; before
+# that SELECT+Y is the game's, after it SELECT+Y held reads a frame of loud,
+# moving noise every frame until Y is let go and silence every other frame,
+# the game never seeing that SELECT or Y; RUN hotkeys= mic:x moves it, and a
+# core with no microphone keeps SELECT+Y. Skipped unbuilt.
+check-mic:
+	$(FRESH_IF_BUILT)
+	@python3 test/mic.py
+.PHONY: check-mic
+
+# Auto Off in a game played with the sticks alone (test/idlesticks.py): a
+# stick off its dead middle, the left or the right, whatever the core does
+# with it, is somebody there, and IDLE comes only once they rest. Skipped
+# unbuilt.
+check-idlesticks:
+	$(FRESH_IF_BUILT)
+	@python3 test/idlesticks.py
+.PHONY: check-idlesticks
+
 # A screenshot felt and heard as it is taken (test/shotfeel.py): one buzz a
 # shot at RUN rumble='s level and none at 0, HOTKEY key=shot as it is taken
 # and before its SHOT path=, the file the core's frame pixel for pixel, and the
@@ -568,6 +625,22 @@ check-coreend:
 	$(FRESH_IF_BUILT)
 	@python3 test/coreend.py
 .PHONY: check-coreend
+
+# Diatom's first thread keeps its name when a core renames the thread it runs
+# on (test/thname.py): /proc/<pid>/comm says "diatom" through a game's start,
+# frames and reset. Linux only, skipped unbuilt.
+check-thname:
+	$(FRESH_IF_BUILT)
+	@python3 test/thname.py
+.PHONY: check-thname
+
+# A game's freed memory back to the system when it ends (test/heaptrim.py):
+# the stub takes 96 MB in small blocks and frees them; the resident set after
+# must be near what it was before. Linux only (glibc's heap), skipped unbuilt.
+check-heaptrim:
+	$(FRESH_IF_BUILT)
+	@python3 test/heaptrim.py
+.PHONY: check-heaptrim
 
 # A cartridge's clock kept apart from its battery (RETRO_MEMORY_RTC, Gambatte's
 # MBC3): <rom>.rtc written on the way out and read in at the next start
@@ -592,6 +665,17 @@ check-player2:
 	$(FRESH_IF_BUILT)
 	@python3 test/player2.py
 .PHONY: check-player2
+
+# Same Buttons end to end (diatom.h's diatom_input_set_same): port 1 reads
+# port 0's buttons and stick, through the same map, from SETSAME on=1 to
+# on=0; port 1 given port 0's device once; refused between games, while a
+# guest of player 2 has port 1 and on a core with one port; player 2's on
+# turns it off; off at every RUN. On check-player2's terms: a few seconds,
+# the stub core, skipped unbuilt.
+check-samebuttons:
+	$(FRESH_IF_BUILT)
+	@python3 test/samebuttons.py
+.PHONY: check-samebuttons
 
 # The port's audio contract: falls back, is idempotent, and ALWAYS returns.
 # The last one is the reason this exists - a close that joins a stuck audio

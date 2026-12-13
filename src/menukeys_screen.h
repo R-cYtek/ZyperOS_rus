@@ -6,6 +6,7 @@
  * rules): the table kept on the card, the screenshot of the screen and its
  * notice, and the lock. */
 #include "app.h"
+#include "menubutton.h"
 #include "menukeys.h"
 
 #include <SDL.h>
@@ -18,6 +19,19 @@ void mk_init(app *a);
 /* The table in force; and a new one, kept */
 const mk_table *mk_now(void);
 void mk_put(const mk_table *t);
+
+/* The MENU Button in force (src/menubutton.h), read with the table; a new
+ * one, kept and told to everything that reads it (the buttons, the glyphs,
+ * the tutorial's drawing and words, Home's chord), unless this handheld does
+ * not offer it. And the word that names it: FN, R3, SELECT. */
+mb_choice mk_menu_button(void);
+void mk_set_menu_button(mb_choice c);
+/* The same, worn and not kept: a shot's (--menu-button) */
+void mk_wear_menu_button(mb_choice c);
+/* The word MENU is named by, and whether it is held to open it: the
+ * handheld's own key's where it has one (mb_shown), else the MENU Button's */
+const char *mk_menu_word(void);
+bool mk_menu_held(void);
 
 /* Over every screen, under the bar (plat_set_overlay's, beside the replug
  * message): "Screenshot saved" once the picture is on the card */
@@ -89,6 +103,11 @@ bool mk_lock_game(app *a, SDL_Texture *frame);
  * ground then. True when Auto Off came while it was locked, for the caller
  * to say POWER; false once it is opened */
 bool mk_lock_port(app *a, SDL_Texture *frame);
+/* POWER clicked with music playing (src/powerhold.h) locks the same way: on
+ * a screen of the launcher's through plat_power_on_music's hook (mk_init),
+ * over a game as Diatom paused for it (PAUSED, "power"). The next lock is
+ * that one's, for the log */
+void mk_lock_by_power(void);
 /* How many times the lock has been opened again since the start */
 unsigned mk_unlocks(void);
 /* While the tutorial runs: the lock's chord locks nothing, and is counted

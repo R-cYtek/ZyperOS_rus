@@ -2,13 +2,13 @@
 window.ZYPEROS_LANG = "es";
 window.ZYPEROS_PLURAL = n => n === 1 ? 0 : 1;
 window.ZYPEROS_STRINGS = {
-  "play.name": "Multijugador",
+  "play.name": "Jugador 2",
   "play.state.connecting": "Conectando",
   "play.state.player": "Jugador %d",
   "play.state.full": "La partida está completa",
-  "play.state.stopped": "El anfitrión desactivó el multijugador",
+  "play.state.stopped": "El anfitrión detuvo el Jugador 2",
   "play.state.ended": "La partida terminó",
-  "play.pin_closed": "Demasiados PIN incorrectos. Pide al anfitrión que desactive y vuelva a activar el multijugador para tener un código nuevo.",
+  "play.pin_closed": "Demasiados PIN incorrectos. Pide al anfitrión que detenga el Jugador 2 y lo inicie de nuevo para tener un código nuevo.",
   "play.old_browser": "Este navegador es demasiado antiguo para mostrar el juego. Actualízalo o abre esta página en otro navegador.",
   "play.picture_off": "Sin imagen",
   "play.dpad": "Cruceta",
@@ -28,6 +28,10 @@ window.ZYPEROS_STRINGS = {
   "gate.session_ended_sending": "La sesión terminó. Escribe el PIN de nuevo y el envío seguirá desde donde se detuvo.",
   "side.folders": "Carpetas de la tarjeta",
   "room.free": "%s libres de %s",
+  "room.card": "%s: %s libres de %s",
+  "room.system_card": "Tarjeta del sistema",
+  "crumb.system_card": "%s · tarjeta del sistema",
+  "card2.note": "La tarjeta tal como está: sus propios nombres de carpeta, tal como los lee la consola.",
   "ssh.note": "La contraseña es el PIN. Agrega tu clave con ssh-copy-id para no escribirla la próxima vez.",
   "ssh.copy": "Copiar",
   "settings": "Configuración",

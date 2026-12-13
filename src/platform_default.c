@@ -53,6 +53,7 @@ PLAT_DEFAULT const struct stickcal_gains *plat_stick_gains(void) { return NULL; 
 /* ---- the motor ---- */
 
 PLAT_DEFAULT bool plat_rumble_buzz(float scale, int ms) { (void)scale; (void)ms; return false; }
+PLAT_DEFAULT bool plat_lights_power(bool on) { (void)on; return true; }
 
 /* ---- the brightness past the backlight, and the display's table ---- */
 
@@ -70,6 +71,7 @@ PLAT_DEFAULT bool plat_night_tick(void) { return false; }
 /* ---- sound: no jack, no mute switch, no USB sound card ---- */
 
 PLAT_DEFAULT void plat_audio_jack_poll(void) { }
+PLAT_DEFAULT int plat_fn_switch(void) { return -1; }
 PLAT_DEFAULT bool plat_mute_poll(bool own_volume) { (void)own_volume; return false; }
 PLAT_DEFAULT bool plat_muted(void) { return false; }
 PLAT_DEFAULT bool plat_headphones_present(void) { return false; }
@@ -121,6 +123,8 @@ PLAT_DEFAULT void plat_cable_reconnect(void) { }
 PLAT_DEFAULT usb_peer plat_usb_peer(void) { return USB_PEER_UNKNOWN; }
 /* A link that is always on */
 PLAT_DEFAULT bool plat_usb_link(int op) { (void)op; return true; }
+/* No owner of the link to tell */
+PLAT_DEFAULT void plat_usb_developer(bool on) { (void)on; }
 PLAT_DEFAULT int plat_usb_configured(void) { return -1; }
 /* File Transfer shows no steps */
 PLAT_DEFAULT bool plat_cable_sense(link_sense *out) { (void)out; return false; }
@@ -138,13 +142,12 @@ PLAT_DEFAULT bool plat_usb_iphone(void) { return false; }
 PLAT_DEFAULT bool plat_usb_handheld(void) { return false; }
 /* No cable address of its own to take off */
 PLAT_DEFAULT void plat_cable_join(bool on) { (void)on; }
-/* A USB device first, as every port was before host_default: its PHY tells
- * a computer by itself, and the computer question comes at a plug */
+/* The profile's port (usbport_of): a USB device first, as every port was
+ * before host_default, where it says nothing (its PHY tells a computer by
+ * itself, and the computer question comes at a plug) */
 PLAT_DEFAULT const usb_port *plat_usb_port(void)
 {
-	static const usb_port def = { false, NULL, 0 };
-
-	return &def;
+	return usbport_of(plat_profile());
 }
 
 /* ---- the log pack's hardware report (hwreport.h) ---- */

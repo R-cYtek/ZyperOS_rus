@@ -149,6 +149,15 @@ function pix(key, color, fallback) {
 	return s;
 }
 
+/* The second card (DESIGN.md 11.15, "The second card"): on a handheld with a
+ * slot for one, a place of its own after ROMs, "card2" in the roots, which is
+ * the card's tree as the card has it. While the card is not in (pulled out,
+ * ejected, lent to Flash Drive) the place stays, dim with the card-out mark,
+ * and the handheld answers 410 with why for anything asked of it ("The
+ * second card is not in TF2."); its room's line goes. */
+const card2Place = () => roots.find((r) => r.card2);
+const onCard2 = (path) => !!path && !!(rootOf(path) || {}).card2;
+
 /* ---- talking to the device -------------------------------------------- */
 
 /* Every non-200 is an error with the server's own words in it. The routes
@@ -156,7 +165,8 @@ function pix(key, color, fallback) {
 async function api(method, path, body) {
 	const r = await fetch(path, { method, body, credentials: 'same-origin' });
 	if (r.status === 401) { showGate(endedWords()); throw new Error('unauthorized'); }
-	if (!r.ok) throw new Error((await r.text()).split('\n')[1] || r.statusText);
+	if (!r.ok) throw Object.assign(new Error((await r.text()).split('\n')[1] || r.statusText),
+	                               { status: r.status });
 	return r;
 }
 
@@ -404,16 +414,22 @@ function crumbs() {
 		/* The first segment is a root's URL name - "roms" - and the device
 		 * calls it "ROMs" everywhere else. Show what it is called. */
 		const label = i === 0 ? (rootOf(p) || { name: p }).name : p;
+		/* ROMs beside a second card says it is the system card's */
+		const named = (node) => {
+			if (i || p !== 'roms' || !card2Place()) { node.textContent = label; return; }
+			node.classList.add('oncard');
+			put(node, t('crumb.system_card'), el('span', 'nm', label));
+		};
 		if (i === parts.length - 1) {
 			const s = document.createElement('span');
 			s.className = 'here';
-			s.textContent = label;
+			named(s);
 			nav.append(s);
 			return;
 		}
 		const b = document.createElement('button');
 		b.type = 'button';
-		b.textContent = label;
+		named(b);
 		b.dataset.path = path;      /* a folder above, to drop onto (moving) */
 		b.onclick = () => open(path);
 		const sep = document.createElement('span');
@@ -433,7 +449,12 @@ function places() {
 			const b = document.createElement('button');
 			b.type = 'button';
 			b.textContent = r.name;
-			if (rows) {
+			/* The second card wears the card's mark, crossed while it is out */
+			if (r.card2) {
+				b.classList.toggle('dim', !!r.out);
+				if (r.out && r.why) b.title = r.why;
+				if (rows) b.classList.add('i', r.out ? 'i-card-out' : 'i-card');
+			} else if (rows) {
 				/* The pixel art, or the line mark when it does not come */
 				const mark = PLACE_MARK[r.path] || 'folder';
 				const key = PLACE_MARK[r.path] ? PLACE_ICON[r.path] : 'FOLDER';
@@ -477,7 +498,16 @@ function open(path) {
 async function go(path, hist) {
 	if (path === SETTINGS) return openSettings(hist);
 	if (!path) path = roots.length ? roots[0].path : 'roms';
-	const r = await api('GET', '/api/list?p=' + enc(path) + (showHidden ? '&hidden=1' : ''));
+	let r;
+	try {
+		r = await api('GET', '/api/list?p=' + enc(path) + (showHidden ? '&hidden=1' : ''));
+	} catch (err) {
+		/* The second card not in: its place, empty, saying so */
+		if (err.status !== 410 || !onCard2(path)) throw err;
+		cardOut(path.split('/')[0], err.message, hist);
+		drawRoom();
+		return;
+	}
 	const data = await r.json();
 	if (data.path !== cwd) selected.clear();
 	cwd = data.path;
@@ -488,6 +518,10 @@ async function go(path, hist) {
 		(b.dir - a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 	/* A pick that is no longer here (moved, deleted, renamed) is put down */
 	for (const p of selected) if (!entries.some((e) => e.path === p)) selected.delete(p);
+	/* The second card's place answered: it is in */
+	if (onCard2(cwd)) placeState(cwd.split('/')[0], false);
+	outShown(false);
+	$('card2note').hidden = !onCard2(cwd);
 	draw();
 	$('tidy').hidden = !canTidy(cwd);
 	$('tidypanel').hidden = true;
@@ -495,6 +529,46 @@ async function go(path, hist) {
 	const url = '#' + enc(cwd);
 	if (hist === 'replace') history.replaceState({ path: cwd }, '', url);
 	else if (hist !== 'none') history.pushState({ path: cwd }, '', url);
+}
+
+/* The second card's place while the card is not in: the place open and
+ * empty, its mark crossed over the handheld's words, and no upload or new
+ * folder (the handheld refuses them all the same) */
+function cardOut(path, why, hist) {
+	placeState(path, true, why);
+	selected.clear();
+	cwd = path;
+	entries = [];
+	settingsShown(false);
+	draw();
+	$('empty').hidden = true;
+	$('card2note').hidden = true;
+	outShown(true);
+	$('cardoutmsg').textContent = why;
+	$('tools').hidden = true;
+	$('dropmsg').hidden = true;
+	$('tidy').hidden = true;
+	$('tidypanel').hidden = true;
+	const url = '#' + enc(cwd);
+	if (hist === 'replace') history.replaceState({ path: cwd }, '', url);
+	else if (hist !== 'none') history.pushState({ path: cwd }, '', url);
+}
+
+/* The card-out words in the list's place, and no Upload with them: the
+ * phone's, which floats over the page, goes too (app.css) */
+function outShown(on) {
+	$('cardout').hidden = !on;
+	$('app').classList.toggle('card2out', on);
+}
+
+/* The second card's place in or out, as the handheld last said, and the
+ * places drawn again when that changed */
+function placeState(path, out, why) {
+	const r = roots.find((x) => x.path === path && x.card2);
+	if (!r || (!!r.out === out && (!out || r.why === why))) return;
+	r.out = out;
+	if (why) r.why = why;
+	places();
 }
 
 /* ---- Settings ------------------------------------------------------------
@@ -520,7 +594,10 @@ function settingsShown(on) {
 	$('settings').hidden = !on;
 	$('list').hidden = on;
 	$('tools').hidden = on;
-	if (on) { $('empty').hidden = true; $('tidypanel').hidden = true; $('tidy').hidden = true; }
+	if (on) {
+		$('empty').hidden = true; $('tidypanel').hidden = true; $('tidy').hidden = true;
+		outShown(false); $('card2note').hidden = true;
+	}
 	$('dropmsg').hidden = on;
 	$('setgo').classList.toggle('on', on);
 	if (on) $('setgo').setAttribute('aria-current', 'page');
@@ -651,6 +728,15 @@ function draw() {
 		name.type = 'button';
 		name.className = 'name';
 		name.textContent = e.name;
+		/* A system's folder on the second card, by the card's own name
+		 * ("psx"): the system's name under it */
+		if (e.system && e.system !== e.name) {
+			const sys = document.createElement('small');
+			sys.className = 'sys';
+			sys.textContent = e.system;
+			name.classList.add('withsys');
+			name.append(sys);
+		}
 		name.onclick = e.dir ? () => open(e.path) : () => openRowMenu(e, name, li);
 		li.append(name);
 
@@ -1498,32 +1584,72 @@ async function state() {
 /* Room for files: free less what the card keeps */
 const usable = (st) => Math.max(0, st.free - st.reserve);
 
-/* The free space under the card's folders, after anything that changes it */
+/* The free space under the card's folders, after anything that changes it.
+ * With a second card, a line and a meter for each card by its name, the
+ * second card's only while it is in (each its own statvfs, src/hare.c) */
 async function drawRoom() {
 	try { room = await state(); } catch (e) { return; }
+	await followCard2(room);
 	if (room.free < 0 || room.total <= 0) return;
-	const free = usable(room);
+	const free = usable(room), two = card2Place();
 	$('room').hidden = false;
-	put($('roomline'), t('room.free'), el('b', '', human(free)), human(room.total));
+	if (two) put($('roomline'), t('room.card'), t('room.system_card'), el('b', '', human(free)),
+	             el('span', 'n', human(room.total)));
+	else put($('roomline'), t('room.free'), el('b', '', human(free)), human(room.total));
 	$('roombar').style.width = Math.min(100, Math.max(0, 100 - free / room.total * 100)) + '%';
 	$('cardroom').textContent = t('card.room', human(free), human(room.total), human(room.reserve));
+	const c2 = room.card2, in2 = !!(two && c2 && c2.in && c2.total > 0);
+	$('room2').hidden = !in2;
+	if (in2) {
+		const free2 = usable({ free: c2.free, reserve: room.reserve });
+		put($('roomline2'), t('room.card'), two.name, el('b', '', human(free2)), el('span', 'n', human(c2.total)));
+		$('roombar2').style.width = Math.min(100, Math.max(0, 100 - free2 / c2.total * 100)) + '%';
+	}
 }
 
-/* Bytes the queue has still to send */
-const pending = () => queue.reduce((n, j) => n + (j.state === 'waiting' ? j.file.size
+/* What the handheld said of the second card, into its place: a place that
+ * came or went (cardslot started, or a two-slot handheld's state file
+ * gone) has the places asked for again; one that went in or out is drawn
+ * so, and its open folder with it */
+async function followCard2(st) {
+	const place = card2Place();
+	if (!!st.card2 !== !!place) {
+		try {
+			roots = (await (await api('GET', '/api/list')).json()).entries;
+		} catch (e) { return; }
+		places();
+		crumbs();
+		/* Its folder open as it went: ROMs instead */
+		if (cwd && !rootOf(cwd) && !inSettings) go('', 'none').catch(() => {});
+		return;
+	}
+	if (!place) return;
+	const out = !st.card2.in;
+	placeState(place.path, out, st.card2.why);
+	if (!onCard2(cwd) || inSettings) return;
+	if (out && $('cardout').hidden) cardOut(cwd.split('/')[0], place.why, 'none');
+	else if (!out && !$('cardout').hidden) go(cwd, 'none').catch(() => {});
+}
+
+/* Bytes the queue has still to send, to the second card or to the system card */
+const pending = (second) => queue.reduce((n, j) => n + (onCard2(j.dir) !== second ? 0
+	: j.state === 'waiting' ? j.file.size
 	: j.state === 'sending' || j.state === 'paused' ? j.file.size - (j.loaded || 0) : 0), 0);
 
 /* The files that fit, in their order, or all of them; null when the player
- * said no. Asked before anything of a batch is queued or made. */
-async function fitting(files) {
+ * said no. Asked before anything of a batch is queued or made, for the
+ * folder they go to (the one open, unless said) */
+async function fitting(files, dir = cwd) {
 	let st;
 	try { st = await state(); } catch (e) {
 		if (e.message === 'unauthorized') return null;
 		return files;                /* cannot tell: the device decides each */
 	}
 	room = st;
-	if (st.free < 0) return files;
-	const have = Math.max(0, usable(st) - pending());
+	/* The room of the card they go to, less what waits to go there */
+	const second = onCard2(dir), card = second ? st.card2 : st;
+	if (!card || card.free < 0) return files;
+	const have = Math.max(0, usable({ free: card.free, reserve: st.reserve }) - pending(second));
 	const need = files.reduce((n, f) => n + f.size, 0);
 	if (need <= have) return files;
 	const fit = [];
@@ -1563,7 +1689,7 @@ async function enqueue(list, dest) {
 	let files = [...list];       /* now: a drop's files go with its event */
 	if (!dir) { toast(t('queue.open_folder'), true); return; }
 	if (held && sending) { toast(held, true); return; }
-	files = await fitting(files);
+	files = await fitting(files, dir);
 	if (!files || !files.length) return;
 	fresh();
 	for (const f of files) queue.push({ file: f, dir, pct: 0, state: 'waiting' });
@@ -1662,7 +1788,7 @@ async function enqueueTree(tree, dest) {
 	if (held && sending) { toast(held, true); return; }
 	if (!tree.dirs.length) { enqueue(tree.files.map((f) => f.file), dir); return; }
 	/* Room first, before a folder is made for files that will not go */
-	const ok = await fitting(tree.files.map((f) => f.file));
+	const ok = await fitting(tree.files.map((f) => f.file), dir);
 	if (!ok) return;
 	const keep = new Set(ok);
 	const files = tree.files.filter((f) => keep.has(f.file));
@@ -2125,46 +2251,105 @@ function queuePct() {
 	return all ? Math.round(done / all * 100) : 100;
 }
 
-function jobList() {
-	const ul = document.createElement('ul');
-	ul.className = 'jobs';
-	for (const j of queue) {
-		const li = document.createElement('li');
-		li.className = 'job ' + j.state;
-		const n = document.createElement('span');
-		n.className = 'n';
-		n.textContent = j.file.name;
+/* The uploads, a row a file, each made once and painted in place. Every
+ * step of every file used to make the whole list again: a folder of 2,500
+ * small files had the page make 2,500 rows three or four times for each
+ * file, so a file cost more the longer the queue behind it was, and the
+ * browser spent its time on rows nobody was looking at. Now a batch's rows
+ * are made as it is queued, and a step touches only what changed on a row;
+ * the files at the front that are done, and stay done, are passed by. The
+ * sidebar's panel keeps its rows; the sheet a phone opens keeps its own, for
+ * as long as it is open. */
+const newRows = (ul) => ({ ul, jobs: [], shown: new Map(), done: 0, cwd: cwd });
+const sideRows = newRows($('queuelist'));
+let sheetRows = null;
+
+/* What a job's row shows */
+function jobLook(j) {
+	return {
+		cls: 'job ' + j.state,
 		/* Where it is going, shown only when that is no longer what is on
 		 * screen - after navigating away, or after a drop onto a folder row. */
-		if (j.dir !== cwd) {
-			const d = document.createElement('span');
-			d.className = 'dest';
-			d.textContent = ' → ' + (j.dir.split('/').pop() || j.dir);
-			d.title = j.dir;
-			n.append(d);
-		}
-		const p = document.createElement('span');
-		p.className = 'p';
-		p.textContent = j.state === 'failed' ? j.why
-		              : j.state === 'done' ? t('job.done')
-		              : j.state === 'waiting' ? t('job.waiting')
-		              : j.state === 'held' ? t('job.not_sent')
-		              : j.state === 'paused' ? t('job.paused', pct(keptPct(j)))
-		              : pct(j.pct);
-		li.append(n, p);
-		if (j.state !== 'done' && j.state !== 'held') {
-			const bar = document.createElement('div');
-			bar.className = 'bar';
-			const fill = document.createElement('span');
-			/* A file waiting, or one that gave up, at what the handheld keeps */
-			fill.style.width = (j.state === 'paused' || j.gaveUp ? keptPct(j)
-			                    : j.state === 'failed' ? 100 : j.pct) + '%';
-			bar.append(fill);
-			li.append(bar);
-		}
-		ul.append(li);
+		dest: j.dir !== cwd ? j.dir : '',
+		p: j.state === 'failed' ? j.why
+		 : j.state === 'done' ? t('job.done')
+		 : j.state === 'waiting' ? t('job.waiting')
+		 : j.state === 'held' ? t('job.not_sent')
+		 : j.state === 'paused' ? t('job.paused', pct(keptPct(j)))
+		 : pct(j.pct),
+		/* A file waiting, or one that gave up, at what the handheld keeps */
+		bar: j.state === 'done' || j.state === 'held' ? ''
+		   : (j.state === 'paused' || j.gaveUp ? keptPct(j) : j.state === 'failed' ? 100 : j.pct) + '%',
+	};
+}
+
+function jobRow(j) {
+	const li = document.createElement('li');
+	const n = document.createElement('span');
+	n.className = 'n';
+	n.textContent = j.file.name;
+	const d = document.createElement('span');
+	d.className = 'dest';
+	n.append(d);
+	const p = document.createElement('span');
+	p.className = 'p';
+	const bar = document.createElement('div');
+	bar.className = 'bar';
+	bar.append(document.createElement('span'));
+	li.append(n, p, bar);
+	return li;
+}
+
+/* The list as the queue is: a new batch's rows in place of the last's, the
+ * rows of files queued since added, and each row's look where it changed.
+ * The queue only grows at its end or empties whole (fresh, next), so a list
+ * whose first job is the queue's, and no longer than it, is this batch's. */
+function paintRows(rows) {
+	if (rows.jobs.length > queue.length || (rows.jobs.length && rows.jobs[0] !== queue[0])) {
+		rows.ul.replaceChildren();
+		rows.jobs = [];
+		rows.shown = new Map();
+		rows.done = 0;
 	}
-	return ul;
+	/* Another folder on screen: every row's "→ folder" may change */
+	if (rows.cwd !== cwd) {
+		rows.cwd = cwd;
+		rows.done = 0;
+	}
+	if (rows.jobs.length < queue.length) {
+		const add = [];
+		for (let i = rows.jobs.length; i < queue.length; i++) {
+			const li = jobRow(queue[i]);
+			rows.jobs.push(queue[i]);
+			rows.shown.set(queue[i], { li, cls: '', dest: null, p: null, bar: null, state: null });
+			add.push(li);
+		}
+		rows.ul.append(...add);
+	}
+	for (let i = rows.done; i < rows.jobs.length; i++) {
+		const j = rows.jobs[i], was = rows.shown.get(j), li = was.li;
+		/* Done, and every file before it: nothing on these rows changes
+		 * again while this folder is on screen */
+		if (i === rows.done && j.state === 'done' && was.state === 'done' && was.cwd === cwd) { rows.done++; continue; }
+		/* Nothing its look is made of has moved: a file waiting its turn */
+		if (was.state === j.state && was.pct === j.pct && was.loaded === j.loaded &&
+		    was.why === j.why && was.gaveUp === j.gaveUp && was.cwd === cwd) continue;
+		Object.assign(was, { state: j.state, pct: j.pct, loaded: j.loaded, why: j.why, gaveUp: j.gaveUp, cwd });
+		const now = jobLook(j);
+		if (now.cls !== was.cls) li.className = was.cls = now.cls;
+		if (now.dest !== was.dest) {
+			const d = li.firstChild.lastChild;
+			d.textContent = now.dest ? ' → ' + (now.dest.split('/').pop() || now.dest) : '';
+			d.title = now.dest;
+			was.dest = now.dest;
+		}
+		if (now.p !== was.p) li.children[1].textContent = was.p = now.p;
+		if (now.bar !== was.bar) {
+			li.lastChild.hidden = !now.bar;
+			li.lastChild.firstChild.style.width = now.bar || '0%';
+			was.bar = now.bar;
+		}
+	}
 }
 
 function drawQueue() {
@@ -2173,6 +2358,7 @@ function drawQueue() {
 	$('dock').hidden = !on;
 	$('app').classList.toggle('docked', on);
 	if (!on) {
+		paintRows(sideRows);
 		if (!$('menu').hidden && $('menu').querySelector('.jobs')) closeMenu(true);
 		return;
 	}
@@ -2188,7 +2374,7 @@ function drawQueue() {
 	$('queuebar').style.width = all + '%';
 	$('queue').classList.toggle('paused', !!paused);
 	$('dock').classList.toggle('paused', !!paused);
-	$('queuelist').replaceChildren(...jobList().childNodes);
+	paintRows(sideRows);
 	/* Under the list: the address to check after a while with no answer, and
 	 * Stop sending while it waits, or Try again once it gave up */
 	$('queuecheck').textContent = checkWords();
@@ -2220,9 +2406,9 @@ function drawQueue() {
 	$('dock').setAttribute('aria-label', t('queue.dock', head, pct(all)));
 
 	/* The sheet, if it is open, follows along */
-	const open = !$('menu').hidden && $('menu').querySelector('.jobs');
-	if (open) {
-		open.replaceWith(jobList());
+	if (sheetRows && (!sheetRows.ul.isConnected || $('menu').hidden)) sheetRows = null;
+	if (sheetRows) {
+		paintRows(sheetRows);
 		$('menu').querySelector('.who').textContent = head + (held || left ? ' · ' + (held || left) : '');
 		$('menu').querySelector('.qx').replaceWith(sheetActs());
 	}
@@ -2252,7 +2438,11 @@ $('dock').addEventListener('click', () => {
 	who.className = 'who';
 	const left = held || queueLeft();
 	who.textContent = queueHead() + (left ? ' · ' + left : '');
-	openMenu([who, jobList(), sheetActs()], $('dock'));
+	const ul = document.createElement('ul');
+	ul.className = 'jobs';
+	sheetRows = newRows(ul);
+	paintRows(sheetRows);
+	openMenu([who, ul, sheetActs()], $('dock'));
 });
 $('queuestop').onclick = stopSending;
 $('queueretry').onclick = retryAll;

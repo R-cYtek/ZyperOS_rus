@@ -27,5 +27,15 @@ extern const ds_hover LANGUAGE_HOVER;
  * a language_page. */
 int language_build(void *ctx, menu_row *rows, int max, const char **heading);
 void lights_shot_draw(app *a, int row);
+const menu_choice *lights_shot_choice(int row, const char **label);
+/* --rows-report: LED Lights' rows (menu_rows_print) */
+void lights_rows_report(void);
+
+/* LED Lights' look at rest on RGB lights (src/sidelights.h): what the
+ * setting's line needs (the theme's accent, the zones' words) said before
+ * it is read or written; and the line again when the theme's accent
+ * changes, where the lights show it at rest */
+void lights_rest_env(void);
+void lights_accent_changed(void);
 
 #endif

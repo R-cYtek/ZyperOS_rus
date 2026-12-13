@@ -1,0 +1,21 @@
+# The Python modules PortMaster and its ports import from the system's
+# Python 3 (board/zyperos/ports.config) beyond the ones Python always has:
+# each one's name, the package that brings it (by its name in the image's
+# package list, board/px2/third-party-packages.md), the option that builds
+# it, and what imports it. Each is an extension module in the image's
+# /usr/lib/python3.<minor>/lib-dynload, as <name>.cpython-<version>-<arch>.so;
+# one that is not there stops whatever imports it ("No module named ...").
+#
+# scripts/ports-libs.sh checks a built root has each one, as it does for
+# ports-libs.txt and ports-cmds.txt beside this, and ZyperOS's make
+# check-portlibs checks each option is set for every device whose ZyperOS
+# runs ports.
+#
+# module      package  option                           imported by
+_ctypes       python3  BR2_PACKAGE_PYTHON3              PortMaster's window and port store, which reach SDL2 through ctypes
+_ssl          python3  BR2_PACKAGE_PYTHON3_SSL          PortMaster's port store, HTTPS to GitHub
+zlib          python3  BR2_PACKAGE_PYTHON3_ZLIB         PortMaster's port store, the ports' zips
+_lzma         python3  BR2_PACKAGE_PYTHON3_XZ           PortMaster's Chinese, Japanese and Korean fonts, which come as a .tar.xz
+pyexpat       python3  BR2_PACKAGE_PYTHON3_PYEXPAT      PortMaster's port store, the ports' gameinfo.xml
+unicodedata   python3  BR2_PACKAGE_PYTHON3_UNICODEDATA  PortMaster's text
+_bz2          python3  BR2_PACKAGE_PYTHON3_BZIP2        the katanazero port at its start (1.1.1: "No module named '_bz2'")

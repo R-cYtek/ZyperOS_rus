@@ -14,10 +14,10 @@
 # mode's from its test serial: a Pixel 2 at 10.42.99.45, pixel2-4f2a.local
 # (tools/cableid-check.c holds the scheme). Over Wi-Fi the name is
 # zyperos.local, never the own one (src/mdns.h).
-# And Flash Drive's key (src/usbport.h, usbport_drive_key): Y "Flash Drive"
-# in the legend over the cable where the port offers it (--hare-drive-key),
-# under the loading bar, the way in and a stalled step's hint, before B
-# "Close"; never without it, and never over Wi-Fi.
+# And no Flash Drive in the legend, B "Close" alone: on a port that is a host
+# by default File Transfer asks Web Portal or Flash Drive in the way in's
+# place once the computer has the link (src/usbport.h, usbport_xfer_ask;
+# make check-usbmode walks it as the R36S), where a Y key used to offer it.
 # Needs the launcher built, which needs SDL2, and skips cleanly without it.
 set -u
 CABLE=10.42.99.45
@@ -124,13 +124,12 @@ key() {
 	fi
 }
 
-echo "Flash Drive's key"
-key "USB, the loading bar: Y Flash Drive, then B Close" 1 usb taking --hare-drive-key
-key "USB, the way in: the same" 1 usb browser --hare-drive-key
-key "USB, a stalled step's hint: the same" 1 usb noaddress --hare-drive-key
-key "USB on a port that does not offer it: B Close alone" 0 usb browser
-key "Wi-Fi: never" 0 wifi browser --hare-drive-key
+echo "No Flash Drive key"
+key "USB, the loading bar: B Close alone" 0 usb taking
+key "USB, the way in: the same" 0 usb browser
+key "USB, a stalled step's hint: the same" 0 usb noaddress
+key "Wi-Fi: the same" 0 wifi browser
 
 rm -rf "$D"
-[ "$fails" = 0 ] && echo "ok: the address first and the name second, over the cable as over Wi-Fi; Flash Drive's key only where offered" && exit 0
+[ "$fails" = 0 ] && echo "ok: the address first and the name second, over the cable as over Wi-Fi; no Flash Drive key in the legend" && exit 0
 exit 1

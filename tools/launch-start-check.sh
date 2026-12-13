@@ -31,6 +31,10 @@
 #      Installer's Systems step turned off, beside the device database as
 #      home-setup.txt for the launcher (src/homesys.h); a later start never
 #      copies it, and with none in the boot partition there is no copy.
+#   9. on the Brick and the Smart Pro, Wi-Fi left on whose radio does not
+#      come up at boot: the log says so, and after that what the Wi-Fi
+#      script (a stand-in for /etc/init.d/wpa_supplicant) said on its
+#      standard error, its why, and nothing of its standard output.
 D=${TMPDIR:-/tmp}/zyperos-launch-check.$$
 trap 'rm -rf "$D"' EXIT
 fails=0
@@ -45,6 +49,7 @@ fail() { echo "FAIL $dev: $*"; fails=$((fails + 1)); }
 edit() {
 	sed -e "s#/tmp/#$D/tmp/#g" -e "s#/mnt/SDCARD#$D/card#g" -e "s#/usr/share/zyperos/card#$D/seed#g" \
 	    -e "s#/dev/kmsg#$D/kmsg#g" -e 's#( sleep 8$#( exit#' \
+	    -e "s#/etc/init.d/wpa_supplicant#$D/wpa_supplicant#g" \
 	    -e "s#/etc/zyperos/system#$D/system#g" "$1"
 }
 prepare() {
@@ -52,7 +57,7 @@ prepare() {
 	mkdir -p "$D/card/ZyperOS" "$D/card/.userdata/$dev" "$D/seed/ZyperOS" "$D/bin" "$D/tmp"
 	printf 'version 1.0.6\ndevice %s\n' "$dev" > "$D/system"
 	for p in '/mnt/SDCARD' '/usr/share/zyperos/card' '( sleep 8$' '/dev/kmsg' \
-	         '^device_radios &$'; do
+	         '^device_radios &$' '/etc/init.d/wpa_supplicant start'; do
 		grep -q -- "$p" sd/zyperos/launch.sh || { fail "launch.sh no longer has '$p'"; return 1; }
 	done
 	edit sd/zyperos/launch.sh > "$D/card/ZyperOS/launch.sh"
@@ -79,9 +84,9 @@ prepare() {
 # power-off asked for)
 launcher() {
 	if [ "$1" = off ]; then
-		printf '#!/bin/sh\n: > "%s/tmp/zyperos_poweroff"\nexit 0\n' "$D" > "$D/card/ZyperOS/zyperos.elf"
+		printf '#!/bin/sh\n[ "$1" = --kernel-follow ] && exit 0\n: > "%s/tmp/zyperos_poweroff"\nexit 0\n' "$D" > "$D/card/ZyperOS/zyperos.elf"
 	else
-		printf '#!/bin/sh\necho "the launcher stops"\nexit 1\n' > "$D/card/ZyperOS/zyperos.elf"
+		printf '#!/bin/sh\n[ "$1" = --kernel-follow ] && exit 0\necho "the launcher stops"\nexit 1\n' > "$D/card/ZyperOS/zyperos.elf"
 	fi
 	chmod +x "$D/card/ZyperOS/zyperos.elf"
 }
@@ -92,8 +97,9 @@ run() {
 	LOG=$D/card/.userdata/$dev/logs/zyperos.log
 }
 
-# every handheld in config/handhelds, each with its sd/<id>/device.sh
-for dev in $(python3 tools/handhelds.py list); do
+# every handheld in config/handhelds with an image of its own, each with its
+# sd/<id>/device.sh (one another's image carries starts on that image's card)
+for dev in $(python3 tools/handhelds.py images); do
 	prepare || continue
 	U=$D/card/.userdata/$dev
 	printf "WIFI='1\nBLU\001\377'\"\`)(" > "$U/boot.env"
@@ -201,5 +207,43 @@ for dev in $(python3 tools/handhelds.py list); do
 	[ ! -f "$U/home-setup.txt" ] || fail "a first start with no zyperos-home.txt made home-setup.txt"
 	rm -rf "$D/bootfs"
 	[ "$fails" = 0 ] && echo "ok $dev: a fresh install's PICO-8 and home's systems copied from the boot partition at the first start only"
+
+	# Wi-Fi left on and its radio not coming up at boot, on the handhelds
+	# whose device.sh starts it as the splash ends: the log says so, and then
+	# what the Wi-Fi script said on its standard error, its why (the
+	# Brick's names the chip driver's kernel lines and its firmware files),
+	# never what it said on its standard output
+	if [ "$dev" = brick ] || [ "$dev" = smartpro ]; then
+		prepare || continue
+		U=$D/card/.userdata/$dev
+		edit "sd/$dev/device.sh" > "$D/card/ZyperOS/device.sh"
+		echo "WIFI=1" > "$U/boot.env"
+		cat > "$D/wpa_supplicant" << 'EOF'
+#!/bin/sh
+[ "$1" = start ] || exit 0
+echo "Successfully initialized wpa_supplicant"
+echo "insmod: can't insert '/usr/lib/brick/xr829_wlan.ko': Connection timed out" >&2
+echo "kernel: [   42.300000] [SBUS] sdio probe timeout!" >&2
+echo "wifi: the chip's fw_xr829.bin is damaged on the card" >&2
+exit 1
+EOF
+		chmod +x "$D/wpa_supplicant"
+		launcher off
+		run
+		# The radios come up in the background: a moment for them
+		i=0
+		while [ $i -lt 30 ] && ! grep -q "^wifi: the chip's fw_xr829.bin is damaged on the card$" "$LOG" 2> /dev/null; do
+			sleep 0.1
+			i=$((i + 1))
+		done
+		down=$(grep -n '^wifi: the radio did not come up$' "$LOG" | cut -d: -f1)
+		why=$(grep -nF "insmod: can't insert '/usr/lib/brick/xr829_wlan.ko': Connection timed out" "$LOG" | cut -d: -f1)
+		[ -n "$down" ] && [ -n "$why" ] && [ "$why" -gt "$down" ] &&
+			grep -qxF 'kernel: [   42.300000] [SBUS] sdio probe timeout!' "$LOG" &&
+			grep -qx "wifi: the chip's fw_xr829.bin is damaged on the card" "$LOG" &&
+			! grep -q 'Successfully initialized' "$LOG" &&
+			echo "ok $dev: Wi-Fi not up at boot: the log says so, then the script's why" ||
+			fail "Wi-Fi not up at boot: the log's wifi lines '$(grep -i 'wifi\|kernel\|insmod\|Success' "$LOG" 2> /dev/null)'"
+	fi
 done
 [ "$fails" = 0 ] || exit 1

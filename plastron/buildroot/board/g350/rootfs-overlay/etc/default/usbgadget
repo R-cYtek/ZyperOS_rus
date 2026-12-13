@@ -1,0 +1,4 @@
+# The BatleXP G350's USB gadget (board/px2's S40usbgadget): product name
+# reported to the host computer and card userdata folder for Developer Mode.
+PRODUCT="BatleXP G350"
+USERDATA=g350

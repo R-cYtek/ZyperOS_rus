@@ -25,10 +25,12 @@
  * it cannot tell.
  *
  * To give a device such a port: ROLE=host in its board's
- * rootfs-overlay/etc/default/usbrole, and a plat_usb_port in its platform
- * file with host_default, a peer for the held port (usbport_udc_peer for one
- * whose PHY cannot tell a computer) and, if it wants one, a line about the
- * cable (see src/device/r36s.c). No shared file changes. */
+ * rootfs-overlay/etc/default/usbrole, and its profile's usb_port
+ * (src/device/profile.h) with host_default, udc_peer for a held port whose
+ * PHY cannot tell a computer and, if it wants one, a line about the cable
+ * (see src/device/r36s_profile.c). No shared file changes. The profile is
+ * where it lives so that desk mode wears it with the rest of the device
+ * (src/device/deskcable.h). */
 #ifndef USBPORT_H
 #define USBPORT_H
 
@@ -48,9 +50,14 @@ typedef struct {
 	str_id   cable_hint;
 } usb_port;
 
-/* The device's port. The default (platform_default.c) is the Pixel 2's: a
- * device first, no peer of its own, no cable line. */
-const usb_port *plat_usb_port(void);   /* optional: a device first */
+/* The device's port: the default (platform_default.c) is its profile's
+ * (usbport_of); desk mode's is the worn profile's with its stand-in cable */
+const usb_port *plat_usb_port(void);   /* optional: the profile's */
+struct device_profile;
+/* The port a profile's usb_port says (src/device/profile.h): a device
+ * first, no peer of its own and no cable line for a profile that says
+ * nothing, or NULL */
+const usb_port *usbport_of(const struct device_profile *p);
 
 /* How long usbport_hold(true) waits for usbrole to make the port a device
  * before the link is asked for anyway (its pull-up waits for the device role
@@ -75,13 +82,23 @@ bool usbport_held(void);
  * request written whole with the parent's id, so usbrole keeps the port a
  * device all the way. Nothing on a port that nothing holds. */
 void usbport_hand_over(void);
-/* Whether File Transfer's way in offers Flash Drive as a key (Y, DESIGN.md
- * 11.35): on a port that is a host by default, where no plug question can
- * offer it, with usbdrive in the image (`drive`), over the cable, before
- * anyone came in (`met`: a browser's PIN or SSH, which the drive would cut
- * off), once a computer configured the link (`configured`: with none, the
- * drive would wait for one that never comes) */
-bool usbport_drive_key(bool drive, bool cable, bool met, bool configured);
+/* Whether File Transfer over the cable asks Web Portal or Flash Drive, the
+ * question MENU's row asks elsewhere (DESIGN.md 11.18), in its way in's
+ * place: on a port that is a host by default, where no plug question can and
+ * no computer is seen before File Transfer holds the port, with usbdrive in
+ * the image (`drive`), over the cable, before anyone came in (`met`: a
+ * browser's PIN or SSH, which the drive would cut off), once a computer
+ * configured the link (`configured`: the moment ZyperOS knows a computer is
+ * there; with none, the drive would wait for one that never comes) */
+bool usbport_xfer_ask(bool drive, bool cable, bool met, bool configured);
+/* Whether MENU > USB File Transfer asks Web Portal or Flash Drive first
+ * (DESIGN.md 11.18): on a port that tells a computer by itself (its plug
+ * question offers Flash Drive too; on a port that is a host by default File
+ * Transfer asks, usbport_xfer_ask), with usbdrive in the image (`drive`), a computer on
+ * the cable (`computer`: not a charger, nothing, or a phone's tethering),
+ * and File Transfer not on behind the shelf (`xfer_on`: its row opens it
+ * again, as it always did). Otherwise the row opens File Transfer. */
+bool usbport_drive_ask(bool drive, bool computer, bool xfer_on);
 /* At the launcher's start: a hold a launcher before this one left (a crash)
  * removed. Whether there was one. */
 bool usbport_reset(void);

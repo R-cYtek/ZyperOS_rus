@@ -43,8 +43,10 @@
  * of any button while the screen is locked, not only once. A press
  * that does nothing says why and how to open it, rather than nothing; a key
  * held lights it once, as it goes down, so a pocket leaning on one does not
- * keep the screen on. Then it shows while the pair is held, with the bar
- * filling, and while the volume bar shows. Pure: no clock and no input of
+ * keep the screen on. Then it shows while the pair is held, the settings
+ * pill filling over it with an open padlock (the panel's own bar until
+ * 2026-12-12: every hold fills the one pill now), and while the volume bar
+ * shows. Pure: no clock and no input of
  * its own, so tools/mp4lock-check.c can walk it.
  *
  * THE SAME PAIR LOCKS, mine, 2026-11-09: SELECT + START pressed together on
@@ -52,6 +54,17 @@
  * alone still closes MP4, which it did on its press: it now does it as it is
  * let go, since a SELECT pressed a moment before START is the start of the
  * pair (mp4chord below).
+ *
+ * POWER WITH MUSIC PLAYING (1.1.2, src/powerhold.h): a click of POWER is
+ * what locks it then, and a hold of it turns the handheld off, for every
+ * player. So under the lock, music playing, POWER is no blocked button: as it
+ * goes down the lock screen lights, with a line saying how to turn it off
+ * ("Hold POWER to turn off", for a player on Press who clicked as for a
+ * power-off), and stays lit while it is held and for the pill's life after,
+ * as a volume key keeps it lit for its bar; the hold done turns the handheld
+ * off through the lock, as Auto Off does (the caller's, src/menukeys_screen.c,
+ * since the platform says which press was music's). With no music POWER is
+ * blocked, as before.
  *
  * START ALONE TURNS, since 2026-11-19 (START changes it, as on the
  * launcher): MP4's shelf's View, and Now Playing's Player
@@ -75,10 +88,14 @@ typedef struct {
 	unsigned lit_until;    /* the lock screen is lit until then */
 	unsigned vol_until;    /* the screen is on for the volume bar until then */
 	unsigned now;
+	/* Music plays: POWER lights the lock screen with how to turn off, and
+	 * its hold turns the handheld off (above). The caller's, each pass */
+	bool     music;
 } mp4lock;
 
 /* The buttons that get through the lock: the volume keys, and only them.
- * The caller acts on these as it would unlocked, and on nothing else. */
+ * The caller acts on these as it would unlocked, and on nothing else (and on
+ * POWER's hold with music playing, above). */
 bool mp4lock_passes(in_button b);
 
 /* Lock, at `now`. `pair_down` is whether SELECT and START are both down right
@@ -92,6 +109,13 @@ bool mp4lock_step(mp4lock *l, unsigned now, const bool down[IN_COUNT],
 
 /* How far the unlock hold has got, 0 to 1; 0 with no hold. */
 float mp4lock_progress(const mp4lock *l);
+
+/* The unlock hold for the settings pill (src/osdbar.h's OSDBAR_UNLOCK): the
+ * ms the pair has been held, 0 up to the hold's whole time (mp4lock_hold),
+ * while it is held to unlock; -1 while it is not (not locked, not both down,
+ * or not let go once since locking). */
+int mp4lock_held_ms(const mp4lock *l);
+unsigned mp4lock_hold(const mp4lock *l);
 
 /* Whether the lock panel should show now: as it locks, and while the pair is
  * held. */

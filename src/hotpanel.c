@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The hotspot's screen. See hotpanel.h, and DESIGN.md 11.16 for the layout
- * I picked in the hotspot lab (docs/design/mock/hotspot-lab.html, "A whole
+ * I picked in the hotspot lab (2026-11-05, "A whole
  * screen"). */
 #include <stdio.h>
 #include <string.h>
@@ -177,7 +177,7 @@ void hotpanel_draw(SDL_Renderer *r, const hotpanel *p, unsigned now_ms)
 		/* at a page's foot (src/ds/page.h), as File Transfer's page has them once
 		 * someone comes in (it was 718, a line of **meta** over the inset and a
 		 * grid step) */
-		int cy = DS_FOOT_Y;
+		int cy = canvas_foot_y();
 
 		ds_panel_legend(r, leg, DS_INSET, ZYPEROS_SCREEN_W - DS_INSET, cy);
 	}

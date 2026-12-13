@@ -49,8 +49,16 @@ parallel_n64 parallel-n64- build-parallel-n64.sh
 pcsx_rearmed pcsx_rearmed- build-pcsx-rearmed.sh
 ppsspp ppsspp- build-ppsspp.sh
 prboom prboom- build-small-cores.sh
+scummvm scummvm- build-scummvm.sh
 tic80 tic80- build-tic80.sh
 yabasanshiro yabasanshiro- build-yabasanshiro.sh'
+
+# Patches more than one core is built with: their prefix in mk/patches, then
+# the cores. Each of those cores' stamps names them after its own, so a
+# change to one makes every core built with it stale. libco-: the libco
+# aarch64.c that mk/libco-aarch64.sh puts in each core that runs on a libco
+# cothread.
+SHARED='libco- scummvm mupen64plus_next parallel_n64'
 
 die() { echo "core-stamp: $*" >&2; exit 1; }
 
@@ -63,13 +71,31 @@ field() {
 	echo "$CORES" | awk -v n="$1" -v f="$2" '$1 == n { print $f }'
 }
 
+# The SHARED prefixes NAME's core is built with
+shared_of() {
+	echo "$SHARED" | awk -v n="$1" '{ for (i = 2; i <= NF; i++) if ($i == n) print $1 }'
+}
+
+# NAME's patches: its own, in name order, then the shared ones it is built
+# with
+patches_of() {
+	for p in "$PATCHES/$(field "$1" 2)"*.patch; do
+		if [ -f "$p" ]; then echo "$p"; fi
+	done
+	for pre in $(shared_of "$1"); do
+		for p in "$PATCHES/$pre"*.patch; do
+			if [ -f "$p" ]; then echo "$p"; fi
+		done
+	done
+}
+
 # The stamp NAME's core in VENDOR would have now: its own line, then one a
-# patch, in name order
+# patch
 expected() {
 	so=$2/cores/$1_libretro.so
 	echo "core $1_libretro.so $(sha "$so")"
-	for p in "$PATCHES/$(field "$1" 2)"*.patch; do
-		if [ -f "$p" ]; then echo "patch ${p##*/} $(sha "$p")"; fi
+	patches_of "$1" | while read -r p; do
+		echo "patch ${p##*/} $(sha "$p")"
 	done
 }
 
@@ -79,7 +105,7 @@ unclaimed() {
 		[ -f "$p" ] || continue
 		b=${p##*/}
 		claimed=
-		for pre in $(echo "$CORES" | awk '{ print $2 }'); do
+		for pre in $(echo "$CORES" | awk '{ print $2 }') $(echo "$SHARED" | awk '{ print $1 }'); do
 			case $b in "$pre"*) claimed=1 ;; esac
 		done
 		[ -n "$claimed" ] || echo "$b"
@@ -153,7 +179,7 @@ adopt)
 list)
 	echo "$CORES" | while read -r name pre build; do
 		echo "$name (mk/$build):"
-		for p in "$PATCHES/$pre"*.patch; do if [ -f "$p" ]; then echo "  ${p##*/}"; fi; done
+		patches_of "$name" | while read -r p; do echo "  ${p##*/}"; done
 	done
 	;;
 *)

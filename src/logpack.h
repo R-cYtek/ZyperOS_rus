@@ -90,11 +90,13 @@ extern const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS];
 /* Pack `logs_dir`'s zyperos.log files and `about` into `out` (a .tar.gz), with
  * everything inside one folder named `folder`, and `syslog` (logread's text,
  * NULL for none) as system.log, through logpack_syslog, when a line of it is
- * kept, and the ports' logs from `ports_dir` (the Ports shelf's folder, NULL
- * or one that is not there for none). The staging happens under /tmp and is
- * removed again. False with a reason in `err` when it could not. */
-bool logpack_build(const char *logs_dir, const char *ports_dir, const char *about,
-                   const char *syslog, const char *const *secrets, int n,
+ * kept, System Update's log from `update_dir` (the card's .userdata/<device>/
+ * update; NULL for none): its log and log.1 as update.log and update.log.1,
+ * and the ports' logs from `ports_dir` (the Ports shelf's folder, NULL or one
+ * that is not there for none). The staging happens under /tmp and is removed
+ * again. False with a reason in `err` when it could not. */
+bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
+                   const char *about, const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en);
 
 #endif

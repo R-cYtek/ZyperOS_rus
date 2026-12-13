@@ -127,27 +127,10 @@ sh "$T/bs.sh" > "$T/bs.out" 2>&1 && [ ! -s "$T/bs.out" ] &&
 	bad "device_bootstage with no record said: $(tr '\n' '|' < "$T/bs.out")"
 
 # 5. And the start's own lines, which come after device_log's one look at
-# the kernel's log: the root's mount, the splash's start and "panel lit",
-# the launcher's first frame, the start's steps, with their times
-# (device_usb_follow follows /dev/kmsg); fbdev's fb0 in that one look
-printf '%s\n' '6,700,761234,-;VFS: Mounted root (squashfs filesystem) readonly on device 179:2.' \
-	' SUBSYSTEM=block' \
-	'12,800,866000,-;splash: started' \
-	'12,801,1003456,-;splash: panel lit at 1.003 s, the mode-set took 9 ms' \
-	'12,850,1500000,-;zyboot: stage=launcher' \
-	'12,900,2103000,-;zyperos: first frame at 2.103 s' \
-	'6,901,2200000,-;rockchip-pinctrl pinctrl: something else' > "$T/kmsg"
-{ fn device_usb_follow | sed "s#/dev/kmsg#$T/kmsg#g"; echo device_usb_follow; } > "$T/f.sh"
-printf '%s\n' 'kernel: [    0.761234] VFS: Mounted root (squashfs filesystem) readonly on device 179:2.' \
-	'kernel: [    0.866000] splash: started' \
-	'kernel: [    1.003456] splash: panel lit at 1.003 s, the mode-set took 9 ms' \
-	'kernel: [    1.500000] zyboot: stage=launcher' \
-	'kernel: [    2.103000] zyperos: first frame at 2.103 s' > "$T/f.want"
-if sh "$T/f.sh" > "$T/f.out" 2>&1 && cmp -s "$T/f.out" "$T/f.want"; then
-	ok "the log follows the start's lines with their times: root, splash, panel lit, steps, first frame"
-else
-	bad "device_usb_follow on a stand-in kernel log said: $(tr '\n' '|' < "$T/f.out")"
-fi
+# the kernel's log (the root's mount, the splash's start and "panel lit",
+# the launcher's first frame, the start's steps, with their times): every
+# handheld's follow of the kernel's log has them now, launch.sh's
+# (src/kfollow.h, check-kfollow); fbdev's fb0 in that one look
 fn device_log | grep "dmesg" | grep -q "frame buffer device" &&
 	ok "device_log keeps fbdev's fb0 line, the sign the kernel powered the panel" ||
 	bad "device_log's look at the kernel's log leaves out fbdev's \"frame buffer device\" line"

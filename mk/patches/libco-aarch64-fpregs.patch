@@ -1,0 +1,211 @@
+libretro-common's libco/aarch64.c, for every core built here that runs on a
+libco cothread (mk/libco-aarch64.sh puts this file over each one's own copy):
+scummvm_libretro (scummvm/scummvm 7d2709d, with libretro/libretro-common
+879c8d5, its backend's pin), mupen64plus_next_libretro
+(libretro/mupen64plus-libretro-nx f275caf, whose copy is that same file) and
+parallel_n64_libretro (libretro/parallel-n64 334998e, whose copy has the same
+co_switch). On aarch64 that co_switch saved x8-x15 and none of d8-d15.
+AAPCS64 makes d8-d15 (the low halves of v8-v15) callee-saved, and x8-x15
+are not, so each switch handed one side's d8-d15 to the other.
+
+ScummVM runs the game on the cothread, the two Nintendo 64 cores the whole
+emulation; each switches to it at every retro_run and back at the next
+frame. GCC at -O3 keeps values in d8-d15 across calls, on both sides. In
+ScummVM, SCI's GfxTransitions::diagonalRollFromCenter keeps its rects'
+steps in d8/d9 across updateScreenAndWait, which switches to the frontend;
+back on the cothread the steps are the frontend's values, and the next rect
+reaches GfxDefaultDriver::copyRectToScreen with a negative or huge width:
+the assertion `h >= 0 && w >= 0' (default.cpp:193), or a SIGSEGV in
+updateBitmapBuffer's memcpy. King's Quest I crashed at six starts of six on
+an R36S. The frontend's doubles came back from retro_run with the
+cothread's values: Diatom read 62 frames in 6.51 s at 1189 ms each in
+Maniac Mansion. The switch kept no FPCR either, so a rounding mode set on
+one side was the other's too: a Nintendo 64 game's round-toward-zero (its
+ctc1, the cores' cvt) reached the frontend, in Super Mario 64 and Mario
+Kart 64, and Mupen64Plus-Next handed the frontend its cothread's d8 back
+from the first retro_run.
+
+libretro-common fixed co_switch in 52781c4 ("Resync", 2026-11-08): it saves
+d8-d15, FPCR and FPSR, and a cothread whose entry returns aborts instead of
+jumping to its stale link register (no core here returns from its entry:
+ScummVM's and both N64 cores' end by switching back for good). This is that
+commit's libco/aarch64.c, whole; libco.h is unchanged but for an MSVC
+define.
+
+The diff carries the whole file as its context, so mk/libco-aarch64.sh
+makes both files, before and after, from this patch alone, and
+tools/libco-check.sh runs tools/libco-check.c against each, with no
+network.
+
+--- a/libco/aarch64.c
++++ b/libco/aarch64.c
+@@ -1,129 +1,123 @@
+ /*
+   libco.aarch64 (2017-06-26)
+   author: webgeek1234
+   license: public domain
+ */
+ 
+ #define LIBCO_C
+ #include "libco.h"
+-#include <assert.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <stdint.h>
++#include <limits.h>
+ 
+ #ifndef __APPLE__
+ #include <malloc.h>
+ #endif
+ 
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+ 
+ static thread_local uint64_t co_active_buffer[64];
+ static thread_local cothread_t co_active_handle;
+ 
+-asm (
++__asm__ (
+       ".globl co_switch_aarch64\n"
+       ".globl _co_switch_aarch64\n"
+       "co_switch_aarch64:\n"
+       "_co_switch_aarch64:\n"
+-      "  stp x8,  x9,  [x1]\n"
+-      "  stp x10, x11, [x1, #16]\n"
+-      "  stp x12, x13, [x1, #32]\n"
+-      "  stp x14, x15, [x1, #48]\n"
++      "  stp d8,  d9,  [x1]\n"
++      "  stp d10, d11, [x1, #16]\n"
++      "  stp d12, d13, [x1, #32]\n"
++      "  stp d14, d15, [x1, #48]\n"
++      "  mrs x16, fpcr\n"
++      "  mrs x17, fpsr\n"
++      "  stp w16, w17, [x1, #64]\n"
+       "  str x19, [x1, #72]\n"
+       "  stp x20, x21, [x1, #80]\n"
+       "  stp x22, x23, [x1, #96]\n"
+       "  stp x24, x25, [x1, #112]\n"
+       "  stp x26, x27, [x1, #128]\n"
+       "  stp x28, x29, [x1, #144]\n"
+       "  mov x16, sp\n"
+       "  stp x16, x30, [x1, #160]\n"
+ 
+-      "  ldp x8,  x9,  [x0]\n"
+-      "  ldp x10, x11, [x0, #16]\n"
+-      "  ldp x12, x13, [x0, #32]\n"
+-      "  ldp x14, x15, [x0, #48]\n"
++      "  ldp d8,  d9,  [x0]\n"
++      "  ldp d10, d11, [x0, #16]\n"
++      "  ldp d12, d13, [x0, #32]\n"
++      "  ldp d14, d15, [x0, #48]\n"
++      "  ldp w16, w17, [x0, #64]\n"
++      "  msr fpcr, x16\n"
++      "  msr fpsr, x17\n"
+       "  ldr x19, [x0, #72]\n"
+       "  ldp x20, x21, [x0, #80]\n"
+       "  ldp x22, x23, [x0, #96]\n"
+       "  ldp x24, x25, [x0, #112]\n"
+       "  ldp x26, x27, [x0, #128]\n"
+       "  ldp x28, x29, [x0, #144]\n"
+       "  ldp x16, x17, [x0, #160]\n"
+       "  mov sp, x16\n"
+       "  br x17\n"
+     );
+ 
+ /* ASM */
+ void co_switch_aarch64(cothread_t handle, cothread_t current);
+ 
+-static void crash(void)
++static void co_entry(void)
+ {
+-   /* Called only if cothread_t entrypoint returns. */
+-   assert(0);
++   void (*entrypoint)(void) = (void (*)(void))
++         ((uint64_t*)co_active_handle)[22];
++   entrypoint();
++   abort();
+ }
+ 
+ cothread_t co_create(unsigned int size, void (*entrypoint)(void))
+ {
+-	uint64_t *ptr     = NULL;
+-   cothread_t handle = 0;
+-   size              = (size + 1023) & ~1023;
++   uint64_t *ptr;
++   uint64_t fpcr, fpsr;
++   cothread_t handle = NULL;
++   if (size > UINT_MAX - 1023U - 512U)
++      return NULL;
++   size = (size + 1023U) & ~1023U;
+ #if HAVE_POSIX_MEMALIGN >= 1
+-   if (posix_memalign(&handle, 1024, size + 512) < 0)
+-      return 0;
++   if (posix_memalign(&handle, 1024, (size_t)size + 512) != 0)
++      return NULL;
+ #else
+-   handle            = memalign(1024, size + 512);
++   handle = memalign(1024, (size_t)size + 512);
+ #endif
+-
+    if (!handle)
+-      return handle;
+-
+-   ptr     = (uint64_t*)handle;
+-   /* Non-volatiles.  */
+-   ptr[0]  = 0; /* x8  */
+-   ptr[1]  = 0; /* x9  */
+-   ptr[2]  = 0; /* x10 */
+-   ptr[3]  = 0; /* x11 */
+-   ptr[4]  = 0; /* x12 */
+-   ptr[5]  = 0; /* x13 */
+-   ptr[6]  = 0; /* x14 */
+-   ptr[7]  = 0; /* x15 */
+-   ptr[8]  = 0; /* padding */
+-   ptr[9]  = 0; /* x19 */
+-   ptr[10] = 0; /* x20 */
+-   ptr[11] = 0; /* x21 */
+-   ptr[12] = 0; /* x22 */
+-   ptr[13] = 0; /* x23 */
+-   ptr[14] = 0; /* x24 */
+-   ptr[15] = 0; /* x25 */
+-   ptr[16] = 0; /* x26 */
+-   ptr[17] = 0; /* x27 */
+-   ptr[18] = 0; /* x28 */
+-   ptr[20] = (uintptr_t)ptr + size + 512 - 16; /* x30, stack pointer */
+-   ptr[19] = ptr[20]; /* x29, frame pointer */
+-   ptr[21] = (uintptr_t)entrypoint; /* PC (link register x31 gets saved here). */
++      return NULL;
++   ptr = (uint64_t*)handle;
++   memset(ptr, 0, 23 * sizeof(*ptr));
++   __asm__ __volatile__("mrs %0, fpcr\n\tmrs %1, fpsr"
++         : "=r"(fpcr), "=r"(fpsr));
++   ((uint32_t*)ptr)[16] = (uint32_t)fpcr;
++   ((uint32_t*)ptr)[17] = (uint32_t)fpsr;
++   ptr[20] = (uintptr_t)ptr + size + 512 - 16;
++   ptr[21] = (uintptr_t)co_entry;
++   ptr[22] = (uintptr_t)entrypoint;
+    return handle;
+ }
+ 
+ cothread_t co_active(void)
+ {
+    if (!co_active_handle)
+       co_active_handle = co_active_buffer;
+    return co_active_handle;
+ }
+ 
+ void co_delete(cothread_t handle)
+ {
+    free(handle);
+ }
+ 
+ void co_switch(cothread_t handle)
+ {
+    cothread_t co_previous_handle = co_active();
+    co_switch_aarch64(co_active_handle = handle, co_previous_handle);
+ }
+ 
+ #ifdef __cplusplus
+ }
+ #endif

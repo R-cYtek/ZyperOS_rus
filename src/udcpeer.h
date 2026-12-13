@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* A computer on the USB cable, from the gadget controller's state alone, on
  * a device where nothing else can tell, while its port is held for a
- * computer (a usb_port's peer, src/usbport.h): the R36S's (src/device/
- * r36s.c). Its PHY's otg-port is disabled in every tree it has (no ID pin,
+ * computer (a usb_port's peer, src/usbport.h): the R36S's (its profile's
+ * usb_port, src/device/r36s_profile.c). Its PHY's otg-port is disabled in every tree it has (no ID pin,
  * no B-valid, so no extcon answer), and its RK817 reads no power from the
  * OTG port, so plat_usb_peer said "nothing" with a Mac on the cable and File
  * Transfer said "No computer found" whatever happened (test.3).

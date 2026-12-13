@@ -246,7 +246,6 @@ def main():
         s.settimeout(20)
         s.connect(str(sock))
         s.sendall((line + "\n").encode())
-        s.shutdown(socket.SHUT_WR)
         out = b""
         while True:
             b = s.recv(4096)

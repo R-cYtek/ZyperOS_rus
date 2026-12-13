@@ -129,13 +129,28 @@ bt_on() {
 # each way). They come up a second or so later for it, still long before
 # anyone could open a menu. Bounded: a splash that never ends (no ZyperOS
 # drawing) holds them 20 s at most.
+# Not Wi-Fi while the FN switch holds it off: MENU > System > FN Switch on
+# Wi-Fi Off (boot.env's FNSWITCH) and the switch on, PH19 reading 1, as the
+# launcher reads it (src/device/brick.c, src/fnswitch.h). The launcher only
+# says what the switch does once it runs, which is before this.
+fn_switch_holds_wifi_off() {
+	local on
+	[ "$FNSWITCH" = wifioff ] || return 1
+	read -r on < /sys/class/gpio/gpio243/value 2> /dev/null || return 1
+	[ "$on" = 1 ]
+}
+
 radios_after_splash() {
 	i=0
 	while [ $i -lt 200 ] && pidof splash > /dev/null; do
 		sleep 0.1
 		i=$((i + 1))
 	done
-	[ "$WIFI" = 1 ] && wifi_on &
+	if [ "$WIFI" = 1 ] && fn_switch_holds_wifi_off; then
+		echo "wifi: not at the start: the FN switch holds it off" >> "$LOG"
+	elif [ "$WIFI" = 1 ]; then
+		wifi_on &
+	fi
 	[ "$BLUETOOTH" = 1 ] && bt_on &
 }
 

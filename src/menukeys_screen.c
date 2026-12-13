@@ -5,15 +5,23 @@
 #include "aout_route.h"
 #include "blur.h"     /* the still under the lock, blurred */
 #include "canvas.h"
+#include "ctl.h"      /* the MENU Button's word for Home's chord */
 #include "db.h"
+#include "ds/button.h"
+#include "inmodel.h"
+#include "menubutton.h"
+#include "tour.h"
+#include "tourdevice.h"
 #include "design.h"
 #include "i18n.h"
 #include "ingame_screen.h"   /* paused_backdrop: the frame a program stopped on */
 #include "levels.h"
 #include "boost.h"
+#include "mp4c.h"
 #include "mp4lock.h"
 #include "notice.h"
 #include "nowplaying_screen.h"
+#include "osdbar.h"   /* Hold to Unlock on the settings pill */
 #include "panel.h"
 #include "platform.h"
 #include "shotname.h"
@@ -39,6 +47,8 @@
 #define MK_NOTICE_MS 1500
 
 static mk_table g_mk;
+/* The player's MENU Button (src/menubutton.h), for the profile in force */
+static mb_choice g_mb;
 static app *g_app;
 static bool g_cap, g_locked, g_tour;
 static int g_caught = -1;
@@ -58,6 +68,59 @@ void mk_put(const mk_table *t)
 	mk_store(t, s, sizeof s);
 	if (s[0]) db_set_str(db_dev(), MK_DB_KEY, s);
 	else db_del(db_dev(), MK_DB_KEY);
+}
+
+/* ---- MENU Button (src/menubutton.h) ---------------------------------------- */
+
+mb_choice mk_menu_button(void) { return g_mb; }
+
+const char *mk_menu_word(void) { return mb_menu_word(plat_profile(), mb_shown(plat_profile(), g_mb)); }
+
+bool mk_menu_held(void) { return mb_held(mb_shown(plat_profile(), g_mb)); }
+
+/* Everything that reads it told: the buttons (the engine); the glyph MENU is
+ * drawn as, the drawing's key and the words that name it, which show the
+ * handheld's own key where it has one (mb_shown); and Home's chord's file
+ * (tools/zyhome.c), which has no database */
+static void menu_button_apply(void)
+{
+	const in_button shown = mb_stand_in(mb_shown(plat_profile(), g_mb));
+	const in_info *in = shown != IN_NONE ? in_info_of(shown) : NULL;
+
+	plat_menu_as(mb_stand_in(g_mb));
+	ds_keys_menu_as(shown);
+	tourdev_menu_key(in ? (td_key)in->key : TD_MENU);
+	tour_menu_word(mk_menu_word());
+	tour_menu_held(mk_menu_held());
+	{
+		/* and MENU's key as written here, for portkeys' pill over SELECT's
+		 * hold, on the handheld the boot named */
+		char mark[8];
+
+		mb_menu_mark(plat_profile(), g_mb, mark, sizeof mark);
+		if (!ctl_menu_write(ctl_dir(), mb_word(g_mb), mark))
+			fprintf(stderr, "menubutton: cannot leave %s/%s for Home's chord\n", ctl_dir(), CTL_MENU_NAME);
+	}
+	fprintf(stderr, "menubutton: %s\n", mb_word(g_mb));
+}
+
+void mk_wear_menu_button(mb_choice c)
+{
+	if (!mb_offered(plat_profile(), c)) return;
+	g_mb = c;
+	menu_button_apply();
+}
+
+void mk_set_menu_button(mb_choice c)
+{
+	char s[16];
+
+	if (!mb_offered(plat_profile(), c)) return;
+	g_mb = c;
+	mb_store(plat_profile(), c, s, sizeof s);
+	if (s[0]) db_set_str(db_dev(), MB_DB_KEY, s);
+	else db_del(db_dev(), MB_DB_KEY);
+	menu_button_apply();
 }
 
 void mk_capture(bool on)
@@ -302,6 +365,25 @@ static const char *const LOCK_BY[] = {
 	[LOCK_PORT]   = "MENU's chord, over a port",
 	[LOCK_MP4]    = "MP4's keys",
 };
+/* ...or POWER clicked with music playing (src/powerhold.h): the next lock is
+ * its, for the log */
+static const char *const LOCK_BY_POWER[] = {
+	[LOCK_SCREEN] = "POWER with music playing",
+	[LOCK_GAME]   = "POWER with music playing, over a game",
+	[LOCK_PORT]   = "POWER with music playing, over a port",
+	[LOCK_MP4]    = "POWER with music playing",
+};
+static bool g_by_power;
+
+void mk_lock_by_power(void) { g_by_power = true; }
+
+/* Music playing, as POWER's rule has it (src/powerhold.h): MP4 playing a song,
+ * a book or a video, not paused. A video is no exception: the lock keeps its
+ * picture in sight and its sound going */
+static bool music_plays(void)
+{
+	return mp4c_playing();
+}
 
 /* The still under the lock, blurred as the port's loading backdrop blurs its
  * cover (src/portload.c's back_read, the lab's CSS blur(40px)): drawn into a
@@ -318,15 +400,17 @@ static const char *const LOCK_BY[] = {
 #define STILL_PAD   (3 * STILL_RAD)
 #define STILL_W_MAX (CANVAS_W_MAX / STILL_TEXEL)
 #define STILL_H     (ZYPEROS_SCREEN_H / STILL_TEXEL)
+#define STILL_H_MAX (CANVAS_H_MAX / STILL_TEXEL)
 #define STILL_GW_MAX (STILL_W_MAX + 2 * STILL_PAD)
 #define STILL_GH    (STILL_H + 2 * STILL_PAD)
+#define STILL_GH_MAX (STILL_H_MAX + 2 * STILL_PAD)
 
 static SDL_Texture *still_blur(app *a, SDL_Texture *pic)
 {
 	const int gw = ZYPEROS_SCREEN_W / STILL_TEXEL, gh = STILL_H;
 	const int pw = gw + 2 * STILL_PAD, sw = gw * STILL_SS, sh = gh * STILL_SS;
-	static float g[3][STILL_GW_MAX * STILL_GH];
-	float line[STILL_GW_MAX > STILL_GH ? STILL_GW_MAX : STILL_GH];
+	static float g[3][STILL_GW_MAX * STILL_GH_MAX];
+	float line[STILL_GW_MAX > STILL_GH_MAX ? STILL_GW_MAX : STILL_GH_MAX];
 	Uint8 *px = malloc((size_t)sw * sh * 4);
 	Uint32 *out = malloc((size_t)gw * gh * 4);
 	SDL_Texture *t = NULL, *tex = NULL;
@@ -410,26 +494,55 @@ static void lock_draw(app *a, lock_over over, const mk_live *live, SDL_Texture *
 	lock_panel(a, l);
 }
 
-/* Locked until opened: false then, true when Auto Off came instead, which
- * on a screen of the launcher's turns the handheld off here, over a live
- * picture is its own rule (MP4's), and over a game or a program of its own
- * is the caller's, which stops it first. Over `live`, a screen drawing itself
+/* Hold to Unlock on the settings pill (src/osdbar.h's OSDBAR_UNLOCK), where
+ * the lock panel had its bar: the padlock, shut, a segment lit for each
+ * twentieth of the hold while SELECT and START are held; let go early it
+ * goes at once, as POWER's does; done, full as the lock opens, the padlock
+ * opening with the motor's tap (plat_osd_hold_done), held and faded over
+ * the screen that comes back, as after a level step. -1 for none, else the
+ * segments lit, for the loop's redraw. */
+static int unlock_pill(const mp4lock *l, bool *shown)
+{
+	const int held = mp4lock_held_ms(l);
+	int lit, kind;
+
+	if (held < 0) {
+		/* Not a volume bar that came over it meanwhile */
+		plat_osd_now(&kind, &lit);
+		if (*shown && kind == OSDBAR_UNLOCK) plat_osd_fade();
+		*shown = false;
+		return -1;
+	}
+	lit = osdbar_hold_lit((uint32_t)held, mp4lock_hold(l));
+	plat_osd_show(OSDBAR_UNLOCK, lit, OSDBAR_HOLD_STEPS);
+	*shown = true;
+	return lit;
+}
+
+/* Locked until opened: false then, true when Auto Off came instead, or
+ * POWER held with music playing (src/powerhold.h), which on a screen of the
+ * launcher's turns the handheld off here, over a live picture is its own rule
+ * (MP4's), and over a game or a program of its own is the caller's, which
+ * stops it first. Over `live`, a screen drawing itself
  * under it, or over `frame` blurred (still_blur), the picture the lock is
  * over; neither, the theme's ground. The rules are MP4's lock's
  * (src/mp4lock.h), whatever is under it: the panel as it locks, at every
  * press of a blocked button and while the pair is held, the volume bar over
- * it; dark between, but under a video playing, which stays in sight with the
- * panel over it only as it locks and while the pair is held. */
+ * it and the unlock's pill (unlock_pill); dark between, but under a video
+ * playing, which stays in sight with the panel over it only as it locks and
+ * while the pair is held. SELECT held is no MENU here (plat_menu_pill): MENU
+ * opens nothing under the lock. */
 static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *frame)
 {
 	mp4lock l = { 0 };
 	SDL_Texture *still = NULL;
-	bool idle = false, dark = false, panel_was = false, first = true;
-	int drawn_k = -1;
+	bool idle = false, dark = false, panel_was = false, first = true, pill = false;
+	int drawn_k = -1, seg = -1;
 	Uint32 osd_due = UINT32_MAX;
 
 	g_locked = true;
-	fprintf(stderr, "lock: locked (%s)\n", LOCK_BY[over]);
+	fprintf(stderr, "lock: locked (%s)\n", g_by_power ? LOCK_BY_POWER[over] : LOCK_BY[over]);
+	g_by_power = false;
 	if (live) {
 		fprintf(stderr, "lock: over MP4, drawn live\n");
 		live->hold(true);
@@ -445,6 +558,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	mp4lock_engage(&l, plat_now_ms(), a->in.down[MP4_UNLOCK_A] && a->in.down[MP4_UNLOCK_B]);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
+	plat_menu_pill(false);
 	while (!want_quit && a->running) {
 		bool lit, awake, panel, moving = false, changed = false, vol = false;
 
@@ -457,8 +571,12 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 		}
 		if (a->in.quit_requested) { a->running = false; break; }
 		/* Auto Off as on MP4's lock: no button, so the lock is not in its
-		 * way. The light first, so the power-off animation is seen. */
-		if (idle_due(a)) {
+		 * way; and POWER held with music playing, the press music's as it
+		 * went down (src/powerhold.h), which gets through it as Auto Off
+		 * does. The light first, so the power-off animation is seen. */
+		if (a->in.pressed[IN_POWER] && plat_power_by_music())
+			fprintf(stderr, "lock: POWER held with music playing: turning off\n");
+		if (idle_due(a) || (a->in.pressed[IN_POWER] && plat_power_by_music())) {
 			plat_backlight_dim(false);
 			plat_backlight(true, "lock auto off");
 			idle = true;
@@ -466,7 +584,18 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			else if (over == LOCK_SCREEN) power_off(a);
 			break;
 		}
-		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) break;
+		/* POWER with music lights it and says how to turn off (mp4lock.h):
+		 * music as POWER's rule reads it in this process (MP4's state, or
+		 * over your PICO-8 the shared file's cut) */
+		l.music = plat_music_plays();
+		if (mp4lock_step(&l, plat_now_ms(), a->in.down, a->in.pressed)) {
+			/* Opened: the pill full, the padlock opening and the motor's
+			 * tap, held and faded over what comes back */
+			plat_osd_show(OSDBAR_UNLOCK, OSDBAR_HOLD_STEPS, OSDBAR_HOLD_STEPS);
+			plat_osd_hold_done();
+			break;
+		}
+		seg = unlock_pill(&l, &pill);
 		/* The volume keys get through, with their bar (mp4lock_passes) */
 		if (levels_keys(&a->in, BOOST_FILL)) vol = true;
 		lit = mp4lock_lit(&l);
@@ -482,11 +611,10 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			continue;
 		}
 		/* Drawn for a new picture or a new second under it, the light
-		 * coming on, a volume step or the bar moving, the hold's bar - not
-		 * every pass of a lit screen */
+		 * coming on, a volume step or the bar moving, the hold's next
+		 * segment - not every pass of a lit screen */
 		if (first || changed || vol || panel != panel_was ||
-		    (osd_due != UINT32_MAX && (int)(plat_now_ms() - osd_due) >= 0) ||
-		    (int)(mp4lock_progress(&l) * 100) != drawn_k) {
+		    (osd_due != UINT32_MAX && (int)(plat_now_ms() - osd_due) >= 0) || seg != drawn_k) {
 			tick_theme(a);
 			lock_draw(a, over, live, still, &l, panel);
 			/* Asked after the draw, which retires a bar whose time is up */
@@ -494,7 +622,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			osd_due = plat_osd_until();
 			plat_present();
 			first = false;
-			drawn_k = (int)(mp4lock_progress(&l) * 100);
+			drawn_k = seg;
 			/* The light after the frame, so it comes on to the lock
 			 * screen rather than to whatever the panel held last; and at
 			 * the lowest rung, since a press in a pocket or in the dark is
@@ -506,6 +634,7 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 	}
 	if (live) live->hold(false);
 	if (still) SDL_DestroyTexture(still);
+	plat_menu_pill(true);
 	plat_backlight_dim(false);
 	plat_backlight(true, "unlock");
 	/* with the hold it took, which check-menukeys reads */
@@ -658,6 +787,16 @@ static void run(in_state *st, in_button b)
 	}
 }
 
+/* POWER clicked with music playing, on a screen of the launcher's
+ * (src/powerhold.h): MENU+L2's lock, over whatever MENU+L2 locks over there;
+ * under the lock already, nothing (the lock reads it itself) */
+static void power_click(in_state *st)
+{
+	if (g_locked || !g_app) return;
+	mk_lock_by_power();
+	lock_ask(st);
+}
+
 /* The one Screenshot, once (mk_merge_shot): Every Game's Screenshot of
  * before, SELECT and a key, made MENU's where it can be. A system's or a
  * game's own were the same action, which hk_load now passes over. */
@@ -684,4 +823,11 @@ void mk_init(app *a)
 	if (!mk_load(s, &g_mk)) fprintf(stderr, "menukeys: '%s' not read, ZyperOS's own\n", s);
 	merge_shot();
 	plat_set_menu_keys(take, run);
+	/* The MENU Button: a word this handheld does not offer (a card moved
+	 * from one with sticks) is its first choice */
+	db_get_str(db_dev(), MB_DB_KEY, s, sizeof s, "");
+	g_mb = mb_parse(plat_profile(), s);
+	menu_button_apply();
+	/* POWER while music plays: a click locks, a hold turns off */
+	plat_power_on_music(music_plays, power_click);
 }

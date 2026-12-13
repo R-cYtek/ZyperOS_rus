@@ -434,11 +434,6 @@ void PORT_FN(loading)(const void *xrgb, int w, int h)
 
 #include "gles_gpu.h"
 
-static float ov_scale(void)
-{
-	return g_surface_w > 0 && g_surface_w < 1024 ? (float)g_surface_w / 1024.0f : 1.0f;
-}
-
 void PORT_FN(border)(const uint8_t *bgra, int w, int h)
 {
 	uint8_t *copy = NULL;
@@ -472,7 +467,7 @@ void PORT_FN(overlay)(const uint8_t *bgra, int w, int h, unsigned ms)
 	if (!bgra || ms == 0 || w <= 0 || h <= 0) {
 		g_ov = NULL;
 		g_ov_until = 0;
-	} else if (roundf(w * ov_scale()) > g_surface_w || roundf(h * ov_scale()) > g_surface_h) {
+	} else if (roundf(w * unit_scale()) > g_surface_w || roundf(h * unit_scale()) > g_surface_h) {
 		/* Refused, not clipped: see diatom_port.h. */
 		diatom_port_log(DIATOM_LOG_WARN, "overlay larger than the surface; ignored");
 	} else {

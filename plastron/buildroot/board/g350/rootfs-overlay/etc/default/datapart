@@ -1,0 +1,7 @@
+# The card's games partition (board/px2/rootfs-overlay/etc/init.d/datapart):
+# ZyperOS's, as on the Pixel 2 and R36S, with the G350's log folder and boot
+# partition label.
+DATA_LABEL=ZYPEROS
+CHECK_CPU_MAX=1008000
+CHECK_LOG=.userdata/g350/logs/card-check.txt
+BOOT_LABEL=G350BOOT

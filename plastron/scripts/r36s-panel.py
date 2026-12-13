@@ -3,6 +3,7 @@
 """An R36S panel's overlay, from the device tree its own firmware boots.
 
     python3 plastron/scripts/r36s-panel.py STOCK.dtb [OUT.dtbo]
+    python3 plastron/scripts/r36s-panel.py --clone STOCK.dtb OUT.dtbo [NAME] [--sticks TREE]
 
 R36S units ship with several panels (ZyperOS's docs/devices/r36s.md,
 "Panels"), and the one ZyperOS's device tree drives is only the first. The
@@ -15,6 +16,17 @@ OUT.dtbo, overlays/mipi-panel.dtbo by default. Copy it to the R36S card's
 boot partition (R36SBOOT) as overlays/mipi-panel.dtbo, where its boot script
 lays it over the device tree (board/r36s/boot-prelude.cmd).
 
+With --clone, a clone board's whole overlay for ZyperOS's clone tree
+(board/r36s/dts/rk3326-gameconsole-r36s-clone-zyperos.dts): the panel as
+above, with its reset and power, the sticks' enable line, the speaker's
+amplifier and the battery, from the board's stock tree (a .dtb), as
+board/r36s/overlays/clone-*.dtbo are made (their README). NAME names a board
+the overlay serves with others, or one whose tree names another (a vendor's
+reference board). A vendor's own stock tree names no channels or
+orientation for the sticks: TREE, another tree for the same board, gives
+them. A tree that differs from the clone tree's lines is refused, with what
+differs.
+
 Needs dtc (Device Tree Compiler: `brew install dtc`, `apt install
 device-tree-compiler`). Written from the formats alone: the Rockchip BSP's
 panel-init-sequence (each command its data type, its delay in ms and its
@@ -25,6 +37,7 @@ kernel patch 4-rocknix-panel-generic-dsi.patch reads them.
 import hashlib
 import os
 import re
+import struct
 import subprocess
 import sys
 
@@ -40,6 +53,16 @@ import sys
 # none of them was tested.
 NO_ENABLE_WAIT = {
     '751b6b95703be8be3c7c28f2863391937cd420063a40762441206a23cd35a996': 'panel 4v22',
+}
+
+# Panels whose stock trees give another panel's size, known by their init
+# sequence as above: (width, height) in mm, what the overlay's G line says
+# instead. The R36S Plus's ST7703, 720x720 (board R36S Plus-V20 2025-03-18):
+# all three of its stock trees (dArkOSen-R36S's, dArkOSRE-R36's and
+# arkos4clone's) say 153 x 85, a 16:9 panel's, for a 4.0 in square, 71.8 mm
+# a side by its diagonal (no unit measured yet).
+PANEL_SIZE = {
+    '2819d4e2bab93b8616025875d5ce965db86a65af7154ceea8cc6fae179a7624b': (72, 72, 'the R36S Plus\'s 4.0 in square'),
 }
 
 
@@ -145,12 +168,10 @@ def init_lines(seq):
     return out
 
 
-def main():
-    if len(sys.argv) not in (2, 3):
-        sys.exit(__doc__.split('\n\n')[1])
-    src = sys.argv[1]
-    dst = sys.argv[2] if len(sys.argv) == 3 else 'overlays/mipi-panel.dtbo'
-    text = dts_of(src)
+def panel_description(text, src):
+    """The panel's generic-dsi lines out of a stock tree's text: its G line,
+    one M line and its I lines; and the mode, the format and the number of
+    init commands, for the report"""
     m = re.search(r'panel-init-sequence\s*=\s*\[([0-9a-fA-F\s]*)\]', text)
     if not m:
         sys.exit('r36s-panel: no panel-init-sequence in %s: not an R36S firmware\'s device tree?' % src)
@@ -167,7 +188,10 @@ def main():
     # counts its waits differently, and generic-dsi's would reset for 1 ms.
     delays = (20, 150, 20, 120, 20)
     init = init_lines(seq)
-    no_enable = NO_ENABLE_WAIT.get(hashlib.sha256('\n'.join(init).encode()).hexdigest())
+    known = hashlib.sha256('\n'.join(init).encode()).hexdigest()
+    no_enable = NO_ENABLE_WAIT.get(known)
+    if known in PANEL_SIZE:
+        width, height = PANEL_SIZE[known][:2]
     if no_enable:
         delays = (20, 150, 20, 0, 20)
     fmt = {0: 'rgb888', 1: 'rgb666', 2: 'rgb666_packed', 3: 'rgb565'}.get(one(props, 'dsi,format', 0), 'rgb888')
@@ -180,25 +204,527 @@ def main():
     # with porches that do not give their rates
     rate = lambda t: t['clock'] * 1000.0 / (sum(t['h']) * sum(t['v']))
     t = min((t for _, _, t in modes), key=lambda t: abs(rate(t) - 60))
-    modes = [(None, None, t)]
     lines.append('M clock=%d horizontal=%s vertical=%s default=1' % (
         t['clock'], ','.join(map(str, t['h'])), ','.join(map(str, t['v']))))
     lines += init
-    dts = ['/dts-v1/;', '/plugin/;', '',
-           '/* An R36S panel, from %s, by plastron/scripts/r36s-panel.py */' % os.path.basename(src)]
-    if no_enable:
-        dts.append('/* %s: no enable wait (NO_ENABLE_WAIT in r36s-panel.py says why) */' % no_enable)
-    dts += ['&internal_display {', '\tcompatible = "rocknix,generic-dsi";',
-           '\tpanel_description =']
-    dts += ['\t\t"%s"%s' % (l, ',' if k < len(lines) - 1 else ';') for k, l in enumerate(lines)]
-    dts += ['};', '']
+    return lines, t, fmt, no_enable, len(init)
+
+
+def described(lines, indent='\t'):
+    """panel_description = the lines, one string a line"""
+    out = [indent + 'panel_description =']
+    out += [indent + '\t"%s"%s' % (l, ',' if k < len(lines) - 1 else ';') for k, l in enumerate(lines)]
+    return out
+
+
+def dtc_overlay(dts, dst):
+    """The overlay's text beside it (NAME.dts) and dtc's build of it (dst)"""
     os.makedirs(os.path.dirname(dst) or '.', exist_ok=True)
     out = dst[:-5] + '.dts' if dst.endswith('.dtbo') else dst + '.dts'
     with open(out, 'w') as f:
         f.write('\n'.join(dts))
     subprocess.run(['dtc', '-q', '-@', '-I', 'dts', '-O', 'dtb', '-o', dst, out], check=True)
+
+
+# ---- --clone: a clone board's overlay ---------------------------------------
+#
+# The R36S clone boards wire the panel's reset and power, the sticks' enable
+# and the speaker's amplifier each its own way, and their batteries differ;
+# the rest (the buttons, the rails, the DC port, the OTG port's 5 V, the
+# second slot) is the same on all of them and is ZyperOS's clone tree's,
+# rk3326-gameconsole-r36s-clone-zyperos.dts. This reads a clone's stock tree
+# as rocknix_dtbo.py does, which ROCKNIX runs at a clone's first start
+# (stolen/overlay_server at 04e5e55b82d30c5c03d060f44cb6d7cd8840f531, MIT,
+# (c) 2025 Danil Zagoskin: the panel, its reset, its power switch or enable
+# line, the joypad's lines, the headphone jack and the amplifier), and
+# writes them as
+# an overlay on that tree's labels, which are ROCKNIX's EE clone's
+# (rk3326-gameconsole-eeclone.dts). What the clone tree takes as given is
+# checked against the stock tree here, and a board that differs is refused
+# rather than written wrong.
+#
+# Two kinds of stock tree. dArkOSen-R36S's, for ArkOS's kernel, name the
+# joypad as odroidgo3-joypad: its buttons one by one, its sticks' lines,
+# channels and orientation. The vendors' own (the K36's play_joystick, the
+# R36 Ultra's micro,gamepad) name the sticks' lines (rocker0 the enable,
+# rocker1 A, rocker B, as ROCKNIX's EE clone reads them) and the buttons'
+# lines as one list, but not the sticks' channels or which way each turns:
+# their driver holds those. So a vendor tree needs a second tree for the
+# same board that names them (--sticks TREE), whose sticks' lines must be the
+# stock tree's.
+
+# The clone tree's: each GPIO line it holds for every board, as (bank, pin,
+# active low) as the board's stock tree names it, and the buttons' pins.
+# The jack by its pin alone: dArkOSen's trees write it active low, the
+# vendors' active high, and the clone tree reads it active high (its dts
+# says why).
+CLONE_TREE = {
+    'dc_det': (3, 5, 0),       # the DC port (dc-charger)
+    'vcc_host': (3, 4, 0),     # the OTG port's 5 V
+    'sdio_cd': (0, 2, 1),      # the second slot's card detect
+    'hp_det': (2, 22),         # the headphone jack
+}
+# An RK915's enable line (WIFI_REG_ON), high to run, on every board that
+# carries one (board/r36s/dts/rk3326-rk915.dtsi says where that comes from):
+# the slot's mmc-pwrseq-simple there. On a clone with a second slot the same
+# pin is that slot's card detect (sdio_cd above)
+RK915_ENABLE = (0, 2, 0)
+CLONE_BUTTONS = {(2, 13), (2, 14), (3, 10), (3, 11), (3, 12), (3, 13), (3, 14), (3, 16),
+                 (3, 17), (3, 18), (3, 19), (3, 20), (3, 21), (3, 22), (3, 23), (3, 24), (3, 25)}
+# The RK817's rails a panel's power can be on, by the clone tree's labels
+PMIC_RAILS = {'LDO_REG8': 'vcc3v0_dvp'}
+GPIO_BANKS = {'ff040000': 0, 'ff250000': 1, 'ff260000': 2, 'ff270000': 3}
+# The joypads, as above
+NAMED_PADS = ('odroidgo3-joypad', 'rocknix-singleadc-joypad')
+VENDOR_PADS = ('play_joystick', 'micro,gamepad')
+
+
+class Node:
+    def __init__(self, name, parent):
+        self.name, self.parent, self.props, self.kids = name, parent, {}, []
+
+    def u32s(self, k):
+        v = self.props.get(k)
+        return None if v is None else list(struct.unpack('>%dI' % (len(v) // 4), v))
+
+    def text(self, k):
+        v = self.props.get(k)
+        return None if v is None else v.rstrip(b'\0').decode(errors='replace')
+
+    def walk(self):
+        yield self
+        for k in self.kids:
+            yield from k.walk()
+
+    def child(self, name):
+        return next((k for k in self.kids if k.name == name), None)
+
+    def on(self):
+        return self.text('status') in (None, 'okay', 'ok')
+
+
+def fdt_tree(path):
+    """A .dtb's nodes (a .dts through dtc first): the flattened tree's own
+    format, its structure block's tokens over its strings block"""
+    with open(path, 'rb') as f:
+        data = f.read()
+    if data[:4] != b'\xd0\x0d\xfe\xed':
+        data = subprocess.run(['dtc', '-q', '-I', 'dts', '-O', 'dtb', path], check=True,
+                              capture_output=True).stdout
+    _, _, off_struct, off_strings = struct.unpack('>IIII', data[:16])
+    i, root, cur = off_struct, None, None
+    while True:
+        tok, = struct.unpack('>I', data[i:i + 4])
+        i += 4
+        if tok == 1:            # FDT_BEGIN_NODE
+            end = data.index(b'\0', i)
+            node = Node(data[i:end].decode(), cur)
+            i = (end + 4) & ~3
+            if cur:
+                cur.kids.append(node)
+            else:
+                root = node
+            cur = node
+        elif tok == 2:          # FDT_END_NODE
+            cur = cur.parent
+        elif tok == 3:          # FDT_PROP
+            size, name_at = struct.unpack('>II', data[i:i + 8])
+            i += 8
+            end = data.index(b'\0', off_strings + name_at)
+            cur.props[data[off_strings + name_at:end].decode()] = data[i:i + size]
+            i = (i + size + 3) & ~3
+        elif tok == 9:          # FDT_END
+            return root
+
+
+class Stock:
+    """A stock tree, with its phandles resolved"""
+    def __init__(self, path):
+        self.root = fdt_tree(path)
+        self.by_phandle = {}
+        for n in self.root.walk():
+            v = n.u32s('phandle')
+            if v:
+                self.by_phandle[v[0]] = n
+
+    def find(self, test):
+        return [n for n in self.root.walk() if test(n)]
+
+    def line(self, cells):
+        """Three cells as (bank, pin, active low), or None. A phandle that
+        names no GPIO bank (some stock trees carry numbers copied from
+        another tree) is no line."""
+        bank = self.by_phandle.get(cells[0])
+        if bank is None or 'gpio-controller' not in bank.props or '@' not in bank.name:
+            return None
+        b = GPIO_BANKS.get(bank.name.split('@')[1])
+        return None if b is None else (b, cells[1], cells[2] & 1)
+
+    def gpio(self, node, prop):
+        """A GPIO property's line, or None"""
+        v = node.u32s(prop)
+        return self.line(v) if v and len(v) == 3 else None
+
+    def gpios(self, node, prop):
+        """A property of several GPIO lines, three cells each"""
+        v = node.u32s(prop) or []
+        return [self.line(v[i:i + 3]) for i in range(0, len(v) - 2, 3)]
+
+    def held(self, but=None):
+        """Every line an enabled node's GPIO property names, but `but`'s"""
+        out = set()
+        for n in self.root.walk():
+            if n is but or not n.on():
+                continue
+            for k in n.props:
+                if (k.endswith(('-gpio', '-gpios')) or k in ('gpio', 'gpios')) and len(n.props[k]) % 12 == 0:
+                    out |= {g[:2] for g in self.gpios(n, k) if g}
+        return out
+
+
+def pin_name(line):
+    return 'gpio%d P%s%d' % (line[0], 'ABCD'[line[1] // 8], line[1] % 8)
+
+
+def gpio_cells(line):
+    return '<&gpio%d %d %d>;\t/* %s, active %s */' % (
+        line[0], line[1], line[2], pin_name(line), 'low' if line[2] else 'high')
+
+
+def pins_cells(line, pull='pcfg_pull_none'):
+    return '<%d %d 0 &%s>;\t/* %s, a GPIO */' % (line[0], line[1], pull, pin_name(line))
+
+
+def where(path, levels):
+    """A file by its last folders and its name, as its comment names it"""
+    parts = os.path.abspath(path).split(os.sep)
+    return os.path.join(*parts[-levels - 1:])
+
+
+def clone_main(args):
+    sticks_src = None
+    if '--sticks' in args:
+        i = args.index('--sticks')
+        if i + 1 >= len(args):
+            sys.exit('usage: r36s-panel.py --clone STOCK.dtb OUT.dtbo [NAME] [--sticks TREE]')
+        sticks_src = args[i + 1]
+        args = args[:i] + args[i + 2:]
+    if len(args) not in (2, 3):
+        sys.exit('usage: r36s-panel.py --clone STOCK.dtb OUT.dtbo [NAME] [--sticks TREE]')
+    src, dst = args[:2]
+    st = Stock(src)
+    # The board's name: its stock tree's model, or NAME for an overlay that
+    # serves several boards with the same facts
+    model = (args[2] if len(args) == 3 else '') or st.root.text('model') or os.path.basename(src)
+    refuse = lambda why: sys.exit('r36s-panel: %s: %s' % (model, why))
+
+    panel = next(iter(st.find(lambda n: 'panel-init-sequence' in n.props)), None)
+    if panel is None:
+        refuse('no panel-init-sequence: not a stock tree?')
+    lines, t, fmt, no_enable, n_init = panel_description(dts_of(src), src)
+
+    # The panel's reset, and its power: a switch on a GPIO (a fixed
+    # regulator, which the clone tree's vcc18_lcd0 is), an RK817 rail, or an
+    # enable line on the panel itself
+    reset = st.gpio(panel, 'reset-gpios')
+    if reset is None:
+        refuse('the panel has no reset line')
+    enable = st.gpio(panel, 'enable-gpios')
+    switch = rail = None
+    psu = panel.u32s('power-supply')
+    if psu:
+        reg = st.by_phandle.get(psu[0])
+        if reg is not None and reg.text('compatible') == 'regulator-fixed':
+            switch = st.gpio(reg, 'gpio')
+            if switch is None or switch[2] or 'enable-active-high' not in reg.props:
+                refuse('the panel\'s power switch is not a GPIO on while high')
+        elif reg is not None and reg.name in PMIC_RAILS:
+            rail = PMIC_RAILS[reg.name]
+        else:
+            refuse('the panel\'s power is on %s, which the clone tree has no label for' %
+                   (reg.name if reg is not None else 'nothing'))
+    elif enable is None:
+        refuse('the panel has neither a power supply nor an enable line')
+
+    # The joypad: its sticks' lines, channels and orientation, and its
+    # buttons on the clone tree's pins
+    pad = next(iter(st.find(lambda n: n.text('compatible') in NAMED_PADS + VENDOR_PADS)), None)
+    if pad is None:
+        refuse('no joypad the clone tree knows (%s)' % ', '.join(NAMED_PADS + VENDOR_PADS))
+    vendor = pad.text('compatible') in VENDOR_PADS
+    extra = set()
+    named = pad
+    if vendor:
+        amux = {'amux-en-gpios': st.gpio(pad, 'rocker0-gpios'), 'amux-a-gpios': st.gpio(pad, 'rocker1-gpios'),
+                'amux-b-gpios': st.gpio(pad, 'rocker-gpios')}
+        if None in amux.values():
+            refuse('the sticks\' lines are not all GPIOs')
+        keys = st.gpios(pad, 'key-gpios')
+        if not keys or None in keys:
+            refuse('its key lines are not all GPIOs')
+        keys = {k[:2] for k in keys}
+        # A button the clone tree reads where this board has no key is only
+        # a line nothing drives; one this board uses for something else is
+        # refused
+        taken = (CLONE_BUTTONS - keys) & st.held(but=pad)
+        if taken:
+            refuse('the clone tree reads a button on %s, which its stock tree uses for something else' %
+                   ', '.join(pin_name(b + (0,)) for b in sorted(taken)))
+        extra = keys - CLONE_BUTTONS
+        if sticks_src is None:
+            refuse('its stock tree names no channels or orientation for the sticks (its %s driver holds '
+                   'them): give --sticks TREE, a tree for the same board that names them' % pad.text('compatible'))
+        sk = Stock(sticks_src)
+        named = next(iter(sk.find(lambda n: n.text('compatible') in NAMED_PADS)), None)
+        if named is None:
+            refuse('%s names no odroidgo3-joypad' % sticks_src)
+        theirs = {k: sk.gpio(named, k) for k in amux}
+        if theirs != amux:
+            refuse('%s has the sticks on other lines (%s)' % (sticks_src, ', '.join(
+                '%s %s' % (k, pin_name(v) if v else 'none') for k, v in sorted(theirs.items()))))
+    else:
+        if sticks_src is not None:
+            refuse('its stock tree names the sticks itself: no --sticks')
+        amux = {k: st.gpio(pad, k) for k in ('amux-en-gpios', 'amux-a-gpios', 'amux-b-gpios')}
+        if None in amux.values():
+            refuse('the sticks\' lines are not all GPIOs')
+        buttons = {st.gpio(k, 'gpios')[:2] for k in pad.kids if st.gpio(k, 'gpios')}
+        if buttons != CLONE_BUTTONS:
+            refuse('its buttons are on other pins than the clone tree\'s (%s)' %
+                   ', '.join(pin_name(b + (0,)) for b in sorted(buttons ^ CLONE_BUTTONS)))
+    mapping = named.u32s('amux-channel-mapping') or [0, 1, 2, 3]
+    inverts = [k for k in ('invert-absx', 'invert-absy', 'invert-absrx', 'invert-absry') if k in named.props]
+
+    # The volume keys on the ADC, as the clone tree has them
+    if not st.find(lambda n: n.on() and n.text('compatible') in ('rockchip,key', 'adc-keys')):
+        refuse('its volume keys are not on the ADC')
+
+    # The lines the clone tree holds for every board, as this tree has them.
+    # The OTG port's 5 V: a vcc_host switch (dArkOSen's trees), the vendors'
+    # vbus-host-regulator, or their joypad's otg-gpio (the K36's driver
+    # switches it)
+    charger = next(iter(st.find(lambda n: n.text('compatible') == 'rk817,charger')), None)
+    host = next(iter(st.find(lambda n: n.name in ('vcc_host', 'vbus-host-regulator')
+                             or n.text('regulator-name') == 'vcc_host')), None)
+    sdio = next(iter(st.find(lambda n: n.name.endswith('@ff380000') and n.on())), None)
+    sound = next(iter(st.find(lambda n: n.name == 'rk817-sound')), None)
+    jack = sound and (st.gpio(sound, 'simple-audio-card,hp-det-gpio') or st.gpio(sound, 'hp-det-gpio'))
+    have = {
+        'dc_det': charger and st.gpio(charger, 'dc_det_gpio'),
+        'vcc_host': (host and st.gpio(host, 'gpio')) or (vendor and st.gpio(pad, 'otg-gpio')),
+        'sdio_cd': sdio and st.gpio(sdio, 'cd-gpios'),
+        'hp_det': jack and jack[:2],
+    }
+    # A board with no second slot: its sdio on and no card detect, a chip
+    # soldered on there (the R36 Ultra's RK915 Wi-Fi), whose lines the clone
+    # tree's slot must not read
+    no_slot = sdio is not None and have['sdio_cd'] is None
+    # Which chip is soldered there: Rockchip's 4.4 kernel reads it from the
+    # wlan-platdata node's wifi_chip_type, its enable line (WIFI,poweren_gpio)
+    # and its interrupt (WIFI,host_wake_irq) from the same node. An RK915 on
+    # board/r36s/dts/rk3326-rk915.dtsi's lines (its enable on GPIO0_A2, high
+    # to run) is turned on below, as that dtsi sets the slot up; any other
+    # chip leaves the slot off
+    wlan = next(iter(st.find(lambda n: n.on() and n.text('compatible') == 'wlan-platdata')), None)
+    rk915 = None
+    if no_slot and wlan is not None and wlan.text('wifi_chip_type') == 'rk915':
+        enable_line, wake = st.gpio(wlan, 'WIFI,poweren_gpio'), st.gpio(wlan, 'WIFI,host_wake_irq')
+        if enable_line != RK915_ENABLE:
+            refuse('its RK915\'s enable line is %s, not %s as rk3326-rk915.dtsi has it' % (
+                pin_name(enable_line) if enable_line else 'none', pin_name(RK915_ENABLE)))
+        if wake is None or wake[0] != 0 or wake[2]:
+            refuse('its RK915\'s host-wake line is not a GPIO0 line, high when it wakes')
+        rk915 = wake
+    for k, want in CLONE_TREE.items():
+        if k == 'sdio_cd' and no_slot:
+            continue
+        if have[k] != want:
+            refuse('its %s is %s, the clone tree\'s %s' % (
+                k, pin_name(have[k] + (0,) * (3 - len(have[k]))) if have[k] else 'none',
+                pin_name(want + (0,) * (3 - len(want)))))
+    emmc = any(n.on() and n.name.endswith('@ff390000') for n in st.root.walk())
+
+    # The speaker, as the stock kernel's codec plays it (the Rockchip BSP's
+    # rk817_codec.c): with use-ext-amplifier its speaker path is the
+    # headphone output, the speaker on an amplifier fed from it; without, the
+    # speaker path is the RK817's own class D (SPKO). Either way the codec
+    # raises its amplifier line (spk-ctl-gpios) with the speaker path; the
+    # vendors' multicodecs card names it spk-con-gpio, rocknix_dtbo.py reads
+    # that one first
+    codec = next(iter(st.find(lambda n: n.text('compatible') == 'rockchip,rk817-codec')), None)
+    amp = (sound and st.gpio(sound, 'spk-con-gpio')) or (codec and st.gpio(codec, 'spk-ctl-gpios'))
+    from_hp = codec is not None and 'use-ext-amplifier' in codec.props
+    if from_hp and not amp:
+        refuse('its codec names an external amplifier but no line for it')
+
+    # The battery: the BSP battery's capacity and curve (21 voltages from
+    # empty to full, in mV), resistance (mOhm), and its charger's current,
+    # voltage and end current (mA, mV)
+    bat = next(iter(st.find(lambda n: n.text('compatible') == 'rk817,battery')), None)
+    if bat is None or charger is None:
+        refuse('no rk817 battery and charger')
+    one_of = lambda n, k: (n.u32s(k) or [None])[0]
+    capacity, res = one_of(bat, 'design_capacity'), one_of(bat, 'bat_res')
+    ocv = bat.u32s('ocv_table')
+    current, voltage = one_of(charger, 'max_chrg_current'), one_of(charger, 'max_chrg_voltage')
+    finish = one_of(charger, 'chrg_finish_cur')
+    if not (capacity and res and current and voltage and finish and ocv and len(ocv) == 21):
+        refuse('its battery or charger misses a number')
+
+    name = os.path.basename(dst)[:-5] if dst.endswith('.dtbo') else os.path.basename(dst)
+    dts = ['/dts-v1/;', '/plugin/;', '',
+           '/*',
+           ' * The R36S clone board %s, on ZyperOS\'s clone tree' % model,
+           ' * (rk3326-gameconsole-r36s-clone-zyperos.dts), from the stock tree of']
+    if vendor:
+        # Its model names the vendor's reference board, not this one: the
+        # board by its folders
+        dts += [' * %s (%s)' % (model, where(src, 2))]
+        dts += [' * and its sticks\' channels and orientation from %s (%s)' % (
+            Stock(sticks_src).root.text('model'), where(sticks_src, 1))]
+    else:
+        dts += [' * %s (%s)' % (st.root.text('model'), where(src, 1))]
+    dts += [' * by plastron/scripts/r36s-panel.py --clone']
+    if emmc:
+        dts += [' * Its eMMC, on in its stock tree, stays off: the clone tree runs from the card']
+    dts += [' */']
+    if no_enable:
+        dts.append('/* %s: no enable wait (NO_ENABLE_WAIT in r36s-panel.py says why) */' % no_enable)
+    dts += ['', '&{/} {', '\tmodel = "R36S clone: %s";' % model]
+    if rk915:
+        # Its RK915's enable line, as the slot's power sequence (its sdio, below)
+        dts += ['', '\trk915_pwrseq: rk915-pwrseq {',
+                '\t\tcompatible = "mmc-pwrseq-simple";',
+                '\t\treset-gpios = ' + gpio_cells(RK915_ENABLE[:2] + (1,)),
+                '\t\tpost-power-on-delay-ms = <200>;',
+                '\t};']
+    dts += ['};', '']
+    dts += ['/* Its panel, on its own reset and power */',
+            '&internal_display {', '\tcompatible = "rocknix,generic-dsi";']
+    dts += described(lines)
+    dts += ['\treset-gpios = ' + gpio_cells(reset)]
+    if enable:
+        dts += ['\tenable-gpios = ' + gpio_cells(enable)]
+    supply = rail or 'vcc18_lcd0'
+    dts += ['\tvdd-supply = <&%s>;' % supply, '\tiovcc-supply = <&%s>;' % supply, '};', '',
+            '&lcd_rst {', '\trockchip,pins = ' + pins_cells(reset), '};', '']
+    if switch:
+        dts += ['/* Its power switch */',
+                '&vcc18_lcd0 {', '\tgpio = ' + gpio_cells(switch), '};', '',
+                '&vcc18_lcd_n {', '\trockchip,pins = ' + pins_cells(switch), '};', '']
+    else:
+        dts += ['/* No power switch: %s */' % ('the RK817\'s %s' % rail if rail else 'the panel\'s enable line'),
+                '&vcc18_lcd0 {', '\tstatus = "disabled";', '};', '']
+    dts += ['/* Its sticks\' multiplexer */']
+    if extra:
+        dts += ['/* Key lines in its stock tree that the clone tree reads no button on: %s */' %
+                ', '.join(pin_name(b + (0,)) for b in sorted(extra))]
+    dts += ['&joypad {',
+            '\tamux-en-gpios = ' + gpio_cells(amux['amux-en-gpios']),
+            '\tamux-a-gpios = ' + gpio_cells(amux['amux-a-gpios']),
+            '\tamux-b-gpios = ' + gpio_cells(amux['amux-b-gpios']),
+            '\tamux-channel-mapping = <%s>;' % ' '.join(map(str, mapping))]
+    dts += ['\t%s;' % k for k in inverts]
+    dts += ['};', '']
+    # The sound card for where the stock kernel plays the speaker (above):
+    # the EE clone's card with the amplifier, fed from the headphone output;
+    # the clone tree's with the class D behind the amplifier line; or the
+    # EE clone's without one, the class D alone
+    if amp and from_hp:
+        dts += ['/* Its speaker on an amplifier of its own, from the headphone output */',
+                '&spk_amp {', '\tstatus = "okay";', '\tenable-gpios = ' + gpio_cells(amp), '};', '',
+                '&spk_amp_enable_h {', '\trockchip,pins = ' + pins_cells(amp), '};', '',
+                '&{/rk817-sound-amplified} {', '\tstatus = "okay";', '};', '']
+    elif amp:
+        dts += ['/* Its speaker on the RK817\'s class D (SPKO), its amplifier line up with it */',
+                '&spk_amp {', '\tstatus = "okay";', '\tenable-gpios = ' + gpio_cells(amp), '};', '',
+                '&spk_amp_enable_h {', '\trockchip,pins = ' + pins_cells(amp), '};', '',
+                '&{/rk817-sound-classd-amp} {', '\tstatus = "okay";', '};', '']
+    else:
+        dts += ['/* No amplifier line in its stock tree: its speaker on the RK817\'s class D (SPKO) */',
+                '&{/rk817-sound-simple} {', '\tstatus = "okay";', '};', '']
+    if rk915:
+        # The slot as board/r36s/dts/rk3326-rk915.dtsi sets it up. An overlay
+        # cannot delete what the clone tree's slot has for a second card,
+        # which the dtsi deletes: non-removable leaves its card detect
+        # unread (the mmc core asks for one only on a removable slot), no-sd
+        # and no-mmc its SD and eMMC modes
+        dts += ['/*',
+                ' * No second card slot: its sdio is its Wi-Fi, Rockchip\'s RK915 soldered on',
+                ' * (wifi_chip_type "rk915" in its stock tree), set up as',
+                ' * board/r36s/dts/rk3326-rk915.dtsi sets the slot up: the chip\'s enable line,',
+                ' * %s, as the slot\'s mmc-pwrseq-simple (rk915-pwrseq, above), held 200 ms;' % pin_name(RK915_ENABLE),
+                ' * SDIO only at 50 MHz, the card soldered on; its host-wake line its',
+                ' * interrupt. The clone tree\'s card detect stays unread: the slot is',
+                ' * non-removable',
+                ' */',
+                '&sdio {',
+                '\t#address-cells = <1>;',
+                '\t#size-cells = <0>;',
+                '\tbus-width = <4>;',
+                '\tcap-sd-highspeed;',
+                '\tkeep-power-in-suspend;',
+                '\tmax-frequency = <50000000>;',
+                '\tmmc-pwrseq = <&rk915_pwrseq>;',
+                '\tno-mmc;',
+                '\tno-sd;',
+                '\tnon-removable;',
+                '\tsupports-rk915;',
+                '\tstatus = "okay";', '',
+                '\twifi@1 {',
+                '\t\tcompatible = "rockchip,rk915";',
+                '\t\treg = <1>;',
+                '\t\tinterrupts-extended = <&gpio%d %d 1>;\t/* %s, its rising edge */' % (
+                    rk915[0], rk915[1], pin_name(rk915)),
+                '\t\tnvmem-cells = <&cpu_id>;',
+                '\t\tnvmem-cell-names = "soc-id";',
+                '\t};',
+                '};', '']
+    elif no_slot:
+        dts += ['/* No second card slot: its sdio is a chip soldered on, with no card detect */',
+                '&sdio {', '\tstatus = "disabled";', '};', '']
+    pairs = ', '.join('<%d %d>' % (mv * 1000, 100 - 5 * k) for k, mv in enumerate(reversed(ocv)))
+    dts += ['/* Its battery and charging */',
+            '&battery {',
+            '\tcharge-full-design-microamp-hours = <%d>;' % (capacity * 1000),
+            '\tfactory-internal-resistance-micro-ohms = <%d>;' % (res * 1000),
+            '\tconstant-charge-current-max-microamp = <%d>;' % (current * 1000),
+            '\tconstant-charge-voltage-max-microvolt = <%d>;' % (voltage * 1000),
+            '\tcharge-term-current-microamp = <%d>;' % (finish * 1000),
+            '\tocv-capacity-table-0 = %s;' % pairs,
+            '};', '']
+    dtc_overlay(dts, dst)
+    print('r36s-panel: %s: %s: reset %s, power %s, sticks %s, %s, %d init commands, %dx%d' % (
+        dst, model, pin_name(reset),
+        pin_name(switch) if switch else rail or 'enable ' + pin_name(enable),
+        pin_name(amux['amux-en-gpios']),
+        ('amplifier ' if from_hp else 'class D, amplifier line ') + pin_name(amp) if amp else 'class D',
+        n_init, t['h'][0], t['v'][0]) + (', RK915 Wi-Fi, host-wake %s' % pin_name(rk915) if rk915 else ''))
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == '--clone':
+        return clone_main(sys.argv[2:])
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__.split('\n\n')[1])
+    src = sys.argv[1]
+    dst = sys.argv[2] if len(sys.argv) == 3 else 'overlays/mipi-panel.dtbo'
+    text = dts_of(src)
+    lines, t, fmt, no_enable, n_init = panel_description(text, src)
+    dts = ['/dts-v1/;', '/plugin/;', '',
+           '/* A panel, from %s, by plastron/scripts/r36s-panel.py */' % os.path.basename(src)]
+    if no_enable:
+        dts.append('/* %s: no enable wait (NO_ENABLE_WAIT in r36s-panel.py says why) */' % no_enable)
+    size = PANEL_SIZE.get(hashlib.sha256('\n'.join(l for l in lines if l.startswith('I ')).encode()).hexdigest())
+    if size:
+        dts.append('/* %s: %d x %d mm, not the stock tree\'s size (PANEL_SIZE in r36s-panel.py says why) */'
+                   % (size[2], size[0], size[1]))
+    dts += ['&internal_display {', '\tcompatible = "rocknix,generic-dsi";']
+    dts += described(lines)
+    dts += ['};', '']
+    dtc_overlay(dts, dst)
     print('r36s-panel: %s: %d init commands, %d mode(s), %dx%d %s' % (
-        dst, len(lines) - 1 - len(modes), len(modes), modes[0][2]['h'][0], modes[0][2]['v'][0], fmt))
+        dst, n_init, 1, t['h'][0], t['v'][0], fmt))
     print('r36s-panel: copy it to the R36S card\'s boot partition as overlays/mipi-panel.dtbo')
 
 

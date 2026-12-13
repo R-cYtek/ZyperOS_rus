@@ -43,6 +43,7 @@ from pathlib import Path
 import shutil
 import socket
 import sqlite3
+from contextlib import closing
 import struct
 import subprocess
 import tempfile
@@ -188,6 +189,9 @@ SHOTS={
     # handheld's own Wi-Fi: its code, nobody joined yet (the launcher's
     # made-up frame behind it, not a game's)
     'player2-hotspot':('demo','NES',['--screen','games','--player2','hotspot']),
+    # ...and Same Buttons in force, the cursor on it: the handheld's own
+    # buttons player 2's too, for a game played in turns
+    'player2-same':('demo','NES',['--screen','games','--player2','same']),
     'usb-ask':('demo','PS1',['--usb-ask','0']),
     # USB File Transfer's steps (DESIGN.md 11.35): the cable ticked, the
     # address waited on too long, and its hint
@@ -526,7 +530,7 @@ def demo_card(card,art,manifest):
     # Curated metadata for the demonstration's focused game. This is
     # library data, not a modified drawing path or a user's saved state.
     dbdir=card/'shared/.zyperos';dbdir.mkdir()
-    with sqlite3.connect(dbdir/'library.db') as db:
+    with closing(sqlite3.connect(dbdir/'library.db')) as db, db:
         db.execute('CREATE TABLE games(folder TEXT NOT NULL,file TEXT NOT NULL,year TEXT,publisher TEXT,developer TEXT,players TEXT,genres TEXT,esrb TEXT,note TEXT,synopsis TEXT,scraped INTEGER,PRIMARY KEY(folder,file))')
         db.execute('INSERT INTO games VALUES(?,?,?,?,?,?,?,?,?,?,?)',('PlayStation',FOCUS+'.chd','1998','Konami','KCEJ','1','Action','','',SYNOPSIS,0))
         # Two of the focused game's cheats on (src/cheats.h keeps their ids)
@@ -585,7 +589,7 @@ def set_settings(card,settings,on):
     """A shot's settings (SHOT_SETTINGS) into the handheld's database, or out"""
     if not settings: return
     (card/'userdata').mkdir(parents=True,exist_ok=True)
-    with sqlite3.connect(card/'userdata/zyperos.db') as db:
+    with closing(sqlite3.connect(card/'userdata/zyperos.db')) as db, db:
         db.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)')
         for key,value in settings.items():
             if on: db.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',(key,value))
@@ -624,7 +628,7 @@ def es_card(card,art=None,manifest=None):
 def set_favs(card,favs,on):
     """A shot's favorites (SHOT_FAVS) into the card's library, or out of it"""
     if not favs: return   # a card with no library yet (ScummVM's) keeps none
-    with sqlite3.connect(card/'shared/.zyperos/library.db') as db:
+    with closing(sqlite3.connect(card/'shared/.zyperos/library.db')) as db, db:
         db.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)')
         for tag,file in favs:
             if on: db.execute('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',(f'fav.{tag}\t{file}','1'))

@@ -1,0 +1,10 @@
+BatleXP G350 panel overlays, generated from the two stock BatleXP G350
+device trees by plastron/scripts/r36s-panel.py:
+
+- panel-0.dtbo (panel-0.dts): ST7703 640x480 4-lane MIPI DSI (50 MHz,
+  24 init commands), from stock rk3326-batlexp-linux.dtb (default).
+- panel-1.dtbo (panel-1.dts): NV3051D 640x480 4-lane MIPI DSI (50 MHz,
+  187 init commands), from stock rk3326-batlexp-linux1.dtb (stock hwrev=1).
+
+Selected via zy_panel=0 or zy_panel=1 in g350-boot.txt on G350BOOT, or via
+a custom overlays/mipi-panel.dtbo.

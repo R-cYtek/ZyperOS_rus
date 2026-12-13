@@ -113,9 +113,9 @@ static void hot_panel(app *a, const char *heading, const menu_row *rows, int n,
 static void tiles_panel(app *a, int kind, const char *heading, const menu_row *tiles,
                         const int *marks, int n, int sel, mm_pose pose)
 { (void)a; (void)kind; (void)heading; (void)tiles; (void)marks; (void)n; (void)sel; (void)pose; assert(0); }
-static void p2_panel(app *a, const char *heading, const menu_row *rows, int n,
+static void p2_panel(app *a, const char *heading, const menu_row *rows, int n, int sel,
                      unsigned accent, mm_pose pose)
-{ (void)a; (void)heading; (void)rows; (void)n; (void)accent; (void)pose; assert(0); }
+{ (void)a; (void)heading; (void)rows; (void)n; (void)sel; (void)accent; (void)pose; assert(0); }
 static void move_page(app *a, const char *heading, const menu_row *rows, int n, mm_pose pose)
 { (void)a; (void)heading; (void)rows; (void)n; (void)pose; assert(0); }
 static void link_panel(app *a, const char *heading, const menu_row *rows, int n, int sel,

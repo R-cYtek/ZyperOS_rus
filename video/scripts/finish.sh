@@ -4,7 +4,7 @@
 #   MASTER (outside the repository, for YouTube and creators): H.264 at a high
 #     quality, the audio at -16 LUFS integrated, 2.5 dB true peak headroom (AAC at web size overshoots)
 #   site/zyperos-tour.mp4: the same at a web size for zyperos.com (under
-#     25 MB, Cloudflare Pages' file limit), with its poster site/zyperos-tour.jpg
+#     25 MB, Cloudflare Pages' file limit)
 #   res/readme/tour-poster.jpg: the README's poster, with a play button, which
 #     links to the video on zyperos.com
 #
@@ -12,13 +12,15 @@
 # which browsers and players show washed out or crushed when they assume the
 # usual range.
 #
-#   sh video/scripts/finish.sh [MASTER]
-#   MASTER defaults to ~/Documents/ZyperOS/video/zyperos-tour-master.mp4
+#   sh video/scripts/finish.sh MASTER
+#   MASTER is required: the first argument, or VIDEO_OUT/zyperos-tour-master.mp4
+#   from the environment
 set -eu
 VIDEO=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=$(cd "$VIDEO/.." && pwd)
 RAW="$VIDEO/out/zyperos-tour-raw.mp4"
-MASTER=${1:-$HOME/Documents/ZyperOS/video/zyperos-tour-master.mp4}
+MASTER=${1:-${VIDEO_OUT:+$VIDEO_OUT/zyperos-tour-master.mp4}}
+[ -n "$MASTER" ] || { echo "no master file: give it as the first argument, or VIDEO_OUT (a folder outside the repository)" >&2; exit 1; }
 WEB="$ROOT/site/zyperos-tour.mp4"
 [ -f "$RAW" ] || { echo "no $RAW: npx remotion render ZyperOSTour out/zyperos-tour-raw.mp4" >&2; exit 1; }
 mkdir -p "$(dirname "$MASTER")"
@@ -36,8 +38,7 @@ ffmpeg -loglevel error -y -i "$RAW" -vf "$range" -c:v libx264 -preset slow -crf 
 ffmpeg -loglevel error -y -i "$MASTER" -c:v libx264 -preset veryslow -crf "${WEB_CRF:-21}" -tune animation \
 	-profile:v high -pix_fmt yuv420p -x264-params keyint=60 -c:a aac -b:a 128k $tags "$WEB"
 
-(cd "$VIDEO" && npx remotion still Poster out/poster.png >/dev/null && npx remotion still PosterPlay out/poster-play.png >/dev/null)
-ffmpeg -loglevel error -y -i "$VIDEO/out/poster.png" -vf scale=1600:-2 -q:v 3 "$ROOT/site/zyperos-tour.jpg"
+(cd "$VIDEO" && npx remotion still PosterPlay out/poster-play.png >/dev/null)
 ffmpeg -loglevel error -y -i "$VIDEO/out/poster-play.png" -vf scale=1280:-2 -q:v 3 "$ROOT/res/readme/tour-poster.jpg"
 
 for f in "$MASTER" "$WEB"; do

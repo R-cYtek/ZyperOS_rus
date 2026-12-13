@@ -17,9 +17,6 @@ python3 -m http.server 8881 --bind 127.0.0.1 --directory res/system-art/original
 
 Then open `http://127.0.0.1:8881/gallery.html`.
 `index.html` runs the source animation renderer for editing and export.
-`source-review.html` shows the generated source illustrations.
-`utility-review.html` shows the PortMaster covers and the folders at list size.
-`card-folders-review.html` shows the eight card folders at 256, 56, and 40 pixels on light and dark backgrounds.
 
 ## Artwork and motion
 
@@ -170,9 +167,7 @@ The card folders use one static pose each. Their generic objects contain no bran
 | `BGM` | Menu music (`Roms/BGM`) | Audio cassette |
 
 `animations/<KEY>-still.png` contains each 256-pixel still.
-`review/card-folders/` contains the 56- and 40-pixel browser exports and their hashes.
-The review checks subject recognition, perspective, transparent margins, and visible glow on both backgrounds.
-`all-light.png` and `all-dark.png` show all eight designs together at the three review sizes.
+Each card folder was reviewed at 256, 56 and 40 pixels on light and dark backgrounds, for subject recognition, perspective, transparent margins and visible glow; `groups/card-folders.json` records the review.
 The Music folder uses `MUSIC`. MP4's shelf and player use `MP4`. Any other folder keeps the small folder (`FOLDER_SMALL`).
 The File Transfer page and the Storage page show each card folder's still under its key.
 
@@ -186,4 +181,4 @@ The 128-pixel stills serve the home's row, the Storage page and the File Transfe
 The small folder is the launcher's `FOLDER`: a folder of no system.
 The eight card folders keep their keys.
 PortMaster's covers and icon are copied to `res/portmaster`.
-The payload carries only the compiled files, not this source and review directory.
+The payload carries only the compiled files, not this source directory.

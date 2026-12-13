@@ -4,13 +4,14 @@
 // SHA256SUMS beside it when there is one. And whether a newer installer is
 // out.
 //
-// The devices offered are the ones the newest release has a card image for
-// (ZyperOS's config/devices, which its tools/release.sh builds): a device with
-// none in it is not offered, so the TrimUI Brick shows up with its first
-// release, not before. The page offers the devices this installer's own
-// release carries (config/devices as it was built) from the start, without
-// waiting for GitHub: a device stays in config/devices once it is there, so
-// the newest release has them too. The answer from here adds the rest.
+// The devices released are the ones the newest release has a card image for
+// (ZyperOS's config/devices, which its tools/release.sh builds): the page
+// offers every device it knows, and one with no image in it is In testing
+// there, its card written from an image file the player chooses. The page
+// knows the devices this installer's own release carries (config/devices as
+// it was built) from the start, without waiting for GitHub: a device stays in
+// config/devices once it is there, so the newest release has them too. The
+// answer from here adds the rest.
 //
 // The installer lives in ZyperOS's repository (installer/) and has ZyperOS's
 // version: every release, tagged v<version>, carries both the card images
@@ -90,9 +91,45 @@ impl Release {
 
     /// The devices this release has a card image for, from its files' names,
     /// in the page's order. A device this installer doesn't know is left out:
-    /// it can't tell its card or write it
+    /// it can't tell its card or write it; and so is a handheld another's
+    /// image carries (the Brick Pro), which has no image of its own
     pub fn devices(&self) -> Vec<Device> {
-        Device::all().filter(|&d| self.asset(d).is_ok()).collect()
+        Device::all().filter(|&d| !d.carried() && self.asset(d).is_ok()).collect()
+    }
+
+    /// The file `name` of this release, if it has one
+    pub fn file(&self, name: &str) -> Option<&Asset> {
+        self.assets.iter().find(|a| a.name == name)
+    }
+
+    /// A release candidate, as the handheld's Test channel takes one
+    /// (docs/updates.md, "Channels"): a published pre-release tagged
+    /// v<a.b.c>-rc.<n>. Never a draft, a kit or a test card
+    fn candidate(&self) -> bool {
+        let Some(rest) = self.tag_name.strip_prefix('v') else { return false };
+        let Some((base, n)) = rest.split_once("-rc.") else { return false };
+        let parts: Vec<&str> = base.split('.').collect();
+        !self.draft
+            && self.prerelease
+            && parts.len() == 3
+            && parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+            && !n.is_empty()
+            && n.bytes().all(|b| b.is_ascii_digit())
+    }
+}
+
+/// A made-up release for the tests: its tag and its files' names and sizes
+#[cfg(test)]
+pub fn made_up(tag: &str, files: &[(&str, u64)], prerelease: bool) -> Release {
+    Release {
+        tag_name: tag.into(),
+        assets: files
+            .iter()
+            .map(|(n, size)| Asset { name: n.to_string(), size: *size, browser_download_url: String::new() })
+            .collect(),
+        html_url: String::new(),
+        draft: false,
+        prerelease,
     }
 }
 
@@ -119,12 +156,92 @@ fn api() -> String {
     "https://api.github.com".into()
 }
 
-/// The repository's published releases, newest first.
-fn published(api: &str) -> Result<Vec<Release>, ureq::Error> {
+/// The repository's releases, newest first: drafts and pre-releases too
+fn every(api: &str) -> Result<Vec<Release>, ureq::Error> {
     let mut response = get(&format!("{api}/repos/{REPO}/releases?per_page=50"))?;
     let text = response.body_mut().read_to_string()?;
-    let all: Vec<Release> = serde_json::from_str(&text).map_err(|e| ureq::Error::Io(std::io::Error::other(e)))?;
-    Ok(all.into_iter().filter(Release::published).collect())
+    serde_json::from_str(&text).map_err(|e| ureq::Error::Io(std::io::Error::other(e)))
+}
+
+/// The repository's published releases, newest first.
+fn published(api: &str) -> Result<Vec<Release>, ureq::Error> {
+    Ok(every(api)?.into_iter().filter(Release::published).collect())
+}
+
+/// The release a handheld takes on its Update Channel, as its own update
+/// program picks it (docs/updates.md, "Channels"): on Stable the newest
+/// published release; on Test the newest release candidate with this
+/// device's list too, when it is newer than that. For Update over Flash
+/// Drive (drive.rs), whichever release this installer itself came with.
+pub fn for_handheld(device: &str, test: bool) -> Result<Release, String> {
+    pick_for_handheld(every(&api()).map_err(unreachable)?, device, test).ok_or_else(|| NO_RELEASE.to_string())
+}
+
+fn pick_for_handheld(all: Vec<Release>, device: &str, test: bool) -> Option<Release> {
+    let list = format!("ZyperOS-{device}-update.txt");
+    let stable = all.iter().find(|r| r.published()).cloned();
+    if !test {
+        return stable;
+    }
+    let candidate = all
+        .into_iter()
+        .filter(|r| r.candidate() && r.file(&list).is_some())
+        .max_by(|a, b| version_cmp(a.version(), b.version()));
+    match (stable, candidate) {
+        (Some(s), Some(c)) if version_cmp(c.version(), s.version()).is_le() => Some(s),
+        (s, c) => c.or(s),
+    }
+}
+
+/// The SHA256SUMS of a release, as text
+pub fn sums(release: &Release) -> Result<String, String> {
+    let sums = release
+        .assets
+        .iter()
+        .find(|a| a.name == SUMS)
+        .ok_or_else(|| format!("ZyperOS {} has no checksums to check the download against.", release.version()))?;
+    get(&sums.browser_download_url).and_then(|mut r| r.body_mut().read_to_string()).map_err(unreachable)
+}
+
+/// Two versions in order, as the handheld's update program and launcher
+/// order them (src/sysupdate.c, su_version_cmp): three numbers; one with a
+/// suffix before the same without (1.1.1-rc.3 before 1.1.1); two suffixes
+/// part by part at ".", numbers as numbers (rc.10 after rc.9), a number
+/// before a word, and fewer parts before more
+pub fn version_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let split = |v: &str| -> (Vec<u64>, Option<String>) {
+        let (base, suffix) = v.split_once('-').map_or((v, None), |(b, s)| (b, Some(s.to_string())));
+        let mut n: Vec<u64> = base.split('.').map(|p| p.parse().unwrap_or(0)).collect();
+        n.resize(3, 0);
+        (n, suffix)
+    };
+    let ((na, sa), (nb, sb)) = (split(a), split(b));
+    let by_numbers = na.cmp(&nb);
+    if by_numbers != Ordering::Equal {
+        return by_numbers;
+    }
+    match (sa, sb) {
+        (None, None) => Ordering::Equal,
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(x), Some(y)) => {
+            let (xs, ys): (Vec<&str>, Vec<&str>) = (x.split('.').collect(), y.split('.').collect());
+            for (p, q) in xs.iter().zip(ys.iter()) {
+                let num = |s: &str| (!s.is_empty() && s.bytes().all(|c| c.is_ascii_digit())).then(|| s.parse::<u64>().unwrap_or(u64::MAX));
+                let o = match (num(p), num(q)) {
+                    (Some(m), Some(n)) => m.cmp(&n),
+                    (Some(_), None) => Ordering::Less,
+                    (None, Some(_)) => Ordering::Greater,
+                    (None, None) => p.cmp(q),
+                };
+                if o != Ordering::Equal {
+                    return o;
+                }
+            }
+            xs.len().cmp(&ys.len())
+        }
+    }
 }
 
 /// What the screen says when there is no release to download yet
@@ -201,7 +318,7 @@ fn newer(a: &str, b: &str) -> bool {
 }
 
 /// The checksum SHA256SUMS gives for `name`
-fn sum_for(sums: &str, name: &str) -> Option<String> {
+pub fn sum_for(sums: &str, name: &str) -> Option<String> {
     sums.lines().find_map(|line| {
         let (sum, file) = line.split_once(char::is_whitespace)?;
         // "*name" is sha256sum's binary mode
@@ -222,15 +339,20 @@ pub fn download(
     progress: &mut dyn FnMut(Progress),
     cancelled: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
-    let sums_asset = release
-        .assets
-        .iter()
-        .find(|a| a.name == SUMS)
-        .ok_or_else(|| format!("ZyperOS {} has no checksums to check the download against.", release.version()))?;
-    let sums = get(&sums_asset.browser_download_url)
-        .and_then(|mut r| r.body_mut().read_to_string())
-        .map_err(unreachable)?;
-    let want = sum_for(&sums, &asset.name)
+    download_against(release, &sums(release)?, asset, dir, progress, cancelled)
+}
+
+/// The same, against the release's SHA256SUMS already fetched (sums()): a
+/// job that downloads several of its files fetches them once
+pub fn download_against(
+    release: &Release,
+    sums: &str,
+    asset: &Asset,
+    dir: &Path,
+    progress: &mut dyn FnMut(Progress),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<PathBuf, String> {
+    let want = sum_for(sums, &asset.name)
         .ok_or_else(|| format!("ZyperOS {}'s checksums don't name {}.", release.version(), asset.name))?;
 
     std::fs::create_dir_all(dir).map_err(|e| format!("Making {}: {e}", dir.display()))?;
@@ -323,6 +445,15 @@ mod tests {
     use super::*;
     use crate::cards::dev;
 
+    /// The Android app reads the same repository's releases and the same
+    /// sums file (installer-data.json)
+    #[test]
+    fn the_android_app_reads_the_same_releases() {
+        let data = crate::cards::installer_data();
+        assert_eq!(data["release"]["repo"], REPO);
+        assert_eq!(data["release"]["sums"], SUMS);
+    }
+
     fn release(tag: &str, names: &[&str]) -> Release {
         Release {
             tag_name: tag.into(),
@@ -390,9 +521,53 @@ mod tests {
               "ZyperOS-brick-update.txt", "ZyperOS-v1.0.9-brick.img.xz", "ZyperOS-v1.1.0-brick.img", "ZyperOS-v1.1.0-Brick.img.xz"],
         );
         assert_eq!(not.devices(), vec![dev("pixel2")]);
-        // A device this installer doesn't know, and a release with no image
+        // A device this installer doesn't know, one another's image carries
+        // (no image of its own), and a release with no image
+        assert_eq!(release("v1.2.0", &["ZyperOS-v1.2.0-tg4070.img.xz"]).devices(), vec![]);
         assert_eq!(release("v1.2.0", &["ZyperOS-v1.2.0-brickpro.img.xz"]).devices(), vec![]);
         assert_eq!(release("v1.2.0", &["SHA256SUMS", "ZyperOS-Installer-1.2.0-macOS.zip"]).devices(), vec![]);
+    }
+
+    /// The handheld's own order (src/sysupdate.c's, tools/sysupdate-check.c
+    /// holds the same cases)
+    #[test]
+    fn orders_versions_as_the_handheld_does() {
+        use std::cmp::Ordering::*;
+        assert_eq!(version_cmp("0.10.0", "0.9.2"), Greater);
+        assert_eq!(version_cmp("0.2.0-beta.1", "0.2.0"), Less);
+        assert_eq!(version_cmp("1.0.0", "1.0.0"), Equal);
+        assert_eq!(version_cmp("1.1.1-rc.10", "1.1.1-rc.9"), Greater);
+        assert_eq!(version_cmp("1.1.1-rc.10", "1.1.1"), Less);
+        assert_eq!(version_cmp("1.1.1-rc.2", "1.1.0"), Greater);
+        assert_eq!(version_cmp("1.1.1-rc.1", "1.1.1-rc.1"), Equal);
+        assert_eq!(version_cmp("1.0.7-kit.1", "1.0.7-rc.1"), Less);
+    }
+
+    /// Stable: the newest published release. Test: the newest candidate with
+    /// this device's list, when it is newer than that; drafts, kits, test
+    /// cards and a candidate without the list are passed by
+    #[test]
+    fn picks_the_release_a_handheld_takes() {
+        let list = ("ZyperOS-pixel2-update.txt", 1);
+        let all = vec![
+            Release { draft: true, ..made_up("v1.2.0-rc.1", &[list], true) },
+            made_up("test/v1.1.2-r36s-test.1", &[list], true),
+            made_up("v1.1.2-kit.1", &[list], true),
+            made_up("v1.1.2-rc.10", &[list], true),
+            made_up("v1.1.2-rc.11", &[("ZyperOS-brick-update.txt", 1)], true),
+            made_up("v1.1.2-rc.9", &[list], true),
+            made_up("v1.1.1", &[list], false),
+            made_up("v1.1.0", &[list], false),
+        ];
+        let tag = |r: Option<Release>| r.map(|r| r.tag_name).unwrap_or_default();
+        assert_eq!(tag(pick_for_handheld(all.clone(), "pixel2", false)), "v1.1.1");
+        assert_eq!(tag(pick_for_handheld(all.clone(), "pixel2", true)), "v1.1.2-rc.10");
+        assert_eq!(tag(pick_for_handheld(all.clone(), "brick", true)), "v1.1.2-rc.11");
+        // A stable release newer than every candidate
+        let mut newer = all.clone();
+        newer.insert(0, made_up("v1.1.2", &[list], false));
+        assert_eq!(tag(pick_for_handheld(newer, "pixel2", true)), "v1.1.2");
+        assert_eq!(tag(pick_for_handheld(vec![], "pixel2", true)), "");
     }
 
     #[test]
@@ -532,7 +707,7 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), image);
         assert_eq!(last, Some(Progress::Downloading { done: image.len() as u64, total: image.len() as u64 }));
         assert!(r.asset(dev("brick")).is_err(), "no Brick image in this release");
-        assert_eq!(r.devices(), vec![dev("pixel2")], "so the Brick is not offered");
+        assert_eq!(r.devices(), vec![dev("pixel2")], "so the Brick is not released");
 
         // The same release with a checksum that doesn't match
         let base = fake_github(image.clone(), format!("{}  ZyperOS-v0.1.0-pixel2.img.xz\n", "0".repeat(64)), 3);

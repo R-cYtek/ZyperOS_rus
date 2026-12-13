@@ -1,36 +1,81 @@
 // The TrimUI Brick's closed files, the player's own copy (ZyperOS's spec,
 // section 7): Imagination's PowerVR libraries and GPU firmware, and XRadio's
-// Wi-Fi and Bluetooth firmware. ZyperOS's images carry none of them. For a
-// Brick card, the installer fetches them from where they are published,
-// Creality's Sonic Pad SDK at 7f37a7f, and for the XR829's Wi-Fi firmware
-// TrimUI's own as Knulli carries it at 7dabcbb, checks each against
-// plastron's own sums, and puts them in closed/ on the card's boot
-// partition, outside the system slots, where the Brick's system links to
-// them. Each goes by its name on the card, its sum's first 16 digits and its
-// own name, so a file whose bytes change gets a new name: System Update adds
-// it beside the old one, and each slot's system keeps its own. They are
-// fetched before anything is written, so a failed download writes nothing;
-// and they go into the boot partition of the image in memory, on its way to
-// the card, so no card is ever mounted to do it.
+// Wi-Fi and Bluetooth firmware, which the Smart Pro's system needs too.
+// ZyperOS's images carry none of them. Each image's system has its own lists
+// of them, /usr/share/zyperos/closed/*.list in its root, which its start
+// checks the card against (plastron's init.d/brick, closed_check): a file's
+// name on the card and its size, and from 1.1.1 on its SHA-256 and where it
+// is published. The installer reads those lists from the image it writes,
+// the same as System Update does from a new system's list, fetches exactly
+// the files they name, checks each against its sum, and puts them in closed/
+// on the card's boot partition, outside the system slots, where that system
+// links to them. So any image gets its own files, whichever release this
+// installer came with; when one can't be had, nothing is written. They are
+// fetched before anything is written, and they go into the boot partition of
+// the image in memory, on its way to the card, so no card is ever mounted to
+// do it.
 
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-/// A closed file: its name on the card (in closed/), where it is published,
-/// and its sum
+/// A closed file an image needs: its name on the card (in closed/), its
+/// size, its sum, and where it is published
+#[derive(Debug, Clone, PartialEq)]
 pub struct ClosedFile {
-    pub name: &'static str,
-    pub url: &'static str,
-    pub sha256: &'static str,
+    pub name: String,
+    pub size: u64,
+    pub sha256: String,
+    pub url: String,
 }
 
-// LIST, made by build.rs from plastron's buildroot/board/brick/closed-files.txt
-include!(concat!(env!("OUT_DIR"), "/closed_list.rs"));
+/// The closed files for a card: its image's list, and each file fetched and
+/// checked, in the installer's cache
+#[derive(Debug, Default)]
+pub struct Fetched {
+    pub list: Vec<ClosedFile>,
+    pub files: Vec<PathBuf>,
+}
 
 /// Their folder on the boot partition
 pub const FOLDER: &str = "closed";
+
+/// Where an image's system keeps its lists of them, in its root: plastron's
+/// packages pvr-ge8300 and xr829-firmware write them there
+const LISTS: [&str; 4] = ["usr", "share", "zyperos", "closed"];
+
+/// The partition an image's system is in: its second, root A (writer.rs's
+/// update writes up to it)
+const ROOT: usize = 1;
+
+/// Creality's Sonic Pad SDK, at the commit every release so far took the
+/// files from
+const SDK: &str = "https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/";
+
+/// What the lists of the images from before 1.1.1 (1.0.6 to 1.1.0, and
+/// 1.1.1's early test builds) name, by their own names and sizes only: the
+/// files those images were built against, with the sums their packages
+/// checked (pvr-ge8300's and xr829-firmware's files.sha256, the same 13 in
+/// every one of them), all from the Sonic Pad SDK, where ZyperOS Installer
+/// 1.1.0 got them. Their Wi-Fi firmware is the SDK's own,
+/// 174624 bytes, not TrimUI's that 1.1.1 took up. Before 1.0.6, an image
+/// carried its own copies and has no lists.
+const BEFORE_SUMS: [(&str, &str, &str); 13] = [
+    ("libEGL.so", "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libEGL.so", "09aad21b26c0fefe35cc010739a46822e1722fc31091cd87a51cd7ef3c688ca3"),
+    ("libGLESv2.so", "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libGLESv2.so", "3208de84cd811c38fa39c25d5dd7ccaded377608a5e3fb08df2bae2972d72084"),
+    ("libGLES_CM.so", "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libGLES_CM.so", "f22bf493799f7302912dbb66b48a10b65d01641bd064ad4c870d4a786780b4ec"),
+    ("libIMGegl.so", "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libIMGegl.so", "cae9835bc514ef15b83a7c30ca0f989134110b6ccb45ba761e7d8962cd4b1251"),
+    ("libsrv_um.so", "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libsrv_um.so", "7b21d0437d8ca00251595103bb5c1812b1a47ec8f7fd0b67776bc20889b755dc"),
+    ("libglslcompiler.so", "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libglslcompiler.so", "4aeac50dcbbd8d8ce88e31f7f4159a497c1e322157a1ea982a51f8fb69316470"),
+    ("libusc.so", "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libusc.so", "1f3fc37aac597ec89132dda290418192c10a2f545e72fa7a8c8fb20ac9f4676b"),
+    ("libpvrNULL_WSEGL.so", "package/libs/libgpu/ge8300/fbdev/glibc/lib64/libpvrNULL_WSEGL.so", "33cbe242f3f4b05e9e990444fc2f2dd037cf92ccbf8f63f47d8355c0218a9e1b"),
+    ("rgx.fw.22.102.54.38", "package/libs/libgpu/ge8300/fbdev/glibc/lib64/firmware/rgx.fw.22.102.54.38", "6f91fdeca61e40976ed37f078870b6b8ad57b329cd0d94e0ff56945611cb6f59"),
+    ("boot_xr829.bin", "package/firmware/linux-firmware/xr829/boot_xr829.bin", "4912ad59f8fcdadba8c10f2ace82f5dce3a4ac37d5e03e5cb814656ce53efff5"),
+    ("fw_xr829.bin", "package/firmware/linux-firmware/xr829/fw_xr829.bin", "223d69bc853e38dfd99b5094debd73f70b5d431a6d26c7be08e7003ad86f6e2d"),
+    ("fw_xr829_bt.bin", "package/firmware/linux-firmware/xr829/fw_xr829_bt.bin", "6220399dda4204f5039de286ec92bc8792d10f278660634ce6abd815bb0ead99"),
+    ("sdd_xr829.bin", "package/firmware/linux-firmware/xr829/sdd_xr829.bin", "a504e3517d45b70404495c6a810fd04231a5d70143d9efac9ffd3de4caf14cdd"),
+];
 
 /// The biggest a closed file can be: the GPU's compiler is under 2 MB
 const MAX_BYTES: u64 = 16 << 20;
@@ -100,10 +145,91 @@ pub fn http_get(url: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| e.to_string())
 }
 
+/// A list line's file, each field checked: a name that is a file's own in
+/// closed/, a size the start can check, a SHA-256, an https URL. Also a
+/// system's update list's closed lines (drive.rs), in their own order
+pub(crate) fn file(size: &str, name: &str, sha256: &str, url: &str) -> Result<ClosedFile, String> {
+    let size: u64 = size.parse().ok().filter(|n| (1..=MAX_BYTES).contains(n)).ok_or("its size")?;
+    let name_ok = (1..=120).contains(&name.len())
+        && !name.starts_with('.')
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"._+-".contains(&b));
+    if !name_ok {
+        return Err("its name".into());
+    }
+    if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return Err("its SHA-256".into());
+    }
+    if !url.starts_with("https://") || url.len() > 500 || !url.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err("its URL".into());
+    }
+    Ok(ClosedFile { name: name.into(), size, sha256: sha256.into(), url: url.into() })
+}
+
+/// One of an image's lists: a file a line, its size and name on the card,
+/// then from 1.1.1 on its SHA-256 and URL (plastron's closed-files.sh list);
+/// a list from before has the size and name only (BEFORE_SUMS)
+pub fn parse_list(text: &str) -> Result<Vec<ClosedFile>, String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let got = match f[..] {
+            [] => continue,
+            [size, name, sha256, url] => file(size, name, sha256, url),
+            [size, name] => match BEFORE_SUMS.iter().find(|(n, _, _)| *n == name) {
+                Some((_, path, sha256)) => file(size, name, sha256, &format!("{SDK}{path}")),
+                None => {
+                    return Err(format!(
+                        "the image needs {name}, and its list doesn't say where it is published. Nothing was written."
+                    ))
+                }
+            },
+            _ => Err("not a list line".into()),
+        };
+        out.push(got.map_err(|why| format!("a line of the image's list is not right ({why}): {line}"))?);
+    }
+    Ok(out)
+}
+
+/// The closed files the image's own system needs, from its lists (LISTS):
+/// every file of every list, each once. None for an image whose system has
+/// no lists, from before them, which carries its own copies. `progress`
+/// hears the bytes of the image read, in each of the two passes
+/// (squashfs.rs).
+pub fn of_image(
+    open: crate::squashfs::Open,
+    progress: &mut dyn FnMut(u64, u64),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Vec<ClosedFile>, String> {
+    let (at, len) = span(&mut *open().map_err(|e| format!("Opening the image: {e}"))?, ROOT, "system")?;
+    let lists = crate::squashfs::files_in(open, at, len, &LISTS, ".list", progress, cancelled)?;
+    merge(lists.unwrap_or_default())
+}
+
+/// Every file of every list, each once
+fn merge(lists: Vec<(String, Vec<u8>)>) -> Result<Vec<ClosedFile>, String> {
+    let mut all: Vec<ClosedFile> = Vec::new();
+    for (list, bytes) in lists {
+        let text = std::str::from_utf8(&bytes).map_err(|_| format!("The image's {list} isn't text."))?;
+        for f in parse_list(text).map_err(|e| format!("In the image's {list}, {e}"))? {
+            match all.iter().find(|g| g.name == f.name) {
+                Some(g) if *g == f => {}
+                Some(_) => return Err(format!("The image's lists name {} twice, as two files.", f.name)),
+                None => all.push(f),
+            }
+        }
+    }
+    Ok(all)
+}
+
+/// The host a URL is on, for what an error says
+fn host(url: &str) -> &str {
+    url.trim_start_matches("https://").split('/').next().unwrap_or(url)
+}
+
 /// The files of `list` in `cache`, by their names: one already there with
-/// its sum is kept, the rest got with `get` from their URLs and checked. An
-/// error names the file and says what went wrong; then nothing is to be
-/// written.
+/// its sum and size is kept, the rest got with `get` from their URLs and
+/// checked. An error names the file and says what went wrong; then nothing
+/// is to be written. `progress` hears the bytes done of all of them.
 pub fn fetch(
     list: &[ClosedFile],
     cache: &Path,
@@ -112,23 +238,34 @@ pub fn fetch(
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Vec<PathBuf>, String> {
     private_dir(cache)?;
-    let total = list.len() as u64;
+    let total = list.iter().map(|f| f.size).sum();
+    let mut done = 0;
     let mut out = Vec::with_capacity(list.len());
-    for (i, f) in list.iter().enumerate() {
+    for f in list {
         if cancelled() {
             return Err("cancelled".into());
         }
-        progress(i as u64, total);
-        let path = cache.join(f.name);
-        let kept = read_no_follow(&path).map(|b| sum_of(&b) == f.sha256).unwrap_or(false);
+        progress(done, total);
+        let path = cache.join(&f.name);
+        let kept = read_no_follow(&path).map(|b| b.len() as u64 == f.size && sum_of(&b) == f.sha256).unwrap_or(false);
         if !kept {
-            let bytes = get(f.url).map_err(|e| {
-                format!("Couldn't get the Brick's file {} from GitHub: {e}. Nothing was written.", f.name)
-            })?;
+            let from = host(&f.url);
+            let bytes = get(&f.url)
+                .map_err(|e| format!("Couldn't get the Brick's file {} from {from}: {e}. Nothing was written.", f.name))?;
             if sum_of(&bytes) != f.sha256 {
                 return Err(format!(
-                    "The Brick's file {} from GitHub isn't the one ZyperOS expects (its checksum differs). Nothing was written.",
+                    "The Brick's file {} from {from} isn't the one the image needs (its checksum differs). Nothing was written.",
                     f.name
+                ));
+            }
+            // The start checks each file's size: a list whose size and sum
+            // don't agree is a card that can't start
+            if bytes.len() as u64 != f.size {
+                return Err(format!(
+                    "The image's list says the Brick's file {} is {} bytes, and the one with its checksum is {}. Nothing was written.",
+                    f.name,
+                    f.size,
+                    bytes.len()
                 ));
             }
             let part = cache.join(format!("{}.part", f.name));
@@ -136,33 +273,64 @@ pub fn fetch(
                 .and_then(|_| std::fs::rename(&part, &path))
                 .map_err(|e| format!("Keeping the Brick's file {}: {e}", f.name))?;
         }
+        done += f.size;
         out.push(path);
     }
     progress(total, total);
     Ok(out)
 }
 
+/// The closed files a card gets from the image `open` reads: its own lists
+/// (of_image), then each file they name fetched with `get` into `cache` and
+/// checked (fetch); nothing for an image that needs none. `reading` hears
+/// the image read, `fetching` the files' bytes.
+pub fn for_image(
+    open: crate::squashfs::Open,
+    cache: Option<&Path>,
+    get: &dyn Fn(&str) -> Result<Vec<u8>, String>,
+    reading: &mut dyn FnMut(u64, u64),
+    fetching: &mut dyn FnMut(u64, u64),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Fetched, String> {
+    let list = of_image(open, reading, cancelled)?;
+    if list.is_empty() {
+        return Ok(Fetched::default());
+    }
+    let cache = cache.ok_or("This computer has no folder for the installer's own files. Nothing was written.")?;
+    let files = fetch(&list, cache, get, fetching, cancelled)?;
+    Ok(Fetched { list, files })
+}
+
 /// The closed files at `files`, each checked again here against `list`: its
 /// name one of the list's, opened without following a link, its bytes the
-/// sum the list has. What goes on the card is exactly these bytes. The
-/// installer's helper runs this as root on Linux, from paths the window
-/// gave it, so it trusts nothing about them.
+/// size and sum the list has; and every file of the list there. What goes
+/// on the card is exactly these bytes. The installer's helper runs this as
+/// root on Linux, from paths the window gave it and the list it read from
+/// the image itself, so it trusts nothing about them.
 pub fn load_checked(list: &[ClosedFile], files: &[PathBuf]) -> Result<Vec<(String, Vec<u8>)>, String> {
-    files
+    let checked: Vec<(String, Vec<u8>)> = files
         .iter()
         .map(|path| {
             let name = path.file_name().and_then(|n| n.to_str()).ok_or("A closed file has no name")?;
             let want = list
                 .iter()
                 .find(|f| f.name == name)
-                .ok_or_else(|| format!("{name} isn't one of the Brick's files."))?;
+                .ok_or_else(|| format!("{name} isn't one of the files the image needs."))?;
             let bytes = read_no_follow(path).map_err(|e| format!("Reading the Brick's file {name}: {e}"))?;
-            if sum_of(&bytes) != want.sha256 {
+            if bytes.len() as u64 != want.size || sum_of(&bytes) != want.sha256 {
                 return Err(format!("The Brick's file {name} changed after it was checked. Nothing was written."));
             }
             Ok((name.to_string(), bytes))
         })
-        .collect()
+        .collect::<Result<_, String>>()?;
+    for f in list {
+        match checked.iter().filter(|(n, _)| *n == f.name).count() {
+            1 => {}
+            0 => return Err(format!("The image needs the Brick's file {}, and it wasn't fetched. Nothing was written.", f.name)),
+            _ => return Err(format!("The Brick's file {} was given twice. Nothing was written.", f.name)),
+        }
+    }
+    Ok(checked)
 }
 
 /// Files for a folder on the boot partition: (name, bytes)
@@ -292,21 +460,22 @@ impl<R: Read> Read for Overlay<R> {
     }
 }
 
-/// The image's first partition (its boot partition): where it starts and
-/// how many bytes it is, from the image's own table. Reads only the head.
-pub fn boot_span(image: &mut dyn Read) -> Result<(u64, u64), String> {
+/// The image's partition `index` (0 its boot partition, ROOT its system):
+/// where it starts and how many bytes it is, from the image's own table.
+/// Reads only the head.
+fn span(image: &mut dyn Read, index: usize, what: &str) -> Result<(u64, u64), String> {
     use crate::writer::{table_of, HEAD, SECTOR};
     let mut head = vec![0u8; HEAD];
     image.read_exact(&mut head).map_err(|e| format!("Reading the image: {e}"))?;
     let table = table_of(&head).ok_or("The image has no partition table")?;
-    let boot = table.first().copied().flatten().ok_or("The image has no boot partition")?;
-    Ok((boot.start * SECTOR, boot.sectors * SECTOR))
+    let p = table.get(index).copied().flatten().ok_or_else(|| format!("The image has no {what} partition"))?;
+    Ok((p.start * SECTOR, p.sectors * SECTOR))
 }
 
 /// The image's boot partition, read from its start: where it starts and its
 /// whole bytes, for what goes over the image's own at its offset (Overlay)
 pub fn boot_of(open: &dyn Fn() -> io::Result<Box<dyn Read + Send>>) -> Result<(u64, Vec<u8>), String> {
-    let (at, len) = boot_span(&mut *open().map_err(|e| format!("Opening the image: {e}"))?)?;
+    let (at, len) = span(&mut *open().map_err(|e| format!("Opening the image: {e}"))?, 0, "boot")?;
     let mut image = open().map_err(|e| format!("Opening the image: {e}"))?;
     io::copy(&mut (&mut image).take(at), &mut io::sink()).map_err(|e| format!("Reading the image: {e}"))?;
     let mut boot = vec![0u8; len as usize];
@@ -362,40 +531,309 @@ pub(crate) mod tests {
         Some(v)
     }
 
-    #[test]
-    fn the_list_is_plastrons() {
-        // Every line of plastron's list, in its order, and nothing else
-        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../plastron/buildroot/board/brick/closed-files.txt")).unwrap();
-        let rows: Vec<Vec<&str>> = text
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(|l| l.split_whitespace().collect())
-            .collect();
-        assert_eq!(LIST.len(), rows.len());
-        assert_eq!(LIST.len(), 13);
-        for (f, r) in LIST.iter().zip(&rows) {
-            assert_eq!((f.sha256, f.name, f.url), (r[2], r[3], r[4]));
-            // Its name on the card: the sum's first 16 digits, then its own
-            let own = r[1].rsplit('/').next().unwrap();
-            assert_eq!(f.name, format!("{}-{own}", &f.sha256[..16]));
-        }
-        let sdk = "https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/";
-        assert!(LIST.iter().any(|f| f.url == format!("{sdk}package/libs/libgpu/ge8300/fbdev/glibc/lib64/firmware/rgx.fw.22.102.54.38")));
-        assert!(LIST.iter().any(|f| f.url == format!("{sdk}package/firmware/linux-firmware/xr829/boot_xr829.bin")));
-        // The Wi-Fi firmware is TrimUI's own (XR_C09.08.52.73), from Knulli's copy
-        let wifi = LIST.iter().find(|f| f.name == "f702cd028538830b-fw_xr829.bin").unwrap();
-        assert_eq!(wifi.url, "https://raw.githubusercontent.com/knulli-cfw/knulli-linux/7dabcbbfaa93512530e99a130e40ab1e4166987a/board/allwinner/a133/fsoverlay/lib/firmware/fw_xr829.bin");
-        assert_eq!(wifi.sha256, "f702cd028538830b8c197c90efd76f6de278a04caec8d626d6625d32ab0669e4");
+    /// The lists as 1.1.1's Brick and Smart Pro images have them (read from
+    /// both, and in testdata/squashfs/v111.sqfs)
+    fn lists_111() -> Vec<(String, Vec<u8>)> {
+        let fs = crate::squashfs::tests::fixture("v111.sqfs");
+        let open = || -> io::Result<Box<dyn Read + Send>> { Ok(Box::new(Cursor::new(fs.clone()))) };
+        crate::squashfs::files_in(&open, 0, fs.len() as u64, &LISTS, ".list", &mut |_, _| {}, &|| false).unwrap().unwrap()
     }
 
-    fn fixture_list(bytes: &[(&'static str, &[u8])]) -> Vec<ClosedFile> {
+    /// The Android app reads the same lists from the same place in an image
+    /// (installer-data.json), and knows the same files of the images from
+    /// before their sums
+    #[test]
+    fn the_android_app_reads_the_same_lists() {
+        let data = crate::cards::installer_data();
+        let c = &data["closed"];
+        assert_eq!(c["lists"], serde_json::json!(LISTS));
+        assert_eq!(c["suffix"], ".list");
+        assert_eq!(c["folder"], FOLDER);
+        assert_eq!(c["root_partition"], ROOT + 1);
+        assert_eq!(c["max_bytes"], MAX_BYTES);
+        assert_eq!(c["sdk"], SDK);
+        let before: Vec<serde_json::Value> = BEFORE_SUMS
+            .iter()
+            .map(|(name, path, sha256)| serde_json::json!({"name": name, "path": path, "sha256": sha256}))
+            .collect();
+        assert_eq!(c["before_sums"], serde_json::Value::Array(before));
+    }
+
+    #[test]
+    fn reads_a_list_as_1_1_1_has_it() {
+        let lists = lists_111();
+        let all: Vec<ClosedFile> =
+            lists.iter().flat_map(|(_, b)| parse_list(std::str::from_utf8(b).unwrap()).unwrap()).collect();
+        assert_eq!(all.len(), 13);
+        let egl = &all[0];
+        assert_eq!((egl.size, egl.name.as_str()), (8984, "09aad21b26c0fefe-libEGL.so"));
+        assert_eq!(egl.url, format!("{SDK}package/libs/libgpu/ge8300/fbdev/glibc/lib64/libEGL.so"));
+        // The Wi-Fi firmware is TrimUI's own (XR_C09.08.52.73), from Knulli's copy
+        let wifi = all.iter().find(|f| f.name == "f702cd028538830b-fw_xr829.bin").unwrap();
+        assert_eq!(wifi.size, 175384);
+        assert_eq!(wifi.sha256, "f702cd028538830b8c197c90efd76f6de278a04caec8d626d6625d32ab0669e4");
+        assert_eq!(wifi.url, "https://raw.githubusercontent.com/knulli-cfw/knulli-linux/7dabcbbfaa93512530e99a130e40ab1e4166987a/board/allwinner/a133/fsoverlay/lib/firmware/fw_xr829.bin");
+    }
+
+    #[test]
+    fn reads_a_list_from_before_sums() {
+        // 1.0.6 to 1.1.0: the size and the file's own name, which is its name
+        // on the card; the sum and URL are those that image was built against
+        let all = parse_list("2184 boot_xr829.bin\n174624 fw_xr829.bin\n\n118784 rgx.fw.22.102.54.38\n").unwrap();
+        assert_eq!(all.len(), 3);
+        let wifi = &all[1];
+        assert_eq!((wifi.name.as_str(), wifi.size), ("fw_xr829.bin", 174624));
+        // The Sonic Pad SDK's own Wi-Fi firmware, not TrimUI's
+        assert_eq!(wifi.sha256, "223d69bc853e38dfd99b5094debd73f70b5d431a6d26c7be08e7003ad86f6e2d");
+        assert_eq!(wifi.url, format!("{SDK}package/firmware/linux-firmware/xr829/fw_xr829.bin"));
+        assert_eq!(all[2].url, format!("{SDK}package/libs/libgpu/ge8300/fbdev/glibc/lib64/firmware/rgx.fw.22.102.54.38"));
+    }
+
+    #[test]
+    fn refuses_a_line_it_cannot_trust() {
+        let sum = "09aad21b26c0fefe35cc010739a46822e1722fc31091cd87a51cd7ef3c688ca3";
+        let good = format!("8984 09aad21b26c0fefe-libEGL.so {sum} https://example.org/libEGL.so");
+        assert!(parse_list(&good).is_ok());
+        for line in [
+            format!("8984 ../libEGL.so {sum} https://example.org/x"),
+            format!("8984 a/libEGL.so {sum} https://example.org/x"),
+            format!("8984 .hidden {sum} https://example.org/x"),
+            format!("8984 libEGL.so {} https://example.org/x", &sum[..63]),
+            format!("8984 libEGL.so {} https://example.org/x", sum.to_uppercase()),
+            format!("8984 libEGL.so {sum} http://example.org/x"),
+            format!("0 libEGL.so {sum} https://example.org/x"),
+            format!("{} libEGL.so {sum} https://example.org/x", MAX_BYTES + 1),
+            format!("8984 libEGL.so {sum}"),
+            "8984".to_string(),
+            // A file an image from before sums names, which none did
+            "8984 libGL.so".to_string(),
+        ] {
+            assert!(parse_list(&line).is_err(), "{line}");
+        }
+    }
+
+    /// An image as the Brick's: a GPT, the boot partition (FAT) at 1 MiB, the
+    /// squashfs `root` as its second partition
+    fn image_with(root: &[u8]) -> Vec<u8> {
+        let fat = boot_fat();
+        let boot_at = 1 << 20;
+        let root_at = boot_at + fat.len();
+        let root_len = root.len().next_multiple_of(512) + (1 << 20);
+        let mut image = vec![0u8; root_at + root_len + (1 << 20)];
+        image[boot_at..root_at].copy_from_slice(&fat);
+        image[root_at..root_at + root.len()].copy_from_slice(root);
+        let table = crate::writer::tests::gpt_with(&[
+            (boot_at as u64 / 512, fat.len() as u64 / 512),
+            (root_at as u64 / 512, root_len as u64 / 512),
+        ]);
+        image[..table.len()].copy_from_slice(&table);
+        image
+    }
+
+    fn opener(image: Vec<u8>) -> impl Fn() -> io::Result<Box<dyn Read + Send>> {
+        move || Ok(Box::new(Cursor::new(image.clone())))
+    }
+
+    #[test]
+    fn the_image_says_what_it_needs() {
+        let of = |f: &str| of_image(&opener(image_with(&crate::squashfs::tests::fixture(f))), &mut |_, _| {}, &|| false);
+        let new = of("v111.sqfs").unwrap();
+        assert_eq!(new.len(), 13);
+        assert!(new.iter().all(|f| f.name[..16] == f.sha256[..16]));
+        let old = of("v110.sqfs").unwrap();
+        assert_eq!(old.len(), 13);
+        assert!(old.iter().any(|f| f.name == "fw_xr829.bin" && f.size == 174624));
+        // From before the lists: the image carries its own copies
+        assert_eq!(of("v105.sqfs").unwrap(), vec![]);
+        // Read through an .img.xz, as a download is
+        let dir = temp("xz");
+        let p = dir.join("brick.img.xz");
+        let mut w = lzma_rust2::XzWriter::new(Vec::new(), lzma_rust2::XzOptions::with_preset(1)).unwrap();
+        io::Write::write_all(&mut w, &image_with(&crate::squashfs::tests::fixture("future.sqfs"))).unwrap();
+        std::fs::write(&p, w.finish().unwrap()).unwrap();
+        let future = of_image(&|| crate::image::open(&p), &mut |_, _| {}, &|| false).unwrap();
+        assert_eq!(future, FUTURE.iter().map(|(n, b)| future_file(n, b)).collect::<Vec<_>>());
+        // No system partition
+        let mut one = image_with(&[]);
+        let table = crate::writer::tests::gpt_with(&[(2048, 16384)]);
+        one[..table.len()].copy_from_slice(&table);
+        assert!(of_image(&opener(one), &mut |_, _| {}, &|| false).unwrap_err().contains("no system partition"));
+    }
+
+    /// The made-up files testdata/squashfs/future.sqfs's lists name: an
+    /// image whose files are other than any release's so far
+    const FUTURE: [(&str, &[u8]); 3] = [
+        ("libEGL.so", b"egl, a later build"),
+        ("rgx.fw.22.102.54.38", b"gpu firmware, a later one"),
+        ("fw_xr829.bin", b"wifi firmware, a later one"),
+    ];
+
+    fn future_file(own: &str, bytes: &[u8]) -> ClosedFile {
+        let sha256 = sum_of(bytes);
+        ClosedFile {
+            name: format!("{}-{own}", &sha256[..16]),
+            size: bytes.len() as u64,
+            url: format!("https://example.invalid/closed/{own}"),
+            sha256,
+        }
+    }
+
+    /// The start's own check (plastron's init.d/brick, closed_check) of a
+    /// boot partition against the image's lists, as the Brick runs it
+    #[cfg(unix)]
+    fn start_check(boot: &[u8], lists: &[(String, Vec<u8>)]) -> Result<(), String> {
+        static RUN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let dir = temp(&format!("start-{}", RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+        std::fs::create_dir_all(dir.join("lists")).unwrap();
+        std::fs::create_dir_all(dir.join("closed")).unwrap();
+        for (name, bytes) in lists {
+            std::fs::write(dir.join("lists").join(name), bytes).unwrap();
+        }
+        let mut disk = Cursor::new(boot.to_vec());
+        let fs = fatfs::FileSystem::new(&mut disk, fatfs::FsOptions::new()).unwrap();
+        if let Ok(closed) = fs.root_dir().open_dir(FOLDER) {
+            for e in closed.iter().flatten().filter(|e| e.is_file()) {
+                let mut v = Vec::new();
+                let mut f = e.to_file();
+                f.read_to_end(&mut v).unwrap();
+                std::fs::write(dir.join("closed").join(e.file_name()), v).unwrap();
+            }
+        }
+        let init = concat!(env!("CARGO_MANIFEST_DIR"), "/../../plastron/buildroot/board/brick/rootfs-overlay/etc/init.d/brick");
+        let out = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(format!(". '{init}'; closed_check"))
+            .env("BRICK_INIT_TEST", "1")
+            .env("CLOSED_LISTS", dir.join("lists"))
+            .env("CLOSED_DIR", dir.join("closed"))
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if out.status.success() { Ok(()) } else { Err(format!("closed_check: {said} missing")) }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_card_gets_exactly_the_files_its_image_needs() {
+        // An image whose lists are not the ones this installer's release
+        // has: its own files, under its own names, pass its start's check
+        let root = crate::squashfs::tests::fixture("future.sqfs");
+        let image = image_with(&root);
+        let open = opener(image);
+        let cache = temp("future-cache");
+        let asked = std::cell::RefCell::new(Vec::new());
+        let get = |url: &str| -> Result<Vec<u8>, String> {
+            asked.borrow_mut().push(url.to_string());
+            FUTURE
+                .iter()
+                .find(|(own, _)| url == format!("https://example.invalid/closed/{own}"))
+                .map(|(_, b)| b.to_vec())
+                .ok_or_else(|| format!("no such file: {url}"))
+        };
+        let fetched = for_image(&open, Some(&cache), &get, &mut |_, _| {}, &mut |_, _| {}, &|| false).unwrap();
+        assert_eq!(asked.borrow().len(), 3);
+        let checked = load_checked(&fetched.list, &fetched.files).unwrap();
+        let (_, boot) = boot_with(&open, &[(FOLDER, &checked)]).unwrap();
+        let fs_open = || -> io::Result<Box<dyn Read + Send>> { Ok(Box::new(Cursor::new(root.clone()))) };
+        let lists = crate::squashfs::files_in(&fs_open, 0, root.len() as u64, &LISTS, ".list", &mut |_, _| {}, &|| false)
+            .unwrap()
+            .unwrap();
+        start_check(&boot, &lists).unwrap();
+        // And not a file more
+        let mut disk = Cursor::new(boot.clone());
+        let fs = fatfs::FileSystem::new(&mut disk, fatfs::FsOptions::new()).unwrap();
+        let mut on_card: Vec<String> =
+            fs.root_dir().open_dir(FOLDER).unwrap().iter().flatten().filter(|e| e.is_file()).map(|e| e.file_name()).collect();
+        on_card.sort();
+        let mut want: Vec<String> = FUTURE.iter().map(|(n, b)| future_file(n, b).name).collect();
+        want.sort();
+        assert_eq!(on_card, want);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_start_check_fails_without_them() {
+        // The check itself: a card without the image's files, or with another
+        // release's under other names (as an installer with its own list
+        // wrote), does not start
+        let root = crate::squashfs::tests::fixture("future.sqfs");
+        let fs_open = || -> io::Result<Box<dyn Read + Send>> { Ok(Box::new(Cursor::new(root.clone()))) };
+        let lists = crate::squashfs::files_in(&fs_open, 0, root.len() as u64, &LISTS, ".list", &mut |_, _| {}, &|| false)
+            .unwrap()
+            .unwrap();
+        assert!(start_check(&boot_fat(), &lists).is_err());
+        let other = vec![("libEGL.so".to_string(), b"egl, a later build".to_vec())];
+        let boot = into_boot(boot_fat(), &[(FOLDER, &other)]).unwrap();
+        assert!(start_check(&boot, &lists).unwrap_err().contains("libEGL.so"));
+    }
+
+    /// A real image's lists, and how long reading them takes:
+    /// IMAGE=path cargo test --release real_image_lists -- --ignored --nocapture
+    /// With CLOSED=folder, where each file is by its own name (as in the
+    /// packages' folders), the files the lists name come from there instead
+    /// of their URLs, go into the image's boot partition, and its start's
+    /// check runs on that against the image's own lists.
+    #[test]
+    #[ignore]
+    fn real_image_lists() {
+        let p = PathBuf::from(std::env::var("IMAGE").expect("IMAGE"));
+        let open = || crate::image::open(&p);
+        let t = std::time::Instant::now();
+        let mut passes = Vec::new();
+        let list = of_image(&open, &mut |d, t| if d == t { passes.push(t) }, &|| false).unwrap();
+        println!("{} files, read to {passes:?} in {} ms", list.len(), t.elapsed().as_millis());
+        for f in &list {
+            println!("{} {} {} {}", f.size, f.name, f.sha256, f.url);
+        }
+        #[cfg(unix)]
+        if let Ok(dir) = std::env::var("CLOSED") {
+            let dir = PathBuf::from(dir);
+            let get = |url: &str| std::fs::read(dir.join(url.rsplit('/').next().unwrap())).map_err(|e| format!("{url}: {e}"));
+            let fetched = for_image(&open, Some(&temp("real")), &get, &mut |_, _| {}, &mut |_, _| {}, &|| false).unwrap();
+            let checked = load_checked(&fetched.list, &fetched.files).unwrap();
+            let (_, boot) = boot_with(&open, &[(FOLDER, &checked)]).unwrap();
+            let (at, len) = span(&mut *open().unwrap(), ROOT, "system").unwrap();
+            let lists =
+                crate::squashfs::files_in(&open, at, len, &LISTS, ".list", &mut |_, _| {}, &|| false).unwrap().unwrap();
+            start_check(&boot, &lists).unwrap();
+            println!("its start's check passes on the {} files", checked.len());
+        }
+    }
+
+    #[test]
+    fn an_image_needing_none_gets_none() {
+        // Nothing fetched, and no cache folder needed
+        let open = opener(image_with(&crate::squashfs::tests::fixture("v105.sqfs")));
+        let get = |_: &str| -> Result<Vec<u8>, String> { panic!("nothing to fetch") };
+        let f = for_image(&open, None, &get, &mut |_, _| {}, &mut |_, _| {}, &|| false).unwrap();
+        assert!(f.list.is_empty() && f.files.is_empty());
+    }
+
+    #[test]
+    fn a_list_that_disagrees_with_itself_is_refused() {
+        // The bytes with the list's sum, but another size than it says: the
+        // start would refuse the card
+        let cache = temp("size");
+        let mut list = fixture_list(&[("libEGL.so", b"egl")]);
+        list[0].size = 4;
+        let e = fetch(&list, &cache, &|_: &str| Ok(b"egl".to_vec()), &mut |_, _| {}, &|| false).unwrap_err();
+        assert!(e.contains("is 4 bytes") && e.contains("Nothing was written"), "{e}");
+        // Two lists naming one file as two; the same file twice is once
+        let line = |size: u32| format!("{size} 0000000000000000-x.bin {} https://a/x\n", "0".repeat(64)).into_bytes();
+        let e = merge(vec![("a.list".into(), line(3)), ("b.list".into(), line(4))]).unwrap_err();
+        assert!(e.contains("twice"), "{e}");
+        assert_eq!(merge(vec![("a.list".into(), line(3)), ("b.list".into(), line(3))]).unwrap().len(), 1);
+        assert!(merge(vec![("a.list".into(), vec![0xFF, 0xFE])]).unwrap_err().contains("isn't text"));
+    }
+
+    fn fixture_list(bytes: &[(&str, &[u8])]) -> Vec<ClosedFile> {
         bytes
             .iter()
             .map(|(name, b)| ClosedFile {
-                name,
-                url: Box::leak(format!("base/{name}").into_boxed_str()),
-                sha256: Box::leak(sum_of(b).into_boxed_str()),
+                name: name.to_string(),
+                size: b.len() as u64,
+                url: format!("base/{name}"),
+                sha256: sum_of(b),
             })
             .collect()
     }

@@ -34,6 +34,7 @@ import importlib.util
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -152,6 +153,16 @@ def apart(a, b, box):
     return sum(1 for p, q in seen if max(abs(i - j) for i, j in zip(p, q)) > 24) / max(len(seen), 1)
 
 
+def apart_round(a, b):
+    """The share of the cells round the panel, the ones follows() reads, of
+    two shots whose pixels differ"""
+    w, h, pa = ls.png_pixels(a)
+    _, _, pb = ls.png_pixels(b)
+    seen = [(pa[y][x], pb[y][x]) for y in range(0, h, 3) for x in range(0, w, 3)
+            if round_panel((x // CELL, y // CELL))]
+    return sum(1 for p, q in seen if max(abs(i - j) for i, j in zip(p, q)) > 24) / max(len(seen), 1)
+
+
 class Launcher:
     """One launcher on the media card, as the Pixel 2, with its own daemon"""
 
@@ -168,7 +179,7 @@ class Launcher:
         desk.card_sounds(card)
         env = desk.card_env(card, None)
         subprocess.run([str(binary), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
-        with sqlite3.connect(card / 'userdata/zyperos.db') as db:
+        with closing(sqlite3.connect(card / 'userdata/zyperos.db')) as db, db:
             db.execute('INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)',
                        ('menukeys', '1;shot:l1,lock:l2,hold:500'))
         flags = tmp / f'{name}-flags'
@@ -196,6 +207,16 @@ class Launcher:
 
     def state(self):
         return self.ask('state')
+
+    def settled(self):
+        """Nothing more to come on the home by itself: the menu music's first
+        song said (its "bgm: FILE: HEAD / BODY" line, after which its pop-up
+        is up if it comes), that pop-up gone, and the art workers idle (the
+        desk's state: songpop false, art true)"""
+        if not any(l.startswith('bgm: ') and ' / ' in l for l in self.log().splitlines()):
+            return False
+        s = self.state()
+        return s.get('art') is True and s.get('songpop') is False
 
     def shot(self, tag):
         self.n += 1
@@ -290,13 +311,29 @@ def home(binary, desk, tmp):
     try:
         if not (L.waited(L.sock.exists, 'the launcher up') and L.waited(lambda: L.drawn('Open games'), 'the home drawn')):
             return
-        # the home at rest, two shots the same: its picture then is the
-        # one the lock is over
+        # the home done changing by itself first. Its art comes from the art
+        # workers (src/texload.h): its first frames have none ("No artwork",
+        # dashes) and so nothing moves, two shots of them are the same, and
+        # the lock then came over the art that landed in between (correlation
+        # -0.07 to 0.00 on CI, shots home-02 and home-03; 2026-12-09/10). And
+        # the menu music's first song comes after the home is drawn, with its
+        # pop-up round the panel for a few seconds
+        if not L.waited(L.settled, 'the home\'s art in and the song\'s pop-up gone'):
+            return
+        # the home at rest round the panel, two shots the same there: its
+        # picture there then is the one the lock is over. Only there: the
+        # focused system's sprite loops for as long as the home shows
+        # (DESIGN.md's "Only the focused sprite animates", src/home.c's
+        # frame_at), under the panel, so two shots of the whole screen are
+        # the same only when they land on the same pose. On CI a shot and
+        # its compare take about 3 s, and the NES's lid is in another pose
+        # at nearly every shot (1.1% of the screen apart, over the 1%): 30 s
+        # went by with the home never at rest (#718's CI run, 2026-12-10)
         last = [L.shot('home')]
 
         def rest():
             now = L.shot('home')
-            same = apart(last[0], now, (0, 0, 1, 1)) < 0.01
+            same = apart_round(last[0], now) < 0.01
             last[0] = now
             return same
 

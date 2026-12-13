@@ -6,8 +6,9 @@
 # changed after the build (the 1.0.1 DS core, built before its language
 # patch), a core changed after its stamp, a core with no stamp. A core that
 # is not in vendor/ is passed over (mk/payload.sh has its own check), adopt
-# stamps only a core whose sha256 its build script pins, and every patch in
-# mk/patches belongs to a core in the table.
+# stamps only a core whose sha256 its build script pins, every patch in
+# mk/patches belongs to a core in the table, and a patch several cores are
+# built with (SHARED) is in each of their stamps and makes all of them stale.
 set -u
 cd "$(dirname "$0")/.."
 
@@ -58,6 +59,26 @@ fi
 cp mk/patches/dsperate-lr-language.patch "$D/root/mk/patches/"
 $S check "$V" > /dev/null 2>&1 && ok "and passes once the patch is the one it was built with" ||
 	bad "the restored patch still fails"
+
+# A patch several cores are built with (SHARED): each of their stamps names
+# it, and a change to it makes every one of them stale, and no other core
+shared=$(sed -n "s/^SHARED='libco- \(.*\)'$/\1/p" mk/core-stamp.sh)
+[ -n "$shared" ] || bad "mk/core-stamp.sh has no SHARED line for libco-"
+named=1
+for n in $shared; do
+	grep -q '^patch libco-aarch64-fpregs.patch [0-9a-f]\{64\}$' "$V/cores/${n}_libretro.stamp" || named=0
+done
+[ $named = 1 ] && ok "the stamps of $shared name the shared libco patch" ||
+	bad "a stamp of $shared lacks the shared libco patch"
+grep -q 'libco-aarch64-fpregs' "$V/cores/fake08_libretro.stamp" &&
+	bad "a core not built with libco names its patch" || ok "and the other cores' stamps do not"
+printf '\n' >> "$D/root/mk/patches/libco-aarch64-fpregs.patch"
+$S check "$V" > "$D/out" 2>&1
+stale=$(sed -n 's/^core-stamp: \([a-z0-9_]*\)_libretro.so is not the build of the patches here:$/\1/p' "$D/out" | sort | tr '\n' ' ')
+want=$(for n in $shared; do echo "$n"; done | sort | tr '\n' ' ')
+[ "$stale" = "$want" ] && ok "a change to it makes $shared stale, and only them" ||
+	bad "a change to the shared patch made '$stale' stale, not '$want': $(cat "$D/out")"
+cp mk/patches/libco-aarch64-fpregs.patch "$D/root/mk/patches/"
 
 # A core changed after its stamp
 echo "made-up fake08, built again by hand" > "$V/cores/fake08_libretro.so"

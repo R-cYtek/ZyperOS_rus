@@ -1,0 +1,184 @@
+From: =?UTF-8?q?Marcin=20=C5=9Alusarz?= <mslusarz@renau.com>
+Date: Fri, 14 Jun 2024 14:13:39 +0200
+Subject: [PATCH] wifi: rtw88/usb: stop rx work before potential power off
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+If power off is disabled (like on 8821CU after previous patch),
+the hardware can still fire and deliver data. This may have
+undersired impact on the networking stack (e.g.
+WARN_ON(!local->started) in ieee80211_rx_list), because hw is
+not supposed to do that after power off.
+
+So to prevent that, cancel any pending RX URBs to stop the
+completion handlers from being called.
+
+Signed-off-by: Marcin Ślusarz <mslusarz@renau.com>
+Link: https://lore.kernel.org/linux-wireless/20240614121339.525935-2-mslusarz@renau.com/
+Upstream: not merged; [PATCH v2 2/2] of the same series, no v3 followed.
+
+Why ZyperOS carries it: with the previous patch an 8821CU stays powered
+while its interface is down, so frames would still reach mac80211 after
+the stop. Changed as the maintainer's review of v2 asked
+(https://lore.kernel.org/linux-wireless/b1c0258c42284de187ba69a5491f5042@realtek.com/):
+rtw_power_on() and rtw_power_off() start and stop RX only for a chip
+that is kept powered (always_power_on), so every other rtw88 USB chip
+keeps its RX URBs exactly as before. Ported to 7.1.2, where
+rtw_usb_rx_resubmit() takes a gfp_t and rtw_usb_setup_rx() is the
+function rtw_usb_start_rx() replaces.
+---
+ drivers/net/wireless/realtek/rtw88/hci.h  | 14 ++++++++
+ drivers/net/wireless/realtek/rtw88/main.c |  8 +++--
+ drivers/net/wireless/realtek/rtw88/usb.c  | 44 ++++++++++++++++-------
+ drivers/net/wireless/realtek/rtw88/usb.h  |  1 +
+ 4 files changed, 52 insertions(+), 15 deletions(-)
+
+diff --git a/drivers/net/wireless/realtek/rtw88/hci.h b/drivers/net/wireless/realtek/rtw88/hci.h
+index d4bee9c..46ef59c 100644
+--- a/drivers/net/wireless/realtek/rtw88/hci.h
++++ b/drivers/net/wireless/realtek/rtw88/hci.h
+@@ -18,6 +18,8 @@ struct rtw_hci_ops {
+ 	void (*deep_ps)(struct rtw_dev *rtwdev, bool enter);
+ 	void (*link_ps)(struct rtw_dev *rtwdev, bool enter);
+ 	void (*interface_cfg)(struct rtw_dev *rtwdev);
++	void (*stop_rx)(struct rtw_dev *rtwdev);
++	void (*start_rx)(struct rtw_dev *rtwdev);
+ 	void (*dynamic_rx_agg)(struct rtw_dev *rtwdev, bool enable);
+ 	void (*write_firmware_page)(struct rtw_dev *rtwdev, u32 page,
+ 				    const u8 *data, u32 size);
+@@ -60,6 +62,18 @@ static inline void rtw_hci_stop(struct rtw_dev *rtwdev)
+ 	rtwdev->hci.ops->stop(rtwdev);
+ }
+ 
++static inline void rtw_hci_start_rx(struct rtw_dev *rtwdev)
++{
++	if (rtwdev->hci.ops->start_rx)
++		rtwdev->hci.ops->start_rx(rtwdev);
++}
++
++static inline void rtw_hci_stop_rx(struct rtw_dev *rtwdev)
++{
++	if (rtwdev->hci.ops->stop_rx)
++		rtwdev->hci.ops->stop_rx(rtwdev);
++}
++
+ static inline void rtw_hci_deep_ps(struct rtw_dev *rtwdev, bool enter)
+ {
+ 	rtwdev->hci.ops->deep_ps(rtwdev, enter);
+diff --git a/drivers/net/wireless/realtek/rtw88/main.c b/drivers/net/wireless/realtek/rtw88/main.c
+index aa3a683..5175019 100644
+--- a/drivers/net/wireless/realtek/rtw88/main.c
++++ b/drivers/net/wireless/realtek/rtw88/main.c
+@@ -1378,8 +1378,10 @@ int rtw_power_on(struct rtw_dev *rtwdev)
+ 	bool wifi_only;
+ 	int ret;
+ 
+-	if (rtwdev->always_power_on && test_bit(RTW_FLAG_POWERON, rtwdev->flags))
++	if (rtwdev->always_power_on && test_bit(RTW_FLAG_POWERON, rtwdev->flags)) {
++		rtw_hci_start_rx(rtwdev);
+ 		return 0;
++	}
+ 
+ 	ret = rtw_hci_setup(rtwdev);
+ 	if (ret) {
+@@ -1541,8 +1543,10 @@ int rtw_core_start(struct rtw_dev *rtwdev)
+ 
+ void rtw_power_off(struct rtw_dev *rtwdev)
+ {
+-	if (rtwdev->always_power_on)
++	if (rtwdev->always_power_on) {
++		rtw_hci_stop_rx(rtwdev);
+ 		return;
++	}
+ 
+ 	rtw_hci_stop(rtwdev);
+ 	rtw_coex_power_off_setting(rtwdev);
+diff --git a/drivers/net/wireless/realtek/rtw88/usb.c b/drivers/net/wireless/realtek/rtw88/usb.c
+index d8ffaf6..628877a 100644
+--- a/drivers/net/wireless/realtek/rtw88/usb.c
++++ b/drivers/net/wireless/realtek/rtw88/usb.c
+@@ -936,6 +936,34 @@ static void rtw_usb_dynamic_rx_agg(struct rtw_dev *rtwdev, bool enable)
+ 	}
+ }
+ 
++static void rtw_usb_stop_rx(struct rtw_dev *rtwdev)
++{
++	struct rtw_usb *rtwusb = rtw_get_usb_priv(rtwdev);
++
++	if (!rtwusb->rx_enabled)
++		return;
++
++	rtw_usb_cancel_rx_bufs(rtwusb);
++	rtwusb->rx_enabled = false;
++}
++
++static void rtw_usb_start_rx(struct rtw_dev *rtwdev)
++{
++	struct rtw_usb *rtwusb = rtw_get_usb_priv(rtwdev);
++	int i;
++
++	if (rtwusb->rx_enabled)
++		return;
++
++	for (i = 0; i < RTW_USB_RXCB_NUM; i++) {
++		struct rx_usb_ctrl_block *rxcb = &rtwusb->rx_cb[i];
++
++		rtw_usb_rx_resubmit(rtwusb, rxcb, GFP_KERNEL);
++	}
++
++	rtwusb->rx_enabled = true;
++}
++
+ static const struct rtw_hci_ops rtw_usb_ops = {
+ 	.tx_write = rtw_usb_tx_write,
+ 	.tx_kick_off = rtw_usb_tx_kick_off,
+@@ -945,6 +973,8 @@ static const struct rtw_hci_ops rtw_usb_ops = {
+ 	.deep_ps = rtw_usb_deep_ps,
+ 	.link_ps = rtw_usb_link_ps,
+ 	.interface_cfg = rtw_usb_interface_cfg,
++	.stop_rx = rtw_usb_stop_rx,
++	.start_rx = rtw_usb_start_rx,
+ 	.dynamic_rx_agg = rtw_usb_dynamic_rx_agg,
+ 	.write_firmware_page = rtw_usb_write_firmware_page,
+ 
+@@ -987,18 +1017,6 @@ static int rtw_usb_init_rx(struct rtw_dev *rtwdev)
+ 	return 0;
+ }
+ 
+-static void rtw_usb_setup_rx(struct rtw_dev *rtwdev)
+-{
+-	struct rtw_usb *rtwusb = rtw_get_usb_priv(rtwdev);
+-	int i;
+-
+-	for (i = 0; i < RTW_USB_RXCB_NUM; i++) {
+-		struct rx_usb_ctrl_block *rxcb = &rtwusb->rx_cb[i];
+-
+-		rtw_usb_rx_resubmit(rtwusb, rxcb, GFP_KERNEL);
+-	}
+-}
+-
+ static void rtw_usb_deinit_rx(struct rtw_dev *rtwdev)
+ {
+ 	struct rtw_usb *rtwusb = rtw_get_usb_priv(rtwdev);
+@@ -1323,7 +1341,7 @@ int rtw_usb_probe(struct usb_interface *intf, const struct usb_device_id *id)
+ 		goto err_destroy_rxwq;
+ 	}
+ 
+-	rtw_usb_setup_rx(rtwdev);
++	rtw_usb_start_rx(rtwdev);
+ 
+ 	return 0;
+ 
+diff --git a/drivers/net/wireless/realtek/rtw88/usb.h b/drivers/net/wireless/realtek/rtw88/usb.h
+index 9b695b6..eb3fd1a 100644
+--- a/drivers/net/wireless/realtek/rtw88/usb.h
++++ b/drivers/net/wireless/realtek/rtw88/usb.h
+@@ -85,6 +85,7 @@ struct rtw_usb {
+ 	struct sk_buff_head rx_free_queue;
+ 	struct work_struct rx_work;
+ 	struct work_struct rx_urb_work;
++	bool rx_enabled;
+ };
+ 
+ static inline struct rtw_usb_tx_data *rtw_usb_get_tx_data(struct sk_buff *skb)

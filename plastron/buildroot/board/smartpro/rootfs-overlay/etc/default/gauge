@@ -18,6 +18,10 @@
 # and these numbers change, nothing else. The bottom light, which says low
 # (red) and charging (green), is the centre one. FRAME_LEVEL is a lit
 # channel, of the kernel's 60 at most (led_max_level, TrimUI's own limit).
+# FRAME_LEVELS are MENU > LED Lights' Brightness, Low, Medium and High: half
+# of it, it, and that limit. FRAME_ZONES are the three places, which MENU >
+# LED Lights turns on and off one by one for the colour at rest, by these
+# words (ZyperOS's Smart Pro profile names the same three).
 BATTERY=/sys/class/power_supply/axp2202-battery/capacity
 STATUS=/sys/class/power_supply/axp2202-battery/status
 CHARGER=/sys/class/power_supply/axp2202-usb/online
@@ -26,3 +30,5 @@ FRAME=/sys/class/led/frame
 FRAME_LEDS=23
 FRAME_LIGHTS="0 1-4,12-15 5-8,16-19 9-11,20-22"
 FRAME_LEVEL=40
+FRAME_LEVELS="20 40 60"
+FRAME_ZONES="center:0 left:1-11 right:12-22"

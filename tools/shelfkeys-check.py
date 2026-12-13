@@ -22,6 +22,7 @@ import importlib.util
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 import tempfile
@@ -77,7 +78,7 @@ def run(tmp, view, name=None):
                ZYPEROS_FONT=str(ROOT / 'res/fonts/menu.ttf'))
     subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=env, check=True, stdout=subprocess.DEVNULL)
     if view != 'covers':
-        with sqlite3.connect(base / 'userdata/zyperos.db') as db:
+        with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as db, db:
             db.execute("insert or replace into settings(key,value) values('view.SFC',?)", (view,))
     (base / 'ZyperOS/.last').write_text('SFC\nAlpha.sfc\n\n')
     sock = Path(tempfile.gettempdir()) / f'zyperos-shelfkeys-{os.getpid()}-{name}.sock'
