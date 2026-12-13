@@ -408,7 +408,8 @@ int main(void)
 #undef ZY_PROFILE
 		static const struct { const device_profile *p; int cell, px; } DEV[] = {
 			{ &device_profile_pixel2, 8, 5 }, { &device_profile_brick, 8, 8 }, { &device_profile_smartpro, 16, 15 },
-			{ &device_profile_r36s, 8, 5 }, { &device_profile_g350, 8, 5 }, { &device_profile_r36splus, 0, 0 },
+			{ &device_profile_r36s, 8, 5 }, { &device_profile_rg35xxsp, 8, 5 },
+			{ &device_profile_g350, 8, 5 }, { &device_profile_r36splus, 0, 0 },
 			{ &device_profile_r36h, 8, 5 }, { &device_profile_brickpro, 8, 8 },
 		};
 		unsigned k;

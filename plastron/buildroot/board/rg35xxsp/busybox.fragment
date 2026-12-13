@@ -29,3 +29,4 @@ CONFIG_TIMEOUT=y
 # game running, with nothing to close it
 CONFIG_PGREP=y
 CONFIG_PKILL=y
+CONFIG_FEATURE_SWAPON_PRI=y

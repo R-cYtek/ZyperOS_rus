@@ -148,3 +148,8 @@ CONFIG_JOYSTICK_ROCKNIX_SINGLEADC=y
 # CONFIG_VT is not set
 # The Linux logo, which only a console draws.
 # CONFIG_LOGO is not set
+
+# zram swap (plastron's zram swap: tools/zram-check.c)
+CONFIG_ZSMALLOC=y
+CONFIG_ZRAM=y
+CONFIG_ZRAM_DEF_COMP_LZ4=y

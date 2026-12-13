@@ -500,6 +500,7 @@ int main(void)
 		static const struct { const char *id, *choices; } FACTS[] = {
 			{ "pixel2", "menu select" }, { "brick", "menu select" }, { "smartpro", "menu select" },
 			{ "r36s", "menu r3 l3 select" }, { "r36splus", "menu r3 l3 select" },
+			{ "rg35xxsp", "menu select" },
 			/* The R36H: the R36S's board with no key on FN's pin */
 			{ "r36h", "r3 l3 select" },
 			{ "g350", "menu r3 l3 select" },
@@ -527,6 +528,7 @@ int main(void)
 		static const struct { const char *id, *mark; } MARKS[] = {
 			{ "pixel2", "" }, { "brick", "MENU" }, { "smartpro", "MENU" }, { "brickpro", "MENU" },
 			{ "r36s", "FN" }, { "r36splus", "FN" }, { "r36h", "SELECT" }, { "g350", "M" },
+			{ "rg35xxsp", "MENU" },
 			{ "desktop", "" },
 		};
 		char got[16], own[16];

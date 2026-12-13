@@ -50,6 +50,7 @@ soc_driver() {
 	case $1 in
 	a133) echo SUNXI_WATCHDOG ;;    # drivers/watchdog/sunxi_wdt.c, "allwinner,sun50i-wdt"
 	rk3326) echo DW_WATCHDOG ;;     # drivers/watchdog/dw_wdt.c, px30.dtsi's wdt
+	h616) echo SUNXI_WATCHDOG ;;   # the H700's, as the A133's (drivers/watchdog/sunxi_wdt.c)
 	esac
 }
 

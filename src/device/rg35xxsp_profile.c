@@ -12,6 +12,7 @@
  * lessons); photos of a real SP are what gives it one. */
 #include "profile.h"
 #include "rg35xxsp_input.h"
+#include "rg35xxsp_gpio.h"
 
 /* Its core options (src/device/rg35xxsp_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_rg35xxsp[];
@@ -89,6 +90,8 @@ const device_profile device_profile_rg35xxsp = {
 	.speaker_mono = true,   /* one speaker */
 	.fn_switch = false,     /* no side switch */
 	.card_slots = 1,         /* one card slot */
+	.gpio = RG35XXSP_GPIO,
+	.n_gpio = (int)(sizeof RG35XXSP_GPIO / sizeof RG35XXSP_GPIO[0]),
 	/* The joypad's motor is on PWM channel 2 and the pad would be its
 	 * FF_RUMBLE device (plastron's dts: pwms "enable"), but this kernel
 	 * does not build the joypad driver yet, so there is no pad and no
