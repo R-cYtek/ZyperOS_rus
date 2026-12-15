@@ -570,6 +570,8 @@ FAMILIES = (("TrimUI", "TrimUI"), ("R36S", "The R36S family"), ("GKD", "GKD"), (
 HUB_TITLE = "Handhelds ZyperOS Runs On: TrimUI, R36S Family, GKD Pixel 2"
 HUB_DESC = ("Every handheld ZyperOS runs on: the TrimUI Brick and Smart Pro, the R36S and its clones, R36S Plus "
             "and R36H, the GKD Pixel 2, the G350 and the RGB20S.")
+# The hub's own order of those groups: the R36S family last
+HUB_ORDER = ("TrimUI", "GKD", "More", "R36S")
 # A handheld with no model of its own wears this one's poster
 PLACEHOLDER = "r36s"
 RELEASES = "https://github.com/tarikbc/ZyperOS/releases"
@@ -813,7 +815,8 @@ def render_hub(pages, assets):
     rel = release()
     url = SITE + "/handhelds/"
     sections = []
-    for family, title in FAMILIES:
+    for family in HUB_ORDER:
+        title = dict(FAMILIES)[family]
         cards = []
         for p in (p for p in pages if p["family"] == family):
             pw, ph = p["model"]["poster_px"]
@@ -830,7 +833,8 @@ def render_hub(pages, assets):
         {"@type": "CollectionPage", "@id": url + "#page", "url": url, "name": HUB_TITLE, "description": HUB_DESC,
          "inLanguage": "en", "author": AUTHOR,
          "mainEntity": {"@type": "ItemList", "itemListElement": [
-             {"@type": "ListItem", "position": i + 1, "name": p["name"], "url": p["url"]} for i, p in enumerate(pages)]}},
+             {"@type": "ListItem", "position": i + 1, "name": p["name"], "url": p["url"]}
+             for i, p in enumerate(sorted(pages, key=lambda p: HUB_ORDER.index(p["family"])))]}},
         crumb_graph([("ZyperOS", SITE + "/"), ("Handhelds", url)]),
     ]
     if rel.get("candidate"):

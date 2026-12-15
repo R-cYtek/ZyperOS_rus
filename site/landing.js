@@ -187,43 +187,48 @@
   document.addEventListener('visibilitychange', playArt);
   document.addEventListener('zyperos-motion', playArt);
 
-  // Touch uses the browser's own momentum and page scrolling. Mouse dragging
-  // starts only after horizontal intent, so a click still selects an icon.
-  let drag = null, suppressClick = false;
-  artSection.addEventListener('dragstart', event => event.preventDefault());
-  artSection.addEventListener('pointerdown', event => {
-    suppressClick = false;
-    if (event.pointerType !== 'mouse' || event.button !== 0) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, scroll: artSection.scrollLeft, active: false };
-  });
-  artSection.addEventListener('pointermove', event => {
-    if (!drag || event.pointerId !== drag.id) return;
-    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-    if (!drag.active) {
-      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
-      drag.active = true;
-      artSection.classList.add('dragging');
-      artSection.setPointerCapture(event.pointerId);
-    }
-    event.preventDefault();
-    artSection.scrollLeft = drag.scroll - dx;
-  });
-  function endDrag(event) {
-    if (!drag || event.pointerId !== drag.id) return;
-    suppressClick = drag.active;
-    drag = null; artSection.classList.remove('dragging');
-    if (artSection.hasPointerCapture(event.pointerId)) artSection.releasePointerCapture(event.pointerId);
-  }
-  artSection.addEventListener('pointerup', endDrag);
-  artSection.addEventListener('pointercancel', endDrag);
-  artSection.addEventListener('lostpointercapture', endDrag);
-  artSection.addEventListener('pointerleave', event => { if (drag && !drag.active) endDrag(event); });
-  artSection.addEventListener('click', event => {
-    if (suppressClick && event.detail !== 0) {
+  // A row that scrolls sideways: touch, a wheel and a trackpad scroll it as
+  // the browser does, with its own momentum; a mouse drag scrolls it too,
+  // starting only after horizontal intent, so a click still picks what is
+  // under it (the systems' row here, and the row of handhelds below)
+  function dragToScroll(scroller) {
+    let drag = null, suppressClick = false;
+    scroller.addEventListener('dragstart', event => event.preventDefault());
+    scroller.addEventListener('pointerdown', event => {
       suppressClick = false;
-      event.preventDefault(); event.stopImmediatePropagation();
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, scroll: scroller.scrollLeft, active: false };
+    });
+    scroller.addEventListener('pointermove', event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.active) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return;
+        drag.active = true;
+        scroller.classList.add('dragging');
+        scroller.setPointerCapture(event.pointerId);
+      }
+      event.preventDefault();
+      scroller.scrollLeft = drag.scroll - dx;
+    });
+    function endDrag(event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      suppressClick = drag.active;
+      drag = null; scroller.classList.remove('dragging');
+      if (scroller.hasPointerCapture(event.pointerId)) scroller.releasePointerCapture(event.pointerId);
     }
-  }, true);
+    scroller.addEventListener('pointerup', endDrag);
+    scroller.addEventListener('pointercancel', endDrag);
+    scroller.addEventListener('lostpointercapture', endDrag);
+    scroller.addEventListener('pointerleave', event => { if (drag && !drag.active) endDrag(event); });
+    scroller.addEventListener('click', event => {
+      if (suppressClick && event.detail !== 0) {
+        suppressClick = false;
+        event.preventDefault(); event.stopImmediatePropagation();
+      }
+    }, true);
+  }
+  dragToScroll(artSection);
   const shelfSteps = [...document.querySelectorAll('[data-shelf-step]')];
   function moveShelf(direction) {
     artSection.scrollBy({ left: direction * Math.max(160, artSection.clientWidth * .75), behavior: paused() ? 'instant' : 'smooth' });
@@ -329,6 +334,7 @@
   document.querySelector('.device-pick').hidden = false;
   // The row of picks scrolls when it is wider than the page; its edges fade then
   const row = document.querySelector('.picks');
+  dragToScroll(row);
   new ResizeObserver(() => row.classList.toggle('scrolls', row.scrollWidth > row.clientWidth + 1)).observe(row);
   // The chosen pick in view in its row, as the launcher keeps its chosen
   // system in view: the row scrolls, never the page

@@ -72,6 +72,8 @@ h1.compatibility > span { flex: none; margin-top: .55em; }
 .picks { --px-mm: 1.1px; display: flex; align-items: flex-end; gap: 22px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: 10px 12px 4px; }
 .picks::-webkit-scrollbar { display: none; }
 /* While the row scrolls, its edges fade: there is more to either side */
+.picks.dragging { scroll-snap-type: none; }
+.picks.dragging, .picks.dragging * { cursor: grabbing; }
 .picks.scrolls { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 /* Centred while they fit, and scrolling from the start once they don't */
 .picks > :first-child { margin-left: auto; }
