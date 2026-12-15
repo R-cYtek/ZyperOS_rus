@@ -1,23 +1,26 @@
 title: R36S Custom Firmware: ZyperOS, Boards, Install, What Works
-description: Custom firmware for the R36S, free and open source: which R36S boards ZyperOS 1.1.1 runs on, how to install it, and what works on it.
+description: Custom firmware for the R36S, free and open source: which R36S boards ZyperOS 1.1.2 runs on, how to install it, and what works on it.
 summary: Which R36S boards it runs on, how to install it, and what works on it.
 card: The genuine boards, from the card in TF1-OS. Free and open source.
 device: r36s
 crumb: R36S
-version: 1.1.1
-released: 2026-12-06
+weight: 10
+family: R36S
+since: 1.1.1
+version: 1.1.2
+image: R36S
 published: 2026-12-15
 updated: 2026-12-15
 install: install-custom-firmware-r36s
 guides: install-custom-firmware-r36s, zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide, customize-zyperos, try-zyperos-on-mac
 ---
-<p>The R36S got its first ZyperOS release in 1.1.1, on 6 December 2026: free, open-source custom firmware for the vertical handheld with two sticks and Rockchip's RK3326 chip. It runs from the microSD card in the TF1-OS slot and needs no closed files, so the card your R36S came with stays as it is.</p>
+<p>The R36S got its first ZyperOS release in 1.1.1, on 6 December 2026: free, open-source custom firmware for the vertical handheld with two sticks and Rockchip's RK3326 chip. It runs from the microSD card in the TF1-OS slot and needs no closed files, so the card your R36S came with stays as it is. From 1.1.2 the same card also runs the R36S's clone boards, the R36S Plus, the R36H, the R36XX's own Wi-Fi, the Powkiddy RGB20S and the R46H, each with a page of its own.</p>
 
 <div class="table-wrap">
 <table>
   <tbody>
-    <tr><th scope="row">Latest release</th><td>ZyperOS 1.1.1, the first for the R36S</td></tr>
-    <tr><th scope="row">Boards</th><td>The genuine R36S boards: V12, V21, V22, V30 and the others in the list below. Not the clone boards, not the R36S Plus</td></tr>
+    <tr><th scope="row">On the R36S since</th><td>ZyperOS 1.1.1</td></tr>
+    <tr><th scope="row">Boards</th><td>The genuine R36S boards: V12, V21, V22, V30 and the others in the list below. The clone boards and the R36S Plus from 1.1.2, on pages of their own</td></tr>
     <tr><th scope="row">Install</th><td>ZyperOS Installer for macOS, Windows or Linux, which asks for your board</td></tr>
     <tr><th scope="row">Starts from</th><td>The card in TF1-OS. The R36S has no storage of its own</td></tr>
     <tr><th scope="row">Closed files</th><td>None</td></tr>
@@ -31,9 +34,10 @@ guides: install-custom-firmware-r36s, zyperos-systems-and-folders, zyperos-contr
 <ul>
   <li><strong>In the installer's list:</strong> R36S-V12 (with panel 4 or panel 0), R36S-V21, R36S-V21 2537 or 2547, R36S-V22, R36S-V30, R36S-Y02, R36XX-V21, HL-R36H-V20, HL-R36H-V21 and RK3326-D3. <strong>Not sure</strong> is a choice too, and each screen panel can be picked by its own name.</li>
   <li><strong>Run on:</strong> testers on the ZyperOS Discord play it on V12 boards with panel 4 and with panel 0, and on V21 and V22 boards. I test it on my own V21.</li>
-  <li><strong>Clone boards:</strong> not in 1.1.1. Some handhelds sold as the R36S have another board inside, with a name such as G80CA-MB or K36 printed on it.</li>
-  <li><strong>The R36S Plus:</strong> not in 1.1.1. None of its screen settings drives its square 720x720 screen.</li>
-  <li><strong>The R36H</strong> (the HL-R36H boards): in the list, but it has no FN key, which is ZyperOS's MENU key on these boards, so in 1.1.1 its menus do not open.</li>
+  <li><strong>Clone boards:</strong> some handhelds sold as the R36S have another board inside, sometimes printed with a genuine board's name. From 1.1.2 they have a Clone boards list of their own: <a href="/handhelds/r36s-clones/">R36S clones</a>.</li>
+  <li><strong>The <a href="/handhelds/r36s-plus/">R36S Plus</a>:</strong> from 1.1.2, with its square 720x720 screen laid out for it.</li>
+  <li><strong>The <a href="/handhelds/r36h/">R36H</a></strong> (the HL-R36H boards): from 1.1.2 it has its own MENU key, R3, as it has no FN key.</li>
+  <li><strong>The <a href="/handhelds/r36xx/">R36XX</a>:</strong> from 1.1.2 its row turns its own Wi-Fi chip on.</li>
 </ul>
 <p>dArkOSRE's <a href="https://github.com/southoz/dArkOSRE-R36/blob/3f372c85aa53a26b265c3dc0c2661ec0fae5faf0/README.md#L29-L68">list of board names</a> says which names are printed on genuine boards and which on clones.</p>
 
@@ -41,7 +45,7 @@ guides: install-custom-firmware-r36s, zyperos-systems-and-folders, zyperos-contr
 <p>Its shelves have every one of ZyperOS's forty-five systems. I play the Nintendo 64 and the PSP on my own R36S; nobody has played the Saturn on one yet.</p>
 <div class="table-wrap">
 <table>
-  <thead><tr><th scope="col">Part</th><th scope="col">In ZyperOS 1.1.1</th></tr></thead>
+  <thead><tr><th scope="col">Part</th><th scope="col">In ZyperOS 1.1.2</th></tr></thead>
   <tbody>
     <tr><th scope="row">Screen</th><td>[yes] Set by the board you pick in the installer</td></tr>
     <tr><th scope="row">Both sticks</th><td>[yes] In games, with L3 and R3. <strong>MENU &gt; System &gt; Sticks</strong> measures each one, so a full push reaches the end both ways, and the left stick moves as the d-pad in games of systems with no stick</td></tr>
@@ -50,7 +54,8 @@ guides: install-custom-firmware-r36s, zyperos-systems-and-folders, zyperos-contr
     <tr><th scope="row">Ports</th><td>[yes] PortMaster's ports, OpenBOR and your own PICO-8</td></tr>
     <tr><th scope="row">Old-screen shaders</th><td>[yes] CRT, CRT Curved, Scanlines and LCD Grid</td></tr>
     <tr><th scope="row">Link Cable</th><td>[yes] A Game Boy game linked with a GKD Pixel 2, over one USB-C cable</td></tr>
-    <tr><th scope="row">Wi-Fi</th><td>[yes: With a USB Wi-Fi adapter] None built in. A USB Wi-Fi adapter in the OTG port gives it Wi-Fi File Transfer, System Update, box art, RetroAchievements and NES Player 2 on a friend's phone</td></tr>
+    <tr><th scope="row">Wi-Fi</th><td>[yes: With a USB Wi-Fi adapter] None built in. A USB Wi-Fi adapter in the OTG port gives it Wi-Fi File Transfer, System Update, box art, RetroAchievements and NES Player 2 on a friend's phone. Some boards, such as some R36S-V22, have an RTL8723BU of their own on the OTG port's lines, which 1.1.2 drives</td></tr>
+    <tr><th scope="row">Sync</th><td>[yes: With a Wi-Fi adapter] Saves, save states and the settings you choose, the same on your other handhelds, phone and computer. I went on with a Mario Kart DS race on my R36S that I started on my Pixel 2</td></tr>
     <tr><th scope="row">Rumble</th><td>[no] The R36S has no motor</td></tr>
     <tr><th scope="row">Bluetooth</th><td>[no] None built in</td></tr>
     <tr><th scope="row">Charge limit</th><td>[no] Its DC port charges through a charger of its own, which software cannot stop</td></tr>
@@ -76,9 +81,9 @@ guides: install-custom-firmware-r36s, zyperos-systems-and-folders, zyperos-contr
 
 <h2 id="questions">Questions</h2>
 <h3>Does ZyperOS run on an R36S clone?</h3>
-<p>Not in ZyperOS 1.1.1. It runs on the genuine R36S boards in ZyperOS Installer's list. A handheld sold as the R36S with another board inside, such as a G80CA-MB or a K36, is not supported in 1.1.1. The name printed on the board, under the back cover, tells them apart.</p>
+<p>From ZyperOS 1.1.2, on the clone boards in ZyperOS Installer's Clone boards list: the R36S-V12 clones, the G80C-MB and G80CA-MB, the K36 and the R36 Ultra. The R36S clones page says how to tell a clone from a genuine R36S.</p>
 <h3>Does ZyperOS run on the R36S Plus?</h3>
-<p>Not in ZyperOS 1.1.1. None of its screen settings drives the R36S Plus's square 720x720 screen.</p>
+<p>From ZyperOS 1.1.2, with every screen laid out for its square 720x720 panel: pick R36S Plus-V20 at the installer's Board step. ZyperOS 1.1.1 has no setting for its screen.</p>
 <h3>Does it need closed files on the R36S?</h3>
 <p>No. The R36S's card holds no closed files, and ZyperOS Installer adds none for it.</p>
 <h3>How do I go back to the R36S's own system?</h3>

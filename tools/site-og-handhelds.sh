@@ -1,9 +1,11 @@
 #!/bin/sh
-# Draw each handheld page's social card, site/og/<device>.png (1200 x 630),
-# from tools/site-og-handheld.html: the handheld's name as site/devices.json
-# has it, the page's card: line (site/handhelds/<slug>.html) and the
-# handheld's poster (site/models/). mk/blog.py points the page's og:image,
-# and its guides' on the blog, at the card.
+# Draw each handheld page's social card, site/og/<slug>.png (1200 x 630),
+# from tools/site-og-handheld.html: the handheld's name (the page's name:, or
+# site/devices.json's for its device:), the page's card: line
+# (site/handhelds/<slug>.html) and the handheld's poster (site/models/), or,
+# for a handheld with none, the screenshot its shot: key names (res/readme/,
+# r36s/systems if none). mk/blog.py points the page's og:image, and its
+# guides' on the blog, at the card.
 #
 #   sh tools/site-og-handhelds.sh
 #
@@ -24,10 +26,13 @@ devices = {d["id"]: d for d in json.loads((root / "site/devices.json").read_text
 for src in sorted((root / "site/handhelds").glob("*.html")):
     keys = dict(l.split(":", 1) for l in src.read_text().partition("\n---\n")[0].splitlines() if ":" in l)
     keys = {k.strip(): v.strip() for k, v in keys.items()}
-    d = devices[keys["device"]]
-    query = urllib.parse.urlencode({"name": d["name"], "line": keys["card"], "poster": d["model"]["poster"],
-                                    "path": "/handhelds/%s/" % src.stem})
-    print(d["id"], query)
+    d = devices.get(keys.get("device", ""))
+    words = {"name": keys.get("name") or d["name"], "line": keys["card"], "path": "/handhelds/%s/" % src.stem}
+    if d:
+        words["poster"] = d["model"]["poster"]
+    else:
+        words["shot"] = keys.get("shot", "r36s/systems")
+    print(src.stem, urllib.parse.urlencode(words))
 PY
 while read -r id query; do
 	"$CHROME" --headless=new --disable-gpu --hide-scrollbars \

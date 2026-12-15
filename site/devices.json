@@ -3,6 +3,7 @@
   "devices": [
     {
       "id": "pixel2",
+      "page": "gkd-pixel-2",
       "name": "GKD Pixel 2",
       "short": "Pixel 2",
       "size_mm": [63, 81],
@@ -33,6 +34,7 @@
     },
     {
       "id": "brick",
+      "page": "trimui-brick",
       "name": "TrimUI Brick",
       "short": "Brick",
       "size_mm": [73.2, 109.9],
@@ -68,7 +70,7 @@
         "summary-connections": "File Transfer, its own hotspot and system updates, over Wi-Fi.",
         "p2-adapter": "Phone play uses the Brick's own Wi-Fi. A computer can use a USB cable and keyboard.",
         "hotspot": "The Brick makes its own hotspot. Scan its QR code from your phone.",
-        "link-cable": "two Bricks, or a Brick with a Pixel 2, over Wi-Fi. Not on a USB cable with the Brick yet.",
+        "link-cable": "two Bricks, or a Brick with a Pixel 2, over Wi-Fi, or from 1.1.2 on one USB-C cable.",
         "headphones": "The Brick takes wired headphones. Auto plays stereo on its two speakers and on headphones.",
         "bluetooth": "Bluetooth headphones work on the Brick.",
         "lights": "The Brick's LEDs",
@@ -81,7 +83,7 @@
           "id": "brick-faq",
           "q": "Does it run on the TrimUI Brick?",
           "a": [
-            "Yes, from 1.0.6: the TrimUI Brick (TG3040), from its own microSD card. It never writes to the Brick's own storage. Pick it in ZyperOS Installer, which adds the closed files its graphics and Wi-Fi need. The Dreamcast, Nintendo 64, PSP and Saturn, the old-screen shaders, Screen Colors, Night Mode and Flash Drive came to it in 1.1.0. 1.1.1 brings PortMaster's ports, OpenBOR and your own PICO-8, rumble, NES Player 2, the Link Cable over Wi-Fi, its own hotspot for File Transfer, the charge limit and the charging screen while it is off, the battery and side lights on its LEDs, a boot screen in your theme, MENU + START to go home, MENU's in-game menu over a port and your PICO-8, and a crash report after a restart. A tester has played through Bluetooth headphones on it. Not on it yet: USB tethering from a phone, and the Link Cable over a USB cable, which need its top USB-C port as a USB host. The Brick Hammer runs the same card, but nobody has tried one yet. The Brick Pro runs it too, in testing.",
+            "Yes, from 1.0.6: the TrimUI Brick (TG3040), from its own microSD card. It never writes to the Brick's own storage. Pick it in ZyperOS Installer, which adds the closed files its graphics and Wi-Fi need. The Dreamcast, Nintendo 64, PSP and Saturn, the old-screen shaders, Screen Colors, Night Mode and Flash Drive came to it in 1.1.0. 1.1.1 brings PortMaster's ports, OpenBOR and your own PICO-8, rumble, NES Player 2, the Link Cable over Wi-Fi, its own hotspot for File Transfer, the charge limit and the charging screen while it is off, the battery and side lights on its LEDs, a boot screen in your theme, MENU + START to go home, MENU's in-game menu over a port and your PICO-8, and a crash report after a restart. A tester has played through Bluetooth headphones on it. 1.1.2 adds a color and an effect for its lights, a job for its switch, and the Link Cable over one USB-C cable, as its top port can be a USB host now. Not on it yet: USB tethering from a phone. A tester runs the 1.1.2 release candidates on his Brick Hammer, from the same card, and the Brick Pro runs it from 1.1.2, in testing.",
             "I don't have a Brick myself: players on the ZyperOS Discord test it for me, and their logs show me what to fix."
           ],
           "link": "See the page for the Brick"
@@ -90,6 +92,7 @@
     },
     {
       "id": "smartpro",
+      "page": "trimui-smart-pro",
       "name": "TrimUI Smart Pro",
       "short": "Smart Pro",
       "size_mm": [188, 80],
@@ -149,6 +152,7 @@
     },
     {
       "id": "r36s",
+      "page": "r36s",
       "name": "R36S",
       "short": "R36S",
       "size_mm": [80, 119],
@@ -198,14 +202,14 @@
         "wifi-faq": "For Wi-Fi, yes: the R36S has none built in, and takes a USB Wi-Fi adapter in its OTG port, which gives it Wi-Fi and its own hotspot. File Transfer over the USB cable does not work on it yet. USB tethering from an Android phone is there with no adapter, but not tried on one yet.",
         "guide": "The guide shows the GKD Pixel 2; the R36S installs the same way, with its board on the installer's Board step."
       },
-      "install": "Pick it in ZyperOS Installer, which asks which board your R36S has, for its screen. Clone boards are not supported. It needs no closed files.",
+      "install": "Pick it in ZyperOS Installer, which asks which board your R36S has, for its screen. From 1.1.2 its Clone boards list has the clone boards, and its Board step the R36S Plus, the R36H, the R36XX and the R46H. It needs no closed files.",
       "after_install": "The R36S has no storage of its own: it starts from this card.",
       "faq": [
         {
           "id": "r36s-faq",
           "q": "Does it run on the R36S?",
           "a": [
-            "Yes, from 1.1.1: the R36S (RK3326), from its first card slot. Its boards and screens differ, so ZyperOS Installer asks which board you have: the V12, V21, V22, V30 and their kin. Clone boards are not supported. It runs on a tester's V12 board, and I test it on my own V21. Headphones play, charging from the DC port shows, its red and green light is in MENU > LED Lights, and the Link Cable plays with a Pixel 2 over one USB-C cable. PortMaster's ports, OpenBOR and your own PICO-8, the old-screen shaders, and NES Player 2 on a friend's phone come with it too. A USB Wi-Fi adapter in its OTG port gives it Wi-Fi and its own hotspot. File Transfer over the USB cable does not work on it yet, and USB tethering from an Android phone is there but not tried on one yet. It has no Bluetooth, no rumble motor and no Wi-Fi of its own.",
+            "Yes, from 1.1.1: the R36S (RK3326), from its first card slot. Its boards and screens differ, so ZyperOS Installer asks which board you have: the V12, V21, V22, V30 and their kin. From 1.1.2 the same card runs the clone boards (the R36S-V12 clones, the G80C-MB and G80CA-MB, the K36 and the R36 Ultra), the R36S Plus, the R36H, the R36XX's own Wi-Fi, the Powkiddy RGB20S and the R46H. It runs on a tester's V12 board, and I test it on my own V21. Headphones play, charging from the DC port shows, its red and green light is in MENU > LED Lights, and the Link Cable plays with a Pixel 2 over one USB-C cable. PortMaster's ports, OpenBOR and your own PICO-8, the old-screen shaders, and NES Player 2 on a friend's phone come with it too. A USB Wi-Fi adapter in its OTG port gives it Wi-Fi and its own hotspot. File Transfer over the USB cable does not work on it yet, and USB tethering from an Android phone is there but not tried on one yet. It has no Bluetooth, no rumble motor and no Wi-Fi of its own.",
             "Players on the ZyperOS Discord test it with me, and their logs show me what to fix."
           ],
           "link": "See the page for the R36S"
@@ -214,6 +218,7 @@
     },
     {
       "id": "g350",
+      "page": "batlexp-g350",
       "name": "BatleXP G350",
       "short": "G350",
       "test": true,
@@ -264,14 +269,14 @@
         "wifi-faq": "The BatleXP G350 has no Wi-Fi, and its one USB-C port takes no Wi-Fi adapter. File Transfer works directly over a USB-A to USB-C cable from your computer.",
         "guide": "The guide shows the GKD Pixel 2; the BatleXP G350 installs the same way."
       },
-      "install": "No release carries the BatleXP G350 yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose. It needs no closed files.",
+      "install": "From 1.1.2 the G350 has a release image of its own, in testing: pick it in ZyperOS Installer. It needs no closed files.",
       "after_install": "The BatleXP G350 has no storage of its own: it starts from this card.",
       "faq": [
         {
           "id": "g350-faq",
           "q": "Does it run on the BatleXP G350?",
           "a": [
-            "In testing: the BatleXP G350 (RK3326), from its first card slot (TF1/INT). Panel 0 (ST7703), DDR scaling, controls, both sticks, PWM rumble, speaker and 3.5 mm headphone jack switching, and USB File Transfer over a USB-A to USB-C cable are verified on hardware. Panel 1 (NV3051D) is shipped as an overlay on the boot partition for rev-1 boards. It has no Wi-Fi, no Bluetooth and no side lights."
+            "In testing, with a release image of its own from 1.1.2: the BatleXP G350 (RK3326), from its first card slot (TF1/INT). Panel 0 (ST7703), DDR scaling, controls, both sticks, PWM rumble, speaker and 3.5 mm headphone jack switching, and USB File Transfer over a USB-A to USB-C cable are verified on hardware. Panel 1 (NV3051D) is shipped as an overlay on the boot partition for rev-1 boards. It has no Wi-Fi, no Bluetooth and no side lights."
           ],
           "link": "See the page for the G350"
         }
@@ -279,6 +284,7 @@
     },
     {
       "id": "smartpros",
+      "page": "trimui-smart-pro-s",
       "name": "TrimUI Smart Pro S",
       "short": "Smart Pro S",
       "test": true,
@@ -332,13 +338,13 @@
         "wifi-faq": "No: the TrimUI Smart Pro S has Wi-Fi built in.",
         "guide": "The guide shows the GKD Pixel 2; the Smart Pro S installs the same way."
       },
-      "install": "No release carries the TrimUI Smart Pro S yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose. Its graphics need ARM's closed driver, which the installer puts only on your card.",
+      "install": "From 1.1.2 the Smart Pro S has an image of its own, in testing: pick it in ZyperOS Installer. Its graphics need ARM's closed driver, which the installer puts only on your card.",
       "faq": [
         {
           "id": "smartpros-faq",
           "q": "Does it run on the TrimUI Smart Pro S?",
           "a": [
-            "In testing: the TrimUI Smart Pro S (TG5050, Allwinner A523), from its own microSD card. It is the Smart Pro's body with a faster chip, HOME beside POWER and a fan, and ZyperOS has a system of its own for it: the launcher fills its 1280x720 screen in 16:9, both sticks reach your games, and HOME or MENU + START goes home. Nobody has tried it on one yet: testers on the ZyperOS Discord are the first."
+            "In testing: the TrimUI Smart Pro S (TG5050, Allwinner A523), from its own microSD card. It is the Smart Pro's body with a faster chip, HOME beside POWER and a fan, and ZyperOS has a system of its own for it: the launcher fills its 1280x720 screen in 16:9, both sticks reach your games, and HOME or MENU + START goes home. A tester's unit starts it to the menu, with its keys, sticks, rumble and both CPU clusters."
           ],
           "link": "See the page for the Smart Pro S"
         }
@@ -346,6 +352,7 @@
     },
     {
       "id": "rgb20s",
+      "page": "powkiddy-rgb20s",
       "name": "Powkiddy RGB20S",
       "short": "RGB20S",
       "test": true,
@@ -408,6 +415,7 @@
     },
     {
       "id": "brickpro",
+      "page": "trimui-brick-pro",
       "name": "TrimUI Brick Pro",
       "short": "Brick Pro",
       "test": true,
@@ -449,7 +457,7 @@
         "lights": "The Brick Pro's LEDs",
         "wifi-faq": "No: the TrimUI Brick Pro has Wi-Fi built in, the Brick's chip, and makes its own network for a phone when there is none around."
       },
-      "install": "No release carries it yet: it runs the Brick's card, TG4040 only, and ZyperOS Installer writes that card for it from an image that has its device tree. Like the Brick's, its graphics and Wi-Fi need closed files, which the installer downloads from where they are published and puts only on your card.",
+      "install": "From 1.1.2, in testing: it runs the Brick's card, TG4040 only, and ZyperOS Installer's TrimUI Brick Pro writes that card for it with its device tree. Like the Brick's, its graphics and Wi-Fi need closed files, which the installer downloads from where they are published and puts only on your card.",
       "after_install": "Take the card out, and the Brick Pro starts its own system, as before.",
       "faq": [
         {

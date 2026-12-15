@@ -30,9 +30,10 @@ cp -R "$ROOT/site/download" "$OUT/download"
 # icons and social card tools/site-art.sh draws, robots.txt, llms.txt, the
 # web manifest, the IndexNow key, Cloudflare's _headers, and the blog's
 # style sheet and script (site/blog/, the posts, is a folder: mk/blog.py
-# reads it)
+# reads it; devices.json and release.json are data the scripts read)
 for f in "$ROOT"/site/*; do
-	if [ -f "$f" ] && [ "${f##*/}" != devices.json ]; then cp "$f" "$OUT/"; fi
+	case "${f##*/}" in devices.json|release.json) continue ;; esac
+	if [ -f "$f" ]; then cp "$f" "$OUT/"; fi
 done
 # The Pixel 2 for pixel2.js's own default and the download and tip pages;
 # every handheld's model, poster, thumbnail and music picture come with the
