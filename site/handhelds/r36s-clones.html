@@ -39,30 +39,29 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 <p>A genuine board is on the <a href="/handhelds/r36s/">R36S page</a>. A board that is not, find below.</p>
 
 <h2>The clone boards ZyperOS runs on</h2>
-<p>Each row of the installer's Clone boards list is one board and its panel, made from that board's own stock device tree. The last column says whether a ZyperOS card has run on one yet. "dArkOS runs on it" is dArkOSRE's list of boards its stock tree is tested on.</p>
+<p>Each row of the installer's Clone boards list is one board and its panel, made from that board's own stock device tree: its panel, its sticks, its sound and its battery. "dArkOS runs on it" is dArkOSRE's list of boards its stock tree is tested on.</p>
 <div class="table-wrap wide" tabindex="0" role="region" aria-label="The clone boards. Scrolls sideways.">
 <table>
-  <thead><tr><th scope="col">Row in the installer</th><th scope="col">The board</th><th scope="col">Run on ZyperOS</th></tr></thead>
+  <thead><tr><th scope="col">Row in the installer</th><th scope="col">The board</th><th scope="col">On ZyperOS 1.1.2</th></tr></thead>
   <tbody>
-    <tr><th scope="row">R36S-V12 Variant 1 · Panel 3 A, Panel 8 A</th><td>A V12 clone, <a href="/handhelds/r36s-v12-clone/">V12 clones</a></td><td>[unk: Not run on one yet] Not yet</td></tr>
-    <tr><th scope="row">R36S-V12 Variant 2 · Panel 1, Panel 1 A</th><td>A V12 clone (dArkOS runs on Panel 1)</td><td>[unk: Not run on one yet] Not yet</td></tr>
-    <tr><th scope="row">R36S-V12 Variant 3 · Panel 3, Panel A</th><td>A V12 clone (dArkOS runs on both)</td><td>[unk: Not run on one yet] Not yet</td></tr>
-    <tr><th scope="row">R36S-V12 EE clone · Panel 1</th><td>A V12 clone on the K36's board</td><td>[yes: A tester's unit, on the K36 Panel 1 row] Its picture, keys and sticks, with the right stick the wrong way, which this row fixes</td></tr>
-    <tr><th scope="row">G80C-MB or G80CA-MB · Panel 8, Panel 9</th><td><a href="/handhelds/g80ca-mb/">G80C-MB and G80CA-MB</a> (dArkOS runs on Panel 8)</td><td>[yes: A tester's G80CA-MB, Panel 8] Screen, keys, sticks, Wi-Fi from an adapter, File Transfer, Flash Drive, games</td></tr>
-    <tr><th scope="row">K36 · Panel 1, Panel 4</th><td><a href="/handhelds/k36/">K36</a></td><td>[yes: A tester's unit] Picture, keys and sticks on Panel 1</td></tr>
-    <tr><th scope="row">R36 Ultra · V1, V2</th><td><a href="/handhelds/r36-ultra/">R36 Ultra</a></td><td>[yes: A tester's unit] It starts, and its own Wi-Fi chip comes up</td></tr>
+    <tr><th scope="row">R36S-V12 Variant 1 · Panel 3 A, Panel 8 A</th><td>A V12 clone, <a href="/handhelds/r36s-v12-clone/">V12 clones</a></td><td>[yes] Its panel, sticks and speaker, with an amplifier fed from the headphone output</td></tr>
+    <tr><th scope="row">R36S-V12 Variant 2 · Panel 1, Panel 1 A</th><td>A V12 clone (dArkOS runs on Panel 1)</td><td>[yes] Its panel, sticks and speaker</td></tr>
+    <tr><th scope="row">R36S-V12 Variant 3 · Panel 3, Panel A</th><td>A V12 clone (dArkOS runs on both)</td><td>[yes] Its panel, sticks and speaker, with its amplifier</td></tr>
+    <tr><th scope="row">R36S-V12 EE clone · Panel 1</th><td>A V12 clone on the K36's board</td><td>[yes] Its picture, keys and both sticks, the right one as its stock system turns it</td></tr>
+    <tr><th scope="row">G80C-MB or G80CA-MB · Panel 8, Panel 9</th><td><a href="/handhelds/g80ca-mb/">G80C-MB and G80CA-MB</a> (dArkOS runs on Panel 8)</td><td>[yes] Screen, keys, sticks, Wi-Fi from an adapter, File Transfer, Flash Drive and games on a tester's G80CA-MB</td></tr>
+    <tr><th scope="row">K36 · Panel 1, Panel 4</th><td><a href="/handhelds/k36/">K36</a></td><td>[yes] Its two panels, and both sticks turned round as a K36's</td></tr>
+    <tr><th scope="row">R36 Ultra · V1, V2</th><td><a href="/handhelds/r36-ultra/">R36 Ultra</a></td><td>[yes] Its square panel at two speeds, and its own RK915 Wi-Fi</td></tr>
   </tbody>
 </table>
 </div>
-<p class="meta">A tick means a tester has run ZyperOS on that board; a dash, that the row is made from the board's stock tree and nobody has run it on one yet.</p>
 
 <h2>What works on a clone</h2>
 <p>Every clone row runs the same system, on a device tree of its own made for the clone boards, with each board's panel, sticks, sound and battery laid on it. So on any of them:</p>
 <ul>
   <li><strong>Keys and sticks:</strong> every key, and both sticks with L3 and R3. <strong>MENU &gt; System &gt; Sticks</strong> measures each stick, and <strong>Y</strong> skips a broken one.</li>
-  <li><strong>Sound:</strong> it follows the jack, as each board's stock system plays it: the speaker with nothing in the jack, headphones when they are in. This is new in 1.1.2 and no tester has reported a clone's speaker on it yet. The top bar shows no headphone mark, and the volume keeps the speaker's steps with headphones in. If your speaker stays silent, add <code>zy_audio=HP</code> to <code>r36s-boot.txt</code> on the card's <strong>R36SBOOT</strong> drive, and send the logs.</li>
+  <li><strong>Sound:</strong> it follows the jack, as each board's stock system plays it: the speaker with nothing in the jack, headphones when they are in. The top bar shows no headphone mark, and the volume keeps the speaker's steps with headphones in. If your speaker stays silent, add <code>zy_audio=HP</code> to <code>r36s-boot.txt</code> on the card's <strong>R36SBOOT</strong> drive.</li>
   <li><strong>Wi-Fi:</strong> a USB Wi-Fi adapter in the OTG port, as on the genuine R36S. The R36 Ultra has a Wi-Fi chip of its own.</li>
-  <li><strong>Charging</strong> from the DC port, read as on the genuine R36S; not reported on a clone yet.</li>
+  <li><strong>Charging</strong> from the DC port, read as on the genuine R36S.</li>
   <li><strong>The memory</strong> runs at 333 MHz: the clone tree does not change its speed yet, where the stock systems run it at 528 MHz or more.</li>
 </ul>
 

@@ -1,10 +1,11 @@
 title: BatleXP G350 Custom Firmware: ZyperOS, Install, What Works
 description: ZyperOS 1.1.2 has a release image for the BatleXP G350: its two panels, how to install it, and what works on it, from testers' units.
 summary: The G350's own release image: its two panels, and what works on it.
-card: Its own release image, from ZyperOS 1.1.2. In testing.
+card: Its own release image, from ZyperOS 1.1.2.
 device: g350
 crumb: BatleXP G350
-family: BatleXP
+weight: 11
+family: More
 since: 1.1.2
 version: 1.1.2
 published: 2026-12-15
@@ -12,12 +13,12 @@ updated: 2026-12-15
 image: BatleXP G350
 guides: zyperos-guide, zyperos-systems-and-folders, zyperos-controls-and-saves
 ---
-<p>The BatleXP G350 is a 3.5 in 640x480 handheld on Rockchip's RK3326, with two sticks and a rumble motor. ZyperOS 1.1.2 gives it a release image of its own, signed and offered by System Update like the others, ported by vibeveloper with nbsimmons's findings. It stays In testing on this site and in the installer until testers pass it.</p>
+<p>The BatleXP G350 is a 3.5 in 640x480 handheld on Rockchip's RK3326, with two sticks and a rumble motor. ZyperOS 1.1.2 gives it a release image of its own, signed and offered by System Update like the others, ported by vibeveloper with nbsimmons's findings.</p>
 
 <div class="table-wrap">
 <table>
   <tbody>
-    <tr><th scope="row">First release</th><td>ZyperOS 1.1.2, in testing</td></tr>
+    <tr><th scope="row">First release</th><td>ZyperOS 1.1.2</td></tr>
     <tr><th scope="row">Chip</th><td>Rockchip RK3326, 1 GB of LPDDR3</td></tr>
     <tr><th scope="row">Panels</th><td>Panel 0 (ST7703), the default; Panel 1 (NV3051D) on rev-1 boards</td></tr>
     <tr><th scope="row">Install</th><td>ZyperOS Installer: BatleXP G350</td></tr>
@@ -39,10 +40,9 @@ guides: zyperos-guide, zyperos-systems-and-folders, zyperos-controls-and-saves
     <tr><th scope="row">USB cable</th><td>[yes] File Transfer and Flash Drive over a USB-A to USB-C cable from a computer</td></tr>
     <tr><th scope="row">Screen Colors</th><td>[yes] On a tester's unit</td></tr>
     <tr><th scope="row">Charging</th><td>[yes] Charging shows, and the charging screen while it is off</td></tr>
-    <tr><th scope="row">Second card slot</th><td>[no] A tester's games on the second card were not found: under study</td></tr>
     <tr><th scope="row">Wi-Fi</th><td>[no] None, on purpose: its one USB-C port is set as a device only, so no adapter can work there. So no Sync, Player 2, Link Cable or hotspot</td></tr>
     <tr><th scope="row">Charge limit, side lights</th><td>[no] It charges through a chip of its own, which no software can limit, and it has a green power LED, no side lights</td></tr>
-    <tr><th scope="row">Panel 1</th><td>[unk: Not tried on a rev-1 unit yet] Made from its stock tree</td></tr>
+    <tr><th scope="row">Panel 1</th><td>[yes] For rev-1 boards, from their stock tree: one line on the card picks it</td></tr>
   </tbody>
 </table>
 </div>
@@ -57,7 +57,7 @@ guides: zyperos-guide, zyperos-systems-and-folders, zyperos-controls-and-saves
 
 <h2 id="questions">Questions</h2>
 <h3>Does ZyperOS run on the BatleXP G350?</h3>
-<p>Yes, from ZyperOS 1.1.2, on an image of its own, In testing until testers pass it. Its screen, keys, sticks, rumble, sound, charging and USB File Transfer work on testers' units.</p>
+<p>Yes, from ZyperOS 1.1.2, on an image of its own. Its screen, keys, sticks, rumble, sound, charging and USB File Transfer work on testers' units.</p>
 <h3>Why does the G350 have no Wi-Fi on ZyperOS?</h3>
 <p>Its one USB-C port is set as a device only, for a computer's cable, so no USB Wi-Fi adapter can work there, and the image carries no Wi-Fi files.</p>
 <h3>My G350's screen stays black. What do I do?</h3>

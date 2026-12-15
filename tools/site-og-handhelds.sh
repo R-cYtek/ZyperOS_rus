@@ -2,9 +2,9 @@
 # Draw each handheld page's social card, site/og/<slug>.png (1200 x 630),
 # from tools/site-og-handheld.html: the handheld's name (the page's name:, or
 # site/devices.json's for its device:), the page's card: line
-# (site/handhelds/<slug>.html) and the handheld's poster (site/models/), or,
-# for a handheld with none, the screenshot its shot: key names (res/readme/,
-# r36s/systems if none). mk/blog.py points the page's og:image, and its
+# (site/handhelds/<slug>.html) and the handheld's poster (site/models/): the
+# R36S's for a handheld with no model of its own, or the screenshot a shot:
+# key names (res/readme/). mk/blog.py points the page's og:image, and its
 # guides' on the blog, at the card.
 #
 #   sh tools/site-og-handhelds.sh
@@ -28,10 +28,11 @@ for src in sorted((root / "site/handhelds").glob("*.html")):
     keys = {k.strip(): v.strip() for k, v in keys.items()}
     d = devices.get(keys.get("device", ""))
     words = {"name": keys.get("name") or d["name"], "line": keys["card"], "path": "/handhelds/%s/" % src.stem}
-    if d:
-        words["poster"] = d["model"]["poster"]
+    if keys.get("shot"):
+        words["shot"] = keys["shot"]
     else:
-        words["shot"] = keys.get("shot", "r36s/systems")
+        # A handheld with no model of its own wears the R36S's poster (mk/blog.py's PLACEHOLDER)
+        words["poster"] = (d or devices["r36s"])["model"]["poster"]
     print(src.stem, urllib.parse.urlencode(words))
 PY
 while read -r id query; do

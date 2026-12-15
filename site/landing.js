@@ -362,7 +362,10 @@
       document.querySelector('.device-hint').textContent = 'The row is to scale. Pick yours, or drag it to take a closer look.';
     }).catch(() => { canvas.hidden = true; views.delete(which); });
   }
-  if (device() !== DEVICES[0].id) showDevice();
+  // The page's own screenshots are the handheld with no captures of its own
+  // (the Pixel 2's, res/readme/), wherever it is in the list: any other
+  // handheld, the first one too, puts its own in at the start
+  if (device() !== DEVICES[0].id || info(device()).captures) showDevice();
   if (!navigator.connection?.saveData) {
     import('./pixel2.js').then(module => { mod = module; stage(device()); }).catch(() => {});
   }

@@ -1,8 +1,8 @@
 /* Resolve official release assets without sending visitors through GitHub UI.
  * Verified links in the HTML remain useful without scripts or API access.
  * Each device with a card image in the release, ZyperOS-v<version>-<id>.img.xz,
- * gets its own card image button, made from the one in the HTML (the GKD
- * Pixel 2's): a device with none in the release has none. */
+ * gets its own card image button, made from the first one in the HTML:
+ * a device with none in the release has none. */
 (() => {
   const panel = document.querySelector('[data-downloads]');
   if (!panel) return;

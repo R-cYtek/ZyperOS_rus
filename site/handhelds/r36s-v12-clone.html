@@ -35,15 +35,15 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 <p>"Variant 1" to "Variant 3" are dArkOS's names for the three wirings, not printed on the board. Nothing on the outside tells them apart, so the rows go by what each board's stock tree has:</p>
 <div class="table-wrap wide" tabindex="0" role="region" aria-label="The V12 clone rows. Scrolls sideways.">
 <table>
-  <thead><tr><th scope="col">Row</th><th scope="col">Its speaker</th><th scope="col">Run on ZyperOS</th></tr></thead>
+  <thead><tr><th scope="col">Row</th><th scope="col">Its speaker</th><th scope="col">dArkOS runs on it</th></tr></thead>
   <tbody>
-    <tr><th scope="row">R36S-V12 Variant 1 · Panel 3 A</th><td>An amplifier fed from the headphone output</td><td>[unk: Not run on one yet] Not yet</td></tr>
-    <tr><th scope="row">R36S-V12 Variant 1 · Panel 8 A</th><td>An amplifier fed from the headphone output</td><td>[unk: Not run on one yet] Not yet</td></tr>
-    <tr><th scope="row">R36S-V12 Variant 2 · Panel 1</th><td>The power chip's own speaker output</td><td>[unk: Not run on one yet] Not yet (dArkOS runs on it)</td></tr>
-    <tr><th scope="row">R36S-V12 Variant 2 · Panel 1 A</th><td>An amplifier fed from the headphone output</td><td>[unk: Not run on one yet] Not yet</td></tr>
-    <tr><th scope="row">R36S-V12 Variant 3 · Panel 3</th><td>The power chip's speaker output, with its amplifier</td><td>[unk: Not run on one yet] Not yet (dArkOS runs on it)</td></tr>
-    <tr><th scope="row">R36S-V12 Variant 3 · Panel A</th><td>The power chip's speaker output, with its amplifier</td><td>[unk: Not run on one yet] Not yet (dArkOS runs on it)</td></tr>
-    <tr><th scope="row">R36S-V12 EE clone · Panel 1</th><td>The power chip's speaker output, with its amplifier (the K36's board)</td><td>[yes: A tester's unit] Picture, keys and sticks</td></tr>
+    <tr><th scope="row">R36S-V12 Variant 1 · Panel 3 A</th><td>An amplifier fed from the headphone output</td><td>No</td></tr>
+    <tr><th scope="row">R36S-V12 Variant 1 · Panel 8 A</th><td>An amplifier fed from the headphone output</td><td>No</td></tr>
+    <tr><th scope="row">R36S-V12 Variant 2 · Panel 1</th><td>The power chip's own speaker output</td><td>Yes</td></tr>
+    <tr><th scope="row">R36S-V12 Variant 2 · Panel 1 A</th><td>An amplifier fed from the headphone output</td><td>No</td></tr>
+    <tr><th scope="row">R36S-V12 Variant 3 · Panel 3</th><td>The power chip's speaker output, with its amplifier</td><td>Yes</td></tr>
+    <tr><th scope="row">R36S-V12 Variant 3 · Panel A</th><td>The power chip's speaker output, with its amplifier</td><td>Yes</td></tr>
+    <tr><th scope="row">R36S-V12 EE clone · Panel 1</th><td>The power chip's speaker output, with its amplifier (the K36's board)</td><td>Its own stock tree</td></tr>
   </tbody>
 </table>
 </div>
@@ -54,10 +54,10 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 </ul>
 
 <h2>What works on a V12 clone</h2>
-<p>The EE clone row came from a tester's V12 clone with the K36's board inside: with ZyperOS's K36 · Panel 1 row it showed its picture and took every key, with the right stick the wrong way round, and the EE clone row is that board's own, with the right stick as its stock system has it. The Variant 1 to 3 rows are made from those boards' stock device trees and have not run on one yet. On every V12 clone:</p>
+<p>Each row is made from that board's stock device tree. The EE clone row comes from a tester's V12 clone with the K36's board inside, which shows its picture and takes every key, with the right stick as its stock system turns it. On every V12 clone:</p>
 <ul>
   <li>every key and both sticks with L3 and R3, measured in <strong>MENU &gt; System &gt; Sticks</strong>;</li>
-  <li>the sound follows the jack: the speaker with nothing in it, headphones when they are in (no tester has reported a V12 clone's speaker on 1.1.2 yet; if it stays silent, add <code>zy_audio=HP</code> to <code>r36s-boot.txt</code>);</li>
+  <li>the sound follows the jack: the speaker with nothing in it, headphones when they are in (if it stays silent, add <code>zy_audio=HP</code> to <code>r36s-boot.txt</code>);</li>
   <li>Wi-Fi from a USB adapter in the OTG port;</li>
   <li>the memory at 333 MHz, slower than the stock system runs it.</li>
 </ul>

@@ -117,3 +117,5 @@ img { max-width: 100%; }
   .site-nav { flex-wrap: wrap; }
   .site-nav ul { margin-left: auto; }
 }
+/* A size the page has no figure for yet (downloads.js writes the release's): no dot before it */
+span:has(> [data-download-size]:empty) > [aria-hidden="true"] { display: none; }

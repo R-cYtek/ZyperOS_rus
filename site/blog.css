@@ -96,7 +96,6 @@ p { margin: 0; }
 .handheld-head > div { display: grid; gap: 14px; }
 .handheld-poster { display: block; width: 100%; height: auto; filter: drop-shadow(0 12px 22px rgb(17 19 16 / .18)); }
 .handheld-cards .card img { object-fit: contain; background: var(--raised); padding: 16px; }
-.handheld-cards .card img.shot-card { object-fit: cover; padding: 0; background: #000; }
 .hub-family { margin: 8px 0 18px; }
 
 .zbox { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 20px; align-items: center; padding: 20px 22px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 3px var(--edge); }

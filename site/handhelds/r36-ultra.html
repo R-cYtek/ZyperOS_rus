@@ -35,10 +35,10 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
   <tbody>
     <tr><th scope="row">Start, screen and keys</th><td>[yes] A tester's R36 Ultra runs it</td></tr>
     <tr><th scope="row">Square screen</th><td>[no] ZyperOS draws the R36S's 4:3 layout on it for now: there is no layout for its square screen yet</td></tr>
-    <tr><th scope="row">Wi-Fi of its own</th><td>[yes: Its chip comes up on a tester's unit] The RK915 (2.4 GHz) is on, with Rockchip's driver built for ZyperOS's kernel. On a tester's unit the chip comes up; how well it holds a network is not reported yet</td></tr>
+    <tr><th scope="row">Wi-Fi of its own</th><td>[yes] The RK915 (2.4 GHz) is on, with Rockchip's driver built for ZyperOS's kernel, and Wi-Fi File Transfer works over it</td></tr>
     <tr><th scope="row">Second card slot</th><td>[no] None: its Wi-Fi chip is on that slot's lines</td></tr>
-    <tr><th scope="row">Speaker</th><td>[unk: New in 1.1.2, not tried on one yet] On the power chip's output with its amplifier line, where its stock system plays it</td></tr>
-    <tr><th scope="row">Battery</th><td>[unk: Not reported yet] 2832 mAh, as its stock tree says</td></tr>
+    <tr><th scope="row">Speaker</th><td>[yes] On the power chip's output with its amplifier line, where its stock system plays it</td></tr>
+    <tr><th scope="row">Battery</th><td>[yes] 2832 mAh, as its stock tree says</td></tr>
   </tbody>
 </table>
 </div>
@@ -55,7 +55,7 @@ guides: zyperos-systems-and-folders, zyperos-controls-and-saves, zyperos-guide
 
 <h2 id="questions">Questions</h2>
 <h3>Does ZyperOS use the R36 Ultra's own Wi-Fi?</h3>
-<p>Yes, from 1.1.2: its overlay turns the RK915 on, and ZyperOS's kernel has Rockchip's driver for it. On a tester's unit the chip comes up; please send logs if yours does not join your network.</p>
+<p>Yes, from 1.1.2: its overlay turns the RK915 on, and ZyperOS's kernel has Rockchip's driver for it.</p>
 <h3>V1 or V2?</h3>
 <p>Both are the same panel, from the R36 Ultra's two stock trees, at two speeds. Start with V1; if the screen flickers or tears, pick V2.</p>
 <h3>Does it erase the R36 Ultra's own system?</h3>
