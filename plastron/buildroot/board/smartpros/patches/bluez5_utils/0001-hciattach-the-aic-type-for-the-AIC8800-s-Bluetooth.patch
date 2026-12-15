@@ -1,0 +1,241 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] hciattach: the aic type, for the AIC8800's Bluetooth
+
+hciattach -n ttyAS1 aic, for AICSemi's AIC8800 (Allwinner's AW869B), whose
+Bluetooth is on a UART beside its Wi-Fi on SDIO, as on the TrimUI Smart Pro
+S. The chip's SDIO driver (aic8800_bsp) loads the Bluetooth firmware and
+sets the controller's UART to 1.5 Mbaud with flow control; aic_init sends
+the vendor commands Allwinner's hciattach sends before the line discipline
+goes on (their Tina SDK's bluez package,
+012-add-aw869b-hciattach-support.patch): a reset, the address given as
+hciattach's last argument, the always-on block's 104 bytes of parameters
+and the three low-power settings, with Allwinner's values. Each command
+waits for its Command Complete, so a line with the wrong speed or no flow
+control fails the attach instead of attaching a controller that never
+answers. The other types are as upstream has them. After the Brick's
+patches, whose xradio line this one follows in the build and the table.
+---
+--- a/Makefile.tools
++++ b/Makefile.tools
+@@ -422,7 +422,8 @@
+ 						tools/hciattach_qualcomm.c \
+ 						tools/hciattach_intel.c \
+ 						tools/hciattach_bcm43xx.c \
+-						tools/hciattach_xradio.c
++						tools/hciattach_xradio.c \
++						tools/hciattach_aic.c
+ tools_hciattach_LDADD = lib/libbluetooth-internal.la
+ 
+ tools_hciconfig_SOURCES = tools/hciconfig.c
+--- a/tools/hciattach.h
++++ b/tools/hciattach.h
+@@ -62,3 +62,4 @@
+ 		const char *bdaddr);
+ int xradio_init(int fd, int def_speed, int speed, struct termios *ti,
+ 		const char *bdaddr);
++int aic_init(int fd, struct termios *ti, const char *bdaddr);
+--- a/tools/hciattach.c
++++ b/tools/hciattach.c
+@@ -272,6 +272,11 @@
+ 	return xradio_init(fd, u->init_speed, u->speed, ti, u->bdaddr);
+ }
+ 
++static int aic(int fd, struct uart_t *u, struct termios *ti)
++{
++	return aic_init(fd, ti, u->bdaddr);
++}
++
+ static int read_check(int fd, void *buf, int count)
+ {
+ 	int res;
+@@ -1089,6 +1094,12 @@
+ 	{ "xradio",     0x0000, 0x0000, HCI_UART_H4,   115200, 1500000,
+ 				0, DISABLE_PM, NULL, xradio, NULL },
+ 
++	/* AICSemi's AIC8800 (Allwinner's AW869B): its SDIO driver has loaded
++	 * the firmware and set the controller's UART to 1.5 Mbaud with flow
++	 * control; aic_init sends the vendor commands, the rest is as here */
++	{ "aic",        0x0000, 0x0000, HCI_UART_H4,   1500000, 1500000,
++				FLOW_CTL, DISABLE_PM, NULL, aic, NULL },
++
+ 	{ "ath3k",    0x0000, 0x0000, HCI_UART_ATH3K, 115200, 115200,
+ 			FLOW_CTL, DISABLE_PM, NULL, ath3k_ps, ath3k_pm  },
+ 
+--- /dev/null
++++ b/tools/hciattach_aic.c
+@@ -0,0 +1,174 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/*
++ *
++ *  BlueZ - Bluetooth protocol stack for Linux
++ *
++ *  The AIC8800's Bluetooth over its UART (AICSemi's AIC8800, Allwinner's
++ *  AW869B).
++ *
++ *  The chip's firmware is not loaded here: the AIC8800's SDIO driver
++ *  (aic8800_bsp) loads the Bluetooth patch with the Wi-Fi's when it powers
++ *  the chip, and sets the controller's UART to 1.5 Mbaud with RTS/CTS. What
++ *  is left are the vendor commands Allwinner's hciattach sends before the
++ *  line discipline goes on (their Tina SDK's bluez package,
++ *  012-add-aw869b-hciattach-support.patch): a reset, the adapter's address,
++ *  the always-on block's parameters and the low-power settings, each with
++ *  Allwinner's values.
++ *
++ */
++
++#ifdef HAVE_CONFIG_H
++#include <config.h>
++#endif
++
++#include <stdio.h>
++#include <stdint.h>
++#include <string.h>
++#include <unistd.h>
++#include <errno.h>
++#include <termios.h>
++
++#include "lib/bluetooth.h"
++#include "lib/hci.h"
++
++#include "hciattach.h"
++
++#define AIC_RESET		0x0c03
++#define AIC_WRITE_BD_ADDR	0xfc70
++#define AIC_WR_AON_PARAM	0xfc4d
++#define AIC_SET_LP_LEVEL	0xfc50
++#define AIC_SET_PWR_CTRL_SLAVE	0xfc51
++#define AIC_SET_CPU_POWER_OFF	0xfc52
++
++/* The always-on block's parameters, 104 bytes as the controller reads
++ * them: Allwinner's values, in their order, each little-endian at its
++ * natural alignment (no gap falls inside; two bytes of zeros end it) */
++#define AIC_AON_PARAM_SIZE	104
++
++/* Bluetooth core clock gated, its CPU system clock gated, the core
++ * voltage on: Allwinner's level */
++#define AIC_LP_LEVEL		0x02
++
++static uint8_t *put16(uint8_t *p, uint16_t v)
++{
++	p[0] = v & 0xff;
++	p[1] = v >> 8;
++	return p + 2;
++}
++
++static uint8_t *put32(uint8_t *p, uint32_t v)
++{
++	p = put16(p, v & 0xffff);
++	return put16(p, v >> 16);
++}
++
++static void aon_param(uint8_t *b)
++{
++	uint8_t *p = b;
++
++	memset(b, 0, AIC_AON_PARAM_SIZE);
++	p = put32(p, 0x18d700);		/* exchange memory saved from */
++	p = put32(p, 0x18f700);		/* ... and to */
++	p = put32(p, 64);		/* shortest power-off, half slots */
++	p = put16(p, 40);		/* parameters at most */
++	p = put16(p, 400);		/* RF set-up time, CPU side, half us */
++	p = put16(p, 400);		/* ... always-on side */
++	p = put16(p, 3);		/* ACL links at most */
++	p = put16(p, 2);		/* LE activities at most */
++	p = put16(p, 3);		/* BR/EDR receive descriptors */
++	p = put16(p, 2);		/* LE receive descriptors */
++	p = put16(p, 40);		/* registers */
++	p = put16(p, 512);		/* kernel environment's length */
++	p = put16(p, 20);		/* scheduler arbiter elements */
++	p = put16(p, 21);		/* scheduler plan elements */
++	p = put16(p, 20);		/* scheduler alarm elements */
++	p = put32(p, 32);		/* shortest LE advertising interval */
++	p = put32(p, 8);		/* shortest LE connection interval */
++	p = put32(p, (uint32_t)-1);	/* extra sleep, CPU side */
++	p = put32(p, 0);		/* extra sleep, always-on side */
++	p = put32(p, 20000);		/* shortest host power-off, us */
++	p = put32(p, 0x113);		/* debug level, CPU side */
++	p = put32(p, 0x20067302);	/* debug level, always-on side */
++	p = put16(p, 1 + 5 + 1);	/* core power-on delays, LP cycles */
++	p = put16(p, 10 + 48 + 5 + 1);
++	p = put16(p, 10 + 48 + 8 + 5 + 1);
++	p = put16(p, 10 + 48 + 8 + 5);
++	p = put16(p, 32);		/* arbiter cancel ahead, half us */
++	p = put16(p, 512);		/* sleep algorithm, CPU side */
++	p = put16(p, 420);		/* ... always-on side */
++	p = put16(p, 100);		/* restore time ceiling, CPU side */
++	p = put16(p, 100);		/* ... always-on side */
++	p = put16(p, 8);		/* shortest deep sleep, CPU side */
++	p = put16(p, 24);		/* ... always-on side */
++	p = put16(p, 40);		/* restore and save time difference */
++	p = put16(p, 140);
++	p = put16(p, 0);
++	p = put32(p, 64);		/* shortest clock gate, half slots */
++	p = put32(p, 20000);		/* shortest host clock gate, half us */
++	put16(p, 50);			/* RF and modem registers */
++}
++
++/* One vendor command out and its Command Complete back: 0 when the
++ * controller took it, -1 with no answer at all (the line, its speed or its
++ * flow control wrong), 1 when it answered with an error */
++static int aic_cmd(int fd, uint16_t op, const uint8_t *param, uint8_t len)
++{
++	uint8_t cmd[4 + 255], resp[HCI_MAX_EVENT_SIZE];
++	int n;
++
++	cmd[0] = HCI_COMMAND_PKT;
++	cmd[1] = op & 0xff;
++	cmd[2] = op >> 8;
++	cmd[3] = len;
++	if (len)
++		memcpy(cmd + 4, param, len);
++	if (write(fd, cmd, 4 + len) != 4 + len) {
++		fprintf(stderr, "aic: command 0x%04x: %s\n", op, strerror(errno));
++		return -1;
++	}
++	n = read_hci_event(fd, resp, sizeof(resp));
++	if (n < 7 || resp[1] != EVT_CMD_COMPLETE ||
++			resp[4] != (op & 0xff) || resp[5] != (op >> 8)) {
++		fprintf(stderr, "aic: no answer to command 0x%04x\n", op);
++		return -1;
++	}
++	if (resp[6]) {
++		fprintf(stderr, "aic: command 0x%04x: status 0x%02x\n", op, resp[6]);
++		return 1;
++	}
++	return 0;
++}
++
++/* The reset, then the address (`bdaddr`, as hciattach's last argument
++ * gives it, or none: the controller's own), then the rest, at the speed
++ * init_uart has set */
++int aic_init(int fd, struct termios *ti, const char *bdaddr)
++{
++	uint8_t aon[AIC_AON_PARAM_SIZE];
++	uint8_t lp = AIC_LP_LEVEL, slave = 1, off = 1;
++	bdaddr_t ba;
++
++	(void) ti;
++	if (aic_cmd(fd, AIC_RESET, NULL, 0) < 0)
++		return -1;
++
++	/* The address goes out least significant byte first, as bdaddr_t
++	 * holds it */
++	if (bdaddr && bachk(bdaddr) == 0) {
++		str2ba(bdaddr, &ba);
++		if (aic_cmd(fd, AIC_WRITE_BD_ADDR, ba.b, 6) < 0)
++			return -1;
++		fprintf(stderr, "aic: address %s\n", bdaddr);
++	} else if (bdaddr) {
++		fprintf(stderr, "aic: '%s' is no address; the controller's own\n", bdaddr);
++	}
++
++	aon_param(aon);
++	if (aic_cmd(fd, AIC_WR_AON_PARAM, aon, sizeof(aon)) < 0 ||
++			aic_cmd(fd, AIC_SET_LP_LEVEL, &lp, 1) < 0 ||
++			aic_cmd(fd, AIC_SET_PWR_CTRL_SLAVE, &slave, 1) < 0 ||
++			aic_cmd(fd, AIC_SET_CPU_POWER_OFF, &off, 1) < 0)
++		return -1;
++
++	return 0;
++}

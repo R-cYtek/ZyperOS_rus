@@ -2,14 +2,18 @@
 /* See taskhold.h. */
 #include "taskhold.h"
 
+#include <stddef.h>
+
 static unsigned g_at[TASK_COUNT];
 static bool     g_set[TASK_COUNT];
 
 static const char *const NAME[TASK_COUNT] = {
 	[TASK_TRANSFER] = "File Transfer",
 	[TASK_COVERS]   = "album covers",
-	[TASK_STORAGE]  = "Storage scan",
+	[TASK_STORAGE]  = "Storage",
 	[TASK_SSH]      = "SSH session",
+	[TASK_CARD2]    = "Second card",
+	[TASK_SYNC]     = "Sync",
 };
 
 void task_note(task_id t, unsigned now_ms)
@@ -56,4 +60,21 @@ void task_reset(void)
 		g_at[t] = 0;
 		g_set[t] = false;
 	}
+}
+
+const char *task_holding(const task_asked *asked, unsigned now_ms)
+{
+	task_id which = TASK_COUNT;
+
+	if (asked) {
+		bool lanes = !asked->in_game;
+
+		if (asked->update)                return "System Update";
+		if (lanes && asked->scraper)      return "Scraper";
+		if (lanes && asked->achievements) return "Achievements download";
+		if (lanes && asked->cheats)       return "Cheats download";
+		if (asked->portmaster)            return "PortMaster install";
+		if (asked->library)               return "Library update";
+	}
+	return task_noted(now_ms, &which) ? task_name(which) : NULL;
 }

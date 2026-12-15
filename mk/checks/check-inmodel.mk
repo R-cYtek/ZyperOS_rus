@@ -1,4 +1,5 @@
 CHECKS += check-inmodel
+#@ handhelds
 #| the input model, for every device profile through its own codes and sticks (`src/inmodel.h`,
 #| `src/inengine.h`, `src/device/<id>_input.h`): the logical buttons' one table, each profile's
 #| table whole (every code once, every printed button sent and every sent one printed), every

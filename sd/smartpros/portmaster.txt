@@ -1,0 +1,53 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+#
+# The TrimUI Smart Pro S as PortMaster's control.txt says it (res/portmaster/
+# control.txt, which sources this from ZyperOS/portmaster/device.txt, where
+# mk/payload.sh puts it). Its display is DRM's, as the GKD Pixel 2's
+# (sd/pixel2/portmaster.txt), with ARM's Mali driver for EGL, OpenGL ES and
+# GBM; its pad is sppad's, as the Smart Pro's (sd/smartpro/portmaster.txt).
+
+# No console terminal: the kernel has no virtual terminals (CONFIG_VT is off
+# in plastron's board/smartpros kernel config), so there is no /dev/tty0, and
+# a port script's "> $CUR_TTY" would make a file of that name
+CUR_TTY=/dev/null
+
+# The pad's name for PortMaster's helpers (get_controls' param_device)
+PM_PARAM_DEVICE="trimui-smart-pro-s"
+
+# Two sticks, which sppad (tools/sppad.c) gives its gamepad as ABS_X/ABS_Y and
+# ABS_RX/ABS_RY. device_info.txt counts a TrimUI's sticks by the serial ports
+# TrimUI's own input daemon holds, and finds none on a pad made in uinput by
+# any other program, so it says 0. Its buttons are the standard gamepad codes,
+# which SDL maps by itself: no database line.
+PM_ANALOG_STICKS=2
+
+# SDL passes over a display it can't become DRM master of, and PortMaster's
+# own window starts SDL while PortMaster's splash still holds the display
+# (sd/pixel2/portmaster.txt says how it was found): SDL takes master itself
+# when it makes its window.
+export SDL_KMSDRM_REQUIRE_DRM_MASTER=0
+
+# PortMaster's Westonpack: its seatd binds the seat to a virtual terminal
+# unless told not to, and this kernel has none (above). Its other settings on
+# the Pixel 2 are Mesa's; this GPU's driver is ARM's, whose libGLESv2 carries
+# GBM itself, untried here.
+export SEATD_VTBOUND=0
+
+# What device_info.txt guesses, put right: the chip by PortMaster's own name
+# for the A523's family, a527, which device_info.txt gives the Mali GPU
+# driver (this tree's compatible line says a523, a name it has no case for),
+# with 1 GB, and the screen a port draws on: 1280 x 720, landscape. The
+# panel is 720 x 1280, mounted turned, and plastron's SDL2 hands a port a
+# landscape window and turns each frame onto it, as on the Pixel 2
+# (launch.sh, HAS_PORT_TURN).
+pm_device() {
+  DEVICE_NAME="TrimUI Smart Pro S"
+  DEVICE_CPU="a527"
+  DEVICE_RAM=1
+  DISPLAY_WIDTH=1280
+  DISPLAY_HEIGHT=720
+  ASPECT_X=16
+  ASPECT_Y=9
+  DISPLAY_ORIENTATION=0
+}

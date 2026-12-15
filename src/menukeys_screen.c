@@ -92,15 +92,8 @@ static void menu_button_apply(void)
 	tourdev_menu_key(in ? (td_key)in->key : TD_MENU);
 	tour_menu_word(mk_menu_word());
 	tour_menu_held(mk_menu_held());
-	{
-		/* and MENU's key as written here, for portkeys' pill over SELECT's
-		 * hold, on the handheld the boot named */
-		char mark[8];
-
-		mb_menu_mark(plat_profile(), g_mb, mark, sizeof mark);
-		if (!ctl_menu_write(ctl_dir(), mb_word(g_mb), mark))
-			fprintf(stderr, "menubutton: cannot leave %s/%s for Home's chord\n", ctl_dir(), CTL_MENU_NAME);
-	}
+	if (!ctl_menu_write(ctl_dir(), mb_word(g_mb)))
+		fprintf(stderr, "menubutton: cannot leave %s/%s for Home's chord\n", ctl_dir(), CTL_MENU_NAME);
 	fprintf(stderr, "menubutton: %s\n", mb_word(g_mb));
 }
 
@@ -498,7 +491,7 @@ static void lock_draw(app *a, lock_over over, const mk_live *live, SDL_Texture *
  * the lock panel had its bar: the padlock, shut, a segment lit for each
  * twentieth of the hold while SELECT and START are held; let go early it
  * goes at once, as POWER's does; done, full as the lock opens, the padlock
- * opening with the motor's tap (plat_osd_hold_done), held and faded over
+ * opening with the motor's tap (plat_osd_show), held and faded over
  * the screen that comes back, as after a level step. -1 for none, else the
  * segments lit, for the loop's redraw. */
 static int unlock_pill(const mp4lock *l, bool *shown)
@@ -592,7 +585,6 @@ static bool lock_run(app *a, lock_over over, const mk_live *live, SDL_Texture *f
 			/* Opened: the pill full, the padlock opening and the motor's
 			 * tap, held and faded over what comes back */
 			plat_osd_show(OSDBAR_UNLOCK, OSDBAR_HOLD_STEPS, OSDBAR_HOLD_STEPS);
-			plat_osd_hold_done();
 			break;
 		}
 		seg = unlock_pill(&l, &pill);

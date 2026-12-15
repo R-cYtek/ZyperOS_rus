@@ -1,4 +1,6 @@
 CHECKS += check-coreopts-x
+#@ slots: 1
+#@ handhelds
 #| X is Quit on the in-game menu's Core Settings, Player 2 and Link Cable pages, as on its rows
 #| (DESIGN.md 11.28, 11.43, 11.65, 11.72): the real launcher in desk mode's dummy window with
 #| Diatom's desktop build and its stub core as the NES's and the Game Boy's Gambatte, as every

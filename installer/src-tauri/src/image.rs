@@ -98,7 +98,7 @@ pub fn carries(path: &Path, device: crate::cards::Device) -> Result<Vec<crate::c
     let (_, boot) = crate::closed::boot_of(&|| open(path))?;
     let mut out = Vec::new();
     for d in carried {
-        if crate::carried::has(&boot, &crate::carried::tree(d.id()))? {
+        if crate::carried::carries(&boot, d)? {
             out.push(d);
         }
     }

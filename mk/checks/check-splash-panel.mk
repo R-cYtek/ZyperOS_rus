@@ -1,4 +1,5 @@
 CHECKS += check-splash-panel
+#@ handhelds
 #| plastron's splash plays the boot pictures of the mode the panel came up in: an image that runs a
 #| handheld with another panel (`config/handhelds`: the R36S's card on an R36S Plus) carries that
 #| panel's frames and first start pictures in a folder named for its size (`package/splash/r36s/720x720`),

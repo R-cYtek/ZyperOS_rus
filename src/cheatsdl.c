@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <zlib.h>
@@ -68,9 +69,30 @@ static struct {
 /* ---- paths ------------------------------------------------------------------------ */
 
 static void root_path(char *out, size_t n) { snprintf(out, n, "%s/Cheats", P_CARD); }
-static void index_path(char *out, size_t n) { snprintf(out, n, "%s/Cheats/.libretro-index", P_CARD); }
-static void key_path(char *out, size_t n) { snprintf(out, n, "%s/Cheats/.libretro-index.key", P_CARD); }
-static void tmp_path(char *out, size_t n) { snprintf(out, n, "%s/Cheats/.libretro-part", P_CARD); }
+/* The index, its key and the download's temporary are this handheld's own
+ * note of libretro's zip, which libretro rebuilds every day: kept with this
+ * handheld's data, not in Cheats, which Sync shares between handhelds. There,
+ * two handhelds' notes of two days' zips took turns overwriting each other,
+ * and each one's update check rewrote the cheat files the other had fetched
+ * (2026-12-12). The cheat files themselves stay in Cheats and go everywhere:
+ * every handheld checks them against the newest index, so they agree. */
+static void index_path(char *out, size_t n) { snprintf(out, n, "%s/cheats-index", P_USERDATA); }
+static void key_path(char *out, size_t n) { snprintf(out, n, "%s/cheats-index.key", P_USERDATA); }
+static void tmp_path(char *out, size_t n) { snprintf(out, n, "%s/cheats-part", P_USERDATA); }
+
+/* Where 1.1.2-rc.1 and before kept them, in the shared folder: taken out once,
+ * so the other handhelds lose them too */
+static void old_index_drop(void)
+{
+	static const char *const OLD[] = { ".libretro-index", ".libretro-index.key", ".libretro-part" };
+	char p[1024];
+	size_t i;
+
+	for (i = 0; i < sizeof OLD / sizeof OLD[0]; i++) {
+		snprintf(p, sizeof p, "%s/Cheats/%s", P_CARD, OLD[i]);
+		remove(p);
+	}
+}
 
 static void libretro_dir(const char *folder, char *out, size_t n)
 {
@@ -104,9 +126,12 @@ bool cheats_mapped(const char *folder)
 	return art_lr_collection(folder, 0) != NULL;
 }
 
+/* A game's cheats folder by its name in any case: the card finds it so, and
+ * Sync may have it in the case another handheld spells the game in
+ * (src/synccase.h) */
 static int str_cmp(const void *a, const void *b)
 {
-	return strcmp(*(char *const *)a, *(char *const *)b);
+	return strcasecmp(*(char *const *)a, *(char *const *)b);
 }
 
 int cheats_game_state(const char *folder, const char *rom_name)
@@ -540,7 +565,8 @@ static int entry_take(const entry *e, const unsigned char *b, size_t n)
 		game_dir(g.folder, g.rom, d, sizeof d);
 		mkdirs(d);
 		snprintf(p, sizeof p, "%s/%s", d, e->base);
-		snprintf(part, sizeof part, "%s.part", p);
+		/* Sync's temporary suffix, which it never sends (src/syncfolders.h) */
+		snprintf(part, sizeof part, "%s.zyperos-new", p);
 		ok = (f = fopen(part, "wb")) && fwrite(out, 1, e->usize, f) == e->usize;
 		if (f) ok = fclose(f) == 0 && ok;
 		ok = ok && rename(part, p) == 0;
@@ -622,6 +648,8 @@ static void begin_common(void)
 
 	root_path(root, sizeof root);
 	mkdirs(root);
+	mkdirs(P_USERDATA);
+	old_index_drop();
 	g.ncoll = 0;
 	for (i = 0; i < g.sys.count; i++) {
 		colls_add(art_lr_collection(g.sys.systems[i].folder, 0));
@@ -944,6 +972,7 @@ void cheats_delete_all(const systems_cfg *sys)
 	key_path(kp, sizeof kp);
 	remove(ip);
 	remove(kp);
+	old_index_drop();
 	/* the cheats that were on turn off: the in-game list's switches */
 	db_each_prefix(db_lib(), "cheats.", key_collect, &keys);
 	for (i = 0; keys && keys[i]; i++) {

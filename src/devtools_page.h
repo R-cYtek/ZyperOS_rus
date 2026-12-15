@@ -119,6 +119,16 @@ void dt_steps(app *a, int x, int y, int w, int n, int cur);
  * underlined, the d-pad's < > before them, from (x, y) */
 void dt_tabs(app *a, int x, int y, const char *const *names, int n, int on);
 
+/* What the USB port is doing, in words (src/devtools_network.c): "Host ·
+ * 802.11ac WLAN Adapter (Wi-Fi, wlan0)" with each device plugged in,
+ * "Gadget · A Computer, `peer`", "Gadget · A Charger", or "Nothing Plugged
+ * In". As the rest of ZyperOS knows it: a host as usbrole says
+ * (plat_usb_power, /run/usbrole/state), what is on the cable as the handheld
+ * tells it (plat_usb_peer, File Transfer's truth), never the gadget
+ * controller's state alone, which a Pixel 2 leaves at "configured" after the
+ * cable comes out; that only where the handheld cannot tell */
+void dt_usb_port(char *out, size_t n, const char *peer);
+
 /* ---- the parts ------------------------------------------------------------------ */
 
 SDL_Color dt_col(ds_rgb c);
@@ -128,10 +138,24 @@ SDL_Color dt_col(ds_rgb c);
 bool dt_fits(TTF_Font *f, const char *s, int room);
 /* A row: its label at the left in **text-soft**, its value at the right in
  * **text**, both **on-accent** on the focus fill where `sel`; a dim row's in
- * **text-dim** */
+ * **text-dim**. A label too long for its room slides on the row under the
+ * cursor and is shortened on the others, as a menu's rows (dt_text) */
 void dt_row_draw(app *a, int x, int y, int w, const dt_row *row, bool sel);
-/* A line of 37-unit words, its top at `y` */
+/* `s` in `f`, its text's top at `top` (ui_text's y), from `x` in `room`
+ * units: as it is where it fits; wider, sliding back and forth in its room
+ * where `moves` (ui_text_marquee, the menus' marquee, from the moment it is
+ * first drawn there: a lone line, the row under the cursor), else shortened
+ * with the ellipsis rule as a menu's other rows are. Only what does not fit
+ * moves, and the redraw clock sleeps through its holds (ui_pingpong_wait) */
+void dt_text(app *a, TTF_Font *f, const char *s, int x, int top, int room, SDL_Color c, bool moves);
+/* A line of 37-unit words, its top at `y`, at `x` by `anchor` (-1 its
+ * left, 0 its middle, 1 its right): its room the body's, from x to the
+ * body's far side for a line set left (the near side for one set right),
+ * and a line wider than that slides in it (dt_text), never cut */
 void dt_line_draw(app *a, int x, int y, const char *s, ds_rgb c, int anchor);
+/* ...in a room of its own: `room` units from x the way it reads (a wide
+ * screen's readout column) */
+void dt_line_room(app *a, int x, int y, const char *s, ds_rgb c, int anchor, int room);
 /* The keys at the body's foot, and where the content above them ends */
 void dt_foot(app *a, const SDL_Rect *r, const key_hint *h, int n);
 int dt_content_bottom(const SDL_Rect *r);

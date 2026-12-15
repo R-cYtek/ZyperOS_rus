@@ -1,0 +1,33 @@
+# plastron's gauge on the TrimUI Smart Pro S (package/gauge), in place of the
+# Brick's (board/brick/rootfs-overlay, which configs/smartpros_defconfig lays
+# down first): the AXP2202's battery and charger, its MENU > Side Lights
+# setting in its own card folder, and its 17 RGB LEDs on the A523's LED
+# controller, written as one frame (kernel patch 0003, /sys/class/led/frame).
+# Their power is PK18, which a gpio hog holds high, as TrimUI's system does
+# (its device tree, board/smartpros/dts).
+#
+# Where each LED is, from TrimUI's kernel, which lays its frames out the same
+# way (its LED thread fills LED 0 from the middle's effect, 1-8 from the left
+# stick's and 9-16 from the right's): LED 0 the middle light, 1-8 the ring
+# round the left stick, 9-16 the ring round the right one. So the four lights
+# the gauge draws, bottom to top, are the middle one, then each ring in
+# three runs, both rings together, in their order on the chain, as on the
+# Smart Pro. Where in its ring each run sits is not known yet: a tester's
+# photo of L2+R2 at a known level says, and these numbers change, nothing
+# else. The bottom light, which says low (red) and charging (green), is the
+# middle one. FRAME_LEVEL is a lit channel, of the kernel's 60 at most
+# (led_max_level, TrimUI's own limit). FRAME_LEVELS are MENU > LED Lights'
+# Brightness, Low, Medium and High: half of it, it, and that limit.
+# FRAME_ZONES are the three places, which MENU > LED Lights turns on and off
+# one by one for the colour at rest, by these words (ZyperOS's Smart Pro S
+# profile names the same three).
+BATTERY=/sys/class/power_supply/axp2202-battery/capacity
+STATUS=/sys/class/power_supply/axp2202-battery/status
+CHARGER=/sys/class/power_supply/axp2202-usb/online
+MODE=/mnt/SDCARD/.userdata/smartpros/side-lights
+FRAME=/sys/class/led/frame
+FRAME_LEDS=17
+FRAME_LIGHTS="0 1-3,9-11 4-6,12-14 7-8,15-16"
+FRAME_LEVEL=40
+FRAME_LEVELS="20 40 60"
+FRAME_ZONES="center:0 left:1-8 right:9-16"

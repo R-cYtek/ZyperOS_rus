@@ -442,9 +442,9 @@ PLASTRON_BOARDS=$PLASTRON/buildroot/board
 # Mac idle; and a chip's second device takes most of its objects from the
 # first one's in the releases' compile cache (plastron's
 # board/zyperos/release-ccache.config), which a device of another chip cannot
-# use. Today two lanes: the RK3326's (Pixel 2, then R36S), and the A133's
-# (Brick, then Smart Pro), whose builds need no host LLVM, so the two lanes'
-# biggest builds never run together
+# use. Today three lanes: the RK3326's (Pixel 2, then R36S and G350), the
+# A133's (Brick, then Smart Pro) and the A523's (Smart Pro S); only the
+# RK3326's builds a host LLVM, so no two lanes build one at once
 SOCS=
 for d in $DEVICES; do
 	flavor=$(flavor_of_device "$d")
@@ -467,12 +467,13 @@ lane_devices() { # lane_devices SOC: the chip's devices, in config/devices' orde
 build_lane() { # build_lane SOC: each of the chip's devices, one after the other
 	local d
 	for d in $(lane_devices "$1"); do
-		if [ "$1" = a133 ]; then
-			# The A133's kernel and modules first, from this commit's
-			# patches, as plastron's make release builds them
-			# (board/brick/post-image.sh stops without them): built outside
-			# Buildroot, by make <id>-kernel (the Smart Pro's is the
-			# Brick's with its own)
+		if [ "$1" = a133 ] || [ "$1" = a523 ]; then
+			# The A133's and the A523's kernels and modules first, from
+			# this commit's patches, as plastron's make release builds
+			# them (board/brick/post-image.sh stops without them): built
+			# outside Buildroot, by make <id>-kernel (the Smart Pro's is
+			# the Brick's with its own; the Smart Pro S's, the A523's, its
+			# own)
 			say "The $d's kernel and modules"
 			date
 			make -C "$PLASTRON" "$d-kernel" || return 1

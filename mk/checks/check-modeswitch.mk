@@ -1,4 +1,5 @@
 CHECKS += check-modeswitch
+#@ handhelds
 #| a USB Wi-Fi adapter that starts as a CD drive with its Windows driver on it (an RTL8821CU's
 #| `0bda:1a2b`) switched to the Wi-Fi device as usb_modeswitch_data's udev rule does it, with no
 #| udev: every board with usbrole and Wi-Fi from a USB adapter (the Pixel 2's, the R36S's) takes

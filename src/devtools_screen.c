@@ -68,7 +68,16 @@ static struct {
 	char      saved[200];
 	unsigned  saved_at;
 	bool      writing;
+	/* the page's body as it is drawn, the room a line has (dt_line_draw) */
+	SDL_Rect  body;
+	unsigned  frame;
 } g_dt;
+
+/* The lines that slide (dt_text), each by where it is drawn: its words, and
+ * when they came there. A line not drawn the frame before starts again from
+ * its start, as a menu's row does when the cursor comes back to it */
+#define DT_SLIDES 16
+static struct { int x, y; unsigned hash, t0, frame; } g_slide[DT_SLIDES];
 
 static dt_page page_on(void) { return g_dt.pages[g_dt.at]; }
 
@@ -89,6 +98,64 @@ bool dt_fits(TTF_Font *f, const char *s, int room)
 	return false;
 }
 
+/* How long the line at (x, y) has been sliding: 0 for one new there, or
+ * whose words changed, or not drawn the frame before */
+static unsigned slide_phase(int x, int y, const char *s)
+{
+	unsigned h = 5381, oldest = 0;
+	int i, slot = -1;
+
+	for (const char *p = s; *p; p++) h = h * 33 + (unsigned char)*p;
+	for (i = 0; i < DT_SLIDES; i++) {
+		if (g_slide[i].x == x && g_slide[i].y == y && g_slide[i].frame) {
+			slot = i;
+			break;
+		}
+		if (slot < 0 || g_slide[i].frame < oldest) {
+			oldest = g_slide[i].frame;
+			slot = i;
+		}
+	}
+	if (g_slide[slot].x != x || g_slide[slot].y != y || !g_slide[slot].frame || g_slide[slot].hash != h ||
+	    g_slide[slot].frame + 1 < g_dt.frame) {
+		g_slide[slot].x = x;
+		g_slide[slot].y = y;
+		g_slide[slot].hash = h;
+		g_slide[slot].t0 = g_dt.now;
+	}
+	g_slide[slot].frame = g_dt.frame;
+	return g_dt.now - g_slide[slot].t0;
+}
+
+void dt_text(app *a, TTF_Font *f, const char *s, int x, int top, int room, SDL_Color c, bool moves)
+{
+	char fit[256];
+	int over;
+
+	if (!s || !*s || room <= 0) return;
+	over = ui_text_width(f, s) - room;
+	if (over <= 0) {
+		ui_text(a->r, f, s, x, top, -1, c);
+		return;
+	}
+	if (!moves) {
+		ui_fit_text(f, s, fit, sizeof fit, room);
+		ui_text(a->r, f, fit, x, top, -1, c);
+		return;
+	}
+	{
+		/* a shot holds it at its start, as a menu's shot does */
+		const unsigned phase = g_dt.shot ? 0 : slide_phase(x, top, s);
+
+		/* its words are said whole by sliding, not cut: nothing for the
+		 * host's cut checks (ui_fit_away) */
+		ui_fit_away(true);
+		ui_text_marquee(a->r, f, s, x, top, room, phase, c);
+		ui_fit_away(false);
+		if (!g_dt.shot) redraw_at(plat_now_ms() + ui_pingpong_wait(over, phase));
+	}
+}
+
 void dt_row_draw(app *a, int x, int y, int w, const dt_row *row, bool sel)
 {
 	TTF_Font *f = ui_font(UI_F_META);
@@ -102,24 +169,52 @@ void dt_row_draw(app *a, int x, int y, int w, const dt_row *row, bool sel)
 		lc = vc = dt_col(t->on_accent);
 	}
 	if (row->v && *row->v) {
+		/* a value longer than the label leaves it (a device's name, read
+		 * from the handheld) takes that room and slides in it, on every
+		 * row: it is the handheld's to read whole, never cut */
+		const int lw = row->l && *row->l ? ui_text_width(f, row->l) + DT_ROW_IN : 0;
+		const int vroom = w - 2 * DT_ROW_IN - lw;
+
 		vw = ui_text_tabular_width(f, row->v);
-		ui_text_tabular(a->r, f, row->v, x + w - DT_ROW_IN, ui_cap_y(f, mid), 1, vc);
+		if (vw <= vroom || vroom <= 0) {
+			ui_text_tabular(a->r, f, row->v, x + w - DT_ROW_IN, ui_cap_y(f, mid), 1, vc);
+		} else {
+			dt_text(a, f, row->v, x + w - DT_ROW_IN - vroom, ui_cap_y(f, mid), vroom, vc, true);
+			vw = vroom;
+		}
 	}
 	if (row->l && *row->l) {
-		/* never under the value: a label that runs long is shortened with
-		 * the ellipsis rule (ui_fit_text), and the shots say so (dt_fits) */
+		/* never under the value: a label that runs long slides on the row
+		 * under the cursor and is shortened with the ellipsis rule on the
+		 * others (dt_text), and the shots say so (dt_fits) */
 		const int room = w - 2 * DT_ROW_IN - (vw ? vw + DT_ROW_IN : 0);
-		char fit[160];
 
-		dt_fits(f, row->l, room);
-		ui_fit_text(f, row->l, fit, sizeof fit, room);
-		ui_text(a->r, f, fit, x + DT_ROW_IN, ui_cap_y(f, mid), -1, lc);
+		if (!sel) dt_fits(f, row->l, room);
+		dt_text(a, f, row->l, x + DT_ROW_IN, ui_cap_y(f, mid), room, lc, sel);
 	}
+}
+
+void dt_line_room(app *a, int x, int y, const char *s, ds_rgb c, int anchor, int room)
+{
+	TTF_Font *f = ui_font(UI_F_META);
+	const int w = ui_text_width(f, s), top = ui_line_y(UI_F_META, y);
+
+	if (w <= room || room <= 0) {
+		ui_text(a->r, f, s, x, top, anchor, dt_col(c));
+		return;
+	}
+	/* wider than its room: set left in it, sliding */
+	dt_text(a, f, s, anchor < 0 ? x : anchor > 0 ? x - room : x - room / 2, top, room, dt_col(c), true);
 }
 
 void dt_line_draw(app *a, int x, int y, const char *s, ds_rgb c, int anchor)
 {
-	ui_text(a->r, ui_font(UI_F_META), s, x, ui_line_y(UI_F_META, y), anchor, dt_col(c));
+	const int lo = g_dt.body.x + DT_ROW_IN, hi = g_dt.body.x + g_dt.body.w - DT_ROW_IN;
+	int room = anchor < 0 ? hi - x : anchor > 0 ? x - lo : 2 * (x - lo < hi - x ? x - lo : hi - x);
+
+	/* drawn outside a page's body (none set): as it is */
+	if (!g_dt.body.w) room = ui_text_width(ui_font(UI_F_META), s);
+	dt_line_room(a, x, y, s, c, anchor, room);
 }
 
 void dt_foot(app *a, const SDL_Rect *r, const key_hint *h, int n)
@@ -294,6 +389,7 @@ static int body_h(void)
 /* The body: the page's, and the snapshot's line over its foot a moment */
 static void body(app *a, const SDL_Rect *r)
 {
+	g_dt.body = *r;
 	ops()->body(a, r);
 	if (g_dt.saved[0] && g_dt.now - g_dt.saved_at < DS_MS_HOLD_LONG) {
 		TTF_Font *f = ui_font(UI_F_META);
@@ -311,6 +407,7 @@ void dt_page_draw(app *a)
 	char count[16];
 
 	snprintf(count, sizeof count, "%d / %d", g_dt.at + 1, g_dt.npages);
+	g_dt.frame++;
 	g_menu_header = body;
 	g_menu_header_h = body_h();
 	/* On a wide screen the whole width: the readout beside the rows */
@@ -325,6 +422,8 @@ void dt_page_draw(app *a)
 static void page_enter(void)
 {
 	g_dt.saved[0] = 0;
+	/* a page's lines slide from their start each time it opens */
+	memset(g_slide, 0, sizeof g_slide);
 	ops()->enter();
 }
 

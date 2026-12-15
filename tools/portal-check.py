@@ -18,7 +18,8 @@ protocol. What it holds, each a thing added on 2026-11-06:
     goes up with its covers, and nothing else hidden does (2026-11-07)
   - a batch that does not fit the card is asked about before a byte goes,
     with the files that fit offered in their order
-  - the uploads show the time left for all of them, once there is a speed
+  - the uploads show the time left for all of them, once there is a speed,
+    every file not sent yet counted (2026-12-12: none was, "0 B left")
   - a folder of hundreds of small files, picked whole (2026-12-11: a game's
     folder of 2,500 went at two or three files a second): each lands to the
     byte, and the page makes each file's row once, however long the queue
@@ -26,7 +27,8 @@ protocol. What it holds, each a thing added on 2026-11-06:
     never hears the answer to, goes with the page's trailer and lands to the
     byte: an upload, a cover, an update's file (2026-11-07)
   - the handheld's "stop after this file": the file on its way finishes, the
-    rest stay on the computer and the panel says so
+    rest stay on the computer and the panel says so, however soon after the
+    stop that file ends (the handheld's answer to it says so)
   - Settings: the update over the cable, off on an image with no release key,
     and with one, the files dropped, sent, checked and installed
   - a Brick whose system is behind its folder (2026-12-05: of its four files
@@ -103,6 +105,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
@@ -534,7 +537,7 @@ RELEASE_LIST = [_rel('test/v0.9.0-memtest.1'), _rel('v0.9.0-rc.1', draft=True), 
 
 # ---- the second card ----------------------------------------------------------
 
-LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it')
+LANGS = ('en', 'zh-Hans', 'es', 'pt-BR', 'fr', 'de', 'ja', 'it', 'vi', 'ko')
 SHOTS = ROOT / 'build-native/portal-shots'
 
 
@@ -715,6 +718,87 @@ def second_card(page, card, web, base):
         shot(page, f'{lang}-card2-out')
         server.stop()
     print(f'  (the pictures: {SHOTS.relative_to(ROOT)}/)')
+
+
+def throttle(page, up):
+    """Uploads at `up` bytes a second, or as fast as they go (-1)"""
+    page.dt.call('Network.emulateNetworkConditions', offline=False, latency=0,
+                 downloadThroughput=-1, uploadThroughput=up)
+
+
+# The handheld's own word on its transfers (GET /api/state), asked from the
+# page with its sign-in
+STATE = "fetch('/api/state', { cache: 'no-store' }).then((r) => r.json())"
+
+
+def time_left_and_stop(page, server, card):
+    """The time left for a batch, then the handheld stopping after the file
+    on its way: `server` signed in to with the page in roms/NES, and gone
+    after, as the handheld closes"""
+    print('the time left, and the handheld stopping after the file on its way:')
+    nes = card / 'Roms/NES'
+    queue_left = "document.getElementById('queueleft').textContent"
+    # Slow enough that the time left shows for half a minute: it comes once
+    # three seconds have gone by, and a loaded machine still reads it well
+    # before the batch is done
+    throttle(page, 65536)
+    page.js(BATCH + "; enqueue([new File([new Uint8Array(1500000)], 'Spacegulls.nes'), "
+            "new File([new Uint8Array(400000)], 'Witch n Wiz.nes'), "
+            "new File([new Uint8Array(400000)], 'From Below.nes')], 'roms/NES')")
+    shown = page.until(f"/ left · about \\d+ (s|min)$/.test({queue_left})")
+    # The line against what the queue has not sent yet, read in the same
+    # moment: every file's bytes, the ones waiting too (2026-12-12: the
+    # line said "0 B left · about 5 s" all the way through a batch, the
+    # files of neither card counted)
+    said, want, left = page.js(f"""(() => {{
+        const left = queue.reduce((n, j) => n + (j.state === 'done' ? 0 : j.file.size - (j.loaded || 0)), 0);
+        return [{queue_left}, human(left), left]; }})()""")
+    # and the time this batch's own: at 64 KiB/s what is left takes
+    # left/65536 s, and the page's speed, a few seconds of it with the
+    # first bytes' burst, is never twice that. The last batch's words,
+    # kept for a second, said "about 5 s" (2026-12-12, Linux: "2.3 MB left
+    # · about 5 s" before a second had gone by)
+    eta = re.search(r'about (\d+) (s|min)$', said or '')
+    secs = int(eta.group(1)) * (60 if eta.group(2) == 'min' else 1) if eta else 0
+    check(shown and left > 0 and said.startswith(want + ' left · about ') and secs * 2 * 65536 >= left,
+          f'the queue says what is left and the time: {said} ({want} not sent yet)')
+    throttle(page, -1)
+    check(page.until(batch_went('Spacegulls.nes', 'Witch n Wiz.nes', 'From Below.nes')),
+          'and the batch went: ' + page.js(JOBS))
+    page.js("fresh()")
+
+    # The stop, with Lizard on its way: a crawl (a minute and a half for
+    # Lizard) keeps it going until the handheld has taken the stop (its own
+    # word), then the rest of it goes at once. So the file ends right after the stop, sooner than the page
+    # asks the handheld again (every two seconds), as a small file does; the
+    # handheld closes as soon as it is in, and the page hears it in the
+    # answer to that file. The stop said when the time left showed came at a
+    # moment of the browser's choosing: on a loaded machine with Lizard in
+    # and Micro Mages on its way, and the page, asking too late, took the
+    # handheld gone for a drop (2026-12-12, "Waiting for the handheld")
+    throttle(page, 16384)
+    page.js(BATCH + "; enqueue([new File([new Uint8Array(1500000)], 'Lizard.nes'), "
+            "new File([new Uint8Array(400000)], 'Micro Mages.nes'), "
+            "new File([new Uint8Array(400000)], 'Alter Ego.nes')], 'roms/NES')")
+    ego = (nes / 'Alter Ego.nes').read_bytes()
+    on_way = page.until(STATE + ".then((s) => s.uploads === 1)") and page.js("__jobs[0].state") == 'sending'
+    server.say('after')
+    check(on_way and page.until(STATE + ".then((s) => s.closing && s.uploads === 1)"),
+          'the handheld stops after the file on its way: ' + page.js(JOBS))
+    throttle(page, -1)
+    check(page.until("document.getElementById('queuehead').textContent === '1 sent, 2 not sent'"),
+          'the file on its way finished and the rest stayed: ' +
+          str(page.js("document.getElementById('queuehead').textContent")))
+    check('closing' in (page.js(queue_left) or ''), 'the panel says the handheld closed it')
+    try:
+        gone = server.p.wait(timeout=30) == 0
+    except subprocess.TimeoutExpired:
+        gone = False
+    check(gone, 'and File Transfer closed once it was in')
+    check((nes / 'Lizard.nes').read_bytes() == bytes(1500000) and not (nes / 'Micro Mages.nes').exists() and
+          (nes / 'Alter Ego.nes').read_bytes() == ego and not list(nes.glob('*.part')),
+          'on the card: the first file, whole, and nothing of the rest')
+    server.stop()
 
 
 def main():
@@ -969,28 +1053,7 @@ def main():
             check(page.js("window.__fit.then((f) => f.map((x) => x.name).join(','))") == 'b.nes,c.nes',
                   'the files that fit, in their order')
 
-            print('the time left, and the handheld stopping after the file on its way:')
-            page.dt.call('Network.emulateNetworkConditions', offline=False, latency=0,
-                         downloadThroughput=-1, uploadThroughput=262144)
-            page.js("enqueue([new File([new Uint8Array(1500000)], 'Lizard.nes'), "
-                    "new File([new Uint8Array(400000)], 'Micro Mages.nes'), "
-                    "new File([new Uint8Array(400000)], 'Alter Ego.nes')])")
-            check(page.until("/ left · about \\d+ s$/.test(document.getElementById('queueleft').textContent)"),
-                  'the queue says what is left and the time: ' +
-                  str(page.js("document.getElementById('queueleft').textContent")))
-            server.say('after')
-            # Lizard alone is 6 s at this speed; Chrome's throttled upload on
-            # a loaded machine is slower, and the wait ends when it lands
-            check(page.until("document.getElementById('queuehead').textContent === '1 sent, 2 not sent'", 90),
-                  'the file on its way finished and the rest stayed: ' +
-                  str(page.js("document.getElementById('queuehead').textContent")))
-            check('closing' in (page.js("document.getElementById('queueleft').textContent") or ''),
-                  'the panel says the handheld closed it')
-            check((card / 'Roms/NES/Lizard.nes').is_file() and not (card / 'Roms/NES/Micro Mages.nes').exists(),
-                  'on the card: the first file, whole, and nothing of the rest')
-            page.dt.call('Network.emulateNetworkConditions', offline=False, latency=0,
-                         downloadThroughput=-1, uploadThroughput=-1)
-            server.stop()
+            time_left_and_stop(page, server, card)
 
             print('Settings, and the update over the cable:')
             server = Server(card, web, 'usb', 'update=off')

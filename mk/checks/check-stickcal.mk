@@ -1,4 +1,5 @@
 CHECKS += check-stickcal
+#@ handhelds
 #| The sticks' calibration (`src/stickcal.h`) through the R36S's stick reader
 #| (`src/device/rocknix_sticks.c`): a reach measured at gain 100 turned into the joypad driver's
 #| gain that meets full scale at 98% of it, only the directions the database keeps written into

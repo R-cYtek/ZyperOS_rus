@@ -12,9 +12,11 @@
  * says where the index is and how long), then the index itself (about
  * 4.3 MB: every file's name, size, checksum and place), and then fetches only
  * the entries that match games on the card, a few KB each, inflating each
- * one here. The index is kept on the card with the place and size it was
- * at: the next run asks the last 64 KB only, and reads the index again only
- * when libretro rebuilt it.
+ * one here. The index is kept with this handheld's data (P_USERDATA:
+ * cheats-index and its key), with the place and size it was at: the next run
+ * asks the last 64 KB only, and reads the index again only when libretro
+ * rebuilt it. Never in Cheats, which Sync shares: two handhelds' indexes of
+ * two days' zips would overwrite each other there.
  *
  * Matching: libretro's folder is the system's collection name (the Scraper's
  * map, art_lr_collection), and a file is named after the game: the ROM's
@@ -24,7 +26,7 @@
  *
  * The files, as agreed with the in-game list (the cheats PR's contract):
  *   Cheats/<Roms folder>/.libretro/<ROM base>/<the entry's name>
- *       the entry's bytes exactly, written as .part and renamed, so a file's
+ *       the entry's bytes exactly, written as .zyperos-new and renamed, so a file's
  *       CRC-32 is the index's (the update check); several entries, several
  *       files
  *   Cheats/<Roms folder>/.libretro/<ROM base>/.none

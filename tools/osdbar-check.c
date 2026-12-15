@@ -13,7 +13,8 @@
  * and its life, in and held and out, at the moments the hosts ask about.
  * And the holds that fill the same pill (holds): SELECT's as MENU, with
  * MENU's key on its left as a mark or a word, and Hold to Unlock's, with an
- * open padlock, their segments over the hold's twentieths.
+ * open padlock, their segments over the hold's twentieths; and the motor's
+ * tap every hold pill gives as it is full (hold_taps).
  *
  *   osdbar-check                checks
  *   osdbar-check --pam DIR      also writes the bars it drew as PAM images
@@ -259,23 +260,31 @@ static void holds(int theme, float scale)
 	int w, h, i;
 
 	osdbar_size(scale, &w, &h);
-	/* MENU's three dots in their ring: 9 of 20 lit */
-	osdbar_look_menu(&l, 9, OSDBAR_HOLD_STEPS, "");
+	/* MENU's three lines: 9 of 20 lit, so the first line drawn whole and the
+	 * second a third of the way (each over a third of the hold), the third
+	 * not yet */
+	osdbar_look_menu(&l, 9, OSDBAR_HOLD_STEPS);
 	osdbar_render_look(px, w, h, w, scale, theme, &l, 1.0f, false);
-	snprintf(name, sizeof name, "%s-menu-dots-9-at-%.3f", tag(theme), scale);
+	snprintf(name, sizeof name, "%s-menu-lines-9-at-%.3f", tag(theme), scale);
 	dump(name, px, w, h);
 	for (i = 0; i < OSDBAR_HOLD_STEPS; i++) {
 		snprintf(what, sizeof what, "%s: segment %d %s", name, i + 1, i < 9 ? "lit" : "dark");
 		ck(is_rgb(at(px, w, scale, SEG_X0 + i * (sw + 4) + sw / 2, MID_Y), i < 9 ? th->accent_ink : th->track),
 		   what);
 	}
-	snprintf(what, sizeof what, "%s: the middle dot, the ring round it, in accent-ink, the surface between", name);
-	ck(is_rgb(at(px, w, scale, cx, MID_Y), th->accent_ink) &&
-	   is_rgb(at(px, w, scale, cx - 17, MID_Y), th->accent_ink) &&
-	   is_rgb(at(px, w, scale, cx + 17, MID_Y), th->accent_ink) &&
-	   near_rgb(at(px, w, scale, cx - 10, MID_Y), th->surface) &&
-	   is_rgb(at(px, w, scale, cx, MID_Y - 8.93f), th->accent_ink) &&
-	   is_rgb(at(px, w, scale, cx, MID_Y + 8.93f), th->accent_ink), what);
+	snprintf(what, sizeof what, "%s: the top line drawn across, the middle one begun, the bottom one not", name);
+	ck(is_rgb(at(px, w, scale, cx - 11, MID_Y - 9), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx + 11, MID_Y - 9), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx - 11, MID_Y), th->accent_ink) &&
+	   near_rgb(at(px, w, scale, cx + 11, MID_Y), th->surface) &&
+	   near_rgb(at(px, w, scale, cx, MID_Y + 9), th->surface), what);
+	osdbar_look_menu(&l, 20, OSDBAR_HOLD_STEPS);
+	osdbar_render_look(px, w, h, w, scale, theme, &l, 1.0f, false);
+	snprintf(what, sizeof what, "%s-menu-lines-20: the three lines whole, the surface between", tag(theme));
+	ck(is_rgb(at(px, w, scale, cx + 11, MID_Y - 9), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx + 11, MID_Y), th->accent_ink) &&
+	   is_rgb(at(px, w, scale, cx + 11, MID_Y + 9), th->accent_ink) &&
+	   near_rgb(at(px, w, scale, cx, MID_Y + 4.5f), th->surface), what);
 	/* Full and done: the check in accent-ink past the last segment, the
 	 * pill grown both ways by the boost's gap and an inset; half done,
 	 * half of it */
@@ -284,10 +293,10 @@ static void holds(int theme, float scale)
 		const float x0 = OSDBAR_W / 2.0f - (452 + grow) / 2, seg_end = x0 + 84 + 20 * sw + 19 * 4;
 		int k, lime = 0;
 
-		osdbar_look_menu(&l, 20, OSDBAR_HOLD_STEPS, "");
+		osdbar_look_menu(&l, 20, OSDBAR_HOLD_STEPS);
 		l.done = 1;
 		osdbar_render_look(px, w, h, w, scale, theme, &l, 1.0f, false);
-		snprintf(name, sizeof name, "%s-menu-dots-done-at-%.3f", tag(theme), scale);
+		snprintf(name, sizeof name, "%s-menu-lines-done-at-%.3f", tag(theme), scale);
 		dump(name, px, w, h);
 		snprintf(what, sizeof what, "%s: the pill grown both ways for its check", name);
 		ck(fabsf(body_edge(px, w, scale, 1) - x0) < 2.5f / scale &&
@@ -307,56 +316,8 @@ static void holds(int theme, float scale)
 	snprintf(what, sizeof what, "%s: as wide as the volume's bar", name);
 	ck(osdbar_pill_w(&l) == 452, what);
 
-	/* MENU's key printed with a word: the word where the mark is, in the
-	 * ink, the pill as much wider as it needs, centered, its steps the same
-	 * width after the word */
-	osdbar_look_menu(&l, 20, OSDBAR_HOLD_STEPS, "MENU");
-	osdbar_render_look(px, w, h, w, scale, theme, &l, 1.0f, false);
-	snprintf(name, sizeof name, "%s-menu-word-20-at-%.3f", tag(theme), scale);
-	dump(name, px, w, h);
-	{
-		const float pw = osdbar_pill_w(&l), x0 = OSDBAR_W / 2.0f - pw / 2, room = pw - 452 + 84;
-		int ink = 0, k;
-
-		snprintf(what, sizeof what, "%s: wider than 452 for MENU (%.1f)", name, pw);
-		ck(pw > 452 && pw < 452 + 120, what);
-		snprintf(what, sizeof what, "%s: the pill centered, its ends where its width says", name);
-		ck(fabsf(body_edge(px, w, scale, 1) - x0) < 2.5f / scale &&
-		   fabsf(body_edge(px, w, scale, -1) - (x0 + pw)) < 2.5f / scale, what);
-		for (i = 0; i < OSDBAR_HOLD_STEPS; i++) {
-			snprintf(what, sizeof what, "%s: segment %d lit, after the word", name, i + 1);
-			ck(is_rgb(at(px, w, scale, x0 + room + i * (sw + 4) + sw / 2, MID_Y), th->accent_ink), what);
-		}
-		for (k = (int)((x0 + 24) * scale); k < (int)((x0 + room - 20) * scale); k++)
-			ink += is_rgb(px[(int)(MID_Y * scale) * w + k], th->accent_ink);
-		snprintf(what, sizeof what, "%s: the word drawn in accent-ink", name);
-		ck(ink >= 4, what);
-	}
-	/* Every word a handheld's MENU is printed with fits the buffer, its
-	 * shadow too: nothing at the buffer's edge */
-	{
-		static const char *const WORDS[] = { "MENU", "FN", "M", "SELECT" };
-		size_t k;
-		int x, y;
-
-		for (k = 0; k < sizeof WORDS / sizeof WORDS[0]; k++) {
-			int edge = 0;
-
-			osdbar_look_menu(&l, 20, OSDBAR_HOLD_STEPS, WORDS[k]);
-			osdbar_render_look(px, w, h, w, scale, theme, &l, 1.0f, false);
-			for (y = 0; y < h; y++)
-				for (x = 0; x < w; x++)
-					if ((x == 0 || y == 0 || x == w - 1 || y == h - 1) && (px[y * w + x] >> 24) > 2) edge = 1;
-			snprintf(what, sizeof what, "%s at %.3f: MENU as %s fits the buffer", tag(theme), scale, WORDS[k]);
-			ck(!edge && !strcmp(l.word, WORDS[k]), what);
-		}
-	}
-	/* Only capitals the pill has: none is the dots */
-	osdbar_look_menu(&l, 3, OSDBAR_HOLD_STEPS, "menu");
-	ck(l.word[0] == '\0', "a word with no capital the pill has is the dots");
-	osdbar_look_menu(&l, 3, OSDBAR_HOLD_STEPS, "SELECTED!");
-	ck(!strcmp(l.word, "SELECTE"), "a word is cut to the room the look keeps");
-
+	/* The same on every handheld: no key's word ever widens it (an R36S
+	 * read FN there, and took it for a key to press) */
 	/* Hold to Unlock: the padlock shut while it fills, in accent-ink, both
 	 * legs in the body; its segments the accent */
 	osdbar_look_plain(&l, OSDBAR_UNLOCK, 12, OSDBAR_HOLD_STEPS);
@@ -436,6 +397,67 @@ static void hold_steps(void)
 		ck(ok, "a hold's segments, and the wait to the next, over its whole time");
 	}
 	ck(osdbar_hold_lit(0, 0) == OSDBAR_HOLD_STEPS && osdbar_hold_next_ms(0, 0) == -1, "a hold of no time is done");
+}
+
+/* Every hold pill taps once as it is full (osdbar_hold_tap), the rule the
+ * launcher's plat_osd_show, portkeys' bar_show and Diatom's hold_tap ask:
+ * POWER's, SELECT's as MENU, the unlock's and Home's, each filled segment by
+ * segment and held full; none let go early, none for a level at its top,
+ * one again for the next hold, one for each hold kind in turn */
+static int taps_of(int kind, int upto, int held_full, int *tapped)
+{
+	int lit, n = 0;
+
+	for (lit = 0; lit <= upto; lit++) n += osdbar_hold_tap(kind, lit, OSDBAR_HOLD_STEPS, tapped);
+	while (held_full-- > 0) n += osdbar_hold_tap(kind, upto, OSDBAR_HOLD_STEPS, tapped);
+	return n;
+}
+
+static void hold_taps(void)
+{
+	static const int HOLDS[] = { OSDBAR_POWER, OSDBAR_MENU, OSDBAR_UNLOCK, OSDBAR_HOME };
+	char what[96];
+	size_t k;
+
+	for (k = 0; k < sizeof HOLDS / sizeof HOLDS[0]; k++) {
+		const int kind = HOLDS[k];
+		int tapped = 0, n;
+
+		ck(osdbar_is_hold(kind), "every hold kind is a hold");
+		n = taps_of(kind, OSDBAR_HOLD_STEPS, 30, &tapped);
+		snprintf(what, sizeof what, "hold kind %d: filled and held full, one tap (%d)", kind, n);
+		ck(n == 1, what);
+		/* Let go early: shown short of full, then gone (the host fades it) */
+		tapped = 0;
+		n = taps_of(kind, OSDBAR_HOLD_STEPS - 1, 5, &tapped);
+		snprintf(what, sizeof what, "hold kind %d: let go a segment short, no tap (%d)", kind, n);
+		ck(n == 0, what);
+		/* The next hold, after one done */
+		n = taps_of(kind, OSDBAR_HOLD_STEPS, 3, &tapped) + taps_of(kind, OSDBAR_HOLD_STEPS, 3, &tapped);
+		snprintf(what, sizeof what, "hold kind %d: two holds one after the other, two taps (%d)", kind, n);
+		ck(n == 2, what);
+	}
+	{
+		int tapped = 0, n = 0;
+
+		/* MENU's full, then Home's over it (MENU+START), each its own */
+		n += taps_of(OSDBAR_MENU, OSDBAR_HOLD_STEPS, 2, &tapped);
+		n += osdbar_hold_tap(OSDBAR_HOME, OSDBAR_HOLD_STEPS, OSDBAR_HOLD_STEPS, &tapped);
+		n += osdbar_hold_tap(OSDBAR_HOME, OSDBAR_HOLD_STEPS, OSDBAR_HOLD_STEPS, &tapped);
+		ck(n == 2, "MENU's hold full, then Home's shown full: one tap each");
+		/* The levels at their top: no hold, no tap */
+		tapped = 0;
+		n = osdbar_hold_tap(OSDBAR_VOLUME, 20, 20, &tapped) + osdbar_hold_tap(OSDBAR_BRIGHT, 11, 11, &tapped);
+		ck(n == 0 && !osdbar_is_hold(OSDBAR_VOLUME) && !osdbar_is_hold(OSDBAR_BRIGHT),
+		   "the volume and the brightness at their top: no tap");
+		/* A level's bar over a full hold, the hold shown full again: a
+		 * new show of it, as the hosts' done look comes again */
+		tapped = 0;
+		n = taps_of(OSDBAR_POWER, OSDBAR_HOLD_STEPS, 1, &tapped);
+		n += osdbar_hold_tap(OSDBAR_VOLUME, 5, 20, &tapped);
+		n += osdbar_hold_tap(OSDBAR_POWER, OSDBAR_HOLD_STEPS, OSDBAR_HOLD_STEPS, &tapped);
+		ck(n == 2, "a level's bar between: the hold full again taps again");
+	}
 }
 
 /* The bar is painted once and then only converted while it fades: a host
@@ -545,6 +567,7 @@ int main(int argc, char **argv)
 	}
 	repaints();
 	hold_steps();
+	hold_taps();
 
 	/* A theme that is no theme draws the default, Beard, rather than past
 	 * the table: the index comes from a file another process writes */

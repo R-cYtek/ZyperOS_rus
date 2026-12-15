@@ -54,8 +54,8 @@ when it is stale, and the desktop's cargo tests hold it to their tables
 ## Translations
 
 The app's own words are `res/values/zyper_strings.xml`, in the firmware's
-eight languages (`values-de`, `-es`, `-fr`, `-it`, `-ja`, `-pt-rBR`,
-`-zh-rCN`), with `res/strings/GLOSSARY.md`'s terms: "write", never "flash".
+ten languages (`values-de`, `-es`, `-fr`, `-it`, `-ja`, `-ko`, `-pt-rBR`,
+`-vi`, `-zh-rCN`), with `res/strings/GLOSSARY.md`'s terms: "write", never "flash".
 EtchDroid's own screens keep its `strings.xml` in those languages.
 
 ## Releases

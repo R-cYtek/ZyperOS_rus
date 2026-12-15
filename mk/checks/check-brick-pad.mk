@@ -1,4 +1,5 @@
 CHECKS += check-brick-pad
+#@ handhelds
 #| the Brick's and the Brick Pro's keys and sticks (brick-pad, the Brick kernel's patch 0057): each
 #| handheld's device tree gives its own pins and codes, the Brick's the same 19 as the driver had,
 #| the Brick Pro's TrimUI's input daemon's 22 (firmware 1.1.1, written out by hand) with the Brick's

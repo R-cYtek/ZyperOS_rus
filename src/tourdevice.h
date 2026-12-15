@@ -37,6 +37,10 @@ typedef struct {
 	float arm[4];
 	bool tabs;
 	float tab_ring;
+	/* Where each stick is pushed, left then right: across (right more than
+	 * 0) and down (more than 0), -1 to 1; its cap goes that way in its well
+	 * (Developer Tools' button test). 0 for a stick at rest */
+	float stick[2][2];
 } td_pose;
 
 /* A texture one place keeps the handheld in while its pose does not change.
@@ -66,6 +70,17 @@ void td_make(SDL_Renderer *r, td_keep *k, const td_pose *p);
 
 /* Lets `k`'s texture go; `k` can be used again after */
 void td_keep_free(td_keep *k);
+
+/* The view of `m` that shows the keys `keys` (1u << td_key), as the
+ * tutorial turns to a lesson's ("Turns to the key"): tilted back for the top
+ * edge's, turned round for a back ledge's, to the side a side key is on,
+ * front for the front's. Its turn and tilt; its size is the tutorial's */
+td_view td_view_for(const td_model *m, unsigned keys);
+
+/* Where key `k` of `p`'s model is on the screen, as `p` draws it: a box
+ * about the key's face. A key on the front only, and only while the front
+ * shows; false otherwise */
+bool td_key_spot(const td_pose *p, td_key k, SDL_FRect *out);
 
 /* The screen rectangle `p` reaches, measured without drawing: every vertex
  * of every shape, a halo's faint outer edge too. w and h are -1 when it

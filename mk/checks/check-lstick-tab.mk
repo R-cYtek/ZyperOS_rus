@@ -1,4 +1,6 @@
 CHECKS += check-lstick-tab
+#@ slots: 1
+#@ handhelds
 #| Left Stick as D-pad in the real launcher (DESIGN.md 11.76): desk mode's dummy window, started
 #| back into a game against a Diatom of the check's own, the menu up, as every handheld in
 #| config/handhelds. Where its profile has a left stick (desk's `stick l` answered: the R36S and the

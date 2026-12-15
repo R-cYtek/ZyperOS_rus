@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Zyper waits: the loading animation, his pixel head from the mark's own shapes.
 
-    python3 tools/genloading.py                 res/loading/ and res/loading/light/
+    make genloading                             res/loading/ and res/loading/light/,
+                                                with the Pillow they are drawn with
     python3 tools/genloading.py --check         whether they are what it draws
                                                 (make check-genloading)
     python3 tools/genloading.py --preview DIR   GIFs and contact sheets of every
@@ -64,9 +65,15 @@ from PIL import Image, ImageDraw, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zyperdef as Z   # noqa: E402
 import gendrift        # noqa: E402
+import drawnwith       # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "res", "loading")
+
+# The Pillow these files are drawn with (tools/drawnwith.py): another
+# refuses to write them or compare them, and says which it needs; make
+# genloading runs this with PYIMG
+DRAWN_WITH = "Pillow 9.0.1, Raqm 0.7.2, HarfBuzz 3.2.0, FreeType 2.11.1"
 
 PANEL_PER_UNIT = 640 / 1024.0           # DESIGN.md 2: 0.625 panel px to a unit
 
@@ -370,6 +377,10 @@ def check():
 
 def main():
     if "--check" in sys.argv:
+        why = drawnwith.other("genloading", DRAWN_WITH, "not compared")
+        if why:
+            print("check-" + why, file=sys.stderr)
+            sys.exit(1)
         sys.exit(check())
     pd = arg("--preview")
     if pd:
@@ -383,6 +394,10 @@ def main():
             print("  %s: %d frames at %d fps, canvas %dx%d" % (name, LOOPS[name][1], LOOPS[name][2], cv.w, cv.h))
         return
 
+    why = drawnwith.other("genloading", DRAWN_WITH, "nothing written")
+    if why:
+        print(why, file=sys.stderr)
+        sys.exit(2)
     cv, n, fps = write(OUT)
     print("  res/loading, res/loading/light: %d frames each, %dx%d at %d fps, loading.txt"
           % (n, cv.w, cv.h, fps))

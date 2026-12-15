@@ -161,8 +161,8 @@ black keys and d-pad, A B X Y's letters in their four colours, the sticks
 as Nintendo Switch-style sticks in light grey rings (a black collar, the
 cap with a raised rim and a dished top, as the Smart Pro's), the seam under the glass, the grille's dot
 and the microphone's hole, one volume rocker, the ribs down the sides' lower
-part, the panel and the ribbed grip on the back, and the shoulders as black
-paddles angled out past it. 1.1.1 is its first release.
+part, the panel and the ribbed grip on the back, and the shoulders, the
+R36S family's caps (below). 1.1.1 is its first release.
 
 ```sh
 R36S_SCREEN=SHOT.png blender -t 4 --background --python-exit-code 1 --python tools/build-r36s-model.py -- --render
@@ -228,7 +228,7 @@ with X, angled SELECT and START pills with printed labels below them, dual
 concave analog sticks in molded circular dish wells, left volume rocker and
 TF2 slot, right POWER pill, round RESET button and TF1 slot, top USB-C port,
 two LED lenses and 3.5 mm jack, bottom centered USB-C port surround, and
-four contoured rear shoulder paddles flanking the central arch above three
+the R36S family's four shoulder caps (below) flanking the central arch above three
 horizontal grip ribs, six recessed screws and a plain upper back plate.
 
 ```sh
@@ -239,3 +239,136 @@ The poster uses the Pixel 2 poster's pose, studio and scale (8.807 px a
 millimetre), 880 x 1280 for the 128 mm tall G350 (`frame_mm = 145.33`), with
 `res/readme/g350/systems.png` on its screen (or `G350_SCREEN`), and
 `res/readme/g350/nowplaying.png` for `g350-music.png`.
+
+## TrimUI Smart Pro S
+
+`smartpros.glb`, `smartpros-poster.webp`, `smartpros-thumb.png` and
+`smartpros-music.png` are the TrimUI Smart Pro S. TrimUI keeps the Smart
+Pro's body and layout (187.4 x 79.8 x 17.2 mm published, the Smart Pro's
+188 x 80 x 17 within the model's precision), so `tools/build-smartpros-model.py`
+runs `tools/build-smartpro-model.py` with `--smartpros`: the same body and
+parts, with what the S changes on the outside. Those are measured on
+TrimUI's six-view product image of the yellow Smart Pro S (5.54 px a
+millimetre, the Smart Pro's six-view's scale) and on the key test picture in
+its firmware 1.0.1, which is the Smart Pro's own drawing with one key added
+(4.24 px a millimetre), the numbers `src/device/smartpros_model.c` draws the
+launcher's Smart Pro S with:
+
+- HOME, a round key 4.1 across on the top edge, its middle 20.8 mm left of
+  the body's, between POWER and the USB-C port, as proud as POWER;
+- POWER, 9.0 long, its middle 35.7 mm left (the Smart Pro's six-view shows
+  its own 10.6 long);
+- the fan's exhaust on the back under the top edge: two rows of round holes
+  1.6 across and 2.2 apart, 12 over 13, their middle 38.9 mm right of the
+  body's as the front faces you, 7.6 and 9.6 under the top edge;
+- its intake lower on the back, under the exhaust, about (39.2, -1.1) and 24
+  across. On the S its slots are cut in three discs that draw TrimUI's mark,
+  which no model here carries: the model has one disc of slots with the
+  three's area, 19.7 across.
+
+Everything else is the Smart Pro's: TrimUI's key test pictures of the two
+are one drawing but HOME, and the S's six-view shows the triggers reaching
+as far behind the back. It is the yellow Smart Pro S of that image,
+`#f5b34a` on its flat face below the glass, the keys, shoulders and d-pad
+black, the sticks' caps dark grey in light grey rings. The posters' studio
+and its AgX view wash a bright yellow toward white whatever the coat, so the
+shell is `f0a000`, the photo's hue at full colour, and the poster's face
+comes out about `#e8be86`, the nearest it keeps (`SMARTPROS_SHELL` sets
+another). On the page its `model.studio` (less of the studio's reflections
+and its softbox, a lighter tone, almost no clear coat) puts the face at
+about `#e7bc54`, the nearest three.js keeps to the photo's with that shell.
+The images are reference only: nothing is traced from them, and none of
+TrimUI's marks is on the model.
+
+```sh
+blender --background --python-exit-code 1 --python tools/build-smartpros-model.py -- --render
+```
+
+The poster uses the Smart Pro's pose, studio and scale, 1720 x 880, with
+`res/readme/smartpros/systems.png` on its screen (or `SMARTPROS_SCREEN`), and
+`res/readme/smartpros/nowplaying.png` for `smartpros-music.png`.
+
+## Powkiddy RGB20S
+
+`rgb20s.glb`, `rgb20s-poster.webp`, `rgb20s-thumb.png` and `rgb20s-music.png`
+are the Powkiddy RGB20S, built by `tools/build-rgb20s-model.py` from its
+listings (120 x 83 x 20.8 mm) and the places `src/device/rgb20s_measures.h`
+gives the launcher's own drawing of it, each with the published picture it
+comes from: a review's photo of its front straight down, scaled row by row
+by the body's 83 mm, and the maker's pictures of its back, its right side
+straight on and its top straight on. The
+pictures are reference only: nothing is traced from them, and no maker's mark
+is on the model. It is a visual reconstruction, not CAD: every number the
+script marks GUESS was not measured, and a caliper's number replaces it.
+
+It is the black RGB20S of the maker's pictures (the orange one is a tiger
+print): a black shell, light grey keys and d-pad with A B X Y's letters
+moulded in their caps, the glass from near the top edge, the two sticks
+under it on black bases (the R36S's sticks: a collar, the cap with a raised
+rim and a dished top), the speaker's two columns of three slots between
+them, SELECT and START round with their words over them, FN under them a
+crescent, flat on top and round below, the d-pad and A B X Y low on the
+face; on the left side POWER, the reset key and the TF2-GAME slot, on the
+right the volume rocker, the TF1-OS slot and the Wi-Fi switch; DC, the jack
+and OTG on the bottom edge. Its side is the right side's picture: the thin
+part 14.1 deep, the grip 22.5, and between them, just over the middle, the
+back curving in, the R36S family's cove; over it the four shoulders side by
+side (L1 and R1 outside), the family's caps (below).
+
+```sh
+RGB20S_SCREEN=SHOT.png blender -t 4 --background --python-exit-code 1 --python tools/build-rgb20s-model.py -- --render
+```
+
+The poster uses the Pixel 2 poster's pose, studio and scale (8.807 px a
+millimetre), 880 x 1200 for its 120 mm (`frame_mm = 136.25`, the R36S's),
+with `res/readme/rgb20s/systems.png` on its screen (or `RGB20S_SCREEN`), and
+`res/readme/rgb20s/nowplaying.png` for `rgb20s-music.png`. Its captures are
+the R36S's (the same 640x480 screen, keys and words) but `controls-tab.png`,
+which shows its own drawing.
+
+## TrimUI Brick Pro
+
+`brickpro.glb`, `brickpro-poster.webp`, `brickpro-thumb.png` and
+`brickpro-music.png` are the TrimUI Brick Pro (TG4040), built by
+`tools/build-brickpro-model.py` from TrimUI's dimension picture (86 x 130 x
+22 mm) and the places `src/device/brickpro_measures.h` measures on TrimUI's
+six straight views at one scale, the numbers the launcher's own drawing of
+it takes (`src/device/brickpro_model.c`). The views are reference only:
+nothing is traced from them, and none of TrimUI's marks is on the model. It
+is a visual reconstruction, not CAD: every number the script marks GUESS was
+not measured, and a caliper's number replaces it.
+
+It is the light grey Brick Pro of TrimUI's views: the Brick's two blocks,
+larger, the thin part 12.0 deep and the grip to 22.0 under a ledge at z 5.3;
+the glass nearly the whole top of the face, the d-pad and A B X Y under it
+with F1 and F2 lit between them, the two sticks in light rings under those,
+MENU, SELECT and START along the bottom between the two dot grilles; VOL+,
+VOL- and HOME on the left side, the slide switch and POWER on the right; on
+the ledge L1 and R1 outside, L2 and R2 beside the USB-C housing; the light
+bar on the top edge, and ribs across the grip's back.
+
+```sh
+BRICKPRO_SCREEN=SHOT.png blender -t 4 --background --python-exit-code 1 --python tools/build-brickpro-model.py -- --render
+```
+
+The poster uses the Pixel 2 poster's pose, studio and scale (8.807 px a
+millimetre), 880 x 1280 for its 130 mm (`frame_mm = 145.33`), with
+`res/readme/brickpro/systems.png` on its screen (or `BRICKPRO_SCREEN`), and
+`res/readme/brickpro/nowplaying.png` for `brickpro-music.png`. Its captures
+are the Brick's (the same 1024x768 screen, its words and MENU) but
+`controls-tab.png`, which shows its own drawing.
+
+## The R36S family's shoulders
+
+The R36S, the BatleXP G350 and the Powkiddy RGB20S share one shoulder key
+design, and their three scripts build it from `tools/model_shoulders.py`:
+numbers measured on a CAD model of a whole R36S (84 x 130 x 27.5 mm), sliced
+across, nothing of it copied. Each key is a curved plate 3 mm thick lying
+over the step from the grip to the thin part: its top end goes into the
+body at the thin part's back, its free lower end rests just over the grip's
+top, its crest 6.4 mm proud of the curve under it, and seen against its back
+it is a shield, flat at the top end and a half circle at the lower one, as
+wide as the key. On the RGB20S the back curves in under it as the
+reference's does (its cove, 13.5 mm tall); on the R36S's and the G350's
+models, whose backs step at once, the plate follows that cove scaled to
+their step. Each case keeps its own measured places and widths for the four.

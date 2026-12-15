@@ -10,60 +10,88 @@
       "name": "GKD Pixel 2",
       "boot_label": "PX2BOOT",
       "released": true,
-      "brick_system": false,
+      "closed": false,
       "update_skip": 32768,
       "boards": false,
-      "carried_by": ""
+      "carried_by": "",
+      "board": null
     },
     {
       "id": "brick",
       "name": "TrimUI Brick",
       "boot_label": "BRICKBOOT",
       "released": true,
-      "brick_system": true,
+      "closed": true,
       "update_skip": 131072,
       "boards": false,
-      "carried_by": ""
+      "carried_by": "",
+      "board": null
     },
     {
       "id": "smartpro",
       "name": "TrimUI Smart Pro",
       "boot_label": "SMARTBOOT",
       "released": true,
-      "brick_system": true,
+      "closed": true,
       "update_skip": 131072,
       "boards": false,
-      "carried_by": ""
+      "carried_by": "",
+      "board": null
     },
     {
       "id": "r36s",
       "name": "R36S",
       "boot_label": "R36SBOOT",
       "released": true,
-      "brick_system": false,
+      "closed": false,
       "update_skip": 32768,
       "boards": true,
-      "carried_by": ""
+      "carried_by": "",
+      "board": null
     },
     {
       "id": "brickpro",
       "name": "TrimUI Brick Pro",
       "boot_label": "BRICKBOOT",
       "released": true,
-      "brick_system": true,
+      "closed": true,
       "update_skip": 131072,
       "boards": false,
-      "carried_by": "brick"
+      "carried_by": "brick",
+      "board": null
     },
     {
       "id": "g350",
       "name": "BatleXP G350",
       "boot_label": "G350BOOT",
       "released": true,
-      "brick_system": false,
+      "closed": false,
       "update_skip": 32768,
       "boards": false,
-      "carried_by": ""
+      "carried_by": "",
+      "board": null
+    },
+    {
+      "id": "smartpros",
+      "name": "TrimUI Smart Pro S",
+      "boot_label": "SMARTSBOOT",
+      "released": true,
+      "closed": true,
+      "update_skip": 131072,
+      "boards": false,
+      "carried_by": "",
+      "board": null
+    },
+    {
+      "id": "rgb20s",
+      "name": "Powkiddy RGB20S",
+      "boot_label": "R36SBOOT",
+      "released": true,
+      "closed": false,
+      "update_skip": 32768,
+      "boards": false,
+      "carried_by": "r36s",
+      "board": "rgb20s"
     }
   ],
   "update_through": 2,
@@ -82,7 +110,8 @@
       "3",
       "4",
       "4v22",
-      "plus"
+      "plus",
+      "rgb20s"
     ],
     "clones": [
       "v1p3a",
@@ -101,6 +130,10 @@
     "handhelds": [
       "r36h"
     ],
+    "board_parts": [
+      "rgb20s",
+      "r36xx"
+    ],
     "boards": [
       {
         "id": "not-sure",
@@ -109,7 +142,8 @@
         "panel": null,
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v12-panel4",
@@ -118,7 +152,8 @@
         "panel": "4",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v12-panel0",
@@ -127,7 +162,8 @@
         "panel": "0",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v21",
@@ -136,7 +172,8 @@
         "panel": "4v22",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v21-2537",
@@ -145,7 +182,8 @@
         "panel": "4",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v22",
@@ -154,7 +192,8 @@
         "panel": "4v22",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v30",
@@ -163,7 +202,8 @@
         "panel": "4v22",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "plus-v20",
@@ -172,7 +212,18 @@
         "panel": "plus",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
+      },
+      {
+        "id": "rgb20s",
+        "name": "Powkiddy RGB20S",
+        "group": "common",
+        "panel": "rgb20s",
+        "clone": null,
+        "tested": false,
+        "handheld": null,
+        "parts": "rgb20s"
       },
       {
         "id": "hl-r36h-v20",
@@ -181,7 +232,8 @@
         "panel": "4",
         "clone": null,
         "tested": false,
-        "handheld": "r36h"
+        "handheld": "r36h",
+        "parts": null
       },
       {
         "id": "hl-r36h-v21",
@@ -190,7 +242,8 @@
         "panel": "4v22",
         "clone": null,
         "tested": false,
-        "handheld": "r36h"
+        "handheld": "r36h",
+        "parts": null
       },
       {
         "id": "y02",
@@ -199,7 +252,8 @@
         "panel": "0",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "r36xx-v21",
@@ -208,7 +262,8 @@
         "panel": "4v22",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": "r36xx"
       },
       {
         "id": "rk3326-d3",
@@ -217,7 +272,8 @@
         "panel": "4",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v1p3a",
@@ -226,7 +282,8 @@
         "panel": null,
         "clone": "v1p3a",
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v1p8a",
@@ -235,7 +292,8 @@
         "panel": null,
         "clone": "v1p8a",
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v2p1",
@@ -244,7 +302,8 @@
         "panel": null,
         "clone": "v2p1",
         "tested": true,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v2p1a",
@@ -253,7 +312,8 @@
         "panel": null,
         "clone": "v2p1a",
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v3p3",
@@ -262,7 +322,8 @@
         "panel": null,
         "clone": "v3p3",
         "tested": true,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "v3pa",
@@ -271,7 +332,8 @@
         "panel": null,
         "clone": "v3pa",
         "tested": true,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "g80p8",
@@ -280,7 +342,8 @@
         "panel": null,
         "clone": "g80p8",
         "tested": true,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "g80p9",
@@ -289,7 +352,8 @@
         "panel": null,
         "clone": "g80p9",
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "k36p1",
@@ -298,7 +362,8 @@
         "panel": null,
         "clone": "k36p1",
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "k36p4",
@@ -307,7 +372,8 @@
         "panel": null,
         "clone": "k36p4",
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "ultrav1",
@@ -316,7 +382,8 @@
         "panel": null,
         "clone": "ultrav1",
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "ultrav2",
@@ -325,7 +392,8 @@
         "panel": null,
         "clone": "ultrav2",
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "panel-0",
@@ -334,7 +402,8 @@
         "panel": "0",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "panel-1",
@@ -343,7 +412,8 @@
         "panel": "1",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "panel-2",
@@ -352,7 +422,8 @@
         "panel": "2",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "panel-3",
@@ -361,7 +432,8 @@
         "panel": "3",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "panel-4",
@@ -370,7 +442,8 @@
         "panel": "4",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "panel-4v22",
@@ -379,7 +452,8 @@
         "panel": "4v22",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       },
       {
         "id": "panel-plus",
@@ -388,7 +462,8 @@
         "panel": "plus",
         "clone": null,
         "tested": false,
-        "handheld": null
+        "handheld": null,
+        "parts": null
       }
     ]
   },
@@ -402,7 +477,7 @@
     "suffix": ".list",
     "folder": "closed",
     "root_partition": 2,
-    "max_bytes": 16777216,
+    "max_bytes": 67108864,
     "sdk": "https://raw.githubusercontent.com/CrealityTech/sonic_pad_os/7f37a7fbf4ad59907034715e3d967b9177de1cd4/",
     "before_sums": [
       {

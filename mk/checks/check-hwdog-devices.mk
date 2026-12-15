@@ -1,4 +1,5 @@
 CHECKS += check-hwdog-devices
+#@ handhelds
 #| every handheld's image pets its chip's watchdog with plastron's hwdog, from its plastron flavor:
 #| `BR2_PACKAGE_HWDOG=y` in its Buildroot config; the inittab its image carries starts `hwdog -b` on
 #| a sysinit line and `hwdog` on a respawn line with the same note, a note in `/sys` after `mount

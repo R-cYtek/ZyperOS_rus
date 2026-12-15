@@ -1,4 +1,5 @@
 CHECKS += check-link-cut
+#@ handhelds
 #| the Link Cable's cut, which lets a core waiting in its read go the moment the link is lost (the
 #| cable out, a bye, no beat; `src/linknet.c`'s `linknet_cut`, SOCK_DESTROY): the kernel of every
 #| handheld in config/handhelds whose profile has `link_wifi` or `link_cable` has `INET_DIAG`,

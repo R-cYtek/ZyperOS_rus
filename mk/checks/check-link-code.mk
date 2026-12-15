@@ -1,4 +1,5 @@
 CHECKS += check-link-code
+#@ slots: 1
 #| the Link Cable's Join asking for the host's code on the number pad (DESIGN.md 11.5, 11.72): the
 #| real launcher in desk mode's dummy window with Diatom's desktop build and its stub core as
 #| Gambatte, and desk mode's stand-in for the Wi-Fi's joiner (`ZYPEROS_DESK_LINK_WIFI`), as the

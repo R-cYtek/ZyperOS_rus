@@ -12,6 +12,8 @@ fr = Bois
 de = Holz
 ja = ウッド
 it = Legno
+vi = Gỗ
+ko = 나무
 
 [sounds.glass]
 note = UI Sounds' value: the voice made of glass chimes
@@ -23,6 +25,8 @@ fr = Verre
 de = Glas
 ja = グラス
 it = Vetro
+vi = Kính
+ko = 유리
 
 [sounds.bubble]
 note = UI Sounds' value: the voice made of bubbles
@@ -34,3 +38,5 @@ fr = Bulle
 de = Blase
 ja = バブル
 it = Bolla
+vi = Bong bóng
+ko = 물방울

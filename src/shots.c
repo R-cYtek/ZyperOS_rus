@@ -2,6 +2,7 @@
 #include "lastboot.h"
 #include "ds/hover.h"
 #include "shots.h"
+#include "sync_screen.h"
 #include "usb_mode_screen.h"
 #include "cheats_screen.h"
 #include "aout_route.h"
@@ -126,6 +127,7 @@ const char *shot_look, *shot_look_page;
 int shot_homesys = -1;     /* --homesys-page ROW: MENU > Home Systems' page */
 int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_lights_pick = -1; /* --lights-pick ROW: that row's list over it (--pick-at for its cursor) */
+const char *shot_sync;     /* --sync KIND: a page of Sync's (src/sync_screen.h) */
 int shot_coreopts = -1;    /* --coreopts-page ROW: Core Settings host shot */
 int shot_look_row;
 int shot_kb, shot_kb_layer;
@@ -566,6 +568,13 @@ bool shot_status_parse(const char *spec)
 		/* File Transfer behind the shelf: xfer=on, nothing moving; xfer=62,
 		 * files moving and the ring that far round */
 		else if (!strcmp(w, "xfer=on")) shot_st.m.xfer = true;
+		/* Sync: sync=40 files moving and the ring that far, sync=cut the
+		 * arrows in warning after a cut */
+		else if (!strcmp(w, "sync=cut")) shot_st.m.sync = STATUS_SYNC_WARN;
+		else if (!strncmp(w, "sync=", 5) && w[5] >= '0' && w[5] <= '9') {
+			shot_st.m.sync = STATUS_SYNC_RING;
+			shot_st.m.sync_pct = atoi(w + 5);
+		}
 		else if (!strcmp(w, "usb=on")) shot_st.m.usb = true;
 		/* System Update downloading behind: update=42, the ring that far */
 		else if (!strncmp(w, "update=", 7) && w[7] >= '0' && w[7] <= '9') {
@@ -1248,7 +1257,8 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_STORE_MEDIA_FOLDER: cq_text(q, out, n, item ? item : "Lo-fi Beats", gb); break;
 	case CQ_STORE_MEDIA_FILE: cq_text(q, out, n, item ? item : "Rainy Night.mp3", kb); break;
 	case CQ_STORE_ORPHAN_PORT: cq_text(q, out, n, item ? item : "Stardew Valley", gb); break;
-	case CQ_GAME_DELETE: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
+	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
+	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
 	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
@@ -1844,6 +1854,10 @@ static void shot_compose_once(app *a)
 			        db_dev() ? "open" : "NOT OPEN", all, key, own,
 			        a->sys.count > 0 ? a->view[a->sys_cursor].shader : -1, a->sys.count);
 			shot_failed = 1;
+			/* and its --press goes nowhere: on the row the cursor falls back
+			 * to (the first, Search Games) A opened the keyboard, which
+			 * waits for keys, and the shot never ended */
+			shot_key = -1;
 		}
 		shot_menu_sel = k < n ? k : 0;
 		shot_menu_label = NULL;   /* found once, for --flip's second draw too */
@@ -2051,6 +2065,7 @@ static void shot_compose_once(app *a)
 	if (shot_look_page) shot_draw_look(a);
 	if (shot_homesys >= 0) homesys_shot_draw(a, shot_homesys);
 	if (shot_lights >= 0) lights_shot_draw(a, shot_lights);
+	if (shot_sync) sync_shot(a, shot_sync);
 	if (shot_lights_pick >= 0) {
 		const char *label = NULL;
 		const menu_choice *ch = lights_shot_choice(shot_lights_pick, &label);
@@ -2083,6 +2098,7 @@ static void shot_compose_once(app *a)
 		downloads_rows_report(a);
 		bgm_rows_report(a);
 		hud_rows_report(a);
+		hotkeys_rows_report(a);
 		shot_rows_report = 0;   /* once: --flip composes the shot twice */
 	}
 	if (shot_hover_sweep) {
@@ -2686,6 +2702,16 @@ static void shot_compose_once(app *a)
 			 * (core_resume_fresh) */
 			shot_notice_head = T(S_POPUP_CORESTATE_HEAD);
 			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_CORESTATE_BODY));
+		} else if (!strcmp(shot_popup, "bios") || !strcmp(shot_popup, "bios_from")) {
+			/* A DS game started from its save, its resume made with other
+			 * BIOS files (ds_bios_fresh), the device that made it said
+			 * when Sync knows it */
+			static char head[160];
+
+			if (!strcmp(shot_popup, "bios_from")) snprintf(head, sizeof head, T(S_POPUP_BIOS_HEAD_FROM), "R36S 1A2B");
+			else snprintf(head, sizeof head, "%s", T(S_POPUP_BIOS_HEAD));
+			shot_notice_head = head;
+			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_BIOS_BODY));
 		} else if (!strcmp(shot_popup, "battsave")) {
 			/* "Battery almost empty" over a port (DESIGN.md 11.78): what
 			 * the launcher renders for portkeys as it hands over
@@ -2894,11 +2920,9 @@ static void shot_compose_once(app *a)
 		}
 		if (kind) {
 			levels_shot(kind, val, shot_osd_boost);
+			/* A hold full is done there: MENU's check, the open padlock,
+			 * the solid house */
 			plat_osd_show(kind, val, shot_osd_max(kind));
-			/* A hold full is done: MENU's check, the open padlock, the
-			 * solid house */
-			if ((kind == OSDBAR_MENU || kind == OSDBAR_UNLOCK || kind == OSDBAR_HOME) && val >= OSDBAR_HOLD_STEPS)
-				plat_osd_hold_done();
 			SDL_Delay(OSDBAR_IN_MS + 10);
 			plat_draw_osd(a->r);
 		}
@@ -3411,9 +3435,6 @@ static void shot_tour_draw(app *a)
 	if (shot_osd_kind) {
 		levels_shot(shot_osd_kind, shot_osd_val, shot_osd_boost);
 		plat_osd_show(shot_osd_kind, shot_osd_val, shot_osd_max(shot_osd_kind));
-		if ((shot_osd_kind == OSDBAR_MENU || shot_osd_kind == OSDBAR_UNLOCK || shot_osd_kind == OSDBAR_HOME) &&
-		    shot_osd_val >= OSDBAR_HOLD_STEPS)
-			plat_osd_hold_done();
 		SDL_Delay(OSDBAR_IN_MS + 10);
 		plat_draw_osd(a->r);
 	}

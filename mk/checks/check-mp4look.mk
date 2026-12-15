@@ -1,4 +1,5 @@
 CHECKS += check-mp4look
+#@ handhelds
 #| MP4's Player Looks' motion: bars up at once and down on follow at any frame rate, caps held for
 #| peak-hold and down with gravity, at rest after, the bands over a look's bars; the tape's styles
 #| (Pinstripe the default, Up and Down round the kept ones), its number and side, the pixel tape's

@@ -12,6 +12,15 @@
 // update alike: an update writes the boot partition too. An image from before
 // the Brick Pro has no a/brickpro.dtb, and is refused: its card would boot
 // the Brick's tree, and a Brick Pro's screen stays white on it.
+//
+// A handheld on an image whose boards are picked (the R36S's) is one of those
+// boards: the Powkiddy RGB20S is the R36S's row "rgb20s" (r36s.rs), whose
+// lines in r36s-boot.txt are its panel, which names the handheld, and its
+// motor's parts. So its card is written with that board's lines, as the
+// Board step would write them, and an image with no overlays for them (one
+// from before it) is refused the same way.
+
+use crate::cards::Device;
 
 use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
 
@@ -25,6 +34,59 @@ const KEY: &str = "zy_handheld=";
 /// `id`: its device tree in the first slot, beside the Brick's a/brick.dtb
 pub fn tree(id: &str) -> String {
     format!("a/{id}.dtb")
+}
+
+/// The board of an image whose boards are picked that a handheld it carries
+/// is (the RGB20S's on the R36S's): its row in that image's boards, by the
+/// handheld's id. None for a handheld named by a line of its own (the Brick
+/// Pro)
+pub fn board_of(d: Device) -> Option<&'static crate::r36s::Board> {
+    if !d.carried() {
+        return None;
+    }
+    d.image().spec().boards.iter().find(|b| b.id == d.id())
+}
+
+/// The files in an image's boot partition that say it carries handheld `d`:
+/// its device tree (the Brick Pro's), or its board's overlays (the RGB20S's
+/// panel and parts)
+pub fn files(d: Device) -> Vec<String> {
+    match board_of(d) {
+        Some(b) => b
+            .panel
+            .map(|p| format!("overlays/panel-{p}.dtbo"))
+            .into_iter()
+            .chain(b.parts.map(|p| format!("overlays/board-{p}.dtbo")))
+            .collect(),
+        None => vec![tree(d.id())],
+    }
+}
+
+/// Whether a boot partition's FAT has every file that says it carries `d`
+pub fn carries(boot: &[u8], d: Device) -> Result<bool, String> {
+    for f in files(d) {
+        if !has(boot, &f)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// A boot partition's FAT with the lines that make it handheld `d`'s card:
+/// its board's in r36s-boot.txt (r36s::into_boot), or brick-boot.txt naming
+/// it (into_boot)
+pub fn into_card(boot: Vec<u8>, d: Device) -> Result<Vec<u8>, String> {
+    match board_of(d) {
+        Some(b) => {
+            for f in files(d) {
+                if !has(&boot, &f)? {
+                    return Err(format!("This image is older than this handheld: it has no {f}. Choose a newer image. Nothing was written."));
+                }
+            }
+            crate::r36s::into_boot(boot, b.id)
+        }
+        None => into_boot(boot, d.id()),
+    }
 }
 
 /// brick-boot.txt for handheld `id`
@@ -229,5 +291,50 @@ mod tests {
         assert_eq!(written[(1 << 20) + boot.len()..], image[(1 << 20) + boot.len()..]);
         let on_card = boot_txt(&written[1 << 20..(1 << 20) + boot.len()]).unwrap();
         assert_eq!(on_card.as_deref().and_then(named_in), Some("brickpro"));
+    }
+
+    /// The RGB20S on the R36S's image is its board there: the card gets that
+    /// row's lines in r36s-boot.txt, its panel and its parts, and no
+    /// brick-boot.txt; an image from before it is refused
+    #[test]
+    fn the_rgb20s_card_is_the_r36s_card_with_its_boards_lines() {
+        use crate::cards::dev;
+        use crate::r36s::{panel_in, parts_in, handheld_in, PANELS};
+        let rgb = dev("rgb20s");
+        assert_eq!(board_of(rgb).map(|b| b.id), Some("rgb20s"));
+        assert_eq!(board_of(dev("brickpro")), None, "the Brick Pro is named by its own line");
+        assert_eq!(board_of(dev("r36s")), None, "an image's own handheld carries nothing");
+        assert_eq!(files(rgb), ["overlays/panel-rgb20s.dtbo", "overlays/board-rgb20s.dtbo"]);
+        assert_eq!(files(dev("brickpro")), ["a/brickpro.dtb"]);
+        let boot = crate::r36s::tests::r36s_boot(&PANELS);
+        assert!(carries(&boot, rgb).unwrap());
+        let out = into_card(boot, rgb).unwrap();
+        let text = crate::r36s::boot_txt(&out).unwrap();
+        assert_eq!((panel_in(&text), parts_in(&text), handheld_in(&text)), (Some("rgb20s"), Some("rgb20s"), None));
+        assert_eq!(boot_txt(&out).unwrap(), None, "no brick-boot.txt on an R36S's card");
+        // An image from before it: no overlays for it, refused
+        let old = crate::r36s::tests::r36s_boot(&["0", "1", "2", "3", "4", "4v22", "plus"]);
+        assert!(!carries(&old, rgb).unwrap());
+        let e = into_card(old, rgb).unwrap_err();
+        assert!(e.contains("overlays/panel-rgb20s.dtbo") && e.contains("Nothing was written"), "{e}");
+        // The Brick Pro still gets its line
+        let pro = into_card(brick_boot(true), dev("brickpro")).unwrap();
+        assert_eq!(boot_txt(&pro).unwrap().as_deref(), Some("zy_handheld=brickpro\n"));
+    }
+
+    /// An R36S image says it carries the RGB20S where it has its overlays,
+    /// and the Brick Pro is still read from the Brick's
+    #[test]
+    fn an_r36s_image_carries_the_rgb20s_from_its_overlays() {
+        use crate::cards::dev;
+        let dir = std::env::temp_dir().join(format!("zyperos-carried-r36s-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("r36s.img");
+        std::fs::write(&p, image_with(&crate::r36s::tests::r36s_boot(&crate::r36s::PANELS))).unwrap();
+        assert_eq!(crate::image::device_of(&p).unwrap(), Some(dev("r36s")));
+        assert_eq!(crate::image::carries(&p, dev("r36s")).unwrap(), vec![dev("rgb20s")]);
+        std::fs::write(&p, image_with(&crate::r36s::tests::r36s_boot(&["4", "4v22"]))).unwrap();
+        assert_eq!(crate::image::carries(&p, dev("r36s")).unwrap(), vec![], "an image from before it");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -99,6 +99,19 @@ bool usbport_xfer_ask(bool drive, bool cable, bool met, bool configured);
  * and File Transfer not on behind the shelf (`xfer_on`: its row opens it
  * again, as it always did). Otherwise the row opens File Transfer. */
 bool usbport_drive_ask(bool drive, bool computer, bool xfer_on);
+/* Whether File Transfer goes over the cable: MENU's one row for it and the
+ * screen that row opens (main.c's xfer_link_up, xfer_screen.c's xs_open),
+ * with the cable a way now (`cable`, plat_cable_way) and Wi-Fi on a network
+ * (`wifi_net`). The cable, while it is a way - but on a port that is a host
+ * by default and that nothing holds, a free port is only taken for a
+ * computer's cable (no computer can be seen there, above), because Wi-Fi
+ * used to come only through that port: an adapter in it, or a chip on its
+ * lines. Wi-Fi of the board's own beside the port (an RK915 on the sdio, the
+ * R36 Ultra's) leaves the port free with Wi-Fi up, and the row said USB File
+ * Transfer with the handheld on a network, Wi-Fi File Transfer nowhere. So
+ * there a network makes it Wi-Fi's, as on the Brick with no computer seen;
+ * with none, the cable's. A port File Transfer holds stays the cable's. */
+bool usbport_cable_first(bool cable, bool wifi_net);
 /* At the launcher's start: a hold a launcher before this one left (a crash)
  * removed. Whether there was one. */
 bool usbport_reset(void);

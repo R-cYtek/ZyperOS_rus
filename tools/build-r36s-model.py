@@ -32,6 +32,8 @@ import bpy
 from mathutils import Vector, Matrix
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import model_shoulders   # the R36S family's shoulder keys
 OUT = ROOT / 'build/r36s-model'
 OUT.mkdir(parents=True, exist_ok=True)
 bpy.ops.object.select_all(action='SELECT')
@@ -333,29 +335,44 @@ side_slot('TF2 slot',11,-1,12.0)
 side_key('Volume rocker',13.2,3.0,1,39.7)
 side_slot('TF1 slot',11,1,11.0)
 
-# The shoulders: tall paddles on the grip's top, behind the thin part, from
-# the ledge up to z 21.0, L1 and R1 15.0 wide at +-30.7, L2 and R2 14.4 wide
-# at +-13.1 (iFixit's photo of the back). GUESS: their depth, as the grip's
-# less 1 mm, and their rounding.
-# Each a black paddle angled back: from just behind the thin part to past
-# the grip's back, further at its top (the product photo's back view).
-# GUESS: 2.0 past the back at the ledge, 4.5 at the top.
-def paddle(name,x,w):
-    y0,yb,yt=THIN_BACK+.3,GRIP_BACK+2.0,GRIP_BACK+4.5
-    z0,z1=LEDGE-.5,21.0
-    x0,x1=x-w/2+.3,x+w/2-.3
-    v=[(x0,y0,z0),(x1,y0,z0),(x1,yb,z0),(x0,yb,z0),(x0,y0,z1),(x1,y0,z1),(x1,yt,z1),(x0,yt,z1)]
-    f=[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)]
-    ob=mesh(name,v,f,plastic); consistent(ob)
+# The shoulders: the R36S family's caps (tools/model_shoulders.py), four
+# side by side over the step at the grip's top: L1 and R1 15.0 wide at
+# +-30.7, L2 and R2 14.4 wide at +-13.1 (iFixit's photo of the back). Their
+# names moulded in their backs, over the crest.
+def shoulder_cap(name,x,w,G,T,Zs,mat):
+    """One of the R36S family's shoulder caps (tools/model_shoulders.py), w
+    wide about x, on a back whose grip is G deep and thin part T, stepping
+    at Zs: its side outline along x, cut to a shield seen from behind, its
+    edges rounded"""
+    prof=model_shoulders.outline(G,T,Zs)
+    n=len(prof)
+    v=[(xx,yy,zz) for xx in (x-w/2,x+w/2) for yy,zz in prof]
+    f=[tuple(reversed(range(n))),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    ob=mesh(name,v,f,mat); consistent(ob)
+    # Its back is a shield: flat at the top end, round at the foot (a half
+    # circle as wide as the key), so cut by that outline laid on the back
+    (fy,fz),lean,length=model_shoulders.face(G,T,Zs)
+    plan=rounded(name+' plan',w,length+2,40,(1.0,w/2-.01),(0,0,0),None)
+    plan.rotation_euler=(lean,0,0); plan.location=(x,fy,fz)
+    bpy.context.view_layer.objects.active=plan; plan.select_set(True)
+    bpy.ops.object.transform_apply(location=True,rotation=True,scale=True); plan.select_set(False)
+    bpy.context.view_layer.objects.active=ob
+    mod=ob.modifiers.new('Plan','BOOLEAN'); mod.operation='INTERSECT'; mod.solver='EXACT'; mod.object=plan
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    objects.remove(plan); bpy.data.objects.remove(plan,do_unlink=True)
     bpy.context.view_layer.objects.active=ob; ob.select_set(True)
-    mod=ob.modifiers.new('Rounded paddle','BEVEL'); mod.width=1.2; mod.segments=4
-    bpy.ops.object.modifier_apply(modifier=mod.name); ob.select_set(False)
+    mod=ob.modifiers.new('Rounded cap','BEVEL'); mod.width=1.0; mod.segments=4
+    mod.limit_method='ANGLE'; mod.angle_limit=math.radians(35)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    for poly in ob.data.polygons: poly.use_smooth=True
+    ob.select_set(False)
     return ob
 for prefix,side in [('L',-1),('R',1)]:
     for n,x,w in [('1',30.7,15.0),('2',13.1,14.4)]:
         name=prefix+n
-        paddle(name,side*x,w)
-        text(name+' marking',name,2.4,(side*x,GRIP_BACK+3.5,16.5),printed,(math.pi/2-.38,0,math.pi))
+        shoulder_cap(name,side*x,w,GRIP_BACK,THIN_BACK,LEDGE,plastic)
+        my,lean=model_shoulders.surface(4.5,GRIP_BACK,THIN_BACK)
+        text(name+' marking',name,2.0,(side*x,my+.15,LEDGE+4.5),printed,(math.pi/2-lean,0,math.pi))
 
 # The back: a rectangular panel on the thin part (the product photo's
 # back view), and the grip's back ribbed across. GUESS: their sizes.

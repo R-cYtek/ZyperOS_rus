@@ -9,8 +9,10 @@
  * their places and sizes, the shoulders on the back ledge, and the back
  * view that shows them; the TrimUI Smart Pro's (src/device/smartpro_model.c);
  * the R36S's (src/device/r36s_model.c), the R36S Plus's
- * (src/device/r36splus_model.c), the R36H's (src/device/r36h_model.c) and
- * the TrimUI Brick Pro's (src/device/brickpro_model.c). Built with every handheld's profile (config/handhelds): a handheld whose
+ * (src/device/r36splus_model.c), the R36H's (src/device/r36h_model.c), the
+ * Powkiddy RGB20S's (src/device/rgb20s_model.c), the TrimUI Brick Pro's
+ * (src/device/brickpro_model.c) and the TrimUI Smart Pro S's
+ * (src/device/smartpros_model.c). Built with every handheld's profile (config/handhelds): a handheld whose
  * profile has a model of its own and no row in FACTS fails, never passes
  * unlooked at. No SDL. */
 #include <math.h>
@@ -23,6 +25,7 @@
 #include "../src/device/r36splus_measures.h"   /* the thin part */
 #include "../src/device/r36h_measures.h"
 #include "../src/device/brickpro_measures.h"   /* the Brick Pro's, from TrimUI's sheet and views */
+#include "../src/device/rgb20s_measures.h"   /* the thin part */
 #include "../src/design.h"
 
 static int fails, checks;
@@ -179,6 +182,59 @@ static void smartpro(void)
 	ck(m->front.s * 188.0f < 620.0f, "smartpro: as wide in the tutorial as its column on a 16:9 canvas");
 	ck(m->keep_tour.w > 0 && m->keep_tour.h > 0 && m->keep_tab.w > 0 && m->keep_tab.h > 0,
 	   "smartpro: its kept boxes (--handheld-box holds them)");
+}
+
+/* The TrimUI Smart Pro S's, as src/device/smartpros_model.c has them: the
+ * Smart Pro's body, art, views and every key of the Smart Pro's at its place
+ * (smartpro_measures.h) but POWER, reworked; the sticks' caps, L3 and R3,
+ * where the art draws the Smart Pro's sticks; and HOME on the top edge,
+ * between POWER and the USB-C port in the middle, in their band */
+static void smartpros(void)
+{
+	const td_model *m = &td_model_smartpros, *sp = &td_model_smartpro;
+	const td_part *pw = td_part_of(m, TD_POWER), *home = td_part_of(m, TD_HOME);
+	const td_part *l3 = td_part_of(m, TD_L3), *r3 = td_part_of(m, TD_R3);
+	const td_part *vd = td_part_of(m, TD_VOLDN);
+	int i, top = 0, front = 0, sides = 0, same = 1;
+
+	keys_once(m);
+	ck(m->art == sp->art && m->body_w == sp->body_w && m->body_h == sp->body_h,
+	   "smartpros: the Smart Pro's art and its 188 x 80 body");
+	for (i = 0; i < m->n_parts; i++) {
+		const td_part *p = &m->parts[i];
+
+		top += p->face == TD_FACE_TOP;
+		front += p->face == TD_FACE_FRONT;
+		sides += p->face == TD_FACE_LEFT || p->face == TD_FACE_RIGHT || p->face == TD_FACE_LEDGE;
+		ck(fabsf(p->x) + p->r < 94.0f, "smartpros: every key inside the body's width");
+		if (p->face == TD_FACE_FRONT) ck(fabsf(p->z) + p->r < 40.0f, "smartpros: a front key inside its height");
+	}
+	ck(front == 10 && top == 8 && sides == 0,
+	   "smartpros: ten keys on the front (the sticks' too), eight on the top edge, none on the sides");
+	for (i = 0; i < sp->n_parts; i++) {
+		const td_part *p = &sp->parts[i];
+
+		if (p->key != TD_POWER) same &= is(m, p->key, p->face, p->x, p->z, p->r);
+	}
+	ck(same, "smartpros: every key of the Smart Pro's but POWER where the Smart Pro has it");
+	ck(l3 && r3 && is(m, TD_L3, TD_FACE_FRONT, -73.0f, -12.2f, 4.8f) && is(m, TD_R3, TD_FACE_FRONT, 72.9f, -12.2f, 4.8f),
+	   "smartpros: L3 and R3 the sticks' caps, where the Smart Pro's art draws its sticks");
+	ck(pw && home && vd && pw->face == TD_FACE_TOP && home->face == TD_FACE_TOP &&
+	   pw->x + pw->r < home->x - home->r && home->x + home->r < -8.8f / 2.0f && home->z == pw->z,
+	   "smartpros: HOME on the top edge right of POWER, left of the USB-C port, as proud as POWER");
+	ck(pw && near(pw->x, -35.7f) && near(pw->r, 4.5f) && home && near(home->x, -20.8f) && near(home->r, 2.05f),
+	   "smartpros: POWER and HOME as TrimUI's pictures of the Smart Pro S measure them");
+	ck(m->lean_centre == sp->lean_centre, "smartpros: the Smart Pro's front keys, none in the middle");
+	ck(view_is(m->front, sp->front.deg, sp->front.s, sp->front.pitch) &&
+	   view_is(m->top, sp->top.deg, sp->top.s, sp->top.pitch) &&
+	   view_is(m->right, sp->right.deg, sp->right.s, sp->right.pitch) &&
+	   view_is(m->left, sp->left.deg, sp->left.s, sp->left.pitch) &&
+	   view_is(m->both, sp->both.deg, sp->both.s, sp->both.pitch) &&
+	   view_is(m->back, sp->back.deg, sp->back.s, sp->back.pitch) &&
+	   view_is(m->tab, sp->tab.deg, sp->tab.s, sp->tab.pitch), "smartpros: the Smart Pro's views");
+	ck(m->keep_tour.w > 0 && m->keep_tour.h > 0 && m->keep_tab.w > 0 && m->keep_tab.h > 0,
+	   "smartpros: its kept boxes (--handheld-box holds them)");
+	ck(!td_spins(m, 1u << TD_DPAD | 1u << TD_HOME), "smartpros: no back ledge to turn round to");
 }
 
 /* The R36S's as src/device/r36s_model.c measures it on photos of a real
@@ -364,6 +420,83 @@ static void r36splus(void)
 	ck(m->flat && m->flat->screen.w == m->flat->screen.h && m->flat->screen.w < m->flat->glass.w &&
 	   m->flat->screen.h < m->flat->glass.h, "r36splus: a square screen inside its glass");
 	ck(td_spins(m, 1u << TD_DPAD | 1u << TD_L1), "r36splus: the d-pad's lesson turns round to L1");
+}
+
+/* The Powkiddy RGB20S's as src/device/rgb20s_model.c draws it from
+ * rgb20s_measures.h: a layout of its own on a body the R36S's size, each key
+ * on its face, inside the body and clear of the glass and of the others,
+ * the side keys across the thin part, the shoulders side by side on the
+ * back's ridge, and the R36S's views. The numbers are the measures file's
+ * alone, so a measured guess changes one place. */
+static void rgb20s(void)
+{
+	const td_model *m = &td_model_rgb20s, *r = &td_model_r36s;
+	const td_part *dp = td_part_of(m, TD_DPAD), *a = td_part_of(m, TD_A), *b = td_part_of(m, TD_B);
+	const td_part *x = td_part_of(m, TD_X), *y = td_part_of(m, TD_Y), *fn = td_part_of(m, TD_MENU);
+	const td_part *se = td_part_of(m, TD_SELECT), *st = td_part_of(m, TD_START);
+	const td_part *l3 = td_part_of(m, TD_L3), *r3 = td_part_of(m, TD_R3);
+	const td_part *up = td_part_of(m, TD_VOLUP), *dn = td_part_of(m, TD_VOLDN), *pw = td_part_of(m, TD_POWER);
+	const td_part *l1 = td_part_of(m, TD_L1), *l2 = td_part_of(m, TD_L2);
+	const td_part *r2 = td_part_of(m, TD_R2), *r1 = td_part_of(m, TD_R1);
+	const float half_w = m->body_w / 2.0f, half_h = m->body_h / 2.0f;
+	const float glass_low = m->flat ? m->flat->glass.y - m->flat->glass.h / 2.0f : 0.0f;
+	const td_part *front[] = { dp, a, b, x, y, fn, se, st, l3, r3 };
+	bool inside = true, apart = true, under = true;
+	unsigned i, j;
+	int k;
+
+	keys_once(m);
+	ck(m->art == TD_ART_RGB20S && near(m->body_w, 83.0f) && near(m->body_h, 120.0f),
+	   "rgb20s: its own art, the listings' 83 x 120 body");
+	for (i = 0; i < sizeof front / sizeof front[0]; i++) {
+		const td_part *p = front[i];
+
+		if (!p || p->face != TD_FACE_FRONT) { inside = false; continue; }
+		inside &= p->x - p->r > -half_w && p->x + p->r < half_w && p->z - p->r > -half_h;
+		under &= p->z + p->r < glass_low;
+		for (j = i + 1; j < sizeof front / sizeof front[0]; j++)
+			if (front[j]) apart &= clear(p, front[j]);
+	}
+	ck(inside, "rgb20s: every front key on the front, inside the body");
+	ck(under, "rgb20s: every front key under the glass");
+	ck(apart, "rgb20s: no two front keys over each other");
+	ck(dp && a && b && x && y && dp->x < 0.0f && a->x > y->x && x->z > b->z && y->x > 0.0f &&
+	   x->x > y->x && x->x < a->x && b->x > y->x && b->x < a->x,
+	   "rgb20s: the d-pad on the left, A B X Y on the right, A right, B bottom, X top, Y left");
+	ck(l3 && r3 && se && near(l3->x, -r3->x) && l3->z == r3->z && l3->z > se->z && l3->z > dp->z + dp->r,
+	   "rgb20s: the sticks under the glass either side, over SELECT, START and the d-pad");
+	ck(fn && se && st && fn->x == 0.0f && near(se->x, -st->x) && se->z == st->z && se->z > fn->z &&
+	   fn->z > dp->z - dp->r && fn->r > se->r,
+	   "rgb20s: SELECT and START either side of the middle, FN, wider, under them, level with the d-pad");
+	ck(a && fn && dp && se && a->r == y->r && x->r == b->r && se->r == st->r && dp->r > a->r,
+	   "rgb20s: A B X Y one size, SELECT and START one size");
+	ck(up && dn && up->face == TD_FACE_RIGHT && dn->face == TD_FACE_RIGHT && up->z > dn->z &&
+	   near(up->z - up->r, dn->z + dn->r), "rgb20s: the volume rocker on the right, VOL+ the top half");
+	ck(pw && pw->face == TD_FACE_LEFT && pw->z > 30.0f && pw->z + pw->r < half_h,
+	   "rgb20s: POWER on the left side, near the top");
+	ck(!td_part_of(m, TD_F1) && !td_part_of(m, TD_F2), "rgb20s: no brightness keys of its own");
+	for (k = 0; k < m->n_parts; k++)
+		if (m->parts[k].face == TD_FACE_LEFT || m->parts[k].face == TD_FACE_RIGHT)
+			ck(near(m->parts[k].x, pw->x) && pw->x > -RGB20S_DEPTH / 2.0f &&
+			   pw->x < -RGB20S_DEPTH / 2.0f + RGB20S_THIN,
+			   "rgb20s: a side key across the thin part");
+	ck(l1 && l2 && r2 && r1 && l1->face == TD_FACE_LEDGE && l2->face == TD_FACE_LEDGE &&
+	   r2->face == TD_FACE_LEDGE && r1->face == TD_FACE_LEDGE, "rgb20s: L1 L2 R2 R1 on the ridge");
+	ck(l1 && l2 && r2 && r1 && l1->x + l1->r <= l2->x - l2->r && l2->x + l2->r <= 0.0f &&
+	   r2->x - r2->r >= 0.0f && r2->x + r2->r <= r1->x - r1->r &&
+	   l1->x - l1->r >= -half_w && r1->x + r1->r <= half_w && l1->z < half_h && l1->z > RGB20S_LEDGE_Z,
+	   "rgb20s: L1, L2, R2, R1 from left to right, side by side, inside the body, standing up off the ridge");
+	ck(m->lean_centre > st->x + st->r - 0.01f && m->lean_centre < y->x - y->r,
+	   "rgb20s: FN, SELECT and START the middle, Y not");
+	ck(!memcmp(&m->front, &r->front, sizeof m->front) && !memcmp(&m->right, &r->right, sizeof m->right) &&
+	   !memcmp(&m->left, &r->left, sizeof m->left) && !memcmp(&m->back, &r->back, sizeof m->back) &&
+	   !memcmp(&m->tab, &r->tab, sizeof m->tab),
+	   "rgb20s: the R36S's views: it is as tall, so as tall in the tutorial and on the Controls tab");
+	ck(m->flat && m->keep_tour.w > 0 && m->keep_tab.w > 0, "rgb20s: drawn flat, its kept boxes");
+	ck(m->flat && near(m->flat->screen.w / m->flat->screen.h, 4.0f / 3.0f) &&
+	   m->flat->screen.w < m->flat->glass.w && m->flat->screen.h < m->flat->glass.h,
+	   "rgb20s: a 4:3 screen inside its glass");
+	ck(td_spins(m, 1u << TD_DPAD | 1u << TD_L1), "rgb20s: the d-pad's lesson turns round to L1");
 }
 
 /* The TrimUI Brick Pro: TrimUI's sheet's 86 x 130 body and the key places
@@ -564,7 +697,9 @@ static const struct { const char *id; const td_model *model; void (*facts)(void)
 	{ "g350", &td_model_g350, g350 },
 	{ "r36splus", &td_model_r36splus, r36splus },
 	{ "r36h", &td_model_r36h, r36h },
+	{ "rgb20s", &td_model_rgb20s, rgb20s },
 	{ "brickpro", &td_model_brickpro, brickpro },
+	{ "smartpros", &td_model_smartpros, smartpros },
 };
 
 #define ZY_PROFILE(id) &device_profile_##id,

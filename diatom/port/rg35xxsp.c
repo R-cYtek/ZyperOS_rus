@@ -50,8 +50,8 @@
 #include "../../src/device/rg35xxsp_levels.h"
 #include "../../src/device/rg35xxsp_gpu.h"
 /* The H616 codec's controls and windows */
-#define GAIN_CTL         RG35XXSP_GAIN_CTL
-#define GAIN_RAW_MAX     RG35XXSP_GAIN_RAW_MAX
+#define RK_GAIN_CTL      RG35XXSP_GAIN_CTL
+#define RK_GAIN_RAW_MAX  RG35XXSP_GAIN_RAW_MAX
 #define SPK_ATT_TOP      RG35XXSP_SPK_ATT_TOP
 #define SPK_ATT_BOTTOM   RG35XXSP_SPK_ATT_BOTTOM
 #define HP_ATT_TOP       RG35XXSP_HP_ATT_TOP
@@ -70,7 +70,9 @@ static void sp_audio_route(void);
 #define RK_GPU_LIGHT     RG35XXSP_GPU_LIGHT
 #define RK_GPU_MEDIUM    RG35XXSP_GPU_MEDIUM
 #define RK_GPU_TOP       RG35XXSP_GPU_TOP
-#define HUD_ZONE_A       "cpu-thermal"
+#define RK_HUD_ZONE_A    "cpu-thermal"
+#define RK_HUD_ZONE_B    "gpu-thermal"
+#define RK_HUD_BATTERY   "/sys/class/power_supply/battery/capacity"
 #define RK_STICKS        0
 #define RK_JACK          0
 #define RK_DMC           0

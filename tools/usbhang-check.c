@@ -38,6 +38,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -122,41 +123,148 @@ static void wait_idle(unsigned ms)
 
 /* ---- a fake soft_connect: a FIFO, read by a thread that can stop --------- */
 
+/* The reader has the FIFO open while it reads and closed while paused, so a
+ * writer's open waits for it as a driver's file waits for nobody. It never
+ * blocks but in poll(), on the FIFO and on g_wake, a pipe the check writes a
+ * byte to when it wants something of it: to pause (it closes the FIFO and
+ * says so), to go on, to read all there is now (a drain: every writer done,
+ * the bytes in the FIFO), or to end. It used to block in open() and read(),
+ * let out by a writer the check opened and closed (reader_poke): with
+ * another writer still holding the FIFO, read() went on waiting after that
+ * close, and the teardown waited for the thread in pthread_join for ever
+ * (3 of 64 runs beside busy processes; a run beside others held its slot
+ * 4 h 42 min, 2026-12-13) */
 static char            g_sc[160];
 static char            g_got[256];
-static volatile bool   g_paused, g_reader_on;
+static bool            g_paused, g_reader_on = true, g_open;
+static unsigned        g_drain_asked, g_drain_done;
+static int             g_wake[2] = { -1, -1 };
 static pthread_mutex_t g_got_mx = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  g_said = PTHREAD_COND_INITIALIZER;
+
+static void took_in(const char *buf)
+{
+	if (g_got[0]) strncat(g_got, " ", sizeof g_got - strlen(g_got) - 1);
+	strncat(g_got, buf, sizeof g_got - strlen(g_got) - 1);
+}
 
 static void *reader(void *arg)
 {
+	int fd = -1;
+
 	(void)arg;
+	pthread_mutex_lock(&g_got_mx);
 	while (g_reader_on) {
+		struct pollfd p[2];
 		char buf[64];
 		ssize_t n;
-		int fd;
+		int ready;
 
-		if (g_paused) { nap(5); continue; }
-		/* Waits for a writer, as a driver's file waits for nobody: then
-		 * all it writes, to its close */
-		if ((fd = open(g_sc, O_RDONLY)) < 0) { nap(5); continue; }
-		while ((n = read(fd, buf, sizeof buf - 1)) > 0) {
-			buf[n] = '\0';
-			pthread_mutex_lock(&g_got_mx);
-			if (g_got[0]) strncat(g_got, " ", sizeof g_got - strlen(g_got) - 1);
-			strncat(g_got, buf, sizeof g_got - strlen(g_got) - 1);
-			pthread_mutex_unlock(&g_got_mx);
+		if (g_paused && fd >= 0) {
+			close(fd);
+			fd = -1;
 		}
-		close(fd);
+		/* Not to block: no writer yet is no reason to wait here */
+		if (!g_paused && fd < 0) fd = open(g_sc, O_RDONLY | O_NONBLOCK);
+		g_open = fd >= 0;
+		if (g_drain_done != g_drain_asked) {
+			/* A drain: every writer has finished, what they wrote is in
+			 * the FIFO; all of it read now, then said */
+			while (fd >= 0 && (n = read(fd, buf, sizeof buf - 1)) > 0) {
+				buf[n] = '\0';
+				took_in(buf);
+			}
+			g_drain_done = g_drain_asked;
+		}
+		pthread_cond_broadcast(&g_said);
+		pthread_mutex_unlock(&g_got_mx);
+
+		p[0] = (struct pollfd){ g_wake[0], POLLIN, 0 };
+		p[1] = (struct pollfd){ fd, POLLIN, 0 };
+		ready = poll(p, fd >= 0 ? 2 : 1, -1);
+
+		pthread_mutex_lock(&g_got_mx);
+		if (ready <= 0) continue;
+		if (p[0].revents & POLLIN) {
+			char c[16];
+
+			while (read(g_wake[0], c, sizeof c) > 0) { }
+		}
+		if (fd >= 0 && (p[1].revents & (POLLIN | POLLHUP))) {
+			n = read(fd, buf, sizeof buf - 1);
+			if (n > 0) {
+				buf[n] = '\0';
+				took_in(buf);
+			} else if (n == 0 || errno != EAGAIN) {
+				/* The last writer gone (Linux says so, as POLLHUP until
+				 * it is opened again): opened afresh */
+				close(fd);
+				fd = -1;
+			}
+		}
 	}
+	if (fd >= 0) close(fd);
+	g_open = false;
+	pthread_cond_broadcast(&g_said);
+	pthread_mutex_unlock(&g_got_mx);
 	return NULL;
 }
 
-/* The reader let out of its open, to see a pause or its end */
-static void reader_poke(void)
+/* A word to the reader: it looks at g_paused, g_reader_on and the drain again */
+static void reader_wake(void)
 {
-	int fd = open(g_sc, O_WRONLY);
+	char c = 1;
 
-	if (fd >= 0) close(fd);
+	if (write(g_wake[1], &c, 1) < 0) { }
+}
+
+/* Until the reader has answered, CEILING ms at most (then the check fails
+ * and goes on, never waits on) */
+static bool reader_until(bool (*done)(void), unsigned ceiling)
+{
+	struct timespec end;
+	bool ok;
+
+	clock_gettime(CLOCK_REALTIME, &end);
+	end.tv_sec += ceiling / 1000;
+	end.tv_nsec += (long)(ceiling % 1000) * 1000000L;
+	if (end.tv_nsec >= 1000000000L) { end.tv_sec++; end.tv_nsec -= 1000000000L; }
+	pthread_mutex_lock(&g_got_mx);
+	while (!(ok = done()) && pthread_cond_timedwait(&g_said, &g_got_mx, &end) == 0) { }
+	ok = done();
+	pthread_mutex_unlock(&g_got_mx);
+	return ok;
+}
+
+static bool closed_now(void) { return !g_open; }
+static bool drained(void) { return g_drain_done == g_drain_asked; }
+
+/* Paused: the FIFO closed, so a writer's open waits from now on */
+static void reader_pause(void)
+{
+	pthread_mutex_lock(&g_got_mx);
+	g_paused = true;
+	pthread_mutex_unlock(&g_got_mx);
+	reader_wake();
+	CHECK(reader_until(closed_now, 5000), "the reader did not close soft_connect to pause");
+}
+
+static void reader_go_on(void)
+{
+	pthread_mutex_lock(&g_got_mx);
+	g_paused = false;
+	pthread_mutex_unlock(&g_got_mx);
+	reader_wake();
+}
+
+/* All the writers have finished (hwput idle): what they wrote, read */
+static void reader_drain(void)
+{
+	pthread_mutex_lock(&g_got_mx);
+	g_drain_asked++;
+	pthread_mutex_unlock(&g_got_mx);
+	reader_wake();
+	CHECK(reader_until(drained, 5000), "the reader did not read what soft_connect was written");
 }
 
 static void got(char *out, size_t n)
@@ -418,7 +526,7 @@ static void fresh_case(const char *state, const char *carrier, bool state_tells,
 	took = ms_now() - t0;
 	CHECK(took < 100, "%s: the caller waited %u ms", what, took);
 	wait_idle(2000);
-	nap(80);                           /* the reader's last read */
+	reader_drain();
 	got(wrote, sizeof wrote);
 	CHECK(!strcmp(wrote, want), "%s: wrote \"%s\", not \"%s\"", what, wrote, want);
 	CHECK(!say || log_has(say), "%s: \"%s\" not said", what, say);
@@ -450,7 +558,7 @@ static void owner_case(const char *state, const char *carrier, int answer, const
 	got(wrote, sizeof wrote);
 	cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", false, false, net, owner, 3, ++id });
 	wait_idle(2000);
-	nap(80);
+	reader_drain();
 	got(wrote, sizeof wrote);
 	CHECK(!wrote[0], "%s: the launcher wrote \"%s\" to soft_connect, the owner's", what, wrote);
 	if ((fd = open(path, O_RDONLY)) >= 0) {
@@ -480,7 +588,9 @@ static void check_fresh(void)
 	mkdir(path, 0700);
 	snprintf(g_sc, sizeof g_sc, "%s/udc/soft_connect", g_dir);
 	mkfifo(g_sc, 0600);
-	g_reader_on = true;
+	if (pipe(g_wake) < 0) { perror("pipe"); exit(1); }
+	fcntl(g_wake[0], F_SETFL, O_NONBLOCK);
+	fcntl(g_wake[1], F_SETFL, O_NONBLOCK);
 	pthread_create(&t, NULL, reader, NULL);
 	cable_fresh_test_probe(answered);
 	hwput_set_timeout(600);
@@ -522,9 +632,7 @@ static void check_fresh(void)
 		snprintf(net, sizeof net, "%s/net", g_dir);
 		snprintf(st, sizeof st, "%s/state", udc);
 		put_file(st, "not attached\n");
-		g_paused = true;
-		reader_poke();
-		nap(20);
+		reader_pause();
 		t0 = ms_now();
 		cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", true, false, net, NULL, 0, 0 });
 		CHECK(ms_now() - t0 < 100, "a hung fresh link held its caller %u ms", ms_now() - t0);
@@ -534,16 +642,18 @@ static void check_fresh(void)
 		cable_fresh(&(cable_fresh_cfg){ udc, "usb0", "10.42.0.2", true, false, net, NULL, 0, 0 });
 		CHECK(log_has("usb: no fresh link: the controller is still in a write"),
 		      "a second fresh link while the first hangs not left out");
-		g_paused = false;
+		reader_go_on();
 		wait_idle(2000);
-		nap(80);
+		reader_drain();
 		got(wrote, sizeof wrote);
 		CHECK(!strcmp(wrote, "disconnect connect"), "the hung fresh link, at last, wrote \"%s\"", wrote);
 		CHECK(!hwput_busy() && no_children(), "the hung fresh link's child not reaped");
 	}
 #endif
+	pthread_mutex_lock(&g_got_mx);
 	g_reader_on = false;
-	reader_poke();
+	pthread_mutex_unlock(&g_got_mx);
+	reader_wake();
 	pthread_join(t, NULL);
 }
 

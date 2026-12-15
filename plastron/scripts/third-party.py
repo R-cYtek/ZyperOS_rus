@@ -41,6 +41,9 @@ LOCAL = {
     "/brick-xr829": "XRadio: closed, not in the image or its release; ZyperOS Installer gets each player's own copy (see THIRD-PARTY.md)",
     "/work/brick-kernel/images": "plastron's build of the Brick's kernel (see THIRD-PARTY.md)",
     "/work/smartpro-kernel/images": "plastron's build of the Smart Pro's kernel, the Brick's with its own patches (see THIRD-PARTY.md)",
+    "/smartpros-gpu": "Arm: closed, not in the image or its release; ZyperOS Installer gets each player's own copy (see THIRD-PARTY.md)",
+    "/smartpros-aic": "AICSemi's, as linux-firmware has it at c46910a, aic/aic8800d80 (see THIRD-PARTY.md)",
+    "/work/smartpros-kernel/images": "plastron's build of the Smart Pro S's kernel (see THIRD-PARTY.md)",
 }
 
 

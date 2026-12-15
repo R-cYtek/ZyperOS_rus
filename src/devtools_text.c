@@ -3,7 +3,9 @@
  * shows (res/strings, src/i18n_ids.h), in each language Left/Right go
  * through, each marked where it is wider than a menu row's room in the
  * row's own type: the words a screen may cut. A shows the marked ones
- * alone, or all again. The page itself stays English; the language that is
+ * alone, or all again. The row under the cursor and a heading wider than
+ * the page slide to their ends, as every line of the pages does
+ * (dt_text). The page itself stays English; the language that is
  * on comes back as each frame's reading ends. */
 #include "devtools_page.h"
 
@@ -93,9 +95,14 @@ static void body(app *a, const SDL_Rect *r)
 		ui_text_tabular(a->r, f, num, box.x + box.w - DT_ROW_IN, ui_cap_y(f, mid), 1,
 		                wide ? m : dt_col(sel ? t->on_accent : t->text_dim));
 		/* each string cut to its room on purpose, the mark saying which
-		 * would be cut in a row */
-		ui_fit_text(f, *s ? s : "(empty)", fit, sizeof fit, box.w - 3 * DT_ROW_IN - nw);
-		ui_text(a->r, f, fit, box.x + DT_ROW_IN, ui_cap_y(f, mid), -1, *s ? c : dt_col(t->text_dim));
+		 * would be cut in a row; the one under the cursor slides to its
+		 * end, whole (dt_text) */
+		if (sel && *s) {
+			dt_text(a, f, s, box.x + DT_ROW_IN, ui_cap_y(f, mid), box.w - 3 * DT_ROW_IN - nw, c, true);
+		} else {
+			ui_fit_text(f, *s ? s : "(empty)", fit, sizeof fit, box.w - 3 * DT_ROW_IN - nw);
+			ui_text(a->r, f, fit, box.x + DT_ROW_IN, ui_cap_y(f, mid), -1, *s ? c : dt_col(t->text_dim));
+		}
 	}
 	i18n_set(was);
 	ui_fit_away(false);

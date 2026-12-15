@@ -262,6 +262,62 @@ static void smartpro(void)
 	ck(p->batt_empty_mv == 3400, "smartpro: the Brick's 3.40 V, the same chip and cell, until measured");
 }
 
+/* The Smart Pro S: an A523 of its own image in the Smart Pro's body, its
+ * facts from TrimUI's firmware 1.0.1 (src/device/smartpros_profile.c), and
+ * what ZyperOS has built for it on */
+static void smartpros(void)
+{
+	const device_profile *p = &device_profile_smartpros;
+	const dev_button *menu = dev_button_of(p, IN_MENU), *home = dev_button_of(p, IN_HOME);
+
+	ck(!strcmp(p->id, "smartpros") && !strcmp(p->userdata, "smartpros") &&
+	   !strcmp(p->boot_label, "SMARTSBOOT") && strlen(p->boot_label) <= 11,
+	   "smartpros: its id, folder and boot label (a FAT label, 11 at most)");
+	ck(p->screen.panel_w == 720 && p->screen.panel_h == 1280 && p->screen.turn % 180 == 90 &&
+	   p->screen.aspect_w == 16 && p->screen.aspect_h == 9 &&
+	   near(p->screen.active_w_mm, 109.8f) && near(p->screen.active_h_mm, 61.8f),
+	   "smartpros: the Smart Pro's 720x1280 panel, turned a quarter, 16:9, 109.8 x 61.8 mm");
+	ck(p->chords.bright == DEV_BRIGHT_MENU_VOL && p->chords.menu_on_release && p->chords.lr2_taps &&
+	   p->chords.battery_chord && p->chords.home_chord && p->chords.home_key && p->chords.stick_dpad,
+	   "smartpros: brightness on MENU+VOL, MENU on release, Home on MENU+START and on HOME, L2+R2 the "
+	   "battery on its LEDs (plastron's gauge)");
+	ck(p->model == &td_model_smartpros && p->gpu_shaders && p->gpu_frames && !p->speaker_mono &&
+	   p->wifi == DEV_WIFI_BUILTIN && p->fn_switch && p->fn_switch_job == FNS_MUTE && p->stick_gains,
+	   "smartpros: its own drawing, the GPU path, two speakers, its own Wi-Fi, the FN switch with Mute on a new card, "
+	   "sppad's stick gains");
+	ck(p->bluetooth, "smartpros: the AIC8800's Bluetooth, attached over its UART, as the Brick's for headsets and pads");
+	{
+		/* Its motor on pwm-vibrator, and only the options it needs: the
+		 * N64's Rumble Pak in both cores and PrBoom's rumble */
+		const dev_default *d;
+		int rumble = 0, other = 0;
+
+		for (d = p->coreopts; d && d->key; d++) {
+			if ((strstr(d->key, "pak1") && !strcmp(d->value, "rumble")) ||
+			    (strstr(d->key, "prboom-rumble") && !strcmp(d->value, "enabled")))
+				rumble++;
+			else
+				other++;
+		}
+		ck(p->rumble && rumble == 3 && !other,
+		   "smartpros: its motor (pwm-vibrator), the N64's Rumble Pak and Doom's rumble its only core options");
+	}
+	ck(p->side_lights == LIGHTS_ALL, "smartpros: its LEDs, as four lights, show every part of LED Lights");
+	ck(p->rgb_lights && p->light_zones && p->light_zones[0].word && !strcmp(p->light_zones[0].word, "center") &&
+	   !strcmp(p->light_zones[1].word, "left") && !strcmp(p->light_zones[2].word, "right") && !p->light_zones[3].word,
+	   "smartpros: RGB lights in three zones, the middle light and each stick's ring, as the Smart Pro's");
+	ck(p->player2 && p->link_wifi && !p->link_cable,
+	   "smartpros: Player 2 and the Link Cable over Wi-Fi, as the Smart Pro's; not on the USB cable (its Type-C "
+	   "chip has no driver: never a host)");
+	ck(p->screen_colors, "smartpros: Screen Colors on its display engine's gamma table, as the Pixel 2's");
+	ck(menu && !strcmp(menu->label, "MENU") && menu->icon == DEV_ICON_NONE && home &&
+	   !strcmp(home->label, "HOME") && dev_button_of(p, IN_L3) && dev_button_of(p, IN_R3),
+	   "smartpros: MENU and HOME as words, and the sticks' clicks");
+	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN),
+	   "smartpros: no brightness keys of its own");
+	ck(p->batt_empty_mv == 3400, "smartpros: the Smart Pro's 3.40 V, the same chip and cell, until measured");
+}
+
 /* The R36S: a start for volunteers (docs/devices/r36s.md), its facts from
  * ROCKNIX's device tree and photos of a real one */
 static void r36s(void)
@@ -528,6 +584,73 @@ static void r36h(void)
 	   "r36h: the R36S's chip, sound, power, light, USB and sensors: the same board");
 	ck(p->card_slots == r->card_slots && p->slot2_name && r->slot2_name && !strcmp(p->slot2_name, r->slot2_name),
 	   "r36h: the R36S's two card slots, TF1-OS and TF2-GAME, the second named as the R36S's: the same board");
+}
+
+/* The Powkiddy RGB20S: the R36S's board design in a case of its own with
+ * another 640x480 panel and a rumble motor, which the R36S's image carries
+ * (config/handhelds). Its profile is the R36S's but its names, FN's cap (a
+ * crescent), its motor on GPIO0_B7, which is the R36S's OTG 5 V switch, so its
+ * GPIO lines and that port's 5 V, and its 3D drawing. So a change to the
+ * R36S's board is the RGB20S's too, or this says where they part. */
+static void rgb20s(void)
+{
+	const device_profile *p = &device_profile_rgb20s, *r = &device_profile_r36s;
+	bool keys = p->n_buttons == r->n_buttons && p->input.n_keys == r->input.n_keys;
+	bool lines = p->n_gpio == r->n_gpio;
+	int i, j;
+
+	ck(!strcmp(p->id, "rgb20s") && !strcmp(p->name, "Powkiddy RGB20S") && !strcmp(p->short_name, "RGB20S"),
+	   "rgb20s: its id and names");
+	ck(!memcmp(&p->screen, &r->screen, sizeof p->screen),
+	   "rgb20s: a 640x480 panel at 4:3, not turned, the R36S's 3.5 in of glass, so its screen");
+	ck(p->model == &td_model_rgb20s && !p->model_borrowed && p->model->art == TD_ART_RGB20S,
+	   "rgb20s: its own 3D drawing (rgb20s_model.c), not the R36S's");
+	ck(!strcmp(p->kernel, r->kernel) &&
+	   !strcmp(p->userdata, r->userdata) && !strcmp(p->boot_label, r->boot_label),
+	   "rgb20s: the R36S's kernel, card folder and boot label: the R36S's image");
+	for (i = 0; keys && i < p->n_buttons; i++)
+		keys = p->buttons[i].id == r->buttons[i].id && !strcmp(p->buttons[i].label, r->buttons[i].label) &&
+		       p->buttons[i].icon == r->buttons[i].icon &&
+		       (p->buttons[i].cap == r->buttons[i].cap || p->buttons[i].id == IN_MENU);
+	for (i = 0; keys && i < p->input.n_keys; i++)
+		keys = !memcmp(&p->input.keys[i], &r->input.keys[i], sizeof p->input.keys[i]);
+	ck(keys && !memcmp(p->input.stick, r->input.stick, sizeof p->input.stick) &&
+	   !memcmp(&p->chords, &r->chords, sizeof p->chords) && !strcmp(p->sdl_pad.guid, r->sdl_pad.guid) &&
+	   !strcmp(p->sdl_pad.name, r->sdl_pad.name) && p->sdl_pad.dpad == r->sdl_pad.dpad &&
+	   p->sdl_pad.a == r->sdl_pad.a,
+	   "rgb20s: the R36S's keys, codes, sticks, chords and pad: the same pins");
+	ck(dev_button_of(p, IN_MENU) && dev_button_of(p, IN_MENU)->cap == DEV_CAP_CRESCENT &&
+	   dev_button_of(r, IN_MENU)->cap == DEV_CAP_ROUND,
+	   "rgb20s: FN a crescent on its case, the R36S's round");
+	for (j = 0; p->thermal_zones[j] && r->thermal_zones[j]; j++)
+		if (strcmp(p->thermal_zones[j], r->thermal_zones[j])) break;
+	ck(!p->thermal_zones[j] && !r->thermal_zones[j] && p->coreopts == r->coreopts &&
+	   p->bluetooth == r->bluetooth && p->gpu_shaders == r->gpu_shaders && p->gpu_frames == r->gpu_frames &&
+	   p->speaker_mono == r->speaker_mono && p->boost_vol_cells == r->boost_vol_cells &&
+	   p->fn_switch == r->fn_switch && p->fn_switch_job == r->fn_switch_job && p->stick_gains == r->stick_gains &&
+	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
+	   p->usb_shared_port == r->usb_shared_port && !memcmp(&p->usb_port, &r->usb_port, sizeof p->usb_port) &&
+	   p->no_charge_limit == r->no_charge_limit && p->screen_colors == r->screen_colors &&
+	   p->side_lights == r->side_lights && p->wifi == r->wifi && p->batt_empty_mv == r->batt_empty_mv,
+	   "rgb20s: the R36S's chip, sound, power, light, USB and sensors: the same board");
+	ck(p->card_slots == r->card_slots && p->slot2_name && r->slot2_name && !strcmp(p->slot2_name, r->slot2_name),
+	   "rgb20s: the R36S's two card slots, TF1-OS and TF2-GAME, the second named as the R36S's: the same board");
+	/* Its own: the motor on GPIO0_B7, PWM0's pin, where the R36S has its
+	 * OTG port's 5 V switch, so a fixed 5 V there (board-rgb20s.dts) */
+	ck(p->rumble && !r->rumble, "rgb20s: a motor the R36S has not (its board's overlay gives PWM0 its line)");
+	ck(!strcmp(r->usb_5v, "vcc_host") && !strcmp(p->usb_5v, "vbus_otg"),
+	   "rgb20s: its OTG port's 5 V the fixed vbus_otg its board's overlay names, not the R36S's vcc_host");
+	for (i = 0; lines && i < p->n_gpio; i++) {
+		const dev_gpio *g = &p->gpio[i], *h = &r->gpio[i];
+
+		if (g->number == 15)
+			lines = h->number == 15 && !strcmp(h->name, "vcc_host") && strstr(g->name, "motor") &&
+			        g->group == DEV_GPIO_POWER && g->key == IN_NONE;
+		else
+			lines = g->number == h->number && !strcmp(g->pin, h->pin) && !strcmp(g->name, h->name) &&
+			        g->group == h->group && g->key == h->key;
+	}
+	ck(lines, "rgb20s: the R36S's GPIO lines, in its order, but GPIO0_B7: the motor's, not vcc_host");
 }
 
 /* Every handheld's drawing has a MENU key where its buttons have one, and
@@ -1385,7 +1508,7 @@ static void size_floor(void)
  * passes unlooked at. */
 static const struct { const char *id; void (*facts)(void); } FACTS[] = {
 	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "rg35xxsp", rg35xxsp }, { "g350", g350 },
-	{ "r36splus", r36splus }, { "r36h", r36h }, { "brickpro", brickpro },
+	{ "smartpros", smartpros }, { "r36splus", r36splus }, { "r36h", r36h }, { "rgb20s", rgb20s }, { "brickpro", brickpro },
 };
 
 /* HANDHELDS' builds: the image's whose id is the handheld's, else the one

@@ -10,8 +10,11 @@
 #     carrier. NCM's carrier comes on only when the computer's driver
 #     selects its data interface (f_ncm.c's ncm_set_alt), a while after the
 #     computer took the Brick, and never while usb0 is down. The way is
-#     plat_cable_way, a computer on the cable on the Brick (plat_usb_peer);
-#     the screen's link steps still follow the link, and so does its
+#     plat_cable_way, a computer on the cable on the Brick (plat_usb_peer),
+#     which MENU's row and the screen ask through xfer_cable_first: on a
+#     port that is a device first, the Brick's, the way as it is, Wi-Fi on a
+#     network or not (usbport_cable_first gives the cable up to Wi-Fi only on
+#     a free port that is a host by default); the screen's link steps still follow the link, and so does its
 #     address, the cable's shown (not "Cable unplugged") while the link comes;
 #  2. usb0 was never up on a release image: usbgadget sets it up and starts
 #     udhcpd at boot, before the gadget's first bind registers usb0 (a
@@ -56,13 +59,27 @@ grep -q '^bool plat_cable_way(char \*addr, size_t n);   /\* optional: plat_cable
 	bad "src/platform.h and src/platform_default.c have no plat_cable_way whose default is plat_cable_link"
 OPEN=$(cfn $X 'static bool xs_open(app *a, int way)')
 echo "$OPEN" | grep -q 'const bool  phone = way == 2 || (way < 0 && !plat_cable_way(NULL, 0) &&' &&
-	echo "$OPEN" | grep -q 'const bool  cable = !phone && (way < 0 ? plat_cable_way(NULL, 0) : way == 1);' &&
+	echo "$OPEN" | grep -q 'const bool  cable = !phone && (way < 0 ? xfer_cable_first() : way == 1);' &&
 	! echo "$OPEN" | grep -q 'plat_cable_link(' &&
-	ok "File Transfer from MENU and from Computer Connected (xfer_screen, way -1) is USB File Transfer while the cable is the way, its link up or not yet" ||
-	bad "xs_open picks the cable by its link (plat_cable_link): with a computer on a Brick's cable and usb0's carrier not up, File Transfer opens as Wi-Fi File Transfer, its page Wi-Fi's, with no box art"
-cfn src/main.c 'bool xfer_link_up(void)' | grep -q 'return plat_cable_way(NULL, 0) || (plat_phone_link(' &&
+	ok "File Transfer from MENU and from Computer Connected (xfer_screen, way -1) is USB File Transfer while the cable is the way (xfer_cable_first), its link up or not yet" ||
+	bad "xs_open picks the cable by its link (plat_cable_link), not its way (xfer_cable_first): with a computer on a Brick's cable and usb0's carrier not up, File Transfer opens as Wi-Fi File Transfer, its page Wi-Fi's, with no box art"
+cfn src/main.c 'bool xfer_link_up(void)' | grep -q 'return xfer_cable_first() || (plat_phone_link(' &&
 	ok "MENU's row says USB File Transfer by the same way (xfer_link_up)" ||
-	bad "MENU's row (xfer_link_up) names File Transfer by the cable's link, not its way"
+	bad "MENU's row (xfer_link_up) names File Transfer by the cable's link, not its way (xfer_cable_first)"
+# The way both ask is plat_cable_way, as it is, on a port that is a device
+# first: the Brick's, the Brick Pro's and the Smart Pro's (no host_default in
+# their profiles). Only a port that is a host by default and that nothing
+# holds gives the cable up to Wi-Fi on a network (usbport_cable_first): Wi-Fi
+# up with nothing on that port is Wi-Fi of the board's own, never a computer
+# seen there
+FIRST=$(cfn src/main.c 'bool xfer_cable_first(void)')
+echo "$FIRST" | grep -q 'return usbport_cable_first(plat_cable_way(NULL, 0), ' &&
+	! echo "$FIRST" | grep -q 'plat_cable_link(' &&
+	cfn src/usbport.c 'bool usbport_cable_first(bool cable, bool wifi_net)' |
+		grep -q 'return cable && (!plat_usb_port()->host_default || ' &&
+	! grep -q 'host_default = true' src/device/brick_profile.c src/device/brickpro_profile.c src/device/smartpro_profile.c &&
+	ok "that way (xfer_cable_first) is plat_cable_way as it is on a port that is a device first, the Brick's, Wi-Fi on a network or not" ||
+	bad "xfer_cable_first is not plat_cable_way as it is on the Brick's port: a Brick on Wi-Fi with a computer on the cable opens Wi-Fi File Transfer"
 grep -q '^		s.ok\[EH_USB\] = plat_cable_way(addr, sizeof addr);$' src/shelf_draw.c &&
 	ok "the empty home's USB tile opens by the same way" ||
 	bad "the empty home's USB tile (eh_poll) is offered by the cable's link, not its way"

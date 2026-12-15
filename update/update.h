@@ -39,8 +39,11 @@ typedef struct {
  * Wi-Fi files, ZyperOS's spec section 7): its name on the card, in closed/
  * on the boot partition (its sum's first 16 digits, a dash and a name of its
  * own, so other bytes are another name), its size and sum, and where it is
- * published. Only a system's list names them, from format 2 on. */
-#define UP_CLOSED_MAX   (16u << 20)
+ * published. Only a system's list names them, from format 2 on. At most
+ * 64 MiB each: the largest is the Smart Pro S's GPU library, ARM's
+ * libmali.so.0.32.0, 47 MiB (plastron's board/smartpros/closed-files.txt);
+ * it is downloaded into a file as it comes, never held in memory. */
+#define UP_CLOSED_MAX   (64u << 20)
 #define UP_MAX_CLOSED   64
 typedef struct {
 	char sha[UP_SHA_HEX + 1];

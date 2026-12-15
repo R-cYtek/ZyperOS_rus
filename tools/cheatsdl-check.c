@@ -13,7 +13,7 @@
 
 #include <ftw.h>
 
-const char *P_CARD, *P_ROMS;
+const char *P_CARD, *P_ROMS, *P_USERDATA;
 static int failures;
 
 static void ck(bool ok, const char *what)
@@ -174,6 +174,12 @@ int main(void)
 	if (!mkdtemp(card)) return 1;
 	P_CARD = card;
 	P_ROMS = card;
+	{
+		static char ud[1100];
+
+		snprintf(ud, sizeof ud, "%s/.userdata/pixel2", card);
+		P_USERDATA = ud;
+	}
 #define ADD(n, t, d, s) do { snprintf(name, sizeof name, "%s%s", SNES, n); add(name, t, d, s); } while (0)
 	ADD("Super Mario World (USA).cht", body, true, 0);
 	ADD("Super Mario World (USA) (Game Genie).cht", body, false, 0);
@@ -237,8 +243,8 @@ int main(void)
 		b = read_file(path, &n);
 		ck(b && n == strlen(body) && !memcmp(b, body, n), "on the card as Cheats/<folder>/.libretro/<ROM>/<entry>, byte for byte");
 		free(b);
-		snprintf(path, sizeof path, "%s.part", path);
-		ck(access(path, F_OK) != 0, "and no .part left behind");
+		snprintf(path, sizeof path, "%s.zyperos-new", path);
+		ck(access(path, F_OK) != 0, "and no temporary left behind (Sync's suffix, which it never sends)");
 		{
 			unsigned char bad[4096];
 
@@ -284,6 +290,38 @@ int main(void)
 	cheats_delete_sys("SNES");
 	ck(access(path, F_OK) == 0 && cheats_game_state("SNES", "Super Mario World (USA)") == 0,
 	   "deleting the downloaded ones leaves your own file");
+
+	/* The index, its key and the temporary are this handheld's own: with its
+	 * data, never in Cheats, which Sync shares; the ones an older build left
+	 * there go at a run's start */
+	{
+		static const char *const OLD[] = { ".libretro-index", ".libretro-index.key", ".libretro-part" };
+		char ip[1024], kp[1024], tp[1024];
+		size_t i;
+		bool gone = true;
+
+		index_path(ip, sizeof ip);
+		key_path(kp, sizeof kp);
+		tmp_path(tp, sizeof tp);
+		ck(!strncmp(ip, P_USERDATA, strlen(P_USERDATA)) && !strncmp(kp, P_USERDATA, strlen(P_USERDATA)) &&
+		   !strncmp(tp, P_USERDATA, strlen(P_USERDATA)) && !strstr(ip, "/Cheats/") && !strstr(kp, "/Cheats/") &&
+		   !strstr(tp, "/Cheats/"),
+		   "the index, its key and the temporary are kept with this handheld's data, not in the shared Cheats");
+		for (i = 0; i < sizeof OLD / sizeof OLD[0]; i++) {
+			snprintf(path, sizeof path, "%s/Cheats/%s", card, OLD[i]);
+			if ((f = fopen(path, "w"))) { fputs("old\n", f); fclose(f); }
+		}
+		g.sys.count = 0;
+		begin_common();
+		g.active = false;
+		for (i = 0; i < sizeof OLD / sizeof OLD[0]; i++) {
+			snprintf(path, sizeof path, "%s/Cheats/%s", card, OLD[i]);
+			if (access(path, F_OK) == 0) gone = false;
+		}
+		ck(gone, "and the ones an older build kept in Cheats go when a run starts");
+		index_keep();
+		ck(access(kp, F_OK) == 0, "a run's key lands with this handheld's data");
+	}
 
 	index_free();
 	rm_tree(card);

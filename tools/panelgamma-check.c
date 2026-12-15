@@ -69,7 +69,7 @@ struct color_lut { uint16_t red, green, blue, reserved; };
 /* The kernel's blobs: 47 the older splash's table (red and green as in^1.5),
  * the rest made by panelgamma_apply; `held` while a program has it */
 #define NBLOBS 16
-static struct { uint32_t id; int live, held; struct color_lut lut[256]; } blobs[NBLOBS];
+static struct { uint32_t id, len; int live, held; struct color_lut lut[1024]; } blobs[NBLOBS];
 static int nblobs, creates, destroys;
 static uint32_t next_id;
 
@@ -89,6 +89,7 @@ static struct fake_prop names[] = {
 	{ 24, "GAMMA_LUT_SIZE" }, { 25, "GAMMA_LUT" },
 };
 static struct fake_crtc crtcs[2];
+static uint32_t lut_entries = 256;     /* GAMMA_LUT_SIZE: the Pixel 2's 256, the A523's 1024 */
 static int ncrtcs, master, broken, unknown;
 static int sets;
 static struct set_prop last_set;
@@ -158,16 +159,18 @@ static int fake_ioctl(int fd, unsigned long request, void *arg)
 		int b = blob_of(g->blob_id);
 
 		if (b < 0) { errno = ENOENT; return -1; }
-		if (g->length >= sizeof blobs[b].lut && g->data)
-			memcpy((void *)(uintptr_t)g->data, blobs[b].lut, sizeof blobs[b].lut);
-		g->length = sizeof blobs[b].lut;
+		if (g->length >= blobs[b].len && g->data)
+			memcpy((void *)(uintptr_t)g->data, blobs[b].lut, blobs[b].len);
+		g->length = blobs[b].len;
 		return 0;
 	}
 	case LINUX_CREATEBLOB: {
 		struct create_blob *cb = arg;
 
-		if (cb->length != sizeof blobs[0].lut || nblobs == NBLOBS) { errno = EINVAL; return -1; }
+		/* The size the CRTC's GAMMA_LUT_SIZE says, as the kernel takes it */
+		if (cb->length != lut_entries * sizeof blobs[0].lut[0] || nblobs == NBLOBS) { errno = EINVAL; return -1; }
 		blobs[nblobs].id = next_id++;
+		blobs[nblobs].len = cb->length;
 		blobs[nblobs].live = blobs[nblobs].held = 1;
 		memcpy(blobs[nblobs].lut, (const void *)(uintptr_t)cb->data, cb->length);
 		cb->blob_id = blobs[nblobs].id;
@@ -228,9 +231,11 @@ static void pixel2(int table, int has_lut)
 		crtcs[c].values[0] = c == 0;                  /* ACTIVE */
 		if (has_lut) crtcs[c].values[4] = 256;        /* GAMMA_LUT_SIZE */
 	}
+	lut_entries = 256;
 	if (table && has_lut) crtcs[0].values[5] = 47;
 	memset(blobs, 0, sizeof blobs);
 	blobs[0].id = 47;
+	blobs[0].len = 256 * sizeof blobs[0].lut[0];
 	blobs[0].live = 1;
 	for (int i = 0; i < 256; i++) {
 		uint16_t rg = (uint16_t)(65535.0 * pow(i / 255.0, 1.5) + 0.5);
@@ -245,6 +250,16 @@ static void pixel2(int table, int has_lut)
 	unknown = 0;
 	sets = 0;
 	memset(&last_set, 0, sizeof last_set);
+}
+
+/* The TrimUI Smart Pro S's display engine (the A523's sunxi-drm): one CRTC,
+ * lit, its GAMMA_LUT 1024 entries long, no table on it */
+static void a523(void)
+{
+	pixel2(0, 1);
+	ncrtcs = 1;
+	crtcs[0].values[4] = 1024;
+	lut_entries = 1024;
 }
 
 static int fails;
@@ -328,8 +343,31 @@ int main(void)
 	      blobs[blob_of(101)].lut[255].red == 191 << 8, "9: the other step's table");
 	n = panelgamma_apply(3, 17);
 	CHECK(n == 1 && crtcs[0].values[5] == 0, "back at the floor: emptied");
+
 	n = panelgamma_apply(3, 122);
 	CHECK(n == 0 && sets == 3, "  ...and above it, nothing more");
+	/* A 1024-entry table, the A523's display engine's */
+	a523();
+	n = panelgamma_apply(3, 13);
+	{
+		int b = blob_of(100), ok = n == 1 && b >= 0 && blobs[b].len == 1024 * sizeof blobs[b].lut[0];
+		int k;
+
+		/* Entries 0, 341, 682 and 1023 fall on the code values 0, 85, 170
+		 * and 255 exactly; the rest climb between their neighbours */
+		for (k = 0; ok && k < 4; k++)
+			ok = blobs[b].lut[k * 341].red == (uint16_t)(panelgamma_out(13, k * 85) << 8) &&
+			     blobs[b].lut[k * 341].blue == blobs[b].lut[k * 341].red;
+		for (k = 1; ok && k < 1024; k++)
+			ok = blobs[b].lut[k].red >= blobs[b].lut[k - 1].red;
+		CHECK(ok, "the A523's 1024 entries: 13's table at its own size, the code values' table on the "
+		          "entries that fall on one, a straight climb between");
+	}
+	CHECK(panelgamma_apply(3, 13) == 0 && creates == 1, "  ...asked again: the table already there, nothing loaded");
+	CHECK(panelgamma_apply(3, 17) == 1 && crtcs[0].values[5] == 0, "  ...back at the floor: emptied");
+	crtcs[0].values[4] = 4096;
+	CHECK(panelgamma_apply(3, 13) == -1 && crtcs[0].values[5] == 0,
+	      "a table longer than this file makes (4096): refused, -1, none loaded");
 
 	pixel2(1, 1);
 	n = panelgamma_apply(3, 9);

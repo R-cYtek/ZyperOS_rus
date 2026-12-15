@@ -106,6 +106,25 @@ public class R36sBootTest {
         assertEquals("zy_panel=4\n", R36sBoot.withHandheld("zy_handheld=r36h\nzy_panel=4\n", null));
     }
 
+    /** The Powkiddy RGB20S's board: its panel and its own parts, no handheld's line; another board takes them out */
+    @Test
+    public void writesTheRgb20sPartsAndTakesThemOut() throws Exception {
+        InstallerData.R36s r = Repo.data().r36s;
+        String cards = Repo.text("plastron/buildroot/board/r36s/" + r.bootTxt);
+        assertNull("the card as built names none", R36sBoot.partsIn(cards));
+        String text = R36sBoot.forBoard(r, cards, r.board("rgb20s"));
+        assertEquals("rgb20s", R36sBoot.panelIn(text));
+        assertNull(R36sBoot.handheldIn(text));
+        assertEquals("rgb20s", R36sBoot.partsIn(text));
+        assertEquals(1, count(text, "\nzy_board="));
+        for (String other : new String[]{"v21", "hl-r36h-v21", "v2p1", "panel-4", "plus-v20"}) {
+            assertNull(other, R36sBoot.partsIn(R36sBoot.forBoard(r, text, r.board(other))));
+        }
+        assertEquals(text, R36sBoot.forBoard(r, text, r.board("rgb20s")));
+        assertEquals("zy_panel=rgb20s\nzy_board=rgb20s\n", R36sBoot.withParts("zy_panel=rgb20s\n", "rgb20s"));
+        assertEquals("zy_panel=4\n", R36sBoot.withParts("zy_board=rgb20s\nzy_panel=4\n", null));
+    }
+
     @Test
     public void writesThePanelInAnyFile() throws Exception {
         InstallerData.R36s r = Repo.data().r36s;

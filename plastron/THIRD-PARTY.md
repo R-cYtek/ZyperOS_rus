@@ -31,6 +31,11 @@ Diatom's.
   (`scripts/third-party.py`). Among them: glibc, BusyBox, SDL2 with
   SDL2_image and SDL2_ttf, FFmpeg, ALSA, curl, OpenSSL, SQLite, zlib, libpng,
   exfatprogs, wpa_supplicant, and on the Brick BlueZ and bluez-alsa.
+- **Syncthing** 2.2.0 (MPL-2.0), https://syncthing.net: ZyperOS's Sync,
+  built from its source release (`buildroot/package/syncthing`), its Go
+  modules vendored in it, on the four release handhelds. Buildroot's Go
+  (go-bin, Go 1.26.3, BSD-3-Clause) builds it; a release's sources tar
+  carries Go's source too.
 - **Josefin Sans** (SIL Open Font License 1.1), by Santiago Orozco: the boot
   splash's lettering is drawn from it (`scripts/make-logo.py`).
 - **ladspa.h**, the LADSPA 1.1 API header (LGPL-2.1-or-later), by Richard
@@ -265,6 +270,12 @@ Diatom's.
   (https://github.com/zenmode-adri/Zenith, commit
   c8f9cd83d426ecceffcd4033e863d882e74f09a8,
   `rk3326-gameconsole-r36splus.dts`, GPL-2.0+ OR MIT).
+  The Powkiddy RGB20S's, `panel-rgb20s`, from ArkOS's kernel
+  (https://github.com/christianhaitian/linux, branch rg351, commit
+  ec4c2d51f3e6c1235ce0389fc195b8add390a49e, `rk3326-rg351mp-linux.dts`,
+  GPL-2.0+ OR MIT), as the RGB20S's dArkOS card has it built; its init
+  sequence and first mode are also in ROCKNIX's
+  `rk3326-powkiddy-rgb20s.dts` (20260901, GPL-2.0+ OR MIT).
   `board/r36s/overlays/README` lists which file each comes from.
 - **The clone boards' device tree**, `rk3326-gameconsole-eeclone.dts`
   (GPL-2.0-or-later or MIT), (c) 2024-present ROCKNIX and (c) 2025 Danil
@@ -297,6 +308,58 @@ Diatom's.
   kernel patches `board/px2/patches/linux/9-r36s-rk915-*` carry the driver's
   own MMC changes (from https://github.com/gamely-code/rk915 and the ports
   above), rewritten for 7.1.
+
+## TrimUI Smart Pro S (in testing)
+
+- **Linux** 5.15.147 (GPL-2.0) as **Radxa** publishes Allwinner's AIoT
+  kernel for the A523 (https://github.com/radxa/kernel at e414998, branch
+  allwinner-aiot-linux-5.15) with **Allwinner's** BSP beside it as `bsp/`
+  (https://github.com/radxa/allwinner-bsp at 2045a3c, branch
+  cubie-aiot-v1.4.6), the pair Radxa's own package of it builds
+  (radxa-pkg/linux-aw2501 5.15.147-20). The BSP carries Allwinner's
+  drivers, **X-Powers'** drivers for the AXP2202, **Arm's** Mali kbase
+  r42p0 for the Mali-G57 (GPL-2.0) and **AICSemi's** AIC8800 Wi-Fi and
+  Bluetooth drivers (GPL-2.0).
+- **plastron's patches** to it (`buildroot/board/smartpros/linux/patches`)
+  and its config, `smartpros_defconfig`, which started as **TrimUI's** own
+  (their firmware 1.0.1's).
+- **The device tree**, `buildroot/board/smartpros/dts`, on the BSP's
+  `sun55iw3p1.dtsi`: facts (pins, supplies, timings, the battery's model,
+  the fan's levels) read from **TrimUI's** device tree in their firmware
+  1.0.1; the panel modules' init tables and timings, facts read from
+  **TrimUI's** U-Boot in the same firmware.
+- **U-Boot** at v2027.01-rc4 (GPL-2.0-or-later), https://u-boot.org, with
+  plastron's patches for the board (`buildroot/board/smartpros/u-boot/
+  patches`).
+- **Trusted Firmware-A** (BSD-3-Clause) as **Jernej Skrabec's** A523 port
+  has it, https://github.com/jernejsk/arm-trusted-firmware at e019f64,
+  branch a523-v4: its BL31, with plastron's patch
+  (`buildroot/board/smartpros/tf-a/patches`).
+- How the board boots from its card (the boot ROM's 128 KiB place, the
+  A523's BL31 and DRAM setup on a real unit): facts from
+  https://github.com/MidG971/trimui_smart_pro_s at c6f267d
+  (GPL-2.0-only or MIT), read as notes; nothing of it is copied.
+- **AIC's firmware** for the AIC8800D80 Wi-Fi and Bluetooth chip, as
+  linux-firmware has it (https://git.kernel.org/pub/scm/linux/kernel/git/
+  firmware/linux-firmware.git at c46910a, `aic/aic8800d80`, v6.9.1.1),
+  under AIC's own license (`LICENSES/LICENSE.aic` there), which lets the
+  image carry it unchanged: `package/aic8800-firmware`.
+- **BlueZ**'s hciattach with an `aic` type for the AIC8800's Bluetooth
+  (GPL-2.0-or-later, as BlueZ): the vendor commands and their values are
+  facts from **Allwinner's** own support for the chip in their Tina SDK's
+  bluez package (`012-add-aw869b-hciattach-support.patch`), written again
+  for BlueZ 5.79 (`buildroot/board/smartpros/patches/bluez5_utils`).
+- **One closed part**, not covered by plastron's license, never in the
+  image or a release, and fetched onto the player's card by ZyperOS
+  Installer into the boot partition's `closed/`, as the Brick's are:
+  **Arm's** Mali-G57 user-space driver (EGL, OpenGL ES, GBM and a Vulkan
+  ICD in `libmali.so.0.32.0`, r32p0-01eac1), with no license of its own,
+  byte for byte the one TrimUI's firmware 1.0.1 for the Smart Pro S
+  carries, as Knulli publishes it
+  (https://github.com/knulli-cfw/mali-g57-sunxi-drivers at fe75f26):
+  `package/mali-g57`, `buildroot/board/smartpros/closed-files.txt`. The
+  build links against Khronos' EGL and OpenGL ES headers and Mesa's
+  `gbm.h` (MIT), fetched with it by `scripts/fetch-smartpros-inputs.sh`.
 
 ## BatleXP G350
 

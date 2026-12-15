@@ -1,4 +1,6 @@
 CHECKS += check-gpu-upright
+#@ slots: 1 if UPRIGHT_DOCKER
+#@ handhelds
 #| every picture Diatom's GPU ports draw, the right way up on the panel, on every handheld in
 #| config/handhelds whose profile has Diatom draw on the GPU (`.gpu_shaders`; one with no half in
 #| the check fails): the shared presenting code (`diatom/port/gles_*.h`) built as each port builds

@@ -17,6 +17,8 @@
  *
  * MENU > System > Hotkeys: Every Game's, over the shelf. */
 void hotkeys_screen(app *a);
+/* --rows-report: the page's rows, MENU's and a game's (tools/menu-rows-check.py) */
+void hotkeys_rows_report(app *a);
 
 /* A game's Controls tab > Hotkeys: Applies To first (Every Game, the
  * system, This Game), the rows sent to the game at once while it is paused

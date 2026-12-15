@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Developer Tools' GPIO page (DESIGN.md 11.80): every line the handheld's
  * device tree names (src/device/<id>_gpio.h, its profile's `gpio`), with
- * its direction and level as the kernel says them now (src/devtools.h,
- * devtools_gpio_read), read twice a second while the page is open. It only
- * reads: nothing here writes a line. */
+ * its direction and state as the kernel says them now (src/devtools.h,
+ * devtools_gpio_read), 1 for active: the pin's level turned by its
+ * active-low (devtools_gpio_active), so a key held down reads 1 on a line
+ * that goes low for it. Read twice a second while the page is open. It
+ * only reads: nothing here writes a line. */
 #include "devtools_page.h"
 
 #include "ds/mark.h"        /* ds_more */
@@ -50,14 +52,16 @@ static int rows_of(int *out)
 	return n;
 }
 
-/* A line's value: what the kernel says it is now, or the tree's direction
- * where it says nothing of it */
+/* A line's value: what the kernel says it is now, 1 for active (its
+ * active-low taken in, devtools_gpio_active: a key held reads 1), or the
+ * tree's direction where it says nothing of it */
 static void value(int i, char *out, size_t n)
 {
 	const dev_gpio *g = &prof()->gpio[i];
 	const dt_gpio_now *k = &g_gp.now[i];
+	const int act = devtools_gpio_active(k, g);
 
-	if (k->known && k->level >= 0) snprintf(out, n, "%s \xc2\xb7 %d", k->out ? "Out" : "In", k->level);
+	if (act >= 0) snprintf(out, n, "%s \xc2\xb7 %d", k->out ? "Out" : "In", act);
 	else if (k->known) snprintf(out, n, "%s \xc2\xb7 ?", k->out ? "Out" : "In");
 	else if (g_gp.read) snprintf(out, n, "%s \xc2\xb7 Unused", g->out ? "Out" : "In");
 	else snprintf(out, n, "%s", g->out ? "Out" : "In");
@@ -118,14 +122,15 @@ static int facts(int i, dt_row *rows, char (*v)[96])
 	rows[n] = (dt_row){ "Name", v[n], false };
 	n++;
 	if (k->known && k->level >= 0)
-		snprintf(v[n], 96, "%s \xc2\xb7 %d, %s", k->out ? "Out" : "In", k->level,
-		         (k->level == 0) == k->active_low ? "Active" : "Not Active");
+		snprintf(v[n], 96, "%s \xc2\xb7 %s (%d) \xc2\xb7 Pin %s", k->out ? "Out" : "In",
+		         devtools_gpio_active(k, g) ? "Active" : "Not Active", devtools_gpio_active(k, g),
+		         k->level ? "High" : "Low");
 	else if (k->known) snprintf(v[n], 96, "%s \xc2\xb7 Level Not Read", k->out ? "Out" : "In");
 	else snprintf(v[n], 96, "%s", g_gp.read ? "Not Held by a Driver" : "Not Read");
 	rows[n] = (dt_row){ "Now", v[n], false };
 	n++;
 	snprintf(v[n], 96, "%s \xc2\xb7 Active %s \xc2\xb7 Pull %s", g->out ? "Out" : "In",
-	         g->active_low ? "Low" : "High", devtools_pull_name(g->pull));
+	         g->active_low || (k->known && k->active_low) ? "Low" : "High", devtools_pull_name(g->pull));
 	rows[n] = (dt_row){ "Tree", v[n], false };
 	n++;
 	snprintf(v[n], 96, "%s", g->owner);
@@ -269,14 +274,17 @@ static void snap(FILE *f)
 	const device_profile *p = prof();
 	int i;
 
-	fprintf(f, "Levels: %s\n\n", g_gp.read ? "the kernel's (debugfs gpio)" : "not read");
+	fprintf(f, "Levels: %s; now is 1 active (active-low taken in), then the pin's own level\n\n",
+	        g_gp.read ? "the kernel's (debugfs gpio)" : "not read");
 	fprintf(f, "pin\tnumber\tname\tgroup\ttree\tpull\tnow\tlabel\n");
 	for (i = 0; i < lines_n(); i++) {
 		const dev_gpio *g = &p->gpio[i];
 		const dt_gpio_now *k = &g_gp.now[i];
 		char now[32];
 
-		if (k->known && k->level >= 0) snprintf(now, sizeof now, "%s %d", k->out ? "out" : "in", k->level);
+		if (k->known && k->level >= 0)
+			snprintf(now, sizeof now, "%s %d (pin %s)", k->out ? "out" : "in", devtools_gpio_active(k, g),
+			         k->level ? "hi" : "lo");
 		else if (k->known) snprintf(now, sizeof now, "%s ?", k->out ? "out" : "in");
 		else snprintf(now, sizeof now, "-");
 		fprintf(f, "%s\t%d\t%s\t%s\t%s%s\t%s\t%s\t%s\n", g->pin, g->number, g->name,

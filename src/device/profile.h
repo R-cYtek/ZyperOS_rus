@@ -60,7 +60,8 @@ typedef struct {
  * word, as the Brick's MENU). The glyph on screen is drawn from these in the
  * theme's colors; cap_rgb is for the 3D handheld alone. */
 typedef enum { DEV_CAP_ROUND, DEV_CAP_PILL, DEV_CAP_ROCKER, DEV_CAP_DPAD,
-               DEV_CAP_SHOULDER, DEV_CAP_STICK } dev_cap;
+               DEV_CAP_SHOULDER, DEV_CAP_STICK,
+               DEV_CAP_CRESCENT /* flat on top, round below: the RGB20S's FN */ } dev_cap;
 typedef enum { DEV_ICON_NONE, DEV_ICON_SQUARE, DEV_ICON_PLAY, DEV_ICON_DOTS,
                DEV_ICON_STICK } dev_icon;
 

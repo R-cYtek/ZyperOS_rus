@@ -51,6 +51,8 @@
 #include "db.h"
 #include "stats.h"
 #include "sort.h"
+#include "sync_screen.h"
+#include "syncd.h"
 #include "coverflow.h"
 #include "library.h"
 #include "nightkeep.h"
@@ -92,6 +94,7 @@
 #include "linksteps.h"
 #include "keyhints_draw.h"
 #include "usblink.h"
+#include "usbport.h"   /* usbport_cable_first: File Transfer's way */
 #include "usblog.h"
 #include "phonelink.h"
 #include "chargedark.h"
@@ -163,6 +166,7 @@
 #include "dsv.h"
 #include "dslang.h"
 #include "corestate.h"
+#include "dsbios.h"
 #include "dsresume.h"
 #include "ui.h"
 #include "ds/mark.h"    /* badges, switch marks, the progress bar */
@@ -979,6 +983,26 @@ bool core_resume_fresh(const system_cfg *s, const char *romfile, const char *st)
 	if (!cst_other_core(who, s->core, s->cores)) return false;
 	fprintf(stderr, "corestate: %s: its auto state was left by %s, the game runs on %s now: "
 	        "starting it fresh\n", romfile, who, s->core);
+	return true;
+}
+
+/* A DS game's resume, by the BIOS it was made with (src/dsbios.h): true when
+ * DSperate would refuse its auto state `st`, made with another BIOS than the
+ * one this card gives the core (dumps in Bios/ or none), so the game starts
+ * from its own save with the reason said, never handed a state that is
+ * refused without a word */
+bool ds_bios_fresh(const system_cfg *s, const char *romfile, const char *st)
+{
+	char dir[CFG_STR * 2];
+	uint64_t made, here;
+	bool dumps = false;
+
+	if (strcmp(s->core, "dsperate") || !dsb_state_bios(st, &made)) return false;
+	snprintf(dir, sizeof dir, "%s/Bios", P_CARD);
+	if (!dsb_card_bios(dir, &here, &dumps) || made == here) return false;
+	fprintf(stderr, "dsbios: %s: its auto state was made with %s, DSperate has %s here: "
+	        "starting it from its save\n", romfile, made == DSB_FREEBIOS ? "the free BIOS" : "other BIOS dumps",
+	        dumps ? "this card's dumps" : "the free BIOS");
 	return true;
 }
 
@@ -4163,6 +4187,14 @@ static void status_gather(status_marks *m, bool moving)
 	m->charging = chg;
 	m->held = chg && charge_held();
 	xs_mark(m);
+	/* Sync's arrows (src/syncd.h): while files move, and after a cut */
+	{
+		int pct = 0;
+		sync_mark sm = syncd_mark(&pct);
+
+		m->sync = sm == SYNCMARK_RING ? STATUS_SYNC_RING : sm == SYNCMARK_WARN ? STATUS_SYNC_WARN : STATUS_SYNC_NONE;
+		m->sync_pct = pct < 0 ? 0 : pct;
+	}
 	m->usb = g_usb_wait != 0;
 	m->tether = net_via_phone();
 	/* System Update at work behind the screen, and how far its download is:
@@ -4840,16 +4872,25 @@ bool net_via_phone(void)
 	return via;
 }
 
+/* The cable as File Transfer's way, MENU's row and the screen it opens
+ * alike (usbport_cable_first): a way now (plat_cable_way), and not on a
+ * free port that is a host by default while Wi-Fi of the board's own has a
+ * network. Wi-Fi's state is menu_wifi's, read at most every two seconds. */
+bool xfer_cable_first(void)
+{
+	return usbport_cable_first(plat_cable_way(NULL, 0), menu_wifi(NULL, 0) == WIFI_CONNECTED);
+}
+
 /* USB File Transfer has a way without Wi-Fi: the cable to a computer, its
- * link up or on its way (plat_cable_way), or a phone's tethering that has its
- * address (only looked at: phone_link_follow set it up). MENU's build and the
- * lists that name its rows ask the same, and the screen opens as they say
+ * link up or on its way (xfer_cable_first), or a phone's tethering that has
+ * its address (only looked at: phone_link_follow set it up). MENU's build and
+ * the lists that name its rows ask the same, and the screen opens as they say
  * (xs_open). */
 bool xfer_link_up(void)
 {
 	char pip[64];
 
-	return plat_cable_way(NULL, 0) || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
+	return xfer_cable_first() || (plat_phone_link(false, NULL, 0, pip, sizeof pip) && pip[0]);
 }
 
 /* Gather what the device currently is, and hand it to sys_menu_build.
@@ -7204,6 +7245,13 @@ int main(int argc, char *argv[])
 			shot_homesys = atoi(argv[++i]);
 		/* --lights-page ROW: MENU > Side Lights' page, the cursor on ROW
 		 * (src/lights_screen.c) */
+		/* --sync KIND: Sync made up as KIND says (src/sync_screen.h), and
+		 * its page of that name over the shelf; value-* only the state,
+		 * for MENU's row */
+		else if (!strcmp(argv[i], "--sync") && i + 1 < argc) {
+			sync_shot_set(argv[++i]);
+			if (strncmp(argv[i], "value-", 6)) shot_sync = argv[i];
+		}
 		else if (!strcmp(argv[i], "--lights-page") && i + 1 < argc)
 			shot_lights = atoi(argv[++i]);
 		/* --lights-pick ROW: that row's list open over the page (Color,
@@ -9025,6 +9073,9 @@ int main(int argc, char *argv[])
 		a.screen = SCREEN_SYSTEMS;
 		fprintf(stderr, "zyhome: started on the home\n");
 	}
+	/* Sync's engine told this handheld's name and the card's systems; it
+	 * starts on the home only if Sync is on (src/syncd.h) */
+	sync_start(&a);
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
@@ -9421,8 +9472,14 @@ int main(int argc, char *argv[])
 				if (!usblink_dev_image() && usblink_developer(db_dev()))
 					usblink_follow(db_dev(), plat_now_ms());
 				dev_ssh_tick();
-				if (g_xs.on) { xs_tick(&a); SDL_Delay(xs_moving() ? 4 : 50); }
-				else SDL_Delay(100);
+				/* ...and the Downloads lanes go on: the dark is the
+				 * screen's, not the jobs'. A pass here draws nothing, so
+				 * tick_theme, which steps them as a screen draws, never
+				 * comes, and a run behind the shelf stood still until a
+				 * button (dlq_wait: a step, and a wait cut short while a
+				 * lane runs) */
+				if (g_xs.on) { xs_tick(&a); SDL_Delay(dlq_wait(xs_moving() ? 4 : 50)); }
+				else SDL_Delay(dlq_wait(100));
 				continue;
 			case CHARGE_WAKE:
 				plat_backlight(true, "charger wake");
@@ -9613,6 +9670,9 @@ int main(int argc, char *argv[])
 done:
 	wdog_stop();                         /* the way out is long, and nothing draws */
 	ctl_stop();
+	/* Sync's Syncthing stops with the launcher, its database whole: a port
+	 * runs next, or the handheld goes off, and it never runs in a game */
+	syncd_quit();
 	/* The downloads' requests with the launcher: the next run starts from
 	 * what is missing */
 	dlq_stop_all();

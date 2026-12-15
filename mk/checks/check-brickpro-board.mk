@@ -1,4 +1,5 @@
 CHECKS += check-brickpro-board
+#@ handhelds
 #| the TrimUI Brick Pro on the Brick's image: its device tree includes the Brick's and, compiled,
 #| differs from it only in what TrimUI's own Brick Pro tree (firmware 1.1.1) has otherwise, written
 #| out by hand in the check (its keys' and sticks' node is check-brick-pad's): the panel's timings

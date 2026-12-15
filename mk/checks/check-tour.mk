@@ -1,4 +1,5 @@
 CHECKS += check-tour
+#@ handhelds
 #| the tutorial's steps: what each button is to it and which glyph part the hand lights on each
 #| device, every step in order and what each waits for, the deaf start of a step for every key,
 #| START, every wrong press and its words, every button's name, POWER only in its own step, the

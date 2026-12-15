@@ -1,4 +1,5 @@
 CHECKS += check-brick-carried
+#@ handhelds
 #| a handheld the Brick's card names: the Brick's boot scripts (`boot-prelude.cmd`, `boot-slot.cmd`),
 #| run for each kind of card (`plastron/scripts/ubootsh.py`), boot `brick.dtb` with the kernel's line
 #| as before on a card with no `brick-boot.txt`; for its `zy_handheld=ID` they boot `ID.dtb` from the

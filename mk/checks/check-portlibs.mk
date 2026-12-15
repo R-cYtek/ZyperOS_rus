@@ -1,4 +1,5 @@
 CHECKS += check-portlibs
+#@ handhelds
 #| the libraries PortMaster's ports and their runtimes load from the system (plastron's
 #| `board/zyperos/ports-libs.txt`: the LOVE runtime's, Stardew Valley's OpenAL, what the
 #| Westonpack runtime takes beyond its own folder, libevdev, libbz2 and libudev among them, and

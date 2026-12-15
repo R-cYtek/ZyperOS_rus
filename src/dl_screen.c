@@ -16,6 +16,7 @@
 #include "mediatex.h"
 #include "menu_pick.h"
 #include "net.h"
+#include "panel.h"         /* step_sound */
 #include "cardgen.h"
 #include "cheatsdl.h"
 #include "cheevos.h"
@@ -130,6 +131,7 @@ typedef struct {
 	char sys[CFG_STR];       /* a system's games: its folder */
 	int fill_from;           /* the focus fill's glide: from this y, since t0 */
 	unsigned fill_t0;
+	unsigned fill_ms;        /* ...over this long (in_glide_ms) */
 } dl_frame;
 
 typedef struct {
@@ -582,9 +584,9 @@ static void rows_draw(dl_view *v, dl_frame *f, const dl_row *rows, int n, int ru
 		if (i == sel) fy = y;
 		y += DL_ROW + (i == rule_after ? DL_RULE_H : 0);
 	}
-	/* the fill glides to its row over quick */
+	/* the fill glides to its row over quick (shorter on a list held long) */
 	if (sel >= 0) {
-		float e = f->fill_from >= 0 ? ease_out((float)(now - f->fill_t0) / DS_MS_QUICK) : 1.0f;
+		float e = f->fill_from >= 0 ? ease_out((float)(now - f->fill_t0) / f->fill_ms) : 1.0f;
 		int yy = f->fill_from >= 0 ? (int)(f->fill_from + (fy - f->fill_from) * e) : fy;
 
 		ui_round_rect(a->r, &(SDL_Rect){ x0, yy, x1 - x0, DL_ROW }, DS_RADIUS_ROW, ui_col(t->accent, 255));
@@ -616,10 +618,13 @@ static void rows_draw(dl_view *v, dl_frame *f, const dl_row *rows, int n, int ru
 	}
 }
 
-static void glide(dl_frame *f, int from_y, unsigned now)
+/* The fill from `from_y` to its row in quick, shorter while a held Up or
+ * Down goes faster, so it is there before the next repeat (in_glide_ms) */
+static void glide(dl_frame *f, const app *a, int from_y, unsigned now)
 {
 	f->fill_from = from_y;
 	f->fill_t0 = now;
+	f->fill_ms = in_glide_ms(&a->in, DS_MS_QUICK);
 }
 
 /* A tile's colour for a game with no picture: a hue of its name, the run's
@@ -1354,7 +1359,7 @@ static void sysgames_draw(dl_view *v, dl_frame *f, unsigned now)
 	if (f->sel < f->win) f->win = f->sel;
 	if (f->sel >= f->win + DL_GAME_ROWS) f->win = f->sel - DL_GAME_ROWS + 1;
 	if (v->ngames) {
-		float e = f->fill_from >= 0 ? ease_out((float)(now - f->fill_t0) / DS_MS_QUICK) : 1.0f;
+		float e = f->fill_from >= 0 ? ease_out((float)(now - f->fill_t0) / f->fill_ms) : 1.0f;
 		int fy = y0 + (f->sel - f->win) * DL_ROW;
 		int yy = f->fill_from >= 0 ? (int)(f->fill_from + (fy - f->fill_from) * e) : fy;
 
@@ -2739,12 +2744,11 @@ static bool move_list(app *a, int *sel, int n, bool rep_up, bool rep_dn)
 
 	if (rep_up) to = to > 0 ? to - 1 : a->in.pressed[IN_UP] ? n - 1 : to;
 	if (rep_dn) to = to < n - 1 ? to + 1 : a->in.pressed[IN_DOWN] ? 0 : to;
-	if (to == *sel) {
-		if (rep_up || rep_dn) uisound_play(DS_SOUND_EDGE);
-		return false;
-	}
+	/* heard as every list's step (DESIGN.md 9): a held one at the end plays
+	 * edge once, where it played it on every repeat */
+	if (rep_up || rep_dn) step_sound(a, rep_dn ? IN_DOWN : IN_UP, *sel, to);
+	if (to == *sel) return false;
 	*sel = to;
-	uisound_play(DS_SOUND_MOVE);
 	return true;
 }
 
@@ -2823,7 +2827,7 @@ static void hub_keys(dl_view *v, dl_frame *f, unsigned now)
 		}
 		return;
 	}
-	if ((up || dn) && move_list(a, &f->sel, 1 + DLK_KINDS, up, dn)) glide(f, hub_row_y(from), now);
+	if ((up || dn) && move_list(a, &f->sel, 1 + DLK_KINDS, up, dn)) glide(f, a, hub_row_y(from), now);
 	if ((a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT]) && f->sel > 0) {
 		dl_kind k = (dl_kind)(f->sel - 1);
 
@@ -2976,7 +2980,7 @@ static void sysgames_keys(dl_view *v, dl_frame *f, unsigned now)
 
 	if (!v->ngames) return;
 	if ((up || dn) && move_list(a, &f->sel, v->ngames, up, dn)) {
-		if (f->sel >= f->win && f->sel < f->win + DL_GAME_ROWS) glide(f, DS_PAGE_BODY_Y + from * DL_ROW, now);
+		if (f->sel >= f->win && f->sel < f->win + DL_GAME_ROWS) glide(f, a, DS_PAGE_BODY_Y + from * DL_ROW, now);
 	}
 	if (a->in.pressed[IN_ACCEPT]) {
 		const system_cfg *sc = NULL;

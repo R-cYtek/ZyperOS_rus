@@ -49,6 +49,31 @@ public class BootLinesTest {
     }
 
     @Test
+    public void writesTheRgb20sBoardWithItsPartsAndReadsItBack() throws Exception {
+        InstallerData.R36s r = Repo.data().r36s;
+        File img = r36s("panel-rgb20s.dtbo", "board-rgb20s.dtbo", "panel-4v22.dtbo");
+        try (RandomAccessFile f = new RandomAccessFile(img, "rw")) {
+            BootFat fat = BootFat.open(f, BootFatTest.PART_AT);
+            BootLines.board(fat, r, r.board("rgb20s"));
+            fat.flush();
+            BootLines.checkBoard(fat, r, r.board("rgb20s"));
+            assertEquals("rgb20s", R36sBoot.partsIn(read(fat, "r36s-boot.txt")));
+            // Another board over it: the parts' line goes
+            BootLines.board(fat, r, r.board("v21"));
+            fat.flush();
+            BootLines.checkBoard(fat, r, r.board("v21"));
+            assertNull(R36sBoot.partsIn(read(fat, "r36s-boot.txt")));
+        }
+        // An image with its panel and no overlay for its parts
+        File older = r36s("panel-rgb20s.dtbo");
+        try (RandomAccessFile f = new RandomAccessFile(older, "rw")) {
+            BootFat fat = BootFat.open(f, BootFatTest.PART_AT);
+            CoreException e = assertThrows(CoreException.class, () -> BootLines.board(fat, r, r.board("rgb20s")));
+            assertEquals(CoreException.Kind.NO_OVERLAY, e.kind);
+        }
+    }
+
+    @Test
     public void refusesABoardTheImageHasNothingFor() throws Exception {
         InstallerData.R36s r = Repo.data().r36s;
         File img = r36s("panel-4.dtbo");
@@ -59,6 +84,32 @@ public class BootLinesTest {
             assertEquals("overlays/panel-plus.dtbo", e.detail);
             e = assertThrows(CoreException.class, () -> BootLines.board(fat, r, r.board("not-sure")));
             assertEquals(CoreException.Kind.NO_OVERLAY, e.kind);
+        }
+    }
+
+    @Test
+    public void writesTheRgb20sAsItsBoardOnTheR36sImage() throws Exception {
+        InstallerData d = Repo.data();
+        InstallerData.Handheld rgb = d.handheld("rgb20s");
+        File img = r36s("panel-rgb20s.dtbo", "board-rgb20s.dtbo", "panel-4.dtbo");
+        try (RandomAccessFile f = new RandomAccessFile(img, "rw")) {
+            BootFat fat = BootFat.open(f, BootFatTest.PART_AT);
+            BootLines.carriedHandheld(fat, d, rgb);
+            fat.flush();
+            BootLines.checkCarriedHandheld(fat, d, rgb);
+            String text = read(fat, "r36s-boot.txt");
+            assertEquals("rgb20s", R36sBoot.panelIn(text));
+            assertEquals("rgb20s", R36sBoot.partsIn(text));
+            assertNull(R36sBoot.handheldIn(text));
+            assertNull("no brick-boot.txt on an R36S's card", read(fat, "brick-boot.txt"));
+        }
+        // An image from before it: no overlays for it, refused as older, nothing written
+        File older = r36s("panel-4.dtbo");
+        try (RandomAccessFile f = new RandomAccessFile(older, "rw")) {
+            BootFat fat = BootFat.open(f, BootFatTest.PART_AT);
+            CoreException e = assertThrows(CoreException.class, () -> BootLines.carriedHandheld(fat, d, rgb));
+            assertEquals(CoreException.Kind.OLDER, e.kind);
+            assertNull(R36sBoot.panelIn(read(fat, "r36s-boot.txt")));
         }
     }
 

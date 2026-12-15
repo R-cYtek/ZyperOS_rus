@@ -1,4 +1,5 @@
 CHECKS += check-carried
+#@ handhelds
 #| an image that carries another handheld (config/handhelds' "r36splus r36s"): built as mk/cross.mk
 #| builds each image (its profile sources and flags asked of mk/cross.mk), the R36S's links the R36S
 #| Plus's profile beside its own and wears it when the kernel's line says zyperos.handheld=r36splus

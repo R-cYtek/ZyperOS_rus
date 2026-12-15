@@ -1,4 +1,5 @@
 CHECKS += check-stickcal-sppad
+#@ quiet
 #| The TrimUI Smart Pro's sticks as the stick calibration drives them
 #| (`src/device/sppad_sticks.c`), against sppad's own side (`tools/sppad_frame.c`) on sppad's own
 #| socket code (`tools/sppad_ctl.c`): the socket's folder made 0700 and its user's, the socket 0600,

@@ -1,4 +1,5 @@
 CHECKS += check-pico8-mp4
+#@ slots: 1
 #| MP4 over your PICO-8 as over a Diatom game (src/mp4hand.h): the queue's file
 #| (`/tmp/zyperos_mp4_queue`) written and read back whole, each kind of queue and a file of no
 #| tracks, anything else refused both ways, under AddressSanitizer and UBSan where the compiler has

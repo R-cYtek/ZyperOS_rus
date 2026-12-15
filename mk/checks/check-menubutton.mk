@@ -1,4 +1,5 @@
 CHECKS += check-menubutton
+#@ handhelds
 #| MENU Button (src/menubutton.h): each handheld offers its own MENU key, R3 and L3 where it prints
 #| those sticks, SELECT held always, its own key first, else R3; a stick's press that is the MENU
 #| Button is MENU and never itself, MENU's chords under it; SELECT held a second alone is MENU, a

@@ -1,4 +1,5 @@
 CHECKS += check-mp4quit
+#@ slots: 1
 #| MP4's Quit lets go of what is paused and leaves what plays playing (DESIGN.md 11.14): the real
 #| launcher in desk mode's dummy window on the README's media card against a stand-in daemon
 #| (`ZYPEROS_MP4_SOCKET`, check-pico8-mp4's, which answers STOP here), a song played from the shelf

@@ -279,6 +279,13 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 	/* After the bios lines, which set a shelf's names too */
 	for (int k = 0; k < out->count; k++)
 		bios_sizes_apply(&out->systems[k], fw, nfw);
+	/* and every line by its name, sizes only */
+	for (int k = 0; k < nfw && out->nfirmware < CFG_FIRMWARE; k++) {
+		if (!fw[k].bytes[0]) continue;
+		snprintf(out->firmware[out->nfirmware].name, sizeof out->firmware[0].name, "%s", fw[k].name);
+		memcpy(out->firmware[out->nfirmware].bytes, fw[k].bytes, sizeof fw[k].bytes);
+		out->nfirmware++;
+	}
 	return out->count > 0;
 }
 

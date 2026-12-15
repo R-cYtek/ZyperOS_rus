@@ -111,16 +111,27 @@ static int night_wait(void) { return -1; }
  * level, and how often it was let go to fade at once; and its MENU kind
  * over SELECT's hold as the MENU Button (sel_bar) the same */
 static int bar_shows, bar_level, bar_fades, sel_shows, sel_level, sel_fades, sel_dones;
+/* ...and a hold done, the check and the motor's tap (bar_hold_done), as the
+ * real bar_show gives it, by the one rule (osdbar_hold_tap): SELECT's as
+ * MENU counted in sel_dones; POWER's in pw_dones, with the USR1s sent
+ * before its first (a tap must go out before the port is ended) */
+static int bar_tapped, pw_dones, pw_tap_kills = -1;
+static void bar_hold_done(int kind)
+{
+	if (kind == OSDBAR_POWER) {
+		if (!pw_dones++) pw_tap_kills = kills;
+	} else {
+		sel_dones++;
+	}
+}
 static void bar_show(int kind, int level, int max)
 {
-	(void)max;
+	if (osdbar_hold_tap(kind, level, max, &bar_tapped)) bar_hold_done(kind);
 	if (kind == OSDBAR_POWER) { bar_shows++; bar_level = level; }
 	if (kind == OSDBAR_MENU) { sel_shows++; sel_level = level; }
 }
 static void bar_fade(void) { bar_fades++; }
 static void bar_fade_kind(int kind) { if (kind == OSDBAR_MENU) sel_fades++; else bar_fade(); }
-/* ...and its hold done, the check and the motor's tap (bar_hold_done) */
-static void bar_hold_done(void) { sel_dones++; }
 static void release(bool unused) { (void)unused; }
 /* The overlay's layer closed as portkeys ends (overlay_end, outside the
  * extracted code): how often, at each way out of the loop */
@@ -500,6 +511,7 @@ static void reset(void)
 	lowbat_calls = lowbat_pct = 0; lowbat_charging = false; vbl_fd = -1; vbl_reads = 0;
 	powerhold_set_mode(false); PW = (powerhold){ 0 }; pw_shown = pw_lock = false;
 	bar_shows = bar_level = bar_fades = 0;
+	bar_tapped = pw_dones = 0; pw_tap_kills = -1;
 	sel_shows = sel_level = sel_fades = sel_dones = 0; sel_shown = false;
 	memset(later, 0, sizeof later);
 	plugs = boost_clocks = 0;
@@ -746,12 +758,14 @@ int main(void)
 	ck(waits[1] > 0 && waits[1] <= (int)(POWERHOLD_MS / OSDBAR_POWER_STEPS),
 	   "Hold: the loop wakes for the bar's next segment while POWER is held");
 	ck(bar_shows >= 2 && bar_level == OSDBAR_POWER_STEPS, "Hold: the bar fills, and ends full");
+	ck(pw_dones == 1 && pw_tap_kills == 0, "Hold: full, one motor's tap, before the USR1 that ends the port");
 	reset(); has_vol[0] = has_menu[1] = true; powfd = 12; ready = 1 << 2; limit = 2;
 	powerhold_set_mode(true);
 	times[0] = 1000; times[1] = 1000 + POWERHOLD_MS + 50;
 	put(2, 1000000, EV_KEY, KEY_POWER, 1); put(2, 1000300, EV_KEY, KEY_POWER, 0);
 	run_loop();
 	ck(kills == 0, "Hold: a press let go early ends nothing");
+	ck(pw_dones == 0, "Hold: and no tap");
 	/* SELECT held as the MENU Button (src/menubutton.h): the bar's MENU
 	 * kind up as SELECT goes down alone, the loop woken for its next
 	 * segment, full at the hold and kept full while SELECT is MENU; let go

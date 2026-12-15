@@ -1,4 +1,5 @@
 CHECKS += check-p8fx-gl
+#@ slots: 1 if P8FX_DOCKER
 #| your PICO-8's Shader and Border drawn: the shim (`src/p8fx/shim.c`, built from `mk/cross.mk`'s
 #| `P8FX_SRC`) loaded with `LD_PRELOAD` over a stand-in that calls SDL as pico8_64 0.2.7 does
 #| (`tools/p8fx-standin.c`), on SDL's offscreen video and its OpenGL ES 2 renderer on Mesa's

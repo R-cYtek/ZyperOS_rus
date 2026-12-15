@@ -799,6 +799,21 @@ static void board(void)
 			lit += m.light[i] != FRAME_NONE;
 		CHECK(lit == 23, "every one of the Smart Pro's 23 LEDs in a light: %d", lit);
 	}
+	/* The Smart Pro S's (board/smartpros): its middle light at the bottom,
+	 * then its two rings of 8 in three runs, both rings together, over its
+	 * 17 LEDs */
+	CHECK(lights_map_parse(&m, "0 1-3,9-11 4-6,12-14 7-8,15-16", 17, 40) && m.count == 17,
+	      "the Smart Pro S's four groups over its 17 LEDs");
+	CHECK(m.light[0] == 0 && m.light[1] == 1 && m.light[9] == 1 && m.light[11] == 1 && m.light[4] == 2 &&
+	      m.light[14] == 2 && m.light[8] == 3 && m.light[16] == 3,
+	      "the middle light alone at the bottom, each ring's runs in both rings");
+	{
+		int lit = 0;
+
+		for (int i = 0; i < 17; i++)
+			lit += m.light[i] != FRAME_NONE;
+		CHECK(lit == 17, "every one of the Smart Pro S's 17 LEDs in a light: %d", lit);
+	}
 	CHECK(lights_map_parse(&m, "3 2 1 0", 23, 40) && m.light[3] == 0 && m.light[0] == 3 && m.light[10] == FRAME_NONE,
 	      "single LEDs, and the rest of the chain dark");
 	CHECK(lights_map_parse(&m, "0,2 4-5,7 9 10", 12, 1) && m.light[2] == 0 && m.light[7] == 1 && m.light[1] == FRAME_NONE,

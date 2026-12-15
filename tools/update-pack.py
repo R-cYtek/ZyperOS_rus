@@ -49,7 +49,9 @@ VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$")
 # A closed file's line in the image's list, as update/manifest.c takes it:
 # its name on the card the sum's first 16 digits and a name of its own
 CLOSED_RE = re.compile(r"^([0-9]+) (([0-9a-f]{16})-[A-Za-z0-9._+-]{1,100}) ([0-9a-f]{64}) (https://[!-~]{1,500})$")
-CLOSED_MAX = 16 << 20
+# As zyperos-update's UP_CLOSED_MAX (update/update.h): the Smart Pro S's GPU
+# library, ARM's, is 47 MiB
+CLOSED_MAX = 64 << 20
 
 
 def path_ok(p):

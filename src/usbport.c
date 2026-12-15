@@ -167,6 +167,11 @@ bool usbport_drive_ask(bool drive, bool computer, bool xfer_on)
 	return !plat_usb_port()->host_default && drive && computer && !xfer_on;
 }
 
+bool usbport_cable_first(bool cable, bool wifi_net)
+{
+	return cable && (!plat_usb_port()->host_default || g_held || !wifi_net);
+}
+
 bool usbport_held(void)
 {
 	return g_held;

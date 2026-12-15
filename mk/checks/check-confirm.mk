@@ -1,4 +1,5 @@
 CHECKS += check-confirm
+#@ handhelds
 #| every question with two answers (src/confirmq.h, DESIGN.md 11.3): the 38 of the confirm panels
 #| lab's inventory, Bluetooth's Forget, Unpacked DS Games, the Link Cable's Restart on Gambatte and
 #| Update Channel's Switch to Test, the 35 that lose something marked, B the safe answer or none,

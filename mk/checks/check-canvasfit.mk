@@ -1,4 +1,5 @@
 CHECKS += check-canvasfit
+#@ handhelds
 #| the launcher's canvas on a panel (src/canvasfit.h) as the launcher, its copy onto the panel
 #| (src/device/pixel2.c), Diatom and portkeys take it: each handheld's canvas from its profile the
 #| one its panel makes, a unit the pixels it always was (0.625 on the Pixel 2 and the R36S, 1 on the

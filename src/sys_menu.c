@@ -55,6 +55,9 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_wifi && !u->online && (r == PM_SS || r == PM_RA)) continue;
 		/* Unless the files go over a cable, which needs no radio. */
 		if (u->no_wifi && !u->cable_xfer && r == PM_XFER) continue;
+		/* Sync where the image has its engine; with no network it stays
+		 * and says so (sync_dead) */
+		if (u->no_sync && r == PM_SYNC) continue;
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
 		if (u->no_devtools && r == PM_DEVTOOLS) continue;
@@ -93,7 +96,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 		return PT_DISPLAY;
 	case PM_AUDIO: case PM_CHANNELS: case PM_EQ: case PM_SOUNDS: case PM_MUSIC: case PM_RUMBLE:
 		return PT_SOUND;
-	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_USB:
+	case PM_USB_WAIT: case PM_WIFI: case PM_BT: case PM_XFER: case PM_SYNC: case PM_USB:
 	case PM_DEVELOPER: case PM_SS: case PM_RA:
 		return PT_CONNECTIONS;
 	case PM_CLOCK: case PM_HOURS: case PM_LANGUAGE: case PM_HOTKEYS: case PM_STICKS:
@@ -349,6 +352,9 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	/* Its presets round, as Audio Channels' choices are; A opens the page */
 	[PM_EQ]         = MENU_SND_RING,
 	[PM_SOUNDS]     = MENU_SND_OWN,
+	/* Off, Low, Medium, Full, stopping at Off and Full: heard after, by
+	 * whether it moved, as Auto Off; A opens its list */
+	[PM_RUMBLE]     = MENU_SND_NO_A,
 	[PM_SLEEP]      = MENU_SND_NO_A,
 	[PM_POWER]      = MENU_SND_RING,
 	/* Its jobs round; A opens the list */
@@ -360,6 +366,10 @@ static const unsigned char PM_SOUND[PM_ROWS] = {
 	/* Stops at 10% and 100%, heard after by whether it moved, as Auto Off */
 	[PM_STRENGTH]   = MENU_SND_NO_A,
 	[PM_HOME]       = MENU_SND_RING,
+	/* Their page on A; Left and Right step the choice they say, round */
+	[PM_NIGHT]      = MENU_SND_RING,
+	[PM_THEME]      = MENU_SND_RING,
+	[PM_SCREEN]     = MENU_SND_RING,
 	[PM_ORDER]      = MENU_SND_RING,
 	[PM_NAMES]      = MENU_SND_RING,
 	[PM_BATTERY]    = MENU_SND_RING,
@@ -725,6 +735,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* On behind the shelf: the row opens it again, and says what it does */
 	if (u->xfer)
 		full[PM_XFER] = (menu_row){ u->xfer_cable ? XFER_NAME_CABLE : XFER_NAME_WIFI, u->xfer, true };
+	/* Saves, states and the chosen settings on the player's other devices
+	 * (src/sync_screen.h): the state as its value, Off until it is on */
+	full[PM_SYNC]         = (menu_row){ T(S_SYNC_ROW), u->sync ? u->sync : T(S_MENU_OFF_TITLE), !u->sync_dead };
 	full[PM_STATS]        = (menu_row){ T(S_SYSMENU_PLAY_TIME),   NULL, true  };
 	/* A game from any system, picked and started (src/randgame.h) */
 	full[PM_RANDOM]       = (menu_row){ T(S_SYSMENU_RANDOM_GAME), NULL, true  };
@@ -802,10 +815,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	/* The first-launch tutorial again, as often as anyone likes. Needs
 	 * nothing either: it is drawn from shapes, not from the library. */
 	full[PM_TOUR]         = (menu_row){ T(S_SYSMENU_TUTORIAL), NULL, true  };
-	/* Its name in English in every language, as Developer Tools' pages are
-	 * (src/devtools.h): a tool for people who use SSH, kept from the
-	 * translations */
-	full[PM_DEVTOOLS]     = (menu_row){ "Developer Tools", NULL, true  };
+	/* Its name in the language on, as About's other rows; its pages stay
+	 * English (src/devtools.h): a tool for people who use SSH */
+	full[PM_DEVTOOLS]     = (menu_row){ T(S_SYSMENU_DEVTOOLS), NULL, true  };
 	full[PM_DEVELOPER]    = (menu_row){ T(S_SYSMENU_DEVELOPER),
 	                                   u->developer ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	/* The two accounts (DESIGN.md 11.53): the row is the account's page. Its

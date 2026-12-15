@@ -444,7 +444,8 @@ int gm_rows(const gm_ui *u, gm_tab t, menu_row *out, gm_bufs *b)
 		b->sound[i] = (ids[i] == GM_DISPLAY && !u->port) || ids[i] == GM_SHADER || ids[i] == GM_QUICK ||
 		              ids[i] == GM_SCREENS || ids[i] == GM_DISC ||
 		              ids[i] == GM_SWAP || ids[i] == GM_STYLUS || ids[i] == GM_PAK ||
-		              ids[i] == GM_HUD || ids[i] == GM_BORDER || ids[i] == GM_BORDER_COLOR
+		              ids[i] == GM_HUD || ids[i] == GM_BORDER || ids[i] == GM_BORDER_COLOR ||
+		              ids[i] == GM_SCREEN_COLORS
 		              ? MENU_SND_RING
 		              /* Strength stops at 10% and 100%, heard by whether it
 		               * moved, and A does nothing on it */

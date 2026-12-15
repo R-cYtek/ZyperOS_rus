@@ -38,8 +38,8 @@ spec.loader.exec_module(R)
 sys.path.insert(0, str(ROOT / "tools"))
 from handhelds import ids  # noqa: E402
 DEVICES = tuple(ids())
-LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it")
-QUESTIONS = 47
+LANGS = ("en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko")
+QUESTIONS = 49
 LINE = re.compile(r"confirm-fit: (\S+) (\S+) side=(\d) small=(\d) meta=(\d) lines=(\d+) scroll=(\d) "
                   r"whole=(\d) heading=(\d) rule=(\d) w=(\d+) h=(\d+)")
 

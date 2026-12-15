@@ -21,6 +21,19 @@ GitHub, no network):
   main that has the first, as GitHub merges, would not land the train's
   tree; main merged into the branch with the train's tree does, and a
   difference outside the lists is refused
+- the flake register: the checks a gate's logs say failed, each with its
+  log's first FAIL line (a time limit's own words for one stopped there),
+  from the preflight's, make check's and the Linux half's logs and the
+  device compile; each put in the register with the train and the date;
+  a check that failed before within 14 days said "SEEN BEFORE: root-fix
+  required" with the earlier dates, one from longer ago or another check
+  not
+- a check slot waited for: who holds both said while waiting, and the train
+  stopped at the wait's end, saying who held them; a free slot taken at once
+- a failed train, PR by PR: the failed check run again on main alone and on
+  main with each PR alone (a stand-in for the check here: a word in a file);
+  the PR whose tree fails it named and left out; one main fails too, or one
+  no PR fails alone, leaves out nothing
 
 make check-mergetrain.
 """
@@ -158,9 +171,144 @@ def lists(text):
     return mt.make_lists(text)
 
 
+LOG = """check-run: preflight: the 3 checks under 60 s; 1 left to make check: check-slow
+ok   check-good              1.0 s
+FAIL check-bad               0.4 s
+FAIL check-hung            120.0 s  (waited 3 s for a slot)  (timed out after 120 s (usual 2 s))
+FAIL check-quiet             0.1 s
+
+=== check-bad (/tmp/t/build-native/check-logs/check-bad.log) ===
+building...
+ok   one part
+FAIL: port/design.h is not src/design.h past its SPDX line and note:
+FAIL: another
+
+=== check-hung (/tmp/t/build-native/check-logs/check-hung.log) ===
+the hang began
+
+=== check-quiet (/tmp/t/build-native/check-logs/check-quiet.log) ===
+make: *** [check-quiet] Error 2
+
+4 checks in 120.4 s with 16 at a time; slowest: check-hung 120.0 s
+3 preflight failures, each with its log:
+"""
+
+
+def flakes(tmp):
+    log = tmp / 'preflight.log'
+    log.write_text(LOG)
+    got = mt.failures(log)
+    check(list(got) == ['check-bad', 'check-hung', 'check-quiet'], f'failures: the failed checks in order ({list(got)})')
+    check(got.get('check-bad') == 'FAIL: port/design.h is not src/design.h past its SPDX line and note:',
+          'failures: its log\'s first FAIL line')
+    check(got.get('check-hung') == 'timed out after 120 s (usual 2 s)', 'failures: a time limit\'s own words')
+    check(got.get('check-quiet') == 'make: *** [check-quiet] Error 2', 'failures: no FAIL line, its last line')
+    old = mt.KEPT, mt.FAILURES
+    mt.KEPT, mt.FAILURES = tmp / 'kept', tmp / 'kept' / 'failures.tsv'
+    try:
+        linux = tmp / 'linux.log'
+        linux.write_text('FAIL check-bad   2.0 s\n\n=== check-bad (x) ===\nFAIL: on Linux too\n\n'
+                         'src/device/x.c:3:1: error: expected\n')
+        parts = [('make preflight (macOS): 4 checks', False, 120.0, log),
+                 ('check-linux in Ubuntu 24.04: make check', False, 9.0, linux),
+                 ('devices in Ubuntu 24.04: make check-device-compile', False, 1.0, linux)]
+        said = mt.register('train-1-2', parts, when='2026-12-01T10:00Z')
+        rows = [l.split('\t') for l in mt.FAILURES.read_text().splitlines()]
+        check(rows[0][0].startswith('#') and len(rows) == 6, f'register: a header and a row a failure ({len(rows)})')
+        check(rows[1] == ['check-bad', '2026-12-01T10:00Z', 'train-1-2', 'macOS preflight',
+                          'FAIL: port/design.h is not src/design.h past its SPDX line and note:'],
+              f'register: check, date, train, where, its first FAIL line ({rows[1]})')
+        check(['check-bad', 'Linux'] == [rows[4][0], rows[4][3]] and rows[5][0] == 'check-device-compile'
+              and 'error: expected' in rows[5][4], 'register: the Linux half\'s and the device compile\'s too')
+        check(said == [], f'register: a first failure is said as nothing more ({said})')
+        said = mt.register('train-3', [('make check (macOS)', False, 1.0, log)], when='2026-12-10T08:00Z')
+        bad = [l for l in said if ' check-bad ' in l]
+        check(bad and bad[0].startswith('SEEN BEFORE: root-fix required') and '2026-12-01T10:00Z (train-1-2)' in bad[0],
+              f'register: the second within 14 days SEEN BEFORE, with the first\'s date and train ({said[:1]})')
+        said = mt.register('train-4', [('make check (macOS)', False, 1.0, log)], when='2026-12-20T08:00Z')
+        hung = [l for l in said if ' check-hung ' in l]
+        check(hung and '2026-12-10T08:00Z (train-3)' in hung[0] and '2026-12-01' not in hung[0],
+              f'register: only the failures of the 14 days before count ({hung})')
+        said = mt.register('train-5', [('make check (macOS)', False, 1.0, log)], when='2027-01-30T08:00Z')
+        check(said == [], f'register: none of them within 14 days, nothing said ({said})')
+    finally:
+        mt.KEPT, mt.FAILURES = old
+
+
+def slot_wait(tmp):
+    import contextlib
+    import io
+    old = mt.SLOTS, mt.SLOT_WAIT, mt.SAY_EVERY, mt.POLL
+    mt.SLOTS = [tmp / 'slot-1', tmp / 'slot-2']
+    for k, slot in enumerate(mt.SLOTS):
+        slot.mkdir()
+        (slot / 'owner').write_text('a check that hangs %d\n' % k)
+    mt.SLOT_WAIT, mt.SAY_EVERY, mt.POLL = 0.3, 0.1, 0.05
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            mt.take_slot('train-x', 'make check')
+        check(False, 'a slot wait: the train stops at its end')
+    except mt.Stop as e:
+        check('a check that hangs 0' in str(e) and 'a check that hangs 1' in str(e),
+              f'a slot wait: the train stops at its end, saying who holds both ({e})')
+    finally:
+        mt.SLOT_WAIT, mt.SAY_EVERY, mt.POLL = old[1:]
+    check('waiting for a check slot' in out.getvalue() and 'a check that hangs 1' in out.getvalue(),
+          'a slot wait: who holds them said while it waits')
+    subprocess.call(['rm', '-rf', str(mt.SLOTS[1])])
+    with contextlib.redirect_stdout(io.StringIO()):
+        got = mt.take_slot('train-x', 'make check')
+    check(got == mt.SLOTS[1], f'a slot wait: a free one taken at once ({got})')
+    mt.give_slot(got)
+    mt.SLOTS = old[0]
+
+
+def bisect(tmp):
+    d = tmp / 'bisect'
+    d.mkdir()
+    d = repo(d)
+    one = branch(d, 'one', [('src/a.c', ('int a = 1;', 'int a = 2;'))])
+    two = branch(d, 'two', [('docs/building.md', ('Prose after the table.', 'Prose after the table. BAD'))])
+    base = sh(d, 'git', 'rev-parse', 'main')
+    prs = [pr(1, one), pr(2, two)]
+    for n, ref in ((1, one), (2, two)):
+        sh(d, 'git', 'update-ref', 'refs/train/t/%d' % n, ref)
+    log = tmp / 'bisect.log'
+    log.write_text('FAIL check-x               1.0 s\n\n=== check-x (x.log) ===\nFAIL: a word\n')
+    parts = [('make check (macOS): 2 checks', False, 1.0, log)]
+    old = mt.ROOT, mt.run_checks
+    mt.ROOT = d
+    try:
+        # The check, stood in: it fails where the word is, and on main too
+        # when main_fails
+        main_fails = [False]
+        mt.run_checks = lambda tree, tmp_, checks, where: (
+            {c: main_fails[0] or 'BAD' in (tree / 'docs/building.md').read_text() for c in checks}, None)
+        said, bad = mt.culprits(base, prs, 't', tmp, parts)
+        check(bad == [2] and any('check-x (macOS) fails with #2 alone' in l for l in said),
+              f'bisect: the PR whose tree fails the check named ({said})')
+        check(not [w for w in sh(d, 'git', 'worktree', 'list').splitlines() if 'alone-' in w],
+              'bisect: its trees gone after')
+        main_fails[0] = True
+        said, bad = mt.culprits(base, prs, 't', tmp, parts)
+        check(bad == [] and any('fails on main alone too' in l for l in said),
+              f'bisect: a check main fails too leaves out nothing ({said})')
+        main_fails[0] = False
+        mt.run_checks = lambda tree, tmp_, checks, where: ({c: False for c in checks}, None)
+        said, bad = mt.culprits(base, prs, 't', tmp, parts)
+        check(bad == [] and any('a flake, or two PRs together' in l for l in said),
+              f'bisect: a check no PR fails alone leaves out nothing ({said})')
+    finally:
+        mt.ROOT, mt.run_checks = old
+
+
 def main():
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-mergetrain-'))
     try:
+        flakes(tmp)
+        slot_wait(tmp)
+        bisect(tmp)
         d = repo(tmp)
         a = branch(d, 'alpha', adds('check-alpha', 'alpha\'s row', 'check-one:\n\t@true\n'))
         b = branch(d, 'beta', adds('check-beta', 'beta\'s row', 'check-two:\n\t@echo two\n'))

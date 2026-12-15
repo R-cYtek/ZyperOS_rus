@@ -56,7 +56,12 @@ def walk(binary, env, tmp, device, switch):
     sock = Path(tempfile.gettempdir()) / f'zyfn-{os.getpid()}-{device}.sock'
     sock.unlink(missing_ok=True)
     log = tmp / f'{device}.log'
-    proc = subprocess.Popen([str(binary), '--device', device], env=dict(env, ZYPEROS_DESK_SOCK=str(sock)),
+    # Desk mode in SDL's dummy window, as every desk mode check runs it: no
+    # window or sound on the computer, desk mode on anyway (src/device/desk.c)
+    e = dict(env, ZYPEROS_DESK_SOCK=str(sock), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
+             ZYPEROS_DESK_FORCE='1')
+    e.pop('ZYPEROS_HEADLESS', None)
+    proc = subprocess.Popen([str(binary), '--device', device], env=e,
                             stdout=open(log, 'w'), stderr=subprocess.STDOUT)
     w = dw.Walk(sock, proc, log)
     try:

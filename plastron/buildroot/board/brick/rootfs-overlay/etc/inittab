@@ -4,8 +4,8 @@
 # do), the card's games partition, and ZyperOS, then the USB cable's bring-up
 # network. No remount of / (rootswitch mounts it), no swap but zram's (its
 # line below), no getty (nothing on screen would show it), and no rcS: the
-# S scripts Buildroot's packages install (syslogd, network, a second
-# telnetd, ...) are not the Brick's start.
+# S scripts Buildroot's packages install (syslogd, a second telnetd, ...)
+# are not the Brick's start, but for S40network, the loopback's (below).
 
 ::sysinit:/etc/init.d/splash start
 ::sysinit:/bin/mount -t proc proc /proc
@@ -25,6 +25,13 @@
 # Brick, so from the start's and the session's markers and the PMIC (the
 # Pixel 2's crashlog, its settings in /etc/default/crashlog)
 ::sysinit:/usr/sbin/crashlog
+# The loopback, 127.0.0.1, where Sync's Syncthing serves its API to ZyperOS
+# alone (src/syncd.c): the image's own S40network (ifup -a, its
+# /etc/network/interfaces has lo alone), as rcS runs it on the Pixel 2 and
+# the R36S, before ZyperOS starts Sync. Without it lo stayed down, and
+# Syncthing quit at every start ("listen tcp 127.0.0.1:8384: bind: cannot
+# assign requested address", a Brick Hammer on 1.1.2-rc.2).
+::sysinit:/etc/init.d/S40network start
 ::sysinit:/etc/init.d/zyperos start
 # The swap: zram, compressed in memory (see the script; this board's
 # /etc/default/zram), beside ZyperOS's start, which is not waiting for it

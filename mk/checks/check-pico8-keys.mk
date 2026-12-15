@@ -1,4 +1,5 @@
 CHECKS += check-pico8-keys
+#@ slots: 1
 #| your PICO-8's hotkeys, Reset and buttons as the launcher and PICO-8.sh do them (src/portmenu.h,
 #| src/p8pad.h): PICO-8.sh against a stand-in pico8_64 exporting the pad's mapping line the
 #| launcher left (`/tmp/zyperos-pico8-pad`) and the one that ships with none, another pad's or one

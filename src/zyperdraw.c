@@ -9,6 +9,7 @@
 #include "artscrape.h"
 #include "radl.h"
 #include "cheatsdl.h"
+#include "dlq.h"
 #include "battery_poll.h"
 #include "db.h"
 #include "blur.h"
@@ -17,6 +18,7 @@
 #include "status.h"
 #include "taskhold.h"
 #include "theme.h"
+#include "xfer_screen.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -559,14 +561,20 @@ bool battery_empty(void)
 	return verdict != BATT_FINE;
 }
 
-/* A long task is running, and Auto Off waits for it (src/taskhold.h).
+/* A job is running in the background, and Auto Off waits for it
+ * (src/taskhold.h).
  *
- * THE ONE PLACE. The jobs the device was asked to do - the scraper's art and
- * video downloads, System Update's download, PortMaster's install, Storage's
- * walk, File Transfer's copies, MP4's covers - hold Auto Off the way the
- * charger does, and this is the whole list. A new long job is a line here (or
- * a task_note from its loop), never a clock reset of its own: three of them
- * held the clock each their own way and the rest did not hold it at all.
+ * THE ONE PLACE. Every job that runs with nobody pressing anything - the
+ * Downloads lanes (covers, videos, names and details, achievements, cheats),
+ * System Update's download and install, PortMaster's installer, the library
+ * read again, the second card read, checked, repaired or listed, Storage's
+ * walk, File Transfer's copies, MP4's covers, an SSH session - holds Auto
+ * Off the way the charger does. A job that is a state of its own is asked
+ * here, each from its own state; a job that is a loop says so with
+ * task_note. A new job is one of the two, never a clock reset of its own:
+ * three of them held the clock each their own way and the rest did not hold
+ * it at all. Which of them holds, and the game's exception, is
+ * task_holding's, where a check reaches it.
  *
  * Asked by idle_due for every screen, and by the game's SETIDLE, which hands
  * Diatom the same answer. The reason is said once in the log when it changes,
@@ -574,16 +582,17 @@ bool battery_empty(void)
 bool long_task_busy(void)
 {
 	static const char *said;
-	const char *what = NULL;
-	task_id which = TASK_COUNT;
-	unsigned now = plat_now_ms();
+	const task_asked asked = {
+		.update       = up_working(),
+		.scraper      = art_running(),
+		.achievements = radl_running(),
+		.cheats       = cheats_running(),
+		.portmaster   = pm_installing(),
+		.library      = lib_read_busy(),
+		.in_game      = dlq_in_game(),
+	};
+	const char *what = task_holding(&asked, plat_now_ms());
 
-	if (up_working())            what = "System Update";
-	else if (art_running())      what = "Scraper";
-	else if (radl_running())     what = "Achievements download";
-	else if (cheats_running())   what = "Cheats download";
-	else if (pm_installing())    what = "PortMaster install";
-	else if (task_noted(now, &which)) what = task_name(which);
 	if (what != said && (!what || !said || strcmp(what, said))) {
 		if (what) fprintf(stderr, "idle: Auto Off waits, %s is running\n", what);
 		else      fprintf(stderr, "idle: Auto Off is back, nothing long is running\n");

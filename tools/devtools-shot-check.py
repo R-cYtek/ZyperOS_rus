@@ -9,14 +9,14 @@ tab and every page, in its states (src/devtools_screen.h, devtools_shot): Button
 Input and its test under way (a few keys in its log, A and R1 lit, B's ring
 part full), GPIO and one line's facts, Hardware Check and its walk, Screen,
 Sound, Power and USB, Clocks, Memory and Card, Network, Logs on three of its
-sources, Design System's four sections, Glyphs, 3D Model and a key lit, and
+sources, Design System's four sections and the Zyper gallery's last rows, Glyphs, 3D Model and a key lit, and
 Text in English and German's wide strings alone. The pages read a stand-in
 sysfs and procfs (sysroot below, ZYPEROS_DEVTOOLS_ROOT). On a wide canvas
 the readout stands beside the rows, on the others over them. Every frame is drawn (the launcher says nothing is cut:
 "devtools: cut: ..." where a word did not fit its place, src/
 devtools_screen.c's fits), the test is a frame of its own, the two themes
-differ, and the R36S's stick gauges stand where a Pixel 2 has its F keys'
-room empty. And MENU > About, opened on its last row: Developer Tools is
+differ, and Buttons and Input's test is each handheld's own 3D model, its
+keys pressed and turned to R1. And MENU > About, opened on its last row: Developer Tools is
 there with Developer Mode on, and the tab is the one without it once it is
 off (src/sys_menu.h, PM_DEVTOOLS).
 
@@ -43,16 +43,17 @@ SHOTS = ["list", "list-output", "list-hardware", "list-system", "list-design",
          "hwcheck", "hwcheck-walk", "screen", "sound",
          "power", "clocks", "memory",
          "network", "logs", "logs-dmesg", "logs-restart",
-         "design", "design-type", "design-motion", "design-zyper", "glyphs", "model", "model-lit",
+         "design", "design-type", "design-motion", "design-zyper", "design-zyper-end", "glyphs", "model", "model-lit",
          "text", "text-wide"]
 # Pairs drawn from the same page in two states, which must differ
 PAIRS = [("list", "list-output"), ("list-output", "list-hardware"), ("list-hardware", "list-system"),
          ("list-system", "list-design"), ("buttons", "buttons-test"), ("gpio", "gpio-line"), ("hwcheck", "hwcheck-walk"),
          ("logs", "logs-dmesg"), ("logs", "logs-restart"), ("design", "design-type"),
-         ("design-type", "design-motion"), ("design-motion", "design-zyper"), ("model", "model-lit"),
+         ("design-type", "design-motion"), ("design-motion", "design-zyper"), ("design-zyper", "design-zyper-end"),
+         ("model", "model-lit"),
          ("text", "text-wide")]
 # Handhelds whose canvas is wider than 4:3: the readout beside the rows
-WIDE = {"smartpro"}
+WIDE = {"smartpro", "smartpros"}
 fails = 0
 
 

@@ -329,8 +329,9 @@ dt_cap_end devtools_cap_step(dt_capture *c, unsigned now)
 
 	if (!c->on) return DT_CAP_ON;
 	if (c->b_down && now - c->b_since >= DS_MS_HOLD_TEST_END) end = DT_CAP_END_HOLD;
-	/* B held is input too: its hold is under way, not idle */
-	else if (!c->b_down && now - c->last >= DS_MS_HOLD_TEST_IDLE) end = DT_CAP_END_IDLE;
+	/* A key held is input too, B's hold or another's (a repeat being
+	 * timed): not idle. The ten seconds count from the last let-go */
+	else if (!c->b_down && !c->nheld && now - c->last >= DS_MS_HOLD_TEST_IDLE) end = DT_CAP_END_IDLE;
 	if (end != DT_CAP_ON) {
 		c->on = false;
 		c->ended = end;
@@ -506,6 +507,12 @@ int devtools_gpio_read(FILE *f, const dev_gpio *rows, int n, dt_gpio_now *now)
 			}
 	}
 	return found;
+}
+
+int devtools_gpio_active(const dt_gpio_now *k, const dev_gpio *g)
+{
+	if (!k->known || k->level < 0) return -1;
+	return k->level ^ (k->active_low || (g && g->active_low) ? 1 : 0);
 }
 
 const char *devtools_gpio_group_name(dev_gpio_group g)

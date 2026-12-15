@@ -65,7 +65,8 @@ if test -n "${zy_audio}"; then setenv zy_audio_arg zyaudio=${zy_audio}; fi
 setenv zy_reset_arg
 if test -n "${zy_reset}"; then setenv zy_reset_arg zyreset=${zy_reset}; fi
 # zy_handheld (boot-prelude.cmd): zyperos.handheld=ID for a handheld the
-# card names or its panel does (r36splus for zy_panel=plus), so the
+# card names or its panel does (r36splus for zy_panel=plus, rgb20s for
+# zy_panel=rgb20s), so the
 # launcher wears its profile; nothing on an R36S
 setenv zy_handheld_arg
 if test -n "${zy_handheld}"; then setenv zy_handheld_arg zyperos.handheld=${zy_handheld}; fi

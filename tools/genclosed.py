@@ -2,7 +2,8 @@
 """The TrimUI Brick's splash's words: the screen for a card without its
 closed files, and the letters of the line its start says.
 
-    python3 tools/genclosed.py               the splash's pictures, in plastron
+    make genclosed                           the splash's pictures, in plastron,
+                                             with the Pillow they are drawn with
     python3 tools/genclosed.py --check       whether they are what this draws
                                              (make check-genclosed)
     python3 tools/genclosed.py --preview F [CODE]   F: one as a PNG, to look at
@@ -48,9 +49,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import designdef as D   # noqa: E402
 import i18n             # noqa: E402
 import zyperdef as Z    # noqa: E402
+import drawnwith        # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "plastron", "buildroot", "package", "splash")
+
+# The Pillow these files are drawn with (tools/drawnwith.py): another
+# refuses to write them or compare them, and says which it needs; make
+# genclosed runs this with PYIMG
+DRAWN_WITH = "Pillow 9.0.1, Raqm 0.7.2, HarfBuzz 3.2.0, FreeType 2.11.1"
 W, H = 1024, 768                 # the Brick's panel
 SMARTPRO = (1368, 768, 1280, 720)  # the Smart Pro's canvas, and its framebuffer
 WIDTH = 900                      # the widest a line may be
@@ -197,6 +204,10 @@ def main():
         draw(sys.argv[3] if len(sys.argv) > 3 else "en").save(sys.argv[2])
         return 0
     if len(sys.argv) > 1 and sys.argv[1] == "--check":
+        why = drawnwith.other("genclosed", DRAWN_WITH, "not compared")
+        if why:
+            print("check-" + why)
+            return 1
         with tempfile.TemporaryDirectory() as tmp:
             write(tmp)
             bad = [n for n in names()
@@ -207,6 +218,10 @@ def main():
             return 1
         print("check-genclosed: the missing-files screen in %d languages on the Brick and the Smart Pro, and its start's letters, as drawn" % len(i18n.CODES))
         return 0
+    why = drawnwith.other("genclosed", DRAWN_WITH, "nothing written")
+    if why:
+        print(why, file=sys.stderr)
+        return 2
     write(OUT)
     print("genclosed: %d pictures a handheld and glyphs.bin in %s" % (len(i18n.CODES), os.path.relpath(OUT, ROOT)))
     return 0

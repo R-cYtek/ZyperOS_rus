@@ -11,6 +11,8 @@ fr = Batterie trop faible
 de = Akku zu schwach
 ja = バッテリー残量不足
 it = Batteria troppo scarica
+vi = Pin quá yếu
+ko = 배터리가 부족합니다
 
 [lowbatt.line]
 note = The line under the title: what to do
@@ -22,6 +24,8 @@ fr = Branchez un chargeur.
 de = Schließe ein Ladegerät an.
 ja = 充電器を接続してください。
 it = Collega un caricabatterie.
+vi = Hãy cắm sạc.
+ko = 충전기를 연결하세요.
 
 [lowbatt.charging]
 note = The line under the title once a charger is plugged in; the start then goes on
@@ -33,3 +37,5 @@ fr = En charge.
 de = Lädt.
 ja = 充電中です。
 it = In carica.
+vi = Đang sạc.
+ko = 충전 중입니다.

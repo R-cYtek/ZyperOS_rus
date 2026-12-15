@@ -11,6 +11,8 @@ fr = Nom
 de = Name
 ja = 名前
 it = Nome
+vi = Tên
+ko = 이름
 
 [sort.last_played]
 note = review: Sort By's value: the game played last first
@@ -22,6 +24,8 @@ fr = Dernière partie
 de = Zuletzt gespielt
 ja = 最終プレイ日
 it = Ultima partita
+vi = Chơi gần nhất
+ko = 최근 플레이
 
 [sort.recently_added]
 note = Sort By's value: the game put on the card last first
@@ -33,6 +37,8 @@ fr = Ajouts récents
 de = Zuletzt hinzugefügt
 ja = 追加日
 it = Aggiunti di recente
+vi = Mới thêm
+ko = 최근 추가
 
 
 [sort.added]
@@ -45,6 +51,8 @@ fr = Ordre d'ajout
 de = Hinzugefügt
 ja = 追加順
 it = Ordine di aggiunta
+vi = Thứ tự thêm
+ko = 추가일
 
 [sort.system]
 note = Sort By's value on the Collections shelf: the games by their system, in the home's order of the systems, A to Z in each
@@ -56,3 +64,5 @@ fr = Système
 de = System
 ja = システム
 it = Sistema
+vi = Hệ máy
+ko = 시스템

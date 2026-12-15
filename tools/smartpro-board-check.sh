@@ -166,7 +166,9 @@ got=$(BRICK_INIT_TEST=1; . "$I"; dram_values "$T/dram"; dram_values "$T/none")
 	bad "the start script's dram_values says \"$got\""
 
 # 8. The halves' serial ports in its device tree, where sppad reads them
-# (tools/sppad.c: the right half on /dev/ttyS3, the left on /dev/ttyS4):
+# (its board, tools/sppad_smartpro.c: the right half on /dev/ttyS3, the
+# left on /dev/ttyS4; the Smart Pro S's board is its own file, on its own
+# ports):
 # uart3 and uart4 on, and their serial3 and serial4 aliases, without which
 # Allwinner's driver fails their probe and the ports never appear (the
 # Brick's tree has neither: its buttons are GPIOs)
@@ -176,7 +178,7 @@ for u in 3:05000c00 4:05001000; do
 	n=${u%%:*} base=${u#*:}
 	grep -q "^		serial$n = \"/soc@03000000/uart@$base\\\\0" "$DT" &&
 		awk -v h="uart$n: uart@$base {" 'index($0, h) { on = 1 } on && /status = "okay";/ { ok = 1 } on && /^\t\t};/ { exit } END { exit !ok }' "$DT" &&
-		grep -q "\"/dev/ttyS$n\"" tools/sppad.c && uarts=$((uarts + 1))
+		grep -q "\"/dev/ttyS$n\"" tools/sppad_smartpro.c && uarts=$((uarts + 1))
 done
 [ "$uarts" = 2 ] && ok "the device tree: uart3 and uart4 on, aliased serial3 and serial4, the ports sppad reads" ||
 	bad "the device tree lacks uart3 or uart4 (on, with its serialN alias) for sppad's ports"

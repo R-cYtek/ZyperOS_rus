@@ -757,16 +757,15 @@ static bool make_socket(const char *path)
 	return ok;
 }
 
-/* The status of the answer waiting on `fd`, read until its head is in; -1
- * when none comes */
-static int answer_on(int fd)
+/* The status of the answer waiting on `fd`, read until its head is in, and
+ * the head into `resp`; -1 when none comes */
+static int head_on(int fd, char *resp, size_t n)
 {
-	char resp[2048];
 	size_t got = 0;
 	int status = -1;
 
-	while (got + 1 < sizeof resp) {
-		ssize_t r = recv(fd, resp + got, sizeof resp - got - 1, 0);
+	while (got + 1 < n) {
+		ssize_t r = recv(fd, resp + got, n - got - 1, 0);
 
 		if (r <= 0) break;
 		got += (size_t)r;
@@ -776,6 +775,13 @@ static int answer_on(int fd)
 	resp[got] = '\0';
 	sscanf(resp, "HTTP/1.1 %d", &status);
 	return status;
+}
+
+static int answer_on(int fd)
+{
+	char resp[2048];
+
+	return head_on(fd, resp, sizeof resp);
 }
 
 int main(void)
@@ -2030,11 +2036,43 @@ int main(void)
 
 	printf("  stopping after the files on their way:\n");
 	{
-		char b[512];
+		char b[512], head[2048];
+		const char *K = "p=roms/NES/Way.nes&size=10&mod=1";
+		int fd;
 
 		CHECK(hare_inflight() == 0 && !hare_closing(), "something is in flight at rest");
+		/* An upload's answer says nothing of closing while the handheld is
+		 * not closing */
+		fd = put_cut("/api/file?p=roms/NES/Before.nes&size=4&mod=1&from=0", "GAME", 4, 4, true);
+		CHECK(fd >= 0 && head_on(fd, head, sizeof head) == 200 && !strstr(head, "X-Closing"),
+		      "an upload before the stop was answered: %.200s", head);
+		if (fd >= 0) close(fd);
+		snprintf(b, sizeof b, "%s/NES/Before.nes", g_roms);
+		remove(b);
+		/* A file on its way as the stop comes: it goes on, and its answer
+		 * says the handheld is closing, since the screen closes the server
+		 * the moment it is in and the page's next file would find nobody */
+		snprintf(b, sizeof b, "/api/file?%s&from=0", K);
+		fd = put_cut(b, "ON-ITS-WAY", 10, 4, true);
+		CHECK(fd >= 0 && wait_have(K, 4, true), "the file on its way is not on its way");
 		hare_close_after();
 		CHECK(hare_closing(), "close_after did not close");
+		CHECK(hare_inflight() == 1, "the file on its way is not counted: %d", hare_inflight());
+		if (fd >= 0) {
+			put_all(fd, "ON-ITS-WAY" + 4, 6);
+			CHECK(head_on(fd, head, sizeof head) == 200 && strstr(head, "X-Closing: 1\r\n"),
+			      "the file on its way's answer does not say the handheld is closing: %.200s", head);
+			close(fd);
+		}
+		snprintf(b, sizeof b, "%s/NES/Way.nes", g_roms);
+		{
+			char back[16];
+
+			CHECK(file_bytes(b, back, sizeof back) == 10 && !memcmp(back, "ON-ITS-WAY", 10),
+			      "the file on its way did not land whole");
+		}
+		remove(b);
+		CHECK(hare_inflight() == 0, "the file on its way is still counted: %d", hare_inflight());
 		CHECK(req("PUT", "/api/file?p=roms/NES/Late.nes", g_cookie, "X", 1, b, sizeof b) == 503,
 		      "an upload started while closing");
 		{

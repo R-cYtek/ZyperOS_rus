@@ -37,8 +37,17 @@
  *                     canvas 1024 x 1024, so the launcher's scale 720 / 1024.
  *   -DUPRIGHT_R36H    the R36H's: the R36S's port (the R36S's image runs it)
  *                     on the R36S's 640x480 panels, landscape as they scan.
+ *   -DUPRIGHT_RGB20S  the Powkiddy RGB20S's: the R36S's port (the R36S's
+ *                     image runs it) on its own 640x480 panel, landscape as
+ *                     it scans, as the R36S's.
  *   -DUPRIGHT_BRICKPRO the TrimUI Brick Pro's: the Brick's port and target
  *                     (the Brick's image runs it) on its 1024x768 panel.
+ *   -DUPRIGHT_SMARTPROS the TrimUI Smart Pro S's: the Pixel 2's port
+ *                     (port/smartpros.c is port/pixel2.c with its keys,
+ *                     levels and clocks: KMS, GBM and EGL on the A523's
+ *                     Mali) and its window surface, on its portrait 720x1280
+ *                     panel turned, as the Pixel 2's is, to a 1280x720
+ *                     surface: the launcher's scale 720 / 768.
  *
  * With PRESENT_TOP_DOWN where the port defines it. On each target: a frame
  * at Nearest to the pixel, at every other filter its bright corner where it
@@ -67,16 +76,18 @@
 
 /* The Smart Pro runs the Brick's port (port/brick.c): its hooks, its
  * panel, and the Brick Pro the Brick's; the R36S the Pixel 2's (port/r36s.c
- * includes port/pixel2.c), and the R36S Plus and the R36H the R36S's */
+ * includes port/pixel2.c), and the R36S Plus, the R36H and the RGB20S the
+ * R36S's */
 #if defined(UPRIGHT_SMARTPRO) || defined(UPRIGHT_BRICKPRO)
 #define UPRIGHT_BRICK
 #endif
-#if defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H)
+#if defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
+	defined(UPRIGHT_RGB20S) || defined(UPRIGHT_SMARTPROS)
 #define UPRIGHT_PIXEL2
 #endif
 
 #if defined(UPRIGHT_BRICK) == defined(UPRIGHT_PIXEL2)
-#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H or -DUPRIGHT_BRICKPRO"
+#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H, -DUPRIGHT_RGB20S, -DUPRIGHT_BRICKPRO or -DUPRIGHT_SMARTPROS"
 #endif
 
 /* Each one's panel and surface, and the launcher's scale on it (UNIT_S:
@@ -131,6 +142,20 @@
 #define SURF_W  640
 #define SURF_H  480
 #define UNIT_S  (480.0f / 768.0f)
+#elif defined(UPRIGHT_RGB20S)
+#define PORT_NAME "rgb20s"
+#define PANEL_W 640
+#define PANEL_H 480
+#define SURF_W  640
+#define SURF_H  480
+#define UNIT_S  (480.0f / 768.0f)
+#elif defined(UPRIGHT_SMARTPROS)
+#define PORT_NAME "smartpros"
+#define PANEL_W 720
+#define PANEL_H 1280
+#define SURF_W  1280
+#define SURF_H  720
+#define UNIT_S  (720.0f / 768.0f)
 #else
 #define PORT_NAME "pixel2"
 #define PANEL_W 480
@@ -381,15 +406,15 @@ static bool black(const uint8_t *p) { return p[0] < 8 && p[1] < 8 && p[2] < 8; }
  * black, its first row red and its first column green, so a frame turned or
  * mirrored any way is not itself. A whole number of the surface's pixels to
  * each of its own, a DS screen's half of the surface too, so Nearest is the
- * same pixel by pixel whatever rounds: 45 rows on the Smart Pro's 720 (360 a
- * screen), 48 on the others; 60 columns on the R36S Plus's 720, 64 on the
+ * same pixel by pixel whatever rounds: 45 rows on the Smart Pro's and the
+ * Smart Pro S's 720 (360 a screen), 48 on the others; 60 columns on the R36S Plus's 720, 64 on the
  * others. */
 #ifdef UPRIGHT_R36SPLUS
 #define PW 60
 #else
 #define PW 64
 #endif
-#if defined(UPRIGHT_SMARTPRO) || defined(UPRIGHT_R36SPLUS)
+#if defined(UPRIGHT_SMARTPRO) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_SMARTPROS)
 #define PH 45
 #else
 #define PH 48
@@ -818,7 +843,8 @@ int main(int argc, char **argv)
 	printf("ok " PORT_NAME ": %d pictures the right way up on its target (%s), %s\n", g_pass,
 #ifdef UPRIGHT_BRICK
 	       "a page of fb0, read from its start",
-#elif defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H)
+#elif defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
+	defined(UPRIGHT_RGB20S)
 	       "the window surface, the panel as it scans",
 #else
 	       "the window surface, the portrait panel turned",

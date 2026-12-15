@@ -197,6 +197,10 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
  * again after an action changes something, rather than every frame - these
  * are numbers that only move when the player moves them, and the alternative
  * is a stat storm at 120 Hz for a panel nobody is interacting with. */
+/* The most cores the Core row lists: a shelf's cores field is one line of a
+ * few names (config.h's `cores`) */
+#define GI_CORES 8
+
 /* The info screen's context. owner, g and v all move when a favorite is
  * toggled, so they live here where the key handler can put them back. */
 typedef struct {
@@ -214,7 +218,39 @@ typedef struct {
 	/* Add to Collection changed a collection: Collections the same */
 	bool        coll_changed;
 	char        said[192];
+	/* The Core row's choices by place (menu.h's menu_choice): the shelf's,
+	 * then each core the shelf offers, in the order Left and Right step
+	 * them (core_game_step); A opens their list (DESIGN.md 11.3) */
+	menu_choice choice[GI_MAX];
+	const char *core_lab[GI_CORES + 1];
+	char        core_txt[GI_CORES + 1][64];
 } info_ctx;
+
+/* The Core row's table, where it steps: the shelf's said as the row says it
+ * (S_GAMEMENU_CORE_SHELF), then each offered core by its label */
+static void info_core_choices(info_ctx *c, const menu_row *rows, int n)
+{
+	const system_cfg *s = &c->a->sys.systems[c->owner];
+	const int k_n = core_offered_count(s);
+	char own[CFG_STR] = "", alt[CFG_STR], lb[64];
+	int i, k, on = 0;
+
+	memset(c->choice, 0, sizeof c->choice);
+	if (!c->gi.core_live || k_n < 2 || k_n > GI_CORES) return;
+	core_game_get(s, c->g->file, own, sizeof own);
+	snprintf(c->core_txt[0], sizeof c->core_txt[0], T(S_GAMEMENU_CORE_SHELF), core_label(s->core, lb, sizeof lb));
+	c->core_lab[0] = c->core_txt[0];
+	for (k = 0; k < k_n; k++) {
+		if (!core_offered_at(s, k, alt, sizeof alt)) return;
+		snprintf(c->core_txt[k + 1], sizeof c->core_txt[k + 1], "%s", core_label(alt, lb, sizeof lb));
+		c->core_lab[k + 1] = c->core_txt[k + 1];
+		if (own[0] && !strcmp(own, alt)) on = k + 1;
+	}
+	for (i = 0; i < n; i++)
+		if (rows[i].label && !strcmp(rows[i].label, T(S_SYSMENU_CORE)))
+			c->choice[i] = (menu_choice){ .n = (unsigned char)(k_n + 1), .cur = (unsigned char)on,
+			                              .labels = c->core_lab };
+}
 
 static int info_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
@@ -228,7 +264,9 @@ static int info_build(void *ctx, menu_row *rows, int max, const char **heading)
 	 * 125 times a second for a row that says "needs Wi-Fi". The system menu
 	 * was measured at 12 fps for the same mistake. */
 	n = gi_rows(rows, &c->gi, net_internet(NULL));
-	return n > max ? max : n;
+	if (n > max) n = max;
+	info_core_choices(c, rows, n);
+	return n;
 }
 
 static menu_result info_key(app *a, void *ctx, in_button key, int sel)
@@ -251,10 +289,10 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		c->fav_changed = true;
 		return MENU_STAY;
 	}
-	/* The Core row: Left, Right or A steps the game's own core, the
-	 * shelf's first (core_game_step), kept at once; its next start runs
-	 * on it */
-	if ((key == IN_LEFT || key == IN_RIGHT || key == IN_ACCEPT) && sel < n && rows[sel].live &&
+	/* The Core row: Left and Right step the game's own core, the shelf's
+	 * first (core_game_step), kept at once; its next start runs on it. A
+	 * opens their list (its table, the runner's menu_choose) */
+	if ((key == IN_LEFT || key == IN_RIGHT) && sel < n && rows[sel].live &&
 	    !strcmp(rows[sel].label, T(S_SYSMENU_CORE))) {
 		char now[CFG_STR];
 
@@ -385,6 +423,7 @@ void game_info_screen(app *a)
 	 * info_preview next door was given the shared width and this was not,
 	 * which is the same one-of-two-paths miss as every other bug of the day. */
 	c.st.fixed_w = menu_std_width(a);
+	c.st.choices = c.choice;
 
 	menu_run(a, &c.st, info_build, info_key, &c);
 

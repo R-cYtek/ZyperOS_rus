@@ -35,16 +35,27 @@ static inline bool diatom_cpufreq_copy(const char *from, const char *to)
 	return fclose(f) == 0 && ok;
 }
 
-/* False when the write failed, which leaves the clock as it was. */
+/* The same for the policy whose files are in `dir` (its cpufreq folder,
+ * with the slash), remembering its last state in *held: a chip whose cores
+ * are clocked in two clusters holds both (the A523's, policy 0 and 4).
+ * False when the write failed, which leaves the clock as it was. */
+static inline bool diatom_cpufreq_hold_dir(const char *dir, bool on, int *held)
+{
+	char from[128], to[128];
+
+	if (*held == (int)on) return true;
+	*held = on;
+	snprintf(from, sizeof from, "%s%s", dir, on ? "cpuinfo_max_freq" : "cpuinfo_min_freq");
+	snprintf(to, sizeof to, "%sscaling_min_freq", dir);
+	return diatom_cpufreq_copy(from, to);
+}
+
+/* Policy 0's, which covers every core on the Brick and the Pixel 2 */
 static inline bool diatom_cpufreq_hold_top(bool on)
 {
 	static int held = -1;
 
-	if (held == (int)on) return true;
-	held = on;
-	return diatom_cpufreq_copy(on ? DIATOM_CPUFREQ "cpuinfo_max_freq"
-	                              : DIATOM_CPUFREQ "cpuinfo_min_freq",
-	                           DIATOM_CPUFREQ "scaling_min_freq");
+	return diatom_cpufreq_hold_dir(DIATOM_CPUFREQ, on, &held);
 }
 
 #endif /* DIATOM_PORT_CPUFREQ_H */

@@ -43,6 +43,7 @@ esac
 
 ok()   { echo "  ok   $*"; }
 bad()  { echo "  FAIL $*"; fails=$((fails + 1)); }
+
 expect() { # expect WHAT ACTUAL WANTED
 	if [ "$2" = "$3" ]; then ok "$1"; else bad "$1: got '$2', wanted '$3'"; fi
 }
@@ -51,6 +52,26 @@ field() { sed -n "s/^$1 //p" "$CARD/.userdata/pixel2/update/status"; }
 
 rm -rf "$T"
 mkdir -p "$T"
+# The handheld's sync, stood in, as the other device commands are: on the
+# handheld it puts the card's writes down before the next rename; here the
+# Mac's own sync flushes every disk the Mac has mounted, network shares too,
+# which says nothing of the card (4 to 10 s a call one night, five calls in
+# each of the check's applies). Each call is written down instead, with what
+# the card's folders hold at that moment, so the check holds where apply.sh
+# syncs (syncs_say, below).
+mkdir -p "$T/bin"
+cat > "$T/bin/sync" <<'EOF'
+#!/bin/sh
+c=${SYNC_CARD:-.}
+v() { if [ -f "$1/VERSION" ]; then cat "$1/VERSION"; else echo -; fi; }
+t() { if [ -f "$1/.trial" ]; then cat "$1/.trial"; else echo -; fi; }
+echo "live $(v "$c/ZyperOS") trial $(t "$c/ZyperOS"), next $(v "$c/ZyperOS.next") trial $(t "$c/ZyperOS.next"), prev $(v "$c/ZyperOS.prev")" >> "${SYNC_LOG:-/dev/null}"
+EOF
+chmod +x "$T/bin/sync"
+PATH=$T/bin:$PATH
+SYNC_LOG=$T/syncs
+export PATH SYNC_LOG
+syncs_say() { tr '\n' ';' < "$SYNC_LOG"; }
 export ZYPEROS_UPDATE_KEYS=$T/keys
 export ZYPEROS_UPDATE_SYSTEM=$T/system
 export ZYPEROS_UPDATE_BATTERY="80 0"
@@ -108,7 +129,7 @@ newcard() {
 }
 run() { "$BIN" "$@" --card "$CARD" --device pixel2 > "$T/out" 2>&1; }
 src() { echo "--source"; echo "file://$1/"; }
-apply() { sh "$ROOT/update/apply.sh" "$CARD" pixel2 > /dev/null 2>&1; }
+apply() { : > "$SYNC_LOG"; SYNC_CARD=$CARD sh "$ROOT/update/apply.sh" "$CARD" pixel2 > /dev/null 2>&1; }
 same_tree() { # same_tree A B: the same files, byte for byte (dotfiles aside)
 	diff -r -x '.*' "$1" "$2" > /dev/null 2>&1
 }
@@ -366,6 +387,8 @@ run download --source "file://$T/rel2/"
 # --- the switch at the next start --------------------------------------------
 apply
 expect "the switch: 0.2.0 runs" "$(cat "$CARD/ZyperOS/VERSION")" "0.2.0"
+expect "  ...synced before its renames, 0.2.0 staged on trial, and after them, 0.2.0 running" "$(syncs_say)" \
+	"live 0.1.0 trial -, next 0.2.0 trial 0, prev -;live 0.2.0 trial 0, next - trial -, prev 0.1.0;"
 expect "  ...0.1.0 kept for a step back" "$(cat "$CARD/ZyperOS.prev/VERSION" 2>/dev/null)" "0.1.0"
 [ -d "$CARD/ZyperOS.next" ] && bad "  ...ZyperOS.next left" || ok "  ...nothing left staged"
 same_tree "$CARD/ZyperOS" "$T/r2/ZyperOS" && ok "  ...the folder is release 2" || bad "  ...the folder differs from release 2"
@@ -394,6 +417,7 @@ apply
 expect "a second start without the launcher's word" "$(cat "$CARD/ZyperOS/.trial")" "2"
 apply
 expect "the third goes back by itself" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
+expect "  ...synced once it has" "$(syncs_say)" "live 0.1.0 trial -, next - trial -, prev -;"
 expect "  ...and says why" "$(cat "$CARD/.userdata/pixel2/update/result")" "failed 0.2.0"
 [ -e "$CARD/.userdata/pixel2/update/status" ] && bad "  ...a status is left" || ok "  ...no stale status"
 [ -e "$CARD/ZyperOS/.trial" ] && bad "  ...still on trial" || ok "  ...not on trial"
@@ -408,6 +432,7 @@ run rollback
 expect "a step back is asked for" "$?:$(state):$(field version)" "0:rollback:0.1.0"
 apply
 expect "  ...and taken: 0.1.0 runs" "$(cat "$CARD/ZyperOS/VERSION")" "0.1.0"
+expect "  ...synced after the swap" "$(syncs_say)" "live 0.1.0 trial -, next - trial -, prev 0.2.0;"
 expect "  ...0.2.0 kept for a step forward" "$(cat "$CARD/ZyperOS.prev/VERSION")" "0.2.0"
 expect "  ...result" "$(cat "$CARD/.userdata/pixel2/update/result")" "rolled-back 0.2.0"
 run rollback

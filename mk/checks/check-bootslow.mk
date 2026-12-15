@@ -1,4 +1,5 @@
 CHECKS += check-bootslow
+#@ handhelds
 #| a start slower than usual, on plastron's splash's own code and frames (`splash/src/slowline.h`):
 #| nothing before 5 s, the step under way from 5 s, "Taking longer than usual" and the help from
 #| 20 s; every language's lines for the Pixel 2, the Brick, the Smart Pro and the R36S read, and a

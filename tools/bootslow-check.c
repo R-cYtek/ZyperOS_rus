@@ -31,7 +31,7 @@
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-static const char *const LANGS[] = { "en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it" };
+static const char *const LANGS[] = { "en", "zh-Hans", "es", "pt-BR", "fr", "de", "ja", "it", "vi", "ko" };
 #define NLANG 8
 
 static uint8_t *slurp(const char *path, size_t *n)
@@ -112,6 +112,13 @@ static const handheld HANDHELDS[] = {
 	{ "brick", "brick", PKG "frames-brick.bin", "brick", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "brick-light", "brick", PKG "frames-brick-light.bin", "brick", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
 	{ "smartpro", "smartpro", PKG "smartpro/frames.bin", "smartpro", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
+	/* The Smart Pro S's: the Smart Pro's picture turned onto its 720x1280
+	 * panel as it scans, for the DRM splash (make-splash-frames.py
+	 * --smartpros), with the Smart Pro's lines, in both themes */
+	{ "smartpros-dark", "smartpros", PKG "smartpros/frames.bin", "smartpro", 1, 0, 0xff111310, 0xffc3c3ba,
+	  0xff969998 },
+	{ "smartpros-light", "smartpros", PKG "smartpros/frames-light.bin", "smartpro", 1, 1, 0xffe6e4da, 0xff3d403e,
+	  0xff5a5d5a },
 	/* The R36S's: the Pixel 2's turned back to its 640x480 landscape panel
 	 * (make-splash-frames.py --r36s), with the Pixel 2's lines (splash.mk's
 	 * SPLASH_SLOW = px2), in both themes */
@@ -136,6 +143,10 @@ static const handheld HANDHELDS[] = {
 	 * R36S's), so the R36S's frames are its own */
 	{ "r36h-dark", "r36h", PKG "r36s/frames.bin", "px2", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "r36h-light", "r36h", PKG "r36s/frames-light.bin", "px2", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
+	/* The Powkiddy RGB20S runs the R36S's card on a panel of its own at the
+	 * R36S's 640x480, so the R36S's frames are its own */
+	{ "rgb20s-dark", "rgb20s", PKG "r36s/frames.bin", "px2", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
+	{ "rgb20s-light", "rgb20s", PKG "r36s/frames-light.bin", "px2", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
 	/* The BatleXP G350's: same 640x480 landscape panel and splash frames as R36S */
 	{ "g350-dark", "g350", PKG "r36s/frames.bin", "px2", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "g350-light", "g350", PKG "r36s/frames-light.bin", "px2", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },

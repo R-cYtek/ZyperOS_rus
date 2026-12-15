@@ -1,5 +1,7 @@
 CHECKS += check-update
-#| System Update end to end: two fake releases packed and signed with a throwaway key, check,
+#| System Update end to end (the handheld's `sync` stood in, each call written down with what the
+#| card's folders hold, so apply.sh's syncs are held to their places: before the switch's renames
+#| and after them, after a step back and after a version that did not start): two fake releases packed and signed with a throwaway key, check,
 #| download, a cut download resumed, refused lists and packs, the boot switch and its step back,
 #| Roll Back to the other system slot with the folder: back with it when it is that system's own,
 #| kept when it runs there (its MIN-SYSTEM), refused with the reason otherwise, and a system's

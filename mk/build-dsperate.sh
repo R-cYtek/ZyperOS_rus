@@ -162,6 +162,9 @@
 # state the v3.0.5 core made (tools/dsperate-state-v305.state.gz) is taken,
 # and the game runs on from it, which Diatom's STATE_READS rests on: the
 # DS players' resume points made before the move to v3.4.1 still load.
+# And mk/dsperate-bios-check.sh: the BIOS a state was made with, as the
+# launcher reads it (src/dsbios.h, DSB_FREEBIOS), is the core's, and the core
+# refuses a state of another BIOS just where the launcher says it will.
 # And mk/dsperate-zipcache-check.sh: the cap on its unpacked zips. And
 # mk/dsperate-mic-check.sh: the DS's microphone. The wrapper takes samples
 # through libretro's microphone (RETRO_ENVIRONMENT_GET_MICROPHONE_INTERFACE),
@@ -227,6 +230,7 @@ sh "$ROOT/mk/dsperate-rtc-check.sh" "$SO"
 # Extended backgrounds drawn as before (the fifth)
 sh "$ROOT/mk/dsperate-extbg-check.sh" "$SO"
 sh "$ROOT/mk/dsperate-state-check.sh" "$SO"
+sh "$ROOT/mk/dsperate-bios-check.sh" "$SO"
 # The 2 GB of unpacked zips (the eighth)
 sh "$ROOT/mk/dsperate-zipcache-check.sh" "$SO"
 # The microphone a game hears, Diatom's (the Microphone hotkey)

@@ -1,4 +1,5 @@
 CHECKS += check-p8fx
+#@ slots: 1
 #| your PICO-8's Shader and Border (src/p8fx.h), all but the drawing: the look file
 #| (`/tmp/zyperos-pico8fx`) written whole by a rename and read back, lines it does not know passed
 #| over and values out of range the default's; the shaders PICO-8 is offered the launcher's SHADERS

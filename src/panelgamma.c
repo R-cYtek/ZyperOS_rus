@@ -83,7 +83,9 @@ panelgamma_ioctl_fn panelgamma_ioctl = sys_ioctl;
 
 #define PG_MAX 8                       /* CRTCs; the Pixel 2 has 2 */
 #define PG_MAX_PROPS 64                /* a CRTC's properties; the VOP's have 9 */
-#define PG_LUT 256                     /* the VOP's table, and the only size made */
+/* The tables made: the CRTC's own size (GAMMA_LUT_SIZE), 256 entries on the
+ * Pixel 2's VOP, 1024 on the A523's display engine, up to PG_LUT_MAX */
+#define PG_LUT_MAX 1024
 #define PG_PI 3.14159265358979323846
 
 int panelgamma_out(int raw, int in)
@@ -304,30 +306,45 @@ int panelgamma_color_out(int raw, const panelgamma_color *c, int ch, int in)
 /* The table for raw and c, as the kernel reads it: 16 bits an entry, of
  * which the VOP keeps the top 8 (drm_color_lut_extract rounds there), so
  * each output is put in the top byte and comes back out exactly. */
-static void fill(struct pg_color_lut *lut, int raw, const panelgamma_color *c)
+/* A table of n entries (2 to PG_LUT_MAX), entry i for the input i/(n-1) of
+ * full scale: the 256 values of the code value's table, and between two of
+ * them, on a longer table, the straight line from one to the next. On a
+ * table of 256 each entry is its value in the top byte, as it always was */
+static void fill(struct pg_color_lut *lut, uint32_t n, int raw, const panelgamma_color *c)
 {
-	int i;
+	uint16_t out[3][256];
+	uint32_t i;
+	int ch, k;
 
-	for (i = 0; i < PG_LUT; i++) {
-		lut[i].red = (uint16_t)(panelgamma_color_out(raw, c, 0, i) << 8);
-		lut[i].green = (uint16_t)(panelgamma_color_out(raw, c, 1, i) << 8);
-		lut[i].blue = (uint16_t)(panelgamma_color_out(raw, c, 2, i) << 8);
+	for (ch = 0; ch < 3; ch++)
+		for (k = 0; k < 256; k++)
+			out[ch][k] = (uint16_t)panelgamma_color_out(raw, c, ch, k);
+	for (i = 0; i < n; i++) {
+		/* The input in 256ths of a code value */
+		uint32_t pos = i * 255u * 256u / (n - 1), lo = pos >> 8, f = pos & 255, hi = lo < 255 ? lo + 1 : 255;
+		uint16_t v[3];
+
+		for (ch = 0; ch < 3; ch++)
+			v[ch] = (uint16_t)((out[ch][lo] * (256 - f) + out[ch][hi] * f));
+		lut[i].red = v[0];
+		lut[i].green = v[1];
+		lut[i].blue = v[2];
 		lut[i].reserved = 0;
 	}
 }
 
-/* Does blob `id` hold exactly `want`? */
-static int holds(int fd, uint32_t id, const struct pg_color_lut *want)
+/* Does blob `id` hold exactly `want`, n entries? */
+static int holds(int fd, uint32_t id, const struct pg_color_lut *want, uint32_t n)
 {
-	struct pg_color_lut got[PG_LUT];
+	struct pg_color_lut got[PG_LUT_MAX];
 	struct pg_get_blob b;
 
 	memset(&b, 0, sizeof b);
 	b.blob_id = id;
-	b.length = sizeof got;
+	b.length = (uint32_t)(n * sizeof got[0]);
 	b.data = (uint64_t)(uintptr_t)got;
 	if (panelgamma_ioctl(fd, PG_GETPROPBLOB, &b) != 0) return 0;
-	return b.length == sizeof got && !memcmp(got, want, sizeof got);
+	return b.length == n * sizeof got[0] && !memcmp(got, want, n * sizeof got[0]);
 }
 
 static int set_lut(int fd, uint32_t crtc, uint32_t prop, uint64_t value)
@@ -349,7 +366,7 @@ static int apply_one(int fd, uint32_t crtc, int raw, const panelgamma_color *c)
 	uint32_t ids[PG_MAX_PROPS], lut_prop = 0;
 	uint64_t values[PG_MAX_PROPS], lut_now = 0, lut_size = 0;
 	struct pg_obj_props op;
-	struct pg_color_lut want[PG_LUT];
+	struct pg_color_lut want[PG_LUT_MAX];
 	struct pg_create_blob cb;
 	struct pg_destroy_blob db;
 	uint32_t i;
@@ -387,7 +404,7 @@ static int apply_one(int fd, uint32_t crtc, int raw, const panelgamma_color *c)
 	}
 
 	/* A table: only on a controller showing a picture (the Pixel 2's
-	 * second VOP drives nothing), and whose table is the VOP's size */
+	 * second VOP drives nothing), and of a size this file makes */
 	{
 		struct pg_crtc c;
 
@@ -396,13 +413,13 @@ static int apply_one(int fd, uint32_t crtc, int raw, const panelgamma_color *c)
 		if (panelgamma_ioctl(fd, PG_GETCRTC, &c) != 0) return -1;
 		if (!c.mode_valid) return 0;
 	}
-	if (lut_size != PG_LUT) return -1;
-	fill(want, raw, c);
-	if (lut_now != 0 && holds(fd, (uint32_t)lut_now, want)) return 0;
+	if (lut_size < 2 || lut_size > PG_LUT_MAX) return -1;
+	fill(want, (uint32_t)lut_size, raw, c);
+	if (lut_now != 0 && holds(fd, (uint32_t)lut_now, want, (uint32_t)lut_size)) return 0;
 
 	memset(&cb, 0, sizeof cb);
 	cb.data = (uint64_t)(uintptr_t)want;
-	cb.length = sizeof want;
+	cb.length = (uint32_t)(lut_size * sizeof want[0]);
 	if (panelgamma_ioctl(fd, PG_CREATEPROPBLOB, &cb) != 0) return -1;
 	r = set_lut(fd, crtc, lut_prop, cb.blob_id) == 0 ? 1 : -1;
 	/* The CRTC keeps its own hold on the table; ours goes either way */

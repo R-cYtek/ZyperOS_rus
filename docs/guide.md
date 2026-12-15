@@ -7,7 +7,7 @@ the reasons behind them.
 
 **On this page**
 
-- [Installing](#installing), [the first start](#the-first-start), [the TrimUI Brick](#the-trimui-brick), [the TrimUI Smart Pro](#the-trimui-smart-pro) and [the R36S](#the-r36s)
+- [Installing](#installing), [the first start](#the-first-start), [the TrimUI Brick](#the-trimui-brick), [the TrimUI Smart Pro](#the-trimui-smart-pro), [the R36S](#the-r36s) and [the Powkiddy RGB20S](#the-powkiddy-rgb20s)
 - [Supported systems](#supported-systems), [BIOS files](#bios-files) and a note for [each system](#nintendo-ds)
 - [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
 - [Languages](#languages), [Light and dark](#light-and-dark), [Screen Colors and Night Mode](#screen-colors-and-night-mode), [Battery and power](#battery-and-power) and [Rumble](#rumble)
@@ -103,7 +103,7 @@ The Pixel 2 has no radio of its own. A USB Wi-Fi adapter in its USB-C port gives
 
 ### The first start
 
-The first time ZyperOS starts on a handheld, Zyper says hello in each of its eight languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X, Y (a favorite, in the details), MENU, leaving a game (MENU, then X), locking the screen (MENU+L2) and unlocking it (SELECT and START held), SELECT, the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels.
+The first time ZyperOS starts on a handheld, Zyper says hello in each of its ten languages in turn, each named in its own words: **UP** and **DOWN** look, the screen speaks the one you are on, and **A** keeps it (**MENU > Language** changes it later). Then he teaches the buttons, one step each: the D-pad's LEFT and RIGHT (or the left stick's), A, B, X, Y (a favorite, in the details), MENU, leaving a game (MENU, then X), locking the screen (MENU+L2) and unlocking it (SELECT and START held), SELECT, the volume, the brightness and POWER. The lock lessons lock only the picture on the screen, never the handheld. A small picture of the handheld, turned to show where each one is, shows what it does, and the step waits for you to press it. The shoulder keys come with two of them, lit beside the D-pad (L1/R1 jump the shelf, and do not count as a move) and SELECT (L2/R2 change the song). A press of another button gets Zyper's answer, which button that was and which to try. POWER does not turn the handheld off in its own step, so it can be tried, and the volume and brightness keys change the real levels.
 
 Then he asks four things, each shown as you look at it: the theme, the home screen, the button sounds (Wood, Glass, Bubble or Off) and, on a card with tracks, the menu music, which plays while On is chosen. **LEFT** and **RIGHT** look, **A** keeps it, and **START** skips the rest at any point but the unlock step, where it is half of the hold. The whole start takes about a minute. Each choice is a MENU row later, and **MENU > Show Tutorial** runs the tutorial again. A start straight back into a game skips it until the next start that comes to the shelf, and a handheld turned off before the power step starts it again. A handheld updated from a ZyperOS that had no tutorial shows it once too.
 
@@ -192,7 +192,7 @@ From 1.1.1, ZyperOS runs on the R36S, the cheap vertical handheld with two stick
 - **Install it with ZyperOS Installer.** Pick **R36S**, then, on the **Board** step, the name printed on its board under the back cover (R36S-V12, V21, V22, V30 and their kin), or **Not sure**. Boards differ, and with them the screen: the board sets it. It needs no closed files. Put the card in the slot marked **TF1-OS**. A second card with games can go in **TF2-GAME**: put it in with the handheld off (the two slots share their power, and a card going in while it runs makes the system card start over). Clone boards sold as the R36S are not supported, nor the R36S Plus. The [R36S post](https://zyperos.com/blog/install-custom-firmware-r36s/) has the steps.
 - **Its keys and sticks.** FN is ZyperOS's **MENU**, and FN with VOL+ or VOL- sets the brightness. Both sticks reach your games, with L3 and R3, and the left one moves through the menus. [Sticks](#controls-and-menus) measures each stick so a full push reaches the end both ways, and Left Stick as D-pad is on, as on the Smart Pro.
 - **Sound and charging.** Headphones play, but the R36S cannot tell when they are in, so no headphone mark shows. The speaker's volume stops before it distorts, with a boost above the top. It charges from its DC port, not its OTG port: the top bar shows it, and POWER or Auto Off with a charger in shows the charging screen.
-- **Wi-Fi.** Most boards have no Wi-Fi of their own: a USB Wi-Fi adapter in its OTG port, on a USB-C to USB-A adapter, gives it [Wi-Fi File Transfer](#file-transfer), box art, achievements and System Update, and [its own network](#wi-fi-file-transfer-with-no-network) for a phone when there is none around, if the adapter can make one. It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). Some boards, the R36S-V22 for one, have a Wi-Fi chip of their own on the OTG port's lines, and it works as such an adapter: with that chip and no cable in at power-on, File Transfer works over Wi-Fi, and with a computer's cable in at power-on, MENU has USB File Transfer instead. Not tried on such a board yet. The R36XX is one of them, its chip an RTL8188ETV: its tree does not power that chip, so a card for it needs the `#` taken off the `#zy_board=r36xx` line in `r36s-boot.txt` on the card's R36SBOOT drive, which makes ZyperOS power it. That has not been tried on an R36XX yet either. The R36 Ultra has a Wi-Fi chip of its own too, Rockchip's RK915, which ZyperOS turns on from 1.1.2-rc.2 when the card is made for it (the installer's Clone boards, R36 Ultra · V1 or V2). That has not been tried on an R36 Ultra yet.
+- **Wi-Fi.** Most boards have no Wi-Fi of their own: a USB Wi-Fi adapter in its OTG port, on a USB-C to USB-A adapter, gives it [Wi-Fi File Transfer](#file-transfer), box art, achievements and System Update, and [its own network](#wi-fi-file-transfer-with-no-network) for a phone when there is none around, if the adapter can make one. It takes the same adapters as the Pixel 2 ([Wi-Fi on the Pixel 2](#wi-fi-on-the-pixel-2)). Some boards, the R36S-V22 for one, have a Wi-Fi chip of their own on the OTG port's lines, and it works as such an adapter: with that chip and no cable in at power-on, File Transfer works over Wi-Fi, and with a computer's cable in at power-on, MENU has USB File Transfer instead. Not tried on such a board yet. The R36XX is one of them, its chip an RTL8188ETV: its tree does not power that chip, so a card for it needs the line `zy_board=r36xx` in `r36s-boot.txt` on the card's R36SBOOT drive, which makes ZyperOS power it: ZyperOS Installer's **R36XX-V21** row writes it. That has not been tried on an R36XX yet either. The R36 Ultra has a Wi-Fi chip of its own too, Rockchip's RK915, which ZyperOS turns on from 1.1.2-rc.2 when the card is made for it (the installer's Clone boards, R36 Ultra · V1 or V2). That has not been tried on an R36 Ultra yet.
 - **As on the Pixel 2:** [PortMaster's ports](#portmaster), OpenBOR, your own [PICO-8](#pico-8) and Splore, with **MENU** (FN) over them; the old-screen [shaders](#shaders); [NES Player 2](#player-2) on a friend's phone, over the adapter's network; and the [Link Cable](#link-cable) with a Pixel 2 over one USB-C cable, where the R36S gives the power and joins.
 - **Its light.** One light, red or green, in **MENU > LED Lights**: Charging Bar, Low Battery, Files and Covers and Achievements. One light cannot show the battery's level or the volume's steps.
 - **File Transfer over the USB cable.** Its port cannot tell a computer is there ([why](devices/r36s.md#what-the-port-can-tell)), so open **USB File Transfer** first, with nothing in the port, then plug the computer in with a USB-A to USB-C cable ([how](#plugging-into-a-computer)). Flash Drive starts from that screen, and Player 2 and Developer Mode's SSH over the cable go the same way.
@@ -201,6 +201,22 @@ From 1.1.1, ZyperOS runs on the R36S, the cheap vertical handheld with two stick
 - **What it does not have:** Bluetooth, a rumble motor, Wi-Fi of its own on most boards, and a Charge Limit, since its DC port charges through a charger of its own that ZyperOS cannot stop. A charger going in while it is off does not turn it on.
 
 I test it on my own R36S-V21, and players on [the ZyperOS Discord](https://discord.gg/Ust8sE22Tm) test it on theirs. If you have one, your logs help a lot (**Download logs** on Wi-Fi File Transfer's page, or the card's `.userdata/r36s/logs`). [Its page for developers](devices/r36s.md) has what is known about its hardware.
+
+## The Powkiddy RGB20S
+
+<p align="center">
+  <img src="../res/readme/rgb20s/controls-tab.png" width="512" alt="The in-game Controls tab on the Powkiddy RGB20S, beside a drawing of the RGB20S that lights the keys you set">
+</p>
+
+In testing: the Powkiddy RGB20S is the R36S's board design, the RK3326 and the same keys on the same lines, in a case of its own with another 640x480 screen and a rumble motor. So the R36S's card runs it, and from 1.1.2 ZyperOS wears its own name, keys and drawing on it.
+
+- **Install it with ZyperOS Installer.** Pick **Powkiddy RGB20S**: its card is the R36S's, and the installer writes two lines in the card's `r36s-boot.txt`: `zy_panel=rgb20s` for its screen, which also tells ZyperOS it is an RGB20S, and `zy_board=rgb20s` for its motor (without it the motor runs from the start). It needs no closed files. Put the card in the slot marked **TF1-OS**, on its right side. A second card with games goes in **TF2-GAME**, on its left, with the handheld off.
+- **Its keys and sticks.** The R36S's: FN, the crescent under SELECT and START, is ZyperOS's **MENU**, and FN with VOL+ or VOL- sets the brightness. Its sticks are under the screen; both reach your games, with L3 and R3, and the left one moves through the menus. Its four shoulder keys stand side by side on the ridge across its back, L1 and R1 outside.
+- **Rumble.** Its motor is the pad's rumble: a game that rumbles makes it buzz ([Rumble](#rumble)).
+- **The rest is the R36S's:** Wi-Fi from a USB adapter in its OTG port, File Transfer over Wi-Fi or over the USB cable (open **USB File Transfer** first), its one light in **MENU > LED Lights**, and charging from its DC port.
+- **Not tried on one yet:** headphones, a second card in TF2, a phone's USB tethering and the Link Cable. Some units have a Wi-Fi switch on the right side; no device tree for it names a radio, so ZyperOS takes its Wi-Fi from an adapter.
+
+[Its notes for developers](devices/r36s.md#the-powkiddy-rgb20s) say how its screen and its motor work on the R36S's card.
 
 ## Supported systems
 
@@ -666,7 +682,7 @@ than any one console:
 | **Wi-Fi File Transfer** | the file server; needs Wi-Fi and says so when there is none. With no network (on the Pixel 2 and the R36S with an adapter in, and on the Brick and the Smart Pro) it says `Hotspot`, and makes the handheld its own network for a phone to join - see below. While a computer is on the USB cable it is **USB File Transfer** instead, at `http://zyperos.local`, or the address on the File Transfer page (each handheld's own, the same every time); where Flash Drive can start from there, it asks first: **Web Portal** (the page) or **Flash Drive** |
 | **Date & Time** | the clock and the time zone, set with left and right - see below |
 | **Clock** | `12-hour` or `24-hour`, for the clock on the shelf and here. `12-hour` on a new device |
-| **Auto Off** | how long without a button before the device powers itself down. It waits while a long job runs (a scraper run, a System Update download, PortMaster's install, Storage measuring the card, files moving over File Transfer) and counts again from the start when the job ends. On the charger it does not power down; on the shelf the screen goes off instead, and any button (power too) lights it again. On USB File Transfer the screen goes off when nothing is moving, and only dims while files are on their way; a button, a browser coming to the page or files starting to move light it fully, and files keep moving while it is dark |
+| **Auto Off** | how long without a button before the device powers itself down. It waits while a job runs in the background, and counts again from the start when the job ends: a download from **MENU > Downloads** (covers, videos, names and details, achievements, cheats), a System Update download or install, PortMaster's install or update, the library updating, the second card being read, checked or repaired, Storage measuring a card, files moving over File Transfer or a browser on its page, an SSH session, album covers coming in MP4, and music playing. In a game the downloads from **MENU > Downloads** wait, and so Auto Off does not wait for them there. On the charger it does not power down; on the shelf the screen goes off instead, the downloads going on in the dark, and any button (power too) lights it again. On USB File Transfer the screen goes off when nothing is moving, and only dims while files are on their way; a button, a browser coming to the page or files starting to move light it fully, and files keep moving while it is dark |
 | **Screensaver** | `Off`, `30s`, `1m`, `2m`, `5m` or `10m` with nothing pressed on the shelf before the video snaps of random games play over the whole screen, each with its game's name and system. START boots the game on screen; any other button goes back. `1m` on a new device. It never starts in a game, a menu, MP4 or File Transfer, while music plays or a long job runs, or under 20% on battery; on battery it ends by itself after 10 minutes, and Auto Off still powers the device off at its own time. With no video snaps on the card it shows covers instead, and with neither, nothing - see **Screensaver** below |
 | **LED Lights** | the Pixel 2, the Brick and the Smart Pro (the R36S's one light has Charging Bar, Low Battery, Files and Covers and Achievements, [the R36S](#the-r36s)): a page of switches for what the side lights show on their own, `Charging Bar`, `Low Battery`, `Volume and Brightness`, `Files and Covers` and `Achievements`, each `On` or `Off`, and the row under the cursor plays its pattern on the lights; the row says how many are on, `All on` only when every part is. L2+R2 shows the level in all four. `5 on` on a new device (Battery Level starts off) |
 | **System Order** | the home's systems `A to Z` by name, on a new device and after an upgrade, or by `Release Date`. Favorites stays first, then Recents, and Ports and MP4 stay last |
@@ -1394,7 +1410,7 @@ little flatter. It costs no speed and no battery.
 
 ## Languages
 
-ZyperOS speaks English, 简体中文, Español, Português (Brasil), Français, Deutsch, 日本語 and Italiano. The first start asks for yours before anything else, and **MENU > Language** changes it at once, with no restart. Every screen follows it, down to the charging screen and the boot screen's line, and the File Transfer page follows the handheld. Chinese and Japanese each have a face of their own. Text is never cut to fit: where a language's words run long, that place gets a short form of its own. Switching languages costs no speed.
+ZyperOS speaks English, 简体中文, Español, Português (Brasil), Français, Deutsch, 日本語, Italiano, Tiếng Việt and 한국어. The first start asks for yours before anything else, and **MENU > Language** changes it at once, with no restart. Every screen follows it, down to the charging screen and the boot screen's line, and the File Transfer page follows the handheld. Chinese, Japanese and Korean each have a face of their own. Text is never cut to fit: where a language's words run long, that place gets a short form of its own. Switching languages costs no speed.
 
 <div align="center">
 
@@ -1873,18 +1889,21 @@ to the group's next one; B goes back. **Y** on any page saves a snapshot:
 the page's values as text and its picture, in the card's `Developer`
 folder. Nothing on a page changes the handheld unless **A** asks first.
 
-- **Buttons and Input** shows every control the handheld has, each lit
-  while you hold it. **A** starts a test: from then on every key, both
-  sticks, the volume keys and the hotkey chords only light their picture
-  and show what the kernel sent (its evdev code, 1 down, 0 up, 2 a repeat,
-  and the time held); nothing opens, nothing changes and no chord fires.
-  Hold **B** for five seconds to stop, a ring filling round it (a short B
-  is tested like any key); ten seconds with nothing pressed stops it too.
+- **Buttons and Input** shows the handheld's 3D model. **A** starts a test,
+  and only then are the keys read: every key you hold presses down on the
+  model and lights, the sticks lean the way you push them, and the model
+  turns to show a shoulder or a side key you press; each shows what the
+  kernel sent (its evdev code, 1 down, 0 up, 2 a
+  repeat, and the time held); nothing opens, nothing changes and no chord
+  fires. Hold **B** for five seconds to stop, a ring filling round it (a
+  short B is tested like any key); ten seconds with nothing pressed or
+  held stops it too.
   **POWER** pressed is shown and does nothing; held, it turns the handheld
   off as always. MENU+START held a second still goes Home.
 - **GPIO** lists every line the handheld's device tree names (its keys,
   the headphone jack's, the charger's, the motor's and the lights'), each
-  with its direction and its level now, read twice a second; Left/Right
+  with its direction and its state now, 1 for active (a key held reads 1),
+  read twice a second; Left/Right
   filter them, A shows a line's facts. It only reads.
 - **Hardware Check** buzzes the motor once at the level chosen, and walks
   the lights: each one white alone for a second, in order.
@@ -1893,26 +1912,30 @@ folder. Nothing on a page changes the handheld unless **A** asks first.
   Left/Right stepping the backlight for the test; B puts it back.
 - **Sound** plays a tone (440 Hz, 1 kHz, a sweep or noise) on the left, the
   right or both sides, with where the sound goes and the volume.
-- **Power and USB** shows the battery, its draw over the last 20 seconds,
+- **Power and USB** shows the battery's level, its current now and its
+  average over the last 20 seconds on one row, with its voltage and
+  whether it charges (from a DC charger too),
   every charger and power line the kernel has, the USB port's role and 5 V,
   what is plugged in and the temperatures.
 - **Clocks** shows the CPU's, the GPU's and the memory's clocks live, each
   step they have and the one they are on.
 - **Memory and Card** shows the memory used and each program's share; A
   measures the card's read speed (it only reads).
-- **Network** shows the cable and Wi-Fi, the USB gadget, zyperos.local and
-  SSH; A checks the internet.
+- **Network** shows the cable and Wi-Fi, what the USB port is doing (a host
+  and what is plugged in, such as a Wi-Fi adapter, or a gadget and what is
+  at its far end), zyperos.local and SSH; A checks the internet.
 - **Logs** shows zyperos.log as it grows, the kernel's log, the crash
-  reports and the last restart; Up holds a log still, and **START** saves
-  the log pack into the `Developer` folder.
+  reports and the last restart; a long line goes on under itself, so
+  nothing is cut. Up holds a log still, and **START** saves the log pack
+  into the `Developer` folder.
 - **Design System**, **Glyphs**, **3D Model** and **Text** show ZyperOS's
-  colors with their contrast, its type, its motion and Zyper; every
-  handheld's button glyphs; the handheld's 3D drawing, turned by hand with
-  each key lit; and every string in each language, the ones too wide for a
-  row marked.
+  colors with their contrast, its type, its motion and a gallery of every
+  Zyper, each with the place he is used; this handheld's button glyphs;
+  the handheld's 3D drawing, turned by hand with each key lit; and every
+  string in each language, the ones too wide for a row marked.
 
 On a wide screen such as the Smart Pro's, a page's readout stands beside
-its rows.
+its rows. A line too long for its place slides to show its end.
 
 ## System Update
 
@@ -2200,6 +2223,105 @@ when its game ends or it stops the link. If the code was typed wrong, the
 page says to check it; choose Join again. Choose Host or Join again to link
 once more. The game's end stops the link, however it ends, and each
 handheld's Wi-Fi comes back as it was. Nothing is saved to the Wi-Fi list.
+
+## Sync
+
+Sync keeps your saves, your save states and the settings you choose the same
+on your handhelds, your phone and your computer. It runs on
+[Syncthing](https://syncthing.net): your devices talk to each other
+directly, encrypted from end to end, with no server and no account. It is
+off until you turn it on, in **MENU > Connections > Sync**. It needs a
+network: a Pixel 2 or an R36S needs its Wi-Fi adapter in (or a phone's USB
+tethering); a Brick's, a Smart Pro's and a Smart Pro S's Wi-Fi is built in.
+A G350 has no network yet, so it has no Sync.
+
+**Two handhelds.** Put both on the same Wi-Fi and turn Sync on on both.
+
+1. On one: **Sync > Devices > Add a Handheld**. It lists the handhelds near
+   it with Sync on; choose the other one with **A**.
+2. Both show the same six digits. If they match, press **A** on each.
+3. Both say **Paired with ...**. From now on they find each other on any
+   network, at home or away.
+
+**A computer or a phone.** Install Syncthing there (on a phone, Syncthing for
+Android). Then on the handheld: **Sync > Devices > Add a Phone or Computer**.
+
+1. It lists the devices running Syncthing it finds: on the same Wi-Fi, and
+   any that asks to connect already. Each shows its name (or its address)
+   and the first seven letters of its ID; on the computer, **Actions > Show
+   ID** shows its own. Choose it with **A**.
+2. The handheld shows its own name and the first seven letters of its ID.
+   In Syncthing on the computer, choose **Add Device** when it asks about
+   your handheld (or **Edit** if it is there already), open **Sharing**,
+   tick **Auto Accept** and **Save**: every ZyperOS folder comes at once,
+   and any new one later.
+3. Once the computer connects, the handheld shows the first letters of
+   its ID. Check them on the computer (**Actions > Show ID**) and press
+   **A** if they match: only then does the handheld share its folders.
+4. The handheld says **Linked with ...** once the computer takes the
+   folders.
+
+Not on the same Wi-Fi: choose **Pair From Away** under the list. The
+handheld shows its ID as a QR code; in Syncthing there choose **Add Remote
+Device** and scan it (press **X** to see it as text, to type it). Once the
+computer reaches the handheld, over the internet, the handheld asks: press
+**A** (Accept).
+
+A computer that is always on keeps the newest saves for handhelds that are
+off. Every handheld paired with that computer is added to the others by
+itself, and shows on **Devices** as **Through** the computer until they
+meet.
+
+**What syncs.** **Sync > What Syncs** has a switch for each: Saves, States,
+Favorites and Play Time, Theme and Look, Sounds and Music, Language and
+Clock, Game Options and Cheats, and BIOS are on; Wi-Fi and Accounts (your
+saved networks and their passwords, your RetroAchievements and ScreenScraper
+sign-ins) is off. What belongs to one handheld's hardware never syncs: the
+display, the sticks' calibration, the lights, brightness and volume,
+hotkeys and button maps, shaders, the battery, USB.
+
+**BIOS.** The card's **Bios** folder goes to your other handhelds, so a
+game you left on one goes on on the other: a Nintendo DS resume made with
+BIOS files does not load on a handheld without them, and the other way
+round. A BIOS file only one handheld has is copied to the others; a file of
+a wrong size is never sent, and a good one replaces it; when two handhelds
+have different good files of one name (a DS's **firmware.bin**, with its
+owner's name and language), the one already shared stays and the other is
+kept with the older copies. A BIOS file you delete on one handheld stays on
+the others. If a DS game's resume still cannot load, the game starts from
+its own save and says so: **Made on ... with other BIOS files**.
+
+On **Devices**, each connected device says **Up to date**, or how many
+files are still to send or to get.
+
+**When.** A game's save is sent as the game ends, and a newer one is
+fetched before a game starts: the loading picture says **Getting your newer
+save from ...**, or **Getting BIOS files from ...** (press **B** to play
+with what you have). Sync never runs
+while a game runs, and waits off the charger under 20% and while the
+handheld is hot. The top bar shows two arrows while files move, and keeps
+them in orange when a sync was cut short (the Wi-Fi lost), until it
+finishes: wait for it before you pick up the other handheld.
+
+**Two saves of one game.** If you played the same game on two handhelds
+while they could not reach each other, the next start asks which save to
+play: both, newer first, with where and how long each was played. The other
+one is kept for 30 days.
+
+**Older copies.** A save that is replaced or deleted on one device is kept
+on the others for 30 days, in the folder's `.stversions`.
+
+**Where the files are**, as your computer sees them: a folder for each
+system's saves (**Game Boy Advance**, on the card `Saves/Game Boy
+Advance`), the cores' own save folders as they are (a PSP's
+`Saves/PSP/SAVEDATA`), and **ZyperOS States** (the card's
+`.userdata/shared/.zyperos`) with **ZyperOS Cores.txt** beside them: a
+state loads only in the core that made it. When you turn Sync on, it copies
+each game's save from `Saves/` into its system's folder, and the game uses
+that one from then on; the one in `Saves/` stays as it was.
+
+**Delete Game** with Sync on deletes only the game, its cover and its video:
+its saves and states stay, here and on your other devices.
 
 ## Audio
 
@@ -2886,7 +3008,7 @@ The GKD Pixel 2 has several operating systems to choose from. This is ZyperOS be
 | **System updates** | Over Wi-Fi or the USB cable, A/B with roll back | — | Copy the new files | TortOS Installer, on a computer | Over the air, or a file | A file you copy, A/B with roll back |
 | **First-start tutorial** | Yes | — | — | — | — | — |
 | **Themes** | Light and dark, and Night Mode by the clock on the Pixel 2; ten accents, three backgrounds each, a folder color, square or rounded corners | EmulationStation themes | 13 launcher skins | 2 card art styles | Yes, with a downloader | Your own themes |
-| **Languages** | 8: English, 简体中文, Español, Português (Brasil), Français, Deutsch, 日本語, Italiano | — | 21, in its launcher | English | 36 | 6 |
+| **Languages** | 10: English, 简体中文, Español, Português (Brasil), Français, Deutsch, 日本語, Italiano, Tiếng Việt, 한국어 | — | 21, in its launcher | English | 36 | 6 |
 | **Menu music** | 10 free tracks and yours, from a folder of its own | — | — | — | Yes | — |
 | **Media player** | Music, audiobooks, video | — | Music, video | Music, audiobooks | Music, video | Music |
 | **PortMaster** | Yes, installed from the Ports shelf with one press, with the in-game menu over every port | Yes | Yes | — | Yes | Yes |

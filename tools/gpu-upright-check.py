@@ -14,13 +14,14 @@ it), with the same hooks at the TrimUI Smart Pro's 1280x720 (the Brick's
 port runs there), with the GKD Pixel 2's, and with the same
 hooks at the R36S's 640x480 (port/r36s.c is port/pixel2.c with its keys)
 and at the R36S Plus's square 720x720 and the R36H's 640x480 (the R36S's
-image runs both),
+image runs both), and at the TrimUI Smart Pro S's portrait 720x1280, turned
+as the Pixel 2's (port/smartpros.c is port/pixel2.c with its keys),
 each port's PRESENT_TOP_DOWN taken from its own file (diatom/port/brick.c,
 diatom/port/pixel2.c), and run on Mesa's llvmpipe with
 no display: each frame read back from the target as that device's display
 reads it, the Brick's and the Smart Pro's page of fb0 from its first byte,
-the Pixel 2's and the R36S's window from its top row, the Pixel 2's
-portrait panel turned. This fails when a handheld that draws on the GPU has
+the Pixel 2's, the R36S's and the Smart Pro S's window from its top row,
+the Pixel 2's and the Smart Pro S's portrait panels turned. This fails when a handheld that draws on the GPU has
 no half here (PORTS), and when, on any of them:
   - a frame at Nearest is not, to the pixel, the picture the right way up;
     at Sharp, Sharp-Shimmerless, CRT, CRT Curved, Scanlines, LCD Grid and
@@ -65,8 +66,14 @@ PORTS = {"brick": ("diatom/port/brick.c", "UPRIGHT_BRICK"),
          "r36splus": ("diatom/port/pixel2.c", "UPRIGHT_R36SPLUS"),
          # the R36H on the R36S's image: the R36S's port and panels
          "r36h": ("diatom/port/pixel2.c", "UPRIGHT_R36H"),
+         # the Powkiddy RGB20S on the R36S's image: the R36S's port, its
+         # 640x480 panel as the R36S's
+         "rgb20s": ("diatom/port/pixel2.c", "UPRIGHT_RGB20S"),
          # the Brick Pro on the Brick's image: the Brick's port, its 1024x768
-         "brickpro": ("diatom/port/brick.c", "UPRIGHT_BRICKPRO")}
+         "brickpro": ("diatom/port/brick.c", "UPRIGHT_BRICKPRO"),
+         # port/smartpros.c is port/pixel2.c with its keys, levels and
+         # clocks: its hooks and PRESENT_TOP_DOWN are pixel2.c's
+         "smartpros": ("diatom/port/pixel2.c", "UPRIGHT_SMARTPROS")}
 
 
 def skip(why):

@@ -14,8 +14,9 @@
 #                                            with two system slots
 #
 # <device> is a handheld whose flavor (buildroot/board/<board>/<flavor>.flavor,
-# scripts/flavor.sh) has RELEASE=1: pixel2, brick and smartpro. The Makefile
-# writes SHA256SUMS over the devices' files once all are built.
+# scripts/flavor.sh) has RELEASE=1: each one ZyperOS's config/devices
+# lists. The Makefile writes SHA256SUMS over the devices' files once all are
+# built.
 #
 # Each build starts from an empty output folder of its own, never the
 # everyday build's: Buildroot never takes out a file a package stopped

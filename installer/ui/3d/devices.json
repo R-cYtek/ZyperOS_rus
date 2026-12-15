@@ -81,7 +81,7 @@
           "id": "brick-faq",
           "q": "Does it run on the TrimUI Brick?",
           "a": [
-            "Yes, from 1.0.6: the TrimUI Brick (TG3040), from its own microSD card. It never writes to the Brick's own storage. Pick it in ZyperOS Installer, which adds the closed files its graphics and Wi-Fi need. The Dreamcast, Nintendo 64, PSP and Saturn, the old-screen shaders, Screen Colors, Night Mode and Flash Drive came to it in 1.1.0. 1.1.1 brings PortMaster's ports, OpenBOR and your own PICO-8, rumble, NES Player 2, the Link Cable over Wi-Fi, its own hotspot for File Transfer, the charge limit and the charging screen while it is off, the battery and side lights on its LEDs, a boot screen in your theme, MENU + START to go home, MENU's in-game menu over a port and your PICO-8, and a crash report after a restart. A tester has played through Bluetooth headphones on it. Not on it yet: USB tethering from a phone, and the Link Cable over a USB cable, which need its top USB-C port as a USB host. The Brick Hammer runs the same card, but nobody has tried one yet. Not the Brick Pro yet.",
+            "Yes, from 1.0.6: the TrimUI Brick (TG3040), from its own microSD card. It never writes to the Brick's own storage. Pick it in ZyperOS Installer, which adds the closed files its graphics and Wi-Fi need. The Dreamcast, Nintendo 64, PSP and Saturn, the old-screen shaders, Screen Colors, Night Mode and Flash Drive came to it in 1.1.0. 1.1.1 brings PortMaster's ports, OpenBOR and your own PICO-8, rumble, NES Player 2, the Link Cable over Wi-Fi, its own hotspot for File Transfer, the charge limit and the charging screen while it is off, the battery and side lights on its LEDs, a boot screen in your theme, MENU + START to go home, MENU's in-game menu over a port and your PICO-8, and a crash report after a restart. A tester has played through Bluetooth headphones on it. Not on it yet: USB tethering from a phone, and the Link Cable over a USB cable, which need its top USB-C port as a USB host. The Brick Hammer runs the same card, but nobody has tried one yet. The Brick Pro runs it too, in testing.",
             "I don't have a Brick myself: players on the ZyperOS Discord test it for me, and their logs show me what to fix."
           ],
           "link": "See the page for the Brick"
@@ -274,6 +274,191 @@
             "In testing: the BatleXP G350 (RK3326), from its first card slot (TF1/INT). Panel 0 (ST7703), DDR scaling, controls, both sticks, PWM rumble, speaker and 3.5 mm headphone jack switching, and USB File Transfer over a USB-A to USB-C cable are verified on hardware. Panel 1 (NV3051D) is shipped as an overlay on the boot partition for rev-1 boards. It has no Wi-Fi, no Bluetooth and no side lights."
           ],
           "link": "See the page for the G350"
+        }
+      ]
+    },
+    {
+      "id": "smartpros",
+      "name": "TrimUI Smart Pro S",
+      "short": "Smart Pro S",
+      "test": true,
+      "size_mm": [188, 80],
+      "color": { "hex": "#f5b34a", "of": "yellow", "source": "the yellow Smart Pro S of TrimUI's six-view product image, its flat face (tools/build-smartpro-model.py)" },
+      "model": {
+        "glb": "models/smartpros.glb",
+        "poster": "models/smartpros-poster.webp",
+        "thumb": "models/smartpros-thumb.png",
+        "music": "models/smartpros-music.png",
+        "poster_px": [1720, 880],
+        "frame_mm": 99.92,
+        "label": "Yellow TrimUI Smart Pro S",
+        "studio": { "env": 0.5, "tone": 0.8, "softbox": 0.2, "coat": 0.05 }
+      },
+      "captures": "smartpros",
+      "alts": {
+        "controls-tab": "The in-game Controls tab with button remapping and a TrimUI Smart Pro S drawing that highlights the selected buttons."
+      },
+      "facts": [
+        { "value": "45", "label": "Systems on its shelves", "note": true },
+        { "value": "16:9", "label": "The launcher across its wide screen" },
+        { "value": "2", "label": "Sticks in your games, L3 and R3 too" }
+      ],
+      "fact_note": "*In testing: nobody has played them on a Smart Pro S yet.",
+      "hidden_systems": [],
+      "missing": {
+        "ports": "not tried on one yet",
+        "player2": "not tried on one yet",
+        "link-cable": "not tried on one yet",
+        "rumble": "not tried on one yet",
+        "side-lights": "not tried on one yet",
+        "usb-tethering": null,
+        "usb-ask": null,
+        "charge-limit": "not tried on one yet",
+        "charging-off": "not tried on one yet",
+        "hotspot": "not tried on one yet"
+      },
+      "lines": {
+        "summary-gameplay": "Save slots, hotkeys and shaders.",
+        "summary-systems": "45 systems and Nintendo DS.",
+        "summary-care": "Battery care and sensible power use.",
+        "summary-connections": "File Transfer and system updates, over its own Wi-Fi.",
+        "p2-adapter": "Phone play uses the Smart Pro S's own Wi-Fi. A computer can use a USB cable and keyboard.",
+        "hotspot": "The Smart Pro S makes its own hotspot. Scan its QR code from your phone.",
+        "link-cable": "two Smart Pro S handhelds over Wi-Fi, or a Smart Pro S with another ZyperOS handheld. Not on a USB cable.",
+        "charging": "Turn the Smart Pro S off with a charger in. Zyper rests beside the charge, charging power and time remaining.",
+        "headphones": "The Smart Pro S has a headphone jack and two speakers. Nobody has tried them with ZyperOS yet.",
+        "bluetooth": "Bluetooth headphones are built for the Smart Pro S. Nobody has tried them yet.",
+        "lights": "The Smart Pro S's LEDs",
+        "wifi-faq": "No: the TrimUI Smart Pro S has Wi-Fi built in.",
+        "guide": "The guide shows the GKD Pixel 2; the Smart Pro S installs the same way."
+      },
+      "install": "No release carries the TrimUI Smart Pro S yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose. Its graphics need ARM's closed driver, which the installer puts only on your card.",
+      "faq": [
+        {
+          "id": "smartpros-faq",
+          "q": "Does it run on the TrimUI Smart Pro S?",
+          "a": [
+            "In testing: the TrimUI Smart Pro S (TG5050, Allwinner A523), from its own microSD card. It is the Smart Pro's body with a faster chip, HOME beside POWER and a fan, and ZyperOS has a system of its own for it: the launcher fills its 1280x720 screen in 16:9, both sticks reach your games, and HOME or MENU + START goes home. Nobody has tried it on one yet: testers on the ZyperOS Discord are the first."
+          ],
+          "link": "See the page for the Smart Pro S"
+        }
+      ]
+    },
+    {
+      "id": "rgb20s",
+      "name": "Powkiddy RGB20S",
+      "short": "RGB20S",
+      "test": true,
+      "size_mm": [83, 120],
+      "color": { "hex": "#26272a", "of": "black", "source": "the black RGB20S of the maker's pictures (tools/build-rgb20s-model.py)" },
+      "model": {
+        "glb": "models/rgb20s.glb",
+        "poster": "models/rgb20s-poster.webp",
+        "thumb": "models/rgb20s-thumb.png",
+        "music": "models/rgb20s-music.png",
+        "poster_px": [880, 1200],
+        "frame_mm": 136.25,
+        "label": "Black Powkiddy RGB20S",
+        "studio": { "env": 0.98, "tone": 0.48, "softbox": 0.35, "coat": 0.2 }
+      },
+      "captures": "rgb20s",
+      "alts": {
+        "controls-tab": "The in-game Controls tab with button remapping and a Powkiddy RGB20S drawing that highlights the selected buttons."
+      },
+      "facts": [
+        { "value": "0", "label": "Closed files on its card" },
+        { "value": "45", "label": "Systems on its shelves", "note": true },
+        { "value": "2", "label": "Sticks, plus rumble" }
+      ],
+      "fact_note": "*In testing on the Powkiddy RGB20S (RK3326), on the R36S's card: its screen, keys, sticks, speaker, rumble, Wi-Fi over a USB adapter, File Transfer and battery are tried on a real one.",
+      "hidden_systems": [],
+      "missing": {
+        "side-lights": "one light, for charging, low battery, transfers and achievements",
+        "usb-tethering": "not tried on one yet",
+        "usb-ask": "its port cannot tell a computer is there",
+        "charge-limit": "it charges from its DC port, which no software can limit",
+        "link-cable": "not tried on one yet"
+      },
+      "lines": {
+        "summary-gameplay": "Save slots, hotkeys, rumble and shaders.",
+        "summary-care": "Battery care and sensible power use.",
+        "summary-connections": "File Transfer and system updates, over a USB Wi-Fi adapter or the USB cable.",
+        "p2-adapter": "Phone play needs a USB Wi-Fi adapter that can make a hotspot.",
+        "p2-ways": "A friend joins an NES game from a phone browser, over the hotspot of a USB Wi-Fi adapter in the RGB20S.",
+        "xfer-ways": "Use PIN-protected File Transfer over Wi-Fi with a USB Wi-Fi adapter, or over the USB cable.",
+        "update-usb": "With no Wi-Fi, ZyperOS Installer's Update puts a new version on its card.",
+        "hotspot": "An RGB20S with a USB Wi-Fi adapter makes its own hotspot, if the adapter can make one. Scan its QR code from your phone.",
+        "headphones": "The RGB20S has a headphone jack; headphones are not tried on one yet.",
+        "bluetooth": "The RGB20S has no Bluetooth.",
+        "wifi-faq": "For Wi-Fi, yes: the RGB20S takes a USB Wi-Fi adapter in its OTG port, which gives it Wi-Fi and its own hotspot. File Transfer works over the USB cable too.",
+        "guide": "The guide shows the GKD Pixel 2; the RGB20S installs the same way, on the R36S's card."
+      },
+      "install": "It runs the R36S's card from ZyperOS 1.1.2: pick it in ZyperOS Installer, which writes that card with its screen's and its motor's lines. It needs no closed files.",
+      "after_install": "The RGB20S has no storage of its own: it starts from this card, in its TF1-OS slot.",
+      "faq": [
+        {
+          "id": "rgb20s-faq",
+          "q": "Does it run on the Powkiddy RGB20S?",
+          "a": [
+            "In testing: the Powkiddy RGB20S (RK3326) is the R36S's board design with its own screen and a rumble motor, so it runs the R36S's card, from its TF1-OS slot. Its screen, every key, both sticks, the speaker, rumble, Wi-Fi over a USB adapter, File Transfer and the battery level are tried on a real one. Not tried yet: headphones and a second card in TF2."
+          ],
+          "link": "See the page for the RGB20S"
+        }
+      ]
+    },
+    {
+      "id": "brickpro",
+      "name": "TrimUI Brick Pro",
+      "short": "Brick Pro",
+      "test": true,
+      "size_mm": [86, 130],
+      "color": { "hex": "#d5d4d0", "of": "light grey", "source": "the light grey Brick Pro of TrimUI's six straight views (tools/build-brickpro-model.py)" },
+      "model": {
+        "glb": "models/brickpro.glb",
+        "poster": "models/brickpro-poster.webp",
+        "thumb": "models/brickpro-thumb.png",
+        "music": "models/brickpro-music.png",
+        "poster_px": [880, 1280],
+        "frame_mm": 145.33,
+        "label": "Light grey TrimUI Brick Pro",
+        "studio": { "env": 0.96, "tone": 0.58, "softbox": 0.35, "coat": 0.2 }
+      },
+      "captures": "brickpro",
+      "swap": { "shelf-n64": "shelf-snes" },
+      "alts": {
+        "shelf-snes": "SNES library with Super Mario World, Donkey Kong Country, and Super Metroid.",
+        "controls-tab": "The in-game Controls tab with button remapping and a TrimUI Brick Pro drawing that highlights the selected buttons."
+      },
+      "facts": [
+        { "value": "45", "label": "Systems to explore", "note": true },
+        { "value": "2", "label": "Sticks, with L3, R3 and HOME" },
+        { "value": "0", "label": "Writes to the Brick Pro's own storage" }
+      ],
+      "fact_note": "*The Brick's systems, on the Brick's chip: the Brick Pro runs the Brick's card. In testing: not yet run on a unit.",
+      "hidden_systems": [],
+      "missing": {
+        "usb-tethering": null
+      },
+      "lines": {
+        "summary-connections": "File Transfer, its own hotspot and system updates, over Wi-Fi.",
+        "p2-adapter": "Phone play uses the Brick Pro's own Wi-Fi.",
+        "hotspot": "The Brick Pro makes its own hotspot, as the Brick does. Scan its QR code from your phone.",
+        "link-cable": "a Brick Pro with a Brick or a Pixel 2, over Wi-Fi or one USB-C cable. Not tried on one yet.",
+        "headphones": "The Brick Pro takes wired headphones, as the Brick does.",
+        "bluetooth": "Bluetooth headphones work on the Brick, and the Brick Pro has the same chip. Not tried on one yet.",
+        "lights": "The Brick Pro's LEDs",
+        "wifi-faq": "No: the TrimUI Brick Pro has Wi-Fi built in, the Brick's chip, and makes its own network for a phone when there is none around."
+      },
+      "install": "No release carries it yet: it runs the Brick's card, TG4040 only, and ZyperOS Installer writes that card for it from an image that has its device tree. Like the Brick's, its graphics and Wi-Fi need closed files, which the installer downloads from where they are published and puts only on your card.",
+      "after_install": "Take the card out, and the Brick Pro starts its own system, as before.",
+      "faq": [
+        {
+          "id": "brickpro-faq",
+          "q": "Does it run on the TrimUI Brick Pro?",
+          "a": [
+            "In testing: the TrimUI Brick Pro (TG4040) is the Brick's chip in a larger body with two sticks, L3, R3 and HOME, so it runs the Brick's card, with its own device tree. Its panel, keys and sticks are done from TrimUI's own firmware; nothing has run on a unit yet. Not the TG4070, the Brick Pro U, another chip in the same body."
+          ],
+          "link": "See the page for the Brick Pro"
         }
       ]
     }

@@ -763,7 +763,8 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 				k->field_color = ink;
 			}
 			if (k->field) {
-				SDL_Rect dst = {f.x + FIELD_PAD - shift, ty, k->field_w, k->field_h};
+				SDL_Rect dst = {f.x + FIELD_PAD - shift, ty - ui_text_overhang(fk, shown),
+				                k->field_w, k->field_h};
 				SDL_RenderCopy(r, k->field, NULL, &dst);
 			}
 		}
@@ -1171,7 +1172,9 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 
 		/* Wrapping in both axes, and through the action row: the grid is a
 		 * torus, which is what keeps the worst case from being a trip
-		 * across ten columns. src/kbnav.c says where each press lands. */
+		 * across ten columns. src/kbnav.c says where each press lands. Up and
+		 * Down at the one pace, as Left and Right: a grid, not a list
+		 * (in_repeat_even). */
 		if (in_repeat(in, IN_LEFT)) {
 			kb_step_sound(in, IN_LEFT, &k, KB_LEFT);
 			kb_move(&k.row, &k.col, KB_LEFT);
@@ -1180,11 +1183,11 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			kb_step_sound(in, IN_RIGHT, &k, KB_RIGHT);
 			kb_move(&k.row, &k.col, KB_RIGHT);
 		}
-		if (in_repeat(in, IN_UP)) {
+		if (in_repeat_even(in, IN_UP)) {
 			kb_step_sound(in, IN_UP, &k, KB_UP);
 			kb_move(&k.row, &k.col, KB_UP);
 		}
-		if (in_repeat(in, IN_DOWN)) {
+		if (in_repeat_even(in, IN_DOWN)) {
 			kb_step_sound(in, IN_DOWN, &k, KB_DOWN);
 			kb_move(&k.row, &k.col, KB_DOWN);
 		}
@@ -1367,11 +1370,12 @@ kb_result kb_prompt_digits(SDL_Renderer *r, in_state *in, const char *title,
 		levels_keys(in, BOOST_HIDE);
 		if (closing) goto draw;
 
-		/* Round at every edge, as a list goes (src/kbnav.c) */
+		/* Round at every edge, as a list goes (src/kbnav.c), at the one pace
+		 * of a grid (in_repeat_even) */
 		if (in_repeat(in, IN_LEFT))  pad_step(in, IN_LEFT, &k, KB_LEFT);
 		if (in_repeat(in, IN_RIGHT)) pad_step(in, IN_RIGHT, &k, KB_RIGHT);
-		if (in_repeat(in, IN_UP))    pad_step(in, IN_UP, &k, KB_UP);
-		if (in_repeat(in, IN_DOWN))  pad_step(in, IN_DOWN, &k, KB_DOWN);
+		if (in_repeat_even(in, IN_UP))    pad_step(in, IN_UP, &k, KB_UP);
+		if (in_repeat_even(in, IN_DOWN))  pad_step(in, IN_DOWN, &k, KB_DOWN);
 
 		/* A types the digit it is on, and on delete and done does what B
 		 * and START do; held on delete it repeats as B does, but only a

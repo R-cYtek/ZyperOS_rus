@@ -19,7 +19,8 @@ This holds:
     boot-slots.cmd run here for each kind of card (U-Boot's hush, the few
     commands they use): a card that names a handheld (zy_handheld=ID) gets
     zyperos.handheld=ID whatever its panel; one that names none gets
-    zyperos.handheld=r36splus for zy_panel=plus alone, and nothing for any
+    zyperos.handheld=r36splus for zy_panel=plus alone, zyperos.handheld=rgb20s
+    for the Powkiddy RGB20S's panel, zy_panel=rgb20s, and nothing for any
     other panel or none; a clone board (zy_clone=) gets nothing either way;
     and a value left in U-Boot's environment from before is not the card's;
   - the id is a handheld the R36S's image carries (config/handhelds);
@@ -208,6 +209,15 @@ def main():
     try:
         check(handheld_words(['zy_panel=plus']) == ['zyperos.handheld=r36splus'],
               'a card that names no handheld, zy_panel=plus: zyperos.handheld=r36splus on the kernel\'s line')
+        for card in (['zy_panel=rgb20s'], ['zy_panel=rgb20s', 'zy_board=rgb20s'],
+                     ['zy_board=rgb20s', 'zy_panel=rgb20s']):
+            check(handheld_words(card) == ['zyperos.handheld=rgb20s'],
+                  'a card that names no handheld, %s: zyperos.handheld=rgb20s, the Powkiddy RGB20S\'s '
+                  'panel names it' % ' '.join(card))
+        check(handheld_words(['zy_board=rgb20s']) == [],
+              'its board\'s line alone, zy_board=rgb20s: no zyperos.handheld (the panel names it)')
+        check(handheld_words(['zy_handheld=r36h', 'zy_panel=rgb20s']) == ['zyperos.handheld=r36h'],
+              'a card that names a handheld and the RGB20S\'s panel: the card\'s, zyperos.handheld=r36h')
         for card in (['zy_panel=4'], ['zy_panel=4v22'], [], None):
             check(handheld_words(card) == [],
                   'a card that names no handheld, %s: no zyperos.handheld on the kernel\'s line'
@@ -219,7 +229,8 @@ def main():
                   % ' '.join(card))
         check(handheld_words(['zy_handheld=r36splus', 'zy_panel=plus']) == ['zyperos.handheld=r36splus'],
               'a card that names the Plus and its panel: one zyperos.handheld=r36splus')
-        for card in (['zy_panel=plus', 'zy_clone=k36'], ['zy_handheld=r36h', 'zy_clone=k36']):
+        for card in (['zy_panel=plus', 'zy_clone=k36'], ['zy_handheld=r36h', 'zy_clone=k36'],
+                     ['zy_panel=rgb20s', 'zy_clone=k36']):
             check(handheld_words(card) == [],
                   'a clone board, %s: no zyperos.handheld (the clone tree is no carried handheld\'s)'
                   % ' '.join(card))

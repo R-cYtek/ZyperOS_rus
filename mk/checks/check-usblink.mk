@@ -13,4 +13,6 @@ CHECKS += check-usblink
 #| where the fresh link makes the computer go and come back (the R36S), none where the controller cannot
 #| tell (the Brick), and with Developer Mode's look behind the shelf still one; Flash Drive hands the hold
 #| on to the launcher's parent, once, the link off first, and File Transfer asks Web Portal or Flash
-#| Drive only there, over the cable, once a computer has the link and before anyone came in
+#| Drive only there, over the cable, once a computer has the link and before anyone came in; MENU's
+#| File Transfer row on a free host-by-default port is Wi-Fi's while Wi-Fi has a network (built-in Wi-Fi
+#| beside the port, the R36 Ultra's RK915), the cable's with none or while File Transfer holds the port

@@ -99,6 +99,10 @@ bool xs_moving(void);
  * end said) or not (the files File Transfer brought behind the shelf) */
 void lib_read_step(app *a, bool drawn);
 void lib_read_again(app *a, bool asked);
+/* A read's thread at work, its tidying too: Auto Off waits for it
+ * (long_task_busy). A count the thread takes back as it ends, so it cannot
+ * be left set. */
+bool lib_read_busy(void);
 void xs_tick(app *a);
 bool xs_shelf_due(void);
 void xs_mark(status_marks *m);

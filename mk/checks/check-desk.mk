@@ -1,4 +1,7 @@
 CHECKS += check-desk
+#@ quiet
+#@ slots: 1
+#@ handhelds
 #| desk mode (tools/desk, src/device/desk.h) in SDL's dummy window, as every handheld in
 #| config/handhelds (the Smart Pro its screen alone: its model has no flat drawing yet) on
 #| tools/desk's sample card, over its control socket: the panel its size as its profile says it (a

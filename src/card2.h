@@ -78,6 +78,20 @@ const char *card2_mount_path(void);
  * cardslot) or the write failed; the answer comes in the state file. */
 bool card2_request(const char *word);
 
+/* cardslot is there to finish what its state file says: running, with its
+ * FIFO open to read. The open card2_request makes, with nothing written:
+ * the kernel takes the reading end away with the process however it ends
+ * (killed, crashed, stopped by init), so a cardslot that is gone says no at
+ * once. Its fsck runs without the FIFO (CLOEXEC), so a check left behind by
+ * a dead cardslot says no too: nobody will ever report it. */
+bool card2_alive(void);
+
+/* cardslot at work on the card - reading it, checking it after a power cut,
+ * or the asked repair - and alive to finish it: what holds Auto Off for it
+ * (src/taskhold.h). A state file that still says "checking" after cardslot
+ * died holds nothing. */
+bool card2_working(const card2_state *st);
+
 /* Changes to the state file, without polling: an inotify watch on the
  * file's folder (cardslot replaces the file with a rename). card2_watch()
  * starts it and gives its file descriptor (non-blocking) for a caller that

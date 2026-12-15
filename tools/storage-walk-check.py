@@ -121,7 +121,11 @@ class Start:
     def __init__(self, binary, env, tmp, device, name):
         self.sock = Path(tempfile.gettempdir()) / f'zyst-{os.getpid()}-{name}.sock'
         self.sock.unlink(missing_ok=True)
-        e = dict(env, ZYPEROS_DESK_SOCK=str(self.sock))
+        # Desk mode in SDL's dummy window, as every desk mode check runs it:
+        # no window or sound on the computer, desk mode on anyway (src/device/desk.c)
+        e = dict(env, ZYPEROS_DESK_SOCK=str(self.sock), SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy',
+                 ZYPEROS_DESK_FORCE='1')
+        e.pop('ZYPEROS_HEADLESS', None)
         self.log = tmp / f'{name}.log'
         self.proc = subprocess.Popen([str(binary), '--device', device], env=e, stdout=open(self.log, 'w'),
                                      stderr=subprocess.STDOUT)
@@ -173,7 +177,7 @@ def main():
         (c2 / 'roms/gba').mkdir(parents=True)
         for g in ('Lumen Drift (USA).gba', 'Moss Garden (World).gba'):
             (c2 / 'roms/gba' / g).write_bytes(b'\0' * 65536)
-        state.write_text(mounted(1, c2))
+        dw.write_whole(state, mounted(1, c2))
         fifo = Fifo(tmp / 'cardslot-ctl')
         env = desk.card_env(card, None)
         system = tmp / 'system-cardslot'
@@ -208,27 +212,27 @@ def main():
         check(dw.until(lambda: w.at('Second Card', 'Ejecting...')) and drawn(w, 'Ejecting...'),
               '"Ejecting..." over the page')
         check(w.at('Second Card', 'Ejecting...'), 'and it waits for cardslot\'s answer, not for a time')
-        state.write_text('seq 2\nstate ejected\nslot TF2\ndisk mmcblk1\n')
+        dw.write_whole(state, 'seq 2\nstate ejected\nslot TF2\ndisk mmcblk1\n')
         check(dw.until(lambda: w.at('Second Card', 'You can take the second card out')) and
               drawn(w, 'To read it again, pull it out and put it back.'),
               '"ejected": "You can take the second card out", the tab\'s page for it')
 
         print('read again, Eject, answered "refused eject busy":')
-        state.write_text(mounted(3, c2))
+        dw.write_whole(state, mounted(3, c2))
         check(dw.until(lambda: w.at('Second Card', 'Use for Games'), 20), 'the card\'s page again')
         check(w.to('down', 'Eject', 'Second Card'), 'down to Eject')
         asked = len(fifo.lines)
         w.press('a')
         check(dw.until(lambda: fifo.lines[asked:] == ['eject'], 10) and
               dw.until(lambda: w.at('Second Card', 'Ejecting...')), 'asked, and "Ejecting..."')
-        state.write_text(mounted(4, c2, 'refused eject busy\n'))
+        dw.write_whole(state, mounted(4, c2, 'refused eject busy\n'))
         check(drawn(w, 'It is still in use, so it stays in.'), '"It is still in use, so it stays in."')
         check(dw.until(lambda: w.at('Second Card', 'Eject')), 'and, the message gone, the card\'s page again, on Eject')
         w.press('r1')
         check(w.at('Second Card'), 'R1 on the last tab: nothing turns')
 
         print('a card whose check found errors: Repair, asked first:')
-        state.write_text(mounted(5, c2, 'checked 1\nstatus 1\n'))
+        dw.write_whole(state, mounted(5, c2, 'checked 1\nstatus 1\n'))
         check(dw.until(lambda: w.to('down', 'Repair', 'Second Card'), 20), 'down to Repair')
         asked = len(fifo.lines)
         check(w.step('a', 'Repair the Second Card', 'Cancel'), 'A: its question, on Cancel')
@@ -243,9 +247,9 @@ def main():
                   f'A, Repair, A: cardslot asked "repair" ({fifo.lines[asked:]})')
             check(dw.until(lambda: w.at('Second Card', 'Repairing...')) and drawn(w, 'Repairing...'),
                   '"Repairing..." over the page')
-            state.write_text(f'seq {seq_after}\nstate repairing\nslot TF2\ndisk mmcblk1\n')
+            dw.write_whole(state, f'seq {seq_after}\nstate repairing\nslot TF2\ndisk mmcblk1\n')
             check(w.at('Second Card', 'Repairing...'), '"repairing": it waits for cardslot, not for a time')
-            state.write_text(mounted(seq_after + 1, c2, answer))
+            dw.write_whole(state, mounted(seq_after + 1, c2, answer))
             check(drawn(w, said), f'"{said}"')
 
         print('refused, a file open on it:')
@@ -260,13 +264,13 @@ def main():
         check(not w.to('down', 'Repair', 'Second Card', most=12), 'and no Repair row: the card is sound')
 
         print('the card pulled out:')
-        state.write_text('seq 12\nstate absent\nslot TF2\ndisk mmcblk1\n')
+        dw.write_whole(state, 'seq 12\nstate absent\nslot TF2\ndisk mmcblk1\n')
         check(dw.until(lambda: w.at('Second Card', 'No card in TF2')), '"No card in TF2"')
         check(w.step('l1', 'System Card'), 'L1: the System Card\'s tab')
         s.stop()
 
         print('as the pixel2, one slot, the same card in:')
-        state.write_text(mounted(1, c2))
+        dw.write_whole(state, mounted(1, c2))
         s = start('pixel2', 'pixel2')
         w = s.walk
         check(w.up('systems') and storage_row(w), 'MENU > System, on Storage')

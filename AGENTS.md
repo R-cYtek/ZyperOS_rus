@@ -12,3 +12,8 @@ workarounds" is binding for every change here:
 - If only a workaround is possible, stop and ask the maintainer first, and
   name it as a workaround in the pull request.
 - Fill in every section of the pull request template.
+- A pull request is ready once `make preflight` passes on main with it
+  merged; one that adds a handheld, or a row of one in a shared file, also
+  passes `make check-handhelds` (docs/building.md).
+- Open no window on the computer you run on: the checks are headless, and
+  desk mode driven from a shell is `tools/desk run --headless`.

@@ -1,4 +1,5 @@
 CHECKS += check-gblink
+#@ quiet
 #| the Link Cable's core side on this computer, with Gambatte and mk/patches/gambatte-link.patch
 #| built for it (`tools/gblink-core.sh`): first the pace (tools/gblink-pace.c): two cores through a
 #| stand-in Wi-Fi of 1.5 ms each way, each run as Diatom runs a game (its frame, a Brick's 6 ms

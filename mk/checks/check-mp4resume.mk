@@ -1,4 +1,5 @@
 CHECKS += check-mp4resume
+#@ slots: 1
 #| MP4 back after a power-off: the `mp4.resume` row written and read back (playing or paused, an
 #| album's or Shuffle All's queue, the second, the file), a broken one refused; a session counted
 #| second by second (a write when a queue starts, every 30 s of playing, at a pause, a new song or

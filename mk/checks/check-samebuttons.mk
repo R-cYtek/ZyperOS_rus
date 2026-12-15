@@ -1,4 +1,5 @@
 CHECKS += check-samebuttons
+#@ handhelds
 #| Same Buttons end to end (DESIGN.md 11.43): the real launcher in desk mode's dummy window with
 #| Diatom's desktop build and its stub core as the SNES's, as every handheld desk mode runs (the
 #| Pixel 2, the Brick, the R36S). An SNES game's Game tab has the Player 2 row; Right and Left on it

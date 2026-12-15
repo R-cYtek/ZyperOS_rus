@@ -1,4 +1,5 @@
 CHECKS += check-zyhome
+#@ handhelds
 #| MENU+START's chord (tools/zychord.h): held a second in either order it fires once, again only
 #| after both are let go, and a tap of both does nothing; HOME (the Brick Pro's) fires at its
 #| press, once a press; and MENU, START and HOME are the codes the input table of each handheld

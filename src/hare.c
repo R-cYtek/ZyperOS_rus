@@ -2148,6 +2148,18 @@ static void put_kept(httpd_req *r, const char *abs, long trail, long long size, 
 	httpd_set_tag(r, TAG_RECEIVING);
 }
 
+/* An upload in place: 200, and X-Closing with it while the handheld is
+ * closing after the files on their way. This was one of them, and the screen
+ * closes the server as soon as the last is in, so this answer is where the
+ * page hears that nothing more goes, before it starts the next file: GET
+ * /api/state's "closing" is asked every two seconds, and a file that ended
+ * sooner had the next one go to a server that was gone, which the page took
+ * for a Wi-Fi drop */
+static void reply_placed(httpd_req *r)
+{
+	httpd_reply(r, 200, "text/plain", "ok", 2, g_closing ? "X-Closing: 1\r\n" : NULL);
+}
+
 /* Its body is here: the trailer off, the file whole, and in place under its
  * name; or refused, and the part gone with its key */
 static void put_kept_done(httpd_req *r, kept_up *k, long trail)
@@ -2176,7 +2188,7 @@ static void put_kept_done(httpd_req *r, kept_up *k, long trail)
 	note_write(k->abs);
 	if (g_after_write) g_after_write(k->abs);
 	note(T(S_HARE_RECEIVED), base_of(k->abs));
-	httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+	reply_placed(r);
 }
 
 /* GET: how much of that file is here; DELETE: its part, gone */
@@ -2941,7 +2953,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			note_write(abs);
 			if (g_after_write) g_after_write(abs);
 			note(T(S_HARE_RECEIVED), base_of(abs));
-			httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+			reply_placed(r);
 		}
 		return;
 	}

@@ -1,4 +1,6 @@
 CHECKS += check-ingame-colors
+#@ slots: 1
+#@ handhelds
 #| Screen Colors in a game (DESIGN.md 11.42): the real launcher in desk mode's dummy window, as
 #| every handheld in config/handhelds, started back into a game against a Diatom of the check's own,
 #| the menu up: R1's Display tab has a Screen Colors row, A on it (right over On-Screen Stats) opens

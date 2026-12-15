@@ -156,7 +156,8 @@ for dev in $(python3 tools/handhelds.py images); do
 	# left in the boot partition's pico8/, copied into Bios/PICO-8. The boot
 	# partition is a folder here: the Pixel 2 mounts it (mount, stubbed,
 	# copies the folder to the mount point), the Brick has it at /boot, and
-	# so has the Smart Pro, whose device.sh is the Brick's
+	# so has the Smart Pro, whose device.sh is the Brick's, and every
+	# device.sh that says it has it there (the Smart Pro S's)
 	prepare || continue
 	U=$D/card/.userdata/$dev
 	rm -rf "$U"
@@ -170,11 +171,11 @@ for dev in $(python3 tools/handhelds.py images); do
 	printf '#!/bin/sh\ncase " $* " in *" -t debugfs "*) echo "mount debugfs" >> "%s/calls"; exit 0 ;; esac\nfor a; do m=$a; done\necho mount >> "%s/calls"\ncp -R "%s/bootfs/." "$m/"\n' "$D" "$D" "$D" > "$D/bin/mount"
 	printf '#!/bin/sh\nfor a; do m=$a; done\necho umount >> "%s/calls"\nrm -rf "$m/"*\n' "$D" > "$D/bin/umount"
 	chmod +x "$D/bin/mount" "$D/bin/umount"
-	if [ "$dev" = brick ] || [ "$dev" = smartpro ]; then
-		grep -q '\[ -d /boot \] && BOOT_DIR=/boot' "$D/card/ZyperOS/device.sh" ||
-			fail "device.sh no longer has its /boot"
+	if grep -q '\[ -d /boot \] && BOOT_DIR=/boot' "$D/card/ZyperOS/device.sh"; then
 		sed "s#\[ -d /boot \] \&\& BOOT_DIR=/boot#[ -d $D/bootfs ] \&\& BOOT_DIR=$D/bootfs#" \
 			"$D/card/ZyperOS/device.sh" > "$D/device.sh" && mv "$D/device.sh" "$D/card/ZyperOS/device.sh"
+	elif [ "$dev" = brick ] || [ "$dev" = smartpro ]; then
+		fail "device.sh no longer has its /boot"
 	fi
 	launcher off
 	run

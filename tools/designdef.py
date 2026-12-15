@@ -11,6 +11,10 @@ Writes, from the tables in this file alone:
   DESIGN.md                    the tables between <!-- generated:NAME --> marks
   src/design.h                 the tokens for C: the launcher, src/osdbar.c,
                                tools/portkeys.c, and Diatom's copy of osdbar
+  diatom/port/design.h         Diatom's copy of it (plastron builds Diatom from
+                               diatom/ alone): its own SPDX line and note, then
+                               src/design.h past its SPDX line, as
+                               diatom/tools/check-copies.py holds it
   docs/design/mock/tokens.js   the same for the mock kit's HTML screens
   res/web/app.css              Wi-Fi File Transfer's colors and panel lift, between
                                its generated:tokens marks, Beard and Salt &
@@ -191,6 +195,7 @@ FONT_FILES = {"Regular": "menu.ttf", "SemiBold": "title.ttf",
               "CJK": "zh-menu.otf", "CJK title": "zh-title.otf",
               # 日本語's: Noto Sans JP, Regular and Bold
               "JA": "ja-menu.otf", "JA title": "ja-title.otf",
+              "KO": "ko-menu.ttf", "KO title": "ko-title.ttf",
               # MP4's tape labels, handwritten (my pick in the Tape Styles
               # labs, 2026-11-23): Caveat SemiBold (tools/handfont.py)
               "Hand": "hand.ttf"}
@@ -465,7 +470,7 @@ MOTION = [
     ("tour-pulse",  440,  "-",     "the right glyph's two pulses after a press of the wrong button"),
     ("hold-unlock", 2000, "-",     "MP4's lock: SELECT and START held together this long unlock it"),
     ("hold-power",  1000, "-",     "POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld"),
-    ("arm-tap",     40,   "-",     "the motor's one short pulse as a hold on the settings pill is done (SELECT's becoming MENU, Hold to Unlock opening), at MENU > Sound > Rumble's level; none with no motor"),
+    ("arm-tap",     40,   "-",     "the motor's one short pulse as any hold on the settings pill is full (POWER's, SELECT's becoming MENU, Hold to Unlock opening, MENU+START's), at MENU > Sound > Rumble's level; none with no motor or with Rumble off"),
     ("hold-boost",  1000, "-",     "a level key held this long on the top opens the boost past it; the charging cell fills over it, linearly, and drains back the same way when let go early"),
     ("tap-gap",     1000, "-",     "the most time between two presses on the top that count toward the three that open the boost; the charge drains after it"),
     ("boost-open",  240,  "out",   "the bar opening to its boost cells while the charging cell settles to a cell's size"),
@@ -780,6 +785,8 @@ def design_h():
     L.append('#define DS_FONT_CJK_TITLE "%s"' % FONT_FILES["CJK title"])
     L.append('#define DS_FONT_JA "%s"' % FONT_FILES["JA"])
     L.append('#define DS_FONT_JA_TITLE "%s"' % FONT_FILES["JA title"])
+    L.append('#define DS_FONT_KO "%s"' % FONT_FILES["KO"])
+    L.append('#define DS_FONT_KO_TITLE "%s"' % FONT_FILES["KO title"])
     L.append('#define DS_FONT_HAND "%s"' % FONT_FILES["Hand"])
     L.append("")
     L.append("/* Space and shape, in units. */")
@@ -1091,17 +1098,33 @@ def fill_md(text):
     return text
 
 
+def diatom_copy(header):
+    """diatom/port/design.h: the copy's own first lines (its SPDX line, which
+    offers Diatom's MPL-2.0, and the note under it, to the line that ends
+    it), then src/design.h past its SPDX line. Written here, with the
+    header, so a change to the tokens never leaves the copy behind: one did,
+    and was found only at the end of a full run of the checks (2026-12-12)"""
+    with open(os.path.join(ROOT, "diatom", "port", "design.h")) as f:
+        cp = f.read().splitlines(keepends=True)
+    end = 1
+    while end < len(cp) and not cp[end].rstrip().endswith("*/"):
+        end += 1
+    return "".join(cp[:end + 1]) + "".join(header.splitlines(keepends=True)[1:])
+
+
 def outputs():
     md_path = os.path.join(ROOT, "DESIGN.md")
     with open(md_path) as f:
         md = f.read()
+    header = design_h()
     css = {}
     for name in PAGE_CSS:
         with open(os.path.join(ROOT, name)) as f:
             css[name] = f.read()
     out = {
         md_path: fill_md(md),
-        os.path.join(ROOT, "src", "design.h"): design_h(),
+        os.path.join(ROOT, "src", "design.h"): header,
+        os.path.join(ROOT, "diatom", "port", "design.h"): diatom_copy(header),
         os.path.join(ROOT, "src", "ds", "layout.h"): layout_h(),
         os.path.join(ROOT, "docs", "design", "mock", "tokens.js"): tokens_js(),
     }
@@ -1146,7 +1169,7 @@ def main():
         print("  FAIL %s is not what tools/designdef.py writes: run `make design`" % s)
     if bad or unlisted or same or stale:
         sys.exit(1)
-    print("design: tokens, DESIGN.md, src/design.h, src/ds/layout.h, the mock kit, Wi-Fi File Transfer's page, the play page and the Android app agree;"
+    print("design: tokens, DESIGN.md, src/design.h and Diatom's copy, src/ds/layout.h, the mock kit, Wi-Fi File Transfer's page, the play page and the Android app agree;"
           " every color meets its contrast, the page's text pairs too; the accent is one value in both themes")
 
 

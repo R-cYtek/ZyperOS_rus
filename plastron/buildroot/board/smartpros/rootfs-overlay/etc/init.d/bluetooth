@@ -1,0 +1,186 @@
+#!/bin/sh
+# Bluetooth on and off on the TrimUI Smart Pro S, for ZyperOS's Bluetooth
+# menu and headsets: the Brick's script (board/brick) with this board's
+# chip, the AIC8800D80, whose Bluetooth talks over UART1 (ttyAS1) while its
+# Wi-Fi is on SDIO. On: the system log, the modules, dbus, the Bluetooth
+# core out of reset, the chip powered with its firmware, the controller
+# attached by hciattach (its aic type, board/smartpros/patches/bluez5_utils),
+# hci0 up, bluetoothd and bluealsa. Off: those stopped and the chip's
+# Bluetooth off: the chip itself goes off with it unless Wi-Fi holds it. A
+# radio left on is battery spent. Each daemon is found by its PID file,
+# never by name, as in /etc/init.d/wpa_supplicant.
+#
+# The chip has two Bluetooth switches, both rfkill, found by name:
+# - sunxi-bt, the board's (Allwinner's sunxi-rf): the Bluetooth core's
+#   reset line (PM2) and its supplies, shared with Wi-Fi's;
+# - bluetooth, the AIC8800 driver's (aic8800_btlpm): its Bluetooth half
+#   powered, which powers the chip and loads its firmware over SDIO, the
+#   Bluetooth patch with the Wi-Fi's (aic8800_bsp's aicbsp_set_subsys), when
+#   Wi-Fi has not already.
+# The core's reset is let go once and held until the chip is off: a reset
+# while Wi-Fi keeps the chip on would drop the Bluetooth patch from the
+# chip, and nothing would load it again until the chip's next power-on.
+M=/usr/lib/smartpros
+FW=/lib/firmware/aic8800d80
+RUN=/var/run
+STATE=/var/lib/state
+BTPLAYER=/mnt/SDCARD/ZyperOS/btplayer
+# The adapter's address, kept (see address below)
+ADDR=$STATE/aic_bt.conf
+TTY=ttyAS1
+
+# What Bluetooth keeps, on the card's plastron-state partition (ext4), as the
+# root is read-only: the pairings (/var/lib/bluetooth), the headsets' volumes
+# (/var/lib/bluealsa) and the adapter's address, links into it in the image
+# (board/brick's post-build). Mounted here and not at boot, as only Bluetooth
+# uses it and it starts after ZyperOS's first frame. Without it Bluetooth
+# still works, keeping nothing
+state() {
+	grep -q " $STATE " /proc/mounts && return 0
+	for p in /sys/class/block/mmcblk0p*; do
+		grep -q "^PARTNAME=plastron-state$" $p/uevent 2> /dev/null || continue
+		mount -t ext4 -o noatime /dev/${p##*/} $STATE &&
+			mkdir -p $STATE/bluetooth $STATE/bluealsa && return 0
+	done
+	echo "bluetooth: no plastron-state partition; nothing will be kept" > /dev/kmsg
+	return 1
+}
+
+running() {
+	p=$(cat "$1" 2> /dev/null)
+	[ -n "$p" ] && [ -d "/proc/$p" ]
+}
+
+# name: the PID file's; then the command, which must stay in the foreground
+daemon() {
+	n=$1
+	shift
+	running $RUN/$n.pid && return 0
+	"$@" > /dev/null 2>&1 &
+	echo $! > $RUN/$n.pid
+}
+
+stopd() {
+	p=$(cat $RUN/$1.pid 2> /dev/null)
+	if [ -n "$p" ]; then
+		kill "$p" 2> /dev/null
+		for i in $(seq 1 20); do
+			[ -d "/proc/$p" ] || break
+			sleep 0.1
+		done
+	fi
+	rm -f $RUN/$1.pid
+}
+
+# rfkill NAME STATE: the switch named NAME set to STATE (1 on, 0 off); its
+# old state on standard output. False when there is no such switch
+rfkill() {
+	for r in /sys/class/rfkill/rfkill*; do
+		[ "$(cat $r/name 2> /dev/null)" = "$1" ] || continue
+		cat $r/state
+		echo "$2" > $r/state
+		return
+	done
+	return 1
+}
+
+valid() {
+	echo "$1" | grep -Eq '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$' &&
+		[ "$1" != 00:00:00:00:00:00 ] && [ "$1" != FF:FF:FF:FF:FF:FF ]
+}
+
+# The adapter's address, the same at every start, as the Brick's XR829
+# keeps its own: the first one this handheld had, from the state partition;
+# else the one the kernel's address manager gives (addr_mgt: from the A523's
+# chip ID where it reads one, else made up at boot), kept from then on.
+# Headsets know the handheld by it: a new one every boot would make each
+# headset pair again
+address() {
+	a=$(cat $ADDR 2> /dev/null)
+	valid "$a" && { echo "$a"; return; }
+	a=$(cat /sys/class/addr_mgt/addr_bt 2> /dev/null)
+	valid "$a" || return 0
+	grep -q " $STATE " /proc/mounts && echo "$a" > $ADDR
+	echo "$a"
+}
+
+# The chip off, when neither half holds it (its driver out), and the core's
+# reset with it: the next start powers it from the start, firmware and all
+chip_off() {
+	rmmod aic8800_btlpm 2> /dev/null
+	rmmod aic8800_bsp 2> /dev/null || return 0
+	rfkill sunxi-bt 0 > /dev/null
+}
+
+# The core out of reset, the chip powered and its firmware in, then the
+# controller attached. The firmware takes a moment after the switch, as the
+# driver loads it over SDIO; already on (Wi-Fi), none. A failed attach is
+# tried again with the chip's Bluetooth cycled, up to three tries
+attach() {
+	rfkill sunxi-bt 1 > /dev/null || { echo "bluetooth: no sunxi-bt switch" > /dev/kmsg; return 1; }
+	was=$(rfkill bluetooth 1) || { echo "bluetooth: no AIC8800 Bluetooth switch" > /dev/kmsg; return 1; }
+	[ "$was" = 1 ] || sleep 1
+	a=$(address)
+	for try in 1 2 3; do
+		daemon hciattach hciattach -n -t 10 $TTY aic 1500000 flow nosleep $a
+		for i in $(seq 1 75); do
+			[ -d /sys/class/bluetooth/hci0 ] && return 0
+			sleep 0.2
+		done
+		stopd hciattach
+		rfkill bluetooth 0 > /dev/null
+		sleep 1
+		rfkill bluetooth 1 > /dev/null
+		sleep 1
+	done
+	return 1
+}
+
+start() {
+	# The system log, first, so it hears everything below: bluetoothd and
+	# bluealsa (-S) log only to it. A ring in memory (logread prints it),
+	# lost at power-off; MP4's stall report saves a copy to the card
+	daemon syslogd syslogd -n -C64
+	state
+	# RFCOMM after the core it needs: the headsets' hands-free profile
+	# (bluealsa's hfp-ag) listens on it. Pads need no module: BlueZ reads
+	# them through uhid, built into the kernel. The chip's driver with the
+	# firmware's folder, as Wi-Fi's script loads it, then its Bluetooth half
+	for m in bluetooth rfcomm hci_uart aic8800_bsp aic8800_btlpm; do
+		grep -q "^$m " /proc/modules && continue
+		arg=
+		[ $m = aic8800_bsp ] && arg="aic_fw_path=$FW"
+		insmod $M/$m.ko $arg || return 1
+	done
+	if ! running $RUN/dbus.pid; then
+		mkdir -p /run/dbus
+		daemon dbus dbus-daemon --system --nofork --nopidfile
+	fi
+	[ -d /sys/class/bluetooth/hci0 ] || attach || return 1
+	hciconfig hci0 up || return 1
+	daemon bluetoothd /usr/libexec/bluetooth/bluetoothd
+	daemon bluealsa bluealsa -S -p a2dp-source -p hfp-ag --a2dp-volume
+	# ZyperOS's btplayer, from the card when it is there: a headset's play,
+	# pause, next and previous for MP4 (they arrive as keys on its AVRCP
+	# keyboard, which nothing else reads), and its own volume. After
+	# bluetoothd, whose restart forgets the player it registers
+	[ -x $BTPLAYER ] && daemon btplayer $BTPLAYER
+}
+
+stop() {
+	stopd btplayer
+	stopd bluealsa
+	stopd bluetoothd
+	stopd hciattach
+	rm -f /tmp/zyperos_btsink
+	rfkill bluetooth 0 > /dev/null
+	chip_off
+	stopd syslogd
+}
+
+case "$1" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop; start ;;
+	*) echo "usage: $0 start|stop|restart" >&2; exit 1 ;;
+esac

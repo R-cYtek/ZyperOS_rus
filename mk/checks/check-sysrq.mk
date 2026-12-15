@@ -1,4 +1,5 @@
 CHECKS += check-sysrq
+#@ handhelds
 #| the kernel of every handheld in config/handhelds has SysRq, which the launcher's watchdog
 #| restarts a frozen handheld through (`/proc/sysrq-trigger`, `src/wdog.h`), read from the config
 #| its kernel is built from, found from the plastron flavor of its image (its own, or the one

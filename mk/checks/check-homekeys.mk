@@ -1,4 +1,5 @@
 CHECKS += check-homekeys
+#@ slots: 1
 #| the home's d-pad held as a thumb holds it, in desk mode over its control socket, the cursor read
 #| after each frame: on the Grid a held Down walks a row at a time to the last row and stops, a
 #| held Up back to the first and stops, a held Left stops at the first system, on 24 systems (the

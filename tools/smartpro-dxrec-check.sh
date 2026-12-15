@@ -110,8 +110,12 @@ boff=$(awk '/partition boot /  { on = 1 } on && /offset/ { print $3; exit }' "$G
 bytes() { case $1 in *K) echo $((${1%K} * 1024)) ;; *M) echo $((${1%M} * 1048576)) ;; *) echo "$1" ;; esac; }
 end=$(( $(bytes "$uoff") + $(wc -c < "$BIN") ))
 sec=8191
+# The update's start is the installer's own fact for the Smart Pro, its
+# row's boot_loader_at (installer/src-tauri/src/cards.rs), which its card
+# layout above holds it to
+skip=$(awk '/id: "smartpro",/ { on = 1 } on && /boot_loader_at:/ { print $2, $3, $4; exit }' installer/src-tauri/src/cards.rs)
 if [ "$uoff" = 128K ] && [ "$boff" = 4M ] && [ $((sec * 512)) -ge "$end" ] && [ $(((sec + 1) * 512)) -le "$(bytes "$boff")" ] &&
-	grep -q 'const BRICK_SKIP: u64 = 128 \* 1024;' installer/src-tauri/src/install.rs; then
+	[ "$skip" = "128 * 1024," ]; then
 	ok "sector $sec is in the gap: the boot loader ends at byte $end, the boot partition starts at 4 MiB"
 else
 	bad "sector $sec is not between the boot loader (128 KiB, $end) and the boot partition ($boff)"

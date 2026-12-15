@@ -25,6 +25,19 @@ So: each copy must equal its source past the first line, the SPDX line, which
 is Diatom's own (it must offer MPL-2.0, Diatom's license), and past the
 "Vendored from" note under it. Skipped, not failed, where there is no ../src:
 the diatom/ that plastron builds from has none.
+
+    python3 tools/check-copies.py           compare (make check-copies here,
+                                            make check-diatom-copies above)
+    python3 tools/check-copies.py --write [NAME...]
+                                            write each copy (or the NAMEd
+                                            ones) from its source, its own
+                                            SPDX line and note kept (make
+                                            diatom-copies above)
+
+A copy is never typed: ../tools/designdef.py writes port/design.h with
+src/design.h (make design), and make diatom-copies writes the rest after a
+change to their sources. A design.h whose copy was not written stopped a
+merge after a full run of the checks (2026-12-12).
 """
 import difflib, pathlib, sys
 
@@ -58,24 +71,57 @@ def body(name, lines):
     return None, "its note does not end"
 
 
-fails = 0
-for folder, name in COPIES:
+def written(folder, name):
+    """The copy as it should be: its own SPDX line and note, then its source
+    past the source's SPDX line; None, said why, when its head is wrong"""
     src = (SRC / name).read_text().splitlines(keepends=True)
     cp = (ROOT / folder / name).read_text().splitlines(keepends=True)
     got, why = body(name, cp)
     if why:
-        print(f"FAIL: {folder}/{name}: {why}")
-        fails += 1
-        continue
-    if got != src[1:]:
-        print(f"FAIL: {folder}/{name} is not src/{name} past its SPDX line and note:")
-        diff = list(difflib.unified_diff(src[1:], got, f"src/{name}", f"diatom/{folder}/{name}"))
-        sys.stdout.writelines(diff[:40])
-        if len(diff) > 40:
-            print(f"... {len(diff) - 40} more diff lines")
-        print(f"      copy src/{name} over it below line {len(cp) - len(got)}")
-        fails += 1
-        continue
-    print(f"ok: {folder}/{name} is src/{name}")
+        return None, why
+    return ''.join(cp[:len(cp) - len(got)] + src[1:]), None
 
-sys.exit(1 if fails else 0)
+
+def main(argv):
+    if argv[:1] == ["--write"]:
+        names = set(argv[1:])
+        unknown = names - {n for _, n in COPIES}
+        if unknown:
+            print(f"FAIL: no copy of {', '.join(sorted(unknown))} (COPIES)")
+            return 1
+        fails = 0
+        for folder, name in COPIES:
+            if names and name not in names:
+                continue
+            want, why = written(folder, name)
+            if why:
+                print(f"FAIL: {folder}/{name}: {why}")
+                fails += 1
+            elif (ROOT / folder / name).read_text() != want:
+                (ROOT / folder / name).write_text(want)
+                print(f"wrote diatom/{folder}/{name} from src/{name}")
+        return 1 if fails else 0
+    fails = 0
+    for folder, name in COPIES:
+        src = (SRC / name).read_text().splitlines(keepends=True)
+        cp = (ROOT / folder / name).read_text().splitlines(keepends=True)
+        got, why = body(name, cp)
+        if why:
+            print(f"FAIL: {folder}/{name}: {why}")
+            fails += 1
+            continue
+        if got != src[1:]:
+            print(f"FAIL: {folder}/{name} is not src/{name} past its SPDX line and note:")
+            diff = list(difflib.unified_diff(src[1:], got, f"src/{name}", f"diatom/{folder}/{name}"))
+            sys.stdout.writelines(diff[:40])
+            if len(diff) > 40:
+                print(f"... {len(diff) - 40} more diff lines")
+            print(f"      make diatom-copies writes it" + (" (make design writes it with src/design.h)"
+                                                         if name == "design.h" else ""))
+            fails += 1
+            continue
+        print(f"ok: {folder}/{name} is src/{name}")
+    return 1 if fails else 0
+
+
+sys.exit(main(sys.argv[1:]))

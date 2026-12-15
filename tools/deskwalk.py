@@ -15,6 +15,7 @@ runner busy with other checks the walk is slower, and says the same
 - The ceiling (CEILING) is far beyond the slowest runner's answer, and is
   reached only when the event never comes."""
 import json
+import os
 import socket
 import subprocess
 import time
@@ -163,3 +164,16 @@ class Walk:
             self.proc.kill()
             self.proc.wait()
             return None
+
+
+def write_whole(path, text):
+    """A stand-in daemon's state file written as the daemon writes its own
+    (cardslot: NAME.new, then a rename over it): a reader sees the old file
+    whole or the new one whole. Written in place, the launcher, which reads
+    it whenever its time changes, could read it cut short between its
+    truncation and its write, an empty state: a repair asked of the second
+    card then read as the card gone, and its answer never said
+    (check-storage-walk on a loaded Mac, 2026-12-13)"""
+    tmp = Path(str(path) + '.new')
+    tmp.write_text(text)
+    os.replace(tmp, path)

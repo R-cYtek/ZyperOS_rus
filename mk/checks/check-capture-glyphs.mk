@@ -1,4 +1,5 @@
 CHECKS += check-capture-glyphs
+#@ handhelds
 #| the hotkey capture screen's glyphs after a long session (src/ui.c, button_font): each handheld's
 #| SELECT and MENU capture with each shoulder, shot as a start's first frame and after the button
 #| faces a session opens (`--glyph-warm`), the same picture and the shoulder's word in its pill

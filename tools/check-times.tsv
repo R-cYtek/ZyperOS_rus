@@ -92,7 +92,6 @@ check-gpu-upright	0.2
 check-gpuframes	0.3
 check-gridrule	0.4
 check-handframe	0.4
-check-handhelds	0.4
 check-hare	4.4
 check-heat	0.3
 check-home	1.2
@@ -220,6 +219,7 @@ check-shelfdir	0.5
 check-shotname	0.3
 check-sidelights	0.6
 check-signin	1.2
+check-simhandhelds	0.4
 check-simulator	26.3
 check-snaps	0.3
 check-snapshelf	0.2

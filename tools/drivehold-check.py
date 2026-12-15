@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from deskwalk import Walk, ask  # noqa: E402
+from deskwalk import Walk, ask, write_whole  # noqa: E402
 
 fails = []
 
@@ -80,7 +80,7 @@ def run(desk, binary, tmp, name, device, word, want):
     slot.mkdir()
     state, ctl = slot / 'state', slot / 'ctl'
     if word is not None:
-        state.write_text(state_text(word))
+        write_whole(state, state_text(word))
     os.mkfifo(ctl)
     # cardslot's end of its FIFO, open before the launcher starts, as
     # cardslot holds it while it runs

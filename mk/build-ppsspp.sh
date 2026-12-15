@@ -25,7 +25,7 @@
 # The source is PPSSPP's git tree at the release's commit with its
 # submodules, at the commits the tree records: git checks every object by its
 # hash, so the commit names all of it. The build itself reads nothing from
-# the network. Fourteen patches of ours, and mk/core-stamp.sh holds the core
+# the network. Fifteen patches of ours, and mk/core-stamp.sh holds the core
 # to them (each patch says why):
 #   mk/patches/ppsspp-serialize-size.patch  the emulation thread runs again
 #                                           after the core measures a state,
@@ -84,6 +84,15 @@
 #   mk/patches/ppsspp-gl3-fallback.patch    with them missing, an ES 3
 #                                           context is used as ES 2.0 (a fix
 #                                           of PPSSPP's own, backported)
+# and the framebuffer copy there, which that driver names
+# glCopyImageSubDataEXT (its GL_EXT_copy_image), not the OES name the core
+# loads, so PSP games that copy a framebuffer crashed at address 0:
+#   mk/patches/ppsspp-copy-caps.patch       a copy is offered only with
+#                                           GL_OES_copy_image, else it is a
+#                                           blit (a fix of PPSSPP's own,
+#                                           backported)
+# and mk/ppsspp-copy-check.py, after cmake, refuses a tree that offers the
+# copy with an extension whose call it does not load.
 #
 # In mk/cmake-cores.Dockerfile, Debian bullseye's g++ 10 and CMake.
 # SOURCE_DATE_EPOCH is the release's date: the libpng PPSSPP bundles writes
@@ -104,7 +113,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${1:-/tmp/zyperos-ppsspp}
 PIN=fa50bb1976065c4f8b1b47af227d367fe9771555   # hrydgard/ppsspp v1.20.4
 EPOCH=1778934711                               # v1.20.4's commit time
-SHA=8ae353e0c3f005077259b44d388a450834992edfe83f972fb1ac4b4e537cd089
+SHA=c0f6cce69464242a3246d8e76f53fdb462d50b3a2a488b115f8048f5dbd15d66
 DATA_SHA=28710ec72df453e824376c055b49d33197bb91bf4245c7c2fda6b59b287f4b30
 # What the libretro core builds from (OpenXR's SDK and miniupnp for their
 # headers alone: Common/VR and Core/Util/PortManager.h include them on every
@@ -141,13 +150,14 @@ git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-frontend-frameskip.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-boot-unload.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-gl3-frontend-procs.patch"
 git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-gl3-fallback.patch"
+git -C "$SRC" apply "$ROOT/mk/patches/ppsspp-copy-caps.patch"
 
-docker run --rm --platform linux/arm64 -v "$SRC:/src" -e SOURCE_DATE_EPOCH="$EPOCH" \
+docker run --rm --platform linux/arm64 -v "$SRC:/src" -v "$ROOT/mk:/mk:ro" -e SOURCE_DATE_EPOCH="$EPOCH" \
 	zyperos-cmake-cores bash -c '
 set -e
 FLAGS="-Ofast -fno-tree-slp-vectorize -mno-outline-atomics -mcpu=cortex-a35"
 mkdir -p /tmp/b && cd /tmp/b
-cmake /src -DCMAKE_BUILD_TYPE=Release -DLIBRETRO=ON -DFORCED_CPU=aarch64 \
+cmake /src -DCMAKE_BUILD_TYPE=Release -DLIBRETRO=ON -DFORCED_CPU=aarch64 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
 	-DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_CXX_FLAGS="$FLAGS" \
 	-DUSING_GLES2=ON -DUSING_FBDEV=ON -DUSING_EGL=OFF \
 	-DVULKAN=OFF -DUSE_VULKAN_DISPLAY_KHR=OFF -DUSING_X11_VULKAN=OFF -DUSE_WAYLAND_WSI=OFF \
@@ -155,6 +165,9 @@ cmake /src -DCMAKE_BUILD_TYPE=Release -DLIBRETRO=ON -DFORCED_CPU=aarch64 \
 	-DANDROID=OFF -DWIN32=OFF -DAPPLE=OFF -DUSING_QT_UI=OFF -DUNITTEST=OFF \
 	-DSIMULATOR=OFF -DHEADLESS=OFF -DUSE_DISCORD=OFF -DUSE_MINIUPNPC=OFF \
 	> cmake.log 2>&1 || { tail -30 cmake.log >&2; exit 1; }
+# A framebuffer copy offered only with an extension whose call the core
+# loads (mk/ppsspp-copy-check.py: the Brick and Smart Pro called address 0)
+python3 /mk/ppsspp-copy-check.py /tmp/b || exit 1
 make -j3 ppsspp_libretro > make.log 2>&1 ||
 	{ grep -E -B2 -A6 "error:|Error [0-9]|undefined reference" make.log | head -60 >&2; exit 1; }
 so=$(find . -name ppsspp_libretro.so | head -1)

@@ -117,7 +117,7 @@ TTF_Font *ui_face_at(int pt, bool semibold);
  * i18n_set. The Chinese set opens the first time and is kept. */
 void ui_fonts_for(lang l);
 /* Whether ui_font answers with a Chinese or Japanese set, and which set:
- * 0 Lexend's, 1 Chinese's, 2 Japanese's */
+ * 0 Lexend's, 1 Chinese's, 2 Japanese's, 3 Korean's */
 bool ui_fonts_cjk(void);
 int ui_font_set(void);
 /* The face's file of the set that is on (Chinese's while Lexend's is),
@@ -163,6 +163,11 @@ int ui_text_width(TTF_Font *f, const char *s);
  * word MENU drawn as the Pixel 2's round three-dot key (see ui.c). The caller
  * frees it. */
 SDL_Surface *ui_text_surface(TTF_Font *f, const char *s, SDL_Color col);
+/* The rows ui_text_surface's line stands lower in its surface than its
+ * face's ascent, for the marks of a Vietnamese capital that stand over the
+ * ascent (Ấ, Ể): a caller that puts the surface's top where the line's top
+ * goes puts it this much higher, as ui_text does. 0 for most lines. */
+int ui_text_overhang(TTF_Font *f, const char *s);
 
 /* Centering a line on its ink, DESIGN.md 4, by its capitals: ui_cap_y is the
  * y to draw a line of `f` at (ui_text's top) so that the middle of its

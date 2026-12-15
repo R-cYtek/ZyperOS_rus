@@ -1,0 +1,265 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Sat, 12 Dec 2026 15:00:00 -0300
+Subject: [PATCH] ledc: the LEDs' whole frame in one write, one transfer at a
+ time, and dark at a power-off. The Smart Pro S's 17 LEDs (the middle one
+ and a ring of eight round each stick) are one chain on the LED
+ controller. The BSP's driver gives each LED's channels a file of their
+ own, three writes and three transfers an LED; /sys/class/led/frame takes
+ every LED as RRGGBB words in one write and one transfer, packed red first
+ as TrimUI's own kernel packs its frames for this controller, each channel
+ held to led_max_level from the device tree (TrimUI holds its LEDs to 60).
+ That is the frame plastron's gauge writes, as on the Brick (its kernel
+ patch 0046). Every transfer holds a mutex: the LED class runs each
+ channel's write as its own work, and two at once would reprogram the
+ controller in the middle of a transfer. At a power-off or a restart the
+ LEDs go dark, as they keep their colours for as long as their 5 V lasts
+
+---
+--- a/bsp/drivers/ledc/ledc-sunxi.h
++++ b/bsp/drivers/ledc/ledc-sunxi.h
+@@ -180,6 +180,14 @@
+ 	struct regulator *regulator;
+ 	struct reset_control *reset;
+ 	u32 regs_backup[ARRAY_SIZE(sunxi_led_regs_offset)];
++	/*
++	 * plastron: one transfer at a time (xfer_lock: the LED class runs each
++	 * channel's write as its own work, and two at once would reprogram the
++	 * controller in the middle of a transfer), and the brightest a
++	 * channel of /sys/class/led/frame is sent (max_level)
++	 */
++	struct mutex xfer_lock;
++	u32 max_level;
+ };
+ 
+ enum {
+--- a/bsp/drivers/ledc/ledc-sunxi.c
++++ b/bsp/drivers/ledc/ledc-sunxi.c
+@@ -29,6 +29,7 @@
+ #include <linux/delay.h>
+ #include <linux/regulator/consumer.h>
+ #include <linux/reset.h>
++#include <linux/ctype.h>
+ 
+ #if IS_ENABLED(CONFIG_PM)
+ #include <linux/pm.h>
+@@ -1397,6 +1398,42 @@
+ 	}
+ }
+ 
++/*
++ * plastron: LEDs 0 to length - 1 of the data as it stands sent, with
++ * xfer_lock held, as the LED class's writes did it: the DMA channel for a
++ * chain longer than the FIFO, the transfer, its end
++ */
++static int sunxi_led_send(struct sunxi_led *led, u32 length)
++{
++	unsigned long flags;
++	int err;
++
++	spin_lock_irqsave(&led->lock, flags);
++	led->length = length;
++	spin_unlock_irqrestore(&led->lock, flags);
++
++	/* prepare for dma xfer, dynamic apply dma channel */
++	if (length > SUNXI_LEDC_FIFO_DEPTH) {
++		err = sunxi_ledc_dma_get(led);
++		if (err)
++			return err;
++	}
++
++	sunxi_ledc_trans_data(led);
++	if (debug_mask & DEBUG_INFO2) {
++		dprintk(DEBUG_INFO2, "dump reg:\n");
++		led_dump_reg(led, 0, 0x30);
++	}
++
++	err = sunxi_ledc_complete(led);
++
++	/* dynamic release dma chan, release at the end of a transmission */
++	if (length > SUNXI_LEDC_FIFO_DEPTH)
++		sunxi_ledc_dma_put(led);
++
++	return err;
++}
++
+ static int sunxi_set_led_brightness(struct led_classdev *led_cdev,
+ 			enum led_brightness value)
+ {
+@@ -1446,29 +1483,14 @@
+ 	new_data = (g << 16) | (r << 8) | b;
+ 	length = pcdev_group->led_num + 1;
+ 
++	mutex_lock(&led->xfer_lock);
+ 	spin_lock_irqsave(&led->lock, flags);
+ 	led->data[pcdev_group->led_num] = new_data;
+-	led->length = length;
+ 	spin_unlock_irqrestore(&led->lock, flags);
+-
+-	/* prepare for dma xfer, dynamic apply dma channel */
+-	if (led->length > SUNXI_LEDC_FIFO_DEPTH) {
+-		err = sunxi_ledc_dma_get(led);
+-		if (err)
+-			return err;
+-	}
+-
+-	sunxi_ledc_trans_data(led);
+-	if (debug_mask & DEBUG_INFO2) {
+-		dprintk(DEBUG_INFO2, "dump reg:\n");
+-		led_dump_reg(led, 0, 0x30);
+-	}
+-
+-	sunxi_ledc_complete(led);
+-
+-	/* dynamic release dma chan, release at the end of a transmission */
+-	if (led->length > SUNXI_LEDC_FIFO_DEPTH)
+-		sunxi_ledc_dma_put(led);
++	err = sunxi_led_send(led, length);
++	mutex_unlock(&led->xfer_lock);
++	if (err)
++		return err;
+ 
+ 	if (debug_mask & DEBUG_INFO1)
+ 		pr_warn("num = %03u\n", length);
+@@ -1752,9 +1774,89 @@
+ 
+ 	return ret;
+ };
++
++/*
++ * plastron: /sys/class/led/frame, every LED in one write and one transfer:
++ * up to led_count words of six hex digits, "RRGGBB", a space or a newline
++ * between them, LED 0 first; the LEDs a write leaves out go dark. Each
++ * channel is held to max_level. Packed red, green, blue from the top, as
++ * TrimUI's own kernel for the Smart Pro S packs its frames for this
++ * controller in its "RGB" output mode; the per-channel LED files above
++ * pack green first, Allwinner's default, so the two are not mixed. Read,
++ * the words as they were last sent.
++ */
++static ssize_t frame_show(struct class *class, struct class_attribute *attr, char *buf)
++{
++	struct sunxi_led *led = sunxi_led_global;
++	ssize_t n = 0;
++	u32 i;
+ 
++	if (!led || !led->data)
++		return -ENODEV;
++	mutex_lock(&led->xfer_lock);
++	for (i = 0; i < led->led_count && n < PAGE_SIZE - 8; i++)
++		n += scnprintf(buf + n, PAGE_SIZE - n, "%06x%c", led->data[i] & 0xffffff,
++			       i + 1 < led->led_count ? ' ' : '\n');
++	mutex_unlock(&led->xfer_lock);
++	return n;
++}
++
++static ssize_t frame_store(struct class *class, struct class_attribute *attr,
++			   const char *buf, size_t count)
++{
++	struct sunxi_led *led = sunxi_led_global;
++	const char *p = buf, *end = buf + count;
++	unsigned long flags;
++	u32 i, n = 0, *words;
++	int ret;
++
++	if (!led || !led->data)
++		return -ENODEV;
++	words = kcalloc(led->led_count, sizeof(*words), GFP_KERNEL);
++	if (!words)
++		return -ENOMEM;
++	while (n < led->led_count) {
++		u32 v = 0, r, g, b;
++		int k;
++
++		while (p < end && isspace(*p))
++			p++;
++		if (p >= end)
++			break;
++		for (k = 0; k < 6; k++) {
++			int digit = p + k < end ? hex_to_bin(p[k]) : -1;
++
++			if (digit < 0) {
++				kfree(words);
++				return -EINVAL;
++			}
++			v = v << 4 | digit;
++		}
++		p += 6;
++		if (p < end && !isspace(*p)) {
++			kfree(words);
++			return -EINVAL;
++		}
++		r = min_t(u32, (v >> 16) & 0xff, led->max_level);
++		g = min_t(u32, (v >> 8) & 0xff, led->max_level);
++		b = min_t(u32, v & 0xff, led->max_level);
++		words[n++] = r << 16 | g << 8 | b;
++	}
++
++	mutex_lock(&led->xfer_lock);
++	spin_lock_irqsave(&led->lock, flags);
++	for (i = 0; i < led->led_count; i++)
++		led->data[i] = words[i];
++	spin_unlock_irqrestore(&led->lock, flags);
++	ret = sunxi_led_send(led, led->led_count);
++	mutex_unlock(&led->xfer_lock);
++	kfree(words);
++	return ret < 0 ? ret : count;
++}
++
+ static struct class_attribute led_class_attrs[] = {
+ 	__ATTR(light, 0644, led_show, led_store),
++	__ATTR(frame, 0644, frame_show, frame_store),
+ 	/* __ATTR_NULL, */
+ };
+ 
+@@ -1822,6 +1924,17 @@
+ 	}
+ 
+ 	sunxi_get_para_of_property(led);
++
++	/*
++	 * plastron: the transfers' lock, before any LED file is there to
++	 * write, and the brightest a frame's channel is sent (led_max_level,
++	 * 255 where the device tree says none: TrimUI holds its LEDs to 60)
++	 */
++	mutex_init(&led->xfer_lock);
++	led->max_level = 255;
++	of_property_read_u32(dev->of_node, "led_max_level", &led->max_level);
++	if (led->max_level > 255)
++		led->max_level = 255;
+ 
+ 	err = led_regulator_request(led);
+ 	if (err < 0) {
+@@ -2086,6 +2199,25 @@
+ 
+ #define SUNXI_LED_PM_OPS (&sunxi_led_pm_ops)
+ #endif
++
++/*
++ * plastron: dark at a power-off or a restart: the LEDs keep their colours
++ * for as long as their 5 V lasts, which a restart does not cut
++ */
++static void sunxi_led_shutdown(struct platform_device *pdev)
++{
++	struct sunxi_led *led = platform_get_drvdata(pdev);
++	unsigned long flags;
++
++	if (!led || !led->data)
++		return;
++	mutex_lock(&led->xfer_lock);
++	spin_lock_irqsave(&led->lock, flags);
++	memset(led->data, 0, sizeof(*led->data) * led->led_count);
++	spin_unlock_irqrestore(&led->lock, flags);
++	sunxi_led_send(led, led->led_count);
++	mutex_unlock(&led->xfer_lock);
++}
+ 
+ static const struct of_device_id sunxi_led_dt_ids[] = {
+ 	{.compatible = "allwinner,sunxi-leds"},
+@@ -2096,6 +2228,7 @@
+ static struct platform_driver sunxi_led_driver = {
+ 	.probe		= sunxi_led_probe,
+ 	.remove		= sunxi_led_remove,
++	.shutdown	= sunxi_led_shutdown,
+ 	.driver		= {
+ 		.name	= "sunxi-leds",
+ 		.owner	= THIS_MODULE,

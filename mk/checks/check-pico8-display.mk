@@ -1,4 +1,5 @@
 CHECKS += check-pico8-display
+#@ slots: 1
 #| your PICO-8's Display default: a shelf never set plays it at Original Shape (its row says so, a
 #| cart opens with `aspect`, no row written), fake08 on it Full Screen, a "stretch" from before
 #| 1.1.0 let go of once with the marker kept, another shelf's change writing that shelf's row

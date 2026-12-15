@@ -412,13 +412,12 @@ static int      g_osd_kind;     /* 0 volume, 1 brightness, 2 POWER's hold,
  * thread, as the rest of the bar. g_hold_kind is whose: 2 POWER held, with
  * the launcher's Power Button on Hold (SETPOWERHOLD), which then holds and
  * fades; 3 SELECT held as the MENU Button (diatom_port_menu_hold), full for
- * as long as it is on, MENU's key g_hold_mark on its left; 4 MENU+START, the
+ * as long as it is on, MENU's three lines on its left; 4 MENU+START, the
  * way Home (diatom_port_home_hold), full for as long as it is on */
 static bool     g_hold_on;
 static uint64_t g_hold_t0;
 static unsigned g_hold_ms;
 static int      g_hold_kind;
-static char     g_hold_mark[8];
 /* When MENU's or Home's hold was full on this clock (0 not yet), and its
  * check's or solid house's way in from then, 0..1, in quick (osdbar_look's
  * done) */
@@ -704,7 +703,7 @@ static void osd_look_now(osdbar_look *l)
 	               : g_osd_kind == 2 ? OSDBAR_POWER : g_osd_kind ? OSDBAR_BRIGHT : OSDBAR_VOLUME;
 
 	if (kind == OSDBAR_MENU) {
-		osdbar_look_menu(l, g_osd_level, g_osd_max, g_hold_mark);
+		osdbar_look_menu(l, g_osd_level, g_osd_max);
 		l->done = g_osd_done;
 	} else if (kind == OSDBAR_HOME) {
 		osdbar_look_plain(l, kind, g_osd_level, g_osd_max);
@@ -3415,13 +3414,13 @@ static void hold_start(int kind, unsigned ms, unsigned at, int theme, const ds_t
 
 void diatom_port_menu_hold(bool on, unsigned ms, unsigned at, const char *mark)
 {
+	(void)mark;   /* MENU's three lines whatever the key (osdbar.h) */
 	ds_theme colors;
 	uint64_t now = diatom_port_now_us();
 
 	if (on) {
 		const int theme = themefile_read_bar(THEME_FILE, &colors);
 
-		snprintf(g_hold_mark, sizeof g_hold_mark, "%s", mark ? mark : "");
 		hold_start(3, ms, at, theme, &colors);
 		return;
 	}

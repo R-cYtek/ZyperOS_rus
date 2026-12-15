@@ -860,8 +860,12 @@ static struct {
 } PEND;
 
 /* When the hold the bar shows was done (bar_hold_done), 0 for not yet:
- * MENU's check comes in from then */
+ * MENU's check and Home's solid house come in from then; and the hold kind
+ * that tapped (osdbar_hold_tap) */
 static long bar_done_at;
+static int bar_tapped;
+
+static void bar_hold_done(int kind);   /* with the motor, below */
 
 static void bar_show(int kind, int level, int max)
 {
@@ -870,6 +874,12 @@ static void bar_show(int kind, int level, int max)
 
 	/* Another bar, or a hold under way: not done */
 	if (kind != B.kind || level < max) bar_done_at = 0;
+	/* Every hold pill is done, with the motor's tap, the moment it is shown
+	 * full: here, the one place each hold's bar comes through, drawn now or
+	 * once the display is had, so no hold misses it. POWER's is full here
+	 * before the port is ended (power_due), so the tap is felt whole while
+	 * the port and then portkeys are ended */
+	if (osdbar_hold_tap(kind, level, max, &bar_tapped)) bar_hold_done(kind);
 
 	/* On a layer of its own, the one opened as portkeys started; else the
 	 * port's display, borrowed now if it is not yet */
@@ -1188,17 +1198,15 @@ static void batt_save_up(void)
 	notice_show(BN.px[t], BN.w[t], BN.h[t], DS_MS_HOLD_SAVE_NOW);
 }
 
-static char sel_mark[8];             /* MENU's key on SELECT's pill (mk_keys_load) */
-
 /* What the bar shows now: the level's as its boost has it (pkkeys.h), which
  * moves while it charges, opens, fills or folds, POWER's hold as it was,
- * SELECT's as MENU with MENU's key, and MENU+START's with its house */
+ * SELECT's as MENU with MENU's three lines, and MENU+START's with its house */
 static void bar_look(osdbar_look *l, long now)
 {
 	if (B.kind == OSDBAR_VOLUME || B.kind == OSDBAR_BRIGHT)
 		pk_boost_look(&BO, B.kind == OSDBAR_BRIGHT ? PK_BRIGHT : PK_VOLUME, (uint32_t)now, l);
 	else if (B.kind == OSDBAR_MENU || B.kind == OSDBAR_HOME) {
-		if (B.kind == OSDBAR_MENU) osdbar_look_menu(l, B.level, B.max, sel_mark);
+		if (B.kind == OSDBAR_MENU) osdbar_look_menu(l, B.level, B.max);
 		else osdbar_look_plain(l, B.kind, B.level, B.max);
 		/* Done: its check in, or its house solid, in quick */
 		if (bar_done_at)
@@ -1957,17 +1965,18 @@ static void boost_buzz(int did)
 	buzz(pk_buzz_pct(db, did), "boost");
 }
 
-/* The hold the bar shows is done (SELECT's as MENU, sel_bar; MENU+START's,
- * home_bar): its check or its solid house from now, and the motor's tap
- * (the arm-tap, PK_BUZZ_MS) at MENU > Sound > Rumble's share, once until
- * another bar or a hold under way */
-static void bar_hold_done(void)
+/* The hold the bar shows is done (bar_show, as `kind` is shown full:
+ * POWER's, SELECT's as MENU, MENU+START's): its check or its solid house
+ * from now, and the motor's tap (the arm-tap, PK_BUZZ_MS) at MENU > Sound >
+ * Rumble's share, none with Rumble off; once until another bar or a hold
+ * under way */
+static void bar_hold_done(int kind)
 {
 	const long now = now_ms();
 
 	if (bar_done_at) return;
 	bar_done_at = now ? now : 1;
-	buzz(pk_rumble_pct(db), B.kind == OSDBAR_HOME ? "Home hold" : "MENU hold");
+	buzz(pk_rumble_pct(db), kind == OSDBAR_HOME ? "Home hold" : kind == OSDBAR_POWER ? "POWER hold" : "MENU hold");
 }
 
 /* One step from tools/pkkeys.c, through the boost past the top (pk_press):
@@ -3267,10 +3276,6 @@ static void mk_keys_load(void)
 		if (!left) c = pk_menu_button_load(db, &DEV);
 		pkkeys_menu_as(&K, mb_stand_in(c));
 		fprintf(stderr, "portkeys: MENU Button %s (%s)\n", mb_word(c), left ? "the launcher's" : "the database's");
-		/* MENU's key on the pill over SELECT's hold, as the launcher wrote
-		 * it for the handheld the boot named; this build's own with none */
-		if (!left || !ctl_menu_mark_read(ctl_dir(), sel_mark, sizeof sel_mark))
-			mb_menu_mark(&DEV, c, sel_mark, sizeof sel_mark);
 	}
 }
 
@@ -3814,7 +3819,7 @@ static void power_read(void)
  * launcher's screens and Diatom show it (src/platform.c's menu_pill): the
  * MENU kind filling over MB_HOLD_MS while SELECT waits alone, full while it
  * is MENU with nothing made under it, its check and the motor's tap as it
- * is (bar_hold_done), MENU's key on its left (sel_mark);
+ * is (bar_show), MENU's three lines on its left;
  * gone at once when let go early, made a chord, taken by MENU's chord or a
  * step, or let go as MENU (the in-game menu, menu_show). The port still sees
  * SELECT: portkeys holds no pad. */
@@ -3826,9 +3831,8 @@ static void sel_bar(long now)
 
 	if (held >= 0) {
 		if (!sel_shown) fprintf(stderr, "portkeys: SELECT held as MENU, its pill up\n");
+		/* Full: MENU, the check and the tap (bar_show) */
 		bar_show(OSDBAR_MENU, osdbar_hold_lit((uint32_t)held, MB_HOLD_MS), OSDBAR_HOLD_STEPS);
-		/* Full: MENU, the check and the tap */
-		if (held >= MB_HOLD_MS) bar_hold_done();
 		sel_shown = true;
 	} else if (sel_shown) {
 		sel_shown = false;
@@ -3849,7 +3853,7 @@ static int sel_bar_next(long now)
  * nothing), on the bar as the launcher's screens and Diatom show it
  * (src/platform.c's home_pill): the Home kind filling over HOME_HOLD_MS
  * from the moment both are held, the house's outline on its left; full,
- * the house solid and the motor's tap (bar_hold_done) as zyhome ends the
+ * the house solid and the motor's tap (bar_show) as zyhome ends the
  * port; let go early, gone at once. MENU's own pill gives way to it
  * (pkkeys_home_hold: MENU's hold ends there). */
 static bool home_shown;
@@ -3860,9 +3864,8 @@ static void home_bar(long now)
 
 	if (held >= 0) {
 		if (!home_shown) fprintf(stderr, "portkeys: MENU+START held, its pill up\n");
+		/* Full: Home, the solid house and the tap (bar_show) */
 		bar_show(OSDBAR_HOME, osdbar_hold_lit((uint32_t)held, HOME_HOLD_MS), OSDBAR_HOLD_STEPS);
-		/* Full: Home, the solid house and the tap */
-		if (held >= HOME_HOLD_MS) bar_hold_done();
 		home_shown = true;
 	} else if (home_shown) {
 		home_shown = false;
@@ -3883,12 +3886,17 @@ static int home_bar_next(long now)
 static void power_due(void)
 {
 	long now = now_ms();
+	const bool due = powerhold_due(&PW, (unsigned)now);
 
-	if (powerhold_due(&PW, (unsigned)now)) {
+	/* The bar full first, with the motor's tap (bar_show), then the end:
+	 * the tap goes out before launch.sh is asked to end the port, and
+	 * launch.sh ends portkeys, whose file holds the pulse, only once the
+	 * port has ended, which takes far longer than the tap */
+	pw_bar(now);
+	if (due) {
 		fprintf(stderr, "portkeys: POWER held, the port ends\n");
 		end_port();
 	}
-	pw_bar(now);
 }
 
 /* After the in-game menu (menu_show), which read POWER itself: what the power

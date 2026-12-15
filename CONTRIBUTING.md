@@ -40,7 +40,11 @@ with nothing to fix, write "Not a fix" under Root cause.
 
 Run the checks that cover what you change (`make check-<name>`; the Makefile
 lists them), and say in the pull request what you checked on a real handheld
-and what you did not.
+and what you did not. A pull request is ready to merge once `make preflight`
+passes on main with it merged (every check that usually takes under a
+minute, on every core: a few minutes); one that adds a handheld, or a row of
+one in a shared file, also runs `make check-handhelds`. The merge runs every
+check (docs/building.md, "Merging several pull requests").
 
 ## The license of what you contribute
 

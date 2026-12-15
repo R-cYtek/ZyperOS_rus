@@ -1,4 +1,5 @@
 CHECKS += check-zram
+#@ handhelds
 #| the compressed swap in memory every handheld turns on at its start (plastron's
 #| `package/zyperos/zyperos-zram`, `/etc/init.d/zram`): each handheld's kernel config, found as
 #| `tools/kernelcfg.sh` finds it, has `SWAP`, `ZSMALLOC` and `ZRAM` built in with LZ4 (zram's own

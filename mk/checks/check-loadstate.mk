@@ -1,4 +1,6 @@
 CHECKS += check-loadstate
+#@ slots: 1
+#@ handhelds
 #| A game's loading picture (DESIGN.md 11.73), the launcher and Diatom together: the real launcher
 #| in desk mode's dummy window with Diatom's desktop build and its stub core as the NES's, as every
 #| handheld in config/handhelds. A load going on until the check ends it asks for its picture as it

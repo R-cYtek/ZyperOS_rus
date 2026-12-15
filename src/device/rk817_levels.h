@@ -36,25 +36,9 @@
 #define GAIN_RAW_MAX  255
 #define VOL_MAX       20     /* PLAT_VOL_MAX: 21 positions, 0..20 */
 
-/* A USB-C DAC's volume: a software one, "USB Playback Volume" on this card,
- * which plastron's ALSA config puts in front of the DAC (its pcm.usb), with
- * the DAC's own control set to full by the system when it appears. The DAC's
- * own comes and goes with it; this one is always here, so it is written with
- * every level, the codec's too, and plugging a DAC in needs nothing re-applied.
- *
- * 0-255 over -95.625 to 0 dB: 0.375 dB a step, the codec's step, so the
- * window is in the same units as the codec's. 0 is silence.
- *
- * The window is the EarPods' headphone window on the Pixel 2, a starting
- * guess: the ear sets it with a DAC playing, as it did the codec's. Diatom's
- * Pixel port writes the same control with the same numbers. Change one,
- * change the other, and asound.conf's min_dB with them. */
-#define USB_CTL        "USB Playback Volume"
-#define USB_RAW_MAX    255
-#define USB_DB_MIN     (-9562)   /* hundredths of a dB, as alsa-lib rounds -95.625 */
-#define USB_DB_STEP    37        /* and 0.375 */
-#define USB_ATT_TOP    11
-#define USB_ATT_BOTTOM 188
+/* A USB-C DAC's software volume, the same on every handheld that has one
+ * in front of its DAC */
+#include "usbdac_levels.h"
 
 /* sysfs, 0-255, 0 dark: the kernel's pwm-backlight on both */
 #define BACKLIGHT       "/sys/class/backlight/backlight/brightness"
@@ -67,13 +51,6 @@ static inline long px2_gain_raw(int v, int headphones)
 	     : GAIN_RAW_MAX - aout_level_to_raw(v, VOL_MAX,
 	                                        headphones ? HP_ATT_TOP : SPK_ATT_TOP,
 	                                        headphones ? HP_ATT_BOTTOM : SPK_ATT_BOTTOM);
-}
-
-/* And a USB-C DAC's software volume for the same position. */
-static inline long px2_usb_raw(int v)
-{
-	return v == 0 ? 0
-	     : USB_RAW_MAX - aout_level_to_raw(v, VOL_MAX, USB_ATT_TOP, USB_ATT_BOTTOM);
 }
 
 #endif

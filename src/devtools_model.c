@@ -110,10 +110,12 @@ static void enter(void)
 
 static void leave(void) { td_keep_free(&g_md.keep); }
 
+/* Up and Down tilt the model, at the one pace as its turn: not a list
+ * (in_repeat_even) */
 static void keys(app *a)
 {
 	const int turn = in_repeat(&a->in, IN_LEFT) ? -1 : in_repeat(&a->in, IN_RIGHT) ? 1 : 0;
-	const int tilt = in_repeat(&a->in, IN_UP) ? 1 : in_repeat(&a->in, IN_DOWN) ? -1 : 0;
+	const int tilt = in_repeat_even(&a->in, IN_UP) ? 1 : in_repeat_even(&a->in, IN_DOWN) ? -1 : 0;
 	const int size = in_repeat(&a->in, IN_SELECT) || in_repeat(&a->in, IN_L2) ? -1
 	                 : in_repeat(&a->in, IN_START) || in_repeat(&a->in, IN_R2) ? 1 : 0;
 

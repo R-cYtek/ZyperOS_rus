@@ -37,7 +37,7 @@ static int profiles(void)
 
 static const char *cap_name(dev_cap c)
 {
-	static const char *const N[] = { "Round", "Pill", "Rocker", "D-Pad", "Shoulder", "Stick" };
+	static const char *const N[] = { "Round", "Pill", "Rocker", "D-Pad", "Shoulder", "Stick", "Crescent" };
 
 	return (unsigned)c < sizeof N / sizeof N[0] ? N[c] : "-";
 }
@@ -64,7 +64,8 @@ static void body(app *a, const SDL_Rect *r)
 
 		snprintf(of, sizeof of, "%d / %d", g_gl.at + 1, profiles());
 		dt_fits(f, p->name, room);
-		dt_line_draw(a, ro.x + DT_ROW_IN, ro.y, p->name, t->text_soft, -1);
+		dt_line_room(a, ro.x + DT_ROW_IN, ro.y, p->name, t->text_soft, -1,
+		             beside ? room - ui_text_width(f, "99 / 99") - 2 * DS_GRID : room);
 		/* beside the name, or under the glyphs in a wide screen's column */
 		if (beside) dt_line_draw(a, ro.x + ro.w - DT_ROW_IN, ro.y, of, t->text_dim, 1);
 		else dt_line_draw(a, ro.x + DT_ROW_IN, ro.y + ui_font_line(UI_F_META) + 4 * DS_GRID + GL_BIG, of, t->text_dim, -1);

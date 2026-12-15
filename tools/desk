@@ -5,6 +5,7 @@ without one (docs/building.md, "Work on the UI without a device").
 
     tools/desk [run] [--device ID] [--zoom N] [--fresh] [--roms DIR]
                      [--tour] [--lang CODE] [--no-frame] [--hz N] [--no-build]
+                     [--headless]
 
 builds the host launcher (make native), makes a sample card once in
 build-native/desk/DEVICE/ (the README's demonstration library, a game on each
@@ -38,7 +39,11 @@ sha256 and builds it into build-native/desk/cores (FCEUmm, the NES's, about
 in a game opens the in-game menu over it, Core Settings and all.
 
 A running window is driven from a shell, as simulator/simctl drives the
-Simulator: one command, its JSON answer.
+Simulator: one command, its JSON answer. --headless (or ZYPEROS_DESK_HEADLESS=1
+in the environment) opens no window and plays no sound: desk mode on SDL's
+dummy drivers, as the desk mode checks run it,
+the same socket, so a script or a remote shell drives it and takes its shots
+without a window on the desktop of whoever is using the computer.
 
     tools/desk state                     the handheld, the zoom, frames a second,
                                          the shelf's screen, cursor and focus, the
@@ -320,6 +325,10 @@ def run(args):
         make_card(card, args.device, args.tour)
     card_sounds(card)
     env = card_env(card, args.roms)
+    if args.headless:
+        # Desk mode with no window and no sound, Diatom's too: the dummy
+        # drivers, desk mode on anyway (src/device/desk.c)
+        env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1')
     diatom = start_diatom(args, card, env)
     sock = sock_path(args.device)
     cdir = ctl_dir(args.device)
@@ -334,7 +343,7 @@ def run(args):
     env.update(ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_CTL_DIR=str(cdir), ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_DESK_ZOOM=str(args.zoom),
                ZYPEROS_DESK_FRAME='0' if args.no_frame else '1', ZYPEROS_DESK_HZ=str(args.hz))
     env.pop('ZYPEROS_HEADLESS', None)
-    if env.get('SDL_VIDEODRIVER') in ('dummy', 'offscreen'):
+    if not args.headless and env.get('SDL_VIDEODRIVER') in ('dummy', 'offscreen'):
         env.pop('SDL_VIDEODRIVER')
     if args.lang:
         # MENU > Language's setting, on this card: it stays until changed
@@ -419,6 +428,8 @@ def main():
     ap.add_argument('--hz', type=float, default=60, help="frames a second (60, the panel's; 0 the display's)")
     ap.add_argument('--no-build', action='store_true', help='run build-native/zyperos and Diatom as they are')
     ap.add_argument('--no-cores', action='store_true', help='never build the cores (no games without them)')
+    ap.add_argument('--headless', action='store_true', default=bool(os.environ.get('ZYPEROS_DESK_HEADLESS')),
+                    help='no window and no sound: driven from a shell alone (ZYPEROS_DESK_HEADLESS=1 too)')
     return run(ap.parse_args(argv))
 
 

@@ -1,4 +1,5 @@
 CHECKS += check-udc-pullup
+#@ handhelds
 #| the Brick's and the Smart Pro's USB device controller leaves a pull-up that is already on alone
 #| (kernel patch 0052, as dwc3 does since 69e131d1ac4e), so a second connect on `soft_connect` while
 #| a computer has the gadget configured no longer sets its speed to unknown and kills the link: read

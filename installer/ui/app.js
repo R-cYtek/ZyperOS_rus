@@ -31,10 +31,11 @@ const listen = TAURI ? TAURI.event.listen : demo().listen;
 // Every device the page knows, in its order: cards.rs's DEVICES, whose test
 // the_page_has_the_same_devices holds this copy to it. Its name, its name in
 // a sentence, whether its board is picked (boards), whether its system runs
-// ports (ports: PortMaster's row), whether its images need closed files on
+// ports (ports: PortMaster's row), whether its images list closed files for
 // the card (closed: the Brick's system's graphics and Wi-Fi files), the
 // handheld whose card image it is written with (image: its own, or the one
-// whose image carries it, the Brick's for the TrimUI Brick Pro), and the line
+// whose image carries it, the Brick's for the TrimUI Brick Pro, the R36S's for
+// the Powkiddy RGB20S), and the line
 // under its name (note). Which of them it offers is offered()'s
 const DEVICES = /* devices */[
 	{"id": "pixel2", "name": "GKD Pixel 2", "the": "the GKD Pixel 2", "boards": false, "ports": true, "closed": false, "image": "pixel2", "note": ""},
@@ -42,7 +43,9 @@ const DEVICES = /* devices */[
 	{"id": "smartpro", "name": "TrimUI Smart Pro", "the": "the TrimUI Smart Pro", "boards": false, "ports": true, "closed": true, "image": "smartpro", "note": ""},
 	{"id": "r36s", "name": "R36S", "the": "the R36S", "boards": true, "ports": true, "closed": false, "image": "r36s", "note": ""},
 	{"id": "brickpro", "name": "TrimUI Brick Pro", "the": "the TrimUI Brick Pro", "boards": false, "ports": true, "closed": true, "image": "brick", "note": "TG4040 only"},
-	{"id": "g350", "name": "BatleXP G350", "the": "the BatleXP G350", "boards": false, "ports": true, "closed": false, "image": "g350", "note": ""}
+	{"id": "g350", "name": "BatleXP G350", "the": "the BatleXP G350", "boards": false, "ports": true, "closed": false, "image": "g350", "note": ""},
+	{"id": "smartpros", "name": "TrimUI Smart Pro S", "the": "the TrimUI Smart Pro S", "boards": false, "ports": true, "closed": true, "image": "smartpros", "note": ""},
+	{"id": "rgb20s", "name": "Powkiddy RGB20S", "the": "the Powkiddy RGB20S", "boards": false, "ports": true, "closed": false, "image": "r36s", "note": ""}
 ]/* /devices */;
 const DEVICE = Object.fromEntries(DEVICES.map((d) => [d.id, d.name]));
 const PORTS = Object.fromEntries(DEVICES.map((d) => [d.id, d.ports]));
@@ -63,7 +66,7 @@ const CLOSED = Object.fromEntries(DEVICES.map((d) => [d.id, d.closed]));
 // newest release carries them too: they are released from the start, before
 // GitHub answers and when it can't be reached, and the release only adds to
 // them (a test kit's image of a device no release carries yet)
-const CARRIED = /* carried-devices */["pixel2", "brick", "r36s", "smartpro", "g350"]/* /carried-devices */;
+const CARRIED = /* carried-devices */["pixel2", "brick", "r36s", "smartpro", "g350", "smartpros"]/* /carried-devices */;
 // The boards' groups, in the page's order (r36s.rs's BOARDS)
 const BOARD_GROUPS = { common: "Most common", other: "Other boards", clone: "Clone boards", panel: "By panel" };
 // Under the clone boards' heading: how to tell one, and what has run on them
@@ -136,10 +139,11 @@ const TRACK = { device: "Handheld", card: "Card", action: "What to do", board: "
 // The device picks, a card a device, from DEVICES: its picture, to scale
 // with the others (its poster, once the site's list is in: readSite()), and
 // its name under it, with In testing for one no release carries
-// (released()). All of them from the first frame (offered()), In testing on
-// those this installer's release does not carry until the newest release
-// says it has them too. The chosen one's picture turns into its model
-// (renderModel())
+// (released()), or one the site's list calls a test handheld ("test": true,
+// testing()) though a release candidate carries it. All of them from the
+// first frame (offered()), In testing on those this installer's release
+// does not carry until the newest release says it has them too. The chosen
+// one's picture turns into its model (renderModel())
 for (const d of DEVICES) {
 	const b = document.createElement("button");
 	b.className = "pick";
@@ -371,6 +375,14 @@ function offered() {
 // as the BatleXP G350's is) is in testing, and its pick says so
 function released(d) {
 	return CARRIED.includes(d) || !!(state.devices && state.devices.includes(d));
+}
+
+// In testing on its pick: no release carries it, or the site's list (its
+// copy in 3d/devices.json, once read: readSite()) says it is a test
+// handheld, as it says of one a release candidate carries before anyone has
+// run it
+function testing(d) {
+	return !released(d) || !!(state.siteTests && state.siteTests.includes(d));
 }
 
 // Why an update can't be done on this card, or null if it can (or there is
@@ -672,7 +684,7 @@ function render() {
 	const tabTo = devices.includes(state.device) ? state.device : devices[0];
 	for (const b of document.querySelectorAll("[data-group=device] [data-value]")) {
 		b.hidden = !devices.includes(b.dataset.value);
-		b.querySelector(".test").hidden = released(b.dataset.value);
+		b.querySelector(".test").hidden = !testing(b.dataset.value);
 		b.tabIndex = b.dataset.value === tabTo ? 0 : -1;
 	}
 	renderScale();
@@ -1855,6 +1867,7 @@ async function readSite() {
 		const r = await fetch("3d/devices.json");
 		if (!r.ok) return;
 		site.info = Object.fromEntries((await r.json()).devices.map((d) => [d.id, d]));
+		state.siteTests = Object.values(site.info).filter((d) => d.test).map((d) => d.id);
 	} catch (_) { return; }
 	for (const b of document.querySelectorAll("[data-group=device] [data-value]")) {
 		const d = site.info[b.dataset.value];
@@ -1873,27 +1886,56 @@ async function readSite() {
 }
 
 // The cards' scale, one for all of them, so they stand to scale with each
-// other: as large as lets every body offered fit its card's picture, a
-// handheld wider than tall (the Smart Pro) on a card two columns wide. Again
-// when the window's size changes
+// other, and as large as the window lets them be: each card as wide as its
+// body at that scale (and its name), wrapping into rows as the line fills
+// (style.css's .picks), every picture as tall as the tallest body with a
+// little room over it, so the bodies stand on one line in each row. The
+// largest scale whose rows all fit between the step's title and the bar
+// under it, down to a floor where the step scrolls instead. Again when the
+// window's size changes
+const PICK_SIDE = 28;    // a card's room either side of its body, px
+const PICK_ROOM = 12;    // over the tallest body, px
+const PICK_GAP = 12;     // between cards and rows (.picks's gap), px
+const PICK_MIN = 120;    // a card's least width, for its name, px
 function renderScale() {
 	if (!site.info) return;
 	const box = document.querySelector("[data-group=device]");
 	const shown = [...box.querySelectorAll(".pictured")].filter((b) => !b.hidden);
-	for (const b of shown) {
-		const [w, h] = site.info[b.dataset.value].size_mm;
-		b.classList.toggle("wide", w > h);
+	const width = box.clientWidth;
+	if (!shown.length || !width) return;
+	const sizes = shown.map((b) => site.info[b.dataset.value].size_mm);
+	const tall = Math.max(...sizes.map((s) => s[1]));
+	// What a card has besides its picture: its name, its padding and frame
+	const chrome = Math.max(...shown.map((b) => b.offsetHeight - b.querySelector(".pic").offsetHeight));
+	// The room: from the cards' top to the bottom of the screen they scroll in
+	const screen = $("main");
+	const room = screen.getBoundingClientRect().bottom - box.getBoundingClientRect().top - screen.scrollTop
+		- parseFloat(getComputedStyle(screen).paddingBottom);
+	const cardW = (s, k) => Math.max(PICK_MIN, Math.ceil(s[0] * k) + PICK_SIDE);
+	const heightAt = (k) => {
+		let rows = 1, line = 0;
+		for (const s of sizes) {
+			const w = cardW(s, k);
+			if (line && line + PICK_GAP + w > width) { rows++; line = w; } else line += (line ? PICK_GAP : 0) + w;
+		}
+		return rows * (Math.ceil(tall * k) + PICK_ROOM + chrome) + (rows - 1) * PICK_GAP;
+	};
+	// The largest scale that fits, by halving: from a floor where the step
+	// scrolls to a ceiling near the posters' own pixels
+	let lo = 0.6, hi = 6;
+	if (heightAt(lo) <= room) {
+		for (let i = 0; i < 24; i++) {
+			const mid = (lo + hi) / 2;
+			if (heightAt(mid) <= room) lo = mid; else hi = mid;
+		}
 	}
-	const tall = Math.max(...shown.map((b) => site.info[b.dataset.value].size_mm[1]));
-	let k = Infinity;
-	for (const b of shown) {
-		const pic = b.querySelector(".pic");
-		if (!pic.clientWidth) return;
-		k = Math.min(k, (pic.clientWidth - 28) / site.info[b.dataset.value].size_mm[0], (pic.clientHeight - 10) / tall);
-	}
-	if (k < Infinity) box.style.setProperty("--px-mm", Math.max(0.2, k).toFixed(3) + "px");
+	const k = lo;
+	box.style.setProperty("--px-mm", k.toFixed(3) + "px");
+	box.style.setProperty("--pic-h", Math.ceil(tall * k) + PICK_ROOM + "px");
+	shown.forEach((b, i) => b.style.setProperty("--card-w", cardW(sizes[i], k) + "px"));
 }
 new ResizeObserver(() => renderScale()).observe(document.querySelector("[data-group=device]"));
+new ResizeObserver(() => renderScale()).observe($("main"));
 
 // The model is in the chosen card's picture on the Handheld step; nowhere
 // else. It shows once that handheld's model has drawn, over its poster
@@ -2064,10 +2106,11 @@ function demo() {
 		{"id": "v22", "name": "R36S-V22", "group": "common", "panel": "4v22"},
 		{"id": "v30", "name": "R36S-V30", "group": "common", "panel": "4v22"},
 		{"id": "plus-v20", "name": "R36S Plus-V20", "group": "common", "panel": "plus"},
+		{"id": "rgb20s", "name": "Powkiddy RGB20S", "group": "common", "panel": "rgb20s", "parts": "rgb20s"},
 		{"id": "hl-r36h-v20", "name": "HL-R36H-V20", "group": "common", "panel": "4", "handheld": "r36h"},
 		{"id": "hl-r36h-v21", "name": "HL-R36H-V21", "group": "common", "panel": "4v22", "handheld": "r36h"},
 		{"id": "y02", "name": "R36S-Y02", "group": "other", "panel": "0"},
-		{"id": "r36xx-v21", "name": "R36XX-V21", "group": "other", "panel": "4v22"},
+		{"id": "r36xx-v21", "name": "R36XX-V21", "group": "other", "panel": "4v22", "parts": "r36xx"},
 		{"id": "rk3326-d3", "name": "RK3326-D3", "group": "other", "panel": "4"},
 		{"id": "v1p3a", "name": "R36S-V12 Variant 1 · Panel 3 A", "group": "clone", "panel": null, "clone": "v1p3a"},
 		{"id": "v1p8a", "name": "R36S-V12 Variant 1 · Panel 8 A", "group": "clone", "panel": null, "clone": "v1p8a"},

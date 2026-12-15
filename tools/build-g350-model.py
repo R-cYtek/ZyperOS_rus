@@ -34,6 +34,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import model_shoulders   # the R36S family's shoulder keys
 OUT = ROOT / 'build/g350-model'
 OUT.mkdir(parents=True, exist_ok=True)
 bpy.ops.object.select_all(action='SELECT')
@@ -620,49 +622,48 @@ cut(busb, toppiece('Bottom USB-C rim hole', 8.8, 3.1, 1.0, 1.45, 0.0, BOT_Y, Non
 toppiece('Bottom USB-C interior', 8.75, 3.05, .15, 1.45, 0.0, BOT_Y, black, z=-H / 2 + 1.3)
 toppiece('Bottom USB-C tongue', 6.4, .7, .25, .2, 0.0, BOT_Y, dark_btn, z=-H / 2 + .55)
 
-# ---- Back shoulder paddles (L1, L2, R2, R1): ergonomic scooped curve ----
-# Side profile measured on left/right 6-view: starts near thin back at z = 28.3,
-# sweeps smoothly outward to y = GRIP_BACK + 3.1 (+14.1) around z = 12.5, and
-# tucks back into the grip at z = z_low (8.5 for L1/R1, 11.0 for L2/R2).
-def contoured_paddle(name, x, w, z_low):
-    x0, x1 = x - w / 2 + 0.35, x + w / 2 - 0.35
-    # 2D profile in (y, z), counterclockwise as seen from +X
-    prof = [
-        (THIN_BACK - 0.6, z_low),
-        (GRIP_BACK - 0.5, z_low),
-        (GRIP_BACK + 2.4, z_low + 1.8),
-        (GRIP_BACK + 3.1, z_low + 4.5),
-        (GRIP_BACK + 2.2, 17.5),
-        (THIN_BACK + 4.2, 22.0),
-        (THIN_BACK + 2.2, 26.0),
-        (THIN_BACK + 1.2, 28.3),
-        (THIN_BACK - 0.6, 28.3),
-    ]
-    n = len(prof)
-    verts = [(xx, py, pz) for xx in (x0, x1) for py, pz in prof]
-    faces = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))]
-    for i in range(n):
-        faces.append((i, (i + 1) % n, (i + 1) % n + n, i + n))
-    ob = mesh(name, verts, faces, dark_btn)
-    consistent(ob)
-    bpy.context.view_layer.objects.active = ob
-    ob.select_set(True)
-    mod = ob.modifiers.new('Rounded paddle', 'BEVEL')
-    mod.width = 0.9
-    mod.segments = 4
+# ---- Back shoulder keys (L1, L2, R2, R1): the R36S family's caps ----
+# tools/model_shoulders.py's design, four over the step at the grip's top
+# (z 10.5), at the places the 6-view measures: L1 and R1 14.0 wide at
+# +-30.5, L2 and R2 12.0 wide at +-16.9, beside the central arch. Their
+# names moulded in their backs, over the crest.
+def shoulder_cap(name,x,w,G,T,Zs,mat):
+    """One of the R36S family's shoulder caps (tools/model_shoulders.py), w
+    wide about x, on a back whose grip is G deep and thin part T, stepping
+    at Zs: its side outline along x, cut to a shield seen from behind, its
+    edges rounded"""
+    prof=model_shoulders.outline(G,T,Zs)
+    n=len(prof)
+    v=[(xx,yy,zz) for xx in (x-w/2,x+w/2) for yy,zz in prof]
+    f=[tuple(reversed(range(n))),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    ob=mesh(name,v,f,mat); consistent(ob)
+    # Its back is a shield: flat at the top end, round at the foot (a half
+    # circle as wide as the key), so cut by that outline laid on the back
+    (fy,fz),lean,length=model_shoulders.face(G,T,Zs)
+    plan=rounded(name+' plan',w,length+2,40,(1.0,w/2-.01),(0,0,0),None)
+    plan.rotation_euler=(lean,0,0); plan.location=(x,fy,fz)
+    bpy.context.view_layer.objects.active=plan; plan.select_set(True)
+    bpy.ops.object.transform_apply(location=True,rotation=True,scale=True); plan.select_set(False)
+    bpy.context.view_layer.objects.active=ob
+    mod=ob.modifiers.new('Plan','BOOLEAN'); mod.operation='INTERSECT'; mod.solver='EXACT'; mod.object=plan
     bpy.ops.object.modifier_apply(modifier=mod.name)
+    objects.remove(plan); bpy.data.objects.remove(plan,do_unlink=True)
+    bpy.context.view_layer.objects.active=ob; ob.select_set(True)
+    mod=ob.modifiers.new('Rounded cap','BEVEL'); mod.width=1.0; mod.segments=4
+    mod.limit_method='ANGLE'; mod.angle_limit=math.radians(35)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    for poly in ob.data.polygons: poly.use_smooth=True
     ob.select_set(False)
-    for p in ob.data.polygons:
-        p.use_smooth = True
     return ob
 
 
 for prefix, side in [('L', -1), ('R', 1)]:
-    for n_lbl, x_c, w_p, z_lo in [('1', 30.5, 14.0, 9.2), ('2', 16.9, 12.0, 10.6)]:
+    for n_lbl, x_c, w_p in [('1', 30.5, 14.0), ('2', 16.9, 12.0)]:
         name = prefix + n_lbl
-        contoured_paddle(name, side * x_c, w_p, z_lo)
-        text(name + ' marking', name, 2.5, (side * x_c, THIN_BACK + 4.45, 22.0),
-             dpad_arrow, (math.pi / 2 - 0.44, 0, math.pi))
+        shoulder_cap(name, side * x_c, w_p, GRIP_BACK, THIN_BACK, 10.5, dark_btn)
+        my, lean = model_shoulders.surface(4.5, GRIP_BACK, THIN_BACK)
+        text(name + ' marking', name, 2.0, (side * x_c, my + 0.15, 10.5 + 4.5),
+             dpad_arrow, (math.pi / 2 - lean, 0, math.pi))
 
 # ---- Back upper spec plate (plain, no vendor logo or text), 3 grip ribs, 6 screws ----
 cut(body, rounded('Back plate recess', 38.6, 15.5, 0.8, 1.8, (0, THIN_BACK, 47.2), None))

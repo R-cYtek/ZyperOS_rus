@@ -59,20 +59,45 @@ enum { OSDBAR_BRIGHT = 1, OSDBAR_VOLUME = 2, OSDBAR_POWER = 3,   /* plat_osd_sho
  * - OSDBAR_POWER, POWER held to turn the handheld off (src/powerhold.h, MENU
  *   > Power Button on Hold): the power mark, in accent-ink too;
  * - OSDBAR_MENU, SELECT alone held where it is the MENU Button
- *   (src/menubutton.h): MENU's key as the launcher writes it in running text
- *   (DESIGN.md 11.9), in accent-ink, the look's `word`: the Pixel 2's three dots in their
- *   ring for none, else the word its key is printed with (MENU, FN), drawn
- *   from src/hudglyphs.h's capitals, the pill as much wider as the word
- *   needs; full while SELECT is still held as MENU, a check in accent-ink
- *   at its right end from the moment it is (`done`);
+ *   (src/menubutton.h): MENU's three lines in accent-ink, the same on every
+ *   handheld, each drawn in over a third of the hold; full while SELECT is
+ *   still held as MENU, a check in accent-ink at its right end from the
+ *   moment it is (`done`);
  * - OSDBAR_UNLOCK, SELECT and START held to open the lock (src/mp4lock.h's
  *   Hold to Unlock): the lock screen's padlock in accent-ink, shut while
  *   it fills, opening as it is done;
- * - OSDBAR_HOME, MENU and START held to go Home (tools/zyhome.c, over
- *   src/homehold.h's HOME_HOLD_MS): a house in accent-ink, its outline
- *   while it fills, solid as it is done. */
+ * - OSDBAR_HOME, MENU and START held to force quit (tools/zyhome.c, over
+ *   src/homehold.h's HOME_HOLD_MS): a door in accent-ink, its leaf with
+ *   its knob swinging open as the hold fills, fully open and the doorway
+ *   solid as it is done. */
 #define OSDBAR_HOLD_STEPS  20
 #define OSDBAR_POWER_STEPS OSDBAR_HOLD_STEPS
+
+/* Whether `kind` is a hold's: POWER's, SELECT's as MENU, the unlock's or
+ * Home's, not a level's */
+static inline bool osdbar_is_hold(int kind)
+{
+	return kind == OSDBAR_POWER || kind == OSDBAR_MENU || kind == OSDBAR_UNLOCK || kind == OSDBAR_HOME;
+}
+
+/* Every hold pill taps the motor as it is full (DESIGN.md 11.6): the
+ * arm-tap, once a hold, at MENU > Sound > Rumble's level, none with no motor
+ * or with Rumble off; never a level at its top, never a hold let go early.
+ * The one rule for the three that draw the pill, each asking it wherever it
+ * shows the bar (the launcher's plat_osd_show, portkeys' bar_show, Diatom's
+ * holds as it shows them): true the moment `kind` is shown at `level` ==
+ * `max`, then false until it is shown short of full or another kind shows.
+ * `tapped` is the host's, 0 to start: the hold kind that last tapped. */
+static inline bool osdbar_hold_tap(int kind, int level, int max, int *tapped)
+{
+	if (!osdbar_is_hold(kind) || level < max) {
+		*tapped = 0;
+		return false;
+	}
+	if (*tapped == kind) return false;
+	*tapped = kind;
+	return true;
+}
 
 /* A hold `total` ms long, `held` ms into it: the segments lit, and the ms
  * until the next one is or the hold is done (-1 once it is), which a host
@@ -160,14 +185,11 @@ typedef struct {
 	 * The host writes the word from osdbar_word_x. */
 	bool muted;
 	float word_w;
-	/* OSDBAR_MENU's mark: "" MENU's three dots in their ring, else the word
-	 * its key is printed with, capitals (osdbar_menu_word) */
-	char word[8];
 	/* A hold done, 0..1, the host's ease of DS_MS_QUICK from that moment
 	 * (the pill's own way in): OSDBAR_MENU's check in accent-ink coming
 	 * at its right end, the pill growing both ways to hold it;
 	 * OSDBAR_UNLOCK's padlock opening, its shackle up and out;
-	 * OSDBAR_HOME's house going from its outline to solid */
+	 * OSDBAR_HOME's doorway going solid behind its open leaf */
 	float done;
 } osdbar_look;
 
@@ -184,15 +206,14 @@ typedef struct {
 void osdbar_look_plain(osdbar_look *l, int kind, int level, int max);
 
 /* The pill's width for a look, in units: 452 but for a muted volume's bar,
- * which hugs its mark and word, and a MENU hold whose key is a word wider
- * than a mark; and where in the buffer a muted bar's word starts */
+ * which hugs its mark and word; and where in the buffer a muted bar's word
+ * starts */
 float osdbar_pill_w(const osdbar_look *l);
 float osdbar_word_x(const osdbar_look *l);
 
-/* OSDBAR_MENU's look: the hold's segments, `word` MENU's key as the
- * launcher writes it (src/menubutton.h's mb_menu_mark: "" for the three
- * dots), cut to the capitals the pill has (src/hudglyphs.h) */
-void osdbar_look_menu(osdbar_look *l, int level, int max, const char *word);
+/* OSDBAR_MENU's look: the hold's segments, MENU's three lines drawn in
+ * with them */
+void osdbar_look_menu(osdbar_look *l, int level, int max);
 
 /* osdbar_render for a look: the same buffer, the same caching (a call with
  * the same look, theme and size at another opacity converts what was

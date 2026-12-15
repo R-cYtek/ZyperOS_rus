@@ -654,10 +654,20 @@ int main(void)
 		CHECK(!step() && !step() && !wants(), "a host port's plug was asked about");
 		CHECK(!g_bound, "a host port's Developer Mode bound the link with nothing holding it");
 		CHECK(access(g_request, F_OK) != 0, "a request for usbrole with nothing holding the port");
+		/* MENU's File Transfer row on a free port nothing holds: the
+		 * cable's with no network, Wi-Fi's while Wi-Fi of the board's own
+		 * has one (an RK915 on the sdio leaves the port free), and never
+		 * the cable's where the cable is no way */
+		CHECK(usbport_cable_first(true, false), "a free host port with no network was not the cable's");
+		CHECK(!usbport_cable_first(true, true),
+		      "a free host port nothing holds, Wi-Fi on a network: the row was USB File Transfer");
+		CHECK(!usbport_cable_first(false, false), "the cable's with the cable no way");
 		/* File Transfer opens: held first, the request written with this
 		 * process's id, then the link bound */
 		usblink_for_transfer();
 		CHECK(usbport_held(), "File Transfer did not hold the port");
+		/* held over the cable, a network coming leaves it the cable's */
+		CHECK(usbport_cable_first(true, true), "a port File Transfer holds turned Wi-Fi's on a network");
 		CHECK(g_bound && g_held_at_bind && g_request_at_bind,
 		      "the link bound before the port was held (bound %d, held %d, request %d)",
 		      g_bound, g_held_at_bind, g_request_at_bind);
@@ -749,6 +759,9 @@ int main(void)
 		g_policy = &k_default;
 		usbport_hold(true);
 		CHECK(!usbport_held() && access(g_request, F_OK) != 0, "the default port was held");
+		/* a port that is a device first sees its computer: the cable's
+		 * while it is a way, Wi-Fi up or not (the Brick's) */
+		CHECK(usbport_cable_first(true, true), "a device-first port with a computer on it turned Wi-Fi's");
 		usbport_hand_over();
 		usbport_hold(false);
 		CHECK(access(g_request, F_OK) != 0, "the default port's hold was handed on");

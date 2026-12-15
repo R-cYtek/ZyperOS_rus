@@ -12,22 +12,31 @@ and 0.625 (Diatom on the Pixel 2's 640x480 panel). Diatom has no font
 engine, and needs none for a few dozen characters; drawn here once, by the
 same font the launcher draws with. The battery is drawn by src/hud.c.
 
-    python3 tools/genhudglyphs.py           src/hudglyphs.h and Diatom's copy
+    make genhudglyphs                       src/hudglyphs.h and Diatom's copy,
+                                            with the Pillow they are drawn with
+                                            (PYIMG; DRAWN_WITH below)
     python3 tools/genhudglyphs.py --check   whether both are what this draws
                                             (make check-genhudglyphs, out of
                                             the suite: another Pillow or
-                                            FreeType draws other pixels; drawn
-                                            with Pillow 11.3, FreeType 2.13.3)
+                                            FreeType draws other pixels)
 """
 import os
 import sys
 
 from PIL import Image, ImageFont
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import drawnwith        # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "res", "fonts", "menu.ttf")
 OUT = os.path.join(ROOT, "src", "hudglyphs.h")
 COPY = os.path.join(ROOT, "diatom", "port", "hudglyphs.h")
+
+# The Pillow these files are drawn with (tools/drawnwith.py): another
+# refuses to write them or compare them, and says which it needs; make
+# genhudglyphs runs this with PYIMG
+DRAWN_WITH = "Pillow 9.0.1, Raqm 0.7.2, HarfBuzz 3.2.0, FreeType 2.11.1"
 
 CHARS = "0123456789. fpsx\u00b7\u00b0C%:GHzMPUAENFSLT"
 SCALES = (1.0, 0.625)
@@ -54,7 +63,11 @@ def table(scale, size_units):
             from PIL import ImageDraw
             ImageDraw.Draw(img).text((-x0, -y0), ch, font=font, fill=255)
             alpha.extend(img.tobytes())
-        adv = round(font.getlength(ch) * 64)
+        # A whole pixel, rounded half up: the line's characters a whole
+        # pixel apart, the same on every Pillow. With Raqm, Pillow gives
+        # fractional advances, without it whole ones; the table was drawn
+        # by one without, and this keeps it as it was, byte for byte
+        adv = int(font.getlength(ch) + 0.5) * 64
         glyphs.append((ord(ch), adv, x0, y0, w, h, off))
     return px, ascent, descent, glyphs, alpha
 
@@ -122,6 +135,11 @@ def header():
 
 
 def main():
+    why = drawnwith.other("genhudglyphs", DRAWN_WITH,
+                          "not compared" if "--check" in sys.argv[1:] else "nothing written")
+    if why:
+        print(("check-" if "--check" in sys.argv[1:] else "") + why, file=sys.stderr)
+        sys.exit(1 if "--check" in sys.argv[1:] else 2)
     text = header()
     if "--check" in sys.argv[1:]:
         bad = [p for p in (OUT, COPY) if not os.path.exists(p) or open(p).read() != text]

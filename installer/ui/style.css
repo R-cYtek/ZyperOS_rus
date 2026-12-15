@@ -461,25 +461,31 @@ picture { display: contents; }
 .row.on .mark-glyph { background: rgba(var(--on-accent-rgb), 0.12); }
 .mark-glyph svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* The handheld cards, side by side, as many in a line as fit: each one's
- * picture to scale with the others, as the site's row has them (--px-mm a
- * millimetre, app.js's renderScale(); the poster's clear room around the
- * body taken back, so the bodies stand on one line), and its name under it.
- * A wide handheld's card is two columns wide. The chosen card's name is on,
- * in the accent, as a row is; its picture is its model, turning (app.js,
- * renderModel()) */
+/* The handheld cards, side by side, as many in a line as fit, wrapping into
+ * rows, each line centred: each one's picture to scale with the others, as
+ * the site's row has them (--px-mm a millimetre), each card as wide as its
+ * body at that scale (--card-w) and every picture as tall as the tallest
+ * body with a little room over it (--pic-h), all set by app.js's
+ * renderScale() to fill the window; the poster's clear room around the body
+ * taken back, so the bodies stand on one line, and its name under it. The
+ * chosen card's name is on, in the accent, as a row is; its picture is its
+ * model, turning (app.js, renderModel()) */
 .picks {
 	--px-mm: 1px;
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+	--pic-h: 160px;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-content: flex-start;
 	gap: 12px;
 }
-.pick.wide { grid-column: span 2; }
 .pick {
+	flex: 0 0 auto;
+	width: var(--card-w, 160px);
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-	padding: 12px 0 0;
+	padding: 0;
 	overflow: hidden;
 	background: var(--surface);
 	border: var(--frame) solid var(--edge);
@@ -489,7 +495,7 @@ picture { display: contents; }
 .pick:hover:not(.on) { background: var(--raised); }
 .pick .pic {
 	display: none;
-	height: clamp(110px, 28vh, 230px);
+	height: var(--pic-h);
 	align-items: flex-end;
 	justify-content: center;
 }

@@ -1,4 +1,5 @@
 CHECKS += check-dc-charger
+#@ handhelds
 #| the R36S's DC port is read as its stock tree has it: ZyperOS's device tree has `dc-charger`, a
 #| `gpio-charger` of type Mains on gpio0 PB3 active high (the stock `dc_det_gpio`), the R36S's
 #| kernel fragment builds that driver, and the launcher (`RK_DC_ONLINE` in `src/device/r36s.c`,

@@ -16,6 +16,7 @@
  * 16.6 ms frame budget of which present already takes 8.4 ms. So a save write
  * can NEVER happen on the frame thread; that is what the writer thread is for.
  */
+#include <dirent.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <fcntl.h>
@@ -23,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #ifdef __linux__
@@ -91,12 +93,70 @@ static void logf_(diatom_log_level lvl, const char *fmt, ...)
 	diatom_port_log(lvl, buf);
 }
 
+/* The name a file has on the card. The card is exFAT: a game's save found
+ * by "Sonic the Hedgehog.srm" may be "Sonic The Hedgehog.srm" there (another
+ * handheld named the game so, and ZyperOS's Sync shares one name for both),
+ * and a rename onto it takes the spelling the file was last looked up by
+ * (Linux's exfat, measured 2026-12-12). So the rename is made to the name
+ * the card has: `path` with its last name as the card spells it, one look at
+ * its folder a path a game (the launcher's Sync renames nothing while a game
+ * runs: its Syncthing is stopped). Where the file was looked up by the
+ * game's spelling first (a core that opens its save itself) the kernel may
+ * still give it that one; the launcher's Sync puts the shared name back as
+ * the game ends, before Syncthing goes on (src/synccase.h). */
+#define CARD_NAMES 8
+static struct { char asked[1024], real[1024]; } g_card[CARD_NAMES];
+static int g_ncard;
+static pthread_mutex_t g_card_mx = PTHREAD_MUTEX_INITIALIZER;
+
+static void card_path(const char *path, char *out, size_t n)
+{
+	const char *slash = strrchr(path, '/'), *base = slash ? slash + 1 : path;
+	char dir[1024];
+	struct stat st;
+	struct dirent *e;
+	DIR *d;
+	bool exact = false, other = false;
+	int i;
+
+	pthread_mutex_lock(&g_card_mx);
+	for (i = 0; i < g_ncard; i++)
+		if (!strcmp(g_card[i].asked, path)) {
+			snprintf(out, n, "%s", g_card[i].real);
+			pthread_mutex_unlock(&g_card_mx);
+			return;
+		}
+	pthread_mutex_unlock(&g_card_mx);
+	snprintf(out, n, "%s", path);
+	/* Nothing of the name there in any case: nothing to keep */
+	if (stat(path, &st)) return;
+	if (slash) snprintf(dir, sizeof dir, "%.*s", slash > path ? (int)(slash - path) : 1, path);
+	else snprintf(dir, sizeof dir, ".");
+	if ((d = opendir(dir))) {
+		while (!exact && (e = readdir(d))) {
+			if (!strcmp(e->d_name, base)) exact = true;
+			else if (!other && !strcasecmp(e->d_name, base)) {
+				snprintf(out, n, "%.*s%s", (int)(base - path), path, e->d_name);
+				other = true;
+			}
+		}
+		closedir(d);
+	}
+	if (exact) snprintf(out, n, "%s", path);
+	pthread_mutex_lock(&g_card_mx);
+	i = g_ncard < CARD_NAMES ? g_ncard++ : 0;
+	snprintf(g_card[i].asked, sizeof g_card[i].asked, "%s", path);
+	snprintf(g_card[i].real, sizeof g_card[i].real, "%s", out);
+	pthread_mutex_unlock(&g_card_mx);
+}
+
 /* write, fsync, rename. The rename is what makes it atomic: a power cut can
  * lose the new save but can never corrupt the old one. fsync measured free on
- * this filesystem, so there is no argument for skipping it. */
+ * this filesystem, so there is no argument for skipping it. Renamed onto the
+ * name the file has on the card (card_path). */
 static bool write_atomic(const char *path, const void *data, size_t n)
 {
-	char tmp[1088];
+	char tmp[1088], real[1024];
 	int  fd;
 
 	snprintf(tmp, sizeof tmp, "%s.tmp", path);
@@ -113,7 +173,8 @@ static bool write_atomic(const char *path, const void *data, size_t n)
 	}
 	fsync(fd);
 	close(fd);
-	if (rename(tmp, path) != 0) {
+	card_path(path, real, sizeof real);
+	if (rename(tmp, real) != 0) {
 		logf_(DIATOM_LOG_ERROR, "save: rename %s: %s", path, strerror(errno));
 		unlink(tmp);
 		return false;
@@ -196,6 +257,10 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 	char  name[512];
 	FILE *f;
 
+	/* A new game: its files' names looked at again (card_path) */
+	pthread_mutex_lock(&g_card_mx);
+	g_ncard = 0;
+	pthread_mutex_unlock(&g_card_mx);
 	if (!c->get_memory_data || !c->get_memory_size || !rom_path) return true;
 
 	g_sram_size = c->get_memory_size(RETRO_MEMORY_SAVE_RAM);

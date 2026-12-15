@@ -1,4 +1,5 @@
 CHECKS += check-devices
+#@ handhelds
 #| the device profiles (src/device/profile.h): each one whole (named, its folders, a 4:3 or 16:9
 #| screen with its glass in millimetres, every control printed once), today's answers for each
 #| handheld in config/handhelds (the GKD Pixel 2, the TrimUI Brick, the TrimUI Smart Pro, the R36S,

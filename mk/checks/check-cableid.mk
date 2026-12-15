@@ -1,4 +1,5 @@
 CHECKS += check-cableid
+#@ handhelds
 #| each handheld's own address, MACs and name on its USB cable (src/cableid.c): one serial always
 #| the same for every handheld in config/handhelds, two serials (sixteen of one batch too) two of
 #| each, every block a /30 in 10.42.2-255; all of it from SHA-256 (FIPS 180-4's vectors) of a fixed

@@ -5,7 +5,6 @@
 #include <math.h>
 #include <string.h>
 
-#include "hudglyphs.h"
 
 /* The pill inside the buffer, in units, and what is in it. */
 #define PILL_CX  (OSDBAR_W / 2.0f)   /* the pill's middle, at every width */
@@ -311,21 +310,24 @@ static void power_mark(canvas *cv, float cx, float cy, const float *col, float p
 	paint(cv, &stem, col, 1, px, NULL, 0);
 }
 
-/* MENU's key where it is a mark, as running text draws it inline (src/ui.c's
- * menu_mark_of, DESIGN.md 11.9): a ring as heavy as the marks' lines, and the
- * three dots down its middle, in the proportions the inline key has them */
-static void menu_dots(canvas *cv, float cx, float cy, const float *col, float px)
+/* SELECT held as MENU: MENU's three lines, the same on every handheld,
+ * 26 units across and 9 apart, as heavy as the marks' lines with round
+ * ends, each drawn in from its left over a third of the hold (`fill`,
+ * 0..1), so the pill says what the hold opens, not a key a handheld may
+ * not have */
+static void menu_lines(canvas *cv, float cx, float cy, float fill, const float *col, float px)
 {
-	const float d = ICON_S - 2, dot = 0.095f * d, gap = 0.235f * d;
-	shape ring = { .kind = SH_ARC, .a = cx, .b = cy, .c = (d - STROKE) / 2,
-	               .d = (float)M_PI, .r = STROKE / 2 };
-	int i;
+	int k;
 
-	paint(cv, &ring, col, 1, px, NULL, 0);
-	for (i = -1; i <= 1; i++) {
-		shape s = { .kind = SH_CIRCLE, .a = cx, .b = cy + i * gap, .c = dot };
+	for (k = 0; k < 3; k++) {
+		float f = clampf(fill * 3 - k, 0, 1);
 
-		paint(cv, &s, col, 1, px, NULL, 0);
+		if (f <= 0.02f) continue;
+		{
+			shape ln = line(cx - 13, cy + (k - 1) * 9, cx - 13 + 26 * f, cy + (k - 1) * 9);
+
+			paint(cv, &ln, col, 1, px, NULL, 0);
+		}
 	}
 }
 
@@ -349,38 +351,36 @@ static void unlock_mark(canvas *cv, float cx, float cy, float open, const float 
 	paint(cv, &out, col, 1, px, NULL, 0);
 }
 
-/* Home's house (MENU+START held, tools/zyhome.c), in the marks' line: a
- * roof 36 across over walls 24 across, a door 10 across in the middle; its
- * outline while the hold fills, going solid as it is done (`solid`, 0..1):
- * the inside of the outline's lines filled, so its round ends stay the
- * edge, and the door cut out of it in the pill's `surface` */
-static void home_mark(canvas *cv, float cx, float cy, float solid, const float *col,
+/* Force Quit's door (MENU+START held, tools/zyhome.c), in the marks' line:
+ * a frame 24 across and 36 tall, and its leaf, hinged on the frame's left
+ * edge with a round knob near its free edge, swinging open in perspective
+ * as the hold fills (`open`, 0..1: the leaf's free edge comes in toward the
+ * hinge and grows, to 63 degrees open). Done (`solid`, 0..1), fully open
+ * and the doorway solid, the leaf in the pill's `surface` against it, as
+ * the padlock opens when its hold is done */
+static void quit_mark(canvas *cv, float cx, float cy, float open, float solid, const float *col,
                       const float *surface, float px)
 {
-	const float eave = 18, wall = 12, apex = cy - 17, eave_y = cy - 1, floor = cy + 17;
-	/* Where the roof's line crosses a wall */
-	const float wall_top = eave_y - (eave - wall) * (eave_y - apex) / eave;
-	shape outline[] = {
-		line(cx - eave, eave_y, cx, apex), line(cx, apex, cx + eave, eave_y),
-		line(cx - wall, wall_top, cx - wall, floor), line(cx + wall, wall_top, cx + wall, floor),
-		line(cx - wall, floor, cx + wall, floor),
-		line(cx - 5, floor, cx - 5, cy + 6), line(cx - 5, cy + 6, cx + 5, cy + 6),
-		line(cx + 5, cy + 6, cx + 5, floor),
-	};
+	const float l = cx - 12, r = cx + 12, t = cy - 18, b = cy + 18;
+	const float th = clampf(open, 0, 1) * 1.10f;
+	const float fx = l + 24 * cosf(th), d = 5 * sinf(th);
+	shape frame[] = { line(l, t, r, t), line(r, t, r, b), line(r, b, l, b), line(l, b, l, t) };
+	shape leaf[] = { line(l, t, fx, t - d), line(fx, t - d, fx, b + d), line(fx, b + d, l, b) };
+	shape knob = { .kind = SH_CIRCLE, .a = fx - 5 * cosf(th), .b = cy + 2, .c = 2.6f };
 	size_t i;
 
-	for (i = 0; i < sizeof outline / sizeof outline[0]; i++) paint(cv, &outline[i], col, 1, px, NULL, 0);
 	if (solid > 0.004f) {
-		const float a = clampf(solid, 0, 1), t = (eave_y - apex) / eave;   /* the roof's slope */
-		shape roof = { .kind = SH_QUAD, .q = {
-			cx - 1, apex + t, cx + 1, apex + t, cx + eave, eave_y, cx - eave, eave_y } };
-		shape body = rbox(cx - wall, wall_top, cx + wall, floor, 0);
-		shape door = rbox(cx - 3, cy + 8, cx + 3, floor + STROKE / 2, 1);
+		const float a = clampf(solid, 0, 1);
+		shape in = rbox(l, t, r, b, 1);
+		shape lf = { .kind = SH_QUAD, .q = { l, t, fx, t - d, fx, b + d, l, b } };
 
-		paint(cv, &roof, col, a, px, NULL, 0);
-		paint(cv, &body, col, a, px, NULL, 0);
-		paint(cv, &door, surface, a, px, NULL, 0);
+		paint(cv, &in, col, a, px, NULL, 0);
+		paint(cv, &lf, surface, a, px, NULL, 0);
 	}
+	for (i = 0; i < sizeof frame / sizeof frame[0]; i++) paint(cv, &frame[i], col, 1, px, NULL, 0);
+	if (th > 0.01f)
+		for (i = 0; i < sizeof leaf / sizeof leaf[0]; i++) paint(cv, &leaf[i], col, 1, px, NULL, 0);
+	paint(cv, &knob, col, 1, px, NULL, 0);
 }
 
 /* A check, in a box `size` units across centered on (cx, cy), in the
@@ -395,86 +395,11 @@ static void check_mark(canvas *cv, float cx, float cy, float size, const float *
 	paint(cv, &s2, col, a, px, NULL, 0);
 }
 
-/* MENU's key where it is printed with a word (the Brick's MENU, the R36S's
- * FN): the word, in On-Screen Stats' capitals at the support type
- * (src/hudglyphs.h, drawn with the launcher's own font), the table at the
- * scale nearest this one, as the stats line takes it. The inset from the
- * pill's left end, about where a mark's left edge is, and as much again
- * clear of the first segment. */
-#define WORD_IN  ((float)DS_INSET)
-#define WORD_GAP ((float)DS_INSET)
-
-static const hudglyph_size *word_size(float scale)
-{
-	int i, best = -1;
-
-	for (i = 0; i < HUDGLYPH_NSIZES; i++)
-		if (HUDGLYPH_SIZES[i].type == DS_TYPE_SUPPORT &&
-		    (best < 0 || fabsf(HUDGLYPH_SIZES[i].scale - scale) <
-		                 fabsf(HUDGLYPH_SIZES[best].scale - scale)))
-			best = i;
-	return &HUDGLYPH_SIZES[best < 0 ? 0 : best];
-}
-
-static const hudglyph *word_glyph(const hudglyph_size *s, char c)
-{
-	int i;
-
-	for (i = 0; i < s->n; i++)
-		if (s->glyph[i].cp == (uint32_t)(unsigned char)c) return &s->glyph[i];
-	return NULL;
-}
-
-/* The word's width in units, as the 1024-unit table lays it out */
-static float word_units(const char *w)
-{
-	const hudglyph_size *s = word_size(1.0f);
-	int adv = 0;
-
-	for (; *w; w++) {
-		const hudglyph *g = word_glyph(s, *w);
-
-		if (g) adv += g->adv64;
-	}
-	return adv / 64.0f / s->scale;
-}
-
-/* The room before the steps: a mark's, or the word's with its air */
+/* The room before the steps: a mark's */
 static float mark_room(const osdbar_look *l)
 {
-	float room = SEG_X0 - PILL_X0;
-
-	if (l->kind == OSDBAR_MENU && l->word[0])
-		room = fmaxf(room, WORD_IN + word_units(l->word) + WORD_GAP);
-	return room;
-}
-
-/* The word over the canvas in `col`, its capitals' middle on cy */
-static void menu_word(canvas *cv, float x, float cy, const char *w, const float *col)
-{
-	const hudglyph_size *s = word_size(cv->scale);
-	const hudglyph *cap = word_glyph(s, 'E');
-	int pen = (int)lroundf(x * cv->scale * 64);
-	const int top = (int)lroundf(cy * cv->scale - (cap ? cap->y + cap->h / 2.0f : s->px / 2.0f));
-
-	for (; *w; w++) {
-		const hudglyph *g = word_glyph(s, *w);
-		int gx, gy, k;
-
-		if (!g) continue;
-		for (gy = 0; gy < g->h; gy++)
-			for (gx = 0; gx < g->w; gx++) {
-				const int X = pen / 64 + g->x + gx, Y = top + g->y + gy;
-				const float a = s->alpha[g->off + gy * g->w + gx] / 255.0f;
-				float *o;
-
-				if (a <= 0 || X < 0 || Y < 0 || X >= cv->w || Y >= cv->h) continue;
-				o = cv->f + ((size_t)Y * cv->w + X) * 4;
-				for (k = 0; k < 3; k++) o[k] = col[k] / 255.0f * a + o[k] * (1 - a);
-				o[3] = a + o[3] * (1 - a);
-			}
-		pen += g->adv64;
-	}
+	(void)l;
+	return SEG_X0 - PILL_X0;
 }
 
 void osdbar_size(float scale, int *w, int *h)
@@ -513,16 +438,9 @@ void osdbar_look_plain(osdbar_look *l, int kind, int level, int max)
 	l->cut = level == 0 ? 1 : 0;
 }
 
-void osdbar_look_menu(osdbar_look *l, int level, int max, const char *word)
+void osdbar_look_menu(osdbar_look *l, int level, int max)
 {
-	const hudglyph_size *s = word_size(1.0f);
-	size_t n = 0;
-
 	osdbar_look_plain(l, OSDBAR_MENU, level, max);
-	/* Only what the pill can write: capitals it has, as many as fit */
-	for (; word && *word && n + 1 < sizeof l->word; word++)
-		if (word_glyph(s, *word)) l->word[n++] = *word;
-	l->word[n] = '\0';
 }
 
 /* The boost's geometry (DESIGN.md 11.6), in units: the gap at the top with
@@ -569,7 +487,6 @@ float osdbar_pill_w(const osdbar_look *l)
 {
 	float w;
 
-	if (l->kind == OSDBAR_MENU) return PILL_W + mark_room(l) - (SEG_X0 - PILL_X0);
 	if (!l->muted || l->kind != OSDBAR_VOLUME) return PILL_W;
 	w = clampf(l->word_w, 0, OSDBAR_WORD_MAX);
 	return (SEG_X0 - PILL_X0) + (w > 0 ? w + (PILL_X0 + PILL_W - SEG_X1) : 0);
@@ -607,14 +524,12 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 	if (L.level > L.max) L.level = L.max;
 	if (L.ncells < 0) L.ncells = 0;
 	if (L.ncells > OSDBAR_BOOST_MAX) L.ncells = OSDBAR_BOOST_MAX;
-	/* Only the levels have a boost, and only MENU's hold a word: the rest
-	 * of a look is nothing for the others, as it is painted and compared */
+	/* Only the levels have a boost: the rest of a look is nothing for the
+	 * others, as it is painted and compared */
 	if (!is_level(L.kind)) {
 		L.ncells = 0;
 		L.charge = L.grow = L.morph = L.tick = L.flash = L.push = 0;
 	}
-	if (L.kind != OSDBAR_MENU) memset(L.word, 0, sizeof L.word);
-	else L.word[sizeof L.word - 1] = '\0';
 	if (L.kind != OSDBAR_MENU && L.kind != OSDBAR_UNLOCK && L.kind != OSDBAR_HOME) L.done = 0;
 	L.done = clampf(L.done, 0, 1);
 	/* Muted, the volume's bar shows neither the level nor the boost: what
@@ -641,7 +556,7 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 		const float sw = (SEG_X1 - SEG_X0 - SEG_GAP * (L.max - 1)) / L.max;
 		const float ext = look_ext(&L, sw);
 		const float pw = osdbar_pill_w(&L);
-		/* Centered, grown both ways by the boost or MENU's word */
+		/* Centered, grown both ways by the boost or MENU's check */
 		const float x0 = PILL_CX - (pw + ext) / 2;
 		const float x1 = PILL_CX + (pw + ext) / 2;
 		const float seg0 = x0 + mark_room(&L);
@@ -652,7 +567,7 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 		/* The segments: the light for brightness, the player's accent as
 		 * a mark (accent-ink) for the rest, the volume and every hold. The
 		 * mark: the segments' color too, SELECT's MENU, the unlock's
-		 * padlock and Home's house in the accent from the start */
+		 * padlock and Force Quit's door in the accent from the start; MENU's lines */
 		rgb3(col, L.kind == OSDBAR_BRIGHT ? th->light : th->accent_ink);
 		rgb3(accent, th->accent_ink);
 				rgb3(track, th->track);
@@ -681,14 +596,12 @@ void osdbar_render_look(uint32_t *px, int w, int h, int stride, float scale,
 				sun(&cv, x0 + MARK_CX, cy, clampf(L.mark, 0, 1), bf, col, warn, pix);
 			else if (L.kind == OSDBAR_POWER)
 				power_mark(&cv, x0 + 40, cy, col, pix);
-			else if (L.kind == OSDBAR_MENU && L.word[0])
-				menu_word(&cv, x0 + WORD_IN, cy, L.word, accent);
 			else if (L.kind == OSDBAR_MENU)
-				menu_dots(&cv, x0 + 40, cy, accent, pix);
+				menu_lines(&cv, x0 + 40, cy, (float)L.level / (float)L.max, accent, pix);
 			else if (L.kind == OSDBAR_UNLOCK)
 				unlock_mark(&cv, x0 + 40, cy, L.done, accent, pix);
 			else if (L.kind == OSDBAR_HOME)
-				home_mark(&cv, x0 + 40, cy, L.done, accent, surface, pix);
+				quit_mark(&cv, x0 + 40, cy, (float)L.level / (float)L.max, L.done, accent, surface, pix);
 			else
 				speaker(&cv, x0 + MARK_CX, cy, clampf(L.mark, 0, 1), L.cut, bf,
 				        L.muted ? soft : col, warn, pix);

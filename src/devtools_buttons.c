@@ -1,7 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Developer Tools' Buttons and Input page (DESIGN.md 11.80): every control
- * the handheld has, lit while held, and its test, which shows what the
- * kernel sends and lets nothing navigate or fire (src/devtools.h). */
+/* Developer Tools' Buttons and Input page (DESIGN.md 11.80): the handheld
+ * itself, its 3D model (src/tourdevice.h, the 3D Model page's and the
+ * tutorial's), and its test, which presses each key on the model while it
+ * is held, lit in the accent, its sticks leaning the way they are pushed,
+ * the model turning to the side or the top a key pressed is on; shows what
+ * the kernel sends; and lets nothing navigate or fire (src/devtools.h).
+ * Nothing is read from the keys until A starts the test: before it the
+ * model rests and the keys are the page's. A handheld with no model has the
+ * flat picture of its controls instead. */
 #include "devtools_page.h"
 
 #include "ds/gauge.h"       /* ds_ring_fill */
@@ -9,8 +15,10 @@
 #include "inmodel.h"        /* in_info_of */
 #include "panel.h"
 #include "stickcal.h"
+#include "tourdevice.h"
 #include "uisound.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -36,13 +44,30 @@ static struct {
 	int        last_code, last_value;
 	bool       last_seen;
 	int        axis_ref[DEV_STICKS][2];   /* where each axis was at its last push */
+	/* The model: its kept picture, each button's last down and let-go,
+	 * and the turn it is on (from, to, since when) */
+	td_keep    keep;
+	bool       was[IN_COUNT];
+	unsigned   down_at[IN_COUNT], up_at[IN_COUNT];
+	td_view    from, to;
+	unsigned   turn_at;
+	td_pose    drawn;
+	/* Its size and its middle's offset for the box, so every view it turns
+	 * to stays whole in it (model_fit), and what they were worked out for */
+	float      fit, ox, oy;
+	const td_model *fit_m;
+	int        fit_w, fit_h;
+	/* What the model costs a frame, for the log at the test's end */
+	unsigned   frames, made;
+	double     ms, ms_max, made_ms, made_max;
 } g_bt;
 
 static const device_profile *prof(void) { return plat_profile(); }
 
 static bool has(in_button b) { return dev_button_of(prof(), b) != NULL; }
 
-static float lit(app *a, in_button b) { return a->in.held[b] ? 1.0f : 0.0f; }
+/* Lit while the hand holds it, under the test alone */
+static float lit(app *a, in_button b) { return g_bt.cap.on && a->in.held[b] ? 1.0f : 0.0f; }
 
 static void glyph(app *a, in_button b, int cx, int cy, int size)
 {
@@ -66,18 +91,231 @@ static bool stick_at(int i, int *x, int *y)
 static void stick_draw(app *a, int i, int cx, int cy, int rad)
 {
 	const ds_theme *t = theme();
-	const bool click = a->in.held[i ? IN_R3 : IN_L3];
+	const bool click = lit(a, i ? IN_R3 : IN_L3) > 0.0f;
 	int x, y;
 
 	ds_ring_fill(a->r, (float)cx, (float)cy, (float)rad, click ? 6.0f : 3.0f, 1.0f,
 	             dt_col(click ? t->accent_ink : t->edge));
-	if (stick_at(i, &x, &y)) {
+	/* where it is, under the test alone */
+	if (g_bt.cap.on && stick_at(i, &x, &y)) {
 		const float k = (float)rad / STICKCAL_FULL;
 		const int dx = (int)(x * k), dy = (int)(y * k);
 
 		ui_round_rect(a->r, &(SDL_Rect){ cx + dx - BT_DOT, cy + dy - BT_DOT, 2 * BT_DOT, 2 * BT_DOT }, BT_DOT,
 		              dt_col(t->accent_ink));
 	}
+}
+
+/* ---- the model ------------------------------------------------------------------ */
+
+/* The picture's box: the readout's left, six rows tall */
+static SDL_Rect pad_box(const SDL_Rect *r) { return (SDL_Rect){ r->x, r->y, BT_PAD_W, BT_PAD_H }; }
+
+/* How far `b` is pressed now, 0 to 1: down in **press** from when it went
+ * down, up in **press** from when it was let go, in quarters (each a
+ * picture the kept texture holds, not one a frame) */
+static float press_of(in_button b, unsigned now)
+{
+	float k = 0.0f;
+
+	if (g_bt.was[b]) k = (float)(now - g_bt.down_at[b]) / (float)DS_MS_PRESS;
+	else if (g_bt.up_at[b]) k = 1.0f - (float)(now - g_bt.up_at[b]) / (float)DS_MS_PRESS;
+	k = k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : ds_out(k);
+	return roundf(k * 4.0f) / 4.0f;
+}
+
+/* The keys the model turns to show (1u << td_key): those held now; with
+ * none held, the one let go last, for hold-spin after it. Only those: a key
+ * let go a moment ago is no reason to stop short of the side of the one
+ * pressed now (POWER, then VOL+, turns all the way round to the volume
+ * keys, not to the front between them) */
+static unsigned keys_shown(unsigned now)
+{
+	unsigned bits = 0, last = 0;
+	int b, newest = -1;
+
+	for (b = 0; b < IN_COUNT; b++) {
+		const td_key k = in_info_of((in_button)b)->key;
+
+		if (k >= TD_KEYS) continue;
+		if (g_bt.was[b]) bits |= 1u << k;
+		else if (g_bt.up_at[b] && now - g_bt.up_at[b] < DS_MS_HOLD_SPIN &&
+		         (newest < 0 || (int)(g_bt.up_at[b] - g_bt.up_at[newest]) > 0)) {
+			newest = b;
+			last = 1u << k;
+		}
+	}
+	return bits ? bits : last;
+}
+
+/* The views the model turns to (td_view_for gives one of these) */
+static void views_of(const td_model *m, td_view v[6])
+{
+	v[0] = m->front; v[1] = m->right; v[2] = m->left; v[3] = m->both; v[4] = m->top; v[5] = m->back;
+}
+
+/* What every view reaches at `s` units a millimetre (the front's size; the
+ * others' as much larger as the tutorial has them), every key lit and its
+ * halo with it, about a middle at (0, 0): the box round all of them */
+static void reach_at(const td_model *m, float s, float *x0, float *y0, float *x1, float *y1)
+{
+	td_view v[6];
+	int i, k;
+
+	views_of(m, v);
+	*x0 = *y0 = 1e9f;
+	*x1 = *y1 = -1e9f;
+	for (i = 0; i < 6; i++) {
+		td_pose p;
+		SDL_FRect b;
+
+		memset(&p, 0, sizeof p);
+		p.model = m;
+		p.scale = s * (m->front.s > 0.0f ? v[i].s / m->front.s : 1.0f);
+		p.deg = v[i].deg;
+		p.pitch = v[i].pitch;
+		p.op = 1.0f;
+		for (k = 0; k < TD_KEYS; k++) p.on[k] = 1.0f;
+		td_bounds(&p, &b);
+		if (b.w < 0.0f) continue;
+		if (b.x < *x0) *x0 = b.x;
+		if (b.y < *y0) *y0 = b.y;
+		if (b.x + b.w > *x1) *x1 = b.x + b.w;
+		if (b.y + b.h > *y1) *y1 = b.y + b.h;
+	}
+}
+
+/* The size that keeps the model whole in `box` in every view it turns to,
+ * turned and tilted, its lit halos too (*2026-12-12, on a Pixel 2: tilted
+ * to show a side, its top and bottom were cut*), and where its middle goes
+ * so they are centered. Measured at two sizes (what is drawn grows with
+ * the size, a halo's reach does not), once a model and a box */
+static void model_fit(const td_model *m, const SDL_Rect *box)
+{
+	const float room_w = (float)box->w * 0.96f, room_h = (float)box->h * 0.96f;
+	float a0, a1, b0, b1, c0, c1, d0, d1, sw, sh;
+
+	if (g_bt.fit_m == m && g_bt.fit_w == box->w && g_bt.fit_h == box->h) return;
+	reach_at(m, 1.0f, &a0, &b0, &c0, &d0);
+	reach_at(m, 2.0f, &a1, &b1, &c1, &d1);
+	/* each edge goes as a + b s: its width and height at 1 and at 2 */
+	sw = (c1 - a1) > (c0 - a0) ? 1.0f + (room_w - (c0 - a0)) / ((c1 - a1) - (c0 - a0)) : 1.0f;
+	sh = (d1 - b1) > (d0 - b0) ? 1.0f + (room_h - (d0 - b0)) / ((d1 - b1) - (d0 - b0)) : 1.0f;
+	g_bt.fit = sw < sh ? sw : sh;
+	if (g_bt.fit < 0.1f) g_bt.fit = 0.1f;
+	/* the middle of what they reach, at that size, onto the box's middle */
+	g_bt.ox = -((a0 + c0) / 2.0f + ((a1 + c1) / 2.0f - (a0 + c0) / 2.0f) * (g_bt.fit - 1.0f));
+	g_bt.oy = -((b0 + d0) / 2.0f + ((b1 + d1) / 2.0f - (b0 + d0) / 2.0f) * (g_bt.fit - 1.0f));
+	g_bt.fit_m = m;
+	g_bt.fit_w = box->w;
+	g_bt.fit_h = box->h;
+}
+
+/* The pose now: the keys pressed and lit, the d-pad's arms, the sticks
+ * where they are (in eighths), and the turn toward the keys' side (the
+ * tutorial's view for them, td_view_for) on its way in **turn** */
+static void model_pose(app *a, const td_model *m, const SDL_Rect *box, unsigned now, td_pose *p)
+{
+	static const in_button ARM[4] = { IN_UP, IN_DOWN, IN_LEFT, IN_RIGHT };
+	td_view want, at;
+	float k;
+	int b, i;
+
+	/* each button's edges, under the test alone */
+	for (b = 0; b < IN_COUNT; b++) {
+		const bool held = g_bt.cap.on && a->in.held[b];
+
+		if (held && !g_bt.was[b]) g_bt.down_at[b] = now;
+		if (!held && g_bt.was[b]) g_bt.up_at[b] = now;
+		g_bt.was[b] = held;
+	}
+	want = td_view_for(m, keys_shown(now));
+	if (want.deg != g_bt.to.deg || want.pitch != g_bt.to.pitch || want.s != g_bt.to.s) {
+		k = g_bt.turn_at ? (float)(now - g_bt.turn_at) / (float)DS_MS_TURN : 1.0f;
+		g_bt.from = td_view_mix(g_bt.from, g_bt.to, ds_turn(k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k));
+		g_bt.to = want;
+		g_bt.turn_at = now;
+	}
+	k = (float)(now - g_bt.turn_at) / (float)DS_MS_TURN;
+	at = td_view_mix(g_bt.from, g_bt.to, ds_turn(k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k));
+	model_fit(m, box);
+	memset(p, 0, sizeof *p);
+	p->model = m;
+	p->cx = (float)box->x + (float)box->w / 2.0f + g_bt.ox;
+	p->cy = (float)box->y + (float)box->h / 2.0f + g_bt.oy;
+	p->scale = g_bt.fit * (m->front.s > 0.0f ? at.s / m->front.s : 1.0f);
+	p->deg = at.deg;
+	p->pitch = at.pitch;
+	p->op = 1.0f;
+	for (b = 0; b < IN_COUNT; b++) {
+		const td_key key = in_info_of((in_button)b)->key;
+		const float q = press_of((in_button)b, now);
+
+		if (key >= TD_KEYS || key == TD_DPAD) continue;
+		if (q > p->press[key]) p->press[key] = p->on[key] = q;
+	}
+	for (i = 0; i < 4; i++) {
+		p->arm[i] = press_of(ARM[i], now);
+		if (p->arm[i] > p->on[TD_DPAD]) p->on[TD_DPAD] = p->arm[i];
+	}
+	for (i = 0; g_bt.cap.on && i < DEV_STICKS && i < 2; i++) {
+		int x, y;
+
+		if (!prof()->input.stick[i].present || !stick_at(i, &x, &y)) continue;
+		p->stick[i][0] = roundf(fmaxf(-1.0f, fminf(1.0f, (float)x / STICKCAL_FULL)) * 8.0f) / 8.0f;
+		p->stick[i][1] = roundf(fmaxf(-1.0f, fminf(1.0f, (float)y / STICKCAL_FULL)) * 8.0f) / 8.0f;
+	}
+}
+
+/* The handheld's model, its keys pressed as the hand holds them, and B's
+ * hold ring round B where B is on it */
+static void model_draw(app *a, const td_model *m, const SDL_Rect *r)
+{
+	const SDL_Rect box = pad_box(r);
+	const unsigned now = dt_now();
+	const Uint64 t0 = SDL_GetPerformanceCounter();
+	td_pose p;
+	double ms;
+	bool moving;
+	int k;
+
+	model_pose(a, m, &box, now, &p);
+	{
+		const bool changed = memcmp(&p, &g_bt.drawn, sizeof p) != 0;
+
+		g_bt.keep.box = box;
+		td_make(a->r, &g_bt.keep, &p);
+		td_draw(a->r, &g_bt.keep, &p);
+		g_bt.drawn = p;
+		ms = (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+		if (g_bt.cap.on) {
+			g_bt.frames++;
+			g_bt.ms += ms;
+			if (ms > g_bt.ms_max) g_bt.ms_max = ms;
+			if (changed) {
+				g_bt.made++;
+				g_bt.made_ms += ms;
+				if (ms > g_bt.made_max) g_bt.made_max = ms;
+			}
+		}
+	}
+	/* B's hold: its ring filling round B on the model (DS_MS_HOLD_TEST_END),
+	 * outside the ring the lit key has */
+	if (g_bt.cap.on && g_bt.cap.b_down) {
+		SDL_FRect b;
+
+		if (td_key_spot(&p, TD_B, &b)) {
+			const float rad = (b.w > b.h ? b.w : b.h) / 2.0f + 2.0f * DS_GRID + 4.0f;
+
+			ds_ring_fill(a->r, b.x + b.w / 2.0f, b.y + b.h / 2.0f, rad, 6.0f, devtools_cap_ring(&g_bt.cap, now),
+			             dt_col(theme()->accent_ink));
+		}
+	}
+	/* while the model turns, a key goes up, or it waits to turn back after
+	 * the test, the frames that show it (the test draws every frame) */
+	moving = now - g_bt.turn_at < DS_MS_TURN || keys_shown(now) != 0;
+	for (k = 0; k < TD_KEYS && !moving; k++) moving = p.press[k] > 0.0f;
+	if (moving) redraw_at(now + 16);
 }
 
 /* Every control the handheld has, each lit while the hand holds it (the
@@ -178,7 +416,8 @@ static void body(app *a, const SDL_Rect *r)
 	char line[160];
 	int y, i;
 
-	pad_draw(a, r->x, r->y);
+	if (prof()->model) model_draw(a, prof()->model, r);
+	else pad_draw(a, r->x, r->y);
 	/* The readout under the picture and the rows: the last thing the kernel
 	 * said, its name, its code and its value */
 	if (g_bt.cap.on && g_bt.last_seen) {
@@ -225,18 +464,24 @@ static void body(app *a, const SDL_Rect *r)
 
 		snprintf(line, sizeof line, "%d event%s", g_bt.cap.events, g_bt.cap.events == 1 ? "" : "s");
 		dt_line_draw(a, cx + DT_ROW_IN, r->y, line, t->text_soft, -1);
-		/* the idle's last five seconds, counted down */
-		if (!g_bt.cap.b_down && idle + 5000 > DS_MS_HOLD_TEST_IDLE && idle < DS_MS_HOLD_TEST_IDLE) {
+		/* the idle's last five seconds, counted down: nothing held */
+		if (!g_bt.cap.b_down && !g_bt.cap.nheld && idle + 5000 > DS_MS_HOLD_TEST_IDLE && idle < DS_MS_HOLD_TEST_IDLE) {
 			snprintf(line, sizeof line, "Stops in %u s", (DS_MS_HOLD_TEST_IDLE - idle + 999) / 1000);
 			dt_line_draw(a, cx + cw - DT_ROW_IN, r->y, line, t->text_dim, 1);
 		}
 	}
+	/* the codes in one column, past the widest glyph a row can have (the
+	 * volume keys' pills) */
+	const int wd = ui_button_width(in_info_of(IN_VOLDN)->name, BT_LOG),
+	          wu = ui_button_width(in_info_of(IN_VOLUP)->name, BT_LOG), gw = wd > wu ? wd : wu;
+
 	for (i = 0, y = r->y + DT_ROW_H; i < g_bt.cap.nlog && y + DT_ROW_H <= bottom; i++, y += DT_ROW_H) {
 		const dt_event *e = &g_bt.cap.log[i];
 		char code[24], val[48];
 		int x = cx + DT_ROW_IN, mid = y + DT_ROW_H / 2;
 
-		if (e->b != IN_NONE) x += event_glyph(a, e->b, x, mid) + 2 * DS_GRID;
+		if (e->b != IN_NONE) event_glyph(a, e->b, x, mid);
+		x += gw + 2 * DS_GRID;
 		/* the code as evtest writes it, in decimal; the value as the
 		 * kernel sends it, 1 down, 0 up, 2 a repeat, and its time */
 		snprintf(code, sizeof code, "%d", e->code);
@@ -250,9 +495,30 @@ static void body(app *a, const SDL_Rect *r)
 	dt_foot(a, r, (key_hint[]){ { "B", "Hold to Stop" } }, 1);
 }
 
-static void enter(void) { g_bt.start = false; }
+/* The model at rest, facing as the tutorial's front does */
+static void model_rest(void)
+{
+	const td_model *m = prof()->model;
 
-static void leave(void) { g_bt.start = false; }
+	memset(g_bt.was, 0, sizeof g_bt.was);
+	memset(g_bt.down_at, 0, sizeof g_bt.down_at);
+	memset(g_bt.up_at, 0, sizeof g_bt.up_at);
+	if (m) g_bt.from = g_bt.to = m->front;
+	g_bt.turn_at = 0;
+}
+
+static void enter(void)
+{
+	g_bt.start = false;
+	model_rest();
+}
+
+static void leave(void)
+{
+	g_bt.start = false;
+	td_keep_free(&g_bt.keep);
+	memset(&g_bt.drawn, 0, sizeof g_bt.drawn);
+}
 
 static void keys(app *a)
 {
@@ -318,10 +584,16 @@ static void watch(int type, int code, int value)
 	int i;
 
 	if (type == 1) {
+		const int was = g_bt.cap.events;
+
 		devtools_cap_key(&g_bt.cap, code, ie_code(p, code), value, now);
-		g_bt.last_code = code;
-		g_bt.last_value = value;
-		g_bt.last_seen = true;
+		/* the line under the picture names what the log has: not the
+		 * let-go of the A that started the test, which is no event */
+		if (g_bt.cap.events != was) {
+			g_bt.last_code = code;
+			g_bt.last_value = value;
+			g_bt.last_seen = true;
+		}
 		return;
 	}
 	/* A stick moved past its dead middle's width since it last counted:
@@ -354,6 +626,8 @@ static bool run(app *a, int lv)
 	g_bt.last_seen = false;
 	memset(g_bt.axis_ref, 0, sizeof g_bt.axis_ref);
 	devtools_cap_start(&g_bt.cap, plat_now_ms());
+	g_bt.frames = g_bt.made = 0;
+	g_bt.ms = g_bt.ms_max = g_bt.made_ms = g_bt.made_max = 0.0;
 	/* The sticks read as they are: no push of theirs is the d-pad */
 	plat_sticks_raw(true);
 	plat_in_capture(true, watch);
@@ -386,6 +660,12 @@ static bool run(app *a, int lv)
 		ui_frame_rest(8);
 	}
 	g_bt.cap.on = false;
+	/* What the model cost: a frame's copy of its kept picture, and a
+	 * frame that drew it again (a key's press, the turn) */
+	if (prof()->model && g_bt.frames)
+		fprintf(stderr, "devtools: button test model: %u frames, %.2f ms each (most %.2f); %u drawn again, "
+		        "%.2f ms each (most %.2f)\n", g_bt.frames, g_bt.ms / g_bt.frames, g_bt.ms_max, g_bt.made,
+		        g_bt.made ? g_bt.made_ms / g_bt.made : 0.0, g_bt.made_max);
 	plat_in_capture(false, NULL);
 	plat_sticks_raw(false);
 	plat_input_flush();
@@ -420,6 +700,13 @@ static void shot_test(app *a)
 	g_bt.last_value = 1;
 	g_bt.last_seen = true;
 	a->in.held[IN_R1] = a->in.held[IN_ACCEPT] = a->in.held[IN_BACK] = true;
+	/* on the model: pressed a while, and turned to R1 */
+	g_bt.was[IN_R1] = g_bt.was[IN_ACCEPT] = g_bt.was[IN_BACK] = true;
+	g_bt.down_at[IN_R1] = g_bt.down_at[IN_ACCEPT] = g_bt.down_at[IN_BACK] = t;
+	if (p->model) {
+		g_bt.from = g_bt.to = td_view_for(p->model, keys_shown(t + 2250));
+		g_bt.turn_at = t;
+	}
 }
 
 static bool shot(app *a, const char *what)
@@ -428,6 +715,7 @@ static bool shot(app *a, const char *what)
 
 	if (!test && strcmp(what, "buttons")) return false;
 	memset(&g_bt.cap, 0, sizeof g_bt.cap);
+	model_rest();
 	if (test) shot_test(a);
 	dt_page_draw(a);
 	if (test) {

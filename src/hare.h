@@ -217,8 +217,9 @@ void hare_set_after_write(void (*fn)(const char *abs));
 
 /* Stopping while files move (DESIGN.md 11.14, the stop question): after
  * hare_close_after, no upload or download starts - the page hears it from
- * GET /api/state ("closing") and from the 503 a new one gets - and the ones
- * on their way go on. The screen closes the server once hare_inflight is 0.
+ * GET /api/state ("closing"), from the 503 a new one gets and from the
+ * X-Closing on the answer to an upload on its way - and the ones on their
+ * way go on. The screen closes the server once hare_inflight is 0.
  * hare_stop is the other answer, at once: what is half written is a .part
  * file, deleted with its connection, never a broken game on the shelf. */
 void hare_close_after(void);

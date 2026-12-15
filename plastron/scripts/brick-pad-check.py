@@ -29,7 +29,7 @@ This holds:
     on the Brick (brick-pad-check/trace.c), the same input device line for
     line, but the workqueue its poll runs on; and Diatom's Brick port's
     table (diatom/port/brick.c, through port/padmap.h), every code the
-    Brick's pad and the Smart Pro's (tools/sppad_frame.c) send the same
+    Brick's pad and the Smart Pro's (tools/sppad_smartpro.c) send the same
     button or level key as main's, the Brick Pro's three rows on codes
     neither sends.
 
@@ -456,9 +456,11 @@ def main():
     port = read(os.path.join(ROOT, 'diatom', 'port', 'brick.c'))
     check(port.count('BRICKPRO_KEYS') >= 4 and 'BRICK_KEYS' not in port.replace('BRICKPRO_KEYS', ''),
           'diatom/port/brick.c builds its keys and its level keys from BRICKPRO_KEYS alone')
-    sp = read(os.path.join(ROOT, 'tools', 'sppad_frame.c'))
+    # The Smart Pro's bits, its board's file since sppad reads a board's
+    # frames (tools/sppad.h; the Smart Pro S's are tools/sppad_smartpros.c)
+    sp = read(os.path.join(ROOT, 'tools', 'sppad_smartpro.c'))
     sp_codes = {CODE[n] for n in re.findall(r'\{ SP_(?:LEFT|RIGHT),\s+0x[0-9a-f]+,\s+(\w+),', sp)}
-    check(len(sp_codes) == 15, 'the Smart Pro\'s reader sends 15 codes (tools/sppad_frame.c), its volume keys apart')
+    check(len(sp_codes) == 15, 'the Smart Pro\'s reader sends 15 codes (tools/sppad_smartpro.c), its volume keys apart')
     brick_codes = {c for _, c, _ in bkeys} | {CODE['KEY_POWER']}
     with tempfile.TemporaryDirectory() as t:
         got = diatom_map(cc, ROOT, t)

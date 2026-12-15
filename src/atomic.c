@@ -2,9 +2,11 @@
 /* See atomic.h. No SDL and no platform header, deliberately: the two files
  * that most need this are cheevos.c, which is kept SDL-free so its checks can
  * link without a window, and rafetch.c, which is checked the same way. */
+#include <dirent.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -36,9 +38,41 @@ FILE *atomic_open(const char *path, int mode)
 	return f;
 }
 
+bool atomic_card_path(const char *path, char *out, size_t n)
+{
+	const char *slash, *base;
+	char dir[1024];
+	struct stat st;
+	struct dirent *e;
+	DIR *d;
+	bool other = false;
+
+	if (!out || !n) return false;
+	snprintf(out, n, "%s", path ? path : "");
+	/* Nothing of the name there in any case: the name as given */
+	if (!path || stat(path, &st)) return false;
+	slash = strrchr(path, '/');
+	base = slash ? slash + 1 : path;
+	if (slash) snprintf(dir, sizeof dir, "%.*s", (int)(slash - path) ? (int)(slash - path) : 1, path);
+	else snprintf(dir, sizeof dir, ".");
+	if (!(d = opendir(dir))) return false;
+	while ((e = readdir(d))) {
+		if (!strcmp(e->d_name, base)) {
+			other = false;
+			break;
+		}
+		if (!other && !strcasecmp(e->d_name, base) &&
+		    snprintf(out, n, "%.*s%s", (int)(base - path), path, e->d_name) < (int)n)
+			other = true;
+	}
+	closedir(d);
+	if (!other) snprintf(out, n, "%s", path);
+	return other;
+}
+
 bool atomic_commit(FILE *f, const char *path)
 {
-	char tmp[1024];
+	char tmp[1024], real[1024];
 	bool ok;
 
 	if (!f) return false;
@@ -51,7 +85,8 @@ bool atomic_commit(FILE *f, const char *path)
 	if (ok) ok = fsync(fileno(f)) == 0;
 	if (fclose(f) != 0) ok = false;
 
-	if (!ok || rename(tmp, path) != 0) {
+	atomic_card_path(path, real, sizeof real);
+	if (!ok || rename(tmp, real) != 0) {
 		unlink(tmp);
 		return false;
 	}

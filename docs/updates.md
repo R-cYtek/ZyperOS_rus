@@ -563,7 +563,8 @@ System Update brings them.
   list gets a `closed` line for each file (format 2), signed with the rest.
   The files themselves are never in a release or on ZyperOS's servers: the
   URL is where they are published (Creality's Sonic Pad SDK and Knulli's
-  copy of TrimUI's firmware, on GitHub, at pinned commits).
+  copy of TrimUI's firmware, on GitHub, at pinned commits). Each is at
+  most 64 MiB: the largest, the Smart Pro S's ARM GPU library, is 47 MiB.
 - **Before the switch.** `zyperos-update`, about to install a system, looks
   at each closed file in `closed/`: one that is not there with its size and
   sum is taken from the source folder's own `closed/` when the source is a

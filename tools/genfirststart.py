@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The first start's line and bar, over the boot animation's loop.
 
-    python3 tools/genfirststart.py              res/boot/first-start/
+    make genfirststart                          res/boot/first-start/, with the
+                                                Pillow it is drawn with
     python3 tools/genfirststart.py --check      whether it is what this draws
                                                 (make check-genfirststart)
     python3 tools/genfirststart.py --preview F [light]  F: the three over a loop frame
@@ -58,9 +59,15 @@ import designdef as D   # noqa: E402
 import genboot as B     # noqa: E402
 import gendrift         # noqa: E402
 import i18n             # noqa: E402
+import drawnwith        # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "res", "boot", "first-start")
+
+# The Pillow these files are drawn with (tools/drawnwith.py): another
+# refuses to write them or compare them, and says which it needs; make
+# genfirststart runs this with PYIMG
+DRAWN_WITH = "Pillow 9.0.1, Raqm 0.7.2, HarfBuzz 3.2.0, FreeType 2.11.1"
 FONT = os.path.join(ROOT, "res", "fonts", "menu.ttf")   # Lexend Regular
 
 PANEL_W, PANEL_H = 640, 480
@@ -170,6 +177,10 @@ def check():
 def main():
     global PANEL_W, PANEL_H
     if sys.argv[1:] == ["--check"]:
+        why = drawnwith.other("genfirststart", DRAWN_WITH, "not compared")
+        if why:
+            print("check-" + why, file=sys.stderr)
+            sys.exit(1)
         sys.exit(check())
     if len(sys.argv) == 4 and sys.argv[1] == "--panel":
         PANEL_W, PANEL_H = (int(v) for v in sys.argv[2].split("x"))
@@ -180,6 +191,10 @@ def main():
     if len(sys.argv) in (3, 4) and sys.argv[1] == "--preview":
         preview(sys.argv[2], sys.argv[3] if len(sys.argv) == 4 else "dark")
         return
+    why = drawnwith.other("genfirststart", DRAWN_WITH, "nothing written")
+    if why:
+        print(why, file=sys.stderr)
+        sys.exit(2)
     x0, y0, x1, y1 = write(OUT)
     print("res/boot/first-start (and light/): setup.png update.png bar.png first-start.txt, bar %d %d %d %d"
           % (x0, y0, x1 - x0, y1 - y0))

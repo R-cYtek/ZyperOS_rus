@@ -9,19 +9,21 @@ Writes android/app/src/main/assets/installer-data.json, which the Android app
 reads from its assets, from what is already the truth in this repository:
 
   installer/src-tauri/src/cards.rs     the handhelds the installer offers, in
-                                       their order, and which has boards to
-                                       pick
+                                       their order, which has boards to pick,
+                                       whose images list closed files, and
+                                       where an update starts (its boot
+                                       loader)
   config/handhelds, config/devices     which image carries a handheld ("id
                                        image"), and the images a release has
   src/device/<id>_profile.c            each one's name and boot label
-  config/device/<image>.mk             on the Brick's system or not
   installer/src-tauri/src/carried.rs   how a card names a handheld another's
                                        image carries (the Brick Pro)
-  installer/src-tauri/src/install.rs   where an update starts, and the
-                                       partition it ends with
+  installer/src-tauri/src/install.rs   the partition an update ends with
   installer/src-tauri/src/r36s.rs      the R36S's boards, clone boards and
                                        panels, the handhelds a board names (the
-                                       R36H), and its boot file
+                                       R36H), a board's own parts (the
+                                       RGB20S's, the R36XX's), and its boot
+                                       file
   installer/src-tauri/src/closed.rs    where an image keeps its closed files'
                                        lists, and the files of the images
                                        from before their sums (1.0.6-1.1.0)
@@ -95,12 +97,15 @@ def handhelds():
     released = set(ids("config/devices"))
     image_of = carriers()
     cards = read(SRC + "/cards.rs")
-    install = read(SRC + "/install.rs")
-    skips = {False: number(rust_const(install, "PIXEL_SKIP")), True: number(rust_const(install, "BRICK_SKIP"))}
     # cards.rs's DEVICES: the handhelds the installer offers, in the page's
-    # order, and which have boards to pick. A handheld config/handhelds has and
-    # DEVICES hasn't (the R36S Plus, the R36H) is one of the R36S's boards
+    # order, which have boards to pick, whose images list closed files, and
+    # where an update starts. A handheld config/handhelds has and DEVICES
+    # hasn't (the R36S Plus, the R36H) is one of the R36S's boards. The cargo
+    # tests hold each row's closed and boot_loader_at to its image's build
+    # and card layout (plastron's defconfig and genimage.cfg)
     specs = re.findall(r'Spec \{\s*id: "([a-z0-9]+)",(.*?)\n    \}', one(r"pub static DEVICES: [^=]+= \[(.*?)\n\];", cards, "DEVICES"), re.S)
+    picks = {d: "boards: &[]" not in body for d, body in specs}
+    board_ids = [b["id"] for b in r36s()["boards"]]
     out = []
     for d, body in specs:
         if d not in image_of:
@@ -108,19 +113,28 @@ def handhelds():
         image = image_of[d]
         profile = read("src/device/%s_profile.c" % d)
         field = lambda n: one(r'^\s*\.%s = "([^"]*)"' % n, profile, "%s's .%s" % (d, n))
-        mk = read("config/device/%s.mk" % image)
-        brick = one(r"^ZYDEV_BACKEND = (\S+)", mk, image + "'s ZYDEV_BACKEND") == "brick"
+        row = lambda n: one(r"^\s*%s: ([^,]+),$" % n, body, "%s's %s in cards.rs" % (d, n))
+        closed = {"true": True, "false": False}.get(row("closed"))
+        if closed is None:
+            raise SystemExit("installer-data: %s's closed in cards.rs is not true or false" % d)
         out.append({
             "id": d,
             "name": field("name"),
             "boot_label": field("boot_label"),
             # A release carries its image: its own, or the one that carries it
             "released": image in released,
-            "brick_system": brick,
-            "update_skip": skips[brick],
+            # Its images list closed files its card needs (closed.rs)
+            "closed": closed,
+            # Where an update of its card starts, in bytes: its boot loader
+            "update_skip": number(row("boot_loader_at")),
             "boards": "boards: &[]" not in body,
             "carried_by": "" if image == d else image,
+            # A handheld on an image whose boards are picked is its board
+            # there, by its id (carried.rs's board_of): the RGB20S's
+            "board": d if image != d and picks.get(image) else None,
         })
+        if out[-1]["board"] and out[-1]["board"] not in board_ids:
+            raise SystemExit("installer-data: %s rides on %s's image and is no board of its" % (d, image))
     return out
 
 
@@ -140,27 +154,35 @@ def r36s():
     rows = []
     for line in table.splitlines():
         line = line.strip()
-        m = re.fullmatch(r'Board \{ id: NOT_SURE, name: "([^"]*)", group: "([a-z]+)", panel: None, clone: None, tested: false, handheld: None \},', line)
+        m = re.fullmatch(r'Board \{ id: NOT_SURE, name: "([^"]*)", group: "([a-z]+)", panel: None, clone: None, tested: false, handheld: None, parts: None \},', line)
         if m:
             rows.append({"id": one(r'^pub const NOT_SURE: &str = "([^"]+)";', t, "NOT_SURE"), "name": m.group(1),
-                         "group": m.group(2), "panel": None, "clone": None, "tested": False, "handheld": None})
+                         "group": m.group(2), "panel": None, "clone": None, "tested": False, "handheld": None,
+                         "parts": None})
             continue
         m = re.fullmatch(r'board\("([^"]+)", "([^"]+)", "([a-z]+)", "([^"]+)"\),', line)
         if m:
             rows.append({"id": m.group(1), "name": m.group(2), "group": m.group(3), "panel": m.group(4),
-                         "clone": None, "tested": False, "handheld": None})
+                         "clone": None, "tested": False, "handheld": None, "parts": None})
             continue
         # A board of a handheld the R36S's card runs beside it (the R36H's):
         # its panel, and the handheld its zy_handheld= line names
         m = re.fullmatch(r'carried\("([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"\),', line)
         if m:
             rows.append({"id": m.group(1), "name": m.group(2), "group": "common", "panel": m.group(3),
-                         "clone": None, "tested": False, "handheld": m.group(4)})
+                         "clone": None, "tested": False, "handheld": m.group(4), "parts": None})
+            continue
+        # A board with parts of its own (the R36XX's, the RGB20S's): its
+        # panel, and the parts its zy_board= line names
+        m = re.fullmatch(r'own_parts\("([^"]+)", "([^"]+)", "([a-z]+)", "([^"]+)", "([^"]+)"\),', line)
+        if m:
+            rows.append({"id": m.group(1), "name": m.group(2), "group": m.group(3), "panel": m.group(4),
+                         "clone": None, "tested": False, "handheld": None, "parts": m.group(5)})
             continue
         m = re.fullmatch(r'clone\("([^"]+)", "([^"]+)", (true|false)\),', line)
         if m:
             rows.append({"id": m.group(1), "name": m.group(2), "group": "clone", "panel": None,
-                         "clone": m.group(1), "tested": m.group(3) == "true", "handheld": None})
+                         "clone": m.group(1), "tested": m.group(3) == "true", "handheld": None, "parts": None})
             continue
         if line and not line.startswith("//"):
             raise SystemExit("installer-data: a line of r36s.rs's BOARDS this does not read: " + line)
@@ -170,6 +192,7 @@ def r36s():
         "panels": strings(rust_const(t, "PANELS")),
         "clones": strings(rust_const(t, "CLONES")),
         "handhelds": strings(rust_const(t, "HANDHELDS")),
+        "board_parts": strings(rust_const(t, "BOARD_PARTS")),
         "boards": rows,
     }
 

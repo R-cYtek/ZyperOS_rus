@@ -28,13 +28,17 @@
 	{ 105, "gpio3 PB1", "BTN_SELECT",  DEV_GPIO_KEYS, false, true, DEV_PULL_UP, "rocknix-singleadc-joypad", IN_SELECT }, \
 	{ 108, "gpio3 PB4", "BTN_START",   DEV_GPIO_KEYS, false, true, DEV_PULL_UP, "rocknix-singleadc-joypad", IN_START }
 
-#define R36S_GPIO_AFTER_FN \
+/* The lines after FN's up to the OTG port's 5 V switch, and those after
+ * it: the Powkiddy RGB20S has the rest on the same lines, and its motor on
+ * the switch's (rgb20s_gpio.h) */
+#define R36S_GPIO_BEFORE_5V \
 	{  66, "gpio2 PA2", "BTN_THUMBL",  DEV_GPIO_KEYS, false, true, DEV_PULL_UP, "rocknix-singleadc-joypad", IN_L3 }, \
 	{  67, "gpio2 PA3", "BTN_THUMBR",  DEV_GPIO_KEYS, false, true, DEV_PULL_UP, "rocknix-singleadc-joypad", IN_R3 }, \
 	{  64, "gpio2 PA0", "VOLUMEUP",    DEV_GPIO_KEYS, false, true, DEV_PULL_UP, "gpio-keys", IN_VOLUP }, \
 	{  65, "gpio2 PA1", "VOLUMEDOWN",  DEV_GPIO_KEYS, false, true, DEV_PULL_UP, "gpio-keys", IN_VOLDN }, \
-	{  11, "gpio0 PB3", "dc-charger",  DEV_GPIO_POWER, false, false, DEV_PULL_NONE, "gpio-charger", IN_NONE }, \
-	{  15, "gpio0 PB7", "vcc_host",    DEV_GPIO_POWER, true, false, DEV_PULL_NONE, "regulator-fixed", IN_NONE }, \
+	{  11, "gpio0 PB3", "dc-charger",  DEV_GPIO_POWER, false, false, DEV_PULL_NONE, "gpio-charger", IN_NONE }
+
+#define R36S_GPIO_AFTER_5V \
 	{  77, "gpio2 PB5", "red:status",  DEV_GPIO_LIGHTS, true, false, DEV_PULL_NONE, "gpio-leds", IN_NONE }, \
 	{  17, "gpio0 PC1", "blue (heartbeat)", DEV_GPIO_LIGHTS, true, false, DEV_PULL_NONE, "gpio-leds", IN_NONE }, \
 	{  86, "gpio2 PC6", "hp-det",      DEV_GPIO_OTHER, false, true, DEV_PULL_DOWN, "simple-audio-card", IN_NONE }, \
@@ -44,6 +48,11 @@
 	{ 104, "gpio3 PB0", "amux-b",      DEV_GPIO_OTHER, true, true, DEV_PULL_NONE, "rocknix-singleadc-joypad", IN_NONE }, \
 	{ 109, "gpio3 PB5", "amux-en",     DEV_GPIO_OTHER, true, true, DEV_PULL_NONE, "rocknix-singleadc-joypad", IN_NONE }, \
 	{ 112, "gpio3 PC0", "panel reset", DEV_GPIO_OTHER, true, true, DEV_PULL_NONE, "panel", IN_NONE }
+
+#define R36S_GPIO_AFTER_FN \
+	R36S_GPIO_BEFORE_5V, \
+	{  15, "gpio0 PB7", "vcc_host",    DEV_GPIO_POWER, true, false, DEV_PULL_NONE, "regulator-fixed", IN_NONE }, \
+	R36S_GPIO_AFTER_5V
 
 static const dev_gpio R36S_GPIO[] = {
 	R36S_GPIO_BEFORE_FN,

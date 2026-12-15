@@ -153,6 +153,20 @@ def run(desk, tmp, card, name, paused, by):
         shots[tag] = path
         return path
 
+    def on_screen(tag):
+        """the screen `tag` on the screen, shot as `tag`: its foot not black
+        and the same in two shots in a row. A screen's text is said ("fit:
+        drawn: ") as its first frame is laid out, before that frame is
+        shown, so a shot taken at the word can be the black from before
+        the first: on a busy runner the home's was (all four cases, a
+        preflight's Mac half), and no foot after Quit matched it"""
+        seen = []
+
+        def ok():
+            seen.append(rows(shot(tag), *FOOT))
+            return any(seen[-1]) and len(seen) > 1 and seen[-2] == seen[-1]
+        return ok
+
     def foot_of(tag):
         """the screen `tag` was shot on is drawn again: its foot's keys the
         same, every pixel within NEAR of that shot's"""
@@ -184,11 +198,13 @@ def run(desk, tmp, card, name, paused, by):
             ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
                   dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn'))
             if ok:
-                shot('home')
+                ok = waited(on_screen('home'), 'the home on the screen')
+            if ok:
                 key('select')
                 ok = waited(lambda: drawn('MP4 / All'), 'SELECT: MP4\'s shelf drawn')
             if ok:
-                shot('shelf')
+                ok = waited(on_screen('shelf'), 'MP4\'s shelf on the screen')
+            if ok:
                 key('a')
                 ok = waited(lambda: drawn('Open Road'), 'A: the album\'s tracks drawn')
             if ok:

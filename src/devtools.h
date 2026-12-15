@@ -24,7 +24,8 @@
  *  - Y saves a snapshot of the page: its values as text and its picture,
  *    side by side in the card's Developer folder (src/devmode.h's
  *    DEVMODE_KEYS_DIR, where Developer Mode's keys go).
- *  - English only: a tool for people who use SSH, kept out of res/strings
+ *  - English only (but About's row, sysmenu.devtools): a tool for people
+ *    who use SSH, kept out of res/strings
  *    so translators never get it, and its raw names (BTN_SOUTH, gpio3 PB6)
  *    raw.
  *
@@ -37,7 +38,8 @@
  * a repeat, and how long since the last of that key); nothing navigates and
  * nothing fires. B held DS_MS_HOLD_TEST_END (five seconds) ends it, a ring
  * filling round B's glyph, and a short B is tested as any key; nothing
- * pressed or pushed for DS_MS_HOLD_TEST_IDLE (ten seconds) ends it too.
+ * pressed, held or pushed for DS_MS_HOLD_TEST_IDLE (ten seconds) ends it
+ * too. Nothing is read from the keys before A starts it.
  * POWER pressed shows and does not lock; held, it turns the handheld off as
  * POWER held always does (src/powerhold.h). MENU+START held still goes Home
  * (tools/zyhome.c): it runs outside the launcher, the way out of a screen
@@ -179,7 +181,7 @@ void devtools_cap_key(dt_capture *c, int code, in_button b, int value, unsigned 
  * clock; no event in the log */
 void devtools_cap_push(dt_capture *c, unsigned now);
 /* Each pass: whether it goes on, or ended now (B held its time, or nothing
- * for the idle's), and off when it ended */
+ * pressed or held for the idle's), and off when it ended */
 dt_cap_end devtools_cap_step(dt_capture *c, unsigned now);
 /* B's ring, 0 to 1: how far B's hold has come */
 float devtools_cap_ring(const dt_capture *c, unsigned now);
@@ -232,6 +234,12 @@ int devtools_gpio_soc(const dt_gpio_chip *c, int number);
 /* The whole file `f` into `now`, one a table row (`rows`, `n` of them),
  * matched by SoC number; how many were found */
 int devtools_gpio_read(FILE *f, const dev_gpio *rows, int n, dt_gpio_now *now);
+/* Whether line `k` is active now: its pin's level (debugfs writes the raw
+ * level, "lo" for a key held down on an active-low line) turned by its
+ * active-low, the kernel's flag where it writes one ("ACTIVE LOW", 5.x
+ * and later) or the tree's (`g`, its table row: 4.9 writes none). 1
+ * active, 0 not, -1 unknown (not held by a driver, or no level read) */
+int devtools_gpio_active(const dt_gpio_now *k, const dev_gpio *g);
 /* A group's name for the filters: "Keys", "Power", "Lights", "Other" */
 const char *devtools_gpio_group_name(dev_gpio_group g);
 const char *devtools_pull_name(dev_pull p);

@@ -1,8 +1,24 @@
 CHECKS += check-checkrun
+#@ handhelds
 #| make check's runner (`tools/check-run.py`) with stand-in checks: CI's parts (`--shard I/N`) hold
 #| every check once and `check-i18n-shots` in each, the same from the list in any order and within
 #| the longest check of each other; `check-i18n-shots`' own parts hold every language on every
 #| handheld, each with English on its handhelds and the first with English on both, within one
 #| Brick run of each other; never more heavy checks at once than `CHECK_HEAVY_SLOTS`, in one run or
 #| with another process holding a slot, the light ones going on meanwhile, a slot taken again once
-#| its holder dies, the wait said on the check's line
+#| its holder dies, the wait said on the check's line; a check that says `#@ slots: all`
+#| (`check-i18n-shots`) with every slot and no other heavy check beside it, the light ones beside it,
+#| and every slot or none: with one held elsewhere it holds none, a plain heavy check taking the free
+#| one meanwhile; what a check says of itself (`#@` lines) read, `if FLAG` heavy only with its flag,
+#| a word or value it cannot read stopping the run before anything runs, every real check's read; a
+#| check that hangs, silent past its time limit, stopped with its child and a grandchild in a session
+#| of its own, failed "timed out after N s, ... (usual M s)", its log kept, the rest of the run going
+#| on; one past its limit that still writes going on and passing, one that writes for ever stopped at
+#| its hard limit; the
+#| limits (three times the longest on record, the floor, one for a check no run has timed, its own)
+#| and the record (the last five passing times); the preflight (the checks under the line and the
+#| new ones, a planted fast failure found and named with its log, the slow one never started);
+#| `--declared handhelds`; and every check headless (SDL's dummy driver) whatever the run's own
+#| environment, `ZYPEROS_HEADLESS` and `SDL_RENDER_DRIVER` left as the run had them, one that says
+#| `#@ headless: no` without it, and `make check-checkrun`'s own environment headless from the
+#| Makefile

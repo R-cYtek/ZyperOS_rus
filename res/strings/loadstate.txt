@@ -13,6 +13,8 @@ fr = Décompression du jeu.
 de = Spiel wird entpackt.
 ja = ゲームを展開しています。
 it = Estrazione del gioco.
+vi = Đang giải nén trò chơi.
+ko = 게임 압축 푸는 중
 
 [loadstate.loading]
 note = A game's start, under its name on its loading picture, while the emulator loads it
@@ -24,6 +26,8 @@ fr = Chargement du jeu.
 de = Spiel wird geladen.
 ja = ゲームを読み込んでいます。
 it = Caricamento del gioco.
+vi = Đang tải trò chơi.
+ko = 게임 불러오는 중
 
 [loadstate.restoring]
 note = A game's start, under its name on its loading picture, while the game is put back where the player left it (its resume state is loaded)
@@ -35,6 +39,8 @@ fr = Retour là où vous en étiez.
 de = Zurück zu deiner Stelle.
 ja = 前回の続きに戻しています。
 it = Ritorno al punto in cui eri.
+vi = Đang đưa bạn về chỗ cũ.
+ko = 이전 진행 복원 중
 
 [loadstate.save_state]
 note = Over the paused game, after Load in the in-game menu, while the save state the player picked is loaded
@@ -46,6 +52,8 @@ fr = Chargement de la sauvegarde d'état.
 de = Speicherstand wird geladen.
 ja = ステートセーブを読み込んでいます。
 it = Caricamento dello stato salvato.
+vi = Đang tải điểm lưu.
+ko = 상태 저장 불러오는 중
 
 [loadstate.resetting]
 note = Over the paused game, after Reset in the in-game menu, while the game starts over
@@ -57,6 +65,8 @@ fr = Redémarrage.
 de = Startet neu.
 ja = 最初から始めています。
 it = Si ricomincia.
+vi = Đang chơi lại từ đầu.
+ko = 다시 시작하는 중
 
 [loadstate.resuming]
 note = Over the paused game, after Continue in the in-game menu, while the game goes on where it was
@@ -68,3 +78,5 @@ fr = Reprise.
 de = Wird fortgesetzt.
 ja = 再開しています。
 it = Ripresa in corso.
+vi = Đang tiếp tục.
+ko = 이어하는 중

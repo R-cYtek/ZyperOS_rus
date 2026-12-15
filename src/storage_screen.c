@@ -1890,9 +1890,12 @@ void storage_screen(app *a)
 		walks = v->repairing && v->repair_back ? st2_walks() : 0;
 		if (v->card == STORE_SECOND) st2_snapshot(&c);
 		else st_snapshot(&c);
-		/* The walk of the card is a long task: Auto Off waits for it
-		 * (src/taskhold.h) */
-		if (c.walking) task_note(TASK_STORAGE, plat_now_ms());
+		/* The walk of a card is a long task, and so is the second card's
+		 * repair (cardslot's fsck, minutes on a big card) while cardslot is
+		 * there to answer it: Auto Off waits for both (src/taskhold.h). A
+		 * cardslot gone mid-repair never answers, and the page would wait
+		 * for ever: it holds nothing then (card2_alive) */
+		if (c.walking || (v->repairing && card2_alive())) task_note(TASK_STORAGE, plat_now_ms());
 		if (c.gen != v->gen || v->nrows == 0 || v->stale) {
 			v->c = c;
 			v->gen = c.gen;
@@ -1934,11 +1937,13 @@ void storage_screen(app *a)
 			store_rows(v);
 			v->pg.sel = v->main_sel < v->nrows ? v->main_sel : 0;
 		} else if (v->nrows > 0) {
-			in_button b = in_repeat(&a->in, IN_UP) ? IN_UP : in_repeat(&a->in, IN_DOWN) ? IN_DOWN : IN_NONE;
+			in_button b = in_repeat_even(&a->in, IN_UP) ? IN_UP : in_repeat_even(&a->in, IN_DOWN) ? IN_DOWN : IN_NONE;
 
 			if (b != IN_NONE) {
 				/* A press a row; held, a letter in A to Z and five rows
-				 * in the others, further the longer it is held */
+				 * in the others, further the longer it is held, at the
+				 * one pace (in_repeat_even): the further step is how it
+				 * goes faster */
 				if (!a->in.pressed[b]) {
 					int to = store_held(v, b == IN_DOWN ? 1 : -1,
 					                    SDL_GetTicks() - a->in.down_since[b]);

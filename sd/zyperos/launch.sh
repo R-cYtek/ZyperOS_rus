@@ -566,14 +566,21 @@ run_port() {
 	PORT_AGAIN=
 	trap port_power USR1
 	trap port_quit USR2
-	# The Pixel 2's panel is a 480x640 portrait one mounted turned (below). A
-	# landscape display is QEMU's (plastron's qemu_defconfig), where nothing
-	# turns: the first mode of the first connector with one says which
+	# The Pixel 2's panel is a 480x640 portrait one mounted turned (below),
+	# and the Smart Pro S's a 720x1280 one, turned the same way. A landscape
+	# display is QEMU's (plastron's qemu_defconfig), where nothing turns: the
+	# first mode of the first connector with one says which, portrait taller
+	# than it is wide
 	if [ "$HAS_PORT_TURN" = 1 ]; then
 		for m in /sys/class/drm/card*-*/modes; do
 			read -r m < "$m" 2> /dev/null && [ -n "$m" ] && break
 		done
-		[ "$m" = 480x640 ] && turn=270
+		mw=${m%%x*} mh=${m#*x}
+		mh=${mh%%[!0-9]*}
+		case $mw$mh in
+		'' | *[!0-9]*) ;;
+		*) [ "$mh" -gt "$mw" ] && turn=270 ;;
+		esac
 	fi
 	# The loading screen the launcher left (launch_port), held on the panel
 	# until the port draws, so a minute of loading is not a black panel; the

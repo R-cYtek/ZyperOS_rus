@@ -399,7 +399,7 @@ int main(void)
 
 	/* The cell is whole pixels on every handheld in config/handhelds where
 	 * 8 or 16 units are: 8 units on the Pixel 2 (5), the R36S, the R36H and
-	 * the G350 (5) and the Brick and the Brick Pro (8), 16 on the Smart Pro (15); none on the R36S
+	 * the G350 (5) and the Brick and the Brick Pro (8), 16 on the Smart Pro and the Smart Pro S (15), the same 720x1280 panel turned; none on the R36S
 	 * Plus's square (0.703125 a unit), which draws its tape on 8. Each
 	 * handheld has its row in DEV, a cell of 0 said there, never assumed */
 	{
@@ -410,7 +410,8 @@ int main(void)
 			{ &device_profile_pixel2, 8, 5 }, { &device_profile_brick, 8, 8 }, { &device_profile_smartpro, 16, 15 },
 			{ &device_profile_r36s, 8, 5 }, { &device_profile_rg35xxsp, 8, 5 },
 			{ &device_profile_g350, 8, 5 }, { &device_profile_r36splus, 0, 0 },
-			{ &device_profile_r36h, 8, 5 }, { &device_profile_brickpro, 8, 8 },
+			{ &device_profile_r36h, 8, 5 }, { &device_profile_rgb20s, 8, 5 },
+			{ &device_profile_brickpro, 8, 8 }, { &device_profile_smartpros, 16, 15 },
 		};
 		unsigned k;
 

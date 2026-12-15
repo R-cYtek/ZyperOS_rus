@@ -138,6 +138,23 @@ bool card2_request(const char *word)
 	return ok;
 }
 
+bool card2_alive(void)
+{
+	int fd = open(card2_ctl_path(), O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+
+	if (fd < 0) return false;
+	close(fd);
+	return true;
+}
+
+bool card2_working(const card2_state *st)
+{
+	if (!st || (st->state != CARD2_READING && st->state != CARD2_CHECKING &&
+	            st->state != CARD2_REPAIRING))
+		return false;
+	return card2_alive();
+}
+
 static int g_watch = -1;
 static bool g_watched;
 static struct timespec g_mtime;

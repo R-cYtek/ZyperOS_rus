@@ -114,6 +114,10 @@ typedef struct diatom_session {
 	/* RUN menu=: the player's MENU Button where it is not the handheld's
 	 * own key: "r3", "l3", "select"; "" for the key's own */
 	const char   *menu;
+	/* RUN saves=: the folder of this game's battery save where it is not
+	 * --save's (the launcher's Sync keeps a system's saves in a folder of
+	 * their own); NULL for --save's */
+	const char   *saves;
 } diatom_session;
 
 static bool game_msg(const diatom_msg *m);
@@ -1216,6 +1220,8 @@ static unsigned language_from_code(const char *code)
 	if (!strcmp(code, "de")) return RETRO_LANGUAGE_GERMAN;
 	if (!strcmp(code, "it")) return RETRO_LANGUAGE_ITALIAN;
 	if (!strcmp(code, "ja")) return RETRO_LANGUAGE_JAPANESE;
+	if (!strcmp(code, "vi")) return RETRO_LANGUAGE_VIETNAMESE;
+	if (!strcmp(code, "ko")) return RETRO_LANGUAGE_KOREAN;
 	if (!strcmp(code, "pt-BR") || !strcmp(code, "pt-br") || !strcmp(code, "pt"))
 		return RETRO_LANGUAGE_PORTUGUESE_BRAZIL;
 	if (!strcmp(code, "zh-Hans") || !strcmp(code, "zh-hans") ||
@@ -2835,21 +2841,35 @@ static void sel_live_update(void);
  * arm-tap's 40 ms) as it is; down at once when SELECT is let go, a button
  * makes it a chord, a chord takes the hold's MENU, or the menu opens.
  * g_menu_mark is MENU's key as the launcher writes it (RUN menumark=). */
-static bool     g_sel_pill, g_sel_armed;
+static bool     g_sel_pill;
 static char     g_menu_mark[8];
+
+/* Every hold pill taps the motor as it is full (osdbar.h's osdbar_hold_tap,
+ * the launcher's and portkeys' one rule), asked here as each hold this side
+ * judges is shown, `held` ms of `total`: SELECT's as MENU (sel_pill) and
+ * MENU+START's (home_pill); the port draws the check or the solid house on
+ * its own clock. POWER's hold over a game is the launcher's: it judges it
+ * and taps as it is full, before it stops the game, so Diatom draws that
+ * one and taps none, and the tap is felt once and whole. */
+static int      g_hold_tapped;
+
+static void hold_tap(int kind, uint64_t held, unsigned total)
+{
+	const int lit = osdbar_hold_lit(held > UINT32_MAX ? UINT32_MAX : (uint32_t)held, total);
+
+	if (osdbar_hold_tap(kind, lit, OSDBAR_HOLD_STEPS, &g_hold_tapped)) diatom_levels_buzz();
+}
 
 static void sel_pill(const chord_out *o)
 {
 	const bool chorded = g_sel_mc || diatom_levels_presses() != g_sel_presses;
 	const bool show = o->menu_wait || (o->menu_held && !chorded);
+	const uint64_t now = diatom_port_now_us() / 1000;
 
-	/* The hold done, SELECT now MENU: the motor's tap, once (the port
-	 * draws the check from its own clock) */
-	if (show && o->menu_held && !g_sel_armed) diatom_levels_buzz();
-	g_sel_armed = o->menu_held;
+	/* The hold done, SELECT now MENU: the motor's tap, once (hold_tap) */
+	if (show) hold_tap(OSDBAR_MENU, o->menu_held ? g_sel_menu_ms : now - g_sel.down_ms, g_sel_menu_ms);
 
 	if (show && !g_sel_pill) {
-		const uint64_t now = diatom_port_now_us() / 1000;
 		const unsigned at = o->menu_held ? g_sel_menu_ms : (unsigned)(now - g_sel.down_ms);
 
 		diatom_port_menu_hold(true, g_sel_menu_ms, at, g_menu_mark);
@@ -2865,10 +2885,10 @@ static void sel_pill(const chord_out *o)
  * at the same polls as SELECT's, on this clock, over HOME_HOLD_MS
  * (homehold.h, zyhome's), MENU the MENU Button as this game has it (its own
  * key, a stick's press, SELECT past its hold); full, the motor's tap
- * (diatom_levels_buzz) as the house goes solid; down at once when one is
+ * (hold_tap) as the house goes solid; down at once when one is
  * let go. Both held end MENU's hold as a chord of its does: MENU opens
  * nothing as it is let go (g_sel_mc, and the frame loop's menu_chorded) */
-static bool     g_home, g_home_full;
+static bool     g_home;
 static uint64_t g_home_at;
 
 static void home_pill(bool home)
@@ -2877,15 +2897,11 @@ static void home_pill(bool home)
 
 	if (home && !g_home) {
 		g_home_at = now;
-		g_home_full = false;
 		diatom_port_home_hold(true, HOME_HOLD_MS, 0);
 	} else if (!home && g_home) {
 		diatom_port_home_hold(false, 0, 0);
 	}
-	if (home && !g_home_full && now - g_home_at >= HOME_HOLD_MS) {
-		g_home_full = true;
-		diatom_levels_buzz();
-	}
+	if (home) hold_tap(OSDBAR_HOME, now - g_home_at, HOME_HOLD_MS);
 	g_home = home;
 }
 
@@ -2969,8 +2985,9 @@ static void sel_reset(uint32_t pad)
 	if (g_sel_held_was) diatom_port_input_menu(diatom_env_menu_as(), false);
 	if (g_sel_pill) diatom_port_menu_hold(false, 0, 0, NULL);
 	if (g_home) diatom_port_home_hold(false, 0, 0);
-	g_sel_mc = g_sel_held_was = g_sel_pill = g_sel_armed = false;
-	g_home = g_home_full = false;
+	g_sel_mc = g_sel_held_was = g_sel_pill = false;
+	g_home = false;
+	g_hold_tapped = 0;
 	sel_live_update();
 	g_sel_was = g_sel_pad = pad;
 	g_sel_acts = 0;
@@ -3329,7 +3346,7 @@ static int run_session_inner(const diatom_session *sn)
 	 * the launcher asked for one, is layered on top - and a state that fails
 	 * to load is not an error, it just means the game starts normally. That
 	 * fallback is what makes resume-by-default safe across a core update. */
-	diatom_save_init(g_core, g_policy.save_dir, sn->rom);
+	diatom_save_init(g_core, sn->saves ? sn->saves : g_policy.save_dir, sn->rom);
 	/* Not yet for a core that draws with the GPU: flycast2021 runs its
 	 * machine on a thread that starts with the first frame, and refuses a
 	 * state before then, so a game never resumed. Its state goes in after the
@@ -4882,6 +4899,7 @@ int main(int argc, char **argv)
 			sn.state_exit = m.exit_state[0] ? m.exit_state : NULL;
 			sn.preview    = m.preview[0]    ? m.preview    : NULL;
 			sn.card       = m.card[0]       ? m.card       : NULL;
+			sn.saves      = m.saves[0]      ? m.saves      : NULL;
 			sn.cheevos    = m.cheevos[0]    ? m.cheevos    : NULL;
 			sn.cheats     = m.cheats[0]     ? m.cheats     : NULL;
 			sn.console    = m.console;

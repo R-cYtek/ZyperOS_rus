@@ -53,6 +53,9 @@ void sc_look_choice(menu_choice *out);
 void screen_colors_page(app *a, void (*backdrop)(app *a, void *ctx, float scrim),
                         menu_result (*on_power)(app *a, void *ctx), void *ctx);
 const char *screen_colors_value(void);
+/* The look `d` on, round, kept at once: Left and Right on a row whose value
+ * is the look (MENU's and the in-game menu's Screen Colors, the page's Look) */
+void screen_colors_look_step(int d);
 /* MENU > Sound > Equalizer (src/eq.h): the page, from MENU and MP4's menu;
  * its rows, the presets' list with each one's picture, and that picture,
  * for the shots (--look-page eq, eq-presets) */

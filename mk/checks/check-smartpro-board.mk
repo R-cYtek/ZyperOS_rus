@@ -1,4 +1,5 @@
 CHECKS += check-smartpro-board
+#@ handhelds
 #| the TrimUI Smart Pro's plastron board is the Brick's but for its own lines:
 #| `smartpro_defconfig` is `brick_defconfig` with its device, name, post-script argument, boot
 #| pictures and its own overlay after the Brick's; its

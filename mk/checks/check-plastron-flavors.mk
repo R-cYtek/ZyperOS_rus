@@ -1,4 +1,5 @@
 CHECKS += check-plastron-flavors
+#@ handhelds
 #| plastron's flavors (`plastron/buildroot/board/<board>/<flavor>.flavor`, `plastron/scripts/flavor.sh`),
 #| which plastron's build, release and package list and `tools/release.sh` read in place of a list of
 #| devices: each one's defconfig and fragments are there; a handheld's flavor names the device its

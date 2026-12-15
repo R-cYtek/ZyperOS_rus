@@ -199,11 +199,16 @@ static shared *g_sh;
 
 static int me(void) { return g_server ? 0 : 1; }
 
-/* When this side's last frames ended, in microseconds from the start: the
+/* When this side's last frames began and ended, in microseconds: the
  * frames it ran between a cut (or an unload) and its hold for it, the frame
- * gap, are the ones that ended after the cut */
+ * gap, are the ones that began after the cut and ended before the hold. A
+ * frame the cut fell in counts for none: it ends as it would have (the
+ * client's last byte came before the cut), and the hold comes in the next
+ * one. Counted by their ends alone, that frame read as one run past the cut
+ * whenever the computer was busy enough to put the cut in it (E, the
+ * client: "1 frames after it", 2026-12-13) */
 #define ENDS 16
-static long long g_ends[ENDS];
+static long long g_ends[ENDS], g_starts[ENDS];
 static unsigned g_nends;
 static bool g_quit;                 /* answered Quit: the game ends */
 static unsigned char *g_wram;
@@ -224,14 +229,24 @@ static long long now_us(void)
 	return (long long)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
 }
 
-/* The frames this side ran after `mark` (microseconds), ENDS at most */
+/* The frames this side ran whole after `mark` (microseconds), ENDS at most */
 static int frames_since(long long mark)
 {
 	unsigned i, n = 0;
 
 	for (i = 0; i < ENDS && i < g_nends; i++)
-		if (g_ends[i] > mark) n++;
+		if (g_starts[i] > mark && g_ends[i] > mark) n++;
 	return (int)n;
+}
+
+/* The frame `mark` fell in, if it has ended since: 1, else 0 */
+static int frame_cut_into(long long mark)
+{
+	unsigned i;
+
+	for (i = 0; i < ENDS && i < g_nends; i++)
+		if (g_starts[i] <= mark && g_ends[i] > mark) return 1;
+	return 0;
 }
 
 /* The core's lines about the link, and its connections counted. Gambatte
@@ -307,13 +322,15 @@ static bool env(unsigned cmd, void *data)
 		struct link_hold *lh = data;
 		long long in = now_ms() - g_t0;
 		int k = g_sh->losts[me()], gap;
+		long long mark;
 		char ans;
 
 		/* The cut or unload it is for: D's unload, E's cut, B's cut (the
 		 * server) or the client's SIGCONT (it was stopped); R's cable
 		 * pulled. R answers Link Again, and Quit at its end. */
-		gap = frames_since(g_r ? g_sh->drop_us : in >= T_D_UNLOAD ? g_sh->unload_us :
-		                   in >= T_E_CUT ? g_sh->e_cut_us : g_server ? g_sh->cut_us : g_sh->cont_us);
+		mark = g_r ? g_sh->drop_us : in >= T_D_UNLOAD ? g_sh->unload_us :
+		       in >= T_E_CUT ? g_sh->e_cut_us : g_server ? g_sh->cut_us : g_sh->cont_us;
+		gap = frames_since(mark);
 		if (g_r) ans = in < T_R_LAST ? 'A' : 'Q';
 		else if (in < T_E_CUT) ans = 'A';
 		else if (in < T_D_UNLOAD) ans = 'K';
@@ -325,8 +342,9 @@ static bool env(unsigned cmd, void *data)
 			g_sh->lost_ans[me()][k] = ans;
 		}
 		g_sh->losts[me()]++;
-		printf("%s %5lld held: the link lost (%d frames after the cut), %s\n", g_role, in,
-		       gap, ans == 'A' ? "Link Again" : ans == 'K' ? "Keep Playing" : "Quit");
+		printf("%s %5lld held: the link lost (%d frames after the cut%s), %s\n", g_role, in, gap,
+		       frame_cut_into(mark) ? "; the one it fell in ended" : "",
+		       ans == 'A' ? "Link Again" : ans == 'K' ? "Keep Playing" : "Quit");
 		if (ans == 'K') {
 			int i;
 
@@ -656,8 +674,11 @@ static int side(const char *core, bool server, long long t0, long long unload_ms
 			printf("%s %5lld the link on again\n", g_role, t);
 		}
 		if (!unloaded && !paused) {
+			long long began = now_us();
+
 			run();
 			frames++;
+			g_starts[g_nends % ENDS] = began;
 			g_ends[g_nends++ % ENDS] = now_us();
 		}
 		took = now_ms() - a;
