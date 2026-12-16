@@ -18,10 +18,15 @@
  */
 
 #define WIFI_SSID_MAX  33     /* 32 octets plus the terminator */
+#define WIFI_BSSID_MAX 18     /* "aa:bb:cc:dd:ee:ff" plus the terminator */
 #define WIFI_MAX_NETS  24
 
 typedef struct {
 	char ssid[WIFI_SSID_MAX];
+	/* The radio heard ("02:1a:11:f0:7f:2a"): the strongest one of the
+	 * network's in the Wi-Fi screen's list, the one row's own in
+	 * wifi_scan_take_named's. "" when the scan gave none that is one. */
+	char bssid[WIFI_BSSID_MAX];
 	int  signal;              /* dBm, less negative is stronger */
 	bool secured;             /* needs a passphrase */
 	bool known;               /* already saved in wpa_supplicant.conf */
@@ -74,6 +79,26 @@ int wifi_known(wifi_net *out, int max);
 bool wifi_scan_start(void);
 int  wifi_scan_poll(void);
 int  wifi_scan_take(wifi_net *out, int max);
+/* The same results, only the networks whose name starts with `prefix`, and
+ * one row per radio (BSSID), strongest first: the Link Cable's hosts
+ * (src/link.h), where two radios under one name are two handhelds that
+ * share a name, never one network's two access points. `known` is not
+ * read (no fork of wpa_cli for it). */
+int  wifi_scan_take_named(const char *prefix, wifi_net *out, int max);
+
+/* A scan_results block as wpa_cli prints it (a header line, then bssid,
+ * frequency, signal, flags and SSID a line, tab-separated) read into
+ * `out`, strongest first; their count. With no `prefix` (NULL), the Wi-Fi
+ * screen's list: one row per network name, its signal and radio the
+ * strongest's, and those in `known` (`nknown` names) marked known. With a
+ * `prefix`, wifi_scan_take_named's rows. Hidden networks are dropped.
+ * Destroys `buf`. Pure, and on every build, so a check reads it on any
+ * machine. */
+int  wifi_scan_parse(char *buf, char known[][WIFI_SSID_MAX], int nknown,
+                     const char *prefix, wifi_net *out, int max);
+/* `s` is a radio's address as wpa_cli prints one: six pairs of hex digits
+ * with colons between */
+bool wifi_bssid_ok(const char *s);
 
 /* Associate, and on success write the credential to wpa_supplicant.conf and
  * take a DHCP lease. `psk` may be NULL or empty for an open network. Blocking,
@@ -100,10 +125,17 @@ bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk);
 /* A network joined for a while and never saved: the Game Boy's Link Cable
  * joins the other handheld's own network for a game's time (src/link.h).
  *
- *   wifi_join_temp(ssid, psk)   the supplicant up if it was not, the network
+ *   wifi_join_temp(ssid, bssid, psk)
+ *                               the supplicant up if it was not, the network
  *                               added and selected, nothing written to
  *                               wpa_supplicant.conf; false if it could not
- *                               even ask. Some forks of wpa_cli, no wait.
+ *                               even ask. `bssid` ("" or NULL for any) holds
+ *                               the join to that one radio (the network
+ *                               block's own `bssid`), so of two hosts under
+ *                               one name it is the one chosen, never the one
+ *                               the supplicant would pick; false for one
+ *                               that is no address. Some forks of wpa_cli,
+ *                               no wait.
  *   wifi_join_temp_poll(ip, n)  1 once it is joined and has an address in
  *                               `ip` (the system's DHCP client asks for a
  *                               lease as it joins: wifi.c's wifi_status),
@@ -116,7 +148,7 @@ bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk);
  *                               forks; the lease comes after.
  *
  * No-ops returning failure on the host build. */
-bool wifi_join_temp(const char *ssid, const char *psk);
+bool wifi_join_temp(const char *ssid, const char *bssid, const char *psk);
 int  wifi_join_temp_poll(char *ip, int n);
 void wifi_join_temp_end(void);
 

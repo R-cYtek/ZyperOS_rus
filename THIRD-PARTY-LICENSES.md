@@ -76,6 +76,7 @@ that rebuilds it to the same bytes.
 | `mgba_libretro.so` | Game Boy, Color and Advance | MPL-2.0 | https://github.com/libretro/mgba at e31759b plus mGBA's fixes 543a197, 685023e and 8485192 (https://github.com/mgba-emu/mgba); `mk/build-mgba-bridge.sh` builds it |
 | `snes9x2010_libretro.so` | SNES | **Non-commercial** | https://github.com/libretro/snes9x2010 at fe690dd |
 | `snes9x_libretro.so` | SNES (the second core) | **Non-commercial** | https://github.com/libretro/snes9x at 204ea1c (Snes9x 1.63), its libretro core; built by `mk/build-small-cores.sh`, not the buildbot |
+| `mednafen_supergrafx_libretro.so` | TurboGrafx-16 and CD, and the SuperGrafx (the second core) | GPL-2.0 (Mednafen-derived) | https://github.com/libretro/beetle-supergrafx-libretro at 9c11dcd (Beetle SuperGrafx v1.29.0), its libretro core, with libretro-common's CHD reader (MIT); built by `mk/build-small-cores.sh`, not the buildbot |
 | `gpsp_libretro.so` | Game Boy Advance (the second core) | GPL-2.0 | https://github.com/libretro/gpsp at 5819380 (gpSP v1.1.0), its libretro core with its ARMv8 dynarec and its built-in BIOS (Normmatt's open GBA BIOS, `bios/`, GPL-2.0); built by `mk/build-small-cores.sh`, not the buildbot |
 | `genesis_plus_gx_libretro.so` | Genesis, Master System, Game Gear | **Non-commercial** | https://github.com/libretro/Genesis-Plus-GX at b9c2316 |
 | `stella2014_libretro.so` | Atari 2600 | GPL-2.0 | https://github.com/libretro/stella2014-libretro at 7d1361e |

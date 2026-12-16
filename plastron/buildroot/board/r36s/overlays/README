@@ -49,6 +49,21 @@ projects/ROCKNIX/devices/RK3326/linux/dts/rockchip/rk3326-gameconsole-r36splus.d
 zy_panel=plus also names the handheld on the kernel's line, so ZyperOS lays
 itself out for the Plus's square screen (board/r36s/boot-prelude.cmd).
 
+And the R46H's two, from its boards' stock trees (rk3326-r46h-linux.dtb,
+read as data, by board and date):
+
+  panel-r46h     board HL-R46H-V20 2025-09-09   1024x768 at 60 MHz, its
+                 controller unknown (its pages selected by EE 01 to EE 0F)
+  panel-r46hv22  board HL-R46H-V22 2026-03-12   640x480 at 26.4 MHz, an
+                 NV3051D (FF 30 / FF 52 / FF 01) with an init sequence of its
+                 own, none of the panels above
+
+Their trees give the R36S's 52 x 70 mm; r36s-panel.py's PANEL_SIZE gives
+81 x 61, a 4.0 in 4:3 glass. The board HL-R40PRO-MAX-V12 2025-09-18's tree is
+HL-R46H-V20's byte for byte but its name, so panel-r46h is its panel too.
+The V22's tree writes its init sequence as 32-bit cells, which r36s-panel.py
+reads as the same bytes.
+
 Two have the same init sequence in a tree under the GPL too: panel 0 in
 ArkOS's kernel, christianhaitian/linux branch rg351,
 arch/arm64/boot/dts/rockchip/rk3326-r35s-linux.dts ((GPL-2.0+ OR MIT)), and
@@ -90,8 +105,12 @@ The trees of G80C-MB V1.1-20250319 and G80CA-MB V1.2-20250423 (Panel 8 and
 
 Two more handhelds run on the same clone board, from their own stock trees
 (their vendors', rk3326-evb-lp3-v12-linux.dtb on their stock cards, read as
-data, by board and folder):
+data, by board and folder), and one more R36S clone on the K36's board (its
+stock card's rf3536k3ka.dtb, the same way):
 
+  clone-eep1     the R36S-V12 EE clone, Panel 1: R36S EE-Clone, Stock (P1)
+                 [E93995] (2025), its board printed R36S-V12 2023-08-18;
+                 Stock (P1) [Indian] gives the same overlay
   clone-k36p1    the K36, Panel 1: K36, Stock (Panel1); its Stock
                  (Panel1 V2) and Stock (Panel1 2TF) give the same overlay
   clone-k36p4    the K36, Panel 4: K36, Stock (Panel4)
@@ -102,15 +121,24 @@ data, by board and folder):
 Their joypads are their vendors' drivers' (play_joystick, micro,gamepad):
 the trees name the sticks' lines and the buttons' lines, but not the
 sticks' channels or which way each turns, which those drivers hold. Those
-come from lcdyk0517/arkos4clone's own trees for the two handhelds (MIT),
+come from lcdyk0517/arkos4clone's own trees for them (MIT),
 commit de38c910be11d9de9e287db0e80eecab5523ca24, boot/dArkOS/consoles/:
 
   k36/rk3326-k36-linux.dtb              channels 2 3 1 0, both sticks turned
   r36ultra/rk3326-r36ultra-linux.dtb    channels 2 3 1 0, the left turned
+  clone type1 panel1/rk3326-r36s-type1-panel1-linux.dtb
+                                        channels 2 3 1 0, the left turned
 
 whose sticks' lines are the stock trees' (r36s-panel.py refuses them
 otherwise). A K36 on 1.1.2-rc.1, its left stick turned alone, ran its right
-stick the wrong way.
+stick the wrong way. The K36's board comes both ways: arkos4clone has a
+tree for the R36S clone on it with the left stick turned alone ("clone
+type1 panel1") and one with all four turned ("clone type1 panel1 invert",
+as its K36 tree), the same lines and channels, and nothing on the board
+tells them apart. An R36S-V12 clone that ran clone-k36p1 on 1.1.2-rc.2 ran
+its right stick the wrong way on both axes; the same unit, its left stick
+turned alone, ran it right on 1.1.2-rc.1. So clone-eep1 turns the left
+alone, and the owner picks the one whose right stick runs right.
 
 Each board's sound card is where its stock kernel plays the speaker (the
 clone tree's dts says why): the card with the amplifier fed from the
@@ -133,8 +161,9 @@ names a board its tree does not; --sticks for a vendor's tree):
         plastron/buildroot/board/r36s/overlays/clone-ID.dtbo [NAME] [--sticks TREE]
 
 and all of them, compared with the ones here, from a copy of dArkOSen-R36S's
-boot/dtb/clone/, and of the K36's and the R36 Ultra's stock trees (in the
-folders above) with arkos4clone's boot/dArkOS/consoles/:
+boot/dtb/clone/, and of the K36's, the R36 Ultra's and the R36S-V12 EE
+clone's stock trees (in the folders above) with arkos4clone's
+boot/dArkOS/consoles/:
 
     python3 plastron/scripts/r36s-clone-check.py --stock DIR
     python3 plastron/scripts/r36s-clone-check.py --vendor DIR --sticks DIR
@@ -158,5 +187,12 @@ of it (dtc -@ -I dts -O dtb):
                rk3326-rg351mp-linux.dts ("Rumble PWM"), and ROCKNIX's
                rk3326-powkiddy-rgb20s.dts at its 20260901 tag ("conflicts
                with pwm vibration motor"), both (GPL-2.0+ OR MIT)
+  board-r46h   the R46H on board HL-R46H-V20 2025-09-09: its motor on GPIO2_C5
+               as the joypad's force feedback (rumble-gpios, plastron's
+               kernel patch 9-px2-joypad-gpio-rumble.patch), from its stock
+               tree's gpio-motor node
+  board-r46hv22  the R46H on board HL-R46H-V22 2026-03-12: its motor on
+               GPIO0_A0 (its stock joypad's rumble line), and its battery's
+               capacity and curve, 3140 mAh, as its stock tree has them
 
 plastron/scripts/r36s-board-check.py (make check-r36s-boards) holds them.

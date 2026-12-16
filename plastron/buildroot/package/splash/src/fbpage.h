@@ -16,7 +16,9 @@
  * panel holds whatever the page had at the last one.
  *
  * Pure, the pan the caller's, so ZyperOS's check-fbpage holds it with
- * stand-in framebuffers of both kinds.
+ * stand-in framebuffers of both kinds. usbdrive's Flash Drive page on the
+ * same fb0 (package/usbdrive/src/panel_fb.c) tells the two kinds apart with
+ * fbpage_turned too, and pans after each rect it writes on a turned one.
  */
 #ifndef SPLASH_FBPAGE_H
 #define SPLASH_FBPAGE_H

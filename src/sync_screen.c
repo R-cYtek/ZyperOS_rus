@@ -1099,6 +1099,10 @@ bool sync_before_game(app *a, int sys, int cursor)
 		plat_present();
 		ui_frame_rest(16);
 	}
+	/* What the start waited for Sync, for a log read after the fact: 0 ms
+	 * when the events already said nothing is on its way */
+	if (syncd_run() == SR_RUN)
+		fprintf(stderr, "sync: the start waited %u ms\n", plat_now_ms() - t0);
 	/* Two saves of it met: both, newer first; A plays the one picked */
 	snprintf(tag, sizeof tag, "%s", s->tag);
 	{

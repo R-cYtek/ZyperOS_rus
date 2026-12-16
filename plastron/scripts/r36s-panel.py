@@ -60,9 +60,14 @@ NO_ENABLE_WAIT = {
 # instead. The R36S Plus's ST7703, 720x720 (board R36S Plus-V20 2025-03-18):
 # all three of its stock trees (dArkOSen-R36S's, dArkOSRE-R36's and
 # arkos4clone's) say 153 x 85, a 16:9 panel's, for a 4.0 in square, 71.8 mm
-# a side by its diagonal (no unit measured yet).
+# a side by its diagonal (no unit measured yet). The R46H's two panels
+# (boards HL-R46H-V20 2025-09-09, 1024x768, and HL-R46H-V22 2026-03-12,
+# 640x480): their stock trees say the R36S's 52 x 70, for a 4.0 in 4:3
+# glass, 81.3 x 61.0 by its diagonal (no unit measured yet).
 PANEL_SIZE = {
     '2819d4e2bab93b8616025875d5ce965db86a65af7154ceea8cc6fae179a7624b': (72, 72, 'the R36S Plus\'s 4.0 in square'),
+    '7d3c3e91cd836c9e457053fcfd65d347723fd205705d569052e1994413d53b2d': (81, 61, 'the R46H\'s 4.0 in at 4:3 (V20)'),
+    '118338bb43f6d5b64fbc2b67417091491ebe9a90764314019ba85462fa673bab': (81, 61, 'the R46H\'s 4.0 in at 4:3 (V22)'),
 }
 
 

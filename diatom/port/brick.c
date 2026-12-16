@@ -57,11 +57,13 @@
 #include "diatom_port.h"
 #include "ladder.h"
 #include "canvasfit.h"
+#include "panelunits.h"
 #include "hud.h"
 #include "osdbar.h"
 #include "panelgamma.h"
 #include "panelgamma_sunxi.h"
 #include "cpuborder.h"
+#include "fbrefresh.h"
 #include "port_clock.h"
 #include "port_cpufreq.h"
 #include "themefile.h"
@@ -946,10 +948,12 @@ static void overlay_page(uint8_t *base, int page, diatom_rect dst)
 /* The level bar: the launcher's own pill, from the same code (osdbar.c, which
  * is ZyperOS's src/osdbar.c), so a volume press looks the same in a game as on
  * the shelf, over a port and in a game on the Pixel 2. At the launcher's
- * scale on the canvas the panel's shape makes (canvasfit.h, ZyperOS's
- * src/canvasfit.h). The Brick's 1024x768 is one pixel a unit, so it
- * is drawn at scale 1: 476 x 92 pixels with its shadow, the pill 452 x 64 at
- * 22 under the top edge, centered; the Smart Pro's 1280x720 at 0.9375. Drawn into ordinary memory, premultiplied, and again only when
+ * scale on the canvas the panel's shape and its lit height make
+ * (panelunits.h, ZyperOS's src/canvasfit.h). The Brick's 1024x768 is one
+ * pixel a unit, so it is drawn at scale 1: 476 x 92 pixels with its shadow,
+ * the pill 452 x 64 at 22 under the top edge, centered; the Smart Pro's
+ * 1280x720 at 0.789, the Brick Pro's 1024x768 at 0.865. Drawn into
+ * ordinary memory, premultiplied, and again only when
  * the level, the fade or the theme moves; the slide is where it goes on the
  * page.
  *
@@ -985,7 +989,7 @@ static void bar_frame(void)
 	static int drawn_theme;
 	static float drawn_alpha;
 	static unsigned colors_seen;
-	const float s = canvasfit_surface_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
+	const float s = panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
 	const uint64_t now = diatom_port_now_us();
 	osdbar_look look;
 	float alpha, rise;
@@ -1239,32 +1243,27 @@ static void vbl_mark(uint64_t at)
 	g_vbl_at = at;
 }
 
-/* The panel's refresh rate from fb0's timings, Hz: the pixel clock (Allwinner's
- * dev_fb.c fills pixclock, in picoseconds, and the porches and syncs from the
- * LCD's timings) over the whole frame's pixels; 0 when they are missing or
- * make no sense */
+/* The panel's refresh rate from fb0's timings, Hz (port/fbrefresh.h): the
+ * pixel clock (Allwinner's dev_fb.c fills pixclock, in picoseconds, and the
+ * porches and syncs from the LCD's timings) over the panel's whole frame,
+ * fb0's size turned back to the panel's where the driver turns fb0 onto it
+ * (the Smart Pro's); 0 when they are missing or make no sense */
 static double panel_refresh_hz(void)
 {
-	const struct fb_var_screeninfo *v = &g_vinfo;
-	double htotal = (double)v->xres + v->left_margin + v->right_margin + v->hsync_len;
-	double vtotal = (double)v->yres + v->upper_margin + v->lower_margin + v->vsync_len;
-	double hz;
-
-	if (!v->pixclock || !v->left_margin || !v->upper_margin) return 0;
-	hz = 1e12 / ((double)v->pixclock * htotal * vtotal);
-	return hz >= 30 && hz <= 120 ? hz : 0;
+	return fbrefresh_hz(&g_vinfo, NULL);
 }
 
 /* The rate and where it came from, once at the start */
 static void refresh_log(double hz)
 {
 	char msg[200];
+	fbrefresh_frame f;
 
+	fbrefresh_hz(&g_vinfo, &f);
 	if (hz > 0)
 		snprintf(msg, sizeof msg, "brick: the panel refreshes at %.3f Hz (fb0's timings: "
-		         "pixclock %u ps, %ux%u of %ux%u)", hz, g_vinfo.pixclock, g_vinfo.xres, g_vinfo.yres,
-		         g_vinfo.xres + g_vinfo.left_margin + g_vinfo.right_margin + g_vinfo.hsync_len,
-		         g_vinfo.yres + g_vinfo.upper_margin + g_vinfo.lower_margin + g_vinfo.vsync_len);
+		         "pixclock %u ps, the panel's %ux%u of %ux%u%s)", hz, g_vinfo.pixclock,
+		         f.w, f.h, f.htotal, f.vtotal, f.turned ? ", fb0 turned onto it" : "");
 	else
 		snprintf(msg, sizeof msg, "brick: the panel's rate is not in fb0's timings "
 		         "(pixclock %u ps); no display lock", g_vinfo.pixclock);
@@ -2441,9 +2440,9 @@ static void hud_cpu_update(void)
 	g_hudc_style = st;
 	g_hudc_colors = colors;
 	g_hudc_rect.w = 0;
-	/* At the launcher's scale (canvasfit.h): 1 on the Brick, 0.9375 on the
+	/* At the launcher's scale (panelunits.h): 1 on the Brick, 0.789 on the
 	 * Smart Pro's 1280x720 */
-	const float k = canvasfit_surface_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
+	const float k = panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
 	hud_size(text, k, &st, &w, &h);
 	if (!w || w > 1024 || h > 128 || w > (int)g_vinfo.xres || h > (int)g_vinfo.yres) return;
 	hud_render(g_hudc_px, w, h, w, k, text, &st, &colors, false);

@@ -22,6 +22,14 @@
  * (levels_game_boost, from Diatom's LEVEL lines: tools/resident-check.c),
  * not when the game pauses or ends.
  *
+ * And what a step is felt and heard as on the launcher's screens (src/boost.h,
+ * 2026-12-15): the motor's tap as a step lands on the top and as the boost
+ * opens, at Rumble's level and none at Off, and never for a press while
+ * already at the top; each volume step's pop (uisound_pop) at the level
+ * it reached, after the device has it, with the boost's gain where what
+ * plays takes it and none in the menus with nothing heard, none at 0 and
+ * none for the brightness.
+ *
  *   levels-check     checks
  *
  * SDL's headers for platform.h's types; nothing of SDL is called. */
@@ -32,6 +40,7 @@
 #include "../src/keyrepeat.h"
 #include "../src/mp4c.h"
 #include "../src/rumble.h"
+#include "../src/uisound.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -50,6 +59,11 @@ static unsigned clock_ms = 1000;
 static int vol = PLAT_VOL_MAX, bri = PLAT_BRIGHT_MAX;
 static int kept_boost[2];          /* volume_boost, brightness_boost */
 static int mp4_gain = -1, port_gain = -1, lift = -1, buzzes;
+static int buzz_ms;                /* the last buzz's length */
+static float buzz_scale;           /* and its strength */
+/* The pops (uisound_pop): how many, and each one's gain and the volume
+ * the device had as it was asked for */
+static int pops, pop_db[64], pop_vol[64];
 static bool heard;                 /* MP4 playing, or asked to */
 
 unsigned plat_now_ms(void) { return clock_ms; }
@@ -75,7 +89,12 @@ void plat_osd_show(int kind, int val, int max) { (void)kind; (void)val; (void)ma
 void plat_brightness_lift(int l) { lift = l; }
 static int vol_cells;              /* the profile's boost_vol_cells, 0 every handheld's */
 int  plat_boost_vol_cells(void) { return vol_cells; }
-bool plat_rumble_buzz(float scale, int ms) { (void)scale; (void)ms; buzzes++; return true; }
+bool plat_rumble_buzz(float scale, int ms) { buzz_scale = scale; buzz_ms = ms; buzzes++; return true; }
+void uisound_pop(int db)
+{
+	if (pops < 64) { pop_db[pops] = db; pop_vol[pops] = vol; }
+	pops++;
+}
 
 static int db_one;
 db  *db_dev(void) { return (db *)&db_one; }
@@ -96,7 +115,8 @@ bool db_set_int(db *d, const char *key, int val)
 bool eq_share_gain(int db) { port_gain = db; return true; }
 void mp4c_gain(int db) { mp4_gain = db; }
 bool mp4c_heard(void) { return heard; }
-rumble_level rumble_menu(void) { return RUMBLE_MEDIUM; }
+static rumble_level rumble_now = RUMBLE_MEDIUM;
+rumble_level rumble_menu(void) { return rumble_now; }
 int rumble_level_pct(rumble_level l) { return l == RUMBLE_OFF ? 0 : 60; }
 
 /* ---- a screen's frames -------------------------------------------------- */
@@ -166,7 +186,7 @@ static void start(int level, int kept)
 	vol = level;
 	kept_boost[0] = kept;
 	mp4_gain = port_gain = -1;
-	buzzes = 0;
+	buzzes = pops = 0;
 	levels_game_paused(false);
 	levels_init();
 	idle(BOOST_HIDE, 100);
@@ -300,6 +320,74 @@ int main(void)
 	levels_look(OSDBAR_BRIGHT, &l);
 	ck(l.ncells == BOOST_BRIGHT_CELLS || l.ncells == 0, "four cells: the brightness's own three");
 	vol_cells = 0;
+
+	/* ---- the tap and the pop (src/boost.h's boost_tap, boost_pops) ---- */
+
+	/* on the home with nothing heard: a pop each step at the level the
+	 * device has by then, a tap on the step that lands on the top */
+	heard = false;
+	start(PLAT_VOL_MAX - 3, 0);
+	for (int i = 0; i < 3; i++) press(IN_VOLUP, BOOST_HIDE);
+	ck(pops == 3 && pop_vol[0] == PLAT_VOL_MAX - 2 && pop_vol[2] == PLAT_VOL_MAX,
+	   "three steps up on the home: three pops, each at the level the device has by then");
+	ck(pop_db[0] == 0 && pop_db[2] == 0, "  ...with no gain: nothing heard, the menus' sounds are never boosted");
+	ck(buzzes == 1 && buzz_ms == DS_MS_ARM_TAP && buzz_scale > 0.59f && buzz_scale < 0.61f,
+	   "  ...and one tap, on the step that lands on the top: the arm-tap at Rumble's level");
+	for (int i = 0; i < 3; i++) press(IN_VOLUP, BOOST_HIDE);
+	ck(pops == 3 && buzzes == 1, "presses while already at the top: no pop, no tap");
+	hold(IN_VOLUP, 2000, BOOST_HIDE);
+	ck(pops == 3 && buzzes == 1, "  ...nor a key held there");
+	press(IN_VOLDN, BOOST_HIDE);
+	press(IN_VOLUP, BOOST_HIDE);
+	ck(buzzes == 2 && pops == 5, "down and up again: it lands on the top again, a tap; a pop each step");
+
+	/* to 0: a pop on the way, none at 0 */
+	start(2, 0);
+	press(IN_VOLDN, BOOST_HIDE);
+	press(IN_VOLDN, BOOST_HIDE);
+	press(IN_VOLDN, BOOST_HIDE);
+	ck(vol == 0 && pops == 1 && pop_vol[0] == 1, "down to 0: a pop at 1, none at 0 (silence) or for a press there");
+
+	/* MP4 heard: the top taps, the opening taps, each cell pops 3 dB louder */
+	heard = true;
+	start(PLAT_VOL_MAX - 1, 0);
+	press(IN_VOLUP, BOOST_HIDE);
+	ck(buzzes == 1 && pops == 1 && pop_db[0] == 0, "MP4 heard: the step to the top taps and pops with no gain");
+	for (int i = 0; i < BOOST_TAPS; i++) press(IN_VOLUP, BOOST_HIDE);
+	ck(levels_boost(OSDBAR_VOLUME) == 1 && buzzes == 2 && pops == 2 && pop_db[1] == BOOST_DB_CELL,
+	   "  ...two presses on the top charge with neither; the third opens it: a tap and a pop at +3 dB");
+	press(IN_VOLUP, BOOST_HIDE);
+	press(IN_VOLUP, BOOST_HIDE);
+	ck(buzzes == 2 && pops == 4 && pop_db[3] == 3 * BOOST_DB_CELL, "  ...each cell after it pops, +9 dB at the third, with no tap");
+	press(IN_VOLDN, BOOST_HIDE);
+	ck(pops == 5 && pop_db[4] == 2 * BOOST_DB_CELL, "  ...a cell emptied pops at +6 dB");
+	start(PLAT_VOL_MAX, 0);
+	hold(IN_VOLUP, BOOST_HOLD_MS + 100, BOOST_OPEN);
+	ck(levels_boost(OSDBAR_VOLUME) == 1 && buzzes == 1 && pops == 1 && pop_db[0] == BOOST_DB_CELL,
+	   "VOL+ held a second on the top opens it: one tap, one pop at +3 dB");
+
+	/* a kept boost in the menus with nothing heard: no gain in the pop */
+	heard = false;
+	start(PLAT_VOL_MAX, 3);
+	press(IN_VOLDN, BOOST_HIDE);
+	ck(pops == 1 && pop_db[0] == 0 && pop_vol[0] == PLAT_VOL_MAX - 1,
+	   "a kept boost folded in the menus: the pop at the step below, no gain");
+
+	/* Rumble Off: no tap; the pop is not the motor's */
+	rumble_now = RUMBLE_OFF;
+	start(PLAT_VOL_MAX - 1, 0);
+	press(IN_VOLUP, BOOST_HIDE);
+	ck(buzzes == 0 && pops == 1, "Rumble Off: no tap at the top, the pop still");
+	rumble_now = RUMBLE_MEDIUM;
+
+	/* never the brightness's pop; its top taps */
+	start(PLAT_VOL_MAX, 0);
+	bri = PLAT_BRIGHT_MAX - 1;
+	levels_init();
+	press(IN_BRIGHTUP, BOOST_HIDE);
+	ck(bri == PLAT_BRIGHT_MAX && pops == 0 && buzzes == 1, "the brightness's step to its top: a tap, no pop");
+	press(IN_BRIGHTDN, BOOST_HIDE);
+	ck(pops == 0, "  ...its steps never pop");
 
 	if (fails) { printf("levels: %d FAILED\n", fails); return 1; }
 	printf("levels: ok\n");

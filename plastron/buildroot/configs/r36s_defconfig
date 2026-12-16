@@ -63,8 +63,11 @@ BR2_PACKAGE_HOST_UBOOT_TOOLS=y
 BR2_PACKAGE_LIBDRM=y
 
 # Graphics: Mesa's Panfrost for the Mali-G31 (our package, see its Config.in)
-# and SDL2 drawing straight to the display with OpenGL ES, as ZyperOS does
+# and SDL2 drawing straight to the display with OpenGL ES, as ZyperOS does;
+# libglvnd's libraries in front of Mesa, with libOpenGL.so.0 for the ports
+# that ask SDL for desktop OpenGL (package/mesa3d-px2/mesa3d-px2.mk)
 BR2_PACKAGE_MESA3D_PX2=y
+BR2_PACKAGE_LIBGLVND=y
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y
 BR2_PACKAGE_SDL2_OPENGLES=y
@@ -135,6 +138,33 @@ BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT76X2E=y
 # rt2800usb (rt2870.bin; the option also installs rt2860.bin and rt3071.bin,
 # for drivers not built here)
 BR2_PACKAGE_LINUX_FIRMWARE_RALINK_RT2XX=y
+# rt73usb (rt73.bin)
+BR2_PACKAGE_LINUX_FIRMWARE_RALINK_RT73=y
+# ath9k_htc (ath9k_htc/htc_9271-1.4.0.fw, htc_7010-1.4.0.fw; the options
+# also install the older ar9271.fw, ar7010.fw, ar7010_1_1.fw, htc_9271.fw
+# and htc_7010.fw)
+BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_9271=y
+BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_7010=y
+# carl9170 (carl9170-1.fw; the option also installs ar9170-1.fw and
+# ar9170-2.fw, for a driver gone from Linux)
+BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_9170=y
+# ath6kl_usb (ath6k/AR6004/)
+BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_6004=y
+# mt7921u
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7921=y
+# mt7925u
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7925=y
+# mwifiex_usb's 88W8797 and 88W8801 (external.mk adds the 88W8766's and the
+# 88W8997's)
+BR2_PACKAGE_LINUX_FIRMWARE_MWIFIEX_USB8797=y
+BR2_PACKAGE_LINUX_FIRMWARE_MWIFIEX_USB8801=y
+# usb8xxx (libertas): the 88W8388
+BR2_PACKAGE_LINUX_FIRMWARE_LIBERTAS_USB8388_V9=y
+# rsi_usb
+BR2_PACKAGE_LINUX_FIRMWARE_REDPINE_RS9113=y
+BR2_PACKAGE_LINUX_FIRMWARE_REDPINE_RS9116=y
+# The files of rtw89's USB chips, mt7663u, ar5523, rtl8192du and brcmfmac's
+# USB chips: external.mk, under BR2_PACKAGE_LINUX_FIRMWARE
 BR2_PACKAGE_WPA_SUPPLICANT=y
 BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
 BR2_PACKAGE_WPA_SUPPLICANT_CLI=y

@@ -115,6 +115,21 @@ Goal: the card starts, the screen shows the launcher, every key reaches it.
 
 The first build takes hours (the whole toolchain).
 
+**OpenGL for ports.** On Mesa (the Pixel 2's system, `package/mesa3d-px2`:
+the Pixel 2, the R36S, the G350), the image has OpenGL ES 1.1, OpenGL ES 2.0
+to 3.1 and desktop OpenGL, all through EGL, with no X11: libglvnd's
+`libEGL`, `libGLES*` and `libOpenGL.so.0` in front of Mesa
+(`BR2_PACKAGE_LIBGLVND=y` in the defconfig), so a port that asks SDL for a
+desktop OpenGL context gets one. There is no `libGL.so.1`: libglvnd builds
+it only with GLX, which needs X11, and SDL loads `libOpenGL.so.0` when
+`libGL.so.1` is not there; a port that links `libGL.so.1` itself brings its
+own (PortMaster's ports bring gl4es). A handheld on a closed GPU driver (the
+Brick's and the Smart Pro's PowerVR, the Smart Pro S's Mali-G57) has that
+driver's OpenGL ES alone and no desktop OpenGL, so a port that needs desktop
+GL and brings no gl4es does not start there. A new Mesa board sets the same
+option, and `make check-portlibs` holds its config to
+`board/px2/ports-libs.txt`.
+
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
 partition numbers and the helpers its payload carries. Start with
@@ -151,6 +166,16 @@ the Brick (`make check-brick-carried`). ZyperOS Installer writes the line.
 **The card's script.** `sd/<id>/device.sh` is sourced by
 `sd/zyperos/launch.sh`: the card folder and the `HAS_*` switches for what
 is on. Copy the closest one and turn off what is not tried.
+
+**PortMaster's facts.** An image that runs ports has
+`sd/<id>/portmaster.txt`, which PortMaster's `control.txt`
+(`res/portmaster/control.txt`) sources: the handheld's name, screen and
+sticks as its profile has them, and `PM_BOARD`, PortMaster's own name for
+it where PortMaster's device list has one (`trimui-brick`, `r36s`), which
+its GUI reads from `$HOME/.config/.DEVICE`. A handheld another's image
+carries gets its own facts there, by the id the boot names
+(`PM_HANDHELD`). `make check-pmdevice` holds each handheld's to its
+profile.
 
 **The keys.** `src/device/<id>_input.h` (`src/device/devinput.h`) is the
 one table of the key codes and sticks the handheld sends, each mapped to a
@@ -212,15 +237,22 @@ never guesses, each with where it came from.
   at least 1024 x 768, wider on a wider shape and taller on a narrower one,
   1368 x 768 on 16:9, 1024 x 1024 on 1:1, any shape from 1:1 to 2:1
   (`check-devices` takes what the canvas takes; DESIGN.md 2 says where a
-  screen puts the added room). The
+  screen puts the added room); and taller at its shape where the lit height
+  is more than the R36S's 52.5 mm, so a unit is never larger on the glass
+  than the R36S's (1624 x 912 on the Smart Pro's 61.8 mm 16:9). So the lit
+  height is measured, not guessed: it sets the size of every letter. The
   aspect must be the panel's own shape: Diatom and portkeys know only the
-  panel, and make the same canvas from it (`src/canvasfit.h`, which the
+  panel, and make the same canvas from it and the same lit height (the
+  launcher sends Diatom its profile's with each game, RUN `panel_h_um=`;
+  portkeys wears the profile the boot names; `src/canvasfit.h`, which the
   launcher's copy onto the panel, Diatom's level bar, On-Screen Stats and
   notices, and portkeys all take their place and scale from;
-  `check-canvasfit` holds each profile to it). Its lit width over its
-  canvas's width is how big a unit is on the glass: `check-devices` prints
-  it for every handheld and fails one under the GKD Pixel 2's, 48.8 mm over
-  1024 units (0.0477 mm), the smallest screen ZyperOS ships; see Known gaps.
+  `check-canvasfit` holds each profile to it and gives each its row). Its
+  lit width over its canvas's width is how big a unit is on the glass:
+  `check-devices` prints it for every handheld and fails one under the GKD
+  Pixel 2's, 48.8 mm over 1024 units (0.0477 mm), the smallest screen
+  ZyperOS ships, and its lit height over its canvas's height over the
+  R36S's, 52.5 mm over 768 units (0.0684 mm); see Known gaps.
 - **Buttons as printed** (`dev_button`): every control once, its label as
   the case prints it ("FN" where the R36S's MENU says FN), its cap (round,
   pill, rocker, d-pad, shoulder, stick) and its mark (DESIGN.md 11.9). A
@@ -597,7 +629,7 @@ in [docs/building.md](building.md)). For a new handheld:
 
 | Check | What it holds |
 |---|---|
-| `check-devices` | the profile whole, its own answers, no interface smaller than the Pixel 2's, and no device by name in shared code |
+| `check-devices` | the profile whole, its own answers, no interface smaller than the Pixel 2's nor larger than the R36S's, and no device by name in shared code |
 | `check-devicegen` | `config/device/<id>.*` is what its `_build.c` says, and `config/handhelds` agrees with every other list |
 | `check-platform-hooks` | the platform layer defines every required hook |
 | `check-plastron-flavors` | the flavor files agree with the configs |
@@ -651,6 +683,10 @@ yet. Each is said here so a port does not take it for a rule.
   interface would be smaller than on any handheld ZyperOS ships. That is a
   design decision to make first (a canvas of fewer units for it, or
   layouts of its own), in the "New device" issue, not a value to lower.
+  The other way, nothing is drawn larger than on the R36S: a glass taller
+  than its 52.5 mm gets a taller canvas by the rule itself
+  (`src/canvasfit.h`), and `check-devices` fails a unit larger than its
+  0.0684 mm up.
 - **What stays by hand is facts, held per handheld.** Every check that
   poses each handheld takes its list from `config/handhelds`, the profiles
   or the builds (`tools/handhelds.py`, `src/device/handhelds.h`,

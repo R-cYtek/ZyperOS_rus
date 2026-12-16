@@ -23,6 +23,7 @@
 #include "cheevos.h"
 #include "corefail.h"
 #include "diatom.h"
+#include "gbclock.h"
 #include "loading.h"
 #include "mic.h"
 #include "sgb.h"
@@ -578,6 +579,8 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
 	diatom_env_pixfmt_begin();
 	/* And its rotation: a vertical arcade game turned, the next one upright. */
 	diatom_env_rotation_begin();
+	/* And its cartridge's clock: none until this game's header says so */
+	diatom_gbclock_note(NULL, 0);
 	diatom_hw_load_begin();
 
 	if (!c->initialized) {
@@ -677,6 +680,9 @@ bool diatom_core_start(diatom_core *c, const char *rom_path)
 	/* The Super Game Boy for this game, by its header, read in the bytes the
 	 * core is handed (src/sgb.h): its options are read at the load */
 	diatom_sgb_apply((const unsigned char *)gi.data, gi.data ? gi.size : 0);
+	/* And whether its cartridge's clock is an MBC3's, by the same header,
+	 * kept in one layout whichever Game Boy core runs it (src/gbclock.h) */
+	diatom_gbclock_note((const unsigned char *)gi.data, gi.data ? gi.size : 0);
 	if (have_ext) diatom_env_set_game_info_ext(&ext);
 	{
 		/* Timed, as dlopen and retro_init are: a core that unpacks its

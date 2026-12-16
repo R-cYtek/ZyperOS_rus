@@ -579,6 +579,99 @@ static inline void eq_run(eq_state *e, int16_t *buf, int frames)
 #define EQ_SHARE_PATH  "/run/zyperos/eq"
 #define EQ_SHARE_MAGIC 0x3151455aU    /* "ZEQ1" */
 
+/* ---- a volume step's pop, mixed into a sound that plays ------------------
+ *
+ * Each step of the volume pops once at the level it reached (DESIGN.md 11.6;
+ * when, src/boost.h's boost_pops; what, src/uisound.h's uisound_level_pop:
+ * UI Sounds' move). Where a game or a port has the sound, the pop goes into
+ * that sound, never through a player of its own: Diatom mixes it into a
+ * game's, a port's plugin (plastron's zyperos-eq) into the port's, which
+ * portkeys hands it through the shared file below (eq_share_pop_put). Mixed
+ * after everything else - the bands, the boost's gain and a cut never touch
+ * it, as they never touch the launcher's own sounds - from the start of the
+ * next block, stepped to the stream's rate, held to 16-bit's range: it is
+ * heard with the stream's own delay and adds none, and costs a few adds a
+ * sample for its 30 ms.
+ *
+ * The pop comes mono, EQ_POP_RATE, at most EQ_POP_MAX frames, already at
+ * its level (boost_pop_scale). */
+#define EQ_POP_RATE 48000
+#define EQ_POP_MAX  4800              /* frames: 100 ms, three times the longest move */
+
+typedef struct {
+	int16_t  pcm[EQ_POP_MAX];
+	int      frames;                  /* in pcm; 0 none */
+	uint32_t pos;                     /* where in it, 16.16 frames */
+	uint32_t step;                    /* a frame of the stream's, 16.16 of its */
+	float    left, right;             /* each side's share: Audio Channels' */
+} eq_pop;
+
+/* None playing, for a stream at `rate`, on both sides */
+static inline void eq_pop_init(eq_pop *p, int rate)
+{
+	p->frames = 0;
+	p->pos = 0;
+	p->step = (uint32_t)(((uint64_t)EQ_POP_RATE << 16) / (uint64_t)(rate > 0 ? rate : EQ_POP_RATE));
+	p->left = p->right = 1.0f;
+}
+
+/* `frames` of `pcm` (already at its level), from the next sample mixed; a
+ * pop still sounding gives way to it */
+static inline void eq_pop_start(eq_pop *p, const int16_t *pcm, int frames)
+{
+	if (frames > EQ_POP_MAX) frames = EQ_POP_MAX;
+	if (frames < 0) frames = 0;
+	if (frames) memcpy(p->pcm, pcm, (size_t)frames * sizeof *pcm);
+	p->frames = frames;
+	p->pos = 0;
+}
+
+static inline int eq_pop_active(const eq_pop *p)
+{
+	return p->frames > 0 && (p->pos >> 16) < (uint32_t)p->frames;
+}
+
+/* The next sample of it, 0 once it has ended */
+static inline float eq_pop_next(eq_pop *p)
+{
+	const uint32_t i = p->pos >> 16;
+	float v;
+
+	if (p->frames <= 0 || i >= (uint32_t)p->frames) return 0.0f;
+	v = (float)p->pcm[i];
+	p->pos += p->step;
+	if ((p->pos >> 16) >= (uint32_t)p->frames) p->frames = 0;
+	return v;
+}
+
+/* Mixed into `n` frames of interleaved stereo 16-bit, in place (a game's) */
+static inline void eq_pop_mix_s16(eq_pop *p, int16_t *buf, int n)
+{
+	int i;
+
+	for (i = 0; i < n && eq_pop_active(p); i++) {
+		const float v = eq_pop_next(p);
+		float l = (float)buf[i * 2] + v * p->left, r = (float)buf[i * 2 + 1] + v * p->right;
+
+		buf[i * 2] = (int16_t)(l > 32767.0f ? 32767.0f : l < -32768.0f ? -32768.0f : l);
+		buf[i * 2 + 1] = (int16_t)(r > 32767.0f ? 32767.0f : r < -32768.0f ? -32768.0f : r);
+	}
+}
+
+/* Mixed into `n` frames of two float channels, full scale 1 (a port's) */
+static inline void eq_pop_mix_f(eq_pop *p, float *l, float *r, int n)
+{
+	int i;
+
+	for (i = 0; i < n && eq_pop_active(p); i++) {
+		const float v = eq_pop_next(p) * (1.0f / 32768.0f);
+		const float a = l[i] + v * p->left, b = r[i] + v * p->right;
+
+		l[i] = a > 1.0f ? 1.0f : a < -1.0f ? -1.0f : a;
+		r[i] = b > 1.0f ? 1.0f : b < -1.0f ? -1.0f : b;
+	}
+}
+
 typedef struct {
 	uint32_t magic;
 	uint32_t seq;
@@ -586,6 +679,15 @@ typedef struct {
 	int8_t   gain;
 	uint8_t  cut;
 	uint8_t  pad;
+	/* The volume's pop over a port (above): portkeys the one writer, the
+	 * port's plugin the reader. `pop_seq` odd while it is written and even
+	 * after, 2 more for each pop; `pop` mono at EQ_POP_RATE, at its level.
+	 * A file from before the pop (16 bytes) reads 0 here, in its first
+	 * page, and a count that never moves is never a pop: nothing past that
+	 * page is read */
+	uint32_t pop_seq;
+	uint32_t pop_frames;
+	int16_t  pop[EQ_POP_MAX];
 } eq_share;
 
 /* `s`'s bands into `db` and its gain into `*gain` (when not NULL), as a
@@ -623,6 +725,57 @@ static inline void eq_share_put(volatile eq_share *s, const int8_t *db, int gain
 		for (b = 0; b < EQ_BANDS; b++) s->db[b] = db[b];
 	if (gain >= 0) s->gain = (int8_t)(gain > EQ_GAIN_MAX ? EQ_GAIN_MAX : gain);
 	__atomic_store_n(&s->seq, s->seq + 1, __ATOMIC_RELEASE);
+}
+
+/* A pop written for the port's plugin: `frames` of `pcm` times `scale`,
+ * held to 16-bit's range, as a reader expects (pop_seq odd, the pop,
+ * pop_seq even and 2 on). A count a writer left odd is taken as the one
+ * before it. */
+static inline void eq_share_pop_put(volatile eq_share *s, const int16_t *pcm, int frames, float scale)
+{
+	uint32_t seq = __atomic_load_n(&s->pop_seq, __ATOMIC_RELAXED) & ~1u;
+	int i;
+
+	if (frames > EQ_POP_MAX) frames = EQ_POP_MAX;
+	if (frames < 0) frames = 0;
+	__atomic_store_n(&s->pop_seq, seq + 1, __ATOMIC_RELAXED);
+	__atomic_thread_fence(__ATOMIC_RELEASE);
+	for (i = 0; i < frames; i++) {
+		const float v = (float)pcm[i] * scale;
+
+		s->pop[i] = (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
+	}
+	s->pop_frames = (uint32_t)frames;
+	__atomic_store_n(&s->pop_seq, seq + 2, __ATOMIC_RELEASE);
+}
+
+/* The reader's side, once a period: a pop written since `*seen` and whole
+ * started in `p` (eq_pop_start), 1; else 0, `p` left playing what it was.
+ * `*seen` is the count taken; a reader starting takes the file's count as
+ * seen (eq_share_pop_seen), so a pop from before it is never played. */
+static inline uint32_t eq_share_pop_seen(const volatile eq_share *s)
+{
+	return s && s->magic == EQ_SHARE_MAGIC ? __atomic_load_n(&s->pop_seq, __ATOMIC_ACQUIRE) & ~1u : 0;
+}
+
+static inline int eq_share_pop_take(const volatile eq_share *s, uint32_t *seen, eq_pop *p)
+{
+	uint32_t a, z, n, i;
+
+	if (!s || s->magic != EQ_SHARE_MAGIC) return 0;
+	a = __atomic_load_n(&s->pop_seq, __ATOMIC_ACQUIRE);
+	if ((a & 1) || a == *seen) return 0;
+	n = s->pop_frames;
+	if (n > EQ_POP_MAX) n = EQ_POP_MAX;
+	p->frames = 0;                         /* its samples are being replaced */
+	for (i = 0; i < n; i++) p->pcm[i] = s->pop[i];
+	__atomic_thread_fence(__ATOMIC_ACQUIRE);
+	z = __atomic_load_n(&s->pop_seq, __ATOMIC_RELAXED);
+	if (z != a) return 0;                  /* written again meanwhile: the next period */
+	*seen = a;
+	p->frames = (int)n;
+	p->pos = 0;
+	return 1;
 }
 
 /* The cut, as a reader takes it, and written: one byte, whole (see above) */

@@ -11,6 +11,10 @@ CUR_TTY=/dev/tty0
 # The pad's name for PortMaster's helpers (get_controls' param_device)
 PM_PARAM_DEVICE="gkd-pixel2"
 
+# PortMaster's own name for it, from its device list
+# (harbourmaster/hardware.py): gkd-pixel2, 640 x 480 with no sticks
+PM_BOARD="gkd-pixel2"
+
 # SDL 2.32 passes over a display it can't become DRM master of, and
 # PortMaster's own window starts SDL while PortMaster's splash (a LOVE
 # program) still holds the display: "No available video device", and

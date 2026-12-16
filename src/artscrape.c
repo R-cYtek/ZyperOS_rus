@@ -2046,6 +2046,13 @@ static bool sg_on(void)
 	return !g_sg_stop && sgdb_have_key();
 }
 
+/* A shelf's covers source as a run starts (artscrape.h): its own rule in
+ * P_ART_SYSTEM, `!remote && !sg_on()`, before a run has stopped SteamGridDB */
+bool art_covers_source(const char *folder)
+{
+	return remote_for(folder) != NULL || sgdb_have_key();
+}
+
 /* `why` is the run's closing heading (art_head): about 25 characters fit
  * there at the Pixel 2's 640 wide, so each is short. */
 static void sg_stop(str_id why)
@@ -2275,7 +2282,14 @@ int art_step(void)
 			g_sys_want = want;
 			if (want == 0) return next_system(NO_WHY);
 		}
-		if (!remote && !sg_on()) return next_system(S_ART_WHY_NOT_IN_TABLE);
+		if (!remote && !sg_on()) {
+			/* With no source at all its covers were never in a count of
+			 * the ones to look for (art_covers_source), so none of them is
+			 * looked at either; one SteamGridDB stopped serving during the
+			 * run still was, and counts as passed over */
+			if (!art_covers_source(g_sys[g_si].folder)) g_sys_want = 0;
+			return next_system(S_ART_WHY_NOT_IN_TABLE);
+		}
 
 		snprintf(g_st.now, sizeof g_st.now, "%s", g_sys[g_si].folder);
 		g_sys_t0 = now_ms();

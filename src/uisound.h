@@ -67,6 +67,15 @@ typedef struct { ds_sound sound; float level; } uis_cue;
  * neither waits for the file. */
 uis_cue uisound_shot(int setting);
 
+/* A volume step's pop (DESIGN.md 9 and 11.6; when, src/boost.h's
+ * boost_pops): move in UI Sounds' voice, as a step on a list is heard, at
+ * the sound's own level on every step, a held key's repeats too - the pop
+ * says how loud the level is, so it is never played softer - and nothing
+ * under UI Sounds Off. The launcher plays it on its own screens beside what
+ * plays (uisound_pop), Diatom mixes it into a game's own sound (its SETPOP,
+ * src/resident.c), portkeys into a port's (tools/pkkeys.h's pk_pop). */
+uis_cue uisound_level_pop(int setting);
+
 /* What one list or shelf remembers between steps: whether the last one was
  * held against the end. One per screen, put down when the screen opens. */
 typedef struct { bool edged; } uis_steps;
@@ -129,6 +138,12 @@ int  uisound_setting(void);
 
 void uisound_play(ds_sound s);
 void uisound_cue(uis_cue c);
+
+/* A volume step's pop (uisound_level_pop) with `db` of the boost's gain on
+ * the sound's own level, held under the boost's ceiling (src/boost.h's
+ * boost_pop_scale): played after the step has set the level, so it is heard
+ * at the new one. Nothing under UI Sounds Off. */
+void uisound_pop(int db);
 
 /* Where to play: a device from uisound_device, or NULL for nowhere, and the
  * sides. Nowhere until the first call, so nothing plays before it. Cheap when

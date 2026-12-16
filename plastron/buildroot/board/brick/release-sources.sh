@@ -5,11 +5,14 @@
 #
 # The Brick's kernel and the modules it loads are built outside Buildroot
 # (make brick-kernel), so legal-info has no source for them: the tree as
-# Creality published it (with the GPU's kernel driver, dual MIT/GPL), our
-# patches (the defconfig is in them), the device tree, and how it's built
+# Creality published it, the GPU's kernel driver's source (DDK 1.19, dual
+# MIT/GPL, GPU_KM_* in build-brick-kernel.sh), our patches (the defconfig is
+# in them), the device tree, and how it's built
 KERNEL=$SOURCES/linux-brick
 mkdir -p "$KERNEL/plastron"
 cp /work/dl/linux-4.9.191-a133.tar.xz "$KERNEL/"
+GPU_KM_COMMIT=$(sed -n 's/^GPU_KM_COMMIT=//p' /src/scripts/build-brick-kernel.sh)
+cp "/work/dl/gpu-km-tsp-$GPU_KM_COMMIT.tar.gz" "$KERNEL/"
 cp -R /src/buildroot/board/brick/linux /src/buildroot/board/brick/dts "$KERNEL/plastron/"
 cp /src/scripts/build-brick-kernel.sh /src/docker/brick-kernel/Dockerfile "$KERNEL/plastron/"
 # and what that script reads to know the board is on this kernel (its
@@ -34,15 +37,17 @@ cat > "$OUTPUT/legal-info/PROPRIETARY.txt" <<-EOF
 	the card's boot partition (closed/), where ZyperOS Installer puts each
 	player's own copy, fetched from where they are published:
 
-	- Imagination Technologies' PowerVR DDK 1.11@5516664 userspace libraries
+	- Imagination Technologies' PowerVR DDK 1.19@6345021 userspace libraries
 	  and firmware for the GE8300 GPU (OpenGL ES, EGL, the null window
-	  system, rgx.fw.22.102.54.38), as Allwinner ships them for the A133,
-	  under Imagination's own terms. Package pvr-ge8300.
+	  system, rgx.fw.22.102.54.38, rgx.sh.22.102.54.38), as TrimUI ships
+	  them for the A133, under Imagination's own terms, as Knulli carries
+	  them (github.com/knulli-cfw/ge8300-drivers at 3213ecb). Package
+	  pvr-ge8300.
 	- XRadio's firmware for the XR829 Wi-Fi and Bluetooth chip
 	  (boot_xr829.bin, fw_xr829.bin, sdd_xr829.bin, fw_xr829_bt.bin), with no
 	  license stated. Package xr829-firmware.
 
-	Both as Creality's Sonic Pad SDK has them (github.com/CrealityTech/
+	The XR829's as Creality's Sonic Pad SDK has them (github.com/CrealityTech/
 	sonic_pad_os at 7f37a7f), but for fw_xr829.bin, the Wi-Fi firmware
 	TrimUI's own firmware runs (XR_C09.08.52.73), as Knulli carries it
 	(github.com/knulli-cfw/knulli-linux at 7dabcbb), each checked against

@@ -44,7 +44,9 @@
 #define CHT_MB_INDEX 4.3
 
 /* A system's cheats as the card has them: games, checked with files, checked
- * with none, not checked; whether libretro has a folder for it at all */
+ * with none, not checked; whether libretro has a folder for it at all. Of
+ * the shelf's games `gl`, the ones a run looks at: the system card's (a run
+ * lists Roms/<folder>; a second card's game, game_entry.card, is not one) */
 typedef struct {
 	int games, have, none, todo;
 	bool mapped;

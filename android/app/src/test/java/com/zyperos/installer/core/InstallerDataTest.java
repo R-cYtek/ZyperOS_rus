@@ -135,9 +135,41 @@ public class InstallerDataTest {
         // The R36XX's board: its panel and the power for its own Wi-Fi chip
         assertEquals("4v22", r.board("r36xx-v21").value());
         assertEquals("r36xx", r.board("r36xx-v21").parts);
+        // The R46H's boards name it, their panels and their own parts
+        assertEquals("r46h", r.board("hl-r46h-v20").handheld);
+        assertEquals("r46h", r.board("hl-r46h-v20").parts);
+        assertEquals("r46hv22", r.board("hl-r46h-v22").value());
+        assertEquals("r46hv22", r.board("hl-r46h-v22").parts);
+        for (InstallerData.Board b : r.boards) assertTrue(b.id, b.parts == null || r.boardParts.contains(b.parts));
         for (InstallerData.Board b : r.boards) assertTrue(b.id, b.parts == null || r.boardParts.contains(b.parts));
         assertTrue(r.panels.contains(r.defaultPanel));
         assertEquals("v2p1", r.board("v2p1").value());
         assertEquals("4v22", r.board("v22").value());
+    }
+
+    @Test
+    public void theHomesSystemsAreConfigSystemsCfgs() throws Exception {
+        InstallerData d = Repo.data();
+        List<String> cfg = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (String l : Repo.text("config/systems.cfg").split("\n")) {
+            if (!l.startsWith("sys|")) continue;
+            String[] f = l.split("\\|");
+            names.add(f[1].trim());
+            cfg.add(f[4].trim());
+        }
+        List<String> tags = new ArrayList<>();
+        List<String> have = new ArrayList<>();
+        for (InstallerData.HomeSystem s : d.systems) {
+            tags.add(s.tag);
+            have.add(s.name);
+        }
+        assertEquals(cfg, tags);
+        assertEquals(names, have);
+        assertTrue(d.systems.get(d.systems.size() - 1).app);
+        assertEquals("zyperos-home.txt", d.home.file);
+        assertEquals("hidden=", d.home.key);
+        assertTrue(d.handheld("pixel2").ports);
+        assertEquals("TG4040 only", d.handheld("brickpro").note);
     }
 }

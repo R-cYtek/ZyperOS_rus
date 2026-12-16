@@ -54,3 +54,4 @@ usr/lib/libGLES_CM.so 32721
 usr/lib/libusc.so 32720
 usr/lib/libglslcompiler.so 32719
 lib/firmware/rgx.fw.22.102.54.38 32718
+lib/firmware/rgx.sh.22.102.54.38 32717

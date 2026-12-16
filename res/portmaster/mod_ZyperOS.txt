@@ -6,10 +6,21 @@
 # lines a system needs that the others do not. launch.sh copies it in beside
 # control.txt before each port, as it does that file.
 #
-# pm_platform_helper is called by newer port scripts just before the game
-# runs (Nova Pinball does); each system's mod file defines it. Without one
-# the script printed "command not found" and went on. Nothing to do here.
-
-pm_platform_helper() {
-  printf ""
-}
+# pm_platform_helper, which port scripts call just before the game runs, is
+# PortMaster's own: its funcs.txt's (since PortMaster-GUI bfa72ee9,
+# 2025-10-25) closes the message pm_message put up, PortMaster's window
+# (pugwash, in fifo_control mode; portmsg since 2026.10), so the game has
+# the screen to itself, and every system's mod file PortMaster ships does
+# that first too. ZyperOS has nothing to add there, so the one funcs.txt
+# defines stays. Only a PortMaster older than that has none, and no window
+# to close: there an empty one, so the script does not stop at "command not
+# found".
+#
+# An empty one in its place (1.0.0 to 1.1.2) left the window open under the
+# game: the two drew on the panel in turns, and on the Brick the "Extracting
+# game data" message flashed over the title of each port's first start.
+if ! declare -F pm_platform_helper > /dev/null; then
+  pm_platform_helper() {
+    printf ""
+  }
+fi

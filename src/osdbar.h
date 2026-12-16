@@ -78,7 +78,9 @@ static inline bool osdbar_is_hold(int kind)
 
 /* Every hold pill taps the motor as it is full (DESIGN.md 11.6): the
  * arm-tap, once a hold, at MENU > Sound > Rumble's level, none with no motor
- * or with Rumble off; never a level at its top, never a hold let go early.
+ * or with Rumble off; never a hold let go early. A level is not a hold: the
+ * volume's and the brightness's taps, a step landing on the top and the
+ * boost opening, are src/boost.h's boost_tap, judged where the step is.
  * The one rule for the three that draw the pill, each asking it wherever it
  * shows the bar (the launcher's plat_osd_show, portkeys' bar_show, Diatom's
  * holds as it shows them): true the moment `kind` is shown at `level` ==

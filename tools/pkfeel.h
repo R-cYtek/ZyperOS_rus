@@ -36,4 +36,10 @@ typedef struct {
  * sides are for (a side on the speaker is plain mono, src/audioout.h) */
 void pk_shot_feel(sqlite3 *db, bool dac, bool wired, pk_feel *f);
 
+/* The voice a volume step's pop is in over a port (src/uisound.h's
+ * uisound_level_pop, tools/pkkeys.h's pk_pop): MENU > UI Sounds' (DS_VOICE_*,
+ * Wood on a card that never chose), -1 at Off. Read at each step, as the
+ * in-game menu can change it. */
+int pk_pop_voice(sqlite3 *db);
+
 #endif

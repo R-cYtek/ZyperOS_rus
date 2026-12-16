@@ -475,6 +475,35 @@ int main(void)
 		CHECK(!dst_parse_io("rchar: 1\n", &rc, &wc), "io without wchar taken");
 		CHECK(!dst_parse_io("xrchar: 1\nxwchar: 2\n", &rc, &wc), "io with other names taken");
 		CHECK(!dst_parse_io("", &rc, &wc), "empty io taken");
+		/* And the kernel's own, where the computer running this has one
+		 * (Linux with task I/O accounting): this process's /proc/self/io
+		 * read, then 4 KB written to a file and seen in its wchar */
+		{
+			char text[512];
+			FILE *io = fopen("/proc/self/io", "r");
+			unsigned long long rc2, wc2;
+
+			if (io) {
+				size_t n = fread(text, 1, sizeof text - 1, io);
+				FILE *t = tmpfile();
+				static const char block[4096];
+
+				text[n] = '\0';
+				fclose(io);
+				CHECK(dst_parse_io(text, &rc, &wc), "this kernel's /proc/self/io not read: %s", text);
+				CHECK(t && fwrite(block, 1, sizeof block, t) == sizeof block && fflush(t) == 0,
+				      "4 KB not written to a file");
+				if (t) fclose(t);
+				io = fopen("/proc/self/io", "r");
+				n = io ? fread(text, 1, sizeof text - 1, io) : 0;
+				text[n] = '\0';
+				if (io) fclose(io);
+				CHECK(dst_parse_io(text, &rc2, &wc2) && wc2 >= wc + sizeof block,
+				      "a 4 KB write not in this kernel's wchar: %llu then %llu", wc, wc2);
+			} else {
+				printf("usbdrive drive-check: no /proc/self/io on this computer, the kernel's own not read\n");
+			}
+		}
 		/* A partition's /sys stat, the fallback; two drives' added up,
 		 * as the page counts both when the thread cannot be read */
 		{

@@ -323,6 +323,12 @@ bool link_word(const char *words, const char *word)
 
 static const link_ops *g_ops;
 
+/* A host the scan found: its name, its network's and its radio's */
+typedef struct {
+	char name[LINK_NAME_MAX];
+	link_heard net;
+} link_host_row;
+
 static struct {
 	link_state   st;
 	link_failure why;
@@ -330,8 +336,10 @@ static struct {
 	char tail[5], self[LINK_NAME_MAX], ssid[LINK_SSID_MAX], pass[LINK_PASS_MAX];   /* pass: the code */
 	char game[LINK_GAME_MAX];
 	char peer[LINK_NAME_MAX], peer_addr[LINK_ADDR_MAX];
-	char hosts[LINK_HOSTS_MAX][LINK_NAME_MAX], host_ssid[LINK_HOSTS_MAX][LINK_SSID_MAX];
+	link_host_row hosts[LINK_HOSTS_MAX];
 	int  nhosts;
+	link_host_row pick;   /* the host chosen for its code (link_join_choose) */
+	bool picked;
 	bool scanned, scanning;
 	char joining[LINK_NAME_MAX];
 	bool hot;        /* the hotspot was asked: hotspot_stop is owed */
@@ -563,6 +571,7 @@ bool link_join_look(const char *game)
 	snprintf(g.game, sizeof g.game, "%s", game ? game : "");
 	g.role = LINK_ROLE_CLIENT;
 	g.nhosts = 0;
+	g.picked = false;
 	g.scanned = false;
 	if (!g_ops->scan_start()) {
 		fail(LINK_FAIL_NETWORK, "no scan would start");
@@ -575,55 +584,102 @@ bool link_join_look(const char *game)
 	return true;
 }
 
-bool link_join_pick(int i, const char *typed)
+bool link_join_choose(int i)
+{
+	if (!g_ops || g.st != LINK_JOIN_LOOKING) return false;
+	if (i < 0) {
+		g.picked = false;
+		return true;
+	}
+	if (i >= g.nhosts) return false;
+	g.pick = g.hosts[i];
+	g.picked = true;
+	return true;
+}
+
+bool link_join_pick(const char *typed)
 {
 	char code[LINK_PASS_MAX], pass[LINK_PASS_MAX + 16];
 
-	if (!g_ops || g.st != LINK_JOIN_LOOKING || i < 0 || i >= g.nhosts) return false;
+	if (!g_ops || g.st != LINK_JOIN_LOOKING || !g.picked) return false;
 	if (!link_code_typed(typed, code, sizeof code)) {
 		fail(LINK_FAIL_CODE, "what was typed is no code");
 		return false;
 	}
 	link_passphrase(code, pass, sizeof pass);
 	memset(code, 0, sizeof code);
-	snprintf(g.joining, sizeof g.joining, "%s", g.hosts[i]);
-	snprintf(g.peer, sizeof g.peer, "%s", g.hosts[i]);
+	snprintf(g.joining, sizeof g.joining, "%s", g.pick.name);
+	snprintf(g.peer, sizeof g.peer, "%s", g.pick.name);
 	g.scanning = false;
 	g.joined = true;
-	if (!g_ops->join_start(g.host_ssid[i], pass)) {
+	if (!g_ops->join_start(g.pick.net.ssid, g.pick.net.bssid, pass)) {
 		memset(pass, 0, sizeof pass);
 		fail(LINK_FAIL_JOIN, "the host's network would not join");
 		return false;
 	}
 	memset(pass, 0, sizeof pass);
-	fprintf(stderr, "link: joining %s\n", g.host_ssid[i]);
+	if (g.pick.net.bssid[0])
+		fprintf(stderr, "link: joining %s on its radio %s\n", g.pick.net.ssid, g.pick.net.bssid);
+	else
+		fprintf(stderr, "link: joining %s\n", g.pick.net.ssid);
 	g.t0 = now();
 	g.st = LINK_JOIN_JOINING;
 	return true;
 }
 
-/* The scan's names that are a link's, as the list. One with this
- * handheld's own name is another handheld's and is listed: this one's own
- * network is never in its scan (link_join_look stops its host first,
- * hostapd ended and the radio back in station mode, and a radio does not
- * hear its own beacon). The name ends in the address's last two bytes, so
- * two handhelds of one model can share it, and skipping it hid each from
- * the other (every TrimUI had one address until 1.1.2, and so one name). */
+/* One radio, or for a scan that names none one network */
+static bool same_host(const link_heard *a, const link_heard *b)
+{
+	if (a->bssid[0] || b->bssid[0]) return !strcmp(a->bssid, b->bssid);
+	return !strcmp(a->ssid, b->ssid);
+}
+
+/* The scan's networks that are a link's, as the list, one row a radio. One
+ * with this handheld's own name is another handheld's and is listed: this
+ * one's own network is never in its scan (link_join_look stops its host
+ * first, hostapd ended and the radio back in station mode, and a radio does
+ * not hear its own beacon). The name ends in the address's last two bytes,
+ * so two handhelds of one model can share it, and skipping it hid each
+ * from the other (every TrimUI had one address until 1.1.2, and so one
+ * name). Two under one name at once are two rows, each joined on its own
+ * radio: one row a name made the second one out of reach.
+ *
+ * A host heard again keeps its row, and a new one comes after them, so a
+ * scan every few seconds never moves the row under the cursor to another
+ * handheld; one not heard this time leaves the list. */
 static void take_hosts(void)
 {
-	char ssids[24][LINK_SSID_MAX];
-	int n = g_ops->scan_take(ssids, 24), i, k;
+	link_heard heard[24];
+	link_host_row was[LINK_HOSTS_MAX];
+	bool fresh[24];
+	int n = g_ops->scan_take(heard, 24), nwas = g.nhosts, i, k;
 
-	g.nhosts = 0;
-	for (i = 0; i < n && g.nhosts < LINK_HOSTS_MAX; i++) {
+	if (n < 0) n = 0;
+	memcpy(was, g.hosts, sizeof was);
+	for (i = 0; i < n; i++) {
 		char name[LINK_NAME_MAX];
 
-		if (!link_name_of_ssid(ssids[i], name, sizeof name)) continue;
-		for (k = 0; k < g.nhosts && strcmp(g.hosts[k], name); k++) { }
-		if (k < g.nhosts) continue;
-		snprintf(g.hosts[g.nhosts], sizeof g.hosts[0], "%s", name);
-		memcpy(g.host_ssid[g.nhosts], ssids[i], LINK_SSID_MAX);
-		g.host_ssid[g.nhosts][LINK_SSID_MAX - 1] = '\0';
+		heard[i].ssid[LINK_SSID_MAX - 1] = heard[i].bssid[LINK_BSSID_MAX - 1] = '\0';
+		fresh[i] = link_name_of_ssid(heard[i].ssid, name, sizeof name);
+		for (k = 0; fresh[i] && k < i; k++)
+			if (fresh[k] && same_host(&heard[k], &heard[i])) fresh[i] = false;
+	}
+	g.nhosts = 0;
+	/* Those still heard, in their places */
+	for (k = 0; k < nwas; k++)
+		for (i = 0; i < n; i++) {
+			if (!fresh[i] || !same_host(&was[k].net, &heard[i])) continue;
+			link_name_of_ssid(heard[i].ssid, g.hosts[g.nhosts].name, sizeof g.hosts[0].name);
+			g.hosts[g.nhosts++].net = heard[i];
+			fresh[i] = false;
+			break;
+		}
+	/* Then the new, as the scan heard them (strongest first) */
+	for (i = 0; i < n && g.nhosts < LINK_HOSTS_MAX; i++) {
+		link_host_row *r = &g.hosts[g.nhosts];
+
+		if (!fresh[i] || !link_name_of_ssid(heard[i].ssid, r->name, sizeof r->name)) continue;
+		r->net = heard[i];
 		g.nhosts++;
 	}
 	g.scanned = true;
@@ -870,6 +926,7 @@ void link_stop(void)
 	g.cable_host = g.cable_join = false;
 	g.host_addr = LINK_HOST_ADDR;
 	g.nhosts = 0;
+	g.picked = false;
 	g.peer[0] = g.peer_addr[0] = g.joining[0] = '\0';
 	memset(g.pass, 0, sizeof g.pass);
 }
@@ -881,7 +938,7 @@ const char  *link_self_name(void)   { return g.self; }
 const char  *link_peer_name(void)   { return g.peer; }
 bool         link_pauses_both(void) { return g.st == LINK_LINKED && g.pause; }
 int          link_host_count(void)  { return g.nhosts; }
-const char  *link_host_name(int i)  { return i >= 0 && i < g.nhosts ? g.hosts[i] : ""; }
+const char  *link_host_name(int i)  { return i >= 0 && i < g.nhosts ? g.hosts[i].name : ""; }
 bool         link_scanned(void)     { return g.scanned; }
 const char  *link_joining_name(void) { return g.joining; }
 bool         link_owes_wifi(void)   { return g.hot || g.joined; }

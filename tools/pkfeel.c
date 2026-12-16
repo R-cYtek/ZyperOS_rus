@@ -41,3 +41,13 @@ void pk_shot_feel(sqlite3 *db, bool dac, bool wired, pk_feel *f)
 	uisound_sides(aout_channels_parse(v), dac ? AOUT_USB : wired ? AOUT_WIRED : AOUT_SPK,
 	              &f->left, &f->right);
 }
+
+int pk_pop_voice(sqlite3 *db)
+{
+	char v[32];
+	int s;
+
+	setting(db, "uisounds", v, sizeof v, uisound_setting_id(DS_VOICE_DEFAULT));
+	s = uisound_setting_parse(v);
+	return uisound_level_pop(s).level > 0.0f ? s : -1;
+}

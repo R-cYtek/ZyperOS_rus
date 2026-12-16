@@ -15,6 +15,9 @@ CUR_TTY=/dev/null
 # The pad's name for PortMaster's helpers (get_controls' param_device)
 PM_PARAM_DEVICE="trimui-smart-pro-s"
 
+# No PortMaster name for it (PM_BOARD): PortMaster's device list
+# (harbourmaster/hardware.py) has no Smart Pro S
+
 # Two sticks, which sppad (tools/sppad.c) gives its gamepad as ABS_X/ABS_Y and
 # ABS_RX/ABS_RY. device_info.txt counts a TrimUI's sticks by the serial ports
 # TrimUI's own input daemon holds, and finds none on a pad made in uinput by

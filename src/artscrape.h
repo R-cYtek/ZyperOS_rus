@@ -223,6 +223,12 @@ const char *art_collection(const char *folder, int n);
 int art_missing(const char *dir, const char *exts,
                 void (*fn)(const char *stem, void *ctx), void *ctx);
 
+/* Whether a run looks for a shelf's missing covers at all: libretro has a
+ * collection for it, or SteamGridDB a key to ask (src/sgdb.h). A run passes
+ * a shelf with neither over ("not in the table"), so a count of the covers
+ * a run would look for (scraper_count_sys) has none of that shelf's. */
+bool art_covers_source(const char *folder);
+
 /* The match for `base` among `names`, one catalog name a line without its
  * .png, as the web page sends a collection's listing: exact first, then
  * normalized, tags scoring a tie, exactly as a Box Art run matches. */

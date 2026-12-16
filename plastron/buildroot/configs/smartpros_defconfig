@@ -40,9 +40,9 @@ BR2_PACKAGE_DROPBEAR=y
 # No Flash Drive (package/usbdrive) and no usbrole yet, which the Smart Pro
 # has: the USB cable's link has no owner on this board. The Brick's
 # usbgadget, which it runs, makes the gadget "brick" and leaves its binding
-# to usbrole, and ZyperOS's backend here (src/device/smartpros.c, the Pixel
-# 2's file) binds the Pixel 2's gadget, "px2". The port itself can be a USB
-# drive (its UDC and the kernel's mass storage gadget,
+# to usbrole; with none here, ZyperOS's backend (src/device/smartpros.c, the
+# Pixel 2's file) binds that one itself, as on the Pixel 2. The port itself
+# can be a USB drive (its UDC and the kernel's mass storage gadget,
 # CONFIG_USB_CONFIGFS_MASS_STORAGE, are there): Flash Drive comes with the
 # cable's link, its usbrole and its facts (board/<id>/usbdrive.h)
 # The hardware watchdog, petted by hwdog (docs/porting.md, step 4)

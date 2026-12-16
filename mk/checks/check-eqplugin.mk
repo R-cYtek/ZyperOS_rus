@@ -5,7 +5,10 @@ CHECKS += check-eqplugin
 #| silence after a period and 20 ms, faded, never louder, a stream starting cut silent and cleared
 #| the sound back to the bit, the volume boost's gain written while it runs (portkeys's) 6 dB
 #| louder, cell 3's gain alone 9 dB, the most (the top cells, src/eqdsp.h's EQ_COMP_TAB) louder
-#| still with every peak under -1 dB of full scale, back to 0 the sound to the bit, and its cost;
+#| still with every peak under -1 dB of full scale, back to 0 the sound to the bit, the volume's
+#| pop (portkeys's, `eq_share_pop_put`) written while it plays added from the next period on both
+#| sides once, one from before the stream never played, over Voice, a gain and a cut heard alone
+#| and unshaped, and its cost;
 #| then on Linux a port's whole chain (`sd/zyperos/eq-port.sh`) opened as SDL 2 opens it, at 22050
 #| Hz mono and stereo, 44100, 48000, 32000 and 11025, over a stand-in for the Pixel 2's dmix with
 #| its limits (`tools/eqchain-check.sh`, `tools/pcm-dmixlike.c`), the system's default first to

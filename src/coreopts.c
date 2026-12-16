@@ -100,6 +100,15 @@ static const dev_default SHARED[] = {
 	 * Fighter 2 on the GKD Pixel 2, 2026-11-20). Said here so no later
 	 * default turns it on; ZyperOS offers no row for it. */
 	{ "coreopt.SATURN.yabasanshiro_rbg_use_compute_shader", "disabled" },
+	/* FreeJ2ME-Plus, J2ME's core: no LCD backlight color. The core's own
+	 * default is Green (backlightColor = 1 in src/libretro/freej2me_libretro.c
+	 * at the commit mk/build-freej2me.sh builds), a monochrome phone's lit
+	 * screen, and it lays that color over the whole picture whenever a game
+	 * turns the backlight on: Tower Bloxx and Diamond Rush, color games,
+	 * came out all green on an R36H with 1.1.2-rc.2. The Java side's own
+	 * default is Disabled; a monochrome game's player can pick a color in
+	 * Core Settings. */
+	{ "coreopt.J2ME.freej2me_backlightcolor", "Disabled" },
 	{ NULL, NULL },
 };
 
@@ -237,6 +246,35 @@ bool coreopt_at_default(const char *zyperos, const char *core, const char *value
 	const char *d = zyperos ? zyperos : core;
 
 	return d && value && !strcmp(value, d);
+}
+
+/* "coreopt.<tag>.<opt>" into `out`: false for no tag, no option or no room */
+static bool own_key(const char *tag, const char *opt, char *out, size_t n)
+{
+	if (!tag || !tag[0] || !opt || !opt[0]) return false;
+	return snprintf(out, n, PREFIX "%s.%s", tag, opt) < (int)n;
+}
+
+int coreopts_own(db *lib, const char *tag, const char *const *opts, int n)
+{
+	char key[192];
+	int i, own = 0;
+
+	if (!lib) return 0;
+	for (i = 0; i < n; i++)
+		if (own_key(tag, opts[i], key, sizeof key) && db_has(lib, key)) own++;
+	return own;
+}
+
+int coreopts_reset(db *lib, const char *tag, const char *const *opts, int n)
+{
+	char key[192];
+	int i, gone = 0;
+
+	if (!lib) return 0;
+	for (i = 0; i < n; i++)
+		if (own_key(tag, opts[i], key, sizeof key) && db_has(lib, key) && db_del(lib, key)) gone++;
+	return gone;
 }
 
 /* `t`'s rows taken out of `lib` where they still hold the value `t` gives */

@@ -10,7 +10,7 @@
  * No program is the display's master on the Brick. Each one that draws (a
  * port through SDL2's pvrfb or gl4es, PortMaster, the launcher) has a
  * PowerVR display context of its own: the kernel's display class makes one
- * per program and keeps a list of them, any number (the DDK 1.11's
+ * per program and keeps a list of them, any number (the GPU kernel driver's
  * services/server/common/dc_server.c, DCDisplayContextCreate), and fb0's
  * driver gives each context its own two buffers, fb0's first two pages,
  * which that context's flips pan to (services/3rdparty/dc_sunxi/dc_sunxi.c:

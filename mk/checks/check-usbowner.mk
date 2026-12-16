@@ -8,7 +8,9 @@ CHECKS += check-usbowner
 #| asks nothing with no owner, and makes File Transfer's fresh link a `reconnect` request; usbdrive's
 #| binds (`gbind.c`) are asked and waited for, the `UDC` file never written, and written as before with
 #| no owner (the Pixel 2); and plastron's Brick and Smart Pro (`tools/usbowner-board-check.sh`): no other
-#| writer of the controller there, usbrole in both images with the Brick's defaults
+#| writer of the controller there, usbrole in both images with the Brick's defaults; and where the
+#| launcher binds the gadget itself (`src/device/pixel2.c`'s Pixel 2, R36S, G350 and Smart Pro S),
+#| the gadget it binds (`RK_GADGET`) is the one its image's start script makes
 
 check-usbowner: build-native/usbowner-check
 	@./build-native/usbowner-check

@@ -23,11 +23,20 @@
  * filled one stays, and is kept as the level is (my picks in the volume
  * boost lab, 2026-11-19).
  *
- * Pure: no clock of its own, no input, no I/O. The launcher (src/levels.c),
- * Diatom (a copy, diatom/port/boost.h) and portkeys each keep a boost_bar
- * per level, say what their keys do and give it the time, and draw the
- * osdbar_look it gives back; tools/boost-check.c holds it on the host. */
+ * And what a step is felt and heard as, the same in the three (2026-12-15,
+ * my ask after using it on my Pixel 2: no tap came at the top before the
+ * boost): the motor taps the moment a step lands on the top, and again as
+ * the boost opens (boost_tap); each step of the volume, a boost cell's too,
+ * pops once at the level it reached, so you hear how loud it is now, and
+ * none at 0 (boost_pops, boost_pop_db, boost_pop_scale).
+ *
+ * Pure: no clock of its own, no input, no I/O, nothing but libm. The
+ * launcher (src/levels.c), Diatom (a copy, diatom/port/boost.h) and portkeys
+ * each keep a boost_bar per level, say what their keys do and give it the
+ * time, draw the osdbar_look it gives back, and tap and pop as it says;
+ * tools/boost-check.c holds it on the host. */
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -59,7 +68,8 @@ enum { BOOST_OPEN, BOOST_FILL, BOOST_HIDE };
 enum {
 	BOOST_LEVEL  = 1,   /* the level moved: apply it, keep it */
 	BOOST_GAIN   = 2,   /* the cells filled moved: apply the gain or the lift, keep it */
-	BOOST_OPENED = 4,   /* it opened: the rumble */
+	BOOST_OPENED = 4,   /* it opened: the motor's tap */
+	BOOST_TOP    = 8,   /* a step landed on the top: the motor's tap */
 };
 
 enum { BOOST_EASE_OUT, BOOST_EASE_IN, BOOST_EASE_LINEAR };
@@ -258,7 +268,11 @@ static inline int boost_key(boost_bar *b, int dir, bool repeat, int where, uint3
 			b->level++;
 			b->taps = 0;
 			did |= BOOST_LEVEL;
-			if (b->level == b->max) { b->holding = true; b->ceil_at = now; }
+			if (b->level == b->max) {
+				b->holding = true;
+				b->ceil_at = now;
+				did |= BOOST_TOP;
+			}
 		} else if (b->open && where != BOOST_HIDE) {
 			if (b->cells < b->ncells) {
 				boost_to(&b->fill[b->cells], 1, now, DS_MS_QUICK, BOOST_EASE_OUT);
@@ -413,5 +427,55 @@ static inline void boost_look(boost_bar *b, int kind, int where, uint32_t now, o
 /* The volume boost's gain in dB, and the brightness boost's lift step */
 static inline int boost_db(const boost_bar *b) { return b->open ? b->cells * BOOST_DB_CELL : 0; }
 static inline int boost_lift(const boost_bar *b) { return b->open ? b->cells : 0; }
+
+/* ---- what a step is felt and heard as (DESIGN.md 11.6) ------------------- */
+
+/* Whether what a press or the clock did (`did`, from boost_key or
+ * boost_tick) taps the motor: a step that lands on the top, and the boost
+ * opening. Not a press while the level is already at the top, a charge, a
+ * cell filled or emptied, nor a step under the top. The host taps as the hold
+ * pills do (osdbar.h's osdbar_hold_tap): the arm-tap, DS_MS_ARM_TAP, at MENU
+ * > Sound > Rumble's level, none with no motor or with Rumble off. */
+static inline bool boost_tap(int did)
+{
+	return (did & (BOOST_TOP | BOOST_OPENED)) != 0;
+}
+
+/* Whether a step of `kind`'s bar `b` pops (the volume's alone): it moved
+ * the level or the cells filled (`did` has BOOST_LEVEL or BOOST_GAIN), and
+ * the level it reached is not 0, which is silence. A press that moved
+ * nothing (at an end, a charge on the top, a full boost) is no step. The
+ * host plays the pop after it has set the level, so it is heard at the new
+ * one: MENU > UI Sounds' move, nothing at Off. */
+static inline bool boost_pops(int kind, const boost_bar *b, int did)
+{
+	return kind == OSDBAR_VOLUME && (did & (BOOST_LEVEL | BOOST_GAIN)) && b->level > 0;
+}
+
+/* The gain the pop is heard with, dB, on top of the level: the boost's,
+ * where what plays takes it (`where` BOOST_OPEN or BOOST_FILL), and none in
+ * the menus with nothing heard behind them (BOOST_HIDE), whose sounds and
+ * music are never boosted */
+static inline int boost_pop_db(const boost_bar *b, int where)
+{
+	return where == BOOST_HIDE ? 0 : boost_db(b);
+}
+
+/* What the pop's samples are multiplied by at `db` of gain, for a sound whose
+ * loudest sample is `peak` (of 16-bit's 32768): the gain, held so that peak
+ * stays under BOOST_POP_CEIL, the ceiling the boost's limiter holds every
+ * sound under (src/eqdsp.h's EQ_LIM_T, -1 dB of full scale). The interface
+ * sounds' move peaks at -25 to -26 dB of full scale (1440, 1200 and 1344
+ * frames of 48 kHz: 30, 25 and 28 ms), so at the most, +18 dB, it stays
+ * under it and every cell is heard 3 dB louder than the last. */
+#define BOOST_POP_CEIL (0.8913f * 32768.0f)
+
+static inline float boost_pop_scale(int db, int peak)
+{
+	float s = powf(10.0f, (float)(db < 0 ? 0 : db) / 20.0f);
+
+	if (peak > 0 && (float)peak * s > BOOST_POP_CEIL) s = BOOST_POP_CEIL / (float)peak;
+	return s;
+}
 
 #endif

@@ -15,7 +15,9 @@ it, then a start:
     row is gone.
 And a power-off in a game, the video or the song playing over it: the
 start goes straight back into the game, which comes first (a Diatom of the
-check's own answers it, src/resident.c), MP4 opens nothing of its own over
+check's own answers it, src/resident.c), told with its RUN that it starts
+paused (paused=1) and its PAUSE after every other line sent with the game,
+which ends them (Diatom's start_paused), MP4 opens nothing of its own over
 it, and SELECT in the menu the game comes back with is Now Playing on what
 played, paused at its second, the row saying paused.
 Every wait is for an event - the screen a start lands on drawn, the screen
@@ -352,6 +354,14 @@ def main():
         ran = [l for l in start.diatom.lines if l.startswith('RUN\t')]
         check(len(ran) == 1 and f'{GAME_FOLDER}/{GAME}' in ran[0] and f'{GAME}.auto.state' in ran[0] and
               'PAUSE' in start.diatom.lines, 'the start goes straight back into the game, at its state, the menu up')
+        # Paused from its first frame: Diatom told with the game, and the
+        # PAUSE the end of what is sent with it (the display's mode, Auto
+        # Off), so nothing of the game is shown or heard before its menu
+        sent = start.diatom.lines
+        with_game = [i for i, l in enumerate(sent) if l.split('\t')[0] in ('SETDISPLAY', 'SETIDLE')]
+        check(len(ran) == 1 and 'paused=1' in ran[0].split('\t') and 'PAUSE' in sent and with_game and
+              sent.index('PAUSE') > max(with_game),
+              'told with RUN that it starts paused (paused=1), its PAUSE after the lines sent with the game')
         check(f'mp4: resumed {VIDEO} at 42.0, paused' in log,
               'MP4 holds the video under it, paused at its second')
         # Before the game's menu, which is up: Now Playing's Paused never

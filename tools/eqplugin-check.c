@@ -9,8 +9,10 @@
  * No file and a flat file pass the sound through untouched; Voice lifts a
  * 1 kHz tone by about 3 dB; a change to the file is followed within a
  * period and 20 ms; the file's cut (your PICO-8 quiet while MP4 plays) is
- * silence, faded, and cleared the sound as it came; and what it costs on a
- * second of 48 kHz stereo. */
+ * silence, faded, and cleared the sound as it came; the volume's pop,
+ * written while it plays, added from the next period once, never one from
+ * before, never shaped by the bands, the gain or the cut; and what it costs
+ * on a second of 48 kHz stereo. */
 #include <dlfcn.h>
 #include <math.h>
 #include <stddef.h>
@@ -19,6 +21,8 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <sys/mman.h>
 
 #include "../plastron/buildroot/package/zyperos-eq/src/ladspa.h"
 #include "../src/eqdsp.h"
@@ -255,6 +259,79 @@ int main(int argc, char **argv)
 		run_through(d, h, il, ir, fl, fr);
 		report(!memcmp(fl + PERIOD + ramp, il + PERIOD + ramp, (size_t)(RATE - PERIOD - ramp) * sizeof *fl),
 		       "gain_back_to_0_the_sound_as_it_came_after_the_move", rms_db(fl + RATE / 2, RATE / 2));
+	}
+
+	/* The volume's pop over a port (src/eqdsp.h's eq_pop, written by
+	 * portkeys with eq_share_pop_put): one written while the port plays is
+	 * in the next period from its first sample, added to the sound as it
+	 * is, on both channels, once; one written before the stream started is
+	 * never played; and it is mixed after the bands, the boost's gain and
+	 * the cut, none of which shapes it: over a cut port it is heard alone,
+	 * its samples to the bit. A 30 ms pop of our own, a ramp so every
+	 * sample differs. */
+	{
+		static float fl[RATE], fr[RATE];
+		static int16_t pop[1440];
+		volatile eq_share *m = NULL;
+		const int ramp = RATE / 1000 * EQ_RAMP_MS;
+		int fd = open(share_file, O_RDWR), i, ok;
+
+		for (i = 0; i < 1440; i++) pop[i] = (int16_t)(i * 3 - 2000);
+		if (fd >= 0) {
+			void *p;
+
+			if (ftruncate(fd, (off_t)sizeof(eq_share)) == 0 &&
+			    (p = mmap(NULL, sizeof(eq_share), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0)) != MAP_FAILED)
+				m = p;
+			close(fd);
+		}
+		report(m != NULL, "the_file_mapped_as_portkeys_maps_it", 0);
+		if (m) {
+			put_bands(14, flat);
+			set_cut(0);
+			set_gain(0);
+			eq_share_pop_put(m, pop, 1440, 1.0f);
+			d->deactivate(h);
+			d->activate(h);
+			run_through(d, h, il, ir, fl, fr);
+			report(!memcmp(fl, il, sizeof fl) && !memcmp(fr, ir, sizeof fr), "a_pop_from_before_the_stream_is_never_played", 0);
+
+			/* written while it runs: at the next period's start */
+			eq_share_pop_put(m, pop, 1440, 1.0f);
+			run_through(d, h, il, ir, fl, fr);
+			ok = 1;
+			for (i = 0; i < RATE && ok; i++) {
+				const float v = i < 1440 ? (float)pop[i] * (1.0f / 32768.0f) : 0.0f;
+
+				if (fl[i] != il[i] + v || fr[i] != ir[i] + v) ok = 0;
+			}
+			report(ok, "a_pop_written_while_it_plays_is_added_from_the_next_period_on_both_sides_once", i);
+			run_through(d, h, il, ir, fl, fr);
+			report(!memcmp(fl, il, sizeof fl), "taken_once_the_next_second_is_the_sound_as_it_came", 0);
+
+			/* over Voice, +6 dB and a cut: the pop alone, to the bit */
+			put_bands(16, voice);
+			set_gain(6);
+			set_cut(1);
+			run_through(d, h, il, ir, fl, fr);
+			eq_share_pop_put(m, pop, 1440, 2.0f);
+			run_through(d, h, il, ir, fl, fr);
+			ok = 1;
+			for (i = 0; i < RATE && ok; i++) {
+				const float v = i < 1440 ? (float)(int16_t)((float)pop[i] * 2.0f) * (1.0f / 32768.0f) : 0.0f;
+
+				if (fl[i] != v || fr[i] != v) ok = 0;
+			}
+			report(ok, "over_bands_gain_and_a_cut_the_pop_alone_unshaped_at_the_level_written", i);
+			set_cut(0);
+			set_gain(0);
+			put_bands(18, flat);
+			run_through(d, h, il, ir, fl, fr);
+			run_through(d, h, il, ir, fl, fr);
+			report(!memcmp(fl + PERIOD + ramp, il + PERIOD + ramp, (size_t)(RATE - PERIOD - ramp) * sizeof *fl),
+			       "and_after_it_the_sound_as_it_came", 0);
+			munmap((void *)m, sizeof(eq_share));
+		}
 	}
 
 	/* What it costs: Voice over a second, a period at a time. Timed as this thread's own CPU

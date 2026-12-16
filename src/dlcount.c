@@ -74,6 +74,7 @@ static void count_one(app *a, int i)
 	snprintf(s->key, sizeof s->key, "%s", home_art_key(sc->tag));
 	s->games = c.games;
 	s->cov_miss = c.miss;
+	s->cov_look = c.look;
 	for (w = 0; w < SNAPS_FOR_COUNT; w++) {
 		s->vid_need[w] = c.vneed[w];
 		s->vid_both[w] = c.both[w];
@@ -262,7 +263,7 @@ int dl_sys_todo(const dl_counts *c, int i, dl_kind k, bool *on)
 
 	if (on) *on = o;
 	switch (k) {
-	case DLK_COVERS: return s->cov_miss;
+	case DLK_COVERS: return s->cov_look;
 	case DLK_VIDEOS: return s->vid_need[snaps_for()];
 	case DLK_NAMES:
 		if (!s->names_ok) return 0;
@@ -328,7 +329,7 @@ void dl_plan_of(const dl_counts *c, int only, dl_plan *o)
 		bool vid = in[DLK_VIDEOS] && dl_sys_on(DLK_VIDEOS, s->folder);
 		int nm = 0;
 
-		if (cov) o->covers += s->cov_miss;
+		if (cov) o->covers += s->cov_look;
 		if (vid) o->videos += s->vid_need[fw];
 		if (in[DLK_NAMES] && s->names_ok && dl_sys_on(DLK_NAMES, s->folder))
 			nm = s->names_todo + (cov ? 0 : s->cov_miss);

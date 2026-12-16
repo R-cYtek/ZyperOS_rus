@@ -5,12 +5,14 @@
 # never in an image (ZyperOS's spec, section 7: the player's own copy; the
 # ZyperOS Installer fetches the same files for a player's card).
 #
-#   - Imagination's PowerVR DDK 1.11@5516664 userspace for the GE8300 and the
+#   - Imagination's PowerVR DDK 1.19@6345021 userspace for the GE8300 and the
 #     GPU's firmware, and XRadio's XR829 firmware: each file from where
-#     buildroot/board/brick/closed-files.txt says it is published (Creality's
-#     Sonic Pad SDK at 7f37a7f; for the Wi-Fi firmware itself, fw_xr829.bin,
-#     TrimUI's own as Knulli carries it at 7dabcbb), into its package's
-#     folder, and checked against the sums the same list has.
+#     buildroot/board/brick/closed-files.txt says it is published (the GPU's,
+#     TrimUI's own as Knulli carries them, knulli-cfw/ge8300-drivers at
+#     3213ecb; the XR829's, Creality's Sonic Pad SDK at 7f37a7f, but for the
+#     Wi-Fi firmware itself, fw_xr829.bin, TrimUI's own as Knulli carries it
+#     at 7dabcbb), into its package's folder, and checked against the sums
+#     the same list has.
 #   - The Khronos headers the libraries are built against (EGL, KHR, GLES,
 #     GLES2, GLES3), from Khronos's own registries at a pinned commit; they
 #     are Apache-2.0 and MIT, not closed, but the DDK ships none.
@@ -18,7 +20,7 @@
 # Runs on the computer that builds (curl, and sha256sum or shasum).
 set -eu
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-GPU=${BRICK_GPU:-$HOME/brick-runtime/gpu-ddk-1.11}
+GPU=${BRICK_GPU:-$HOME/brick-runtime/gpu-ddk-1.19}
 XR=${BRICK_XR829:-$HOME/brick-runtime/xr829}
 CLOSED=$HERE/buildroot/board/brick/closed-files.sh
 # The list (another for ZyperOS's check-brick-closed, which the helper reads

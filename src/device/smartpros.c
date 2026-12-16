@@ -16,7 +16,13 @@
  *   board/smartpros dts), whose job MENU > System > FN Switch picks, Mute
  *   on a new card;
  * - its Wi-Fi, the AIC8800 on SDIO, a chip of its own whose driver Wi-Fi Off
- *   takes out, as the Brick's (plastron's board/smartpros init.d/wpa_supplicant).
+ *   takes out, as the Brick's (plastron's board/smartpros init.d/wpa_supplicant);
+ * - its USB cable's gadget, "brick": the board runs the Brick's
+ *   init.d/usbgadget (plastron's smartpros_defconfig), which makes that one,
+ *   and no usbrole, so the launcher binds it itself, as on the Pixel 2. With
+ *   the Pixel 2's "px2", which nothing makes here, File Transfer and SSH over
+ *   the cable bound nothing: the controller had no gadget driver at every
+ *   plug (a Smart Pro S's log, 2026-12-15).
  *
  * Its controls come from sppad (tools/sppad.c, the board
  * tools/sppad_smartpros.c), its HOME and volume keys from the LRADC's
@@ -32,5 +38,6 @@
 #define RK_BACKLIGHT_DIR "/sys/class/backlight/backlight0"
 #define RK_FN_SW         SW_TABLET_MODE
 #define RK_WIFI_CHIP     1
+#define RK_GADGET        "/sys/kernel/config/usb_gadget/brick"
 
 #include "pixel2.c"

@@ -4,6 +4,6 @@ includedir=${prefix}/include
 
 Name: glesv2
 Description: Imagination's OpenGL ES 2 and 3 for the PowerVR GE8300
-Version: 1.11.5516664
+Version: 1.19.6345021
 Libs: -L${libdir} -lGLESv2
 Cflags: -I${includedir}

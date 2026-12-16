@@ -236,6 +236,19 @@ it = Capacità nominale
 vi = Dung lượng thiết kế
 ko = 설계 용량
 
+[about.panel]
+note = About, page 2: which screen panel the handheld was built with, as its system found it at the start; its value is the panel's chip, "jd9168", or about.unknown. Only on handhelds built with more than one panel.
+en = Panel
+zh-Hans = 屏幕型号
+es = Panel
+pt-BR = Painel
+fr = Dalle
+de = Panel
+ja = パネル
+it = Pannello
+vi = Tấm nền
+ko = 패널
+
 [about.the_name]
 note = The heading of About's third page: the story of the name, about.story.
 en = The name

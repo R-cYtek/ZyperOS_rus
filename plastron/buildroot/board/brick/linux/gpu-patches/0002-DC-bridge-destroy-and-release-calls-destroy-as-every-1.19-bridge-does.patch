@@ -1,0 +1,302 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] DC bridge: its destroy and release calls destroy, as every
+ 1.19 bridge does. This tree's display class bridge came from DDK 1.11,
+ where PVRSRVReleaseHandleUnlocked destroyed a handle and gave back the
+ release function's answer. In 1.19 it only drops a lookup's reference,
+ returns nothing, and destroying is PVRSRVDestroyHandleStagedUnlocked's
+ job, which every other 1.19 bridge here calls, and TrimUI's own 1.19
+ pvrsrvkm.ko calls in all seven of these (DCDeviceRelease,
+ DCSystemBufferRelease, DCDisplayContextDestroy, DCBufferFree,
+ DCBufferUnimport, DCBufferUnpin, DCBufferRelease). So none of them
+ destroyed anything, and none wrote its eError: the caller read back
+ whatever the reused bridge buffer held there. TrimUI's userspace retries
+ a destroy that answers RETRY, waiting between tries; a program that tore
+ down its display (the launcher at every exit: a port, Power Off, Auto
+ Off) never got past it, its sound still playing. Each now destroys the
+ handle and says how it went, RETRY and KERNEL_CCB_FULL included, as the
+ 1.19 bridges do. And the three calls that look up an array of handles
+ (DCDisplayContextConfigureCheck, DCDisplayContextConfigure,
+ DCBufferImport) zero the array first and, after, release only the ones
+ looked up, as 1.19's generated bridges do and TrimUI's module does
+ (its memset), so a lookup that fails halfway no longer drops references
+ it never took
+
+---
+diff --git a/generated/rogue/dc_bridge/server_dc_bridge.c b/generated/rogue/dc_bridge/server_dc_bridge.c
+index f63ebfa..9134421 100644
+--- a/generated/rogue/dc_bridge/server_dc_bridge.c
++++ b/generated/rogue/dc_bridge/server_dc_bridge.c
+@@ -258,13 +258,27 @@ PVRSRVBridgeDCDeviceRelease(IMG_UINT32 ui32DispatchTableEntry,
+ 	/* Lock over handle destruction. */
+ 	LockHandle(psConnection->psHandleBase);
+ 
+-	PVRSRVReleaseHandleUnlocked(psConnection->psHandleBase,
+-				    (IMG_HANDLE) psDCDeviceReleaseIN->
+-				    hDevice, PVRSRV_HANDLE_TYPE_DC_DEVICE);
++	psDCDeviceReleaseOUT->eError =
++	    PVRSRVDestroyHandleStagedUnlocked(psConnection->psHandleBase,
++					      (IMG_HANDLE) psDCDeviceReleaseIN->hDevice,
++					      PVRSRV_HANDLE_TYPE_DC_DEVICE);
++	if (unlikely
++	    ((psDCDeviceReleaseOUT->eError != PVRSRV_OK)
++	     && (psDCDeviceReleaseOUT->eError != PVRSRV_ERROR_KERNEL_CCB_FULL)
++	     && (psDCDeviceReleaseOUT->eError != PVRSRV_ERROR_RETRY)))
++	{
++		PVR_DPF((PVR_DBG_ERROR,
++			 "%s: %s",
++			 __func__, PVRSRVGetErrorString(psDCDeviceReleaseOUT->eError)));
++		UnlockHandle(psConnection->psHandleBase);
++		goto DCDeviceRelease_exit;
++	}
+ 
+ 	/* Release now we have destroyed handles. */
+ 	UnlockHandle(psConnection->psHandleBase);
+ 
++DCDeviceRelease_exit:
++
+ 	return 0;
+ }
+ 
+@@ -1068,13 +1082,27 @@ PVRSRVBridgeDCSystemBufferRelease(IMG_UINT32 ui32DispatchTableEntry,
+ 	/* Lock over handle destruction. */
+ 	LockHandle(psConnection->psHandleBase);
+ 
+-	PVRSRVReleaseHandleUnlocked(psConnection->psHandleBase,
+-				    (IMG_HANDLE) psDCSystemBufferReleaseIN->
+-				    hBuffer, PVRSRV_HANDLE_TYPE_DC_BUFFER);
++	psDCSystemBufferReleaseOUT->eError =
++	    PVRSRVDestroyHandleStagedUnlocked(psConnection->psHandleBase,
++					      (IMG_HANDLE) psDCSystemBufferReleaseIN->hBuffer,
++					      PVRSRV_HANDLE_TYPE_DC_BUFFER);
++	if (unlikely
++	    ((psDCSystemBufferReleaseOUT->eError != PVRSRV_OK)
++	     && (psDCSystemBufferReleaseOUT->eError != PVRSRV_ERROR_KERNEL_CCB_FULL)
++	     && (psDCSystemBufferReleaseOUT->eError != PVRSRV_ERROR_RETRY)))
++	{
++		PVR_DPF((PVR_DBG_ERROR,
++			 "%s: %s",
++			 __func__, PVRSRVGetErrorString(psDCSystemBufferReleaseOUT->eError)));
++		UnlockHandle(psConnection->psHandleBase);
++		goto DCSystemBufferRelease_exit;
++	}
+ 
+ 	/* Release now we have destroyed handles. */
+ 	UnlockHandle(psConnection->psHandleBase);
+ 
++DCSystemBufferRelease_exit:
++
+ 	return 0;
+ }
+ 
+@@ -1267,6 +1295,7 @@ PVRSRVBridgeDCDisplayContextConfigureCheck(IMG_UINT32 ui32DispatchTableEntry,
+ 		psBuffersInt =
+ 		    (DC_BUFFER **) (((IMG_UINT8 *) pArrayArgsBuffer) +
+ 				    ui32NextOffset);
++		OSCachedMemSet(psBuffersInt, 0, psDCDisplayContextConfigureCheckIN->ui32PipeCount * sizeof(DC_BUFFER *));
+ 		ui32NextOffset +=
+ 		    psDCDisplayContextConfigureCheckIN->ui32PipeCount *
+ 		    sizeof(DC_BUFFER *);
+@@ -1367,7 +1396,7 @@ PVRSRVBridgeDCDisplayContextConfigureCheck(IMG_UINT32 ui32DispatchTableEntry,
+ 		{
+ 
+ 			/* Unreference the previously looked up handle */
+-			if (hBuffersInt2[i])
++			if (psBuffersInt && psBuffersInt[i])
+ 			{
+ 				PVRSRVReleaseHandleUnlocked(psConnection->
+ 							    psHandleBase,
+@@ -1496,6 +1525,7 @@ PVRSRVBridgeDCDisplayContextConfigure(IMG_UINT32 ui32DispatchTableEntry,
+ 		psBuffersInt =
+ 		    (DC_BUFFER **) (((IMG_UINT8 *) pArrayArgsBuffer) +
+ 				    ui32NextOffset);
++		OSCachedMemSet(psBuffersInt, 0, psDCDisplayContextConfigureIN->ui32PipeCount * sizeof(DC_BUFFER *));
+ 		ui32NextOffset +=
+ 		    psDCDisplayContextConfigureIN->ui32PipeCount *
+ 		    sizeof(DC_BUFFER *);
+@@ -1607,7 +1637,7 @@ PVRSRVBridgeDCDisplayContextConfigure(IMG_UINT32 ui32DispatchTableEntry,
+ 		{
+ 
+ 			/* Unreference the previously looked up handle */
+-			if (hBuffersInt2[i])
++			if (psBuffersInt && psBuffersInt[i])
+ 			{
+ 				PVRSRVReleaseHandleUnlocked(psConnection->
+ 							    psHandleBase,
+@@ -1644,15 +1674,27 @@ PVRSRVBridgeDCDisplayContextDestroy(IMG_UINT32 ui32DispatchTableEntry,
+ 	/* Lock over handle destruction. */
+ 	LockHandle(psConnection->psHandleBase);
+ 
+-	PVRSRVReleaseHandleUnlocked(psConnection->psHandleBase,
+-				    (IMG_HANDLE)
+-				    psDCDisplayContextDestroyIN->
+-				    hDisplayContext,
+-				    PVRSRV_HANDLE_TYPE_DC_DISPLAY_CONTEXT);
++	psDCDisplayContextDestroyOUT->eError =
++	    PVRSRVDestroyHandleStagedUnlocked(psConnection->psHandleBase,
++					      (IMG_HANDLE) psDCDisplayContextDestroyIN->hDisplayContext,
++					      PVRSRV_HANDLE_TYPE_DC_DISPLAY_CONTEXT);
++	if (unlikely
++	    ((psDCDisplayContextDestroyOUT->eError != PVRSRV_OK)
++	     && (psDCDisplayContextDestroyOUT->eError != PVRSRV_ERROR_KERNEL_CCB_FULL)
++	     && (psDCDisplayContextDestroyOUT->eError != PVRSRV_ERROR_RETRY)))
++	{
++		PVR_DPF((PVR_DBG_ERROR,
++			 "%s: %s",
++			 __func__, PVRSRVGetErrorString(psDCDisplayContextDestroyOUT->eError)));
++		UnlockHandle(psConnection->psHandleBase);
++		goto DCDisplayContextDestroy_exit;
++	}
+ 
+ 	/* Release now we have destroyed handles. */
+ 	UnlockHandle(psConnection->psHandleBase);
+ 
++DCDisplayContextDestroy_exit:
++
+ 	return 0;
+ }
+ 
+@@ -1809,6 +1851,7 @@ PVRSRVBridgeDCBufferImport(IMG_UINT32 ui32DispatchTableEntry,
+ 		psImportInt =
+ 		    (PMR **) (((IMG_UINT8 *) pArrayArgsBuffer) +
+ 			      ui32NextOffset);
++		OSCachedMemSet(psImportInt, 0, psDCBufferImportIN->ui32NumPlanes * sizeof(PMR *));
+ 		ui32NextOffset +=
+ 		    psDCBufferImportIN->ui32NumPlanes * sizeof(PMR *);
+ 		hImportInt2 =
+@@ -1924,7 +1967,7 @@ PVRSRVBridgeDCBufferImport(IMG_UINT32 ui32DispatchTableEntry,
+ 		{
+ 
+ 			/* Unreference the previously looked up handle */
+-			if (hImportInt2[i])
++			if (psImportInt && psImportInt[i])
+ 			{
+ 				PVRSRVReleaseHandleUnlocked(psConnection->
+ 							    psHandleBase,
+@@ -1969,13 +2012,27 @@ PVRSRVBridgeDCBufferFree(IMG_UINT32 ui32DispatchTableEntry,
+ 	/* Lock over handle destruction. */
+ 	LockHandle(psConnection->psHandleBase);
+ 
+-	PVRSRVReleaseHandleUnlocked(psConnection->psHandleBase,
+-				    (IMG_HANDLE) psDCBufferFreeIN->hBuffer,
+-				    PVRSRV_HANDLE_TYPE_DC_BUFFER);
++	psDCBufferFreeOUT->eError =
++	    PVRSRVDestroyHandleStagedUnlocked(psConnection->psHandleBase,
++					      (IMG_HANDLE) psDCBufferFreeIN->hBuffer,
++					      PVRSRV_HANDLE_TYPE_DC_BUFFER);
++	if (unlikely
++	    ((psDCBufferFreeOUT->eError != PVRSRV_OK)
++	     && (psDCBufferFreeOUT->eError != PVRSRV_ERROR_KERNEL_CCB_FULL)
++	     && (psDCBufferFreeOUT->eError != PVRSRV_ERROR_RETRY)))
++	{
++		PVR_DPF((PVR_DBG_ERROR,
++			 "%s: %s",
++			 __func__, PVRSRVGetErrorString(psDCBufferFreeOUT->eError)));
++		UnlockHandle(psConnection->psHandleBase);
++		goto DCBufferFree_exit;
++	}
+ 
+ 	/* Release now we have destroyed handles. */
+ 	UnlockHandle(psConnection->psHandleBase);
+ 
++DCBufferFree_exit:
++
+ 	return 0;
+ }
+ 
+@@ -1991,13 +2048,27 @@ PVRSRVBridgeDCBufferUnimport(IMG_UINT32 ui32DispatchTableEntry,
+ 	/* Lock over handle destruction. */
+ 	LockHandle(psConnection->psHandleBase);
+ 
+-	PVRSRVReleaseHandleUnlocked(psConnection->psHandleBase,
+-				    (IMG_HANDLE) psDCBufferUnimportIN->
+-				    hBuffer, PVRSRV_HANDLE_TYPE_DC_BUFFER);
++	psDCBufferUnimportOUT->eError =
++	    PVRSRVDestroyHandleStagedUnlocked(psConnection->psHandleBase,
++					      (IMG_HANDLE) psDCBufferUnimportIN->hBuffer,
++					      PVRSRV_HANDLE_TYPE_DC_BUFFER);
++	if (unlikely
++	    ((psDCBufferUnimportOUT->eError != PVRSRV_OK)
++	     && (psDCBufferUnimportOUT->eError != PVRSRV_ERROR_KERNEL_CCB_FULL)
++	     && (psDCBufferUnimportOUT->eError != PVRSRV_ERROR_RETRY)))
++	{
++		PVR_DPF((PVR_DBG_ERROR,
++			 "%s: %s",
++			 __func__, PVRSRVGetErrorString(psDCBufferUnimportOUT->eError)));
++		UnlockHandle(psConnection->psHandleBase);
++		goto DCBufferUnimport_exit;
++	}
+ 
+ 	/* Release now we have destroyed handles. */
+ 	UnlockHandle(psConnection->psHandleBase);
+ 
++DCBufferUnimport_exit:
++
+ 	return 0;
+ }
+ 
+@@ -2090,14 +2161,27 @@ PVRSRVBridgeDCBufferUnpin(IMG_UINT32 ui32DispatchTableEntry,
+ 	/* Lock over handle destruction. */
+ 	LockHandle(psConnection->psHandleBase);
+ 
+-	PVRSRVReleaseHandleUnlocked(psConnection->psHandleBase,
+-				    (IMG_HANDLE) psDCBufferUnpinIN->
+-				    hPinHandle,
+-				    PVRSRV_HANDLE_TYPE_DC_PIN_HANDLE);
++	psDCBufferUnpinOUT->eError =
++	    PVRSRVDestroyHandleStagedUnlocked(psConnection->psHandleBase,
++					      (IMG_HANDLE) psDCBufferUnpinIN->hPinHandle,
++					      PVRSRV_HANDLE_TYPE_DC_PIN_HANDLE);
++	if (unlikely
++	    ((psDCBufferUnpinOUT->eError != PVRSRV_OK)
++	     && (psDCBufferUnpinOUT->eError != PVRSRV_ERROR_KERNEL_CCB_FULL)
++	     && (psDCBufferUnpinOUT->eError != PVRSRV_ERROR_RETRY)))
++	{
++		PVR_DPF((PVR_DBG_ERROR,
++			 "%s: %s",
++			 __func__, PVRSRVGetErrorString(psDCBufferUnpinOUT->eError)));
++		UnlockHandle(psConnection->psHandleBase);
++		goto DCBufferUnpin_exit;
++	}
+ 
+ 	/* Release now we have destroyed handles. */
+ 	UnlockHandle(psConnection->psHandleBase);
+ 
++DCBufferUnpin_exit:
++
+ 	return 0;
+ }
+ 
+@@ -2198,15 +2282,27 @@ PVRSRVBridgeDCBufferRelease(IMG_UINT32 ui32DispatchTableEntry,
+ 	/* Lock over handle destruction. */
+ 	LockHandle(psConnection->psProcessHandleBase->psHandleBase);
+ 
+-	PVRSRVReleaseHandleUnlocked(psConnection->psProcessHandleBase->
+-				    psHandleBase,
+-				    (IMG_HANDLE) psDCBufferReleaseIN->
+-				    hExtMem,
+-				    PVRSRV_HANDLE_TYPE_DEVMEM_MEM_IMPORT);
++	psDCBufferReleaseOUT->eError =
++	    PVRSRVDestroyHandleStagedUnlocked(psConnection->psProcessHandleBase->psHandleBase,
++					      (IMG_HANDLE) psDCBufferReleaseIN->hExtMem,
++					      PVRSRV_HANDLE_TYPE_DEVMEM_MEM_IMPORT);
++	if (unlikely
++	    ((psDCBufferReleaseOUT->eError != PVRSRV_OK)
++	     && (psDCBufferReleaseOUT->eError != PVRSRV_ERROR_KERNEL_CCB_FULL)
++	     && (psDCBufferReleaseOUT->eError != PVRSRV_ERROR_RETRY)))
++	{
++		PVR_DPF((PVR_DBG_ERROR,
++			 "%s: %s",
++			 __func__, PVRSRVGetErrorString(psDCBufferReleaseOUT->eError)));
++		UnlockHandle(psConnection->psProcessHandleBase->psHandleBase);
++		goto DCBufferRelease_exit;
++	}
+ 
+ 	/* Release now we have destroyed handles. */
+ 	UnlockHandle(psConnection->psProcessHandleBase->psHandleBase);
+ 
++DCBufferRelease_exit:
++
+ 	return 0;
+ }
+ 

@@ -945,16 +945,28 @@ int main(void)
 		write_file(p, "rom");
 		sg_reset();
 		g_sg_has = "Indie Game";
+		CHECK(art_covers_source("Homebrew Shelf"),
+		      "with a key the shelf has a source: a count has its covers to look for");
 		CHECK(run_on("Homebrew Shelf", NULL, &st) == 0, "the run did not finish");
 		CHECK(st.found == 1, "found %d on the shelf, wanted 1", st.found);
 		CHECK(!st.problem[0], "a shelf SteamGridDB served reports \"%s\"", st.problem);
 		snprintf(p, sizeof p, "%s/Homebrew Shelf/.media/Indie Game.png", g_root);
 		remove(p);
 		g_sg_key = false;
+		g_sg_asked = 0;
+		/* No source: the run looks for none of its covers, and a count
+		 * (scraper_count_sys) has none to look for, by the same rule. My
+		 * R36S's Ports said covers to download that no run fetched. */
+		CHECK(!art_covers_source("Homebrew Shelf"),
+		      "with no key the shelf has no source: a count would say covers no run looks for");
 		CHECK(run_on("Homebrew Shelf", NULL, &st) == 0, "the run did not finish");
 		CHECK(strstr(st.problem, "not in the table") != NULL,
 		      "with no key the shelf should say it is not in the table: \"%s\"",
 		      st.problem);
+		CHECK(st.looked == 0 && g_nreq == 0 && !g_sg_asked,
+		      "a shelf with no source: looked %d, %d requests, SteamGridDB asked %d; wanted none",
+		      st.looked, g_nreq, g_sg_asked);
+		CHECK(art_covers_source("Game Boy"), "a shelf libretro has a collection for has a source");
 		sg_reset();
 	}
 
