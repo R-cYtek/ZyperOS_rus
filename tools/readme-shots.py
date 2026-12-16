@@ -216,6 +216,11 @@ SHOTS={
     'scraper':('demo','PS1',['--scraper-page','1']),
     # MENU > Games > Downloads, the hub (DESIGN.md 11.53), for the box art post
     'downloads':('demo','PS1',['--downloads','0']),
+    # The blog's Developer Mode post: MENU > Developer Mode's page on the
+    # cable (the shot's own address and password, as i18n-shots' dev-page),
+    # and Developer Tools' list on its System group (DESIGN.md 11.80)
+    'dev-page':('demo','PS1',['--dev-page','0']),
+    'devtools':('demo','PS1',['--devtools','list-system']),
     'update':('demo','PS1',['--update']),
     # The screensaver (DESIGN.md 11.37) over the focused game's screenshot,
     # which is the picture its video snap would be
