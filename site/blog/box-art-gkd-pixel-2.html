@@ -4,7 +4,7 @@ summary: Covers from libretro, ScreenScraper and SteamGridDB, fetched on the han
 crumb: Box art and video previews
 topic: guide
 published: 2026-11-07
-updated: 2026-12-07
+updated: 2026-12-16
 image: scraper
 image_alt: MENU > Games > Scraper in ZyperOS: each system's icon, and what a run will get, covers and videos
 related: retroachievements-gkd-pixel-2, add-games-gkd-pixel-2, gkd-pixel-2-wifi-adapter
@@ -13,7 +13,7 @@ weight: 30
 <p>A shelf of covers is easier to browse than a list of file names. On many systems for the GKD Pixel 2 you scrape box art on a computer and copy it over. ZyperOS fetches it on the handheld itself, from three sources, and can turn a cover into a few seconds of the game. This guide shows how, and what to do for a game no source has.</p>
 
 <p class="note">These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
-<p class="note">The Scraper works the same way on the TrimUI Brick, the TrimUI Smart Pro and the R36S. The Brick and the Smart Pro have Wi-Fi built in; the R36S needs a USB Wi-Fi adapter, as the Pixel 2 does.</p>
+<p class="note">The Scraper works the same way on the TrimUI handhelds and on the R36S and the handhelds on its card. The TrimUI handhelds have Wi-Fi built in; the R36S and the handhelds on its card take a USB Wi-Fi adapter, as the Pixel 2 does.</p>
 
 <h2>The short answer</h2>
 <ol>
@@ -30,13 +30,13 @@ weight: 30
 <table>
   <thead><tr><th scope="col">Source</th><th scope="col">Account</th><th scope="col">What it brings</th></tr></thead>
   <tbody>
-    <tr><th scope="row">ScreenScraper</th><td>A free ScreenScraper account, linked in Scraper's Settings</td><td>Covers, plus each game's name, year, genre and synopsis, and the video snaps. Asked first when linked.</td></tr>
+    <tr><th scope="row">ScreenScraper</th><td>A free ScreenScraper account, linked in <strong>MENU &gt; Connections &gt; ScreenScraper</strong></td><td>Covers, plus each game's name, year, genre and synopsis, and the video snaps. Asked first when linked.</td></tr>
     <tr><th scope="row">libretro</th><td>None</td><td>Covers from libretro's thumbnail collection, by file name, and for zipped games by checksum.</td></tr>
     <tr><th scope="row">SteamGridDB</th><td>Your own free API key</td><td>Portrait covers for what the other two lack, such as homebrew, hacks and ports. Asked last.</td></tr>
   </tbody>
 </table>
 </div>
-<p class="note">ScreenScraper also needs a developer pair that each ZyperOS build is made with. A build without it says <code>not in this build</code> in Scraper's Settings, and the fetch uses libretro and SteamGridDB.</p>
+<p class="note">ScreenScraper also needs a developer pair that each ZyperOS build is made with. A build without it says <code>not in this build</code> on ScreenScraper's row in MENU &gt; Connections, and the fetch uses libretro and SteamGridDB.</p>
 
 <h3>libretro: matching by checksum</h3>
 <p>libretro files its covers under the game's name in No-Intro's catalog. A zip records its ROM's checksum, so when the file name does not match, ZyperOS looks the game up by that checksum instead, and a file with an old or odd name still finds its box.</p>
