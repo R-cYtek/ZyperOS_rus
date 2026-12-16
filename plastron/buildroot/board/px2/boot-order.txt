@@ -18,7 +18,7 @@
 bin/busybox
 etc/inittab
 etc/init.d/splash
-usr/bin/splash
+usr/lib/zyperos/splash
 usr/share/splash/frames.bin
 usr/sbin/hwdog
 

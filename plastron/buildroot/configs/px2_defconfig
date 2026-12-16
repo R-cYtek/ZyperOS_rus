@@ -83,8 +83,10 @@ BR2_PACKAGE_ALSA_LIB=y
 
 # Time zones, so local time can be any of them: ZyperOS's Date & Time chooses
 # one and sets TZ itself. The hardware clock keeps UTC, which is also the
-# system's own zone.
-BR2_TARGET_TZ_INFO=y
+# system's own zone. plastron's zoneinfo, not Buildroot's tzdata
+# (BR2_TARGET_TZ_INFO): the same database at a newer release
+# (package/zoneinfo/zoneinfo.mk says why).
+BR2_PACKAGE_ZONEINFO=y
 
 # The data partition for games and saves (rootfs-overlay/etc/init.d/
 # datapart): sfdisk and partx add it on the first boot, mkfs.exfat formats

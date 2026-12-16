@@ -3358,6 +3358,20 @@ colors are 3's roles, the radii 6's at the Pixel 2's 0.625 (panel 18, card
 curves and times; `tools/designdef.py` writes them into the page's token
 block. *(My picks in the File Transfer lab, 2026-11-05.)*
 
+ZyperOS Installer's page (`installer/ui/`) wears the same token block, copied,
+with sizes of its own for a window read at a desk: the type 4's roles at
+**title** 24, **label** 17, **menu** 15, **meta** 13; the radii the page's but
+panel 16, row 10 and chip 6; a frame of 1.5; and the motion 8's curves and
+times as they are. Its Android app has the same sizes, so a change lands in
+both: `tools/designdef.py`'s INSTALLER table writes them into the page's
+`generated:installer` block and the app's `ui/Design.kt`. The app moves as the
+page does: a step comes in from 4 dp low in **move**, a fill or a ring changes
+in **quick**, a control presses to 98% in **press**, the bar follows in
+**quick**, and Zyper hops in twice (**zyper-hop**) when a card is done. Its
+text keeps Material's body style (a 24 sp line, 0.5 sp between letters), and
+after the Handheld step the handheld chosen stands beside each step's
+question, 74 dp. *(My picks in the Android installer lab, 2026-12-16.)*
+
 - **The PIN**: a **panel** over the ground, Zyper over the heading, four
   boxes of one digit (fields: **ground** in an **edge** line, **accent-ink**
   when focused). The page goes to the device as the fourth digit lands; a

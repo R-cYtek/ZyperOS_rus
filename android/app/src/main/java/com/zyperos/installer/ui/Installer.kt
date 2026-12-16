@@ -1,6 +1,23 @@
 package com.zyperos.installer.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,7 +143,7 @@ fun InstallerScreen(
                         .verticalScroll(scroll)
                         .padding(horizontal = PAD, vertical = 4.dp)
                 ) {
-                    StepPage(s, pages, z, act, posters)
+                    StepIn(s.step) { StepPage(s, pages, z, act, posters) }
                 }
                 Bottom(s, pages, z, act)
             }
@@ -267,7 +284,7 @@ private fun Track(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
                             .padding(horizontal = if (tightNow) 1.dp else 3.dp)
                             .width(if (tightNow) 4.dp else 10.dp)
                             .height(Design.FRAME.dp)
-                            .background(if (i - 1 < ok.size && ok[i - 1] && i - 1 != at) z.accentInk else z.edge)
+                            .background(quickColor(if (i - 1 < ok.size && ok[i - 1] && i - 1 != at) z.accentInk else z.edge, "joiner"))
                     )
                 }
                 Row(
@@ -283,12 +300,15 @@ private fun Track(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
                         Text(
                             name, maxLines = 1, fontFamily = Lexend, fontSize = Design.TYPE_META.sp,
                             fontWeight = if (now) FontWeight.SemiBold else FontWeight.Normal,
-                            color = when {
-                                now -> z.text
-                                bad -> z.warning
-                                done -> z.textSoft
-                                else -> z.textDim
-                            },
+                            color = quickColor(
+                                when {
+                                    now -> z.text
+                                    bad -> z.warning
+                                    done -> z.textSoft
+                                    else -> z.textDim
+                                },
+                                "name",
+                            ),
                         )
                     }
                 }
@@ -325,19 +345,68 @@ fun WriteTrack(z: ZyColors, steps: List<Step>) {
 
 // ---- the steps -------------------------------------------------------------------------------
 
-/** The question the step asks, and a line under it */
+/** The handheld chosen, beside each step's question after the Handheld step: its poster and its name */
+private class Beside(val poster: Posters.Poster, val name: String)
+
+private val LocalBeside = compositionLocalOf<Beside?> { null }
+
+/** How big the handheld's poster is beside a step's question */
+private val BESIDE = 74.dp
+
+/**
+ * A title's text: Material's text style, as all the app's text has it, with the line Material
+ * gives a heading of its size (headlineSmall's, at 24 sp) rather than its 24 sp body line, which
+ * would close up a title of two lines
+ */
+@Composable
+fun titleLine() = MaterialTheme.typography.headlineSmall.lineHeight
+
+/**
+ * The question the step asks, and a line under it; after the Handheld step, the handheld chosen
+ * beside it, small, as the desktop page has its model in a column of its own
+ */
 @Composable
 private fun Head(title: String, sub: String?, z: ZyColors) {
-    Column(Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 18.dp)) {
-        Text(title, color = z.text, fontFamily = Lexend, fontWeight = FontWeight.SemiBold, fontSize = Design.TYPE_TITLE.sp)
-        if (sub != null) {
-            Text(sub, color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp, modifier = Modifier.padding(top = 4.dp))
+    val beside = LocalBeside.current
+    Row(
+        Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title, color = z.text, fontFamily = Lexend, fontWeight = FontWeight.SemiBold, fontSize = Design.TYPE_TITLE.sp,
+                lineHeight = titleLine(),
+            )
+            if (sub != null) {
+                Text(sub, color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        if (beside != null) {
+            Column(Modifier.width(BESIDE), horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(
+                    bitmap = beside.poster.image, contentDescription = null, contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(BESIDE),
+                )
+                Text(
+                    beside.name, color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun StepPage(s: UiState, pages: Pages, z: ZyColors, act: Actions, posters: Posters?) {
+    val device = s.device.takeIf { s.step != Step.DEVICE }
+    val beside = device?.let { d -> posters?.get(d)?.let { Beside(it, pages.deviceName(d)) } }
+    CompositionLocalProvider(LocalBeside provides beside) {
+        Steps(s, pages, z, act, posters)
+    }
+}
+
+@Composable
+private fun Steps(s: UiState, pages: Pages, z: ZyColors, act: Actions, posters: Posters?) {
     when (s.step) {
         Step.DEVICE -> DeviceStep(s, pages, z, act, posters)
         Step.CARD -> CardStep(s, pages, z, act)
@@ -386,13 +455,15 @@ private fun DeviceStep(s: UiState, pages: Pages, z: ZyColors, act: Actions, post
                 val p = posters?.get(h.id)
                 val span = if (p != null && p.bodyMm.first > p.bodyMm.second && columns > 1) 2 else 1
                 val on = s.device == h.id
+                val source = remember { MutableInteractionSource() }
                 Column(
                     Modifier
                         .width(cell * span + gap * (span - 1))
+                        .pressed(source)
                         .clip(RoundedCornerShape(Design.RADIUS_PANEL.dp))
                         .background(z.surface)
-                        .border(BorderStroke(Design.FRAME.dp, if (on) z.accent else z.edge), RoundedCornerShape(Design.RADIUS_PANEL.dp))
-                        .clickable { act.device(h.id) },
+                        .border(BorderStroke(Design.FRAME.dp, quickColor(if (on) z.accent else z.edge, "frame")), RoundedCornerShape(Design.RADIUS_PANEL.dp))
+                        .clickable(source, LocalIndication.current) { act.device(h.id) },
                 ) {
                     if (p != null) {
                         Box(
@@ -865,7 +936,10 @@ fun Working(z: ZyColors, v: WorkingView, act: Actions, extra: @Composable () -> 
             .padding(horizontal = PAD, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(words(v.title), color = z.text, fontFamily = Lexend, fontWeight = FontWeight.SemiBold, fontSize = Design.TYPE_TITLE.sp, textAlign = TextAlign.Center)
+        Text(
+            words(v.title), color = z.text, fontFamily = Lexend, fontWeight = FontWeight.SemiBold, fontSize = Design.TYPE_TITLE.sp,
+            textAlign = TextAlign.Center, lineHeight = titleLine(),
+        )
         Text(
             words(v.sub), color = z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_META.sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp, bottom = 28.dp),
@@ -880,16 +954,19 @@ fun Working(z: ZyColors, v: WorkingView, act: Actions, extra: @Composable () -> 
                         Modifier
                             .size(20.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(if (done) z.accent else Color.Transparent)
+                            .background(quickColor(if (done) z.accent else Color.Transparent, "fill"))
                             .border(
-                                BorderStroke(if (now) 2.dp else Design.FRAME.dp, if (done) Color.Transparent else if (now) z.accentInk else z.edge),
+                                BorderStroke(
+                                    if (now) 2.dp else Design.FRAME.dp,
+                                    quickColor(if (done) Color.Transparent else if (now) z.accentInk else z.edge, "frame"),
+                                ),
                                 RoundedCornerShape(50),
                             ),
                         contentAlignment = Alignment.Center,
                     ) { if (done) Glyph(Glyphs.TICK, z.onAccent, 11.dp, width = 3f) }
                     Text(
                         stringResource(st.label), fontFamily = Lexend, fontSize = Design.TYPE_META.sp,
-                        color = if (now) z.text else if (done) z.textSoft else z.textDim,
+                        color = quickColor(if (now) z.text else if (done) z.textSoft else z.textDim, "label"),
                     )
                 }
             }
@@ -909,9 +986,23 @@ fun Working(z: ZyColors, v: WorkingView, act: Actions, extra: @Composable () -> 
     }
 }
 
-/** DESIGN.md 11.2's bar: track, and accent-ink as a mark; a third of it going to and fro while it can't say how far */
+/**
+ * DESIGN.md 11.2's bar: track, and accent-ink as a mark that follows the part done in quick,
+ * linear, as the page's; a third of it going to and fro while it can't say how far (the page's
+ * busy: 1.1 s each way, ease-in-out)
+ */
 @Composable
 private fun Bar(z: ZyColors, part: Float?) {
+    val shown by animateFloatAsState(part ?: 0.3f, tween(Design.T_QUICK, easing = LinearEasing), label = "part")
+    val busy = if (part == null) {
+        val to by rememberInfiniteTransition(label = "busy").animateFloat(
+            -0.3f, 2.6f, infiniteRepeatable(tween(1100, easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)), RepeatMode.Reverse),
+            label = "busy",
+        )
+        to
+    } else {
+        0f
+    }
     Box(
         Modifier
             .widthIn(max = 460.dp)
@@ -922,8 +1013,9 @@ private fun Bar(z: ZyColors, part: Float?) {
     ) {
         Box(
             Modifier
-                .fillMaxWidth(part ?: 0.3f)
+                .fillMaxWidth(if (part == null) 0.3f else shown)
                 .height(6.dp)
+                .graphicsLayer { translationX = busy * size.width }
                 .clip(RoundedCornerShape(3.dp))
                 .background(z.accentInk)
         )
@@ -965,11 +1057,28 @@ fun finishedOf(f: Finished): FinishedView {
 @Composable
 fun FinishedScreen(z: ZyColors, f: Finished, act: Actions) = FinishedPage(z, finishedOf(f), act)
 
+/**
+ * Where Zyper is at [t] of a hop, as the page's @keyframes hop has it: up a 4 dp cell at a time
+ * (cells of 4 at 120 dp), 16 dp at the top, and down again, each step held until the next
+ */
+private fun hopRise(t: Float): androidx.compose.ui.unit.Dp {
+    val steps = floatArrayOf(0.029f, 0.088f, 0.155f, 0.244f, 0.476f, 0.565f, 0.632f, 0.691f)
+    val up = intArrayOf(4, 8, 12, 16, 12, 8, 4, 0)
+    var y = 0
+    for (i in steps.indices) if (t >= steps[i]) y = up[i]
+    return (-y).dp
+}
+
 /** Zyper for the moment that matters, or looking the other way when it failed */
 @Composable
 fun FinishedPage(z: ZyColors, v: FinishedView, act: Actions) {
     val context = LocalContext.current
     val zyper = remember(v.ok) { runCatching { Zyper.load(context, if (v.ok) "zyper" else "zyper-wrong") }.getOrNull() }
+    val land = remember(v.ok) { if (v.ok) runCatching { Zyper.load(context, "zyper-land") }.getOrNull() else null }
+    // He hops in twice when it worked, as on the page (.zyper.hop): zyper-hop each, a whole hop
+    // a step at a time
+    val hop = remember(v) { Animatable(if (v.ok) 0f else 2f) }
+    LaunchedEffect(v) { if (v.ok) hop.animateTo(2f, tween(2 * Design.T_ZYPER_HOP, easing = LinearEasing)) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     Column(
         Modifier
@@ -978,8 +1087,13 @@ fun FinishedPage(z: ZyColors, v: FinishedView, act: Actions) {
             .padding(horizontal = PAD, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        zyper?.Draw(120.dp, Modifier.padding(bottom = 14.dp))
-        Text(words(v.title), color = z.text, fontFamily = Lexend, fontWeight = FontWeight.SemiBold, fontSize = Design.TYPE_TITLE.sp, textAlign = TextAlign.Center)
+        val t = if (hop.value >= 2f) 1f else hop.value % 1f
+        val still = if (land != null && t >= 0.743f && t < 0.978f) land else zyper
+        still?.Draw(120.dp, Modifier.padding(bottom = 14.dp).offset(y = hopRise(t)))
+        Text(
+            words(v.title), color = z.text, fontFamily = Lexend, fontWeight = FontWeight.SemiBold, fontSize = Design.TYPE_TITLE.sp,
+            textAlign = TextAlign.Center, lineHeight = titleLine(),
+        )
         Text(
             words(v.head), color = if (v.bad) z.warning else z.textSoft, fontFamily = Lexend, fontSize = Design.TYPE_MENU.sp,
             textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 480.dp).padding(top = 4.dp, bottom = 6.dp),

@@ -151,7 +151,7 @@ start() {
 		closed_report "$missing" "$boot_status" "$boot_said" > /tmp/zyperos-no-start.txt 2>&1
 		echo "$missing" > /tmp/zyperos-no-start
 		kill $(pidof splash) 2>/dev/null
-		splash missing &
+		/usr/lib/zyperos/splash missing &
 		return
 	fi
 	mark closed

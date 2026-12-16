@@ -156,7 +156,7 @@ static bool probe_fill(probe_arg *a, const char *ifname, const char *peer)
 }
 #endif
 
-void cable_fresh(const cable_fresh_cfg *c)
+bool cable_fresh(const cable_fresh_cfg *c)
 {
 	char path[300], state[64] = "", carrier[8] = "";
 	bool configured, up;
@@ -167,7 +167,7 @@ void cable_fresh(const cable_fresh_cfg *c)
 
 	if (hwput_busy()) {
 		fprintf(stderr, "usb: no fresh link: the controller is still in a write\n");
-		return;
+		return false;
 	}
 	snprintf(path, sizeof path, "%s/state", c->udc);
 	read_word(path, state, sizeof state);
@@ -193,7 +193,7 @@ void cable_fresh(const cable_fresh_cfg *c)
 	if (!link_fresh_ask(c->just_bound, c->state_tells, configured, up)) {
 		if (!link_wants_fresh(c->just_bound, c->state_tells, configured, up, false)) {
 			fprintf(stderr, "usb: the link was bound a moment ago: no fresh link\n");
-			return;
+			return false;
 		}
 		fprintf(stderr, "usb: the link is not whole (%s, carrier %s): a fresh link\n",
 		        state[0] ? state : "no state", up ? "on" : "off");
@@ -214,5 +214,5 @@ void cable_fresh(const cable_fresh_cfg *c)
 		job.need = probe_needs_fresh;
 		job.arg = &probe;
 	}
-	hwput_run(&job, false);
+	return hwput_run(&job, false) == HWPUT_STARTED;
 }

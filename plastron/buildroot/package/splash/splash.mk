@@ -89,8 +89,19 @@ endef
 # --first-start), from ZyperOS's res/boot/first-start. And cardcheck.sh,
 # which each device's datapart sources around the card's check, so the boot
 # screen can show how far it is.
+#
+# The program goes in /usr/lib/zyperos, with ZyperOS's other programs that
+# only the system starts (cableid, lastoff), and not in the PATH: many of
+# PortMaster's ports carry a picture tool of the same name in their tools/
+# folder and run it as plain `splash "splash.png" 5000 &`, with that folder
+# at the END of their PATH. With this one in /usr/bin they ran ours instead:
+# the boot animation took the display and kept it, and the port's game
+# played behind it, never on the panel (Mini Doom II on the R36S, its
+# SDL "Could not set videomode on CRTC." and "Could not queue pageflip:
+# -13"). Its name stays splash, which is what the boards' scripts and the
+# launcher look for (pidof splash, /proc/<pid>/comm).
 define SPLASH_INSTALL_TARGET_CMDS
-	$(INSTALL) -D -m 0755 $(@D)/splash $(TARGET_DIR)/usr/bin/splash
+	$(INSTALL) -D -m 0755 $(@D)/splash $(TARGET_DIR)/usr/lib/zyperos/splash
 	$(INSTALL) -D -m 0644 $(SPLASH_PKGDIR)/$(SPLASH_FRAMES) $(TARGET_DIR)/usr/share/splash/frames.bin
 	$(SPLASH_INSTALL_FIRST_START)
 	$(INSTALL) -d $(TARGET_DIR)/usr/share/splash/slow

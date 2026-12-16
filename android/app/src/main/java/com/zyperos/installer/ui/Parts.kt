@@ -6,7 +6,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -157,12 +159,17 @@ fun Choice(
         warn || erases -> z.warning
         else -> z.textDim
     }
+    val source = remember { MutableInteractionSource() }
     Row(
         Modifier
             .fillMaxWidth()
+            .pressed(source)
             .clip(RoundedCornerShape(Design.RADIUS_ROW.dp))
-            .background(fill)
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+            .background(quickColor(fill, "fill"))
+            .then(
+                if (onClick != null) Modifier.clickable(source, LocalIndication.current, enabled = enabled, onClick = onClick)
+                else Modifier
+            )
             .heightIn(min = 48.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -174,14 +181,14 @@ fun Choice(
                 erases -> z.warning
                 else -> z.textSoft
             }
-            Mark(glyph, z, ink, if (on) onFill.copy(alpha = if (erases) 0.16f else 0.12f) else z.raised)
+            Mark(glyph, z, quickColor(ink, "mark"), quickColor(if (on) onFill.copy(alpha = if (erases) 0.16f else 0.12f) else z.raised, "markFill"))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, color = titleInk, fontFamily = Lexend, fontWeight = FontWeight.SemiBold, fontSize = Design.TYPE_MENU.sp)
-            if (line != null) Text(line, color = lineInk, fontFamily = Lexend, fontSize = Design.TYPE_META.sp)
+            Text(title, color = quickColor(titleInk, "title"), fontFamily = Lexend, fontWeight = FontWeight.SemiBold, fontSize = Design.TYPE_MENU.sp)
+            if (line != null) Text(line, color = quickColor(lineInk, "line"), fontFamily = Lexend, fontSize = Design.TYPE_META.sp)
         }
         if (!value.isNullOrEmpty()) {
-            Text(value, color = if (on) onFill else z.textDim, fontFamily = Lexend, fontSize = Design.TYPE_MENU.sp, maxLines = 1)
+            Text(value, color = quickColor(if (on) onFill else z.textDim, "value"), fontFamily = Lexend, fontSize = Design.TYPE_MENU.sp, maxLines = 1)
         }
     }
 }
@@ -211,18 +218,20 @@ fun PageButton(
         else -> z.text
     }
     val frame = if (go && enabled) Color.Transparent else z.edge
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier
+            .pressed(source)
             .clip(RoundedCornerShape(Design.RADIUS_ROW.dp))
-            .background(fill)
-            .border(BorderStroke(Design.FRAME.dp, frame), RoundedCornerShape(Design.RADIUS_ROW.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .background(quickColor(fill, "fill"))
+            .border(BorderStroke(Design.FRAME.dp, quickColor(frame, "frame")), RoundedCornerShape(Design.RADIUS_ROW.dp))
+            .clickable(source, LocalIndication.current, enabled = enabled, onClick = onClick)
             .heightIn(min = 44.dp)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text, color = ink, fontFamily = Lexend, fontWeight = if (go) FontWeight.SemiBold else FontWeight.Normal,
+            text, color = quickColor(ink, "ink"), fontFamily = Lexend, fontWeight = if (go) FontWeight.SemiBold else FontWeight.Normal,
             fontSize = Design.TYPE_MENU.sp, textAlign = TextAlign.Center,
         )
     }
@@ -231,12 +240,14 @@ fun PageButton(
 /** A link: accent-ink words, no frame (the review's Change, the Systems step's All and None) */
 @Composable
 fun Link(z: ZyColors, text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
     Text(
-        text, color = if (enabled) z.accentInk else z.textDim.copy(alpha = 0.5f), fontFamily = Lexend,
+        text, color = quickColor(if (enabled) z.accentInk else z.textDim.copy(alpha = 0.5f), "ink"), fontFamily = Lexend,
         fontSize = Design.TYPE_META.sp,
         modifier = Modifier
+            .pressed(source)
             .clip(RoundedCornerShape(Design.RADIUS_ROW.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(source, LocalIndication.current, enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
     )
 }
@@ -271,14 +282,14 @@ fun Ring(z: ZyColors, now: Boolean, done: Boolean, bad: Boolean, number: String?
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(fill)
-            .border(BorderStroke(Design.FRAME.dp, frame), CircleShape),
+            .background(quickColor(fill, "fill"))
+            .border(BorderStroke(Design.FRAME.dp, quickColor(frame, "frame")), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         when {
             done && !now -> Glyph(Glyphs.TICK, if (bad) z.warning else z.accentInk, 13.dp, width = 3f)
             number != null -> Text(
-                number, color = if (now) z.onAccent else if (bad) z.warning else z.textDim,
+                number, color = quickColor(if (now) z.onAccent else if (bad) z.warning else z.textDim, "number"),
                 fontFamily = Lexend, fontSize = 11.5.sp,
             )
         }

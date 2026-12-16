@@ -26,7 +26,8 @@ BR2_TARGET_GENERIC_HOSTNAME="smartpros"
 BR2_TARGET_GENERIC_ISSUE="smartpros"
 BR2_INIT_BUSYBOX=y
 BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
-BR2_TARGET_TZ_INFO=y
+# Time zones: plastron's zoneinfo, as on the Pixel 2 (package/zoneinfo/zoneinfo.mk)
+BR2_PACKAGE_ZONEINFO=y
 # The Brick's patches, then this board's after them: hciattach's aic type
 # follows the Brick's xradio one (board/smartpros/patches/bluez5_utils)
 BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_PX2_PATH)/board/zyperos/patches $(BR2_EXTERNAL_PX2_PATH)/board/brick/patches $(BR2_EXTERNAL_PX2_PATH)/board/smartpros/patches"
