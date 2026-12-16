@@ -2190,6 +2190,8 @@ achievements measuring the same value with only the target different, or
 named alike but for a trailing "I", "II" or "2") has one progress notice, the
 nearest level not earned, where it had one for every level *(2026-11-26, from
 metior: "Supressing redundant RetroAchievements")*; unlocks are as they were.
+MENU > Connections > RetroAchievements > **Progress Pop-ups**, On as it ships,
+turns every progress notice off; unlocks and the list's counts stay.
 The achievements list (a game's Achievements row) has the badge at the start
 of every row, greyed and faded until earned, and the count where the points
 are while it moves. *(My picks in the achievements lab,
@@ -8313,8 +8315,10 @@ Snaps** (11.19's page), **Names and Details** (On or Off), **On the Card**
 question (11.3); Covers and Names say why they are not deleted here).
 
 **The accounts** are not Downloads' but MENU > Connections' last two rows,
-**ScreenScraper** and **RetroAchievements**, under Developer Mode, and each
-row is the account's page: no page opens from it. *(My picks in the accounts
+**ScreenScraper** and **RetroAchievements**, under Developer Mode.
+ScreenScraper's row is the account's page: no page opens from it.
+RetroAchievements' opens one: **Account**, which says and does what the row
+says, and **Progress Pop-ups** (11.7). *(My picks in the accounts
 lab, 2026-12-08 and 12-09: the row carries the state and the action, at the
 bottom of Connections; a kind that needs an account opens Connections at its
 row; one phrase, `Link your account`, for both services. Until then they
@@ -8325,9 +8329,10 @@ with none, `Linked as tarik` with one, **Sign in again** after the last
 sign-in from the row failed or RetroAchievements refused the account in a
 download (until a sign-in works or the account goes; not kept over a
 power-off), and `Not in this build` for ScreenScraper in a build made
-without its key. A does what the value says: with none, the sign-in, the
-user name and then the password on one keyboard (11.5's; Done on the name
-goes on to the password with the keyboard up, MENU leaves it), then
+without its key. A (on RetroAchievements, A on its page's Account) does
+what the value says: with none, the sign-in, the user name and then the
+password on one keyboard (11.5's; Done on the name goes on to the password
+with the keyboard up, MENU leaves it), then
 `Signing in...` while the service is asked, and the row says how it went
 (Zyper's hop and `Linked as`, or a message why and **Sign in again**, Zyper's
 shrug); linked, one question, **Unlink** ("Unlink the ScreenScraper
