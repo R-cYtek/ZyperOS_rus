@@ -59,37 +59,14 @@ static menu_result search_key(app *a, void *ctx, in_button key, int sel)
 	return MENU_DONE;
 }
 
-/* True with the game picked in *shelf and *game: the menu is to close */
-bool search_screen(app *a, int *shelf, int *game)
+/* The keyboard and the list over `items` (n of them, `hits` room for as
+ * many); true with the one picked in *picked_item */
+static bool search_run(app *a, const sr_item *items, int n, sr_item *hits, sr_item *picked_item)
 {
 	static char query[64];
 	search_view v;
-	sr_item *items, *hits;
-	int i, k, n = 0, total = 0;
 	bool picked = false;
 
-	for (i = 0; i < a->sys.count; i++) total += sys_games(&a->view[i])->count;
-	if (total <= 0 || !(items = malloc((size_t)total * sizeof *items))) {
-		uisound_play(DS_SOUND_DENY);
-		return false;
-	}
-	/* Room for every game, so every one a query finds is listed */
-	if (!(hits = malloc((size_t)total * sizeof *hits))) {
-		free(items);
-		uisound_play(DS_SOUND_DENY);
-		return false;
-	}
-	for (i = 0; i < a->sys.count; i++) {
-		const sysview *sv = &a->view[i];
-
-		if (is_mp4(&a->sys.systems[i]) || sv->owner) continue;
-		const game_list *gl = sys_games_c(sv);
-
-		/* Every game, in its folders too: the hit is an index of
-		 * sys_games, which pick_launch opens the folder of */
-		for (k = 0; k < gl->count; k++)
-			items[n++] = (sr_item){ gl->items[k].title, gl->items[k].name, i, k };
-	}
 	memset(&v, 0, sizeof v);
 	v.a = a;
 	v.hit = hits;
@@ -118,11 +95,77 @@ bool search_screen(app *a, int *shelf, int *game)
 		v.pick = -1;
 		menu_run(a, &st, search_build, search_key, &v);
 		if (v.pick >= 0) {
-			*shelf = v.hit[v.pick].shelf;
-			*game = v.hit[v.pick].game;
+			*picked_item = v.hit[v.pick];
 			picked = true;
 		}
 	}
+	return picked;
+}
+
+/* True with the game picked in *shelf and *game: the menu is to close */
+bool search_screen(app *a, int *shelf, int *game)
+{
+	sr_item *items, *hits, got;
+	int i, k, n = 0, total = 0;
+	bool picked;
+
+	for (i = 0; i < a->sys.count; i++) total += sys_games(&a->view[i])->count;
+	if (total <= 0 || !(items = malloc((size_t)total * sizeof *items))) {
+		uisound_play(DS_SOUND_DENY);
+		return false;
+	}
+	/* Room for every game, so every one a query finds is listed */
+	if (!(hits = malloc((size_t)total * sizeof *hits))) {
+		free(items);
+		uisound_play(DS_SOUND_DENY);
+		return false;
+	}
+	for (i = 0; i < a->sys.count; i++) {
+		const sysview *sv = &a->view[i];
+
+		if (is_mp4(&a->sys.systems[i]) || sv->owner) continue;
+		const game_list *gl = sys_games_c(sv);
+
+		/* Every game, in its folders too: the hit is an index of
+		 * sys_games, which pick_launch opens the folder of */
+		for (k = 0; k < gl->count; k++)
+			items[n++] = (sr_item){ gl->items[k].title, gl->items[k].name, i, k };
+	}
+	picked = search_run(a, items, n, hits, &got);
+	if (picked) {
+		*shelf = got.shelf;
+		*game = got.game;
+	}
+	free(hits);
+	free(items);
+	return picked;
+}
+
+/* All Games' own Search Games (DESIGN.md 11.84): the same keyboard and
+ * list over its games, each named with its own system as MENU's are;
+ * true with the place picked in *place, for the shelf's cursor to land on
+ * (the menu closes onto it, nothing starts) */
+bool search_screen_places(app *a, int at, int *place)
+{
+	const sysview *v = &a->view[at];
+	sr_item *items, *hits, got;
+	int k, n = v->list.count;
+	bool picked;
+
+	if (!v->ref || n <= 0 || !(items = malloc((size_t)n * sizeof *items))) {
+		uisound_play(DS_SOUND_DENY);
+		return false;
+	}
+	if (!(hits = malloc((size_t)n * sizeof *hits))) {
+		free(items);
+		uisound_play(DS_SOUND_DENY);
+		return false;
+	}
+	/* The system a game is on names it in the list: its owner; the
+	 * place is what the cursor lands on */
+	for (k = 0; k < n; k++) items[k] = (sr_item){ v->ref[k]->title, v->ref[k]->name, v->owner[k], k };
+	picked = search_run(a, items, n, hits, &got);
+	if (picked) *place = got.game;
 	free(hits);
 	free(items);
 	return picked;

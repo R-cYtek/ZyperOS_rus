@@ -493,6 +493,10 @@ window.ZYPER_TOKENS = {
       "ms": 900,
       "curve": "-"
     },
+    "letter-hold": {
+      "ms": 700,
+      "curve": "-"
+    },
     "sheen": {
       "ms": 480,
       "curve": "turn"

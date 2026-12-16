@@ -1274,6 +1274,22 @@ for _name, _flags in (("home-recents", []), ("shelf-recents", ["--screen", "game
         _name, "The Legend of Zelda - The Minish Cap (USA).gba")
 
 
+# All Games (DESIGN.md 11.84), turned on: the home on its group, its shelf in
+# the List as it ships (each row's system at its end), in Covers and the Grid
+# with each card's system pill, its menu on Search Games, the letter a jump
+# lands on (Right in the List, the frame 400 ms on), and Home Systems' page
+# on its row, Off as it ships
+_ALL_ON = {"home.all": "on"}
+for _name, _flags in (("home-allgames", []),
+                      ("shelf-allgames", ["--screen", "games"]),
+                      ("shelf-allgames-covers", ["--screen", "games", "--view", "covers"]),
+                      ("shelf-allgames-grid", ["--screen", "games", "--view", "grid"]),
+                      ("allgames-menu", ["--screen", "games", "--menu", "Search Games"]),
+                      ("allgames-letter", ["--screen", "games", "--shelf-press", "right", "--shot-at", "400"])):
+    EXTRA.setdefault(_name, ("demo", "ALL", _flags))
+    SHOT_SETTINGS[_name] = _ALL_ON
+EXTRA.setdefault("homesys-page-all", ("demo", "PS1", ["--homesys-page", "2"]))
+
 # Collections (src/collect.h, DESIGN.md 11.56): three lists on the card, one
 # naming a game in a folder of games and one with a note line, as the files
 # a player keeps; the home on its group, its shelf's top, one opened, a

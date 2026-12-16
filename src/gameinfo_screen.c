@@ -353,7 +353,7 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		c->said[0] = '\0';
 		if (game_rename(a, c->owner, c->g, c->said, sizeof c->said)) {
 			c->v = &a->view[a->sys_cursor];
-			c->g = &c->v->list.items[c->v->cursor];
+			c->g = sv_game(c->v, c->v->cursor);
 			c->owner = shelf_owner(a, a->sys_cursor, c->v->cursor);
 			c->st.accent = a->sys.systems[c->owner].accent;
 		}
@@ -398,7 +398,7 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		 * Replace Box Art, which fetched one cover nobody saw first. */
 		media_screen(a, c->owner, c->g);
 		/* The title sort moved entries, but retained this shelf's selection. */
-		c->g = &c->v->list.items[c->v->cursor];
+		c->g = sv_game(c->v, c->v->cursor);
 		c->owner = shelf_owner(a, a->sys_cursor, c->v->cursor);
 	}
 	gi_gather(a, c->owner, c->g, &c->gi);
@@ -415,7 +415,7 @@ void game_info_screen(app *a)
 	c.v = &a->view[a->sys_cursor];
 	if (c.v->list.count == 0) return;
 	c.owner = shelf_owner(a, a->sys_cursor, c.v->cursor);
-	c.g = &c.v->list.items[c.v->cursor];
+	c.g = sv_game(c.v, c.v->cursor);
 	gi_gather(a, c.owner, c.g, &c.gi);
 	c.st.accent = a->sys.systems[c.owner].accent;
 	/* Without this the panel sized itself to its own content, and its heading
@@ -449,7 +449,7 @@ void info_preview(app *a, bool net, const char *on_row)
 
 	if (v->list.count == 0) return;
 	owner = shelf_owner(a, a->sys_cursor, v->cursor);
-	gi_gather(a, owner, &v->list.items[v->cursor], &gi);
+	gi_gather(a, owner, sv_game(v, v->cursor), &gi);
 	/* --info-art: as a game with a cover and no video, Cover and Video's
 	 * other value */
 	if (shot_info_art) gi.has_art = true;
@@ -467,7 +467,7 @@ void info_preview(app *a, bool net, const char *on_row)
 
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
-	menu_draw(a, v->list.items[v->cursor].title, rows, n, sel, menu_std_width(a),
+	menu_draw(a, sv_game(v, v->cursor)->title, rows, n, sel, menu_std_width(a),
 	          a->sys.systems[owner].accent);
 }
 
@@ -482,13 +482,13 @@ void info_buttons_preview(app *a, bool pick)
 	if (v->list.count == 0) return;
 	owner = shelf_owner(a, a->sys_cursor, v->cursor);
 	if (pick) {
-		ctlscr_page_shot_pick(a, &a->sys.systems[owner], v->list.items[v->cursor].file,
-		                      v->list.items[v->cursor].title, a->sys.systems[owner].accent,
+		ctlscr_page_shot_pick(a, &a->sys.systems[owner], sv_game(v, v->cursor)->file,
+		                      sv_game(v, v->cursor)->title, a->sys.systems[owner].accent,
 		                      CT_BUTTON + RM_Y);
 		return;
 	}
 	draw_shelf(a);
 	ui_scrim(a->r, 0);
-	ctlscr_page_shot(a, &a->sys.systems[owner], v->list.items[v->cursor].file,
-	                 v->list.items[v->cursor].title, a->sys.systems[owner].accent, 0);
+	ctlscr_page_shot(a, &a->sys.systems[owner], sv_game(v, v->cursor)->file,
+	                 sv_game(v, v->cursor)->title, a->sys.systems[owner].accent, 0);
 }

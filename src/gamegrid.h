@@ -145,6 +145,10 @@ typedef struct {
 	/* Entry i's art badge (src/artbadge.h): what it is, on a shelf of
 	 * kinds (MP4's All); NULL, or AB_NONE for i, for none */
 	int (*badge_of)(void *ctx, int i);
+	/* All Games (DESIGN.md 11.84): entry i's system's short name, its pill
+	 * on the card's art in the badge's place (src/artbadge_draw.h) and at
+	 * the List's row end; NULL, or NULL for i, for none */
+	const char *(*label_of)(void *ctx, int i);
 	/* The time between the repeats of the Up or Down held (in_held_every),
 	 * 0 for a press: the grid's rows held go faster the longer they are
 	 * held, and the window, the ring and the covers' weights glide as much

@@ -4382,6 +4382,11 @@ check-favfirst: native
 check-homesys-groups: native
 	@'$(PYIMG)' tools/homesys-groups-check.py
 
+# All Games (DESIGN.md 11.84) on the host launcher: off as it ships, every
+# game in places, a system's sort followed (tools/allgames-check.py)
+check-allgames: native
+	@'$(PYIMG)' tools/allgames-check.py
+
 # ZyperOS Installer's Systems step on the host launcher: the tags its erase
 # left in the boot partition, copied by launch.sh at the first start, set
 # home.hidden once, and never over a card's own setting (src/homesys.h)

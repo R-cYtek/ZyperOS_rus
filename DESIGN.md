@@ -792,6 +792,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-band** | 2000 | - | the Video view's band of covers and keys, and the List view's details over the media, after the last press on a game whose snap plays, before they go down |
 | **slide-hold** | 1400 | - | a name or a line too long for its place, still before it slides (at 70 units a second, its ends faded over 36: src/ui.c's marquee) |
 | **slide-end** | 900 | - | ...and still at its far end before it slides back |
+| **letter-hold** | 700 | - | All Games' letter, or system in its System order, big in the middle of the shelf as a jump lands or a held list runs fast (DESIGN.md 11.84), before it goes in fade-out |
 | **sheen** | 480 | turn | one light crossing a game's card with no art, once, as the cover row stops on it |
 | **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate): a quarter of it in accent-ink crossing the track, then back |
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
@@ -7637,6 +7638,8 @@ the tiles' style is read off a name.
 | Panel | `src/ds/panel.c`, `panel.h` | `ds_panel_open` / `ds_panel_close` (the slab and its lift, at rest or posed through the caller's `ds_pass`), `ds_panel_slab`, `ds_panel_rule`, `ds_panel_legend`: the menus, the tiles, the list, Player 2's panel, the hotspot |
 | Marks | `src/ds/mark.c`, `mark.h` | `ds_badge`, `ds_switch` (a switch as a mark), `ds_play_disc` (a cover's video snap), `ds_more` (more rows above or below, `DS_MORE_W` by `DS_MORE_H`, 24 by 12), `ds_bar` and `ds_bar_in` (a bar of any size and colors; one rule for a small fill: never shorter than its own round end) |
 | Distances | `src/ds/sdf.h` | the segment, polygon and rounded-box distances the distance-field marks share: the status corner, the cover badges |
+| A card's badge and pill | `src/artbadge.c`, `artbadge.h`; on screen `src/artbadge_draw.c` | 11.1's art badge (`ab_draw`, `ab_draw_at`), and All Games' system pill (`ab_pill_draw`, `ab_pill_draw_at`: its ground by distance, `ab_render_pill`, its words in the launcher's face), 11.84; `check-artbadge` |
+| A jump's letter | `src/jumppop.c`, `jumppop.h` | All Games' letter, or system, as a jump lands (11.84): `jumppop_show`, `jumppop_draw` |
 | Button hints | `src/keyhints.c`, `src/keyhints_draw.c`; `page_hint` in `src/home.c` | 11.4 |
 | Menu panel | `src/menu_panel.c` (its slab `ds_panel_open`, its more marks `ds_more`) | 11.3 |
 | What a list's cursor shows | `src/ds/hover.c`, `hover.h` | 11.3: a list's `ds_hover` (`menu_choice.hover`) - `show(k)` the choice in memory, `undo(kept)`, `draw(k, box)` its picture, `tick`, `end`, `rest_ms`, `own_sound` (the list's moves quiet, the show's click heard), `at` (told the cursor each pass: Rumble's level felt), `keep_header` (the page's band kept) - run by `ds_hover_run`: a show once per choice the cursor comes to, the kept one back on the cursor's return and when the list closes, before A's choice is applied. The runner tells a list its cursor after the keys and before the frame (`menu_style.at`). `check-hover` (its rules), `check-hover-sweep` (every list on five cards, nothing written). |
@@ -7829,8 +7832,9 @@ tools/i18n-shots.py (`scene_bmp`).
 **Home Systems** in MENU's Display tab, under System Order: its value
 **All**, or how many of them are on ("8 of 10"); A opens its page. The page
 lists Favorites, Recents, Collections (11.56; its row once the card has
-a collection, as a system has one only with games) and Screenshots (11.68;
-its row once the card has a shot), a rule, then every system
+a collection, as a system has one only with games), Screenshots (11.68;
+its row once the card has a shot) and All Games (11.84; Off as it ships,
+and left out of the value's count), a rule, then every system
 the card has games for, in the home's order (a system with none is not on the home, so not on
 the page either), each **On** or **Off**, Left, Right or A turning it over,
 heard as a ring, as LED Lights' parts are. Under a rule, the note: "Games
@@ -12509,3 +12513,109 @@ folder goes with the game, and with Sync on only the game goes.
 `check-dsbios`: a DS state's BIOS read back from Diatom's file against the
 card's, and mk/dsperate-bios-check.sh the same against a built core. The i18n
 shots `sync-*`, `sync-row-*` and the two questions in every language.
+
+### 11.84 All Games
+*(Asked on the Discord, 2026-12-12: "Does the new rc have the all games
+feature?". My ask, the same night: "A menu option like
+favorites/recents/screenshots. Off by default". My picks in the All Games
+lab, 2026-12-16.)*
+
+**A group on the home**, like Favorites, Recents, Collections and
+Screenshots, **after them** and before the first system (first when there
+is none of them): the last of the groups, where the games of many systems
+end and one system's begin. Favorites stays first. Named **All Games** in
+the language that is on, its count under it ("10312 games"), A's hint
+**Open games**. Its card is a placeholder until a real design comes, made
+as Collections' is: a crate of games, a cartridge in ZyperOS's lime popping
+up out of it and back, two poses of 400 ms each, as Favorites' heart beats
+(`res/system-art/original/placeholders/allgames-card.py`). On the Grid it
+is a tile like any other, and its tile glides in and out as Home Systems
+turns it on and off (11.1).
+
+**Off as it ships.** Its row is on MENU > Display > **Home Systems** (11.48),
+after Screenshots', **Off** on a new card: nothing is built, read or kept
+for anyone who leaves it off. It is the one row that starts off, so it is
+never in `home.hidden`, whose tags are the ones turned off: its switch is a
+word of its own, `home.all` ("on"; anything else or nothing is off,
+src/homesys.h). Home Systems' value leaves it out of its count, so a new
+card still reads **All**, as before it came; its row says On or Off.
+
+**Every game on the card**, from every system with games, **the systems
+turned off the home too**, as Favorites and Recents keep theirs: Home
+Systems hides a shelf, never a game, and a player can turn every system off
+and keep All Games and the groups, as Davistoa lives in Favorites (11.48).
+A second card's games are in it with their own shelves', and grey while
+that card is out (11.77). Never an entry that is no game: a folder of
+games (its games are each in it), Splore, PortMaster itself; nor MP4's
+albums, books and videos. Flat: one list, no folders. A game renamed or
+deleted from it (its details, X) is renamed or deleted on its own shelf
+and follows everywhere, as from Favorites (11.31, 11.41).
+
+**Its order** as it ships is **Name**, A to Z across every system, as every
+shelf ships: a game on four systems stands four times side by side, each
+with its system. Its Sort By has a games shelf's four (Name, Play Time,
+Last Played, Recently Added) and Collections' **System**, the home's order
+of the systems, A to Z in each (11.56); in System, the jump (Up and Down on
+the covers and the Video view, Left and Right in the List) goes a system at
+a time. **Favorites First** (11.70) is under it, its favorites by their own
+systems. Kept by its tag, ALL, as every shelf's.
+
+**Its View** as it ships is the **List** (11.39): the longest list on the
+card reads as a list, eight names at once, the art on the right; START
+steps it on as on every shelf, Covers, Grid and Video after it, and it is
+kept by its tag (`view.ALL`; absent is the List).
+
+**Each game says its system** on its card: the system's short name, as the
+home's Grid and Spotlight name it (GBA, SNES, PS1, Game Boy), on a pill of
+the art badge's ground at the art's top left, in the badge's place (11.1,
+src/artbadge.h): **surface** over the badge's soft **ink** shadow, Lexend
+SemiBold at **chrome** in **text**, AB_D (40) tall and two grid steps (16)
+of ground either side of the words, inset AB_INSET (12). It turns with its
+card on the cover row and is as large as the card is there, grows with the
+Grid's cell, and is gone under the badge's smallest size (AB_MIN_D, 20), so
+the Video view's band has none. In the List it is the short name at the
+row's end, in **text-dim** (**on-accent** on the focused row's fill),
+before a favorite's heart, the name's room shortened by it. Under the
+focused game's name, as on Favorites, its system's whole name.
+*(My pick in the lab: exact words at arm's length, on every card in
+sight; a name can be on four systems.)*
+
+**Getting across it.** As every long shelf: the letter jump, L1 and R1 a
+screenful, Up and Down held on the List and the Grid faster the longer
+they are held (11.3). Two more, its own:
+- **The letter shows as it jumps** (src/jumppop.h): the initial a jump
+  lands on, big in the middle of the covers, of the List's rows or of the
+  Grid, the title face at 112 on a **surface** slab 176 square with the
+  panel's frame and lift; in the System order the system's short name, at
+  60, on a slab 128 tall. In over **quick**, held for **letter-hold**
+  (700 ms, a token of its own), gone in **fade-out**. A List or a Grid held
+  past its first pace shows the letter it is running through. Only on All
+  Games, where a letter holds hundreds of games.
+- **Search Games in its MENU**: MENU > Search Games' keyboard and list
+  (its query kept), over All Games' games, each named with its own system;
+  A on one lands the cursor on it and the menu closes onto it, nothing
+  starting. MENU's own Search Games starts its pick, as it always has.
+
+**Its menu** is Favorites' with two more: **Games** (the count), **Search
+Games**, **Random Game** (one of its games, which starts), **Sort By**,
+**Favorites First**, **View**.
+
+**What it costs.** Off, nothing. On, its games are **places**, never
+copies (my pick in the lab): a pointer to each game where its own system
+keeps it and the system's number (`sysview.ref`, `owner`), with the
+arrays every shelf keeps a card (its texture and its size): 32 bytes a
+game on the handhelds' 64-bit builds, 0.33 MB for 10,312 games, where a
+copy as Favorites makes would be 1,120 bytes a game, 11.5 MB (a
+`game_entry` is 1,096). A sort moves places, never a game. A shelf reads
+its games through `sv_game`; a system's games moved or let go (a sort of
+its own shelf, a scan, a delete, a rename) take All Games' places with
+them, and `allgames_follow` takes them again at once, in its order, on the
+game it was on: built from the shelves in memory, never from the card,
+once a change and never a frame. The cores Diatom maps ahead (11.75) are
+every system's whose games it holds, the systems turned off the home
+too, as their shelves' would be.
+
+Host shots: `home-allgames`, `shelf-allgames` (the List),
+`shelf-allgames-covers`, `shelf-allgames-grid`, `allgames-menu`,
+`allgames-letter` and `homesys-page-all` (tools/i18n-shots.py).
+`make check-allgames` walks it on the host launcher (tools/allgames-check.py).

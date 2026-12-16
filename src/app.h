@@ -72,6 +72,16 @@ typedef struct {
 	 * is under, the accent, and where the save state lives all follow from
 	 * it, and every one of them would be wrong if taken from the shelf. */
 	int *owner;
+	/* All Games only (DESIGN.md 11.84), NULL on every other shelf: where
+	 * each of its games is, a pointer into its own system's games
+	 * (sys_games), with `owner` the system. Its `list.items` is NULL and
+	 * `list.count` how many: a game is read where it is, never copied, so
+	 * 10,000 games cost 28 bytes each here and not 1,120 (my pick in the
+	 * All Games lab, 2026-12-16: places). Read a shelf's game with
+	 * sv_game, never list.items. A system's games moved or let go
+	 * (sort_shelf, a scan, a delete, a rename) take All Games' places with
+	 * them: allgames_follow builds it again (src/shelfbuild.h). */
+	game_entry **ref;
 	/* MP4's shelf only, NULL on every other: the album card k is. A card's
 	 * cover, a fetched cover landing on it, and A on it all go by the album,
 	 * and with two orders a card's place is no longer its album's number. */
@@ -124,6 +134,19 @@ static inline game_list *sys_games(sysview *v)
 static inline const game_list *sys_games_c(const sysview *v)
 {
 	return v->all ? v->all : &v->list;
+}
+
+/* Game `i` of a shelf as it shows it: in its list, or on All Games where
+ * its place says (sysview.ref) */
+static inline game_entry *sv_game(const sysview *v, int i)
+{
+	return v->ref ? v->ref[i] : &v->list.items[i];
+}
+/* Game `k` of every game of a shelf, sys_games's index (a folder's games
+ * too): on All Games, whose places are every game it has, its place `k` */
+static inline game_entry *sys_game(sysview *v, int k)
+{
+	return v->ref ? v->ref[k] : &sys_games(v)->items[k];
 }
 
 /* Diatom's display modes, in the order ZyperOS offers them: the sensible

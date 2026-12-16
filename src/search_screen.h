@@ -10,5 +10,8 @@
 
 /* True with the game picked in *shelf and *game: the menu is to close */
 bool search_screen(app *a, int *shelf, int *game);
+/* All Games' own (DESIGN.md 11.84): over shelf `at`'s games, true with the
+ * one picked as its place there in *place */
+bool search_screen_places(app *a, int at, int *place);
 
 #endif

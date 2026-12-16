@@ -172,7 +172,7 @@ bool game_rename(app *a, int owner, const game_entry *g, char *said, size_t n)
 
 		if (v->owner)
 			for (k = 0; k < v->list.count; k++)
-				if (!strcmp(v->list.items[k].file, plan->new_file) &&
+				if (!strcmp(sv_game(v, k)->file, plan->new_file) &&
 				    !strcmp(a->sys.systems[v->owner[k]].tag, tag)) {
 					v->cursor = k;
 					cf_reset(&v->cf, k);

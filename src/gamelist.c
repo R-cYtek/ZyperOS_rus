@@ -210,6 +210,14 @@ static void gl_row(SDL_Renderer *r, const gl_info *in, void *ctx, int i, int y,
 			           focus && on_fill ? ui_col(theme()->on_accent, 255) : ui_col(theme()->favorite, 255));
 			end -= (int)(hr * 2) + 16;
 		}
+		/* All Games (DESIGN.md 11.84): the game's system's short name at
+		 * the row's end, before a favorite's heart, in **text-dim** */
+		if (in->label_of && in->label_of(ctx, i)) {
+			const char *lab = in->label_of(ctx, i);
+
+			ui_text(r, small, lab, end, ui_cap_y(small, cy), 1, dim);
+			end -= ui_text_width(small, lab) + 24;
+		}
 	}
 	/* None (Highlight): no plate, so the focused name stands in a little,
 	 * in **text** */

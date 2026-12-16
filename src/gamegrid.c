@@ -1151,6 +1151,9 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 
 				if (k != AB_NONE) ab_draw_at(r, (ab_kind)k, gc.x, gc.y, GG_BADGE_K * gc.w / c.w, 255);
 			}
+			/* Its system's pill there instead, on All Games */
+			if (in->label_of && in->label_of(ctx, i))
+				ab_pill_draw_at(r, in->label_of(ctx, i), gc.x, gc.y, GG_BADGE_K * gc.w / c.w, 255);
 			if (!folder) ds_focus_hairline(r, gc, DS_RADIUS_CELL);
 			ds_focus_dim(r, shape, DS_RADIUS_CELL, wt);
 		}

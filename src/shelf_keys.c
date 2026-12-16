@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "shelf_keys.h"
+#include "jumppop.h"
 
 #include "app.h"
 #include "ctl_channel.h"
@@ -9,6 +10,8 @@
 #include "shelf_draw.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
+#include "sort.h"
+#include "keyrepeat.h"
 #include "sys_menu.h"
 #include "uisound.h"
 
@@ -257,8 +260,8 @@ static const char *shelf_key(const sysview *v, int i)
 {
 	/* A film loose in Videos is under no name, and goes by its own: MP4's
 	 * All in folder order puts it where its title does (mp4lib.h) */
-	return v->jump_by_name && v->list.items[i].name[0] ? v->list.items[i].name
-	                                                   : v->list.items[i].title;
+	return v->jump_by_name && sv_game(v, i)->name[0] ? sv_game(v, i)->name
+	                                                   : sv_game(v, i)->title;
 }
 
 /* The run game i is in: its initial, and with Favorites First on, which of
@@ -268,8 +271,29 @@ static const char *shelf_key(const sysview *v, int i)
  * others, and not past it. */
 static int shelf_group(const sysview *v, int i)
 {
-	return (unsigned char)shelf_initial(shelf_key(v, i)) |
-	       (v->nfav > 0 && i >= v->fav_from && i < v->fav_from + v->nfav ? 0x100 : 0);
+	const int fav = v->nfav > 0 && i >= v->fav_from && i < v->fav_from + v->nfav ? 0x100 : 0;
+
+	/* All Games in its System order (DESIGN.md 11.84): a system at a time,
+	 * as its order runs */
+	if (v->ref && v->sort == SORT_SYSTEM) return (v->owner[i] + 1) << 9 | fav;
+	return (unsigned char)shelf_initial(shelf_key(v, i)) | fav;
+}
+
+/* All Games' letter for the game at `i`: its initial, or its system's
+ * short name in the System order (src/jumppop.h) */
+static void shelf_jump_say(app *a, const sysview *v, int i)
+{
+	char one[2] = { 0, 0 };
+
+	if (!v->ref || i < 0 || i >= v->list.count) return;
+	if (v->sort == SORT_SYSTEM) {
+		const system_cfg *o = &a->sys.systems[v->owner[i]];
+
+		jumppop_show(home_label(o->tag, o->name), true, plat_now_ms());
+		return;
+	}
+	one[0] = shelf_initial(shelf_key(v, i));
+	jumppop_show(one[0] ? one : "#", false, plat_now_ms());
 }
 
 static int shelf_group_start(sysview *v, int idx)
@@ -388,8 +412,17 @@ int shelf_move(app *a, sysview *v)
 	}
 	/* A letter: a jump, at the one pace held (in_repeat_even), Up and Down
 	 * on the cover row too */
-	if (jdn != IN_NONE && in_repeat_even(&a->in, jdn))  { v->cursor = shelf_letter_jump(v, +1); sb = jdn; }
-	if (jup != IN_NONE && in_repeat_even(&a->in, jup))  { v->cursor = shelf_letter_jump(v, -1); sb = jup; }
+	if (jdn != IN_NONE && in_repeat_even(&a->in, jdn))  {
+		v->cursor = shelf_letter_jump(v, +1); sb = jdn; shelf_jump_say(a, v, v->cursor);
+	}
+	if (jup != IN_NONE && in_repeat_even(&a->in, jup))  {
+		v->cursor = shelf_letter_jump(v, -1); sb = jup; shelf_jump_say(a, v, v->cursor);
+	}
+	/* ...and on All Games' List and Grid held past its first pace, the
+	 * letter it runs through */
+	if (v->ref && (v->listed || v->grid) && v->cursor != was && in_held_every(&a->in) > 0 &&
+	    in_held_every(&a->in) < REPEAT_RATE_MS)
+		shelf_jump_say(a, v, v->cursor);
 	/* L1/R1 jump a screenful, so a long shelf is crossable. On the list and
 	 * the grid they page as every list does (gg_page, DESIGN.md 11.3): on
 	 * to the end, then a press round and a held one stopping there. The
@@ -511,12 +544,12 @@ void update_games(app *a)
 	}
 	/* A folder has no details and nothing to start over: a press nobody can
 	 * act on still gets its sound (DESIGN.md 1) */
-	if ((a->in.pressed[IN_X] || a->in.pressed[IN_Y]) && v->list.items[v->cursor].folder) {
+	if ((a->in.pressed[IN_X] || a->in.pressed[IN_Y]) && sv_game(v, v->cursor)->folder) {
 		uisound_play(DS_SOUND_DENY);
 		return;
 	}
 	/* A on a folder opens it */
-	if (a->in.pressed[IN_ACCEPT] && v->list.items[v->cursor].folder) {
+	if (a->in.pressed[IN_ACCEPT] && sv_game(v, v->cursor)->folder) {
 		uisound_play(DS_SOUND_ACCEPT);
 		shelf_into(a, v);
 		return;

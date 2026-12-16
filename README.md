@@ -108,6 +108,7 @@ Each line has its details in [the guide](docs/guide.md).
 - **Your folders, a grid or a list:** folders on the card show as folders, a game on several discs shows once by its `.m3u`, and a system's games show as a row of covers, a grid shaped like the art, or a list.
 - **A Video view:** each game's video snap on the whole screen as you move, its cover in a row at the foot.
 - **Collections of your own:** put any game in a list from its details, mix systems, and find your lists in a group on the home ([collections](docs/guide.md#collections)).
+- **All Games in one list,** when you turn it on: every game on the card, from every system, A to Z, each with its system on its cover, the letter big as you jump, and Search Games on the shelf ([all games](docs/guide.md#all-games)).
 - **MENU in six tabs,** with **Search Games** and **Random Game** for any system ([menus](docs/guide.md#controls-and-menus)).
 - **Your look:** light and dark, or Auto by Night Mode's hours, ten accents, three backgrounds for each theme, a folder color, rounded or square corners, how the game or system in focus is marked (a bar, a border, a lift, or none), and Zyper on or off ([light and dark](docs/guide.md#light-and-dark)).
 - **See a choice before you take it:** in an option's list, the choice under the cursor shows at once, before you press **A**, and **B** puts back what you had; nothing is saved until **A** ([how](docs/guide.md#see-a-choice-before-you-take-it)).

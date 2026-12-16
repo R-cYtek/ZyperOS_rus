@@ -1101,6 +1101,25 @@ NextUI use, so a list from another handheld, or one you write by hand, shows up 
 A line for a game that is not on the card stays in the file and comes back with the game. Lines
 starting with `#` are notes. ZyperOS reads up to 36 collections.
 
+### All Games
+
+**All Games** is one shelf with every game on the card, from every system, in one list. It is off
+until you turn it on: **MENU > Display > Home Systems**, then **All Games**. It sits on the home
+after Favorites, Recents, Collections and Screenshots, before the first system.
+
+It has the games of the systems you turned off the home too, and a second card's games with the
+rest. It opens as a list, A to Z by name; START turns it into covers, a grid or the video view, as
+on any shelf. Each game shows its system: its short name (GBA, SNES, PS1) on its cover, and at
+the end of its row in the list. A game that is on two systems is there twice, each with its
+system.
+
+To get across a big library, Left and Right in the list (Up and Down on the covers) jump a letter,
+and the letter shows big in the middle as it lands. Held, Up and Down go faster the longer you
+hold them. **MENU > Search Games** on the shelf finds a game by a few letters of its name and puts
+the cursor on it. MENU on the shelf also has **Random Game**, **Sort By** (Name, Play Time, Last
+Played, Recently Added or System), **Favorites First** and **View**. In the System order, the jump
+goes a system at a time.
+
 ### Screenshots
 
 Once you have taken a screenshot (MENU+L1, under Hotkeys above),
