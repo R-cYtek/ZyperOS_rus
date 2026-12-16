@@ -12,7 +12,9 @@ APPLICATION_ID = "1569500359448338452"
 GUILD_ID = "1569495086528729141"
 PLAYING_CHANNEL = "1569502652432130149"
 BUGS_CHANNEL = "1569502699223781466"
+MODLOG_CHANNEL = "1569502671180660928"
 
-# Mondays at 15:00 UTC: the week's "What are you playing?" thread
+# Mondays at 15:00 UTC: the week's "What are you playing?" thread, and the
+# onboarding answers in #mod-log
 [triggers]
 crons = ["0 15 * * MON"]

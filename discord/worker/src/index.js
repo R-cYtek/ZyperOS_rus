@@ -4,10 +4,11 @@
 // Interactions Endpoint URL), signed with the application's Ed25519 key; the
 // Worker checks the signature and answers. No gateway connection and no
 // server: the Worker runs only when someone uses a command, and once a week
-// on its cron to open the "What are you playing?" thread.
+// on its cron to open the "What are you playing?" thread and to tell the
+// moderators how many members picked each onboarding answer.
 //
 // Secrets (wrangler secret put): DISCORD_TOKEN, the bot's token, used to post
-// bug reports and the weekly thread. Vars (wrangler.toml): PUBLIC_KEY,
+// bug reports and the weekly posts. Vars (wrangler.toml): PUBLIC_KEY,
 // GUILD_ID, the channel ids.
 
 import { ANSWERS, LINKS } from "./answers.js";
@@ -33,17 +34,51 @@ export default {
     return json({ type: MESSAGE, data: { content: "I don't know that one yet.", flags: EPHEMERAL } });
   },
 
-  // Mondays: a fresh "What are you playing?" thread
+  // Mondays: a fresh "What are you playing?" thread, and the onboarding
+  // answers in #mod-log. One failing doesn't stop the other; both are reported
   async scheduled(event, env) {
-    const week = new Date().toISOString().slice(0, 10);
-    const msg = await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages`, {
-      content: "What are you playing this week? Share the game, the system, your handheld, and a screenshot if you have one.",
-    });
-    await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages/${msg.id}/threads`, {
-      name: `What are you playing? Week of ${week}`, auto_archive_duration: 10080,
-    });
+    const jobs = await Promise.allSettled([playingThread(env), onboardingCounts(env)]);
+    const failed = jobs.filter((j) => j.status === "rejected").map((j) => j.reason);
+    if (failed.length) throw new AggregateError(failed, "weekly posts failed");
   },
 };
+
+async function playingThread(env) {
+  const week = new Date().toISOString().slice(0, 10);
+  const msg = await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages`, {
+    content: "What are you playing this week? Share the game, the system, your handheld, and a screenshot if you have one.",
+  });
+  await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages/${msg.id}/threads`, {
+    name: `What are you playing? Week of ${week}`, auto_archive_duration: 10080,
+  });
+}
+
+// How many members hold each onboarding answer's role (the handheld, and the
+// hidden "from: ..." roles of "How did you find ZyperOS?"), read from the
+// server's own onboarding questions; the same numbers as discord/members.py.
+// Listing the members needs the bot's Server Members Intent.
+async function onboardingCounts(env) {
+  const onboarding = await discord(env, "GET", `/guilds/${env.GUILD_ID}/onboarding`);
+  const members = [];
+  for (let after = "0"; ;) {
+    const page = await discord(env, "GET", `/guilds/${env.GUILD_ID}/members?limit=1000&after=${after}`);
+    members.push(...page);
+    if (page.length < 1000) break;
+    after = page.at(-1).user.id;
+  }
+  const people = members.filter((m) => !m.user.bot);
+  const holds = (m, roleIds) => roleIds.some((r) => m.roles.includes(r));
+  const lines = [`**Onboarding answers, ${new Date().toISOString().slice(0, 10)}** (${people.length} members)`];
+  for (const p of onboarding.prompts) {
+    lines.push("", `**${p.title}**`);
+    for (const o of p.options) lines.push(`${o.title}: ${people.filter((m) => holds(m, o.role_ids)).length}`);
+    const any = p.options.flatMap((o) => o.role_ids);
+    lines.push(`None of these: ${people.filter((m) => !holds(m, any)).length}`);
+  }
+  await discord(env, "POST", `/channels/${env.MODLOG_CHANNEL}/messages`, {
+    content: lines.join("\n"), allowed_mentions: { parse: [] },
+  });
+}
 
 async function command(it, env) {
   const name = it.data.name;
