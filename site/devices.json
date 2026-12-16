@@ -52,7 +52,7 @@
           "id": "brick-faq",
           "q": "Does it run on the TrimUI Brick?",
           "a": [
-            "Yes, from 1.0.6: the TrimUI Brick (TG3040), from its own microSD card. It never writes to the Brick's own storage. Pick it in ZyperOS Installer, which adds the closed files its graphics and Wi-Fi need. The Dreamcast, Nintendo 64, PSP and Saturn, the old-screen shaders, Screen Colors, Night Mode and Flash Drive came to it in 1.1.0. 1.1.1 brings PortMaster's ports, OpenBOR and your own PICO-8, rumble, NES Player 2, the Link Cable over Wi-Fi, its own hotspot for File Transfer, the charge limit and the charging screen while it is off, the battery and side lights on its LEDs, a boot screen in your theme, MENU + START to go home, MENU's in-game menu over a port and your PICO-8, and a crash report after a restart. A tester has played through Bluetooth headphones on it. 1.1.2 adds a color and an effect for its lights, a job for its switch, and the Link Cable over one USB-C cable, as its top port can be a USB host now. Not on it yet: USB tethering from a phone. The Brick Hammer runs the same card, and from 1.1.2 the Brick Pro does too, with its own device tree.",
+            "Yes, from 1.0.6: the TrimUI Brick (TG3040), from its own microSD card. It never writes to the Brick's own storage. Pick it in ZyperOS Installer, which adds the closed files its graphics and Wi-Fi need. The Dreamcast, Nintendo 64, PSP and Saturn, the old-screen shaders, Screen Colors, Night Mode and Flash Drive came to it in 1.1.0. 1.1.1 brings PortMaster's ports, OpenBOR and your own PICO-8, rumble, NES Player 2, the Link Cable over Wi-Fi, its own hotspot for File Transfer, the charge limit and the charging screen while it is off, the battery and side lights on its LEDs, a boot screen in your theme, MENU + START to go home, MENU's in-game menu over a port and your PICO-8, and a crash report after a restart. A tester has played through Bluetooth headphones on it. 1.1.2 adds a color and an effect for its lights, a job for its switch, and the Link Cable over one USB-C cable, as its top port can be a USB host now. It has no USB tethering from a phone. The Brick Hammer runs the same card, and from 1.1.2 the Brick Pro does too, with its own device tree.",
             "I don't have a Brick myself: players on the ZyperOS Discord test it for me, and their logs show me what to fix."
           ],
           "link": "See the page for the Brick"
@@ -164,7 +164,7 @@
           "id": "smartpro-faq",
           "q": "Does it run on the TrimUI Smart Pro?",
           "a": [
-            "Yes, from 1.1.1: the TrimUI Smart Pro (TG5040), from its own microSD card. Pick it in ZyperOS Installer, which adds the closed files its graphics and Wi-Fi need, the Brick's. The launcher fills its 1280x720 screen in 16:9, both sticks reach your games, and the Dreamcast, Nintendo 64, PSP and Saturn and the old-screen shaders are on it, with some stutter in heavy Nintendo 64 games. It has PortMaster's ports, OpenBOR and your own PICO-8, with MENU's in-game menu over them, rumble, NES Player 2, the Link Cable over Wi-Fi, the battery and side lights on its LEDs, MENU + START to go home, and Left Stick as D-pad, which moves the d-pad with the left stick in games of systems that had no stick, your PICO-8 too. Its first start finds the memory's timing once and keeps it on the card, so the starts after it are quicker. No USB tethering on it yet.",
+            "Yes, from 1.1.1: the TrimUI Smart Pro (TG5040), from its own microSD card. Pick it in ZyperOS Installer, which adds the closed files its graphics and Wi-Fi need, the Brick's. The launcher fills its 1280x720 screen in 16:9, both sticks reach your games, and the Dreamcast, Nintendo 64, PSP and Saturn and the old-screen shaders are on it, with some stutter in heavy Nintendo 64 games. It has PortMaster's ports, OpenBOR and your own PICO-8, with MENU's in-game menu over them, rumble, NES Player 2, the Link Cable over Wi-Fi, the battery and side lights on its LEDs, MENU + START to go home, and Left Stick as D-pad, which moves the d-pad with the left stick in games of systems that had no stick, your PICO-8 too. Its first start finds the memory's timing once and keeps it on the card, so the starts after it are quicker. It has no USB tethering.",
             "I don't have a Smart Pro myself: players on the ZyperOS Discord test it for me, and their logs show me what to fix."
           ],
           "link": "See the page for the Smart Pro"
@@ -210,7 +210,7 @@
         "summary-connections": "File Transfer and system updates, over its own Wi-Fi.",
         "p2-adapter": "Phone play uses the Smart Pro S's own Wi-Fi. A computer can use a USB cable and keyboard.",
         "hotspot": "The Smart Pro S makes its own hotspot. Scan its QR code from your phone.",
-        "link-cable": "two Smart Pro S handhelds over Wi-Fi, or a Smart Pro S with another ZyperOS handheld. Not on a USB cable.",
+        "link-cable": "two Smart Pro S handhelds over Wi-Fi, or a Smart Pro S with another ZyperOS handheld.",
         "charging": "Turn the Smart Pro S off with a charger in. Zyper rests beside the charge, charging power and time remaining.",
         "headphones": "The Smart Pro S has a headphone jack and two speakers.",
         "bluetooth": "The Smart Pro S has Bluetooth for headphones and pads.",
@@ -262,23 +262,22 @@
       "missing": {
         "rumble": "it has no rumble motor",
         "side-lights": "one light, for charging, low battery, transfers and achievements",
-        "usb-ask": "its port cannot tell a computer is there, and File Transfer over USB does not work on it yet",
+        "usb-ask": "its port cannot tell a computer is there: open USB File Transfer, then plug the computer in",
         "charge-limit": "it charges from its DC port, which no software can limit",
         "charging-off": "a charger going in does not turn it on"
       },
       "lines": {
         "summary-gameplay": "Save slots, hotkeys and shaders.",
         "summary-care": "Battery care and sensible power use.",
-        "summary-connections": "File Transfer and system updates, over a USB Wi-Fi adapter.",
-        "p2-adapter": "Phone play needs a USB Wi-Fi adapter that can make a hotspot. A computer on the USB cable does not work on the R36S yet.",
-        "p2-ways": "A friend joins an NES game from a phone browser, over the hotspot of a USB Wi-Fi adapter in the R36S.",
+        "summary-connections": "File Transfer and system updates, over a USB Wi-Fi adapter or the USB cable.",
+        "p2-adapter": "Phone play needs a USB Wi-Fi adapter. A computer can use a USB cable and keyboard: open Player 2, then plug it in.",
+        "p2-ways": "A friend joins an NES game from a phone browser over a USB Wi-Fi adapter in the R36S, or a computer over USB.",
         "xfer-ways": "Use PIN-protected File Transfer over Wi-Fi with a USB Wi-Fi adapter, or over the USB cable.",
-        "update-usb": "With no Wi-Fi, ZyperOS Installer's Update puts a new version on its card.",
         "hotspot": "An R36S with a USB Wi-Fi adapter makes its own hotspot, if the adapter can make one. Scan its QR code from your phone.",
         "link-cable": "an R36S with a Pixel 2 over one USB-C cable.",
         "headphones": "The R36S takes wired headphones, but it cannot tell when they are in, so no headphone mark shows and the volume stays on the speaker's steps.",
         "bluetooth": "The R36S has no Bluetooth.",
-        "wifi-faq": "For Wi-Fi, yes: the R36S has none built in, and takes a USB Wi-Fi adapter in its OTG port, which gives it Wi-Fi and its own hotspot. File Transfer over the USB cable does not work on it yet. USB tethering from an Android phone is there too, with no adapter.",
+        "wifi-faq": "For Wi-Fi, yes: most R36S boards have none built in, and take a USB Wi-Fi adapter in the OTG port, which gives Wi-Fi and its own hotspot. File Transfer also works over the USB cable, and USB tethering from an Android phone gives it the internet with no adapter.",
         "guide": "The guide shows the GKD Pixel 2; the R36S installs the same way, with its board on the installer's Board step."
       },
       "install": "Pick it in ZyperOS Installer, which asks which board your R36S has, for its screen. From 1.1.2 its Clone boards list has the clone boards, and its Board step the R36S Plus, the R36H, the R36XX and the R46H. It needs no closed files.",
@@ -288,7 +287,7 @@
           "id": "r36s-faq",
           "q": "Does it run on the R36S?",
           "a": [
-            "Yes, from 1.1.1: the R36S (RK3326), from its first card slot. Its boards and screens differ, so ZyperOS Installer asks which board you have: the V12, V21, V22, V30 and their kin. From 1.1.2 the same card runs the clone boards (the R36S-V12 clones, the G80C-MB and G80CA-MB, the K36 and the R36 Ultra), the R36S Plus, the R36H, the R36XX's own Wi-Fi, the Powkiddy RGB20S and the R46H. It runs on a tester's V12 board, and I test it on my own V21. Headphones play, charging from the DC port shows, its red and green light is in MENU > LED Lights, and the Link Cable plays with a Pixel 2 over one USB-C cable. PortMaster's ports, OpenBOR and your own PICO-8, the old-screen shaders, and NES Player 2 on a friend's phone come with it too. A USB Wi-Fi adapter in its OTG port gives it Wi-Fi and its own hotspot. File Transfer over the USB cable does not work on it yet, and USB tethering from an Android phone is there too. It has no Bluetooth, no rumble motor and no Wi-Fi of its own.",
+            "Yes, from 1.1.1: the R36S (RK3326), from its first card slot. Its boards and screens differ, so ZyperOS Installer asks which board you have: the V12, V21, V22, V30 and their kin. From 1.1.2 the same card runs the clone boards (the R36S-V12 clones, the G80C-MB and G80CA-MB, the K36 and the R36 Ultra), the R36S Plus, the R36H, the R36XX's own Wi-Fi, the Powkiddy RGB20S and the R46H. It runs on a tester's V12 board, and I test it on my own V21. Headphones play, charging from the DC port shows, its red and green light is in MENU > LED Lights, and the Link Cable plays with a Pixel 2 over one USB-C cable. PortMaster's ports, OpenBOR and your own PICO-8, the old-screen shaders, and NES Player 2 on a friend's phone come with it too. A USB Wi-Fi adapter in its OTG port gives it Wi-Fi and its own hotspot. File Transfer works over Wi-Fi or the USB cable, and USB tethering from an Android phone is there too. It has no Bluetooth and no rumble motor, and most boards no Wi-Fi of their own.",
             "Players on the ZyperOS Discord test it with me, and their logs show me what to fix."
           ],
           "link": "See the page for the R36S"
@@ -356,7 +355,7 @@
       "hidden_systems": [],
       "missing": {
         "side-lights": "one light, for charging, low battery, transfers and achievements",
-        "usb-ask": "its port cannot tell a computer is there",
+        "usb-ask": "its port cannot tell a computer is there: open USB File Transfer, then plug the computer in",
         "charge-limit": "it charges from its DC port, which no software can limit"
       },
       "lines": {
@@ -366,7 +365,6 @@
         "p2-adapter": "Phone play needs a USB Wi-Fi adapter that can make a hotspot.",
         "p2-ways": "A friend joins an NES game from a phone browser, over the hotspot of a USB Wi-Fi adapter in the RGB20S.",
         "xfer-ways": "Use PIN-protected File Transfer over Wi-Fi with a USB Wi-Fi adapter, or over the USB cable.",
-        "update-usb": "With no Wi-Fi, ZyperOS Installer's Update puts a new version on its card.",
         "hotspot": "An RGB20S with a USB Wi-Fi adapter makes its own hotspot, if the adapter can make one. Scan its QR code from your phone.",
         "headphones": "The RGB20S has a headphone jack.",
         "bluetooth": "The RGB20S has no Bluetooth.",
@@ -418,24 +416,23 @@
         "side-lights": "no side lights; green power LED and hardware charge LED",
         "charge-limit": "external charger IC, which no software can limit",
         "usb-ask": "USB-C port held in device mode for computer File Transfer",
-        "usb-tethering": "no USB host mode",
-        "hotspot": "no Wi-Fi built in",
-        "player2": "no Wi-Fi built in",
-        "link-cable": "no Wi-Fi or USB host mode"
+        "usb-tethering": null,
+        "hotspot": null,
+        "player2": null,
+        "link-cable": null
       },
       "lines": {
         "summary-gameplay": "Save slots, hotkeys, rumble and shaders.",
         "summary-care": "Battery care and sensible power use.",
         "summary-connections": "File Transfer over a USB-A to USB-C cable from your computer.",
-        "p2-adapter": "The BatleXP G350 has no built-in Wi-Fi, so NES Player 2 is not available on it.",
-        "p2-ways": "NES Player 2 is not available on the BatleXP G350 (no built-in Wi-Fi).",
+        "p2-adapter": "Player 2 is on the other ZyperOS handhelds.",
+        "p2-ways": "A friend joins an NES game from a phone browser.",
         "xfer-ways": "Use PIN-protected File Transfer over a USB-A to USB-C cable from your computer.",
-        "update-usb": "With no Wi-Fi, ZyperOS Installer's Update puts a new version on its card.",
-        "hotspot": "The BatleXP G350 has no built-in Wi-Fi.",
-        "link-cable": "not available on the BatleXP G350.",
+        "hotspot": "The handheld makes its own hotspot. Scan its QR code from your phone.",
+        "link-cable": "two handhelds over Wi-Fi or one USB-C cable.",
         "headphones": "The BatleXP G350 takes wired headphones and switches cleanly between its mono speaker and the 3.5 mm jack.",
         "bluetooth": "The BatleXP G350 has no Bluetooth.",
-        "wifi-faq": "The BatleXP G350 has no Wi-Fi, and its one USB-C port takes no Wi-Fi adapter. File Transfer works directly over a USB-A to USB-C cable from your computer.",
+        "wifi-faq": "No: on the BatleXP G350, File Transfer works over a USB-A to USB-C cable from your computer, and ZyperOS Installer's Update card updates its card.",
         "guide": "The guide shows the GKD Pixel 2; the BatleXP G350 installs the same way."
       },
       "install": "From 1.1.2 the G350 has a release image of its own: pick it in ZyperOS Installer. It needs no closed files.",
@@ -445,7 +442,7 @@
           "id": "g350-faq",
           "q": "Does it run on the BatleXP G350?",
           "a": [
-            "From 1.1.2, with a release image of its own: the BatleXP G350 (RK3326), from its first card slot (TF1/INT). Panel 0 (ST7703), DDR scaling, controls, both sticks, PWM rumble, speaker and 3.5 mm headphone jack switching, and USB File Transfer over a USB-A to USB-C cable are verified on hardware. Panel 1 (NV3051D) is shipped as an overlay on the boot partition for rev-1 boards. It has no Wi-Fi, no Bluetooth and no side lights."
+            "From 1.1.2, with a release image of its own: the BatleXP G350 (RK3326), from its first card slot (TF1/INT). Panel 0 (ST7703), DDR scaling, controls, both sticks, PWM rumble, speaker and 3.5 mm headphone jack switching, and USB File Transfer over a USB-A to USB-C cable are verified on hardware. Panel 1 (NV3051D) is shipped as an overlay on the boot partition for rev-1 boards. It has no Bluetooth and no side lights."
           ],
           "link": "See the page for the G350"
         }

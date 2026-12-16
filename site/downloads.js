@@ -29,6 +29,7 @@
       windows: `ZyperOS-Installer-${version}-Windows.exe`,
       deb: `ZyperOS-Installer-${version}-amd64.deb`,
       rpm: `ZyperOS-Installer-${version}-x86_64.rpm`,
+      android: `ZyperOS-Installer-${version}-Android.apk`,
       checksums: 'SHA256SUMS'
     };
     // Every device's card image in the release, keyed image-<id>
