@@ -214,6 +214,8 @@ SHOTS={
     # made-up frame rather than a game's
     'openbor':('openbor','OPENBOR',['--screen','games','--gamemenu','0','port']),
     'scraper':('demo','PS1',['--scraper-page','1']),
+    # MENU > Games > Downloads, the hub (DESIGN.md 11.53), for the box art post
+    'downloads':('demo','PS1',['--downloads','0']),
     'update':('demo','PS1',['--update']),
     # The screensaver (DESIGN.md 11.37) over the focused game's screenshot,
     # which is the picture its video snap would be
