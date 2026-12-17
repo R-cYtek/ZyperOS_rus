@@ -45,9 +45,10 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
    `https://zyperos.com/board/signin/discord/callback` (and the try-out one).
    Its client secret goes in `DISCORD_CLIENT_SECRET`. `DISCORD_TOKEN` is
    Zyper's bot token, for the messages it sends.
-5. **GitHub sign-in:** a GitHub OAuth app with the callback
-   `https://zyperos.com/board/signin/github/callback`; its id goes in
-   `GITHUB_CLIENT_ID`, its secret in `GITHUB_CLIENT_SECRET`.
+5. **GitHub sign-in:** the GitHub OAuth app "ZyperOS Board", with two
+   redirects: `https://zyperos.com/board/signin/github/callback` and the
+   try-out one. Its id is in `GITHUB_CLIENT_ID`, its secret goes in
+   `GITHUB_CLIENT_SECRET`.
 6. **GitHub token:** a fine-grained token for this repository, read-only:
    Metadata and Contents. It asks who has write access and which release has
    a merge. It goes in `GITHUB_TOKEN`.

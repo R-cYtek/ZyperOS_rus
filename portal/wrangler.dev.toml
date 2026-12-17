@@ -19,7 +19,7 @@ VERSIONS = "1.1.1,1.1.2-rc.3"
 REPO = "tarikbc/ZyperOS"
 # Public ids (the secrets are set with wrangler secret put; README.md)
 DISCORD_CLIENT_ID = "1569500359448338452"
-GITHUB_CLIENT_ID = "SET-ME"
+GITHUB_CLIENT_ID = "Ov23liUc0h8kPCuEi6iy"
 TURNSTILE_SITE_KEY = "0x4AAAAAAG0pZkA-lMyQom74"
 
 [[d1_databases]]
