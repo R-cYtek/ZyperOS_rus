@@ -90,7 +90,7 @@ static void pack(void)
 	char dir[] = "/tmp/logpack-check.XXXXXX", p[600], out[600], cmd[1400], line[512], ports[600], upd[600];
 	char err[128];
 	FILE *f;
-	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_upd = false,
+	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_card2 = false, found_upd = false,
 	     found_upd1 = false;
 	int files = 0;
 
@@ -110,6 +110,10 @@ static void pack(void)
 	}
 	snprintf(p, sizeof p, "%s/logs/card-check.txt", dir);
 	if ((f = fopen(p, "w"))) { fputs("status 1, from 1.2s to 3.4s after the kernel started\n", f); fclose(f); }
+	/* The second card's checks (plastron's cardslot): a check that left
+	 * errors is what a damaged second card is found by */
+	snprintf(p, sizeof p, "%s/logs/second-card-check.txt", dir);
+	if ((f = fopen(p, "w"))) { fputs("--- /dev/mmcblk1p1 (TF2) was not unmounted cleanly; fsck.exfat -p: status 4\n", f); fclose(f); }
 	snprintf(p, sizeof p, "%s/logs/crash-20261115-093000.txt", dir);
 	if ((f = fopen(p, "w"))) { fputs("Kernel panic - not syncing: softlockup: hung tasks\n", f); fclose(f); }
 	/* The kernel's log, written just before the pack (src/xfer_screen.c),
@@ -165,14 +169,16 @@ static void pack(void)
 			if (strstr(line, "XX:XX:XX:XX:XX:7F")) found_mac = true;
 			if (strstr(line, "ss: e...r")) found_about = true;
 			if (strstr(line, "left stick 1050")) found_sys = true;
+			if (strstr(line, "(TF2) was not unmounted cleanly")) found_card2 = true;
 			if (strstr(line, "no-rollback: ZyperOS 0.2.0 needs system 0.2.0")) found_upd = true;
 			if (strstr(line, "apply: went back from 0.2.0 to 0.1.0")) found_upd1 = true;
 		}
 		pclose(f);
 	}
-	CHECK(files == 11, "three logs (wifi.log among them), the kernel's log, the system log, the card checks, a crash report, sppad.log, "
+	CHECK(files == 12, "three logs (wifi.log among them), the kernel's log, the system log, both cards' checks, a crash report, sppad.log, "
 	      "System Update's two logs and about.txt, not the other files: %d", files);
 	CHECK(found_sys, "the system's log from outside the folder went in");
+	CHECK(found_card2, "the second card's checks went in");
 	CHECK(found_upd && found_upd1, "System Update's log and the one before it went in: %d %d", found_upd, found_upd1);
 	CHECK(found_net && found_mac && found_about,
 	      "each masked, in the logs and in about.txt: %d %d %d",

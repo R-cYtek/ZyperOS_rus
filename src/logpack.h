@@ -10,7 +10,8 @@
  * wifi.log.1 (the Wi-Fi supplicant's joins and drops, on the Pixel 2),
  * syncthing.log (Sync's engine's own, src/syncd.c, its end),
  * card-check.txt (what the card check after a dirty power-off found, from
- * plastron's datapart), crash-*.txt (a panic's or a reset's report, from
+ * plastron's datapart), second-card-check.txt (the same for the second
+ * card, from plastron's cardslot), crash-*.txt (a panic's or a reset's report, from
  * plastron's crashlog), an about.txt the caller writes, the ports' own logs
  * (LOGPACK_PORT_LOGS below), gzipped into one tar by the device's own tar.
  * Over The Hare's Download logs button is the one caller.
