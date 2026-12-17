@@ -5,7 +5,7 @@
 // PR merges and when a release has it. Setup, secrets and deploy: README.md.
 import { withBoardHeader, sameOrigin, redirect } from "./http.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage } from "./auth/email.js";
-import { endSession } from "./auth/session.js";
+import { endSession, currentPerson } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
 import { mePage, setNotify } from "./pages/me.js";
 import { boardPage } from "./pages/board.js";
@@ -19,7 +19,9 @@ const ROUTES = [
   ["GET", /^\/board\/?$/, (req, env, ctx, m, url) => boardPage(req, env, url)],
   ["GET", /^\/board\/new$/, (req, env, ctx, m, url) => newPage(req, env, url)],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
-  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await similar(env.DB, (url.searchParams.get("q") || "").slice(0, 400), url.searchParams.get("handheld") || ""))],
+  // New requests show only to signed-in people, here as on the board
+  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await similar(env.DB, (url.searchParams.get("q") || "").slice(0, 400),
+    url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m) => requestPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],

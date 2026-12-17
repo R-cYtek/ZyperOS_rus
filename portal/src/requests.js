@@ -38,12 +38,12 @@ const words = t => [...new Set(String(t || "").toLowerCase().normalize("NFKD").r
 
 // Requests that look like this text: title words count twice, body words
 // once, the same handheld one more; the best 5
-export async function similar(db, text, handheld, { exclude = 0 } = {}) {
+export async function similar(db, text, handheld, { exclude = 0, includeNew = true } = {}) {
   const ws = words(text);
   if (!ws.length) return [];
   const rows = (await db.prepare(`SELECT r.id, r.title, r.body, r.status, r.handheld,
       (SELECT COUNT(*) FROM votes v WHERE v.request_id = r.id) AS votes
-    FROM requests r WHERE r.status IN ('new', 'accepted', 'progress', 'ready', 'released') AND r.id != ? ORDER BY r.id DESC LIMIT 1000`).bind(exclude).all()).results;
+    FROM requests r WHERE r.status IN ('new', 'accepted', 'progress', 'ready', 'released') AND (? OR r.status != 'new') AND r.id != ? ORDER BY r.id DESC LIMIT 1000`).bind(includeNew ? 1 : 0, exclude).all()).results;
   const flat = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, "");
   return rows.map(r => {
     const t = flat(r.title), b = flat(r.body);

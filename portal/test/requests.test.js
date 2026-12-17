@@ -192,3 +192,14 @@ describe("similar", () => {
     expect(cutTitle("x".repeat(200)).length).toBe(120);
   });
 });
+
+describe("the similar search", () => {
+  it("shows New requests only to signed-in people", async () => {
+    await request({ title: "Secret new thing about sleep" });
+    const out = await (await call("/board/api/similar?q=secret%20sleep")).json();
+    expect(out).toEqual([]);
+    const [c] = await signedIn();
+    const signed = await (await call("/board/api/similar?q=secret%20sleep", { cookie: c })).json();
+    expect(signed.map(x => x.title)).toEqual(["Secret new thing about sleep"]);
+  });
+});
