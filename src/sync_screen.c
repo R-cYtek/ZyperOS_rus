@@ -769,11 +769,11 @@ typedef struct {
 
 /* A device's row value: Removing while it is taken out; connected, what
  * Syncthing says is left (Scanning, files to send or to get, Up to Date);
- * else when this one last saw it, or the computer it came through */
+ * else when this one last saw it (Syncthing's lastSeen: Seen 3 h ago), or
+ * the computer it came through */
 static const char *device_value(devices_page *pg, int i)
 {
 	const syncd_device *d = &pg->dev[i];
-	long long ago = (long long)time(NULL) - d->seen;
 
 	if (pg->removing[0] && !strcmp(pg->removing, d->id)) return T(S_SYNC_REMOVING);
 	if (d->connected) {
@@ -785,10 +785,7 @@ static const char *device_value(devices_page *pg, int i)
 		return pg->via[i];
 	}
 	if (d->seen > 0) {
-		if (ago < 60)         snprintf(pg->via[i], sizeof pg->via[i], "%s", T(S_SYNC_VALUE_NOW));
-		else if (ago < 3600)  snprintf(pg->via[i], sizeof pg->via[i], T(S_SYNC_VALUE_MIN), (int)(ago / 60));
-		else if (ago < 86400) snprintf(pg->via[i], sizeof pg->via[i], T(S_SYNC_VALUE_HOURS), (int)(ago / 3600));
-		else                  snprintf(pg->via[i], sizeof pg->via[i], T(S_SYNC_VALUE_DAYS), (int)(ago / 86400));
+		syncstat_seen(d->seen, (long long)time(NULL), pg->via[i], sizeof pg->via[i]);
 		return pg->via[i];
 	}
 	if (d->via[0]) {
@@ -857,7 +854,7 @@ static void devices_screen(app *a)
 
 /* ---- the Sync page ------------------------------------------------------- */
 
-enum { SP_ON, SP_STATUS, SP_DEVICES, SP_WHAT, SP_ROWS };
+enum { SP_ON, SP_STATUS, SP_NOW, SP_DEVICES, SP_WHAT, SP_ROWS };
 
 typedef struct {
 	unsigned char sound[SP_ROWS + 4];
@@ -900,6 +897,10 @@ static int page_build(void *ctx, menu_row *rows, int max, const char **heading)
 	/* A on Status says why, while a folder will not sync */
 	pg->sound[n] = trouble_text(pg->trouble, sizeof pg->trouble) ? 0 : MENU_SND_NO_A;
 	rows[n++] = (menu_row){ T(S_SYSMENU_STATUS), pg->status, true };
+	/* Sync Now: Checking... from A until its job is done, then no value
+	 * again, Status above saying what came of it */
+	pg->sound[n] = 0;
+	rows[n++] = (menu_row){ T(S_SYNC_SYNC_NOW), syncd_sync_now_running() ? T(S_SYNC_NOW_RUNNING) : NULL, true };
 	pg->sound[n] = 0;
 	rows[n++] = (menu_row){ T(S_SYNC_DEVICES), pg->devices, true };
 	pg->sound[n] = 0;
@@ -926,6 +927,11 @@ static menu_result page_key_fn(app *a, void *ctx, in_button key, int sel)
 		if (trouble_text(why, sizeof why)) result_message(a, T(S_SYNC_ROW), why);
 		break;
 	}
+	case SP_NOW:
+		/* Syncthing running or starting: asked (A while it runs is the same
+		 * job); else why not, as a page that needs it says */
+		if (engine_up(a, T(S_SYNC_SYNC_NOW)) && !syncd_sync_now()) uisound_play(DS_SOUND_DENY);
+		break;
 	case SP_DEVICES: if (!syncd_on()) { engine_up(a, T(S_SYNC_DEVICES)); break; } devices_screen(a); break;
 	case SP_WHAT:    what_screen(a); break;
 	default: break;
@@ -1332,15 +1338,17 @@ bool sync_shot(app *a, const char *k)
 	memset(&pv, 0, sizeof pv);
 	syncd_pair_now(name, sizeof name, code, sizeof code);
 	if (!strcmp(k, "page") || !strcmp(k, "off") || !strcmp(k, "page-starting") || !strcmp(k, "page-failed") ||
-	    !strcmp(k, "page-card-full") || !strcmp(k, "page-folder-error")) {
+	    !strcmp(k, "page-card-full") || !strcmp(k, "page-folder-error") || !strcmp(k, "page-up-to-date") ||
+	    !strcmp(k, "page-now") || !strcmp(k, "page-away")) {
 		static sync_page pg;
 
 		memset(&pg, 0, sizeof pg);
-		shot_menu(a, page_build, &pg, 0);
+		/* Sync Now's: the cursor on it, as after A */
+		shot_menu(a, page_build, &pg, !strcmp(k, "page-now") ? SP_NOW : 0);
 		return true;
 	}
 	if (!strcmp(k, "devices") || !strcmp(k, "devices-up-to-date") || !strcmp(k, "devices-one") ||
-	    !strcmp(k, "devices-busy")) {
+	    !strcmp(k, "devices-busy") || !strcmp(k, "devices-away") || !strcmp(k, "devices-seen-now")) {
 		static devices_page pg;
 
 		memset(&pg, 0, sizeof pg);

@@ -124,8 +124,11 @@ typedef struct {
 	char id[SYNCD_ID];
 	char name[SYNCD_NAME];
 	char via[SYNCD_NAME];   /* the computer that introduced it, by name; "" for one paired here */
+	/* the folders are shared with it: the player confirmed it here, or a
+	 * computer the player confirmed introduced it (src/syncpeers.h) */
+	bool paired;
 	bool connected;
-	long long seen;         /* unix time this one last saw it connected, 0 never */
+	long long seen;         /* unix time this one last saw it connected (Syncthing's lastSeen), 0 never */
 	/* Connected, as Syncthing last said: whether it said, the files that
 	 * still go to it and the ones that still come here */
 	bool known;
@@ -150,6 +153,14 @@ syncd_job syncd_job_last(void);
 
 /* Stop syncing with one: out of Syncthing's devices; the files stay */
 syncd_job syncd_device_remove(const char *id);
+
+/* Sync Now (the Sync page's row): every folder that syncs looked at for
+ * changes at once, and every paired device that is not connected dialled
+ * at once; then the devices checked again, so the row says what Syncthing
+ * says. A job, 0 when Syncthing is not running (the row says why); one
+ * still running is the one given again. Running: its row says so. */
+syncd_job syncd_sync_now(void);
+bool syncd_sync_now_running(void);
 
 /* Syncthing looking at a folder for changes now */
 bool syncd_scanning(void);
