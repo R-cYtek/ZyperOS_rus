@@ -1,6 +1,8 @@
 // Requests: posting, the similar ones, votes and follows, who may see what.
-import { redirect } from "./http.js";
-import { now, createRequest, requestById, countSince, addEvent, getSetting } from "./db.js";
+import { html, redirect } from "./http.js";
+import { now, createRequest, requestById, countSince, addEvent, getSetting, setStatus } from "./db.js";
+import { notify } from "./notify.js";
+import { page } from "./pages/layout.js";
 import { currentPerson } from "./auth/session.js";
 import { HANDHELDS } from "./gen/devices.js";
 
@@ -112,4 +114,52 @@ export async function postRequest(env, p, f) {
   await addVote(env.DB, id, p.id);
   await addEvent(env.DB, id, "Posted by " + p.name);
   return { id };
+}
+
+// At Ready to test: "Works for me" counts once a person; "Still broken" comes
+// from the reporter, people who voted or follow, and maintainers.
+export async function works(req, env, id) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect(back(id));
+  const r = await requestById(env.DB, id, p.id);
+  if (!r || !["ready", "released"].includes(r.status)) return redirect(`/board/${id}`);
+  await env.DB.prepare("INSERT OR IGNORE INTO works (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
+  return redirect(`/board/${id}`);
+}
+
+export async function broken(req, env, ctx, id) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect(back(id));
+  const r = await requestById(env.DB, id, p.id);
+  if (!r || !["ready", "released"].includes(r.status)) return redirect(`/board/${id}`);
+  if (!(r.person_id === p.id || r.voted || r.followed || p.roles.has("maint")) || p.blocked) {
+    return page({ title: "Still broken", status: 403, body: html`<h1>Only people who follow it can say that</h1><p class="sub">Vote for it or follow it first, then try the test build.</p><p><a href="${`/board/${id}`}">Back</a></p>` });
+  }
+  if (r.status === "ready") {
+    await env.DB.prepare("DELETE FROM works WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
+    await setStatus(env.DB, id, "progress", `Still broken on ${r.ready_in} (${p.name})`);
+    await notify(env, ctx, id, `Still broken on ${r.ready_in}, says ${p.name}.`, { to: "claimers", actor: p.id });
+    return redirect(`/board/${id}`);
+  }
+  const nid = await createRequest(env.DB, { kind: "bug", title: cutTitle(`Still broken in ${r.released_in}: ${r.title}`), body: `It came back after #${id} was released in ${r.released_in}.`,
+    handheld: r.handheld, found_on: r.released_in, person_id: p.id, status: "new" });
+  await addVote(env.DB, nid, p.id);
+  await addEvent(env.DB, nid, `Posted by ${p.name}, after #${id}`);
+  await addEvent(env.DB, id, `Still broken in ${r.released_in}: #${nid}`);
+  return redirect(`/board/${nid}`);
+}
+
+export async function readyBlock(env, r, p) {
+  if (r.status !== "ready" && r.status !== "released") return "";
+  const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM works WHERE request_id = ?").bind(r.id).first()).n;
+  const said = p && await env.DB.prepare("SELECT 1 FROM works WHERE request_id = ? AND person_id = ?").bind(r.id, p.id).first();
+  const people = n === 1 ? "1 person says it works" : `${n} people say it works`;
+  const follows = p && (r.person_id === p.id || r.voted || r.followed);
+  if (r.status === "released") return n ? html`<p class="small">${people}.</p>` : "";
+  const tag = "v" + r.ready_in;
+  return html`<section class="ready"><h2>Ready to test in ${r.ready_in}</h2>
+<p>Install the test build, try it, then tell us.${n ? html` ${people}.` : ""}</p>
+<div class="btns"><a class="btn dl" href="${"https://github.com/tarikbc/ZyperOS/releases/tag/" + tag}">Get ${r.ready_in}</a>
+${follows ? html`${said ? html`<span class="said">You said it works</span>` : html`<form method="post" action="${`/board/${r.id}/works`}"><button class="btn">Works for me</button></form>`}
+<form method="post" action="${`/board/${r.id}/broken`}"><button class="btn">Still broken</button></form>` : ""}</div></section>`;
 }

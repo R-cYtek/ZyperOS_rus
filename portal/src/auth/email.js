@@ -28,6 +28,7 @@ const tryAgain = () => page({ title: "Sign in", status: 400, body: html`<h1>Plea
 function waiting(email, ret, headers = {}) {
   return page({ title: "Check your email", body: html`<h1>Check your email</h1>
 <p class="sub">We sent a sign-in link to <b>${email}</b>. It works once, for 15 minutes. Keep this page open: what you typed is safe.</p>
+<div data-wait="${ret}" hidden></div>
 <form method="post" action="/board/signin/code" class="stack">
   <input type="hidden" name="email" value="${email}"><input type="hidden" name="return" value="${ret}">
   <label for="code">Opened the email on another device? Type its code here.</label>

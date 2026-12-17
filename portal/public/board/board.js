@@ -1,0 +1,88 @@
+/* The Board's page script. Every page works without it; it adds: the typed
+ * post kept through sign-in, similar requests while you type, votes and
+ * follows without a reload, and the waiting page that notices the email
+ * link was opened elsewhere. */
+(() => {
+  const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  const esc = v => String(v).replace(/[&<>"']/g, c => ESC[c]);
+  const STATUS = { new: "New", accepted: "Accepted", progress: "In progress", ready: "Ready to test", released: "Released" };
+  const KEY = "zb-draft";
+
+  const ZB = {
+    saveDraft(store, kind, fields) {
+      try { store.setItem(KEY, JSON.stringify({ kind, fields, at: Date.now() })); } catch {}
+    },
+    loadDraft(store, kind) {
+      try {
+        const d = JSON.parse(store.getItem(KEY) || "null");
+        return d && d.kind === kind && Date.now() - d.at < 7 * 864e5 ? d.fields : null;
+      } catch { return null; }
+    },
+    clearDraft(store) { try { store.removeItem(KEY); } catch {} },
+    similarHtml(list) {
+      if (!list || !list.length) return "";
+      return `<p class="small">Is it one of these? Your vote counts more than a second post.</p><ul class="simlist">${list.map(s =>
+        `<li><span><a href="/board/${Number(s.id)}"><b>${esc(s.title)}</b></a><small>${Number(s.votes)} votes · ${esc(STATUS[s.status] || "")}</small></span></li>`).join("")}</ul>`;
+    },
+  };
+  globalThis.ZB = ZB;
+  if (typeof document === "undefined") return;
+
+  const store = (() => { try { return window.localStorage; } catch { return null; } })();
+  const flags = (() => { try { return window.sessionStorage; } catch { return null; } })();
+
+  // A post that reached its page: the kept text is no longer needed
+  if (/^\/board\/\d+$/.test(location.pathname) && flags && flags.getItem("zb-sent")) { flags.removeItem("zb-sent"); if (store) ZB.clearDraft(store); }
+
+  const form = document.querySelector("form[data-draft]");
+  if (form && store) {
+    const kind = form.elements.kind.value;
+    const fields = () => ({ title: form.elements.title.value, body: form.elements.body.value });
+    const kept = ZB.loadDraft(store, kind);
+    if (kept && !form.elements.title.value && !form.elements.body.value) { form.elements.title.value = kept.title || ""; form.elements.body.value = kept.body || ""; }
+    form.addEventListener("input", () => ZB.saveDraft(store, kind, fields()));
+    form.addEventListener("submit", () => { ZB.saveDraft(store, kind, fields()); if (flags) flags.setItem("zb-sent", "1"); });
+
+    const box = form.querySelector("[data-similar]");
+    let t = 0, last = "";
+    const look = async () => {
+      const q = form.elements.title.value.trim();
+      if (q === last) return;
+      last = q;
+      if (q.length < 4) { box.innerHTML = ""; return; }
+      try {
+        const r = await fetch(`/board/api/similar?q=${encodeURIComponent(q)}&handheld=${encodeURIComponent(form.elements.handheld.value)}`);
+        if (q === last) box.innerHTML = ZB.similarHtml(await r.json());
+      } catch {}
+    };
+    form.elements.title.addEventListener("input", () => { clearTimeout(t); t = setTimeout(look, 250); });
+    look();
+  }
+
+  // Votes without a reload; the form still works on its own
+  document.addEventListener("submit", async e => {
+    const f = e.target.closest(".voteform");
+    if (!f) return;
+    e.preventDefault();
+    const b = f.querySelector(".vote"), n = b.querySelector("span");
+    const on = !b.classList.contains("on");
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    n.textContent = String(Number(n.textContent) + (on ? 1 : -1));
+    try {
+      const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
+      if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
+    } catch { f.submit(); }
+  });
+
+  // The waiting page: once the link was opened in another tab, carry on here
+  const wait = document.querySelector("[data-wait]");
+  if (wait) {
+    const go = wait.getAttribute("data-wait") || "/board";
+    const tick = async () => {
+      try { if ((await (await fetch("/board/api/me", { cache: "no-store" })).json()).signedIn) { location.href = go; return; } } catch {}
+      setTimeout(tick, 3000);
+    };
+    setTimeout(tick, 3000);
+  }
+})();

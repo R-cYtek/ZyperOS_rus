@@ -79,6 +79,12 @@ CREATE TABLE follows (
 );
 CREATE INDEX follows_person ON follows(person_id);
 
+CREATE TABLE works (
+  request_id INTEGER NOT NULL REFERENCES requests(id),
+  person_id INTEGER NOT NULL REFERENCES people(id),
+  PRIMARY KEY (request_id, person_id)
+);
+
 CREATE TABLE comments (
   id INTEGER PRIMARY KEY,
   request_id INTEGER NOT NULL REFERENCES requests(id),

@@ -28,6 +28,7 @@ ${raw(HEADER_HTML)}
 <div class="wrap0">${bar(person)}</div>
 <main class="wrap">${body}</main>
 <script src="/board/site-header.js" defer></script>
+<script src="/board/board.js" defer></script>
 </body>
 </html>`, status, headers);
 }

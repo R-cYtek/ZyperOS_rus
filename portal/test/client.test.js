@@ -1,0 +1,86 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { env } from "cloudflare:workers";
+import "../public/board/board.js";
+import { wipe, call, signedIn, request, person, vote } from "./helpers.js";
+
+const ZB = globalThis.ZB;
+function memory() { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; }
+
+describe("the page script's helpers", () => {
+  it("keeps a draft per kind and gives it back", () => {
+    const s = memory();
+    ZB.saveDraft(s, "bug", { title: "Black screen", body: "after sleep" });
+    expect(ZB.loadDraft(s, "bug")).toEqual({ title: "Black screen", body: "after sleep" });
+    expect(ZB.loadDraft(s, "idea")).toBeNull();
+    ZB.clearDraft(s);
+    expect(ZB.loadDraft(s, "bug")).toBeNull();
+  });
+  it("draws similar requests as text, never as HTML", () => {
+    const h = ZB.similarHtml([{ id: 3, title: "<img src=x onerror=alert(1)>", votes: 2, status: "accepted" }]);
+    expect(h).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(h).not.toContain("<img");
+    expect(h).toContain('href="/board/3"');
+    expect(ZB.similarHtml([])).toBe("");
+  });
+});
+
+beforeEach(wipe);
+const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
+
+describe("Works for me and Still broken", () => {
+  async function ready() {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ title: "Sync saves", status: "ready", person_id: p });
+    await env.DB.prepare("UPDATE requests SET ready_in = '1.1.2-rc.4' WHERE id = ?").bind(id).run();
+    await vote(id, p);
+    await env.DB.prepare("INSERT INTO follows (request_id, person_id) VALUES (?, ?)").bind(id, p).run();
+    return [c, p, id];
+  }
+  it("the reporter sees the test build and both buttons", async () => {
+    const [c, , id] = await ready();
+    const t = await (await call(`/board/${id}`, { cookie: c })).text();
+    expect(t).toContain("Ready to test in 1.1.2-rc.4");
+    expect(t).toContain('href="https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2-rc.4"');
+    expect(t).toContain(`action="/board/${id}/works"`);
+    expect(t).toContain(`action="/board/${id}/broken"`);
+  });
+  it("works counts once per person", async () => {
+    const [c, , id] = await ready();
+    await call(`/board/${id}/works`, { method: "POST", cookie: c });
+    await call(`/board/${id}/works`, { method: "POST", cookie: c });
+    expect(await one("SELECT COUNT(*) AS n FROM works WHERE request_id = ?", id)).toEqual({ n: 1 });
+    expect(await (await call(`/board/${id}`, { cookie: c })).text()).toContain("1 person says it works");
+  });
+  it("still broken before the release opens it again and tells the claim", async () => {
+    const [c, , id] = await ready();
+    const kai = await person("kai");
+    await env.DB.batch([env.DB.prepare("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, 1, 1, 1)").bind(id),
+      env.DB.prepare("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, kai)]);
+    await call(`/board/${id}/broken`, { method: "POST", cookie: c });
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "progress" });
+    expect((await one("SELECT text FROM events WHERE request_id = ? ORDER BY id DESC", id)).text).toBe("Still broken on 1.1.2-rc.4 (sami)");
+    expect((await one("SELECT text FROM updates WHERE person_id = ?", kai)).text).toBe(`Still broken on 1.1.2-rc.4, says sami.`);
+  });
+  it("still broken after the release opens a new request linked to the old one", async () => {
+    const [c, , id] = await ready();
+    await env.DB.prepare("UPDATE requests SET status = 'released', released_in = '1.1.2' WHERE id = ?").bind(id).run();
+    const r = await call(`/board/${id}/broken`, { method: "POST", cookie: c });
+    const nid = Number(r.headers.get("location").split("/").pop());
+    expect(await one("SELECT status, kind, title, found_on FROM requests WHERE id = ?", nid)).toEqual({ status: "new", kind: "bug", title: "Still broken in 1.1.2: Sync saves", found_on: "1.1.2" });
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "released" });
+  });
+  it("a stranger cannot say still broken", async () => {
+    const [, , id] = await ready();
+    const [s] = await signedIn("stranger");
+    expect((await call(`/board/${id}/broken`, { method: "POST", cookie: s })).status).toBe(403);
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "ready" });
+  });
+});
+
+describe("the waiting page's check", () => {
+  it("says whether this browser is signed in", async () => {
+    expect(await (await call("/board/api/me")).json()).toEqual({ signedIn: false });
+    const [c] = await signedIn();
+    expect(await (await call("/board/api/me", { cookie: c })).json()).toEqual({ signedIn: true });
+  });
+});

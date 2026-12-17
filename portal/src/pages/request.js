@@ -2,7 +2,7 @@
 import { html, redirect } from "../http.js";
 import { requestById, events } from "../db.js";
 import { currentPerson } from "../auth/session.js";
-import { canSee } from "../requests.js";
+import { canSee, readyBlock } from "../requests.js";
 import { commentsBlock } from "../comments.js";
 import { doneBlock, maintBlock } from "../maint.js";
 import { claimBlock } from "../claims.js";
@@ -28,6 +28,7 @@ export async function requestPage(req, env, id, extra = {}) {
   const comments = await commentsBlock(env, r, p);
   const done = await doneBlock(env, r, p);
   const claim = await claimBlock(env, r, p);
+  const ready = await readyBlock(env, r, p);
   const follows = r.followed || (p && r.person_id === p.id);
   return page({ title: r.title, person: p || null, body: html`<a class="back" href="/board">‹ Board</a>
 <div class="rq"><article>
@@ -38,6 +39,7 @@ ${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}
 ${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}
 ${r.status === "new" ? html`<p class="small">Only you and signed-in people see it until a maintainer accepts it.</p>` : ""}
 <details class="history"><summary>What happened so far</summary><ul class="tl">${ev.map(e => html`<li>${e.text}<small>${fmt(e.created_at)}</small></li>`)}</ul></details>
+${ready}
 ${extra.top || ""}
 <div class="act">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? "Following" : "Follow"}</button></form></div>
 ${r.body ? html`<p class="body">${r.body}</p>` : ""}
