@@ -33,7 +33,7 @@ async function hook(event, payload, { id = "d" + (++delivery), sig } = {}) {
   await Promise.all(waits);
   return r;
 }
-const pr = (number, body, o = {}) => ({ action: o.action || "opened", pull_request: { number, body, draft: !!o.draft, merged: !!o.merged, state: o.merged || o.closed ? "closed" : "open", merge_commit_sha: o.sha || null } });
+const pr = (number, body, o = {}) => ({ action: o.action || "opened", pull_request: { number, body, draft: !!o.draft, merged: !!o.merged, state: o.merged || o.closed ? "closed" : "open", merge_commit_sha: o.sha || null, user: { id: o.author || 7, login: "someone" } } });
 const rel = (tag, prerelease) => ({ action: "published", release: { tag_name: tag, prerelease, draft: false, published_at: new Date().toISOString() } });
 const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
 const told = async id => (await env.DB.prepare("SELECT text FROM updates WHERE person_id = ? ORDER BY id").bind(id).all()).results.map(r => r.text);
@@ -64,8 +64,13 @@ describe("the webhook", () => {
   });
   it("a PR links its requests and counts as claim activity", async () => {
     const [id] = await followedRequest();
-    await env.DB.prepare("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, 1, 1, 1)").bind(id).run();
-    await hook("pull_request", pr(7, `Part of zyperos.com/board/${id}`, { draft: true }));
+    const kai = await person("kai");
+    await env.DB.batch([env.DB.prepare("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, 1, 1, 1)").bind(id),
+      env.DB.prepare("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, kai),
+      env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id) VALUES ('github', '77', ?)").bind(kai)]);
+    await hook("pull_request", pr(7, `Part of zyperos.com/board/${id}`, { draft: true, author: 9 }));
+    expect((await one("SELECT last_activity FROM claims")).last_activity).toBe(1);
+    await hook("pull_request", pr(7, `Part of zyperos.com/board/${id}`, { draft: true, author: 77, action: "synchronize" }));
     expect(await one("SELECT rel, state FROM prs WHERE number = 7")).toEqual({ rel: "part", state: "draft" });
     expect((await one("SELECT last_activity FROM claims")).last_activity).toBeGreaterThan(1);
     await hook("pull_request", pr(7, "no link now", { action: "edited" }));
@@ -118,5 +123,32 @@ describe("the webhook", () => {
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "progress" });
     for (const t of ["test/v1.1.3", "cores-2026-12"]) { releases = [rel(t, true).release]; contains[t] = ["aaa", "bbb"]; await hook("release", rel(t, true)); }
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "progress" });
+  });
+});
+
+describe("the webhook holds", () => {
+  it("refuses everything when no secret is set", async () => {
+    const body = "{}";
+    const worker = (await import("../src/index.js")).default;
+    const r = await worker.fetch(new Request("https://zyperos.com/board/hooks/github", { method: "POST", body,
+      headers: { "X-GitHub-Event": "ping", "X-GitHub-Delivery": "nosecret", "X-Hub-Signature-256": "sha256=" } }), { ...env, ORIGIN: "https://zyperos.com", GITHUB_WEBHOOK_SECRET: "" }, { waitUntil() {} });
+    expect(r.status).toBe(401);
+  });
+  it("a merged PR's text edited later moves nothing", async () => {
+    const [a] = await followedRequest(), [b] = await followedRequest();
+    await env.DB.prepare("UPDATE requests SET area = 'site'").run();
+    await hook("pull_request", pr(5, `Fixes zyperos.com/board/${a}`, { action: "closed", merged: true, sha: "aaa" }));
+    await hook("pull_request", pr(5, `Fixes zyperos.com/board/${b}`, { action: "edited", merged: true, sha: "aaa" }));
+    expect(await one("SELECT status FROM requests WHERE id = ?", b)).toEqual({ status: "progress" });
+    expect(await one("SELECT COUNT(*) AS n FROM prs WHERE request_id = ?", b)).toEqual({ n: 0 });
+  });
+  it("a PR closed without a merge stops linking, and holds nothing back", async () => {
+    const [id] = await followedRequest();
+    await env.DB.prepare("UPDATE requests SET area = 'site'").run();
+    await hook("pull_request", pr(6, `Fixes zyperos.com/board/${id}`));
+    await hook("pull_request", pr(6, `Fixes zyperos.com/board/${id}`, { action: "closed", closed: true }));
+    expect(await one("SELECT COUNT(*) AS n FROM prs")).toEqual({ n: 0 });
+    await hook("pull_request", pr(8, `Fixes zyperos.com/board/${id}`, { action: "closed", merged: true, sha: "ccc" }));
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "released" });
   });
 });

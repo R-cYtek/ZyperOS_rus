@@ -20,6 +20,7 @@ const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++
 const label = tag => tag.slice(1);
 
 async function verify(req, env, body) {
+  if (!env.GITHUB_WEBHOOK_SECRET) return false;
   const sig = req.headers.get("X-Hub-Signature-256") || "";
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.GITHUB_WEBHOOK_SECRET || ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const want = "sha256=" + [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(body)))].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -84,8 +85,12 @@ async function keepVersions(db, rels) {
   if (v.length) await putSetting(db, "versions", v.join(","));
 }
 
-async function onPull(env, ctx, p) {
+async function onPull(env, ctx, p, action) {
   const db = env.DB, n = p.number;
+  // A merged PR's links are what they were at the merge: a later edit moves nothing
+  if (p.merged && action !== "closed") return;
+  // Closed without a merge: it no longer links anything
+  if (p.state === "closed" && !p.merged) { await db.prepare("DELETE FROM prs WHERE number = ?").bind(n).run(); return; }
   const links = parseLinks(p.body);
   const state = p.merged ? "merged" : p.state === "closed" ? "closed" : p.draft ? "draft" : "open";
   const known = (await db.prepare(`SELECT id FROM requests WHERE id IN (${links.map(() => "?").join(",") || "NULL"}) AND status NOT IN ('hidden', 'draft')`).bind(...links.map(l => l.n)).all()).results.map(x => x.id);
@@ -95,7 +100,9 @@ async function onPull(env, ctx, p) {
     ...mine.map(l => db.prepare("INSERT INTO prs (number, request_id, rel, state, merge_sha) VALUES (?, ?, ?, ?, ?) ON CONFLICT(number, request_id) DO UPDATE SET rel = excluded.rel, state = excluded.state, merge_sha = excluded.merge_sha")
       .bind(n, l.n, l.rel, state, p.merged ? p.merge_commit_sha : null)),
   ]);
-  for (const l of mine) if (state === "open" || state === "draft") await touch(db, l.n, null);
+  // A PR is activity on a claim only when its author is on that claim
+  const author = p.user && await db.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(String(p.user.id)).first();
+  if (author) for (const l of mine) await touch(db, l.n, author.person_id);
   if (!p.merged) return;
   let rels = null;
   const cache = {};
@@ -133,7 +140,7 @@ export async function webhook(req, env, ctx) {
   const fresh = await env.DB.prepare("INSERT OR IGNORE INTO webhook_deliveries (id, received_at) VALUES (?, ?)").bind(id, now()).run();
   if (!fresh.meta.changes) return json({ ok: true, seen: true });
   const ev = req.headers.get("X-GitHub-Event"), p = JSON.parse(body || "{}");
-  if (ev === "pull_request" && p.pull_request) await onPull(env, ctx, p.pull_request);
+  if (ev === "pull_request" && p.pull_request) await onPull(env, ctx, p.pull_request, p.action);
   if (ev === "release" && ["published", "released", "prereleased"].includes(p.action)) await onRelease(env, ctx, p.release);
   return json({ ok: true });
 }
