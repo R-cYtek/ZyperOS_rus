@@ -20,5 +20,6 @@ CHECKS += check-cableway
 #| nothing, the link usb0's carrier with the power in, Developer Mode told to it, and its link's
 #| network at a new computer's plug the owner bound
 
-check-cableway:
+check-cableway: build-native/rg35xxsp-cable-check
 	@sh tools/cableway-check.sh
+	@./build-native/rg35xxsp-cable-check | tail -1

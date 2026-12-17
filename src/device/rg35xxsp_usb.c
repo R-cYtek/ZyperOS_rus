@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The RG35XX SP's USB-C cable, as the board states it (rg35xxsp_usb.h): the
- * AXP717's VBUS, the gadget controller's state, and this device's
- * plat_cable_link. No SDL, so check-rg35xxsp-cable links this file and calls
- * the same functions the launcher runs, against a stub sysfs tree. */
+ * AXP717's VBUS, the link's owner's word on what is on the port (usbrole's
+ * /run/usbrole/link), and this device's plat_cable_link. No SDL, so
+ * check-rg35xxsp-cable links this file and calls the same functions the
+ * launcher runs, against a stub sysfs tree and a stub owner's folder. */
 #include "rg35xxsp_usb.h"
 
-#include <dirent.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,18 +15,23 @@
 #define CABLE_ADDR     "10.42.0.1"
 #define CABLE_CARRIER  "/sys/class/net/usb0/carrier"
 #define CABLE_ONLINE   "/sys/class/power_supply/axp20x-usb/online"
-#define CABLE_UDC_DIR  "/sys/class/udc"
 
 static const char *carrier_path = CABLE_CARRIER;
 static const char *online_path  = CABLE_ONLINE;
-static const char *udc_dir      = CABLE_UDC_DIR;
+static const char *owner_dir    = RG35XXSP_LINK_OWNER;
 
 /* The check's stub tree. NULL leaves the real path; the launcher never asks. */
-void rg35xxsp_usb_paths(const char *carrier, const char *online, const char *udc)
+void rg35xxsp_usb_paths(const char *carrier, const char *online, const char *owner)
 {
 	if (carrier) carrier_path = carrier;
 	if (online) online_path = online;
-	if (udc) udc_dir = udc;
+	if (owner) owner_dir = owner;
+}
+
+/* The owner's folder, for the launcher's requests (src/gadget.h's owner) */
+const char *rg35xxsp_owner_dir(void)
+{
+	return owner_dir;
 }
 
 /* A small file's first number, -1 without it (a name of its own: pixel2.c's
@@ -45,36 +50,13 @@ static int usb_read_int(const char *path)
 	return atoi(buf);
 }
 
-/* The AXP717's VBUS: 1 while the port has power */
-bool rg35xxsp_vbus_now(void)
+/* What is on the port, as the link's owner's probe found it at this plug
+ * (rg35xxsp_usb_peer): its state line read whole, *st and *have for the
+ * caller's log and Developer Mode's link */
+usb_peer rg35xxsp_owner_peer(linkowner_state *st, bool *have)
 {
-	return usb_read_int(online_path) == 1;
-}
-
-/* A host past "not attached": a reset, an address or a configuration in
- * whichever controller the board's UDC class names (the SP's is musb). The
- * Brick reads its one controller by path; this one is not known by name, so
- * every UDC is looked at. */
-bool rg35xxsp_host_seen(void)
-{
-	DIR *d = opendir(udc_dir);
-	struct dirent *e;
-	bool seen = false;
-
-	while (d && !seen && (e = readdir(d))) {
-		char path[300], st[24] = "";
-		int fd;
-
-		if (e->d_name[0] == '.') continue;
-		snprintf(path, sizeof path, "%s/%s/state", udc_dir, e->d_name);
-		if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) continue;
-		if (read(fd, st, sizeof st - 1) < 0) st[0] = '\0';
-		close(fd);
-		seen = !strncmp(st, "default", 7) || !strncmp(st, "addressed", 9) ||
-		       !strncmp(st, "configured", 10);
-	}
-	if (d) closedir(d);
-	return seen;
+	*have = linkowner_read(owner_dir, st);
+	return rg35xxsp_usb_peer(*have, st);
 }
 
 /* A computer on the cable: usb0's carrier (the gadget bound and the

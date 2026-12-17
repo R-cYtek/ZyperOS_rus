@@ -19,6 +19,7 @@ CHECKS += check-usbowner
 check-usbowner: build-native/usbowner-check
 	@./build-native/usbowner-check
 	@sh tools/usbowner-board-check.sh
+	@sh tools/rg35xxsp-owner-check.sh
 
 build-native/usbowner-check: tools/usbowner-check.c src/gadget.c src/gadget.h src/hwput.c src/hwput.h src/klog.c \
 		src/cablefresh.c src/cablefresh.h src/linkowner.c src/linkowner.h src/linksteps.c \
