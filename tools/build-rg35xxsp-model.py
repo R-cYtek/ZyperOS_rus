@@ -187,6 +187,17 @@ BACK=BASE_D/2
 LEDGE=4.0            # the base's top, behind the hinge
 LID_LOW=6.0          # the lid's bottom edge, over the hinge
 LID_FRONT=FRONT-LID_D  # open flat, the lid stands in front of the base's face (the side views)
+# The SP as a hand holds it (the maker's photo of one held, from behind, the
+# lid open): not measures, a pose.
+# How far the lid stands open from the base: 135 degrees; the lid turns
+# about the hinge's axis 180 less this toward the front.
+LID_OPEN=135.0
+# And the whole SP leant back about the left-right axis through its middle,
+# the base's bottom toward the viewer: 50 degrees, so the glass faces the
+# camera nearly square (leant back 5 degrees, the lid's 45 less this) and
+# the base's face, at 50 degrees, still shows every key. The launcher's own
+# drawing (src/device/rg35xxsp_model.c) stays open flat, for its keys.
+HOLD=50.0
 
 # The base: from its bottom edge to its top behind the hinge, its bottom
 # corners r 3.5, its top ones r 1.5 (GUESS)
@@ -216,10 +227,16 @@ sw,sh=70.0,52.5; sy=LID_FRONT+.04
 screen=mesh('Screen',[(gx-sw/2,sy,gz-sh/2),(gx+sw/2,sy,gz-sh/2),(gx+sw/2,sy,gz+sh/2),(gx-sw/2,sy,gz+sh/2)],[(0,1,2,3)],display)
 uv=screen.data.uv_layers.new(name='UVMap')
 for i,co in enumerate([(0,0),(1,0),(1,1),(0,1)]): uv.data[i].uv=co
-# The lid's three small dots over the glass and its two at the lower
-# corners, as the front view has them. GUESS: their size
-for x,z in [(-41.0,77.5),(0.0,78.3),(41.0,77.5),(-41.0,10.5),(41.0,10.5)]:
-    cylinder('Lid dot',.9,.2,(x,LID_FRONT-.02,z),well,bevel=.05)
+# The lid's four screws' dots at the glass's corners, two over it and two
+# at its lower corners, as the front view has them. GUESS: their size
+dots=[cylinder('Lid dot',.9,.2,(x,LID_FRONT-.02,z),well,bevel=.05)
+      for x,z in [(-41.0,77.5),(41.0,77.5),(-41.0,10.5),(41.0,10.5)]]
+# The lid stands open at LID_OPEN: it, its glass, its screen and its dots
+# turned about the hinge barrel's axis toward the front
+bpy.context.view_layer.update()
+TILT=Matrix.Translation((0,HINGE_Y,HINGE_Z))@Matrix.Rotation(math.radians(180-LID_OPEN),4,'X')@Matrix.Translation((0,-HINGE_Y,-HINGE_Z))
+for ob in [lid,bpy.data.objects['Black glass'],screen]+dots:
+    ob.matrix_world=TILT@ob.matrix_world
 
 # The base's face: the d-pad's and A B X Y's round wells, 36.6 across, 0.5
 # deep (GUESS: the depth)
@@ -345,6 +362,12 @@ for x,z in [(-38.5,-1.0),(38.5,-1.0),(-40.5,-13.0),(40.5,-13.0),(-40.5,-74.5),(4
 
 # One shell from the base, the lid and the hinge, so they light as one
 body=joined('Shell',[body,lid])
+# The whole SP as held: everything turned HOLD degrees about the left-right
+# axis, its top away from the viewer, its bottom toward
+bpy.context.view_layer.update()
+held=Matrix.Rotation(math.radians(-HOLD),4,'X')
+for ob in objects:
+    ob.matrix_world=held@ob.matrix_world
 
 for ob in objects:
     if ob.type=='MESH': normals(ob)
@@ -398,6 +421,10 @@ root.scale=(.001,)*3
 (ROOT/'site/models').mkdir(parents=True,exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(ROOT/'site/models/rg35xxsp.glb'),export_format='GLB',use_selection=True,export_apply=True,export_yup=True,export_cameras=False,export_lights=False)
 root.scale=(1,1,1)
+# What the model holds, across and up, for site/devices.json's size_mm
+bpy.context.view_layer.update()
+held=[ob.matrix_world@Vector(c) for ob in (body,screen) for c in ob.bound_box]
+print('RG35XX SP extent mm: x %.1f, y %.1f, z %.1f'%tuple(max(c[i] for c in held)-min(c[i] for c in held) for i in range(3)))
 # The site's camera (site/pixel2.js), for the poster and the music picture:
 # in perspective, EYE_LONG times the handheld's longest side from the middle
 # of what the GLB holds (the page turns it about that middle), seeing `frame`
@@ -432,11 +459,12 @@ if '--render' in sys.argv:
         scene.render.filepath=str(OUT/(name+'.png'))
         bpy.ops.render.render(write_still=True)
     inspection.hide_render=True
-    # The Pixel 2 poster's scale: 8.807 px a millimetre, so 1560 px is
-    # 177.1 mm, room for the SP's 160.4 open
+    # The Pixel 2 poster's scale: 8.807 px a millimetre. Held, its lid
+    # open, the SP is 152 tall: POSTER_W x POSTER_H px
     root.rotation_euler=(Matrix.Rotation(-.28,4,'Z')).to_euler()
-    perspective(1560*109/960)
-    scene.render.resolution_x=880; scene.render.resolution_y=1560
+    pw,ph=int(os.environ.get('POSTER_W','1040')),int(os.environ.get('POSTER_H','1500'))
+    perspective(max(pw,ph)*109/960)
+    scene.render.resolution_x=pw; scene.render.resolution_y=ph
     scene.render.film_transparent=True
     picture=os.environ.get('RG35XXSP_SCREEN', str(ROOT/'res/readme/rg35xxsp/systems.png'))
     nodes=display.node_tree.nodes; nodes.clear()
