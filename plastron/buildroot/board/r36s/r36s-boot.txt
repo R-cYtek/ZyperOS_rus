@@ -45,6 +45,7 @@
 #   Y3506_V05_20251215, marked 2551 (Panel 3)  zy_clone=ss2551
 #   Y3506_V05_20251215, marked 2601 (Panel 5)  zy_clone=ss2601
 #   Y3506, its Panel 1, 2 or 4                 zy_clone=ssp1 (ssp2, ssp4)
+#   Y3506_V04_20250529, marked 2548 (Panel 2)  zy_clone=ss2548
 # eep1 and k36p1 drive the same board, the right stick turned round on
 # k36p1 alone, as the K36 has it. If the right stick runs the wrong way,
 # take the other one.

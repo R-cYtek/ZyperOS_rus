@@ -166,3 +166,6 @@ fi
 if test "${zy_clone}" = "ssp4"; then
 	setenv zy_dtb rk3326-gameconsole-r36s-y3506-zyperos.dtb
 fi
+if test "${zy_clone}" = "ss2548"; then
+	setenv zy_dtb rk3326-gameconsole-r36s-y3506-zyperos.dtb
+fi

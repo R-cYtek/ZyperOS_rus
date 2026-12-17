@@ -149,7 +149,8 @@
       "ss2601",
       "ssp1",
       "ssp2",
-      "ssp4"
+      "ssp4",
+      "ss2548"
     ],
     "handhelds": [
       "r36h",
@@ -548,6 +549,17 @@
         "group": "clone",
         "panel": null,
         "clone": "ssp4",
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": null
+      },
+      {
+        "id": "ss2548",
+        "name": "Y3506_V04_20250529 · 2548 (Panel 2)",
+        "group": "clone",
+        "panel": null,
+        "clone": "ss2548",
         "tested": false,
         "handheld": null,
         "parts": null,
