@@ -13,7 +13,8 @@
  * plastron's datapart), crash-*.txt (a panic's or a reset's report, from
  * plastron's crashlog), an about.txt the caller writes, the ports' own logs
  * (LOGPACK_PORT_LOGS below), gzipped into one tar by the device's own tar.
- * Over The Hare's Download logs button is the one caller.
+ * Over The Hare's Download logs button, Developer Tools' Logs page and
+ * MENU > About > Report a Bug (src/report_screen.c) are its callers.
  *
  * MASKED ON THE WAY OUT, never on the card. A log names the Wi-Fi network,
  * the headset, and the RetroAchievements and ScreenScraper accounts - nothing
@@ -108,7 +109,9 @@ extern const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS];
  * update; NULL for none): its log and log.1 as update.log and update.log.1,
  * and the ports' logs from `ports_dir` (the Ports shelf's folder, NULL or one
  * that is not there for none). The staging happens under /tmp and is removed
- * again. False with a reason in `err` when it could not. */
+ * again. False with a reason in `err` when it could not. Any thread, one
+ * pack at a time: a second waits for the first (MENU > About > Report a
+ * Bug packs on a thread of its own). */
 bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
                    const char *about, const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en);
