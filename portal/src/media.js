@@ -158,6 +158,7 @@ export async function logsBlock(env, r, p) {
   return html`<section class="logs" id="logs" aria-label="Logs"><h2>Logs</h2>
 ${rows.length ? html`<p class="small">${count}. Only whoever added each one, the developers working on it and maintainers can open them.</p>
 <ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}</span></li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
+${!p && open && r.kind === "bug" ? html`${HOW}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a>` : ""}
 ${canAdd ? html`${HOW}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form>` : ""}
 ${open && reads ? html`<form method="post" action="${`/board/${r.id}/ask-logs`}"><button class="btn quiet">Ask for logs</button></form>` : ""}
 </section>`;

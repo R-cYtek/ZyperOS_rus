@@ -104,3 +104,12 @@ describe("how to get them, and asking for them", () => {
     expect((await call(`/board/${id}/ask-logs`, { method: "POST", cookie: s })).status).toBe(404);
   });
 });
+
+describe("signed out", () => {
+  it("a bug shows how to get logs and a way to sign in to add them", async () => {
+    const id = await request({ status: "accepted", kind: "bug" });
+    const t = await (await get(`/board/${id}`)).text();
+    expect(t).toContain("How to get your logs");
+    expect(t).toContain("Sign in to add your logs");
+  });
+});
