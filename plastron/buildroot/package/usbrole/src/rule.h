@@ -81,9 +81,37 @@ int ur_decide(ur_state *s, const ur_sense *in, unsigned now_ms, unsigned *again_
  * when kept. */
 int ur_grant(ur_state *s, unsigned plug);
 
-/* ROLE=host or ROLE=device, a line of its own in /etc/default/usbrole's
- * text: "host", "device", or NULL for none (the pin is followed). */
+/* ROLE=host, ROLE=device, or ROLE=demand, a line of its own in
+ * /etc/default/usbrole's text: "host", "device", "demand", or NULL for
+ * none (the pin is followed). */
 const char *ur_fixed_role(const char *text);
+
+typedef struct {
+	int wanted;     /* launcher requested host mode: 1 on, 0 off */
+	int seen_dev;   /* a non-modeswitch, non-computer accessory enumerated in host mode */
+	int computer;   /* a computer (Mac) showed up on the host bus */
+} ur_demand;
+
+typedef struct {
+	int vbus;             /* external power in: 1, 0, -1 unreadable */
+	int dev_held;         /* /run/usbrole/device held by a live launcher */
+	int link_busy;        /* LINK_GADGET bound or bind/unbind job running */
+	int accessory;        /* non-root-hub, non-computer, non-modeswitch USB device on bus */
+	int bus_any;          /* any non-root-hub USB device on bus (including modeswitch CD-ROM) */
+	int computer;         /* Apple Mac on host bus (ur_is_computer) */
+	const char *role_now; /* current role switch text ("host", "device", "none") */
+	const char *udc_state;/* current gadget controller state */
+} ur_demand_in;
+
+/* Parse "on"/"1" (*on = 1) or "off"/"0" (*on = 0) from /run/usbrole/host. Returns 1 if valid. */
+int ur_demand_parse(const char *text, int *on);
+
+/* Apply a host demand request. Turning off always succeeds; turning on is refused (returns 0)
+ * while external power is present/unreadable (vbus != 0) or device mode is held (dev_held). */
+int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held);
+
+/* Decide role ("host", "device", or "none") for ROLE=demand. */
+const char *ur_demand_want(ur_demand *d, const ur_demand_in *in, const char **why);
 
 /* A power supply's uevent (KEY=VALUE lines) as one line for the kernel's
  * log, into out (n bytes, always ended): "POWER_SUPPLY_" taken off each key,
@@ -96,14 +124,38 @@ void ur_uevent_line(const char *uevent, char *out, unsigned long n);
 /* With one role for good (ROLE= in the defaults), the role the port should
  * have now: "device" for ROLE=device; for ROLE=host, "device" while the
  * launcher's request is alive (asked: a screen holds the port for a
- * computer, File Transfer), and after it while the port is a device already
- * and a computer's session is still on it (the gadget controller "default",
- * "addressed" or "configured"): back to host then would put the port's 5 V
- * against the computer's on its cable. Host otherwise: no request, or the
- * session ended (the cable out reads "suspended" or "not attached"). *why,
- * when not NULL, is the reason in words. */
+ * computer, File Transfer), while power is coming in from the other end or
+ * its reading failed (vbus != 0, where the board's defaults set
+ * VBUS_YIELD=1 for a single port shared with charging whose supply reads
+ * only incoming power and never the port's own 5 V), and after a hold while
+ * the port is a device already and a computer's session is still on it (the
+ * gadget controller "default", "addressed" or "configured"): back to host
+ * then would put the port's 5 V against the computer's on its cable.
+ *
+ * When VBUS_YIELD=1 (ur_fixed_vbus_want) and incoming power drops to 0 while
+ * the controller is in "device" (or "none") with a stale session on the
+ * gadget ("default", "addressed", or "configured" — e.g. cable unplugged on
+ * a board whose u2phy_otg is disabled so dwc2 overrides B-session valid to 1
+ * and stays stuck in High-Speed mode), it returns "none" (USB_ROLE_NONE) so
+ * dwc2 clears its B-session override, triggers Session End Detected, and
+ * resets the gadget to "not attached" / full-speed pull-up before returning
+ * to "device" (if still held) or "host" (if released).
+ *
+ * Host otherwise: no request, no power coming in, and the session ended (the
+ * cable out reads "suspended" or "not attached"). *why, when not NULL, is
+ * the reason in words. ur_fixed_want is for boards without VBUS sensing (a
+ * port whose charger is separate, or cannot read incoming power). */
+const char *ur_fixed_vbus_want(const char *fixed, int asked, int vbus, const char *role_now,
+                               const char *udc_state, const char **why);
 const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
                           const char *udc_state, const char **why);
+
+/* 1 when a USB device on the host bus is a computer (an Apple Mac whose port
+ * took the device/UFP side: vendor "05ac" and product "Mac", "MacBook Pro",
+ * "MacBook Air", "Mac mini", "Mac Studio", "Mac Pro", "iMac", etc.; not an
+ * iPhone, iPad, or Apple USB-C audio/video adapter). Trailing whitespace is
+ * ignored. */
+int ur_is_computer(const char *vendor, const char *product);
 
 /* The launcher's request (/run/usbrole/device): the process id written in
  * it, 0 for an empty or a junk one */

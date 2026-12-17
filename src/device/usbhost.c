@@ -63,6 +63,14 @@ bool plat_usb_power_mode(bool automatic)
 	return ok;
 }
 
+bool plat_usb_host_demand(bool on)
+{
+	bool ok = usbpower_demand(USBROLE_RUN, on);
+
+	fprintf(stderr, "usb: host mode %s%s\n", on ? "requested" : "off", ok ? "" : ": not written");
+	return ok;
+}
+
 /* A phone's USB tethering (phonelink.h). The phone's network interface, by
  * its driver, renamed PHONELINK_IF while still down (the kernel gave it
  * "usb0" when that was free, and USB File Transfer's gadget needs that

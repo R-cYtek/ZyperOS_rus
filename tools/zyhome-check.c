@@ -16,6 +16,7 @@
 #include "../src/device/pixel2_input.h"
 #include "../src/device/brick_input.h"
 #include "../src/device/r36s_input.h"
+#include "../src/device/g350_input.h"
 #include "../src/device/smartpro_input.h"
 
 static int fails;
@@ -108,9 +109,10 @@ int main(void)
 {
 	zychord c;
 	/* Each image's own handheld's table, and what its zyhome reads */
-	const dev_input px2_own = PIXEL2_INPUT, brick_own = BRICK_INPUT, r36s_own = R36S_INPUT, sp_own = SMARTPRO_INPUT;
+	const dev_input px2_own = PIXEL2_INPUT, brick_own = BRICK_INPUT, r36s_own = R36S_INPUT,
+	                g350_own = G350_INPUT, sp_own = SMARTPRO_INPUT;
 	const dev_input px2_img = PIXEL2_IMAGE_INPUT, brick_img = BRICK_IMAGE_INPUT, r36s_img = R36S_IMAGE_INPUT,
-	                sp_img = SMARTPRO_IMAGE_INPUT;
+	                g350_img = G350_IMAGE_INPUT, sp_img = SMARTPRO_IMAGE_INPUT;
 	size_t i, j;
 	int carried = 0, k, l;
 
@@ -151,8 +153,9 @@ int main(void)
 			same |= brick_img.keys[l].code == brick_own.keys[k].code && brick_img.keys[l].b == brick_own.keys[k].b;
 		CHECK(same, "brick image: every code of the Brick's own table, the same button");
 	}
-	CHECK(px2_img.keys == px2_own.keys && r36s_img.keys == r36s_own.keys && sp_img.keys == sp_own.keys,
-	      "the Pixel 2's, the R36S's and the Smart Pro's images: their own table");
+	CHECK(px2_img.keys == px2_own.keys && r36s_img.keys == r36s_own.keys &&
+	      g350_img.keys == g350_own.keys && sp_img.keys == sp_own.keys,
+	      "the Pixel 2's, the R36S's, the G350's and the Smart Pro's images: their own table");
 
 	/* HOME fires at its press, once, and again after it is let go */
 	zychord_init(&c);

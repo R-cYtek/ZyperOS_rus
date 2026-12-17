@@ -735,6 +735,7 @@ extern int g_saver_s;
 extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
 extern bool g_usb_auto;
+extern bool g_usb_host;
 extern bool g_up_test;
 extern unsigned g_usb_wait;
 extern bool shot_usb_menu;

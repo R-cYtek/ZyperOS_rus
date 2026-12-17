@@ -19,6 +19,7 @@
 #include "bootlock.h"
 #include "bootmount.h"
 #include "gadget.h"
+#include "linkowner.h"
 #include "charging.h"
 #include "charging_rule.h"
 #include "audioout.h"
@@ -66,6 +67,11 @@
  * the RK817's plug-in bit does not follow. */
 #ifndef RK_DC_ONLINE
 #define RK_DC_ONLINE     NULL
+#endif
+/* An owner for the USB gadget link (linkowner.h: e.g. usbrole with
+ * LINK_GADGET), or NULL when the launcher binds px2/UDC directly. */
+#ifndef RK_LINK_OWNER
+#define RK_LINK_OWNER    NULL
 #endif
 /* Its levels' numbers: the windows of the codec's volume on the speaker and
  * the jack, and the backlight's rungs (the R36S's src/device/r36s_levels.h).
@@ -1860,9 +1866,10 @@ bool plat_cable_link(char *addr, size_t n)
 		if (read(fd, role, sizeof role - 1) < 0) role[0] = '\0';
 		close(fd);
 	}
-	/* A port that is a host by default (usbport.h) is a computer's cable
-	 * whenever nothing is plugged into it: File Transfer holds it then */
-	if (!strncmp(role, "host", 4) && !(plat_usb_port()->host_default && usbport_free())) return false;
+	/* A port that is a host by default or demand-host (usbport.h) is a
+	 * computer's cable whenever nothing is plugged into it: File Transfer holds
+	 * it or drops demand host mode then */
+	if (!strncmp(role, "host", 4) && !((plat_usb_port()->host_default || plat_usb_port()->host_demand) && usbport_free())) return false;
 	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
 	return true;
 }
@@ -1874,6 +1881,8 @@ const char *plat_cable_addr(void) { return CABLE_ADDR; }
  * DCP, with or without the gadget bound, and USB-HOST is the ID pin of a host
  * cable. Every extcon's "state" is read, lines like "SDP=1". */
 static void link_setup(void);
+static const char *const rk_link_owner = RK_LINK_OWNER;
+static bool rk_link_on;
 
 usb_peer plat_usb_peer(void)
 {
@@ -1889,6 +1898,29 @@ usb_peer plat_usb_peer(void)
 	gadget_pump();
 	/* A port with a policy of its own says what is on it (usbport.h) */
 	if (plat_usb_port()->peer) return usbport_peer();
+	if (rk_link_owner) {
+		static int peer_was = LINKOWNER_NONE;
+		static unsigned peer_plug;
+		linkowner_state st;
+		int peer = linkowner_read(rk_link_owner, &st) ? st.peer : LINKOWNER_NONE;
+
+		if (peer != peer_was || (peer != LINKOWNER_NONE && st.plug != peer_plug)) {
+			if (peer == LINKOWNER_COMPUTER)
+				fprintf(stderr, "usb: a computer on the cable (plug %u)\n", st.plug);
+			else if (peer == LINKOWNER_CHARGER)
+				fprintf(stderr, "usb: a charger on the cable (plug %u)\n", st.plug);
+			else if (peer == LINKOWNER_NONE && peer_was == LINKOWNER_COMPUTER)
+				fprintf(stderr, "usb: the cable came out\n");
+			peer_was = peer;
+			peer_plug = peer != LINKOWNER_NONE ? st.plug : 0;
+			/* Developer Mode booted unplugged: usbrole bound the new computer
+			 * plug itself (want_on=1); bring usb0 up via plat_usb_link(1). */
+			if (peer == LINKOWNER_COMPUTER && rk_link_on && st.bound && st.want_on)
+				plat_usb_link(1);
+		}
+		return peer == LINKOWNER_COMPUTER ? USB_PEER_COMPUTER
+		     : peer == LINKOWNER_CHARGER ? USB_PEER_CHARGER : USB_PEER_NONE;
+	}
 
 	/* No power coming in is nothing on the port, whatever the extcon still
 	 * says: the RK817's input answers on its own interrupt, at once, where
@@ -2220,7 +2252,13 @@ static void link_setup(void)
 	if (done) return;
 	done = true;
 	gadget_init(&(gadget_cfg){ NULL, "/sys/class/udc", GADGET_UDC, NULL, "usb0", CABLE_PEER, true,
-	                           after_bind, plat_now_ms, NULL });
+	                           after_bind, plat_now_ms, rk_link_owner });
+}
+
+void plat_usb_developer(bool on)
+{
+	if (rk_link_owner && !linkowner_dev(rk_link_owner, on))
+		fprintf(stderr, "usb: Developer Mode not told to the link's owner (%s)\n", strerror(errno));
 }
 
 /* A gadget usbrole bound at the computer's power (plastron's
@@ -2237,7 +2275,9 @@ bool plat_usb_link(int op)
 	bool on;
 
 	link_setup();
+	if (rk_link_owner && op < 0) return rk_link_on;
 	on = gadget_link(op);
+	if (rk_link_owner) rk_link_on = on;
 	if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
 	/* let go: usb0 down, its address off and udhcpd stopped
 	 * (cable_netdev_down), so a gadget usbrole binds at the next computer's

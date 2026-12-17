@@ -49,6 +49,8 @@ bool plat_usb_power(usb_power *out);   /* optional: false */
 bool plat_usb_power_grant(unsigned plug);   /* optional: false */
 /* MENU > USB Accessories for usbrole: true for Automatic (usbpower_mode) */
 bool plat_usb_power_mode(bool automatic);   /* optional: false */
+/* Demand-driven host mode toggle (ROLE=demand, usbpower_demand) */
+bool plat_usb_host_demand(bool on);         /* optional: false */
 /* A phone's USB tethering on the port (phonelink.h): true while a phone's
  * network interface is there, its name in `ifname` and its IPv4 address in
  * `ip` once the phone gave one (else ""). With `act`, for the plug the

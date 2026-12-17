@@ -1782,6 +1782,16 @@ static void radio_less(void)
 	n = sys_menu_build(&u, rows, &b, &heading);
 	for (i = 0; i < n && strcmp(rows[i].label, "USB Accessories"); i++) ;
 	ck(i < n && rows[i].value && !strcmp(rows[i].value, "Ask"), "and Ask, the default");
+	u.usb_demand = true;
+	u.usb_host = false;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0; i < n && strcmp(rows[i].label, "USB Accessories"); i++) ;
+	ck(i < n && rows[i].value && !strcmp(rows[i].value, "Off"), "demand-host port: USB Accessories reads Off");
+	u.usb_host = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0; i < n && strcmp(rows[i].label, "USB Accessories"); i++) ;
+	ck(i < n && rows[i].value && !strcmp(rows[i].value, "On"), "and On when active");
+	u.usb_demand = u.usb_host = false;
 	u.no_usb_wait = false;
 	u.no_usb_power = true;
 	n = sys_menu_build(&u, rows, &b, &heading);

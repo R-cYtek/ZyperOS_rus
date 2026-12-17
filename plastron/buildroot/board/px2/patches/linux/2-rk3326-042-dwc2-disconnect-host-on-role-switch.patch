@@ -1,0 +1,117 @@
+From: plastron
+Subject: [PATCH] usb: dwc2: disconnect attached host devices on host-to-device role switch
+
+Not from upstream. When dwc2 transitions from peripheral to host mode in
+dwc2_conn_id_status_change(), the connId A branch calls
+dwc2_hsotg_disconnect(hsotg) before reinitializing the core. The mirror
+connId B branch (host to peripheral mode) never calls
+dwc2_hcd_disconnect(hsotg, true), relying solely on GINTSTS_DISCONNINT
+having fired before the mode switch.
+
+On a dual-role port that switches host -> device -> host quickly when a
+peripheral is unplugged (for example, a transient VBUS-detect glitch on
+dongle unplug switching the port briefly to device and back to host
+within ~30 ms before the root hub's 256 ms poll runs), two compounding
+bugs leave the unplugged USB device permanently attached as a zombie:
+
+1. If dwc2_force_mode(hsotg, false) switches the core to device mode
+   before GINTSTS_DISCONNINT fires, dwc2_hcd_disconnect() never runs at
+   all.
+2. When the port returns to host mode in _dwc2_hcd_start(),
+   dwc2_hcd_reinit() unconditionally clears hsotg->flags.d32 = 0, wiping
+   both port_connect_status and any unacknowledged
+   port_connect_status_change before the hub driver reads GetPortStatus.
+
+Subsequent URBs to the zombie device fail with -ENODEV ("Not connected")
+while its sysfs device and network interface (e.g. wlan0) remain present
+until another device is plugged in.
+
+Fix all three places:
+- In dwc2_conn_id_status_change() (connId B, after dwc2_vbus_supply_exit()
+  and waking from PPD), call dwc2_hcd_disconnect(hsotg, true) under
+  hsotg->lock if port_connect_status is still set, and call
+  usb_hcd_poll_rh_status(hcd) outside the lock if
+  port_connect_status_change is set.
+- In dwc2_hcd_reinit(), preserve port_connect_status_change (and set it
+  if port_connect_status was non-zero before the wipe) across
+  hsotg->flags.d32 = 0.
+- In _dwc2_hcd_start(), call usb_hcd_poll_rh_status(hcd) after releasing
+  hsotg->lock if port_connect_status_change is pending.
+---
+ drivers/usb/dwc2/hcd.c | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/drivers/usb/dwc2/hcd.c b/drivers/usb/dwc2/hcd.c
+--- a/drivers/usb/dwc2/hcd.c
++++ b/drivers/usb/dwc2/hcd.c
+@@ -2285,10 +2285,14 @@
+ static void dwc2_hcd_reinit(struct dwc2_hsotg *hsotg)
+ {
+ 	struct dwc2_host_chan *chan, *chan_tmp;
++	bool had_change = hsotg->flags.b.port_connect_status_change ||
++			  hsotg->flags.b.port_connect_status;
+ 	int num_channels;
+ 	int i;
+ 
+ 	hsotg->flags.d32 = 0;
++	if (had_change)
++		hsotg->flags.b.port_connect_status_change = 1;
+ 	hsotg->non_periodic_qh_ptr = &hsotg->non_periodic_sched_active;
+ 
+ 	if (hsotg->params.uframe_sched) {
+@@ -3154,9 +3158,11 @@
+ {
+ 	struct dwc2_hsotg *hsotg = container_of(work, struct dwc2_hsotg,
+ 						wf_otg);
++	struct usb_hcd *hcd;
+ 	u32 count = 0;
+ 	u32 gotgctl;
+ 	unsigned long flags;
++	bool poll_rh;
+ 
+ 	dev_dbg(hsotg->dev, "%s()\n", __func__);
+ 
+@@ -3204,6 +3210,13 @@
+ 		if (hsotg->in_ppd && hsotg->lx_state == DWC2_L2)
+ 			dwc2_exit_partial_power_down(hsotg, 0, false);
+ 
++		hcd = dwc2_hsotg_to_hcd(hsotg);
++		spin_lock_irqsave(&hsotg->lock, flags);
++		if (hcd && hsotg->flags.b.port_connect_status)
++			dwc2_hcd_disconnect(hsotg, true);
++		poll_rh = hcd && hsotg->flags.b.port_connect_status_change;
++		spin_unlock_irqrestore(&hsotg->lock, flags);
++
+ 		hsotg->op_state = OTG_STATE_B_PERIPHERAL;
+ 		dwc2_core_init(hsotg, false);
+ 		dwc2_enable_global_interrupts(hsotg);
+@@ -3215,6 +3228,9 @@
+ 			dwc2_hsotg_core_connect(hsotg);
+ 		}
+ 		spin_unlock_irqrestore(&hsotg->lock, flags);
++
++		if (poll_rh)
++			usb_hcd_poll_rh_status(hcd);
+ 	} else {
+ host:
+ 		/* A-Device connector (Host Mode) */
+@@ -4267,6 +4283,7 @@
+ 	struct dwc2_hsotg *hsotg = dwc2_hcd_to_hsotg(hcd);
+ 	struct usb_bus *bus = hcd_to_bus(hcd);
+ 	unsigned long flags;
++	bool poll_rh;
+ 	u32 hprt0;
+ 	int ret;
+ 
+@@ -4302,7 +4319,11 @@
+ 		usb_hcd_resume_root_hub(hcd);
+ 	}
+ 
++	poll_rh = hsotg->flags.b.port_connect_status_change;
+ 	spin_unlock_irqrestore(&hsotg->lock, flags);
++
++	if (poll_rh)
++		usb_hcd_poll_rh_status(hcd);
+ 
+ 	return 0;
+ }

@@ -3925,6 +3925,7 @@ void clock24_save(bool on)
  * (plat_usb_power_mode, src/usbpower.h) as the launcher starts and as it
  * changes */
 bool g_usb_auto;
+bool g_usb_host;
 /* A plug that waits for an answer now (it may be asked about, usbrole
  * powers nothing by itself): the corner's USB mark and MENU > USB Device,
  * which asks again for it. 0 none. */
@@ -3952,7 +3953,7 @@ static void usb_auto_load(void)
 
 	db_get_str(db_dev(), "usb_accessories", v, sizeof v, "ask");
 	g_usb_auto = !strcmp(v, "auto");
-	plat_usb_power_mode(g_usb_auto);
+	if (!plat_usb_port()->host_demand) plat_usb_power_mode(g_usb_auto);
 	/* Back from USB Drive with the cable in: that plug was answered */
 	if (access("/tmp/zyperos_usbdrive_back", F_OK) == 0) {
 		remove("/tmp/zyperos_usbdrive_back");
@@ -3991,6 +3992,7 @@ void usb_kept_save(void)
 	FILE *f;
 
 	remove(usb_kept_path());
+	if (plat_usb_port()->host_demand) return;
 	if (!plat_usb_power(&p) || !p.host || p.computer) return;
 	if ((f = fopen(usb_kept_path(), "w"))) {
 		fprintf(f, "accessory plug %u\n", p.plug);
