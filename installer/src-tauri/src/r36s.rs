@@ -966,7 +966,7 @@ pub(crate) mod tests {
         assert_eq!(light_in(&boot_txt(&into_boot(lit(), "v22-2534").unwrap()).unwrap()), Some("blue"));
         // Made again for a board whose colour is not known: the line gone
         let again = boot_txt(&into_boot(out, "v22").unwrap()).unwrap();
-        assert_eq!(again, with_board(CARDS, "4v22"));
+        assert_eq!(again, with_board_id(&with_board(CARDS, "4v22"), Some("v22")));
         assert_eq!(light_in(&again), None);
         // With the motor ticked, the light still
         assert_eq!(light_in(&boot_txt(&into_boot(lit(), "v21+motor").unwrap()).unwrap()), Some("green"));
