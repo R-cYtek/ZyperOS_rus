@@ -974,7 +974,7 @@ pub(crate) mod tests {
         assert_eq!(light_in(&boot_txt(&into_boot(lit(), "v2p1").unwrap()).unwrap()), None);
         // An image from before the lights' overlays: no line, and it installs
         let old = boot_txt(&into_boot(r36s_boot(&PANELS), "v30").unwrap()).unwrap();
-        assert_eq!(old, with_board(CARDS, "4v22"));
+        assert_eq!(old, with_board_id(&with_board(CARDS, "4v22"), Some("v30")));
         assert_eq!(light_in(&old), None);
         // The card's file names each colour's line, commented out
         for l in LIGHTS {
