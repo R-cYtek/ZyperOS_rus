@@ -1,6 +1,6 @@
 // Pictures on a request: JPEG, PNG or WebP (told by their first bytes, not
 // their names), 3 a request, 5 MB each, kept in R2.
-import { html, redirect } from "./http.js";
+import { html, redirect, done } from "./http.js";
 import { now, requestById, addEvent } from "./db.js";
 import { notify } from "./notify.js";
 import { currentPerson, randomToken } from "./auth/session.js";
@@ -41,7 +41,7 @@ export async function upload(req, env, id) {
   if (!took.meta.changes) return no("A request can have 3 pictures.");
   try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: k[0] } }); }
   catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no("That picture did not save. Try again."); }
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "picture");
 }
 
 export async function serve(req, env, key) {
@@ -123,7 +123,7 @@ export async function addLog(req, env, ctx, id) {
   try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "application/octet-stream" } }); }
   catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no(400, "That file did not save. Try again."); }
   await notify(env, ctx, id, `${p.name} added logs to #${id}.`, { to: "claimers", actor: p.id });
-  return redirect(`/board/${id}#logs`);
+  return done(`/board/${id}#logs`, "logs");
 }
 
 export async function askLogs(req, env, ctx, id) {
@@ -135,7 +135,7 @@ export async function askLogs(req, env, ctx, id) {
   await addEvent(env.DB, id, `${p.name} asked for logs`, p.id);
   const voters = (await env.DB.prepare("SELECT person_id AS id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.id);
   await notify(env, ctx, id, `${p.name} asks for your logs on #${id}. The page says how to get them.`, { to: ["reporter", ...voters], actor: p.id });
-  return redirect(`/board/${id}#logs`);
+  return done(`/board/${id}#logs`, "asked-logs");
 }
 
 const HOW = html`<details class="how"><summary>How to get your logs</summary><ol>

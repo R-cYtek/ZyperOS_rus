@@ -62,7 +62,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
     const way = await heardBy(env.DB, p.id);
     sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>Sent.</b> It shows as New until a maintainer accepts it. You hear at each step${way ? html` by ${way}` : ""}, and on the board's Updates.</p></div>`;
   }
-  return page({ title: r.title, person: p || null, description: r.body || undefined, body: html`<a class="back" href="/board">‹ Board</a>${sent}
+  return page({ title: r.title, person: p || null, description: r.body || undefined, crumb: `#${r.id}`, body: html`${sent}
 <div class="rq"><article>
 <p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · found on ${r.found_on}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>

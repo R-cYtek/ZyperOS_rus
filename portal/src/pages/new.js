@@ -4,6 +4,7 @@ import { currentPerson } from "../auth/session.js";
 import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX } from "../requests.js";
 import { page } from "./layout.js";
 import { STATUS } from "./parts.js";
+import { px } from "./pixel.js";
 
 const COPY = {
   bug: { title: "What does not work?", body: "What happened? What did you do just before? What did you expect?" },
@@ -14,10 +15,10 @@ export async function newPage(req, env, url, draft = {}, error = "") {
   const kind = draft.kind || url.searchParams.get("kind");
   const p = await currentPerson(req, env);
   if (kind !== "bug" && kind !== "idea") {
-    return page({ title: "Post a bug or idea", person: p || null, body: html`<a class="back" href="/board">‹ Board</a><h1>Post a bug or idea</h1>
+    return page({ title: "Post a bug or idea", person: p || null, body: html`<h1>Post a bug or idea</h1>
 <p class="sub">What is it?</p>
-<div class="tiles"><a class="tile" href="/board/new?kind=bug"><b>A bug</b><span>Something does not work as it should.</span></a>
-<a class="tile" href="/board/new?kind=idea"><b>An idea</b><span>Something you want ZyperOS to do.</span></a></div>` });
+<div class="tiles"><a class="tile" href="/board/new?kind=bug">${px("bug", "big")}<b>A bug</b><span>Something does not work as it should.</span></a>
+<a class="tile" href="/board/new?kind=idea">${px("idea", "big")}<b>An idea</b><span>Something you want ZyperOS to do.</span></a></div>` });
   }
   const vs = await versions(env);
   const c = COPY[kind];

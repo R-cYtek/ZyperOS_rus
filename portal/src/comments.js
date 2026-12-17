@@ -1,6 +1,6 @@
 // Comments: one thread per request. Developers' comments carry a tag. A bare
 // "+1" becomes the offer to vote, which counts and follows.
-import { html, redirect } from "./http.js";
+import { html, redirect, done } from "./http.js";
 import { now, requestById, countSince } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { canSee } from "./requests.js";
@@ -32,7 +32,7 @@ export async function postComment(req, env, id) {
   const isDev = p.roles.has("dev") || p.roles.has("maint") ? 1 : 0;
   await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, p.id, body, isDev, now()).run();
   if (isDev) await touch(env.DB, id, p.id);
-  return redirect(`/board/${id}#c-last`);
+  return done(`/board/${id}#c-last`, "commented");
 }
 
 export async function commentsBlock(env, r, p) {

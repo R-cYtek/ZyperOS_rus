@@ -3,18 +3,26 @@ import { html, raw, htmlResponse } from "../http.js";
 import { HEADER_HTML, HEADER_CSS } from "../gen/header.js";
 import { zyper } from "./zyper.js";
 import { ASSET_V } from "../gen/assets.js";
+import { context } from "../ctx.js";
+import { px } from "./pixel.js";
 
-// The Board's own bar under the site's header: the board, the bell, you
-function bar(person) {
-  return html`<nav class="bbar" aria-label="Board"><a href="/board" class="home">Board</a><span class="sp"></span>
-${person && person.roles && person.roles.has("maint") ? html`<a href="/board/inbox">New</a>` : ""}
-${person ? html`<a href="/board/updates" class="bell">Updates${person.unread ? html`<b class="count-dot">${person.unread}</b>` : ""}</a><a href="/board/me">${person.name}</a>`
-  : person === null ? html`<a href="/board/signin">Sign in</a>` : ""}</nav>`;
+// The Board's own header under the site's: Zyper and Board, where you are,
+// then New (maintainers), Updates and you, or Sign in. Zyper here is the
+// menus' corner Zyper (DESIGN.md 10): he hops when something works.
+function bar(person, crumb) {
+  const { waiting = 0, path = "/board" } = context();
+  const back = encodeURIComponent(/^\/board\/signin/.test(path) ? "/board" : path);
+  return html`<nav class="bbar" aria-label="Board"><a href="/board" class="home">${zyper("", "tiny")}Board</a>${crumb ? html`<span class="crumb" aria-hidden="true">/</span><span class="here">${crumb}</span>` : ""}<span class="sp"></span>
+${person && person.roles && person.roles.has("maint") ? html`<a class="pill" href="/board/inbox">New${waiting ? html` <b>${waiting}</b>` : ""}</a>` : ""}
+${person ? html`<a href="/board/updates" class="bell" aria-label="${person.unread ? `Updates, ${person.unread} new` : "Updates"}">${px("bell")}${person.unread ? html`<b class="count-dot">${person.unread}</b>` : ""}</a>
+<a class="me" href="/board/me"><i class="av" aria-hidden="true">${[...person.name][0].toUpperCase()}</i><span>${person.name}</span></a>`
+  : html`<a class="btn small" href="${"/board/signin?return=" + back}">Sign in</a>`}</nav>`;
 }
 
 const DESC = "Bugs and ideas for ZyperOS. Post, vote, and follow each one to its release.";
 
-export function page({ title, body, status = 200, headers = {}, person, description = DESC }) {
+export function page({ title, body, status = 200, headers = {}, person, description = DESC, crumb = "" }) {
+  if (person === undefined) person = context().person || null;
   const desc = String(description || DESC).replace(/\s+/g, " ").slice(0, 200);
   return htmlResponse(html`<!DOCTYPE html>
 <html lang="en">
@@ -38,7 +46,7 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 </head>
 <body>
 ${raw(HEADER_HTML)}
-<div class="wrap0">${bar(person)}</div>
+<div class="wrap0">${bar(person, crumb)}</div>
 <main class="wrap">${body}</main>
 <footer class="wrap foot"><a href="/board/privacy">Privacy</a> · <a href="https://github.com/tarikbc/ZyperOS">Code</a></footer>
 <script src="/board/site-header.js" defer></script>

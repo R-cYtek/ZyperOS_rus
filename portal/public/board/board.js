@@ -75,9 +75,11 @@
     b.setAttribute("aria-pressed", String(on));
     n.textContent = String(Number(n.textContent) + (on ? 1 : -1));
     b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
+    say(on ? "voted" : "unvoted");
     try {
       const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
       if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
+      document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax";
     } catch { f.submit(); }
   });
 
@@ -105,11 +107,45 @@
     if (b && !e.defaultPrevented) setTimeout(() => b.setAttribute("aria-busy", "true"), 0);
   });
 
+  // One-line messages (DESIGN.md 11.8): the action's word, held for
+  // hold-short and gone in fade-out, while Zyper in the header hops
+  const SAY = {
+    voted: "Voted. You follow it now.", unvoted: "Vote taken back.", followed: "Following. You hear when it moves.", unfollowed: "Not following now.",
+    commented: "Comment posted.", claimed: "It's yours. Put the PR line in your PR.", asked: "Asked. A maintainer OKs it once the design is agreed.",
+    approved: "Approved. The work can start.", joined: "You joined the work.", still: "Thanks. The 14 days start again.", letgo: "It's open for others again.",
+    ended: "The claim ended.", declined: "Not yet: the design comes first.", edited: "Saved.", saved: "Saved.", accepted: "Accepted. It's on the board.",
+    closed: "Closed. The reporter sees why.", merged: "Merged. Votes and followers moved.", hidden: "Hidden.", "hidden-comment": "Comment hidden.",
+    blocked: "Hidden and blocked.", picture: "Picture added.", logs: "Logs added. Thank you.", "asked-logs": "Asked for logs.",
+    works: "Thanks for testing it.", broken: "Sent to the developers.", sent: "Sent.", name: "Name saved.",
+    "messages-on": "Messages on.", "messages-off": "Messages off.", copied: "Copied.",
+  };
+  const headZy = document.querySelector(".bbar .zy");
+  function hop() {
+    if (!headZy || still) return;
+    headZy.classList.remove("hop"); void headZy.offsetWidth; headZy.classList.add("hop");
+    setTimeout(() => headZy.classList.remove("hop"), (ms("zyper-hop") || 280) + (ms("hold-zyper-open") || 80) + 40);
+  }
+  let toastT = 0;
+  function say(code) {
+    const text = SAY[code]; if (!text) return;
+    let t = document.querySelector(".toast");
+    if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+    t.innerHTML = '<svg class="px" viewBox="0 0 7 7" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M6 0h1v1h-1zM5 1h2v1h-2zM0 2h1v1h-1zM4 2h2v1h-2zM0 3h2v1h-2zM3 3h2v1h-2zM1 4h3v1h-3zM2 5h1v1h-1z"/></svg><span></span>';
+    t.querySelector("span").textContent = text;
+    t.classList.remove("out"); t.classList.add("in");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => { t.classList.add("out"); }, ms("hold-short") || 1600);
+    hop();
+  }
+  const ok = (document.cookie.match(/(?:^|; )zb_ok=([\w-]+)/) || [])[1];
+  if (ok) { document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax"; say(ok); }
+  ZB.say = say;
+
   // Copy buttons (the line a developer puts in a PR)
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-copy]");
     if (!b) return;
-    try { await navigator.clipboard.writeText(b.getAttribute("data-copy")); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 1600); } catch {}
+    try { await navigator.clipboard.writeText(b.getAttribute("data-copy")); b.textContent = "Copied"; say("copied"); setTimeout(() => { b.textContent = "Copy"; }, ms("hold-short") || 1600); } catch {}
   });
 
   // The waiting page: once the link was opened in another tab, carry on here

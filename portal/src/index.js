@@ -4,6 +4,7 @@
 // database (migrations/). GitHub's webhook moves a request's status when its
 // PR merges and when a release has it. Setup, secrets and deploy: README.md.
 import { withBoardHeader, sameOrigin, redirect } from "./http.js";
+import { withContext } from "./ctx.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage } from "./auth/email.js";
 import { endSession, currentPerson } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
@@ -97,11 +98,18 @@ export default {
     }
     // GitHub's webhook and the import carry their own proof (a signature, a token)
     if (!/^\/board\/(hooks\/github|admin\/import)$/.test(url.pathname) && !sameOrigin(req, env)) return new Response("Not from the Board", { status: 403, headers: { "x-board": "1" } });
-    for (const [method, re, handler] of ROUTES) {
-      const m = req.method === method && url.pathname.match(re);
-      if (m) return handler(req, env, ctx, m.slice(1), url);
-    }
-    return notFound();
+    let person = null, waiting = 0;
+    try {
+      person = await currentPerson(req, env);
+      if (person && person.roles.has("maint")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new'").first()).n;
+    } catch {}
+    return withContext({ person, waiting, path: url.pathname + url.search }, () => {
+      for (const [method, re, handler] of ROUTES) {
+        const m = req.method === method && url.pathname.match(re);
+        if (m) return handler(req, env, ctx, m.slice(1), url);
+      }
+      return notFound();
+    });
   },
 
   // Daily: claims that ran out, and the 3-day warnings

@@ -1,5 +1,5 @@
 // Requests: posting, the similar ones, votes and follows, who may see what.
-import { html, redirect } from "./http.js";
+import { html, redirect, done } from "./http.js";
 import { now, createRequest, requestById, countSince, addEvent, getSetting, setStatus } from "./db.js";
 import { notify } from "./notify.js";
 import { page } from "./pages/layout.js";
@@ -83,10 +83,10 @@ export async function toggleVote(req, env, id) {
   const r = await requestById(env.DB, id, p.id);
   if (!canSee(r, p)) return redirect("/board");
   const f = await req.formData().catch(() => new FormData());
-  if (f.get("same") === "1") { await addVote(env.DB, id, p.id); return redirect(`/board/${id}`); }
+  if (f.get("same") === "1") { await addVote(env.DB, id, p.id); return done(`/board/${id}`, "voted"); }
   if (r.voted) await env.DB.prepare("DELETE FROM votes WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
   else await addVote(env.DB, id, p.id);
-  return redirect(f.get("return") === "board" ? "/board" : `/board/${id}`);
+  return done(f.get("return") === "board" ? "/board" : `/board/${id}`, r.voted ? "unvoted" : "voted");
 }
 
 export async function toggleFollow(req, env, id) {
@@ -95,7 +95,7 @@ export async function toggleFollow(req, env, id) {
   const r = await requestById(env.DB, id, p.id);
   if (!canSee(r, p)) return redirect("/board");
   await env.DB.prepare(r.followed ? "DELETE FROM follows WHERE request_id = ? AND person_id = ?" : "INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, r.followed ? "unfollowed" : "followed");
 }
 
 // A new request. Returns {id} or {error, status} or {similar}
@@ -133,7 +133,7 @@ export async function works(req, env, id) {
   const r = await requestById(env.DB, id, p.id);
   if (!r || !["ready", "released"].includes(r.status)) return redirect(`/board/${id}`);
   await env.DB.prepare("INSERT OR IGNORE INTO works (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "works");
 }
 
 export async function broken(req, env, ctx, id) {
@@ -150,7 +150,7 @@ export async function broken(req, env, ctx, id) {
     await env.DB.prepare("UPDATE prs SET rel = 'part' WHERE request_id = ? AND rel = 'fixes'").bind(id).run();
     await setStatus(env.DB, id, "progress", `Still broken on ${r.ready_in} (${p.name})`, {}, p.id);
     await notify(env, ctx, id, `Still broken on ${r.ready_in}, says ${p.name}.`, { to: "claimers", actor: p.id });
-    return redirect(`/board/${id}`);
+    return done(`/board/${id}`, "broken");
   }
   // One follow-up per person per request, inside the daily limit
   const before = await env.DB.prepare("SELECT id FROM requests WHERE person_id = ? AND body LIKE ?").bind(p.id, `It came back after #${id} was released%`).first();
@@ -162,7 +162,7 @@ export async function broken(req, env, ctx, id) {
   await addVote(env.DB, nid, p.id);
   await addEvent(env.DB, nid, `Posted by ${p.name}, after #${id}`, p.id);
   await addEvent(env.DB, id, `Still broken in ${r.released_in}: #${nid}`);
-  return redirect(`/board/${nid}`);
+  return done(`/board/${nid}`, "sent");
 }
 
 export async function readyBlock(env, r, p) {

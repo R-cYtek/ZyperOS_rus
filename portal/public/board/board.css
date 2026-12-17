@@ -405,3 +405,111 @@ main.wrap > * { animation: arrive var(--t-move) var(--ease-out) both; }
 .cm:target, .cm.fresh { animation: fresh var(--t-hold-short) linear; border-radius: var(--radius-row); }
 @keyframes fresh { from { background: rgba(var(--accent-rgb), .22); } to { background: transparent; } }
 .sentnote { animation: arrive var(--t-move) var(--ease-out) both; }
+
+/* ===================== Polish round (2026-12-18) ===================== */
+
+/* ---- The Board's header: Zyper and Board, where you are, you ---- */
+.bbar { gap: 10px; min-height: 60px; }
+.bbar a { transition: color var(--t-quick) var(--ease-out), background var(--t-quick) var(--ease-out); }
+.bbar .home { gap: 10px; font-size: 17px; letter-spacing: -.01em; padding-right: 4px; }
+.bbar .home:hover { color: var(--accent-ink); }
+.zy.tiny { width: 36px; height: 35px; }
+.zy.tiny img { filter: none; }
+.bbar .crumb { color: var(--edge); font-size: 18px; }
+.bbar .here { color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.bbar .pill { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--edge); color: var(--text); font-size: 14px; }
+.bbar .pill b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; line-height: 20px; text-align: center; }
+.bbar .pill:hover { background: var(--raised); }
+.bbar .bell { position: relative; width: 40px; justify-content: center; border-radius: 12px; color: var(--text-soft); }
+.bbar .bell:hover { background: var(--raised); color: var(--text); }
+.bbar .bell .px { width: 22px; height: 22px; }
+.bbar .bell .count-dot { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; font-size: 11px; }
+.bbar .me { gap: 8px; padding: 0 8px 0 4px; border-radius: 999px; color: var(--text); }
+.bbar .me:hover { background: var(--raised); }
+.bbar .av { width: 30px; height: 30px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-style: normal; font-weight: 600; font-size: 13px; color: var(--text); }
+.bbar .me:hover .av { background: var(--accent); color: var(--on-accent); }
+.btn.small { min-height: 38px; padding: 0 14px; font-size: 15px; }
+@media (max-width: 480px) { .bbar .me span { display: none; } .bbar .here { max-width: 80px; overflow: hidden; } }
+
+/* ---- Pixel glyphs: whole cells, the text's own color ---- */
+.px { display: inline-block; width: 11px; height: 11px; flex: none; vertical-align: -1px; }
+.meta .px { margin-right: 6px; color: var(--text-soft); }
+.px.big { width: 44px; height: 44px; color: var(--accent-ink); margin-bottom: 6px; }
+.vote .px { width: 14px; height: 14px; }
+
+/* ---- Buttons: hover lifts, press presses, focus is the accent ---- */
+.btn { transition: transform var(--t-press) var(--ease-out), background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }
+.btn:hover { background: var(--raised); border-color: var(--text-dim); }
+.btn.pri:hover { background: var(--accent); box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--accent-ink); }
+.btn.quiet:hover { background: var(--surface); }
+.btn:focus-visible, .vote:focus-visible, .tile:focus-visible, .chips a:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.btn[aria-busy="true"] { position: relative; overflow: hidden; }
+.btn[aria-busy="true"]::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 30%; background: var(--accent-ink); animation: busy var(--t-sweep) var(--ease-turn) infinite alternate; }
+@keyframes busy { to { left: 70%; } }
+
+/* ---- Filter chips: the current one is the focus fill ---- */
+.chips a:hover { background: var(--raised); color: var(--text); }
+.chips a[aria-current] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+/* ---- Board rows: lift under the pointer; the vote answers ---- */
+.row { position: relative; transition: background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out), translate var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }
+.row:hover { background: var(--surface); border-color: var(--text-dim); translate: 0 -1px; box-shadow: var(--small-lift); }
+.row:hover .ti { color: var(--text); }
+.rt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.rt:focus-visible { outline: none; }
+.row:has(.rt:focus-visible) { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.voteform { position: relative; z-index: 1; }
+.vote:hover { border-color: var(--accent-ink); color: var(--accent-ink); }
+.vote.on:hover { color: var(--on-accent); }
+.vote.on .px { animation: none; }
+.vote.bump .px { animation: rise var(--t-zyper-hop) var(--ease-out); }
+@keyframes rise { 40% { translate: 0 -4px; } }
+
+/* ---- Tiles (Bug or Idea) ---- */
+.tile { transition: background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out), translate var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }
+.tile:hover { border-color: var(--accent-ink); translate: 0 -2px; box-shadow: var(--small-lift); }
+.tile:hover .px.big { animation: rise var(--t-zyper-hop) var(--ease-out); }
+.tile:active { translate: 0; scale: .99; }
+
+/* ---- Links ---- */
+main a:not(.btn):not(.tile):not(.rt):not(.back) { text-decoration-color: rgba(var(--accent-ink-rgb), .5); transition: color var(--t-quick) var(--ease-out), text-decoration-color var(--t-quick) var(--ease-out); }
+main a:not(.btn):not(.tile):not(.rt):not(.back):hover { color: var(--accent-ink); text-decoration-color: currentColor; }
+.back:hover { color: var(--text); }
+
+/* ---- The status: segments fill in on arrival, left to right ---- */
+.seg.done i, .seg.now i { transform-origin: left; animation: fill var(--t-move) var(--ease-out) both; }
+.seg:nth-child(2) i { animation-delay: 40ms; } .seg:nth-child(3) i { animation-delay: 80ms; } .seg:nth-child(4) i { animation-delay: 120ms; } .seg:nth-child(5) i { animation-delay: 160ms; }
+@keyframes fill { from { transform: scaleX(0); } }
+
+/* ---- Boxes, comments, done lines, history ---- */
+.box { transition: border-color var(--t-quick) var(--ease-out); }
+.cm { padding: 6px 8px; margin: 0 -8px; border-radius: var(--radius-row); transition: background var(--t-quick) var(--ease-out); }
+.cm:hover { background: var(--surface); }
+.cm .rm { opacity: 0; transition: opacity var(--t-quick) var(--ease-out); }
+.cm:hover .rm, .cm .rm:focus-within { opacity: 1; }
+.done li { padding: 2px 4px; margin: 0 -4px; border-radius: 6px; }
+.done li:hover { background: var(--raised); }
+.done .rm { opacity: 0; } .done li:hover .rm, .done .rm:focus-within { opacity: 1; }
+.tick { transition: background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out); }
+.tick:hover { border-color: var(--accent-ink); }
+.history summary { transition: color var(--t-quick) var(--ease-out); }
+.history summary:hover { color: var(--text); }
+.history[open] .tl { animation: arrive var(--t-move) var(--ease-out); }
+.how[open] ol { animation: arrive var(--t-move) var(--ease-out); }
+.filebtn { transition: border-color var(--t-quick) var(--ease-out), background var(--t-quick) var(--ease-out); }
+.filebtn:hover { border-color: var(--accent-ink); background: var(--surface); }
+.simlist li { transition: border-color var(--t-quick) var(--ease-out); }
+.simlist li:hover { border-color: var(--accent-ink); }
+
+/* ---- The one-line message (DESIGN.md 11.8) ---- */
+.toast { position: fixed; z-index: 30; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); translate: -50% 12px; opacity: 0; display: flex; align-items: center; gap: 10px; max-width: min(92vw, 460px); padding: 12px 16px; border-radius: 14px; background: var(--text); color: var(--ground); font-size: 15px; font-weight: 600; box-shadow: 0 12px 30px rgba(var(--ink-rgb), .3); pointer-events: none; }
+.toast .px { width: 14px; height: 14px; color: var(--accent); }
+.toast.in { animation: toastin var(--t-move) var(--ease-out) forwards; }
+.toast.in.out { animation: toastout var(--t-fade-out) linear forwards; }
+@keyframes toastin { to { opacity: 1; translate: -50% 0; } }
+@keyframes toastout { from { opacity: 1; translate: -50% 0; } to { opacity: 0; translate: -50% 0; } }
+
+/* ---- Inputs ---- */
+input, textarea, select { transition: border-color var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }
+input:hover, textarea:hover, select:hover { border-color: var(--text-dim); }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent-ink); box-shadow: 0 0 0 3px rgba(var(--accent-ink-rgb), .25); }

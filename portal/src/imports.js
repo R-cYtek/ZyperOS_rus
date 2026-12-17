@@ -1,7 +1,7 @@
 // The launch import: requests moved here from Discord and GitHub arrive as
 // drafts only maintainers see; a maintainer edits each, then publishes or
 // discards it. Their authors own them when they sign in with that account.
-import { html, json, redirect } from "./http.js";
+import { html, json, redirect, done } from "./http.js";
 import { now, addEvent, setStatus } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { cutTitle, BODY_MAX, handhelds } from "./requests.js";
@@ -67,7 +67,7 @@ export async function saveDraft(req, env, id) {
   const action = f.get("action");
   if (action === "publish") await setStatus(env.DB, id, "accepted", "Accepted");
   if (action === "discard") await setStatus(env.DB, id, "hidden", "Discarded");
-  return redirect("/board/inbox?drafts=1");
+  return done("/board/inbox?drafts=1", "saved");
 }
 
 export function originLine(r) {

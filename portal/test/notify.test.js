@@ -77,10 +77,10 @@ describe("the bell", () => {
     const [c, p] = await signedIn("sami");
     const id = await request({ title: "Sync saves", status: "accepted" });
     await run(ctx => notify(E(), ctx, id, "Accepted. Your request is on the board now.", { to: p }));
-    expect(await (await call("/board", { cookie: c })).text()).toMatch(/Updates<b[^>]*>1<\/b>/);
+    expect(await (await call("/board", { cookie: c })).text()).toMatch(/aria-label="Updates, 1 new"[\s\S]*?class="count-dot">1<\/b>/);
     const list = await (await call("/board/updates", { cookie: c })).text();
     expect(list).toContain("Accepted. Your request is on the board now.");
     expect(list).toContain(`href="/board/${id}"`);
-    expect(await (await call("/board", { cookie: c })).text()).not.toMatch(/Updates<b/);
+    expect(await (await call("/board", { cookie: c })).text()).not.toContain('class="count-dot"');
   });
 });

@@ -1,6 +1,6 @@
 // The maintainer's tools: the New list (accept, merge, close, hide, block)
 // and, on a request, needs design, the area and the "Done means" list.
-import { html, redirect } from "./http.js";
+import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent, identitiesOf } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { similar, versions, votesLabel, handhelds, cutTitle, BODY_MAX } from "./requests.js";
@@ -25,7 +25,7 @@ export async function inboxPage(req, env, url) {
   const rows = (await env.DB.prepare("SELECT id FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
   const drafts = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'draft'").first()).n;
   const draftLink = drafts ? html`<p><a class="btn" href="/board/inbox?drafts=1">Drafts to publish · ${drafts}</a></p>` : "";
-  if (!rows.length) return page({ title: "New", person: p, body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1>${draftLink}<p class="sub">Nothing new. Every request is sorted.</p>` });
+  if (!rows.length) return page({ title: "New", person: p, body: html`<h1>New</h1>${draftLink}<p class="sub">Nothing new. Every request is sorted.</p>` });
   const i = Math.min(Math.max(0, Number(url.searchParams.get("i") || 0)), rows.length - 1);
   const r = await requestById(env.DB, rows[i].id);
   const who = r.person_id ? await env.DB.prepare("SELECT * FROM people WHERE id = ?").bind(r.person_id).first() : null;
@@ -34,7 +34,7 @@ export async function inboxPage(req, env, url) {
   const burst = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, r.created_at - 600000).first()).n : 0;
   const like = (await similar(env.DB, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
   const a = path => `/board/inbox/${r.id}/${path}`;
-  return page({ title: "New", person: p, body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1>
+  return page({ title: "New", person: p, body: html`<h1>New</h1>
 <p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${draftLink}
 <article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
@@ -77,7 +77,7 @@ export async function saveEdit(req, env, id) {
   const kind = f.get("kind") === "bug" || f.get("kind") === "idea" ? f.get("kind") : r.kind;
   const hh = handhelds().includes(f.get("handheld")) ? f.get("handheld") : r.handheld;
   await env.DB.prepare("UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, updated_at = ? WHERE id = ?").bind(title, body, kind, hh, now(), id).run();
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "edited");
 }
 
 // Moderation: a maintainer hides a comment
@@ -86,7 +86,7 @@ export async function hideComment(req, env, cid) {
   const c = p && await env.DB.prepare("SELECT request_id FROM comments WHERE id = ?").bind(cid).first();
   if (!c) return notFound();
   await env.DB.prepare("UPDATE comments SET hidden = 1 WHERE id = ?").bind(cid).run();
-  return redirect(`/board/${c.request_id}`);
+  return done(`/board/${c.request_id}`, "hidden-comment");
 }
 
 async function inboxItem(req, env, id) {
@@ -100,7 +100,7 @@ export async function accept(req, env, ctx, id) {
   if (!p) return notFound();
   await setStatus(env.DB, id, "accepted", "Accepted");
   await notify(env, ctx, id, "Accepted. Your request is on the board now.", { to: "reporter", actor: p.id });
-  return redirect("/board/inbox");
+  return done("/board/inbox", "accepted");
 }
 
 export async function hide(req, env, ctx, id) {
@@ -108,7 +108,7 @@ export async function hide(req, env, ctx, id) {
   if (!p) return notFound();
   await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "hidden", "Hidden");
-  return redirect(await backTo(req, `/board/${id}`));
+  return done(await backTo(req, `/board/${id}`), "hidden");
 }
 
 export async function closePage(req, env, id, url) {
@@ -129,7 +129,7 @@ export async function close(req, env, ctx, id) {
   await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "closed", "Closed: " + reason, { close_reason: reason });
   await notify(env, ctx, id, "Closed: " + reason, { to: "reporter", actor: p.id });
-  return redirect(f.get("back") === "1" ? `/board/${id}` : "/board/inbox");
+  return done(f.get("back") === "1" ? `/board/${id}` : "/board/inbox", "closed");
 }
 
 const BOARD = "('accepted', 'progress', 'ready', 'released')";
@@ -176,7 +176,7 @@ export async function merge(req, env, ctx, id, target) {
   await setStatus(db, id, "merged", `Merged into #${target}`, { merged_into: target });
   await addEvent(db, target, `#${id} merged into this`);
   await notify(env, ctx, id, `Merged into #${target}: ${t.title}`, { to: "reporter", actor: p.id });
-  return redirect(await backTo(req, `/board/${target}`));
+  return done(await backTo(req, `/board/${target}`), "merged");
 }
 
 export async function block(req, env, ctx, id) {
@@ -188,7 +188,7 @@ export async function block(req, env, ctx, id) {
     env.DB.prepare("DELETE FROM sessions WHERE person_id = ?").bind(r.person_id),
   ]);
   await leaveAllClaims(env, r.person_id);
-  return redirect("/board/inbox");
+  return done("/board/inbox", "blocked");
 }
 
 // On a request's page
@@ -196,14 +196,14 @@ export async function toggleDesign(req, env, id) {
   const p = await maint(req, env);
   if (!p) return notFound();
   await env.DB.prepare("UPDATE requests SET needs_design = 1 - needs_design WHERE id = ?").bind(id).run();
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "saved");
 }
 export async function setArea(req, env, id) {
   const p = await maint(req, env);
   if (!p) return notFound();
   const a = String((await req.formData()).get("area"));
   if (["firmware", "site", "discord"].includes(a)) await env.DB.prepare("UPDATE requests SET area = ? WHERE id = ?").bind(a, id).run();
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "saved");
 }
 export async function editDone(req, env, id) {
   const p = await maint(req, env);
@@ -213,7 +213,7 @@ export async function editDone(req, env, id) {
   if (add) await db.prepare("INSERT INTO done_items (request_id, text, pos) VALUES (?, ?, (SELECT COALESCE(MAX(pos), 0) + 1 FROM done_items WHERE request_id = ?))").bind(id, add, id).run();
   if (f.get("tick")) await db.prepare("UPDATE done_items SET ok = 1 - ok WHERE id = ? AND request_id = ?").bind(Number(f.get("tick")), id).run();
   if (f.get("remove")) await db.prepare("DELETE FROM done_items WHERE id = ? AND request_id = ?").bind(Number(f.get("remove")), id).run();
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "saved");
 }
 
 export async function doneBlock(env, r, p) {

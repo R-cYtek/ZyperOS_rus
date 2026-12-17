@@ -27,6 +27,14 @@ export function json(data, status = 200, headers = {}) {
 export function redirect(to, headers = {}) {
   return new Response(null, { status: 303, headers: { ...BASE, location: to, ...headers } });
 }
+// A redirect that leaves a one-line message for the next page (board.js
+// shows it, DESIGN.md 11.8, and Zyper in the header hops)
+export function done(to, code, headers = {}) {
+  const h = new Headers({ ...BASE, location: to, ...headers });
+  h.append("set-cookie", `zb_ok=${code}; Path=/board; Max-Age=30; Secure; SameSite=Lax`);
+  return new Response(null, { status: 303, headers: h });
+}
+
 export function withBoardHeader(r) {
   const out = new Response(r.body, r);
   out.headers.set("x-board", "1");

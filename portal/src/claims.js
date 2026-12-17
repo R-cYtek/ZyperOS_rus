@@ -1,7 +1,7 @@
 // Claims: who works on a request. Activity (a PR, a developer comment,
 // "Still on it") keeps a claim; 14 days without any ends it, after a warning
 // at day 11. A claim on a "Needs design" request waits for a maintainer.
-import { html, redirect } from "./http.js";
+import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { notify } from "./notify.js";
@@ -41,7 +41,7 @@ export async function claim(req, env, ctx, id) {
     await setStatus(db, id, "progress", `${p.name} works on it`, {}, p.id);
     await notify(env, ctx, id, `${p.name} is working on it.`, { to: "followers", actor: p.id });
   } else await addEvent(db, id, `${p.name} asked to work on it`, p.id);
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, wait ? "claimed" : "asked");
 }
 
 export async function approve(req, env, ctx, id) {
@@ -55,7 +55,7 @@ export async function approve(req, env, ctx, id) {
   await setStatus(env.DB, id, "progress", null);
   for (const w of who) await addEvent(env.DB, id, `${w.name} works on it`, w.id);
   await notify(env, ctx, id, `${names} is working on it.`, { to: ["followers", "claimers"], actor: p.id });
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "approved");
 }
 
 export async function join(req, env, ctx, id) {
@@ -65,14 +65,14 @@ export async function join(req, env, ctx, id) {
   await env.DB.prepare("INSERT OR IGNORE INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
   await touch(env.DB, id, p.id);
   await notify(env, ctx, id, `${p.name} joined the work on #${id}.`, { to: "claimers", actor: p.id });
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "joined");
 }
 
 export async function still(req, env, ctx, id) {
   const [p, r] = await dev(req, env, id);
   if (!isDev(p) || !r || !WORKABLE.includes(r.status)) return notFound();
   await touch(env.DB, id, p.id);
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "still");
 }
 
 // A claim's rows go, and nothing else changes (the request is closing anyway)
@@ -98,7 +98,7 @@ export async function endByMaintainer(req, env, ctx, id) {
     await notify(env, ctx, id, `A maintainer opened #${id} again for others.`, { to: "claimers", actor: p.id });
     await endClaim(env, id);
   }
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "ended");
 }
 
 export async function decline(req, env, ctx, id) {
@@ -110,7 +110,7 @@ export async function decline(req, env, ctx, id) {
     await dropClaim(env.DB, id);
     await addEvent(env.DB, id, "The ask to work on it ended");
   }
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "declined");
 }
 
 async function endClaim(env, id) {
@@ -128,7 +128,7 @@ export async function letGo(req, env, ctx, id) {
   if (!gone.meta.changes) return redirect(`/board/${id}`);
   const left = await env.DB.prepare("SELECT COUNT(*) AS n FROM claim_people WHERE request_id = ?").bind(id).first();
   if (!left.n) await endClaim(env, id);
-  return redirect(`/board/${id}`);
+  return done(`/board/${id}`, "letgo");
 }
 
 // The daily cron: warn at day 11, end at day 14

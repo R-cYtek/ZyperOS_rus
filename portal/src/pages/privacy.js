@@ -5,7 +5,7 @@ import { currentPerson } from "../auth/session.js";
 import { page } from "./layout.js";
 
 export function privacyPage() {
-  return page({ title: "Privacy", body: html`<a class="back" href="/board">‹ Board</a><h1>Privacy</h1>
+  return page({ title: "Privacy", body: html`<h1>Privacy</h1>
 <p class="sub">The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The pages load the Lexend font from Google Fonts, and the email sign-in uses Cloudflare Turnstile to keep bots out.</p>
 <h2>What it keeps</h2>
 <ul class="list">

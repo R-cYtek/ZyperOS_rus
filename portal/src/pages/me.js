@@ -1,5 +1,5 @@
 // Your profile: your name, how you sign in, messages, sign out.
-import { html, redirect } from "../http.js";
+import { html, redirect, done } from "../http.js";
 import { identitiesOf } from "../db.js";
 import { currentPerson } from "../auth/session.js";
 import { page } from "./layout.js";
@@ -45,7 +45,7 @@ export async function setNotify(req, env) {
   if (!p) return redirect("/board/signin");
   const f = await req.formData();
   await env.DB.prepare("UPDATE people SET notify = ? WHERE id = ?").bind(f.get("on") === "1" ? 1 : 0, p.id).run();
-  return redirect("/board/me");
+  return done("/board/me", f.get("on") === "1" ? "messages-on" : "messages-off");
 }
 
 export async function saveName(req, env) {
@@ -53,5 +53,5 @@ export async function saveName(req, env) {
   if (!p) return redirect("/board/signin");
   const name = [...String((await req.formData()).get("name") || "").replace(/\s+/g, " ").trim()].slice(0, 32).join("");
   if (name) await env.DB.prepare("UPDATE people SET name = ? WHERE id = ?").bind(name, p.id).run();
-  return redirect("/board/me");
+  return done("/board/me", "name");
 }
