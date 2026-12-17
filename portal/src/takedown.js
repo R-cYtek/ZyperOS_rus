@@ -73,12 +73,20 @@ export async function decide(req, env, ctx, id) {
   return done(`/board/${id}`, "kept");
 }
 
-export async function takeBlock(env, r, p) {
-  const mine = p && r.person_id === p.id;
-  const maint = p && p.roles.has("maint");
-  if (r.close_ask) return html`<section class="closeask" aria-label="Asked to close"><p><b>The reporter asks to close it:</b> ${words(r, r.close_ask)}.</p>
+// "top": the ask's notice for everyone, or Open it again beside the closed note;
+// "end": the reporter's quiet take-down form, below the comments
+export async function takeBlock(env, r, p, where = "top") {
+  if (r.close_ask) return where === "top" ? notice(r, p) : "";
+  return (where === "top") === (r.status === "closed") ? form(env, r, p) : "";
+}
+function notice(r, p) {
+  const mine = p && r.person_id === p.id, maint = p && p.roles.has("maint");
+  return html`<section class="closeask" aria-label="Asked to close"><p><b>The reporter asks to close it:</b> ${words(r, r.close_ask)}.</p>
 ${r.close_ask_note ? html`<p class="asknote">${r.close_ask_note}</p>` : ""}${mine ? html`<p class="small">Others share it, so a maintainer decides.</p>` : ""}
 ${maint ? html`<div class="row2"><form method="post" action="${`/board/${r.id}/close-ask`}"><input type="hidden" name="decide" value="close"><button class="btn pri">Close it</button></form><form method="post" action="${`/board/${r.id}/close-ask`}"><input type="hidden" name="decide" value="keep"><button class="btn">Keep it open</button></form></div>` : ""}</section>`;
+}
+async function form(env, r, p) {
+  const mine = p && r.person_id === p.id;
   if (mine && r.status === "closed" && r.taken_down_from && r.updated_at >= now() - AGAIN)
     return html`<form method="post" action="${`/board/${r.id}/reopen`}" class="reopen"><span class="small">It still happens?</span><button class="btn">Open it again</button></form>`;
   if (!mine || !OPEN.includes(r.status)) return "";

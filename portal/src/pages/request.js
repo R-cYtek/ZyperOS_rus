@@ -79,7 +79,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   const pics = await mediaBlock(env, r, p);
   const logs = await logsBlock(env, r, p);
   const asked = await askBlock(env, r, p);
-  const take = await takeBlock(env, r, p);
+  const take = await takeBlock(env, r, p, "top"), takeEnd = await takeBlock(env, r, p, "end");
   const follows = r.followed || (p && r.person_id === p.id);
   let sent = "";
   const from = url && Number(url.searchParams.get("merged"));
@@ -112,5 +112,6 @@ ${extra.main || ""}
 ${also.length ? html`<section class="also"><h2>Also reported</h2>${also.map(a => html`<div class="box"><p class="meta">#${a.id} · ${a.handheld || "Every handheld"}${a.found_on ? html` · ${a.found_on}` : ""}</p><h3>${a.title}</h3>${a.body ? html`<p class="body">${a.body}</p>` : ""}</div>`)}</section>` : ""}
 ${logs}
 ${comments}
+${takeEnd}
 </article><aside>${extra.side || ""}${claim}${done}${maintBlock(r, p)}</aside></div>` });
 }

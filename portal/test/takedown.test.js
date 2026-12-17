@@ -92,3 +92,16 @@ describe("when others share it", () => {
     expect((await one("SELECT status FROM requests WHERE id = ?", id)).status).toBe("progress");
   });
 });
+
+describe("where it shows", () => {
+  it("the reporter's form comes after the comments; the ask's notice comes before the text", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted", kind: "bug", person_id: p, body: "The body text" });
+    let t = await text(call(`/board/${id}`, { cookie: c }));
+    expect(t.indexOf("Not a bug after all?")).toBeGreaterThan(t.indexOf('id="comments"') > 0 ? t.indexOf('id="comments"') : t.indexOf("Comments"));
+    await vote(id, await person("v"));
+    await down(id, c, "works");
+    t = await text(call(`/board/${id}`));
+    expect(t.indexOf("The reporter asks to close it")).toBeLessThan(t.indexOf('<p class="body">The body text'));
+  });
+});
