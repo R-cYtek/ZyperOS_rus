@@ -21,7 +21,8 @@ ${role ? html`<p class="small">${role}</p>` : ""}
 <form method="post" action="/board/me/notify" class="stack"><input type="hidden" name="on" value="${p.notify ? "0" : "1"}">
 <p class="sub">${p.notify ? "You get a message when something you follow moves." : "Messages are off. The bell on the board still lists every change."}</p>
 <button class="btn" type="submit">${p.notify ? "Turn messages off" : "Turn messages on"}</button></form>
-<form method="post" action="/board/signout" class="stack"><button class="btn" type="submit">Sign out</button></form>` });
+<form method="post" action="/board/signout" class="stack"><button class="btn" type="submit">Sign out</button></form>
+<p class="small"><a href="/board/privacy">What the board keeps</a> · <a href="/board/me/delete">Delete my account</a></p>` });
 }
 
 export async function setNotify(req, env) {

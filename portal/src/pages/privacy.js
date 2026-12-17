@@ -1,0 +1,46 @@
+// What the Board keeps, and how to delete your account.
+import { html, redirect, setCookie } from "../http.js";
+import { now } from "../db.js";
+import { currentPerson } from "../auth/session.js";
+import { page } from "./layout.js";
+
+export function privacyPage() {
+  return page({ title: "Privacy", body: html`<a class="back" href="/board">‹ Board</a><h1>Privacy</h1>
+<p class="sub">The board keeps only what it needs to work, and there is no tracking: no ads, no analytics, no third-party scripts that follow you.</p>
+<h2>What it keeps</h2>
+<ul class="list">
+<li>Your name on the board, which everyone sees.</li>
+<li>How you sign in: your Discord or GitHub account id, or your email address. Nobody else sees these.</li>
+<li>Your email address, to send you a sign-in link and, if you want them, messages about what you follow.</li>
+<li>What you post: requests, comments, pictures, votes and follows.</li>
+<li>A cookie that keeps you signed in for 90 days.</li>
+</ul>
+<h2>Messages</h2>
+<p>You get a message when something you follow moves. Turn them off on <a href="/board/me">your page</a>.</p>
+<h2>Deleting your account</h2>
+<p>On <a href="/board/me">your page</a>, Delete my account removes your email and your sign-ins. Your requests and comments stay, under "deleted user", so the work they started stays readable. Your votes still count.</p>` });
+}
+
+export async function deletePage(req, env) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect("/board/signin?return=%2Fboard%2Fme");
+  return page({ title: "Delete your account", person: p, body: html`<a class="back" href="/board/me">‹ Your page</a><h1>Delete your account?</h1>
+<p class="sub">Your email and your sign-ins go. Your requests and comments stay, under "deleted user". This cannot be undone.</p>
+<form method="post" action="/board/me/delete"><button class="btn warn full">Delete my account</button></form>` });
+}
+
+export async function deleteAccount(req, env) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect("/board");
+  const db = env.DB;
+  await db.batch([
+    db.prepare("DELETE FROM login_links WHERE email = ?").bind(p.email || ""),
+    db.prepare("DELETE FROM identities WHERE person_id = ?").bind(p.id),
+    db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(p.id),
+    db.prepare("DELETE FROM updates WHERE person_id = ?").bind(p.id),
+    db.prepare("DELETE FROM follows WHERE person_id = ?").bind(p.id),
+    db.prepare("DELETE FROM claim_people WHERE person_id = ?").bind(p.id),
+    db.prepare("UPDATE people SET name = 'deleted user', email = NULL, discord_created_at = NULL, deleted_at = ? WHERE id = ?").bind(now(), p.id),
+  ]);
+  return redirect("/board", { "set-cookie": setCookie("zb_s", "", { maxAge: 0 }) });
+}

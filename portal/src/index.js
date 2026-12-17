@@ -18,6 +18,7 @@ import * as claims from "./claims.js";
 import { webhook } from "./github.js";
 import { updatesPage } from "./notify.js";
 import * as media from "./media.js";
+import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
 
@@ -66,6 +67,9 @@ const ROUTES = [
   ["GET", /^\/board\/signin\/(discord|github)$/, (req, env, ctx, m, url) => oauthStart(req, env, m[0], url)],
   ["GET", /^\/board\/signin\/(discord|github)\/callback$/, (req, env, ctx, m, url) => oauthCallback(req, env, m[0], url)],
   ["GET", /^\/board\/updates$/, (req, env) => updatesPage(req, env)],
+  ["GET", /^\/board\/privacy$/, () => privacyPage()],
+  ["GET", /^\/board\/me\/delete$/, (req, env) => deletePage(req, env)],
+  ["POST", /^\/board\/me\/delete$/, (req, env) => deleteAccount(req, env)],
   ["GET", /^\/board\/me$/, (req, env) => mePage(req, env)],
   ["POST", /^\/board\/me\/notify$/, (req, env) => setNotify(req, env)],
   ["POST", /^\/board\/signout$/, async (req, env) => redirect("/board", { "set-cookie": await endSession(req, env) })],

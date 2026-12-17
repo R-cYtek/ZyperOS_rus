@@ -28,6 +28,7 @@ export function page({ title, body, status = 200, headers = {}, person }) {
 ${raw(HEADER_HTML)}
 <div class="wrap0">${bar(person)}</div>
 <main class="wrap">${body}</main>
+<footer class="wrap foot"><a href="/board/privacy">Privacy</a> · <a href="https://github.com/tarikbc/ZyperOS">Code</a></footer>
 <script src="/board/site-header.js" defer></script>
 <script src="/board/board.js" defer></script>
 </body>
