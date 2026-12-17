@@ -26,25 +26,28 @@ export function webp({ gps = "GPS-21.5S-47.8W" } = {}) {
   return new Uint8Array([...enc("RIFF"), ...u32le(body.length), ...body]);
 }
 // A .zip holding these names (empty files, stored)
-export function zip(names) {
-  const local = [], central = [];
+export function zip(names, { attrs = 0, local = null } = {}) {
+  const loc = [], central = [];
   let off = 0;
-  for (const n of names) {
-    const nb = enc(n);
-    const lh = [...u32le(0x04034b50), ...u16le(20), 0, 0, 0, 0, 0, 0, 0, 0, ...u32le(0), ...u32le(0), ...u32le(0), ...u16le(nb.length), 0, 0, ...nb];
-    central.push(...u32le(0x02014b50), ...u16le(20), ...u16le(20), 0, 0, 0, 0, 0, 0, 0, 0, ...u32le(0), ...u32le(0), ...u32le(0), ...u16le(nb.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32le(off), ...nb);
-    local.push(...lh); off += lh.length;
-  }
-  return new Uint8Array([...local, ...central, ...u32le(0x06054b50), 0, 0, 0, 0, ...u16le(names.length), ...u16le(names.length), ...u32le(central.length), ...u32le(off), 0, 0]);
+  names.forEach((n, i) => {
+    const nb = enc(n), lb = enc(local ? local[i] : n);
+    const lh = [...u32le(0x04034b50), ...u16le(20), 0, 0, 0, 0, 0, 0, 0, 0, ...u32le(0), ...u32le(0), ...u32le(0), ...u16le(lb.length), 0, 0, ...lb];
+    central.push(...u32le(0x02014b50), ...u16le(20), ...u16le(20), 0, 0, 0, 0, 0, 0, 0, 0, ...u32le(0), ...u32le(0), ...u32le(0), ...u16le(nb.length), 0, 0, 0, 0, 0, 0, 0, 0, ...u32le(attrs), ...u32le(off), ...nb);
+    loc.push(...lh); off += lh.length;
+  });
+  return new Uint8Array([...loc, ...central, ...u32le(0x06054b50), 0, 0, 0, 0, ...u16le(names.length), ...u16le(names.length), ...u32le(central.length), ...u32le(off), 0, 0]);
 }
 // A .tar.gz holding these names, each with a little text
-export async function tarGz(names) {
+// Each entry a name, or { name, type, data } for a link, a PAX record or a long name
+export async function tarGz(entries) {
   const blocks = [];
-  for (const n of names) {
-    const h = new Uint8Array(512), data = new TextEncoder().encode("boot ok\n");
-    h.set(enc(n).slice(0, 100), 0); h.set(enc("0000644\0"), 100); h.set(enc(data.length.toString(8).padStart(11, "0") + "\0"), 124);
-    h[156] = 0x30; h.set(enc("ustar\0"), 257);
-    blocks.push(h, (() => { const d = new Uint8Array(512); d.set(data); return d; })());
+  for (const e of entries) {
+    const { name, type = "0", data: text = "boot ok\n" } = typeof e === "string" ? { name: e } : e;
+    const h = new Uint8Array(512), data = new TextEncoder().encode(text);
+    h.set(enc(name).slice(0, 100), 0); h.set(enc("0000644\0"), 100); h.set(enc(data.length.toString(8).padStart(11, "0") + "\0"), 124);
+    h[156] = type.charCodeAt(0); h.set(enc("ustar\0"), 257);
+    blocks.push(h);
+    for (let o = 0; o < data.length; o += 512) { const d = new Uint8Array(512); d.set(data.subarray(o, o + 512)); blocks.push(d); }
   }
   blocks.push(new Uint8Array(1024));
   const tar = new Uint8Array(blocks.reduce((a, b) => a + b.length, 0)); let o = 0; for (const b of blocks) { tar.set(b, o); o += b.length; }

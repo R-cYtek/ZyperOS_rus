@@ -18,6 +18,9 @@ async function dayFull(env, p, size) {
   const d = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS b FROM media WHERE person_id = ? AND created_at > ?").bind(p.id, now() - 86400000).first();
   return d.n >= DAY_FILES || d.b + size > DAY_BYTES;
 }
+// The same limit inside the INSERT, so uploads sent at once cannot pass it
+const DAY_SQL = " AND (SELECT COUNT(*) FROM media WHERE person_id = ? AND created_at > ?) < ? AND (SELECT COALESCE(SUM(size), 0) FROM media WHERE person_id = ? AND created_at > ?) + ? <= ?";
+const dayBinds = (p, size) => { const m = p.roles.has("maint"), since = now() - 86400000; return [p.id, since, m ? 1e9 : DAY_FILES, p.id, since, size, m ? 1e15 : DAY_BYTES]; };
 const CLEAN = { jpg: cleanJpeg, png: cleanPng, webp: cleanWebp };
 // Served for an hour at a time (see serve)
 function kindOf(b) {
@@ -48,10 +51,10 @@ export async function upload(req, env, id) {
   let took;
   try {
     took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, created_at)
-      SELECT ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'picture'), ? WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'picture') < ?`)
-      .bind(key, id, p.id, k[0], bytes.length, id, now(), id, PER).run();
+      SELECT ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'picture'), ? WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'picture') < ?${DAY_SQL}`)
+      .bind(key, id, p.id, k[0], bytes.length, id, now(), id, PER, ...dayBinds(p, bytes.length)).run();
   } catch { took = { meta: { changes: 0 } }; }
-  if (!took.meta.changes) return no("A request can have 3 pictures.");
+  if (!took.meta.changes) return await dayFull(env, p, bytes.length) ? page({ title: "Pictures", status: 429, body: html`<h1>That is a day's uploads</h1><p class="sub">You can add more tomorrow.</p><p><a href="${`/board/${id}`}">Back to the request</a></p>` }) : no("A request can have 3 pictures.");
   try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: k[0] } }); }
   catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no("That picture did not save. Try again."); }
   return done(`/board/${id}`, "picture");
@@ -133,9 +136,9 @@ export async function addLog(req, env, ctx, id) {
   try {
     took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, kind, name, created_at)
       SELECT ?, ?, ?, 'application/octet-stream', ?, ? + (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log'), 'log', ?, ?
-      WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log') < ?`).bind(key, id, p.id, bytes.length, LOG_SLOT, id, name, now(), id, LOGS).run();
+      WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log') < ?${DAY_SQL}`).bind(key, id, p.id, bytes.length, LOG_SLOT, id, name, now(), id, LOGS, ...dayBinds(p, bytes.length)).run();
   } catch { took = { meta: { changes: 0 } }; }
-  if (!took.meta.changes) return no(400, "A request can have 10 log files. Ask a developer if more are needed.");
+  if (!took.meta.changes) return await dayFull(env, p, bytes.length) ? no(429, "That is a day's uploads. You can add more tomorrow.") : no(400, "A request can have 10 log files. Ask a developer if more are needed.");
   try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "application/octet-stream" } }); }
   catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no(400, "That file did not save. Try again."); }
   await notify(env, ctx, id, `${p.name} added logs to #${id}.`, { to: "claimers", actor: p.id });

@@ -74,6 +74,42 @@ describe("log archives", () => {
   });
 });
 
+describe("what the review found", () => {
+  it("a tar's links, PAX records and huge long names are refused", async () => {
+    const [c, id] = await mine();
+    for (const [e, n] of [[[{ name: "logs/boot.log", type: "2", data: "" }], "link"], [[{ name: "PaxHeader", type: "x", data: "30 path=logs/run.exe\n" }, "logs/boot.log"], "pax"],
+      [[{ name: "././@LongLink", type: "L", data: "a".repeat(5000) + ".log" }, "x"], "long"]]) {
+      expect((await post(`/board/${id}/logs`, c, new File([await tarGz(e)], n + ".tar.gz"))).status, n).toBe(400);
+    }
+  });
+  it("a zip's links, a local name that differs, and names a log never has are refused", async () => {
+    const [c, id] = await mine();
+    for (const [z, n] of [[zip(["logs/boot.log"], { attrs: 0xa1ff0000 }), "symlink"], [zip(["logs/boot.log"], { local: ["logs/boot.exe"] }), "differs"],
+      [zip(["logs/evil.exe."]), "dot"], [zip(["logs/a.log\u0000.exe"]), "nul"], [zip(["logs/notes.docx"]), "other"], [zip(["zyperos-logs.tar.gz"]), "nested"]]) {
+      expect((await post(`/board/${id}/logs`, c, new File([z], n + ".zip"))).status, n).toBe(400);
+    }
+  });
+  it("a JPEG loses what follows its end and segments a picture does not need; PNG and WebP keep only picture chunks", async () => {
+    const [c, id] = await mine();
+    const j = jpeg(); const tail = new TextEncoder().encode("GPS-AFTER-END");
+    const withTail = new Uint8Array(j.length + tail.length); withTail.set(j); withTail.set(tail, j.length);
+    await post(`/board/${id}/media`, c, new File([withTail], "p.jpg"));
+    expect(has(await stored(), "GPS-AFTER-END")).toBe(false);
+    const pg = png(); const priv = new Uint8Array([0, 0, 0, 8, ...new TextEncoder().encode("gpSsGPS-PRIV"), 0, 0, 0, 0]);
+    const p2 = new Uint8Array(pg.length + priv.length); p2.set(pg.subarray(0, 33)); p2.set(priv, 33); p2.set(pg.subarray(33), 33 + priv.length);
+    await post(`/board/${id}/media`, c, new File([p2], "p.png"));
+    expect(has(await stored(), "GPS-PRIV")).toBe(false);
+  });
+  it("uploads at the same moment stop at the day's 30 files", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted", kind: "bug", person_id: p });
+    for (let i = 0; i < 28; i++) await env.DB.prepare("INSERT INTO media (key, request_id, person_id, type, size, slot, kind, created_at) VALUES (?, ?, ?, 'x', 1, ?, 'log', ?)").bind("l/x/" + i, id, p, 200 + i, Date.now()).run();
+    const id2 = await request({ status: "accepted", kind: "bug", person_id: p });
+    await Promise.all([0, 1, 2, 3, 4].map(i => post(`/board/${id2}/logs`, c, new File([new TextEncoder().encode("boot ok " + i)], `b${i}.log`))));
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM media WHERE person_id = ?").bind(p).first()).n).toBeLessThanOrEqual(30);
+  });
+});
+
 describe("a day's uploads", () => {
   it("stop at 60 MB or 30 files a person, across requests", async () => {
     const [c, p] = await signedIn("sami");

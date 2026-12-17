@@ -26,47 +26,63 @@ function exifTurn(v) {
   const body = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, v, 0, 0, 0, 0, 0, 0];
   return new Uint8Array([0xff, 0xe1, 0, body.length + 2, ...body]);
 }
+// Segments a picture needs: frames, tables, restarts, scans; JFIF, the color
+// profile and Adobe's color mark. Everything else goes, and so does all after the end.
+const JPEG_KEEP = m => (m >= 0xc0 && m <= 0xcf) || m === 0xdb || m === 0xdd || m === 0xdc || m === 0xe0 || m === 0xee;
 export function cleanJpeg(b) {
   if (b[0] !== 0xff || b[1] !== 0xd8) return null;
   const keep = [b.subarray(0, 2)];
-  let o = 2, turn = 0;
-  while (o + 4 <= b.length) {
+  let o = 2, turn = 0, scans = 0;
+  while (o + 2 <= b.length) {
     if (b[o] !== 0xff) return null;
     const m = b[o + 1];
     if (m === 0xff) { o++; continue; }
-    if (m === 0xd9) { keep.push(b.subarray(o, o + 2)); break; }
+    if (m === 0xd9) {
+      if (!scans) return null;
+      keep.push(b.subarray(o, o + 2));
+      if (turn) keep.splice(keep[1] && keep[1][1] === 0xe0 ? 2 : 1, 0, exifTurn(turn));
+      return cat(keep);
+    }
+    if (o + 4 > b.length) return null;
     const len = be16(b, o + 2);
     if (len < 2 || o + 2 + len > b.length) return null;
     const body = b.subarray(o + 4, o + 2 + len);
-    if (m === 0xda) { if (turn) keep.splice(1, 0, exifTurn(turn)); keep.push(b.subarray(o)); return cat(keep); }
-    if (m === 0xe1) { turn = turn || orientation(body); }
-    // JFIF (APP0) and the color profile (APP2 "ICC_PROFILE") stay; other APPn and comments go
-    else if (m === 0xfe || (m >= 0xe3 && m <= 0xef) || (m === 0xe2 && String.fromCharCode(...body.slice(0, 11)) !== "ICC_PROFILE")) { /* dropped */ }
-    else keep.push(b.subarray(o, o + 2 + len));
+    if (m === 0xda) {
+      // The scan's coded data runs to the next marker (not a stuffed 0xFF00 or a restart)
+      let e = o + 2 + len;
+      while (e + 1 < b.length && !(b[e] === 0xff && b[e + 1] !== 0 && !(b[e + 1] >= 0xd0 && b[e + 1] <= 0xd7))) e++;
+      if (e + 1 >= b.length) return null;
+      keep.push(b.subarray(o, e)); scans++; o = e; continue;
+    }
+    if (m === 0xe1) turn = turn || orientation(body);
+    else if (JPEG_KEEP(m) || (m === 0xe2 && String.fromCharCode(...body.slice(0, 11)) === "ICC_PROFILE")) keep.push(b.subarray(o, o + 2 + len));
     o += 2 + len;
   }
   return null;
 }
-const DROP_PNG = new Set(["tEXt", "zTXt", "iTXt", "eXIf", "tIME"]);
+// Chunks a PNG (or APNG) needs to show; text, time, Exif and private chunks go
+const PNG_KEEP = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "sBIT", "bKGD", "pHYs", "acTL", "fcTL", "fdAT"]);
 export function cleanPng(b) {
   const keep = [b.subarray(0, 8)];
   let o = 8, end = false;
   while (o + 12 <= b.length) {
     const len = (b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]) >>> 0, type = String.fromCharCode(...b.subarray(o + 4, o + 8));
     if (o + 12 + len > b.length) return null;
-    if (!DROP_PNG.has(type)) keep.push(b.subarray(o, o + 12 + len));
+    if (PNG_KEEP.has(type)) keep.push(b.subarray(o, o + 12 + len));
     o += 12 + len;
     if (type === "IEND") { end = true; break; }
   }
   return end ? cat(keep) : null;
 }
+// Chunks a WebP needs; Exif, XMP, unknown chunks and bytes past its own size go
+const WEBP_KEEP = new Set(["VP8 ", "VP8L", "VP8X", "ALPH", "ANIM", "ANMF", "ICCP"]);
 export function cleanWebp(b) {
-  const keep = [];
+  const keep = [], end = Math.min(b.length, 8 + ((b[4] | b[5] << 8 | b[6] << 16 | b[7] << 24) >>> 0));
   let o = 12, vp8x = -1, pos = 12;
-  while (o + 8 <= b.length) {
+  while (o + 8 <= end) {
     const type = String.fromCharCode(...b.subarray(o, o + 4)), len = (b[o + 4] | b[o + 5] << 8 | b[o + 6] << 16 | b[o + 7] << 24) >>> 0, full = 8 + len + (len & 1);
-    if (o + 8 + len > b.length) return null;
-    if (type !== "EXIF" && type !== "XMP ") { if (type === "VP8X") vp8x = pos + 8; keep.push(b.subarray(o, Math.min(o + full, b.length))); pos += Math.min(full, b.length - o); }
+    if (o + 8 + len > end) return null;
+    if (WEBP_KEEP.has(type)) { if (type === "VP8X") vp8x = pos + 8; const c = b.subarray(o, Math.min(o + full, end)); keep.push(c); pos += c.length; }
     o += full;
   }
   if (!keep.length) return null;
@@ -78,10 +94,12 @@ export function cleanWebp(b) {
 }
 
 // ---- Log archives: names inside a .zip or a .tar.gz ----
-// Programs and scripts a computer could run on a double-click; a log needs none
-const RUNS = /\.(exe|com|scr|pif|bat|cmd|msi|msix|msp|dll|cpl|ps1|psm1|vbs|vbe|js|jse|mjs|wsf|wsh|hta|lnk|url|reg|jar|app|dmg|pkg|apk|deb|rpm|run|sh|bash|zsh|command|desktop|appimage|iso|py|pl|rb|php|html?|svg|xhtml|docm|xlsm|pptm)$/i;
-// A folder (its name ends in /) is checked for its path only; a file for its ending too
-const badName = n => !n || (!/[\\/]$/.test(n) && RUNS.test(n)) || /(^|[\\/])\.\.([\\/]|$)/.test(n) || /^([\\/]|[A-Za-z]:)/.test(n);
+// A log archive holds folders and log files only: .log or .txt, maybe numbered
+// (wifi.log.1), as the handheld packs them. A link, another archive, a program,
+// a control character or a path outside the folder refuses it.
+const BAD = "../refused";
+const badName = n => !n || /[\x00-\x1f\x7f]/.test(n) || /(^|[\\/])\.\.([\\/]|$)/.test(n) || /^([\\/]|[A-Za-z]:)/.test(n)
+  || (!/[\\/]$/.test(n) && !/\.(log|txt)(\.\d{1,3})?$/i.test(n));
 
 function zipNames(b) {
   // The central directory's end, within the last 64 KB
@@ -96,14 +114,19 @@ function zipNames(b) {
     if (o + 46 > b.length || r32(o) !== 0x02014b50) return null;
     const nl = r16(o + 28), xl = r16(o + 30), cl = r16(o + 32);
     if (o + 46 + nl > b.length) return null;
-    names.push(new TextDecoder().decode(b.subarray(o + 46, o + 46 + nl)));
+    const name = b.subarray(o + 46, o + 46 + nl), mode = r32(o + 38) >>> 16, at = r32(o + 42);
+    // A link points anywhere; the name at the file itself must be the index's
+    const ln = at + 30 <= b.length && r32(at) === 0x04034b50 ? r16(at + 26) : -1;
+    const same = ln === nl && at + 30 + nl <= b.length && name.every((x, k) => x === b[at + 30 + k]);
+    names.push((mode & 0xf000) === 0xa000 || !same ? BAD : new TextDecoder().decode(name));
     o += 46 + nl + xl + cl;
   }
   return names;
 }
-// Names in a .tar.gz, read as it unpacks: at most 200 MB unpacked, 5000 names
+// Names in a .tar.gz, read as it unpacks: at most 64 MB unpacked, 5000 names.
+// Only files, folders and GNU long names: links, PAX records and devices refuse it.
 async function tarGzNames(b) {
-  const names = [], LIMIT = 200 * 1048576;
+  const names = [], LIMIT = 64 * 1048576, LONG = 4096;
   let buf = new Uint8Array(0), skip = 0, total = 0, longName = null, zeros = 0;
   const reader = new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
   try {
@@ -123,6 +146,8 @@ async function tarGzNames(b) {
         const size = parseInt(str(124, 12).trim() || "0", 8);
         if (Number.isNaN(size)) return null;
         const type = String.fromCharCode(h[156]), pad = Math.ceil(size / 512) * 512;
+        if (!["0", "\0", "7", "5", "L"].includes(type)) { names.push(BAD); return names; }
+        if (type === "L" && size > LONG) { names.push(BAD); return names; }
         if (type === "L") {
           // A GNU long name: the next block holds it
           if (buf.length < 512 + pad) break;
@@ -133,7 +158,6 @@ async function tarGzNames(b) {
         const full = longName || (prefix ? prefix + "/" : "") + str(0, 100);
         names.push(type === "5" && !full.endsWith("/") ? full + "/" : full);
         longName = null;
-        if (type === "1" || type === "2") names.push("../link");  // links can point anywhere
         buf = buf.subarray(512);
         const s = Math.min(pad, buf.length); buf = buf.subarray(s); skip = pad - s;
       }
@@ -148,6 +172,6 @@ export async function archiveProblem(b, name) {
   else if (b[0] === 0x1f && b[1] === 0x8b) names = await tarGzNames(b);
   else return null;
   if (!names) return "That archive could not be read. Send the Download logs file as it came, or a .zip of the logs folder.";
-  if (names.some(badName)) return "An archive of logs can hold only log files: this one has a program, a script or a path outside its folder.";
+  if (names.some(badName)) return "An archive of logs can hold only log files (.log, .txt): this one has something else, a link or a path outside its folder. Send the Download logs file as it came, or a .zip of the logs folder.";
   return null;
 }
