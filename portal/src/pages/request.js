@@ -6,6 +6,7 @@ import { canSee, readyBlock } from "../requests.js";
 import { commentsBlock } from "../comments.js";
 import { doneBlock, maintBlock } from "../maint.js";
 import { claimBlock } from "../claims.js";
+import { mediaBlock } from "../media.js";
 import { page, notFound } from "./layout.js";
 import { chip, voteButton, KIND, STATUS } from "./parts.js";
 
@@ -29,6 +30,7 @@ export async function requestPage(req, env, id, extra = {}) {
   const done = await doneBlock(env, r, p);
   const claim = await claimBlock(env, r, p);
   const ready = await readyBlock(env, r, p);
+  const pics = await mediaBlock(env, r, p);
   const follows = r.followed || (p && r.person_id === p.id);
   return page({ title: r.title, person: p || null, body: html`<a class="back" href="/board">‹ Board</a>
 <div class="rq"><article>
@@ -43,6 +45,7 @@ ${ready}
 ${extra.top || ""}
 <div class="act">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? "Following" : "Follow"}</button></form></div>
 ${r.body ? html`<p class="body">${r.body}</p>` : ""}
+${pics}
 ${extra.main || ""}
 ${comments}
 </article><aside>${extra.side || ""}${claim}${done}${maintBlock(r, p)}</aside></div>` });

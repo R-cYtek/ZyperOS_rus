@@ -17,6 +17,7 @@ import * as maint from "./maint.js";
 import * as claims from "./claims.js";
 import { webhook } from "./github.js";
 import { updatesPage } from "./notify.js";
+import * as media from "./media.js";
 import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
 
@@ -52,6 +53,8 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/works$/, (req, env, ctx, m) => works(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/broken$/, (req, env, ctx, m) => broken(req, env, ctx, Number(m[0]))],
   ["GET", /^\/board\/api\/me$/, async (req, env) => json({ signedIn: !!(await currentPerson(req, env)) }, 200, { "cache-control": "no-store" })],
+  ["POST", /^\/board\/(\d+)\/media$/, (req, env, ctx, m) => media.upload(req, env, Number(m[0]))],
+  ["GET", /^\/board\/media\/(r\/\d+\/[\w-]+\.(?:jpg|png|webp))$/, (req, env, ctx, m) => media.serve(req, env, m[0])],
   ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],
   ["GET", /^\/board\/signin$/, (req, env, ctx, m, url) => signinPage(req, env, url)],
   ["POST", /^\/board\/signin\/email$/, (req, env) => askLink(req, env)],
