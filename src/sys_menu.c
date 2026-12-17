@@ -258,14 +258,14 @@ int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int
 	return n;
 }
 
-int sys_menu_lights_one_rows(side_lights on, side_one colors, char *buf, size_t cap, menu_row *out, int *ids)
+int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int *ids)
 {
 	int n = 0;
 
 	ids[n] = LR_NONE;
 	out[n++] = MENU_RULE;
 	ids[n] = LR_ONE;
-	out[n++] = (menu_row){ T(S_LIGHTS_COLOR), side_one_name(colors, side_one_lit(on), buf, cap), true };
+	out[n++] = (menu_row){ T(S_LIGHTS_COLOR), side_one_name(colors, side_one_lit(on)), true };
 	return n;
 }
 

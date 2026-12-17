@@ -125,18 +125,18 @@ it = Colore
 vi = Màu
 ko = 색상
 
-[lights.either]
-note = LED Lights' Color on the R36S, where its board's light may be either of two colors with its line low and the card does not say which (an R36S is red and green, or red and blue, by its board): the two accents' names (look.accent_*), "Green or Blue". Both %s stay, in this order
-en = %s or %s
-zh-Hans = %s或%s
-es = %s o %s
-pt-BR = %s ou %s
-fr = %s ou %s
-de = %s oder %s
-ja = %sまたは%s
-it = %s o %s
-vi = %s hoặc %s
-ko = %s 또는 %s
+[lights.green_or_blue]
+note = LED Lights' Color on the R36S, where its light is red, and green or blue on its other level by its board, and the card does not say which: the light's color at rest, not red. The accents' names (look.accent_green, look.accent_blue) joined
+en = Green or Blue
+zh-Hans = 绿色或蓝色
+es = Verde o azul
+pt-BR = Verde ou azul
+fr = Vert ou bleu
+de = Grün oder Blau
+ja = グリーンまたはブルー
+it = Verde o blu
+vi = Xanh lá hoặc xanh dương
+ko = 초록 또는 파랑
 
 [lights.color_theme]
 note = LED Lights' Color: the first choice, the theme's own accent (MENU > Display > Theme > Accent), followed when that accent changes; the accents' names come after it. A value, begun with a capital. Say it as the glossary's Accent is said, with the theme

@@ -120,6 +120,8 @@ static int tree_colors(const char *node, const char *child, const char *prop, in
 	return k;
 }
 
+static bool is_color(int c, const char *id) { return c > 0 && c <= DS_ACCENTS && !strcmp(DS_ACCENT_ID[c - 1], id); }
+
 bool side_one_read(const char *root, side_one *out)
 {
 	char leds[300], node[600];
@@ -141,6 +143,9 @@ bool side_one_read(const char *root, side_one *out)
 			if (tree_colors(node, k->d_name, "led-high-color", high) != 1) continue;
 			nl = tree_colors(node, k->d_name, "led-low-color", low);
 			if (!nl || low[0] == high[0] || low[1] == high[0] || low[0] == low[1]) continue;
+			/* Two low: the R36S's pair, green or blue, the only one named */
+			if (nl == 2 && !(is_color(low[0], "green") && is_color(low[1], "blue")) &&
+			    !(is_color(low[0], "blue") && is_color(low[1], "green"))) continue;
 			*out = (side_one){ high[0], low[0], nl == 2 ? low[1] : 0 };
 			found = true;
 		}
@@ -150,12 +155,10 @@ bool side_one_read(const char *root, side_one *out)
 	return found;
 }
 
-const char *side_one_name(side_one c, bool lit, char *buf, size_t cap)
+const char *side_one_name(side_one c, bool lit)
 {
 	if (lit) return side_rest_color_name(c.high);
-	if (!c.low_or) return side_rest_color_name(c.low);
-	snprintf(buf, cap, T(S_LIGHTS_EITHER), side_rest_color_name(c.low), side_rest_color_name(c.low_or));
-	return buf;
+	return c.low_or ? T(S_LIGHTS_GREEN_OR_BLUE) : side_rest_color_name(c.low);
 }
 
 /* The accents' names, in DS_ACCENT's order, as Theme names them */

@@ -4134,24 +4134,23 @@ static void lights_row(void)
 		const side_lights red = side_one_put(LIGHTS_DEFAULT, true);
 		menu_row rest[LIGHTS_REST_ROWS];
 		int rids[LIGHTS_REST_ROWS];
-		char nb[64];
 
-		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, rg, nb, sizeof nb, rest, rids);
+		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, rg, rest, rids);
 		ck(n == 2 && rids[0] == LR_NONE && !rest[0].label && !rest[0].live && rids[1] == LR_ONE && rest[1].live,
 		   "a rule, then Color");
 		ck(!strcmp(lbl(&rest[1]), "Color") && !strcmp(val(&rest[1]), "Green"),
 		   "a board whose light is green low: Color Green on a new card, as the light always was");
-		n = sys_menu_lights_one_rows(red, rg, nb, sizeof nb, rest, rids);
+		n = sys_menu_lights_one_rows(red, rg, rest, rids);
 		ck(n == 2 && !strcmp(val(&rest[1]), "Red"), "Red: says Red");
 		ck(!strcmp(side_lights_value(red, one, buf, sizeof buf), "All on"), "LED Lights' value counts the parts alone");
 		n = sys_menu_lights_rows(red, one, page, ids);
 		ck(n == 4 && !strcmp(val(&page[0]), "On") && !strcmp(val(&page[3]), "On"), "the parts' rows as they were");
-		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, rb, nb, sizeof nb, rest, rids);
+		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, rb, rest, rids);
 		ck(n == 2 && !strcmp(val(&rest[1]), "Blue"), "a board whose light is blue low: Blue");
-		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, either, nb, sizeof nb, rest, rids);
+		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, either, rest, rids);
 		ck(n == 2 && !strcmp(val(&rest[1]), "Green or Blue"),
 		   "a card that does not say the board's colour: Green or Blue, never Green alone");
-		n = sys_menu_lights_one_rows(red, either, nb, sizeof nb, rest, rids);
+		n = sys_menu_lights_one_rows(red, either, rest, rids);
 		ck(n == 2 && !strcmp(val(&rest[1]), "Red"), "and Red there too");
 	}
 

@@ -170,9 +170,7 @@ static int lights_rows(lights_page *pg, menu_row *rows)
 		for (i = 0; i < m; i++) pg->ids[n + i] = rest[i] == LR_NONE ? -1 : ID_REST + rest[i];
 		n += m;
 	} else if (lights_one_colors(&one)) {
-		static char either[64];   /* Color's "Green or Blue": its row outlives this call */
-
-		m = sys_menu_lights_one_rows(on, one, either, sizeof either, rows + n, rest);
+		m = sys_menu_lights_one_rows(on, one, rows + n, rest);
 		for (i = 0; i < m; i++) pg->ids[n + i] = rest[i] == LR_NONE ? -1 : ID_REST + rest[i];
 		n += m;
 	}

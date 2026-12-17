@@ -178,16 +178,17 @@ side_lights side_one_put(side_lights on, bool lit);
 
 /* The light's colours, as the tree names them: the first LED in
  * <root>/sys/class/leds whose device's node (its of_node, gpio-leds' node)
- * has a child naming one colour high and one or two low, each an accent's
- * id (DESIGN.md 3.5: "red", "green", "blue"), none of them the high one.
+ * has a child naming one colour high and one low, or two low that are green
+ * and blue (the R36S's pair), each an accent's id (DESIGN.md 3.5: "red",
+ * "green", "blue"), none of them the high one.
  * False where no LED's node names such colours: no Color row. `root` NULL
  * or "" is the handheld's own; a computer's checks and shots give a tree
  * of stand-ins. */
 bool side_one_read(const char *root, side_one *out);
 
 /* The colour at rest's name for Color's value: the high one's when lit,
- * else the low one's, or "Green or Blue" (in `buf`) where two are named */
-const char *side_one_name(side_one c, bool lit, char *buf, size_t cap);
+ * else the low one's, or "Green or Blue" where two are named */
+const char *side_one_name(side_one c, bool lit);
 
 /* ---- what the launcher tells the gauge --------------------------------------
  *
