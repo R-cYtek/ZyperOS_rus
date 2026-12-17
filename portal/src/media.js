@@ -143,7 +143,7 @@ const HOW = html`<details class="how"><summary>How to get your logs</summary><ol
 <li>Open the address it shows in a browser on your computer or phone.</li>
 <li>Click <b>Download logs</b> (behind <b>⋯</b> on a phone). You get one <code>.tar.gz</code> file. Names of networks, headsets and accounts are hidden in it.</li>
 <li>Add that file here.</li></ol>
-<p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive. <a href="https://github.com/tarikbc/ZyperOS/blob/main/docs/guide.md#sending-the-logs">More in the guide</a>.</p></details>`;
+<p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive. <a href="https://zyperos.com/blog/zyperos-guide/#sending-the-logs">More in the guide</a>.</p></details>`;
 
 export async function logsBlock(env, r, p) {
   if (r.kind !== "bug" && !(p && isDev(p))) return "";

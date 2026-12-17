@@ -11,7 +11,9 @@ const site = "https://zyperos.com";
 // Every link and picture in the header points at zyperos.com itself, so the
 // try-out Board on workers.dev shows the same header.
 const absolute = s => s.replace(/(href|src|srcset)="\/(?!\/)/g, `$1="${site}/`);
-const header = absolute(readFileSync(join(repo, "site/_includes/header.html"), "utf8"));
+// On the Board's own pages, the site menu's Board link is the current page
+const header = absolute(readFileSync(join(repo, "site/_includes/header.html"), "utf8"))
+  .replace('data-site-link="Board">', 'data-site-link="Board" aria-current="page">');
 const css = readFileSync(join(repo, "site/header.css"), "utf8");
 const devices = JSON.parse(readFileSync(join(repo, "site/devices.json"), "utf8"));
 const names = (Array.isArray(devices) ? devices : devices.devices || Object.values(devices))
