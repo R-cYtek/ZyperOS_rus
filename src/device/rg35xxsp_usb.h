@@ -2,80 +2,48 @@
 #ifndef ZYPEROS_RG35XXSP_USB_H
 #define ZYPEROS_RG35XXSP_USB_H
 
-/* The Anbernic RG35XX SP's USB-C cable, told apart the way the Brick's is:
+/* The Anbernic RG35XX SP's USB-C cable, told apart the way the Brick's and the
+ * Smart Pro S's are: by the link's one owner, plastron's usbrole (its board's
+ * /etc/default/usbrole: ROLE=device, SUPPLY=axp20x-usb, LINK_GADGET).
  *
- * - the AXP717's VBUS (`axp20x-usb/online`, 1 while the port has power) says
- *   a cable is in, a charger or a computer;
- * - the only tell of a computer is that it resets and configures a device, so
- *   the gadget is bound as soon as VBUS appears (not when File Transfer opens:
- *   the shelf asks about the cable before any screen is opened) and a host's
- *   reset, address or configuration in RG35XXSP_USB_PROBE_MS is a computer.
- *   No reset is a charger, and the probe lets go.
+ * - The AXP717's VBUS (`axp20x-usb/online`, 1 while the port has power) says
+ *   a cable is in, a charger or a computer. Its kernel has no role switch:
+ *   the PHY follows the ID pin itself.
+ * - The only tell of a computer is that it resets and configures a device.
+ *   usbrole binds the gadget at each power-in and reads the controller's
+ *   state: a host's reset, address or configuration within its probe's 3 s
+ *   (UL_PROBE_MS) is a computer, kept bound for the player's answer; none is
+ *   a charger, and it lets go. Its state line in /run/usbrole/link says
+ *   which (src/linkowner.h, peer=).
+ * - The launcher never writes the gadget's UDC file or soft_connect: every
+ *   bind, unbind and fresh link is a request to usbrole (src/gadget.h, with
+ *   an owner). Two writers on one controller met inside each other's
+ *   writes on the Brick (2026-12-05).
  *
- * Binding on VBUS is what makes `usb0`'s carrier appear when a computer
- * enumerates, so the cable link below can be VBUS and carrier: a wall charger
- * gives VBUS without carrier, a computer gives both.
+ * The bound gadget makes `usb0`'s carrier appear when a computer enumerates,
+ * so the cable link below is VBUS and carrier: a wall charger gives VBUS
+ * without carrier, a computer gives both.
  *
- * `rg35xxsp_usb_step` is the probe's state machine, pure, so the device check
- * can walk it and the screen checks can ask the same answer. `link_on` is
- * what usblink asked through plat_usb_link, never the probe's own binding:
- * usblink's "let it go" must not end a probe before the host has had its
- * time. No SDL. */
+ * `rg35xxsp_usb_peer` maps the owner's word to the platform's, pure, so the
+ * device check can walk it; `rg35xxsp_owner_peer` reads it from the owner's
+ * folder. No SDL. */
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "../linkowner.h"
 #include "../usbpeer.h"
 
-/* How long a bound gadget waits for a host to reset and configure it: the
- * Brick's 3 s (src/device/brick.c, USB_PROBE_MS), not measured on this
- * board. A host slower than that is read as a charger and the probe's
- * binding dropped; a steady plug is not a new VBUS edge, so it stays
- * "charger" until the cable comes out and in again. A tester with a slow hub
- * is what would move this. */
-#define RG35XXSP_USB_PROBE_MS 3000u
+/* The link's owner's folder: plastron's usbrole's RUN_DIR */
+#define RG35XXSP_LINK_OWNER "/run/usbrole"
 
-enum { RG35XXSP_PLUG_OUT, RG35XXSP_PLUG_PROBING, RG35XXSP_PLUG_COMPUTER, RG35XXSP_PLUG_CHARGER };
-
-typedef struct {
-	int      plug;      /* RG35XXSP_PLUG_* */
-	unsigned t0;        /* when this plug began, ms */
-	bool     link_on;    /* what usblink asked: plat_usb_link's answer */
-} rg35xxsp_usb;
-
-/* The next look: vbus from the AXP717, host_seen from the gadget
- * controller's state, now in ms. Returns the peer to report; *bind and
- * *unbind ask for the gadget, at most one. */
-static inline usb_peer rg35xxsp_usb_step(rg35xxsp_usb *u, bool vbus, bool host_seen,
-                                         unsigned now, bool *bind, bool *unbind)
+/* What is on the port, as the owner's probe found it at this plug: a computer
+ * configured the gadget it bound at the power-in, a charger never did; no
+ * state line (usbrole not started yet) is nothing on the port */
+static inline usb_peer rg35xxsp_usb_peer(bool have, const linkowner_state *st)
 {
-	*bind = *unbind = false;
-	if (!vbus) {
-		/* Out: the probe's binding goes; usblink's own is its to let go */
-		if (u->plug != RG35XXSP_PLUG_OUT && !u->link_on) *unbind = true;
-		u->plug = RG35XXSP_PLUG_OUT;
-		return USB_PEER_NONE;
-	}
-	switch (u->plug) {
-	case RG35XXSP_PLUG_OUT:
-		/* A new plug, or the cable already in at the start: probed */
-		u->t0 = now;
-		u->plug = RG35XXSP_PLUG_PROBING;
-		*bind = true;
-		return USB_PEER_NONE;
-	case RG35XXSP_PLUG_PROBING:
-		if (host_seen) {
-			u->plug = RG35XXSP_PLUG_COMPUTER;
-			return USB_PEER_COMPUTER;
-		}
-		if (now - u->t0 < RG35XXSP_USB_PROBE_MS) return USB_PEER_NONE;
-		u->plug = RG35XXSP_PLUG_CHARGER;
-		if (!u->link_on) *unbind = true;
-		return USB_PEER_CHARGER;
-	case RG35XXSP_PLUG_COMPUTER:
-		return USB_PEER_COMPUTER;
-	default:
-		return USB_PEER_CHARGER;
-	}
+	if (!have) return USB_PEER_NONE;
+	return st->peer == LINKOWNER_COMPUTER ? USB_PEER_COMPUTER
+	     : st->peer == LINKOWNER_CHARGER ? USB_PEER_CHARGER : USB_PEER_NONE;
 }
 
 /* A computer on the cable, from the two facts the board gives: usb0's
@@ -90,9 +58,9 @@ static inline bool rg35xxsp_cable_attached(int carrier, int online)
  * src/device/rg35xxsp_usb.c, so the check links the code the launcher runs
  * rather than a copy. `rg35xxsp_usb_paths` is the check's stub tree (NULL
  * leaves a path as it is); the launcher never calls it. */
-void rg35xxsp_usb_paths(const char *carrier, const char *online, const char *udc);
-bool rg35xxsp_vbus_now(void);
-bool rg35xxsp_host_seen(void);
+void rg35xxsp_usb_paths(const char *carrier, const char *online, const char *owner);
+usb_peer rg35xxsp_owner_peer(linkowner_state *st, bool *have);
+const char *rg35xxsp_owner_dir(void);
 bool rg35xxsp_cable_attached_now(void);
 bool plat_cable_link(char *addr, size_t n);
 

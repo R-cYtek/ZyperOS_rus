@@ -28,12 +28,13 @@
  * - its radio is on the board: the RTL8821CS, so wlan0 gone is Wi-Fi off,
  *   not a missing adapter.
  *
- * Its USB-C port follows its ID pin (no fixed ROLE in the board's
- * etc/default/usbrole), so it has no usb_port policy of its own: a
- * computer's cable makes it a device, as File Transfer and the charging
- * screen expect. Whether a computer is on that cable is read from its two
- * facts (rg35xxsp_usb.h), not from the usb_role switch this board does not
- * have.
+ * Its USB-C port follows its ID pin in the kernel (the PHY routes it to the
+ * MUSB's host or gadget itself; there is no role switch), so it has no
+ * usb_port policy of its own: a computer's cable makes it a device, as File
+ * Transfer and the charging screen expect. Its cable's link has one owner,
+ * plastron's usbrole (the board's etc/default/usbrole names the gadget,
+ * LINK_GADGET): it binds the gadget at each power-in, tells a computer from
+ * a charger, and is asked for every bind (rg35xxsp_usb.h).
  *
  * Its joypad driver is the Pixel 2's, taken from board/px2/patches/linux by
  * reference now that #624 is on main: the key table here is the unit's device
@@ -45,7 +46,11 @@
  * file so the cable check links the code it runs rather than a copy */
 #include "rg35xxsp_usb.c"
 
-static rg35xxsp_usb sp_usb;      /* the cable probe's state (rg35xxsp_usb.h) */
+/* What usblink set (plat_usb_link's answer), as on the Brick: the link's
+ * owner binds the gadget by itself at each power-in for its probe, and keeps
+ * a computer's bound for the player's answer, so the gadget's being bound is
+ * not the launcher's link */
+static bool link_on;
 
 #include "atomic.h"
 #include "bootlock.h"
@@ -1638,62 +1643,64 @@ bool plat_usb_audio_present(void)
 
 /* Files over the USB cable: plastron gives usb0 this address and hands the
  * computer one of its own (S40usbgadget), so the screen shows the same thing
- * every time. The SP has no usb_role switch: whether a computer is on the
- * cable is its two board facts, the AXP717's VBUS and usb0's carrier
- * (rg35xxsp_usb.h and rg35xxsp_usb.c, where plat_cable_link is), so the
- * screen's browser row and File Transfer ask the same answer the launcher's
- * probe gives. */
+ * every time. Whether a computer's link is up is its two board facts, the
+ * AXP717's VBUS and usb0's carrier (rg35xxsp_usb.h and rg35xxsp_usb.c, where
+ * plat_cable_link is), which the gadget usbrole binds at a computer's plug
+ * brings up. */
 #include "usbport.h"     /* the port's policy: plat_usb_port */
 
 const char *plat_cable_addr(void) { return CABLE_ADDR; }
 
-/* What is on the port, from the PHY's extcon (phy-rockchip-inno-usb2): its
- * charger detection marks a computer's port SDP or CDP and a wall charger
- * DCP, with or without the gadget bound, and USB-HOST is the ID pin of a host
- * cable. Every extcon's "state" is read, lines like "SDP=1". */
 static void link_setup(void);
 
-/* A computer on the cable, told apart the way the Brick tells one: the
- * AXP717's VBUS says a cable is in, a charger or a computer, and only a
- * computer resets and configures a device, so the gadget is bound at the plug
- * and a host's reset, address or configuration in RG35XXSP_USB_PROBE_MS is a
- * computer. Binding at VBUS (not when File Transfer opens) is what makes
- * usb0's carrier appear as the host enumerates, so the cable link can be
- * VBUS and carrier. The probe's binding is not usblink's (sp_usb.link_on is),
- * so usblink letting the link go never ends a probe before the host has had
- * its time. rg35xxsp_usb.h says each state; src/device/rg35xxsp_usb.c holds
- * the files. */
+/* What is on the port, as the link's owner says its probe found it at this
+ * plug (rg35xxsp_usb.h): a computer configured the gadget it bound at the
+ * power-in, a charger never did. Each change said in the log, as on the
+ * Brick. */
 usb_peer plat_usb_peer(void)
 {
-	bool bind, unbind;
-	int was = sp_usb.plug;
+	static int      was = LINKOWNER_NONE;
+	static unsigned was_plug;
+	linkowner_state st;
+	bool have;
 	usb_peer peer;
+	int now;
 
+	/* The link's work, at every look at the port (gadget.h) */
 	link_setup();
 	gadget_pump();
-	peer = rg35xxsp_usb_step(&sp_usb, rg35xxsp_vbus_now(), rg35xxsp_host_seen(),
-	                         plat_now_ms(), &bind, &unbind);
-	if (bind) {
-		if (!gadget_link(1)) fprintf(stderr, "usb: the gadget would not bind to probe the cable\n");
-	} else if (unbind) {
-		gadget_link(0);
-	}
-	if (was != sp_usb.plug) {
-		if (sp_usb.plug == RG35XXSP_PLUG_COMPUTER)
-			fprintf(stderr, "usb: a computer on the cable (it reset the bus in %u ms)\n",
-			        plat_now_ms() - sp_usb.t0);
-		else if (sp_usb.plug == RG35XXSP_PLUG_CHARGER)
-			fprintf(stderr, "usb: a charger on the cable (no reset in %u ms)\n",
-			        RG35XXSP_USB_PROBE_MS);
-		else if (sp_usb.plug == RG35XXSP_PLUG_OUT && was == RG35XXSP_PLUG_COMPUTER)
+	peer = rg35xxsp_owner_peer(&st, &have);
+	now = have ? st.peer : LINKOWNER_NONE;
+	if (now != was || (now != LINKOWNER_NONE && st.plug != was_plug)) {
+		if (now == LINKOWNER_COMPUTER)
+			fprintf(stderr, "usb: a computer on the cable (plug %u)\n", st.plug);
+		else if (now == LINKOWNER_CHARGER)
+			fprintf(stderr, "usb: a charger on the cable (plug %u)\n", st.plug);
+		else if (now == LINKOWNER_NONE && was == LINKOWNER_COMPUTER)
 			fprintf(stderr, "usb: the cable came out\n");
+		was = now;
+		was_plug = now != LINKOWNER_NONE ? st.plug : 0;
+		/* The launcher's link on (Developer Mode) at a new computer's plug,
+		 * which the owner bound by itself (dev, want=on): no bind of the
+		 * launcher's for after_bind to finish, so usb0's address and udhcpd
+		 * come up here, only what is missing (plat_usb_link(1)) */
+		if (now == LINKOWNER_COMPUTER && link_on && st.bound && st.want_on)
+			plat_usb_link(1);
 	}
 	return peer;
 }
 
-/* The gadget plastron's S40usbgadget makes, bound to the controller by
- * writing its name into UDC, and let go by writing nothing. S40usbgadget
- * binds it at boot only in Developer Mode (usblink.h). */
+/* Developer Mode, for the owner: it keeps the link of a computer's plug
+ * bound with no launcher (a game's replug) while this says 1 */
+void plat_usb_developer(bool on)
+{
+	if (!linkowner_dev(rg35xxsp_owner_dir(), on))
+		fprintf(stderr, "usb: Developer Mode not told to the link's owner (%s)\n", strerror(errno));
+}
+
+/* The gadget plastron's S40usbgadget makes, which usbrole owns
+ * (LINK_GADGET): bound and let go by its owner alone, never by a write here
+ * or by S40usbgadget, which tells usbrole Developer Mode at boot instead */
 #define GADGET_UDC "/sys/kernel/config/usb_gadget/px2/UDC"
 /* The computer's address on the link, the one udhcpd gives (udhcpd.conf) */
 #define CABLE_PEER "10.42.0.2"
@@ -1885,10 +1892,15 @@ static void net_ask(unsigned what)
 	}
 }
 
-static void after_bind(void) { net_ask(NET_UP); }
+/* A bind of the launcher's own that ended: its network, while usblink
+ * still wants the link (link_on: asked off before the bind ended, nothing) */
+static void after_bind(void)
+{
+	if (link_on) net_ask(NET_UP);
+}
 
-/* The gadget's link (gadget.h): asked for and never waited on; its writes
- * in hwput's child */
+/* The gadget's link (gadget.h): asked of its owner, usbrole, and never
+ * waited on; nothing here writes the controller */
 static void link_setup(void)
 {
 	static bool done;
@@ -1896,17 +1908,21 @@ static void link_setup(void)
 	if (done) return;
 	done = true;
 	gadget_init(&(gadget_cfg){ NULL, "/sys/class/udc", GADGET_UDC, NULL, "usb0", CABLE_PEER, true,
-	                           after_bind, plat_now_ms });
+	                           after_bind, plat_now_ms, rg35xxsp_owner_dir() });
 }
 
-/* usblink's link: -1 asks what usblink set, never the probe's binding, so
- * the probe is left alone (the Brick's link_on, src/device/brick.c) */
+/* usblink's link: -1 asks what usblink set, never the probe's binding (the
+ * Brick's link_on, src/device/brick.c). Asked on and found on (the owner's
+ * probe left the gadget bound for the question), with no bind of the
+ * launcher's for after_bind to finish: usb0's address and udhcpd come up
+ * here, only what is missing. */
 bool plat_usb_link(int op)
 {
 	link_setup();
-	if (op < 0) return sp_usb.link_on;
-	sp_usb.link_on = gadget_link(op);
-	return sp_usb.link_on;
+	if (op < 0) return link_on;
+	link_on = gadget_link(op);
+	if (op == 1 && link_on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
+	return link_on;
 }
 
 int plat_usb_configured(void)

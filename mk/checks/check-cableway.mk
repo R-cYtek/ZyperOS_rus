@@ -13,5 +13,6 @@ CHECKS += check-cableway
 #| run on fake usb0 files, a fake ifconfig and udhcpd (only what is missing done, the hotspot's
 #| udhcpd left alone)
 
-check-cableway:
+check-cableway: build-native/rg35xxsp-cable-check
 	@sh tools/cableway-check.sh
+	@./build-native/rg35xxsp-cable-check | tail -1

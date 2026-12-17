@@ -5,8 +5,10 @@
  *     make check-rg35xxsp-cable
  *
  * No hand-fed booleans: src/device/rg35xxsp_usb.c is linked as it is, its
- * paths pointed at a stub sysfs tree here, and the probe is driven through
- * the real rg35xxsp_vbus_now() and rg35xxsp_host_seen(). The real
+ * paths pointed at a stub sysfs tree and a stub owner's folder here, and the
+ * plug is told apart through the real rg35xxsp_owner_peer(), which reads the
+ * link owner's state line (usbrole's /run/usbrole/link, src/linkowner.c,
+ * linked too) as usbrole writes it at each step of its probe. The real
  * plat_cable_link() then feeds the empty home's A (eh_words,
  * src/emptyhome.c) and the MENU row (sys_menu_build, src/sys_menu.c), and
  * is the gate Developer Mode's cable SSH asks (src/devmode_screen.c; the
@@ -19,12 +21,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #define SYS        "build-native/rg35xxsp-usb-sys"
 #define SYS_ONLINE SYS "/online"
 #define SYS_CARRIER SYS "/carrier"
-#define SYS_UDC    SYS "/udc"
-#define SYS_STATE  SYS_UDC "/5100000.usb/state"
+#define SYS_OWNER  SYS "/usbrole"
 
 static int fails;
 
@@ -47,71 +49,82 @@ static void put(const char *path, const char *text)
 static void stub_make(void)
 {
 	mkdir(SYS, 0700);
-	mkdir(SYS_UDC, 0700);
-	mkdir(SYS_UDC "/5100000.usb", 0700);
+	mkdir(SYS_OWNER, 0700);
+}
+
+/* The owner's state line as usbrole writes it (link.h's ul_line) */
+static void owner(unsigned plug, const char *peer, int bound)
+{
+	char line[200];
+
+	snprintf(line, sizeof line, "plug=%u peer=%s want=off bound=%d job=none late=0 done=0 result=none dev=0\n",
+	         plug, peer, bound);
+	put(SYS_OWNER "/link", line);
+}
+
+/* What the launcher's plat_usb_peer answers, from the real files */
+static usb_peer peer_now(void)
+{
+	linkowner_state st;
+	bool have;
+
+	return rg35xxsp_owner_peer(&st, &have);
 }
 
 /* The stub as a computer from the board's point of view: VBUS, its link, and
- * the gadget's controller configured. */
+ * the owner's probe found a computer. */
 static void stub_computer(void)
 {
 	put(SYS_ONLINE, "1\n");
 	put(SYS_CARRIER, "1\n");
-	put(SYS_STATE, "configured\n");
+	owner(1, "computer", 1);
 }
 
-/* A charger: VBUS, no carrier, the controller never past "not attached". */
+/* A charger: VBUS, no carrier, the owner's probe found none. */
 static void stub_charger(void)
 {
 	put(SYS_ONLINE, "1\n");
 	put(SYS_CARRIER, "0\n");
-	put(SYS_STATE, "not attached\n");
+	owner(2, "charger", 0);
 }
 
-/* A computer's plug, as the platform probes it: VBUS first, no host yet, then
- * the host resets and its link comes up. Returns what the real
- * plat_cable_link() says once the host is there. */
+/* A computer's plug, as usbrole probes it: the power first and the gadget
+ * bound for the probe, no host yet, then the host configures it and its link
+ * comes up. Returns what the real plat_cable_link() says once the host is
+ * there. */
 static bool computer(void)
 {
-	rg35xxsp_usb u = { 0 };
-	bool bind = false, unbind = false;
 	char addr[32] = "";
-	usb_peer p;
 
+	unlink(SYS_OWNER "/link");
 	put(SYS_ONLINE, "1\n");
 	put(SYS_CARRIER, "0\n");
-	put(SYS_STATE, "not attached\n");
-	p = rg35xxsp_usb_step(&u, rg35xxsp_vbus_now(), rg35xxsp_host_seen(), 0, &bind, &unbind);
-	ck(p == USB_PEER_NONE && bind && !unbind,
-	   "a computer's plug binds the gadget before any screen asks");
+	ck(peer_now() == USB_PEER_NONE, "no owner's word yet (usbrole not started): nothing on the port, "
+	   "never the power alone");
+	owner(1, "probe", 1);
+	ck(peer_now() == USB_PEER_NONE, "the owner's probe running: nothing said yet");
 	ck(!plat_cable_link(NULL, 0), "and the link is not up before the host enumerates");
-	put(SYS_STATE, "configured\n");
-	p = rg35xxsp_usb_step(&u, rg35xxsp_vbus_now(), rg35xxsp_host_seen(), 500, &bind, &unbind);
-	ck(p == USB_PEER_COMPUTER && !unbind,
-	   "a host's reset is a computer, its probe binding kept for the link");
+	owner(1, "computer", 1);
+	ck(peer_now() == USB_PEER_COMPUTER, "the owner's probe found a computer: a computer");
 	put(SYS_CARRIER, "1\n");
 	ck(plat_cable_link(addr, sizeof addr) && !strcmp(addr, "10.42.0.1"),
 	   "the real plat_cable_link: carrier and VBUS -> 10.42.0.1");
 	return plat_cable_link(NULL, 0);
 }
 
-/* A charger: VBUS, no host ever resets the bound gadget. */
+/* A charger: the power, and no host ever configures the bound gadget. */
 static bool charger(void)
 {
-	rg35xxsp_usb u = { 0 };
-	bool bind = false, unbind = false;
-	usb_peer p;
-
-	stub_charger();
-	(void)rg35xxsp_usb_step(&u, rg35xxsp_vbus_now(), rg35xxsp_host_seen(), 0, &bind, &unbind);
-	p = rg35xxsp_usb_step(&u, rg35xxsp_vbus_now(), rg35xxsp_host_seen(),
-	                      RG35XXSP_USB_PROBE_MS - 1, &bind, &unbind);
-	ck(p == USB_PEER_NONE && !unbind, "a charger's probe still waits inside the 3 s");
-	p = rg35xxsp_usb_step(&u, rg35xxsp_vbus_now(), rg35xxsp_host_seen(),
-	                      RG35XXSP_USB_PROBE_MS, &bind, &unbind);
-	ck(p == USB_PEER_CHARGER && unbind,
-	   "no reset in 3 s is a charger, and the probe's binding goes");
+	put(SYS_ONLINE, "1\n");
+	put(SYS_CARRIER, "0\n");
+	owner(2, "probe", 1);
+	ck(peer_now() == USB_PEER_NONE, "a charger's probe still runs: nothing said yet");
+	owner(2, "charger", 0);
+	ck(peer_now() == USB_PEER_CHARGER, "no host in the probe's time: a charger, the gadget let go");
 	ck(!plat_cable_link(NULL, 0), "the real plat_cable_link: VBUS without carrier -> no link");
+	owner(2, "none", 0);
+	put(SYS_ONLINE, "0\n");
+	ck(peer_now() == USB_PEER_NONE, "the cable out: nothing on the port");
 	return plat_cable_link(NULL, 0);
 }
 
@@ -127,14 +140,15 @@ int main(void)
 	const char *heading;
 
 	stub_make();
-	rg35xxsp_usb_paths(SYS_CARRIER, SYS_ONLINE, SYS_UDC);
+	rg35xxsp_usb_paths(SYS_CARRIER, SYS_ONLINE, SYS_OWNER);
+	ck(!strcmp(RG35XXSP_LINK_OWNER, "/run/usbrole"), "the launcher asks the owner in usbrole's folder");
 
 	comp = computer();
 	chg = charger();
 	stub_make();                                   /* no cable: neither file says 1 */
 	put(SYS_ONLINE, "0\n");
 	put(SYS_CARRIER, "0\n");
-	put(SYS_STATE, "not attached\n");
+	owner(3, "none", 0);
 	ck(!plat_cable_link(NULL, 0), "no cable: the real link is off");
 	ck(comp && !chg, "a computer is a link and a charger is not");
 
