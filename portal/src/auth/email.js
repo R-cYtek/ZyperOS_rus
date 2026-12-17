@@ -22,9 +22,6 @@ async function turnstileOk(env, token, ip) {
   } catch { return false; }
 }
 
-const tryAgain = () => page({ title: "Sign in", status: 400, body: html`<h1>Please try again</h1>
-<p class="sub">We could not send the link. Check the address, then <a href="/board/signin">ask again</a>.</p>` });
-
 function waiting(email, ret, headers = {}) {
   return page({ title: "Check your email", body: html`<h1>Check your email</h1>
 <p class="sub">We sent a sign-in link to <b>${email}</b>. It works once, for 15 minutes. Keep this page open: what you typed is safe.</p>
@@ -41,8 +38,9 @@ export async function askLink(req, env) {
   const f = await req.formData();
   const email = String(f.get("email") || "").trim().toLowerCase();
   const ret = safeReturn(String(f.get("return") || ""));
-  if (!EMAIL_RE.test(email) || email.length > 254) return tryAgain();
-  if (!(await turnstileOk(env, String(f.get("cf-turnstile-response") || ""), req.headers.get("CF-Connecting-IP")))) return tryAgain();
+  if (!EMAIL_RE.test(email) || email.length > 254) return signinForm(env, ret, { email, error: "That email address does not look right." });
+  if (!(await turnstileOk(env, String(f.get("cf-turnstile-response") || ""), req.headers.get("CF-Connecting-IP"))))
+    return signinForm(env, ret, { email, error: "Tick “Verify you are human” below, then send again." });
   const recent = await env.DB.prepare("SELECT 1 FROM login_links WHERE email = ? AND created_at > ?").bind(email, now() - 60000).first();
   if (recent) return waiting(email, ret);
   const token = randomToken(), nonce = randomToken(16);
@@ -167,18 +165,32 @@ export async function saveName(req, env) {
   return redirect(safeReturn(String(f.get("return") || "")));
 }
 
+// Why the person is asked to sign in, from where they were going
+function reason(ret) {
+  const m = ret.match(/^\/board\/new(?:\?kind=(bug|idea))?/);
+  if (m) return `Sign in to send your ${m[1] === "idea" ? "idea" : m[1] === "bug" ? "bug" : "post"}. What you typed is kept.`;
+  if (/^\/board\/\d+/.test(ret)) return "Sign in to vote, follow or comment.";
+  return "";
+}
+
 export async function signinPage(req, env, url) {
-  const ret = safeReturn(url.searchParams.get("return") || "");
+  return signinForm(env, safeReturn(url.searchParams.get("return") || ""));
+}
+
+function signinForm(env, ret, { email = "", error = "" } = {}) {
   const q = "?return=" + encodeURIComponent(ret);
-  return page({ title: "Sign in", body: html`<h1>Sign in</h1>
+  const why = reason(ret);
+  return page({ title: "Sign in", status: error ? 400 : 200, body: html`<h1>Sign in</h1>
+${why ? html`<p class="lead">${why}</p>` : ""}
 <p class="sub">No password. We show your name only, never your email.</p>
 <div class="stack">
   <a class="btn full" href="${"/board/signin/discord" + q}">Continue with Discord</a>
   <form method="post" action="/board/signin/email" class="stack">
     <input type="hidden" name="return" value="${ret}">
     <label for="email">Or get a sign-in link by email</label>
-    <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+    <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${email}">
     <div class="cf-turnstile" data-sitekey="${env.TURNSTILE_SITE_KEY || ""}"></div>
+    ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
     <button class="btn" type="submit">Email me a sign-in link</button>
   </form>
   <a class="btn full" href="${"/board/signin/github" + q}">Continue with GitHub <span class="small">for developers</span></a>

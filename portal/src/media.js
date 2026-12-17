@@ -61,5 +61,5 @@ export async function mediaBlock(env, r, p) {
   const mine = p && r.person_id === p.id && rows.length < PER && !["closed", "merged", "hidden"].includes(r.status);
   if (!rows.length && !mine) return "";
   return html`<div class="pics">${rows.map(x => html`<a href="${"/board/media/" + x.key}"><img src="${"/board/media/" + x.key}" alt="A picture from the reporter" loading="lazy"></a>`)}</div>
-${mine ? html`<form method="post" action="${`/board/${r.id}/media`}" enctype="multipart/form-data" class="row2"><label class="sr" for="pic">Add a picture</label><input id="pic" type="file" name="file" accept="image/jpeg,image/png,image/webp"><button class="btn">Add picture</button></form>` : ""}`;
+${mine ? html`<form method="post" action="${`/board/${r.id}/media`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="pic">Add a picture (up to 3)</label><input id="pic" class="sr" type="file" name="file" accept="image/jpeg,image/png,image/webp" required><button class="btn">Upload</button></form>` : ""}`;
 }

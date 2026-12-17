@@ -321,3 +321,13 @@ textarea.short { min-height: 90px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .foot { padding: 20px 0 40px; border-top: 1px solid var(--edge); font-size: 14px; color: var(--text-dim); }
 .foot a { color: var(--text-soft); }
+.hint { margin: 2px 0 0; font-size: 14px; color: var(--text-dim); }
+.lead { font-size: 18px; color: var(--text); margin-bottom: 4px; }
+.sentnote { margin: 10px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--accent-ink); }
+.sentnote b { color: var(--accent-ink); }
+.empty { list-style: none; padding: 18px; border: 1px dashed var(--edge); border-radius: 14px; color: var(--text-soft); }
+.mine { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
+.mine li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.filebtn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 16px; border-radius: 12px; border: 1px dashed var(--edge); color: var(--text); cursor: pointer; flex: 1; }
+input.sr:focus-visible + .btn, .filebtn:focus-within { outline: 3px solid var(--accent-ink); outline-offset: 3px; }

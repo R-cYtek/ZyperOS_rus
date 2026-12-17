@@ -7,7 +7,7 @@ import { withBoardHeader, sameOrigin, redirect } from "./http.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage } from "./auth/email.js";
 import { endSession, currentPerson } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
-import { mePage, setNotify } from "./pages/me.js";
+import { mePage, setNotify, saveName as saveMyName } from "./pages/me.js";
 import { boardPage } from "./pages/board.js";
 import { newPage, sendNew } from "./pages/new.js";
 import { requestPage } from "./pages/request.js";
@@ -31,7 +31,7 @@ const ROUTES = [
   // New requests show only to signed-in people, here as on the board
   ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await similar(env.DB, (url.searchParams.get("q") || "").slice(0, 400),
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
-  ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m) => requestPage(req, env, Number(m[0]))],
+  ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]))],
   ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],
@@ -76,6 +76,7 @@ const ROUTES = [
   ["POST", /^\/board\/me\/delete$/, (req, env) => deleteAccount(req, env)],
   ["GET", /^\/board\/me$/, (req, env) => mePage(req, env)],
   ["POST", /^\/board\/me\/notify$/, (req, env) => setNotify(req, env)],
+  ["POST", /^\/board\/me\/name$/, (req, env) => saveMyName(req, env)],
   ["POST", /^\/board\/signout$/, async (req, env) => redirect("/board", { "set-cookie": await endSession(req, env) })],
 ];
 

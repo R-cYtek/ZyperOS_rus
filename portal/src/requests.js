@@ -25,7 +25,10 @@ export async function versions(env) {
   const v = (await getSetting(env.DB, "versions")) || env.VERSIONS || "";
   return v.split(",").map(s => s.trim()).filter(Boolean);
 }
-export const handhelds = () => HANDHELDS;
+// The site's handhelds, then "Another handheld" and "Every handheld"
+export const handhelds = () => [...HANDHELDS.filter(h => h !== "Every handheld"), "Another handheld", "Every handheld"];
+export const votesLabel = n => (n === 1 ? "1 vote" : `${n} votes`);
+const capital = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
 // Who may see a request
 export function canSee(r, viewer) {
@@ -97,11 +100,15 @@ export async function toggleFollow(req, env, id) {
 // A new request. Returns {id} or {error, status} or {similar}
 export async function postRequest(env, p, f) {
   const kind = f.get("kind") === "bug" ? "bug" : "idea";
-  const title = cutTitle(f.get("title"));
+  const title = capital(cutTitle(f.get("title")));
   const body = String(f.get("body") || "").trim().slice(0, BODY_MAX);
-  const hh = handhelds().includes(f.get("handheld")) ? f.get("handheld") : "Every handheld";
+  const picked = String(f.get("handheld") || "");
+  if (kind === "bug" && !handhelds().includes(picked)) return { error: "Pick your handheld.", status: 400 };
+  const hh = handhelds().includes(picked) ? picked : "Every handheld";
   const vs = await versions(env);
-  const found = kind === "bug" && vs.includes(f.get("found_on")) ? f.get("found_on") : null;
+  const ver = String(f.get("found_on") || "");
+  if (kind === "bug" && !vs.includes(ver) && ver !== "I don't know") return { error: "Pick the version (MENU > About ZyperOS shows it), or I don't know.", status: 400 };
+  const found = kind === "bug" && vs.includes(ver) ? ver : null;
   if (!title) return { error: "Give it a title: one line that says what it is.", status: 400 };
   if (p.blocked) return { error: "You cannot post here.", status: 403 };
   const n = await countSince(env.DB, "requests", p.id, now() - DAY);

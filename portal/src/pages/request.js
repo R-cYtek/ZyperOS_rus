@@ -8,6 +8,7 @@ import { doneBlock, maintBlock } from "../maint.js";
 import { claimBlock } from "../claims.js";
 import { mediaBlock } from "../media.js";
 import { originLine } from "../imports.js";
+import { heardBy } from "../notify.js";
 import { page, notFound } from "./layout.js";
 import { chip, voteButton, KIND, STATUS } from "./parts.js";
 
@@ -21,7 +22,7 @@ export function track(r) {
   return html`<ol class="track" aria-label="Where it is">${STEPS.map((k, i) => html`<li class="${i < cur ? "done" : i === cur ? "now" : ""}"${i === cur ? html` aria-current="step"` : ""}><i></i><span>${STATUS[k]}${ver[k] && i <= cur ? html`<small>${ver[k]}</small>` : ""}</span></li>`)}</ol>`;
 }
 
-export async function requestPage(req, env, id, extra = {}) {
+export async function requestPage(req, env, id, extra = {}, url = null) {
   const p = await currentPerson(req, env);
   const r = await requestById(env.DB, id, p ? p.id : 0);
   if (r && r.status === "merged" && r.merged_into) return redirect(`/board/${r.merged_into}`);
@@ -33,7 +34,12 @@ export async function requestPage(req, env, id, extra = {}) {
   const ready = await readyBlock(env, r, p);
   const pics = await mediaBlock(env, r, p);
   const follows = r.followed || (p && r.person_id === p.id);
-  return page({ title: r.title, person: p || null, body: html`<a class="back" href="/board">‹ Board</a>
+  let sent = "";
+  if (url && url.searchParams.get("sent") === "1" && p && r.person_id === p.id) {
+    const way = await heardBy(env.DB, p.id);
+    sent = html`<p class="sentnote" role="status"><b>Sent.</b> It shows as New until a maintainer accepts it. You hear at each step${way ? html` by ${way}` : ""}, and on the board's Updates.</p>`;
+  }
+  return page({ title: r.title, person: p || null, body: html`<a class="back" href="/board">‹ Board</a>${sent}
 <div class="rq"><article>
 <p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · found on ${r.found_on}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>

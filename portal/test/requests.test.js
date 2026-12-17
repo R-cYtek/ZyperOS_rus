@@ -39,7 +39,7 @@ describe("posting", () => {
     const [c, p] = await signedIn("dario");
     const r = await post(c, { title: "Black screen after sleep", body: "Sound still plays." });
     expect(r.status).toBe(303);
-    const id = Number(r.headers.get("location").match(/\/board\/(\d+)$/)[1]);
+    const id = Number(r.headers.get("location").match(/\/board\/(\d+)(\?sent=1)?$/)[1]);
     expect(await one(`SELECT status, kind, title, found_on, person_id FROM requests WHERE id = ${id}`))
       .toEqual({ status: "new", kind: "bug", title: "Black screen after sleep", found_on: "1.1.1", person_id: p });
     expect(await one(`SELECT COUNT(*) AS n FROM votes WHERE request_id = ${id}`)).toEqual({ n: 1 });
@@ -85,7 +85,7 @@ describe("posting", () => {
     const [c] = await signedIn();
     const long = ("word ".repeat(40) + "end").trim();
     const r = await post(c, { title: long, body: "<img src=x onerror=alert(1)> **bold**", confirm: "new" });
-    const id = r.headers.get("location").split("/").pop();
+    const id = r.headers.get("location").match(/\/board\/(\d+)/)[1];
     const row = await one(`SELECT title FROM requests WHERE id = ${id}`);
     expect(row.title.length).toBeLessThanOrEqual(120);
     expect(row.title.endsWith("word")).toBe(true);

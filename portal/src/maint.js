@@ -3,7 +3,7 @@
 import { html, redirect } from "./http.js";
 import { now, requestById, setStatus, addEvent, identitiesOf } from "./db.js";
 import { currentPerson } from "./auth/session.js";
-import { similar, versions } from "./requests.js";
+import { similar, versions, votesLabel } from "./requests.js";
 import { notify } from "./notify.js";
 import { dropClaim, leaveAllClaims } from "./claims.js";
 import { page, notFound } from "./pages/layout.js";
@@ -40,7 +40,7 @@ export async function inboxPage(req, env, url) {
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
 ${who ? html`<span>account ${ago(who.discord_created_at || who.created_at)} old</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? `${burst} posts in 10 minutes` : `${day} ${day === 1 ? "post" : "posts"} today`}</span>` : ""}</p>
-${like ? html`<p class="looks">Looks like <b>#${like.id} ${like.title}</b> (${like.votes} votes).</p>` : ""}
+${like ? html`<p class="looks">Looks like <b>#${like.id} ${like.title}</b> (${votesLabel(like.votes)}).</p>` : ""}
 <div class="ibtn"><form method="post" action="${a("accept")}"><button class="btn pri full">Accept</button></form>
 <a class="btn" href="${like ? a("merge/" + like.id) : a("merge")}">${like ? `Merge into #${like.id}` : "Merge into…"}</a>
 <a class="btn" href="${a("close")}">Close…</a><form method="post" action="${a("hide")}"><button class="btn full">Hide</button></form></div>
@@ -104,14 +104,14 @@ export async function mergeSearch(req, env, id, url) {
   return page({ title: "Merge into", body: html`<a class="back" href="/board/inbox">‹ New</a><h1>Merge "${r.title}" into…</h1>
 <p class="sub">Its votes and followers move. The reporter hears where it went.</p>
 <form method="get" class="stack" role="search"><label for="q">Find by words or by number (#41)</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>
-<ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${STATUS[s.status]} · ${s.votes} votes · ${s.handheld || "Every handheld"}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}`}">Pick</a></li>`) : html`<li class="small">Nothing found. Try other words or a number.</li>`}</ul>` });
+<ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${STATUS[s.status]} · ${votesLabel(s.votes)} · ${s.handheld || "Every handheld"}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}`}">Pick</a></li>`) : html`<li class="small">Nothing found. Try other words or a number.</li>`}</ul>` });
 }
 
 export async function mergeConfirm(req, env, id, target) {
   const [p, r] = await inboxItem(req, env, id);
   const t = p && await requestById(env.DB, target);
   if (!p || !t || target === id) return notFound();
-  const card = (x, label) => html`<div class="box"><p class="meta">${label} · #${x.id} · ${STATUS[x.status]} · ${x.votes} votes</p><h2>${x.title}</h2>${x.body ? html`<p class="body">${x.body}</p>` : ""}</div>`;
+  const card = (x, label) => html`<div class="box"><p class="meta">${label} · #${x.id} · ${STATUS[x.status]} · ${votesLabel(x.votes)}</p><h2>${x.title}</h2>${x.body ? html`<p class="body">${x.body}</p>` : ""}</div>`;
   return page({ title: "Merge", body: html`<a class="back" href="${`/board/inbox/${id}/merge`}">‹ Find another</a><h1>Merge these two?</h1>
 <div class="pair">${card(r, "This one")}${card(t, "Into")}</div>
 <form method="post" action="${`/board/inbox/${id}/merge/${target}`}"><button class="btn pri full">Merge</button></form>` });

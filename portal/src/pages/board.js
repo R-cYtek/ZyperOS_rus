@@ -18,5 +18,5 @@ export async function boardPage(req, env, url) {
 <a class="btn pri full" href="/board/new">Post a bug or idea</a>
 <nav class="chips" aria-label="Show">${tabs.map(([k, t]) => html`<a href="${k === "top" ? "/board" : "/board?f=" + k}"${k === f ? html` aria-current="page"` : ""}>${t}</a>`)}</nav>
 ${f === "new" ? html`<p class="small">New requests wait for a maintainer. Only signed-in people see them.</p>` : ""}
-<ol class="rows">${rows.length ? rows.map(row) : html`<li class="small">Nothing here yet.</li>`}</ol>` });
+<ol class="rows">${rows.length ? rows.map(row) : html`<li class="empty">${f === "top" || f === "newest" ? html`No requests here yet. Be the first: <a href="/board/new">post a bug or an idea</a>.` : "Nothing here right now."}</li>`}</ol>` });
 }

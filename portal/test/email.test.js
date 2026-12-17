@@ -48,7 +48,7 @@ describe("asking for a link", () => {
     turnstile = false;
     const r = await ask();
     expect(r.status).toBe(400);
-    expect(await r.text()).toContain("Please try again");
+    expect(await r.text()).toContain("Tick “Verify you are human” below, then send again.");
     expect(box.sent).toHaveLength(0);
   });
   it("refuses an address that is not one", async () => {

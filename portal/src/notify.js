@@ -27,6 +27,14 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
   return [...ids];
 }
 
+// How a person hears about what they follow, in words
+export async function heardBy(db, personId) {
+  const p = await db.prepare(`SELECT p.email, p.notify, (SELECT 1 FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
+    FROM people p WHERE p.id = ?`).bind(personId).first();
+  if (!p || !p.notify) return null;
+  return p.discord ? "a Discord message from Zyper" : p.email ? "an email" : null;
+}
+
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
 // Send each person's unsent updates once. A message that cannot go (no email,

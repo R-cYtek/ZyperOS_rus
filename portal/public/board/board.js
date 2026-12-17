@@ -22,7 +22,7 @@
     similarHtml(list) {
       if (!list || !list.length) return "";
       return `<p class="small">Is it one of these? Your vote counts more than a second post.</p><ul class="simlist">${list.map(s =>
-        `<li><span><a href="/board/${Number(s.id)}"><b>${esc(s.title)}</b></a><small>${Number(s.votes)} votes · ${esc(STATUS[s.status] || "")}</small></span></li>`).join("")}</ul>`;
+        `<li><span><a href="/board/${Number(s.id)}" target="_blank" rel="noopener"><b>${esc(s.title)}</b></a><small>${Number(s.votes) === 1 ? "1 vote" : Number(s.votes) + " votes"} · ${esc(STATUS[s.status] || "")}</small></span></li>`).join("")}</ul>`;
     },
   };
   globalThis.ZB = ZB;
@@ -37,10 +37,15 @@
   const form = document.querySelector("form[data-draft]");
   if (form && store) {
     const kind = form.elements.kind.value;
-    const fields = () => ({ title: form.elements.title.value, body: form.elements.body.value });
+    const sel = n => form.elements[n];
+    const fields = () => ({ title: sel("title").value, body: sel("body").value, handheld: sel("handheld") ? sel("handheld").value : "", found_on: sel("found_on") ? sel("found_on").value : "" });
     const kept = ZB.loadDraft(store, kind);
-    if (kept && !form.elements.title.value && !form.elements.body.value) { form.elements.title.value = kept.title || ""; form.elements.body.value = kept.body || ""; }
+    if (kept && !sel("title").value && !sel("body").value) {
+      sel("title").value = kept.title || ""; sel("body").value = kept.body || "";
+      for (const n of ["handheld", "found_on"]) if (sel(n) && kept[n] && [...sel(n).options].some(o => o.value === kept[n])) sel(n).value = kept[n];
+    }
     form.addEventListener("input", () => ZB.saveDraft(store, kind, fields()));
+    form.addEventListener("change", () => ZB.saveDraft(store, kind, fields()));
     form.addEventListener("submit", () => { ZB.saveDraft(store, kind, fields()); if (flags) flags.setItem("zb-sent", "1"); });
 
     const box = form.querySelector("[data-similar]");
