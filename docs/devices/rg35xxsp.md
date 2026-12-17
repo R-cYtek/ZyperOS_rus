@@ -146,8 +146,8 @@ time (it runs only where the card has already failed to boot).
 | Sound | the H616 codec's route is set at the start; the volume window is unmeasured | `src/device/rg35xxsp_levels.h` |
 | The headphone jack | not read: the tree has no detect line, so the image has no jackswitch | below, "The hardware" |
 | Wi-Fi, the hotspot | built (RTL8821CS, wpa_supplicant, hostapd); not tried | `board/rg35xxsp/rg35xxsp.config` |
-| The charging screen, and a power-off with a charger in | built: lastoff and usbrole read the AXP717's `axp20x-usb`; not tried | `board/rg35xxsp/rootfs-overlay/etc/default/lastoff`, `.../usbrole` |
-| File Transfer over the USB cable | built: a computer is told from a charger by the gadget's 3 s probe; not tried | `src/device/rg35xxsp_usb.h` |
+| The charging screen, and a power-off with a charger in | built: lastoff reads the AXP717's `axp20x-usb`; not tried | `board/rg35xxsp/rootfs-overlay/etc/default/lastoff` |
+| File Transfer over the USB cable | built: usbrole owns the cable's link (ROLE=device, LINK_GADGET: the kernel has no role switch, its PHY follows the ID pin), binds the gadget at each power-in and tells a computer from a charger in its 3 s probe; the launcher asks it. Not tried | `board/rg35xxsp/rootfs-overlay/etc/default/usbrole`, `src/device/rg35xxsp_usb.h` |
 | Developer Tools' Power and USB page | the port's 5 V is `usb0-vbus` | the profile's `usb_5v` |
 | Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
 | Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
@@ -182,7 +182,7 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | RTC | the SoC's RTC, inherited from `sun50i-h616.dtsi`; no board node of its own | `dts/README` (the file adds only what the chain does not) | unmeasured |
 | PMIC / battery | the AXP717's charger and gauge (`axp20x-usb`, `axp20x-battery`), not the RK817's | `src/device/rg35xxsp.c` header | voltage, charge and `usb_type` unmeasured on the unit |
 | Backlight | `pwm-backlight` on pwm0, PD28, 40,000 ns period; eight anchor levels expanded to 0..2499, default level 0; the launcher's twelve rungs | `dts/README`; `src/device/rg35xxsp_levels.h` | chosen, not measured: the levels, the default and the top are unverified |
-| USB-C | follows its ID pin; no fixed role. A computer's cable makes it a device, as File Transfer and the charging screen expect | `src/device/rg35xxsp.c` header; `rg35xxsp_usb.h` | the cable probe waits 3 s; unmeasured on a computer |
+| USB-C | follows its ID pin in the kernel (phy-sun4i-usb, `usb0_id_det-gpios` PI4; no USB role switch, no otg manager). usbrole owns the gadget's link and tells a computer from a charger | the 7.2 kernel's PHY and MUSB source; the built tree; `rg35xxsp_usb.h` | usbrole's probe waits 3 s; unmeasured on a computer |
 | Headphone jack | Anbernic's product sheet shows a 3.5 mm jack on the bottom edge. The tree deletes the codec's `hp-det-gpios` (PI3, the Plus's jack detect), so no switch is read: the image has no jackswitch, and the launcher reads no jack (`RK_JACK 0`) | the product sheet; `dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts` | not tried: whether headphones play, and whether PI3 is the SP's jack detect |
 | Sound | the SoC's H616 codec: "DAC Playback Volume", "Line Out Playback Volume", "Speaker Switch" | `src/device/rg35xxsp_levels.h` | volume levels unmeasured |
 | Suspend | none claimed; the lid is a wakeup key only until the lid and suspend land | the unit's tree | unmeasured |
