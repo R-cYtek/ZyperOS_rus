@@ -6,6 +6,7 @@ import { currentPerson } from "./auth/session.js";
 import { similar, versions, votesLabel, handhelds, cutTitle, BODY_MAX } from "./requests.js";
 import { notify } from "./notify.js";
 import { dropClaim, leaveAllClaims } from "./claims.js";
+import { zyper } from "./pages/zyper.js";
 import { page, notFound } from "./pages/layout.js";
 import { STATUS, KIND } from "./pages/parts.js";
 
@@ -25,7 +26,7 @@ export async function inboxPage(req, env, url) {
   const rows = (await env.DB.prepare("SELECT id FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
   const drafts = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'draft'").first()).n;
   const draftLink = drafts ? html`<p><a class="btn" href="/board/inbox?drafts=1">Drafts to publish · ${drafts}</a></p>` : "";
-  if (!rows.length) return page({ title: "New", person: p, body: html`<h1>New</h1>${draftLink}<p class="sub">Nothing new. Every request is sorted.</p>` });
+  if (!rows.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${draftLink}<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>` });
   const i = Math.min(Math.max(0, Number(url.searchParams.get("i") || 0)), rows.length - 1);
   const r = await requestById(env.DB, rows[i].id);
   const who = r.person_id ? await env.DB.prepare("SELECT * FROM people WHERE id = ?").bind(r.person_id).first() : null;
@@ -34,7 +35,7 @@ export async function inboxPage(req, env, url) {
   const burst = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, r.created_at - 600000).first()).n : 0;
   const like = (await similar(env.DB, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
   const a = path => `/board/inbox/${r.id}/${path}`;
-  return page({ title: "New", person: p, body: html`<h1>New</h1>
+  return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
 <p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${draftLink}
 <article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
@@ -115,7 +116,7 @@ export async function closePage(req, env, id, url) {
   const [p, r] = await inboxItem(req, env, id);
   if (!p) return notFound();
   const back = url && url.searchParams.get("back") === "1";
-  return page({ title: "Close", person: p, body: html`<a class="back" href="${back ? `/board/${id}` : "/board/inbox"}">‹ ${back ? "The request" : "New"}</a><h1>Close with a reason</h1>
+  return page({ title: "Close", person: p, body: html`<a class="back" href="${back ? `/board/${id}` : "/board/inbox"}">‹ ${back ? "The request" : "To review"}</a><h1>Close with a reason</h1>
 <p class="sub">"${r.title}". The reporter sees the reason.</p>
 <div class="stack">${(await closeReasons(env)).map(t => html`<form method="post" action="${`/board/inbox/${id}/close`}"><input type="hidden" name="reason" value="${t}">${back ? html`<input type="hidden" name="back" value="1">` : ""}<button class="btn full left">${t}</button></form>`)}</div>` });
 }
@@ -145,7 +146,7 @@ export async function mergeSearch(req, env, id, url) {
     if (hit) rows.push(hit);
   }
   for (const s of await similar(env.DB, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
-  return page({ title: "Merge into", body: html`<a class="back" href="/board/inbox">‹ New</a><h1>Merge "${r.title}" into…</h1>
+  return page({ title: "Merge into", body: html`<a class="back" href="/board/inbox">‹ To review</a><h1>Merge "${r.title}" into…</h1>
 <p class="sub">Its votes and followers move. The reporter hears where it went.</p>
 <form method="get" class="stack" role="search">${back ? html`<input type="hidden" name="back" value="1">` : ""}<label for="q">Find by words or by number (#41)</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>
 <ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${STATUS[s.status]} · ${votesLabel(s.votes)} · ${s.handheld || "Every handheld"}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}${back}`}">Pick</a></li>`) : html`<li class="small">Nothing found. Try other words or a number.</li>`}</ul>` });

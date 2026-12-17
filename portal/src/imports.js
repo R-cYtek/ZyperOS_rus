@@ -45,7 +45,7 @@ export async function draftsPage(req, env) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
   const rows = (await env.DB.prepare("SELECT id, kind, title, body, origin_provider, origin_name, origin_url FROM requests WHERE status = 'draft' ORDER BY id").all()).results;
-  return page({ title: "Drafts", person: p, body: html`<a class="back" href="/board/inbox">‹ New</a><h1>Drafts</h1>
+  return page({ title: "Drafts", person: p, body: html`<a class="back" href="/board/inbox">‹ To review</a><h1>Drafts</h1>
 <p class="sub">${rows.length} moved here from Discord and GitHub. Edit each one, then publish it or discard it. Nobody else sees them.</p>
 ${rows.map(r => html`<form method="post" action="${`/board/inbox/${r.id}/draft`}" class="ibx stack">
 <p class="meta">${r.kind === "bug" ? "Bug" : "Idea"} · from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]} · <a href="${r.origin_url}">source</a></p>

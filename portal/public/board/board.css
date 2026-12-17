@@ -556,3 +556,29 @@ select option { color: var(--text); background: var(--surface); }
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 15px; color: var(--text-soft); }
 .checks li { display: flex; gap: 10px; align-items: flex-start; }
 .checks .px { width: 14px; height: 14px; margin-top: 4px; color: var(--accent-ink); }
+
+/* ---- Your page ---- */
+.profile { display: flex; align-items: center; gap: 16px; margin: 6px 0 22px; }
+.profile h1 { margin: 0; }
+.profile .small { margin: 4px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.av.big { width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-style: normal; font-weight: 600; font-size: 28px; flex: none; }
+.chip.role { background: var(--raised); border-color: var(--raised); color: var(--text); }
+.megrid { display: grid; gap: 24px; align-items: start; }
+@media (min-width: 860px) { .megrid { grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; } }
+.mesec + .mesec { margin-top: 28px; }
+.mesec h2 { display: flex; align-items: center; gap: 8px; }
+.cnt { min-width: 24px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--raised); color: var(--text-soft); font-size: 13px; font-weight: 600; line-height: 22px; text-align: center; }
+.minis { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mini { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--radius-row); background: var(--surface); border: 1px solid var(--edge); color: inherit; text-decoration: none; transition: border-color var(--t-quick) var(--ease-out), translate var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }
+main a.mini { text-decoration: none; }
+.mini:hover { border-color: var(--text-dim); translate: 0 -1px; box-shadow: var(--small-lift); }
+.mini:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.minimeta { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-dim); flex: none; }
+.meside .box h3 { margin-bottom: 10px; }
+.meside .box .small { margin: 0 0 10px; }
+.meside .box .btn { margin-top: 2px; }
+.meside .box p.small:last-child { margin: 12px 0 0; }
+.signins { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
+.signins li { display: flex; align-items: baseline; gap: 8px; }
+.signins li::before { content: ""; width: 8px; height: 8px; background: var(--accent-ink); flex: none; translate: 0 -1px; }
+.row2 input { height: 46px; }
