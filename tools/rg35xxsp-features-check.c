@@ -10,7 +10,7 @@
  * build-native/rg35xxsp-features-launcher.i (src/device/rg35xxsp.c with the
  * device's defines), so a comment or a dead
  * #if cannot satisfy the check. The Diatom half is the same idea in
- * tools/diatom-ports-check.py, run by check-device-compile.
+ * tools/diatom-ports-check.py, run by check-diatom-ports.
  *
  * Plain C, no SDL, no device: the unit proves the numbers sound and feel
  * right; this proves the tree carries this board's and not the Pixel 2's.

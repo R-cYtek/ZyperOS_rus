@@ -78,7 +78,9 @@ BR2_PACKAGE_SDL2_OPENGLES=y
 
 # A press of the power button shuts down cleanly
 BR2_PACKAGE_POWERKEY=y
-BR2_PACKAGE_JACKSWITCH=y
+# No jackswitch: the SP's device tree has no headphone jack switch (the
+# board's dts deletes hp-det-gpios), so board/px2/post-build.sh drops its
+# inittab line
 # ZyperOS's equalizer for ports: a LADSPA plugin alsa-lib's ladspa PCM runs
 # (launch.sh, while the equalizer is on)
 BR2_PACKAGE_ZYPEROS_EQ=y

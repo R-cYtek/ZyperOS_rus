@@ -3,4 +3,4 @@ CHECKS += check-rg35xxsp-features
 #| "DAC Playback Volume" and its window, the DAC, line-out and speaker switches, its own
 #| asound.conf, the codec node's headphone switch deleted, wpa_supplicant/hostapd/alsa-lib/dropbear
 #| in its board config, and the launcher's codec route on the PREPROCESSED source (a comment or
-#| a dead #if cannot satisfy it). Diatom's is check-device-compile's.
+#| a dead #if cannot satisfy it). Diatom's is check-diatom-ports'.

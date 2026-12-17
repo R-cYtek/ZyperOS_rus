@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """Each Diatom port's power ceilings and On-Screen Stats zones are its own
-device's (`make check-device-compile`, the devices job).
+device's (`make check-diatom-ports`, Linux only).
 
     python3 tools/diatom-ports-check.py CC "<cflags>"
 

@@ -1,0 +1,11 @@
+# The Anbernic RG35XX SP's USB-C port (package/usbrole). Its PHY follows the
+# ID pin (usb0_id_det-gpios, PI4) through its extcon, so there is no ROLE=
+# here. Power coming in on the cable is the AXP717's USB input, axp20x-usb,
+# not the RK817 charger usbrole reads by default.
+#
+# None of the Pixel 2's FED_ lines: they bind the Pixel 2's gadget and hold
+# its RK817's input with a kernel patch this board does not have. The SP's
+# gadget is board/px2's S40usbgadget with this board's names
+# (etc/default/usbgadget), and the launcher tells a computer from a charger
+# itself (src/device/rg35xxsp_usb.h).
+SUPPLY=axp20x-usb

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The Anbernic RG35XX SP as a profile (src/device/profile.h): its glass is
- * 3.5 in at 640x480, 71.1 x 53.3 mm, scanned as it is seen (no turn), and it
+ * 3.5 in at 640x480, 70 x 52.5 mm, scanned as it is seen (no turn), and it
  * has no touch and no HDMI. Its chip is Allwinner's H700, a quad Cortex-A53
  * with a Mali-G31 under Panfrost, which is the Pixel 2's GPU and driver.
  *
@@ -8,8 +8,8 @@
  * rg35xxsp_input.h): A, B, X, Y, the d-pad, L1/L2/R1/R2, SELECT, START,
  * MENU, VOL+ and VOL-, and POWER. It has no sticks, so no L3 or R3, and no
  * brightness keys of its own: brightness is MENU with a volume key, as on
- * the Pixel 2. There is no model yet (the tutorial draws none beside its
- * lessons); photos of a real SP are what gives it one. */
+ * the Pixel 2. Its drawing (src/device/rg35xxsp_model.c) is the open
+ * clamshell, measured from published photos until a unit is measured. */
 #include "profile.h"
 #include "rg35xxsp_input.h"
 #include "rg35xxsp_gpio.h"
@@ -59,9 +59,12 @@ const device_profile device_profile_rg35xxsp = {
 	.userdata = "rg35xxsp",
 	.boot_label = "RG35XXSP",
 	.screen = {
-		/* 640x480 as it scans, 3.5 in at 4:3. No touch, no HDMI. */
+		/* 640x480 as it scans. Its glass: 3.5 in at 4:3, the same
+		 * 640x480 3.5 in size as the R36S's, whose panel mode says 52 x
+		 * 70 mm (the two the other way round). Not yet measured on an SP's
+		 * lit area. No touch, no HDMI. */
 		.panel_w = 640, .panel_h = 480, .turn = 0,
-		.active_w_mm = 71.1f, .active_h_mm = 53.3f,
+		.active_w_mm = 70.0f, .active_h_mm = 52.5f,
 		.aspect_w = 4, .aspect_h = 3,
 		.still = true,
 	},
@@ -89,13 +92,17 @@ const device_profile device_profile_rg35xxsp = {
 	.coreopts = dev_coreopts_rg35xxsp,
 	.speaker_mono = true,   /* one speaker */
 	.fn_switch = false,     /* no side switch */
-	.card_slots = 1,         /* one card slot */
+	/* Two card slots on the SP; the second (TF2) is not read yet */
+	.card_slots = 1,
 	.gpio = RG35XXSP_GPIO,
 	.n_gpio = (int)(sizeof RG35XXSP_GPIO / sizeof RG35XXSP_GPIO[0]),
-	/* The joypad's motor is on PWM channel 2 and the pad would be its
-	 * FF_RUMBLE device (plastron's dts: pwms "enable"), but this kernel
-	 * does not build the joypad driver yet, so there is no pad and no
-	 * motor to run: false until a unit has felt the buzz. */
+	/* The port's 5 V: a GPIO 5 V switch (PI16) off the AXP717's boost,
+	 * the USB PHY's usb0_vbus-supply (patch 0152-rg35xx-2024-enable-usb-otg) */
+	.usb_5v = "usb0-vbus",
+	/* The joypad's motor is on PWM channel 2 and the pad is its
+	 * FF_RUMBLE device (plastron's dts: pwms "enable"; the kernel builds
+	 * the single-ADC joypad driver): false until a unit has felt the
+	 * buzz. */
 	.rumble = false,
 	.player2 = false,       /* not built or tried on it */
 	/* Its USB-C is the port to a computer and its charger; the Wi-Fi radio
