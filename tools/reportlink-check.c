@@ -69,6 +69,17 @@ int main(void)
 	report_board_from_cmdline(NULL, word, sizeof word);
 	CHECK(!strcmp(word, ""), "no line: empty");
 
+	/* The Board's answer to logs sent: the ticket and its line end alone */
+	CHECK(report_ticket("k7q2m9xa2b\n", word, sizeof word) && !strcmp(word, "k7q2m9xa2b"), "a ticket with its line end");
+	CHECK(report_ticket("k7q2m9xa2b", word, sizeof word) && !strcmp(word, "k7q2m9xa2b"), "a ticket alone");
+	CHECK(!report_ticket("k7q2m9xa2", word, sizeof word) && !word[0], "nine characters are not one");
+	CHECK(!report_ticket("k7q2m9xa2bc\n", word, sizeof word), "eleven are not either");
+	CHECK(!report_ticket("k7q2m9xa1b\n", word, sizeof word), "a 1 is not in its letters");
+	CHECK(!report_ticket("K7Q2M9XA2B\n", word, sizeof word), "nor capitals");
+	CHECK(!report_ticket("Logs can be 10 MB at most.\n", word, sizeof word), "a refusal's words are not one");
+	CHECK(!report_ticket("k7q2m9xa2b <x>", word, sizeof word), "nothing after it but the line end");
+	CHECK(!report_ticket(NULL, word, sizeof word), "no body, no ticket");
+
 	if (failures) { printf("reportlink-check: %d failed\n", failures); return 1; }
 	printf("reportlink-check: all held\n");
 	return 0;

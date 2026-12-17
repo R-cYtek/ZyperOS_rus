@@ -70,3 +70,18 @@ void report_board_from_cmdline(const char *line, char *out, size_t n)
 	memcpy(out, at, w);
 	out[w] = 0;
 }
+
+bool report_ticket(const char *body, char *out, size_t n)
+{
+	static const char alpha[] = "abcdefghjkmnpqrstuvwxyz23456789";
+	int i;
+
+	if (n) out[0] = 0;
+	if (!body || n < 11) return false;
+	for (i = 0; i < 10; i++)
+		if (!body[i] || !strchr(alpha, body[i])) return false;
+	if (strspn(body + 10, "\r\n") != strlen(body + 10)) return false;
+	memcpy(out, body, 10);
+	out[10] = 0;
+	return true;
+}
