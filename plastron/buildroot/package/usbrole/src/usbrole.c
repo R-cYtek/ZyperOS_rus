@@ -1209,21 +1209,27 @@ int main(void)
 		snprintf(scope_file, sizeof scope_file, "/sys/class/power_supply/%s/scope", supply);
 	if (!ur_default(defaults, "LINK_GADGET", link_gadget, sizeof link_gadget))
 		link_gadget[0] = '\0';
-	if (find_files() < 0) {
-		/* A port that is a device for good and has no role switch: the
-		 * link is all there is to follow, where the board names it */
-		if (link_gadget[0] && !role_file[0] && fixed_role && !strcmp(fixed_role, "device")) {
-			role_off = 1;
-		} else if (link_gadget[0] && !role_file[0] && scope_file[0] && !fixed_role) {
+	/* What the board gives, and what usbrole does with it (link.h,
+	 * ul_start): a role to set, or the gadget's link alone where there is
+	 * no role switch (a port the board holds a device for good, the RG35XX
+	 * SP's, whose PHY's own driver follows its ID pin; a Type-C port with no
+	 * otg manager), or nothing to do */
+	find_files();
+	switch (ul_start(role_file[0] != '\0', host_state[0] != '\0', scope_file[0] != '\0', fixed_role,
+	                 link_gadget[0] != '\0')) {
+	case UL_START_ROLE:
+		break;
+	case UL_START_LINK:
+		if (!fixed_role)
 			log_to_kernel("usbrole: no otg manager's otg_role: the port stays a device, and the "
 			              "gadget's link is all usbrole follows\n");
-			role_off = 1;
-		} else {
-			log_to_kernel("usbrole: no USB-HOST cable or no role switch\n");
-			/* init respawns us; don't spin */
-			sleep(10);
-			return 1;
-		}
+		role_off = 1;
+		break;
+	default:
+		log_to_kernel("usbrole: no USB-HOST cable or no role switch\n");
+		/* init respawns us; don't spin */
+		sleep(10);
+		return 1;
 	}
 	sock = socket(AF_NETLINK, SOCK_DGRAM | SOCK_CLOEXEC, NETLINK_KOBJECT_UEVENT);
 	if (sock < 0 || bind(sock, (struct sockaddr *)&addr, sizeof addr) < 0) {
