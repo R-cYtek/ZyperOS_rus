@@ -11810,7 +11810,7 @@ not among them, the record is cleared.
 after a day in the Mac: the kernel refused it, "failed to load
 alloc-bitmap"; fsck.exfat found clusters its records called free though in
 use, the card's own damage, and Spotlight's index written onto them; my
-ask: "zyperos should be resistant to those mac files")*. macOS writes its
+ask: ZyperOS stands a Mac's files and leaves them out)*. macOS writes its
 own files on any card it mounts: an AppleDouble twin (`._Game.gba`) beside
 each file, a `.DS_Store` in each folder Finder showed, and at the card's
 top Spotlight's index (`.Spotlight-V100`), its event log (`.fseventsd`), its
