@@ -38,11 +38,13 @@
   if (form && store) {
     const kind = form.elements.kind.value;
     const sel = n => form.elements[n];
-    const fields = () => ({ title: sel("title").value, body: sel("body").value, handheld: sel("handheld") ? sel("handheld").value : "", found_on: sel("found_on") ? sel("found_on").value : "" });
+    const val = n => (sel(n) ? sel(n).value : "");
+    const fields = () => ({ title: val("title"), body: val("body"), handheld: val("handheld"), handheld_other: val("handheld_other"), board: val("board"), found_on: val("found_on") });
     const kept = ZB.loadDraft(store, kind);
     if (kept && !sel("title").value && !sel("body").value) {
       sel("title").value = kept.title || ""; sel("body").value = kept.body || "";
-      for (const n of ["handheld", "found_on"]) if (sel(n) && kept[n] && [...sel(n).options].some(o => o.value === kept[n])) sel(n).value = kept[n];
+      if (sel("handheld_other")) sel("handheld_other").value = kept.handheld_other || "";
+      for (const n of ["handheld", "found_on", "board"]) if (sel(n) && kept[n] && [...sel(n).options].some(o => o.value === kept[n])) sel(n).value = kept[n];
     }
     form.addEventListener("input", () => ZB.saveDraft(store, kind, fields()));
     form.addEventListener("change", () => ZB.saveDraft(store, kind, fields()));

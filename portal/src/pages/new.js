@@ -1,7 +1,7 @@
 // Post a bug or an idea: the kind first, then its form.
 import { html, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
-import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX } from "../requests.js";
+import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS } from "../requests.js";
 import { page } from "./layout.js";
 import { STATUS } from "./parts.js";
 import { px } from "./pixel.js";
@@ -37,7 +37,12 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <div class="field"><label for="body"><span>${kind === "bug" ? "What happened" : "Say more"}</span><span class="opt">optional</span></label>
 <textarea id="body" name="body" maxlength="${BODY_MAX}" placeholder="${c.body}">${draft.body || ""}</textarea></div>
 <div class="pair"><div class="field"><label for="handheld"><span>Handheld</span>${kind === "bug" ? "" : html`<span class="opt">optional</span>`}</label>
-${sel("handheld", "handheld", "Pick your handheld", handhelds(), draft.handheld, kind === "bug")}</div>
+<select id="handheld" name="handheld"${kind === "bug" ? " required" : ""}>
+<option value=""${draft.handheld ? "" : " selected"} disabled>Pick your handheld</option>${handhelds().map(h => html`<option${BOARD_HANDHELDS.includes(h) ? " data-boards" : ""}${h === draft.handheld ? " selected" : ""}>${h}</option>`)}</select>
+<div class="other"><label for="handheld_other"><span>Which handheld?</span></label><input id="handheld_other" name="handheld_other" maxlength="40" value="${draft.handheld_other || ""}" placeholder="Anbernic RG35XX SP" autocomplete="off"></div>
+${kind === "bug" ? html`<div class="boardf"><label for="board"><span>Board</span><span class="opt">optional</span></label>
+<select id="board" name="board"><option value=""${draft.board ? "" : " selected"}>Not sure</option>${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === draft.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select>
+<p class="hint">Printed on the board under the back cover, as ZyperOS Installer's Board step lists it.</p></div>` : ""}</div>
 ${kind === "bug" ? html`<div class="field"><label for="found_on"><span>ZyperOS version</span></label>
 ${sel("found_on", "found_on", "Pick the version", [...vs, "I don't know"], draft.found_on, true)}<p class="hint">MENU &gt; About ZyperOS shows it.</p></div>` : ""}</div>
 ${error ? html`<p class="err" role="alert">${error}</p>` : ""}

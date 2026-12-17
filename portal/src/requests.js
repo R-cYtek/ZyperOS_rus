@@ -6,6 +6,22 @@ import { page } from "./pages/layout.js";
 import { zyper } from "./pages/zyper.js";
 import { currentPerson } from "./auth/session.js";
 import { HANDHELDS } from "./gen/devices.js";
+import { BOARD_HANDHELDS, BOARD_GROUPS } from "./gen/boards.js";
+
+export { BOARD_HANDHELDS, BOARD_GROUPS };
+const BOARD_NAMES = new Set(BOARD_GROUPS.flatMap(g => g.names));
+// The handheld as written: a listed one, or the name typed for Another handheld
+export function pickHandheld(f, kind) {
+  const picked = String(f.get("handheld") || "");
+  if (picked === "Another handheld") {
+    const other = [...String(f.get("handheld_other") || "").replace(/\s+/g, " ").trim()].slice(0, 40).join("");
+    return other ? { hh: other } : { error: kind === "bug" ? "Write which handheld you have." : null, hh: "Every handheld" };
+  }
+  if (handhelds().includes(picked)) return { hh: picked };
+  return kind === "bug" ? { error: "Pick your handheld." } : { hh: "Every handheld" };
+}
+// A board only for a handheld that has boards, and only one of the Installer's names
+export const pickBoard = (f, hh) => BOARD_HANDHELDS.includes(hh) && BOARD_NAMES.has(String(f.get("board") || "")) ? String(f.get("board")) : null;
 
 export const TITLE_MAX = 120, BODY_MAX = 5000;
 const DAY = 86400000;
@@ -103,9 +119,10 @@ export async function postRequest(env, p, f) {
   const kind = f.get("kind") === "bug" ? "bug" : "idea";
   const title = capital(cutTitle(f.get("title")));
   const body = String(f.get("body") || "").trim().slice(0, BODY_MAX);
-  const picked = String(f.get("handheld") || "");
-  if (kind === "bug" && !handhelds().includes(picked)) return { error: "Pick your handheld.", status: 400 };
-  const hh = handhelds().includes(picked) ? picked : "Every handheld";
+  const ph = pickHandheld(f, kind);
+  if (ph.error) return { error: ph.error, status: 400 };
+  const hh = ph.hh;
+  const board = pickBoard(f, hh);
   const vs = await versions(env);
   const ver = String(f.get("found_on") || "");
   if (kind === "bug" && !vs.includes(ver) && ver !== "I don't know") return { error: "Pick the version (MENU > About ZyperOS shows it), or I don't know.", status: 400 };
@@ -117,9 +134,9 @@ export async function postRequest(env, p, f) {
   if (n >= lim) return { error: `You posted ${lim} today. Try again tomorrow.`, status: 429 };
   if (f.get("confirm") !== "new") {
     const sim = await similar(env.DB, title + " " + body, hh);
-    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: hh, found_on: found || "" } };
+    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "" } };
   }
-  const id = await createRequest(env.DB, { kind, title, body, handheld: hh, found_on: found, person_id: p.id, status: "new" });
+  const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, person_id: p.id, status: "new" });
   await addVote(env.DB, id, p.id);
   await addEvent(env.DB, id, "Posted by " + p.name, p.id);
   return { id };

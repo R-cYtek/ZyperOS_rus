@@ -585,3 +585,8 @@ main a.mini { text-decoration: none; }
 /* Zyper at the right end of the Board's header (DESIGN.md 10) */
 .bbar .home { gap: 0; font-size: 18px; font-weight: 600; }
 .bbar .corner { display: flex; align-items: flex-end; height: 44px; margin-left: 2px; }
+/* Another handheld: its name; the R36S family: its board (no script needed) */
+.other, .boardf { display: none; gap: 8px; margin-top: 12px; }
+.field:has(#handheld option[value="Another handheld"]:checked) .other,
+.field:has(#handheld option[data-boards]:checked) .boardf { display: grid; animation: arrive var(--t-move) var(--ease-out); }
+.other label, .boardf label { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; }

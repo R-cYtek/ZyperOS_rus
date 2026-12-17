@@ -3,7 +3,7 @@
 import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent, identitiesOf } from "./db.js";
 import { currentPerson } from "./auth/session.js";
-import { similar, versions, votesLabel, handhelds, cutTitle, BODY_MAX } from "./requests.js";
+import { similar, versions, votesLabel, handhelds, cutTitle, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
 import { notify } from "./notify.js";
 import { dropClaim, leaveAllClaims } from "./claims.js";
 import { zyper } from "./pages/zyper.js";
@@ -37,7 +37,7 @@ export async function inboxPage(req, env, url) {
   const a = path => `/board/inbox/${r.id}/${path}`;
   return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
 <p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${draftLink}
-<article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
+<article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
 ${who ? html`<span>${who.discord_created_at ? `Discord account ${ago(who.discord_created_at)} old` : `on the board for ${ago(who.created_at)}`}</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? `${burst} posts in 10 minutes` : `${day} ${day === 1 ? "post" : "posts"} today`}</span>` : ""}</p>
@@ -64,7 +64,8 @@ export async function editPage(req, env, id) {
 <label for="title">Title</label><input id="title" name="title" value="${r.title}" maxlength="120" required>
 <label for="body">Text</label><textarea id="body" name="body">${r.body}</textarea>
 <div class="grid2"><div class="stack0"><label for="kind">Kind</label><select id="kind" name="kind">${[["bug", "Bug"], ["idea", "Idea"]].map(([v, t]) => html`<option value="${v}"${r.kind === v ? " selected" : ""}>${t}</option>`)}</select></div>
-<div class="stack0"><label for="handheld">Handheld</label><select id="handheld" name="handheld">${handhelds().map(h => html`<option${h === r.handheld ? " selected" : ""}>${h}</option>`)}</select></div></div>
+<div class="stack0"><label for="handheld">Handheld</label><select id="handheld" name="handheld">${handhelds().includes(r.handheld) ? "" : html`<option selected>${r.handheld}</option>`}${handhelds().map(h => html`<option${h === r.handheld ? " selected" : ""}>${h}</option>`)}</select></div></div>
+<div class="stack0"><label for="board">Board</label><select id="board" name="board"><option value="">None or not sure</option>${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === r.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select></div>
 <button class="btn pri">Save</button></form>` });
 }
 
@@ -76,8 +77,9 @@ export async function saveEdit(req, env, id) {
   const title = cutTitle(f.get("title")) || r.title;
   const body = f.get("body") == null ? r.body : String(f.get("body")).trim().slice(0, BODY_MAX);
   const kind = f.get("kind") === "bug" || f.get("kind") === "idea" ? f.get("kind") : r.kind;
-  const hh = handhelds().includes(f.get("handheld")) ? f.get("handheld") : r.handheld;
-  await env.DB.prepare("UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, updated_at = ? WHERE id = ?").bind(title, body, kind, hh, now(), id).run();
+  const hh = handhelds().includes(f.get("handheld")) || f.get("handheld") === r.handheld ? f.get("handheld") : r.handheld;
+  const board = pickBoard(f, hh);
+  await env.DB.prepare("UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, board = ?, updated_at = ? WHERE id = ?").bind(title, body, kind, hh, board, now(), id).run();
   return done(`/board/${id}`, "edited");
 }
 
