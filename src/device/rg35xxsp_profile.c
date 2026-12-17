@@ -60,10 +60,11 @@ const device_profile device_profile_rg35xxsp = {
 	.userdata = "rg35xxsp",
 	.boot_label = "RG35XXSP",
 	.screen = {
-		/* 640x480 as it scans. Its glass: 3.5 in at 4:3, the same
-		 * 640x480 3.5 in size as the R36S's, whose panel mode says 52 x
-		 * 70 mm (the two the other way round). Not yet measured on an SP's
-		 * lit area. No touch, no HDMI. */
+		/* 640x480 as it scans. Its glass: 3.5 in at 4:3. Both panel
+		 * descriptors the kernel loads (anbernic,rg35xx-plus-panel and
+		 * anbernic,rg35xx-sp-v2-panel) say 70 x 53 mm in whole mm: 70
+		 * wide at 4:3 is 52.5 high, the R36S's size. Not yet measured on
+		 * a unit's lit area. No touch, no HDMI. */
 		.panel_w = 640, .panel_h = 480, .turn = 0,
 		.active_w_mm = 70.0f, .active_h_mm = 52.5f,
 		.aspect_w = 4, .aspect_h = 3,

@@ -134,7 +134,7 @@ time (it runs only where the card has already failed to boot).
 
 | Part | State | Where |
 | --- | --- | --- |
-| Its profile: screen, buttons, chords, what it has | done, on the host; the glass is the R36S's 70 x 52.5 mm until a unit's lit area is measured | `src/device/rg35xxsp_profile.c` |
+| Its profile: screen, buttons, chords, what it has | done, on the host; the glass is 70 x 52.5 mm, from the panel descriptors' 70 x 53, until a unit's lit area is measured | `src/device/rg35xxsp_profile.c` |
 | Its core options | done, unmeasured | `src/device/rg35xxsp_coreopts.c` |
 | Its handheld, for the tutorial, the Controls tab and Developer Tools | done, from Anbernic's pictures (every number an estimate, below, "Measurements") | `src/device/rg35xxsp_model.c`, `src/device/rg35xxsp_measures.h`, `src/tourdevice.c` (`SLAB_RG35XXSP`) |
 | Desk mode and the Simulator | done | `tools/desk run --device rg35xxsp`, `ZyperSimulator --device rg35xxsp` |
@@ -228,7 +228,7 @@ own published pictures, so every number is an estimate:
 | Open flat | 89 x 160.4 mm | the six views of the silver SP, front 444 px across, so 4.99 px a mm |
 | Base, lid | 17.8 and 8.4 mm deep | the side views; together 26.2, the listing's 27 |
 | Glass | 78.6 x 59.9 mm, its middle 44.0 over the hinge | the front view, the black of it |
-| Lit area | 70 x 52.5 mm in the profile (the R36S's 3.5 in 640x480 size) | not measured; the product sheet's line drawing gives 71.2 x 53.4 at the listing's width |
+| Lit area | 70 x 52.5 mm in the profile | both panel descriptors the kernel loads say 70 x 53 mm (whole mm; 70 at 4:3 is 52.5); the product sheet's line drawing gives 71.2 x 53.4 at the listing's width; not measured with calipers |
 | Every key's place and size | `rg35xxsp_measures.h` | the front, side, top and back views, read along rows and columns; the product sheet names each key |
 | Volume on the left, POWER and RESET on the right | | the product sheet and the side views |
 | Where a side key is across its side, the hinge's barrel, the ports' depth | | guessed |

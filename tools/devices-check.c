@@ -380,7 +380,7 @@ static void rg35xxsp(void)
 	   p->screen.aspect_w == 4 && p->screen.aspect_h == 3,
 	   "rg35xxsp: a 640x480 4:3 panel, not turned");
 	ck(near(p->screen.active_w_mm, 70.0f) && near(p->screen.active_h_mm, 52.5f),
-	   "rg35xxsp: 70 x 52.5 mm of glass, the R36S's 3.5 in 640x480 size until a unit is measured");
+	   "rg35xxsp: 70 x 52.5 mm of glass, its panel descriptors' 70 x 53 in whole mm, at 4:3");
 	ck(p->usb_5v && !strcmp(p->usb_5v, "usb0-vbus"),
 	   "rg35xxsp: its port's 5 V is the PHY's usb0_vbus-supply, usb0-vbus");
 	ck(p->chords.bright == DEV_BRIGHT_MENU_VOL && !p->chords.menu_on_release &&
