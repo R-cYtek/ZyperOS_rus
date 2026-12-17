@@ -1717,7 +1717,7 @@ where it was.)*
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, Developer Mode, ScreenScraper, RetroAchievements (the accounts, 11.53) |
 | **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17) |
-| **About** | About ZyperOS, Controls, Show Tutorial |
+| **About** | About ZyperOS, Report a Bug (11.84), Controls, Show Tutorial |
 
 **Wi-Fi and Bluetooth forget after asking.** X on a saved network (Wi-Fi)
 or a paired headset (Bluetooth) asks first, a question with two answers
@@ -12936,3 +12936,77 @@ shots `sync-*` (`sync-page-now` Sync Now running, `sync-page-up-to-date`,
 `sync-page-away`, `sync-devices-away` when each was last seen),
 `sync-row-*` and the two questions in every language (Two Saves with two
 pictures, with a save alone, and with a maker not known).
+
+### 11.84 Report a Bug
+
+MENU > About's second row, right after About ZyperOS: a screen with one
+job, a QR code a phone scans to open the Board's bug form at
+zyperos.com/board filled in with what About already shows. Sized for the
+smallest screen ZyperOS runs on, the GKD Pixel 2's 2.4 inches (49 x 37 mm,
+640 x 480). *(My picks in the Report a Bug lab, 2026-12-18: its own
+screen, not a page of About; the logs always, with Wi-Fi on; the board by
+the id ZyperOS Installer writes. The first design was crowded: on the
+Pixel 2 only the code, its name and one line.)*
+
+**The panel** (src/reportpanel.c), 40 units in from each side of the 4:3
+block, no heading. At its left the code on a tile drawn as Wi-Fi File
+Transfer's (11.16, `hotpanel_code_in`: ink on Beard's surface in both
+themes, four modules of light), the tile as large as the panel leaves
+beside the column, the same whatever the link says so it holds still, and
+the code in it as large as it holds, whole units a module. Beside it,
+centred on the tile: **Report a Bug** in **label** **text**, "Scan it with your phone." in
+**meta** **text-soft**, `zyperos.com/board` in **meta** **text-dim** (to
+type where a camera cannot read), and while logs go a status line under
+them: "Sending logs…" in **text-dim**, then the tick and **Logs sent** in
+**accent-ink**, or **Logs not sent** in **text-dim** where the Board did not
+take them. Without Wi-Fi nothing is said about logs. The column is as wide
+as the address, which is the same in every language, and the words go on
+more lines in it (the name two at most, the line three, the status two),
+so the code is as large in every language; it keeps the room of the
+longest status, so it does not move as the logs go. Under a rule the hints, **Y** What It Sends and **B** Back.
+Nothing else is on it. In English on a 4:3 canvas the tile is about 488
+units, the code 37 squares of 10 units with a ticket (370 units, about 18
+mm on the Pixel 2) and 33 of 11 without.
+
+**The link** (src/reportlink.c): the Board's short address,
+`zyperos.com/board/r?h=<handheld>&v=<version>&b=<board>&r=<code>&t=<ticket>`,
+one letter a key so the code has few, large squares (33 a side, 37 with a
+ticket; check-reportlink holds both). The handheld is the profile's id; the
+version ZYPEROS_VERSION; the board the kernel's `zyperos.board=` (the R36S
+family's boot script passes the id ZyperOS Installer wrote, `b=`, or an
+older card's panel, `p=`, or clone, `c=`), none on the other handhelds;
+the code the first word of the Last Restart row (11.70), none when it has
+none. Each value letters, digits, '.', '_' and '-' only; no name, no
+network. The Board is `ZYPEROS_BOARD_URL`, zyperos.com/board; a test build
+names the try-out's with `make BOARD_URL=...` (mk/cross.mk), a host's desk
+build with `$ZYPEROS_BOARD_URL`.
+
+**The logs**, always while Wi-Fi is joined (not over a phone's mobile data,
+on which nothing large starts by itself): Download logs' own pack (11.16,
+src/logpack.h, every saved network's, headset's and account's name masked),
+what goes in gathered on the screens' thread and the pack made in /tmp on a
+thread of its own, then sent by the device's curl to the Board's
+`/tickets` (`net_post_file_async`, a slot of its own, polled each frame;
+two minutes at most). The Board answers 201 and a ticket, ten of
+`abcdefghjkmnpqrstuvwxyz23456789`; it goes into the link and the code is
+drawn again: the form the phone opens then has the logs. Anything else is
+Logs not sent, and the code without them. Leaving kills the curl and
+removes the pack; a pack still being made is removed by its thread as it
+ends, or taken by the screen opened again before then. Each visit sends its
+own.
+
+**What It Sends** (Y): a panel of rows, read-only as About's pages, no
+legend: **Handheld** (the profile's name), **Board** (where the kernel names
+one: the id, or "Panel 4v22" for an older card), **Version**, **Last
+Restart** (where About has one) and, once sent, **Logs** with their size.
+B or Y goes back; the logs go on meanwhile.
+
+**Motion and sound.** Both open and close as every panel (8.2): **accept**
+on Y, **back** on B, **reward** when the Board has the logs.
+
+**Checks.** `check-reportlink`: the link, its values, the code's size, the
+kernel line's board, the Board's ticket. `check-menus`: the row, after
+About ZyperOS, live, plain. The i18n shots `report-off`, `report-sending`,
+`report-sent`, `report-failed` and `report-what` in every language. Host
+shots: `--report off|sending|sent|failed|what`, the board from
+`$ZYPEROS_FLAG_DIR/cmdline`.

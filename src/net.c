@@ -138,7 +138,7 @@ static void cfg_header(FILE *f, const char *header)
 
 static bool write_get_config(const char *path, const char *url,
                             const char *body_path, int timeout_s,
-                            const char *header)
+                            const char *header, const char *upload)
 {
 	FILE *f;
 	int fd;
@@ -180,6 +180,14 @@ static bool write_get_config(const char *path, const char *url,
 	fprintf(f, "max-time = %d\n", timeout_s);
 	if (g_ca[0]) { fprintf(f, "cacert = "); cfg_quote(f, g_ca); fputc('\n', f); }
 	fprintf(f, "user-agent = "); cfg_quote(f, NET_UA); fputc('\n', f);
+	/* A file sent as the body, byte for byte, which makes it a POST
+	 * (net_post_file_async): curl reads it, so it is never in argv */
+	if (upload) {
+		char at[600];
+
+		snprintf(at, sizeof at, "@%s", upload);
+		fprintf(f, "data-binary = "); cfg_quote(f, at); fputc('\n', f);
+	}
 	fprintf(f, "url = "); cfg_quote(f, url); fputc('\n', f);
 	fclose(f);
 	return true;
@@ -613,6 +621,9 @@ void net_async_abort(void)
 	A->part[0] = '\0';
 }
 
+static bool fetch_async(const char *url, const char *path, int timeout_s,
+                        const char *header, const char *upload);
+
 bool net_get_async(const char *url, const char *path, int timeout_s)
 {
 	return net_get_async_hdr(url, path, timeout_s, NULL);
@@ -620,6 +631,21 @@ bool net_get_async(const char *url, const char *path, int timeout_s)
 
 bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
                        const char *header)
+{
+	return fetch_async(url, path, timeout_s, header, NULL);
+}
+
+bool net_post_file_async(const char *url, const char *file, const char *header,
+                         const char *path, int timeout_s)
+{
+	if (!file || !*file || !url_ok(file)) return false;
+	return fetch_async(url, path, timeout_s, header, file);
+}
+
+/* An async request whose reply lands at `path` once it is all there: a GET,
+ * or with `upload` a POST of that file */
+static bool fetch_async(const char *url, const char *path, int timeout_s,
+                        const char *header, const char *upload)
 {
 	const char *bin = curl_bin();
 	int fd;
@@ -645,7 +671,7 @@ bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
 		A->dest[0] = '\0';
 		return false;
 	}
-	if (!write_get_config(A->cfg, url, A->part, timeout_s, header)) {
+	if (!write_get_config(A->cfg, url, A->part, timeout_s, header, upload)) {
 		A->dest[0] = '\0';
 		return false;
 	}

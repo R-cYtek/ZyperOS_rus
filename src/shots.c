@@ -55,6 +55,7 @@
 #include "osdbar.h"
 #include "panel.h"
 #include "player2_screen.h"
+#include "report_screen.h"
 #include "link_screen.h"
 #include "pminstall.h"
 #include "portload.h"
@@ -334,6 +335,7 @@ int shot_sgdb = -1;
 int shot_scraper = -1;
 int shot_about = -1;
 const char *shot_devtools;
+const char *shot_report;
 /* --about-scroll F: the page scrolled F (0 to 1) of the way down, as Up and
  * Down would leave it, where it is taller than the panel. Left alone it is
  * the top, where it opens. */
@@ -1998,6 +2000,11 @@ static void shot_compose_once(app *a)
 	if (shot_devtools) {
 		ui_scrim(a->r, 0);
 		if (!devtools_shot(a, shot_devtools)) fprintf(stderr, "--devtools: no such page: %s\n", shot_devtools);
+		return;
+	}
+	if (shot_report) {
+		ui_scrim(a->r, 0);
+		if (!report_shot(a, shot_report)) fprintf(stderr, "--report: no such state: %s\n", shot_report);
 		return;
 	}
 	if (shot_about >= 0) {

@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -572,9 +573,9 @@ static bool packed(const char *name)
 
 const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS] = { "/tmp/sppad.log", NULL };
 
-bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
-                   const char *about, const char *syslog, const char *const *secrets, int n,
-                   const char *folder, const char *out, char *err, size_t en)
+static bool pack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
+                       const char *about, const char *syslog, const char *const *secrets, int n,
+                       const char *folder, const char *out, char *err, size_t en)
 {
 	char stage[] = "/tmp/zyperos-logpack.XXXXXX", dir[512], path[1024], from[1024];
 	DIR *d;
@@ -676,5 +677,21 @@ out:
 
 		run(argv);
 	}
+	return ok;
+}
+
+/* One pack at a time: its system log is kept in a buffer of its own, and
+ * Report a Bug packs on a thread of its own while File Transfer's Download
+ * logs packs on the screens' (logpack.h) */
+bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
+                   const char *about, const char *syslog, const char *const *secrets, int n,
+                   const char *folder, const char *out, char *err, size_t en)
+{
+	static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
+	bool ok;
+
+	pthread_mutex_lock(&one);
+	ok = pack_build(logs_dir, update_dir, ports_dir, about, syslog, secrets, n, folder, out, err, en);
+	pthread_mutex_unlock(&one);
 	return ok;
 }

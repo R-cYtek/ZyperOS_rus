@@ -349,6 +349,20 @@ def check_wiring():
     clone = re.search(r'\nif test -n "\$\{zy_clone\}"; then\n(.*?)\nfi\n', pre, re.S)
     check(clone is not None and '\tsetenv zy_board\n' in clone.group(1) + '\n',
           'boot-prelude.cmd: a clone board never gets a genuine board\'s overlay')
+    # Report a Bug names the board: the Installer's id, else the clone or the
+    # panel, as zyperos.board= on the kernel's line; a card without the line
+    # passes none from the card before it (the prelude empties it first)
+    load = pre.find('/r36s-boot.txt')
+    check(re.search(r'\nsetenv zy_board_id\n', pre[:load] if load != -1 else '') is not None,
+          'boot-prelude.cmd: zy_board_id is emptied before the card\'s lines are read')
+    # One-line ifs only, as the rest of the script (no elif there): the last set wins
+    words = re.search(r'\nsetenv zy_board_arg\n'
+                      r'if test -n "\$\{zy_panel\}"; then setenv zy_board_arg zyperos\.board=panel:\$\{zy_panel\}; fi\n'
+                      r'if test -n "\$\{zy_clone\}"; then setenv zy_board_arg zyperos\.board=clone:\$\{zy_clone\}; fi\n'
+                      r'if test -n "\$\{zy_board_id\}"; then setenv zy_board_arg zyperos\.board=\$\{zy_board_id\}; fi\n', slots)
+    args = re.search(r'\nsetenv bootargs "[^"]*\$\{zy_board_arg\}"', slots)
+    check(words is not None and args is not None,
+          'boot-slots.cmd: zyperos.board= names the board for Report a Bug (its id, else the clone or the panel)')
     txt = read('plastron/buildroot/board/r36s/r36s-boot.txt')
     check(not re.search(r'^\s*zy_board=', txt, re.M) and all('\n#zy_board=%s\n' % i in txt for i in BOARDS),
           'r36s-boot.txt: each board\'s line there, commented out (a card as built picks none)')

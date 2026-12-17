@@ -207,6 +207,7 @@
 #include "saver_screen.h"
 #include "mp4_screen.h"
 #include "player2_screen.h"
+#include "report_screen.h"
 #include "link_screen.h"
 #include "tour_screen.h"
 #include "devmode_screen.h"
@@ -4645,6 +4646,10 @@ void snap_draw(app *a, mm_pose pose)
 		link_panel(a, s->heading, s->rows, s->n, s->sel, s->accent, pose);
 		return;
 	}
+	if (s->kind == PANEL_REPORT) {
+		report_panel(a, s->rows, s->n, pose);
+		return;
+	}
 	if (s->kind == PANEL_MOVE) {
 		move_page(a, s->heading, s->rows, s->n, pose);
 		return;
@@ -4741,6 +4746,7 @@ void panel_show(app *a, int kind, const char *heading,
 	else if (kind == PANEL_HOT) hot_panel(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_P2) p2_panel(a, heading, rows, n, sel, accent, f.panel);
 	else if (kind == PANEL_LINK) link_panel(a, heading, rows, n, sel, accent, f.panel);
+	else if (kind == PANEL_REPORT) report_panel(a, rows, n, f.panel);
 	else if (kind == PANEL_MOVE) move_page(a, heading, rows, n, f.panel);
 	else if (kind == PANEL_CONFIRM) confirm_panel_draw(a, heading, rows, g_snap->marks, sel, fixed_w, true, f.panel);
 	else menu_panel(a, heading, rows, n, sel, fixed_w, accent, vcolors,
@@ -7899,6 +7905,8 @@ int main(int argc, char *argv[])
 		}
 		/* Developer Tools' list or a page (src/devtools_screen.h) */
 		else if (!strcmp(argv[i], "--devtools") && i + 1 < argc) shot_devtools = argv[++i];
+		/* MENU > About > Report a Bug: off, sending, sent, failed, what */
+		else if (!strcmp(argv[i], "--report") && i + 1 < argc) shot_report = argv[++i];
 		else if (!strcmp(argv[i], "--about")) {
 			shot_about = 0;
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] < '0' + ABOUT_PAGES &&

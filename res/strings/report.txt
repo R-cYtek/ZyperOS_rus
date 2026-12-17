@@ -1,0 +1,147 @@
+# MENU > About > Report a Bug (src/report_screen.c, DESIGN.md 11.84): a screen
+# with one QR code a phone scans to open the Board's bug form filled in, the
+# logs sent with it while Wi-Fi is on, and Y's panel of what goes with it.
+# zyperos.com/board is a URL and stays as it is.
+
+[report.row]
+note = MENU's About tab: the row that opens the screen, and the screen's name beside its QR code (label size, on two lines where it is wider than the column). A named row: Title Case in English, as the language writes a row.
+en = Report a Bug
+zh-Hans = 报告问题
+es = Informar un error
+pt-BR = Relatar um bug
+fr = Signaler un bug
+de = Fehler melden
+ja = 不具合を報告
+it = Segnala un bug
+vi = Báo lỗi
+ko = 버그 신고
+
+[report.scan]
+note = Under report.row, beside the QR code: what to do with the code. A sentence; "it" is the code. No colon.
+en = Scan it with your phone.
+zh-Hans = 用手机扫描。
+es = Escanéalo con tu celular.
+pt-BR = Escaneie com o celular.
+fr = Scannez-le avec votre téléphone.
+de = Scanne ihn mit deinem Handy.
+ja = スマホで読み取ってください。
+it = Inquadralo con il telefono.
+vi = Quét bằng điện thoại.
+ko = 휴대폰으로 스캔하세요.
+
+[report.sending]
+note = Under the address, while the handheld's logs go to the Board over Wi-Fi (a few seconds). Short, one line beside the code.
+en = Sending logs…
+zh-Hans = 正在发送日志…
+es = Enviando registros…
+pt-BR = Enviando os logs…
+fr = Envoi des journaux…
+de = Sende Protokolle …
+ja = ログを送信中…
+it = Invio dei log…
+vi = Đang gửi nhật ký…
+ko = 로그 보내는 중…
+
+[report.sent]
+note = The same line once the Board has the logs, after a tick: the form the code opens has them. Short, one line.
+en = Logs sent
+zh-Hans = 日志已发送
+es = Registros enviados
+pt-BR = Logs enviados
+fr = Journaux envoyés
+de = Protokolle gesendet
+ja = ログを送信しました
+it = Log inviati
+vi = Đã gửi nhật ký
+ko = 로그 보냄
+
+[report.not_sent]
+note = The same line when the logs could not go (no answer, or the Board refused them): the code still opens the form, without them. Short, one line.
+en = Logs not sent
+zh-Hans = 日志未发送
+es = Registros no enviados
+pt-BR = Logs não enviados
+fr = Journaux non envoyés
+de = Protokolle nicht gesendet
+ja = ログを送信できませんでした
+it = Log non inviati
+vi = Chưa gửi được nhật ký
+ko = 로그를 보내지 못함
+
+[report.what]
+note = Y's hint on the screen, and the heading of the panel it opens: what goes with the report (the handheld, its board, the version, the last restart's code, the logs). Title Case in English, as a hint's word and a heading.
+en = What It Sends
+zh-Hans = 发送的内容
+es = Qué se envía
+pt-BR = O que é enviado
+fr = Ce qui est envoyé
+de = Was gesendet wird
+ja = 送信する内容
+it = Cosa viene inviato
+vi = Nội dung gửi đi
+ko = 보내는 내용
+
+[report.handheld]
+note = What It Sends: a row label; its value is the handheld's name, "GKD Pixel 2".
+en = Handheld
+zh-Hans = 掌机
+es = Consola
+pt-BR = Console
+fr = Console
+de = Konsole
+ja = 本体
+it = Console
+vi = Máy
+ko = 기기
+
+[report.board]
+note = What It Sends: a row label, on the R36S family only; its value is the board ZyperOS Installer named on the card ("v21"), or report.panel_value.
+en = Board
+zh-Hans = 主板
+es = Placa
+pt-BR = Placa
+fr = Carte
+de = Platine
+ja = 基板
+it = Scheda
+vi = Bo mạch
+ko = 보드
+
+[report.panel_value]
+note = What It Sends: the Board row's value on an older card, which names only its screen panel; %s is the panel's id, "4v22". As about.panel says Panel.
+en = Panel %s
+zh-Hans = 屏幕 %s
+es = Panel %s
+pt-BR = Painel %s
+fr = Dalle %s
+de = Panel %s
+ja = パネル %s
+it = Pannello %s
+vi = Tấm nền %s
+ko = 패널 %s
+
+[report.logs]
+note = What It Sends: a row label, once the logs are sent; its value is their size, "2 MB".
+en = Logs
+zh-Hans = 日志
+es = Registros
+pt-BR = Logs
+fr = Journaux
+de = Protokolle
+ja = ログ
+it = Log
+vi = Nhật ký
+ko = 로그
+
+[report.key_back]
+note = The hint by B on the screen: back to MENU.
+en = Back
+zh-Hans = 返回
+es = Volver
+pt-BR = Voltar
+fr = Retour
+de = Zurück
+ja = 戻る
+it = Indietro
+vi = Quay lại
+ko = 뒤로

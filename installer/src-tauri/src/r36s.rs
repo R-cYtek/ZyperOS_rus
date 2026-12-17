@@ -493,6 +493,19 @@ pub fn light_overlay(light: &str) -> String {
     format!("overlays/light-{light}.dtbo")
 }
 
+/// r36s-boot.txt naming the board the card is made for by its id (one of
+/// BOARDS'), or none: its own zy_board_id= lines taken out, and with one,
+/// its line put after the commented-out example (#zy_board_id=), or at its
+/// end. The handheld's Report a Bug reads it, as a panel fits several boards.
+pub fn with_board_id(text: &str, id: Option<&str>) -> String {
+    with_line(text, &["zy_board_id"], "zy_board_id", id)
+}
+
+/// The board r36s-boot.txt names by its id: its last zy_board_id= line, or None
+pub fn board_id_in(text: &str) -> Option<&str> {
+    value_in(text, "zy_board_id")
+}
+
 fn fat(e: impl std::fmt::Display) -> String {
     format!("Reading the image's boot partition: {e}")
 }
@@ -552,6 +565,8 @@ pub fn into_boot(boot: Vec<u8>, board: &str) -> Result<Vec<u8>, String> {
     // its card's Color says "Green or Blue" as before, and the install goes on
     let light = b.light.filter(|l| has_file(&boot, &light_overlay(l)));
     let want = with_light(&with_parts(&with_handheld(&text, b.handheld), parts), light);
+    // The board itself, for Report a Bug (Not sure names none)
+    let want = with_board_id(&want, (b.id != NOT_SURE).then_some(b.id));
     let mut disk = Cursor::new(boot);
     {
         let fs = fatfs::FileSystem::new(&mut disk, fatfs::FsOptions::new()).map_err(fat)?;
@@ -857,7 +872,7 @@ pub(crate) mod tests {
         let out = into_boot(boot, "v21").unwrap();
         assert_eq!(out.len(), size, "the partition keeps its size");
         let text = boot_txt(&out).unwrap();
-        assert_eq!(text, with_board(CARDS, "4v22"));
+        assert_eq!(text, with_board_id(&with_board(CARDS, "4v22"), Some("v21")));
         assert_eq!(panel_in(&text), Some("4v22"));
         // The rest of the partition as it was
         let fs = fatfs::FileSystem::new(Cursor::new(out.clone()), fatfs::FsOptions::new()).unwrap();
@@ -870,7 +885,28 @@ pub(crate) mod tests {
         // Picked again over a card image that has one already: still one line
         drop(fs);
         let twice = into_boot(out, "v12-panel0").unwrap();
-        assert_eq!(boot_txt(&twice).unwrap(), with_board(CARDS, "0"));
+        assert_eq!(boot_txt(&twice).unwrap(), with_board_id(&with_board(CARDS, "0"), Some("v12-panel0")));
+    }
+
+    /// The board's own id beside its panel or clone line, for the handheld's
+    /// Report a Bug to name the board exactly (a panel fits several boards):
+    /// one line, under its example, replaced when the card is made again,
+    /// none for Not sure
+    #[test]
+    fn writes_the_board_id_for_report_a_bug() {
+        assert_eq!(board_id_in(CARDS), None, "the card as built names none");
+        let out = into_boot(r36s_boot(&PANELS), "v21").unwrap();
+        let text = boot_txt(&out).unwrap();
+        assert_eq!(board_id_in(&text), Some("v21"));
+        let lines: Vec<&str> = text.lines().collect();
+        let at = lines.iter().position(|l| l.starts_with("#zy_board_id=")).expect("its example in the card");
+        assert_eq!(lines[at + 1], "zy_board_id=v21");
+        let again = boot_txt(&into_boot(out, "v2p1").unwrap()).unwrap();
+        assert_eq!(board_id_in(&again), Some("v2p1"));
+        assert_eq!(again.matches("\nzy_board_id=").count(), 1);
+        // zy_board= and zy_board_id= are two lines: neither takes the other out
+        assert_eq!(parts_in("zy_board_id=v21\n"), None);
+        assert_eq!(board_id_in("zy_board=r36xx\n"), None);
     }
 
     /// The write's own path (install::write_here): the image's boot
@@ -951,11 +987,11 @@ pub(crate) mod tests {
     fn writes_a_clone_board_into_the_boot_partition_and_reads_it_back() {
         let out = into_boot(r36s_boot(&PANELS), "v2p1").unwrap();
         let text = boot_txt(&out).unwrap();
-        assert_eq!(text, with_board(CARDS, "v2p1"));
+        assert_eq!(text, with_board_id(&with_board(CARDS, "v2p1"), Some("v2p1")));
         assert_eq!((clone_in(&text), panel_in(&text)), (Some("v2p1"), None));
         // Picked again as a panel: the clone's line gone
         let again = into_boot(out, "panel-0").unwrap();
-        assert_eq!(boot_txt(&again).unwrap(), with_board(CARDS, "0"));
+        assert_eq!(boot_txt(&again).unwrap(), with_board_id(&with_board(CARDS, "0"), Some("panel-0")));
     }
 
     #[test]
@@ -1020,12 +1056,12 @@ pub(crate) mod tests {
         let lines: Vec<&str> = text.lines().collect();
         let at = lines.iter().position(|l| *l == "#zy_handheld=r36h").unwrap();
         assert_eq!(lines[at + 1], "zy_handheld=r36h");
-        assert_eq!(text, with_handheld(&with_board(CARDS, "4v22"), Some("r36h")));
+        assert_eq!(text, with_board_id(&with_handheld(&with_board(CARDS, "4v22"), Some("r36h")), Some("hl-r36h-v21")));
         let mut without = lines.clone();
         without.remove(at + 1);
         // By lines, as the other boards' tests: a Windows checkout's card has
         // CRLF line ends, which with_board keeps
-        assert_eq!(without, with_board(CARDS, "4v22").lines().collect::<Vec<_>>());
+        assert_eq!(without, with_board_id(&with_board(CARDS, "4v22"), Some("hl-r36h-v21")).lines().collect::<Vec<_>>());
         // The V20's panel 4
         let v20 = boot_txt(&into_boot(r36s_boot(&PANELS), "hl-r36h-v20").unwrap()).unwrap();
         assert_eq!((panel_in(&v20), handheld_in(&v20)), (Some("4"), Some("r36h")));
@@ -1077,7 +1113,7 @@ pub(crate) mod tests {
         let out = into_boot(r36s_boot(&PANELS), "rgb20s").unwrap();
         let text = boot_txt(&out).unwrap();
         assert_eq!((panel_in(&text), handheld_in(&text), parts_in(&text)), (Some("rgb20s"), None, Some("rgb20s")));
-        assert_eq!(text, with_parts(&with_board(CARDS, "rgb20s"), Some("rgb20s")));
+        assert_eq!(text, with_board_id(&with_parts(&with_board(CARDS, "rgb20s"), Some("rgb20s")), Some("rgb20s")));
         // Each line after the first example of its own, and nothing else
         let lines: Vec<&str> = text.lines().collect();
         let at = lines.iter().position(|l| l.starts_with("#zy_board=")).unwrap();
@@ -1135,7 +1171,7 @@ pub(crate) mod tests {
         let text = boot_txt(&out).unwrap();
         assert_eq!((panel_in(&text), clone_in(&text), handheld_in(&text), parts_in(&text)),
                    (Some("4v22"), None, None, Some(MOTOR)));
-        assert_eq!(text, with_parts(&with_board(CARDS, "4v22"), Some(MOTOR)));
+        assert_eq!(text, with_board_id(&with_parts(&with_board(CARDS, "4v22"), Some(MOTOR)), Some("v22")));
         assert_eq!(text.matches("\nzy_board=").count(), 1);
         // Not sure with the motor: the card keeps its own panel (no zy_panel=
         // line) and gets the motor's line alone
@@ -1146,7 +1182,7 @@ pub(crate) mod tests {
         // alone writes it
         let again = boot_txt(&into_boot(out.clone(), "v22").unwrap()).unwrap();
         assert_eq!(parts_in(&again), None);
-        assert_eq!(again, with_board(CARDS, "4v22"));
+        assert_eq!(again, with_board_id(&with_board(CARDS, "4v22"), Some("v22")));
         // And with it again: one line, never two
         let twice = boot_txt(&into_boot(out, "v22+motor").unwrap()).unwrap();
         assert_eq!(twice, text);
@@ -1186,7 +1222,7 @@ pub(crate) mod tests {
         let out = into_boot(r36s_boot(&PANELS), "hl-r46h-v20").unwrap();
         let text = boot_txt(&out).unwrap();
         assert_eq!((panel_in(&text), handheld_in(&text), parts_in(&text)), (Some("r46h"), Some("r46h"), Some("r46h")));
-        assert_eq!(text, with_parts(&with_handheld(&with_board(CARDS, "r46h"), Some("r46h")), Some("r46h")));
+        assert_eq!(text, with_board_id(&with_parts(&with_handheld(&with_board(CARDS, "r46h"), Some("r46h")), Some("r46h")), Some("hl-r46h-v20")));
         // Each line after the first example of its own
         let lines: Vec<&str> = text.lines().collect();
         let at = lines.iter().position(|l| l.starts_with("#zy_board=")).unwrap();
