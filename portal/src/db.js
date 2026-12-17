@@ -52,7 +52,7 @@ export async function listRequests(db, { filter = "top", viewerId = 0, limit = 2
     FROM requests r WHERE ${where} ORDER BY ${order} LIMIT ?`).bind(viewerId, limit).all()).results;
 }
 
-const STATUS_EXTRA = ["ready_in", "released_in", "merged_into", "close_reason", "needs_design", "area"];
+const STATUS_EXTRA = ["ready_in", "released_in", "merged_into", "close_reason", "needs_design", "area", "taken_down_from"];
 export async function setStatus(db, id, status, eventText, extra = {}, personId = null) {
   const keys = Object.keys(extra);
   for (const k of keys) if (!STATUS_EXTRA.includes(k)) throw new Error("not a request field: " + k);

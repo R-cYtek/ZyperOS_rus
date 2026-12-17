@@ -6,6 +6,7 @@
 import { withBoardHeader, sameOrigin, redirect } from "./http.js";
 import { withContext } from "./ctx.js";
 import * as asks from "./asks.js";
+import * as takedown from "./takedown.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage } from "./auth/email.js";
 import { endSession, currentPerson } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
@@ -65,6 +66,9 @@ const ROUTES = [
   ["GET", /^\/board\/api\/me$/, async (req, env) => json({ signedIn: !!(await currentPerson(req, env)) }, 200, { "cache-control": "no-store" })],
   ["POST", /^\/board\/(\d+)\/media$/, (req, env, ctx, m) => media.upload(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/logs$/, (req, env, ctx, m) => media.addLog(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/take-down$/, (req, env, ctx, m) => takedown.takeDown(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/reopen$/, (req, env, ctx, m) => takedown.reopen(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/close-ask$/, (req, env, ctx, m) => takedown.decide(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/ask$/, (req, env, ctx, m) => asks.ask(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/answered$/, (req, env, ctx, m) => asks.markAnswered(req, env, Number(m[0]))],
   ["GET", /^\/board\/media\/(l\/\d+\/[\w.-]+)$/, (req, env, ctx, m) => media.serve(req, env, m[0])],
@@ -103,7 +107,7 @@ export default {
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);
-      if (person && person.roles.has("maint")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new'").first()).n;
+      if (person && person.roles.has("maint")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new' OR (close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress'))").first()).n;
     } catch {}
     return withContext({ person, waiting, path: url.pathname + url.search }, () => {
       for (const [method, re, handler] of ROUTES) {

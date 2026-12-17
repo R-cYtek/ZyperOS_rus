@@ -726,3 +726,19 @@ input[type=checkbox]:focus-visible { outline: 3px solid var(--accent-ink); outli
 /* Three fields on one row (the edit page's Kind, Handheld, Board) */
 .trio { display: grid; gap: 20px; align-items: start; }
 @media (min-width: 560px) { .trio { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Radios: round boxes with a dot, the checkboxes' size */
+input[type=radio] { -webkit-appearance: none; appearance: none; flex: none; width: 18px; height: 18px; margin: 0; padding: 0; border: 2px solid var(--field-edge); border-radius: 50%; background: none; cursor: pointer; display: inline-grid; place-content: center; transition: border-color var(--t-quick) var(--ease-out); }
+input[type=radio]::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-ink); transform: scale(0); transition: transform var(--t-quick) var(--ease-out); }
+input[type=radio]:checked { border-color: var(--accent-ink); }
+input[type=radio]:checked::after { transform: scale(1); }
+input[type=radio]:hover { border-color: var(--accent-ink); }
+input[type=radio]:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+/* Taking a request down, and the ask to close one others share */
+.takedown fieldset { border: 0; margin: 0; padding: 0; }
+.whys { display: grid; gap: 8px; margin-top: 8px; }
+.whys label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.takedown textarea { min-height: 72px; }
+.closeask { margin: 14px 0; padding: 12px 14px; border-radius: var(--radius-card); border: 1px dashed var(--field-edge); background: var(--surface); }
+.closeask p { margin: 0 0 6px; }
+.closeask .row2 { margin-top: 8px; }
+.reopen { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; }
