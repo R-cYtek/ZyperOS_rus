@@ -6,6 +6,7 @@ import { page } from "./pages/layout.js";
 import { zyper } from "./pages/zyper.js";
 import { currentPerson } from "./auth/session.js";
 import { HANDHELDS } from "./gen/devices.js";
+import { claimTicket, TICKET } from "./tickets.js";
 import { BOARD_HANDHELDS, BOARD_GROUPS } from "./gen/boards.js";
 
 export { BOARD_HANDHELDS, BOARD_GROUPS };
@@ -142,9 +143,11 @@ export async function postRequest(env, p, f) {
   if (n >= lim) return { error: `You posted ${lim} today. Try again tomorrow.`, status: 429 };
   if (f.get("confirm") !== "new") {
     const sim = await similar(env.DB, title + " " + body, hh);
-    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "" } };
+    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "" } };
   }
   const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: "new" });
+  // The logs the handheld sent, when the report came from its code
+  if (kind === "bug" && f.get("t")) await claimTicket(env, String(f.get("t")), id, p.id);
   await addVote(env.DB, id, p.id);
   await addEvent(env.DB, id, "Posted by " + p.name, p.id);
   return { id };

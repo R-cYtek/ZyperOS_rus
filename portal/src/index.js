@@ -8,6 +8,7 @@ import { withContext } from "./ctx.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
 import { shortReport } from "./pages/new.js";
+import { postTicket } from "./tickets.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage } from "./auth/email.js";
 import { endSession, currentPerson } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
@@ -32,6 +33,7 @@ const ROUTES = [
   ["GET", /^\/board\/?$/, (req, env, ctx, m, url) => boardPage(req, env, url)],
   ["GET", /^\/board\/new$/, (req, env, ctx, m, url) => newPage(req, env, url)],
   // The short link a handheld's QR code carries (fewer, larger squares on a small screen)
+  ["POST", /^\/board\/tickets$/, (req, env) => postTicket(req, env)],
   ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
   // New requests show only to signed-in people, here as on the board
@@ -106,7 +108,7 @@ export default {
       if (r.status !== 404) return withBoardHeader(r);
     }
     // GitHub's webhook and the import carry their own proof (a signature, a token)
-    if (!/^\/board\/(hooks\/github|admin\/import)$/.test(url.pathname) && !sameOrigin(req, env)) return new Response("Not from the Board", { status: 403, headers: { "x-board": "1" } });
+    if (!/^\/board\/(hooks\/github|admin\/import|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return new Response("Not from the Board", { status: 403, headers: { "x-board": "1" } });
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);

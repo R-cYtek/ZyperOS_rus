@@ -3,6 +3,7 @@ import { html, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
 import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
 import { HANDHELD_IDS } from "../gen/devices.js";
+import { TICKET } from "../tickets.js";
 import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
 
 // What a handheld's "Report a bug" QR code carries: which it is (hh), its
@@ -28,7 +29,7 @@ function fromHandheld(url) {
   // The link itself, its checked keys only, to come back to after signing in
   const keep = new URLSearchParams(); for (const k of HH_KEYS) if (q.get(k)) keep.set(k, String(q.get(k)).slice(0, 40));
   return { handheld: hh, found_on: TEST_VERSION.test(v) ? v : "", board: BOARD_HANDHELDS.includes(hh) ? exact : "", fits: BOARD_HANDHELDS.includes(hh) ? fits : null,
-    restart: cleanRestart(q.get("rs")) || "", hhq: keep.toString() };
+    restart: cleanRestart(q.get("rs")) || "", t: TICKET.test(String(q.get("t") || "")) ? String(q.get("t")) : "", hhq: keep.toString() };
 }
 import { page } from "./layout.js";
 import { STATUS } from "./parts.js";
@@ -61,8 +62,8 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <div class="formgrid">
 <form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}">
-${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
-${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>Filled in from your handheld.</b> <span>${[draft.handheld, draft.board, draft.found_on, draft.restart ? `Last Restart ${draft.restart}` : ""].filter(Boolean).join(" · ")}</span><br><span class="small">Check it, then say what happened.</span></p></div>` : ""}
+${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.t ? html`<input type="hidden" name="t" value="${draft.t}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
+${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>Filled in from your handheld.</b> <span>${[draft.handheld, draft.board, draft.found_on, draft.restart ? `Last Restart ${draft.restart}` : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? "Your logs come with it. " : ""}Check it, then say what happened.</span></p></div>` : ""}
 <div class="field"><label for="title"><span>${c.title}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
 <input id="title" name="title" maxlength="${TITLE_MAX}" required value="${draft.title || ""}" autocomplete="off" placeholder="${kind === "bug" ? "The screen stays black after sleep" : "Hide games I finished"}">
 <div class="similar" data-similar aria-live="polite"></div></div>
@@ -112,6 +113,6 @@ export async function sendNew(req, env, url) {
 <input type="hidden" name="confirm" value="new"><button class="btn pri full" type="submit">No, mine is new</button></form>
 <p><a class="back" href="${`/board/new?kind=${d.kind}`}">‹ Back to edit</a></p>` });
   }
-  if (out.status === 400) return newPage(req, env, url, { kind, ...Object.fromEntries(["title", "body", "handheld", "handheld_other", "board", "found_on", "installed", "restart", "hhq"].map(k => [k, String(f.get(k) || "")])) }, out.error);
+  if (out.status === 400) return newPage(req, env, url, { kind, ...Object.fromEntries(["title", "body", "handheld", "handheld_other", "board", "found_on", "installed", "restart", "hhq", "t"].map(k => [k, String(f.get(k) || "")])) }, out.error);
   return page({ title: "Not now", status: out.status, body: html`<h1>Not now</h1><p class="sub">${out.error}</p><p><a href="/board">Back to the board</a></p>` });
 }
