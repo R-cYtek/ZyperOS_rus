@@ -457,7 +457,7 @@ static void r36s_facts(void)
 	ur_dwc2_line("GOTGCTL = 0x000c0000\nGINTSTS = 0x00000001\nGUSBCFG = 0x2000140f\n"
 	             "DCTL = 0x00000002\nHPRT0 = 0x00001005\n", a, sizeof a);
 	CHECK(!strcmp(a, "host mode; B session 1, A session 1, ID A; forced host; pull-up off; "
-	                 "host port power 1, connected 1, enabled 1"),
+	                 "host port power 1, connected 1, enabled 1, suspended 0, speed high"),
 	      "a host with a device on its port, no override: '%s'", a);
 	/* what usbrole's dwc2_line reads now: the mode's own registers alone */
 	ur_dwc2_line("GOTGCTL = 0x000d0000\nGUSBCFG = 0x2000140f\nGINTSTS = 0x04000021\n"
@@ -485,6 +485,29 @@ static void r36s_facts(void)
 	CHECK(!strcmp(a, b), "nor a host port's, a stick on it: '%s' / '%s'", a, b);
 	ur_dwc2_lines("HPRT0 = 0x00001405\n", a, sizeof a);
 	CHECK(!strcmp(a, "host port D+ 1 D- 0"), "its lines, apart: '%s'", a);
+	/* A device on a host port: whether the port is suspended (then no
+	 * start-of-frames, and no high-speed disconnect for the PHY to see),
+	 * the speed it took, an over-current */
+	ur_dwc2_line("GINTSTS = 0x04000021\nHPRT0 = 0x00021085\n", a, sizeof a);
+	CHECK(!strcmp(a, "host mode; host port power 1, connected 1, enabled 1, suspended 1, speed full"),
+	      "a full-speed device, its port suspended: '%s'", a);
+	ur_dwc2_line("GINTSTS = 0x04000021\nHPRT0 = 0x00001015\n", a, sizeof a);
+	CHECK(!strcmp(a, "host mode; host port power 1, connected 1, enabled 1, suspended 0, speed high, "
+	                 "over-current"), "an over-current: '%s'", a);
+	ur_dwc2_line("GINTSTS = 0x04000021\nHPRT0 = 0x00001010\n", a, sizeof a);
+	CHECK(!strcmp(a, "host mode; host port power 1, connected 0, enabled 0, over-current"),
+	      "an over-current, nothing on the port: '%s'", a);
+	/* and the frame timer, read twice: moving while the port sends
+	 * start-of-frames, standing while it sends none; a sample, never a fact */
+	ur_dwc2_lines("HPRT0 = 0x00001005\nHFNUM = 0x0e5c2a41\nHFNUM2 = 0x0e3f2a41\n", a, sizeof a);
+	CHECK(!strcmp(a, "host port D+ 0 D- 0, frame timer running"), "its frame timer running: '%s'", a);
+	ur_dwc2_lines("HPRT0 = 0x00001085\nHFNUM = 0x07123fff\nHFNUM2 = 0x07123fff\n", a, sizeof a);
+	CHECK(!strcmp(a, "host port D+ 0 D- 0, frame timer standing"), "its frame timer standing: '%s'", a);
+	ur_dwc2_line("GINTSTS = 0x04000021\nHPRT0 = 0x00001005\nHFNUM = 0x0e5c2a41\n", a, sizeof a);
+	ur_dwc2_line("GINTSTS = 0x04000021\nHPRT0 = 0x00001005\nHFNUM = 0x01002a42\n", b, sizeof b);
+	CHECK(!strcmp(a, b), "the frame number moving is no change: '%s' / '%s'", a, b);
+	ur_dwc2_lines("HPRT0 = 0x00001005\nHFNUM = 0x0e5c2a41\n", a, sizeof a);
+	CHECK(!strcmp(a, "host port D+ 0 D- 0"), "one reading of it says nothing of it: '%s'", a);
 	ur_dwc2_lines("", a, sizeof a);
 	CHECK(!strcmp(a, "-"), "no lines read: '%s'", a);
 	/* and a block only for a change: the same facts never again */
@@ -597,16 +620,29 @@ static void diag_facts(void)
 	CHECK(!strcmp(a, "-"), "nothing read: '%s'", a);
 
 	ur_usb2phy_line(0x240, 0, a, sizeof a);
-	CHECK(!strcmp(a, "ID high (B), B-valid 1, A-valid 0; "
+	CHECK(!strcmp(a, "ID high (B), B-valid 1, A-valid 0, host disconnect 0; "
 	                 "control 0x0000 (the controller's own)"), "a B device with 5 V on: '%s'", a);
 	ur_usb2phy_line(0x410, 0xffff01d1, a, sizeof a);
-	CHECK(!strcmp(a, "ID grounded (A), B-valid 0, A-valid 1; "
+	CHECK(!strcmp(a, "ID grounded (A), B-valid 0, A-valid 1, host disconnect 0; "
 	                 "control 0x01d1 (suspended by the PHY's driver)"), "an A device, suspended: '%s'", a);
 	/* the tester's V22, its status read 0x00080819 and 0x00080008 a second
 	 * apart with nothing changed but the bus's traffic */
 	ur_usb2phy_line(0x00080819, 0x0452, a, sizeof a);
 	ur_usb2phy_line(0x00080008, 0x0452, b, sizeof b);
 	CHECK(!strcmp(a, b), "the PHY's lines moving is no change: '%s' / '%s'", a, b);
+	/* My R36S-V21 (1.1.2-rc.3, 2026-12-17), a Realtek adapter (0bda:8179) on
+	 * the OTG port as a host: 0x00080008 with it in, 0x00080888 once the
+	 * kernel had seen it pulled (an earlier start). And pulled in a later
+	 * start with no "USB disconnect" after it: 0x00080008 still, 11 to 43 s
+	 * on, the PHY seeing a high-speed device's terminations on lines that had
+	 * none. The bit says which, and its change is a fact */
+	ur_usb2phy_line(0x00080008, 0x0452, a, sizeof a);
+	CHECK(!strcmp(a, "ID grounded (A), B-valid 0, A-valid 0, host disconnect 0; control 0x0452"),
+	      "a high-speed device on the port as the PHY sees it: '%s'", a);
+	ur_usb2phy_line(0x00080888, 0x0452, b, sizeof b);
+	CHECK(!strcmp(b, "ID grounded (A), B-valid 0, A-valid 0, host disconnect 1; control 0x0452"),
+	      "and none: '%s'", b);
+	CHECK(strcmp(a, b), "a device gone is a change of the facts: '%s' / '%s'", a, b);
 	ur_usb2phy_lines(0x00080819, a, sizeof a);
 	CHECK(!strcmp(a, "D+ 1 D- 0 (status 0x00080819)"), "its lines and status, apart: '%s'", a);
 	ur_usb2phy_lines(-1, a, sizeof a);

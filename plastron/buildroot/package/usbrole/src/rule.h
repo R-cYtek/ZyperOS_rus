@@ -128,7 +128,8 @@ const char *ur_vbus_words(long uv);
  * sessions and the ID it sees and whether the B session is the driver's
  * override (GOTGCTL), whether a device role is forced (GUSBCFG), its pull-up
  * (DCTL), the device side's suspend and speed (DSTS), and the host port's
- * power, connection and enabling (HPRT0). Registers not found are left out;
+ * power, connection and enabling, with a device on it its suspend and speed,
+ * and an over-current (HPRT0). Registers not found are left out;
  * "-" when none is. Cut at n - 1. Not the D+ D- lines: they move with every
  * packet on the bus, so a line with them changed each second a stick was
  * in, and usbrole wrote its 15-line block each time (ur_dwc2_lines). */
@@ -136,8 +137,11 @@ void ur_dwc2_line(const char *regdump, char *out, unsigned long n);
 
 /* The D+ D- lines as the same registers read them at that moment, a
  * sample, not a fact: "device side D+ 1 D- 0" (DSTS), "host port D+ 0 D-
- * 0" (HPRT0), "; " between, "-" for neither. usbrole says them under its
- * facts, and they never make a block of their own. Cut at n - 1. */
+ * 0" (HPRT0), "; " between, "-" for neither. And in host mode the frame
+ * timer (HFNUM read twice, as HFNUM and HFNUM2): ", frame timer running"
+ * while the port sends start-of-frames, "standing" while it sends none.
+ * usbrole says them under its facts, and they never make a block of their
+ * own. Cut at n - 1. */
 void ur_dwc2_lines(const char *regdump, char *out, unsigned long n);
 
 /* And the USB2 PHY's (ur_usb2phy_line): its line state and its status
@@ -223,7 +227,11 @@ const char *ur_fed_word(int told, int data, int configuration);
  * the kernel's phy-rockchip-inno-usb2 reads them (rk3328_phy_cfgs, the
  * PX30's): status at +0x120 (line state bits 5:4, D+ the low one, which
  * ur_usb2phy_lines says; the ID pin bit 6, 1 high (a B device), 0 grounded
- * (an A device); B-valid bit 9; A-valid bit 10) and control at +0x100 (bits
+ * (an A device); B-valid bit 9; A-valid bit 10; the port's UTMI host
+ * disconnect bit 7, 0 while a high-speed device's terminations are on the
+ * lines and 1 with none, where the RK3568's second PHY, the same register's
+ * layout, has its OTG port's utmi_hstdet in Rockchip's driver, and the host
+ * port's is bit 19 in both) and control at +0x100 (bits
  * 15:0, phy_sus: 0 the controller's own UTMI, 0x1d1 suspended by the PHY's
  * driver). Negative for a register not read. Into out, cut at n - 1. */
 void ur_usb2phy_line(long status, long control, char *out, unsigned long n);

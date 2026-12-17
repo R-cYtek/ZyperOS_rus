@@ -490,8 +490,8 @@ static int dwc2_bound(unsigned long base)
 
 static int dwc2_line(char *out, size_t n, char *lines, size_t ln)
 {
-	char regs[160];
-	unsigned gintsts;
+	char regs[220];
+	unsigned gintsts, hfnum = 0;
 	int k;
 
 	if (!dwc2_tried) {
@@ -510,10 +510,14 @@ static int dwc2_line(char *out, size_t n, char *lines, size_t ln)
 		return 1;
 	}
 	gintsts = dwc2_regs[0x014 / 4];         /* bit 0: 1 in host mode */
+	/* The host's frame timer (HFNUM), before the others and again after
+	 * them: whether the port is sending start-of-frames (ur_dwc2_lines) */
+	if (gintsts & 1) hfnum = dwc2_regs[0x408 / 4];
 	k = snprintf(regs, sizeof regs, "GOTGCTL = 0x%08x\nGUSBCFG = 0x%08x\nGINTSTS = 0x%08x\n",
 	             dwc2_regs[0x000 / 4], dwc2_regs[0x00c / 4], gintsts);
 	if (gintsts & 1)
-		snprintf(regs + k, sizeof regs - (size_t)k, "HPRT0 = 0x%08x\n", dwc2_regs[0x440 / 4]);
+		snprintf(regs + k, sizeof regs - (size_t)k, "HPRT0 = 0x%08x\nHFNUM = 0x%08x\nHFNUM2 = 0x%08x\n",
+		         dwc2_regs[0x440 / 4], hfnum, dwc2_regs[0x408 / 4]);
 	else
 		snprintf(regs + k, sizeof regs - (size_t)k, "DCTL = 0x%08x\nDSTS = 0x%08x\n",
 		         dwc2_regs[0x804 / 4], dwc2_regs[0x808 / 4]);

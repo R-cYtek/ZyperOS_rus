@@ -194,8 +194,20 @@ void ur_dwc2_line(const char *dump, char *out, unsigned long n)
 		PUT("pull-up %s", (v >> 1) & 1 ? "off" : "on");
 	if (dump && reg_in(dump, "DSTS", &v))
 		PUT("device side suspended %lu, speed %s", v & 1, speed[(v >> 1) & 3]);
-	if (dump && reg_in(dump, "HPRT0", &v))
-		PUT("host port power %lu, connected %lu, enabled %lu", (v >> 12) & 1, v & 1, (v >> 2) & 1);
+	if (dump && reg_in(dump, "HPRT0", &v)) {
+		static const char *const port_speed[4] = { "high", "full", "low", "-" };
+		char more[64] = "";
+
+		/* With a device on the port: whether the port is suspended (no
+		 * start-of-frames then, and so no high-speed disconnect for the
+		 * PHY to see: it samples the end of each one) and the speed the
+		 * device took. An over-current whenever it is flagged. */
+		if (v & 1)
+			snprintf(more, sizeof more, ", suspended %lu, speed %s", (v >> 7) & 1,
+			         port_speed[(v >> 17) & 3]);
+		PUT("host port power %lu, connected %lu, enabled %lu%s%s", (v >> 12) & 1, v & 1,
+		    (v >> 2) & 1, more, (v >> 4) & 1 ? ", over-current" : "");
+	}
 #undef PUT
 	if (!used) snprintf(out, n, "-");
 }
@@ -211,9 +223,21 @@ void ur_dwc2_lines(const char *dump, char *out, unsigned long n)
 		k = snprintf(out, n, "device side D+ %lu D- %lu", (v >> 22) & 1, (v >> 23) & 1);
 		if (k > 0) used = (unsigned long)k < n ? (unsigned long)k : n - 1;
 	}
-	if (dump && reg_in(dump, "HPRT0", &v) && used + 1 < n)
-		snprintf(out + used, n - used, "%shost port D+ %lu D- %lu", used ? "; " : "",
-		         (v >> 10) & 1, (v >> 11) & 1);
+	if (dump && reg_in(dump, "HPRT0", &v) && used + 1 < n) {
+		k = snprintf(out + used, n - used, "%shost port D+ %lu D- %lu", used ? "; " : "",
+		             (v >> 10) & 1, (v >> 11) & 1);
+		if (k > 0) used = (unsigned long)k < n - used ? used + (unsigned long)k : n - 1;
+	}
+	/* The host's frame timer, read twice a few register reads apart: its
+	 * time left in the frame (bits 31:16, in PHY clocks) moves while the
+	 * port sends start-of-frames, and stands while it sends none */
+	{
+		unsigned long a, b;
+
+		if (dump && reg_in(dump, "HFNUM", &a) && reg_in(dump, "HFNUM2", &b) && used + 1 < n)
+			snprintf(out + used, n - used, "%sframe timer %s", used ? ", " : "",
+			         a != b ? "running" : "standing");
+	}
 	if (!out[0]) snprintf(out, n, "-");
 }
 
@@ -331,9 +355,9 @@ void ur_usb2phy_line(long status, long control, char *out, unsigned long n)
 	if (!n) return;
 	out[0] = '\0';
 	if (status >= 0)
-		k = snprintf(out, n, "ID %s, B-valid %ld, A-valid %ld",
+		k = snprintf(out, n, "ID %s, B-valid %ld, A-valid %ld, host disconnect %ld",
 		             (status >> 6) & 1 ? "high (B)" : "grounded (A)", (status >> 9) & 1,
-		             (status >> 10) & 1);
+		             (status >> 10) & 1, (status >> 7) & 1);
 	else
 		k = snprintf(out, n, "status unread");
 	if (k > 0) used = (unsigned long)k < n ? (unsigned long)k : n - 1;
