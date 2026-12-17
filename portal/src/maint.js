@@ -11,7 +11,8 @@ import { STATUS, KIND } from "./pages/parts.js";
 
 const NAMES = { discord: "Discord", github: "GitHub", email: "Email link" };
 async function maint(req, env) { const p = await currentPerson(req, env); return p && p.roles.has("maint") ? p : null; }
-const ago = t => { const d = (now() - t) / 60000; return d < 60 ? `${Math.max(1, Math.round(d))} minutes` : d < 2880 ? `${Math.round(d / 60)} hours` : d < 86400 ? `${Math.round(d / 1440)} days` : `${Math.round(d / 525600)} years`; };
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const ago = t => { const d = (now() - t) / 60000; return d < 60 ? plural(Math.max(1, Math.round(d)), "minute") : d < 2880 ? plural(Math.round(d / 60), "hour") : d < 86400 ? plural(Math.round(d / 1440), "day") : plural(Math.round(d / 525600), "year"); };
 
 export async function closeReasons(env) {
   const stable = (await versions(env)).filter(v => !v.includes("-"))[0] || "the last release";
@@ -22,7 +23,7 @@ export async function inboxPage(req, env, url) {
   const p = await maint(req, env);
   if (!p) return notFound();
   const rows = (await env.DB.prepare("SELECT id FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
-  if (!rows.length) return page({ title: "New", body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1><p class="sub">Nothing new. Every request is sorted.</p>` });
+  if (!rows.length) return page({ title: "New", person: p, body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1><p class="sub">Nothing new. Every request is sorted.</p>` });
   const i = Math.min(Math.max(0, Number(url.searchParams.get("i") || 0)), rows.length - 1);
   const r = await requestById(env.DB, rows[i].id);
   const who = r.person_id ? await env.DB.prepare("SELECT * FROM people WHERE id = ?").bind(r.person_id).first() : null;
@@ -31,7 +32,7 @@ export async function inboxPage(req, env, url) {
   const burst = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, r.created_at - 600000).first()).n : 0;
   const like = (await similar(env.DB, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
   const a = path => `/board/inbox/${r.id}/${path}`;
-  return page({ title: "New", body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1>
+  return page({ title: "New", person: p, body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1>
 <p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>
 <article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}

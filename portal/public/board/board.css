@@ -308,11 +308,11 @@ textarea.short { min-height: 90px; }
 .upd li a { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid var(--edge); color: inherit; text-decoration: none; }
 .upd li span { font-size: 14px; color: var(--text-dim); }
 .upd li.unseen b::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-ink); margin-right: 8px; vertical-align: middle; }
-.ready { margin: 14px 0; padding: 16px; border-radius: 16px; background: var(--accent); color: var(--on-accent); }
-.ready h2 { margin-bottom: 4px; }
-.ready .btns { display: flex; flex-wrap: wrap; gap: 8px; }
-.ready form { margin: 0; }
-.ready .btn { background: none; color: var(--on-accent); border-color: var(--on-accent); }
-.ready .btn.dl { background: var(--on-accent); color: var(--accent); }
-.ready .said { align-self: center; font-weight: 600; }
+.readybox { margin: 14px 0; padding: 16px; border-radius: 16px; background: var(--accent); color: var(--on-accent); }
+.readybox h2 { margin-bottom: 4px; }
+.readybox .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.readybox form { margin: 0; }
+.readybox .btn { background: none; color: var(--on-accent); border-color: var(--on-accent); }
+.readybox .btn.dl { background: var(--on-accent); color: var(--accent); }
+.readybox .said { align-self: center; font-weight: 600; }
 .similar:empty { display: none; }

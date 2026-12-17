@@ -5,6 +5,7 @@ import { HEADER_HTML, HEADER_CSS } from "../gen/header.js";
 // The Board's own bar under the site's header: the board, the bell, you
 function bar(person) {
   return html`<nav class="bbar" aria-label="Board"><a href="/board" class="home">Board</a><span class="sp"></span>
+${person && person.roles && person.roles.has("maint") ? html`<a href="/board/inbox">New</a>` : ""}
 ${person ? html`<a href="/board/updates" class="bell">Updates${person.unread ? html`<b class="count-dot">${person.unread}</b>` : ""}</a><a href="/board/me">${person.name}</a>`
   : person === null ? html`<a href="/board/signin">Sign in</a>` : ""}</nav>`;
 }

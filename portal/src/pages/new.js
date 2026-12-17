@@ -12,16 +12,16 @@ const COPY = {
 
 export async function newPage(req, env, url, draft = {}, error = "") {
   const kind = draft.kind || url.searchParams.get("kind");
+  const p = await currentPerson(req, env);
   if (kind !== "bug" && kind !== "idea") {
-    return page({ title: "Post a bug or idea", body: html`<a class="back" href="/board">‹ Board</a><h1>Post a bug or idea</h1>
+    return page({ title: "Post a bug or idea", person: p || null, body: html`<a class="back" href="/board">‹ Board</a><h1>Post a bug or idea</h1>
 <p class="sub">What is it?</p>
 <div class="tiles"><a class="tile" href="/board/new?kind=bug"><b>A bug</b><span>Something does not work as it should.</span></a>
 <a class="tile" href="/board/new?kind=idea"><b>An idea</b><span>Something you want ZyperOS to do.</span></a></div>` });
   }
-  const p = await currentPerson(req, env);
   const vs = await versions(env);
   const c = COPY[kind];
-  return page({ title: kind === "bug" ? "Post a bug" : "Post an idea", status: error ? 400 : 200, body: html`<a class="back" href="/board/new">‹ Bug or idea</a>
+  return page({ title: kind === "bug" ? "Post a bug" : "Post an idea", person: p || null, status: error ? 400 : 200, body: html`<a class="back" href="/board/new">‹ Bug or idea</a>
 <h1>${kind === "bug" ? "Post a bug" : "Post an idea"}</h1>
 <form method="post" action="/board/new" class="stack" data-draft>
 <input type="hidden" name="kind" value="${kind}">

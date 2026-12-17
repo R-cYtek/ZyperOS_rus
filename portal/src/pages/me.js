@@ -12,7 +12,7 @@ export async function mePage(req, env) {
   const ids = await identitiesOf(env.DB, p.id);
   const have = new Set(ids.map(i => i.provider));
   const role = p.roles.has("maint") ? "Maintainer" : p.roles.has("dev") ? "Developer" : "";
-  return page({ title: "You", body: html`<h1>${p.name}</h1>
+  return page({ title: "You", person: p, body: html`<h1>${p.name}</h1>
 ${role ? html`<p class="small">${role}</p>` : ""}
 <h2>How you sign in</h2>
 <ul class="list">${ids.map(i => html`<li>${NAMES[i.provider]}${i.login ? html` · ${i.login}` : ""}</li>`)}</ul>

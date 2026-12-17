@@ -141,6 +141,11 @@ export async function broken(req, env, ctx, id) {
     await notify(env, ctx, id, `Still broken on ${r.ready_in}, says ${p.name}.`, { to: "claimers", actor: p.id });
     return redirect(`/board/${id}`);
   }
+  // One follow-up per person per request, inside the daily limit
+  const before = await env.DB.prepare("SELECT id FROM requests WHERE person_id = ? AND body LIKE ?").bind(p.id, `It came back after #${id} was released%`).first();
+  if (before) return redirect(`/board/${before.id}`);
+  const lim = dayLimit(p);
+  if (await countSince(env.DB, "requests", p.id, now() - DAY) >= lim) return page({ title: "Not now", status: 429, body: html`<h1>Not now</h1><p class="sub">You posted ${lim} today. Try again tomorrow.</p>` });
   const nid = await createRequest(env.DB, { kind: "bug", title: cutTitle(`Still broken in ${r.released_in}: ${r.title}`), body: `It came back after #${id} was released in ${r.released_in}.`,
     handheld: r.handheld, found_on: r.released_in, person_id: p.id, status: "new" });
   await addVote(env.DB, nid, p.id);
@@ -157,7 +162,7 @@ export async function readyBlock(env, r, p) {
   const follows = p && (r.person_id === p.id || r.voted || r.followed);
   if (r.status === "released") return n ? html`<p class="small">${people}.</p>` : "";
   const tag = "v" + r.ready_in;
-  return html`<section class="ready"><h2>Ready to test in ${r.ready_in}</h2>
+  return html`<section class="readybox"><h2>Ready to test in ${r.ready_in}</h2>
 <p>Install the test build, try it, then tell us.${n ? html` ${people}.` : ""}</p>
 <div class="btns"><a class="btn dl" href="${"https://github.com/tarikbc/ZyperOS/releases/tag/" + tag}">Get ${r.ready_in}</a>
 ${follows ? html`${said ? html`<span class="said">You said it works</span>` : html`<form method="post" action="${`/board/${r.id}/works`}"><button class="btn">Works for me</button></form>`}

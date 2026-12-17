@@ -64,6 +64,7 @@ describe("Works for me and Still broken", () => {
   it("still broken after the release opens a new request linked to the old one", async () => {
     const [c, , id] = await ready();
     await env.DB.prepare("UPDATE requests SET status = 'released', released_in = '1.1.2' WHERE id = ?").bind(id).run();
+    await env.DB.prepare("UPDATE people SET created_at = ?").bind(Date.now() - 30 * 86400000).run();
     const r = await call(`/board/${id}/broken`, { method: "POST", cookie: c });
     const nid = Number(r.headers.get("location").split("/").pop());
     expect(await one("SELECT status, kind, title, found_on FROM requests WHERE id = ?", nid)).toEqual({ status: "new", kind: "bug", title: "Still broken in 1.1.2: Sync saves", found_on: "1.1.2" });
@@ -82,5 +83,22 @@ describe("the waiting page's check", () => {
     expect(await (await call("/board/api/me")).json()).toEqual({ signedIn: false });
     const [c] = await signedIn();
     expect(await (await call("/board/api/me", { cookie: c })).json()).toEqual({ signedIn: true });
+  });
+});
+
+describe("Still broken after a release keeps the limits", () => {
+  it("one follow-up per person per request, and the daily limit", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ title: "Sync saves", status: "released", person_id: p });
+    await env.DB.prepare("UPDATE requests SET released_in = '1.1.2' WHERE id = ?").bind(id).run();
+    await env.DB.prepare("UPDATE people SET created_at = ? WHERE id = ?").bind(Date.now() - 30 * 86400000, p).run();
+    const a = await call(`/board/${id}/broken`, { method: "POST", cookie: c });
+    const b = await call(`/board/${id}/broken`, { method: "POST", cookie: c });
+    expect(b.headers.get("location")).toBe(a.headers.get("location"));
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM requests").first()).n).toBe(2);
+    for (let i = 0; i < 4; i++) await request({ person_id: p });
+    const other = await request({ title: "Other", status: "released", person_id: p });
+    await env.DB.prepare("UPDATE requests SET released_in = '1.1.2' WHERE id = ?").bind(other).run();
+    expect((await call(`/board/${other}/broken`, { method: "POST", cookie: c })).status).toBe(429);
   });
 });
