@@ -1257,8 +1257,15 @@ build-native/nightmode-check: tools/nightmode-check.c src/nightmode.c src/nightm
 # paused, B back to the menu and B again to the game; no row without a table;
 # and over your PICO-8 and OpenBOR (--port-menu, as portkeys starts it), the
 # same row on their Display tab and the page over the program
-check-ingame-colors: native
+check-ingame-colors: native build-native/ingame-colors-facts
 	@python3 tools/ingame-colors-check.py
+
+# Each profile's id and whether its display has a table (its screen_colors)
+build-native/ingame-colors-facts: tools/ingame-colors-facts.c src/profile.c FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -Isrc \
+	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
+	      -o $@ tools/ingame-colors-facts.c src/profile.c $(DEVICE_PROFILES)
 
 # The in-game menu over OpenBOR, a PortMaster port and PortMaster itself, a
 # game's tabs since 1.1.0-rc.8: the real launcher in desk mode's dummy window

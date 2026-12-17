@@ -31,6 +31,10 @@ own does on a system it does not know. Then:
   PortMaster's stable GUI and its stable device_info.txt all read as
   ZyperOS.
 
+A handheld whose image runs no ports (no HAS_PORTS=1 in its image's
+sd/<image>/device.sh, the RG35XX SP's today) has no portmaster.txt and is not
+held to any of this, as check-portlibs does not hold its image to the list.
+
 Nothing runs on a device and nothing is downloaded.
 """
 import argparse
@@ -280,6 +284,17 @@ def os_release_ok(root, sh):
            'PortMaster\'s stable GUI and its device_info.txt all read as ZyperOS')
 
 
+def runs_ports(root, image):
+    """Whether `image`'s card script runs ports: HAS_PORTS=1 on a line of
+    its own in sd/<image>/device.sh, as check-portlibs and check-portkernel
+    read it"""
+    try:
+        text = (root / 'sd' / image / 'device.sh').read_text()
+    except OSError:
+        return False
+    return re.search(r'^HAS_PORTS=1(\s|$)', text, re.M) is not None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('facts')
@@ -298,6 +313,9 @@ def main():
     hh = {}
     for line in r.stdout.splitlines():
         hid, image, name, w, h, sticks = line.split('|')
+        if not runs_ports(root, image):
+            ok(f'{hid} runs no ports (sd/{image}/device.sh), so PortMaster is never told it')
+            continue
         hh[hid] = {'image': image, 'name': name, 'w': int(w), 'h': int(h), 'sticks': int(sticks)}
 
     # The table above against the profiles: PortMaster's row for each

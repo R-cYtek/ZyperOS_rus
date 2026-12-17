@@ -215,6 +215,11 @@ static SDL_Window   *win;
 static SDL_Renderer *ren;
 static SDL_Texture  *screen_tex;       /* ZYPEROS_SCREEN_W x H, what ZyperOS draws on */
 static int           panel_w, panel_h; /* the panel as it is, portrait */
+/* The canvas on the panel, in the panel's pixels before the turn: the whole
+ * panel for the canvas its shape makes (src/canvasfit.h) - 640x480 on the
+ * SP's 1024x768 canvas - in the panel's middle. Set with the panel
+ * (plat_video_init). */
+static SDL_Rect      pic;
 /* The panel's turn: -90 on the Pixel 2, whose 480x640 panel is mounted
  * turned; none on a landscape display, which is QEMU's (plastron's
  * qemu_defconfig, docs/qemu.md), where the same picture goes on unturned. */
@@ -356,18 +361,18 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
 	SDL_SetRenderDrawBlendMode(ren, mode);
 }
 
-/* The video picture at the panel's own size: its rectangle on the 1024x768
- * screen scaled to the 640x480 one, and turned with it about the panel's
+/* The video picture at the panel's own size: its rectangle on the canvas
+ * scaled as the canvas is (pic), and turned with it about the panel's
  * middle - so it lands exactly where the screen's own scaled picture puts it. */
 static void show_under(void)
 {
-	float s = 640.0f / ZYPEROS_SCREEN_W;
-	float w = under.dst.w * s, h = under.dst.h * s;
+	const float sx = (float)pic.w / ZYPEROS_SCREEN_W, sy = (float)pic.h / ZYPEROS_SCREEN_H;
+	float w = under.dst.w * sx, h = under.dst.h * sy;
 	/* Its middle from the landscape picture's middle, then the panel's turn:
 	 * a quarter turn counter-clockwise on the Pixel 2, (dx, dy) going to
-	 * (dy, -dx); none on a landscape display (QEMU's). */
-	float dx = (under.dst.x + under.dst.w / 2.0f) * s - 320.0f;
-	float dy = (under.dst.y + under.dst.h / 2.0f) * s - 240.0f;
+	 * (dy, -dx); none on a landscape display (the SP's, QEMU's). */
+	float dx = (under.dst.x + under.dst.w / 2.0f) * sx - pic.w / 2.0f;
+	float dy = (under.dst.y + under.dst.h / 2.0f) * sy - pic.h / 2.0f;
 	float cx = panel_w / 2.0f + (panel_turn ? dy : dx);
 	float cy = panel_h / 2.0f + (panel_turn ? -dx : dy);
 	SDL_FRect r = { cx - w / 2, cy - h / 2, w, h };
@@ -379,7 +384,7 @@ static void show_under(void)
 		                  NULL, SDL_FLIP_NONE);
 }
 
-/* screen_tex at dest, 1024x768 down to 640x480 and turned onto the panel,
+/* screen_tex at dest, the canvas scaled to it (pic) and turned onto the panel,
  * through the screens' shader when one is on (src/screenfx.h): CRT Curved's
  * bend in place of the plain copy, then the mask over it at the panel's own
  * pixels, one more pass. Off is the plain copy alone, as it always was. */
@@ -398,9 +403,10 @@ bool plat_screen_shader_in_frame(void) { return false; }
 /* ZyperOS draws on screen_tex, which show_screen copies to the panel */
 bool plat_screen_kept(void) { return true; }
 
-/* Black around the picture, then the picture: 1024x768 down to 640x480 and a
- * quarter turn counter-clockwise, which on this panel ("Left Side Up") is the
- * right way up - checked by eye 2026-10-01 with a marker drawn top-left.
+/* Black around the picture, then the picture: the canvas scaled to pic and,
+ * on a portrait panel, a quarter turn counter-clockwise (the Pixel 2's "Left
+ * Side Up", checked by eye there 2026-10-01 with a marker drawn top-left);
+ * the SP's 640x480 panel is landscape and takes no turn.
  *
  * Over a video, the screen is mostly clear (plat_video_under) and goes on top
  * of it. What was drawn into the clear texture is premultiplied by alpha -
@@ -408,7 +414,7 @@ bool plat_screen_kept(void) { return true; }
  * not SRC_ALPHA, or every soft edge over the picture would come out dark. */
 static void show_screen(void)
 {
-	SDL_Rect dest = { (panel_w - 640) / 2, (panel_h - 480) / 2, 640, 480 };
+	SDL_Rect dest = pic;
 
 	SDL_SetRenderTarget(ren, NULL);
 	if (under.on) {
@@ -428,8 +434,8 @@ static void show_screen(void)
 		 * screen held at alpha 0 - an RGB texture's pixels, which this SDL
 		 * writes so, the Shader list's picture and the paused game's - came
 		 * out black until the launcher started again (2026-11-19, on the
-		 * 1.1.0 test build: "Shaders preview box is not working. It's
-		 * rendering black", after MP4's videos) */
+		 * 1.1.0 test build: the Shader preview box drew black after MP4's
+		 * videos) */
 		SDL_SetTextureBlendMode(screen_tex, SDL_BLENDMODE_NONE);
 		under.on = false;
 	} else {
@@ -502,7 +508,7 @@ SDL_Texture *plat_shown(void) { return screen_tex; }
  * the panel before "One moment"). */
 bool plat_save_screen_hidden(const char *path)
 {
-	SDL_Rect dest = { (panel_w - 640) / 2, (panel_h - 480) / 2, 640, 480 };
+	SDL_Rect dest = pic;
 	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
 	SDL_Texture *t = SDL_CreateTexture(ren, PLAT_TARGET_FORMAT, SDL_TEXTUREACCESS_TARGET, panel_w, panel_h);
 	void *px = malloc(n);
@@ -530,7 +536,7 @@ bool plat_save_screen_hidden(const char *path)
  * on a landscape display). */
 bool plat_save_screen(const char *path)
 {
-	SDL_Rect dest = { (panel_w - 640) / 2, (panel_h - 480) / 2, 640, 480 };
+	SDL_Rect dest = pic;
 	size_t n = (size_t)panel_w * (size_t)panel_h * 4;
 	void *px = malloc(n);
 	FILE *f;
@@ -634,6 +640,16 @@ bool plat_video_init(void)
 	panel_w = mode.w;
 	panel_h = mode.h;
 	panel_turn = panel_h > panel_w ? -90 : 0;
+	{
+		/* The panel as it is seen, landscape, and the canvas on it */
+		const int sw = panel_turn ? panel_h : panel_w, sh = panel_turn ? panel_w : panel_h;
+		const canvasfit_box b = canvasfit_place((canvasfit_size){ ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H },
+		                                        sw, sh);
+
+		pic = (SDL_Rect){ (panel_w - b.w) / 2, (panel_h - b.h) / 2, b.w, b.h };
+		fprintf(stderr, "video: the %dx%d canvas on the %dx%d panel at %dx%d\n", ZYPEROS_SCREEN_W,
+		        ZYPEROS_SCREEN_H, sw, sh, b.w, b.h);
+	}
 	win = SDL_CreateWindow("ZyperOS", 0, 0, panel_w, panel_h,
 	                       SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_SHOWN);
 	if (!win) {
