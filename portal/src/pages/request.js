@@ -4,6 +4,7 @@ import { requestById, events } from "../db.js";
 import { currentPerson } from "../auth/session.js";
 import { canSee } from "../requests.js";
 import { commentsBlock } from "../comments.js";
+import { doneBlock, maintBlock } from "../maint.js";
 import { page, notFound } from "./layout.js";
 import { chip, voteButton, KIND, STATUS } from "./parts.js";
 
@@ -24,12 +25,14 @@ export async function requestPage(req, env, id, extra = {}) {
   if (!canSee(r, p)) return notFound();
   const ev = await events(env.DB, id);
   const comments = await commentsBlock(env, r, p);
+  const done = await doneBlock(env, r, p);
   const follows = r.followed || (p && r.person_id === p.id);
   return page({ title: r.title, person: p, body: html`<a class="back" href="/board">‹ Board</a>
 <div class="rq"><article>
 <p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · found on ${r.found_on}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>
 ${track(r)}
+${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}
 ${r.status === "new" ? html`<p class="small">Only you and signed-in people see it until a maintainer accepts it.</p>` : ""}
 <details class="history"><summary>What happened so far</summary><ul class="tl">${ev.map(e => html`<li>${e.text}<small>${fmt(e.created_at)}</small></li>`)}</ul></details>
 ${extra.top || ""}
@@ -37,5 +40,5 @@ ${extra.top || ""}
 ${r.body ? html`<p class="body">${r.body}</p>` : ""}
 ${extra.main || ""}
 ${comments}
-</article><aside>${extra.side || ""}</aside></div>` });
+</article><aside>${extra.side || ""}${done}${maintBlock(r, p)}</aside></div>` });
 }

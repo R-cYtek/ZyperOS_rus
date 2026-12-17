@@ -1,0 +1,180 @@
+// The maintainer's tools: the New list (accept, merge, close, hide, block)
+// and, on a request, needs design, the area and the "Done means" list.
+import { html, redirect } from "./http.js";
+import { now, requestById, setStatus, addEvent, identitiesOf } from "./db.js";
+import { currentPerson } from "./auth/session.js";
+import { similar, versions } from "./requests.js";
+import { notify } from "./notify.js";
+import { page, notFound } from "./pages/layout.js";
+import { STATUS, KIND } from "./pages/parts.js";
+
+const NAMES = { discord: "Discord", github: "GitHub", email: "Email link" };
+async function maint(req, env) { const p = await currentPerson(req, env); return p && p.roles.has("maint") ? p : null; }
+const ago = t => { const d = (now() - t) / 60000; return d < 60 ? `${Math.max(1, Math.round(d))} minutes` : d < 2880 ? `${Math.round(d / 60)} hours` : d < 86400 ? `${Math.round(d / 1440)} days` : `${Math.round(d / 525600)} years`; };
+
+export async function closeReasons(env) {
+  const stable = (await versions(env)).filter(v => !v.includes("-"))[0] || "the last release";
+  return ["Not a ZyperOS thing (a game or a core's own bug)", "Not enough to go on: please post again with steps", "Not planned: it does not fit ZyperOS", `Already done in ${stable}`];
+}
+
+export async function inboxPage(req, env, url) {
+  const p = await maint(req, env);
+  if (!p) return notFound();
+  const rows = (await env.DB.prepare("SELECT id FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
+  if (!rows.length) return page({ title: "New", body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1><p class="sub">Nothing new. Every request is sorted.</p>` });
+  const i = Math.min(Math.max(0, Number(url.searchParams.get("i") || 0)), rows.length - 1);
+  const r = await requestById(env.DB, rows[i].id);
+  const who = r.person_id ? await env.DB.prepare("SELECT * FROM people WHERE id = ?").bind(r.person_id).first() : null;
+  const via = who ? (await identitiesOf(env.DB, who.id)).map(x => NAMES[x.provider]).join(", ") : r.origin_provider ? NAMES[r.origin_provider] : "";
+  const day = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, now() - 86400000).first()).n : 0;
+  const burst = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, r.created_at - 600000).first()).n : 0;
+  const like = (await similar(env.DB, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
+  const a = path => `/board/inbox/${r.id}/${path}`;
+  return page({ title: "New", body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1>
+<p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>
+<article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
+<h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
+<p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
+${who ? html`<span>account ${ago(who.discord_created_at || who.created_at)} old</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? `${burst} posts in 10 minutes` : `${day} ${day === 1 ? "post" : "posts"} today`}</span>` : ""}</p>
+${like ? html`<p class="looks">Looks like <b>#${like.id} ${like.title}</b> (${like.votes} votes).</p>` : ""}
+<div class="ibtn"><form method="post" action="${a("accept")}"><button class="btn pri full">Accept</button></form>
+<a class="btn" href="${like ? a("merge/" + like.id) : a("merge")}">${like ? `Merge into #${like.id}` : "Merge into…"}</a>
+<a class="btn" href="${a("close")}">Close…</a><form method="post" action="${a("hide")}"><button class="btn full">Hide</button></form></div>
+${burst >= 3 && who ? html`<form method="post" action="${a("block")}"><button class="btn quiet warn full">Hide all from ${who.name} and block</button></form>` : ""}
+</article><p class="count">${i + 1} of ${rows.length}${rows.length > 1 ? html` · <a href="${`/board/inbox?i=${(i + 1) % rows.length}`}">Skip</a>` : ""}</p>` });
+}
+
+async function inboxItem(req, env, id) {
+  const p = await maint(req, env);
+  const r = p && await requestById(env.DB, id);
+  return p && r ? [p, r] : [null, null];
+}
+
+export async function accept(req, env, ctx, id) {
+  const [p, r] = await inboxItem(req, env, id);
+  if (!p) return notFound();
+  await setStatus(env.DB, id, "accepted", "Accepted");
+  await notify(env, ctx, id, "Accepted. Your request is on the board now.", { to: "reporter", actor: p.id });
+  return redirect("/board/inbox");
+}
+
+export async function hide(req, env, ctx, id) {
+  const [p] = await inboxItem(req, env, id);
+  if (!p) return notFound();
+  await setStatus(env.DB, id, "hidden", "Hidden");
+  return redirect("/board/inbox");
+}
+
+export async function closePage(req, env, id) {
+  const [p, r] = await inboxItem(req, env, id);
+  if (!p) return notFound();
+  return page({ title: "Close", body: html`<a class="back" href="/board/inbox">‹ New</a><h1>Close with a reason</h1>
+<p class="sub">"${r.title}". The reporter sees the reason.</p>
+<div class="stack">${(await closeReasons(env)).map(t => html`<form method="post" action="${`/board/inbox/${id}/close`}"><input type="hidden" name="reason" value="${t}"><button class="btn full left">${t}</button></form>`)}</div>` });
+}
+
+export async function close(req, env, ctx, id) {
+  const [p] = await inboxItem(req, env, id);
+  if (!p) return notFound();
+  const reason = String((await req.formData()).get("reason") || "");
+  if (!(await closeReasons(env)).includes(reason)) return page({ title: "Close", status: 400, body: html`<h1>Pick one of the reasons</h1><p><a href="${`/board/inbox/${id}/close`}">Back</a></p>` });
+  await setStatus(env.DB, id, "closed", "Closed: " + reason, { close_reason: reason });
+  await notify(env, ctx, id, "Closed: " + reason, { to: "reporter", actor: p.id });
+  return redirect("/board/inbox");
+}
+
+const BOARD = "('accepted', 'progress', 'ready', 'released')";
+export async function mergeSearch(req, env, id, url) {
+  const [p, r] = await inboxItem(req, env, id);
+  if (!p) return notFound();
+  const q = (url.searchParams.get("q") || "").trim();
+  const num = q.match(/^#?(\d+)$/);
+  let rows = [];
+  if (num) {
+    const hit = await env.DB.prepare(`SELECT r.id, r.title, r.status, r.handheld, (SELECT COUNT(*) FROM votes v WHERE v.request_id = r.id) AS votes FROM requests r WHERE r.id = ? AND r.id != ? AND r.status IN ${BOARD}`).bind(Number(num[1]), id).first();
+    if (hit) rows.push(hit);
+  }
+  for (const s of await similar(env.DB, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
+  return page({ title: "Merge into", body: html`<a class="back" href="/board/inbox">‹ New</a><h1>Merge "${r.title}" into…</h1>
+<p class="sub">Its votes and followers move. The reporter hears where it went.</p>
+<form method="get" class="stack" role="search"><label for="q">Find by words or by number (#41)</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>
+<ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${STATUS[s.status]} · ${s.votes} votes · ${s.handheld || "Every handheld"}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}`}">Pick</a></li>`) : html`<li class="small">Nothing found. Try other words or a number.</li>`}</ul>` });
+}
+
+export async function mergeConfirm(req, env, id, target) {
+  const [p, r] = await inboxItem(req, env, id);
+  const t = p && await requestById(env.DB, target);
+  if (!p || !t || target === id) return notFound();
+  const card = (x, label) => html`<div class="box"><p class="meta">${label} · #${x.id} · ${STATUS[x.status]} · ${x.votes} votes</p><h2>${x.title}</h2>${x.body ? html`<p class="body">${x.body}</p>` : ""}</div>`;
+  return page({ title: "Merge", body: html`<a class="back" href="${`/board/inbox/${id}/merge`}">‹ Find another</a><h1>Merge these two?</h1>
+<div class="pair">${card(r, "This one")}${card(t, "Into")}</div>
+<form method="post" action="${`/board/inbox/${id}/merge/${target}`}"><button class="btn pri full">Merge</button></form>` });
+}
+
+export async function merge(req, env, ctx, id, target) {
+  const [p] = await inboxItem(req, env, id);
+  const t = p && await env.DB.prepare(`SELECT id, title FROM requests WHERE id = ? AND status IN ${BOARD}`).bind(target).first();
+  if (!p || !t || target === id) return notFound();
+  const db = env.DB;
+  await db.batch([
+    db.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) SELECT ?, person_id FROM votes WHERE request_id = ?").bind(target, id),
+    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM follows WHERE request_id = ?").bind(target, id),
+    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL").bind(target, id),
+    db.prepare("DELETE FROM votes WHERE request_id = ?").bind(id),
+  ]);
+  await setStatus(db, id, "merged", `Merged into #${target}`, { merged_into: target });
+  await addEvent(db, target, `#${id} merged into this`);
+  await notify(env, ctx, id, `Merged into #${target}: ${t.title}`, { to: "reporter", actor: p.id });
+  return redirect("/board/inbox");
+}
+
+export async function block(req, env, ctx, id) {
+  const [p, r] = await inboxItem(req, env, id);
+  if (!p || !r.person_id) return notFound();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(r.person_id),
+    env.DB.prepare("UPDATE requests SET status = 'hidden', updated_at = ? WHERE person_id = ?").bind(now(), r.person_id),
+    env.DB.prepare("DELETE FROM sessions WHERE person_id = ?").bind(r.person_id),
+  ]);
+  return redirect("/board/inbox");
+}
+
+// On a request's page
+export async function toggleDesign(req, env, id) {
+  const p = await maint(req, env);
+  if (!p) return notFound();
+  await env.DB.prepare("UPDATE requests SET needs_design = 1 - needs_design WHERE id = ?").bind(id).run();
+  return redirect(`/board/${id}`);
+}
+export async function setArea(req, env, id) {
+  const p = await maint(req, env);
+  if (!p) return notFound();
+  const a = String((await req.formData()).get("area"));
+  if (["firmware", "site", "discord"].includes(a)) await env.DB.prepare("UPDATE requests SET area = ? WHERE id = ?").bind(a, id).run();
+  return redirect(`/board/${id}`);
+}
+export async function editDone(req, env, id) {
+  const p = await maint(req, env);
+  if (!p) return notFound();
+  const f = await req.formData(), db = env.DB;
+  const add = String(f.get("add") || "").trim().slice(0, 200);
+  if (add) await db.prepare("INSERT INTO done_items (request_id, text, pos) VALUES (?, ?, (SELECT COALESCE(MAX(pos), 0) + 1 FROM done_items WHERE request_id = ?))").bind(id, add, id).run();
+  if (f.get("tick")) await db.prepare("UPDATE done_items SET ok = 1 - ok WHERE id = ? AND request_id = ?").bind(Number(f.get("tick")), id).run();
+  if (f.get("remove")) await db.prepare("DELETE FROM done_items WHERE id = ? AND request_id = ?").bind(Number(f.get("remove")), id).run();
+  return redirect(`/board/${id}`);
+}
+
+export async function doneBlock(env, r, p) {
+  const items = (await env.DB.prepare("SELECT id, text, ok FROM done_items WHERE request_id = ? ORDER BY pos, id").bind(r.id).all()).results;
+  const m = p && p.roles.has("maint");
+  if (!items.length && !m) return "";
+  return html`<div class="box"><h3>Done means</h3><ul class="done">${items.map(d => html`<li class="${d.ok ? "ok" : ""}">${m ? html`<form method="post" action="${`/board/${r.id}/done`}"><input type="hidden" name="tick" value="${d.id}"><button class="tick" aria-label="${d.ok ? "Not done" : "Done"}"></button></form>` : ""}<span>${d.text}</span></li>`)}</ul>
+${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="row2"><input name="add" placeholder="Add a line" aria-label="Add a line" maxlength="200"><button class="btn">Add</button></form>` : ""}</div>`;
+}
+
+export function maintBlock(r, p) {
+  if (!p || !p.roles.has("maint")) return "";
+  return html`<div class="box"><h3>Maintainer</h3>
+<form method="post" action="${`/board/${r.id}/needs-design`}"><button class="btn full">${r.needs_design ? "Design is agreed" : "Needs design"}</button></form>
+<form method="post" action="${`/board/${r.id}/area`}" class="row2"><select name="area" aria-label="Area">${[["firmware", "Firmware"], ["site", "Site"], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${t}</option>`)}</select><button class="btn">Set</button></form></div>`;
+}

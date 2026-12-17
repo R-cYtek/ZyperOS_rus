@@ -37,7 +37,7 @@ export async function postComment(req, env, id) {
 
 export async function commentsBlock(env, r, p) {
   const rows = (await env.DB.prepare(`SELECT c.id, c.body, c.is_dev, c.created_at, pe.name FROM comments c JOIN people pe ON pe.id = c.person_id
-    WHERE c.request_id = ? ORDER BY c.created_at, c.id`).bind(r.id).all()).results;
+    WHERE c.request_id = ? AND pe.blocked = 0 ORDER BY c.created_at, c.id`).bind(r.id).all()).results;
   const open = !CLOSED.includes(r.status);
   return html`<section class="comments" aria-label="Comments"><h2>Comments · ${rows.length}</h2>
 <ol class="cms">${rows.map((c, i) => html`<li class="cm"${i === rows.length - 1 ? html` id="c-last"` : ""}><i aria-hidden="true">${(c.name || "?").slice(0, 1).toUpperCase()}</i><div><p class="who"><b>${c.name}</b>${c.is_dev ? html`<span class="tag">Developer</span>` : ""}<small>${fmt(c.created_at)}</small></p><p>${c.body}</p></div></li>`)}</ol>

@@ -13,6 +13,7 @@ import { newPage, sendNew } from "./pages/new.js";
 import { requestPage } from "./pages/request.js";
 import { toggleVote, toggleFollow, similar } from "./requests.js";
 import { postComment } from "./comments.js";
+import * as maint from "./maint.js";
 import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
 
@@ -26,6 +27,18 @@ const ROUTES = [
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m) => requestPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]))],
+  ["GET", /^\/board\/inbox$/, (req, env, ctx, m, url) => maint.inboxPage(req, env, url)],
+  ["POST", /^\/board\/inbox\/(\d+)\/accept$/, (req, env, ctx, m) => maint.accept(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/hide$/, (req, env, ctx, m) => maint.hide(req, env, ctx, Number(m[0]))],
+  ["GET", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m) => maint.closePage(req, env, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m) => maint.close(req, env, ctx, Number(m[0]))],
+  ["GET", /^\/board\/inbox\/(\d+)\/merge$/, (req, env, ctx, m, url) => maint.mergeSearch(req, env, Number(m[0]), url)],
+  ["GET", /^\/board\/inbox\/(\d+)\/merge\/(\d+)$/, (req, env, ctx, m) => maint.mergeConfirm(req, env, Number(m[0]), Number(m[1]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/merge\/(\d+)$/, (req, env, ctx, m) => maint.merge(req, env, ctx, Number(m[0]), Number(m[1]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/block$/, (req, env, ctx, m) => maint.block(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/done$/, (req, env, ctx, m) => maint.editDone(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],
   ["GET", /^\/board\/signin$/, (req, env, ctx, m, url) => signinPage(req, env, url)],
   ["POST", /^\/board\/signin\/email$/, (req, env) => askLink(req, env)],
