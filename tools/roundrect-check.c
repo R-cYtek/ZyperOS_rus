@@ -1,30 +1,42 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* round_rect_rects against the shape ui_round_rect drew row by row: for every
- * radius up to ROUND_MAX and a spread of sizes around it, every pixel of the
- * row-by-row shape is in exactly one rect, and no pixel outside it is in any.
- * Exactly once is what keeps a translucent fill's blend the same. The rects
- * are about as many as the rows were, but no wider than a corner except the
- * two bands, where the rows were the whole rect wide (roundrect.h). */
+/* round_rect_rects against the shape pixel by pixel: for every radius up to
+ * ROUND_MAX and a spread of sizes around it, every pixel whose centre is in
+ * the shape is in exactly one rect, and no other pixel is in any. A corner's
+ * pixel is in the shape when its centre is in the corner's circle, in whole
+ * numbers here, apart from the inset sums round_rect_rects makes. Exactly
+ * once is what keeps a translucent fill's blend the same. A square's shape
+ * is also its own quarter turn: a circle as tall as it is wide (until
+ * 2026-12-17 a 34 by 34 one was 32 tall). The rects are about as many as the
+ * rows were, but no wider than a corner except the two bands (roundrect.h). */
 #include "../src/roundrect.h"
 
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static int failures;
 
-/* The shape as the old ui_round_rect filled it, rows into `want` */
+/* Whether pixel (x, y) of a w by h rect with corners of `radius` is in the
+ * shape: in the middle cross, or its centre in its corner's circle */
+static int inside(int w, int h, int radius, int x, int y)
+{
+	long a, b;
+
+	if (radius <= 0 || (x >= radius && x < w - radius) || (y >= radius && y < h - radius))
+		return 1;
+	/* Fold the pixel into the top left corner */
+	if (x >= w - radius) x = w - 1 - x;
+	if (y >= h - radius) y = h - 1 - y;
+	a = 2L * (radius - x) - 1;
+	b = 2L * (radius - y) - 1;
+	return a * a + b * b <= 4L * radius * radius;
+}
+
+/* The shape, pixel by pixel, into `want` */
 static void rows(int w, int h, int radius, unsigned char *want)
 {
-	memset(want, 0, (size_t)w * h);
-	for (int y = radius; y < h - radius; y++) memset(want + (size_t)y * w, 1, (size_t)w);
-	for (int y = 0; y < radius; y++) {
-		int dy = radius - y;
-		int dx = radius - (int)(sqrt((double)(radius * radius - dy * dy)) + 0.5);
-		memset(want + (size_t)y * w + dx, 1, (size_t)(w - dx * 2));
-		memset(want + (size_t)(h - 1 - y) * w + dx, 1, (size_t)(w - dx * 2));
-	}
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++) want[(size_t)y * w + x] = (unsigned char)inside(w, h, radius, x, y);
 }
 
 static void one(int w, int h, int asked, unsigned char *want, unsigned char *got,
@@ -64,6 +76,14 @@ static void one(int w, int h, int asked, unsigned char *want, unsigned char *got
 			failures++;
 			return;
 		}
+	if (w == h)
+		for (int y = 0; y < h; y++)
+			for (int x = 0; x < w; x++)
+				if (want[(size_t)y * w + x] != want[(size_t)x * w + y]) {
+					printf("FAIL %dx%d r%d: not its own quarter turn at %d,%d\n", w, h, radius, x, y);
+					failures++;
+					return;
+				}
 	*sum_rows += radius > 0 ? 1 + 2 * radius : 1;
 	*sum_rects += n;
 }
