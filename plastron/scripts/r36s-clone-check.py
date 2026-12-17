@@ -795,6 +795,13 @@ def check_wiring():
               and sh.loaded.get('${zy_ovl_addr}') == '/overlays/clone-%s.dtbo' % oid
               and ' zyaudio=JACK ' in sh.env.get('bootargs', ''),
               'a card with zy_clone=%s boots %s with overlays/clone-%s.dtbo, zyaudio=JACK' % (oid, tree, oid))
+        # A Y3506's port follows its ID pin (package/usbrole): the RK817's
+        # 5 V on it, a host's, stops its charge; every other board's port
+        # stays a host for good
+        pin = re.search(r'(^| )zyusbrole=pin( |$)', sh.env.get('bootargs', '')) is not None
+        check(pin == (b.get('tree') == 'y3506'),
+              'a card with zy_clone=%s: %s' % (oid, 'zyusbrole=pin, its port follows its ID pin' if pin
+                                               else 'no zyusbrole=, its port a host for good'))
     check('file a/%s ' % Y3506_DTB in img, 'genimage.cfg puts the Y3506 tree on the card')
     for rel in ('plastron/buildroot/configs/r36s_defconfig', 'plastron/scripts/build-r36s-kernel.sh',
                 'plastron/buildroot/external.mk'):
