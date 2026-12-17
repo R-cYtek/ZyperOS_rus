@@ -50,10 +50,6 @@
  * ends the link (link_game_end). */
 
 #define WLAN_ADDRESS "/sys/class/net/wlan0/address"
-/* With no adapter in, the handheld's own serial names it on the cable: the
- * SoC's, as the boot loader puts it in the device tree, else the card's */
-static const char *const SERIALS[] = { "/sys/firmware/devicetree/base/serial-number",
-                                       "/sys/block/mmcblk0/device/serial" };
 
 /* --link KIND: the page as a shot draws it, and the row's value with
  * --gamemenu */
@@ -580,22 +576,25 @@ static const char *game_title(app *a)
 }
 
 /* This handheld's address for its names: the adapter's, else one made from
- * its serial (link_mac_or_serial), so the cable's host is no "Pixel 2 0000" */
+ * the four hex digits that end its own name on the cable (plat_cable_id,
+ * "pixel2-4f2a": "Pixel 2 4F2A", link_mac_or_serial), so the cable's host is
+ * no "Pixel 2 0000", two handhelds never one name, and no digit of the
+ * chip's serial is shown (cableid.h) */
 static void self_address(char *mac, unsigned n)
 {
-	char got[32] = "", serial[64];
-	unsigned i;
+	char got[32] = "";
 
 	file_head(WLAN_ADDRESS, got, sizeof got);
 	if (link_mac_or_serial(got, NULL, mac, n)) return;
-	for (i = 0; i < sizeof SERIALS / sizeof SERIALS[0]; i++) {
-		serial[0] = '\0';
-		file_head(SERIALS[i], serial, sizeof serial);
-		if (link_mac_or_serial(NULL, serial, mac, n)) return;
-	}
 	mac[0] = '\0';
 	/* Desk mode as the cable's joiner: "Pixel 2 DE5C" on the other one */
-	if (desk_cable()) link_mac_or_serial(NULL, "de5c", mac, n);
+	if (desk_cable()) {
+		link_mac_or_serial(NULL, "de5c", mac, n);
+		return;
+	}
+#ifndef ZYPEROS_DESK
+	link_mac_or_serial(NULL, plat_cable_id()->name, mac, n);
+#endif
 }
 
 /* This handheld's adapter names it and its network: read as the page

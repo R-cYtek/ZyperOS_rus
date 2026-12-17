@@ -17,9 +17,20 @@
  *     180-4's vectors) of CABLEID_SALT and the serial, its bytes each used
  *     once, and none of the serial's own digits are in it;
  *   - the other end of a /30, and udhcpd's file for it;
- *   - with no serial, one random value made, kept on the card and in /run,
- *     the same at every ask after, two processes at once keeping one, and a
- *     card that could not take it given it the next time;
+ *   - with no serial (none, or one of zeros or of ones), one random value
+ *     made, kept on the card and in /run, the same at every ask after, two
+ *     processes at once keeping one, and a card that could not take it
+ *     given it the next time;
+ *   - on a Rockchip SoC the chip's own id, from a pretend OTP or eFuse as
+ *     the kernel's nvmem shows one (px30.dtsi's id@7, rk3399.dtsi's
+ *     cpu-id@7), made the serial Rockchip's U-Boot and kernel make of it
+ *     (values worked out apart from this code), two dies two serials, and
+ *     no id from a sunxi SID, a block of zeros or ones or a cell that is not
+ *     sixteen bytes; the chip's id taken before the device tree's serial,
+ *     which a Rockchip SoC's device tree never gives (plastron's U-Boot puts
+ *     one value in every RK3326 unit's) and a sunxi one's does; and two
+ *     units with that one serial and two chips, two addresses from the boot
+ *     helper;
  *   - the built-in Wi-Fi's MAC address (cableid_wlan_mac, the TrimUI
  *     handhelds' XR829's): one serial always one address, two serials two
  *     (sixteen of one batch sixteen, and sixteen last two bytes, which end
@@ -409,29 +420,34 @@ static void made_values(const char *tmp)
 
 	/* The serial when the device tree has one: nothing kept */
 	put(dt, "5a17e2c04d9b3f61");
-	CHECK(cableid_serial(dt, keeps, 2, got, sizeof got) && !strcmp(got, "5a17e2c04d9b3f61"), "the serial: %s", got);
+	CHECK(cableid_serial(NULL, dt, keeps, 2, got, sizeof got) && !strcmp(got, "5a17e2c04d9b3f61"), "the serial: %s", got);
 	CHECK(access(card, F_OK) != 0 && access(run, F_OK) != 0, "a serial kept a made value");
 	/* A serial of zeros, as some boot loaders write, is none */
 	put(dt, "0000000000000000\n");
-	CHECK(cableid_serial(dt, keeps, 2, got, sizeof got) && hex16(got) && strcmp(got, "0000000000000000"),
+	CHECK(cableid_serial(NULL, dt, keeps, 2, got, sizeof got) && hex16(got) && strcmp(got, "0000000000000000"),
 	      "zeros taken for a serial: %s", got);
 	CHECK(read_back(card, kept, sizeof kept) && !strcmp(kept, got), "not kept on the card: %s", kept);
 	CHECK(read_back(run, kept, sizeof kept) && !strcmp(kept, got), "not kept in /run: %s", kept);
-	CHECK(cableid_serial(dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "a second ask: %s", again);
+	CHECK(cableid_serial(NULL, dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "a second ask: %s", again);
+	/* Nor one of ones (f): a fuse block read as nothing */
+	put(dt, "ffffffffffffffff\n");
+	CHECK(cableid_serial(NULL, dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "ones taken: %s", again);
+	put(dt, "FFFFFFFFFFFFFFFF\n");
+	CHECK(cableid_serial(NULL, dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "ONES taken: %s", again);
 	unlink(dt);
-	CHECK(cableid_serial(dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "no device tree: %s", again);
+	CHECK(cableid_serial(NULL, dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "no device tree: %s", again);
 
 	/* The card could not take it at boot: /run's, and the card given it */
 	unlink(card);
-	CHECK(cableid_serial(dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "/run's not taken: %s", again);
+	CHECK(cableid_serial(NULL, dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "/run's not taken: %s", again);
 	CHECK(read_back(card, kept, sizeof kept) && !strcmp(kept, got), "the card not given /run's: %s", kept);
 
 	/* Something else in the card's file: never replaced, never taken */
 	put(card, "not a value\n");
 	unlink(run);
-	CHECK(cableid_serial(dt, keeps, 2, got, sizeof got) && hex16(got), "garbage on the card: %s", got);
+	CHECK(cableid_serial(NULL, dt, keeps, 2, got, sizeof got) && hex16(got), "garbage on the card: %s", got);
 	CHECK(read_back(card, kept, sizeof kept) && !strcmp(kept, "not a value"), "the card's file replaced");
-	CHECK(cableid_serial(dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "garbage: two values");
+	CHECK(cableid_serial(NULL, dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "garbage: two values");
 	unlink(card);
 	unlink(run);
 
@@ -449,7 +465,7 @@ static void made_values(const char *tmp)
 				char v[32] = "";
 
 				close(fds[k][0]);
-				if (cableid_serial(dt, keeps, 2, v, sizeof v) && write(fds[k][1], v, strlen(v)) < 0) { }
+				if (cableid_serial(NULL, dt, keeps, 2, v, sizeof v) && write(fds[k][1], v, strlen(v)) < 0) { }
 				_exit(0);
 			}
 			close(fds[k][1]);
@@ -469,6 +485,199 @@ static void made_values(const char *tmp)
 		}
 	}
 	checks++;
+}
+
+/* The build's folder, for the boot helper */
+static const char *g_bin;
+
+/* `path` and everything in it gone */
+static void system_rm(const char *path)
+{
+	char cmd[400];
+
+	snprintf(cmd, sizeof cmd, "rm -rf '%s'", path);
+	if (system(cmd) != 0) { }
+}
+
+/* `n` bytes into `path` */
+static void put_bytes(const char *path, const void *data, size_t n)
+{
+	FILE *f = fopen(path, "wb");
+
+	if (f) {
+		if (fwrite(data, 1, n, f) != n) { }
+		fclose(f);
+	}
+}
+
+/* A pretend nvmem device `name` in `nvmem`, as the kernel shows one: its
+ * of_node's compatible (`compat`, `clen` bytes with its NULs), its id cell
+ * `cell` at `off`, `len` bytes long, and its nvmem file, 128 bytes with
+ * `id` at `off` */
+static void pretend_nvmem(const char *nvmem, const char *name, const char *compat, size_t clen, const char *cell,
+                          unsigned off, unsigned len, const uint8_t id[16])
+{
+	char path[400];
+	uint8_t reg[8] = { (uint8_t)(off >> 24), (uint8_t)(off >> 16), (uint8_t)(off >> 8), (uint8_t)off,
+	                   (uint8_t)(len >> 24), (uint8_t)(len >> 16), (uint8_t)(len >> 8), (uint8_t)len };
+	uint8_t otp[128];
+	int k;
+
+	mkdir(nvmem, 0755);
+	snprintf(path, sizeof path, "%s/%s", nvmem, name);
+	mkdir(path, 0755);
+	snprintf(path, sizeof path, "%s/%s/of_node", nvmem, name);
+	mkdir(path, 0755);
+	snprintf(path, sizeof path, "%s/%s/of_node/compatible", nvmem, name);
+	put_bytes(path, compat, clen);
+	/* Its other cells, as px30.dtsi has them */
+	snprintf(path, sizeof path, "%s/%s/of_node/cpu-leakage@17", nvmem, name);
+	mkdir(path, 0755);
+	snprintf(path, sizeof path, "%s/%s/of_node/%s", nvmem, name, cell);
+	mkdir(path, 0755);
+	snprintf(path, sizeof path, "%s/%s/of_node/%s/reg", nvmem, name, cell);
+	put_bytes(path, reg, sizeof reg);
+	for (k = 0; k < (int)sizeof otp; k++) otp[k] = (uint8_t)(0x5a ^ k);
+	if (off + 16 <= sizeof otp) memcpy(otp + off, id, 16);
+	snprintf(path, sizeof path, "%s/%s/nvmem", nvmem, name);
+	put_bytes(path, otp, sizeof otp);
+}
+
+/* The chip's own id on a Rockchip SoC (cableid_soc_id): read from its OTP
+ * or eFuse through the kernel's nvmem device, the serial made from it as
+ * Rockchip's U-Boot (rockchip_cpuid_set) and kernel (rockchip-cpuinfo) make
+ * it; taken before the device tree's serial, which on a Rockchip SoC is
+ * never taken (plastron's U-Boot gives every RK3326 unit one, cableid.h) */
+static void soc_ids(const char *tmp)
+{
+	/* Made-up ids of two dies of one wafer, in the form the RK3326's OTP
+	 * has (a lot's letters, zeros, the die's place): their serials worked
+	 * out apart from this code (Python's zlib.crc32, its inversions taken
+	 * off: U-Boot's crc32_no_comp) */
+	static const uint8_t ID_A[16] = { 'Z', 'Y', '1', '2', '3', '4', 0, 0, 0, 0, 0, 0, 0, 0x02, 0x11, 0x30 };
+	static const uint8_t ID_B[16] = { 'Z', 'Y', '1', '2', '3', '4', 0, 0, 0, 0, 0, 0, 0, 0x02, 0x11, 0x31 };
+	static const uint8_t ID_C[16] = { 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
+	                                  0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f };
+	static const uint8_t ZEROS[16] = { 0 };
+	static const uint8_t ONES[16] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+	                                  0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+	static const char PX30[] = "rockchip,px30-otp";
+	static const char RK3399[] = "rockchip,rk3399-efuse";
+	static const char H616[] = "allwinner,sun50i-h616-sid";
+	/* The value plastron's U-Boot put in every RK3326 unit's device tree up
+	 * to 1.1.2-rc.3, and the device tree's root compatibles */
+	static const char UBOOT_SERIAL[] = "eb6a74f80b58a3f6";
+	static const char PIXEL2[] = "gamekiddy,gkd-pixel2\0rockchip,rk3326";
+	static const char BRICK[] = "trimui,brick\0allwinner,sun50iw10p1";
+	char nv[300], nv2[300], dtdir[300], dt[300], compat[300], card[300], run[300], got[32], again[32], cmd[1400];
+	char line[160], addr[2][160];
+	const char *keeps[2];
+	cable_id a, b;
+	int k;
+
+	snprintf(nv, sizeof nv, "%s/nvmem", tmp);
+	snprintf(nv2, sizeof nv2, "%s/nvmem2", tmp);
+	snprintf(dtdir, sizeof dtdir, "%s/dt", tmp);
+	mkdir(dtdir, 0755);
+	snprintf(dt, sizeof dt, "%s/serial-number", dtdir);
+	snprintf(compat, sizeof compat, "%s/compatible", dtdir);
+	snprintf(card, sizeof card, "%s/card/.userdata/r36s/" CABLEID_KEEP_NAME, tmp);
+	snprintf(run, sizeof run, "%s/soc-run-cable-id", tmp);
+	keeps[0] = card;
+	keeps[1] = run;
+
+	/* No folder, an empty one: no id */
+	CHECK(!cableid_soc_id(nv, got, sizeof got) && !got[0], "an id with no nvmem: %s", got);
+	CHECK(!cableid_soc_id(NULL, got, sizeof got), "an id with no folder");
+	mkdir(nv, 0755);
+	CHECK(!cableid_soc_id(nv, got, sizeof got), "an id in an empty folder: %s", got);
+
+	/* The RK3326's OTP (px30.dtsi: id@7, sixteen bytes) */
+	pretend_nvmem(nv, "rockchip-otp0", PX30, sizeof PX30, "id@7", 7, 16, ID_A);
+	CHECK(cableid_soc_id(nv, got, sizeof got) && !strcmp(got, "cb1119a3fe914b03"),
+	      "the RK3326's OTP id gives %s, not U-Boot's and the kernel's cb1119a3fe914b03", got);
+	CHECK(!cableid_soc_id(nv, again, 16), "an id into a buffer too small for it");
+	/* The next die: another serial, another block, other MACs, another name */
+	pretend_nvmem(nv, "rockchip-otp0", PX30, sizeof PX30, "id@7", 7, 16, ID_B);
+	CHECK(cableid_soc_id(nv, again, sizeof again) && !strcmp(again, "dc6a0de089967b95"),
+	      "the next die's id gives %s, not dc6a0de089967b95", again);
+	CHECK(cableid_make("r36s", got, &a) && cableid_make("r36s", again, &b) && strcmp(a.addr, b.addr) &&
+	      strcmp(a.host_mac, b.host_mac) && strcmp(a.name, b.name),
+	      "two dies, one place on the cable: %s %s %s", a.addr, a.host_mac, a.name);
+	/* rk3399.dtsi's eFuse, its cell cpu-id@7: read the same way */
+	pretend_nvmem(nv2, "rockchip-efuse0", RK3399, sizeof RK3399, "cpu-id@7", 7, 16, ID_C);
+	CHECK(cableid_soc_id(nv2, got, sizeof got) && !strcmp(got, "3bce7c781cf5aace"),
+	      "an eFuse's cpu-id cell gives %s, not 3bce7c781cf5aace", got);
+	system_rm(nv2);
+	/* Not a Rockchip OTP or eFuse (the sunxi SID): none taken */
+	pretend_nvmem(nv2, "sunxi-sid0", H616, sizeof H616, "id@7", 7, 16, ID_A);
+	CHECK(!cableid_soc_id(nv2, got, sizeof got), "a sunxi SID taken for a Rockchip id: %s", got);
+	system_rm(nv2);
+	/* A block never written, a cell that is not sixteen bytes, a cell past
+	 * the device's end: none */
+	pretend_nvmem(nv2, "rockchip-otp0", PX30, sizeof PX30, "id@7", 7, 16, ZEROS);
+	CHECK(!cableid_soc_id(nv2, got, sizeof got), "an id of zeros: %s", got);
+	pretend_nvmem(nv2, "rockchip-otp0", PX30, sizeof PX30, "id@7", 7, 16, ONES);
+	CHECK(!cableid_soc_id(nv2, got, sizeof got), "an id of ones: %s", got);
+	system_rm(nv2);
+	pretend_nvmem(nv2, "rockchip-otp0", PX30, sizeof PX30, "id@7", 7, 8, ID_A);
+	CHECK(!cableid_soc_id(nv2, got, sizeof got), "an id of eight bytes: %s", got);
+	system_rm(nv2);
+	pretend_nvmem(nv2, "rockchip-otp0", PX30, sizeof PX30, "id@7", 120, 16, ID_A);
+	CHECK(!cableid_soc_id(nv2, got, sizeof got), "an id past the device's end: %s", got);
+	system_rm(nv2);
+
+	/* The unit's value: the chip's id first, over the device tree's serial */
+	put(dt, UBOOT_SERIAL);
+	put_bytes(compat, PIXEL2, sizeof PIXEL2);
+	CHECK(cableid_serial(nv, dt, keeps, 2, got, sizeof got) && !strcmp(got, "dc6a0de089967b95"),
+	      "the device tree's serial over the chip's id: %s", got);
+	CHECK(access(card, F_OK) != 0 && access(run, F_OK) != 0, "the chip's id kept a made value");
+	/* No id the kernel can read, on a Rockchip SoC: never U-Boot's serial
+	 * (one on every unit), a made one, kept */
+	CHECK(cableid_serial(nv2, dt, keeps, 2, got, sizeof got) && hex16(got) && strcmp(got, UBOOT_SERIAL),
+	      "a Rockchip SoC's device tree serial taken: %s", got);
+	CHECK(read_back(card, again, sizeof again) && !strcmp(again, got), "not kept on the card: %s", again);
+	CHECK(cableid_serial(nv2, dt, keeps, 2, again, sizeof again) && !strcmp(again, got), "a second ask: %s", again);
+	unlink(card);
+	unlink(run);
+	/* The same serial on a sunxi SoC is taken: there U-Boot reads the SID */
+	put_bytes(compat, BRICK, sizeof BRICK);
+	CHECK(cableid_serial(nv2, dt, keeps, 2, got, sizeof got) && !strcmp(got, UBOOT_SERIAL),
+	      "a sunxi SoC's serial not taken: %s", got);
+	/* No compatible at all: the serial, as before */
+	unlink(compat);
+	CHECK(cableid_serial(NULL, dt, keeps, 2, got, sizeof got) && !strcmp(got, UBOOT_SERIAL),
+	      "a serial with no compatible not taken: %s", got);
+	CHECK(access(card, F_OK) != 0 && access(run, F_OK) != 0, "a serial kept a made value");
+
+	/* Two units on one computer: one U-Boot serial, two chips. The boot
+	 * helper, as S40usbgadget runs it, gives each its own address. */
+	put_bytes(compat, PIXEL2, sizeof PIXEL2);
+	snprintf(card, sizeof card, "%s/card/.userdata/pixel2/" CABLEID_KEEP_NAME, tmp);
+	unlink(card);
+	for (k = 0; k < 2; k++) {
+		FILE *p;
+
+		addr[k][0] = '\0';
+		pretend_nvmem(nv, "rockchip-otp0", PX30, sizeof PX30, "id@7", 7, 16, k ? ID_B : ID_A);
+		snprintf(cmd, sizeof cmd, "CABLEID_DT='%s' CABLEID_NVMEM='%s' '%s/cableid' pixel2 '%s/card/.userdata/pixel2'",
+		         dt, nv, g_bin, tmp);
+		if (!(p = popen(cmd, "r"))) continue;
+		while (fgets(line, sizeof line, p))
+			if (!strncmp(line, "CABLE_ADDR=", 11)) snprintf(addr[k], sizeof addr[k], "%.15s", line + 11);
+		pclose(p);
+		addr[k][strcspn(addr[k], "\n")] = '\0';
+	}
+	cableid_make("pixel2", "cb1119a3fe914b03", &a);
+	cableid_make("pixel2", "dc6a0de089967b95", &b);
+	CHECK(!strcmp(addr[0], a.addr) && !strcmp(addr[1], b.addr) && strcmp(addr[0], addr[1]),
+	      "the boot helper on two chips with one U-Boot serial: %s and %s, not %s and %s", addr[0], addr[1], a.addr,
+	      b.addr);
+	CHECK(access(card, F_OK) != 0, "the boot helper kept a made value beside the chip's id");
+	unlink(dt);
+	unlink(compat);
+	system_rm(nv);
 }
 
 /* The boot helper, as S40usbgadget and the Brick's usbgadget run it, says
@@ -548,6 +757,8 @@ int main(int argc, char **argv)
 	other_end();
 	dhcpd_file();
 	made_values(tmp);
+	g_bin = argv[1];
+	soc_ids(tmp);
 	boot_helper(argv[1], tmp);
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", tmp);
 	if (system(cmd) != 0) { }

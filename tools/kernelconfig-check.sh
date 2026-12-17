@@ -209,5 +209,36 @@ ZD1211RW	linux-firmware has no firmware for it (zd1211/, a separate project's)
 PLFXLC	a LiFi (light) adapter, not a Wi-Fi radio
 EOF
 
+# 4. The chip's own id: each handheld's place on its USB cable (ZyperOS's
+#    src/cableid.h) comes from the RK3326's OTP, read through the kernel's
+#    nvmem driver in /sys/bus/nvmem, since U-Boot's serial-number is one
+#    value on every unit. So the RK3326 kernel (the Pixel 2's config, the
+#    R36S's and the G350's with their fragments) builds the OTP's driver and
+#    nvmem's sysfs, keeps the PX30S read protocol for the RK3326S (the Pixel
+#    2's chip), and no board's device tree or overlay turns the OTP off.
+for symbol in NVMEM NVMEM_SYSFS NVMEM_ROCKCHIP_OTP; do
+	if [ "$(sed -n "s/^CONFIG_$symbol=//p" "$C")" != y ]; then
+		bad "linux.config does not build CONFIG_$symbol in: the cable's address needs the RK3326's OTP id (src/cableid.h)"
+		continue
+	fi
+	off=$(grep -l -E "^# CONFIG_$symbol is not set|^CONFIG_$symbol=[nm]" \
+		plastron/buildroot/board/r36s/linux-r36s.fragment plastron/buildroot/board/g350/linux-g350.fragment)
+	[ -z "$off" ] && ok "CONFIG_$symbol=y for the Pixel 2, the R36S and the G350 (the chip's id for the cable)" ||
+		bad "$off turns CONFIG_$symbol off: the cable's address needs the RK3326's OTP id (src/cableid.h)"
+done
+ls $P/patches/linux/*-px30s-otp-read-protocol.patch > /dev/null 2>&1 &&
+	ok "the kernel reads the RK3326S's OTP with its own protocol (px30s-otp-read-protocol.patch)" ||
+	bad "no px30s-otp-read-protocol.patch in $P/patches/linux: the Pixel 2's RK3326S OTP reads wrong without it"
+otpoff=
+for f in $P/dts/*.dts* plastron/buildroot/board/r36s/dts/*.dts* plastron/buildroot/board/g350/dts/*.dts* \
+	plastron/buildroot/board/r36s/overlays/*.dts plastron/buildroot/board/g350/overlays/*.dts; do
+	[ -f "$f" ] || continue
+	# The node's block on one line: &otp { ... status = "disabled"; ... }
+	tr '\n' ' ' < "$f" | grep -q -E '(&otp|otp: nvmem@[0-9a-f]+)[[:space:]]*\{[^}]*status[[:space:]]*=[[:space:]]*"disabled"' &&
+		otpoff="${otpoff:+$otpoff }$f"
+done
+[ -z "$otpoff" ] && ok "no RK3326 board's device tree or overlay turns the OTP off" ||
+	bad "$otpoff turns the OTP off: the cable's address needs the chip's id (src/cableid.h)"
+
 echo "kernel-config: $fails failed"
 [ "$fails" = 0 ]

@@ -10884,9 +10884,12 @@ The joiner's port stays the host until the cable comes out: only usbrole
 writes the role. Each end says in the log which end it is, with usbrole's
 state at each change, and the joiner each step of the other's network
 (the interface, the address), for the first test on two Pixel 2s. With no
-adapter to name it, a handheld on the cable is named by its own serial's
-last four hex digits (the device tree's serial-number, else the card's), so
-the host is never "Pixel 2 0000" (link_mac_or_serial, 2026-11-27). Desk
+adapter to name it, a handheld on the cable is named by the four hex
+digits that end its own name on the cable (plat_cable_id, "pixel2-4f2a":
+"Pixel 2 4F2A"), so the host is never "Pixel 2 0000", two handhelds never
+share one name, and no digit of the chip's serial is shown
+(link_mac_or_serial, 2026-11-27; the device tree's serial-number until
+2026-12-17, which is one value on every RK3326 unit, src/cableid.h). Desk
 mode joins a Pixel 2 that hosts on the cable with
 `ZYPEROS_DESK_LINK_CABLE=1` (the computer on its cable's /30, the Pixel 2
 at the other end of it, or at `ZYPEROS_DESK_LINK_HOST`, as "Pixel 2
