@@ -73,3 +73,13 @@ describe("the report that carries the ticket", () => {
     expect(html).toContain("Your logs come with it");
   });
 });
+
+describe("the day's post limit", () => {
+  it("does not hold a maintainer back; a developer gets 20", async () => {
+    const { dayLimit } = await import("../src/requests.js");
+    const young = { created_at: Date.now(), roles: new Set() };
+    expect(dayLimit(young)).toBe(1);
+    expect(dayLimit({ ...young, roles: new Set(["dev"]) })).toBe(20);
+    expect(dayLimit({ ...young, roles: new Set(["maint"]) })).toBe(Infinity);
+  });
+});

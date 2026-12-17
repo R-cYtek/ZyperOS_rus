@@ -87,6 +87,9 @@ export async function similar(db, text, handheld, { exclude = 0, includeNew = tr
 
 // How many requests a person may post in a day
 export function dayLimit(p) {
+  // Maintainers post imports and drafts; developers are the repository's own
+  if (p.roles && p.roles.has("maint")) return Infinity;
+  if (p.roles && p.roles.has("dev")) return 20;
   const young = now() - p.created_at < DAY || (p.discord_created_at && now() - p.discord_created_at < 7 * DAY);
   return young ? 1 : 5;
 }
