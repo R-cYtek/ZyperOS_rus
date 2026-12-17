@@ -390,7 +390,7 @@ fn sets(line: &str, key: &str) -> bool {
 
 /// The value r36s-boot.txt gives `key`, as U-Boot's env import reads it: the
 /// last KEY= line not commented out, or None
-fn value_in<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn value_in<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     text.lines()
         .rfind(|l| sets(l, key))
         .map(|l| l.trim_start()[key.len() + 1..].trim())
@@ -425,7 +425,7 @@ pub fn light_in(text: &str) -> Option<&str> {
 /// `key`=value put after the commented-out example of its line (#key=),
 /// where its help says to set it, or at its end. Everything else as it was,
 /// the file's own line ends kept.
-fn with_line(text: &str, out_keys: &[&str], key: &str, value: Option<&str>) -> String {
+pub(crate) fn with_line(text: &str, out_keys: &[&str], key: &str, value: Option<&str>) -> String {
     let example = format!("#{key}=");
     let mut out = String::with_capacity(text.len() + 32);
     let mut placed = value.is_none();

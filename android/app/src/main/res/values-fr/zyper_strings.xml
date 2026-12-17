@@ -88,6 +88,8 @@
     <string name="zy_board_clone_tested">dArkOS fonctionne dessus. Pas encore essayée avec ZyperOS.</string>
     <string name="zy_board_clone_untested">Pas encore essayée avec ZyperOS ni dArkOS.</string>
     <string name="zy_board_hint_black">Si l\'écran reste noir, choisissez une autre carte mère et réinstallez.</string>
+    <string name="zy_panel_title">Quel panneau d\'écran a votre %1$s ?</string>
+    <string name="zy_panel_sub">Les appareils sont livrés avec l\'un de deux panneaux, et la carte ne peut pas savoir lequel est le vôtre. Si l\'écran reste noir, réinstallez avec l\'autre.</string>
 
     <!-- Which ZyperOS -->
     <string name="zy_source_title">Quel ZyperOS ?</string>
@@ -143,6 +145,7 @@
     <string name="zy_review_erase_what">Tout ce qu\'elle contient est effacé. Puis %1$s pour %2$s est mis dessus.</string>
     <string name="zy_review_update_what">%1$s remplace le système qu\'elle contient. Les jeux, la musique et les sauvegardes restent.</string>
     <string name="zy_review_board">Carte mère : %1$s.</string>
+    <string name="zy_review_panel">Panneau d\'écran : %1$s.</string>
     <string name="zy_review_motor_added">moteur de vibration ajouté</string>
     <string name="zy_review_motor">Le moteur de vibration que vous avez ajouté tourne dans les jeux, pas tout le temps.</string>
     <string name="zy_review_erase_tick">Effacer %1$s, %2$s</string>
@@ -192,6 +195,7 @@
     <string name="zy_finished_update_what">Mettez-la dans %1$s et allumez-le. Les jeux, la musique et les sauvegardes sont comme avant.</string>
     <string name="zy_finished_put_in">Mettez-la dans votre console et allumez-la.</string>
     <string name="zy_finished_board">Si l\'écran reste noir, choisissez une autre carte mère et réinstallez.</string>
+    <string name="zy_finished_panel">Si l\'écran reste noir, réinstallez avec l\'autre panneau d\'écran.</string>
     <string name="zy_done">Terminé</string>
     <string name="zy_stopped">Arrêté</string>
     <string name="zy_stopped_nothing">Rien n\'a été écrit.</string>

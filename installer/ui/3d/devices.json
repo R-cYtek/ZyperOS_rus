@@ -238,40 +238,39 @@
         { "value": "45", "label": "Systems on its shelves", "note": true },
         { "value": "2", "label": "Sticks, plus rumble" }
       ],
-      "fact_note": "*In testing on the BatleXP G350 (RK3326): display, controls, sticks, speaker, headphones, rumble and USB File Transfer verified on hardware.",
+      "fact_note": "*In testing on the BatleXP G350 (RK3326): display, controls, sticks, speaker, headphones, rumble, USB Wi-Fi adapters and USB File Transfer verified on hardware.",
       "hidden_systems": [],
       "missing": {
         "side-lights": "no side lights; green power LED and hardware charge LED",
         "charge-limit": "external charger IC, which no software can limit",
-        "usb-ask": "USB-C port held in device mode for computer File Transfer",
-        "usb-tethering": "no USB host mode",
-        "hotspot": "no Wi-Fi built in",
-        "player2": "no Wi-Fi built in",
-        "link-cable": "no Wi-Fi or USB host mode"
+        "usb-ask": "not tried on one yet",
+        "usb-tethering": "not tried on one yet",
+        "player2": "not tried on one yet",
+        "link-cable": "not tried on one yet"
       },
       "lines": {
         "summary-gameplay": "Save slots, hotkeys, rumble and shaders.",
         "summary-care": "Battery care and sensible power use.",
-        "summary-connections": "File Transfer over a USB-A to USB-C cable from your computer.",
-        "p2-adapter": "The BatleXP G350 has no built-in Wi-Fi, so NES Player 2 is not available on it.",
-        "p2-ways": "NES Player 2 is not available on the BatleXP G350 (no built-in Wi-Fi).",
-        "xfer-ways": "Use PIN-protected File Transfer over a USB-A to USB-C cable from your computer.",
+        "summary-connections": "File Transfer and system updates, over a USB Wi-Fi adapter or a USB cable.",
+        "p2-adapter": "Phone play needs a USB Wi-Fi adapter that can make a hotspot, or a computer on a USB-A to USB-C cable.",
+        "p2-ways": "A friend joins an NES game from a phone browser over the hotspot of a USB Wi-Fi adapter in the G350, or from a computer on a USB cable.",
+        "xfer-ways": "Use PIN-protected File Transfer over Wi-Fi with a USB Wi-Fi adapter, or over a USB-A to USB-C cable from your computer.",
         "update-usb": "With no Wi-Fi, ZyperOS Installer's Update puts a new version on its card.",
-        "hotspot": "The BatleXP G350 has no built-in Wi-Fi.",
-        "link-cable": "not available on the BatleXP G350.",
+        "hotspot": "A BatleXP G350 with a USB Wi-Fi adapter makes its own hotspot, if the adapter can make one. Scan its QR code from your phone.",
+        "link-cable": "two G350s over Wi-Fi with USB adapters, or a G350 with a Pixel 2 over one USB-C cable (not tried on one yet).",
         "headphones": "The BatleXP G350 takes wired headphones and switches cleanly between its mono speaker and the 3.5 mm jack.",
         "bluetooth": "The BatleXP G350 has no Bluetooth.",
-        "wifi-faq": "The BatleXP G350 has no Wi-Fi, and its one USB-C port takes no Wi-Fi adapter. File Transfer works directly over a USB-A to USB-C cable from your computer.",
+        "wifi-faq": "For Wi-Fi, yes: the BatleXP G350 has none built in, and takes a USB Wi-Fi adapter in its top USB-C port. File Transfer also works over a USB-A to USB-C cable from your computer.",
         "guide": "The guide shows the GKD Pixel 2; the BatleXP G350 installs the same way."
       },
-      "install": "No release carries the BatleXP G350 yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose. It needs no closed files.",
+      "install": "No release carries the BatleXP G350 yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose. It needs no closed files. The installer asks which screen panel it has: keep Panel 0, and if the screen stays black, install again with Panel 1.",
       "after_install": "The BatleXP G350 has no storage of its own: it starts from this card.",
       "faq": [
         {
           "id": "g350-faq",
           "q": "Does it run on the BatleXP G350?",
           "a": [
-            "In testing: the BatleXP G350 (RK3326), from its first card slot (TF1/INT). Panel 0 (ST7703), DDR scaling, controls, both sticks, PWM rumble, speaker and 3.5 mm headphone jack switching, and USB File Transfer over a USB-A to USB-C cable are verified on hardware. Panel 1 (NV3051D) is shipped as an overlay on the boot partition for rev-1 boards. It has no Wi-Fi, no Bluetooth and no side lights."
+            "In testing: the BatleXP G350 (RK3326), from its first card slot (TF1/INT). Panel 0 (ST7703), DDR scaling, controls, both sticks, PWM rumble, speaker and 3.5 mm headphone jack switching, USB Wi-Fi adapters on its top USB-C port, and USB File Transfer over a USB-A to USB-C cable are verified on hardware. Panel 1 (NV3051D), for rev-1 boards, is a choice in ZyperOS Installer. It has no built-in Wi-Fi, no Bluetooth and no side lights."
           ],
           "link": "See the page for the G350"
         }
@@ -515,7 +514,7 @@
         "wifi-faq": "No: the Anbernic RG35XX SP has Wi-Fi built in.",
         "guide": "The guide shows the GKD Pixel 2; the RG35XX SP installs the same way."
       },
-      "install": "No release carries the Anbernic RG35XX SP yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose, to the card in its first slot (TF1/INT).",
+      "install": "No release carries the Anbernic RG35XX SP yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose, to the card in its first slot (TF1/INT). The installer asks which screen panel it has: keep the plus panel, the one most units have, and if the screen stays black, install again with the V2 panel.",
       "faq": [
         {
           "id": "rg35xxsp-faq",

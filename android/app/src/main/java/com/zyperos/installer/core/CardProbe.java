@@ -28,10 +28,18 @@ public final class CardProbe {
         /** The label of its games partition, or of its largest one for a card with no ZyperOS; null for none */
         public final String label;
 
+        /** Where its boot partition starts, in bytes, for a ZyperOS card; -1 for the rest */
+        public final long bootStart;
+
         Card(String system, boolean started, String label) {
+            this(system, started, label, -1);
+        }
+
+        Card(String system, boolean started, String label, long bootStart) {
             this.system = system;
             this.started = started;
             this.label = label;
+            this.bootStart = bootStart;
         }
     }
 
@@ -112,6 +120,7 @@ public final class CardProbe {
             return new Card(null, true, label(d, 0));
         }
         String system = null;
+        long bootStart = -1;
         String games = null;
         String largest = null;
         long largestSectors = -1;
@@ -120,7 +129,10 @@ public final class CardProbe {
             if (p == null) continue;
             String l = label(d, p.start * UpdatePlanner.SECTOR);
             // The boot partition is the first: its label names the system
-            if (first && l != null && labels.contains(l)) system = l;
+            if (first && l != null && labels.contains(l)) {
+                system = l;
+                bootStart = p.start * UpdatePlanner.SECTOR;
+            }
             first = false;
             if (isGames(l) && games == null) games = l;
             if (p.sectors > largestSectors) {
@@ -128,7 +140,30 @@ public final class CardProbe {
                 largest = l;
             }
         }
-        if (system != null) return new Card(system, games != null, games);
+        if (system != null) return new Card(system, games != null, games, bootStart);
         return new Card(null, true, largest);
+    }
+
+    /** The most of a card's boot file read for its panel line (the desktop's panels.rs, MAX_TXT) */
+    public static final long MAX_BOOT_TXT = 64 * 1024;
+
+    /**
+     * The row of {@code panels} the card's own boot file picks (PanelBoot.rowIn), read from its boot
+     * partition with the FAT reader the writer's image edit uses: what an update keeps. Null for a
+     * card with no ZyperOS, no boot file, no line, a boot file over MAX_BOOT_TXT, or a boot partition
+     * this can't read: the card's
+     * reading goes on without it.
+     */
+    public static String panelOf(Disk d, Card card, InstallerData.Panels panels) {
+        if (card.system == null || card.bootStart < 0 || panels == null) return null;
+        try {
+            // A boot file is a few KB: one the card says is bigger is no line at all
+            byte[] file = BootFat.open(d, card.bootStart).read(panels.bootTxt, MAX_BOOT_TXT);
+            if (file == null) return null;
+            InstallerData.Panel row = PanelBoot.rowIn(panels, new String(file, StandardCharsets.UTF_8));
+            return row == null ? null : row.id;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 }
