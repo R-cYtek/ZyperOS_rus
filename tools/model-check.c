@@ -564,8 +564,7 @@ static void rgb20s(void)
 }
 
 /* The Anbernic RG35XX SP's as src/device/rg35xxsp_model.c draws it from
- * rg35xxsp_measures.h, its keys read open flat and its lid drawn standing
- * open: every key on the base under the hinge,
+ * rg35xxsp_measures.h, open flat: every key on the base under the hinge,
  * inside the body and clear of the others, the volume key on the left and
  * POWER on the right across the base's side, the shoulders side by side on
  * the base's top behind the lid, and as tall in the tutorial and on the
@@ -635,15 +634,10 @@ static void rg35xxsp(void)
 	   m->front.s * m->body_h < 1.03f * p2->front.s * p2->body_h &&
 	   m->tab.s * m->body_h > 0.97f * p2->tab.s * p2->body_h && m->tab.s * m->body_h < 1.03f * p2->tab.s * p2->body_h,
 	   "rg35xxsp: as tall in the tutorial and on the Controls tab as the Pixel 2");
-	/* Its lid stands open toward the eye, so its turns are drawn smaller
-	 * than the R36S's, and its kept tutorial box still in the tutorial's
-	 * column (276 units) */
-	ck(RG35XXSP_LID_OPEN > 90.0f && RG35XXSP_LID_OPEN < 180.0f &&
-	   m->right.s * m->body_h > 0.75f * r->right.s * r->body_h &&
-	   m->right.s * m->body_h < 1.0f * r->right.s * r->body_h &&
-	   m->back.s * m->body_h > 0.75f * r->back.s * r->body_h && m->back.s * m->body_h < 1.0f * r->back.s * r->body_h &&
-	   m->keep_tour.l >= 0 && m->keep_tour.l + m->keep_tour.w <= 276,
-	   "rg35xxsp: its lid standing open, its sides and back smaller than the R36S's, its tutorial box in the column");
+	ck(m->right.s * m->body_h > 0.97f * r->right.s * r->body_h &&
+	   m->right.s * m->body_h < 1.03f * r->right.s * r->body_h &&
+	   m->back.s * m->body_h > 0.97f * r->back.s * r->body_h && m->back.s * m->body_h < 1.03f * r->back.s * r->body_h,
+	   "rg35xxsp: its sides and back as tall as the R36S's");
 	ck(m->flat && m->keep_tour.w > 0 && m->keep_tab.w > 0, "rg35xxsp: drawn flat, its kept boxes");
 	ck(m->flat && near(m->flat->screen.w / m->flat->screen.h, 4.0f / 3.0f) &&
 	   m->flat->screen.w < m->flat->glass.w && m->flat->screen.h < m->flat->glass.h,

@@ -515,7 +515,7 @@ def g350():
 
 
 # The Anbernic RG35XX SP (--device rg35xxsp, src/device/rg35xxsp_model.c),
-# its own handheld: a clamshell, its lid standing open, every key on the base under the
+# its own handheld: a clamshell open flat, every key on the base under the
 # hinge: the d-pad left and A B X Y right, MENU in the middle over them,
 # SELECT and START either side of the middle at the bottom, the volume key on
 # the left side and POWER on the right, the shoulders on the base's top
