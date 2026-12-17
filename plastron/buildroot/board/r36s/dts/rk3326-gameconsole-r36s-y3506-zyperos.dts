@@ -26,9 +26,9 @@
  * (board/r36s/boot-prelude.cmd). This tree alone drives no Y3506 panel.
  *
  * The trees of the board's earlier revisions, Y3506_V03 and V04, name the
- * amplifier line without use-ext-amplifier (the class D behind it), and
- * some of them other pins for SELECT and FN or for the jack: none of them
- * has an overlay yet.
+ * amplifier line without use-ext-amplifier (the class D behind it, as the
+ * 2551's), and some of them other pins for SELECT and FN or for the jack:
+ * of them only the V04 marked 2548 has an overlay (clone-ss2548).
  */
 #include "rk3326-gameconsole-r36s-zyperos.dts"
 

@@ -41,9 +41,9 @@ pub const PANELS: [&str; 10] = ["0", "1", "2", "3", "4", "4v22", "plus", "rgb20s
 /// board/r36s/overlays/README, and its scripts/r36s-clone-check.py's
 /// BOARDS): the only values zy_clone= is ever given here. None of them is
 /// one of PANELS, so a value says which line it goes on.
-pub const CLONES: [&str; 18] = [
+pub const CLONES: [&str; 19] = [
     "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "k36p4", "ultrav1",
-    "ultrav2", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4",
+    "ultrav2", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548",
 ];
 
 /// The handhelds a board's zy_handheld= line names (boot-prelude.cmd): each
@@ -207,8 +207,10 @@ pub const NOT_SURE: &str = "not-sure";
 /// Y3506_V05_20251215, one row for each of its two marks, 2551 and 2601,
 /// each with a panel of its own (its Panel 3 and Panel 5), and a row for
 /// each of the Y3506's other three panels (1, 2 and 4), from device trees
-/// made for them, for a board whose screen stays black with its mark's.
-pub const BOARDS: [Board; 43] = [
+/// made for them, for a board whose screen stays black with its mark's; and
+/// board Y3506_V04_20250529 marked 2548, from its own tree: Panel 2's panel,
+/// its own sound and battery.
+pub const BOARDS: [Board; 44] = [
     Board { id: NOT_SURE, name: "Not sure", group: "common", panel: None, clone: None, tested: false, handheld: None, parts: None },
     // R36S-V12 2023-08-18 Panel 4: panel 4, as on Sylver's unit, the board
     // ZyperOS's R36S card was first started on (docs/devices/r36s.md)
@@ -281,6 +283,8 @@ pub const BOARDS: [Board; 43] = [
     clone("ssp1", "Y3506 · Panel 1", false),
     clone("ssp2", "Y3506 · Panel 2", false),
     clone("ssp4", "Y3506 · Panel 4", false),
+    // Y3506_V04_20250529 marked 2548: Panel 2's panel, its own sound
+    clone("ss2548", "Y3506_V04_20250529 · 2548 (Panel 2)", false),
     // Each overlay by its own name, for a player who knows the panel, or is
     // trying them in r36s-boot.txt's order (0, 4v22, 2, 3, 1). Where each
     // one's init sequence comes from: overlays/README (lcdyk0517/arkos4clone
