@@ -385,10 +385,11 @@ static void rg35xxsp(void)
 	   !p->chords.lr2_taps && p->chords.home_chord && !p->chords.battery_chord &&
 	   !p->chords.stick_dpad,
 	   "rg35xxsp: brightness on MENU+VOL, MENU on press, Home, no taps or battery lights, no stick");
-	ck(p->model == NULL && !p->model_borrowed && !p->bluetooth && p->gpu_shaders && p->gpu_frames &&
+	ck(p->model == &td_model_rg35xxsp && !p->model_borrowed && p->model->art == TD_ART_RG35XXSP &&
+	   !p->bluetooth && p->gpu_shaders && p->gpu_frames &&
 	   p->speaker_mono && !p->rumble && !p->player2 && !p->usb_shared_port && p->wifi == DEV_WIFI_BUILTIN,
-	   "rg35xxsp: no model yet, no Bluetooth, GPU shaders and frames, one speaker, no motor until the "
-	   "joypad driver is in, no Player 2, a port of its own and built-in Wi-Fi");
+	   "rg35xxsp: its own drawing (rg35xxsp_model.c), no Bluetooth, GPU shaders and frames, one speaker, "
+	   "no motor until one is felt, no Player 2, a port of its own and built-in Wi-Fi");
 	ck(!p->fn_switch && !p->screen_colors && p->batt_empty_mv == 0,
 	   "rg35xxsp: no mute switch, no Screen Colors (this kernel has no gamma table), and no empty "
 	   "voltage until its cutoff is measured");

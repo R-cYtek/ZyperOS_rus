@@ -79,9 +79,9 @@ const device_profile device_profile_rg35xxsp = {
 	.input = RG35XXSP_INPUT,
 	.buttons = rg35xxsp_buttons,
 	.n_buttons = (int)(sizeof rg35xxsp_buttons / sizeof rg35xxsp_buttons[0]),
-	/* None yet: the tutorial shows no handheld beside its lessons until
-	 * one is measured from a real SP */
-	.model = NULL,
+	/* The open clamshell, from the maker's pictures until a unit is
+	 * measured (src/device/rg35xxsp_model.c) */
+	.model = &td_model_rg35xxsp,
 	/* The RTL8821CS is on the board (plastron's kernel and firmware); no
 	 * Bluetooth radio is built */
 	.bluetooth = false,
