@@ -35,3 +35,15 @@ export function call(path, { method = "GET", form, headers = {}, cookie, envOver
 export const sessionOf = r => { const m = (r.headers.get("set-cookie") || "").match(/zb_s=([^;]+)/); return m ? "zb_s=" + m[1] : null; };
 // A stand-in for the send_email binding that keeps what it was asked to send
 export function mailbox() { const sent = []; return { sent, send: async m => { sent.push(m); return { messageId: "m" + sent.length }; } }; }
+
+// A signed-in person: [cookie, id]
+import { startSession } from "../src/auth/session.js";
+export async function signedIn(name = "sami", o = {}) {
+  const id = await person(name, o);
+  if (o.github) {
+    await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id, login) VALUES ('github', ?, ?, ?)").bind("gh" + id, id, o.github).run();
+    await env.DB.prepare("INSERT INTO role_cache (login, role, checked_at) VALUES (?, ?, ?)").bind(o.github, o.maint ? "maint" : "dev", Date.now()).run();
+  }
+  const c = await startSession(env, id);
+  return ["zb_s=" + c.match(/zb_s=([^;]+)/)[1], id];
+}

@@ -9,10 +9,20 @@ import { endSession } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
 import { mePage, setNotify } from "./pages/me.js";
 import { boardPage } from "./pages/board.js";
+import { newPage, sendNew } from "./pages/new.js";
+import { requestPage } from "./pages/request.js";
+import { toggleVote, toggleFollow, similar } from "./requests.js";
+import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
 
 const ROUTES = [
-  ["GET", /^\/board\/?$/, () => boardPage()],
+  ["GET", /^\/board\/?$/, (req, env, ctx, m, url) => boardPage(req, env, url)],
+  ["GET", /^\/board\/new$/, (req, env, ctx, m, url) => newPage(req, env, url)],
+  ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
+  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await similar(env.DB, (url.searchParams.get("q") || "").slice(0, 400), url.searchParams.get("handheld") || ""))],
+  ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m) => requestPage(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],
   ["GET", /^\/board\/signin$/, (req, env, ctx, m, url) => signinPage(req, env, url)],
   ["POST", /^\/board\/signin\/email$/, (req, env) => askLink(req, env)],
   ["GET", /^\/board\/signin\/email\/([\w-]+)$/, (req, env, ctx, m, url) => openLink(req, env, m[0], url)],
