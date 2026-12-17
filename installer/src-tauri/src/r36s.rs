@@ -917,8 +917,10 @@ pub(crate) mod tests {
         let text = boot_txt(&into_boot(lit(), "v21").unwrap()).unwrap();
         assert_eq!(text, with_light(&with_board(CARDS, "4v22"), Some("green")));
         assert_eq!((panel_in(&text), light_in(&text)), (Some("4v22"), Some("green")));
-        let at = text.find("\n#zy_light=green\n").expect("its help's example");
-        assert!(text[at..].starts_with("\n#zy_light=green\nzy_light=green\n"), "after its example");
+        // Line by line: a Windows checkout ends its lines with CRLF
+        let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+        let at = lines.iter().position(|l| *l == "#zy_light=green").expect("its help's example");
+        assert_eq!(lines[at + 1], "zy_light=green", "after its example");
         let out = into_boot(lit(), "v30").unwrap();
         assert_eq!(light_in(&boot_txt(&out).unwrap()), Some("blue"));
         assert_eq!(light_in(&boot_txt(&into_boot(lit(), "v22-2534").unwrap()).unwrap()), Some("blue"));
