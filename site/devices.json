@@ -467,15 +467,15 @@
       "name": "Anbernic RG35XX SP",
       "short": "RG35XX SP",
       "test": true,
-      "size_mm": [89, 139.5],
+      "size_mm": [89, 152],
       "color": { "hex": "#b3b7bc", "of": "silver", "source": "the silver RG35XX SP of Anbernic's six views, its lid open flat (tools/build-rg35xxsp-model.py)" },
       "model": {
         "glb": "models/rg35xxsp.glb",
         "poster": "models/rg35xxsp-poster.webp",
         "thumb": "models/rg35xxsp-thumb.png",
         "music": "models/rg35xxsp-music.png",
-        "poster_px": [1040, 1440],
-        "frame_mm": 163.5,
+        "poster_px": [1040, 1500],
+        "frame_mm": 170.31,
         "label": "Silver Anbernic RG35XX SP",
         "studio": { "env": 0.96, "tone": 0.58, "softbox": 0.35, "coat": 0.2 }
       },

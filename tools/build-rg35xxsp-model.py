@@ -187,11 +187,17 @@ BACK=BASE_D/2
 LEDGE=4.0            # the base's top, behind the hinge
 LID_LOW=6.0          # the lid's bottom edge, over the hinge
 LID_FRONT=FRONT-LID_D  # open flat, the lid stands in front of the base's face (the side views)
-# How far the lid stands open from the base: 135 degrees, as a hand holds it
-# (the maker's photo of the back with the lid open), not a measure; the lid
-# turns about the hinge's axis 180 less this toward the front (rg35xxsp_measures.h's
-# RG35XXSP_LID_OPEN)
+# The SP as a hand holds it (the maker's photo of one held, from behind, the
+# lid open): not measures, a pose.
+# How far the lid stands open from the base: 135 degrees; the lid turns
+# about the hinge's axis 180 less this toward the front.
 LID_OPEN=135.0
+# And the whole SP leant back about the left-right axis through its middle,
+# the base's bottom toward the viewer: 50 degrees, so the glass faces the
+# camera nearly square (leant back 5 degrees, the lid's 45 less this) and
+# the base's face, at 50 degrees, still shows every key. The launcher's own
+# drawing (src/device/rg35xxsp_model.c) stays open flat, for its keys.
+HOLD=50.0
 
 # The base: from its bottom edge to its top behind the hinge, its bottom
 # corners r 3.5, its top ones r 1.5 (GUESS)
@@ -356,6 +362,12 @@ for x,z in [(-38.5,-1.0),(38.5,-1.0),(-40.5,-13.0),(40.5,-13.0),(-40.5,-74.5),(4
 
 # One shell from the base, the lid and the hinge, so they light as one
 body=joined('Shell',[body,lid])
+# The whole SP as held: everything turned HOLD degrees about the left-right
+# axis, its top away from the viewer, its bottom toward
+bpy.context.view_layer.update()
+held=Matrix.Rotation(math.radians(-HOLD),4,'X')
+for ob in objects:
+    ob.matrix_world=held@ob.matrix_world
 
 for ob in objects:
     if ob.type=='MESH': normals(ob)
@@ -447,11 +459,10 @@ if '--render' in sys.argv:
         scene.render.filepath=str(OUT/(name+'.png'))
         bpy.ops.render.render(write_still=True)
     inspection.hide_render=True
-    # The Pixel 2 poster's scale: 8.807 px a millimetre. With the lid
-    # standing open the SP is about 140 tall, and its lid, nearer the
-    # camera, wider than the body: POSTER_W x POSTER_H px
+    # The Pixel 2 poster's scale: 8.807 px a millimetre. Held, its lid
+    # open, the SP is 152 tall: POSTER_W x POSTER_H px
     root.rotation_euler=(Matrix.Rotation(-.28,4,'Z')).to_euler()
-    pw,ph=int(os.environ.get('POSTER_W','1040')),int(os.environ.get('POSTER_H','1440'))
+    pw,ph=int(os.environ.get('POSTER_W','1040')),int(os.environ.get('POSTER_H','1500'))
     perspective(max(pw,ph)*109/960)
     scene.render.resolution_x=pw; scene.render.resolution_y=ph
     scene.render.film_transparent=True
