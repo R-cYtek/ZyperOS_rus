@@ -310,6 +310,13 @@ EXTRA = {
     "about-3": ("demo", "PS1", ["--about", "3"]),
     "about-4": ("demo", "PS1", ["--about", "4"]),
     "about-5": ("demo", "PS1", ["--about", "5"]),
+    # MENU > About > Report a Bug: the code alone (no Wi-Fi), its logs
+    # going, sent and not sent, and Y's What It Sends
+    "report-off": ("demo", "PS1", ["--report", "off"]),
+    "report-sending": ("demo", "PS1", ["--report", "sending"]),
+    "report-sent": ("demo", "PS1", ["--report", "sent"]),
+    "report-failed": ("demo", "PS1", ["--report", "failed"]),
+    "report-what": ("demo", "PS1", ["--report", "what"]),
     "controls-0": ("demo", "PS1", ["--controls", "0"]),
     "controls-1": ("demo", "PS1", ["--controls", "1"]),
     "controls-2": ("demo", "PS1", ["--controls", "2"]),

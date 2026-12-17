@@ -103,7 +103,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 		return PT_SYSTEM;
-	case PM_ABOUT: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
+	case PM_ABOUT: case PM_REPORT: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
 		return PT_ABOUT;
 	case PM_ROWS:
 		break;
@@ -851,6 +851,10 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_CHANNEL]      = (menu_row){ T(S_UPDATE_CHANNEL),
 	                                   u->update_test ? T(S_UPDATE_CHANNEL_TEST) : T(S_UPDATE_CHANNEL_STABLE), true };
 	full[PM_ABOUT]        = (menu_row){ T(S_SYSMENU_ABOUT), NULL, true  };
+	/* A QR code that opens the Board's bug form filled in, the logs with it
+	 * while Wi-Fi is on (src/report_screen.h). Needs nothing to open: no
+	 * Wi-Fi is the code alone. */
+	full[PM_REPORT]       = (menu_row){ T(S_REPORT_ROW), NULL, true  };
 	/* Any game by its name, typed (src/search.h) */
 	full[PM_SEARCH]       = (menu_row){ T(S_SYSMENU_SEARCH), NULL, true  };
 	/* Warmer colors for the night (src/panelgamma.h): its value the mode;

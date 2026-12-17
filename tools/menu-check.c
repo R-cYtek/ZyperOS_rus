@@ -907,6 +907,18 @@ static void zyperos_menu_online(void)
 		   "Delete All last, with what it gives back");
 	}
 
+	/* Report a Bug (src/report_screen.h, DESIGN.md 11.84): right after
+	 * About ZyperOS, in the About tab; it needs nothing to open (no Wi-Fi is
+	 * the code alone), so it is live in every state, says nothing in its
+	 * value column, and opens a screen, so it is plain. */
+	printf("the Report a Bug row:\n");
+	ck(!strcmp(rows[PM_REPORT].label, "Report a Bug"), "it is there");
+	ck(rows[PM_REPORT].live, "and live with the radio down and nobody signed in");
+	ck(!rows[PM_REPORT].value, "and says nothing in the value column");
+	ck(PM_REPORT == PM_ABOUT + 1 && sys_menu_tab_of(PM_REPORT) == PT_ABOUT,
+	   "and sits right after About ZyperOS, in About");
+	ck(b.sound[PM_REPORT] == 0, "a row that opens a screen is plain");
+
 	/* Controls needs nothing of the device - no network, no account, no
 	 * card - so it is live in every state this menu can be in, and it sits
 	 * with About at the end where the rows you only read live. */
@@ -914,7 +926,8 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_CONTROLS].label, "Controls"), "it is there");
 	ck(rows[PM_CONTROLS].live, "and live with the radio down and nobody signed in");
 	ck(!rows[PM_CONTROLS].value, "and says nothing in the value column");
-	ck(PM_CONTROLS == PM_TOUR - 1, "and sits just above Show Tutorial");
+	ck(PM_CONTROLS == PM_TOUR - 1 && PM_CONTROLS == PM_REPORT + 1,
+	   "and sits between Report a Bug and Show Tutorial");
 
 	/* The tutorial again (DESIGN.md 11.10): drawn from shapes, so it needs
 	 * no library, no network and no account, and it sits between the two
@@ -948,10 +961,11 @@ static void zyperos_menu_online(void)
 		tn = sys_menu_tab_rows(&u, PT_ABOUT, tab);
 		ck(dn == n - 1 && !has_label(dr, dn, "Developer Tools") && !strcmp(dr[dn - 1].label, "Show Tutorial"),
 		   "Developer Mode off: no row, and Show Tutorial closes About again");
-		ck(tn == 3 && tab[tn - 1] == PM_TOUR, "About's tab is its three rows");
+		ck(tn == 4 && tab[0] == PM_ABOUT && tab[1] == PM_REPORT && tab[tn - 1] == PM_TOUR,
+		   "About's tab is its four rows, Report a Bug second");
 		u.no_devtools = false;
 		tn = sys_menu_tab_rows(&u, PT_ABOUT, tab);
-		ck(tn == 4 && tab[tn - 1] == PM_DEVTOOLS, "with it on, four, Developer Tools last");
+		ck(tn == 5 && tab[tn - 1] == PM_DEVTOOLS, "with it on, five, Developer Tools last");
 		/* The Developer Mode row and this one go together on a release
 		 * image (sysmenu_screen.c's devtools_offered): neither without it */
 		u.no_developer = true;

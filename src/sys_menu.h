@@ -179,7 +179,7 @@ typedef enum {
 	PM_LIGHTS,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* About */
-	PM_ABOUT, PM_CONTROLS, PM_TOUR,
+	PM_ABOUT, PM_REPORT, PM_CONTROLS, PM_TOUR,
 	PM_DEVTOOLS,
 	PM_ROWS
 } pm_row;
@@ -324,9 +324,10 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * together (a tab shows its own, but the build for every tab, PT_TABS, holds
  * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 was
  * room again. The two accounts in Connections made 47, and 48 is room again.
+ * Report a Bug in About (1.1.2) made 49, and 52 is room again.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
-#define MENU_MAX_ROWS 48
+#define MENU_MAX_ROWS 52
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the

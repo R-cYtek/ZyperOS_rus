@@ -34,6 +34,7 @@
 #include "collect_screen.h"
 #include "devmode.h"
 #include "devtools_screen.h"
+#include "report_screen.h"
 #include "esmedia.h"
 #include "folderart.h"
 #include "homesys_screen.h"
@@ -3272,6 +3273,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_SCREEN:       screen_colors_page(a, NULL, NULL, NULL); return MENU_CHANGED;
 	case PM_UPDATE:       update_screen(a); break;
 	case PM_ABOUT:        about_screen(a); break;
+	case PM_REPORT:       report_screen(a); break;
 	case PM_DEVTOOLS:     devtools_screen(a); break;
 	/* A game by its name: the menu closes once one is picked, and it starts */
 	case PM_SEARCH:

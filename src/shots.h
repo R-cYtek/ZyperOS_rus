@@ -107,6 +107,8 @@ extern float shot_about_scroll;
 /* --devtools WHAT: Developer Tools' list or one of its pages
  * (src/devtools_screen.h, devtools_shot); NULL for none */
 extern const char *shot_devtools;
+/* --report STATE: MENU > About > Report a Bug (src/report_screen.h) */
+extern const char *shot_report;
 extern int shot_language;
 extern int shot_music_page;
 extern int shot_music_steps;
