@@ -771,3 +771,7 @@ input[type=radio]:focus-visible { outline: 3px solid var(--accent-ink); outline-
 .megrid > aside, .megrid > div:last-child { margin-top: 0; }
 .danger { margin: 10px 0 0; font-size: 14px; }
 .danger a { color: var(--warning); }
+/* The form filled in from a handheld's QR code */
+.fromhh { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--radius-card); border: 1px solid var(--accent-ink); background: var(--surface); }
+.fromhh p { margin: 0; }
+.fromhh span { color: var(--text-dim); }

@@ -23,6 +23,10 @@ export function pickHandheld(f, kind) {
 // A board only for a handheld that has boards, and only one of the Installer's names
 // How a bug's version got onto the card: the Installer's three ways, or System Update
 export const INSTALLS = ["Installer: Erase and install", "Installer: Update card", "Installer: Update over Flash Drive", "System Update on the handheld"];
+// A test build's version as a handheld names it (1.1.2-r36sfeat.1), and the
+// Last Restart code ("K1W · 0.6 s"): checked, so a link cannot put anything else on a request
+export const TEST_VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}(-[0-9a-z]{1,16}(\.[0-9a-z]{1,8}){0,3})?$/i;
+export const cleanRestart = s => { const v = String(s || "").replace(/\u00a0/g, " ").trim(); return /^[A-Z][A-Z0-9]{1,3}( · \d{1,6}(\.\d{1,2})? s)?$/.test(v) ? v : null; };
 export const pickBoard = (f, hh) => BOARD_HANDHELDS.includes(hh) && BOARD_NAMES.has(String(f.get("board") || "")) ? String(f.get("board")) : null;
 
 export const TITLE_MAX = 120, BODY_MAX = 5000;
@@ -127,8 +131,9 @@ export async function postRequest(env, p, f) {
   const board = pickBoard(f, hh);
   const vs = await versions(env);
   const ver = String(f.get("found_on") || "");
-  if (kind === "bug" && !vs.includes(ver) && ver !== "I don't know") return { error: "Pick the version (MENU > About ZyperOS shows it), or I don't know.", status: 400 };
-  const found = kind === "bug" && vs.includes(ver) ? ver : null;
+  if (kind === "bug" && !vs.includes(ver) && !TEST_VERSION.test(ver) && ver !== "I don't know") return { error: "Pick the version (MENU > About ZyperOS shows it), or I don't know.", status: 400 };
+  const found = kind === "bug" && (vs.includes(ver) || TEST_VERSION.test(ver)) ? ver : null;
+  const restart = kind === "bug" ? cleanRestart(f.get("restart")) : null;
   const installed = kind === "bug" && INSTALLS.includes(String(f.get("installed"))) ? String(f.get("installed")) : null;
   if (!title) return { error: "Give it a title: one line that says what it is.", status: 400 };
   if (p.blocked) return { error: "You cannot post here.", status: 403 };
@@ -137,9 +142,9 @@ export async function postRequest(env, p, f) {
   if (n >= lim) return { error: `You posted ${lim} today. Try again tomorrow.`, status: 429 };
   if (f.get("confirm") !== "new") {
     const sim = await similar(env.DB, title + " " + body, hh);
-    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "" } };
+    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "" } };
   }
-  const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, person_id: p.id, status: "new" });
+  const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: "new" });
   await addVote(env.DB, id, p.id);
   await addEvent(env.DB, id, "Posted by " + p.name, p.id);
   return { id };

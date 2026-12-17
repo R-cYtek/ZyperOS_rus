@@ -93,7 +93,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   }
   return page({ title: r.title, person: p || null, description: r.body || undefined, crumb: `#${r.id}`, body: html`${sent}
 <div class="rq"><article>
-<p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · found on ${r.found_on}` : ""}${r.installed ? html` · ${r.installed}` : ""} · #${r.id}</p>
+<p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · found on ${r.found_on}` : ""}${r.installed ? html` · ${r.installed}` : ""}${r.restart ? html` · Last Restart ${r.restart}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>
 ${originLine(r)}
 ${track(r, ev)}

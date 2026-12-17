@@ -1,7 +1,28 @@
 // Post a bug or an idea: the kind first, then its form.
 import { html, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
-import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS } from "../requests.js";
+import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
+import { HANDHELD_IDS } from "../gen/devices.js";
+import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
+
+// What a handheld's "Report a bug" QR code carries: which it is (hh), its
+// version (v), its board as the Installer wrote it on the card (b: the board's
+// id; c: a clone's; p: a panel's, which several boards share) and its Last
+// Restart code (rs). Each is checked; anything else is left out.
+const HH_KEYS = ["from", "hh", "v", "b", "c", "p", "rs"];
+function fromHandheld(url) {
+  const q = url.searchParams;
+  if (q.get("from") !== "hh") return null;
+  const hh = HANDHELD_IDS[q.get("hh")] || "";
+  const v = String(q.get("v") || "");
+  const panel = String(q.get("p") || "");
+  const exact = BOARD_IDS[q.get("b")] || BOARD_BY_CLONE[q.get("c")] || (BOARD_BY_PANEL[panel] && BOARD_BY_PANEL[panel].length === 1 ? BOARD_BY_PANEL[panel][0] : "");
+  const fits = !exact && BOARD_BY_PANEL[panel] ? { label: `Boards with panel ${panel}`, names: BOARD_BY_PANEL[panel] } : null;
+  // The link itself, its checked keys only, to come back to after signing in
+  const keep = new URLSearchParams(); for (const k of HH_KEYS) if (q.get(k)) keep.set(k, String(q.get(k)).slice(0, 40));
+  return { handheld: hh, found_on: TEST_VERSION.test(v) ? v : "", board: BOARD_HANDHELDS.includes(hh) ? exact : "", fits: BOARD_HANDHELDS.includes(hh) ? fits : null,
+    restart: cleanRestart(q.get("rs")) || "", hhq: keep.toString() };
+}
 import { page } from "./layout.js";
 import { STATUS } from "./parts.js";
 import { px } from "./pixel.js";
@@ -14,6 +35,8 @@ const COPY = {
 
 export async function newPage(req, env, url, draft = {}, error = "") {
   const kind = draft.kind || url.searchParams.get("kind");
+  const hhd = kind === "bug" && !draft.kind ? fromHandheld(url) : null;
+  if (hhd) draft = { ...hhd, ...Object.fromEntries(Object.entries(draft).filter(([, v]) => v)) };
   const p = await currentPerson(req, env);
   if (kind !== "bug" && kind !== "idea") {
     return page({ title: "Post a bug or idea", person: p || null, body: html`<h1>Post a bug or idea</h1>
@@ -31,6 +54,8 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <div class="formgrid">
 <form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}">
+${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
+${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>Filled in from your handheld.</b> <span>${[draft.handheld, draft.board, draft.found_on, draft.restart ? `Last Restart ${draft.restart}` : ""].filter(Boolean).join(" · ")}</span><br><span class="small">Check it, then say what happened.</span></p></div>` : ""}
 <div class="field"><label for="title"><span>${c.title}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
 <input id="title" name="title" maxlength="${TITLE_MAX}" required value="${draft.title || ""}" autocomplete="off" placeholder="${kind === "bug" ? "The screen stays black after sleep" : "Hide games I finished"}">
 <div class="similar" data-similar aria-live="polite"></div></div>
@@ -40,10 +65,10 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <select id="handheld" name="handheld"${kind === "bug" ? " required" : ""}>
 <option value=""${draft.handheld ? "" : " selected"} disabled>Pick your handheld</option>${handhelds().map(h => html`<option${BOARD_HANDHELDS.includes(h) ? " data-boards" : ""}${h === "Another handheld" ? " data-other" : ""}${h === draft.handheld ? " selected" : ""}>${h}</option>`)}</select></div>
 ${kind === "bug" ? html`<div class="field cell-ver"><label for="found_on"><span>ZyperOS version</span></label>
-${sel("found_on", "found_on", "Pick the version", [...vs, "I don't know"], draft.found_on, true)}<p class="hint">MENU &gt; About ZyperOS shows it.</p></div>` : ""}
+${sel("found_on", "found_on", "Pick the version", [...(draft.found_on && !vs.includes(draft.found_on) && draft.found_on !== "I don't know" ? [draft.found_on] : []), ...vs, "I don't know"], draft.found_on, true)}<p class="hint">MENU &gt; About ZyperOS shows it.</p></div>` : ""}
 <div class="field cell-other"><label for="handheld_other"><span>Which handheld?</span></label><input id="handheld_other" name="handheld_other" maxlength="40" value="${draft.handheld_other || ""}" placeholder="Anbernic RG35XX SP" autocomplete="off"></div>
 ${kind === "bug" ? html`<div class="field cell-board"><label for="board"><span>Board</span><span class="opt">optional</span></label>
-<select id="board" name="board"><option value=""${draft.board ? "" : " selected"}>Not sure</option>${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === draft.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select>
+<select id="board" name="board"><option value=""${draft.board ? "" : " selected"}>Not sure</option>${draft.fits ? html`<optgroup label="${draft.fits.label}">${draft.fits.names.map(n => html`<option>${n}</option>`)}</optgroup>` : ""}${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === draft.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select>
 <p class="hint">Printed on the board under the back cover, as ZyperOS Installer's Board step lists it. Not sure? Add a picture of it after you send.</p></div>
 <div class="field cell-inst"><label for="installed"><span>How you installed it</span><span class="opt">optional</span></label>
 <select id="installed" name="installed"><option value=""${draft.installed ? "" : " selected"}>Not sure</option>${INSTALLS.map(o => html`<option${o === draft.installed ? " selected" : ""}>${o}</option>`)}</select></div>` : ""}
@@ -64,7 +89,10 @@ export async function sendNew(req, env, url) {
   const f = await req.formData();
   const p = await currentPerson(req, env);
   const kind = f.get("kind") === "bug" ? "bug" : "idea";
-  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/new?kind=${kind}`));
+  // Back to the same form after signing in, with the handheld's link if it came from one
+  const hhq = kind === "bug" ? new URLSearchParams(String(f.get("hhq") || "")) : null;
+  const back = hhq && hhq.get("from") === "hh" ? `&${new URLSearchParams([...hhq].filter(([k]) => HH_KEYS.includes(k))).toString()}` : "";
+  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/new?kind=${kind}${back}`));
   const out = await postRequest(env, p, f);
   if (out.id) return redirect(`/board/${out.id}?sent=1`);
   if (out.similar) {
@@ -77,6 +105,6 @@ export async function sendNew(req, env, url) {
 <input type="hidden" name="confirm" value="new"><button class="btn pri full" type="submit">No, mine is new</button></form>
 <p><a class="back" href="${`/board/new?kind=${d.kind}`}">‹ Back to edit</a></p>` });
   }
-  if (out.status === 400) return newPage(req, env, url, { kind, ...Object.fromEntries(["title", "body", "handheld", "handheld_other", "board", "found_on", "installed"].map(k => [k, String(f.get(k) || "")])) }, out.error);
+  if (out.status === 400) return newPage(req, env, url, { kind, ...Object.fromEntries(["title", "body", "handheld", "handheld_other", "board", "found_on", "installed", "restart", "hhq"].map(k => [k, String(f.get(k) || "")])) }, out.error);
   return page({ title: "Not now", status: out.status, body: html`<h1>Not now</h1><p class="sub">${out.error}</p><p><a href="/board">Back to the board</a></p>` });
 }

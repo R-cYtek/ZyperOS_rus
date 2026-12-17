@@ -19,7 +19,7 @@ export async function identitiesOf(db, personId) {
   return (await db.prepare("SELECT provider, provider_id, login FROM identities WHERE person_id = ?").bind(personId).all()).results;
 }
 
-const REQUEST_FIELDS = ["kind", "title", "body", "status", "area", "handheld", "board", "found_on", "installed", "person_id",
+const REQUEST_FIELDS = ["kind", "title", "body", "status", "area", "handheld", "board", "found_on", "installed", "restart", "person_id",
   "origin_provider", "origin_id", "origin_name", "origin_url", "needs_design"];
 export async function createRequest(db, fields) {
   const cols = REQUEST_FIELDS.filter(k => fields[k] !== undefined);
