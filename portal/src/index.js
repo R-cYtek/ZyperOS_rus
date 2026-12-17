@@ -91,7 +91,7 @@ const ASSET = /^\/board\/[\w.-]+\.(css|js|svg|png|webp)$/;
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (req.method === "GET" && ASSET.test(url.pathname)) {
+    if ((req.method === "GET" || req.method === "HEAD") && ASSET.test(url.pathname)) {
       const r = await env.ASSETS.fetch(req);
       if (r.status !== 404) return withBoardHeader(r);
     }
