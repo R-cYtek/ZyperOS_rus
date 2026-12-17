@@ -7,6 +7,7 @@ import { commentsBlock } from "../comments.js";
 import { doneBlock, maintBlock } from "../maint.js";
 import { claimBlock } from "../claims.js";
 import { mediaBlock } from "../media.js";
+import { originLine } from "../imports.js";
 import { page, notFound } from "./layout.js";
 import { chip, voteButton, KIND, STATUS } from "./parts.js";
 
@@ -36,6 +37,7 @@ export async function requestPage(req, env, id, extra = {}) {
 <div class="rq"><article>
 <p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · found on ${r.found_on}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>
+${originLine(r)}
 ${track(r)}
 ${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}
 ${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}

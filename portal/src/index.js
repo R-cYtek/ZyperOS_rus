@@ -18,6 +18,7 @@ import * as claims from "./claims.js";
 import { webhook } from "./github.js";
 import { updatesPage } from "./notify.js";
 import * as media from "./media.js";
+import { importDrafts, draftsPage, saveDraft } from "./imports.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
@@ -33,7 +34,9 @@ const ROUTES = [
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m) => requestPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]))],
-  ["GET", /^\/board\/inbox$/, (req, env, ctx, m, url) => maint.inboxPage(req, env, url)],
+  ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],
+  ["GET", /^\/board\/inbox$/, (req, env, ctx, m, url) => url.searchParams.get("drafts") === "1" ? draftsPage(req, env) : maint.inboxPage(req, env, url)],
+  ["POST", /^\/board\/inbox\/(\d+)\/draft$/, (req, env, ctx, m) => saveDraft(req, env, Number(m[0]))],
   ["POST", /^\/board\/inbox\/(\d+)\/accept$/, (req, env, ctx, m) => maint.accept(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/inbox\/(\d+)\/hide$/, (req, env, ctx, m) => maint.hide(req, env, ctx, Number(m[0]))],
   ["GET", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m) => maint.closePage(req, env, Number(m[0]))],

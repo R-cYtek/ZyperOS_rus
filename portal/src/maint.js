@@ -23,7 +23,9 @@ export async function inboxPage(req, env, url) {
   const p = await maint(req, env);
   if (!p) return notFound();
   const rows = (await env.DB.prepare("SELECT id FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
-  if (!rows.length) return page({ title: "New", person: p, body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1><p class="sub">Nothing new. Every request is sorted.</p>` });
+  const drafts = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'draft'").first()).n;
+  const draftLink = drafts ? html`<p><a class="btn" href="/board/inbox?drafts=1">Drafts to publish · ${drafts}</a></p>` : "";
+  if (!rows.length) return page({ title: "New", person: p, body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1>${draftLink}<p class="sub">Nothing new. Every request is sorted.</p>` });
   const i = Math.min(Math.max(0, Number(url.searchParams.get("i") || 0)), rows.length - 1);
   const r = await requestById(env.DB, rows[i].id);
   const who = r.person_id ? await env.DB.prepare("SELECT * FROM people WHERE id = ?").bind(r.person_id).first() : null;
@@ -33,7 +35,7 @@ export async function inboxPage(req, env, url) {
   const like = (await similar(env.DB, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
   const a = path => `/board/inbox/${r.id}/${path}`;
   return page({ title: "New", person: p, body: html`<a class="back" href="/board">‹ Board</a><h1>New</h1>
-<p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>
+<p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${draftLink}
 <article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
