@@ -9,7 +9,7 @@ export function chip(r) {
   if (r.status === "ready") return html`<span class="chip ready">Ready to test · ${r.ready_in}</span>`;
   if (r.status === "released") return html`<span class="chip released">Released${r.released_in ? html` · ${r.released_in}` : ""}</span>`;
   if (r.status === "progress" && r.merged) return html`<span class="chip progress">Merged · in the next build</span>`;
-  return html`<span class="chip ${r.status}">${STATUS[r.status]}</span>${r.needs_design ? html` <span class="chip design">Needs design</span>` : ""}`;
+  return html`<span class="chip ${r.status}">${STATUS[r.status]}</span>${r.needs_design ? html` <span class="chip design">Needs design</span>` : ""}${r.asked ? html` <span class="chip asked">Waiting for an answer</span>` : ""}`;
 }
 
 const UP = px("up");

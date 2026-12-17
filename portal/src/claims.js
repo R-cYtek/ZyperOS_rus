@@ -1,6 +1,7 @@
 // Claims: who works on a request. Activity (a PR, a developer comment,
 // "Still on it") keeps a claim; 14 days without any ends it, after a warning
 // at day 11. A claim on a "Needs design" request waits for a maintainer.
+import { remind } from "./asks.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent } from "./db.js";
 import { currentPerson } from "./auth/session.js";
@@ -134,6 +135,7 @@ export async function letGo(req, env, ctx, id) {
 // The daily cron: warn at day 11, end at day 14
 export async function expireClaims(env, ctx, t = now()) {
   const db = env.DB;
+  await remind(env, ctx, t);
   const ending = (await db.prepare("SELECT request_id FROM claims WHERE approved = 1 AND last_activity < ?").bind(t - END).all()).results;
   for (const c of ending) await endClaim(env, c.request_id);
   // An ask that waited 14 days for a design ends too

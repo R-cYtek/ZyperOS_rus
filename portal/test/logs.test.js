@@ -87,22 +87,6 @@ describe("how to get them, and asking for them", () => {
     expect(t).toContain("Last Restart");
     expect(await (await call("/board/new?kind=bug")).text()).toContain("Your logs and pictures, after you send");
   });
-  it("a developer asks; the reporter and those who voted hear it with a link to the logs", async () => {
-    const reporter = await person("sami");
-    const id = await request({ status: "accepted", kind: "bug", person_id: reporter });
-    const voter = await person("v"); await vote(id, voter);
-    const [d, did] = await signedIn("kai", { github: "kai-dev" });
-    expect((await call(`/board/${id}/ask-logs`, { method: "POST", cookie: d })).status).toBe(404);
-    await env.DB.batch([env.DB.prepare("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, 1, 1, 1)").bind(id),
-      env.DB.prepare("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, did)]);
-    await call(`/board/${id}/ask-logs`, { method: "POST", cookie: d });
-    await call(`/board/${id}/ask-logs`, { method: "POST", cookie: d });
-    const told = (await env.DB.prepare("SELECT person_id, text FROM updates ORDER BY person_id").all()).results;
-    expect(told.map(t => t.person_id).sort()).toEqual([reporter, voter].sort());
-    expect(told[0].text).toBe(`kai asks for your logs on #${id}. The page says how to get them.`);
-    const [s] = await signedIn("stranger");
-    expect((await call(`/board/${id}/ask-logs`, { method: "POST", cookie: s })).status).toBe(404);
-  });
 });
 
 describe("signed out", () => {

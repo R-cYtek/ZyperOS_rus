@@ -21,6 +21,8 @@ export function pickHandheld(f, kind) {
   return kind === "bug" ? { error: "Pick your handheld." } : { hh: "Every handheld" };
 }
 // A board only for a handheld that has boards, and only one of the Installer's names
+// How a bug's version got onto the card: the Installer's three ways, or System Update
+export const INSTALLS = ["Installer: Erase and install", "Installer: Update card", "Installer: Update over Flash Drive", "System Update on the handheld"];
 export const pickBoard = (f, hh) => BOARD_HANDHELDS.includes(hh) && BOARD_NAMES.has(String(f.get("board") || "")) ? String(f.get("board")) : null;
 
 export const TITLE_MAX = 120, BODY_MAX = 5000;
@@ -127,6 +129,7 @@ export async function postRequest(env, p, f) {
   const ver = String(f.get("found_on") || "");
   if (kind === "bug" && !vs.includes(ver) && ver !== "I don't know") return { error: "Pick the version (MENU > About ZyperOS shows it), or I don't know.", status: 400 };
   const found = kind === "bug" && vs.includes(ver) ? ver : null;
+  const installed = kind === "bug" && INSTALLS.includes(String(f.get("installed"))) ? String(f.get("installed")) : null;
   if (!title) return { error: "Give it a title: one line that says what it is.", status: 400 };
   if (p.blocked) return { error: "You cannot post here.", status: 403 };
   const n = await countSince(env.DB, "requests", p.id, now() - DAY);
@@ -134,9 +137,9 @@ export async function postRequest(env, p, f) {
   if (n >= lim) return { error: `You posted ${lim} today. Try again tomorrow.`, status: 429 };
   if (f.get("confirm") !== "new") {
     const sim = await similar(env.DB, title + " " + body, hh);
-    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "" } };
+    if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "" } };
   }
-  const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, person_id: p.id, status: "new" });
+  const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, person_id: p.id, status: "new" });
   await addVote(env.DB, id, p.id);
   await addEvent(env.DB, id, "Posted by " + p.name, p.id);
   return { id };

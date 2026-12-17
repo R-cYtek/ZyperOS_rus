@@ -7,6 +7,7 @@ import { commentsBlock } from "../comments.js";
 import { doneBlock, maintBlock } from "../maint.js";
 import { claimBlock } from "../claims.js";
 import { mediaBlock, logsBlock } from "../media.js";
+import { askBlock } from "../asks.js";
 import { originLine } from "../imports.js";
 import { heardBy } from "../notify.js";
 import { zyper } from "./zyper.js";
@@ -51,6 +52,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   const ready = await readyBlock(env, r, p);
   const pics = await mediaBlock(env, r, p);
   const logs = await logsBlock(env, r, p);
+  const asked = await askBlock(env, r, p);
   const follows = r.followed || (p && r.person_id === p.id);
   let sent = "";
   const from = url && Number(url.searchParams.get("merged"));
@@ -64,13 +66,14 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   }
   return page({ title: r.title, person: p || null, description: r.body || undefined, crumb: `#${r.id}`, body: html`${sent}
 <div class="rq"><article>
-<p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · found on ${r.found_on}` : ""} · #${r.id}</p>
+<p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · found on ${r.found_on}` : ""}${r.installed ? html` · ${r.installed}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>
 ${originLine(r)}
 ${track(r)}
 ${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}
 ${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}
 ${r.status === "new" ? html`<p class="small">Only you and signed-in people see it until a maintainer accepts it.</p>` : ""}
+${asked}
 <details class="history"><summary>What happened so far</summary><ul class="tl">${ev.map(e => html`<li>${e.text}<small>${fmt(e.created_at)}</small></li>`)}</ul></details>
 ${ready}
 ${extra.top || ""}

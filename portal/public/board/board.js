@@ -121,7 +121,7 @@
     approved: "Approved. The work can start.", joined: "You joined the work.", still: "Thanks. The 14 days start again.", letgo: "It's open for others again.",
     ended: "The claim ended.", declined: "Not yet: the design comes first.", edited: "Saved.", saved: "Saved.", accepted: "Accepted. It's on the board.",
     closed: "Closed. The reporter sees why.", merged: "Merged. Votes and followers moved.", hidden: "Hidden.", "hidden-comment": "Comment hidden.",
-    blocked: "Hidden and blocked.", picture: "Picture added.", logs: "Logs added. Thank you.", "asked-logs": "Asked for logs.",
+    blocked: "Hidden and blocked.", picture: "Picture added.", logs: "Logs added. Thank you.", "asked-reporter": "Asked. You hear when they answer.",
     works: "Thanks for testing it.", broken: "Sent to the developers.", sent: "Sent.", name: "Name saved.",
     "messages-on": "Messages on.", "messages-off": "Messages off.", copied: "Copied.",
   };

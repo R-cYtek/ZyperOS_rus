@@ -5,6 +5,7 @@
 // PR merges and when a release has it. Setup, secrets and deploy: README.md.
 import { withBoardHeader, sameOrigin, redirect } from "./http.js";
 import { withContext } from "./ctx.js";
+import * as asks from "./asks.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage } from "./auth/email.js";
 import { endSession, currentPerson } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
@@ -34,7 +35,7 @@ const ROUTES = [
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
-  ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]), ctx)],
   ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],
   ["GET", /^\/board\/inbox$/, (req, env, ctx, m, url) => url.searchParams.get("drafts") === "1" ? draftsPage(req, env) : maint.inboxPage(req, env, url)],
   ["POST", /^\/board\/inbox\/(\d+)\/draft$/, (req, env, ctx, m) => saveDraft(req, env, Number(m[0]))],
@@ -64,7 +65,8 @@ const ROUTES = [
   ["GET", /^\/board\/api\/me$/, async (req, env) => json({ signedIn: !!(await currentPerson(req, env)) }, 200, { "cache-control": "no-store" })],
   ["POST", /^\/board\/(\d+)\/media$/, (req, env, ctx, m) => media.upload(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/logs$/, (req, env, ctx, m) => media.addLog(req, env, ctx, Number(m[0]))],
-  ["POST", /^\/board\/(\d+)\/ask-logs$/, (req, env, ctx, m) => media.askLogs(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/ask$/, (req, env, ctx, m) => asks.ask(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/answered$/, (req, env, ctx, m) => asks.markAnswered(req, env, Number(m[0]))],
   ["GET", /^\/board\/media\/(l\/\d+\/[\w.-]+)$/, (req, env, ctx, m) => media.serve(req, env, m[0])],
   ["GET", /^\/board\/media\/(r\/\d+\/[\w-]+\.(?:jpg|png|webp))$/, (req, env, ctx, m) => media.serve(req, env, m[0])],
   ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],

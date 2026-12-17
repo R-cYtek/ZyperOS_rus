@@ -19,7 +19,7 @@ export async function identitiesOf(db, personId) {
   return (await db.prepare("SELECT provider, provider_id, login FROM identities WHERE person_id = ?").bind(personId).all()).results;
 }
 
-const REQUEST_FIELDS = ["kind", "title", "body", "status", "area", "handheld", "board", "found_on", "person_id",
+const REQUEST_FIELDS = ["kind", "title", "body", "status", "area", "handheld", "board", "found_on", "installed", "person_id",
   "origin_provider", "origin_id", "origin_name", "origin_url", "needs_design"];
 export async function createRequest(db, fields) {
   const cols = REQUEST_FIELDS.filter(k => fields[k] !== undefined);
@@ -46,7 +46,7 @@ const LISTS = {
 };
 export async function listRequests(db, { filter = "top", viewerId = 0, limit = 200 } = {}) {
   const [where, order] = LISTS[filter] || LISTS.top;
-  return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.ready_in, r.released_in, r.needs_design, ${COUNTS}, ${MERGED},
+  return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, ${COUNTS}, ${MERGED},
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
       (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id) AS comments
     FROM requests r WHERE ${where} ORDER BY ${order} LIMIT ?`).bind(viewerId, limit).all()).results;

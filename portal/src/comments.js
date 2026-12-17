@@ -5,6 +5,7 @@ import { now, requestById, countSince } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { canSee } from "./requests.js";
 import { touch } from "./claims.js";
+import { answered } from "./asks.js";
 import { page } from "./pages/layout.js";
 
 export const COMMENT_MAX = 2000;
@@ -12,7 +13,7 @@ const PLUS_ONE = /^\s*(\+\s*1|me\s*too|same(\s+here)?|this)\s*[!.]*\s*$/i;
 const CLOSED = ["closed", "merged", "hidden"];
 const fmt = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
-export async function postComment(req, env, id) {
+export async function postComment(req, env, id, ctx = { waitUntil() {} }) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${id}`));
   const r = await requestById(env.DB, id, p.id);
@@ -32,6 +33,7 @@ export async function postComment(req, env, id) {
   const isDev = p.roles.has("dev") || p.roles.has("maint") ? 1 : 0;
   await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, p.id, body, isDev, now()).run();
   if (isDev) await touch(env.DB, id, p.id);
+  await answered(env, ctx, r, p);
   return done(`/board/${id}#c-last`, "commented");
 }
 

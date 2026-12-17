@@ -17,7 +17,7 @@ export async function mePage(req, env) {
   const ids = await identitiesOf(env.DB, p.id);
   const have = new Set(ids.map(i => i.provider));
   const role = p.roles.has("maint") ? "Maintainer" : p.roles.has("dev") ? "Developer" : "";
-  const cols = "r.id, r.title, r.status, r.ready_in, r.released_in, r.needs_design";
+  const cols = "r.id, r.title, r.status, r.ready_in, r.released_in, r.needs_design, r.asked";
   const mine = (await env.DB.prepare(`SELECT ${cols} FROM requests r WHERE r.person_id = ? AND r.status NOT IN ('draft') ORDER BY r.id DESC LIMIT 100`).bind(p.id).all()).results;
   const followed = (await env.DB.prepare(`SELECT ${cols} FROM follows f JOIN requests r ON r.id = f.request_id
     WHERE f.person_id = ? AND (r.person_id IS NULL OR r.person_id != ?) AND r.status NOT IN ('draft', 'hidden', 'merged') ORDER BY r.updated_at DESC LIMIT 100`).bind(p.id, p.id).all()).results;
@@ -27,6 +27,7 @@ export async function mePage(req, env) {
   return page({ title: "You", person: p, crumb: "You", body: html`<div class="profile"><i class="av big" aria-hidden="true">${[...p.name][0].toUpperCase()}</i>
 <div><h1>${p.name}</h1><p class="small">${role ? html`<span class="chip role">${role}</span> ` : ""}Signs in with ${via}</p></div></div>
 <div class="megrid"><div>
+${mine.some(r => r.asked) ? html`<section class="mesec waitme"><h2>Waiting for your answer <span class="cnt">${mine.filter(r => r.asked).length}</span></h2>${minis(mine.filter(r => r.asked))}</section>` : ""}
 <section class="mesec"><h2>Your requests <span class="cnt">${mine.length}</span></h2>${mine.length ? minis(mine) : empty("You have not posted yet.", html`<a href="/board/new">Post a bug or an idea</a>.`)}</section>
 <section class="mesec"><h2>You follow <span class="cnt">${followed.length}</span></h2>${followed.length ? minis(followed) : empty("Vote for or follow a request to hear when it moves.")}</section>
 </div><aside class="meside">

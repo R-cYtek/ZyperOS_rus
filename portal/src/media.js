@@ -1,5 +1,6 @@
 // Pictures on a request: JPEG, PNG or WebP (told by their first bytes, not
 // their names), 3 a request, 5 MB each, kept in R2.
+import { answered } from "./asks.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, addEvent } from "./db.js";
 import { notify } from "./notify.js";
@@ -87,7 +88,7 @@ const cleanName = n => String(n || "log").split(/[\\/]/).pop().replace(/[^A-Za-z
 const isDev = p => !!p && !p.blocked && (p.roles.has("dev") || p.roles.has("maint"));
 // Logs hold a person's own details: they open only for whoever added them,
 // the developers on the request's claim, and maintainers
-async function readsLogs(env, requestId, p) {
+export async function readsLogs(env, requestId, p) {
   if (!p || p.blocked) return false;
   if (p.roles.has("maint")) return true;
   return !!(await env.DB.prepare("SELECT 1 FROM claim_people WHERE request_id = ? AND person_id = ?").bind(requestId, p.id).first());
@@ -123,26 +124,18 @@ export async function addLog(req, env, ctx, id) {
   try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "application/octet-stream" } }); }
   catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no(400, "That file did not save. Try again."); }
   await notify(env, ctx, id, `${p.name} added logs to #${id}.`, { to: "claimers", actor: p.id });
+  await answered(env, ctx, r, p);
   return done(`/board/${id}#logs`, "logs");
 }
 
-export async function askLogs(req, env, ctx, id) {
-  const p = await currentPerson(req, env);
-  const r = p && await readsLogs(env, id, p) && await requestById(env.DB, id);
-  if (!r || ["closed", "merged", "hidden", "draft"].includes(r.status)) return notFound();
-  // Once a day a request, so asking cannot become a flood of messages
-  if (await env.DB.prepare("SELECT 1 FROM events WHERE request_id = ? AND text LIKE '% asked for logs' AND created_at > ?").bind(id, now() - 86400000).first()) return redirect(`/board/${id}#logs`);
-  await addEvent(env.DB, id, `${p.name} asked for logs`, p.id);
-  const voters = (await env.DB.prepare("SELECT person_id AS id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.id);
-  await notify(env, ctx, id, `${p.name} asks for your logs on #${id}. The page says how to get them.`, { to: ["reporter", ...voters], actor: p.id });
-  return done(`/board/${id}#logs`, "asked-logs");
-}
-
-const HOW = html`<details class="how"><summary>How to get your logs</summary><ol>
+// Where each handheld keeps its logs on the card
+const LOG_DIR = { "GKD Pixel 2": "pixel2", "TrimUI Brick": "brick", "TrimUI Smart Pro": "smartpro", "R36S": "r36s" };
+const HOW = hh => html`<details class="how"><summary>How to get your logs</summary><ol>
 <li>On the handheld, open <b>MENU &gt; Wi-Fi File Transfer</b> (or <b>USB File Transfer</b> with the cable in).</li>
 <li>Open the address it shows in a browser on your computer or phone.</li>
 <li>Click <b>Download logs</b> (behind <b>⋯</b> on a phone). You get one <code>.tar.gz</code> file. Names of networks, headsets and accounts are hidden in it.</li>
 <li>Add that file here.</li></ol>
+<p class="small"><b>Screen black, or no Wi-Fi?</b> Turn the handheld off and put its card in a computer. Make a .zip of the folder ${LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : html`<code>logs</code> in the card's <code>.userdata</code> folder`} and add it here.</p>
 <p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive.</p></details>`;
 
 export async function logsBlock(env, r, p) {
@@ -158,8 +151,7 @@ export async function logsBlock(env, r, p) {
   return html`<section class="logs" id="logs" aria-label="Logs"><h2>Logs</h2>
 ${rows.length ? html`<p class="small">${count}. Only whoever added each one, the developers working on it and maintainers can open them.</p>
 <ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}</span></li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
-${!p && open && r.kind === "bug" ? html`${HOW}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a>` : ""}
-${canAdd ? html`${HOW}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form>` : ""}
-${open && reads ? html`<form method="post" action="${`/board/${r.id}/ask-logs`}"><button class="btn quiet">Ask for logs</button></form>` : ""}
+${!p && open && r.kind === "bug" ? html`${HOW(r.handheld)}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a>` : ""}
+${canAdd ? html`${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form>` : ""}
 </section>`;
 }

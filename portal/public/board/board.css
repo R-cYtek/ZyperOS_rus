@@ -587,6 +587,30 @@ main a.mini { text-decoration: none; }
 .bbar .corner { display: flex; align-items: flex-end; height: 44px; margin-left: 2px; }
 /* Another handheld: its name; the R36S family: its board (no script needed) */
 .other, .boardf { display: none; gap: 8px; margin-top: 12px; }
-.field:has(#handheld option[value="Another handheld"]:checked) .other,
+.field:has(#handheld option[data-other]:checked) .other,
 .field:has(#handheld option[data-boards]:checked) .boardf { display: grid; animation: arrive var(--t-move) var(--ease-out); }
 .other label, .boardf label { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; }
+
+/* The bug form's install question sits under the version */
+.sub2 { display: flex; justify-content: space-between; margin-top: 14px; font-size: 15px; font-weight: 600; }
+.helps h3 + .topics { margin-top: 6px; }
+.topics { display: grid; gap: 2px; margin: 0; font-size: 14px; }
+.topics dt { font-weight: 600; margin-top: 8px; }
+.topics dd { margin: 0; color: var(--text-dim); }
+
+/* Waiting for an answer: what a developer asked the reporter */
+.ask { margin: 18px 0; }
+.ask.waiting { border: 2px solid var(--accent); border-radius: var(--radius-card); padding: 14px 16px; animation: arrive var(--t-move) var(--ease-out); }
+.askhead { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.askhead span { font-size: 14px; color: var(--text-dim); }
+.needs { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.needs li { display: grid; gap: 2px; padding-left: 12px; border-left: 3px solid var(--accent-ink); }
+.needs span { font-size: 14px; color: var(--text-dim); }
+.asknote { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--radius-row); background: rgba(var(--text-dim-rgb), .1); font-style: italic; }
+.askform summary { cursor: pointer; font-weight: 600; }
+.askform form { display: grid; gap: 10px; margin-top: 10px; }
+.askform fieldset { border: 0; padding: 0; margin: 0; }
+.needpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; margin-top: 6px; }
+.needpick label { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.chip.asked { border-color: var(--accent-ink); border-style: dashed; color: var(--text); }
+.waitme { border-left: 3px solid var(--accent); padding-left: 12px; }

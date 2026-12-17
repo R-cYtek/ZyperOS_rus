@@ -1,7 +1,7 @@
 // Post a bug or an idea: the kind first, then its form.
 import { html, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
-import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS } from "../requests.js";
+import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS } from "../requests.js";
 import { page } from "./layout.js";
 import { STATUS } from "./parts.js";
 import { px } from "./pixel.js";
@@ -38,19 +38,24 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <textarea id="body" name="body" maxlength="${BODY_MAX}" placeholder="${c.body}">${draft.body || ""}</textarea></div>
 <div class="pair"><div class="field"><label for="handheld"><span>Handheld</span>${kind === "bug" ? "" : html`<span class="opt">optional</span>`}</label>
 <select id="handheld" name="handheld"${kind === "bug" ? " required" : ""}>
-<option value=""${draft.handheld ? "" : " selected"} disabled>Pick your handheld</option>${handhelds().map(h => html`<option${BOARD_HANDHELDS.includes(h) ? " data-boards" : ""}${h === draft.handheld ? " selected" : ""}>${h}</option>`)}</select>
+<option value=""${draft.handheld ? "" : " selected"} disabled>Pick your handheld</option>${handhelds().map(h => html`<option${BOARD_HANDHELDS.includes(h) ? " data-boards" : ""}${h === "Another handheld" ? " data-other" : ""}${h === draft.handheld ? " selected" : ""}>${h}</option>`)}</select>
 <div class="other"><label for="handheld_other"><span>Which handheld?</span></label><input id="handheld_other" name="handheld_other" maxlength="40" value="${draft.handheld_other || ""}" placeholder="Anbernic RG35XX SP" autocomplete="off"></div>
 ${kind === "bug" ? html`<div class="boardf"><label for="board"><span>Board</span><span class="opt">optional</span></label>
 <select id="board" name="board"><option value=""${draft.board ? "" : " selected"}>Not sure</option>${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === draft.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select>
-<p class="hint">Printed on the board under the back cover, as ZyperOS Installer's Board step lists it.</p></div>` : ""}</div>
+<p class="hint">Printed on the board under the back cover, as ZyperOS Installer's Board step lists it. Not sure? Add a picture of it after you send.</p></div>` : ""}</div>
 ${kind === "bug" ? html`<div class="field"><label for="found_on"><span>ZyperOS version</span></label>
-${sel("found_on", "found_on", "Pick the version", [...vs, "I don't know"], draft.found_on, true)}<p class="hint">MENU &gt; About ZyperOS shows it.</p></div>` : ""}</div>
+${sel("found_on", "found_on", "Pick the version", [...vs, "I don't know"], draft.found_on, true)}<p class="hint">MENU &gt; About ZyperOS shows it.</p>
+<label for="installed" class="sub2"><span>How you installed it</span><span class="opt">optional</span></label>
+<select id="installed" name="installed"><option value=""${draft.installed ? "" : " selected"}>Not sure</option>${INSTALLS.map(o => html`<option${o === draft.installed ? " selected" : ""}>${o}</option>`)}</select></div>` : ""}</div>
 ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
 <div class="formfoot"><p class="small">${p ? html`Posting as <b>${p.name}</b>` : "You sign in when you send. No password."}</p><button class="btn pri" type="submit">Send</button></div>
 </form>
 <aside class="box helps">${zyper("", "small")}<h3>What helps</h3><ul class="checks">${(kind === "bug"
   ? ["One problem per post", "The steps, one by one", "What you expected instead", "Your handheld and version", "Your logs and pictures, after you send: the page says how"]
-  : ["One idea per post", "When you would use it", "Which handheld, if only one", "Pictures, after you send"]).map(t => html`<li>${px("check")}<span>${t}</span></li>`)}</ul></aside>
+  : ["One idea per post", "When you would use it", "Which handheld, if only one", "Pictures, after you send"]).map(t => html`<li>${px("check")}<span>${t}</span></li>`)}</ul>
+${kind === "bug" ? html`<h3>If it is about</h3><dl class="topics">${[["A game or port", "Its system, and its file name with the type: .gba, .zip."],
+  ["A restart or freeze", "The Last Restart code: MENU > About ZyperOS."], ["The card or the Installer", "The card's brand and size."],
+  ["Wi-Fi", "Built in, or a USB adapter: its name."]].map(([t, d]) => html`<dt>${t}</dt><dd>${d}</dd>`)}</dl>` : ""}</aside>
 </div>` });
 }
 
@@ -71,6 +76,6 @@ export async function sendNew(req, env, url) {
 <input type="hidden" name="confirm" value="new"><button class="btn pri full" type="submit">No, mine is new</button></form>
 <p><a class="back" href="${`/board/new?kind=${d.kind}`}">‹ Back to edit</a></p>` });
   }
-  if (out.status === 400) return newPage(req, env, url, { kind, title: f.get("title"), body: f.get("body"), handheld: f.get("handheld"), found_on: f.get("found_on") }, out.error);
+  if (out.status === 400) return newPage(req, env, url, { kind, ...Object.fromEntries(["title", "body", "handheld", "handheld_other", "board", "found_on", "installed"].map(k => [k, String(f.get(k) || "")])) }, out.error);
   return page({ title: "Not now", status: out.status, body: html`<h1>Not now</h1><p class="sub">${out.error}</p><p><a href="/board">Back to the board</a></p>` });
 }
