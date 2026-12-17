@@ -17,7 +17,7 @@ export async function mePage(req, env) {
   const ids = await identitiesOf(env.DB, p.id);
   const have = new Set(ids.map(i => i.provider));
   const role = p.roles.has("maint") ? "Maintainer" : p.roles.has("dev") ? "Developer" : "";
-  const cols = "r.id, r.title, r.status, r.ready_in, r.released_in, r.needs_design, r.asked";
+  const cols = "r.id, r.title, r.status, r.ready_in, r.released_in, r.needs_design, r.asked, r.merged_into";
   const mine = (await env.DB.prepare(`SELECT ${cols} FROM requests r WHERE r.person_id = ? AND r.status NOT IN ('draft') ORDER BY r.id DESC LIMIT 100`).bind(p.id).all()).results;
   const followed = (await env.DB.prepare(`SELECT ${cols} FROM follows f JOIN requests r ON r.id = f.request_id
     WHERE f.person_id = ? AND (r.person_id IS NULL OR r.person_id != ?) AND r.status NOT IN ('draft', 'hidden', 'merged') ORDER BY r.updated_at DESC LIMIT 100`).bind(p.id, p.id).all()).results;
@@ -38,7 +38,8 @@ ${mine.some(r => r.asked) ? html`<section class="mesec waitme"><h2>Waiting for y
 <div class="box"><h3>How you sign in</h3><ul class="signins">${ids.map(i => html`<li>${NAMES[i.provider]}${i.login ? html` <span class="small">${i.login}</span>` : ""}</li>`)}</ul>
 ${["discord", "github"].filter(x => !have.has(x)).map(x => html`<a class="btn small" href="${`/board/signin/${x}?link=1&return=%2Fboard%2Fme`}">Add ${NAMES[x]}</a>`)}</div>
 <div class="box"><form method="post" action="/board/signout"><button class="btn" type="submit">Sign out</button></form>
-<p class="small"><a href="/board/privacy">What the board keeps</a> · <a href="/board/me/delete">Delete my account</a></p></div>
+<p class="small"><a href="/board/privacy">What the board keeps</a></p>
+<p class="danger"><a href="/board/me/delete">Delete my account</a></p></div>
 </aside></div>` });
 }
 

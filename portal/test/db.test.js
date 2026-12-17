@@ -35,16 +35,16 @@ describe("listRequests", () => {
   it("top: accepted, in progress and ready, by votes", async () => {
     expect(titles(await db.listRequests(env.DB, { filter: "top" }))).toEqual(["progress 2", "accepted 1", "ready 0"]);
   });
-  it("newest: everything on the board, newest first", async () => {
-    expect(titles(await db.listRequests(env.DB, { filter: "newest" }))).toEqual(["released", "ready 0", "progress 2", "accepted 1"]);
+  it("newest: the open ones, newest first (released ones have their own tab)", async () => {
+    expect(titles(await db.listRequests(env.DB, { sort: "newest" }))).toEqual(["ready 0", "progress 2", "accepted 1"]);
   });
   it("new, ready and released hold only their own", async () => {
-    expect(titles(await db.listRequests(env.DB, { filter: "new" }))).toEqual(["new one"]);
-    expect(titles(await db.listRequests(env.DB, { filter: "ready" }))).toEqual(["ready 0"]);
-    expect(titles(await db.listRequests(env.DB, { filter: "released" }))).toEqual(["released"]);
+    expect(titles(await db.listRequests(env.DB, { tab: "new" }))).toEqual(["new one"]);
+    expect(titles(await db.listRequests(env.DB, { tab: "ready" }))).toEqual(["ready 0"]);
+    expect(titles(await db.listRequests(env.DB, { tab: "released" }))).toEqual(["released"]);
   });
   it("carries the vote count and the viewer's own vote", async () => {
-    const rows = await db.listRequests(env.DB, { filter: "top", viewerId: b });
+    const rows = await db.listRequests(env.DB, { viewerId: b });
     expect(rows.map(r => [r.votes, r.voted])).toEqual([[2, 1], [1, 0], [0, 0]]);
   });
 });

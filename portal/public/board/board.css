@@ -245,7 +245,7 @@ textarea { min-height: 140px; resize: vertical; }
 .body { color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
 .list { padding-left: 20px; }
 @media (min-width: 760px) {
-  .rows { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
   .rq { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 32px; }
   .tiles { grid-template-columns: 1fr 1fr; }
 }
@@ -742,3 +742,29 @@ input[type=radio]:focus-visible { outline: 3px solid var(--accent-ink); outline-
 .closeask p { margin: 0 0 6px; }
 .closeask .row2 { margin-top: 8px; }
 .reopen { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; }
+/* The board list: the post button beside the title; a finder; one column of
+   rows, the status at each row's right end on a wide screen */
+.boardhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.boardhead .sub { margin-bottom: 0; max-width: 52ch; }
+@media (max-width: 559px) { .boardhead .btn { width: 100%; } }
+.finder { display: grid; gap: 8px; margin: 20px 0 0; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .finder { grid-template-columns: minmax(0, 1fr) 190px 160px 150px auto; } }
+@media (min-width: 560px) and (max-width: 759px) { .finder { grid-template-columns: 1fr 1fr 1fr; } .finder .searchin { grid-column: 1 / -1; } .finder .btn { grid-column: 1 / -1; } }
+.finder label { display: block; }
+.finder select, .finder input { height: 46px; }
+.finder .btn { min-height: 46px; }
+.searchin { position: relative; }
+.searchin .px { position: absolute; left: 14px; top: 50%; width: 18px; height: auto; transform: translateY(-50%); color: var(--text-dim); pointer-events: none; transition: color var(--t-quick) var(--ease-out); }
+.searchin input { padding-left: 42px; }
+.searchin:focus-within .px { color: var(--accent-ink); }
+.found { margin: 0 0 10px; }
+.row .rt { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 4px; }
+@media (min-width: 760px) {
+  .row .rt { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "ti chip" "meta chip"; column-gap: 16px; }
+  .row .rt .ti { grid-area: ti; } .row .rt .meta { grid-area: meta; } .row .rt > .chip { grid-area: chip; align-self: center; justify-self: end; }
+}
+.chip.merged { border-style: dashed; }
+/* Profile: the side boxes start at the first heading; deleting stands apart */
+.megrid > aside, .megrid > div:last-child { margin-top: 0; }
+.danger { margin: 10px 0 0; font-size: 14px; }
+.danger a { color: var(--warning); }
