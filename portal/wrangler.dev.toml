@@ -38,5 +38,7 @@ bucket_name = "board-media-dev"
 name = "EMAIL"
 
 # Daily: claims that ran out, and the 3-day warnings
+# No daily job on the try-out: the account's plan allows 5 cron triggers,
+# and the production Board needs one (12-18). Run the clean-up by hand if needed.
 [triggers]
-crons = ["0 9 * * *"]
+crons = []
