@@ -3480,12 +3480,13 @@ bool syncd_conflict_find(const char *folder, const char *stem, const char *state
 	UNLOCK();
 	for (i = 0; i < 2; i++) {
 		memset(&out[i], 0, sizeof out[i]);
+		/* The same sizes both sides (SYNCCONFL_NAME), each ended */
 		out[i].f.mtime = v[i].when;
-		snprintf(out[i].f.name, sizeof out[i].f.name, "%s", v[i].state[0] ? v[i].state : v[i].save);
-		snprintf(out[i].save, sizeof out[i].save, "%s", v[i].save);
-		snprintf(out[i].state, sizeof out[i].state, "%s", v[i].state);
-		snprintf(out[i].bmp, sizeof out[i].bmp, "%s", v[i].bmp);
-		snprintf(out[i].by, sizeof out[i].by, "%s", v[i].by);
+		memcpy(out[i].f.name, v[i].state[0] ? v[i].state : v[i].save, sizeof out[i].f.name);
+		memcpy(out[i].save, v[i].save, sizeof out[i].save);
+		memcpy(out[i].state, v[i].state, sizeof out[i].state);
+		memcpy(out[i].bmp, v[i].bmp, sizeof out[i].bmp);
+		memcpy(out[i].by, v[i].by, sizeof out[i].by);
 		out[i].resumes = v[i].resumes;
 		out[i].mine = v[i].by[0] && !strcmp(v[i].by, me);
 		name_of(v[i].by, out[i].where, sizeof out[i].where);

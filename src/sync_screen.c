@@ -1395,12 +1395,14 @@ bool sync_shot(app *a, const char *k)
 		snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
 		pg.now = time(NULL);
 		/* A race left on the other handheld 3 min ago, this one's at the
-		 * menu 24 min ago; or a save alone; or a maker not known */
-		pg.c[0].f.mtime = pg.now - 180;
+		 * menu 24 min ago; or one just now and a save alone 3 days old,
+		 * the cursor on the save; or a maker not known, 2 h ago */
+		pg.c[0].f.mtime = pg.now - (!strcmp(k, "conflict-save-only") ? 30 : !strcmp(k, "conflict-unknown") ? 7200 : 180);
 		snprintf(pg.c[0].where, sizeof pg.c[0].where, "Pixel 2 7F2A");
 		snprintf(pg.c[0].state, sizeof pg.c[0].state, "x");
 		pg.c[0].resumes = true;
-		pg.c[1].f.mtime = pg.now - 1440;
+		pg.c[1].f.mtime = pg.now - (!strcmp(k, "conflict-save-only") ? 3 * 86400 : 1440);
+		pg.sel = !strcmp(k, "conflict-save-only");
 		if (strcmp(k, "conflict-unknown")) {
 			snprintf(pg.c[1].where, sizeof pg.c[1].where, "R36S 1A2B");
 			pg.c[1].mine = true;
@@ -1420,7 +1422,7 @@ bool sync_shot(app *a, const char *k)
 			n = conflict_build(&pg, rows, 48, &heading);
 			draw_shelf(a);
 			ui_scrim(a->r, 0);
-			menu_draw_styled(a, &st, heading, rows, n, 0);
+			menu_draw_styled(a, &st, heading, rows, n, pg.sel);
 		}
 		conflict_free(&pg);
 		return true;

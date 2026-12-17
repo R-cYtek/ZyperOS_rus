@@ -978,7 +978,7 @@ int main(int argc, char **argv)
 	 * never by a copy's name, and by when; the pick takes its save, its
 	 * auto state and its picture together. */
 	{
-		char sd[700], td[700], vd[800], ld[700], p[1600], q[1600], key[700];
+		char sd[700], td[700], vd[800], ld[700], p[2400], q[1600], key[700];
 		const char *base = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip", *stem = "Mario Kart DS (USA) (En,Fr,De,Es,It)";
 		const char *file = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip";
 		long long now = (long long)time(NULL);
