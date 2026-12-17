@@ -48,6 +48,10 @@
     form.addEventListener("change", () => ZB.saveDraft(store, kind, fields()));
     form.addEventListener("submit", () => { ZB.saveDraft(store, kind, fields()); if (flags) flags.setItem("zb-sent", "1"); });
 
+    // the title's count, n/120
+    const count = form.querySelector("[data-count]");
+    const tally = () => { if (count) { const n = sel("title").value.length, max = sel("title").maxLength; count.textContent = `${n}/${max}`; count.classList.toggle("near", n > max - 15); } };
+    sel("title").addEventListener("input", tally); tally();
     const box = form.querySelector("[data-similar]");
     let t = 0, last = "";
     const look = async () => {

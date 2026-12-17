@@ -55,3 +55,12 @@ describe("link previews", () => {
     expect(t).toContain('<meta property="og:description" content="One switch for menus and games.">');
   });
 });
+
+describe("the track's steps", () => {
+  it("never wear a class another part styles (done is the Done means list's)", async () => {
+    const id = await request({ status: "progress" });
+    const t = await (await call(`/board/${id}`)).text();
+    expect(t).not.toMatch(/class="seg [^"]*\bdone\b/);
+    expect((t.match(/class="seg past"/g) || []).length).toBe(2);
+  });
+});

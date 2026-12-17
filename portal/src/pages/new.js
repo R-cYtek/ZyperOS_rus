@@ -5,6 +5,7 @@ import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX } fro
 import { page } from "./layout.js";
 import { STATUS } from "./parts.js";
 import { px } from "./pixel.js";
+import { zyper } from "./zyper.js";
 
 const COPY = {
   bug: { title: "What does not work?", body: "What happened? What did you do just before? What did you expect?" },
@@ -22,23 +23,30 @@ export async function newPage(req, env, url, draft = {}, error = "") {
   }
   const vs = await versions(env);
   const c = COPY[kind];
-  return page({ title: kind === "bug" ? "Post a bug" : "Post an idea", person: p || null, status: error ? 400 : 200, body: html`<a class="back" href="/board/new">‹ Bug or idea</a>
-<h1>${kind === "bug" ? "Post a bug" : "Post an idea"}</h1>
-<form method="post" action="/board/new" class="stack" data-draft>
+  const other = kind === "bug" ? "idea" : "bug";
+  const sel = (id, name, prompt, opts, value, required) => html`<select id="${id}" name="${name}"${required ? " required" : ""}>
+<option value=""${value ? "" : " selected"} disabled>${prompt}</option>${opts.map(o => html`<option${o === value ? " selected" : ""}>${o}</option>`)}</select>`;
+  return page({ title: kind === "bug" ? "Post a bug" : "Post an idea", person: p || null, status: error ? 400 : 200, crumb: kind === "bug" ? "New bug" : "New idea", body: html`<div class="formhead">${px(kind, "mid")}<div><h1>${kind === "bug" ? "Post a bug" : "Post an idea"}</h1>
+<p class="small">${kind === "bug" ? "Not a bug?" : "Not an idea?"} <a href="${`/board/new?kind=${other}`}">${kind === "bug" ? "Post an idea" : "Post a bug"}</a></p></div></div>
+<div class="formgrid">
+<form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}">
-<label for="title">${c.title}</label><input id="title" name="title" maxlength="${TITLE_MAX}" required value="${draft.title || ""}" autocomplete="off">
-<div class="similar" data-similar aria-live="polite"></div>
-<label for="body">More</label><textarea id="body" name="body" maxlength="${BODY_MAX}" placeholder="${c.body}">${draft.body || ""}</textarea>
-<div class="grid2"><div class="stack0"><label for="handheld">Handheld</label><select id="handheld" name="handheld"${kind === "bug" ? " required" : ""}>
-<option value=""${draft.handheld ? "" : " selected"} disabled>Pick your handheld</option>${handhelds().map(h => html`<option${h === draft.handheld ? " selected" : ""}>${h}</option>`)}</select></div>
-${kind === "bug" ? html`<div class="stack0"><label for="found_on">ZyperOS version</label><select id="found_on" name="found_on" required>
-<option value=""${draft.found_on ? "" : " selected"} disabled>Pick the version</option>${[...vs, "I don't know"].map(v => html`<option${v === draft.found_on ? " selected" : ""}>${v}</option>`)}</select>
-<p class="hint">MENU &gt; About ZyperOS shows it.</p></div>` : ""}</div>
-<p class="hint">${kind === "bug" ? "After you send, you can add your logs and pictures: the page says how to get your logs." : "You can add pictures after you send."}</p>
-${error ? html`<p class="err">${error}</p>` : ""}
-<button class="btn pri full" type="submit">Send</button>
-${p ? "" : html`<p class="small center">You sign in when you send. No password.</p>`}
-</form>` });
+<div class="field"><label for="title"><span>${c.title}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
+<input id="title" name="title" maxlength="${TITLE_MAX}" required value="${draft.title || ""}" autocomplete="off" placeholder="${kind === "bug" ? "The screen stays black after sleep" : "Hide games I finished"}">
+<div class="similar" data-similar aria-live="polite"></div></div>
+<div class="field"><label for="body"><span>${kind === "bug" ? "What happened" : "Say more"}</span><span class="opt">optional</span></label>
+<textarea id="body" name="body" maxlength="${BODY_MAX}" placeholder="${c.body}">${draft.body || ""}</textarea></div>
+<div class="pair"><div class="field"><label for="handheld"><span>Handheld</span>${kind === "bug" ? "" : html`<span class="opt">optional</span>`}</label>
+${sel("handheld", "handheld", "Pick your handheld", handhelds(), draft.handheld, kind === "bug")}</div>
+${kind === "bug" ? html`<div class="field"><label for="found_on"><span>ZyperOS version</span></label>
+${sel("found_on", "found_on", "Pick the version", [...vs, "I don't know"], draft.found_on, true)}<p class="hint">MENU &gt; About ZyperOS shows it.</p></div>` : ""}</div>
+${error ? html`<p class="err" role="alert">${error}</p>` : ""}
+<div class="formfoot"><p class="small">${p ? html`Posting as <b>${p.name}</b>` : "You sign in when you send. No password."}</p><button class="btn pri" type="submit">Send</button></div>
+</form>
+<aside class="box helps">${zyper("", "small")}<h3>What helps</h3><ul class="checks">${(kind === "bug"
+  ? ["One problem per post", "The steps, one by one", "What you expected instead", "Your handheld and version", "Your logs and pictures, after you send: the page says how"]
+  : ["One idea per post", "When you would use it", "Which handheld, if only one", "Pictures, after you send"]).map(t => html`<li>${px("check")}<span>${t}</span></li>`)}</ul></aside>
+</div>` });
 }
 
 export async function sendNew(req, env, url) {

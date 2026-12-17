@@ -35,7 +35,7 @@ export function track(r) {
   return html`<div class="status${r.status === "progress" && !r.merged ? " working" : ""}">
 <p class="stephead"><b>${STATUS[r.status]}</b><span>Step ${cur + 1} of 5</span></p>
 <p class="stepsay">${says(r)}</p>
-<ol class="segs" aria-label="Where it is">${STEPS.map((k, i) => html`<li class="${i < cur ? "seg done" : i === cur ? "seg now" : "seg"}"${i === cur ? html` aria-current="step"` : ""}><i></i><span class="lbl">${STATUS[k]}${ver[k] && i <= cur ? html` ${ver[k]}` : ""}</span></li>`)}</ol>
+<ol class="segs" aria-label="Where it is">${STEPS.map((k, i) => html`<li class="${i < cur ? "seg past" : i === cur ? "seg now" : "seg"}"${i === cur ? html` aria-current="step"` : ""}><i></i><span class="lbl">${STATUS[k]}${ver[k] && i <= cur ? html` ${ver[k]}` : ""}</span></li>`)}</ol>
 ${cur < 4 ? html`<p class="next">Next: ${STATUS[STEPS[cur + 1]]}</p>` : ""}</div>`;
 }
 

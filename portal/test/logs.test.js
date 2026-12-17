@@ -85,7 +85,7 @@ describe("how to get them, and asking for them", () => {
     expect(t).toContain("How to get your logs");
     expect(t).toContain("Download logs");
     expect(t).toContain("Last Restart");
-    expect(await (await call("/board/new?kind=bug")).text()).toContain("After you send, you can add your logs");
+    expect(await (await call("/board/new?kind=bug")).text()).toContain("Your logs and pictures, after you send");
   });
   it("a developer asks; the reporter and those who voted hear it with a link to the logs", async () => {
     const reporter = await person("sami");
