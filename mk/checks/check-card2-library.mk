@@ -14,4 +14,5 @@ CHECKS += check-card2-library
 #| with the system card as it was, none started, no sheet waited on, Delete Game of a port whose
 #| port.json is a FIFO never waiting on it; and a damaged card's system
 #| folders that give EIO (a stand-in, tools/card2io-eio.c) named as cannot be read, never empty and
-#| never the end of the read, none once mended, the games root's as ""
+#| never the end of the read, none once mended, the games root's as ""; a card a Mac had (._ twins,
+#| .DS_Store, __MACOSX, Spotlight's index giving EIO): none of it a game, a port or a folder not read
