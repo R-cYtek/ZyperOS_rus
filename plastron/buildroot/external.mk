@@ -112,7 +112,7 @@ define RG35XXSP_LINUX_ADD_FILES
 	cp $(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/dts/*.dts $(@D)/arch/arm64/boot/dts/allwinner/
 	rm -rf $(@D)/external-firmware
 	PANEL_CACHE=$(BUILD_DIR)/rg35xxsp-panels \
-		sh $(BR2_EXTERNAL_PX2_PATH)/scripts/fetch-rg35xxsp-panels.sh \
+		sh $(BR2_EXTERNAL_PX2_PATH)/../scripts/fetch-rg35xxsp-panels.sh \
 		$(@D)/external-firmware
 	mkdir -p $(@D)/external-firmware/rtw88
 	cp $(LINUX_FIRMWARE_DIR)/rtw88/rtw8821c_fw.bin $(@D)/external-firmware/rtw88/
