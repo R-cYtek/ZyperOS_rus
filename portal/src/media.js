@@ -1,5 +1,5 @@
 // Pictures on a request: JPEG, PNG or WebP (told by their first bytes, not
-// their names), 3 a request, 5 MB each, kept in R2 and served for a year.
+// their names), 3 a request, 5 MB each, kept in R2.
 import { html, redirect } from "./http.js";
 import { now, requestById } from "./db.js";
 import { currentPerson, randomToken } from "./auth/session.js";
@@ -7,6 +7,7 @@ import { canSee } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
 
 const MAX = 5 * 1024 * 1024, PER = 3;
+// Served for an hour at a time (see serve)
 function kindOf(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["image/jpeg", "jpg"];
   if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return ["image/png", "png"];
@@ -18,20 +19,26 @@ export async function upload(req, env, id) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${id}`));
   const r = await requestById(env.DB, id, p.id);
-  if (!r || r.person_id !== p.id || p.blocked) return page({ title: "Pictures", status: 403, body: html`<h1>Only the person who posted it can add pictures</h1><p><a href="${`/board/${id}`}">Back</a></p>` });
+  if (!r || r.person_id !== p.id || p.blocked || ["closed", "merged", "hidden", "draft"].includes(r.status)) return page({ title: "Pictures", status: 403, body: html`<h1>Only the person who posted it can add pictures</h1><p><a href="${`/board/${id}`}">Back</a></p>` });
   const no = msg => page({ title: "Pictures", status: 400, body: html`<h1>${msg}</h1><p><a href="${`/board/${id}`}">Back to the request</a></p>` });
   let f;
   try { f = (await req.formData()).get("file"); } catch { return no("That file did not arrive. Try again."); }
   if (!f || typeof f === "string") return no("Pick a picture first.");
   if (f.size > MAX) return no("Pictures can be 5 MB at most.");
-  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM media WHERE request_id = ?").bind(id).first();
-  if (n.n >= PER) return no("A request can have 3 pictures.");
   const bytes = new Uint8Array(await f.arrayBuffer());
   const k = kindOf(bytes);
   if (!k) return no("Pictures can be JPEG, PNG or WebP.");
   const key = `r/${id}/${randomToken(12)}.${k[1]}`;
-  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: k[0] } });
-  await env.DB.prepare("INSERT INTO media (key, request_id, person_id, type, size, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(key, id, p.id, k[0], bytes.length, now()).run();
+  // Take one of the 3 places in one statement, so uploads at once cannot pass the limit
+  let took;
+  try {
+    took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, created_at)
+      SELECT ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM media WHERE request_id = ?), ? WHERE (SELECT COUNT(*) FROM media WHERE request_id = ?) < ?`)
+      .bind(key, id, p.id, k[0], bytes.length, id, now(), id, PER).run();
+  } catch { took = { meta: { changes: 0 } }; }
+  if (!took.meta.changes) return no("A request can have 3 pictures.");
+  try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: k[0] } }); }
+  catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no("That picture did not save. Try again."); }
   return redirect(`/board/${id}`);
 }
 
@@ -45,7 +52,8 @@ export async function serve(req, env, key) {
   if (!o) return notFound();
   const open = r.status !== "hidden" && r.status !== "draft" && r.status !== "new";
   return new Response(o.body, { headers: { "content-type": m.type, "x-board": "1", "x-content-type-options": "nosniff",
-    "cache-control": open ? "public, max-age=31536000, immutable" : "private, no-store" } });
+    // An hour at most, so a picture a maintainer hides goes away soon
+    "cache-control": open ? "public, max-age=3600, must-revalidate" : "private, no-store" } });
 }
 
 export async function mediaBlock(env, r, p) {

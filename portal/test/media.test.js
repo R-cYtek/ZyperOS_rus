@@ -24,7 +24,7 @@ describe("pictures", () => {
     const r = await get("/board/media/" + rows[0].key);
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("image/jpeg");
-    expect(r.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    expect(r.headers.get("cache-control")).toBe("public, max-age=3600, must-revalidate");
     expect(await (await get(`/board/${id}`)).text()).toContain(`src="/board/media/${rows[0].key}"`);
   });
   it("refuses a 4th, a 6 MB file, an SVG, and a name that lies", async () => {
@@ -53,5 +53,28 @@ describe("pictures", () => {
     expect((await get("/board/media/" + key, c)).status).toBe(404);
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
     expect((await get("/board/media/" + key, m)).status).toBe(200);
+  });
+});
+
+describe("pictures stay in line", () => {
+  it("no pictures on a closed, merged or hidden request", async () => {
+    const [c, p] = await signedIn();
+    for (const status of ["closed", "merged", "hidden"]) {
+      const id = await request({ status, person_id: p });
+      expect((await upload(id, c, file(JPEG))).status).toBe(403);
+    }
+  });
+  it("3 at once still makes 3 at most", async () => {
+    const [c, p] = await signedIn();
+    const id = await request({ status: "accepted", person_id: p });
+    await Promise.all([0, 1, 2, 3, 4].map(() => upload(id, c, file(JPEG))));
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM media").first()).n).toBe(3);
+  });
+  it("a picture is cached for a day at most, so hiding it takes effect", async () => {
+    const [c, p] = await signedIn();
+    const id = await request({ status: "accepted", person_id: p });
+    await upload(id, c, file(JPEG));
+    const key = (await env.DB.prepare("SELECT key FROM media").first()).key;
+    expect((await get("/board/media/" + key)).headers.get("cache-control")).toBe("public, max-age=3600, must-revalidate");
   });
 });

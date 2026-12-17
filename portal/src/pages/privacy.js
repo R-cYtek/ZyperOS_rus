@@ -32,6 +32,8 @@ export async function deletePage(req, env) {
 export async function deleteAccount(req, env) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board");
+  // A block stays with the accounts it was given to
+  if (p.blocked) return page({ title: "Delete your account", status: 403, body: html`<h1>This account is blocked</h1><p class="sub">A blocked account cannot be deleted here.</p>` });
   const db = env.DB;
   await db.batch([
     db.prepare("DELETE FROM login_links WHERE email = ?").bind(p.email || ""),

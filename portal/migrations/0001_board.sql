@@ -102,9 +102,10 @@ CREATE TABLE media (
   person_id INTEGER NOT NULL REFERENCES people(id),
   type TEXT NOT NULL,
   size INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
+  slot INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (request_id, slot)
 );
-CREATE INDEX media_request ON media(request_id);
 
 CREATE TABLE done_items (
   id INTEGER PRIMARY KEY,

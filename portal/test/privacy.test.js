@@ -39,3 +39,12 @@ describe("deleting an account", () => {
     expect((await call("/board/me", { cookie: c })).status).toBe(303);
   });
 });
+
+describe("a blocked person", () => {
+  it("cannot delete the account to come back fresh", async () => {
+    const [c, p] = await signedIn("spam");
+    await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(p).run();
+    expect((await call("/board/me/delete", { method: "POST", cookie: c })).status).toBe(403);
+    expect(await one("SELECT deleted_at FROM people WHERE id = ?", p)).toEqual({ deleted_at: null });
+  });
+});
