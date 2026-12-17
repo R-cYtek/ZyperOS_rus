@@ -100,7 +100,34 @@ int main(void)
 	about_read(&a,"/path/that/does/not/exist/zyperos-about",NULL);
 	CK(!a.storage_known&&!a.full_uah&&!a.design_uah&&a.learned==-1,"missing sources clear old data");
 	snprintf(p,sizeof p,"%s/charge_full",dir);unlink(p);
-	snprintf(p,sizeof p,"%s/charge_full_design",dir);unlink(p);rmdir(dir);
-	if(!fails)puts("ok: About storage, battery estimates, the full charge not measured yet and missing readings");
+	snprintf(p,sizeof p,"%s/charge_full_design",dir);unlink(p);
+	/* The panel the kernel found, as the start marked it (src/about.h):
+	 * the Brick's, the Smart Pro's with its note, the Smart Pro S's module,
+	 * the kernels' words for a panel they could not tell, and none */
+	{
+		char name[48];
+		CK(about_panel_mark("0.92 init\n1.40 panel: jd9168\n2.10 first frame\n",name,sizeof name)&&!strcmp(name,"jd9168"),
+		   "the Brick's panel from its start's marks");
+		CK(about_panel_mark("1.40 panel: nv3052, with TrimUI's waits\n",name,sizeof name)&&!strcmp(name,"nv3052"),
+		   "the name, not the note after its comma");
+		CK(about_panel_mark("U-Boot 812\n0.71 root\n0.75 panel: ft8756\n",name,sizeof name)&&!strcmp(name,"ft8756"),
+		   "the Smart Pro S's module, after U-Boot's own lines");
+		CK(about_panel_mark("1.40 panel: unknown, sending jd9168's\n",name,sizeof name)&&!name[0],
+		   "a Brick panel the kernel could not tell is unknown, not jd9168");
+		CK(about_panel_mark("0.75 panel: none\n",name,sizeof name)&&!name[0],"a Smart Pro S module not found is unknown");
+		CK(about_panel_mark("1.40 panel: st7703\n9.80 panel: gc9702c",name,sizeof name)&&!strcmp(name,"gc9702c"),
+		   "the last mark, with no newline at its end");
+		CK(!about_panel_mark("0.92 init\n2.10 first frame\n",name,sizeof name),"no panel mark (one panel, a computer): no row");
+		CK(!about_panel_mark("0.92 init\n1.40 panels: 2\n3.00 the panel: x\n",name,sizeof name),"only a mark that is the panel's");
+		CK(!about_panel_mark("",name,sizeof name),"empty marks: no row");
+		CK(about_panel_mark("1.40 panel: otm1289a-long-name\n",name,5)&&!strcmp(name,"otm1"),"a long name is cut to fit");
+		put(dir,"boot-times","0.92 init\n1.40 panel: er68576\n");
+		snprintf(p,sizeof p,"%s/boot-times",dir);
+		CK(about_panel_read(p,name,sizeof name)&&!strcmp(name,"er68576"),"read from the marks' file");
+		unlink(p);
+		CK(!about_panel_read(p,name,sizeof name),"no marks' file: no row");
+	}
+	rmdir(dir);
+	if(!fails)puts("ok: About storage, battery estimates, the full charge not measured yet, missing readings and the panel");
 	return fails?1:0;
 }

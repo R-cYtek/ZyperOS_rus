@@ -13,6 +13,7 @@
 #include "../src/hotspot.h"
 #include "../src/link.h"
 #include "../src/linknet.h"
+#include "../src/wifi.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -26,7 +27,8 @@ static unsigned g_clock = 1000;
 static int      g_hs = HOTSPOT_STARTING;
 static bool     g_resident_ok = true, g_hotspot_ok = true, g_scan_ok = true;
 static int      g_scan_state;                 /* what scan_poll says */
-static const char *g_scan[8];                 /* what scan_take gives */
+static const char *g_scan[8];                 /* what scan_take gives: names */
+static const char *g_radio[8];                /* ...and radios, NULL for none */
 static int      g_nscan;
 static int      g_join;                       /* what join_poll says */
 static int      g_sock_next = 3;
@@ -86,20 +88,24 @@ static int  f_hs_poll(void) { return g_hs; }
 static void f_hs_stop(void) { say("hotspot stop"); }
 static bool f_scan_start(void) { say("scan"); return g_scan_ok; }
 static int  f_scan_poll(void) { return g_scan_state; }
-static int  f_scan_take(char ssids[][LINK_SSID_MAX], int max)
+static int  f_scan_take(link_heard *out, int max)
 {
 	int i;
 
-	for (i = 0; i < g_nscan && i < max; i++) snprintf(ssids[i], LINK_SSID_MAX, "%s", g_scan[i]);
+	for (i = 0; i < g_nscan && i < max; i++) {
+		snprintf(out[i].ssid, LINK_SSID_MAX, "%s", g_scan[i]);
+		snprintf(out[i].bssid, LINK_BSSID_MAX, "%s", g_radio[i] ? g_radio[i] : "");
+	}
 	return i;
 }
 /* The host's network's password: a join with another never associates, as
  * hostapd turns it down */
 static const char *g_host_wpa = "zyperlink7310";
 static bool g_wrong_pass;
-static bool f_join_start(const char *ssid, const char *pass)
+static bool f_join_start(const char *ssid, const char *bssid, const char *pass)
 {
 	say("join %s %s", ssid, pass);
+	if (bssid && *bssid) say("join radio %s", bssid);
 	g_wrong_pass = strcmp(pass, g_host_wpa) != 0;
 	return true;
 }
@@ -223,6 +229,12 @@ static void run(unsigned ms)
 		g_clock += 100;
 		link_tick(g_clock);
 	}
+}
+
+/* The `i`th host chosen on the list and its code typed, as the page does */
+static bool pick(int i, const char *typed)
+{
+	return link_join_choose(i) && link_join_pick(typed);
 }
 
 /* ---- the pure parts -------------------------------------------------------- */
@@ -625,10 +637,10 @@ static void join_side(void)
 	reset_log();
 	run(3100);
 	CHECK(logged("scan") >= 1);
-	CHECK(!link_join_pick(5, "7310"));
+	CHECK(!pick(5, "7310"));
 	CHECK(link_holds_radio());
 	/* The code as the player typed it, as the host made it */
-	CHECK(link_join_pick(0, "73 10"));
+	CHECK(pick(0, "73 10"));
 	snprintf(pass, sizeof pass, "%s", "zyperlink7310");
 	snprintf(want, sizeof want, "join ZyperOS-Link-Pixel 2 0C11 %s", pass);
 	CHECK(at(want) >= 0);
@@ -714,7 +726,7 @@ static void join_failures(void)
 	link_join_look("Tetris");
 	run(100);
 	reset_log();
-	CHECK(!link_join_pick(0, "731"));
+	CHECK(!pick(0, "731"));
 	CHECK(link_failure_now() == LINK_FAIL_CODE);
 	CHECK(logged("join ") == 0);
 	link_stop();
@@ -724,7 +736,7 @@ static void join_failures(void)
 	link_join_look("Tetris");
 	run(100);
 	reset_log();
-	link_join_pick(0, "1234");
+	pick(0, "1234");
 	g_join = 1;
 	run(30000);
 	CHECK(link_failure_now() == LINK_FAIL_JOIN);
@@ -736,7 +748,7 @@ static void join_failures(void)
 	/* The network never joins */
 	link_join_look("Tetris");
 	run(100);
-	link_join_pick(0, "7310");
+	pick(0, "7310");
 	g_join = 0;
 	run(30000);
 	CHECK(link_failure_now() == LINK_FAIL_JOIN);
@@ -747,7 +759,7 @@ static void join_failures(void)
 	/* On it, and nobody answers in ten seconds */
 	link_join_look("Tetris");
 	run(100);
-	link_join_pick(0, "7310");
+	pick(0, "7310");
 	g_join = 1;
 	run(9500);
 	CHECK(link_state_now() == LINK_JOIN_ASKING);
@@ -758,7 +770,7 @@ static void join_failures(void)
 	/* The host is linked with another */
 	link_join_look("Tetris");
 	run(100);
-	link_join_pick(0, "7310");
+	pick(0, "7310");
 	run(100);
 	reset_log();
 	arrive(LINK_MSG_BUSY, "Pixel 2 0C11", "", "10.42.1.1");
@@ -823,7 +835,7 @@ static void old_peer(void)
 	g_nscan = 1;
 	link_join_look("Tetris");
 	run(100);
-	CHECK(link_join_pick(0, "7310"));
+	CHECK(pick(0, "7310"));
 	run(100);
 	reset_log();
 	arrive_w(LINK_MSG_WELCOME, "Pixel 2 0C11", "Tetris", NULL, "10.42.1.1");
@@ -1212,24 +1224,158 @@ static void same_name(void)
 	CHECK(!strcmp(link_host_name(0), "Pixel 2 7F2A"));
 	CHECK(!strcmp(link_host_name(0), link_self_name()));
 	reset_log();
-	CHECK(link_join_pick(0, "7310"));
+	CHECK(pick(0, "7310"));
 	CHECK(at("join ZyperOS-Link-Pixel 2 7F2A zyperlink7310") >= 0);
 	link_stop();
 
-	/* Two hosts under one name at once: one row. The Wi-Fi scan keeps one
-	 * row a network name (src/wifi.c), and the join goes by the name */
+	/* Two hosts under one name at once, each its own radio: two rows, and
+	 * each joined on its own radio, so the second is in reach too */
 	g_scan[0] = two[0];
 	g_scan[1] = two[1];
+	g_radio[0] = "02:1a:11:f0:be:ef";
+	g_radio[1] = "02:1a:11:c4:be:ef";
 	g_nscan = 2;
 	g_scan_state = 1;
 	CHECK(link_join_look("Tetris"));
 	run(100);
+	CHECK(link_host_count() == 2);
+	CHECK(!strcmp(link_host_name(0), "Brick BEEF") && !strcmp(link_host_name(1), "Brick BEEF"));
+	reset_log();
+	CHECK(pick(1, "7310"));
+	CHECK(at("join ZyperOS-Link-Brick BEEF zyperlink7310") >= 0);
+	CHECK(at("join radio 02:1a:11:c4:be:ef") >= 0 && logged("join radio") == 1);
+	CHECK(!strcmp(link_joining_name(), "Brick BEEF"));
+	link_stop();
+	/* The same radio heard twice is one row */
+	g_radio[1] = g_radio[0];
+	CHECK(link_join_look("Tetris"));
+	run(100);
+	CHECK(link_host_count() == 1);
+	link_stop();
+	/* A scan that names no radio (desk mode's stand-in): one row a name */
+	g_radio[0] = g_radio[1] = NULL;
+	CHECK(link_join_look("Tetris"));
+	run(100);
 	CHECK(link_host_count() == 1 && !strcmp(link_host_name(0), "Brick BEEF"));
+	reset_log();
+	CHECK(pick(0, "7310"));
+	CHECK(at("join ZyperOS-Link-Brick BEEF zyperlink7310") >= 0 && logged("join radio") == 0);
 	link_stop();
 	memcpy(g_scan, kept, sizeof kept);
 	g_nscan = nkept;
 	g_scan_state = state;
 	g_hs = hs;
+}
+
+/* The list scanned again every few seconds while it is looked at, and
+ * under the number pad while a code is typed: a host keeps its row, and
+ * the code goes to the host chosen, wherever the scan puts it */
+static void held_pick(void)
+{
+	static const char *a = "ZyperOS-Link-Pixel 2 0C11", *b = "ZyperOS-Link-Brick BEEF",
+	                  *c = "ZyperOS-Link-Smart Pro 1C2D";
+	const char *kept[8];
+	int nkept = g_nscan, state = g_scan_state;
+
+	memcpy(kept, g_scan, sizeof kept);
+	link_stop();
+	g_scan[0] = a; g_radio[0] = "02:00:00:00:0c:11";
+	g_scan[1] = b; g_radio[1] = "02:00:00:00:be:ef";
+	g_nscan = 2;
+	g_scan_state = 1;
+	CHECK(link_join_look("Tetris"));
+	run(100);
+	CHECK(link_host_count() == 2 && !strcmp(link_host_name(0), "Pixel 2 0C11") &&
+	      !strcmp(link_host_name(1), "Brick BEEF"));
+	/* The next scan hears the Brick stronger, and a third host: the rows
+	 * stay where they were, the new one after them */
+	g_scan[0] = c; g_radio[0] = "02:00:00:00:1c:2d";
+	g_scan[1] = b; g_radio[1] = "02:00:00:00:be:ef";
+	g_scan[2] = a; g_radio[2] = "02:00:00:00:0c:11";
+	g_nscan = 3;
+	run(3100);
+	CHECK(link_host_count() == 3);
+	CHECK(!strcmp(link_host_name(0), "Pixel 2 0C11") && !strcmp(link_host_name(1), "Brick BEEF") &&
+	      !strcmp(link_host_name(2), "Smart Pro 1C2D"));
+	/* One not heard leaves; the others keep their order */
+	g_scan[0] = b; g_radio[0] = "02:00:00:00:be:ef";
+	g_scan[1] = c; g_radio[1] = "02:00:00:00:1c:2d";
+	g_nscan = 2;
+	run(3100);
+	CHECK(link_host_count() == 2 && !strcmp(link_host_name(0), "Brick BEEF") &&
+	      !strcmp(link_host_name(1), "Smart Pro 1C2D"));
+	/* The Brick chosen; while its code is typed the scans go on, the
+	 * Smart Pro now first and the Brick gone from one: the code is the
+	 * Brick's all the same */
+	CHECK(!link_join_choose(2));
+	CHECK(link_join_choose(0));
+	g_scan[0] = c; g_radio[0] = "02:00:00:00:1c:2d";
+	g_nscan = 1;
+	run(3100);
+	CHECK(!strcmp(link_host_name(0), "Smart Pro 1C2D"));
+	reset_log();
+	CHECK(link_join_pick("7310"));
+	CHECK(at("join ZyperOS-Link-Brick BEEF zyperlink7310") >= 0 && at("join radio 02:00:00:00:be:ef") >= 0);
+	CHECK(!strcmp(link_joining_name(), "Brick BEEF"));
+	link_stop();
+	/* The pad left with nothing typed: nothing chosen, nothing joined */
+	CHECK(link_join_look("Tetris"));
+	run(100);
+	CHECK(link_join_choose(0) && link_join_choose(-1));
+	reset_log();
+	CHECK(!link_join_pick("7310"));
+	CHECK(logged("join ") == 0 && link_state_now() == LINK_JOIN_LOOKING);
+	/* A new Join chooses again */
+	CHECK(link_join_choose(0));
+	link_stop();
+	CHECK(link_join_look("Tetris"));
+	CHECK(!link_join_pick("7310"));
+	link_stop();
+	memcpy(g_scan, kept, sizeof kept);
+	memset(g_radio, 0, sizeof g_radio);
+	g_nscan = nkept;
+	g_scan_state = state;
+}
+
+/* src/wifi.c's reading of wpa_cli's scan_results: the Wi-Fi screen's
+ * list one row a name, the Link Cable's one row a radio */
+static void scan_lines(void)
+{
+	static const char RESULTS[] =
+		"bssid / frequency / signal level / flags / ssid\n"
+		"a4:2b:b0:11:22:33\t2437\t-61\t[WPA2-PSK-CCMP][ESS]\tHome\n"
+		"02:1a:11:f0:be:ef\t2412\t-48\t[WPA2-PSK-CCMP][ESS]\tZyperOS-Link-Brick BEEF\n"
+		"a4:2b:b0:11:22:34\t5180\t-52\t[WPA2-PSK-CCMP][ESS]\tHome\n"
+		"02:1a:11:c4:be:ef\t2412\t-70\t[WPA2-PSK-CCMP][ESS]\tZyperOS-Link-Brick BEEF\n"
+		"02:1a:11:c4:be:ef\t2412\t-66\t[WPA2-PSK-CCMP][ESS]\tZyperOS-Link-Brick BEEF\n"
+		"02:1a:11:00:7f:2a\t2412\t-40\t[WPA2-PSK-CCMP][ESS]\tZyperOS-7F2A\n"
+		"0e:00:00:00:00:01\t2462\t-80\t[ESS]\t\n"
+		"nonsense\t2412\t-75\t[WPA2-PSK-CCMP][ESS]\tZyperOS-Link-Pixel 2 0C11\n";
+	char buf[sizeof RESULTS], known[1][WIFI_SSID_MAX] = { "Home" };
+	wifi_net out[WIFI_MAX_NETS];
+	int n;
+
+	/* The Wi-Fi screen's: one row a name, the strongest radio's */
+	memcpy(buf, RESULTS, sizeof buf);
+	n = wifi_scan_parse(buf, known, 1, NULL, out, WIFI_MAX_NETS);
+	CHECK(n == 4);
+	CHECK(n == 4 && !strcmp(out[0].ssid, "ZyperOS-7F2A") && !strcmp(out[1].ssid, "ZyperOS-Link-Brick BEEF") &&
+	      !strcmp(out[2].ssid, "Home") && !strcmp(out[3].ssid, "ZyperOS-Link-Pixel 2 0C11"));
+	CHECK(n == 4 && out[1].signal == -48 && !strcmp(out[1].bssid, "02:1a:11:f0:be:ef"));
+	CHECK(n == 4 && out[2].known && out[2].signal == -52 && !strcmp(out[2].bssid, "a4:2b:b0:11:22:34"));
+	CHECK(n == 4 && !out[3].bssid[0] && out[3].secured && !out[1].known);
+	/* The Link Cable's: its networks alone, one row a radio */
+	memcpy(buf, RESULTS, sizeof buf);
+	n = wifi_scan_parse(buf, NULL, 0, "ZyperOS-Link-", out, WIFI_MAX_NETS);
+	CHECK(n == 3);
+	CHECK(n == 3 && !strcmp(out[0].bssid, "02:1a:11:f0:be:ef") && out[0].signal == -48);
+	CHECK(n == 3 && !strcmp(out[1].bssid, "02:1a:11:c4:be:ef") && out[1].signal == -66 &&
+	      !strcmp(out[1].ssid, "ZyperOS-Link-Brick BEEF"));
+	CHECK(n == 3 && !strcmp(out[2].ssid, "ZyperOS-Link-Pixel 2 0C11") && !out[2].bssid[0]);
+	/* An address read whole, or not at all */
+	CHECK(wifi_bssid_ok("02:1a:11:f0:be:ef") && wifi_bssid_ok("02:1A:11:F0:BE:EF"));
+	CHECK(!wifi_bssid_ok("02:1a:11:f0:be") && !wifi_bssid_ok("02-1a-11-f0-be-ef") &&
+	      !wifi_bssid_ok("02:1a:11:f0:be:eg") && !wifi_bssid_ok("02:1a:11:f0:be:ef0") && !wifi_bssid_ok(NULL));
 }
 
 int main(void)
@@ -1249,6 +1395,8 @@ int main(void)
 	host_failures();
 	join_side();
 	same_name();
+	held_pick();
+	scan_lines();
 	join_failures();
 	game_end_is_quiet();
 	old_peer();

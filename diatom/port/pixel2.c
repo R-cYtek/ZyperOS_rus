@@ -118,6 +118,7 @@
 #include "diatom_port.h"
 #include "ladder.h"
 #include "canvasfit.h"
+#include "panelunits.h"
 #include "hud.h"
 #include "osdbar.h"
 #include "panelgamma.h"
@@ -782,11 +783,13 @@ static void backlight_write(int raw)
 
 /* ==================== KMS =================================================== */
 
-/* The format the frames are scanned out as: ARGB8888 (bo_fb says why), or
- * XRGB8888, the same bytes with the alpha byte ignored, on a display whose
- * primary plane takes no ARGB8888 - QEMU's virtio-gpu, where plastron's
- * qemu_defconfig stands in for the Pixel 2 (show_frame finds out). */
-static uint32_t g_fb_format = DRM_FORMAT_ARGB8888;
+/* How the frames' framebuffers are made: FB_AS_SDL, the way the launcher's
+ * SDL makes its own (bo_fb says why), or XRGB8888 by name, the same bytes
+ * with the alpha byte ignored, on a display whose primary plane takes no
+ * ARGB8888 - QEMU's virtio-gpu, where plastron's qemu_defconfig stands in
+ * for the Pixel 2 (show_frame finds out). */
+#define FB_AS_SDL 0u
+static uint32_t g_fb_format = FB_AS_SDL;
 
 /* A GBM buffer's framebuffer, and the format it was made in */
 struct bo_fb_info {
@@ -801,10 +804,50 @@ static void bo_destroyed(struct gbm_bo *bo, void *data)
 	free(info);
 }
 
-/* The framebuffer for a GBM buffer, made once and kept with it. ARGB8888,
- * because a page flip cannot change format and the launcher's SDL scans out
- * ARGB8888 (measured as EINVAL otherwise); made again if g_fb_format has
- * changed since. */
+/* A framebuffer for bo made as SDL's KMSDRM_FBFromBO makes the launcher's
+ * (SDL 2.32): the buffer's own format, planes and modifier as GBM gives
+ * them (drmModeAddFB2WithModifiers), and DRM's old call (depth 24, 32 bits:
+ * XRGB8888) where that is refused. Said once, with what it made. */
+static int fb_as_sdl(struct gbm_bo *bo, uint32_t *fb)
+{
+	static int said;
+	uint32_t w = gbm_bo_get_width(bo), h = gbm_bo_get_height(bo), format = gbm_bo_get_format(bo);
+	uint32_t handles[4] = { 0 }, pitches[4] = { 0 }, offsets[4] = { 0 }, flags = 0;
+	uint64_t mods[4] = { 0 }, mod = gbm_bo_get_modifier(bo);
+	int planes = gbm_bo_get_plane_count(bo), i;
+
+	for (i = 0; i < planes && i < 4; i++) {
+		handles[i] = gbm_bo_get_handle_for_plane(bo, i).u32;
+		pitches[i] = gbm_bo_get_stride_for_plane(bo, i);
+		offsets[i] = gbm_bo_get_offset(bo, i);
+		mods[i] = mod;
+	}
+	if (mod && mod != DRM_FORMAT_MOD_INVALID) flags = DRM_MODE_FB_MODIFIERS;
+	if (drmModeAddFB2WithModifiers(g_drm_fd, w, h, format, handles, pitches, offsets, mods, fb, flags) == 0) {
+		if (!said++)
+			port_logf(DIATOM_LOG_INFO, RK_PORT ": frames as SDL makes the launcher's: "
+			          "format 0x%08x, modifier 0x%llx, %d plane(s)", format,
+			          (unsigned long long)mod, planes);
+		return 0;
+	}
+	if (!said++)
+		port_logf(DIATOM_LOG_INFO, RK_PORT ": frames as SDL makes the launcher's: "
+		          "format 0x%08x, modifier 0x%llx, %d plane(s) refused (%s); XRGB8888 "
+		          "by DRM's old call", format, (unsigned long long)mod, planes, strerror(errno));
+	return drmModeAddFB(g_drm_fd, w, h, 24, 32, gbm_bo_get_stride(bo), gbm_bo_get_handle(bo).u32, fb);
+}
+
+/* The framebuffer for a GBM buffer, made once and kept with it, the way the
+ * launcher's SDL makes its own: a page flip cannot change a framebuffer's
+ * format, so the game's frames and the launcher's flip onto each other only
+ * when both are made alike. Made ARGB8888 by name, as the Pixel 2's SDL on
+ * Mesa makes them, every flip both ways on a TrimUI Smart Pro S came back
+ * EINVAL, whose SDL makes its frames from ARM's Mali GBM: the game's first
+ * frame needed a mode-set ("what was lit would not take a flip"), and every
+ * frame of the in-game menu after it was refused ("Could not queue pageflip:
+ * -22", SDL's swap, which has no mode-set to fall back on), so the menu,
+ * there and taking the keys, never reached the panel (Advance Wars,
+ * 2026-12-15). Made again if g_fb_format has changed since. */
 static uint32_t bo_fb(struct gbm_bo *bo)
 {
 	struct bo_fb_info *info = gbm_bo_get_user_data(bo);
@@ -814,8 +857,13 @@ static uint32_t bo_fb(struct gbm_bo *bo)
 	uint32_t fb;
 
 	if (info && info->format == g_fb_format) return info->fb;
-	if (drmModeAddFB2(g_drm_fd, gbm_bo_get_width(bo), gbm_bo_get_height(bo),
-	                  g_fb_format, handles, pitches, offsets, &fb, 0)) {
+	if (g_fb_format == FB_AS_SDL) {
+		if (fb_as_sdl(bo, &fb)) {
+			port_logf(DIATOM_LOG_ERROR, RK_PORT ": AddFB: %s", strerror(errno));
+			return 0;
+		}
+	} else if (drmModeAddFB2(g_drm_fd, gbm_bo_get_width(bo), gbm_bo_get_height(bo),
+	                         g_fb_format, handles, pitches, offsets, &fb, 0)) {
 		port_logf(DIATOM_LOG_ERROR, RK_PORT ": AddFB2: %s", strerror(errno));
 		return 0;
 	}
@@ -1076,7 +1124,7 @@ static void show_frame(void)
 	ret = put_on_glass(fb, &done);
 	/* Refused even by a mode-set: a display with no ARGB8888 at all, QEMU's
 	 * virtio-gpu. The same frames as XRGB8888, from now on. */
-	if (ret == EINVAL && g_fb_format == DRM_FORMAT_ARGB8888) {
+	if (ret == EINVAL && g_fb_format != DRM_FORMAT_XRGB8888) {
 		g_fb_format = DRM_FORMAT_XRGB8888;
 		diatom_port_log(DIATOM_LOG_INFO, RK_PORT ": the display takes no ARGB8888; "
 		                "showing the frames as XRGB8888");

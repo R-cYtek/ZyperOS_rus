@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros
 
 all: image
 
@@ -77,6 +77,12 @@ base: builder volume
 	docker run --rm -t $(STAMP) -e FLAVOR=base -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE) sh /src/scripts/build.sh
 	$(MAKE) copy-out OUTPUT=output-base CARD=sdcard-base.img
 
+# The 32-bit ARM libraries alone (configs/lib32_defconfig), in output-lib32,
+# no image: the RK3326 images' builds make their own, beside their output
+# (package/lib32, scripts/build.sh)
+lib32: builder volume
+	docker run --rm -t $(STAMP) -e FLAVOR=lib32 -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE) sh /src/scripts/build.sh
+
 # ZyperOS on QEMU's arm64 virt machine, standing in for the Pixel 2
 # (configs/qemu_defconfig, docs/qemu.md), in output-qemu: out/qemu/sdcard.img,
 # the kernel, out/qemu/Image, and U-Boot, out/qemu/u-boot.bin
@@ -95,9 +101,9 @@ qemu: builder volume cores
 
 # The TrimUI Brick's system (configs/brick_defconfig), in output-brick.
 # Imagination's GPU libraries for it are closed and never committed: they
-# come from BRICK_GPU, the userspace half of DDK 1.11@5516664 from the Sonic
-# Pad SDK (lib64/ and include/), mounted at /brick-gpu.
-BRICK_GPU ?= $(HOME)/brick-runtime/gpu-ddk-1.11
+# come from BRICK_GPU, the userspace half of DDK 1.19@6345021 as TrimUI ships
+# it (lib64/ and include/), mounted at /brick-gpu.
+BRICK_GPU ?= $(HOME)/brick-runtime/gpu-ddk-1.19
 # And XRadio's firmware for its XR829 Wi-Fi and Bluetooth chip, closed the same
 # way: from BRICK_XR829, mounted at /brick-xr829 (package/xr829-firmware)
 BRICK_XR829 ?= $(HOME)/brick-runtime/xr829
@@ -109,7 +115,7 @@ brick-fetch:
 # The closed parts the Brick's build needs, there before it starts
 brick-inputs:
 	@[ -d "$(BRICK_GPU)/lib64" ] || { echo "no GPU libraries in $(BRICK_GPU): the Brick needs" \
-		"Imagination's PowerVR DDK 1.11@5516664 userspace libraries for the GE8300," \
+		"Imagination's PowerVR DDK 1.19@6345021 userspace libraries for the GE8300," \
 		"which plastron doesn't include (buildroot/package/pvr-ge8300/Config.in" \
 		"says which files and where they go; make brick-fetch fetches them)" >&2; exit 1; }
 	@[ -f "$(BRICK_XR829)/fw_xr829.bin" ] || { echo "no XR829 firmware in $(BRICK_XR829): the" \
@@ -373,8 +379,9 @@ release: builder volume brick-inputs brick-kernel
 # the card in the Licenses folder; make release stops when its build no
 # longer matches the list
 third-party:
-	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
-		/work/release-output-pixel2/legal-info/manifest.csv pixel2 > buildroot/board/px2/third-party-packages.md
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) sh -c 'l=/work/release-output-pixel2/legal-info; \
+		python3 /src/scripts/third-party.py $$l/manifest.csv pixel2 $$(ls $$l/lib32/manifest.csv 2>/dev/null)' \
+		> buildroot/board/px2/third-party-packages.md
 	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
 		/work/release-output-brick/legal-info/manifest.csv brick > buildroot/board/brick/third-party-packages.md
 
@@ -385,13 +392,15 @@ third-party-smartpro:
 
 # The R36S's, from its release build (make release-r36s), on its own
 third-party-r36s:
-	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
-		/work/release-output-r36s/legal-info/manifest.csv r36s > buildroot/board/r36s/third-party-packages.md
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) sh -c 'l=/work/release-output-r36s/legal-info; \
+		python3 /src/scripts/third-party.py $$l/manifest.csv r36s $$(ls $$l/lib32/manifest.csv 2>/dev/null)' \
+		> buildroot/board/r36s/third-party-packages.md
 
 # The BatleXP G350's, from its release build (make release-g350), on its own
 third-party-g350:
-	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
-		/work/release-output-g350/legal-info/manifest.csv g350 > buildroot/board/g350/third-party-packages.md
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) sh -c 'l=/work/release-output-g350/legal-info; \
+		python3 /src/scripts/third-party.py $$l/manifest.csv g350 $$(ls $$l/lib32/manifest.csv 2>/dev/null)' \
+		> buildroot/board/g350/third-party-packages.md
 
 # The TrimUI Smart Pro S's, from its release build (make release-smartpros),
 # on its own

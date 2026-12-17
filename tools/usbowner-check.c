@@ -13,7 +13,9 @@
  *     done; the retry rule after a bind that failed; an answer left from
  *     before this launcher never taken for its own; a late job said, and
  *     its end; nothing asked with no owner; File Transfer's fresh link a
- *     "reconnect" request, then "wire: the cable connection made fresh"
+ *     "reconnect" request, then "wire: the cable connection made fresh",
+ *     whether its child ends before the launcher first looks at it or
+ *     after (each order made by event, pthread_atfork, not by chance)
  *   - usbdrive's binds (plastron's usbdrive, gbind.c) with an owner: "off"
  *     and "on" asked, each waited for until the owner says done, the UDC
  *     file never written; a failed answer is a failed bind; no owner's
@@ -33,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -144,6 +147,67 @@ static void wait_child(void)
 	for (int i = 0; i < 300 && hwput_busy(); i++) nap(10);
 }
 
+/* Which comes first, a job's child's end or the launcher's first look at
+ * it (gadget.c, right after the fork), made by event and not left to the
+ * scheduler: under load the child can end first, and the launcher then
+ * lost its fresh link's end (2026-12-15, two preflights) */
+enum { ORDER_ANY, ORDER_LAUNCHER_FIRST, ORDER_CHILD_FIRST };
+static volatile int g_order;
+static int g_hold[2] = { -1, -1 };
+
+/* In the launcher, after the fork and before it looks: the child's end,
+ * left for the launcher's own look to reap */
+static void order_parent(void)
+{
+	siginfo_t si;
+
+	if (g_order == ORDER_CHILD_FIRST)
+		while (waitid(P_ALL, 0, &si, WEXITED | WNOWAIT) < 0 && errno == EINTR) { }
+}
+
+/* In the child, before its work: held until the check lets it go, once the
+ * launcher has looked */
+static void order_child(void)
+{
+	char c;
+
+	if (g_order != ORDER_LAUNCHER_FIRST) return;
+	close(g_hold[1]);
+	while (read(g_hold[0], &c, 1) < 0 && errno == EINTR) { }
+}
+
+/* File Transfer's fresh link: a link not whole is made fresh by the owner
+ * ("reconnect"), the request written by the job's child, and its end said
+ * at the owner's done, in either order */
+static void fresh_round(int order, unsigned id, const char *what)
+{
+	char req[64], want[64];
+	int asked = log_count("usb: a fresh link asked of the link's owner");
+	int made = log_count("wire: the cable connection made fresh");
+
+	g_now += LINK_FRESH_MS + 1;
+	g_order = order;
+	gadget_fresh();
+	g_order = ORDER_ANY;
+	if (order == ORDER_LAUNCHER_FIRST && write(g_hold[1], "", 1) != 1) perror("the child's hold");
+	wait_child();
+	gadget_pump();
+	take_request(req, sizeof req);
+	snprintf(want, sizeof want, "reconnect 1 %u\n", id);
+	CHECK(!strcmp(req, want), "%s: the fresh link's request \"%s\", not \"reconnect 1 %u\"", what, req, id);
+	CHECK(log_count("usb: a fresh link asked of the link's owner") == asked + 1,
+	      "%s: the fresh link's request not said", what);
+	CHECK(!gadget_idle(), "%s: idle with the fresh link on its way (a next request would go over it)", what);
+	CHECK(log_count("wire: the cable connection made fresh") == made,
+	      "%s: made fresh said before the owner said done", what);
+	owner_says(1, "computer", "on", 1, "none", 0, id, "done");
+	gadget_pump();
+	CHECK(log_count("wire: the cable connection made fresh") == made + 1,
+	      "%s: the fresh link's end not said at done", what);
+	CHECK(gadget_idle(), "%s: not idle once the owner said the fresh link done", what);
+	nothing_written(what);
+}
+
 static void check_launcher(void)
 {
 	char req[64];
@@ -224,20 +288,10 @@ static void check_launcher(void)
 	CHECK(log_has("usb: the link to the computer is on, fresh (udc)"), "the fresh bind's end not said");
 	CHECK(g_after == was + 1, "after_bind ran %d times at a done fresh bind", g_after - was);
 
-	/* File Transfer's fresh link: a link not whole is made fresh by the
-	 * owner ("reconnect"), the request written by the job's child */
-	g_now += LINK_FRESH_MS + 1;
-	gadget_fresh();
-	wait_child();
-	gadget_pump();
-	take_request(req, sizeof req);
-	CHECK(!strcmp(req, "reconnect 1 56\n"), "the fresh link's request: \"%s\"", req);
-	CHECK(log_has("usb: a fresh link asked of the link's owner"), "the fresh link's request not said");
-	CHECK(!log_has("wire: the cable connection made fresh"), "made fresh said before the owner said done");
-	owner_says(1, "computer", "on", 1, "none", 0, 56, "done");
-	gadget_pump();
-	CHECK(log_has("wire: the cable connection made fresh"), "the fresh link's end not said at done");
-	nothing_written("the fresh link");
+	/* File Transfer's fresh link, its child's end after the launcher's
+	 * first look, then before it */
+	fresh_round(ORDER_LAUNCHER_FIRST, 56, "the fresh link, the launcher looking first");
+	fresh_round(ORDER_CHILD_FIRST, 57, "the fresh link, its child ended first");
 }
 
 /* ---- usbdrive's binds -------------------------------------------------- */
@@ -334,6 +388,8 @@ int main(void)
 	put_file(path, "configured\n");
 	put_file(g_gudc, "");
 	put_file(g_sc, "");
+	if (pipe(g_hold) < 0) { perror("pipe"); return 1; }
+	pthread_atfork(NULL, order_parent, order_child);
 
 	check_launcher();
 	check_usbdrive();

@@ -484,14 +484,14 @@ port_still() {
 	[ -n "$still" ] && kill "$still" 2> /dev/null
 	still=
 	if [ "$HAS_PORT_STILL" = 1 ] && { [ -n "$turn" ] || [ "$HAS_PORT_TURN" != 1 ]; } &&
-	   [ -f /tmp/zyperos_loading.raw ] && [ -x /usr/bin/splash ]; then
+	   [ -f /tmp/zyperos_loading.raw ] && [ -x /usr/lib/zyperos/splash ]; then
 		rm -f /tmp/zyperos_menu_up
 		slater= sout=
 		[ -f /tmp/zyperos_loading_later.raw ] && slater=/tmp/zyperos_loading_later.raw
 		[ -f /tmp/zyperos_loading_out ] && sout=/tmp/zyperos_loading_out
 		SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
 		SPLASH_OUT_PAUSE=${sout:+/tmp/zyperos_menu_up} \
-			/usr/bin/splash --still /tmp/zyperos_loading.raw &
+			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw &
 		still=$!
 	fi
 }

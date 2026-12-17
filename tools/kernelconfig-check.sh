@@ -115,5 +115,99 @@ else
 	bad "no plastron/buildroot/package/aic8800: the AIC8800D80 USB adapters get no driver"
 fi
 
+# 5. Every USB Wi-Fi driver Linux 7.1.2 has, built or left out with its
+#    reason. A built one is a module in linux.config (a bool part of one,
+#    =y), and each firmware file it loads goes into the root: by a
+#    linux-firmware option both defconfigs turn on (an upper-case word,
+#    BR2_PACKAGE_LINUX_FIRMWARE_<word>) or by external.mk (a path). "-" is a
+#    driver that loads none. A left-out one stays out of linux.config, so
+#    this list and the kernel's agree. The list is 7.1.2's: a newer kernel
+#    may have new USB drivers (drivers/net/wireless, `depends on USB`), so
+#    this fails until the list is read again against it.
+X=plastron/buildroot/external.mk
+version=$(sed -n 's|^# Linux/arm64 \([0-9.]*\) Kernel Configuration$|\1|p' "$C")
+[ "$version" = 7.1.2 ] &&
+	ok "linux.config is Linux 7.1.2's, the kernel this list of USB Wi-Fi drivers was made from" ||
+	bad "linux.config is Linux ${version:-?}'s: read its drivers/net/wireless for new USB Wi-Fi drivers and update this list (tools/kernelconfig-check.sh, part 5)"
+xfiles=$(grep -v '^[[:space:]]*#' "$X" | grep -v '^[[:space:]]*LINUX_FIRMWARE_ALL_LICENSE_FILES' | tr ' \t\\' '\n\n\n')
+while read -r option firmware; do
+	case "$option" in ''|\#*) continue ;; esac
+	before=$fails
+	case "$(sed -n "s/^CONFIG_$option=//p" "$C")" in
+		m|y) ;;
+		*) bad "$C does not build CONFIG_$option (a USB Wi-Fi driver): set it in linux-px2.config and run make kernel-config in plastron/" ;;
+	esac
+	for fw in $firmware; do
+		case "$fw" in
+		-) ;;
+		*/*|*.*)
+			printf '%s\n' "$xfiles" | grep -qxF "$fw" ||
+				bad "external.mk does not install $fw: $option finds no firmware" ;;
+		*)
+			for d in px2 r36s; do
+				grep -qx "BR2_PACKAGE_LINUX_FIRMWARE_$fw=y" plastron/buildroot/configs/${d}_defconfig ||
+					bad "${d}_defconfig lacks BR2_PACKAGE_LINUX_FIRMWARE_$fw=y: $option finds no firmware"
+			done ;;
+		esac
+	done
+	[ "$fails" = "$before" ] && ok "$option built, its firmware: $firmware"
+done <<'EOF'
+# Realtek
+RTL8XXXU		RTL_81XX RTL_87XX rtlwifi/rtl8710bufw_SMIC.bin rtlwifi/rtl8710bufw_UMC.bin
+RTW88_8822BU	RTL_RTW88
+RTW88_8821CU	RTL_RTW88
+RTW88_8821AU	RTL_RTW88
+RTW88_8812AU	RTL_RTW88
+RTW88_8814AU	RTL_RTW88
+RTW88_8822CU	RTL_RTW88
+RTW88_8723DU	RTL_RTW88
+RTW89_8851BU	rtw89/rtw8851b_fw.bin
+RTW89_8852AU	rtw89/rtw8852a_fw.bin
+RTW89_8852BU	rtw89/rtw8852b_fw-1.bin
+RTW89_8852CU	rtw89/rtw8852c_fw-2.bin
+RTL8187		-
+RTL8192DU	rtlwifi/rtl8192dufw.bin
+# MediaTek
+MT7601U		MEDIATEK_MT7601U
+MT76x0U		MEDIATEK_MT7610E
+MT76x2U		MEDIATEK_MT76X2E
+MT7663U		mediatek/mt7663pr2h.bin mediatek/mt7663_n9_v3.bin
+MT7921U		MEDIATEK_MT7921
+MT7925U		MEDIATEK_MT7925
+# Ralink
+RT2800USB	RALINK_RT2XX
+RT2800USB_RT3573	RALINK_RT2XX
+RT2800USB_UNKNOWN	RALINK_RT2XX
+RT73USB		RALINK_RT73
+RT2500USB	-
+# Atheros
+ATH9K_HTC	ATHEROS_9271 ATHEROS_7010
+CARL9170	ATHEROS_9170
+AR5523		ar5523.bin
+ATH6KL_USB	ATHEROS_6004
+# Marvell
+MWIFIEX_USB	MWIFIEX_USB8797 MWIFIEX_USB8801 mrvl/usb8766_uapsta.bin mrvl/usbusb8997_combo_v4.bin
+LIBERTAS_USB	LIBERTAS_USB8388_V9
+# Redpine
+RSI_USB		REDPINE_RS9113 REDPINE_RS9116
+# Broadcom
+BRCMFMAC_USB	brcm/brcmfmac43143.bin brcm/brcmfmac43236b.bin brcm/brcmfmac43242a.bin brcm/brcmfmac43569.bin brcm/brcmfmac4373.bin
+EOF
+while read -r option reason; do
+	case "$option" in ''|\#*) continue ;; esac
+	case "$(sed -n "s/^CONFIG_$option=//p" "$C")" in
+		m|y) bad "linux.config builds CONFIG_$option, which this check lists as left out ($reason): move it to the built list with its firmware" ;;
+		*) ok "linux.config leaves out $option: $reason" ;;
+	esac
+done <<'EOF'
+RTL8192CU	rtl8xxxu (RTL8XXXU_UNTESTED) claims its chips' ids, and two drivers on one id leave the choice to load order
+LIBERTAS_THINFIRM_USB	it claims the same two 88W8388 ids as libertas's usb8xxx (LIBERTAS_USB), for another firmware
+ATH10K_USB	upstream calls it unfinished work that will not fully work
+P54_USB	linux-firmware has no firmware for it (isl3886usb, isl3887usb)
+AT76C50X_USB	linux-firmware has no firmware for it (atmel_at76c50x-*.bin)
+ZD1211RW	linux-firmware has no firmware for it (zd1211/, a separate project's)
+PLFXLC	a LiFi (light) adapter, not a Wi-Fi radio
+EOF
+
 echo "kernel-config: $fails failed"
 [ "$fails" = 0 ]

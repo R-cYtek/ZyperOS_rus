@@ -116,5 +116,38 @@ grep -q 'link\.c' $B/package/usbrole/usbrole.mk && grep -q 'linkio\.c' $B/packag
 	ok "usbrole builds its link job (usbrole.mk: link.c, linkio.c)" ||
 	bad "usbrole.mk does not build link.c and linkio.c: the image's usbrole has no link job"
 
+# 5. Where the launcher binds the gadget itself (src/device/pixel2.c's
+# handhelds, with no link owner), the gadget it binds (RK_GADGET: pixel2.c's
+# own, or the device file's) is the one its image's start script makes
+# (S40usbgadget's GADGET=, usbgadget's g=), from the last overlay that has
+# one. The Smart Pro S runs the Brick's usbgadget, which makes "brick",
+# while the launcher bound the Pixel 2's "px2": File Transfer and SSH over
+# the cable bound nothing at every plug (a Smart Pro S's log, 2026-12-15).
+gadget_of_image() { # board
+	s=
+	for d in $(overlays $1); do
+		for f in "$B/$d/etc/init.d/S40usbgadget" "$B/$d/etc/init.d/usbgadget"; do
+			[ -f "$f" ] && s=$f
+		done
+	done
+	[ -n "$s" ] || return
+	code "$s" | sed -E -n 's,^[[:space:]]*(GADGET|g)=(/sys/kernel/config/usb_gadget/[^[:space:]]*)$,\2,p' | head -n 1
+}
+rk_gadget() { # device file
+	v=$(sed -n 's|^#define RK_GADGET *"\(.*\)"$|\1|p' "$1" | head -n 1)
+	[ -n "$v" ] || v=$(sed -n 's|^#define RK_GADGET *"\(.*\)"$|\1|p' src/device/pixel2.c | head -n 1)
+	echo "$v"
+}
+for b in px2 r36s g350 smartpros; do
+	case $b in px2) f=src/device/pixel2.c ;; *) f=src/device/$b.c ;; esac
+	[ "$f" = src/device/pixel2.c ] || grep -q '^#include "pixel2.c"' "$f" ||
+		{ bad "$f no longer builds on pixel2.c: this check holds the wrong file"; continue; }
+	img=$(gadget_of_image $b)
+	want=$(rk_gadget "$f")
+	[ -n "$img" ] && [ "$img" = "$want" ] &&
+		ok "$b: the launcher binds the gadget its image makes ($img)" ||
+		bad "$b: the launcher binds '$want' (RK_GADGET, $f), the image's start script makes '$img'"
+done
+
 echo "usbowner-board: $fails failed"
 [ "$fails" = 0 ]

@@ -5,5 +5,6 @@ CHECKS += check-cheatsdl
 #| libretro's loose rule (`(U)` is `(USA)`), never another game that starts the same; a deflated
 #| and a stored entry are inflated, checked against their CRC-32 and written byte for byte where
 #| the in-game list reads them, a damaged one is refused; `.none`, files and no folder are told
-#| apart; a system is counted from the card; deleting the downloaded ones keeps your own file. No
+#| apart; a system is counted from the card, its system card's games alone, the ones a run lists
+#| (a second card's on the shelf are not); deleting the downloaded ones keeps your own file. No
 #| network

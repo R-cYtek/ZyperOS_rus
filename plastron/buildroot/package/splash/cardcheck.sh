@@ -29,11 +29,13 @@
 # The same 20,000 files in 20 folders read 1.5 GB in 0.5 s, and both
 # filesystems' headers (their clusters, their FAT, how full) are the same,
 # so a card's first check has nothing fair to go by: it shows its time and
-# no estimate. rchar needs the kernel's CONFIG_TASK_XACCT (the Pixel 2's,
-# the R36S's and QEMU's have it); without it (the Brick's and the Smart
-# Pro's) the CPU time the check has taken stands in, from /proc/PID/stat,
-# which every kernel has: the long checks are the ones that work from
-# memory, so their CPU time grows with their time too.
+# no estimate. /proc/PID/io needs the kernel's CONFIG_TASK_IO_ACCOUNTING
+# and its rchar CONFIG_TASK_XACCT (every handheld's with Flash Drive has
+# both, tools/taskio-check.sh: the Pixel 2's, the R36S's, the Brick's, the
+# Smart Pro's; and QEMU's); without it (the Smart Pro S's) the CPU time the
+# check has taken stands in, from /proc/PID/stat, which every kernel has:
+# the long checks are the ones that work from memory, so their CPU time
+# grows with their time too.
 #
 # The shell's own count, with the children it waited for in it, before and
 # after: the check's total, read with builtins once it is done, whatever

@@ -115,6 +115,8 @@
 #define LINK_MODEL_MAX   14
 
 #define LINK_SSID_MAX    33
+/* A radio's address as a scan says it, "02:1a:11:f0:7f:2a" */
+#define LINK_BSSID_MAX   18
 #define LINK_NAME_MAX    24
 #define LINK_PASS_MAX    16
 /* The host's code: four digits (link_code_typed), the joiner's number pad
@@ -289,6 +291,15 @@ typedef enum {
  * game ended) */
 typedef enum { LINK_NEWS_LINKED, LINK_NEWS_LOST, LINK_NEWS_LEFT } link_news;
 
+/* A network a scan heard: its name, and its radio's address ("" when the
+ * scan gives none: desk mode's stand-in). Two handhelds of one model whose
+ * addresses end in the same two bytes host under one name, and their
+ * radios tell them apart. */
+typedef struct {
+	char ssid[LINK_SSID_MAX];
+	char bssid[LINK_BSSID_MAX];
+} link_heard;
+
 typedef struct {
 	/* One protocol line to Diatom, as plat_resident_line sends it */
 	bool (*resident)(const char *line);
@@ -301,17 +312,19 @@ typedef struct {
 	bool (*hotspot_start)(const char *ssid, const char *pass);
 	int  (*hotspot_poll)(void);
 	void (*hotspot_stop)(void);
-	/* A Wi-Fi scan not waited for, as wifi_scan_start, _poll and _take:
-	 * the networks' names into `ssids`, their count */
+	/* A Wi-Fi scan not waited for, as wifi_scan_start, _poll and
+	 * _take_named: the links' networks heard, one a radio, into `out`,
+	 * their count */
 	bool (*scan_start)(void);
 	int  (*scan_poll)(void);
-	int  (*scan_take)(char ssids[][LINK_SSID_MAX], int max);
-	/* The host's network joined for the game's time, nothing saved: the
+	int  (*scan_take)(link_heard *out, int max);
+	/* The host's network joined for the game's time, nothing saved, on
+	 * its own radio (`bssid`, "" for whichever the supplicant picks): the
 	 * start (false when it could not even ask), its poll (1 once an address
 	 * is in hand, into `addr`; 0 not yet; -1 failed) and its end, the Wi-Fi
 	 * as it was before the scan (blocking: only link_stop asks it, after a
 	 * join or a scan alone) */
-	bool (*join_start)(const char *ssid, const char *pass);
+	bool (*join_start)(const char *ssid, const char *bssid, const char *pass);
 	int  (*join_poll)(char *addr, unsigned n);
 	void (*join_end)(void);
 	/* A datagram socket on `addr` (NULL for any) and `port` (0 for any),
@@ -380,14 +393,21 @@ bool link_host(const char *game);
 bool link_host_cable(const char *game);
 bool link_join_cable(const char *game);
 /* Join: a scan, and its list as link_hosts says it, scanned again every
- * few seconds while it is looked at. False, and LINK_FAILED, when no scan
- * would start. */
+ * few seconds while it is looked at. Each host is a radio, so two under
+ * one name are two rows; a host heard again keeps its place in the list,
+ * and a new one comes after. False, and LINK_FAILED, when no scan would
+ * start. */
 bool link_join_look(const char *game);
-/* The `i`th host of the list, with the code its page shows as the player
- * typed it (link_code_typed): its network joined, then its hello. False for
- * no such host, a code that is none, or a join that would not start; a
- * code that is none fails with LINK_FAIL_CODE. */
-bool link_join_pick(int i, const char *typed);
+/* The `i`th host of the list chosen, before its code is typed: held as it
+ * is now (its name, network and radio), so the list scanned again under
+ * the number pad never changes which host the code goes to. -1 lets it go
+ * (the pad left with nothing typed). False for no such host. */
+bool link_join_choose(int i);
+/* The chosen host, with the code its page shows as the player typed it
+ * (link_code_typed): its network joined on its own radio, then its hello.
+ * False for no host chosen, a code that is none, or a join that would not
+ * start; a code that is none fails with LINK_FAIL_CODE. */
+bool link_join_pick(const char *typed);
 
 /* From every tick while it is on, in a game and in the screens over its
  * pause: the network coming up, the hellos, the beats, a lost link. Bounded:

@@ -150,7 +150,7 @@ nq_kind shot_notice_kind = NQ_SET;
 /* --notice-heat: the notice with the thermometer where a badge goes, as
  * "Getting hot" is over a game (DESIGN.md 11.23) */
 int shot_notice_mark;
-/* --popup saved|loaded|save_failed|load_failed|slot_empty|no_states|dslang|corestate|stick_on|stick_off|
+/* --popup saved|loaded|save_failed|load_failed|slot_empty|no_states|dslang|corestate|savechanged|stick_on|stick_off|
  * shot|shader|display|disk_side|disk_in|disk_out|disk_first|speed N|
  * player2_joined|player2_left|player2_stopped|player2_same|player2_off|player2_same_off|
  * player2_waiting|player2_cable:
@@ -332,8 +332,9 @@ int shot_sgdb = -1;
 int shot_scraper = -1;
 int shot_about = -1;
 const char *shot_devtools;
-/* --about-scroll F: the story page scrolled F (0 to 1) of the way down, as
- * Up and Down would leave it. Left alone it is the top, where it opens. */
+/* --about-scroll F: the page scrolled F (0 to 1) of the way down, as Up and
+ * Down would leave it, where it is taller than the panel. Left alone it is
+ * the top, where it opens. */
 float shot_about_scroll = -1;
 /* --language [ROW]: MENU > Language's panel over the shelf, the cursor on
  * ROW (the language that is on when none is given) */
@@ -1250,7 +1251,9 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_HOTKEYS_RESET_GAME: case CQ_BUTTONS_RESET_GAME:
 		cq_text(q, out, n, "Nintendo 64", item ? item : "Tobu Tobu Girl");
 		break;
-	case CQ_HOTKEYS_RESET_SYSTEM: case CQ_BUTTONS_RESET_ALL: cq_text(q, out, n, "Nintendo 64"); break;
+	case CQ_HOTKEYS_RESET_SYSTEM: case CQ_BUTTONS_RESET_ALL: case CQ_COREOPTS_RESET:
+		cq_text(q, out, n, "Nintendo 64");
+		break;
 	case CQ_STORE_UNUSED_ART: case CQ_STORE_DS_COPIES: case CQ_SNAPS_DELETE_ALL: cq_text(q, out, n, gb); break;
 	case CQ_STORE_OLD_STATES: case CQ_STORE_BOTH: cq_text(q, out, n, 14, mb); break;
 	case CQ_STORE_SYS_SNAPS: cq_text(q, out, n, item ? item : "PlayStation", gb); break;
@@ -2008,13 +2011,14 @@ static void shot_compose_once(app *a)
 			if (shot_about_scroll >= 0) {
 				int over = v.nstory - menu_notes_fit();
 
-				v.story_scroll = over > 0 ? (int)(shot_about_scroll * over * menu_note_h()) : 0;
+				v.scroll[2] = over > 0 ? (int)(shot_about_scroll * over * menu_note_h()) : 0;
 			}
 		}
 		ui_scrim(a->r, 0);
-		/* The thanks, --about-scroll of the way down: as a share of their
-		 * span, which is the panel's to measure */
-		if (shot_about == 3 && shot_about_scroll >= 0) g_menu_scroll_frac = shot_about_scroll;
+		/* Any other page with rows, --about-scroll of the way down: as a
+		 * share of its span, which is the panel's to measure */
+		if (shot_about != 2 && shot_about < ABOUT_WALKED && shot_about_scroll >= 0)
+			g_menu_scroll_frac = shot_about_scroll;
 		about_draw(a, &v, shot_about);
 		g_menu_scroll_frac = -1;
 		return;
@@ -2702,6 +2706,12 @@ static void shot_compose_once(app *a)
 			 * (core_resume_fresh) */
 			shot_notice_head = T(S_POPUP_CORESTATE_HEAD);
 			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_CORESTATE_BODY));
+		} else if (!strcmp(shot_popup, "savechanged")) {
+			/* A game started from its in-game save, not its resume point:
+			 * the save is not the one the resume was made with
+			 * (src/resumesave.h) */
+			shot_notice_head = T(S_POPUP_SAVECHANGED_HEAD);
+			snprintf(pbody, sizeof pbody, "%s", T(S_POPUP_SAVECHANGED_BODY));
 		} else if (!strcmp(shot_popup, "bios") || !strcmp(shot_popup, "bios_from")) {
 			/* A DS game started from its save, its resume made with other
 			 * BIOS files (ds_bios_fresh), the device that made it said

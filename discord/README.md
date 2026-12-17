@@ -4,9 +4,10 @@ Everything that builds and runs [the ZyperOS Discord](https://discord.gg/Ust8sE2
 
 | | |
 |---|---|
-| `setup.py` | The server itself: icon and description, Community mode, roles, categories and channels (the bug-reports and ideas forums with their tags, and a test channel for each handheld), the welcome and rules posts, onboarding (each player's handheld and role), the welcome screen, AutoMod, the bot's name and pictures, and one permanent invite. Safe to run again: what exists is reused or updated. `--check` says what it would change. |
+| `setup.py` | The server itself: icon and description, Community mode, roles, categories and channels in their order (the support, bug-reports, ideas and test-reports forums with their tags, a discussion channel and a test channel for each handheld family), the welcome and rules posts, onboarding (each player's handheld, what brings them, and how they found ZyperOS, each answer with its role), the welcome screen, AutoMod, the bot's name and pictures, and one permanent invite. Safe to run again: what exists is reused, and changed only where it differs. It deletes nothing but Discord's empty default categories. `--check` only reads, and says each change it would make (the welcome post and onboarding as a diff). |
+| `members.py` | How many members hold each handheld role and each hidden "from: ..." role (the answers to "How did you find ZyperOS?"). Read only. |
 | `register.py` | Zyper's slash commands on the server, and Discord pointed at the Worker. |
-| `worker/` | Zyper, a Cloudflare Worker. Discord sends each slash command to it, signed; it answers, posts `/bug` reports in the bug-reports forum, and opens the week's "What are you playing?" thread every Monday. |
+| `worker/` | Zyper, a Cloudflare Worker. Discord sends each slash command to it, signed; it answers, posts `/bug` reports in the bug-reports forum, and every Monday opens the week's "What are you playing?" thread and posts the onboarding answers in #mod-log. |
 
 ## Zyper's commands
 
@@ -14,11 +15,14 @@ Everything that builds and runs [the ZyperOS Discord](https://discord.gg/Ust8sE2
 
 ## Running it
 
-The scripts read the bot's token from `~/.config/zyperos/discord-bot.token` (mode 0600) and never print it; it never goes in this repository.
+The scripts read the bot's token from `~/.config/zyperos/discord-bot.token` (mode 0600) and never print it; it never goes in this repository. Listing the members (`members.py` and the weekly note) needs the bot's Server Members Intent, on the bot's page in Discord's Developer Portal.
+
+A channel, role or forum tag made by hand in Discord goes into `setup.py` too, the way it is, so the next run keeps it; `--check` names anything on the server that isn't there. `#server-hub` is made in Discord's app only: its channel type isn't in Discord's API docs.
 
 ```sh
 python3 discord/setup.py --check     # what would change
 python3 discord/setup.py             # make the server match
+python3 discord/members.py           # who picked which answer in onboarding
 cd discord/worker
 npx wrangler deploy                  # Zyper itself
 npx wrangler secret put DISCORD_TOKEN < ~/.config/zyperos/discord-bot.token

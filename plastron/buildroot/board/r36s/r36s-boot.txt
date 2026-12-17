@@ -37,10 +37,17 @@
 #   R36S-V12 2023-08-18 Variant 3 Panel A      zy_clone=v3pa
 #   G80C-MB or G80CA-MB, Panel 8               zy_clone=g80p8
 #   G80C-MB or G80CA-MB, Panel 9               zy_clone=g80p9
+#   R36S-V12 EE clone, Panel 1                 zy_clone=eep1
 #   K36, Panel 1 (also its V2 and 2TF)         zy_clone=k36p1
 #   K36, Panel 4                               zy_clone=k36p4
 #   R36 Ultra, its first stock card            zy_clone=ultrav1
 #   R36 Ultra, its V2 stock card               zy_clone=ultrav2
+#   Y3506_V05_20251215, marked 2551 (Panel 3)  zy_clone=ss2551
+#   Y3506_V05_20251215, marked 2601 (Panel 5)  zy_clone=ss2601
+#   Y3506, its Panel 1, 2 or 4                 zy_clone=ssp1 (ssp2, ssp4)
+# eep1 and k36p1 drive the same board, the right stick turned round on
+# k36p1 alone, as the K36 has it. If the right stick runs the wrong way,
+# take the other one.
 # ZyperOS has not been tried on a clone yet (ZyperOS's docs/devices/r36s.md,
 # "Clones", says what is known).
 #zy_clone=v2p1
@@ -58,6 +65,26 @@
 # ZyperOS's docs/devices/r36s.md, "The Powkiddy RGB20S".
 #zy_panel=rgb20s
 #zy_board=rgb20s
+#
+# A RUMBLE MOTOR YOU ADDED to your R36S, wired to GPIO0_B7 as the RGB20S
+# has its own? Take the # off this line, so the motor is still until a game
+# rumbles (without it the motor runs from the start). ZyperOS Installer
+# writes it when you tick the motor. It goes with a zy_panel line, never
+# with a zy_clone or another zy_board line. ZyperOS's docs/devices/r36s.md,
+# "An R36S with a motor added".
+#zy_board=motor
+#
+# AN R46H? A landscape case with a 4.0 in screen and no FN key; its board
+# says HL-R46H-V20 (its screen 1024x768) or HL-R46H-V22 (640x480). It takes
+# three lines: on a V20 zy_panel=r46h and zy_board=r46h, on a V22
+# zy_panel=r46hv22 and zy_board=r46hv22, and on both zy_handheld=r46h (the
+# lines below, their # taken off). Its MENU is R3 (MENU > System > Hotkeys
+# sets another).
+#zy_panel=r46h
+#zy_board=r46h
+#zy_panel=r46hv22
+#zy_board=r46hv22
+#zy_handheld=r46h
 #
 # The panels' overlays are in overlays/ on this partition (panel-0.dtbo ...
 # panel-4.dtbo, panel-4v22.dtbo, the R36S Plus's panel-plus.dtbo and the

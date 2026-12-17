@@ -402,8 +402,9 @@ static void hold_steps(void)
 /* Every hold pill taps once as it is full (osdbar_hold_tap), the rule the
  * launcher's plat_osd_show, portkeys' bar_show and Diatom's hold_tap ask:
  * POWER's, SELECT's as MENU, the unlock's and Home's, each filled segment by
- * segment and held full; none let go early, none for a level at its top,
- * one again for the next hold, one for each hold kind in turn */
+ * segment and held full; none let go early, none for a level at its top
+ * (a level's own tap is src/boost.h's boost_tap), one again for the next
+ * hold, one for each hold kind in turn */
 static int taps_of(int kind, int upto, int held_full, int *tapped)
 {
 	int lit, n = 0;
@@ -445,11 +446,14 @@ static void hold_taps(void)
 		n += osdbar_hold_tap(OSDBAR_HOME, OSDBAR_HOLD_STEPS, OSDBAR_HOLD_STEPS, &tapped);
 		n += osdbar_hold_tap(OSDBAR_HOME, OSDBAR_HOLD_STEPS, OSDBAR_HOLD_STEPS, &tapped);
 		ck(n == 2, "MENU's hold full, then Home's shown full: one tap each");
-		/* The levels at their top: no hold, no tap */
+		/* The levels at their top: no hold, so no hold's tap. Theirs is the
+		 * step's, judged where the step is (src/boost.h's boost_tap,
+		 * check-boost): a bar shown full again by a press already at the
+		 * top must not tap */
 		tapped = 0;
 		n = osdbar_hold_tap(OSDBAR_VOLUME, 20, 20, &tapped) + osdbar_hold_tap(OSDBAR_BRIGHT, 11, 11, &tapped);
 		ck(n == 0 && !osdbar_is_hold(OSDBAR_VOLUME) && !osdbar_is_hold(OSDBAR_BRIGHT),
-		   "the volume and the brightness at their top: no tap");
+		   "the volume and the brightness at their top: no hold's tap (theirs is boost_tap's)");
 		/* A level's bar over a full hold, the hold shown full again: a
 		 * new show of it, as the hosts' done look comes again */
 		tapped = 0;

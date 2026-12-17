@@ -21,6 +21,11 @@
  * the one that explains the name): one page now,
  * walked by hand as the story is. */
 #define ABOUT_PAGES 6
+/* The pages with rows - the system, its details, the name and the thanks -
+ * hold still and Up and Down walk them, whichever is taller than the panel
+ * (2026-12-14: no scroll by itself on the first pages either, the Up and
+ * Down the others have); the last two have none */
+#define ABOUT_WALKED 4
 
 /* the credits, the handhelds' heading and names, and the footer */
 #define ABOUT_THANKS_ROWS 32
@@ -31,15 +36,17 @@ typedef struct {
 	char ver[48], addr[80], batt[32], up[48];
 	char restart[96];        /* the Last Restart row's value: "K1W · 0.6 s" */
 	char kernel[64];         /* "the Pixel 2 kernel": the handheld's own */
-	menu_row system[7], details[ABOUT_DETAIL_ROWS];
+	menu_row system[7], details[ABOUT_DETAIL_ROWS + 1];
 	int nsystem;             /* 4; one more with Last Restart (lastboot.h), one more
 	                          * with the Developer Mode row (devmode.h), always last */
+	int ndetails;            /* 6; one more, Panel, where the start named one */
+	bool has_panel;          /* the start named the panel (about_panel_mark) */
+	char panel[48];          /* its name, "" where the kernel could not tell */
 	devmode_hold hold;       /* L2 + R2, five seconds: Developer Mode's unlock */
 	char story_lines[SYN_WRAP_LINES][CHV_WRAP_COLS];
 	menu_row story[SYN_ROWS], thanks[ABOUT_THANKS_ROWS];
 	int nstory, story_loop, nthanks;
-	int story_scroll;        /* pixels the story is scrolled by, by hand */
-	int thanks_scroll;       /* and the thanks */
+	int scroll[ABOUT_WALKED];   /* pixels each page is scrolled by, by hand */
 	char hand[ABOUT_HAND_LINES][96];
 	int nhand;
 	SDL_Texture *photo;

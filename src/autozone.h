@@ -15,12 +15,13 @@
  * handheld's public address, which it answers from: the row's note says so.
  *
  * The launcher's zone is a zone database name in TZ (plat_clock_zone), and
- * the devices' systems carry the whole database (plastron's
- * BR2_TARGET_TZ_INFO), so the name the service gives is set as it is, with
- * its own daylight saving rules, half-hour zones and all. Only a reply with
- * no name this system has falls back to its offset, which is the zone for
- * now and not its rules: Etc/GMT+3 for -03:00, a city for an offset off the
- * hour. A daylight saving change then comes with the next connection.
+ * the devices' systems carry the whole database (plastron's zoneinfo
+ * package, IANA's tzdata), so the name the service gives is set as
+ * it is, with its own daylight saving rules, half-hour zones and all. Only a
+ * reply with no name this system has falls back to its offset, which is the
+ * zone for now and not its rules: Etc/GMT+3 for -03:00, a city for an offset
+ * off the hour. A daylight saving change then comes with the next
+ * connection.
  *
  * The clock itself is set as before: plastron's udhcpc hook syncs it with
  * NTP on every lease, Wi-Fi's and the phone's.

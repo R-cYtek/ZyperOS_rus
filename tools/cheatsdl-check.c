@@ -52,10 +52,20 @@ void art_norm(const char *in, char *out, size_t outn)
 	out[o] = '\0';
 }
 
+/* The system card's listing of a folder, as a run lists it: `g_listing`'s
+ * games for `g_listing_folder`, none for any other */
+static const game_list *g_listing;
+static const char *g_listing_folder;
+
 bool lib_scan_listing(const char *roms_root, const char *folder, const char *exts, game_list *out)
 {
-	(void)roms_root; (void)folder; (void)exts; (void)out;
-	return false;
+	(void)roms_root; (void)exts;
+	memset(out, 0, sizeof *out);
+	if (!g_listing || !g_listing_folder || strcmp(folder, g_listing_folder)) return false;
+	if (!(out->items = calloc((size_t)g_listing->count + 1, sizeof *out->items))) return false;
+	memcpy(out->items, g_listing->items, (size_t)g_listing->count * sizeof *out->items);
+	out->count = g_listing->count;
+	return true;
 }
 void lib_free(game_list *l) { free(l->items); l->items = NULL; l->count = 0; }
 bool net_get_async_hdr(const char *url, const char *path, int timeout_s, const char *header)
@@ -282,6 +292,48 @@ int main(void)
 		ck(c.mapped && c.games == 3 && c.have == 1 && c.none == 1 && c.todo == 1, "counted: one with files, one none, one to check");
 		cheats_count_sys("Arcade", &gl, &c);
 		ck(!c.mapped && !c.todo, "a system libretro has no list for: nothing to check");
+	}
+
+	/* A shelf with a second card's games (DESIGN.md 11.77): a run lists the
+	 * system card's Roms/<folder> alone, so the count is of those. My R36S
+	 * on 1.1.2-rc.2 counted a second card's thousands as "to check", 61 MB
+	 * to download, and Download got nothing. */
+	{
+		game_entry shelf[5], sys_card[2];
+		game_list gl, listing;
+		systems_cfg sys;
+		cheats_count c;
+		int i;
+
+		memset(shelf, 0, sizeof shelf);
+		snprintf(shelf[0].name, sizeof shelf[0].name, "Super Mario World (USA)");
+		snprintf(shelf[1].name, sizeof shelf[1].name, "F-Zero (USA)");
+		snprintf(shelf[2].name, sizeof shelf[2].name, "Pilotwings (USA)");
+		snprintf(shelf[3].name, sizeof shelf[3].name, "ActRaiser (USA)");
+		snprintf(shelf[4].name, sizeof shelf[4].name, "Uniracers (USA)");
+		shelf[2].card = shelf[3].card = shelf[4].card = 1;
+		memset(&gl, 0, sizeof gl);
+		gl.items = shelf;
+		gl.count = 5;
+		cheats_count_sys("SNES", &gl, &c);
+		ck(c.mapped && c.games == 2 && c.have == 1 && c.todo == 1,
+		   "a second card's games on the shelf: counted only the system card's, one with files, one to check");
+
+		/* the run's own games for the system: the system card's listing */
+		memset(sys_card, 0, sizeof sys_card);
+		for (i = 0; i < 2; i++) sys_card[i] = shelf[i];
+		memset(&listing, 0, sizeof listing);
+		listing.items = sys_card;
+		listing.count = 2;
+		g_listing = &listing;
+		g_listing_folder = "SNES";
+		memset(&sys, 0, sizeof sys);
+		snprintf(sys.systems[0].folder, sizeof sys.systems[0].folder, "SNES");
+		sys.count = 1;
+		ck(cheats_begin(&sys, NULL, 0) && g.p.games == c.games,
+		   "and that is what a run looks at: the system card's listing");
+		g.active = false;
+		g_listing = NULL;
 	}
 
 	/* your own file is never touched by the delete */

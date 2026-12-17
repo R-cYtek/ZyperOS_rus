@@ -29,6 +29,10 @@ public final class InstallerData {
         public final long updateSkip;
         /** It has boards to pick (the R36S) */
         public final boolean boards;
+        /** It runs ports: PortMaster's, and the home's Ports */
+        public final boolean ports;
+        /** The line under its name on the Handheld step (the Brick Pro's TG4040), or "" */
+        public final String note;
         /**
          * The handheld whose card image carries it, with a line naming it on the card (the Brick
          * Pro, on the Brick's image), or "" for one with an image of its own
@@ -49,6 +53,8 @@ public final class InstallerData {
             closed = Json.bool(o, "closed");
             updateSkip = Json.num(o, "update_skip");
             boards = Json.bool(o, "boards");
+            ports = Json.bool(o, "ports");
+            note = Json.str(o, "note");
             carriedBy = Json.str(o, "carried_by");
             board = Json.strOrNull(o, "board");
         }
@@ -71,9 +77,12 @@ public final class InstallerData {
         public final String clone;
         /** A clone board known to run its stock tree */
         public final boolean tested;
-        /** The handheld its zy_handheld= line names (the R36H's boards), or null */
+        /** The handheld its zy_handheld= line names (the R36H's and the R46H's boards), or null */
         public final String handheld;
-        /** The board's own parts its zy_board= line names (the RGB20S's, the R36XX's), or null */
+        /**
+         * The board's own parts its zy_board= line names (the RGB20S's, the R36XX's, the R46H's), or
+         * null; or a motor its owner added, on a board picked with it ({@link #withMotor})
+         */
         public final String parts;
 
         Board(Map<String, Object> o) {
@@ -85,6 +94,30 @@ public final class InstallerData {
             tested = Json.bool(o, "tested");
             handheld = Json.strOrNull(o, "handheld");
             parts = Json.strOrNull(o, "parts");
+        }
+
+        private Board(Board b, String parts) {
+            id = b.id;
+            name = b.name;
+            group = b.group;
+            panel = b.panel;
+            clone = b.clone;
+            tested = b.tested;
+            handheld = b.handheld;
+            this.parts = parts;
+        }
+
+        /**
+         * Whether it can take a motor its owner added (r36s.rs's motor_fits): a genuine board on the
+         * R36S's own tree with no zy_board= line of its own and no handheld named, Not sure included
+         */
+        public boolean motorFits() {
+            return clone == null && parts == null && handheld == null;
+        }
+
+        /** This board with the motor {@code motor} its owner added: its zy_board= line names it */
+        public Board withMotor(String motor) {
+            return new Board(this, motor);
         }
 
         /** The value written in r36s-boot.txt: its panel or its clone board; null for nothing */
@@ -144,6 +177,8 @@ public final class InstallerData {
         public final List<String> handhelds;
         /** The board's own parts a board's zy_board= line may name (overlays/board-ID.dtbo) */
         public final List<String> boardParts;
+        /** A motor its owner added to a genuine board: what zy_board= names then (r36s.rs, MOTOR) */
+        public final String motor;
         public final List<Board> boards;
 
         R36s(Map<String, Object> o) {
@@ -153,6 +188,7 @@ public final class InstallerData {
             clones = Collections.unmodifiableList(Json.strings(o, "clones"));
             handhelds = Collections.unmodifiableList(Json.strings(o, "handhelds"));
             boardParts = Collections.unmodifiableList(Json.strings(o, "board_parts"));
+            motor = Json.str(o, "motor");
             List<Board> b = new ArrayList<>();
             for (Object v : Json.list(o.get("boards"), "boards")) b.add(new Board(Json.obj(v, "a board")));
             boards = Collections.unmodifiableList(b);
@@ -194,6 +230,32 @@ public final class InstallerData {
         }
     }
 
+    /** One of the home's systems, on the Systems step */
+    public static final class HomeSystem {
+        /** Its tag, as home.hidden and zyperos-home.txt name it */
+        public final String tag;
+        public final String name;
+        /** An engine or an app, with no console of its own: the step's second group */
+        public final boolean app;
+
+        HomeSystem(Map<String, Object> o) {
+            tag = Json.str(o, "tag");
+            name = Json.str(o, "name");
+            app = Json.bool(o, "app");
+        }
+    }
+
+    /** The file an erase's systems left off go in, at the image's boot partition's top, and its line's key */
+    public static final class Home {
+        public final String file;
+        public final String key;
+
+        Home(Map<String, Object> o) {
+            file = Json.str(o, "file");
+            key = Json.str(o, "key");
+        }
+    }
+
     /** owner/name of the repository the releases are in */
     public final String repo;
     /** The release's checksums file */
@@ -204,6 +266,9 @@ public final class InstallerData {
     public final Carried carried;
     public final R36s r36s;
     public final Closed closed;
+    /** The home's systems, in its order (config/systems.cfg's) */
+    public final List<HomeSystem> systems;
+    public final Home home;
     /** The SCSI inquiry vendor a handheld's Flash Drive gives */
     public final String flashDriveVendor;
 
@@ -218,6 +283,10 @@ public final class InstallerData {
         carried = new Carried(Json.obj(o.get("carried"), "carried"));
         r36s = new R36s(Json.obj(o.get("r36s"), "r36s"));
         closed = new Closed(Json.obj(o.get("closed"), "closed"));
+        List<HomeSystem> sys = new ArrayList<>();
+        for (Object v : Json.list(o.get("systems"), "systems")) sys.add(new HomeSystem(Json.obj(v, "a system")));
+        systems = Collections.unmodifiableList(sys);
+        home = new Home(Json.obj(o.get("home"), "home"));
         flashDriveVendor = Json.str(o, "flash_drive_vendor");
     }
 

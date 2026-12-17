@@ -13,7 +13,9 @@
       "closed": false,
       "update_skip": 32768,
       "boards": false,
+      "ports": true,
       "carried_by": "",
+      "note": "",
       "board": null
     },
     {
@@ -24,7 +26,9 @@
       "closed": true,
       "update_skip": 131072,
       "boards": false,
+      "ports": true,
       "carried_by": "",
+      "note": "",
       "board": null
     },
     {
@@ -35,7 +39,9 @@
       "closed": true,
       "update_skip": 131072,
       "boards": false,
+      "ports": true,
       "carried_by": "",
+      "note": "",
       "board": null
     },
     {
@@ -46,7 +52,9 @@
       "closed": false,
       "update_skip": 32768,
       "boards": true,
+      "ports": true,
       "carried_by": "",
+      "note": "",
       "board": null
     },
     {
@@ -57,7 +65,9 @@
       "closed": true,
       "update_skip": 131072,
       "boards": false,
+      "ports": true,
       "carried_by": "brick",
+      "note": "TG4040 only",
       "board": null
     },
     {
@@ -68,7 +78,9 @@
       "closed": false,
       "update_skip": 32768,
       "boards": false,
+      "ports": true,
       "carried_by": "",
+      "note": "",
       "board": null
     },
     {
@@ -79,7 +91,9 @@
       "closed": true,
       "update_skip": 131072,
       "boards": false,
+      "ports": true,
       "carried_by": "",
+      "note": "",
       "board": null
     },
     {
@@ -90,7 +104,9 @@
       "closed": false,
       "update_skip": 32768,
       "boards": false,
+      "ports": true,
       "carried_by": "r36s",
+      "note": "",
       "board": "rgb20s"
     }
   ],
@@ -111,7 +127,9 @@
       "4",
       "4v22",
       "plus",
-      "rgb20s"
+      "rgb20s",
+      "r46h",
+      "r46hv22"
     ],
     "clones": [
       "v1p3a",
@@ -122,18 +140,29 @@
       "v3pa",
       "g80p8",
       "g80p9",
+      "eep1",
       "k36p1",
       "k36p4",
       "ultrav1",
-      "ultrav2"
+      "ultrav2",
+      "ss2551",
+      "ss2601",
+      "ssp1",
+      "ssp2",
+      "ssp4"
     ],
     "handhelds": [
-      "r36h"
+      "r36h",
+      "r46h"
     ],
     "board_parts": [
       "rgb20s",
-      "r36xx"
+      "r36xx",
+      "motor",
+      "r46h",
+      "r46hv22"
     ],
+    "motor": "motor",
     "boards": [
       {
         "id": "not-sure",
@@ -246,6 +275,26 @@
         "parts": null
       },
       {
+        "id": "hl-r46h-v20",
+        "name": "HL-R46H-V20",
+        "group": "common",
+        "panel": "r46h",
+        "clone": null,
+        "tested": false,
+        "handheld": "r46h",
+        "parts": "r46h"
+      },
+      {
+        "id": "hl-r46h-v22",
+        "name": "HL-R46H-V22",
+        "group": "common",
+        "panel": "r46hv22",
+        "clone": null,
+        "tested": false,
+        "handheld": "r46h",
+        "parts": "r46hv22"
+      },
+      {
         "id": "y02",
         "name": "R36S-Y02",
         "group": "other",
@@ -356,6 +405,16 @@
         "parts": null
       },
       {
+        "id": "eep1",
+        "name": "R36S-V12 EE clone · Panel 1",
+        "group": "clone",
+        "panel": null,
+        "clone": "eep1",
+        "tested": false,
+        "handheld": null,
+        "parts": null
+      },
+      {
         "id": "k36p1",
         "name": "K36 · Panel 1",
         "group": "clone",
@@ -391,6 +450,56 @@
         "group": "clone",
         "panel": null,
         "clone": "ultrav2",
+        "tested": false,
+        "handheld": null,
+        "parts": null
+      },
+      {
+        "id": "ss2551",
+        "name": "Y3506_V05_20251215 · 2551 (Panel 3)",
+        "group": "clone",
+        "panel": null,
+        "clone": "ss2551",
+        "tested": false,
+        "handheld": null,
+        "parts": null
+      },
+      {
+        "id": "ss2601",
+        "name": "Y3506_V05_20251215 · 2601 (Panel 5)",
+        "group": "clone",
+        "panel": null,
+        "clone": "ss2601",
+        "tested": false,
+        "handheld": null,
+        "parts": null
+      },
+      {
+        "id": "ssp1",
+        "name": "Y3506 · Panel 1",
+        "group": "clone",
+        "panel": null,
+        "clone": "ssp1",
+        "tested": false,
+        "handheld": null,
+        "parts": null
+      },
+      {
+        "id": "ssp2",
+        "name": "Y3506 · Panel 2",
+        "group": "clone",
+        "panel": null,
+        "clone": "ssp2",
+        "tested": false,
+        "handheld": null,
+        "parts": null
+      },
+      {
+        "id": "ssp4",
+        "name": "Y3506 · Panel 4",
+        "group": "clone",
+        "panel": null,
+        "clone": "ssp4",
         "tested": false,
         "handheld": null,
         "parts": null
@@ -460,6 +569,26 @@
         "name": "Panel Plus (720x720)",
         "group": "panel",
         "panel": "plus",
+        "clone": null,
+        "tested": false,
+        "handheld": null,
+        "parts": null
+      },
+      {
+        "id": "panel-r46h",
+        "name": "Panel R46H (1024x768)",
+        "group": "panel",
+        "panel": "r46h",
+        "clone": null,
+        "tested": false,
+        "handheld": null,
+        "parts": null
+      },
+      {
+        "id": "panel-r46hv22",
+        "name": "Panel R46H V22",
+        "group": "panel",
+        "panel": "r46hv22",
         "clone": null,
         "tested": false,
         "handheld": null,
@@ -546,6 +675,242 @@
         "sha256": "a504e3517d45b70404495c6a810fd04231a5d70143d9efac9ffd3de4caf14cdd"
       }
     ]
+  },
+  "systems": [
+    {
+      "tag": "A2600",
+      "name": "Atari 2600",
+      "app": false
+    },
+    {
+      "tag": "GW",
+      "name": "Game & Watch",
+      "app": false
+    },
+    {
+      "tag": "COLECO",
+      "name": "ColecoVision",
+      "app": false
+    },
+    {
+      "tag": "A5200",
+      "name": "Atari 5200",
+      "app": false
+    },
+    {
+      "tag": "VECTREX",
+      "name": "Vectrex",
+      "app": false
+    },
+    {
+      "tag": "SG1000",
+      "name": "SG-1000",
+      "app": false
+    },
+    {
+      "tag": "NES",
+      "name": "NES",
+      "app": false
+    },
+    {
+      "tag": "MSX2",
+      "name": "MSX2",
+      "app": false
+    },
+    {
+      "tag": "A7800",
+      "name": "Atari 7800",
+      "app": false
+    },
+    {
+      "tag": "SMS",
+      "name": "Master System",
+      "app": false
+    },
+    {
+      "tag": "GB",
+      "name": "Game Boy",
+      "app": false
+    },
+    {
+      "tag": "MD",
+      "name": "Genesis",
+      "app": false
+    },
+    {
+      "tag": "PCE",
+      "name": "TurboGrafx-16",
+      "app": false
+    },
+    {
+      "tag": "LYNX",
+      "name": "Atari Lynx",
+      "app": false
+    },
+    {
+      "tag": "GG",
+      "name": "Game Gear",
+      "app": false
+    },
+    {
+      "tag": "NEOGEO",
+      "name": "Neo Geo",
+      "app": false
+    },
+    {
+      "tag": "SFC",
+      "name": "SNES",
+      "app": false
+    },
+    {
+      "tag": "SEGACD",
+      "name": "Sega CD",
+      "app": false
+    },
+    {
+      "tag": "3DO",
+      "name": "3DO",
+      "app": false
+    },
+    {
+      "tag": "DOOM",
+      "name": "Doom",
+      "app": true
+    },
+    {
+      "tag": "32X",
+      "name": "32X",
+      "app": false
+    },
+    {
+      "tag": "SATURN",
+      "name": "Saturn",
+      "app": false
+    },
+    {
+      "tag": "VB",
+      "name": "Virtual Boy",
+      "app": false
+    },
+    {
+      "tag": "PS1",
+      "name": "PlayStation",
+      "app": false
+    },
+    {
+      "tag": "NEOCD",
+      "name": "Neo Geo CD",
+      "app": false
+    },
+    {
+      "tag": "N64",
+      "name": "Nintendo 64",
+      "app": false
+    },
+    {
+      "tag": "NGP",
+      "name": "Neo Geo Pocket",
+      "app": false
+    },
+    {
+      "tag": "GBC",
+      "name": "Game Boy Color",
+      "app": false
+    },
+    {
+      "tag": "WS",
+      "name": "WonderSwan",
+      "app": false
+    },
+    {
+      "tag": "NGPC",
+      "name": "Neo Geo Pocket Color",
+      "app": false
+    },
+    {
+      "tag": "DC",
+      "name": "Dreamcast",
+      "app": false
+    },
+    {
+      "tag": "WSC",
+      "name": "WonderSwan Color",
+      "app": false
+    },
+    {
+      "tag": "J2ME",
+      "name": "J2ME",
+      "app": true
+    },
+    {
+      "tag": "GBA",
+      "name": "Game Boy Advance",
+      "app": false
+    },
+    {
+      "tag": "SCUMMVM",
+      "name": "ScummVM",
+      "app": true
+    },
+    {
+      "tag": "PKMINI",
+      "name": "Pokémon Mini",
+      "app": false
+    },
+    {
+      "tag": "OPENBOR",
+      "name": "OpenBOR",
+      "app": true
+    },
+    {
+      "tag": "NDS",
+      "name": "Nintendo DS",
+      "app": false
+    },
+    {
+      "tag": "PSP",
+      "name": "PSP",
+      "app": false
+    },
+    {
+      "tag": "PICO8",
+      "name": "PICO-8",
+      "app": true
+    },
+    {
+      "tag": "TIC80",
+      "name": "TIC-80",
+      "app": true
+    },
+    {
+      "tag": "ARCADE",
+      "name": "Arcade",
+      "app": false
+    },
+    {
+      "tag": "MAME",
+      "name": "MAME",
+      "app": false
+    },
+    {
+      "tag": "NAOMI",
+      "name": "NAOMI",
+      "app": false
+    },
+    {
+      "tag": "AW",
+      "name": "Atomiswave",
+      "app": false
+    },
+    {
+      "tag": "PRT",
+      "name": "Ports",
+      "app": true
+    }
+  ],
+  "home": {
+    "file": "zyperos-home.txt",
+    "key": "hidden="
   },
   "flash_drive_vendor": "ZyperOS"
 }

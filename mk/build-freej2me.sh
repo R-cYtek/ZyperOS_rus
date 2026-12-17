@@ -19,14 +19,18 @@
 # classes for Java 8, here Adoptium's aarch64 JDK and Apache Ant, both by
 # sha256, on the same image.
 #
-# Four changes of ZyperOS's own. The core gets mk/patches/freej2me-plus-
+# Five changes of ZyperOS's own. The core gets mk/patches/freej2me-plus-
 # rumble.patch: it stopped a rumble every frame through a function a
 # frontend without a motor never gave it, and crashed (the Brick has none).
 # It gets mk/patches/freej2me-plus-busybox-tar.patch: it unpacked its
 # runtime with "tar -xf", which BusyBox's tar, plastron's, refuses for a
 # .tar.gz. It gets mk/patches/freej2me-plus-close-pipes.patch: Diatom puts
 # it down with retro_deinit after every game, which ends its Java app but
-# kept two pipes to the app open. And the runtime gets a font: Java draws a game's text with its
+# kept two pipes to the app open. The app gets mk/patches/freej2me-plus-
+# key-repeat.patch, upstream's c29f40f on this pin: it sent a held key's
+# keyRepeated twice a frame from the first, so a d-pad tap moved a game
+# 12 steps; mk/freej2me-repeat-check.sh holds the build to it. And the
+# runtime gets a font: Java draws a game's text with its
 # own font system, which on Linux asks fontconfig for its fonts, and
 # plastron has no fontconfig; the app died at its first text ("Fontconfig
 # head is null").
@@ -62,7 +66,7 @@ DEJAVU=dejavu-fonts-ttf-2.37.tar.bz2
 DEJAVU_URL=https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/$DEJAVU
 DEJAVU_SHA=fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7
 SHA=246d9a5bfe5444ea781b2d640970202d2d40375a35c0cd74fdead8d8db9f1fba
-JAR_SHA=9924b16d5e525fa7d30876916c3ad3b4b0acc5af49fc8cf8e574151383662e96
+JAR_SHA=af31bf7581c6aa24a798312565b961e072c893627d9a14be54f8b361c3df84e7
 RT_SHA=73dc97a543d942b4ad40f569e41d82e2bbb85011c459ae9f51a46fab172b4e23
 
 command -v docker >/dev/null || { echo "need docker" >&2; exit 1; }
@@ -86,7 +90,8 @@ rm -rf "$SRC" "$WORK/fonts"
 tar -xzf "$WORK/freej2me-plus-$PIN.tar.gz" -C "$WORK"
 ( cd "$SRC" && git apply "$ROOT/mk/patches/freej2me-plus-rumble.patch" \
 	&& git apply "$ROOT/mk/patches/freej2me-plus-busybox-tar.patch" \
-	&& git apply "$ROOT/mk/patches/freej2me-plus-close-pipes.patch" )
+	&& git apply "$ROOT/mk/patches/freej2me-plus-close-pipes.patch" \
+	&& git apply "$ROOT/mk/patches/freej2me-plus-key-repeat.patch" )
 # The font and its license, and the file Java reads for fonts when it finds
 # no fontconfig: every logical font is DejaVu Sans, from the runtime's own
 # lib/fonts ($JRE_LIB_FONTS)
@@ -156,6 +161,8 @@ fi
 # No symbolic link in the runtime: Bios/ is exFAT, which cannot hold one,
 # and the core's tar would stop at the first
 [ -z "$(find "$WORK/check/rt" -type l)" ] || { echo "!! the runtime holds links" >&2; exit 1; }
+# A held key repeats as upstream has it, in the core and the app as built
+WORK="$WORK" sh "$ROOT/mk/freej2me-repeat-check.sh" "$SO" "$JAR" "$RT"
 mkdir -p "$ROOT/vendor/cores" "$ROOT/vendor/freej2me"
 cp "$SO" "$ROOT/vendor/cores/freej2me_plus_libretro.so"
 cp "$JAR" "$RT" "$ROOT/vendor/freej2me/"

@@ -120,6 +120,19 @@ int gadget_configured(void)
 
 static void finish(int kind, int r);
 
+/* The end of the job on its way, from one look: -1 while its child is at
+ * work, else its result, whenever it ended and whoever reaped it. Two looks
+ * (hwput_take, then hwput_busy) lost a child that ended between them: the
+ * second reaped it and said no child, and its result was never taken. */
+static int job_end(void)
+{
+	int r;
+
+	if (hwput_busy()) return -1;
+	r = hwput_take();
+	return r < 0 ? HWPUT_FAILED : r;
+}
+
 /* A bind, an unbind or both, in hwput's child, not waited for */
 static void start_job(int kind, bool unbind, bool bind)
 {
@@ -230,12 +243,9 @@ static void owner_pump(void)
 	if (g_job == J_FRESH) {
 		/* the child asking the computer; its request written only if the
 		 * computer did not answer (cablefresh.h) */
-		int r = hwput_take();
+		int r = job_end();
 
-		if (r < 0) {
-			if (hwput_busy()) return;
-			r = HWPUT_FAILED;
-		}
+		if (r < 0) return;
 		g_job = r == HWPUT_DONE ? J_RECONNECT : J_NONE;
 		g_late_said = false;
 	}
@@ -288,10 +298,9 @@ static void owner_pump(void)
 		if (!dir || !ok) return;
 		id = linkowner_next_id(g_last_id, &g_ost, true);
 		g_last_id = id;
-		cable_fresh(&(cable_fresh_cfg){ dir, g.ifname, g.peer, g.state_tells,
-		                                g_bound_at && now() - g_bound_at < LINK_FRESH_MS, g.net,
-		                                g.owner, g_ost.plug, id });
-		if (hwput_busy()) {
+		if (cable_fresh(&(cable_fresh_cfg){ dir, g.ifname, g.peer, g.state_tells,
+		                                    g_bound_at && now() - g_bound_at < LINK_FRESH_MS, g.net,
+		                                    g.owner, g_ost.plug, id })) {
 			g_job = J_FRESH;
 			g_req_id = id;
 		}
@@ -339,12 +348,9 @@ void gadget_pump(void)
 		return;
 	}
 	if (g_job != J_NONE) {
-		int r = hwput_take();
+		int r = job_end();
 
-		if (r < 0) {
-			if (hwput_busy()) return;        /* on its way still */
-			r = HWPUT_FAILED;
-		}
+		if (r < 0) return;                   /* on its way still */
 		finish(g_job, r);
 		g_job = J_NONE;
 	} else if (hwput_busy()) {
@@ -388,10 +394,10 @@ void gadget_pump(void)
 			hwput_run(&(hwput_job){ "soft_connect", NULL, NULL, steps, 2 }, true);
 			return;
 		}
-		cable_fresh(&(cable_fresh_cfg){ dir, g.ifname, g.peer, g.state_tells,
-		                                g_bound_at && now() - g_bound_at < LINK_FRESH_MS, g.net,
-		                                NULL, 0, 0 });
-		if (hwput_busy()) g_job = J_FRESH;
+		if (cable_fresh(&(cable_fresh_cfg){ dir, g.ifname, g.peer, g.state_tells,
+		                                    g_bound_at && now() - g_bound_at < LINK_FRESH_MS, g.net,
+		                                    NULL, 0, 0 }))
+			g_job = J_FRESH;
 	}
 }
 

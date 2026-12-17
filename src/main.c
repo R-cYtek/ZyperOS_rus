@@ -183,6 +183,7 @@
 #include "card2.h"
 #include "card2_shelf.h"
 #include "card2io.h"
+#include "gamefile.h"   /* gamefile_zip_entry: a zipped game's kind */
 #include "aout_route.h"
 #include "eq.h"         /* eq_share_cut: your PICO-8 quiet while MP4 plays */
 #include "bt_screen.h"
@@ -777,17 +778,79 @@ static void core_game_key(const system_cfg *s, const char *file, char *key, size
 	snprintf(key, n, "core.%s.%s", s->tag, file);
 }
 
-bool core_game_get(const system_cfg *s, const char *file, char *out, int cap)
+/* What kind of file a game is, for a shelf one of whose cores opens fewer
+ * kinds than the shelf lists (config.h, cfg_core_takes): its extension, and
+ * for a zip its game's, the largest entry, which Diatom stages for the core
+ * under that entry's name (diatom/src/zip.c), so a zipped SuperGrafx game is
+ * an .sgx to its core as it is here. "" on any other shelf, which no core's
+ * list judges, and for a zip with no game to read. One look at the zip's
+ * directory, as a launch already takes (gamefile_zip_method). */
+static void core_game_kind(const system_cfg *s, const char *file, char *kind, size_t n)
+{
+	const char *base, *dot;
+	int card;
+
+	kind[0] = '\0';
+	if (!file || !cfg_has_takes(s)) return;
+	base = strrchr(file, '/');
+	dot = strrchr(base ? base + 1 : file, '.');
+	if (!dot || !dot[1]) return;
+	if (strcasecmp(dot + 1, "zip")) {
+		snprintf(kind, n, "%s", dot + 1);
+		return;
+	}
+	/* On the system card, else the second (src/card2lib.h): the name
+	 * alone does not say which, and a shelf's two cards' games share it */
+	for (card = 0; card < 2; card++) {
+		const char *root = card2_game_root(P_ROMS, card);
+		char path[LIB_PATH * 3], entry[LIB_PATH];
+
+		if (!root) continue;
+		snprintf(path, sizeof path, "%s/%s/%s", root, card2_game_folder(s->tag, s->folder, card), file);
+		if (gamefile_zip_entry(path, entry, sizeof entry) < 0) continue;
+		base = strrchr(entry, '/');
+		dot = strrchr(base ? base + 1 : entry, '.');
+		if (dot && dot[1]) snprintf(kind, n, "%s", dot + 1);
+		return;
+	}
+}
+
+/* The game's own core as kept, if its shelf still offers it, it is on the
+ * card and it opens the game */
+static bool core_game_own(const system_cfg *s, const char *file, const char *kind, char *out, int cap)
 {
 	char key[CFG_STR + LIB_PATH + 16], name[CFG_STR], alt[CFG_STR];
 	int k, n = cfg_core_count(s);
 
-	if (!file || !*file || n < 2) return false;
 	core_game_key(s, file, key, sizeof key);
 	if (!db_get_str(db_dev(), key, name, sizeof name, NULL) || !name[0]) return false;
-	/* Only one its shelf still offers, and on the card */
 	for (k = 0; k < n; k++)
-		if (cfg_core_at(s, k, alt, sizeof alt) && !strcmp(alt, name) && core_ready(s, alt)) {
+		if (cfg_core_at(s, k, alt, sizeof alt) && !strcmp(alt, name) && core_ready(s, alt) &&
+		    cfg_core_takes(s, alt, kind)) {
+			snprintf(out, (size_t)cap, "%s", alt);
+			return true;
+		}
+	return false;
+}
+
+/* A game runs on a core of its own (true, that core into `out`), or on its
+ * shelf's choice (false). Its own is the one kept for it; with none, or one
+ * that cannot run it, the shelf's choice, unless that core does not open
+ * the game: an .m3u on a Dreamcast shelf set to the standalone Flycast,
+ * which opens none, a SuperGrafx .sgx on a PC Engine shelf set to Beetle
+ * PCE Fast, which has no SuperGrafx. Then the first core the shelf offers
+ * that does. */
+bool core_game_get(const system_cfg *s, const char *file, char *out, int cap)
+{
+	char kind[16], alt[CFG_STR];
+	int k, n = cfg_core_count(s);
+
+	if (!file || !*file || n < 2) return false;
+	core_game_kind(s, file, kind, sizeof kind);
+	if (core_game_own(s, file, kind, out, cap)) return true;
+	if (cfg_core_takes(s, s->core, kind)) return false;
+	for (k = 0; core_offered_at(s, k, alt, sizeof alt); k++)
+		if (core_ready(s, alt) && cfg_core_takes(s, alt, kind)) {
 			snprintf(out, (size_t)cap, "%s", alt);
 			return true;
 		}
@@ -806,21 +869,38 @@ void core_game_set(const system_cfg *s, const char *file, const char *core)
 	        core && *core ? core : "");
 }
 
-/* The game's Core row stepped: Shelf's Choice, then each core the shelf
- * offers, round; what it is now into `out` ("" for the shelf's) */
+/* The game's Core row's choices, in its order: Shelf's Choice ("") where the
+ * shelf's core opens the game, then each core the shelf offers that does.
+ * Their count, up to `max`; where the game's row stands into `*at`. */
+int core_game_choices(const system_cfg *s, const char *file, char (*out)[CFG_STR], int max, int *at)
+{
+	char kind[16], own[CFG_STR] = "", alt[CFG_STR];
+	int k, n = 0;
+
+	if (at) *at = 0;
+	if (!file || !*file || cfg_core_count(s) < 2) return 0;
+	core_game_kind(s, file, kind, sizeof kind);
+	core_game_get(s, file, own, sizeof own);
+	if (cfg_core_takes(s, s->core, kind) && n < max) out[n++][0] = '\0';
+	for (k = 0; core_offered_at(s, k, alt, sizeof alt) && n < max; k++) {
+		if (!cfg_core_takes(s, alt, kind)) continue;
+		if (at && own[0] && !strcmp(alt, own)) *at = n;
+		snprintf(out[n++], CFG_STR, "%s", alt);
+	}
+	return n;
+}
+
+/* The game's Core row stepped round its choices (core_game_choices); what it
+ * is now into `out` ("" for the shelf's). A game with one choice stays. */
 void core_game_step(const system_cfg *s, const char *file, int d, char *out, int cap)
 {
-	char cur[CFG_STR] = "", alt[CFG_STR];
-	int n = core_offered_count(s), k, at = 0;
+	char ch[GAME_CORES][CFG_STR];
+	int at, n = core_game_choices(s, file, ch, GAME_CORES, &at);
 
 	if (n < 2) { if (cap) out[0] = '\0'; return; }
-	core_game_get(s, file, cur, sizeof cur);
-	for (k = 0; k < n; k++)
-		if (cur[0] && core_offered_at(s, k, alt, sizeof alt) && !strcmp(alt, cur)) at = k + 1;
-	at = (at + d + n + 1) % (n + 1);
-	if (at == 0 || !core_offered_at(s, at - 1, alt, sizeof alt)) alt[0] = '\0';
-	core_game_set(s, file, alt);
-	snprintf(out, (size_t)cap, "%s", alt);
+	at = ((at + d) % n + n) % n;
+	core_game_set(s, file, ch[at]);
+	snprintf(out, (size_t)cap, "%s", ch[at]);
 }
 
 /* The next core the shelf's Core row offers, or the previous one. */
@@ -4073,8 +4153,9 @@ typedef struct {
  * the time is to full, or to the charge limit when one is set, and is two
  * estimates blended: the straight line from the gauge's first read, and the
  * charging screen's (src/charging.h: CC then CV, after its 30 s settle) as it
- * settles. Off the cable, the gauge's charge over its current from the first
- * read (averaged since the cable came out, batt_cur), blended into the
+ * settles. Off the cable, the last known average use from the first reading,
+ * the gauge's charge over its current (averaged since the cable came out,
+ * batt_cur) blended in as that average earns trust, and both into the
  * average since the charge as that earns trust (battery_minutes_left).
  * A gauge with no current file (a simulator's, or a driver's with none)
  * gives the gauge's half nothing, and the falls carry on alone; on the cable
@@ -4138,7 +4219,7 @@ static corner_view corner_view_now(const status_marks *m)
 		int quick = ok && !r.online
 		          ? batt_gauge_left(r.now_mah, r.full_mah, batt_cur_mean(&cur, now), BATT_EMPTY_PCT) : -1;
 
-		in.minutes = battery_minutes_left_with(quick);
+		in.minutes = battery_minutes_left_with(quick, batt_cur_weight(&cur, now));
 		in.expect = m->batt > BATT_EMPTY_PCT;
 	}
 	v.kind = batt_corner_kind(&in);

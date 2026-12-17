@@ -38,15 +38,19 @@ typedef struct {
 void scraper_plan_of(app *a, scraper_kinds k, scraper_counts *out);
 bool scraper_run(app *a, scraper_kinds k);
 /* One system's count, as the page counts it (a's i-th system; false for a
- * system with no games to count): its games, covers missing, video snaps
- * to get by Videos For, names to look up and names it has, what its videos
- * take on the card, and its switches. A directory read or two and a look at
- * the library's titles: the Downloads page counts a system a frame, after
+ * system with no games to count): its games, covers missing and the ones a
+ * run looks for, video snaps to get by Videos For, names to look up and
+ * names it has, what its videos take on the card, and its switches. Each
+ * from the games and the rules of the run that would get it: the system
+ * card's files, the covers of a shelf a run has a source for, the videos and
+ * names of a system ScreenScraper knows. A directory read or two and a look
+ * at the library's titles: the Downloads page counts a system a frame, after
  * scraper_count_begin. `box_art` counts the covers whatever the switch. */
 #include "artscrape.h"
 #include "snaps.h"
 typedef struct {
 	int  games, miss, names, named, nvideos, ncovers;
+	int  look;                               /* of `miss`, the ones a run looks for */
 	int  vneed[SNAPS_FOR_COUNT], both[SNAPS_FOR_COUNT];
 	unsigned long long vroom, cover_bytes;   /* cover_bytes: ncovers' bytes, a sample */
 	bool cov, vid, ss_named;

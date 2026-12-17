@@ -17,13 +17,15 @@ cp "$BOARD_DIR/r36s-boot.txt" "$BINARIES_DIR/"
 # picks from
 cp "$BOARD_DIR"/overlays/panel-*.dtbo "$BOARD_DIR"/overlays/clone-*.dtbo "$BOARD_DIR"/overlays/board-*.dtbo \
 	"$BINARIES_DIR/"
-# Each clone board's overlay laid on the clone tree this build made, with
-# the kernel's own fdtoverlay (libfdt's fdt_overlay_apply, as U-Boot's fdt
+# Each clone board's overlay laid on the tree this build made that it goes
+# on (the clone tree, or the Y3506 tree for a Y3506 board), with the
+# kernel's own fdtoverlay (libfdt's fdt_overlay_apply, as U-Boot's fdt
 # apply) and dtc, and the tree that comes out checked line by line
 # (scripts/r36s-clone-check.py): a card never carries one that does not apply
 set -- "$BUILD_DIR"/linux-*/scripts/dtc
 python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/r36s-clone-check.py" \
-	--base "$BINARIES_DIR/rk3326-gameconsole-r36s-clone-zyperos.dtb" --fdtoverlay "$1/fdtoverlay" --dtc "$1/dtc"
+	--base "$BINARIES_DIR/rk3326-gameconsole-r36s-clone-zyperos.dtb" \
+	--y3506 "$BINARIES_DIR/rk3326-gameconsole-r36s-y3506-zyperos.dtb" --fdtoverlay "$1/fdtoverlay" --dtc "$1/dtc"
 # Built-in Wi-Fi on the clones with Rockchip's RK915 (package/rk915): the
 # root has its driver for the card's SDIO alias and both firmware files,
 # each with its sum, or the image is not made

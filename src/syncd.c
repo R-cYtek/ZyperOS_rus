@@ -38,7 +38,8 @@
 #include "wifi.h"
 
 #define SYNCD_SYSTEMS 96
-#define POLL_MS       1000     /* the events, a second apart on the home */
+#define POLL_MS       1000     /* Sync's thread's own look, a second apart on the home */
+#define EV_WAIT_S     25       /* the events asked with a long wait: answered as one comes, or after this */
 #define ASK_MS        1000     /* a pairing datagram said again while unanswered */
 #define NEAR_KEEP_MS  6000     /* a handheld not heard for this long is off the list */
 #define FETCH_MS      250      /* a game's newer save asked about again while its start waits */
@@ -55,6 +56,13 @@ typedef struct {
 
 typedef enum { JOB_ADD, JOB_REMOVE, JOB_UNPEND, JOB_SCAN } job_kind;
 
+/* A device's word on one folder (fstate's) */
+typedef struct {
+	char dev[8];
+	long long counted, heard;
+	bool word;
+} fdev;
+
 typedef struct {
 	char id[SYNCFOLDERS_ID];
 	bool scanning;
@@ -63,6 +71,24 @@ typedef struct {
 	 * disk for database ...: current 12.3 MB < required 64 MB") */
 	bool error;
 	char why[160];
+	/* What a game's start reads at once (launch_settled), as Syncthing's
+	 * events keep it: `need` known from a summary of Syncthing's (its
+	 * FolderSummary, or /rest/db/status), and for each device that sent an
+	 * index of the folder or gave its word on it (by its first seven): the
+	 * sequence of its index that summary counted, the newest a
+	 * RemoteIndexUpdated said came in, and its word on the folder since it
+	 * last connected (its remoteState not "unknown") */
+	bool summed;
+	fdev d[SYNCD_DEVICES];
+	int nd;
+	/* and whether that summary was made after the last index another
+	 * device sent (`riu`, one more each): Syncthing makes a folder's
+	 * summaries one after another, so the second said after an index came
+	 * was begun after it, and so was one Sync asked for after it
+	 * (/rest/db/status); the first may have been begun before it */
+	unsigned riu;
+	int sums;
+	bool exact;
 } fstate;
 
 typedef struct {
@@ -97,6 +123,27 @@ static struct {
 	char my_id[SYNCD_ID], my_short[SYNCPAIR_SHORT_MAX];
 	syncstat st;
 	long long ev_since, last_kept;
+	/* the events' own thread: a request out with a long wait while
+	 * Syncthing runs (the way its own web page follows it), so what the
+	 * events say is here as they happen; live once one was answered with
+	 * no event lost, for the Syncthing started last (ev_gen) */
+	pthread_t ev_th;
+	bool ev_on, ev_live;
+	unsigned ev_gen;
+	/* the devices Sync's folders are shared with (the last plan sent): a
+	 * device they are not shared with has no copy of them to wait for */
+	char peers[SYNCD_DEVICES][SYNCD_ID];
+	int npeers;
+	/* this Syncthing has Sync's folders as the plan (fp) says */
+	bool planned;
+	/* the devices connected as the events said (Sync's thread reads them
+	 * all again only at its pass): a start counts these as well as the
+	 * ones its last read found */
+	char evconn[SYNCD_DEVICES][SYNCD_ID];
+	int nevconn;
+	/* the start's facts to read from Syncthing once (it started, an event
+	 * was lost, the folders or the devices changed): Sync's thread's */
+	bool settle_dirty;
 	unsigned next_poll;
 	sync_run run;
 	bool in_game;
@@ -192,6 +239,7 @@ static struct {
 
 static int bios_prepare(bool hold_all, char (*was)[SYNCBIOS_REL], int nwas);
 static void names_keep(void);
+static void abs_after(struct timespec *ts, unsigned ms);
 
 static long long now_s(void)
 {
@@ -202,7 +250,7 @@ static long long now_s(void)
 static void poke(void)
 {
 	g.wake = true;
-	pthread_cond_signal(&cv);
+	pthread_cond_broadcast(&cv);
 }
 
 /* A folder's line in g.fs, made at its first event */
@@ -238,6 +286,33 @@ static bool any_scanning(void)
 
 	for (i = 0; i < g.nfs; i++)
 		if (g.fs[i].scanning) return true;
+	return false;
+}
+
+/* A folder's line for a device (its first seven), made at its first word;
+ * NULL when the line is full */
+static fdev *fdev_of(fstate *fs, const char *dev, bool make)
+{
+	char sh[8];
+	int i;
+
+	snprintf(sh, sizeof sh, "%.7s", dev ? dev : "");
+	if (!sh[0]) return NULL;
+	for (i = 0; i < fs->nd; i++)
+		if (!strcmp(fs->d[i].dev, sh)) return &fs->d[i];
+	if (!make || fs->nd >= SYNCD_DEVICES) return NULL;
+	memset(&fs->d[fs->nd], 0, sizeof fs->d[0]);
+	snprintf(fs->d[fs->nd].dev, sizeof fs->d[0].dev, "%s", sh);
+	return &fs->d[fs->nd++];
+}
+
+/* One of the devices Sync's folders are shared with */
+static bool peer_is(const char *id)
+{
+	int i;
+
+	for (i = 0; i < g.npeers; i++)
+		if (syncpair_same(g.peers[i], id)) return true;
 	return false;
 }
 
@@ -332,8 +407,13 @@ static void start(void)
 	g.stopped = false;
 	g.ready = g.configured = g.failed = false;
 	g.ev_since = 0;
+	g.ev_gen++;
+	g.ev_live = false;
+	g.nevconn = 0;
+	g.planned = false;
 	/* What another Syncthing said of its folders is not this one's */
 	g.nfs = 0;
+	g.settle_dirty = true;
 	g.folders_dirty = g.devices_dirty = g.lists_dirty = g.settings_dirty = true;
 	if (g.pid <= 0) {
 		fprintf(stderr, "sync: could not start %s\n", g.bin);
@@ -717,6 +797,14 @@ static void devices_read(void)
 					dev[i].to_get = g.dev[k].to_get;
 				}
 	}
+	{
+		int i;
+
+		/* a device connected that the folders are shared with: its word
+		 * on them, for a game's start */
+		for (i = 0; i < n; i++)
+			if (dev[i].connected && peer_is(dev[i].id)) g.settle_dirty = true;
+	}
 	memcpy(g.dev, dev, sizeof dev[0] * (size_t)n);
 	g.ndev = n;
 	g.ncfg = ncfg;
@@ -990,6 +1078,11 @@ static bool folders_apply(void)
 	if (ok) {
 		bool bios = false;
 
+		/* who the folders are shared with, and their facts for a start */
+		for (g.npeers = 0; g.npeers < np; g.npeers++)
+			snprintf(g.peers[g.npeers], SYNCD_ID, "%s", peers[g.npeers]);
+		g.planned = true;
+		g.settle_dirty = true;
 		for (i = 0; i < n; i++) bios |= plan[i].group == SG_BIOS;
 		/* where each of Sync's folders is, for a clash of case */
 		for (g.nfp = 0; g.nfp < n; g.nfp++) {
@@ -1100,6 +1193,8 @@ static void configure(void)
 	         "\"minHomeDiskFree\":{\"value\":%d,\"unit\":\"MB\"}}", SYNCFOLDERS_MIN_FREE_MB);
 	rdo("PATCH", "/rest/config/options", body);
 	g.configured = true;
+	/* the events' thread starts following it */
+	pthread_cond_broadcast(&cv);
 }
 
 /* ---- the merges (the launcher's thread: the databases) -------------------- */
@@ -1163,16 +1258,45 @@ unsigned syncd_changed_take(void)
 /* ---- the events (Sync's thread) ------------------------------------------- */
 
 
-static bool events_read(void)
+/* A folder's summary (its FolderSummary event's, or /rest/db/status's):
+ * the files it still needs, and the sequence of each device's index it
+ * counted, so an index that came in after it is known not to be in it */
+static void summary_take(const char *folder, jsv sum)
 {
-	char path[256], *b;
-	jsv root, it = { 0 }, e, v, d;
-	bool any = false;
+	fstate *fs = folder_state(folder);
+	jsv v, rs, it = { 0 }, k, sv;
 
-	snprintf(path, sizeof path, "/rest/events?since=%lld&timeout=0&events=DeviceConnected,DeviceDisconnected,"
-	         "FolderCompletion,FolderSummary,StateChanged,ItemFinished,PendingDevicesChanged,"
-	         "PendingFoldersChanged,ConfigSaved,FolderErrors", g.ev_since);
-	if (!(b = get(path))) return false;
+	if (js_member(sum, "needFiles", &v)) fs->need = js_int(v);
+	fs->summed = js_member(sum, "needFiles", &v);
+	if (js_member(sum, "remoteSequence", &rs))
+		while (js_next_member(rs, &it, &k, &sv)) {
+			char dev[SYNCD_ID];
+			fdev *d;
+
+			if (js_str(k, dev, sizeof dev) && (d = fdev_of(fs, dev, true))) d->counted = js_int(sv);
+		}
+}
+
+/* Every folder's word forgotten (an event lost): read again from
+ * Syncthing by Sync's thread before a start trusts it */
+static void words_forget(void)
+{
+	int i, k;
+
+	for (i = 0; i < g.nfs; i++) {
+		g.fs[i].summed = g.fs[i].exact = false;
+		for (k = 0; k < g.fs[i].nd; k++) g.fs[i].d[k].word = false;
+	}
+	g.settle_dirty = true;
+}
+
+/* The events' answer `b` (the events' thread, under `mu`): true when one
+ * of them is work for Sync's thread */
+static bool events_take(const char *b)
+{
+	jsv root, it = { 0 }, e, v, d;
+	bool any = false, first = true;
+
 	root = js_root(b, strlen(b));
 	while (js_next(root, &it, &e)) {
 		char type[40], folder[SYNCFOLDERS_ID] = "", dev[SYNCD_ID] = "";
@@ -1180,11 +1304,20 @@ static bool events_read(void)
 
 		if (!js_member(e, "id", &v)) continue;
 		id = js_int(v);
+		/* Syncthing numbers the events of one kind of request one after
+		 * another: one skipped was dropped from its buffer (a thousand),
+		 * and what it said is not known here any more */
+		if (first && id > g.ev_since + 1) {
+			if (g.ev_since) fprintf(stderr, "sync: events %lld to %lld lost; read again\n", g.ev_since + 1, id - 1);
+			words_forget();
+		}
+		first = false;
 		if (id > g.ev_since) g.ev_since = id;
 		if (!js_member(e, "type", &v) || !js_str(v, type, sizeof type) || !js_member(e, "data", &d)) continue;
 		any = true;
 		if (js_member(d, "folder", &v)) js_str(v, folder, sizeof folder);
-		if (strcmp(type, "ItemFinished") && strcmp(type, "ConfigSaved")) g.status_dirty = true;
+		if (strcmp(type, "ItemFinished") && strcmp(type, "ConfigSaved") && strcmp(type, "RemoteIndexUpdated"))
+			g.status_dirty = true;
 		/* Bios/: a file come in (a conflict copy goes, src/syncbios.h), or
 		 * another device's list while a file waits on it */
 		if (!strcmp(folder, SYNCBIOS_FOLDER) &&
@@ -1192,9 +1325,42 @@ static bool events_read(void)
 			g.bios_dirty = true;
 		if (g.bios_waits && !strcmp(type, "DeviceConnected")) g.bios_dirty = true;
 		if (!strcmp(type, "DeviceConnected") || !strcmp(type, "DeviceDisconnected")) {
-			if (js_member(d, "id", &v) && js_str(v, dev, sizeof dev))
+			if (js_member(d, "id", &v) && js_str(v, dev, sizeof dev)) {
+				int i;
+
 				syncstat_peer_set(&g.st, dev, type[6] == 'C', now_s());
+				/* Connected again: its word on each folder is to come */
+				if (type[6] == 'C')
+					for (i = 0; i < g.nfs; i++) {
+						fdev *fd = fdev_of(&g.fs[i], dev, false);
+
+						if (fd) fd->word = false;
+					}
+				/* and the start counts it connected from now, as the events
+				 * say, before Sync's thread reads the devices again */
+				for (i = 0; i < g.nevconn && !syncpair_same(g.evconn[i], dev); i++) { }
+				if (type[6] == 'C' && i == g.nevconn && g.nevconn < SYNCD_DEVICES)
+					snprintf(g.evconn[g.nevconn++], SYNCD_ID, "%s", dev);
+				else if (type[6] == 'D' && i < g.nevconn)
+					memmove(g.evconn[i], g.evconn[i + 1], sizeof g.evconn[0] * (size_t)(--g.nevconn - i));
+			}
 			g.devices_dirty = true;
+		} else if (!strcmp(type, "RemoteIndexUpdated")) {
+			/* Another device's index of a folder came in: a file of it may
+			 * be newer there, and the folder's summary says so only once it
+			 * counted this index (its remoteSequence) */
+			fdev *fd;
+
+			if (folder[0]) {
+				fstate *fs = folder_state(folder);
+
+				fs->riu++;
+				fs->sums = 0;
+				fs->exact = false;
+				if (js_member(d, "device", &v) && js_str(v, dev, sizeof dev) && js_member(d, "sequence", &v) &&
+				    (fd = fdev_of(fs, dev, true)) && js_int(v) > fd->heard)
+					fd->heard = js_int(v);
+			}
 		} else if (!strcmp(type, "FolderCompletion")) {
 			jsv nb, gb;
 
@@ -1207,9 +1373,14 @@ static bool events_read(void)
 			 * nothing either */
 			if (js_member(d, "remoteState", &v)) js_str(v, rs, sizeof rs);
 			listed = (!rs[0] || !strcmp(rs, "valid")) && !(g.bios_waits && !strcmp(folder, SYNCBIOS_FOLDER));
-			if (js_member(d, "device", &v) && js_str(v, dev, sizeof dev) && js_member(d, "needBytes", &nb) &&
-			    js_member(d, "globalBytes", &gb))
-				syncstat_remote(&g.st, folder, dev, js_int(nb), js_int(gb), listed, now_s());
+			if (js_member(d, "device", &v) && js_str(v, dev, sizeof dev)) {
+				fdev *fd = fdev_of(folder_state(folder), dev, true);
+
+				/* its word on the folder: it shares it, or said it does not */
+				if (fd) fd->word = rs[0] && strcmp(rs, "unknown");
+				if (js_member(d, "needBytes", &nb) && js_member(d, "globalBytes", &gb))
+					syncstat_remote(&g.st, folder, dev, js_int(nb), js_int(gb), listed, now_s());
+			}
 		} else if (!strcmp(type, "FolderSummary")) {
 			jsv s, nb, gb;
 
@@ -1220,7 +1391,11 @@ static bool events_read(void)
 				char st[32] = "";
 				jsv sv;
 
-				if (js_member(s, "needFiles", &nb)) fs->need = js_int(nb);
+				summary_take(folder, s);
+				/* the second since an index came in was begun after it; the
+				 * first is asked for again (settle_pass) */
+				if (++fs->sums >= 2) fs->exact = true;
+				else if (!fs->exact) g.settle_dirty = true;
 				/* The folder's whole state, sent after each of its changes:
 				 * what the row says follows it, so a state change missed in
 				 * the events (an event dropped by Syncthing's buffer, one sent
@@ -1277,8 +1452,63 @@ static bool events_read(void)
 			g.devices_dirty = true;
 		}
 	}
-	free(b);
 	return any;
+}
+
+/* The events' own thread. A request with a long wait is out while
+ * Syncthing runs, as Syncthing's own web page follows it: Syncthing answers
+ * it as an event comes (or with none after EV_WAIT_S), so what a game's
+ * start reads is what Syncthing said a moment ago, with no request of the
+ * start's own and nothing asked a second apart while nothing happens. The
+ * first request after a start, a stop for a game longer than the wait or a
+ * failed one asks with no wait, to catch up at once. One that fails while
+ * Syncthing runs is asked again a second later, as Sync's thread looks. */
+static void *events_worker(void *arg)
+{
+	(void)arg;
+	LOCK();
+	while (!g.th_exit) {
+		char path[300], *b;
+		stapi api;
+		unsigned gen;
+		int st, wait_s;
+
+		if (!can_ask() || !g.configured) {
+			g.ev_live = false;
+			pthread_cond_wait(&cv, &mu);
+			continue;
+		}
+		api = g.api;
+		gen = g.ev_gen;
+		wait_s = g.ev_live ? EV_WAIT_S : 0;
+		snprintf(path, sizeof path, "/rest/events?since=%lld&timeout=%d&events=DeviceConnected,DeviceDisconnected,"
+		         "FolderCompletion,FolderSummary,StateChanged,ItemFinished,PendingDevicesChanged,"
+		         "PendingFoldersChanged,ConfigSaved,FolderErrors,RemoteIndexUpdated", g.ev_since, wait_s);
+		UNLOCK();
+		b = stapi_wait(&api, path, (wait_s + 5) * 1000, &st);
+		LOCK();
+		/* Another Syncthing since: what this one said is not its */
+		if (gen != g.ev_gen) {
+			free(b);
+			continue;
+		}
+		if (st != 200 || !b) {
+			struct timespec ts;
+
+			free(b);
+			g.ev_live = false;
+			if (!g.th_exit && can_ask()) {
+				abs_after(&ts, POLL_MS);
+				pthread_cond_timedwait(&cv, &mu, &ts);
+			}
+			continue;
+		}
+		if (events_take(b)) poke();
+		g.ev_live = true;
+		free(b);
+	}
+	UNLOCK();
+	return NULL;
 }
 
 /* Another handheld asked to pair, and this one's Syncthing saw its device
@@ -1624,13 +1854,16 @@ static void fetch_read(void)
 	}
 	/* A device connected whose index of the game's folders has not come yet
 	 * (it just connected; Syncthing has not had its word on the folders):
-	 * its newer save could be there, so the start waits for that word */
+	 * its newer save could be there, so the start waits for that word. Only
+	 * a device the folders are shared with: Syncthing says "unknown" of a
+	 * folder it does not share with a device (a computer picked and not
+	 * confirmed yet), for good, and that one has no copy to wait for. */
 	asking = false;
 	for (i = 0; !need && i < g.ndev && !asking; i++) {
 		char did[SYNCD_ID], name[SYNCD_NAME], path[600], *b;
 		int k;
 
-		if (!g.dev[i].connected) continue;
+		if (!g.dev[i].connected || !peer_is(g.dev[i].id)) continue;
 		snprintf(did, sizeof did, "%s", g.dev[i].id);
 		snprintf(name, sizeof name, "%s", g.dev[i].name);
 		for (k = 0; k < 2 && !asking; k++) {
@@ -2208,6 +2441,56 @@ static void bios_pass(void)
 	}
 }
 
+/* What a game's start reads, from Syncthing once (src/syncd.h's
+ * syncd_fetching): each folder a start looks at, its summary where no
+ * event gave one yet, and the word on it of each connected device it is
+ * shared with that has not given it yet. From then on the events keep it.
+ * Sync's thread, under `mu`. */
+static void settle_pass(void)
+{
+	int k, d;
+
+	g.settle_dirty = false;
+	for (k = 0; k < g.nfp && can_ask(); k++) {
+		char id[SYNCFOLDERS_ID], path[300], *b;
+		sync_group grp;
+
+		snprintf(id, sizeof id, "%s", g.fp[k].id);
+		grp = syncfolders_group_of(id);
+		if (grp != SG_SAVES && grp != SG_STATES && grp != SG_BIOS) continue;
+		if (!folder_state(id)->summed || !folder_state(id)->exact) {
+			unsigned riu = folder_state(id)->riu;
+
+			if (!rpath(path, sizeof path, "/rest/db/status?folder=", id, NULL, NULL) || !(b = get(path))) {
+				g.settle_dirty = true;
+				continue;
+			}
+			/* asked after the last index that came in, if none came meanwhile */
+			if (folder_state(id)->riu == riu) {
+				summary_take(id, js_root(b, strlen(b)));
+				folder_state(id)->exact = folder_state(id)->summed;
+			} else g.settle_dirty = true;
+			free(b);
+		}
+		for (d = 0; d < g.ndev; d++) {
+			char did[SYNCD_ID], rs[16] = "";
+			fdev *fd;
+			jsv v;
+
+			if (!g.dev[d].connected || !peer_is(g.dev[d].id)) continue;
+			snprintf(did, sizeof did, "%s", g.dev[d].id);
+			if ((fd = fdev_of(folder_state(id), did, false)) && fd->word) continue;
+			if (!rpath(path, sizeof path, "/rest/db/completion?folder=", id, "&device=", did) || !(b = get(path))) {
+				g.settle_dirty = true;
+				continue;
+			}
+			if (js_member(js_root(b, strlen(b)), "remoteState", &v)) js_str(v, rs, sizeof rs);
+			free(b);
+			if ((fd = fdev_of(folder_state(id), did, true))) fd->word = rs[0] && strcmp(rs, "unknown");
+		}
+	}
+}
+
 /* One pass of Sync's thread, Syncthing running */
 static void pass(void)
 {
@@ -2217,8 +2500,10 @@ static void pass(void)
 	if (!g.configured) configure();
 	if (!g.configured) return;
 	g.ready = true;
+	/* A start that asks first: nothing of the rest waits on it (a game's
+	 * end puts its folders' scans, each answered once Syncthing looked) */
+	if (g.fetch.on && (int)(now - g.fetch.next) >= 0) fetch_read();
 	jobs_run();
-	events_read();
 	if (g.pending_dirty || (g.in.on && !g.in.seen)) {
 		g.pending_dirty = false;
 		pending_folders();
@@ -2271,7 +2556,7 @@ static void pass(void)
 				break;
 			}
 	}
-	if (g.fetch.on && (int)(now - g.fetch.next) >= 0) fetch_read();
+	if (g.settle_dirty) settle_pass();
 	/* Who last changed a starting game's auto state */
 	if (g.by.on && !g.by.known) {
 		char rel[1024], by[8] = "";
@@ -2293,8 +2578,9 @@ static void pass(void)
 
 /* The saves of the games in one Roms folder, and in its folders (a set
  * kept in folders, a game's discs), into its system's folder of Saves/:
- * each <game>.srm and .rtc the card has flat in Saves/ that is not there
- * yet. How many it copied. */
+ * each <game>.srm the card has flat in Saves/ that is not there yet, and
+ * its .rtc with it (over a clock alone there, which goes with no save); a
+ * .rtc with no save copied, only where there is none. How many it copied. */
 static int copy_dir_saves(const char *roms, const char *dir, int depth)
 {
 	static const char *const EXT[] = { ".srm", ".rtc" };
@@ -2308,6 +2594,7 @@ static int copy_dir_saves(const char *roms, const char *dir, int depth)
 		char stem[512];
 		const char *dot = strrchr(e->d_name, '.');
 		struct stat st;
+		bool srm_in;
 
 		if (e->d_name[0] == '.') continue;
 		if (snprintf(sub, sizeof sub, "%s/%s", roms, e->d_name) >= (int)sizeof sub) continue;
@@ -2317,13 +2604,14 @@ static int copy_dir_saves(const char *roms, const char *dir, int depth)
 		}
 		snprintf(stem, sizeof stem, "%.*s", (int)(dot && dot != e->d_name ? dot - e->d_name
 		                                                                 : (long)strlen(e->d_name)), e->d_name);
-		for (k = 0; k < 2; k++) {
+		for (k = 0, srm_in = false; k < 2; k++) {
 			if (snprintf(from, sizeof from, "%s/Saves/%s%s", P_CARD, stem, EXT[k]) >= (int)sizeof from ||
 			    snprintf(to, sizeof to, "%s/%s%s", dir, stem, EXT[k]) >= (int)sizeof to)
 				continue;
-			if (stat(from, &st) || !S_ISREG(st.st_mode) || !stat(to, &st)) continue;
+			if (stat(from, &st) || !S_ISREG(st.st_mode) || (!stat(to, &st) && !srm_in)) continue;
 			if (!made++) syncfile_mkdirs(dir);
 			if (!syncfile_copy(from, to)) fprintf(stderr, "sync: could not copy %s into %s\n", from, dir);
+			else if (k == 0) srm_in = true;
 		}
 	}
 	closedir(d);
@@ -2422,6 +2710,10 @@ static void worker_up(void)
 	g.th_exit = false;
 	if (pthread_create(&g.th, NULL, worker, NULL) == 0) g.th_on = true;
 	else fprintf(stderr, "sync: no thread of its own: %s\n", strerror(errno));
+	if (!g.ev_on && g.th_on) {
+		if (pthread_create(&g.ev_th, NULL, events_worker, NULL) == 0) g.ev_on = true;
+		else fprintf(stderr, "sync: no thread for the events: %s\n", strerror(errno));
+	}
 }
 
 /* ---- the pass (the launcher's thread) ------------------------------------- */
@@ -2972,39 +3264,100 @@ static bool sync_saves(void)
 	return g.engine && g.on && (g.mask & (1u << SG_SAVES));
 }
 
+static bool there(const char *path)
+{
+	struct stat st;
+
+	return !stat(path, &st);
+}
+
 void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n)
 {
-	char sys[700], file[1400], flat[1400];
-	struct stat st;
-	static const char *const ext[] = { ".srm", ".rtc" };
-	int i;
-	bool have = false;
+	char sys[700], sys_srm[1400], sys_rtc[1400], flat_srm[1400], flat_rtc[1400];
+	bool in_sys, in_flat;
 
 	snprintf(sys, sizeof sys, "%s/Saves/%s", P_CARD, folder ? folder : "");
-	for (i = 0; i < 2 && !have; i++) {
-		snprintf(file, sizeof file, "%s/%s%s", sys, stem, ext[i]);
-		have = !stat(file, &st);
+	snprintf(sys_srm, sizeof sys_srm, "%s/%s.srm", sys, stem);
+	snprintf(flat_srm, sizeof flat_srm, "%s/Saves/%s.srm", P_CARD, stem);
+	if (!folder || !*folder) {
+		snprintf(out, n, "%s/Saves", P_CARD);
+		return;
 	}
-	if (!folder || !*folder || (!have && !sync_saves())) {
+	/* The battery save says where the game's save is, never its clock
+	 * alone: Diatom writes a cartridge's clock (.rtc) on every way out of a
+	 * game that has one, saved or not, so a clock alone in the system's
+	 * folder said nothing of where the save was, and a save put in Saves/
+	 * after it was never read nor copied in. The clock decides only for a
+	 * game with no save anywhere, so a clock kept there stays its own. */
+	in_sys = there(sys_srm);
+	in_flat = !in_sys && there(flat_srm);
+	snprintf(sys_rtc, sizeof sys_rtc, "%s/%s.rtc", sys, stem);
+	if (in_sys || (!in_flat && there(sys_rtc))) {
+		snprintf(out, n, "%s", sys);
+		return;
+	}
+	if (!sync_saves()) {
 		snprintf(out, n, "%s/Saves", P_CARD);
 		return;
 	}
 	/* Its system's folder, the first time with the save the card had in
-	 * Saves/ copied in: that one stays as it was (src/syncsaves.h's rule:
-	 * nothing of the player's is moved) */
-	if (!have) {
-		syncfile_mkdirs(sys);
-		for (i = 0; i < 2; i++) {
-			snprintf(flat, sizeof flat, "%s/Saves/%s%s", P_CARD, stem, ext[i]);
-			snprintf(file, sizeof file, "%s/%s%s", sys, stem, ext[i]);
-			if (!stat(flat, &st) && !syncfile_copy(flat, file))
-				fprintf(stderr, "sync: could not copy %s into %s\n", flat, sys);
-		}
-		LOCK();
-		g.folders_dirty = true;
-		UNLOCK();
-	}
+	 * Saves/ copied in, its clock with it (over a clock alone there, which
+	 * goes with no save); a clock with no save, only where there is none.
+	 * The ones in Saves/ stay as they were (src/syncsaves.h's rule:
+	 * nothing of the player's is moved). */
+	snprintf(flat_rtc, sizeof flat_rtc, "%s/Saves/%s.rtc", P_CARD, stem);
+	syncfile_mkdirs(sys);
+	if (in_flat && !syncfile_copy(flat_srm, sys_srm))
+		fprintf(stderr, "sync: could not copy %s into %s\n", flat_srm, sys);
+	if (there(flat_rtc) && (in_flat || !there(sys_rtc)) && !syncfile_copy(flat_rtc, sys_rtc))
+		fprintf(stderr, "sync: could not copy %s into %s\n", flat_rtc, sys);
+	LOCK();
+	g.folders_dirty = true;
+	UNLOCK();
 	snprintf(out, n, "%s", sys);
+}
+
+/* A game's start, answered from what the events keep, with no request:
+ * nothing can be on its way when each folder the game reads (its system's
+ * saves, the states, Bios/ when its system takes BIOS files) needs no file
+ * by Syncthing's last summary of it, that summary counted every index
+ * another device sent of it since, and every connected device the folders
+ * are shared with gave its word on it since it connected. A folder
+ * Syncthing does not have holds nothing. Any of it not known, or a file
+ * needed: false, and the start asks Syncthing of the game's own files
+ * (fetch_read). Under `mu`. */
+static bool launch_settled(const char *folder, const char *base, const char *bios)
+{
+	char ids[3][SYNCFOLDERS_ID], slug[64];
+	int n = 0, i, k, d;
+
+	/* the events followed, and Syncthing's folders as Sync sent them */
+	if (!g.ev_live || !g.planned) return false;
+	if ((g.mask & (1u << SG_SAVES)) && syncfolders_slug(folder, slug, sizeof slug))
+		snprintf(ids[n++], SYNCFOLDERS_ID, "zyperos-saves-%s", slug);
+	if ((g.mask & (1u << SG_STATES)) && base && base[0]) snprintf(ids[n++], SYNCFOLDERS_ID, "zyperos-states");
+	if ((g.mask & (1u << SG_BIOS)) && bios && bios[0]) snprintf(ids[n++], SYNCFOLDERS_ID, "%s", SYNCBIOS_FOLDER);
+	for (i = 0; i < n; i++) {
+		fstate *fs = NULL;
+		bool sent = false;
+
+		for (k = 0; k < g.nfp && !sent; k++) sent = !strcmp(g.fp[k].id, ids[i]);
+		if (!sent) continue;
+		for (k = 0; k < g.nfs && !fs; k++)
+			if (!strcmp(g.fs[k].id, ids[i])) fs = &g.fs[k];
+		if (!fs || !fs->summed || !fs->exact || fs->need > 0) return false;
+		for (k = 0; k < fs->nd; k++)
+			if (fs->d[k].heard > fs->d[k].counted) return false;
+		/* connected as Sync's thread last read, or as the events said since */
+		for (d = 0; d < g.ndev + g.nevconn; d++) {
+			const char *id = d < g.ndev ? g.dev[d].id : g.evconn[d - g.ndev];
+			fdev *fd;
+
+			if ((d < g.ndev && !g.dev[d].connected) || !peer_is(id)) continue;
+			if (!(fd = fdev_of(fs, id, false)) || !fd->word) return false;
+		}
+	}
+	return true;
 }
 
 int syncd_fetching(const char *folder, const char *stem, const char *state_base, const char *bios, char *from,
@@ -3016,6 +3369,12 @@ int syncd_fetching(const char *folder, const char *stem, const char *state_base,
 	if (!folder) return 0;
 	LOCK();
 	if (g.run != SR_RUN || !g.ready || g.shot) {
+		UNLOCK();
+		return 0;
+	}
+	/* Nothing on its way, as the events already said: no question */
+	if ((!g.fetch.on || strcmp(g.fetch.folder, folder) || strcmp(g.fetch.stem, stem)) &&
+	    launch_settled(folder, state_base, bios)) {
 		UNLOCK();
 		return 0;
 	}
@@ -3390,18 +3749,22 @@ bool syncd_ready(void)
 
 void syncd_quit(void)
 {
-	bool th;
+	bool th, ev;
 
 	LOCK();
 	th = g.th_on;
+	ev = g.ev_on;
 	g.th_exit = true;
-	pthread_cond_signal(&cv);
+	pthread_cond_broadcast(&cv);
 	UNLOCK();
 	if (th) pthread_join(g.th, NULL);
 	LOCK();
 	g.th_on = false;
+	/* Syncthing's stop ends the events' wait too (its connections close) */
 	quit_locked();
 	UNLOCK();
+	if (ev) pthread_join(g.ev_th, NULL);
+	g.ev_on = false;
 }
 
 /* ---- shots --------------------------------------------------------------- */

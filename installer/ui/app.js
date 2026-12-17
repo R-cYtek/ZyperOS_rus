@@ -230,6 +230,9 @@ const state = {
 	// another is
 	boards: {},
 	board: "not-sure",
+	// A rumble motor the owner added (r36s.rs, MOTOR): ticked beside a
+	// board that can take one (motorFits), off until it is
+	motor: false,
 	// Update over Flash Drive: the ZyperOS the handheld takes on its Update
 	// Channel (handheld_release), by "<device> <channel>": {version} or
 	// {error}, and the key being asked
@@ -351,15 +354,34 @@ function boardFor(device, action) {
 	return boards.find((b) => b.id === state.board) || boards[0];
 }
 
+// Whether a board can take a motor its owner added (r36s.rs, motor_fits): a
+// genuine board on the R36S's own tree with no zy_board= line of its own and
+// no handheld named, Not sure included
+function motorFits(b) {
+	return !!b && !b.clone && !b.parts && !b.handheld;
+}
+
+// The motor ticked, for the board a write takes (boardFor)
+function motorFor(b) {
+	return state.motor && motorFits(b);
+}
+
+// What the write is told: the board's id, and "+motor" when the motor
+// goes (r36s.rs, pick)
+function boardValue(b, motor) {
+	return b ? b.id + (motor ? "+motor" : "") : null;
+}
+
 // The R36S's board by its name, with its panel where the name doesn't say it
 // (a clone board's name always does)
 function boardLabel(b) {
 	return /panel/i.test(b.name) ? b.name : b.name + " · panel " + (b.panel || DEFAULT_PANEL);
 }
 
-// The board, in a sentence for the review
-function boardLine(b) {
-	return b ? " Board: " + boardLabel(b) + "." : "";
+// The board, in a sentence for the review, and the motor added
+function boardLine(b, motor) {
+	return (b ? " Board: " + boardLabel(b) + "." : "")
+		+ (motor ? " Your added rumble motor runs in games, not all the time." : "");
 }
 
 // The devices to choose from: every one the page knows, so a tester finds a
@@ -944,6 +966,23 @@ function renderBoards() {
 		b.classList.toggle("on", on);
 		b.setAttribute("aria-checked", on);
 	}
+	renderMotor();
+}
+
+// The motor's switch, beside a board that can take one: what it does, and
+// its state
+function renderMotor() {
+	const b = boardFor(state.device, state.action);
+	const fits = motorFits(b);
+	$("motor-group").hidden = !fits;
+	if (!fits) return;
+	const on = state.motor;
+	$("motor-row").classList.toggle("on", on);
+	$("motor-row").setAttribute("aria-checked", on);
+	$("motor-value").textContent = on ? "On" : "Off";
+	$("motor-what").textContent = on
+		? "It runs when a game rumbles, and stays still the rest of the time."
+		: "Only if you or a shop fitted one inside it. Without this, it runs all the time.";
 }
 
 function renderSource() {
@@ -1129,7 +1168,8 @@ function renderReview(card) {
 	$("review-size").textContent = size(card.size_bytes);
 
 	const rows = [
-		["device", "Handheld", DEVICE[state.device] + (plan.board ? " · " + boardLabel(plan.board) : "")],
+		["device", "Handheld", DEVICE[state.device] + (plan.board ? " · " + boardLabel(plan.board) : "")
+			+ (plan.motor ? " · rumble motor added" : "")],
 		["action", "What to do", add ? addTitle(card) : fresh ? "Erase and install" : drive ? "Update over Flash Drive" : "Update card"],
 	];
 	// The handheld's own Update Channel picks it: nothing to change here
@@ -1184,7 +1224,7 @@ function renderReview(card) {
 			: zyperos() + " replaces the system on it. The games, music and saves stay."
 				+ (plan.pico8 ? " " + yours + (plan.rides ? " goes with it." : " goes in Bios/PICO-8.") : "")
 				+ pmLine;
-	what = what.trim() + boardLine(plan.board);
+	what = what.trim() + boardLine(plan.board, plan.motor);
 	// What was chosen that can't go on this card, and why
 	if (!add && !drive && pico8Ok() && !plan.pico8) what += " Your PICO-8 is left out: " + lower(NOT_MOUNTED);
 	if (!add && !drive && pmWanted() && !plan.portmaster && card.started && !fresh) what += " PortMaster is left out: " + lower(NOT_MOUNTED);
@@ -1217,8 +1257,9 @@ function planFor(card) {
 	const add = action === "add";
 	const withP8 = carries(card, action);
 	const withPM = pmGoes(card, action);
+	const board = boardFor(state.device, action);
 	return { card, device: state.device, action, pico8: withP8 ? state.pico8 : null,
-		rides: withP8 && !add && rides(card, action), board: boardFor(state.device, action),
+		rides: withP8 && !add && rides(card, action), board, motor: motorFor(board),
 		portmaster: withPM, pmLater: !!PORTS[state.device] && !add && !withPM && (action === "fresh" || !card.started),
 		systemsOff: applies("systems", card) ? systemsOff(state.device) : [] };
 }
@@ -1323,6 +1364,10 @@ document.querySelector("[data-group=action]").addEventListener("click", (e) => {
 	const b = e.target.closest("[data-value]");
 	if (!b || b.disabled) return;
 	state.action = b.dataset.value;
+	render();
+});
+$("motor-row").addEventListener("click", () => {
+	state.motor = !state.motor;
 	render();
 });
 $("boards").addEventListener("click", (e) => {
@@ -1467,7 +1512,7 @@ async function begin() {
 	try {
 		await invoke("start", { card: c.card.id, size: c.card.size_bytes, device: c.device, action: c.action,
 			image: local ? state.image.path : null, pico8: c.pico8 ? c.pico8.path : null,
-			portmaster: !!c.portmaster, board: c.board ? c.board.id : null, systemsOff: c.systemsOff });
+			portmaster: !!c.portmaster, board: boardValue(c.board, c.motor), systemsOff: c.systemsOff });
 	} catch (e) {
 		finish({ ok: false, cancelled: false, message: String(e) });
 	}
@@ -2109,6 +2154,8 @@ function demo() {
 		{"id": "rgb20s", "name": "Powkiddy RGB20S", "group": "common", "panel": "rgb20s", "parts": "rgb20s"},
 		{"id": "hl-r36h-v20", "name": "HL-R36H-V20", "group": "common", "panel": "4", "handheld": "r36h"},
 		{"id": "hl-r36h-v21", "name": "HL-R36H-V21", "group": "common", "panel": "4v22", "handheld": "r36h"},
+		{"id": "hl-r46h-v20", "name": "HL-R46H-V20", "group": "common", "panel": "r46h", "handheld": "r46h", "parts": "r46h"},
+		{"id": "hl-r46h-v22", "name": "HL-R46H-V22", "group": "common", "panel": "r46hv22", "handheld": "r46h", "parts": "r46hv22"},
 		{"id": "y02", "name": "R36S-Y02", "group": "other", "panel": "0"},
 		{"id": "r36xx-v21", "name": "R36XX-V21", "group": "other", "panel": "4v22", "parts": "r36xx"},
 		{"id": "rk3326-d3", "name": "RK3326-D3", "group": "other", "panel": "4"},
@@ -2120,17 +2167,25 @@ function demo() {
 		{"id": "v3pa", "name": "R36S-V12 Variant 3 · Panel A", "group": "clone", "panel": null, "clone": "v3pa", "tested": true},
 		{"id": "g80p8", "name": "G80C-MB or G80CA-MB · Panel 8", "group": "clone", "panel": null, "clone": "g80p8", "tested": true},
 		{"id": "g80p9", "name": "G80C-MB or G80CA-MB · Panel 9", "group": "clone", "panel": null, "clone": "g80p9"},
+		{"id": "eep1", "name": "R36S-V12 EE clone · Panel 1", "group": "clone", "panel": null, "clone": "eep1"},
 		{"id": "k36p1", "name": "K36 · Panel 1", "group": "clone", "panel": null, "clone": "k36p1"},
 		{"id": "k36p4", "name": "K36 · Panel 4", "group": "clone", "panel": null, "clone": "k36p4"},
 		{"id": "ultrav1", "name": "R36 Ultra · V1", "group": "clone", "panel": null, "clone": "ultrav1"},
 		{"id": "ultrav2", "name": "R36 Ultra · V2", "group": "clone", "panel": null, "clone": "ultrav2"},
+		{"id": "ss2551", "name": "Y3506_V05_20251215 · 2551 (Panel 3)", "group": "clone", "panel": null, "clone": "ss2551"},
+		{"id": "ss2601", "name": "Y3506_V05_20251215 · 2601 (Panel 5)", "group": "clone", "panel": null, "clone": "ss2601"},
+		{"id": "ssp1", "name": "Y3506 · Panel 1", "group": "clone", "panel": null, "clone": "ssp1"},
+		{"id": "ssp2", "name": "Y3506 · Panel 2", "group": "clone", "panel": null, "clone": "ssp2"},
+		{"id": "ssp4", "name": "Y3506 · Panel 4", "group": "clone", "panel": null, "clone": "ssp4"},
 		{"id": "panel-0", "name": "Panel 0", "group": "panel", "panel": "0"},
 		{"id": "panel-1", "name": "Panel 1", "group": "panel", "panel": "1"},
 		{"id": "panel-2", "name": "Panel 2", "group": "panel", "panel": "2"},
 		{"id": "panel-3", "name": "Panel 3", "group": "panel", "panel": "3"},
 		{"id": "panel-4", "name": "Panel 4", "group": "panel", "panel": "4"},
 		{"id": "panel-4v22", "name": "Panel 4v22", "group": "panel", "panel": "4v22"},
-		{"id": "panel-plus", "name": "Panel Plus (720x720)", "group": "panel", "panel": "plus"}
+		{"id": "panel-plus", "name": "Panel Plus (720x720)", "group": "panel", "panel": "plus"},
+		{"id": "panel-r46h", "name": "Panel R46H (1024x768)", "group": "panel", "panel": "r46h"},
+		{"id": "panel-r46hv22", "name": "Panel R46H V22", "group": "panel", "panel": "r46hv22"}
 	]/* /r36s-boards */;
 	$("ver").textContent = q.get("ver") || "1.0.6";
 	demo.api = {

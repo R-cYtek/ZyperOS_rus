@@ -17,11 +17,12 @@
 #define MSG_NOSIGNAL 0   /* a Mac's host build: SO_NOSIGPIPE below */
 #endif
 
-/* A connection to 127.0.0.1:port, or -1 when nothing listens */
-static int dial(int port)
+/* A connection to 127.0.0.1:port, or -1 when nothing listens; an answer
+ * waited for `wait_ms` at the most between two of its pieces */
+static int dial(int port, int wait_ms)
 {
 	struct sockaddr_in a;
-	struct timeval tv = { STAPI_WAIT_MS / 1000, (STAPI_WAIT_MS % 1000) * 1000 };
+	struct timeval tv = { wait_ms / 1000, (wait_ms % 1000) * 1000 };
 	int s = socket(AF_INET, SOCK_STREAM, 0);
 
 	if (s < 0) return -1;
@@ -95,7 +96,7 @@ bool stapi_enc(const char *in, char *out, size_t n)
 	return true;
 }
 
-char *stapi_req(const stapi *s, const char *method, const char *path, const char *body, int *status)
+static char *req(const stapi *s, const char *method, const char *path, const char *body, int *status, int wait_ms)
 {
 	char head[1024], *buf = NULL, *p;
 	size_t blen = body ? strlen(body) : 0, n = 0, cap = 0;
@@ -111,7 +112,7 @@ char *stapi_req(const stapi *s, const char *method, const char *path, const char
 	              "Content-Type: application/json\r\nContent-Length: %zu\r\n\r\n",
 	              method, path, s->key, blen);
 	if (hl < 0 || (size_t)hl >= sizeof head) return NULL;
-	if ((fd = dial(s->port)) < 0) return NULL;
+	if ((fd = dial(s->port, wait_ms)) < 0) return NULL;
 	if (!send_all(fd, head, (size_t)hl) || (blen && !send_all(fd, body, blen))) {
 		close(fd);
 		return NULL;
@@ -149,6 +150,16 @@ char *stapi_req(const stapi *s, const char *method, const char *path, const char
 	p += 4;
 	memmove(buf, p, n - (size_t)(p - buf) + 1);
 	return buf;
+}
+
+char *stapi_req(const stapi *s, const char *method, const char *path, const char *body, int *status)
+{
+	return req(s, method, path, body, status, STAPI_WAIT_MS);
+}
+
+char *stapi_wait(const stapi *s, const char *path, int wait_ms, int *status)
+{
+	return req(s, "GET", path, NULL, status, wait_ms > STAPI_WAIT_MS ? wait_ms : STAPI_WAIT_MS);
 }
 
 bool stapi_do(const stapi *s, const char *method, const char *path, const char *body)

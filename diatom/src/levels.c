@@ -54,9 +54,10 @@ static uint64_t          g_bar_changed_us;
 static osdbar_look       g_look_told;
 static bool              g_look_said;
 
-/* The rumble as the boost opens, the launcher's, and as a screenshot is
- * taken: this long, at the game's rumble level, ended on the first frame
- * after (0, none running) */
+/* The motor's tap at a level's top and as the boost opens (boost_tap), the
+ * launcher's, and as a screenshot is taken and a hold pill is full: this
+ * long, at the game's rumble level, ended on the first frame after (0, none
+ * running) */
 #define BUZZ_MS 40
 static uint64_t g_buzz_until_us;
 
@@ -220,8 +221,11 @@ static void step(diatom_level_kind kind, int dir)
 /* What a press or the boost's clock did (BOOST_LEVEL...), done: the level by
  * the step as before, a press at an end that moved nothing too (written and
  * shown, as it always was), the bar alone for the cells, the boost's effect,
- * the rumble as it opens. A held key's repeat the boost stopped (the key that
- * opened it, still down) moves nothing and only holds the bar up. */
+ * the motor's tap as a step lands on the top and as it opens, and a volume
+ * step's pop at the level it reached, with the boost's gain, in the game's
+ * own sound (diatom_audio_pop) once the level is written. A held key's
+ * repeat the boost stopped (the key that opened it, still down) moves
+ * nothing and only holds the bar up. */
 static void act(diatom_level_kind kind, int dir, int did)
 {
 	const boost_bar *b = &g_boost[kind].bar;
@@ -233,7 +237,8 @@ static void act(diatom_level_kind kind, int dir, int did)
 		step(kind, dir);
 	else
 		show(kind);
-	if (did & BOOST_OPENED) diatom_levels_buzz();
+	if (boost_tap(did)) diatom_levels_buzz();
+	if (boost_pops(BAR_KIND[kind], b, did)) diatom_audio_pop(boost_pop_db(b, BOOST_OPEN));
 }
 
 /* A level key's press (`repeat` false) or a held key's repeat */

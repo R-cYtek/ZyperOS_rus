@@ -155,7 +155,6 @@ void cheats_count_sys(const char *folder, const game_list *gl, cheats_count *out
 	memset(out, 0, sizeof *out);
 	out->mapped = cheats_mapped(folder);
 	if (!out->mapped || !gl) return;
-	out->games = gl->count;
 	/* the checked games: one read of the system's .libretro folder */
 	libretro_dir(folder, dir, sizeof dir);
 	if ((dp = opendir(dir))) {
@@ -176,6 +175,13 @@ void cheats_count_sys(const char *folder, const game_list *gl, cheats_count *out
 	for (i = 0; i < gl->count; i++) {
 		const char *n = gl->items[i].name;
 
+		/* A run lists the system card's Roms/<folder> (next_system): a
+		 * second card's game on the shelf is none of its. Counted, its
+		 * thousands were "to check" that no run ever checked (my R36S on
+		 * 1.1.2-rc.2, a second card of 12,317 games: 61 MB to download,
+		 * and Download got nothing) */
+		if (gl->items[i].card) continue;
+		out->games++;
 		if (!nn || !bsearch(&n, names, (size_t)nn, sizeof *names, str_cmp)) { out->todo++; continue; }
 		if (cheats_game_state(folder, n) < 0) out->none++;
 		else out->have++;

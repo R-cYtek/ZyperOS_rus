@@ -721,19 +721,24 @@ link_page_end link_page(app *a, SDL_Texture *bg)
 					moved_sound(a, up ? IN_UP : IN_DOWN);
 					host_sel = (host_sel + (up ? -1 : 1) + v.nhosts) % v.nhosts;
 				}
-				if (a->in.pressed[IN_ACCEPT]) {
+				if (a->in.pressed[IN_ACCEPT] && link_join_choose(host_sel)) {
 					char title[128], typed[24] = "";
+					kb_result r;
 
 					uisound_play(DS_SOUND_ACCEPT);
 					/* The code the host's page shows, typed here: the
 					 * network's password, new each time it hosts. Four
 					 * digits and nothing else, so the number pad, its four
-					 * places shown (DESIGN.md 11.5, 11.72) */
+					 * places shown (DESIGN.md 11.5, 11.72). The host is
+					 * held as chosen: the list scanned again under the
+					 * pad may move, and the code goes to this one. */
 					snprintf(title, sizeof title, T(S_LINK_CODE_ASK), v.hosts[host_sel]);
-					if (keyboard_prompt_digits(a, title, typed, (int)sizeof typed,
-					                           LINK_CODE_LEN) == KB_ACCEPT && a->running &&
-					    !link_join_pick(host_sel, typed))
-						uisound_play(DS_SOUND_DENY);
+					r = keyboard_prompt_digits(a, title, typed, (int)sizeof typed, LINK_CODE_LEN);
+					if (r == KB_ACCEPT && a->running) {
+						if (!link_join_pick(typed)) uisound_play(DS_SOUND_DENY);
+					} else {
+						link_join_choose(-1);
+					}
 					memset(typed, 0, sizeof typed);
 					plat_input_flush();
 					memset(&a->in, 0, sizeof a->in);
@@ -1046,37 +1051,43 @@ static bool lop_scan_start(void)
 }
 static int  lop_scan_poll(void) { return desk_wifi() ? 1 : wifi_scan_poll(); }
 
-static int lop_scan_take(char ssids[][LINK_SSID_MAX], int max)
+static int lop_scan_take(link_heard *out, int max)
 {
 	wifi_net nets[WIFI_MAX_NETS];
 	const char *p = desk_wifi();
 	int n, i;
 
-	/* Desk mode's hosts, each by its name's network */
+	/* Desk mode's hosts, each by its name's network, no radio named */
 	if (p) {
 		for (i = 0; *p && i < max; i++) {
 			char name[LINK_NAME_MAX];
 			size_t len = strcspn(p, ",");
 
 			snprintf(name, sizeof name, "%.*s", (int)len, p);
-			link_ssid(name, ssids[i], LINK_SSID_MAX);
+			link_ssid(name, out[i].ssid, LINK_SSID_MAX);
+			out[i].bssid[0] = '\0';
 			p += len;
 			if (*p == ',') p++;
 		}
 		return i;
 	}
-	n = wifi_scan_take(nets, WIFI_MAX_NETS);
-	for (i = 0; i < n && i < max; i++) snprintf(ssids[i], LINK_SSID_MAX, "%s", nets[i].ssid);
+	/* The links' networks alone, one row a radio: two hosts under one
+	 * name are two handhelds (src/wifi.h) */
+	n = wifi_scan_take_named(LINK_SSID_PREFIX, nets, WIFI_MAX_NETS);
+	for (i = 0; i < n && i < max; i++) {
+		snprintf(out[i].ssid, LINK_SSID_MAX, "%s", nets[i].ssid);
+		snprintf(out[i].bssid, LINK_BSSID_MAX, "%s", nets[i].bssid);
+	}
 	return i;
 }
 
-static bool lop_join_start(const char *ssid, const char *pass)
+static bool lop_join_start(const char *ssid, const char *bssid, const char *pass)
 {
 	if (desk_wifi()) {
 		fprintf(stderr, "link: desk mode joins %s with the password %s, and waits\n", ssid, pass);
 		return true;
 	}
-	return wifi_join_temp(ssid, pass);
+	return wifi_join_temp(ssid, bssid, pass);
 }
 
 /* The supplicant asked at most twice a second: each ask is a fork of

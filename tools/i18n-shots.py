@@ -19,8 +19,8 @@ config/handhelds: the Pixel 2, the README's, first, then the Brick, the
 Smart Pro and the R36S), with its own keys,
 rows and words: the Brick's MENU is the word on its key, wider than the
 Pixel 2's three dots, and it has rows the Pixel 2 has not (Bluetooth) and
-the other way round (LED Lights); the Smart Pro's canvas is 1368 units wide
-(src/canvas.h). A string must fit on each, and is drawn if any draws it.
+the other way round (LED Lights); the Smart Pro's canvas is 1624 units wide
+and 912 high (src/canvas.h). A string must fit on each, and is drawn if any draws it.
 
 A layout drawn for English meets words up to half again as long in French or
 Portuguese, and Chinese's taller face. The launcher, built for the host, says
@@ -779,7 +779,8 @@ CONFIRM_QUESTIONS = (
     "screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
-    "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop")
+    "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
+    "coreopts-reset")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
@@ -1057,6 +1058,11 @@ _COREOPTS_CACHE = (
 EXTRA.setdefault("coreopts-page", ("demo", "NES", ["--screen", "games", "--coreopts-page", "0"]))
 SHOT_FILES["coreopts-page"] = [_COREOPTS_CACHE]
 EXTRA.setdefault("coreopts-page-empty", ("demo", "PS1", ["--screen", "games", "--coreopts-page", "0"]))
+# Reset Core Settings, the last row: live with a pick of the player's for
+# the NES (the palette kept in the library), the cursor on it; the page
+# above draws it quiet, with none
+EXTRA.setdefault("coreopts-page-reset", ("demo", "NES", ["--screen", "games", "--coreopts-page", "2"]))
+SHOT_FILES["coreopts-page-reset"] = [_COREOPTS_CACHE]
 # mGBA's Game Boy palettes (mgba 0.11.0's own OPTION lines under Diatom):
 # its Game Boy Color ones are named for the d-pad and the button held at a
 # Game Boy Color's boot ("GBC Gray \u2190B"), arrows no face here has, drawn
@@ -1204,6 +1210,8 @@ SHOT_LIB = {"gamemenu-rumble-own-list": {"rumble.N64.Mario Kart 64 (USA).z64": "
 # mGBA's palette row on a Game Boy Color palette, as the page keeps a pick
 for _name, _pick in (("coreopts-page-arrows", "GBC Gray \u2190B"), ("coreopts-page-arrows-up", "GBC Red \u2191A")):
     SHOT_LIB[_name] = {"coreopt.GB.mgba_gb_colors": _pick}
+# Reset Core Settings live: a palette the player picked for the NES
+SHOT_LIB["coreopts-page-reset"] = {"coreopt.NES.fceumm_palette": "asqrealc"}
 
 
 # MENU > Display > Home Systems (src/homesys.h, DESIGN.md 11.48): its row with
@@ -1862,12 +1870,13 @@ SHOT_SETTINGS["hud-pick-corner-bottom-right"] = {"hud": "1"}
 # on_speed), each as it says: the slot saved, loaded, empty or failed, a game
 # whose core keeps no states, and the speed at a half step and a whole one;
 # the ones over a game started fresh: a DS game in a new Game Language, a
-# game whose resume the shelf's other core left, and a DS resume made with
-# other BIOS files (with the device that made it, and without); "Battery almost empty",
+# game whose resume the shelf's other core left, a game whose in-game save is
+# not the one its resume was made with, and a DS resume made with other BIOS
+# files (with the device that made it, and without); "Battery almost empty",
 # which portkeys shows over a port (DESIGN.md 11.78); and NES Player 2's, a
 # friend's browser joining and leaving
 for _kind in ("saved", "loaded", "save_failed", "load_failed", "slot_empty", "no_states", "dslang",
-              "corestate", "bios", "bios_from", "battsave", "stick_on", "stick_off", "player2_joined", "player2_left",
+              "corestate", "savechanged", "bios", "bios_from", "battsave", "stick_on", "stick_off", "player2_joined", "player2_left",
               "player2_stopped", "player2_same", "player2_off", "player2_same_off",
               "player2_waiting", "player2_cable", "shot", "shader", "display", "cheats", "cheats_one",
               "link_linked", "link_lost", "link_left"):
@@ -2123,6 +2132,12 @@ BATTERY_DIRS = {
 }
 for _name in BATTERY_DIRS:
     EXTRA.setdefault(_name, ("demo", "PS1", ["--about", "1"]))
+
+# About's second page on a handheld whose start named its panel (the start's
+# marks, ABOUT_BOOT_MARKS in src/about.h, in the shot's ZYPEROS_FLAG_DIR):
+# its seventh row, Panel, walked into view
+BOOT_MARKS = {"about-1-panel": "0.92 init\n1.40 panel: nv3052, with TrimUI's waits\n"}
+EXTRA.setdefault("about-1-panel", ("demo", "PS1", ["--about", "1", "--about-scroll", "1"]))
 
 # MENU > System > Storage on a handheld with a second card slot (the R36S,
 # DESIGN.md 11.32): a tab for each card, the second card's tab in each of
@@ -2549,8 +2564,9 @@ class Stop:
 
 # THE ROOM ON A TALLER CANVAS (DESIGN.md 2). A handheld whose image is
 # another's (config/handhelds' second word: the R36S Plus, carried by the
-# R36S's image) and whose canvas is taller than that one's (1024 x 1024
-# against 1024 x 768) is held to it on every English shot: what sits by an
+# R36S's image; the Brick Pro, by the Brick's) and whose canvas is taller
+# than that one's (1056 x 1056 against 1024 x 768; 1184 x 888 against the
+# Brick's) is held to it on every English shot: what sits by an
 # edge of the screen on the 4:3 canvas keeps to that edge (the top bar, the
 # key hints at the foot), and a piece in the middle stays there, so each edge's
 # plain band (rows with nothing drawn in them) grows by at most half the
@@ -2704,6 +2720,11 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 for _f, _text in BATTERY_DIRS[name].items():
                     (bat / _f).write_text(_text)
                 env["ZYPEROS_BATTERY_DIR"] = str(bat)
+            if name in BOOT_MARKS:
+                flags = Path(tmp) / ("flags-" + name)
+                flags.mkdir(exist_ok=True)
+                (flags / "boot-times").write_text(BOOT_MARKS[name])
+                env["ZYPEROS_FLAG_DIR"] = str(flags)
 
             def shoot():
                 # A shot's own settings (readme-shots' SHOT_SETTINGS), only while

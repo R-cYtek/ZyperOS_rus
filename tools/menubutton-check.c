@@ -614,6 +614,8 @@ int main(void)
 			{ "rg35xxsp", "menu select" },
 			/* The R36H: the R36S's board with no key on FN's pin */
 			{ "r36h", "r3 l3 select" },
+			/* The R46H: the same board in another case, no FN either */
+			{ "r46h", "r3 l3 select" },
 			/* The Powkiddy RGB20S: the R36S's keys, FN a pill */
 			{ "rgb20s", "menu r3 l3 select" },
 			{ "g350", "menu r3 l3 select" },

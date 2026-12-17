@@ -16,6 +16,7 @@
 #include "net.h"
 #include "panel.h"
 #include "sgdb.h"
+#include "shelfbuild.h"
 #include "signin_screen.h"
 #include "snaps.h"
 #include "snapshelf.h"
@@ -112,12 +113,14 @@ static int scp_body(ds_flex *F, const ds_page_frame *pf, ds_dir dir, int gap, in
 typedef struct {
 	char folder[CFG_STR], tag[8], name[CFG_STR], key[CFG_STR];
 	int  miss;                       /* games with no cover */
+	int  look;                       /* of those, the ones a run looks for (scraper_sys_count) */
 	int  vneed[SNAPS_FOR_COUNT];     /* games with no video, by Videos for */
 	int  names;                      /* games with a cover and no name: the details part's */
 	int  both[SNAPS_FOR_COUNT];      /* of those, the ones with no video too */
 	unsigned long long vroom;        /* its videos on the card */
 	int  nvideos;
 	bool cov, vid;
+	bool named;                      /* ScreenScraper knows it: the details part asks it */
 	SDL_Texture *icon;
 } scp_sys;
 
@@ -346,6 +349,20 @@ void scraper_count_begin(void)
 	stats_summarize(STATS_ALL, false, (long)time(NULL));
 }
 
+/* A game of a shelf that a run takes: a file of the system card's Roms/,
+ * as every run lists them (artscrape.c's read_roms and lib_scan, the
+ * cheats' and achievements' lib_scan_listing on P_ROMS). Not a second
+ * card's game (src/card2lib.h: Downloads stay the system card's, DESIGN.md
+ * 11.77; it gets its own from its Cover and Video page), and not an entry
+ * the shelf adds that is no file there: Splore's on the PICO-8 shelf,
+ * PortMaster's while it is offered (src/shelfbuild.h: never a game):
+ * Splore's was a video to download on my R36S on 1.1.2-rc.2 that no run
+ * ever asked for. */
+static bool run_takes(const app *a, int sys, const game_entry *g)
+{
+	return !g->card && !splore_is_entry(a, sys, g) && !pm_is_offer(a, sys, g);
+}
+
 /* One system's count (scraper_screen.h): a's i-th, false for one with no
  * games to count (a folder of its own, MP4's, an empty one). `box_art`
  * counts its covers whatever its switch says, as a console's Box Art did. */
@@ -356,18 +373,20 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 	char dir[LIB_PATH * 2], **mp4, **png;
 	int k, nmp4, npng;
 	db_titles titles = { 0 }, miss = { 0 };
-	bool named;
+	bool named, known;
 
 	memset(s, 0, sizeof *s);
 	if (!sc->folder[0] || a->view[i].owner || is_mp4(sc)) return false;
 	gl = sys_games(&a->view[i]);
 	if (!gl->count) return false;
-	/* The system card's games: its runs read Roms/ (a second card's games,
-	 * src/card2lib.h, get theirs from their own Cover and Video page) */
-	for (k = 0; k < gl->count; k++) s->games += !gl->items[k].card;
+	/* The games a run takes (run_takes) */
+	for (k = 0; k < gl->count; k++) s->games += run_takes(a, i, &gl->items[k]);
 	if (!s->games) return false;
 	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, sc->folder);
 	s->miss = art_missing(dir, sc->exts, NULL, NULL);
+	/* The ones a run looks for: none on a shelf it passes over, with no
+	 * collection of libretro's and no SteamGridDB key (Ports) */
+	s->look = art_covers_source(sc->folder) ? s->miss : 0;
 	s->cov = box_art ? true : snaps_covers(sc->folder);
 	s->vid = snaps_get(sc->folder);
 	s->vroom = snaps_bytes(P_ROMS, sc->folder);
@@ -376,29 +395,34 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 	s->nvideos = nmp4;
 	s->cover_bytes = snaps_cover_bytes(P_ROMS, sc->folder, &s->ncovers, 24);
 	/* The details part's games, as artscrape.c's details_count picks
-	 * them: a cover, no name, and no miss in its 30 days */
-	named = ss_in && ss_system_id(sc->folder);
+	 * them: a system ScreenScraper knows, then for a name a cover and none
+	 * yet, and no miss in its 30 days. Its video comes only with that
+	 * lookup (P_META), so the videos are counted by the same rule: none on
+	 * a system ScreenScraper does not know (Ports), none for a game it said
+	 * lately it does not know, whether or not the account is linked now */
+	known = ss_system_id(sc->folder) != 0;
+	named = ss_in && known;
 	s->ss_named = named;
-	if (named) {
-		db_titles_load(db_lib(), sc->folder, &titles);
-		db_ss_misses_load(db_lib(), sc->folder, now - 30 * 86400LL, now + 86400, &miss);
-	}
+	if (named) db_titles_load(db_lib(), sc->folder, &titles);
+	if (known) db_ss_misses_load(db_lib(), sc->folder, now - 30 * 86400LL, now + 86400, &miss);
 	for (k = 0; k < gl->count; k++) {
 		const game_entry *g = &gl->items[k];
 		const char *stem = g->name, *t;
 		long secs = 0, last = 0;
-		bool name = false;
+		bool name = false, missed;
 		int w;
 
-		if (g->card) continue;
+		if (!run_takes(a, i, g)) continue;
 
+		missed = known && db_titles_find(&miss, g->file);
 		if (named && ((npng && bsearch(&stem, png, (size_t)npng, sizeof *png, scp_bsearch_cmp)) ||
 		              es_art_cover(dir, g->file, g->name))) {
 			t = db_titles_find(&titles, g->file);
 			if (t && *t) s->named++;
-			else if (!db_titles_find(&miss, g->file)) name = true;
+			else if (!missed) name = true;
 		}
 		if (name) s->names++;
+		if (!known || missed) continue;
 		if (nmp4 && bsearch(&stem, mp4, (size_t)nmp4, sizeof *mp4, scp_bsearch_cmp)) continue;
 		if (es_art_video(dir, g->file, g->name)) continue;
 		for (w = 0; w < SNAPS_FOR_COUNT; w++) {
@@ -412,10 +436,8 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 			if (name) s->both[w]++;
 		}
 	}
-	if (named) {
-		db_titles_free(&titles);
-		db_titles_free(&miss);
-	}
+	if (named) db_titles_free(&titles);
+	if (known) db_titles_free(&miss);
 	snaps_stems_free(mp4, nmp4);
 	snaps_stems_free(png, npng);
 	return true;
@@ -449,6 +471,8 @@ static void scp_count(scp_view *v)
 		snprintf(s->name, sizeof s->name, "%s", sc->name);
 		snprintf(s->key, sizeof s->key, "%s", home_art_key(sc->tag));
 		s->miss = c.miss;
+		s->look = c.look;
+		s->named = c.ss_named;
 		s->cov = c.cov;
 		s->vid = c.vid;
 		s->vroom = c.vroom;
@@ -476,7 +500,7 @@ static void scp_totals(const scp_view *v, int *ncov, int *covers, int *nvid, int
 
 	*ncov = *covers = *nvid = *videos = 0;
 	for (i = 0; i < v->n; i++) {
-		if (v->s[i].cov) { (*ncov)++; *covers += v->s[i].miss; }
+		if (v->s[i].cov) { (*ncov)++; *covers += v->s[i].look; }
 		if (v->s[i].vid) { (*nvid)++; *videos += v->s[i].vneed[which]; }
 	}
 }
@@ -519,12 +543,12 @@ static void scp_needs(const scp_view *v, scp_need *o)
 		const scp_sys *s = &v->s[i];
 		bool vid = s->vid && v->ss_in && v->in_vid;
 
-		if (s->cov && v->in_cov) o->covers += s->miss;
+		if (s->cov && v->in_cov) o->covers += s->look;
 		if (vid) o->videos += s->vneed[k];
 		if (v->ss_in) {
 			/* Names follow the system's covers switch; with the covers out
 			 * of the run, its games with no cover are asked too */
-			int nm = s->cov && scp_names_on() && v->in_names ? s->names + (v->in_cov ? 0 : s->miss) : 0;
+			int nm = s->named && s->cov && scp_names_on() && v->in_names ? s->names + (v->in_cov ? 0 : s->miss) : 0;
 
 			o->names += nm;
 			o->looks += nm + (vid ? s->vneed[k] - (nm ? s->both[k] : 0) : 0);
@@ -861,7 +885,7 @@ static void scp_systems_draw(scp_view *v)
 	}
 	/* The system in focus: the covers it misses, and its videos still to
 	 * fetch - the same figures the plan adds up */
-	if (f->cov) snprintf(cov, sizeof cov, TN(S_SYSMENU_SC_MISSING, f->miss), f->miss);
+	if (f->cov) snprintf(cov, sizeof cov, TN(S_SYSMENU_SC_MISSING, f->look), f->look);
 	else snprintf(cov, sizeof cov, "%s", T(S_SCRAPER_OFF));
 	need = f->vneed[snaps_for()];
 	if (!f->vid) snprintf(vid, sizeof vid, "%s", T(S_SCRAPER_OFF));
@@ -933,7 +957,7 @@ static void scp_run_draw(scp_view *v, unsigned now)
 		int i;
 
 		looked = v->p.looked;
-		for (total = 0, i = 0; i < v->n; i++) if (v->s[i].cov || v->only[0]) total += v->s[i].miss;
+		for (total = 0, i = 0; i < v->n; i++) if (v->s[i].cov || v->only[0]) total += v->s[i].look;
 	}
 	if (total < looked) total = looked;
 	/* The body, laid out by rules (src/ds/flex.h): the newest's square at
@@ -1270,7 +1294,7 @@ static void scp_start(scp_view *v)
 	}
 	g_art_sys = v->cfg;
 	snprintf(g_art_only, sizeof g_art_only, "%s", v->only);
-	for (g_art_total = 0, i = 0; v->in_cov && i < v->n; i++) if (v->s[i].cov || v->only[0]) g_art_total += v->s[i].miss;
+	for (g_art_total = 0, i = 0; v->in_cov && i < v->n; i++) if (v->s[i].cov || v->only[0]) g_art_total += v->s[i].look;
 	g_snap_sys = &g_art_sys;
 	/* The kinds this run gets: covers by the Systems switch, or none; names
 	 * by that same switch even with the covers out; videos, or none */
@@ -1790,7 +1814,8 @@ static void scp_fixture(scp_view *v, app *a, int state, int t)
 		snprintf(s->name, sizeof s->name, "%s", SYS[i].name);
 		snprintf(s->key, sizeof s->key, "%s", SYS[i].key);
 		s->cov = SYS[i].cov;
-		s->miss = SYS[i].miss;
+		s->miss = s->look = SYS[i].miss;
+		s->named = true;
 		s->vneed[SNAPS_FOR_ALL] = SYS[i].vneed;
 		s->vneed[SNAPS_FOR_FAVORITES] = SYS[i].vneed / 8;
 		s->vneed[SNAPS_FOR_PLAYED] = SYS[i].vneed * 3 / 10;

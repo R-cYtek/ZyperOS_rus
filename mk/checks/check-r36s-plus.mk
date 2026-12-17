@@ -8,8 +8,8 @@ CHECKS += check-r36s-plus
 #| card that names none r36splus for zy_panel=plus alone and rgb20s for the Powkiddy RGB20S's panel,
 #| zy_panel=rgb20s, nothing for its board's line alone, a clone board or a value left in U-Boot's
 #| environment; r36splus is a handheld the R36S's image carries; and r36s-boot.txt has a line for
-#| each handheld the image carries (zy_panel=plus, zy_handheld=r36h, zy_panel=rgb20s) that names it
-#| on the kernel's line once its # is off. Host Python and dtc, no device
+#| each handheld the image carries (zy_panel=plus, zy_handheld=r36h, zy_panel=rgb20s, zy_handheld=r46h)
+#| that names it on the kernel's line once its # is off. Host Python and dtc, no device
 
 # The R36S Plus's board files (plastron/scripts/r36s-plus-check.py)
 check-r36s-plus:

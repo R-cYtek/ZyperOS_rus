@@ -93,6 +93,11 @@ static const struct { const char *who, *handheld; } ABOUT_HANDHELD_THANKS[] = {
 	{ "Ben-Igel", "TrimUI Smart Pro" },       /* the first Smart Pro tester */
 	{ "vibeveloper", "BatleXP G350" },        /* the G350 port, tried on their unit (#695) */
 	{ "nbsimmons", "BatleXP G350" },          /* the G350's rumble pin and speaker findings (#693, #694) */
+	{ "fededonna", "TrimUI Smart Pro S, Brick" },
+	        /* the Smart Pro S from a dark screen to the menu, one test card
+	         * after another, each with its logs; Brick and Brick Pro tests */
+	{ "Joshua", "TrimUI Brick" },             /* the rc.1 and rc.2 Brick Hammer reports, Stardew's cut, the new GPU driver's first test */
+	{ "MiSTer Fox", "Powkiddy RGB20S" },      /* the RGB20S port (#800) */
 	{ NULL, NULL }
 };
 
@@ -283,7 +288,7 @@ int about_width(app *a, const about_view *v)
 {
 	int w = menu_std_width(a), m;
 
-	if ((m = menu_measure(v->details, ABOUT_DETAIL_ROWS, T(S_ABOUT_HEADING))) > w) w = m;
+	if ((m = menu_measure(v->details, v->ndetails, T(S_ABOUT_HEADING))) > w) w = m;
 	if ((m = menu_measure(v->system, v->nsystem, T(S_ABOUT_HEADING))) > w) w = m;
 	if ((m = menu_measure(v->thanks, v->nthanks, T(S_ABOUT_THANKS))) > w) w = m;
 	return w;
@@ -299,12 +304,22 @@ void about_refresh(about_view *v, unsigned now)
 	if (!v->primed || now - v->refreshed >= 2000) {
 		char ssid[WIFI_SSID_MAX], ip[64];
 		wifi_state ws = wifi_status(ssid, sizeof ssid, ip, sizeof ip);
+
+		/* The panel the kernel found, as the start marked it: once, as
+		 * it is the same until the next start (src/about.h) */
+		if (!v->primed)
+			v->has_panel = about_panel_read(plat_flag(ABOUT_BOOT_MARKS), v->panel, sizeof v->panel);
 		v->primed = true;
 		v->refreshed = now;
 		snprintf(v->addr, sizeof v->addr, "%s", ws == WIFI_CONNECTED
 		         ? (ip[0] ? ip : T(S_ABOUT_NO_ADDRESS_YET)) : T(S_ABOUT_NOT_CONNECTED));
 		about_read(&v->info, P_CARD, plat_battery_info_path());
-		about_detail_rows(&v->info, v->details, &v->values);
+		v->ndetails = about_detail_rows(&v->info, v->details, &v->values);
+		/* After the six, on a handheld built with more than one panel
+		 * (2026-12-07, the line its start shows, in About too) */
+		if (v->has_panel)
+			v->details[v->ndetails++] = (menu_row){ T(S_ABOUT_PANEL),
+			                                        v->panel[0] ? v->panel : T(S_ABOUT_UNKNOWN), false };
 	}
 	/* Use the shared cable cache, so About follows charger changes as the
 	 * status corner does instead of waiting for the storage refresh. */
@@ -348,7 +363,7 @@ void about_draw(app *a, const about_view *v, int page)
 	int loop_at = 0;
 
 	switch (page) {
-	case 1: rows = v->details; n = ABOUT_DETAIL_ROWS; break;
+	case 1: rows = v->details; n = v->ndetails; break;
 	case 2:
 		rows = v->story; n = v->nstory; loop_at = v->story_loop;
 		heading = T(S_ABOUT_THE_NAME);
@@ -362,9 +377,11 @@ void about_draw(app *a, const about_view *v, int page)
 	bool rest = g_pframe.panel.scale == 1.0f && g_pframe.panel.alpha == 1.0f;
 
 	snprintf(count, sizeof count, "%d / %d", page + 1, ABOUT_PAGES);
-	/* The story and the thanks hold still where Up and Down have put them */
-	g_menu_scroll_hold = page == 2 ? v->story_scroll : page == 3 ? v->thanks_scroll : -1;
-	if (page != 2 && page != 3) g_menu_scroll_span = 0;
+	/* Every page with rows holds still where Up and Down have put it. The
+	 * span is this page's: none unless it is taller than the panel, which
+	 * is when the draw measures it. */
+	g_menu_scroll_hold = page < ABOUT_WALKED ? v->scroll[page] : -1;
+	g_menu_scroll_span = 0;
 	if (page >= 4) {
 		int w = v->width < menu_most_w() ? v->width : menu_most_w();
 		int pad = menu_pad();
@@ -381,21 +398,25 @@ void about_draw(app *a, const about_view *v, int page)
 	g_menu_header_h = 0;
 	g_menu_scroll_hold = -1;
 	/* Developer Mode's hold, as the one bar every hold in the system is
-	 * (UI_BAR_H), in the last row's value column once the panel is at rest */
+	 * (UI_BAR_H), in the last row's value column once the panel is at rest:
+	 * where that row is, the page walked as far as it is, and only while
+	 * the row is in the panel */
 	{
 		int pm = page == 0 ? devmode_hold_permille(&v->hold, plat_now_ms()) : 0;
 
 		if (pm > 0 && rest && g_menu_body.h > 0 && v->nsystem > 4 &&
 		    v->system[v->nsystem - 1].value == NULL) {
-			int pitch = g_menu_body.h / v->nsystem;
+			int pitch = menu_row_h();
+			int sc = v->scroll[0] < g_menu_scroll_span ? v->scroll[0] : g_menu_scroll_span;
 			int x0 = g_menu_body.x + g_menu_body.w * 62 / 100;   /* clear of the longest label */
-			SDL_Rect bar = { x0, g_menu_body.y + g_menu_body.h - pitch / 2 - UI_BAR_H / 2,
+			SDL_Rect bar = { x0, g_menu_body.y + (v->nsystem - 1) * pitch + pitch / 2 - sc - UI_BAR_H / 2,
 			                 g_menu_body.x + g_menu_body.w - x0, UI_BAR_H };
 
 			/* in accent-ink, as every other hold fills (it filled in text
 			 * until 1.0.6) */
-			ds_bar_in(a->r, &bar, bar.w * pm / 1000, ui_col(theme()->track, 255),
-			          ui_col(theme()->accent_ink, 255));
+			if (bar.y >= g_menu_body.y && bar.y + bar.h <= g_menu_body.y + g_menu_body.h)
+				ds_bar_in(a->r, &bar, bar.w * pm / 1000, ui_col(theme()->track, 255),
+				          ui_col(theme()->accent_ink, 255));
 		}
 	}
 	if (page == 2 && v->photo && rest && g_menu_body.h > 0) {
@@ -463,19 +484,27 @@ void about_screen(app *a)
 			timed_message(a, T(S_SYSMENU_DEVELOPER), said, 2, 0, MENU_ZYPEROS);
 			v.refreshed = 0;                  /* the row, at once */
 		}
-		/* The story and the thanks: Up and Down walk them a line at a time,
-		 * held they repeat, and they stop at the top and at the bottom. They
-		 * never move by themselves. The span is the page's own, from its
-		 * last draw, so a page just turned to is walked from its next. */
-		if ((page == 2 || page == 3) && drawn == page && g_menu_scroll_line > 0) {
-			int *sc = page == 2 ? &v.story_scroll : &v.thanks_scroll;
-			int was = *sc, lim = g_menu_scroll_span;
+		/* Every page with rows, taller than the panel: Up and Down walk
+		 * it a line at a time, held they repeat, and it stops at the top
+		 * and at the bottom. No page moves by itself. The span is the
+		 * page's own, from its last draw, so a page just turned to is
+		 * walked from its next; a page that fits has none, and Up and Down
+		 * do nothing there. */
+		if (page < ABOUT_WALKED && drawn == page && g_menu_scroll_line > 0) {
+			int *sc = &v.scroll[page], lim = g_menu_scroll_span, was;
 
-			if (in_repeat(&a->in, IN_UP)) {
+			/* a row gone (Developer Mode's hold let go) is a shorter page */
+			if (*sc > lim) *sc = lim;
+			/* the hold's row comes in at the foot of a full first page:
+			 * the page goes to its foot while the hold is under way, so
+			 * the bar is seen filling */
+			if (page == 0 && devmode_hold_permille(&v.hold, now) > 0) *sc = lim;
+			was = *sc;
+			if (lim > 0 && in_repeat(&a->in, IN_UP)) {
 				*sc = was > g_menu_scroll_line ? was - g_menu_scroll_line : 0;
 				step_sound(a, IN_UP, was, *sc);
 			}
-			if (in_repeat(&a->in, IN_DOWN)) {
+			if (lim > 0 && in_repeat(&a->in, IN_DOWN)) {
 				was = *sc;
 				*sc = was + g_menu_scroll_line < lim ? was + g_menu_scroll_line : lim;
 				step_sound(a, IN_DOWN, was, *sc);

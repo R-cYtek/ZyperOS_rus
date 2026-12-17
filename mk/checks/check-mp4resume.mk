@@ -8,7 +8,8 @@ CHECKS += check-mp4resume
 #| paused at its second, the row then saying paused so the next start opens nothing; nothing for a
 #| paused row, a broken one or one whose file is gone (which takes it away); and a start that goes
 #| back into a game a power-off left running (a Diatom of the check's own on the resident's
-#| socket), a video's or a song's row: the game first, at its state with its menu up, MP4 held
+#| socket), a video's or a song's row: the game first, at its state with its menu up (RUN says
+#| paused=1, its PAUSE after every other line sent with the game), MP4 held
 #| under it with nothing of its own drawn, and SELECT in that menu Now Playing on it, Paused. Every
 #| wait in a start is for an event (the screen it starts on drawn, the screen each key opens drawn,
 #| the row saying what it should), never a time or a count of frames, so a loaded runner is only

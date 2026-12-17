@@ -593,7 +593,7 @@ build-native/boost-check: tools/boost-check.c src/boost.h src/osdbar.h src/desig
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -o $@ tools/boost-check.c -lm
 
 build-native/levels-check: tools/levels-check.c src/levels.c src/levels.h src/boost.h src/osdbar.h \
-                           src/design.h src/platform.h src/mp4c.h FORCE
+                           src/design.h src/platform.h src/mp4c.h src/uisound.h FORCE
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(sdl2-config --cflags) \
 	      -o $@ tools/levels-check.c src/levels.c -lm
@@ -1138,9 +1138,11 @@ check-portlibs:
 
 # The Brick's and the Smart Pro's SDL2 video driver, pvrfb (plastron's
 # board/brick/patches/sdl2), answers SDL_GetWindowWMInfo as SDL's drivers
-# without a window system do, and both handhelds' configs take it. The
-# driver's function is cut out of the patch and run against this computer's
-# SDL 2 headers (skipped without SDL 2). No SDL source, no image.
+# without a window system do, tells a program its window is the whole
+# display (SDL_WINDOWEVENT_RESIZED) when it sets another size or leaves full
+# screen, as SDL's kmsdrm driver does, and both handhelds' configs take it.
+# The driver's functions are cut out of the patch and run against this
+# computer's SDL 2 headers (skipped without SDL 2). No SDL source, no image.
 check-pvrfb:
 	@CC="$(CC)" python3 tools/pvrfb-check.py
 
@@ -1365,9 +1367,10 @@ build-native/zyhome-check: tools/zyhome-check.c tools/zychord.h src/device/devin
 
 # The launcher's canvas on a panel (src/canvasfit.h) as the launcher, its
 # copy onto the panel, Diatom and portkeys take it: each profile's canvas the
-# one its panel makes and a unit the pixels it always was, a 720x720 panel's
-# 1:1 canvas whole, a canvas of another shape in the middle, and none of
-# those programs with a panel size or scale of its own.
+# one its panel and its glass make and a unit no larger on the glass than the
+# R36S's, a 720x720 panel's 1:1 canvas whole, a canvas of another shape in
+# the middle, and none of those programs with a panel size or scale of its
+# own, nor a canvas from the shape alone.
 check-canvasfit: build-native/canvasfit-check
 	@./build-native/canvasfit-check
 
@@ -1502,6 +1505,12 @@ build-native/tween-check: tools/tween-check.c src/tween.c src/tween.h src/design
 # sound and glide. No SDL.
 check-listhold: build-native/listhold-check
 	@./build-native/listhold-check
+
+# The game lists held in the real launcher (desk mode): a shelf's List and
+# Grid, the home's Grid and Storage's list at a list's top pace, the cover
+# row's and Spotlight's jumps at the one pace
+check-listhold-games: native
+	@python3 tools/listhold-games-check.py
 
 build-native/listhold-check: tools/listhold-check.c src/keyrepeat.h src/menu.c src/menu.h \
                              src/tween.c src/tween.h src/uisound.c src/uisound.h \
@@ -1807,8 +1816,10 @@ build-native/linksteps-check: tools/linksteps-check.c src/linksteps.c src/linkst
 	      -o $@ tools/linksteps-check.c src/linksteps.c
 
 # plastron's usbdrive (the card as a USB drive): never exported while
-# mounted or held, and how an export ends; and the drive the gadget's one
-# configuration (src/cfgaside.c, on a gadget made in a folder with configfs's
+# mounted or held, and how an export ends; and its page on a framebuffer
+# (src/panel_fb.c, on stand-in fb0s: the Brick's, which the display scans,
+# and the Smart Pro's, turned by the G2D at each pan); and the drive the
+# gadget's one configuration (src/cfgaside.c, on a gadget made in a folder with configfs's
 # mkdir and rmdir); and a port that is a host by default (src/hostport.c, on
 # files in a folder): usbrole's request held and let go, the gadget's bus
 # suspended read, and the cable's end from it; and what the drive tells a
@@ -1824,6 +1835,10 @@ check-usbdrive:
 		-o build-native/usbdrive-check plastron/buildroot/package/usbdrive/tests/drive-check.c \
 		plastron/buildroot/package/usbdrive/src/drive.c plastron/buildroot/package/usbdrive/src/drivestat.c \
 		plastron/buildroot/package/usbdrive/src/atlas.c && build-native/usbdrive-check
+	@mkdir -p build-native && $(CC) -std=gnu11 -Wall -Wextra -Werror -O1 $(MEDIA_SAN) \
+		-Iplastron/buildroot/package/usbdrive/tests/fb0 -Iplastron/buildroot/package/splash/src \
+		-o build-native/panelfb-check plastron/buildroot/package/usbdrive/tests/panelfb-check.c \
+		plastron/buildroot/package/usbdrive/src/atlas.c && build-native/panelfb-check
 	@mkdir -p build-native && $(CC) -std=c11 -Wall -Wextra -Werror -O1 \
 		-o build-native/inquiry-check plastron/buildroot/package/usbdrive/tests/inquiry-check.c && \
 		build-native/inquiry-check
@@ -2322,7 +2337,7 @@ check-strings:
 
 # The launcher's main screens in each language and the pseudo-locale, from the
 # host build, as the Pixel 2, the Brick and the Smart Pro (tools/i18n-shots.py,
-# DEVICES; the Smart Pro on its 1368-unit canvas):
+# DEVICES; the Smart Pro on its 1624-unit canvas):
 # fails where a string from res/strings is cut, broken past its lines or drawn
 # off the screen in any language on either handheld (src/ui.c says so on
 # stderr; the Brick's MENU is a word, wider than the Pixel 2's three dots),
@@ -2945,9 +2960,10 @@ check-device-compile:
 		b=$$(sed -n 's/^ZYDEV_BACKEND = //p' config/device/$$d.mk); \
 		echo "    for $$d (tools/pkdev_$$b.c)"; \
 		$(CC) $$F -Isrc -Idiatom/src -Idiatom/include -DZYPEROS_PROFILE=device_profile_$$d \
+			-DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$$d \
 			tools/portkeys.c tools/pkkeys.c tools/pkfeel.c src/menukeys.c src/menubutton.c src/ctl.c src/hotkeys.c \
 			tools/pkshutter.c src/pcm_out.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c \
-			tools/pklayer.c tools/pklayer_sunxi.c; \
+			tools/pklayer.c tools/pklayer_sunxi.c src/profile.c; \
 	done; \
 	echo "  launcher: every src/*.c and src/ds/*.c as a device builds them (mk/cross.mk, no ZYPEROS_DESK),"; \
 	echo "    a call to an undeclared function an error, as plastron's GCC makes it"; \
@@ -4470,6 +4486,12 @@ check-playtime-frames: native
 .PHONY: check-lateskip-launch
 check-lateskip-launch: native
 	@python3 tools/lateskip-launch-check.py
+
+# A game starts on a core that opens it (config/systems.cfg's takes lines,
+# src/main.c core_game_get)
+.PHONY: check-core-takes
+check-core-takes: native
+	@python3 tools/core-takes-check.py
 
 # The song's name in the top bar slides when too long, and Now Playing's foot
 # is a row of hints (src/home.c, src/main.c)

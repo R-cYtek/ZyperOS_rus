@@ -188,9 +188,9 @@ static void show(const char *name)
 	}
 	return;
 #endif
-	if (access(path, R_OK) || access("/usr/bin/splash", X_OK)) return;
+	if (access(path, R_OK) || access("/usr/lib/zyperos/splash", X_OK)) return;
 	if ((still = fork()) == 0) {
-		execl("/usr/bin/splash", "splash", "--still", path, (char *)NULL);
+		execl("/usr/lib/zyperos/splash", "splash", "--still", path, (char *)NULL);
 		_exit(127);
 	}
 }

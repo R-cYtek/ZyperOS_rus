@@ -47,9 +47,17 @@ fi
 # extensions, and MonoGame stopped with NoSuitableGraphicsDeviceException.
 # device_info.txt reads OS_NAME before NAME, for a system whose NAME is its
 # base's (UnofficialOS, JELOS), so with it the guess is ours too.
+#
+# In double quotes, as ROCKNIX and JELOS write theirs. os-release(5) takes a
+# value with no quotes too, but PortMaster's stable release (2026.06.23-0015,
+# the one its installers and pm-install.py install) reads only a quoted one:
+# its GUI's harbourmaster takes os-release's lines by ^KEY="VALUE"$
+# (hardware.py, new_device_info) and its device_info.txt by
+# grep '^OS_NAME=".*"' | cut -d'"' -f 2. Unquoted, its GUI named the system
+# Unknown and its device_info.txt gave an empty CFW_NAME.
 osr="$TARGET_DIR/usr/lib/os-release"
 if [ -e "$TARGET_DIR/bin/bash" ] && [ -f "$osr" ]; then
 	grep -v '^OS_NAME=' "$osr" > "$osr.new" || true
-	echo 'OS_NAME=ZyperOS' >> "$osr.new"
+	echo 'OS_NAME="ZyperOS"' >> "$osr.new"
 	mv "$osr.new" "$osr"
 fi

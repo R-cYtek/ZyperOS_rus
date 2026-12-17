@@ -1,0 +1,435 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * ZyperOS's device tree for the R36S boards printed Y3506 (the R36S "Soy
+ * Sauce"): ZyperOS's R36S tree (rk3326-gameconsole-r36s-zyperos.dts), whose
+ * SoC side, panel reset and rail, codec and card slots they share, with what
+ * the board's stock device tree says where the board differs from the
+ * genuine R36S's: every button, the volume keys, the sticks' multiplexer, the
+ * RK817's interrupt, the DC port's line, the second slot's card detect, the
+ * headphone jack's pull, the speaker's amplifier, the light, the OTG port's
+ * 5 V and some of the RK817's rails. Neither the genuine R36S's pins nor the
+ * clone tree's (rk3326-gameconsole-r36s-clone-zyperos.dts): a Y3506 board on
+ * either reads its L3 as the DC port, its A as the second slot's card, its
+ * sticks' enable as a light, and keeps its speaker silent.
+ *
+ * The stock trees: the ones a Y3506_V05_20251215 marked 2551 came with
+ * (rk3326-r35s-linux.dtb on its stock card) and one marked 2601 came with
+ * ("GameConsole R36S Soy Sauce Panel 5", whose panel lit that unit on
+ * 1.1.2-rc.1), read as data. Both agree on everything here, but the 2551's
+ * names no order for the sticks' channels (its kernel's joypad driver holds
+ * it): 3 2 0 1 is the 2601's, and that of every other Y3506 tree. What
+ * they differ in (the panel, the speaker's amplifier and the jack's
+ * polarity, the battery) is in each board's overlay
+ * (board/r36s/overlays/clone-ss*.dts, made from its stock tree by
+ * plastron/scripts/r36s-panel.py --y3506, which refuses a tree with other
+ * lines than these), which r36s-boot.txt's zy_clone= picks
+ * (board/r36s/boot-prelude.cmd). This tree alone drives no Y3506 panel.
+ *
+ * The trees of the board's earlier revisions, Y3506_V03 and V04, name the
+ * amplifier line without use-ext-amplifier (the class D behind it), and
+ * some of them other pins for SELECT and FN or for the jack: none of them
+ * has an overlay yet.
+ */
+#include "rk3326-gameconsole-r36s-zyperos.dts"
+
+/ {
+	model = "R36S clone: Y3506";
+};
+
+/*
+ * The RK817's interrupt on gpio0 PA7, low, with its pull-up (the genuine
+ * R36S's gpio0 PB2 is this board's second slot's card detect): the power
+ * key, the charger's and the alarm's events
+ */
+&rk817 {
+	interrupts = <RK_PA7 IRQ_TYPE_LEVEL_LOW>;
+};
+
+&pmic_int {
+	rockchip,pins = <0 RK_PA7 RK_FUNC_GPIO &pcfg_pull_up>;
+};
+
+/*
+ * The RK817's rails, where the stock trees set them otherwise than the
+ * R36S's tree: the PMU's I/O (the gpio0 bank's) at 3.0 V; the card slots'
+ * I/O from 1.8 to 3.3 V, so a card starts at 3.3 V and goes to 1.8 V for its
+ * UHS modes (the R36S's holds 1.8 V), and their power at 3.3 V; LDO7 at 3.3 V
+ * and LDO9 at 1.1 V, both held on with no part named on them (the R36S's
+ * tree leaves LDO9 alone, and on 1.1.2-rc.1 a 2601 had it off); and the
+ * panel's LDO8 at 3.3 V, always on, for 2.8 V switched with the panel. In
+ * suspend, as the stock trees have them too: the slots' I/O at 3.3 V, LDO9
+ * on.
+ */
+&vcc3v3_pmu {
+	regulator-min-microvolt = <3000000>;
+	regulator-max-microvolt = <3000000>;
+
+	regulator-state-mem {
+		regulator-suspend-microvolt = <3000000>;
+	};
+};
+
+&vccio_sd {
+	regulator-max-microvolt = <3300000>;
+
+	regulator-state-mem {
+		regulator-suspend-microvolt = <3300000>;
+	};
+};
+
+&vcc_sd {
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+
+	regulator-state-mem {
+		regulator-suspend-microvolt = <3300000>;
+	};
+};
+
+&vcc_bl {
+	regulator-always-on;
+	regulator-boot-on;
+};
+
+&vcc_lcd {
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	regulator-always-on;
+	regulator-boot-on;
+
+	regulator-state-mem {
+		regulator-suspend-microvolt = <3300000>;
+	};
+};
+
+&rk817 {
+	regulators {
+		LDO_REG9 {
+			regulator-name = "vdd_11";
+			regulator-min-microvolt = <1100000>;
+			regulator-max-microvolt = <1100000>;
+			regulator-always-on;
+			regulator-boot-on;
+
+			regulator-state-mem {
+				regulator-on-in-suspend;
+				regulator-suspend-microvolt = <1100000>;
+			};
+		};
+	};
+};
+
+/*
+ * Both card slots with the R36S's UHS modes, as both owners' stock trees
+ * have them, and as the 2601's boot card ran on 1.1.2-rc.1 ("mmc0: new
+ * UHS-I speed SDR104 SDHC card"). Other units' trees saying no-1-8-v would
+ * change nothing here: this kernel reads it for sdhci hosts alone, not for
+ * dw_mmc. The second slot's card detect on gpio0 PB2 (the genuine R36S's
+ * gpio3 PB6 is this board's A).
+ */
+&sdio {
+	cd-gpios = <&gpio0 RK_PB2 GPIO_ACTIVE_LOW>;
+};
+
+/*
+ * The buttons, each pulled up and active low, on the stock tree's pins: its
+ * joypad's F1 to F5 are SELECT, START, L3, R3 and FN, as the genuine
+ * R36S's stock trees name theirs (F1 on the pin the R36S's tree reads as
+ * SELECT, and so on). The joypad itself is the R36S's, so the system knows
+ * it as one (src/device/r36s_input.h, R36S_SDL_PAD).
+ */
+&joypad {
+	/*
+	 * The sticks: their multiplexer's enable and select lines on gpio0,
+	 * the ADC's channel 1 as on the R36S, the four inputs in the stock
+	 * tree's order and the left stick's axes turned round, as there
+	 */
+	amux-en-gpios = <&gpio0 RK_PC1 GPIO_ACTIVE_LOW>;
+	amux-a-gpios = <&gpio0 RK_PB5 GPIO_ACTIVE_LOW>;
+	amux-b-gpios = <&gpio0 RK_PB4 GPIO_ACTIVE_LOW>;
+	amux-channel-mapping = <3 2 0 1>;
+
+	sw1 {
+		gpios = <&gpio3 RK_PA7 GPIO_ACTIVE_LOW>;	/* DPAD-UP */
+	};
+
+	sw2 {
+		gpios = <&gpio3 RK_PB0 GPIO_ACTIVE_LOW>;	/* DPAD-DOWN */
+	};
+
+	sw3 {
+		gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;	/* DPAD-LEFT */
+	};
+
+	sw4 {
+		gpios = <&gpio3 RK_PB1 GPIO_ACTIVE_LOW>;	/* DPAD-RIGHT */
+	};
+
+	sw5 {
+		gpios = <&gpio3 RK_PB6 GPIO_ACTIVE_LOW>;	/* A */
+	};
+
+	sw6 {
+		gpios = <&gpio3 RK_PB4 GPIO_ACTIVE_LOW>;	/* B */
+	};
+
+	sw7 {
+		gpios = <&gpio3 RK_PB3 GPIO_ACTIVE_LOW>;	/* Y */
+	};
+
+	sw8 {
+		gpios = <&gpio3 RK_PB5 GPIO_ACTIVE_LOW>;	/* X */
+	};
+
+	sw11 {
+		gpios = <&gpio0 RK_PB3 GPIO_ACTIVE_LOW>;	/* L3, the stock tree's F3 */
+	};
+
+	sw12 {
+		gpios = <&gpio3 RK_PD3 GPIO_ACTIVE_LOW>;	/* R3, F4 */
+	};
+
+	sw13 {
+		gpios = <&gpio3 RK_PA4 GPIO_ACTIVE_LOW>;	/* FN, F5 */
+	};
+
+	sw15 {
+		gpios = <&gpio3 RK_PA3 GPIO_ACTIVE_LOW>;	/* L1 */
+	};
+
+	sw16 {
+		gpios = <&gpio3 RK_PA0 GPIO_ACTIVE_LOW>;	/* R1 */
+	};
+
+	sw19 {
+		gpios = <&gpio3 RK_PA5 GPIO_ACTIVE_LOW>;	/* SELECT, F1 */
+	};
+
+	sw20 {
+		gpios = <&gpio3 RK_PA1 GPIO_ACTIVE_LOW>;	/* R2 */
+	};
+
+	sw21 {
+		gpios = <&gpio3 RK_PA2 GPIO_ACTIVE_LOW>;	/* L2 */
+	};
+
+	sw22 {
+		gpios = <&gpio3 RK_PA6 GPIO_ACTIVE_LOW>;	/* START, F2 */
+	};
+};
+
+&btn_pins {
+	rockchip,pins = <3 RK_PA0 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PA1 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PA2 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PA3 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PA4 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PA5 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PA6 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PA7 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PB0 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PB1 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PB2 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PB3 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PB5 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PB6 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PD3 RK_FUNC_GPIO &pcfg_pull_up>,
+			<0 RK_PB3 RK_FUNC_GPIO &pcfg_pull_up>;
+};
+
+/* The volume keys on gpio-keys, as on the R36S, on gpio3 PC6 and PC5 */
+&{/gpio-keys-vol/button-volume-up} {
+	gpios = <&gpio3 RK_PC6 GPIO_ACTIVE_LOW>;
+};
+
+&{/gpio-keys-vol/button-vol-down} {
+	gpios = <&gpio3 RK_PC5 GPIO_ACTIVE_LOW>;
+};
+
+&btn_pins_vol {
+	rockchip,pins = <3 RK_PC6 RK_FUNC_GPIO &pcfg_pull_up>,
+			<3 RK_PC5 RK_FUNC_GPIO &pcfg_pull_up>;
+};
+
+/*
+ * The DC port on gpio3 PC7, high with a charger in (the BSP charger's
+ * dc_det_gpio in the stock tree), as dc-charger, which the launcher reads
+ * (src/device/r36s.c, RK_DC_ONLINE)
+ */
+&dc_charger {
+	gpios = <&gpio3 RK_PC7 GPIO_ACTIVE_HIGH>;
+};
+
+&dc_det {
+	rockchip,pins = <3 RK_PC7 RK_FUNC_GPIO &pcfg_pull_none>;
+};
+
+/*
+ * The sound: three cards, one per kind of board, and the board's overlay
+ * turns on its own with its jack's polarity (the stock trees write it both
+ * ways). The stock kernel's codec plays the speaker where its node says (the
+ * Rockchip BSP's rk817_codec.c, as the clone tree's dts has it): with
+ * neither an amplifier line nor use-ext-amplifier, on the RK817's class D
+ * (SPKO): the R36S's card, rk817-sound, which routes "Speaker" to SPKO. With
+ * the line on gpio3 PC4 and no use-ext-amplifier, on the class D, the line
+ * raised with the speaker path (the 2551's own stock tree):
+ * rk817-sound-classd-amp below, its amplifier fed from SPKO. With
+ * use-ext-amplifier and the line, on an amplifier fed from the headphone
+ * output (the 2601's): rk817-sound-amplified, its amplifier on HPOL and
+ * HPOR. With zy_clone= the sound follows the jack (zyaudio=JACK,
+ * board/r36s/boot-prelude.cmd): with nothing in it SPK on the first two, HP
+ * on the amplified one, which has an "Internal Speakers Switch"
+ * (package/jackswitch), and HP with a plug on all three. Held at HP, as on
+ * the genuine R36S, a speaker on the class D is silent, and so is one behind
+ * an amplifier line nothing raises (a 2601 on 1.1.2-rc.1). The jack's pin
+ * without a pull, as the stock trees' hp-det pin state.
+ */
+&{/rk817-sound} {
+	pinctrl-names = "default";
+	pinctrl-0 = <&hp_det>;
+	simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
+};
+
+&hp_det {
+	rockchip,pins = <2 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
+};
+
+/ {
+	y3506_spk_amp: audio-amplifier {
+		compatible = "simple-audio-amplifier";
+		enable-gpios = <&gpio3 RK_PC4 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&y3506_spk_amp_en>;
+		sound-name-prefix = "Speaker Amp";
+		status = "disabled";
+	};
+
+	rk817-sound-classd-amp {
+		compatible = "simple-audio-card";
+		pinctrl-names = "default";
+		pinctrl-0 = <&hp_det>;
+		simple-audio-card,name = "rk817_int";
+		simple-audio-card,aux-devs = <&y3506_spk_amp>;
+		simple-audio-card,format = "i2s";
+		simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,widgets =
+			"Microphone", "Mic Jack",
+			"Headphone", "Headphones",
+			"Speaker", "Internal Speakers";
+		/* Both of the amplifier's channels, or the second keeps it on */
+		simple-audio-card,routing =
+			"MICL", "Mic Jack",
+			"Headphones", "HPOL",
+			"Headphones", "HPOR",
+			"Internal Speakers", "Speaker Amp OUTL",
+			"Internal Speakers", "Speaker Amp OUTR",
+			"Speaker Amp INL", "SPKO",
+			"Speaker Amp INR", "SPKO";
+		status = "disabled";
+
+		simple-audio-card,codec {
+			sound-dai = <&rk817>;
+		};
+
+		simple-audio-card,cpu {
+			sound-dai = <&i2s1_2ch>;
+		};
+	};
+
+	rk817-sound-amplified {
+		compatible = "simple-audio-card";
+		pinctrl-names = "default";
+		pinctrl-0 = <&hp_det>;
+		simple-audio-card,name = "rk817_int";
+		simple-audio-card,aux-devs = <&y3506_spk_amp>;
+		simple-audio-card,format = "i2s";
+		simple-audio-card,hp-det-gpios = <&gpio2 RK_PC6 GPIO_ACTIVE_HIGH>;
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,widgets =
+			"Microphone", "Mic Jack",
+			"Headphone", "Headphones",
+			"Speaker", "Internal Speakers";
+		/* Both of the amplifier's channels, or the second keeps it on */
+		simple-audio-card,routing =
+			"MICL", "Mic Jack",
+			"Headphones", "HPOL",
+			"Headphones", "HPOR",
+			"Internal Speakers", "Speaker Amp OUTL",
+			"Internal Speakers", "Speaker Amp OUTR",
+			"Speaker Amp INL", "HPOL",
+			"Speaker Amp INR", "HPOR";
+		simple-audio-card,pin-switches = "Internal Speakers";
+		status = "disabled";
+
+		simple-audio-card,codec {
+			sound-dai = <&rk817>;
+		};
+
+		simple-audio-card,cpu {
+			sound-dai = <&i2s1_2ch>;
+		};
+	};
+};
+
+&pinctrl {
+	speaker {
+		y3506_spk_amp_en: y3506-spk-amp-en {
+			rockchip,pins = <3 RK_PC4 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+/*
+ * The light: red on gpio0 PA5, the 2551's stock tree's led-red-gpios (its
+ * panel node lights it) and the 2601's chg_led_gpio (its charger lights it
+ * while charging), named as the R36S's light, red:status, which plastron's
+ * gauge drives (board/r36s's etc/default/gauge). The 2551's tree names
+ * gpio0 PA1 its charger's light instead. The blue line, gpio0 PA0
+ * (led-blue1-gpios), is not driven. The R36S's two (gpio0 PC1, here the
+ * sticks' enable, and gpio2 PB5) are not this board's.
+ */
+&leds {
+	/delete-node/ led-0;
+	/delete-node/ led-1;
+
+	y3506_red_led: led-2 {
+		color = <LED_COLOR_ID_RED>;
+		function = LED_FUNCTION_STATUS;
+		gpios = <&gpio0 RK_PA5 GPIO_ACTIVE_HIGH>;
+		default-state = "off";
+	};
+};
+
+/*
+ * The OTG port's 5 V: the RK817's own boost through its OTG switch, the
+ * stock tree's otg_switch (no GPIO switch beside it, as the genuine R36S's
+ * gpio0 PB7). vcc_host stays the port's 5 V under the controller, as on the
+ * R36S (rk3326-gameconsole-r36s-zyperos.dts), with the RK817's switch as
+ * its supply: the controller turns the switch on as a host and off for File
+ * Transfer, where a computer gives the port its own. PWM0 stays off: no
+ * rumble motor, as on the R36S (the stock tree's joypad names PWM0 with no
+ * strength, as the R36S's stock trees do).
+ */
+&vcc_host {
+	/delete-property/ gpio;
+	/delete-property/ enable-active-high;
+	/delete-property/ pinctrl-names;
+	/delete-property/ pinctrl-0;
+	vin-supply = <&otg_switch>;
+};
+
+/* The backlight's PWM period, 40 us, as the stock tree has it */
+&backlight {
+	pwms = <&pwm1 0 40000 0>;
+};
+
+/*
+ * The panel's enable line, gpio1 PC2, active low, in every Y3506 tree
+ * (generic-dsi raises it before the reset). Its reset is the R36S's, gpio3
+ * PC0; its init sequence and mode are each board's overlay's.
+ */
+&internal_display {
+	enable-gpios = <&gpio1 RK_PC2 GPIO_ACTIVE_LOW>;
+};

@@ -1,15 +1,33 @@
 package com.zyperos.installer.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import eu.depau.etchdroid.R
 
 /** Lexend in its two weights, the launcher's and the desktop installer's (res/fonts) */
@@ -20,7 +38,7 @@ val Lexend = FontFamily(
 
 /** One theme's colors (Design.kt's, from tools/designdef.py) as Compose colors */
 @Immutable
-class ZyColors(p: DesignPalette) {
+class ZyColors(p: DesignPalette, dark: Boolean) {
     val ground = Color(p.ground)
     val surface = Color(p.surface)
     val raised = Color(p.raised)
@@ -35,9 +53,12 @@ class ZyColors(p: DesignPalette) {
     val warning = Color(p.warning)
     val ink = Color(p.ink)
 
+    /** Text on warning as a fill (the erase's choice and button): Beard's surface, Salt & Pepper's ground */
+    val onWarning = if (dark) ground else surface
+
     companion object {
-        val Light = ZyColors(Design.light)
-        val Dark = ZyColors(Design.dark)
+        val Light = ZyColors(Design.light, false)
+        val Dark = ZyColors(Design.dark, true)
     }
 }
 
@@ -99,4 +120,42 @@ fun zyTypography(): Typography {
         bodyLarge = l(t.bodyLarge), bodyMedium = l(t.bodyMedium), bodySmall = l(t.bodySmall),
         labelLarge = l(t.labelLarge), labelMedium = l(t.labelMedium), labelSmall = l(t.labelSmall),
     )
+}
+
+// ---- motion: the desktop page's (installer/ui/style.css), on DESIGN.md 8's tokens ------------
+//
+// Compose scales every animation by the phone's animator duration scale, so with Remove
+// animations on they end at once, as the page's do under prefers-reduced-motion.
+
+/** DESIGN.md 8.1's out: quintic ease-out, as the page's --out */
+val EaseOut = CubicBezierEasing(Design.CURVE_OUT[0], Design.CURVE_OUT[1], Design.CURVE_OUT[2], Design.CURVE_OUT[3])
+
+/** quick (120 ms, out): a fill, a ring or a word's color changing, as the page's buttons */
+fun <T> quick(): FiniteAnimationSpec<T> = tween(Design.T_QUICK, easing = EaseOut)
+
+/** A color that changes in quick */
+@Composable
+fun quickColor(target: Color, label: String): Color = animateColorAsState(target, quick(), label = label).value
+
+/**
+ * A control pressed: 98% of its size in press (80 ms, out), as the page's button:active. It
+ * follows [source], the interaction source its clickable is given
+ */
+fun Modifier.pressed(source: InteractionSource): Modifier = composed {
+    val down by source.collectIsPressedAsState()
+    val k by animateFloatAsState(if (down) 0.98f else 1f, tween(Design.T_PRESS, easing = EaseOut), label = "press")
+    graphicsLayer { scaleX = k; scaleY = k }
+}
+
+/**
+ * A step coming in, as the page's .step does each time one shows: from nothing and 4 dp low to
+ * where it is, in move (160 ms, out). A new [key] comes in again
+ */
+@Composable
+fun StepIn(key: Any, content: @Composable () -> Unit) {
+    key(key) {
+        val a = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { a.animateTo(1f, tween(Design.T_MOVE, easing = EaseOut)) }
+        Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 4.dp.toPx() }) { content() }
+    }
 }

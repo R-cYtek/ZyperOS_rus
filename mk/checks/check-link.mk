@@ -7,7 +7,12 @@ CHECKS += check-link
 #| cable) the serial's last four digits (`Pixel 2 1C2D`, never 0000), a scan's names read back to
 #| hosts, a Pixel 2's and a Brick's (not File Transfer's, a home's, one with no model), another
 #| handheld under this one's own name listed and joined (Join stops this one's host before its
-#| scan), two hosts under one name one row;
+#| scan), two hosts under one name two rows, each joined on its own radio (the same radio twice
+#| one row, a scan with no radios one row a name), a host heard again keeping its row and a new
+#| one after them, the host chosen held while its code is typed (the list scanned again under the
+#| pad joins the one chosen, the pad left joins nothing); `src/wifi.c`'s reading of wpa_cli's
+#| scan results (the Wi-Fi screen's one row a name with its strongest radio, the Link Cable's
+#| networks alone one row a radio, a radio's address read whole or not at all);
 #| the host's code four digits from the kernel's random (the real maker's 20000 draws even), new
 #| each time it hosts under the same name, the WPA2 password made from it alone, a typed code read
 #| as four digits or refused, and a wrong one joining nothing; an address as Gambatte's twelve
@@ -41,7 +46,7 @@ check-link: build-native/link-check
 	@./build-native/link-check
 
 build-native/link-check: tools/link-check.c src/link.c src/link.h src/linknet.c src/linknet.h \
-                         src/hotspot.h FORCE
+                         src/hotspot.h src/wifi.c src/wifi.h src/spawn.c src/spawn.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
-	      -o $@ tools/link-check.c src/link.c src/linknet.c
+	      -o $@ tools/link-check.c src/link.c src/linknet.c src/wifi.c src/spawn.c

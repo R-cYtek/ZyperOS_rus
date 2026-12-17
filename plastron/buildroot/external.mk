@@ -17,6 +17,43 @@ ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX),y)
 LINUX_FIRMWARE_FILES += rtlwifi/rtl8710bufw_SMIC.bin rtlwifi/rtl8710bufw_UMC.bin
 endif
 
+# The other USB Wi-Fi firmware files that no Buildroot option installs alone,
+# for the drivers board/px2/linux-px2.config builds (each named there,
+# beside its driver), in an image whose kernel is that config and that
+# installs linux-firmware: the Pixel 2's and the R36S's (the G350's has the
+# kernel but no linux-firmware, and no USB port that takes an adapter). Each
+# is linux-firmware 20251011's, redistributable under the licence WHENCE
+# gives it, listed here for legal-info as Buildroot's own options do.
+ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE),y)
+ifneq ($(findstring board/px2/linux.config,$(BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE)),)
+# rtw89's USB chips: the one file each loads (the newest format of the
+# chip that linux-firmware has; rtw89 asks for it first, fw.c)
+LINUX_FIRMWARE_FILES += rtw89/rtw8851b_fw.bin rtw89/rtw8852a_fw.bin \
+	rtw89/rtw8852b_fw-1.bin rtw89/rtw8852c_fw-2.bin
+# rtl8192du
+LINUX_FIRMWARE_FILES += rtlwifi/rtl8192dufw.bin
+LINUX_FIRMWARE_ALL_LICENSE_FILES += LICENCE.rtlwifi_firmware.txt
+# mt7663u: the offload pair it loads by default (mt7615/mcu.c)
+LINUX_FIRMWARE_FILES += mediatek/mt7663pr2h.bin mediatek/mt7663_n9_v3.bin
+LINUX_FIRMWARE_ALL_LICENSE_FILES += LICENCE.mediatek
+# ar5523
+LINUX_FIRMWARE_FILES += ar5523.bin
+LINUX_FIRMWARE_ALL_LICENSE_FILES += LICENCE.atheros_firmware
+# mwifiex_usb's 88W8766 and 88W8997
+LINUX_FIRMWARE_FILES += mrvl/usb8766_uapsta.bin mrvl/usbusb8997_combo_v4.bin
+LINUX_FIRMWARE_ALL_LICENSE_FILES += LICENCE.NXP
+# brcmfmac's USB chips: the five files its usb.c names (4373.bin under
+# Cypress's licence, the other four under Broadcom's)
+LINUX_FIRMWARE_FILES += brcm/brcmfmac43143.bin brcm/brcmfmac43236b.bin \
+	brcm/brcmfmac43242a.bin brcm/brcmfmac43569.bin brcm/brcmfmac4373.bin
+LINUX_FIRMWARE_ALL_LICENSE_FILES += LICENCE.broadcom_bcm43xx LICENCE.cypress
+# And the licences WHENCE gives files of the defconfigs' options that those
+# options do not list: ath9k_htc's open firmware's, carl9170-1.fw's GPL
+# (its source is linux-firmware's carl9170fw/) and rsi's
+LINUX_FIRMWARE_ALL_LICENSE_FILES += LICENCE.open-ath9k-htc-firmware GPL-2 LICENSE.rsi
+endif
+endif
+
 # The Pixel 2 device tree comes from ROCKNIX (board/px2/dts), including its
 # own rk3326.dtsi, which replaces mainline's the same way ROCKNIX's build does.
 # Copied in before every kernel build, not once after the source is patched:
@@ -39,11 +76,13 @@ endif
 define R36S_LINUX_ADD_DTS
 	cp $(BR2_EXTERNAL_PX2_PATH)/board/px2/dts/rk3326.dtsi $(BR2_EXTERNAL_PX2_PATH)/board/r36s/dts/* \
 		$(@D)/arch/arm64/boot/dts/rockchip/
-	grep -q rk3326-gameconsole-r36s-clone-zyperos $(@D)/arch/arm64/boot/dts/rockchip/Makefile || \
+	grep -q rk3326-gameconsole-r36s-y3506-zyperos $(@D)/arch/arm64/boot/dts/rockchip/Makefile || \
 		printf '%s\n' 'dtb-$$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s.dtb rk3326-gameconsole-r36s-zyperos.dtb' \
 		'dtb-$$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s-clone-zyperos.dtb' \
+		'dtb-$$(CONFIG_ARCH_ROCKCHIP) += rk3326-gameconsole-r36s-y3506-zyperos.dtb' \
 		'DTC_FLAGS_rk3326-gameconsole-r36s := -@' 'DTC_FLAGS_rk3326-gameconsole-r36s-zyperos := -@' \
 		'DTC_FLAGS_rk3326-gameconsole-r36s-clone-zyperos := -@' \
+		'DTC_FLAGS_rk3326-gameconsole-r36s-y3506-zyperos := -@' \
 		>> $(@D)/arch/arm64/boot/dts/rockchip/Makefile
 endef
 ifneq ($(findstring r36s,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
@@ -167,9 +206,29 @@ endif
 # Desktop OpenGL in SDL2, on the display through EGL, for PortMaster's ports:
 # Stardew Valley's MonoGame asks SDL for an OpenGL 2.1 context, which the port
 # serves with its own gl4es (OpenGL over the GLES2 Panfrost already has),
-# named in SDL_VIDEO_GL_DRIVER. Buildroot ties SDL2's OpenGL to X11, so it is
-# asked for here. Its configure wants GL/gl.h, which Mesa installs once it
-# builds desktop GL (mesa3d-px2's -Dopengl=true).
+# named in SDL_VIDEO_GL_DRIVER, and a port with no gl4es gets Mesa's own
+# desktop GL from libglvnd's libOpenGL.so.0 (package/mesa3d-px2). Buildroot
+# ties SDL2's OpenGL to X11, so it is asked for here. Its configure wants
+# GL/gl.h, which libglvnd installs (Mesa's own, -Dopengl=true, without it).
 ifeq ($(BR2_PACKAGE_MESA3D_PX2),y)
 SDL2_CONF_OPTS += --enable-video-opengl
+endif
+
+# The 32-bit ARM (armhf) libraries of an aarch64 system (configs/
+# lib32_defconfig): package/lib32 puts them in that system's /usr/lib32,
+# beside its own 64-bit ones in /lib and /usr/lib, and the 32-bit loader
+# has to find them there by itself, as PortMaster's 32-bit ports and the
+# box86 they run x86 games with expect of a system that has armhf
+# libraries in /usr/lib32. glibc's loader looks in its
+# slibdir and its libdir when nothing else names a folder, so its slibdir
+# is /usr/lib32: its own libraries go there, and its loader looks there
+# first, then in /usr/lib, where it passes over the system's 64-bit
+# libraries as the wrong class. The loader itself stays
+# /lib/ld-linux-armhf.so.3, the interpreter every armhf program names.
+ifeq ($(BR2_PLASTRON_LIB32_WORLD),y)
+GLIBC_CONF_ENV += libc_cv_slibdir=/usr/lib32 libc_cv_rtlddir=/lib
+# And Mesa's GBM backend (dri_gbm.so), which libgbm loads from a folder
+# fixed when it is built ($libdir/gbm): the system's /usr/lib/gbm is its
+# 64-bit one
+MESA3D_PX2_CONF_OPTS += -Dgbm-backends-path=/usr/lib32/gbm
 endif

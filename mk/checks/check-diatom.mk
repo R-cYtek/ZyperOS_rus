@@ -8,7 +8,13 @@ CHECKS += check-diatom
 #| port 1 and on a core with one port, off at every start), the card's frame of play written once a minute in
 #| and never again, Auto Off in a game played with the sticks alone (test/idlesticks.py: a stick off its dead
 #| middle is somebody there, IDLE only once they rest), a screenshot felt and said as it is taken (test/shotfeel.py, `check-shotfeel`'s
-#| Diatom half), the Microphone hotkey held a blow a core with a microphone open reads every frame
-#| and silence otherwise, SELECT+Y the game's before it listens (test/mic.py); then the launcher's own Diatom link against it (tools/gamezone-check.c): the zone
+#| Diatom half), a volume or brightness step felt and heard (test/levelfeel_test.c: the motor's
+#| tap as a step lands on the top and as the boost opens, each volume step's pop mixed into the
+#| game's own sound at the level reached, 3 dB a cell, none at 0, none for the brightness, on the
+#| sides Audio Channels gives, none with UI Sounds Off, SETPOP's file read or refused), the Microphone hotkey held a blow a core with a microphone open reads every frame
+#| and silence otherwise, SELECT+Y the game's before it listens (test/mic.py), a game that starts
+#| paused (RUN paused=1, test/startpaused.py: the launcher's lines with it all taken, then PAUSED
+#| with one frame on the panel, the one it is paused at, and none of its sound; RESUME and it goes
+#| on; STOP before the PAUSE ends it unseen, its state written); then the launcher's own Diatom link against it (tools/gamezone-check.c): the zone
 #| chosen in Date & Time reaches a game's clock, a new zone the next game with no restart, and a
 #| Diatom started again its first game (skips without SDL2)

@@ -515,6 +515,14 @@ bool pk_boost_share(pk_boost *b)
 	return true;
 }
 
+bool pk_pop(pk_boost *b, const int16_t *pcm, int frames, float scale)
+{
+	if (!b->share) b->share = share_map(b->share_path);
+	if (!b->share || !pcm || frames <= 0) return false;
+	eq_share_pop_put(b->share, pcm, frames, scale);
+	return true;
+}
+
 bool pk_mp4_heard(pk_boost *b)
 {
 	if (!b->share) b->share = share_map(b->share_path);
@@ -691,7 +699,7 @@ int pk_rumble_pct(sqlite3 *db)
 
 int pk_buzz_pct(sqlite3 *db, int did)
 {
-	return (did & BOOST_OPENED) ? pk_rumble_pct(db) : 0;
+	return boost_tap(did) ? pk_rumble_pct(db) : 0;
 }
 
 uint16_t pk_buzz_strength(int pct)

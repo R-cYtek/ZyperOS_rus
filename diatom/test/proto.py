@@ -173,6 +173,19 @@ def main():
         ck(r is not None and r.startswith("ERROR\tcode=bad_eq"), "and four or fewer")
         d.send("SETEQ\tbands=0,0,0,0,0")
 
+        # The volume's pop (ZyperOS's DESIGN.md 11.6): the WAV the launcher's
+        # UI Sounds plays as a step's pop, taken with no answer, none for an
+        # empty path (UI Sounds Off); a file it cannot read refused, and then
+        # no pop (test/levelfeel_test.c holds what it does with it)
+        d.send("SETPOP\tpath=/nonexistent/move.wav")
+        r = d.line()
+        ck(r is not None and r.startswith("ERROR\tcode=bad_pop\tmsg=/nonexistent/move.wav"),
+           "SETPOP refuses a file it cannot read")
+        d.send("SETPOP\tpath=")
+        d.send("SETEQ\tbands=0,0,0,0,9")
+        r = d.line()
+        ck(r is not None and r.startswith("ERROR\tcode=bad_eq"), "and takes an empty path (none) with no answer")
+
         # The stick, for a game's d-pad: each mode is answered with whether the
         # d-pad is now the stick (the live input is test/hotkeys.py's), and a
         # mode it does not know is refused without touching what is in force.

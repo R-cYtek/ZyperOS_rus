@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] RGX compute bridge: RGXSetComputeContextProperty sets the
+ property. In the DDK 1.19 source this tree takes (StarFive's JH7110
+ kernel), the bridge's call to PVRSRVRGXSetComputeContextPropertyKM is
+ commented out, so the bridge looked the context up, set nothing, and
+ answered OK. TrimUI's own 1.19 pvrsrvkm.ko makes the call, with the
+ context, ui32Property, ui64Input and &ui64Output, and its in and out
+ structures are laid out as here; the transfer and render context
+ property bridges here make the same call. Make it again
+
+---
+diff --git a/generated/rogue/rgxcmp_bridge/server_rgxcmp_bridge.c b/generated/rogue/rgxcmp_bridge/server_rgxcmp_bridge.c
+index 1502890..72836a9 100644
+--- a/generated/rogue/rgxcmp_bridge/server_rgxcmp_bridge.c
++++ b/generated/rogue/rgxcmp_bridge/server_rgxcmp_bridge.c
+@@ -1022,12 +1022,12 @@ PVRSRVBridgeRGXSetComputeContextProperty(IMG_UINT32 ui32DispatchTableEntry,
+ 	/* Release now we have looked up handles. */
+ 	UnlockHandle(psConnection->psHandleBase);
+ 
+-/*	psRGXSetComputeContextPropertyOUT->eError =
++	psRGXSetComputeContextPropertyOUT->eError =
+ 	    PVRSRVRGXSetComputeContextPropertyKM(psComputeContextInt,
+ 						 psRGXSetComputeContextPropertyIN->ui32Property,
+ 						 psRGXSetComputeContextPropertyIN->ui64Input,
+ 						 &psRGXSetComputeContextPropertyOUT->ui64Output);
+-*/
++
+ RGXSetComputeContextProperty_exit:
+ 
+ 	/* Lock over handle lookup cleanup. */

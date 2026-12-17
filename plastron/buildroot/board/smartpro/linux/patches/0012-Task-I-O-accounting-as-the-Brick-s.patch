@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] Task I/O accounting, as the Brick's has it.
+ board/brick/linux/patches/0065 puts TASKSTATS, TASK_XACCT and
+ TASK_IO_ACCOUNTING in brick_defconfig, for Flash Drive's count of what
+ the computer writes (the file-storage thread's /proc/PID/io).
+ smartpro_defconfig (0001 here) is a copy made before it. The same
+ change, here
+
+---
+diff --git a/arch/arm64/configs/smartpro_defconfig b/arch/arm64/configs/smartpro_defconfig
+index 7b73973..b836fd8 100644
+--- a/arch/arm64/configs/smartpro_defconfig
++++ b/arch/arm64/configs/smartpro_defconfig
+@@ -7,6 +7,9 @@ CONFIG_NO_HZ=y
+ CONFIG_HIGH_RES_TIMERS=y
+ CONFIG_BSD_PROCESS_ACCT=y
+ CONFIG_BSD_PROCESS_ACCT_V3=y
++CONFIG_TASKSTATS=y
++CONFIG_TASK_XACCT=y
++CONFIG_TASK_IO_ACCOUNTING=y
+ CONFIG_RCU_EXPEDITE_BOOT=y
+ CONFIG_LOG_BUF_SHIFT=18
+ CONFIG_BLK_DEV_INITRD=y

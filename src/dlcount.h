@@ -12,8 +12,11 @@
  * takes keys; the page shows what it has, and a count it made before stays
  * on the screen while a new one goes (the library's is kept between
  * openings, and MENU's row reads it). The counting is the Scraper's and the
- * achievements download's own (scraper_count_sys, radl_plan_one), so the
- * kind pages and the runs agree with it.
+ * achievements download's own (scraper_count_sys, radl_plan_one), and the
+ * cheats' (cheats_count_sys), each from the games its run lists (the system
+ * card's Roms/, never a second card's: DESIGN.md 11.77) and by its run's
+ * rules, so the kind pages and the runs agree with it: a number on the page
+ * is what Download gets.
  *
  * The switches are read when the totals are made, not when a system is
  * counted, so Left and Right on the page change the numbers at once with no
@@ -27,8 +30,10 @@ typedef enum { DLK_COVERS, DLK_VIDEOS, DLK_NAMES, DLK_ACH, DLK_CHEATS, DLK_KINDS
 
 typedef struct {
 	char folder[CFG_STR], tag[8], name[CFG_STR], key[CFG_STR];
-	int  games;
-	int  cov_miss;
+	int  games;               /* the system card's, as the runs list them */
+	int  cov_miss;            /* games with no cover */
+	int  cov_look;            /* of those, the ones a run looks for: none on a
+	                           * system it has no source for (art_covers_source) */
 	int  vid_need[SNAPS_FOR_COUNT], vid_both[SNAPS_FOR_COUNT], vid_have;
 	unsigned long long vid_bytes;
 	int  names_todo, names_have;

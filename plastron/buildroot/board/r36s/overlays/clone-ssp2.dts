@@ -1,0 +1,46 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * The Y3506 board Y3506 Panel 2, on ZyperOS's Y3506 tree
+ * (rk3326-gameconsole-r36s-y3506-zyperos.dts), from its device tree
+ * (R36S Soy Sauce Panel 2/rk3326-r36s-linux.dtb) by plastron/scripts/r36s-panel.py --y3506
+ */
+
+&{/} {
+	model = "R36S clone: Y3506 Panel 2";
+};
+
+/* Its panel, in its stock tree's native mode */
+&internal_display {
+	compatible = "rocknix,generic-dsi";
+	panel_description =
+		"G size=71,71 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
+		"M clock=40000 horizontal=640,120,120,120 vertical=480,17,5,13 default=1",
+		"I seq=11 wait=96",
+		"I seq=29 wait=32";
+};
+
+/* Its speaker on an amplifier of its own, from the headphone output, its amplifier line raised with it */
+&y3506_spk_amp {
+	status = "okay";
+};
+
+&{/rk817-sound} {
+	status = "disabled";
+};
+
+&{/rk817-sound-amplified} {
+	status = "okay";
+	simple-audio-card,hp-det-gpios = <&gpio2 22 1>;	/* gpio2 PC6, active low, as its stock tree has it */
+};
+
+/* Its battery and charging */
+&battery {
+	charge-full-design-microamp-hours = <3156000>;
+	factory-internal-resistance-micro-ohms = <132000>;
+	constant-charge-current-max-microamp = <2000000>;
+	constant-charge-voltage-max-microvolt = <4200000>;
+	charge-term-current-microamp = <52000>;
+	ocv-capacity-table-0 = <4046000 100>, <4001000 95>, <3967000 90>, <3940000 85>, <3910000 80>, <3870000 75>, <3830000 70>, <3790000 65>, <3750000 60>, <3720000 55>, <3690000 50>, <3650000 45>, <3610000 40>, <3570000 35>, <3540000 30>, <3500000 25>, <3460000 20>, <3420000 15>, <3380000 10>, <3340000 5>, <3300000 0>;
+};
