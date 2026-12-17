@@ -93,6 +93,9 @@ describe("what the review found", () => {
     const [c, id] = await mine();
     expect((await post(`/board/${id}/logs`, c, new File([zip(["logs/boot.log"], { unicode: "logs/boot.exe" })], "u.zip"))).status).toBe(400);
     expect((await post(`/board/${id}/logs`, c, new File([zip(["logs/boot.log"], { hidden: ["logs/run.exe"] })], "h.zip"))).status).toBe(400);
+    expect((await post(`/board/${id}/logs`, c, new File([zip(["logs/boot.log"], { uncounted: ["logs/run.exe"] })], "n.zip"))).status).toBe(400);
+    const tail = zip(["logs/boot.log"]), more = new Uint8Array(tail.length + 4); more.set(tail);
+    expect((await post(`/board/${id}/logs`, c, new File([more], "t.zip"))).status).toBe(400);
     expect((await post(`/board/${id}/logs`, c, new File([zip(["logs/boot.log", "__MACOSX/logs/._boot.log"], { descriptor: true })], "mac.zip"))).status).toBe(303);
   });
   it("a JPEG loses what follows its end and segments a picture does not need; PNG and WebP keep only picture chunks", async () => {

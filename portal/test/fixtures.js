@@ -29,7 +29,7 @@ export function webp({ gps = "GPS-21.5S-47.8W" } = {}) {
 // files themselves; hidden: files the index does not list; unicode: a second
 // name in a Unicode Path field; descriptor: a trailer after each file, as the
 // Mac's Compress writes
-export function zip(names, { attrs = 0, local = null, hidden = [], unicode = null, descriptor = false } = {}) {
+export function zip(names, { attrs = 0, local = null, hidden = [], unicode = null, descriptor = false, uncounted = [] } = {}) {
   const loc = [], central = [];
   let off = 0;
   const up = n => [...u16le(0x7075), ...u16le(5 + enc(n).length), 1, 0, 0, 0, 0, ...enc(n)];
@@ -42,7 +42,10 @@ export function zip(names, { attrs = 0, local = null, hidden = [], unicode = nul
   };
   names.forEach((n, i) => entry(n, local ? local[i] : n, true));
   hidden.forEach(n => entry(n, n, false));
-  return new Uint8Array([...loc, ...central, ...u32le(0x06054b50), 0, 0, 0, 0, ...u16le(names.length), ...u16le(names.length), ...u32le(central.length), ...u32le(off), 0, 0]);
+  // Listed in the index but left out of its count
+  uncounted.forEach(n => entry(n, n, true));
+  const counted = names.length;
+  return new Uint8Array([...loc, ...central, ...u32le(0x06054b50), 0, 0, 0, 0, ...u16le(counted), ...u16le(counted), ...u32le(central.length), ...u32le(off), 0, 0]);
 }
 // Each entry a name, or { name, type, data } for a link, a PAX record or a long name
 export async function tarGz(entries) {

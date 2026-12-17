@@ -112,7 +112,8 @@ function zipNames(b) {
   const r16 = o => b[o] | b[o + 1] << 8, r32 = o => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
   const extraHasPath = (o, n) => { for (let k = o; k + 4 <= o + n; k += 4 + r16(k + 2)) if (r16(k) === 0x7075) return true; return false; };
   const count = r16(e + 10), cdAt = r32(e + 16), names = [], spans = [];
-  if (count > 5000 || cdAt > e) return null;
+  // One archive, not split; the record is the file's last bytes; the index fills the space before it
+  if (count > 5000 || cdAt > e || r16(e + 4) || r16(e + 6) || r16(e + 8) !== count || e + 22 + r16(e + 20) !== b.length || cdAt + r32(e + 12) !== e) return null;
   let o = cdAt;
   for (let i = 0; i < count; i++) {
     if (o + 46 > b.length || r32(o) !== 0x02014b50) return null;
@@ -131,6 +132,7 @@ function zipNames(b) {
     spans.push([at, end]);
     o += 46 + nl + xl + cl;
   }
+  if (o !== e) return null;
   spans.sort((x, y) => x[0] - y[0]);
   let pos = 0;
   for (const [a, z] of spans) { if (a !== pos) return null; pos = z; }

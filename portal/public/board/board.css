@@ -747,11 +747,14 @@ input[type=radio]:focus-visible { outline: 3px solid var(--accent-ink); outline-
 .boardhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .boardhead .sub { margin-bottom: 0; max-width: 52ch; }
 @media (max-width: 559px) { .boardhead .btn { width: 100%; } }
-.finder { display: grid; gap: 8px; margin: 20px 0 0; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 760px) { .finder { grid-template-columns: minmax(0, 1fr) 190px 160px 150px auto; } }
-@media (min-width: 560px) and (max-width: 759px) { .finder { grid-template-columns: 1fr 1fr 1fr; } .finder .searchin { grid-column: 1 / -1; } .finder .btn { grid-column: 1 / -1; } }
+.finder { display: grid; gap: 8px; margin: 20px 0 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.finder .searchin { grid-column: 1 / -1; }
+@media (max-width: 559px) { .finder select { font-size: 15px; padding-right: 34px; } }
+@media (min-width: 760px) { .finder { grid-template-columns: minmax(0, 1fr) 196px 186px 156px auto; } .finder .searchin { grid-column: auto; } }
+@media (min-width: 560px) and (max-width: 759px) { .finder { grid-template-columns: 1fr 1fr 1fr; } .finder .btn { grid-column: 1 / -1; } }
 .finder label { display: block; }
 .finder select, .finder input { height: 46px; }
+.finder select { text-overflow: ellipsis; }
 .finder .btn { min-height: 46px; }
 .searchin { position: relative; }
 .searchin .px { position: absolute; left: 14px; top: 50%; width: 18px; height: auto; transform: translateY(-50%); color: var(--text-dim); pointer-events: none; transition: color var(--t-quick) var(--ease-out); }

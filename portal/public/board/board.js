@@ -129,6 +129,10 @@
     document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
   }
 
+  // The board's finder: a changed select shows its list at once
+  const finder = document.querySelector("form.finder");
+  if (finder) finder.querySelectorAll("select").forEach(x => x.addEventListener("change", () => finder.requestSubmit ? finder.requestSubmit() : finder.submit()));
+
   // Email sign-in: Cloudflare's human check runs when Send is pressed, out of
   // sight; only if it needs a click does it open, in a popup over the page
   const hf = document.querySelector("form[data-human]");
