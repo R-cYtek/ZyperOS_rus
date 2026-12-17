@@ -7,6 +7,7 @@ import { withBoardHeader, sameOrigin, redirect } from "./http.js";
 import { withContext } from "./ctx.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
+import { shortReport } from "./pages/new.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage } from "./auth/email.js";
 import { endSession, currentPerson } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
@@ -30,6 +31,8 @@ const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
   ["GET", /^\/board\/?$/, (req, env, ctx, m, url) => boardPage(req, env, url)],
   ["GET", /^\/board\/new$/, (req, env, ctx, m, url) => newPage(req, env, url)],
+  // The short link a handheld's QR code carries (fewer, larger squares on a small screen)
+  ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
   // New requests show only to signed-in people, here as on the board
   ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await similar(env.DB, (url.searchParams.get("q") || "").slice(0, 400),

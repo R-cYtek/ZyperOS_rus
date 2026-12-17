@@ -56,3 +56,14 @@ describe("signing in at Send", () => {
     expect(ret).toBe("/board/new?kind=bug&from=hh&hh=r36s&v=1.1.1&rs=K1W");
   });
 });
+
+describe("the short link a QR code carries", () => {
+  it("/board/r?h=&v=&b=&r= opens the same filled-in form, its keys checked", async () => {
+    const r = await call("/board/r?h=r36s&v=1.1.2-rc.3&b=v21&r=K1W&t=abc&evil=1");
+    expect(r.status).toBe(302);
+    expect(r.headers.get("location")).toBe("/board/new?kind=bug&from=hh&hh=r36s&v=1.1.2-rc.3&b=v21&rs=K1W&t=abc");
+  });
+  it("is short enough for a small QR code: under 62 characters with a board and a restart code", () => {
+    expect("https://zyperos.com/board/r?h=r36s&v=1.1.2-rc.3&b=v21&r=K1W".length).toBeLessThanOrEqual(62);
+  });
+});

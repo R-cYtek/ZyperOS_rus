@@ -9,7 +9,14 @@ import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
 // version (v), its board as the Installer wrote it on the card (b: the board's
 // id; c: a clone's; p: a panel's, which several boards share) and its Last
 // Restart code (rs). Each is checked; anything else is left out.
-const HH_KEYS = ["from", "hh", "v", "b", "c", "p", "rs"];
+const HH_KEYS = ["from", "hh", "v", "b", "c", "p", "rs", "t"];
+// /board/r?h=r36s&v=1.1.2-rc.3&b=v21&r=K1W: the form's link with one-letter keys
+const SHORT = { h: "hh", v: "v", b: "b", c: "c", p: "p", r: "rs", t: "t" };
+export function shortReport(url) {
+  const out = new URLSearchParams({ kind: "bug", from: "hh" });
+  for (const [k, to] of Object.entries(SHORT)) { const v = url.searchParams.get(k); if (v && /^[\w.-]{1,32}$/.test(v)) out.set(to, v); }
+  return new Response(null, { status: 302, headers: { location: "/board/new?" + out.toString() } });
+}
 function fromHandheld(url) {
   const q = url.searchParams;
   if (q.get("from") !== "hh") return null;
