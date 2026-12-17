@@ -13,7 +13,7 @@ export async function boardPage(req, env, url) {
   if (!FILTERS.some(x => x[0] === f) && !(f === "new" && p)) f = "top";
   const rows = await listRequests(env.DB, { filter: f, viewerId: p ? p.id : 0 });
   const tabs = p ? [...FILTERS, ["new", "New"]] : FILTERS;
-  return page({ title: "Bugs and ideas", person: p, body: html`<h1>Bugs and ideas</h1>
+  return page({ title: "Bugs and ideas", person: p || null, body: html`<h1>Bugs and ideas</h1>
 <p class="sub">Tell us what broke or what you want. Vote for what should come next, and follow it to the release.</p>
 <a class="btn pri full" href="/board/new">Post a bug or idea</a>
 <nav class="chips" aria-label="Show">${tabs.map(([k, t]) => html`<a href="${k === "top" ? "/board" : "/board?f=" + k}"${k === f ? html` aria-current="page"` : ""}>${t}</a>`)}</nav>

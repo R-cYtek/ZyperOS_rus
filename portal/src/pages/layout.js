@@ -2,7 +2,14 @@
 import { html, raw, htmlResponse } from "../http.js";
 import { HEADER_HTML, HEADER_CSS } from "../gen/header.js";
 
-export function page({ title, body, status = 200, headers = {} }) {
+// The Board's own bar under the site's header: the board, the bell, you
+function bar(person) {
+  return html`<nav class="bbar" aria-label="Board"><a href="/board" class="home">Board</a><span class="sp"></span>
+${person ? html`<a href="/board/updates" class="bell">Updates${person.unread ? html`<b class="count-dot">${person.unread}</b>` : ""}</a><a href="/board/me">${person.name}</a>`
+  : person === null ? html`<a href="/board/signin">Sign in</a>` : ""}</nav>`;
+}
+
+export function page({ title, body, status = 200, headers = {}, person }) {
   return htmlResponse(html`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -18,6 +25,7 @@ export function page({ title, body, status = 200, headers = {} }) {
 </head>
 <body>
 ${raw(HEADER_HTML)}
+<div class="wrap0">${bar(person)}</div>
 <main class="wrap">${body}</main>
 <script src="/board/site-header.js" defer></script>
 </body>

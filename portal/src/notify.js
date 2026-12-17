@@ -1,5 +1,9 @@
 // Updates: what a person hears when something they care about moves. Each
-// becomes a row (the bell lists them); delivery by email or Discord follows.
+// becomes a row (the bell lists them), then goes out the way the person
+// signs in: a Discord message from Zyper, or an email.
+import { html, redirect } from "./http.js";
+import { currentPerson } from "./auth/session.js";
+import { page } from "./pages/layout.js";
 import { now } from "./db.js";
 
 // to: 'reporter' | 'followers' | 'claimers' | a person id | an array of those.
@@ -19,6 +23,63 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
   const t = now();
   await db.batch([...ids].map(id => db.prepare("INSERT INTO updates (person_id, request_id, text, created_at) SELECT ?, ?, ?, ? FROM people WHERE id = ? AND deleted_at IS NULL")
     .bind(id, requestId, text, t, id)));
-  if (env.deliver) ctx.waitUntil(env.deliver(env, [...ids]));
+  ctx.waitUntil(deliver(env, [...ids]).catch(() => {}));
   return [...ids];
+}
+
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
+
+// Send each person's unsent updates once. A message that cannot go (no email,
+// Discord refuses, messages off) stays on the bell and is never tried again.
+export async function deliver(env, personIds) {
+  const db = env.DB;
+  for (const pid of personIds) {
+    const rows = (await db.prepare(`SELECT u.id, u.text, u.request_id, r.title FROM updates u LEFT JOIN requests r ON r.id = u.request_id
+      WHERE u.person_id = ? AND u.sent = 0 ORDER BY u.id`).bind(pid).all()).results;
+    if (!rows.length) continue;
+    await db.prepare(`UPDATE updates SET sent = 1 WHERE person_id = ? AND id IN (${rows.map(() => "?").join(",")})`).bind(pid, ...rows.map(r => r.id)).run();
+    const p = await db.prepare(`SELECT p.email, p.notify, p.blocked,
+        (SELECT provider_id FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
+      FROM people p WHERE p.id = ? AND p.deleted_at IS NULL`).bind(pid).first();
+    if (!p || !p.notify || p.blocked) continue;
+    for (const u of rows) {
+      const link = `${env.ORIGIN}/board/${u.request_id}`;
+      try {
+        if (p.discord) await discordMessage(env, p.discord, `${u.text}
+${link}`);
+        else if (p.email) await env.EMAIL.send({
+          to: p.email, from: { email: "board@zyperos.com", name: "ZyperOS Board" },
+          subject: `#${u.request_id} ${short(u.title || "", 60)}: ${short(u.text.replace(/\.\s.*$/, "").replace(/\.$/, ""), 70)}`,
+          text: `${u.text}
+
+${u.title || ""}
+${link}
+
+To stop these messages: ${env.ORIGIN}/board/me
+`,
+          html: String(html`<p>${u.text}</p><p><a href="${link}">#${u.request_id} ${u.title || ""}</a></p><p style="color:#5a5d5a;font-size:13px">To stop these messages: <a href="${env.ORIGIN + "/board/me"}">your page on the board</a>.</p>`),
+        });
+      } catch {}
+    }
+  }
+}
+
+async function discordMessage(env, userId, content) {
+  const h = { Authorization: "Bot " + env.DISCORD_TOKEN, "content-type": "application/json" };
+  const ch = await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: h, body: JSON.stringify({ recipient_id: userId }) });
+  if (!ch.ok) return;
+  const { id } = await ch.json();
+  await fetch(`https://discord.com/api/v10/channels/${id}/messages`, { method: "POST", headers: h, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }) });
+}
+
+export async function updatesPage(req, env) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect("/board/signin?return=%2Fboard%2Fupdates");
+  const rows = (await env.DB.prepare(`SELECT u.text, u.created_at, u.seen, u.request_id, r.title FROM updates u LEFT JOIN requests r ON r.id = u.request_id
+    WHERE u.person_id = ? ORDER BY u.id DESC LIMIT 100`).bind(p.id).all()).results;
+  await env.DB.prepare("UPDATE updates SET seen = 1 WHERE person_id = ? AND seen = 0").bind(p.id).run();
+  const fmt = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  return page({ title: "Updates", person: { ...p, unread: 0 }, body: html`<a class="back" href="/board">‹ Board</a><h1>Updates</h1>
+${rows.length ? html`<ul class="upd">${rows.map(u => html`<li class="${u.seen ? "" : "unseen"}"><a href="${`/board/${u.request_id}`}"><b>${u.text}</b><span>#${u.request_id} ${u.title || ""} · ${fmt(u.created_at)}</span></a></li>`)}</ul>`
+  : html`<p class="sub">Nothing yet. You hear here when something you follow moves.</p>`}` });
 }

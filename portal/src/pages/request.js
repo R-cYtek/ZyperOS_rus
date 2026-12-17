@@ -29,7 +29,7 @@ export async function requestPage(req, env, id, extra = {}) {
   const done = await doneBlock(env, r, p);
   const claim = await claimBlock(env, r, p);
   const follows = r.followed || (p && r.person_id === p.id);
-  return page({ title: r.title, person: p, body: html`<a class="back" href="/board">‹ Board</a>
+  return page({ title: r.title, person: p || null, body: html`<a class="back" href="/board">‹ Board</a>
 <div class="rq"><article>
 <p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · found on ${r.found_on}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>

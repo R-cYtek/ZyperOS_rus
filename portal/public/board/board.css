@@ -298,3 +298,13 @@ textarea.short { min-height: 90px; }
 .wait { font-size: 14px; color: var(--text-soft); padding: 8px 10px; border-radius: 10px; border: 1px dotted var(--edge); margin: 8px 0; }
 .pr { display: flex; gap: 8px; align-items: baseline; font-size: 15px; margin: 0; padding: 6px 0; border-top: 1px solid var(--edge); }
 .pr span { color: var(--text-dim); font-size: 13px; margin-left: auto; }
+.wrap0 { width: min(100% - 32px, 980px); margin: 0 auto; }
+.bbar { display: flex; align-items: center; gap: 16px; min-height: 52px; border-bottom: 1px solid var(--edge); font-size: 15px; }
+.bbar a { color: var(--text-soft); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.bbar .home { color: var(--text); font-weight: 600; }
+.bbar .sp { flex: 1; }
+.count-dot { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; line-height: 20px; text-align: center; }
+.upd { list-style: none; padding: 0; margin: 12px 0; }
+.upd li a { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid var(--edge); color: inherit; text-decoration: none; }
+.upd li span { font-size: 14px; color: var(--text-dim); }
+.upd li.unseen b::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-ink); margin-right: 8px; vertical-align: middle; }
