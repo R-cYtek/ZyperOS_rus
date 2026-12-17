@@ -955,7 +955,7 @@ pub(crate) mod tests {
     fn writes_the_lights_colour_of_a_board_that_has_one() {
         let lit = || r36s_boot_lit(&PANELS, &CLONES, &LIGHTS);
         let text = boot_txt(&into_boot(lit(), "v21").unwrap()).unwrap();
-        assert_eq!(text, with_light(&with_board(CARDS, "4v22"), Some("green")));
+        assert_eq!(text, with_board_id(&with_light(&with_board(CARDS, "4v22"), Some("green")), Some("v21")));
         assert_eq!((panel_in(&text), light_in(&text)), (Some("4v22"), Some("green")));
         // Line by line: a Windows checkout ends its lines with CRLF
         let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
