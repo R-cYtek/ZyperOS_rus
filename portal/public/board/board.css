@@ -582,3 +582,6 @@ main a.mini { text-decoration: none; }
 .signins li { display: flex; align-items: baseline; gap: 8px; }
 .signins li::before { content: ""; width: 8px; height: 8px; background: var(--accent-ink); flex: none; translate: 0 -1px; }
 .row2 input { height: 46px; }
+/* Zyper at the right end of the Board's header (DESIGN.md 10) */
+.bbar .home { gap: 0; font-size: 18px; font-weight: 600; }
+.bbar .corner { display: flex; align-items: flex-end; height: 44px; margin-left: 2px; }

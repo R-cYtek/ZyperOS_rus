@@ -10,7 +10,7 @@ describe("the Board's header", () => {
   it("shows Zyper, Board, and where you are, with no second Board link under it", async () => {
     const id = await request({ status: "accepted", title: "Swap buttons" });
     const t = await text(call(`/board/${id}`));
-    expect(t).toMatch(new RegExp(`<nav class="bbar"[\\s\\S]*?class="zy tiny"[\\s\\S]*?>Board</a>[\\s\\S]*?#${id}`));
+    expect(t).toMatch(new RegExp(`<nav class="bbar"[\\s\\S]*?>Board</a>[\\s\\S]*?#${id}[\\s\\S]*?class="corner"><div class="zy tiny"`));
     expect(t).not.toContain('class="back" href="/board"');
   });
   it("knows who is signed in on every page, the post form too", async () => {

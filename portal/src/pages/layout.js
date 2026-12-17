@@ -7,16 +7,18 @@ import { context } from "../ctx.js";
 import { px } from "./pixel.js";
 
 // The Board's own header under the site's: Zyper and Board, where you are,
-// then New (maintainers), Updates and you, or Sign in. Zyper here is the
-// menus' corner Zyper (DESIGN.md 10): he hops when something works.
+// then To review (maintainers), Updates and you, or Sign in; Zyper at the
+// right end, as at the right of the menus' heading (DESIGN.md 10): he hops
+// when something works.
 function bar(person, crumb) {
   const { waiting = 0, path = "/board" } = context();
   const back = encodeURIComponent(/^\/board\/signin/.test(path) ? "/board" : path);
-  return html`<nav class="bbar" aria-label="Board"><a href="/board" class="home">${zyper("", "tiny")}Board</a>${crumb ? html`<span class="crumb" aria-hidden="true">/</span><span class="here">${crumb}</span>` : ""}<span class="sp"></span>
+  return html`<nav class="bbar" aria-label="Board"><a href="/board" class="home">Board</a>${crumb ? html`<span class="crumb" aria-hidden="true">/</span><span class="here">${crumb}</span>` : ""}<span class="sp"></span>
 ${person && person.roles && person.roles.has("maint") ? html`<a class="pill" href="/board/inbox">To review${waiting ? html` <b>${waiting}</b>` : ""}</a>` : ""}
 ${person ? html`<a href="/board/updates" class="bell" aria-label="${person.unread ? `Updates, ${person.unread} new` : "Updates"}">${px("bell")}${person.unread ? html`<b class="count-dot">${person.unread}</b>` : ""}</a>
 <a class="me" href="/board/me"><i class="av" aria-hidden="true">${[...person.name][0].toUpperCase()}</i><span>${person.name}</span></a>`
-  : html`<a class="btn small" href="${"/board/signin?return=" + back}">Sign in</a>`}</nav>`;
+  : html`<a class="btn small" href="${"/board/signin?return=" + back}">Sign in</a>`}
+<span class="corner">${zyper("", "tiny")}</span></nav>`;
 }
 
 const DESC = "Bugs and ideas for ZyperOS. Post, vote, and follow each one to its release.";
