@@ -19,3 +19,4 @@ _lzma         python3  BR2_PACKAGE_PYTHON3_XZ           PortMaster's Chinese, Ja
 pyexpat       python3  BR2_PACKAGE_PYTHON3_PYEXPAT      PortMaster's port store, the ports' gameinfo.xml
 unicodedata   python3  BR2_PACKAGE_PYTHON3_UNICODEDATA  PortMaster's text
 _bz2          python3  BR2_PACKAGE_PYTHON3_BZIP2        the katanazero port at its start (1.1.1: "No module named '_bz2'")
+_sqlite3      python3  BR2_PACKAGE_PYTHON3_SQLITE       the Asphalt Xtreme port, its save before the game starts (1.1.2-rc.3: "lacks SQLite support")
