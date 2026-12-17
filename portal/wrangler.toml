@@ -1,0 +1,37 @@
+# The ZyperOS Board (src/index.js), served at https://zyperos.com/board.
+# Setup, secrets and deploy: README.md.
+name = "zyper-board"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "zyperos.com/board*", zone_name = "zyperos.com" }]
+
+[build]
+command = "node tools/gen-header.mjs"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+ORIGIN = "https://zyperos.com"
+VERSIONS = "1.1.1,1.1.2-rc.3"
+REPO = "tarikbc/ZyperOS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "board"
+database_id = "SET-ME"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "board-media"
+
+[[send_email]]
+name = "EMAIL"
+
+# Daily: claims that ran out, and the 3-day warnings
+[triggers]
+crons = ["0 9 * * *"]

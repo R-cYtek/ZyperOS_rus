@@ -1,0 +1,27 @@
+// The frame of every Board page: the site's header, the Board's style sheet.
+import { html, raw, htmlResponse } from "../http.js";
+import { HEADER_HTML, HEADER_CSS } from "../gen/header.js";
+
+export function page({ title, body, status = 200, headers = {} }) {
+  return htmlResponse(html`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} · ZyperOS</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="https://zyperos.com/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&amp;display=swap">
+<style>${raw(HEADER_CSS)}</style>
+<link rel="stylesheet" href="/board/board.css">
+</head>
+<body>
+${raw(HEADER_HTML)}
+<main class="wrap">${body}</main>
+<script src="/board/site-header.js" defer></script>
+</body>
+</html>`, status, headers);
+}
+
+export const notFound = () => page({ title: "Not found", status: 404, body: html`<h1>Not found</h1><p class="sub">There is nothing here. <a href="/board">Back to the board</a>.</p>` });

@@ -1,0 +1,4 @@
+node_modules/
+src/gen/
+public/board/site-header.js
+.wrangler/

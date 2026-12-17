@@ -1,0 +1,36 @@
+# The try-out Board on workers.dev, with its own database and pictures.
+# npx wrangler deploy -c wrangler.dev.toml
+name = "zyper-board-dev"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[build]
+command = "node tools/gen-header.mjs"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+ORIGIN = "https://zyper-board-dev.SET-ME.workers.dev"
+VERSIONS = "1.1.1,1.1.2-rc.3"
+REPO = "tarikbc/ZyperOS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "board-dev"
+database_id = "SET-ME"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "board-media-dev"
+
+[[send_email]]
+name = "EMAIL"
+
+# Daily: claims that ran out, and the 3-day warnings
+[triggers]
+crons = ["0 9 * * *"]
