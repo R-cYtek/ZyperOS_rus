@@ -20,7 +20,7 @@ describe("taking it down", () => {
     const row = await one("SELECT status, close_reason, taken_down_from FROM requests WHERE id = ?", id);
     expect(row).toEqual({ status: "closed", close_reason: "The reporter took it down: it was their card, setup or settings", taken_down_from: "accepted" });
     const t = await text(call(`/board/${id}`));
-    expect(t).toContain("The reporter took it down: it was their card, setup or settings");
+    expect(t).toContain('<p class="closed">The reporter took it down: it was their card, setup or settings</p>');
     expect(t).toContain("It was a fake card.");
   });
   it("opens again within 30 days, to the step it left", async () => {

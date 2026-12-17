@@ -49,7 +49,8 @@ function bySteps(r, ev) {
 }
 export function track(r, ev = []) {
   const cur = STEPS.indexOf(r.status);
-  if (cur < 0) return html`<p class="closed">${STATUS[r.status]}${r.close_reason ? html`: ${r.close_reason}` : ""}</p>`;
+  // A reporter's take-down says so itself; any other close is "Closed: why"
+  if (cur < 0) return html`<p class="closed">${r.close_reason && r.close_reason.startsWith("The reporter took it down") ? r.close_reason : html`${STATUS[r.status]}${r.close_reason ? html`: ${r.close_reason}` : ""}`}</p>`;
   const ver = { ready: r.ready_in, released: r.released_in };
   const at = bySteps(r, ev);
   const tip = (k, i) => {
