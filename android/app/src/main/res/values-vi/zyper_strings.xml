@@ -251,4 +251,9 @@
     <string name="zy_update_not_it">Bản tải không phải là ZyperOS Installer %1$s.</string>
     <string name="zy_update_err_sum">Không kiểm tra được bản tải: %1$s.</string>
     <string name="zy_update_busy">Đang ghi một thẻ. Hãy cài khi xong.</string>
+    <string name="zy_board_kept">Bản cập nhật giữ bo mạch mà thẻ đang có. Chỉ chọn một bo mạch khi muốn đổi.</string>
+    <string name="zy_review_board_kept">Bo mạch: cái thẻ đang có.</string>
+    <string name="zy_review_board_kept_named">Bo mạch: cái thẻ đang có, %1$s.</string>
+    <string name="zy_err_kept_value">Thẻ có một dòng bo mạch mà ứng dụng này không biết (%1$s). Hãy quay lại bước bo mạch và chọn bo mạch. Chưa ghi gì.</string>
+    <string name="zy_err_kept_older">Ảnh đĩa này cũ hơn bo mạch trên thẻ: nó không có %1$s. Hãy chọn ZyperOS mới hơn, hoặc chọn bo mạch ở bước bo mạch. Chưa ghi gì.</string>
 </resources>

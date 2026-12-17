@@ -234,10 +234,11 @@ const state = {
 	reached: 0,
 	job: null,
 	// Each device's boards (boards), by its id, for a device whose board is
-	// picked; and the one picked: "not-sure", the card's own panel 4, until
-	// another is
+	// picked; and the one picked: none until one is, which is the first row
+	// ("Not sure", the card's own panel 4) on an erase, and the card's own
+	// board on an update (boardKept)
 	boards: {},
-	board: "not-sure",
+	board: null,
 	// A rumble motor the owner added (r36s.rs, MOTOR): ticked beside a
 	// board that can take one (motorFits), off until it is
 	motor: false,
@@ -361,21 +362,23 @@ function boardFor(device, action) {
 	if (action === "add" || !boards || !boards.length) return null;
 	const pick = boards.find((b) => b.id === state.board);
 	if (pick) return pick;
-	// An update with no panel picked keeps the card's own (panelKept): the
-	// row its boot file picks where this computer has it mounted
-	// (cards.rs's panel), else none shown
-	if (panelKept(device, action)) {
+	// An update with none picked keeps the card's own (boardKept): the row
+	// its boot file picks where this computer has it mounted (cards.rs's
+	// board), else none shown
+	if (boardKept(device, action)) {
 		const card = selected();
-		return boards.find((b) => card && card.device === device && b.id === card.panel) || null;
+		return boards.find((b) => card && card.device === device && b.id === card.board) || null;
 	}
 	return boards[0];
 }
 
-// An update of a device whose screen panel is picked, with none picked:
-// the write reads the card's own boot file on the card itself and keeps its
-// panel (panels.rs, KEEP), mounted or not
-function panelKept(device, action) {
-	return !!PANELS[device] && action === "update" && !(state.boards[device] || []).some((b) => b.id === state.board);
+// An update of a device whose board or screen panel is picked, with none
+// picked: the write reads the card's own boot file on the card itself and
+// keeps its panel, or the R36S's board lines (cards.rs's KEEP), mounted or
+// not. An erase never keeps
+function boardKept(device, action) {
+	return !!(BOARDS[device] || PANELS[device]) && action === "update"
+		&& !(state.boards[device] || []).some((b) => b.id === state.board);
 }
 
 // Whether a board can take a motor its owner added (r36s.rs, motor_fits): a
@@ -387,7 +390,7 @@ function motorFits(b) {
 
 // The motor ticked, for the board a write takes (boardFor)
 function motorFor(b) {
-	return state.motor && motorFits(b);
+	return state.motor && motorFits(b) && !boardKept(state.device, state.action);
 }
 
 // What the write is told: the board's id, and "+motor" when the motor
@@ -405,7 +408,8 @@ function boardLabel(b) {
 // The board, or the screen panel, in a sentence for the review, and the
 // motor added
 function boardLine(b, motor, keep) {
-	return (keep ? " Screen panel: the one the card has now" + (b ? ", " + boardLabel(b) : "") + "."
+	return (keep ? (PANELS[state.device] ? " Screen panel: " : " Board: ") + "the one the card has now"
+		+ (b ? ", " + boardLabel(b) : "") + "."
 		: b ? (PANELS[state.device] ? " Screen panel: " : " Board: ") + boardLabel(b) + "." : "")
 		+ (motor ? " Your added rumble motor runs in games, not all the time." : "");
 }
@@ -704,12 +708,18 @@ const HEADS = {
 	// With no card, the empty box says what to do
 	card: () => ["Which card?", state.cards.length ? "Cards show up here by themselves when you put them in." : null],
 	action: (card) => ["What do you want to do?", card ? cardName(card) + " · " + size(card.size_bytes) : null],
-	board: () => PANELS[state.device] ? ["Which screen panel does your " + DEVICE[state.device] + " have?",
-		"Units come with one of two panels, and the card can't tell which one yours has. "
-		+ "If the screen stays black, install again with the other."] : ["Which board is in your " + DEVICE[state.device] + "?",
-		"Its name is printed on the board, under the back cover. It tells the card which screen panel to drive. "
-		+ "One RAM chip at the top left, beside the Rockchip chip, means a clone board, even one printed R36S-V12: "
-		+ "it is under Clone boards."],
+	board: () => {
+		// An update keeps what the card has (boardKept), said first
+		const keeps = state.action === "update"
+			? "An update keeps the " + (PANELS[state.device] ? "panel" : "board") + " the card has now. Pick one only to change it. "
+			: "";
+		return PANELS[state.device] ? ["Which screen panel does your " + DEVICE[state.device] + " have?",
+			keeps + "Units come with one of two panels, and the card can't tell which one yours has. "
+			+ "If the screen stays black, install again with the other."] : ["Which board is in your " + DEVICE[state.device] + "?",
+			keeps + "Its name is printed on the board, under the back cover. It tells the card which screen panel to drive. "
+			+ "One RAM chip at the top left, beside the Rockchip chip, means a clone board, even one printed R36S-V12: "
+			+ "it is under Clone boards."];
+	},
 	source: () => ["Which ZyperOS?", !state.release && state.releaseError ? "No release can be downloaded now: choose an image file."
 		: state.release && state.devices && !state.devices.includes(state.device)
 			? "The latest release has no card image for " + THE[state.device] + ": choose an image file for it."
@@ -937,11 +947,9 @@ function renderBoards() {
 	const box = $("boards");
 	const boards = state.boards[state.device];
 	if (!boards || !(BOARDS[state.device] || PANELS[state.device])) return;
-	// A panel's row says it already; on an update, what is kept
+	// A panel's row says it already
 	const hint = $("board-hint");
-	hint.hidden = !!PANELS[state.device] && state.action !== "update";
-	hint.textContent = PANELS[state.device] ? "An update keeps the panel the card has now. Pick one only to change it."
-		: "If the screen stays black, pick another board and install again.";
+	hint.hidden = !!PANELS[state.device];
 	if (box.dataset.device !== state.device) {
 		box.replaceChildren();
 		box.dataset.device = state.device;
@@ -1017,7 +1025,7 @@ function renderBoards() {
 // its state
 function renderMotor() {
 	const b = boardFor(state.device, state.action);
-	const fits = motorFits(b);
+	const fits = motorFits(b) && !boardKept(state.device, state.action);
 	$("motor-group").hidden = !fits;
 	if (!fits) return;
 	const on = state.motor;
@@ -1303,7 +1311,7 @@ function planFor(card) {
 	const withPM = pmGoes(card, action);
 	const board = boardFor(state.device, action);
 	return { card, device: state.device, action, pico8: withP8 ? state.pico8 : null,
-		rides: withP8 && !add && rides(card, action), board, motor: motorFor(board), keep: panelKept(state.device, action),
+		rides: withP8 && !add && rides(card, action), board, motor: motorFor(board), keep: boardKept(state.device, action),
 		portmaster: withPM, pmLater: !!PORTS[state.device] && !add && !withPM && (action === "fresh" || !card.started),
 		systemsOff: applies("systems", card) ? systemsOff(state.device) : [] };
 }
@@ -1556,7 +1564,7 @@ async function begin() {
 	try {
 		await invoke("start", { card: c.card.id, size: c.card.size_bytes, device: c.device, action: c.action,
 			image: local ? state.image.path : null, pico8: c.pico8 ? c.pico8.path : null,
-			portmaster: !!c.portmaster, board: c.keep ? "keep-panel" : boardValue(c.board, c.motor),
+			portmaster: !!c.portmaster, board: c.keep ? "keep" : boardValue(c.board, c.motor),
 			systemsOff: c.systemsOff });
 	} catch (e) {
 		finish({ ok: false, cancelled: false, message: String(e) });
@@ -2182,7 +2190,13 @@ function demo() {
 		// an update starts on
 		{ id: "disk36", name: "ZYPEROS", size_bytes: 63864569856, reader: "USB Reader", locked: false, device: "g350",
 			os: "ZyperOS", version: "1.1.1", games: 20, songs: 0, books: 0, volume: "/Volumes/ZYPEROS", started: true,
-			panel: "g350-panel1" },
+			board: "g350-panel1" },
+	]).concat(!q.has("r36s") ? [] : [
+		// ?r36s: a started R36S card whose r36s-boot.txt names its board,
+		// R36S-V21, which an update starts on
+		{ id: "disk37", name: "ZYPEROS", size_bytes: 31914983424, reader: "USB Reader", locked: false, device: "r36s",
+			os: "ZyperOS", version: "1.1.1", games: 80, songs: 0, books: 0, volume: "/Volumes/ZYPEROS", started: true,
+			board: "v21" },
 	]).concat(!q.has("more") ? [] : [
 		{ id: "disk31", name: "ZYPEROS", size_bytes: 63864569856, reader: "Card Reader", locked: false, device: "brick",
 			os: "ZyperOS", version: "0.1.0", games: 57, songs: 0, books: 0, volume: "/Volumes/ZYPEROS 1", started: true,

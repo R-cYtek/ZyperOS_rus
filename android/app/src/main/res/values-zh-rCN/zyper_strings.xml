@@ -251,4 +251,9 @@
     <string name="zy_update_not_it">下载的文件不是 ZyperOS Installer %1$s。</string>
     <string name="zy_update_err_sum">无法校验下载内容：%1$s。</string>
     <string name="zy_update_busy">正在写入存储卡。请在完成后再安装。</string>
+    <string name="zy_board_kept">更新会保留存储卡现在的主板。只有想更改时才需要选择。</string>
+    <string name="zy_review_board_kept">主板：存储卡现在的主板。</string>
+    <string name="zy_review_board_kept_named">主板：存储卡现在的主板，%1$s。</string>
+    <string name="zy_err_kept_value">存储卡上有一行此应用不认识的主板设置（%1$s）。请回到主板步骤，选择主板。未写入任何内容。</string>
+    <string name="zy_err_kept_older">此镜像比存储卡上的主板旧，没有 %1$s。请选择更新的 ZyperOS，或在主板步骤选择主板。未写入任何内容。</string>
 </resources>

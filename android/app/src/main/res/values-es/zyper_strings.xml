@@ -251,4 +251,9 @@
     <string name="zy_update_not_it">La descarga no es ZyperOS Installer %1$s.</string>
     <string name="zy_update_err_sum">No se puede comprobar la descarga: %1$s.</string>
     <string name="zy_update_busy">Se está escribiendo una tarjeta. Instala cuando termine.</string>
+    <string name="zy_board_kept">Una actualización conserva la placa que tiene la tarjeta ahora. Elige una solo para cambiarla.</string>
+    <string name="zy_review_board_kept">Placa: la que tiene la tarjeta ahora.</string>
+    <string name="zy_review_board_kept_named">Placa: la que tiene la tarjeta ahora, %1$s.</string>
+    <string name="zy_err_kept_value">La tarjeta tiene una línea de placa que esta app no conoce (%1$s). Vuelve al paso de la placa y elige la placa. No se escribió nada.</string>
+    <string name="zy_err_kept_older">Esta imagen es anterior a la placa de la tarjeta: no tiene %1$s. Elige un ZyperOS más reciente o elige la placa en el paso de la placa. No se escribió nada.</string>
 </resources>

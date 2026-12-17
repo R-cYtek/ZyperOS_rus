@@ -109,15 +109,17 @@ pub fn write_here(
     if let Some(p) = &p8 {
         folders.push((crate::pico8::FOLDER, &p.files));
     }
-    // An update with no panel picked keeps the card's own: the card is
-    // opened first and its boot file read on it (panels.rs, on_device), and
-    // the boot partition is made with that panel's line
-    let keep = board == Some(crate::panels::KEEP);
+    // An update with no board or panel picked keeps the card's own: the
+    // card is opened first and its boot file read on it (cardfile.rs), and
+    // the boot partition is made with that panel's line, or the R36S's board
+    // lines the card has (r36s.rs, keep_into_boot)
+    let keep = board == Some(crate::cards::KEEP);
     if keep && action != Action::Update {
-        return Err("Only an update keeps the card's panel. Nothing was written.".into());
+        return Err("Only an update keeps the card's board. Nothing was written.".into());
     }
-    let mut build = |board: Option<&str>| -> Result<Option<BootOver>, String> {
-        Ok(if folders.is_empty() && board.is_none() && handheld.is_none() && home.is_none() {
+    // `board` the page's pick, `kept` the card's own r36s-boot.txt to keep
+    let mut build = |board: Option<&str>, kept: Option<&str>| -> Result<Option<BootOver>, String> {
+        Ok(if folders.is_empty() && board.is_none() && kept.is_none() && handheld.is_none() && home.is_none() {
             None
         } else {
             if p8.is_some() {
@@ -140,6 +142,9 @@ pub fn write_here(
                     None => crate::r36s::into_boot(boot, board)?,
                 };
             }
+            if let Some(card) = kept {
+                boot = crate::r36s::keep_into_boot(boot, card)?;
+            }
             // The handheld the image carries, named in its brick-boot.txt, or
             // its board's lines in r36s-boot.txt (carried.rs), read back the same
             // way: refused for an image from before it
@@ -159,14 +164,18 @@ pub fn write_here(
         Action::Fresh => None,
     };
     let (over, mut card) = if keep {
-        let panels = crate::image::device_of(source)
+        let device = crate::image::device_of(source)
             .ok()
             .flatten()
-            .and_then(|d| d.spec().panels)
-            .ok_or("This image's handheld has no panel to keep. Nothing was written.")?;
+            .filter(|d| d.spec().panels.is_some() || !d.spec().boards.is_empty())
+            .ok_or("This image's handheld has no board to keep. Nothing was written.")?;
         let mut card = crate::device::open(card_id)?;
-        let over = crate::panels::on_device(&mut card, panels)
-            .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id)));
+        let over = match device.spec().panels {
+            Some(panels) => crate::panels::on_device(&mut card, panels)
+                .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id), None)),
+            None => crate::cardfile::on_device(&mut card, crate::r36s::BOOT_TXT)
+                .and_then(|text| build(None, text.as_deref())),
+        };
         match over {
             Ok(over) => (over, card),
             Err(e) => {
@@ -175,7 +184,7 @@ pub fn write_here(
             }
         }
     } else {
-        let over = build(board)?;
+        let over = build(board, None)?;
         (over, crate::device::open(card_id)?)
     };
     let open = || -> std::io::Result<Box<dyn std::io::Read + Send>> {
@@ -354,7 +363,7 @@ pub fn helper(args: &[String]) -> i32 {
     };
     let pico8 = (pico8 != NO_PICO8).then(|| PathBuf::from(pico8));
     let board = (board != NO_BOARD).then_some(board);
-    if board.is_some_and(|b| !crate::r36s::writes(b) && !crate::panels::writes(b) && b != crate::panels::KEEP) {
+    if board.is_some_and(|b| !crate::r36s::writes(b) && !crate::panels::writes(b) && b != crate::cards::KEEP) {
         eprintln!("{usage}");
         return 2;
     }

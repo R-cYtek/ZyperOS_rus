@@ -64,7 +64,9 @@ object CardReaders {
             val device = card.system?.let { data.byBootLabel(it)?.id }
             // A handheld with screen panels: the one its card's boot file picks, which an update keeps
             val panel = CardProbe.panelOf(disk, card, data.panels(device))
-            return CardInfo(total, device, card.started, card.label, panel = panel)
+            // A handheld with boards: the lines its card's own boot file has, which an update keeps
+            val boardLines = if (device != null && data.handheld(device)?.boards == true) CardProbe.boardLinesOf(disk, card, data.r36s) else null
+            return CardInfo(total, device, card.started, card.label, panel = panel, boardLines = boardLines)
         } finally {
             dev.close()
         }

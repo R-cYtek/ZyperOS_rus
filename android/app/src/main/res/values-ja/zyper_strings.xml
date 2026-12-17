@@ -251,4 +251,9 @@
     <string name="zy_update_not_it">ダウンロードしたものは ZyperOS Installer %1$s ではありません。</string>
     <string name="zy_update_err_sum">ダウンロードを確認できません：%1$s。</string>
     <string name="zy_update_busy">カードを書き込み中です。終わってからインストールしてください。</string>
+    <string name="zy_board_kept">アップデートでは、カードが今使っている基板がそのまま残ります。変えるときだけ選んでください。</string>
+    <string name="zy_review_board_kept">基板：カードが今使っているもの。</string>
+    <string name="zy_review_board_kept_named">基板：カードが今使っているもの、%1$s。</string>
+    <string name="zy_err_kept_value">カードに、このアプリが知らない基板の行があります（%1$s）。基板の手順に戻って、基板を選んでください。何も書き込まれていません。</string>
+    <string name="zy_err_kept_older">このイメージはカードの基板より古く、%1$s がありません。新しい ZyperOS を選ぶか、基板の手順で基板を選んでください。何も書き込まれていません。</string>
 </resources>

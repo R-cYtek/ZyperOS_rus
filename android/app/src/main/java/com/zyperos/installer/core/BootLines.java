@@ -68,6 +68,49 @@ public final class BootLines {
     }
 
     /**
+     * The card's own lines as they go in the image: its light dropped where the image has no overlay
+     * for it, its board id dropped where it isn't one of the boards'. Nothing is checked here.
+     */
+    private static R36sBoot.CardLines kept(BootFat fat, InstallerData.R36s r, R36sBoot.CardLines c) throws IOException {
+        String light = c.light != null && fat.read(R36sBoot.lightOverlay(c.light)) != null ? c.light : null;
+        String id = c.boardId != null && r.board(c.boardId) != null ? c.boardId : null;
+        return new R36sBoot.CardLines(c.panel, c.clone, c.handheld, c.parts, light, id);
+    }
+
+    /**
+     * The card's own board lines {@code lines} put in the image's r36s-boot.txt, for an update whose
+     * board is not picked again (null: the card has none, nothing is written). Refused, with nothing
+     * written, for a value this doesn't know (the board is to be picked) or an image with no overlay
+     * for the card's panel, clone board or parts (an image older than the board the card has).
+     */
+    public static void keepBoard(BootFat fat, InstallerData.R36s r, R36sBoot.CardLines lines) throws IOException {
+        if (lines == null) return;
+        String unknown = R36sBoot.unknownIn(r, lines);
+        if (unknown != null) throw new CoreException(CoreException.Kind.KEPT_VALUE, unknown);
+        for (String overlay : R36sBoot.overlaysOf(r, lines)) {
+            if (fat.read(overlay) == null) throw new CoreException(CoreException.Kind.KEPT_OLDER, overlay);
+        }
+        String text = text(fat.read(r.bootTxt));
+        if (text == null) throw new CoreException(CoreException.Kind.IMAGE, "its boot partition has no " + r.bootTxt);
+        fat.put("", r.bootTxt, R36sBoot.keep(text, kept(fat, r, lines)).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Whether r36s-boot.txt reads back with the card's own lines {@code lines} as {@link #keepBoard} put them */
+    public static void checkKeptBoard(BootFat fat, InstallerData.R36s r, R36sBoot.CardLines lines) throws IOException {
+        if (lines == null) return;
+        String text = text(fat.read(r.bootTxt));
+        R36sBoot.CardLines c = kept(fat, r, lines);
+        boolean ok = text != null
+                && (c.panel == null || c.panel.equals(R36sBoot.panelIn(text)))
+                && (c.clone == null || c.clone.equals(R36sBoot.cloneIn(text)))
+                && (c.handheld == null || c.handheld.equals(R36sBoot.handheldIn(text)))
+                && (c.parts == null || c.parts.equals(R36sBoot.partsIn(text)))
+                && (c.light == null || c.light.equals(R36sBoot.lightIn(text)))
+                && (c.boardId == null || c.boardId.equals(R36sBoot.boardIdIn(text)));
+        if (!ok) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
+    }
+
+    /**
      * The file naming handheld {@code id}, which another's image carries (the Brick Pro on the
      * Brick's), refused when the image has no device tree for it: an image from before it, whose
      * card would boot the other's tree

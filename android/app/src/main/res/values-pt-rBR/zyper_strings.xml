@@ -251,4 +251,9 @@
     <string name="zy_update_not_it">O download não é o ZyperOS Installer %1$s.</string>
     <string name="zy_update_err_sum">Não foi possível conferir o download: %1$s.</string>
     <string name="zy_update_busy">Um cartão está sendo gravado. Instale quando terminar.</string>
+    <string name="zy_board_kept">Uma atualização mantém a placa que o cartão tem agora. Escolha uma só para mudar.</string>
+    <string name="zy_review_board_kept">Placa: a que o cartão tem agora.</string>
+    <string name="zy_review_board_kept_named">Placa: a que o cartão tem agora, %1$s.</string>
+    <string name="zy_err_kept_value">O cartão tem uma linha de placa que este app não conhece (%1$s). Volte à etapa da placa e escolha a placa. Nada foi gravado.</string>
+    <string name="zy_err_kept_older">Esta imagem é mais antiga que a placa do cartão: ela não tem %1$s. Escolha um ZyperOS mais novo ou escolha a placa na etapa da placa. Nada foi gravado.</string>
 </resources>

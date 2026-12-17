@@ -1,6 +1,7 @@
 package com.zyperos.installer
 
 import com.zyperos.installer.core.InstallerData
+import com.zyperos.installer.core.R36sBoot
 import eu.depau.etchdroid.R
 import com.zyperos.installer.ui.finishedOf
 import org.junit.Assert.assertEquals
@@ -246,5 +247,60 @@ class PagesTest {
         assertEquals("Plus panel", plan.panel!!.name)
         val said = finishedOf(Finished(true, wrote = true, plan = plan)).what
         assertEquals(Sentences(listOf(Res(R.string.zy_finished_fresh_what, plan.deviceName), Res(R.string.zy_finished_panel))), said)
+    }
+
+    private val r36sLines = R36sBoot.CardLines("4v22", null, "r36h", null, "blue", "hl-r36h-v21")
+    private val r36sCard = CardInfo(15_931_539_456, device = "r36s", label = "ZYPEROS", boardLines = r36sLines)
+
+    @Test
+    fun anUpdateKeepsTheBoardTheCardHasUntilOneIsPicked() {
+        val s = at(Step.BOARD, "r36s", reader(card = r36sCard))
+        assertEquals(Action.UPDATE, s.action)
+        assertTrue(pages.keepsBoard(s))
+        // The card's own board id is the row shown, and its lines go in the image
+        assertEquals("hl-r36h-v21", pages.boardFor(s)!!.id)
+        val plan = pages.plan(s)!!
+        assertTrue(plan.keeps)
+        assertEquals(r36sLines, plan.keepLines)
+        assertEquals("hl-r36h-v21", plan.keepBoard!!.id)
+        assertNull(plan.board)
+        assertNull(plan.writes)
+        // No motor while kept
+        assertFalse(pages.plan(s.copy(motor = true))!!.motor)
+        // A card with no board id (or one that is no board's) shows no row
+        val noId = s.copy(readers = listOf(reader(card = r36sCard.copy(boardLines = r36sLines.let { R36sBoot.CardLines("4v22", null, null, null, null, "future") }))))
+        assertNull(pages.boardFor(noId))
+        assertTrue(pages.plan(noId)!!.keeps)
+        // A card whose lines could not be read, or has none: kept, nothing to write
+        val unread = s.copy(readers = listOf(reader(card = r36sCard.copy(boardLines = null))))
+        assertTrue(pages.keepsBoard(unread))
+        assertNull(pages.boardFor(unread))
+        assertNull(pages.plan(unread)!!.keepLines)
+    }
+
+    @Test
+    fun aPickedBoardNotSureIncludedIsNotKeptAndAnEraseNeverKeeps() {
+        val s = at(Step.BOARD, "r36s", reader(card = r36sCard))
+        val notSure = s.copy(board = NOT_SURE)
+        assertFalse(pages.keepsBoard(notSure))
+        assertEquals(NOT_SURE, pages.boardFor(notSure)!!.id)
+        val p = pages.plan(notSure)!!
+        assertFalse(p.keeps)
+        assertNull(p.keepLines)
+        assertNull(p.keepBoard)
+        // A board picked is written as before, and takes a motor
+        val v21 = pages.plan(s.copy(board = "v21", motor = true))!!
+        assertFalse(v21.keeps)
+        assertEquals("v21", v21.board!!.id)
+        assertTrue(v21.motor)
+        // An erase starts on Not sure and keeps nothing
+        val erase = s.copy(action = Action.FRESH)
+        assertFalse(pages.keepsBoard(erase))
+        assertEquals(NOT_SURE, pages.boardFor(erase)!!.id)
+        assertFalse(pages.plan(erase)!!.keeps)
+        assertNull(pages.plan(erase)!!.keepLines)
+        // And a handheld whose board is not picked keeps nothing
+        assertFalse(pages.keepsBoard(at(Step.SOURCE)))
+        assertFalse(pages.plan(at(Step.SOURCE))!!.keeps)
     }
 }

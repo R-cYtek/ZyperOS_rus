@@ -251,4 +251,9 @@
     <string name="zy_update_not_it">다운로드한 파일이 ZyperOS Installer %1$s이(가) 아니에요.</string>
     <string name="zy_update_err_sum">다운로드를 확인할 수 없어요: %1$s.</string>
     <string name="zy_update_busy">카드에 쓰는 중이에요. 끝나면 설치하세요.</string>
+    <string name="zy_board_kept">업데이트하면 카드가 지금 쓰는 보드가 그대로 남아요. 바꾸려면 보드를 직접 고르세요.</string>
+    <string name="zy_review_board_kept">보드: 카드가 지금 쓰는 보드.</string>
+    <string name="zy_review_board_kept_named">보드: 카드가 지금 쓰는 보드, %1$s.</string>
+    <string name="zy_err_kept_value">카드에 이 앱이 모르는 보드 줄이 있어요(%1$s). 보드 단계로 돌아가 보드를 고르세요. 아무것도 쓰지 않았어요.</string>
+    <string name="zy_err_kept_older">이 이미지는 카드의 보드보다 오래됐어요. %1$s이(가) 없어요. 더 새로운 ZyperOS를 고르거나 보드 단계에서 보드를 고르세요. 아무것도 쓰지 않았어요.</string>
 </resources>

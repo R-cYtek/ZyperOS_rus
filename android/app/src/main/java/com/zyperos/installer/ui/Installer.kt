@@ -597,8 +597,11 @@ private fun BoardStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
             }
         }
     }
-    // A rumble motor the owner added, beside a board that can take one (r36s.rs's MOTOR): off until chosen
-    if (pages.motorFits(picked)) {
+    // An update that picks no board keeps the card's own lines
+    val keeps = pages.keepsBoard(s)
+    if (keeps) Hint(stringResource(R.string.zy_board_kept), z, modifier = Modifier.padding(bottom = 14.dp))
+    // A rumble motor the owner added, beside a board that can take one (r36s.rs's MOTOR): off until chosen, and not with the card's own board kept
+    if (!keeps && pages.motorFits(picked)) {
         Column(Modifier.padding(bottom = 14.dp)) {
             GroupHead(stringResource(R.string.zy_board_group_motor), z)
             Panel(z) {
@@ -782,6 +785,7 @@ private fun ReviewStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
     else stringResource(R.string.zy_review_release, s.release?.version ?: "")
     val rows = buildList {
         add(Triple(Step.DEVICE, R.string.zy_track_device, plan.deviceName + (plan.board?.let { " · " + pages.boardLabel(it) } ?: "")
+            + (plan.keepBoard?.let { " · " + pages.boardLabel(it) } ?: "")
             + (plan.panel?.let { " · " + it.name } ?: "")
             + (if (plan.motor) " · " + stringResource(R.string.zy_review_motor_added) else "")))
         add(Triple(Step.ACTION, R.string.zy_track_action, stringResource(if (fresh) R.string.zy_erase_install else R.string.zy_update_card)))
@@ -811,7 +815,9 @@ private fun ReviewStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
         }
     }
     val version = if (s.source == Source.FILE) s.image?.name ?: "" else stringResource(R.string.zy_zyperos_version, s.release?.version ?: "")
-    val board = (plan.board?.let { " " + stringResource(R.string.zy_review_board, pages.boardLabel(it)) } ?: "") +
+    val kept = if (!plan.keeps) "" else " " + (plan.keepBoard?.let { stringResource(R.string.zy_review_board_kept_named, pages.boardLabel(it)) }
+        ?: stringResource(R.string.zy_review_board_kept))
+    val board = (plan.board?.let { " " + stringResource(R.string.zy_review_board, pages.boardLabel(it)) } ?: "") + kept +
         (plan.panel?.let { " " + stringResource(R.string.zy_review_panel, it.name) } ?: "") +
         (if (plan.motor) " " + stringResource(R.string.zy_review_motor) else "")
     val what = if (fresh) stringResource(R.string.zy_review_erase_what, version, plan.deviceName) + board

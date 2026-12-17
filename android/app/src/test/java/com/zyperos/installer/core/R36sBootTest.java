@@ -175,4 +175,38 @@ public class R36sBootTest {
         assertEquals(cards, R36sBoot.withLight(text, null));
         assertEquals("zy_panel=4v22\nzy_light=green\n", R36sBoot.withLight("zy_panel=4v22\nzy_light=blue\n", "green"));
     }
+
+    @Test
+    public void readsTheSixLinesACardHas() {
+        assertNull(R36sBoot.cardLines("# nothing\n#zy_panel=0\nzy_panel=\nother=1\n"));
+        R36sBoot.CardLines c = R36sBoot.cardLines(
+                "zy_panel=2\n#zy_panel=0\nzy_panel=4v22\r\nzy_clone=v3pa\nzy_handheld=r36h\nzy_board=r46h\n zy_light=blue\nzy_board_id=v21\n");
+        assertEquals(new R36sBoot.CardLines("4v22", "v3pa", "r36h", "r46h", "blue", "v21"), c);
+        // One line is enough, and zy_board is not zy_board_id
+        assertEquals(new R36sBoot.CardLines(null, null, null, null, null, "v21"), R36sBoot.cardLines("zy_board_id=v21\n"));
+        assertEquals(new R36sBoot.CardLines(null, null, null, "r46h", null, null), R36sBoot.cardLines("zy_board=r46h\n"));
+    }
+
+    @Test
+    public void theCardsLinesGoUnderTheirExamplesAndNothingElseChanges() throws Exception {
+        InstallerData.R36s r = Repo.data().r36s;
+        String image = Repo.text("plastron/buildroot/board/r36s/" + r.bootTxt);
+        R36sBoot.CardLines c = new R36sBoot.CardLines("4v22", null, "r36h", "r46h", "blue", "hl-r36h-v21");
+        String text = R36sBoot.keep(image, c);
+        assertEquals(c, R36sBoot.cardLines(text));
+        List<String> l = lines(text);
+        assertEquals("zy_panel=4v22", l.get(l.indexOf("#zy_panel=0") + 1));
+        assertEquals("zy_handheld=r36h", l.get(l.indexOf("#zy_handheld=r36h") + 1));
+        assertEquals("zy_board_id=hl-r36h-v21", l.get(l.size() - 1));
+        // Taking the five lines out leaves the image's own file
+        List<String> rest = new ArrayList<>(l);
+        rest.removeIf(x -> x.startsWith("zy_panel=4v22") || x.startsWith("zy_handheld=r36h") || x.startsWith("zy_board=r46h")
+                || x.startsWith("zy_light=blue") || x.startsWith("zy_board_id="));
+        assertEquals(lines(image), rest);
+        // Again is the same, and the file's own line ends stay
+        assertEquals(text, R36sBoot.keep(text, c));
+        assertEquals("a=1\r\n#zy_panel=\r\nzy_panel=4\r\n", R36sBoot.keep("a=1\r\n#zy_panel=\r\n", new R36sBoot.CardLines("4", null, null, null, null, null)));
+        // A key the card has no line for stays as the image has it
+        assertEquals("zy_clone=v3pa\nzy_panel=0\n", R36sBoot.keep("zy_clone=v3pa\n", new R36sBoot.CardLines("0", null, null, null, null, null)));
+    }
 }
