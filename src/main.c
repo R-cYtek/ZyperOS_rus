@@ -7333,6 +7333,10 @@ int main(int argc, char *argv[])
 		 * cursor on ROW (src/homesys_screen.c) */
 		else if (!strcmp(argv[i], "--homesys-page") && i + 1 < argc)
 			shot_homesys = atoi(argv[++i]);
+		/* --ra-page ROW: MENU > Connections > RetroAchievements' page, the
+		 * cursor on ROW (src/signin_screen.c) */
+		else if (!strcmp(argv[i], "--ra-page") && i + 1 < argc)
+			shot_ra = atoi(argv[++i]);
 		/* --lights-page ROW: MENU > Side Lights' page, the cursor on ROW
 		 * (src/lights_screen.c) */
 		/* --sync KIND: Sync made up as KIND says (src/sync_screen.h), and
@@ -8821,6 +8825,7 @@ int main(int argc, char *argv[])
 	/* Before the scan, which titles each game by it */
 	game_names_load();
 	power_button_load();
+	progress_popups_load();
 	/* ZyperOS Installer's Systems step, on a card it erased: read once, at
 	 * the first start (launch.sh copied it), never in a shot */
 	if (!shot_path) homesys_setup();

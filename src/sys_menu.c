@@ -174,6 +174,25 @@ int sys_menu_ss_rows(bool have, const char *user, const char *status,
 	return n;
 }
 
+void sys_menu_ra_value(const char *name, bool again, char *out, size_t n)
+{
+	if (name && !again) snprintf(out, n, T(S_SYSMENU_SC_LINKED_AS), name);
+	else snprintf(out, n, "%s", again ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SIGN_IN));
+}
+
+int sys_menu_ra_rows(const char *account, bool popups, menu_row *out,
+                     rap_row *ids)
+{
+	int n = 0;
+
+	ids[n] = RAP_ACCOUNT;
+	out[n++] = (menu_row){ T(S_SYSMENU_SS_ACCOUNT), account, true };
+	ids[n] = RAP_PROGRESS;
+	out[n++] = (menu_row){ T(S_SYSMENU_PROGRESS_POPUPS),
+	                       popups ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
+	return n;
+}
+
 const char *const SNAP_SOUND_NAME[3] = { "muted", "quiet", "full" };
 /* What the Sound row says for each: the words above are the database's */
 static const str_id SNAP_SOUND_TEXT[3] = { S_SYSMENU_SN_MUTED, S_SYSMENU_SN_QUIET, S_SYSMENU_SN_FULL };
@@ -820,22 +839,19 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_DEVTOOLS]     = (menu_row){ T(S_SYSMENU_DEVTOOLS), NULL, true  };
 	full[PM_DEVELOPER]    = (menu_row){ T(S_SYSMENU_DEVELOPER),
 	                                   u->developer ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
-	/* The two accounts (DESIGN.md 11.53): the row is the account's page. Its
-	 * value says where the account is - Link (Sign in, RetroAchievements'
-	 * own word), Linked as and the name, Sign in again after a refusal - and
-	 * A does what that says (src/signin_screen.c). A build with no
-	 * ScreenScraper key says so, as Album Art's source does, and its A says
-	 * why no account can be linked: a kind that needs the account still has
-	 * a row to send the player to. */
+	/* The two accounts (DESIGN.md 11.53). The value says where the account
+	 * is - Link (Sign in, RetroAchievements' own word), Linked as and the
+	 * name, Sign in again after a refusal. A on ScreenScraper does what that
+	 * says; on RetroAchievements it opens its page, whose Account row does
+	 * (src/signin_screen.c). A build with no ScreenScraper key says so, as
+	 * Album Art's source does, and its A says why no account can be linked: a
+	 * kind that needs the account still has a row to send the player to. */
 	snprintf(b->ss, sizeof b->ss, "%s",
 	         u->ss_no_key ? T(S_SYSMENU_NOT_IN_BUILD) :
 	         u->ss_again  ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SC_LINK));
 	if (!u->ss_no_key && !u->ss_again && u->ss_in && u->ss_name)
 		snprintf(b->ss, sizeof b->ss, T(S_SYSMENU_SC_LINKED_AS), u->ss_name);
-	snprintf(b->ra, sizeof b->ra, "%s",
-	         u->ra_again ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SIGN_IN));
-	if (!u->ra_again && u->ra_in && u->ra_name)
-		snprintf(b->ra, sizeof b->ra, T(S_SYSMENU_SC_LINKED_AS), u->ra_name);
+	sys_menu_ra_value(u->ra_in ? u->ra_name : NULL, u->ra_again, b->ra, sizeof b->ra);
 	full[PM_SS] = (menu_row){ "ScreenScraper", b->ss, true };
 	full[PM_RA] = (menu_row){ "RetroAchievements", b->ra, true };
 	/* Ask or Automatic, stepped round; Automatic says its one risk once,

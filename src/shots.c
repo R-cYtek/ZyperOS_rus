@@ -49,6 +49,7 @@
 #include "nowplaying_looks.h"
 #include "nowplaying_screen.h"
 #include "homesys_screen.h"
+#include "signin_screen.h"
 #include "shots_screen.h"
 #include "levels.h"
 #include "osdbar.h"
@@ -125,6 +126,7 @@ int shot_tab_from = -1, shot_tab_ms;
  * Screen Colors' or its Look's list (DESIGN.md 11.42), the cursor on `row` */
 const char *shot_look, *shot_look_page;
 int shot_homesys = -1;     /* --homesys-page ROW: MENU > Home Systems' page */
+int shot_ra = -1;          /* --ra-page ROW: MENU > RetroAchievements' page */
 int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_lights_pick = -1; /* --lights-pick ROW: that row's list over it (--pick-at for its cursor) */
 const char *shot_sync;     /* --sync KIND: a page of Sync's (src/sync_screen.h) */
@@ -2068,6 +2070,7 @@ static void shot_compose_once(app *a)
 	}
 	if (shot_look_page) shot_draw_look(a);
 	if (shot_homesys >= 0) homesys_shot_draw(a, shot_homesys);
+	if (shot_ra >= 0) ra_shot_draw(a, shot_ra);
 	if (shot_lights >= 0) lights_shot_draw(a, shot_lights);
 	if (shot_sync) sync_shot(a, shot_sync);
 	if (shot_lights_pick >= 0) {

@@ -24,6 +24,7 @@ extern int shot_tab_ms;
 extern const char *shot_look;
 extern const char *shot_look_page;
 extern int shot_homesys;        /* --homesys-page ROW: MENU > Home Systems' page, or -1 */
+extern int shot_ra;             /* --ra-page ROW: MENU > RetroAchievements' page, or -1 */
 extern int shot_lights;         /* --lights-page ROW: MENU > LED Lights' page, or -1 */
 extern const char *shot_sync;   /* --sync KIND: a page of Sync's (src/sync_screen.h), or NULL */
 extern int shot_lights_pick;    /* --lights-pick ROW: that row's list over it, or -1 */

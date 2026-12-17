@@ -3237,7 +3237,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		break;
 	case PM_SYNC:         sync_row_open(a); return MENU_CHANGED;
 	case PM_SS:           return ss_account_row(a);
-	case PM_RA:           return ra_account_row(a);
+	case PM_RA:           return ra_screen(a);
 	case PM_LIGHTS:       lights_screen(a); break;
 	case PM_HOTKEYS:      hotkeys_screen(a); break;
 	case PM_STICKS:       stickcal_screen(a, NULL, NULL); break;

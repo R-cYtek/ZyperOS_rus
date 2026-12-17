@@ -769,8 +769,8 @@ static void zyperos_menu_online(void)
 	/* ONE ROW, DOWNLOADS, where Scraper was (and Box Art before it): the
 	 * runs, Video Snaps and SteamGridDB's key behind it (my pick in the
 	 * downloads lab, 2026-11-19: one door; DESIGN.md 11.53). The two
-	 * accounts are Connections' rows, each row the account's page (the
-	 * accounts lab, 2026-12-09), and the Achievements row is gone. */
+	 * accounts are Connections' rows (the accounts lab, 2026-12-09),
+	 * RetroAchievements' opening its page, and the Achievements row is gone. */
 	printf("the Downloads row and its screen:\n");
 	ck(PM_SCRAPER == PM_RANDOM + 1 && sys_menu_tab_of(PM_SCRAPER) == PT_GAMES,
 	   "Downloads is in Games, under Random Game");
@@ -863,6 +863,25 @@ static void zyperos_menu_online(void)
 		ck(!strcmp(val(&pr[0]), "tarik") && unlink == 1, "linked: the account, and Unlink");
 		m = sys_menu_ss_rows(false, NULL, NULL, pr, pid);
 		ck(!pr[0].live && !strcmp(val(&pr[0]), "Not in this build"), "a build without its key says so");
+	}
+	{
+		menu_row pr[RAP_ROWS];
+		rap_row pid[RAP_ROWS];
+		char v[96];
+		int m;
+
+		sys_menu_ra_value(NULL, false, v, sizeof v);
+		m = sys_menu_ra_rows(v, true, pr, pid);
+		ck(m == RAP_ROWS && pid[0] == RAP_ACCOUNT && pr[0].live && !strcmp(lbl(&pr[0]), "Account") &&
+		   !strcmp(val(&pr[0]), "Sign in"), "RetroAchievements' page: Account first, Sign in with none");
+		ck(pid[1] == RAP_PROGRESS && pr[1].live && !strcmp(lbl(&pr[1]), "Progress Pop-ups") &&
+		   !strcmp(val(&pr[1]), "On"), "then Progress Pop-ups, On");
+		sys_menu_ra_rows(v, false, pr, pid);
+		ck(!strcmp(val(&pr[1]), "Off"), "Off when it is");
+		sys_menu_ra_value("eric", false, v, sizeof v);
+		ck(!strcmp(v, "Linked as eric"), "signed in: Linked as and the name");
+		sys_menu_ra_value("eric", true, v, sizeof v);
+		ck(!strcmp(v, "Sign in again"), "refused: Sign in again, whoever it was");
 	}
 	{
 		menu_row sr[SG_ROWS];

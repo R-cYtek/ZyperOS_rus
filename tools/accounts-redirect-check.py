@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """check-accounts-redirect: a kind of download that needs an account sends
 the player to the account (DESIGN.md 11.53). The two accounts are rows of
-MENU > Connections, each row the account's page: Link, Sign in, Linked as and
-the name, Sign in again. A on Videos or on Names and Details with no
-ScreenScraper account, and on the Achievements page with no RetroAchievements
-account, closes the page and opens MENU on Connections with the cursor on the
-account's row (my pick in the accounts lab, 2026-12-09). Before, A there was
-a deny sound and nothing else, and the accounts were in Downloads' START
-Settings, where nothing said to look.
+MENU > Connections: Link, Sign in, Linked as and the name, Sign in again;
+ScreenScraper's is the account's page, RetroAchievements' opens one. A on
+Videos or on Names and Details with no ScreenScraper account, and on the
+Achievements page with no RetroAchievements account, closes the page and
+opens MENU on Connections with the cursor on the account's row (my pick in
+the accounts lab, 2026-12-09). Before, A there was a deny sound and nothing
+else, and the accounts were in Downloads' START Settings, where nothing said
+to look.
 
 The real launcher (build-native/zyperos, make native) in desk mode's dummy
 window, on the README's demonstration card, no account linked:
@@ -21,9 +22,9 @@ window, on the README's demonstration card, no account linked:
     at ScreenScraper, over the home; B: the systems row, NES under the
     cursor;
   - as the Brick, MENU, Downloads, Achievements: the Achievements page; A:
-    Connections at RetroAchievements; A there: the sign-in's keyboard
-    (RetroAchievements User); Done: the password next; MENU: nothing asked,
-    back on the row.
+    Connections at RetroAchievements; A there: its page, on Account; B:
+    back on the row; A, A: the sign-in's keyboard (RetroAchievements User);
+    Done: the password next; MENU: nothing asked, back on Account.
 Every wait is for an event, never a time or a count of frames
 (tools/deskwalk.py): the panel a key lands on, as desk's `state` says it
 (a menu's heading and the row under the cursor, Downloads' and the
@@ -173,15 +174,22 @@ def achievements_walk(binary, desk, tmp, base):
                      f'{name}: A with no account: MENU on Connections, the cursor on RetroAchievements '
                      f'({w.state().get("screen")}, {w.state().get("focus")})'):
             return
+        if not check(w.step('a', 'RetroAchievements', 'Account'),
+                     f'{name}: A on the row: its page, on Account'):
+            return
+        if not check(w.step('b', 'Connections', 'RetroAchievements') and
+                     w.step('a', 'RetroAchievements', 'Account'),
+                     f'{name}: B: back on the row, and A: the page again'):
+            return
         w.press('a')
         if not check(s.drew('RetroAchievements User'),
-                     f'{name}: A on the row: the sign-in\'s keyboard, its user name first'):
+                     f'{name}: A on Account: the sign-in\'s keyboard, its user name first'):
             return
         w.press('a')            # a letter: the key under the cursor
         w.press('start')        # Done
         check(s.drew('Password'), f'{name}: Done: the password next')
-        check(w.step('menu', 'Connections', 'RetroAchievements'),
-              f'{name}: MENU leaves the keyboard: back on the row')
+        check(w.step('menu', 'RetroAchievements', 'Account'),
+              f'{name}: MENU leaves the keyboard: back on Account')
         check('Signing in...' not in w.drawn(), f'{name}: and nothing was asked of RetroAchievements')
     finally:
         s.stop()

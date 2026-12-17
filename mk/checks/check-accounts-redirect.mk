@@ -4,5 +4,6 @@ CHECKS += check-accounts-redirect
 #| 2, MENU > Downloads, Videos, A: MENU on Connections with the cursor on ScreenScraper, wherever the
 #| device's Connections has it, and B closes onto the shelf; as the Brick, the same from a console's own
 #| menu (A on NES, MENU, Downloads), the ZyperOS menu over the home, B onto the systems row with NES
-#| under the cursor; the Achievements page's A: Connections at RetroAchievements, whose A opens the
-#| sign-in's keyboard (the user name, Done, the password next) and MENU leaves it with nothing asked
+#| under the cursor; the Achievements page's A: Connections at RetroAchievements, whose A opens its
+#| page and B there goes back; A on its Account opens the sign-in's keyboard (the user name, Done, the
+#| password next) and MENU leaves it with nothing asked

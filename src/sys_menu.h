@@ -655,6 +655,17 @@ typedef enum { SSP_NONE, SSP_ACCOUNT, SSP_STATUS, SSP_UNLINK } ssp_row;
 int sys_menu_ss_rows(bool have, const char *user, const char *status,
                      menu_row *out, ssp_row *ids);
 
+/* The RetroAchievements row's value, and its page's Account's: Sign in, Linked
+ * as and the name, or Sign in again. `name` NULL is signed out. */
+void sys_menu_ra_value(const char *name, bool again, char *out, size_t n);
+
+/* RetroAchievements' page: the account, and Progress Pop-ups, whether an
+ * achievement's count moving is said over the game (src/cheevos.h).
+ * `account` is sys_menu_ra_value's. */
+typedef enum { RAP_ACCOUNT, RAP_PROGRESS, RAP_ROWS } rap_row;
+int sys_menu_ra_rows(const char *account, bool popups, menu_row *out,
+                     rap_row *ids);
+
 /* SteamGridDB's page: the key, masked - its last four characters - and what
  * is known about it, Unlink, and where else a key can come from. `masked` is
  * NULL with no key; `state` is the status value ("works", "not checked",
