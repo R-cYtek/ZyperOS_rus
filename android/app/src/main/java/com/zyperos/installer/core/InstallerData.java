@@ -215,6 +215,55 @@ public final class InstallerData {
         }
     }
 
+    /** One screen panel a handheld's units come with */
+    public static final class Panel {
+        /** Its id, unique across the handhelds */
+        public final String id;
+        public final String name;
+        /** The line under its name: what tells it */
+        public final String what;
+        /** The zy_panel= value it gets, or null: the card's own default, nothing written */
+        public final String panel;
+        /** The file in the image's boot partition that drives it ("" for the default) */
+        public final String file;
+
+        Panel(Map<String, Object> o) {
+            id = Json.str(o, "id");
+            name = Json.str(o, "name");
+            what = Json.str(o, "what");
+            panel = Json.strOrNull(o, "panel");
+            file = Json.str(o, "file");
+        }
+
+        /** Whether picking it puts a line in the boot file */
+        public boolean writes() {
+            return panel != null;
+        }
+    }
+
+    /** A handheld's screen panels (the G350's, the RG35XX SP's) and the boot file their line goes in */
+    public static final class Panels {
+        /** The file at the boot partition's top (g350-boot.txt) */
+        public final String bootTxt;
+        /** The line's key (zy_panel) */
+        public final String key;
+        /** The panels, the card's own default first */
+        public final List<Panel> rows;
+
+        Panels(Map<String, Object> o) {
+            bootTxt = Json.str(o, "boot_txt");
+            key = Json.str(o, "key");
+            List<Panel> r = new ArrayList<>();
+            for (Object v : Json.list(o.get("rows"), "rows")) r.add(new Panel(Json.obj(v, "a panel")));
+            rows = Collections.unmodifiableList(r);
+        }
+
+        public Panel row(String id) {
+            for (Panel p : rows) if (p.id.equals(id)) return p;
+            return null;
+        }
+    }
+
     /** How a card names a handheld another's image carries: a file at the boot partition's top with one line */
     public static final class Carried {
         /** The file (brick-boot.txt) */
@@ -275,6 +324,8 @@ public final class InstallerData {
     public final int updateThrough;
     public final Carried carried;
     public final R36s r36s;
+    /** The screen panels of the handhelds that have them, by handheld id */
+    private final Map<String, Panels> panels;
     public final Closed closed;
     /** The home's systems, in its order (config/systems.cfg's) */
     public final List<HomeSystem> systems;
@@ -292,6 +343,13 @@ public final class InstallerData {
         updateThrough = (int) Json.num(o, "update_through");
         carried = new Carried(Json.obj(o.get("carried"), "carried"));
         r36s = new R36s(Json.obj(o.get("r36s"), "r36s"));
+        Map<String, Panels> pn = new java.util.LinkedHashMap<>();
+        if (o.get("panels") != null) {
+            for (Map.Entry<String, Object> e : Json.obj(o.get("panels"), "panels").entrySet()) {
+                pn.put(e.getKey(), new Panels(Json.obj(e.getValue(), "a handheld's panels")));
+            }
+        }
+        panels = Collections.unmodifiableMap(pn);
         closed = new Closed(Json.obj(o.get("closed"), "closed"));
         List<HomeSystem> sys = new ArrayList<>();
         for (Object v : Json.list(o.get("systems"), "systems")) sys.add(new HomeSystem(Json.obj(v, "a system")));
@@ -302,6 +360,11 @@ public final class InstallerData {
 
     public static InstallerData parse(String json) {
         return new InstallerData(Json.obj(Json.parse(json), "the file"));
+    }
+
+    /** The screen panels of handheld {@code id}, or null for a handheld with none to pick */
+    public Panels panels(String id) {
+        return id == null ? null : panels.get(id);
     }
 
     public Handheld handheld(String id) {

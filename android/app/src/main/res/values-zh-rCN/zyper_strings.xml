@@ -88,6 +88,8 @@
     <string name="zy_board_clone_tested">dArkOS 可以在上面运行。尚未用 ZyperOS 试过。</string>
     <string name="zy_board_clone_untested">尚未用 ZyperOS 或 dArkOS 试过。</string>
     <string name="zy_board_hint_black">如果屏幕一直是黑的，请选择另一块主板，再安装一次。</string>
+    <string name="zy_panel_title">你的 %1$s 用的是哪种屏幕面板？</string>
+    <string name="zy_panel_sub">机器会配两种面板中的一种，而卡无法分辨你的是哪一种。如果屏幕一直是黑的，请换另一个再安装一次。</string>
 
     <!-- Which ZyperOS -->
     <string name="zy_source_title">哪个 ZyperOS？</string>
@@ -143,6 +145,7 @@
     <string name="zy_review_erase_what">上面的所有内容都会被擦除。然后装入适用于 %2$s 的 %1$s。</string>
     <string name="zy_review_update_what">%1$s 会替换存储卡上的系统。游戏、音乐和存档会保留。</string>
     <string name="zy_review_board">主板：%1$s。</string>
+    <string name="zy_review_panel">屏幕面板：%1$s。</string>
     <string name="zy_review_motor_added">已加装振动马达</string>
     <string name="zy_review_motor">你加装的振动马达只在游戏中转动，不会一直转。</string>
     <string name="zy_review_erase_tick">擦除 %1$s，%2$s</string>
@@ -192,6 +195,7 @@
     <string name="zy_finished_update_what">把它放进 %1$s 并开机。游戏、音乐和存档和之前一样。</string>
     <string name="zy_finished_put_in">把它放进你的掌机并开机。</string>
     <string name="zy_finished_board">如果屏幕一直是黑的，请选择另一块主板，再安装一次。</string>
+    <string name="zy_finished_panel">如果屏幕一直是黑的，请换另一种屏幕面板再安装一次。</string>
     <string name="zy_done">完成</string>
     <string name="zy_stopped">已停止</string>
     <string name="zy_stopped_nothing">未写入任何内容。</string>

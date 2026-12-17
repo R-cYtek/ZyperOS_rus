@@ -95,6 +95,7 @@ interface Actions {
     fun card(key: String) {}
     fun action(a: Action) {}
     fun board(id: String) {}
+    fun panel(id: String) {}
     fun motor() {}
     fun release() {}
     fun file() {}
@@ -563,6 +564,8 @@ private fun ActionStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
 /** The R36S's boards: the names printed on its boards, the most common first, then the rest, the clone boards, then each panel */
 @Composable
 private fun BoardStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
+    // A handheld whose units come with one of a few screen panels: its panels, no boards
+    if (pages.panelRows(s).isNotEmpty()) return PanelStep(s, pages, z, act)
     Head(stringResource(R.string.zy_board_title, pages.deviceName(s.device)), stringResource(R.string.zy_board_sub), z)
     val r = pages.data.r36s
     val picked = pages.boardFor(s)
@@ -607,6 +610,16 @@ private fun BoardStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
         }
     }
     Hint(stringResource(R.string.zy_board_hint_black), z)
+}
+
+/** A handheld's screen panels, the card's own default first: each one's name and what its handheld's docs say tells it */
+@Composable
+private fun PanelStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
+    Head(stringResource(R.string.zy_panel_title, pages.deviceName(s.device)), stringResource(R.string.zy_panel_sub), z)
+    val picked = pages.panelFor(s)
+    Panel(z) {
+        for (p in pages.panelRows(s)) Choice(z, p.name, p.what, null, on = picked?.id == p.id) { act.panel(p.id) }
+    }
 }
 
 /** Which ZyperOS: the latest release, or an image file on the phone */
@@ -769,6 +782,7 @@ private fun ReviewStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
     else stringResource(R.string.zy_review_release, s.release?.version ?: "")
     val rows = buildList {
         add(Triple(Step.DEVICE, R.string.zy_track_device, plan.deviceName + (plan.board?.let { " · " + pages.boardLabel(it) } ?: "")
+            + (plan.panel?.let { " · " + it.name } ?: "")
             + (if (plan.motor) " · " + stringResource(R.string.zy_review_motor_added) else "")))
         add(Triple(Step.ACTION, R.string.zy_track_action, stringResource(if (fresh) R.string.zy_erase_install else R.string.zy_update_card)))
         add(Triple(Step.SOURCE, R.string.zy_track_source, zyperos))
@@ -798,6 +812,7 @@ private fun ReviewStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
     }
     val version = if (s.source == Source.FILE) s.image?.name ?: "" else stringResource(R.string.zy_zyperos_version, s.release?.version ?: "")
     val board = (plan.board?.let { " " + stringResource(R.string.zy_review_board, pages.boardLabel(it)) } ?: "") +
+        (plan.panel?.let { " " + stringResource(R.string.zy_review_panel, it.name) } ?: "") +
         (if (plan.motor) " " + stringResource(R.string.zy_review_motor) else "")
     val what = if (fresh) stringResource(R.string.zy_review_erase_what, version, plan.deviceName) + board
     else stringResource(R.string.zy_review_update_what, version) + board
@@ -1036,6 +1051,7 @@ fun finishedOf(f: Finished): FinishedView {
                 Res(if (fresh) R.string.zy_finished_fresh_what else R.string.zy_finished_update_what, plan.deviceName)
             )
             if (plan.board != null) parts += Res(R.string.zy_finished_board)
+            if (plan.panel != null) parts += Res(R.string.zy_finished_panel)
             FinishedView(
                 true, Res(if (fresh) R.string.zy_finished_fresh else R.string.zy_finished_update),
                 Res(R.string.zy_finished_held), false, Sentences(parts),

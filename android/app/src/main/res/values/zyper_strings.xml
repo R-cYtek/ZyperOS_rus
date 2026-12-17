@@ -88,6 +88,8 @@
     <string name="zy_board_clone_tested">dArkOS runs on it. Not tried with ZyperOS yet.</string>
     <string name="zy_board_clone_untested">Not tried with ZyperOS or dArkOS yet.</string>
     <string name="zy_board_hint_black">If the screen stays black, pick another board and install again.</string>
+    <string name="zy_panel_title">Which screen panel does your %1$s have?</string>
+    <string name="zy_panel_sub">Units come with one of two panels, and the card can\'t tell which one yours has. If the screen stays black, install again with the other.</string>
 
     <!-- Which ZyperOS -->
     <string name="zy_source_title">Which ZyperOS?</string>
@@ -143,6 +145,7 @@
     <string name="zy_review_erase_what">Everything on it is erased. Then %1$s for the %2$s goes on.</string>
     <string name="zy_review_update_what">%1$s replaces the system on it. The games, music and saves stay.</string>
     <string name="zy_review_board">Board: %1$s.</string>
+    <string name="zy_review_panel">Screen panel: %1$s.</string>
     <string name="zy_review_motor_added">rumble motor added</string>
     <string name="zy_review_motor">Your added rumble motor runs in games, not all the time.</string>
     <string name="zy_review_erase_tick">Erase %1$s, %2$s</string>
@@ -192,6 +195,7 @@
     <string name="zy_finished_update_what">Put it in the %1$s and turn it on. The games, music and saves are as they were.</string>
     <string name="zy_finished_put_in">Put it in your handheld and turn it on.</string>
     <string name="zy_finished_board">If the screen stays black, pick another board and install again.</string>
+    <string name="zy_finished_panel">If the screen stays black, install again with the other screen panel.</string>
     <string name="zy_done">Done</string>
     <string name="zy_stopped">Stopped</string>
     <string name="zy_stopped_nothing">Nothing was written.</string>

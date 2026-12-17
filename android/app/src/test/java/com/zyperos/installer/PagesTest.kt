@@ -2,6 +2,7 @@ package com.zyperos.installer
 
 import com.zyperos.installer.core.InstallerData
 import eu.depau.etchdroid.R
+import com.zyperos.installer.ui.finishedOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -190,5 +191,60 @@ class PagesTest {
         val drive = reader(card = CardInfo(0, flashDrive = true))
         assertFalse(pages.choosable(drive))
         assertEquals(Res(R.string.zy_flash_drive) to true, pages.describe(drive))
+    }
+
+    @Test
+    fun theBoardStepAlsoAppliesToAHandheldWithScreenPanels() {
+        val flow = listOf(Step.DEVICE, Step.CARD, Step.ACTION, Step.BOARD, Step.SOURCE, Step.EXTRAS, Step.REVIEW)
+        for (id in listOf("g350", "rg35xxsp")) {
+            val s = at(Step.ACTION, id, reader(card = blank)).copy(action = Action.UPDATE)
+            assertEquals(id, flow, pages.flow(s))
+            // No boards, no motor: only the handheld's panels
+            assertTrue(pages.boards(s).isEmpty())
+            assertEquals(data.panels(id)!!.rows, pages.panelRows(s))
+        }
+        assertFalse(pages.applies(at(Step.ACTION), Step.BOARD))
+        assertTrue(pages.panelRows(at(Step.ACTION)).isEmpty())
+        assertNull(pages.panelFor(at(Step.ACTION)))
+        // The R36S's board step is as it was
+        val r36s = at(Step.ACTION, "r36s", reader(card = blank))
+        assertTrue(pages.applies(r36s, Step.BOARD))
+        assertTrue(pages.panelRows(r36s).isEmpty())
+        assertNull(pages.plan(r36s.copy(action = Action.FRESH, step = Step.REVIEW))!!.panel)
+    }
+
+    @Test
+    fun theFirstPanelIsTheDefaultAndAPickedOneGoesInThePlan() {
+        val s = at(Step.BOARD, "g350", reader(card = blank)).copy(action = Action.FRESH)
+        val rows = data.panels("g350")!!.rows
+        assertEquals(rows[0], pages.panelFor(s))
+        assertNull(pages.plan(s)!!.panel!!.panel)
+        val picked = s.copy(panel = rows[1].id)
+        assertEquals(rows[1], pages.panelFor(picked))
+        assertEquals(rows[1], pages.plan(picked)!!.panel)
+        // A pick left from another handheld is no pick here
+        assertEquals(rows[0], pages.panelFor(s.copy(panel = "rg35xxsp-v2")))
+    }
+
+    @Test
+    fun anUpdateStartsOnThePanelTheCardsOwnFilePicks() {
+        val rows = data.panels("g350")!!.rows
+        val card = CardInfo(15_931_539_456, device = "g350", label = "ZYPEROS", panel = rows[1].id)
+        val update = at(Step.BOARD, "g350", reader(card = card))
+        assertEquals(Action.UPDATE, update.action)
+        assertEquals(rows[1], pages.panelFor(update))
+        // The player's own pick, the first row included, stands
+        assertEquals(rows[0], pages.panelFor(update.copy(panel = rows[0].id)))
+        // An erase starts on the card's own default
+        assertEquals(rows[0], pages.panelFor(update.copy(action = Action.FRESH)))
+    }
+
+    @Test
+    fun theFinishedScreenSaysWhatToDoIfThePanelStaysBlack() {
+        val s = at(Step.REVIEW, "rg35xxsp", reader(card = blank)).copy(action = Action.FRESH)
+        val plan = pages.plan(s)!!
+        assertEquals("Plus panel", plan.panel!!.name)
+        val said = finishedOf(Finished(true, wrote = true, plan = plan)).what
+        assertEquals(Sentences(listOf(Res(R.string.zy_finished_fresh_what, plan.deviceName), Res(R.string.zy_finished_panel))), said)
     }
 }

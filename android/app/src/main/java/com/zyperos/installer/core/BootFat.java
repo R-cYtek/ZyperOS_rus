@@ -23,7 +23,65 @@ import java.util.Set;
  * them with no clock, so the same edit makes the same bytes.
  */
 public final class BootFat {
-    private final RandomAccessFile f;
+    /** What this reads and writes through: a file in the image's head, or (read only) a card's bytes */
+    private interface Io {
+        void seek(long at) throws IOException;
+
+        void readFully(byte[] b) throws IOException;
+
+        void readFully(byte[] b, int off, int len) throws IOException;
+
+        void write(byte[] b) throws IOException;
+    }
+
+    private static Io over(RandomAccessFile raf) {
+        return new Io() {
+            public void seek(long at) throws IOException {
+                raf.seek(at);
+            }
+
+            public void readFully(byte[] b) throws IOException {
+                raf.readFully(b);
+            }
+
+            public void readFully(byte[] b, int off, int len) throws IOException {
+                raf.readFully(b, off, len);
+            }
+
+            public void write(byte[] b) throws IOException {
+                raf.write(b);
+            }
+        };
+    }
+
+    /** A card's bytes, read only: a write is refused */
+    private static Io over(CardProbe.Disk disk) {
+        return new Io() {
+            private long at;
+
+            public void seek(long to) {
+                at = to;
+            }
+
+            public void readFully(byte[] b) throws IOException {
+                readFully(b, 0, b.length);
+            }
+
+            public void readFully(byte[] b, int off, int len) throws IOException {
+                if (len == 0) return;
+                if (at + len > disk.size()) throw new java.io.EOFException("The card ended early.");
+                byte[] got = disk.read(at, len);
+                System.arraycopy(got, 0, b, off, len);
+                at += len;
+            }
+
+            public void write(byte[] b) throws IOException {
+                throw new IOException("A card is only read here.");
+            }
+        };
+    }
+
+    private final Io f;
     private final long partStart;
     private int bps, spc, clusterBytes, rootEntries, nfats;
     private long fatStart, fatSectors, rootStart, dataStart, clusterCount, rootCluster;
@@ -31,7 +89,7 @@ public final class BootFat {
     private byte[] fat;
     private boolean dirty;
 
-    private BootFat(RandomAccessFile f, long partStart) {
+    private BootFat(Io f, long partStart) {
         this.f = f;
         this.partStart = partStart;
     }
@@ -41,7 +99,19 @@ public final class BootFat {
     }
 
     /** The FAT volume that starts at byte {@code partStart} of {@code f} */
-    public static BootFat open(RandomAccessFile f, long partStart) throws IOException {
+    public static BootFat open(RandomAccessFile file, long partStart) throws IOException {
+        return open(over(file), partStart);
+    }
+
+    /**
+     * The FAT volume that starts at byte {@code partStart} of a card, to read files from (the boot
+     * file a card's panel is read from): {@link #put} and {@link #flush} refuse
+     */
+    public static BootFat open(CardProbe.Disk disk, long partStart) throws IOException {
+        return open(over(disk), partStart);
+    }
+
+    private static BootFat open(Io f, long partStart) throws IOException {
         BootFat t = new BootFat(f, partStart);
         byte[] b = new byte[512];
         f.seek(partStart);

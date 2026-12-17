@@ -106,4 +106,26 @@ public final class BootLines {
         if (h.board == null) checkCarried(fat, data.carried, h.id);
         else checkBoard(fat, data.r36s, data.r36s.board(h.board));
     }
+
+    /**
+     * The boot file of {@code panels} picking {@code row}, a screen panel that writes (the G350's
+     * and the RG35XX SP's second ones), refused when the image has no file for it (an image from
+     * before it) or no boot file, with nothing written
+     */
+    public static void panel(BootFat fat, InstallerData.Panels panels, InstallerData.Panel row) throws IOException {
+        if (row.panel == null || panels.row(row.id) == null) throw new CoreException(CoreException.Kind.NO_OVERLAY, row.id);
+        String text = text(fat.read(panels.bootTxt));
+        if (text == null) throw new CoreException(CoreException.Kind.IMAGE, "its boot partition has no " + panels.bootTxt);
+        if (fat.read(row.file) == null) throw new CoreException(CoreException.Kind.NO_OVERLAY, row.file);
+        fat.put("", panels.bootTxt, PanelBoot.withPanel(panels, text, row).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Whether the boot file reads back picking {@code row} */
+    public static void checkPanel(BootFat fat, InstallerData.Panels panels, InstallerData.Panel row) throws IOException {
+        if (row.panel == null) throw new CoreException(CoreException.Kind.NO_OVERLAY, row.id);
+        String text = text(fat.read(panels.bootTxt));
+        if (text == null || !row.panel.equals(PanelBoot.panelIn(panels, text))) {
+            throw new CoreException(CoreException.Kind.READ_BACK, panels.bootTxt);
+        }
+    }
 }
