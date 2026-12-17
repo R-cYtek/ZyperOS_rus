@@ -2320,7 +2320,7 @@ its own save and says so: **Made on ... with other BIOS files**.
 **Status** on the Sync page (and Sync's row in MENU) says **Up to date**
 when every device you sync with was reached and has everything. If one was
 not reached, it says when it last synced, and after a few minutes it names
-the device: **Den PC: not seen for 3 h**. **Sync Now** makes the handheld
+the device: **Den PC: not seen** (Devices says when it was last seen). **Sync Now** makes the handheld
 look at every folder at once and try to reach every device that is not
 connected; the row says **Checking...** until that is done.
 

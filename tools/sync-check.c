@@ -18,7 +18,7 @@
  *     its time renewed at every check with nothing moved, and gone as a
  *     device goes, something moves or the engine stops; a check that did
  *     not reach every device says Synced ... ago, and names the one not
- *     seen longest ("Den PC: not seen for 3 h") only once it was away
+ *     seen longest ("Den PC: not seen") only once it was away
  *     SYNCSTAT_AWAY_S while the engine ran that long; a device never seen
  *     never named; when a device not connected was last seen;
  *   - Favorites and Play Time between two handhelds' own databases: a
@@ -227,28 +227,28 @@ static void check_up_to_date(void)
 	syncstat_value(&st, SR_RUN, t, 60, v, sizeof v);
 	CHECK(!strcmp(v, "Synced just now"), "the engine on a minute: Den PC not named yet (it may come), got %s", v);
 	syncstat_value(&st, SR_RUN, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
-	snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY_HOURS), "Den PC", 3);
-	CHECK(!strcmp(v, want) && !strcmp(v, "Den PC: not seen for 3 h"),
+	snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY), "Den PC");
+	CHECK(!strcmp(v, want) && !strcmp(v, "Den PC: not seen"),
 	      "the engine on SYNCSTAT_AWAY_S: \"%s\", got \"%s\"", want, v);
 	syncstat_value(&st, SR_WAIT_BATTERY, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
 	CHECK(!strcmp(v, "Battery low"), "a wait says the wait, got %s", v);
-	/* Away just under the line: not named; just over: by minutes */
+	/* Away just under the line: not named; just over: named */
 	two[0].seen = t - SYNCSTAT_AWAY_S + 1;
 	syncstat_check(&st, two, 2, true, t);
 	syncstat_value(&st, SR_RUN, t, 3600, v, sizeof v);
 	CHECK(!strcmp(v, "Synced just now"), "away %d s: not named, got %s", SYNCSTAT_AWAY_S - 1, v);
 	syncstat_value(&st, SR_RUN, t + 1, 3600, v, sizeof v);
-	CHECK(!strcmp(v, "Den PC: not seen for 6 min"), "away %d s: named, got %s", SYNCSTAT_AWAY_S, v);
+	CHECK(!strcmp(v, "Den PC: not seen"), "away %d s: named, got %s", SYNCSTAT_AWAY_S, v);
 	two[0].seen = t - 3 * 86400;
 	syncstat_check(&st, two, 2, true, t);
 	syncstat_value(&st, SR_RUN, t, 3600, v, sizeof v);
-	CHECK(!strcmp(v, "Den PC: not seen for 3 d"), "three days: %s", v);
+	CHECK(!strcmp(v, "Den PC: not seen"), "three days: %s", v);
 	/* Two away: the one seen longest ago */
 	two[1].reached = two[1].matched = false;
 	two[1].seen = t - 5 * 86400;
 	syncstat_check(&st, two, 2, true, t);
 	syncstat_value(&st, SR_RUN, t, 3600, v, sizeof v);
-	CHECK(!strcmp(v, "Brick 0C11: not seen for 5 d") && st.last_done == t,
+	CHECK(!strcmp(v, "Brick 0C11: not seen") && st.last_done == t,
 	      "two away: the one seen longest ago, got %s; nothing reached, no new time", v);
 	/* A device never seen here is never named */
 	two[1].seen = 0;

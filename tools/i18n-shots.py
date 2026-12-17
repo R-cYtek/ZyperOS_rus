@@ -805,7 +805,7 @@ for _k in ("page", "off", "page-starting", "page-failed", "page-card-full", "pag
            "loading-bios", "what-bios", "needs-net", "turn-on"):
     EXTRA.setdefault("sync-" + _k, ("demo", "PS1", ["--sync", _k]))
 for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", "needs-wifi", "starting", "failed",
-           "card-full", "up-to-date", "away", "away-min", "away-days"):
+           "card-full", "up-to-date", "away"):
     EXTRA.setdefault("sync-row-" + _v, ("demo", "PS1", ["--sync", "value-" + _v, "--menu", "Sync"]))
 EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu", "Sync"]))
 # A second card (DESIGN.md "A second card", 2026-12-10): its question with

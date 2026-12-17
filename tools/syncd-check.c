@@ -879,7 +879,7 @@ int main(int argc, char **argv)
 				clock_skip += SYNCSTAT_AWAY_S * 1000u;
 				pass(&f, 100);
 				syncd_value(v, sizeof v);
-				snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY_HOURS), "Zima Server", 3);
+				snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY), "Zima Server");
 				CHECK(!strcmp(v, want), "the engine on %d s, the server away 3 h: \"%s\", got \"%s\"",
 				      SYNCSTAT_AWAY_S, want, v);
 

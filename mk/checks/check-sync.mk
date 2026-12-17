@@ -9,8 +9,8 @@ CHECKS += check-sync
 #| 17% run); the ring, a sync cut short in warning until it finishes, and the row's words; Up to
 #| Date once a check finds every paired device reached and matched, its time renewed at each check
 #| with nothing moved, gone as a device goes, files move or the engine stops; a check that does not
-#| reach every one says Synced ... ago, and names the one not seen longest ("Den PC: not seen for 3
-#| h") only once it was away 6 min while the engine ran 6 min (`SYNCSTAT_AWAY_S`); a device's last
+#| reach every one says Synced ... ago, and names the one not seen longest ("Den PC: not seen")
+#| only once it was away 6 min while the engine ran 6 min (`SYNCSTAT_AWAY_S`); a device's last
 #| seen time on Devices; Favorites and Play Time
 #| between two handhelds' own libraries (a favorite and its removal travel, the newer word wins,
 #| a session added on the other and listed only by the one that played it, a second pass writes

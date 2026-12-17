@@ -110,44 +110,18 @@ it = %d g fa
 vi = %d ngày trước
 ko = %d일 전 동기화됨
 
-[sync.value_away_min]
-note = Sync's row value when one of the devices it syncs with has not been reached for a while: %s is that device's own name ("Den PC", "Brick 0C11"), %d how many minutes since this handheld last saw it (6 to 59). The name comes first in every language. A short unit, no plural: it shares the row with the row's name.
-en = %s: not seen for %d min
-zh-Hans = %s：%d 分钟未连接
-es = %s: ausente hace %d min
-pt-BR = %s: ausente há %d min
-fr = %s\u00a0: absent depuis %d min
-de = %s: seit %d Min. nicht da
-ja = %s：%d 分間未接続
-it = %s: assente da %d min
-vi = %s: vắng %d phút
-ko = %s: %d분째 연결 안 됨
-
-[sync.value_away_hours]
-note = The same, %d hours since this handheld last saw the device named %s (1 to 23). A short unit, no plural.
-en = %s: not seen for %d h
-zh-Hans = %s：%d 小时未连接
-es = %s: ausente hace %d h
-pt-BR = %s: ausente há %d h
-fr = %s\u00a0: absent depuis %d h
-de = %s: seit %d Std. nicht da
-ja = %s：%d 時間未接続
-it = %s: assente da %d h
-vi = %s: vắng %d giờ
-ko = %s: %d시간째 연결 안 됨
-
-[sync.value_away_days]
-note = The same, %d days since this handheld last saw the device named %s. A short unit, no plural.
-en = %s: not seen for %d d
-zh-Hans = %s：%d 天未连接
-es = %s: ausente hace %d d
-pt-BR = %s: ausente há %d d
-fr = %s\u00a0: absent depuis %d j
-de = %s: seit %d T. nicht da
-ja = %s：%d 日間未接続
-it = %s: assente da %d g
-vi = %s: vắng %d ngày
-ko = %s: %d일째 연결 안 됨
+[sync.value_away]
+note = Sync's row value when one of the devices it syncs with has not been reached for 6 minutes or more: %s is that device's own name ("Den PC", "Brick 0C11"). The name comes first in every language. Short: it shares MENU's row with the row's name, and Devices says when it was last seen.
+en = %s: not seen
+zh-Hans = %s：未连接
+es = %s: ausente
+pt-BR = %s: ausente
+fr = %s\u00a0: absent
+de = %s: nicht da
+ja = %s：未接続
+it = %s: assente
+vi = %s: vắng mặt
+ko = %s: 연결 안 됨
 
 [sync.value_battery]
 note = Sync's row value while it waits: off the charger with the battery under 5%, about to run out. Starts with a capital.

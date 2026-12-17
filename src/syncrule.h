@@ -15,7 +15,7 @@
  * and while there is no network.
  *
  * What it says: the row's value is the state, never "On" (Off, Up to date,
- * Synced 2 min ago, Syncing 40%, Not finished, Server: not seen for 3 h,
+ * Synced 2 min ago, Syncing 40%, Not finished, Server: not seen,
  * Needs Wi-Fi); the top bar's mark is two arrows round a circle while files
  * move, with File Transfer's ring swept as far as they have, and in the
  * warning color, with no ring, after a sync was cut short (Wi-Fi lost
@@ -102,7 +102,7 @@ typedef struct {
 } syncstat;
 
 /* A paired device not reached that long, while the engine ran that long, is
- * named on the row ("Server: not seen for 3 h"). Sync asks for nothing on a
+ * named on the row ("Server: not seen"). Sync asks for nothing on a
  * timer: it follows Syncthing's events with a request that Syncthing answers
  * as an event comes (src/syncd.c, EV_WAIT_S only its wait when none comes),
  * and checks the devices at each, so what it knows is Syncthing's own. The
@@ -167,7 +167,7 @@ sync_mark syncstat_mark(const syncstat *s, sync_run r, int *pct);
 
 /* MENU's row value for `r` and these files, into `out`: the words come from
  * src/i18n (Off, Needs Wi-Fi, Syncing 40%, Not finished, Up to date, Server:
- * not seen for 3 h, Synced 2 min ago, Not synced yet, Battery low, Cooling
+ * not seen, Synced 2 min ago, Not synced yet, Battery low, Cooling
  * down). `ran_s`: how long the engine has run since it last went on (0
  * while it is stopped): a device away is named only once the engine had
  * SYNCSTAT_AWAY_S to reach it, never as it wakes. */

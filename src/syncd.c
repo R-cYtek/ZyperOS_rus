@@ -4057,11 +4057,10 @@ void syncd_shot(const char *kind)
 		/* every paired device reached and matched at the last check */
 		g.st.up = true;
 		g.st.up_at = now - 20;
-	} else if (!strncmp(kind, "value-away", 10) || !strcmp(kind, "page-away")) {
-		/* Den PC not reached for 20 min, 3 h or 3 d, the engine running long */
+	} else if (!strcmp(kind, "value-away") || !strcmp(kind, "page-away")) {
+		/* Den PC not reached for 3 h, the engine running long */
 		snprintf(g.st.away, sizeof g.st.away, "Den PC");
-		g.st.away_seen = now - (!strcmp(kind, "value-away-min") ? 20 * 60
-		                        : !strcmp(kind, "value-away-days") ? 3 * 86400 + 600 : 3 * 3600 + 300);
+		g.st.away_seen = now - 3 * 3600 - 300;
 	}
 	/* Sync Now pressed, its job not done yet: its row says so */
 	g.now_job = 0;

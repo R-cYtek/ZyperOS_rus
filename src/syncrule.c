@@ -270,12 +270,11 @@ void syncstat_value(const syncstat *s, sync_run r, long long now, long long ran_
 		return;
 	}
 	/* One not reached for long, while the engine had that long to reach
-	 * it: by its name */
+	 * it: by its name alone, as MENU's row has room for little more than
+	 * the name beside "Synchronisierung"; Devices says when it was seen */
 	ago = now - s->away_seen;
 	if (r == SR_RUN && s->away[0] && s->away_seen > 0 && ran_s >= SYNCSTAT_AWAY_S && ago >= SYNCSTAT_AWAY_S) {
-		if (ago < 3600)       snprintf(out, n, T(S_SYNC_VALUE_AWAY_MIN), s->away, (int)(ago / 60));
-		else if (ago < 86400) snprintf(out, n, T(S_SYNC_VALUE_AWAY_HOURS), s->away, (int)(ago / 3600));
-		else                  snprintf(out, n, T(S_SYNC_VALUE_AWAY_DAYS), s->away, (int)(ago / 86400));
+		snprintf(out, n, T(S_SYNC_VALUE_AWAY), s->away);
 		return;
 	}
 	if (s->last_done <= 0) {

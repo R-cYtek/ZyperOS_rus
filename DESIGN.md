@@ -12468,7 +12468,7 @@ on an image that should have it and has not). The engine is
 the card's files to other devices. Its value is the state, never "On": Off,
 Starting... while Syncthing comes up, Could not start when it ended or
 refused before it answered, Up to date, Synced 2 min ago, Syncing 40%, Not
-finished, Den PC: not seen for 3 h, Not synced yet, Battery low, Cooling
+finished, Den PC: not seen, Not synced yet, Battery low, Cooling
 down, Needs Wi-Fi. With no radio and no other network (an R36S with
 no adapter) the row stays, dead, saying Needs Wi-Fi, and A says what it
 needs: a Wi-Fi adapter, or a phone's USB tethering (any network will do).
@@ -12533,8 +12533,12 @@ anything moved or not. A device gone, files moving, the engine stopped
 When a check does not reach every paired device, the row says when this
 one last synced with the ones it reached (Synced 2 h ago, never Not synced
 yet once it has); and a paired device not reached for **6 minutes**, while
-the engine has run as long, is named by its own name: "Den PC: not seen
-for 3 h" (the one seen longest ago; Syncthing's lastSeen). The 6 minutes
+the engine has run as long, is named by its own name: "Den PC: not seen"
+(the one seen longest ago; Devices says when it was last seen, Syncthing's
+lastSeen). The name alone, with no time: MENU's row beside
+"Synchronisierung" or "Sincronizzazione" has room for little more than the
+name (2026-12-17, the shots of "Den PC: seit 3 Std. nicht da" slid in five
+languages). The 6 minutes
 are Syncthing's, not a guess: Sync asks for nothing on a timer (it follows
 Syncthing's events with a request answered as one comes), so a device that
 is on is reached within Syncthing's own longest wait to dial one, a found
