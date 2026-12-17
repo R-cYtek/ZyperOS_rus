@@ -16,6 +16,7 @@ mod image;
 mod install;
 mod pico8;
 mod portmaster;
+mod panels;
 mod r36s;
 mod release;
 mod selfupdate;
@@ -877,13 +878,32 @@ fn boards(device: String) -> Vec<r36s::Board> {
     cards::Device::from_id(&device).map(|d| d.spec().boards.to_vec()).unwrap_or_default()
 }
 
+/// A device's screen panels, for the page's panel choice (cards::Spec's
+/// panels, panels.rs): none for a device whose units all have one panel,
+/// and for an id this installer doesn't know
+#[tauri::command]
+fn panels(device: String) -> Vec<panels::Panel> {
+    cards::Device::from_id(&device).and_then(|d| d.spec().panels).map(|p| p.rows.to_vec()).unwrap_or_default()
+}
+
 /// The board a write puts the lines of in r36s-boot.txt (r36s::into_boot:
 /// its panel or clone board, a handheld it names, and its parts or the
 /// motor the player ticked): what the page sent, the board's id with
 /// r36s::WITH_MOTOR when the motor is ticked (r36s::pick); None for the
 /// default with nothing ticked (the card's own panel 4) and for every
-/// device with no boards to pick, whatever the page sends
+/// device with no boards to pick, whatever the page sends. For a device
+/// whose panel is picked, the panel's id, whose line goes in its own boot
+/// file (panels::into_boot); None for its card's own default
 fn board_for(device: cards::Device, board: Option<&str>) -> Result<Option<String>, String> {
+    if let Some(p) = device.spec().panels {
+        return match board {
+            None | Some("") => Ok(None),
+            Some(id) => match p.rows.iter().find(|r| r.id == id) {
+                Some(r) => Ok(r.panel.map(|_| id.to_string())),
+                None => Err(format!("Unknown {} panel", device.spec().name)),
+            },
+        };
+    }
     let boards = device.spec().boards;
     if boards.is_empty() {
         return Ok(None);
@@ -943,7 +963,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![list_cards, latest_zyperos, installer_update, download_update,
                                                  restart_to_update, open_installer_releases, check_image, pick_image,
-                                                 check_pico8, pick_pico8, portmaster_latest, boards, start,
+                                                 check_pico8, pick_pico8, portmaster_latest, boards, panels, start,
                                                  cancel, handheld_release])
         .run(tauri::generate_context!())
         .expect("ZyperOS Installer could not start");
@@ -965,9 +985,9 @@ mod tests {
         assert_eq!(with_local(&[dev("brick"), dev("pixel2")], &[dev("pixel2")]), vec![dev("pixel2"), dev("brick")]);
     }
 
-    /// Only the R36S gets a panel, and only from a board it knows
+    /// Only the R36S gets a board, and only one it knows
     #[test]
-    fn only_the_r36s_gets_a_panel() {
+    fn only_the_r36s_gets_a_board() {
         use super::board_for;
         let some = |v: &str| Ok(Some(v.to_string()));
         assert_eq!(board_for(dev("r36s"), Some("v22")), some("v22"));
@@ -985,11 +1005,30 @@ mod tests {
             assert!(board_for(dev("r36s"), Some(no)).is_err(), "{no}");
         }
         assert!(board_for(dev("r36s"), Some("panel-9")).is_err());
-        for d in [dev("pixel2"), dev("brick"), dev("smartpro")] {
+        for d in [dev("pixel2"), dev("brick"), dev("smartpro"), dev("smartpros")] {
             assert_eq!(board_for(d, Some("v22")), Ok(None), "{d:?}");
             assert_eq!(board_for(d, Some("v22+motor")), Ok(None), "{d:?}");
             assert_eq!(board_for(d, None), Ok(None), "{d:?}");
         }
+    }
+
+    /// The G350 and the RG35XX SP get their own panels only: the card's own
+    /// default writes nothing, another panel its id
+    #[test]
+    fn the_g350_and_the_sp_get_their_panel() {
+        use super::board_for;
+        let some = |v: &str| Ok(Some(v.to_string()));
+        assert_eq!(board_for(dev("g350"), Some("g350-panel1")), some("g350-panel1"));
+        assert_eq!(board_for(dev("g350"), Some("g350-panel0")), Ok(None));
+        assert_eq!(board_for(dev("g350"), None), Ok(None));
+        assert_eq!(board_for(dev("rg35xxsp"), Some("rg35xxsp-v2")), some("rg35xxsp-v2"));
+        assert_eq!(board_for(dev("rg35xxsp"), Some("rg35xxsp-plus")), Ok(None));
+        for (d, no) in [("g350", "rg35xxsp-v2"), ("rg35xxsp", "g350-panel1"), ("g350", "v22"), ("rg35xxsp", "not-sure")] {
+            assert!(board_for(dev(d), Some(no)).is_err(), "{d} {no}");
+        }
+        assert!(board_for(dev("r36s"), Some("g350-panel1")).is_err(), "never on the R36S");
+        assert_eq!(super::panels("g350".into()).len(), 2);
+        assert!(super::panels("r36s".into()).is_empty());
     }
 
     #[test]

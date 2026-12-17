@@ -62,8 +62,9 @@ fn update_skip(source: &Path) -> Result<u64, String> {
 /// R36S's); `pico8` the player's PICO-8 zip, for a card that never started,
 /// whose PICO-8 rides along in the same boot partition (pico8.rs); `board`
 /// the R36S's board, whose lines (its panel or clone board, and a handheld
-/// it names) go in that partition's r36s-boot.txt (r36s.rs; None for every
-/// other device, and for an R36S left to the card's own default); `handheld`
+/// it names) go in that partition's r36s-boot.txt (r36s.rs), or the panel
+/// of a handheld whose panel is picked, for its own boot file (panels.rs;
+/// None for every other device, and for a card left to its own default); `handheld`
 /// a handheld the image carries (the Brick Pro on the Brick's, the RGB20S on
 /// the R36S's), named in that partition's brick-boot.txt or given its board's
 /// lines in its r36s-boot.txt (carried.rs; None for every other); `home_off`
@@ -117,11 +118,15 @@ pub fn write_here(
         if p8.is_some() {
             progress(Progress::Pico8 { done: 2, total: 2 });
         }
-        // The R36S's board's lines in its r36s-boot.txt, read back from the
-        // FAT before the card is opened; the writer then compares the card
-        // with these bytes, as with every other
+        // The R36S's board's lines in its r36s-boot.txt, or a handheld's
+        // panel in its own boot file (panels.rs), read back from the FAT
+        // before the card is opened; the writer then compares the card with
+        // these bytes, as with every other
         if let Some(board) = board {
-            boot = crate::r36s::into_boot(boot, board)?;
+            boot = match crate::panels::find(board) {
+                Some(_) => crate::panels::into_boot(boot, board)?,
+                None => crate::r36s::into_boot(boot, board)?,
+            };
         }
         // The handheld the image carries, named in its brick-boot.txt, or
         // its board's lines in r36s-boot.txt (carried.rs), read back the same
@@ -292,7 +297,8 @@ fn parse_line(line: &str) -> Option<Line> {
 /// The helper: `--write update|fresh CARD SOURCE CARD_BYTES
 /// PICO8 BOARD HANDHELD HOME [CLOSED...]`, run as root on Linux; PICO8 the
 /// player's PICO-8 zip for a card that never started, or `-`, BOARD the
-/// R36S's board whose lines go in its r36s-boot.txt (r36s::writes), or `-`,
+/// R36S's board whose lines go in its r36s-boot.txt (r36s::writes) or a
+/// handheld's panel for its own boot file (panels::writes), or `-`,
 /// HANDHELD a handheld the image carries, for its brick-boot.txt
 /// (carried.rs), or `-`, HOME the tags of the
 /// systems an erase leaves off the home, with commas (home.rs), or `-`, and
@@ -316,7 +322,7 @@ pub fn helper(args: &[String]) -> i32 {
     };
     let pico8 = (pico8 != NO_PICO8).then(|| PathBuf::from(pico8));
     let board = (board != NO_BOARD).then_some(board);
-    if board.is_some_and(|b| !crate::r36s::writes(b)) {
+    if board.is_some_and(|b| !crate::r36s::writes(b) && !crate::panels::writes(b)) {
         eprintln!("{usage}");
         return 2;
     }

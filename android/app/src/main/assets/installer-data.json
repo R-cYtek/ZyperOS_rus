@@ -679,6 +679,48 @@
       }
     ]
   },
+  "panels": {
+    "g350": {
+      "boot_txt": "g350-boot.txt",
+      "key": "zy_panel",
+      "rows": [
+        {
+          "id": "g350-panel0",
+          "name": "Panel 0 · ST7703",
+          "what": "The card's own default.",
+          "panel": null,
+          "file": ""
+        },
+        {
+          "id": "g350-panel1",
+          "name": "Panel 1 · NV3051D",
+          "what": "If the screen stays black with Panel 0, install again with this one.",
+          "panel": "1",
+          "file": "overlays/panel-1.dtbo"
+        }
+      ]
+    },
+    "rg35xxsp": {
+      "boot_txt": "rg35xxsp-boot.txt",
+      "key": "zy_panel",
+      "rows": [
+        {
+          "id": "rg35xxsp-plus",
+          "name": "Plus panel",
+          "what": "The card's own default, the panel most units have.",
+          "panel": null,
+          "file": ""
+        },
+        {
+          "id": "rg35xxsp-v2",
+          "name": "V2 panel",
+          "what": "If the screen stays black with the plus panel, install again with this one.",
+          "panel": "v2",
+          "file": "a/rg35xxsp-v2panel.dtb"
+        }
+      ]
+    }
+  },
   "closed": {
     "lists": [
       "usr",
