@@ -614,3 +614,38 @@ main a.mini { text-decoration: none; }
 .needpick label { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
 .chip.asked { border-color: var(--accent-ink); border-style: dashed; color: var(--text); }
 .waitme { border-left: 3px solid var(--accent); padding-left: 12px; }
+
+/* Sign-in: one card. Discord and GitHub keep their own marks and colors on
+   their buttons; the rest is the Board's. The mark leans in on hover. */
+.gate { max-width: 420px; margin: 28px auto 0; }
+.gatecard { display: grid; gap: 12px; padding: 28px 24px 24px; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius-panel); box-shadow: var(--small-lift); animation: arrive var(--t-move) var(--ease-out); }
+.gatetop { display: grid; justify-items: center; gap: 6px; text-align: center; margin-bottom: 6px; }
+.gatetop h1 { margin: 4px 0 0; }
+.gatetop .lead, .gatetop .sub { margin: 0; }
+.gatetop .lead { font-size: 16px; color: var(--text-dim); }
+.gatetop .zy + .gatemark { width: 22px; height: auto; margin-top: -8px; color: var(--accent-ink); }
+.center { text-align: center; }
+.sso { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; font: 600 16px/1 Lexend, "Avenir Next", system-ui, sans-serif; text-decoration: none;
+  transition: transform var(--t-press) var(--ease-out), background var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }
+.sso svg { width: 24px; height: 24px; flex: none; transition: transform var(--t-quick) var(--ease-out); }
+.sso:hover svg { transform: rotate(-8deg) scale(1.1); }
+.sso:active { transform: scale(.98); }
+.sso:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.sso em { margin-left: auto; font: 600 12px/1 Lexend, system-ui, sans-serif; font-style: normal; padding: 5px 8px; border-radius: var(--radius-chip); border: 1px solid currentColor; opacity: .75; }
+.sso.discord { background: #5865f2; color: #fff; }
+.sso.discord:hover { background: #4752c4; box-shadow: 0 6px 18px rgba(88, 101, 242, .35); }
+.sso.github { background: var(--text); color: var(--ground); }
+.sso.github:hover { box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--text-dim); }
+.or { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; font-size: 13.5px; color: var(--text-dim); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--edge); }
+.mailin { position: relative; }
+.mailin .px { position: absolute; left: 15px; top: 50%; width: 20px; height: auto; transform: translateY(-50%); color: var(--text-dim); pointer-events: none; transition: color var(--t-quick) var(--ease-out); }
+.mailin input { width: 100%; padding-left: 46px; }
+.mailin:focus-within .px { color: var(--accent-ink); }
+.cf-turnstile:empty { display: none; }
+.gatefacts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; list-style: none; margin: 4px 0 0; padding: 0; font-size: 13.5px; color: var(--text-dim); }
+.gatefacts li { display: flex; align-items: center; gap: 6px; }
+.gatefacts .px { width: 12px; height: auto; color: var(--accent-ink); }
+.codein { text-align: center; font-size: 22px; letter-spacing: .3em; }
+/* The bug form's side box: room above its second heading */
+.helps .checks + h3 { margin-top: 16px; }

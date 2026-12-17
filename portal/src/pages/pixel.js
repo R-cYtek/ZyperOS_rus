@@ -7,6 +7,7 @@ const GLYPHS = {
   idea: ["...XXXXX...", "..XX...XX..", ".XX.....XX.", ".X...X...X.", ".X..X.X..X.", ".XX..X..XX.", "..XX.X.XX..", "...XXXXX...", "...XXXXX...", "....XXX....", "..........."],
   bell: [".....X.....", "....XXX....", "...XXXXX...", "..XXXXXXX..", "..XXXXXXX..", "..XXXXXXX..", ".XXXXXXXXX.", "XXXXXXXXXXX", "...........", "....XXX....", "..........."],
   up: ["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", "..XXX..", "..XXX..", "..XXX.."],
+  mail: ["XXXXXXXXXXX", "XX.......XX", "X.X.....X.X", "X..X...X..X", "X...XXX...X", "X.........X", "X.........X", "XXXXXXXXXXX"],
   check: ["......X", ".....XX", "X...XX.", "XX.XX..", ".XXX...", "..X....", "......."],
 };
 

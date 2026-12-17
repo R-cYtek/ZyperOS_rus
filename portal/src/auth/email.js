@@ -1,6 +1,8 @@
 // Sign in with an email link: no password. The email carries a link that
 // works once for 15 minutes, and a 6-digit code for the browser that is
 // still waiting when the link was opened on another device.
+import { DISCORD, GITHUB } from "../pages/brands.js";
+import { px } from "../pages/pixel.js";
 import { html, redirect, cookies, setCookie } from "../http.js";
 import { now, identity, createPerson, addIdentity, personById } from "../db.js";
 import { randomToken, sha256, startSession, currentPerson, safeReturn } from "./session.js";
@@ -23,16 +25,20 @@ async function turnstileOk(env, token, ip) {
   } catch { return false; }
 }
 
+// Every sign-in page is one card, Zyper on top
+export const gate = (top, inner = "") => html`<div class="gate"><div class="gatecard"><div class="gatetop">${top}</div>${inner}</div></div>`;
+
 function waiting(email, ret, headers = {}) {
-  return page({ title: "Check your email", body: html`<div class="gatehead">${zyper()}<h1>Check your email</h1></div>
-<p class="sub">We sent a sign-in link to <b>${email}</b>. It works once, for 15 minutes. Keep this page open: what you typed is safe.</p>
+  return page({ title: "Check your email", body: gate(html`${zyper("hop")}${px("mail", "gatemark")}<h1>Check your email</h1>
+<p class="sub">We sent a sign-in link to <b>${email}</b>. It works once, for 15 minutes. Keep this page open: it signs you in here when you open the link.</p>`, html`
 <div data-wait="${ret}" hidden></div>
 <form method="post" action="/board/signin/code" class="stack">
   <input type="hidden" name="email" value="${email}"><input type="hidden" name="return" value="${ret}">
-  <label for="code">Opened the email on another device? Type its code here.</label>
-  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code">
-  <button class="btn" type="submit">Sign in with the code</button>
-</form>`, headers: { "x-board-wait": "1", ...headers } });
+  <label for="code" class="small">Opened the email on another device? Type its code here.</label>
+  <input id="code" class="codein" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000">
+  <button class="btn full" type="submit">Sign in with the code</button>
+</form>
+<p class="small center">Wrong address? <a href="${"/board/signin?return=" + encodeURIComponent(ret)}">Use another email</a></p>`), headers: { "x-board-wait": "1", ...headers } });
 }
 
 export async function askLink(req, env) {
@@ -63,8 +69,8 @@ export async function askLink(req, env) {
   return waiting(email, ret, { "set-cookie": setCookie("zb_e", nonce, { maxAge: 900 }) });
 }
 
-const linkError = msg => page({ title: "Sign in", status: 400, body: html`<h1>${msg}</h1>
-<p class="sub"><a href="/board/signin">Ask for a new link</a>.</p>` });
+const linkError = msg => page({ title: "Sign in", status: 400, body: gate(html`${zyper("tilt")}<h1>${msg}</h1>`, html`
+<a class="btn pri full" href="/board/signin">Ask for a new link</a>`) });
 
 // The person for an email: found, or made with a name to confirm
 async function signInEmail(env, email, ret) {
@@ -109,9 +115,9 @@ export async function openLink(req, env, token, url) {
     const used = await consume(env, row.token_hash);
     return used ? signInEmail(env, used.email, ret) : linkError("This link was used. Ask for a new one.");
   }
-  return page({ title: "Sign in", body: html`<h1>Sign in as ${row.email}?</h1>
+  return page({ title: "Sign in", body: gate(html`${zyper()}<h1>Sign in as ${row.email}?</h1>`, html`
 <form method="post" action="${"/board/signin/email/" + token}" class="stack"><input type="hidden" name="return" value="${ret}">
-<button class="btn pri" type="submit">Sign in</button></form>` });
+<button class="btn pri full" type="submit">Sign in</button></form>`) });
 }
 
 export async function confirmLink(req, env, token) {
@@ -148,13 +154,13 @@ export async function namePage(req, env, url) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin");
   const ret = safeReturn(url.searchParams.get("return") || "");
-  return page({ title: "Your name", body: html`<h1>Your name on the board</h1>
-<p class="sub">People see this name. Your email stays hidden.</p>
+  return page({ title: "Your name", body: gate(html`${zyper("hop")}<h1>Your name on the board</h1>
+<p class="sub">People see this name. Your email stays hidden.</p>`, html`
 <form method="post" action="/board/signin/name" class="stack">
   <input type="hidden" name="return" value="${ret}">
-  <label for="name">Name</label><input id="name" name="name" value="${p.name}" maxlength="32" required>
-  <button class="btn pri" type="submit">Done</button>
-</form>` });
+  <label for="name" class="small">Name</label><input id="name" name="name" value="${p.name}" maxlength="32" required>
+  <button class="btn pri full" type="submit">Done</button>
+</form>`) });
 }
 
 export async function saveName(req, env) {
@@ -181,20 +187,19 @@ export async function signinPage(req, env, url) {
 function signinForm(env, ret, { email = "", error = "" } = {}) {
   const q = "?return=" + encodeURIComponent(ret);
   const why = reason(ret);
-  return page({ title: "Sign in", status: error ? 400 : 200, body: html`<div class="gatehead">${zyper(error ? "tilt" : "")}<h1>Sign in</h1></div>
-${why ? html`<p class="lead">${why}</p>` : ""}
-<p class="sub">No password. We show your name only, never your email.</p>
-<div class="stack">
-  <a class="btn full" href="${"/board/signin/discord" + q}">Continue with Discord</a>
-  <form method="post" action="/board/signin/email" class="stack">
-    <input type="hidden" name="return" value="${ret}">
-    <label for="email">Or get a sign-in link by email</label>
-    <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${email}">
-    <div class="cf-turnstile" data-sitekey="${env.TURNSTILE_SITE_KEY || ""}"></div>
-    ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
-    <button class="btn" type="submit">Email me a sign-in link</button>
-  </form>
-  <a class="btn full" href="${"/board/signin/github" + q}">Continue with GitHub <span class="small">for developers</span></a>
-</div>
+  return page({ title: "Sign in", status: error ? 400 : 200, body: html`${gate(html`${zyper(error ? "tilt" : "")}<h1>Sign in</h1>
+<p class="lead">${why || "Vote, post and follow what you care about."}</p>`, html`
+<a class="sso discord" href="${"/board/signin/discord" + q}">${DISCORD}<span>Continue with Discord</span></a>
+<a class="sso github" href="${"/board/signin/github" + q}">${GITHUB}<span>Continue with GitHub</span><em>For developers</em></a>
+<p class="or"><span>or with your email</span></p>
+<form method="post" action="/board/signin/email" class="stack">
+  <input type="hidden" name="return" value="${ret}">
+  <label for="email" class="sr">Your email</label>
+  <div class="mailin">${px("mail")}<input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${email}"></div>
+  <div class="cf-turnstile" data-sitekey="${env.TURNSTILE_SITE_KEY || ""}" data-appearance="interaction-only"></div>
+  ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
+  <button class="btn full" type="submit">Email me a sign-in link</button>
+</form>
+<ul class="gatefacts"><li>${px("check")}No password</li><li>${px("check")}Your email stays hidden</li><li><a href="/board/privacy">What we keep</a></li></ul>`)}
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` });
 }
