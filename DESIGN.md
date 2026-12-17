@@ -12648,7 +12648,7 @@ framed in **accent-ink**, the other at 60%; a version with no picture is the
 same frame with "Save only" in **meta** **text-dim**. Under them a row each,
 in the pictures' order: the handheld that played it, by its name, this one's
 too ("Pixel 2 7F2A"), or "Unknown device" when no handheld's Play Time holds
-it; and when it was left ("Saved 3 min ago"). Under the rule, what A on the
+it; and when it was left ("3 min ago"). Under the rule, what A on the
 cursor's does ("Goes on where it was left." or "Starts from the game's
 save.") and "The other one is kept for 30 days." A plays the one picked, B
 leaves the game unstarted.

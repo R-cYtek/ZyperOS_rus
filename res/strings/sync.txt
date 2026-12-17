@@ -692,7 +692,7 @@ ko = 다른 하나는 30일 동안 보관돼요.
 note = A row's name on Two Saves when the handheld that played this version is not known (no Play Time of it from that handheld). Short: a row's name.
 en = Unknown device
 zh-Hans = 未知设备
-es = Dispositivo desconocido
+es = Desconocido
 pt-BR = Aparelho desconhecido
 fr = Appareil inconnu
 de = Unbekanntes Gerät
@@ -703,55 +703,55 @@ ko = 알 수 없는 기기
 
 [sync.conflict_saved_now]
 note = A row's value on Two Saves: this version was left under a minute ago. Short: it shares the row with a handheld's name.
-en = Saved just now
-zh-Hans = 刚刚保存
-es = Guardada ahora
-pt-BR = Salvo agora
-fr = Sauvegardée à l'instant
-de = Gerade gespeichert
-ja = たった今保存
-it = Salvato ora
-vi = Vừa lưu
-ko = 방금 저장됨
+en = Just now
+zh-Hans = 刚刚
+es = Hace un momento
+pt-BR = Agora mesmo
+fr = À l'instant
+de = Gerade eben
+ja = たった今
+it = Proprio ora
+vi = Vừa xong
+ko = 방금
 
 [sync.conflict_saved_min]
-note = A row's value on Two Saves: this version was left %d minutes ago (1 to 59). A short unit, no plural.
-en = Saved %d min ago
-zh-Hans = %d 分钟前保存
-es = Guardada hace %d min
-pt-BR = Salvo há %d min
-fr = Sauvegardée il y a %d min
-de = Vor %d Min. gespeichert
-ja = %d 分前に保存
-it = Salvato %d min fa
-vi = Lưu %d phút trước
-ko = %d분 전 저장됨
+note = A row's value on Two Saves: this version was left %d minutes ago (1 to 59). A short unit, no plural. As Sync's row says it (sync.value_min): the verb may go where the row is short.
+en = %d min ago
+zh-Hans = %d 分钟前
+es = Hace %d min
+pt-BR = Há %d min
+fr = Il y a %d min
+de = Vor %d Min.
+ja = %d 分前
+it = %d min fa
+vi = %d phút trước
+ko = %d분 전
 
 [sync.conflict_saved_hours]
-note = A row's value on Two Saves: this version was left %d hours ago (1 to 23). A short unit, no plural.
-en = Saved %d h ago
-zh-Hans = %d 小时前保存
-es = Guardada hace %d h
-pt-BR = Salvo há %d h
-fr = Sauvegardée il y a %d h
-de = Vor %d Std. gespeichert
-ja = %d 時間前に保存
-it = Salvato %d h fa
-vi = Lưu %d giờ trước
-ko = %d시간 전 저장됨
+note = A row's value on Two Saves: this version was left %d hours ago (1 to 23). A short unit, no plural. As Sync's row says it (sync.value_min): the verb may go where the row is short.
+en = %d h ago
+zh-Hans = %d 小时前
+es = Hace %d h
+pt-BR = Há %d h
+fr = Il y a %d h
+de = Vor %d Std.
+ja = %d 時間前
+it = %d h fa
+vi = %d giờ trước
+ko = %d시간 전
 
 [sync.conflict_saved_days]
-note = A row's value on Two Saves: this version was left %d days ago. A short unit, no plural.
-en = Saved %d d ago
-zh-Hans = %d 天前保存
-es = Guardada hace %d d
-pt-BR = Salvo há %d d
-fr = Sauvegardée il y a %d j
-de = Vor %d T. gespeichert
-ja = %d 日前に保存
-it = Salvato %d g fa
-vi = Lưu %d ngày trước
-ko = %d일 전 저장됨
+note = A row's value on Two Saves: this version was left %d days ago. A short unit, no plural. As Sync's row says it (sync.value_min): the verb may go where the row is short.
+en = %d d ago
+zh-Hans = %d 天前
+es = Hace %d d
+pt-BR = Há %d d
+fr = Il y a %d j
+de = Vor %d T.
+ja = %d 日前
+it = %d g fa
+vi = %d ngày trước
+ko = %d일 전
 
 [sync.conflict_resumes]
 note = The note under Two Saves' rows for the one under the cursor: A on it plays the game on from where it was left on that handheld (its auto state). Short: one line.

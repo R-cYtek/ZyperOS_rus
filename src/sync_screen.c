@@ -1034,6 +1034,12 @@ static void conflict_header(app *a, const SDL_Rect *q)
 		if (tw <= 0 || th <= 0) tw = 4, th = 3;
 		if (area.w * th <= area.h * tw) img.h = area.w * th / tw;
 		else img.w = area.h * tw / th;
+		/* A version with no picture: the frame as wide as its words need */
+		if (!g_cp->pic[i]) {
+			int need = ui_text_width(ui_font(UI_F_META), T(S_SYNC_CONFLICT_SAVE_ONLY)) + 6 * DS_GRID;
+
+			if (img.w < need) img.w = need < area.w ? need : area.w;
+		}
 		img.x = area.x + (area.w - img.w) / 2;
 		img.y = area.y + (area.h - img.h) / 2;
 		frame = (SDL_Rect){ img.x - bw, img.y - bw, img.w + 2 * bw, img.h + 2 * bw };
@@ -1044,22 +1050,37 @@ static void conflict_header(app *a, const SDL_Rect *q)
 			SDL_RenderCopy(a->r, g_cp->pic[i], NULL, &img);
 		} else {
 			TTF_Font *fm = ui_font(UI_F_META);
+			const char *w = T(S_SYNC_CONFLICT_SAVE_ONLY), *sp = NULL, *c;
+			int line = ui_font_line(UI_F_META), cx = img.x + img.w / 2, cy = img.y + img.h / 2;
 
 			SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
 			SDL_SetRenderDrawColor(a->r, t->ground.r, t->ground.g, t->ground.b, 255);
 			SDL_RenderFillRect(a->r, &img);
-			ui_text(a->r, fm, T(S_SYNC_CONFLICT_SAVE_ONLY), img.x + img.w / 2, ui_cap_y(fm, img.y + img.h / 2), 0,
-			        UI_TEXT_DIM);
+			/* Two lines at the space nearest its middle where one is wider
+			 * than the frame ("Nur / Spielstand") */
+			if (ui_text_width(fm, w) > img.w - 4 * DS_GRID)
+				for (c = w; *c; c++)
+					if (*c == ' ' && (!sp || abs((int)(c - w) * 2 - (int)strlen(w)) <
+					                         abs((int)(sp - w) * 2 - (int)strlen(w))))
+						sp = c;
+			if (sp) {
+				char one[96];
+
+				snprintf(one, sizeof one, "%.*s", (int)(sp - w), w);
+				ui_text(a->r, fm, one, cx, ui_cap_y(fm, cy - line / 2), 0, UI_TEXT_DIM);
+				ui_text(a->r, fm, sp + 1, cx, ui_cap_y(fm, cy + line / 2), 0, UI_TEXT_DIM);
+			} else
+				ui_text(a->r, fm, w, cx, ui_cap_y(fm, cy), 0, UI_TEXT_DIM);
 		}
 	}
 }
 
-/* The header's height for this panel's width: two 4:3 pictures */
+/* The header's height: two pictures 11 grid steps tall, so the rows and
+ * both notes under them stay in view on a 4:3 screen (the Pixel 2's) */
 static int conflict_header_h(app *a)
 {
-	int w = menu_std_width(a) - 2 * menu_pad(), cw = (w - DS_GRID * 3) / 2;
-
-	return cw * 3 / 4 + menu_pad() / 2;
+	(void)a;
+	return DS_GRID * 11 + menu_pad() / 2;
 }
 
 static int conflict_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -1109,7 +1130,8 @@ static menu_result conflict_key(app *a, void *ctx, in_button key, int sel)
 static menu_style conflict_style(app *a, conflict_page *pg)
 {
 	return (menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = pg->sound,
-	                     .header = conflict_header, .header_h = conflict_header_h(a), .at = conflict_at };
+	                     .header = conflict_header, .header_h = conflict_header_h(a), .at = conflict_at,
+	                     .pin_foot = true };
 }
 
 static void conflict_free(conflict_page *pg)
