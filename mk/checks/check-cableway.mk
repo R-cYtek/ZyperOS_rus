@@ -1,4 +1,5 @@
 CHECKS += check-cableway
+#@ handhelds
 #| USB File Transfer on the TrimUI Brick and the Smart Pro with a computer on the cable: the way
 #| (`plat_cable_way`, a hook whose default is the link) is a computer the plug's probe found
 #| (`plat_usb_peer`) for File Transfer from MENU and Computer Connected (xfer_screen's way -1),
