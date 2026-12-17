@@ -101,26 +101,40 @@ const BAD = "../refused";
 const badName = n => !n || /[\x00-\x1f\x7f]/.test(n) || /(^|[\\/])\.\.([\\/]|$)/.test(n) || /^([\\/]|[A-Za-z]:)/.test(n)
   || (!/[\\/]$/.test(n) && !/\.(log|txt)(\.\d{1,3})?$/i.test(n));
 
+// Names in a .zip, from its index. The files must follow each other from the
+// start to the index with no gap and none unlisted, and no entry may carry a
+// second name (a Unicode Path field) that unzip tools would use instead.
 function zipNames(b) {
   // The central directory's end, within the last 64 KB
   let e = -1;
   for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (b[i] === 0x50 && b[i + 1] === 0x4b && b[i + 2] === 5 && b[i + 3] === 6) { e = i; break; }
   if (e < 0) return null;
   const r16 = o => b[o] | b[o + 1] << 8, r32 = o => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
-  const count = r16(e + 10), names = [];
-  let o = r32(e + 16);
-  if (count > 5000) return null;
+  const extraHasPath = (o, n) => { for (let k = o; k + 4 <= o + n; k += 4 + r16(k + 2)) if (r16(k) === 0x7075) return true; return false; };
+  const count = r16(e + 10), cdAt = r32(e + 16), names = [], spans = [];
+  if (count > 5000 || cdAt > e) return null;
+  let o = cdAt;
   for (let i = 0; i < count; i++) {
     if (o + 46 > b.length || r32(o) !== 0x02014b50) return null;
-    const nl = r16(o + 28), xl = r16(o + 30), cl = r16(o + 32);
-    if (o + 46 + nl > b.length) return null;
+    const flags = r16(o + 8), csize = r32(o + 20), nl = r16(o + 28), xl = r16(o + 30), cl = r16(o + 32);
+    if (o + 46 + nl + xl > b.length || csize === 0xffffffff) return null;
     const name = b.subarray(o + 46, o + 46 + nl), mode = r32(o + 38) >>> 16, at = r32(o + 42);
-    // A link points anywhere; the name at the file itself must be the index's
-    const ln = at + 30 <= b.length && r32(at) === 0x04034b50 ? r16(at + 26) : -1;
+    // The file itself: its own name must be the index's, with no second name either
+    if (at + 30 > b.length || r32(at) !== 0x04034b50) return null;
+    const ln = r16(at + 26), lx = r16(at + 28);
     const same = ln === nl && at + 30 + nl <= b.length && name.every((x, k) => x === b[at + 30 + k]);
-    names.push((mode & 0xf000) === 0xa000 || !same ? BAD : new TextDecoder().decode(name));
+    const second = extraHasPath(o + 46 + nl, xl) || extraHasPath(at + 30 + ln, lx);
+    names.push((mode & 0xf000) === 0xa000 || !same || second ? BAD : new TextDecoder().decode(name));
+    let end = at + 30 + ln + lx + csize;
+    // A trailer after the data (flag bit 3): 12 bytes, or 16 with its own mark
+    if (flags & 8) end += end + 4 <= b.length && r32(end) === 0x08074b50 ? 16 : 12;
+    spans.push([at, end]);
     o += 46 + nl + xl + cl;
   }
+  spans.sort((x, y) => x[0] - y[0]);
+  let pos = 0;
+  for (const [a, z] of spans) { if (a !== pos) return null; pos = z; }
+  if (pos !== cdAt) return null;
   return names;
 }
 // Names in a .tar.gz, read as it unpacks: at most 64 MB unpacked, 5000 names.

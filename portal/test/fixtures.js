@@ -25,19 +25,25 @@ export function webp({ gps = "GPS-21.5S-47.8W" } = {}) {
   const body = [...enc("WEBP"), ...chunk("VP8X", [0x0c, 0, 0, 0, 0, 0, 0, 0, 0, 0]), ...chunk("VP8 ", [1, 2, 3, 4, 5, 6]), ...chunk("EXIF", enc(gps)), ...chunk("XMP ", enc("<x>" + gps + "</x>"))];
   return new Uint8Array([...enc("RIFF"), ...u32le(body.length), ...body]);
 }
-// A .zip holding these names (empty files, stored)
-export function zip(names, { attrs = 0, local = null } = {}) {
+// A .zip holding these names (empty files, stored). local: other names at the
+// files themselves; hidden: files the index does not list; unicode: a second
+// name in a Unicode Path field; descriptor: a trailer after each file, as the
+// Mac's Compress writes
+export function zip(names, { attrs = 0, local = null, hidden = [], unicode = null, descriptor = false } = {}) {
   const loc = [], central = [];
   let off = 0;
-  names.forEach((n, i) => {
-    const nb = enc(n), lb = enc(local ? local[i] : n);
-    const lh = [...u32le(0x04034b50), ...u16le(20), 0, 0, 0, 0, 0, 0, 0, 0, ...u32le(0), ...u32le(0), ...u32le(0), ...u16le(lb.length), 0, 0, ...lb];
-    central.push(...u32le(0x02014b50), ...u16le(20), ...u16le(20), 0, 0, 0, 0, 0, 0, 0, 0, ...u32le(0), ...u32le(0), ...u32le(0), ...u16le(nb.length), 0, 0, 0, 0, 0, 0, 0, 0, ...u32le(attrs), ...u32le(off), ...nb);
+  const up = n => [...u16le(0x7075), ...u16le(5 + enc(n).length), 1, 0, 0, 0, 0, ...enc(n)];
+  const entry = (n, ln, listed) => {
+    const nb = enc(n), lb = enc(ln), ex = unicode && listed ? up(unicode) : [], flag = descriptor ? 8 : 0;
+    const lh = [...u32le(0x04034b50), ...u16le(20), ...u16le(flag), 0, 0, 0, 0, 0, 0, ...u32le(0), ...u32le(0), ...u32le(0), ...u16le(lb.length), ...u16le(ex.length), ...lb, ...ex,
+      ...(descriptor ? [...u32le(0x08074b50), ...u32le(0), ...u32le(0), ...u32le(0)] : [])];
+    if (listed) central.push(...u32le(0x02014b50), ...u16le(20), ...u16le(20), ...u16le(flag), 0, 0, 0, 0, 0, 0, ...u32le(0), ...u32le(0), ...u32le(0), ...u16le(nb.length), ...u16le(ex.length), 0, 0, 0, 0, 0, 0, ...u32le(attrs), ...u32le(off), ...nb, ...ex);
     loc.push(...lh); off += lh.length;
-  });
+  };
+  names.forEach((n, i) => entry(n, local ? local[i] : n, true));
+  hidden.forEach(n => entry(n, n, false));
   return new Uint8Array([...loc, ...central, ...u32le(0x06054b50), 0, 0, 0, 0, ...u16le(names.length), ...u16le(names.length), ...u32le(central.length), ...u32le(off), 0, 0]);
 }
-// A .tar.gz holding these names, each with a little text
 // Each entry a name, or { name, type, data } for a link, a PAX record or a long name
 export async function tarGz(entries) {
   const blocks = [];

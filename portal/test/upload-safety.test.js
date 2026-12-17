@@ -89,6 +89,12 @@ describe("what the review found", () => {
       expect((await post(`/board/${id}/logs`, c, new File([z], n + ".zip"))).status, n).toBe(400);
     }
   });
+  it("a zip's second name, a file its index does not list, and a Mac zip's trailers", async () => {
+    const [c, id] = await mine();
+    expect((await post(`/board/${id}/logs`, c, new File([zip(["logs/boot.log"], { unicode: "logs/boot.exe" })], "u.zip"))).status).toBe(400);
+    expect((await post(`/board/${id}/logs`, c, new File([zip(["logs/boot.log"], { hidden: ["logs/run.exe"] })], "h.zip"))).status).toBe(400);
+    expect((await post(`/board/${id}/logs`, c, new File([zip(["logs/boot.log", "__MACOSX/logs/._boot.log"], { descriptor: true })], "mac.zip"))).status).toBe(303);
+  });
   it("a JPEG loses what follows its end and segments a picture does not need; PNG and WebP keep only picture chunks", async () => {
     const [c, id] = await mine();
     const j = jpeg(); const tail = new TextEncoder().encode("GPS-AFTER-END");

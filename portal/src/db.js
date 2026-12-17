@@ -37,23 +37,34 @@ export const requestById = (db, id, viewerId = 0) =>
       EXISTS (SELECT 1 FROM follows WHERE request_id = r.id AND person_id = ?) AS followed
     FROM requests r WHERE r.id = ?`).bind(viewerId, viewerId, id).first();
 
-const LISTS = {
-  top: ["r.status IN ('accepted', 'progress', 'ready')", "votes DESC, r.id DESC"],
-  newest: ["r.status IN ('accepted', 'progress', 'ready', 'released')", "r.id DESC"],
-  new: ["r.status = 'new'", "r.id DESC"],
-  ready: ["r.status = 'ready'", "votes DESC, r.id DESC"],
-  released: ["r.status = 'released'", "r.updated_at DESC, r.id DESC"],
+// The board's lists: a status tab, then words, a handheld and a kind to narrow it
+const TABS = {
+  open: "r.status IN ('accepted', 'progress', 'ready')",
+  ready: "r.status = 'ready'",
+  released: "r.status = 'released'",
+  new: "r.status = 'new'",
 };
-export async function listRequests(db, { filter = "top", viewerId = 0, limit = 200 } = {}) {
-  const [where, order] = LISTS[filter] || LISTS.top;
+const SORTS = { top: "votes DESC, r.id DESC", newest: "r.id DESC" };
+export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", viewerId = 0, limit = 200 } = {}) {
+  const where = [TABS[tab] || TABS.open], binds = [];
+  // Every word in the title or the text, as typed (at most 6 words)
+  for (const w of String(q).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6)) {
+    where.push("(lower(r.title) LIKE ? ESCAPE '\\' OR lower(r.body) LIKE ? ESCAPE '\\')");
+    const like = "%" + w.replace(/[\\%_]/g, x => "\\" + x) + "%"; binds.push(like, like);
+  }
+  if (hh) { where.push("(r.handheld = ? OR r.handheld = 'Every handheld' OR r.handheld IS NULL)"); binds.push(hh); }
+  if (kind === "bug" || kind === "idea") { where.push("r.kind = ?"); binds.push(kind); }
+  const order = tab === "released" && sort === "top" ? "r.updated_at DESC, r.id DESC" : SORTS[sort] || SORTS.top;
   return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, ${COUNTS}, ${MERGED},
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
-      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id) AS comments
-    FROM requests r WHERE ${where} ORDER BY ${order} LIMIT ?`).bind(viewerId, limit).all()).results;
+      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments
+    FROM requests r WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(viewerId, ...binds, limit).all()).results;
 }
 
 const STATUS_EXTRA = ["ready_in", "released_in", "merged_into", "close_reason", "needs_design", "area", "taken_down_from"];
 export async function setStatus(db, id, status, eventText, extra = {}, personId = null) {
+  // Only a reporter's own take-down keeps the step to open it again; any other change ends it
+  if (!("taken_down_from" in extra)) extra = { ...extra, taken_down_from: null };
   const keys = Object.keys(extra);
   for (const k of keys) if (!STATUS_EXTRA.includes(k)) throw new Error("not a request field: " + k);
   const t = now();

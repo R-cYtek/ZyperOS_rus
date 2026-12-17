@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, request, person, vote } from "./helpers.js";
+import { setStatus } from "../src/db.js";
 
 beforeEach(wipe);
 const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
@@ -31,6 +32,14 @@ describe("taking it down", () => {
     expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "accepted", close_reason: null });
     await down(id, c, "works");
     await env.DB.prepare("UPDATE requests SET updated_at = ? WHERE id = ?").bind(Date.now() - 31 * 86400000, id).run();
+    expect((await call(`/board/${id}/reopen`, { method: "POST", cookie: c })).status).toBe(403);
+  });
+  it("cannot open again after a maintainer closed it later", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted", kind: "bug", person_id: p });
+    await down(id, c, "works");
+    await setStatus(env.DB, id, "accepted", "Opened by a maintainer");
+    await setStatus(env.DB, id, "closed", "Closed: not planned", { close_reason: "Not planned" });
     expect((await call(`/board/${id}/reopen`, { method: "POST", cookie: c })).status).toBe(403);
   });
   it("only the reporter, only before Ready to test, only with one of the reasons", async () => {
