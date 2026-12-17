@@ -1207,8 +1207,9 @@ void plat_clock_zone(const char *id)
 /* Made once, on whichever thread asks first (the cable's network thread can,
  * beside the main one), and the same for the rest of the start. The device's
  * id is its profile's, as plastron's gadget scripts name it to
- * tools/cableid.c; its card folder keeps a made value where the device tree
- * has no serial. Desk mode has neither: a fixed serial for the worn device,
+ * tools/cableid.c; its card folder keeps a made value where neither the chip
+ * nor the device tree has a serial that is the unit's own (cableid_serial).
+ * Desk mode has neither: a fixed serial for the worn device,
  * so the shots and the checks see one handheld's own name and address. */
 static cable_id       g_cable_id;
 static pthread_once_t g_cable_once = PTHREAD_ONCE_INIT;
@@ -1227,7 +1228,7 @@ static void cable_id_make(void)
 	snprintf(keep, sizeof keep, "%s/" CABLEID_KEEP_NAME, P_USERDATA);
 	keeps[0] = keep;
 	keeps[1] = CABLEID_RUN_KEEP;
-	if (!cableid_serial(CABLEID_DT_SERIAL, keeps, 2, serial, sizeof serial))
+	if (!cableid_serial(CABLEID_NVMEM, CABLEID_DT_SERIAL, keeps, 2, serial, sizeof serial))
 		fprintf(stderr, "cable: no serial and no random value for this handheld's cable address\n");
 #endif
 	if (!cableid_make(plat_profile()->id, serial, &g_cable_id)) {

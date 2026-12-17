@@ -9,8 +9,9 @@
  *   cableid DEVICE USERDATA [UDHCPD_CONF]
  *
  * DEVICE is the device's id ("pixel2"), USERDATA its card folder
- * (/mnt/SDCARD/.userdata/pixel2), where a made value is kept when the device
- * tree has no serial. With UDHCPD_CONF, udhcpd's file for the cable is
+ * (/mnt/SDCARD/.userdata/pixel2), where a made value is kept when neither
+ * the chip nor the device tree has a serial of the unit's own
+ * (cableid_serial). With UDHCPD_CONF, udhcpd's file for the cable is
  * written there too. It prints shell assignments for `eval`, one a line,
  * whose values are digits, dots, colons, lower case letters and dashes:
  *
@@ -27,8 +28,11 @@
  * XR829 as its driver loads; the gadget scripts leave it.
  *
  * Exit 1, and nothing printed, when it could not make them. CABLEID_DT
- * names another device tree file, for tools/usbfed-check.sh and
- * tools/wifi-start-check.sh. */
+ * names another device tree serial file (its compatible beside it), for
+ * tools/cableway-check.sh and tools/wifi-start-check.sh, and then no
+ * nvmem devices are read unless CABLEID_NVMEM names a folder of them
+ * (tools/cableid-check.c's pretend Rockchip OTP), so a check on a computer
+ * with an OTP of its own never reads that. */
 #include "../src/cableid.h"
 
 #include <stdio.h>
@@ -37,7 +41,8 @@
 int main(int argc, char **argv)
 {
 	char serial[64], keep[320], conf[600], wlan[18];
-	const char *keeps[2], *dt = getenv("CABLEID_DT");
+	const char *keeps[2], *dt = getenv("CABLEID_DT"), *nv = getenv("CABLEID_NVMEM");
+	const char *nvmem = nv && *nv ? nv : dt && *dt ? NULL : CABLEID_NVMEM;
 	cable_id id;
 
 	if (argc < 3 || argc > 4) {
@@ -47,7 +52,7 @@ int main(int argc, char **argv)
 	snprintf(keep, sizeof keep, "%s/" CABLEID_KEEP_NAME, argv[2]);
 	keeps[0] = keep;
 	keeps[1] = CABLEID_RUN_KEEP;
-	if (!cableid_serial(dt && *dt ? dt : CABLEID_DT_SERIAL, keeps, 2, serial, sizeof serial) ||
+	if (!cableid_serial(nvmem, dt && *dt ? dt : CABLEID_DT_SERIAL, keeps, 2, serial, sizeof serial) ||
 	    !cableid_make(argv[1], serial, &id) || !cableid_wlan_mac(serial, wlan, sizeof wlan)) {
 		fprintf(stderr, "cableid: no cable address for %s\n", argv[1]);
 		return 1;

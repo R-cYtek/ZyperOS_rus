@@ -1746,7 +1746,9 @@ check-mdns: build-native/mdns-check
 
 # Each handheld's own place on its USB cable's network (src/cableid.h): one
 # serial always the same address, MACs and name, two serials two of each,
-# every block a /30 in 10.42.2.0 to 10.42.255.255; with no serial one random
+# every block a /30 in 10.42.2.0 to 10.42.255.255; on a Rockchip SoC the
+# chip's own id from its OTP (a pretend nvmem device), never the device
+# tree's serial there; with no serial one random
 # value kept on the card and in /run, two processes at once keeping one; the
 # built-in Wi-Fi's own MAC address from the same value (the TrimUI
 # handhelds' XR829); and the boot helper plastron's gadget and Wi-Fi scripts
