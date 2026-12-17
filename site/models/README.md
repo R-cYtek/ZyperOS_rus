@@ -361,8 +361,8 @@ are the Brick's (the same 1024x768 screen, its words and MENU) but
 ## Anbernic RG35XX SP
 
 `rg35xxsp.glb`, `rg35xxsp-poster.webp`, `rg35xxsp-thumb.png` and
-`rg35xxsp-music.png` are the Anbernic RG35XX SP with its lid open flat,
-built by `tools/build-rg35xxsp-model.py` from Anbernic's listing (8.9 x 8.5 x
+`rg35xxsp-music.png` are the Anbernic RG35XX SP with its lid standing open
+at 135 degrees, as a hand holds it, built by `tools/build-rg35xxsp-model.py` from Anbernic's listing (8.9 x 8.5 x
 2.7 cm closed) and the places `src/device/rg35xxsp_measures.h` gives the
 launcher's own drawing of it, each with the published picture it comes from:
 Anbernic's six views of the silver SP, all to one scale (4.99 px a mm by the
@@ -374,7 +374,8 @@ replaces it.
 
 It is the silver SP of the maker's pictures: the base 17.8 deep, and the lid
 8.4 deep standing in front of the base's face when open flat, as the side
-views show it; the hinge a barrel across the front between them. In the lid
+views show it; the hinge a barrel across the front between them, the lid
+turned about its axis 45 degrees toward the front (`LID_OPEN`). In the lid
 the glass over the 3.5 in screen; on the base the d-pad and A B X Y in round
 shallow wells, MENU in a ring over them, the speaker's sixteen holes between
 the wells, SELECT and START in rings at the bottom with their words over
@@ -389,7 +390,9 @@ RG35XXSP_SCREEN=SHOT.png blender -t 4 --background --python-exit-code 1 --python
 ```
 
 The poster uses the Pixel 2 poster's pose, studio and scale (8.807 px a
-millimetre), 880 x 1560 for its 160.4 mm open (`frame_mm = 177.13`), with
+millimetre), 1040 x 1440 (`frame_mm = 163.5`) for its 139.5 mm tall with
+the lid standing open and the lid, nearer the camera, wider than the body,
+with
 `res/readme/rg35xxsp/systems.png` on its screen (or `RG35XXSP_SCREEN`), and
 `res/readme/rg35xxsp/nowplaying.png` for `rg35xxsp-music.png`. Its captures
 are its own (`DEVICE=rg35xxsp tools/readme-shots.py --art`): the R36S's
