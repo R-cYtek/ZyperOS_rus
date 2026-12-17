@@ -187,10 +187,9 @@ static struct {
 	/* a game's start: is a newer save on its way, and two saves met; its
 	 * system's BIOS files on their way */
 	struct {
-		bool on, known, need, asking, conf_known, conf, bios_need;
+		bool on, known, need, asking, bios_need;
 		char folder[256], stem[512], base[512], from[SYNCD_NAME], bios[512];
 		unsigned next;
-		syncd_conflict two[2];
 	} fetch;
 	/* who last changed a game's auto state (syncd_state_by) */
 	struct {
@@ -1735,10 +1734,10 @@ static void modified_by(const char *folder_id, const char *rel, char *out, size_
 	free(b);
 }
 
-/* A game's two versions (src/syncd.h, syncd_conflict): the files as they
- * are here, and the newest conflict copies of the device that made the
- * newest copy, of its save and of its auto state. Without `mu`: the card's
- * files only. */
+/* A game's folders and names: its save in its system's folder, its auto
+ * state and picture in the states', and where each folder keeps its older
+ * copies (the root .stversions of its Syncthing folder: Syncthing neither
+ * syncs nor keeps them past 30 days elsewhere) */
 static void confl_dirs(const char *folder, const char *stem, const char *state_base, char *sdir, size_t sdn,
                        char *sfile, size_t sfn, char *tdir, size_t tdn, char *tfile, size_t tfn)
 {
@@ -1748,73 +1747,12 @@ static void confl_dirs(const char *folder, const char *stem, const char *state_b
 	snprintf(tfile, tfn, "%.500s.auto.state", state_base ? state_base : "");
 }
 
-static bool conflict_sides(const char *folder, const char *stem, const char *state_base, syncd_conflict out[2])
-{
-	/* Its own lists on the heap: Sync's thread and the launcher's both
-	 * call this, never sharing a scratch */
-	syncconfl_file *sv, *tv;
-	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], other[8], p[1600];
-	syncd_conflict here, there;
-	struct stat st;
-	int ns, nt, i;
-
-	if (!folder || !*folder) return false;
-	if (!(sv = calloc(2 * SYNCCONFL_MAX, sizeof *sv))) return false;
-	tv = sv + SYNCCONFL_MAX;
-	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
-	ns = syncconfl_find(sdir, sfile, sv, SYNCCONFL_MAX);
-	nt = state_base && *state_base ? syncconfl_find(tdir, tfile, tv, SYNCCONFL_MAX) : 0;
-	if (!ns && !nt) {
-		free(sv);
-		return false;
-	}
-	/* The other device: the one that made the newest conflict copy */
-	snprintf(other, sizeof other, "%s", ns && (!nt || sv[0].mtime >= tv[0].mtime) ? sv[0].by : tv[0].by);
-	memset(&here, 0, sizeof here);
-	memset(&there, 0, sizeof there);
-	snprintf(p, sizeof p, "%s/%s", sdir, sfile);
-	if (!stat(p, &st)) {
-		snprintf(here.save, sizeof here.save, "%s", sfile);
-		here.f.mtime = st.st_mtime;
-		here.f.size = st.st_size;
-		snprintf(here.f.name, sizeof here.f.name, "%s", sfile);
-	}
-	snprintf(p, sizeof p, "%s/%s", tdir, tfile);
-	if (state_base && *state_base && !stat(p, &st)) {
-		snprintf(here.state, sizeof here.state, "%s", tfile);
-		if (st.st_mtime > here.f.mtime) {
-			here.f.mtime = st.st_mtime;
-			here.f.size = st.st_size;
-			snprintf(here.f.name, sizeof here.f.name, "%s", tfile);
-		}
-	}
-	for (i = 0; i < ns; i++)
-		if (!strcmp(sv[i].by, other)) {
-			snprintf(there.save, sizeof there.save, "%s", sv[i].name);
-			there.f = sv[i];
-			break;
-		}
-	for (i = 0; i < nt; i++)
-		if (!strcmp(tv[i].by, other)) {
-			snprintf(there.state, sizeof there.state, "%s", tv[i].name);
-			if (!there.save[0] || tv[i].mtime > there.f.mtime) there.f = tv[i];
-			break;
-		}
-	snprintf(there.f.by, sizeof there.f.by, "%s", other);
-	/* Newer first */
-	out[0] = there.f.mtime >= here.f.mtime ? there : here;
-	out[1] = there.f.mtime >= here.f.mtime ? here : there;
-	free(sv);
-	return true;
-}
-
-/* A game's start: a newer save or state on its way, and if not, two saves
- * of it met, each with who changed it last */
+/* A game's start: a newer save or state on its way */
 static void fetch_read(void)
 {
 	char folder[256], stem[512], base[512], slug[64], id[SYNCFOLDERS_ID], rel[1100], from[SYNCD_NAME] = "";
 	unsigned mask = g.mask;
-	bool need = false, conf, asking, bios_need = false;
+	bool need = false, asking, bios_need = false;
 	int i;
 
 	snprintf(folder, sizeof folder, "%s", g.fetch.folder);
@@ -1885,51 +1823,12 @@ static void fetch_read(void)
 			}
 		}
 	}
-	conf = false;
-	if (!need && !asking) {
-		syncd_conflict two[2];
-
-		UNLOCK();
-		conf = conflict_sides(folder, stem, base, two);
-		LOCK();
-		/* Who made the files as they are here: Syncthing's record (a
-		 * copy's name says who made the copy) */
-		for (i = 0; conf && i < 2; i++) {
-			char by[8] = "";
-
-			if (two[i].f.by[0] || !two[i].f.name[0]) continue;
-			if (two[i].save[0] && !strcmp(two[i].f.name, two[i].save) && syncfolders_slug(folder, slug, sizeof slug)) {
-				char sdir[900];
-
-				snprintf(id, sizeof id, "zyperos-saves-%s", slug);
-				snprintf(rel, sizeof rel, "%s", two[i].save);
-				snprintf(sdir, sizeof sdir, "%s/Saves/%s", P_CARD, folder);
-				UNLOCK();
-				card_rel(sdir, rel, sizeof rel);
-				LOCK();
-				modified_by(id, rel, by, sizeof by);
-			} else if (two[i].state[0]) {
-				char tdir[700];
-
-				snprintf(rel, sizeof rel, "%s/%s", folder, two[i].state);
-				snprintf(tdir, sizeof tdir, "%s/.zyperos", P_SHARED);
-				UNLOCK();
-				card_rel(tdir, rel, sizeof rel);
-				LOCK();
-				modified_by("zyperos-states", rel, by, sizeof by);
-			}
-			snprintf(two[i].f.by, sizeof two[i].f.by, "%s", by);
-		}
-		if (conf) memcpy(g.fetch.two, two, sizeof two);
-	}
 	/* Still the same start's question */
 	if (!g.fetch.on || strcmp(folder, g.fetch.folder) || strcmp(stem, g.fetch.stem)) return;
 	g.fetch.need = need || asking;
 	g.fetch.asking = asking && !need;
 	g.fetch.bios_need = bios_need;
 	snprintf(g.fetch.from, sizeof g.fetch.from, "%s", from);
-	g.fetch.conf = conf;
-	g.fetch.conf_known = !need && !asking;
 	g.fetch.known = true;
 	g.fetch.next = plat_now_ms() + FETCH_MS;
 }
@@ -3462,28 +3361,6 @@ static bool short_ok(const char *who)
 	return who[7] == '\0';
 }
 
-/* How long a device played a game: its sessions of it, in its lists file */
-static long played_by(const char *who_short, const char *tag, const char *file)
-{
-	if (!short_ok(who_short)) return 0;
-	char path[800], line[2048], want[700];
-	FILE *f;
-	long s = 0;
-
-	lists_dir(path, sizeof path);
-	snprintf(path + strlen(path), sizeof path - strlen(path), "/%s.txt", who_short);
-	if (!(f = fopen(path, "r"))) return 0;
-	snprintf(want, sizeof want, ".%s\t%s\t", tag, file);
-	while (fgets(line, sizeof line, f)) {
-		char *p;
-
-		if (strncmp(line, "sess\t", 5) || !(p = strstr(line, want))) continue;
-		s += strtol(p + strlen(want), NULL, 10);
-	}
-	fclose(f);
-	return s;
-}
-
 /* A device's name from the first seven of its ID: this one's, a paired
  * one's, or the name its lists file carries */
 static void name_of(const char *who, char *out, size_t n)
@@ -3519,105 +3396,148 @@ static void name_of(const char *who, char *out, size_t n)
 	}
 }
 
+/* The most sessions of one game the question reads, every handheld's */
+#define SYNCD_SESSIONS 1024
+
+/* This handheld's own sessions of a game, from its library (its lists file
+ * may be older: it is written as Sync runs), but the ones another
+ * handheld's file lists (synclists adds the others' to the library too) */
+typedef struct {
+	syncconfl_session *s;
+	int n, max, theirs;
+	const char *me, *want;
+} own_sess;
+
+static bool own_sess_row(const char *key, const char *value, void *ctx)
+{
+	own_sess *c = ctx;
+	size_t kl = strlen(key), wl = strlen(c->want);
+	long long start;
+	long secs;
+	char *end;
+	int i;
+
+	/* "sess.<start>.<clock>.<tag>\t<file>" = "<seconds>\t<how it ended>" */
+	if (c->n >= c->max) return false;
+	if (kl <= wl || strcmp(key + kl - wl, c->want)) return true;
+	start = strtoll(key + 5, &end, 10);
+	if (end == key + 5 || *end != '.') return true;
+	secs = strtol(value, NULL, 10);
+	for (i = 0; i < c->theirs; i++)
+		if (c->s[i].start == start && c->s[i].seconds == secs) return true;
+	memset(&c->s[c->n], 0, sizeof c->s[c->n]);
+	snprintf(c->s[c->n].by, sizeof c->s[c->n].by, "%s", c->me);
+	c->s[c->n].start = start;
+	c->s[c->n].seconds = secs;
+	c->n++;
+	return true;
+}
+
+/* Every handheld's sessions of the game: the others' from their lists
+ * files, this one's from its library. Launcher's thread (the library's). */
+static int game_sessions(const char *tag, const char *file, syncconfl_session *s, int max)
+{
+	char dir[600], me[SYNCPAIR_SHORT_MAX], want[700];
+	own_sess c;
+	int n;
+
+	lists_dir(dir, sizeof dir);
+	LOCK();
+	snprintf(me, sizeof me, "%.7s", g.my_short);
+	UNLOCK();
+	n = syncconfl_sessions(dir, me[0] ? me : NULL, tag, file, s, max);
+	if (!me[0] || !db_lib()) return n;
+	snprintf(want, sizeof want, ".%s\t%s", tag, file);
+	c = (own_sess){ s, n, max, n, me, want };
+	db_each_prefix(db_lib(), "sess.", own_sess_row, &c);
+	return c.n;
+}
+
 bool syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
                          const char *file, syncd_conflict out[2])
 {
-	bool have = false;
-	int i;
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
+	char me[SYNCPAIR_SHORT_MAX];
+	syncconfl_session *ss;
+	syncconfl_version v[2];
+	bool has_state = state_base && *state_base;
+	int ns, n, i;
 
 	if (!folder || !(g.mask & ((1u << SG_SAVES) | (1u << SG_STATES)))) return false;
-	/* What Sync's thread found as the start asked (who changed each, as
-	 * Syncthing's database says); else the card's own, each with who made
-	 * the copy, as its name says */
+	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
+	snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", has_state ? state_base : "");
+	/* The card's files alone: who played each version is Play Time's
+	 * record, not a copy's name (src/syncconfl.h) */
+	if (!(ss = calloc(SYNCD_SESSIONS, sizeof *ss))) return false;
+	ns = tag && file ? game_sessions(tag, file, ss, SYNCD_SESSIONS) : 0;
+	n = syncconfl_game_versions(&(syncconfl_game){ sdir, sfile, has_state ? tdir : NULL, has_state ? tfile : NULL,
+	                                               bfile },
+	                            ss, ns, v, 2);
+	free(ss);
+	if (n < 2) return false;
 	LOCK();
-	if (g.fetch.conf_known && !strcmp(g.fetch.folder, folder) && !strcmp(g.fetch.stem, stem)) {
-		have = g.fetch.conf;
-		if (have) memcpy(out, g.fetch.two, sizeof g.fetch.two);
-		UNLOCK();
-		if (!have) return false;
-	} else {
-		UNLOCK();
-		if (!conflict_sides(folder, stem, state_base, out)) return false;
-	}
+	snprintf(me, sizeof me, "%.7s", g.my_short);
+	UNLOCK();
 	for (i = 0; i < 2; i++) {
-		name_of(out[i].f.by, out[i].where, sizeof out[i].where);
-		out[i].played_s = played_by(out[i].f.by, tag, file);
+		memset(&out[i], 0, sizeof out[i]);
+		out[i].f.mtime = v[i].when;
+		snprintf(out[i].f.name, sizeof out[i].f.name, "%s", v[i].state[0] ? v[i].state : v[i].save);
+		snprintf(out[i].save, sizeof out[i].save, "%s", v[i].save);
+		snprintf(out[i].state, sizeof out[i].state, "%s", v[i].state);
+		snprintf(out[i].bmp, sizeof out[i].bmp, "%s", v[i].bmp);
+		snprintf(out[i].by, sizeof out[i].by, "%s", v[i].by);
+		out[i].resumes = v[i].resumes;
+		out[i].mine = v[i].by[0] && !strcmp(v[i].by, me);
+		name_of(v[i].by, out[i].where, sizeof out[i].where);
 	}
 	return true;
 }
 
-/* The picture beside the picked state: the same device's newest copy of
- * it, or the one here */
-static void state_picture(const char *tdir, const char *state_base, const char *state, char *keep, size_t n)
+void syncd_conflict_picture(const char *folder, const syncd_conflict *c, char *out, size_t n)
 {
-	syncconfl_file *bv;
-	char bmp[SYNCCONFL_NAME], by[8] = "";
-	const char *mark = strstr(state, ".sync-conflict-");
-	int nb, i;
-
-	snprintf(bmp, sizeof bmp, "%.500s.auto.bmp", state_base);
-	snprintf(keep, n, "%s", bmp);
-	if (!mark || strlen(mark) < 15 + 17 + 7 || !(bv = calloc(SYNCCONFL_MAX, sizeof *bv))) return;
-	/* ".sync-conflict-20261212-063143-3TAAKFN.state": its maker */
-	snprintf(by, sizeof by, "%.7s", mark + 15 + 16);
-	nb = syncconfl_find(tdir, bmp, bv, SYNCCONFL_MAX);
-	for (i = 0; i < nb; i++)
-		if (!strcmp(bv[i].by, by)) {
-			snprintf(keep, n, "%s", bv[i].name);
-			break;
-		}
-	free(bv);
+	out[0] = '\0';
+	if (folder && c && c->bmp[0]) snprintf(out, n, "%s/.zyperos/%s/%s", P_SHARED, folder, c->bmp);
 }
 
-/* `file` in `dir` has conflict copies, and `keep` (it, or one of them) is
- * still there under that name: the question was asked a moment ago, and a
- * file renamed or gone since is never acted on by its old name. `*todo`:
- * there is something to put in place. */
-static bool keep_ok(const char *dir, const char *file, const char *keep, bool *todo)
+/* `keep` in `dir` (the file's own name, or one of its conflict copies)
+ * still there: the question was asked a moment ago, and a file renamed or
+ * gone since is never acted on by its old name */
+static bool keep_ok(const char *dir, const char *keep)
 {
-	syncconfl_file *tmp = calloc(SYNCCONFL_MAX, sizeof *tmp);
 	char p[1600];
 	struct stat st;
-	bool ok;
 
-	*todo = false;
-	if (!tmp) return false;
-	*todo = syncconfl_find(dir, file, tmp, SYNCCONFL_MAX) > 0;
-	free(tmp);
 	snprintf(p, sizeof p, "%s/%s", dir, keep);
-	/* The file's own name with nothing to resolve: fine as it is */
-	ok = (!*todo && !strcmp(keep, file)) || (!stat(p, &st) && S_ISREG(st.st_mode));
-	if (!ok) fprintf(stderr, "sync: %s is not there any more: %s left as it is\n", keep, file);
-	return ok;
+	if (!stat(p, &st) && S_ISREG(st.st_mode)) return true;
+	fprintf(stderr, "sync: %s is not there any more: nothing moved\n", keep);
+	return false;
 }
 
 bool syncd_conflict_pick(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick)
 {
-	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bmp[SYNCCONFL_NAME], keep[SYNCCONFL_NAME];
-	bool ok = true;
+	char sdir[800], sfile[SYNCCONFL_NAME], tdir[800], tfile[SYNCCONFL_NAME], bfile[SYNCCONFL_NAME];
+	char sv[900], tv[900];
+	bool ok = true, has_state = state_base && *state_base;
 
 	if (!folder || !pick) return false;
 	confl_dirs(folder, stem, state_base, sdir, sizeof sdir, sfile, sizeof sfile, tdir, sizeof tdir, tfile, sizeof tfile);
-	/* The save, the auto state and its picture of the device picked, each
-	 * under its own name; every other copy into the older copies. Each
-	 * looked at first: one gone since the question moves nothing at all */
-	{
-		const char *ks = pick->save[0] ? pick->save : sfile, *kt = pick->state[0] ? pick->state : tfile;
-		bool ds = false, dt = false, db = false, has_state = state_base && *state_base;
-
-		snprintf(bmp, sizeof bmp, "%.500s.auto.bmp", state_base ? state_base : "");
-		if (has_state) state_picture(tdir, state_base, kt, keep, sizeof keep);
-		if (!keep_ok(sdir, sfile, ks, &ds) || (has_state && (!keep_ok(tdir, tfile, kt, &dt) ||
-		                                                     !keep_ok(tdir, bmp, keep, &db))))
-			return false;
-		if (ds) ok &= syncconfl_resolve(sdir, sfile, ks);
-		if (dt) ok &= syncconfl_resolve(tdir, tfile, kt);
-		if (db) ok &= syncconfl_resolve(tdir, bmp, keep);
-	}
-	if (ok) {
-		LOCK();
-		g.fetch.conf_known = false;
-		UNLOCK();
+	snprintf(bfile, sizeof bfile, "%.500s.auto.bmp", has_state ? state_base : "");
+	snprintf(sv, sizeof sv, "%s/.stversions", sdir);
+	snprintf(tv, sizeof tv, "%s/.zyperos/.stversions/%s", P_SHARED, folder);
+	/* Each file of the version looked at first: one gone since the
+	 * question moves nothing at all */
+	if ((pick->save[0] && !keep_ok(sdir, pick->save)) || (pick->state[0] && !keep_ok(tdir, pick->state)) ||
+	    (pick->bmp[0] && !keep_ok(tdir, pick->bmp)))
+		return false;
+	/* Its save, its auto state and its picture under the game's own names,
+	 * every other copy into the older copies. A version with no state of
+	 * its own (a save alone) takes every state away with it: the game
+	 * starts from that save, as picked. */
+	if (pick->save[0]) ok &= syncconfl_resolve_into(sdir, sv, sfile, pick->save);
+	else ok &= syncconfl_resolve_into(sdir, sv, sfile, sfile);
+	if (has_state) {
+		ok &= syncconfl_resolve_into(tdir, tv, tfile, pick->state[0] ? pick->state : NULL);
+		ok &= syncconfl_resolve_into(tdir, tv, bfile, pick->state[0] && pick->bmp[0] ? pick->bmp : NULL);
 	}
 	return ok;
 }

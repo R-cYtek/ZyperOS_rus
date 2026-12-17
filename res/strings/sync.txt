@@ -688,6 +688,110 @@ it = L'altro resta 30 giorni.
 vi = Bản kia được giữ 30 ngày.
 ko = 다른 하나는 30일 동안 보관돼요.
 
+[sync.conflict_unknown]
+note = A row's name on Two Saves when the handheld that played this version is not known (no Play Time of it from that handheld). Short: a row's name.
+en = Unknown device
+zh-Hans = 未知设备
+es = Dispositivo desconocido
+pt-BR = Aparelho desconhecido
+fr = Appareil inconnu
+de = Unbekanntes Gerät
+ja = 不明なデバイス
+it = Dispositivo sconosciuto
+vi = Thiết bị không rõ
+ko = 알 수 없는 기기
+
+[sync.conflict_saved_now]
+note = A row's value on Two Saves: this version was left under a minute ago. Short: it shares the row with a handheld's name.
+en = Saved just now
+zh-Hans = 刚刚保存
+es = Guardada ahora
+pt-BR = Salvo agora
+fr = Sauvegardée à l'instant
+de = Gerade gespeichert
+ja = たった今保存
+it = Salvato ora
+vi = Vừa lưu
+ko = 방금 저장됨
+
+[sync.conflict_saved_min]
+note = A row's value on Two Saves: this version was left %d minutes ago (1 to 59). A short unit, no plural.
+en = Saved %d min ago
+zh-Hans = %d 分钟前保存
+es = Guardada hace %d min
+pt-BR = Salvo há %d min
+fr = Sauvegardée il y a %d min
+de = Vor %d Min. gespeichert
+ja = %d 分前に保存
+it = Salvato %d min fa
+vi = Lưu %d phút trước
+ko = %d분 전 저장됨
+
+[sync.conflict_saved_hours]
+note = A row's value on Two Saves: this version was left %d hours ago (1 to 23). A short unit, no plural.
+en = Saved %d h ago
+zh-Hans = %d 小时前保存
+es = Guardada hace %d h
+pt-BR = Salvo há %d h
+fr = Sauvegardée il y a %d h
+de = Vor %d Std. gespeichert
+ja = %d 時間前に保存
+it = Salvato %d h fa
+vi = Lưu %d giờ trước
+ko = %d시간 전 저장됨
+
+[sync.conflict_saved_days]
+note = A row's value on Two Saves: this version was left %d days ago. A short unit, no plural.
+en = Saved %d d ago
+zh-Hans = %d 天前保存
+es = Guardada hace %d d
+pt-BR = Salvo há %d d
+fr = Sauvegardée il y a %d j
+de = Vor %d T. gespeichert
+ja = %d 日前に保存
+it = Salvato %d g fa
+vi = Lưu %d ngày trước
+ko = %d일 전 저장됨
+
+[sync.conflict_resumes]
+note = The note under Two Saves' rows for the one under the cursor: A on it plays the game on from where it was left on that handheld (its auto state). Short: one line.
+en = Goes on where it was left.
+zh-Hans = 从离开的地方继续。
+es = Sigue donde se dejó.
+pt-BR = Continua de onde parou.
+fr = Reprend là où elle s'est arrêtée.
+de = Geht dort weiter, wo er aufhörte.
+ja = 中断したところから続けます。
+it = Riprende da dove si era fermato.
+vi = Chơi tiếp từ chỗ đã dừng.
+ko = 멈춘 곳부터 이어서 해요.
+
+[sync.conflict_from_save]
+note = The note under Two Saves' rows for the one under the cursor: this version has no place to go on from, A on it starts the game from its in-game save (its battery save). Short: one line.
+en = Starts from the game's save.
+zh-Hans = 从游戏存档开始。
+es = Empieza desde la partida.
+pt-BR = Começa do save do jogo.
+fr = Démarre depuis la sauvegarde du jeu.
+de = Startet vom Spielstand.
+ja = ゲームのセーブから始めます。
+it = Parte dal salvataggio.
+vi = Bắt đầu từ bản lưu game.
+ko = 게임 저장 데이터로 시작해요.
+
+[sync.conflict_save_only]
+note = Written inside the picture's frame on Two Saves for a version that has only the game's in-game save and no picture of where it was left. Very short: two or three words.
+en = Save only
+zh-Hans = 仅存档
+es = Solo la partida
+pt-BR = Só o save
+fr = Sauvegarde seule
+de = Nur Spielstand
+ja = セーブのみ
+it = Solo salvataggio
+vi = Chỉ bản lưu
+ko = 저장 데이터만
+
 [sync.loading_getting]
 note = The loading picture's line while a newer save of the game comes from another device first: %s is that device's name, which can be long (it slides when the line is wider than its place). One line under the bar: keep the words around the name short, about 30 characters.
 en = Getting your newer save from %s

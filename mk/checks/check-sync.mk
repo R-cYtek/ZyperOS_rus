@@ -13,8 +13,10 @@ CHECKS += check-sync
 #| off takes nothing, nothing of one handheld's hardware in any file, the accounts only with
 #| their group, the networks only the ones a handheld lacks); the folders other devices see (one
 #| a system, the PSP's one, the states' without the library, Staggered for 30 days); two saves
-#| of one game kept newer first, the pick under the save's name and the other in the older
-#| copies, and one put back; a game's save folder decided by its save, never by a cartridge's
+#| of one game told apart by who played each (Play Time's sessions, never a copy's name, which
+#| carries whose change won), each auto state with the save it was made with, a save alone after
+#| a state, the pick under the game's names and the rest in the older copies at the folder's root,
+#| a refused resume set aside, and one put back; a game's save folder decided by its save, never by a cartridge's
 #| clock (`.rtc`) alone, the clock copied in with its save; Syncthing (a stand-in, tools/sync-fake.py) stopped for a game with no
 #| CPU at all, going on and scanning the game's folders as it ends, waiting under 20% off the charger,
 #| while hot and with no network, and stopped when Sync goes off; the folders shared only with the devices the player confirmed (and the
@@ -46,7 +48,7 @@ check-sync: build-native/sync-check build-native/syncd-check build-native/syncla
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
                   src/syncconfl.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
-                  src/atomic.c
+                  src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE
 	@mkdir -p build-native

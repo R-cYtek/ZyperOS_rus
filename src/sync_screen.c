@@ -5,6 +5,8 @@
 #include <string.h>
 #include <time.h>
 
+#include <SDL_image.h>
+
 #include "app.h"
 #include "aout_route.h"
 #include "card2_shelf.h"
@@ -988,12 +990,77 @@ void sync_save_dir(app *a, int sys, int cursor, char *out, size_t n)
 	syncd_save_dir(game_folder(s, ge), stem, out, n);
 }
 
+/* Two Saves (DESIGN.md 11.83): each version by the handheld that played
+ * it, when it was left, and what it holds, its picture above the rows (the
+ * cursor's lifted) and what A on it does under them */
 typedef struct {
 	syncd_conflict c[2];
-	char label[2][160], played[2][48], heading[256];
-	unsigned char sound[4];
-	int pick;
+	char label[2][SYNCD_NAME + 8], when[2][64], heading[256];
+	unsigned char sound[6];
+	SDL_Texture *pic[2];
+	int pick, sel;
+	time_t now;
 } conflict_page;
+
+static conflict_page *g_cp;
+
+/* "Saved 5 min ago": when that version was left, on this handheld's clock */
+static void saved_ago(time_t then, time_t now, char *out, size_t n)
+{
+	long d = (long)(now - then);
+
+	if (d < 60) snprintf(out, n, "%s", T(S_SYNC_CONFLICT_SAVED_NOW));
+	else if (d < 3600) snprintf(out, n, T(S_SYNC_CONFLICT_SAVED_MIN), (int)(d / 60));
+	else if (d < 86400) snprintf(out, n, T(S_SYNC_CONFLICT_SAVED_HOURS), (int)(d / 3600));
+	else snprintf(out, n, T(S_SYNC_CONFLICT_SAVED_DAYS), (int)(d / 86400));
+}
+
+/* The two pictures side by side over the rows, the cursor's lifted: a
+ * version with no state is the frame with "Save only" in it, so the two
+ * never change shape as the cursor moves */
+static void conflict_header(app *a, const SDL_Rect *q)
+{
+	const ds_theme *t = theme();
+	const int bw = UI_PANEL_BORDER, gap = DS_GRID * 3;
+	const int cw = (q->w - gap) / 2;
+	int i;
+
+	if (!g_cp) return;
+	for (i = 0; i < 2; i++) {
+		SDL_Rect area = { q->x + i * (cw + gap) + bw, q->y + bw, cw - 2 * bw, q->h - 2 * bw }, img = area, frame;
+		int tw = 4, th = 3;
+
+		if (g_cp->pic[i]) SDL_QueryTexture(g_cp->pic[i], NULL, NULL, &tw, &th);
+		if (tw <= 0 || th <= 0) tw = 4, th = 3;
+		if (area.w * th <= area.h * tw) img.h = area.w * th / tw;
+		else img.w = area.h * tw / th;
+		img.x = area.x + (area.w - img.w) / 2;
+		img.y = area.y + (area.h - img.h) / 2;
+		frame = (SDL_Rect){ img.x - bw, img.y - bw, img.w + 2 * bw, img.h + 2 * bw };
+		if (i == g_cp->sel) ui_lift(a->r, &frame, a->tint, UI_LIFT_FOCUS_SMALL);
+		ui_round_rect(a->r, &frame, bw, ui_col(i == g_cp->sel ? t->accent_ink : t->edge, 255));
+		if (g_cp->pic[i]) {
+			SDL_SetTextureAlphaMod(g_cp->pic[i], i == g_cp->sel ? 255 : 150);
+			SDL_RenderCopy(a->r, g_cp->pic[i], NULL, &img);
+		} else {
+			TTF_Font *fm = ui_font(UI_F_META);
+
+			SDL_SetRenderDrawBlendMode(a->r, SDL_BLENDMODE_BLEND);
+			SDL_SetRenderDrawColor(a->r, t->ground.r, t->ground.g, t->ground.b, 255);
+			SDL_RenderFillRect(a->r, &img);
+			ui_text(a->r, fm, T(S_SYNC_CONFLICT_SAVE_ONLY), img.x + img.w / 2, ui_cap_y(fm, img.y + img.h / 2), 0,
+			        UI_TEXT_DIM);
+		}
+	}
+}
+
+/* The header's height for this panel's width: two 4:3 pictures */
+static int conflict_header_h(app *a)
+{
+	int w = menu_std_width(a) - 2 * menu_pad(), cw = (w - DS_GRID * 3) / 2;
+
+	return cw * 3 / 4 + menu_pad() / 2;
+}
 
 static int conflict_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
@@ -1002,17 +1069,31 @@ static int conflict_build(void *ctx, menu_row *rows, int max, const char **headi
 
 	(void)max;
 	*heading = pg->heading;
-	/* Newer first: where each was made, and how long that device played
-	 * the game */
+	g_cp = pg;
+	/* In the pictures' order: each version by the handheld that played it
+	 * (this one's name for this one's, said plainly when not known), and
+	 * when it was left */
 	for (i = 0; i < 2; i++) {
-		snprintf(pg->label[i], sizeof pg->label[i], "%s", pg->c[i].where[0] ? pg->c[i].where : "Syncthing");
-		stats_format(pg->c[i].played_s, pg->played[i], sizeof pg->played[i]);
+		snprintf(pg->label[i], sizeof pg->label[i], "%s",
+		         pg->c[i].where[0] ? pg->c[i].where : T(S_SYNC_CONFLICT_UNKNOWN));
+		saved_ago(pg->c[i].f.mtime, pg->now, pg->when[i], sizeof pg->when[i]);
 		pg->sound[n] = 0;
-		rows[n++] = (menu_row){ pg->label[i], pg->played[i], true };
+		rows[n++] = (menu_row){ pg->label[i], pg->when[i], true };
 	}
 	rows[n++] = MENU_RULE;
+	/* What A on the cursor's does: goes on where it was left, or starts
+	 * from that save */
+	rows[n++] = MENU_NOTE(pg->c[pg->sel == 1].resumes ? T(S_SYNC_CONFLICT_RESUMES) : T(S_SYNC_CONFLICT_FROM_SAVE));
 	rows[n++] = MENU_NOTE(T(S_SYNC_CONFLICT_NOTE));
 	return n;
+}
+
+static void conflict_at(app *a, void *ctx, int sel)
+{
+	conflict_page *pg = ctx;
+
+	(void)a;
+	if (sel == 0 || sel == 1) pg->sel = sel;
 }
 
 static menu_result conflict_key(app *a, void *ctx, in_button key, int sel)
@@ -1023,6 +1104,22 @@ static menu_result conflict_key(app *a, void *ctx, in_button key, int sel)
 	if (key != IN_ACCEPT || sel < 0 || sel > 1) return MENU_STAY;
 	pg->pick = sel;
 	return MENU_DONE;
+}
+
+static menu_style conflict_style(app *a, conflict_page *pg)
+{
+	return (menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = pg->sound,
+	                     .header = conflict_header, .header_h = conflict_header_h(a), .at = conflict_at };
+}
+
+static void conflict_free(conflict_page *pg)
+{
+	int i;
+
+	for (i = 0; i < 2; i++)
+		if (pg->pic[i]) SDL_DestroyTexture(pg->pic[i]);
+	pg->pic[0] = pg->pic[1] = NULL;
+	g_cp = NULL;
 }
 
 /* The BIOS files a game's system reads, for the start's wait: its firmware
@@ -1107,6 +1204,7 @@ bool sync_before_game(app *a, int sys, int cursor)
 	snprintf(tag, sizeof tag, "%s", s->tag);
 	{
 		static conflict_page pg;
+		int i;
 
 		memset(&pg, 0, sizeof pg);
 		pg.pick = -1;
@@ -1116,10 +1214,32 @@ bool sync_before_game(app *a, int sys, int cursor)
 		}
 		syncd_fetch_done();
 		snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
+		pg.now = time(NULL);
+		/* Each version's picture, as Continue's card shows it */
+		for (i = 0; i < 2; i++) {
+			char pic[1600];
+
+			syncd_conflict_picture(folder, &pg.c[i], pic, sizeof pic);
+			if (pg.c[i].state[0] && pic[0]) pg.pic[i] = IMG_LoadTexture(a->r, pic);
+		}
+		for (i = 0; i < 2; i++)
+			fprintf(stderr, "sync: two saves of %s: %s by %s (%s), %ld s old, %s\n", stem,
+			        pg.c[i].state[0] ? pg.c[i].state : pg.c[i].save, pg.c[i].by[0] ? pg.c[i].by : "not known",
+			        pg.c[i].where[0] ? pg.c[i].where : "-", (long)(pg.now - pg.c[i].f.mtime),
+			        pg.c[i].resumes ? "goes on from its state" : "starts from its save");
 		uisound_play(DS_SOUND_ACCEPT);
-		menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a), .sound = pg.sound },
-		         conflict_build, conflict_key, &pg);
-		if (pg.pick < 0) return false;
+		{
+			menu_style st = conflict_style(a, &pg);
+
+			menu_run(a, &st, conflict_build, conflict_key, &pg);
+		}
+		conflict_free(&pg);
+		if (pg.pick < 0) {
+			fprintf(stderr, "sync: two saves of %s: none picked\n", stem);
+			return false;
+		}
+		fprintf(stderr, "sync: two saves of %s: picked %s\n", stem,
+		        pg.c[pg.pick].state[0] ? pg.c[pg.pick].state : pg.c[pg.pick].save);
 		/* Its save and its auto state together: Continue goes on from
 		 * where that device left it */
 		if (!syncd_conflict_pick(folder, stem, base, &pg.c[pg.pick]))
@@ -1145,6 +1265,37 @@ static void shot_menu_w(app *a, int (*build)(void *, menu_row *, int, const char
 static void shot_menu(app *a, int (*build)(void *, menu_row *, int, const char **), void *ctx, int sel)
 {
 	shot_menu_w(a, build, ctx, sel, menu_std_width(a));
+}
+
+/* A made-up picture for the shots, no game's: a road into hills, and a
+ * title's plain ground */
+static SDL_Texture *shot_picture(app *a, int which)
+{
+	SDL_Surface *sf = SDL_CreateRGBSurfaceWithFormat(0, 256, 192, 32, SDL_PIXELFORMAT_RGBA32);
+	SDL_Texture *t;
+	int x, y;
+
+	if (!sf) return NULL;
+	for (y = 0; y < 192; y++)
+		for (x = 0; x < 256; x++) {
+			Uint8 r, g, b;
+
+			if (which == 0) {
+				bool road = y > 96 && abs(x - 128) < (y - 96) * 4 / 3;
+
+				if (y < 70) r = 120, g = 180, b = 240;
+				else if (y < 96) r = 70, g = 150, b = 90;
+				else if (road) r = 90, g = 90, b = 100;
+				else r = 60, g = 130, b = 70;
+			} else {
+				r = 30, g = 40, b = (Uint8)(90 + y / 4);
+				if (y > 80 && y < 112 && x > 48 && x < 208) r = 230, g = 200, b = 60;
+			}
+			((Uint32 *)sf->pixels)[y * (sf->pitch / 4) + x] = SDL_MapRGBA(sf->format, r, g, b, 255);
+		}
+	t = SDL_CreateTextureFromSurface(a->r, sf);
+	SDL_FreeSurface(sf);
+	return t;
 }
 
 bool sync_shot(app *a, const char *k)
@@ -1215,18 +1366,41 @@ bool sync_shot(app *a, const char *k)
 		page_draw_at(a, T(S_SYNC_ADD_COMPUTER), &pv, 1.0f, false);
 		return true;
 	}
-	if (!strcmp(k, "conflict")) {
+	if (!strcmp(k, "conflict") || !strcmp(k, "conflict-save-only") || !strcmp(k, "conflict-unknown")) {
 		static conflict_page pg;
 
 		memset(&pg, 0, sizeof pg);
 		snprintf(pg.heading, sizeof pg.heading, "%s", T(S_SYNC_CONFLICT_HEADING));
-		pg.c[0].f.mtime = time(NULL) - 300;
+		pg.now = time(NULL);
+		/* A race left on the other handheld 3 min ago, this one's at the
+		 * menu 24 min ago; or a save alone; or a maker not known */
+		pg.c[0].f.mtime = pg.now - 180;
 		snprintf(pg.c[0].where, sizeof pg.c[0].where, "Pixel 2 7F2A");
-		pg.c[0].played_s = 3900;
-		pg.c[1].f.mtime = time(NULL) - 900;
-		snprintf(pg.c[1].where, sizeof pg.c[1].where, "Brick 0C11");
-		pg.c[1].played_s = 720;
-		shot_menu(a, conflict_build, &pg, 0);
+		snprintf(pg.c[0].state, sizeof pg.c[0].state, "x");
+		pg.c[0].resumes = true;
+		pg.c[1].f.mtime = pg.now - 1440;
+		if (strcmp(k, "conflict-unknown")) {
+			snprintf(pg.c[1].where, sizeof pg.c[1].where, "R36S 1A2B");
+			pg.c[1].mine = true;
+		}
+		if (strcmp(k, "conflict-save-only")) {
+			snprintf(pg.c[1].state, sizeof pg.c[1].state, "x");
+			pg.c[1].resumes = true;
+		}
+		pg.pic[0] = shot_picture(a, 0);
+		if (pg.c[1].state[0]) pg.pic[1] = shot_picture(a, 1);
+		{
+			menu_style st = conflict_style(a, &pg);
+			menu_row rows[48];
+			const char *heading = "";
+			int n;
+
+			n = conflict_build(&pg, rows, 48, &heading);
+			draw_shelf(a);
+			ui_scrim(a->r, 0);
+			menu_draw_styled(a, &st, heading, rows, n, 0);
+		}
+		conflict_free(&pg);
 		return true;
 	}
 	if (!strcmp(k, "loading-getting") || !strcmp(k, "loading-wifi") || !strcmp(k, "loading-getting-zima") ||

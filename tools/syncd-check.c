@@ -280,10 +280,66 @@ static void *race_lookup(void *arg)
 		syncd_conflict two[2];
 
 		if (!syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) ||
-		    strcmp(two[0].f.by, "3TAAKFN") || !strstr(two[0].state, "3TAAKFN") || strcmp(two[1].save, "Race.srm"))
+		    strcmp(two[0].by, "3TAAKFN") || strcmp(two[0].state, "Race.zip.auto.state") || !two[1].mine)
 			__atomic_add_fetch(&racing_bad, 1, __ATOMIC_RELAXED);
 	}
 	return NULL;
+}
+
+/* An auto state as Diatom ends one: `label`, then its save mark, the
+ * battery save `save` as the card has it (diatom/src/statefile.h) */
+static void put_state(const char *path, const char *label, long ago, const char *save)
+{
+	unsigned char b[160], *m = b + sizeof b - 24;
+	struct stat st;
+	struct timeval tv[2];
+	FILE *o;
+	int i;
+
+	memset(b, 0, sizeof b);
+	snprintf((char *)b, 100, "%s", label);
+	memcpy(m, "DSRM", 4);
+	m[4] = save && !stat(save, &st) ? 3 : 1;
+	for (i = 0; save && m[4] == 3 && i < 8; i++) {
+		m[8 + i] = (unsigned char)((unsigned long long)st.st_size >> (8 * i));
+		m[16 + i] = (unsigned char)((unsigned long long)st.st_mtime >> (8 * i));
+	}
+	if (!(o = fopen(path, "wb"))) return;
+	fwrite(b, 1, sizeof b, o);
+	fclose(o);
+	gettimeofday(&tv[0], NULL);
+	tv[0].tv_sec -= ago;
+	tv[1] = tv[0];
+	utimes(path, tv);
+}
+
+/* The file begins with `label` */
+static bool begins(const char *path, const char *label)
+{
+	char b[100] = "";
+	FILE *f = fopen(path, "rb");
+
+	if (!f) return false;
+	if (!fread(b, 1, sizeof b - 1, f)) b[0] = '\0';
+	fclose(f);
+	return !strncmp(b, label, strlen(label));
+}
+
+/* A file in `dir` (not below it) that begins with `label` */
+static bool dir_holds(const char *dir, const char *label)
+{
+	DIR *d = opendir(dir);
+	struct dirent *e;
+	char p[1600];
+	bool found = false;
+
+	if (!d) return false;
+	while (!found && (e = readdir(d))) {
+		snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+		found = e->d_name[0] != '.' && begins(p, label);
+	}
+	closedir(d);
+	return found;
 }
 
 static void world(const char *json)
@@ -911,82 +967,155 @@ int main(int argc, char **argv)
 #endif
 
 #ifndef SYNCD_CHECK_OLD
-	/* Two versions of a game met: a race left mid-way on a Pixel 2, the
-	 * same game played here. Picking the Pixel's takes its save AND its
-	 * auto state (and its picture): the file Continue hands Diatom is the
-	 * Pixel's, and no conflict copy stays in a shared folder */
+	/* Two versions of a game met, as two handhelds and a computer make
+	 * them (2026-12-17, Mario Kart DS on an R36S and a Pixel 2). This one
+	 * played at the menu with no network; the other left a race later. As
+	 * the other's files came, Syncthing put them under the game's names (the
+	 * newer) and moved this one's aside as copies named after the OTHER
+	 * handheld (3TAAKFN: whose change won, Syncthing's moveForConflict),
+	 * and a computer did the same with an older race of the other's. Each
+	 * version is told by who played the game when it was left (Play Time),
+	 * never by a copy's name, and by when; the pick takes its save, its
+	 * auto state and its picture together. */
 	{
-		char sd[700], td[700], p[1600];
+		char sd[700], td[700], vd[800], ld[700], p[1600], q[1600], key[700];
 		const char *base = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip", *stem = "Mario Kart DS (USA) (En,Fr,De,Es,It)";
+		const char *file = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip";
+		long long now = (long long)time(NULL);
 		syncd_conflict two[2];
-		int pix = -1;
+		FILE *lf;
 
 		snprintf(sd, sizeof sd, "%s/Saves/Nintendo DS", card);
 		snprintf(td, sizeof td, "%s/.zyperos/Nintendo DS", shared);
-		snprintf(p, sizeof p, "mkdir -p '%s' '%s'", sd, td);
+		snprintf(vd, sizeof vd, "%s/.zyperos/.stversions/Nintendo DS", shared);
+		snprintf(ld, sizeof ld, "%s/sync/lists", shared);
+		snprintf(p, sizeof p, "mkdir -p '%s' '%s' '%s'", sd, td, ld);
 		if (system(p)) { }
-		snprintf(p, sizeof p, "%s/%s.srm", sd, stem);
-		put(p, "R36S save", 900);
-		snprintf(p, sizeof p, "%s/%s.sync-conflict-20261212-063143-3TAAKFN.srm", sd, stem);
-		put(p, "Pixel save", 300);
+		/* The other's files under the game's names: its race */
+		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
+		put(q, "R36S save", 240);
 		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
-		put(p, "R36S state", 900);
-		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261212-063351-3TAAKFN.state", td, base);
-		put(p, "Pixel state", 290);
+		put_state(p, "R36S race", 220, q);
 		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
-		put(p, "R36S picture", 900);
-		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261212-063351-3TAAKFN.bmp", td, base);
-		put(p, "Pixel picture", 290);
-		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", "Mario Kart.zip", two),
-		      "two versions of the game: asked");
-		for (i = 0; i < 2; i++)
-			if (!strcmp(two[i].f.by, "3TAAKFN")) pix = i;
-		CHECK(pix == 0 && two[0].save[0] && two[0].state[0] && strstr(two[0].state, "3TAAKFN") &&
-		      !strcmp(two[1].state, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.state"),
-		      "the Pixel's first (newer), with its save and its auto state; this one's second");
-		if (pix >= 0) CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[pix]), "the Pixel's picked");
-		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
-		CHECK(holds(p, "Pixel state"), "Continue loads the Pixel's auto state (the file Diatom is handed)");
-		snprintf(p, sizeof p, "%s/%s.srm", sd, stem);
-		CHECK(holds(p, "Pixel save"), "with the Pixel's battery save");
-		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
-		CHECK(holds(p, "Pixel picture"), "and its picture");
-		CHECK(!conflicts_in(sd) && !conflicts_in(td), "no conflict copy left in the shared folders");
-		{
-			char cmd[1500], out[16] = "0";
-			FILE *lf;
-
-			snprintf(cmd, sizeof cmd, "ls -A '%s/.stversions' | grep -c 'R36S\\|~' ; true", td);
-			snprintf(cmd, sizeof cmd, "ls -A '%s/.stversions' 2>/dev/null | wc -l", td);
-			if ((lf = popen(cmd, "r"))) {
-				if (!fgets(out, sizeof out, lf)) out[0] = '0';
-				pclose(lf);
-			}
-			CHECK(atoi(out) >= 2, "this one's state and picture kept in the older copies: %d", atoi(out));
+		put(p, "R36S picture", 220);
+		/* This one's, moved aside by Syncthing, named after the other */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261216-234012-3TAAKFN.srm", sd, stem);
+		put(q, "Pixel save", 600);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261216-234017-3TAAKFN.state", td, base);
+		put_state(p, "Pixel menu", 580, q);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261216-234014-3TAAKFN.bmp", td, base);
+		put(p, "Pixel picture", 579);
+		/* The other's older race, made aside by a computer */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-023745-3TAAKFN.srm", sd, stem);
+		put(q, "R36S old save", 3000);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261217-023747-3TAAKFN.state", td, base);
+		put_state(p, "R36S old race", 2990, q);
+		/* Who played when: the other's sessions in its lists file, this
+		 * one's in its library (not in its own file yet: no network) */
+		snprintf(p, sizeof p, "%s/3TAAKFN.txt", ld);
+		if ((lf = fopen(p, "w"))) {
+			fprintf(lf, "zyperos-lists\t1\nname\tR36S 1A2B\n");
+			fprintf(lf, "sess\t%lld.4410.NDS\t%s\t190\tquit\n", now - 400, file);
+			fprintf(lf, "sess\t%lld.3120.NDS\t%s\t120\tquit\n", now - 3100, file);
+			fclose(lf);
 		}
+		snprintf(key, sizeof key, "sess.%lld.812.NDS\t%s", now - 700, file);
+		db_set_str(db_lib(), key, "130\tquit");
 
-		/* The auto state alone met (the battery saves agree): asked too */
-		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261212-070000-3TAAKFN.state", td, base);
-		put(p, "Pixel state 2", 60);
-		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", "Mario Kart.zip", two) &&
-		      !strcmp(two[0].f.by, "3TAAKFN") && strstr(two[0].state, "070000"),
-		      "two auto states alone: asked as well");
-		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[1]), "this one's kept");
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", file, two), "two versions of the game: asked");
+		CHECK(!strcmp(two[0].by, "3TAAKFN") && !strcmp(two[0].where, "R36S 1A2B") && !two[0].mine &&
+		      !strcmp(two[0].state, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.state") &&
+		      !strcmp(two[0].save, "Mario Kart DS (USA) (En,Fr,De,Es,It).srm") && two[0].resumes &&
+		      !strcmp(two[0].bmp, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.bmp"),
+		      "the other's race first, by its name (%s, %s), under the game's own names", two[0].by, two[0].where);
+		CHECK(!strcmp(two[1].by, "MFZWI3D") && two[1].mine && !strcmp(two[1].where, "Pixel 2 7F2A") &&
+		      strstr(two[1].state, "234017") && strstr(two[1].save, "234012") && strstr(two[1].bmp, "234014"),
+		      "this one's second, by this one's own name though its copies are named after the other "
+		      "(%s, %s, %s)", two[1].by, two[1].where, two[1].state);
+		CHECK(two[0].f.mtime > two[1].f.mtime && (long long)two[0].f.mtime >= now - 221 &&
+		      (long long)two[0].f.mtime <= now - 219, "each with when it was left: the race 220 s ago");
+		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[0]), "the race picked");
 		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
-		CHECK(holds(p, "Pixel state") && !conflicts_in(td), "this one's state stays, the copy out of the folder");
+		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
+		CHECK(begins(p, "R36S race") && holds(q, "R36S save"), "Continue loads the race, with its own save");
+		CHECK(!conflicts_in(sd) && !conflicts_in(td), "no conflict copy left in the shared folders");
+		CHECK(dir_holds(vd, "Pixel menu") && dir_holds(vd, "R36S old race"),
+		      "every other state in the states' folder's older copies, at its root (.zyperos/.stversions)");
+		snprintf(p, sizeof p, "%s/.stversions", td);
+		CHECK(!dir_has(td, ".stversions"), "none in a .stversions under a system's folder, which Syncthing would sync");
+		snprintf(p, sizeof p, "%s/.stversions", sd);
+		CHECK(dir_holds(p, "Pixel save") && dir_holds(p, "R36S old save"), "every other save in its folder's");
 
-		/* Two lookups at once, each on its own lists */
+		/* As he picked: this one's, at the menu. The race is kept. */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-030001-3TAAKFN.srm", sd, stem);
+		put(q, "Pixel save 2", 500);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261217-030002-3TAAKFN.state", td, base);
+		put_state(p, "Pixel menu 2", 490, q);
+		snprintf(key, sizeof key, "sess.%lld.813.NDS\t%s", now - 520, file);
+		db_set_str(db_lib(), key, "40\tquit");
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", file, two) && two[1].mine &&
+		      syncd_conflict_pick("Nintendo DS", stem, base, &two[1]), "this one's picked");
+		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
+		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
+		CHECK(begins(p, "Pixel menu 2") && holds(q, "Pixel save 2") && dir_holds(vd, "R36S race"),
+		      "this one's in place, its own save with it, and the race in the older copies");
+		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
+		CHECK(access(p, F_OK) != 0 && dir_holds(vd, "R36S picture"),
+		      "a version with no picture of its own: the other's picture goes too, never shown over it");
+
+		/* A save alone (the other handheld syncs no states), newer than this
+		 * one's state: this one's still first, as the way to go on */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-031000-MFZWI3D.srm", sd, stem);
+		put(q, "R36S save only", 250);
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", file, two) && two[0].mine && two[0].resumes &&
+		      !strcmp(two[1].by, "3TAAKFN") && !two[1].resumes && !two[1].state[0],
+		      "a version that goes on from a state before a save alone, though the save is newer");
+		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[1]), "the save alone picked");
+		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
+		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
+		CHECK(holds(q, "R36S save only") && access(p, F_OK) != 0 && dir_holds(vd, "Pixel menu 2"),
+		      "its save in place and no state left to go over it: the game starts from that save");
+
+		/* Nobody's session at that time: said plainly, never a name */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-032000-3TAAKFN.srm", sd, stem);
+		put(q, "made where", 90000);
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", file, two) && !two[1].by[0] && !two[1].where[0] &&
+		      !two[1].mine, "a version no handheld's Play Time holds: no maker (%s)", two[1].where);
+		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[0]), "and the newer kept");
+
+		/* Two copies of one file (made on two devices): one version */
+		snprintf(q, sizeof q, "%s/Race.srm", sd);
+		put(q, "here", 900);
+		snprintf(p, sizeof p, "%s/Race.zip.auto.state", td);
+		put_state(p, "here", 880, q);
+		snprintf(q, sizeof q, "%s/Race.sync-conflict-20261212-080000-3TAAKFN.srm", sd);
+		put(q, "there", 100);
+		snprintf(p, sizeof p, "%s/Race.zip.auto.sync-conflict-20261212-080001-3TAAKFN.state", td);
+		put_state(p, "there", 90, q);
+		snprintf(p, sizeof p, "%s/Race.zip.auto.sync-conflict-20261212-080009-P2CYCTS.state", td);
+		put_state(p, "there", 90, q);
+		snprintf(p, sizeof p, "%s/3TAAKFN.txt", ld);
+		if ((lf = fopen(p, "a"))) {
+			fprintf(lf, "sess\t%lld.77.NDS\tRace.zip\t60\tquit\n", now - 140);
+			fclose(lf);
+		}
+		snprintf(key, sizeof key, "sess.%lld.91.NDS\tRace.zip", now - 950);
+		db_set_str(db_lib(), key, "100\tquit");
+		CHECK(syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) &&
+		      !strcmp(two[0].by, "3TAAKFN") && strstr(two[0].state, "3TAAKFN") && two[1].mine,
+		      "two copies of one version count once: %s, %s", two[0].state, two[1].state);
 		{
 			pthread_t t1, t2;
 
-			snprintf(p, sizeof p, "%s/Race.srm", sd);
-			put(p, "here", 900);
-			snprintf(p, sizeof p, "%s/Race.sync-conflict-20261212-080000-3TAAKFN.srm", sd);
-			put(p, "there", 100);
-			snprintf(p, sizeof p, "%s/Race.zip.auto.state", td);
-			put(p, "here", 900);
-			snprintf(p, sizeof p, "%s/Race.zip.auto.sync-conflict-20261212-080001-3TAAKFN.state", td);
-			put(p, "there", 90);
+			/* As Sync's thread and the launcher's may ask at once: the
+			 * other's version first, under its own name after a pick */
+			CHECK(syncd_conflict_pick("Nintendo DS", "Race", "Race.zip", &two[0]), "the other's picked");
+			snprintf(q, sizeof q, "%s/Race.sync-conflict-20261212-090000-3TAAKFN.srm", sd);
+			put(q, "here 2", 880);
+			snprintf(p, sizeof p, "%s/Race.zip.auto.sync-conflict-20261212-090001-3TAAKFN.state", td);
+			put_state(p, "here 2", 870, q);
+			snprintf(key, sizeof key, "sess.%lld.92.NDS\tRace.zip", now - 890);
+			db_set_str(db_lib(), key, "30\tquit");
 			pthread_create(&t1, NULL, race_lookup, NULL);
 			pthread_create(&t2, NULL, race_lookup, NULL);
 			pthread_join(t1, NULL);
@@ -995,13 +1124,13 @@ int main(int argc, char **argv)
 		}
 		/* The pick's copy gone between the question and the pick: nothing
 		 * moved by its old name, the save here as it was */
-		CHECK(syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) &&
-		      !strcmp(two[0].f.by, "3TAAKFN"), "asked again");
-		snprintf(p, sizeof p, "%s/%s", sd, two[0].save);
+		CHECK(syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) && two[1].mine,
+		      "asked again");
+		snprintf(p, sizeof p, "%s/%s", sd, two[1].save);
 		unlink(p);
-		CHECK(!syncd_conflict_pick("Nintendo DS", "Race", "Race.zip", &two[0]), "its copy gone: the pick says so");
-		snprintf(p, sizeof p, "%s/Race.srm", sd);
-		CHECK(holds(p, "here"), "and the save here is where it was, not moved to the older copies");
+		CHECK(!syncd_conflict_pick("Nintendo DS", "Race", "Race.zip", &two[1]), "its copy gone: the pick says so");
+		snprintf(p, sizeof p, "%s/Race.zip.auto.state", td);
+		CHECK(begins(p, "there"), "and the state here is where it was, not moved to the older copies");
 	}
 #endif
 

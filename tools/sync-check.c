@@ -865,7 +865,8 @@ static void check_conflict(void)
 	CHECK(syncconfl_pair(dir, "Moss Knight.srm", two) &&
 	      !strcmp(two[0].name, "Moss Knight.sync-conflict-20261211-143012-PX27F2A.srm") &&
 	      !strcmp(two[0].by, "PX27F2A") && !strcmp(two[1].name, "Moss Knight.srm"),
-	      "both, newer first, the copy's maker from its name: %s (%s)", two[0].name, two[0].by);
+	      "both, newer first, the seven characters in the copy's name (whose change won against it): %s (%s)",
+	      two[0].name, two[0].by);
 	/* The player picks the newer, the conflict copy */
 	CHECK(syncconfl_resolve(dir, "Moss Knight.srm", two[0].name), "the pick kept");
 	snprintf(p, sizeof p, "%s/Sky Tide.srm", dir);
@@ -891,6 +892,78 @@ static void check_conflict(void)
 		while ((e = readdir(d))) k += e->d_name[0] != '.';
 		closedir(d);
 		CHECK(k == 1, "one older copy, no half-written file: %d", k);
+	}
+}
+
+/* Who played a version: each handheld's own sessions in its lists file
+ * (src/synclists.h), the one whose session held the moment; and a file set
+ * aside into the root older copies of its Syncthing folder */
+static void check_who_played(void)
+{
+	char dir[512], p[1024], by[8];
+	syncconfl_session s[16];
+	FILE *f;
+	int n;
+
+	at("lists", dir, sizeof dir);
+	mkdir(dir, 0755);
+	snprintf(p, sizeof p, "%s/3TAAKFN.txt", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("zyperos-lists\t1\nname\tPixel 2 A3F6\n"
+		      "sess\t1797475000.100.NDS\tMario Kart DS.zip\t60\tquit\n"
+		      "sess\t1797475000.100.NDS\tMario Kart DS (USA).zip\t1440\tquit\n"
+		      "sess\t1797479000.100.GBA\tMario Kart DS.zip\t60\tquit\n", f);
+		fclose(f);
+	}
+	snprintf(p, sizeof p, "%s/LR4VC34.txt", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("zyperos-lists\t1\nname\tR36S A3F6\nsess\t1797476000.9.NDS\tMario Kart DS.zip\t100\tquit\n", f);
+		fclose(f);
+	}
+	snprintf(p, sizeof p, "%s/notes.txt", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("sess\t1797476000.9.NDS\tMario Kart DS.zip\t100\tquit\n", f);
+		fclose(f);
+	}
+	n = syncconfl_sessions(dir, NULL, "NDS", "Mario Kart DS.zip", s, 16);
+	CHECK(n == 2, "the game's sessions, one a handheld, the same name on another system and in no "
+	      "handheld's file left out: %d", n);
+	CHECK(syncconfl_sessions(dir, "LR4VC34", "NDS", "Mario Kart DS.zip", s, 16) == 1 && !strcmp(s[0].by, "3TAAKFN"),
+	      "this handheld's own file skipped (its library holds its own)");
+	n = syncconfl_sessions(dir, NULL, "NDS", "Mario Kart DS.zip", s, 16);
+	CHECK(syncconfl_played_at(s, n, 1797475030, by) && !strcmp(by, "3TAAKFN"), "in a session: %s", by);
+	CHECK(syncconfl_played_at(s, n, 1797475062, by) && !strcmp(by, "3TAAKFN"),
+	      "two seconds past its end (a card's step): still it");
+	CHECK(!syncconfl_played_at(s, n, 1797475063, by) && !by[0], "three past: nobody");
+	CHECK(syncconfl_played_at(s, n, 1797475998, by) && !strcmp(by, "LR4VC34"), "two before a start: that one");
+	/* Two handhelds playing it at one moment: not known which */
+	s[n] = s[0];
+	s[n].start = 1797476050;
+	snprintf(s[n].by, sizeof s[n].by, "3TAAKFN");
+	CHECK(!syncconfl_played_at(s, n + 1, 1797476060, by) && !by[0], "two handhelds' sessions at once: no maker");
+
+	/* Set aside into the folder's root older copies, folders made */
+	at("states", dir, sizeof dir);
+	snprintf(p, sizeof p, "mkdir -p '%s/nds'", dir);
+	if (system(p)) { }
+	snprintf(p, sizeof p, "%s/nds/Race.zip.auto.state", dir);
+	write_file(p, "race", 1797000000);
+	{
+		char sub[600], vdir[700];
+
+		snprintf(sub, sizeof sub, "%s/nds", dir);
+		snprintf(vdir, sizeof vdir, "%s/.stversions/nds", dir);
+		CHECK(syncconfl_set_aside(sub, vdir, "Race.zip.auto.state") && !exists(p), "a refused resume set aside");
+		n = 0;
+		{
+			DIR *d = opendir(vdir);
+			struct dirent *e;
+
+			while (d && (e = readdir(d))) n += !strncmp(e->d_name, "Race.zip.auto~", 14);
+			if (d) closedir(d);
+		}
+		CHECK(n == 1, "in .stversions/nds at the folder's root, under Syncthing's version name: %d", n);
+		CHECK(!syncconfl_set_aside(sub, vdir, "Race.zip.auto.state"), "nothing there: nothing set aside");
 	}
 }
 
@@ -954,6 +1027,7 @@ int main(void)
 	check_groups();
 	check_folders();
 	check_conflict();
+	check_who_played();
 	check_bios();
 	check_case();
 	check_security();
