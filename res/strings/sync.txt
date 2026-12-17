@@ -110,8 +110,47 @@ it = %d g fa
 vi = %d ngày trước
 ko = %d일 전 동기화됨
 
+[sync.value_away_min]
+note = Sync's row value when one of the devices it syncs with has not been reached for a while: %s is that device's own name ("Den PC", "Brick 0C11"), %d how many minutes since this handheld last saw it (6 to 59). The name comes first in every language. A short unit, no plural: it shares the row with the row's name.
+en = %s: not seen for %d min
+zh-Hans = %s：%d 分钟未连接
+es = %s: ausente hace %d min
+pt-BR = %s: ausente há %d min
+fr = %s\u00a0: absent depuis %d min
+de = %s: seit %d Min. nicht da
+ja = %s：%d 分間未接続
+it = %s: assente da %d min
+vi = %s: vắng %d phút
+ko = %s: %d분째 연결 안 됨
+
+[sync.value_away_hours]
+note = The same, %d hours since this handheld last saw the device named %s (1 to 23). A short unit, no plural.
+en = %s: not seen for %d h
+zh-Hans = %s：%d 小时未连接
+es = %s: ausente hace %d h
+pt-BR = %s: ausente há %d h
+fr = %s\u00a0: absent depuis %d h
+de = %s: seit %d Std. nicht da
+ja = %s：%d 時間未接続
+it = %s: assente da %d h
+vi = %s: vắng %d giờ
+ko = %s: %d시간째 연결 안 됨
+
+[sync.value_away_days]
+note = The same, %d days since this handheld last saw the device named %s. A short unit, no plural.
+en = %s: not seen for %d d
+zh-Hans = %s：%d 天未连接
+es = %s: ausente hace %d d
+pt-BR = %s: ausente há %d d
+fr = %s\u00a0: absent depuis %d j
+de = %s: seit %d T. nicht da
+ja = %s：%d 日間未接続
+it = %s: assente da %d g
+vi = %s: vắng %d ngày
+ko = %s: %d일째 연결 안 됨
+
 [sync.value_battery]
-note = Sync's row value while it waits: off the charger with the battery under 20%. Starts with a capital.
+note = Sync's row value while it waits: off the charger with the battery under 5%, about to run out. Starts with a capital.
 en = Battery low
 zh-Hans = 电量低
 es = Batería baja
@@ -219,6 +258,32 @@ ja = %d / %d
 it = %d su %d
 vi = %d / %d
 ko = %d / %d
+
+[sync.sync_now]
+note = A row on Sync's page, under Status: A looks at every folder that syncs for changes at once and asks Syncthing to reach every device it syncs with that is not connected now. A button's name, short.
+en = Sync Now
+zh-Hans = 立即同步
+es = Sincronizar ahora
+pt-BR = Sincronizar agora
+fr = Synchroniser
+de = Jetzt abgleichen
+ja = 今すぐ同期
+it = Sincronizza ora
+vi = Đồng bộ ngay
+ko = 지금 동기화
+
+[sync.now_running]
+note = The Sync Now row's value from A until Syncthing has looked at every folder and was asked to reach every device; then the row has no value again and Status says the outcome. Ends in an ellipsis. Short.
+en = Checking...
+zh-Hans = 正在检查…
+es = Comprobando...
+pt-BR = Conferindo...
+fr = Vérification…
+de = Prüfung läuft …
+ja = 確認中…
+it = Verifica...
+vi = Đang kiểm tra...
+ko = 확인 중...
 
 [sync.note_edges]
 note = A note under Sync's page: when a save leaves. A sentence, short: a note is one line of about 28 characters.
@@ -936,7 +1001,7 @@ vi = Đang quét...
 ko = 검사 중...
 
 [sync.up_to_date]
-note = A device's row value on the Devices page: connected, and it has everything this handheld has and the other way round. Short.
+note = A device's row value on the Devices page: connected, and it has everything this handheld has and the other way round. Also Sync's own row value (MENU > Connections > Sync, and Status on its page) when every device it syncs with was reached and had everything at the last check. Short.
 en = Up to date
 zh-Hans = 已是最新
 es = Al día
@@ -947,6 +1012,58 @@ ja = 最新
 it = Aggiornato
 vi = Đã mới nhất
 ko = 최신 상태
+
+[sync.seen_now]
+note = A device's row value on the Devices page when it is not connected: this handheld last saw it under a minute ago. Short.
+en = Seen just now
+zh-Hans = 刚刚在线
+es = Visto hace un momento
+pt-BR = Visto agora mesmo
+fr = Vu à l'instant
+de = Gerade eben gesehen
+ja = たった今接続
+it = Visto proprio ora
+vi = Vừa thấy
+ko = 방금 연결됨
+
+[sync.seen_min]
+note = A device's row value on the Devices page when it is not connected: this handheld last saw it %d minutes ago (1 to 59). A short unit, no plural.
+en = Seen %d min ago
+zh-Hans = %d 分钟前在线
+es = Visto hace %d min
+pt-BR = Visto há %d min
+fr = Vu il y a %d min
+de = Vor %d Min. gesehen
+ja = %d 分前に接続
+it = Visto %d min fa
+vi = Thấy %d phút trước
+ko = %d분 전 연결됨
+
+[sync.seen_hours]
+note = The same, %d hours ago (1 to 23). A short unit, no plural.
+en = Seen %d h ago
+zh-Hans = %d 小时前在线
+es = Visto hace %d h
+pt-BR = Visto há %d h
+fr = Vu il y a %d h
+de = Vor %d Std. gesehen
+ja = %d 時間前に接続
+it = Visto %d h fa
+vi = Thấy %d giờ trước
+ko = %d시간 전 연결됨
+
+[sync.seen_days]
+note = The same, %d days ago. A short unit, no plural.
+en = Seen %d d ago
+zh-Hans = %d 天前在线
+es = Visto hace %d d
+pt-BR = Visto há %d d
+fr = Vu il y a %d j
+de = Vor %d T. gesehen
+ja = %d 日前に接続
+it = Visto %d g fa
+vi = Thấy %d ngày trước
+ko = %d일 전 연결됨
 
 [sync.to_send]
 note = A device's row value on the Devices page: connected, and %d files still go from this handheld to it. Short.

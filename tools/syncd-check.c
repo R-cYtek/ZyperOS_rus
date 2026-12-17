@@ -29,8 +29,21 @@
  *     stopped at every pass of the game;
  *   - the game ends: it goes on, and the game's folders and the states'
  *     are scanned at once (the REST calls the stand-in was given);
- *   - off the charger under 20% it waits, stopped, and goes on on the
- *     charger; while Getting hot shows it waits; with no network it waits;
+ *   - off the charger under 5% it waits, stopped (17% and 5% run), and
+ *     goes on on the charger; while Getting hot shows it waits; with no
+ *     network it waits;
+ *   - the row as MENU shows it, no page open: Up to Date once the one paired
+ *     device is connected and needs nothing, its time (sync.last) renewed
+ *     at a later check though nothing moved; a device nobody confirmed never
+ *     makes it Up to Date; a paired device away (a computer's introduced
+ *     one, Syncthing's lastSeen three hours ago) not named while the engine
+ *     has run under SYNCSTAT_AWAY_S, named once it has ("Zima Server: not
+ *     seen for 3 h"), and the Devices page's time for it; Sync Now: running
+ *     until its job is done (one job for two presses), the device away
+ *     paused and resumed (Syncthing dials one at once as it is resumed), the
+ *     connected one left as it is, every folder of the plan but Bios/
+ *     scanned; the device back: Up to Date; a device a power-off left
+ *     paused resumed as the devices are read;
  *   - the folders are shared with no device the player did not confirm
  *     (the stand-in's other device is connected, and never in a folder);
  *   - free space kept in MB (64), never Syncthing's 1% (1.2 GB of a 118 GB
@@ -70,12 +83,17 @@
 const char *P_CARD, *P_SHARED, *P_USERDATA;
 extern char **environ;
 
+/* The launcher's clock moved on by this much: the engine as if it ran that
+ * much longer (a device away is named only after SYNCSTAT_AWAY_S of it),
+ * with no wait of minutes */
+static unsigned clock_skip;
+
 unsigned plat_now_ms(void)
 {
 	struct timespec ts;
 
 	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return (unsigned)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
+	return (unsigned)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u) + clock_skip;
 }
 
 /* As src/platform.c's: the environment and these, the program detached */
@@ -173,6 +191,52 @@ static int log_count(const char *needle, const char *also)
 static bool log_has(const char *needle)
 {
 	return log_count(needle, NULL) > 0;
+}
+
+/* The stand-in's log's lines so far; and the first line from `from` on
+ * that holds `needle`, -1 none */
+static int log_lines(void)
+{
+	return log_count("", NULL);
+}
+
+static int log_line_of(int from, const char *needle)
+{
+	FILE *f = fopen(logpath, "r");
+	static char line[1 << 16];
+	int n = 0, at = -1;
+
+	if (!f) return -1;
+	while (at < 0 && fgets(line, sizeof line, f)) {
+		if (n >= from && strstr(line, needle)) at = n;
+		n++;
+	}
+	fclose(f);
+	return at;
+}
+
+/* The folders of the last plan sent (its PUT's "id"s), into ids */
+static int plan_ids(char ids[][96], int max)
+{
+	FILE *f = fopen(logpath, "r");
+	static char line[1 << 16], last[1 << 16];
+	const char *p;
+	int n = 0;
+
+	last[0] = '\0';
+	if (!f) return 0;
+	while (fgets(line, sizeof line, f))
+		if (!strncmp(line, "PUT /rest/config/folders ", 25)) snprintf(last, sizeof last, "%s", line);
+	fclose(f);
+	for (p = last; n < max && (p = strstr(p, "\"id\":\"")); ) {
+		const char *e;
+
+		p += 6;
+		if (!(e = strchr(p, '"'))) break;
+		snprintf(ids[n++], 96, "%.*s", (int)(e - p), p);
+		p = e;
+	}
+	return n;
 }
 
 static int free_port(void)
@@ -320,6 +384,7 @@ static int found_wait(const syncd_facts *f, syncd_found *out, int n)
 #define NEW2  "Q4TGW7N-RJ2MPXE-5KZHCYA-DL3WQVS-N6BEUFR-7XTAJ2M-HQG5ZPC-WK3RENA"
 #define SELF  "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD"
 #define OTHER "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2"
+#define AWAY  "ZM4SRVR-7PQ2LNA-KD5WXHC-3MJTRVE-BQ2ZFYU-4NCXGAP-W2HKDLT-ERS6QMB"
 #endif
 
 int main(int argc, char **argv)
@@ -677,7 +742,10 @@ int main(int argc, char **argv)
 			CHECK(!syncd_scanning(), "a scan's end said only by its summary: not Scanning");
 			CHECK(other >= 0 && d[other].connected && d[other].known && !d[other].to_send && !d[other].to_get,
 			      "the connected device, every folder idle, one empty: Up to Date");
-			CHECK(!strcmp(v, T(S_SYNC_VALUE_NOW)), "and the row Synced Just Now, got \"%s\"", v);
+			/* It shares nothing: nobody confirmed it. No paired device: the
+			 * row is never Up to Date for it */
+			CHECK(other >= 0 && !d[other].paired && strcmp(v, T(S_SYNC_UP_TO_DATE)),
+			      "a device nobody confirmed is no paired device: the row never Up to Date, got \"%s\"", v);
 			syncd_watch(false);
 		}
 	}
@@ -754,6 +822,120 @@ int main(int argc, char **argv)
 			syncd_hub_stop();
 			pass(&f, 600);
 			CHECK(!log_has("DELETE /rest/config/devices/AIR6LPZ"), "linked: it stays as the page closes");
+
+			/* Up to date, the row as MENU shows it with no page open: Den
+			 * PC, the one paired device, connected and needing nothing */
+			{
+				char v[96], want[96], last[32], ids[96][96];
+				syncd_device dl[SYNCD_DEVICES];
+				syncd_job nj, nj2;
+				long long t1, t2;
+				int k, nd, aw = -1, mark, nplan, missing = 0, raw_bios = 0, at;
+
+				for (i = 0; i < 100; i++) {
+					pass(&f, 50);
+					syncd_value(v, sizeof v);
+					if (!strcmp(v, T(S_SYNC_UP_TO_DATE))) break;
+				}
+				CHECK(!strcmp(v, T(S_SYNC_UP_TO_DATE)),
+				      "every paired device reached and needing nothing: Up to date, got \"%s\"", v);
+				db_get_str(db_dev(), "sync.last", last, sizeof last, "0");
+				t1 = strtoll(last, NULL, 10);
+				CHECK(t1 > 0 && t1 >= (long long)time(NULL) - 3, "with its time, the check's (%lld s ago)",
+				      (long long)time(NULL) - t1);
+				/* A later check renews it, nothing moved: Sync Now's */
+				sleep(2);
+				TIMED("Sync Now", nj = syncd_sync_now());
+				CHECK(nj && job_wait(&f, nj) == SYNCD_JOB_DONE, "Sync Now with Den PC connected: done");
+				pass(&f, 300);
+				db_get_str(db_dev(), "sync.last", last, sizeof last, "0");
+				t2 = strtoll(last, NULL, 10);
+				syncd_value(v, sizeof v);
+				CHECK(t2 >= t1 + 2 && !strcmp(v, T(S_SYNC_UP_TO_DATE)),
+				      "a later check with nothing moved: still Up to date, its time renewed (%lld s on), got \"%s\"",
+				      t2 - t1, v);
+				CHECK(!log_has("POST /rest/system/pause"), "every paired device connected: nothing paused");
+
+				/* A server Den PC introduced, paired through it, away: last
+				 * seen 3 h ago (Syncthing's lastSeen) */
+				world("{\"connected\": [\"" PEND "\"], \"devices\": [{\"deviceID\": \"" AWAY "\", \"name\":"
+				      " \"Zima Server\", \"introducedBy\": \"" PEND "\"}], \"seen\": {\"" AWAY "\": 10920}}");
+				for (i = 0; i < 100; i++) {
+					pass(&f, 50);
+					syncd_value(v, sizeof v);
+					if (strcmp(v, T(S_SYNC_UP_TO_DATE))) break;
+				}
+				nd = syncd_devices(dl, SYNCD_DEVICES);
+				for (k = 0; k < nd; k++)
+					if (!strcmp(dl[k].id, AWAY)) aw = k;
+				CHECK(aw >= 0 && dl[aw].paired && !dl[aw].connected &&
+				      llabs((long long)time(NULL) - 10920 - dl[aw].seen) <= 5,
+				      "the server: paired through Den PC, not connected, last seen 3 h ago (%lld s)",
+				      aw >= 0 ? (long long)time(NULL) - dl[aw].seen : -1LL);
+				CHECK(!strcmp(v, T(S_SYNC_VALUE_NOW)),
+				      "not every device reached: no longer Up to date, Synced just now with Den PC; the engine on "
+				      "under %d s, so the server not named yet, got \"%s\"", SYNCSTAT_AWAY_S, v);
+				/* The engine as if it ran SYNCSTAT_AWAY_S more: named */
+				clock_skip += SYNCSTAT_AWAY_S * 1000u;
+				pass(&f, 100);
+				syncd_value(v, sizeof v);
+				snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY_HOURS), "Zima Server", 3);
+				CHECK(!strcmp(v, want), "the engine on %d s, the server away 3 h: \"%s\", got \"%s\"",
+				      SYNCSTAT_AWAY_S, want, v);
+
+				/* Sync Now: one job for two presses, running until the
+				 * server is paused and resumed (two changes of the config, a
+				 * second each here) and every folder scanned */
+				mark = log_lines();
+				TIMED("Sync Now", nj = syncd_sync_now());
+				TIMED("Sync Now again", nj2 = syncd_sync_now());
+				CHECK(nj && nj2 == nj && syncd_sync_now_running(), "Sync Now: running, one job for two presses");
+				CHECK(job_wait(&f, nj) == SYNCD_JOB_DONE && !syncd_sync_now_running(), "and done, no longer running");
+				at = log_line_of(mark, "POST /rest/system/pause?device=" AWAY);
+				CHECK(at >= 0 && log_line_of(at, "POST /rest/system/resume?device=" AWAY) > at,
+				      "the server away: paused, then resumed (Syncthing dials it at once)");
+				CHECK(log_line_of(mark, "POST /rest/system/pause?device=" PEND) < 0 &&
+				      log_line_of(mark, "POST /rest/system/pause?device=" OTHER) < 0,
+				      "Den PC connected, the device nobody confirmed: neither paused");
+				nplan = plan_ids(ids, 96);
+				for (k = 0; k < nplan; k++) {
+					char needle[200];
+
+					snprintf(needle, sizeof needle, "POST /rest/db/scan?folder=%s ", ids[k]);
+					if (!strcmp(ids[k], "zyperos-bios")) raw_bios = log_line_of(mark, needle) >= 0;
+					else if (log_line_of(mark, needle) < 0) {
+						missing++;
+						fprintf(stderr, "  not scanned: %s\n", ids[k]);
+					}
+				}
+				CHECK(nplan >= 4 && !missing, "every folder of the plan scanned (%d folders, %d not)", nplan, missing);
+				(void)raw_bios;
+				/* The server back: everyone reached, Up to date */
+				world("{\"connected\": [\"" PEND "\", \"" AWAY "\"], \"devices\": [{\"deviceID\": \"" AWAY "\","
+				      " \"name\": \"Zima Server\", \"introducedBy\": \"" PEND "\"}]}");
+				for (i = 0; i < 100; i++) {
+					pass(&f, 50);
+					syncd_value(v, sizeof v);
+					if (!strcmp(v, T(S_SYNC_UP_TO_DATE))) break;
+				}
+				CHECK(!strcmp(v, T(S_SYNC_UP_TO_DATE)), "the server back: Up to date, got \"%s\"", v);
+				/* A power-off between Sync Now's two changes left it paused:
+				 * resumed as the devices are read */
+				k = log_count("POST /rest/system/resume?device=" AWAY, NULL);
+				world("{\"connected\": [\"" PEND "\", \"" AWAY "\"], \"devices\": [{\"deviceID\": \"" AWAY "\","
+				      " \"name\": \"Zima Server\", \"introducedBy\": \"" PEND "\"}], \"left_paused\": [\"" AWAY "\"]}");
+				for (i = 0; i < 100 && log_count("POST /rest/system/resume?device=" AWAY, NULL) == k; i++) pass(&f, 50);
+				CHECK(log_count("POST /rest/system/resume?device=" AWAY, NULL) == k + 1,
+				      "a device left paused: resumed as the devices are read");
+				for (i = 0; i < 100; i++) {
+					pass(&f, 50);
+					syncd_value(v, sizeof v);
+					if (!strcmp(v, T(S_SYNC_UP_TO_DATE))) break;
+				}
+				CHECK(!strcmp(v, T(S_SYNC_UP_TO_DATE)), "and reached again: Up to date, got \"%s\"", v);
+				world("{\"connected\": [\"" PEND "\"]}");
+				pass(&f, 300);
+			}
 
 			/* One picked that never connects, and one that connects and is
 			 * not confirmed: the page closed, nothing trusted, taken out */
@@ -853,9 +1035,18 @@ int main(int argc, char **argv)
 	      log_has("POST /rest/db/scan?folder=zyperos-states"), "the game's folders scanned at once");
 
 	/* The battery, the heat, the network */
-	f.battery = 15;
+	f.battery = 17;
 	pass(&f, 100);
-	CHECK(state_of(pid) == 'T' && syncd_run() == SR_WAIT_BATTERY, "off the charger under 20%%: waits, stopped");
+	CHECK(state_of(pid) != 'T' && syncd_run() == SR_RUN, "17%% off the charger: runs");
+	f.battery = 4;
+	pass(&f, 100);
+	CHECK(state_of(pid) == 'T' && syncd_run() == SR_WAIT_BATTERY, "off the charger under 5%%: waits, stopped");
+	f.battery = 5;
+	pass(&f, 100);
+	CHECK(state_of(pid) != 'T' && syncd_run() == SR_RUN, "5%% off the charger: goes on");
+	f.battery = 4;
+	pass(&f, 100);
+	CHECK(state_of(pid) == 'T' && syncd_run() == SR_WAIT_BATTERY, "4%% again: waits");
 	f.charging = true;
 	pass(&f, 100);
 	CHECK(state_of(pid) != 'T' && syncd_run() == SR_RUN, "on the charger: goes on");

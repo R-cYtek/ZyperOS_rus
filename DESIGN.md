@@ -12467,8 +12467,9 @@ on an image that should have it and has not). The engine is
 **Where.** MENU > Connections > Sync, under Wi-Fi File Transfer: both move
 the card's files to other devices. Its value is the state, never "On": Off,
 Starting... while Syncthing comes up, Could not start when it ended or
-refused before it answered, Synced 2 min ago, Syncing 40%, Not finished,
-Not synced yet, Battery low, Cooling down, Needs Wi-Fi. With no radio and no other network (an R36S with
+refused before it answered, Up to date, Synced 2 min ago, Syncing 40%, Not
+finished, Den PC: not seen for 3 h, Not synced yet, Battery low, Cooling
+down, Needs Wi-Fi. With no radio and no other network (an R36S with
 no adapter) the row stays, dead, saying Needs Wi-Fi, and A says what it
 needs: a Wi-Fi adapter, or a phone's USB tethering (any network will do).
 A percentage is said only while Syncthing runs and files move: a stop (no
@@ -12479,12 +12480,23 @@ needed (2026-12-12: Syncing 0% for good, on a Pixel 2 whose Bios folder a
 device had not taken).
 
 **The page.** Sync (On, Off: Left, Right and A turn it over), Status (the
-row's words), Devices (one name, or how many), What Syncs (how many of
-nine are on), then its notes: saves go as a game ends, the newest come
-before one starts, never while a game runs. No Sync Now: Syncthing watches
-the folders and looks at them again by itself, and a game's end asks for
-its folders at once (2026-12-12: a Sync Now row said Scanning whenever any
-folder was, which read as stuck).
+row's words), Sync Now, Devices (one name, or how many), What Syncs (how
+many of nine are on), then its notes: saves go as a game ends, the newest
+come before one starts, never while a game runs. **Sync Now** (my pick,
+2026-12-17: an R36S said Synced 1 d ago with no way to make it look
+again): A asks Syncthing, on Sync's thread, to reach every paired device
+that is not connected at once, and to look at every folder for changes;
+the row says Checking... from A until Syncthing has done both, then has no
+value again and Status says what came of it. Syncthing dials a device the
+moment it goes from paused to not paused, and has no other request that
+does, so each device away is paused and resumed (`/rest/system/pause`,
+`/rest/system/resume`); one a power-off left paused between the two is
+resumed as Sync reads the devices. Each folder is scanned (`POST
+/rest/db/scan`), Bios/ by Sync's own look first, as at a game's end. A
+again while it runs is the same job; Sync off, waiting or starting, A says
+why, as a page that needs Syncthing does. (Until 2026-12-12 a Sync Now row
+said Scanning whenever any folder was, which read as stuck: its value now
+follows its own press alone.)
 
 **Nothing waits on Syncthing.** Every request to Syncthing, its stop and
 the card's work that comes with them run on Sync's own thread; a screen
@@ -12499,13 +12511,38 @@ many systems (2026-12-12: about 7 s on a Pixel 2, the launcher frozen).
 
 **Devices.** Each device by its name; connected, what Syncthing says is
 left between the two (Scanning..., 3 files to send, 2 files to get, or Up
-to date), or when this one last saw it (Synced 9 min ago), or for a
-handheld a computer introduced (below) that this one has not met yet,
-Through and the computer's name. Once every connected device is up to date
-and nothing is left here, the row and Status say Synced just now, never
-Not synced yet. A on one asks first (Stop Syncing: its saves stay on both;
-Removing... until Syncthing has it). Then Add a Handheld and Add a Phone or
-Computer.
+to date), or when this one last saw it (Seen 9 min ago, Seen 3 h ago:
+Syncthing's lastSeen, `/rest/stats/device`), or for a handheld a computer
+introduced (below) that this one has not met yet, Through and the
+computer's name. A on one asks first (Stop Syncing: its saves stay on
+both; Removing... until Syncthing has it). Then Add a Handheld and Add a
+Phone or Computer.
+
+**Up to date** (my pick, 2026-12-17: the row said Synced 1 d ago while
+Devices said the server was Up to date; it showed the last time something
+moved and finished). Sync checks the paired devices (the ones the folders
+are shared with that this one has met: a handheld a computer introduced
+and this one never met syncs through it) at each of Syncthing's events
+that may change them, as Syncthing starts or goes on after a stop, and at
+Sync Now: each connected one's completion, and whether this one needs a
+file, scans or has a folder in error. Every paired device reached and
+needing nothing, nothing left here: the row and Status say **Up to date**,
+a state of its own with its time, renewed at every such check whether
+anything moved or not. A device gone, files moving, the engine stopped
+(a game just wrote its save): no longer, until a check says so again.
+When a check does not reach every paired device, the row says when this
+one last synced with the ones it reached (Synced 2 h ago, never Not synced
+yet once it has); and a paired device not reached for **6 minutes**, while
+the engine has run as long, is named by its own name: "Den PC: not seen
+for 3 h" (the one seen longest ago; Syncthing's lastSeen). The 6 minutes
+are Syncthing's, not a guess: Sync asks for nothing on a timer (it follows
+Syncthing's events with a request answered as one comes), so a device that
+is on is reached within Syncthing's own longest wait to dial one, a found
+address kept 5 min before it is looked up again (global discovery's
+cache) and its dial loop asleep a minute at most (2.2.0's
+`lib/discover/manager.go`, `lib/connections/service.go`). As the engine
+wakes every device was last seen as this one went off, so none is named
+before it had those 6 minutes.
 
 **Add a Handheld** (my pick: Compare a Code). The handhelds with Sync on
 answer on this Wi-Fi (the launchers' own datagram, Looking for handhelds
@@ -12640,7 +12677,10 @@ B Play Without It under the line; "Checking Pixel 2 3B90 for a newer
 save" while a device that just connected has not said yet what it has of
 the game's folders; "Getting BIOS files from Brick 0C11" while a BIOS file
 the game's system reads is on its way. A long device name slides on the line. On the home it
-waits, stopped, off the charger under 20% and while Getting hot shows.
+waits, stopped, off the charger under 5% and while Getting hot shows (my
+pick, 2026-12-17, down from the Screensaver's 20%: at 17% a Pixel 2 said
+Battery low and kept its saves to itself; a sync is seconds of the Wi-Fi,
+and only a battery about to run out holds it).
 
 **Two saves of one game** (my pick: Ask at the Start). Two Saves: both,
 newer first, each as where it was made ("Pixel 2 7F2A") and how long that
@@ -12716,8 +12756,13 @@ folders, two saves of one game, who the folders are shared with, the
 datagrams, and the REST paths; with a stand-in Syncthing that takes a
 second a config change, no call and no pass holding the launcher's thread
 half of that, the folders in one change, Starting and Could not start,
-Add a Phone or Computer's list as it changes, a pick, Stop Syncing and Sync
-Now. `check-gamedel`: a save in its system's
+Add a Phone or Computer's list as it changes, a pick, Stop Syncing, Up to
+date with its time renewed at a later check though nothing moved, a
+paired device away named only after 6 minutes of the engine running, its
+lastSeen on Devices, Sync Now (one job for two presses, a device away
+paused then resumed, a connected one left alone, every folder of the plan
+scanned), a device a power-off left paused resumed, and the battery's 5%
+edge (4% waits, 5% and 17% run). `check-gamedel`: a save in its system's
 folder goes with the game, and with Sync on only the game goes.
 `check-confirm`: Stop Syncing and Delete Game's Sync question.
 `check-sync` also starts a game against a stand-in answering each request
@@ -12727,4 +12772,6 @@ holding nothing; a newer save, an index not counted yet, a summary begun
 before the index came and a device just connected still holding it.
 `check-dsbios`: a DS state's BIOS read back from Diatom's file against the
 card's, and mk/dsperate-bios-check.sh the same against a built core. The i18n
-shots `sync-*`, `sync-row-*` and the two questions in every language.
+shots `sync-*` (`sync-page-now` Sync Now running, `sync-page-up-to-date`,
+`sync-page-away`, `sync-devices-away` when each was last seen),
+`sync-row-*` and the two questions in every language.

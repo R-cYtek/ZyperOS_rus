@@ -2317,14 +2317,22 @@ kept with the older copies. A BIOS file you delete on one handheld stays on
 the others. If a DS game's resume still cannot load, the game starts from
 its own save and says so: **Made on ... with other BIOS files**.
 
+**Status** on the Sync page (and Sync's row in MENU) says **Up to date**
+when every device you sync with was reached and has everything. If one was
+not reached, it says when it last synced, and after a few minutes it names
+the device: **Den PC: not seen for 3 h**. **Sync Now** makes the handheld
+look at every folder at once and try to reach every device that is not
+connected; the row says **Checking...** until that is done.
+
 On **Devices**, each connected device says **Up to date**, or how many
-files are still to send or to get.
+files are still to send or to get; one that is not connected says when the
+handheld last saw it (**Seen 3 h ago**).
 
 **When.** A game's save is sent as the game ends, and a newer one is
 fetched before a game starts: the loading picture says **Getting your newer
 save from ...**, or **Getting BIOS files from ...** (press **B** to play
 with what you have). Sync never runs
-while a game runs, and waits off the charger under 20% and while the
+while a game runs, and waits off the charger under 5% and while the
 handheld is hot. The top bar shows two arrows while files move, and keeps
 them in orange when a sync was cut short (the Wi-Fi lost), until it
 finishes: wait for it before you pick up the other handheld.

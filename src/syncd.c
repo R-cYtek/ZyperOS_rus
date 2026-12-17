@@ -54,7 +54,7 @@ typedef struct {
 	unsigned seen;
 } near_hh;
 
-typedef enum { JOB_ADD, JOB_REMOVE, JOB_UNPEND, JOB_SCAN } job_kind;
+typedef enum { JOB_ADD, JOB_REMOVE, JOB_UNPEND, JOB_SCAN, JOB_NOW } job_kind;
 
 /* A device's word on one folder (fstate's) */
 typedef struct {
@@ -120,6 +120,10 @@ static struct {
 	char bin[512], home[600], log[600];
 	long pid;
 	bool stopped, ready, configured, failed;
+	/* when the engine last went on (started, or continued after a stop),
+	 * by plat_now_ms: a device away is named only once it had
+	 * SYNCSTAT_AWAY_S to reach it (src/syncrule.h) */
+	unsigned run_ms;
 	char my_id[SYNCD_ID], my_short[SYNCPAIR_SHORT_MAX];
 	syncstat st;
 	long long ev_since, last_kept;
@@ -224,6 +228,8 @@ static struct {
 	job q[JOBS];
 	int nq;
 	syncd_job next_job, done_job;
+	/* the last Sync Now, while it runs its row says so */
+	syncd_job now_job;
 	unsigned char result[RESULTS];
 	/* what the launcher's thread last drew */
 	char drawn[96];
@@ -405,6 +411,7 @@ static void start(void)
 	argv[6] = NULL;
 	g.pid = plat_spawn_detached_pid(argv, env, g.home);
 	g.stopped = false;
+	g.run_ms = plat_now_ms();
 	g.ready = g.configured = g.failed = false;
 	g.ev_since = 0;
 	g.ev_gen++;
@@ -415,6 +422,8 @@ static void start(void)
 	g.nfs = 0;
 	g.settle_dirty = true;
 	g.folders_dirty = g.devices_dirty = g.lists_dirty = g.settings_dirty = true;
+	/* and the devices checked once it answers, whatever its events say */
+	g.status_dirty = true;
 	if (g.pid <= 0) {
 		fprintf(stderr, "sync: could not start %s\n", g.bin);
 		g.pid = 0;
@@ -444,6 +453,11 @@ static void cont_process(void)
 	if (!alive() || !g.stopped) return;
 	kill((pid_t)g.pid, SIGCONT);
 	g.stopped = false;
+	g.run_ms = plat_now_ms();
+	/* What was up to date is not known after a stop (syncstat_halt): the
+	 * devices checked again at once, so a short stop that changes nothing
+	 * (no event at all) still ends in a check */
+	g.status_dirty = true;
 	poke();
 }
 
@@ -732,7 +746,8 @@ static void devices_read(void)
 	char *stats = get("/rest/stats/device");
 	jsv it = { 0 }, e, v, conns = { 0 }, st = { 0 };
 	syncd_device dev[SYNCD_DEVICES];
-	int n = 0, ncfg = 0;
+	char paused[SYNCD_DEVICES][SYNCD_ID];
+	int n = 0, ncfg = 0, np = 0;
 
 	if (!cfg) {
 		free(con);
@@ -756,9 +771,17 @@ static void devices_read(void)
 			if (!js_member(e, "deviceID", &v) || !js_str(v, d.id, sizeof d.id)) continue;
 			if (syncpair_same(d.id, g.my_id)) continue;
 			if (ncfg < SYNCD_DEVICES * 2) snprintf(g.cfg_ids[ncfg++], SYNCD_ID, "%s", d.id);
+			/* Paused: only Sync Now pauses one, for the moment between its
+			 * two requests (now_run); one left so (the handheld off between
+			 * them) is resumed here, so no device stays unreached */
+			if (js_member(e, "paused", &v) && js_is_true(v) && np < SYNCD_DEVICES)
+				snprintf(paused[np++], SYNCD_ID, "%s", d.id);
 			if (n >= SYNCD_DEVICES) continue;
 			if (js_member(e, "name", &v)) js_str(v, d.name, sizeof d.name);
 			if (js_member(e, "introducedBy", &v)) js_str(v, d.via, sizeof d.via);
+			/* the folders are shared with it, by the trust rule itself
+			 * (peers_all's), its introducer's ID still there */
+			d.paired = syncpeers_trusted(g.trusted, d.id, d.via);
 			if (conns.b && js_member(conns, d.id, &c) && js_member(c, "connected", &cv))
 				d.connected = js_is_true(cv);
 			if (st.b && js_member(st, d.id, &c) && js_member(c, "lastSeen", &cv)) {
@@ -798,12 +821,22 @@ static void devices_read(void)
 				}
 	}
 	{
-		int i;
+		int i, k;
 
 		/* a device connected that the folders are shared with: its word
 		 * on them, for a game's start */
 		for (i = 0; i < n; i++)
 			if (dev[i].connected && peer_is(dev[i].id)) g.settle_dirty = true;
+		/* a paired device added or taken out (an introducer's, which comes
+		 * with no event but ConfigSaved): the devices checked again */
+		for (i = 0; i < n; i++) {
+			for (k = 0; k < g.ndev && !syncpair_same(g.dev[k].id, dev[i].id); k++) { }
+			if (dev[i].paired != (k < g.ndev && g.dev[k].paired)) g.status_dirty = true;
+		}
+		for (k = 0; k < g.ndev; k++) {
+			for (i = 0; i < n && !syncpair_same(g.dev[k].id, dev[i].id); i++) { }
+			if (g.dev[k].paired && i == n) g.status_dirty = true;
+		}
 	}
 	memcpy(g.dev, dev, sizeof dev[0] * (size_t)n);
 	g.ndev = n;
@@ -811,17 +844,32 @@ static void devices_read(void)
 	free(cfg);
 	free(con);
 	free(stats);
+	{
+		int i;
+
+		for (i = 0; i < np; i++) {
+			char path[256];
+
+			fprintf(stderr, "sync: %.7s was left paused; resumed\n", paused[i]);
+			if (rpath(path, sizeof path, "/rest/system/resume?device=", paused[i], NULL, NULL))
+				rdo("POST", path, NULL);
+		}
+	}
 }
 
 /* What each connected device still needs from this one (Syncthing's
  * completion over every folder shared with it) and what this one still
- * needs; and with every connected one up to date and nothing left here,
- * synced now, so the row never says Not Synced Yet while Syncthing knows
- * better */
+ * needs; then the check (src/syncrule.h's syncstat_check) of every paired
+ * device this one has met: reached and needing nothing, with nothing left
+ * here, every one of them, is Up to Date, its time renewed at every check,
+ * whether anything moved or not; and the one not reached that was seen
+ * longest ago is kept for the row */
 static void devices_status(void)
 {
 	char ids[SYNCD_DEVICES][SYNCD_ID];
-	int nd = 0, i, d, up = 0, asked = 0;
+	long items_of[SYNCD_DEVICES];
+	syncstat_dev sd[SYNCD_DEVICES];
+	int nd = 0, ns = 0, i, d;
 	long here = need_here();
 	bool scanning = any_scanning();
 
@@ -832,6 +880,7 @@ static void devices_status(void)
 		jsv root, v;
 		long items = -1;
 
+		items_of[i] = -1;
 		if (!rpath(path, sizeof path, "/rest/db/completion?device=", ids[i], NULL, NULL) || !(b = get(path))) continue;
 		root = js_root(b, strlen(b));
 		if (js_member(root, "needItems", &v)) items = js_int(v);
@@ -854,21 +903,30 @@ static void devices_status(void)
 		}
 		free(b);
 		if (items < 0) continue;
-		asked++;
+		items_of[i] = items;
 		for (d = 0; d < g.ndev; d++)
 			if (syncpair_same(g.dev[d].id, ids[i])) {
 				g.dev[d].known = true;
 				g.dev[d].to_send = (int)items;
 				g.dev[d].to_get = (int)here;
 			}
-		if (!items) up++;
 	}
-	/* Syncthing says every device has everything: done, whatever was cut
-	 * or forgotten as the engine stopped */
-	if (nd && asked == nd && up == nd && !here && !scanning && !any_error()) {
-		g.st.last_done = now_s();
-		g.st.cut = g.st.untold = false;
+	/* The check: the devices the folders are shared with, but a handheld a
+	 * computer introduced that this one never met (it syncs through that
+	 * computer, "Through Den PC" on Devices) */
+	for (d = 0; d < g.ndev && ns < SYNCD_DEVICES; d++) {
+		long items = -1;
+
+		if (!g.dev[d].paired || (!g.dev[d].connected && g.dev[d].seen <= 0)) continue;
+		for (i = 0; i < nd; i++)
+			if (syncpair_same(ids[i], g.dev[d].id)) items = items_of[i];
+		sd[ns].name = g.dev[d].name;
+		sd[ns].reached = g.dev[d].connected && items >= 0;
+		sd[ns].matched = sd[ns].reached && items == 0;
+		sd[ns].seen = g.dev[d].seen;
+		ns++;
 	}
+	syncstat_check(&g.st, sd, ns, !here && !scanning && !any_error(), now_s());
 }
 
 /* The devices the folders are shared with: the trusted ones
@@ -1956,6 +2014,47 @@ static bool device_add(const char *id, const char *name, const char *addr, bool 
 	return rdo("PUT", path, body);
 }
 
+/* Sync Now (syncd_sync_now), on Sync's thread. Every paired device that is
+ * not connected dialled at once: Syncthing dials a device the moment it goes
+ * from paused to not paused (lib/connections/service.go,
+ * checkAndSignalConnectLoopOnUpdatedDevices), and has no other request that
+ * does, so each is paused and resumed (POST /rest/system/pause and resume,
+ * as Syncthing's own page does them); one left paused is resumed at the
+ * next read of the devices (devices_read). Dialled first, as a dial takes a
+ * while: then every folder of Sync's looked at for changes (POST
+ * /rest/db/scan, answered once Syncthing looked), Bios/ by its own look
+ * first (bios_pass: its ignore lines before Syncthing reads it, as at a
+ * game's end). Then the devices read and checked again. False when
+ * Syncthing did not take one. Under `mu`, let go of for each request. */
+static bool now_run(void)
+{
+	static char fid[SYNCFOLDERS_MAX][SYNCFOLDERS_ID], away[SYNCD_DEVICES][SYNCD_ID];
+	char path[256];
+	int nf = 0, na = 0, i;
+	bool ok = true;
+
+	for (i = 0; i < g.ndev; i++)
+		if (g.dev[i].paired && !g.dev[i].connected) snprintf(away[na++], SYNCD_ID, "%s", g.dev[i].id);
+	for (i = 0; i < g.nfp; i++) {
+		if (!strcmp(g.fp[i].id, SYNCBIOS_FOLDER)) {
+			g.bios_dirty = true;
+			continue;
+		}
+		snprintf(fid[nf++], SYNCFOLDERS_ID, "%s", g.fp[i].id);
+	}
+	for (i = 0; i < na; i++) {
+		bool paused = rpath(path, sizeof path, "/rest/system/pause?device=", away[i], NULL, NULL) &&
+		              rdo("POST", path, NULL);
+
+		ok &= paused && rpath(path, sizeof path, "/rest/system/resume?device=", away[i], NULL, NULL) &&
+		      rdo("POST", path, NULL);
+	}
+	for (i = 0; i < nf; i++)
+		ok &= rpath(path, sizeof path, "/rest/db/scan?folder=", fid[i], NULL, NULL) && rdo("POST", path, NULL);
+	g.devices_dirty = g.status_dirty = true;
+	return ok;
+}
+
 /* The jobs left since the last pass, in order; then the folders they
  * change, once for all of them. Their numbers are done only then. */
 static void jobs_run(void)
@@ -1988,6 +2087,9 @@ static void jobs_run(void)
 			/* Syncthing answers once it has looked; a long look outlasts
 			 * the request, and the folder's state says it still scans */
 			ok[i] = rpath(path, sizeof path, "/rest/db/scan?folder=", q[i].id, NULL, NULL) && rdo("POST", path, NULL);
+			break;
+		case JOB_NOW:
+			ok[i] = now_run();
 			break;
 		}
 	}
@@ -2773,7 +2875,15 @@ static void value_locked(char *out, size_t n)
 	else if (why) snprintf(out, n, "%s", strstr(why, "insufficient space") ? T(S_SYNC_VALUE_CARD_FULL)
 	                                                                     : T(S_SYNC_VALUE_FOLDER_ERROR));
 	else if (g.on && g.engine && g.run == SR_RUN && !g.ready) snprintf(out, n, "%s", T(S_SYNC_STARTING));
-	else syncstat_value(&g.st, g.run, now_s(), out, n);
+	else {
+		/* How long the engine has run since it last went on: a made-up
+		 * shot's as long as a device away needs to be named */
+		long long ran = g.shot ? SYNCSTAT_AWAY_S
+		              : g.run == SR_RUN && g.pid > 0 && !g.stopped ? (long long)(unsigned)(plat_now_ms() - g.run_ms) / 1000
+		              : 0;
+
+		syncstat_value(&g.st, g.run, now_s(), ran, out, n);
+	}
 }
 
 bool syncd_tick(const syncd_facts *f, unsigned now_ms)
@@ -3007,6 +3117,39 @@ syncd_job syncd_device_remove(const char *id)
 	j = job_put(JOB_REMOVE, id, NULL, NULL, false);
 	UNLOCK();
 	return j;
+}
+
+/* The last Sync Now not done yet. Under `mu`. */
+static bool now_running_locked(void)
+{
+	return g.now_job && (int)(g.done_job - g.now_job) < 0;
+}
+
+syncd_job syncd_sync_now(void)
+{
+	syncd_job j = 0;
+
+	LOCK();
+	if (now_running_locked()) j = g.now_job;
+	/* Only with Syncthing running or starting: a job for one waiting on
+	 * the battery or the network would run only when it goes on */
+	else if (!g.shot && g.on && g.engine && g.run == SR_RUN && !g.failed) {
+		worker_up();
+		j = g.now_job = job_put(JOB_NOW, NULL, NULL, NULL, false);
+		g.next_poll = 0;
+	}
+	UNLOCK();
+	return j;
+}
+
+bool syncd_sync_now_running(void)
+{
+	bool r;
+
+	LOCK();
+	r = now_running_locked();
+	UNLOCK();
+	return r;
 }
 
 syncd_trouble_kind syncd_trouble(long *free_mb, long *need_mb)
@@ -3835,7 +3978,17 @@ void syncd_shot(const char *kind)
 	snprintf(g.dev[2].id, sizeof g.dev[2].id, "%s", SHOT_OTHER);
 	snprintf(g.dev[2].name, sizeof g.dev[2].name, "Pixel 2 3B90");
 	snprintf(g.dev[2].via, sizeof g.dev[2].via, "Den PC");
+	g.dev[0].paired = g.dev[1].paired = g.dev[2].paired = true;
 	g.dev[1].seen = now - 9 * 60;
+	/* Den PC away three hours, the Pixel 2 met two days ago, the Brick up
+	 * to date: when each was last seen */
+	if (!strcmp(kind, "devices-away")) {
+		g.dev[0].to_send = 0;
+		g.dev[1].seen = now - 3 * 3600 - 300;
+		g.dev[2].seen = now - 2 * 86400 - 3600;
+	}
+	/* Den PC gone a moment ago */
+	if (!strcmp(kind, "devices-seen-now")) g.dev[1].seen = now - 20;
 	if (!strcmp(kind, "devices-one")) {
 		g.dev[1].connected = g.dev[1].known = g.dev[2].connected = g.dev[2].known = true;
 		g.dev[1].to_get = 1;
@@ -3900,5 +4053,20 @@ void syncd_shot(const char *kind)
 		g.st.last_done = now - 3 * 3600;
 	} else if (!strcmp(kind, "value-days")) {
 		g.st.last_done = now - 2 * 86400;
+	} else if (!strcmp(kind, "value-up-to-date") || !strcmp(kind, "page-up-to-date")) {
+		/* every paired device reached and matched at the last check */
+		g.st.up = true;
+		g.st.up_at = now - 20;
+	} else if (!strncmp(kind, "value-away", 10) || !strcmp(kind, "page-away")) {
+		/* Den PC not reached for 20 min, 3 h or 3 d, the engine running long */
+		snprintf(g.st.away, sizeof g.st.away, "Den PC");
+		g.st.away_seen = now - (!strcmp(kind, "value-away-min") ? 20 * 60
+		                        : !strcmp(kind, "value-away-days") ? 3 * 86400 + 600 : 3 * 3600 + 300);
+	}
+	/* Sync Now pressed, its job not done yet: its row says so */
+	g.now_job = 0;
+	if (!strcmp(kind, "page-now")) {
+		g.next_job = g.now_job = 1;
+		g.done_job = 0;
 	}
 }
