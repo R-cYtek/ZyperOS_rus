@@ -12,6 +12,7 @@ import { boardPage } from "./pages/board.js";
 import { newPage, sendNew } from "./pages/new.js";
 import { requestPage } from "./pages/request.js";
 import { toggleVote, toggleFollow, similar } from "./requests.js";
+import { postComment } from "./comments.js";
 import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
 
@@ -24,6 +25,7 @@ const ROUTES = [
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m) => requestPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],
   ["GET", /^\/board\/signin$/, (req, env, ctx, m, url) => signinPage(req, env, url)],
   ["POST", /^\/board\/signin\/email$/, (req, env) => askLink(req, env)],

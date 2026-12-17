@@ -3,6 +3,7 @@ import { html, redirect } from "../http.js";
 import { requestById, events } from "../db.js";
 import { currentPerson } from "../auth/session.js";
 import { canSee } from "../requests.js";
+import { commentsBlock } from "../comments.js";
 import { page, notFound } from "./layout.js";
 import { chip, voteButton, KIND, STATUS } from "./parts.js";
 
@@ -22,6 +23,7 @@ export async function requestPage(req, env, id, extra = {}) {
   if (r && r.status === "merged" && r.merged_into) return redirect(`/board/${r.merged_into}`);
   if (!canSee(r, p)) return notFound();
   const ev = await events(env.DB, id);
+  const comments = await commentsBlock(env, r, p);
   const follows = r.followed || (p && r.person_id === p.id);
   return page({ title: r.title, person: p, body: html`<a class="back" href="/board">‹ Board</a>
 <div class="rq"><article>
@@ -34,5 +36,6 @@ ${extra.top || ""}
 <div class="act">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? "Following" : "Follow"}</button></form></div>
 ${r.body ? html`<p class="body">${r.body}</p>` : ""}
 ${extra.main || ""}
+${comments}
 </article><aside>${extra.side || ""}</aside></div>` });
 }
