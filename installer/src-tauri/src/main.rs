@@ -489,7 +489,7 @@ fn source(
         }
         None => {
             let latest = release::latest()?;
-            let asset = latest.asset(device.image())?;
+            let asset = latest.asset(device)?;
             let dir = private_dir(cache)?;
             match release::download(&latest, asset, &dir, progress, &cancelled) {
                 Ok(path) => (path, Some(dir)),

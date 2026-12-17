@@ -2197,10 +2197,13 @@ function demo() {
 			switch (cmd) {
 			case "list_cards": return Promise.resolve(cards);
 			// ?release for a release to download, the Pixel 2's only; with
-			// ?brick, the Brick's too
-			case "latest_zyperos": return q.has("release")
-				? Promise.resolve({ version: "0.1.0", devices: q.has("brick") ? ["pixel2", "brick"] : ["pixel2"] })
-				: Promise.reject("ZyperOS has no release to download yet. Choose an image file instead.");
+			// ?brick, the Brick's too, which carries the Brick Pro (release.rs's
+			// devices: each handheld whose image the release has)
+			case "latest_zyperos": {
+				if (!q.has("release")) return Promise.reject("ZyperOS has no release to download yet. Choose an image file instead.");
+				const images = q.has("brick") ? ["pixel2", "brick"] : ["pixel2"];
+				return Promise.resolve({ version: "0.1.0", devices: DEVICES.filter((d) => images.includes(d.image)).map((d) => d.id) });
+			}
 			// ?update=available (or page, for Linux's chip) shows a newer
 			// installer; downloading, ready, installing and failed show that
 			// state and stay in it, for a look at each
