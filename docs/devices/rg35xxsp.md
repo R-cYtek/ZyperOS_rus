@@ -9,8 +9,10 @@ games, in a later PR (below, "What is left, in order"). ZyperOS's port is
 `plastron/buildroot/board/rg35xxsp/`.
 
 The port was written on one unit, whose panel is the one this page calls
-"plus". It is not a release device yet: no release, ZyperOS Installer or
-zyperos.com has it. This page is for whoever picks it up: what was observed on
+"plus". From 1.1.2 a release carries its image, in testing: ZyperOS
+Installer offers it as In testing, and zyperos.com lists it as a test
+handheld. Nobody has started ZyperOS on a unit yet. This page is for whoever
+picks it up: what is done, what was observed on
 that unit, what is known about the hardware and where each fact comes from,
 what the test card does, what is left in order, and what a tester can answer
 that a build host cannot.
@@ -33,7 +35,7 @@ and reset line, and the button pads and codes were read from its tree.
 
 What the unit did not show, and this page marks as unmeasured throughout: the
 first ZyperOS frame and the boot budget's inner edges, every button press under
-ZyperOS (the driver is built; no key has been read with evtest), the lid and
+ZyperOS (the driver is built; no key has been pressed under ZyperOS), the lid and
 suspend, the Wi-Fi, brightness and volume levels, and the battery and charger
 readings.
 
@@ -128,6 +130,38 @@ The card sets `bootdelay=0` and no USB or network initialisation, boots
 Nothing here is worth removing: the network code costs binary size and no boot
 time (it runs only where the card has already failed to boot).
 
+## What is done
+
+| Part | State | Where |
+| --- | --- | --- |
+| Its profile: screen, buttons, chords, what it has | done, on the host; the glass is the R36S's 70 x 52.5 mm until a unit's lit area is measured | `src/device/rg35xxsp_profile.c` |
+| Its core options | done, unmeasured | `src/device/rg35xxsp_coreopts.c` |
+| Its handheld, for the tutorial, the Controls tab and Developer Tools | done, from Anbernic's pictures (every number an estimate, below, "Measurements") | `src/device/rg35xxsp_model.c`, `src/device/rg35xxsp_measures.h`, `src/tourdevice.c` (`SLAB_RG35XXSP`) |
+| Desk mode and the Simulator | done | `tools/desk run --device rg35xxsp`, `ZyperSimulator --device rg35xxsp` |
+| Its 3D model, for zyperos.com and the videos | done, from Anbernic's pictures | `tools/build-rg35xxsp-model.py`, `site/models/rg35xxsp.glb` |
+| Its kernel (7.2.0) and its two device trees | built; not started under ZyperOS on a unit | `plastron/buildroot/board/rg35xxsp/` |
+| Its boot loader (TF-A and U-Boot) | built and committed; the unit's boot chain was timed under ROCKNIX only | `board/rg35xxsp/bootloader/`, `make -C plastron rg35xxsp-bootloader` |
+| The launcher's device file and Diatom's port | built and checked on the host; not run on a unit | `src/device/rg35xxsp.c`, `diatom/port/rg35xxsp.c` (the Pixel 2's, with the SP's keys, GPU node and codec) |
+| The buttons | the codes are the unit's tree's; not pressed under ZyperOS yet | `src/device/rg35xxsp_input.h`, below, "The face buttons' codes" |
+| Sound | the H616 codec's route is set at the start; the volume window is unmeasured | `src/device/rg35xxsp_levels.h` |
+| The headphone jack | not read: the tree has no detect line, so the image has no jackswitch | below, "The hardware" |
+| Wi-Fi, the hotspot | built (RTL8821CS, wpa_supplicant, hostapd); not tried | `board/rg35xxsp/rg35xxsp.config` |
+| The charging screen, and a power-off with a charger in | built: lastoff and usbrole read the AXP717's `axp20x-usb`; not tried | `board/rg35xxsp/rootfs-overlay/etc/default/lastoff`, `.../usbrole` |
+| File Transfer over the USB cable | built: a computer is told from a charger by the gadget's 3 s probe; not tried | `src/device/rg35xxsp_usb.h` |
+| Developer Tools' Power and USB page | the port's 5 V is `usb0-vbus` | the profile's `usb_5v` |
+| Ports, PortMaster | none: the image carries no bash (`HAS_PORTS=0`) | `sd/rg35xxsp/device.sh` |
+| Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
+| Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
+| Bluetooth, NES Player 2, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |
+| A release: config/devices, the installer, zyperos.com | from 1.1.2, in testing | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` (`"test": true`) |
+
+On the host, every screen can be seen as the RG35XX SP:
+
+    make native
+    build-native/zyperos --shot /tmp/home.png --device rg35xxsp
+    build-native/zyperos --shot /tmp/tour.png --device rg35xxsp --tour menu 2000
+    tools/desk run --device rg35xxsp
+
 ## The hardware
 
 Every row names where the fact comes from and whether the unit measured it.
@@ -140,7 +174,7 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | Panel bus | not `spi0`: `spi_lcd` is a bit-banged SPI-GPIO bus on PI8 (CS), PI9 (SCK), PI10 (MOSI); panel reset PI14 active-low, 3.125 MHz | the unit's decompiled tree; `dts/README` | yes, node by node against the unit's tree |
 | Display engine | DE33: display-engine, mixer0, mixer1, tcon_top, tcon_lcd0 | `sun50i-h616.dtsi` plus the board's patch 0002 | the nodes match the unit's tree; no frame timed |
 | GPU | Mali-G31 over Panfrost, the Pixel 2's path (KMS/DRM, GBM, EGL) | `src/device/rg35xxsp.c` header | no: GPU steps and their cost are unmeasured |
-| Buttons | 17 GPIO keys in a polled joypad node, `amux-count 0`, poll 10 ms, rumble on PWM 2; no stick | `dts/README`; the unit's tree | codes read from the dtb, not with evtest; the driver is the Pixel 2's, from `board/px2/patches/linux` by reference (#624 is on main) |
+| Buttons | 17 GPIO keys in a polled joypad node, `amux-count 0`, poll 10 ms, rumble on PWM 2; no stick | `dts/README`; the unit's tree | codes read from the dtb, not pressed under ZyperOS; the driver is the Pixel 2's, from `board/px2/patches/linux` by reference (#624 is on main) |
 | Volume | two keys of their own, PE1 (down) and PE2 (up), not a rocker axis | 2024.dts; `src/device/rg35xxsp_input.h` | unmeasured |
 | Power key | the AXP717's `axp20x-pek`, which sends `KEY_POWER` | `dts/README`; `src/device/rg35xxsp.c` | no power-key event read under ZyperOS |
 | Wi-Fi | the RTL8821CS is on the board, so a missing `wlan0` is Wi-Fi off, not a missing adapter | `src/device/rg35xxsp.c` header | not tried |
@@ -149,7 +183,7 @@ written from; "chosen" means a value ZyperOS's tree or code sets, not a reading.
 | PMIC / battery | the AXP717's charger and gauge (`axp20x-usb`, `axp20x-battery`), not the RK817's | `src/device/rg35xxsp.c` header | voltage, charge and `usb_type` unmeasured on the unit |
 | Backlight | `pwm-backlight` on pwm0, PD28, 40,000 ns period; eight anchor levels expanded to 0..2499, default level 0; the launcher's twelve rungs | `dts/README`; `src/device/rg35xxsp_levels.h` | chosen, not measured: the levels, the default and the top are unverified |
 | USB-C | follows its ID pin; no fixed role. A computer's cable makes it a device, as File Transfer and the charging screen expect | `src/device/rg35xxsp.c` header; `rg35xxsp_usb.h` | the cable probe waits 3 s; unmeasured on a computer |
-| Headphone jack | none: the codec node has no `hp-det-gpios` (the dts deletes it), and the speaker's window is the only sound | `src/device/rg35xxsp.c` header | not tried |
+| Headphone jack | Anbernic's product sheet shows a 3.5 mm jack on the bottom edge. The tree deletes the codec's `hp-det-gpios` (PI3, the Plus's jack detect), so no switch is read: the image has no jackswitch, and the launcher reads no jack (`RK_JACK 0`) | the product sheet; `dts/sun50i-h700-anbernic-rg35xxsp-zyperos.dts` | not tried: whether headphones play, and whether PI3 is the SP's jack detect |
 | Sound | the SoC's H616 codec: "DAC Playback Volume", "Line Out Playback Volume", "Speaker Switch" | `src/device/rg35xxsp_levels.h` | volume levels unmeasured |
 | Suspend | none claimed; the lid is a wakeup key only until the lid and suspend land | the unit's tree | unmeasured |
 
@@ -234,8 +268,8 @@ few minutes.
 - Its log does not yet name the device tree that booted or the panel the
   kernel found; a report needs those taken from `dmesg` and
   `/proc/device-tree` by hand.
-- It is not a release: there is no installer image and no update path, and
-  the second card slot is not wired into the launcher yet.
+- Its version is a test one, so System Update offers it nothing, and the
+  second card slot is not wired into the launcher yet.
 
 ### Switching panels
 
@@ -278,9 +312,10 @@ compatible loads a different panel firmware blob and gives a garbled screen
    top, their floor, the default of 0), and the AXP717's `usb_type` are all
    chosen or inherited, not read on the unit. The cable probe's 3 s wait is
    equally unmeasured on a real computer.
-4. **The installer choice.** There is no installer image for the SP yet, and
-   nothing has decided whether it will be a dedicated SP image or a shared
-   H700 one; that decision belongs with the release.
+4. **The other H700 handhelds.** The SP has an image of its own
+   (`rg35xxsp`), which ZyperOS Installer writes from 1.1.2. The other H700
+   boards (RG35XX H, RG40XX H and V, RG CubeXX, RG28XX, RG34XX SP) need their
+   own trees and profiles, as handhelds this image carries.
 5. **The second card.** TF1 carries the system today; TF2 is reserved for
    extra games in a later PR. Nothing mounts TF2 yet, and the games partition
    still grows over the rest of TF1 on the first start.
@@ -305,17 +340,20 @@ empty. Start the unit; if the screen stays black, try `zy_panel=v2` first
 
 ### 3. The buttons
 
-With the card's buttons working, run `evtest` and press every key once,
-in this order: UP, DOWN, LEFT, RIGHT, A, B, X, Y, L1, L2, R1, R2, SELECT,
-START, MENU, then VOL- and VOL+ on the volume keys, then POWER.
+Unlock Developer Mode (hold L2 and R2 together for five seconds on
+About's first page), open Developer Tools (About's last row) > Buttons and
+Input, press A to start its test, and press every key once, in this order:
+UP, DOWN, LEFT, RIGHT, A, B, X, Y, L1, L2, R1, R2, SELECT, START, MENU, then
+VOL- and VOL+, then POWER. The page lights each key on the drawing and shows
+what the kernel sends for it.
 
-- On the joypad, save the whole output; the important lines are the cap and the
-  code it sends. In particular, confirm that the cap printed **X** sends
+- Take a photo of the page after each press, or say for each cap which code
+  it shows. In particular, confirm that the cap printed **X** sends
   `BTN_NORTH` (0x133) and **Y** `BTN_WEST` (0x134), and that A is `BTN_EAST`
   and B `BTN_SOUTH`.
-- On the volume device, confirm that VOL+ and VOL- are two keys, not an axis.
-- On the power key, confirm `KEY_POWER`; then hold POWER to see the power menu.
-- Save each device's output to a file, and say which device each one was.
+- Confirm that VOL+ and VOL- are two keys, not an axis.
+- Confirm that POWER sends `KEY_POWER`; then hold POWER to see the power
+  menu.
 
 ### 4. Logs back
 

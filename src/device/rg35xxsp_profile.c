@@ -34,7 +34,8 @@ static const dev_button rg35xxsp_buttons[] = {
 	{ IN_SELECT, "SELECT", DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
 	{ IN_START,  "START",  DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
 	{ IN_MENU,   "MENU",   DEV_CAP_ROUND,    DEV_ICON_NONE, 0 },
-	/* Two keys on the right edge, not a rocker, and POWER on the left */
+	/* Two volume keys, not a rocker, on the left side, and POWER on the
+	 * right (Anbernic's product sheet and side views; not seen on a unit) */
 	{ IN_VOLUP,  "VOL+",   DEV_CAP_PILL,     DEV_ICON_NONE, 0 },
 	{ IN_VOLDN,  "VOL-",   DEV_CAP_PILL,     DEV_ICON_NONE, 0 },
 	{ IN_POWER,  "POWER",  DEV_CAP_PILL,     DEV_ICON_NONE, 0 },

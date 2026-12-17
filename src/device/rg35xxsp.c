@@ -37,7 +37,7 @@
  *
  * Its joypad driver is the Pixel 2's, taken from board/px2/patches/linux by
  * reference now that #624 is on main: the key table here is the unit's device
- * tree's, not measured with evtest. docs/devices/rg35xxsp.md, "For a tester
+ * tree's, not pressed under ZyperOS yet. docs/devices/rg35xxsp.md, "For a tester
  * with an RG35XX SP", says how. */
 #include "rg35xxsp_levels.h"
 #include "rg35xxsp_usb.h"

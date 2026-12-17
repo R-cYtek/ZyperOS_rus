@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # The RG35XX SP's part of ZyperOS's card script: sourced by launch.sh
 # (sd/zyperos/launch.sh) before anything else, never run. mk/payload.sh puts
 # it beside launch.sh as ZyperOS/device.sh.

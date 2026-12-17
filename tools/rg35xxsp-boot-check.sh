@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
 # The RG35XX SP's boot script, run the way U-Boot runs it: the handful of
 # commands the script uses are stubbed, the slot's files come from a made-up
 # card, and a boot is where the script stops (in U-Boot it transfers control

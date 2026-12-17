@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # The RG35XX SP's two panel descriptors, fetched from ROCKNIX at one pinned
 # commit and checked against sha256 before they are used. They are not in this
 # repository: ROCKNIX publishes no licence text for them (board/rg35xxsp/

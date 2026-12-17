@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # The RG35XX SP's boot loader: TF-A's BL31 for the H616, then U-Boot with it,
 # as the one file (u-boot-sunxi-with-spl.bin) that genimage writes 8 KiB into
 # the card. Pinned sources and sha256, U-Boot v2026.04 with ROCKNIX's H700

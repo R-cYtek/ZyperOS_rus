@@ -783,7 +783,6 @@ check-core-stamp:
 check-core-room:
 	@sh tools/core-room-check.sh
 
-
 # The debugging tools (docs/building.md, "Debugging on the device"). px2-perf's
 # percentiles, frame times, CPU ticks and speed against the clock
 # (tools/px2-perf.h), plain C on this computer; px2-snap's choice of a game's
@@ -1700,7 +1699,6 @@ build-native/emptyhome-check: tools/emptyhome-check.c src/emptyhome.c src/emptyh
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
 	      -o $@ tools/emptyhome-check.c src/emptyhome.c src/canvas.c $(I18N_SRC)
-
 
 # The RG35XX SP's cable, from the board's two facts to File Transfer's three
 # ways in: the probe (src/device/rg35xxsp_usb.h) walked as the platform walks
@@ -2889,7 +2887,6 @@ check-rg35xxsp-features: build-native/rg35xxsp-features-check
 build-native/rg35xxsp-features-check: tools/rg35xxsp-features-check.c src/device/rg35xxsp_levels.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g -o $@ tools/rg35xxsp-features-check.c
-
 
 check-devicegen: build-native/devicegen
 	@mkdir -p build-native/devicegen-out

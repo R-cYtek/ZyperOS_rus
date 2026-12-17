@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # The RG35XX SP's card, sdcard.img in output-rg35xxsp/images: its boot files
 # (the kernel, also LZ4-compressed, and device tree the Buildroot kernel
 # build leaves in images/, the initramfs whose one program is rootswitch, the

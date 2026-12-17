@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # The RG35XX SP's kernel: kernel.org 7.2.0, with board/rg35xxsp/patches/linux
 # (ROCKNIX's H700 stack, plus the panel driver's Kconfig entry and this
 # kernel's fixes for it), the unit's own config with
