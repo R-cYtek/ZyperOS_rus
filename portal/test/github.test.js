@@ -33,7 +33,7 @@ async function hook(event, payload, { id = "d" + (++delivery), sig } = {}) {
   await Promise.all(waits);
   return r;
 }
-const pr = (number, body, o = {}) => ({ action: o.action || "opened", pull_request: { number, body, draft: !!o.draft, merged: !!o.merged, state: o.merged || o.closed ? "closed" : "open", merge_commit_sha: o.sha || null, user: { id: o.author || 7, login: "someone" } } });
+const pr = (number, body, o = {}) => ({ action: o.action || "opened", pull_request: { number, body, draft: !!o.draft, merged: !!o.merged, state: o.merged || o.closed ? "closed" : "open", merge_commit_sha: o.sha || null, merged_at: o.merged_at || null, user: { id: o.author || 7, login: "someone" } } });
 const rel = (tag, prerelease) => ({ action: "published", release: { tag_name: tag, prerelease, draft: false, published_at: new Date().toISOString() } });
 const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
 const told = async id => (await env.DB.prepare("SELECT text FROM updates WHERE person_id = ? ORDER BY id").bind(id).all()).results.map(r => r.text);
@@ -108,7 +108,8 @@ describe("the webhook", () => {
     releases = [rel("v1.1.2-rc.4", true).release];
     contains["v1.1.2-rc.4"] = ["aaa"];
     await hook("release", rel("v1.1.2-rc.4", true));
-    await hook("pull_request", pr(5, `Fixes zyperos.com/board/${id}`, { action: "closed", merged: true, sha: "aaa" }));
+    // GitHub sent the merge late: it merged a minute before the release
+    await hook("pull_request", pr(5, `Fixes zyperos.com/board/${id}`, { action: "closed", merged: true, sha: "aaa", merged_at: new Date(Date.now() - 60000).toISOString() }));
     expect(await one("SELECT status, ready_in FROM requests WHERE id = ?", id)).toEqual({ status: "ready", ready_in: "1.1.2-rc.4" });
   });
   it("a Fixes PR still open holds it back; test and cores tags do nothing", async () => {

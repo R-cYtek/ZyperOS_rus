@@ -53,18 +53,19 @@ export async function listRequests(db, { filter = "top", viewerId = 0, limit = 2
 }
 
 const STATUS_EXTRA = ["ready_in", "released_in", "merged_into", "close_reason", "needs_design", "area"];
-export async function setStatus(db, id, status, eventText, extra = {}) {
+export async function setStatus(db, id, status, eventText, extra = {}, personId = null) {
   const keys = Object.keys(extra);
   for (const k of keys) if (!STATUS_EXTRA.includes(k)) throw new Error("not a request field: " + k);
   const t = now();
   await db.batch([
     db.prepare(`UPDATE requests SET status = ?, updated_at = ?${keys.map(k => `, ${k} = ?`).join("")} WHERE id = ?`)
       .bind(status, t, ...keys.map(k => extra[k]), id),
-    ...(eventText ? [db.prepare("INSERT INTO events (request_id, text, created_at) VALUES (?, ?, ?)").bind(id, eventText, t)] : []),
+    ...(eventText ? [db.prepare("INSERT INTO events (request_id, text, person_id, created_at) VALUES (?, ?, ?, ?)").bind(id, eventText, personId, t)] : []),
   ]);
 }
-export async function addEvent(db, requestId, text) {
-  await db.prepare("INSERT INTO events (request_id, text, created_at) VALUES (?, ?, ?)").bind(requestId, text, now()).run();
+// personId: whose name the text carries, so deleting the account can take it out
+export async function addEvent(db, requestId, text, personId = null) {
+  await db.prepare("INSERT INTO events (request_id, text, person_id, created_at) VALUES (?, ?, ?, ?)").bind(requestId, text, personId, now()).run();
 }
 export async function events(db, requestId) {
   return (await db.prepare("SELECT text, created_at FROM events WHERE request_id = ? ORDER BY created_at, id").bind(requestId).all()).results;

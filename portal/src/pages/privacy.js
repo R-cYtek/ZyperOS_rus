@@ -6,7 +6,7 @@ import { page } from "./layout.js";
 
 export function privacyPage() {
   return page({ title: "Privacy", body: html`<a class="back" href="/board">‹ Board</a><h1>Privacy</h1>
-<p class="sub">The board keeps only what it needs to work, and there is no tracking: no ads, no analytics, no third-party scripts that follow you.</p>
+<p class="sub">The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The pages load the Lexend font from Google Fonts, and the email sign-in uses Cloudflare Turnstile to keep bots out.</p>
 <h2>What it keeps</h2>
 <ul class="list">
 <li>Your name on the board, which everyone sees.</li>
@@ -18,7 +18,7 @@ export function privacyPage() {
 <h2>Messages</h2>
 <p>You get a message when something you follow moves. Turn them off on <a href="/board/me">your page</a>.</p>
 <h2>Deleting your account</h2>
-<p>On <a href="/board/me">your page</a>, Delete my account removes your email and your sign-ins. Your requests and comments stay, under "deleted user", so the work they started stays readable. Your votes still count.</p>` });
+<p>On <a href="/board/me">your page</a>, Delete my account removes your email and your sign-ins. Your requests, comments and their history stay, under "deleted user", so the work they started stays readable. Your votes still count.</p>` });
 }
 
 export async function deletePage(req, env) {
@@ -42,6 +42,7 @@ export async function deleteAccount(req, env) {
     db.prepare("DELETE FROM updates WHERE person_id = ?").bind(p.id),
     db.prepare("DELETE FROM follows WHERE person_id = ?").bind(p.id),
     db.prepare("DELETE FROM claim_people WHERE person_id = ?").bind(p.id),
+    db.prepare("UPDATE events SET text = REPLACE(text, ?, 'deleted user') WHERE person_id = ?").bind(p.name, p.id),
     db.prepare("UPDATE people SET name = 'deleted user', email = NULL, discord_created_at = NULL, deleted_at = ? WHERE id = ?").bind(now(), p.id),
   ]);
   return redirect("/board", { "set-cookie": setCookie("zb_s", "", { maxAge: 0 }) });

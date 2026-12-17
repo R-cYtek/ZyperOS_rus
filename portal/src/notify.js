@@ -45,8 +45,7 @@ export async function deliver(env, personIds) {
     for (const u of rows) {
       const link = `${env.ORIGIN}/board/${u.request_id}`;
       try {
-        if (p.discord) await discordMessage(env, p.discord, `${u.text}
-${link}`);
+        if (p.discord) await discordMessage(env, p.discord, `${plain(u.text)}\n${link}`);
         else if (p.email) await env.EMAIL.send({
           to: p.email, from: { email: "board@zyperos.com", name: "ZyperOS Board" },
           subject: `#${u.request_id} ${short(u.title || "", 60)}: ${short(u.text.replace(/\.\s.*$/, "").replace(/\.$/, ""), 70)}`,
@@ -63,6 +62,9 @@ To stop these messages: ${env.ORIGIN}/board/me
     }
   }
 }
+
+// Names are people's own text: in Zyper's messages they stay plain, never a link
+const plain = s => s.replace(/[\\*_~`|>[\]()#-]/g, c => "\\" + c).replace(/:\/\//g, ":​//").replace(/\b(www)\./gi, "$1​.");
 
 async function discordMessage(env, userId, content) {
   const h = { Authorization: "Bot " + env.DISCORD_TOKEN, "content-type": "application/json" };

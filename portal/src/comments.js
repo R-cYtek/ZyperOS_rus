@@ -40,7 +40,7 @@ export async function commentsBlock(env, r, p) {
     WHERE c.request_id = ? AND pe.blocked = 0 ORDER BY c.created_at, c.id`).bind(r.id).all()).results;
   const open = !CLOSED.includes(r.status);
   return html`<section class="comments" aria-label="Comments"><h2>Comments · ${rows.length}</h2>
-<ol class="cms">${rows.map((c, i) => html`<li class="cm"${i === rows.length - 1 ? html` id="c-last"` : ""}><i aria-hidden="true">${(c.name || "?").slice(0, 1).toUpperCase()}</i><div><p class="who"><b>${c.name}</b>${c.is_dev ? html`<span class="tag">Developer</span>` : ""}<small>${fmt(c.created_at)}</small></p><p>${c.body}</p></div></li>`)}</ol>
+<ol class="cms">${rows.map((c, i) => html`<li class="cm"${i === rows.length - 1 ? html` id="c-last"` : ""}><i aria-hidden="true">${[...(c.name || "?")][0].toUpperCase()}</i><div><p class="who"><b>${c.name}</b>${c.is_dev ? html`<span class="tag">Developer</span>` : ""}<small>${fmt(c.created_at)}</small></p><p>${c.body}</p></div></li>`)}</ol>
 ${!open ? "" : p ? html`<form method="post" action="${`/board/${r.id}/comment`}" class="stack"><label for="cmt">Add a comment</label><textarea id="cmt" name="body" maxlength="${COMMENT_MAX}" class="short"></textarea><button class="btn" type="submit">Comment</button></form>`
   : html`<a class="btn full" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}`)}">Sign in to comment</a>`}</section>`;
 }

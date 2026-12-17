@@ -10,12 +10,13 @@ export const TITLE_MAX = 120, BODY_MAX = 5000;
 const DAY = 86400000;
 export const ON_BOARD = ["accepted", "progress", "ready", "released"];
 
+// At most 120 characters, cut at a word, never through an emoji
 export function cutTitle(t) {
-  const s = String(t || "").replace(/\s+/g, " ").trim();
-  if (s.length <= TITLE_MAX) return s;
+  const s = [...String(t || "").replace(/\s+/g, " ").trim()];
+  if (s.length <= TITLE_MAX) return s.join("");
   const cut = s.slice(0, TITLE_MAX + 1);
   const sp = cut.lastIndexOf(" ");
-  return (sp > 60 ? cut.slice(0, sp) : s.slice(0, TITLE_MAX)).trim();
+  return (sp > 60 ? cut.slice(0, sp) : s.slice(0, TITLE_MAX)).join("").trim();
 }
 
 // The versions a bug can be found on: the newest stable and rc (kept by the
@@ -89,7 +90,7 @@ export async function toggleFollow(req, env, id) {
   if (!p) return redirect(back(id));
   const r = await requestById(env.DB, id, p.id);
   if (!canSee(r, p)) return redirect("/board");
-  await env.DB.prepare(r.followed ? "DELETE FROM follows WHERE request_id = ? AND person_id = ?" : "INSERT INTO follows (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
+  await env.DB.prepare(r.followed ? "DELETE FROM follows WHERE request_id = ? AND person_id = ?" : "INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
   return redirect(`/board/${id}`);
 }
 
@@ -112,7 +113,7 @@ export async function postRequest(env, p, f) {
   }
   const id = await createRequest(env.DB, { kind, title, body, handheld: hh, found_on: found, person_id: p.id, status: "new" });
   await addVote(env.DB, id, p.id);
-  await addEvent(env.DB, id, "Posted by " + p.name);
+  await addEvent(env.DB, id, "Posted by " + p.name, p.id);
   return { id };
 }
 
@@ -137,7 +138,9 @@ export async function broken(req, env, ctx, id) {
   }
   if (r.status === "ready") {
     await env.DB.prepare("DELETE FROM works WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
-    await setStatus(env.DB, id, "progress", `Still broken on ${r.ready_in} (${p.name})`);
+    // The fix that was tried no longer finishes it: a new Fixes PR has to
+    await env.DB.prepare("UPDATE prs SET rel = 'part' WHERE request_id = ? AND rel = 'fixes'").bind(id).run();
+    await setStatus(env.DB, id, "progress", `Still broken on ${r.ready_in} (${p.name})`, {}, p.id);
     await notify(env, ctx, id, `Still broken on ${r.ready_in}, says ${p.name}.`, { to: "claimers", actor: p.id });
     return redirect(`/board/${id}`);
   }
@@ -149,7 +152,7 @@ export async function broken(req, env, ctx, id) {
   const nid = await createRequest(env.DB, { kind: "bug", title: cutTitle(`Still broken in ${r.released_in}: ${r.title}`), body: `It came back after #${id} was released in ${r.released_in}.`,
     handheld: r.handheld, found_on: r.released_in, person_id: p.id, status: "new" });
   await addVote(env.DB, nid, p.id);
-  await addEvent(env.DB, nid, `Posted by ${p.name}, after #${id}`);
+  await addEvent(env.DB, nid, `Posted by ${p.name}, after #${id}`, p.id);
   await addEvent(env.DB, id, `Still broken in ${r.released_in}: #${nid}`);
   return redirect(`/board/${nid}`);
 }

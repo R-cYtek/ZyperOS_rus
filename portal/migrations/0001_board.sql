@@ -34,6 +34,7 @@ CREATE TABLE login_links (
   email TEXT NOT NULL,
   expires_at INTEGER NOT NULL,
   used_at INTEGER,
+  code_used_at INTEGER,
   attempts INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
@@ -135,6 +136,7 @@ CREATE TABLE prs (
   rel TEXT NOT NULL CHECK (rel IN ('fixes', 'part')),
   state TEXT NOT NULL CHECK (state IN ('open', 'draft', 'merged', 'closed')),
   merge_sha TEXT,
+  merged_at INTEGER,
   PRIMARY KEY (number, request_id)
 );
 CREATE INDEX prs_request ON prs(request_id);
@@ -143,6 +145,7 @@ CREATE TABLE events (
   id INTEGER PRIMARY KEY,
   request_id INTEGER NOT NULL REFERENCES requests(id),
   text TEXT NOT NULL,
+  person_id INTEGER,
   created_at INTEGER NOT NULL
 );
 CREATE INDEX events_request ON events(request_id, created_at);

@@ -47,7 +47,7 @@ export async function askLink(req, env) {
   if (recent) return waiting(email, ret);
   const token = randomToken(), nonce = randomToken(16);
   // A new link ends the older ones
-  await env.DB.prepare("UPDATE login_links SET used_at = ? WHERE email = ? AND used_at IS NULL").bind(now(), email).run();
+  await env.DB.prepare("UPDATE login_links SET used_at = COALESCE(used_at, ?), code_used_at = COALESCE(code_used_at, ?) WHERE email = ? AND (used_at IS NULL OR code_used_at IS NULL)").bind(now(), now(), email).run();
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
   await env.DB.prepare("INSERT INTO login_links (token_hash, code_hash, nonce_hash, email, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(await sha256(token), await sha256(email + ":" + code), await sha256(nonce), email, now() + MINUTES_15, now()).run();
@@ -71,6 +71,9 @@ const linkError = msg => page({ title: "Sign in", status: 400, body: html`<h1>${
 async function signInEmail(env, email, ret) {
   const found = await identity(env.DB, "email", email);
   let id = found && found.person_id, fresh = false;
+  // Someone who gave this address another way (GitHub) is the same person
+  const same = !id && await env.DB.prepare("SELECT id FROM people WHERE email = ? AND deleted_at IS NULL").bind(email).first();
+  if (same) { id = same.id; await addIdentity(env.DB, "email", email, id, null); }
   if (!id) {
     const prefill = email.split("@")[0].replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20) || "player";
     id = await createPerson(env.DB, { name: prefill, email });
@@ -128,14 +131,15 @@ export async function useCode(req, env) {
   // At most 10 tries a day for an address, across all its links
   const day = await env.DB.prepare("SELECT COALESCE(SUM(attempts), 0) AS n FROM login_links WHERE email = ? AND created_at > ?").bind(email, now() - 86400000).first();
   if (day.n >= 10) return linkError("That code does not work");
-  const row = await env.DB.prepare("SELECT token_hash FROM login_links WHERE email = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1")
+  // The code works once on its own: a link used on a phone leaves it for the waiting browser
+  const row = await env.DB.prepare("SELECT token_hash FROM login_links WHERE email = ? AND code_used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1")
     .bind(email, now()).first();
   if (!row) return linkError("That code does not work");
   // Count the try first, in one statement, so parallel tries cannot pass the limit
-  const counted = await env.DB.prepare("UPDATE login_links SET attempts = attempts + 1 WHERE token_hash = ? AND attempts < 5 AND used_at IS NULL RETURNING attempts")
+  const counted = await env.DB.prepare("UPDATE login_links SET attempts = attempts + 1 WHERE token_hash = ? AND attempts < 5 AND code_used_at IS NULL RETURNING attempts")
     .bind(row.token_hash).first();
   if (!counted) return linkError("That code does not work");
-  const used = await env.DB.prepare("UPDATE login_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? AND code_hash = ? RETURNING email")
+  const used = await env.DB.prepare("UPDATE login_links SET code_used_at = ? WHERE token_hash = ? AND code_used_at IS NULL AND expires_at > ? AND code_hash = ? RETURNING email")
     .bind(now(), row.token_hash, now(), await sha256(email + ":" + code)).first();
   if (!used) return linkError("That code does not work");
   return signInEmail(env, used.email, ret);
@@ -158,7 +162,7 @@ export async function saveName(req, env) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin");
   const f = await req.formData();
-  const name = String(f.get("name") || "").replace(/\s+/g, " ").trim().slice(0, 32);
+  const name = [...String(f.get("name") || "").replace(/\s+/g, " ").trim()].slice(0, 32).join("");
   if (name) await env.DB.prepare("UPDATE people SET name = ? WHERE id = ?").bind(name, p.id).run();
   return redirect(safeReturn(String(f.get("return") || "")));
 }

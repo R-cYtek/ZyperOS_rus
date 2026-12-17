@@ -106,7 +106,7 @@ export async function callback(req, env, provider, url) {
     id = found.person_id;
   } else {
     const sameEmail = u.email && await db.prepare("SELECT id FROM people WHERE email = ? AND deleted_at IS NULL").bind(u.email).first();
-    id = sameEmail ? sameEmail.id : await createPerson(db, { name: u.name.slice(0, 32), email: u.email || null, discordCreatedAt: u.discordCreatedAt || null });
+    id = sameEmail ? sameEmail.id : await createPerson(db, { name: [...u.name].slice(0, 32).join(""), email: u.email || null, discordCreatedAt: u.discordCreatedAt || null });
     await addIdentity(db, provider, u.id, id, u.login);
   }
   if (provider === "github") {

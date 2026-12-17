@@ -177,7 +177,7 @@
 /* /generated:tokens */
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--ground); color: var(--text); font: 400 16px/1.55 Lexend, "Avenir Next", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+body { margin: 0; background: var(--ground); color: var(--text); overflow-wrap: break-word; font: 400 16px/1.55 Lexend, "Avenir Next", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
 a { color: inherit; text-underline-offset: 4px; }
 :focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 3px; border-radius: 6px; }
 ::selection { color: var(--on-accent); background: var(--accent); }
