@@ -1,0 +1,86 @@
+// The Board's queries, one function each. `db` is env.DB (D1).
+
+export const now = () => Date.now();
+
+export async function createPerson(db, { name, email = null, discordCreatedAt = null }) {
+  const r = await db.prepare("INSERT INTO people (name, email, created_at, discord_created_at) VALUES (?, ?, ?, ?) RETURNING id")
+    .bind(name, email, now(), discordCreatedAt).first();
+  return r.id;
+}
+export const personById = (db, id) => db.prepare("SELECT * FROM people WHERE id = ?").bind(id).first();
+
+export const identity = (db, provider, providerId) =>
+  db.prepare("SELECT person_id, login FROM identities WHERE provider = ? AND provider_id = ?").bind(provider, String(providerId)).first();
+export async function addIdentity(db, provider, providerId, personId, login = null) {
+  await db.prepare("INSERT INTO identities (provider, provider_id, person_id, login) VALUES (?, ?, ?, ?)")
+    .bind(provider, String(providerId), personId, login).run();
+}
+export async function identitiesOf(db, personId) {
+  return (await db.prepare("SELECT provider, provider_id, login FROM identities WHERE person_id = ?").bind(personId).all()).results;
+}
+
+const REQUEST_FIELDS = ["kind", "title", "body", "status", "area", "handheld", "found_on", "person_id",
+  "origin_provider", "origin_id", "origin_name", "origin_url", "needs_design"];
+export async function createRequest(db, fields) {
+  const cols = REQUEST_FIELDS.filter(k => fields[k] !== undefined);
+  const t = now();
+  const r = await db.prepare(`INSERT INTO requests (${cols.join(", ")}, created_at, updated_at) VALUES (${cols.map(() => "?").join(", ")}, ?, ?) RETURNING id`)
+    .bind(...cols.map(k => fields[k]), t, t).first();
+  return r.id;
+}
+
+const COUNTS = `(SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id AND p.blocked = 0) AS votes`;
+export const requestById = (db, id, viewerId = 0) =>
+  db.prepare(`SELECT r.*, ${COUNTS},
+      EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
+      EXISTS (SELECT 1 FROM follows WHERE request_id = r.id AND person_id = ?) AS followed
+    FROM requests r WHERE r.id = ?`).bind(viewerId, viewerId, id).first();
+
+const LISTS = {
+  top: ["r.status IN ('accepted', 'progress', 'ready')", "votes DESC, r.id DESC"],
+  newest: ["r.status IN ('accepted', 'progress', 'ready', 'released')", "r.id DESC"],
+  new: ["r.status = 'new'", "r.id DESC"],
+  ready: ["r.status = 'ready'", "votes DESC, r.id DESC"],
+  released: ["r.status = 'released'", "r.updated_at DESC, r.id DESC"],
+};
+export async function listRequests(db, { filter = "top", viewerId = 0, limit = 200 } = {}) {
+  const [where, order] = LISTS[filter] || LISTS.top;
+  return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.ready_in, r.released_in, r.needs_design, ${COUNTS},
+      EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
+      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id) AS comments
+    FROM requests r WHERE ${where} ORDER BY ${order} LIMIT ?`).bind(viewerId, limit).all()).results;
+}
+
+const STATUS_EXTRA = ["ready_in", "released_in", "merged_into", "close_reason", "needs_design", "area"];
+export async function setStatus(db, id, status, eventText, extra = {}) {
+  const keys = Object.keys(extra);
+  for (const k of keys) if (!STATUS_EXTRA.includes(k)) throw new Error("not a request field: " + k);
+  const t = now();
+  await db.batch([
+    db.prepare(`UPDATE requests SET status = ?, updated_at = ?${keys.map(k => `, ${k} = ?`).join("")} WHERE id = ?`)
+      .bind(status, t, ...keys.map(k => extra[k]), id),
+    ...(eventText ? [db.prepare("INSERT INTO events (request_id, text, created_at) VALUES (?, ?, ?)").bind(id, eventText, t)] : []),
+  ]);
+}
+export async function addEvent(db, requestId, text) {
+  await db.prepare("INSERT INTO events (request_id, text, created_at) VALUES (?, ?, ?)").bind(requestId, text, now()).run();
+}
+export async function events(db, requestId) {
+  return (await db.prepare("SELECT text, created_at FROM events WHERE request_id = ? ORDER BY created_at, id").bind(requestId).all()).results;
+}
+
+const COUNTABLE = { requests: "requests", comments: "comments" };
+export async function countSince(db, table, personId, sinceMs) {
+  const t = COUNTABLE[table];
+  if (!t) throw new Error("cannot count " + table);
+  const r = await db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE person_id = ? AND created_at >= ?`).bind(personId, sinceMs).first();
+  return r.n;
+}
+
+export async function getSetting(db, key) {
+  const r = await db.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first();
+  return r ? r.value : null;
+}
+export async function putSetting(db, key, value) {
+  await db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value).run();
+}
