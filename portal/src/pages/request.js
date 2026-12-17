@@ -25,7 +25,7 @@ export function track(r) {
 export async function requestPage(req, env, id, extra = {}, url = null) {
   const p = await currentPerson(req, env);
   const r = await requestById(env.DB, id, p ? p.id : 0);
-  if (r && r.status === "merged" && r.merged_into) return redirect(`/board/${r.merged_into}`);
+  if (r && r.status === "merged" && r.merged_into) return redirect(`/board/${r.merged_into}?merged=${r.id}`);
   if (!canSee(r, p)) return notFound();
   const ev = await events(env.DB, id);
   const comments = await commentsBlock(env, r, p);
@@ -35,6 +35,9 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   const pics = await mediaBlock(env, r, p);
   const follows = r.followed || (p && r.person_id === p.id);
   let sent = "";
+  const from = url && Number(url.searchParams.get("merged"));
+  if (from) sent = html`<p class="sentnote" role="status"><b>#${from} joined this request.</b> Its votes and followers are here now.</p>`;
+  const also = (await env.DB.prepare("SELECT id, title, body, handheld, found_on FROM requests WHERE merged_into = ? ORDER BY id").bind(id).all()).results;
   if (url && url.searchParams.get("sent") === "1" && p && r.person_id === p.id) {
     const way = await heardBy(env.DB, p.id);
     sent = html`<p class="sentnote" role="status"><b>Sent.</b> It shows as New until a maintainer accepts it. You hear at each step${way ? html` by ${way}` : ""}, and on the board's Updates.</p>`;
@@ -55,6 +58,7 @@ ${extra.top || ""}
 ${r.body ? html`<p class="body">${r.body}</p>` : ""}
 ${pics}
 ${extra.main || ""}
+${also.length ? html`<section class="also"><h2>Also reported</h2>${also.map(a => html`<div class="box"><p class="meta">#${a.id} · ${a.handheld || "Every handheld"}${a.found_on ? html` · ${a.found_on}` : ""}</p><h3>${a.title}</h3>${a.body ? html`<p class="body">${a.body}</p>` : ""}</div>`)}</section>` : ""}
 ${comments}
 </article><aside>${extra.side || ""}${claim}${done}${maintBlock(r, p)}</aside></div>` });
 }

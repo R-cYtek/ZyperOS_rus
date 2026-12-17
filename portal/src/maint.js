@@ -3,7 +3,7 @@
 import { html, redirect } from "./http.js";
 import { now, requestById, setStatus, addEvent, identitiesOf } from "./db.js";
 import { currentPerson } from "./auth/session.js";
-import { similar, versions, votesLabel } from "./requests.js";
+import { similar, versions, votesLabel, handhelds, cutTitle, BODY_MAX } from "./requests.js";
 import { notify } from "./notify.js";
 import { dropClaim, leaveAllClaims } from "./claims.js";
 import { page, notFound } from "./pages/layout.js";
@@ -39,13 +39,54 @@ export async function inboxPage(req, env, url) {
 <article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
-${who ? html`<span>account ${ago(who.discord_created_at || who.created_at)} old</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? `${burst} posts in 10 minutes` : `${day} ${day === 1 ? "post" : "posts"} today`}</span>` : ""}</p>
+${who ? html`<span>${who.discord_created_at ? `Discord account ${ago(who.discord_created_at)} old` : `on the board for ${ago(who.created_at)}`}</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? `${burst} posts in 10 minutes` : `${day} ${day === 1 ? "post" : "posts"} today`}</span>` : ""}</p>
 ${like ? html`<p class="looks">Looks like <b>#${like.id} ${like.title}</b> (${votesLabel(like.votes)}).</p>` : ""}
 <div class="ibtn"><form method="post" action="${a("accept")}"><button class="btn pri full">Accept</button></form>
 <a class="btn" href="${like ? a("merge/" + like.id) : a("merge")}">${like ? `Merge into #${like.id}` : "Merge into…"}</a>
 <a class="btn" href="${a("close")}">Close…</a><form method="post" action="${a("hide")}"><button class="btn full">Hide</button></form></div>
 ${burst >= 3 && who ? html`<form method="post" action="${a("block")}"><button class="btn quiet warn full">Hide all from ${who.name} and block</button></form>` : ""}
 </article><p class="count">${i + 1} of ${rows.length}${rows.length > 1 ? html` · <a href="${`/board/inbox?i=${(i + 1) % rows.length}`}">Skip</a>` : ""}</p>` });
+}
+
+// Where to go after an action: back to the request when it came from there
+async function backTo(req, fallback) {
+  try { const f = await req.clone().formData(); return f.get("back") === "1" ? fallback : "/board/inbox"; } catch { return "/board/inbox"; }
+}
+
+// A maintainer edits the title, text, kind and handheld
+export async function editPage(req, env, id) {
+  const p = await maint(req, env);
+  const r = p && await requestById(env.DB, id);
+  if (!r) return notFound();
+  return page({ title: "Edit", person: p, body: html`<a class="back" href="${`/board/${id}`}">‹ The request</a><h1>Edit #${id}</h1>
+<form method="post" action="${`/board/${id}/edit`}" class="stack">
+<label for="title">Title</label><input id="title" name="title" value="${r.title}" maxlength="120" required>
+<label for="body">Text</label><textarea id="body" name="body">${r.body}</textarea>
+<div class="grid2"><div class="stack0"><label for="kind">Kind</label><select id="kind" name="kind">${[["bug", "Bug"], ["idea", "Idea"]].map(([v, t]) => html`<option value="${v}"${r.kind === v ? " selected" : ""}>${t}</option>`)}</select></div>
+<div class="stack0"><label for="handheld">Handheld</label><select id="handheld" name="handheld">${handhelds().map(h => html`<option${h === r.handheld ? " selected" : ""}>${h}</option>`)}</select></div></div>
+<button class="btn pri">Save</button></form>` });
+}
+
+export async function saveEdit(req, env, id) {
+  const p = await maint(req, env);
+  const r = p && await requestById(env.DB, id);
+  if (!r) return notFound();
+  const f = await req.formData();
+  const title = cutTitle(f.get("title")) || r.title;
+  const body = f.get("body") == null ? r.body : String(f.get("body")).trim().slice(0, BODY_MAX);
+  const kind = f.get("kind") === "bug" || f.get("kind") === "idea" ? f.get("kind") : r.kind;
+  const hh = handhelds().includes(f.get("handheld")) ? f.get("handheld") : r.handheld;
+  await env.DB.prepare("UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, updated_at = ? WHERE id = ?").bind(title, body, kind, hh, now(), id).run();
+  return redirect(`/board/${id}`);
+}
+
+// Moderation: a maintainer hides a comment
+export async function hideComment(req, env, cid) {
+  const p = await maint(req, env);
+  const c = p && await env.DB.prepare("SELECT request_id FROM comments WHERE id = ?").bind(cid).first();
+  if (!c) return notFound();
+  await env.DB.prepare("UPDATE comments SET hidden = 1 WHERE id = ?").bind(cid).run();
+  return redirect(`/board/${c.request_id}`);
 }
 
 async function inboxItem(req, env, id) {
@@ -67,26 +108,28 @@ export async function hide(req, env, ctx, id) {
   if (!p) return notFound();
   await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "hidden", "Hidden");
-  return redirect("/board/inbox");
+  return redirect(await backTo(req, `/board/${id}`));
 }
 
-export async function closePage(req, env, id) {
+export async function closePage(req, env, id, url) {
   const [p, r] = await inboxItem(req, env, id);
   if (!p) return notFound();
-  return page({ title: "Close", body: html`<a class="back" href="/board/inbox">‹ New</a><h1>Close with a reason</h1>
+  const back = url && url.searchParams.get("back") === "1";
+  return page({ title: "Close", person: p, body: html`<a class="back" href="${back ? `/board/${id}` : "/board/inbox"}">‹ ${back ? "The request" : "New"}</a><h1>Close with a reason</h1>
 <p class="sub">"${r.title}". The reporter sees the reason.</p>
-<div class="stack">${(await closeReasons(env)).map(t => html`<form method="post" action="${`/board/inbox/${id}/close`}"><input type="hidden" name="reason" value="${t}"><button class="btn full left">${t}</button></form>`)}</div>` });
+<div class="stack">${(await closeReasons(env)).map(t => html`<form method="post" action="${`/board/inbox/${id}/close`}"><input type="hidden" name="reason" value="${t}">${back ? html`<input type="hidden" name="back" value="1">` : ""}<button class="btn full left">${t}</button></form>`)}</div>` });
 }
 
 export async function close(req, env, ctx, id) {
   const [p] = await inboxItem(req, env, id);
   if (!p) return notFound();
-  const reason = String((await req.formData()).get("reason") || "");
+  const f = await req.formData();
+  const reason = String(f.get("reason") || "");
   if (!(await closeReasons(env)).includes(reason)) return page({ title: "Close", status: 400, body: html`<h1>Pick one of the reasons</h1><p><a href="${`/board/inbox/${id}/close`}">Back</a></p>` });
   await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "closed", "Closed: " + reason, { close_reason: reason });
   await notify(env, ctx, id, "Closed: " + reason, { to: "reporter", actor: p.id });
-  return redirect("/board/inbox");
+  return redirect(f.get("back") === "1" ? `/board/${id}` : "/board/inbox");
 }
 
 const BOARD = "('accepted', 'progress', 'ready', 'released')";
@@ -94,6 +137,7 @@ export async function mergeSearch(req, env, id, url) {
   const [p, r] = await inboxItem(req, env, id);
   if (!p) return notFound();
   const q = (url.searchParams.get("q") || "").trim();
+  const back = url.searchParams.get("back") === "1" ? "?back=1" : "";
   const num = q.match(/^#?(\d+)$/);
   let rows = [];
   if (num) {
@@ -103,18 +147,18 @@ export async function mergeSearch(req, env, id, url) {
   for (const s of await similar(env.DB, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
   return page({ title: "Merge into", body: html`<a class="back" href="/board/inbox">‹ New</a><h1>Merge "${r.title}" into…</h1>
 <p class="sub">Its votes and followers move. The reporter hears where it went.</p>
-<form method="get" class="stack" role="search"><label for="q">Find by words or by number (#41)</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>
-<ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${STATUS[s.status]} · ${votesLabel(s.votes)} · ${s.handheld || "Every handheld"}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}`}">Pick</a></li>`) : html`<li class="small">Nothing found. Try other words or a number.</li>`}</ul>` });
+<form method="get" class="stack" role="search">${back ? html`<input type="hidden" name="back" value="1">` : ""}<label for="q">Find by words or by number (#41)</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>
+<ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${STATUS[s.status]} · ${votesLabel(s.votes)} · ${s.handheld || "Every handheld"}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}${back}`}">Pick</a></li>`) : html`<li class="small">Nothing found. Try other words or a number.</li>`}</ul>` });
 }
 
-export async function mergeConfirm(req, env, id, target) {
+export async function mergeConfirm(req, env, id, target, url) {
   const [p, r] = await inboxItem(req, env, id);
   const t = p && await requestById(env.DB, target);
   if (!p || !t || target === id) return notFound();
   const card = (x, label) => html`<div class="box"><p class="meta">${label} · #${x.id} · ${STATUS[x.status]} · ${votesLabel(x.votes)}</p><h2>${x.title}</h2>${x.body ? html`<p class="body">${x.body}</p>` : ""}</div>`;
   return page({ title: "Merge", body: html`<a class="back" href="${`/board/inbox/${id}/merge`}">‹ Find another</a><h1>Merge these two?</h1>
 <div class="pair">${card(r, "This one")}${card(t, "Into")}</div>
-<form method="post" action="${`/board/inbox/${id}/merge/${target}`}"><button class="btn pri full">Merge</button></form>` });
+<form method="post" action="${`/board/inbox/${id}/merge/${target}`}">${url && url.searchParams.get("back") === "1" ? html`<input type="hidden" name="back" value="1">` : ""}<button class="btn pri full">Merge</button></form>` });
 }
 
 export async function merge(req, env, ctx, id, target) {
@@ -132,7 +176,7 @@ export async function merge(req, env, ctx, id, target) {
   await setStatus(db, id, "merged", `Merged into #${target}`, { merged_into: target });
   await addEvent(db, target, `#${id} merged into this`);
   await notify(env, ctx, id, `Merged into #${target}: ${t.title}`, { to: "reporter", actor: p.id });
-  return redirect("/board/inbox");
+  return redirect(await backTo(req, `/board/${target}`));
 }
 
 export async function block(req, env, ctx, id) {
@@ -176,7 +220,7 @@ export async function doneBlock(env, r, p) {
   const items = (await env.DB.prepare("SELECT id, text, ok FROM done_items WHERE request_id = ? ORDER BY pos, id").bind(r.id).all()).results;
   const m = p && p.roles.has("maint");
   if (!items.length && !m) return "";
-  return html`<div class="box"><h3>Done means</h3><ul class="done">${items.map(d => html`<li class="${d.ok ? "ok" : ""}">${m ? html`<form method="post" action="${`/board/${r.id}/done`}"><input type="hidden" name="tick" value="${d.id}"><button class="tick" aria-label="${d.ok ? "Not done" : "Done"}"></button></form>` : ""}<span>${d.text}</span></li>`)}</ul>
+  return html`<div class="box"><h3>Done means</h3><ul class="done">${items.map(d => html`<li class="${d.ok ? "ok" : ""}">${m ? html`<form method="post" action="${`/board/${r.id}/done`}"><input type="hidden" name="tick" value="${d.id}"><button class="tick" aria-label="${d.ok ? "Not done" : "Done"}"></button></form>` : ""}<span>${d.text}</span>${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="rm"><input type="hidden" name="remove" value="${d.id}"><button class="x" aria-label="${"Remove: " + d.text}">×</button></form>` : ""}</li>`)}</ul>
 ${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="row2"><input name="add" placeholder="Add a line" aria-label="Add a line" maxlength="200"><button class="btn">Add</button></form>` : ""}</div>`;
 }
 
@@ -184,5 +228,7 @@ export function maintBlock(r, p) {
   if (!p || !p.roles.has("maint")) return "";
   return html`<div class="box"><h3>Maintainer</h3>
 <form method="post" action="${`/board/${r.id}/needs-design`}"><button class="btn full">${r.needs_design ? "Design is agreed" : "Needs design"}</button></form>
-<form method="post" action="${`/board/${r.id}/area`}" class="row2"><select name="area" aria-label="Area">${[["firmware", "Firmware"], ["site", "Site"], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${t}</option>`)}</select><button class="btn">Set</button></form></div>`;
+<div class="btns"><a class="btn" href="${`/board/${r.id}/edit`}">Edit</a><a class="btn" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="btn" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
+<form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="btn quiet">Hide</button></form></div>
+<form method="post" action="${`/board/${r.id}/area`}" class="row2"><label for="area">Area</label><select id="area" name="area">${[["firmware", "Firmware"], ["site", "Site"], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${t}</option>`)}</select><button class="btn">Set</button></form></div>`;
 }

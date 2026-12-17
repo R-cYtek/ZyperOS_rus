@@ -80,6 +80,13 @@
     } catch { f.submit(); }
   });
 
+  // Copy buttons (the line a developer puts in a PR)
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("[data-copy]");
+    if (!b) return;
+    try { await navigator.clipboard.writeText(b.getAttribute("data-copy")); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 1600); } catch {}
+  });
+
   // The waiting page: once the link was opened in another tab, carry on here
   const wait = document.querySelector("[data-wait]");
   if (wait) {

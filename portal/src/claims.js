@@ -166,6 +166,8 @@ export async function claimBlock(env, r, p) {
 ${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<b>${who.map(w => w.name).join(", ")}</b></p>
 ${c.approved ? html`<p class="small">Last activity ${ago(c.last_activity)}. With no PR or comment for 14 days, it opens again for others.</p>` : html`<p class="wait">Asked to work on it. It needs design first, so it waits for a maintainer's OK.</p>`}`
   : html`<p class="small">Nobody yet.${r.status === "new" ? " A maintainer accepts it first." : ""}</p>${r.needs_design ? html`<p class="wait">Needs design: a maintainer OKs who works on it, after the design is agreed.</p>` : ""}`}
+${isDev(p) && ["accepted", "progress", "ready"].includes(r.status) ? html`<p class="prline"><code>Fixes zyperos.com/board/${r.id}</code><button type="button" class="btn quiet" data-copy="${`Fixes zyperos.com/board/${r.id}`}">Copy</button></p>
+<p class="small">Put this line in your PR's text. "Part of zyperos.com/board/${r.id}" links a PR that does only some of it.</p>` : ""}
 ${actions}${c && p && p.roles.has("maint") && !mine ? html`<form method="post" action="${a("claim/end")}"><button class="btn quiet full">End this claim</button></form>` : ""}${!isDev(p) && !["released", "closed"].includes(r.status) ? html`<p class="small">Developers sign in with GitHub to work on it.</p>` : ""}</div>
 ${prs.length ? html`<div class="box"><h3>Code</h3>${prs.map(x => html`<p class="pr"><a href="${`https://github.com/tarikbc/ZyperOS/pull/${x.number}`}"><b>#${x.number}</b></a> ${x.rel === "fixes" ? "Fixes" : "Part of"}<span>${x.state}</span></p>`)}</div>` : ""}`;
 }

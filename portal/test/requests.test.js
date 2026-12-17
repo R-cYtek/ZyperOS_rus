@@ -147,7 +147,7 @@ describe("a request's page", () => {
     await env.DB.prepare("UPDATE requests SET status = 'merged', merged_into = ? WHERE id = ?").bind(into, id).run();
     const r = await call(`/board/${id}`);
     expect(r.status).toBe(303);
-    expect(r.headers.get("location")).toBe(`/board/${into}`);
+    expect(r.headers.get("location")).toBe(`/board/${into}?merged=${id}`);
   });
 });
 
