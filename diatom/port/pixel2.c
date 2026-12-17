@@ -1886,10 +1886,7 @@ int diatom_port_level_boost_cells(void) { return RK_BOOST_VOL_CELLS; }
 #define HUD_BATTERY_FILE RK_HUD_BATTERY
 #else
 #define HUD_ZONE_A       "soc-thermal"
-#endif
-#ifndef HUD_ZONE_B
 #define HUD_ZONE_B       "gpu-thermal"
-#endif
 #define HUD_BATTERY_FILE "/sys/class/power_supply/battery/capacity"
 #endif
 #include "hud_host.h"
