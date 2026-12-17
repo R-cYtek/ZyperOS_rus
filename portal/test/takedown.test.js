@@ -79,6 +79,8 @@ describe("when others share it", () => {
     expect(await text(call("/board/inbox", { cookie: m }))).toContain("Asks to close");
     await call(`/board/${id}/close-ask`, { method: "POST", cookie: m, form: { decide: "keep" } });
     expect(await one("SELECT status, close_ask FROM requests WHERE id = ?", id)).toEqual({ status: "accepted", close_ask: null });
+    // A week later the reporter may ask again
+    await env.DB.prepare("UPDATE events SET created_at = ? WHERE text LIKE '% kept it open'").bind(Date.now() - 8 * 86400000).run();
     await down(id, c, "setup");
     await call(`/board/${id}/close-ask`, { method: "POST", cookie: m, form: { decide: "close" } });
     expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "closed", close_reason: "The reporter says it was their card, setup or settings" });
@@ -103,5 +105,28 @@ describe("where it shows", () => {
     await down(id, c, "works");
     t = await text(call(`/board/${id}`));
     expect(t.indexOf("The reporter asks to close it")).toBeLessThan(t.indexOf('<p class="body">The body text'));
+  });
+});
+
+describe("abuse", () => {
+  it("a blocked reporter can neither take down nor open again", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted", kind: "bug", person_id: p });
+    const id2 = await request({ status: "accepted", kind: "bug", person_id: p });
+    await down(id2, c, "works");
+    await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(p).run();
+    expect((await down(id, c)).status).toBe(403);
+    expect((await call(`/board/${id2}/reopen`, { method: "POST", cookie: c })).status).toBe(403);
+    expect((await one("SELECT status FROM requests WHERE id = ?", id)).status).toBe("accepted");
+  });
+  it("after a maintainer keeps it open, the same ask waits 7 days", async () => {
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted", kind: "bug", person_id: p });
+    await vote(id, await person("v"));
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    await down(id, c, "setup");
+    await call(`/board/${id}/close-ask`, { method: "POST", cookie: m, form: { decide: "keep" } });
+    expect((await down(id, c, "setup")).status).toBe(429);
+    expect((await one("SELECT close_ask FROM requests WHERE id = ?", id)).close_ask).toBe(null);
   });
 });

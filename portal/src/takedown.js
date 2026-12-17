@@ -28,6 +28,7 @@ const no = (id, status, msg) => page({ title: "Take it down", status, body: html
 export async function takeDown(req, env, ctx, id) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${id}`));
+  if (p.blocked) return no(id, 403, "You cannot do this.");
   const r = await requestById(env.DB, id);
   if (!r || r.person_id !== p.id || !OPEN.includes(r.status) || r.close_ask) return no(id, 403, "Only the person who posted it can take it down, before it is ready to test.");
   const f = await req.formData();
@@ -39,6 +40,9 @@ export async function takeDown(req, env, ctx, id) {
     await setStatus(env.DB, id, "closed", `${p.name} took it down: ${words(r, k)}.${said}`, { close_reason: `The reporter took it down: ${words(r, k)}`, taken_down_from: r.status }, p.id);
     return done(`/board/${id}`, "taken-down");
   }
+  // A maintainer kept it open: the same ask waits 7 days, so it cannot become a flood of messages
+  if (await env.DB.prepare("SELECT 1 FROM events WHERE request_id = ? AND text LIKE '% kept it open' AND created_at > ?").bind(id, now() - 7 * 86400000).first())
+    return no(id, 429, "A maintainer kept it open, as others still have it. You can ask again in a week.");
   await env.DB.prepare("UPDATE requests SET close_ask = ?, close_ask_note = ?, close_ask_at = ? WHERE id = ?").bind(k, note || null, now(), id).run();
   await addEvent(env.DB, id, `${p.name} asks to close it: ${words(r, k)}.${said}`, p.id);
   const voters = (await env.DB.prepare("SELECT person_id AS id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.id);
@@ -48,7 +52,7 @@ export async function takeDown(req, env, ctx, id) {
 
 export async function reopen(req, env, id) {
   const p = await currentPerson(req, env);
-  const r = p && await requestById(env.DB, id);
+  const r = p && !p.blocked && await requestById(env.DB, id);
   if (!r || r.person_id !== p.id || r.status !== "closed" || !r.taken_down_from || r.updated_at < now() - AGAIN) return no(id, 403, "It cannot open again now. Post it again if it still happens.");
   await setStatus(env.DB, id, r.taken_down_from, `${p.name} opened it again`, { close_reason: null, taken_down_from: null }, p.id);
   return done(`/board/${id}`, "reopened");
