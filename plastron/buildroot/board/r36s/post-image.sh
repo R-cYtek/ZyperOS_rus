@@ -13,10 +13,10 @@ cp "$BOARD_DIR/../px2/bootloader/u-boot-px2.bin" "$BINARIES_DIR/"
 cp "$BOARD_DIR/r36s-boot.txt" "$BINARIES_DIR/"
 # The known panels' overlays (overlays/*.dts says where each comes from),
 # which r36s-boot.txt's zy_panel= picks from, the clone boards', which
-# its zy_clone= picks from, and the genuine boards' own, which its zy_board=
-# picks from
+# its zy_clone= picks from, the genuine boards' own, which its zy_board=
+# picks from, and their lights' colours, which its zy_light= picks from
 cp "$BOARD_DIR"/overlays/panel-*.dtbo "$BOARD_DIR"/overlays/clone-*.dtbo "$BOARD_DIR"/overlays/board-*.dtbo \
-	"$BINARIES_DIR/"
+	"$BOARD_DIR"/overlays/light-*.dtbo "$BINARIES_DIR/"
 # Each clone board's overlay laid on the tree this build made that it goes
 # on (the clone tree, or the Y3506 tree for a Y3506 board), with the
 # kernel's own fdtoverlay (libfdt's fdt_overlay_apply, as U-Boot's fdt

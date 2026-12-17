@@ -165,6 +165,7 @@ static void pixel2(void)
 	   "pixel2: its battery empty under 3.45 V under load, 50 mV over its 3.40 V design minimum (src/battempty.h)");
 	ck(p->side_lights == LIGHTS_ALL, "pixel2: its four side lights show every part of LED Lights");
 	ck(!p->rgb_lights && !p->light_zones, "pixel2: its lights are green and red LEDs on GPIO pins, not RGB");
+	ck(!p->one_light, "pixel2: four lights, not one LED of two colours");
 }
 
 static void brick(void)
@@ -337,6 +338,8 @@ static void r36s(void)
 	ck(p->side_lights == ((1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER)),
 	   "r36s: its one light, red or green, shows the charging, the low battery, files and covers and the "
 	   "sparkle; not Battery Level's four steps or the volume's eight");
+	ck(p->one_light && !p->rgb_lights && !p->light_zones,
+	   "r36s: its light is one LED of two colours (LED Lights' Color where its tree names them), not RGB");
 	ck(menu && !strcmp(menu->label, "FN") && menu->cap == DEV_CAP_ROUND && menu->icon == DEV_ICON_NONE,
 	   "r36s: MENU is the round key printed FN");
 	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN), "r36s: no brightness keys of its own");
@@ -403,7 +406,7 @@ static void r36splus(void)
 	   p->rumble == r->rumble && p->stick_gains == r->stick_gains &&
 	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
-	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights &&
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->one_light == r->one_light &&
 	   p->batt_empty_mv == r->batt_empty_mv,
 	   "r36splus: the R36S's chip, sound, power, light, USB and sensors: the same board");
 	ck(p->card_slots == r->card_slots && p->slot2_name && r->slot2_name && !strcmp(p->slot2_name, r->slot2_name),
@@ -465,7 +468,7 @@ static void r36h(void)
 	   p->rumble == r->rumble && p->stick_gains == r->stick_gains &&
 	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
-	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->wifi == r->wifi &&
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->one_light == r->one_light && p->wifi == r->wifi &&
 	   p->batt_empty_mv == r->batt_empty_mv,
 	   "r36h: the R36S's chip, sound, power, light, USB and sensors: the same board");
 	ck(p->card_slots == r->card_slots && p->slot2_name && r->slot2_name && !strcmp(p->slot2_name, r->slot2_name),
@@ -517,7 +520,7 @@ static void rgb20s(void)
 	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && !memcmp(&p->usb_port, &r->usb_port, sizeof p->usb_port) &&
 	   p->no_charge_limit == r->no_charge_limit && p->screen_colors == r->screen_colors &&
-	   p->side_lights == r->side_lights && p->wifi == r->wifi && p->batt_empty_mv == r->batt_empty_mv,
+	   p->side_lights == r->side_lights && p->one_light == r->one_light && p->wifi == r->wifi && p->batt_empty_mv == r->batt_empty_mv,
 	   "rgb20s: the R36S's chip, sound, power, light, USB and sensors: the same board");
 	ck(p->card_slots == r->card_slots && p->slot2_name && r->slot2_name && !strcmp(p->slot2_name, r->slot2_name),
 	   "rgb20s: the R36S's two card slots, TF1-OS and TF2-GAME, the second named as the R36S's: the same board");
@@ -585,7 +588,7 @@ static void r46h(void)
 	   p->fn_switch == r->fn_switch && p->fn_switch_job == r->fn_switch_job && p->stick_gains == r->stick_gains &&
 	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
-	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->wifi == r->wifi &&
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->one_light == r->one_light && p->wifi == r->wifi &&
 	   p->batt_empty_mv == r->batt_empty_mv && p->card_slots == r->card_slots &&
 	   !strcmp(p->slot2_name, r->slot2_name) && !strcmp(p->usb_5v, r->usb_5v),
 	   "r46h: the R36S's chip, sound, power, light, USB, sensors and card slots: the same board");
@@ -598,7 +601,7 @@ static void r46h(void)
 	ck(t && t->model == p->model && t->buttons == p->buttons && t->n_buttons == p->n_buttons &&
 	   !memcmp(&t->input, &p->input, sizeof t->input) && !memcmp(&t->chords, &p->chords, sizeof t->chords) &&
 	   !memcmp(&t->usb_port, &p->usb_port, sizeof t->usb_port) && t->rumble == p->rumble &&
-	   t->side_lights == p->side_lights && t->wifi == p->wifi && t->card_slots == p->card_slots &&
+	   t->side_lights == p->side_lights && t->one_light == p->one_light && t->wifi == p->wifi && t->card_slots == p->card_slots &&
 	   t->coreopts == p->coreopts && t->thermal_zones == p->thermal_zones && !strcmp(t->userdata, p->userdata) &&
 	   t->gpio != p->gpio && t->n_gpio == p->n_gpio,
 	   "r46h: its panel_twin the same handheld but the panel's pixels and the motor's line");
@@ -692,7 +695,7 @@ static void brickpro(void)
 	   p->rumble == r->rumble && p->player2 == r->player2 &&
 	   p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
-	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->wifi == r->wifi &&
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->one_light == r->one_light && p->wifi == r->wifi &&
 	   p->batt_empty_mv == r->batt_empty_mv && p->rgb_lights == r->rgb_lights && p->light_zones == r->light_zones,
 	   "brickpro: the Brick's chip, sound, FN switch, motor, power, lights (RGB, no zones), Wi-Fi and sensors");
 	/* Its own: sticks that take gains (brick-pad's, kernel patch 0057) */

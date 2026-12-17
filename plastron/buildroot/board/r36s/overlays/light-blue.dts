@@ -1,0 +1,20 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * The R36S's light, red while its line (gpio2 PB5) is high and blue while it
+ * is low, on ZyperOS's R36S tree (rk3326-gameconsole-r36s-zyperos.dts), whose
+ * light names both colours it may have low ("green", "blue"). r36s-boot.txt's
+ * zy_light=blue lays it on the tree after the panel's and the board's overlays
+ * (boot-slots.cmd), and MENU > LED Lights' Color names the colour.
+ *
+ * A board whose light is blue while its line is low, as its maker's own
+ * tree says: R36S-V22 2024-12-18 2534 and R36S-V30 2025-18-11 2603
+ * (djparentx/dArkOSen-R36S at 28f5427f7ae953ee6e813618705baf569fef0f27,
+ * boot/dtb/r36s/<board>/rk3326-r36s-linux.dtb, read as data): their
+ * gpio_leds node has led-gpio <&gpio2 RK_PB5 0>, led-high-color "red" and
+ * led-low-color "blue".
+ */
+&red_green_led {
+	led-low-color = "blue";
+};

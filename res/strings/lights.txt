@@ -113,7 +113,7 @@ vi = %d đang bật
 ko = %d개 켜짐
 
 [lights.color]
-note = A row of MENU > LED Lights, under the parts and a rule, on a handheld whose lights are RGB (the TrimUI Brick, Brick Pro and Smart Pro): the color the lights show at rest, when they show nothing else. Its value is the choice (lights.color_theme, or an accent's name, look.accent_*); A opens the list. Title Case in English
+note = A row of MENU > LED Lights, under the parts and a rule, on a handheld whose lights are RGB (the TrimUI Brick, Brick Pro and Smart Pro): the color the lights show at rest, when they show nothing else. Its value is the choice (lights.color_theme, or an accent's name, look.accent_*); A opens the list. The same row on a handheld with one light of two colors (the R36S's red and green): its value is one of the two (look.accent_*), and Left, Right or A step it. Title Case in English
 en = Color
 zh-Hans = 颜色
 es = Color
@@ -124,6 +124,19 @@ ja = カラー
 it = Colore
 vi = Màu
 ko = 색상
+
+[lights.green_or_blue]
+note = LED Lights' Color on the R36S, where its light is red, and green or blue on its other level by its board, and the card does not say which: the light's color at rest, not red. The accents' names (look.accent_green, look.accent_blue) joined
+en = Green or Blue
+zh-Hans = 绿色或蓝色
+es = Verde o azul
+pt-BR = Verde ou azul
+fr = Vert ou bleu
+de = Grün oder Blau
+ja = グリーンまたはブルー
+it = Verde o blu
+vi = Xanh lá hoặc xanh dương
+ko = 초록 또는 파랑
 
 [lights.color_theme]
 note = LED Lights' Color: the first choice, the theme's own accent (MENU > Display > Theme > Accent), followed when that accent changes; the accents' names come after it. A value, begun with a capital. Say it as the glossary's Accent is said, with the theme

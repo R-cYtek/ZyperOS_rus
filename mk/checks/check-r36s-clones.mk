@@ -6,7 +6,9 @@ CHECKS += check-r36s-clones
 #| line and sound card, the second slot, the battery), written out by hand in the check, apart from
 #| the script that makes them; the card carries the clone tree and every overlay, boot-prelude.cmd's
 #| zy_clone= boots them, the installer's Clone boards are the same boards and the kernel has the
-#| amplifier's driver. Each board's sound, played from the files (the kernel's line boot-prelude.cmd
+#| amplifier's driver; the clone tree and its overlays name no colours for their one red LED, and
+#| the Y3506 tree deletes the genuine light with its colours (no LED Lights Color there). Each
+#| board's sound, played from the files (the kernel's line boot-prelude.cmd
 #| gives a clone, etc/default/jackswitch, jackswitch's rule, the clone tree's jack, the card its
 #| overlay turns on): with nothing in the jack (its line low) the codec's Playback Mux is the
 #| speaker's output (SPK, the class D, for the cards with the speaker on it; HP for the card with an
@@ -19,7 +21,8 @@ CHECKS += check-r36s-clones
 #| (post-image.sh) and `make r36s-kernel`: the clone tree's jack active high there; on the Y3506
 #| tree every button, the volume keys, the sticks, the RK817's interrupt, the DC port, the OTG
 #| port's 5 V on the RK817's switch, both slots' UHS modes, the board's sound card and jack, the
-#| light and the rails as the board's stock tree has them, and no pin held twice. Host Python and
+#| light (one red LED, no two colours named) and the rails as the board's stock tree has them, and
+#| no pin held twice. Host Python and
 #| dtc, no device
 
 # The R36S clone boards' overlays and their wiring (plastron/scripts/r36s-clone-check.py)

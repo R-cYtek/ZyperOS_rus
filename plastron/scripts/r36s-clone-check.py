@@ -626,6 +626,8 @@ def check_y3506_applied(oid, b, base, tool):
     led = [n for n in label('leds').kids if n.on() and 'gpios' in n.props]
     check(len(led) == 1 and gp(led[0], 'gpios') == Y['led'] + (0,) and led[0].u32s('color') == [1]
           and led[0].text('function') == 'status', 'one light, red:status on %s' % name(Y['led']))
+    check(not any(c in n.props for n in label('leds').kids for c in ('led-high-color', 'led-low-color')),
+          'its one red LED names no two colours: no LED Lights Color, dark at rest')
     regs = {n.name: n for n in pmic.at('regulators').kids}
     check('regulator-always-on' in regs['LDO_REG7'].props and regs['LDO_REG9'].u32s('regulator-min-microvolt')
           == [1100000] and 'regulator-always-on' in regs['LDO_REG9'].props
@@ -706,6 +708,8 @@ def check_applied(oid, b, base, tool):
     led = [n for n in label('leds').kids if n.on() and 'gpios' in n.props]
     check(len(led) == 1 and gp(led[0], 'gpios') == SHARED['led'] + (0,) and led[0].u32s('color') == [1]
           and led[0].text('function') == 'status', 'one light, red:status on gpio0 PC1')
+    check(not any(c in n.props for n in label('leds').kids for c in ('led-high-color', 'led-low-color')),
+          'its one red LED names no two colours: no LED Lights Color, dark at rest')
     check(label('wdt').on() and not label('emmc').on() and label('adc_keys').on(),
           'the watchdog on, no eMMC, the volume keys on the ADC')
     aliases = root.at('/aliases')
@@ -796,6 +800,17 @@ def check_wiring():
         check(BASE_DTB[:-4] in read(rel), '%s builds the clone tree' % rel.split('/')[-1])
     check('CONFIG_SND_SOC_SIMPLE_AMPLIFIER=y' in read('plastron/buildroot/board/r36s/linux-r36s.fragment'),
           'the kernel has simple-audio-amplifier, the clones\' speaker amplifier')
+    # The light's two colours (LED Lights' Color) are the genuine R36S's
+    # alone, on its LED, led-1: the clone tree names none, and the Y3506
+    # tree, which is laid on the genuine one, deletes that LED
+    dts = 'plastron/buildroot/board/r36s/dts/'
+    clone = [dts + 'rk3326-gameconsole-eeclone.dts', dts + 'rk3326-gameconsole-r36s-clone-zyperos.dts'] + \
+        ['plastron/buildroot/board/r36s/overlays/clone-%s.dts' % o for o in BOARDS]
+    check(not any(c in code_of(read(r)) for r in clone for c in ('led-high-color', 'led-low-color')),
+          'the clone tree and its overlays name no colours for their one red LED')
+    leds = block(code_of(read(dts + 'rk3326-gameconsole-r36s-y3506-zyperos.dts')), '&leds {')
+    check(leds is not None and '/delete-node/ led-1;' in leds and 'led-low-color' not in leds,
+          'the Y3506 tree deletes the genuine light (led-1) and its colours with it')
 
 
 # ---- the sound: what plays with nothing in the jack, and with headphones ----

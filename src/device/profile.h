@@ -214,6 +214,13 @@ typedef struct device_profile {
 	 * tester has seen them lit one by one). */
 	bool rgb_lights;
 	const dev_light_zone *light_zones;
+	/* Or one LED that shows one colour while its line is high and another
+	 * while it is low, never dark (the R36S's red and green on gpio2 PB5,
+	 * plastron's gauge's ONE_LIGHT, lights_one): LED Lights' page has Color,
+	 * the colour at rest, where the board's device tree names both colours
+	 * on the LED's node (src/sidelights.h, side_one_read), so not on the
+	 * clone boards, whose tree gives their one red LED none. */
+	bool one_light;
 	dev_wifi wifi;
 	/* The chip's thermal zones by their type, as its device tree names
 	 * them, the hottest of them its temperature (src/thermal.h);
@@ -396,6 +403,8 @@ unsigned plat_side_light_parts(void);
  * or NULL-ended) */
 bool plat_rgb_lights(void);
 const dev_light_zone *plat_light_zones(void);
+/* Whether they are one LED of two colours (the profile's one_light) */
+bool plat_one_light(void);
 /* Whether NES Player 2 (src/p2.h) is offered here: a device whose own
  * hotspot (hostapd on a USB Wi-Fi adapter or the board's radio) and cable
  * link (the USB network gadget) it was built for, the Pixel 2, the Brick

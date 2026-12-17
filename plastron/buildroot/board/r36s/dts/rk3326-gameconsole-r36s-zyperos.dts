@@ -53,6 +53,20 @@
  * drives it for MENU > Side Lights (package/gauge, lights_one; its board's
  * etc/default/gauge, ONE_LIGHT). Green from the kernel's probe, as the gauge
  * shows it with nothing to say (docs/devices/r36s.md, "The light").
+ *
+ * Its two colours, the line high and low, in the words two stock trees
+ * give them on their gpio_leds node (R36S-V22 2534 and R36S-V30 2603:
+ * led-gpio <&gpio2 RK_PB5 0>, led-high-color, led-low-color). Red high on
+ * every board. Low it is green on some boards (my R36S-V21) and blue on
+ * others (those two trees say so), and nothing on the board tells which:
+ * so this tree, which every genuine board starts, names both, "green" or
+ * "blue", and a board whose colour is known names its own with
+ * overlays/light-ID.dtbo, which r36s-boot.txt's zy_light=ID lays on it
+ * (boot-slots.cmd; ZyperOS Installer writes the line for the board the
+ * player picks). The launcher reads them (src/sidelights.h, side_one_read):
+ * MENU > LED Lights' Color, the light's colour at rest, says "Green or Blue"
+ * where the board's is not known, never a colour the light may not have.
+ * The clone trees' one red LED names none: no Color there.
  */
 &leds {
 	red_green_led: led-1 {
@@ -60,6 +74,8 @@
 		function = LED_FUNCTION_STATUS;
 		gpios = <&gpio2 RK_PB5 GPIO_ACTIVE_HIGH>;
 		default-state = "off";
+		led-high-color = "red";
+		led-low-color = "green", "blue";
 	};
 };
 

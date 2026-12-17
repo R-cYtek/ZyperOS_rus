@@ -8,6 +8,7 @@ CHECKS += check-r36s-board
 #| reads the same switch; the card's log follows the line's level, pull and interrupts;
 #| jackswitch holds the output at HP; its light is one LED,
 #| `red:status`, on gpio2 PB5 active high (red high, green low, as the stock scripts write it),
-#| green from the probe, added to ROCKNIX's `gpio-leds` and the pin used once; and the gauge is
+#| green from the probe, naming its colours `led-high-color` red and `led-low-color` green or blue
+#| (two stock trees' words; LED Lights' Color), added to ROCKNIX's `gpio-leds` and the pin used once; and the gauge is
 #| built for it, its board file naming that LED as `ONE_LIGHT`, the R36S's own setting and the DC
 #| port's `dc-charger` online as its `CHARGER`, as the launcher and lastoff read it (no `DC_CHARGING`)
