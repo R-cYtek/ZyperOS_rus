@@ -13,7 +13,7 @@ const MAX = 5 * 1024 * 1024, PER = 3;
 const LOG_MAX = 10 * 1024 * 1024, LOGS = 10, LOG_SLOT = 100;
 // A day's uploads for one person, across requests (maintainers have none)
 const DAY_BYTES = 60 * 1024 * 1024, DAY_FILES = 30;
-async function dayFull(env, p, size) {
+export async function dayFull(env, p, size) {
   if (p.roles.has("maint")) return false;
   const d = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS b FROM media WHERE person_id = ? AND created_at > ?").bind(p.id, now() - 86400000).first();
   return d.n >= DAY_FILES || d.b + size > DAY_BYTES;

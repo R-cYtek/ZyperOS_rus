@@ -75,11 +75,34 @@ describe("the report that carries the ticket", () => {
 });
 
 describe("the day's post limit", () => {
-  it("does not hold a maintainer back; a developer gets 20", async () => {
+  it("does not hold a maintainer back; a GitHub sign-in alone gets no more", async () => {
     const { dayLimit } = await import("../src/requests.js");
     const young = { created_at: Date.now(), roles: new Set() };
     expect(dayLimit(young)).toBe(1);
-    expect(dayLimit({ ...young, roles: new Set(["dev"]) })).toBe(20);
+    expect(dayLimit({ ...young, roles: new Set(["dev"]) })).toBe(1);
     expect(dayLimit({ ...young, roles: new Set(["maint"]) })).toBe(Infinity);
+  });
+});
+
+describe("what the review found", () => {
+  it("logs sent at the same moment stop at 5 an hour", async () => {
+    const b = await logs();
+    await Promise.all(Array.from({ length: 9 }, () => send(b, "192.0.2.44")));
+    expect((await one("SELECT COUNT(*) AS n FROM tickets")).n).toBe(5);
+  });
+  it("counts the bytes as they come: a body with no length stops at 10 MB", async () => {
+    const big = new Uint8Array(11 * 1048576); big[0] = 0x1f; big[1] = 0x8b;
+    const stream = new ReadableStream({ start(c) { for (let o = 0; o < big.length; o += 1048576) c.enqueue(big.subarray(o, o + 1048576)); c.close(); } });
+    const r = await worker.fetch(new Request("https://zyperos.com/board/tickets", { method: "POST", body: stream, duplex: "half", headers: { "CF-Connecting-IP": "192.0.2.45" } }), { ...env, ORIGIN: "https://zyperos.com" }, { waitUntil() {} });
+    expect(r.status).toBe(413);
+  });
+  it("a claim counts against the claimer's day of uploads", async () => {
+    const t = (await (await send(await logs())).text()).trim();
+    const [c, p] = await signedIn("sami");
+    const old = await env.DB.prepare("INSERT INTO requests (kind, title, body, status, person_id, created_at, updated_at) VALUES ('bug', 'x', '', 'accepted', ?, 1, 1) RETURNING id").bind(p).first();
+    await env.DB.prepare("INSERT INTO media (key, request_id, person_id, type, size, slot, kind, created_at) VALUES ('l/x/full', ?, ?, 'x', ?, 100, 'log', ?)").bind(old.id, p, 60 * 1048576, Date.now()).run();
+    const id = idOf(await report(c, t));
+    expect((await one("SELECT COUNT(*) AS n FROM media WHERE request_id = ?", id)).n).toBe(0);
+    expect((await one("SELECT request_id FROM tickets WHERE id = ?", t)).request_id).toBe(null);
   });
 });

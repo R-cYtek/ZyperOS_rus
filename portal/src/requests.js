@@ -87,9 +87,8 @@ export async function similar(db, text, handheld, { exclude = 0, includeNew = tr
 
 // How many requests a person may post in a day
 export function dayLimit(p) {
-  // Maintainers post imports and drafts; developers are the repository's own
+  // Maintainers post imports and drafts. (A GitHub sign-in alone is anyone's, so it gets no more.)
   if (p.roles && p.roles.has("maint")) return Infinity;
-  if (p.roles && p.roles.has("dev")) return 20;
   const young = now() - p.created_at < DAY || (p.discord_created_at && now() - p.discord_created_at < 7 * DAY);
   return young ? 1 : 5;
 }
@@ -150,7 +149,7 @@ export async function postRequest(env, p, f) {
   }
   const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: "new" });
   // The logs the handheld sent, when the report came from its code
-  if (kind === "bug" && f.get("t")) await claimTicket(env, String(f.get("t")), id, p.id);
+  if (kind === "bug" && f.get("t")) await claimTicket(env, String(f.get("t")), id, p);
   await addVote(env.DB, id, p.id);
   await addEvent(env.DB, id, "Posted by " + p.name, p.id);
   return { id };
