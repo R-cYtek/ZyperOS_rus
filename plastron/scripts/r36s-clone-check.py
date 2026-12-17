@@ -602,7 +602,8 @@ def check_y3506_applied(oid, b, base, tool):
           and label('pmic_int').u32s('rockchip,pins') == [0, Y['pmic_int'][1], 0, label('pcfg_pull_up').u32s('phandle')[0]],
           'the RK817\'s interrupt on %s, low, pulled up' % name(Y['pmic_int']))
     dc = root.at('/dc-charger')
-    check(dc is not None and dc.on() and gp(dc, 'gpios') == Y['dc'] + (0,), 'the DC port: dc-charger on %s' % name(Y['dc']))
+    check(dc is not None and not dc.on() and gp(dc, 'gpios') == Y['dc'] + (0,),
+          'no dc-charger: %s reads high with a charger and without one, and the RK817 is its charger' % name(Y['dc']))
     host = label('vcc_host')
     otg = label('otg_switch')
     check('gpio' not in host.props and ph.get((host.u32s('vin-supply') or [0])[0]) is otg
