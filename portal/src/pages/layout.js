@@ -2,6 +2,7 @@
 import { html, raw, htmlResponse } from "../http.js";
 import { HEADER_HTML, HEADER_CSS } from "../gen/header.js";
 import { zyper } from "./zyper.js";
+import { ASSET_V } from "../gen/assets.js";
 
 // The Board's own bar under the site's header: the board, the bell, you
 function bar(person) {
@@ -33,7 +34,7 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&amp;display=swap">
 <style>${raw(HEADER_CSS)}</style>
-<link rel="stylesheet" href="/board/board.css">
+<link rel="stylesheet" href="${"/board/board.css?v=" + ASSET_V.css}">
 </head>
 <body>
 ${raw(HEADER_HTML)}
@@ -41,7 +42,7 @@ ${raw(HEADER_HTML)}
 <main class="wrap">${body}</main>
 <footer class="wrap foot"><a href="/board/privacy">Privacy</a> · <a href="https://github.com/tarikbc/ZyperOS">Code</a></footer>
 <script src="/board/site-header.js" defer></script>
-<script src="/board/board.js" defer></script>
+<script src="${"/board/board.js?v=" + ASSET_V.js}" defer></script>
 </body>
 </html>`, status, headers);
 }

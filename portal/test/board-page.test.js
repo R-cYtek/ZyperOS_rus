@@ -11,7 +11,7 @@ describe("the board page", () => {
     expect(t).toContain("zy-site-header");
     expect(t).toContain("<title>Bugs and ideas · ZyperOS</title>");
     expect(t).toMatch(/<a [^>]*href="\/board\/new"[^>]*>Post a bug or idea<\/a>/);
-    expect(t).toContain('<link rel="stylesheet" href="/board/board.css">');
+    expect(t).toMatch(/<link rel="stylesheet" href="\/board\/board\.css\?v=[0-9a-f]{10}">/);
   });
   it("answers an unknown path with a 404 in the same layout", async () => {
     const r = await SELF.fetch("https://zyperos.com/board/nope");
