@@ -65,26 +65,20 @@ int hotpanel_code_side(const char *qr, int module)
 	return (code(qr, &m) + 2 * HOT_QUIET) * module;
 }
 
-/* The code on its tile: ink on Beard's surface in both themes, since a
- * phone's camera reads dark on light, framed in the theme's **edge** as every
- * surface is. The tile is `side` units, or the code's own with its quiet
- * zone when `side` is 0, the code centred in it. Returns the tile's side. */
-int hotpanel_code_in(SDL_Renderer *r, int x, int y, int side, int module, const char *qr)
+/* The tile `side` units across, framed in the theme's **edge** as every
+ * surface is, and the code's `n` modules of `module` units centred on it: ink
+ * on Beard's surface in both themes, since a phone's camera reads dark on
+ * light */
+static void draw_tile(SDL_Renderer *r, int x, int y, int side, int module, int n, const unsigned char *m)
 {
 	const ds_rgb paper = DS_THEME[DS_LIGHT].surface, ink = theme()->ink;
-	const unsigned char *m;
-	int n = code(qr, &m), own = (n + 2 * HOT_QUIET) * module;
-	int i, j, k, ox, oy;
-
-	if (side < own) side = own;
-	ox = x + (side - n * module) / 2;
-	oy = y + (side - n * module) / 2;
+	int i, j, k, ox = x + (side - n * module) / 2, oy = y + (side - n * module) / 2;
 	SDL_Rect t = { x, y, side, side }, in = { x + DS_FRAME, y + DS_FRAME,
 	                                         side - 2 * DS_FRAME, side - 2 * DS_FRAME };
 
 	ui_round_rect(r, &t, DS_RADIUS_ROW, ui_col(theme()->edge, 255));
 	ui_round_rect(r, &in, DS_RADIUS_ROW - DS_FRAME, ui_col(paper, 255));
-	if (!n) return side;
+	if (!n) return;
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
 	SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);
 	/* A run of dark modules in a row is one rectangle */
@@ -95,7 +89,29 @@ int hotpanel_code_in(SDL_Renderer *r, int x, int y, int side, int module, const 
 			SDL_RenderFillRect(r, &(SDL_Rect){ ox + i * module, oy + j * module, (k - i) * module, module });
 		}
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+}
+
+/* The code on its tile, its quiet zone round it. The tile is `side` units,
+ * or the code's own with its quiet zone when `side` is 0, the code centred
+ * in it. Returns the tile's side. */
+int hotpanel_code_in(SDL_Renderer *r, int x, int y, int side, int module, const char *qr)
+{
+	const unsigned char *m;
+	int n = code(qr, &m), own = (n + 2 * HOT_QUIET) * module;
+
+	if (side < own) side = own;
+	draw_tile(r, x, y, side, module, n, m);
 	return side;
+}
+
+/* The code as big as the tile `side` units across lets it: whole units a
+ * module, one module of light between the code and the frame */
+void hotpanel_code_fill(SDL_Renderer *r, int x, int y, int side, const char *qr)
+{
+	const unsigned char *m;
+	int n = code(qr, &m), module = n ? (side - 2 * DS_FRAME) / (n + 2) : 1;
+
+	draw_tile(r, x, y, side, module > 1 ? module : 1, n, m);
 }
 
 int hotpanel_code(SDL_Renderer *r, int x, int y, int module, const char *qr)
