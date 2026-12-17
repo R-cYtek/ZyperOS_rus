@@ -9,6 +9,10 @@ SOC=h616
 DEFCONFIG=rg35xxsp_defconfig
 FRAGMENTS=zyperos/zyperos.config rg35xxsp/rg35xxsp.config
 OUTPUT=/work/output-rg35xxsp
+# Released from 1.1.2 (make release-rg35xxsp), in testing: its kernel is
+# built in Buildroot, its boot loader committed (board/rg35xxsp/
+# release-sources.sh says where each comes from)
+RELEASE=1
 # Its boot.scr boots the LZ4 kernel and its initramfs, rootswitch
 # (boot-slot.cmd, plastron's rg35xxsp-rootswitch)
 SYSTEM_BOOT=Image.lz4 initramfs.cpio.gz

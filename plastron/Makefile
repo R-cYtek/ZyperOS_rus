@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -402,6 +402,12 @@ third-party-g350:
 		python3 /src/scripts/third-party.py $$l/manifest.csv g350 $$(ls $$l/lib32/manifest.csv 2>/dev/null)' \
 		> buildroot/board/g350/third-party-packages.md
 
+# The Anbernic RG35XX SP's, from its release build (make release-rg35xxsp),
+# on its own
+third-party-rg35xxsp:
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
+		/work/release-output-rg35xxsp/legal-info/manifest.csv rg35xxsp > buildroot/board/rg35xxsp/third-party-packages.md
+
 # The TrimUI Smart Pro S's, from its release build (make release-smartpros),
 # on its own
 third-party-smartpros:
@@ -451,6 +457,14 @@ release-smartpros: smartpros-inputs cores
 		{ echo "no Smart Pro S kernel modules yet: make smartpros-kernel first" >&2; exit 1; }
 	$(SMARTPROS_RUN) sh /src/scripts/release.sh $(VERSION) smartpros > out/release-smartpros.log 2>&1 || \
 		{ tail -30 out/release-smartpros.log; exit 1; }
+
+# The Anbernic RG35XX SP's, for its releases from 1.1.2 (ZyperOS's
+# tools/release.sh): its kernel is built in Buildroot with the card, and its
+# boot loader is committed (make rg35xxsp-bootloader), so nothing comes first
+release-rg35xxsp: cores
+	@mkdir -p out
+	$(DOCKER_RUN) sh /src/scripts/release.sh $(VERSION) rg35xxsp > out/release-rg35xxsp.log 2>&1 || \
+		{ tail -30 out/release-rg35xxsp.log; exit 1; }
 
 # QEMU's image for a release, ZyperOS-v<VERSION>-qemu.tar.xz, and the
 # sources of what only it has, ZyperOS-v<VERSION>-qemu-sources.tar
