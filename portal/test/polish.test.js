@@ -45,3 +45,14 @@ describe("pixel glyphs", () => {
     expect(await text(call("/board/new"))).toMatch(/class="px px-bug[^"]*"[\s\S]*class="px px-idea/);
   });
 });
+
+describe("small words", () => {
+  it("1 comment, and the maintainer's list is To review", async () => {
+    const id = await request({ status: "accepted", title: "One" });
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    await call(`/board/${id}/comment`, { method: "POST", cookie: m, form: { body: "a note" } });
+    const t = await text(call("/board", { cookie: m }));
+    expect(t).toContain("· 1 comment<");
+    expect(t).toContain(">To review<");
+  });
+});

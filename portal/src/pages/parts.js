@@ -21,5 +21,5 @@ export function voteButton(r, { from = "" } = {}) {
 export function row(r) {
   return html`<li class="row">${voteButton(r, { from: "board" })}
 <a class="rt" href="${`/board/${r.id}`}"><span class="ti">${r.title}</span>
-<span class="meta">${px(r.kind)}${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.comments ? html` · ${r.comments} comments` : ""}</span>${chip(r)}</a></li>`;
+<span class="meta">${px(r.kind)}${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.comments ? html` · ${r.comments === 1 ? "1 comment" : `${r.comments} comments`}` : ""}</span>${chip(r)}</a></li>`;
 }
