@@ -786,6 +786,9 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
         (_, Some(a @ (install::Action::Update | install::Action::Fresh))) => Job::Write(a),
         _ => return Err("Unknown action".into()),
     };
+    if r36s_board.as_deref() == Some(panels::KEEP) && job != Job::Write(install::Action::Update) {
+        return Err("Only an update keeps the card's panel".into());
+    }
     let local = image.filter(|p| !p.is_empty()).map(PathBuf::from);
     let zip = zip.filter(|p| !p.is_empty()).map(PathBuf::from);
     if job == Job::Add && zip.is_none() && !portmaster {
@@ -898,6 +901,8 @@ fn board_for(device: cards::Device, board: Option<&str>) -> Result<Option<String
     if let Some(p) = device.spec().panels {
         return match board {
             None | Some("") => Ok(None),
+            // An update with none picked: the card's own, read from it
+            Some(panels::KEEP) => Ok(Some(panels::KEEP.to_string())),
             Some(id) => match p.rows.iter().find(|r| r.id == id) {
                 Some(r) => Ok(r.panel.map(|_| id.to_string())),
                 None => Err(format!("Unknown {} panel", device.spec().name)),
@@ -1023,6 +1028,8 @@ mod tests {
         assert_eq!(board_for(dev("g350"), None), Ok(None));
         assert_eq!(board_for(dev("rg35xxsp"), Some("rg35xxsp-v2")), some("rg35xxsp-v2"));
         assert_eq!(board_for(dev("rg35xxsp"), Some("rg35xxsp-plus")), Ok(None));
+        assert_eq!(board_for(dev("g350"), Some("keep-panel")), some("keep-panel"), "an update keeps the card's");
+        assert!(board_for(dev("r36s"), Some("keep-panel")).is_err(), "only where a panel is picked");
         for (d, no) in [("g350", "rg35xxsp-v2"), ("rg35xxsp", "g350-panel1"), ("g350", "v22"), ("rg35xxsp", "not-sure")] {
             assert!(board_for(dev(d), Some(no)).is_err(), "{d} {no}");
         }
