@@ -30,6 +30,7 @@ CREATE TABLE sessions (
 CREATE TABLE login_links (
   token_hash TEXT PRIMARY KEY,
   code_hash TEXT NOT NULL,
+  nonce_hash TEXT,
   email TEXT NOT NULL,
   expires_at INTEGER NOT NULL,
   used_at INTEGER,

@@ -1,7 +1,7 @@
 // Sign in with an email link: no password. The email carries a link that
 // works once for 15 minutes, and a 6-digit code for the browser that is
 // still waiting when the link was opened on another device.
-import { html, redirect } from "../http.js";
+import { html, redirect, cookies, setCookie } from "../http.js";
 import { now, identity, createPerson, addIdentity, personById } from "../db.js";
 import { randomToken, sha256, startSession, currentPerson, safeReturn } from "./session.js";
 import { page } from "../pages/layout.js";
@@ -25,7 +25,7 @@ async function turnstileOk(env, token, ip) {
 const tryAgain = () => page({ title: "Sign in", status: 400, body: html`<h1>Please try again</h1>
 <p class="sub">We could not send the link. Check the address, then <a href="/board/signin">ask again</a>.</p>` });
 
-function waiting(email, ret) {
+function waiting(email, ret, headers = {}) {
   return page({ title: "Check your email", body: html`<h1>Check your email</h1>
 <p class="sub">We sent a sign-in link to <b>${email}</b>. It works once, for 15 minutes. Keep this page open: what you typed is safe.</p>
 <form method="post" action="/board/signin/code" class="stack">
@@ -33,7 +33,7 @@ function waiting(email, ret) {
   <label for="code">Opened the email on another device? Type its code here.</label>
   <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code">
   <button class="btn" type="submit">Sign in with the code</button>
-</form>`, headers: { "x-board-wait": "1" } });
+</form>`, headers: { "x-board-wait": "1", ...headers } });
 }
 
 export async function askLink(req, env) {
@@ -44,10 +44,12 @@ export async function askLink(req, env) {
   if (!(await turnstileOk(env, String(f.get("cf-turnstile-response") || ""), req.headers.get("CF-Connecting-IP")))) return tryAgain();
   const recent = await env.DB.prepare("SELECT 1 FROM login_links WHERE email = ? AND created_at > ?").bind(email, now() - 60000).first();
   if (recent) return waiting(email, ret);
-  const token = randomToken();
+  const token = randomToken(), nonce = randomToken(16);
+  // A new link ends the older ones
+  await env.DB.prepare("UPDATE login_links SET used_at = ? WHERE email = ? AND used_at IS NULL").bind(now(), email).run();
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
-  await env.DB.prepare("INSERT INTO login_links (token_hash, code_hash, email, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
-    .bind(await sha256(token), await sha256(email + ":" + code), email, now() + MINUTES_15, now()).run();
+  await env.DB.prepare("INSERT INTO login_links (token_hash, code_hash, nonce_hash, email, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(await sha256(token), await sha256(email + ":" + code), await sha256(nonce), email, now() + MINUTES_15, now()).run();
   const link = `${env.ORIGIN}/board/signin/email/${token}?return=${encodeURIComponent(ret)}`;
   await env.EMAIL.send({
     to: email, from: FROM, subject: "Sign in to the ZyperOS Board",
@@ -58,7 +60,7 @@ export async function askLink(req, env) {
 <p>Opened this on another device? Type this code on the page that is waiting: <b style="font-size:20px;letter-spacing:.1em">${code}</b></p>
 <p style="color:#5a5d5a">If you did not ask for it, do nothing.</p>`),
   });
-  return waiting(email, ret);
+  return waiting(email, ret, { "set-cookie": setCookie("zb_e", nonce, { maxAge: 900 }) });
 }
 
 const linkError = msg => page({ title: "Sign in", status: 400, body: html`<h1>${msg}</h1>
@@ -78,13 +80,43 @@ async function signInEmail(env, email, ret) {
   return redirect(fresh ? "/board/signin/name?return=" + encodeURIComponent(ret) : ret, { "set-cookie": cookie });
 }
 
-export async function openLink(req, env, token, url) {
+// Use a link once: only a row that is still unused and fresh comes back
+async function consume(env, tokenHash) {
+  return env.DB.prepare("UPDATE login_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? RETURNING email")
+    .bind(now(), tokenHash, now()).first();
+}
+
+async function linkRow(env, token) {
   const row = await env.DB.prepare("SELECT * FROM login_links WHERE token_hash = ?").bind(await sha256(token)).first();
-  if (!row) return linkError("This link does not work");
-  if (row.used_at) return linkError("This link was used. Ask for a new one.");
-  if (row.expires_at < now()) return linkError("This link is too old. Ask for a new one.");
-  await env.DB.prepare("UPDATE login_links SET used_at = ? WHERE token_hash = ?").bind(now(), row.token_hash).run();
-  return signInEmail(env, row.email, safeReturn(url.searchParams.get("return") || ""));
+  if (!row) return [null, linkError("This link does not work")];
+  if (row.used_at) return [null, linkError("This link was used. Ask for a new one.")];
+  if (row.expires_at < now()) return [null, linkError("This link is too old. Ask for a new one.")];
+  return [row, null];
+}
+
+// Opened in the browser that asked for it: in at once. Anywhere else (another
+// browser, or a mail scanner that opens links), a button first, so a look
+// never uses the link and nobody is signed in to an account they did not ask for.
+export async function openLink(req, env, token, url) {
+  const [row, err] = await linkRow(env, token);
+  if (err) return err;
+  const ret = safeReturn(url.searchParams.get("return") || "");
+  const nonce = cookies(req).zb_e;
+  if (nonce && row.nonce_hash && row.nonce_hash === await sha256(nonce)) {
+    const used = await consume(env, row.token_hash);
+    return used ? signInEmail(env, used.email, ret) : linkError("This link was used. Ask for a new one.");
+  }
+  return page({ title: "Sign in", body: html`<h1>Sign in as ${row.email}?</h1>
+<form method="post" action="${"/board/signin/email/" + token}" class="stack"><input type="hidden" name="return" value="${ret}">
+<button class="btn pri" type="submit">Sign in</button></form>` });
+}
+
+export async function confirmLink(req, env, token) {
+  const [row, err] = await linkRow(env, token);
+  if (err) return err;
+  const f = await req.formData();
+  const used = await consume(env, row.token_hash);
+  return used ? signInEmail(env, used.email, safeReturn(String(f.get("return") || ""))) : linkError("This link was used. Ask for a new one.");
 }
 
 export async function useCode(req, env) {
@@ -92,15 +124,20 @@ export async function useCode(req, env) {
   const email = String(f.get("email") || "").trim().toLowerCase();
   const code = String(f.get("code") || "").replace(/\D/g, "");
   const ret = safeReturn(String(f.get("return") || ""));
-  const row = await env.DB.prepare("SELECT * FROM login_links WHERE email = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1")
+  // At most 10 tries a day for an address, across all its links
+  const day = await env.DB.prepare("SELECT COALESCE(SUM(attempts), 0) AS n FROM login_links WHERE email = ? AND created_at > ?").bind(email, now() - 86400000).first();
+  if (day.n >= 10) return linkError("That code does not work");
+  const row = await env.DB.prepare("SELECT token_hash FROM login_links WHERE email = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1")
     .bind(email, now()).first();
-  if (!row || row.attempts >= 5) return linkError("That code does not work");
-  if (row.code_hash !== await sha256(email + ":" + code)) {
-    await env.DB.prepare("UPDATE login_links SET attempts = attempts + 1 WHERE token_hash = ?").bind(row.token_hash).run();
-    return linkError("That code does not work");
-  }
-  await env.DB.prepare("UPDATE login_links SET used_at = ? WHERE token_hash = ?").bind(now(), row.token_hash).run();
-  return signInEmail(env, email, ret);
+  if (!row) return linkError("That code does not work");
+  // Count the try first, in one statement, so parallel tries cannot pass the limit
+  const counted = await env.DB.prepare("UPDATE login_links SET attempts = attempts + 1 WHERE token_hash = ? AND attempts < 5 AND used_at IS NULL RETURNING attempts")
+    .bind(row.token_hash).first();
+  if (!counted) return linkError("That code does not work");
+  const used = await env.DB.prepare("UPDATE login_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? AND code_hash = ? RETURNING email")
+    .bind(now(), row.token_hash, now(), await sha256(email + ":" + code)).first();
+  if (!used) return linkError("That code does not work");
+  return signInEmail(env, used.email, ret);
 }
 
 export async function namePage(req, env, url) {

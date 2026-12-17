@@ -14,8 +14,14 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const ask = (email = "Dario@Example.com", ret = "/board/new") =>
-  call("/board/signin/email", { method: "POST", form: { email, "cf-turnstile-response": "tok", return: ret }, envOver: { EMAIL: box } });
+let nonce = null;
+const ask = async (email = "Dario@Example.com", ret = "/board/new") => {
+  const r = await call("/board/signin/email", { method: "POST", form: { email, "cf-turnstile-response": "tok", return: ret }, envOver: { EMAIL: box } });
+  const m = (r.headers.get("set-cookie") || "").match(/zb_e=[^;]+/);
+  if (m) nonce = m[0];
+  return r;
+};
+const open = path => call(path, { cookie: nonce });
 const linkIn = m => m.text.match(/https:\/\/zyperos\.com(\/board\/signin\/email\/[\w-]+\?return=[^\s]*)/)[1];
 const codeIn = m => m.text.match(/\b(\d{6})\b/)[1];
 
@@ -55,7 +61,7 @@ describe("asking for a link", () => {
 describe("the link", () => {
   it("signs a new person in and asks for a name, prefilled", async () => {
     await ask("dario.r+x@example.com");
-    const r = await call(linkIn(box.sent[0]));
+    const r = await open(linkIn(box.sent[0]));
     expect(r.status).toBe(303);
     expect(r.headers.get("location")).toBe("/board/signin/name?return=%2Fboard%2Fnew");
     const s = sessionOf(r);
@@ -69,29 +75,29 @@ describe("the link", () => {
   });
   it("signs a known person straight in", async () => {
     await ask();
-    await call(linkIn(box.sent[0]));
+    await open(linkIn(box.sent[0]));
     await env.DB.prepare("DELETE FROM login_links").run();
     await ask();
-    const r = await call(linkIn(box.sent[1]));
+    const r = await open(linkIn(box.sent[1]));
     expect(r.headers.get("location")).toBe("/board/new");
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM people").first()).n).toBe(1);
   });
   it("works once", async () => {
     await ask();
-    await call(linkIn(box.sent[0]));
-    const r = await call(linkIn(box.sent[0]));
+    await open(linkIn(box.sent[0]));
+    const r = await open(linkIn(box.sent[0]));
     expect(r.status).toBe(400);
     expect(await r.text()).toContain("This link was used. Ask for a new one.");
   });
   it("is too old after 15 minutes", async () => {
     await ask();
     await env.DB.prepare("UPDATE login_links SET expires_at = ?").bind(Date.now() - 1).run();
-    const r = await call(linkIn(box.sent[0]));
+    const r = await open(linkIn(box.sent[0]));
     expect(await r.text()).toContain("This link is too old");
   });
   it("never sends anyone off the Board", async () => {
     await ask("a@example.com", "https://evil.example/");
-    const r = await call(linkIn(box.sent[0]));
+    const r = await open(linkIn(box.sent[0]));
     expect(r.headers.get("location")).toMatch(/^\/board/);
   });
 });
@@ -112,6 +118,38 @@ describe("the code, for a link opened on another device", () => {
     const wrong = code === "000000" ? "111111" : "000000";
     for (let i = 0; i < 5; i++) await call("/board/signin/code", { method: "POST", form: { email: "dario@example.com", code: wrong } });
     const r = await call("/board/signin/code", { method: "POST", form: { email: "dario@example.com", code } });
+    expect(r.status).toBe(400);
+  });
+});
+
+describe("hardening", () => {
+  it("a link opened in another browser asks first, and a look does not use it up", async () => {
+    await ask();
+    const look = await call(linkIn(box.sent[0]));
+    expect(look.status).toBe(200);
+    expect(await look.text()).toContain("Sign in as dario@example.com?");
+    expect(sessionOf(look)).toBeNull();
+    const token = linkIn(box.sent[0]).match(/email\/([\w-]+)/)[1];
+    const r = await call("/board/signin/email/" + token, { method: "POST", form: { return: "/board/new" } });
+    expect(r.status).toBe(303);
+    expect(sessionOf(r)).toBeTruthy();
+  });
+  it("a new link ends the older ones", async () => {
+    await ask();
+    await env.DB.prepare("UPDATE login_links SET created_at = created_at - 120000").run();
+    await ask();
+    const r = await open(linkIn(box.sent[0]));
+    expect(r.status).toBe(400);
+  });
+  it("10 wrong codes in a day lock codes for that address, new links included", async () => {
+    await ask();
+    for (let i = 0; i < 5; i++) await call("/board/signin/code", { method: "POST", form: { email: "dario@example.com", code: "999999" } });
+    await env.DB.prepare("UPDATE login_links SET created_at = created_at - 120000").run();
+    await ask();
+    for (let i = 0; i < 5; i++) await call("/board/signin/code", { method: "POST", form: { email: "dario@example.com", code: "999999" } });
+    await env.DB.prepare("UPDATE login_links SET created_at = created_at - 120000").run();
+    await ask();
+    const r = await call("/board/signin/code", { method: "POST", form: { email: "dario@example.com", code: codeIn(box.sent[2]) } });
     expect(r.status).toBe(400);
   });
 });
