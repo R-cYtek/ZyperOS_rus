@@ -275,9 +275,11 @@ few minutes.
 
 SP units come with one of two panels, and the card cannot tell which one a
 unit has. With nothing set, it drives the "plus" panel, the one most units
-have (and the port's own). If the screen stays black, edit `rg35xxsp-boot.txt`
-on the boot partition: take the `#` off the `zy_panel=` line and put `v2`
-after the `=`.
+have (and the port's own). ZyperOS Installer asks which one on its Board
+step: keep **Plus panel**, and if the screen stays black, install again with
+**V2 panel**. The installer writes `zy_panel=v2` into `rg35xxsp-boot.txt` on
+the boot partition for you, and an Update keeps the panel the card already
+has. The line it writes is the one under the file's example:
 
     #zy_panel=plus
 
@@ -328,8 +330,8 @@ calipers for the photos; nothing here writes to the device's own firmware.
 ### 1. Build and start the card
 
 Build the test card (above, "A test card"), write it to TF1, and leave TF2
-empty. Start the unit; if the screen stays black, try `zy_panel=v2` first
-(above, "Switching panels") before reporting anything.
+empty. Start the unit; if the screen stays black, install again with the V2
+panel first (above, "Switching panels") before reporting anything.
 
 ### 2. The panel
 

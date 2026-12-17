@@ -5,7 +5,8 @@
 #   0 = ST7703  (stock rk3326-batlexp-linux.dtb, default)
 #   1 = NV3051D (stock rk3326-batlexp-linux1.dtb, rev 1)
 # With nothing set here the card drives panel 0. If the screen stays black,
-# remove the # from zy_panel=1 below, save, and restart the G350.
+# install again with ZyperOS Installer and pick Panel 1: it writes the line
+# below for you. Or remove the # from zy_panel=1 below, save, and restart.
 #zy_panel=1
 #
 # For another panel, convert your stock DTB with plastron/scripts/r36s-panel.py
