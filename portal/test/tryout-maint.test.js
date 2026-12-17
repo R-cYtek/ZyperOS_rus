@@ -91,3 +91,14 @@ describe("18, 19: done lines can go; the area select has a label", () => {
     expect(t).toContain('<label for="area">Area</label>');
   });
 });
+
+describe("13b: Also reported leaves out what was hidden or blocked", () => {
+  it("a blocked author's merged post does not show", async () => {
+    const into = await request({ status: "accepted", title: "Into" });
+    const spammer = await person("spam");
+    const id = await request({ title: "spammy", body: "buy stuff here", person_id: spammer });
+    await post(`/board/inbox/${id}/merge/${into}`);
+    await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(spammer).run();
+    expect(await text(call(`/board/${into}`))).not.toContain("buy stuff here");
+  });
+});

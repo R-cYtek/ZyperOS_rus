@@ -1,12 +1,14 @@
 // Pictures on a request: JPEG, PNG or WebP (told by their first bytes, not
 // their names), 3 a request, 5 MB each, kept in R2.
 import { html, redirect } from "./http.js";
-import { now, requestById } from "./db.js";
+import { now, requestById, addEvent } from "./db.js";
+import { notify } from "./notify.js";
 import { currentPerson, randomToken } from "./auth/session.js";
 import { canSee } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
 
 const MAX = 5 * 1024 * 1024, PER = 3;
+const LOG_MAX = 10 * 1024 * 1024, LOGS = 10, LOG_SLOT = 100;
 // Served for an hour at a time (see serve)
 function kindOf(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["image/jpeg", "jpg"];
@@ -33,7 +35,7 @@ export async function upload(req, env, id) {
   let took;
   try {
     took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, created_at)
-      SELECT ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM media WHERE request_id = ?), ? WHERE (SELECT COUNT(*) FROM media WHERE request_id = ?) < ?`)
+      SELECT ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'picture'), ? WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'picture') < ?`)
       .bind(key, id, p.id, k[0], bytes.length, id, now(), id, PER).run();
   } catch { took = { meta: { changes: 0 } }; }
   if (!took.meta.changes) return no("A request can have 3 pictures.");
@@ -43,11 +45,18 @@ export async function upload(req, env, id) {
 }
 
 export async function serve(req, env, key) {
-  const m = await env.DB.prepare("SELECT request_id, type FROM media WHERE key = ?").bind(key).first();
+  const m = await env.DB.prepare("SELECT request_id, type, kind, name, person_id FROM media WHERE key = ?").bind(key).first();
   if (!m) return notFound();
   const p = await currentPerson(req, env);
   const r = await requestById(env.DB, m.request_id);
   if (!canSee(r, p)) return notFound();
+  if (m.kind === "log") {
+    if (!p || !(isDev(p) || p.id === m.person_id)) return notFound();
+    const o = await env.MEDIA.get(key);
+    if (!o) return notFound();
+    return new Response(o.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${m.name}"`,
+      "x-content-type-options": "nosniff", "cache-control": "private, no-store", "x-board": "1" } });
+  }
   const o = await env.MEDIA.get(key);
   if (!o) return notFound();
   const open = r.status !== "hidden" && r.status !== "draft" && r.status !== "new";
@@ -57,9 +66,89 @@ export async function serve(req, env, key) {
 }
 
 export async function mediaBlock(env, r, p) {
-  const rows = (await env.DB.prepare("SELECT key FROM media WHERE request_id = ? ORDER BY created_at").bind(r.id).all()).results;
+  const rows = (await env.DB.prepare("SELECT key FROM media WHERE request_id = ? AND kind = 'picture' ORDER BY created_at").bind(r.id).all()).results;
   const mine = p && r.person_id === p.id && rows.length < PER && !["closed", "merged", "hidden"].includes(r.status);
   if (!rows.length && !mine) return "";
   return html`<div class="pics">${rows.map(x => html`<a href="${"/board/media/" + x.key}"><img src="${"/board/media/" + x.key}" alt="A picture from the reporter" loading="lazy"></a>`)}</div>
 ${mine ? html`<form method="post" action="${`/board/${r.id}/media`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="pic">Add a picture (up to 3)</label><input id="pic" class="sr" type="file" name="file" accept="image/jpeg,image/png,image/webp" required><button class="btn">Upload</button></form>` : ""}`;
+}
+
+// ---- Logs -----------------------------------------------------------------
+// A bug's logs: File Transfer's Download logs file (.tar.gz), a .zip, or a
+// text log such as zyperos-setup.txt. Added any time by the people the bug
+// affects; seen only by them and developers, and always as a download.
+function logKind(b, name) {
+  if (b[0] === 0x1f && b[1] === 0x8b) return true;
+  if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) return true;
+  if (/\.(txt|log)$/i.test(name) && !b.slice(0, 8192).includes(0)) return true;
+  return false;
+}
+const cleanName = n => String(n || "log").split(/[\\/]/).pop().replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+/, "").slice(0, 80) || "log";
+const isDev = p => p && (p.roles.has("dev") || p.roles.has("maint"));
+async function affected(env, r, p) {
+  if (!p || p.blocked) return false;
+  if (r.person_id === p.id || r.voted || r.followed || isDev(p)) return true;
+  return false;
+}
+
+export async function addLog(req, env, ctx, id) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${id}`));
+  const r = await requestById(env.DB, id, p.id);
+  const no = (status, msg) => page({ title: "Logs", status, body: html`<h1>${msg}</h1><p><a href="${`/board/${id}#logs`}">Back to the request</a></p>` });
+  if (!r || ["closed", "merged", "hidden", "draft"].includes(r.status)) return no(403, "This request takes no logs now.");
+  if (!(await affected(env, r, p))) return no(403, "Vote for it or follow it first: then you can add your logs.");
+  let f;
+  try { f = (await req.formData()).get("file"); } catch { return no(400, "That file did not arrive. Try again."); }
+  if (!f || typeof f === "string") return no(400, "Pick your log file first.");
+  if (f.size > LOG_MAX) return no(400, "A log file can be 10 MB at most.");
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const name = cleanName(f.name);
+  if (!logKind(bytes, name)) return no(400, "Logs can be File Transfer's Download logs file (.tar.gz), a .zip, or a .txt or .log file.");
+  const key = `l/${id}/${randomToken(12)}-${name}`;
+  let took;
+  try {
+    took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, kind, name, created_at)
+      SELECT ?, ?, ?, 'application/octet-stream', ?, ? + (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log'), 'log', ?, ?
+      WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log') < ?`).bind(key, id, p.id, bytes.length, LOG_SLOT, id, name, now(), id, LOGS).run();
+  } catch { took = { meta: { changes: 0 } }; }
+  if (!took.meta.changes) return no(400, "A request can have 10 log files. Ask a developer if more are needed.");
+  try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "application/octet-stream" } }); }
+  catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no(400, "That file did not save. Try again."); }
+  await notify(env, ctx, id, `${p.name} added logs to #${id}.`, { to: "claimers", actor: p.id });
+  return redirect(`/board/${id}#logs`);
+}
+
+export async function askLogs(req, env, ctx, id) {
+  const p = await currentPerson(req, env);
+  const r = p && isDev(p) && await requestById(env.DB, id);
+  if (!r || ["closed", "merged", "hidden", "draft"].includes(r.status)) return notFound();
+  await addEvent(env.DB, id, `${p.name} asked for logs`, p.id);
+  const voters = (await env.DB.prepare("SELECT person_id AS id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.id);
+  await notify(env, ctx, id, `${p.name} asks for your logs on #${id}. The page says how to get them.`, { to: ["reporter", ...voters], actor: p.id });
+  return redirect(`/board/${id}#logs`);
+}
+
+const HOW = html`<details class="how"><summary>How to get your logs</summary><ol>
+<li>On the handheld, open <b>MENU &gt; Wi-Fi File Transfer</b> (or <b>USB File Transfer</b> with the cable in).</li>
+<li>Open the address it shows in a browser on your computer or phone.</li>
+<li>Click <b>Download logs</b> (behind <b>⋯</b> on a phone). You get one <code>.tar.gz</code> file. Names of networks, headsets and accounts are hidden in it.</li>
+<li>Add that file here.</li></ol>
+<p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive. <a href="https://github.com/tarikbc/ZyperOS/blob/main/docs/guide.md#sending-the-logs">More in the guide</a>.</p></details>`;
+
+export async function logsBlock(env, r, p) {
+  if (r.kind !== "bug" && !(p && isDev(p))) return "";
+  const rows = (await env.DB.prepare(`SELECT m.key, m.name, m.size, m.person_id, m.created_at, pe.name AS who FROM media m JOIN people pe ON pe.id = m.person_id
+    WHERE m.request_id = ? AND m.kind = 'log' ORDER BY m.created_at`).bind(r.id).all()).results;
+  const open = !["closed", "merged", "hidden", "draft", "released"].includes(r.status);
+  const canAdd = open && await affected(env, r, p);
+  const sees = x => p && (isDev(p) || x.person_id === p.id);
+  const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
+  const count = rows.length === 1 ? "1 log file" : `${rows.length} log files`;
+  return html`<section class="logs" id="logs" aria-label="Logs"><h2>Logs</h2>
+${rows.length ? html`<p class="small">${count}. Only the people who added them and developers can open them.</p>
+<ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}</span></li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
+${canAdd ? html`${HOW}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form>` : ""}
+${open && p && isDev(p) ? html`<form method="post" action="${`/board/${r.id}/ask-logs`}"><button class="btn quiet">Ask for logs</button></form>` : ""}
+</section>`;
 }

@@ -341,3 +341,10 @@ input.sr:focus-visible + .btn, .filebtn:focus-within { outline: 3px solid var(--
 .also { margin-top: 24px; }
 .also .box { margin-top: 8px; }
 .row2 label { align-self: center; }
+.logs { margin-top: 24px; }
+.loglist { list-style: none; padding: 0; margin: 6px 0 10px; display: grid; gap: 6px; }
+.loglist a { font: 500 14px/1.3 "IBM Plex Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
+.how { margin: 10px 0; padding: 12px 14px; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--edge); }
+.how summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.how ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
+.how code { font: 500 13px "IBM Plex Mono", ui-monospace, monospace; }

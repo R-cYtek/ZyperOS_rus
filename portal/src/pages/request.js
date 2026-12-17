@@ -6,7 +6,7 @@ import { canSee, readyBlock } from "../requests.js";
 import { commentsBlock } from "../comments.js";
 import { doneBlock, maintBlock } from "../maint.js";
 import { claimBlock } from "../claims.js";
-import { mediaBlock } from "../media.js";
+import { mediaBlock, logsBlock } from "../media.js";
 import { originLine } from "../imports.js";
 import { heardBy } from "../notify.js";
 import { page, notFound } from "./layout.js";
@@ -33,11 +33,14 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   const claim = await claimBlock(env, r, p);
   const ready = await readyBlock(env, r, p);
   const pics = await mediaBlock(env, r, p);
+  const logs = await logsBlock(env, r, p);
   const follows = r.followed || (p && r.person_id === p.id);
   let sent = "";
   const from = url && Number(url.searchParams.get("merged"));
   if (from) sent = html`<p class="sentnote" role="status"><b>#${from} joined this request.</b> Its votes and followers are here now.</p>`;
-  const also = (await env.DB.prepare("SELECT id, title, body, handheld, found_on FROM requests WHERE merged_into = ? ORDER BY id").bind(id).all()).results;
+  // What was merged here, except posts later hidden or by someone blocked
+  const also = (await env.DB.prepare(`SELECT r.id, r.title, r.body, r.handheld, r.found_on FROM requests r LEFT JOIN people pe ON pe.id = r.person_id
+    WHERE r.merged_into = ? AND r.status = 'merged' AND COALESCE(pe.blocked, 0) = 0 ORDER BY r.id`).bind(id).all()).results;
   if (url && url.searchParams.get("sent") === "1" && p && r.person_id === p.id) {
     const way = await heardBy(env.DB, p.id);
     sent = html`<p class="sentnote" role="status"><b>Sent.</b> It shows as New until a maintainer accepts it. You hear at each step${way ? html` by ${way}` : ""}, and on the board's Updates.</p>`;
@@ -59,6 +62,7 @@ ${r.body ? html`<p class="body">${r.body}</p>` : ""}
 ${pics}
 ${extra.main || ""}
 ${also.length ? html`<section class="also"><h2>Also reported</h2>${also.map(a => html`<div class="box"><p class="meta">#${a.id} · ${a.handheld || "Every handheld"}${a.found_on ? html` · ${a.found_on}` : ""}</p><h3>${a.title}</h3>${a.body ? html`<p class="body">${a.body}</p>` : ""}</div>`)}</section>` : ""}
+${logs}
 ${comments}
 </article><aside>${extra.side || ""}${claim}${done}${maintBlock(r, p)}</aside></div>` });
 }

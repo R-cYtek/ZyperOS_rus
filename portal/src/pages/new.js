@@ -33,7 +33,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 ${kind === "bug" ? html`<div class="stack0"><label for="found_on">ZyperOS version</label><select id="found_on" name="found_on" required>
 <option value=""${draft.found_on ? "" : " selected"} disabled>Pick the version</option>${[...vs, "I don't know"].map(v => html`<option${v === draft.found_on ? " selected" : ""}>${v}</option>`)}</select>
 <p class="hint">MENU &gt; About ZyperOS shows it.</p></div>` : ""}</div>
-<p class="hint">You can add pictures after you send.</p>
+<p class="hint">${kind === "bug" ? "After you send, you can add your logs and pictures: the page says how to get your logs." : "You can add pictures after you send."}</p>
 ${error ? html`<p class="err">${error}</p>` : ""}
 <button class="btn pri full" type="submit">Send</button>
 ${p ? "" : html`<p class="small center">You sign in when you send. No password.</p>`}
