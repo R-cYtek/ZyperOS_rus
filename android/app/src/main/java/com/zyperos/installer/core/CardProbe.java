@@ -144,16 +144,21 @@ public final class CardProbe {
         return new Card(null, true, largest);
     }
 
+    /** The most of a card's boot file read for its panel line (the desktop's panels.rs, MAX_TXT) */
+    public static final long MAX_BOOT_TXT = 64 * 1024;
+
     /**
      * The row of {@code panels} the card's own boot file picks (PanelBoot.rowIn), read from its boot
      * partition with the FAT reader the writer's image edit uses: what an update keeps. Null for a
-     * card with no ZyperOS, no boot file, no line, or a boot partition this can't read: the card's
+     * card with no ZyperOS, no boot file, no line, a boot file over MAX_BOOT_TXT, or a boot partition
+     * this can't read: the card's
      * reading goes on without it.
      */
     public static String panelOf(Disk d, Card card, InstallerData.Panels panels) {
         if (card.system == null || card.bootStart < 0 || panels == null) return null;
         try {
-            byte[] file = BootFat.open(d, card.bootStart).read(panels.bootTxt);
+            // A boot file is a few KB: one the card says is bigger is no line at all
+            byte[] file = BootFat.open(d, card.bootStart).read(panels.bootTxt, MAX_BOOT_TXT);
             if (file == null) return null;
             InstallerData.Panel row = PanelBoot.rowIn(panels, new String(file, StandardCharsets.UTF_8));
             return row == null ? null : row.id;

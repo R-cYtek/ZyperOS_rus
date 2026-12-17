@@ -176,4 +176,53 @@ public class PanelBootTest {
         assertNull(CardProbe.panelOf(disk, card, null));
         assertNull(CardProbe.panelOf(disk, CardProbe.read(disk, java.util.Collections.emptyList()), p));
     }
+
+    /** A card's bytes as a Disk */
+    private static CardProbe.Disk disk(byte[] bytes) {
+        return new CardProbe.Disk() {
+            public byte[] read(long offset, int length) {
+                return java.util.Arrays.copyOfRange(bytes, (int) offset, (int) offset + length);
+            }
+
+            public long size() {
+                return bytes.length;
+            }
+        };
+    }
+
+    /**
+     * A damaged or made-up card whose boot file's entry says it is 4 GB, or longer than its own
+     * clusters: no line, and nothing that size is made (no OutOfMemoryError)
+     */
+    @Test
+    public void aBootFileClaimingAHugeSizeIsNoLine() throws Exception {
+        InstallerData d = Repo.data();
+        InstallerData.Panels p = d.panels("g350");
+        String label = d.handheld("g350").bootLabel;
+        File img = boot(label, "g350", "overlays/panel-1.dtbo");
+        try (RandomAccessFile f = new RandomAccessFile(img, "rw")) {
+            BootLines.panel(BootFat.open(f, BootFatTest.PART_AT), p, p.rows.get(1));
+            BootFat.open(f, BootFatTest.PART_AT).flush();
+        }
+        byte[] bytes = java.nio.file.Files.readAllBytes(img.toPath());
+        CardProbe.Card card = CardProbe.read(disk(bytes), java.util.Collections.singletonList(label));
+        assertEquals("g350-panel1", CardProbe.panelOf(disk(bytes), card, p));
+        // Its short entry: G350-B~1 TXT, on a 32-byte boundary
+        int at = -1;
+        for (int i = 0; i + 32 <= bytes.length; i += 32) {
+            if (new String(bytes, i, 4, StandardCharsets.US_ASCII).equals("G350")
+                    && new String(bytes, i + 8, 3, StandardCharsets.US_ASCII).equals("TXT")) {
+                at = i;
+                break;
+            }
+        }
+        if (at < 0) throw new AssertionError("no short entry for g350-boot.txt");
+        for (long size : new long[]{0xFFFFFFFFL, CardProbe.MAX_BOOT_TXT + 1, CardProbe.MAX_BOOT_TXT - 1}) {
+            byte[] bad = bytes.clone();
+            for (int k = 0; k < 4; k++) bad[at + 28 + k] = (byte) (size >>> (8 * k));
+            assertNull("size " + size, CardProbe.panelOf(disk(bad), card, p));
+            assertThrows(CoreException.class,
+                    () -> BootFat.open(disk(bad), card.bootStart).read(p.bootTxt, CardProbe.MAX_BOOT_TXT));
+        }
+    }
 }
