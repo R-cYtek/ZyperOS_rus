@@ -38,5 +38,8 @@ int hotpanel_code_side(const char *qr, int module);
  * the code centred in it: two codes of different sizes in tiles of one size
  * (About's last page) */
 int hotpanel_code_in(SDL_Renderer *r, int x, int y, int side, int module, const char *qr);
+/* The code filling a tile `side` units across: whole units a module, one
+ * module of light round it inside the frame (About's last page) */
+void hotpanel_code_fill(SDL_Renderer *r, int x, int y, int side, const char *qr);
 
 #endif
