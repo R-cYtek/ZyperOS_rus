@@ -4833,14 +4833,23 @@ bool g_snap_run_off;
 
 static bool snap_wanted(const char *folder, const char *file)
 {
-	const char *tag = NULL;
+	const char *tag = NULL, *key = folder;
+	const card2_listing *c2 = card2_lib_held();
 	int which, i;
 	long secs = 0, last = 0;
 
-	if (g_snap_run_off || !snaps_get(folder)) return false;
-	if ((which = snaps_for()) == SNAPS_FOR_ALL) return true;
+	if (g_snap_run_off) return false;
 	for (i = 0; g_snap_sys && i < g_snap_sys->count; i++)
 		if (!strcmp(g_snap_sys->systems[i].folder, folder)) { tag = g_snap_sys->systems[i].tag; break; }
+	/* A second card's game is asked by the folder it is in there ("gb"):
+	 * its system's switch is the system card's folder's (src/dlcard2.h) */
+	for (i = 0; !tag && c2 && i < c2->count; i++)
+		if (!strcmp(c2->shelves[i].folder, folder)) {
+			tag = c2->shelves[i].tag;
+			key = c2->shelves[i].sys_folder;
+		}
+	if (!snaps_get(key)) return false;
+	if ((which = snaps_for()) == SNAPS_FOR_ALL) return true;
 	if (!tag) return false;
 	if (which == SNAPS_FOR_PLAYED && !(stats_lookup(tag, file, &secs, &last) && (secs > 0 || last > 0)))
 		return false;

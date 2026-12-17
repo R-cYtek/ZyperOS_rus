@@ -108,7 +108,21 @@ int radl_plan(const systems_cfg *sys, const char *roms_dir, radl_sys *out, int m
  * .cheevos folder is read once, not a look a game. */
 bool radl_plan_one(const system_cfg *s, const char *roms_dir, radl_sys *out);
 
+/* The same line for system `s`'s games on the second card (src/dlcard2.h):
+ * the folder its shelf reads there, a game the system card has too left
+ * out; the line names the system by its folder on the system card. False
+ * for none there. */
+struct dl_card2;
+bool radl_plan_card2(const system_cfg *s, const struct dl_card2 *c, radl_sys *out);
+
 /* ---- the run --------------------------------------------------------------- */
+
+/* The second card for the next radl_begin alone (NULL for none): after the
+ * system card's systems, the same systems' games on the second card, each
+ * set and its badges in .cheevos beside the game on its card, its hashes
+ * kept there too. Once the card's `there` says no, its part ends: the
+ * request on its way for it dropped, nothing more written there. */
+void radl_card2(const struct dl_card2 *c);
 
 /* Start. False when nobody is signed in, there is no network, or a run is
  * already going. `only` is a system's folder, or NULL for every one. */

@@ -898,16 +898,37 @@ const char *lib_folder_get(const char *home, char *out, size_t n)
 	return out;
 }
 
+/* The folders the second card's shelves read, by home folder: the library
+ * holds one card's listing at a time (lib_folder_also) */
+static struct { char home[LIB_NAME], folder[LIB_NAME]; } g_also[LIB_FOLDERS];
+static int g_nalso;
+
 const char *lib_folder_home(const char *folder, char *out, size_t n)
 {
 	int i;
+	bool found = false;
 
 	snprintf(out, n, "%s", folder ? folder : "");
 	pthread_mutex_lock(&g_folders_lock);
-	for (i = 0; folder && i < g_nfolders; i++)
-		if (!strcmp(g_folders[i].folder, folder)) { snprintf(out, n, "%s", g_folders[i].home); break; }
+	for (i = 0; folder && i < g_nfolders && !found; i++)
+		if (!strcmp(g_folders[i].folder, folder)) { snprintf(out, n, "%s", g_folders[i].home); found = true; }
+	for (i = 0; folder && i < g_nalso && !found; i++)
+		if (!strcmp(g_also[i].folder, folder)) { snprintf(out, n, "%s", g_also[i].home); found = true; }
 	pthread_mutex_unlock(&g_folders_lock);
 	return out;
+}
+
+void lib_folder_also(const char *home, const char *folder)
+{
+	pthread_mutex_lock(&g_folders_lock);
+	if (!home) {
+		g_nalso = 0;
+	} else if (home[0] && folder && folder[0] && strcmp(home, folder) && g_nalso < LIB_FOLDERS) {
+		snprintf(g_also[g_nalso].home, sizeof g_also[g_nalso].home, "%s", home);
+		snprintf(g_also[g_nalso].folder, sizeof g_also[g_nalso].folder, "%s", folder);
+		g_nalso++;
+	}
+	pthread_mutex_unlock(&g_folders_lock);
 }
 
 void lib_folder_reset(void)

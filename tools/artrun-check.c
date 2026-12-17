@@ -23,6 +23,7 @@
  * the list does not have stays missing, and a list that will not download
  * leaves the run finishing as it did before the pass existed.
  */
+#include <dirent.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,7 +33,9 @@
 #include <sys/stat.h>
 
 #include "../src/artscrape.h"
+#include "../src/card2io.h"
 #include "../src/db.h"
+#include "../src/dlcard2.h"
 #include "../src/net.h"
 #include "../src/ssrun.h"
 
@@ -465,6 +468,83 @@ static int run_on(const char *folder, const char *only, art_progress *out)
 static int run(const char *only, art_progress *out)
 {
 	return run_on("Game Boy", only, out);
+}
+
+/* ---- the second card (src/dlcard2.h) ----------------------------------------
+ * A card mounted at g_c2mount, its games in roms/gbc as ROCKNIX leaves them:
+ * the run's `there` says it is in until g_c2_pull covers have landed on it,
+ * and then it is pulled: its folder goes from under the mount, as a card
+ * that leaves takes its files with it */
+static char g_c2mount[300], g_c2away[310], g_c2gbc[340], g_sysgbc[340];
+static int  g_c2_pull = -1;            /* covers on the card at which it is pulled; -1 never */
+static int  g_c2_asked;                /* `there` asked */
+
+static int covers_in(const char *dir)
+{
+	char media[400];
+	struct dirent *e;
+	DIR *d;
+	int n = 0;
+
+	snprintf(media, sizeof media, "%s/.media", dir);
+	if (!(d = opendir(media))) return 0;
+	while ((e = readdir(d))) {
+		size_t l = strlen(e->d_name);
+
+		n += l > 4 && !strcmp(e->d_name + l - 4, ".png");
+	}
+	closedir(d);
+	return n;
+}
+
+static bool c2_there(void)
+{
+	g_c2_asked++;
+	if (g_c2_pull >= 0 && covers_in(g_c2gbc) >= g_c2_pull) {
+		if (rename(g_c2mount, g_c2away) == 0) mkdir(g_c2mount, 0755);
+		g_c2_pull = -1;
+		return false;
+	}
+	return access(g_c2gbc, F_OK) == 0;
+}
+
+/* A run on the Game Boy Color, its games on the system card and on the
+ * second card, the run given the card */
+static int run_card2(art_progress *out)
+{
+	static dl_card2 c2;
+	systems_cfg sys;
+	int steps = 0, r;
+
+	memset(&sys, 0, sizeof sys);
+	sys.count = 1;
+	snprintf(sys.systems[0].folder, sizeof sys.systems[0].folder, "Game Boy Color");
+	snprintf(sys.systems[0].tag, sizeof sys.systems[0].tag, "GBC");
+	snprintf(sys.systems[0].exts, sizeof sys.systems[0].exts, "gbc,zip");
+	memset(&c2, 0, sizeof c2);
+	snprintf(c2.root, sizeof c2.root, "%s/roms", g_c2mount);
+	snprintf(c2.sys_roms, sizeof c2.sys_roms, "%s", g_root);
+	snprintf(c2.s[0].tag, sizeof c2.s[0].tag, "GBC");
+	snprintf(c2.s[0].folder, sizeof c2.s[0].folder, "gbc");
+	c2.n = 1;
+	c2.there = c2_there;
+	g_urls[0] = '\0';
+	g_nreq = 0;
+	g_c2_asked = 0;
+	art_card2(&c2);
+	art_begin(&sys, g_root, NULL);
+	while ((r = art_step()) == 1 && steps < 1000) steps++;
+	art_status(out);
+	return r;
+}
+
+/* How many of the URLs asked for name `what` */
+static int asked_for(const char *what)
+{
+	int n = 0;
+
+	for (const char *p = g_urls; (p = strstr(p, what)); p += strlen(what)) n++;
+	return n;
 }
 
 int main(void)
@@ -1086,9 +1166,108 @@ int main(void)
 		g_serve_link = g_link_text = g_tree = NULL;
 	}
 
+	/* ---- MENU > Downloads on a second card (src/dlcard2.h) -------------- */
 	{
-		char cmd[400];
-		snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_root);
+		char p[600];
+		const char *GAMES[] = { "Card Two A", "Card Two B", "Card Two C" };
+		struct stat sb;
+
+		snprintf(g_c2mount, sizeof g_c2mount, "%s-c2", g_root);
+		snprintf(g_c2away, sizeof g_c2away, "%s-away", g_c2mount);
+		snprintf(g_c2gbc, sizeof g_c2gbc, "%s/roms/gbc", g_c2mount);
+		snprintf(g_sysgbc, sizeof g_sysgbc, "%s/Game Boy Color", g_root);
+		mkdir(g_c2mount, 0755);
+		snprintf(p, sizeof p, "%s/roms", g_c2mount);
+		mkdir(p, 0755);
+		mkdir(g_c2gbc, 0755);
+		mkdir(g_sysgbc, 0755);
+		snprintf(p, sizeof p, "%s/.media", g_sysgbc);
+		mkdir(p, 0755);
+		/* the system card's one game has its cover; the second card has a
+		 * copy of it (the system card's is the game) and three of its own */
+		snprintf(p, sizeof p, "%s/Both Cards.gbc", g_sysgbc);       write_file(p, "rom");
+		snprintf(p, sizeof p, "%s/.media/Both Cards.png", g_sysgbc); write_cover(p, "SYS");
+		snprintf(p, sizeof p, "%s/Both Cards.gbc", g_c2gbc);        write_file(p, "rom");
+		for (int i = 0; i < 3; i++) {
+			snprintf(p, sizeof p, "%s/%s.gbc", g_c2gbc, GAMES[i]);
+			write_file(p, "rom");
+		}
+		card2io_mount(g_c2mount);
+		/* the second card's folder is its system's (the library's listing
+		 * says so as it joins: card2_shelf.c) */
+		lib_folder_also("Game Boy Color", "gbc");
+		g_ss_on = false;
+		g_sg_key = false;
+		g_net_down = g_lr_down = false;
+		g_index = NULL;
+		g_serve_dat = NULL;
+
+		printf("  a second card's games get covers on that card, beside them:\n");
+		g_serve_image = "Card%20Two%20A";
+		g_serve_also = NULL;
+		CHECK(run_card2(&st) == 0, "the run did not finish");
+		CHECK(!strcmp(cover_of_in(g_c2gbc, "Card Two A"), "NEW"),
+		      "the second card's game's cover reads \"%s\", wanted NEW", cover_of_in(g_c2gbc, "Card Two A"));
+		CHECK(!strcmp(cover_of_in(g_sysgbc, "Card Two A"), "(none)"),
+		      "the second card's game's cover landed on the system card");
+		CHECK(st.found == 1, "found %d, wanted 1", st.found);
+		CHECK(asked_for("Card%20Two%20B.png") >= 1 && asked_for("Card%20Two%20C.png") >= 1,
+		      "its other games were not asked for:\n%s", g_urls);
+		CHECK(!asked_for("Both%20Cards"),
+		      "the copy the system card has too (and its cover) was asked for:\n%s", g_urls);
+		CHECK(!strcmp(cover_of_in(g_c2gbc, "Both Cards"), "(none)"), "a cover was written for the copy");
+		CHECK(!strcmp(st.found_folder, "Game Boy Color"),
+		      "an arrival says its console by \"%s\", not the system card's folder", st.found_folder);
+		CHECK(stat(ART_RAM, &sb) != 0, "the cover's way through RAM (%s) was left behind", ART_RAM);
+		snprintf(p, sizeof p, "%s/.media/Card Two A.png.part", g_c2gbc);
+		CHECK(stat(p, &sb) != 0, "a part-file was left beside the second card's cover");
+
+		printf("  a second card's game behind a link gets no cover through it:\n");
+		{
+			char target[600], link[600];
+
+			/* its .media a link to the system card's: a cover written
+			 * through it would land there (ext4 from another system) */
+			snprintf(p, sizeof p, "%s/.media", g_c2gbc);
+			snprintf(target, sizeof target, "%s/.media.real", g_c2gbc);
+			rename(p, target);
+			snprintf(link, sizeof link, "%s/.media", g_sysgbc);
+			CHECK(symlink(link, p) == 0, "could not make the link");
+			g_serve_image = "Card%20Two%20B";
+			CHECK(run_card2(&st) == 0, "the run did not finish");
+			CHECK(!strcmp(cover_of_in(g_sysgbc, "Card Two B"), "(none)"),
+			      "a cover went through the second card's link onto the system card");
+			unlink(p);
+			rename(target, p);
+		}
+
+		printf("  the second card pulled mid-run: its part ends, nothing more is written there:\n");
+		snprintf(p, sizeof p, "%s/.media/Card Two A.png", g_c2gbc);
+		remove(p);
+		g_serve_image = "Card%20Two";
+		g_c2_pull = 1;
+		CHECK(run_card2(&st) == 0, "the run did not finish");
+		CHECK(access(g_c2away, F_OK) == 0, "the card was never pulled: the check proves nothing");
+		CHECK(asked_for("Card%20Two") == 1,
+		      "%d requests for the second card's games, wanted the one before it left:\n%s",
+		      asked_for("Card%20Two"), g_urls);
+		{
+			char away_gbc[400];
+
+			snprintf(away_gbc, sizeof away_gbc, "%s/roms/gbc", g_c2away);
+			CHECK(covers_in(away_gbc) == 1, "%d covers on the pulled card, wanted the one before it left",
+			      covers_in(away_gbc));
+		}
+		CHECK(access(g_c2gbc, F_OK) != 0, "something made the gone card's folder under its mount again");
+		CHECK(stat(ART_RAM, &sb) != 0, "a cover on its way through RAM (%s) was left behind", ART_RAM);
+		card2io_mount(NULL);
+		lib_folder_also(NULL, NULL);
+		g_serve_image = NULL;
+	}
+
+	{
+		char cmd[1100];
+		snprintf(cmd, sizeof cmd, "rm -rf '%s' '%s' '%s'", g_root, g_c2mount, g_c2away);
 		if (system(cmd) != 0) printf("  (could not remove %s)\n", g_root);
 	}
 

@@ -8264,14 +8264,15 @@ after a count that had already ended; `make check-dl-empty` holds it, with
 one game and with PICO-8 carts alone.)*
 
 **What the count says is what Download gets.** Each kind is counted on
-the games its run lists, the system card's files (a second card's games
-stay theirs, 11.77; Splore's entry and PortMaster's offer are no game), and
-by its run's rules: the covers of a shelf a run has a source for (a
-collection of libretro's, or a SteamGridDB key; Ports has neither), the
-videos of a system ScreenScraper knows and not of a game it said lately it
-does not know (its video comes only with that lookup), the cheats of the
-system card's games. A system with no game a run takes is no system of the
-count. *(My R36S on 1.1.2-rc.2, most of its games on a second card: the
+the games its run lists, the system card's files and a second card's while
+its card is in and its games are used (11.77; Splore's entry and
+PortMaster's offer are no game), and by its run's rules: the covers of a
+shelf a run has a source for (a collection of libretro's, or a SteamGridDB
+key; Ports has neither), the videos of a system ScreenScraper knows and not
+of a game it said lately it does not know (its video comes only with that
+lookup), the cheats of the games it lists. A system with no game a run
+takes is no system of the count; one whose games are on the second card
+alone is one while that card is in. *(My R36S on 1.1.2-rc.2, most of its games on a second card: the
 page said 61 MB, and Download got nothing. Cheats counted the second
 card's 12,317 games, and Covers and Videos the Ports shelf's and Splore's;
 `make check-dl-count` holds it on a card like that one.)*
@@ -11697,8 +11698,9 @@ or `Roms` folder in any case, else its top (ArkOS's second card); each
 system's folder there by the shelves' own rule (src/folderpick.h), ZyperOS's
 while it has games, else the EmulationStation folder with the most
 (ROCKNIX's `gba`). Nothing is moved or renamed. A system with games on the
-second card alone has its shelf on the home. MP4 and Downloads stay the
-system card's.
+second card alone has its shelf on the home. MP4 stays the system card's;
+MENU > Downloads takes the second card's games as it takes the system
+card's (below).
 
 **Its ports** join the Ports shelf as its other games do: the scripts at
 the top of its Ports folder (`ports`, `Ports` or `ROMS/Ports`), each
@@ -11750,6 +11752,31 @@ renamed over it (`card2io_place`), since curl writes by a path. The core
 launcher looks at each through src/pathat.h just before, and nothing on the
 handheld writes the card in between. A handheld with one slot opens
 everything as before.
+
+**Downloads** *(two players on the Discord, 2026-12-16: the Scraper and
+Downloads did not look at their games on TF2, where all their games were;
+my OK for 1.1.2, 2026-12-17)*. While the card is in and its games are used,
+MENU > Downloads (11.53) counts its games, lists them in a system's games,
+and gets every kind for them in the same run, after the system card's
+(src/dlcard2.h): each file where the game's own pages put it, its cover and
+video in `.media` beside it and its achievement set and badges in
+`.cheevos` beside it, on its card (a download comes to RAM and is copied
+on, `card2io_place`); its names under the folder it is in there, as its
+shelf reads them; its cheats in the system card's `Cheats/<its system's
+folder>`, where the in-game list reads them for a game of either card. A
+game on both cards is the system card's: the second card's copy gets
+nothing. A folder there with another firmware's name (`gba`) is its
+system's, for its covers' collection and its ScreenScraper system
+(`lib_folder_also`). The card out (pulled, ejected, lent to Flash Drive,
+another card put in) or below the downloads' floor (100 MB): each run's
+part on it ends at its next step, a download on its way for it dropped,
+nothing more written there, and the run goes on with the system card's.
+The open page counts again with none of its games, and with them once the
+card is back; the next Download gets what is still missing. On the Card's
+and Systems' deletes take the second card's videos and sets with the
+system card's. `make check-dl-count` (the count, in, out and back),
+`check-artrun`, `check-radl` and `check-cheatsdl` (each run, its card
+pulled mid-run).
 
 **Details.** X gains a **Card** row after File and Discs (11.69): the card's
 mark and "System Card" or "Second Card" in the value's colour

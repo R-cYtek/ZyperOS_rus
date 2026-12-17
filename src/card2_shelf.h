@@ -25,6 +25,7 @@
 
 #include "app.h"
 #include "card2lib.h"
+#include "dlcard2.h"
 
 #include <stdbool.h>
 
@@ -71,6 +72,17 @@ void card2_shelf_renamed(const char *tag, const char *file, const char *new_file
 /* The card read again at the next pass, when it is in and used: after a
  * Rescan, which reads the system card */
 void card2_shelf_reread(void);
+
+/* MENU > Downloads' part on the second card (src/dlcard2.h): its games
+ * root, each system's folder there with games on the shelves, and its
+ * `there`, while the card whose games are on the shelves is in its slot
+ * (cardslot's state followed now, card2_follow) and its Use for Games on.
+ * False, `out` empty, with none: a handheld with one slot, no second card,
+ * its games not used, or its card out. */
+bool card2_shelf_dl(dl_card2 *out);
+/* Whether it would say there is one, now, with nothing copied: for a page
+ * that follows the card every frame */
+bool card2_shelf_dl_in(void);
 
 /* Where a shelf's game is: its card's games root (P_ROMS, or the second
  * card's), and its folder there (its system's, or the one the second card

@@ -2,6 +2,7 @@
 /* What MENU > Downloads counts: src/dlcount.h */
 #include "dlcount.h"
 
+#include "card2_shelf.h"
 #include "cheatsdl.h"
 #include "db.h"
 #include "home.h"
@@ -30,6 +31,10 @@ static long long g_now;
 static unsigned long long g_cov_bytes, g_vid_bytes;
 static int g_cov_n, g_vid_n;
 static unsigned g_t0;
+/* The second card as the count began: its games are counted while its
+ * card is in and its games used (card2_shelf_dl), as a run begun now would
+ * be given them */
+static dl_card2 g_c2;
 
 void dl_count_again(app *a, const char *only)
 {
@@ -45,6 +50,7 @@ void dl_count_again(app *a, const char *only)
 	g_now = (long long)time(NULL);
 	g_next = 0;
 	g_t0 = plat_now_ms();
+	card2_shelf_dl(&g_c2);
 	/* A card with no system (no games yet) is counted too, at once: its
 	 * count is one of nothing. It was never counted, so the page said
 	 * Counting until it closed (my R36S, 1.1.1-rc.1, an empty card) */
@@ -91,7 +97,7 @@ static void count_one(app *a, int i)
 	{
 		cheats_count cc;
 
-		cheats_count_sys(sc->folder, sys_games(&a->view[i]), &cc);
+		cheats_count_sys(sc->folder, sys_games(&a->view[i]), dl_card2_folder(&g_c2, sc->tag) != NULL, &cc);
 		s->cht_sys = cc.mapped;
 		s->cht_have = cc.have;
 		s->cht_none = cc.none;
@@ -103,6 +109,14 @@ static void count_one(app *a, int i)
 		s->ach_ready = r.ready;
 		s->ach_todo = r.todo;
 		s->ach_none = r.none;
+	}
+	/* and its games on the second card, where their sets are */
+	if (radl_plan_card2(sc, &g_c2, &r)) {
+		s->ach_sys = true;
+		s->ach_games += r.games;
+		s->ach_ready += r.ready;
+		s->ach_todo += r.todo;
+		s->ach_none += r.none;
 	}
 }
 

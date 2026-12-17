@@ -46,13 +46,14 @@
 /* A system's cheats as the card has them: games, checked with files, checked
  * with none, not checked; whether libretro has a folder for it at all. Of
  * the shelf's games `gl`, the ones a run looks at: the system card's (a run
- * lists Roms/<folder>; a second card's game, game_entry.card, is not one) */
+ * lists Roms/<folder>), and with `card2` the second card's too
+ * (game_entry.card: a run given the card lists them, src/dlcard2.h) */
 typedef struct {
 	int games, have, none, todo;
 	bool mapped;
 } cheats_count;
 bool cheats_mapped(const char *folder);
-void cheats_count_sys(const char *folder, const game_list *gl, cheats_count *out);
+void cheats_count_sys(const char *folder, const game_list *gl, bool card2, cheats_count *out);
 /* A game's state: 1 files on the card, 0 not checked, -1 libretro has none */
 int cheats_game_state(const char *folder, const char *rom_name);
 
@@ -66,6 +67,13 @@ enum { CHT_OK, CHT_NO_ANSWER, CHT_BAD_LIST, CHT_NO_ROOM };
  * listed for it). False when one is going. Step a frame's work: 1 going, 0
  * done, -1 not going. */
 bool cheats_begin(const systems_cfg *sys, const char *only, int games);
+/* The second card for the next cheats_begin alone (src/dlcard2.h; NULL for
+ * none): each system's games there after its games on the system card,
+ * their files in the system card's Cheats/<the system's folder>, where the
+ * in-game list reads them for a game of either card. Once the card's
+ * `there` says no, its games left are left as they are. */
+struct dl_card2;
+void cheats_card2(const struct dl_card2 *c);
 int  cheats_step(void);
 void cheats_cancel(void);
 bool cheats_running(void);
@@ -84,6 +92,7 @@ typedef struct {
 	unsigned seq;
 	char got_game[256], got_folder[CFG_STR];
 	int got_count;        /* its cheats */
+	bool got_card2;       /* the game is the second card's (its cover is there) */
 } cheats_progress;
 void cheats_status(cheats_progress *out);
 
