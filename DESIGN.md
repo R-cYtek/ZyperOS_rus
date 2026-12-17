@@ -12710,17 +12710,44 @@ the game's folders; "Getting BIOS files from Brick 0C11" while a BIOS file
 the game's system reads is on its way. A long device name slides on the line. On the home it
 waits, stopped, off the charger under 20% and while Getting hot shows.
 
-**Two saves of one game** (my pick: Ask at the Start). Two Saves: both,
-newer first, each as where it was made ("Pixel 2 7F2A") and how long that
-device played the game ("1 h 5 min"); A plays the one picked, B leaves the
-game unstarted. A version is the game's battery save and its auto state
-(and its picture) together: two auto states alone are asked too, and the
-pick puts that device's state where Continue reads it, so the game goes on
-from where it was played there (2026-12-12: a pick took the save only, and
-Continue started a race from the title). Every other copy goes to the
-older copies; no conflict copy stays in a shared folder. A name gone since
-the question moves nothing.
-The other is kept with the older copies, 30 days.
+**Two saves of one game** (my pick: Ask at the Start). Two Saves: the two
+versions' pictures side by side under the heading, the cursor's lifted and
+framed in **accent-ink**, the other at 60%; a version with no picture is the
+same frame with "Save only" in **meta** **text-dim**. Under them a row each,
+in the pictures' order: the handheld that played it, by its name, this one's
+too ("Pixel 2 7F2A"), or "Unknown device" when no handheld's Play Time holds
+it; and when it was left ("3 min ago"). Under the rule, what A on the
+cursor's does ("Goes on where it was left." or "Starts from the game's
+save.") and "The other one is kept for 30 days." A plays the one picked, B
+leaves the game unstarted.
+A version is an auto state with the battery save it was made with (the save
+mark Diatom ends a state with, `src/resumesave.h`) and its picture, or a
+save no state was made with, alone. Syncthing decides each file by itself,
+by its time, so the save can go one way and the state the other; and a
+conflict copy's name carries the device whose change won against it, not
+its maker (Syncthing 2.2.0, `moveForConflict(name, file.ModifiedBy)`), and
+a computer in between makes copies too. So who played a version is Play
+Time's record, never a name: the handheld one of whose sessions of the game
+held the moment it was written, 2 s either side (FAT's step, the folders'
+modTimeWindowS); none, or two at once, is Unknown device. Each handheld's
+newest version only; one that goes on from a state before a save alone,
+then newer first; two copies of one file count once. The pick puts that
+version's save, state and picture under the game's names, so Continue goes
+on from where it was played there; a save alone takes every state away with
+it, and the game starts from that save. Every other copy goes to the older
+copies of its Syncthing folder, at its root (`.zyperos/.stversions/<system>`
+for states: Syncthing syncs none and keeps them 30 days); no conflict copy
+stays in a shared folder. A file gone since the question moves nothing
+(2026-12-12: a pick took the save only, and Continue started a race from the
+title; 2026-12-17: on an R36S the row named "Pixel 2" was the R36S's own
+menu, its copies named after the Pixel, and the Pixel's race was the row
+named "Syncthing"; picked, it started at the menu).
+**A resume not handed to Diatom is kept.** One the start does not resume
+(another language, another core, another BIOS, another battery save, below)
+goes to the same older copies with its picture before the game starts: the
+state Diatom writes as the game ends would go over it, and where it was left
+with it (2026-12-17: an R36S race refused for a save Sync had just brought
+went under the title's state).
 
 **A game spelled in two cases** (2026-12-12, my pick: one name for both). A
 save, a state and a game's cheats follow the game's file name, and two
@@ -12780,7 +12807,10 @@ be done, **reward** as two devices pair or link.
 the BIOS group's rules (Bios/ held as it first goes to Syncthing, then
 decided; with a stand-in Syncthing too),
 Favorites and Play Time and the settings between two handhelds, the
-folders, two saves of one game, who the folders are shared with, the
+folders, two saves of one game (each version by Play Time's sessions and
+never by a copy's name, a state with its own save, a save alone after a
+state, one copy of two, the older copies at the folder's root, a refused
+resume set aside), who the folders are shared with, the
 datagrams, and the REST paths; with a stand-in Syncthing that takes a
 second a config change, no call and no pass holding the launcher's thread
 half of that, the folders in one change, Starting and Could not start,
@@ -12795,4 +12825,6 @@ holding nothing; a newer save, an index not counted yet, a summary begun
 before the index came and a device just connected still holding it.
 `check-dsbios`: a DS state's BIOS read back from Diatom's file against the
 card's, and mk/dsperate-bios-check.sh the same against a built core. The i18n
-shots `sync-*`, `sync-row-*` and the two questions in every language.
+shots `sync-*`, `sync-row-*` and the two questions in every language
+(Two Saves with two pictures, with a save alone, and with a maker not
+known).

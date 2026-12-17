@@ -266,22 +266,30 @@ int  syncd_fetching(const char *folder, const char *stem, const char *state_base
 void syncd_fetch_done(void);
 /* Two versions of the game met: its battery save, its auto state, or both,
  * changed on two devices that could not reach each other, so Syncthing
- * kept the other one as a conflict copy. Both, newer first: the files as
- * they are here, and the other device's copies, each with where it was
- * made (the device's name) and how long that device played the game. The
- * pick takes the save AND the auto state (and its picture) of that device
- * together, so Continue goes on from where it was played; the others go to
- * the older copies (.stversions), and no conflict copy stays in a shared
- * folder. `state_base` is the auto state's name less ".auto.state". */
+ * kept the other as a conflict copy (src/syncconfl.h: a copy's name says
+ * whose change won against it, not who made it). Two versions, each an
+ * auto state with the save it was made with and its picture, or a save
+ * alone; each by the handheld that was playing the game when it was
+ * written (its Play Time session) and when; one that goes on from a state
+ * first, then newer first. The pick takes the save AND the auto state (and
+ * its picture) of that version together, so Continue goes on from where it
+ * was played; every other copy goes to the older copies, and no conflict
+ * copy stays in a shared folder. `state_base` is the auto state's name less
+ * ".auto.state"; `tag` and `file` the game as Play Time keys it. */
 typedef struct {
-	syncconfl_file f;               /* its newest file: when, and who made it */
+	syncconfl_file f;               /* when it was left (f.mtime): its state's time, else its save's */
 	char save[SYNCCONFL_NAME];      /* its battery save in the system's folder ("" none) */
 	char state[SYNCCONFL_NAME];     /* its auto state in the states' folder ("" none) */
-	char where[SYNCD_NAME];
-	long played_s;
+	char bmp[SYNCCONFL_NAME];       /* its state's picture there ("" none) */
+	bool resumes;                   /* Continue goes on from its state */
+	char by[8];                     /* the handheld that played it ("" not known) */
+	char where[SYNCD_NAME];         /* its name ("" not known) */
+	bool mine;                      /* that handheld is this one */
 } syncd_conflict;
 bool syncd_conflict_find(const char *folder, const char *stem, const char *state_base, const char *tag,
                          const char *file, syncd_conflict out[2]);
+/* Its picture's path, for the question ("" none) */
+void syncd_conflict_picture(const char *folder, const syncd_conflict *c, char *out, size_t n);
 bool syncd_conflict_pick(const char *folder, const char *stem, const char *state_base, const syncd_conflict *pick);
 
 /* Who last changed a game's auto state (`rel`, its path in the states'
