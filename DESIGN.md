@@ -12751,9 +12751,11 @@ centred on the tile: **Report a Bug** in **label** **text**, "Scan it with your 
 type where a camera cannot read), and while logs go a status line under
 them: "Sending logs…" in **text-dim**, then the tick and **Logs sent** in
 **accent-ink**, or **Logs not sent** in **text-dim** where the Board did not
-take them. Without Wi-Fi nothing is said about logs. The column is as wide
+take them, or **Too many reports. Try again later.** in **warning** where it
+answered 429 (its five an hour from one network). Without Wi-Fi nothing is
+said about logs. The column is as wide
 as the address, which is the same in every language, and the words go on
-more lines in it (the name two at most, the line three, the status two),
+more lines in it (the name two at most, the line and the status three),
 so the code is as large in every language; it keeps the room of the
 longest status, so it does not move as the logs go. Under a rule the hints, **Y** What It Sends and **B** Back.
 Nothing else is on it. In English on a 4:3 canvas the tile is about 488
@@ -12773,8 +12775,13 @@ network. The Board is `ZYPEROS_BOARD_URL`, zyperos.com/board; a test build
 names the try-out's with `make BOARD_URL=...` (mk/cross.mk), a host's desk
 build with `$ZYPEROS_BOARD_URL`.
 
-**The logs**, always while Wi-Fi is joined (not over a phone's mobile data,
-on which nothing large starts by itself): Download logs' own pack (11.16,
+**The logs**, always while Wi-Fi is joined; online through a phone's USB
+tethering, its mobile data likely, on which nothing large starts by itself,
+only on a yes: a question with two answers (11.3), **Send Logs**, "Send the
+logs over your phone's mobile data?", the cursor on Send Logs (A sends, B is
+Not Now, nothing lost either way), asked once a visit over the code's panel;
+Not Now is the code alone, as without Wi-Fi. *(My call, 2026-12-18: sending
+over the phone is fine, asked first.)* Download logs' own pack (11.16,
 src/logpack.h, every saved network's, headset's and account's name masked),
 what goes in gathered on the screens' thread and the pack made in /tmp on a
 thread of its own, then sent by the device's curl to the Board's
@@ -12782,7 +12789,8 @@ thread of its own, then sent by the device's curl to the Board's
 two minutes at most). The Board answers 201 and a ticket, ten of
 `abcdefghjkmnpqrstuvwxyz23456789`; it goes into the link and the code is
 drawn again: the form the phone opens then has the logs. Anything else is
-Logs not sent, and the code without them. Leaving kills the curl and
+Logs not sent, and the code without them; a 429 is Too many reports. *(My
+call, 2026-12-18: say so when the limit is reached.)* Leaving kills the curl and
 removes the pack; a pack still being made is removed by its thread as it
 ends, or taken by the screen opened again before then. Each visit sends its
 own.
@@ -12799,6 +12807,8 @@ on Y, **back** on B, **reward** when the Board has the logs.
 **Checks.** `check-reportlink`: the link, its values, the code's size, the
 kernel line's board, the Board's ticket. `check-menus`: the row, after
 About ZyperOS, live, plain. The i18n shots `report-off`, `report-sending`,
-`report-sent`, `report-failed` and `report-what` in every language. Host
-shots: `--report off|sending|sent|failed|what`, the board from
+`report-sent`, `report-failed`, `report-limit`, `report-what` and the
+question `ask-report-metered` in every language; check-confirm holds the
+question's answers. Host
+shots: `--report off|sending|sent|failed|limit|what`, the board from
 `$ZYPEROS_FLAG_DIR/cmdline`.

@@ -74,6 +74,7 @@ typedef enum {
 	CQ_SYNC_STOP,            /* A on a device on Sync's Devices page */
 	CQ_GAME_DELETE_SYNC,     /* Delete Game while Sync is on: its saves and states stay */
 	CQ_COREOPTS_RESET,       /* Core Settings' Reset Core Settings, for every game of the system */
+	CQ_REPORT_METERED,       /* Report a Bug's logs, online through a phone's tethering */
 	CQ_COUNT
 } cq_id;
 

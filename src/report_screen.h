@@ -17,6 +17,10 @@
  * logs. Leaving the screen kills the curl and removes the pack; a pack still
  * being made is removed by its thread as it ends, or taken over by the
  * screen opened again before then. Without Wi-Fi nothing is said about logs.
+ * Online through a phone's USB tethering (its mobile data, likely) the screen
+ * asks first, Send Logs or Not Now (CQ_REPORT_METERED, A sends); Not Now is
+ * the code alone, as without Wi-Fi. The Board's 429 (five an hour from one
+ * network) says so: "Too many reports. Try again later."
  *
  * Y opens What It Sends: the handheld, the board (the R36S family's, from
  * the kernel's line), the version, the Last Restart code, and the logs with
@@ -32,7 +36,9 @@ void report_screen(app *a);
 void report_panel(app *a, const menu_row *rows, int n, mm_pose pose);
 
 /* A host shot of it (--report STATE): "off" (no Wi-Fi), "sending", "sent",
- * "failed", or "what" (What It Sends with the logs sent); false for none */
+ * "failed", "limit" (the Board's 429), or "what" (What It Sends with the
+ * logs sent); false for none. The question over a phone is --ask
+ * report-metered. */
 bool report_shot(app *a, const char *state);
 
 #endif

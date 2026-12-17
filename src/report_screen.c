@@ -5,6 +5,7 @@
 
 #include "aout_route.h"
 #include "config.h"      /* CFG_NO_COLOR */
+#include "confirmq.h"
 #include "hotpanel.h"
 #include "keyhints.h"
 #include "lastboot.h"
@@ -104,7 +105,7 @@ static struct {
 	char pack[96], reply[96];
 } g_rw = { PTHREAD_MUTEX_INITIALIZER, false, false, false, false, "", "" };
 
-typedef enum { RL_NONE, RL_PACKING, RL_SENDING, RL_SENT, RL_FAILED } rl_stage;
+typedef enum { RL_NONE, RL_PACKING, RL_SENDING, RL_SENT, RL_FAILED, RL_LIMIT } rl_stage;
 
 static struct {
 	rl_stage stage;
@@ -132,18 +133,23 @@ static void *pack_run(void *arg)
 	return NULL;
 }
 
-/* The way out the logs may take: Wi-Fi, not a phone's mobile data, on which
- * nothing large starts by itself (net_internet) */
-static bool logs_way(void)
+/* The way out the logs may take: none, Wi-Fi (they go at once), or a
+ * phone's USB tethering, its mobile data likely, on which nothing large
+ * starts by itself (net_internet): they go there only on a yes */
+typedef enum { RW_NONE, RW_FREE, RW_METERED } rl_way;
+
+static rl_way logs_way(void)
 {
 	bool metered = false;
 
 #ifdef ZYPEROS_DESK
 	/* A host's desk build has no network of its own: a stand-in Board is
-	 * its way out */
-	if (getenv("ZYPEROS_BOARD_URL") && *getenv("ZYPEROS_BOARD_URL")) return true;
+	 * its way out, through a stand-in phone with $ZYPEROS_DESK_METERED */
+	if (getenv("ZYPEROS_BOARD_URL") && *getenv("ZYPEROS_BOARD_URL"))
+		return getenv("ZYPEROS_DESK_METERED") ? RW_METERED : RW_FREE;
 #endif
-	return net_internet(&metered) && !metered;
+	if (!net_internet(&metered)) return RW_NONE;
+	return metered ? RW_METERED : RW_FREE;
 }
 
 static void logs_start(void)
@@ -192,7 +198,7 @@ static void logs_step(void)
 {
 	net_slot was;
 
-	if (!g_rl.tried && g_rl.stage == RL_NONE && logs_way()) logs_start();
+	if (!g_rl.tried && g_rl.stage == RL_NONE && logs_way() == RW_FREE) logs_start();
 	if (g_rl.stage == RL_PACKING) {
 		bool done, ok;
 		char url[400];
@@ -246,7 +252,8 @@ static void logs_step(void)
 			g_rl.stage = RL_SENT;
 		} else {
 			fprintf(stderr, "report: the logs were not taken (HTTP %d, %d ms)\n", http, ms);
-			g_rl.stage = RL_FAILED;
+			/* 429: this network sent the Board too many in the last hour */
+			g_rl.stage = http == 429 ? RL_LIMIT : RL_FAILED;
 		}
 	}
 }
@@ -277,7 +284,9 @@ static void logs_end(void)
 
 /* ---- the screen ---------------------------------------------------------- */
 
-enum { RR_QR, RR_WORDS, RR_ADDR, RR_LEGEND, RR_ROWS };
+/* RR_LOGS's label, the status line's kind: "" none, "sending", "sent",
+ * "failed", "limit" */
+enum { RR_QR, RR_WORDS, RR_ADDR, RR_LOGS, RR_LEGEND, RR_ROWS };
 
 static const char *screen_legend(void)
 {
@@ -292,17 +301,19 @@ static const char *screen_legend(void)
  * and its line, the address and the status line (live: sent), the legend */
 static int report_rows(menu_row *rows)
 {
-	const char *status = NULL;
+	const char *status = NULL, *kind = "";
 
 	switch (g_rl.stage) {
-	case RL_PACKING: case RL_SENDING: status = T(S_REPORT_SENDING); break;
-	case RL_SENT:    status = T(S_REPORT_SENT); break;
-	case RL_FAILED:  status = T(S_REPORT_NOT_SENT); break;
+	case RL_PACKING: case RL_SENDING: status = T(S_REPORT_SENDING); kind = "sending"; break;
+	case RL_SENT:    status = T(S_REPORT_SENT); kind = "sent"; break;
+	case RL_FAILED:  status = T(S_REPORT_NOT_SENT); kind = "failed"; break;
+	case RL_LIMIT:   status = T(S_REPORT_LIMIT); kind = "limit"; break;
 	case RL_NONE:    break;
 	}
 	rows[RR_QR] = (menu_row){ g_rl.f.link, g_rl.f.most, false };
 	rows[RR_WORDS] = (menu_row){ T(S_REPORT_ROW), T(S_REPORT_SCAN), false };
 	rows[RR_ADDR] = (menu_row){ REPORT_ADDR, status, g_rl.stage == RL_SENT };
+	rows[RR_LOGS] = (menu_row){ kind, NULL, false };
 	rows[RR_LEGEND] = MENU_NOTE(screen_legend());
 	return RR_ROWS;
 }
@@ -321,7 +332,11 @@ void report_panel(app *a, const menu_row *rows, int n, mm_pose pose)
 	p.line = rows[RR_WORDS].value;
 	p.addr = rows[RR_ADDR].label;
 	p.status = rows[RR_ADDR].value;
-	p.logs = !p.status ? REPORT_LOGS_NONE : rows[RR_ADDR].live ? REPORT_LOGS_SENT : REPORT_LOGS_SENDING;
+	p.logs = !p.status ? REPORT_LOGS_NONE
+	       : !strcmp(rows[RR_LOGS].label ? rows[RR_LOGS].label : "", "sent") ? REPORT_LOGS_SENT
+	       : !strcmp(rows[RR_LOGS].label ? rows[RR_LOGS].label : "", "limit") ? REPORT_LOGS_LIMIT
+	       : !strcmp(rows[RR_LOGS].label ? rows[RR_LOGS].label : "", "failed") ? REPORT_LOGS_FAILED
+	       : REPORT_LOGS_SENDING;
 	p.legend = rows[RR_LEGEND].label;
 	q = reportpanel_rect(&p);
 	if (posed) {
@@ -427,7 +442,7 @@ static bool sends_screen(app *a)
 
 void report_screen(app *a)
 {
-	bool done = false;
+	bool done = false, drawn = false;
 	int lv = panel_open();
 	float k;
 
@@ -455,6 +470,22 @@ void report_screen(app *a)
 			continue;
 		}
 		levels_keys(&a->in, BOOST_HIDE);
+		/* Online through a phone: its data only on a yes, asked once a
+		 * visit, the code's panel at rest under it first */
+		if (!g_rl.tried && g_rl.stage == RL_NONE && drawn && logs_way() == RW_METERED) {
+			char text[512];
+
+			g_rl.tried = true;
+			cq_text(CQ_REPORT_METERED, text, sizeof text);
+			if (confirm_ask(a, CQ_REPORT_METERED, text)) {
+				fprintf(stderr, "report: the logs go over the phone's data, as asked\n");
+				logs_start();
+			} else {
+				fprintf(stderr, "report: the logs stay, not over the phone's data\n");
+			}
+			if (!a->running) break;
+			continue;
+		}
 		logs_step();
 
 		if (!panel_frame(a, lv, &k)) continue;
@@ -463,6 +494,7 @@ void report_screen(app *a)
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
 		report_show(a);
+		drawn = true;
 #ifdef ZYPEROS_DESK
 		/* tools/desk's `state`: the screen's name, and the logs' line as
 		 * its focus ("" with none) */
@@ -489,6 +521,7 @@ bool report_shot(app *a, const char *state)
 	if (!strcmp(state, "off")) g_rl.stage = RL_NONE;
 	else if (!strcmp(state, "sending")) g_rl.stage = RL_SENDING;
 	else if (!strcmp(state, "failed")) g_rl.stage = RL_FAILED;
+	else if (!strcmp(state, "limit")) g_rl.stage = RL_LIMIT;
 	else if (!strcmp(state, "sent") || !strcmp(state, "what")) {
 		g_rl.stage = RL_SENT;
 		g_rl.bytes = 1840000;
