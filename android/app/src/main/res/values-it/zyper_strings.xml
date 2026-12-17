@@ -251,4 +251,9 @@
     <string name="zy_update_not_it">Il download non è ZyperOS Installer %1$s.</string>
     <string name="zy_update_err_sum">Impossibile controllare il download: %1$s.</string>
     <string name="zy_update_busy">È in corso la scrittura di una scheda. Installa quando ha finito.</string>
+    <string name="zy_board_kept">Un aggiornamento mantiene la scheda madre che la scheda ha ora. Sceglierne una solo per cambiarla.</string>
+    <string name="zy_review_board_kept">Scheda madre: quella che la scheda ha ora.</string>
+    <string name="zy_review_board_kept_named">Scheda madre: quella che la scheda ha ora, %1$s.</string>
+    <string name="zy_err_kept_value">La scheda ha una riga di scheda madre che questa app non conosce (%1$s). Torna al passo della scheda madre e scegli la scheda madre. Non è stato scritto nulla.</string>
+    <string name="zy_err_kept_older">Questa immagine è più vecchia della scheda madre sulla scheda: non ha %1$s. Scegli uno ZyperOS più recente, oppure scegli la scheda madre nel passo della scheda madre. Non è stato scritto nulla.</string>
 </resources>

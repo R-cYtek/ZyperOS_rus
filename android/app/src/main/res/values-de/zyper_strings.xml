@@ -251,4 +251,9 @@
     <string name="zy_update_not_it">Der Download ist nicht ZyperOS Installer %1$s.</string>
     <string name="zy_update_err_sum">Der Download kann nicht geprüft werden: %1$s.</string>
     <string name="zy_update_busy">Gerade wird eine Karte geschrieben. Installiere, wenn es fertig ist.</string>
+    <string name="zy_board_kept">Ein Update behält die Platine, die die Karte jetzt hat. Wähle nur eine, um sie zu ändern.</string>
+    <string name="zy_review_board_kept">Platine: die, die die Karte jetzt hat.</string>
+    <string name="zy_review_board_kept_named">Platine: die, die die Karte jetzt hat, %1$s.</string>
+    <string name="zy_err_kept_value">Die Karte hat eine Platinenzeile, die diese App nicht kennt (%1$s). Gehe zurück zum Schritt Platine und wähle die Platine. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_kept_older">Dieses Image ist älter als die Platine auf der Karte: Es hat kein %1$s. Wähle ein neueres ZyperOS oder wähle die Platine im Schritt Platine. Es wurde nichts geschrieben.</string>
 </resources>

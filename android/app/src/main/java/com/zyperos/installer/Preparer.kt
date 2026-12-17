@@ -10,6 +10,7 @@ import com.zyperos.installer.core.HomeFile
 import com.zyperos.installer.core.ImageHead
 import com.zyperos.installer.core.ImageSource
 import com.zyperos.installer.core.InstallerData
+import com.zyperos.installer.core.R36sBoot
 import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
@@ -89,6 +90,8 @@ object Preparer {
         board: InstallerData.Board?,
         /** The screen panel picked, for a handheld with panels: a row that writes a line, or the default, nothing written */
         panel: InstallerData.Panel?,
+        /** The card's own board lines an update keeps (the board not picked again), or null: nothing written */
+        keep: R36sBoot.CardLines?,
         /** zyperos-home.txt's text (HomeFile.text), or null: every system on */
         home: String?,
         progress: StageProgress,
@@ -111,6 +114,7 @@ object Preparer {
         // The R36S's board lines: a panel or a clone board and the handheld it names, and its parts
         // or a motor its owner added; nothing for the card's own default with no motor
         val picked = board?.takeIf { handheld.boards && (it.value() != null || it.parts != null) }
+        val kept = keep?.takeIf { handheld.boards && picked == null }
         val panels = data.panels(handheld.id)
         val panelRow = panel?.takeIf { panels != null && it.writes() }
         val dir = workDir(context).apply { mkdirs() }
@@ -131,6 +135,7 @@ object Preparer {
                     for ((n, b) in files) fat.put(folder, n, b)
                 }
                 if (picked != null) BootLines.board(fat, data.r36s, picked)
+                if (kept != null) BootLines.keepBoard(fat, data.r36s, kept)
                 if (panelRow != null) BootLines.panel(fat, panels!!, panelRow)
                 if (handheld.carried()) BootLines.carriedHandheld(fat, data, handheld)
                 if (home != null) HomeFile.put(fat, data.home, home)
@@ -146,6 +151,7 @@ object Preparer {
                     }
                 }
                 if (picked != null) BootLines.checkBoard(fat, data.r36s, picked)
+                if (kept != null) BootLines.checkKeptBoard(fat, data.r36s, kept)
                 if (panelRow != null) BootLines.checkPanel(fat, panels!!, panelRow)
                 if (handheld.carried()) BootLines.checkCarriedHandheld(fat, data, handheld)
                 if (home != null) HomeFile.check(fat, data.home, home)

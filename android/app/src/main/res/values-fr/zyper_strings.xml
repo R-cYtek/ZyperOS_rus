@@ -251,4 +251,9 @@
     <string name="zy_update_not_it">Le téléchargement n\'est pas ZyperOS Installer %1$s.</string>
     <string name="zy_update_err_sum">Le téléchargement ne peut pas être vérifié : %1$s.</string>
     <string name="zy_update_busy">Une carte est en cours d\'écriture. Installez quand ce sera fini.</string>
+    <string name="zy_board_kept">Une mise à jour garde la carte mère que la carte a maintenant. N\'en choisissez une que pour la changer.</string>
+    <string name="zy_review_board_kept">Carte mère : celle que la carte a maintenant.</string>
+    <string name="zy_review_board_kept_named">Carte mère : celle que la carte a maintenant, %1$s.</string>
+    <string name="zy_err_kept_value">La carte a une ligne de carte mère que cette appli ne connaît pas (%1$s). Revenez à l\'étape de la carte mère et choisissez-la. Rien n\'a été écrit.</string>
+    <string name="zy_err_kept_older">Cette image est plus ancienne que la carte mère de la carte : elle n\'a pas %1$s. Choisissez un ZyperOS plus récent, ou choisissez la carte mère à l\'étape de la carte mère. Rien n\'a été écrit.</string>
 </resources>
