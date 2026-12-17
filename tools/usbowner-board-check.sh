@@ -1,7 +1,8 @@
 #!/bin/sh
-# check-usbowner's plastron half: on the TrimUI Brick and the Smart Pro, which
-# runs the Brick's root, usbrole is the gadget's link's one owner, and nothing
-# else in their images writes the USB controller.
+# check-usbowner's plastron half: on the TrimUI Brick, the Smart Pro, which
+# runs the Brick's root, and the Smart Pro S, which runs the Brick's root under
+# its own, usbrole is the gadget's link's one owner, and nothing else in their
+# images writes the USB controller.
 #
 # Two writers raced on the one controller there: usbgadget's watch on the
 # cable's power wrote soft_connect within a second of each change, and ZyperOS
@@ -10,16 +11,21 @@
 # the launcher and usbdrive to requests; this holds the images:
 # 1. no script of theirs writes a UDC file or soft_connect (usbgadget makes
 #    the gadget and binds nothing; no watch on the cable's power);
-# 2. usbrole is in both images, started by init with respawn after
+# 2. usbrole is in each image, started by init with respawn after
 #    usbgadget's sysinit line (which makes the gadget and says Developer Mode);
-# 3. the Brick's /etc/default/usbrole makes it the owner: a port whose role
+# 3. the image's /etc/default/usbrole makes it the owner: a port whose role
 #    it follows from the Type-C state (PIN=cc, the otg manager's otg_role)
 #    or a device for good (ROLE=device), never one it stops on for want of a
-#    role switch; the cable's power the AXP2202's USB input usbdrive reads
-#    too, and LINK_GADGET the gadget usbgadget makes and usbdrive and ZyperOS
-#    use;
-# 4. ZyperOS (brick.c) and usbdrive ask it in the folder it owns, and usbrole
-#    builds its link job.
+#    role switch; the cable's power the AXP2202's USB input, which usbdrive
+#    reads too (the Smart Pro S, with no usbdrive: the launcher's charger,
+#    RK_CHARGER), and LINK_GADGET the gadget usbgadget makes and usbdrive and
+#    ZyperOS use (the Smart Pro S: the launcher's RK_GADGET);
+# 4. ZyperOS (brick.c, and the Smart Pro S's RK_LINK_OWNER) and usbdrive ask
+#    it in the folder it owns, and usbrole builds its link job. The Smart Pro
+#    S's port says nothing of what is on it (no role switch, no PHY charger
+#    detection): with no owner its launcher made the cable File Transfer's
+#    way with nothing on it, and bound the gadget before the cable's power
+#    (1.1.2-rc.3).
 set -u
 cd "$(dirname "$0")/.."
 B=plastron/buildroot
@@ -45,8 +51,10 @@ overlays() { # board
 	sed -n 's/^BR2_ROOTFS_OVERLAY="\(.*\)"$/\1/p' $B/configs/$1_defconfig |
 		tr ' ' '\n' | sed -n 's|^\$(BR2_EXTERNAL_PX2_PATH)/||p'
 }
-for b in brick smartpro; do
-	case $b in brick) n=Brick ;; *) n="Smart Pro" ;; esac
+# The launcher's own for a board on pixel2.c (its device file's #define)
+rkdef() { sed -n "s|^#define $2 *\"\(.*\)\"\$|\1|p" "$1" | head -n 1; }
+for b in brick smartpro smartpros; do
+	case $b in brick) n=Brick ;; smartpro) n="Smart Pro" ;; *) n="Smart Pro S" ;; esac
 	o=$(overlays $b)
 	[ -n "$o" ] || { bad "the $n's image has no rootfs overlay in configs/${b}_defconfig"; continue; }
 	echo "$o" | grep -qx 'board/brick/rootfs-overlay' ||
@@ -89,6 +97,13 @@ for b in brick smartpro; do
 	key() { sed -n "s/^$1=//p" "$df" | tail -n 1; }
 	vbus=$(brickdef DEV_VBUS_IN)
 	gad=$(brickdef DEV_GADGET)
+	who=usbdrive
+	if [ $b = smartpros ]; then
+		# no usbdrive on this image: the launcher's own charger and gadget
+		vbus=$(rkdef src/device/smartpros.c RK_CHARGER)/online
+		gad=$(rkdef src/device/smartpros.c RK_GADGET)
+		who="the launcher (smartpros.c)"
+	fi
 	ug=$(code $B/board/brick/rootfs-overlay/etc/init.d/usbgadget | sed -n 's/^[[:space:]]*g=\(.*\)$/\1/p' | head -n 1)
 	if [ "$(key ROLE)" = device ]; then
 		ok "usbrole holds the $n's port a device for good (ROLE=device), with no role to set"
@@ -98,27 +113,28 @@ for b in brick smartpro; do
 		bad "${df#$B/} has neither ROLE=device nor PIN=cc: on this kernel's port usbrole would look for a role switch and stop"
 	fi
 	[ -n "$(key SUPPLY)" ] && [ "/sys/class/power_supply/$(key SUPPLY)/online" = "$vbus" ] &&
-		ok "usbrole reads the cable's power where usbdrive does ($vbus)" ||
-		bad "${df#$B/}'s SUPPLY '$(key SUPPLY)' is not the power usbdrive reads ('$vbus')"
+		ok "usbrole reads the cable's power where $who does ($vbus)" ||
+		bad "${df#$B/}'s SUPPLY '$(key SUPPLY)' is not the power $who reads ('$vbus')"
 	[ -n "$(key LINK_GADGET)" ] && [ "$(key LINK_GADGET)" = "$gad" ] && [ "$(key LINK_GADGET)" = "$ug" ] &&
-		ok "usbrole owns the gadget usbgadget makes and usbdrive uses (LINK_GADGET=$gad)" ||
-		bad "${df#$B/}'s LINK_GADGET '$(key LINK_GADGET)' is not usbgadget's '$ug' and usbdrive's '$gad': no link owner"
+		ok "usbrole owns the gadget usbgadget makes and $who uses (LINK_GADGET=$gad)" ||
+		bad "${df#$B/}'s LINK_GADGET '$(key LINK_GADGET)' is not usbgadget's '$ug' and $who's '$gad': no link owner"
 done
 
 # 4. The askers ask in usbrole's folder, and usbrole builds its link job
 run=$(sed -n 's|^#define RUN_DIR *"\(.*\)"$|\1|p' $B/package/usbrole/src/usbrole.c)
 own=$(sed -n 's|^#define CABLE_OWNER "\(.*\)"$|\1|p' src/device/brick.c)
 dro=$(brickdef DEV_LINK_OWNER)
-[ -n "$run" ] && [ "$own" = "$run" ] && [ "$dro" = "$run" ] &&
-	ok "ZyperOS's brick.c (CABLE_OWNER) and usbdrive (DEV_LINK_OWNER) ask in usbrole's own folder ($run)" ||
-	bad "brick.c's CABLE_OWNER '$own' and usbdrive's DEV_LINK_OWNER '$dro' are not usbrole's RUN_DIR '$run'"
+spo=$(rkdef src/device/smartpros.c RK_LINK_OWNER)
+[ -n "$run" ] && [ "$own" = "$run" ] && [ "$dro" = "$run" ] && [ "$spo" = "$run" ] &&
+	ok "ZyperOS's brick.c (CABLE_OWNER), the Smart Pro S's smartpros.c (RK_LINK_OWNER) and usbdrive (DEV_LINK_OWNER) ask in usbrole's own folder ($run)" ||
+	bad "brick.c's CABLE_OWNER '$own', smartpros.c's RK_LINK_OWNER '$spo' and usbdrive's DEV_LINK_OWNER '$dro' are not usbrole's RUN_DIR '$run'"
 grep -q 'link\.c' $B/package/usbrole/usbrole.mk && grep -q 'linkio\.c' $B/package/usbrole/usbrole.mk &&
 	ok "usbrole builds its link job (usbrole.mk: link.c, linkio.c)" ||
 	bad "usbrole.mk does not build link.c and linkio.c: the image's usbrole has no link job"
 
-# 5. Where the launcher binds the gadget itself (src/device/pixel2.c's
-# handhelds, with no link owner), the gadget it binds (RK_GADGET: pixel2.c's
-# own, or the device file's) is the one its image's start script makes
+# 5. On src/device/pixel2.c's handhelds, the gadget the launcher binds (where
+# it binds it itself, with no link owner) or names to its owner (RK_GADGET:
+# pixel2.c's own, or the device file's) is the one its image's start script makes
 # (S40usbgadget's GADGET=, usbgadget's g=), from the last overlay that has
 # one. The Smart Pro S runs the Brick's usbgadget, which makes "brick",
 # while the launcher bound the Pixel 2's "px2": File Transfer and SSH over
