@@ -316,6 +316,7 @@ EXTRA = {
     "report-sending": ("demo", "PS1", ["--report", "sending"]),
     "report-sent": ("demo", "PS1", ["--report", "sent"]),
     "report-failed": ("demo", "PS1", ["--report", "failed"]),
+    "report-limit": ("demo", "PS1", ["--report", "limit"]),
     "report-what": ("demo", "PS1", ["--report", "what"]),
     "controls-0": ("demo", "PS1", ["--controls", "0"]),
     "controls-1": ("demo", "PS1", ["--controls", "1"]),
@@ -787,7 +788,7 @@ CONFIRM_QUESTIONS = (
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "coreopts-reset")
+    "coreopts-reset", "report-metered")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired

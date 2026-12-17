@@ -126,6 +126,13 @@ static const cq_def CQ[CQ_COUNT] = {
 	                      CANCEL, S_STORAGE_CARD2_REPAIR, CQ_LOSES },
 	/* Core Settings' last row, as Reset Buttons asks: every game of the
 	 * system loses the picks of its own; some options wait for a Reset */
+	/* Report a Bug online through a phone's USB tethering, its mobile data
+	 * likely (src/report_screen.h): the logs go only on a yes. Nothing is
+	 * lost either way (the code opens the form without them), and sending is
+	 * what the screen is for, so the cursor starts on Send Logs: A sends, B
+	 * is Not Now */
+	[CQ_REPORT_METERED] = { "report-metered", S_REPORT_SEND_LOGS, S_REPORT_METERED_ASK, NONE,
+	                        S_REPORT_NOT_NOW, S_REPORT_SEND, CQ_START_RIGHT },
 	[CQ_COREOPTS_RESET] = { "coreopts-reset", S_SYSMENU_CORE_SETTINGS_RESET, S_SYSMENU_CORE_SETTINGS_RESET_Q,
 	                        S_SYSMENU_CORE_SETTINGS_RESET_AFTER, CANCEL, S_SYSMENU_CORE_SETTINGS_RESET_YES,
 	                        CQ_LOSES },

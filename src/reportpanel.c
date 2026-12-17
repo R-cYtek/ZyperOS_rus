@@ -30,7 +30,7 @@
 #define RP_FOOT      24                  /* off the screen's foot */
 #define RP_TITLE_LINES 2
 #define RP_LINE_LINES 3
-#define RP_STATUS_LINES 2
+#define RP_STATUS_LINES 3
 #define RP_TICK      30                  /* the tick before "Logs sent", as the lab's */
 #define RP_TICK_GAP  (DS_GRID + DS_GRID / 2)
 
@@ -99,6 +99,7 @@ static void geom(const reportpanel *p, rp_geom *g)
 		g->status_room = status_lines(T(S_REPORT_SENDING), false, g->col_w, tmp);
 		if ((m = status_lines(T(S_REPORT_SENT), true, g->col_w, tmp)) > g->status_room) g->status_room = m;
 		if ((m = status_lines(T(S_REPORT_NOT_SENT), false, g->col_w, tmp)) > g->status_room) g->status_room = m;
+		if ((m = status_lines(T(S_REPORT_LIMIT), false, g->col_w, tmp)) > g->status_room) g->status_room = m;
 	}
 	/* The column's height, centred on the tile: the name, the line, the
 	 * address, and the status line while there is one */
@@ -164,6 +165,8 @@ void reportpanel_draw(SDL_Renderer *r, const reportpanel *p, bool lift)
 			c = ui_col(theme()->accent_ink, 255);
 			ui_glyph_draw(r, UI_GLYPH_CHECK, x + RP_TICK / 2, y + meta / 2, RP_TICK, c);
 			x += RP_TICK + RP_TICK_GAP;
+		} else if (p->logs == REPORT_LOGS_LIMIT) {
+			c = ui_col(theme()->warning, 255);
 		}
 		for (i = 0; i < g.nstatus; i++, y += meta)
 			ui_text(r, fm, g.status[i], x, ui_line_y(UI_F_META, y), -1, c);

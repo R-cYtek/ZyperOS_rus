@@ -7905,7 +7905,7 @@ int main(int argc, char *argv[])
 		}
 		/* Developer Tools' list or a page (src/devtools_screen.h) */
 		else if (!strcmp(argv[i], "--devtools") && i + 1 < argc) shot_devtools = argv[++i];
-		/* MENU > About > Report a Bug: off, sending, sent, failed, what */
+		/* MENU > About > Report a Bug: off, sending, sent, failed, limit, what */
 		else if (!strcmp(argv[i], "--report") && i + 1 < argc) shot_report = argv[++i];
 		else if (!strcmp(argv[i], "--about")) {
 			shot_about = 0;

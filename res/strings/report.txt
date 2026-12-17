@@ -145,3 +145,68 @@ ja = 戻る
 it = Indietro
 vi = Quay lại
 ko = 뒤로
+
+[report.limit]
+note = The status line when the Board refused the logs because this network sent too many in the last hour (its limit, five an hour): the code still opens the form, without them. Two short sentences, drawn in warning on up to two lines beside the code.
+en = Too many reports. Try again later.
+zh-Hans = 报告太多。请稍后再试。
+es = Demasiados reportes. Inténtalo más tarde.
+pt-BR = Relatos demais. Tente mais tarde.
+fr = Trop de rapports. Réessayez plus tard.
+de = Zu viele Berichte. Versuch es später.
+ja = 報告が多すぎます。あとでお試しください。
+it = Troppe segnalazioni. Riprova più tardi.
+vi = Quá nhiều báo cáo. Hãy thử lại sau.
+ko = 신고가 너무 많아요. 나중에 다시 해 보세요.
+
+[report.send_logs]
+note = The question's heading when the handheld is online through a phone's USB tethering (its mobile data, likely): the logs go only if the player says so. A heading, the action, Title Case in English, never a question; short, as it sits on a button too.
+en = Send Logs
+zh-Hans = 发送日志
+es = Enviar registros
+pt-BR = Enviar logs
+fr = Envoyer les journaux
+de = Protokolle senden
+ja = ログを送信
+it = Invia i log
+vi = Gửi nhật ký
+ko = 로그 보내기
+
+[report.metered_ask]
+note = The question under report.send_logs: the handheld is online through a phone, whose mobile data the logs (a few MB) would use. Wrapped to the panel.
+en = Send the logs over your phone's mobile data?
+zh-Hans = 要用手机的移动数据发送日志吗？
+es = ¿Enviar los registros con los datos móviles de tu celular?
+pt-BR = Enviar os logs pelos dados móveis do celular?
+fr = Envoyer les journaux avec les données mobiles de votre téléphone\u00a0?
+de = Protokolle über die mobilen Daten deines Handys senden?
+ja = スマホのモバイルデータ通信でログを送信しますか？
+it = Inviare i log con i dati mobili del telefono?
+vi = Gửi nhật ký bằng dữ liệu di động của điện thoại?
+ko = 휴대폰의 모바일 데이터로 로그를 보낼까요?
+
+[report.not_now]
+note = The question's left answer: the logs stay on the handheld, and the code opens the form without them. As card2.not_now. tight
+en = Not Now
+zh-Hans = 暂不
+es = Ahora no
+pt-BR = Agora não
+fr = Pas maintenant
+de = Nicht jetzt
+ja = 今はしない
+it = Non ora
+vi = Để sau
+ko = 나중에
+
+[report.send]
+note = The right answer of the question under report.send_logs, which sends the logs over the phone's data: beside report.not_now on one line, so short. An action in a button, Title Case in English. tight
+en = Send Logs
+zh-Hans = 发送日志
+es = Enviar
+pt-BR = Enviar
+fr = Envoyer
+de = Senden
+ja = 送信する
+it = Invia
+vi = Gửi
+ko = 보내기

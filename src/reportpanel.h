@@ -19,7 +19,9 @@ typedef enum {
 	REPORT_LOGS_NONE,      /* no line: no Wi-Fi, so nothing about logs */
 	REPORT_LOGS_SENDING,   /* "Sending logs..." in **text-dim** */
 	REPORT_LOGS_SENT,      /* a tick and "Logs sent" in **accent-ink** */
-	REPORT_LOGS_FAILED     /* "Logs not sent" in **text-dim** */
+	REPORT_LOGS_FAILED,    /* "Logs not sent" in **text-dim** */
+	REPORT_LOGS_LIMIT      /* "Too many reports. Try again later." in **warning**: the
+	                        * Board's five an hour from one network, reached */
 } report_logs;
 
 typedef struct {
