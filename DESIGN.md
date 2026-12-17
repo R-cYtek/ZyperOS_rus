@@ -3413,7 +3413,10 @@ question, 74 dp. *(My picks in the Android installer lab, 2026-12-16.)*
   All are ZyperOS's own system art (`res/system-art/original`). A picture
   that does not come leaves the line mark on the tile.
 - **Hidden folders**: a name that starts with a dot (`.media`, where covers
-  go) is not listed, unless Settings' **Show hidden folders** is on.
+  go) is not listed, unless Settings' **Show hidden folders** is on. A
+  Mac's own files (11.77, "A Mac's files": `._` twins, `.DS_Store`,
+  Spotlight's index, `__MACOSX`) are never listed, hidden folders shown or
+  not.
 - **The second card** *(My pick, second card lab, 2026-12-10: "Both":
   `portal=both`)*: on a handheld with a slot for one (the profile's
   `card_slots`, src/card2.h), the card is a place of its own after ROMs,
@@ -4289,6 +4292,16 @@ Where the kernel has no rchar (the Brick's and the Smart Pro's), the CPU
 time the check has taken stands in, which grows with its time the same way.
 The splash's `cardcheck.sh` does the measuring around each device's
 datapart, which runs the same check as before.
+
+The same check and repair (C3, the same screen) runs when the kernel
+refuses to mount the games partition though nothing marked it as not shut
+down cleanly *(2026-12-17: a second card a Mac had indexed, its records
+damaged, "failed to load alloc-bitmap"; the system card's own partition
+can be damaged the same way)*: datapart repairs it as it repairs a dirty
+one (fsck.exfat -p), says why in the card's check report, and mounts it
+again, once. What the repair could not mend stays unmounted, as before.
+ZyperOS cannot start without that partition and it is ZyperOS's own, so it
+is not asked, as a second card's repair is (11.32's Repair).
 
 `check-bootslow` holds all of it on the splash's own code and frames, and
 `check-genbootslow` the pictures; `check-cardcheck` the measuring and the
@@ -5251,7 +5264,9 @@ it deletes it, so nothing a stale number counted goes.
 
 **Measuring** (src/storage.h): allocated bytes, the clusters a file holds
 (128 KB on a 128 GB exFAT card), so the parts come to what the card says is
-used. A thread walks the card at the lowest CPU and I/O priority there is,
+used. A Mac's files (11.77, "A Mac's files") are no part's: not a system's,
+its art's, media's or ZyperOS's, never a song, a film or a port's folder,
+so their room is Other's, and Spotlight's index is not walked. A thread walks the card at the lowest CPU and I/O priority there is,
 only while the page is open, never while a game runs; each folder is kept
 with its time in `ZYPEROS_SHARED/storage.cache`, and a refresh lists again
 only the folders whose time moved, so the page opens at once with the last
@@ -5376,7 +5391,16 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   right after Cannot Be Read, only where the card is damaged: folders cannot
   be read, or its check found errors (cardslot's check after its last
   repair, else the one at its read). Never on the System Card's tab, never
-  on a sound card. Its caption "Fixes errors in the card's own records". A
+  on a sound card. *(2026-12-17, my R36S's stock card after a Mac indexed
+  it: its exFAT known, its mount refused by the kernel, "failed to load
+  alloc-bitmap", and the page had no way to mend it.)* A card whose mount
+  the kernel refused while its filesystem is one cardslot knows (cardslot's
+  `failed` with its `fs`) has no rows to put Repair in: its page says what
+  it has, and **A Repair** stands first at its foot, before B Back and L1
+  System Card; A asks the same question, and the same follows. Its mount
+  refused again after the repair: "It could not be repaired." and its page
+  as it was. A card with no filesystem cardslot knows (`unreadable`) has
+  none: A there is **deny**. Its caption "Fixes errors in the card's own records". A
   asks as Delete Game does, Cancel first (it loses what no press brings
   back): "Repair the Second Card", "It fixes the card's own records, so the
   folders can be read. A few damaged files may be cut.", Cancel and
@@ -5411,7 +5435,8 @@ cardslot's state says:
 | ejected | card out | "You can take the second card out" | "To read it again, pull it out and put it back." |
 | reading | card | "Reading the second card" | "Its page comes as soon as it is read." |
 | checking after a power cut | card | "Checking the second card" | "It was not ejected before the power went. A big card can take a few minutes." |
-| unreadable, or its mount failed | card | "This card cannot be read" | "ZyperOS reads cards formatted as exFAT, FAT32 or ext4." |
+| unreadable (no exFAT, FAT or ext on it) | card | "This card cannot be read" | "ZyperOS reads cards formatted as exFAT, FAT32 or ext4." |
+| its mount refused (its filesystem known) | card | "This card cannot be read" | "Its exFAT has errors, so it could not be opened. Repair can fix them.", and **A Repair** first at the foot |
 | lent to Flash Drive | card | "Flash Drive has the second card" | "It comes back here when Flash Drive ends." |
 
 The card pulled out or put in while the page is open: the tab follows the
@@ -5434,6 +5459,7 @@ and `--storage-sort size|az|last`, on a stand-in card of 128 GB nearly full;
 on a handheld with two slots (`--device r36s`) `--storage card2 [eject|both|system|other]`,
 `card2-off`, `card2-both`, `card2-ejecting`, `card2-busy`, `card2-out`,
 `card2-ejected`, `card2-reading`, `card2-checking`, `card2-unreadable`,
+`card2-failed` (and `card2-failed-repair`, its question),
 `card2-held`, `card2-first` and `card2-pop-joined|left|ejected`, on a
 stand-in second card of 256 GB from ROCKNIX, and `--press l1|r1` with
 `--shot-at` for a turn; on a handheld with one slot each is the page as it
@@ -11779,6 +11805,38 @@ on the system card, if the player is still on the home where the start put
 them; else the record waits for the next start. With the card not in, or
 its games not used, the record waits too; with its games read and the game
 not among them, the record is cleared.
+
+**A Mac's files** *(2026-12-17, my R36S's second card, the stock card,
+after a day in the Mac: the kernel refused it, "failed to load
+alloc-bitmap"; fsck.exfat found clusters its records called free though in
+use, the card's own damage, and Spotlight's index written onto them; my
+ask: "zyperos should be resistant to those mac files")*. macOS writes its
+own files on any card it mounts: an AppleDouble twin (`._Game.gba`) beside
+each file, a `.DS_Store` in each folder Finder showed, and at the card's
+top Spotlight's index (`.Spotlight-V100`), its event log (`.fseventsd`), its
+trash (`.Trashes`), `.TemporaryItems`, `.apdisk` and `.VolumeIcon.icns`; a
+zip made on a Mac carries `__MACOSX`. One rule says them (src/macfiles.h),
+and nothing ZyperOS reads on a card counts them: no game, port, song, film,
+cover, download or system comes from one, on either card; Storage counts
+them in no part (Other has their room), and File Transfer never lists them.
+The other firmwares hide them by the same dot rule (EmulationStation,
+MinUI, NextUI, muOS); none keeps a Mac from writing them.
+
+ZyperOS keeps a Mac from writing its index and its log on the cards it
+uses: `.metadata_never_index` at the card's top, which Spotlight takes as
+"never index this volume", and `.fseventsd/no_log`, which turns fseventsd's
+log of it off (Apple's File System Events guide; CircuitPython and Apple's
+own kext_tools write the same two). On the system card at every start
+(launch.sh's `card_marks`, after its sweep of a computer's files, which no
+longer takes `.fseventsd` with `no_log` alone in it for a Mac's visit); on
+a second card only when its games join the library (Use for Games on, or
+Add Its Games): a card kept for another system is only read, and its
+folders are written only by what its games ask (a cover, a rename, a
+delete), so nothing is put on one whose games are not used. Neither mark is
+made on a card mounted read-only, or over anything by that name, and no
+link by that name is followed. A Mac's index already on a second card
+stays: on a card whose records are wrong, deleting it would free clusters
+a game still holds; it is nothing's in every listing either way.
 
 **The repair Storage asks for** (cardslot's `repairing`): the card stays in
 its slot, so its games go grey as when it is out but nothing is said; A on

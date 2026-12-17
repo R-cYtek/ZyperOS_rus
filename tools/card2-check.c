@@ -61,6 +61,9 @@ static bool f_find(void *c, cs_part *o)
 static int f_start(void *c, const cs_part *p) { (void)c; (void)p; return 7; }
 static void f_stop(void *c, int pid) { (void)c; (void)pid; }
 static int f_mount(void *c, const cs_part *p) { (void)c; (void)p; return 0; }
+/* the kernel refusing the mount, as it refused a stock R36S card a Mac had
+ * indexed: "failed to load alloc-bitmap", EIO */
+static int f_mount_eio(void *c, const cs_part *p) { (void)c; (void)p; return EIO; }
 static int f_umount(void *c, bool d) { (void)c; (void)d; return 16; }
 static int f_umount_ok(void *c, bool d) { (void)c; (void)d; return 0; }
 static int f_repair(void *c, const cs_part *p) { (void)c; (void)p; return 8; }
@@ -78,6 +81,8 @@ int main(void)
 		.mount = f_mount, .umount = f_umount, .write = f_write, .now_ms = f_now, .log = f_log };
 	static const cs_ops ops2 = { .find = f_find, .check_start = f_start, .repair_start = f_repair, .check_stop = f_stop,
 		.mount = f_mount, .umount = f_umount_ok, .write = f_write, .now_ms = f_now, .log = f_log };
+	static const cs_ops ops3 = { .find = f_find, .check_start = f_start, .repair_start = f_repair, .check_stop = f_stop,
+		.mount = f_mount_eio, .umount = f_umount_ok, .write = f_write, .now_ms = f_now, .log = f_log };
 	char p[512], q[512], got[512];
 	card2_state st;
 	cs_machine m;
@@ -133,6 +138,24 @@ int main(void)
 		cs_check_done(&r, 7, 0);
 		ck(card2_parse(g_text, &st) && st.state == CARD2_MOUNTED && st.repaired == 1 && st.left == 0,
 		   "the repair's status and what is left, read back");
+	}
+	{
+		cs_machine r;
+
+		/* A mount the kernel refused: its filesystem read back with the
+		 * failure, which is what Storage offers Repair by (a known
+		 * filesystem); then the repair's statuses when it is refused again */
+		cs_start(&r, &ops3, &cfg, true);
+		ck(card2_parse(g_text, &st) && st.state == CARD2_FAILED && !strcmp(st.fs, "exfat") &&
+		   !strcmp(st.kind, "exFAT") && !strcmp(st.serial, "FF5F-F49F") && !*st.mount &&
+		   !strncmp(st.refused, "mount ", 6) && st.repaired == -1,
+		   "a mount refused, read back: failed, its filesystem known, the kernel's error");
+		cs_request(&r, CS_REQ_REPAIR);
+		ck(card2_parse(g_text, &st) && st.state == CARD2_REPAIRING, "its repair running, read back");
+		cs_check_done(&r, 8, 1);
+		cs_check_done(&r, 7, 4);
+		ck(card2_parse(g_text, &st) && st.state == CARD2_FAILED && st.repaired == 1 && st.left == 4 &&
+		   !strcmp(st.fs, "exfat"), "refused again after it: failed, the repair's statuses read back");
 	}
 	cs_removed(&m);
 	ck(card2_parse(g_text, &st) && st.state == CARD2_ABSENT && !*st.dev && !*st.serial && !st.size,

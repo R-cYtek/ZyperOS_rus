@@ -28,6 +28,13 @@ the mounted card a folder (ZYPEROS_CARD2) as ROCKNIX leaves one. Then:
     so it was not repaired."; something left: "Repaired, but some of it is
     still damaged."; nothing left: "Repaired. Every folder can be read." and
     no Repair row;
+  - a card whose mount the kernel refused (cardslot's "failed", its exFAT
+    known): "This card cannot be read", what it has, and A Repair at its
+    foot; A asks first (Cancel asks nothing), then "repair" on the FIFO and
+    "Repairing..." until the card is mounted and read, "Repaired. Every
+    folder can be read."; its mount refused again after a repair: "It
+    could not be repaired." and its page; a card with no filesystem
+    cardslot knows ("unreadable"): no Repair, A refused;
   - the card pulled out: "No card in TF2";
   - as the Pixel 2, whose profile has one slot, the same card in the same
     state: MENU's row the system card's alone, and Storage's page with no
@@ -263,8 +270,53 @@ def main():
         check(dw.until(lambda: w.at('Second Card') and w.state().get('focus') != 'Repair'), 'the message gone')
         check(not w.to('down', 'Repair', 'Second Card', most=12), 'and no Repair row: the card is sound')
 
+        print('a card whose mount the kernel refused, its exFAT known: Repair at its foot:')
+
+        def failed(seq, extra=''):
+            return (f'seq {seq}\nstate failed\nslot TF2\ndisk mmcblk1\ndev /dev/mmcblk1p1\nfs exfat\nkind exFAT\n'
+                    f'label GAMES\nserial {SERIAL}\nsize 255870000000\nrefused mount Input/output error\n{extra}')
+        dw.write_whole(state, failed(12))
+        check(dw.until(lambda: w.at('Second Card', 'This card cannot be read')), '"This card cannot be read"')
+        check(drawn(w, 'Repair can fix them') and drawn(w, 'Its exFAT has errors'),
+              'what it has, and that Repair can fix it')
+        check(drawn(w, 'Repair') and drawn(w, 'Back'), 'A Repair and B Back at its foot')
+        asked = len(fifo.lines)
+        check(w.step('a', 'Repair the Second Card', 'Cancel'), 'A: Repair\'s question, on Cancel')
+        check(w.step('a', 'Second Card', 'This card cannot be read') and fifo.lines[asked:] == [],
+              'Cancel: nothing asked of cardslot, its page again')
+
+        def failed_repair(seq_after, answer, said):
+            asked = len(fifo.lines)
+            ok = (w.step('a', 'Repair the Second Card', 'Cancel') and
+                  w.step('right', 'Repair the Second Card', 'Repair'))
+            w.press('a')
+            check(ok and dw.until(lambda: fifo.lines[asked:] == ['repair'], 10),
+                  f'A, Repair, A: cardslot asked "repair" ({fifo.lines[asked:]})')
+            check(dw.until(lambda: w.at('Second Card', 'Repairing...')), '"Repairing..." over its page')
+            dw.write_whole(state, f'seq {seq_after}\nstate repairing\nslot TF2\ndisk mmcblk1\nfs exfat\nkind exFAT\n')
+            check(w.at('Second Card', 'Repairing...'), '"repairing": it waits for cardslot, not for a time')
+            dw.write_whole(state, answer)
+            check(drawn(w, said), f'"{said}"')
+
+        print('repaired, mounted again still refused:')
+        failed_repair(14, failed(15, 'repaired 4\nleft 4\n'), 'It could not be repaired.')
+        check(dw.until(lambda: w.at('Second Card', 'This card cannot be read')), 'the message gone, its page again')
+        print('repaired, mounted and read:')
+        failed_repair(16, mounted(17, c2, 'repaired 1\nleft 0\n'), 'Repaired. Every folder can be read.')
+        check(dw.until(lambda: w.at('Second Card') and w.state().get('focus') != 'Repair' and
+                       not w.at('Second Card', 'This card cannot be read')), 'the message gone, the card\'s page')
+
+        print('a card with no filesystem cardslot knows: no Repair:')
+        dw.write_whole(state, 'seq 18\nstate unreadable\nslot TF2\ndisk mmcblk1\ndev \nlabel \nsize 255870000000\n')
+        check(dw.until(lambda: w.at('Second Card', 'This card cannot be read')), '"This card cannot be read"')
+        check(drawn(w, 'ZyperOS reads cards formatted as exFAT'), 'the formats it reads')
+        asked = len(fifo.lines)
+        w.press('a')
+        check(w.at('Second Card', 'This card cannot be read') and fifo.lines[asked:] == [],
+              'A: no question, nothing asked of cardslot')
+
         print('the card pulled out:')
-        dw.write_whole(state, 'seq 12\nstate absent\nslot TF2\ndisk mmcblk1\n')
+        dw.write_whole(state, 'seq 20\nstate absent\nslot TF2\ndisk mmcblk1\n')
         check(dw.until(lambda: w.at('Second Card', 'No card in TF2')), '"No card in TF2"')
         check(w.step('l1', 'System Card'), 'L1: the System Card\'s tab')
         s.stop()

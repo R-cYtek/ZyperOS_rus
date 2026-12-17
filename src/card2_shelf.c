@@ -10,7 +10,9 @@
 #include "ds/pop.h"
 #include "esmedia.h"
 #include "i18n.h"
+#include "macfiles.h"
 #include "panel.h"
+#include "pathat.h"
 #include "place.h"
 #include "shelfbuild.h"
 #include "storage.h"
@@ -22,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 
 /* What a listing is for, which says what its end says */
 typedef enum {
@@ -176,6 +179,24 @@ static void say_joined(const char *fact, const card2_listing *l)
 	say(UI_GLYPH_CARD, text);
 }
 
+/* A card whose games join the library is one ZyperOS uses: Spotlight's and
+ * fseventsd's marks at its top (src/macfiles.h), so a Mac it goes into next
+ * writes no index or log on it; on my R36S's stock card Spotlight's index
+ * went onto clusters its damaged records called free, and the kernel then
+ * refused the card. Never on a card whose games are not used: one kept for
+ * another system is only read (DESIGN.md 11.77). A Mac's index already on
+ * it stays: deleting it on a card whose records are wrong would free
+ * clusters a game still holds. */
+static void mark_card(void)
+{
+	int root = at_root(card2_mount_path()), made;
+
+	if (root < 0) return;
+	made = macfiles_mark(root);
+	close(root);
+	if (made > 0) fprintf(stderr, "card2: %d mark(s) against a Mac's index and log made at its top\n", made);
+}
+
 /* The library's listing replaced by `got` (emptied), and the shelves built
  * again with its games; NULL for none, its games leaving */
 static void hold(app *a, card2_listing *got, const char *serial)
@@ -190,6 +211,7 @@ static void hold(app *a, card2_listing *got, const char *serial)
 		snprintf(g_lib_serial, sizeof g_lib_serial, "%s", serial);
 		card2_lib_hold(&g_lib);
 		g_seen = true;
+		mark_card();
 	}
 	shelves_card2_rebuild(a);
 }

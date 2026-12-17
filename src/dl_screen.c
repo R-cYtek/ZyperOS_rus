@@ -13,6 +13,7 @@
 #include "ds/page.h"
 #include "home.h"
 #include "levels.h"
+#include "macfiles.h"
 #include "media_screen.h"
 #include "mediatex.h"
 #include "menu_pick.h"
@@ -1216,7 +1217,7 @@ static char **list_dir(const char *dir, int *n)
 	*n = 0;
 	if (!d) return NULL;
 	while ((e = readdir(d))) {
-		if (e->d_name[0] == '.') continue;
+		if (card_hidden_name(e->d_name)) continue;
 		if (*n == cap) {
 			char **nv = realloc(v, (size_t)(cap = cap ? cap * 2 : 64) * sizeof *v);
 

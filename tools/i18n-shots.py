@@ -2162,6 +2162,8 @@ for _name, _flags in {
     "storage-card2-reading": ["card2-reading"],
     "storage-card2-checking": ["card2-checking"],
     "storage-card2-unreadable": ["card2-unreadable"],
+    "storage-card2-failed": ["card2-failed"],
+    "storage-card2-failed-repair": ["card2-failed-repair"],
     "storage-card2-held": ["card2-held"],
     "storage-card2-first": ["card2-first"],
     "storage-card2-pop-joined": ["card2-pop-joined"],

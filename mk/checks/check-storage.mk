@@ -3,7 +3,8 @@ CHECKS += check-storage
 #| back) and the bar held to the clusters the files take; a second start reads the cache and lists
 #| no folder again, a game added lists its own folder alone, a cache it cannot read is measured
 #| again; the walk on its thread ends and stops when asked; Unused Art and Old Save States delete
-#| exactly their files. The second card: its systems where the library reads them, its games and
+#| exactly their files; a Mac's files (._ twins, .DS_Store, __MACOSX, Spotlight's index, fseventsd's
+#| log) in no part, no song, film or port folder, their room Other's. The second card: its systems where the library reads them, its games and
 #| art, its own cache by its serial (never another card's, never the system card's), and Games on
 #| Both Cards taking only the second card's copy and its art, never the system card's copy, a save
 #| or a state; a second card whose games root or system folder is a link to the system card's only

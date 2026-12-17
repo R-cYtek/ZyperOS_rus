@@ -13,8 +13,11 @@ ROCKNIX leaves one: roms/gba with two games of its own and one the system
 card has too, and roms/gbc, a system the system card has no game for.
 Then:
   - the card in at the start: the question over the home, "A second card is
-    in TF2", the cursor on Add Its Games; A: "3 games joined from the second
-    card", and the home has the Game Boy Color, the second card's alone;
+    in TF2", the cursor on Add Its Games, nothing written on the card yet; A:
+    "3 games joined from the second card", Spotlight's and fseventsd's marks
+    at its top (src/macfiles.h), and the home has the Game Boy Color, the
+    second card's alone; a Mac's files on it (._ twins, .DS_Store, its
+    Spotlight index, a __MACOSX folder) none of its games;
   - on the GBA shelf, the second card's games, named as its gamelist.xml
     names them; X on one: the details' Card row says Second Card; the game
     on both cards is there once;
@@ -37,7 +40,8 @@ Then:
     no card in, nothing starts and the record stays for the next start; a
     game on neither card: its record cleared once the card's games join;
   - another card (a new serial), Not Now: "Not now: Storage can add it
-    later", none of its games, and no question at the next start;
+    later", none of its games, and no question at the next start; nothing
+    written on it, no mark at its top, its games not used;
   - a card with an OpenBOR game (run as a program: a port's request), and
     one with a PICO-8 cart, each joined, then the game a FIFO and the cart a
     link to the system card, as an ext4 card can have them: A on each is
@@ -183,6 +187,17 @@ def main():
         for g in MINE + [both]:
             (c2 / 'roms/gba' / g).write_bytes(b'\0' * 4096)
         (c2 / 'roms/gbc/Tidepool (USA).gbc').write_bytes(b'\0' * 4096)
+        # A Mac had it: its twins, Finder's .DS_Store, Spotlight's index and
+        # a zip's __MACOSX, none of them a game (src/macfiles.h)
+        for g in MINE:
+            (c2 / 'roms/gba' / ('._' + g)).write_bytes(b'\0' * 4096)
+        (c2 / 'roms/gba/.DS_Store').write_bytes(b'\0' * 64)
+        (c2 / 'roms/gba/__MACOSX').mkdir()
+        (c2 / 'roms/gba/__MACOSX' / ('._' + MINE[0])).write_bytes(b'\0' * 4096)
+        (c2 / 'roms/gba/__MACOSX/Extra (USA).gba').write_bytes(b'\0' * 4096)
+        (c2 / '.Spotlight-V100/Store-V2').mkdir(parents=True)
+        (c2 / '.Spotlight-V100/Store-V2/Game (USA).gba').write_bytes(b'\0' * 4096)
+        marks = (c2 / '.metadata_never_index', c2 / '.fseventsd/no_log')
         # ROCKNIX's names for its games, in its gamelist.xml
         (c2 / 'roms/gba/gamelist.xml').write_text(
             '<?xml version="1.0"?>\n<gameList>\n  <game>\n    <path>./Moss Garden (World).gba</path>\n'
@@ -205,9 +220,13 @@ def main():
         w = s.walk
         check(w.up() and dw.until(lambda: w.at(ASK), 20), f'the question over the home: "{ASK}"')
         check(w.at(ASK, 'Add Its Games'), 'its cursor on Add Its Games')
+        check(not any(m.exists() for m in marks), 'asked, not answered: nothing written on the card')
         w.press('a')
         check(drawn(w, '3 games joined from the second card'),
-              '"3 games joined from the second card": two GBA games and the Game Boy Color\'s')
+              '"3 games joined from the second card": two GBA games and the Game Boy Color\'s, '
+              'none of a Mac\'s files')
+        check(all(m.is_file() for m in marks),
+              'its games joined: .metadata_never_index and .fseventsd/no_log at its top')
         check(not any(PUT_IN in d for d in w.drawn()), 'in at the start: no "Next time, put it in..."')
         check(dw.until(lambda: w.at('systems'), 10) and home_has(w, 'GBC'),
               'the home has the Game Boy Color, the second card\'s alone')
@@ -363,6 +382,9 @@ def main():
         dw.write_whole(state, mounted(SERIAL))
 
         print('another card, Not Now:')
+        for m in marks:
+            m.unlink()
+        (c2 / '.fseventsd').rmdir()
         dw.write_whole(state, mounted(OTHER))
         s = start('r36s', 'other')
         w = s.walk
@@ -376,6 +398,8 @@ def main():
         check(w.up('systems') and dw.until(lambda: 'its games not used' in s.log.read_text(errors='replace')) and
               not w.at(ASK) and ASK not in w.drawn(), 'the next start: not asked again, its games not used')
         s.stop()
+        check(not any(m.exists() for m in marks) and not (c2 / '.fseventsd').exists(),
+              'its games not used: no mark written on it, as on any card kept for another system')
 
         print('a card joined, then its game a FIFO; another, then its cart a link:')
         cases = (('3333-CCCC', 'OpenBOR', 'OPENBOR', 'Brawl (World).pak', 'fifo'),
