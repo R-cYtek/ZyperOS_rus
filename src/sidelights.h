@@ -146,6 +146,36 @@ const char *side_rest_effect_note(side_rest_effect e);
 const char *side_glow_name(side_glow g);
 const char *side_glow_note(void);
 
+/* ---- one light, two colours ----------------------------------------------------
+ *
+ * Where the lights are one LED that shows one colour while its line is high
+ * and another while it is low, never dark (the R36S's red and green, gpio2
+ * PB5), and the board's device tree names both on that LED's node
+ * (led-high-color, led-low-color, as two stock R36S trees name them),
+ * LED Lights' page has, under its parts and a rule, Color: the colour the
+ * light shows at rest, the low one as it ships or the high one, as the
+ * stock firmware's "Change LED to Red/Green" scripts set it (DESIGN.md
+ * 11.27). Each part then shows in the other colour (plastron's gauge,
+ * lights_one).
+ *
+ * Kept as one bit above the rest settings, written as "one=red" (the light
+ * lit: the gauge's LED is red:status, lit red) only when it is the high
+ * colour, so a card that never had it keeps the line it had. */
+typedef struct {
+	int high, low;   /* each a Color choice: 1 + an accent's place in DS_ACCENT */
+} side_one;
+
+bool side_one_lit(side_lights on);
+side_lights side_one_put(side_lights on, bool lit);
+
+/* The light's two colours, as the tree names them: the first LED in
+ * <root>/sys/class/leds whose device's node (its of_node, gpio-leds' node)
+ * has a child naming both, each an accent's id (DESIGN.md 3.5: "red",
+ * "green", "blue"). False where no LED's node names two such colours: no
+ * Color row. `root` NULL or "" is the handheld's own; a computer's checks
+ * and shots give a tree of stand-ins. */
+bool side_one_read(const char *root, side_one *out);
+
 /* ---- what the launcher tells the gauge --------------------------------------
  *
  * Beside the setting, the launcher sends plastron's gauge one line for each

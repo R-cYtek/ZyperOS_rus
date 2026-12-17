@@ -109,6 +109,11 @@ static int rest_word(struct lights_cfg *c, const char *w)
 		snprintf(c->unlit, sizeof c->unlit, "%s", w + 6);
 		return 1;
 	}
+	/* One light's colour at rest (lights.h, lights_one) */
+	if (!strncmp(w, "one=", 4)) {
+		c->one_red = !strcmp(w + 4, "red");
+		return 1;
+	}
 	return 0;
 }
 
@@ -124,6 +129,7 @@ void lights_parse(struct lights_cfg *c, const char *text)
 	c->rgb = 0;
 	c->glow = GLOW_MEDIUM;
 	c->unlit[0] = '\0';
+	c->one_red = 0;   /* green at rest, as before */
 	more = PARTS_AFTER_AUTO;
 	for (p = strtok_r(buf, " \t\r\n", &save); p; p = strtok_r(NULL, " \t\r\n", &save)) {
 		int on = *p != '-';
@@ -746,8 +752,11 @@ int lights_one(const struct lights_cfg *c, struct lights_state *s, long now, int
 		red = L_RED;
 
 	*wait = w;
-	return red;
+	/* Red at rest: every colour the other one, so each part shows in green */
+	return red ^ lights_one_rest(c);
 }
+
+int lights_one_rest(const struct lights_cfg *c) { return c->one_red ? L_RED : 0; }
 
 void lights_one_parts(struct lights_cfg *c) { c->level = c->battery = 0; }
 

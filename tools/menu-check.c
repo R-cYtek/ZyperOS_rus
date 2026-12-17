@@ -4123,6 +4123,31 @@ static void lights_row(void)
 		   "no lights: no rows");
 	}
 
+	/* One light whose tree names its two colours (the R36S's red and
+	 * green): under the parts, a rule and Color with the colour at rest;
+	 * Red changes no part and the count says nothing of it */
+	{
+		const side_lights one = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER);
+		const side_one rg = { 7, 2 };   /* DS_ACCENT: red the 7th, green the 2nd */
+		menu_row rest[LIGHTS_REST_ROWS];
+		int rids[LIGHTS_REST_ROWS];
+
+		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, rg, rest, rids);
+		ck(n == 2 && rids[0] == LR_NONE && !rest[0].label && !rest[0].live && rids[1] == LR_ONE && rest[1].live,
+		   "a rule, then Color");
+		ck(!strcmp(lbl(&rest[1]), "Color") && !strcmp(val(&rest[1]), "Green"),
+		   "a new card: Color Green, as the light always was");
+		n = sys_menu_lights_one_rows(side_one_put(LIGHTS_DEFAULT, true), rg, rest, rids);
+		ck(n == 2 && !strcmp(val(&rest[1]), "Red"), "Red: says Red");
+		ck(!strcmp(side_lights_value(side_one_put(LIGHTS_DEFAULT, true), one, buf, sizeof buf), "All on"),
+		   "LED Lights' value counts the parts alone");
+		n = sys_menu_lights_rows(side_one_put(LIGHTS_DEFAULT, true), one, page, ids);
+		ck(n == 4 && !strcmp(val(&page[0]), "On") && !strcmp(val(&page[3]), "On"), "the parts' rows as they were");
+		n = sys_menu_lights_one_rows(side_one_put(LIGHTS_DEFAULT, true), (side_one){ 7, 4 }, rest, rids);
+		ck(!strcmp(val(&rest[1]), "Red") && (n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, (side_one){ 7, 4 }, rest, rids)) == 2 &&
+		   !strcmp(val(&rest[1]), "Blue"), "a tree that says blue low: Blue and Red");
+	}
+
 	/* RGB lights (DESIGN.md 11.27): under the parts, a rule and the look at
 	 * rest, Color, Effect and Brightness, then each zone On or Off; the
 	 * look's settings change no part and the parts' count says nothing of

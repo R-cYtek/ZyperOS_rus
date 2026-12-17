@@ -2,6 +2,7 @@
 /* See sidelights.h. */
 #include "sidelights.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -33,6 +34,7 @@ const char *side_lights_part_name(side_light_part p)
 #define GLOW_SHIFT  14
 #define UNLIT_SHIFT 16
 #define REST_WORDS  ((side_lights)0xfffu << REST_SHIFT)   /* every rest bit */
+#define ONE_LIT     ((side_lights)1u << 20)   /* one light: its high colour at rest */
 
 /* What the line needs that the setting does not hold (side_lights_env) */
 static unsigned g_accent_rgb = 0xbef23c;   /* lime, the accent as it ships */
@@ -86,6 +88,62 @@ const char *side_rest_color_id(int color)
 	return color > 0 && color <= DS_ACCENTS ? DS_ACCENT_ID[color - 1] : "accent";
 }
 
+/* ---- one light, two colours ---- */
+bool side_one_lit(side_lights on) { return (on & ONE_LIT) != 0; }
+
+side_lights side_one_put(side_lights on, bool lit) { return lit ? on | ONE_LIT : on & ~ONE_LIT; }
+
+/* <node>/<child>/<prop>, a device-tree string ("green\0"), as a Color
+ * choice: 1 + its accent's place in DS_ACCENT, 0 for none or another word */
+static int tree_color(const char *node, const char *child, const char *prop)
+{
+	char path[600], word[24];
+	ssize_t n;
+	int fd, i;
+
+	snprintf(path, sizeof path, "%s/%s/%s", node, child, prop);
+	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) return 0;
+	n = read(fd, word, sizeof word - 1);
+	close(fd);
+	if (n <= 0) return 0;
+	word[n] = '\0';
+	word[strcspn(word, "\n")] = '\0';   /* a stand-in's line, the tree's NUL */
+	for (i = 0; i < DS_ACCENTS; i++)
+		if (!strcmp(word, DS_ACCENT_ID[i])) return i + 1;
+	return 0;
+}
+
+bool side_one_read(const char *root, side_one *out)
+{
+	char leds[300], node[600];
+	struct dirent *l, *k;
+	bool found = false;
+	DIR *dl, *dk;
+
+	snprintf(leds, sizeof leds, "%s/sys/class/leds", root ? root : "");
+	if (!(dl = opendir(leds))) return false;
+	while (!found && (l = readdir(dl))) {
+		if (l->d_name[0] == '.') continue;
+		/* The LED's device is the gpio-leds node; each LED a child of it */
+		snprintf(node, sizeof node, "%s/%s/device/of_node", leds, l->d_name);
+		if (!(dk = opendir(node))) continue;
+		while (!found && (k = readdir(dk))) {
+			side_one o;
+
+			if (k->d_name[0] == '.') continue;
+			o.high = tree_color(node, k->d_name, "led-high-color");
+			o.low = tree_color(node, k->d_name, "led-low-color");
+			if (o.high && o.low && o.high != o.low) {
+				*out = o;
+				found = true;
+			}
+		}
+		closedir(dk);
+	}
+	closedir(dl);
+	return found;
+}
+
 /* The accents' names, in DS_ACCENT's order, as Theme names them */
 static const str_id ACCENT_NAME[DS_ACCENTS] = {
 	S_LOOK_ACCENT_LIME, S_LOOK_ACCENT_GREEN, S_LOOK_ACCENT_TEAL, S_LOOK_ACCENT_BLUE,
@@ -133,14 +191,18 @@ static const char *value_of(const char *w, size_t n, const char *key, size_t *vn
 
 static bool same(const char *v, size_t n, const char *word) { return strlen(word) == n && !strncmp(v, word, n); }
 
-/* A rest word into *r: true when the word was one ("rgb=" is the line's
- * for the gauge, and read here as nothing) */
-static bool rest_word(const char *w, size_t n, side_rest *r)
+/* A rest word into *r, or *one for "one=": true when the word was one
+ * ("rgb=" is the line's for the gauge, and read here as nothing) */
+static bool rest_word(const char *w, size_t n, side_rest *r, bool *one)
 {
 	const char *v;
 	size_t vn;
 	int i;
 
+	if ((v = value_of(w, n, "one", &vn))) {
+		*one = same(v, vn, "red");
+		return true;
+	}
 	if ((v = value_of(w, n, "rest", &vn))) {
 		r->effect = SL_REST_OFF;
 		for (i = 0; i < SL_REST_EFFECTS; i++)
@@ -181,7 +243,7 @@ side_lights side_lights_parse(const char *text)
 {
 	side_lights on = (1u << LP_BAR) | (1u << LP_LOW);
 	side_rest rest = SIDE_REST_DEFAULT;
-	bool newer = true, first = true;
+	bool newer = true, first = true, one = false;
 	const char *p = text ? text : "";
 
 	for (;;) {
@@ -193,7 +255,7 @@ side_lights side_lights_parse(const char *text)
 		n = strcspn(p, " \t\r\n");
 		if (!n) break;
 		/* The rest words, which are no part and change none */
-		if (!first && rest_word(p, n, &rest)) { p += n; continue; }
+		if (!first && rest_word(p, n, &rest, &one)) { p += n; continue; }
 		if (first) {
 			first = false;
 			if (n == 4 && !strncmp(p, "auto", 4)) { p += n; continue; }
@@ -212,7 +274,7 @@ side_lights side_lights_parse(const char *text)
 		p += n;
 	}
 	if (newer) on |= NEWER;
-	return side_rest_put(on & LIGHTS_ALL, rest);
+	return side_one_put(side_rest_put(on & LIGHTS_ALL, rest), one);
 }
 
 void side_lights_line(side_lights on, char *out, size_t cap)
@@ -247,6 +309,8 @@ void side_lights_line(side_lights on, char *out, size_t cap)
 			any = true;
 		}
 	}
+	used = strlen(out);
+	if (side_one_lit(on)) snprintf(out + used, cap - used, " one=red");
 }
 
 const char *side_lights_value(side_lights on, side_lights parts, char *buf, size_t cap)

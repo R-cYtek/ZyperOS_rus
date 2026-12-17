@@ -4621,6 +4621,30 @@ say four levels or eight steps, and the one it could say, under 10%, is Low
 Battery's. Nor is L2+R2: there L2 and R2 are game keys. Its page has four
 rows, and "All on" counts those four (its profile's side_lights).
 
+**The one light's Color** (2026-12-17, my ask: the R36S's light from green
+to red, as its stock firmware's "Change LED to Red.sh" does it, for 1.1.2).
+Where the lights are one LED of two colours and the board's device tree
+names both on its node (`led-high-color` and `led-low-color`, the words two
+stock R36S trees give them; ZyperOS's R36S tree says red and green), the
+page has, under its four rows and a rule, **Color**: Green (as it ships, the
+light as it always was) or Red, the colour the light shows when it has
+nothing else to say. Left, Right or A step it, heard as a ring, a dot in the
+colour before the value as on the RGB lights' Color. It is written to the
+card at once and the gauge reads it again, so the light turns as the row
+does; the gauge sets it at its start,
+as the stock card's `fix_power_led` sets the chosen colour at every start
+(the kernel lights it green from its probe until then). With Red, every part
+is the other colour, so none is lost in the red: green while it charges and
+red when full, a green flash on a low battery at the same times, the wave's
+filling half and Done's top green, the sparkle green and red in turn; MENU's
+previews the same. As the gauge stops (a shutdown) the light keeps its
+colour at rest, as a stock card's does. The choices' names are the tree's
+words by Theme's accent names (3.5), so a tree that says blue low shows
+Blue. Kept on the same line, `one=red`, written only for Red. The clone
+boards' light, one red LED on their own trees, names no colours: no Color
+row there, and the gauge keeps it dark at rest whatever a card carried over
+says.
+
 - **Charging Bar**, on the cable: the lights held for each full quarter, then
   one more every 400 ms up to all four, and again, in games as on the shelf
   ("Moving, as today"). Still at all four when full, and still at the level

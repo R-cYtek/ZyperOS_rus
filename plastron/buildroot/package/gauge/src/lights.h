@@ -56,6 +56,13 @@ struct lights_cfg {
 	unsigned rgb;
 	int glow;
 	char unlit[64];
+
+	/* One light that is red or green (lights_one): its colour at rest,
+	 * MENU > LED Lights' Color where the board's device tree names the
+	 * light's two colours. 0 as it ships: green, the line low; 1 for
+	 * "one=red": red, the line high, as the stock firmware's "Change LED to
+	 * Red.sh" sets it. An older gauge leaves the word alone. */
+	int one_red;
 };
 
 enum { REST_OFF, REST_STEADY, REST_BREATHE };
@@ -187,9 +194,20 @@ int lights_level_bits(int pct);
  * Low Battery's (lights_one_parts turns them off). L2+R2 is not offered
  * there (ZyperOS's R36S profile), and is ignored.
  *
+ * With its colour at rest red ("one=red", cfg's one_red), as the stock
+ * firmware's red setting keeps it, every colour above is the other one: red
+ * the rest, and each part in green (green while it charges and red when
+ * full, a green flash on a low battery, the wave's filling half green), so
+ * no part is lost in the colour at rest.
+ *
  * L_RED for red, 0 for green; *wait as lights_frame's.
  */
 int lights_one(const struct lights_cfg *c, struct lights_state *s, long now, int *wait);
+
+/* The one light with nothing to say: its colour at rest, L_RED or 0. What
+ * the gauge leaves on it as it stops (gauge.c, SIGTERM), as a stock card's
+ * light keeps its colour to the end. */
+int lights_one_rest(const struct lights_cfg *c);
 
 /* The setting as one light reads it: Battery Level and Volume and Brightness
  * off whatever the line says, so their lines are not taken (a level line

@@ -139,6 +139,8 @@ const device_profile device_profile_r36s = {
 	 * Battery Level's four steps or the volume's eight (docs/devices/
 	 * r36s.md, "The light") */
 	.side_lights = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER),
+	/* ...on one LED of two colours: LED Lights' Color where its tree names them */
+	.one_light = true,
 	/* A USB adapter on the OTG port, as the Pixel 2 takes one (docs/devices/
 	 * r36s.md, "Wi-Fi"). Most boards have no radio of their own; some, the
 	 * R36S-V22 for one, have an RTL8723BU soldered on the OTG port's own USB

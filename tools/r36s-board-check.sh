@@ -95,7 +95,16 @@ grep -q 'gpios = <&gpio2 RK_PB5 GPIO_ACTIVE_HIGH>;' "$L" && grep -q 'color = <LE
 	grep -q 'function = LED_FUNCTION_STATUS;' "$L" && grep -q 'default-state = "off";' "$L" &&
 	ok "the light: gpio2 PB5 active high, red:status, green from the probe" ||
 	bad "ZyperOS's tree has no red:status LED on <&gpio2 RK_PB5 GPIO_ACTIVE_HIGH>, off at the probe"
+# Its two colours on its node, in the words two stock trees give them
+# (R36S-V22 2534, R36S-V30 2603: led-high-color, led-low-color), which the
+# launcher (LED Lights' Color) and the gauge read: red high, green low, as
+# the stock scripts write them. Only this LED names them.
+grep -q 'led-high-color = "red";' "$L" && grep -q 'led-low-color = "green";' "$L" &&
+	ok "its colours on its node: red high, green low (LED Lights' Color)" ||
+	bad "ZyperOS's tree's light does not name led-high-color \"red\" and led-low-color \"green\""
 rm -f "$L"
+[ "$(code "$Z" | grep -c 'led-low-color')" = 1 ] && [ "$(code "$Z" | grep -c 'led-high-color')" = 1 ] ||
+	bad "ZyperOS's tree names the light's colours on more than its one LED"
 code "$R" | grep -q 'leds: gpio-leds {' &&
 	ok "ROCKNIX's tree has the gpio-leds node (&leds) that ZyperOS's tree adds to" ||
 	bad "ROCKNIX's tree has no leds: gpio-leds for ZyperOS's tree to add to"

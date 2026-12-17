@@ -482,6 +482,79 @@ static void previews(void)
 	      "a second across the wrap");
 }
 
+/* One light, two colours (side_one): the Color bit and its word, as
+ * plastron's gauge reads it, and the two colours read from a stand-in of
+ * each board's tree under /sys/class/leds, as the kernel shows it */
+static void one_light(void)
+{
+	char l[SIDE_LIGHTS_LINE_MAX], root[] = "/tmp/sidelights-one.XXXXXX", sh[512];
+	struct lights_cfg c;
+	side_lights on;
+	side_one o;
+
+	on = side_one_put(LIGHTS_DEFAULT, true);
+	CHECK(side_one_lit(on) && !side_one_lit(LIGHTS_DEFAULT) && !side_one_lit(side_one_put(on, false)),
+	      "the bit: on, and off again");
+	CHECK(side_lights_parts(on) == LIGHTS_DEFAULT && side_rest_of(on).effect == SL_REST_OFF &&
+	      side_one_put(side_rest_put(LIGHTS_DEFAULT, (side_rest){ SL_REST_BREATHE, 4, SL_GLOW_HIGH, 3 }), true) ==
+	      side_rest_put(on, (side_rest){ SL_REST_BREATHE, 4, SL_GLOW_HIGH, 3 }),
+	      "it changes no part and no rest setting, nor they it");
+	side_lights_line(on, l, sizeof l);
+	CHECK(!strcmp(l, "auto level done cheer -battery one=red"), "Red: the line says one=red: \"%s\"", l);
+	lights_parse(&c, l);
+	CHECK(c.one_red && c.bar && c.low && c.level && c.done && c.cheer && !c.battery,
+	      "and the gauge reads it so, every part as it was");
+	CHECK(side_lights_parse(l) == on, "read back the same");
+	side_lights_line(LIGHTS_DEFAULT, l, sizeof l);
+	lights_parse(&c, l);
+	CHECK(!strstr(l, "one=") && !c.one_red, "Green, as it ships: no word, the line it always was: \"%s\"", l);
+	CHECK(!side_one_lit(side_lights_parse("auto one=green")) && !side_one_lit(side_lights_parse("auto one=")) &&
+	      side_one_lit(side_lights_parse("off -done one=red")) &&
+	      side_lights_parts(side_lights_parse("off -done one=red")) == side_lights_parts(side_lights_parse("off -done")),
+	      "another word: green; the word changes no part");
+	side_lights_line(side_lights_flip(on, LP_CHEER), l, sizeof l);
+	CHECK(side_one_lit(side_lights_parse(l)) && !side_lights_has(side_lights_parse(l), LP_CHEER),
+	      "a part turned off keeps Red: \"%s\"", l);
+
+	/* Each board's tree, as /sys/class/leds/<led>/device/of_node shows it:
+	 * the gpio-leds node, each LED a child, a string property a word and a
+	 * NUL. The R36S's tree (rk3326-gameconsole-r36s-zyperos.dts): red:status
+	 * on led-1, which names red and green, beside led-0, the heartbeat that
+	 * names none. A clone's (the clone and Y3506 trees): red:status on led-2,
+	 * no colours. The Pixel 2's: battery0 to battery4, no colours. */
+	if (!mkdtemp(root)) { CHECK(0, "no folder for the stand-in trees"); return; }
+#define SH(...) do { snprintf(sh, sizeof sh, __VA_ARGS__); CHECK(system(sh) == 0, "%s", sh); } while (0)
+#define LED(name) "%s/sys/class/leds/" name "/device/of_node"
+	SH("mkdir -p " LED("red:status") "/led-0 " LED("red:status") "/led-1 " LED("blue:heartbeat"), root, root, root);
+	SH("printf 'red\\0' > " LED("red:status") "/led-1/led-high-color", root);
+	SH("printf 'green\\0' > " LED("red:status") "/led-1/led-low-color", root);
+	SH("printf 'status\\0' > " LED("red:status") "/led-1/function", root);
+	memset(&o, 0, sizeof o);
+	CHECK(side_one_read(root, &o) && !strcmp(side_rest_color_id(o.high), "red") &&
+	      !strcmp(side_rest_color_id(o.low), "green") && !strcmp(side_rest_color_name(o.low), "Green") &&
+	      !strcmp(side_rest_color_name(o.high), "Red"),
+	      "the R36S's tree: red high, green low (%d, %d)", o.high, o.low);
+	SH("printf 'blue\\0' > " LED("red:status") "/led-1/led-low-color", root);
+	CHECK(side_one_read(root, &o) && !strcmp(side_rest_color_name(o.low), "Blue"),
+	      "a tree that says blue low, as two stock trees do: Blue");
+	SH("printf 'amber\\0' > " LED("red:status") "/led-1/led-low-color", root);
+	CHECK(!side_one_read(root, &o), "a colour that is no accent's: no Color row");
+	SH("printf 'red\\0' > " LED("red:status") "/led-1/led-low-color", root);
+	CHECK(!side_one_read(root, &o), "the same colour twice: no Color row");
+	SH("rm %s/sys/class/leds/red:status/device/of_node/led-1/led-low-color", root);
+	CHECK(!side_one_read(root, &o), "one colour named: no Color row");
+	SH("rm -r %s/sys && mkdir -p " LED("red:status") "/led-0 " LED("red:status") "/led-2", root, root, root);
+	SH("printf 'status\\0' > " LED("red:status") "/led-2/function", root);
+	CHECK(!side_one_read(root, &o), "a clone's tree, one red LED: no Color row");
+	SH("rm -r %s/sys && mkdir -p " LED("battery0") "/battery0 " LED("battery4") "/battery4", root, root, root);
+	CHECK(!side_one_read(root, &o), "the Pixel 2's four lights: no Color row");
+	SH("rm -r %s/sys", root);
+	CHECK(!side_one_read(root, &o) && !side_one_read("/nonexistent-root", &o), "no lights at all: none");
+	SH("rmdir %s", root);
+#undef LED
+#undef SH
+}
+
 int main(void)
 {
 	setting();
@@ -493,6 +566,7 @@ int main(void)
 	moves();
 	previews();
 	rest();
+	one_light();
 	printf("sidelights-check: %d checks, %d failed\n", checks, fails);
 	return fails != 0;
 }

@@ -1852,6 +1852,14 @@ check-gauge:
 		-o build-native/gauge-check plastron/buildroot/package/gauge/src/check.c \
 		plastron/buildroot/package/gauge/src/lights.c && build-native/gauge-check
 
+# The same gauge run as the R36S runs it, its own board file with each path
+# moved to stand-in files, its light a plain file for red:status's
+# brightness beside a stand-in of the LED's tree node (tools/gauge-run-check.sh).
+# Linux only: signalfd and netlink, as on the device.
+check-gauge-run:
+	@sh tools/gauge-run-check.sh plastron/buildroot/package/gauge/src \
+		plastron/buildroot/board/r36s/rootfs-overlay/etc/default/gauge
+
 # The TrimUI Smart Pro's controls (tools/sppad.h): frames found in its two
 # halves' serial streams however the reads cut them and whatever junk comes
 # first, every press said (one a frame long too), the buttons as the keys the

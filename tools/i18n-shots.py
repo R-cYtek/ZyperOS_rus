@@ -1263,6 +1263,10 @@ EXTRA.setdefault("lights-color", ("demo", "PS1", ["--lights-pick", "7", "--pick-
 for _i, _name in enumerate(("off", "steady", "breathe")):
     EXTRA.setdefault("lights-effect-" + _name, ("demo", "PS1", ["--lights-pick", "8", "--pick-at", str(_i)]))
 EXTRA.setdefault("lights-glow", ("demo", "PS1", ["--lights-pick", "9", "--pick-at", "2"]))
+# ...and where the lights are one LED of two colours (the R36S's, its
+# profile's one_light), Color under the four parts, the cursor on it: read from a stand-in of the R36S tree's light (LIGHT_TREES); the
+# other handhelds' pages are as lights-page draws them
+EXTRA.setdefault("lights-one", ("demo", "PS1", ["--lights-page", "5"]))
 for _name, _flags in (("home-recents", []), ("shelf-recents", ["--screen", "games"]),
                       # when each was last played, under its name, in every View
                       ("shelf-recents-grid", ["--screen", "games", "--view", "grid"]),
@@ -2133,6 +2137,15 @@ BATTERY_DIRS = {
 for _name in BATTERY_DIRS:
     EXTRA.setdefault(_name, ("demo", "PS1", ["--about", "1"]))
 
+# A shot's stand-in of the device tree's lights, as /sys/class/leds shows them
+# (ZYPEROS_DEVTOOLS_ROOT, src/sidelights.h's side_one_read): the R36S's
+# red:status, which names its two colours on its node, as
+# rk3326-gameconsole-r36s-zyperos.dts has them
+LIGHT_TREES = {
+    "lights-one": {"sys/class/leds/red:status/device/of_node/led-1/led-high-color": "red\0",
+                   "sys/class/leds/red:status/device/of_node/led-1/led-low-color": "green\0"},
+}
+
 # About's second page on a handheld whose start named its panel (the start's
 # marks, ABOUT_BOOT_MARKS in src/about.h, in the shot's ZYPEROS_FLAG_DIR):
 # its seventh row, Panel, walked into view
@@ -2720,6 +2733,12 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 for _f, _text in BATTERY_DIRS[name].items():
                     (bat / _f).write_text(_text)
                 env["ZYPEROS_BATTERY_DIR"] = str(bat)
+            if name in LIGHT_TREES:
+                tree = Path(tmp) / ("tree-" + name)
+                for _f, _text in LIGHT_TREES[name].items():
+                    (tree / _f).parent.mkdir(parents=True, exist_ok=True)
+                    (tree / _f).write_text(_text)
+                env["ZYPEROS_DEVTOOLS_ROOT"] = str(tree)
             if name in BOOT_MARKS:
                 flags = Path(tmp) / ("flags-" + name)
                 flags.mkdir(exist_ok=True)

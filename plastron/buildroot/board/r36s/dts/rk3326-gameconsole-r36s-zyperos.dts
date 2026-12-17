@@ -53,6 +53,15 @@
  * drives it for MENU > Side Lights (package/gauge, lights_one; its board's
  * etc/default/gauge, ONE_LIGHT). Green from the kernel's probe, as the gauge
  * shows it with nothing to say (docs/devices/r36s.md, "The light").
+ *
+ * Its two colours, the line high and low, in the words two stock trees
+ * give them on their gpio_leds node (R36S-V22 2534 and R36S-V30 2603:
+ * led-gpio <&gpio2 RK_PB5 0>, led-high-color, led-low-color). Those two
+ * say "blue" low, as lcdyk0517/arkos4clone's R36S trees do; the stock
+ * scripts above and my R36S-V21 show green. The launcher reads them here
+ * (src/sidelights.h, side_one_read): MENU > LED Lights' Color, the light's
+ * colour at rest, is offered only where the light's node names both, so
+ * not on the clone trees' one red LED.
  */
 &leds {
 	red_green_led: led-1 {
@@ -60,6 +69,8 @@
 		function = LED_FUNCTION_STATUS;
 		gpios = <&gpio2 RK_PB5 GPIO_ACTIVE_HIGH>;
 		default-state = "off";
+		led-high-color = "red";
+		led-low-color = "green";
 	};
 };
 

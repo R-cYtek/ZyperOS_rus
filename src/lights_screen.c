@@ -41,7 +41,12 @@
  * Brightness, each opening its list on A, and each zone a switch. Their
  * rows show the look at rest on the lights while the cursor is on them, and
  * a list the choice under its cursor (side_lights_preview_rest), saved only
- * when A takes it. */
+ * when A takes it.
+ *
+ * Where the lights are one LED whose device tree names its two colours
+ * (side_one_read: the R36S's red and green), a rule and Color under the
+ * parts: Left, Right or A step the colour at rest between the two, saved
+ * at once, so the light shows it as it changes. */
 #define LIGHTS_ROWS (LP_COUNT + LIGHTS_REST_ROWS)
 #define ID_REST 100          /* a row's id: a part, ID_REST + LR_*, or -1 the rule */
 
@@ -59,6 +64,21 @@ static lights_page *g_lights_pg;
 /* The zones' words and their rows' names, from the profile */
 static const char *g_zone_word[SIDE_ZONES_MAX + 1], *g_zone_name[SIDE_ZONES_MAX];
 static int g_zones;
+
+/* The one light's two colours as its tree names them, read once: the tree
+ * does not change while the launcher runs. Read under
+ * ZYPEROS_DEVTOOLS_ROOT where that is set, the stand-in tree a computer's
+ * shots and checks give (src/devtools_page.h, dt_path). False where the
+ * lights are not one such LED: no Color row. */
+static bool lights_one_colors(side_one *out)
+{
+	static int known = -1;
+	static side_one colors;
+
+	if (known < 0) known = plat_one_light() && side_one_read(getenv("ZYPEROS_DEVTOOLS_ROOT"), &colors);
+	if (known) *out = colors;
+	return known == 1;
+}
 
 /* What the setting's line needs that it does not hold: the theme's accent
  * now, for Theme Accent, and the zones' words (side_lights_env). Before any
@@ -138,6 +158,7 @@ static int lights_rows(lights_page *pg, menu_row *rows)
 	side_light_part parts[LP_COUNT];
 	int rest[LIGHTS_REST_ROWS];
 	side_lights on;
+	side_one one;
 	int n, m, i;
 
 	if (plat_rgb_lights()) lights_rest_env();
@@ -146,6 +167,10 @@ static int lights_rows(lights_page *pg, menu_row *rows)
 	for (i = 0; i < n; i++) pg->ids[i] = (int)parts[i];
 	if (plat_rgb_lights()) {
 		m = sys_menu_lights_rest_rows(on, g_zone_name, g_zones, rows + n, rest);
+		for (i = 0; i < m; i++) pg->ids[n + i] = rest[i] == LR_NONE ? -1 : ID_REST + rest[i];
+		n += m;
+	} else if (lights_one_colors(&one)) {
+		m = sys_menu_lights_one_rows(on, one, rows + n, rest);
 		for (i = 0; i < m; i++) pg->ids[n + i] = rest[i] == LR_NONE ? -1 : ID_REST + rest[i];
 		n += m;
 	}
@@ -177,8 +202,10 @@ static void lights_preview(lights_page *pg, int n, int k)
 	const int at = pg->sel < 0 ? 0 : pg->sel >= n ? n - 1 : pg->sel, id = n > 0 ? pg->ids[at] : -1;
 	bool say;
 
-	if (id >= ID_REST) say = side_lights_preview_rest(&pg->pv, lights_look(id, k), plat_now_ms(), line, sizeof line);
-	else               say = side_lights_preview_step(&pg->pv, id >= 0 ? (side_light_part)id : LP_COUNT,
+	/* The one light's Color shows itself: the light at rest, no preview */
+	if (id >= ID_REST && id != ID_REST + LR_ONE)
+		say = side_lights_preview_rest(&pg->pv, lights_look(id, k), plat_now_ms(), line, sizeof line);
+	else               say = side_lights_preview_step(&pg->pv, id >= 0 && id < ID_REST ? (side_light_part)id : LP_COUNT,
 	                                                  plat_now_ms(), line, sizeof line);
 	if (say) plat_side_lights_say(line);
 }
@@ -234,6 +261,11 @@ static menu_result lights_key(app *a, void *ctx, in_button key, int sel)
 		plat_side_lights_set(side_lights_flip(on, (side_light_part)id));
 		return MENU_STAY;
 	}
+	/* The one light's Color: two colours, so each press the other one */
+	if (id == ID_REST + LR_ONE) {
+		plat_side_lights_set(side_one_put(on, !side_one_lit(on)));
+		return MENU_CHANGED;
+	}
 	/* The look at rest: Color and Effect go round, a set of names;
 	 * Brightness, a scale, stops at its ends; a zone turns over. A on the
 	 * three opens their list (the runner's) and never comes here. */
@@ -260,11 +292,16 @@ static menu_result lights_key(app *a, void *ctx, in_button key, int sel)
  * has one: the colour the lights show at rest */
 static void lights_row_mark(app *a, const menu_row *row, int right, int cy, float on_fill)
 {
+	const side_lights on = plat_side_lights();
+	side_one one;
 	unsigned rgb;
 
 	(void)on_fill;
 	if (row->label != T(S_LIGHTS_COLOR)) return;
-	rgb = side_rest_rgb(side_rest_of(plat_side_lights()).color);
+	if (lights_one_colors(&one))
+		rgb = side_rest_rgb(side_one_lit(on) ? one.high : one.low);   /* the one light's colour */
+	else
+		rgb = side_rest_rgb(side_rest_of(on).color);
 	ui_round_rect(a->r, &(SDL_Rect){ right - 34, cy - 17, 34, 34 }, 17, ui_col(theme()->edge, 255));
 	ui_round_rect(a->r, &(SDL_Rect){ right - 32, cy - 15, 30, 30 }, 15, ui_col(theme()->surface, 255));
 	ui_round_rect(a->r, &(SDL_Rect){ right - 28, cy - 11, 22, 22 }, 11,

@@ -1170,6 +1170,59 @@ static void one_light(void)
 	}
 }
 
+/* One light red at rest ("one=red", MENU > LED Lights' Color): red with
+ * nothing to say, as the stock firmware's red setting keeps it, and every
+ * part in the other colour, so none is lost in the red */
+static void one_light_red(void)
+{
+	static const char *const lines[] = { NULL, "preview bar", "preview low", "preview done",
+	                                     "preview cheer", "done", "cheer", "move 5000000 0", "move 0 500000" };
+	struct lights_cfg c = one_cfg("auto one=red"), g = one_cfg("auto");
+	struct lights_state s, t;
+	int w;
+
+	CHECK(c.one_red && !g.one_red && !one_cfg(NULL).one_red && !one_cfg("auto one=green").one_red &&
+	      !one_cfg("auto -one=red").one_red && one_cfg("off one=red").one_red && one_cfg("one=red").one_red,
+	      "one=red: red at rest; none, another colour or a minus: green, as before");
+	CHECK(c.bar && c.low && c.done && c.cheer && !one_cfg("off -done -cheer one=red").bar,
+	      "the word changes no part");
+	CHECK(lights_one_rest(&c) == L_RED && lights_one_rest(&g) == 0,
+	      "what the gauge leaves as it stops: the colour at rest");
+
+	s = battery(60, 0, 0);
+	CHECK(one(&c, &s, 0) == L_RED, "off the cable with battery: red");
+	lights_one(&c, &s, 0, &w);
+	CHECK(w == IDLE_MS, "and nothing to wake for (%d)", w);
+	s = battery(40, 1, 0);
+	CHECK(one(&c, &s, 0) == 0 && one(&c, &s, 999) == 0, "on the cable, charging: green, still");
+	s = battery(100, 1, 0);
+	CHECK(one(&c, &s, 0) == L_RED, "full: red again");
+	s = battery(8, 0, 0);
+	CHECK(one(&c, &s, 0) == 0 && one(&c, &s, 199) == 0 && one(&c, &s, 200) == L_RED &&
+	      one(&c, &s, 5000) == 0, "under 10%%: a green flash, 200 ms every 5 s, on the red");
+	c = one_cfg("charging one=red");
+	CHECK(one(&c, &s, 0) == L_RED && one(&c, &s, 2000) == L_RED, "Low Battery off: red");
+
+	/* Every part, every moment, the green setting's other colour */
+	c = one_cfg("auto one=red");
+	for (int b = 0; b < 4; b++) {
+		static const int pct[] = { 60, 3, 40, 100 }, plug[] = { 0, 0, 1, 1 };
+
+		for (unsigned i = 0; i < sizeof lines / sizeof lines[0]; i++) {
+			s = battery(pct[b], plug[b], 0);
+			t = s;
+			if (lines[i]) {
+				lights_line(&s, &c, lines[i], 0);
+				lights_line(&t, &g, lines[i], 0);
+			}
+			for (long ms = 0; ms < 6000; ms += 50)
+				CHECK(one(&c, &s, ms) == (one(&g, &t, ms) ^ L_RED),
+				      "%d%%%s, %s at %ld ms: the other colour", pct[b], plug[b] ? " charging" : "",
+				      lines[i] ? lines[i] : "nothing", ms);
+		}
+	}
+}
+
 int main(void)
 {
 	parse();
@@ -1185,6 +1238,7 @@ int main(void)
 	dark();
 	never_spins();
 	one_light();
+	one_light_red();
 	rest();
 	printf("gauge-check: %d checks, %d failed\n", checks, fails);
 	return fails != 0;

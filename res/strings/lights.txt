@@ -113,7 +113,7 @@ vi = %d đang bật
 ko = %d개 켜짐
 
 [lights.color]
-note = A row of MENU > LED Lights, under the parts and a rule, on a handheld whose lights are RGB (the TrimUI Brick, Brick Pro and Smart Pro): the color the lights show at rest, when they show nothing else. Its value is the choice (lights.color_theme, or an accent's name, look.accent_*); A opens the list. Title Case in English
+note = A row of MENU > LED Lights, under the parts and a rule, on a handheld whose lights are RGB (the TrimUI Brick, Brick Pro and Smart Pro): the color the lights show at rest, when they show nothing else. Its value is the choice (lights.color_theme, or an accent's name, look.accent_*); A opens the list. The same row on a handheld with one light of two colors (the R36S's red and green): its value is one of the two (look.accent_*), and Left, Right or A step it. Title Case in English
 en = Color
 zh-Hans = 颜色
 es = Color

@@ -88,6 +88,7 @@ extern const dev_default dev_coreopts_r36s[];
 	 * charger's bat_low_gpio, gpio2 PB5); the maker's picture names a \
 	 * light beside START. Not yet seen lit on an R46H */ \
 	.side_lights = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER), \
+	.one_light = true, \
 	/* Wi-Fi: an RTL8188ETV on some V20 boards, a USB adapter in the box \
 	 * of others; the trees name no radio, so a USB adapter, as the R36S \
 	 * takes one (docs/devices/r36s.md, "The R46H") */ \

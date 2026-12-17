@@ -85,6 +85,7 @@ const device_profile device_profile_r36splus = {
 	.no_charge_limit = true,
 	.screen_colors = true,
 	.side_lights = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER),
+	.one_light = true,
 	/* Wi-Fi inside: a USB Realtek chip on the board (RTL8188ETV class,
 	 * 0bda:0179), which the R36S's card finds as wlan0 as it finds an
 	 * adapter's. Its words say "connect in MENU", not "plug in an adapter"
