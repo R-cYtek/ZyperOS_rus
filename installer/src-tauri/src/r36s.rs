@@ -590,6 +590,89 @@ pub fn into_boot(boot: Vec<u8>, board: &str) -> Result<Vec<u8>, String> {
     Ok(boot)
 }
 
+/// The lines an update keeps of the card's own r36s-boot.txt (keep_into_boot),
+/// in the order they are put in: each one the page's board writes
+const KEPT: [&str; 6] = ["zy_panel", "zy_clone", "zy_handheld", "zy_board", "zy_light", "zy_board_id"];
+
+/// The board the card's own r36s-boot.txt names by its id (its zy_board_id=
+/// line, one of BOARDS'), on its boot partition mounted at `root`: the row
+/// an update's Board step starts on. None for a card from before that line,
+/// whose lines an update keeps all the same (keep_into_boot)
+pub fn on_card(root: &std::path::Path) -> Option<String> {
+    let text = crate::cardfile::on_volume(root, BOOT_TXT)?;
+    find(value_in(&text, "zy_board_id")?).map(|b| b.id.to_string())
+}
+
+/// A boot partition's FAT (its whole bytes) with the board lines of the
+/// card's own r36s-boot.txt (`card`, read on the card: cardfile.rs) put in
+/// the image's, for an update with no board picked: each of KEPT, under its
+/// commented-out example, everything else the image's. Each value must be
+/// one this installer writes (PANELS, CLONES, HANDHELDS, BOARD_PARTS,
+/// LIGHTS), and the image must have the overlay of the card's panel, clone
+/// board and parts: else refused, nothing written, as a card made with them
+/// missing may not light. A light whose overlay the image lacks is left
+/// out, as into_boot leaves it, and a board id no row has. A card with no
+/// such line keeps the image's file as it is. Read back from the FAT
+/// written.
+pub fn keep_into_boot(boot: Vec<u8>, card: &str) -> Result<Vec<u8>, String> {
+    let of = |key: &str| value_in(card, key).filter(|v| !v.is_empty());
+    let known: [(&str, &[&str]); 5] =
+        [("zy_panel", &PANELS), ("zy_clone", &CLONES), ("zy_handheld", &HANDHELDS), ("zy_board", &BOARD_PARTS), ("zy_light", &LIGHTS)];
+    for (key, values) in known {
+        if let Some(v) = of(key).filter(|v| !values.contains(v)) {
+            return Err(format!(
+                "This card's {BOOT_TXT} has {key}={v}, which this installer doesn't know. Pick the board on the Board step. \
+                 Nothing was written."
+            ));
+        }
+    }
+    let overlays = [
+        of("zy_panel").map(|v| format!("overlays/panel-{v}.dtbo")),
+        of("zy_clone").map(|v| format!("overlays/clone-{v}.dtbo")),
+        of("zy_board").map(|v| format!("overlays/board-{v}.dtbo")),
+    ];
+    for o in overlays.iter().flatten() {
+        if !has_file(&boot, o) {
+            return Err(format!(
+                "This image has no {o} for the board on this card: it is older than the card's board. Choose a newer \
+                 image, or pick the board on the Board step. Nothing was written."
+            ));
+        }
+    }
+    let values = [
+        of("zy_panel"),
+        of("zy_clone"),
+        of("zy_handheld"),
+        of("zy_board"),
+        of("zy_light").filter(|l| has_file(&boot, &light_overlay(l))),
+        of("zy_board_id").filter(|id| find(id).is_some()),
+    ];
+    if values.iter().all(Option::is_none) {
+        return Ok(boot);
+    }
+    let text = boot_txt(&boot)?;
+    let want = KEPT.iter().zip(values).fold(text, |t, (key, v)| with_line(&t, &[key], key, v));
+    let mut disk = Cursor::new(boot);
+    {
+        let fs = fatfs::FileSystem::new(&mut disk, fatfs::FsOptions::new()).map_err(fat)?;
+        {
+            let put = |e: io::Error| format!("Putting the card's board in {BOOT_TXT}: {e}");
+            let mut file = fs.root_dir().open_file(BOOT_TXT).map_err(put)?;
+            file.seek(SeekFrom::Start(0)).map_err(put)?;
+            file.truncate().map_err(put)?;
+            file.write_all(want.as_bytes()).map_err(put)?;
+            file.flush().map_err(put)?;
+        }
+        fs.unmount().map_err(|e| format!("Finishing the boot partition: {e}"))?;
+    }
+    let boot = disk.into_inner();
+    let back = boot_txt(&boot)?;
+    if back != want || KEPT.iter().zip(values).any(|(key, v)| value_in(&back, key) != v) {
+        return Err(format!("{BOOT_TXT} didn't read back as written. Nothing was written."));
+    }
+    Ok(boot)
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -757,6 +840,51 @@ pub(crate) mod tests {
         let end = js.find("/* /r36s-boards */").expect("their end");
         let demo: serde_json::Value = serde_json::from_str(&js[start..end]).unwrap();
         assert_eq!(demo, serde_json::to_value(&BOARDS[..]).unwrap());
+    }
+
+    /// An update with no board picked keeps the card's own lines: read on
+    /// the card itself, its boot partition not mounted (a card image file
+    /// standing in for the device, read in whole sectors), and put in the
+    /// new image's r36s-boot.txt, each under its example
+    #[test]
+    fn an_update_keeps_the_cards_board_lines() {
+        use crate::panels::tests::{card_with, Raw};
+        let lit = || r36s_boot_lit(&PANELS, &CLONES, &LIGHTS);
+        for board in ["v21", "v2p1", "hl-r46h-v20", "rgb20s", "v22+motor", "hl-r36h-v21"] {
+            // The card as an install for that board made it
+            let card = card_with(&into_boot(lit(), board).unwrap());
+            let text = crate::cardfile::on_device(&mut Raw(Cursor::new(card)), BOOT_TXT).unwrap().unwrap();
+            let out = keep_into_boot(lit(), &text).unwrap();
+            assert_eq!(boot_txt(&out).unwrap(), boot_txt(&into_boot(lit(), board).unwrap()).unwrap(), "{board}");
+        }
+        // A board id the card names (Report a Bug's line) stays with it
+        let card = with_line(CARDS, &["zy_board_id"], "zy_board_id", Some("v21"));
+        let card = with_line(&card, &["zy_panel"], "zy_panel", Some("4v22"));
+        let out = boot_txt(&keep_into_boot(lit(), &card).unwrap()).unwrap();
+        assert_eq!((panel_in(&out), value_in(&out, "zy_board_id")), (Some("4v22"), Some("v21")));
+        // One no row has is left out
+        let odd = with_line(&card, &["zy_board_id"], "zy_board_id", Some("v99"));
+        assert_eq!(value_in(&boot_txt(&keep_into_boot(lit(), &odd).unwrap()).unwrap(), "zy_board_id"), None);
+        // A card with none of the lines: the image's file as it is
+        assert_eq!(keep_into_boot(lit(), CARDS).unwrap(), lit());
+        // The light without its overlay in the image: left out, the rest kept
+        let green = boot_txt(&into_boot(lit(), "v21").unwrap()).unwrap();
+        let old = boot_txt(&keep_into_boot(r36s_boot(&PANELS), &green).unwrap()).unwrap();
+        assert_eq!((panel_in(&old), light_in(&old)), (Some("4v22"), None));
+    }
+
+    /// What can't be kept is refused with nothing written, never a card
+    /// that may not light: a value this installer doesn't write, and a
+    /// panel, clone board or parts the image has no overlay for
+    #[test]
+    fn an_update_refuses_lines_the_image_cannot_take() {
+        let e = keep_into_boot(r36s_boot(&PANELS), "zy_panel=9\n").unwrap_err();
+        assert!(e.contains("zy_panel=9") && e.contains("Board step") && e.contains("Nothing was written"), "{e}");
+        let e = keep_into_boot(r36s_boot(&["4"]), "zy_panel=4v22\n").unwrap_err();
+        assert!(e.contains("overlays/panel-4v22.dtbo") && e.contains("newer image"), "{e}");
+        let e = keep_into_boot(r36s_boot_with(&PANELS, &[]), "zy_clone=v2p1\n").unwrap_err();
+        assert!(e.contains("overlays/clone-v2p1.dtbo"), "{e}");
+        assert!(keep_into_boot(r36s_boot(&PANELS), "zy_board=nothing\n").is_err());
     }
 
     #[test]

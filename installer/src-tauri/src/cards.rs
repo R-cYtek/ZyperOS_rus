@@ -230,6 +230,26 @@ pub static DEVICES: [Spec; 9] = [
     },
 ];
 
+/// What the page sends for an update with no board or panel picked: the
+/// write reads the card's own boot file on the card itself (cardfile.rs) and
+/// keeps its board's lines (r36s.rs's keep_into_boot) or its panel
+/// (panels.rs), whether or not this computer mounted its boot partition
+pub const KEEP: &str = "keep";
+
+/// The row of a device's Board step its card's own boot file picks, on its
+/// boot partition mounted at `root`: its panel (panels.rs), or its board by
+/// the id the file names (r36s.rs). None for a device with neither, and for
+/// a file that names none
+fn board_on(root: &Path, d: Device) -> Option<String> {
+    if d.spec().panels.is_some() {
+        crate::panels::on_card(root, d)
+    } else if !d.spec().boards.is_empty() {
+        crate::r36s::on_card(root)
+    } else {
+        None
+    }
+}
+
 /// A handheld this installer knows: a row of DEVICES. The page gets its id.
 #[derive(Clone, Copy)]
 pub struct Device(&'static Spec);
@@ -345,11 +365,12 @@ pub struct Card {
     /// the drive's root (drive.rs), for Update over Flash Drive. None
     /// before a ZyperOS that writes it, and on every card
     pub handheld: Option<crate::drive::Handheld>,
-    /// The screen panel its boot partition's file picks, by the page's
-    /// value for it, for a handheld whose panel is picked (panels.rs's
-    /// on_card): an update starts on it, so the card keeps its panel. None
-    /// when the file picks none, and while the boot partition isn't mounted
-    pub panel: Option<String>,
+    /// The row of its Board step its boot partition's own file picks, by
+    /// the page's value for it (board_on): its screen panel, or the R36S's
+    /// board its file names. The page's update starts on it; the write keeps
+    /// what the card has whether or not this is known (KEEP). None when the
+    /// file names none, and while the boot partition isn't mounted
+    pub board: Option<String>,
 }
 
 /// A Flash Drive mounted at `root`: its volume, and the handheld's note on it
@@ -594,7 +615,7 @@ mod system {
             pico8: None,
             portmaster: false,
             handheld: None,
-            panel: None,
+            board: None,
         };
         // A handheld's Flash Drive: the whole disk is its ZYPEROS, with no
         // partition table, which macOS mounts as the disk itself. Nothing of
@@ -626,14 +647,14 @@ mod system {
             Some(m) => read_contents(&mut card, Path::new(&m), system),
             None => card.device = system,
         }
-        // The panel its boot partition's file picks, where it is mounted
+        // The row its boot partition's own file picks, where it is mounted
         if let Some(d) = system {
-            card.panel = partitions
+            card.board = partitions
                 .iter()
                 .find(|p| text(p, "VolumeName") == d.spec().boot_label)
                 .map(|p| text(p, "MountPoint"))
                 .filter(|m| !m.is_empty())
-                .and_then(|m| crate::panels::on_card(Path::new(&m), d));
+                .and_then(|m| board_on(Path::new(&m), d));
         }
         Some(card)
     }
@@ -792,7 +813,7 @@ mod system {
                 pico8: None,
                 portmaster: false,
                 handheld: None,
-                panel: None,
+                board: None,
             };
             // A handheld's Flash Drive, by its vendor (lsblk's VENDOR, the
             // drive's inquiry as the kernel keeps it in the disk's
@@ -824,14 +845,14 @@ mod system {
                 Some(m) => read_contents(&mut card, Path::new(m), system),
                 None => card.device = system,
             }
-            // The panel its boot partition's file picks, where it is mounted
+            // The row its boot partition's own file picks, where it is mounted
             if let Some(d) = system {
-                card.panel = parts
+                card.board = parts
                     .iter()
                     .find(|p| text(p, "label") == d.spec().boot_label)
                     .map(|p| text(p, "mountpoint"))
                     .filter(|m| !m.is_empty())
-                    .and_then(|m| crate::panels::on_card(Path::new(m), d));
+                    .and_then(|m| board_on(Path::new(m), d));
             }
             cards.push(card);
         }
@@ -1061,7 +1082,7 @@ mod system {
                 pico8: None,
                 portmaster: false,
                 handheld: None,
-                panel: None,
+                board: None,
             };
             if flash_drive {
                 if let Some((_, l)) = volumes.iter().find(|(_, l)| !l.is_empty()) {
@@ -1082,12 +1103,12 @@ mod system {
                 // partition says, if anything
                 None => card.device = system,
             }
-            // The panel its boot partition's file picks, where it has a letter
+            // The row its boot partition's own file picks, where it has a letter
             if let Some(d) = system {
-                card.panel = volumes
+                card.board = volumes
                     .iter()
                     .find(|(_, l)| l == d.spec().boot_label)
-                    .and_then(|(letter, _)| crate::panels::on_card(Path::new(&format!("{letter}:\\")), d));
+                    .and_then(|(letter, _)| board_on(Path::new(&format!("{letter}:\\")), d));
             }
             cards.push(card);
         }
@@ -1168,7 +1189,7 @@ mod tests {
     fn card() -> Card {
         Card { id: "t".into(), name: String::new(), size_bytes: 0, reader: String::new(), locked: false,
                flash_drive: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
-               pico8: None, portmaster: false, handheld: None, panel: None }
+               pico8: None, portmaster: false, handheld: None, board: None }
     }
 
     #[test]
