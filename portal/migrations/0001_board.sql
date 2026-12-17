@@ -33,6 +33,7 @@ CREATE TABLE login_links (
   email TEXT NOT NULL,
   expires_at INTEGER NOT NULL,
   used_at INTEGER,
+  attempts INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
 CREATE INDEX login_links_email ON login_links(email, created_at);

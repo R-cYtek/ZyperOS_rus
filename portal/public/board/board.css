@@ -192,3 +192,6 @@ p { margin: 0 0 12px; text-wrap: pretty; }
 .btn.pri { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn.full { width: 100%; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.stack { display: grid; gap: 10px; margin-top: 16px; }
+input, textarea, select { width: 100%; font: inherit; font-size: 16px; color: var(--text); padding: 12px 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); }
+label { font-size: 14px; color: var(--text-soft); }

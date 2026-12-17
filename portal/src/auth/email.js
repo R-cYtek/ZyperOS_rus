@@ -1,0 +1,145 @@
+// Sign in with an email link: no password. The email carries a link that
+// works once for 15 minutes, and a 6-digit code for the browser that is
+// still waiting when the link was opened on another device.
+import { html, redirect } from "../http.js";
+import { now, identity, createPerson, addIdentity, personById } from "../db.js";
+import { randomToken, sha256, startSession, currentPerson, safeReturn } from "./session.js";
+import { page } from "../pages/layout.js";
+
+const MINUTES_15 = 15 * 60 * 1000;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const FROM = { email: "board@zyperos.com", name: "ZyperOS Board" };
+
+async function turnstileOk(env, token, ip) {
+  if (!token) return false;
+  const f = new FormData();
+  f.append("secret", env.TURNSTILE_SECRET);
+  f.append("response", token);
+  if (ip) f.append("remoteip", ip);
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: f });
+    return (await r.json()).success === true;
+  } catch { return false; }
+}
+
+const tryAgain = () => page({ title: "Sign in", status: 400, body: html`<h1>Please try again</h1>
+<p class="sub">We could not send the link. Check the address, then <a href="/board/signin">ask again</a>.</p>` });
+
+function waiting(email, ret) {
+  return page({ title: "Check your email", body: html`<h1>Check your email</h1>
+<p class="sub">We sent a sign-in link to <b>${email}</b>. It works once, for 15 minutes. Keep this page open: what you typed is safe.</p>
+<form method="post" action="/board/signin/code" class="stack">
+  <input type="hidden" name="email" value="${email}"><input type="hidden" name="return" value="${ret}">
+  <label for="code">Opened the email on another device? Type its code here.</label>
+  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code">
+  <button class="btn" type="submit">Sign in with the code</button>
+</form>`, headers: { "x-board-wait": "1" } });
+}
+
+export async function askLink(req, env) {
+  const f = await req.formData();
+  const email = String(f.get("email") || "").trim().toLowerCase();
+  const ret = safeReturn(String(f.get("return") || ""));
+  if (!EMAIL_RE.test(email) || email.length > 254) return tryAgain();
+  if (!(await turnstileOk(env, String(f.get("cf-turnstile-response") || ""), req.headers.get("CF-Connecting-IP")))) return tryAgain();
+  const recent = await env.DB.prepare("SELECT 1 FROM login_links WHERE email = ? AND created_at > ?").bind(email, now() - 60000).first();
+  if (recent) return waiting(email, ret);
+  const token = randomToken();
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+  await env.DB.prepare("INSERT INTO login_links (token_hash, code_hash, email, expires_at, created_at) VALUES (?, ?, ?, ?, ?)")
+    .bind(await sha256(token), await sha256(email + ":" + code), email, now() + MINUTES_15, now()).run();
+  const link = `${env.ORIGIN}/board/signin/email/${token}?return=${encodeURIComponent(ret)}`;
+  await env.EMAIL.send({
+    to: email, from: FROM, subject: "Sign in to the ZyperOS Board",
+    text: `Here is your link to sign in to the ZyperOS Board. It works once, for 15 minutes.\n\n${link}\n\n` +
+      `Opened this on another device? Type this code on the page that is waiting: ${code}\n\nIf you did not ask for it, do nothing.\n`,
+    html: String(html`<p>Here is your link to sign in to the ZyperOS Board. It works once, for 15 minutes.</p>
+<p><a href="${link}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#bef23c;color:#111310;font-weight:600;text-decoration:none">Sign in</a></p>
+<p>Opened this on another device? Type this code on the page that is waiting: <b style="font-size:20px;letter-spacing:.1em">${code}</b></p>
+<p style="color:#5a5d5a">If you did not ask for it, do nothing.</p>`),
+  });
+  return waiting(email, ret);
+}
+
+const linkError = msg => page({ title: "Sign in", status: 400, body: html`<h1>${msg}</h1>
+<p class="sub"><a href="/board/signin">Ask for a new link</a>.</p>` });
+
+// The person for an email: found, or made with a name to confirm
+async function signInEmail(env, email, ret) {
+  const found = await identity(env.DB, "email", email);
+  let id = found && found.person_id, fresh = false;
+  if (!id) {
+    const prefill = email.split("@")[0].replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20) || "player";
+    id = await createPerson(env.DB, { name: prefill, email });
+    await addIdentity(env.DB, "email", email, id, null);
+    fresh = true;
+  }
+  const cookie = await startSession(env, id);
+  return redirect(fresh ? "/board/signin/name?return=" + encodeURIComponent(ret) : ret, { "set-cookie": cookie });
+}
+
+export async function openLink(req, env, token, url) {
+  const row = await env.DB.prepare("SELECT * FROM login_links WHERE token_hash = ?").bind(await sha256(token)).first();
+  if (!row) return linkError("This link does not work");
+  if (row.used_at) return linkError("This link was used. Ask for a new one.");
+  if (row.expires_at < now()) return linkError("This link is too old. Ask for a new one.");
+  await env.DB.prepare("UPDATE login_links SET used_at = ? WHERE token_hash = ?").bind(now(), row.token_hash).run();
+  return signInEmail(env, row.email, safeReturn(url.searchParams.get("return") || ""));
+}
+
+export async function useCode(req, env) {
+  const f = await req.formData();
+  const email = String(f.get("email") || "").trim().toLowerCase();
+  const code = String(f.get("code") || "").replace(/\D/g, "");
+  const ret = safeReturn(String(f.get("return") || ""));
+  const row = await env.DB.prepare("SELECT * FROM login_links WHERE email = ? AND used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1")
+    .bind(email, now()).first();
+  if (!row || row.attempts >= 5) return linkError("That code does not work");
+  if (row.code_hash !== await sha256(email + ":" + code)) {
+    await env.DB.prepare("UPDATE login_links SET attempts = attempts + 1 WHERE token_hash = ?").bind(row.token_hash).run();
+    return linkError("That code does not work");
+  }
+  await env.DB.prepare("UPDATE login_links SET used_at = ? WHERE token_hash = ?").bind(now(), row.token_hash).run();
+  return signInEmail(env, email, ret);
+}
+
+export async function namePage(req, env, url) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect("/board/signin");
+  const ret = safeReturn(url.searchParams.get("return") || "");
+  return page({ title: "Your name", body: html`<h1>Your name on the board</h1>
+<p class="sub">People see this name. Your email stays hidden.</p>
+<form method="post" action="/board/signin/name" class="stack">
+  <input type="hidden" name="return" value="${ret}">
+  <label for="name">Name</label><input id="name" name="name" value="${p.name}" maxlength="32" required>
+  <button class="btn pri" type="submit">Done</button>
+</form>` });
+}
+
+export async function saveName(req, env) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect("/board/signin");
+  const f = await req.formData();
+  const name = String(f.get("name") || "").replace(/\s+/g, " ").trim().slice(0, 32);
+  if (name) await env.DB.prepare("UPDATE people SET name = ? WHERE id = ?").bind(name, p.id).run();
+  return redirect(safeReturn(String(f.get("return") || "")));
+}
+
+export async function signinPage(req, env, url) {
+  const ret = safeReturn(url.searchParams.get("return") || "");
+  const q = "?return=" + encodeURIComponent(ret);
+  return page({ title: "Sign in", body: html`<h1>Sign in</h1>
+<p class="sub">No password. We show your name only, never your email.</p>
+<div class="stack">
+  <a class="btn full" href="${"/board/signin/discord" + q}">Continue with Discord</a>
+  <form method="post" action="/board/signin/email" class="stack">
+    <input type="hidden" name="return" value="${ret}">
+    <label for="email">Or get a sign-in link by email</label>
+    <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+    <div class="cf-turnstile" data-sitekey="${env.TURNSTILE_SITE_KEY || ""}"></div>
+    <button class="btn" type="submit">Email me a sign-in link</button>
+  </form>
+  <a class="btn full" href="${"/board/signin/github" + q}">Continue with GitHub <span class="small">for developers</span></a>
+</div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` });
+}

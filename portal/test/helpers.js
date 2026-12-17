@@ -16,3 +16,22 @@ export async function request(o = {}) {
 export async function vote(requestId, personId) {
   await env.DB.prepare("INSERT INTO votes (request_id, person_id) VALUES (?, ?)").bind(requestId, personId).run();
 }
+
+// Call the Worker as Cloudflare would, with bindings the test can replace
+import worker from "../src/index.js";
+export function call(path, { method = "GET", form, headers = {}, cookie, envOver = {} } = {}) {
+  const h = new Headers(headers);
+  if (method !== "GET" && !h.has("Origin")) h.set("Origin", "https://zyperos.com");
+  if (cookie) h.set("Cookie", cookie);
+  let body;
+  if (form) { body = new URLSearchParams(form); h.set("content-type", "application/x-www-form-urlencoded"); }
+  const waits = [];
+  const ctx = { waitUntil: p => waits.push(p), passThroughOnException() {} };
+  const e = { ...env, ORIGIN: "https://zyperos.com", TURNSTILE_SECRET: "t", ...envOver };
+  return worker.fetch(new Request("https://zyperos.com" + path, { method, headers: h, body, redirect: "manual" }), e, ctx)
+    .then(async r => { await Promise.all(waits); return r; });
+}
+// The session cookie a response sets, ready for the next call
+export const sessionOf = r => { const m = (r.headers.get("set-cookie") || "").match(/zb_s=([^;]+)/); return m ? "zb_s=" + m[1] : null; };
+// A stand-in for the send_email binding that keeps what it was asked to send
+export function mailbox() { const sent = []; return { sent, send: async m => { sent.push(m); return { messageId: "m" + sent.length }; } }; }
