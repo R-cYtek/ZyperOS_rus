@@ -30,9 +30,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../src/card2io.h"
 #include "../src/cheevos.h"
 #include "../src/config.h"
 #include "../src/db.h"
+#include "../src/dlcard2.h"
 #include "../src/rafetch.h"
 #include "../src/radl.h"
 #include "../src/rapack.h"
@@ -48,6 +50,9 @@
 #define LOG    NET_TMP "-log"         /* what it was asked, a line a request */
 #define USER   "tester"
 #define RUNLOG NET_TMP "-runlog"      /* the run's own log (stderr) */
+#define CARD2  NET_TMP "-card2"       /* a second card's mount (src/dlcard2.h) */
+#define AWAY   NET_TMP "-card2-away"  /* where it goes when it is pulled */
+#define GB2    CARD2 "/roms/gb"
 
 static int failures;
 
@@ -454,6 +459,33 @@ static int drop_network(int step, const radl_progress *p)
 	return 0;
 }
 
+/* The second card in its slot, as a run's `there` asks; pulled (its files
+ * gone from under the mount) once a set of its lands, when g_pull is set */
+static bool g_pull;
+
+static bool c2_there(void)
+{
+	if (g_pull && (has(GB2 "/.cheevos/Second A.set") || has(GB2 "/.cheevos/Second B.set"))) {
+		if (rename(CARD2, AWAY) == 0) mkdir(CARD2, 0755);
+		g_pull = false;
+	}
+	return has(GB2);
+}
+
+static void give_card2(void)
+{
+	static dl_card2 c2;
+
+	memset(&c2, 0, sizeof c2);
+	snprintf(c2.root, sizeof c2.root, "%s", CARD2 "/roms");
+	snprintf(c2.sys_roms, sizeof c2.sys_roms, "%s", ROMS);
+	snprintf(c2.s[0].tag, sizeof c2.s[0].tag, "GB");
+	snprintf(c2.s[0].folder, sizeof c2.s[0].folder, "gb");
+	c2.n = 1;
+	c2.there = c2_there;
+	radl_card2(&c2);
+}
+
 static int g_cancel_after = -1;
 
 static int cancel_mid(int step, const radl_progress *p)
@@ -758,6 +790,72 @@ int main(int argc, char **argv)
 		CHECK(!g_hashed, "and hashes nothing: the NES's hashes never changed");
 	}
 
+	printf("radl: a second card's games, their sets and badges beside them there\n");
+	{
+		char text[1024], hA[33], hB[33], hTwin[33];
+		radl_sys two;
+
+		sh("rm -rf '" CARD2 "' '" AWAY "' && mkdir -p '" GB2 "'");
+		rom(GB2 "/Second A.gb", "second card game a", hA);
+		rom(GB2 "/Second B.gb", "second card game b", hB);
+		/* a copy of the system card's Game Boy game: that copy is the game */
+		rom(GB2 "/Gb Game.gb", "game boy bytes", hTwin);
+		card2io_mount(CARD2);
+		snprintf(text, sizeof text,
+		         "lib 4 %s=201 %s=203 %s=204\nprog 4 201:1:0 203:1:0 204:1:0\n"
+		         "patch 201 GbGame 1\npatch 203 SecondA 1\npatch 204 SecondB 1\n", H_GB, hA, hB);
+		put(SERVER, text);
+		give_card2();
+		{
+			static dl_card2 c2;
+
+			memset(&c2, 0, sizeof c2);
+			snprintf(c2.root, sizeof c2.root, "%s", CARD2 "/roms");
+			snprintf(c2.sys_roms, sizeof c2.sys_roms, "%s", ROMS);
+			snprintf(c2.s[0].tag, sizeof c2.s[0].tag, "GB");
+			snprintf(c2.s[0].folder, sizeof c2.s[0].folder, "gb");
+			c2.n = 1;
+			CHECK(radl_plan_card2(&g_sys.systems[1], &c2, &two) && two.games == 2 && two.todo == 2 &&
+			      !strcmp(two.folder, "Game Boy"),
+			      "the plan: its two games to ask, the copy left out, under the system's folder: %d %d %s",
+			      two.games, two.todo, two.folder);
+		}
+		unlink(LOG);
+		CHECK(radl_begin(&g_sys, ROMS, "Game Boy", g_now), "a Game Boy run, given the card, starts");
+		radl_status(&p);
+		CHECK(p.games == 3, "it will look at the system card's game and the second card's two: %d", p.games);
+		run_until_done(NULL);
+		radl_status(&p);
+		CHECK(p.problem == RADL_OK && p.fetched == 2, "both its sets came: problem %d, %d new", p.problem, p.fetched);
+		CHECK(set_count(GB2 "/.cheevos/Second A.set") == 1 && set_count(GB2 "/.cheevos/Second B.set") == 1,
+		      "each set beside its game on the second card");
+		CHECK(!has(ROMS "/Game Boy/.cheevos/Second A.set") && !has(ROMS "/Game Boy/.cheevos/Second B.set"),
+		      "none on the system card");
+		CHECK(!has(GB2 "/.cheevos/Gb Game.set") && !has(GB2 "/.cheevos/Gb Game.none"),
+		      "the copy the system card has too is left alone");
+		CHECK(packed(GB2 "/.cheevos/Second A.set", "B203_1") && packed(GB2 "/.cheevos/Second B.set", "B204_1"),
+		      "their badges on the second card, packed beside the sets");
+		CHECK(has(GB2 "/.cheevos/.hashes"), "its hashes kept on it");
+
+		printf("radl: the second card pulled mid-run: its part ends there\n");
+		sh("rm -rf '" GB2 "/.cheevos'");
+		unlink(LOG);
+		g_pull = true;
+		give_card2();
+		CHECK(radl_begin(&g_sys, ROMS, "Game Boy", g_now), "a Game Boy run, given the card, starts");
+		run_until_done(NULL);
+		radl_status(&p);
+		CHECK(has(AWAY), "the card was never pulled: the check proves nothing");
+		CHECK(!radl_running() && p.problem == RADL_OK, "the run ends well: problem %d", p.problem);
+		CHECK(log_count("g=203") + log_count("g=204") == 1,
+		      "one of its sets asked for, the one before it left: %d", log_count("g=203") + log_count("g=204"));
+		CHECK(has(AWAY "/roms/gb/.cheevos/Second A.set") != has(AWAY "/roms/gb/.cheevos/Second B.set"),
+		      "that one set on the pulled card, and not the other");
+		CHECK(!has(GB2), "nothing made the gone card's folder under its mount again");
+		card2io_mount(NULL);
+		sh("rm -rf '" CARD2 "' '" AWAY "'");
+	}
+
 	printf("radl: the account is refused\n");
 	unlink(LOG);
 	unlink(ROMS "/NES/.cheevos/New.set");
@@ -773,7 +871,7 @@ int main(int argc, char **argv)
 	CHECK(!radl_begin(&g_sys, ROMS, NULL, g_now), "no network: it does not start");
 	g_online = true;
 
-	sh("rm -rf '" NET_TMP "' '" CARD "' '" SERVER "' '" LOG "'");
+	sh("rm -rf '" NET_TMP "' '" CARD "' '" SERVER "' '" LOG "' '" CARD2 "' '" AWAY "'");
 	if (failures) {
 		printf("radl-check: %d FAILED (the run's log: %s)\n", failures, RUNLOG);
 		return 1;

@@ -6,6 +6,7 @@
 #include "card2lib.h"
 #include "confirmq.h"
 #include "db.h"
+#include "dlq.h"
 #include "ds/glyph.h"
 #include "ds/pop.h"
 #include "esmedia.h"
@@ -22,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/statvfs.h>
 
 /* What a listing is for, which says what its end says */
 typedef enum {
@@ -176,6 +178,18 @@ static void say_joined(const char *fact, const card2_listing *l)
 	say(UI_GLYPH_CARD, text);
 }
 
+/* The second card's folders known by their systems (lib_folder_home): an
+ * EmulationStation folder there ("gba") is its system's, for its covers'
+ * collection and its ScreenScraper system, as the system card's are */
+static void folders_also(app *a)
+{
+	lib_folder_also(NULL, NULL);
+	for (int i = 0; i < g_lib.count; i++)
+		for (int k = 0; k < a->sys.count; k++)
+			if (!strcmp(a->sys.systems[k].tag, g_lib.shelves[i].tag))
+				lib_folder_also(a->sys.systems[k].home, g_lib.shelves[i].folder);
+}
+
 /* The library's listing replaced by `got` (emptied), and the shelves built
  * again with its games; NULL for none, its games leaving */
 static void hold(app *a, card2_listing *got, const char *serial)
@@ -191,7 +205,10 @@ static void hold(app *a, card2_listing *got, const char *serial)
 		card2_lib_hold(&g_lib);
 		g_seen = true;
 	}
+	/* after the shelves: a system of the second card's alone has its
+	 * shelf from then on */
 	shelves_card2_rebuild(a);
+	folders_also(a);
 }
 
 static void state_moved(app *a);
@@ -583,6 +600,69 @@ void card2_shelf_renamed(const char *tag, const char *file, const char *new_file
 	if (!sh || (k = lib_find_entry(&sh->list, NULL, 0, file)) < 0) return;
 	snprintf(sh->list.items[k].file, sizeof sh->list.items[k].file, "%s", new_file);
 	snprintf(sh->list.items[k].name, sizeof sh->list.items[k].name, "%s", new_name);
+}
+
+/* MENU > Downloads' part on the second card (src/dlcard2.h): the card
+ * whose games are on the shelves, followed as the run goes */
+static char g_dl_serial[sizeof g_lib_serial];
+static unsigned g_dl_room_at;
+static bool g_dl_room;
+
+/* Still that card, in its slot, mounted, with room above the downloads'
+ * floor (DLQ_FLOOR, looked at every DLQ_ROOM_MS as the queue looks at the
+ * system card's) */
+static bool dl_there(void)
+{
+	const card2_state *st;
+	unsigned now = plat_now_ms();
+
+	card2_follow();
+	st = card2_now();
+	if (!mounted(st) || strcmp(st->serial, g_dl_serial)) return false;
+	if (!g_dl_room_at || now - g_dl_room_at >= DLQ_ROOM_MS) {
+		struct statvfs v;
+		bool room;
+
+		g_dl_room_at = now | 1;
+		room = statvfs(st->mount[0] ? st->mount : card2_mount_path(), &v) != 0 ||
+		       (unsigned long long)v.f_bavail * v.f_frsize >= DLQ_FLOOR;
+		if (!room && g_dl_room) fprintf(stderr, "card2: below the downloads' floor: their part on it ends\n");
+		g_dl_room = room;
+	}
+	return g_dl_room;
+}
+
+bool card2_shelf_dl_in(void)
+{
+	const card2_state *st;
+
+	if (!offered() || !g_lib_serial[0]) return false;
+	card2_follow();
+	st = card2_now();
+	if (!mounted(st) || strcmp(st->serial, g_lib_serial)) return false;
+	for (int i = 0; i < g_lib.count; i++)
+		if (g_lib.shelves[i].list.count > 0) return true;
+	return false;
+}
+
+bool card2_shelf_dl(dl_card2 *out)
+{
+	memset(out, 0, sizeof *out);
+	if (!card2_shelf_dl_in()) return false;
+	for (int i = 0; i < g_lib.count && out->n < CFG_MAX_SYSTEMS; i++) {
+		if (g_lib.shelves[i].list.count <= 0) continue;
+		snprintf(out->s[out->n].tag, sizeof out->s[out->n].tag, "%s", g_lib.shelves[i].tag);
+		snprintf(out->s[out->n].folder, sizeof out->s[out->n].folder, "%s", g_lib.shelves[i].folder);
+		out->n++;
+	}
+	if (!out->n) return false;
+	snprintf(out->root, sizeof out->root, "%s", g_lib.root);
+	snprintf(out->sys_roms, sizeof out->sys_roms, "%s", P_ROMS);
+	snprintf(g_dl_serial, sizeof g_dl_serial, "%s", g_lib_serial);
+	g_dl_room_at = 0;
+	g_dl_room = true;
+	out->there = dl_there;
+	return true;
 }
 
 const char *game_roms_root(const system_cfg *s, const game_entry *g)

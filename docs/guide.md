@@ -807,6 +807,17 @@ again for what is missing.
 A console's own menu has **Downloads** where Box Art was: the same page for
 that console alone, its name as the heading.
 
+**A second card.** On a handheld with a second card slot (the R36S's
+**TF2-GAME**), Downloads counts and gets the games on the second card too,
+while the card is in and its games are in the library (**MENU > Storage**,
+**Use for Games**). A cover and a video go beside the game on that
+card, as its **Cover and Video** page puts them, and so does an achievement
+set; names go in the library, and cheats in the system card's `Cheats/`,
+where a game's Cheats list reads them. A game on both cards gets them on the
+system card. Take the card out during a download and its part stops there,
+with nothing more written to it; the rest goes on. Put it back and the page
+counts its games again: the next download gets what is still missing.
+
 ### Where covers, names and videos come from
 
 A download gets every system's covers first, then the names, years and synopses
