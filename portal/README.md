@@ -59,7 +59,7 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
 8. **Import token:** a long random string in `IMPORT_TOKEN`, for
    `tools/import.mjs` at the launch.
 
-Each secret, typed at the prompt (add `-c wrangler.dev.toml` for the try-out):
+`sh tools/set-secrets.sh dev` (or `prod`) asks for each one in turn, makes the webhook secret and the import token by itself, and puts the webhook secret on the clipboard for GitHub's form. By hand, each secret, typed at the prompt (add `-c wrangler.dev.toml` for the try-out):
 
 ```sh
 npx wrangler secret put DISCORD_CLIENT_SECRET
