@@ -5,6 +5,7 @@ import { now, requestById, setStatus, addEvent, identitiesOf } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { similar, versions } from "./requests.js";
 import { notify } from "./notify.js";
+import { dropClaim, leaveAllClaims } from "./claims.js";
 import { page, notFound } from "./pages/layout.js";
 import { STATUS, KIND } from "./pages/parts.js";
 
@@ -61,6 +62,7 @@ export async function accept(req, env, ctx, id) {
 export async function hide(req, env, ctx, id) {
   const [p] = await inboxItem(req, env, id);
   if (!p) return notFound();
+  await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "hidden", "Hidden");
   return redirect("/board/inbox");
 }
@@ -78,6 +80,7 @@ export async function close(req, env, ctx, id) {
   if (!p) return notFound();
   const reason = String((await req.formData()).get("reason") || "");
   if (!(await closeReasons(env)).includes(reason)) return page({ title: "Close", status: 400, body: html`<h1>Pick one of the reasons</h1><p><a href="${`/board/inbox/${id}/close`}">Back</a></p>` });
+  await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "closed", "Closed: " + reason, { close_reason: reason });
   await notify(env, ctx, id, "Closed: " + reason, { to: "reporter", actor: p.id });
   return redirect("/board/inbox");
@@ -122,6 +125,7 @@ export async function merge(req, env, ctx, id, target) {
     db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL").bind(target, id),
     db.prepare("DELETE FROM votes WHERE request_id = ?").bind(id),
   ]);
+  await dropClaim(db, id);
   await setStatus(db, id, "merged", `Merged into #${target}`, { merged_into: target });
   await addEvent(db, target, `#${id} merged into this`);
   await notify(env, ctx, id, `Merged into #${target}: ${t.title}`, { to: "reporter", actor: p.id });
@@ -136,6 +140,7 @@ export async function block(req, env, ctx, id) {
     env.DB.prepare("UPDATE requests SET status = 'hidden', updated_at = ? WHERE person_id = ?").bind(now(), r.person_id),
     env.DB.prepare("DELETE FROM sessions WHERE person_id = ?").bind(r.person_id),
   ]);
+  await leaveAllClaims(env, r.person_id);
   return redirect("/board/inbox");
 }
 

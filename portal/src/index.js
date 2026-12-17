@@ -15,10 +15,12 @@ import { toggleVote, toggleFollow, similar } from "./requests.js";
 import { postComment } from "./comments.js";
 import * as maint from "./maint.js";
 import * as claims from "./claims.js";
+import { webhook } from "./github.js";
 import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
 
 const ROUTES = [
+  ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
   ["GET", /^\/board\/?$/, (req, env, ctx, m, url) => boardPage(req, env, url)],
   ["GET", /^\/board\/new$/, (req, env, ctx, m, url) => newPage(req, env, url)],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
@@ -42,6 +44,7 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/done$/, (req, env, ctx, m) => maint.editDone(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/claim$/, (req, env, ctx, m) => claims.claim(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/claim\/approve$/, (req, env, ctx, m) => claims.approve(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/claim\/decline$/, (req, env, ctx, m) => claims.decline(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/join$/, (req, env, ctx, m) => claims.join(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/still$/, (req, env, ctx, m) => claims.still(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/letgo$/, (req, env, ctx, m) => claims.letGo(req, env, ctx, Number(m[0]))],
@@ -69,7 +72,8 @@ export default {
       const r = await env.ASSETS.fetch(req);
       if (r.status !== 404) return withBoardHeader(r);
     }
-    if (!sameOrigin(req, env)) return new Response("Not from the Board", { status: 403, headers: { "x-board": "1" } });
+    // GitHub's webhook and the import carry their own proof (a signature, a token)
+    if (!/^\/board\/(hooks\/github|admin\/import)$/.test(url.pathname) && !sameOrigin(req, env)) return new Response("Not from the Board", { status: 403, headers: { "x-board": "1" } });
     for (const [method, re, handler] of ROUTES) {
       const m = req.method === method && url.pathname.match(re);
       if (m) return handler(req, env, ctx, m.slice(1), url);

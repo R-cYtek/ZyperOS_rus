@@ -30,8 +30,9 @@ export async function createRequest(db, fields) {
 }
 
 const COUNTS = `(SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id AND p.blocked = 0) AS votes`;
+const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged`;
 export const requestById = (db, id, viewerId = 0) =>
-  db.prepare(`SELECT r.*, ${COUNTS},
+  db.prepare(`SELECT r.*, ${COUNTS}, ${MERGED},
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
       EXISTS (SELECT 1 FROM follows WHERE request_id = r.id AND person_id = ?) AS followed
     FROM requests r WHERE r.id = ?`).bind(viewerId, viewerId, id).first();
@@ -45,7 +46,7 @@ const LISTS = {
 };
 export async function listRequests(db, { filter = "top", viewerId = 0, limit = 200 } = {}) {
   const [where, order] = LISTS[filter] || LISTS.top;
-  return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.ready_in, r.released_in, r.needs_design, ${COUNTS},
+  return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.ready_in, r.released_in, r.needs_design, ${COUNTS}, ${MERGED},
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
       (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id) AS comments
     FROM requests r WHERE ${where} ORDER BY ${order} LIMIT ?`).bind(viewerId, limit).all()).results;

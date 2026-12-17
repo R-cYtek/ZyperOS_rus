@@ -34,6 +34,7 @@ export async function requestPage(req, env, id, extra = {}) {
 <p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · found on ${r.found_on}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>
 ${track(r)}
+${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}
 ${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}
 ${r.status === "new" ? html`<p class="small">Only you and signed-in people see it until a maintainer accepts it.</p>` : ""}
 <details class="history"><summary>What happened so far</summary><ul class="tl">${ev.map(e => html`<li>${e.text}<small>${fmt(e.created_at)}</small></li>`)}</ul></details>

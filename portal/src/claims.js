@@ -21,7 +21,8 @@ async function dev(req, env, id) {
   const r = p && await requestById(env.DB, id, p.id);
   return [p, r];
 }
-const isDev = p => p && (p.roles.has("dev") || p.roles.has("maint"));
+const isDev = p => !!p && !p.blocked && (p.roles.has("dev") || p.roles.has("maint"));
+const WORKABLE = ["accepted", "progress"];
 
 export async function claim(req, env, ctx, id) {
   const [p, r] = await dev(req, env, id);
@@ -44,7 +45,7 @@ export async function claim(req, env, ctx, id) {
 
 export async function approve(req, env, ctx, id) {
   const [p, r] = await dev(req, env, id);
-  if (!p || !p.roles.has("maint") || !r) return notFound();
+  if (!p || !p.roles.has("maint") || !r || !WORKABLE.includes(r.status)) return notFound();
   const c = await env.DB.prepare("SELECT approved FROM claims WHERE request_id = ?").bind(id).first();
   if (!c || c.approved) return redirect(`/board/${id}`);
   await env.DB.prepare("UPDATE claims SET approved = 1, last_activity = ? WHERE request_id = ?").bind(now(), id).run();
@@ -56,7 +57,7 @@ export async function approve(req, env, ctx, id) {
 
 export async function join(req, env, ctx, id) {
   const [p, r] = await dev(req, env, id);
-  if (!isDev(p) || !r) return refuse(id, "Developers sign in with GitHub to work on a request.");
+  if (!isDev(p) || !r || !WORKABLE.includes(r.status)) return refuse(id, "Developers sign in with GitHub to work on a request.");
   if (!(await env.DB.prepare("SELECT 1 FROM claims WHERE request_id = ? AND approved = 1").bind(id).first())) return redirect(`/board/${id}`);
   await env.DB.prepare("INSERT OR IGNORE INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
   await touch(env.DB, id, p.id);
@@ -65,9 +66,36 @@ export async function join(req, env, ctx, id) {
 }
 
 export async function still(req, env, ctx, id) {
-  const [p] = await dev(req, env, id);
-  if (!p) return notFound();
+  const [p, r] = await dev(req, env, id);
+  if (!isDev(p) || !r || !WORKABLE.includes(r.status)) return notFound();
   await touch(env.DB, id, p.id);
+  return redirect(`/board/${id}`);
+}
+
+// A claim's rows go, and nothing else changes (the request is closing anyway)
+export async function dropClaim(db, id) {
+  await db.batch([db.prepare("DELETE FROM claim_people WHERE request_id = ?").bind(id), db.prepare("DELETE FROM claims WHERE request_id = ?").bind(id)]);
+}
+
+// A blocked person leaves every claim; a claim left with nobody opens again
+export async function leaveAllClaims(env, personId) {
+  const mine = (await env.DB.prepare("SELECT request_id FROM claim_people WHERE person_id = ?").bind(personId).all()).results;
+  await env.DB.prepare("DELETE FROM claim_people WHERE person_id = ?").bind(personId).run();
+  for (const c of mine) {
+    const left = await env.DB.prepare("SELECT COUNT(*) AS n FROM claim_people WHERE request_id = ?").bind(c.request_id).first();
+    if (!left.n) await endClaim(env, c.request_id);
+  }
+}
+
+export async function decline(req, env, ctx, id) {
+  const [p] = await dev(req, env, id);
+  if (!p || !p.roles.has("maint")) return notFound();
+  const c = await env.DB.prepare("SELECT approved FROM claims WHERE request_id = ?").bind(id).first();
+  if (c && !c.approved) {
+    await notify(env, ctx, id, `Not yet: #${id} needs its design agreed before work starts.`, { to: "claimers", actor: p.id });
+    await dropClaim(env.DB, id);
+    await addEvent(env.DB, id, "The ask to work on it ended");
+  }
   return redirect(`/board/${id}`);
 }
 
@@ -80,9 +108,10 @@ async function endClaim(env, id) {
 }
 
 export async function letGo(req, env, ctx, id) {
-  const [p] = await dev(req, env, id);
-  if (!p) return notFound();
-  await env.DB.prepare("DELETE FROM claim_people WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
+  const [p, r] = await dev(req, env, id);
+  if (!p || !r) return notFound();
+  const gone = await env.DB.prepare("DELETE FROM claim_people WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
+  if (!gone.meta.changes) return redirect(`/board/${id}`);
   const left = await env.DB.prepare("SELECT COUNT(*) AS n FROM claim_people WHERE request_id = ?").bind(id).first();
   if (!left.n) await endClaim(env, id);
   return redirect(`/board/${id}`);
@@ -93,6 +122,9 @@ export async function expireClaims(env, ctx, t = now()) {
   const db = env.DB;
   const ending = (await db.prepare("SELECT request_id FROM claims WHERE approved = 1 AND last_activity < ?").bind(t - END).all()).results;
   for (const c of ending) await endClaim(env, c.request_id);
+  // An ask that waited 14 days for a design ends too
+  const asks = (await db.prepare("SELECT request_id FROM claims WHERE approved = 0 AND last_activity < ?").bind(t - END).all()).results;
+  for (const c of asks) { await dropClaim(db, c.request_id); await addEvent(db, c.request_id, "The ask to work on it ended"); }
   const warn = (await db.prepare("SELECT request_id FROM claims WHERE approved = 1 AND warned = 0 AND last_activity < ?").bind(t - WARN).all()).results;
   for (const c of warn) {
     await db.prepare("UPDATE claims SET warned = 1 WHERE request_id = ?").bind(c.request_id).run();
@@ -111,7 +143,7 @@ export async function claimBlock(env, r, p) {
   let actions = "";
   if (isDev(p) && ["accepted", "progress"].includes(r.status)) {
     if (!c) actions = btn("claim", r.needs_design ? "Ask to work on it" : "Work on it", "pri");
-    else if (!c.approved && p.roles.has("maint")) actions = btn("claim/approve", "Approve", "pri");
+    else if (!c.approved && p.roles.has("maint")) actions = html`<div class="row2">${btn("claim/approve", "Approve", "pri")}${btn("claim/decline", "Not yet", "quiet")}</div>`;
     else if (c.approved && !mine) actions = btn("join", `Join ${who[0] ? who[0].name : ""}`);
     else if (mine && c.approved) actions = html`<div class="row2">${btn("still", "Still on it")}${btn("letgo", "Let it go", "quiet")}</div>`;
   }
