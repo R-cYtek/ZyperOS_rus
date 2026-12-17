@@ -14,6 +14,7 @@ import { requestPage } from "./pages/request.js";
 import { toggleVote, toggleFollow, similar } from "./requests.js";
 import { postComment } from "./comments.js";
 import * as maint from "./maint.js";
+import * as claims from "./claims.js";
 import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
 
@@ -39,6 +40,11 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/done$/, (req, env, ctx, m) => maint.editDone(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/claim$/, (req, env, ctx, m) => claims.claim(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/claim\/approve$/, (req, env, ctx, m) => claims.approve(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/join$/, (req, env, ctx, m) => claims.join(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/still$/, (req, env, ctx, m) => claims.still(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/letgo$/, (req, env, ctx, m) => claims.letGo(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],
   ["GET", /^\/board\/signin$/, (req, env, ctx, m, url) => signinPage(req, env, url)],
   ["POST", /^\/board\/signin\/email$/, (req, env) => askLink(req, env)],
@@ -69,5 +75,10 @@ export default {
       if (m) return handler(req, env, ctx, m.slice(1), url);
     }
     return notFound();
+  },
+
+  // Daily: claims that ran out, and the 3-day warnings
+  async scheduled(event, env, ctx) {
+    await claims.expireClaims(env, ctx);
   },
 };

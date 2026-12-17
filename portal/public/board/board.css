@@ -292,3 +292,9 @@ textarea.short { min-height: 90px; }
 .done li.ok span { color: var(--text-soft); }
 .row2 { display: flex; gap: 8px; }
 .row2 input, .row2 select { flex: 1; }
+.who2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-weight: 600; font-size: 12px; margin-left: -10px; border: 2px solid var(--surface); }
+.av:first-child { margin-left: 0; }
+.wait { font-size: 14px; color: var(--text-soft); padding: 8px 10px; border-radius: 10px; border: 1px dotted var(--edge); margin: 8px 0; }
+.pr { display: flex; gap: 8px; align-items: baseline; font-size: 15px; margin: 0; padding: 6px 0; border-top: 1px solid var(--edge); }
+.pr span { color: var(--text-dim); font-size: 13px; margin-left: auto; }

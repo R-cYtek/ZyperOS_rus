@@ -1,9 +1,124 @@
 // Claims: who works on a request. Activity (a PR, a developer comment,
-// "Still on it") keeps a claim; 14 days without any ends it.
-import { now } from "./db.js";
+// "Still on it") keeps a claim; 14 days without any ends it, after a warning
+// at day 11. A claim on a "Needs design" request waits for a maintainer.
+import { html, redirect } from "./http.js";
+import { now, requestById, setStatus, addEvent } from "./db.js";
+import { currentPerson } from "./auth/session.js";
+import { notify } from "./notify.js";
+import { page, notFound } from "./pages/layout.js";
+
+const DAY = 86400000, WARN = 11 * DAY, END = 14 * DAY;
 
 // Activity by someone on the claim, or by anyone when personId is null (a PR)
 export async function touch(db, requestId, personId = null) {
   const on = personId == null ? true : await db.prepare("SELECT 1 FROM claim_people WHERE request_id = ? AND person_id = ?").bind(requestId, personId).first();
   if (on) await db.prepare("UPDATE claims SET last_activity = ?, warned = 0 WHERE request_id = ?").bind(now(), requestId).run();
+}
+
+const refuse = (id, msg) => page({ title: "Claim", status: 403, body: html`<h1>${msg}</h1><p><a href="${`/board/${id}`}">Back to the request</a></p>` });
+async function dev(req, env, id) {
+  const p = await currentPerson(req, env);
+  const r = p && await requestById(env.DB, id, p.id);
+  return [p, r];
+}
+const isDev = p => p && (p.roles.has("dev") || p.roles.has("maint"));
+
+export async function claim(req, env, ctx, id) {
+  const [p, r] = await dev(req, env, id);
+  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${id}`));
+  if (!isDev(p)) return refuse(id, "Developers sign in with GitHub to work on a request.");
+  if (!r || r.status !== "accepted") return refuse(id, "This request cannot be claimed now.");
+  const db = env.DB, t = now();
+  if (await db.prepare("SELECT 1 FROM claims WHERE request_id = ?").bind(id).first()) return redirect(`/board/${id}`);
+  const wait = r.needs_design ? 0 : 1;
+  await db.batch([
+    db.prepare("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, ?, ?, ?)").bind(id, wait, t, t),
+    db.prepare("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, p.id),
+  ]);
+  if (wait) {
+    await setStatus(db, id, "progress", `${p.name} works on it`);
+    await notify(env, ctx, id, `${p.name} is working on it.`, { to: "followers", actor: p.id });
+  } else await addEvent(db, id, `${p.name} asked to work on it`);
+  return redirect(`/board/${id}`);
+}
+
+export async function approve(req, env, ctx, id) {
+  const [p, r] = await dev(req, env, id);
+  if (!p || !p.roles.has("maint") || !r) return notFound();
+  const c = await env.DB.prepare("SELECT approved FROM claims WHERE request_id = ?").bind(id).first();
+  if (!c || c.approved) return redirect(`/board/${id}`);
+  await env.DB.prepare("UPDATE claims SET approved = 1, last_activity = ? WHERE request_id = ?").bind(now(), id).run();
+  const names = (await env.DB.prepare("SELECT pe.name FROM claim_people cp JOIN people pe ON pe.id = cp.person_id WHERE cp.request_id = ?").bind(id).all()).results.map(x => x.name).join(", ");
+  await setStatus(env.DB, id, "progress", `${names} works on it`);
+  await notify(env, ctx, id, `${names} is working on it.`, { to: ["followers", "claimers"], actor: p.id });
+  return redirect(`/board/${id}`);
+}
+
+export async function join(req, env, ctx, id) {
+  const [p, r] = await dev(req, env, id);
+  if (!isDev(p) || !r) return refuse(id, "Developers sign in with GitHub to work on a request.");
+  if (!(await env.DB.prepare("SELECT 1 FROM claims WHERE request_id = ? AND approved = 1").bind(id).first())) return redirect(`/board/${id}`);
+  await env.DB.prepare("INSERT OR IGNORE INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
+  await touch(env.DB, id, p.id);
+  await notify(env, ctx, id, `${p.name} joined the work on #${id}.`, { to: "claimers", actor: p.id });
+  return redirect(`/board/${id}`);
+}
+
+export async function still(req, env, ctx, id) {
+  const [p] = await dev(req, env, id);
+  if (!p) return notFound();
+  await touch(env.DB, id, p.id);
+  return redirect(`/board/${id}`);
+}
+
+async function endClaim(env, id) {
+  const db = env.DB;
+  await db.batch([db.prepare("DELETE FROM claim_people WHERE request_id = ?").bind(id), db.prepare("DELETE FROM claims WHERE request_id = ?").bind(id)]);
+  const r = await db.prepare("SELECT status FROM requests WHERE id = ?").bind(id).first();
+  if (r && r.status === "progress") await setStatus(db, id, "accepted", "Open again");
+  else await addEvent(db, id, "Open again");
+}
+
+export async function letGo(req, env, ctx, id) {
+  const [p] = await dev(req, env, id);
+  if (!p) return notFound();
+  await env.DB.prepare("DELETE FROM claim_people WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
+  const left = await env.DB.prepare("SELECT COUNT(*) AS n FROM claim_people WHERE request_id = ?").bind(id).first();
+  if (!left.n) await endClaim(env, id);
+  return redirect(`/board/${id}`);
+}
+
+// The daily cron: warn at day 11, end at day 14
+export async function expireClaims(env, ctx, t = now()) {
+  const db = env.DB;
+  const ending = (await db.prepare("SELECT request_id FROM claims WHERE approved = 1 AND last_activity < ?").bind(t - END).all()).results;
+  for (const c of ending) await endClaim(env, c.request_id);
+  const warn = (await db.prepare("SELECT request_id FROM claims WHERE approved = 1 AND warned = 0 AND last_activity < ?").bind(t - WARN).all()).results;
+  for (const c of warn) {
+    await db.prepare("UPDATE claims SET warned = 1 WHERE request_id = ?").bind(c.request_id).run();
+    await notify(env, ctx, c.request_id, `Your claim on #${c.request_id} ends in 3 days. A PR, a comment or Still on it keeps it.`, { to: "claimers" });
+  }
+}
+
+const ago = t => { const d = Math.floor((now() - t) / DAY); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
+export async function claimBlock(env, r, p) {
+  const c = await env.DB.prepare("SELECT * FROM claims WHERE request_id = ?").bind(r.id).first();
+  const who = c ? (await env.DB.prepare("SELECT pe.id, pe.name FROM claim_people cp JOIN people pe ON pe.id = cp.person_id WHERE cp.request_id = ? ORDER BY pe.name").bind(r.id).all()).results : [];
+  const mine = p && who.some(w => w.id === p.id);
+  const a = what => `/board/${r.id}/${what}`;
+  const prs = (await env.DB.prepare("SELECT number, rel, state FROM prs WHERE request_id = ? ORDER BY number").bind(r.id).all()).results;
+  const btn = (what, text, cls = "") => html`<form method="post" action="${a(what)}"><button class="btn full ${cls}">${text}</button></form>`;
+  let actions = "";
+  if (isDev(p) && ["accepted", "progress"].includes(r.status)) {
+    if (!c) actions = btn("claim", r.needs_design ? "Ask to work on it" : "Work on it", "pri");
+    else if (!c.approved && p.roles.has("maint")) actions = btn("claim/approve", "Approve", "pri");
+    else if (c.approved && !mine) actions = btn("join", `Join ${who[0] ? who[0].name : ""}`);
+    else if (mine && c.approved) actions = html`<div class="row2">${btn("still", "Still on it")}${btn("letgo", "Let it go", "quiet")}</div>`;
+  }
+  return html`<div class="box"><h3>Who works on it</h3>
+${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${w.name.slice(0, 1).toUpperCase()}</span>`)}<b>${who.map(w => w.name).join(", ")}</b></p>
+${c.approved ? html`<p class="small">Last activity ${ago(c.last_activity)}. With no PR or comment for 14 days, it opens again for others.</p>` : html`<p class="wait">Asked to work on it. It needs design first, so it waits for a maintainer's OK.</p>`}`
+  : html`<p class="small">Nobody yet.${r.status === "new" ? " A maintainer accepts it first." : ""}</p>${r.needs_design ? html`<p class="wait">Needs design: a maintainer OKs who works on it, after the design is agreed.</p>` : ""}`}
+${actions}${!isDev(p) && !["released", "closed"].includes(r.status) ? html`<p class="small">Developers sign in with GitHub to work on it.</p>` : ""}</div>
+${prs.length ? html`<div class="box"><h3>Code</h3>${prs.map(x => html`<p class="pr"><a href="${`https://github.com/tarikbc/ZyperOS/pull/${x.number}`}"><b>#${x.number}</b></a> ${x.rel === "fixes" ? "Fixes" : "Part of"}<span>${x.state}</span></p>`)}</div>` : ""}`;
 }
