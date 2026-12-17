@@ -17,6 +17,10 @@ run_worker_first = true
 ORIGIN = "https://zyper-board-dev.SET-ME.workers.dev"
 VERSIONS = "1.1.1,1.1.2-rc.3"
 REPO = "tarikbc/ZyperOS"
+# Public ids (the secrets are set with wrangler secret put; README.md)
+DISCORD_CLIENT_ID = "1569500359448338452"
+GITHUB_CLIENT_ID = "SET-ME"
+TURNSTILE_SITE_KEY = "SET-ME"
 
 [[d1_databases]]
 binding = "DB"
