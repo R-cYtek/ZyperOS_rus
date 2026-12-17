@@ -5,6 +5,7 @@ import { html, redirect, cookies, setCookie } from "../http.js";
 import { now, identity, createPerson, addIdentity, personById } from "../db.js";
 import { randomToken, sha256, startSession, currentPerson, safeReturn } from "./session.js";
 import { page } from "../pages/layout.js";
+import { zyper } from "../pages/zyper.js";
 
 const MINUTES_15 = 15 * 60 * 1000;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -23,7 +24,7 @@ async function turnstileOk(env, token, ip) {
 }
 
 function waiting(email, ret, headers = {}) {
-  return page({ title: "Check your email", body: html`<h1>Check your email</h1>
+  return page({ title: "Check your email", body: html`<div class="gatehead">${zyper()}<h1>Check your email</h1></div>
 <p class="sub">We sent a sign-in link to <b>${email}</b>. It works once, for 15 minutes. Keep this page open: what you typed is safe.</p>
 <div data-wait="${ret}" hidden></div>
 <form method="post" action="/board/signin/code" class="stack">
@@ -180,7 +181,7 @@ export async function signinPage(req, env, url) {
 function signinForm(env, ret, { email = "", error = "" } = {}) {
   const q = "?return=" + encodeURIComponent(ret);
   const why = reason(ret);
-  return page({ title: "Sign in", status: error ? 400 : 200, body: html`<h1>Sign in</h1>
+  return page({ title: "Sign in", status: error ? 400 : 200, body: html`<div class="gatehead">${zyper(error ? "tilt" : "")}<h1>Sign in</h1></div>
 ${why ? html`<p class="lead">${why}</p>` : ""}
 <p class="sub">No password. We show your name only, never your email.</p>
 <div class="stack">

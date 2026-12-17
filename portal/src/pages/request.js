@@ -9,17 +9,34 @@ import { claimBlock } from "../claims.js";
 import { mediaBlock, logsBlock } from "../media.js";
 import { originLine } from "../imports.js";
 import { heardBy } from "../notify.js";
+import { zyper } from "./zyper.js";
 import { page, notFound } from "./layout.js";
 import { chip, voteButton, KIND, STATUS } from "./parts.js";
 
 const STEPS = ["new", "accepted", "progress", "ready", "released"];
 const fmt = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
+// Where a request is, in words: the step, what it means, what comes next,
+// and five segments filled up to it (the current one in the accent)
+function says(r) {
+  switch (r.status) {
+    case "new": return "Waiting for a maintainer to accept it.";
+    case "accepted": return r.needs_design ? "On the board. Its design needs agreeing before work starts." : "On the board. Waiting for someone to work on it.";
+    case "progress": return r.merged ? "The fix is merged. It comes in the next test build." : "Someone is working on it.";
+    case "ready": return `Try it in ${r.ready_in}, then say if it works.`;
+    case "released": return r.released_in ? `Released in ${r.released_in}. Get it with System Update.` : "Released: it is live now.";
+    default: return "";
+  }
+}
 export function track(r) {
   const cur = STEPS.indexOf(r.status);
   if (cur < 0) return html`<p class="closed">${STATUS[r.status]}${r.close_reason ? html`: ${r.close_reason}` : ""}</p>`;
   const ver = { ready: r.ready_in, released: r.released_in };
-  return html`<ol class="track" aria-label="Where it is">${STEPS.map((k, i) => html`<li class="${i < cur ? "done" : i === cur ? "now" : ""}"${i === cur ? html` aria-current="step"` : ""}><i></i><span>${STATUS[k]}${ver[k] && i <= cur ? html`<small>${ver[k]}</small>` : ""}</span></li>`)}</ol>`;
+  return html`<div class="status${r.status === "progress" && !r.merged ? " working" : ""}">
+<p class="stephead"><b>${STATUS[r.status]}</b><span>Step ${cur + 1} of 5</span></p>
+<p class="stepsay">${says(r)}</p>
+<ol class="segs" aria-label="Where it is">${STEPS.map((k, i) => html`<li class="${i < cur ? "seg done" : i === cur ? "seg now" : "seg"}"${i === cur ? html` aria-current="step"` : ""}><i></i><span class="lbl">${STATUS[k]}${ver[k] && i <= cur ? html` ${ver[k]}` : ""}</span></li>`)}</ol>
+${cur < 4 ? html`<p class="next">Next: ${STATUS[STEPS[cur + 1]]}</p>` : ""}</div>`;
 }
 
 export async function requestPage(req, env, id, extra = {}, url = null) {
@@ -43,9 +60,9 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
     WHERE r.merged_into = ? AND r.status = 'merged' AND COALESCE(pe.blocked, 0) = 0 ORDER BY r.id`).bind(id).all()).results;
   if (url && url.searchParams.get("sent") === "1" && p && r.person_id === p.id) {
     const way = await heardBy(env.DB, p.id);
-    sent = html`<p class="sentnote" role="status"><b>Sent.</b> It shows as New until a maintainer accepts it. You hear at each step${way ? html` by ${way}` : ""}, and on the board's Updates.</p>`;
+    sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>Sent.</b> It shows as New until a maintainer accepts it. You hear at each step${way ? html` by ${way}` : ""}, and on the board's Updates.</p></div>`;
   }
-  return page({ title: r.title, person: p || null, body: html`<a class="back" href="/board">‹ Board</a>${sent}
+  return page({ title: r.title, person: p || null, description: r.body || undefined, body: html`<a class="back" href="/board">‹ Board</a>${sent}
 <div class="rq"><article>
 <p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.found_on ? html` · found on ${r.found_on}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>

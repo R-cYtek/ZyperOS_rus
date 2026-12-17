@@ -188,7 +188,7 @@ p { margin: 0 0 12px; text-wrap: pretty; }
 .sub { color: var(--text-soft); max-width: 60ch; }
 .small { font-size: 14px; color: var(--text-dim); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--edge); background: var(--surface); color: var(--text); font: 600 16px/1 Lexend, "Avenir Next", system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: transform var(--t-press) var(--ease-out); }
-.btn:active { transform: scale(.97); }
+.btn:active { transform: scale(.98); }
 .btn.pri { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn.full { width: 100%; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -231,17 +231,6 @@ textarea { min-height: 140px; resize: vertical; }
 .simlist form { margin: 0; }
 .rq { display: grid; gap: 20px; }
 .title { overflow-wrap: anywhere; }
-.track { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 16px 0 8px; padding: 0; }
-.track li { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 12.5px; line-height: 1.25; color: var(--text-dim); }
-.track li::before { content: ""; position: absolute; top: 9px; left: -50%; width: 100%; height: 2px; background: var(--edge); }
-.track li:first-child::before { display: none; }
-.track li.done::before, .track li.now::before { background: var(--accent-ink); }
-.track i { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--edge); background: var(--ground); }
-.track li.done i { background: var(--accent-ink); border-color: var(--accent-ink); }
-.track li.now i { background: var(--accent); border-color: var(--accent-ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent); }
-.track li.now, .track li.done { color: var(--text); }
-.track li.now span { font-weight: 600; }
-.track small { display: block; font-weight: 400; color: var(--text-dim); }
 .closed { padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--edge); color: var(--text-soft); }
 .history summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-size: 14px; color: var(--text-soft); }
 .tl { list-style: none; margin: 8px 0 4px 8px; padding: 0 0 0 18px; border-left: 2px solid var(--edge); display: grid; gap: 10px; }
@@ -348,3 +337,70 @@ input.sr:focus-visible + .btn, .filebtn:focus-within { outline: 3px solid var(--
 .how summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .how ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
 .how code { font: 500 13px "IBM Plex Mono", ui-monospace, monospace; }
+
+/* ---- The status: the step in words, five segments, what comes next ---- */
+.status { margin: 14px 0 6px; padding: 14px 16px 12px; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--edge); }
+.stephead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; }
+.stephead b { font-size: var(--fs-title); letter-spacing: -.02em; }
+.stephead span { font-size: var(--fs-meta); color: var(--text-dim); white-space: nowrap; }
+.stepsay { margin: 2px 0 12px; color: var(--text-soft); }
+.segs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.seg i { display: block; height: 8px; border-radius: 4px; background: var(--track); position: relative; overflow: hidden; transition: background var(--t-quick) var(--ease-out); }
+.seg.done i { background: var(--accent-ink); }
+.seg.now i { background: var(--accent); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+/* work under way: one light crossing the current segment (sweep), then still */
+.working .seg.now i::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(var(--accent-ink-rgb), .55), transparent); translate: -100% 0; animation: sweep var(--t-sweep) var(--ease-turn) 2; }
+@keyframes sweep { to { translate: 260% 0; } }
+.seg .lbl { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.25; color: var(--text-dim); }
+.seg.now .lbl { color: var(--text); font-weight: 600; }
+.seg.done .lbl { color: var(--text-soft); }
+.next { margin: 10px 0 0; font-size: var(--fs-meta); color: var(--text-dim); }
+@media (max-width: 519px) {
+  .seg .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+
+/* ---- Zyper (DESIGN.md 10, the File Transfer page's rig): pixel stills on
+ * cells of 3 px, breathing a cell, blinking, hopping by whole cells ---- */
+.zy { position: relative; width: 90px; height: 87px; flex: none; animation: breathe var(--t-zyper-breathe) step-end infinite; }
+.zy.small { width: 60px; height: 58px; }
+.zy img { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; image-rendering: pixelated; }
+.zy .rest, .zy.shut .shut, .zy.tilt .wrong { visibility: visible; }
+.zy.shut .rest, .zy.tilt .rest { visibility: hidden; }
+.zy.hop { animation: hop var(--t-zyper-hop) step-end var(--t-hold-zyper-open) both, breathe var(--t-zyper-breathe) step-end calc(var(--t-zyper-hop) + var(--t-hold-zyper-open)) infinite; }
+.zy.hop .rest { animation: hop-rest var(--t-zyper-hop) step-end var(--t-hold-zyper-open); }
+.zy.hop .land { animation: hop-land var(--t-zyper-hop) step-end var(--t-hold-zyper-open); }
+@media (prefers-color-scheme: light) { .zy img { filter: drop-shadow(0 8px 10px rgba(var(--ink-rgb), .18)); } }
+@keyframes breathe { 33.3% { translate: 0 -3px; } 66.7% { translate: 0 0; } }
+@keyframes hop {
+  2.3% { translate: 0 -3px; } 7% { translate: 0 -6px; } 12% { translate: 0 -9px; }
+  17.8% { translate: 0 -12px; } 25.7% { translate: 0 -15px; } 46.3% { translate: 0 -12px; }
+  54.2% { translate: 0 -9px; } 60% { translate: 0 -6px; } 65% { translate: 0 -3px; } 69.7% { translate: 0 0; }
+}
+@keyframes hop-rest { 74.3% { visibility: hidden; } 97.8% { visibility: visible; } }
+@keyframes hop-land { 74.3% { visibility: visible; } 97.8% { visibility: hidden; } }
+.gatehead { display: flex; align-items: flex-end; gap: 14px; }
+.gatehead .zy { margin-bottom: 4px; }
+.lone { text-align: center; padding-top: 24px; }
+.lone .zy { margin: 0 auto 8px; }
+.sentnote { display: flex; align-items: center; gap: 12px; }
+.sentnote p { margin: 0; }
+.empty { display: flex; align-items: center; gap: 14px; }
+.readybox { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }
+.readybox > :not(.zy) { grid-column: 2; }
+.readybox .zy { grid-row: 1 / span 3; }
+
+/* ---- Motion and feedback (DESIGN.md 8): things arrive from 4 px low in
+ * move, presses answer in press, fills change in quick ---- */
+main.wrap > * { animation: arrive var(--t-move) var(--ease-out) both; }
+@keyframes arrive { from { opacity: 0; translate: 0 4px; } }
+.row { transition: background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out); }
+.row:hover { background: var(--raised); }
+.row:focus-within { border-color: var(--accent-ink); }
+.vote { transition: background var(--t-quick) var(--ease-out), color var(--t-quick) var(--ease-out), transform var(--t-press) var(--ease-out); }
+.vote:active { transform: scale(.98); }
+.vote.bump span { animation: bump var(--t-move) var(--ease-out); }
+@keyframes bump { 40% { transform: translateY(-3px); } }
+.btn[aria-busy="true"] { opacity: .7; pointer-events: none; }
+.cm:target, .cm.fresh { animation: fresh var(--t-hold-short) linear; border-radius: var(--radius-row); }
+@keyframes fresh { from { background: rgba(var(--accent-rgb), .22); } to { background: transparent; } }
+.sentnote { animation: arrive var(--t-move) var(--ease-out) both; }

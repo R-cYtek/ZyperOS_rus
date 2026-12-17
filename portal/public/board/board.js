@@ -74,10 +74,35 @@
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
     n.textContent = String(Number(n.textContent) + (on ? 1 : -1));
+    b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
     try {
       const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
       if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
     } catch { f.submit(); }
+  });
+
+  // Zyper blinks at rest, every three to six seconds (zyper-blink-gap), as
+  // on the File Transfer page; he shuts his eyes while a code is typed
+  const ms = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--t-" + n)) || 0;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const zy of document.querySelectorAll(".zy")) {
+    if (still) break;
+    const blink = () => {
+      if (!zy.classList.contains("tilt") && !zy.classList.contains("typing")) { zy.classList.add("shut"); setTimeout(() => zy.classList.remove("shut"), ms("zyper-blink") || 134); }
+      setTimeout(blink, (ms("zyper-blink-gap") || 3000) * (1 + Math.random()));
+    };
+    setTimeout(blink, (ms("zyper-blink-gap") || 3000) * (1 + Math.random()));
+  }
+  const code = document.getElementById("code"), gz = document.querySelector(".gatehead .zy");
+  if (code && gz) {
+    code.addEventListener("focus", () => gz.classList.add("shut", "typing"));
+    code.addEventListener("blur", () => gz.classList.remove("shut", "typing"));
+  }
+
+  // A form sent once: its button says so and takes no second press
+  document.addEventListener("submit", e => {
+    const b = e.target.querySelector("button[type=submit], button:not([type])");
+    if (b && !e.defaultPrevented) setTimeout(() => b.setAttribute("aria-busy", "true"), 0);
   });
 
   // Copy buttons (the line a developer puts in a PR)

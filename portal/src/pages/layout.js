@@ -1,6 +1,7 @@
 // The frame of every Board page: the site's header, the Board's style sheet.
 import { html, raw, htmlResponse } from "../http.js";
 import { HEADER_HTML, HEADER_CSS } from "../gen/header.js";
+import { zyper } from "./zyper.js";
 
 // The Board's own bar under the site's header: the board, the bell, you
 function bar(person) {
@@ -10,7 +11,10 @@ ${person ? html`<a href="/board/updates" class="bell">Updates${person.unread ? h
   : person === null ? html`<a href="/board/signin">Sign in</a>` : ""}</nav>`;
 }
 
-export function page({ title, body, status = 200, headers = {}, person }) {
+const DESC = "Bugs and ideas for ZyperOS. Post, vote, and follow each one to its release.";
+
+export function page({ title, body, status = 200, headers = {}, person, description = DESC }) {
+  const desc = String(description || DESC).replace(/\s+/g, " ").slice(0, 200);
   return htmlResponse(html`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -18,6 +22,13 @@ export function page({ title, body, status = 200, headers = {}, person }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · ZyperOS</title>
 <meta name="color-scheme" content="light dark">
+<meta name="description" content="${desc}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ZyperOS">
+<meta property="og:title" content="${title} · ZyperOS">
+<meta property="og:description" content="${desc}">
+<meta property="og:image" content="https://zyperos.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="https://zyperos.com/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&amp;display=swap">
@@ -35,4 +46,4 @@ ${raw(HEADER_HTML)}
 </html>`, status, headers);
 }
 
-export const notFound = () => page({ title: "Not found", status: 404, body: html`<h1>Not found</h1><p class="sub">There is nothing here. <a href="/board">Back to the board</a>.</p>` });
+export const notFound = () => page({ title: "Not found", status: 404, body: html`<div class="lone">${zyper("tilt")}<h1>Not found</h1><p class="sub">There is nothing here. <a href="/board">Back to the board</a>.</p></div>` });

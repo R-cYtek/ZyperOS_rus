@@ -3,6 +3,7 @@ import { html, redirect } from "./http.js";
 import { now, createRequest, requestById, countSince, addEvent, getSetting, setStatus } from "./db.js";
 import { notify } from "./notify.js";
 import { page } from "./pages/layout.js";
+import { zyper } from "./pages/zyper.js";
 import { currentPerson } from "./auth/session.js";
 import { HANDHELDS } from "./gen/devices.js";
 
@@ -172,7 +173,7 @@ export async function readyBlock(env, r, p) {
   const follows = p && (r.person_id === p.id || r.voted || r.followed);
   if (r.status === "released") return n ? html`<p class="small">${people}.</p>` : "";
   const tag = "v" + r.ready_in;
-  return html`<section class="readybox"><h2>Ready to test in ${r.ready_in}</h2>
+  return html`<section class="readybox">${zyper("hop", "small")}<h2>Ready to test in ${r.ready_in}</h2>
 <p>Install the test build, try it, then tell us.${n ? html` ${people}.` : ""}</p>
 <div class="btns"><a class="btn dl" href="${"https://github.com/tarikbc/ZyperOS/releases/tag/" + tag}">Get ${r.ready_in}</a>
 ${follows ? html`${said ? html`<span class="said">You said it works</span>` : html`<form method="post" action="${`/board/${r.id}/works`}"><button class="btn">Works for me</button></form>`}
