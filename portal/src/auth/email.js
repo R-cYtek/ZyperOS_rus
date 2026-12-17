@@ -47,7 +47,7 @@ export async function askLink(req, env) {
   const ret = safeReturn(String(f.get("return") || ""));
   if (!EMAIL_RE.test(email) || email.length > 254) return signinForm(env, ret, { email, error: "That email address does not look right." });
   if (!(await turnstileOk(env, String(f.get("cf-turnstile-response") || ""), req.headers.get("CF-Connecting-IP"))))
-    return signinForm(env, ret, { email, error: "Tick “Verify you are human” below, then send again." });
+    return signinForm(env, ret, { email, error: "The human check did not finish. Send again." });
   const recent = await env.DB.prepare("SELECT 1 FROM login_links WHERE email = ? AND created_at > ?").bind(email, now() - 60000).first();
   if (recent) return waiting(email, ret);
   const token = randomToken(), nonce = randomToken(16);
@@ -192,14 +192,17 @@ function signinForm(env, ret, { email = "", error = "" } = {}) {
 <a class="sso discord" href="${"/board/signin/discord" + q}">${DISCORD}<span>Continue with Discord</span></a>
 <a class="sso github" href="${"/board/signin/github" + q}">${GITHUB}<span>Continue with GitHub</span><em>For developers</em></a>
 <p class="or"><span>or with your email</span></p>
-<form method="post" action="/board/signin/email" class="stack">
-  <input type="hidden" name="return" value="${ret}">
+<form method="post" action="/board/signin/email" class="stack" data-human="${env.TURNSTILE_SITE_KEY || ""}">
+  <input type="hidden" name="return" value="${ret}"><input type="hidden" name="cf-turnstile-response" value="">
   <label for="email" class="sr">Your email</label>
   <div class="mailin">${px("mail")}<input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${email}"></div>
-  <div class="cf-turnstile" data-sitekey="${env.TURNSTILE_SITE_KEY || ""}" data-appearance="interaction-only"></div>
   ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
   <button class="btn full" type="submit">Email me a sign-in link</button>
 </form>
 <ul class="gatefacts"><li>${px("check")}No password</li><li>${px("check")}Your email stays hidden</li><li><a href="/board/privacy">What we keep</a></li></ul>`)}
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>` });
+<dialog class="human" aria-labelledby="human-t"><div class="humancard">${zyper("", "small")}<h2 id="human-t">One quick check</h2>
+<p class="small">Cloudflare checks that a person asks for this email, not a program.</p>
+<div class="human-box"></div><p class="err" data-human-err hidden>The check did not work. Close this and send again.</p>
+<button type="button" class="btn quiet full" data-human-close>Cancel</button></div></dialog>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>` });
 }

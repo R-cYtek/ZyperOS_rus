@@ -77,12 +77,12 @@ describe("4: handheld and version are a real choice", () => {
 });
 
 describe("5: a missed human check keeps the form", () => {
-  it("says to tick the box, keeps the email and the way back", async () => {
+  it("says to send again, keeps the email and the way back", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ success: false }));
     const r = await call("/board/signin/email", { method: "POST", form: { email: "d@example.com", "cf-turnstile-response": "", return: "/board/7" }, envOver: { EMAIL: mailbox() } });
     expect(r.status).toBe(400);
     const t = await r.text();
-    expect(t).toContain("Tick");
+    expect(t).toContain("The human check did not finish");
     expect(t).toContain('value="d@example.com"');
     expect(t).toContain('value="/board/7"');
   });

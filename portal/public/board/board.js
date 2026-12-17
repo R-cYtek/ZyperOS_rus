@@ -108,6 +108,47 @@
   }
 
   // A form sent once: its button says so and takes no second press
+  // The track's tooltips: a tap or click keeps one open (touch has no hover),
+  // a tap elsewhere or Escape closes it
+  const segs = [...document.querySelectorAll(".segs .seg")];
+  if (segs.length) {
+    const close = () => segs.forEach(s => s.classList.remove("show"));
+    segs.forEach(s => s.querySelector(".segb").addEventListener("click", e => { const on = s.classList.contains("show"); close(); if (!on) s.classList.add("show"); e.stopPropagation(); }));
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+  }
+
+  // Email sign-in: Cloudflare's human check runs when Send is pressed, out of
+  // sight; only if it needs a click does it open, in a popup over the page
+  const hf = document.querySelector("form[data-human]");
+  if (hf) {
+    const dlg = document.querySelector("dialog.human"), box = dlg.querySelector(".human-box");
+    const err = dlg.querySelector("[data-human-err]"), tok = hf.querySelector("[name=cf-turnstile-response]");
+    const btn = hf.querySelector("button:not([type=button])");
+    let wid = null, tries = 0;
+    const idle = () => btn.removeAttribute("aria-busy");
+    const fail = () => { err.hidden = false; if (!dlg.open) dlg.showModal(); idle(); };
+    dlg.querySelector("[data-human-close]").addEventListener("click", () => { dlg.close(); idle(); if (wid !== null) window.turnstile.reset(wid); });
+    dlg.addEventListener("cancel", idle);
+    const run = () => {
+      if (!window.turnstile) { if (++tries > 40) return fail(); return setTimeout(run, 150); }
+      err.hidden = true;
+      if (wid === null) wid = window.turnstile.render(box, {
+        sitekey: hf.dataset.human, execution: "execute", appearance: "interaction-only", size: "flexible", "response-field": false,
+        callback: t => { tok.value = t; if (dlg.open) dlg.close(); hf.submit(); },
+        "before-interactive-callback": () => { if (!dlg.open) dlg.showModal(); },
+        "error-callback": fail, "timeout-callback": fail, "expired-callback": () => { tok.value = ""; },
+      });
+      window.turnstile.execute(box);
+    };
+    hf.addEventListener("submit", e => {
+      if (tok.value) return;
+      e.preventDefault();
+      btn.setAttribute("aria-busy", "true");
+      run();
+    });
+  }
+
   document.addEventListener("submit", e => {
     const b = e.target.querySelector("button[type=submit], button:not([type])");
     if (b && !e.defaultPrevented) setTimeout(() => b.setAttribute("aria-busy", "true"), 0);

@@ -21,7 +21,12 @@ describe("the sign-in page", () => {
     expect(t).toMatch(/<a class="sso github"[^>]*><svg[^>]*aria-hidden="true"/);
     expect(t.indexOf("sso github")).toBeLessThan(t.indexOf('action="/board/signin/email"'));
     expect(t).toContain("or with your email");
-    expect(t).toContain('data-appearance="interaction-only"');
+    // The human check waits for Send, and shows in a popup only if Cloudflare needs a click
+    expect(t).not.toContain('class="cf-turnstile"');
+    expect(t).toMatch(/<form[^>]*data-human="[^"]+"/);
+    expect(t).toContain('<input type="hidden" name="cf-turnstile-response" value="">');
+    expect(t).toMatch(/<dialog class="human"[^>]*>[\s\S]*class="human-box"/);
+    expect(t).toContain("turnstile/v0/api.js?render=explicit");
     expect(t).toContain('href="/board/privacy"');
     expect(t).toContain("No password");
   });

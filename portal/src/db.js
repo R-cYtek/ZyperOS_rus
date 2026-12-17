@@ -60,15 +60,15 @@ export async function setStatus(db, id, status, eventText, extra = {}, personId 
   await db.batch([
     db.prepare(`UPDATE requests SET status = ?, updated_at = ?${keys.map(k => `, ${k} = ?`).join("")} WHERE id = ?`)
       .bind(status, t, ...keys.map(k => extra[k]), id),
-    ...(eventText ? [db.prepare("INSERT INTO events (request_id, text, person_id, created_at) VALUES (?, ?, ?, ?)").bind(id, eventText, personId, t)] : []),
+    ...(eventText ? [db.prepare("INSERT INTO events (request_id, text, person_id, created_at, step) VALUES (?, ?, ?, ?, ?)").bind(id, eventText, personId, t, status)] : []),
   ]);
 }
 // personId: whose name the text carries, so deleting the account can take it out
 export async function addEvent(db, requestId, text, personId = null) {
-  await db.prepare("INSERT INTO events (request_id, text, person_id, created_at) VALUES (?, ?, ?, ?)").bind(requestId, text, personId, now()).run();
+  await db.prepare("INSERT INTO events (request_id, text, person_id, created_at, step) VALUES (?, ?, ?, ?, (SELECT status FROM requests WHERE id = ?))").bind(requestId, text, personId, now(), requestId).run();
 }
 export async function events(db, requestId) {
-  return (await db.prepare("SELECT text, created_at FROM events WHERE request_id = ? ORDER BY created_at, id").bind(requestId).all()).results;
+  return (await db.prepare("SELECT text, created_at, step FROM events WHERE request_id = ? ORDER BY created_at, id").bind(requestId).all()).results;
 }
 
 const COUNTABLE = { requests: "requests", comments: "comments" };

@@ -189,11 +189,14 @@ p { margin: 0 0 12px; text-wrap: pretty; }
 .small { font-size: 14px; color: var(--text-dim); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--edge); background: var(--surface); color: var(--text); font: 600 16px/1 Lexend, "Avenir Next", system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: transform var(--t-press) var(--ease-out); }
 .btn:active { transform: scale(.98); }
-.btn.pri { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.pri { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
 .btn.full { width: 100%; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .stack { display: grid; gap: 10px; margin-top: 16px; }
 input, textarea, select { width: 100%; font: inherit; font-size: 16px; color: var(--text); padding: 12px 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); }
+/* A field's edge at 3:1 or more against the page, in both themes */
+:root { --field-edge: color-mix(in srgb, var(--text-dim) 75%, var(--ground)); }
+input, select, textarea { border-color: var(--field-edge); }
 label { font-size: 14px; color: var(--text-soft); }
 .center { text-align: center; }
 .back { display: inline-flex; align-items: center; min-height: 40px; color: var(--text-soft); text-decoration: none; }
@@ -209,7 +212,7 @@ textarea { min-height: 140px; resize: vertical; }
 .voteform { margin: 0; }
 .vote { display: grid; place-items: center; align-content: center; width: 52px; min-height: 56px; border: 1px solid var(--edge); border-radius: 12px; background: var(--ground); color: var(--text); font: 600 15px/1.1 Lexend, system-ui, sans-serif; cursor: pointer; transition: background var(--t-quick) var(--ease-out); }
 .vote svg { width: 14px; height: 14px; }
-.vote.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.vote.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
 .rt { display: grid; gap: 4px; align-content: start; color: inherit; text-decoration: none; padding: 2px 0; }
 .ti { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .meta { font-size: 13px; color: var(--text-dim); }
@@ -217,7 +220,7 @@ textarea { min-height: 140px; resize: vertical; }
 .chip.new { border-style: dashed; color: var(--text-dim); }
 .chip.accepted { background: var(--raised); border-color: var(--raised); color: var(--text); }
 .chip.progress { border-color: var(--accent-ink); color: var(--accent-ink); }
-.chip.ready { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip.ready { background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
 .chip.released { background: var(--text); border-color: var(--text); color: var(--ground); }
 .chip.design { border-style: dotted; }
 .tiles { display: grid; gap: 12px; margin-top: 16px; }
@@ -232,7 +235,6 @@ textarea { min-height: 140px; resize: vertical; }
 .rq { display: grid; gap: 20px; }
 .title { overflow-wrap: anywhere; }
 .closed { padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--edge); color: var(--text-soft); }
-.history summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-size: 14px; color: var(--text-soft); }
 .tl { list-style: none; margin: 8px 0 4px 8px; padding: 0 0 0 18px; border-left: 2px solid var(--edge); display: grid; gap: 10px; }
 .tl li { position: relative; font-size: 15px; }
 .tl li::before { content: ""; position: absolute; left: -25px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-ink); }
@@ -415,7 +417,7 @@ main.wrap > * { animation: arrive var(--t-move) var(--ease-out) both; }
 .bbar .home:hover { color: var(--accent-ink); }
 .zy.tiny { width: 36px; height: 35px; }
 .zy.tiny img { filter: none; }
-.bbar .crumb { color: var(--edge); font-size: 18px; }
+.bbar .crumb { color: var(--text-dim); font-size: 18px; }
 .bbar .here { color: var(--text-soft); font-variant-numeric: tabular-nums; }
 .bbar .pill { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--edge); color: var(--text); font-size: 14px; }
 .bbar .pill b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; line-height: 20px; text-align: center; }
@@ -449,7 +451,7 @@ main.wrap > * { animation: arrive var(--t-move) var(--ease-out) both; }
 
 /* ---- Filter chips: the current one is the focus fill ---- */
 .chips a:hover { background: var(--raised); color: var(--text); }
-.chips a[aria-current] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.chips a[aria-current] { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
 
 /* ---- Board rows: lift under the pointer; the vote answers ---- */
 .row { position: relative; transition: background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out), translate var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }
@@ -472,8 +474,8 @@ main.wrap > * { animation: arrive var(--t-move) var(--ease-out) both; }
 .tile:active { translate: 0; scale: .99; }
 
 /* ---- Links ---- */
-main a:not(.btn):not(.tile):not(.rt):not(.back) { text-decoration-color: rgba(var(--accent-ink-rgb), .5); transition: color var(--t-quick) var(--ease-out), text-decoration-color var(--t-quick) var(--ease-out); }
-main a:not(.btn):not(.tile):not(.rt):not(.back):hover { color: var(--accent-ink); text-decoration-color: currentColor; }
+main a:not([class]) { text-decoration-color: rgba(var(--accent-ink-rgb), .5); transition: color var(--t-quick) var(--ease-out), text-decoration-color var(--t-quick) var(--ease-out); }
+main a:not([class]):hover { color: var(--accent-ink); text-decoration-color: currentColor; }
 .back:hover { color: var(--text); }
 
 /* ---- The status: segments fill in on arrival, left to right ---- */
@@ -492,9 +494,6 @@ main a:not(.btn):not(.tile):not(.rt):not(.back):hover { color: var(--accent-ink)
 .done .rm { opacity: 0; } .done li:hover .rm, .done .rm:focus-within { opacity: 1; }
 .tick { transition: background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out); }
 .tick:hover { border-color: var(--accent-ink); }
-.history summary { transition: color var(--t-quick) var(--ease-out); }
-.history summary:hover { color: var(--text); }
-.history[open] .tl { animation: arrive var(--t-move) var(--ease-out); }
 .how[open] ol { animation: arrive var(--t-move) var(--ease-out); }
 .filebtn { transition: border-color var(--t-quick) var(--ease-out), background var(--t-quick) var(--ease-out); }
 .filebtn:hover { border-color: var(--accent-ink); background: var(--surface); }
@@ -585,14 +584,19 @@ main a.mini { text-decoration: none; }
 /* Zyper at the right end of the Board's header (DESIGN.md 10) */
 .bbar .home { gap: 0; font-size: 18px; font-weight: 600; }
 .bbar .corner { display: flex; align-items: flex-end; height: 44px; margin-left: 2px; }
-/* Another handheld: its name; the R36S family: its board (no script needed) */
-.other, .boardf { display: none; gap: 8px; margin-top: 12px; }
-.field:has(#handheld option[data-other]:checked) .other,
-.field:has(#handheld option[data-boards]:checked) .boardf { display: grid; animation: arrive var(--t-move) var(--ease-out); }
-.other label, .boardf label { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; }
+/* The handheld part: cells on fixed rows, so each left label lines up with
+   the one on its right. Another handheld opens its name, the R36S family its
+   board (no script needed). On a phone: one column, each under its handheld. */
+.cell-hh { grid-column: 1; grid-row: 1; }
+.cell-ver { grid-column: 2; grid-row: 1; }
+.cell-other { grid-column: 1; grid-row: 2; }
+.cell-board { grid-column: 1; grid-row: 2; }
+.cell-inst { grid-column: 2; grid-row: 2; }
+.cell-other, .cell-board { display: none; }
+.pair:has(#handheld option[data-other]:checked) .cell-other,
+.pair:has(#handheld option[data-boards]:checked) .cell-board { display: grid; animation: arrive var(--t-move) var(--ease-out); }
+@media (max-width: 559px) { .pair > .field { grid-column: 1; grid-row: auto; } .cell-hh { order: 1; } .cell-other, .cell-board { order: 2; } .cell-ver { order: 3; } .cell-inst { order: 4; } }
 
-/* The bug form's install question sits under the version */
-.sub2 { display: flex; justify-content: space-between; margin-top: 14px; font-size: 15px; font-weight: 600; }
 .helps h3 + .topics { margin-top: 6px; }
 .topics { display: grid; gap: 2px; margin: 0; font-size: 14px; }
 .topics dt { font-weight: 600; margin-top: 8px; }
@@ -649,3 +653,36 @@ main a.mini { text-decoration: none; }
 .codein { text-align: center; font-size: 22px; letter-spacing: .3em; }
 /* The bug form's side box: room above its second heading */
 .helps .checks + h3 { margin-top: 16px; }
+/* The human check's popup: the card's own look, over a dimmed page */
+dialog.human { width: min(100% - 32px, 380px); padding: 0; border: 1px solid var(--edge); border-radius: var(--radius-panel); background: var(--surface); color: var(--text); box-shadow: var(--panel-lift); }
+dialog.human[open] { animation: arrive var(--t-move) var(--ease-out); }
+dialog.human::backdrop { background: rgba(var(--ink-rgb), var(--scrim-menu)); }
+.humancard { display: grid; justify-items: center; gap: 10px; padding: 24px 20px 18px; text-align: center; }
+.humancard h2 { margin: 0; font-size: var(--fs-title); }
+.humancard p { margin: 0; }
+.human-box { width: 100%; min-height: 65px; }
+
+/* The track's bars: each a button; hover, tap or focus shows what happened in
+   that step (or what it means, if not reached) in a tooltip above it */
+.segs li { position: relative; }
+.segb { display: block; width: 100%; padding: 6px 0 2px; margin: -6px 0 -2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: help; border-radius: 4px; }
+.segb:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 3px; }
+.segb i { transition: background var(--t-quick) var(--ease-out), transform var(--t-quick) var(--ease-out); transform-origin: center; }
+.segb:hover i, .segb:focus-visible i, .seg.show .segb i { transform: scaleY(1.5); }
+.segb:hover .lbl, .seg.show .lbl { color: var(--text); }
+.tip { position: absolute; z-index: 5; bottom: calc(100% + 10px); left: 50%; width: max-content; max-width: min(300px, 80vw); padding: 10px 12px; border-radius: var(--radius-row); background: var(--text); color: var(--ground); box-shadow: var(--small-lift);
+  font-size: 13.5px; line-height: 1.4; text-align: left; opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 4px); transition: opacity var(--t-quick) var(--ease-out), transform var(--t-quick) var(--ease-out), visibility 0s var(--t-quick); }
+.seg:first-child .tip { left: 0; transform: translate(0, 4px); }
+.seg:last-child .tip { left: auto; right: 0; transform: translate(0, 4px); }
+.tip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--text); }
+.seg:first-child .tip::after { left: 18px; } .seg:last-child .tip::after { left: auto; right: 12px; }
+.segb:hover + .tip, .segb:focus-visible + .tip, .seg.show .tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+.seg:first-child .segb:hover + .tip, .seg:first-child .segb:focus-visible + .tip, .seg.show:first-child .tip,
+.seg:last-child .segb:hover + .tip, .seg:last-child .segb:focus-visible + .tip, .seg.show:last-child .tip { transform: translate(0, 0); }
+.tip p { margin: 0; }
+.tiphead { display: flex; justify-content: space-between; gap: 14px; margin-bottom: 4px !important; }
+.tiphead span { opacity: .75; white-space: nowrap; }
+.tip ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tip li small { display: block; opacity: .75; font-size: 12px; }
+.tip li.more { opacity: .75; font-size: 12px; }
+.happened h2 { font-size: 15px; margin: 18px 0 8px; }

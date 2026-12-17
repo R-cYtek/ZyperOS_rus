@@ -29,14 +29,39 @@ function says(r) {
     default: return "";
   }
 }
-export function track(r) {
+// What each step means, for a step not reached yet
+const MEANS = {
+  new: "A maintainer reads it, then puts it on the board or closes it with the reason.",
+  accepted: "It is on the board, waiting for a developer to work on it.",
+  progress: "A developer works on it. A merged fix goes into the next test build.",
+  ready: "A test build has the fix. You try it and say if it works.",
+  released: "The fix is in a release. You get it with System Update.",
+};
+const SHOWN = 6;
+// Each event under the step it happened in. An event while closed or merged
+// goes to the step before it.
+function bySteps(r, ev) {
+  const at = Object.fromEntries(STEPS.map(k => [k, []]));
+  let cur = "new";
+  for (const e of ev) { if (STEPS.includes(e.step)) cur = e.step; at[cur].push(e); }
+  return at;
+}
+export function track(r, ev = []) {
   const cur = STEPS.indexOf(r.status);
   if (cur < 0) return html`<p class="closed">${STATUS[r.status]}${r.close_reason ? html`: ${r.close_reason}` : ""}</p>`;
   const ver = { ready: r.ready_in, released: r.released_in };
+  const at = bySteps(r, ev);
+  const tip = (k, i) => {
+    if (i > cur) return html`<p class="tiphead"><b>${STATUS[k]}</b><span>Not yet</span></p><p>${MEANS[k]}</p>`;
+    const list = at[k], from = list.length ? list[0].created_at : i === 0 ? r.created_at : null;
+    const more = list.length - SHOWN;
+    return html`<p class="tiphead"><b>${STATUS[k]}${ver[k] ? html` ${ver[k]}` : ""}</b>${from ? html`<span>${fmt(from)}</span>` : ""}</p>
+${list.length ? html`<ul>${more > 0 ? html`<li class="more">${more === 1 ? "1 earlier" : `${more} earlier`}</li>` : ""}${list.slice(-SHOWN).map(e => html`<li>${e.text}<small>${fmt(e.created_at)}</small></li>`)}</ul>` : html`<p>${i === cur ? says(r) : "No news in this step."}</p>`}`;
+  };
   return html`<div class="status${r.status === "progress" && !r.merged ? " working" : ""}">
 <p class="stephead"><b>${STATUS[r.status]}</b><span>Step ${cur + 1} of 5</span></p>
 <p class="stepsay">${says(r)}</p>
-<ol class="segs" aria-label="Where it is">${STEPS.map((k, i) => html`<li class="${i < cur ? "seg past" : i === cur ? "seg now" : "seg"}"${i === cur ? html` aria-current="step"` : ""}><i></i><span class="lbl">${STATUS[k]}${ver[k] && i <= cur ? html` ${ver[k]}` : ""}</span></li>`)}</ol>
+<ol class="segs" aria-label="Where it is">${STEPS.map((k, i) => html`<li class="${i < cur ? "seg past" : i === cur ? "seg now" : "seg"}"${i === cur ? html` aria-current="step"` : ""}><button type="button" class="segb" aria-describedby="tip-${k}"><i></i><span class="lbl">${STATUS[k]}${ver[k] && i <= cur ? html` ${ver[k]}` : ""}</span></button><div class="tip" role="tooltip" id="tip-${k}">${tip(k, i)}</div></li>`)}</ol>
 ${cur < 4 ? html`<p class="next">Next: ${STATUS[STEPS[cur + 1]]}</p>` : ""}</div>`;
 }
 
@@ -69,12 +94,12 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
 <p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · found on ${r.found_on}` : ""}${r.installed ? html` · ${r.installed}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>
 ${originLine(r)}
-${track(r)}
+${track(r, ev)}
 ${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}
 ${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}
 ${r.status === "new" ? html`<p class="small">Only you and signed-in people see it until a maintainer accepts it.</p>` : ""}
 ${asked}
-<details class="history"><summary>What happened so far</summary><ul class="tl">${ev.map(e => html`<li>${e.text}<small>${fmt(e.created_at)}</small></li>`)}</ul></details>
+${STEPS.includes(r.status) ? "" : html`<section class="happened" aria-label="What happened"><h2>What happened</h2><ul class="tl">${ev.map(e => html`<li>${e.text}<small>${fmt(e.created_at)}</small></li>`)}</ul></section>`}
 ${ready}
 ${extra.top || ""}
 <div class="act">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? "Following" : "Follow"}</button></form></div>
