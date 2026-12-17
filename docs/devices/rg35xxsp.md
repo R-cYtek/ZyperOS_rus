@@ -136,9 +136,9 @@ time (it runs only where the card has already failed to boot).
 | --- | --- | --- |
 | Its profile: screen, buttons, chords, what it has | done, on the host; the glass is 70 x 52.5 mm, from the panel descriptors' 70 x 53, until a unit's lit area is measured | `src/device/rg35xxsp_profile.c` |
 | Its core options | done, unmeasured | `src/device/rg35xxsp_coreopts.c` |
-| Its handheld, for the tutorial, the Controls tab and Developer Tools | done, from Anbernic's pictures (every number an estimate, below, "Measurements") | `src/device/rg35xxsp_model.c`, `src/device/rg35xxsp_measures.h`, `src/tourdevice.c` (`SLAB_RG35XXSP`) |
+| Its handheld, for the tutorial, the Controls tab and Developer Tools | done, from Anbernic's pictures (every number an estimate, below, "Measurements"), its lid standing open at 135 degrees as a hand holds it (`RG35XXSP_LID_OPEN`) | `src/device/rg35xxsp_model.c`, `src/device/rg35xxsp_measures.h`, `src/tourdevice.c` (`SLAB_RG35XXSP`) |
 | Desk mode and the Simulator | done | `tools/desk run --device rg35xxsp`, `ZyperSimulator --device rg35xxsp` |
-| Its 3D model, for zyperos.com and the videos | done, from Anbernic's pictures | `tools/build-rg35xxsp-model.py`, `site/models/rg35xxsp.glb` |
+| Its 3D model, for zyperos.com and the videos | done, from Anbernic's pictures, its lid standing open at 135 degrees | `tools/build-rg35xxsp-model.py`, `site/models/rg35xxsp.glb` |
 | Its kernel (7.2.0) and its two device trees | built; not started under ZyperOS on a unit | `plastron/buildroot/board/rg35xxsp/` |
 | Its boot loader (TF-A and U-Boot) | built and committed; the unit's boot chain was timed under ROCKNIX only | `board/rg35xxsp/bootloader/`, `make -C plastron rg35xxsp-bootloader` |
 | The launcher's device file and Diatom's port | built and checked on the host; not run on a unit | `src/device/rg35xxsp.c`, `diatom/port/rg35xxsp.c` (the Pixel 2's, with the SP's keys, GPU node and codec) |

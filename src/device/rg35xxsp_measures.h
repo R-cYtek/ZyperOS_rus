@@ -37,6 +37,11 @@
  * base's face (z -6.0) */
 #define RG35XXSP_HINGE_TOP   6.0f
 #define RG35XXSP_HINGE_LOW  -6.0f
+/* How far the lid stands open from the base, in degrees: 135, as a hand
+ * holds it (the maker's photo of the back with the lid open), not a
+ * measure. Its drawing and its 3D model turn the lid about the hinge by
+ * 180 less this, toward the front */
+#define RG35XXSP_LID_OPEN 135.0f
 
 /* ---- The lid, picture V -------------------------------------------------- */
 /* The glass, the black of it: 78.6 x 59.9 about (0, 44.0) */

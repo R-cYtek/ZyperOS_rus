@@ -4,7 +4,9 @@
  * comes from, all estimates from the maker's pictures until a unit is
  * measured.
  *
- * A clamshell, drawn open flat: the lid above the hinge, its glass over the
+ * A clamshell, its lid standing open at 135 degrees (RG35XXSP_LID_OPEN,
+ * src/tourdevice.c's lid_deg), its keys' places on the base read open flat:
+ * the lid above the hinge, its glass over the
  * 3.5 in 4:3 screen; the base below it with every key. On the base's face:
  * MENU, small and round, in the middle under the hinge; the d-pad on the
  * left and A B X Y on the right (A right, B bottom, X top, Y left), each in
@@ -96,21 +98,23 @@ const td_model td_model_rg35xxsp = {
 	.parts = rg35xxsp_parts,
 	.n_parts = (int)(sizeof rg35xxsp_parts / sizeof rg35xxsp_parts[0]),
 	/* As tall in the tutorial and on the Controls tab as the Pixel 2 (81 x
-	 * 3.55 and 81 x 3.15 units), open: 160.4 tall; its turns as tall as the
-	 * R36S's */
+	 * 3.55 and 81 x 3.15 units), open flat 160.4 tall; its turns and its
+	 * back smaller, as its lid standing open reaches toward the eye */
 	.front = { 10.0f, 1.79f, 0.0f },
-	.right = { 52.0f, 1.96f, 0.0f },
-	.left = { -52.0f, 1.96f, 0.0f },
+	.right = { 52.0f, 1.60f, 0.0f },
+	.left = { -52.0f, 1.60f, 0.0f },
 	.both = { 10.0f, 1.79f, 0.0f },
 	.top = { 10.0f, 1.79f, 0.0f },
-	.back = { 160.0f, 1.67f, 20.0f },
+	.back = { 160.0f, 1.45f, 20.0f },
 	.tab = { 10.0f, 1.59f, 0.0f },
 	/* Every vertex of every pose and turn, a halo's faint edge too, as
 	 * --handheld-box measures it under --device rg35xxsp (src/tourdevice.c,
-	 * td_box_holds), with two units to spare: the tutorial's reaches x 31.3
-	 * to 247.7 and y 92.5 to 431.4 on the screen, the Controls tab's 93 left
-	 * of its middle to 94 right and 138 up to 148 down */
-	.keep_tour = { 29, 90, 221, 344 },
-	.keep_tab = { 95, 140, 191, 291 },
+	 * td_box_holds), with two units to spare, the lid standing open (it
+	 * comes toward the eye, so its turns are drawn smaller than the R36S's):
+	 * the tutorial's reaches x 6.5 to 262.0 and y 131.8 to 419.5 on the
+	 * screen, the Controls tab's 126 left of its middle to 99 right and 126
+	 * up to 149 down */
+	.keep_tour = { 4, 129, 261, 293 },
+	.keep_tab = { 128, 128, 229, 279 },
 	.flat = &rg35xxsp_flat,
 };

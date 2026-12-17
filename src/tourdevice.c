@@ -375,11 +375,27 @@ static SDL_Color col(const view *v, unsigned c, float a)
 	                    (Uint8)(255.0f * clampf(a * v->op, 0.0f, 1.0f) + 0.5f) };
 }
 
+/* A clamshell's lid standing open at an angle (a slab's lid_deg): while its
+ * art is drawn, a point of the lid (above the hinge's line, in the lid's
+ * depth) is turned about the hinge's axis, across x at (y, z), toward the
+ * front by the angle whose cosine and sine are c and s. Off for every other
+ * art and for a lid open flat. */
+static struct {
+	bool  on;
+	float y, z, thin, c, s;
+} g_lid;
+
 /* A model point on the screen: turned about its upright axis, then seen
  * from the pitch above, where a point further back is higher, and drawn as
  * much larger than the middle as it is nearer the eye (smaller, further) */
 static SDL_FPoint at(const view *v, float x, float y, float z)
 {
+	if (g_lid.on && z > g_lid.z && y <= g_lid.thin) {
+		const float dy = y - g_lid.y, dz = z - g_lid.z;
+
+		y = g_lid.y + dy * g_lid.c - dz * g_lid.s;
+		z = g_lid.z + dy * g_lid.s + dz * g_lid.c;
+	}
 	const float back = y * v->yc - x * v->ys, up = z * v->cq + back * v->ps;
 	const float k = v->eye / (v->eye + back * v->cq - z * v->ps);
 
@@ -1222,7 +1238,8 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
  * d-pad and A B X Y low on the face; POWER a pill and the reset key under
  * it.
  *
- * The Anbernic RG35XX SP, a clamshell open flat: the lid the thin part,
+ * The Anbernic RG35XX SP, a clamshell, its lid standing open (135
+ * degrees, turned toward the front about the hinge): the lid the thin part,
  * 8.4 deep, the base behind it to 17.8 below its top behind the hinge
  * (z 4.0), the shoulders on that top; the hinge across the front between
  * the two, the glass in the lid, the d-pad and A B X Y in round wells, rings
@@ -1292,6 +1309,10 @@ typedef struct {
 	 * one about A B X Y's middle (0 none); a ring this much wider than
 	 * MENU, SELECT and START round each (0 none) */
 	float hinge_low, hinge_top, well_r, key_ring;
+	/* A clamshell's lid, the thin part above lid_z, standing open this many
+	 * degrees short of flat (0: open flat), turned toward the front about
+	 * the hinge's axis across the front at lid_z */
+	float lid_deg, lid_z;
 } slab;
 
 static const slab SLAB_BRICK = {
@@ -1471,7 +1492,8 @@ static const float RG35XXSP_SLOTS[18][3] = {
 };
 #undef SP_HOLE
 
-/* The Anbernic RG35XX SP open flat, from the maker's pictures
+/* The Anbernic RG35XX SP, its lid standing open as a hand holds it, from
+ * the maker's pictures
  * (src/device/rg35xxsp_measures.h): the lid is the thin part, 8.4 deep,
  * and the base the thick part behind it to 17.8, its top behind the hinge
  * the ledge the shoulders stand on. The hinge across the front between the
@@ -1490,6 +1512,7 @@ static const slab SLAB_RG35XXSP = {
 	.key_low = RG35XXSP_KEY_LOW, .key_press = 1.2f,
 	.hinge_low = RG35XXSP_HINGE_LOW, .hinge_top = RG35XXSP_HINGE_TOP,
 	.well_r = RG35XXSP_WELL_R, .key_ring = RG35XXSP_KEY_RING,
+	.lid_deg = 180.0f - RG35XXSP_LID_OPEN, .lid_z = RG35XXSP_HINGE_TOP,
 };
 
 /* The slab being drawn (slab_draw) */
@@ -1536,6 +1559,30 @@ static void face_shape(const view *v, SDL_FPoint *p, int n, SDL_Color f, SDL_Col
 		return;
 	}
 	shape(v, p, n, f, e, w);
+}
+
+/* The front's outline in (x, z) from `zb` (its corners square) up to `zt`
+ * with corners `rt` (0 square): a clamshell's lid, above the hinge's line.
+ * Into `xz`, its count. */
+static int bk_outline_from(float zb, float zt, float rt, float *xz)
+{
+	int n = 0, q, i;
+
+	for (q = 1; q <= 2; q++) {
+		const float cx = q == 1 ? BK_W / 2.0f - rt : -BK_W / 2.0f + rt;
+		const int steps = rt > 1.0f ? 6 : rt > 0.0f ? 2 : 0;
+
+		for (i = 0; i <= steps; i++) {
+			const float a = (float)M_PI / 2.0f * ((float)(q - 1) + (steps ? (float)i / steps : 0.0f));
+
+			xz[n * 2] = cx + cosf(a) * rt;
+			xz[n * 2 + 1] = zt - rt + sinf(a) * rt;
+			n++;
+		}
+	}
+	xz[n * 2] = -BK_W / 2.0f; xz[n * 2 + 1] = zb; n++;
+	xz[n * 2] = BK_W / 2.0f; xz[n * 2 + 1] = zb; n++;
+	return n;
 }
 
 /* The front's outline in (x, z), counterclockwise from the bottom right: the
@@ -2249,13 +2296,29 @@ static void bk_ledge(const view *v, spot *spots, int *ns)
  * farther block first, each one's keys after it, the rings over everything */
 static void slab_draw(view *v, const slab *sl)
 {
-	float full[MAXP], low[MAXP];
+	float full[MAXP], low[MAXP], lid[MAXP];
 	spot spots[TD_KEYS + 2];
-	int nf, nl, ns = 0, first, i;
+	int nf, nl, nlid = 0, ns = 0, first, i;
 
 	g_slab = sl;
 	nf = bk_outline(BK_TOP, BK_RT, full);
 	nl = bk_outline(BK_LEDGE, 0.0f, low);
+	/* A lid standing open: its points turned about the hinge (at), and the
+	 * thin part drawn as two blocks, the base's up to the hinge's line and
+	 * the lid's above it, each its own outline, so neither's hull spans the
+	 * angle between them */
+	g_lid.on = sl->lid_deg > 0.0f;
+	if (g_lid.on) {
+		const float a = sl->lid_deg * (float)M_PI / 180.0f;
+
+		g_lid.y = BK_FRONT;
+		g_lid.z = sl->lid_z;
+		g_lid.thin = BK_THIN + 0.01f;
+		g_lid.c = cosf(a);
+		g_lid.s = sinf(a);
+		nf = bk_outline(sl->lid_z, 0.0f, full);
+		nlid = bk_outline_from(sl->lid_z, BK_TOP, BK_RT, lid);
+	}
 
 	if (v->cp >= 0.0f) {
 		/* From the front: the thick part's back and the ledge behind the
@@ -2264,7 +2327,13 @@ static void slab_draw(view *v, const slab *sl)
 		block(v, low, nl, BK_THIN, BK_BACK, BK_LEDGE, BK_W / 2.0f, false, true);
 		bk_ledge(v, spots, &ns);
 		first = ns;
-		block(v, full, nf, BK_FRONT, BK_THIN, BK_TOP, BK_W / 2.0f - BK_RT, true, true);
+		if (nlid) {
+			/* the base's thin part, then the lid nearer the eye */
+			block(v, full, nf, BK_FRONT, BK_THIN, sl->lid_z, BK_W / 2.0f, true, true);
+			block(v, lid, nlid, BK_FRONT, BK_THIN, BK_TOP, BK_W / 2.0f - BK_RT, true, true);
+		} else {
+			block(v, full, nf, BK_FRONT, BK_THIN, BK_TOP, BK_W / 2.0f - BK_RT, true, true);
+		}
 		bk_bar(v);
 		if (v->cp > 0.0f) {
 			bk_front_face(v);
@@ -2279,7 +2348,13 @@ static void slab_draw(view *v, const slab *sl)
 		 * part in front of it, its ledge and the shoulders on it */
 		const float THIN_Z[1] = { BK_TOP - 4.5f }, THICK_Z[2] = { 3.0f, -BK_TOP + 4.5f };
 
-		block(v, full, nf, BK_FRONT, BK_THIN, BK_TOP, BK_W / 2.0f - BK_RT, true, true);
+		if (nlid) {
+			/* the lid, turned away from the eye, then the base's thin part */
+			block(v, lid, nlid, BK_FRONT, BK_THIN, BK_TOP, BK_W / 2.0f - BK_RT, true, true);
+			block(v, full, nf, BK_FRONT, BK_THIN, sl->lid_z, BK_W / 2.0f, true, true);
+		} else {
+			block(v, full, nf, BK_FRONT, BK_THIN, BK_TOP, BK_W / 2.0f - BK_RT, true, true);
+		}
 		bk_bar(v);
 		bk_screws(v, BK_THIN, BK_W / 2.0f - 4.5f, THIN_Z, 1);
 		bk_back_marks(v, true);
@@ -2293,6 +2368,7 @@ static void slab_draw(view *v, const slab *sl)
 	}
 	for (i = 0; i < ns; i++)
 		if (spots[i].ring) ring(v, spots[i].on, spots[i].cx, spots[i].cy, spots[i].rx, spots[i].ry);
+	g_lid.on = false;
 }
 
 /* ---- the landscape handhelds: the TrimUI Smart Pro, the R36H, the R46H ---- */
