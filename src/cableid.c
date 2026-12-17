@@ -284,7 +284,8 @@ static bool dt_serial(const char *dt, char *out, size_t n)
 
 	if (!read_word(dt, out, n) || all_same(out)) goto none;
 	/* The compatible beside the serial, the root's */
-	snprintf(path, sizeof path, "%.*scompatible", slash ? (int)(slash + 1 - dt) : 0, dt);
+	if ((size_t)snprintf(path, sizeof path, "%.*scompatible", slash ? (int)(slash + 1 - dt) : 0, dt) >= sizeof path)
+		goto none;
 	len = read_all(path, compat, sizeof compat);
 	if (len > 0 && compat_has(compat, (size_t)len, "rockchip,", "")) goto none;
 	return true;
@@ -322,8 +323,9 @@ static bool id_cell(const char *node, uint32_t *off, uint32_t *len)
 	if (!d) return false;
 	while (!ok && (e = readdir(d))) {
 		if (strncmp(e->d_name, "id@", 3) && strncmp(e->d_name, "cpu-id@", 7)) continue;
-		snprintf(path, sizeof path, "%s/%s/reg", node, e->d_name);
-		if (read_all(path, reg, sizeof reg) != (ssize_t)sizeof reg) continue;
+		if ((size_t)snprintf(path, sizeof path, "%s/%s/reg", node, e->d_name) >= sizeof path ||
+		    read_all(path, reg, sizeof reg) != (ssize_t)sizeof reg)
+			continue;
 		*off = (uint32_t)reg[0] << 24 | (uint32_t)reg[1] << 16 | (uint32_t)reg[2] << 8 | reg[3];
 		*len = (uint32_t)reg[4] << 24 | (uint32_t)reg[5] << 16 | (uint32_t)reg[6] << 8 | reg[7];
 		ok = true;
@@ -348,16 +350,20 @@ bool cableid_soc_id(const char *nvmem, char *out, size_t n)
 		int fd, ones = 0, zeros = 0;
 
 		if (ok || devs[i]->d_name[0] == '.') continue;
-		snprintf(path, sizeof path, "%s/%s/of_node/compatible", nvmem, devs[i]->d_name);
+		/* A path too long for `path` is no device of the kernel's */
+		if ((size_t)snprintf(path, sizeof path, "%s/%s/of_node/compatible", nvmem, devs[i]->d_name) >= sizeof path)
+			continue;
 		cl = read_all(path, compat, sizeof compat);
 		if (cl <= 0 || !(compat_has(compat, (size_t)cl, "rockchip,", "-otp") ||
 		                 compat_has(compat, (size_t)cl, "rockchip,", "-efuse")))
 			continue;
-		snprintf(path, sizeof path, "%s/%s/of_node", nvmem, devs[i]->d_name);
 		/* Sixteen bytes, as U-Boot's misc_init_r and rockchip-cpuinfo read */
-		if (!id_cell(path, &off, &len) || len != sizeof id) continue;
-		snprintf(path, sizeof path, "%s/%s/nvmem", nvmem, devs[i]->d_name);
-		if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) continue;
+		if ((size_t)snprintf(path, sizeof path, "%s/%s/of_node", nvmem, devs[i]->d_name) >= sizeof path ||
+		    !id_cell(path, &off, &len) || len != sizeof id)
+			continue;
+		if ((size_t)snprintf(path, sizeof path, "%s/%s/nvmem", nvmem, devs[i]->d_name) >= sizeof path ||
+		    (fd = open(path, O_RDONLY | O_CLOEXEC)) < 0)
+			continue;
 		cl = pread(fd, id, sizeof id, (off_t)off);
 		close(fd);
 		if (cl != (ssize_t)sizeof id) continue;

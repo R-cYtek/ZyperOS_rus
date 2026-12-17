@@ -569,7 +569,7 @@ static void soc_ids(const char *tmp)
 	static const char UBOOT_SERIAL[] = "eb6a74f80b58a3f6";
 	static const char PIXEL2[] = "gamekiddy,gkd-pixel2\0rockchip,rk3326";
 	static const char BRICK[] = "trimui,brick\0allwinner,sun50iw10p1";
-	char nv[300], nv2[300], dtdir[300], dt[300], compat[300], card[300], run[300], got[32], again[32], cmd[1400];
+	char nv[300], nv2[300], dtdir[300], dt[340], compat[340], card[340], run[340], got[32], again[32], cmd[1600];
 	char line[160], addr[2][160];
 	const char *keeps[2];
 	cable_id a, b;
