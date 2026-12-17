@@ -46,6 +46,9 @@
  *                     on its board V20's 1024x768 panel, landscape as it
  *                     scans, whose 61.0 mm of glass makes its canvas
  *                     1192 x 896: the launcher's scale 768 / 896.
+ *   -DUPRIGHT_RG35XXSP the Anbernic RG35XX SP's: the Pixel 2's port
+ *                     (port/rg35xxsp.c is port/pixel2.c with its keys) on its
+ *                     640x480 panel, landscape as it scans.
  *   -DUPRIGHT_BRICKPRO the TrimUI Brick Pro's: the Brick's port and target
  *                     (the Brick's image runs it) on its 1024x768 panel,
  *                     whose 60.2 mm of glass makes its canvas 1184 x 888:
@@ -89,13 +92,13 @@
 #if defined(UPRIGHT_SMARTPRO) || defined(UPRIGHT_BRICKPRO)
 #define UPRIGHT_BRICK
 #endif
-#if defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
+#if defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_RG35XXSP) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
 	defined(UPRIGHT_RGB20S) || defined(UPRIGHT_SMARTPROS) || defined(UPRIGHT_R46H)
 #define UPRIGHT_PIXEL2
 #endif
 
 #if defined(UPRIGHT_BRICK) == defined(UPRIGHT_PIXEL2)
-#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H, -DUPRIGHT_RGB20S, -DUPRIGHT_R46H, -DUPRIGHT_BRICKPRO or -DUPRIGHT_SMARTPROS"
+#error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_RG35XXSP, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H, -DUPRIGHT_RGB20S, -DUPRIGHT_R46H, -DUPRIGHT_BRICKPRO or -DUPRIGHT_SMARTPROS"
 #endif
 
 /* Each one's panel and surface, its glass's lit height in micrometres as
@@ -143,6 +146,13 @@
 #define SURF_W  640
 #define SURF_H  480
 #define LIT_UM  52500
+#define UNIT_S  (480.0f / 768.0f)
+#elif defined(UPRIGHT_RG35XXSP)
+#define PORT_NAME "rg35xxsp"
+#define PANEL_W 640
+#define PANEL_H 480
+#define SURF_W  640
+#define SURF_H  480
 #define UNIT_S  (480.0f / 768.0f)
 #elif defined(UPRIGHT_R36SPLUS)
 #define PORT_NAME "r36splus"
@@ -875,7 +885,7 @@ int main(int argc, char **argv)
 	printf("ok " PORT_NAME ": %d pictures the right way up on its target (%s), %s\n", g_pass,
 #ifdef UPRIGHT_BRICK
 	       "a page of fb0, read from its start",
-#elif defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
+#elif defined(UPRIGHT_R36S) || defined(UPRIGHT_G350) || defined(UPRIGHT_RG35XXSP) || defined(UPRIGHT_R36SPLUS) || defined(UPRIGHT_R36H) || \
 	defined(UPRIGHT_RGB20S) || defined(UPRIGHT_R46H)
 	       "the window surface, the panel as it scans",
 #else

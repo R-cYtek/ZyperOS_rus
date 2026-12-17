@@ -88,6 +88,43 @@ ifneq ($(findstring r36s,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
 LINUX_PRE_BUILD_HOOKS += R36S_LINUX_ADD_DTS
 endif
 
+# The RG35XX SP's device trees (board/rg35xxsp/dts: ZyperOS's over ROCKNIX's
+# H700 chain, which the patches bring in), copied into mainline's allwinner
+# folder and given rules beside the trees there; and the firmware
+# linux-rg35xxsp.config embeds (CONFIG_EXTRA_FIRMWARE_DIR). Of that firmware,
+# the two panel descriptors are fetched from ROCKNIX by
+# scripts/fetch-rg35xxsp-panels.sh, which pins the commit and both sha256 sums
+# (they are not in this repository: ROCKNIX publishes no licence for them, and
+# board/rg35xxsp/README.md says so); the RTL8821CS's Wi-Fi firmware and
+# wireless-regdb are taken from the Buildroot packages the
+# defconfig already selects (BR2_PACKAGE_LINUX_FIRMWARE_RTL_RTW88,
+# BR2_PACKAGE_WIRELESS_REGDB), so the kernel builds from the same files, at the
+# same versions and hashes, that Buildroot installs in /lib/firmware with their
+# licence texts. The kernel's configure step waits for those packages (an
+# order-only prerequisite, as the kernel package's own dependencies are, so the
+# step is not re-run every build), and the pre-build hook copies the files from
+# their build trees. Buildroot builds both trees the defconfig names, the
+# unit's and the v2-panel one, and copies both to images/; the card's
+# rg35xxsp-boot.txt picks one at boot (board/rg35xxsp/dts/README says which
+# unit each is for).
+define RG35XXSP_LINUX_ADD_FILES
+	cp $(BR2_EXTERNAL_PX2_PATH)/board/rg35xxsp/dts/*.dts $(@D)/arch/arm64/boot/dts/allwinner/
+	rm -rf $(@D)/external-firmware
+	PANEL_CACHE=$(BUILD_DIR)/rg35xxsp-panels \
+		sh $(BR2_EXTERNAL_PX2_PATH)/../scripts/fetch-rg35xxsp-panels.sh \
+		$(@D)/external-firmware
+	mkdir -p $(@D)/external-firmware/rtw88
+	cp $(LINUX_FIRMWARE_DIR)/rtw88/rtw8821c_fw.bin $(@D)/external-firmware/rtw88/
+	cp $(WIRELESS_REGDB_DIR)/regulatory.db $(WIRELESS_REGDB_DIR)/regulatory.db.p7s \
+		$(@D)/external-firmware/
+	grep -q sun50i-h700-anbernic-rg35xxsp-zyperos $(@D)/arch/arm64/boot/dts/allwinner/Makefile || \
+		printf '%s\n' 'dtb-$$(CONFIG_ARCH_SUNXI) += sun50i-h700-anbernic-rg35xxsp-zyperos.dtb sun50i-h700-anbernic-rg35xxsp-v2panel-zyperos.dtb' \
+		>> $(@D)/arch/arm64/boot/dts/allwinner/Makefile
+endef
+ifneq ($(findstring rg35xxsp,$(BR2_LINUX_KERNEL_INTREE_DTS_NAME)),)
+$(LINUX_DIR)/.stamp_configured: | linux-firmware wireless-regdb
+LINUX_PRE_BUILD_HOOKS += RG35XXSP_LINUX_ADD_FILES
+endif
 # The BatleXP G350's device trees (board/g350/dts: ROCKNIX's and ZyperOS's
 # over it), on the Pixel 2's rk3326.dtsi and the R36S's copy of ROCKNIX's
 # rk3326-gameconsole-r3xs.dtsi (the same file in ROCKNIX for both), built

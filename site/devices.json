@@ -460,6 +460,71 @@
           "link": "See the page for the Brick Pro"
         }
       ]
+    },
+    {
+      "id": "rg35xxsp",
+      "name": "Anbernic RG35XX SP",
+      "short": "RG35XX SP",
+      "test": true,
+      "size_mm": [89, 160.4],
+      "color": { "hex": "#b3b7bc", "of": "silver", "source": "the silver RG35XX SP of Anbernic's six views, its lid open flat (tools/build-rg35xxsp-model.py)" },
+      "model": {
+        "glb": "models/rg35xxsp.glb",
+        "poster": "models/rg35xxsp-poster.webp",
+        "thumb": "models/rg35xxsp-thumb.png",
+        "music": "models/rg35xxsp-music.png",
+        "poster_px": [880, 1560],
+        "frame_mm": 177.13,
+        "label": "Silver Anbernic RG35XX SP",
+        "studio": { "env": 0.96, "tone": 0.58, "softbox": 0.35, "coat": 0.2 }
+      },
+      "captures": "rg35xxsp",
+      "alts": {
+        "controls-tab": "The in-game Controls tab with button remapping and an Anbernic RG35XX SP drawing that highlights the selected buttons."
+      },
+      "facts": [
+        { "value": "3.5 in", "label": "640x480 screen in a lid that folds shut" },
+        { "value": "H700", "label": "Its own system, kernel and device tree", "note": true },
+        { "value": "Wi-Fi", "label": "Built in, for File Transfer and updates" }
+      ],
+      "fact_note": "*In testing: built for the Anbernic RG35XX SP (Allwinner H700) and not yet run on one.",
+      "hidden_systems": [],
+      "missing": {
+        "ports": "not built for it yet",
+        "player2": "not built for it yet",
+        "link-cable": "not tried on one yet",
+        "rumble": "not tried on one yet",
+        "side-lights": "not tried on one yet",
+        "usb-tethering": null,
+        "charge-limit": "not tried on one yet",
+        "charging-off": "not tried on one yet",
+        "hotspot": "not tried on one yet"
+      },
+      "lines": {
+        "summary-gameplay": "Save slots, hotkeys and shaders.",
+        "summary-care": "Battery care and sensible power use.",
+        "summary-connections": "File Transfer and system updates, over its own Wi-Fi or the USB cable.",
+        "p2-adapter": "NES Player 2 is not built for the RG35XX SP yet.",
+        "p2-ways": "NES Player 2 is not built for the RG35XX SP yet.",
+        "xfer-ways": "Use PIN-protected File Transfer over its own Wi-Fi, or over the USB cable.",
+        "hotspot": "The RG35XX SP has Wi-Fi built in; its own hotspot is not tried on one yet.",
+        "link-cable": "not tried on the RG35XX SP yet.",
+        "headphones": "The RG35XX SP has a headphone jack and one speaker. Nobody has tried them with ZyperOS yet.",
+        "bluetooth": "The RG35XX SP's radio has Bluetooth; ZyperOS does not turn it on there yet.",
+        "wifi-faq": "No: the Anbernic RG35XX SP has Wi-Fi built in.",
+        "guide": "The guide shows the GKD Pixel 2; the RG35XX SP installs the same way."
+      },
+      "install": "No release carries the Anbernic RG35XX SP yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose, to the card in its first slot (TF1/INT).",
+      "faq": [
+        {
+          "id": "rg35xxsp-faq",
+          "q": "Does it run on the Anbernic RG35XX SP?",
+          "a": [
+            "In testing: the Anbernic RG35XX SP (Allwinner H700), a clamshell with a 640x480 screen in its lid, from the card in its first slot (TF1/INT). ZyperOS has a system of its own for it, with its own kernel and device tree. Nobody has run it on one yet: testers on the ZyperOS Discord are the first."
+          ],
+          "link": "See the page for the RG35XX SP"
+        }
+      ]
     }
   ]
 }

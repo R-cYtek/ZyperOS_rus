@@ -80,7 +80,7 @@ pub struct Spec {
 /// A test handheld is here too: the page offers it as In testing, and its
 /// card is written only from an image file that is for it, until a release
 /// carries its image (config/devices).
-pub static DEVICES: [Spec; 8] = [
+pub static DEVICES: [Spec; 9] = [
     Spec {
         id: "pixel2",
         name: "GKD Pixel 2",
@@ -196,6 +196,22 @@ pub static DEVICES: [Spec; 8] = [
         boards: &[],
         ports: true,
         carried_by: "r36s",
+    },
+    // The Anbernic RG35XX SP (Allwinner H700): an image of its own
+    // (plastron's board/rg35xxsp) on an MBR card whose boot loader starts at
+    // 8 KiB, where the H700's boot ROM reads it; no closed files and no
+    // ports
+    Spec {
+        id: "rg35xxsp",
+        name: "Anbernic RG35XX SP",
+        the: "the Anbernic RG35XX SP",
+        boot_label: "RG35XXSP",
+        image_var: "ZYPEROS_RG35XXSP_IMAGE",
+        boot_loader_at: 8 * 1024,
+        closed: false,
+        boards: &[],
+        ports: false,
+        carried_by: "",
     },
 ];
 
@@ -1474,6 +1490,7 @@ mod tests {
         assert_eq!(system_of("R36SBOOT"), Some(dev("r36s")));
         assert_eq!(system_of("G350BOOT"), Some(dev("g350")));
         assert_eq!(system_of("SMARTSBOOT"), Some(dev("smartpros")));
+        assert_eq!(system_of("RG35XXSP"), Some(dev("rg35xxsp")));
         assert_eq!(system_of("EMUELEC"), None);
     }
 
@@ -1492,6 +1509,8 @@ mod tests {
         for id in ["pixel2", "r36s", "g350", "rgb20s"] {
             assert_eq!(at(id), 32 * 1024, "{id}");
         }
+        // The H700's: its boot ROM reads 8 KiB in
+        assert_eq!(at("rg35xxsp"), 8 * 1024);
         // The Brick's system's closed files, which the Pixel 2's has none of
         assert!(dev("brick").spec().closed && dev("smartpro").spec().closed && dev("brickpro").spec().closed);
         assert!(!dev("pixel2").spec().closed && !dev("r36s").spec().closed && !dev("g350").spec().closed && !dev("rgb20s").spec().closed);
@@ -1555,6 +1574,7 @@ mod tests {
                 ("g350", "BatleXP G350", "the BatleXP G350", "G350BOOT", "ZYPEROS_G350_IMAGE", 32, false, false),
                 ("smartpros", "TrimUI Smart Pro S", "the TrimUI Smart Pro S", "SMARTSBOOT", "ZYPEROS_SMARTPROS_IMAGE", 128, true, false),
                 ("rgb20s", "Powkiddy RGB20S", "the Powkiddy RGB20S", "R36SBOOT", "ZYPEROS_R36S_IMAGE", 32, false, false),
+                ("rg35xxsp", "Anbernic RG35XX SP", "the Anbernic RG35XX SP", "RG35XXSP", "ZYPEROS_RG35XXSP_IMAGE", 8, false, false),
             ]
         );
         assert_eq!(dev("r36s").spec().boards, &crate::r36s::BOARDS[..]);

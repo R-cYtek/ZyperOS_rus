@@ -358,6 +358,44 @@ millimetre), 880 x 1280 for its 130 mm (`frame_mm = 145.33`), with
 are the Brick's (the same 1024x768 screen, its words and MENU) but
 `controls-tab.png`, which shows its own drawing.
 
+## Anbernic RG35XX SP
+
+`rg35xxsp.glb`, `rg35xxsp-poster.webp`, `rg35xxsp-thumb.png` and
+`rg35xxsp-music.png` are the Anbernic RG35XX SP with its lid open flat,
+built by `tools/build-rg35xxsp-model.py` from Anbernic's listing (8.9 x 8.5 x
+2.7 cm closed) and the places `src/device/rg35xxsp_measures.h` gives the
+launcher's own drawing of it, each with the published picture it comes from:
+Anbernic's six views of the silver SP, all to one scale (4.99 px a mm by the
+listing's 89 mm), and its product sheet's line drawing, which names each key
+and port. The pictures are reference only: nothing is traced from them, and
+no maker's mark is on the model. It is a visual reconstruction, not CAD:
+every number the script marks GUESS was not measured, and a caliper's number
+replaces it.
+
+It is the silver SP of the maker's pictures: the base 17.8 deep, and the lid
+8.4 deep standing in front of the base's face when open flat, as the side
+views show it; the hinge a barrel across the front between them. In the lid
+the glass over the 3.5 in screen; on the base the d-pad and A B X Y in round
+shallow wells, MENU in a ring over them, the speaker's sixteen holes between
+the wells, SELECT and START in rings at the bottom with their words over
+them, and the two indicator lights at the right edge; on the left side the
+volume key, on the right POWER and RESET; L1 L2 R2 R1 on the base's top
+behind the lid with USB-C and mini HDMI between them; the headphone jack and
+the two card slots on the bottom edge; the battery cover and its screws on
+the back.
+
+```sh
+RG35XXSP_SCREEN=SHOT.png blender -t 4 --background --python-exit-code 1 --python tools/build-rg35xxsp-model.py -- --render
+```
+
+The poster uses the Pixel 2 poster's pose, studio and scale (8.807 px a
+millimetre), 880 x 1560 for its 160.4 mm open (`frame_mm = 177.13`), with
+`res/readme/rg35xxsp/systems.png` on its screen (or `RG35XXSP_SCREEN`), and
+`res/readme/rg35xxsp/nowplaying.png` for `rg35xxsp-music.png`. Its captures
+are its own (`DEVICE=rg35xxsp tools/readme-shots.py --art`): the R36S's
+640x480 screen and canvas, its own battery icon and its own drawing on
+`controls-tab.png`.
+
 ## The R36S family's shoulders
 
 The R36S, the BatleXP G350 and the Powkiddy RGB20S share one shoulder key
