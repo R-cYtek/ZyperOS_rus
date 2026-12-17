@@ -19,8 +19,8 @@ export async function dayFull(env, p, size) {
   return d.n >= DAY_FILES || d.b + size > DAY_BYTES;
 }
 // The same limit inside the INSERT, so uploads sent at once cannot pass it
-const DAY_SQL = " AND (SELECT COUNT(*) FROM media WHERE person_id = ? AND created_at > ?) < ? AND (SELECT COALESCE(SUM(size), 0) FROM media WHERE person_id = ? AND created_at > ?) + ? <= ?";
-const dayBinds = (p, size) => { const m = p.roles.has("maint"), since = now() - 86400000; return [p.id, since, m ? 1e9 : DAY_FILES, p.id, since, size, m ? 1e15 : DAY_BYTES]; };
+export const DAY_SQL = " AND (SELECT COUNT(*) FROM media WHERE person_id = ? AND created_at > ?) < ? AND (SELECT COALESCE(SUM(size), 0) FROM media WHERE person_id = ? AND created_at > ?) + ? <= ?";
+export const dayBinds = (p, size) => { const m = p.roles.has("maint"), since = now() - 86400000; return [p.id, since, m ? 1e9 : DAY_FILES, p.id, since, size, m ? 1e15 : DAY_BYTES]; };
 const CLEAN = { jpg: cleanJpeg, png: cleanPng, webp: cleanWebp };
 // Served for an hour at a time (see serve)
 function kindOf(b) {

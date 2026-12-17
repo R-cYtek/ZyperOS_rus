@@ -106,3 +106,21 @@ describe("what the review found", () => {
     expect((await one("SELECT request_id FROM tickets WHERE id = ?", t)).request_id).toBe(null);
   });
 });
+
+describe("the review's second round", () => {
+  it("reports sent at once with two tickets stop at the day's 30 files", async () => {
+    const [c, p] = await signedIn("sami");
+    await env.DB.prepare("UPDATE people SET created_at = ? WHERE id = ?").bind(Date.now() - 3 * 86400000, p).run();
+    const old = await env.DB.prepare("INSERT INTO requests (kind, title, body, status, person_id, created_at, updated_at) VALUES ('bug', 'x', '', 'accepted', ?, 1, 1) RETURNING id").bind(p).first();
+    for (let i = 0; i < 29; i++) await env.DB.prepare("INSERT INTO media (key, request_id, person_id, type, size, slot, kind, created_at) VALUES (?, ?, ?, 'x', 1, ?, 'log', ?)").bind("l/x/" + i, old.id, p, 200 + i, Date.now()).run();
+    const t1 = (await (await send(await logs(), "192.0.2.50")).text()).trim(), t2 = (await (await send(await logs(), "192.0.2.51")).text()).trim();
+    await Promise.all([report(c, t1, { title: "One froze" }), report(c, t2, { title: "Two froze" })]);
+    expect((await one("SELECT COUNT(*) AS n FROM media WHERE person_id = ?", p)).n).toBeLessThanOrEqual(30);
+    expect((await one("SELECT COUNT(*) AS n FROM tickets WHERE request_id IS NULL")).n).toBeGreaterThanOrEqual(1);
+  });
+  it("refuses an address over its hour before reading what it sends", async () => {
+    for (let i = 0; i < 5; i++) await send(await logs(), "192.0.2.60");
+    const r = await send(new TextEncoder().encode("not even gzip"), "192.0.2.60");
+    expect(r.status).toBe(429);
+  });
+});

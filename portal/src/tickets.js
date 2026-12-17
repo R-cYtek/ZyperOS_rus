@@ -6,7 +6,7 @@
 import { now, addEvent } from "./db.js";
 import { randomToken, sha256 } from "./auth/session.js";
 import { archiveProblem } from "./scrub.js";
-import { dayFull } from "./media.js";
+import { DAY_SQL, dayBinds } from "./media.js";
 
 const MAX = 10 * 1024 * 1024, HOUR = 3600000, PER_HOUR = 5, PER_DAY = 20, WAITING = 500;
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -17,6 +17,13 @@ export async function postTicket(req, env) {
   const len = Number(req.headers.get("content-length") || 0);
   if (len > MAX) return text(413, "Logs can be 10 MB at most.");
   const ip = await sha256("ticket:" + (req.headers.get("CF-Connecting-IP") || "unknown"));
+  // A cheap count first, so an address over its limits costs no reading (the INSERT below is the real check)
+  const t0 = now();
+  const c = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?1 AND created_at > ?2) AS hour,
+    (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?1 AND created_at > ?3) AS day, (SELECT COUNT(*) FROM tickets WHERE request_id IS NULL) AS waiting`)
+    .bind(ip, t0 - HOUR, t0 - 24 * HOUR).first();
+  if (c.hour >= PER_HOUR || c.day >= PER_DAY) return text(429, "Too many logs from here. Try again later.");
+  if (c.waiting >= WAITING) return text(503, "The Board is busy. Try again later.");
   // The bytes as they come, stopping past 10 MB whatever the request says its length is
   const bytes = await readCapped(req);
   if (!bytes) return text(413, "Logs can be 10 MB at most.");
@@ -61,18 +68,20 @@ async function readCapped(req) {
 export async function claimTicket(env, ticket, requestId, person) {
   if (!TICKET.test(String(ticket || ""))) return false;
   const personId = person.id;
-  const size = await env.DB.prepare("SELECT size FROM tickets WHERE id = ? AND request_id IS NULL").bind(ticket).first();
-  if (!size || await dayFull(env, person, size.size)) return false;
   const row = await env.DB.prepare("UPDATE tickets SET request_id = ? WHERE id = ? AND request_id IS NULL AND created_at > ? RETURNING key, size")
     .bind(requestId, ticket, now() - HOUR).first();
   if (!row) return false;
+  const undo = () => env.DB.prepare("UPDATE tickets SET request_id = NULL WHERE id = ?").bind(ticket).run();
   const o = await env.MEDIA.get(row.key);
-  if (!o) return false;
+  if (!o) { await undo(); return false; }
   const key = `l/${requestId}/${randomToken(12)}-zyperos-logs.tar.gz`;
   await env.MEDIA.put(key, await o.arrayBuffer(), { httpMetadata: { contentType: "application/octet-stream" } });
+  // The claimer's day of uploads in the same INSERT, so reports sent at once cannot pass it
+  const took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, kind, name, created_at)
+    SELECT ?, ?, ?, 'application/octet-stream', ?, 100, 'log', 'zyperos-logs.tar.gz', ? WHERE 1${DAY_SQL}`)
+    .bind(key, requestId, personId, row.size, now(), ...dayBinds(person, row.size)).run();
+  if (!took.meta.changes) { await env.MEDIA.delete(key); await undo(); return false; }
   await env.MEDIA.delete(row.key);
-  await env.DB.prepare("INSERT INTO media (key, request_id, person_id, type, size, slot, kind, name, created_at) VALUES (?, ?, ?, 'application/octet-stream', ?, 100, 'log', 'zyperos-logs.tar.gz', ?)")
-    .bind(key, requestId, personId, row.size, now()).run();
   await addEvent(env.DB, requestId, "Logs came from the handheld", personId);
   return true;
 }
