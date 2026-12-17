@@ -8,7 +8,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -149,13 +150,15 @@ fun Modifier.pressed(source: InteractionSource): Modifier = composed {
 
 /**
  * A step coming in, as the page's .step does each time one shows: from nothing and 4 dp low to
- * where it is, in move (160 ms, out). A new [key] comes in again
+ * where it is, in move (160 ms, out). A new [key] comes in again. The step's parts (its question,
+ * its rows, its cards) go one under the other in a column of the whole width, as they did
+ * before the step moved in: a box would draw them all from its top left, over each other
  */
 @Composable
 fun StepIn(key: Any, content: @Composable () -> Unit) {
     key(key) {
         val a = remember { Animatable(0f) }
         LaunchedEffect(Unit) { a.animateTo(1f, tween(Design.T_MOVE, easing = EaseOut)) }
-        Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 4.dp.toPx() }) { content() }
+        Column(Modifier.fillMaxWidth().graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 4.dp.toPx() }) { content() }
     }
 }
