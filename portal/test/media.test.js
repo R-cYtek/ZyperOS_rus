@@ -2,11 +2,16 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, signedIn, request } from "./helpers.js";
 import worker from "../src/index.js";
+import { jpeg, png, webp } from "./fixtures.js";
 
 beforeEach(wipe);
 const JPEG = [0xff, 0xd8, 0xff, 0xe0], PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const WEBP = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50];
-const file = (head, size = 1000, name = "a.jpg", type = "image/jpeg") => { const b = new Uint8Array(size); b.set(head); return new File([b], name, { type }); };
+// Real pictures (the upload reads them through), padded to the size
+const file = (head, size = 1000, name = "a.jpg", type = "image/jpeg") => {
+  const real = head === JPEG ? jpeg() : head === PNG ? png() : head === WEBP ? webp() : new Uint8Array(head);
+  const b = new Uint8Array(Math.max(size, real.length)); b.set(real); return new File([b], name, { type });
+};
 async function upload(id, cookie, f) {
   const fd = new FormData(); fd.append("file", f);
   return worker.fetch(new Request(`https://zyperos.com/board/${id}/media`, { method: "POST", body: fd, headers: { Origin: "https://zyperos.com", Cookie: cookie } }),

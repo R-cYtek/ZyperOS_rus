@@ -1,6 +1,7 @@
 // Pictures on a request: JPEG, PNG or WebP (told by their first bytes, not
 // their names), 3 a request, 5 MB each, kept in R2.
 import { answered } from "./asks.js";
+import { cleanJpeg, cleanPng, cleanWebp, archiveProblem } from "./scrub.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, addEvent } from "./db.js";
 import { notify } from "./notify.js";
@@ -10,6 +11,14 @@ import { page, notFound } from "./pages/layout.js";
 
 const MAX = 5 * 1024 * 1024, PER = 3;
 const LOG_MAX = 10 * 1024 * 1024, LOGS = 10, LOG_SLOT = 100;
+// A day's uploads for one person, across requests (maintainers have none)
+const DAY_BYTES = 60 * 1024 * 1024, DAY_FILES = 30;
+async function dayFull(env, p, size) {
+  if (p.roles.has("maint")) return false;
+  const d = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS b FROM media WHERE person_id = ? AND created_at > ?").bind(p.id, now() - 86400000).first();
+  return d.n >= DAY_FILES || d.b + size > DAY_BYTES;
+}
+const CLEAN = { jpg: cleanJpeg, png: cleanPng, webp: cleanWebp };
 // Served for an hour at a time (see serve)
 function kindOf(b) {
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ["image/jpeg", "jpg"];
@@ -28,9 +37,12 @@ export async function upload(req, env, id) {
   try { f = (await req.formData()).get("file"); } catch { return no("That file did not arrive. Try again."); }
   if (!f || typeof f === "string") return no("Pick a picture first.");
   if (f.size > MAX) return no("Pictures can be 5 MB at most.");
-  const bytes = new Uint8Array(await f.arrayBuffer());
-  const k = kindOf(bytes);
+  const k = kindOf(new Uint8Array(await f.slice(0, 16).arrayBuffer()));
   if (!k) return no("Pictures can be JPEG, PNG or WebP.");
+  if (await dayFull(env, p, f.size)) return page({ title: "Pictures", status: 429, body: html`<h1>That is a day's uploads</h1><p class="sub">You can add more tomorrow.</p><p><a href="${`/board/${id}`}">Back to the request</a></p>` });
+  // What the phone hid in it (the place, the phone, the time) goes before it is kept
+  const bytes = CLEAN[k[1]](new Uint8Array(await f.arrayBuffer()));
+  if (!bytes) return no("That picture could not be read. Try another one.");
   const key = `r/${id}/${randomToken(12)}.${k[1]}`;
   // Take one of the 3 places in one statement, so uploads at once cannot pass the limit
   let took;
@@ -110,9 +122,12 @@ export async function addLog(req, env, ctx, id) {
   try { f = (await req.formData()).get("file"); } catch { return no(400, "That file did not arrive. Try again."); }
   if (!f || typeof f === "string") return no(400, "Pick your log file first.");
   if (f.size > LOG_MAX) return no(400, "A log file can be 10 MB at most.");
+  if (await dayFull(env, p, f.size)) return no(429, "That is a day's uploads. You can add more tomorrow.");
   const bytes = new Uint8Array(await f.arrayBuffer());
   const name = cleanName(f.name);
   if (!logKind(bytes, name)) return no(400, "Logs can be File Transfer's Download logs file (.tar.gz), a .zip, or a .txt or .log file.");
+  const bad = await archiveProblem(bytes, name);
+  if (bad) return no(400, bad);
   const key = `l/${id}/${randomToken(12)}-${name}`;
   let took;
   try {

@@ -4,11 +4,18 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
 import worker from "../src/index.js";
 import { wipe, call, signedIn, request, person, vote } from "./helpers.js";
+import { tarGz, zip } from "./fixtures.js";
 
 beforeEach(wipe);
 const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
 const GZ = [0x1f, 0x8b, 0x08, 0], ZIP = [0x50, 0x4b, 0x03, 0x04];
-const file = (bytes, name, size = 2000) => { const b = new Uint8Array(size); if (Array.isArray(bytes)) b.set(bytes); else b.set(new TextEncoder().encode(bytes)); return new File([b], name); };
+// Real archives (the checks read inside them); other bytes padded to the size
+const GZB = await tarGz(["zyperos-logs/boot.log", "zyperos-logs/about.txt"]), ZIPB = zip(["logs/boot.log"]);
+const file = (bytes, name, size) => {
+  const real = bytes === GZ ? GZB : bytes === ZIP ? ZIPB : null;
+  if (real && !size) return new File([real], name);
+  const b = new Uint8Array(size || 2000); if (Array.isArray(bytes)) b.set(real || bytes); else b.set(new TextEncoder().encode(bytes)); return new File([b], name);
+};
 const textFile = (s, name) => new File([new TextEncoder().encode(s)], name);
 async function addLog(id, cookie, f) {
   const fd = new FormData(); fd.append("file", f);
