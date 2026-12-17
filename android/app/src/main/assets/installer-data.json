@@ -162,6 +162,10 @@
       "r46h",
       "r46hv22"
     ],
+    "lights": [
+      "green",
+      "blue"
+    ],
     "motor": "motor",
     "boards": [
       {
@@ -172,7 +176,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v12-panel4",
@@ -182,7 +187,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v12-panel0",
@@ -192,7 +198,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v21",
@@ -202,7 +209,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": "green"
       },
       {
         "id": "v21-2537",
@@ -212,7 +220,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v22",
@@ -222,7 +231,19 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
+      },
+      {
+        "id": "v22-2534",
+        "name": "R36S-V22 2534",
+        "group": "common",
+        "panel": "4v22",
+        "clone": null,
+        "tested": false,
+        "handheld": null,
+        "parts": null,
+        "light": "blue"
       },
       {
         "id": "v30",
@@ -232,7 +253,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": "blue"
       },
       {
         "id": "plus-v20",
@@ -242,7 +264,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "rgb20s",
@@ -252,7 +275,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": "rgb20s"
+        "parts": "rgb20s",
+        "light": null
       },
       {
         "id": "hl-r36h-v20",
@@ -262,7 +286,8 @@
         "clone": null,
         "tested": false,
         "handheld": "r36h",
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "hl-r36h-v21",
@@ -272,7 +297,8 @@
         "clone": null,
         "tested": false,
         "handheld": "r36h",
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "hl-r46h-v20",
@@ -282,7 +308,8 @@
         "clone": null,
         "tested": false,
         "handheld": "r46h",
-        "parts": "r46h"
+        "parts": "r46h",
+        "light": null
       },
       {
         "id": "hl-r46h-v22",
@@ -292,7 +319,8 @@
         "clone": null,
         "tested": false,
         "handheld": "r46h",
-        "parts": "r46hv22"
+        "parts": "r46hv22",
+        "light": null
       },
       {
         "id": "y02",
@@ -302,7 +330,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "r36xx-v21",
@@ -312,7 +341,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": "r36xx"
+        "parts": "r36xx",
+        "light": null
       },
       {
         "id": "rk3326-d3",
@@ -322,7 +352,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v1p3a",
@@ -332,7 +363,8 @@
         "clone": "v1p3a",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v1p8a",
@@ -342,7 +374,8 @@
         "clone": "v1p8a",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v2p1",
@@ -352,7 +385,8 @@
         "clone": "v2p1",
         "tested": true,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v2p1a",
@@ -362,7 +396,8 @@
         "clone": "v2p1a",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v3p3",
@@ -372,7 +407,8 @@
         "clone": "v3p3",
         "tested": true,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "v3pa",
@@ -382,7 +418,8 @@
         "clone": "v3pa",
         "tested": true,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "g80p8",
@@ -392,7 +429,8 @@
         "clone": "g80p8",
         "tested": true,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "g80p9",
@@ -402,7 +440,8 @@
         "clone": "g80p9",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "eep1",
@@ -412,7 +451,8 @@
         "clone": "eep1",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "k36p1",
@@ -422,7 +462,8 @@
         "clone": "k36p1",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "k36p4",
@@ -432,7 +473,8 @@
         "clone": "k36p4",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "ultrav1",
@@ -442,7 +484,8 @@
         "clone": "ultrav1",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "ultrav2",
@@ -452,7 +495,8 @@
         "clone": "ultrav2",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "ss2551",
@@ -462,7 +506,8 @@
         "clone": "ss2551",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "ss2601",
@@ -472,7 +517,8 @@
         "clone": "ss2601",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "ssp1",
@@ -482,7 +528,8 @@
         "clone": "ssp1",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "ssp2",
@@ -492,7 +539,8 @@
         "clone": "ssp2",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "ssp4",
@@ -502,7 +550,8 @@
         "clone": "ssp4",
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "panel-0",
@@ -512,7 +561,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "panel-1",
@@ -522,7 +572,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "panel-2",
@@ -532,7 +583,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "panel-3",
@@ -542,7 +594,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "panel-4",
@@ -552,7 +605,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "panel-4v22",
@@ -562,7 +616,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "panel-plus",
@@ -572,7 +627,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "panel-r46h",
@@ -582,7 +638,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       },
       {
         "id": "panel-r46hv22",
@@ -592,7 +649,8 @@
         "clone": null,
         "tested": false,
         "handheld": null,
-        "parts": null
+        "parts": null,
+        "light": null
       }
     ]
   },

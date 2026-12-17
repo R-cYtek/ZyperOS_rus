@@ -93,24 +93,31 @@ bool side_one_lit(side_lights on) { return (on & ONE_LIT) != 0; }
 
 side_lights side_one_put(side_lights on, bool lit) { return lit ? on | ONE_LIT : on & ~ONE_LIT; }
 
-/* <node>/<child>/<prop>, a device-tree string ("green\0"), as a Color
- * choice: 1 + its accent's place in DS_ACCENT, 0 for none or another word */
-static int tree_color(const char *node, const char *child, const char *prop)
+/* <node>/<child>/<prop>, a device-tree string list ("green\0blue\0"), as
+ * Color choices (1 + each accent's place in DS_ACCENT) into out: how many,
+ * 1 or 2; 0 for none, a word no accent has, or more than two */
+static int tree_colors(const char *node, const char *child, const char *prop, int out[2])
 {
-	char path[600], word[24];
+	char path[600], list[48];
 	ssize_t n;
-	int fd, i;
+	int fd, i, k = 0;
 
 	snprintf(path, sizeof path, "%s/%s/%s", node, child, prop);
 	if ((fd = open(path, O_RDONLY | O_CLOEXEC)) < 0) return 0;
-	n = read(fd, word, sizeof word - 1);
+	n = read(fd, list, sizeof list - 1);
 	close(fd);
 	if (n <= 0) return 0;
-	word[n] = '\0';
-	word[strcspn(word, "\n")] = '\0';   /* a stand-in's line, the tree's NUL */
-	for (i = 0; i < DS_ACCENTS; i++)
-		if (!strcmp(word, DS_ACCENT_ID[i])) return i + 1;
-	return 0;
+	list[n] = '\0';
+	for (const char *w = list; w < list + n && *w; w += strlen(w) + 1) {
+		size_t len = strcspn(w, "\n");   /* a stand-in's line, the tree's NUL */
+		int c = 0;
+
+		for (i = 0; i < DS_ACCENTS && !c; i++)
+			if (strlen(DS_ACCENT_ID[i]) == len && !strncmp(w, DS_ACCENT_ID[i], len)) c = i + 1;
+		if (!c || k == 2) return 0;
+		out[k++] = c;
+	}
+	return k;
 }
 
 bool side_one_read(const char *root, side_one *out)
@@ -128,20 +135,27 @@ bool side_one_read(const char *root, side_one *out)
 		snprintf(node, sizeof node, "%s/%s/device/of_node", leds, l->d_name);
 		if (!(dk = opendir(node))) continue;
 		while (!found && (k = readdir(dk))) {
-			side_one o;
+			int high[2], low[2] = { 0, 0 }, nl;
 
 			if (k->d_name[0] == '.') continue;
-			o.high = tree_color(node, k->d_name, "led-high-color");
-			o.low = tree_color(node, k->d_name, "led-low-color");
-			if (o.high && o.low && o.high != o.low) {
-				*out = o;
-				found = true;
-			}
+			if (tree_colors(node, k->d_name, "led-high-color", high) != 1) continue;
+			nl = tree_colors(node, k->d_name, "led-low-color", low);
+			if (!nl || low[0] == high[0] || low[1] == high[0] || low[0] == low[1]) continue;
+			*out = (side_one){ high[0], low[0], nl == 2 ? low[1] : 0 };
+			found = true;
 		}
 		closedir(dk);
 	}
 	closedir(dl);
 	return found;
+}
+
+const char *side_one_name(side_one c, bool lit, char *buf, size_t cap)
+{
+	if (lit) return side_rest_color_name(c.high);
+	if (!c.low_or) return side_rest_color_name(c.low);
+	snprintf(buf, cap, T(S_LIGHTS_EITHER), side_rest_color_name(c.low), side_rest_color_name(c.low_or));
+	return buf;
 }
 
 /* The accents' names, in DS_ACCENT's order, as Theme names them */

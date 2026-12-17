@@ -160,21 +160,34 @@ const char *side_glow_note(void);
  *
  * Kept as one bit above the rest settings, written as "one=red" (the light
  * lit: the gauge's LED is red:status, lit red) only when it is the high
- * colour, so a card that never had it keeps the line it had. */
+ * colour, so a card that never had it keeps the line it had.
+ *
+ * The low colour differs by board (the R36S's is green on some, blue on
+ * others) and nothing on the board tells which, so the tree may name two:
+ * the R36S tree names "green", "blue", and a board's overlay its own
+ * (r36s-boot.txt's zy_light=, which ZyperOS Installer writes for a board
+ * whose colour is known). Two are named as one or the other ("Green or
+ * Blue"), never as one of them. */
 typedef struct {
 	int high, low;   /* each a Color choice: 1 + an accent's place in DS_ACCENT */
+	int low_or;      /* the other colour it may have low where the board's is not known, else 0 */
 } side_one;
 
 bool side_one_lit(side_lights on);
 side_lights side_one_put(side_lights on, bool lit);
 
-/* The light's two colours, as the tree names them: the first LED in
+/* The light's colours, as the tree names them: the first LED in
  * <root>/sys/class/leds whose device's node (its of_node, gpio-leds' node)
- * has a child naming both, each an accent's id (DESIGN.md 3.5: "red",
- * "green", "blue"). False where no LED's node names two such colours: no
- * Color row. `root` NULL or "" is the handheld's own; a computer's checks
- * and shots give a tree of stand-ins. */
+ * has a child naming one colour high and one or two low, each an accent's
+ * id (DESIGN.md 3.5: "red", "green", "blue"), none of them the high one.
+ * False where no LED's node names such colours: no Color row. `root` NULL
+ * or "" is the handheld's own; a computer's checks and shots give a tree
+ * of stand-ins. */
 bool side_one_read(const char *root, side_one *out);
+
+/* The colour at rest's name for Color's value: the high one's when lit,
+ * else the low one's, or "Green or Blue" (in `buf`) where two are named */
+const char *side_one_name(side_one c, bool lit, char *buf, size_t cap);
 
 /* ---- what the launcher tells the gauge --------------------------------------
  *

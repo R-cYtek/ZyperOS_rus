@@ -59,9 +59,9 @@ struct lights_cfg {
 
 	/* One light that is red or green (lights_one): its colour at rest,
 	 * MENU > LED Lights' Color where the board's device tree names the
-	 * light's two colours. 0 as it ships: green, the line low; 1 for
-	 * "one=red": red, the line high, as the stock firmware's "Change LED to
-	 * Red.sh" sets it. An older gauge leaves the word alone. */
+	 * light's colours. 0 as it ships: the line low, green (blue on some
+	 * boards); 1 for "one=red": red, the line high, as the stock firmware's
+	 * "Change LED to Red.sh" sets it. An older gauge leaves the word alone. */
 	int one_red;
 };
 
@@ -196,9 +196,10 @@ int lights_level_bits(int pct);
  *
  * With its colour at rest red ("one=red", cfg's one_red), as the stock
  * firmware's red setting keeps it, every colour above is the other one: red
- * the rest, and each part in green (green while it charges and red when
- * full, a green flash on a low battery, the wave's filling half green), so
- * no part is lost in the colour at rest.
+ * the rest, and each part in the line-low colour (green, or blue on some
+ * boards: green while it charges and red when full, a green flash on a low
+ * battery, the wave's filling half green), so no part is lost in the colour
+ * at rest.
  *
  * L_RED for red, 0 for green; *wait as lights_frame's.
  */

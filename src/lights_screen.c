@@ -170,7 +170,9 @@ static int lights_rows(lights_page *pg, menu_row *rows)
 		for (i = 0; i < m; i++) pg->ids[n + i] = rest[i] == LR_NONE ? -1 : ID_REST + rest[i];
 		n += m;
 	} else if (lights_one_colors(&one)) {
-		m = sys_menu_lights_one_rows(on, one, rows + n, rest);
+		static char either[64];   /* Color's "Green or Blue": its row outlives this call */
+
+		m = sys_menu_lights_one_rows(on, one, either, sizeof either, rows + n, rest);
 		for (i = 0; i < m; i++) pg->ids[n + i] = rest[i] == LR_NONE ? -1 : ID_REST + rest[i];
 		n += m;
 	}
@@ -298,9 +300,11 @@ static void lights_row_mark(app *a, const menu_row *row, int right, int cy, floa
 
 	(void)on_fill;
 	if (row->label != T(S_LIGHTS_COLOR)) return;
-	if (lights_one_colors(&one))
-		rgb = side_rest_rgb(side_one_lit(on) ? one.high : one.low);   /* the one light's colour */
-	else
+	if (lights_one_colors(&one)) {
+		/* The one light's colour; none where it may be either of two */
+		if (!side_one_lit(on) && one.low_or) return;
+		rgb = side_rest_rgb(side_one_lit(on) ? one.high : one.low);
+	} else
 		rgb = side_rest_rgb(side_rest_of(on).color);
 	ui_round_rect(a->r, &(SDL_Rect){ right - 34, cy - 17, 34, 34 }, 17, ui_col(theme()->edge, 255));
 	ui_round_rect(a->r, &(SDL_Rect){ right - 32, cy - 15, 30, 30 }, 15, ui_col(theme()->surface, 255));

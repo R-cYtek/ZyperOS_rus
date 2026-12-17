@@ -49,10 +49,12 @@ grep -q "^ONE_LIGHT=$L/brightness\$" "$R/etc/default/gauge" && grep -q "^MODE=$T
 	bad "board/r36s's etc/default/gauge does not name the light, setting and charger this check moves"
 grep -v '^#' "$R/etc/default/gauge" | grep -q '=/sys\|=/mnt' && bad "a path in the board file is still the computer's"
 
-# The tree's node as the kernel shows it: strings end in a NUL. led-0, the
-# blue heartbeat ROCKNIX's tree keeps, names nothing
+# The tree's node as the kernel shows it: strings end in a NUL, a list's
+# each. led-0, the blue heartbeat ROCKNIX's tree keeps, names nothing. As
+# built, the R36S tree names green or blue low; a board's zy_light= overlay
+# names one
 tree() { printf '%s\0' "$2" > "$L/device/of_node/led-1/$1"; }
-two() { tree led-high-color red; tree led-low-color green; }
+two() { tree led-high-color red; printf 'green\0blue\0' > "$L/device/of_node/led-1/led-low-color"; }
 none() { rm -f "$L/device/of_node/led-1/led-high-color" "$L/device/of_node/led-1/led-low-color"; }
 battery() { echo "$1" > "$T/sys/battery/capacity"; echo "$2" > "$T/sys/dc/online"; echo "$3" > "$T/sys/battery/status"; }
 setting() { echo "$1" > "$T/card/side-lights"; }
@@ -66,7 +68,7 @@ stop() { kill -TERM $pid; i=0; while [ $i -lt 40 ] && kill -0 $pid 2> /dev/null;
 # The launcher's line for a new card, and with Color on Red (src/sidelights.c)
 NEW="auto level done cheer -battery"
 
-echo "the R36S's tree: red and green"
+echo "the R36S's tree: red, and green or blue"
 two; : > "$R/dev/kmsg"
 battery 60 0 Discharging; rm -f "$T/card/side-lights"
 start
@@ -93,6 +95,12 @@ echo "move 0 0" > "$R/run/gauge"
 becomes 1 && ok "and back to red when they stop" || bad "after the wave: \"$(light)\", not 1"
 stop
 [ "$(light)" = 1 ] && ok "red at rest, stopped (a shutdown's TERM): it leaves red" || bad "stopped red: \"$(light)\", not 1"
+
+echo "the R36S's tree with a board's colour (zy_light=blue)"
+tree led-low-color blue; setting "$NEW one=red"
+start
+becomes 1 && ok "the card says Red: red from the start" || bad "zy_light=blue, red: \"$(light)\", not 1"
+stop
 
 echo "a clone's tree: one red LED, no colours named"
 none; setting "$NEW one=red"

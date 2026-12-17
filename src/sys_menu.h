@@ -704,12 +704,13 @@ typedef enum { LR_NONE = -1, LR_COLOR, LR_EFFECT, LR_GLOW, LR_ONE, LR_ZONE } lig
 #define LIGHTS_REST_ROWS (1 + 3 + SIDE_ZONES_MAX)
 int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int zones, menu_row *out, int *ids);
 
-/* ...or, where the lights are one LED whose tree names its two colours
+/* ...or, where the lights are one LED whose tree names its colours
  * (src/sidelights.h, side_one_read), a rule and Color (`colors`' low or
- * high one, as the setting has it), stepped by Left, Right or A between the
- * two. `ids` gets LR_ONE for Color, LR_NONE for the rule. Returns how many
- * rows, at most LIGHTS_REST_ROWS. */
-int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int *ids);
+ * high one, as the setting has it, side_one_name: "Green or Blue" in `buf`
+ * where the board's low colour is not known), stepped by Left, Right or A
+ * between the two. `ids` gets LR_ONE for Color, LR_NONE for the rule.
+ * Returns how many rows, at most LIGHTS_REST_ROWS. */
+int sys_menu_lights_one_rows(side_lights on, side_one colors, char *buf, size_t cap, menu_row *out, int *ids);
 
 /* MENU > Display > Home Systems' page (src/homesys.h): Favorites, Recents, Collections (with one) and Screenshots (with one),
  * a rule, then every system the card has games for (`names` and `tags`, `n`

@@ -201,8 +201,8 @@ static void tree_word(const char *dir, const char *child, const char *prop, char
  * found through the LED's device's of_node beside its brightness file), as
  * ZyperOS's launcher reads them for LED Lights' Color (its
  * src/sidelights.h, side_one_read): only then is "one=red" its colour at
- * rest. The R36S's tree names red and green; the clone trees' one red LED
- * names none. */
+ * rest. The R36S's tree names red high and green or blue low (a board's
+ * overlay names one); the clone trees' one red LED names none. */
 static int one_colours(const char *brightness)
 {
 	const char *slash = strrchr(brightness, '/');

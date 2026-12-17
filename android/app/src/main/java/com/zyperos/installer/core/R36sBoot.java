@@ -61,6 +61,11 @@ public final class R36sBoot {
         return valueIn(text, "zy_board");
     }
 
+    /** The light's colour r36s-boot.txt names: its last zy_light= line, or null */
+    public static String lightIn(String text) {
+        return valueIn(text, "zy_light");
+    }
+
     /**
      * {@code text} with its lines setting any of {@code outKeys} taken out, and, with a value,
      * {@code key}=value put after the commented-out example of its line (#key=), where its help
@@ -124,6 +129,20 @@ public final class R36sBoot {
         return withLine(text, new String[]{"zy_board"}, "zy_board", parts);
     }
 
+    /**
+     * r36s-boot.txt naming the light's colour {@code light}, or none: its own zy_light= lines taken
+     * out, so a card made again for another board names none, and with one, its line put after the
+     * commented-out example (#zy_light=), or at its end
+     */
+    public static String withLight(String text, String light) {
+        return withLine(text, new String[]{"zy_light"}, "zy_light", light);
+    }
+
+    /** The overlay of a light's colour on the boot partition */
+    public static String lightOverlay(String light) {
+        return "overlays/light-" + light + ".dtbo";
+    }
+
     /** The overlay of a board's own parts on the boot partition */
     public static String partsOverlay(String parts) {
         return "overlays/board-" + parts + ".dtbo";
@@ -143,7 +162,15 @@ public final class R36sBoot {
      * owner added included
      */
     public static String forBoard(InstallerData.R36s r, String text, InstallerData.Board board) {
+        return forBoard(r, text, board, null);
+    }
+
+    /**
+     * The same, and the light's colour {@code light} or none: the board's own where the image has
+     * its overlay ({@link BootLines#board}), none on an image from before it
+     */
+    public static String forBoard(InstallerData.R36s r, String text, InstallerData.Board board, String light) {
         String picked = board.value() == null ? text : withBoard(r, text, board.value());
-        return withParts(withHandheld(picked, board.handheld), board.parts);
+        return withLight(withParts(withHandheld(picked, board.handheld), board.parts), light);
     }
 }

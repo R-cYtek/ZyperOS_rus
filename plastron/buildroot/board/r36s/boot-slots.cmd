@@ -43,6 +43,17 @@ if test -n "${zy_board}"; then
 		fdt apply ${zy_ovl_addr}
 	fi
 fi
+# r36s-boot.txt's zy_light=ID: the colour of the light with its line low on
+# the player's board, overlays/light-ID.dtbo, over the tree, its panel's
+# and its board's overlays (boot-prelude.cmd says which boards; never on a
+# clone's tree)
+if test -n "${zy_light}"; then
+	if load ${devtype} ${devnum}:${distro_bootpart} ${zy_ovl_addr} /overlays/light-${zy_light}.dtbo; then
+		fdt addr ${zy_fdt}
+		fdt resize 8192
+		fdt apply ${zy_ovl_addr}
+	fi
+fi
 # A charger started the handheld while it was off (the Pixel 2's U-Boot sets
 # zy_charge=1: board/px2/u-boot/patches/0005): zycharge=1 on the kernel's
 # line, a word without a dot like zytheme's, so the splash finds it in init's

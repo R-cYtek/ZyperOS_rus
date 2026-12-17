@@ -534,9 +534,34 @@ static void one_light(void)
 	      !strcmp(side_rest_color_id(o.low), "green") && !strcmp(side_rest_color_name(o.low), "Green") &&
 	      !strcmp(side_rest_color_name(o.high), "Red"),
 	      "the R36S's tree: red high, green low (%d, %d)", o.high, o.low);
+	CHECK(!o.low_or, "one colour low: no other");
 	SH("printf 'blue\\0' > " LED("red:status") "/led-1/led-low-color", root);
-	CHECK(side_one_read(root, &o) && !strcmp(side_rest_color_name(o.low), "Blue"),
-	      "a tree that says blue low, as two stock trees do: Blue");
+	CHECK(side_one_read(root, &o) && !strcmp(side_rest_color_name(o.low), "Blue") && !o.low_or,
+	      "a board whose tree says blue low, as two stock trees do: Blue");
+	{
+		char nb[64];
+
+		/* The R36S tree as built (rk3326-gameconsole-r36s-zyperos.dts): the
+		 * board's colour low not known, both named */
+		SH("printf 'green\\0blue\\0' > " LED("red:status") "/led-1/led-low-color", root);
+		CHECK(side_one_read(root, &o) && !strcmp(side_rest_color_id(o.low), "green") &&
+		      !strcmp(side_rest_color_id(o.low_or), "blue") &&
+		      !strcmp(side_one_name(o, false, nb, sizeof nb), "Green or Blue") &&
+		      !strcmp(side_one_name(o, true, nb, sizeof nb), "Red"),
+		      "the R36S tree with no board's line: Green or Blue, and Red (%d, %d)", o.low, o.low_or);
+		SH("printf 'green\\0blue\\0white\\0' > " LED("red:status") "/led-1/led-low-color", root);
+		CHECK(!side_one_read(root, &o), "three colours low: no Color row");
+		SH("printf 'green\\0red\\0' > " LED("red:status") "/led-1/led-low-color", root);
+		CHECK(!side_one_read(root, &o), "the high colour among the low ones: no Color row");
+		SH("printf 'green\\0green\\0' > " LED("red:status") "/led-1/led-low-color", root);
+		CHECK(!side_one_read(root, &o), "one colour twice: no Color row");
+		SH("printf 'red\\0blue\\0' > " LED("red:status") "/led-1/led-high-color", root);
+		SH("printf 'green\\0' > " LED("red:status") "/led-1/led-low-color", root);
+		CHECK(!side_one_read(root, &o), "two colours high: no Color row");
+		SH("printf 'red\\0' > " LED("red:status") "/led-1/led-high-color", root);
+		CHECK(side_one_read(root, &o) && !strcmp(side_one_name(o, false, nb, sizeof nb), "Green"),
+		      "a board's overlay, green: Green");
+	}
 	SH("printf 'amber\\0' > " LED("red:status") "/led-1/led-low-color", root);
 	CHECK(!side_one_read(root, &o), "a colour that is no accent's: no Color row");
 	SH("printf 'red\\0' > " LED("red:status") "/led-1/led-low-color", root);

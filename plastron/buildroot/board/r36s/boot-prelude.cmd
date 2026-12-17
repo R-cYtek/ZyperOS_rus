@@ -106,6 +106,13 @@ setenv zy_panel_default 4
 # board-r46h.dtbo and board-r46hv22.dtbo give the R46H's motor to its
 # joypad, and the V22's battery its numbers ("The R46H"). Read from
 # r36s-boot.txt above.
+# zy_light=ID: the colour of a genuine board's light with its line low,
+# overlays/light-ID.dtbo (green or blue), laid after zy_board's
+# (boot-slots.cmd). The light is one GPIO, red high and green or blue low
+# by the board, which nothing on it tells; the R36S tree names both, and
+# ZyperOS Installer writes the line for a board whose colour is known
+# (docs/devices/r36s.md, "Its colour at rest"), so MENU > LED Lights'
+# Color names the colour the light shows.
 # zy_clone=ID: a clone board (docs/devices/r36s.md, "Clones"), its buttons,
 # sticks and power rails on other pins than the genuine R36S's. Its device
 # tree is ZyperOS's clone tree (rk3326-gameconsole-r36s-clone-zyperos.dts,
@@ -132,6 +139,7 @@ if test -n "${zy_clone}"; then
 	setenv zy_overlay overlays/clone-${zy_clone}.dtbo
 	setenv zy_panel_default
 	setenv zy_board
+	setenv zy_light
 	setenv zy_handheld
 	if test -z "${zy_audio}"; then
 		setenv zy_audio JACK

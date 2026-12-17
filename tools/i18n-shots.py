@@ -2139,11 +2139,12 @@ for _name in BATTERY_DIRS:
 
 # A shot's stand-in of the device tree's lights, as /sys/class/leds shows them
 # (ZYPEROS_DEVTOOLS_ROOT, src/sidelights.h's side_one_read): the R36S's
-# red:status, which names its two colours on its node, as
-# rk3326-gameconsole-r36s-zyperos.dts has them
+# red:status, which names its colours on its node, as
+# rk3326-gameconsole-r36s-zyperos.dts has them with no board's line on the
+# card: red high, green or blue low, Color's longest value ("Green or Blue")
 LIGHT_TREES = {
     "lights-one": {"sys/class/leds/red:status/device/of_node/led-1/led-high-color": "red\0",
-                   "sys/class/leds/red:status/device/of_node/led-1/led-low-color": "green\0"},
+                   "sys/class/leds/red:status/device/of_node/led-1/led-low-color": "green\0blue\0"},
 }
 
 # About's second page on a handheld whose start named its panel (the start's

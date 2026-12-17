@@ -84,6 +84,11 @@ public final class InstallerData {
          * null; or a motor its owner added, on a board picked with it ({@link #withMotor})
          */
         public final String parts;
+        /**
+         * Its light's colour with the line low that its zy_light= line names (one of the R36S's
+         * lights, r36s.rs's LIGHTS), where it is known; or null, no line
+         */
+        public final String light;
 
         Board(Map<String, Object> o) {
             id = Json.str(o, "id");
@@ -94,6 +99,7 @@ public final class InstallerData {
             tested = Json.bool(o, "tested");
             handheld = Json.strOrNull(o, "handheld");
             parts = Json.strOrNull(o, "parts");
+            light = Json.strOrNull(o, "light");
         }
 
         private Board(Board b, String parts) {
@@ -105,6 +111,7 @@ public final class InstallerData {
             tested = b.tested;
             handheld = b.handheld;
             this.parts = parts;
+            light = b.light;
         }
 
         /**
@@ -177,6 +184,8 @@ public final class InstallerData {
         public final List<String> handhelds;
         /** The board's own parts a board's zy_board= line may name (overlays/board-ID.dtbo) */
         public final List<String> boardParts;
+        /** The colours a genuine board's light may show with its line low, zy_light='s only values (r36s.rs, LIGHTS) */
+        public final List<String> lights;
         /** A motor its owner added to a genuine board: what zy_board= names then (r36s.rs, MOTOR) */
         public final String motor;
         public final List<Board> boards;
@@ -188,6 +197,7 @@ public final class InstallerData {
             clones = Collections.unmodifiableList(Json.strings(o, "clones"));
             handhelds = Collections.unmodifiableList(Json.strings(o, "handhelds"));
             boardParts = Collections.unmodifiableList(Json.strings(o, "board_parts"));
+            lights = Collections.unmodifiableList(Json.strings(o, "lights"));
             motor = Json.str(o, "motor");
             List<Board> b = new ArrayList<>();
             for (Object v : Json.list(o.get("boards"), "boards")) b.add(new Board(Json.obj(v, "a board")));

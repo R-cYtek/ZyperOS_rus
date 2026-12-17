@@ -27,7 +27,8 @@ public final class BootLines {
         String value = board.value();
         if ((value == null && board.parts == null) || (value != null && !r.known(value))
                 || (board.handheld != null && !r.handhelds.contains(board.handheld))
-                || (board.parts != null && !r.boardParts.contains(board.parts))) {
+                || (board.parts != null && !r.boardParts.contains(board.parts))
+                || (board.light != null && !r.lights.contains(board.light))) {
             throw new CoreException(CoreException.Kind.NO_OVERLAY, board.id);
         }
         String text = text(fat.read(r.bootTxt));
@@ -39,7 +40,15 @@ public final class BootLines {
         if (board.parts != null && fat.read(R36sBoot.partsOverlay(board.parts)) == null) {
             throw new CoreException(CoreException.Kind.NO_OVERLAY, R36sBoot.partsOverlay(board.parts));
         }
-        fat.put("", r.bootTxt, R36sBoot.forBoard(r, text, board).getBytes(StandardCharsets.UTF_8));
+        fat.put("", r.bootTxt, R36sBoot.forBoard(r, text, board, light(fat, board)).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * The board's light's colour where the image has its overlay, else null: an image from before
+     * it reads no zy_light= line, its card's Color says "Green or Blue", and the install goes on
+     */
+    private static String light(BootFat fat, InstallerData.Board board) throws IOException {
+        return board.light != null && fat.read(R36sBoot.lightOverlay(board.light)) != null ? board.light : null;
     }
 
     /** Whether r36s-boot.txt reads back with {@code board}'s lines */
@@ -52,8 +61,10 @@ public final class BootLines {
         boolean sameHandheld = board.handheld == null ? named == null : board.handheld.equals(named);
         String parts = text == null ? null : R36sBoot.partsIn(text);
         boolean sameParts = board.parts == null ? parts == null : board.parts.equals(parts);
+        String lit = text == null ? null : R36sBoot.lightIn(text), want = light(fat, board);
+        boolean sameLight = want == null ? lit == null : want.equals(lit);
         boolean samePick = value == null ? text != null : value.equals(picked);
-        if (!samePick || !sameHandheld || !sameParts) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
+        if (!samePick || !sameHandheld || !sameParts || !sameLight) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
     }
 
     /**

@@ -2,6 +2,7 @@ package com.zyperos.installer.core;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -161,5 +162,17 @@ public class R36sBootTest {
         assertEquals("#zy_panel=0\nzy_panel=4\n", R36sBoot.withBoard(r, "#zy_panel=0", "4"));
         assertEquals("the last one, as env import", "4v22", R36sBoot.panelIn("zy_panel=1\n  zy_panel=4v22 \n#zy_panel=0\n"));
         assertNull(R36sBoot.panelIn("#zy_panel=1\n # zy_panel=2\n"));
+    }
+
+    @Test
+    public void namesTheLightsColourWhereTheHelpSays() throws Exception {
+        String cards = Repo.text("plastron/buildroot/board/r36s/r36s-boot.txt");
+        assertNull("the card as built names none", R36sBoot.lightIn(cards));
+        String text = R36sBoot.withLight(cards, "blue");
+        assertEquals("blue", R36sBoot.lightIn(text));
+        assertTrue("after the first example of its line", text.contains("\n#zy_light=green\nzy_light=blue\n"));
+        assertNull(R36sBoot.lightIn(R36sBoot.withLight(text, null)));
+        assertEquals(cards, R36sBoot.withLight(text, null));
+        assertEquals("zy_panel=4v22\nzy_light=green\n", R36sBoot.withLight("zy_panel=4v22\nzy_light=blue\n", "green"));
     }
 }
