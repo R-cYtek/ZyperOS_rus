@@ -2268,9 +2268,9 @@ on your handhelds, your phone and your computer. It runs on
 [Syncthing](https://syncthing.net): your devices talk to each other
 directly, encrypted from end to end, with no server and no account. It is
 off until you turn it on, in **MENU > Connections > Sync**. It needs a
-network: a Pixel 2 or an R36S needs its Wi-Fi adapter in (or a phone's USB
-tethering); a Brick's, a Smart Pro's and a Smart Pro S's Wi-Fi is built in.
-A G350 has no network yet, so it has no Sync.
+network: a Pixel 2, an R36S or a G350 needs its Wi-Fi adapter in (or a
+phone's USB tethering); a Brick's, a Smart Pro's and a Smart Pro S's Wi-Fi
+is built in.
 
 **Two handhelds.** Put both on the same Wi-Fi and turn Sync on on both.
 

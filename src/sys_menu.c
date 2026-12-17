@@ -865,10 +865,11 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	sys_menu_ra_value(u->ra_in ? u->ra_name : NULL, u->ra_again, b->ra, sizeof b->ra);
 	full[PM_SS] = (menu_row){ "ScreenScraper", b->ss, true };
 	full[PM_RA] = (menu_row){ "RetroAchievements", b->ra, true };
-	/* Ask or Automatic, stepped round; Automatic says its one risk once,
-	 * as it is chosen (main.c) */
+	/* Ask or Automatic on ID/CC ports; Off or On on demand-host ports */
 	full[PM_USB]          = (menu_row){ T(S_SYSMENU_USB_ACCESSORIES),
-	                                   u->usb_auto ? T(S_SYSMENU_USB_AUTO) : T(S_SYSMENU_USB_ASK), true };
+	                                   u->usb_demand ? (u->usb_host ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE))
+	                                                 : (u->usb_auto ? T(S_SYSMENU_USB_AUTO) : T(S_SYSMENU_USB_ASK)),
+	                                   true };
 	/* A plug waiting: the question again for it */
 	full[PM_USB_WAIT]     = (menu_row){ T(S_SYSMENU_USB_DEVICE), T(S_SYSMENU_USB_CHOOSE), true };
 	/* How the card is used (src/storage.h): its value the room left */

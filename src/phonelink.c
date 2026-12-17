@@ -46,10 +46,20 @@ static bool same_word(const char *s, const char *word)
 	return n == strlen(word) && !strncmp(s, word, n);
 }
 
+/* Apple Mac product strings ("Mac", "MacBook Pro", "MacBook Air", "Mac mini",
+ * "Mac Studio", "Mac Pro", "iMac", etc.), trailing white space left out */
+static bool is_mac_product(const char *s)
+{
+	size_t n = trimmed_len(s);
+
+	return (n >= 3 && !strncmp(s, "Mac", 3)) ||
+	       (n >= 4 && !strncmp(s, "iMac", 4));
+}
+
 bool phonelink_is_iphone(const char *vendor, const char *product)
 {
 	return vendor && same_word(vendor, "05ac") && product && trimmed_len(product) &&
-	       !same_word(product, "Mac");
+	       !is_mac_product(product);
 }
 
 bool phonelink_is_handheld(const char *manufacturer)

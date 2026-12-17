@@ -99,8 +99,105 @@ const char *ur_fixed_role(const char *text)
 			return "host";
 		if (!strncmp(l, "ROLE=device", 11) && (!l[11] || l[11] == '\n'))
 			return "device";
+		if (!strncmp(l, "ROLE=demand", 11) && (!l[11] || l[11] == '\n'))
+			return "demand";
 	}
 	return NULL;
+}
+
+int ur_demand_parse(const char *text, int *on)
+{
+	size_t n;
+
+	if (!text || !on)
+		return 0;
+	n = strlen(text);
+	while (n && (text[n - 1] == '\n' || text[n - 1] == '\r'))
+		n--;
+	if ((n == 2 && !strncmp(text, "on", 2)) || (n == 1 && text[0] == '1')) {
+		*on = 1;
+		return 1;
+	}
+	if ((n == 3 && !strncmp(text, "off", 3)) || (n == 1 && text[0] == '0')) {
+		*on = 0;
+		return 1;
+	}
+	return 0;
+}
+
+int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held)
+{
+	if (!d)
+		return 0;
+	if (!on) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		return 1;
+	}
+	if (vbus != 0 || dev_held)
+		return 0;
+	d->wanted = 1;
+	d->seen_dev = 0;
+	d->computer = 0;
+	return 1;
+}
+
+const char *ur_demand_want(ur_demand *d, const ur_demand_in *in, const char **why)
+{
+	const char *w, *want;
+
+	(void)in->udc_state;
+	if (in->vbus > 0) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		want = "device";
+		w = "power coming in on the port: a device until it goes";
+	} else if (in->vbus < 0) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		want = "device";
+		w = "power reading failed: a device until it can be read";
+	} else if (in->dev_held) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		want = "device";
+		w = "the launcher holds the port for a computer";
+	} else if (in->computer) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		d->computer = 1;
+		want = "none";
+		w = "a computer on the host bus: back to device";
+	} else if (d->wanted) {
+		if (in->role_now && !strncmp(in->role_now, "host", 4)) {
+			if (in->accessory)
+				d->seen_dev = 1;
+			if (d->seen_dev && !in->bus_any) {
+				d->wanted = 0;
+				d->seen_dev = 0;
+				want = "none";
+				w = "accessory unplugged: back to cold device";
+			} else {
+				want = "host";
+				w = "host mode active for USB accessory";
+			}
+		} else if (in->link_busy) {
+			want = "device";
+			w = "waiting for gadget link to unbind before host";
+		} else {
+			want = "host";
+			w = "host mode requested for USB accessory";
+		}
+	} else if (in->link_busy) {
+		want = "device";
+		w = "waiting for gadget link to unbind after unplug";
+	} else {
+		want = "none";
+		w = "cold device idle (no external power, no host demand)";
+	}
+	if (why)
+		*why = w;
+	return want;
 }
 
 /* The keys whose values move without a fact changing */
@@ -254,8 +351,8 @@ static int udc_session(const char *state)
 	                 !strncmp(state, "default", 7));
 }
 
-const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
-                          const char *udc_state, const char **why)
+static const char *fixed_want(const char *fixed, int asked, int vbus_sensed, int vbus,
+                              const char *role_now, const char *udc_state, const char **why)
 {
 	const char *w;
 	const char *want;
@@ -263,9 +360,20 @@ const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
 	if (!fixed || strcmp(fixed, "host")) {
 		want = "device";
 		w = "a device for good";
+	} else if (vbus_sensed && vbus == 0 && role_now &&
+	           (!strncmp(role_now, "device", 6) || !strncmp(role_now, "none", 4)) &&
+	           udc_session(udc_state)) {
+		want = "none";
+		w = "cable unplugged with a session on the gadget: dropping B-session";
 	} else if (asked) {
 		want = "device";
 		w = "the launcher holds the port for a computer";
+	} else if (vbus_sensed && vbus > 0) {
+		want = "device";
+		w = "power coming in on the port: a device until it goes";
+	} else if (vbus_sensed && vbus < 0) {
+		want = "device";
+		w = "power reading failed: a device until it can be read";
 	} else if (role_now && !strncmp(role_now, "device", 6) && udc_session(udc_state)) {
 		want = "device";
 		w = "let go, and a computer's session still on the cable: a device until it ends";
@@ -275,6 +383,37 @@ const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
 	}
 	if (why) *why = w;
 	return want;
+}
+
+const char *ur_fixed_vbus_want(const char *fixed, int asked, int vbus, const char *role_now,
+                               const char *udc_state, const char **why)
+{
+	return fixed_want(fixed, asked, 1, vbus, role_now, udc_state, why);
+}
+
+const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
+                          const char *udc_state, const char **why)
+{
+	return fixed_want(fixed, asked, 0, 0, role_now, udc_state, why);
+}
+
+static size_t trim_len(const char *s)
+{
+	size_t n = s ? strlen(s) : 0;
+
+	while (n && (s[n - 1] == '\n' || s[n - 1] == '\r' || s[n - 1] == ' ' || s[n - 1] == '\t'))
+		n--;
+	return n;
+}
+
+int ur_is_computer(const char *vendor, const char *product)
+{
+	size_t vn = trim_len(vendor), pn = trim_len(product);
+
+	if (vn != 4 || strncmp(vendor, "05ac", 4))
+		return 0;
+	return (pn >= 3 && !strncmp(product, "Mac", 3)) ||
+	       (pn >= 4 && !strncmp(product, "iMac", 4));
 }
 
 long ur_request_pid(const char *text)

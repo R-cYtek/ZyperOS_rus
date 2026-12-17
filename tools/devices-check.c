@@ -705,8 +705,10 @@ static void brickpro(void)
 }
 
 /* The BatleXP G350 (docs/devices/g350.md): RK3326, 640x480 landscape panel,
- * M (MENU) cap, PWM0 rumble, dual sticks, external charger IC (dc-charger)
- * with no charge limit, and single USB-C port in device mode */
+ * M (MENU) cap, PWM0 rumble, dual sticks, external ME4057AN charger IC
+ * (dc-charger) with no charge limit, and cold device default / demand-host
+ * single top USB-C port (ROLE=demand, LINK_GADGET on dc-charger) taking a
+ * USB Wi-Fi adapter */
 static void g350(void)
 {
 	const device_profile *p = &device_profile_g350;
@@ -725,10 +727,11 @@ static void g350(void)
 	   "g350: MENU is the round key printed M");
 	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN), "g350: no brightness keys of its own");
 	ck(p->model == &td_model_g350 && !p->model_borrowed && !p->bluetooth && p->rumble && p->speaker_mono &&
-	   p->stick_gains && p->no_charge_limit && !p->player2 && !p->link_wifi && !p->link_cable &&
-	   p->wifi == DEV_WIFI_NONE,
+	   p->stick_gains && p->no_charge_limit && p->player2 && p->link_wifi && p->link_cable &&
+	   !p->usb_port.host_default && p->usb_port.host_demand && !p->usb_port.udc_peer &&
+	   p->wifi == DEV_WIFI_ADAPTER,
 	   "g350: its own model, PWM0 rumble, stick gains, mono speaker, external charger IC (no charge limit), "
-	   "no Bluetooth or Wi-Fi/host features in ROLE=device");
+	   "no Bluetooth, cold-device / demand-host USB-C port with USB Wi-Fi adapter, Player 2 and Link Cable");
 	{
 		bool rumble = false, any = false;
 		int i;
@@ -1184,6 +1187,7 @@ static void builds(void)
 					snprintf(what, sizeof what, "%s: the USB port's policy (usb_port) of %s, whose image "
 					         "carries it", d->id, o->id);
 					ck(d->usb_port.host_default == o->usb_port.host_default &&
+					   d->usb_port.host_demand == o->usb_port.host_demand &&
 					   d->usb_port.udc_peer == o->usb_port.udc_peer &&
 					   d->usb_port.cable_hint == o->usb_port.cable_hint, what);
 				}

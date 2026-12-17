@@ -55,6 +55,10 @@ int main(void)
 	CHECK(phonelink_is_iphone("05ac", "iPhone"), "an iPhone not seen");
 	CHECK(phonelink_is_iphone("05ac", "iPad"), "an iPad not seen");
 	CHECK(!phonelink_is_iphone("05ac", "Mac"), "a Mac taken for an iPhone");
+	CHECK(!phonelink_is_iphone("05ac", "MacBook Pro"), "a MacBook Pro taken for an iPhone");
+	CHECK(!phonelink_is_iphone("05ac", "MacBook Air"), "a MacBook Air taken for an iPhone");
+	CHECK(!phonelink_is_iphone("05ac", "iMac"), "an iMac taken for an iPhone");
+	CHECK(!phonelink_is_iphone("05ac\n", "MacBook Pro\n"), "a MacBook Pro taken for an iPhone as sysfs reads it");
 	CHECK(!phonelink_is_iphone("18d1", "QCS_KALAMAP-HDK_CID:0437_SN:9C6287A0"), "the Thor taken for an iPhone");
 	CHECK(!phonelink_is_iphone("05ac", NULL), "Apple with no product taken for an iPhone");
 	CHECK(!phonelink_is_iphone(NULL, "iPhone"), "no vendor taken for an iPhone");

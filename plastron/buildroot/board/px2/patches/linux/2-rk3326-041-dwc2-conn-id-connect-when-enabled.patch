@@ -1,0 +1,49 @@
+From: plastron
+Subject: [PATCH] usb: dwc2: connect peripheral pull-up only when gadget is enabled
+
+Not from upstream. When dwc2 transitions from host to peripheral mode in
+dwc2_conn_id_status_change(), it calls dwc2_hsotg_core_init_disconnected()
+(which sets DCTL.SFTDISCON, keeping the D+ pull-up off) and then
+unconditionally calls dwc2_enable_acg() and dwc2_hsotg_core_connect()
+outside hsotg->lock, clearing DCTL.SFTDISCON even when no gadget driver is
+bound (hsotg->enabled == 0).
+
+All three other connect paths in dwc2 — dwc2_drd_role_sw_set() in drd.c,
+dwc2_hsotg_vbus_session() in gadget.c, and dwc2_hsotg_resume() in gadget.c —
+guard dwc2_enable_acg() and dwc2_hsotg_core_connect() with
+dwc2_is_device_enabled(hsotg) under hsotg->lock.
+
+On a dual-role port that yields from host to device when a computer plugs
+in without a gadget bound (such as a single-port RK3326 handheld yielding
+on incoming VBUS before File Transfer is opened), the unguarded
+dwc2_hsotg_core_connect() turns the D+ pull-up on with no gadget driver to
+answer EP0, causing the host to stall through eight 5-second GET_DESCRIPTOR
+timeouts ("persistent enumeration failures") and udc to reject subsequent
+connects with "soft-connect without a gadget driver".
+
+Guard dwc2_enable_acg() and dwc2_hsotg_core_connect() with
+dwc2_is_device_enabled(hsotg) under hsotg->lock, matching the other three
+connect paths.
+---
+ drivers/usb/dwc2/hcd.c | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/usb/dwc2/hcd.c b/drivers/usb/dwc2/hcd.c
+--- a/drivers/usb/dwc2/hcd.c
++++ b/drivers/usb/dwc2/hcd.c
+@@ -3209,10 +3209,12 @@
+ 		dwc2_enable_global_interrupts(hsotg);
+ 		spin_lock_irqsave(&hsotg->lock, flags);
+ 		dwc2_hsotg_core_init_disconnected(hsotg, false);
++		if (dwc2_is_device_enabled(hsotg)) {
++			/* Enable ACG feature in device mode,if supported */
++			dwc2_enable_acg(hsotg);
++			dwc2_hsotg_core_connect(hsotg);
++		}
+ 		spin_unlock_irqrestore(&hsotg->lock, flags);
+-		/* Enable ACG feature in device mode,if supported */
+-		dwc2_enable_acg(hsotg);
+-		dwc2_hsotg_core_connect(hsotg);
+ 	} else {
+ host:
+ 		/* A-Device connector (Host Mode) */

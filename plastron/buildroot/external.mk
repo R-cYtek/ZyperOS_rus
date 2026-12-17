@@ -20,8 +20,7 @@ endif
 # The other USB Wi-Fi firmware files that no Buildroot option installs alone,
 # for the drivers board/px2/linux-px2.config builds (each named there,
 # beside its driver), in an image whose kernel is that config and that
-# installs linux-firmware: the Pixel 2's and the R36S's (the G350's has the
-# kernel but no linux-firmware, and no USB port that takes an adapter). Each
+# installs linux-firmware: the Pixel 2's, the R36S's and the G350's. Each
 # is linux-firmware 20251011's, redistributable under the licence WHENCE
 # gives it, listed here for legal-info as Buildroot's own options do.
 ifeq ($(BR2_PACKAGE_LINUX_FIRMWARE),y)
