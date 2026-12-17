@@ -12,12 +12,13 @@ CHECKS += check-cableway
 #| serial) with usb0's MACs set before any bind, and
 #| taken down with the cable's udhcpd stopped when it is let go: `src/device/brick_cablenet.c`
 #| run on fake usb0 files, a fake ifconfig and udhcpd (only what is missing done, the hotspot's
-#| udhcpd left alone); and on `src/device/pixel2.c`'s handhelds, one with Wi-Fi of its own on a
-#| port that is a device first (the Smart Pro S) names its link's owner (`RK_LINK_OWNER`), since
-#| pixel2.c's way without one, the role switch's read, makes the cable the way with nothing on it
-#| (MENU's row USB File Transfer for good), and pixel2.c's way with an owner run on a fake
-#| owner's folder: a computer its probe found, never power alone, a charger or nothing, the link
-#| usb0's carrier with the power in, Developer Mode told to it
+#| udhcpd left alone); and on `src/device/pixel2.c`'s handhelds, one with Wi-Fi of its own
+#| (`RK_WIFI_CHIP`, the Smart Pro S) has a computer on the cable for its way, since the role switch's
+#| read makes the cable the way with nothing on it (MENU's row USB File Transfer for good), and on a
+#| port that is a device first names its link's owner (`RK_LINK_OWNER`); that way and the owner's
+#| part run on a fake owner's folder: a computer its probe found, never power alone, a charger or
+#| nothing, the link usb0's carrier with the power in, Developer Mode told to it, and its link's
+#| network at a new computer's plug the owner bound
 
 check-cableway:
 	@sh tools/cableway-check.sh

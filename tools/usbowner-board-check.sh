@@ -165,5 +165,23 @@ for b in px2 r36s g350 smartpros; do
 		bad "$b: the launcher binds '$want' (RK_GADGET, $f), the image's start script makes '$img'"
 done
 
+# 6. Every handheld on src/device/pixel2.c that names its link's owner
+# (RK_LINK_OWNER: the Smart Pro S, a port that says nothing; the BatleXP
+# G350, its port's role on demand) asks in usbrole's own folder, and its
+# board's usbrole defaults own the gadget the launcher names (LINK_GADGET is
+# RK_GADGET): one owner, one mechanism, the facts in the board's files
+for f in src/device/*.c; do
+	grep -q '^#include "pixel2.c"$' "$f" || continue
+	o=$(rkdef "$f" RK_LINK_OWNER)
+	[ -n "$o" ] || continue
+	id=$(rkdef "$f" RK_ID)
+	df=$B/board/$id/rootfs-overlay/etc/default/usbrole
+	lg=$(sed -n 's/^LINK_GADGET=//p' "$df" 2> /dev/null | tail -n 1)
+	want=$(rk_gadget "$f")
+	[ "$o" = "$run" ] && [ -n "$lg" ] && [ "$lg" = "$want" ] &&
+		ok "$id: the launcher asks usbrole in its folder ($run), and the board's usbrole owns its gadget (LINK_GADGET=$lg)" ||
+		bad "$id: RK_LINK_OWNER '$o' ($f) is not usbrole's '$run', or ${df#$B/}'s LINK_GADGET '$lg' is not its RK_GADGET '$want'"
+done
+
 echo "usbowner-board: $fails failed"
 [ "$fails" = 0 ]

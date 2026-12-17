@@ -30,9 +30,12 @@
 #     pixel2.c's link, the role switch's read, true with nothing on a port
 #     that has no role switch, so MENU's row was USB File Transfer for good
 #     and Wi-Fi File Transfer nowhere once the card had games (1.1.2-rc.3).
-#     A board on pixel2.c with Wi-Fi of its own on a port that is a device
-#     first names its link's owner, and pixel2.c's way with one (a computer
-#     the owner's probe found) is run here on a fake owner's folder.
+#     A board on pixel2.c with Wi-Fi of its own (RK_WIFI_CHIP) has a computer
+#     on the cable for its way, and on a port that is a device first names
+#     its link's owner, whose probe tells one; pixel2.c's way for Wi-Fi of
+#     its own and its owner's part (the BatleXP G350 names one too, for its
+#     port's role on demand, and keeps the role switch's way) are run here
+#     on a fake owner's folder.
 # The address, the computer's, the MACs and udhcpd's file are the unit's own
 # (src/cableid.h): usbgadget takes them from the boot helper
 # (tools/cableid.c, built and run here on a test serial) before anything can
@@ -99,14 +102,17 @@ echo "$TICK" | grep -q 'bool coming = g_xs.cable && !up && plat_cable_way(ip, si
 	echo "$TICK" | grep -q 'if (up || coming) {' &&
 	ok "while the link comes, a computer on the cable, the screen shows the cable's address, not \"Cable unplugged\"" ||
 	bad "xs_tick says \"Cable unplugged\" over the steps while a computer is on the cable and its link is on its way"
-# pixel2.c's own way, where it has one, only for a board with a link owner
-# (RK_LINK_OWNER, below); the Pixel 2, the R36S and the G350 name none
+# pixel2.c's own way, where it has one, only for a board with Wi-Fi of its
+# own (RK_WIFI_CHIP, below); the Pixel 2, the R36S and the G350 take a USB
+# Wi-Fi adapter on their one port, and the G350's link owner (its port's role
+# on demand) changes nothing of that
 WAYIF=$(awk '/^#if/ { d++; c[d] = $0 } /^#else/ { c[d] = c[d] " else" } /^#endif/ { d-- }
 	/^bool plat_cable_way\(/ { print c[d] }' src/device/pixel2.c)
-{ [ -z "$WAYIF" ] || [ "$WAYIF" = "#ifdef RK_LINK_OWNER" ]; } && ! grep -q 'RK_LINK_OWNER' src/device/r36s.c src/device/g350.c &&
+{ [ -z "$WAYIF" ] || [ "$WAYIF" = "#if RK_WIFI_CHIP" ]; } &&
+	! grep -Eq '^#define RK_WIFI_CHIP +[^0 ]' src/device/r36s.c src/device/g350.c &&
 	! grep -q 'plat_cable_way' src/device/r36s.c src/device/g350.c &&
 	ok "the Pixel 2, the R36S and the G350 keep their way as it was: their link (the port's role), the default" ||
-	bad "pixel2.c defines plat_cable_way outside its link owner's part, or r36s.c or g350.c names an owner or a way: their way changed"
+	bad "pixel2.c defines plat_cable_way outside its part for Wi-Fi of the board's own, or r36s.c or g350.c names a Wi-Fi chip or a way: their way changed"
 WAY=$(cfn $L 'bool plat_cable_way(char *addr, size_t n)')
 echo "$WAY" | grep -q 'if (plat_usb_peer() != USB_PEER_COMPUTER) return false;' &&
 	! echo "$WAY" | grep -q 'carrier' &&
@@ -401,8 +407,9 @@ fi
 # port that is a device first, that read is true with nothing on the cable:
 # a Smart Pro S on 1.1.2-rc.3 had MENU's row USB File Transfer for good and
 # Wi-Fi File Transfer nowhere once its card had games (its A523 has no role
-# switch at all). Such a board names its link's owner (RK_LINK_OWNER), whose
-# probe tells a computer on the cable, as the Brick's does.
+# switch at all). Its way is a computer on the cable (#if RK_WIFI_CHIP), and
+# such a board names its link's owner (RK_LINK_OWNER), whose probe tells one,
+# as the Brick's does.
 for f in src/device/*.c; do
 	grep -q '^#include "pixel2.c"$' "$f" || continue
 	id=$(sed -n 's/^#define RK_ID *"\(.*\)"$/\1/p' "$f")
@@ -414,17 +421,20 @@ for f in src/device/*.c; do
 		ok "$id: Wi-Fi of its own on a port that is a device first, and a link owner that tells a computer on the cable (RK_LINK_OWNER): Wi-Fi File Transfer with none" ||
 		bad "$id: Wi-Fi of its own on a port that is a device first and no link owner ($f): pixel2.c's way, the role switch's read, makes the cable File Transfer's way with nothing on it, and MENU never offers Wi-Fi File Transfer"
 done
-# pixel2.c's way with an owner, run: its parts for one (#ifdef RK_LINK_OWNER),
-# a fake owner's folder (its state line, src/linkowner.h), usb0's carrier and
-# the AXP2202's USB input
+# pixel2.c's way for Wi-Fi of its own and its owner's part, run: its parts
+# (#if RK_WIFI_CHIP, #ifdef RK_LINK_OWNER), a fake owner's folder (its state
+# line, src/linkowner.h), usb0's carrier and the AXP2202's USB input
 S=$(pwd)/$T/owner
 rm -rf $S && mkdir -p $S/owner $S/net/usb0 $S/axp2202-usb
-awk '/^#ifdef RK_LINK_OWNER$/ && !d { on = 1; d = 1; next }
-	on && /^#if/ { d++ }
-	on && /^#endif/ { if (--d == 0) { on = 0; next } }
-	on && /^#else/ && d == 1 { on = 0; d = 0; skip = 1; next }
-	skip && /^#if/ { sd++ } skip && /^#endif/ { if (sd-- == 0) { skip = 0 }; next }
-	on { print }' src/device/pixel2.c |
+# The first block an #if line opens, its #else half left out
+part() {
+	awk -v h="$1" '$0 == h && !d && !done { on = 1; d = 1; next }
+		on && /^#if/ { d++ }
+		on && /^#endif/ { if (--d == 0) { on = 0; done = 1; next } }
+		on && /^#else/ && d == 1 { on = 0; d = 0; done = 1; next }
+		on { print }' src/device/pixel2.c
+}
+{ part '#if RK_WIFI_CHIP'; part '#ifdef RK_LINK_OWNER'; } |
 	sed 's|"/sys/class/net/usb0/carrier"|CHECK_DIR "/net/usb0/carrier"|' > $T/owner-part.c
 cat > $T/owner.c <<'EOF'
 #include <errno.h>
@@ -447,10 +457,16 @@ static int read_int(const char *path)
 
 	return file_head(path, buf, sizeof buf) > 0 ? atoi(buf) : -1;
 }
+static int charger_online(void) { return read_int(RK_CHARGER "/online"); }
+
+/* usblink's link, as pixel2.c's port_peer asks it: the last op it was given */
+static int link_asked = -9;
+bool plat_usb_link(int op);
 
 #include "owner-part.c"
 
 usb_peer plat_usb_peer(void) { return port_peer(); }
+bool plat_usb_link(int op) { link_asked = op; return op != 0; }
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("  FAIL "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
@@ -461,15 +477,16 @@ static void put(const char *path, const char *text)
 
 	if (f) { fputs(text, f); fclose(f); }
 }
-static void owner(const char *peer)
+static void owner_on(const char *peer, unsigned plug, bool want_on)
 {
 	char line[200];
 
 	if (!peer) { unlink(CHECK_DIR "/owner/link"); return; }
-	snprintf(line, sizeof line, "plug=3 peer=%s want=off bound=%d job=none late=0 done=0 result=none dev=0\n",
-	         peer, strcmp(peer, "none") != 0);
+	snprintf(line, sizeof line, "plug=%u peer=%s want=%s bound=%d job=none late=0 done=0 result=none dev=%d\n",
+	         plug, peer, want_on ? "on" : "off", strcmp(peer, "none") != 0, want_on);
 	put(CHECK_DIR "/owner/link", line);
 }
+static void owner(const char *peer) { owner_on(peer, 3, false); }
 
 int main(void)
 {
@@ -505,15 +522,34 @@ int main(void)
 		file_head(CHECK_DIR "/owner/dev", dev, sizeof dev);
 		CHECK(!strcmp(dev, "1\n"), "Developer Mode not told to the owner ('%s')", dev);
 	}
+	/* Developer Mode's link: a new computer's plug the owner bound by
+	 * itself (want=on) gets the launcher's network (plat_usb_link(1)) while
+	 * the launcher's link is on, and nothing while it is off */
+	owner("none");
+	plat_usb_peer();
+	link_on = false;
+	link_asked = -9;
+	owner_on("computer", 4, true);
+	CHECK(plat_usb_peer() == USB_PEER_COMPUTER && link_asked == -9,
+	      "the launcher's link off, the owner's bind of a new computer's plug asked the link (%d)", link_asked);
+	owner("none");
+	plat_usb_peer();
+	link_on = true;
+	owner_on("computer", 5, true);
+	CHECK(plat_usb_peer() == USB_PEER_COMPUTER && link_asked == 1,
+	      "the launcher's link on, the owner's bind of a new computer's plug did not bring its network (%d)", link_asked);
+	link_asked = -9;
+	CHECK(plat_usb_peer() == USB_PEER_COMPUTER && link_asked == -9,
+	      "the same plug asked the link again (%d)", link_asked);
 	if (!fails)
-		printf("  ok   pixel2.c with a link owner: File Transfer's way a computer the owner's probe found, "
+		printf("  ok   pixel2.c with Wi-Fi of its own and a link owner: File Transfer's way a computer the owner's probe found, "
 		       "never power alone, a charger or nothing; the link usb0's carrier with the power in; "
-		       "Developer Mode told to the owner\n");
+		       "Developer Mode told to the owner, and its link's network at a new computer's plug the owner bound\n");
 	return fails != 0;
 }
 EOF
 if ! grep -q 'port_peer' $T/owner-part.c || ! grep -q '^bool plat_cable_way' $T/owner-part.c; then
-	bad "pixel2.c has no part for a board with a link owner (#ifdef RK_LINK_OWNER: its port_peer and plat_cable_way): its way is the role switch's read on every board"
+	bad "pixel2.c has no part for a board with Wi-Fi of its own (#if RK_WIFI_CHIP: plat_cable_way) or with a link owner (#ifdef RK_LINK_OWNER: port_peer): its way is the role switch's read on every board"
 elif ${CC:-cc} -std=gnu11 -D_GNU_SOURCE -Wall -Wextra -Werror -Isrc -I$T -DCHECK_DIR="\"$S\"" \
 	-o $T/owner-run $T/owner.c src/linkowner.c 2> $T/owner-cc.log; then
 	$T/owner-run 2> $T/owner.log || fails=$((fails + 1))

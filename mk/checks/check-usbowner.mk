@@ -12,7 +12,9 @@ CHECKS += check-usbowner
 #| with the Brick's defaults or the Smart Pro S's own (a device port for good), the launcher's
 #| owner folder (`brick.c`, the Smart Pro S's `RK_LINK_OWNER`) usbrole's; and on
 #| `src/device/pixel2.c`'s Pixel 2, R36S, G350 and Smart Pro S, the gadget the launcher binds or
-#| names to its owner (`RK_GADGET`) is the one its image's start script makes
+#| names to its owner (`RK_GADGET`) is the one its image's start script makes, and each that names
+#| an owner (`RK_LINK_OWNER`: the Smart Pro S, the G350) asks in usbrole's folder, its board's
+#| `LINK_GADGET` that gadget
 
 check-usbowner: build-native/usbowner-check
 	@./build-native/usbowner-check
