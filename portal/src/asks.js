@@ -86,7 +86,7 @@ ${ks.length ? html`<p class="askhead"><b>Waiting for an answer</b>${asker ? html
 ${r.asked_note ? html`<p class="asknote">${r.asked_note}</p>` : ""}
 ${mine ? html`<p class="small">Answer in a comment below${ks.includes("logs") ? ", and add your logs under Logs" : ""}. Your answer ends the wait.</p>` : ""}
 ${can ? html`<form method="post" action="${`/board/${r.id}/answered`}"><button class="btn quiet">Mark as answered</button></form>` : ""}` : ""}
-${can && !fresh ? html`<details class="askform"><summary>Ask the reporter</summary>
+${can && !fresh ? html`<details class="askform how"><summary>Ask the reporter</summary>
 <form method="post" action="${`/board/${r.id}/ask`}"><fieldset><legend class="small">What is missing?</legend><div class="needpick">${Object.entries(NEEDS).map(([k, n]) => html`<label><input type="checkbox" name="need" value="${k}"> ${n.label}</label>`)}</div></fieldset>
 <label for="asknote" class="small">Anything else (optional)</label><textarea id="asknote" name="note" maxlength="${NOTE_MAX}" rows="2"></textarea>
 <button class="btn pri">Ask</button><p class="small">The reporter and those who voted hear it. One ask a day.</p></form></details>` : ""}

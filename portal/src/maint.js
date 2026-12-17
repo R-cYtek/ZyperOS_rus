@@ -60,13 +60,14 @@ export async function editPage(req, env, id) {
   const r = p && await requestById(env.DB, id);
   if (!r) return notFound();
   return page({ title: "Edit", person: p, body: html`<a class="back" href="${`/board/${id}`}">‹ The request</a><h1>Edit #${id}</h1>
-<form method="post" action="${`/board/${id}/edit`}" class="stack">
-<label for="title">Title</label><input id="title" name="title" value="${r.title}" maxlength="120" required>
-<label for="body">Text</label><textarea id="body" name="body">${r.body}</textarea>
-<div class="grid2"><div class="stack0"><label for="kind">Kind</label><select id="kind" name="kind">${[["bug", "Bug"], ["idea", "Idea"]].map(([v, t]) => html`<option value="${v}"${r.kind === v ? " selected" : ""}>${t}</option>`)}</select></div>
-<div class="stack0"><label for="handheld">Handheld</label><select id="handheld" name="handheld">${handhelds().includes(r.handheld) ? "" : html`<option selected>${r.handheld}</option>`}${handhelds().map(h => html`<option${h === r.handheld ? " selected" : ""}>${h}</option>`)}</select></div></div>
-<div class="stack0"><label for="board">Board</label><select id="board" name="board"><option value="">None or not sure</option>${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === r.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select></div>
-<button class="btn pri">Save</button></form>` });
+<form method="post" action="${`/board/${id}/edit`}" class="form">
+<div class="field"><label for="title"><span>Title</span></label><input id="title" name="title" value="${r.title}" maxlength="120" required></div>
+<div class="field"><label for="body"><span>Text</span></label><textarea id="body" name="body">${r.body}</textarea></div>
+<div class="trio"><div class="field"><label for="kind"><span>Kind</span></label><select id="kind" name="kind">${[["bug", "Bug"], ["idea", "Idea"]].map(([v, t]) => html`<option value="${v}"${r.kind === v ? " selected" : ""}>${t}</option>`)}</select></div>
+<div class="field"><label for="handheld"><span>Handheld</span></label><select id="handheld" name="handheld">${handhelds().includes(r.handheld) ? "" : html`<option selected>${r.handheld}</option>`}${handhelds().map(h => html`<option${h === r.handheld ? " selected" : ""}>${h}</option>`)}</select></div>
+<div class="field"><label for="board"><span>Board</span></label><select id="board" name="board"><option value="">None or not sure</option>${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === r.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select></div>
+</div><!-- /trio -->
+<div class="formfoot"><a class="back" href="${`/board/${id}`}">Cancel</a><button class="btn pri" type="submit">Save</button></div></form>` });
 }
 
 export async function saveEdit(req, env, id) {

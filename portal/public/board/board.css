@@ -277,7 +277,7 @@ textarea.short { min-height: 90px; }
 @media (min-width: 760px) { .pair { grid-template-columns: 1fr 1fr; } }
 .done { list-style: none; margin: 6px 0 8px; padding: 0; display: grid; gap: 6px; font-size: 15px; }
 .done li { display: flex; gap: 8px; align-items: flex-start; }
-.done li:not(:has(form))::before, .tick { content: ""; flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 5px; border: 2px solid var(--edge); background: none; padding: 0; cursor: pointer; }
+.done li:not(:has(form))::before, .tick { content: ""; flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 5px; border: 2px solid var(--field-edge); background: none; padding: 0; cursor: pointer; }
 .done li form { margin: 0; }
 .done li.ok::before, .done li.ok .tick { background: var(--accent-ink); border-color: var(--accent-ink); }
 .done li.ok span { color: var(--text-soft); }
@@ -611,7 +611,6 @@ main a.mini { text-decoration: none; }
 .needs li { display: grid; gap: 2px; padding-left: 12px; border-left: 3px solid var(--accent-ink); }
 .needs span { font-size: 14px; color: var(--text-dim); }
 .asknote { margin: 10px 0 0; padding: 8px 12px; border-radius: var(--radius-row); background: rgba(var(--text-dim-rgb), .1); font-style: italic; }
-.askform summary { cursor: pointer; font-weight: 600; }
 .askform form { display: grid; gap: 10px; margin-top: 10px; }
 .askform fieldset { border: 0; padding: 0; margin: 0; }
 .needpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; margin-top: 6px; }
@@ -670,12 +669,15 @@ dialog.human::backdrop { background: rgba(var(--ink-rgb), var(--scrim-menu)); }
 .segb i { transition: background var(--t-quick) var(--ease-out), transform var(--t-quick) var(--ease-out); transform-origin: center; }
 .segb:hover i, .segb:focus-visible i, .seg.show .segb i { transform: scaleY(1.5); }
 .segb:hover .lbl, .seg.show .lbl { color: var(--text); }
-.tip { position: absolute; z-index: 5; bottom: calc(100% + 10px); left: 50%; width: max-content; max-width: min(300px, 80vw); padding: 10px 12px; border-radius: var(--radius-row); background: var(--text); color: var(--ground); box-shadow: var(--small-lift);
+.tip { position: absolute; z-index: 5; bottom: calc(100% + 10px); left: 50%; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 10px 12px; border-radius: var(--radius-row); background: var(--text); color: var(--ground); box-shadow: var(--small-lift);
   font-size: 13.5px; line-height: 1.4; text-align: left; opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 4px); transition: opacity var(--t-quick) var(--ease-out), transform var(--t-quick) var(--ease-out), visibility 0s var(--t-quick); }
+/* The end bars anchor their tooltip to their side; board.js moves any
+   tooltip that would leave the screen. The arrow is the bar's own, at its middle. */
 .seg:first-child .tip { left: 0; transform: translate(0, 4px); }
 .seg:last-child .tip { left: auto; right: 0; transform: translate(0, 4px); }
-.tip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--text); }
-.seg:first-child .tip::after { left: 18px; } .seg:last-child .tip::after { left: auto; right: 12px; }
+.seg::after { content: ""; position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 4px); margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--text);
+  opacity: 0; visibility: hidden; transition: opacity var(--t-quick) var(--ease-out), visibility 0s var(--t-quick); pointer-events: none; }
+.seg:has(> .segb:hover)::after, .seg:has(> .segb:focus-visible)::after, .seg.show::after { opacity: 1; visibility: visible; transition-delay: 0s; }
 .segb:hover + .tip, .segb:focus-visible + .tip, .seg.show .tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 .seg:first-child .segb:hover + .tip, .seg:first-child .segb:focus-visible + .tip, .seg.show:first-child .tip,
 .seg:last-child .segb:hover + .tip, .seg:last-child .segb:focus-visible + .tip, .seg.show:last-child .tip { transform: translate(0, 0); }
@@ -686,3 +688,41 @@ dialog.human::backdrop { background: rgba(var(--ink-rgb), var(--scrim-menu)); }
 .tip li small { display: block; opacity: .75; font-size: 12px; }
 .tip li.more { opacity: .75; font-size: 12px; }
 .happened h2 { font-size: 15px; margin: 18px 0 8px; }
+/* A comment's head: name, tag and date on one line, Hide at its right end */
+.cm .who form { margin: 0 0 0 auto; }
+/* Side boxes: buttons in even columns, each filling its cell */
+.box .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
+.box .btns > *, .box .btns form .btn { width: 100%; margin: 0; }
+.row2 > form { flex: 1; margin: 0; }
+.row2 > form .btn { width: 100%; }
+/* A box that opens says so: the pixel chevron at its right end, turned when open */
+.how > summary { list-style: none; gap: 12px; }
+.how > summary::-webkit-details-marker { display: none; }
+.how > summary::after { content: ""; flex: none; width: 14px; height: 8px; margin-left: auto; background: currentColor; opacity: .7; transition: transform var(--t-quick) var(--ease-out);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4'%3E%3Cpath d='M0 0h1v1H0zM6 0h1v1H6zM1 1h1v1H1zM5 1h1v1H5zM2 2h1v1H2zM4 2h1v1H4zM3 3h1v1H3z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 4'%3E%3Cpath d='M0 0h1v1H0zM6 0h1v1H6zM1 1h1v1H1zM5 1h1v1H5zM2 2h1v1H2zM4 2h1v1H4zM3 3h1v1H3z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.how[open] > summary::after { transform: rotate(180deg); }
+.how > summary:hover::after { opacity: 1; }
+/* Side box buttons stay on one line */
+.box .btns .btn { padding-inline: 10px; white-space: nowrap; }
+/* Checkboxes: the Board's own pixel tick, the same box as Done means' ticks */
+input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: none; width: 18px; height: 18px; margin: 0; padding: 0; border: 2px solid var(--field-edge); border-radius: 5px; background: none; cursor: pointer; display: inline-grid; place-content: center;
+  transition: background var(--t-quick) var(--ease-out), border-color var(--t-quick) var(--ease-out); }
+input[type=checkbox]:hover { border-color: var(--accent-ink); }
+input[type=checkbox]:checked { background: var(--accent-ink); border-color: var(--accent-ink); }
+input[type=checkbox]::after { content: ""; width: 10px; height: 10px; background: var(--surface); transform: scale(0); transition: transform var(--t-quick) var(--ease-out); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'%3E%3Cpath d='M6 0h1v1h-1zM5 1h2v1h-2zM0 2h1v1h-1zM4 2h2v1h-2zM0 3h2v1h-2zM3 3h2v1h-2zM1 4h3v1h-3zM2 5h1v1h-1z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'%3E%3Cpath d='M6 0h1v1h-1zM5 1h2v1h-2zM0 2h1v1h-1zM4 2h2v1h-2zM0 3h2v1h-2zM3 3h2v1h-2zM1 4h3v1h-3zM2 5h1v1h-1z'/%3E%3C/svg%3E") center / contain no-repeat; }
+input[type=checkbox]:checked::after { transform: scale(1); }
+input[type=checkbox]:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.needpick label { font-weight: 400; color: var(--text); }
+.askform textarea { min-height: 72px; }
+/* Sign-in on a phone: each button's words on one line */
+.sso span, .sso em { white-space: nowrap; }
+.gatelink { margin: -4px 0 0; color: var(--text-dim); }
+@media (max-width: 420px) {
+  .gatecard { padding: 22px 16px 18px; }
+  .sso { gap: 10px; padding: 0 12px; font-size: 15px; }
+  .sso em { font-size: 11px; padding: 4px 6px; }
+}
+/* Three fields on one row (the edit page's Kind, Handheld, Board) */
+.trio { display: grid; gap: 20px; align-items: start; }
+@media (min-width: 560px) { .trio { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

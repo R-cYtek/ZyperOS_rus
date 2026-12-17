@@ -190,7 +190,7 @@ function signinForm(env, ret, { email = "", error = "" } = {}) {
   return page({ title: "Sign in", status: error ? 400 : 200, body: html`${gate(html`${zyper(error ? "tilt" : "")}<h1>Sign in</h1>
 <p class="lead">${why || "Vote, post and follow what you care about."}</p>`, html`
 <a class="sso discord" href="${"/board/signin/discord" + q}">${DISCORD}<span>Continue with Discord</span></a>
-<a class="sso github" href="${"/board/signin/github" + q}">${GITHUB}<span>Continue with GitHub</span><em>For developers</em></a>
+<a class="sso github" href="${"/board/signin/github" + q}">${GITHUB}<span>Continue with GitHub</span><em>Developers</em></a>
 <p class="or"><span>or with your email</span></p>
 <form method="post" action="/board/signin/email" class="stack" data-human="${env.TURNSTILE_SITE_KEY || ""}">
   <input type="hidden" name="return" value="${ret}"><input type="hidden" name="cf-turnstile-response" value="">
@@ -199,7 +199,8 @@ function signinForm(env, ret, { email = "", error = "" } = {}) {
   ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
   <button class="btn full" type="submit">Email me a sign-in link</button>
 </form>
-<ul class="gatefacts"><li>${px("check")}No password</li><li>${px("check")}Your email stays hidden</li><li><a href="/board/privacy">What we keep</a></li></ul>`)}
+<ul class="gatefacts"><li>${px("check")}No password</li><li>${px("check")}Your email stays hidden</li></ul>
+<p class="small center gatelink"><a href="/board/privacy">What we keep, and why</a></p>`)}
 <dialog class="human" aria-labelledby="human-t"><div class="humancard">${zyper("", "small")}<h2 id="human-t">One quick check</h2>
 <p class="small">Cloudflare checks that a person asks for this email, not a program.</p>
 <div class="human-box"></div><p class="err" data-human-err hidden>The check did not work. Close this and send again.</p>

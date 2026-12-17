@@ -113,7 +113,18 @@
   const segs = [...document.querySelectorAll(".segs .seg")];
   if (segs.length) {
     const close = () => segs.forEach(s => s.classList.remove("show"));
-    segs.forEach(s => s.querySelector(".segb").addEventListener("click", e => { const on = s.classList.contains("show"); close(); if (!on) s.classList.add("show"); e.stopPropagation(); }));
+    // Keep the tooltip 8 px inside the screen, measured as it opens
+    const fit = s => {
+      const t = s.querySelector(".tip"); t.style.marginLeft = "0px";
+      const r = t.getBoundingClientRect(), m = 8, w = document.documentElement.clientWidth;
+      t.style.marginLeft = (r.left < m ? m - r.left : r.right > w - m ? w - m - r.right : 0) + "px";
+    };
+    segs.forEach(s => {
+      const b = s.querySelector(".segb");
+      b.addEventListener("pointerenter", () => fit(s));
+      b.addEventListener("focus", () => fit(s));
+      b.addEventListener("click", e => { const on = s.classList.contains("show"); close(); if (!on) { fit(s); s.classList.add("show"); } e.stopPropagation(); });
+    });
     document.addEventListener("click", close);
     document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
   }
