@@ -447,6 +447,8 @@ typedef struct {
 	 * question again for it (What did you plug in?, DESIGN.md 11.36). */
 	bool        no_usb_power;
 	bool        usb_auto;
+	bool        usb_demand;    /* host_demand port: MENU > USB Accessories toggles Off/On */
+	bool        usb_host;
 	bool        no_usb_wait;   /* no plug waits: no USB Device row (every
 	                            * row shows with the struct zeroed, as the
 	                            * checks build it) */

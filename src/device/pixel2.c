@@ -113,11 +113,12 @@
  * controller's soft_connect. It follows the cable's power, binds the gadget
  * at each power-in for a computer to configure, and lets go of a charger's
  * (src/linkowner.h), as on the TrimUI Brick and Smart Pro
- * (src/device/brick.c): what is on the port is its word, and the cable is
- * File Transfer's way while a computer is on it. Left out, the launcher
- * binds the gadget itself and the port's PHY or role switch says what is on
- * it: the Pixel 2's, the R36S's and the G350's. A board whose port says
- * nothing of its own names it (src/device/smartpros.c). */
+ * (src/device/brick.c): what is on the port is its word. Left out, the
+ * launcher binds the gadget itself and the port's PHY says what is on it:
+ * the Pixel 2's and the R36S's. A board whose port says nothing of its own
+ * names it (src/device/smartpros.c), and so does one whose port's role
+ * usbrole changes on demand (src/device/g350.c). File Transfer's way is
+ * another fact, the board's Wi-Fi (RK_WIFI_CHIP, plat_cable_way). */
 
 #include <dirent.h>
 #include <errno.h>
@@ -1861,38 +1862,31 @@ bool plat_usb_audio_present(void)
 
 #define CABLE_ADDR (plat_cable_id()->addr)
 
-#ifdef RK_LINK_OWNER
-#include "linkowner.h"
+static int charger_online(void);
 
-/* With an owner (RK_LINK_OWNER), as on the Brick: the link is the network
- * the computer brought up, usb0's carrier, which a charger never brings,
- * with the cable's power in. Two small reads. */
+#if RK_WIFI_CHIP
+/* With Wi-Fi of the board's own (RK_WIFI_CHIP), as on the Brick: the link is
+ * the network the computer brought up, usb0's carrier, which a charger never
+ * brings, with the cable's power in (charger_online). Two small reads. */
 bool plat_cable_link(char *addr, size_t n)
 {
-	if (read_int("/sys/class/net/usb0/carrier") != 1 || read_int(RK_CHARGER "/online") != 1) return false;
+	if (read_int("/sys/class/net/usb0/carrier") != 1 || charger_online() != 1) return false;
 	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
 	return true;
 }
 
 /* File Transfer's way, MENU's row and the screen it opens (xfer_cable_first),
- * and the empty home's USB tile: a computer on the cable, as the owner's
- * probe at this plug found it (plat_usb_peer), its link up or on its way.
- * Without one, the default, the link, was the role switch's read, which a
- * board with no role switch never has: the cable was the way with nothing on
- * it, and Wi-Fi File Transfer was nowhere but the empty home. */
+ * and the empty home's USB tile: a computer on the cable (plat_usb_peer), its
+ * link up or on its way. The role switch's read below is the way only where
+ * the one port is also the Wi-Fi adapter's, so a port that is not a host is
+ * the cable's: with Wi-Fi of its own, and a port with no role switch at all,
+ * the cable was the way with nothing on it, and Wi-Fi File Transfer was
+ * nowhere but the empty home (a Smart Pro S on 1.1.2-rc.3). */
 bool plat_cable_way(char *addr, size_t n)
 {
 	if (plat_usb_peer() != USB_PEER_COMPUTER) return false;
 	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
 	return true;
-}
-
-/* Developer Mode, for the owner: it keeps the link of a computer's plug
- * bound with no launcher (a game's replug) while this says 1 */
-void plat_usb_developer(bool on)
-{
-	if (!linkowner_dev(RK_LINK_OWNER, on))
-		fprintf(stderr, "usb: Developer Mode not told to the link's owner (%s)\n", strerror(errno));
 }
 #else
 #define USB_ROLE   "/sys/class/usb_role/ff300000.usb-role-switch/role"
@@ -1906,9 +1900,10 @@ bool plat_cable_link(char *addr, size_t n)
 		if (read(fd, role, sizeof role - 1) < 0) role[0] = '\0';
 		close(fd);
 	}
-	/* A port that is a host by default (usbport.h) is a computer's cable
-	 * whenever nothing is plugged into it: File Transfer holds it then */
-	if (!strncmp(role, "host", 4) && !(plat_usb_port()->host_default && usbport_free())) return false;
+	/* A port that is a host by default or on demand (usbport.h) is a
+	 * computer's cable whenever nothing is plugged into it: File Transfer
+	 * holds it, or asks usbrole to leave its host mode, then */
+	if (!strncmp(role, "host", 4) && !((plat_usb_port()->host_default || plat_usb_port()->host_demand) && usbport_free())) return false;
 	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
 	return true;
 }
@@ -1919,6 +1914,14 @@ const char *plat_cable_addr(void) { return CABLE_ADDR; }
 static void link_setup(void);
 
 #ifdef RK_LINK_OWNER
+#include "linkowner.h"
+
+/* What usblink set (plat_usb_link's answer), as on the Brick: the owner
+ * binds the gadget by itself at each power-in for its probe, and keeps a
+ * computer's bound for the player's answer, so the gadget's being bound is
+ * not the launcher's link */
+static bool link_on;
+
 /* What is on the port, as the link's owner says its probe found it at this
  * plug (linkowner.h): a computer configured the gadget it bound at the
  * power-in, a charger never did. Each change said in the log, as on the
@@ -1940,9 +1943,23 @@ static usb_peer port_peer(void)
 			fprintf(stderr, "usb: the cable came out\n");
 		was = peer;
 		was_plug = peer != LINKOWNER_NONE ? st.plug : 0;
+		/* The launcher's link on (Developer Mode) at a new computer's plug,
+		 * which the owner bound by itself (dev, want=on): no bind of the
+		 * launcher's for after_bind to finish, so usb0's address and udhcpd
+		 * come up here, only what is missing (plat_usb_link(1)) */
+		if (peer == LINKOWNER_COMPUTER && link_on && st.bound && st.want_on)
+			plat_usb_link(1);
 	}
 	return peer == LINKOWNER_COMPUTER ? USB_PEER_COMPUTER
 	     : peer == LINKOWNER_CHARGER ? USB_PEER_CHARGER : USB_PEER_NONE;
+}
+
+/* Developer Mode, for the owner: it keeps the link of a computer's plug
+ * bound with no launcher (a game's replug) while this says 1 */
+void plat_usb_developer(bool on)
+{
+	if (!linkowner_dev(RK_LINK_OWNER, on))
+		fprintf(stderr, "usb: Developer Mode not told to the link's owner (%s)\n", strerror(errno));
 }
 #else
 /* What is on the port, from the PHY's extcon (phy-rockchip-inno-usb2): its
@@ -1956,7 +1973,6 @@ static usb_peer port_peer(void)
 	bool host = false, data = false, dcp = false;
 	char in[8] = "";
 	int fd;
-
 	/* No power coming in is nothing on the port, whatever the extcon still
 	 * says: the RK817's input answers on its own interrupt, at once, where
 	 * the PHY's detection runs on a timer and could keep a quick replug's
@@ -2322,7 +2338,12 @@ bool plat_usb_link(int op)
 	bool on;
 
 	link_setup();
+#ifdef RK_LINK_OWNER
+	if (op < 0) return link_on;
+	on = link_on = gadget_link(op);
+#else
 	on = gadget_link(op);
+#endif
 	if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
 	/* let go: usb0 down, its address off and udhcpd stopped
 	 * (cable_netdev_down), so a gadget usbrole binds at the next computer's

@@ -74,6 +74,8 @@
 #include "uisound.h"
 #include "update_screen.h"
 #include "usblink.h"
+#include "usbport.h"
+#include "usbpower.h"
 #include "shaderdemo.h"
 #include "rumble.h"
 #include "fnswitch.h"
@@ -2483,6 +2485,8 @@ static sys_ui menu_dev(void)
 	                 .no_screen_colors = !plat_screen_colors_here(),
 	                 .no_charge_limit = !charge_limit_offered(),
 	                 .no_usb_power = !usb_power_offered(),
+	                 .usb_demand = plat_usb_port()->host_demand,
+	                 .usb_host = g_usb_host,
 	                 .no_usb_wait = !usb_wait_row(),
 	                 /* the same rule as the build's (menu_build): a card with
 	                  * the update program has the row */
@@ -3089,6 +3093,16 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	/* Ask or Automatic, so left, right and A all turn it over; Automatic
 	 * says what it does and its one risk as it is chosen */
 	if (sel == PM_USB && (d || key == IN_ACCEPT)) {
+		if (plat_usb_port()->host_demand) {
+			usb_power p;
+			bool want = !g_usb_host;
+
+			if (want && plat_usb_power(&p) && p.known && p.vbus != 0)
+				return MENU_STAY;
+			if (plat_usb_host_demand(want))
+				g_usb_host = want;
+			return MENU_CHANGED;
+		}
 		usb_auto_save(!g_usb_auto);
 		if (g_usb_auto) usb_auto_message(a);
 		return MENU_CHANGED;

@@ -402,6 +402,7 @@ static void fixed_and_facts(void)
 	CHECK(ur_fixed_role("# why\nROLE=device\n") && !strcmp(ur_fixed_role("# why\nROLE=device\n"), "device"),
 	      "ROLE=device after a comment");
 	CHECK(ur_fixed_role("ROLE=host") && !strcmp(ur_fixed_role("ROLE=host"), "host"), "ROLE=host at the end");
+	CHECK(ur_fixed_role("ROLE=demand\n") && !strcmp(ur_fixed_role("ROLE=demand\n"), "demand"), "ROLE=demand");
 	/* The R36S's own: a host for good, as ArkOS has it (a Wi-Fi adapter, a
 	 * pad, a drive at once), a device only while File Transfer holds it */
 	f = fopen("plastron/buildroot/board/r36s/rootfs-overlay/etc/default/usbrole", "r");
@@ -416,6 +417,32 @@ static void fixed_and_facts(void)
 		      "the R36S's facts name its port's regulators: '%s'", out);
 		CHECK(ur_default(text, "FACTS_PX30_USB2PHY", out, sizeof out) && !strcmp(out, "0xff2c0000"),
 		      "the R36S's facts name its USB2 PHY's GRF: '%s'", out);
+	}
+	/* The BatleXP G350's own: cold device default on its single USB-C port
+	 * with demand-driven sticky host mode (ROLE=demand, LINK_GADGET) */
+	f = fopen("plastron/buildroot/board/g350/rootfs-overlay/etc/default/usbrole", "r");
+	CHECK(f != NULL, "the G350's /etc/default/usbrole is there");
+	if (f) {
+		got = fread(text, 1, sizeof text - 1, f);
+		fclose(f);
+		text[got] = '\0';
+		CHECK(ur_fixed_role(text) && !strcmp(ur_fixed_role(text), "demand"), "the G350's port is ROLE=demand");
+		CHECK(got < sizeof text - 1, "the G350's file fits usbrole's room for it");
+		CHECK(ur_default(text, "SUPPLY", out, sizeof out) && !strcmp(out, "dc-charger"),
+		      "the G350's SUPPLY is dc-charger: '%s'", out);
+		CHECK(ur_default(text, "LINK_GADGET", out, sizeof out) &&
+		      !strcmp(out, "/sys/kernel/config/usb_gadget/px2"),
+		      "the G350's LINK_GADGET is px2: '%s'", out);
+		CHECK(!ur_default(text, "VBUS_YIELD", out, sizeof out),
+		      "the G350's ROLE=demand needs no VBUS_YIELD");
+		CHECK(ur_default(text, "FACTS_REGULATORS", out, sizeof out) && !strcmp(out, "usb_midu otg_switch LDO_REG9"),
+		      "the G350's facts name its port's regulators: '%s'", out);
+		CHECK(ur_default(text, "FACTS_PX30_USB2PHY", out, sizeof out) && !strcmp(out, "0xff2c0000"),
+		      "the G350's facts name its USB2 PHY's GRF: '%s'", out);
+		CHECK(ur_default(text, "FACTS_DWC2", out, sizeof out) && !strcmp(out, "0xff300000"),
+		      "the G350's facts name its DWC2 controller: '%s'", out);
+		CHECK(!ur_default(text, "FED_GADGET", out, sizeof out) && !ur_default(text, "FED_INPUT_UA", out, sizeof out),
+		      "the G350's usbrole defaults name a fed gadget or cap");
 	}
 	ur_uevent_line("POWER_SUPPLY_NAME=rk817-charger\nPOWER_SUPPLY_TYPE=USB\nPOWER_SUPPLY_ONLINE=1\n"
 	               "POWER_SUPPLY_VOLTAGE_NOW=5012000\nPOWER_SUPPLY_USB_TYPE=[SDP] DCP\n", out, sizeof out);
@@ -544,6 +571,56 @@ static void host_for_good(void)
 	CHECK(!strcmp(ur_fixed_want("device", 0, "device", "not attached", NULL), "device") &&
 	      !strcmp(ur_fixed_want("device", 1, "host", "configured", NULL), "device"),
 	      "ROLE=device moved");
+	/* VBUS_YIELD=1 (ur_fixed_vbus_want): a single-port ROLE=host board yields
+	 * to device while incoming external power is present or unreadable, and
+	 * returns to host once power is gone and no session remains */
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 0, 0, "none", "not attached", &why), "host") && why,
+	      "vbus_yield: boot unplugged not host");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 0, 1, "none", "not attached", &why), "device") &&
+	      strstr(why, "power coming in"), "vbus_yield: boot with charger/PC went host");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 0, 1, "host", "not attached", &why), "device") &&
+	      strstr(why, "power coming in"), "vbus_yield: charger plugged in while host did not yield");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 0, -1, "host", "not attached", &why), "device") &&
+	      strstr(why, "failed"), "vbus_yield: unreadable power went host");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 0, 1, "device", "not attached", NULL), "device"),
+	      "vbus_yield: File Transfer closed with cable still plugged in went host");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 0, 0, "device", "not attached", NULL), "host"),
+	      "vbus_yield: cable unplugged did not return to host");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 1, 0, "host", "not attached", &why), "device") &&
+	      strstr(why, "launcher"), "vbus_yield: File Transfer hold while unplugged did not make device");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 1, 1, "device", "configured", NULL), "device"),
+	      "vbus_yield: File Transfer held with cable in left device");
+	/* Cable unplugged while held (or after let-go) with a stale session on
+	 * dwc2: drop B-session ("none") so dwc2 resets out of High-Speed mode to
+	 * "not attached", then return to "device" (if held) or "host" (if not) */
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 1, 0, "device", "configured", &why), "none") &&
+	      strstr(why, "B-session"), "vbus_yield: unplug while held with session did not drop B-session");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 1, 0, "none", "configured", NULL), "none"),
+	      "vbus_yield: returned to device before controller finished dropping session");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 1, 0, "none", "not attached", NULL), "device"),
+	      "vbus_yield: did not return to device once session cleared while held");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 0, 0, "device", "configured", NULL), "none"),
+	      "vbus_yield: unplug with stale session and no hold did not drop B-session");
+	CHECK(!strcmp(ur_fixed_vbus_want("host", 0, 0, "none", "not attached", NULL), "host"),
+	      "vbus_yield: did not return to host once session cleared with no hold");
+	CHECK(!strcmp(ur_fixed_vbus_want("device", 0, 0, "device", "not attached", NULL), "device"),
+	      "vbus_yield: ROLE=device moved with vbus 0");
+	/* Apple Macs on the host bus (ur_is_computer): match every Mac model,
+	 * never an iPhone/iPad or Apple USB-C audio/video adapter */
+	CHECK(ur_is_computer("05ac", "Mac"), "Mac not seen as computer");
+	CHECK(ur_is_computer("05ac\n", "MacBook Pro\n"), "MacBook Pro not seen as computer");
+	CHECK(ur_is_computer("05ac", "MacBook Air"), "MacBook Air not seen as computer");
+	CHECK(ur_is_computer("05ac", "Mac mini"), "Mac mini not seen as computer");
+	CHECK(ur_is_computer("05ac", "Mac Studio"), "Mac Studio not seen as computer");
+	CHECK(ur_is_computer("05ac", "Mac Pro"), "Mac Pro not seen as computer");
+	CHECK(ur_is_computer("05ac", "iMac"), "iMac not seen as computer");
+	CHECK(!ur_is_computer("05ac", "iPhone"), "iPhone taken for a computer");
+	CHECK(!ur_is_computer("05ac", "iPad"), "iPad taken for a computer");
+	CHECK(!ur_is_computer("05ac", "USB-C to 3.5mm Headphone Jack Adapter"),
+	      "Apple USB-C DAC taken for a computer");
+	CHECK(!ur_is_computer("0bda", "MacBook Pro"), "non-Apple vendor taken for a Mac");
+	CHECK(!ur_is_computer("05ac", "") && !ur_is_computer("05ac", NULL) && !ur_is_computer(NULL, "Mac"),
+	      "empty/NULL taken for a computer");
 	/* the request's text: the process id, or none */
 	CHECK(ur_request_pid("145\n") == 145 && ur_request_pid("145") == 145, "a process id not read");
 	CHECK(!ur_request_pid("") && !ur_request_pid("abc") && !ur_request_pid("-3\n") &&
@@ -1013,6 +1090,86 @@ static void module_aliases(void)
 	CHECK(!ur_module_alias(""), "nothing");
 }
 
+/* Demand-driven sticky host mode (ROLE=demand) */
+static void demand_host(void)
+{
+	ur_demand d = { 0 };
+	const char *why = NULL;
+	int on = -1;
+
+	/* Parse host demand request words */
+	CHECK(ur_demand_parse("on\n", &on) && on == 1, "parse on");
+	CHECK(ur_demand_parse("1\r\n", &on) && on == 1, "parse 1");
+	CHECK(ur_demand_parse("off\n", &on) && on == 0, "parse off");
+	CHECK(ur_demand_parse("0", &on) && on == 0, "parse 0");
+	CHECK(!ur_demand_parse("maybe\n", &on) && !ur_demand_parse("", &on), "reject invalid demand word");
+
+	/* Cold device idle when unplugged with no demand */
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .role_now = "none" }, &why), "none"),
+	      "unplugged idle is none (%s)", why ? why : "");
+	/* External power or unreadable power forces device and clears demand */
+	CHECK(!ur_demand_set(&d, 1, 1, 0), "host demand refused while vbus=1");
+	CHECK(!ur_demand_set(&d, 1, -1, 0), "host demand refused while vbus=-1");
+	CHECK(!ur_demand_set(&d, 1, 0, 1), "host demand refused while device held");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 1, .role_now = "none" }, &why), "device"),
+	      "vbus=1 yields to device");
+	/* Unplugged after charger: wait if gadget link still busy, then return to none */
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .link_busy = 1, .role_now = "device" }, &why),
+	              "device"),
+	      "wait for link unbind after unplug");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .link_busy = 0, .role_now = "device" }, &why),
+	              "none"),
+	      "return to cold none once unbind completes");
+
+	/* Request host mode when unplugged: wait for link unbind if busy, then switch to host */
+	CHECK(ur_demand_set(&d, 1, 0, 0) && d.wanted == 1, "host demand accepted when vbus=0");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .link_busy = 1, .role_now = "device" }, &why),
+	              "device"),
+	      "wait for gadget unbind before switching to host");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .link_busy = 0, .role_now = "device" }, &why),
+	              "host"),
+	      "enter host once unbind done");
+	/* Wait patiently in host mode while empty or during usb_modeswitch CD-ROM -> WLAN flip */
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .role_now = "host" }, &why), "host") &&
+	      d.wanted && !d.seen_dev,
+	      "empty host stays armed waiting for dongle");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .bus_any = 1, .accessory = 0,
+	                                                  .role_now = "host" }, &why), "host") &&
+	      !d.seen_dev,
+	      "modeswitch CD-ROM keeps host armed without latching seen_dev");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .bus_any = 0, .accessory = 0,
+	                                                  .role_now = "host" }, &why), "host") &&
+	      d.wanted,
+	      "transient disconnect during modeswitch stays host");
+	/* Real accessory enumerates -> seen_dev latches -> unplug auto-returns to cold none */
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .bus_any = 1, .accessory = 1,
+	                                                  .role_now = "host" }, &why), "host") &&
+	      d.seen_dev,
+	      "real accessory latches seen_dev");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .bus_any = 0, .accessory = 0,
+	                                                  .role_now = "host" }, &why), "none") &&
+	      !d.wanted && !d.seen_dev,
+	      "accessory unplug clears demand back to cold none");
+
+	/* External vbus=1 overrides active host mode */
+	CHECK(ur_demand_set(&d, 1, 0, 0) && d.wanted == 1, "re-arm demand host");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 1, .role_now = "host" }, &why), "device") &&
+	      !d.wanted,
+	      "vbus=1 drops active host mode");
+
+	/* Mac on host bus drops back to none and sets computer flag */
+	CHECK(ur_demand_set(&d, 1, 0, 0) && d.wanted == 1, "re-arm demand host for Mac test");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .computer = 1, .bus_any = 1,
+	                                                  .role_now = "host" }, &why), "none") &&
+	      !d.wanted && d.computer,
+	      "Mac on host bus returns to cold none");
+
+	/* Manual Off clears demand immediately */
+	CHECK(ur_demand_set(&d, 1, 0, 0) && ur_demand_set(&d, 0, 0, 0) && !d.wanted, "manual off");
+	CHECK(!strcmp(ur_demand_want(&d, &(ur_demand_in){ .vbus = 0, .role_now = "host" }, &why), "none"),
+	      "manual off returns to none");
+}
+
 int main(void)
 {
 	fixed_and_facts();
@@ -1040,6 +1197,7 @@ int main(void)
 	otg_writes();
 	otg_board();
 	module_aliases();
+	demand_host();
 	if (fails) {
 		fprintf(stderr, "usbrole rule-check: %d failed\n", fails);
 		return 1;

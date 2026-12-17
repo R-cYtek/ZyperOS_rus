@@ -208,7 +208,7 @@ static void usbrole_stop(pid_t pid)
 
 /* ---- the platform, as the R36S's device file has it --------------------- */
 
-static const usb_port k_port = { true, usbport_udc_peer, 0 };
+static const usb_port k_port = { .host_default = true, .peer = usbport_udc_peer };
 const usb_port *plat_usb_port(void) { return &k_port; }
 
 /* The gadget's link (gadget.h): asked for here, done at the next look, its
@@ -341,14 +341,73 @@ static void board_facts(void)
 	t = slurp("plastron/buildroot/board/r36s/rootfs-overlay/etc/default/usbrole");
 	CHECK(t && ur_fixed_role(t) && !strcmp(ur_fixed_role(t), "host"), "the R36S's port is not ROLE=host");
 	free(t);
+	/* The BatleXP G350's single top USB-C port: otg_switch as vbus-supply,
+	 * kept off at boot (no regulator-boot-on, no role-switch-default-mode),
+	 * and usbrole ROLE=host with VBUS_YIELD=1 on SUPPLY=dc-charger */
+	t = slurp("plastron/buildroot/board/g350/dts/rk3326-batlexp-g350-zyperos.dts");
+	CHECK(t != NULL, "the G350's tree is there");
+	if (t) {
+		otg = strstr(t, "&usb20_otg {");
+		end = otg ? strstr(otg, "};") : NULL;
+		CHECK(otg && end && strstr(otg, "vbus-supply = <&otg_switch>") &&
+		      strstr(otg, "vbus-supply = <&otg_switch>") < end &&
+		      strstr(otg, "/delete-property/ role-switch-default-mode;") &&
+		      strstr(otg, "/delete-property/ role-switch-default-mode;") < end,
+		      "the G350's controller must wire otg_switch as vbus-supply and drop role-switch-default-mode");
+		reg = strstr(t, "&usb_midu {");
+		end = reg ? strstr(reg, "};") : NULL;
+		CHECK(reg && end &&
+		      strstr(reg, "/delete-property/ regulator-always-on;") &&
+		      strstr(reg, "/delete-property/ regulator-always-on;") < end &&
+		      strstr(reg, "/delete-property/ regulator-boot-on;") &&
+		      strstr(reg, "/delete-property/ regulator-boot-on;") < end,
+		      "the G350's usb_midu must drop regulator-always-on and regulator-boot-on so device mode never backfeeds 5 V");
+		reg = strstr(t, "&otg_switch {");
+		end = reg ? strstr(reg, "};") : NULL;
+		CHECK(reg && end && strstr(reg, "/delete-property/ regulator-boot-on;") &&
+		      strstr(reg, "/delete-property/ regulator-boot-on;") < end,
+		      "the G350's otg_switch must drop regulator-boot-on so boot never drives 5 V onto a charger");
+		free(t);
+	}
+	t = slurp("plastron/buildroot/board/g350/rootfs-overlay/etc/default/usbrole");
+	{
+		char v[64];
+
+		CHECK(t && ur_fixed_role(t) && !strcmp(ur_fixed_role(t), "demand"), "the G350's port is ROLE=demand");
+		CHECK(t && ur_default(t, "SUPPLY", v, sizeof v) && !strcmp(v, "dc-charger"),
+		      "the G350's usbrole SUPPLY is not dc-charger");
+		CHECK(t && ur_default(t, "LINK_GADGET", v, sizeof v) &&
+		      !strcmp(v, "/sys/kernel/config/usb_gadget/px2"),
+		      "the G350's usbrole LINK_GADGET is not /sys/kernel/config/usb_gadget/px2");
+		CHECK(t && !ur_default(t, "VBUS_YIELD", v, sizeof v),
+		      "the G350's ROLE=demand needs no VBUS_YIELD");
+	}
+	free(t);
+	t = slurp("plastron/buildroot/board/g350/usbdrive.h");
+	CHECK(t && strstr(t, "#define DEV_LINK_OWNER") && strstr(t, "\"/run/usbrole\""),
+	      "the G350's usbdrive.h does not set DEV_LINK_OWNER to /run/usbrole");
+	CHECK(t && strstr(t, "#define DEV_VBUS_IN") &&
+	      strstr(t, "\"/sys/class/power_supply/dc-charger/online\""),
+	      "the G350's usbdrive.h does not set DEV_VBUS_IN to dc-charger/online");
+	free(t);
 	/* no kernel patch moves dwc2's order (its role switch, its vbus-supply)
 	 * but the one that makes its vbus-supply's enable and disable pair up
 	 * across role switches, so the disable is never skipped. 040 sets only
 	 * the Rockchip params' otg_caps.otg_rev (the gadget's OTG descriptor,
-	 * read at bind): no role switch, no vbus-supply (read again 2026-12-02) */
+	 * read at bind): no role switch, no vbus-supply (read again 2026-12-02).
+	 * 041 only guards dwc2_enable_acg()/dwc2_hsotg_core_connect() in
+	 * dwc2_conn_id_status_change() with dwc2_is_device_enabled(), after
+	 * dwc2_vbus_supply_exit() has already turned 5 V off (read 2026-12-14).
+	 * 042 disconnects attached host devices in dwc2_conn_id_status_change()
+	 * after dwc2_vbus_supply_exit() (5 V already off) and preserves
+	 * port_connect_status_change across dwc2_hcd_reinit() so fast
+	 * host -> device -> host switches never leave zombie USB devices
+	 * (read 2026-12-14). */
 	CHECK(system("! grep -rl 'drivers/usb/dwc2/' plastron/buildroot/board/px2/patches/linux | "
 	             "grep -v -e '/2-rk3326-010-dwc2-track-vbus-supply-state.patch$' "
-	             "-e '/2-rk3326-040-dwc2-rk-otg-descriptor-no-hnp.patch$' | grep -q .") == 0,
+	             "-e '/2-rk3326-040-dwc2-rk-otg-descriptor-no-hnp.patch$' "
+	             "-e '/2-rk3326-041-dwc2-conn-id-connect-when-enabled.patch$' "
+	             "-e '/2-rk3326-042-dwc2-disconnect-host-on-role-switch.patch$' | grep -q .") == 0,
 	      "another kernel patch touches drivers/usb/dwc2: read again that the 5 V goes off before the device role");
 }
 

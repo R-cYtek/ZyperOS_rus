@@ -82,6 +82,26 @@ bool usbpower_request(const char *dir, unsigned plug)
 	return true;
 }
 
+bool usbpower_demand(const char *dir, bool on)
+{
+	char tmp[256], path[256];
+	const char *text = on ? "on\n" : "off\n";
+	int fd;
+	bool ok;
+
+	snprintf(tmp, sizeof tmp, "%s/host.new", dir);
+	snprintf(path, sizeof path, "%s/host", dir);
+	if ((fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600)) < 0)
+		return false;
+	ok = write(fd, text, strlen(text)) == (ssize_t)strlen(text);
+	close(fd);
+	if (!ok || rename(tmp, path) < 0) {
+		unlink(tmp);
+		return false;
+	}
+	return true;
+}
+
 bool usbpower_resume(const usb_power *p, bool kept, unsigned since_start_ms)
 {
 	return kept && p->known && p->ask && p->plug == 1 && p->pin == 1 && p->vbus == 0 &&

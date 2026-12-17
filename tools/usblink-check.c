@@ -50,8 +50,8 @@ static int      g_binds;
  * by default, whose peer while held is g_port. plat_usb_peer goes through
  * usbport_peer for a policy with a peer, as the device files do. */
 static usb_peer held_peer(void) { return g_port; }
-static const usb_port k_default = { false, NULL, 0 };
-static const usb_port k_host = { true, held_peer, 0 };
+static const usb_port k_default = { false, NULL, 0, false };
+static const usb_port k_host = { true, held_peer, 0, false };
 static const usb_port *g_policy = &k_default;
 const usb_port *plat_usb_port(void) { return g_policy; }
 
@@ -741,13 +741,28 @@ int main(void)
 		/* the bus's devices: free with only a root hub, not with a device */
 		snprintf(line, sizeof line, "usb1");
 		{
-			char p[400];
+			char p[400], vf[420], pf[420];
+			FILE *f;
 
 			snprintf(p, sizeof p, "%s/usb1", bus); mkdir(p, 0700);
 			snprintf(p, sizeof p, "%s/1-0:1.0", bus); mkdir(p, 0700);
 			CHECK(usbport_free(), "a root hub alone read as a device on the port");
 			snprintf(p, sizeof p, "%s/1-1", bus); mkdir(p, 0700);
 			CHECK(!usbport_free(), "a Wi-Fi adapter on the port read as free");
+			/* A Mac in UFP mode on 1-1 does not hide USB File Transfer, while
+			 * an Apple USB-C DAC or iPhone still occupies the port */
+			snprintf(vf, sizeof vf, "%s/idVendor", p);
+			snprintf(pf, sizeof pf, "%s/product", p);
+			f = fopen(vf, "w"); if (f) { fputs("05ac\n", f); fclose(f); }
+			f = fopen(pf, "w"); if (f) { fputs("MacBook Pro\n", f); fclose(f); }
+			CHECK(usbport_free(), "a MacBook Pro in UFP mode hid USB File Transfer");
+			f = fopen(pf, "w"); if (f) { fputs("Mac\n", f); fclose(f); }
+			CHECK(usbport_free(), "a Mac in UFP mode hid USB File Transfer");
+			f = fopen(pf, "w"); if (f) { fputs("USB-C to 3.5mm Headphone Jack Adapter\n", f); fclose(f); }
+			CHECK(!usbport_free(), "an Apple USB-C DAC read as free");
+			f = fopen(pf, "w"); if (f) { fputs("iPhone\n", f); fclose(f); }
+			CHECK(!usbport_free(), "an iPhone read as free");
+			unlink(vf); unlink(pf);
 			rmdir(p);
 			snprintf(p, sizeof p, "%s/usb1", bus); rmdir(p);
 			snprintf(p, sizeof p, "%s/1-0:1.0", bus); rmdir(p);

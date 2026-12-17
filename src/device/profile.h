@@ -185,6 +185,7 @@ typedef struct device_profile {
 		bool host_default;
 		bool udc_peer;
 		int  cable_hint;
+		bool host_demand;
 	} usb_port;
 	/* Its battery charges through a charger the system cannot stop: the
 	 * R36S's DC port feeds one of its own, beside the RK817's, which says

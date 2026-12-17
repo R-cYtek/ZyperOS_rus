@@ -1071,7 +1071,7 @@ void phone_link_follow(void)
 		fprintf(stderr, "usb: %s\n", via ? "online through the phone" : "no longer online through the phone");
 		redraw_now();
 	}
-	if (plat_usb_port()->host_default) {
+	if (plat_usb_port()->host_default || plat_usb_port()->host_demand) {
 		host_phone_follow();
 		return;
 	}
@@ -1150,8 +1150,23 @@ void power_follow(void)
 
 	if (looked && now - looked < 200u) return;
 	looked = now ? now : 1;
-	if (!plat_usb_power(&p)) { replug_off(); g_usb_wait = 0; return; }
+	if (!plat_usb_power(&p)) {
+		replug_off();
+		g_usb_wait = 0;
+		if (g_usb_host) { g_usb_host = false; redraw_now(); }
+		return;
+	}
 	ulog_follow(&p);
+	if (plat_usb_port()->host_demand) {
+		bool host = p.known && p.host;
+
+		if (host != g_usb_host) {
+			g_usb_host = host;
+			redraw_now();
+		}
+		g_usb_wait = 0;
+		return;
+	}
 	{
 		unsigned was = g_usb_wait;
 

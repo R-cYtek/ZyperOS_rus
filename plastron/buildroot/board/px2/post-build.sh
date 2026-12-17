@@ -60,8 +60,8 @@ mkdir -p "$TARGET_DIR/mnt/SDCARD"
 # no gauge, the BatleXP G350's, after usbrole), as the other daemons are.
 # The line is added here, from what the image installed,
 # because the inittab is the overlay's (board/zyperos), which every
-# Pixel 2 and R36S image shares, and a respawn line for a program the image
-# lacks would start it again and again
+# Pixel 2, R36S and G350 image shares, and a respawn line for a program the
+# image lacks would start it again and again
 if [ -x "$TARGET_DIR/usr/sbin/cardslot" ]; then
 	INITTAB=$TARGET_DIR/etc/inittab
 	GAUGE='::respawn:/usr/sbin/gauge'
