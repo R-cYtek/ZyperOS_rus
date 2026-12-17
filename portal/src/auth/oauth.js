@@ -44,18 +44,19 @@ export function start(req, env, provider, url) {
   return redirect(PROVIDERS[provider].authorize(env, state, cb), { "set-cookie": setCookie("zb_o", [state, provider, link, ret].join("|"), { maxAge: 600 }) });
 }
 
-// Write access to the repository makes a maintainer; asked once a day
-export async function refreshRole(env, login) {
-  const c = await env.DB.prepare("SELECT role, checked_at FROM role_cache WHERE login = ?").bind(login).first();
+// Write access to the repository makes a maintainer; asked once a day. Kept
+// by the GitHub account's id: a login can change hands, an id cannot.
+export async function refreshRole(env, githubId, login) {
+  const c = await env.DB.prepare("SELECT role, checked_at FROM role_cache WHERE github_id = ?").bind(String(githubId)).first();
   if (c && c.checked_at > now() - 86400000) return c.role;
-  let role = c ? c.role : "dev";
+  let role = "dev";
   try {
     const r = await fetch(`https://api.github.com/repos/${env.REPO || "tarikbc/ZyperOS"}/collaborators/${encodeURIComponent(login)}/permission`,
       { headers: { Authorization: "Bearer " + env.GITHUB_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "zyper-board" } });
     if (r.ok) role = ["admin", "maintain", "write"].includes((await r.json()).permission) ? "maint" : "dev";
   } catch {}
-  await env.DB.prepare("INSERT INTO role_cache (login, role, checked_at) VALUES (?, ?, ?) ON CONFLICT(login) DO UPDATE SET role = excluded.role, checked_at = excluded.checked_at")
-    .bind(login, role, now()).run();
+  await env.DB.prepare("INSERT INTO role_cache (github_id, role, checked_at) VALUES (?, ?, ?) ON CONFLICT(github_id) DO UPDATE SET role = excluded.role, checked_at = excluded.checked_at")
+    .bind(String(githubId), role, now()).run();
   return role;
 }
 
@@ -63,13 +64,13 @@ export async function refreshRole(env, login) {
 export async function mergePeople(db, keep, drop) {
   const both = sql => [db.prepare(`INSERT OR IGNORE INTO ${sql} SELECT request_id, ? FROM ${sql.split(" ")[0]} WHERE person_id = ?`).bind(keep, drop),
     db.prepare(`DELETE FROM ${sql.split(" ")[0]} WHERE person_id = ?`).bind(drop)];
-  const dropRow = await db.prepare("SELECT email FROM people WHERE id = ?").bind(drop).first();
+  const dropRow = await db.prepare("SELECT email, blocked FROM people WHERE id = ?").bind(drop).first();
   await db.batch([
     ...both("votes (request_id, person_id)"), ...both("follows (request_id, person_id)"), ...both("claim_people (request_id, person_id)"),
     ...["requests", "comments", "media", "updates", "identities"].map(t => db.prepare(`UPDATE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)),
     db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(drop),
     db.prepare("UPDATE people SET email = NULL, deleted_at = ?, name = 'deleted user' WHERE id = ?").bind(now(), drop),
-    db.prepare("UPDATE people SET email = COALESCE(email, ?) WHERE id = ?").bind(dropRow ? dropRow.email : null, keep),
+    db.prepare("UPDATE people SET email = COALESCE(email, ?), blocked = MAX(blocked, ?) WHERE id = ?").bind(dropRow ? dropRow.email : null, dropRow ? dropRow.blocked : 0, keep),
   ]);
 }
 
@@ -110,9 +111,11 @@ export async function callback(req, env, provider, url) {
   }
   if (provider === "github") {
     await db.prepare("UPDATE identities SET login = ? WHERE provider = 'github' AND provider_id = ?").bind(u.login, u.id).run();
-    await refreshRole(env, u.login);
+    await env.DB.prepare("DELETE FROM role_cache WHERE github_id = ?").bind(u.id).run();
+    await refreshRole(env, u.id, u.login);
   }
-  await linkOrigins(db, id, provider, provider === "github" ? [u.login, u.id] : [u.id]);
+  // Imports keep the GitHub account id, never the login (logins change hands)
+  await linkOrigins(db, id, provider, [u.id]);
   const headers = new Headers({ location: safeReturn(ret), "x-board": "1" });
   headers.append("set-cookie", clear);
   if (!current) headers.append("set-cookie", await startSession(env, id));

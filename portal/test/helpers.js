@@ -42,7 +42,7 @@ export async function signedIn(name = "sami", o = {}) {
   const id = await person(name, o);
   if (o.github) {
     await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id, login) VALUES ('github', ?, ?, ?)").bind("gh" + id, id, o.github).run();
-    await env.DB.prepare("INSERT INTO role_cache (login, role, checked_at) VALUES (?, ?, ?)").bind(o.github, o.maint ? "maint" : "dev", Date.now()).run();
+    await env.DB.prepare("INSERT INTO role_cache (github_id, role, checked_at) VALUES (?, ?, ?)").bind("gh" + id, o.maint ? "maint" : "dev", Date.now()).run();
   }
   const c = await startSession(env, id);
   return ["zb_s=" + c.match(/zb_s=([^;]+)/)[1], id];

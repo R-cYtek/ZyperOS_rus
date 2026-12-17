@@ -14,7 +14,7 @@ beforeEach(async () => {
     if (u === "https://discord.com/api/users/@me") return Response.json(users.discord);
     if (u === "https://github.com/login/oauth/access_token") return Response.json({ access_token: "g" });
     if (u === "https://api.github.com/user") return Response.json(users.github);
-    if (u === "https://api.github.com/user/emails") return Response.json([{ email: "kai@example.com", primary: true, verified: true }]);
+    if (u === "https://api.github.com/user/emails") return Response.json([{ email: users.github.email || "kai@example.com", primary: true, verified: true }]);
     if (u.startsWith("https://api.github.com/repos/tarikbc/ZyperOS/collaborators/")) return Response.json({ permission });
     throw new Error("unexpected fetch " + u);
   });
@@ -92,9 +92,40 @@ describe("imported requests", () => {
     expect((await env.DB.prepare("SELECT person_id FROM requests WHERE id = ?").bind(id).first()).person_id).toBe(pid);
     expect(await env.DB.prepare("SELECT 1 AS x FROM follows WHERE request_id = ? AND person_id = ?").bind(id, pid).first()).toEqual({ x: 1 });
   });
-  it("by GitHub login too", async () => {
-    const id = await request({ status: "accepted", origin_provider: "github", origin_id: "kai-dev" });
+  it("by the GitHub account id, never by a login someone else can take", async () => {
+    const byId = await request({ status: "accepted", origin_provider: "github", origin_id: "42" });
+    const byLogin = await request({ status: "accepted", origin_provider: "github", origin_id: "kai-dev" });
     await signIn("github");
-    expect((await env.DB.prepare("SELECT person_id FROM requests WHERE id = ?").bind(id).first()).person_id).toBeTruthy();
+    expect((await env.DB.prepare("SELECT person_id FROM requests WHERE id = ?").bind(byId).first()).person_id).toBeTruthy();
+    expect((await env.DB.prepare("SELECT person_id FROM requests WHERE id = ?").bind(byLogin).first()).person_id).toBeNull();
+  });
+});
+
+describe("roles stay true", () => {
+  it("a maintainer's old login, taken by someone new, makes nobody a maintainer", async () => {
+    permission = "write";
+    await signIn("github");
+    users.github = { id: 99, login: "kai-dev", name: "Someone else", email: "else@example.com" };
+    permission = "read";
+    const s = sessionOf(await signIn("github"));
+    expect(await me(s)).not.toContain("Maintainer");
+  });
+  it("write access taken away ends the maintainer role within a day", async () => {
+    permission = "write";
+    const s = sessionOf(await signIn("github"));
+    permission = "read";
+    await env.DB.prepare("UPDATE role_cache SET checked_at = ?").bind(Date.now() - 2 * 86400000).run();
+    expect(await me(s)).not.toContain("Maintainer");
+  });
+});
+
+describe("blocks", () => {
+  it("merging with a blocked person keeps the block", async () => {
+    const sd = sessionOf(await signIn("discord"));
+    await signIn("github");
+    await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = (SELECT person_id FROM identities WHERE provider = 'github')").run();
+    await signIn("github", { cookie: sd, link: true });
+    const p = await env.DB.prepare("SELECT blocked FROM people WHERE id = (SELECT person_id FROM identities WHERE provider = 'discord')").first();
+    expect(p.blocked).toBe(1);
   });
 });

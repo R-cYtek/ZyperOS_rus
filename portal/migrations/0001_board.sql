@@ -157,7 +157,7 @@ CREATE TABLE webhook_deliveries (
 );
 
 CREATE TABLE role_cache (
-  login TEXT PRIMARY KEY,
+  github_id TEXT PRIMARY KEY,
   role TEXT NOT NULL,
   checked_at INTEGER NOT NULL
 );

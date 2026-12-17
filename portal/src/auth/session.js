@@ -2,6 +2,7 @@
 // SHA-256, so a copy of the database signs nobody in.
 import { cookies, setCookie } from "../http.js";
 import { now } from "../db.js";
+import { refreshRole } from "./oauth.js";
 
 const DAYS_90 = 90 * 24 * 3600;
 const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -31,13 +32,18 @@ export async function currentPerson(req, env) {
   if (!t) return null;
   const p = await env.DB.prepare(`SELECT p.id, p.name, p.email, p.created_at, p.discord_created_at, p.blocked, p.notify,
         (SELECT i.login FROM identities i WHERE i.person_id = p.id AND i.provider = 'github') AS github,
-        (SELECT rc.role FROM identities i JOIN role_cache rc ON rc.login = i.login WHERE i.person_id = p.id AND i.provider = 'github') AS role
+        (SELECT i.provider_id FROM identities i WHERE i.person_id = p.id AND i.provider = 'github') AS github_id,
+        (SELECT rc.role FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = p.id AND i.provider = 'github') AS role,
+        (SELECT rc.checked_at FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = p.id AND i.provider = 'github') AS role_checked
       FROM sessions s JOIN people p ON p.id = s.person_id
       WHERE s.token_hash = ? AND s.expires_at > ? AND p.deleted_at IS NULL`).bind(await sha256(t), now()).first();
   if (!p) return null;
   const roles = new Set();
   if (p.github) roles.add("dev");
-  if (p.role === "maint") roles.add("maint");
+  // A maintainer's role is asked again once a day, so lost access ends it
+  let role = p.role;
+  if (p.github && role === "maint" && (!p.role_checked || p.role_checked < now() - 86400000)) role = await refreshRole(env, p.github_id, p.github);
+  if (role === "maint") roles.add("maint");
   return { ...p, roles };
 }
 
