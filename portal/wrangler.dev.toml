@@ -14,18 +14,18 @@ binding = "ASSETS"
 run_worker_first = true
 
 [vars]
-ORIGIN = "https://zyper-board-dev.SET-ME.workers.dev"
+ORIGIN = "https://zyper-board-dev.tarikcaramanico.workers.dev"
 VERSIONS = "1.1.1,1.1.2-rc.3"
 REPO = "tarikbc/ZyperOS"
 # Public ids (the secrets are set with wrangler secret put; README.md)
 DISCORD_CLIENT_ID = "1569500359448338452"
 GITHUB_CLIENT_ID = "SET-ME"
-TURNSTILE_SITE_KEY = "SET-ME"
+TURNSTILE_SITE_KEY = "0x4AAAAAAG0pZkA-lMyQom74"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "board-dev"
-database_id = "SET-ME"
+database_id = "12c84fc5-21ce-4896-b6e7-1540d2b2ee29"
 migrations_dir = "migrations"
 
 [[r2_buckets]]

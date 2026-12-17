@@ -21,12 +21,12 @@ REPO = "tarikbc/ZyperOS"
 # Public ids (the secrets are set with wrangler secret put; README.md)
 DISCORD_CLIENT_ID = "1569500359448338452"
 GITHUB_CLIENT_ID = "SET-ME"
-TURNSTILE_SITE_KEY = "SET-ME"
+TURNSTILE_SITE_KEY = "0x4AAAAAAG0pZkA-lMyQom74"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "board"
-database_id = "SET-ME"
+database_id = "16655a2e-cc0f-4254-a077-b44957187904"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
