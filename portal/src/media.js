@@ -51,7 +51,7 @@ export async function serve(req, env, key) {
   const r = await requestById(env.DB, m.request_id);
   if (!canSee(r, p)) return notFound();
   if (m.kind === "log") {
-    if (!p || !(isDev(p) || p.id === m.person_id)) return notFound();
+    if (!p || !(p.id === m.person_id || await readsLogs(env, m.request_id, p))) return notFound();
     const o = await env.MEDIA.get(key);
     if (!o) return notFound();
     return new Response(o.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${m.name}"`,
@@ -84,7 +84,14 @@ function logKind(b, name) {
   return false;
 }
 const cleanName = n => String(n || "log").split(/[\\/]/).pop().replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+/, "").slice(0, 80) || "log";
-const isDev = p => p && (p.roles.has("dev") || p.roles.has("maint"));
+const isDev = p => !!p && !p.blocked && (p.roles.has("dev") || p.roles.has("maint"));
+// Logs hold a person's own details: they open only for whoever added them,
+// the developers on the request's claim, and maintainers
+async function readsLogs(env, requestId, p) {
+  if (!p || p.blocked) return false;
+  if (p.roles.has("maint")) return true;
+  return !!(await env.DB.prepare("SELECT 1 FROM claim_people WHERE request_id = ? AND person_id = ?").bind(requestId, p.id).first());
+}
 async function affected(env, r, p) {
   if (!p || p.blocked) return false;
   if (r.person_id === p.id || r.voted || r.followed || isDev(p)) return true;
@@ -121,8 +128,10 @@ export async function addLog(req, env, ctx, id) {
 
 export async function askLogs(req, env, ctx, id) {
   const p = await currentPerson(req, env);
-  const r = p && isDev(p) && await requestById(env.DB, id);
+  const r = p && await readsLogs(env, id, p) && await requestById(env.DB, id);
   if (!r || ["closed", "merged", "hidden", "draft"].includes(r.status)) return notFound();
+  // Once a day a request, so asking cannot become a flood of messages
+  if (await env.DB.prepare("SELECT 1 FROM events WHERE request_id = ? AND text LIKE '% asked for logs' AND created_at > ?").bind(id, now() - 86400000).first()) return redirect(`/board/${id}#logs`);
   await addEvent(env.DB, id, `${p.name} asked for logs`, p.id);
   const voters = (await env.DB.prepare("SELECT person_id AS id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.id);
   await notify(env, ctx, id, `${p.name} asks for your logs on #${id}. The page says how to get them.`, { to: ["reporter", ...voters], actor: p.id });
@@ -142,13 +151,14 @@ export async function logsBlock(env, r, p) {
     WHERE m.request_id = ? AND m.kind = 'log' ORDER BY m.created_at`).bind(r.id).all()).results;
   const open = !["closed", "merged", "hidden", "draft", "released"].includes(r.status);
   const canAdd = open && await affected(env, r, p);
-  const sees = x => p && (isDev(p) || x.person_id === p.id);
+  const reads = await readsLogs(env, r.id, p);
+  const sees = x => p && (reads || x.person_id === p.id);
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
   const count = rows.length === 1 ? "1 log file" : `${rows.length} log files`;
   return html`<section class="logs" id="logs" aria-label="Logs"><h2>Logs</h2>
-${rows.length ? html`<p class="small">${count}. Only the people who added them and developers can open them.</p>
+${rows.length ? html`<p class="small">${count}. Only whoever added each one, the developers working on it and maintainers can open them.</p>
 <ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}</span></li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
 ${canAdd ? html`${HOW}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form>` : ""}
-${open && p && isDev(p) ? html`<form method="post" action="${`/board/${r.id}/ask-logs`}"><button class="btn quiet">Ask for logs</button></form>` : ""}
+${open && reads ? html`<form method="post" action="${`/board/${r.id}/ask-logs`}"><button class="btn quiet">Ask for logs</button></form>` : ""}
 </section>`;
 }

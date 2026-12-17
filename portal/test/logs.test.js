@@ -61,8 +61,13 @@ describe("who sees logs", () => {
     expect(mine.headers.get("content-disposition")).toBe('attachment; filename="x.log"');
     expect(mine.headers.get("content-type")).toBe("application/octet-stream");
     expect(mine.headers.get("cache-control")).toBe("private, no-store");
-    const [d] = await signedIn("kai", { github: "kai-dev" });
+    const [d, did] = await signedIn("kai", { github: "kai-dev" });
+    expect((await get("/board/media/" + key, d)).status).toBe(404);
+    await env.DB.batch([env.DB.prepare("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, 1, 1, 1)").bind(id),
+      env.DB.prepare("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, did)]);
     expect((await get("/board/media/" + key, d)).status).toBe(200);
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    expect((await get("/board/media/" + key, m)).status).toBe(200);
     expect((await get("/board/media/" + key)).status).toBe(404);
     const [s] = await signedIn("other");
     expect((await get("/board/media/" + key, s)).status).toBe(404);
@@ -86,7 +91,11 @@ describe("how to get them, and asking for them", () => {
     const reporter = await person("sami");
     const id = await request({ status: "accepted", kind: "bug", person_id: reporter });
     const voter = await person("v"); await vote(id, voter);
-    const [d] = await signedIn("kai", { github: "kai-dev" });
+    const [d, did] = await signedIn("kai", { github: "kai-dev" });
+    expect((await call(`/board/${id}/ask-logs`, { method: "POST", cookie: d })).status).toBe(404);
+    await env.DB.batch([env.DB.prepare("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, 1, 1, 1)").bind(id),
+      env.DB.prepare("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, did)]);
+    await call(`/board/${id}/ask-logs`, { method: "POST", cookie: d });
     await call(`/board/${id}/ask-logs`, { method: "POST", cookie: d });
     const told = (await env.DB.prepare("SELECT person_id, text FROM updates ORDER BY person_id").all()).results;
     expect(told.map(t => t.person_id).sort()).toEqual([reporter, voter].sort());
