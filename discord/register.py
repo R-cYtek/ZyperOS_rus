@@ -22,7 +22,7 @@ COMMANDS = [
     ("controls", "The buttons worth knowing"),
     ("links", "ZyperOS's website, download, code and guide"),
     ("version", "The newest ZyperOS release"),
-    ("bug", "Report a bug, with a short form"),
+    ("bug", "Report a bug or an idea on the ZyperOS Board"),
 ]
 
 

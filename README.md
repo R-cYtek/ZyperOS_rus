@@ -197,7 +197,7 @@ open "simulator/build/ZyperOS Simulator.app"
 
 - **[The guide](docs/guide.md):** installing, every system's folder and BIOS, every control, menu and setting, File Transfer, System Update, PortMaster and the questions people ask.
 - **[zyperos.com](https://zyperos.com):** the screens, the video tour and the blog. **[The Discord](https://discord.gg/Ust8sE22Tm)** is for questions, ideas and help building it.
-- **[The releases](https://github.com/tarikbc/ZyperOS/releases)** have the card images and ZyperOS Installer. **[Issues](https://github.com/tarikbc/ZyperOS/issues)** are for bugs.
+- **[The releases](https://github.com/tarikbc/ZyperOS/releases)** have the card images and ZyperOS Installer. **[The ZyperOS Board](https://zyperos.com/board)** is for bugs and ideas: post, vote, and follow yours to the release.
 
 ## The name
 

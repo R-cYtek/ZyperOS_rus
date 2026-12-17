@@ -18,8 +18,9 @@ const REPO = "tarikbc/ZyperOS";
 const LIME = 0xbef23c;
 
 // Interaction and response types
-const PING = 1, COMMAND = 2, MODAL_SUBMIT = 5;
-const PONG = 1, MESSAGE = 4, MODAL = 9;
+const PING = 1, COMMAND = 2;
+const PONG = 1, MESSAGE = 4;
+const BOARD_NEW = "https://zyperos.com/board/new?kind=bug";
 const EPHEMERAL = 1 << 6;
 
 export default {
@@ -30,7 +31,6 @@ export default {
     const it = JSON.parse(body);
     if (it.type === PING) return json({ type: PONG });
     if (it.type === COMMAND) return command(it, env);
-    if (it.type === MODAL_SUBMIT && it.data.custom_id === "bug") return bugReport(it, env);
     return json({ type: MESSAGE, data: { content: "I don't know that one yet.", flags: EPHEMERAL } });
   },
 
@@ -85,7 +85,11 @@ async function command(it, env) {
   if (ANSWERS[name]) return embed(ANSWERS[name]);
   if (name === "links") return embed(LINKS);
   if (name === "version") return version();
-  if (name === "bug") return json({ type: MODAL, data: bugModal() });
+  // Bugs and ideas live on the ZyperOS Board: post, vote, and follow it to the release
+  if (name === "bug") return json({ type: MESSAGE, data: {
+    content: "Bugs and ideas go on the ZyperOS Board now. Post it there, vote for the ones you want, and follow yours to the release.",
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Post it on the board", url: BOARD_NEW }] }],
+    flags: EPHEMERAL } });
   return json({ type: MESSAGE, data: { content: "I don't know that one yet.", flags: EPHEMERAL } });
 }
 
@@ -119,68 +123,6 @@ async function version() {
           `On your handheld: **MENU > System Update** gets it over Wi-Fi, or **Update ZyperOS** on the File Transfer page over the USB cable.\n` +
           `New card: ZyperOS Installer, from ${rel.url}`,
   });
-}
-
-function bugModal() {
-  const field = (id, label, style, placeholder, required = true, max = 1000) =>
-    ({ type: 1, components: [{ type: 4, custom_id: id, label, style, placeholder, required, max_length: max }] });
-  return {
-    custom_id: "bug", title: "Report a bug",
-    components: [
-      field("title", "In a few words, what went wrong?", 1, "Mario Kart DS video restarts the launcher", true, 100),
-      field("version", "Your handheld and ZyperOS version", 1, "TrimUI Brick, 1.1.1 (MENU > About ZyperOS)", true, 60),
-      field("where", "Which system, game or screen?", 1, "Nintendo DS, the shelf, File Transfer...", true, 200),
-      field("steps", "What did you do, step by step?", 2, "1. Open ...\n2. Press ...", true),
-      field("what", "What happened, and what did you expect?", 2, "It went back to the home. I expected the video to play.", true),
-    ],
-  };
-}
-
-// Another server's invite, which the server's AutoMod blocks in messages; a
-// report Zyper posts never passes AutoMod, so the same rule is applied here
-const INVITE = /(discord\.gg|discord(app)?\.com\/invite)\/[a-z0-9-]+/i;
-const REPORT_EVERY_S = 120;
-
-async function bugReport(it, env) {
-  const v = {};
-  for (const row of it.data.components) for (const c of row.components) v[c.custom_id] = c.value.trim();
-  const who = it.member?.user || it.user;
-  const nope = (content) => json({ type: MESSAGE, data: { content, flags: EPHEMERAL } });
-  if (Object.values(v).some((s) => INVITE.test(s))) return nope("Invite links can't go in a bug report.");
-  // One report per member every two minutes, by the edge cache (a soft limit)
-  const cache = caches.default, key = new Request(`https://zyper.cache/bug/${who.id}`);
-  if (await cache.match(key)) return nope("Thanks! One report every two minutes, please. Try again in a moment.");
-  await cache.put(key, new Response("1", { headers: { "Cache-Control": `max-age=${REPORT_EVERY_S}` } }));
-  const body =
-    `**Handheld and version:** ${v.version}\n**Where:** ${v.where}\n\n**Steps**\n${v.steps}\n\n**What happened**\n${v.what}`;
-  const issue = new URL(`https://github.com/${REPO}/issues/new`);
-  issue.searchParams.set("title", v.title);
-  issue.searchParams.set("body", body.replaceAll("**", "") + "\n\n(From the ZyperOS Discord)");
-  const forum = await discord(env, "GET", `/channels/${env.BUGS_CHANNEL}`);
-  const tag = await pickTag(forum, v.where);
-  const thread = await discord(env, "POST", `/channels/${env.BUGS_CHANNEL}/threads`, {
-    name: v.title.slice(0, 100),
-    applied_tags: tag ? [tag] : [],
-    message: {
-      content: `Reported by <@${who.id}>\n\n${body}\n\nTo follow it on GitHub too: <${issue.toString().slice(0, 1800)}>`,
-      allowed_mentions: { users: [who.id] },
-    },
-  });
-  return json({
-    type: MESSAGE,
-    data: { content: `Thanks! Your report is up: <#${thread.id}>. I'll look at it there.`, flags: EPHEMERAL },
-  });
-}
-
-// The forum's tag that best matches where the bug is
-async function pickTag(forum, where) {
-  const w = where.toLowerCase(), tags = forum.available_tags || [];
-  const find = (n) => tags.find((t) => t.name === n)?.id;
-  if (/transfer|wi-?fi|usb|browser|hotspot/.test(w)) return find("File Transfer");
-  if (/update|install/.test(w)) return find("Update");
-  if (/port|portmaster|openbor/.test(w)) return find("Port");
-  if (/shelf|menu|home|mp4|music|video|storage|launcher|cover|setting/.test(w)) return find("Launcher");
-  return find("Emulator");
 }
 
 async function discord(env, method, path, body) {
