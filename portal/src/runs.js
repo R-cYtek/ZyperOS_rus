@@ -388,14 +388,14 @@ export async function reportPage(req, env, v, id) {
 ${rep.logs_key && (p.id === rep.person_id || p.roles.has("maint")) ? html`<p><a class="btn" href="${`/board/t/logs/${rep.id}`}" download>Download the logs</a></p>` : rep.logs_key ? html`<p class="small">It has logs; maintainers read them.</p>` : html`<p class="small">No logs.</p>`}
 <ul class="tl">${ans.map(a => html`<li><b>${a.n} ${a.title}:</b> ${ANSWERS[a.answer]}${a.note ? html`. ${a.note}` : ""}${a.request_id ? html` · <a href="${`/board/${a.request_id}`}">#${a.request_id}</a>` : ""}</li>`)}</ul>
 ${rep.logs_key && !rep.logs_ok ? html`<p class="small">These logs do not name ${v}: check them before counting.</p>` : ""}
-${maint && rep.sent_at && !rep.logs_ok && !rep.checked ? html`<div class="btns"><form method="post" action="${`/board/t/${v}/report/${id}/count`}"><button class="btn pri">Count its bones</button></form>
+${maint && rep.person_id !== p.id && rep.sent_at && !rep.logs_ok && !rep.checked ? html`<div class="btns"><form method="post" action="${`/board/t/${v}/report/${id}/count`}"><button class="btn pri">Count its bones</button></form>
 <form method="post" action="${`/board/t/${v}/report/${id}/reject`}"><button class="btn quiet">Not a real test</button></form></div>` : ""}` });
 }
 export async function checkReport(req, env, ctx, v, id, ok) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("mod")) return notFound();
-  // checked: 1 counted, 2 not a real test
-  const r = await env.DB.prepare("UPDATE reports SET checked = ? WHERE id = ? AND version = ? AND sent_at IS NOT NULL RETURNING id").bind(ok ? 1 : 2, id, v).first();
+  // checked: 1 counted, 2 not a real test; nobody checks their own
+  const r = await env.DB.prepare("UPDATE reports SET checked = ? WHERE id = ? AND version = ? AND sent_at IS NOT NULL AND person_id != ? RETURNING id").bind(ok ? 1 : 2, id, v, p.id).first();
   if (!r) return notFound();
   if (ok) await release(env, ctx, "answer", `report:${id}:%`);
   else for (const b of (await env.DB.prepare("SELECT id FROM bones WHERE kind = 'answer' AND ref LIKE ?").bind(`report:${id}:%`).all()).results) await takeBack(env, b.id, "Not a real test", ctx);

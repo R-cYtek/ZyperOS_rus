@@ -60,3 +60,29 @@ describe("the role comes from Discord", () => {
     expect((await one("SELECT is_mod FROM people WHERE id = ?", id)).is_mod).toBe(0);
   });
 });
+
+describe("moderator limits", () => {
+  it("a blocked moderator is no moderator", async () => {
+    const [c, id] = await mod();
+    await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(id).run();
+    expect((await call("/board/inbox", { cookie: c })).status).toBe(404);
+  });
+  it("does not touch hidden items or drafts", async () => {
+    const [c] = await mod();
+    for (const st of ["hidden", "draft"]) {
+      const h = await request({ status: st });
+      await call(`/board/inbox/${h}/close`, { method: "POST", cookie: c, form: { reason: "Not planned: it does not fit ZyperOS" } });
+      expect((await one("SELECT status FROM requests WHERE id = ?", h)).status).toBe(st);
+    }
+    const t = await request({ status: "hidden" }), d = await request({ status: "new" });
+    await call(`/board/inbox/${d}/merge/${t}`, { method: "POST", cookie: c });
+    expect((await one("SELECT status FROM requests WHERE id = ?", d)).status).toBe("new");
+  });
+  it("cannot count the bones of their own test report", async () => {
+    const [c, id] = await mod();
+    await env.DB.prepare("INSERT INTO runs (version, created_at) VALUES ('1.1.3-rc.1', 1)").run();
+    const rep = (await env.DB.prepare("INSERT INTO reports (version, person_id, handheld, created_at, sent_at) VALUES ('1.1.3-rc.1', ?, 'R36S', 1, 1) RETURNING id").bind(id).first()).id;
+    expect((await call(`/board/t/1.1.3-rc.1/report/${rep}/count`, { method: "POST", cookie: c })).status).toBe(404);
+    expect((await one("SELECT checked FROM reports WHERE id = ?", rep)).checked).toBe(0);
+  });
+});

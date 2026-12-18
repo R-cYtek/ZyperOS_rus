@@ -49,7 +49,8 @@ export async function currentPerson(req, env) {
   // A Discord moderator: asked again once a day, so a removed role ends it
   let mod = p.is_mod;
   if (mod && (!p.mod_checked_at || p.mod_checked_at < now() - 86400000)) { await refreshMod(env, p.id); mod = (await env.DB.prepare("SELECT is_mod FROM people WHERE id = ?").bind(p.id).first()).is_mod; }
-  if (mod || roles.has("maint")) roles.add("mod");
+  if (p.blocked) { roles.delete("maint"); roles.delete("dev"); }
+  else if (mod || roles.has("maint")) roles.add("mod");
   return { ...p, roles };
 }
 

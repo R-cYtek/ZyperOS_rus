@@ -105,6 +105,11 @@ export async function hideComment(req, env, cid) {
 
 async function inboxItem(req, env, id, who = maint) {
   const p = await who(req, env);
+  // A moderator works on what the board shows; hidden items and drafts are maintainers'
+  if (p && !p.roles.has("maint")) {
+    const st = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(id).first();
+    if (!st || ["hidden", "draft"].includes(st.status)) return [null, null];
+  }
   const r = p && await requestById(env.DB, id);
   return p && r ? [p, r] : [null, null];
 }
