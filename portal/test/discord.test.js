@@ -66,7 +66,7 @@ describe("shout-outs", () => {
     const p = await withDiscord("joshua", "D1");
     await queueShout(E(), null, p, "rank", "Tracker", "is a **Tracker** now!");
     await deliverShouts(E());
-    expect(posts()).toEqual([{ content: "<@D1> is a **Tracker** now!", allowed_mentions: { users: ["D1"] } }]);
+    expect(posts()).toEqual([{ content: "<@D1> is a **Tracker** now!", allowed_mentions: { users: ["D1"] }, flags: 4 }]);
     await deliverShouts(E());
     expect(posts().length).toBe(1);
   });
@@ -91,7 +91,7 @@ describe("shout-outs", () => {
     const p = await person("kai");
     await queueShout(E(), null, p, "shipped", "req:1", "'s idea **Rewind** shipped in 1.1.3!");
     await deliverShouts(E());
-    expect(posts()).toEqual([{ content: "**kai**'s idea **Rewind** shipped in 1.1.3!", allowed_mentions: { users: [] } }]);
+    expect(posts()).toEqual([{ content: "**kai**'s idea **Rewind** shipped in 1.1.3!", allowed_mentions: { users: [] }, flags: 4 }]);
   });
   it("a name that tries to ping everyone pings nobody", async () => {
     const p = await person("@everyone");
@@ -130,5 +130,20 @@ describe("the maintainers' Discord page", () => {
     const w = calls.find(x => x.method === "POST" && x.u === "/channels/1569502641552236655/messages");
     expect(w.body.content).toContain("https://zyperos.com/board");
     expect(calls.some(x => x.method === "PUT" && x.u === "/channels/1569502641552236655/pins/msg1")).toBe(true);
+  });
+});
+
+describe("people's words in Zyper's posts", () => {
+  it("an idea's title stays plain: no link, no formatting, no preview", async () => {
+    const { onShipped } = await import("../src/bones.js");
+    const p = await withDiscord("joshua", "D1");
+    const id = (await env.DB.prepare("INSERT INTO requests (kind, title, status, person_id, created_at, updated_at) VALUES ('idea', '**Free** https://evil.example @here', 'released', ?, 1, 1) RETURNING id").bind(p).first()).id;
+    await onShipped(E(), null, id, "1.1.3");
+    await deliverShouts(E());
+    const s = posts()[0];
+    expect(s.content).not.toContain("https://evil");
+    expect(s.content).not.toContain("@here");
+    expect(s.content).toContain("\\*\\*Free\\*\\*");
+    expect(s.flags).toBe(4);
   });
 });

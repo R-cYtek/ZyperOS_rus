@@ -4,7 +4,7 @@
 // revoked: taken back. season: the final release it counted toward, set
 // when that release comes out (NULL: this season).
 import { now } from "./db.js";
-import { queueShout, syncRole, releaseThanks } from "./discord.js";
+import { queueShout, syncRole, releaseThanks, safe } from "./discord.js";
 
 export const RANKS = [
   { name: "Pup", at: 0 },
@@ -29,7 +29,8 @@ export function rankOf(all, f) {
 
 export const TOYS = {
   ball: { name: "Tennis Ball", why: "Your first bug, accepted" },
-  frisbee: { name: "Frisbee", why: "An idea of yours shipped", big: true },
+  // Named in the idea's own shout-out, not one of its own
+  frisbee: { name: "Frisbee", why: "An idea of yours shipped" },
   rope: { name: "Rope", why: "Tested 3 rcs in a row" },
   stick: { name: "Stick", why: "Tested 5 handhelds" },
   tag: { name: "Collar Tag", why: "Your first PR merged", big: true },
@@ -154,7 +155,7 @@ export async function onShipped(env, ctx, requestId, version) {
     if (r.kind === "bug") await award(env, r.person_id, "bug_fixed", `req:${r.id}`, 20, { ctx });
     else if (await award(env, r.person_id, "idea_shipped", `req:${r.id}`, 40, { ctx })) {
       await giveToy(env, ctx, r.person_id, "frisbee", `req:${r.id}`);
-      await queueShout(env, ctx, r.person_id, "shipped", `req:${r.id}`, `'s idea **${r.title}** shipped${version ? ` in ${version}` : ""}!`);
+      await queueShout(env, ctx, r.person_id, "shipped", `req:${r.id}`, `'s idea **${safe(r.title)}** shipped${version ? ` in ${version}` : ""}! 40 bones and the Frisbee.`);
     }
   }
   // "Works" and "Still broken" on it are confirmed by the release

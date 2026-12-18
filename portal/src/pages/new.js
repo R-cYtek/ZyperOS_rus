@@ -14,8 +14,13 @@ const HH_KEYS = ["from", "hh", "v", "b", "c", "p", "rs", "t"];
 // /board/r?h=r36s&v=1.1.2-rc.3&b=v21&r=K1W: the form's link with one-letter keys
 const SHORT = { h: "hh", v: "v", b: "b", c: "c", p: "p", r: "rs", t: "t" };
 export function shortReport(url) {
-  const out = new URLSearchParams({ kind: "bug", from: "hh" });
-  for (const [k, to] of Object.entries(SHORT)) { const v = url.searchParams.get(k); if (v && /^[\w.-]{1,32}$/.test(v)) out.set(to, v); }
+  // k=i: Suggest an Idea (the handheld and its version only; no logs, no restart code)
+  const idea = url.searchParams.get("k") === "i";
+  const out = new URLSearchParams({ kind: idea ? "idea" : "bug", from: "hh" });
+  for (const [k, to] of Object.entries(SHORT)) {
+    if (idea && !["h", "v", "b", "c", "p"].includes(k)) continue;
+    const v = url.searchParams.get(k); if (v && /^[\w.-]{1,32}$/.test(v)) out.set(to, v);
+  }
   return new Response(null, { status: 302, headers: { location: "/board/new?" + out.toString() } });
 }
 function fromHandheld(url) {
@@ -43,7 +48,7 @@ const COPY = {
 
 export async function newPage(req, env, url, draft = {}, error = "") {
   const kind = draft.kind || url.searchParams.get("kind");
-  const hhd = kind === "bug" && !draft.kind ? fromHandheld(url) : null;
+  const hhd = (kind === "bug" || kind === "idea") && !draft.kind ? fromHandheld(url) : null;
   if (hhd) draft = { ...hhd, ...Object.fromEntries(Object.entries(draft).filter(([, v]) => v)) };
   const p = await currentPerson(req, env);
   if (kind !== "bug" && kind !== "idea") {

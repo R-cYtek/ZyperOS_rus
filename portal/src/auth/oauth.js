@@ -9,6 +9,7 @@ import { randomToken, startSession, currentPerson, safeReturn } from "./session.
 import { page } from "../pages/layout.js";
 import { refreshSeasoned, keepJoined } from "../trust.js";
 import { syncRole } from "../discord.js";
+import { giveFounding } from "../founding.js";
 
 // A Discord id holds the moment the account was made
 export const discordCreatedAt = id => Number((BigInt(id) >> 22n) + 1420070400000n);
@@ -130,6 +131,8 @@ export async function callback(req, env, provider, url) {
   if (provider === "discord") {
     await db.prepare("UPDATE people SET discord_created_at = COALESCE(discord_created_at, ?) WHERE id = ?").bind(u.discordCreatedAt || null, id).run();
     await keepJoined(env, id, u.id);
+    // Thanked in past release notes: the Founding Pack's bones and toy
+    await giveFounding(env, null, id, u.id);
     // Bones earned before Discord was linked: the rank role now
     await syncRole(env, null, id);
   } else await refreshSeasoned(db, id);

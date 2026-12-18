@@ -25,7 +25,7 @@ const getSetting = async (db, k) => { const r = await db.prepare("SELECT value F
 const putSetting = (db, k, v) => db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(k, JSON.stringify(v)).run();
 const discordId = async (db, personId) => { const r = await db.prepare("SELECT provider_id FROM identities WHERE person_id = ? AND provider = 'discord'").bind(personId).first(); return r ? r.provider_id : null; };
 // A person's name in Zyper's words: plain text, never a ping or a link
-const safe = s => String(s).replace(/[\\*_~`|>[\]()#]/g, c => "\\" + c).replace(/@/g, "@​").replace(/:\/\//g, ":​//");
+export const safe = s => String(s).replace(/[\\*_~`|>[\]()#]/g, c => "\\" + c).replace(/@/g, "@​").replace(/:\/\//g, ":​//");
 
 // Once, by a maintainer: the four rank roles and the season role
 export async function makeRoles(env) {
@@ -90,7 +90,8 @@ export async function deliverShouts(env) {
       content = s.text;
       users = [...new Set([...s.text.matchAll(/<@(\w+)>/g)].map(m => m[1]))].slice(0, 100);
     }
-    const sent = await api(env, "POST", `/channels/${env.DISCORD_GENERAL_ID}/messages`, { content, allowed_mentions: { users } });
+    // flags 4: no link previews
+    const sent = await api(env, "POST", `/channels/${env.DISCORD_GENERAL_ID}/messages`, { content, allowed_mentions: { users }, flags: 4 });
     if (sent) await db.prepare("UPDATE shouts SET sent_at = ? WHERE id = ?").bind(now(), s.id).run();
   }
 }

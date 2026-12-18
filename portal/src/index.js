@@ -28,6 +28,7 @@ import { setPlan, versionPage } from "./plans.js";
 import * as runs from "./runs.js";
 import * as pack from "./pack.js";
 import * as discord from "./discord.js";
+import * as founding from "./founding.js";
 import { refreshJoined } from "./trust.js";
 import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
@@ -66,6 +67,9 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
   ["GET", /^\/board\/v\/([\w.]+)$/, (req, env, ctx, m) => versionPage(req, env, m[0])],
+  ["POST", /^\/board\/admin\/founding$/, (req, env) => founding.importFounding(req, env)],
+  ["GET", /^\/board\/founding$/, (req, env) => founding.foundingPage(req, env)],
+  ["POST", /^\/board\/founding$/, (req, env) => founding.setFounding(req, env)],
   ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
   ["POST", /^\/board\/discord\/roles$/, (req, env) => discord.makeRolesRoute(req, env)],
   ["POST", /^\/board\/discord\/welcome$/, (req, env) => discord.welcomeRoute(req, env)],
@@ -138,7 +142,7 @@ export default {
       if (r.status !== 404) return withBoardHeader(r);
     }
     // GitHub's webhook and the import carry their own proof (a signature, a token)
-    if (!/^\/board\/(hooks\/github|admin\/import|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return new Response("Not from the Board", { status: 403, headers: { "x-board": "1" } });
+    if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return new Response("Not from the Board", { status: 403, headers: { "x-board": "1" } });
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);

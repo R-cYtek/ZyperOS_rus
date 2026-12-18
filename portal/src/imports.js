@@ -4,12 +4,15 @@
 import { html, json, redirect, done } from "./http.js";
 import { now, addEvent, setStatus } from "./db.js";
 import { currentPerson } from "./auth/session.js";
-import { cutTitle, BODY_MAX, handhelds } from "./requests.js";
+import { cutTitle, BODY_MAX, handhelds, versions } from "./requests.js";
+import { planVersion } from "./plans.js";
 import { page, notFound } from "./pages/layout.js";
 
 const FROM = { discord: "Discord", github: "GitHub" };
+// The tracker's own items: no link, never shown as a source
+const TRACKER = "tracker";
 
-function tokenOk(req, env) {
+export function tokenOk(req, env) {
   const want = env.IMPORT_TOKEN || "";
   const got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
   if (!want || got.length !== want.length) return false;
@@ -24,6 +27,10 @@ export async function importDrafts(req, env) {
   try { items = await req.json(); } catch { return json({ error: "not JSON" }, 400); }
   if (!Array.isArray(items)) return json({ error: "an array, please" }, 400);
   for (const x of items) {
+    if (x.origin_provider === TRACKER) {
+      if (!["bug", "idea"].includes(x.kind) || !cutTitle(x.title) || !/^[\w-]{1,20}$/.test(String(x.origin_id || ""))) return json({ error: "a tracker item needs kind, title and origin_id", item: x.title || null }, 400);
+      continue;
+    }
     if (!["bug", "idea"].includes(x.kind) || !cutTitle(x.title) || !FROM[x.origin_provider] || !x.origin_id || !/^https:\/\//.test(x.origin_url || ""))
       return json({ error: "each item needs kind, title, origin_provider, origin_id and an https origin_url", item: x.title || null }, 400);
     // GitHub logins change hands; only the account's number is kept
@@ -32,11 +39,12 @@ export async function importDrafts(req, env) {
   let created = 0, skipped = 0;
   for (const x of items) {
     const t = now();
+    if (x.origin_provider === TRACKER && await env.DB.prepare("SELECT 1 FROM requests WHERE origin_provider = 'tracker' AND origin_id = ?").bind(String(x.origin_id)).first()) { skipped++; continue; }
     const r = await env.DB.prepare(`INSERT OR IGNORE INTO requests (kind, title, body, status, area, handheld, origin_provider, origin_id, origin_name, origin_url, created_at, updated_at)
       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`).bind(x.kind, cutTitle(x.title), String(x.body || "").slice(0, BODY_MAX),
       ["firmware", "site", "discord"].includes(x.area) ? x.area : "firmware", handhelds().includes(x.handheld) ? x.handheld : "Every handheld",
-      x.origin_provider, String(x.origin_id), String(x.origin_name || "").slice(0, 60), x.origin_url, t, t).first();
-    if (r) { created++; await addEvent(env.DB, r.id, `Moved here from ${FROM[x.origin_provider]}`); } else skipped++;
+      x.origin_provider, String(x.origin_id), String(x.origin_name || "").slice(0, 60), x.origin_provider === TRACKER ? null : x.origin_url, t, t).first();
+    if (r) { created++; if (FROM[x.origin_provider]) await addEvent(env.DB, r.id, `Moved here from ${FROM[x.origin_provider]}`); } else skipped++;
   }
   return json({ created, skipped });
 }
@@ -45,13 +53,17 @@ export async function draftsPage(req, env) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
   const rows = (await env.DB.prepare("SELECT id, kind, title, body, origin_provider, origin_name, origin_url FROM requests WHERE status = 'draft' ORDER BY id").all()).results;
+  // Most of what is waiting shipped in the newest release
+  const fin = (await versions(env)).filter(v => !v.includes("-"))[0] || "";
   return page({ title: "Drafts", person: p, body: html`<a class="back" href="/board/inbox">‹ To review</a><h1>Drafts</h1>
 <p class="sub">${rows.length} moved here from Discord and GitHub. Edit each one, then publish it or discard it. Nobody else sees them.</p>
 ${rows.map(r => html`<form method="post" action="${`/board/inbox/${r.id}/draft`}" class="ibx stack">
-<p class="meta">${r.kind === "bug" ? "Bug" : "Idea"} · from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]} · <a href="${r.origin_url}">source</a></p>
+<p class="meta">${r.kind === "bug" ? "Bug" : "Idea"} · ${FROM[r.origin_provider] ? html`from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]} · <a href="${r.origin_url}">source</a>` : "from the tracker"}</p>
 <label for="${"t" + r.id}">Title</label><input id="${"t" + r.id}" name="title" value="${r.title}" maxlength="120">
 <label for="${"b" + r.id}">Text</label><textarea id="${"b" + r.id}" name="body" class="short">${r.body}</textarea>
-<div class="ibtn"><button class="btn pri" name="action" value="publish">Publish</button><button class="btn" name="action" value="save">Save</button>
+<div class="ibtn"><button class="btn pri" name="action" value="publish">Publish</button>
+<span class="relas"><button class="btn" name="action" value="released">Publish as released in</button><label class="sr" for="${"v" + r.id}">Version</label><input id="${"v" + r.id}" name="version" value="${fin}" size="7" maxlength="12"></span>
+<button class="btn" name="action" value="save">Save</button>
 <button class="btn quiet" name="action" value="discard">Discard</button></div></form>`)}` });
 }
 
@@ -66,6 +78,11 @@ export async function saveDraft(req, env, id) {
   if (body != null) await env.DB.prepare("UPDATE requests SET body = ? WHERE id = ?").bind(String(body).trim().slice(0, BODY_MAX), id).run();
   const action = f.get("action");
   if (action === "publish") await setStatus(env.DB, id, "accepted", "Accepted");
+  if (action === "released") {
+    const v = planVersion(f.get("version"));
+    if (!v) return done(`/board/inbox?drafts=1`, "not-version");
+    await setStatus(env.DB, id, "released", `Released in ${v}`, { released_in: v });
+  }
   if (action === "discard") await setStatus(env.DB, id, "hidden", "Discarded");
   return done("/board/inbox?drafts=1", "saved");
 }
