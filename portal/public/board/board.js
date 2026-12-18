@@ -24,6 +24,11 @@
       return `<p class="small">Is it one of these? Your vote counts more than a second post.</p><ul class="simlist">${list.map(s =>
         `<li><span><a href="/board/${Number(s.id)}" target="_blank" rel="noopener"><b>${esc(s.title)}</b></a><small>${Number(s.votes) === 1 ? "1 vote" : Number(s.votes) + " votes"} · ${esc(STATUS[s.status] || "")}</small></span></li>`).join("")}</ul>`;
     },
+    // A Helpful press: the pill's next state, shown at once
+    helpfulNext(pressed, count) {
+      const c = Math.max(0, count + (pressed ? -1 : 1));
+      return { pressed: !pressed, count: c, text: ` Helpful · ${c}`, label: `Helpful, ${c}` };
+    },
     // The comment box's pictures and video: how many, and the ones kept (3 and 1)
     picCount(pics, vids = 0) {
       if (!pics && !vids) return "Up to 3 pictures and 1 video";
@@ -103,6 +108,23 @@
       const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
       if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
       document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax";
+    } catch { f.submit(); }
+  });
+
+  // Helpful without a reload, as votes; the form still works on its own
+  document.addEventListener("submit", async e => {
+    const f = e.target.closest(".hpf");
+    if (!f) return;
+    e.preventDefault();
+    const b = f.querySelector(".hp"), t = [...b.childNodes].reverse().find(x => x.nodeType === 3);
+    const next = ZB.helpfulNext(b.getAttribute("aria-pressed") === "true", Number((b.textContent.match(/(\d+)\s*$/) || [0, 0])[1]));
+    b.setAttribute("aria-pressed", String(next.pressed));
+    b.setAttribute("aria-label", next.label);
+    if (t) t.textContent = next.text;
+    b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
+    try {
+      const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
+      if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
     } catch { f.submit(); }
   });
 

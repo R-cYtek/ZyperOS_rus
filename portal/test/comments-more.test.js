@@ -50,6 +50,11 @@ describe("the comment box and the Helpful pill", () => {
     const v = n => ({ name: n, type: "video/mp4" });
     expect(ZB.keepPics(["a", v("v1"), "b", v("v2"), "c", "d"], -1)).toEqual(["a", v("v1"), "b", "c"]);
   });
+  it("a Helpful press flips the pill and its count at once (no reload)", () => {
+    expect(ZB.helpfulNext(false, 2)).toEqual({ pressed: true, count: 3, text: " Helpful · 3", label: "Helpful, 3" });
+    expect(ZB.helpfulNext(true, 3)).toEqual({ pressed: false, count: 2, text: " Helpful · 2", label: "Helpful, 2" });
+    expect(ZB.helpfulNext(true, 0).count).toBe(0);
+  });
   it("makes a video at most 1280 px on its long side, in even numbers", () => {
     expect(ZB.videoSize(1920, 1080)).toEqual([1280, 720]);
     expect(ZB.videoSize(1080, 1920)).toEqual([720, 1280]);
