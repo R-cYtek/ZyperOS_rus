@@ -12,8 +12,8 @@ config BR2_PACKAGE_CARDSLOT
 	  it goes in (the kernel's uevents), checks it read only after a
 	  power cut (fsck.exfat, fsck.fat or e2fsck -n, at the lowest
 	  priority; it never repairs another system's card), mounts
-	  it at /mnt/SDCARD2 (exFAT, FAT or ext2/3/4; nodev, nosuid,
-	  noexec), unmounts it when it is pulled out, ejected or lent to
+	  it at /mnt/SDCARD2 (exFAT, FAT or ext2/3/4; nodev and nosuid,
+	  so a port on it runs), unmounts it when it is pulled out, ejected or lent to
 	  usbdrive, repairs it only when the person asks (ZyperOS's Storage),
 	  and says what it did in /run/cardslot/state. ZyperOS reads that
 	  file and asks for Eject and Repair on the FIFO /run/cardslot/ctl.

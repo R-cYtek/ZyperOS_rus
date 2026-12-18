@@ -29,10 +29,12 @@
  * to replay): fsck.exfat -n, fsck.fat -n or e2fsck -n, read only, at the
  * lowest CPU and I/O priority, never holding the start. The second card is
  * never repaired here: its check only reports (card.c says why). Then it is mounted at
- * CS_MOUNT with noatime (exFAT and FAT as UTF-8 names), and nodev, nosuid
- * and noexec: an ext4 card from another system can hold device nodes (one
- * with the system card's numbers would be the system card, raw), set-user-ID
- * programs and programs, and nothing on it is ever any of those here.
+ * CS_MOUNT with noatime (exFAT and FAT as UTF-8 names), and nodev and
+ * nosuid: an ext4 card from another system can hold device nodes (one with
+ * the system card's numbers would be the system card, raw) and set-user-ID
+ * programs, and nothing on it is ever either here. Its programs run, as the
+ * system card's do: a port on it starts its own game (with noexec, a port
+ * there ended at once with 126, "cannot execute").
  */
 #ifndef CARDSLOT_H
 #define CARDSLOT_H
