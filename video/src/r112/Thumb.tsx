@@ -1,5 +1,5 @@
 /**
- * The YouTube thumbnail of the r/SBCGaming video (1280x720): the room's wall,
+ * The YouTube thumbnail of the r/SBCGaming video, 4:5 as the video (1080x1350): the room's wall,
  * a few of the handhelds ZyperOS runs on in pixel art (./hand.ts) on two
  * shelves, each screen on its own home (img/hh/home-<id>.png, the launcher's
  * own), Zyper's head, and a hook of a few words, large enough to read at a
@@ -10,7 +10,7 @@ import { AbsoluteFill, continueRender, delayRender, Img, staticFile } from "remo
 import { HANDS } from "./hand";
 import { C } from "./pixel";
 
-export const TW = 1280, TH = 720;
+export const TW = 1080, TH = 1350;
 const PIX = '"Pixelify Sans", Lexend, sans-serif';
 /** The launcher's own face (res/fonts/menu.ttf), for the small words: the pixel face's c and o look alike small */
 const UI = '"ZyMenu", Lexend, sans-serif';
@@ -24,11 +24,14 @@ Promise.all([
 });
 
 /** The handhelds: id, scale (video pixels an art pixel), left, the shelf's top */
-const PUT: { id: string; s: number; x: number; foot: number }[] = [
-  { id: "r36s", s: 3, x: 676, foot: 372 },
-  { id: "brick", s: 3, x: 980, foot: 372 },
-  { id: "smartpro", s: 3, x: 676, foot: 676 },
-];
+const ROW1 = ["pixel2", "r36s", "brick", "g350"], FOOT1 = 1040, FOOT2 = 1320, S = 3;
+const PUT: { id: string; s: number; x: number; foot: number }[] = (() => {
+  const total = ROW1.reduce((a, id) => a + HANDS[id].w * S, 0), gap = (TW - total) / (ROW1.length + 1);
+  let x = gap;
+  const out = ROW1.map((id) => { const p = { id, s: S, x: Math.round(x), foot: FOOT1 }; x += HANDS[id].w * S + gap; return p; });
+  out.push({ id: "smartpro", s: S, x: Math.round((TW - HANDS.smartpro.w * S) / 2), foot: FOOT2 });
+  return out;
+})();
 const rect = (p: (typeof PUT)[number]) => {
   const h = HANDS[p.id];
   return { x: p.x, y: p.foot - h.h * p.s, w: h.w * p.s, h: h.h * p.s };
@@ -64,10 +67,10 @@ export const Thumb112: React.FC = () => {
     c.imageSmoothingEnabled = false;
     c.fillStyle = "#22262f"; c.fillRect(0, 0, TW, TH);
     c.fillStyle = "#2b303d"; for (let x = 12; x < TW; x += 36) c.fillRect(x, 0, 3, TH);
-    // a warm light from the top right, on the handhelds' side
-    for (let i = 0; i < 8; i++) { c.fillStyle = "rgba(242,210,122,.035)"; c.fillRect(640 + i * 12, 0, TW - 640 - i * 12, TH - i * 30); }
-    shelf(c, 650, TW - 20, 372);
-    shelf(c, 650, TW - 20, 676);
+    // a warm light from above, on the shelves
+    for (let i = 0; i < 8; i++) { c.fillStyle = "rgba(242,210,122,.03)"; c.fillRect(i * 20, 640 + i * 10, TW - i * 40, TH - 640 - i * 10); }
+    shelf(c, 20, TW - 20, FOOT1);
+    shelf(c, 20, TW - 20, FOOT2);
     for (const p of PUT) {
       const h = HANDS[p.id], r = rect(p);
       c.fillStyle = "rgba(0,0,0,.3)"; c.fillRect(r.x + 4 * p.s, p.foot - p.s, (h.w - 6) * p.s, 2 * p.s);
@@ -77,15 +80,15 @@ export const Thumb112: React.FC = () => {
     f.imageSmoothingEnabled = false;
     f.clearRect(0, 0, TW, TH);
     // the hook
-    text(f, "FREE", 40, 330, 190, C.lime, 9);
-    text(f, "FIRMWARE", 40, 440, 104, C.cream, 7);
-    f.font = `600 50px ${UI}`; f.fillStyle = "#000"; f.fillText("for your retro handheld", 49, 525);
-    f.fillStyle = C.grey; f.fillText("for your retro handheld", 44, 520);
+    text(f, "FREE", 40, 400, 230, C.lime, 10);
+    text(f, "FIRMWARE", 40, 520, 128, C.cream, 8);
+    f.font = `600 56px ${UI}`; f.fillStyle = "#000"; f.fillText("for your retro handheld", 46, 596);
+    f.fillStyle = C.grey; f.fillText("for your retro handheld", 40, 590);
     // what makes people click: three short promises
     let x = 40;
-    x += pill(f, "Open source", x, 584, true) + 16;
-    x += pill(f, "Saves sync", x, 584, false) + 16;
-    pill(f, "9 handhelds", 40, 648, false);
+    x += pill(f, "Open source", x, 612, true) + 16;
+    x += pill(f, "Saves sync", x, 612, false) + 16;
+    pill(f, "9 handhelds", x, 612, false);
   });
   return (
     <AbsoluteFill style={{ background: "#22262f" }}>
@@ -99,7 +102,7 @@ export const Thumb112: React.FC = () => {
       })}
       <canvas ref={front} width={TW} height={TH} style={{ position: "absolute", inset: 0 }} />
       {/* ZyperOS's own lockup (res/readme/lockup.png): Zyper and the wordmark */}
-      <Img src={staticFile("img/lockup.png")} style={{ position: "absolute", left: 34, top: 30, width: 494, height: 141 }} />
+      <Img src={staticFile("img/lockup.png")} style={{ position: "absolute", left: 34, top: 34, width: 560, height: 159 }} />
     </AbsoluteFill>
   );
 };
