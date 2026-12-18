@@ -56,7 +56,7 @@ export async function inboxPage(req, env, url) {
   const a = path => `/board/inbox/${r.id}/${path}`;
   return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
 <p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${sessLink}${draftLink}${askList}
-<article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
+<article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a>${p.roles.has("maint") ? html` · <a href="${`/board/${r.id}/edit?from=inbox`}">Edit</a>` : ""}</p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
 ${who ? html`<span>${who.discord_created_at ? `Discord account ${ago(who.discord_created_at)} old` : `on the board for ${ago(who.created_at)}`}</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? `${burst} posts in 10 minutes` : `${day} ${day === 1 ? "post" : "posts"} today`}</span>` : ""}</p>
@@ -78,15 +78,18 @@ export async function editPage(req, env, id) {
   const p = await maint(req, env);
   const r = p && await requestById(env.DB, id);
   if (!r) return notFound();
-  return page({ title: "Edit", person: p, body: html`<a class="back" href="${`/board/${id}`}">‹ The request</a><h1>Edit #${id}</h1>
-<form method="post" action="${`/board/${id}/edit`}" class="form">
+  // From the review card: back to the review, the post still waiting there
+  const inbox = new URL(req.url).searchParams.get("from") === "inbox";
+  const back = inbox ? "/board/inbox" : `/board/${id}`;
+  return page({ title: "Edit", person: p, body: html`<a class="back" href="${back}">${inbox ? "‹ To review" : "‹ The request"}</a><h1>Edit #${id}</h1>
+<form method="post" action="${`/board/${id}/edit`}" class="form">${inbox ? html`<input type="hidden" name="from" value="inbox">` : ""}
 <div class="field"><label for="title"><span>Title</span></label><input id="title" name="title" value="${r.title}" maxlength="120" required></div>
 <div class="field"><label for="body"><span>Text</span></label><textarea id="body" name="body">${r.body}</textarea></div>
 <div class="trio"><div class="field"><label for="kind"><span>Kind</span></label><select id="kind" name="kind">${[["bug", "Bug"], ["idea", "Idea"]].map(([v, t]) => html`<option value="${v}"${r.kind === v ? " selected" : ""}>${t}</option>`)}</select></div>
 <div class="field"><label for="handheld"><span>Handheld</span></label><select id="handheld" name="handheld">${handhelds().includes(r.handheld) ? "" : html`<option selected>${r.handheld}</option>`}${handhelds().map(h => html`<option${h === r.handheld ? " selected" : ""}>${h}</option>`)}</select></div>
 <div class="field"><label for="board"><span>Board</span></label><select id="board" name="board"><option value="">None or not sure</option>${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === r.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select></div>
 </div><!-- /trio -->
-<div class="formfoot"><a class="back" href="${`/board/${id}`}">Cancel</a><button class="btn pri" type="submit">Save</button></div></form>` });
+<div class="formfoot"><a class="back" href="${back}">Cancel</a><button class="btn pri" type="submit">Save</button></div></form>` });
 }
 
 export async function saveEdit(req, env, id) {
@@ -100,7 +103,7 @@ export async function saveEdit(req, env, id) {
   const hh = handhelds().includes(f.get("handheld")) || f.get("handheld") === r.handheld ? f.get("handheld") : r.handheld;
   const board = pickBoard(f, hh);
   await env.DB.prepare("UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, board = ?, updated_at = ? WHERE id = ?").bind(title, body, kind, hh, board, now(), id).run();
-  return done(`/board/${id}`, "edited");
+  return done(f.get("from") === "inbox" ? "/board/inbox" : `/board/${id}`, "edited");
 }
 
 // Moderation: a maintainer hides a comment
