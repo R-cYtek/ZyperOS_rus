@@ -9,13 +9,16 @@ let delivery = 0;
 beforeEach(async () => {
   await wipe();
   await env.DB.prepare("DELETE FROM unlinked_prs").run();
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+  posted = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     if (String(url).includes("/releases")) return Response.json([]);
+    if (String(url).startsWith("https://discord.com/api/")) { posted.push({ url: String(url), body: JSON.parse(init.body) }); return Response.json({ id: "1" }); }
     throw new Error("unexpected fetch " + url);
   });
 });
 afterEach(() => vi.restoreAllMocks());
-async function hook(payload) {
+let posted = [];
+async function hook(payload, extra = {}) {
   const body = JSON.stringify(payload);
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = "sha256=" + [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(body)))].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -23,7 +26,7 @@ async function hook(payload) {
   const waits = [];
   const r = await worker.fetch(new Request("https://zyperos.com/board/hooks/github", { method: "POST", body,
     headers: { "X-GitHub-Event": "pull_request", "X-GitHub-Delivery": "u" + (++delivery), "X-Hub-Signature-256": sig, "content-type": "application/json" } }),
-    { ...env, ORIGIN: "https://zyperos.com", GITHUB_WEBHOOK_SECRET: SECRET, GITHUB_TOKEN: "t", REPO: "tarikbc/ZyperOS" }, { waitUntil: p => waits.push(p) });
+    { ...env, ORIGIN: "https://zyperos.com", GITHUB_WEBHOOK_SECRET: SECRET, GITHUB_TOKEN: "t", REPO: "tarikbc/ZyperOS", ...extra }, { waitUntil: p => waits.push(p) });
   await Promise.all(waits);
   return r;
 }
@@ -54,6 +57,25 @@ describe("the webhook keeps outside PRs with no Board item", () => {
     await hook(pr(505, ""));
     await hook(pr(505, "", { action: "closed", merged: true }));
     expect(await one("SELECT state FROM unlinked_prs WHERE number = 505")).toEqual({ state: "merged" });
+  });
+});
+
+describe("#mod-log hears of a new one", () => {
+  const MOD = { DISCORD_TOKEN: "b", DISCORD_REVIEW_ID: "MOD" };
+  it("once, when it first arrives without an item", async () => {
+    await hook(pr(520, "", { title: "Faster *scraper*", login: "cocaodev" }), MOD);
+    expect(posted).toHaveLength(1);
+    expect(posted[0].url).toBe("https://discord.com/api/v10/channels/MOD/messages");
+    expect(posted[0].body.content).toBe("New pull request without a Board item: **#520 Faster \\*scraper\\*** by cocaodev\nhttps://zyperos.com/board/inbox");
+    expect(posted[0].body.allowed_mentions).toEqual({ parse: [] });
+    await hook(pr(520, "Better text", { action: "edited", login: "cocaodev" }), MOD);
+    expect(posted).toHaveLength(1);
+  });
+  it("not for one that links an item, nor for the maintainers' own", async () => {
+    const id = await request({ status: "accepted" });
+    await hook(pr(521, `Fixes zyperos.com/board/${id}`), MOD);
+    await hook(pr(522, "", { assoc: "OWNER" }), MOD);
+    expect(posted).toHaveLength(0);
   });
 });
 

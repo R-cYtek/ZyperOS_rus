@@ -196,6 +196,12 @@ export async function welcomeRoute(req, env) {
 // A post waiting for review: one line in the staff channel (DISCORD_REVIEW_ID,
 // #mod-log), no pings, with the link to the review. Quiet without a channel.
 const KINDS = { bug: "bug", idea: "idea" };
+// A pull request from outside with no Board item waits in the review queue
+export async function tellPr(env, n, title, login) {
+  if (!env.DISCORD_REVIEW_ID || !env.DISCORD_TOKEN) return;
+  const content = `New pull request without a Board item: **#${n} ${safe(title || "")}** by ${safe(login || "someone")}\n${env.ORIGIN || "https://zyperos.com"}/board/inbox`;
+  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content, allowed_mentions: { parse: [] }, flags: 4 });
+}
 export async function tellReviewers(env, id) {
   if (!env.DISCORD_REVIEW_ID || !env.DISCORD_TOKEN) return;
   const r = await env.DB.prepare("SELECT r.kind, r.title, r.handheld, COALESCE(p.name, r.origin_name, 'someone') AS who FROM requests r LEFT JOIN people p ON p.id = r.person_id WHERE r.id = ?").bind(id).first();
