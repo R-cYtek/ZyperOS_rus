@@ -879,3 +879,4 @@ h2.sm { font-size: 17px; margin: 18px 0 8px; }
 .quests .q b { display: flex; gap: 6px; align-items: center; } .quests .q span { color: var(--text-soft); font-size: 14px; }
 .ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 15px; }
 .ranks span { color: var(--text-soft); }
+pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 12px; }

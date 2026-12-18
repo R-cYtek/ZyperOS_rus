@@ -27,6 +27,7 @@ import { importDrafts, draftsPage, saveDraft } from "./imports.js";
 import { setPlan, versionPage } from "./plans.js";
 import * as runs from "./runs.js";
 import * as pack from "./pack.js";
+import * as discord from "./discord.js";
 import { refreshJoined } from "./trust.js";
 import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
@@ -65,6 +66,9 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
   ["GET", /^\/board\/v\/([\w.]+)$/, (req, env, ctx, m) => versionPage(req, env, m[0])],
+  ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
+  ["POST", /^\/board\/discord\/roles$/, (req, env) => discord.makeRolesRoute(req, env)],
+  ["POST", /^\/board\/discord\/welcome$/, (req, env) => discord.welcomeRoute(req, env)],
   ["GET", /^\/board\/pack$/, (req, env) => pack.packPage(req, env)],
   ["GET", /^\/board\/u\/(\d+)$/, (req, env, ctx, m) => pack.profilePage(req, env, Number(m[0]))],
   ["POST", /^\/board\/u\/(\d+)\/takeback$/, (req, env, ctx, m) => pack.takeBackRoute(req, env, ctx, Number(m[0]))],
@@ -154,5 +158,6 @@ export default {
     await claims.expireClaims(env, ctx);
     await refreshJoined(env);
     await confirmHeld(env, ctx);
+    await discord.deliverShouts(env);
   },
 };

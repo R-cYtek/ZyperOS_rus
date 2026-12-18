@@ -4,7 +4,7 @@
 // revoked: taken back. season: the final release it counted toward, set
 // when that release comes out (NULL: this season).
 import { now } from "./db.js";
-import { queueShout, syncRole } from "./discord.js";
+import { queueShout, syncRole, releaseThanks } from "./discord.js";
 
 export const RANKS = [
   { name: "Pup", at: 0 },
@@ -126,7 +126,8 @@ export async function giveToy(env, ctx, personId, toy, ref = null) {
   const r = await env.DB.prepare("INSERT OR IGNORE INTO toys (person_id, toy, ref, at) VALUES (?, ?, ?, ?)").bind(personId, toy, ref, now()).run();
   if (!r.meta.changes) return false;
   const t = TOYS[toy];
-  if (t && t.big) await queueShout(env, ctx, personId, "toy", toy, t.secret ? `found a secret toy: **the ${t.name}**!` : `got the **${t.name}**: ${t.why.toLowerCase()}!`);
+  // The Gold Ball is named in the release's thank-you post instead
+  if (t && t.big && toy !== "gold") await queueShout(env, ctx, personId, "toy", toy, t.secret ? `found a secret toy: **the ${t.name}**!` : `got the **${t.name}**: ${t.why.toLowerCase()}!`);
   return true;
 }
 
@@ -170,5 +171,6 @@ export async function endSeason(env, ctx, version) {
   const thanks = await closeSeason(env, ctx, version);
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
     .bind(`thanks:${version}`, JSON.stringify(thanks.map(t => t.name))).run();
+  await releaseThanks(env, ctx, version, thanks);
   return thanks;
 }
