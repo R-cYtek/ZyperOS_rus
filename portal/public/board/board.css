@@ -835,4 +835,47 @@ form.inline { display: inline; }
 .key .k { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
 .key .k.ok { background: var(--accent); } .key .k.bad { background: var(--warning); }
 .key .k.gap { box-shadow: inset 0 0 0 1px var(--accent-ink); } .key .k.na { box-shadow: inset 0 0 0 1px var(--edge); }
-.testing { display: inline-flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 15px; }
+.boardlinks { margin: 8px 0 0; font-size: 15px; }
+/* The pack (src/pack.js): rank tag, bones, toy box, the season list */
+.pxm { flex: none; }
+.pack { margin: 8px 0 18px; }
+.pack .me { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
+.pack .counts { margin-top: 0; }
+.tagb { position: relative; width: 74px; height: 86px; display: grid; place-items: center; }
+.tagb svg.t { position: absolute; inset: 0; width: 74px; height: 86px; color: var(--accent); }
+.tagb .in { position: relative; top: 9px; display: grid; justify-items: center; gap: 2px; color: var(--on-accent); font-weight: 600; font-size: 12px; line-height: 1.1; text-align: center; }
+.counts b .pxm, .earn .pxm, .lead .pxm, .quests .pxm { color: var(--accent-ink); }
+.next { margin-top: 12px; padding: 12px; border: 1px solid var(--edge); border-radius: var(--radius-card); }
+.next p { margin: 0 0 6px; font-size: 15px; }
+.next .bar { display: block; height: 10px; border-radius: 999px; background: var(--raised); border: 1px solid var(--field-edge); overflow: hidden; }
+.next .bar i { display: block; height: 100%; background: var(--accent); border-right: 1px solid var(--accent-ink); }
+.next ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--text-soft); }
+.next li { display: flex; gap: 6px; align-items: center; margin: 3px 0; }
+.next li.y { color: var(--text); }
+.next li .pxm { color: var(--text-dim); } .next li.y .pxm { color: var(--accent-ink); }
+h2.sm { font-size: 17px; margin: 18px 0 8px; }
+.toys { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.toy { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 6px; border: 1px solid var(--edge); border-radius: 12px; font-size: 12px; text-align: center; color: var(--text-soft); background: var(--surface); }
+.toy b { color: var(--text); font-size: 13px; }
+.toy .pxm { color: var(--text-dim); }
+.toy.got { border-color: var(--accent-ink); }
+.toy.got .pxm { color: var(--accent-ink); }
+.earn { list-style: none; margin: 0; padding: 0; font-size: 15px; }
+.earn li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--edge); }
+.earn li small { display: block; color: var(--text-dim); font-size: 13px; }
+.earn .b { display: flex; gap: 4px; align-items: center; font-weight: 600; white-space: nowrap; }
+.earn .b.later { color: var(--text-dim); font-weight: 400; }
+.earn .takeback { grid-column: 1 / -1; display: flex; gap: 6px; }
+.earn .takeback input { flex: 1; min-width: 0; }
+.lead { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.lead li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); }
+.lead li.you { border-color: var(--accent-ink); }
+.lead .pos { font-weight: 600; color: var(--text-soft); text-align: center; }
+.lead .nm { text-decoration: none; color: var(--text); }
+.lead .nm b { display: block; } .lead .nm span { font-size: 13px; color: var(--text-soft); }
+.lead .b { display: flex; gap: 4px; align-items: center; font-weight: 600; }
+.quests { display: grid; gap: 8px; }
+.quests .q { display: block; padding: 10px 12px; border: 1px dashed var(--accent-ink); border-radius: 12px; text-decoration: none; color: var(--text); }
+.quests .q b { display: flex; gap: 6px; align-items: center; } .quests .q span { color: var(--text-soft); font-size: 14px; }
+.ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 15px; }
+.ranks span { color: var(--text-soft); }

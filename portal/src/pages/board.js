@@ -38,7 +38,7 @@ export async function boardPage(req, env, url) {
   const opt = (v, t, cur) => html`<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
   return page({ title: "Bugs and ideas", person: p || null, body: html`<div class="boardhead"><div><h1>Bugs and ideas</h1>
 <p class="sub">Tell us what broke or what you want. Vote for what should come next, and follow it to the release.</p>
-${run ? html`<a class="testing" href="${`/board/t/${run.version}`}">Testing ${run.version}? Your tests are here</a>` : ""}</div>
+<p class="boardlinks">${run ? html`<a href="${`/board/t/${run.version}`}">Testing ${run.version}? Your tests</a> · ` : ""}<a href="/board/pack">The pack: bones and ranks</a></p></div>
 <a class="btn pri" href="/board/new">Post a bug or idea</a></div>
 <form class="${plans.length ? "finder plans" : "finder"}" method="get" action="/board" role="search">${tab !== "open" ? html`<input type="hidden" name="f" value="${tab}">` : ""}
 <label class="searchin"><span class="sr">Search</span>${px("find")}<input type="search" name="q" value="${q}" placeholder="Search bugs and ideas" autocomplete="off"></label>

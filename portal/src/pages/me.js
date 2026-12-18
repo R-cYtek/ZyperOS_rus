@@ -1,4 +1,5 @@
 // Your profile: your name, how you sign in, messages, sign out.
+import { packBlock } from "../pack.js";
 import { html, redirect, done } from "../http.js";
 import { identitiesOf } from "../db.js";
 import { currentPerson } from "../auth/session.js";
@@ -27,6 +28,7 @@ export async function mePage(req, env) {
   return page({ title: "You", person: p, crumb: "You", body: html`<div class="profile"><i class="av big" aria-hidden="true">${[...p.name][0].toUpperCase()}</i>
 <div><h1>${p.name}</h1><p class="small">${role ? html`<span class="chip role">${role}</span> ` : ""}Signs in with ${via}</p>
 ${p.seasoned_at === null || p.seasoned_at > Date.now() ? html`<p class="small">${p.seasoned_at && p.seasoned_at < 9e15 ? `Your votes and bones count from ${new Date(p.seasoned_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}.` : "Your votes and bones count once your account is a little older."} New accounts wait, so nobody can make many to win votes.</p>` : ""}</div></div>
+${await packBlock(env, p.id, { own: true })}
 <div class="megrid"><div>
 ${mine.some(r => r.asked) ? html`<section class="mesec waitme"><h2>Waiting for your answer <span class="cnt">${mine.filter(r => r.asked).length}</span></h2>${minis(mine.filter(r => r.asked))}</section>` : ""}
 <section class="mesec"><h2>Your requests <span class="cnt">${mine.length}</span></h2>${mine.length ? minis(mine) : empty("You have not posted yet.", html`<a href="/board/new">Post a bug or an idea</a>.`)}</section>
@@ -36,6 +38,9 @@ ${mine.some(r => r.asked) ? html`<section class="mesec waitme"><h2>Waiting for y
 <div class="box"><h3>Messages</h3><form method="post" action="/board/me/notify"><input type="hidden" name="on" value="${p.notify ? "0" : "1"}">
 <p class="small">${p.notify ? (way ? `When something you follow moves, you hear it as ${way}, and in Updates.` : "When something you follow moves, you see it in Updates.") : "Messages are off. Updates on the board still lists every change."}</p>
 <button class="btn" type="submit">${p.notify ? "Turn messages off" : "Turn messages on"}</button></form></div>
+<div class="box"><h3>Shout-outs</h3><form method="post" action="/board/me/shoutouts"><input type="hidden" name="on" value="${p.shoutouts ? "0" : "1"}">
+<p class="small">${p.shoutouts ? "When you reach something big (an idea shipped, a high rank, a secret toy), Zyper cheers in our Discord's #general and mentions you." : "Zyper does not name you on Discord."}</p>
+<button class="btn" type="submit">${p.shoutouts ? "Turn shout-outs off" : "Turn shout-outs on"}</button></form></div>
 <div class="box"><h3>How you sign in</h3><ul class="signins">${ids.map(i => html`<li>${NAMES[i.provider]}${i.login ? html` <span class="small">${i.login}</span>` : ""}</li>`)}</ul>
 ${["discord", "github"].filter(x => !have.has(x)).map(x => html`<a class="btn small" href="${`/board/signin/${x}?link=1&return=%2Fboard%2Fme`}">Add ${NAMES[x]}</a>`)}</div>
 <div class="box"><form method="post" action="/board/signout"><button class="btn" type="submit">Sign out</button></form>
