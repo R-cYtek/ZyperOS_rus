@@ -69,6 +69,11 @@ export async function consentAnswer(req, env) {
     const name = toolName(client && client.clientName);
     const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({ request: ok.request, userId: String(p.id), scope,
       metadata: { client: name }, props: { personId: p.id, client: name } });
+    // The grant's id is in the code sent back (userId:grantId:secret): kept
+    // here, so the person's page lists the tool at once
+    const grant = String(new URL(redirectTo).searchParams.get("code") || "").split(":");
+    if (grant.length === 3 && grant[0] === String(p.id) && grant[1])
+      await env.DB.prepare("INSERT OR IGNORE INTO mcp_grants (id, person_id, client, scope, created_at) VALUES (?, ?, ?, ?, ?)").bind(grant[1], p.id, name, scope.join(" "), Date.now()).run();
     const h = new Headers(ok.headers);
     h.set("location", redirectTo);
     return new Response(null, { status: 302, headers: h });
@@ -80,7 +85,9 @@ export async function consentAnswer(req, env) {
 // Every tool of a person, cancelled (a block, a deleted account)
 export async function revokeAllGrants(env, personId) {
   const api = env.OAUTH_PROVIDER;
+  const kept = (await env.DB.prepare("DELETE FROM mcp_grants WHERE person_id = ? RETURNING id").bind(personId).all()).results;
   if (!api) return;
+  for (const g of kept) await api.revokeGrant(g.id, String(personId));
   let cursor;
   do {
     const res = await api.listUserGrants(String(personId), cursor ? { cursor } : {});
@@ -93,8 +100,12 @@ const day = t => new Date(t * (t < 1e12 ? 1000 : 1)).toLocaleDateString("en-GB",
 export async function connectedTools(env, personId) {
   const api = env.OAUTH_PROVIDER;
   if (!api) return "";
-  let items;
-  try { ({ items } = await api.listUserGrants(String(personId))); } catch { return html`<div class="box"><h3>Connected tools</h3><p class="small">The list is not available now. Try again later.</p></div>`; }
+  // The Board's own list (at once), and the store's for grants made before it
+  const kept = (await env.DB.prepare("SELECT id, client, scope, created_at FROM mcp_grants WHERE person_id = ? ORDER BY created_at").bind(personId).all()).results
+    .map(g => ({ id: g.id, metadata: { client: g.client }, scope: g.scope.split(" "), createdAt: g.created_at }));
+  let listed = [];
+  try { ({ items: listed } = await api.listUserGrants(String(personId))); } catch { if (!kept.length) return html`<div class="box"><h3>Connected tools</h3><p class="small">The list is not available now. Try again later.</p></div>`; }
+  const items = [...kept, ...listed.filter(g => !kept.some(k => k.id === g.id))];
   return html`<div class="box"><h3>Connected tools</h3>${items.length ? html`<ul class="tools">${items.map(g => html`<li><span><b>${(g.metadata && g.metadata.client) || "A tool"}</b>
 <small>${g.scope.map(s => SHORT[s] || s).join(", ")} · since ${day(g.createdAt)}</small></span>
 <form method="post" action="/board/me/tools/cancel"><input type="hidden" name="grant" value="${g.id}"><button class="btn small quiet">Cancel</button></form></li>`)}</ul>`
@@ -104,6 +115,7 @@ export async function cancelTool(req, env) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin?return=%2Fboard%2Fme");
   const id = String((await req.formData()).get("grant") || "");
+  if (id) await env.DB.prepare("DELETE FROM mcp_grants WHERE id = ? AND person_id = ?").bind(id, p.id).run();
   if (id && env.OAUTH_PROVIDER) await env.OAUTH_PROVIDER.revokeGrant(id, String(p.id));
   return done("/board/me", "saved");
 }

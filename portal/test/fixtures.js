@@ -76,6 +76,10 @@ export function mp4({ moov = true, data = 64, tracks = ["vide", "soun"] } = {}) 
   if (moov) parts.push(mp4box("moov", mp4box("mvhd", new Uint8Array(100)), mp4box("udta", mp4box("©xyz", ascii(PLACE))),
     mp4box("meta", u32(0), mp4box("keys", ascii("com.apple.quicktime.location.ISO6709")), mp4box("ilst", ascii(PLACE))),
     ...tracks.map(trak)));
-  parts.push(mp4box("mdat", new Uint8Array(data).fill(7)));
-  return new Uint8Array(parts.flatMap(p => Array.from(p)));
+  // The media data as one block (a 25 MB one through a JS array is slow)
+  const mdat = new Uint8Array(8 + data); mdat.set([...u32(8 + data), ...ascii("mdat")]); mdat.fill(7, 8);
+  parts.push(mdat);
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
 }

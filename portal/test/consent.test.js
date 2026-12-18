@@ -107,5 +107,30 @@ describe("connected tools", () => {
     await call(`/board/inbox/${r}/block`, { method: "POST", cookie: m });
     const kv = await env.OAUTH_KV.list({ prefix: "grant:" + p + ":" });
     expect(kv.keys.length).toBe(0);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_grants WHERE person_id = ?").bind(p).first()).n).toBe(0);
+  });
+  it("Allow keeps the grant in the Board's database at once (the store's list can lag a minute)", async () => {
+    const client = await register("Claude Code");
+    const [c, p] = await signedIn("joshua");
+    await allow(c, client, { approve: "1" });
+    const row = await env.DB.prepare("SELECT id, person_id, client, scope FROM mcp_grants").first();
+    expect(row).toMatchObject({ person_id: p, client: "Claude Code", scope: "board:read board:write board:approve" });
+    const kv = await env.OAUTH_KV.list({ prefix: "grant:" + p + ":" });
+    expect(kv.keys.map(k => k.name)).toEqual([`grant:${p}:${row.id}`]);
+  });
+  it("your page lists a grant the store's list does not show yet, and Cancel ends it", async () => {
+    const [c, p] = await signedIn("joshua");
+    await env.DB.prepare("INSERT INTO mcp_grants (id, person_id, client, scope, created_at) VALUES ('g-new', ?, 'Claude Code', 'board:read board:write', ?)").bind(p, Date.now()).run();
+    const me = await (await call("/board/me", { cookie: c })).text();
+    expect(me).toMatch(/Claude Code[^]*?Read, change[^]*?name="grant" value="g-new"/);
+    await call("/board/me/tools/cancel", { method: "POST", cookie: c, form: { grant: "g-new" } });
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_grants").first()).n).toBe(0);
+  });
+  it("Cancel cannot touch another person's grant", async () => {
+    const [c] = await signedIn("joshua");
+    const [, q] = await signedIn("kai");
+    await env.DB.prepare("INSERT INTO mcp_grants (id, person_id, client, scope, created_at) VALUES ('g-kai', ?, 'Tool', 'board:read', 1)").bind(q).run();
+    await call("/board/me/tools/cancel", { method: "POST", cookie: c, form: { grant: "g-kai" } });
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_grants").first()).n).toBe(1);
   });
 });
