@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Flash Drive page on the panel: see panel.h. */
 #include "panel.h"
+#include "drmcard.h"
 
 #include <fcntl.h>
 #include <string.h>
@@ -54,7 +55,8 @@ bool panel_open(const uint32_t *page, int w, int h)
 	uint32_t crtc;
 	int i;
 
-	if ((P.fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC)) < 0) return false;
+	/* The display's card, not always card0 (drmcard.h) */
+	if ((P.fd = drmcard_open(O_RDWR | O_CLOEXEC, NULL, 0)) < 0) return false;
 	if (!(res = drmModeGetResources(P.fd))) goto fail;
 	for (i = 0; i < res->count_connectors; i++) {
 		conn = drmModeGetConnector(P.fd, res->connectors[i]);
