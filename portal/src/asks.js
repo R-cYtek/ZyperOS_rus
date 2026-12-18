@@ -27,7 +27,7 @@ export const NOTE_MAX = 300;
 
 export async function ask(req, env, ctx, id) {
   const p = await currentPerson(req, env);
-  const r = p && await readsLogs(env, id, p) && await requestById(env.DB, id);
+  const r = p && (p.roles.has("mod") || await readsLogs(env, id, p)) && await requestById(env.DB, id);
   if (!OPEN(r)) return notFound();
   const f = await req.formData();
   const ks = [...new Set(f.getAll("need").flatMap(v => String(v).split(",")))].filter(k => NEEDS[k]);
@@ -54,7 +54,7 @@ export async function answered(env, ctx, r, p) {
 // The developer saw the answer somewhere else (a vote's comment, Discord)
 export async function markAnswered(req, env, id) {
   const p = await currentPerson(req, env);
-  const r = p && await readsLogs(env, id, p) && await requestById(env.DB, id);
+  const r = p && (p.roles.has("mod") || await readsLogs(env, id, p)) && await requestById(env.DB, id);
   if (!r) return notFound();
   if (r.asked) {
     await env.DB.prepare("UPDATE requests SET asked = NULL, asked_note = NULL WHERE id = ?").bind(id).run();

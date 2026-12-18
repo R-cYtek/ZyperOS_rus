@@ -146,7 +146,7 @@ export default {
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);
-      if (person && person.roles.has("maint")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new' OR (close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress'))").first()).n;
+      if (person && person.roles.has("mod")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new' OR (close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress'))").first()).n;
     } catch {}
     return withContext({ person, waiting, path: url.pathname + url.search }, () => {
       for (const [method, re, handler] of ROUTES) {

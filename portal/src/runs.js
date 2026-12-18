@@ -380,12 +380,12 @@ export async function saveEdit(req, env, v) {
 export async function reportPage(req, env, v, id) {
   const p = await currentPerson(req, env);
   const rep = await env.DB.prepare("SELECT r.*, pe.name FROM reports r JOIN people pe ON pe.id = r.person_id WHERE r.id = ? AND r.version = ?").bind(id, v).first();
-  if (!p || !rep || !(p.id === rep.person_id || p.roles.has("maint"))) return notFound();
+  if (!p || !rep || !(p.id === rep.person_id || p.roles.has("mod"))) return notFound();
   const ans = (await env.DB.prepare("SELECT a.answer, a.note, a.request_id, t.n, t.title FROM answers a JOIN tests t ON t.id = a.test_id WHERE a.report_id = ? ORDER BY t.n").bind(id).all()).results;
-  const maint = p.roles.has("maint");
+  const maint = p.roles.has("mod");
   return page({ title: `${rep.name}'s ${v} report`, person: p, crumb: `Test ${v}`, body: html`<a class="back" href="${`/board/t/${v}/grid`}">‹ The grid</a>
 <h1>${rep.name}'s ${v} report</h1><p class="sub">${rep.board || rep.handheld}${rep.sent_at ? "" : " · not sent yet"}</p>
-${rep.logs_key ? html`<p><a class="btn" href="${`/board/t/logs/${rep.id}`}" download>Download the logs</a></p>` : html`<p class="small">No logs.</p>`}
+${rep.logs_key && (p.id === rep.person_id || p.roles.has("maint")) ? html`<p><a class="btn" href="${`/board/t/logs/${rep.id}`}" download>Download the logs</a></p>` : rep.logs_key ? html`<p class="small">It has logs; maintainers read them.</p>` : html`<p class="small">No logs.</p>`}
 <ul class="tl">${ans.map(a => html`<li><b>${a.n} ${a.title}:</b> ${ANSWERS[a.answer]}${a.note ? html`. ${a.note}` : ""}${a.request_id ? html` · <a href="${`/board/${a.request_id}`}">#${a.request_id}</a>` : ""}</li>`)}</ul>
 ${rep.logs_key && !rep.logs_ok ? html`<p class="small">These logs do not name ${v}: check them before counting.</p>` : ""}
 ${maint && rep.sent_at && !rep.logs_ok && !rep.checked ? html`<div class="btns"><form method="post" action="${`/board/t/${v}/report/${id}/count`}"><button class="btn pri">Count its bones</button></form>
@@ -393,7 +393,7 @@ ${maint && rep.sent_at && !rep.logs_ok && !rep.checked ? html`<div class="btns">
 }
 export async function checkReport(req, env, ctx, v, id, ok) {
   const p = await currentPerson(req, env);
-  if (!p || !p.roles.has("maint")) return notFound();
+  if (!p || !p.roles.has("mod")) return notFound();
   // checked: 1 counted, 2 not a real test
   const r = await env.DB.prepare("UPDATE reports SET checked = ? WHERE id = ? AND version = ? AND sent_at IS NOT NULL RETURNING id").bind(ok ? 1 : 2, id, v).first();
   if (!r) return notFound();

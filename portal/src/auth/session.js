@@ -1,5 +1,6 @@
 // Sessions: a random token in the zb_s cookie; the database keeps only its
 // SHA-256, so a copy of the database signs nobody in.
+import { refreshMod } from "../discord.js";
 import { cookies, setCookie } from "../http.js";
 import { now } from "../db.js";
 import { refreshRole } from "./oauth.js";
@@ -30,7 +31,7 @@ export async function endSession(req, env) {
 export async function currentPerson(req, env) {
   const t = cookies(req).zb_s;
   if (!t) return null;
-  const p = await env.DB.prepare(`SELECT p.id, p.name, p.email, p.created_at, p.discord_created_at, p.seasoned_at, p.shoutouts, p.blocked, p.notify,
+  const p = await env.DB.prepare(`SELECT p.id, p.name, p.email, p.created_at, p.discord_created_at, p.seasoned_at, p.shoutouts, p.blocked, p.notify, p.is_mod, p.mod_checked_at,
         (SELECT i.login FROM identities i WHERE i.person_id = p.id AND i.provider = 'github') AS github,
         (SELECT i.provider_id FROM identities i WHERE i.person_id = p.id AND i.provider = 'github') AS github_id,
         (SELECT rc.role FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = p.id AND i.provider = 'github') AS role,
@@ -45,6 +46,10 @@ export async function currentPerson(req, env) {
   let role = p.role;
   if (p.github && role === "maint" && (!p.role_checked || p.role_checked < now() - 86400000)) role = await refreshRole(env, p.github_id, p.github);
   if (role === "maint") roles.add("maint");
+  // A Discord moderator: asked again once a day, so a removed role ends it
+  let mod = p.is_mod;
+  if (mod && (!p.mod_checked_at || p.mod_checked_at < now() - 86400000)) { await refreshMod(env, p.id); mod = (await env.DB.prepare("SELECT is_mod FROM people WHERE id = ?").bind(p.id).first()).is_mod; }
+  if (mod || roles.has("maint")) roles.add("mod");
   return { ...p, roles };
 }
 
