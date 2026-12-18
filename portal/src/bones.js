@@ -8,7 +8,7 @@ import { queueShout, syncRole, releaseThanks, safe } from "./discord.js";
 
 export const RANKS = [
   { name: "Pup", at: 0 },
-  { name: "Sniffer", at: 50 },
+  { name: "Barker", at: 50 },
   { name: "Fetcher", at: 200, needs: "one confirmed deed" },
   { name: "Tracker", at: 600, needs: "a bug fixed in a release, or a test report with logs" },
   { name: "Guard Dog", at: 1500, needs: "two kinds of help: bugs, ideas, tests or code" },

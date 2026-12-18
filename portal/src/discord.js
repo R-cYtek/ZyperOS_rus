@@ -8,7 +8,7 @@ import { currentPerson } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
 
 const DAY = 86400000;
-// The ranks that get a role (Pup and Sniffer stay off the member list)
+// The ranks that get a role (Pup and Barker stay off the member list)
 const ROLES = [["Fetcher", 0x8fa3b0], ["Tracker", 0x6fc2e8], ["Guard Dog", 0xc8f24a], ["Pack Leader", 0xf0b232]];
 const SEASON = ["Top of the season", 0xffd166];
 
