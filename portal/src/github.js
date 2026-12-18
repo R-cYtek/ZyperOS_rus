@@ -128,21 +128,27 @@ async function onPull(env, ctx, p, action) {
   // Closed without a merge: it no longer links anything, and stops holding its requests back
   if (p.state === "closed" && !p.merged) {
     const had = (await db.prepare("SELECT request_id FROM prs WHERE number = ?").bind(n).all()).results;
-    await db.prepare("DELETE FROM prs WHERE number = ?").bind(n).run();
+    await db.batch([db.prepare("DELETE FROM prs WHERE number = ?").bind(n), db.prepare("DELETE FROM unlinked_prs WHERE number = ?").bind(n)]);
     for (const h of had) await settle(env, ctx, h.request_id, state);
     return;
   }
   const links = parseLinks(p.body);
   const pstate = p.merged ? "merged" : p.draft ? "draft" : "open";
   const known = (await db.prepare(`SELECT id FROM requests WHERE id IN (${links.map(() => "?").join(",") || "NULL"}) AND status NOT IN ('hidden', 'draft')`).bind(...links.map(l => l.n)).all()).results.map(x => x.id);
-  const mine = links.filter(l => known.includes(l.n));
+  const said = links.filter(l => known.includes(l.n));
+  // The links a maintainer made in the review queue hold whatever the description says
+  const kept = (await db.prepare("SELECT request_id AS n, rel FROM prs WHERE number = ? AND manual = 1").bind(n).all()).results;
+  const mine = [...said, ...kept.filter(k => !said.some(l => l.n === k.n))];
   const mergedAt = p.merged ? (Date.parse(p.merged_at || "") || now()) : null;
+  const sha = p.merged ? p.merge_commit_sha : null;
   await db.batch([
-    db.prepare(`DELETE FROM prs WHERE number = ?${mine.length ? ` AND request_id NOT IN (${mine.map(() => "?").join(",")})` : ""}`).bind(n, ...mine.map(l => l.n)),
-    ...mine.map(l => db.prepare(`INSERT INTO prs (number, request_id, rel, state, merge_sha, merged_at) VALUES (?, ?, ?, ?, ?, ?)
+    db.prepare(`DELETE FROM prs WHERE number = ? AND manual = 0${said.length ? ` AND request_id NOT IN (${said.map(() => "?").join(",")})` : ""}`).bind(n, ...said.map(l => l.n)),
+    ...said.map(l => db.prepare(`INSERT INTO prs (number, request_id, rel, state, merge_sha, merged_at) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(number, request_id) DO UPDATE SET rel = excluded.rel, state = excluded.state, merge_sha = excluded.merge_sha, merged_at = excluded.merged_at`)
-      .bind(n, l.n, l.rel, pstate, p.merged ? p.merge_commit_sha : null, mergedAt)),
+      .bind(n, l.n, l.rel, pstate, sha, mergedAt)),
+    db.prepare("UPDATE prs SET state = ?, merge_sha = ?, merged_at = ? WHERE number = ? AND manual = 1").bind(pstate, sha, mergedAt, n),
   ]);
+  await keepUnlinked(db, p, mine.length > 0, pstate, sha, mergedAt);
   // A PR is activity on a claim only when its author is on that claim
   const author = p.user && await db.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(String(p.user.id)).first();
   if (author) for (const l of mine) await touch(db, l.n, author.person_id);
@@ -152,6 +158,35 @@ async function onPull(env, ctx, p, action) {
     await addEvent(db, l.n, `#${n} merged`);
     if (l.rel === "fixes") await settle(env, ctx, l.n, state);
   }
+}
+
+// A PR from outside (not the repo's owner, members or collaborators, not a
+// bot) with no Board item waits in the review queue; once linked it leaves
+const INSIDE = ["OWNER", "MEMBER", "COLLABORATOR"];
+async function keepUnlinked(db, p, linked, state, sha, mergedAt) {
+  const outside = p.user && p.user.type !== "Bot" && !INSIDE.includes(p.author_association);
+  if (linked || !outside) return db.prepare("DELETE FROM unlinked_prs WHERE number = ?").bind(p.number).run();
+  await db.prepare(`INSERT INTO unlinked_prs (number, title, url, author_id, author_login, state, merge_sha, merged_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(number) DO UPDATE SET title = excluded.title, state = excluded.state, merge_sha = excluded.merge_sha, merged_at = excluded.merged_at`)
+    .bind(p.number, String(p.title || "").slice(0, 200), String(p.html_url || ""), String(p.user.id), String(p.user.login || "").slice(0, 60), state, sha, mergedAt, now()).run();
+}
+
+// The review queue's Link: a maintainer's link from a PR to an item. It
+// counts as a link in the description would: the author's claim activity,
+// and for a merged PR the event, the author's bones and the item's move
+export async function linkPr(env, ctx, u, id, rel) {
+  const db = env.DB;
+  await db.batch([
+    db.prepare(`INSERT INTO prs (number, request_id, rel, state, merge_sha, merged_at, manual) VALUES (?, ?, ?, ?, ?, ?, 1)
+      ON CONFLICT(number, request_id) DO UPDATE SET rel = excluded.rel, manual = 1`).bind(u.number, id, rel, u.state, u.merge_sha, u.merged_at),
+    db.prepare("DELETE FROM unlinked_prs WHERE number = ?").bind(u.number),
+  ]);
+  const author = await db.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(u.author_id).first();
+  if (author) await touch(db, id, author.person_id);
+  if (u.state !== "merged") return addEvent(db, id, `#${u.number} linked`);
+  if (author && rel === "fixes") await onPrMerged(env, ctx, author.person_id, u.number);
+  await addEvent(db, id, `#${u.number} merged`);
+  if (rel === "fixes") await settle(env, ctx, id, { rels: null, cache: {} });
 }
 
 // GitHub sends "published" and also "prereleased" or "released" for one
