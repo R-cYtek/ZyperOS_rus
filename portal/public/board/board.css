@@ -1046,3 +1046,5 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .addways { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .sso.small { min-height: 44px; font-size: 15px; gap: 10px; padding: 0 14px; }
 .sso.small svg { width: 20px; height: 20px; }
+/* A centered empty page: the text box is centered too (.sub has a max width) */
+.lone .sub, .lone p { margin-left: auto; margin-right: auto; }
