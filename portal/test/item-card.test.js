@@ -32,3 +32,18 @@ describe("item link cards", () => {
     expect((await call(`/board/${id}/card.png`)).status).toBe(404);
   });
 });
+
+describe("a card after its item leaves the board", () => {
+  it("is not served, and its kept copy goes", async () => {
+    const id = await request({ status: "accepted", title: "Something to hide" });
+    expect((await call(`/board/${id}/card.png`)).status).toBe(200);
+    expect(await env.MEDIA.head(`cards/${id}.png`)).not.toBeNull();
+    await env.DB.prepare("UPDATE requests SET status = 'hidden' WHERE id = ?").bind(id).run();
+    expect((await call(`/board/${id}/card.png`)).status).toBe(404);
+    expect(await env.MEDIA.head(`cards/${id}.png`)).toBeNull();
+  });
+  it("is kept by browsers for an hour at most", async () => {
+    const id = await request({ status: "accepted" });
+    expect((await call(`/board/${id}/card.png`)).headers.get("cache-control")).toBe("public, max-age=3600");
+  });
+});

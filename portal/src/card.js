@@ -91,10 +91,15 @@ export async function cardPng(r) {
 }
 
 export async function cardImage(req, env, ctx, id) {
-  const r = await requestById(env.DB, id);
-  if (!r || !PUBLIC.includes(r.status)) return notFound();
-  const v = cardVersion(r), key = `cards/${id}.png`;
-  const head = { "content-type": "image/png", "cache-control": "public, max-age=86400" };
+  const r = await requestById(env.DB, id), key = `cards/${id}.png`;
+  // Hidden, closed, merged or taken down: no card, and its kept copy goes
+  if (!r || !PUBLIC.includes(r.status)) {
+    await env.MEDIA.delete(key);
+    return notFound();
+  }
+  const v = cardVersion(r);
+  // An hour at most in a browser: a card taken down does not linger there
+  const head = { "content-type": "image/png", "cache-control": "public, max-age=3600" };
   const kept = await env.MEDIA.get(key);
   if (kept && kept.customMetadata && kept.customMetadata.v === v) return new Response(kept.body, { headers: head });
   const png = await cardPng(r);
