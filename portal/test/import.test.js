@@ -44,7 +44,8 @@ describe("the import", () => {
     expect(await one("SELECT status, title FROM requests WHERE id = ?", id)).toEqual({ status: "accepted", title: "Choose the cover art: box, screenshot or title" });
     const t = await (await call(`/board/${id}`)).text();
     expect(t).toContain("from trebol on GitHub");
-    expect(t).toContain('href="https://github.com/tarikbc/ZyperOS/issues/916"');
+    // The repository's issues are off, so no link to the issue itself
+    expect(t).not.toContain('href="https://github.com/tarikbc/ZyperOS/issues/916"');
     expect(t).toContain("Moved here from GitHub");
   });
   it("discard hides it", async () => {
@@ -91,5 +92,16 @@ describe("votes and follows from the old threads", () => {
     expect((await send([{ ...D, voters: [{ provider: "email", id: "a@b.co" }] }])).status).toBe(400);
     expect((await send([{ ...D, followers: [{ provider: "discord", id: "12; DROP" }] }])).status).toBe(400);
     expect((await one("SELECT COUNT(*) AS n FROM requests")).n).toBe(0);
+  });
+});
+
+describe("a source on GitHub", () => {
+  it("names the person, without a link to the issue (the repository's issues are off)", async () => {
+    const { originLine } = await import("../src/imports.js");
+    const gh = String(originLine({ origin_provider: "github", origin_name: "Trebolero", origin_url: "https://github.com/tarikbc/ZyperOS/issues/916" }));
+    expect(gh).toContain("from Trebolero on GitHub");
+    expect(gh).not.toContain("github.com/tarikbc/ZyperOS/issues");
+    const dc = String(originLine({ origin_provider: "discord", origin_name: "megamind", origin_url: "https://discord.com/channels/1/2/3" }));
+    expect(dc).toContain('href="https://discord.com/channels/1/2/3"');
   });
 });
