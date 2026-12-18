@@ -295,7 +295,7 @@
   const thumbs = document.querySelector("[data-thumbs]"), pcount = document.querySelector("[data-pcount]");
   if (pics && thumbs && pcount && typeof DataTransfer === "function") {
     const form = pics.form, cancelBtn = form.querySelector("[data-vcancel]");
-    let urls = [], kept = [], note = "";
+    let urls = [], kept = [], note = "", busy = false;
     const set = list => { kept = list; const dt = new DataTransfer(); list.forEach(f => dt.items.add(f)); pics.files = dt.files; draw(); };
     const draw = () => {
       urls.forEach(u => URL.revokeObjectURL(u));
@@ -310,11 +310,15 @@
     pics.addEventListener("change", async () => {
       const chosen = [...pics.files];
       const vids = chosen.filter(ZB.isVideoFile), shots = chosen.filter(f => !ZB.isVideoFile(f));
-      const hasVideo = kept.some(ZB.isVideoFile);
+      // One video a comment, and one being made smaller at a time
+      const hasVideo = busy || kept.some(ZB.isVideoFile);
       note = vids.length && (hasVideo || vids.length > 1) ? "A comment can have 1 video." : "";
       set(ZB.keepPics([...kept, ...shots], -1));
+      if (busy) { pcount.textContent = "Making the video smaller…"; return; }
       if (!vids.length || hasVideo || !cancelBtn) return;
-      const r = await prepare(vids[0], t => { pcount.textContent = t; }, cancelBtn, form);
+      busy = true;
+      let r;
+      try { r = await prepare(vids[0], t => { pcount.textContent = t; }, cancelBtn, form); } finally { busy = false; }
       note = r.note;
       set(ZB.keepPics(r.file ? [...kept, r.file] : kept, -1));
     });

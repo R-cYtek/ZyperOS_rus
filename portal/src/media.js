@@ -41,11 +41,15 @@ export const isVideo = async f => isMp4(new Uint8Array(await f.slice(0, 12).arra
 // Boxes where a phone writes about the video (its place, its name, the
 // time): each becomes a "free" box of the same size with nothing in it, so
 // every offset in the file stays right. Looked for at the top, in moov and
-// in each trak. Null when the boxes do not add up or there is no moov.
+// in each trak. Each track's kind is read from trak > mdia > hdlr: data
+// tracks (a camera's GPS) keep their samples in mdat, so the caller refuses
+// any track that is not picture or sound. Null when the boxes do not add up
+// or there is no moov.
 const DROP = new Set(["udta", "meta", "uuid", "XMP_"]);
-export function scrubMp4(src) {
+export function readMp4(src) {
   const b = new Uint8Array(src), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  let moov = false;
+  let moov = false, track = null;
+  const tracks = [];
   const walk = (start, end, depth) => {
     for (let i = start; i < end;) {
       if (end - i < 8) return false;
@@ -55,20 +59,26 @@ export function scrubMp4(src) {
       else if (size === 0) size = end - i;
       if (size < head || i + size > end) return false;
       if (depth === 0 && type === "moov") moov = true;
-      if (DROP.has(type)) { b.set([0x66, 0x72, 0x65, 0x65], i + 4); b.fill(0, i + head, i + size); }
-      else if ((depth === 0 && type === "moov") || (depth === 1 && type === "trak")) { if (!walk(i + head, i + size, depth + 1)) return false; }
+      if (depth === 3) { if (type === "hdlr" && size >= head + 12) track.kind = String.fromCharCode(...b.subarray(i + head + 8, i + head + 12)); }
+      else if (DROP.has(type)) { b.set([0x66, 0x72, 0x65, 0x65], i + 4); b.fill(0, i + head, i + size); }
+      else if (depth === 0 && type === "moov") { if (!walk(i + head, i + size, 1)) return false; }
+      else if (depth === 1 && type === "trak") { track = { kind: null }; tracks.push(track); if (!walk(i + head, i + size, 2)) return false; }
+      else if (depth === 2 && type === "mdia") { if (!walk(i + head, i + size, 3)) return false; }
       i += size;
     }
     return true;
   };
-  return isMp4(b) && walk(0, b.length, 0) && moov ? b : null;
+  return isMp4(b) && walk(0, b.length, 0) && moov ? { bytes: b, tracks: tracks.map(t => t.kind) } : null;
 }
+export const scrubMp4 = src => { const r = readMp4(src); return r ? r.bytes : null; };
 export async function checkVideo(f) {
   if (!f || typeof f === "string" || !f.size) return { error: "Pick a video first." };
   if (f.size > VIDEO_MAX) return { error: "Videos can be 25 MB at most." };
   if (!(await isVideo(f))) return { error: "Videos can be MP4 or MOV." };
-  const bytes = scrubMp4(new Uint8Array(await f.arrayBuffer()));
-  return bytes ? { bytes, type: "video/mp4", ext: "mp4" } : { error: "That video could not be read. Try another one." };
+  const r = readMp4(new Uint8Array(await f.arrayBuffer()));
+  if (!r) return { error: "That video could not be read. Try another one." };
+  if (!r.tracks.every(k => k === "vide" || k === "soun")) return { error: "This video has a data track the Board cannot check. Add it from the Board's page in a current browser: it makes the video smaller and leaves that track out." };
+  return { bytes: r.bytes, type: "video/mp4", ext: "mp4" };
 }
 // A video on the page: its first frame until it plays
 export const videoTag = (key, label) => html`<video controls preload="metadata" playsinline src="${"/board/media/" + key}" aria-label="${label}"></video>`;
@@ -156,11 +166,12 @@ async function serveVideo(req, env, key, headers) {
   if (!h) return notFound();
   const size = h.size, base = { ...headers, "accept-ranges": "bytes" };
   const m = /^bytes=(\d*)-(\d*)$/.exec((req.headers.get("range") || "").trim());
-  if (m && (m[1] || m[2])) {
+  // A range that ends before it starts is no range (RFC 9110): the whole file
+  if (m && (m[1] || m[2]) && !(m[1] !== "" && m[2] !== "" && Number(m[2]) < Number(m[1]))) {
     let start, end;
     if (m[1] === "") { start = size - Math.min(Number(m[2]), size); end = size - 1; }
     else { start = Number(m[1]); end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1); }
-    if (start >= size || start > end) return new Response(null, { status: 416, headers: { ...base, "content-range": `bytes */${size}` } });
+    if (start >= size) return new Response(null, { status: 416, headers: { ...base, "content-range": `bytes */${size}` } });
     const o = await env.MEDIA.get(key, { range: { offset: start, length: end - start + 1 } });
     if (!o) return notFound();
     return new Response(o.body, { status: 206, headers: { ...base, "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) } });
