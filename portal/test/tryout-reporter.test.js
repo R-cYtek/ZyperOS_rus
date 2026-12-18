@@ -94,9 +94,9 @@ describe("10, 11: plurals and the confirm page", () => {
     await vote(id, await person("x"));
     const [c] = await aged("sami");
     const t = await text(call("/board/new", { method: "POST", cookie: c, form: { kind: "idea", title: "Swap buttons", handheld: "R36S" } }));
-    expect(t).toContain("1 vote ·");
+    expect(t).toContain("<span>1 vote</span>");
     expect(t).not.toContain("1 votes");
-    expect(t).toMatch(new RegExp(`<a href="/board/${id}" target="_blank"`));
+    expect(t).toMatch(new RegExp(`<a class="t" href="/board/${id}" target="_blank"`));
     expect(t).toContain("Back to edit");
     expect(ZB.similarHtml([{ id: 1, title: "x", votes: 1, status: "new" }])).toContain("1 vote ·");
   });

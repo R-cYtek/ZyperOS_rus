@@ -48,6 +48,13 @@ const COPY = {
   idea: { title: "What do you want ZyperOS to do?", body: "Say more: when would you use it?" },
 };
 
+// One item the post may be: a card with how close it is, its status, votes
+// and handheld, and This is mine too (the form) with what joining adds
+const meter = m => html`<span class="meter" title="How close it is to your post"><i aria-hidden="true">${[1, 2, 3, 4, 5].map(n => html`<b class="${Math.round(m / 20) >= n ? "on" : ""}"></b>`)}</i>${m}% like yours</span>`;
+export const simCard = (x, form, logs) => html`<li><div class="hd"><a class="t" href="${`/board/${x.id}`}" target="_blank" rel="noopener" title="Opens in a new tab">${x.title}</a>${x.match ? meter(x.match) : ""}</div>
+<p class="m2"><span class="${`chip ${x.status}`}">${STATUS[x.status]}</span><span>#${x.id}</span><span>${votesLabel(x.votes)}</span>${x.handheld ? html`<span>${x.handheld}</span>` : ""}</p>
+${form}<p class="what">Adds your vote${logs ? ", your details and your logs" : " and your details"}</p></li>`;
+
 export async function newPage(req, env, url, draft = {}, error = "") {
   const kind = draft.kind || url.searchParams.get("kind");
   const hhd = (kind === "bug" || kind === "idea") && !draft.kind ? fromHandheld(url) : null;
@@ -132,10 +139,11 @@ export async function sendNew(req, env, url) {
     const d = out.draft;
     return page({ title: "Is it one of these?", body: html`<h1>Is it one of these?</h1>
 <p class="sub">Your vote on one of these counts more than a second post, and you follow it to the release.</p>
-<ul class="simlist">${out.similar.map(s => html`<li><span><a href="${`/board/${s.id}`}" target="_blank" rel="noopener"><b>${s.title}</b></a><small>${s.match ? `${s.match}% like this · ` : ""}${votesLabel(s.votes)} · ${STATUS[s.status]}</small></span>
-<form method="post" action="/board/new">${Object.entries(d).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<input type="hidden" name="confirm" value="new"><input type="hidden" name="join" value="${s.id}"><button class="btn" type="submit" title="Vote for it, follow it, and add your details${d.t ? " and logs" : ""} to it">This is mine too</button></form></li>`)}</ul>
-<form method="post" action="/board/new" class="stack">${Object.entries(d).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
-<input type="hidden" name="confirm" value="new"><button class="btn pri full" type="submit">No, mine is new</button></form>
+<p class="yours">Your post: <b>${d.title}</b></p>
+<ul class="simc">${out.similar.map(x => simCard(x, html`<form method="post" action="/board/new">${Object.entries(d).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<input type="hidden" name="confirm" value="new"><input type="hidden" name="join" value="${x.id}"><button class="btn pri full" type="submit">This is mine too</button></form>`, !!d.t))}</ul>
+<div class="orline">or</div>
+<form method="post" action="/board/new">${Object.entries(d).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
+<input type="hidden" name="confirm" value="new"><button class="btn full" type="submit">No, mine is new</button></form>
 <p><a class="back" href="${`/board/new?kind=${d.kind}`}">‹ Back to edit</a></p>` });
   }
   if (out.status === 400) return newPage(req, env, url, { kind, ...Object.fromEntries(["title", "body", "handheld", "handheld_other", "board", "found_on", "installed", "restart", "hhq", "t"].map(k => [k, String(f.get(k) || "")])) }, out.error);
