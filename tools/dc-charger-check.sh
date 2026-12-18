@@ -58,7 +58,9 @@ grep -q "^#define RK_DC_ONLINE[[:space:]]*\"$ONLINE\"" src/device/r36s.c &&
 	ok "the R36S's launcher reads $ONLINE (RK_DC_ONLINE)" ||
 	bad "src/device/r36s.c does not set RK_DC_ONLINE to \"$ONLINE\""
 P=src/device/pixel2.c
-fn() { awk -v f="$1" 'index($0, f) == 1 { on = 1 } on { print } on && /^}/ { exit }' "$P"; }
+# A function's body, from its definition's line to its closing brace: a
+# declaration ahead of it (a line ending in ';') is not its start
+fn() { awk -v f="$1" 'index($0, f) == 1 && !/;[[:space:]]*$/ { on = 1 } on { print } on && /^}/ { exit }' "$P"; }
 fn 'static int charger_online(void)' | grep -q 'read_int(dc)' &&
 	ok "pixel2.c's charger_online reads RK_DC_ONLINE" ||
 	bad "pixel2.c's charger_online does not read RK_DC_ONLINE"
@@ -122,7 +124,7 @@ for f in src/device/*_profile.c; do
 	esac
 done
 M=src/main.c
-mfn() { awk -v f="$1" 'index($0, f) == 1 { on = 1 } on { print } on && /^}/ { exit }' "$M"; }
+mfn() { awk -v f="$1" 'index($0, f) == 1 && !/;[[:space:]]*$/ { on = 1 } on { print } on && /^}/ { exit }' "$M"; }
 mfn 'bool charge_limit_offered(void)' | grep -q 'return !plat_profile()->no_charge_limit && plat_charge_limit_supported();' &&
 	ok "charge_limit_offered takes the profile's fact and the driver's file" ||
 	bad "main.c's charge_limit_offered does not read no_charge_limit and plat_charge_limit_supported"
