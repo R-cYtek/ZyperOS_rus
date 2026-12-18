@@ -8,6 +8,7 @@ import { latestRun, quests } from "./runs.js";
 import { planChoices } from "./plans.js";
 import { TOY_ART } from "./gen/pixel.js";
 import { unclaimed } from "./founding.js";
+import { ASSET_V } from "./gen/assets.js";
 
 // Zyper's things on the Board's pixel grid: res/pixel/toys/ ("x": the shade
 // along an edge), shared with the launcher and the site
@@ -19,6 +20,9 @@ export function mark(name, size = 16) {
   return raw(`<svg class="pxm" viewBox="0 0 ${w} ${h}" width="${Math.round(size * w / h)}" height="${size}" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${d}"/>${o ? `<path fill="currentColor" fill-opacity=".55" d="${o}"/>` : ""}</svg>`);
 }
 const bone = s => mark("bone", s);
+// Each rank's pixel mark (res/pixel/ranks/, tools/board-art.py), in RANKS' order
+const RANK_ART = ["pup", "barker", "fetcher", "tracker", "guard", "leader"];
+export const rankMark = i => html`<img class="rkm" src="${`/board/rank-${RANK_ART[i]}.svg?v=${ASSET_V.rank}`}" alt="">`;
 const TAG = raw(`<svg class="t" viewBox="0 0 74 86" aria-hidden="true"><path fill="currentColor" d="M37 2c6 0 10 4 10 9v4h17c4 0 8 4 8 8v52c0 4-4 8-8 8H10c-4 0-8-4-8-8V23c0-4 4-8 8-8h17v-4c0-5 4-9 10-9z"/><circle cx="37" cy="11" r="4" fill="var(--ground)"/></svg>`);
 
 // What a bone was for, in words
@@ -67,7 +71,7 @@ export async function packBlock(env, personId, { own = false, maint = false } = 
   const rows = await latest(db, personId);
   const gates = next && next.needs ? [[`${next.at} bones`, t.all >= next.at], [next.needs, rankOf(1e9, f) > i]] : next ? [[`${next.at} bones`, t.all >= next.at]] : [];
   return html`<section class="pack" aria-label="Rank and bones">
-<div class="me"><div class="tagb">${TAG}<div class="in">${bone(14)}${r.name}</div></div>
+<div class="me"><div class="tagb">${TAG}<div class="in">${rankMark(i)}${r.name}</div></div>
 <div class="counts"><div><b>${bone(18)} ${t.all}</b> <span>bones in all</span></div><div><b>${bone(18)} ${t.season}</b> <span>this season</span></div></div></div>
 ${own && t.held ? html`<p class="small">${bone(12)} ${t.held} more on the way: they count once they are confirmed.</p>` : ""}
 ${next ? html`<div class="next"><p>Next: <b>${next.name}</b> at ${next.at} bones</p><span class="bar" role="img" aria-label="${`${t.all} of ${next.at} bones`}"><i style="${`width:${Math.min(100, Math.round(t.all * 100 / next.at))}%`}"></i></span>
@@ -135,7 +139,8 @@ export async function packPage(req, env) {
   all.sort((x, y) => y.n - x.n);
   const rows = all.slice(0, 30);
   const ranks = [];
-  for (const r of rows) ranks.push(RANKS[r.unclaimed ? rankOf(r.all, r.facts) : rankOf((await totals(db, r.id)).all, await facts(db, r.id))].name);
+  for (const r of rows) ranks.push(r.unclaimed ? rankOf(r.all, r.facts) : rankOf((await totals(db, r.id)).all, await facts(db, r.id)));
+  const rankLine = k => html`${rankMark(k)}${RANKS[k].name}`;
   const run = tab === "season" ? await latestRun(db) : null;
   const qs = run ? await quests(db, run.version) : [];
   // Your place: where you are, and the bones that pass the next person
@@ -144,18 +149,18 @@ export async function packPage(req, env) {
     : at === 0 ? html`<p class="place">You lead the pack with ${all[0].n} bones ${bone(14)}</p>`
     : html`<p class="place">You're #${at + 1} with ${all[at].n} bones. ${all[at - 1].n - all[at].n + 1} more to pass ${all[at - 1].name}.</p>`;
   // The podium: first in the middle, second on its left, third on its right
-  const step = (i, cls) => rows[i] ? html`<a class="${`step ${cls}${p && p.id === rows[i].id ? " you" : ""}`}"${rows[i].id ? html` href="${`/board/u/${rows[i].id}`}"` : html` title="Joins at their first sign-in"`}><span class="medal">${mark("bone", 26)}</span><b>${rows[i].name}</b><span class="rk">${ranks[i]}</span><span class="b">${bone(14)} ${rows[i].n}</span><span class="plinth">${i + 1}</span></a>` : html`<span class="${`step ${cls} empty`}"></span>`;
+  const step = (i, cls) => rows[i] ? html`<a class="${`step ${cls}${p && p.id === rows[i].id ? " you" : ""}`}"${rows[i].id ? html` href="${`/board/u/${rows[i].id}`}"` : html` title="Joins at their first sign-in"`}><span class="medal">${mark("bone", 26)}</span><b>${rows[i].name}</b><span class="rk">${rankLine(ranks[i])}</span><span class="b">${bone(14)} ${rows[i].n}</span><span class="plinth">${i + 1}</span></a>` : html`<span class="${`step ${cls} empty`}"></span>`;
   const keep = k => k === "season" ? "/board/pack" : `/board/pack?tab=${k}`;
   return page({ title: "The pack", person: p || null, crumb: "The pack", body: html`<h1>The pack of ${next}</h1>
 <nav class="chips" aria-label="Show">${Object.entries(TABS).map(([k, t]) => html`<a href="${keep(k)}"${k === tab ? html` aria-current="page"` : ""}>${t.label}</a>`)}</nav>
 <p class="sub">${TABS[tab].sub}</p>${place}
 ${rows.length ? html`<div class="podium">${step(1, "second")}${step(0, "first")}${step(2, "third")}</div><!-- /podium -->
-${rows.length > 3 ? html`<ol class="lead">${rows.slice(3).map((r, j) => html`<li class="${p && p.id === r.id ? "you" : ""}"><span class="pos">${j + 4}</span><a class="nm"${r.id ? html` href="${`/board/u/${r.id}`}"` : html` title="Joins at their first sign-in"`}><b>${r.name}</b><span>${ranks[j + 3]}${r.unclaimed ? " · from before the Board" : ""}</span></a><span class="b">${bone(14)} ${r.n}</span></li>`)}</ol>` : ""}`
+${rows.length > 3 ? html`<ol class="lead">${rows.slice(3).map((r, j) => html`<li class="${p && p.id === r.id ? "you" : ""}"><span class="pos">${j + 4}</span><a class="nm"${r.id ? html` href="${`/board/u/${r.id}`}"` : html` title="Joins at their first sign-in"`}><b>${r.name}</b><span>${rankLine(ranks[j + 3])}${r.unclaimed ? " · from before the Board" : ""}</span></a><span class="b">${bone(14)} ${r.n}</span></li>`)}</ol>` : ""}`
   : html`<p class="small">${tab === "season" ? "Nobody has bones this season yet." : "Nobody has bones here yet."}</p>`}
 <p class="small">At the release, everyone with bones this season goes into the release's thanks, and the top 3 get the Gold Ball.</p>
 ${run ? html`<h2 class="sm">Fetch quests for ${run.version}</h2>${qs.length ? html`<div class="quests">${qs.map(q => html`<a class="q" href="${`/board/t/${run.version}?hh=${encodeURIComponent(q.handheld)}`}"><b>${bone(14)}&times;2 Test ${q.n} on the ${q.handheld}</b><span>${q.title}. Nobody ran it there yet.</span></a>`)}</div>`
   : html`<p class="small">Every test has an answer on each handheld tested so far.</p>`}` : ""}
-<h2 class="sm">Ranks</h2><ul class="ranks">${RANKS.map(r => html`<li><b>${r.name}</b> <span>${r.at} bones${r.needs ? `, and ${r.needs}` : ""}</span></li>`)}</ul>
+<h2 class="sm">Ranks</h2><ul class="ranks">${RANKS.map((r, k) => html`<li>${rankMark(k)}<b>${r.name}</b> <span>${r.at} bones${r.needs ? `, and ${r.needs}` : ""}</span></li>`)}</ul>
 <p class="small">Bones come only from help that was confirmed: a bug or idea accepted, a fix shipped, a test report with logs. Votes, comments and posts give none.</p>` });
 }
 
