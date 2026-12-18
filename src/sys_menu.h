@@ -179,7 +179,7 @@ typedef enum {
 	PM_LIGHTS,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* About */
-	PM_ABOUT, PM_REPORT, PM_CONTROLS, PM_TOUR,
+	PM_TEST, PM_ABOUT, PM_REPORT, PM_IDEA, PM_CONTROLS, PM_TOUR,
 	PM_DEVTOOLS,
 	PM_ROWS
 } pm_row;
@@ -324,7 +324,8 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * together (a tab shows its own, but the build for every tab, PT_TABS, holds
  * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 was
  * room again. The two accounts in Connections made 47, and 48 is room again.
- * Report a Bug in About (1.1.2) made 49, and 52 is room again.
+ * Report a Bug in About (1.1.2) made 49, and 52 is room again; Test This
+ * Build and Suggest an Idea (1.1.2) made 51.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
 #define MENU_MAX_ROWS 52
@@ -355,6 +356,10 @@ _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
 #define XFER_NAME_WIFI  T(S_SYSMENU_XFER_WIFI)
 #define XFER_NAME_CABLE T(S_SYSMENU_XFER_CABLE)
 
+/* A value in **accent-ink** (src/panel.h's VCOL_EARNED, which this file
+ * does not see) */
+#define SM_VCOL_INK 1u
+
 /* Where the built rows' text lives. A row holds pointers, not copies, so the
  * strings a build formats have to outlive the build; the caller owns this and
  * keeps it alive as long as it keeps the rows. */
@@ -367,6 +372,9 @@ typedef struct {
 	/* the two accounts' values: Linked as and the name */
 	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
+	/* And each row's value color by place (menu_style's vcolors): SM_VCOL_INK
+	 * for Test This Build's name, 0 the rest */
+	unsigned vcol[MENU_MAX_ROWS];
 	/* And each row's choices by place (menu.h's menu_choice), copied from
 	 * the ones the caller gave by row (sys_ui's pm_choice and the rest), so
 	 * the runner opens an option row's list on A */
@@ -425,6 +433,12 @@ typedef struct {
 	 * a check that says nothing gets every row: a handheld with Developer
 	 * Mode on. */
 	bool        no_devtools;
+	/* Not a test build (src/testbuild_screen.h): no Test This Build row
+	 * (PM_TEST), About's first on one, its value the build's name
+	 * (`test_build`, "rc.3") in **accent-ink**. False means present, as
+	 * for the radios. */
+	bool        no_test_build;
+	const char *test_build;
 	/* On no network, the adapter can make one of its own for the transfer
 	 * (hotspot_available): the Wi-Fi row stays live, saying so. */
 	bool        hotspot;

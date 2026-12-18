@@ -318,6 +318,18 @@ EXTRA = {
     "report-failed": ("demo", "PS1", ["--report", "failed"]),
     "report-limit": ("demo", "PS1", ["--report", "limit"]),
     "report-what": ("demo", "PS1", ["--report", "what"]),
+    # MENU > About > Suggest an Idea: the code alone, B alone
+    "report-idea": ("demo", "PS1", ["--report", "idea"]),
+    # MENU > About > Test This Build, as a release candidate: About's tab
+    # with it first, its name in accent-ink; its screen at step 1, sending,
+    # not sent, the Board's limit, and the Last Step with logs and without
+    "menu-about-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
+    "testbuild-start": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "start"]),
+    "testbuild-sending": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "sending"]),
+    "testbuild-failed": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "failed"]),
+    "testbuild-limit": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "limit"]),
+    "testbuild-last": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "last"]),
+    "testbuild-last-off": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "last-off"]),
     "controls-0": ("demo", "PS1", ["--controls", "0"]),
     "controls-1": ("demo", "PS1", ["--controls", "1"]),
     "controls-2": ("demo", "PS1", ["--controls", "2"]),
@@ -788,7 +800,7 @@ CONFIRM_QUESTIONS = (
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "coreopts-reset", "report-metered")
+    "coreopts-reset", "report-metered", "test-start", "test-done", "test-done-off")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired

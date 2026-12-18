@@ -15,6 +15,8 @@
  * button hints at the foot. src/report_screen.c says what it shows, opens
  * and closes it as every panel; this draws it. */
 
+#define REPORT_STEPS 3
+
 typedef enum {
 	REPORT_LOGS_NONE,      /* no line: no Wi-Fi, so nothing about logs */
 	REPORT_LOGS_SENDING,   /* "Sending logs..." in **text-dim** */
@@ -35,6 +37,17 @@ typedef struct {
 	report_logs logs;
 	const char *status;    /* the status line's words, by `logs` */
 	const char *legend;    /* the key legend (src/keyhints.h) */
+	/* Test This Build's steps (src/testbuild_screen.h), in place of `line`
+	 * and `addr` (which still sets the column's width, so the code is as
+	 * large as Report a Bug's): numbered, `step_now` lit, the ones before
+	 * it ticked; 0 none */
+	int nsteps, step_now;
+	const char *step[REPORT_STEPS];
+	/* With REPORT_LOGS_SENDING, the progress bar under the status line,
+	 * `percent` of it filled (Test This Build's "Sending logs · N%") */
+	bool bar;
+	int percent;
+	bool code_dim;         /* the code faded to a quarter while the logs go */
 } reportpanel;
 
 /* Where the panel is, at rest, in the canvas's units */

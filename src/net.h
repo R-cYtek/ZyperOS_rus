@@ -175,6 +175,11 @@ int net_async_http(void);
 int net_async_ms(void);
 int net_async_exit(void);
 
+/* How far the file net_post_file_async sends has gone, 0 to 100, by curl's
+ * own progress bar (its stderr, a file beside the reply's): -1 for no
+ * upload in flight on the slot in use */
+int net_async_percent(void);
+
 /* Give up on whatever is in flight: kill it, reap it, and free the slot.
  *
  * For a caller that stops caring - a screen the player closed mid-fetch. Not

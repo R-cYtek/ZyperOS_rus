@@ -56,6 +56,7 @@
 #include "panel.h"
 #include "player2_screen.h"
 #include "report_screen.h"
+#include "testbuild_screen.h"
 #include "link_screen.h"
 #include "pminstall.h"
 #include "portload.h"
@@ -336,6 +337,7 @@ int shot_scraper = -1;
 int shot_about = -1;
 const char *shot_devtools;
 const char *shot_report;
+const char *shot_testbuild;
 /* --about-scroll F: the page scrolled F (0 to 1) of the way down, as Up and
  * Down would leave it, where it is taller than the panel. Left alone it is
  * the top, where it opens. */
@@ -1268,6 +1270,8 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
+	/* a test build's first start: its version */
+	case CQ_TEST_START: cq_text(q, out, n, item ? item : "1.1.2-rc.3"); break;
 	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
 	case CQ_DL_DELETE_VIDEOS: cq_text(q, out, n, mb525); break;
 	case CQ_DL_DELETE_SETS: cq_text(q, out, n, mb38); break;
@@ -2005,6 +2009,11 @@ static void shot_compose_once(app *a)
 	if (shot_report) {
 		ui_scrim(a->r, 0);
 		if (!report_shot(a, shot_report)) fprintf(stderr, "--report: no such state: %s\n", shot_report);
+		return;
+	}
+	if (shot_testbuild) {
+		ui_scrim(a->r, 0);
+		if (!testbuild_shot(a, shot_testbuild)) fprintf(stderr, "--testbuild: no such state: %s\n", shot_testbuild);
 		return;
 	}
 	if (shot_about >= 0) {
