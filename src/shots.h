@@ -24,6 +24,7 @@ extern int shot_tab_ms;
 extern const char *shot_look;
 extern const char *shot_look_page;
 extern int shot_homesys;        /* --homesys-page ROW: MENU > Home Systems' page, or -1 */
+extern int shot_ra;             /* --ra-page ROW: MENU > RetroAchievements' page, or -1 */
 extern int shot_lights;         /* --lights-page ROW: MENU > LED Lights' page, or -1 */
 extern const char *shot_sync;   /* --sync KIND: a page of Sync's (src/sync_screen.h), or NULL */
 extern int shot_lights_pick;    /* --lights-pick ROW: that row's list over it, or -1 */
@@ -107,6 +108,10 @@ extern float shot_about_scroll;
 /* --devtools WHAT: Developer Tools' list or one of its pages
  * (src/devtools_screen.h, devtools_shot); NULL for none */
 extern const char *shot_devtools;
+/* --report STATE: MENU > About > Report a Bug (src/report_screen.h) */
+extern const char *shot_report;
+/* --testbuild STATE: MENU > About > Test This Build (src/testbuild_screen.h) */
+extern const char *shot_testbuild;
 extern int shot_language;
 extern int shot_music_page;
 extern int shot_music_steps;

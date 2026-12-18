@@ -179,7 +179,7 @@ typedef enum {
 	PM_LIGHTS,
 	PM_STORAGE, PM_UPDATE, PM_CHANNEL,
 	/* About */
-	PM_ABOUT, PM_CONTROLS, PM_TOUR,
+	PM_TEST, PM_ABOUT, PM_REPORT, PM_IDEA, PM_CONTROLS, PM_TOUR,
 	PM_DEVTOOLS,
 	PM_ROWS
 } pm_row;
@@ -324,9 +324,11 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out);
  * together (a tab shows its own, but the build for every tab, PT_TABS, holds
  * them all); room for a few more. Game Names (2026-11-23) made 41, and 44 was
  * room again. The two accounts in Connections made 47, and 48 is room again.
+ * Report a Bug in About (1.1.2) made 49, and 52 is room again; Test This
+ * Build and Suggest an Idea (1.1.2) made 51.
  * The menu runner holds MENU_RUN_ROWS (src/menu_runner.h), which must stay at
  * least this. */
-#define MENU_MAX_ROWS 48
+#define MENU_MAX_ROWS 52
 
 /* The array every caller declares must hold every row a build can produce, and
  * on 2026-09-16 it stopped: PM_ROWS went to 13 against a cap of 12 when the
@@ -354,6 +356,10 @@ _Static_assert(MENU_MAX_ROWS >= SM_ROWS, "MENU_MAX_ROWS < SM_ROWS");
 #define XFER_NAME_WIFI  T(S_SYSMENU_XFER_WIFI)
 #define XFER_NAME_CABLE T(S_SYSMENU_XFER_CABLE)
 
+/* A value in **accent-ink** (src/panel.h's VCOL_EARNED, which this file
+ * does not see) */
+#define SM_VCOL_INK 1u
+
 /* Where the built rows' text lives. A row holds pointers, not copies, so the
  * strings a build formats have to outlive the build; the caller owns this and
  * keeps it alive as long as it keeps the rows. */
@@ -366,6 +372,9 @@ typedef struct {
 	/* the two accounts' values: Linked as and the name */
 	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
+	/* And each row's value color by place (menu_style's vcolors): SM_VCOL_INK
+	 * for Test This Build's name, 0 the rest */
+	unsigned vcol[MENU_MAX_ROWS];
 	/* And each row's choices by place (menu.h's menu_choice), copied from
 	 * the ones the caller gave by row (sys_ui's pm_choice and the rest), so
 	 * the runner opens an option row's list on A */
@@ -424,6 +433,12 @@ typedef struct {
 	 * a check that says nothing gets every row: a handheld with Developer
 	 * Mode on. */
 	bool        no_devtools;
+	/* Not a test build (src/testbuild_screen.h): no Test This Build row
+	 * (PM_TEST), About's first on one, its value the build's name
+	 * (`test_build`, "rc.3") in **accent-ink**. False means present, as
+	 * for the radios. */
+	bool        no_test_build;
+	const char *test_build;
 	/* On no network, the adapter can make one of its own for the transfer
 	 * (hotspot_available): the Wi-Fi row stays live, saying so. */
 	bool        hotspot;
@@ -447,6 +462,8 @@ typedef struct {
 	 * question again for it (What did you plug in?, DESIGN.md 11.36). */
 	bool        no_usb_power;
 	bool        usb_auto;
+	bool        usb_demand;    /* host_demand port: MENU > USB Accessories toggles Off/On */
+	bool        usb_host;
 	bool        no_usb_wait;   /* no plug waits: no USB Device row (every
 	                            * row shows with the struct zeroed, as the
 	                            * checks build it) */
@@ -655,6 +672,17 @@ typedef enum { SSP_NONE, SSP_ACCOUNT, SSP_STATUS, SSP_UNLINK } ssp_row;
 int sys_menu_ss_rows(bool have, const char *user, const char *status,
                      menu_row *out, ssp_row *ids);
 
+/* The RetroAchievements row's value, and its page's Account's: Sign in, Linked
+ * as and the name, or Sign in again. `name` NULL is signed out. */
+void sys_menu_ra_value(const char *name, bool again, char *out, size_t n);
+
+/* RetroAchievements' page: the account, and Progress Pop-ups, whether an
+ * achievement's count moving is said over the game (src/cheevos.h).
+ * `account` is sys_menu_ra_value's. */
+typedef enum { RAP_ACCOUNT, RAP_PROGRESS, RAP_ROWS } rap_row;
+int sys_menu_ra_rows(const char *account, bool popups, menu_row *out,
+                     rap_row *ids);
+
 /* SteamGridDB's page: the key, masked - its last four characters - and what
  * is known about it, Unlink, and where else a key can come from. `masked` is
  * NULL with no key; `state` is the status value ("works", "not checked",
@@ -700,9 +728,17 @@ int sys_menu_lights_rows(side_lights on, side_lights parts, menu_row *out, side_
  * (`zone_names`, `zones` of them, the profile's light_zones), On or Off,
  * stepped by Left, Right or A. `ids` gets each row's LR_* (LR_ZONE + k for
  * zone k), LR_NONE for the rule. Returns how many rows, the rule's too. */
-typedef enum { LR_NONE = -1, LR_COLOR, LR_EFFECT, LR_GLOW, LR_ZONE } lights_rest_row;
+typedef enum { LR_NONE = -1, LR_COLOR, LR_EFFECT, LR_GLOW, LR_ONE, LR_ZONE } lights_rest_row;
 #define LIGHTS_REST_ROWS (1 + 3 + SIDE_ZONES_MAX)
 int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int zones, menu_row *out, int *ids);
+
+/* ...or, where the lights are one LED whose tree names its colours
+ * (src/sidelights.h, side_one_read), a rule and Color (`colors`' low or
+ * high one, as the setting has it, side_one_name: "Green or Blue" where
+ * the board's low colour is not known), stepped by Left, Right or A between
+ * the two. `ids` gets LR_ONE for Color, LR_NONE for the rule. Returns how
+ * many rows, at most LIGHTS_REST_ROWS. */
+int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int *ids);
 
 /* MENU > Display > Home Systems' page (src/homesys.h): Favorites, Recents, Collections (with one) and Screenshots (with one),
  * a rule, then every system the card has games for (`names` and `tags`, `n`

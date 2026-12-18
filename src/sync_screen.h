@@ -3,8 +3,8 @@
 #define ZYPEROS_SYNC_SCREEN_H
 
 /* Sync's screens (DESIGN.md 11.83; src/syncd.h is the engine): MENU >
- * Connections > Sync, its page (Sync On or Off, Status, Devices, What Syncs,
- * Pair From Away), the Devices page (each device, Add a Handheld, Add a
+ * Connections > Sync, its page (Sync On or Off, Status, Sync Now, Devices,
+ * What Syncs), the Devices page (each device, Add a Handheld, Add a
  * Phone or Computer), What Syncs' switches, the pairing pages (the Link
  * Cable's panel: a large line, the six digits, what to do, three dots while
  * it waits), the question another handheld's ask brings up on the home, and
@@ -43,7 +43,9 @@ void sync_save_dir(app *a, int sys, int cursor, char *out, size_t n);
 
 /* Shots (--sync KIND): a made-up engine (syncd_shot), set before the start,
  * and the page KIND names drawn over the shelf, for tools/i18n-shots.py:
- * page, off, devices, what, handheld-looking, -list, -code, -waiting,
+ * page, off, page-up-to-date, page-now (Sync Now running), page-away,
+ * devices, devices-away and devices-seen-now (when each was last seen), what,
+ * handheld-looking, -list, -code, -waiting,
  * -paired, -no, incoming, incoming-waiting, computer-looking, -list, -on,
  * -linked, away-qr, away-text, away-asks, conflict, loading-getting,
  * loading-wifi, loading-bios, what-bios, needs-net, turn-on; value-* only the state, for MENU's row

@@ -21,9 +21,23 @@
 #include "brickpro_gpio.h"
 #include "../sidelights.h"   /* LIGHTS_ALL */
 #include "../fnswitch.h"    /* FNS_MUTE */
+#include "../i18n_ids.h"    /* S_LIGHTS_ZONE_TOP ... */
 
 /* The Brick's core options (src/device/brick_coreopts.c), in its image */
 extern const dev_default dev_coreopts_brick[];
+
+/* LED Lights' zones (src/device/profile.h, light_zones), as its own gauge
+ * file's FRAME_ZONES names them (plastron's
+ * board/brick/rootfs-overlay/etc/default/gauge.brickpro, from TrimUI's
+ * Brick Pro kernel): the two lights at the top of its face, each stick's
+ * ring, and the LEDs not on its face */
+static const dev_light_zone brickpro_zones_lit[] = {
+	{ "top",   S_LIGHTS_ZONE_TOP },
+	{ "left",  S_LIGHTS_ZONE_LEFT },
+	{ "right", S_LIGHTS_ZONE_RIGHT },
+	{ "back",  S_LIGHTS_ZONE_BACK },
+	{ NULL, 0 },
+};
 
 /* The A133's sensors, as the Brick's tree names their zones (its tree
  * includes the Brick's) */
@@ -100,13 +114,13 @@ const device_profile device_profile_brickpro = {
 	 * (no-sd), sdc2 the 8 GB eMMC (non-removable, no-sd), sdc3 off */
 	.card_slots = 1,
 	.screen_colors = true,
-	/* Its 23 LEDs on the Brick's controller (TrimUI's tree: led_count
-	 * 0x17), driven by the Brick's gauge; their order on the chain is not
-	 * yet seen on a unit */
+	/* Its LEDs on the Brick's controller (TrimUI's tree: led_count 0x17;
+	 * TrimUI's kernel drives 22), driven by the Brick's gauge with its own
+	 * board file, where each LED is as TrimUI's kernel lays them out */
 	.side_lights = LIGHTS_ALL,
-	/* RGB, with Color, Effect and Brightness at rest; no zones, since
-	 * which LED is where is not seen on a unit yet */
+	/* RGB, with Color, Effect and Brightness at rest, and its four zones */
 	.rgb_lights = true,
+	.light_zones = brickpro_zones_lit,
 	.wifi = DEV_WIFI_BUILTIN,
 	.thermal_zones = brickpro_zones,
 	/* The Brick's 3.40 V: the same AXP2202 and a 4.2 V cell; nothing

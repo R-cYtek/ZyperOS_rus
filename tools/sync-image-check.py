@@ -13,7 +13,7 @@ handheld's image cannot miss it either.
 The one image left out is one whose handheld has no way to a network for
 Sync to use, as its profile says: no Wi-Fi of its own or from an adapter
 (wifi, DEV_WIFI_NONE) and no port that can be a host, for an adapter or a
-phone's tethering (link_cable false). The G350's, today.
+phone's tethering (link_cable false).
 
     python3 tools/sync-image-check.py       (make check-sync)"""
 import re

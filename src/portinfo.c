@@ -2,6 +2,7 @@
 /* Which files on the Ports shelf are a port's own: src/portinfo.h says why. */
 #include "portinfo.h"
 #include "card2io.h"
+#include "macfiles.h"
 
 #include <dirent.h>
 #include <stdint.h>
@@ -137,7 +138,7 @@ bool pi_real_folder(const char *dir, const char *name, char *out, size_t n)
 		char p[PI_NAME * 3];
 		struct stat st;
 
-		if (e->d_name[0] == '.' || strcasecmp(e->d_name, name)) continue;
+		if (card_hidden_name(e->d_name) || strcasecmp(e->d_name, name)) continue;
 		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) continue;
 		if (card2io_lstat(p, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
 		snprintf(out, n, "%s", e->d_name);
@@ -191,7 +192,7 @@ int pi_scan(const char *dir, pi_port *out, int max)
 		struct stat st;
 		char *json;
 
-		if (e->d_name[0] == '.' || pi_runtime(e->d_name)) continue;
+		if (card_hidden_name(e->d_name) || pi_runtime(e->d_name)) continue;
 		if (snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
 		if (card2io_lstat(path, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
 		if (snprintf(path, sizeof path, "%s/%s/port.json", dir, e->d_name) >= (int)sizeof path) continue;

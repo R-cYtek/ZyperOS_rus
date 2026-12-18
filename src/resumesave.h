@@ -45,4 +45,10 @@
  * without the mark, or the same save. */
 bool rsv_save_changed(const char *state_path, const char *srm_path);
 
+/* True when the auto state at `state_path` has a save mark and the battery
+ * save at `srm_path` is the one in it: the two are one version of the game
+ * (Sync's Two Saves pairs each state with its own save so, src/syncconfl.h).
+ * False for a state without the mark, or another save. */
+bool rsv_made_with(const char *state_path, const char *srm_path);
+
 #endif

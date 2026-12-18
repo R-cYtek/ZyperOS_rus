@@ -88,6 +88,8 @@
     <string name="zy_board_clone_tested">O dArkOS roda nela. Ainda não testada com o ZyperOS.</string>
     <string name="zy_board_clone_untested">Ainda não testada com o ZyperOS nem com o dArkOS.</string>
     <string name="zy_board_hint_black">Se a tela ficar preta, escolha outra placa e instale de novo.</string>
+    <string name="zy_panel_title">Qual painel de tela o seu %1$s tem?</string>
+    <string name="zy_panel_sub">Os aparelhos vêm com um de dois painéis, e o cartão não sabe qual é o do seu. Se a tela ficar preta, instale de novo com o outro.</string>
 
     <!-- Which ZyperOS -->
     <string name="zy_source_title">Qual ZyperOS?</string>
@@ -143,6 +145,7 @@
     <string name="zy_review_erase_what">Tudo nele é apagado. Depois o %1$s para %2$s é colocado.</string>
     <string name="zy_review_update_what">%1$s substitui o sistema do cartão. Os jogos, a música e os saves ficam.</string>
     <string name="zy_review_board">Placa: %1$s.</string>
+    <string name="zy_review_panel">Painel de tela: %1$s.</string>
     <string name="zy_review_motor_added">motor de vibração adicionado</string>
     <string name="zy_review_motor">O motor de vibração que você adicionou funciona nos jogos, não o tempo todo.</string>
     <string name="zy_review_erase_tick">Apagar %1$s, %2$s</string>
@@ -192,6 +195,7 @@
     <string name="zy_finished_update_what">Coloque-o em %1$s e ligue. Os jogos, a música e os saves estão como estavam.</string>
     <string name="zy_finished_put_in">Coloque-o no seu console e ligue.</string>
     <string name="zy_finished_board">Se a tela ficar preta, escolha outra placa e instale de novo.</string>
+    <string name="zy_finished_panel">Se a tela ficar preta, instale de novo com o outro painel de tela.</string>
     <string name="zy_done">Pronto</string>
     <string name="zy_stopped">Parado</string>
     <string name="zy_stopped_nothing">Nada foi gravado.</string>
@@ -247,4 +251,9 @@
     <string name="zy_update_not_it">O download não é o ZyperOS Installer %1$s.</string>
     <string name="zy_update_err_sum">Não foi possível conferir o download: %1$s.</string>
     <string name="zy_update_busy">Um cartão está sendo gravado. Instale quando terminar.</string>
+    <string name="zy_board_kept">Uma atualização mantém a placa que o cartão tem agora. Escolha uma só para mudar.</string>
+    <string name="zy_review_board_kept">Placa: a que o cartão tem agora.</string>
+    <string name="zy_review_board_kept_named">Placa: a que o cartão tem agora, %1$s.</string>
+    <string name="zy_err_kept_value">O cartão tem uma linha de placa que este app não conhece (%1$s). Volte à etapa da placa e escolha a placa. Nada foi gravado.</string>
+    <string name="zy_err_kept_older">Esta imagem é mais antiga que a placa do cartão: ela não tem %1$s. Escolha um ZyperOS mais novo ou escolha a placa na etapa da placa. Nada foi gravado.</string>
 </resources>

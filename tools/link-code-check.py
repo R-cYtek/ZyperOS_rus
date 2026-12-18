@@ -226,9 +226,6 @@ def run(desk, tmp, device, shots):
         check(dw.until(lambda: wk.state().get('focus') == 'Continue'),
               f'{device}: MENU opens the in-game menu (on {wk.state().get("focus")!r})')
         if not wk.to('down', ROW, most=16):
-            if device == 'g350':
-                print(f'  {device}: no Link Cable row (no Wi-Fi link on it), not walked')
-                return
             check(False, f'{device}: the in-game menu has {ROW} (on {wk.state().get("focus")!r})')
             return
         walk(wk, llog_path, device, shots)

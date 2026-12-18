@@ -13,8 +13,9 @@
 # nothing else. FRAME_LEVEL is a lit channel, of the kernel's 60 at most
 # (TrimUI's own limit). FRAME_LEVELS are MENU > LED Lights' Brightness, Low,
 # Medium and High: half of it, it, and that limit. No FRAME_ZONES here: until
-# a tester has seen which LED is where, the Brick (and the Brick Pro, which
-# runs this file) offers no zones to turn off.
+# a tester has seen which LED is where, the Brick offers no zones to turn off.
+# The Brick Pro, which runs this image with its LEDs in other places, has its
+# own file beside this one (gauge.brickpro), read in its place.
 #
 # The Smart Pro runs the Brick's system with the same 23 LEDs in other
 # places: its own file (board/smartpro/rootfs-overlay/etc/default/gauge)

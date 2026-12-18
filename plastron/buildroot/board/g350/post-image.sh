@@ -9,4 +9,8 @@ BOARD_DIR=$(dirname "$0")
 cp "$BOARD_DIR/../px2/bootloader/u-boot-px2.bin" "$BINARIES_DIR/"
 cp "$BOARD_DIR/g350-boot.txt" "$BINARIES_DIR/"
 cp "$BOARD_DIR"/overlays/panel-*.dtbo "$BINARIES_DIR/"
+# USB Wi-Fi on AIC8800D80 adapters (package/aic8800): the root has the
+# driver for the chip's aliases, its firmware with each file's sum and the
+# eject configs for the USB drive they show first, or the image is not made
+python3 -I "$BR2_EXTERNAL_PX2_PATH/../scripts/aic8800-check.py" --target "$TARGET_DIR"
 sh "$BR2_EXTERNAL_PX2_PATH/board/zyperos/post-image-slots.sh" "$BOARD_DIR" "$BOARD_DIR/boot-slots.cmd"

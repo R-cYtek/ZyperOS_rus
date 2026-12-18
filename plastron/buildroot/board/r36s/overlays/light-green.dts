@@ -1,0 +1,18 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * The R36S's light, red while its line (gpio2 PB5) is high and green while it
+ * is low, on ZyperOS's R36S tree (rk3326-gameconsole-r36s-zyperos.dts), whose
+ * light names both colours it may have low ("green", "blue"). r36s-boot.txt's
+ * zy_light=green lays it on the tree after the panel's and the board's overlays
+ * (boot-slots.cmd), and MENU > LED Lights' Color names the colour.
+ *
+ * A board whose light is green while its line is low: my R36S-V21 (board
+ * R36S-V21 2024-12-18, panel 4v22), seen lit green with the line low, the
+ * light at rest on ZyperOS. Its stock trees name the line only as the BSP
+ * charger's bat_low_gpio, and no colour.
+ */
+&red_green_led {
+	led-low-color = "green";
+};

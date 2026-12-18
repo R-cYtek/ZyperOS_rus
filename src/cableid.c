@@ -3,10 +3,12 @@
 #include "cableid.h"
 
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
 #include <netinet/in.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -228,12 +230,162 @@ static bool read_word(const char *path, char *out, size_t n)
 	return word_of(buf, out, n) > 0;
 }
 
-/* A serial of zeros is no unit's */
-static bool all_zero(const char *s)
+/* A serial of zeros or of ones (f) is no unit's: a fuse block read as
+ * nothing, as some boot loaders write it */
+static bool all_same(const char *s)
 {
-	for (; *s; s++)
-		if (*s != '0') return false;
+	const char *p;
+
+	for (p = s; *p == '0'; p++) { }
+	if (!*p) return true;
+	for (p = s; *p == 'f' || *p == 'F'; p++) { }
+	return !*p;
+}
+
+/* `path` whole into `buf`, at most `n` bytes: its length, -1 when it cannot
+ * be read */
+static ssize_t read_all(const char *path, void *buf, size_t n)
+{
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	ssize_t got;
+
+	if (fd < 0) return -1;
+	got = read(fd, buf, n);
+	close(fd);
+	return got;
+}
+
+/* A device tree's string list (compatible: strings each ended by a NUL) has
+ * one that begins with `pre` and ends with `post` */
+static bool compat_has(const char *list, size_t len, const char *pre, const char *post)
+{
+	size_t at = 0;
+
+	while (at < len) {
+		const char *s = list + at;
+		size_t sl = strnlen(s, len - at);
+
+		if (sl >= strlen(pre) + strlen(post) && !strncmp(s, pre, strlen(pre)) &&
+		    !strncmp(s + sl - strlen(post), post, strlen(post)))
+			return true;
+		at += sl + 1;
+	}
+	return false;
+}
+
+/* The device tree's serial, where it is a unit's: not all zeros or ones,
+ * and not on a Rockchip SoC (cableid.h: plastron's U-Boot reads no OTP
+ * there, and its serial# is the same on every unit) */
+static bool dt_serial(const char *dt, char *out, size_t n)
+{
+	const char *slash = strrchr(dt, '/');
+	char path[320], compat[512];
+	ssize_t len;
+
+	if (!read_word(dt, out, n) || all_same(out)) goto none;
+	/* The compatible beside the serial, the root's */
+	if ((size_t)snprintf(path, sizeof path, "%.*scompatible", slash ? (int)(slash + 1 - dt) : 0, dt) >= sizeof path)
+		goto none;
+	len = read_all(path, compat, sizeof compat);
+	if (len > 0 && compat_has(compat, (size_t)len, "rockchip,", "")) goto none;
 	return true;
+none:
+	if (n) out[0] = '\0';
+	return false;
+}
+
+/* CRC-32 (IEEE 802.3, bits reflected) with no inversion before or after:
+ * U-Boot's crc32_no_comp and the kernel's crc32_le, with which Rockchip's
+ * U-Boot and kernel make the board's serial from the chip's id */
+static uint32_t crc32_plain(uint32_t crc, const uint8_t *p, size_t n)
+{
+	int k;
+
+	while (n--) {
+		crc ^= *p++;
+		for (k = 0; k < 8; k++) crc = crc & 1u ? (crc >> 1) ^ 0xedb88320u : crc >> 1;
+	}
+	return crc;
+}
+
+/* Where the "id" cell is in the nvmem device whose device tree node is
+ * `node`: its child id@N or cpu-id@N (px30.dtsi and rk3328.dtsi name it
+ * id, rk3288.dtsi, rk3399.dtsi, rk3568.dtsi and rk3588s.dtsi cpu-id), its
+ * reg one offset and one length, big-endian */
+static bool id_cell(const char *node, uint32_t *off, uint32_t *len)
+{
+	char path[600];
+	uint8_t reg[8];
+	struct dirent *e;
+	DIR *d = opendir(node);
+	bool ok = false;
+
+	if (!d) return false;
+	while (!ok && (e = readdir(d))) {
+		if (strncmp(e->d_name, "id@", 3) && strncmp(e->d_name, "cpu-id@", 7)) continue;
+		if ((size_t)snprintf(path, sizeof path, "%s/%s/reg", node, e->d_name) >= sizeof path ||
+		    read_all(path, reg, sizeof reg) != (ssize_t)sizeof reg)
+			continue;
+		*off = (uint32_t)reg[0] << 24 | (uint32_t)reg[1] << 16 | (uint32_t)reg[2] << 8 | reg[3];
+		*len = (uint32_t)reg[4] << 24 | (uint32_t)reg[5] << 16 | (uint32_t)reg[6] << 8 | reg[7];
+		ok = true;
+	}
+	closedir(d);
+	return ok;
+}
+
+bool cableid_soc_id(const char *nvmem, char *out, size_t n)
+{
+	struct dirent **devs = NULL;
+	int ndev, i, k;
+	bool ok = false;
+
+	if (n) out[0] = '\0';
+	if (!nvmem || n < 17 || (ndev = scandir(nvmem, &devs, NULL, alphasort)) < 0) return false;
+	for (i = 0; i < ndev; i++) {
+		char path[600], compat[256];
+		uint8_t id[16], low[8], high[8];
+		uint32_t off, len, lo, hi;
+		ssize_t cl;
+		int fd, ones = 0, zeros = 0;
+
+		if (ok || devs[i]->d_name[0] == '.') continue;
+		/* A path too long for `path` is no device of the kernel's */
+		if ((size_t)snprintf(path, sizeof path, "%s/%s/of_node/compatible", nvmem, devs[i]->d_name) >= sizeof path)
+			continue;
+		cl = read_all(path, compat, sizeof compat);
+		if (cl <= 0 || !(compat_has(compat, (size_t)cl, "rockchip,", "-otp") ||
+		                 compat_has(compat, (size_t)cl, "rockchip,", "-efuse")))
+			continue;
+		/* Sixteen bytes, as U-Boot's misc_init_r and rockchip-cpuinfo read */
+		if ((size_t)snprintf(path, sizeof path, "%s/%s/of_node", nvmem, devs[i]->d_name) >= sizeof path ||
+		    !id_cell(path, &off, &len) || len != sizeof id)
+			continue;
+		if ((size_t)snprintf(path, sizeof path, "%s/%s/nvmem", nvmem, devs[i]->d_name) >= sizeof path ||
+		    (fd = open(path, O_RDONLY | O_CLOEXEC)) < 0)
+			continue;
+		cl = pread(fd, id, sizeof id, (off_t)off);
+		close(fd);
+		if (cl != (ssize_t)sizeof id) continue;
+		for (k = 0; k < 16; k++) {
+			zeros += id[k] == 0x00;
+			ones += id[k] == 0xff;
+		}
+		/* A block never written reads as nothing */
+		if (zeros == 16 || ones == 16) continue;
+		/* rockchip_cpuid_set's mix: the odd bytes, then the even ones */
+		for (k = 0; k < 8; k++) {
+			low[k] = id[1 + 2 * k];
+			high[k] = id[2 * k];
+		}
+		lo = crc32_plain(0, low, sizeof low);
+		hi = crc32_plain(lo, high, sizeof high);
+		snprintf(out, n, "%08x%08x", (unsigned)hi, (unsigned)lo);
+		ok = true;
+	}
+	for (i = 0; i < ndev; i++) free(devs[i]);
+	free(devs);
+	return ok;
 }
 
 /* A made value as it is kept: sixteen hex digits */
@@ -287,14 +439,15 @@ static bool keep_at(const char *path, const char *value, char *out, size_t n)
 	return read_word(path, out, n) && made_ok(out);
 }
 
-bool cableid_serial(const char *dt, const char *const *keeps, int nkeeps, char *out, size_t n)
+bool cableid_serial(const char *nvmem, const char *dt, const char *const *keeps, int nkeeps, char *out, size_t n)
 {
 	unsigned char rnd[8];
 	char made[24], got[24];
 	int i, j, fd;
 	bool have = false;
 
-	if (dt && read_word(dt, out, n) && !all_zero(out)) return true;
+	if (nvmem && cableid_soc_id(nvmem, out, n)) return true;
+	if (dt && dt_serial(dt, out, n)) return true;
 	for (i = 0; i < nkeeps; i++)
 		if (keeps[i] && read_word(keeps[i], out, n) && made_ok(out)) {
 			/* The places before it given it too, where they have none: a

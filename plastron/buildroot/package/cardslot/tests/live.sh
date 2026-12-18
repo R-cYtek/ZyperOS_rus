@@ -5,7 +5,7 @@
 # sends, so each case attaches the card first and starts cardslot after (its
 # look at sysfs at its start, the same reading as an add). Real mounts, real
 # fsck.fat and e2fsck, the real FIFO and state file. Run it from this folder:
-#   docker run --rm --privileged -u 0 -v plastron-work:/work:ro -v $PWD/../src:/s:ro \
+#   docker run --rm --privileged -u 0 -v plastron-work:/work:ro -v $PWD/../src:/s:ro -v $PWD/fixtures:/f:ro \
 #     -v $PWD/live.sh:/live.sh:ro plastron-builder sh /live.sh
 set -u
 O=/work/release-output-r36s
@@ -119,4 +119,27 @@ echo "    /gba after: $(ls /mnt/SDCARD2/gba | wc -l) files; /snes: $(ls /mnt/SDC
 echo "    report: $(grep -- '---' /mnt/SDCARD/logs/second-card-check.txt | tail -2 | cut -c1-100 | tr '\n' '|')"
 stop
 echo "    after it, a read-only look: $(fsck.exfat -n rep.img 2>&1 | grep -c ERROR) error(s); /gba's files in its clusters: $(python3 /tmp/gbacount.py rep.img)"
-echo "== cardslot's own lines (its stderr, where /dev/kmsg is not writable)"; sed 's/^/  /' /tmp/cs.err | head -30
+echo "== the same damaged card after a Mac had it: Spotlight's index, fseventsd's log and Finder's files"
+echo "   written by a filesystem that trusts the bitmap, onto the clusters it calls free (/gba's)"
+gzip -dc /f/damaged.img.gz > mac.img; truncate -s 64M mac.img
+mkdir -p /tmp/macm; mount -t exfat -o loop mac.img /tmp/macm
+mkdir -p /tmp/macm/.Spotlight-V100/Store-V2/A1B2 /tmp/macm/.fseventsd /tmp/macm/gba/__MACOSX
+i=0; while [ $i -lt 8 ]; do head -c 32768 /dev/urandom > /tmp/macm/.Spotlight-V100/Store-V2/A1B2/0.indexArrays.$i; i=$((i+1)); done
+head -c 4096 /dev/urandom > /tmp/macm/.fseventsd/0000000000a1b2c3; : > /tmp/macm/.fseventsd/fseventsd-uuid
+head -c 4096 /dev/urandom > /tmp/macm/._cover.png; head -c 6148 /dev/urandom > /tmp/macm/.DS_Store
+umount /tmp/macm
+fsck.exfat -n mac.img > /tmp/mac-n.txt 2>&1
+echo "  a read-only look: status $?, $(grep -c ERROR /tmp/mac-n.txt) error(s); /gba's files in its clusters: $(python3 /tmp/gbacount.py mac.img)"
+start mac.img
+i=0; while [ "$(st)" != mounted ] && [ "$(st)" != failed ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+echo "  cardslot: $(st); $(sed -n 's/^\(fs\|kind\|refused\) /\1 /p' /run/cardslot/state | tr '\n' ' ')"
+echo "  the kernel: $(dmesg 2>/dev/null | grep -i exfat | tail -2 | tr '\n' '|')"
+echo "  /gba as it reads: $(ls /mnt/SDCARD2/gba 2>&1 | wc -l) entries"
+echo repair > /run/cardslot/ctl
+i=0; while [ "$(st)" != repairing ] && [ $i -lt 50 ]; do sleep 0.05; i=$((i+1)); done; echo "  repair asked: $(st)"
+i=0; while [ "$(st)" = repairing ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+echo "  then: $(st); $(sed -n 's/^\(repaired\|left\|refused\) /\1 /p' /run/cardslot/state | tr '\n' ' ')"
+echo "  /gba after: $(ls /mnt/SDCARD2/gba 2>&1 | grep -c '\.gba$') games; /snes: $(ls /mnt/SDCARD2/snes 2>&1 | wc -l)"
+stop
+echo "  after it, a read-only look: $(fsck.exfat -n mac.img 2>&1 | grep -c ERROR) error(s)"
+echo "== cardslot's own lines (its stderr, where /dev/kmsg is not writable)"; sed 's/^/  /' /tmp/cs.err | head -40

@@ -107,6 +107,18 @@
 #ifndef RK_GADGET
 #define RK_GADGET        "/sys/kernel/config/usb_gadget/px2"
 #endif
+/* The USB cable's link's one owner, where its board has one (RK_LINK_OWNER,
+ * its folder): plastron's usbrole, whose /etc/default/usbrole names the
+ * gadget (LINK_GADGET), the only writer of its UDC file and of the
+ * controller's soft_connect. It follows the cable's power, binds the gadget
+ * at each power-in for a computer to configure, and lets go of a charger's
+ * (src/linkowner.h), as on the TrimUI Brick and Smart Pro
+ * (src/device/brick.c): what is on the port is its word. Left out, the
+ * launcher binds the gadget itself and the port's PHY says what is on it:
+ * the Pixel 2's and the R36S's. A board whose port says nothing of its own
+ * names it (src/device/smartpros.c), and so does one whose port's role
+ * usbrole changes on demand (src/device/g350.c). File Transfer's way is
+ * another fact, the board's Wi-Fi (RK_WIFI_CHIP, plat_cable_way). */
 
 #include <dirent.h>
 #include <errno.h>
@@ -1849,6 +1861,34 @@ bool plat_usb_audio_present(void)
 #include "usbport.h"     /* the port's policy: plat_usb_port */
 
 #define CABLE_ADDR (plat_cable_id()->addr)
+
+static int charger_online(void);
+
+#if RK_WIFI_CHIP
+/* With Wi-Fi of the board's own (RK_WIFI_CHIP), as on the Brick: the link is
+ * the network the computer brought up, usb0's carrier, which a charger never
+ * brings, with the cable's power in (charger_online). Two small reads. */
+bool plat_cable_link(char *addr, size_t n)
+{
+	if (read_int("/sys/class/net/usb0/carrier") != 1 || charger_online() != 1) return false;
+	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
+	return true;
+}
+
+/* File Transfer's way, MENU's row and the screen it opens (xfer_cable_first),
+ * and the empty home's USB tile: a computer on the cable (plat_usb_peer), its
+ * link up or on its way. The role switch's read below is the way only where
+ * the one port is also the Wi-Fi adapter's, so a port that is not a host is
+ * the cable's: with Wi-Fi of its own, and a port with no role switch at all,
+ * the cable was the way with nothing on it, and Wi-Fi File Transfer was
+ * nowhere but the empty home (a Smart Pro S on 1.1.2-rc.3). */
+bool plat_cable_way(char *addr, size_t n)
+{
+	if (plat_usb_peer() != USB_PEER_COMPUTER) return false;
+	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
+	return true;
+}
+#else
 #define USB_ROLE   "/sys/class/usb_role/ff300000.usb-role-switch/role"
 
 bool plat_cable_link(char *addr, size_t n)
@@ -1860,36 +1900,79 @@ bool plat_cable_link(char *addr, size_t n)
 		if (read(fd, role, sizeof role - 1) < 0) role[0] = '\0';
 		close(fd);
 	}
-	/* A port that is a host by default (usbport.h) is a computer's cable
-	 * whenever nothing is plugged into it: File Transfer holds it then */
-	if (!strncmp(role, "host", 4) && !(plat_usb_port()->host_default && usbport_free())) return false;
+	/* A port that is a host by default or on demand (usbport.h) is a
+	 * computer's cable whenever nothing is plugged into it: File Transfer
+	 * holds it, or asks usbrole to leave its host mode, then */
+	if (!strncmp(role, "host", 4) && !((plat_usb_port()->host_default || plat_usb_port()->host_demand) && usbport_free())) return false;
 	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
 	return true;
 }
+#endif
 
 const char *plat_cable_addr(void) { return CABLE_ADDR; }
 
+static void link_setup(void);
+
+#ifdef RK_LINK_OWNER
+#include "linkowner.h"
+
+/* What usblink set (plat_usb_link's answer), as on the Brick: the owner
+ * binds the gadget by itself at each power-in for its probe, and keeps a
+ * computer's bound for the player's answer, so the gadget's being bound is
+ * not the launcher's link */
+static bool link_on;
+
+/* What is on the port, as the link's owner says its probe found it at this
+ * plug (linkowner.h): a computer configured the gadget it bound at the
+ * power-in, a charger never did. Each change said in the log, as on the
+ * Brick. The port says nothing itself here (the board's src/device file
+ * says why). */
+static usb_peer port_peer(void)
+{
+	static int      was = LINKOWNER_NONE;
+	static unsigned was_plug;
+	linkowner_state st;
+	int peer = linkowner_read(RK_LINK_OWNER, &st) ? st.peer : LINKOWNER_NONE;
+
+	if (peer != was || (peer != LINKOWNER_NONE && st.plug != was_plug)) {
+		if (peer == LINKOWNER_COMPUTER)
+			fprintf(stderr, "usb: a computer on the cable (plug %u)\n", st.plug);
+		else if (peer == LINKOWNER_CHARGER)
+			fprintf(stderr, "usb: a charger on the cable (plug %u)\n", st.plug);
+		else if (peer == LINKOWNER_NONE && was == LINKOWNER_COMPUTER)
+			fprintf(stderr, "usb: the cable came out\n");
+		was = peer;
+		was_plug = peer != LINKOWNER_NONE ? st.plug : 0;
+		/* The launcher's link on (Developer Mode) at a new computer's plug,
+		 * which the owner bound by itself (dev, want=on): no bind of the
+		 * launcher's for after_bind to finish, so usb0's address and udhcpd
+		 * come up here, only what is missing (plat_usb_link(1)) */
+		if (peer == LINKOWNER_COMPUTER && link_on && st.bound && st.want_on)
+			plat_usb_link(1);
+	}
+	return peer == LINKOWNER_COMPUTER ? USB_PEER_COMPUTER
+	     : peer == LINKOWNER_CHARGER ? USB_PEER_CHARGER : USB_PEER_NONE;
+}
+
+/* Developer Mode, for the owner: it keeps the link of a computer's plug
+ * bound with no launcher (a game's replug) while this says 1 */
+void plat_usb_developer(bool on)
+{
+	if (!linkowner_dev(RK_LINK_OWNER, on))
+		fprintf(stderr, "usb: Developer Mode not told to the link's owner (%s)\n", strerror(errno));
+}
+#else
 /* What is on the port, from the PHY's extcon (phy-rockchip-inno-usb2): its
  * charger detection marks a computer's port SDP or CDP and a wall charger
  * DCP, with or without the gadget bound, and USB-HOST is the ID pin of a host
  * cable. Every extcon's "state" is read, lines like "SDP=1". */
-static void link_setup(void);
-
-usb_peer plat_usb_peer(void)
+static usb_peer port_peer(void)
 {
 	DIR *d;
 	struct dirent *e;
 	bool host = false, data = false, dcp = false;
 	char in[8] = "";
 	int fd;
-
-	/* The link's work, at every look at the port: a job that ended said,
-	 * what was asked started (gadget.h) */
-	link_setup();
-	gadget_pump();
-	/* A port with a policy of its own says what is on it (usbport.h) */
-	if (plat_usb_port()->peer) return usbport_peer();
-
 	/* No power coming in is nothing on the port, whatever the extcon still
 	 * says: the RK817's input answers on its own interrupt, at once, where
 	 * the PHY's detection runs on a timer and could keep a quick replug's
@@ -1921,6 +2004,18 @@ usb_peer plat_usb_peer(void)
 	if (host) return USB_PEER_NONE;
 	if (data) return USB_PEER_COMPUTER;
 	return dcp ? USB_PEER_CHARGER : USB_PEER_NONE;
+}
+#endif
+
+usb_peer plat_usb_peer(void)
+{
+	/* The link's work, at every look at the port: a job that ended said,
+	 * what was asked started (gadget.h) */
+	link_setup();
+	gadget_pump();
+	/* A port with a policy of its own says what is on it (usbport.h) */
+	if (plat_usb_port()->peer) return usbport_peer();
+	return port_peer();
 }
 
 /* The gadget plastron's S40usbgadget makes (RK_GADGET), bound to the
@@ -2212,7 +2307,13 @@ static void after_bind(void)
 }
 
 /* The gadget's link (gadget.h): asked for and never waited on; its writes
- * in hwput's child */
+ * in hwput's child, or the owner's to make where the board has one
+ * (RK_LINK_OWNER) */
+#ifdef RK_LINK_OWNER
+#define LINK_OWNER RK_LINK_OWNER
+#else
+#define LINK_OWNER NULL
+#endif
 static void link_setup(void)
 {
 	static bool done;
@@ -2220,7 +2321,7 @@ static void link_setup(void)
 	if (done) return;
 	done = true;
 	gadget_init(&(gadget_cfg){ NULL, "/sys/class/udc", GADGET_UDC, NULL, "usb0", CABLE_PEER, true,
-	                           after_bind, plat_now_ms, NULL });
+	                           after_bind, plat_now_ms, LINK_OWNER });
 }
 
 /* A gadget usbrole bound at the computer's power (plastron's
@@ -2237,7 +2338,12 @@ bool plat_usb_link(int op)
 	bool on;
 
 	link_setup();
+#ifdef RK_LINK_OWNER
+	if (op < 0) return link_on;
+	on = link_on = gadget_link(op);
+#else
 	on = gadget_link(op);
+#endif
 	if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
 	/* let go: usb0 down, its address off and udhcpd stopped
 	 * (cable_netdev_down), so a gadget usbrole binds at the next computer's

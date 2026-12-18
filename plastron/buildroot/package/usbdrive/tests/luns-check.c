@@ -361,6 +361,46 @@ int main(int argc, char **argv)
 	CHECK(luns_on(G, both, 0) == 0 && luns_on(G, both, LUNS_MAX + 1) == 0 && !there(FN),
 	      "made with no drive, or with more than LUNS_MAX");
 
+	printf("the drive's serial: the NCM address's 12 hex digits while it is a drive, then empty again\n");
+	{
+		char sn[64];
+
+		fresh();
+		mkdir(at("strings"), 0755);
+		mkdir(at("strings/0x409"), 0755);
+		mkdir(at("functions/ncm.usb0"), 0755);
+		/* As configfs shows them: an unset serial reads as an empty line,
+		 * dev_addr as the kernel's %pM */
+		put(at("strings/0x409/serialnumber"), "\n");
+		put(at("functions/ncm.usb0/dev_addr"), "02:e5:65:03:35:01\n");
+		CHECK(luns_serial_on(G) == 1, "no serial written from a good address");
+		get(at("strings/0x409/serialnumber"), sn, sizeof sn);
+		CHECK(!strcmp(sn, "02E565033501") && strlen(sn) == LUNS_SERIAL_LEN,
+		      "the serial is \"%s\", not the address's 12 hex digits in capitals", sn);
+		CHECK(luns_serial_off(G), "the serial not taken back");
+		get(at("strings/0x409/serialnumber"), sn, sizeof sn);
+		CHECK(!sn[0], "the serial is \"%s\" after the drive, not empty as the gadget had it", sn);
+
+		/* A gadget with a serial of its own keeps it */
+		put(at("strings/0x409/serialnumber"), "ABCDEF0123456789\n");
+		CHECK(luns_serial_on(G) == 0, "a gadget's own serial not left alone");
+		get(at("strings/0x409/serialnumber"), sn, sizeof sn);
+		CHECK(!strcmp(sn, "ABCDEF0123456789"), "a gadget's own serial changed to \"%s\"", sn);
+
+		/* No address, or one not as the kernel writes it: nothing written */
+		static const char *const bad[] = { "", "02:e5:65:03:35", "02:e5:65:03:35:0g", "02-e5-65-03-35-01",
+						   "02:e5:65:03:35:01:02", "02e5:65:03:35:01:" };
+		for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+			put(at("strings/0x409/serialnumber"), "\n");
+			put(at("functions/ncm.usb0/dev_addr"), bad[i]);
+			CHECK(luns_serial_on(G) == -1, "a serial made from \"%s\"", bad[i]);
+			get(at("strings/0x409/serialnumber"), sn, sizeof sn);
+			CHECK(!sn[0], "\"%s\" written from the address \"%s\"", sn, bad[i]);
+		}
+		remove(at("functions/ncm.usb0/dev_addr"));
+		CHECK(luns_serial_on(G) == -1, "a serial made with no NCM function");
+	}
+
 	if (fails) {
 		printf("luns-check: %d failed\n", fails);
 		return 1;

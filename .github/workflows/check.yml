@@ -47,12 +47,12 @@ jobs:
       # .dtbo is dtc's build of its .dts); Chrome for the portal and the
       # play page is the runner's own (tools/readme-shots.py finds
       # google-chrome)
-      - name: SDL2, SQLite, xz, ALSA, curl, OpenSSL, BusyBox and dtc for the host launcher, Diatom and the checks
+      - name: SDL2, SQLite, xz, ALSA, curl, OpenSSL, BusyBox, dtc and the GPU headers (check-diatom-ports) for the host launcher, Diatom and the checks
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq pkg-config libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev \
             libsqlite3-dev liblzma-dev zlib1g-dev libasound2-dev libcurl4-openssl-dev libssl-dev \
-            busybox device-tree-compiler
+            busybox device-tree-compiler libegl-dev libgles-dev libgbm-dev libdrm-dev
 
       - uses: actions/setup-python@v5
         with:

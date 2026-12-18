@@ -3,7 +3,9 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "cheevos.h"
 #include "confirmq.h"
+#include "db.h"
 #include "design.h"
 #include "net.h"
 #include "panel.h"
@@ -34,9 +36,10 @@
  * address in particular has nowhere else to live: the Wi-Fi screen names the
  * network, and short of asking the router there is no way to find out what
  * address the device took. */
-/* MENU > Connections' two account rows (DESIGN.md 11.53): the row is the
- * account's page. Its value says where the account is, and its A asks once
- * on a linked one (Unlink, Sign Out) and opens the sign-in on the others.
+/* MENU > Connections' two account rows (DESIGN.md 11.53). The value says
+ * where the account is. A on ScreenScraper, and on the Account row of
+ * RetroAchievements' page, asks once on a linked one (Unlink, Sign Out) and
+ * opens the sign-in on the others.
  *
  * Beyond the account itself, the row knows one thing: the last sign-in from
  * it was refused, or RetroAchievements refused the account in a download. It
@@ -168,11 +171,11 @@ menu_result ss_account_row(app *a)
 	return MENU_CHANGED;
 }
 
-/* A on the RetroAchievements row: Sign Out, asked once, on an account that
- * works (earned achievements stay on the account, unlocks still waiting stay
- * in their queue for the next sign-in); the sign-in on any other, a refused
- * one too. */
-menu_result ra_account_row(app *a)
+/* A on RetroAchievements' Account row: Sign Out, asked once, on an account
+ * that works (earned achievements stay on the account, unlocks still waiting
+ * stay in their queue for the next sign-in); the sign-in on any other, a
+ * refused one too. */
+static menu_result ra_account_row(app *a)
 {
 	char q[512];
 
@@ -182,6 +185,69 @@ menu_result ra_account_row(app *a)
 	ra_sign_out();
 	g_ra_again = false;
 	return MENU_CHANGED;
+}
+
+/* MENU > Connections > RetroAchievements: the account, and Progress Pop-ups */
+static int ra_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	static char account[96];
+	rap_row ids[RAP_ROWS];
+
+	(void)ctx;
+	(void)max;
+	*heading = "RetroAchievements";
+	sys_menu_ra_value(ra_signed_in() ? ra_user() : NULL, g_ra_again, account, sizeof account);
+	return sys_menu_ra_rows(account, chv_progress_popups(), rows, ids);
+}
+
+static menu_result ra_key(app *a, void *ctx, in_button key, int sel)
+{
+	menu_result *said = ctx, r;
+	menu_row rows[RAP_ROWS];
+	rap_row ids[RAP_ROWS];
+
+	if (key != IN_LEFT && key != IN_RIGHT && key != IN_ACCEPT) return MENU_STAY;
+	if (sel < 0 || sel >= sys_menu_ra_rows(NULL, false, rows, ids)) return MENU_STAY;
+	if (ids[sel] == RAP_PROGRESS) {
+		chv_progress_popups_set(!chv_progress_popups());
+		db_set_str(db_dev(), CHV_POPUPS_KEY, chv_progress_popups() ? "on" : "off");
+		return MENU_STAY;
+	}
+	if (key != IN_ACCEPT) return MENU_STAY;
+	r = ra_account_row(a);
+	if (r == MENU_CHANGED || r == MENU_FAILED) *said = r;
+	return r;
+}
+
+/* Says how the account went, for Zyper in the top menu, as sgdb_screen does */
+menu_result ra_screen(app *a)
+{
+	static const unsigned char sound[RAP_ROWS] = { [RAP_PROGRESS] = MENU_SND_RING };
+	menu_result said = MENU_STAY;
+
+	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a),
+	                           .sound = sound },
+	         ra_build, ra_key, &said);
+	return said;
+}
+
+void ra_shot_draw(app *a, int row)
+{
+	menu_row rows[RAP_ROWS];
+	const char *heading;
+	int n = ra_build(NULL, rows, RAP_ROWS, &heading);
+
+	ui_scrim(a->r, 0);
+	menu_draw(a, heading, rows, n, row >= 0 && row < n ? row : 0, menu_std_width(a), MENU_ZYPEROS);
+}
+
+/* Progress Pop-ups as saved. Once, as the launcher starts. */
+void progress_popups_load(void)
+{
+	char v[8];
+
+	db_get_str(db_dev(), CHV_POPUPS_KEY, v, sizeof v, "on");
+	chv_progress_popups_set(strcmp(v, "off") != 0);
 }
 
 /* MENU > SteamGridDB: the key for Box Art's last source (src/sgdb.h).

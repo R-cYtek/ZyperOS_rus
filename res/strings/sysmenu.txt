@@ -1854,8 +1854,21 @@ ko = 연결
 
 # ---- Scraper > ScreenScraper ------------------------------------------------
 
+[sysmenu.progress_popups]
+note = A row on RetroAchievements' page (MENU > Connections), under Account: whether a pop-up over the game says each step of an achievement that counts ("74 / 100"). On or Off.
+en = Progress Pop-ups
+zh-Hans = 进度提示
+es = Avisos de progreso
+pt-BR = Avisos de progresso
+fr = Alertes de progression
+de = Fortschrittshinweise
+ja = 進捗の通知
+it = Avvisi sui progressi
+vi = Thông báo tiến độ
+ko = 진행률 알림
+
 [sysmenu.ss_account]
-note = ScreenScraper's page: the account's row; its value is the user name
+note = ScreenScraper's page: the account's row; its value is the user name. RetroAchievements' page too: its value is Sign in, Linked as and the name, or Sign in again
 en = Account
 zh-Hans = 账号
 es = Cuenta

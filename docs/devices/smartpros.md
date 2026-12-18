@@ -8,9 +8,9 @@ two sticks, an FN switch and HOME, in the Smart Pro's body. ZyperOS runs
 from its own microSD card and never writes to the handheld's eMMC: take the
 card out and it starts TrimUI's system again.
 
-Its device id is `smartpros`. It is in testing and **has not started on a
-unit yet**: everything below is built from TrimUI's own firmware and other
-people's notes, and nothing is seen on a Smart Pro S.
+Its device id is `smartpros`. From 1.1.2 a release carries it. Everything
+below was built from TrimUI's own firmware and other people's notes, then
+run on a tester's unit from 1.1.2's release candidates.
 
 ## Tried on a real Smart Pro S
 
@@ -187,8 +187,7 @@ firmware into `~/smartpros-runtime`, each checked. The image is
 ### Writing it
 
 From 1.1.2's release candidates a release carries its image
-(`config/devices`), in testing: ZyperOS Installer's pick says In testing, as
-the site's list does, until someone has run it. The installer writes the
+(`config/devices`). The installer writes the
 release's image, or an image file, and puts ARM's Mali library in the boot
 partition's `closed/`. Without it nothing draws, and the card's
 `zyperos-no-start.txt` says why.

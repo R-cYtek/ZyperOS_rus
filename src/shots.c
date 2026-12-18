@@ -49,11 +49,14 @@
 #include "nowplaying_looks.h"
 #include "nowplaying_screen.h"
 #include "homesys_screen.h"
+#include "signin_screen.h"
 #include "shots_screen.h"
 #include "levels.h"
 #include "osdbar.h"
 #include "panel.h"
 #include "player2_screen.h"
+#include "report_screen.h"
+#include "testbuild_screen.h"
 #include "link_screen.h"
 #include "pminstall.h"
 #include "portload.h"
@@ -125,6 +128,7 @@ int shot_tab_from = -1, shot_tab_ms;
  * Screen Colors' or its Look's list (DESIGN.md 11.42), the cursor on `row` */
 const char *shot_look, *shot_look_page;
 int shot_homesys = -1;     /* --homesys-page ROW: MENU > Home Systems' page */
+int shot_ra = -1;          /* --ra-page ROW: MENU > RetroAchievements' page */
 int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_lights_pick = -1; /* --lights-pick ROW: that row's list over it (--pick-at for its cursor) */
 const char *shot_sync;     /* --sync KIND: a page of Sync's (src/sync_screen.h) */
@@ -332,6 +336,8 @@ int shot_sgdb = -1;
 int shot_scraper = -1;
 int shot_about = -1;
 const char *shot_devtools;
+const char *shot_report;
+const char *shot_testbuild;
 /* --about-scroll F: the page scrolled F (0 to 1) of the way down, as Up and
  * Down would leave it, where it is taller than the panel. Left alone it is
  * the top, where it opens. */
@@ -1264,6 +1270,8 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
+	/* a test build's first start: its version */
+	case CQ_TEST_START: cq_text(q, out, n, item ? item : "1.1.2-rc.3"); break;
 	case CQ_COLLECT_DELETE: cq_text(q, out, n, item ? item : "Couch Co-op"); break;
 	case CQ_DL_DELETE_VIDEOS: cq_text(q, out, n, mb525); break;
 	case CQ_DL_DELETE_SETS: cq_text(q, out, n, mb38); break;
@@ -1998,6 +2006,16 @@ static void shot_compose_once(app *a)
 		if (!devtools_shot(a, shot_devtools)) fprintf(stderr, "--devtools: no such page: %s\n", shot_devtools);
 		return;
 	}
+	if (shot_report) {
+		ui_scrim(a->r, 0);
+		if (!report_shot(a, shot_report)) fprintf(stderr, "--report: no such state: %s\n", shot_report);
+		return;
+	}
+	if (shot_testbuild) {
+		ui_scrim(a->r, 0);
+		if (!testbuild_shot(a, shot_testbuild)) fprintf(stderr, "--testbuild: no such state: %s\n", shot_testbuild);
+		return;
+	}
 	if (shot_about >= 0) {
 		static about_view v;
 		static bool made;
@@ -2068,6 +2086,7 @@ static void shot_compose_once(app *a)
 	}
 	if (shot_look_page) shot_draw_look(a);
 	if (shot_homesys >= 0) homesys_shot_draw(a, shot_homesys);
+	if (shot_ra >= 0) ra_shot_draw(a, shot_ra);
 	if (shot_lights >= 0) lights_shot_draw(a, shot_lights);
 	if (shot_sync) sync_shot(a, shot_sync);
 	if (shot_lights_pick >= 0) {

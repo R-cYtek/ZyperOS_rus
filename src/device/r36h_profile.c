@@ -90,6 +90,7 @@ const device_profile device_profile_r36h = {
 	 * bat_low_gpio, gpio2 PB5); the V20's has none, as the R36S V12's.
 	 * Not yet seen lit on an R36H */
 	.side_lights = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER),
+	.one_light = true,
 	/* No radio of its own (its trees have none); a USB adapter on the OTG
 	 * port, as the R36S takes one */
 	.wifi = DEV_WIFI_ADAPTER,

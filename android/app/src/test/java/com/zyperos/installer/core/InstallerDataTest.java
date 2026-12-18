@@ -172,4 +172,31 @@ public class InstallerDataTest {
         assertTrue(d.handheld("pixel2").ports);
         assertEquals("TG4040 only", d.handheld("brickpro").note);
     }
+
+    /** Two handhelds' units come with one of two screen panels: the first row is the card's own default */
+    @Test
+    public void theScreenPanelsOfTheHandheldsThatHaveThem() throws Exception {
+        InstallerData d = Repo.data();
+        InstallerData.Panels g = d.panels("g350");
+        assertEquals("g350-boot.txt", g.bootTxt);
+        assertEquals("zy_panel", g.key);
+        assertEquals(2, g.rows.size());
+        assertEquals("g350-panel0", g.rows.get(0).id);
+        assertNull(g.rows.get(0).panel);
+        assertFalse(g.rows.get(0).writes());
+        assertEquals("1", g.rows.get(1).panel);
+        assertEquals("overlays/panel-1.dtbo", g.rows.get(1).file);
+        assertTrue(g.rows.get(1).writes());
+        InstallerData.Panels s = d.panels("rg35xxsp");
+        assertEquals("rg35xxsp-boot.txt", s.bootTxt);
+        assertNull(s.rows.get(0).panel);
+        assertEquals("v2", s.rows.get(1).panel);
+        assertEquals("a/rg35xxsp-v2panel.dtb", s.rows.get(1).file);
+        assertEquals("rg35xxsp-v2", s.row("rg35xxsp-v2").id);
+        assertNull(s.row("g350-panel1"));
+        // The rest have none to pick
+        assertNull(d.panels("pixel2"));
+        assertNull(d.panels("r36s"));
+        assertNull(d.panels(null));
+    }
 }

@@ -1,0 +1,23 @@
+# The TrimUI Smart Pro S's USB-C port (package/usbrole), over the Brick's
+# defaults, which this board's root takes too.
+#
+# A device for good: its tree keeps the port the gadget's alone (usbc0's
+# usb_port_type 0, the HUSB311 Type-C chip and the OTG port's host off), and
+# its kernel has no Allwinner otg manager, so there is no role to set. Nothing
+# on the port says what is plugged into it either: no role switch, no PHY
+# charger detection (the only extcon is the AXP2202's, a headphone mark), the
+# AXP2202's BC1.2 off. And the gadget controller takes VBUS as always there
+# (Allwinner's sunxi_udc_bsp_init forces it valid), as the Brick's: a gadget
+# the launcher bound before the cable's power did not reach a computer
+# plugged in after it, one bound after the power did (1.1.2-rc.3).
+#
+# So usbrole is the gadget's link's one owner, as on the Smart Pro, whose
+# port is the same controller on the same power chip: the only writer of the
+# gadget's UDC and of the controller's soft_connect. It follows the cable's
+# power (SUPPLY), binds the gadget at each power-in for a computer to
+# configure, lets a charger's go, and says which (link.h); ZyperOS asks it
+# (/run/usbrole/linkreq, src/device/smartpros.c). The gadget is usbgadget's
+# (the Brick's /etc/init.d/usbgadget), made at boot and never bound there.
+ROLE=device
+SUPPLY=axp2202-usb
+LINK_GADGET=/sys/kernel/config/usb_gadget/brick

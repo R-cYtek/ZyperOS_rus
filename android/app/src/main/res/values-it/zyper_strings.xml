@@ -88,6 +88,8 @@
     <string name="zy_board_clone_tested">dArkOS funziona. Non ancora provata con ZyperOS.</string>
     <string name="zy_board_clone_untested">Non ancora provata con ZyperOS né con dArkOS.</string>
     <string name="zy_board_hint_black">Se lo schermo resta nero, scegli un\'altra scheda madre e installa di nuovo.</string>
+    <string name="zy_panel_title">Quale pannello dello schermo ha il tuo %1$s?</string>
+    <string name="zy_panel_sub">Gli esemplari hanno uno di due pannelli, e la scheda non può sapere quale sia il tuo. Se lo schermo resta nero, installa di nuovo con l\'altro.</string>
 
     <!-- Which ZyperOS -->
     <string name="zy_source_title">Quale ZyperOS?</string>
@@ -143,6 +145,7 @@
     <string name="zy_review_erase_what">Tutto ciò che contiene viene cancellato. Poi ci va %1$s per %2$s.</string>
     <string name="zy_review_update_what">%1$s sostituisce il sistema sulla scheda. Giochi, musica e salvataggi restano.</string>
     <string name="zy_review_board">Scheda madre: %1$s.</string>
+    <string name="zy_review_panel">Pannello dello schermo: %1$s.</string>
     <string name="zy_review_motor_added">motore di vibrazione aggiunto</string>
     <string name="zy_review_motor">Il motore di vibrazione che hai aggiunto gira nei giochi, non sempre.</string>
     <string name="zy_review_erase_tick">Cancella %1$s, %2$s</string>
@@ -192,6 +195,7 @@
     <string name="zy_finished_update_what">Mettila in %1$s e accendila. Giochi, musica e salvataggi sono come prima.</string>
     <string name="zy_finished_put_in">Mettila nella tua console e accendila.</string>
     <string name="zy_finished_board">Se lo schermo resta nero, scegli un\'altra scheda madre e installa di nuovo.</string>
+    <string name="zy_finished_panel">Se lo schermo resta nero, installa di nuovo con l\'altro pannello dello schermo.</string>
     <string name="zy_done">Fatto</string>
     <string name="zy_stopped">Fermato</string>
     <string name="zy_stopped_nothing">Non è stato scritto nulla.</string>
@@ -247,4 +251,9 @@
     <string name="zy_update_not_it">Il download non è ZyperOS Installer %1$s.</string>
     <string name="zy_update_err_sum">Impossibile controllare il download: %1$s.</string>
     <string name="zy_update_busy">È in corso la scrittura di una scheda. Installa quando ha finito.</string>
+    <string name="zy_board_kept">Un aggiornamento mantiene la scheda madre che la scheda ha ora. Sceglierne una solo per cambiarla.</string>
+    <string name="zy_review_board_kept">Scheda madre: quella che la scheda ha ora.</string>
+    <string name="zy_review_board_kept_named">Scheda madre: quella che la scheda ha ora, %1$s.</string>
+    <string name="zy_err_kept_value">La scheda ha una riga di scheda madre che questa app non conosce (%1$s). Torna al passo della scheda madre e scegli la scheda madre. Non è stato scritto nulla.</string>
+    <string name="zy_err_kept_older">Questa immagine è più vecchia della scheda madre sulla scheda: non ha %1$s. Scegli uno ZyperOS più recente, oppure scegli la scheda madre nel passo della scheda madre. Non è stato scritto nulla.</string>
 </resources>

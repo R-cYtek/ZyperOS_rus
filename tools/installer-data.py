@@ -31,6 +31,9 @@ reads from its assets, from what is already the truth in this repository:
                                        R36H, the R46H), a board's own parts (the
                                        RGB20S's, the R36XX's, the R46H's), and
                                        its boot file
+  installer/src-tauri/src/panels.rs    the screen panels of a handheld whose
+                                       panel is picked (the G350's, the RG35XX
+                                       SP's), and the boot file its line goes in
   installer/src-tauri/src/closed.rs    where an image keeps its closed files'
                                        lists, and the files of the images
                                        from before their sums (1.0.6-1.1.0)
@@ -39,7 +42,7 @@ reads from its assets, from what is already the truth in this repository:
                                        is (its SCSI inquiry's vendor)
 
 The desktop installer's cargo tests hold the same file to its own tables
-(cards.rs, r36s.rs, closed.rs, install.rs), so the two cannot drift: change a
+(cards.rs, r36s.rs, panels.rs, closed.rs, install.rs), so the two cannot drift: change a
 table there, then run this. Standard library only.
 """
 import json
@@ -170,43 +173,17 @@ def r36s():
     rows = []
     for line in table.splitlines():
         line = line.strip()
-        m = re.fullmatch(r'Board \{ id: NOT_SURE, name: "([^"]*)", group: "([a-z]+)", panel: None, clone: None, tested: false, handheld: None, parts: None \},', line)
+        # A board and its light's colour with the line low (lit(...)), that
+        # its zy_light= line names: the row inside it, then its light
+        light = None
+        m = re.fullmatch(r'lit\((.*\)), "([a-z]+)"\),', line)
         if m:
-            rows.append({"id": one(r'^pub const NOT_SURE: &str = "([^"]+)";', t, "NOT_SURE"), "name": m.group(1),
-                         "group": m.group(2), "panel": None, "clone": None, "tested": False, "handheld": None,
-                         "parts": None})
-            continue
-        m = re.fullmatch(r'board\("([^"]+)", "([^"]+)", "([a-z]+)", "([^"]+)"\),', line)
-        if m:
-            rows.append({"id": m.group(1), "name": m.group(2), "group": m.group(3), "panel": m.group(4),
-                         "clone": None, "tested": False, "handheld": None, "parts": None})
-            continue
-        # A board of a handheld the R36S's card runs beside it (the R36H's):
-        # its panel, and the handheld its zy_handheld= line names
-        m = re.fullmatch(r'carried\("([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"\),', line)
-        if m:
-            rows.append({"id": m.group(1), "name": m.group(2), "group": "common", "panel": m.group(3),
-                         "clone": None, "tested": False, "handheld": m.group(4), "parts": None})
-            continue
-        # A board with parts of its own (the R36XX's, the RGB20S's): its
-        # panel, and the parts its zy_board= line names
-        m = re.fullmatch(r'own_parts\("([^"]+)", "([^"]+)", "([a-z]+)", "([^"]+)", "([^"]+)"\),', line)
-        if m:
-            rows.append({"id": m.group(1), "name": m.group(2), "group": m.group(3), "panel": m.group(4),
-                         "clone": None, "tested": False, "handheld": None, "parts": m.group(5)})
-            continue
-        # And one with parts of its own (the R46H's): the parts its
-        # zy_board= line names too
-        m = re.fullmatch(r'carried_parts\("([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"\),', line)
-        if m:
-            rows.append({"id": m.group(1), "name": m.group(2), "group": "common", "panel": m.group(3),
-                         "clone": None, "tested": False, "handheld": m.group(4), "parts": m.group(5)})
-            continue
-        m = re.fullmatch(r'clone\("([^"]+)", "([^"]+)", (true|false)\),', line)
-        if m:
-            rows.append({"id": m.group(1), "name": m.group(2), "group": "clone", "panel": None,
-                         "clone": m.group(1), "tested": m.group(3) == "true", "handheld": None, "parts": None})
-            continue
+            line, light = m.group(1) + ",", m.group(2)
+        n = len(rows)
+        if read_row(t, line, rows):
+            if len(rows) == n + 1:
+                rows[-1]["light"] = light
+                continue
         if line and not line.startswith("//"):
             raise SystemExit("installer-data: a line of r36s.rs's BOARDS this does not read: " + line)
     return {
@@ -216,10 +193,55 @@ def r36s():
         "clones": strings(rust_const(t, "CLONES")),
         "handhelds": strings(rust_const(t, "HANDHELDS")),
         "board_parts": strings(rust_const(t, "BOARD_PARTS")),
+        # The colours a genuine board's light may show with its line low
+        # (r36s.rs, LIGHTS), the only values zy_light= is given
+        "lights": strings(rust_const(t, "LIGHTS")),
         # A motor its owner added to a genuine board (r36s.rs, MOTOR, motor_fits)
         "motor": strings(rust_const(t, "MOTOR"))[0],
         "boards": rows,
     }
+
+
+def read_row(t, line, rows):
+    """One row of r36s.rs's BOARDS into rows; False for a line that is none"""
+    m = re.fullmatch(r'Board \{ id: NOT_SURE, name: "([^"]*)", group: "([a-z]+)", panel: None, clone: None, tested: false, handheld: None, parts: None, light: None \},', line)
+    if m:
+        rows.append({"id": one(r'^pub const NOT_SURE: &str = "([^"]+)";', t, "NOT_SURE"), "name": m.group(1),
+                     "group": m.group(2), "panel": None, "clone": None, "tested": False, "handheld": None,
+                     "parts": None, "light": None})
+        return True
+    m = re.fullmatch(r'board\("([^"]+)", "([^"]+)", "([a-z]+)", "([^"]+)"\),', line)
+    if m:
+        rows.append({"id": m.group(1), "name": m.group(2), "group": m.group(3), "panel": m.group(4),
+                     "clone": None, "tested": False, "handheld": None, "parts": None, "light": None})
+        return True
+    # A board of a handheld the R36S's card runs beside it (the R36H's):
+    # its panel, and the handheld its zy_handheld= line names
+    m = re.fullmatch(r'carried\("([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"\),', line)
+    if m:
+        rows.append({"id": m.group(1), "name": m.group(2), "group": "common", "panel": m.group(3),
+                     "clone": None, "tested": False, "handheld": m.group(4), "parts": None, "light": None})
+        return True
+    # A board with parts of its own (the R36XX's, the RGB20S's): its
+    # panel, and the parts its zy_board= line names
+    m = re.fullmatch(r'own_parts\("([^"]+)", "([^"]+)", "([a-z]+)", "([^"]+)", "([^"]+)"\),', line)
+    if m:
+        rows.append({"id": m.group(1), "name": m.group(2), "group": m.group(3), "panel": m.group(4),
+                     "clone": None, "tested": False, "handheld": None, "parts": m.group(5), "light": None})
+        return True
+    # And one with parts of its own (the R46H's): the parts its
+    # zy_board= line names too
+    m = re.fullmatch(r'carried_parts\("([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)", "([^"]+)"\),', line)
+    if m:
+        rows.append({"id": m.group(1), "name": m.group(2), "group": "common", "panel": m.group(3),
+                     "clone": None, "tested": False, "handheld": m.group(4), "parts": m.group(5), "light": None})
+        return True
+    m = re.fullmatch(r'clone\("([^"]+)", "([^"]+)", (true|false)\),', line)
+    if m:
+        rows.append({"id": m.group(1), "name": m.group(2), "group": "clone", "panel": None,
+                     "clone": m.group(1), "tested": m.group(3) == "true", "handheld": None, "parts": None, "light": None})
+        return True
+    return False
 
 
 def closed():
@@ -248,6 +270,36 @@ def systems():
     return [{"tag": s["tag"], "name": s["name"], "app": bool(s.get("app"))} for s in page("systems")]
 
 
+def panels():
+    """Each handheld whose panel is picked (cards.rs's DEVICES: panels:
+    Some(&crate::panels::NAME)), and its panels.rs table: the boot file its
+    line goes in, the line's key, and its panels, the card's own default
+    first"""
+    cards = read(SRC + "/cards.rs")
+    t = read(SRC + "/panels.rs")
+    key = strings(rust_const(t, "KEY"))[0]
+    specs = re.findall(r'Spec \{\s*id: "([a-z0-9]+)",(.*?)\n    \}', one(r"pub static DEVICES: [^=]+= \[(.*?)\n\];", cards, "DEVICES"), re.S)
+    out = {}
+    for d, body in specs:
+        m = re.search(r"^\s*panels: (None|Some\(&crate::panels::([A-Z0-9_]+)\)),$", body, re.M)
+        if not m:
+            raise SystemExit("installer-data: %s's panels in cards.rs is not None or Some(&crate::panels::NAME)" % d)
+        if not m.group(2):
+            continue
+        boot_txt = one(r"^pub static %s: Panels = Panels \{\s*boot_txt: \"([^\"]+)\"," % m.group(2), t, m.group(2) + "'s boot_txt")
+        body_rows = one(r"^pub static %s: Panels = Panels \{\s*boot_txt: \"[^\"]+\",\s*rows: &\[(.*?)\n    \],\n\};" % m.group(2),
+                        t, "panels.rs's " + m.group(2) + " rows")
+        rows = []
+        for row in re.findall(r"Panel \{(.*?)\}", body_rows, re.S):
+            f = dict(re.findall(r'(id|name|what|file): "([^"]*)"', row))
+            v = re.search(r'panel: (None|Some\("([^"]+)"\))', row)
+            if set(f) != {"id", "name", "what", "file"} or not v:
+                raise SystemExit("installer-data: a panel of panels.rs's %s this does not read: %s" % (m.group(2), row))
+            rows.append({"id": f["id"], "name": f["name"], "what": f["what"], "panel": v.group(2), "file": f["file"]})
+        out[d] = {"boot_txt": boot_txt, "key": key, "rows": rows}
+    return out
+
+
 def home():
     t = read(SRC + "/home.rs")
     return {"file": strings(rust_const(t, "FILE"))[0], "key": strings(rust_const(t, "KEY"))[0]}
@@ -269,6 +321,7 @@ def data():
         "update_through": number(rust_const(install, "ROOT")),
         "carried": carried(),
         "r36s": r36s(),
+        "panels": panels(),
         "closed": closed(),
         "systems": systems(),
         "home": home(),

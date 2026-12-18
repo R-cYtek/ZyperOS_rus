@@ -1717,7 +1717,7 @@ where it was.)*
 | **Sound** | Audio Output, Audio Channels, Equalizer (11.60), UI Sounds, Menu Music, Rumble (a handheld with a motor ZyperOS runs, 11.54) |
 | **Connections** | USB Device (while a plug waits), Wi-Fi, Bluetooth, File Transfer, USB Accessories, Developer Mode, ScreenScraper, RetroAchievements (the accounts, 11.53) |
 | **System** | Date & Time, Clock, Language, Hotkeys, Sticks (11.74), FN Switch (a handheld with the switch, 11.82), Power Button, Auto Off, Charge Limit, LED Lights, Storage, System Update, Update Channel (11.17) |
-| **About** | About ZyperOS, Controls, Show Tutorial |
+| **About** | About ZyperOS, Report a Bug (11.84), Controls, Show Tutorial |
 
 **Wi-Fi and Bluetooth forget after asking.** X on a saved network (Wi-Fi)
 or a paired headset (Bluetooth) asks first, a question with two answers
@@ -2190,6 +2190,8 @@ achievements measuring the same value with only the target different, or
 named alike but for a trailing "I", "II" or "2") has one progress notice, the
 nearest level not earned, where it had one for every level *(2026-11-26, from
 metior: "Supressing redundant RetroAchievements")*; unlocks are as they were.
+MENU > Connections > RetroAchievements > **Progress Pop-ups**, On as it ships,
+turns every progress notice off; unlocks and the list's counts stay.
 The achievements list (a game's Achievements row) has the badge at the start
 of every row, greyed and faded until earned, and the count where the points
 are while it moves. *(My picks in the achievements lab,
@@ -3413,7 +3415,10 @@ question, 74 dp. *(My picks in the Android installer lab, 2026-12-16.)*
   All are ZyperOS's own system art (`res/system-art/original`). A picture
   that does not come leaves the line mark on the tile.
 - **Hidden folders**: a name that starts with a dot (`.media`, where covers
-  go) is not listed, unless Settings' **Show hidden folders** is on.
+  go) is not listed, unless Settings' **Show hidden folders** is on. A
+  Mac's own files (11.77, "A Mac's files": `._` twins, `.DS_Store`,
+  Spotlight's index, `__MACOSX`) are never listed, hidden folders shown or
+  not.
 - **The second card** *(My pick, second card lab, 2026-12-10: "Both":
   `portal=both`)*: on a handheld with a slot for one (the profile's
   `card_slots`, src/card2.h), the card is a place of its own after ROMs,
@@ -4290,6 +4295,16 @@ time the check has taken stands in, which grows with its time the same way.
 The splash's `cardcheck.sh` does the measuring around each device's
 datapart, which runs the same check as before.
 
+The same check and repair (C3, the same screen) runs when the kernel
+refuses to mount the games partition though nothing marked it as not shut
+down cleanly *(2026-12-17: a second card a Mac had indexed, its records
+damaged, "failed to load alloc-bitmap"; the system card's own partition
+can be damaged the same way)*: datapart repairs it as it repairs a dirty
+one (fsck.exfat -p), says why in the card's check report, and mounts it
+again, once. What the repair could not mend stays unmounted, as before.
+ZyperOS cannot start without that partition and it is ZyperOS's own, so it
+is not asked, as a second card's repair is (11.32's Repair).
+
 `check-bootslow` holds all of it on the splash's own code and frames, and
 `check-genbootslow` the pictures; `check-cardcheck` the measuring and the
 kept total; `build-native/bootslow-check --shots DIR` shoots every handheld,
@@ -4621,6 +4636,39 @@ say four levels or eight steps, and the one it could say, under 10%, is Low
 Battery's. Nor is L2+R2: there L2 and R2 are game keys. Its page has four
 rows, and "All on" counts those four (its profile's side_lights).
 
+**The one light's Color** (2026-12-17, my ask: the R36S's light from green
+to red, as its stock firmware's "Change LED to Red.sh" does it, for 1.1.2).
+Where the lights are one LED of two colours and the board's device tree
+names them on its node (`led-high-color` and `led-low-color`, the words two
+stock R36S trees give them), the page has, under its four rows and a rule,
+**Color**: the colour of the line low (as it ships, the light as it always
+was) or Red, the colour the light shows when it has nothing else to say.
+Left, Right or A step it, heard as a ring, a dot in the colour before the
+value as on the RGB lights' Color. It is written to the card at once and
+the gauge reads it again, so the light turns as the row does; the gauge
+sets it at its start, as the stock card's `fix_power_led` sets the chosen
+colour at every start (the kernel lights it with the line low from its
+probe until then). With Red, every part is the other colour, so none is
+lost in the red: the line-low colour while it charges and red when full, a
+flash of it on a low battery at the same times, the wave's filling half and
+Done's top in it, the sparkle in turn with red; MENU's previews the same.
+As the gauge stops (a shutdown) the light keeps its colour at rest, as a
+stock card's does. Kept on the same line, `one=red`, written only for Red.
+
+The line-low colour is green on some R36S boards and blue on others
+(2026-12-17: some R36S lights are red and blue), and nothing on the board
+tells which. So ZyperOS's R36S tree names both ("green", "blue"), and a
+board whose colour is known names its own (`zy_light=green` or `blue` in
+r36s-boot.txt, an overlay over the tree, which ZyperOS Installer writes for
+the board picked: blue for the R36S-V30 and V22 2534, whose makers' trees
+say so, green for the R36S-V21, mine). The choices' names are the tree's
+words by Theme's accent names (3.5): Green or Blue where the card says, and
+**Green or Blue** where it does not, a card from before it included, never
+a colour the light may not show; the dot before the value only where the
+colour is one. The clone boards' light, one red LED on their own trees,
+names no colours: no Color row there, and the gauge keeps it dark at rest
+whatever a card carried over says.
+
 - **Charging Bar**, on the cable: the lights held for each full quarter, then
   one more every 400 ms up to all four, and again, in games as on the shelf
   ("Moving, as today"). Still at all four when full, and still at the level
@@ -4742,8 +4790,11 @@ its parts and a rule (the Hotkeys list's kind, 11.3):
   the same words as its board's FRAME_ZONES): the Smart Pro's Center Light
   (LED 0), Left Stick Ring (1 to 11) and Right Stick Ring (12 to 22). A zone
   that is off keeps the color at rest dark there; the parts use every LED as
-  they always did. The Brick and the Brick Pro have no zone rows until a
-  tester has seen which of their LEDs is where.
+  they always did. The Brick Pro's, from TrimUI's own Brick Pro kernel:
+  Top Lights (the two at the top of its face, LEDs 8 and 9), Left Stick Ring
+  (10 to 13), Right Stick Ring (14 to 17) and Back Lights (TrimUI's middle
+  and rear LEDs, 0 to 7 and 18 to 21, none on its face). The Brick has no
+  zone rows until a tester has seen which of its LEDs is where.
 
 The color shows only when the lights have nothing else to say: no charging
 bar, no Battery Level, no level, no files moving, no pattern, no preview, no
@@ -5251,7 +5302,9 @@ it deletes it, so nothing a stale number counted goes.
 
 **Measuring** (src/storage.h): allocated bytes, the clusters a file holds
 (128 KB on a 128 GB exFAT card), so the parts come to what the card says is
-used. A thread walks the card at the lowest CPU and I/O priority there is,
+used. A Mac's files (11.77, "A Mac's files") are no part's: not a system's,
+its art's, media's or ZyperOS's, never a song, a film or a port's folder,
+so their room is Other's, and Spotlight's index is not walked. A thread walks the card at the lowest CPU and I/O priority there is,
 only while the page is open, never while a game runs; each folder is kept
 with its time in `ZYPEROS_SHARED/storage.cache`, and a refresh lists again
 only the folders whose time moved, so the page opens at once with the last
@@ -5376,7 +5429,16 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   right after Cannot Be Read, only where the card is damaged: folders cannot
   be read, or its check found errors (cardslot's check after its last
   repair, else the one at its read). Never on the System Card's tab, never
-  on a sound card. Its caption "Fixes errors in the card's own records". A
+  on a sound card. *(2026-12-17, my R36S's stock card after a Mac indexed
+  it: its exFAT known, its mount refused by the kernel, "failed to load
+  alloc-bitmap", and the page had no way to mend it.)* A card whose mount
+  the kernel refused while its filesystem is one cardslot knows (cardslot's
+  `failed` with its `fs`) has no rows to put Repair in: its page says what
+  it has, and **A Repair** stands first at its foot, before B Back and L1
+  System Card; A asks the same question, and the same follows. Its mount
+  refused again after the repair: "It could not be repaired." and its page
+  as it was. A card with no filesystem cardslot knows (`unreadable`) has
+  none: A there is **deny**. Its caption "Fixes errors in the card's own records". A
   asks as Delete Game does, Cancel first (it loses what no press brings
   back): "Repair the Second Card", "It fixes the card's own records, so the
   folders can be read. A few damaged files may be cut.", Cancel and
@@ -5411,7 +5473,8 @@ cardslot's state says:
 | ejected | card out | "You can take the second card out" | "To read it again, pull it out and put it back." |
 | reading | card | "Reading the second card" | "Its page comes as soon as it is read." |
 | checking after a power cut | card | "Checking the second card" | "It was not ejected before the power went. A big card can take a few minutes." |
-| unreadable, or its mount failed | card | "This card cannot be read" | "ZyperOS reads cards formatted as exFAT, FAT32 or ext4." |
+| unreadable (no exFAT, FAT or ext on it) | card | "This card cannot be read" | "ZyperOS reads cards formatted as exFAT, FAT32 or ext4." |
+| its mount refused (its filesystem known) | card | "This card cannot be read" | "Its exFAT has errors, so it could not be opened. Repair can fix them.", and **A Repair** first at the foot |
 | lent to Flash Drive | card | "Flash Drive has the second card" | "It comes back here when Flash Drive ends." |
 
 The card pulled out or put in while the page is open: the tab follows the
@@ -5434,6 +5497,7 @@ and `--storage-sort size|az|last`, on a stand-in card of 128 GB nearly full;
 on a handheld with two slots (`--device r36s`) `--storage card2 [eject|both|system|other]`,
 `card2-off`, `card2-both`, `card2-ejecting`, `card2-busy`, `card2-out`,
 `card2-ejected`, `card2-reading`, `card2-checking`, `card2-unreadable`,
+`card2-failed` (and `card2-failed-repair`, its question),
 `card2-held`, `card2-first` and `card2-pop-joined|left|ejected`, on a
 stand-in second card of 256 GB from ROCKNIX, and `--press l1|r1` with
 `--shot-at` for a turn; on a handheld with one slot each is the page as it
@@ -8264,14 +8328,15 @@ after a count that had already ended; `make check-dl-empty` holds it, with
 one game and with PICO-8 carts alone.)*
 
 **What the count says is what Download gets.** Each kind is counted on
-the games its run lists, the system card's files (a second card's games
-stay theirs, 11.77; Splore's entry and PortMaster's offer are no game), and
-by its run's rules: the covers of a shelf a run has a source for (a
-collection of libretro's, or a SteamGridDB key; Ports has neither), the
-videos of a system ScreenScraper knows and not of a game it said lately it
-does not know (its video comes only with that lookup), the cheats of the
-system card's games. A system with no game a run takes is no system of the
-count. *(My R36S on 1.1.2-rc.2, most of its games on a second card: the
+the games its run lists, the system card's files and a second card's while
+its card is in and its games are used (11.77; Splore's entry and
+PortMaster's offer are no game), and by its run's rules: the covers of a
+shelf a run has a source for (a collection of libretro's, or a SteamGridDB
+key; Ports has neither), the videos of a system ScreenScraper knows and not
+of a game it said lately it does not know (its video comes only with that
+lookup), the cheats of the games it lists. A system with no game a run
+takes is no system of the count; one whose games are on the second card
+alone is one while that card is in. *(My R36S on 1.1.2-rc.2, most of its games on a second card: the
 page said 61 MB, and Download got nothing. Cheats counted the second
 card's 12,317 games, and Covers and Videos the Ports shelf's and Splore's;
 `make check-dl-count` holds it on a card like that one.)*
@@ -8313,8 +8378,10 @@ Snaps** (11.19's page), **Names and Details** (On or Off), **On the Card**
 question (11.3); Covers and Names say why they are not deleted here).
 
 **The accounts** are not Downloads' but MENU > Connections' last two rows,
-**ScreenScraper** and **RetroAchievements**, under Developer Mode, and each
-row is the account's page: no page opens from it. *(My picks in the accounts
+**ScreenScraper** and **RetroAchievements**, under Developer Mode.
+ScreenScraper's row is the account's page: no page opens from it.
+RetroAchievements' opens one: **Account**, which says and does what the row
+says, and **Progress Pop-ups** (11.7). *(My picks in the accounts
 lab, 2026-12-08 and 12-09: the row carries the state and the action, at the
 bottom of Connections; a kind that needs an account opens Connections at its
 row; one phrase, `Link your account`, for both services. Until then they
@@ -8325,9 +8392,10 @@ with none, `Linked as tarik` with one, **Sign in again** after the last
 sign-in from the row failed or RetroAchievements refused the account in a
 download (until a sign-in works or the account goes; not kept over a
 power-off), and `Not in this build` for ScreenScraper in a build made
-without its key. A does what the value says: with none, the sign-in, the
-user name and then the password on one keyboard (11.5's; Done on the name
-goes on to the password with the keyboard up, MENU leaves it), then
+without its key. A (on RetroAchievements, A on its page's Account) does
+what the value says: with none, the sign-in, the user name and then the
+password on one keyboard (11.5's; Done on the name goes on to the password
+with the keyboard up, MENU leaves it), then
 `Signing in...` while the service is asked, and the row says how it went
 (Zyper's hop and `Linked as`, or a message why and **Sign in again**, Zyper's
 shrug); linked, one question, **Unlink** ("Unlink the ScreenScraper
@@ -10884,9 +10952,12 @@ The joiner's port stays the host until the cable comes out: only usbrole
 writes the role. Each end says in the log which end it is, with usbrole's
 state at each change, and the joiner each step of the other's network
 (the interface, the address), for the first test on two Pixel 2s. With no
-adapter to name it, a handheld on the cable is named by its own serial's
-last four hex digits (the device tree's serial-number, else the card's), so
-the host is never "Pixel 2 0000" (link_mac_or_serial, 2026-11-27). Desk
+adapter to name it, a handheld on the cable is named by the four hex
+digits that end its own name on the cable (plat_cable_id, "pixel2-4f2a":
+"Pixel 2 4F2A"), so the host is never "Pixel 2 0000", two handhelds never
+share one name, and no digit of the chip's serial is shown
+(link_mac_or_serial, 2026-11-27; the device tree's serial-number until
+2026-12-17, which is one value on every RK3326 unit, src/cableid.h). Desk
 mode joins a Pixel 2 that hosts on the cable with
 `ZYPEROS_DESK_LINK_CABLE=1` (the computer on its cable's /30, the Pixel 2
 at the other end of it, or at `ZYPEROS_DESK_LINK_HOST`, as "Pixel 2
@@ -11697,8 +11768,9 @@ or `Roms` folder in any case, else its top (ArkOS's second card); each
 system's folder there by the shelves' own rule (src/folderpick.h), ZyperOS's
 while it has games, else the EmulationStation folder with the most
 (ROCKNIX's `gba`). Nothing is moved or renamed. A system with games on the
-second card alone has its shelf on the home. MP4 and Downloads stay the
-system card's.
+second card alone has its shelf on the home. MP4 stays the system card's;
+MENU > Downloads takes the second card's games as it takes the system
+card's (below).
 
 **Its ports** join the Ports shelf as its other games do: the scripts at
 the top of its Ports folder (`ports`, `Ports` or `ROMS/Ports`), each
@@ -11751,6 +11823,31 @@ launcher looks at each through src/pathat.h just before, and nothing on the
 handheld writes the card in between. A handheld with one slot opens
 everything as before.
 
+**Downloads** *(two players on the Discord, 2026-12-16: the Scraper and
+Downloads did not look at their games on TF2, where all their games were;
+my OK for 1.1.2, 2026-12-17)*. While the card is in and its games are used,
+MENU > Downloads (11.53) counts its games, lists them in a system's games,
+and gets every kind for them in the same run, after the system card's
+(src/dlcard2.h): each file where the game's own pages put it, its cover and
+video in `.media` beside it and its achievement set and badges in
+`.cheevos` beside it, on its card (a download comes to RAM and is copied
+on, `card2io_place`); its names under the folder it is in there, as its
+shelf reads them; its cheats in the system card's `Cheats/<its system's
+folder>`, where the in-game list reads them for a game of either card. A
+game on both cards is the system card's: the second card's copy gets
+nothing. A folder there with another firmware's name (`gba`) is its
+system's, for its covers' collection and its ScreenScraper system
+(`lib_folder_also`). The card out (pulled, ejected, lent to Flash Drive,
+another card put in) or below the downloads' floor (100 MB): each run's
+part on it ends at its next step, a download on its way for it dropped,
+nothing more written there, and the run goes on with the system card's.
+The open page counts again with none of its games, and with them once the
+card is back; the next Download gets what is still missing. On the Card's
+and Systems' deletes take the second card's videos and sets with the
+system card's. `make check-dl-count` (the count, in, out and back),
+`check-artrun`, `check-radl` and `check-cheatsdl` (each run, its card
+pulled mid-run).
+
 **Details.** X gains a **Card** row after File and Discs (11.69): the card's
 mark and "System Card" or "Second Card" in the value's colour
 (`MENU_GLYPH_MARK`); while that card is out, its mark crossed and "Second
@@ -11779,6 +11876,38 @@ on the system card, if the player is still on the home where the start put
 them; else the record waits for the next start. With the card not in, or
 its games not used, the record waits too; with its games read and the game
 not among them, the record is cleared.
+
+**A Mac's files** *(2026-12-17, my R36S's second card, the stock card,
+after a day in the Mac: the kernel refused it, "failed to load
+alloc-bitmap"; fsck.exfat found clusters its records called free though in
+use, the card's own damage, and Spotlight's index written onto them; my
+ask: ZyperOS stands a Mac's files and leaves them out)*. macOS writes its
+own files on any card it mounts: an AppleDouble twin (`._Game.gba`) beside
+each file, a `.DS_Store` in each folder Finder showed, and at the card's
+top Spotlight's index (`.Spotlight-V100`), its event log (`.fseventsd`), its
+trash (`.Trashes`), `.TemporaryItems`, `.apdisk` and `.VolumeIcon.icns`; a
+zip made on a Mac carries `__MACOSX`. One rule says them (src/macfiles.h),
+and nothing ZyperOS reads on a card counts them: no game, port, song, film,
+cover, download or system comes from one, on either card; Storage counts
+them in no part (Other has their room), and File Transfer never lists them.
+The other firmwares hide them by the same dot rule (EmulationStation,
+MinUI, NextUI, muOS); none keeps a Mac from writing them.
+
+ZyperOS keeps a Mac from writing its index and its log on the cards it
+uses: `.metadata_never_index` at the card's top, which Spotlight takes as
+"never index this volume", and `.fseventsd/no_log`, which turns fseventsd's
+log of it off (Apple's File System Events guide; CircuitPython and Apple's
+own kext_tools write the same two). On the system card at every start
+(launch.sh's `card_marks`, after its sweep of a computer's files, which no
+longer takes `.fseventsd` with `no_log` alone in it for a Mac's visit); on
+a second card only when its games join the library (Use for Games on, or
+Add Its Games): a card kept for another system is only read, and its
+folders are written only by what its games ask (a cover, a rename, a
+delete), so nothing is put on one whose games are not used. Neither mark is
+made on a card mounted read-only, or over anything by that name, and no
+link by that name is followed. A Mac's index already on a second card
+stays: on a card whose records are wrong, deleting it would free clusters
+a game still holds; it is nothing's in every listing either way.
 
 **The repair Storage asks for** (cardslot's `repairing`): the card stays in
 its slot, so its games go grey as when it is out but nothing is said; A on
@@ -12460,15 +12589,16 @@ but on Pair From Away, and never a folder's path. Off until the player turns
 it on; a card that never opens it changes nothing and starts nothing. Only
 where the image has Syncthing (plastron's `syncthing` package: every
 released image whose handheld has a way to a network, and the handhelds
-those images carry; not the G350's, which has none yet; `check-sync` fails
+those images carry; `check-sync` fails
 on an image that should have it and has not). The engine is
 `src/syncd.c`, the screens `src/sync_screen.c`.
 
 **Where.** MENU > Connections > Sync, under Wi-Fi File Transfer: both move
 the card's files to other devices. Its value is the state, never "On": Off,
 Starting... while Syncthing comes up, Could not start when it ended or
-refused before it answered, Synced 2 min ago, Syncing 40%, Not finished,
-Not synced yet, Battery low, Cooling down, Needs Wi-Fi. With no radio and no other network (an R36S with
+refused before it answered, Up to date, Synced 2 min ago, Syncing 40%, Not
+finished, Den PC: not seen, Not synced yet, Battery low, Cooling
+down, Needs Wi-Fi. With no radio and no other network (an R36S with
 no adapter) the row stays, dead, saying Needs Wi-Fi, and A says what it
 needs: a Wi-Fi adapter, or a phone's USB tethering (any network will do).
 A percentage is said only while Syncthing runs and files move: a stop (no
@@ -12479,12 +12609,23 @@ needed (2026-12-12: Syncing 0% for good, on a Pixel 2 whose Bios folder a
 device had not taken).
 
 **The page.** Sync (On, Off: Left, Right and A turn it over), Status (the
-row's words), Devices (one name, or how many), What Syncs (how many of
-nine are on), then its notes: saves go as a game ends, the newest come
-before one starts, never while a game runs. No Sync Now: Syncthing watches
-the folders and looks at them again by itself, and a game's end asks for
-its folders at once (2026-12-12: a Sync Now row said Scanning whenever any
-folder was, which read as stuck).
+row's words), Sync Now, Devices (one name, or how many), What Syncs (how
+many of nine are on), then its notes: saves go as a game ends, the newest
+come before one starts, never while a game runs. **Sync Now** (my pick,
+2026-12-17: an R36S said Synced 1 d ago with no way to make it look
+again): A asks Syncthing, on Sync's thread, to reach every paired device
+that is not connected at once, and to look at every folder for changes;
+the row says Checking... from A until Syncthing has done both, then has no
+value again and Status says what came of it. Syncthing dials a device the
+moment it goes from paused to not paused, and has no other request that
+does, so each device away is paused and resumed (`/rest/system/pause`,
+`/rest/system/resume`); one a power-off left paused between the two is
+resumed as Sync reads the devices. Each folder is scanned (`POST
+/rest/db/scan`), Bios/ by Sync's own look first, as at a game's end. A
+again while it runs is the same job; Sync off, waiting or starting, A says
+why, as a page that needs Syncthing does. (Until 2026-12-12 a Sync Now row
+said Scanning whenever any folder was, which read as stuck: its value now
+follows its own press alone.)
 
 **Nothing waits on Syncthing.** Every request to Syncthing, its stop and
 the card's work that comes with them run on Sync's own thread; a screen
@@ -12499,13 +12640,42 @@ many systems (2026-12-12: about 7 s on a Pixel 2, the launcher frozen).
 
 **Devices.** Each device by its name; connected, what Syncthing says is
 left between the two (Scanning..., 3 files to send, 2 files to get, or Up
-to date), or when this one last saw it (Synced 9 min ago), or for a
-handheld a computer introduced (below) that this one has not met yet,
-Through and the computer's name. Once every connected device is up to date
-and nothing is left here, the row and Status say Synced just now, never
-Not synced yet. A on one asks first (Stop Syncing: its saves stay on both;
-Removing... until Syncthing has it). Then Add a Handheld and Add a Phone or
-Computer.
+to date), or when this one last saw it (Seen 9 min ago, Seen 3 h ago:
+Syncthing's lastSeen, `/rest/stats/device`), or for a handheld a computer
+introduced (below) that this one has not met yet, Through and the
+computer's name. A on one asks first (Stop Syncing: its saves stay on
+both; Removing... until Syncthing has it). Then Add a Handheld and Add a
+Phone or Computer.
+
+**Up to date** (my pick, 2026-12-17: the row said Synced 1 d ago while
+Devices said the server was Up to date; it showed the last time something
+moved and finished). Sync checks the paired devices (the ones the folders
+are shared with that this one has met: a handheld a computer introduced
+and this one never met syncs through it) at each of Syncthing's events
+that may change them, as Syncthing starts or goes on after a stop, and at
+Sync Now: each connected one's completion, and whether this one needs a
+file, scans or has a folder in error. Every paired device reached and
+needing nothing, nothing left here: the row and Status say **Up to date**,
+a state of its own with its time, renewed at every such check whether
+anything moved or not. A device gone, files moving, the engine stopped
+(a game just wrote its save): no longer, until a check says so again.
+When a check does not reach every paired device, the row says when this
+one last synced with the ones it reached (Synced 2 h ago, never Not synced
+yet once it has); and a paired device not reached for **6 minutes**, while
+the engine has run as long, is named by its own name: "Den PC: not seen"
+(the one seen longest ago; Devices says when it was last seen, Syncthing's
+lastSeen). The name alone, with no time: MENU's row beside
+"Synchronisierung" or "Sincronizzazione" has room for little more than the
+name (2026-12-17, the shots of "Den PC: seit 3 Std. nicht da" slid in five
+languages). The 6 minutes
+are Syncthing's, not a guess: Sync asks for nothing on a timer (it follows
+Syncthing's events with a request answered as one comes), so a device that
+is on is reached within Syncthing's own longest wait to dial one, a found
+address kept 5 min before it is looked up again (global discovery's
+cache) and its dial loop asleep a minute at most (2.2.0's
+`lib/discover/manager.go`, `lib/connections/service.go`). As the engine
+wakes every device was last seen as this one went off, so none is named
+before it had those 6 minutes.
 
 **Add a Handheld** (my pick: Compare a Code). The handhelds with Sync on
 answer on this Wi-Fi (the launchers' own datagram, Looking for handhelds
@@ -12640,19 +12810,49 @@ B Play Without It under the line; "Checking Pixel 2 3B90 for a newer
 save" while a device that just connected has not said yet what it has of
 the game's folders; "Getting BIOS files from Brick 0C11" while a BIOS file
 the game's system reads is on its way. A long device name slides on the line. On the home it
-waits, stopped, off the charger under 20% and while Getting hot shows.
+waits, stopped, off the charger under 5% and while Getting hot shows (my
+pick, 2026-12-17, down from the Screensaver's 20%: at 17% a Pixel 2 said
+Battery low and kept its saves to itself; a sync is seconds of the Wi-Fi,
+and only a battery about to run out holds it).
 
-**Two saves of one game** (my pick: Ask at the Start). Two Saves: both,
-newer first, each as where it was made ("Pixel 2 7F2A") and how long that
-device played the game ("1 h 5 min"); A plays the one picked, B leaves the
-game unstarted. A version is the game's battery save and its auto state
-(and its picture) together: two auto states alone are asked too, and the
-pick puts that device's state where Continue reads it, so the game goes on
-from where it was played there (2026-12-12: a pick took the save only, and
-Continue started a race from the title). Every other copy goes to the
-older copies; no conflict copy stays in a shared folder. A name gone since
-the question moves nothing.
-The other is kept with the older copies, 30 days.
+**Two saves of one game** (my pick: Ask at the Start). Two Saves: the two
+versions' pictures side by side under the heading, the cursor's lifted and
+framed in **accent-ink**, the other at 60%; a version with no picture is the
+same frame with "Save only" in **meta** **text-dim**. Under them a row each,
+in the pictures' order: the handheld that played it, by its name, this one's
+too ("Pixel 2 7F2A"), or "Unknown device" when no handheld's Play Time holds
+it; and when it was left ("3 min ago"). Under the rule, what A on the
+cursor's does ("Goes on where it was left." or "Starts from the game's
+save.") and "The other one is kept for 30 days." A plays the one picked, B
+leaves the game unstarted.
+A version is an auto state with the battery save it was made with (the save
+mark Diatom ends a state with, `src/resumesave.h`) and its picture, or a
+save no state was made with, alone. Syncthing decides each file by itself,
+by its time, so the save can go one way and the state the other; and a
+conflict copy's name carries the device whose change won against it, not
+its maker (Syncthing 2.2.0, `moveForConflict(name, file.ModifiedBy)`), and
+a computer in between makes copies too. So who played a version is Play
+Time's record, never a name: the handheld one of whose sessions of the game
+held the moment it was written, 2 s either side (FAT's step, the folders'
+modTimeWindowS); none, or two at once, is Unknown device. Each handheld's
+newest version only; one that goes on from a state before a save alone,
+then newer first; two copies of one file count once. The pick puts that
+version's save, state and picture under the game's names, so Continue goes
+on from where it was played there; a save alone takes every state away with
+it, and the game starts from that save. Every other copy goes to the older
+copies of its Syncthing folder, at its root (`.zyperos/.stversions/<system>`
+for states: Syncthing syncs none and keeps them 30 days); no conflict copy
+stays in a shared folder. A file gone since the question moves nothing
+(2026-12-12: a pick took the save only, and Continue started a race from the
+title; 2026-12-17: on an R36S the row named "Pixel 2" was the R36S's own
+menu, its copies named after the Pixel, and the Pixel's race was the row
+named "Syncthing"; picked, it started at the menu).
+**A resume not handed to Diatom is kept.** One the start does not resume
+(another language, another core, another BIOS, another battery save, below)
+goes to the same older copies with its picture before the game starts: the
+state Diatom writes as the game ends would go over it, and where it was left
+with it (2026-12-17: an R36S race refused for a save Sync had just brought
+went under the title's state).
 
 **A game spelled in two cases** (2026-12-12, my pick: one name for both). A
 save, a state and a game's cheats follow the game's file name, and two
@@ -12712,12 +12912,20 @@ be done, **reward** as two devices pair or link.
 the BIOS group's rules (Bios/ held as it first goes to Syncthing, then
 decided; with a stand-in Syncthing too),
 Favorites and Play Time and the settings between two handhelds, the
-folders, two saves of one game, who the folders are shared with, the
+folders, two saves of one game (each version by Play Time's sessions and
+never by a copy's name, a state with its own save, a save alone after a
+state, one copy of two, the older copies at the folder's root, a refused
+resume set aside), who the folders are shared with, the
 datagrams, and the REST paths; with a stand-in Syncthing that takes a
 second a config change, no call and no pass holding the launcher's thread
 half of that, the folders in one change, Starting and Could not start,
-Add a Phone or Computer's list as it changes, a pick, Stop Syncing and Sync
-Now. `check-gamedel`: a save in its system's
+Add a Phone or Computer's list as it changes, a pick, Stop Syncing, Up to
+date with its time renewed at a later check though nothing moved, a
+paired device away named only after 6 minutes of the engine running, its
+lastSeen on Devices, Sync Now (one job for two presses, a device away
+paused then resumed, a connected one left alone, every folder of the plan
+scanned), a device a power-off left paused resumed, and the battery's 5%
+edge (4% waits, 5% and 17% run). `check-gamedel`: a save in its system's
 folder goes with the game, and with Sync on only the game goes.
 `check-confirm`: Stop Syncing and Delete Game's Sync question.
 `check-sync` also starts a game against a stand-in answering each request
@@ -12727,4 +12935,174 @@ holding nothing; a newer save, an index not counted yet, a summary begun
 before the index came and a device just connected still holding it.
 `check-dsbios`: a DS state's BIOS read back from Diatom's file against the
 card's, and mk/dsperate-bios-check.sh the same against a built core. The i18n
-shots `sync-*`, `sync-row-*` and the two questions in every language.
+shots `sync-*` (`sync-page-now` Sync Now running, `sync-page-up-to-date`,
+`sync-page-away`, `sync-devices-away` when each was last seen),
+`sync-row-*` and the two questions in every language (Two Saves with two
+pictures, with a save alone, and with a maker not known).
+
+### 11.84 Report a Bug
+
+MENU > About's second row, right after About ZyperOS: a screen with one
+job, a QR code a phone scans to open the Board's bug form at
+zyperos.com/board filled in with what About already shows. Sized for the
+smallest screen ZyperOS runs on, the GKD Pixel 2's 2.4 inches (49 x 37 mm,
+640 x 480). *(My picks in the Report a Bug lab, 2026-12-18: its own
+screen, not a page of About; the logs always, with Wi-Fi on; the board by
+the id ZyperOS Installer writes. The first design was crowded: on the
+Pixel 2 only the code, its name and one line.)*
+
+**The panel** (src/reportpanel.c), 40 units in from each side of the 4:3
+block, no heading. At its left the code on a tile drawn as Wi-Fi File
+Transfer's (11.16, `hotpanel_code_in`: ink on Beard's surface in both
+themes, four modules of light), the tile as large as the panel leaves
+beside the column, the same whatever the link says so it holds still, and
+the code in it as large as it holds, whole units a module. Beside it,
+centred on the tile: **Report a Bug** in **label** **text**, "Scan it with your phone." in
+**meta** **text-soft**, `zyperos.com/board` in **meta** **text-dim** (to
+type where a camera cannot read), and while logs go a status line under
+them: "Sending logs…" in **text-dim**, then the tick and **Logs sent** in
+**accent-ink**, or **Logs not sent** in **text-dim** where the Board did not
+take them, or **Too many reports. Try again later.** in **warning** where it
+answered 429 (its five an hour from one network). Without Wi-Fi nothing is
+said about logs. The column is as wide
+as the address, which is the same in every language, and the words go on
+more lines in it (the name two at most, the line and the status three),
+so the code is as large in every language; it keeps the room of the
+longest status, so it does not move as the logs go. Under a rule the hints, **Y** What It Sends and **B** Back.
+Nothing else is on it. In English on a 4:3 canvas the tile is about 488
+units, the code 37 squares of 10 units with a ticket (370 units, about 18
+mm on the Pixel 2) and 33 of 11 without.
+
+**The link** (src/reportlink.c): the Board's short address,
+`zyperos.com/board/r?h=<handheld>&v=<version>&b=<board>&r=<code>&t=<ticket>`,
+one letter a key so the code has few, large squares (33 a side, 37 with a
+ticket; check-reportlink holds both). The handheld is the profile's id; the
+version ZYPEROS_VERSION; the board the kernel's `zyperos.board=` (the R36S
+family's boot script passes the id ZyperOS Installer wrote, `b=`, or an
+older card's panel, `p=`, or clone, `c=`), none on the other handhelds;
+the code the first word of the Last Restart row (11.70), none when it has
+none. Each value letters, digits, '.', '_' and '-' only; no name, no
+network. The Board is `ZYPEROS_BOARD_URL`, zyperos.com/board; a test build
+names the try-out's with `make BOARD_URL=...` (mk/cross.mk), a host's desk
+build with `$ZYPEROS_BOARD_URL`.
+
+**The logs**, always while Wi-Fi is joined; online through a phone's USB
+tethering, its mobile data likely, on which nothing large starts by itself,
+only on a yes: a question with two answers (11.3), **Send Logs**, "Send the
+logs over your phone's mobile data?", the cursor on Send Logs (A sends, B is
+Not Now, nothing lost either way), asked once a visit over the code's panel;
+Not Now is the code alone, as without Wi-Fi. *(My call, 2026-12-18: sending
+over the phone is fine, asked first.)* Download logs' own pack (11.16,
+src/logpack.h, every saved network's, headset's and account's name masked),
+what goes in gathered on the screens' thread and the pack made in /tmp on a
+thread of its own, then sent by the device's curl to the Board's
+`/tickets` (`net_post_file_async`, a slot of its own, polled each frame;
+two minutes at most). The Board answers 201 and a ticket, ten of
+`abcdefghjkmnpqrstuvwxyz23456789`; it goes into the link and the code is
+drawn again: the form the phone opens then has the logs. Anything else is
+Logs not sent, and the code without them; a 429 is Too many reports. *(My
+call, 2026-12-18: say so when the limit is reached.)* Leaving kills the curl and
+removes the pack; a pack still being made is removed by its thread as it
+ends, or taken by the screen opened again before then. Each visit sends its
+own.
+
+**What It Sends** (Y): a panel of rows, read-only as About's pages, no
+legend: **Handheld** (the profile's name), **Board** (where the kernel names
+one: the id, or "Panel 4v22" for an older card), **Version**, **Last
+Restart** (where About has one) and, once sent, **Logs** with their size.
+B or Y goes back; the logs go on meanwhile.
+
+**Motion and sound.** Both open and close as every panel (8.2): **accept**
+on Y, **back** on B, **reward** when the Board has the logs.
+
+**Checks.** `check-reportlink`: the link, its values, the code's size, the
+kernel line's board, the Board's ticket. `check-menus`: the row, after
+About ZyperOS, live, plain. The i18n shots `report-off`, `report-sending`,
+`report-sent`, `report-failed`, `report-limit`, `report-what` and the
+question `ask-report-metered` in every language; check-confirm holds the
+question's answers. Host
+shots: `--report off|sending|sent|failed|limit|what`, the board from
+`$ZYPEROS_FLAG_DIR/cmdline`.
+
+### 11.85 Test This Build
+
+On a test build only, a release candidate (`-rc.N`) or a test card's build
+whose last word is test (`-...-test.N`, tools/test-card.sh), MENU > About's
+first row, its value the build's name (`rc.3`) in **accent-ink**
+(`report_test_build`, src/reportlink.h; no row on a release, a kit or an
+integration build). *(My picks in the Tests and Pack lab, 2026-12-18: the
+tests on the handheld, one screen, three steps; the logs after the tests,
+so they hold everything.)*
+
+**The screen** is Report a Bug's panel (11.84, src/reportpanel.c), the code
+the same size, with three steps in place of its line and address, each a
+disc a grid step taller than a **meta** line with its number in the top
+bar's size beside its words in **meta**: the step lit on an **accent** disc
+with its number in **on-accent** and its words in **text**, a step done an
+**edge** ring with a tick and its words in **text-soft**, a step to come an
+**edge** ring with its number in **text-dim**.
+
+1. **Scan: your tests open.** The code is the Board's tests of this
+   version, `zyperos.com/board/t?h=<handheld>&v=<version>&b=<board>`: the
+   same handheld and version as Report a Bug's link, the board by the id
+   ZyperOS Installer wrote alone (no older card's panel or clone). Nothing
+   is sent.
+2. **Test, answer on the phone.**
+3. **Back here: I'm Done.** The hints are **A** I'm Done and **B** Back. A asks
+   **Done Testing** (a question with two answers, 11.3, the cursor on the
+   action): "Your logs go with your report. They show what you tested.",
+   Not Yet or **Send Logs**. Send Logs sends Report a Bug's pack to the Board's
+   `/tickets` (src/reportsend.c, shared with Report a Bug); online through a
+   phone's USB tethering, Report a Bug's question comes next, and its Not Now
+   is the Last Step without logs. With no internet the question says "Wi-Fi
+   is off: your report goes without logs, and waits for a check." and its
+   action is **Send Without**.
+
+From that yes the name is **Last Step**: steps 1 and 2 ticked, step 3 "Scan
+again to send" lit, and while the logs go "Sending logs · N%" in
+**text-dim** with the progress bar under it (curl's own progress, read
+from its stderr, `net_async_percent`) and the code faded to a quarter under
+the panel's **surface**; B alone in the hints. Once the Board has them, the
+tick and Logs sent in **accent-ink**, and the code gains the ticket
+(`&t=`): scanned again, the phone sends the report with its logs. Without
+logs the Last Step says nothing about them and its code has no ticket. A
+send the Board did not take says so as Report a Bug does (Logs not sent, or
+Too many reports. Try again later. in **warning**), steps 1 and 2 ticked and
+step 3 lit, and A asks again. B while the logs go stops them.
+
+**Where the tester is**, per version on the handheld (db_dev's
+`testbuild.last`: the version, and the ticket): the screen opens at the
+Last Step again until the next version.
+
+**The first start** of a test build, once a version (`testbuild.asked`):
+on the shelf, after the tutorial or a game the start went back into, a
+question with two answers, **This Is a Test Build**, "Thank you for testing
+1.1.2-rc.3! Your tests are in MENU › About › Test This Build.", Later or
+**Start Testing** (the cursor on it), which opens the screen. Kept as asked
+whatever the answer, but POWER. Never in a shot, nor in a check's headless
+run; a host's desk build tries a test build with `--test-build VERSION` or
+`$ZYPEROS_DESK_VERSION`.
+
+**Motion and sound.** As Report a Bug: **accept** on A, **reward** when the
+Board has the logs, **deny** on A where there is nothing to press.
+
+**Checks.** `check-reportlink`: the tests' link and which versions are test
+builds. `check-menus`: the row first in About on a test build, its value in
+accent-ink, none on a release. `check-confirm`: the three questions. The
+i18n shots `menu-about-test`, `testbuild-start`, `testbuild-sending`,
+`testbuild-failed`, `testbuild-limit`, `testbuild-last`,
+`testbuild-last-off`, `ask-test-start`, `ask-test-done` and
+`ask-test-done-off`. Host shots: `--testbuild
+start|sending|failed|limit|last|last-off`.
+
+### 11.86 Suggest an Idea
+
+MENU > About's row right after Report a Bug, on every build: Report a Bug's
+screen (11.84) with **Suggest an Idea** for its name and "Scan it: the Board
+opens on an idea." for its line, the code the Board's form on an idea,
+`zyperos.com/board/r?h=<handheld>&v=<version>&b=<board>&k=i` (the board as
+Report a Bug's link has it, no restart code). No logs, no ticket, no What
+It Sends: **B** Back alone in the hints. *(My pick in the Tests and Pack lab,
+2026-12-18: its own row.)* Checks: `check-reportlink` (k=i),
+`check-menus` (the row), the i18n shot `report-idea`; host shot `--report
+idea`.

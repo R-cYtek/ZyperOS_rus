@@ -3,6 +3,7 @@
 
 #include "aout_route.h"
 #include "app.h"
+#include "card2_shelf.h"
 #include "cheevos.h"
 #include "dlq.h"
 #include "ds/flex.h"
@@ -163,20 +164,38 @@ static void rdl_icons_free(rdl_view *v)
 		if (v->s[i].icon) { SDL_DestroyTexture(v->s[i].icon); v->s[i].icon = NULL; }
 }
 
-/* What the card has, system by system (radl_plan): when the page opens and
+/* What the card has, system by system (radl_plan_one), its games on the
+ * second card with them while its card is in and its games used
+ * (radl_plan_card2, as a run begun now has them): when the page opens and
  * after a run, never a frame */
 static void rdl_count(rdl_view *v)
 {
 	app *a = v->a;
 	radl_sys plan[CFG_MAX_SYSTEMS];
+	static dl_card2 c2;
 	struct statvfs vfs;
-	int i, k, n;
+	int i, k, n = 0;
 
 	rdl_icons_free(v);
 	v->net = net_online();
 	v->in = ra_signed_in();
 	v->free = statvfs(P_ROMS, &vfs) == 0 ? (unsigned long long)vfs.f_bavail * vfs.f_frsize : 0;
-	n = radl_plan(&a->sys, P_ROMS, plan, CFG_MAX_SYSTEMS);
+	card2_shelf_dl(&c2);
+	for (i = 0; i < a->sys.count && n < CFG_MAX_SYSTEMS; i++) {
+		radl_sys here, there;
+		bool h = radl_plan_one(&a->sys.systems[i], P_ROMS, &here);
+		bool t = radl_plan_card2(&a->sys.systems[i], &c2, &there);
+
+		if (!h && !t) continue;
+		if (!h) here = there;
+		else if (t) {
+			here.games += there.games;
+			here.ready += there.ready;
+			here.none += there.none;
+			here.todo += there.todo;
+		}
+		plan[n++] = here;
+	}
 	v->n = 0;
 	for (i = 0; i < n; i++) {
 		rdl_sys *s = &v->s[v->n++];
@@ -655,6 +674,11 @@ static char g_ra_only[CFG_STR];        /* a console's run, or "" */
 
 static bool ra_lane_begin(void)
 {
+	static dl_card2 c2;
+
+	/* The second card's games after the system card's, while its card is
+	 * in and its games used (src/dlcard2.h), as the count had them */
+	radl_card2(card2_shelf_dl(&c2) ? &c2 : NULL);
 	return radl_begin(&g_ra_sys, P_ROMS, g_ra_only[0] ? g_ra_only : NULL, g_ra_t0);
 }
 

@@ -27,6 +27,7 @@ class Hush:
         self.card = dict(card or {})      # path on the boot partition -> text
         self.mem = dict(mem or {})        # address -> value, for setexpr's *ADDR
         self.loaded = {}                  # the address as written -> path loaded there
+        self.loads = []                   # every file loaded, in order
         self._at = {}                     # the address as expanded -> path
 
     def expand(self, text):
@@ -89,6 +90,7 @@ class Hush:
             self.env['filesize'] = '%x' % len(self.card[f])
             if op == 'load':
                 self.loaded[raw[3]] = f
+                self.loads.append(f)
                 self._at[w[3]] = f
             return True
         if w[:2] == ['env', 'import']:

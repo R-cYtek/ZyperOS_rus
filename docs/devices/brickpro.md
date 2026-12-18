@@ -14,8 +14,7 @@ the boot then starts `brickpro.dtb` and tells the system it runs on a Brick
 Pro (`zyperos.handheld=brickpro` on the kernel's line). A card with no such
 line is a Brick card. The card's folder is the Brick's, `.userdata/brick`.
 
-It is in testing: no release carries it, and nothing below has run on a
-unit yet.
+From 1.1.2 a release carries it, on the Brick's card.
 
 ## Tried on a real Brick Pro
 

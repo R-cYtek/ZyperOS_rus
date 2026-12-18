@@ -5,17 +5,17 @@
 # (40-usb_modeswitch.rules) has it done. ZyperOS has no udev: usbrole, which
 # already loads a plugged device's driver by its alias, runs the rule's
 # program. Read from the files as they are:
-#  1. every board whose defconfig has usbrole (the Pixel 2's and the R36S's,
-#     the ports a USB Wi-Fi adapter goes in) takes usb_modeswitch_data, and
-#     with it usb_modeswitch and its dispatcher; but a board whose usbrole
-#     holds its port as a device for good (ROLE=device in its
-#     etc/default/usbrole in the last of its defconfig's overlays that has
-#     one, which usbrole's rule keeps as "device" whatever the pin says: the
-#     BatleXP G350's) is never a host, so no adapter goes in and it takes
-#     none; nor a board with no Wi-Fi from a USB adapter (none of Realtek's
-#     firmware for the USB chips in its defconfig: the TrimUI Brick's and
-#     Smart Pro's, whose Wi-Fi is the XR829 on the board and whose kernel has
-#     no USB Wi-Fi driver), where an adapter does nothing, switched or not;
+#  1. every board whose defconfig has usbrole (the Pixel 2's, the R36S's, and
+#     the BatleXP G350's, the ports a USB Wi-Fi adapter goes in) takes
+#     usb_modeswitch_data, and with it usb_modeswitch and its dispatcher; but
+#     a board whose usbrole holds its port as a device for good (ROLE=device
+#     in its etc/default/usbrole in the last of its defconfig's overlays that
+#     has one, which usbrole's rule keeps as "device" whatever the pin says)
+#     is never a host, so no adapter goes in and it takes none; nor a board
+#     with no Wi-Fi from a USB adapter (none of Realtek's firmware for the
+#     USB chips in its defconfig: the TrimUI Brick's and Smart Pro's, whose
+#     Wi-Fi is the XR829 on the board and whose kernel has no USB Wi-Fi
+#     driver), where an adapter does nothing, switched or not;
 #  2. usbrole's rule (src/rule.h, ur_switch_*), replayed on the kernel's
 #     events of such a plug and on folders laid out as the data lays them
 #     out (package/usbrole/tests/switch-check.c): the whole device's bind

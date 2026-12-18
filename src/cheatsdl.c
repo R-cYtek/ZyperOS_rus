@@ -4,6 +4,7 @@
 
 #include "artscrape.h"
 #include "db.h"
+#include "dlcard2.h"
 #include "library.h"
 #include "net.h"
 #include "platform.h"
@@ -64,6 +65,10 @@ static struct {
 	int tries, fail_row;
 	unsigned wait_until;
 	cheats_progress p;
+	/* The second card (src/dlcard2.h): asked for the next begin, the run's
+	 * own, and its part left once its `there` said no */
+	dl_card2 c2_next, c2;
+	bool c2_gone;
 } g;
 
 /* ---- paths ------------------------------------------------------------------------ */
@@ -144,7 +149,7 @@ int cheats_game_state(const char *folder, const char *rom_name)
 	return access(none, F_OK) == 0 ? -1 : 1;
 }
 
-void cheats_count_sys(const char *folder, const game_list *gl, cheats_count *out)
+void cheats_count_sys(const char *folder, const game_list *gl, bool card2, cheats_count *out)
 {
 	char dir[1024];
 	char **names = NULL;
@@ -175,12 +180,14 @@ void cheats_count_sys(const char *folder, const game_list *gl, cheats_count *out
 	for (i = 0; i < gl->count; i++) {
 		const char *n = gl->items[i].name;
 
-		/* A run lists the system card's Roms/<folder> (next_system): a
-		 * second card's game on the shelf is none of its. Counted, its
-		 * thousands were "to check" that no run ever checked (my R36S on
-		 * 1.1.2-rc.2, a second card of 12,317 games: 61 MB to download,
-		 * and Download got nothing) */
-		if (gl->items[i].card) continue;
+		/* A run lists the system card's Roms/<folder>, then the second
+		 * card's folder for the system when it was given the card
+		 * (next_system): a second card's game on the shelf is one of its
+		 * only then. Counted with the card out, its thousands were "to
+		 * check" that no run checked (my R36S on 1.1.2-rc.2, a second
+		 * card of 12,317 games: 61 MB to download, and Download got
+		 * nothing) */
+		if (gl->items[i].card && !card2) continue;
 		out->games++;
 		if (!nn || !bsearch(&n, names, (size_t)nn, sizeof *names, str_cmp)) { out->todo++; continue; }
 		if (cheats_game_state(folder, n) < 0) out->none++;
@@ -668,11 +675,23 @@ static void begin_common(void)
 	g.tries = g.fail_row = 0;
 }
 
+static bool card2_list(const system_cfg *s, game_list *out);
+
+void cheats_card2(const dl_card2 *c)
+{
+	if (c) g.c2_next = *c;
+	else memset(&g.c2_next, 0, sizeof g.c2_next);
+}
+
 bool cheats_begin(const systems_cfg *sys, const char *only, int games)
 {
 	int i;
 
 	if (g.active) return false;
+	/* the second card asked for is this begin's, whatever comes of it */
+	g.c2 = g.c2_next;
+	memset(&g.c2_next, 0, sizeof g.c2_next);
+	g.c2_gone = false;
 	memset(&g.p, 0, sizeof g.p);
 	memset(&g.sys, 0, sizeof g.sys);
 	g.one = false;
@@ -689,6 +708,8 @@ bool cheats_begin(const systems_cfg *sys, const char *only, int games)
 		memset(&l, 0, sizeof l);
 		if (lib_scan_listing(P_ROMS, s->folder, s->exts, &l)) g.p.games += l.count;
 		lib_free(&l);
+		if (card2_list(s, &l)) g.p.games += l.count;
+		lib_free(&l);
 	}
 	if (games > 0) g.p.games = games;
 	if (!g.sys.count) return false;
@@ -698,6 +719,7 @@ bool cheats_begin(const systems_cfg *sys, const char *only, int games)
 
 bool cheats_dl_one_begin(const char *folder, const char *rom_file)
 {
+	memset(&g.c2, 0, sizeof g.c2);
 	const char *b, *dot;
 	char rom[LIB_NAME];
 
@@ -714,6 +736,37 @@ bool cheats_dl_one_begin(const char *folder, const char *rom_file)
 	g.p.games = 1;
 	snprintf(g.only, sizeof g.only, "%s", rom);
 	begin_common();
+	return true;
+}
+
+/* System `s`'s games on the second card, a copy the system card has too
+ * left out, each marked as the second card's (game_entry.card); false for
+ * none, or the card not there */
+static bool card2_list(const system_cfg *s, game_list *out)
+{
+	const char *f2 = dl_card2_folder(&g.c2, s->tag);
+	char twin[LIB_PATH];
+
+	memset(out, 0, sizeof *out);
+	if (!f2 || g.c2_gone || !dl_card2_there(&g.c2) || !dl_card2_twin_dir(&g.c2, s->folder, twin, sizeof twin) ||
+	    !lib_scan_listing(g.c2.root, f2, s->exts, out))
+		return false;
+	dl_card2_drop_twins(out, twin);
+	for (int k = 0; k < out->count; k++) out->items[k].card = 1;
+	return out->count > 0;
+}
+
+/* The second card's games after the system card's in `l`; false with no
+ * memory, `l` as it was */
+static bool card2_append(game_list *l, game_list *more)
+{
+	game_entry *bigger;
+
+	if (more->count <= 0) return true;
+	if (!(bigger = realloc(l->items, (size_t)(l->count + more->count) * sizeof *bigger))) return false;
+	memcpy(bigger + l->count, more->items, (size_t)more->count * sizeof *bigger);
+	l->items = bigger;
+	l->count += more->count;
 	return true;
 }
 
@@ -735,8 +788,17 @@ static void next_system(void)
 			if (!(g.games.items = calloc(1, sizeof *g.games.items))) continue;
 			snprintf(g.games.items[0].name, sizeof g.games.items[0].name, "%s", g.only);
 			g.games.count = 1;
-		} else if (!lib_scan_listing(P_ROMS, s->folder, s->exts, &g.games)) {
-			continue;
+		} else {
+			game_list more;
+			bool here = lib_scan_listing(P_ROMS, s->folder, s->exts, &g.games);
+
+			/* then its games on the second card (src/dlcard2.h): their
+			 * cheats go where the in-game list reads them for any game of
+			 * the system, the system card's Cheats/<its folder> */
+			if (card2_list(s, &more) && !card2_append(&g.games, &more))
+				fprintf(stderr, "cheats: no memory for %s's second card games\n", s->folder);
+			lib_free(&more);
+			if (!here && !g.games.count) continue;
 		}
 		g.phase = P_GAME;
 		return;
@@ -748,6 +810,17 @@ static void next_system(void)
 static void game_look(void)
 {
 	if (g.gi >= g.games.count) { g.phase = P_SYSTEM; return; }
+	/* A second card's game, its card not there now: the run's part on it
+	 * ends, its games left as they are */
+	if (g.games.items[g.gi].card && !g.c2_gone && !dl_card2_there(&g.c2)) {
+		g.c2_gone = true;
+		fprintf(stderr, "cheats: the second card is not there now: the run's part on it ends\n");
+	}
+	if (g.games.items[g.gi].card && g.c2_gone) {
+		g.p.games_done++;
+		g.gi++;
+		return;
+	}
 	snprintf(g.rom, sizeof g.rom, "%s", g.games.items[g.gi].name);
 	snprintf(g.p.now, sizeof g.p.now, "%s", g.rom);
 	{
@@ -784,6 +857,7 @@ static void game_landed(void)
 	snprintf(g.p.got_game, sizeof g.p.got_game, "%s", g.rom);
 	snprintf(g.p.got_folder, sizeof g.p.got_folder, "%s", g.folder);
 	g.p.got_count = g.got;
+	g.p.got_card2 = g.gi < g.games.count && g.games.items[g.gi].card;
 	g.p.seq++;
 	g.p.games_done++;
 	g.gi++;

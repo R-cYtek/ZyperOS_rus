@@ -81,6 +81,13 @@ ifneq ($(findstring -kit,$(VERSION)),)
 CFLAGS += -DZYPEROS_KIT_BUILD
 SRC += $(wildcard src/device/$(ZYDEV_BACKEND)_kit.c)
 endif
+# Report a Bug's Board (src/reportlink.h): zyperos.com/board, or for a test
+# build the try-out's, `make BOARD_URL=https://.../board`. On the compile line,
+# so a build with another one compiles every object again ($(OBJ)/flags); a
+# release names none.
+ifneq ($(BOARD_URL),)
+CFLAGS += -DZYPEROS_BOARD_URL='"$(BOARD_URL)"'
+endif
 
 .PHONY: creds
 creds:

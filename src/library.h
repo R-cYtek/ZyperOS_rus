@@ -257,6 +257,13 @@ static inline int lib_name_cmp(const game_entry *a, const game_entry *b)
 void lib_folder_set(const char *home, const char *folder);
 const char *lib_folder_get(const char *home, char *out, size_t n);
 const char *lib_folder_home(const char *folder, char *out, size_t n);
+/* A folder the second card's shelf of a system reads (src/card2lib.h: its
+ * EmulationStation name there, "gba" for "Game Boy Advance"): lib_folder_home
+ * answers the system's `home` for it too, after the system card's folders,
+ * so its covers' collection and its ScreenScraper system are its system's
+ * (MENU > Downloads, a game's Cover and Video page). `home` NULL forgets
+ * every one: the library's second card listing changed. */
+void lib_folder_also(const char *home, const char *folder);
 void lib_folder_reset(void);
 /* Which folder a shelf with EmulationStation names reads, by the games each
  * holds: -1 for its own (`home_games` of them) while that has any, else the
