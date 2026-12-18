@@ -47,7 +47,9 @@
  * and USB input, its card folder, and its 23 RGB LEDs as one frame (its
  * kernel's /sys/class/led/frame), which LEDs are each of the four lights and
  * how bright (lights.h, lights_map_parse): the same picture, in colour.
- * The R36S's names its one light, red or green and never dark (ONE_LIGHT,
+ * The Brick Pro, which runs the Brick's image with its LEDs in other places,
+ * has its own file beside it, BOARD.brickpro, read in its place when the
+ * boot names the Brick Pro (lights.h, lights_handheld). The R36S's names its one light, red or green and never dark (ONE_LIGHT,
  * lights.h's lights_one), and its charger, the DC port's gpio-charger; the
  * setting's "one=red" makes it red at rest, from the start, as the stock
  * firmware's fix_power_led sets the chosen colour at every start.
@@ -227,6 +229,27 @@ static int one_colours(const char *brightness)
 	return two;
 }
 
+/* The board's file: the handheld's own beside it where the boot names a
+ * handheld that has one (lights.h, lights_handheld: the Brick Pro on the
+ * Brick's image, BOARD.brickpro), else the board's */
+static char board_file[64] = BOARD;
+
+static void board_of_handheld(void)
+{
+	char line[2048], id[32];
+
+	read_text(at("/proc/cmdline"), line, sizeof line);
+	if (!lights_handheld(line, id, sizeof id))
+		return;
+	snprintf(board_file, sizeof board_file, BOARD ".%s", id);
+	if (access(at(board_file), R_OK) != 0) {
+		snprintf(board_file, sizeof board_file, "%s", BOARD);
+		return;
+	}
+	snprintf(line, sizeof line, "gauge: %s, as the boot names %s\n", board_file, id);
+	log_to_kernel(line);
+}
+
 /* The board's file, its values over the Pixel 2's paths; the lights it
  * names opened. False when it names lights it cannot have (no frame file,
  * or groups lights_map_parse refuses). */
@@ -235,9 +258,14 @@ static int read_board(void)
 	char text[LIGHTS_BOARD_MAX], v[128];
 	int count, level;
 
-	read_text(at(BOARD), text, sizeof text);
-	if (strlen(text) == sizeof text - 1)
-		log_to_kernel("gauge: " BOARD " is longer than it reads; its last lines are lost\n");
+	board_of_handheld();
+	read_text(at(board_file), text, sizeof text);
+	if (strlen(text) == sizeof text - 1) {
+		char line[384];   /* the file's name and a value of 127 */
+
+		snprintf(line, sizeof line, "gauge: %s is longer than it reads; its last lines are lost\n", board_file);
+		log_to_kernel(line);
+	}
 	if (lights_default(text, "BATTERY", v, sizeof v)) snprintf(BATTERY, sizeof BATTERY, "%s", v);
 	if (lights_default(text, "STATUS", v, sizeof v)) snprintf(STATUS, sizeof STATUS, "%s", v);
 	if (lights_default(text, "CHARGER", v, sizeof v)) snprintf(CHARGER, sizeof CHARGER, "%s", v);
@@ -245,9 +273,9 @@ static int read_board(void)
 	if (lights_default(text, "ONE_LIGHT", v, sizeof v)) {
 		one_fd = open(v, O_WRONLY | O_CLOEXEC);
 		if (one_fd < 0) {
-			char line[256];
+			char line[384];   /* the file's name and a value of 127 */
 
-			snprintf(line, sizeof line, "gauge: " BOARD "'s ONE_LIGHT %s would not open\n", v);
+			snprintf(line, sizeof line, "gauge: %s's ONE_LIGHT %s would not open\n", board_file, v);
 			log_to_kernel(line);
 			return 0;
 		}
@@ -261,9 +289,9 @@ static int read_board(void)
 	level = lights_default(text, "FRAME_LEVEL", v, sizeof v) ? atoi(v) : 0;
 	lights_default(text, "FRAME_LIGHTS", v, sizeof v);
 	if (frame_fd < 0 || !lights_map_parse(&frame_map, v, count, level)) {
-		char line[256];
+		char line[384];   /* the file's name and a value of 127 */
 
-		snprintf(line, sizeof line, "gauge: " BOARD "'s frame does not work (%s, FRAME_LIGHTS \"%s\")\n",
+		snprintf(line, sizeof line, "gauge: %s's frame does not work (%s, FRAME_LIGHTS \"%s\")\n", board_file,
 		         frame_fd < 0 ? "its file would not open" : "its LEDs are not four lights", v);
 		log_to_kernel(line);
 		return 0;
@@ -271,15 +299,15 @@ static int read_board(void)
 	/* MENU > LED Lights' Brightness and zones, where the board names them:
 	 * without them every Brightness is FRAME_LEVEL and no zone has a row */
 	if (lights_default(text, "FRAME_LEVELS", v, sizeof v) && !lights_map_levels(&frame_map, v)) {
-		char line[256];
+		char line[384];   /* the file's name and a value of 127 */
 
-		snprintf(line, sizeof line, "gauge: " BOARD "'s FRAME_LEVELS \"%s\" are not three levels\n", v);
+		snprintf(line, sizeof line, "gauge: %s's FRAME_LEVELS \"%s\" are not three levels\n", board_file, v);
 		log_to_kernel(line);
 	}
 	if (lights_default(text, "FRAME_ZONES", v, sizeof v) && !lights_map_zones(&frame_map, v)) {
-		char line[256];
+		char line[384];   /* the file's name and a value of 127 */
 
-		snprintf(line, sizeof line, "gauge: " BOARD "'s FRAME_ZONES \"%s\" do not work\n", v);
+		snprintf(line, sizeof line, "gauge: %s's FRAME_ZONES \"%s\" do not work\n", board_file, v);
 		log_to_kernel(line);
 	}
 	return 1;

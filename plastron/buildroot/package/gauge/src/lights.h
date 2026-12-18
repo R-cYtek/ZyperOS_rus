@@ -237,6 +237,23 @@ void lights_one_parts(struct lights_cfg *c);
 int lights_default(const char *text, const char *key, char *out, unsigned long n);
 
 /*
+ * One image can run more than one handheld (the Brick's runs the TrimUI
+ * Brick Pro too), and the boot names the one it runs on the kernel's line,
+ * "zyperos.handheld=ID", a word of its own (U-Boot's boot-slot.cmd, from
+ * the card's zy_handheld), as ZyperOS's launcher reads it to wear that
+ * handheld's profile (src/profile.c, plat_profile_from_cmdline). A handheld
+ * whose lights are not the board's has its own file beside the board's,
+ * /etc/default/gauge.ID, which gauge.c reads in its place where it is
+ * there (board/brick/rootfs-overlay/etc/default/gauge.brickpro).
+ *
+ * The ID the line names into out (n bytes, always ended): 1 when it names
+ * one, else 0 and out "". A word that ends in the key (xzyperos.handheld=)
+ * is not it, and an ID is lower-case letters and digits alone, up to n - 1
+ * of them, so it names a file beside the board's and nowhere else.
+ */
+int lights_handheld(const char *cmdline, char *out, unsigned long n);
+
+/*
  * The four lights on a board whose LEDs are one chain of RGB LEDs written as
  * a frame (the TrimUI Brick's 23, /sys/class/led/frame from its kernel patch
  * 0046: a word "RRGGBB" an LED, LED 0 first): which LEDs are each light,

@@ -781,6 +781,32 @@ static void board(void)
 	CHECK(!lights_default(brick, "FRAME", v, sizeof v) && !v[0], "FRAME is not FRAME_LIGHTS or FRAME_LEDS");
 	CHECK(!lights_default("", "BATTERY", v, sizeof v) && !v[0], "no file: no value");
 
+	/* The handheld the boot names, for its own file beside the board's
+	 * (gauge.c, board_of_handheld) */
+	{
+		static const struct { const char *line, *id; } named[] = {
+			{ "console=ttyS0,115200 zyperos.slot=a zyperos.handheld=brickpro", "brickpro" },
+			{ "zyperos.handheld=brickpro\n", "brickpro" },
+			{ "zyperos.handheld=r36splus zyperos.slot=b", "r36splus" },
+			{ "a\tzyperos.handheld=smartpros", "smartpros" },
+			{ "console=ttyS0,115200 zyperos.slot=a", "" },
+			{ "xzyperos.handheld=brickpro", "" },
+			{ "zyperos.handheld= zyperos.slot=a", "" },
+			{ "zyperos.handheld=../../tmp/x", "" },
+			{ "zyperos.handheld=BrickPro", "" },
+			{ "zyperos.handheld=brick.pro", "" },
+			{ "zyperos.handheld=abcdefghijklmnopqrstuvwxyz0123456789", "" },
+			{ "", "" },
+		};
+		char id[32];
+
+		for (unsigned i = 0; i < sizeof named / sizeof named[0]; i++)
+			CHECK(lights_handheld(named[i].line, id, sizeof id) == (named[i].id[0] != 0) &&
+			      !strcmp(id, named[i].id), "the line \"%s\" names \"%s\", not \"%s\"", named[i].line,
+			      named[i].id, id);
+		CHECK(!lights_handheld(NULL, id, sizeof id) && !id[0], "no line: no handheld");
+	}
+
 	CHECK(lights_map_parse(&m, "0-5 6-11 12-17 18-22", 23, 40) && m.count == 23 && m.level == 40,
 	      "the Brick's four groups over its 23 LEDs");
 	CHECK(m.light[0] == 0 && m.light[5] == 0 && m.light[6] == 1 && m.light[17] == 2 && m.light[22] == 3,

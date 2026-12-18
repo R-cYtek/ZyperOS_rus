@@ -791,6 +791,33 @@ int lights_default(const char *text, const char *key, char *out, unsigned long n
 	return 0;
 }
 
+int lights_handheld(const char *cmdline, char *out, unsigned long n)
+{
+	static const char key[] = "zyperos.handheld=";
+	const char *at;
+	unsigned long k = 0;
+
+	if (!n)
+		return 0;
+	out[0] = '\0';
+	if (!cmdline)
+		return 0;
+	for (at = strstr(cmdline, key); at; at = strstr(at + 1, key))
+		if (at == cmdline || at[-1] == ' ' || at[-1] == '\t')
+			break;
+	if (!at)
+		return 0;
+	for (at += sizeof key - 1; *at && *at != ' ' && *at != '\t' && *at != '\r' && *at != '\n'; at++) {
+		if (!((*at >= 'a' && *at <= 'z') || (*at >= '0' && *at <= '9')) || k + 1 >= n) {
+			out[0] = '\0';
+			return 0;
+		}
+		out[k++] = *at;
+	}
+	out[k] = '\0';
+	return k > 0;
+}
+
 /* A number at *p, digits only, its end in *p: -1 for none */
 static int number(const char **p)
 {
