@@ -371,6 +371,10 @@ way from their `src/device/*_model.c` millimetres (`device/flat-dump.c` prints
 each one's flat drawing), the Smart Pro S as the Smart Pro in its yellow. Each
 screen there shows that handheld's own home (`--device <id> --home spotlight`).
 
+The Player 2 scene's `sp-p2` take is recorded from a build with 1.1.2's new
+Player 2 page (the handheld's own 3D model as 1P, the Wi-Fi link, the phone
+as 2P; commit 29bb6041 on): record it from such a build, not an older one.
+
 Sync's screens come from `footage/r112-shots.py`, which takes
 tools/i18n-shots.py's own shots of them (its stand-ins for Sync's devices) and
 holds them into takes. `ZYPEROS_SHOT_SYNC_PEER` names the other handheld on
