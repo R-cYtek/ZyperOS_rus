@@ -1,6 +1,7 @@
 // Comments: one thread per request. Developers' comments carry a tag. A bare
 // "+1" becomes the offer to vote, which counts and follows.
 import { html, redirect, done } from "./http.js";
+import { px } from "./pages/pixel.js";
 import { now, requestById, countSince } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { canSee } from "./requests.js";
@@ -73,11 +74,10 @@ export async function commentsBlock(env, r, p) {
   const top = rows.reduce((best, c) => c.helpful >= 3 && (!best || c.helpful > best.helpful) ? c : best, null);
   const open = !CLOSED.includes(r.status);
   return html`<section class="comments" aria-label="Comments"><h2>Comments · ${rows.length}</h2>
-<ol class="cms">${rows.map((c, i) => html`<li class="${top && top.id === c.id ? "cm top" : "cm"}" id="${i === rows.length - 1 ? "c-last" : "c" + c.id}"><i aria-hidden="true">${[...(c.name || "?")][0].toUpperCase()}</i><div><div class="who"><b>${c.name}</b>${c.is_dev ? html`<span class="tag">Developer</span>` : ""}<small>${fmt(c.created_at)}</small>${top && top.id === c.id ? html`<span class="tag helpful">Most helpful</span>` : ""}${p && p.roles.has("mod") ? html`<form method="post" action="${`/board/comment/${c.id}/hide`}" class="rm"><button class="x" aria-label="Hide this comment" title="Hide this comment">Hide</button></form>` : ""}</div><p>${c.body}</p>
+<ol class="cms">${rows.map((c, i) => html`<li class="${top && top.id === c.id ? "cm top" : "cm"}" id="${i === rows.length - 1 ? "c-last" : "c" + c.id}"><i aria-hidden="true">${[...(c.name || "?")][0].toUpperCase()}</i><div><div class="who"><b>${c.name}</b>${c.is_dev ? html`<span class="tag">Developer</span>` : ""}<small>${fmt(c.created_at)}</small>${top && top.id === c.id ? html`<span class="tag helpful">Most helpful</span>` : ""}${p && p.id !== c.person_id ? html`<form method="post" action="${`/board/comment/${c.id}/helpful`}" class="hpf"><button class="hp" aria-pressed="${c.mine ? "true" : "false"}" aria-label="${`Helpful, ${c.helpful}`}">${px("up")} Helpful · ${c.helpful}</button></form>` : c.helpful ? html`<span class="hp own" title="${p ? "Your comment" : "Sign in to vote"}">${px("up")} Helpful · ${c.helpful}</span>` : ""}${p && p.roles.has("mod") ? html`<form method="post" action="${`/board/comment/${c.id}/hide`}" class="rm"><button class="x" aria-label="Hide this comment" title="Hide this comment">Hide</button></form>` : ""}</div><p>${c.body}</p>
 ${media.some(m => m.comment_id === c.id) ? html`<div class="cpics">${media.filter(m => m.comment_id === c.id).map(m => html`<a href="${"/board/media/" + m.key}"><img src="${"/board/media/" + m.key}" alt="${`A picture from ${c.name}`}" loading="lazy"></a>`)}</div>` : ""}
-${p && p.id !== c.person_id ? html`<form method="post" action="${`/board/comment/${c.id}/helpful`}" class="helpfulf"><button class="helpb" aria-pressed="${c.mine ? "true" : "false"}">Helpful · ${c.helpful}</button></form>` : c.helpful ? html`<span class="small">Helpful · ${c.helpful}</span>` : ""}</div></li>`)}</ol>
-${!open ? "" : p ? html`<form method="post" action="${`/board/${r.id}/comment`}" class="stack" enctype="multipart/form-data"><label for="cmt">Add a comment</label><textarea id="cmt" name="body" maxlength="${COMMENT_MAX}" class="short"></textarea>
-<label class="filebtn" for="cpics">Add pictures (up to 3)</label><input id="cpics" class="sr" type="file" name="pics" accept="image/jpeg,image/png,image/webp" multiple>
-<button class="btn" type="submit">Comment</button></form>`
+</div></li>`)}</ol>
+${!open ? "" : p ? html`<form method="post" action="${`/board/${r.id}/comment`}" class="composer" enctype="multipart/form-data"><label for="cmt">Add a comment</label><textarea id="cmt" name="body" maxlength="${COMMENT_MAX}" placeholder="What do you think?"></textarea>
+<div class="thumbs" data-thumbs hidden></div><div class="ctools"><label class="iconbtn" for="cpics" title="Add a picture (up to 3)">${px("pic")}<span class="sr">Add a picture</span></label><input id="cpics" class="sr" type="file" name="pics" accept="image/jpeg,image/png,image/webp" multiple><span class="pcount" data-pcount>Up to 3 pictures</span><button class="btn pri" type="submit">Comment</button></div></form>`
   : html`<a class="btn full" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}`)}">Sign in to comment</a>`}</section>`;
 }

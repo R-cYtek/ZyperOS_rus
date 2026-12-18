@@ -981,3 +981,32 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .togrow:has(input:checked) .sw::after { transform: translateX(18px); background: var(--on-accent); }
 .togrow:has(input:focus-visible) { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 .small.center { text-align: center; margin: 0; }
+/* Comments: Helpful as a pill in the name row, pictures in the comment box */
+.cm .who .hpf{margin:0 0 0 auto}
+.cm .who .hp.own{margin-left:auto}
+.hp{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:600;min-height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--field-edge);background:none;color:var(--text-soft);cursor:pointer;transition:background var(--t-quick) var(--ease-out),border-color var(--t-quick) var(--ease-out)}
+.hp .px{width:9px;height:9px}
+.hp:hover{border-color:var(--accent-ink);color:var(--text)}
+.hp[aria-pressed=true]{background:var(--accent);border-color:var(--accent-ink);color:var(--on-accent)}
+.hp.own{cursor:default;border-style:dashed}
+.hp.own:hover{border-color:var(--field-edge);color:var(--text-soft)}
+.composer{margin-top:16px;border:1px solid var(--field-edge);border-radius:12px;background:var(--surface);transition:border-color var(--t-quick) var(--ease-out),box-shadow var(--t-quick) var(--ease-out)}
+.composer:focus-within{border-color:var(--accent-ink);box-shadow:0 0 0 3px rgba(var(--accent-ink-rgb),.25)}
+.composer textarea{border:0;background:none;min-height:84px;box-shadow:none!important}
+.composer label{display:block;padding:10px 14px 0;font-size:15px;font-weight:600;color:var(--text)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 10px}
+.thumb{position:relative;width:72px;height:54px}
+.thumb img{width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--edge);display:block}
+.thumb .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:2px solid var(--surface);background:var(--text);color:var(--ground);display:grid;place-items:center;cursor:pointer;padding:0}
+.thumb .x .px{width:8px;height:8px}
+.ctools{display:flex;align-items:center;gap:6px;padding:6px 8px 8px;border-top:1px solid var(--edge)}
+.iconbtn{width:42px;height:42px;border-radius:10px;border:1px solid transparent;background:none;color:var(--text-soft);display:grid;place-items:center;cursor:pointer}
+.iconbtn .px{width:20px;height:20px}
+.iconbtn:hover{background:var(--raised);color:var(--text)}
+.iconbtn[disabled]{opacity:.4;cursor:default;background:none}
+.ctools .pcount{font-size:13px;color:var(--text-dim)}
+.ctools .btn{margin-left:auto;min-height:40px}
+.thumb .x{font-size:14px;line-height:1}
+.iconbtn{cursor:pointer}
+.cm .who .hpf + .rm { margin-left: 0; }
+.cm .who { align-items: center; }

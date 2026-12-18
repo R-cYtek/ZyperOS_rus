@@ -1,4 +1,6 @@
 // Comments: a Helpful vote (up only) and up to 3 pictures.
+import "../public/board/board.js";
+const ZB = globalThis.ZB;
 import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
 import worker from "../src/index.js";
@@ -16,6 +18,36 @@ async function comment(id, cookie, body, files = []) {
 }
 const pic = (bytes, name = "a.jpg", type = "image/jpeg") => new File([bytes], name, { type });
 
+describe("the comment box and the Helpful pill", () => {
+  it("Helpful is a pill in the name row; your own comment shows its count, without a button", async () => {
+    const [a] = await signedIn("author"); const [b] = await signedIn("reader");
+    const id = await request({ status: "accepted" });
+    await comment(id, a, "Holding SELECT fixes it.");
+    const cid = (await one("SELECT id FROM comments")).id;
+    expect(await page(id, b)).toMatch(/<div class="who"><b>author<\/b>.*<form method="post" action="\/board\/comment\/\d+\/helpful" class="hpf"><button class="hp" aria-pressed="false" aria-label="Helpful, 0">/);
+    await call(`/board/comment/${cid}/helpful`, { method: "POST", cookie: b });
+    const own = await page(id, a);
+    expect(own).toMatch(/<span class="hp own" title="Your comment">.*Helpful · 1<\/span>/);
+    expect(own).not.toContain('class="hpf"');
+  });
+  it("the box has a picture button, the picture count and Comment in one row", async () => {
+    const [a] = await signedIn("author");
+    const id = await request({ status: "accepted" });
+    const h = await page(id, a);
+    expect(h).toContain('class="composer"');
+    expect(h).toContain('<div class="thumbs" data-thumbs hidden></div>');
+    expect(h).toMatch(/<div class="ctools"><label class="iconbtn" for="cpics" title="Add a picture \(up to 3\)"><svg[^]*?<\/svg><span class="sr">Add a picture<\/span><\/label>/);
+    expect(h).toContain('<input id="cpics" class="sr" type="file" name="pics" accept="image/jpeg,image/png,image/webp" multiple>');
+    expect(h).toContain('<span class="pcount" data-pcount>Up to 3 pictures</span><button class="btn pri" type="submit">Comment</button>');
+  });
+  it("counts the pictures and keeps at most 3", () => {
+    expect(ZB.picCount(0)).toBe("Up to 3 pictures");
+    expect(ZB.picCount(2)).toBe("2 of 3 pictures");
+    expect(ZB.keepPics(["a", "b", "c", "d"], -1)).toEqual(["a", "b", "c"]);
+    expect(ZB.keepPics(["a", "b", "c"], 1)).toEqual(["a", "c"]);
+  });
+});
+
 describe("Helpful", () => {
   it("counts once a person, toggles off, and not on your own comment", async () => {
     const [a, pa] = await signedIn("author"); const [b] = await signedIn("reader");
@@ -23,7 +55,7 @@ describe("Helpful", () => {
     await comment(id, a, "Holding SELECT fixes it.");
     const cid = (await one("SELECT id FROM comments")).id;
     await call(`/board/comment/${cid}/helpful`, { method: "POST", cookie: b });
-    expect(await page(id, b)).toMatch(/aria-pressed="true"[^>]*>[^<]*Helpful · 1/);
+    expect(await page(id, b)).toMatch(/<button class="hp" aria-pressed="true" aria-label="Helpful, 1">.*Helpful · 1<\/button>/);
     await call(`/board/comment/${cid}/helpful`, { method: "POST", cookie: a });
     expect((await one("SELECT COUNT(*) AS n FROM comment_votes")).n).toBe(1);
     await call(`/board/comment/${cid}/helpful`, { method: "POST", cookie: b });
