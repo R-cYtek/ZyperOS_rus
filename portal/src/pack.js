@@ -142,3 +142,14 @@ ${run ? html`<h2 class="sm">Fetch quests for ${run.version}</h2>${qs.length ? ht
 <h2 class="sm">Ranks</h2><ul class="ranks">${RANKS.map(r => html`<li><b>${r.name}</b> <span>${r.at} bones${r.needs ? `, and ${r.needs}` : ""}</span></li>`)}</ul>
 <p class="small">Bones come only from help that was confirmed: a bug or idea accepted, a fix shipped, a test report with logs. Votes, comments and posts give none.</p>` });
 }
+
+// The board's pack card: who leads this season, your place, the way in
+export async function packCard(env, p) {
+  const all = (await env.DB.prepare(`SELECT pe.id, pe.name, SUM(b.amount) AS n FROM bones b JOIN people pe ON pe.id = b.person_id
+    WHERE b.season IS NULL AND b.status = 'ok' AND pe.blocked = 0 AND pe.deleted_at IS NULL GROUP BY pe.id ORDER BY n DESC, MIN(b.created_at)`).all()).results;
+  const next = (await planChoices(env))[0] || "the next release";
+  const lead = all[0], at = p ? all.findIndex(r => r.id === p.id) : -1;
+  const you = at === 0 ? "You lead" : at > 0 ? `You're #${at + 1}, ${all[at - 1].n - all[at].n + 1} to pass ${all[at - 1].name}` : "";
+  return html`<a class="packcard" href="/board/pack"><span class="pcart">${mark("bone", 26)}</span><span class="pctx"><b>The pack of ${next}</b><span>${lead ? `${lead.name} leads with ${lead.n} bones` : "Nobody leads yet. A bug or idea that goes on the board earns the first bones."}</span></span>${you ? html`<span class="pcyou">${you}</span>` : ""}<span class="pcgo">See the pack ›</span></a>`;
+}
+

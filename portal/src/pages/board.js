@@ -10,6 +10,7 @@ import { px } from "./pixel.js";
 import { zyper } from "./zyper.js";
 import { plannedVersions } from "../plans.js";
 import { latestRun } from "../runs.js";
+import { packCard } from "../pack.js";
 
 const TABS = [["open", "Open"], ["ready", "Ready to test"], ["released", "Released"]];
 
@@ -38,8 +39,9 @@ export async function boardPage(req, env, url) {
   const opt = (v, t, cur) => html`<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
   return page({ title: "Bugs and ideas", person: p || null, body: html`<div class="boardhead"><div><h1>Bugs and ideas</h1>
 <p class="sub">Tell us what broke or what you want. Vote for what should come next, and follow it to the release.</p>
-<p class="boardlinks">${run ? html`<a href="${`/board/t/${run.version}`}">Testing ${run.version}? Your tests</a> · ` : ""}<a href="/board/pack">The pack: bones and ranks</a></p></div>
+${run ? html`<p class="boardlinks"><a href="${`/board/t/${run.version}`}">Testing ${run.version}? Your tests</a></p>` : ""}</div>
 <a class="btn pri" href="/board/new">Post a bug or idea</a></div>
+${await packCard(env, p)}
 <form class="${plans.length ? "finder plans" : "finder"}" method="get" action="/board" role="search">${tab !== "open" ? html`<input type="hidden" name="f" value="${tab}">` : ""}
 <label class="searchin"><span class="sr">Search</span>${px("find")}<input type="search" name="q" value="${q}" placeholder="Search bugs and ideas" autocomplete="off"></label>
 <label><span class="sr">Handheld</span><select name="hh">${opt("", "Every handheld", hh)}${hhs.map(h => opt(h, h, hh))}</select></label>
