@@ -39,8 +39,10 @@ CHECKS += check-link
 #| joiner's port the host, its lease and the host as the lease's other end (learned at each join,
 #| another unit's too, a welcome from anyone else ignored, desk mode's stand-in over it), its wait
 #| for the host's Host with no limit and hellos past ten seconds until the cable comes out, the
-#| client's address the host's, no hotspot to lose, each failure); and `src/linknet.c`'s socket on
-#| the loopback
+#| client's address the host's, no hotspot to lose, each failure); `src/linknet.c`'s socket on
+#| the loopback; and `src/wifi.c`'s supplicant on its way back after a drop (joining, or scanning
+#| while it hears a network it holds and has not turned off; never away from them, never with the
+#| network turned off for a wrong key), which a game's start waits for with Sync on
 
 check-link: build-native/link-check
 	@./build-native/link-check

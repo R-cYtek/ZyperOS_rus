@@ -54,7 +54,9 @@ sequence "seq", the folder's summary counting that device's index at
 event's summary counts it and still needs nothing, as one Syncthing began
 before the index came and said after it), and
 /rest/db/file answering a global version this one does not have,
-available from it. The world's "devices" are more devices of its config
+available from it. The world's "kept" ({"folder", "file", "version"}) is a
+file as this one has it and no device has newer: /rest/db/file answers that
+version as both global and local. The world's "devices" are more devices of its config
 ({"deviceID", "name"}).
 
 Its devices are paused and resumed as Syncthing's /rest/system/pause and
@@ -411,6 +413,14 @@ class Handler(BaseHTTPRequestHandler):
                                      "local": {"name": inc["file"], "version": [{"id": "A", "value": 1}],
                                                "sequence": 3},
                                      "availability": [{"id": inc["from"], "fromTemporary": False}]})
+        # "kept": the file as this one has it, with no newer copy anywhere
+        # ({"folder", "file", "version"}): global and local the same version
+        k = world("kept") or {}
+        if p == "/rest/db/file" and k and q.get("folder") == [k.get("folder")] and q.get("file") == [k.get("file")]:
+            v = k.get("version") or []
+            return self.answer(200, {"global": {"name": k["file"], "version": v, "sequence": 12, "deleted": False},
+                                     "local": {"name": k["file"], "version": v, "sequence": 12},
+                                     "availability": []})
         c = world("case_clash")
         if p == "/rest/db/file" and c and q.get("folder") == [c.get("folder")]:
             f = (q.get("file") or [""])[0]

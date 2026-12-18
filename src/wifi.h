@@ -100,6 +100,20 @@ int  wifi_scan_parse(char *buf, char known[][WIFI_SSID_MAX], int nknown,
  * with colons between */
 bool wifi_bssid_ok(const char *s);
 
+/* The supplicant on its way back to a network after a drop, by its own
+ * state: associating or handshaking, joined with no address yet, or
+ * scanning (or just dropped) while its last scan hears a network it holds
+ * and has not turned off (a list_networks row with no [DISABLED] or
+ * [TEMP-DISABLED]: a network turned off for a wrong key is no way back).
+ * Away from every network it holds, or with none: false, so nothing waits
+ * on a rejoin that cannot come. `status` is wpa_cli status, `scan` its
+ * scan_results and `nets` its list_networks. Destroys `scan` and `nets`.
+ * Pure, and on every build, for the check. */
+bool wifi_rejoin_parse(const char *status, char *scan, char *nets);
+/* The same, asked of the supplicant: three wpa_cli forks, so a caller on a
+ * per-frame path keeps its own clock. False with no supplicant. */
+bool wifi_rejoining(void);
+
 /* Associate, and on success write the credential to wpa_supplicant.conf and
  * take a DHCP lease. `psk` may be NULL or empty for an open network. Blocking,
  * with an internal timeout. */

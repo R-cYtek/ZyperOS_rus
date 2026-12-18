@@ -6804,7 +6804,11 @@ code's 333-unit square at the left) so it never changes size as the cursor
 moves. Its top is the choice, where a heading would be *(my pick: one page,
 the heading is the choice)*: **Off**, **Same Buttons** and, where the phone
 is offered, **Phone** (**Cable** while the USB cable is the way), raised
-slabs a row tall in **menu** type with their words, the cursor's filled
+slabs a row tall in **menu** type with their words, side by side across
+the panel's inner width so the row ends where the rule, the line and the
+body do (all one width where every word fits it, else each word's width
+and the same more), as far from the panel's top as the body is from its
+sides, the cursor's filled
 with **accent** (gliding there in **quick**), the one in force with the
 option list's tick, and one that cannot be taken now in **text-dim** (Same
 Buttons while the phone is on, the phone with nothing to start it over);
@@ -6818,14 +6822,28 @@ as Quit ends it, which stops Player 2.
 
 The body: a line of two in **meta** **text-dim** under the rule that says
 what the choice is ("Nobody plays player 2.", "One handheld, two players,
-in turns.", "A friend plays player 2 on a phone."), then at the left the
-code or, in its place, a **raised** tile with a picture of the choice in the
-theme's own tones (a handheld, "1P" and "2P" over it in **accent-ink** when
-played and **text-dim** when not, a curve from one to the other for Same
-Buttons, a phone beside a smaller handheld for the friend's way, or the
-cable's cord, plug and USB mark on the cable, dimmed with nothing to start
-it over), and beside it a sentence in
-**menu** **text** with a smaller one under it in **meta** **text-dim** (Off:
+in turns.", "A friend plays player 2 on a phone."), a line of one in the
+middle of the room for two, then at the left the
+code or, in its place, a **raised** tile with a picture of the choice: the
+handheld it runs on, its own 3D model as the tutorial and the Controls tab
+draw it (src/tourdevice.h), and beside it, in the same art and the same
+camera, the friend's device (`td_peer`): a phone (a small one's measures,
+its screen lit with the play page: the picture, the d-pad, B and A) or,
+on the cable, a computer (a laptop, open, the picture between the pad's
+halves). The friend's device is as tall as the handheld (a laptop three
+quarters of it), the two turned a little toward each other and standing
+on one line, and between them the way they meet, as it is: the Wi-Fi mark
+for the phone (on the network the handheld has joined or on its own
+Wi-Fi), the USB cable's cord from the handheld's foot to the computer with
+the USB mark over it. "1P" and "2P" on one row over them, in
+**accent-ink** when played and **text-dim** when not; Off and Same
+Buttons show the handheld alone, both tags over its two sides, a curve
+from one to the other for Same Buttons. With nothing to start it over, the
+phone's screen is dark and the mark and "2P" in **text-dim**. Beside the
+tile a sentence in
+**menu** **text** with a smaller one under it in **meta** **text-dim**, the
+two in the middle of the tile's height when no player's line is under
+them (Off:
 "Only your buttons play, as player 1.", and with the phone on "Choosing it
 stops your friend's Player 2."; Same Buttons: "Your buttons play player 1
 and player 2 together." over "Pass the handheld at each turn; nothing to
@@ -6847,10 +6865,10 @@ password as 11.16's entries, with "Or open 10.42.1.1/play" under them in
 itself; and a line for each player a friend can be ("Player 2" in
 **text-soft**, its state at the right in **text-dim**) at the column's
 foot. On the cable the line says "Open zyperos.local/play on the
-computer.", in the code's place the cable's picture: its cord, its plug
-and the USB mark. With neither
+computer.", in the code's place the cable's picture: the handheld, the
+cord to the computer and the USB mark. With neither
 plugged in (a Pixel 2 with no adapter and nothing on its port) the phone
-is drawn dim, its body says "Plug in a Wi-Fi adapter or a computer.", and A
+is drawn dark, its body says "Plug in a Wi-Fi adapter or a computer.", and A
 there is deny; Off and Same Buttons work as ever. The page sees one
 plugged in while it is open. Continue goes back to the game with it as
 chosen.
@@ -12805,8 +12823,26 @@ device the folders are not shared with (a computer picked, not confirmed
 yet) holds no start: Syncthing says "unknown" of every folder for it, for
 good, and it has no copy. The loading picture: the
 loading picture (11.73) says "Getting your newer save from Brick 0C11", its
-bar filling, or "Waiting for Wi-Fi" while the Wi-Fi joins after a wake, and
-B Play Without It under the line; "Checking Pixel 2 3B90 for a newer
+bar filling, or "Waiting for Wi-Fi" while the Wi-Fi joins after a wake or
+comes back after a drop, and B Play Without It under the line. A drop is
+waited for only while the supplicant's own state says it is on its way
+back (`wifi_rejoining`: joining, or scanning while it still hears a network
+it holds and has not turned off), so a handheld away from its networks
+never waits: an R36S lost its Wi-Fi for 4 s (2026-12-18), a start in the
+middle read nothing on its way, as Syncthing stops with the network, and
+started the older save while the Pixel 2's newer one was already
+announced. A newer copy waited for can turn out a change made apart from
+this handheld's own (neither version has the other's change: this one's
+save changed before Syncthing could take the newer one), and Syncthing
+then keeps this one's under the game's name and the other as a conflict
+copy, which a device makes and sends on. The start goes on waiting, with
+the same line, until that conflict copy is on the card, and Two Saves asks;
+with the device that had it gone, nothing can come, and it does not wait
+(the same R36S's next start: it waited 3.6 s, Syncthing's take failed on
+"file modified but not rescanned", its own save was kept and the start
+went on, and the Pixel 2's copy came 20 s later). Every start says in the
+log what it waited and Sync's state then ("sync: the start waited 0 ms (no
+network)"); "Checking Pixel 2 3B90 for a newer
 save" while a device that just connected has not said yet what it has of
 the game's folders; "Getting BIOS files from Brick 0C11" while a BIOS file
 the game's system reads is on its way. A long device name slides on the line. On the home it

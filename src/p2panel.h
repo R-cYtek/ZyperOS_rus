@@ -11,19 +11,21 @@
  * menu's style *(my pick in the Player 2 Row lab, 2026-12-10: one page, the
  * heading is the choice)*. Its top is the choice of who plays player 2 where
  * a heading would be: Off, Same Buttons and a friend's phone (Cable on the
- * cable), raised slabs in **menu** type, the cursor's filled with **accent**
- * and gliding there in **quick**, the one in force with the option list's
- * tick, one that cannot be taken now in **text-dim**; a rule under them.
+ * cable), raised slabs in **menu** type across the panel's inner width, the
+ * cursor's filled with **accent** and gliding there in **quick**, the one in
+ * force with the option list's tick, one that cannot be taken now in
+ * **text-dim**; a rule under them.
  *
  * Under it the body of the choice under the cursor, always at the size of
  * the phone's page with its code (944 wide, the code's square at the left),
  * so the panel never changes size as the cursor moves: a line of two in
  * **meta** **text-dim** that says what it is; at the left the code, or in its
- * place a tile with a picture of the choice; beside it the column. With the
- * code, laid out as Wi-Fi File Transfer's screen lays out its code
- * (src/hotpanel.c): the network's name, its password or the game's PIN (the
- * PIN at title size, as the hot panel's), and the page's address under
- * them. Without, a sentence in **menu** **text** and a smaller one in
+ * place a tile with a picture of the choice (the handheld's own 3D model and
+ * the friend's phone or computer beside it, src/tourdevice.h); beside it
+ * the column. With the code, laid out as Wi-Fi File Transfer's screen lays
+ * out its code (src/hotpanel.c): the network's name, its password or the
+ * game's PIN (the PIN at title size, as the hot panel's), and the page's
+ * address under them. Without, a sentence in **menu** **text** and a smaller one in
  * **meta** **text-dim**. Under either, a line for each player a friend can
  * be, at the column's foot, and the key legend at the panel's foot.
  * src/player2_screen.c builds what it says, opens and closes it as every
@@ -62,5 +64,8 @@ SDL_Rect p2panel_rect(const p2panel *p);
 
 /* The panel at rest, its lift included: the caller's pass moves it */
 void p2panel_draw(SDL_Renderer *r, const p2panel *p, bool lift);
+
+/* Lets the handheld's kept texture go (the page's close) */
+void p2panel_free(void);
 
 #endif

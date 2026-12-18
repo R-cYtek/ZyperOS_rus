@@ -22,6 +22,21 @@ bool syncrule_runs(sync_run r)
 	return r == SR_RUN;
 }
 
+const char *syncrule_run_name(sync_run r)
+{
+	switch (r) {
+	case SR_OFF:          return "off";
+	case SR_NO_ENGINE:    return "no engine";
+	case SR_NEEDS_WIFI:   return "needs Wi-Fi";
+	case SR_NO_NETWORK:   return "no network";
+	case SR_WAIT_BATTERY: return "waiting, battery";
+	case SR_WAIT_HEAT:    return "waiting, heat";
+	case SR_GAME:         return "a game";
+	case SR_RUN:          return "running";
+	}
+	return "?";
+}
+
 /* ---- the events' model ------------------------------------------------- */
 
 void syncstat_init(syncstat *s, long long last_done)

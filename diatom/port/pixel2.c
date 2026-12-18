@@ -32,6 +32,8 @@
 #include "../../src/device/pixel2_input.h"
 #define RK_KEYS          PIXEL2_KEYS
 #endif
+/* The display's card, not always card0, on every handheld built from here */
+#include "../../plastron/buildroot/package/splash/src/drmcard.h"   /* the display's card */
 /* Whether the handheld has sticks to read (the R36S's two, and their clicks
  * as L3 and R3). None on the Pixel 2: its pad is read as it always was. */
 #ifndef RK_STICKS
@@ -2081,8 +2083,10 @@ bool diatom_port_init(diatom_port_caps *out)
 	g_input_debug   = getenv("DIATOM_INPUT_DEBUG") != NULL;
 	g_present_debug = getenv("DIATOM_PRESENT_DEBUG") != NULL;
 
-	g_drm_fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
-	if (g_drm_fd < 0) { perror("open /dev/dri/card0"); return false; }
+	/* The display's card: on the RG35XX SP card0 is the GPU and the panel
+	 * is card1 (splash's drmcard.h) */
+	g_drm_fd = drmcard_open(O_RDWR | O_CLOEXEC, NULL, 0);
+	if (g_drm_fd < 0) { perror("open the display's /dev/dri/card"); return false; }
 	/* Opening the device while nobody holds master makes us master, and a
 	 * resident Diatom must not hold the display while the launcher draws.
 	 * Taken back at the first present. */
