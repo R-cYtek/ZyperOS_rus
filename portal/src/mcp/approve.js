@@ -4,7 +4,7 @@
 // matched by its id, this session and this person (kept in D1). Only an
 // accept from that session runs the draft; anything else leaves it waiting.
 import { now } from "../db.js";
-import { runDraft } from "./drafts.js";
+import { runDraft, exactChange, toolName } from "./drafts.js";
 
 const WAIT_MS = 120000, POLL_MS = 400;
 
@@ -24,7 +24,7 @@ export const approveTool = {
   input: { type: "object", properties: { draft: { type: "integer", minimum: 1 } }, required: ["draft"], additionalProperties: false },
   async run({ env, ctx, person, session, args, rpcId }) {
     const id = Number(args.draft);
-    const d = Number.isInteger(id) && await env.DB.prepare("SELECT id, summary, client FROM mcp_drafts WHERE id = ? AND person_id = ? AND status = 'waiting'").bind(id, person.id).first();
+    const d = Number.isInteger(id) && await env.DB.prepare("SELECT id, tool, args, client FROM mcp_drafts WHERE id = ? AND person_id = ? AND status = 'waiting'").bind(id, person.id).first();
     if (!d) return { error: "No such waiting draft of yours." };
     if (!session || !session.elicitation) return { error: `This tool cannot show a confirmation. Approve it on the Board: ${env.ORIGIN}/board/inbox/sessions` };
     const ask = crypto.randomUUID();
@@ -36,7 +36,7 @@ export const approveTool = {
     (async () => {
       try {
         await send({ jsonrpc: "2.0", id: ask, method: "elicitation/create", params: {
-          message: `Run this change on the ZyperOS Board as ${person.name}?\n\n${d.summary}\n\n(drafted by ${d.client})`,
+          message: `Run this change on the ZyperOS Board as ${person.name}? Drafted by the tool "${toolName(d.client)}". Every word that will run:\n\n${exactChange(d.tool, JSON.parse(d.args))}`,
           requestedSchema: { type: "object", properties: { confirm: { type: "boolean", title: "Yes, run it", default: true } } } } });
         let answer = null;
         for (const end = Date.now() + wait; Date.now() < end && !answer;) {
@@ -47,7 +47,7 @@ export const approveTool = {
         let text;
         if (!answer) text = "No answer: it is still waiting for your OK.";
         else if (answer.action === "accept" && !(answer.content && answer.content.confirm === false)) {
-          const out = await runDraft(env, ctx, person, d.id);
+          const out = await runDraft(env, ctx, person, d.id, {}, d.args);
           text = out.ok ? `Done: ${out.url}` : `It could not run: ${out.error} It still waits.`;
           await send({ jsonrpc: "2.0", id: rpcId, result: { isError: !out.ok, content: [{ type: "text", text }] } });
           return;

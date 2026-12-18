@@ -9,10 +9,26 @@ import { runCall, DEFS } from "./writes.js";
 const TEXT = { comment: ["body"], ask_reporter: ["note"], post: ["title", "body"] };
 const LIMIT = { body: 3000, note: 300, title: 120 };
 
-// Run one waiting draft of this person; edited: new text for its text fields
-export async function runDraft(env, ctx, person, draftId, edited = {}) {
+// A tool's name on one line, short: it comes from the tool itself
+export const toolName = s => String(s || "a tool").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim().slice(0, 60) || "a tool";
+
+// The whole change, every word that will run (a summary can be cut short)
+export function exactChange(tool, a) {
+  const lines = [];
+  if (a.id) lines.push(`Item: #${a.id}`);
+  for (const [k, label] of [["title", "Title"], ["body", "Text"], ["reason", "Reason"], ["note", "Note"], ["into", "Into"], ["version", "Version"]])
+    if (a[k] !== undefined && a[k] !== "") lines.push(`${label}: ${k === "into" ? "#" + a[k] : String(a[k])}`);
+  if (Array.isArray(a.needs) && a.needs.length) lines.push(`Asks for: ${a.needs.join(", ")}`);
+  if (a.kind) lines.push(`Kind: ${a.kind}`);
+  return `${(DEFS[tool] && DEFS[tool].title) || "Post"}\n${lines.join("\n")}`;
+}
+
+// Run one waiting draft of this person; edited: new text for its text fields;
+// shown: the args the person confirmed (refused if the draft changed since)
+export async function runDraft(env, ctx, person, draftId, edited = {}, shown = null) {
   const d = await env.DB.prepare("SELECT * FROM mcp_drafts WHERE id = ? AND person_id = ? AND status = 'waiting'").bind(draftId, person.id).first();
   if (!d) return { ok: false, error: "No such draft." };
+  if (shown !== null && d.args !== shown) return { ok: false, error: "The draft changed after the confirmation was shown." };
   const args = JSON.parse(d.args);
   for (const k of TEXT[d.tool] || []) if (typeof edited[k] === "string" && edited[k].trim()) args[k] = edited[k].slice(0, LIMIT[k] || 3000);
   const out = await runCall(env, ctx, person, d.client, d.tool, args);

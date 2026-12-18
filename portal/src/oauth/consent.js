@@ -3,6 +3,7 @@
 // the person back, and what it may do; the form is bound to this browser
 // and works once (the library's consent transaction). The person's page
 // lists every tool they allowed, each with Cancel.
+import { toolName } from "../mcp/drafts.js";
 import { html, redirect, done } from "../http.js";
 import { currentPerson } from "../auth/session.js";
 import { page, notFound } from "../pages/layout.js";
@@ -53,7 +54,7 @@ export async function consentAnswer(req, env) {
     const scope = ["board:read", "board:write", ...(f.get("approve") === "1" ? ["board:approve"] : [])];
     const ok = await env.OAUTH_PROVIDER.approveConsent(req, handle, { scope });
     const client = await env.OAUTH_PROVIDER.lookupClient(ok.request.clientId);
-    const name = String((client && client.clientName) || "a tool").slice(0, 60);
+    const name = toolName(client && client.clientName);
     const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({ request: ok.request, userId: String(p.id), scope,
       metadata: { client: name }, props: { personId: p.id, client: name } });
     const h = new Headers(ok.headers);

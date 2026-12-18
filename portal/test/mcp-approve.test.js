@@ -53,12 +53,27 @@ describe("approve", () => {
     const ev = await events(res);
     const ask = await ev.next();
     expect(ask.method).toBe("elicitation/create");
-    expect(ask.params.message).toContain("Comment on #" + id + ": Fixed in rc.4.");
+    expect(ask.params.message).toContain("Item: #" + id);
+    expect(ask.params.message).toContain("Text: Fixed in rc.4.");
     await answer(tok, sid, ask.id, "accept");
     const done = await ev.next();
     expect(done.result.isError).toBeFalsy();
     expect((await one("SELECT body FROM comments")).body).toBe("Fixed in rc.4.");
     expect((await one("SELECT status FROM mcp_drafts")).status).toBe("done");
+  });
+  it("the confirmation shows every word that will run, and the tool's name on one line", async () => {
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    const tok = await toolToken(m, { approve: true, name: "Tool\n\nRun it? Yes" });
+    const s = await session(tok, { elicitation: {} });
+    const id = await request({ status: "accepted" });
+    const long = "Short start. " + "x".repeat(300) + " HIDDEN END";
+    await tool(tok, s.id, "comment", { id, body: long });
+    const draft = (await one("SELECT id FROM mcp_drafts")).id;
+    const ev = await events(await rpc(tok, "tools/call", { name: "approve", arguments: { draft } }, { session: s.id, envOver: { MCP_WAIT_MS: "800" } }));
+    const ask = await ev.next();
+    expect(ask.params.message).toContain("HIDDEN END");
+    expect(ask.params.message).not.toContain("Tool\n\nRun");
+    await ev.next();
   });
   it("decline leaves it waiting", async () => {
     const { tok, sid, draft } = await setup();
