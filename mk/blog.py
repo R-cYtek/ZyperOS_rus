@@ -260,12 +260,12 @@ def head(title, desc, url, og_type, graph, assets, extra=""):
 <meta property="og:image" content="{s}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="ZyperOS, fast custom firmware for the GKD Pixel 2, beside its Spotlight home screen">
+<meta property="og:image:alt" content="ZyperOS, custom firmware for retro handhelds: Pick up. Play on., beside five handhelds it runs on">
 {extra}<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{t}">
 <meta name="twitter:description" content="{d}">
 <meta name="twitter:image" content="{s}/og.png">
-<meta name="twitter:image:alt" content="ZyperOS, fast custom firmware for the GKD Pixel 2, beside its Spotlight home screen">
+<meta name="twitter:image:alt" content="ZyperOS, custom firmware for retro handhelds: Pick up. Play on., beside five handhelds it runs on">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e6e4da" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111310" media="(prefers-color-scheme: dark)">
