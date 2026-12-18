@@ -35,6 +35,13 @@ describe("checking a video", () => {
     expect(ok.type).toBe("video/mp4");
     expect(ok.ext).toBe("mp4");
   });
+  it("refuses a video with a data track (a camera's GPS), and a track that does not say what it is", async () => {
+    const gps = await checkVideo(vid(mp4({ tracks: ["vide", "soun", "meta"] })));
+    expect(gps.error).toBe("This video has a data track the Board cannot check. Add it from the Board's page in a current browser: it makes the video smaller and leaves that track out.");
+    expect((await checkVideo(vid(mp4({ tracks: ["vide", "gpmd"] })))).error).toMatch(/data track/);
+    expect((await checkVideo(vid(mp4({ tracks: ["vide", null] })))).error).toMatch(/data track/);
+    expect((await checkVideo(vid(mp4({ tracks: ["vide"] })))).type).toBe("video/mp4");
+  });
   it("refuses a box that says it is longer than the file", () => {
     const b = mp4(); b[3] = 255; b[2] = 255;
     expect(scrubMp4(b)).toBe(null);
@@ -95,6 +102,8 @@ describe("playing a video", () => {
     expect(tail.status).toBe(206);
     expect(tail.headers.get("content-range")).toBe(`bytes ${size - 4}-${size - 1}/${size}`);
     expect((await get("/board/media/" + key, { Range: `bytes=${size + 5}-` })).status).toBe(416);
+    // A range that ends before it starts is not a range: the whole file
+    expect((await get("/board/media/" + key, { Range: "bytes=5-3" })).status).toBe(200);
   });
 });
 

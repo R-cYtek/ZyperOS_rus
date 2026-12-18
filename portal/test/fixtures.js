@@ -69,11 +69,13 @@ const u32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 const ascii = s => [...s].map(c => c.charCodeAt(0));
 export const mp4box = (type, ...parts) => { const body = parts.flatMap(p => Array.from(p)); return new Uint8Array([...u32(8 + body.length), ...ascii(type), ...body]); };
 export const PLACE = "+40.7128-074.0060/";
-export function mp4({ moov = true, data = 64 } = {}) {
+const hdlr = h => mp4box("hdlr", u32(0), u32(0), ascii(h), new Uint8Array(12), ascii("Handler\0"));
+const trak = h => mp4box("trak", mp4box("tkhd", new Uint8Array(84)), mp4box("udta", ascii("Pixel 8 Pro")), mp4box("mdia", mp4box("mdhd", new Uint8Array(24)), ...(h ? [hdlr(h)] : [])));
+export function mp4({ moov = true, data = 64, tracks = ["vide", "soun"] } = {}) {
   const parts = [mp4box("ftyp", ascii("isom"), u32(512), ascii("isomavc1"))];
   if (moov) parts.push(mp4box("moov", mp4box("mvhd", new Uint8Array(100)), mp4box("udta", mp4box("©xyz", ascii(PLACE))),
     mp4box("meta", u32(0), mp4box("keys", ascii("com.apple.quicktime.location.ISO6709")), mp4box("ilst", ascii(PLACE))),
-    mp4box("trak", mp4box("tkhd", new Uint8Array(84)), mp4box("udta", ascii("Pixel 8 Pro")), mp4box("mdia", new Uint8Array(20)))));
+    ...tracks.map(trak)));
   parts.push(mp4box("mdat", new Uint8Array(data).fill(7)));
   return new Uint8Array(parts.flatMap(p => Array.from(p)));
 }
