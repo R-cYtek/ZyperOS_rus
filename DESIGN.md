@@ -4790,8 +4790,11 @@ its parts and a rule (the Hotkeys list's kind, 11.3):
   the same words as its board's FRAME_ZONES): the Smart Pro's Center Light
   (LED 0), Left Stick Ring (1 to 11) and Right Stick Ring (12 to 22). A zone
   that is off keeps the color at rest dark there; the parts use every LED as
-  they always did. The Brick and the Brick Pro have no zone rows until a
-  tester has seen which of their LEDs is where.
+  they always did. The Brick Pro's, from TrimUI's own Brick Pro kernel:
+  Top Lights (the two at the top of its face, LEDs 8 and 9), Left Stick Ring
+  (10 to 13), Right Stick Ring (14 to 17) and Back Lights (TrimUI's middle
+  and rear LEDs, 0 to 7 and 18 to 21, none on its face). The Brick has no
+  zone rows until a tester has seen which of its LEDs is where.
 
 The color shows only when the lights have nothing else to say: no charging
 bar, no Battery Level, no level, no files moving, no pattern, no preview, no

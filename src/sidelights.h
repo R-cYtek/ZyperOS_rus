@@ -93,7 +93,8 @@ static inline side_lights side_lights_flip(side_lights on, side_light_part p) { 
  * Breathe; Brightness, Low, Medium (as it ships: the level the lights
  * always had) or High, for every light, the parts' too; and each zone on or
  * off where the profile names zones (the Smart Pro's centre light and its
- * two stick rings), for the colour at rest alone. A part shows over the
+ * two stick rings; the Brick Pro's top lights, two stick rings and the LEDs
+ * off its face), for the colour at rest alone. A part shows over the
  * colour in its own colours, as it always did.
  *
  * Kept in the same side_lights, above the parts' bits, so every device's

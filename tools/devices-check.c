@@ -819,8 +819,15 @@ static void brickpro(void)
 	   p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
 	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->one_light == r->one_light && p->wifi == r->wifi &&
-	   p->batt_empty_mv == r->batt_empty_mv && p->rgb_lights == r->rgb_lights && p->light_zones == r->light_zones,
-	   "brickpro: the Brick's chip, sound, FN switch, motor, power, lights (RGB, no zones), Wi-Fi and sensors");
+	   p->batt_empty_mv == r->batt_empty_mv && p->rgb_lights == r->rgb_lights,
+	   "brickpro: the Brick's chip, sound, FN switch, motor, power, lights (RGB), Wi-Fi and sensors");
+	/* Its own: its LEDs in other places than the Brick's, which TrimUI's
+	 * kernel lays out, so zones of its own (its gauge file's FRAME_ZONES,
+	 * check-rgb-lights holds the two the same) where the Brick has none */
+	for (i = 0; p->light_zones && p->light_zones[i].word; i++) {}
+	ck(i == 4 && !strcmp(p->light_zones[0].word, "top") && !strcmp(p->light_zones[3].word, "back") &&
+	   !r->light_zones,
+	   "brickpro: four zones of its own (its top lights, each ring, its LEDs off the face), the Brick none");
 	/* Its own: sticks that take gains (brick-pad's, kernel patch 0057) */
 	ck(p->stick_gains && !r->stick_gains, "brickpro: its sticks take gains, the Brick has none");
 	ck(p->card_slots == 1 && r->card_slots == 1 && !p->slot2_name,

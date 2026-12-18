@@ -1272,6 +1272,9 @@ EXTRA.setdefault("lights-page", ("demo", "PS1", ["--lights-page", "2"]))
 # page, Effect's once for each choice's note
 EXTRA.setdefault("lights-rest", ("demo", "PS1", ["--lights-page", "8"]))
 EXTRA.setdefault("lights-zones", ("demo", "PS1", ["--lights-page", "12"]))
+# ...and the Brick Pro's fourth zone, Back Lights, its last row (the others'
+# pages are as lights-page draws them at its top)
+EXTRA.setdefault("lights-zones-back", ("demo", "PS1", ["--lights-page", "13"]))
 EXTRA.setdefault("lights-color", ("demo", "PS1", ["--lights-pick", "7", "--pick-at", "5"]))
 for _i, _name in enumerate(("off", "steady", "breathe")):
     EXTRA.setdefault("lights-effect-" + _name, ("demo", "PS1", ["--lights-pick", "8", "--pick-at", str(_i)]))

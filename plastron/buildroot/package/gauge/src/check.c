@@ -840,6 +840,28 @@ static void board(void)
 			lit += m.light[i] != FRAME_NONE;
 		CHECK(lit == 17, "every one of the Smart Pro S's 17 LEDs in a light: %d", lit);
 	}
+	/* The Brick Pro's (board/brick, gauge.brickpro), its 22 LEDs as
+	 * TrimUI's own kernel lays them out: the two top lights (8-9) at the
+	 * bottom, so the low red and the bar's first step are seen from the
+	 * front, then its two rings of 4 (10-13, 14-17) in three runs, both rings
+	 * together; the middle (0-7) and rear (18-21) LEDs, not on the face, in
+	 * none of the four */
+	CHECK(lights_map_parse(&m, "8-9 10-11,14-15 12,16 13,17", 22, 40) && m.count == 22,
+	      "the Brick Pro's four groups over its 22 LEDs");
+	CHECK(m.light[8] == 0 && m.light[9] == 0 && m.light[10] == 1 && m.light[11] == 1 && m.light[14] == 1 &&
+	      m.light[15] == 1 && m.light[12] == 2 && m.light[16] == 2 && m.light[13] == 3 && m.light[17] == 3,
+	      "the top lights alone at the bottom, each ring's runs in both rings");
+	{
+		int none = 0;
+
+		for (int i = 0; i < 22; i++)
+			none += m.light[i] == FRAME_NONE && (i < 8 || i > 17);
+		CHECK(none == 12, "the Brick Pro's middle and rear LEDs in none of the four: %d of 12", none);
+		CHECK(lights_map_zones(&m, "top:8-9 left:10-13 right:14-17 back:0-7,18-21") == 1 && m.zones == 4 &&
+		      m.zone[8] == 0 && m.zone[9] == 0 && m.zone[10] == 1 && m.zone[17] == 2 && m.zone[0] == 3 &&
+		      m.zone[7] == 3 && m.zone[18] == 3 && m.zone[21] == 3 && !strcmp(m.zone_word[3], "back"),
+		      "the Brick Pro's four zones: the top lights, each ring, and its LEDs off the face together");
+	}
 	CHECK(lights_map_parse(&m, "3 2 1 0", 23, 40) && m.light[3] == 0 && m.light[0] == 3 && m.light[10] == FRAME_NONE,
 	      "single LEDs, and the rest of the chain dark");
 	CHECK(lights_map_parse(&m, "0,2 4-5,7 9 10", 12, 1) && m.light[2] == 0 && m.light[7] == 1 && m.light[1] == FRAME_NONE,

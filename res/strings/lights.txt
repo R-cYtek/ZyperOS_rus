@@ -307,8 +307,21 @@ it = Luce centrale
 vi = Đèn giữa
 ko = 가운데 조명
 
+[lights.zone_top]
+note = A row of MENU > LED Lights, under Brightness, On or Off (menu.on_title, menu.off_title), on the TrimUI Brick Pro: the two lights at the top of its face, between the D-pad and the face buttons, show the color at rest or stay dark. Title Case in English
+en = Top Lights
+zh-Hans = 顶部灯
+es = Luces superiores
+pt-BR = Luzes superiores
+fr = Lumières du haut
+de = Lichter oben
+ja = 上部のライト
+it = Luci superiori
+vi = Đèn trên
+ko = 위쪽 조명
+
 [lights.zone_left]
-note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro: the ring of lights round the left stick shows the color at rest or stays dark. Title Case in English
+note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro and Brick Pro: the ring of lights round the left stick shows the color at rest or stays dark. Title Case in English
 en = Left Stick Ring
 zh-Hans = 左摇杆灯环
 es = Aro izquierdo
@@ -321,7 +334,7 @@ vi = Vòng cần trái
 ko = 왼쪽 스틱 링
 
 [lights.zone_right]
-note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro: the ring of lights round the right stick shows the color at rest or stays dark. Title Case in English
+note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro and Brick Pro: the ring of lights round the right stick shows the color at rest or stays dark. Title Case in English
 en = Right Stick Ring
 zh-Hans = 右摇杆灯环
 es = Aro derecho
@@ -332,3 +345,16 @@ ja = 右スティックのリング
 it = Anello destro
 vi = Vòng cần phải
 ko = 오른쪽 스틱 링
+
+[lights.zone_back]
+note = A row of MENU > LED Lights, the last, On or Off, on the TrimUI Brick Pro: its lights that are not on its face (TrimUI's rear and middle ones) show the color at rest or stay dark. Title Case in English
+en = Back Lights
+zh-Hans = 背面灯
+es = Luces traseras
+pt-BR = Luzes traseiras
+fr = Lumières arrière
+de = Lichter hinten
+ja = 背面のライト
+it = Luci posteriori
+vi = Đèn mặt sau
+ko = 뒷면 조명
