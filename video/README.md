@@ -412,6 +412,7 @@ card has rows for, then 1.1.2's R36S features from `footage/r112-shots.py`'s
 python3 video/footage/takes.py r36-home r36-ports r36-hare r36-up112
 python3 video/footage/r112-shots.py r36-sync p2-sync r36-card2 r36-led r36-battery r36-menubutton r36-report r36-same r36-lock
 # the Pixel 2's Sync picture: video/public/stills/p2-sync/sync-incoming.png as img/r36-112/p2-sync.png
+# r36-same: record it from a build with 1.1.2's new Player 2 page (7f82db72 on), or it shows the old one
 sh video/scripts/prepare-assets.sh          # the short cut of the song
 cd video && npm run stills:r36-112
 npx remotion render R36112 out/r36-112/zyperos-r36s-1.1.2-raw.mp4 --crf=6 --concurrency=4
