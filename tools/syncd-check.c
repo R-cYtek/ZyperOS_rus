@@ -957,7 +957,7 @@ int main(int argc, char **argv)
 				for (k = 0; k < nplan; k++) {
 					char needle[200];
 
-					snprintf(needle, sizeof needle, "POST /rest/db/scan?folder=%s ", ids[k]);
+					snprintf(needle, sizeof needle, "POST /rest/db/scan?folder=%.*s ", (int)sizeof ids[k] - 1, ids[k]);
 					if (!strcmp(ids[k], "zyperos-bios")) raw_bios = log_line_of(mark, needle) >= 0;
 					else if (log_line_of(mark, needle) < 0) {
 						missing++;
