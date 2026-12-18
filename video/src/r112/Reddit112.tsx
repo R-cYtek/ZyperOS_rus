@@ -20,9 +20,13 @@ import { camAt, drawOver, drawWorld, H, nowAt, p2Joined, rects, room, videoRect,
 export { W, H };
 export type Reddit112Props = { footage: Footage; draft?: boolean };
 
-const font = delayRender("pixelify");
-new FontFace("Pixelify Sans", `url(${staticFile("fonts/pixelify-sans-latin.woff2")})`, { weight: "400 700" }).load().then((f) => {
-  (document.fonts as unknown as Set<FontFace>).add(f);
+/** Pixelify Sans (the captions) and the launcher's own face, res/fonts/menu.ttf (the clone boards' pills), before the first frame */
+const font = delayRender("fonts");
+Promise.all([
+  new FontFace("Pixelify Sans", `url(${staticFile("fonts/pixelify-sans-latin.woff2")})`, { weight: "400 700" }).load(),
+  new FontFace("ZyMenu", `url(${staticFile("fonts/menu.ttf")})`, { weight: "100 900" }).load(),
+]).then((fs) => {
+  fs.forEach((f) => (document.fonts as unknown as Set<FontFace>).add(f));
   continueRender(font);
 });
 

@@ -20,16 +20,17 @@ const ROWS: { ids: string[]; foot: number }[] = [
   { ids: ["brick", "brickpro", "rg35xxsp"], foot: 1000 },
   { ids: ["smartpro", "smartpros"], foot: 1236 },
 ];
-/** The handhelds scene: each drops onto its shelf half a beat after the one before */
+/** The handhelds scene: they stand from the start (the poster before it shows them too), and
+ * each hops on its shelf half a beat after the one before, its name lit while it does */
 const ORDER = ["pixel2", "r36s", "rgb20s", "g350", "brick", "brickpro", "rg35xxsp", "smartpro", "smartpros"];
+const hopAt = (id: string) => 0.5 + ORDER.indexOf(id) * 0.5;
 const fall = (id: string, sc: SceneR, b: number) => {
-  if (sc.id !== "handhelds") return { show: true, dy: 0 };
-  const at = 0.5 + ORDER.indexOf(id) * 0.5;
-  if (b < at) return { show: false, dy: 0 };
-  const k = stepped(clamp((b - at) / 0.45, 0, 1), 6);
-  return { show: true, dy: [-90, -60, -30, 0, -8, 0, 0][Math.round(k * 6)] };
+  if (sc.id !== "handhelds") return { show: true, dy: 0, lit: false };
+  const k = (b - hopAt(id)) / 0.5;
+  if (k < 0 || k >= 1) return { show: true, dy: 0, lit: k >= 1 };
+  return { show: true, dy: [0, -16, -26, -16, -6, 0][Math.floor(k * 6)], lit: true };
 };
-type Slot = { hand: Hand; x: number; y: number; cx: number; foot: number; show: boolean; s: number };
+type Slot = { hand: Hand; x: number; y: number; cx: number; foot: number; show: boolean; s: number; lit?: boolean };
 function lineup(sc: SceneR, b: number): Slot[] {
   const out: Slot[] = [];
   for (const row of ROWS) {
@@ -38,7 +39,7 @@ function lineup(sc: SceneR, b: number): Slot[] {
     let x = gap;
     for (const hand of hands) {
       const f = fall(hand.id, sc, b);
-      out.push({ hand, x: Math.round(x), y: row.foot - hand.h * S + f.dy, cx: x + (hand.w * S) / 2, foot: row.foot, show: f.show, s: S });
+      out.push({ hand, x: Math.round(x), y: row.foot - hand.h * S + f.dy, cx: x + (hand.w * S) / 2, foot: row.foot, show: f.show, s: S, lit: f.lit });
       x += hand.w * S + gap;
     }
   }
@@ -48,11 +49,30 @@ function lineup(sc: SceneR, b: number): Slot[] {
 /** The pictures over the handhelds' screens: each one's own home */
 export function layerPics(n: Now): Pic[] {
   const { sc, b } = n;
-  if (sc.layer !== "lineup") return [];
-  return lineup(sc, b).filter((s) => s.show).map((s) => ({
+  const slots = sc.layer === "lineup" ? lineup(sc, b) : sc.layer === "kin" ? kinSlots(b) : [];
+  return slots.filter((s) => s.show).map((s) => ({
     src: `img/hh/home-${s.hand.id}.png`, x: s.x + s.hand.scr.x * s.s, y: s.y + s.hand.scr.y * s.s, w: s.hand.scr.w * s.s, h: s.hand.scr.h * s.s,
   }));
 }
+
+
+/* ---------- the R36S card's kin ("kin"): three handhelds on one shelf, then the clone boards ---------- */
+const KS = 2, KIN = ["r36splus", "r36h", "r46h"], KIN_FOOT = 770;
+function kinSlots(b: number): Slot[] {
+  const hands = KIN.map((id) => HANDS[id]);
+  const total = hands.reduce((a, h) => a + h.w * KS, 0), gap = (W - total) / (hands.length + 1);
+  let x = gap;
+  return hands.map((hand, i) => {
+    const at = 0.5 + i, k = stepped(clamp((b - at) / 0.45, 0, 1), 6);
+    const dy = b < at ? 0 : [-90, -60, -30, 0, -8, 0, 0][Math.round(k * 6)];
+    const sl = { hand, x: Math.round(x), y: KIN_FOOT - hand.h * KS + dy, cx: x + (hand.w * KS) / 2, foot: KIN_FOOT, show: b >= at, s: KS };
+    x += hand.w * KS + gap;
+    return sl;
+  });
+}
+/** The clone boards the R36S card has rows for (the 1.1.2 notes), a pill each, half a beat apart from beat 4 */
+const CLONES = ["R36XX", "K36", "R36 Ultra", "Soy Sauce (Y3506)", "G80C and G80CA", "R36S-V12 clones"];
+const UI = '"ZyMenu", Lexend, sans-serif';
 
 /* ---------- the back: the wall, the shelves, the handhelds ---------- */
 const WALL = "#22262f";
@@ -84,6 +104,9 @@ export function drawLayerBack(c: Ctx, n: Now) {
   if (sc.layer === "lineup") {
     for (const row of ROWS) shelf(c, row.foot);
     for (const s of lineup(sc, b)) if (s.show) put(c, s);
+  } else if (sc.layer === "kin") {
+    shelf(c, KIN_FOOT);
+    for (const s of kinSlots(b)) if (s.show) put(c, s);
   }
 }
 
@@ -101,7 +124,7 @@ export function drawLayerFront(c: Ctx, n: Now) {
   if (!sc.layer) return;
   c.imageSmoothingEnabled = false;
   if (sc.layer === "lineup") {
-    for (const s of lineup(sc, b)) if (s.show) centred(c, s.hand.name, s.cx, s.foot + 50, s.hand.name.length > 15 ? 25 : 27, C.cream, 600);
+    for (const s of lineup(sc, b)) if (s.show) centred(c, s.hand.name, s.cx, s.foot + 50, s.hand.name.length > 15 ? 25 : 27, s.lit ? C.lime : C.cream, 600);
     if (sc.id === "open") {
       // the poster: the name and what it is, standing from frame 0
       c.font = `700 104px ${PIX}`; c.fillStyle = "#000"; c.fillText("ZyperOS", 66, 132);
@@ -111,6 +134,31 @@ export function drawLayerFront(c: Ctx, n: Now) {
       c.fillStyle = C.lime; c.fillText("Free, open source firmware", 60, 199);
       c.fillText("for retro handhelds", 60, 249);
     }
+  }
+  if (sc.layer === "kin") {
+    for (const s of kinSlots(b)) if (s.show) centred(c, s.hand.name, s.cx, s.foot + 56, 34, C.cream, 700);
+    if (b >= 3.5) centred(c, "And the clone boards", W / 2, 950, 48, C.lime, 700);
+    // the pills, in rows, centred
+    c.font = `700 34px ${UI}`;
+    const pw = CLONES.map((t) => c.measureText(t).width + 40), rows: number[][] = [[0, 1, 2], [3, 4], [5]];
+    rows.forEach((row, r) => {
+      const tw = row.reduce((a, i) => a + pw[i], 0) + 18 * (row.length - 1);
+      let x = (W - tw) / 2;
+      row.forEach((i) => {
+        const at = 4 + i * 0.5, y = 1000 + r * 86;
+        if (b >= at) {
+          const pop = [0.6, 1.12, 1][Math.min(2, Math.floor((b - at) * 10))];
+          c.save(); c.translate(x + pw[i] / 2, y + 30); c.scale(pop, pop);
+          c.fillStyle = "#000"; c.fillRect(-pw[i] / 2 + 5, -25, pw[i], 60);
+          c.fillStyle = "#2b303d"; c.fillRect(-pw[i] / 2, -30, pw[i], 60);
+          c.fillStyle = C.lime; c.fillRect(-pw[i] / 2, -30, pw[i], 3); c.fillRect(-pw[i] / 2, 27, pw[i], 3);
+          c.fillRect(-pw[i] / 2, -30, 3, 60); c.fillRect(pw[i] / 2 - 3, -30, 3, 60);
+          c.font = `700 34px ${UI}`; c.textAlign = "center"; c.fillStyle = C.cream; c.fillText(CLONES[i], 0, 12); c.textAlign = "left";
+          c.restore();
+        }
+        x += pw[i] + 18;
+      });
+    });
   }
   if (sc.label) drawBand(c, n);
   // a pixel dissolve from the room into the layer, over its first five frames

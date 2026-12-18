@@ -13,7 +13,7 @@ import { BEAT_R112 } from "./music";
 
 export type CamName = "room" | "desk" | "lap" | "lapscreen" | "bscreen" | "spscreen" | "bdev" | "spdev";
 export type Dev = "brick" | "sp" | "both";
-export type Layer = "lineup";
+export type Layer = "lineup" | "kin";
 
 export type SceneR = Scene & {
   dev: Dev;
@@ -47,6 +47,12 @@ const HOME_B = fb("poster", 2700, 6390), HOME_S = fs("home", 2700, 6390);
 export const SCENES_R: SceneR[] = [
   // Frame 0 is the poster: ZyperOS over the nine handhelds on their shelves
   { id: "open", bars: 2, dev: "both", pose: "main", layer: "lineup", cams: [[0, "room"]], screen: [HOME_B], other: [HOME_S] },
+  // The nine stand from the poster on, and hop one by one, each name lit
+  { id: "handhelds", bars: 4, dev: "both", pose: "main", layer: "lineup", cams: [[0, "room"]], screen: [HOME_B], other: [HOME_S],
+    label: "Runs on all of these", sub: "Pick yours in ZyperOS Installer" },
+  // The R36S card's kin drop onto a shelf, then the clone boards it has rows for
+  { id: "kin", bars: 4, dev: "both", pose: "main", layer: "kin", cams: [[0, "room"]], screen: [HOME_B], other: [HOME_S],
+    label: "The R36S card runs its kin", sub: "R36S Plus, R36H, R46H, R36XX and clone boards" },
   { id: "systems", bars: 2, dev: "brick", pose: "main", cams: [[0, "bscreen"]], screen: [fb("systems", 3200, 9100)],
     label: "45 systems, in pixel art", sub: "Each one its own console" },
   { id: "gpu", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], icon: "chip", screen: [fs("gpu", 2400, 8900)],
@@ -74,9 +80,6 @@ export const SCENES_R: SceneR[] = [
     label: "Six save slots, Undo Load", sub: "Fast forward and turbo, too" },
   { id: "cheevos", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], screen: [fs("cheevos", 0, 6150)],
     label: "RetroAchievements", sub: "They count offline, too" },
-  // The handhelds drop onto their shelves one by one, as the theme comes back
-  { id: "handhelds", bars: 4, dev: "both", pose: "main", layer: "lineup", cams: [[0, "room"]], screen: [HOME_B], other: [HOME_S],
-    label: "Runs on all of these", sub: "And the R36S card runs the R36S Plus, R36H, R46H, R36XX and clones" },
   // ZyperOS starts from its own card: the boot, then the home
   { id: "owncard", bars: 2, dev: "brick", pose: "main", cams: [[0, "bdev"]],
     screen: [{ video: "boot/zyperos-fly.mp4", from: 0, to: 3000 }, fb("poster", 2700, 3600)],
@@ -104,10 +107,6 @@ export const SCENES_R: SceneR[] = [
     label: "Spotlight, Gallery or Grid", sub: "Pick your home" },
   { id: "collections", bars: 2, dev: "brick", pose: "main", cams: [[0, "bscreen"]], icon: "folders", screen: [fb("collections", 2600, 9000)],
     label: "Collections of your own", sub: "Any game, any system, one list" },
-  { id: "recents", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], screen: [fs("recents", 0, 5350)],
-    label: "Recents, at your last screen", sub: "See where you stopped in each game" },
-  { id: "saver", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], screen: [fs("saver", 300, 4033)],
-    label: "Video snaps as a screensaver", sub: "After a minute on a shelf" },
   { id: "media", bars: 2, dev: "sp", pose: "main", cams: [[0, "spdev"]], icon: "boost", screen: [fs("media", 1500, 8800)],
     label: "Music and videos, in style", sub: "Cassette, vinyl, and a volume boost" },
   // The left stick spun round, then Try It: Zyper walks, runs, jumps

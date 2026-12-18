@@ -173,6 +173,59 @@ const smartpros = () => {
   return v;
 };
 
+
+/* ---------- the R36S card's kin, white as the R36S, dark keys: src/device/<id>_model.c ---------- */
+const WK: Keys = { cap: "#2a2b2e", hi: "#4a4c50", lo: "#141517", mark: "#c9cbd0", shadow: "#b9b9b4" };
+const WHITE = ["#f4f4f1", "#e5e5e1", "#d0d0cb"] as const;
+
+/* the R36S Plus: r36splus_model.c, 84.1 x 137, its square 720x720 screen */
+const RP = { w: 84.1, h: 137 }, PP = at(RP.w, RP.h);
+const RP_SCR = { x: PP.x(-35.9), y: PP.y(25.8 + 35.9), w: 71.8, h: 71.8 };
+const r36splus = once("r36splus", RP.w, RP.h, (c) => {
+  body(c, 84, 137, 4, 5, ...WHITE);
+  glass(c, PP, [0, 25.8, 78.3, 80.5], [0, 25.8, 71.8, 71.8], 2, "#0a0b0d");
+  dpad(c, PP.x(-26.1), PP.y(-27.8), 10.75, 3.75, undefined, WK);
+  roundKey(c, PP.x(34.2), PP.y(-28.2), 3.6, false, "A", WK);
+  roundKey(c, PP.x(26), PP.y(-36), 3.6, false, "B", WK);
+  roundKey(c, PP.x(26.2), PP.y(-20.4), 3.6, false, "X", WK);
+  roundKey(c, PP.x(18.3), PP.y(-28.2), 3.6, false, "Y", WK);
+  [[0, -40.1], [-7.3, -47.9], [7.3, -47.9]].forEach(([x, y]) => roundKey(c, PP.x(x), PP.y(y), 3.0, false, undefined, WK));
+  stick(c, PP.x(-26.4), PP.y(-52.4), 11, 7.5, "#c6c6c1", WK);
+  stick(c, PP.x(26.4), PP.y(-52.4), 11, 7.5, "#c6c6c1", WK);
+});
+
+/* the R36H: r36h_model.c, 144.9 x 71.8, landscape, the left stick up and the d-pad down */
+const RH = { w: 144.9, h: 71.8 }, PH = at(RH.w, RH.h);
+const RH_SCR = { x: PH.x(-35), y: PH.y(26.25), w: 70, h: 52.5 };
+const r36h = once("r36h", RH.w, RH.h, (c) => {
+  body(c, 145, 72, 8, 8, ...WHITE);
+  glass(c, PH, [0, 0, 74.5, 58.8], [0, 0, 70, 52.5], 2, "#0a0b0d");
+  stick(c, PH.x(-56), PH.y(10.2), 11, 6.8, "#c6c6c1", WK);
+  dpad(c, PH.x(-56), PH.y(-16.1), 10.9, 3.5, undefined, WK);
+  roundKey(c, PH.x(63.9), PH.y(10.2), 3.5, false, "A", WK);
+  roundKey(c, PH.x(56), PH.y(2.3), 3.5, false, "B", WK);
+  roundKey(c, PH.x(56), PH.y(18.1), 3.5, false, "X", WK);
+  roundKey(c, PH.x(48.1), PH.y(10.2), 3.5, false, "Y", WK);
+  stick(c, PH.x(56), PH.y(-16.1), 11, 6.8, "#c6c6c1", WK);
+  pill(c, PH.x(-47.3), PH.y(26.6), 6, 3, WK); pill(c, PH.x(47.3), PH.y(26.6), 6, 3, WK);
+});
+
+/* the R46H: r46h_model.c, 162 x 78.5, landscape, its 4-inch screen */
+const R4 = { w: 162, h: 78.5 }, P4 = at(R4.w, R4.h);
+const R4_SCR = { x: P4.x(-40.65), y: P4.y(3.3 + 30.5), w: 81.3, h: 61 };
+const r46h = once("r46h", R4.w, R4.h, (c) => {
+  body(c, 162, 78, 12, 12, ...WHITE);
+  glass(c, P4, [0, 3.3, 87.8, 70.5], [0, 3.3, 81.3, 61], 2, "#0a0b0d");
+  dpad(c, P4.x(-63.5), P4.y(12.6), 11.5, 3.5, undefined, WK);
+  roundKey(c, P4.x(71.7), P4.y(12.6), 3.3, false, "A", WK);
+  roundKey(c, P4.x(63.5), P4.y(4.4), 3.3, false, "B", WK);
+  roundKey(c, P4.x(63.5), P4.y(20.8), 3.3, false, "X", WK);
+  roundKey(c, P4.x(55.3), P4.y(12.6), 3.3, false, "Y", WK);
+  roundKey(c, P4.x(-55.2), P4.y(30.6), 3, false, undefined, WK); roundKey(c, P4.x(55.2), P4.y(30.6), 3, false, undefined, WK);
+  stick(c, P4.x(-63.5), P4.y(-15.4), 12, 7.5, "#c6c6c1", WK);
+  stick(c, P4.x(63.5), P4.y(-15.4), 12, 7.5, "#c6c6c1", WK);
+});
+
 export const HANDS: Record<string, Hand> = {
   pixel2: { id: "pixel2", name: "GKD Pixel 2", sprite: p2Sprite, w: P2.w, h: P2.h, scr: P2.scr },
   r36s: { id: "r36s", name: "R36S", sprite: () => r36Sprite(), w: R36_W, h: R36_H, scr: R36SCR },
@@ -183,4 +236,7 @@ export const HANDS: Record<string, Hand> = {
   rg35xxsp: { id: "rg35xxsp", name: "Anbernic RG35XX SP", sprite: rg35xxsp, w: SP35.w + 2 * M, h: Math.ceil(SP35.h) + 2 * M, scr: SP35_SCR },
   smartpro: { id: "smartpro", name: "TrimUI Smart Pro", sprite: () => smartpro(), w: SP_W, h: SP_H, scr: SSCR },
   smartpros: { id: "smartpros", name: "TrimUI Smart Pro S", sprite: smartpros, w: SP_W, h: SP_H, scr: SSCR },
+  r36splus: { id: "r36splus", name: "R36S Plus", sprite: r36splus, w: Math.ceil(RP.w) + 2 * M, h: RP.h + 2 * M, scr: RP_SCR },
+  r36h: { id: "r36h", name: "R36H", sprite: r36h, w: Math.ceil(RH.w) + 2 * M, h: Math.ceil(RH.h) + 2 * M, scr: RH_SCR },
+  r46h: { id: "r46h", name: "R46H", sprite: r46h, w: R4.w + 2 * M, h: Math.ceil(R4.h) + 2 * M, scr: R4_SCR },
 };
