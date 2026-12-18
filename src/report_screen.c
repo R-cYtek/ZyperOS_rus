@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* MENU > About > Report a Bug. See report_screen.h; the panel is
- * src/reportpanel.c's, the link src/reportlink.c's. */
+/* MENU > About > Report a Bug, and Suggest an Idea. See report_screen.h;
+ * the panel is src/reportpanel.c's, the link src/reportlink.c's, the logs
+ * src/reportsend.c's. */
 #include "report_screen.h"
 
 #include "aout_route.h"
@@ -15,20 +16,18 @@
 #include "platform.h"
 #include "reportlink.h"
 #include "reportpanel.h"
+#include "reportsend.h"
 #include "sys_menu.h"    /* sys_menu_bytes */
 #include "ui.h"
 #include "uisound.h"
-#include "xfer_screen.h" /* the logs' pack */
 #include "zyperdraw.h"   /* idle_due */
 #ifdef ZYPEROS_DESK
 #include "device/desk.h"
 #endif
 
-#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 /* The address the screen shows under its line, to type where a code
@@ -37,9 +36,6 @@
 /* What a logs ticket looks like in the link, for the tile's size (the
  * longest the link becomes, src/reportpanel.h) */
 #define REPORT_TICKET_SHAPE "abcdefghjk"
-/* The most the logs' curl may take: a pack of 10 MB, the Board's most, over
- * a slow network */
-#define REPORT_SEND_S 120
 
 /* ---- the facts ----------------------------------------------------------- */
 
@@ -50,17 +46,6 @@ typedef struct {
 	char link[320];
 	char most[320];       /* the link with a ticket's room */
 } report_facts_now;
-
-static const char *board_base(void)
-{
-#ifdef ZYPEROS_DESK
-	/* A host's desk build, pointed at a stand-in Board */
-	const char *e = getenv("ZYPEROS_BOARD_URL");
-
-	if (e && *e) return e;
-#endif
-	return ZYPEROS_BOARD_URL;
-}
 
 static void facts_read(report_facts_now *f)
 {
@@ -79,206 +64,51 @@ static void facts_read(report_facts_now *f)
 	if (!lastboot_about(f->restart, sizeof f->restart)) f->restart[0] = '\0';
 }
 
-static void facts_link(report_facts_now *f)
+/* The screen's link: Report a Bug's, or with `idea` Suggest an Idea's (the
+ * form on an idea, no restart code, no logs) */
+static void facts_link(report_facts_now *f, bool idea)
 {
 	report_facts rf = { plat_profile()->id, ZYPEROS_VERSION, f->board[0] ? f->board : NULL,
-	                    f->restart[0] ? f->restart : NULL, f->ticket[0] ? f->ticket : NULL };
+	                    !idea && f->restart[0] ? f->restart : NULL, !idea && f->ticket[0] ? f->ticket : NULL,
+	                    "r", idea ? "i" : NULL };
 
-	if (report_link(board_base(), &rf, f->link, sizeof f->link) < 0)
-		snprintf(f->link, sizeof f->link, "%s", board_base());
-	rf.ticket = REPORT_TICKET_SHAPE;
-	if (report_link(board_base(), &rf, f->most, sizeof f->most) < 0)
+	if (report_link(report_board_base(), &rf, f->link, sizeof f->link) < 0)
+		snprintf(f->link, sizeof f->link, "%s", report_board_base());
+	if (!idea) rf.ticket = REPORT_TICKET_SHAPE;
+	if (report_link(report_board_base(), &rf, f->most, sizeof f->most) < 0)
 		snprintf(f->most, sizeof f->most, "%s", f->link);
 }
 
-/* ---- the logs ------------------------------------------------------------
- *
- * The pack's thread and the screen share these, under the lock: the
- * thread's result, and whether the screen that started it has gone (it
- * then removes its own pack as it ends). One pack at a time: a screen
- * opened while one is still being made takes it over. */
-static struct {
-	pthread_mutex_t mu;
-	bool on;          /* the thread runs */
-	bool left;        /* its screen was left: the pack is nobody's */
-	bool done, ok;    /* it ended, and how */
-	char pack[96], reply[96];
-} g_rw = { PTHREAD_MUTEX_INITIALIZER, false, false, false, false, "", "" };
-
-typedef enum { RL_NONE, RL_PACKING, RL_SENDING, RL_SENT, RL_FAILED, RL_LIMIT } rl_stage;
+/* ---- the logs (src/reportsend.h) ----------------------------------------- */
 
 static struct {
-	rl_stage stage;
+	bool     idea;        /* Suggest an Idea: the code alone, no logs */
 	bool     tried;       /* this visit has started its logs: once a visit */
-	long     bytes;       /* the pack's size, once sent */
 	report_facts_now f;
 } g_rl;
 
-static void *pack_run(void *arg)
-{
-	xfer_logs_kit *k = arg;
-	bool ok = xfer_logs_build(k, g_rw.pack);
-
-	xfer_logs_free(k);
-	pthread_mutex_lock(&g_rw.mu);
-	/* Its screen gone, or the pack not made: no file is left behind */
-	if (g_rw.left || !ok) unlink(g_rw.pack);
-	if (!g_rw.left) {
-		g_rw.done = true;
-		g_rw.ok = ok;
-	}
-	g_rw.left = false;
-	g_rw.on = false;
-	pthread_mutex_unlock(&g_rw.mu);
-	return NULL;
-}
-
-/* The way out the logs may take: none, Wi-Fi (they go at once), or a
- * phone's USB tethering, its mobile data likely, on which nothing large
- * starts by itself (net_internet): they go there only on a yes */
-typedef enum { RW_NONE, RW_FREE, RW_METERED } rl_way;
-
-static rl_way logs_way(void)
-{
-	bool metered = false;
-
-#ifdef ZYPEROS_DESK
-	/* A host's desk build has no network of its own: a stand-in Board is
-	 * its way out, through a stand-in phone with $ZYPEROS_DESK_METERED */
-	if (getenv("ZYPEROS_BOARD_URL") && *getenv("ZYPEROS_BOARD_URL"))
-		return getenv("ZYPEROS_DESK_METERED") ? RW_METERED : RW_FREE;
-#endif
-	if (!net_internet(&metered)) return RW_NONE;
-	return metered ? RW_METERED : RW_FREE;
-}
-
-static void logs_start(void)
-{
-	xfer_logs_kit *k;
-	pthread_attr_t at;
-	pthread_t t;
-	bool started;
-
-	g_rl.tried = true;
-	pthread_mutex_lock(&g_rw.mu);
-	if (g_rw.on) {
-		/* The last visit's pack, still being made: ours now */
-		g_rw.left = false;
-		pthread_mutex_unlock(&g_rw.mu);
-		g_rl.stage = RL_PACKING;
-		return;
-	}
-	pthread_mutex_unlock(&g_rw.mu);
-	/* What goes in, from the launcher's state, here on its thread */
-	if (!(k = xfer_logs_gather())) {
-		g_rl.stage = RL_FAILED;
-		return;
-	}
-	snprintf(g_rw.pack, sizeof g_rw.pack, "/tmp/zyperos-report-%ld.tar.gz", (long)getpid());
-	snprintf(g_rw.reply, sizeof g_rw.reply, "/tmp/zyperos-report-%ld.ticket", (long)getpid());
-	g_rw.done = g_rw.ok = g_rw.left = false;
-	g_rw.on = true;
-	pthread_attr_init(&at);
-	pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
-	started = pthread_create(&t, &at, pack_run, k) == 0;
-	pthread_attr_destroy(&at);
-	if (!started) {
-		g_rw.on = false;
-		xfer_logs_free(k);
-		g_rl.stage = RL_FAILED;
-		return;
-	}
-	fprintf(stderr, "report: packing the logs for the Board\n");
-	g_rl.stage = RL_PACKING;
-}
-
-/* A frame's look at the logs: the pack made, the send started, the
- * Board's answer read. Never waits. */
+/* A frame's look at the logs: started at once on Wi-Fi, then followed to
+ * the Board's answer, whose ticket goes into the link */
 static void logs_step(void)
 {
-	net_slot was;
+	rs_stage was = reportsend_stage();
 
-	if (!g_rl.tried && g_rl.stage == RL_NONE && logs_way() == RW_FREE) logs_start();
-	if (g_rl.stage == RL_PACKING) {
-		bool done, ok;
-		char url[400];
-		struct stat st;
-
-		pthread_mutex_lock(&g_rw.mu);
-		done = g_rw.done;
-		ok = g_rw.ok;
-		if (done) g_rw.done = false;
-		pthread_mutex_unlock(&g_rw.mu);
-		if (!done) return;
-		g_rl.bytes = ok && stat(g_rw.pack, &st) == 0 ? (long)st.st_size : 0;
-		snprintf(url, sizeof url, "%s/tickets", board_base());
-		was = net_slot_use(NET_SLOT_REPORT);
-		ok = ok && net_post_file_async(url, g_rw.pack, "Content-Type: application/gzip", g_rw.reply,
-		                               REPORT_SEND_S);
-		net_slot_use(was);
-		if (!ok) {
-			unlink(g_rw.pack);
-			fprintf(stderr, "report: the logs could not be sent\n");
-			g_rl.stage = RL_FAILED;
-			return;
-		}
-		g_rl.stage = RL_SENDING;
-		return;
+	if (g_rl.idea) return;
+	if (!g_rl.tried && was == RS_NONE && reportsend_way() == RS_WAY_FREE) {
+		g_rl.tried = true;
+		reportsend_start();
 	}
-	if (g_rl.stage == RL_SENDING) {
-		int r, http, ms;
-		char body[64] = "";
-		FILE *f;
-
-		was = net_slot_use(NET_SLOT_REPORT);
-		r = net_async_poll();
-		http = net_async_http();
-		ms = net_async_ms();
-		net_slot_use(was);
-		if (r == 0) return;
-		unlink(g_rw.pack);
-		if (r == 1 && http == 201 && (f = fopen(g_rw.reply, "r"))) {
-			size_t n = fread(body, 1, sizeof body - 1, f);
-
-			body[n] = '\0';
-			fclose(f);
-		}
-		unlink(g_rw.reply);
-		if (http == 201 && report_ticket(body, g_rl.f.ticket, sizeof g_rl.f.ticket)) {
-			/* the link with its ticket, and the code drawn again from it */
-			facts_link(&g_rl.f);
-			fprintf(stderr, "report: the Board has the logs (%ld KB, %d ms)\n", g_rl.bytes / 1000, ms);
-			uisound_play(DS_SOUND_REWARD);
-			g_rl.stage = RL_SENT;
-		} else {
-			fprintf(stderr, "report: the logs were not taken (HTTP %d, %d ms)\n", http, ms);
-			/* 429: this network sent the Board too many in the last hour */
-			g_rl.stage = http == 429 ? RL_LIMIT : RL_FAILED;
-		}
+	if (reportsend_step() == RS_SENT && was != RS_SENT) {
+		/* the link with its ticket, and the code drawn again from it */
+		snprintf(g_rl.f.ticket, sizeof g_rl.f.ticket, "%s", reportsend_ticket());
+		facts_link(&g_rl.f, false);
+		uisound_play(DS_SOUND_REWARD);
 	}
 }
 
-/* Leaving: the curl killed and its files gone; a pack still being made is
- * removed by its thread as it ends */
 static void logs_end(void)
 {
-	if (g_rl.stage == RL_SENDING) {
-		net_slot was = net_slot_use(NET_SLOT_REPORT);
-
-		net_async_abort();
-		net_slot_use(was);
-		unlink(g_rw.reply);
-		unlink(g_rw.pack);
-	} else if (g_rl.stage == RL_PACKING) {
-		pthread_mutex_lock(&g_rw.mu);
-		if (g_rw.on) {
-			g_rw.left = true;           /* it removes its pack as it ends */
-		} else if (g_rw.done) {
-			g_rw.done = false;          /* made, not yet sent: ours to remove */
-			unlink(g_rw.pack);
-		}
-		pthread_mutex_unlock(&g_rw.mu);
-	}
+	reportsend_end();
 	memset(&g_rl, 0, sizeof g_rl);
 }
 
@@ -293,7 +123,9 @@ static const char *screen_legend(void)
 	static char packed[256];
 	key_hint h[2] = { { "Y", T(S_REPORT_WHAT) }, { "B", T(S_REPORT_KEY_BACK) } };
 
-	keyhints_pack(h, 2, packed, sizeof packed);
+	/* Suggest an Idea sends nothing: B alone */
+	if (g_rl.idea) keyhints_pack(h + 1, 1, packed, sizeof packed);
+	else keyhints_pack(h, 2, packed, sizeof packed);
 	return packed;
 }
 
@@ -303,16 +135,17 @@ static int report_rows(menu_row *rows)
 {
 	const char *status = NULL, *kind = "";
 
-	switch (g_rl.stage) {
-	case RL_PACKING: case RL_SENDING: status = T(S_REPORT_SENDING); kind = "sending"; break;
-	case RL_SENT:    status = T(S_REPORT_SENT); kind = "sent"; break;
-	case RL_FAILED:  status = T(S_REPORT_NOT_SENT); kind = "failed"; break;
-	case RL_LIMIT:   status = T(S_REPORT_LIMIT); kind = "limit"; break;
-	case RL_NONE:    break;
+	switch (g_rl.idea ? RS_NONE : reportsend_stage()) {
+	case RS_PACKING: case RS_SENDING: status = T(S_REPORT_SENDING); kind = "sending"; break;
+	case RS_SENT:    status = T(S_REPORT_SENT); kind = "sent"; break;
+	case RS_FAILED:  status = T(S_REPORT_NOT_SENT); kind = "failed"; break;
+	case RS_LIMIT:   status = T(S_REPORT_LIMIT); kind = "limit"; break;
+	case RS_NONE:    break;
 	}
 	rows[RR_QR] = (menu_row){ g_rl.f.link, g_rl.f.most, false };
-	rows[RR_WORDS] = (menu_row){ T(S_REPORT_ROW), T(S_REPORT_SCAN), false };
-	rows[RR_ADDR] = (menu_row){ REPORT_ADDR, status, g_rl.stage == RL_SENT };
+	rows[RR_WORDS] = g_rl.idea ? (menu_row){ T(S_REPORT_IDEA_ROW), T(S_REPORT_IDEA_SCAN), false }
+	                           : (menu_row){ T(S_REPORT_ROW), T(S_REPORT_SCAN), false };
+	rows[RR_ADDR] = (menu_row){ REPORT_ADDR, status, !g_rl.idea && reportsend_stage() == RS_SENT };
 	rows[RR_LOGS] = (menu_row){ kind, NULL, false };
 	rows[RR_LEGEND] = MENU_NOTE(screen_legend());
 	return RR_ROWS;
@@ -356,7 +189,8 @@ static void report_show(app *a)
 	menu_row rows[RR_ROWS];
 	int n = report_rows(rows);
 
-	panel_show(a, PANEL_REPORT, T(S_REPORT_ROW), rows, n, -1, 0, MENU_ZYPEROS, NULL, false, 0, NULL);
+	panel_show(a, PANEL_REPORT, g_rl.idea ? T(S_REPORT_IDEA_ROW) : T(S_REPORT_ROW), rows, n, -1, 0, MENU_ZYPEROS, NULL,
+	           false, 0, NULL);
 }
 
 /* ---- What It Sends ------------------------------------------------------- */
@@ -380,8 +214,8 @@ static int sends_rows(menu_row *rows, char *board, size_t bn, char *size, size_t
 	}
 	rows[n++] = (menu_row){ T(S_ABOUT_VERSION), ZYPEROS_VERSION, false };
 	if (g_rl.f.restart[0]) rows[n++] = (menu_row){ T(S_LASTBOOT_ROW), g_rl.f.restart, false };
-	if (g_rl.stage == RL_SENT) {
-		sys_menu_bytes((unsigned long long)g_rl.bytes, size, sn);
+	if (reportsend_stage() == RS_SENT) {
+		sys_menu_bytes((unsigned long long)reportsend_bytes(), size, sn);
 		rows[n++] = (menu_row){ T(S_REPORT_LOGS), size, false };
 	}
 	return n;
@@ -440,15 +274,17 @@ static bool sends_screen(app *a)
 	return false;
 }
 
-void report_screen(app *a)
+/* Report a Bug, or with `idea` Suggest an Idea */
+static void code_screen(app *a, bool idea)
 {
 	bool done = false, drawn = false;
 	int lv = panel_open();
 	float k;
 
 	memset(&g_rl, 0, sizeof g_rl);
+	g_rl.idea = idea;
 	facts_read(&g_rl.f);
-	facts_link(&g_rl.f);
+	facts_link(&g_rl.f, idea);
 	/* about.txt's shelves and Auto Off, as Download logs writes them */
 	g_logs_app = a;
 	while (!done && !want_quit && a->running) {
@@ -463,7 +299,7 @@ void report_screen(app *a)
 		}
 		if (menu_leaving(a)) done = true;
 		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
-		if (!done && a->in.pressed[IN_Y]) {
+		if (!done && !idea && a->in.pressed[IN_Y]) {
 			uisound_play(DS_SOUND_ACCEPT);
 			if (sends_screen(a)) return;
 			if (!a->running) break;
@@ -472,14 +308,14 @@ void report_screen(app *a)
 		levels_keys(&a->in, BOOST_HIDE);
 		/* Online through a phone: its data only on a yes, asked once a
 		 * visit, the code's panel at rest under it first */
-		if (!g_rl.tried && g_rl.stage == RL_NONE && drawn && logs_way() == RW_METERED) {
+		if (!idea && !g_rl.tried && reportsend_stage() == RS_NONE && drawn && reportsend_way() == RS_WAY_METERED) {
 			char text[512];
 
 			g_rl.tried = true;
 			cq_text(CQ_REPORT_METERED, text, sizeof text);
 			if (confirm_ask(a, CQ_REPORT_METERED, text)) {
 				fprintf(stderr, "report: the logs go over the phone's data, as asked\n");
-				logs_start();
+				reportsend_start();
 			} else {
 				fprintf(stderr, "report: the logs stay, not over the phone's data\n");
 			}
@@ -502,7 +338,7 @@ void report_screen(app *a)
 			menu_row rows[RR_ROWS];
 
 			report_rows(rows);
-			desk_note_focus(T(S_REPORT_ROW), 0, rows[RR_ADDR].value ? rows[RR_ADDR].value : "");
+			desk_note_focus(idea ? T(S_REPORT_IDEA_ROW) : T(S_REPORT_ROW), 0, rows[RR_ADDR].value ? rows[RR_ADDR].value : "");
 		}
 #endif
 		plat_draw_osd(a->r);
@@ -513,23 +349,33 @@ void report_screen(app *a)
 	panel_close(a, lv, false);
 }
 
+void report_screen(app *a)
+{
+	code_screen(a, false);
+}
+
+void idea_screen(app *a)
+{
+	code_screen(a, true);
+}
+
 bool report_shot(app *a, const char *state)
 {
 	memset(&g_rl, 0, sizeof g_rl);
 	facts_read(&g_rl.f);
 	g_rl.tried = true;
-	if (!strcmp(state, "off")) g_rl.stage = RL_NONE;
-	else if (!strcmp(state, "sending")) g_rl.stage = RL_SENDING;
-	else if (!strcmp(state, "failed")) g_rl.stage = RL_FAILED;
-	else if (!strcmp(state, "limit")) g_rl.stage = RL_LIMIT;
+	g_rl.idea = !strcmp(state, "idea");
+	if (!strcmp(state, "off") || g_rl.idea) reportsend_pose(RS_NONE, 0, NULL, 0);
+	else if (!strcmp(state, "sending")) reportsend_pose(RS_SENDING, 0, NULL, 0);
+	else if (!strcmp(state, "failed")) reportsend_pose(RS_FAILED, 0, NULL, 0);
+	else if (!strcmp(state, "limit")) reportsend_pose(RS_LIMIT, 0, NULL, 0);
 	else if (!strcmp(state, "sent") || !strcmp(state, "what")) {
-		g_rl.stage = RL_SENT;
-		g_rl.bytes = 1840000;
+		reportsend_pose(RS_SENT, 1840000, "k7q2m9xa2b", 0);
 		snprintf(g_rl.f.ticket, sizeof g_rl.f.ticket, "k7q2m9xa2b");
 	} else {
 		return false;
 	}
-	facts_link(&g_rl.f);
+	facts_link(&g_rl.f, g_rl.idea);
 	if (!strcmp(state, "what")) sends_draw(a);
 	else report_show(a);
 	return true;

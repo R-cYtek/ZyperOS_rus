@@ -133,6 +133,18 @@ static const cq_def CQ[CQ_COUNT] = {
 	 * is Not Now */
 	[CQ_REPORT_METERED] = { "report-metered", S_REPORT_SEND_LOGS, S_REPORT_METERED_ASK, NONE,
 	                        S_REPORT_NOT_NOW, S_REPORT_SEND, CQ_START_RIGHT },
+	/* Test This Build (src/testbuild_screen.h; the Tests and Pack lab,
+	 * 2026-12-18): once a version, at its first start, thanks and where
+	 * the tests are; then I'm Done, the logs to go, or with no internet the
+	 * report without them. Nothing is lost by any answer, and the right one
+	 * is what the question is for, so the cursor starts on it: A starts
+	 * testing, or sends; B is Later, or Not Yet */
+	[CQ_TEST_START] = { "test-start", S_REPORT_TEST_HEADING, S_REPORT_TEST_ASK, NONE,
+	                    S_REPORT_TEST_LATER, S_REPORT_TEST_START, CQ_START_RIGHT },
+	[CQ_TEST_DONE] = { "test-done", S_REPORT_TEST_DONE_HEADING, S_REPORT_TEST_DONE_ASK, NONE,
+	                   S_REPORT_TEST_NOT_YET, S_REPORT_SEND, CQ_START_RIGHT },
+	[CQ_TEST_DONE_OFF] = { "test-done-off", S_REPORT_TEST_DONE_HEADING, S_REPORT_TEST_OFFLINE, NONE,
+	                       S_REPORT_TEST_NOT_YET, S_REPORT_TEST_SEND_WITHOUT, CQ_START_RIGHT },
 	[CQ_COREOPTS_RESET] = { "coreopts-reset", S_SYSMENU_CORE_SETTINGS_RESET, S_SYSMENU_CORE_SETTINGS_RESET_Q,
 	                        S_SYSMENU_CORE_SETTINGS_RESET_AFTER, CANCEL, S_SYSMENU_CORE_SETTINGS_RESET_YES,
 	                        CQ_LOSES },

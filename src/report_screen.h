@@ -30,6 +30,11 @@
 #include "menumotion.h"
 
 void report_screen(app *a);
+/* MENU > About > Suggest an Idea (DESIGN.md 11.86): the same screen, its
+ * name Suggest an Idea, "Scan it: the Board opens on an idea.", the code
+ * the Board's form on an idea (&k=i), with no restart code; no logs, no
+ * What It Sends, B alone */
+void idea_screen(app *a);
 
 /* The screen's panel from its rows (report_rows' order), as panel_show and
  * the panel's copy draw it (PANEL_REPORT), at `pose` */
@@ -37,7 +42,7 @@ void report_panel(app *a, const menu_row *rows, int n, mm_pose pose);
 
 /* A host shot of it (--report STATE): "off" (no Wi-Fi), "sending", "sent",
  * "failed", "limit" (the Board's 429), or "what" (What It Sends with the
- * logs sent); false for none. The question over a phone is --ask
+ * logs sent); "idea", Suggest an Idea's; false for none. The question over a phone is --ask
  * report-metered. */
 bool report_shot(app *a, const char *state);
 

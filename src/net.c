@@ -158,7 +158,10 @@ static bool write_get_config(const char *path, const char *url,
 	 * redirect: the key goes to the host the caller named and to no other.
 	 * Newer curls drop a custom Authorization on a hop to another host, but
 	 * nothing here depends on which curl the card has. */
-	fprintf(f, "silent\nfail\n%s", header && *header ? "" : "location\n");
+	/* A file sent (net_post_file_async): curl's own progress bar in place
+	 * of silent, on a stderr of its own, so the screen can say how far it
+	 * has gone (net_async_percent) */
+	fprintf(f, "%sfail\n%s", upload ? "progress-bar\n" : "silent\n", header && *header ? "" : "location\n");
 	cfg_protocols(f);
 	cfg_header(f, header);
 	/* THE STATUS, ON STDOUT, WITH THE BODY SENT TO ITS OWN FILE.
@@ -256,7 +259,9 @@ static bool write_config(const char *path, const char *url, bool get,
 /* curl -K cfg started, stdin /dev/null and stdout `out_fd`: its pid, or -1.
  * Everything it is asked is in the config, and nothing in argv, which any
  * process can read. */
-static pid_t spawn_curl(const char *bin, const char *cfg, int out_fd)
+/* curl with stdout on `out_fd`, and stderr on `err_fd` where it is one (an
+ * upload's progress bar, net_async_percent); the launcher's otherwise */
+static pid_t spawn_curl_err(const char *bin, const char *cfg, int out_fd, int err_fd)
 {
 	pid_t pid = fork();
 
@@ -266,10 +271,16 @@ static pid_t spawn_curl(const char *bin, const char *cfg, int out_fd)
 
 		if (devnull >= 0) { dup2(devnull, 0); close(devnull); }
 		dup2(out_fd, 1);
+		if (err_fd >= 0) dup2(err_fd, 2);
 		execv(bin, argv);
 		_exit(127);
 	}
 	return pid;
+}
+
+static pid_t spawn_curl(const char *bin, const char *cfg, int out_fd)
+{
+	return spawn_curl_err(bin, cfg, out_fd, -1);
 }
 
 /* Run curl with stdout on `out_fd`. Returns its exit status, or -1. */
@@ -509,6 +520,9 @@ typedef struct {
 	 * is no body to read - which is every refusal, since curl runs with
 	 * `fail`. */
 	char  st[560];
+	/* An upload's progress bar, curl's stderr (net_async_percent); empty
+	 * for every other request */
+	char  prog[580];
 } async_slot;
 
 static async_slot g_slot[NET_SLOTS];
@@ -616,6 +630,7 @@ void net_async_abort(void)
 	if (A->cfg[0]) unlink(A->cfg);
 	if (A->part[0]) unlink(A->part);
 	if (A->st[0]) { unlink(A->st); A->st[0] = '\0'; }
+	if (A->prog[0]) { unlink(A->prog); A->prog[0] = '\0'; }
 	A->post[0] = '\0';
 	A->dest[0] = '\0';
 	A->part[0] = '\0';
@@ -648,7 +663,7 @@ static bool fetch_async(const char *url, const char *path, int timeout_s,
                         const char *header, const char *upload)
 {
 	const char *bin = curl_bin();
-	int fd;
+	int fd, efd = -1;
 
 	/* A slot left set by a caller that walked away is cleared here rather
 	 * than refused forever.
@@ -680,13 +695,21 @@ static bool fetch_async(const char *url, const char *path, int timeout_s,
 	A->http = 0;
 	fd = open_new(A->st, O_WRONLY, 0644);
 	if (fd < 0) { unlink(A->cfg); A->dest[0] = '\0'; return false; }
+	/* An upload's progress bar goes to a file of its own beside the part */
+	A->prog[0] = '\0';
+	if (upload) {
+		snprintf(A->prog, sizeof A->prog, "%s.part.prog", path);
+		if ((efd = open_new(A->prog, O_WRONLY, 0600)) < 0) A->prog[0] = '\0';
+	}
 
 	A->t0 = now_ms();
-	A->pid = spawn_curl(bin, A->cfg, fd);
+	A->pid = spawn_curl_err(bin, A->cfg, fd, efd);
+	if (efd >= 0) close(efd);
 	if (A->pid < 0) {
 		close(fd);
 		unlink(A->cfg);
 		unlink(A->part);
+		if (A->prog[0]) { unlink(A->prog); A->prog[0] = '\0'; }
 		A->pid = -1;
 		A->dest[0] = '\0';
 		return false;
@@ -731,6 +754,10 @@ int net_async_poll(void)
 		unlink(A->st);
 		A->st[0] = '\0';
 	}
+	if (A->prog[0]) {
+		unlink(A->prog);
+		A->prog[0] = '\0';
+	}
 
 	/* A GET renames into place here rather than in the child, because only
 	 * the parent knows the request succeeded. curl -f exits non-zero on an
@@ -746,6 +773,31 @@ int net_async_poll(void)
 int net_async_http(void)
 {
 	return A->http;
+}
+
+int net_async_percent(void)
+{
+	char tail[256];
+	FILE *f;
+	long size;
+	size_t n;
+	int i, end;
+
+	if (A->pid <= 0 || !A->prog[0] || !(f = fopen(A->prog, "r"))) return -1;
+	/* The bar's last state: "\r###...  45.6%", rewritten in place as it
+	 * goes, so the last '%' of the file's tail */
+	fseek(f, 0, SEEK_END);
+	size = ftell(f);
+	fseek(f, size > (long)sizeof tail - 1 ? size - (long)(sizeof tail - 1) : 0, SEEK_SET);
+	n = fread(tail, 1, sizeof tail - 1, f);
+	fclose(f);
+	tail[n] = '\0';
+	for (end = (int)n - 1; end >= 0 && tail[end] != '%'; end--) ;
+	if (end <= 0) return 0;
+	for (i = end - 1; i >= 0 && ((tail[i] >= '0' && tail[i] <= '9') || tail[i] == '.'); i--) ;
+	if (i == end - 1) return 0;
+	end = atoi(tail + i + 1);
+	return end < 0 ? 0 : end > 100 ? 100 : end;
 }
 
 int net_async_ms(void)   { return A->ms; }

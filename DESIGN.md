@@ -13023,3 +13023,86 @@ question `ask-report-metered` in every language; check-confirm holds the
 question's answers. Host
 shots: `--report off|sending|sent|failed|limit|what`, the board from
 `$ZYPEROS_FLAG_DIR/cmdline`.
+
+### 11.85 Test This Build
+
+On a test build only, a release candidate (`-rc.N`) or a test card's build
+whose last word is test (`-...-test.N`, tools/test-card.sh), MENU > About's
+first row, its value the build's name (`rc.3`) in **accent-ink**
+(`report_test_build`, src/reportlink.h; no row on a release, a kit or an
+integration build). *(My picks in the Tests and Pack lab, 2026-12-18: the
+tests on the handheld, one screen, three steps; the logs after the tests,
+so they hold everything.)*
+
+**The screen** is Report a Bug's panel (11.84, src/reportpanel.c), the code
+the same size, with three steps in place of its line and address, each a
+disc a grid step taller than a **meta** line with its number in the top
+bar's size beside its words in **meta**: the step lit on an **accent** disc
+with its number in **on-accent** and its words in **text**, a step done an
+**edge** ring with a tick and its words in **text-soft**, a step to come an
+**edge** ring with its number in **text-dim**.
+
+1. **Scan: your tests open.** The code is the Board's tests of this
+   version, `zyperos.com/board/t?h=<handheld>&v=<version>&b=<board>`: the
+   same handheld and version as Report a Bug's link, the board by the id
+   ZyperOS Installer wrote alone (no older card's panel or clone). Nothing
+   is sent.
+2. **Test, answer on the phone.**
+3. **Back here: I'm Done.** The hints are **A** I'm Done and **B** Back. A asks
+   **Done Testing** (a question with two answers, 11.3, the cursor on the
+   action): "Your logs go with your report. They show what you tested.",
+   Not Yet or **Send Logs**. Send Logs sends Report a Bug's pack to the Board's
+   `/tickets` (src/reportsend.c, shared with Report a Bug); online through a
+   phone's USB tethering, Report a Bug's question comes next, and its Not Now
+   is the Last Step without logs. With no internet the question says "Wi-Fi
+   is off: your report goes without logs, and waits for a check." and its
+   action is **Send Without**.
+
+From that yes the name is **Last Step**: steps 1 and 2 ticked, step 3 "Scan
+again to send" lit, and while the logs go "Sending logs · N%" in
+**text-dim** with the progress bar under it (curl's own progress, read
+from its stderr, `net_async_percent`) and the code faded to a quarter under
+the panel's **surface**; B alone in the hints. Once the Board has them, the
+tick and Logs sent in **accent-ink**, and the code gains the ticket
+(`&t=`): scanned again, the phone sends the report with its logs. Without
+logs the Last Step says nothing about them and its code has no ticket. A
+send the Board did not take says so as Report a Bug does (Logs not sent, or
+Too many reports. Try again later. in **warning**), steps 1 and 2 ticked and
+step 3 lit, and A asks again. B while the logs go stops them.
+
+**Where the tester is**, per version on the handheld (db_dev's
+`testbuild.last`: the version, and the ticket): the screen opens at the
+Last Step again until the next version.
+
+**The first start** of a test build, once a version (`testbuild.asked`):
+on the shelf, after the tutorial or a game the start went back into, a
+question with two answers, **This Is a Test Build**, "Thank you for testing
+1.1.2-rc.3! Your tests are in MENU › About › Test This Build.", Later or
+**Start Testing** (the cursor on it), which opens the screen. Kept as asked
+whatever the answer, but POWER. Never in a shot, nor in a check's headless
+run; a host's desk build tries a test build with `--test-build VERSION` or
+`$ZYPEROS_DESK_VERSION`.
+
+**Motion and sound.** As Report a Bug: **accept** on A, **reward** when the
+Board has the logs, **deny** on A where there is nothing to press.
+
+**Checks.** `check-reportlink`: the tests' link and which versions are test
+builds. `check-menus`: the row first in About on a test build, its value in
+accent-ink, none on a release. `check-confirm`: the three questions. The
+i18n shots `menu-about-test`, `testbuild-start`, `testbuild-sending`,
+`testbuild-failed`, `testbuild-limit`, `testbuild-last`,
+`testbuild-last-off`, `ask-test-start`, `ask-test-done` and
+`ask-test-done-off`. Host shots: `--testbuild
+start|sending|failed|limit|last|last-off`.
+
+### 11.86 Suggest an Idea
+
+MENU > About's row right after Report a Bug, on every build: Report a Bug's
+screen (11.84) with **Suggest an Idea** for its name and "Scan it: the Board
+opens on an idea." for its line, the code the Board's form on an idea,
+`zyperos.com/board/r?h=<handheld>&v=<version>&b=<board>&k=i` (the board as
+Report a Bug's link has it, no restart code). No logs, no ticket, no What
+It Sends: **B** Back alone in the hints. *(My pick in the Tests and Pack lab,
+2026-12-18: its own row.)* Checks: `check-reportlink` (k=i),
+`check-menus` (the row), the i18n shot `report-idea`; host shot `--report
+idea`.

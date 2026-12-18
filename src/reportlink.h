@@ -34,12 +34,20 @@ typedef struct {
 	                          board id (v21), panel:ID or clone:ID; NULL for none */
 	const char *restart;   /* lastboot's code ("K1W · 0.6 s"), or NULL */
 	const char *ticket;    /* the Board's ticket for the logs sent, or NULL */
+	/* The Board's page: NULL or "r" its report form; "t" a test build's
+	 * tests (MENU > About > Test This Build), which takes the board as b=
+	 * alone, never an older card's panel or clone */
+	const char *page;
+	/* k=: the form's kind, "i" an idea (MENU > About > Suggest an Idea), or
+	 * NULL for a bug */
+	const char *kind;
 } report_facts;
 
-/* `base` (https://zyperos.com/board) + "/r?h=..&v=..&b=..&r=..&t=.." into
- * `out`: the board as b=, p= or c=, the restart code's first word alone
- * (K1W). A value with anything but letters, digits, '.', '_' and '-' is left
- * out. Returns the length, or -1 when it does not fit in `n`. */
+/* `base` (https://zyperos.com/board) + "/r?h=..&v=..&b=..&r=..&t=..&k=.."
+ * into `out` ("/t?h=..&v=..&b=..&t=.." for page "t"): the board as b=, p=
+ * or c=, the restart code's first word alone (K1W). A value with anything
+ * but letters, digits, '.', '_' and '-' is left out. Returns the length, or
+ * -1 when it does not fit in `n`. */
 int report_link(const char *base, const report_facts *f, char *out, size_t n);
 
 /* The word zyperos.board=VALUE of a kernel line into `out`, "" when none */
@@ -50,5 +58,13 @@ void report_board_from_cmdline(const char *line, char *out, size_t n);
  * `out`; false, and "" there, for anything else, so a reply that is not one
  * never goes into the link. */
 bool report_ticket(const char *body, char *out, size_t n);
+
+/* A test build's name, the version's pre-release part, into `out`: "rc.3"
+ * of 1.1.2-rc.3, "r36s-test.7" of 1.1.1-r36s-test.7. A test build is a
+ * release candidate (-rc.N) or a test card's build whose last word is test
+ * (-...-test.N, tools/test-card.sh); a release, a kit and any other
+ * pre-release are not: false, and "" in `out`. MENU > About > Test This
+ * Build (src/testbuild_screen.h) is there only on one. */
+bool report_test_build(const char *version, char *out, size_t n);
 
 #endif
