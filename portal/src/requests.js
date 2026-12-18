@@ -164,8 +164,9 @@ export async function works(req, env, id) {
   const r = await requestById(env.DB, id, p.id);
   if (!r || !["ready", "released"].includes(r.status)) return redirect(`/board/${id}`);
   await env.DB.prepare("INSERT OR IGNORE INTO works (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
-  // Testing a fix: the release confirms it (src/bones.js onShipped)
-  await award(env, p.id, "verify", `req:${id}`, 5, { held: r.status === "ready" });
+  // Testing a fix before its release, by someone who cares about it: the
+  // release confirms it (src/bones.js onShipped)
+  if (r.status === "ready" && (r.person_id === p.id || r.voted || r.followed)) await award(env, p.id, "verify", `req:${id}`, 5, { held: true });
   return done(`/board/${id}`, "works");
 }
 

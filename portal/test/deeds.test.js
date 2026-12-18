@@ -12,8 +12,18 @@ describe("Works and Still broken", () => {
     const [c, p] = await signedIn("tester");
     const id = await request({ status: "ready" });
     await env.DB.prepare("UPDATE requests SET ready_in = '1.1.3-rc.1' WHERE id = ?").bind(id).run();
+    await env.DB.prepare("INSERT INTO follows (request_id, person_id) VALUES (?, ?)").bind(id, p).run();
     await call(`/board/${id}/works`, { method: "POST", cookie: c });
     expect(await bones(p)).toEqual([{ kind: "verify", amount: 5, status: "held" }]);
+  });
+  it("pay nothing to someone who does not follow it, or on a request already released", async () => {
+    const [c, p] = await signedIn("drive-by");
+    const ready = await request({ status: "ready" });
+    await call(`/board/${ready}/works`, { method: "POST", cookie: c });
+    const out = await request({ status: "released" });
+    await env.DB.prepare("INSERT INTO follows (request_id, person_id) VALUES (?, ?)").bind(out, p).run();
+    await call(`/board/${out}/works`, { method: "POST", cookie: c });
+    expect(await bones(p)).toEqual([]);
   });
 });
 
