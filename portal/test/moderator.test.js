@@ -86,3 +86,14 @@ describe("moderator limits", () => {
     expect((await one("SELECT checked FROM reports WHERE id = ?", rep)).checked).toBe(0);
   });
 });
+
+describe("a report is checked once", () => {
+  it("a report marked not real cannot be counted later", async () => {
+    const [c] = await mod();
+    const [, rep] = await signedIn("tester");
+    await env.DB.prepare("INSERT INTO runs (version, created_at) VALUES ('1.1.3-rc.1', 1)").run();
+    const r = (await env.DB.prepare("INSERT INTO reports (version, person_id, handheld, created_at, sent_at, checked) VALUES ('1.1.3-rc.1', ?, 'R36S', 1, 1, 2) RETURNING id").bind(rep).first()).id;
+    expect((await call(`/board/t/1.1.3-rc.1/report/${r}/count`, { method: "POST", cookie: c })).status).toBe(404);
+    expect((await one("SELECT checked FROM reports WHERE id = ?", r)).checked).toBe(2);
+  });
+});

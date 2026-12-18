@@ -395,7 +395,7 @@ export async function checkReport(req, env, ctx, v, id, ok) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("mod")) return notFound();
   // checked: 1 counted, 2 not a real test; nobody checks their own
-  const r = await env.DB.prepare("UPDATE reports SET checked = ? WHERE id = ? AND version = ? AND sent_at IS NOT NULL AND person_id != ? RETURNING id").bind(ok ? 1 : 2, id, v, p.id).first();
+  const r = await env.DB.prepare("UPDATE reports SET checked = ? WHERE id = ? AND version = ? AND sent_at IS NOT NULL AND person_id != ? AND checked = 0 AND logs_ok = 0 RETURNING id").bind(ok ? 1 : 2, id, v, p.id).first();
   if (!r) return notFound();
   if (ok) await release(env, ctx, "answer", `report:${id}:%`);
   else for (const b of (await env.DB.prepare("SELECT id FROM bones WHERE kind = 'answer' AND ref LIKE ?").bind(`report:${id}:%`).all()).results) await takeBack(env, b.id, "Not a real test", ctx);
