@@ -96,7 +96,9 @@ export async function serve(req, env, key) {
   const r = await requestById(env.DB, m.request_id);
   if (!canSee(r, p)) return notFound();
   if (m.kind === "log") {
-    if (!p || !(p.id === m.person_id || await readsLogs(env, m.request_id, p))) return notFound();
+    // A merged report's logs are read by whoever reads the item it joined
+    const at = r && r.status === "merged" && r.merged_into ? r.merged_into : m.request_id;
+    if (!p || !(p.id === m.person_id || await readsLogs(env, at, p))) return notFound();
     const o = await env.MEDIA.get(key);
     if (!o) return notFound();
     return new Response(o.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${m.name}"`,
@@ -110,11 +112,13 @@ export async function serve(req, env, key) {
     "cache-control": open ? "public, max-age=3600, must-revalidate" : "private, no-store" } });
 }
 
+// Its own, and those of reports merged into it (they show here, "from #N")
+const WITH_MERGED = "(m.request_id = ?1 OR m.request_id IN (SELECT id FROM requests WHERE merged_into = ?1 AND status = 'merged'))";
 export async function mediaBlock(env, r, p) {
-  const rows = (await env.DB.prepare("SELECT key FROM media WHERE request_id = ? AND kind = 'picture' ORDER BY created_at").bind(r.id).all()).results;
+  const rows = (await env.DB.prepare(`SELECT m.key, m.request_id FROM media m WHERE ${WITH_MERGED} AND m.kind = 'picture' ORDER BY m.created_at`).bind(r.id).all()).results;
   const mine = p && r.person_id === p.id && rows.length < PER && !["closed", "merged", "hidden"].includes(r.status);
   if (!rows.length && !mine) return "";
-  return html`<div class="pics">${rows.map(x => html`<a href="${"/board/media/" + x.key}"><img src="${"/board/media/" + x.key}" alt="A picture from the reporter" loading="lazy"></a>`)}</div>
+  return html`<div class="pics">${rows.map(x => html`<a href="${"/board/media/" + x.key}"><img src="${"/board/media/" + x.key}" alt="${x.request_id === r.id ? "A picture from the reporter" : `A picture from #${x.request_id}`}" title="${x.request_id === r.id ? "" : `from #${x.request_id}`}" loading="lazy"></a>`)}</div>
 ${mine ? html`<form method="post" action="${`/board/${r.id}/media`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="pic">Add a picture (up to 3)</label><input id="pic" class="sr" type="file" name="file" accept="image/jpeg,image/png,image/webp" required><button class="btn">Upload</button></form>` : ""}`;
 }
 
@@ -197,8 +201,8 @@ export async function logsHelped(req, env, ctx, id) {
 
 export async function logsBlock(env, r, p) {
   if (r.kind !== "bug" && !(p && isDev(p))) return "";
-  const rows = (await env.DB.prepare(`SELECT m.key, m.name, m.size, m.person_id, m.created_at, pe.name AS who FROM media m JOIN people pe ON pe.id = m.person_id
-    WHERE m.request_id = ? AND m.kind = 'log' ORDER BY m.created_at`).bind(r.id).all()).results;
+  const rows = (await env.DB.prepare(`SELECT m.key, m.name, m.size, m.person_id, m.created_at, m.request_id, pe.name AS who FROM media m JOIN people pe ON pe.id = m.person_id
+    WHERE ${WITH_MERGED} AND m.kind = 'log' ORDER BY m.created_at`).bind(r.id).all()).results;
   const open = !["closed", "merged", "hidden", "draft", "released"].includes(r.status);
   const canAdd = open && await affected(env, r, p);
   const reads = await readsLogs(env, r.id, p);
@@ -207,7 +211,7 @@ export async function logsBlock(env, r, p) {
   const count = rows.length === 1 ? "1 log file" : `${rows.length} log files`;
   return html`<section class="logs" id="logs" aria-label="Logs"><h2>Logs</h2>
 ${rows.length ? html`<p class="small">${count}. Only whoever added each one, the developers working on it and maintainers can open them.</p>
-<ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}</span>${p && p.roles.has("maint") && x.person_id !== p.id ? html` <form method="post" action="${`/board/${r.id}/logs/helped`}" class="inline"><input type="hidden" name="key" value="${x.key}"><button class="btn small quiet" title="Its sender earns 10 bones">They helped</button></form>` : ""}</li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
+<ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}${x.request_id !== r.id ? ` · from #${x.request_id}` : ""}</span>${p && p.roles.has("maint") && x.person_id !== p.id ? html` <form method="post" action="${`/board/${r.id}/logs/helped`}" class="inline"><input type="hidden" name="key" value="${x.key}"><button class="btn small quiet" title="Its sender earns 10 bones">They helped</button></form>` : ""}</li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
 ${!p && open && r.kind === "bug" ? html`${HOW(r.handheld)}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a>` : ""}
 ${canAdd ? html`${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form>` : ""}
 </section>`;

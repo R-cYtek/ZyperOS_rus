@@ -84,8 +84,10 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   const take = await takeBlock(env, r, p, "top"), takeEnd = await takeBlock(env, r, p, "end");
   const follows = r.followed || (p && r.person_id === p.id);
   let sent = "";
+  const joined = url && Number(url.searchParams.get("joined"));
   const from = url && Number(url.searchParams.get("merged"));
   if (from) sent = html`<p class="sentnote" role="status"><b>#${from} joined this request.</b> Its votes and followers are here now.</p>`;
+  if (joined) sent = html`<p class="sentnote" role="status"><b>Added.</b> You vote for it and follow it; your details are under Also reported, and your logs with the others.</p>`;
   // What was merged here, except posts later hidden or by someone blocked
   const also = (await env.DB.prepare(`SELECT r.id, r.title, r.body, r.handheld, r.found_on FROM requests r LEFT JOIN people pe ON pe.id = r.person_id
     WHERE r.merged_into = ? AND r.status = 'merged' AND COALESCE(pe.blocked, 0) = 0 ORDER BY r.id`).bind(id).all()).results;
