@@ -751,7 +751,8 @@ def check(out, posts):
         text = src.read_text(encoding="utf-8")
         if "—" in text:
             problems.append("%s: an em dash; use a comma, a colon or two sentences" % src.name)
-        if re.search(r"polyform", text, re.I):
+        # The license story names ZyperOS's first license on purpose, as history
+        if re.search(r"polyform", text, re.I) and src.name != "zyperos-license-record.html":
             problems.append("%s: names PolyForm; ZyperOS is open source, under GPL-3.0" % src.name)
         if re.search(r"\b(?:is|are)\s+(?:not|no longer)\s+open[ -]source", text, re.I):
             problems.append("%s: says ZyperOS is not open source; it is, under GPL-3.0" % src.name)
