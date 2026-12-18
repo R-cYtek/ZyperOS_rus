@@ -51,7 +51,7 @@ export const SCENES_R: SceneR[] = [
   { id: "open", bars: 1, dev: "both", pose: "main", layer: "lineup", cams: [[0, "room"]], screen: [HOME_B], other: [HOME_S] },
   // The R36S family drops onto a shelf, then the clone boards it has rows for
   { id: "kin", bars: 1.5, dev: "both", pose: "main", layer: "kin", cams: [[0, "room"]], screen: [HOME_B], other: [HOME_S],
-    label: "The whole R36S family", sub: "R36S Plus, R36H, R46H, R36XX, plus clones" },
+    label: "More of the R36S family", sub: "R36S Plus, R36H, R46H, R36XX, plus clones" },
   { id: "systems", bars: 2.5, dev: "brick", pose: "main", cams: [[0, "bscreen"]], screen: [fb("systems", 3200, 9100)],
     label: "45 systems, in pixel art", sub: "Each one its own custom console" },
   { id: "gpu", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], icon: "chip", screen: [fs("gpu", 2400, 8900)],
