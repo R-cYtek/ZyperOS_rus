@@ -239,6 +239,46 @@ static bool pick(int i, const char *typed)
 
 /* ---- the pure parts -------------------------------------------------------- */
 
+/* The supplicant on its way back after a drop (src/wifi.h's
+ * wifi_rejoin_parse), as an R36S's drop of 4 s had it (2026-12-18) */
+static bool rejoin(const char *status, const char *scan, const char *nets)
+{
+	char sc[2048], ne[1024];
+
+	snprintf(sc, sizeof sc, "%s", scan);
+	snprintf(ne, sizeof ne, "%s", nets);
+	return wifi_rejoin_parse(status, sc, ne);
+}
+
+static void rejoining(void)
+{
+	const char *scan = "bssid / frequency / signal level / flags / ssid\n"
+	                   "78:3e:a1:c2:44:d9\t2412\t-45\t[WPA2-PSK-CCMP][ESS]\tHome\n"
+	                   "11:22:33:44:55:66\t2437\t-70\t[WPA2-PSK-CCMP][ESS]\tNeighbour\n";
+	const char *nets = "network id / ssid / bssid / flags\n0\tHome\tany\t\n";
+
+	/* scanning or just dropped, its own network heard: on its way back */
+	CHECK(rejoin("wpa_state=SCANNING\n", scan, nets));
+	CHECK(rejoin("bssid=00\nwpa_state=DISCONNECTED\n", scan, nets));
+	/* the joining steps, and joined with no address yet */
+	CHECK(rejoin("wpa_state=ASSOCIATING\n", "", ""));
+	CHECK(rejoin("wpa_state=4WAY_HANDSHAKE\n", "", ""));
+	CHECK(rejoin("wpa_state=COMPLETED\nssid=Home\n", "", ""));
+	/* joined with an address: back already, nothing to wait for */
+	CHECK(!rejoin("wpa_state=COMPLETED\nssid=Home\nip_address=192.168.1.20\n", scan, nets));
+	/* away from home: no network it holds is heard */
+	CHECK(!rejoin("wpa_state=SCANNING\n", "bssid / frequency / signal level / flags / ssid\n"
+	              "11:22:33:44:55:66\t2437\t-70\t[WPA2-PSK-CCMP][ESS]\tNeighbour\n", nets));
+	/* its network turned off for a wrong key, or by the player: no way back */
+	CHECK(!rejoin("wpa_state=SCANNING\n", scan, "network id / ssid / bssid / flags\n0\tHome\tany\t[TEMP-DISABLED]\n"));
+	CHECK(!rejoin("wpa_state=SCANNING\n", scan, "network id / ssid / bssid / flags\n0\tHome\tany\t[DISABLED]\n"));
+	/* no network saved, the radio off, or no answer */
+	CHECK(!rejoin("wpa_state=SCANNING\n", scan, "network id / ssid / bssid / flags\n"));
+	CHECK(!rejoin("wpa_state=INACTIVE\n", scan, nets));
+	CHECK(!rejoin("wpa_state=INTERFACE_DISABLED\n", scan, nets));
+	CHECK(!wifi_rejoin_parse(NULL, NULL, NULL));
+}
+
 static void offered(void)
 {
 	CHECK(link_offered("gambatte", true));
@@ -1387,6 +1427,7 @@ int main(void)
 	link_use_cable_self(HOST_A);
 	CHECK(!strcmp(link_self_name(), "Pixel 2 7F2A"));
 	offered();
+	rejoining();
 	names();
 	digits();
 	options();

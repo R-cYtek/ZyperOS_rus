@@ -12805,8 +12805,26 @@ device the folders are not shared with (a computer picked, not confirmed
 yet) holds no start: Syncthing says "unknown" of every folder for it, for
 good, and it has no copy. The loading picture: the
 loading picture (11.73) says "Getting your newer save from Brick 0C11", its
-bar filling, or "Waiting for Wi-Fi" while the Wi-Fi joins after a wake, and
-B Play Without It under the line; "Checking Pixel 2 3B90 for a newer
+bar filling, or "Waiting for Wi-Fi" while the Wi-Fi joins after a wake or
+comes back after a drop, and B Play Without It under the line. A drop is
+waited for only while the supplicant's own state says it is on its way
+back (`wifi_rejoining`: joining, or scanning while it still hears a network
+it holds and has not turned off), so a handheld away from its networks
+never waits: an R36S lost its Wi-Fi for 4 s (2026-12-18), a start in the
+middle read nothing on its way, as Syncthing stops with the network, and
+started the older save while the Pixel 2's newer one was already
+announced. A newer copy waited for can turn out a change made apart from
+this handheld's own (neither version has the other's change: this one's
+save changed before Syncthing could take the newer one), and Syncthing
+then keeps this one's under the game's name and the other as a conflict
+copy, which a device makes and sends on. The start goes on waiting, with
+the same line, until that conflict copy is on the card, and Two Saves asks;
+with the device that had it gone, nothing can come, and it does not wait
+(the same R36S's next start: it waited 3.6 s, Syncthing's take failed on
+"file modified but not rescanned", its own save was kept and the start
+went on, and the Pixel 2's copy came 20 s later). Every start says in the
+log what it waited and Sync's state then ("sync: the start waited 0 ms (no
+network)"); "Checking Pixel 2 3B90 for a newer
 save" while a device that just connected has not said yet what it has of
 the game's folders; "Getting BIOS files from Brick 0C11" while a BIOS file
 the game's system reads is on its way. A long device name slides on the line. On the home it
