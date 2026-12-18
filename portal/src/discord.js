@@ -8,7 +8,7 @@ import { currentPerson } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
 
 const DAY = 86400000;
-// The ranks that get a role (Pup and Sniffer stay off the member list)
+// The ranks that get a role (Pup and Barker stay off the member list)
 const ROLES = [["Fetcher", 0x8fa3b0], ["Tracker", 0x6fc2e8], ["Guard Dog", 0xc8f24a], ["Pack Leader", 0xf0b232]];
 const SEASON = ["Top of the season", 0xffd166];
 
@@ -191,4 +191,15 @@ export async function welcomeRoute(req, env) {
     if (m && m.id) await api(env, "PUT", `/channels/${ch}/pins/${m.id}`);
   }
   return done("/board/discord", "saved");
+}
+
+// A post waiting for review: one line in the staff channel (DISCORD_REVIEW_ID,
+// #mod-log), no pings, with the link to the review. Quiet without a channel.
+const KINDS = { bug: "bug", idea: "idea" };
+export async function tellReviewers(env, id) {
+  if (!env.DISCORD_REVIEW_ID || !env.DISCORD_TOKEN) return;
+  const r = await env.DB.prepare("SELECT r.kind, r.title, r.handheld, COALESCE(p.name, r.origin_name, 'someone') AS who FROM requests r LEFT JOIN people p ON p.id = r.person_id WHERE r.id = ?").bind(id).first();
+  if (!r) return;
+  const content = `New ${KINDS[r.kind] || "post"} to review: **${safe(r.title)}** (${safe(r.handheld || "Every handheld")}) by ${safe(r.who)}\n${env.ORIGIN || "https://zyperos.com"}/board/inbox`;
+  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content, allowed_mentions: { parse: [] }, flags: 4 });
 }

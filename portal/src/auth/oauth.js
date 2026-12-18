@@ -10,7 +10,7 @@ import { randomToken, startSession, currentPerson, safeReturn } from "./session.
 import { page } from "../pages/layout.js";
 import { refreshSeasoned, keepJoined } from "../trust.js";
 import { syncRole, refreshMod } from "../discord.js";
-import { giveFounding } from "../founding.js";
+import { giveFounding, givePast } from "../founding.js";
 import { applyInterest } from "../imports.js";
 
 // A Discord id holds the moment the account was made
@@ -190,6 +190,8 @@ export async function callback(req, env, provider, url) {
     await refreshRole(env, u.id, u.login);
     if (u.githubCreatedAt) await db.prepare("UPDATE people SET github_created_at = MIN(COALESCE(github_created_at, ?), ?) WHERE id = ?").bind(u.githubCreatedAt, u.githubCreatedAt, id).run();
   }
+  // Help the release notes credited to this account before the Board
+  if (provider === "discord" || provider === "github") await givePast(env, null, id, provider, u.id);
   // How old the accounts are, and how long on our Discord: when votes and bones count
   if (provider === "discord") {
     await db.prepare("UPDATE people SET discord_created_at = COALESCE(discord_created_at, ?) WHERE id = ?").bind(u.discordCreatedAt || null, id).run();

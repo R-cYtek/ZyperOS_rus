@@ -6,6 +6,9 @@ beside him are res/pixel/things/, each with the one cell of outline round it
 that he has (DESIGN.md 10.1). Writes:
 
     portal/public/board/dev-art.svg     For developers: Zyper at his laptop
+    portal/public/board/rank-*.svg      each rank's mark (res/pixel/ranks/):
+                                        pup, barker, fetcher, tracker, guard,
+                                        leader
     res/readme/board-step-*.png         the blog's five steps of an item:
                                         new, board, progress, test, released
 
@@ -27,6 +30,8 @@ import pixelart as px  # noqa: E402
 
 ROOT = px.ROOT
 STEPS = ("new", "board", "progress", "test", "released")
+# The ranks in order, as RANKS in portal/src/bones.js
+RANK_ART = ("pup", "barker", "fetcher", "tracker", "guard", "leader")
 
 
 def zyper():
@@ -47,6 +52,8 @@ def zyper():
 def outputs():
     dev = px.place(61, 29, [(zyper(), 0, 0), (px.outlined(px.load("things/laptop")), 29, 8)])
     yield ROOT / "portal/public/board/dev-art.svg", px.svg(dev).encode()
+    for name in RANK_ART:
+        yield ROOT / f"portal/public/board/rank-{name}.svg", px.svg(px.outlined(px.load(f"ranks/{name}"))).encode()
     for name in STEPS:
         yield ROOT / f"res/readme/board-step-{name}.png", px.png(px.outlined(px.load(f"things/step-{name}")), 3)
 

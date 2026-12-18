@@ -283,6 +283,11 @@ textarea.short { min-height: 90px; }
 .done li.ok span { color: var(--text-soft); }
 .row2 { display: flex; gap: 8px; }
 .row2 input, .row2 select { flex: 1; }
+.prrow { margin-bottom: 8px; }
+.prrow input { min-width: 0; }
+.prrow select { flex: 0 0 124px; }
+.prmake select { flex: 1; }
+.prrow .btn { white-space: nowrap; }
 .who2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
 .av { width: 28px; height: 28px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-weight: 600; font-size: 12px; margin-left: -10px; border: 2px solid var(--surface); }
 .av:first-child { margin-left: 0; }
@@ -1055,4 +1060,41 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .devhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; }
 .devart { display: block; width: 244px; height: auto; }
 @media (max-width: 640px) { .devhead { grid-template-columns: 1fr; } .devart { order: -1; width: 183px; } }
+
+/* ---- The pack: the podium for the top 3, and your place ---- */
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; margin: 18px 0 8px; }
+.step { display: grid; justify-items: center; gap: 3px; text-decoration: none; color: var(--text); text-align: center; min-width: 0; }
+.step b { max-width: 100%; overflow-wrap: anywhere; }
+.step .rk { font-size: 13px; color: var(--text-soft); }
+.step .b { display: flex; gap: 4px; align-items: center; font-weight: 600; }
+.step .b .pxm { color: var(--accent-ink); }
+.step .medal { margin-bottom: 2px; }
+.step.first .medal .pxm { color: #d4a017; }
+.step.second .medal .pxm { color: #a3a8ad; }
+.step.third .medal .pxm { color: #b8733f; }
+.step .plinth { width: 100%; margin-top: 6px; border: 1px solid var(--edge); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface); display: grid; place-items: center; font-size: 22px; font-weight: 600; color: var(--text-soft); }
+.step.first .plinth { height: 92px; background: var(--accent); color: #1a1c1a; border-color: transparent; }
+.step.second .plinth { height: 64px; }
+.step.third .plinth { height: 44px; }
+.step.you b { color: var(--accent-ink); }
+.podium + .lead { margin-top: 0; }
+.podium, .podium + .lead { margin-bottom: 14px; }
+.place { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--accent-ink); border-radius: 12px; background: var(--surface); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.place .pxm { color: var(--accent-ink); }
+
+/* ---- The board's pack card: the leader, your place, the way in ---- */
+.packcard { display: flex; align-items: center; gap: 14px; margin: 16px 0 4px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); color: var(--text); text-decoration: none; }
+.packcard:hover { border-color: var(--accent-ink); }
+.packcard .pcart .pxm { color: #d4a017; display: block; }
+.packcard .pctx { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.packcard .pctx span { font-size: 14px; color: var(--text-soft); }
+.packcard .pcyou { font-size: 14px; font-weight: 600; color: var(--accent-ink); white-space: nowrap; }
+.packcard .pcgo { font-size: 14px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 559px) { .packcard { flex-wrap: wrap; } .packcard .pcyou, .packcard .pcgo { flex-basis: 100%; padding-left: 66px; } }
+
+/* ---- Each rank's pixel mark beside its name ---- */
+.rkm { height: 20px; width: 24px; object-fit: contain; vertical-align: -5px; margin-right: 6px; }
+.ranks li { display: flex; align-items: center; gap: 4px; }
+.ranks .rkm { height: 30px; width: 36px; margin-right: 8px; }
+.tagb .in .rkm { height: 18px; width: 22px; margin-right: 4px; }
 

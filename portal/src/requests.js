@@ -155,6 +155,7 @@ export async function postRequest(env, p, f) {
   await addEvent(env.DB, id, "Posted by " + p.name, p.id);
   // Its meaning, for the next person's "Is it one of these?"
   await (await import("./meaning.js")).indexRequest(env, id);
+  await (await import("./discord.js")).tellReviewers(env, id);
   return { id };
 }
 
@@ -199,6 +200,7 @@ export async function broken(req, env, ctx, id) {
   await addVote(env.DB, nid, p.id);
   await addEvent(env.DB, nid, `Posted by ${p.name}, after #${id}`, p.id);
   await addEvent(env.DB, id, `Still broken in ${r.released_in}: #${nid}`);
+  await (await import("./discord.js")).tellReviewers(env, nid);
   return done(`/board/${nid}`, "sent");
 }
 

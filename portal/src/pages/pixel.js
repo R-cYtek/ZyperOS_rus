@@ -11,6 +11,12 @@ function path(rows) {
   return d;
 }
 
+// A glyph's cells as one path, for drawing it into another SVG (src/card.js)
+export function glyphPath(name) {
+  const rows = GLYPHS[name];
+  return { d: path(rows), w: rows[0].length, h: rows.length };
+}
+
 // px("bug") -> an inline SVG glyph, its size set by CSS (.px)
 export function px(name, cls = "") {
   const rows = GLYPHS[name];

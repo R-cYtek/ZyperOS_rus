@@ -7,6 +7,8 @@ import { RANKS, TOYS, rankOf, totals, facts, takeBack } from "./bones.js";
 import { latestRun, quests } from "./runs.js";
 import { planChoices } from "./plans.js";
 import { TOY_ART } from "./gen/pixel.js";
+import { unclaimed } from "./founding.js";
+import { ASSET_V } from "./gen/assets.js";
 
 // Zyper's things on the Board's pixel grid: res/pixel/toys/ ("x": the shade
 // along an edge), shared with the launcher and the site
@@ -18,10 +20,24 @@ export function mark(name, size = 16) {
   return raw(`<svg class="pxm" viewBox="0 0 ${w} ${h}" width="${Math.round(size * w / h)}" height="${size}" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${d}"/>${o ? `<path fill="currentColor" fill-opacity=".55" d="${o}"/>` : ""}</svg>`);
 }
 const bone = s => mark("bone", s);
+// Each rank's pixel mark (res/pixel/ranks/, tools/board-art.py), in RANKS' order
+const RANK_ART = ["pup", "barker", "fetcher", "tracker", "guard", "leader"];
+export const rankMark = i => html`<img class="rkm" src="${`/board/rank-${RANK_ART[i]}.svg?v=${ASSET_V.rank}`}" alt="">`;
 const TAG = raw(`<svg class="t" viewBox="0 0 74 86" aria-hidden="true"><path fill="currentColor" d="M37 2c6 0 10 4 10 9v4h17c4 0 8 4 8 8v52c0 4-4 8-8 8H10c-4 0-8-4-8-8V23c0-4 4-8 8-8h17v-4c0-5 4-9 10-9z"/><circle cx="37" cy="11" r="4" fill="var(--ground)"/></svg>`);
 
 // What a bone was for, in words
 function said(b) {
+  // Help from before the Board: the release notes' item and release
+  if (b.item) {
+    const q = `"${b.item}"`;
+    switch (b.kind) {
+      case "bug_ok": return `You reported ${q} (${b.release} release notes)`;
+      case "idea_ok": return `You asked for ${q} (${b.release} release notes)`;
+      case "pr_merged": return `You built ${q} (${b.release} release notes)`;
+      case "bug_fixed": return `${q} was fixed in ${b.release}`;
+      default: return `${q} shipped in ${b.release}`;
+    }
+  }
   const id = (b.ref.match(/^req:(\d+)/) || [])[1], pr = (b.ref.match(/^pr:(\d+)/) || [])[1];
   switch (b.kind) {
     case "bug_ok": return `Your bug #${id} was accepted`;
@@ -41,8 +57,9 @@ function said(b) {
 }
 // The latest bones, a test report's answers as one line
 async function latest(db, personId) {
-  const rows = (await db.prepare(`SELECT id, kind, ref, status, reason, created_at, CASE WHEN kind = 'answer' THEN substr(ref, 1, instr(substr(ref, 8), ':') + 6) ELSE ref END AS g,
-      SUM(amount) AS amount, COUNT(*) AS n FROM bones WHERE person_id = ? GROUP BY kind, g, status ORDER BY MAX(created_at) DESC, MAX(id) DESC LIMIT 12`).bind(personId).all()).results;
+  const rows = (await db.prepare(`SELECT b.id, b.kind, b.ref, b.status, b.reason, b.created_at, CASE WHEN b.kind = 'answer' THEN substr(b.ref, 1, instr(substr(b.ref, 8), ':') + 6) ELSE b.ref END AS g,
+      SUM(b.amount) AS amount, COUNT(*) AS n, pc.item, pc.release FROM bones b LEFT JOIN past_credits pc ON b.ref = 'past:' || pc.id
+      WHERE b.person_id = ? GROUP BY b.kind, g, b.status ORDER BY MAX(b.created_at) DESC, MAX(b.id) DESC LIMIT 12`).bind(personId).all()).results;
   return rows;
 }
 
@@ -54,7 +71,7 @@ export async function packBlock(env, personId, { own = false, maint = false } = 
   const rows = await latest(db, personId);
   const gates = next && next.needs ? [[`${next.at} bones`, t.all >= next.at], [next.needs, rankOf(1e9, f) > i]] : next ? [[`${next.at} bones`, t.all >= next.at]] : [];
   return html`<section class="pack" aria-label="Rank and bones">
-<div class="me"><div class="tagb">${TAG}<div class="in">${bone(14)}${r.name}</div></div>
+<div class="me"><div class="tagb">${TAG}<div class="in">${rankMark(i)}${r.name}</div></div>
 <div class="counts"><div><b>${bone(18)} ${t.all}</b> <span>bones in all</span></div><div><b>${bone(18)} ${t.season}</b> <span>this season</span></div></div></div>
 ${own && t.held ? html`<p class="small">${bone(12)} ${t.held} more on the way: they count once they are confirmed.</p>` : ""}
 ${next ? html`<div class="next"><p>Next: <b>${next.name}</b> at ${next.at} bones</p><span class="bar" role="img" aria-label="${`${t.all} of ${next.at} bones`}"><i style="${`width:${Math.min(100, Math.round(t.all * 100 / next.at))}%`}"></i></span>
@@ -102,22 +119,58 @@ export async function setShoutouts(req, env) {
 
 // The season: this season's bones, most first; and the rc's fetch quests
 export async function packPage(req, env) {
+  const url = new URL(req.url);
   const p = await currentPerson(req, env);
   const db = env.DB;
-  const rows = (await db.prepare(`SELECT pe.id, pe.name, SUM(b.amount) AS n FROM bones b JOIN people pe ON pe.id = b.person_id
-    WHERE b.season IS NULL AND b.status = 'ok' AND pe.blocked = 0 AND pe.deleted_at IS NULL GROUP BY pe.id ORDER BY n DESC, MIN(b.created_at) LIMIT 30`).all()).results;
-  const ranks = [];
-  for (const r of rows) ranks.push(RANKS[rankOf((await totals(db, r.id)).all, await facts(db, r.id))].name);
-  const run = await latestRun(db);
-  const qs = run ? await quests(db, run.version) : [];
   const next = (await planChoices(env))[0] || "the next release";
+  // The tabs: which bones count. Shipped bones come at a release, which also
+  // ends the season, so Testers and Shipped count all time
+  const TABS = {
+    season: { label: "This season", where: "b.season IS NULL", sub: `This season's bones: they count from the last release to ${next}. Ranks keep everything you ever earned; the season starts from zero each release, so anyone can top it.` },
+    all: { label: "All time", where: "1 = 1", sub: "Every bone ever earned, every season." },
+    testers: { label: "Testers", where: "b.kind IN ('answer', 'verify', 'logs_helped')", sub: "Bones from test reports, fixes tried and logs that found a cause, all time." },
+    shipped: { label: "Shipped", where: "b.kind IN ('bug_fixed', 'idea_shipped', 'pr_released')", sub: "Bones from bugs fixed, ideas shipped and pull requests released, all time." },
+  };
+  const tab = TABS[url.searchParams.get("tab")] ? url.searchParams.get("tab") : "season";
+  const all = (await db.prepare(`SELECT pe.id, pe.name, SUM(b.amount) AS n FROM bones b JOIN people pe ON pe.id = b.person_id
+    WHERE ${TABS[tab].where} AND b.status = 'ok' AND pe.blocked = 0 AND pe.deleted_at IS NULL GROUP BY pe.id ORDER BY n DESC, MIN(b.created_at)`).all()).results;
+  // Helpers from before the Board, waiting for their first sign-in
+  all.push(...await unclaimed(db, tab));
+  all.sort((x, y) => y.n - x.n);
+  const rows = all.slice(0, 30);
+  const ranks = [];
+  for (const r of rows) ranks.push(r.unclaimed ? rankOf(r.all, r.facts) : rankOf((await totals(db, r.id)).all, await facts(db, r.id)));
+  const rankLine = k => html`${rankMark(k)}${RANKS[k].name}`;
+  const run = tab === "season" ? await latestRun(db) : null;
+  const qs = run ? await quests(db, run.version) : [];
+  // Your place: where you are, and the bones that pass the next person
+  const at = p ? all.findIndex(r => r.id === p.id) : -2;
+  const place = at === -2 ? "" : at === -1 ? html`<p class="place">${tab === "season" ? "No bones yet this season." : "No bones here yet."} A bug or idea that goes on the board earns your first ones.</p>`
+    : at === 0 ? html`<p class="place">You lead the pack with ${all[0].n} bones ${bone(14)}</p>`
+    : html`<p class="place">You're #${at + 1} with ${all[at].n} bones. ${all[at - 1].n - all[at].n + 1} more to pass ${all[at - 1].name}.</p>`;
+  // The podium: first in the middle, second on its left, third on its right
+  const step = (i, cls) => rows[i] ? html`<a class="${`step ${cls}${p && p.id === rows[i].id ? " you" : ""}`}"${rows[i].id ? html` href="${`/board/u/${rows[i].id}`}"` : html` title="Joins at their first sign-in"`}><span class="medal">${mark("bone", 26)}</span><b>${rows[i].name}</b><span class="rk">${rankLine(ranks[i])}</span><span class="b">${bone(14)} ${rows[i].n}</span><span class="plinth">${i + 1}</span></a>` : html`<span class="${`step ${cls} empty`}"></span>`;
+  const keep = k => k === "season" ? "/board/pack" : `/board/pack?tab=${k}`;
   return page({ title: "The pack", person: p || null, crumb: "The pack", body: html`<h1>The pack of ${next}</h1>
-<p class="sub">This season's bones: they count from the last release to ${next}. Ranks keep everything you ever earned; the season starts from zero each release, so anyone can top it.</p>
-${rows.length ? html`<ol class="lead">${rows.map((r, i) => html`<li class="${p && p.id === r.id ? "you" : ""}"><span class="pos">${i + 1}</span><a class="nm" href="${`/board/u/${r.id}`}"><b>${r.name}</b><span>${ranks[i]}</span></a><span class="b">${bone(14)} ${r.n}</span></li>`)}</ol>`
-  : html`<p class="small">Nobody has bones this season yet.</p>`}
+<nav class="chips" aria-label="Show">${Object.entries(TABS).map(([k, t]) => html`<a href="${keep(k)}"${k === tab ? html` aria-current="page"` : ""}>${t.label}</a>`)}</nav>
+<p class="sub">${TABS[tab].sub}</p>${place}
+${rows.length ? html`<div class="podium">${step(1, "second")}${step(0, "first")}${step(2, "third")}</div><!-- /podium -->
+${rows.length > 3 ? html`<ol class="lead">${rows.slice(3).map((r, j) => html`<li class="${p && p.id === r.id ? "you" : ""}"><span class="pos">${j + 4}</span><a class="nm"${r.id ? html` href="${`/board/u/${r.id}`}"` : html` title="Joins at their first sign-in"`}><b>${r.name}</b><span>${rankLine(ranks[j + 3])}${r.unclaimed ? " · from before the Board" : ""}</span></a><span class="b">${bone(14)} ${r.n}</span></li>`)}</ol>` : ""}`
+  : html`<p class="small">${tab === "season" ? "Nobody has bones this season yet." : "Nobody has bones here yet."}</p>`}
 <p class="small">At the release, everyone with bones this season goes into the release's thanks, and the top 3 get the Gold Ball.</p>
 ${run ? html`<h2 class="sm">Fetch quests for ${run.version}</h2>${qs.length ? html`<div class="quests">${qs.map(q => html`<a class="q" href="${`/board/t/${run.version}?hh=${encodeURIComponent(q.handheld)}`}"><b>${bone(14)}&times;2 Test ${q.n} on the ${q.handheld}</b><span>${q.title}. Nobody ran it there yet.</span></a>`)}</div>`
   : html`<p class="small">Every test has an answer on each handheld tested so far.</p>`}` : ""}
-<h2 class="sm">Ranks</h2><ul class="ranks">${RANKS.map(r => html`<li><b>${r.name}</b> <span>${r.at} bones${r.needs ? `, and ${r.needs}` : ""}</span></li>`)}</ul>
+<h2 class="sm">Ranks</h2><ul class="ranks">${RANKS.map((r, k) => html`<li>${rankMark(k)}<b>${r.name}</b> <span>${r.at} bones${r.needs ? `, and ${r.needs}` : ""}</span></li>`)}</ul>
 <p class="small">Bones come only from help that was confirmed: a bug or idea accepted, a fix shipped, a test report with logs. Votes, comments and posts give none.</p>` });
 }
+
+// The board's pack card: who leads this season, your place, the way in
+export async function packCard(env, p) {
+  const all = (await env.DB.prepare(`SELECT pe.id, pe.name, SUM(b.amount) AS n FROM bones b JOIN people pe ON pe.id = b.person_id
+    WHERE b.season IS NULL AND b.status = 'ok' AND pe.blocked = 0 AND pe.deleted_at IS NULL GROUP BY pe.id ORDER BY n DESC, MIN(b.created_at)`).all()).results;
+  const next = (await planChoices(env))[0] || "the next release";
+  const lead = all[0], at = p ? all.findIndex(r => r.id === p.id) : -1;
+  const you = at === 0 ? "You lead" : at > 0 ? `You're #${at + 1}, ${all[at - 1].n - all[at].n + 1} to pass ${all[at - 1].name}` : "";
+  return html`<a class="packcard" href="/board/pack"><span class="pcart">${mark("bone", 26)}</span><span class="pctx"><b>The pack of ${next}</b><span>${lead ? `${lead.name} leads with ${lead.n} bones` : "Nobody leads yet. A bug or idea that goes on the board earns the first bones."}</span></span>${you ? html`<span class="pcyou">${you}</span>` : ""}<span class="pcgo">See the pack ›</span></a>`;
+}
+

@@ -42,6 +42,9 @@ import * as consent from "./oauth/consent.js";
 import * as drafts from "./mcp/drafts.js";
 import { notFound, page } from "./pages/layout.js";
 import { html } from "./http.js";
+import { cardImage } from "./card.js";
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { discordPost } from "./discordpost.js";
 
 const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
@@ -56,11 +59,15 @@ const ROUTES = [
     ? json({ error: "Too many searches. Try again in a minute." }, 429) : json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
+  ["GET", /^\/board\/(\d+)\/card\.png$/, (req, env, ctx, m) => cardImage(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]), ctx)],
   ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],
   ["GET", /^\/board\/inbox$/, (req, env, ctx, m, url) => url.searchParams.get("drafts") === "1" ? draftsPage(req, env) : maint.inboxPage(req, env, url)],
   ["POST", /^\/board\/inbox\/(\d+)\/draft$/, (req, env, ctx, m) => saveDraft(req, env, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/pr\/(\d+)\/link$/, (req, env, ctx, m) => maint.prLink(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/pr\/(\d+)\/make$/, (req, env, ctx, m) => maint.prMake(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/pr\/(\d+)\/dismiss$/, (req, env, ctx, m) => maint.prDismiss(req, env, Number(m[0]))],
   ["POST", /^\/board\/inbox\/(\d+)\/accept$/, (req, env, ctx, m) => maint.accept(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/inbox\/(\d+)\/hide$/, (req, env, ctx, m) => maint.hide(req, env, ctx, Number(m[0]))],
   ["GET", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m, url) => maint.closePage(req, env, Number(m[0]), url)],
@@ -78,6 +85,7 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
   ["GET", /^\/board\/v\/([\w.]+)$/, (req, env, ctx, m) => versionPage(req, env, m[0])],
   ["POST", /^\/board\/admin\/founding$/, (req, env) => founding.importFounding(req, env)],
+  ["POST", /^\/board\/admin\/past$/, (req, env) => founding.importPast(req, env)],
   ["GET", /^\/board\/founding$/, (req, env) => founding.foundingPage(req, env)],
   ["POST", /^\/board\/founding$/, (req, env) => founding.setFounding(req, env)],
   ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
@@ -160,7 +168,7 @@ const board = {
       if (r.status !== 404) return withBoardHeader(r);
     }
     // GitHub's webhook and the import carry their own proof (a signature, a token)
-    if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return page({ title: "Not from the Board", status: 403, person: null, body: html`<h1>That did not come from the Board</h1><p class="sub">Go back to the Board's page and try again from there.</p><p><a href="/board">Back to the Board</a></p>` });
+    if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|admin\/past|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return page({ title: "Not from the Board", status: 403, person: null, body: html`<h1>That did not come from the Board</h1><p class="sub">Go back to the Board's page and try again from there.</p><p><a href="/board">Back to the Board</a></p>` });
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);
@@ -237,3 +245,9 @@ export default {
   fetch: (req, env, ctx) => provider(env.ORIGIN, env).fetch(req, env, ctx),
   scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
 };
+
+// Zyper's /bug and /idea forms (discord/worker): a service binding's method,
+// which nothing on the web can call
+export class DiscordPosts extends WorkerEntrypoint {
+  async post(form) { return discordPost(this.env, form); }
+}

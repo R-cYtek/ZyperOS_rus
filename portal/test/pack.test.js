@@ -15,7 +15,7 @@ describe("your page", () => {
     const [c, p] = await signedIn("joshua");
     await award(env, p, "bug_fixed", "req:1", 60);
     const h = await text(await call("/board/me", { cookie: c }));
-    expect(h).toContain("Sniffer");
+    expect(h).toContain("Barker");
     expect(h).toMatch(/60<\/b>\s*<span>bones in all/);
     expect(h).toContain("Next: <b>Fetcher</b> at 200 bones");
   });
@@ -74,7 +74,8 @@ describe("the pack", () => {
     await createRun(env, "1.1.3-rc.1", "## Please test\n\n1. **Install and start.** It starts.\n");
     const r = await env.DB.prepare("INSERT INTO reports (version, person_id, handheld, created_at, sent_at) VALUES ('1.1.3-rc.1', ?, 'R36S', 1, 1) RETURNING id").bind(b).first();
     const h = await text(await call("/board/pack"));
-    expect(h.indexOf("moroboshi69")).toBeLessThan(h.indexOf("joshua"));
+    // The leader stands in the middle of the podium, second place on its left
+    expect(h).toMatch(/class="step second"[^]*?joshua[^]*?class="step first"[^]*?moroboshi69/);
     expect(h).toContain("Fetch quests for 1.1.3-rc.1");
     expect(h).toContain("Test 1 on the R36S");
   });
