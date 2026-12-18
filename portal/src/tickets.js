@@ -20,7 +20,7 @@ export async function postTicket(req, env) {
   // A cheap count first, so an address over its limits costs no reading (the INSERT below is the real check)
   const t0 = now();
   const c = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?1 AND created_at > ?2) AS hour,
-    (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?1 AND created_at > ?3) AS day, (SELECT COUNT(*) FROM tickets WHERE request_id IS NULL) AS waiting`)
+    (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?1 AND created_at > ?3) AS day, (SELECT COUNT(*) FROM tickets WHERE request_id IS NULL AND report_id IS NULL) AS waiting`)
     .bind(ip, t0 - HOUR, t0 - 24 * HOUR).first();
   if (c.hour >= PER_HOUR || c.day >= PER_DAY) return text(429, "Too many logs from here. Try again later.");
   if (c.waiting >= WAITING) return text(503, "The Board is busy. Try again later.");
@@ -36,9 +36,9 @@ export async function postTicket(req, env) {
   // The limits and the ticket in one statement, so logs sent at once cannot pass them
   const took = await env.DB.prepare(`INSERT INTO tickets (id, key, size, ip_hash, created_at) SELECT ?1, ?2, ?3, ?4, ?5
     WHERE (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?4 AND created_at > ?6) < ?7 AND (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?4 AND created_at > ?8) < ?9
-    AND (SELECT COUNT(*) FROM tickets WHERE request_id IS NULL) < ?10`).bind(id, key, bytes.length, ip, t, t - HOUR, PER_HOUR, t - 24 * HOUR, PER_DAY, WAITING).run();
+    AND (SELECT COUNT(*) FROM tickets WHERE request_id IS NULL AND report_id IS NULL) < ?10`).bind(id, key, bytes.length, ip, t, t - HOUR, PER_HOUR, t - 24 * HOUR, PER_DAY, WAITING).run();
   if (!took.meta.changes) {
-    const w = await env.DB.prepare("SELECT COUNT(*) AS n FROM tickets WHERE request_id IS NULL").first();
+    const w = await env.DB.prepare("SELECT COUNT(*) AS n FROM tickets WHERE request_id IS NULL AND report_id IS NULL").first();
     return w.n >= WAITING ? text(503, "The Board is busy. Try again later.") : text(429, "Too many logs from here. Try again later.");
   }
   try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "application/octet-stream" } }); }
@@ -68,7 +68,7 @@ async function readCapped(req) {
 export async function claimTicket(env, ticket, requestId, person) {
   if (!TICKET.test(String(ticket || ""))) return false;
   const personId = person.id;
-  const row = await env.DB.prepare("UPDATE tickets SET request_id = ? WHERE id = ? AND request_id IS NULL AND created_at > ? RETURNING key, size")
+  const row = await env.DB.prepare("UPDATE tickets SET request_id = ? WHERE id = ? AND request_id IS NULL AND report_id IS NULL AND created_at > ? RETURNING key, size")
     .bind(requestId, ticket, now() - HOUR).first();
   if (!row) return false;
   const undo = () => env.DB.prepare("UPDATE tickets SET request_id = NULL WHERE id = ?").bind(ticket).run();
@@ -88,6 +88,6 @@ export async function claimTicket(env, ticket, requestId, person) {
 
 // Daily: tickets nobody claimed within the hour go, with their logs
 export async function expireTickets(env, t = now()) {
-  const old = (await env.DB.prepare("SELECT id, key FROM tickets WHERE request_id IS NULL AND created_at < ?").bind(t - HOUR).all()).results;
+  const old = (await env.DB.prepare("SELECT id, key FROM tickets WHERE request_id IS NULL AND report_id IS NULL AND created_at < ?").bind(t - HOUR).all()).results;
   for (const r of old) { await env.MEDIA.delete(r.key); await env.DB.prepare("DELETE FROM tickets WHERE id = ?").bind(r.id).run(); }
 }

@@ -2,6 +2,7 @@
 // "Part of ..."), a merge moves them, and a release that has the merge marks
 // them Ready to test (an rc) or Released (a final). Nobody types a status.
 import { onPrMerged, onShipped, endSeason } from "./bones.js";
+import { createRun } from "./runs.js";
 import { json } from "./http.js";
 import { now, addEvent, putSetting } from "./db.js";
 import { touch } from "./claims.js";
@@ -168,6 +169,8 @@ async function onRelease(env, ctx, rel) {
   for (const w of waiting) await advance(env, ctx, w.id, [me], cache);
   // A final release ends the season (its own bones in it)
   if (!me.pre) await endSeason(env, ctx, label(me.tag));
+  // An rc's "Please test" list becomes its test run
+  else await createRun(env, label(me.tag), rel.body || "");
 }
 
 export async function webhook(req, env, ctx) {

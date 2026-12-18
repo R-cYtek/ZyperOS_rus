@@ -9,6 +9,7 @@ import { row } from "./parts.js";
 import { px } from "./pixel.js";
 import { zyper } from "./zyper.js";
 import { plannedVersions } from "../plans.js";
+import { latestRun } from "../runs.js";
 
 const TABS = [["open", "Open"], ["ready", "Ready to test"], ["released", "Released"]];
 
@@ -26,6 +27,7 @@ export async function boardPage(req, env, url) {
   const hh = hhs.includes(sp.get("hh")) ? sp.get("hh") : "";
   const kind = ["bug", "idea"].includes(sp.get("kind")) ? sp.get("kind") : "";
   const plans = await plannedVersions(env.DB);
+  const run = await latestRun(env.DB);
   const v = plans.includes(sp.get("v")) ? sp.get("v") : "";
   const rows = await listRequests(env.DB, { tab, sort, q, hh, kind, planned: v, viewerId: p ? p.id : 0 });
   const tabs = p ? [...TABS, ["new", "New"]] : TABS;
@@ -35,7 +37,8 @@ export async function boardPage(req, env, url) {
   const clear = "/board" + (() => { const u = new URLSearchParams(); if (tab !== "open") u.set("f", tab); if (sort !== "top") u.set("sort", sort); const x = u.toString(); return x ? "?" + x : ""; })();
   const opt = (v, t, cur) => html`<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
   return page({ title: "Bugs and ideas", person: p || null, body: html`<div class="boardhead"><div><h1>Bugs and ideas</h1>
-<p class="sub">Tell us what broke or what you want. Vote for what should come next, and follow it to the release.</p></div>
+<p class="sub">Tell us what broke or what you want. Vote for what should come next, and follow it to the release.</p>
+${run ? html`<a class="testing" href="${`/board/t/${run.version}`}">Testing ${run.version}? Your tests are here</a>` : ""}</div>
 <a class="btn pri" href="/board/new">Post a bug or idea</a></div>
 <form class="${plans.length ? "finder plans" : "finder"}" method="get" action="/board" role="search">${tab !== "open" ? html`<input type="hidden" name="f" value="${tab}">` : ""}
 <label class="searchin"><span class="sr">Search</span>${px("find")}<input type="search" name="q" value="${q}" placeholder="Search bugs and ideas" autocomplete="off"></label>

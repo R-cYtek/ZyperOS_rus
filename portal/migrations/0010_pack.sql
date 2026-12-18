@@ -98,3 +98,6 @@ CREATE TABLE founding (
   given_to INTEGER REFERENCES people(id)
 );
 CREATE INDEX founding_discord ON founding(discord_id) WHERE discord_id IS NOT NULL;
+
+-- A test report's logs come by the same ticket
+ALTER TABLE tickets ADD COLUMN report_id INTEGER REFERENCES reports(id);

@@ -789,3 +789,50 @@ a.chip.plan:hover { background: var(--raised); }
 .vgroup h2 { display: flex; align-items: baseline; gap: 8px; font-size: 17px; margin: 0 0 10px; }
 .vgroup h2 .n { font-size: 13px; font-weight: 600; color: var(--text-dim); }
 form.inline { display: inline; }
+/* rc test runs (src/runs.js) */
+.howto { margin-top: 14px; }
+.howto h2 { font-size: 16px; margin: 0 0 6px; }
+.howto ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15px; color: var(--text-soft); }
+.howto b { color: var(--text); }
+.tests { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.test { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; padding: 12px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); scroll-margin-top: 80px; }
+.test .tn { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; background: var(--raised); color: var(--text); }
+.test.ok .tn { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.test.bad .tn { background: var(--warning); color: var(--ground); }
+.test h3 { margin: 3px 0 2px; font-size: 16px; line-height: 1.3; }
+.test p { margin: 0; font-size: 15px; color: var(--text-soft); }
+.ans { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ans button { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--field-edge); background: var(--ground); color: var(--text); cursor: pointer; }
+.ans button:hover { border-color: var(--text-soft); }
+.ans button[aria-pressed="true"] { background: var(--text); color: var(--ground); border-color: var(--text); }
+.ans button.okb[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
+.ans button.badb[aria-pressed="true"] { background: var(--warning); color: var(--ground); border-color: var(--warning); }
+.prob { margin-top: 10px; display: grid; gap: 8px; }
+.prob textarea { min-height: 64px; }
+.prob fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.prob legend { font-size: 14px; color: var(--text-soft); margin-bottom: 4px; }
+.prob .twin { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px dashed var(--field-edge); border-radius: 12px; font-size: 14px; }
+.prob .btn { justify-self: start; }
+.logsstep { margin-top: 14px; }
+.logsstep.got { border-color: var(--accent-ink); }
+.logsstep h2 { font-size: 16px; margin: 0 0 4px; }
+.sentok { margin: 12px 0; padding: 12px 14px; border-radius: var(--radius-card); border: 1px solid var(--accent-ink); background: var(--surface); }
+.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.counts > div { padding: 10px 12px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); }
+.counts b { display: flex; gap: 6px; align-items: center; font-size: 22px; }
+.counts span { font-size: 13px; color: var(--text-soft); }
+.hhs { margin-top: 12px; }
+.gridwrap { overflow-x: auto; margin-top: 12px; }
+.grid { border-collapse: separate; border-spacing: 3px; font-size: 13px; }
+.grid th { font-weight: 600; color: var(--text-soft); text-align: left; padding: 2px 6px; white-space: nowrap; }
+.grid th.hh { writing-mode: vertical-rl; transform: rotate(180deg); height: 120px; vertical-align: bottom; }
+.grid td { width: 30px; height: 26px; border-radius: 6px; text-align: center; font-weight: 600; }
+.grid td.ok { background: var(--accent); color: var(--on-accent); }
+.grid td.bad { background: var(--warning); color: var(--ground); }
+.grid td.na { box-shadow: inset 0 0 0 1px var(--edge); }
+.grid td.gap { box-shadow: inset 0 0 0 1px var(--accent-ink); color: var(--text); }
+.key { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.key .k { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
+.key .k.ok { background: var(--accent); } .key .k.bad { background: var(--warning); }
+.key .k.gap { box-shadow: inset 0 0 0 1px var(--accent-ink); } .key .k.na { box-shadow: inset 0 0 0 1px var(--edge); }
+.testing { display: inline-flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 15px; }

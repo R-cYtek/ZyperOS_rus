@@ -2,6 +2,7 @@
 // and, on a request, needs design, the area and the "Done means" list.
 import { planField } from "./plans.js";
 import { award, giveToy, revokeAll } from "./bones.js";
+import { problemAccepted, waitingReports } from "./runs.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent, identitiesOf, VOTES } from "./db.js";
 import { currentPerson } from "./auth/session.js";
@@ -28,10 +29,12 @@ export async function inboxPage(req, env, url) {
   const rows = (await env.DB.prepare("SELECT id FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
   // Reporters who ask to close a request others share
   const asks = (await env.DB.prepare("SELECT id, title FROM requests WHERE close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress') ORDER BY close_ask_at").all()).results;
-  const askList = asks.length ? html`<section class="mesec"><h2>Asks to close <span class="cnt">${asks.length}</span></h2><ul class="minis">${asks.map(x => html`<li><a class="mini" href="${`/board/${x.id}`}"><span class="ti">${x.title}</span><span class="minimeta">#${x.id} · the reporter asks to close it</span></a></li>`)}</ul></section>` : "";
+  const reps = await waitingReports(env.DB);
+  const repList = reps.length ? html`<section class="mesec"><h2>Test reports without logs <span class="cnt">${reps.length}</span></h2><ul class="minis">${reps.map(x => html`<li><a class="mini" href="${`/board/t/${x.version}/report/${x.id}`}"><span class="ti">${x.name}: ${x.board || x.handheld}</span><span class="minimeta">${x.version} · check it, then count its bones</span></a></li>`)}</ul></section>` : "";
+  const askList = repList + (asks.length ? html`<section class="mesec"><h2>Asks to close <span class="cnt">${asks.length}</span></h2><ul class="minis">${asks.map(x => html`<li><a class="mini" href="${`/board/${x.id}`}"><span class="ti">${x.title}</span><span class="minimeta">#${x.id} · the reporter asks to close it</span></a></li>`)}</ul></section>` : "");
   const drafts = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'draft'").first()).n;
   const draftLink = drafts ? html`<p><a class="btn" href="/board/inbox?drafts=1">Drafts to publish · ${drafts}</a></p>` : "";
-  if (!rows.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${draftLink}${askList}${asks.length ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>`}` });
+  if (!rows.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${draftLink}${askList}${asks.length || reps.length ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>`}` });
   const i = Math.min(Math.max(0, Number(url.searchParams.get("i") || 0)), rows.length - 1);
   const r = await requestById(env.DB, rows[i].id);
   const who = r.person_id ? await env.DB.prepare("SELECT * FROM people WHERE id = ?").bind(r.person_id).first() : null;
@@ -113,6 +116,7 @@ export async function accept(req, env, ctx, id) {
   if (r.person_id && r.person_id !== p.id) {
     await award(env, r.person_id, r.kind === "bug" ? "bug_ok" : "idea_ok", `req:${id}`, 10, { ctx });
     if (r.kind === "bug") await giveToy(env, ctx, r.person_id, "ball", `req:${id}`);
+    if (r.kind === "bug") await problemAccepted(env, ctx, id);
   }
   return done("/board/inbox", "accepted");
 }

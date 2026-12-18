@@ -25,7 +25,9 @@ import { updatesPage } from "./notify.js";
 import * as media from "./media.js";
 import { importDrafts, draftsPage, saveDraft } from "./imports.js";
 import { setPlan, versionPage } from "./plans.js";
+import * as runs from "./runs.js";
 import { refreshJoined } from "./trust.js";
+import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
@@ -62,6 +64,19 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
   ["GET", /^\/board\/v\/([\w.]+)$/, (req, env, ctx, m) => versionPage(req, env, m[0])],
+  // rc test runs
+  ["GET", /^\/board\/t$/, (req, env, ctx, m, url) => runs.link(req, env, ctx, url)],
+  ["GET", /^\/board\/t\/logs\/(\d+)$/, (req, env, ctx, m) => runs.reportLogs(req, env, Number(m[0]))],
+  ["GET", /^\/board\/t\/([\w.-]+)$/, (req, env, ctx, m, url) => runs.runPage(req, env, m[0], url)],
+  ["POST", /^\/board\/t\/([\w.-]+)\/answer$/, (req, env, ctx, m) => runs.answer(req, env, m[0])],
+  ["GET", /^\/board\/t\/([\w.-]+)\/review$/, (req, env, ctx, m, url) => runs.reviewPage(req, env, m[0], url)],
+  ["POST", /^\/board\/t\/([\w.-]+)\/send$/, (req, env, ctx, m) => runs.send(req, env, ctx, m[0])],
+  ["GET", /^\/board\/t\/([\w.-]+)\/grid$/, (req, env, ctx, m) => runs.gridPage(req, env, m[0])],
+  ["GET", /^\/board\/t\/([\w.-]+)\/edit$/, (req, env, ctx, m) => runs.editPage(req, env, m[0])],
+  ["POST", /^\/board\/t\/([\w.-]+)\/edit$/, (req, env, ctx, m) => runs.saveEdit(req, env, m[0])],
+  ["GET", /^\/board\/t\/([\w.-]+)\/report\/(\d+)$/, (req, env, ctx, m) => runs.reportPage(req, env, m[0], Number(m[1]))],
+  ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/count$/, (req, env, ctx, m) => runs.checkReport(req, env, ctx, m[0], Number(m[1]), true)],
+  ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/reject$/, (req, env, ctx, m) => runs.checkReport(req, env, ctx, m[0], Number(m[1]), false)],
   ["POST", /^\/board\/(\d+)\/crash$/, (req, env, ctx, m) => maint.markCrash(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/logs\/helped$/, (req, env, ctx, m) => media.logsHelped(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/done$/, (req, env, ctx, m) => maint.editDone(req, env, Number(m[0]))],
@@ -133,5 +148,6 @@ export default {
   async scheduled(event, env, ctx) {
     await claims.expireClaims(env, ctx);
     await refreshJoined(env);
+    await confirmHeld(env, ctx);
   },
 };
