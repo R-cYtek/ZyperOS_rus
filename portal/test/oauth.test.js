@@ -32,6 +32,14 @@ async function signIn(provider, { ret = "/board/new", cookie, link } = {}) {
 const me = async cookie => (await call("/board/me", { cookie })).text();
 
 describe("Discord", () => {
+  it("a first sign-in gets the vote and follow waiting from the old thread", async () => {
+    const rid = await request({ status: "accepted" });
+    await env.DB.prepare("INSERT INTO pending_interest (request_id, provider, provider_id, vote) VALUES (?, 'discord', ?, 1)").bind(rid, users.discord.id).run();
+    await signIn("discord");
+    const pid = (await env.DB.prepare("SELECT person_id FROM identities WHERE provider = 'discord'").first()).person_id;
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM votes WHERE request_id = ? AND person_id = ?").bind(rid, pid).first()).n).toBe(1);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM pending_interest").first()).n).toBe(0);
+  });
   it("makes a person with the Discord name and account age", async () => {
     const r = await signIn("discord");
     expect(r.headers.get("location")).toBe("/board/new");
