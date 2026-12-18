@@ -15,8 +15,11 @@ const LIMIT = { body: 3000, note: 300, title: 120, add: 200 };
 export const toolName = s => String(s || "a tool").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim().slice(0, 60) || "a tool";
 
 // The whole change, every word that will run (a summary can be cut short)
-// Invisible line, paragraph and direction marks: shown as \\uXXXX, never acted on
-const VISIBLE = s => s.replace(/[\u0085\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+// Anything that shows as nothing (controls, format and direction marks,
+// zero-width and tag characters, soft hyphens, variation selectors, blank
+// fillers) is shown as its code, never acted on; line breaks and tabs stay
+const HIDDEN = /(?![\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u034f\u115f\u1160\u3164\uffa0\ufe00-\ufe0f\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/gu;
+const VISIBLE = s => s.replace(HIDDEN, c => { const n = c.codePointAt(0); return n > 0xffff ? `\\u{${n.toString(16)}}` : "\\u" + n.toString(16).padStart(4, "0"); });
 // Each value that will run: [label, text, long]. Long ones show as a quoted block
 function changeFields(tool, raw) {
   const a = clean(tool, raw);
@@ -26,13 +29,14 @@ function changeFields(tool, raw) {
   for (const [k, label, long] of [["kind", "Kind"], ["handheld", "Handheld"], ["title", "Title", 1], ["body", "Text", 1], ["reason", "Reason", 1], ["note", "Note", 1], ["version", "Version"]])
     if (typeof a[k] === "string" && a[k] !== "") f.push([label, a[k], long]);
   if (a.add) f.push(["Done means line", a.add, 1]);
+  if (Number.isInteger(a.tick)) f.push(["Ticks line", String(a.tick)]);
   if (Array.isArray(a.needs) && a.needs.length) f.push(["Asks for", a.needs.join(", ")]);
   return { a, f };
 }
 export function exactChange(tool, raw) {
   // Numbers as numbers; every text value quoted, so a line break inside it shows as \n
   const { f } = changeFields(tool, raw);
-  const lines = f.map(([label, v]) => label === "Item" || label === "Into" ? `${label}: ${v}` : `${label}: ${VISIBLE(JSON.stringify(v))}`);
+  const lines = f.map(([label, v]) => label === "Item" || label === "Into" || label === "Ticks line" ? `${label}: ${v}` : `${label}: ${VISIBLE(JSON.stringify(v))}`);
   return `${(DEFS[tool] && DEFS[tool].title) || "Post"}\n${lines.join("\n")}`;
 }
 
@@ -82,6 +86,7 @@ export async function draftsPage(req, env) {
 <div class="stack">${rows.map(d => { const a = JSON.parse(d.args); return html`<form method="post" action="${`/board/inbox/sessions/${d.id}`}" class="box stack">
 <p class="meta">${d.client} · ${d.request_id ? html`<a href="${`/board/${d.request_id}`}">#${d.request_id}</a> · ` : ""}${DEFS[d.tool] ? DEFS[d.tool].title : "Post"}</p>
 <p><b>${d.summary}</b></p>
+${changeFields(d.tool, a).f.filter(x => !x[2] && x[0] !== "Item").map(([label, v]) => html`<p class="small">${label}: ${VISIBLE(v)}</p>`)}
 ${(TEXT[d.tool] || []).filter(k => a[k] !== undefined).map(k => html`<label for="${k + d.id}">${k === "body" ? "Text" : k === "note" ? "Note" : k === "add" ? "Done means line" : "Title"}</label><textarea id="${k + d.id}" name="${k}" class="short" maxlength="${LIMIT[k]}">${a[k] || ""}</textarea>`)}
 ${d.result ? html`<p class="small warn">Last try: ${d.result}</p>` : ""}
 <div class="btns"><button class="btn pri" name="action" value="approve">Approve</button><button class="btn quiet" name="action" value="drop">Drop</button></div></form>`; })}</div>` });

@@ -19,6 +19,37 @@ describe("the confirmation text", () => {
     expect(t).not.toMatch(/[\u2028\u202e\u0085]/);
     expect(t).toContain("\\u2028");
   });
+  it("shows every hidden character as a code: zero-width, soft hyphen, variation selectors, controls, tag characters", () => {
+    const t = exactChange("comment", { id: 1, body: "a\u200bb\u00adc\ufe0fd\u0007e\u{E0041}\u{E0042}f\u2060g\u034fh\r" });
+    expect(t).not.toMatch(/[\u200b\u00ad\ufe0f\u0007\u2060\u034f\r]|[\u{E0000}-\u{E007F}]/u);
+    for (const c of ["\\u200b", "\\u00ad", "\\ufe0f", "\\u0007", "\\u{e0041}", "\\u2060", "\\u034f", "\\r"]) expect(t).toContain(c);
+  });
+  it("keeps line breaks and tabs as they are on the card", async () => {
+    const { mid, m } = await maintTool();
+    const id = await request({ status: "accepted" });
+    const d = (await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, 'x', 'comment', ?, 's', ?, 1) RETURNING id")
+      .bind(mid, JSON.stringify({ id, body: "One\n\tTwo\u200b" }), id).first()).id;
+    const page = await (await call(`/board/inbox/sessions/${d}/approve`, { cookie: m })).text();
+    expect(page).toContain('<blockquote class="exact">One\n\tTwo\\u200b</blockquote>');
+  });
+  it("a Done means line and a tick in one call are refused: the tick would run unseen", async () => {
+    const { tok, sid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    const r = await tool(tok, sid, "done_item", { id, add: "Boots on the R36S", tick: 1 });
+    expect(JSON.stringify(r)).toContain("one call each");
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts").first()).n).toBe(0);
+  });
+  it("a waiting draft with a tick shows it", () => {
+    expect(exactChange("done_item", { id: 3, add: "Boots", tick: 2 })).toContain("Ticks line: 2");
+  });
+  it("the drafts list shows each draft's short values too (what it asks for, the line it ticks)", async () => {
+    const { mid, m } = await maintTool();
+    const id = await request({ status: "accepted" });
+    await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, 'x', 'ask_reporter', ?, 's', ?, 1)")
+      .bind(mid, JSON.stringify({ id, needs: ["logs", "board"], note: "Which board?" }), id).run();
+    const page = await (await call("/board/inbox/sessions", { cookie: m })).text();
+    expect(page).toContain('<p class="small">Asks for: logs, board</p>');
+  });
   it("an old draft with a value that does not clean runs nothing it did not show", async () => {
     const { mid } = await maintTool();
     const id = await request({ status: "accepted" });

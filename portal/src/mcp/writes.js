@@ -100,6 +100,8 @@ export function clean(name, a) {
 }
 async function draftIt(env, person, client, name, raw) {
   const a = clean(name, raw);
+  // A draft runs only what its page shows: a line and a tick go in one call each
+  if (name === "done_item" && a.add && a.tick !== undefined) return { error: "Add a line and tick a line in one call each." };
   if (name !== "post" && !a.id) return { error: "Give the item's number (id)." };
   const waiting = (await env.DB.prepare("SELECT COUNT(*) AS c FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).c;
   if (waiting >= MAX_WAITING) return { error: `${MAX_WAITING} drafts already wait for your OK. Approve or drop some on the Board first.` };
