@@ -62,6 +62,8 @@ sync_run syncrule_run(const sync_facts *f);
 
 /* Whether the process should be running (SIGCONT) rather than stopped */
 bool syncrule_runs(sync_run r);
+/* A run state as a log line says it ("running", "no network") */
+const char *syncrule_run_name(sync_run r);
 
 /* ---- what is moving, as the launcher reads it from Syncthing's events --- */
 

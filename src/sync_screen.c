@@ -31,6 +31,7 @@
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
+#include "wifi.h"
 #include "zyperdraw.h"
 
 static char g_value[96];
@@ -1178,6 +1179,22 @@ bool sync_state_from(app *a, int sys, int cursor, char *name, size_t n)
 	return r == 1;
 }
 
+/* The supplicant on its way back to a network after a drop (wifi_rejoining),
+ * asked at most twice a second: each answer is three wpa_cli forks out of
+ * the launcher */
+static bool rejoin_now(void)
+{
+	static unsigned at;
+	static bool was;
+	unsigned now = plat_now_ms();
+
+	if (!at || now - at >= 500) {
+		was = wifi_rejoining();
+		at = now;
+	}
+	return was;
+}
+
 bool sync_before_game(app *a, int sys, int cursor)
 {
 	const system_cfg *s;
@@ -1195,12 +1212,18 @@ bool sync_before_game(app *a, int sys, int cursor)
 	if (strlen(base) > 11 && !strcmp(base + strlen(base) - 11, ".auto.state")) base[strlen(base) - 11] = '\0';
 	/* A newer save on its way: the loading picture says from where, and B
 	 * plays with the one this handheld has. The Wi-Fi joining after a wake
-	 * is waited for the same way. */
+	 * is waited for the same way, and so is the supplicant on its way back
+	 * after a drop, while its own state says it is (wifi_rejoining): a drop
+	 * of a few seconds stops Syncthing, and a start in it would read
+	 * nothing on its way and start the older save (an R36S, 2026-12-18:
+	 * its link lost 4 s, a start in the middle, the Pixel 2's newer save
+	 * already announced). */
 	for (;;) {
-		bool joining = plat_has_wifi() && menu_wifi(NULL, 0) == WIFI_CONNECTING;
+		bool joining;
 		int coming = 0;
 
 		sync_tick(a, false);
+		joining = plat_has_wifi() && (menu_wifi(NULL, 0) == WIFI_CONNECTING || (!g_network && rejoin_now()));
 		if (!joining) coming = syncd_fetching(folder, stem, base, bios, from, sizeof from, &pct);
 		if (!joining && !coming) break;
 		plat_input_poll(&a->in);
@@ -1225,9 +1248,10 @@ bool sync_before_game(app *a, int sys, int cursor)
 		ui_frame_rest(16);
 	}
 	/* What the start waited for Sync, for a log read after the fact: 0 ms
-	 * when the events already said nothing is on its way */
-	if (syncd_run() == SR_RUN)
-		fprintf(stderr, "sync: the start waited %u ms\n", plat_now_ms() - t0);
+	 * when the events already said nothing is on its way. Every start says
+	 * it, with Sync's state, so a start that did not wait says why */
+	fprintf(stderr, "sync: the start waited %u ms (%s%s%s)\n", plat_now_ms() - t0, syncrule_run_name(syncd_run()),
+	        syncd_ready() ? "" : ", not ready", g_network ? "" : ", no network");
 	/* Two saves of it met: both, newer first; A plays the one picked */
 	snprintf(tag, sizeof tag, "%s", s->tag);
 	{
