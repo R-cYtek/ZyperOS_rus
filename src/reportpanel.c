@@ -26,7 +26,7 @@
 #define RP_GAP       (2 * DS_GRID)       /* between the column's entries */
 #define RP_COL_GAP   (5 * DS_GRID)       /* between the tile and the column */
 #define RP_W         (CANVAS_W - 2 * DS_CAPTION_INSET)
-#define RP_TOP       96                  /* a grid step under the status corner's row */
+#define RP_TOP       (12 * DS_GRID)      /* a grid step under the status corner's row */
 #define RP_FOOT      24                  /* off the screen's foot */
 #define RP_TITLE_LINES 2
 #define RP_LINE_LINES 3
