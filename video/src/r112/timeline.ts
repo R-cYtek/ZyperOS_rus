@@ -61,7 +61,7 @@ export const SCENES_R: SceneR[] = [
   { id: "drive", bars: 2, dev: "brick", pose: "main", cams: [[0, "lap"], [5.5, "room"]], laptop: "img/portal.png",
     screen: [fb("drive", 0, 5450)], label: "Or plug in as a flash drive", sub: "Eject, and you are back where you were" },
   { id: "player2", bars: 4, dev: "sp", pose: "main", cams: [[0, "spdev"]], screen: [fs("p2", 300, 7600)],
-    label: "Player 2 on a friend's phone", sub: "NES games, on your Wi-Fi. No app, no account." },
+    label: "Multiplayer with a friend's phone", sub: "NES games, on your Wi-Fi. No app, no account." },
   // Sync: the Smart Pro finds the Brick, both show the same six digits, paired, up to date
   { id: "sync", bars: 4, dev: "both", pose: "main", cams: [[0, "desk"]], screen: [fb("sync", 0, 7400)],
     other: [fs("sync", 0, 7400)], label: "Sync your saves", sub: "Handheld to handheld. No server, no account." },
