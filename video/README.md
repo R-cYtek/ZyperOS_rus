@@ -419,6 +419,29 @@ npx remotion render R36112 out/r36-112/zyperos-r36s-1.1.2-raw.mp4 --crf=6 --conc
 sh scripts/finish-r36-112.sh DIR
 ```
 
+## ZyperOS 1.1.2 for the TrimUI handhelds, for r/trimui
+
+`src/tu-112/`, `TU112`: what 1.1.2 brings to the TrimUI handhelds, 4:5, 67 s,
+on the same short cut, in the r/SBCGaming video's room (the Brick and the
+Smart Pro on the desk; the folder started as a copy of `src/r112`). The
+poster is ZyperOS's lockup over the four TrimUI handhelds on two shelves
+(Brick, Brick Pro, Smart Pro, Smart Pro S), then the Brick Pro and the Smart
+Pro S close up, each screen showing its own drawing in the tutorial and its
+LED Lights zones, then 1.1.2's TrimUI features. `gbOf` gives Infinity for a
+scene this video does not have, so the room's motions for those stay off.
+
+```sh
+# from a build with 1.1.2's own pages (7f82db72 on, plus this branch's
+# src/syncd.c for ZYPEROS_SHOT_SYNC_PEER): the tu-* takes
+python3 video/footage/r112-shots.py tu-bp-solo tu-sps-solo tu-sp-sync tu-brick-sync tu-sp-led tu-brick-fn \
+  tu-brick-battery tu-brick-same tu-sp-report tu-brick-lock
+# and the older ones it shares: takes.py's brick-poster, sp-home, sp-gpu, brick-ports, brick-up112
+sh video/scripts/prepare-assets.sh          # the short cut of the song
+cd video && npm run stills:tu-112
+npx remotion render TU112 out/tu-112/zyperos-trimui-1.1.2-raw.mp4 --crf=6 --concurrency=4
+sh scripts/finish-tu-112.sh DIR
+```
+
 ## The kit
 
 `src/kit/` holds what the videos share: the handhelds in pixel art, the

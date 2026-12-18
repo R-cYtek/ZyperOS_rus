@@ -21,6 +21,8 @@ import { H as R112_H, Reddit112, Reddit112Props, W as R112_W } from "./r112/Redd
 import { R112, R112B } from "./r112/timeline";
 import { TH as R112_TH, Thumb112, TW as R112_TW } from "./r112/Thumb";
 import { H as R36112_H, R36112, R36112Props, W as R36112_W } from "./r36-112/R36112";
+import { H as TU112_H, TU112, TU112Props, W as TU112_W } from "./tu-112/TU112";
+import { R112 as TU_112, R112B as TU_112B } from "./tu-112/timeline";
 import { R36 as R36_112 } from "./r36-112/timeline";
 
 /** The footage index (video/footage/takes.py) and the device's screen rect (video/device) */
@@ -99,6 +101,12 @@ const r112Meta: CalculateMetadataFunction<Reddit112Props> = async ({ props: give
   if (!given.draft) check(props.footage, [...R112.clips, ...R112B.clips]);
   return { props: { footage: props.footage, draft: given.draft } };
 };
+/** The TrimUI 1.1.2 video's: the TrimUI room, the four on shelves and two close up, every clip inside its take */
+const tu112Meta: CalculateMetadataFunction<TU112Props> = async ({ props: given }) => {
+  const props = await load();
+  if (!given.draft) check(props.footage, [...TU_112.clips, ...TU_112B.clips]);
+  return { props: { footage: props.footage, draft: given.draft } };
+};
 /** The R36S 1.1.2 video's: the R36S room and the family layer, every clip inside its take */
 const r36112Meta: CalculateMetadataFunction<R36112Props> = async () => {
   const props = await load();
@@ -147,5 +155,7 @@ export const Root: React.FC = () => (
     {/* ZyperOS 1.1.2 for the R36S and its family, for r/R36S: the R36S room, 4:5 (src/r36-112) */}
     <Composition id="R36112" component={R36112} durationInFrames={R36_112.total} fps={FPS} width={R36112_W}
       height={R36112_H} defaultProps={{ footage: {} } as R36112Props} calculateMetadata={r36112Meta} />
+    <Composition id="TU112" component={TU112} durationInFrames={TU_112.total} fps={FPS} width={TU112_W}
+      height={TU112_H} defaultProps={{ footage: {} } as TU112Props} calculateMetadata={tu112Meta} />
   </>
 );

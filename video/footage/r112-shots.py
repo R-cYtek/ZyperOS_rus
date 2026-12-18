@@ -102,6 +102,32 @@ TAKES.update({
     'r36-lock': ('r36s', [('r36x-np', 1800), ('mp4-locked-music', 3000)], {}),
 })
 
+# The TrimUI 1.1.2 video's (src/tu-112), recorded from a build with 1.1.2's
+# own pages (the new Player 2 page among them): the Brick Pro and the Smart
+# Pro S close up (each one's own drawing in the tutorial, then its LED Lights
+# zones), and the room's Brick and Smart Pro
+TAKES.update({
+    'tu-bp-solo': ('brickpro', [('tour-a', 1800), ('lights-zones-back', 2200)], {}),
+    'tu-sps-solo': ('smartpros', [('tour-a', 1800), ('lights-zones', 2200)], {}),
+    'tu-sp-sync': ('smartpro', [('sync-page', 900), ('sync-handheld-list', 900), ('sync-handheld-code', 2000),
+                                ('sync-handheld-paired', 1400), ('sync-page-up-to-date', 2200)], {}),
+    'tu-brick-sync': ('brick', [('sync-page', 1800), ('sync-incoming', 2000), ('sync-handheld-paired', 1400),
+                                ('sync-devices-up-to-date', 2200)], {'ZYPEROS_SHOT_SYNC_PEER': 'Smart Pro 7F2A'}),
+    # LED Lights on the Smart Pro: its rows, Color's list on Purple, Effect's on Breathe, Brightness's
+    'tu-sp-led': ('smartpro', [('lights-rest', 1000), ('lights-color', 1400), ('lights-effect-breathe', 1300),
+                               ('lights-glow', 1300)], {}),
+    # FN Switch on the Brick: its row, then its list, each job in turn
+    'tu-brick-fn': ('brick', [('menu-fnswitch', 1200)] +
+                    [(f'menu-fnswitch-list-{j}', 800) for j in ('mute', 'ffwd', 'night', 'lightsoff')] +
+                    [('menu-fnswitch-list-wifioff', 1400)], {}),
+    'tu-brick-battery': ('brick', [('r36x-batt-row-bars', 1100), ('r36x-batt-list-0', 400), ('r36x-batt-list-1', 600),
+                                   ('r36x-batt-list-2', 600), ('r36x-batt-list-3', 800), ('r36x-batt-row-both', 2200)], {}),
+    'tu-brick-same': ('brick', [('r36x-same-gm', 1200), ('r36x-same-pick', 1500), ('r36x-same-on', 1700),
+                                ('r36x-same-gm-on', 1700)], {}),
+    'tu-sp-report': ('smartpro', [('report-off', 2600), ('report-what', 2400)], {}),
+    'tu-brick-lock': ('brick', [('r36x-np', 1800), ('mp4-locked-music', 3000)], {}),
+})
+
 
 def shoot(device, names, env, keep):
     old = {k: os.environ.get(k) for k in env}
