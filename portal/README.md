@@ -65,8 +65,8 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
    openid, email, profile, which need no review), then Credentials > Create
    OAuth client ID > Web application, with the redirects
    `https://zyperos.com/board/signin/google/callback` and the try-out one.
-   `sh tools/set-signins.sh prod` (or `dev`) puts its id and secret in
-   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+   Its id is `GOOGLE_CLIENT_ID` in both toml files; `sh tools/set-signins.sh
+   prod` (or `dev`) puts its secret in `GOOGLE_CLIENT_SECRET`.
 10. **Apple sign-in:** developer.apple.com > Certificates, Identifiers &
    Profiles: an App ID with Sign in with Apple, a Services ID (its identifier
    goes in `APPLE_SERVICES_ID`) with Sign in with Apple configured for the
@@ -74,7 +74,8 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
    `https://zyperos.com/board/signin/apple/callback` and the try-out one, and
    a key with Sign in with Apple (its Key ID in `APPLE_KEY_ID`, the
    downloaded .p8 file in `APPLE_PRIVATE_KEY`); the Team ID goes in
-   `APPLE_TEAM_ID`. The same script asks for each. The Board signs its own
+   `APPLE_TEAM_ID`. The ids are in both toml files; the same script puts the
+   key file in `APPLE_PRIVATE_KEY`. The Board signs its own
    short client secret with the key for each sign-in, so nothing needs
    renewing every 6 months.
 
