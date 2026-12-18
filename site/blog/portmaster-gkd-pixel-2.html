@@ -4,15 +4,15 @@ summary: Install the official PortMaster from the Ports shelf with one press, ad
 crumb: PortMaster
 topic: guide
 published: 2026-11-07
-updated: 2026-12-07
+updated: 2026-12-16
 image: ports
 image_alt: The ZyperOS Ports shelf with PortMaster's entry, not installed yet, and A to install it
 related: add-games-gkd-pixel-2, nintendo-ds-gkd-pixel-2, best-custom-firmware-gkd-pixel-2
 weight: 50
 ---
 <p>PortMaster brings PC and indie games to Linux handhelds as ports: Stardew Valley, Celeste and many more, each packed with what it needs to run. On the GKD Pixel 2, ZyperOS installs the official PortMaster from its Ports shelf with one press, and runs the ports there. This guide covers installing it, the game files you supply yourself, and what ZyperOS does when a port runs.</p>
-<p class="note">These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
-<p class="note">PortMaster works the same way on the TrimUI Brick, the TrimUI Smart Pro and the R36S from 1.1.1; on the R36S, FN is MENU. On the Brick and the Smart Pro, the volume bar and screenshots do not show over a port yet, and ports that need Weston may not start.</p>
+<p class="note">These steps cover <strong>ZyperOS 1.1.2</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
+<p class="note">PortMaster works the same way on every handheld ZyperOS runs on; on the R36S, FN is MENU.</p>
 
 <h2>What PortMaster is</h2>
 <p>PortMaster is a free app, under the MIT license, that downloads and installs game ports on Linux handhelds. Each port carries its own libraries, so it does not change the system it runs on. Most ports of commercial games are not "ready to run": the port is free, but you supply the game's own files from a copy you bought.</p>
@@ -30,7 +30,7 @@ weight: 50
 </ol>
 <img src="/img/portmaster.png" alt="Install PortMaster downloading: its version, what it is, and the bar at 9.8 of 24 MB">
 <p>PortMaster updates itself from then on, as it does on other systems. ZyperOS's system carries Python 3 and the libraries PortMaster's app runs on; PortMaster itself comes from the PortMaster team, not with ZyperOS.</p>
-<p>Ports set up on another system run too: copy its ports folder's scripts and their folders to <code>Roms/Ports</code>. Moving from ROGUE OS? ZyperOS's <code>tools/from-rogue.sh</code> copies a ROGUE OS card's library to a ZyperOS card, ports included.</p>
+<p>Ports set up on another system run too: copy its ports folder's scripts and their folders to <code>Roms/Ports</code>. On a handheld with a second card, the ports in that card's Ports folder show on the shelf too, and PortMaster and its runtimes stay on the system card. Moving from ROGUE OS? ZyperOS's <code>tools/from-rogue.sh</code> copies a ROGUE OS card's library to a ZyperOS card, ports included.</p>
 
 <h2>Stardew Valley and Celeste</h2>
 <p>Both need the game's files from a copy you own, and both run on 64-bit Arm handhelds such as the Pixel 2.</p>
@@ -46,9 +46,13 @@ weight: 50
 </div>
 <p>The Pixel 2 has 1 GB of memory, and a big port like Stardew Valley wants most of it. That is why ZyperOS steps aside while a port runs.</p>
 
+<h2>32-bit ports and desktop OpenGL</h2>
+<p>Many ports are 32-bit Arm programs. From 1.1.2, the Pixel 2, the R36S and the handhelds on its card, and the BatleXP G350 have the 32-bit libraries those ports load, with their graphics and sound, so they start where they stopped with "required file not found". On the same handhelds, a port that asks for desktop OpenGL gets it from the GPU, where it got OpenGL ES before.</p>
+<p>The TrimUI handhelds run 64-bit ports only, as their GPU makers' closed drivers have no 32-bit build, and they draw with OpenGL ES alone: a port that needs desktop OpenGL starts there when it brings its own, as many PortMaster ports bring gl4es.</p>
+
 <h2>What ZyperOS does when a port runs</h2>
 <ul>
-  <li><strong>It frees the memory.</strong> ZyperOS's emulator, which normally stays loaded so games start at once, is stopped, and so is MP4, so the port has the memory to itself.</li>
+  <li><strong>It frees the memory.</strong> ZyperOS's emulator, which normally stays loaded so games start at once, is stopped, and so is MP4, so the port has the memory to itself. From 1.1.2, every handheld also keeps a compressed swap in memory, half its size: when a big port fills the memory, the pages it uses least are compressed and kept, where the port would otherwise be closed.</li>
   <li><strong>It sets PortMaster up for ZyperOS.</strong> PortMaster writes its settings for whatever system it was installed on. Before every port, ZyperOS puts its own <code>control.txt</code>, graphics settings and per-system file in <code>PortMaster/</code>, so a port copied from another system finds its way on ZyperOS.</li>
   <li><strong>The volume keys still work</strong>, and <kbd>MENU</kbd> with them sets the brightness, with ZyperOS's bar over the port.</li>
   <li><strong><kbd>POWER</kbd> ends the port</strong> and then turns the handheld off, as does a battery at 2%. The port is asked to close first, so a game that saves on exit gets the chance.</li>

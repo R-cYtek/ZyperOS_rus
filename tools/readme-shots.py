@@ -192,7 +192,9 @@ SHOTS={
     # ...and Same Buttons in force, the cursor on it: the handheld's own
     # buttons player 2's too, for a game played in turns
     'player2-same':('demo','NES',['--screen','games','--player2','same']),
-    'usb-ask':('demo','PS1',['--usb-ask','0']),
+    # Computer Connected as a release image asks it: Charge Only, File
+    # Transfer and Flash Drive, with no development image's Developer (SSH)
+    'usb-ask':('demo','PS1',['--usb-ask','0','plain','drive']),
     # USB File Transfer's steps (DESIGN.md 11.35): the cable ticked, the
     # address waited on too long, and its hint
     'usb-steps':('demo','PS1',['--hare-steps','usb','noaddress']),
@@ -214,6 +216,13 @@ SHOTS={
     # made-up frame rather than a game's
     'openbor':('openbor','OPENBOR',['--screen','games','--gamemenu','0','port']),
     'scraper':('demo','PS1',['--scraper-page','1']),
+    # MENU > Games > Downloads, the hub (DESIGN.md 11.53), for the box art post
+    'downloads':('demo','PS1',['--downloads','0']),
+    # The blog's Developer Mode post: MENU > Developer Mode's page on the
+    # cable (the shot's own address and password, as i18n-shots' dev-page),
+    # and Developer Tools' list on its System group (DESIGN.md 11.80)
+    'dev-page':('demo','PS1',['--dev-page','0']),
+    'devtools':('demo','PS1',['--devtools','list-system']),
     'update':('demo','PS1',['--update']),
     # The screensaver (DESIGN.md 11.37) over the focused game's screenshot,
     # which is the picture its video snap would be
