@@ -902,3 +902,6 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .helpb[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
 .cpics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .cpics img { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid var(--edge); }
+/* A narrow top bar: the page name shortens with an ellipsis, the To review pill stays on one line */
+.bbar .pill { white-space: nowrap; flex: none; }
+@media (max-width: 480px) { .bbar .here { white-space: nowrap; text-overflow: ellipsis; min-width: 0; } .bbar .pill { padding: 0 10px; } }
