@@ -20,7 +20,7 @@ const LIME = 0xbef23c;
 // Interaction and response types
 const PING = 1, COMMAND = 2;
 const PONG = 1, MESSAGE = 4;
-const BOARD_NEW = "https://zyperos.com/board/new?kind=bug";
+const BOARD_NEW = "https://zyperos.com/board/new?kind=";
 const EPHEMERAL = 1 << 6;
 
 export default {
@@ -87,8 +87,8 @@ async function command(it, env) {
   if (name === "version") return version();
   // Bugs and ideas live on the ZyperOS Board: post, vote, and follow it to the release
   if (name === "bug") return json({ type: MESSAGE, data: {
-    content: "Bugs and ideas go on the ZyperOS Board now. Post it there, vote for the ones you want, and follow yours to the release.",
-    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Post it on the board", url: BOARD_NEW }] }],
+    content: "**Bugs and ideas live on the ZyperOS Board.** Post yours, vote for the ones you want, and follow each one to its release.",
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Report a bug", url: BOARD_NEW + "bug" }, { type: 2, style: 5, label: "Suggest an idea", url: BOARD_NEW + "idea" }] }],
     flags: EPHEMERAL } });
   return json({ type: MESSAGE, data: { content: "I don't know that one yet.", flags: EPHEMERAL } });
 }
