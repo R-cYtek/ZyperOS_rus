@@ -103,3 +103,12 @@ CREATE INDEX founding_discord ON founding(discord_id) WHERE discord_id IS NOT NU
 ALTER TABLE tickets ADD COLUMN report_id INTEGER REFERENCES reports(id);
 -- The logs name this report's rc (the archive was read): they prove the build ran
 ALTER TABLE reports ADD COLUMN logs_ok INTEGER NOT NULL DEFAULT 0;
+
+-- Everyone already here: when their votes and bones count (src/trust.js rule)
+UPDATE people SET seasoned_at = CASE
+  WHEN EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id
+    WHERE i.person_id = people.id AND i.provider = 'github' AND rc.role = 'maint') THEN 0
+  ELSE MIN(COALESCE(discord_created_at + 7776000000, 9000000000000000), COALESCE(github_created_at + 7776000000, 9000000000000000),
+    COALESCE(discord_joined_at + 604800000, 9000000000000000),
+    CASE WHEN discord_created_at IS NULL AND github_created_at IS NULL THEN created_at + 2592000000 ELSE 9000000000000000 END) END
+WHERE deleted_at IS NULL;

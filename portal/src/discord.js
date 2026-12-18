@@ -75,13 +75,18 @@ export async function deliverShouts(env) {
   const db = env.DB;
   const rows = (await db.prepare("SELECT id, person_id, text FROM shouts WHERE sent_at IS NULL ORDER BY id LIMIT 20").all()).results;
   const busy = new Set();
+  const back = id => db.prepare("UPDATE shouts SET sent_at = NULL WHERE id = ?").bind(id).run();
   for (const s of rows) {
+    // Claimed first (sent_at 0: going), so two deliveries at once post it once
+    if (!(await db.prepare("UPDATE shouts SET sent_at = 0 WHERE id = ? AND sent_at IS NULL RETURNING id").bind(s.id).first())) continue;
     let content, users;
     if (s.person_id) {
-      const p = await db.prepare("SELECT name, blocked, deleted_at, shoutouts FROM people WHERE id = ?").bind(s.person_id).first();
+      const p = await db.prepare("SELECT name, blocked, deleted_at, shoutouts, seasoned_at FROM people WHERE id = ?").bind(s.person_id).first();
       if (!p || p.blocked || p.deleted_at || !p.shoutouts) { await db.prepare("UPDATE shouts SET sent_at = -1 WHERE id = ?").bind(s.id).run(); continue; }
-      const today = await db.prepare("SELECT 1 FROM shouts WHERE person_id = ? AND sent_at > ?").bind(s.person_id, now() - DAY).first();
-      if (today || busy.has(s.person_id)) continue;
+      // A young account's moment waits until its bones count
+      if (p.seasoned_at === null || p.seasoned_at > now()) { await back(s.id); continue; }
+      const today = await db.prepare("SELECT 1 FROM shouts WHERE person_id = ? AND id != ? AND (sent_at > ? OR sent_at = 0)").bind(s.person_id, s.id, now() - DAY).first();
+      if (today || busy.has(s.person_id)) { await back(s.id); continue; }
       const did = await discordId(db, s.person_id);
       content = `${did ? `<@${did}>` : `**${safe(p.name)}**`}${s.text.startsWith("'s") ? "" : " "}${s.text}`;
       users = did ? [did] : [];
@@ -93,6 +98,7 @@ export async function deliverShouts(env) {
     // flags 4: no link previews
     const sent = await api(env, "POST", `/channels/${env.DISCORD_GENERAL_ID}/messages`, { content, allowed_mentions: { users }, flags: 4 });
     if (sent) await db.prepare("UPDATE shouts SET sent_at = ? WHERE id = ?").bind(now(), s.id).run();
+    else await back(s.id);
   }
 }
 

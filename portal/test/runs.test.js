@@ -86,8 +86,7 @@ describe("a tester's report", () => {
     expect(bug.title).toBe("Test 2 on the R36S Plus-V20: R36S Plus");
     expect(bug.body).toContain("The keyboard is cut off.");
     expect(await one("SELECT 1 AS f FROM follows WHERE request_id = ? AND person_id = ?", bug.id, p)).toEqual({ f: 1 });
-    // The first answers on this handheld fill gaps: double (a fetch quest)
-    expect(await all("SELECT amount, status FROM bones WHERE person_id = ? AND kind = 'answer' ORDER BY id", p)).toEqual([{ amount: 4, status: "held" }, { amount: 4, status: "held" }]);
+    expect(await all("SELECT amount, status FROM bones WHERE person_id = ? AND kind = 'answer' ORDER BY id", p)).toEqual([{ amount: 2, status: "held" }, { amount: 2, status: "held" }]);
     expect(await (await call(`/board/t/${V}?hh=R36S`, { cookie: c })).text()).toContain("Sent");
   });
   it("a problem can join a bug that is already there instead", async () => {
@@ -150,13 +149,13 @@ describe("a tester's report", () => {
     await call(`/board/t/${V}/report/${rep.id}/count`, { method: "POST", cookie: m });
     expect(await all("SELECT status FROM bones WHERE person_id = ? AND kind = 'answer'", p)).toEqual([{ status: "ok" }]);
   });
-  it("the first answer for a test nobody ran on that handheld earns double (a fetch quest)", async () => {
+  it("a test a sent report left open on that handheld earns double for whoever fills it (a fetch quest)", async () => {
     const [a, pa] = await signedIn("first"); const [b, pb] = await signedIn("second");
     await answer(a, 1, "ok");
+    await call(`/board/t/${V}/send`, { method: "POST", cookie: a, form: { hh: "R36S" } });
     await answer(b, 1, "ok"); await answer(b, 4, "ok");
-    await answer(a, 4, "ok");
-    for (const c of [a, b]) await call(`/board/t/${V}/send`, { method: "POST", cookie: c, form: { hh: "R36S" } });
-    expect((await all("SELECT amount FROM bones WHERE person_id = ? ORDER BY ref", pa)).map(x => x.amount)).toEqual([4, 2]);
+    await call(`/board/t/${V}/send`, { method: "POST", cookie: b, form: { hh: "R36S" } });
+    expect((await all("SELECT amount FROM bones WHERE person_id = ? ORDER BY ref", pa)).map(x => x.amount)).toEqual([2]);
     expect((await all("SELECT amount FROM bones WHERE person_id = ? ORDER BY ref", pb)).map(x => x.amount)).toEqual([2, 4]);
   });
   it("a problem that a maintainer accepts as a bug pays 15 more", async () => {

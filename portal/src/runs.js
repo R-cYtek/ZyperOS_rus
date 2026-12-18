@@ -4,7 +4,7 @@
 // Problem becomes a New bug (or joins one), and the answers earn bones once
 // the logs (or a maintainer) confirm the build ran on that handheld.
 import { html, redirect, done } from "./http.js";
-import { now, createRequest, addEvent } from "./db.js";
+import { now, createRequest, addEvent, countSince } from "./db.js";
 import { currentPerson, randomToken } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
 import { HANDHELD_IDS } from "./gen/devices.js";
@@ -73,19 +73,24 @@ const LOGS_A_DAY = 10;
 
 // Do the logs name this rc? Read through the archive (gzip) for the version,
 // as about.txt and the logs write it. A pack from another build does not.
-export async function namesVersion(bytes, v) {
+export async function namesVersion(bytes, v, also = []) {
   try {
     const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
     const dec = new TextDecoder("utf-8");
-    let tail = "", total = 0;
+    // The version, and one of the handheld's names (any case), somewhere in it
+    const names = also.filter(Boolean).map(x => x.toLowerCase());
+    const keep = Math.max(v.length, ...names.map(x => x.length));
+    let tail = "", total = 0, gotV = false, gotH = !names.length;
     for (;;) {
       const { done: end, value } = await reader.read();
       if (end) return false;
       total += value.length;
       if (total > 64 * 1048576) { reader.cancel(); return false; }
       const s = tail + dec.decode(value, { stream: true });
-      if (s.includes(v)) { reader.cancel(); return true; }
-      tail = s.slice(-v.length);
+      if (!gotV && s.includes(v)) gotV = true;
+      if (!gotH) { const low = s.toLowerCase(); gotH = names.some(x => low.includes(x)); }
+      if (gotV && gotH) { reader.cancel(); return true; }
+      tail = s.slice(-keep);
     }
   } catch { return false; }
 }
@@ -110,7 +115,9 @@ async function claimForReport(env, ctx, ticket, rep) {
   if (!o) { await env.DB.prepare("UPDATE tickets SET report_id = NULL WHERE id = ?").bind(ticket).run(); return false; }
   const key = `t/${rep.id}/${randomToken(12)}-zyperos-logs.tar.gz`;
   const bytes = await o.arrayBuffer();
-  const ok = await namesVersion(bytes, rep.version) ? 1 : 0;
+  // The handheld as the logs name it: its name, its short id, or its board
+  const ids = Object.entries(HANDHELD_IDS).filter(([, n]) => n === rep.handheld).map(([k]) => k);
+  const ok = await namesVersion(bytes, rep.version, [rep.handheld, ...ids, rep.board || ""]) ? 1 : 0;
   await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "application/octet-stream" } });
   await env.MEDIA.delete(row.key);
   if (rep.logs_key) await env.MEDIA.delete(rep.logs_key);
@@ -200,13 +207,14 @@ export async function answer(req, env, v) {
   const f = await req.formData();
   const hh = String(f.get("hh") || ""), a = String(f.get("answer") || "");
   const board = validBoard(hh, String(f.get("board") || ""));
-  const t = await env.DB.prepare("SELECT id, handhelds FROM tests WHERE id = ? AND version = ?").bind(Number(f.get("test")), v).first();
+  const t = await env.DB.prepare("SELECT id, title, handhelds FROM tests WHERE id = ? AND version = ?").bind(Number(f.get("test")), v).first();
   if (!HHS().includes(hh) || !t || !ANSWERS[a] || !fits(t, hh, board)) return page({ title: "Not for this handheld", status: 400, body: html`<h1>That test is not for this handheld</h1><p><a href="${hhLink(v, hh, board)}">Back to the tests</a></p>` });
   const rep = await ensureReport(env.DB, v, p.id, hh, board);
   if (rep.sent_at) return redirect(hhLink(v, hh, ""));
-  const sameId = Number(f.get("same")) || null;
-  const same = sameId && await env.DB.prepare("SELECT id FROM requests WHERE id = ? AND kind = 'bug' AND status IN ('new', 'accepted', 'progress', 'ready')").bind(sameId).first();
   const note = a === "bad" ? String(f.get("note") || "").trim().slice(0, NOTE_MAX) : "";
+  // Only a bug the Board offered as similar can take this problem
+  const sameId = Number(f.get("same")) || null;
+  const same = sameId && a === "bad" && (await similar(env.DB, `${t.title} ${note}`, hh, { includeNew: true })).some(s => s.id === sameId) ? { id: sameId } : null;
   await env.DB.prepare(`INSERT INTO answers (report_id, test_id, answer, note, request_id, at) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(report_id, test_id) DO UPDATE SET answer = excluded.answer, note = CASE WHEN excluded.answer = 'bad' AND excluded.note = '' THEN answers.note ELSE excluded.note END,
       request_id = excluded.request_id, at = excluded.at`).bind(rep.id, t.id, a, note, same ? same.id : null, now()).run();
@@ -242,20 +250,30 @@ export async function send(req, env, ctx, v) {
   const rep = HHS().includes(hh) && await reportOf(env.DB, v, p.id, hh);
   if (!rep) return redirect(hhLink(v, hh, ""));
   const db = env.DB;
-  const took = await db.prepare("UPDATE reports SET sent_at = ? WHERE id = ? AND sent_at IS NULL RETURNING id").bind(now(), rep.id).first();
+  const sentAt = now();
+  const took = await db.prepare("UPDATE reports SET sent_at = ? WHERE id = ? AND sent_at IS NULL RETURNING id").bind(sentAt, rep.id).first();
   if (!took) return redirect(hhLink(v, hh, ""));
   const where = rep.board || hh;
-  // In the order they were answered, with whether each was the first on this handheld (a quest)
+  // A quest (gap): a report sent earlier on this handheld left the test open,
+  // and no report sent before this one answered it since
   const rows = (await db.prepare(`SELECT a.test_id, a.answer, a.note, a.request_id, t.n, t.title,
-      NOT EXISTS (SELECT 1 FROM answers a2 JOIN reports r2 ON r2.id = a2.report_id WHERE a2.test_id = a.test_id AND r2.handheld = ? AND r2.id != a.report_id
-        AND a2.answer IN ('ok', 'bad') AND a2.rowid < a.rowid) AS gap
-    FROM answers a JOIN tests t ON t.id = a.test_id WHERE a.report_id = ? ORDER BY t.n`).bind(hh, rep.id).all()).results;
+      (EXISTS (SELECT 1 FROM reports r2 WHERE r2.version = ?1 AND r2.handheld = ?2 AND r2.id != ?3 AND r2.sent_at IS NOT NULL AND r2.sent_at < ?4
+          AND NOT EXISTS (SELECT 1 FROM answers a3 WHERE a3.report_id = r2.id AND a3.test_id = a.test_id AND a3.answer IN ('ok', 'bad')))
+        AND NOT EXISTS (SELECT 1 FROM answers a2 JOIN reports r2 ON r2.id = a2.report_id WHERE a2.test_id = a.test_id AND r2.handheld = ?2 AND r2.id != ?3
+          AND r2.sent_at IS NOT NULL AND r2.sent_at < ?4 AND a2.answer IN ('ok', 'bad'))) AS gap
+    FROM answers a JOIN tests t ON t.id = a.test_id WHERE a.report_id = ?3 ORDER BY t.n`).bind(v, hh, rep.id, sentAt).all()).results;
+  // New bugs from one person's reports: 10 a day (2 for a young account); the rest join one
+  const seasoned = p.seasoned_at !== null && p.seasoned_at <= sentAt;
+  let room = Math.max(0, (seasoned ? 10 : 2) - await countSince(db, "requests", p.id, sentAt - 86400000));
+  const extra = [];
   for (const a of rows) {
     if (a.answer === "skip") continue;
     if (a.answer === "bad") {
       let bug = a.request_id;
       if (bug) await addEvent(db, bug, `Also found in the ${v} tests, on the ${where}`);
+      else if (room <= 0) { extra.push(a); continue; }
       else {
+        room--;
         bug = await createRequest(db, { kind: "bug", status: "new", title: cutTitle(`Test ${a.n} on the ${where}: ${a.title}`),
           body: `${a.note || "It did not work."}\n\nFound in the ${v} tests, test ${a.n}: ${a.title}.`, handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id });
         await addEvent(db, bug, `From ${p.name}'s ${v} test report`, p.id);
@@ -267,11 +285,22 @@ export async function send(req, env, ctx, v) {
     } else await db.prepare("UPDATE answers SET gap = ? WHERE report_id = ? AND test_id = ?").bind(a.gap, rep.id, a.test_id).run();
     await award(env, p.id, "answer", `report:${rep.id}:${a.test_id}`, a.gap ? 4 : 2, { held: !rep.logs_ok, ctx });
   }
-  // Rope: 3 rcs in a row; Stick: 5 handhelds
+  if (extra.length) {
+    const bug = await createRequest(db, { kind: "bug", status: "new", title: cutTitle(`More problems from the ${v} tests on the ${where}`),
+      body: extra.map(a => `Test ${a.n}, ${a.title}: ${a.note || "it did not work."}`).join("\n\n"), handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id });
+    await db.batch([
+      ...extra.map(a => db.prepare("UPDATE answers SET request_id = ?, gap = ? WHERE report_id = ? AND test_id = ?").bind(bug, a.gap, rep.id, a.test_id)),
+      db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(bug, p.id),
+    ]);
+    for (const a of extra) await award(env, p.id, "answer", `report:${rep.id}:${a.test_id}`, a.gap ? 4 : 2, { held: !rep.logs_ok, ctx });
+  }
+  // Rope: 3 rcs in a row; Stick: 5 handhelds. Only reports with real answers and proof count.
+  const REAL = `r.person_id = ? AND r.sent_at IS NOT NULL AND (r.logs_ok = 1 OR r.checked = 1) AND r.checked != 2
+    AND EXISTS (SELECT 1 FROM answers x WHERE x.report_id = r.id AND x.answer IN ('ok', 'bad'))`;
   const runs = (await db.prepare("SELECT version FROM runs ORDER BY created_at DESC, rowid DESC LIMIT 3").all()).results.map(r => r.version);
-  const sentIn = new Set((await db.prepare("SELECT DISTINCT version FROM reports WHERE person_id = ? AND sent_at IS NOT NULL").bind(p.id).all()).results.map(r => r.version));
+  const sentIn = new Set((await db.prepare(`SELECT DISTINCT r.version FROM reports r WHERE ${REAL}`).bind(p.id).all()).results.map(r => r.version));
   if (runs.length === 3 && runs.every(x => sentIn.has(x))) await giveToy(env, ctx, p.id, "rope", v);
-  const hhs = (await db.prepare("SELECT COUNT(DISTINCT handheld) AS n FROM reports WHERE person_id = ? AND sent_at IS NOT NULL").bind(p.id).first()).n;
+  const hhs = (await db.prepare(`SELECT COUNT(DISTINCT r.handheld) AS n FROM reports r WHERE ${REAL}`).bind(p.id).first()).n;
   if (hhs >= 5) await giveToy(env, ctx, p.id, "stick", v);
   return done(hhLink(v, hh, ""), "sent");
 }
@@ -351,7 +380,7 @@ export async function saveEdit(req, env, v) {
 export async function reportPage(req, env, v, id) {
   const p = await currentPerson(req, env);
   const rep = await env.DB.prepare("SELECT r.*, pe.name FROM reports r JOIN people pe ON pe.id = r.person_id WHERE r.id = ? AND r.version = ?").bind(id, v).first();
-  if (!p || !rep || !(p.id === rep.person_id || p.roles.has("maint") || p.roles.has("dev"))) return notFound();
+  if (!p || !rep || !(p.id === rep.person_id || p.roles.has("maint"))) return notFound();
   const ans = (await env.DB.prepare("SELECT a.answer, a.note, a.request_id, t.n, t.title FROM answers a JOIN tests t ON t.id = a.test_id WHERE a.report_id = ? ORDER BY t.n").bind(id).all()).results;
   const maint = p.roles.has("maint");
   return page({ title: `${rep.name}'s ${v} report`, person: p, crumb: `Test ${v}`, body: html`<a class="back" href="${`/board/t/${v}/grid`}">‹ The grid</a>
@@ -375,7 +404,7 @@ export async function checkReport(req, env, ctx, v, id, ok) {
 export async function reportLogs(req, env, id) {
   const p = await currentPerson(req, env);
   const rep = await env.DB.prepare("SELECT person_id, logs_key FROM reports WHERE id = ?").bind(id).first();
-  if (!p || !rep || !rep.logs_key || !(p.id === rep.person_id || p.roles.has("maint") || p.roles.has("dev"))) return notFound();
+  if (!p || !rep || !rep.logs_key || !(p.id === rep.person_id || p.roles.has("maint"))) return notFound();
   const o = await env.MEDIA.get(rep.logs_key);
   if (!o) return notFound();
   return new Response(o.body, { headers: { "content-type": "application/octet-stream", "content-disposition": 'attachment; filename="zyperos-logs.tar.gz"', "cache-control": "private, no-store", "x-content-type-options": "nosniff" } });

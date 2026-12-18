@@ -52,7 +52,7 @@ export async function totals(db, personId) {
 }
 export async function facts(db, personId) {
   const rows = (await db.prepare(`SELECT kind, COALESCE(season, 'now') AS s FROM bones WHERE person_id = ? AND ${OK}`).bind(personId).all()).results;
-  const logs = await db.prepare("SELECT 1 FROM reports WHERE person_id = ? AND sent_at IS NOT NULL AND (logs_ok = 1 OR checked = 1)").bind(personId).first();
+  const logs = await db.prepare("SELECT 1 FROM reports WHERE person_id = ? AND sent_at IS NOT NULL AND ((logs_ok = 1 AND checked != 2) OR checked = 1)").bind(personId).first();
   return {
     deeds: rows.length,
     kinds: new Set(rows.map(r => KIND_OF[r.kind]).filter(Boolean)).size,
@@ -80,16 +80,14 @@ export async function award(env, personId, kind, ref, amount, { held = false, ct
   const db = env.DB;
   const p = await db.prepare("SELECT blocked, deleted_at, seasoned_at FROM people WHERE id = ?").bind(personId).first();
   if (!p || p.blocked || p.deleted_at) return false;
-  if (CAP[kind]) {
-    const today = (await db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM bones WHERE person_id = ? AND kind = ? AND created_at >= ? AND status != 'revoked'")
-      .bind(personId, kind, now() - 86400000).first()).n;
-    amount = Math.min(amount, CAP[kind] - today);
-    if (amount <= 0) return false;
-  }
   const young = p.seasoned_at === null || p.seasoned_at > now();
   const status = held || young ? "held" : "ok";
-  const r = await db.prepare("INSERT OR IGNORE INTO bones (person_id, amount, kind, ref, status, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(personId, amount, kind, ref, status, held ? "proof" : young ? "young" : null, now()).run();
+  // The day's cap in the same statement, so two requests at once cannot pass it
+  const cap = CAP[kind] || 1e9;
+  const r = await db.prepare(`INSERT OR IGNORE INTO bones (person_id, amount, kind, ref, status, reason, created_at)
+      SELECT ?1, MIN(?2, ?3 - s), ?4, ?5, ?6, ?7, ?8 FROM (SELECT COALESCE(SUM(amount), 0) AS s FROM bones
+        WHERE person_id = ?1 AND kind = ?4 AND created_at >= ?9 AND status != 'revoked') WHERE ?3 - s > 0`)
+    .bind(personId, amount, cap, kind, ref, status, held ? "proof" : young ? "young" : null, now(), now() - 86400000).run();
   if (r.meta.changes && status === "ok") await checkRank(env, ctx, personId);
   return !!r.meta.changes;
 }
@@ -144,7 +142,11 @@ export async function closeSeason(env, ctx, version) {
 }
 
 // GitHub: a Fixes PR merged (its author's), and a request shipped in a release
+// Maintainers merge for a living: their own PRs earn no bones
+const isMaint = (db, personId) => db.prepare(`SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id
+  WHERE i.person_id = ? AND i.provider = 'github' AND rc.role = 'maint'`).bind(personId).first();
 export async function onPrMerged(env, ctx, personId, n) {
+  if (await isMaint(env.DB, personId)) return;
   if (await award(env, personId, "pr_merged", `pr:${n}`, 30, { ctx })) await giveToy(env, ctx, personId, "tag", `pr:${n}`);
 }
 export async function onShipped(env, ctx, requestId, version) {
@@ -164,11 +166,13 @@ export async function onShipped(env, ctx, requestId, version) {
   const prs = (await db.prepare("SELECT number FROM prs WHERE request_id = ? AND rel = 'fixes' AND state = 'merged'").bind(requestId).all()).results;
   for (const p of prs) {
     const a = await db.prepare("SELECT person_id FROM bones WHERE kind = 'pr_merged' AND ref = ? AND status != 'revoked'").bind(`pr:${p.number}`).first();
-    if (a) await award(env, a.person_id, "pr_released", `pr:${p.number}`, 30, { ctx });
+    if (a && !(await isMaint(db, a.person_id))) await award(env, a.person_id, "pr_released", `pr:${p.number}`, 30, { ctx });
   }
 }
 // A final release: the season ends; its thanks list is kept for About and the notes
 export async function endSeason(env, ctx, version) {
+  // Once a version: a release published again does not end a second season
+  if (await env.DB.prepare("SELECT 1 FROM settings WHERE key = ?").bind(`thanks:${version}`).first()) return [];
   const thanks = await closeSeason(env, ctx, version);
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
     .bind(`thanks:${version}`, JSON.stringify(thanks.map(t => t.name))).run();

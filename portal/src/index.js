@@ -29,7 +29,7 @@ import * as runs from "./runs.js";
 import * as pack from "./pack.js";
 import * as discord from "./discord.js";
 import * as founding from "./founding.js";
-import { refreshJoined } from "./trust.js";
+import { refreshJoined, backfillSeasoned } from "./trust.js";
 import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { json } from "./http.js";
@@ -160,6 +160,7 @@ export default {
   // Daily: claims that ran out, and the 3-day warnings
   async scheduled(event, env, ctx) {
     await claims.expireClaims(env, ctx);
+    await backfillSeasoned(env.DB);
     await refreshJoined(env);
     await confirmHeld(env, ctx);
     await discord.deliverShouts(env);

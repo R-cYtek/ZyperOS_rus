@@ -39,7 +39,7 @@ export async function deleteAccount(req, env) {
   if (p.blocked) return page({ title: "Delete your account", status: 403, body: html`<h1>This account is blocked</h1><p class="sub">A blocked account cannot be deleted here.</p>` });
   const db = env.DB;
   // Zyper takes the Discord roles back while it still knows the account
-  await db.prepare("UPDATE people SET rank_role = NULL WHERE id = ?").bind(p.id).run();
+  await db.prepare("UPDATE people SET rank_role = NULL, deleted_at = ? WHERE id = ?").bind(now(), p.id).run();
   await syncRole(env, null, p.id);
   await db.batch([
     db.prepare("DELETE FROM login_links WHERE email = ?").bind(p.email || ""),

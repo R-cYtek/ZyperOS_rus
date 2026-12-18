@@ -18,14 +18,18 @@ export function seasonedAt(p) {
   return Math.min(...at);
 }
 
-export async function refreshSeasoned(db, personId) {
-  await db.prepare(`UPDATE people SET seasoned_at = CASE
+const SEASONED_SQL = `UPDATE people SET seasoned_at = CASE
       WHEN EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id
         WHERE i.person_id = people.id AND i.provider = 'github' AND rc.role = 'maint') THEN 0
       ELSE MIN(COALESCE(discord_created_at + ${90 * DAY}, ${NEVER}), COALESCE(github_created_at + ${90 * DAY}, ${NEVER}),
         COALESCE(discord_joined_at + ${7 * DAY}, ${NEVER}),
-        CASE WHEN discord_created_at IS NULL AND github_created_at IS NULL THEN created_at + ${30 * DAY} ELSE ${NEVER} END) END
-    WHERE id = ?`).bind(personId).run();
+        CASE WHEN discord_created_at IS NULL AND github_created_at IS NULL THEN created_at + ${30 * DAY} ELSE ${NEVER} END) END`;
+export async function refreshSeasoned(db, personId) {
+  await db.prepare(SEASONED_SQL + " WHERE id = ?").bind(personId).run();
+}
+// Everyone not counted yet (people from before 0010, or a missed update): daily
+export async function backfillSeasoned(db) {
+  await db.prepare(SEASONED_SQL + " WHERE seasoned_at IS NULL AND deleted_at IS NULL").run();
 }
 
 // In SQL: the person p counts now (not blocked, seasoned)
@@ -52,6 +56,6 @@ export async function keepJoined(env, personId, discordId) {
 export async function refreshJoined(env) {
   if (!env.DISCORD_GUILD_ID) return;
   const rows = (await env.DB.prepare(`SELECT p.id, i.provider_id AS did FROM people p JOIN identities i ON i.person_id = p.id AND i.provider = 'discord'
-    WHERE p.deleted_at IS NULL AND p.blocked = 0 AND (p.seasoned_at IS NULL OR p.seasoned_at > ?) ORDER BY p.id LIMIT 50`).bind(Date.now()).all()).results;
+    WHERE p.deleted_at IS NULL AND p.blocked = 0 AND (p.seasoned_at IS NULL OR p.seasoned_at > ?) ORDER BY RANDOM() LIMIT 50`).bind(Date.now()).all()).results;
   for (const r of rows) await keepJoined(env, r.id, r.did);
 }
