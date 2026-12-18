@@ -55,7 +55,13 @@ export const mcp = {
         if (got > MAX_BODY) { reader.cancel(); parts.length = 0; got = -1; break; }
         parts.push(value);
       }
-      if (got >= 0) text = new TextDecoder().decode(parts.length === 1 ? parts[0] : new Uint8Array(parts.reduce((a, b) => [...a, ...b], [])));
+      if (got >= 0) {
+        // One buffer, filled once
+        const buf = new Uint8Array(got);
+        let o = 0;
+        for (const part of parts) { buf.set(part, o); o += part.length; }
+        text = new TextDecoder().decode(buf);
+      }
     } else if (!req.body) text = "";
     if (text === null) return fail(null, -32600, "The request is too large.", 413);
     let msg;
