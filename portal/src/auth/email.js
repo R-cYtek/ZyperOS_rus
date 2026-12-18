@@ -151,6 +151,10 @@ export async function useCode(req, env) {
   return signInEmail(env, used.email, ret);
 }
 
+// The name a new person has until they pick one (Apple gives no name): the
+// name page shows an empty box for it
+export const NEW_NAME = "New member";
+
 export async function namePage(req, env, url) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin");
@@ -159,7 +163,7 @@ export async function namePage(req, env, url) {
 <p class="sub">People see this name. Your email stays hidden.</p>`, html`
 <form method="post" action="/board/signin/name" class="stack">
   <input type="hidden" name="return" value="${ret}">
-  <label for="name" class="small">Name</label><input id="name" name="name" value="${p.name}" maxlength="32" required>
+  <label for="name" class="small">Name</label><input id="name" name="name" value="${p.name === NEW_NAME ? "" : p.name}" placeholder="Your name or nickname" maxlength="32" required autofocus>
   <button class="btn pri full" type="submit">Done</button>
 </form>`) });
 }

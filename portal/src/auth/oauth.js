@@ -2,7 +2,7 @@
 // sends an email, so the Board needs no paid plan for them. A second method can
 // be added from the profile; when that method already has a person of its
 // own, the two people become one.
-import { gate } from "./email.js";
+import { gate, NEW_NAME } from "./email.js";
 import { zyper } from "../pages/zyper.js";
 import { html, redirect, cookies, setCookie } from "../http.js";
 import { now, identity, addIdentity, createPerson } from "../db.js";
@@ -180,7 +180,7 @@ export async function callback(req, env, provider, url) {
   } else {
     const sameEmail = u.email && await db.prepare("SELECT id FROM people WHERE email = ? AND deleted_at IS NULL").bind(u.email).first();
     fresh = !sameEmail && !!u.picks;
-    id = sameEmail ? sameEmail.id : await createPerson(db, { name: [...(u.name || "New member")].slice(0, 32).join(""), email: u.email || null, discordCreatedAt: u.discordCreatedAt || null });
+    id = sameEmail ? sameEmail.id : await createPerson(db, { name: [...(u.name || NEW_NAME)].slice(0, 32).join(""), email: u.email || null, discordCreatedAt: u.discordCreatedAt || null });
     await addIdentity(db, provider, u.id, id, u.login);
   }
   if (provider === "github") {
