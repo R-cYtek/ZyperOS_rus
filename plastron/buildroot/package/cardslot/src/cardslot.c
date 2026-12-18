@@ -188,7 +188,7 @@ static void op_check_stop(void *ctx, int pid)
 static int op_mount(void *ctx, const cs_part *p)
 {
 	(void)ctx;
-	if (mount(p->dev, CS_MOUNT, p->fs.fs, MS_NOATIME | MS_NODEV | MS_NOSUID | MS_NOEXEC, cs_mount_data(p->fs.fs)) < 0)
+	if (mount(p->dev, CS_MOUNT, p->fs.fs, MS_NOATIME | MS_NODEV | MS_NOSUID, cs_mount_data(p->fs.fs)) < 0)
 		return errno;
 	return 0;
 }

@@ -3467,3 +3467,185 @@ int tourdev_box_check(const td_model *m, int *measured)
 	        reach.x, reach.x + reach.w, reach.y, reach.y + reach.h, box.w, box.h);
 	return bad;
 }
+
+/* ---- another device beside it --------------------------------------------------- */
+
+/* A phone or a computer drawn as the handheld is (td_peer, tourdevice.h): the
+ * same eye, faces, edges and theme roles, so the two read as one drawing.
+ * The phone is a small one's measures (64 x 131.5 x 7.7 mm, corners 9); the
+ * computer is a laptop, open, at half a 13-inch one's size, so it stands
+ * beside a handheld rather than over it. Both in millimetres, x right, z
+ * up, y deep (the front less than 0), the middle at 0. */
+#define PH_W     64.0f
+#define PH_H     131.5f
+#define PH_D     7.7f
+#define PH_R     9.0f
+#define PH_RIM   1.2f    /* the metal rim round the glass */
+#define PH_BEZEL 3.0f    /* the glass round the lit screen */
+#define LT_W     150.0f
+#define LT_D     104.0f
+#define LT_T     6.0f
+#define LT_LID   98.0f
+#define LT_LEAN  0.21f   /* the lid leant back, radians (12 degrees) */
+#define LT_LOW   (-46.0f) /* the base's underside: the whole about its middle */
+
+static void peer_view(view *v, const td_peer *o)
+{
+	const float phi = o->deg * (float)M_PI / 180.0f;
+	const float w = o->kind == TD_PEER_PHONE ? PH_W : LT_W, h = o->kind == TD_PEER_PHONE ? PH_H : LT_LID;
+
+	memset(v, 0, sizeof *v);
+	v->cx = o->cx;
+	v->cy = o->cy;
+	v->s = o->scale;
+	v->yc = cosf(phi);
+	v->ys = sinf(phi);
+	v->cq = cosf(o->pitch * (float)M_PI / 180.0f);
+	v->ps = sinf(o->pitch * (float)M_PI / 180.0f);
+	v->eye = EYE_LONG * fmaxf(w, h);
+	v->ex = v->eye * v->cq * v->ys;
+	v->ey = -v->eye * v->cq * v->yc;
+	v->ez = v->eye * v->ps;
+	v->cp = faces(v, 0.0f, -1.0f, 0.0f, 0.0f);
+	v->op = 1.0f;
+	td_colors(v);
+}
+
+/* A flat quad on a plane of the model: its corners (x, y, z) a to d */
+static void peer_quad(const view *v, const float q[4][3], unsigned c)
+{
+	SDL_FPoint p[4];
+	int i;
+
+	for (i = 0; i < 4; i++) p[i] = at(v, q[i][0], q[i][1], q[i][2]);
+	fill(v->r, p, 4, col(v, c, 1.0f));
+}
+
+/* The play page on a phone held upright (res/web/play): the game's picture
+ * under the bar at the top, the d-pad at the left, B and A at the right,
+ * SELECT and START under them; on the screen's plane at depth y */
+static void peer_play_upright(const view *v, float sw, float sh, float y)
+{
+	SDL_FPoint p[MAXP];
+	const float top = sh / 2.0f - 6.0f, pw = sw - 4.0f, ph = pw * 0.75f;
+	const float pz = top - ph / 2.0f, cz = pz - ph / 2.0f - 20.0f;
+	int n;
+
+	n = front_rr(v, pw, ph, 1.0f, 0.0f, y, pz, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	/* The d-pad, a cross */
+	n = front_rr(v, 16.0f, 5.0f, 1.0f, -sw / 4.0f, y, cz, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	n = front_rr(v, 5.0f, 16.0f, 1.0f, -sw / 4.0f, y, cz, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	/* B and A */
+	n = front_rr(v, 8.0f, 8.0f, 4.0f, sw / 4.0f - 6.0f, y, cz - 3.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	n = front_rr(v, 8.0f, 8.0f, 4.0f, sw / 4.0f + 6.0f, y, cz + 3.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	/* SELECT and START */
+	n = front_rr(v, 9.0f, 3.0f, 1.5f, -6.5f, y, cz - 20.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	n = front_rr(v, 9.0f, 3.0f, 1.5f, 6.5f, y, cz - 20.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+}
+
+static void peer_phone(view *v, bool on)
+{
+	float ab[MAXP * 2];
+	SDL_FPoint p[MAXP];
+	const float front = -PH_D / 2.0f;
+	int n = rrect(PH_W, PH_H, PH_R, 0.0f, 5, ab);
+
+	block(v, ab, n, front, PH_D / 2.0f, PH_H / 2.0f, PH_W / 2.0f - PH_R, true, false);
+	if (v->cp <= 0.0f) return;
+	/* The glass, edge to edge inside the rim */
+	n = front_rr(v, PH_W - 2.0f * PH_RIM, PH_H - 2.0f * PH_RIM, PH_R - PH_RIM, 0.0f, front - 0.05f, 0.0f, p);
+	shape(v, p, n, col(v, v->glass, 1.0f), col(v, 0, 0.0f), 0.0f);
+	if (on) {
+		const float sw = PH_W - 2.0f * (PH_RIM + PH_BEZEL), sh = PH_H - 2.0f * (PH_RIM + PH_BEZEL);
+
+		n = front_rr(v, sw, sh, PH_R - PH_RIM - PH_BEZEL, 0.0f, front - 0.1f, 0.0f, p);
+		shape(v, p, n, col(v, v->screen, 1.0f), col(v, 0, 0.0f), 0.0f);
+		peer_play_upright(v, sw, sh, front - 0.15f);
+	}
+	/* The camera's pill at the top of the glass */
+	n = front_rr(v, 16.0f, 4.5f, 2.25f, 0.0f, front - 0.2f, PH_H / 2.0f - PH_RIM - PH_BEZEL - 4.0f, p);
+	fill(v->r, p, n, col(v, v->glass, 1.0f));
+}
+
+static void peer_laptop(view *v, bool on)
+{
+	const float y0 = -LT_D / 2.0f, y1 = LT_D / 2.0f, zt = LT_LOW + LT_T;
+	/* The lid: from the base's back edge, leant back */
+	const float ly0 = y1 - 2.0f, ly1 = ly0 + LT_LID * sinf(LT_LEAN), lz1 = zt + LT_LID * cosf(LT_LEAN);
+	const float side[] = { LT_W / 2.0f, LT_LOW, LT_W / 2.0f, zt, -LT_W / 2.0f, zt, -LT_W / 2.0f, LT_LOW };
+	int k;
+
+	{
+		const float q[4][3] = { { -LT_W / 2.0f, ly0, zt }, { LT_W / 2.0f, ly0, zt },
+		                        { LT_W / 2.0f, ly1, lz1 }, { -LT_W / 2.0f, ly1, lz1 } };
+
+		face_quad(v, q, col(v, v->body, 1.0f), col(v, v->line, 1.0f));
+	}
+	/* Its screen: the glass a bezel in, the lit screen inside it, and on it
+	 * the play page on a computer, the picture the whole height between
+	 * the pad's halves */
+	for (k = 0; k < 2; k++) {
+		const float in = k ? 9.0f : 5.0f, top = k ? 9.0f : 5.0f, bot = k ? 12.0f : 8.0f;
+		const float za = zt + bot * cosf(LT_LEAN), ya = ly0 + bot * sinf(LT_LEAN) - 0.1f - 0.05f * (float)k;
+		const float zb = lz1 - top * cosf(LT_LEAN), yb = ly1 - top * sinf(LT_LEAN) - 0.1f - 0.05f * (float)k;
+		const float q[4][3] = { { -LT_W / 2.0f + in, ya, za }, { LT_W / 2.0f - in, ya, za },
+		                        { LT_W / 2.0f - in, yb, zb }, { -LT_W / 2.0f + in, yb, zb } };
+
+		if (k && !on) break;
+		peer_quad(v, q, k ? v->screen : v->glass);
+		if (k) {
+			/* The picture, 4:3, the whole height between the pad's halves */
+			const float h = (zb - za) * 0.86f, w = h / cosf(LT_LEAN) * 4.0f / 3.0f;
+			const float zm = (za + zb) / 2.0f, ym = (ya + yb) / 2.0f - 0.05f;
+			const float dz = h / 2.0f, dy = dz * tanf(LT_LEAN);
+			const float pq[4][3] = { { -w / 2.0f, ym - dy, zm - dz }, { w / 2.0f, ym - dy, zm - dz },
+			                         { w / 2.0f, ym + dy, zm + dz }, { -w / 2.0f, ym + dy, zm + dz } };
+
+			peer_quad(v, pq, v->key);
+		}
+	}
+	/* The base, and on its top the keys and the touchpad */
+	block(v, side, 4, y0, y1, zt, LT_W / 2.0f, true, false);
+	if (v->ez > zt) {
+		const float kq[4][3] = { { -LT_W / 2.0f + 12.0f, y0 + 40.0f, zt + 0.05f },
+		                         { LT_W / 2.0f - 12.0f, y0 + 40.0f, zt + 0.05f },
+		                         { LT_W / 2.0f - 12.0f, y1 - 10.0f, zt + 0.05f },
+		                         { -LT_W / 2.0f + 12.0f, y1 - 10.0f, zt + 0.05f } };
+		const float tq[4][3] = { { -22.0f, y0 + 7.0f, zt + 0.05f }, { 22.0f, y0 + 7.0f, zt + 0.05f },
+		                         { 22.0f, y0 + 33.0f, zt + 0.05f }, { -22.0f, y0 + 33.0f, zt + 0.05f } };
+
+		peer_quad(v, kq, v->pocket);
+		peer_quad(v, tq, v->pocket);
+	}
+}
+
+static void peer_draw(SDL_Renderer *r, const td_peer *o)
+{
+	view v;
+
+	peer_view(&v, o);
+	v.r = r;
+	if (o->kind == TD_PEER_PHONE) peer_phone(&v, o->on);
+	else peer_laptop(&v, o->on);
+	flush(r);
+}
+
+void td_peer_draw(SDL_Renderer *r, const td_peer *o)
+{
+	peer_draw(r, o);
+}
+
+void td_peer_bounds(const td_peer *o, SDL_FRect *out)
+{
+	*out = (SDL_FRect){ 0.0f, 0.0f, -1.0f, -1.0f };
+	g_measure = out;
+	peer_draw(NULL, o);
+	g_measure = NULL;
+}

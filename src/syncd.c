@@ -194,6 +194,12 @@ static struct {
 		bool on, known, need, asking, bios_need;
 		char folder[256], stem[512], base[512], from[SYNCD_NAME], bios[512];
 		unsigned next;
+		/* the newer copy the start waited for: its Syncthing folder and
+		 * name, its version, the device that had it, and the game's file
+		 * on the card (a conflict copy of it looked for there) */
+		bool want, conflict_said;
+		char want_fid[SYNCFOLDERS_ID], want_rel[1100], want_ver[512], want_dev[SYNCD_ID], want_name[SYNCD_NAME];
+		char want_dir[900], want_file[600];
 	} fetch;
 	/* who last changed a game's auto state (syncd_state_by) */
 	struct {
@@ -1741,8 +1747,10 @@ static void card_rel(const char *root, char *rel, size_t n)
 }
 
 /* The file's local and global versions in a folder: needed when the
- * global one is newer, not a delete, and a device this one reaches has it */
-static bool file_needed(const char *folder_id, const char *rel, char *from, size_t fn)
+ * global one is newer, not a delete, and a device this one reaches has it;
+ * that version's text (`ver`) and the device's ID (`dev`) when needed */
+static bool file_needed(const char *folder_id, const char *rel, char *from, size_t fn, char *ver, size_t vn,
+                        char *dev, size_t dn)
 {
 	char path[1200], *b;
 	jsv root, gl, lo, av, v1, v2, it = { 0 }, e;
@@ -1759,6 +1767,7 @@ static bool file_needed(const char *folder_id, const char *rel, char *from, size
 		if (js_member(gl, "version", &gv)) snprintf(gs, sizeof gs, "%.*s", (int)(gv.e - gv.b), gv.b);
 		if (js_member(lo, "version", &lv)) snprintf(ls, sizeof ls, "%.*s", (int)(lv.e - lv.b), lv.b);
 		need = strcmp(gs, ls) && !(js_member(gl, "deleted", &del) && js_is_true(del));
+		if (need && ver && vn) snprintf(ver, vn, "%s", gs);
 	}
 	if (need) {
 		need = false;
@@ -1773,11 +1782,118 @@ static bool file_needed(const char *folder_id, const char *rel, char *from, size
 					if (syncpair_same(g.dev[d].id, id) && g.dev[d].connected) {
 						need = true;
 						if (from && fn) snprintf(from, fn, "%s", g.dev[d].name);
+						if (dev && dn) snprintf(dev, dn, "%s", g.dev[d].id);
 					}
 			}
 	}
 	free(b);
 	return need;
+}
+
+/* A version vector as Syncthing's REST answers it: an array of counters,
+ * each {"id": ..., "value": n} (or "ID:n"), or an object holding them as
+ * "counters". Its counters, at most `max`. */
+typedef struct {
+	char id[24];
+	unsigned long long v;
+} vcount;
+
+static int vec_read(const char *text, vcount *out, int max)
+{
+	jsv root = js_root(text, strlen(text)), arr = root, it = { 0 }, e;
+	int n = 0;
+
+	js_member(root, "counters", &arr);
+	while (n < max && js_next(arr, &it, &e)) {
+		jsv iv, vv;
+		char word[64], *colon;
+
+		memset(&out[n], 0, sizeof out[n]);
+		if (js_member(e, "id", &iv) && js_member(e, "value", &vv)) {
+			int k = 0;
+			const char *c;
+
+			/* the ID as it is written, a number or a string */
+			for (c = iv.b; c < iv.e && k < (int)sizeof out[n].id - 1; c++)
+				if (*c != '"') out[n].id[k++] = *c;
+			out[n].v = strtoull(vv.b, NULL, 10);
+			n++;
+		} else if (js_str(e, word, sizeof word) && (colon = strrchr(word, ':'))) {
+			/* the ID cut to its field, as the one above is (memset
+			 * left its end) */
+			size_t l;
+
+			*colon = '\0';
+			l = strnlen(word, sizeof out[n].id - 1);
+			memcpy(out[n].id, word, l);
+			out[n].v = strtoull(colon + 1, NULL, 10);
+			n++;
+		}
+	}
+	return n;
+}
+
+/* `a` has every change `b` has: each of b's counters at least as far in a */
+static bool vec_covers(const vcount *a, int na, const vcount *b, int nb)
+{
+	int i, k;
+
+	for (i = 0; i < nb; i++) {
+		for (k = 0; k < na && strcmp(a[k].id, b[i].id); k++) {}
+		if (k == na || a[k].v < b[i].v) return false;
+	}
+	return true;
+}
+
+/* The file's local version's text, "" when Syncthing has none */
+static void file_local(const char *folder_id, const char *rel, char *out, size_t n)
+{
+	char path[1200], *b;
+	jsv root, lo, v;
+
+	out[0] = '\0';
+	if (!rpath(path, sizeof path, "/rest/db/file?folder=", folder_id, "&file=", rel) || !(b = get(path))) return;
+	root = js_root(b, strlen(b));
+	if (js_member(root, "local", &lo) && js_member(lo, "version", &v))
+		snprintf(out, n, "%.*s", (int)(v.e - v.b), v.b);
+	free(b);
+}
+
+/* The newer copy a start waited for, and the file here now: two changes
+ * made apart (neither version has all of the other's), so Syncthing keeps
+ * one under the game's name and the other as a conflict copy, which a
+ * device makes and sends on (2026-12-18: an R36S whose own save had
+ * changed since kept its own, and the Pixel 2's came 20 s later as the
+ * conflict copy). True while that copy is still to come: the device that
+ * had the newer one connected, and no conflict copy of the file on the
+ * card yet. Under `mu`, let go of for the request and the card. */
+static bool conflict_coming(void)
+{
+	char fid[SYNCFOLDERS_ID], rel[1100], want[512], here[512], dir[900], file[600];
+	vcount w[16], l[16];
+	syncconfl_file c[1];
+	int nw, nl, d, found;
+	bool connected = false;
+
+	if (!g.fetch.want) return false;
+	for (d = 0; d < g.ndev && !connected; d++)
+		connected = syncpair_same(g.dev[d].id, g.fetch.want_dev) && g.dev[d].connected;
+	if (!connected) return false;
+	snprintf(fid, sizeof fid, "%s", g.fetch.want_fid);
+	snprintf(rel, sizeof rel, "%s", g.fetch.want_rel);
+	snprintf(want, sizeof want, "%s", g.fetch.want_ver);
+	snprintf(dir, sizeof dir, "%s", g.fetch.want_dir);
+	snprintf(file, sizeof file, "%s", g.fetch.want_file);
+	file_local(fid, rel, here, sizeof here);
+	nw = vec_read(want, w, 16);
+	nl = vec_read(here, l, 16);
+	/* The one waited for is here, or what is here came after it, or
+	 * nothing here to compare: nothing more on its way */
+	if (!nw || !nl || vec_covers(l, nl, w, nw) || vec_covers(w, nw, l, nl)) return false;
+	UNLOCK();
+	found = syncconfl_find(dir, file, c, 1);
+	LOCK();
+	return found == 0;
 }
 
 /* Who last changed a file, as Syncthing's database says (its first seven) */
@@ -1809,8 +1925,10 @@ static void confl_dirs(const char *folder, const char *stem, const char *state_b
 static void fetch_read(void)
 {
 	char folder[256], stem[512], base[512], slug[64], id[SYNCFOLDERS_ID], rel[1100], from[SYNCD_NAME] = "";
+	char wfid[SYNCFOLDERS_ID] = "", wrel[1100] = "", wver[512] = "", wdev[SYNCD_ID] = "";
+	char sdir_c[900], sfile_c[600], tdir_c[900], tfile_c[600];
 	unsigned mask = g.mask;
-	bool need = false, asking, bios_need = false;
+	bool need = false, asking, bios_need = false, want_state = false, conflict = false;
 	int i;
 
 	snprintf(folder, sizeof folder, "%s", g.fetch.folder);
@@ -1827,7 +1945,11 @@ static void fetch_read(void)
 		UNLOCK();
 		card_rel(sdir, rel, sizeof rel);
 		LOCK();
-		need |= file_needed(id, rel, from, sizeof from);
+		if (file_needed(id, rel, from, sizeof from, wver, sizeof wver, wdev, sizeof wdev)) {
+			need = true;
+			snprintf(wfid, sizeof wfid, "%s", id);
+			snprintf(wrel, sizeof wrel, "%s", rel);
+		}
 	}
 	if (!need && (mask & (1u << SG_STATES)) && base[0]) {
 		char tdir[700];
@@ -1837,7 +1959,11 @@ static void fetch_read(void)
 		UNLOCK();
 		card_rel(tdir, rel, sizeof rel);
 		LOCK();
-		need |= file_needed("zyperos-states", rel, from, sizeof from);
+		if (file_needed("zyperos-states", rel, from, sizeof from, wver, sizeof wver, wdev, sizeof wdev)) {
+			need = want_state = true;
+			snprintf(wfid, sizeof wfid, "zyperos-states");
+			snprintf(wrel, sizeof wrel, "%s", rel);
+		}
 	}
 	/* The system's BIOS files on their way (a DS state made with dumps
 	 * loads only with them): only while the folder still needs a file */
@@ -1846,7 +1972,7 @@ static void fetch_read(void)
 
 		snprintf(bios, sizeof bios, "%s", g.fetch.bios);
 		for (s = strtok_r(bios, ",", &save); s && !need; s = strtok_r(NULL, ",", &save))
-			if (file_needed(SYNCBIOS_FOLDER, s, from, sizeof from)) need = bios_need = true;
+			if (file_needed(SYNCBIOS_FOLDER, s, from, sizeof from, NULL, 0, NULL, 0)) need = bios_need = true;
 	}
 	/* A device connected whose index of the game's folders has not come yet
 	 * (it just connected; Syncthing has not had its word on the folders):
@@ -1881,8 +2007,34 @@ static void fetch_read(void)
 			}
 		}
 	}
+	/* The newer copy waited for turned out a change made apart from this
+	 * one's own: its conflict copy is on its way (conflict_coming) */
+	if (!need && !asking && conflict_coming()) {
+		need = conflict = true;
+		snprintf(from, sizeof from, "%s", g.fetch.want_name);
+	}
 	/* Still the same start's question */
 	if (!g.fetch.on || strcmp(folder, g.fetch.folder) || strcmp(stem, g.fetch.stem)) return;
+	if (wfid[0] && wver[0] && wdev[0]) {
+		/* the copy waited for, kept for the time it is no longer needed */
+		confl_dirs(folder, stem, base, sdir_c, sizeof sdir_c, sfile_c, sizeof sfile_c, tdir_c, sizeof tdir_c, tfile_c,
+		           sizeof tfile_c);
+		g.fetch.want = true;
+		snprintf(g.fetch.want_fid, sizeof g.fetch.want_fid, "%s", wfid);
+		snprintf(g.fetch.want_rel, sizeof g.fetch.want_rel, "%s", wrel);
+		snprintf(g.fetch.want_ver, sizeof g.fetch.want_ver, "%s", wver);
+		snprintf(g.fetch.want_dev, sizeof g.fetch.want_dev, "%s", wdev);
+		snprintf(g.fetch.want_name, sizeof g.fetch.want_name, "%s", from);
+		snprintf(g.fetch.want_dir, sizeof g.fetch.want_dir, "%s", want_state ? tdir_c : sdir_c);
+		snprintf(g.fetch.want_file, sizeof g.fetch.want_file, "%s", want_state ? tfile_c : sfile_c);
+	} else if (!need) {
+		g.fetch.want = false;
+	}
+	if (conflict && !g.fetch.conflict_said) {
+		fprintf(stderr, "sync: %s's newer copy from %s and this one's own were made apart: waiting for its "
+		        "conflict copy\n", stem, from);
+		g.fetch.conflict_said = true;
+	}
 	g.fetch.need = need || asking;
 	g.fetch.asking = asking && !need;
 	g.fetch.bios_need = bios_need;

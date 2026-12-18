@@ -122,6 +122,63 @@ int wifi_scan_parse(char *buf, char known[][WIFI_SSID_MAX], int nknown,
 	return n;
 }
 
+/* One `key=value` line's value out of wpa_cli's status, "" with none */
+static void status_value(const char *text, const char *key, char *out, size_t cap)
+{
+	size_t klen = strlen(key);
+	const char *p = text;
+
+	out[0] = '\0';
+	while (p && *p) {
+		if (!strncmp(p, key, klen) && p[klen] == '=') {
+			const char *v = p + klen + 1, *e = strchr(v, '\n');
+			size_t n = e ? (size_t)(e - v) : strlen(v);
+
+			if (n >= cap) n = cap - 1;
+			memcpy(out, v, n);
+			out[n] = '\0';
+			return;
+		}
+		p = strchr(p, '\n');
+		if (p) p++;
+	}
+}
+
+bool wifi_rejoin_parse(const char *status, char *scan, char *nets)
+{
+	char state[64], addr[64], known[WIFI_MAX_NETS][WIFI_SSID_MAX], *line, *save;
+	wifi_net heard[WIFI_MAX_NETS];
+	int nknown = 0, n, i;
+
+	if (!status) return false;
+	status_value(status, "wpa_state", state, sizeof state);
+	status_value(status, "ip_address", addr, sizeof addr);
+	/* Joined with no address yet, and the joining steps themselves: the
+	 * way back is under way (wifi_status calls these Connecting, but for
+	 * SCANNING and DISCONNECTED, which it calls Idle) */
+	if (!strcmp(state, "COMPLETED")) return !addr[0];
+	if (!strcmp(state, "ASSOCIATING") || !strcmp(state, "ASSOCIATED") || !strcmp(state, "AUTHENTICATING") ||
+	    !strcmp(state, "4WAY_HANDSHAKE") || !strcmp(state, "GROUP_HANDSHAKE"))
+		return true;
+	if (strcmp(state, "SCANNING") && strcmp(state, "DISCONNECTED")) return false;
+	/* Scanning after a drop: back only to a network it holds, turned on,
+	 * that its scan still hears */
+	for (line = nets ? strtok_r(nets, "\n", &save) : NULL; line; line = strtok_r(NULL, "\n", &save)) {
+		char *ssid = strchr(line, '\t'), *end;
+
+		if (!ssid || !strncmp(line, "network id", 10)) continue;
+		if (strstr(line, "[DISABLED]") || strstr(line, "[TEMP-DISABLED]")) continue;
+		end = strchr(++ssid, '\t');
+		if (end) *end = '\0';
+		if (ssid[0] && nknown < WIFI_MAX_NETS) snprintf(known[nknown++], WIFI_SSID_MAX, "%s", ssid);
+	}
+	if (!nknown || !scan) return false;
+	n = wifi_scan_parse(scan, known, nknown, NULL, heard, WIFI_MAX_NETS);
+	for (i = 0; i < n; i++)
+		if (heard[i].known) return true;
+	return false;
+}
+
 #ifdef __linux__
 
 #include <unistd.h>
@@ -429,6 +486,17 @@ wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
 	return WIFI_CONNECTING;
 }
 
+bool wifi_rejoining(void)
+{
+	char status[2048], scan[8192], nets[4096];
+
+	if (!wpa_running()) return false;
+	if (wpa(status, sizeof status, "status", NULL, NULL, NULL) != 0) return false;
+	if (wpa(scan, sizeof scan, "scan_results", NULL, NULL, NULL) != 0) scan[0] = '\0';
+	if (wpa(nets, sizeof nets, "list_networks", NULL, NULL, NULL) != 0) nets[0] = '\0';
+	return wifi_rejoin_parse(status, scan, nets);
+}
+
 bool wifi_signal_poll(char *out, int cap)
 {
 	if (!out || cap <= 0) return false;
@@ -694,6 +762,7 @@ wifi_state wifi_status(char *ssid, int ssid_cap, char *ip, int ip_cap)
 	if (ip && ip_cap) ip[0] = '\0';
 	return WIFI_OFF;
 }
+bool wifi_rejoining(void) { return false; }
 bool wifi_forget(const char *ssid) { (void)ssid; return false; }
 bool wifi_remember(const char *ssid, const char *key_mgmt, const char *psk)
 {

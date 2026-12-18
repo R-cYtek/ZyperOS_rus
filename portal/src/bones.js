@@ -8,7 +8,7 @@ import { queueShout, syncRole, releaseThanks, safe } from "./discord.js";
 
 export const RANKS = [
   { name: "Pup", at: 0 },
-  { name: "Sniffer", at: 50 },
+  { name: "Barker", at: 50 },
   { name: "Fetcher", at: 200, needs: "one confirmed deed" },
   { name: "Tracker", at: 600, needs: "a bug fixed in a release, or a test report with logs" },
   { name: "Guard Dog", at: 1500, needs: "two kinds of help: bugs, ideas, tests or code" },
@@ -67,7 +67,7 @@ export async function rankFor(db, personId) {
 }
 
 // A new rank: the Discord role follows, and rank 4 and up is a shout-out
-async function checkRank(env, ctx, personId) {
+export async function checkRank(env, ctx, personId) {
   const p = await env.DB.prepare("SELECT rank_role FROM people WHERE id = ?").bind(personId).first();
   const i = await rankFor(env.DB, personId), name = RANKS[i].name;
   if (!p || p.rank_role === name) return;

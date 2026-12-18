@@ -4,7 +4,7 @@ summary: DSperate, three screen layouts, a d-pad stylus, the game's language, an
 crumb: Nintendo DS
 topic: guide
 published: 2026-11-07
-updated: 2026-12-07
+updated: 2026-12-16
 image: shelf
 image_alt: A system's games as a row of covers on the ZyperOS shelf
 related: gkd-pixel-2-bios-files, add-games-gkd-pixel-2, portmaster-gkd-pixel-2
@@ -12,7 +12,7 @@ weight: 60
 ---
 <p>The Nintendo DS had two screens, one of them a touch screen, and the GKD Pixel 2 has one 4:3 screen and no touch. So a DS game on the Pixel 2 needs a way to show both screens and to touch. ZyperOS runs DS games on DSperate, with a stylus you steer with the d-pad. This guide covers the emulator, the buttons, the game's language and your saves.</p>
 <p class="note">These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.</p>
-<p class="note">DSperate and its settings are the same on the TrimUI Brick, the TrimUI Smart Pro and the R36S.</p>
+<p class="note">DSperate and its settings are the same on every handheld ZyperOS runs on.</p>
 
 <h2>The emulator</h2>
 <p>DSperate is an open DS emulator (GPL-3.0) with an ARM64 JIT and NEON rendering. ZyperOS builds it with Thwonp's libretro wrapper from plorpOS and runs it inside its own emulator, Diatom, so a DS game gets ZyperOS's in-game menu: save, load, screens and stylus. It ships with ZyperOS, so there is nothing to add.</p>
@@ -20,7 +20,7 @@ weight: 60
 <h2>Adding DS games</h2>
 <p>Put <code>.nds</code> files, or <code>.zip</code> files with one inside, in <code>Roms/Nintendo DS</code>. <a href="/blog/add-games-gkd-pixel-2/">The adding games guide</a> shows the ways to send them.</p>
 <p>Most DS sets are decrypted dumps, and those boot on DSperate's own free BIOS, with nothing else to add. An encrypted dump needs the DS's <code>bios7.bin</code>, <code>bios9.bin</code> and <code>firmware.bin</code>, loose in <code>Bios/</code>.</p>
-<p>A DS game reads its language from the firmware, and a <code>firmware.bin</code> carries the language of the console it was dumped from. ZyperOS tells DSperate which language to use with each game, and your <code>firmware.bin</code> is left as it is. Open the Nintendo DS shelf, press <kbd>MENU</kbd> and change <strong>Game Language</strong>: <strong>Auto</strong> follows <strong>MENU &gt; System &gt; Language</strong> where the DS has it (English, Español, Français, Deutsch, Italiano and 日本語) and is English where it does not (Português (Brasil) and 简体中文), or pick one of the languages outright. A game resumes where you left it only in the language you left it in. After you change <strong>Game Language</strong>, a game left in another language starts fresh in the new one, with a note that says why, and its battery save keeps your progress. A save state you load yourself keeps the language it was saved in, and <strong>Reset</strong> in the in-game menu starts the game again in the row's language.</p>
+<p>A DS game reads its language from the firmware, and a <code>firmware.bin</code> carries the language of the console it was dumped from. ZyperOS tells DSperate which language to use with each game, and your <code>firmware.bin</code> is left as it is. Open the Nintendo DS shelf, press <kbd>MENU</kbd> and change <strong>Game Language</strong>: <strong>Auto</strong> follows <strong>MENU &gt; System &gt; Language</strong> where the DS has it (English, Español, Français, Deutsch, Italiano and 日本語) and is English where it does not (Português (Brasil), 简体中文, Tiếng Việt and 한국어), or pick one of the languages outright. A game resumes where you left it only in the language you left it in. After you change <strong>Game Language</strong>, a game left in another language starts fresh in the new one, with a note that says why, and its battery save keeps your progress. A save state you load yourself keeps the language it was saved in, and <strong>Reset</strong> in the in-game menu starts the game again in the row's language.</p>
 
 <h2>The buttons on DSperate</h2>
 <p>A game starts with the top screen alone, full size. The shoulders do the rest:</p>

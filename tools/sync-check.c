@@ -279,6 +279,10 @@ static void check_rule(void)
 	int pct;
 
 	CHECK(syncrule_run(&f) == SR_RUN && syncrule_runs(SR_RUN), "on the home with a network it runs");
+	/* every start's log line says the run state by name */
+	CHECK(!strcmp(syncrule_run_name(SR_RUN), "running") && !strcmp(syncrule_run_name(SR_NO_NETWORK), "no network") &&
+	      !strcmp(syncrule_run_name(SR_GAME), "a game") && strcmp(syncrule_run_name((sync_run)99), "running"),
+	      "the run states said by name in the log");
 	f.in_game = true;
 	CHECK(syncrule_run(&f) == SR_GAME && !syncrule_runs(SR_GAME), "never in a game");
 	f.in_game = false;

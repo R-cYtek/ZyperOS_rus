@@ -26,13 +26,17 @@ cp -R "$ROOT/site/music" "$OUT/music"
 cp -R "$ROOT/site/scenes" "$OUT/scenes"
 cp -R "$ROOT/site/tip" "$OUT/tip"
 cp -R "$ROOT/site/download" "$OUT/download"
+# The pixel art: the icons tools/site-pixel-icons.py draws, and the handhelds'
+# shelf and the night room the videos draw (video/src/site-art)
+cp -R "$ROOT/site/pixel" "$OUT/pixel"
 # Every file at the top of site/: the page, its script, the 404 page, the
 # icons and social card tools/site-art.sh draws, robots.txt, llms.txt, the
 # web manifest, the IndexNow key, Cloudflare's _headers, and the blog's
 # style sheet and script (site/blog/, the posts, is a folder: mk/blog.py
-# reads it)
+# reads it; devices.json and release.json are data the scripts read)
 for f in "$ROOT"/site/*; do
-	if [ -f "$f" ] && [ "${f##*/}" != devices.json ]; then cp "$f" "$OUT/"; fi
+	case "${f##*/}" in devices.json|release.json) continue ;; esac
+	if [ -f "$f" ]; then cp "$f" "$OUT/"; fi
 done
 # The Pixel 2 for pixel2.js's own default and the download and tip pages;
 # every handheld's model, poster, thumbnail and music picture come with the
@@ -43,7 +47,7 @@ cp "$ROOT/res/web/icon.svg" "$ROOT/res/web/zyper.svg" "$OUT/img/"
 for f in lockup lockup-light systems gallery shelf shelf-n64 shelf-snes favorites info cheevos cheevo-notice menu scraper \
          mp4 storage nowplaying portal portmaster battery gamemenu-shader controls-tab controls-hotkeys achtab media folders list grid-favorites home-grid es-shelf info-rename display theme \
          shaders screensaver play-phone-side player2-hotspot hare charging heat tour-language tour-home \
-         rename usb-ask update ports-controls cheevos-waiting topbar storage-system storage-music eric-reinsmidt; do
+         rename usb-ask update ports-controls cheevos-waiting topbar storage-system storage-music eric-reinsmidt sync; do
 	cp "$ROOT/res/readme/$f.png" "$OUT/img/"
 done
 for f in shelf-n64 systems menu; do

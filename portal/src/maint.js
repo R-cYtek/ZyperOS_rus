@@ -6,7 +6,8 @@ import { planField } from "./plans.js";
 import { award, giveToy, revokeAll } from "./bones.js";
 import { problemAccepted, waitingReports } from "./runs.js";
 import { html, redirect, done } from "./http.js";
-import { now, requestById, setStatus, addEvent, identitiesOf, VOTES } from "./db.js";
+import { now, requestById, setStatus, addEvent, identitiesOf, VOTES, createRequest } from "./db.js";
+import { linkPr } from "./github.js";
 import { currentPerson } from "./auth/session.js";
 import { similar, versions, votesLabel, handhelds, cutTitle, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
 import { notify } from "./notify.js";
@@ -35,15 +36,16 @@ export async function inboxPage(req, env, url) {
   // Reporters who ask to close a request others share
   const asks = (await env.DB.prepare("SELECT id, title FROM requests WHERE close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress') ORDER BY close_ask_at").all()).results;
   const reps = await waitingReports(env.DB);
+  const prList = p.roles.has("maint") ? await unlinkedList(env) : "";
   const repList = reps.length ? html`<section class="mesec"><h2>Test reports without logs <span class="cnt">${reps.length}</span></h2><ul class="minis">${reps.map(x => html`<li><a class="mini" href="${`/board/t/${x.version}/report/${x.id}`}"><span class="ti">${x.name}: ${x.board || x.handheld}</span><span class="minimeta">${x.version} · check it, then count its bones</span></a></li>`)}</ul></section>` : "";
-  const askList = repList + (asks.length ? html`<section class="mesec"><h2>Asks to close <span class="cnt">${asks.length}</span></h2><ul class="minis">${asks.map(x => html`<li><a class="mini" href="${`/board/${x.id}`}"><span class="ti">${x.title}</span><span class="minimeta">#${x.id} · the reporter asks to close it</span></a></li>`)}</ul></section>` : "");
+  const askList = html`${prList}${repList}${asks.length ? html`<section class="mesec"><h2>Asks to close <span class="cnt">${asks.length}</span></h2><ul class="minis">${asks.map(x => html`<li><a class="mini" href="${`/board/${x.id}`}"><span class="ti">${x.title}</span><span class="minimeta">#${x.id} · the reporter asks to close it</span></a></li>`)}</ul></section>` : ""}`;
   const drafts = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'draft'").first()).n;
   const draftLink = drafts ? html`<p><a class="btn" href="/board/inbox?drafts=1">Drafts to publish · ${drafts}</a></p>` : "";
   // A maintainer's coding tools' public changes, waiting for them (src/mcp/drafts.js)
   const sess = p.roles.has("maint") ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(p.id).first()).n : -1;
   const sessLink = sess > 0 ? html`<p><a class="btn pri" href="/board/inbox/sessions">From your sessions · ${sess}</a></p>`
     : sess === 0 ? html`<p><a class="small" href="/board/inbox/sessions">From your sessions</a></p>` : "";
-  if (!rows.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${sessLink}${draftLink}${askList}${asks.length || reps.length || sess > 0 ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>`}` });
+  if (!rows.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${sessLink}${draftLink}${askList}${asks.length || reps.length || sess > 0 || prList ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>`}` });
   const i = Math.min(Math.max(0, Number(url.searchParams.get("i") || 0)), rows.length - 1);
   const r = await requestById(env.DB, rows[i].id);
   const who = r.person_id ? await env.DB.prepare("SELECT * FROM people WHERE id = ?").bind(r.person_id).first() : null;
@@ -56,7 +58,7 @@ export async function inboxPage(req, env, url) {
   const a = path => `/board/inbox/${r.id}/${path}`;
   return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
 <p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${sessLink}${draftLink}${askList}
-<article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
+<article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a>${p.roles.has("maint") ? html` · <a href="${`/board/${r.id}/edit?from=inbox`}">Edit</a>` : ""}</p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
 ${who ? html`<span>${who.discord_created_at ? `Discord account ${ago(who.discord_created_at)} old` : `on the board for ${ago(who.created_at)}`}</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? `${burst} posts in 10 minutes` : `${day} ${day === 1 ? "post" : "posts"} today`}</span>` : ""}</p>
@@ -66,6 +68,58 @@ ${wants ? html`<p class="looks">Wants to join #${wants.id}: <b>${wants.title}</b
 <a class="btn" href="${a("close")}">Close…</a><form method="post" action="${a("hide")}"><button class="btn full">Hide</button></form></div>
 ${burst >= 3 && who && p.roles.has("maint") ? html`<form method="post" action="${a("block")}"><button class="btn quiet warn full">Hide all from ${who.name} and block</button></form>` : ""}
 </article><p class="count">${i + 1} of ${rows.length}${rows.length > 1 ? html` · <a href="${`/board/inbox?i=${(i + 1) % rows.length}`}">Skip</a>` : ""}</p>` });
+}
+
+// Pull requests from outside with no Board item (src/github.js keeps them):
+// Link to an item, Make an item from it in the author's name, or Not needed
+async function unlinkedList(env) {
+  const rows = (await env.DB.prepare("SELECT * FROM unlinked_prs WHERE dismissed = 0 ORDER BY created_at, number").all()).results;
+  if (!rows.length) return "";
+  const a = (n, path) => `/board/inbox/pr/${n}/${path}`;
+  return html`<section class="mesec"><h2>Pull requests without a Board item <span class="cnt">${rows.length}</span></h2>
+<p class="sub">Link each to the item it works on, or make one from it in the author's name, so everyone sees what is being worked on.</p>
+${rows.map(u => html`<article class="ibx"><p class="meta"><a href="${u.url}">#${u.number}</a> · by ${u.author_login} · ${u.state === "merged" ? "merged" : "open"}</p>
+<h2>${u.title}</h2>
+<form class="row2 prrow" method="post" action="${a(u.number, "link")}"><input name="item" inputmode="numeric" pattern="[0-9]+" placeholder="Item #" aria-label="Item number" required>
+<select name="rel" aria-label="How"><option value="fixes">Fixes</option><option value="part">Part of</option></select><button class="btn pri">Link</button></form>
+<form class="row2 prrow prmake" method="post" action="${a(u.number, "make")}"><select name="kind" aria-label="Kind"><option value="idea">Idea</option><option value="bug">Bug</option></select><button class="btn">Make an item</button></form>
+<form method="post" action="${a(u.number, "dismiss")}"><button class="btn quiet full">Not needed</button></form></article>`)}</section>`;
+}
+async function unlinked(req, env, n) {
+  const p = await maint(req, env);
+  const u = p && await env.DB.prepare("SELECT * FROM unlinked_prs WHERE number = ? AND dismissed = 0").bind(n).first();
+  return p && u ? [p, u] : [null, null];
+}
+export async function prLink(req, env, ctx, n) {
+  const [p, u] = await unlinked(req, env, n);
+  if (!p) return notFound();
+  const f = await req.formData();
+  const id = Number(String(f.get("item") || "").replace(/^#/, ""));
+  const r = Number.isInteger(id) && id > 0 && await env.DB.prepare("SELECT id FROM requests WHERE id = ? AND status NOT IN ('hidden', 'draft', 'new')").bind(id).first();
+  if (!r) return done("/board/inbox", "noitem");
+  await linkPr(env, ctx, u, id, f.get("rel") === "part" ? "part" : "fixes");
+  return done("/board/inbox", "linked");
+}
+// The item is the author's: theirs now when they signed in with that GitHub
+// account, else at their first sign-in (as the imports are)
+export async function prMake(req, env, ctx, n) {
+  const [p, u] = await unlinked(req, env, n);
+  if (!p) return notFound();
+  const f = await req.formData();
+  const kind = f.get("kind") === "bug" ? "bug" : "idea";
+  const who = await env.DB.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(u.author_id).first();
+  const id = await createRequest(env.DB, { kind, title: cutTitle(u.title) || `Pull request #${u.number}`, body: `From pull request #${u.number}.`,
+    handheld: "Every handheld", status: "accepted", person_id: who ? who.person_id : null,
+    origin_provider: "github", origin_id: u.author_id, origin_name: u.author_login, origin_url: u.url });
+  await addEvent(env.DB, id, `Made from pull request #${u.number}`, p.id);
+  await linkPr(env, ctx, u, id, "fixes");
+  return redirect(`/board/${id}`);
+}
+export async function prDismiss(req, env, n) {
+  const [p] = await unlinked(req, env, n);
+  if (!p) return notFound();
+  await env.DB.prepare("UPDATE unlinked_prs SET dismissed = 1 WHERE number = ?").bind(n).run();
+  return done("/board/inbox", "dismissed");
 }
 
 // Where to go after an action: back to the request when it came from there
@@ -78,15 +132,18 @@ export async function editPage(req, env, id) {
   const p = await maint(req, env);
   const r = p && await requestById(env.DB, id);
   if (!r) return notFound();
-  return page({ title: "Edit", person: p, body: html`<a class="back" href="${`/board/${id}`}">‹ The request</a><h1>Edit #${id}</h1>
-<form method="post" action="${`/board/${id}/edit`}" class="form">
+  // From the review card: back to the review, the post still waiting there
+  const inbox = new URL(req.url).searchParams.get("from") === "inbox";
+  const back = inbox ? "/board/inbox" : `/board/${id}`;
+  return page({ title: "Edit", person: p, body: html`<a class="back" href="${back}">${inbox ? "‹ To review" : "‹ The request"}</a><h1>Edit #${id}</h1>
+<form method="post" action="${`/board/${id}/edit`}" class="form">${inbox ? html`<input type="hidden" name="from" value="inbox">` : ""}
 <div class="field"><label for="title"><span>Title</span></label><input id="title" name="title" value="${r.title}" maxlength="120" required></div>
 <div class="field"><label for="body"><span>Text</span></label><textarea id="body" name="body">${r.body}</textarea></div>
 <div class="trio"><div class="field"><label for="kind"><span>Kind</span></label><select id="kind" name="kind">${[["bug", "Bug"], ["idea", "Idea"]].map(([v, t]) => html`<option value="${v}"${r.kind === v ? " selected" : ""}>${t}</option>`)}</select></div>
 <div class="field"><label for="handheld"><span>Handheld</span></label><select id="handheld" name="handheld">${handhelds().includes(r.handheld) ? "" : html`<option selected>${r.handheld}</option>`}${handhelds().map(h => html`<option${h === r.handheld ? " selected" : ""}>${h}</option>`)}</select></div>
 <div class="field"><label for="board"><span>Board</span></label><select id="board" name="board"><option value="">None or not sure</option>${BOARD_GROUPS.map(g => html`<optgroup label="${g.label}">${g.names.map(n => html`<option${n === r.board ? " selected" : ""}>${n}</option>`)}</optgroup>`)}</select></div>
 </div><!-- /trio -->
-<div class="formfoot"><a class="back" href="${`/board/${id}`}">Cancel</a><button class="btn pri" type="submit">Save</button></div></form>` });
+<div class="formfoot"><a class="back" href="${back}">Cancel</a><button class="btn pri" type="submit">Save</button></div></form>` });
 }
 
 export async function saveEdit(req, env, id) {
@@ -100,7 +157,7 @@ export async function saveEdit(req, env, id) {
   const hh = handhelds().includes(f.get("handheld")) || f.get("handheld") === r.handheld ? f.get("handheld") : r.handheld;
   const board = pickBoard(f, hh);
   await env.DB.prepare("UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, board = ?, updated_at = ? WHERE id = ?").bind(title, body, kind, hh, board, now(), id).run();
-  return done(`/board/${id}`, "edited");
+  return done(f.get("from") === "inbox" ? "/board/inbox" : `/board/${id}`, "edited");
 }
 
 // Moderation: a maintainer hides a comment
