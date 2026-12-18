@@ -54,7 +54,8 @@ export async function deliver(env, personIds) {
       const link = `${env.ORIGIN}/board/${u.request_id}`;
       try {
         if (p.discord) await discordMessage(env, p.discord, `${plain(u.text)}\n${link}`);
-        else if (p.email) await env.EMAIL.send({
+        // Email only when it is on (SEND_EMAIL): the free plan emails only verified addresses
+        else if (p.email && env.SEND_EMAIL === "on") await env.EMAIL.send({
           to: p.email, from: { email: "board@zyperos.com", name: "ZyperOS Board" },
           subject: `#${u.request_id} ${short(u.title || "", 60)}: ${short(u.text.replace(/\.\s.*$/, "").replace(/\.$/, ""), 70)}`,
           text: `${u.text}
