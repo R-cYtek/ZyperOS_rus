@@ -360,36 +360,36 @@ sh scripts/finish-trimui.sh                # the master and the Reddit file, out
 ## ZyperOS for r/SBCGaming (made at 1.1.2)
 
 `src/r112/`, `Reddit112`: ZyperOS presented to people who do not know it yet,
-4:5, 141 s, feature by feature, biggest first, on the launch videos' long cut of
-"Interstellar Fleet 1". The TrimUI launch video's pixel room (the Brick and the
-Smart Pro on the desk) plays most scenes; full-frame layers over it
-(`layer.ts`) show the handhelds ZyperOS runs on, all in pixel art at one art
-pixel a millimetre (`hand.ts`): the Brick and the Smart Pro (the TrimUI
-video's), the R36S and the Pixel 2 (the R36S video's), and the G350, RGB20S,
-Brick Pro and RG35XX SP drawn the same way from their `src/device/*_model.c`
-millimetres (`device/flat-dump.c` prints each one's flat drawing), the Smart
-Pro S as the Smart Pro in its yellow. Each screen shows that handheld's own
-home (`--device <id> --home spotlight`), and the R36S close-up plays its own
-takes. The Android scene shows ZyperOS Installer's own pages (its
-PagesPictures emulator test).
+4:5, 141 s, on the launch videos' long cut of "Interstellar Fleet 1": their
+approved order of ZyperOS's biggest features, with Sync after Player 2, in the
+TrimUI launch video's pixel room (the Brick and the Smart Pro on the desk).
+A full-frame layer (`layer.ts`) shows the handhelds ZyperOS runs on, on three
+pixel shelves, all in pixel art at one art pixel a millimetre (`hand.ts`): the
+Brick and the Smart Pro (the TrimUI video's), the R36S and the Pixel 2 (the
+R36S video's), and the G350, RGB20S, Brick Pro and RG35XX SP drawn the same
+way from their `src/device/*_model.c` millimetres (`device/flat-dump.c` prints
+each one's flat drawing), the Smart Pro S as the Smart Pro in its yellow. Each
+screen there shows that handheld's own home (`--device <id> --home spotlight`).
 
-1.1.2's screens (Sync, the second card, LED Lights, the Battery Icon, Same
-Buttons, the languages, Developer Tools, Updating the library) come from
-`footage/r112-shots.py`, which takes tools/i18n-shots.py's own shots of them
-(its stand-ins: Sync's devices, the second card's slot) and holds them into
-takes. `ZYPEROS_SHOT_SYNC_PEER` names the other handheld on Sync's pages, so
-the Brick's side of a pairing names the Smart Pro.
+Sync's screens come from `footage/r112-shots.py`, which takes
+tools/i18n-shots.py's own shots of them (its stand-ins for Sync's devices) and
+holds them into takes. `ZYPEROS_SHOT_SYNC_PEER` names the other handheld on
+Sync's pages, so the Brick's side of the pairing names the Smart Pro.
 
 ```sh
 make native
-python3 video/footage/takes.py brick-poster sp-home brick-systems sp-gpu brick-shelf brick-wifi sp-p2 brick-link \
-  sp-resume brick-ingame sp-cheevos brick-tour brick-ports sp-looks sp-media sp-homegrid brick-collections \
-  brick-downloads brick-storage brick-up112 r36-ports
+python3 video/footage/takes.py brick-poster sp-home brick-systems sp-gpu brick-shelf brick-wifi brick-drive sp-p2 \
+  brick-link sp-resume brick-ingame sp-cheevos brick-tour sp-looks brick-look sp-buttons brick-ports sp-p8 \
+  sp-homegrid brick-collections sp-recents brick-storage brick-shots sp-media brick-eq sp-sticks sp-cheats \
+  brick-downloads brick-up112
 SNAP_SOURCE=/path/to/sotn.mp4 SNAP_START=2 \
   SNAP_GAME='PS1|Castlevania - Symphony of the Night (USA).chd' python3 video/footage/takes.py brick-snap
+SNAP_SOURCE=/path/to/sotn.mp4 SNAP_START=14 \
+  SNAP_GAME='PS1|Castlevania - Symphony of the Night (USA).chd' python3 video/footage/takes.py sp-saver
 python3 video/footage/r112-shots.py
 sh video/scripts/prepare-assets.sh
-# the homes a resting handheld shows, each handheld's own home, the installer's pages: see video/public/img (tu, hh, apk)
+# img/tu: the resting homes (TrimUI video); img/hh/home-<id>.png: each handheld's home,
+#   build-native/zyperos --shot ... --device <id> --home spotlight --phase 3200 on the takes' card
 cd video && npm run stills:r112
 npx remotion render Reddit112 out/r112/zyperos-1.1.2-raw.mp4 --crf=6 --concurrency=4
 sh scripts/finish-r112.sh DIR

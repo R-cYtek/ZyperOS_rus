@@ -3,8 +3,8 @@
  * The TrimUI launch video's pixel room (src/trimui), the Brick and the Smart
  * Pro on the desk, each screen playing the launcher's own frames
  * (video/footage/takes.py's brick-* and sp-* takes, and r112-shots.py's for
- * 1.1.2's screens), and full-frame layers over it (./layer.ts): the
- * handhelds on shelves, the R36S large, the Android installer on a phone.
+ * Sync's screens), and a full-frame layer over it (./layer.ts): the
+ * handhelds it runs on, in pixel art, on shelves.
  */
 import React, { useLayoutEffect, useRef } from "react";
 import { AbsoluteFill, Audio, continueRender, delayRender, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame } from "remotion";
@@ -12,7 +12,7 @@ import { ease } from "../anim";
 import type { Footage } from "../parts";
 import { SOUND_CUES } from "../sounds";
 import { Clip, FPS } from "../timeline";
-import { closeScreen, drawLayerBack, drawLayerFront, layerPics } from "./layer";
+import { drawLayerBack, drawLayerFront, layerPics } from "./layer";
 import { BEAT_R112 as BEAT, TRACK_R112 as MUSIC } from "./music";
 import { clipDev, laptopAt, R112, R112B, SCENES_R } from "./timeline";
 import { camAt, drawOver, drawWorld, H, nowAt, p2Joined, rects, room, videoRect, W } from "./world";
@@ -72,7 +72,7 @@ export const Reddit112: React.FC<Reddit112Props> = ({ footage }) => {
   });
 
   const have = (c: Clip) => c.kind !== "take" || footage[c.take] !== undefined;
-  const on = (dev: "brick" | "sp" | "r36") => [
+  const on = (dev: "brick" | "sp") => [
     ...R112.clips.filter((c) => clipDev(c.scene, false) === dev),
     ...R112B.clips.filter((c) => clipDev(c.scene, true) === dev),
   ].filter(have);
@@ -107,9 +107,6 @@ export const Reddit112: React.FC<Reddit112Props> = ({ footage }) => {
           <Img key={`${p.src}-${i}`} src={staticFile(p.src)}
             style={{ position: "absolute", left: p.x, top: p.y, width: p.w, height: p.h }} />
         ))}
-        <div style={{ ...box(closeScreen()), opacity: layer === "close" ? 1 : 0 }}>
-          <ScreenClips clips={on("r36")} />
-        </div>
         <canvas ref={frontRef} width={W} height={H} style={{ position: "absolute", inset: 0 }} />
       </AbsoluteFill>
       <Audio src={staticFile(`music/${MUSIC.file}`)} startFrom={Math.round(MUSIC.startS * FPS)}

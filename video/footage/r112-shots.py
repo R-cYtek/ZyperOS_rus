@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
-"""The 1.1.2 Reddit video's takes of 1.1.2's own screens (src/r112): Sync, a
-second card, LED Lights, the Battery Icon, Same Buttons, Vietnamese and
-Korean, Developer Tools, Updating the library.
+"""The r/SBCGaming video's takes of Sync's screens (src/r112), on the Smart
+Pro and on the Brick, the two sides of one pairing.
 
 These screens need the stand-ins tools/i18n-shots.py already sets up for
-them (Sync's devices, the second card's slot and mount, the LED Lights'
-tree, the battery's directory), so each picture is that tool's own shot of
-the screen, by its name, or a shot of ours added to its list with the same
-stand-ins. The pictures are held one after another into a take, as
+them (Sync's devices), so each picture is that tool's own shot of the
+screen, by its name. The pictures are held one after another into a take, as
 takes.py's shots are: video/public/footage/NAME.mp4 and NAME.json (its
 length, and its cuts, where a press is seen).
 
@@ -29,55 +26,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'video/public/footage'
 FPS = 60
-ART = Path.home() / 'Library/Caches/zyperos-readme-art'
-NES_SNAP = str(ART / 'Nintendo_-_Nintendo_Entertainment_System/Named_Snaps/Super Mario Bros. 3 (USA).png')
 
 spec = importlib.util.spec_from_file_location('i18nshots', ROOT / 'tools/i18n-shots.py')
 M = importlib.util.module_from_spec(spec)
 sys.modules['i18nshots'] = M
 spec.loader.exec_module(M)
 
-
-def ours(name, card, tag, flags, settings=None, status=None):
-    """A shot added to the tool's list under our own name"""
-    M.EXTRA[name] = (card, tag, flags)
-    if settings:
-        M.SHOT_SETTINGS[name] = settings
-    if status:
-        M.SHOT_STATUS[name] = status
-    return name
-
-
-NES_GM = ['--screen', 'games', '--backdrop', NES_SNAP]
-# MENU > Display > Battery Icon: the row on Bars, its list down to Both, the row on Both
-for _k, _icon in enumerate(('bars', 'percent', 'time', 'both')):
-    ours(f'r112-batt-list-{_k}', 'demo', 'PS1', ['--menu-tab', '1', '--menu', 'Battery Icon', '--press', 'a',
-                                                  '--pick-at', str(_k)], status='10:08 24h wifi=off batt=82 eta=95 icon=bars')
-for _icon in ('bars', 'both'):
-    ours(f'r112-batt-row-{_icon}', 'demo', 'PS1', ['--menu-tab', '1', '--menu', 'Battery Icon'],
-         status=f'10:08 24h wifi=off batt=82 eta=95 icon={_icon}')
-# Same Buttons over Super Mario Bros. 3, a two-player game that takes turns
-ours('r112-same-gm', 'demo', 'NES', NES_GM + ['--gamemenu', '4', '--player2', 'none'])
-ours('r112-same-pick', 'demo', 'NES', NES_GM + ['--player2', 'pick-same'])
-ours('r112-same-on', 'demo', 'NES', NES_GM + ['--player2', 'same'])
-ours('r112-same-gm-on', 'demo', 'NES', NES_GM + ['--gamemenu', '4', '--player2', 'same'])
-# MENU in Vietnamese and in Korean, then MENU > Language on each
-for _code in ('vi', 'ko'):
-    ours(f'r112-lang-{_code}', 'demo', 'PS1', ['--lang', _code, '--menu', 'Language'])
-# Developer Tools: About's row, its list, the 3D model, the buttons
-DEV = {'devmode': '1'}
-ours('r112-dev-row', 'demo', 'PS1', ['--menu', 'Developer Tools'], settings=DEV)
-for _w in ('list', 'model', 'buttons'):
-    ours(f'r112-dev-{_w}', 'demo', 'PS1', ['--devtools', _w], settings=DEV)
-# Updating the library: Zyper on the home as File Transfer's games come in
-ours('r112-lib-found', 'demo', 'PS1', ['--libpop', 'found:12'])
-ours('r112-lib-result', 'demo', 'PS1', ['--libpop', 'result:12,0,1'])
-# LED Lights: the page at rest, Color's list stepped, Effect's, then FN Switch
-for _k in (1, 3, 5):
-    ours(f'r112-lights-color-{_k}', 'demo', 'PS1', ['--lights-pick', '7', '--pick-at', str(_k)])
-ours('r112-lights-effect', 'demo', 'PS1', ['--lights-pick', '8', '--pick-at', '2'])
-ours('r112-fn-list', 'demo', 'PS1', ['--menu', 'FN Switch', '--press', 'a'], settings={'fnswitch': 'ffwd'})
-M.SOME_HANDHELDS.add('r112-fn-list')
 
 # TAKE: (device, [(shot, ms), ...], env)
 TAKES = {
@@ -89,22 +43,6 @@ TAKES = {
     # the same six digits, paired, its Devices
     'brick-sync': ('brick', [('sync-page', 1800), ('sync-incoming', 2000), ('sync-handheld-paired', 1400),
                              ('sync-devices-up-to-date', 2200)], {'ZYPEROS_SHOT_SYNC_PEER': 'Smart Pro 7F2A'}),
-    # A game's newer save on its way from the Brick, then Two Saves
-    'sp-twosaves': ('smartpro', [('sync-loading-getting', 2200), ('sync-conflict', 3200)], {}),
-    # The second card on the R36S: the question, its games joined, Storage's
-    # Second Card tab, a game's Card row
-    'r36-card2': ('r36s', [('ask-card2-ask-top', 1700), ('card2-pop-joined', 1400), ('storage-card2', 2000),
-                           ('card2-info-second', 1600)], {}),
-    'sp-lights112': ('smartpro', [('lights-rest', 1000), ('r112-lights-color-1', 450), ('r112-lights-color-3', 450),
-                                  ('r112-lights-color-5', 700), ('r112-lights-effect', 1100), ('r112-fn-list', 1800)], {}),
-    'brick-battery': ('brick', [('r112-batt-row-bars', 1100), ('r112-batt-list-0', 400), ('r112-batt-list-1', 600),
-                                ('r112-batt-list-2', 600), ('r112-batt-list-3', 800), ('r112-batt-row-both', 2200)], {}),
-    'brick-same': ('brick', [('r112-same-gm', 1200), ('r112-same-pick', 1500), ('r112-same-on', 1700),
-                             ('r112-same-gm-on', 1700)], {}),
-    'sp-langs': ('smartpro', [('r112-lang-vi', 2600), ('r112-lang-ko', 2600)], {}),
-    'sp-devtools': ('smartpro', [('r112-dev-row', 1000), ('r112-dev-list', 1300), ('r112-dev-model', 2500),
-                                 ('r112-dev-buttons', 2000)], {}),
-    'sp-libpop': ('smartpro', [('r112-lib-found', 2600), ('r112-lib-result', 3400)], {}),
 }
 
 

@@ -157,8 +157,8 @@ const ZS = 2, ZX = 132;
 /** His sprite at ZS, its feet on the rug, `lift` room pixels up */
 const putZyper = (c: Ctx, im: HTMLCanvasElement, lift = 0) =>
   c.drawImage(im, ZX, Math.round(RUG - (SHH - 1) * ZS - lift), im.width * ZS, im.height * ZS);
-/** Awake from Wi-Fi File Transfer through Sync and the Link Cable, and at the end */
-const zyperAwake = (gb: number) => (gb >= gbOf("wifi", 4) && gb < gbOf("ingame")) || gb >= gbOf("end", 0.5);
+/** Awake from the flash drive through Sync and the Link Cable, and at the end */
+const zyperAwake = (gb: number) => (gb >= gbOf("drive", 6) && gb < gbOf("ingame")) || gb >= gbOf("end", 0.5);
 function drawZyper(c: Ctx, n: Now) {
   const { gb, t } = n;
   const breath = (Math.sin((t / 2.4) * 2 * Math.PI) + 1) / 2;
@@ -201,9 +201,8 @@ const STARS = (() => {
 /** The lamp: off while the Smart Pro sleeps (resume); the accent light while the Brick's Accent list runs */
 const lampState = (gb: number) => {
   const off = gb >= gbOf("resume", takeB("resume", 1900)) && gb < gbOf("resume", takeB("resume", 3717));
-  // the lamp takes the Color list's colors while LED Lights' list runs (1.1.2)
-  const a0 = takeB("lights", 1000), a1 = takeB("lights", 2600);
-  const acc = gb >= gbOf("lights", a0) && gb < gbOf("lights", a1) ? ACCENTS[Math.min(9, Math.floor(((gb - gbOf("lights", a0)) / (a1 - a0)) * 3) * 2 + 1)] : null;
+  const a0 = takeB("look", 500), a1 = takeB("look", 3470);
+  const acc = gb >= gbOf("look", a0) && gb < gbOf("look", a1) ? ACCENTS[Math.min(9, Math.floor(((gb - gbOf("look", a0)) / (a1 - a0)) * 10))] : null;
   return { off, acc };
 };
 function drawRoom(c: Ctx, n: Now) {
@@ -410,6 +409,15 @@ function drawDesk(c: Ctx, n: Now) {
       const im = icon(kind);
       c.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height));
     });
+  }
+  // Flash Drive: the USB cable from the laptop to the Brick, in for the drive scene, out after it
+  const path = bezier([[LAPPOS.x + 73, LAPPOS.y + 45], [LAPPOS.x + 86, STAND + 14], [PORT[0] - 14, STAND + 14], PORT], 50);
+  const plugIn = gbOf("drive"), plugOut = gbOf("player2");
+  if (gb >= plugIn && gb < plugOut + 0.5) {
+    const grow = gb < plugOut ? stepped(span(gb, plugIn, plugIn + 1), 12) : 1 - stepped(span(gb, plugOut, plugOut + 0.5), 6);
+    cable(c, gb < plugOut ? path : path.slice().reverse(), grow);
+    const sp = gb - (plugIn + 1);
+    if (sp >= 0 && sp < 0.3) sparkle(c, PORT[0], PORT[1] + 2, Math.min(3, Math.floor(sp * 14)), 1, C.lime);
   }
   // Player 2: the Smart Pro's own Wi-Fi sign while the code waits and a friend plays
   if (n.sc.id === "player2" && n.b >= P2_CODE() - 0.6) wifiSign(c, sx + 94, sy - 10, gb, gbOf("player2", P2_CODE()));
