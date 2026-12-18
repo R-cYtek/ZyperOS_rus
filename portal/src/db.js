@@ -1,10 +1,13 @@
 // The Board's queries, one function each. `db` is env.DB (D1).
 
+import { refreshSeasoned, COUNTS_NOW } from "./trust.js";
+
 export const now = () => Date.now();
 
 export async function createPerson(db, { name, email = null, discordCreatedAt = null }) {
   const r = await db.prepare("INSERT INTO people (name, email, created_at, discord_created_at) VALUES (?, ?, ?, ?) RETURNING id")
     .bind(name, email, now(), discordCreatedAt).first();
+  await refreshSeasoned(db, r.id);
   return r.id;
 }
 export const personById = (db, id) => db.prepare("SELECT * FROM people WHERE id = ?").bind(id).first();
@@ -29,7 +32,9 @@ export async function createRequest(db, fields) {
   return r.id;
 }
 
-const COUNTS = `(SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id AND p.blocked = 0) AS votes`;
+// Votes that count: people not blocked and seasoned (src/trust.js)
+export const VOTES = `(SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id AND ${COUNTS_NOW})`;
+const COUNTS = `${VOTES} AS votes`;
 const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged`;
 export const requestById = (db, id, viewerId = 0) =>
   db.prepare(`SELECT r.*, ${COUNTS}, ${MERGED},

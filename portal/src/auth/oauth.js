@@ -7,6 +7,7 @@ import { html, redirect, cookies, setCookie } from "../http.js";
 import { now, identity, addIdentity, createPerson } from "../db.js";
 import { randomToken, startSession, currentPerson, safeReturn } from "./session.js";
 import { page } from "../pages/layout.js";
+import { refreshSeasoned, keepJoined } from "../trust.js";
 
 // A Discord id holds the moment the account was made
 export const discordCreatedAt = id => Number((BigInt(id) >> 22n) + 1420070400000n);
@@ -33,7 +34,7 @@ const PROVIDERS = {
       if (!u || !u.login) return null;
       let email = null;
       try { const es = await (await fetch("https://api.github.com/user/emails", { headers: h })).json(); const e = es.find(x => x.primary && x.verified); email = e ? e.email.toLowerCase() : null; } catch {}
-      return { id: String(u.id), login: u.login, name: u.name || u.login, email };
+      return { id: String(u.id), login: u.login, name: u.name || u.login, email, githubCreatedAt: Date.parse(u.created_at || "") || null };
     },
   },
 };
@@ -67,13 +68,20 @@ export async function mergePeople(db, keep, drop) {
   const both = sql => [db.prepare(`INSERT OR IGNORE INTO ${sql} SELECT request_id, ? FROM ${sql.split(" ")[0]} WHERE person_id = ?`).bind(keep, drop),
     db.prepare(`DELETE FROM ${sql.split(" ")[0]} WHERE person_id = ?`).bind(drop)];
   const dropRow = await db.prepare("SELECT email, blocked FROM people WHERE id = ?").bind(drop).first();
+  // Bones and toys follow the person too
+  await db.batch(["bones", "toys", "reports"].map(t => db.prepare(`UPDATE OR IGNORE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)));
   await db.batch([
     ...both("votes (request_id, person_id)"), ...both("follows (request_id, person_id)"), ...both("claim_people (request_id, person_id)"),
     ...["requests", "comments", "media", "updates", "identities"].map(t => db.prepare(`UPDATE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)),
     db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(drop),
     db.prepare("UPDATE people SET email = NULL, deleted_at = ?, name = 'deleted user' WHERE id = ?").bind(now(), drop),
     db.prepare("UPDATE people SET email = COALESCE(email, ?), blocked = MAX(blocked, ?) WHERE id = ?").bind(dropRow ? dropRow.email : null, dropRow ? dropRow.blocked : 0, keep),
+    // The oldest account dates of both
+    db.prepare(`UPDATE people SET discord_created_at = COALESCE(discord_created_at, (SELECT discord_created_at FROM people WHERE id = ?)),
+      github_created_at = COALESCE(github_created_at, (SELECT github_created_at FROM people WHERE id = ?)),
+      discord_joined_at = COALESCE(discord_joined_at, (SELECT discord_joined_at FROM people WHERE id = ?)) WHERE id = ?`).bind(drop, drop, drop, keep),
   ]);
+  await refreshSeasoned(db, keep);
 }
 
 // Requests moved here from Discord or GitHub become theirs, with a follow
@@ -115,7 +123,13 @@ export async function callback(req, env, provider, url) {
     await db.prepare("UPDATE identities SET login = ? WHERE provider = 'github' AND provider_id = ?").bind(u.login, u.id).run();
     await env.DB.prepare("DELETE FROM role_cache WHERE github_id = ?").bind(u.id).run();
     await refreshRole(env, u.id, u.login);
+    if (u.githubCreatedAt) await db.prepare("UPDATE people SET github_created_at = MIN(COALESCE(github_created_at, ?), ?) WHERE id = ?").bind(u.githubCreatedAt, u.githubCreatedAt, id).run();
   }
+  // How old the accounts are, and how long on our Discord: when votes and bones count
+  if (provider === "discord") {
+    await db.prepare("UPDATE people SET discord_created_at = COALESCE(discord_created_at, ?) WHERE id = ?").bind(u.discordCreatedAt || null, id).run();
+    await keepJoined(env, id, u.id);
+  } else await refreshSeasoned(db, id);
   // Imports keep the GitHub account id, never the login (logins change hands)
   await linkOrigins(db, id, provider, [u.id]);
   const headers = new Headers({ location: safeReturn(ret), "x-board": "1" });

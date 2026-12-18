@@ -25,7 +25,8 @@ export async function mePage(req, env) {
   const via = ids.map(i => NAMES[i.provider]).join(" and ");
   const empty = (msg, link) => html`<div class="empty">${zyper("", "small")}<span>${msg} ${link || ""}</span></div>`;
   return page({ title: "You", person: p, crumb: "You", body: html`<div class="profile"><i class="av big" aria-hidden="true">${[...p.name][0].toUpperCase()}</i>
-<div><h1>${p.name}</h1><p class="small">${role ? html`<span class="chip role">${role}</span> ` : ""}Signs in with ${via}</p></div></div>
+<div><h1>${p.name}</h1><p class="small">${role ? html`<span class="chip role">${role}</span> ` : ""}Signs in with ${via}</p>
+${p.seasoned_at === null || p.seasoned_at > Date.now() ? html`<p class="small">${p.seasoned_at && p.seasoned_at < 9e15 ? `Your votes and bones count from ${new Date(p.seasoned_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}.` : "Your votes and bones count once your account is a little older."} New accounts wait, so nobody can make many to win votes.</p>` : ""}</div></div>
 <div class="megrid"><div>
 ${mine.some(r => r.asked) ? html`<section class="mesec waitme"><h2>Waiting for your answer <span class="cnt">${mine.filter(r => r.asked).length}</span></h2>${minis(mine.filter(r => r.asked))}</section>` : ""}
 <section class="mesec"><h2>Your requests <span class="cnt">${mine.length}</span></h2>${mine.length ? minis(mine) : empty("You have not posted yet.", html`<a href="/board/new">Post a bug or an idea</a>.`)}</section>

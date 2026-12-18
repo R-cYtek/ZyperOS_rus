@@ -25,6 +25,7 @@ import { updatesPage } from "./notify.js";
 import * as media from "./media.js";
 import { importDrafts, draftsPage, saveDraft } from "./imports.js";
 import { setPlan, versionPage } from "./plans.js";
+import { refreshJoined } from "./trust.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { json } from "./http.js";
 import { notFound } from "./pages/layout.js";
@@ -129,5 +130,6 @@ export default {
   // Daily: claims that ran out, and the 3-day warnings
   async scheduled(event, env, ctx) {
     await claims.expireClaims(env, ctx);
+    await refreshJoined(env);
   },
 };

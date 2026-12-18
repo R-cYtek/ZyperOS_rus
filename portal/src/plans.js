@@ -2,7 +2,7 @@
 // it on the request, on the board's rows and on the version's own page, which
 // lists what is planned for that version and how much of it is done.
 import { html, done } from "./http.js";
-import { now, addEvent } from "./db.js";
+import { now, addEvent, VOTES } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { versions } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
@@ -66,7 +66,7 @@ export async function plannedVersions(db) {
 }
 
 const GROUPS = [["ready", "Ready to test"], ["progress", "In progress"], ["accepted", "Accepted"], ["new", "New"]];
-const COUNTS = `(SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id AND p.blocked = 0) AS votes`;
+const COUNTS = `${VOTES} AS votes`;
 const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged`;
 
 export async function versionPage(req, env, ver) {

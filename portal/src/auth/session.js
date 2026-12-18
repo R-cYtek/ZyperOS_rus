@@ -30,7 +30,7 @@ export async function endSession(req, env) {
 export async function currentPerson(req, env) {
   const t = cookies(req).zb_s;
   if (!t) return null;
-  const p = await env.DB.prepare(`SELECT p.id, p.name, p.email, p.created_at, p.discord_created_at, p.blocked, p.notify,
+  const p = await env.DB.prepare(`SELECT p.id, p.name, p.email, p.created_at, p.discord_created_at, p.seasoned_at, p.shoutouts, p.blocked, p.notify,
         (SELECT i.login FROM identities i WHERE i.person_id = p.id AND i.provider = 'github') AS github,
         (SELECT i.provider_id FROM identities i WHERE i.person_id = p.id AND i.provider = 'github') AS github_id,
         (SELECT rc.role FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = p.id AND i.provider = 'github') AS role,

@@ -2,12 +2,17 @@
 import { env } from "cloudflare:workers";
 import { createPerson, createRequest, setStatus } from "../src/db.js";
 
-const TABLES = ["tickets", "works", "updates", "events", "prs", "claim_people", "claims", "done_items", "media", "comments", "follows", "votes",
+const TABLES = ["answers", "reports", "tests", "runs", "bones", "toys", "shouts", "founding", "tickets", "works", "updates", "events", "prs", "claim_people", "claims", "done_items", "media", "comments", "follows", "votes",
   "requests", "login_links", "sessions", "identities", "role_cache", "settings", "webhook_deliveries", "people"];
 export async function wipe() {
   await env.DB.batch(TABLES.map(t => env.DB.prepare(`DELETE FROM ${t}`)));
 }
-export const person = (name = "sami", o = {}) => createPerson(env.DB, { name, ...o });
+// A person whose votes and bones count, unless o.young (src/trust.js)
+export async function person(name = "sami", o = {}) {
+  const id = await createPerson(env.DB, { name, ...o });
+  if (!o.young) await env.DB.prepare("UPDATE people SET seasoned_at = 0 WHERE id = ?").bind(id).run();
+  return id;
+}
 export async function request(o = {}) {
   const id = await createRequest(env.DB, { kind: "idea", title: "A request", body: "", handheld: "GKD Pixel 2", ...o });
   if (o.status && o.status !== "new") await setStatus(env.DB, id, o.status, "Set by the test");
