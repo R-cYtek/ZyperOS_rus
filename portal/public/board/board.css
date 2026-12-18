@@ -283,6 +283,11 @@ textarea.short { min-height: 90px; }
 .done li.ok span { color: var(--text-soft); }
 .row2 { display: flex; gap: 8px; }
 .row2 input, .row2 select { flex: 1; }
+.prrow { margin-bottom: 8px; }
+.prrow input { min-width: 0; }
+.prrow select { flex: 0 0 124px; }
+.prmake select { flex: 1; }
+.prrow .btn { white-space: nowrap; }
 .who2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; }
 .av { width: 28px; height: 28px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; font-weight: 600; font-size: 12px; margin-left: -10px; border: 2px solid var(--surface); }
 .av:first-child { margin-left: 0; }
