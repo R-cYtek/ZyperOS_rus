@@ -530,6 +530,24 @@ static void ports(void)
 	snprintf(p, sizeof p, "%s/Ports/log.txt", dir);
 	put(p, "a log at the top, no port's\n", base + 7200);
 
+	/* The setup's own logs beside a port's log.txt: in with it, a long one
+	 * its last LOGPACK_SETUP_TAIL; one that is a link, or in a port whose
+	 * log.txt stays out, not */
+	snprintf(p, sizeof p, "%s/Ports/p05/repack.log", dir);
+	put(p, "Repacking textures\nUnhandled exception: OutOfMemoryException\n", base + 300);
+	snprintf(p, sizeof p, "%s/Ports/p06/patchlog.txt", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("PATCHFIRST\n", f);
+		for (i = 0; i < 4000; i++) fprintf(f, "%d: xdelta3 patching data.win chunk\n", i);
+		fputs("PATCHLAST\n", f);
+		fclose(f);
+	}
+	snprintf(q, sizeof q, "%s/outside/log.txt", dir);
+	snprintf(p, sizeof p, "%s/Ports/p06/patcherr.txt", dir);
+	CHECK(symlink(q, p) == 0, "a setup log that is a link to a file outside");
+	snprintf(p, sizeof p, "%s/Ports/p00/repack.log", dir);
+	put(p, "an old port's setup\n", base);
+
 	logpack_system_logs[0] = NULL;
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(q, sizeof q, "%s/Ports", dir);
@@ -553,6 +571,15 @@ static void ports(void)
 	CHECK(!has(un, "ports/linked") && !has(un, "ports/leak") && !has(un, "ports/dirlog") &&
 	      !has(un, "ports/nolog") && !has(un, "ports/.media") && !has(un, "ports/log.txt"),
 	      "no link, no folder for a log, no folder with none, no hidden folder, no stray file");
+	CHECK(has(un, "ports/p05/repack.log") && has(un, "ports/p06/patchlog.txt"),
+	      "the setup's own logs went in beside their ports' log.txt");
+	CHECK(!has(un, "ports/p06/patcherr.txt") && !has(un, "ports/p00"),
+	      "no setup log through a link, none of a port whose log.txt stayed out");
+	snprintf(p, sizeof p, "%s/ports/p06/patchlog.txt", un);
+	CHECK(stat(p, &st) == 0 && st.st_size <= LOGPACK_SETUP_TAIL && st.st_size > LOGPACK_SETUP_TAIL / 2,
+	      "a long setup log is its end only: %ld bytes", (long)st.st_size);
+	snprintf(p, sizeof p, "%s/ports/p05/repack.log", un);
+	CHECK(stat(p, &st) == 0 && st.st_mtime == base + 300, "the setup log's time kept");
 	snprintf(p, sizeof p, "%s/ports/p03/log.txt", un);
 	CHECK(stat(p, &st) == 0 && st.st_mtime == base + 180,
 	      "the time the log was written kept: %ld, wanted %ld", (long)st.st_mtime, (long)(base + 180));

@@ -435,11 +435,12 @@ static bool port_before(const port_log *a, const port_log *b)
 	return a->when != b->when ? a->when > b->when : strcmp(a->name, b->name) < 0;
 }
 
-/* `folder`'s log in the Ports folder `pfd`, open to read, or NULL: a folder
- * that is not a link, then a log that is not a link and is a file. Opened a
- * step at a time with O_NOFOLLOW, so what the listing saw cannot be swapped
- * for a link to somewhere else before the read. `st` gets the log's stat. */
-static FILE *open_port_log(int pfd, const char *folder, struct stat *st)
+/* `folder`'s log `name` in the Ports folder `pfd`, open to read, or NULL: a
+ * folder that is not a link, then a log that is not a link and is a file.
+ * Opened a step at a time with O_NOFOLLOW, so what the listing saw cannot be
+ * swapped for a link to somewhere else before the read. `st` gets the log's
+ * stat. */
+static FILE *open_port_log(int pfd, const char *folder, const char *name, struct stat *st)
 {
 	int dfd = openat(pfd, folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW), fd;
 	FILE *f;
@@ -447,7 +448,7 @@ static FILE *open_port_log(int pfd, const char *folder, struct stat *st)
 	if (dfd < 0) return NULL;
 	/* O_NONBLOCK: a pipe by that name cannot hold the pack up before fstat
 	 * turns it away */
-	fd = openat(dfd, PM_LOG, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+	fd = openat(dfd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
 	close(dfd);
 	if (fd < 0) return NULL;
 	if (fstat(fd, st) != 0 || !S_ISREG(st->st_mode) || !(f = fdopen(fd, "r"))) {
@@ -457,24 +458,39 @@ static FILE *open_port_log(int pfd, const char *folder, struct stat *st)
 	return f;
 }
 
-/* One port's log into `dir`/ports/<folder>/log.txt, masked, its tail only,
- * with the time it was written (tar keeps it, so whoever reads the pack
- * sees when the port last ran) */
-static bool pack_port_log(int pfd, const char *folder, const char *dir,
-                          const char *const *secrets, int n)
+/* One of a port's logs, `name`, into `dir`/ports/<folder>/<name>, masked,
+ * its last `tail` only, with the time it was written (tar keeps it, so
+ * whoever reads the pack sees when the port last ran) */
+static bool pack_one_port_log(int pfd, const char *folder, const char *name, const char *dir,
+                              const char *const *secrets, int n, long tail)
 {
 	char path[1024];
 	struct stat st;
 	struct utimbuf when;
 	FILE *in;
 
-	if (!(in = open_port_log(pfd, folder, &st))) return false;
+	if (!(in = open_port_log(pfd, folder, name, &st))) return false;
 	snprintf(path, sizeof path, "%s/ports/%s", dir, folder);
 	if (mkdir(path, 0755) != 0 && errno != EEXIST) { fclose(in); return false; }
-	snprintf(path, sizeof path, "%s/ports/%s/%s", dir, folder, PM_LOG);
-	if (!copy_masked_from(in, path, secrets, n, LOGPACK_WIFI_TAIL, NULL)) return false;
+	snprintf(path, sizeof path, "%s/ports/%s/%s", dir, folder, name);
+	if (!copy_masked_from(in, path, secrets, n, tail, NULL)) return false;
 	when.actime = when.modtime = st.st_mtime;
 	utime(path, &when);
+	return true;
+}
+
+/* One port's logs: its log.txt, and with it the logs its first-time setup
+ * writes beside it (LOGPACK_SETUP_LOGS, logpack.h) where they are there.
+ * Whether its log.txt went in. */
+static bool pack_port_log(int pfd, const char *folder, const char *dir,
+                          const char *const *secrets, int n)
+{
+	static const char *const setup[] = { LOGPACK_SETUP_LOGS };
+	size_t i;
+
+	if (!pack_one_port_log(pfd, folder, PM_LOG, dir, secrets, n, LOGPACK_WIFI_TAIL)) return false;
+	for (i = 0; i < sizeof setup / sizeof setup[0]; i++)
+		pack_one_port_log(pfd, folder, setup[i], dir, secrets, n, LOGPACK_SETUP_TAIL);
 	return true;
 }
 
