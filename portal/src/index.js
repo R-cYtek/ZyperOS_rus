@@ -3,6 +3,7 @@
 // It draws every page on the server and keeps everything in one D1
 // database (migrations/). GitHub's webhook moves a request's status when its
 // PR merges and when a release has it. Setup, secrets and deploy: README.md.
+import { findSimilar, indexMissing } from "./meaning.js";
 import { withBoardHeader, sameOrigin, redirect } from "./http.js";
 import { withContext } from "./ctx.js";
 import * as asks from "./asks.js";
@@ -44,7 +45,7 @@ const ROUTES = [
   ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
   // New requests show only to signed-in people, here as on the board
-  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await similar(env.DB, (url.searchParams.get("q") || "").slice(0, 400),
+  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
@@ -165,5 +166,6 @@ export default {
     await refreshJoined(env);
     await confirmHeld(env, ctx);
     await discord.deliverShouts(env);
+    await indexMissing(env);
   },
 };

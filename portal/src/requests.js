@@ -145,7 +145,7 @@ export async function postRequest(env, p, f) {
   const lim = dayLimit(p);
   if (n >= lim) return { error: `You posted ${lim} today. Try again tomorrow.`, status: 429 };
   if (f.get("confirm") !== "new") {
-    const sim = await similar(env.DB, title + " " + body, hh);
+    const sim = await (await import("./meaning.js")).findSimilar(env, title + " " + body, hh);
     if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "" } };
   }
   const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: "new" });
@@ -153,6 +153,8 @@ export async function postRequest(env, p, f) {
   if (kind === "bug" && f.get("t")) await claimTicket(env, String(f.get("t")), id, p);
   await addVote(env.DB, id, p.id);
   await addEvent(env.DB, id, "Posted by " + p.name, p.id);
+  // Its meaning, for the next person's "Is it one of these?"
+  await (await import("./meaning.js")).indexRequest(env, id);
   return { id };
 }
 

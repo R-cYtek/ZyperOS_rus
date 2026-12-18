@@ -1,5 +1,6 @@
 // The maintainer's tools: the New list (accept, merge, close, hide, block)
 // and, on a request, needs design, the area and the "Done means" list.
+import { findSimilar } from "./meaning.js";
 import { planField } from "./plans.js";
 import { award, giveToy, revokeAll } from "./bones.js";
 import { problemAccepted, waitingReports } from "./runs.js";
@@ -43,7 +44,7 @@ export async function inboxPage(req, env, url) {
   const via = who ? (await identitiesOf(env.DB, who.id)).map(x => NAMES[x.provider]).join(", ") : r.origin_provider ? NAMES[r.origin_provider] : "";
   const day = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, now() - 86400000).first()).n : 0;
   const burst = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, r.created_at - 600000).first()).n : 0;
-  const like = (await similar(env.DB, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
+  const like = (await findSimilar(env, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
   const a = path => `/board/inbox/${r.id}/${path}`;
   return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
 <p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${draftLink}${askList}
@@ -169,7 +170,7 @@ export async function mergeSearch(req, env, id, url) {
     const hit = await env.DB.prepare(`SELECT r.id, r.title, r.status, r.handheld, ${VOTES} AS votes FROM requests r WHERE r.id = ? AND r.id != ? AND r.status IN ${BOARD}`).bind(Number(num[1]), id).first();
     if (hit) rows.push(hit);
   }
-  for (const s of await similar(env.DB, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
+  for (const s of await findSimilar(env, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
   return page({ title: "Merge into", body: html`<a class="back" href="/board/inbox">‹ To review</a><h1>Merge "${r.title}" into…</h1>
 <p class="sub">Its votes and followers move. The reporter hears where it went.</p>
 <form method="get" class="stack" role="search">${back ? html`<input type="hidden" name="back" value="1">` : ""}<label for="q">Find by words or by number (#41)</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>

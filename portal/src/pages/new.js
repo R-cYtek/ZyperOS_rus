@@ -128,7 +128,7 @@ export async function sendNew(req, env, url) {
     const d = out.draft;
     return page({ title: "Is it one of these?", body: html`<h1>Is it one of these?</h1>
 <p class="sub">Your vote on one of these counts more than a second post, and you follow it to the release.</p>
-<ul class="simlist">${out.similar.map(s => html`<li><span><a href="${`/board/${s.id}`}" target="_blank" rel="noopener"><b>${s.title}</b></a><small>${votesLabel(s.votes)} · ${STATUS[s.status]}</small></span>
+<ul class="simlist">${out.similar.map(s => html`<li><span><a href="${`/board/${s.id}`}" target="_blank" rel="noopener"><b>${s.title}</b></a><small>${s.match ? `${s.match}% like this · ` : ""}${votesLabel(s.votes)} · ${STATUS[s.status]}</small></span>
 <form method="post" action="/board/new">${Object.entries(d).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<input type="hidden" name="confirm" value="new"><input type="hidden" name="join" value="${s.id}"><button class="btn" type="submit" title="Vote for it, follow it, and add your details${d.t ? " and logs" : ""} to it">This is mine too</button></form></li>`)}</ul>
 <form method="post" action="/board/new" class="stack">${Object.entries(d).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
 <input type="hidden" name="confirm" value="new"><button class="btn pri full" type="submit">No, mine is new</button></form>

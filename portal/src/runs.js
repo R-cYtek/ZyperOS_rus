@@ -3,6 +3,7 @@
 // as they go, and sends it with logs from the handheld after testing. Each
 // Problem becomes a New bug (or joins one), and the answers earn bones once
 // the logs (or a maintainer) confirm the build ran on that handheld.
+import { findSimilar } from "./meaning.js";
 import { html, redirect, done } from "./http.js";
 import { now, createRequest, addEvent, countSince } from "./db.js";
 import { currentPerson, randomToken } from "./auth/session.js";
@@ -184,7 +185,7 @@ ${HOW}` });
   const answers = rep ? Object.fromEntries((await env.DB.prepare("SELECT test_id, answer, note, request_id FROM answers WHERE report_id = ?").bind(rep.id).all()).results.map(a => [a.test_id, a])) : {};
   const n = list.filter(t => answers[t.id]).length;
   const can = !!p && !p.blocked && !(rep && rep.sent_at);
-  const twinsFor = async t => answers[t.id] && answers[t.id].answer === "bad" ? await similar(env.DB, `${t.title} ${answers[t.id].note}`, hh, { includeNew: true }) : [];
+  const twinsFor = async t => answers[t.id] && answers[t.id].answer === "bad" ? await findSimilar(env, `${t.title} ${answers[t.id].note}`, hh, { includeNew: true }) : [];
   const items = [];
   for (const t of list) items.push(testItem(v, t, answers[t.id], rep, hh, board, can, await twinsFor(t)));
   const others = mine.filter(x => x.handheld !== hh);
@@ -214,7 +215,7 @@ export async function answer(req, env, v) {
   const note = a === "bad" ? String(f.get("note") || "").trim().slice(0, NOTE_MAX) : "";
   // Only a bug the Board offered as similar can take this problem
   const sameId = Number(f.get("same")) || null;
-  const same = sameId && a === "bad" && (await similar(env.DB, `${t.title} ${note}`, hh, { includeNew: true })).some(s => s.id === sameId) ? { id: sameId } : null;
+  const same = sameId && a === "bad" && (await findSimilar(env, `${t.title} ${note}`, hh, { includeNew: true })).some(s => s.id === sameId) ? { id: sameId } : null;
   await env.DB.prepare(`INSERT INTO answers (report_id, test_id, answer, note, request_id, at) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(report_id, test_id) DO UPDATE SET answer = excluded.answer, note = CASE WHEN excluded.answer = 'bad' AND excluded.note = '' THEN answers.note ELSE excluded.note END,
       request_id = excluded.request_id, at = excluded.at`).bind(rep.id, t.id, a, note, same ? same.id : null, now()).run();
