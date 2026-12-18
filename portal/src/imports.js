@@ -36,6 +36,8 @@ export async function importDrafts(req, env) {
     // GitHub logins change hands; only the account's number is kept
     if (x.origin_provider === "github" && !/^\d+$/.test(String(x.origin_id))) return json({ error: "a GitHub origin_id is the account's number", item: x.title }, 400);
   }
+  for (const x of items) for (const w of [...(x.voters || []), ...(x.followers || [])])
+    if (!w || !FROM[w.provider] || !/^\d{1,25}$/.test(String(w.id))) return json({ error: "voters and followers are {provider: discord or github, id: the account's number}", item: x.title || null }, 400);
   let created = 0, skipped = 0;
   for (const x of items) {
     const t = now();
@@ -45,8 +47,34 @@ export async function importDrafts(req, env) {
       ["firmware", "site", "discord"].includes(x.area) ? x.area : "firmware", handhelds().includes(x.handheld) ? x.handheld : "Every handheld",
       x.origin_provider, String(x.origin_id), String(x.origin_name || "").slice(0, 60), x.origin_provider === TRACKER ? null : x.origin_url, t, t).first();
     if (r) { created++; if (FROM[x.origin_provider]) await addEvent(env.DB, r.id, `Moved here from ${FROM[x.origin_provider]}`); } else skipped++;
+    // The thread's votes and follows, for the item made now or before (a second run adds new people)
+    const rid = r ? r.id : FROM[x.origin_provider] ? (await env.DB.prepare("SELECT id FROM requests WHERE origin_provider = ? AND origin_url = ?").bind(x.origin_provider, x.origin_url).first() || {}).id : null;
+    if (rid) await addInterest(env.DB, rid, x);
   }
   return json({ created, skipped });
+}
+
+// Who reacted (a vote and a follow) and who replied (a follow) in the old
+// thread; the author is left out, as the item is theirs. Each waits for the
+// person's first sign-in with that account, or is given now if they are here.
+async function addInterest(db, rid, x) {
+  const author = `${x.origin_provider}:${x.origin_id}`;
+  const rows = [...(x.voters || []).map(w => [w, 1]), ...(x.followers || []).map(w => [w, 0])].filter(([w]) => `${w.provider}:${w.id}` !== author);
+  for (const [w, vote] of rows)
+    await db.prepare("INSERT INTO pending_interest (request_id, provider, provider_id, vote) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET vote = MAX(vote, excluded.vote)")
+      .bind(rid, w.provider, String(w.id), vote).run();
+  for (const [w] of rows) {
+    const who = await db.prepare("SELECT person_id FROM identities WHERE provider = ? AND provider_id = ?").bind(w.provider, String(w.id)).first();
+    if (who) await applyInterest(db, who.person_id, w.provider, String(w.id));
+  }
+}
+export async function applyInterest(db, personId, provider, providerId) {
+  const rows = (await db.prepare("DELETE FROM pending_interest WHERE provider = ? AND provider_id = ? RETURNING request_id, vote").bind(provider, String(providerId)).all()).results;
+  if (!rows.length) return;
+  await db.batch(rows.flatMap(r => [
+    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(r.request_id, personId),
+    ...(r.vote ? [db.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(r.request_id, personId)] : []),
+  ]));
 }
 
 export async function draftsPage(req, env) {

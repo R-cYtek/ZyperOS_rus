@@ -11,6 +11,7 @@ import { page } from "../pages/layout.js";
 import { refreshSeasoned, keepJoined } from "../trust.js";
 import { syncRole, refreshMod } from "../discord.js";
 import { giveFounding } from "../founding.js";
+import { applyInterest } from "../imports.js";
 
 // A Discord id holds the moment the account was made
 export const discordCreatedAt = id => Number((BigInt(id) >> 22n) + 1420070400000n);
@@ -201,6 +202,8 @@ export async function callback(req, env, provider, url) {
   } else await refreshSeasoned(db, id);
   // Imports keep the GitHub account id, never the login (logins change hands)
   await linkOrigins(db, id, provider, [u.id]);
+  // Votes and follows from the old Discord threads and GitHub issues
+  if (provider === "discord" || provider === "github") await applyInterest(db, id, provider, u.id);
   // A new person from Google or Apple picks the name people see first
   const headers = new Headers({ location: fresh ? "/board/signin/name?return=" + encodeURIComponent(safeReturn(ret)) : safeReturn(ret), "x-board": "1" });
   headers.append("set-cookie", clear);
