@@ -12,7 +12,7 @@ export function privacyPage() {
 <h2>What it keeps</h2>
 <ul class="list">
 <li>Your name on the board, which everyone sees.</li>
-<li>How you sign in: your Discord or GitHub account id, or your email address. Nobody else sees these.</li>
+<li>How you sign in: your Discord, GitHub, Google or Apple account id, and the email address Google or GitHub gives (Apple gives none). Nobody else sees these.</li>
 <li>Your email address, to send you a sign-in link and, if you want them, messages about what you follow.</li>
 <li>What you post: requests, comments, pictures, votes and follows.</li>
 <li>Your test reports and their logs, and the bones you earn.</li>

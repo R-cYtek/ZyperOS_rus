@@ -408,6 +408,47 @@ static void machine(void)
 	cs_check_done(&m, 321, 0);
 	ck(m.state == CS_MOUNTED && has("repaired 0\nleft 0\n"), "...and mounts after it");
 	cs_removed(&m);
+
+	/* A card a Mac indexed (2026-12-17, the stock R36S card): exFAT read
+	 * from its first bytes, its mount refused by the kernel with EIO
+	 * ("failed to load alloc-bitmap"). The state file says its filesystem
+	 * with the failure, which is what the launcher offers Repair by; the
+	 * repair from there unmounts nothing, runs, checks, mounts. */
+	F.mount_err = EIO;
+	cs_added(&m);
+	ck(m.state == CS_FAILED && has("state failed\n") && has("fs exfat\n") && has("kind exFAT\n") &&
+	   has("serial 1A2B-3C4D\n") && has("dev /dev/mmcblk1p1\n") && has("mount \n") &&
+	   has("refused mount Input/output error\n") && !has("repaired"),
+	   "a mount refused with EIO: failed, its filesystem and the kernel's error said");
+	{
+		int um = F.umounts, rp = F.repairs, ch = F.checks_started;
+
+		cs_request(&m, CS_REQ_REPAIR);
+		ck(m.state == CS_REPAIRING && F.umounts == um && F.repairs == rp + 1 && has("state repairing\n") &&
+		   has("fs exfat\n"), "repair asked of it: nothing to unmount, the repair runs");
+		cs_check_done(&m, 555, 1);
+		ck(m.state == CS_REPAIRING && F.checks_started == ch + 1, "its end: the read-only check of what is left");
+		cs_check_done(&m, 321, 4);
+		ck(m.state == CS_FAILED && has("state failed\n") && has("repaired 1\nleft 4\n") &&
+		   has("refused mount Input/output error\n"),
+		   "its mount refused again after it: failed, both statuses and the kernel's error said");
+		cs_request(&m, CS_REQ_REPAIR);
+		ck(m.state == CS_REPAIRING && F.repairs == rp + 2, "...and it can be asked again");
+		F.mount_err = 0;
+		cs_check_done(&m, 555, 1);
+		cs_check_done(&m, 321, 0);
+		ck(m.state == CS_MOUNTED && has("state mounted\n") && has("repaired 1\nleft 0\n") && !has("refused"),
+		   "mended: mounted, nothing left, no refusal");
+	}
+	cs_removed(&m);
+	F.mount_err = EIO;
+	cs_added(&m);
+	F.rpid = -1;
+	cs_request(&m, CS_REQ_REPAIR);
+	ck(m.state == CS_FAILED && !has("repaired"), "a repair that cannot start: still failed, no repair said");
+	F.rpid = 555;
+	F.mount_err = 0;
+	cs_removed(&m);
 	ck(!strcmp(cs_fsck_repair_opt("exfat"), "-p") && !strcmp(cs_fsck_repair_opt("vfat"), "-a") &&
 	   !strcmp(cs_fsck_repair_opt("ext4"), "-p"), "the asked repair's options, never a question");
 

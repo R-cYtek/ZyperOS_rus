@@ -663,6 +663,48 @@ static void damaged(systems_cfg *s)
 	card2io_mount(NULL);
 }
 
+/* A card a Mac had (src/macfiles.h): its AppleDouble twins, Finder's
+ * .DS_Store, a zip's __MACOSX folder in a system's folder and at the games
+ * root, Spotlight's index and fseventsd's log at its top, which on a damaged
+ * card can give EIO: none of it a game, a port, a system or a folder that
+ * cannot be read */
+static void mac(systems_cfg *s)
+{
+	static const char *const SPOTLIGHT[] = { ".Spotlight-V100", "roms/gba/__MACOSX", NULL };
+	char root[512];
+	card2_listing l;
+	card2_shelf *gba, *prt;
+
+	printf("a card a Mac had: none of its files a game, a port, a system or a folder not read:\n");
+	put("mac/roms/gba/Lumen Drift (USA).gba", 4);
+	put("mac/roms/gba/._Lumen Drift (USA).gba", 4);
+	put("mac/roms/gba/.DS_Store", 4);
+	put("mac/roms/gba/__MACOSX/Lumen Drift (USA).gba", 4);
+	put("mac/roms/gba/__MACOSX/._Lumen Drift (USA).gba", 4);
+	put("mac/roms/__MACOSX/gba/._Lumen Drift (USA).gba", 4);
+	put("mac/roms/._gba", 4);
+	put("mac/roms/ports/Stardew.sh", 4);
+	put("mac/roms/ports/._Stardew.sh", 4);
+	put("mac/roms/ports/__MACOSX/._Stardew.sh", 4);
+	put("mac/.Spotlight-V100/Store-V2/A1B2/0.indexArrays", 4);
+	put("mac/.fseventsd/0000000000a1b2c3", 4);
+	put("mac/._roms", 4);
+	card2io_mount(at("mac"));
+	CHECK(card2_games_root(at("mac"), root, sizeof root) && !strcmp(root, at("mac/roms")),
+	      "roms/ is the games root, its ._ twin not");
+	card2io_eio = SPOTLIGHT;
+	CHECK(card2_listing_read(s, at("sys/Roms"), root, &l), "read, Spotlight's index and __MACOSX giving EIO");
+	gba = card2_listing_find(&l, "GBA");
+	prt = card2_listing_find(&l, "PRT");
+	CHECK(gba && gba->list.count == 1 && listed(&gba->list, "Lumen Drift (USA).gba"),
+	      "GBA: its one game, no twin, no __MACOSX");
+	CHECK(prt && prt->list.count == 1 && listed(&prt->list, "Stardew.sh"), "Ports: its one port, no twin");
+	CHECK(l.games == 2 && l.unread_n == 0, "2 games to join, no folder named as cannot be read");
+	card2_listing_free(&l);
+	card2io_eio = NULL;
+	card2io_mount(NULL);
+}
+
 int main(void)
 {
 	char dev[512], lib[512];
@@ -679,6 +721,7 @@ int main(void)
 	rules();
 	links(s);
 	damaged(s);
+	mac(s);
 	free(s);
 	db_shutdown();
 	{
@@ -691,6 +734,6 @@ int main(void)
 	printf("ok card2-library: the second card's games found as its tree has them, joined as one, "
 	       "kept by their own card, the rules as it comes and goes, no link or FIFO on it "
 	       "listed, written through, deleted through, started or waited on, and a damaged "
-	       "card's folders that cannot be read named\n");
+	       "card's folders that cannot be read named; a Mac's files none of it\n");
 	return 0;
 }

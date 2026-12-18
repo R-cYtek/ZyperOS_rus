@@ -514,6 +514,24 @@ def g350():
     slab_lessons("g350", G350_LIT_SIDE)
 
 
+# The Anbernic RG35XX SP (--device rg35xxsp, src/device/rg35xxsp_model.c),
+# its own handheld: a clamshell open flat, every key on the base under the
+# hinge: the d-pad left and A B X Y right, MENU in the middle over them,
+# SELECT and START either side of the middle at the bottom, the volume key on
+# the left side and POWER on the right, the shoulders on the base's top
+# behind the lid, seen from the back. The G350's sides: Leave a Game lights
+# MENU and X, Brightness MENU and the volume key
+RG35XXSP_LIT_SIDE = {"move": "l", "a": "r", "b": "r", "y": "r", "x": "r", "menu": "c",
+                     "quit": "cr", "lock": "c", "unlock": "c",
+                     "select": "c", "vol": "l", "bright": "cl", "power": "r"}
+
+
+def rg35xxsp():
+    print("on the RG35XX SP: its own handheld beside each lesson, its key lit where it is, "
+          "the shoulders from the back")
+    slab_lessons("rg35xxsp", RG35XXSP_LIT_SIDE)
+
+
 def slab_lessons(dev, lit_side):
     """A handheld with the shoulders on its back ledge (the R36S's kind):
     each lesson's key lit on the side of the column it is on, the glass from
@@ -788,7 +806,7 @@ def smartpros():
 
 HANDHELD = {"pixel2": lambda: (pixel2(), devices()), "brick": brick, "smartpro": smartpro, "r36s": r36s,
             "g350": g350, "r36splus": r36splus, "r36h": r36h, "rgb20s": rgb20s, "brickpro": brickpro, "smartpros": smartpros,
-            "r46h": r46h}
+            "r46h": r46h, "rg35xxsp": rg35xxsp}
 
 
 def has_model(dev):

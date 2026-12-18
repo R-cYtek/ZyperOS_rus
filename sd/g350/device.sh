@@ -5,9 +5,9 @@
 # it beside launch.sh as ZyperOS/device.sh.
 #
 # Shares the RK3326/Pixel 2 system with G350-specific hardware paths and
-# bring-up diagnostics (docs/devices/g350.md). No Wi-Fi: it has no radio, and
-# its one USB-C port is a device, so no adapter goes in, and it keeps
-# launch.sh's empty device_radios.
+# bring-up diagnostics (docs/devices/g350.md). It has no built-in radio; a
+# USB Wi-Fi adapter on its top USB-C port is followed as on the Pixel 2 and
+# R36S.
 
 export USERDATA_PATH=$SDCARD/.userdata/g350
 
@@ -36,6 +36,32 @@ device_boot_mount() {
 		BOOT_DIR=/tmp/zyperos-boot
 }
 device_boot_unmount() { umount /tmp/zyperos-boot 2> /dev/null; }
+
+WIFI_DOWN="no adapter, or it did not come up"
+
+# Wi-Fi follows a USB adapter as it comes and goes, as on the Pixel 2 and R36S
+wifi_follow() {
+	i=0
+	while [ $i -lt 200 ] && pidof splash > /dev/null; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	had=
+	while : ; do
+		if [ -d /sys/class/net/wlan0 ]; then
+			if [ -z "$had" ]; then
+				had=1
+				boot_env
+				[ "$WIFI" = 1 ] && wifi_on &
+			fi
+		elif [ -n "$had" ]; then
+			had=
+			/etc/init.d/wpa_supplicant stop > /dev/null 2>&1
+		fi
+		sleep 2
+	done
+}
+device_radios() { wifi_follow; }
 
 # Bring-up telemetry for the BatleXP G350: model, cmdline, SD cards, SARADC
 # ch0 (hardware revision), DMC rate/governor, panel/joypad/battery/audio

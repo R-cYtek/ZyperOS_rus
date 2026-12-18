@@ -38,7 +38,10 @@ CHECKS += check-usbdrive
 #| folder with configfs's rules faked (src/luns.c): lun.1 made before the function goes in c.1
 #| and removed after it left, then the function, its attributes (removable, read-write, FUA, the
 #| inquiry) then its file, a second card the kernel will not open leaving the system card alone,
-#| a games partition refused leaving nothing; the export's end only once both drives are ejected,
+#| a games partition refused leaving nothing; the drive's USB serial while it is a drive (Windows
+#| showed no disk for a second LUN without one): the NCM address's 12 hex digits in capitals, empty
+#| again after, a gadget's own serial left alone, none made from an address not as the kernel
+#| writes it or from none; the export's end only once both drives are ejected,
 #| either first; B taking both drives' media; and the card borrowed from cardslot
 #| (src/second.c): its state file as cardslot writes it, lent when mounted, ejected, unreadable or
 #| failed (never while read or checked, held, or with no card), "hold" and "release" written to a

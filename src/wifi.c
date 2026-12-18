@@ -321,8 +321,15 @@ int wifi_scan_poll(void)
 	if (wpa(g_scan, sizeof g_scan, "scan_results", NULL, NULL, NULL) != 0)
 		return 0;
 
+	/* Networks, not lines: scan_results always starts with its header line
+	 * ("bssid / frequency / signal level / flags / ssid"), so an empty list
+	 * is one line, and two looks at it were taken for a settled scan. That
+	 * ended the first scan after Wi-Fi came on, when the supplicant has
+	 * heard nothing yet, with no networks: the Smart Pro S's AIC8800 takes
+	 * 2.5 s over both bands, and the third look comes 2 to 3 s in. An empty
+	 * list now waits for the cap. */
 	for (q = g_scan; *q; q++) if (*q == '\n') c++;
-	if (c > 0 && c == g_scan_last) {
+	if (c > 1 && c == g_scan_last) {
 		if (++g_scan_stable >= 2) { g_scanning = false; return 1; }
 	} else {
 		g_scan_stable = 0;

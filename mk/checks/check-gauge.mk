@@ -11,7 +11,10 @@ CHECKS += check-gauge
 #| anywhere; and the R36S's one light, red or green and never dark: red while charging and green
 #| full or held, the four's low-battery flash at the same times, Done red at the climb's top, the
 #| sparkle red and green in turn, files moving red as each run fills, its four previews, no
-#| Battery Level or level lines whatever the setting says, and L2+R2 ignored; and an RGB frame's
+#| Battery Level or level lines whatever the setting says, and L2+R2 ignored; with its colour at
+#| rest red (`one=red`, LED Lights' Color), red with nothing to say and every part, every moment,
+#| in the other colour (green while it charges, a green flash on a low battery), and red left on
+#| it as it stops; and an RGB frame's
 #| colour at rest, its brightest channel at the Brightness's level and each channel the light its
 #| sRGB number stands for (the red accent at Medium 40 8 6, not 40 19 18), dark in a zone turned
 #| off and under the FN switch's Lights Off

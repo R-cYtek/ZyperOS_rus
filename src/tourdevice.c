@@ -38,6 +38,7 @@
 #include "device/r36splus_measures.h"   /* SLAB_R36SPLUS */
 #include "device/brickpro_measures.h"   /* SLAB_BRICKPRO */
 #include "device/rgb20s_measures.h"   /* SLAB_RGB20S */
+#include "device/rg35xxsp_measures.h"   /* SLAB_RG35XXSP */
 
 /* ---- the model ----------------------------------------------------------- */
 
@@ -1187,7 +1188,7 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 /* ---- the TrimUI Brick and the R36S ----------------------------------------------- */
 
 /* The slab handhelds' art (TD_ART_BRICK, TD_ART_BRICKPRO, TD_ART_R36S, TD_ART_R36SPLUS, TD_ART_G350,
- * TD_ART_RGB20S): a body of two blocks, the thin part, the whole outline
+ * TD_ART_RGB20S, TD_ART_RG35XXSP): a body of two blocks, the thin part, the whole outline
  * from the front, and behind it a thicker part below a ledge across the
  * back, which carries the shoulders.
  * Each one's measures and marks are its own `slab`, below; its keys are
@@ -1220,6 +1221,13 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
  * START round, FN a crescent under them, flat on top and round below; the
  * d-pad and A B X Y low on the face; POWER a pill and the reset key under
  * it.
+ *
+ * The Anbernic RG35XX SP, a clamshell open flat: the lid the thin part,
+ * 8.4 deep, the base behind it to 17.8 below its top behind the hinge
+ * (z 4.0), the shoulders on that top; the hinge across the front between
+ * the two, the glass in the lid, the d-pad and A B X Y in round wells, rings
+ * round MENU, SELECT and START, the speaker's holes; the volume key on the
+ * left, POWER a pill and RESET under it on the right.
  *
  * The TrimUI Brick Pro: the Brick's, larger (86 x 130), the thin part 12.0
  * deep and the grip to 22.0, the ledge lower (z 5.3) and the shoulders
@@ -1279,6 +1287,11 @@ typedef struct {
 	/* The USB-C housing between L2 and R2, a little higher than the ledge,
 	 * and the port in its back (w 0 none) */
 	float usb_w, usb_rise, port_w, port_h;
+	/* A clamshell's: the hinge across the front from hinge_low to
+	 * hinge_top (equal: none); a round well this big about the d-pad and
+	 * one about A B X Y's middle (0 none); a ring this much wider than
+	 * MENU, SELECT and START round each (0 none) */
+	float hinge_low, hinge_top, well_r, key_ring;
 } slab;
 
 static const slab SLAB_BRICK = {
@@ -1441,6 +1454,42 @@ static const slab SLAB_G350 = {
 	.key_low = 8.4f, .key_press = 1.2f, .key_out = 3.1f,
 	.panel_w = 38.6f, .panel_h = 15.5f, .panel_z = 47.2f,
 	.rib_z = -14.0f, .rib_gap = 12.0f, .rib_w = 48.0f, .rib_n = 3,
+};
+
+/* The Anbernic RG35XX SP's speaker holes, four rows of four between the
+ * wells, and its two indicator lights at the face's right edge, as slots
+ * (src/device/rg35xxsp_measures.h) */
+#define SP_HOLE(c, r) { RG35XXSP_GRILLE_D * ((float)(c) - 1.5f), \
+	RG35XXSP_GRILLE_Z + RG35XXSP_GRILLE_D * (1.5f - (float)(r)), RG35XXSP_HOLE }
+static const float RG35XXSP_SLOTS[18][3] = {
+	SP_HOLE(0, 0), SP_HOLE(1, 0), SP_HOLE(2, 0), SP_HOLE(3, 0),
+	SP_HOLE(0, 1), SP_HOLE(1, 1), SP_HOLE(2, 1), SP_HOLE(3, 1),
+	SP_HOLE(0, 2), SP_HOLE(1, 2), SP_HOLE(2, 2), SP_HOLE(3, 2),
+	SP_HOLE(0, 3), SP_HOLE(1, 3), SP_HOLE(2, 3), SP_HOLE(3, 3),
+	{ RG35XXSP_LIGHT_X, RG35XXSP_LIGHT_Z1, RG35XXSP_LIGHT_L },
+	{ RG35XXSP_LIGHT_X, RG35XXSP_LIGHT_Z2, RG35XXSP_LIGHT_L },
+};
+#undef SP_HOLE
+
+/* The Anbernic RG35XX SP open flat, from the maker's pictures
+ * (src/device/rg35xxsp_measures.h): the lid is the thin part, 8.4 deep,
+ * and the base the thick part behind it to 17.8, its top behind the hinge
+ * the ledge the shoulders stand on. The hinge across the front between the
+ * two, the d-pad's and A B X Y's round wells, the rings round MENU, SELECT
+ * and START, the speaker's holes, POWER a pill with RESET under it */
+static const slab SLAB_RG35XXSP = {
+	.w = RG35XXSP_BODY_W, .top = RG35XXSP_BODY_H / 2.0f, .rt = RG35XXSP_CORNER_TOP, .rb = RG35XXSP_CORNER_BOT,
+	.front = -RG35XXSP_BASE_DEPTH / 2.0f, .thin = -RG35XXSP_BASE_DEPTH / 2.0f + RG35XXSP_LID_DEPTH,
+	.back = RG35XXSP_BASE_DEPTH / 2.0f, .ledge = RG35XXSP_LEDGE_Z,
+	.glass_w = RG35XXSP_GLASS_W, .glass_h = RG35XXSP_GLASS_H, .glass_x = 0.0f, .glass_z = RG35XXSP_GLASS_Z,
+	.glass_r = 1.0f, .screen_w = RG35XXSP_SCREEN_W, .screen_h = RG35XXSP_SCREEN_H,
+	.arm = RG35XXSP_DPAD_ARM,
+	.slots = RG35XXSP_SLOTS, .n_slots = 18, .slot_h = RG35XXSP_HOLE,
+	.vol_w = RG35XXSP_SIDE_W, .power_pill = true,
+	.reset_z = RG35XXSP_RESET_Z, .reset_r = RG35XXSP_RESET_R,
+	.key_low = RG35XXSP_KEY_LOW, .key_press = 1.2f,
+	.hinge_low = RG35XXSP_HINGE_LOW, .hinge_top = RG35XXSP_HINGE_TOP,
+	.well_r = RG35XXSP_WELL_R, .key_ring = RG35XXSP_KEY_RING,
 };
 
 /* The slab being drawn (slab_draw) */
@@ -1753,6 +1802,37 @@ static void bk_front_face(const view *v)
 
 		for (j = 0; j < 4; j++) pt[j] = at(v, q[j][0], q[j][1], q[j][2]);
 		if (thinness(pt, 4) >= .4f) fill(v->r, pt, 4, col(v, v->mark, 1.0f));
+	}
+	/* A clamshell's hinge across the front, between the lid and the base */
+	if (g_slab->hinge_top > g_slab->hinge_low) {
+		const float x = BK_W / 2.0f, z0 = g_slab->hinge_low, z1 = g_slab->hinge_top;
+		const float q[4][3] = { { -x, BK_FRONT, z0 }, { x, BK_FRONT, z0 }, { x, BK_FRONT, z1 },
+		                        { -x, BK_FRONT, z1 } };
+
+		face_quad(v, q, col(v, top_col(v), 1.0f), col(v, v->line, 1.0f));
+	}
+	/* Its round wells about the d-pad and A B X Y's middle, and the rings
+	 * round MENU, SELECT and START */
+	if (g_slab->well_r > 0.0f) {
+		const td_part *dp = &v->part[TD_DPAD], *a = &v->part[TD_A], *y = &v->part[TD_Y];
+		const td_part *x = &v->part[TD_X], *b = &v->part[TD_B];
+		const float wx[2] = { dp->x, (a->x + y->x) / 2.0f }, wz[2] = { dp->z, (x->z + b->z) / 2.0f };
+
+		for (i = 0; i < 2; i++) {
+			n = disc(v, 0, wx[i], BK_FRONT, wz[i], g_slab->well_r, pt);
+			face_shape(v, pt, n, col(v, ui_mix(v->body, v->side, 0.35f), 1.0f), col(v, v->line, 1.0f), DS_FRAME);
+		}
+	}
+	if (g_slab->key_ring > 0.0f) {
+		static const td_key RINGED[3] = { TD_MENU, TD_SELECT, TD_START };
+
+		for (i = 0; i < 3; i++) {
+			const td_part *pa = &v->part[RINGED[i]];
+
+			if (pa->r <= 0.0f) continue;
+			n = disc(v, 0, pa->x, BK_FRONT, pa->z, pa->r + g_slab->key_ring, pt);
+			face_shape(v, pt, n, col(v, top_col(v), 1.0f), col(v, v->line, 1.0f), DS_FRAME);
+		}
 	}
 	/* The sticks: a well (a light ring standing out of the face, where the
 	 * slab has one, round the cap's dark base). Their caps are keys where
@@ -2904,8 +2984,10 @@ static void draw_view(SDL_Renderer *r, view *vp)
 	if (!v.m) return;
 	v.r = r;
 	if (v.m->art == TD_ART_BRICK || v.m->art == TD_ART_R36S || v.m->art == TD_ART_R36SPLUS ||
-	    v.m->art == TD_ART_BRICKPRO || v.m->art == TD_ART_G350 || v.m->art == TD_ART_RGB20S) {
+	    v.m->art == TD_ART_BRICKPRO || v.m->art == TD_ART_G350 || v.m->art == TD_ART_RGB20S ||
+	    v.m->art == TD_ART_RG35XXSP) {
 		slab_draw(&v, v.m->art == TD_ART_G350 ? &SLAB_G350 :
+			      v.m->art == TD_ART_RG35XXSP ? &SLAB_RG35XXSP :
 			      v.m->art == TD_ART_R36S ? &SLAB_R36S :
 			      v.m->art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS :
 			      v.m->art == TD_ART_RGB20S ? &SLAB_RGB20S :
@@ -3293,7 +3375,7 @@ bool td_key_spot(const td_pose *p, td_key k, SDL_FRect *out)
 		y = (art == TD_ART_R36H ? &LAND_R36H : &LAND_SMARTPRO)->front;
 	else
 		y = (art == TD_ART_G350 ? &SLAB_G350 : art == TD_ART_R36S ? &SLAB_R36S : art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS
-		     : art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : &SLAB_BRICK)->front;
+		     : art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : art == TD_ART_RG35XXSP ? &SLAB_RG35XXSP : &SLAB_BRICK)->front;
 	c = at(&v, pa->x, y, pa->z);
 	rx = pa->r * v.s * v.cp;
 	ry = pa->r * v.s * v.cq;

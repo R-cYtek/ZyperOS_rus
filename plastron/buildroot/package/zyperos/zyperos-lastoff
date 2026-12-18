@@ -24,6 +24,9 @@
 
 ONLINE=/sys/class/power_supply/rk817-charger/online
 [ -r /etc/default/lastoff ] && . /etc/default/lastoff
+# A board line its device tree turns off (the R36S image's dc-charger on a
+# Y3506, which charges through the RK817): the RK817's, as the launcher reads
+[ -e "$ONLINE" ] || ONLINE=/sys/class/power_supply/rk817-charger/online
 
 off=
 [ -e /tmp/zyperos_poweroff ] && [ ! -e /tmp/zyperos_reboot ] && [ -e "$ONLINE" ] && off=1

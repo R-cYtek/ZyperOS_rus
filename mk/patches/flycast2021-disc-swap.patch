@@ -1,0 +1,224 @@
+flycast2021 (metallic77/flycast 603814c): a disc put in through the disk
+control interface is ready at once. The drive goes from the open lid to the
+new disc's status in the same instant, and a frontend that opens the lid,
+changes the disc and closes it in one go (Diatom's Disc row does,
+diatom/src/main.c disc_set) never lets a game see a drive at work. Flycast
+fixed this for itself in cbd01fba38 ("gdrom: fix disk swapping for some
+games": "Add a 1 s delay when inserting a disk before the drive is ready.
+Fixes disk swapping for Skies of Arcadia, Shenmue II (except HLE), Alone in
+the Dark, Dancing Blade, First Kiss Story II and Kaen Seibo", issues #1046
+and #189) and 116dc0e1ed (the disc type read through the scheduler while
+the swap is under way). This is that change on the 2021 tree, the real
+BIOS's path (ZyperOS runs flycast2021 with reicast_hle_bios disabled, so
+the HLE half, 593b3205bd, is not needed):
+
+- DiscSwap: after the new disc opens, sense "not ready, becoming ready"
+  (2/04/01) and the drive's status busy, for one second of the console's
+  clock; then the lid-closed unit attention (6/28/00) and the disc's own
+  status (DiscSwapDone).
+- libGDR_GetDiscType: no disc while that second runs.
+- TermDrive ends a second under way; SPI_TEST_UNIT no longer reports a
+  check condition for a busy drive, as upstream.
+- The scheduler entry is registered once, as the AICA's is, since the
+  2021 tree never clears the scheduler's list between games.
+- States: version 14 keeps the second under way; a state of an older
+  version loads with none under way.
+
+--- a/core/hw/gdrom/gdromv3.cpp
++++ b/core/hw/gdrom/gdromv3.cpp
+@@ -18,6 +18,7 @@
+ #include "hw/sh4/sh4_sched.h"
+ 
+ int gdrom_sched;
++void DiscSwapInit();	// imgread/common.cpp: the disc swap's busy second
+ 
+ //Sense: ASC - ASCQ - Key
+ signed int sns_asc=0;
+@@ -575,7 +576,7 @@ void gd_process_spi_cmd()
+ 	case SPI_TEST_UNIT:
+ 		printf_spicmd("SPI_TEST_UNIT");
+ 
+-		GDStatus.CHECK=SecNumber.Status==GD_BUSY; // Drive is ready ;)
++		// This device does not report the check condition status.
+ 
+ 		gd_set_state(gds_procpacketdone);
+ 		break;
+@@ -1186,6 +1187,7 @@ void gdrom_reg_Init()
+ 	sb_rio_register(SB_GDEN_addr, RIO_WF, 0, &GDROM_DmaEnable);
+ 
+ 	gdrom_sched = sh4_sched_register(0, &GDRomschd);
++	DiscSwapInit();
+ }
+ 
+ void gdrom_reg_Term(void)
+--- a/core/imgread/ImgReader.cpp
++++ b/core/imgread/ImgReader.cpp
+@@ -60,7 +60,8 @@ bool libGDR_GetTrack(u32 track_num, u32& start_fad, u32& end_fad)
+ //TODO : fix up
+ u32 libGDR_GetDiscType()
+ {
+-	if (disc)
++	// Pretend no disk is inserted if a disk swapping is in progress
++	if (disc && !DiscSwapPending())
+ 		return disc->type;
+    return NullDriveDiscType;
+ }
+--- a/core/imgread/common.cpp
++++ b/core/imgread/common.cpp
+@@ -1,4 +1,6 @@
+ #include "common.h"
++#include "hw/gdrom/gdromv3.h"
++#include "hw/sh4/sh4_sched.h"
+ 
+ Disc* chd_parse(const char* file);
+ Disc* gdi_parse(const char* file);
+@@ -194,6 +196,55 @@ void DiscOpenLid()
+ 	sns_key = 0x6;
+ }
+ 
++/* A disc that goes in keeps the drive busy for a second before it is ready,
++ * as a real drive reads it, and then says the lid was closed: Flycast's own
++ * fix (flyinghead/flycast cbd01fba38 "gdrom: fix disk swapping for some
++ * games" and 116dc0e1ed), for games that saw no change of disc without it
++ * (Skies of Arcadia, Shenmue II, Alone in the Dark, the BIOS's own menu).
++ * Registered once, as the AICA's timer is: the scheduler's list lives as
++ * long as the core. */
++int disc_swap_sched = -1;
++
++static int DiscSwapDone(int tag, int sch_cycl, int jitter)
++{
++	if (disc != NULL)
++		// The lid was closed
++		sns_asc = 0x28;
++	else
++		// No disc inserted at the time of power-on, reset or hard reset, or TOC cannot be read.
++		sns_asc = 0x29;
++	sns_ascq = 0;
++	sns_key = 6;
++	gd_setdisc();
++
++	return 0;
++}
++
++void DiscSwapInit()
++{
++	if (disc_swap_sched == -1)
++		disc_swap_sched = sh4_sched_register(0, &DiscSwapDone);
++}
++
++bool DiscSwapPending()
++{
++	extern std::vector<sched_list> sch_list;
++
++	return disc_swap_sched != -1 && sch_list[disc_swap_sched].end != -1;
++}
++
++static void DiscSwapBusy()
++{
++	if (disc_swap_sched == -1)
++		return;
++	// Drive is busy after the lid was closed
++	sns_asc = 4;
++	sns_ascq = 1;
++	sns_key = 2;
++	SecNumber.Status = GD_BUSY;
++	sh4_sched_request(disc_swap_sched, SH4_MAIN_CLOCK); // 1 s
++}
++
+ bool DiscSwap(u32 fileflags)
+ {
+ 	// These Additional Sense Codes mean "The lid was closed"
+@@ -208,6 +259,7 @@ bool DiscSwap(u32 fileflags)
+ 			msgboxf("Default image \"%s\" failed to load", MBX_ICONERROR, settings.imgread.DefaultImage);
+ 			return false;
+ 		}
++		DiscSwapBusy();
+       return true;
+ 	}
+ 
+@@ -233,11 +285,15 @@ bool DiscSwap(u32 fileflags)
+ 		NullDriveDiscType=Open;
+ 		gd_setdisc();
+ 	}
++	else
++		DiscSwapBusy();
+ 	return true;
+ }
+ 
+ void TermDrive()
+ {
++	if (disc_swap_sched != -1)
++		sh4_sched_request(disc_swap_sched, -1);
+ 	if (disc != NULL)
+ 		delete disc;
+ 
+--- a/core/imgread/common.h
++++ b/core/imgread/common.h
+@@ -86,6 +86,9 @@ bool InitDrive(u32 fileflags=0);
+ void TermDrive();
+ bool DiscSwap(u32 fileflags=0);
+ void DiscOpenLid();
++void DiscSwapInit();
++bool DiscSwapPending();
++extern int disc_swap_sched;
+ extern signed int sns_asc;
+ extern signed int sns_ascq;
+ extern signed int sns_key;
+--- a/core/serialize.cpp
++++ b/core/serialize.cpp
+@@ -597,6 +597,21 @@ bool dc_serialize(void **data, unsigned int *total_size)
+ 	gd_hle_state.Serialize(data, total_size);
+    settings.network.EmulateBBA = false;
+ 
++	// V14: the disc swap's busy second, so a state saved in it ends it
++	{
++		int swap_tag = -1, swap_start = -1, swap_end = -1;
++
++		if (disc_swap_sched != -1)
++		{
++			swap_tag = sch_list[disc_swap_sched].tag;
++			swap_start = sch_list[disc_swap_sched].start;
++			swap_end = sch_list[disc_swap_sched].end;
++		}
++		LIBRETRO_S(swap_tag);
++		LIBRETRO_S(swap_start);
++		LIBRETRO_S(swap_end);
++	}
++
+ 	return true ;
+ }
+ 
+@@ -1135,5 +1150,23 @@ bool dc_unserialize(void **data, unsigned int *total_size, size_t actual_data_si
+ 	if (version >= V7)
+ 		gd_hle_state.Unserialize(data, total_size);
+ 
++	if (version >= V14)
++	{
++		int swap_tag, swap_start, swap_end;
++
++		LIBRETRO_US(swap_tag);
++		LIBRETRO_US(swap_start);
++		LIBRETRO_US(swap_end);
++		if (disc_swap_sched != -1)
++		{
++			sch_list[disc_swap_sched].tag = swap_tag;
++			sch_list[disc_swap_sched].start = swap_start;
++			sch_list[disc_swap_sched].end = swap_end;
++		}
++	}
++	else if (disc_swap_sched != -1)
++		// A state from before the swap's busy second has none under way
++		sh4_sched_request(disc_swap_sched, -1);
++
+ 	return true ;
+ }
+--- a/core/types.h
++++ b/core/types.h
+@@ -912,5 +912,6 @@ enum serialize_version_enum {
+ 	V11,
+    V12,
+    V13,
+-   VCUR_LIBRETRO = V13,
++   V14,
++   VCUR_LIBRETRO = V14,
+ };

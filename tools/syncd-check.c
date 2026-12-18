@@ -29,8 +29,21 @@
  *     stopped at every pass of the game;
  *   - the game ends: it goes on, and the game's folders and the states'
  *     are scanned at once (the REST calls the stand-in was given);
- *   - off the charger under 20% it waits, stopped, and goes on on the
- *     charger; while Getting hot shows it waits; with no network it waits;
+ *   - off the charger under 5% it waits, stopped (17% and 5% run), and
+ *     goes on on the charger; while Getting hot shows it waits; with no
+ *     network it waits;
+ *   - the row as MENU shows it, no page open: Up to Date once the one paired
+ *     device is connected and needs nothing, its time (sync.last) renewed
+ *     at a later check though nothing moved; a device nobody confirmed never
+ *     makes it Up to Date; a paired device away (a computer's introduced
+ *     one, Syncthing's lastSeen three hours ago) not named while the engine
+ *     has run under SYNCSTAT_AWAY_S, named once it has ("Zima Server: not
+ *     seen for 3 h"), and the Devices page's time for it; Sync Now: running
+ *     until its job is done (one job for two presses), the device away
+ *     paused and resumed (Syncthing dials one at once as it is resumed), the
+ *     connected one left as it is, every folder of the plan but Bios/
+ *     scanned; the device back: Up to Date; a device a power-off left
+ *     paused resumed as the devices are read;
  *   - the folders are shared with no device the player did not confirm
  *     (the stand-in's other device is connected, and never in a folder);
  *   - free space kept in MB (64), never Syncthing's 1% (1.2 GB of a 118 GB
@@ -70,12 +83,17 @@
 const char *P_CARD, *P_SHARED, *P_USERDATA;
 extern char **environ;
 
+/* The launcher's clock moved on by this much: the engine as if it ran that
+ * much longer (a device away is named only after SYNCSTAT_AWAY_S of it),
+ * with no wait of minutes */
+static unsigned clock_skip;
+
 unsigned plat_now_ms(void)
 {
 	struct timespec ts;
 
 	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return (unsigned)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u);
+	return (unsigned)(ts.tv_sec * 1000u + ts.tv_nsec / 1000000u) + clock_skip;
 }
 
 /* As src/platform.c's: the environment and these, the program detached */
@@ -173,6 +191,52 @@ static int log_count(const char *needle, const char *also)
 static bool log_has(const char *needle)
 {
 	return log_count(needle, NULL) > 0;
+}
+
+/* The stand-in's log's lines so far; and the first line from `from` on
+ * that holds `needle`, -1 none */
+static int log_lines(void)
+{
+	return log_count("", NULL);
+}
+
+static int log_line_of(int from, const char *needle)
+{
+	FILE *f = fopen(logpath, "r");
+	static char line[1 << 16];
+	int n = 0, at = -1;
+
+	if (!f) return -1;
+	while (at < 0 && fgets(line, sizeof line, f)) {
+		if (n >= from && strstr(line, needle)) at = n;
+		n++;
+	}
+	fclose(f);
+	return at;
+}
+
+/* The folders of the last plan sent (its PUT's "id"s), into ids */
+static int plan_ids(char ids[][96], int max)
+{
+	FILE *f = fopen(logpath, "r");
+	static char line[1 << 16], last[1 << 16];
+	const char *p;
+	int n = 0;
+
+	last[0] = '\0';
+	if (!f) return 0;
+	while (fgets(line, sizeof line, f))
+		if (!strncmp(line, "PUT /rest/config/folders ", 25)) snprintf(last, sizeof last, "%s", line);
+	fclose(f);
+	for (p = last; n < max && (p = strstr(p, "\"id\":\"")); ) {
+		const char *e;
+
+		p += 6;
+		if (!(e = strchr(p, '"'))) break;
+		snprintf(ids[n++], 96, "%.*s", (int)(e - p), p);
+		p = e;
+	}
+	return n;
 }
 
 static int free_port(void)
@@ -280,10 +344,66 @@ static void *race_lookup(void *arg)
 		syncd_conflict two[2];
 
 		if (!syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) ||
-		    strcmp(two[0].f.by, "3TAAKFN") || !strstr(two[0].state, "3TAAKFN") || strcmp(two[1].save, "Race.srm"))
+		    strcmp(two[0].by, "3TAAKFN") || strcmp(two[0].state, "Race.zip.auto.state") || !two[1].mine)
 			__atomic_add_fetch(&racing_bad, 1, __ATOMIC_RELAXED);
 	}
 	return NULL;
+}
+
+/* An auto state as Diatom ends one: `label`, then its save mark, the
+ * battery save `save` as the card has it (diatom/src/statefile.h) */
+static void put_state(const char *path, const char *label, long ago, const char *save)
+{
+	unsigned char b[160], *m = b + sizeof b - 24;
+	struct stat st;
+	struct timeval tv[2];
+	FILE *o;
+	int i;
+
+	memset(b, 0, sizeof b);
+	snprintf((char *)b, 100, "%s", label);
+	memcpy(m, "DSRM", 4);
+	m[4] = save && !stat(save, &st) ? 3 : 1;
+	for (i = 0; save && m[4] == 3 && i < 8; i++) {
+		m[8 + i] = (unsigned char)((unsigned long long)st.st_size >> (8 * i));
+		m[16 + i] = (unsigned char)((unsigned long long)st.st_mtime >> (8 * i));
+	}
+	if (!(o = fopen(path, "wb"))) return;
+	fwrite(b, 1, sizeof b, o);
+	fclose(o);
+	gettimeofday(&tv[0], NULL);
+	tv[0].tv_sec -= ago;
+	tv[1] = tv[0];
+	utimes(path, tv);
+}
+
+/* The file begins with `label` */
+static bool begins(const char *path, const char *label)
+{
+	char b[100] = "";
+	FILE *f = fopen(path, "rb");
+
+	if (!f) return false;
+	if (!fread(b, 1, sizeof b - 1, f)) b[0] = '\0';
+	fclose(f);
+	return !strncmp(b, label, strlen(label));
+}
+
+/* A file in `dir` (not below it) that begins with `label` */
+static bool dir_holds(const char *dir, const char *label)
+{
+	DIR *d = opendir(dir);
+	struct dirent *e;
+	char p[1600];
+	bool found = false;
+
+	if (!d) return false;
+	while (!found && (e = readdir(d))) {
+		snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+		found = e->d_name[0] != '.' && begins(p, label);
+	}
+	closedir(d);
+	return found;
 }
 
 static void world(const char *json)
@@ -320,6 +440,7 @@ static int found_wait(const syncd_facts *f, syncd_found *out, int n)
 #define NEW2  "Q4TGW7N-RJ2MPXE-5KZHCYA-DL3WQVS-N6BEUFR-7XTAJ2M-HQG5ZPC-WK3RENA"
 #define SELF  "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZDMM-FZWI3DP-BONSGYY-LTMRWAD"
 #define OTHER "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2"
+#define AWAY  "ZM4SRVR-7PQ2LNA-KD5WXHC-3MJTRVE-BQ2ZFYU-4NCXGAP-W2HKDLT-ERS6QMB"
 #endif
 
 int main(int argc, char **argv)
@@ -677,7 +798,10 @@ int main(int argc, char **argv)
 			CHECK(!syncd_scanning(), "a scan's end said only by its summary: not Scanning");
 			CHECK(other >= 0 && d[other].connected && d[other].known && !d[other].to_send && !d[other].to_get,
 			      "the connected device, every folder idle, one empty: Up to Date");
-			CHECK(!strcmp(v, T(S_SYNC_VALUE_NOW)), "and the row Synced Just Now, got \"%s\"", v);
+			/* It shares nothing: nobody confirmed it. No paired device: the
+			 * row is never Up to Date for it */
+			CHECK(other >= 0 && !d[other].paired && strcmp(v, T(S_SYNC_UP_TO_DATE)),
+			      "a device nobody confirmed is no paired device: the row never Up to Date, got \"%s\"", v);
 			syncd_watch(false);
 		}
 	}
@@ -754,6 +878,120 @@ int main(int argc, char **argv)
 			syncd_hub_stop();
 			pass(&f, 600);
 			CHECK(!log_has("DELETE /rest/config/devices/AIR6LPZ"), "linked: it stays as the page closes");
+
+			/* Up to date, the row as MENU shows it with no page open: Den
+			 * PC, the one paired device, connected and needing nothing */
+			{
+				char v[96], want[96], last[32], ids[96][96];
+				syncd_device dl[SYNCD_DEVICES];
+				syncd_job nj, nj2;
+				long long t1, t2;
+				int k, nd, aw = -1, mark, nplan, missing = 0, raw_bios = 0, at;
+
+				for (i = 0; i < 100; i++) {
+					pass(&f, 50);
+					syncd_value(v, sizeof v);
+					if (!strcmp(v, T(S_SYNC_UP_TO_DATE))) break;
+				}
+				CHECK(!strcmp(v, T(S_SYNC_UP_TO_DATE)),
+				      "every paired device reached and needing nothing: Up to date, got \"%s\"", v);
+				db_get_str(db_dev(), "sync.last", last, sizeof last, "0");
+				t1 = strtoll(last, NULL, 10);
+				CHECK(t1 > 0 && t1 >= (long long)time(NULL) - 3, "with its time, the check's (%lld s ago)",
+				      (long long)time(NULL) - t1);
+				/* A later check renews it, nothing moved: Sync Now's */
+				sleep(2);
+				TIMED("Sync Now", nj = syncd_sync_now());
+				CHECK(nj && job_wait(&f, nj) == SYNCD_JOB_DONE, "Sync Now with Den PC connected: done");
+				pass(&f, 300);
+				db_get_str(db_dev(), "sync.last", last, sizeof last, "0");
+				t2 = strtoll(last, NULL, 10);
+				syncd_value(v, sizeof v);
+				CHECK(t2 >= t1 + 2 && !strcmp(v, T(S_SYNC_UP_TO_DATE)),
+				      "a later check with nothing moved: still Up to date, its time renewed (%lld s on), got \"%s\"",
+				      t2 - t1, v);
+				CHECK(!log_has("POST /rest/system/pause"), "every paired device connected: nothing paused");
+
+				/* A server Den PC introduced, paired through it, away: last
+				 * seen 3 h ago (Syncthing's lastSeen) */
+				world("{\"connected\": [\"" PEND "\"], \"devices\": [{\"deviceID\": \"" AWAY "\", \"name\":"
+				      " \"Zima Server\", \"introducedBy\": \"" PEND "\"}], \"seen\": {\"" AWAY "\": 10920}}");
+				for (i = 0; i < 100; i++) {
+					pass(&f, 50);
+					syncd_value(v, sizeof v);
+					if (strcmp(v, T(S_SYNC_UP_TO_DATE))) break;
+				}
+				nd = syncd_devices(dl, SYNCD_DEVICES);
+				for (k = 0; k < nd; k++)
+					if (!strcmp(dl[k].id, AWAY)) aw = k;
+				CHECK(aw >= 0 && dl[aw].paired && !dl[aw].connected &&
+				      llabs((long long)time(NULL) - 10920 - dl[aw].seen) <= 5,
+				      "the server: paired through Den PC, not connected, last seen 3 h ago (%lld s)",
+				      aw >= 0 ? (long long)time(NULL) - dl[aw].seen : -1LL);
+				CHECK(!strcmp(v, T(S_SYNC_VALUE_NOW)),
+				      "not every device reached: no longer Up to date, Synced just now with Den PC; the engine on "
+				      "under %d s, so the server not named yet, got \"%s\"", SYNCSTAT_AWAY_S, v);
+				/* The engine as if it ran SYNCSTAT_AWAY_S more: named */
+				clock_skip += SYNCSTAT_AWAY_S * 1000u;
+				pass(&f, 100);
+				syncd_value(v, sizeof v);
+				snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY), "Zima Server");
+				CHECK(!strcmp(v, want), "the engine on %d s, the server away 3 h: \"%s\", got \"%s\"",
+				      SYNCSTAT_AWAY_S, want, v);
+
+				/* Sync Now: one job for two presses, running until the
+				 * server is paused and resumed (two changes of the config, a
+				 * second each here) and every folder scanned */
+				mark = log_lines();
+				TIMED("Sync Now", nj = syncd_sync_now());
+				TIMED("Sync Now again", nj2 = syncd_sync_now());
+				CHECK(nj && nj2 == nj && syncd_sync_now_running(), "Sync Now: running, one job for two presses");
+				CHECK(job_wait(&f, nj) == SYNCD_JOB_DONE && !syncd_sync_now_running(), "and done, no longer running");
+				at = log_line_of(mark, "POST /rest/system/pause?device=" AWAY);
+				CHECK(at >= 0 && log_line_of(at, "POST /rest/system/resume?device=" AWAY) > at,
+				      "the server away: paused, then resumed (Syncthing dials it at once)");
+				CHECK(log_line_of(mark, "POST /rest/system/pause?device=" PEND) < 0 &&
+				      log_line_of(mark, "POST /rest/system/pause?device=" OTHER) < 0,
+				      "Den PC connected, the device nobody confirmed: neither paused");
+				nplan = plan_ids(ids, 96);
+				for (k = 0; k < nplan; k++) {
+					char needle[200];
+
+					snprintf(needle, sizeof needle, "POST /rest/db/scan?folder=%.*s ", (int)sizeof ids[k] - 1, ids[k]);
+					if (!strcmp(ids[k], "zyperos-bios")) raw_bios = log_line_of(mark, needle) >= 0;
+					else if (log_line_of(mark, needle) < 0) {
+						missing++;
+						fprintf(stderr, "  not scanned: %s\n", ids[k]);
+					}
+				}
+				CHECK(nplan >= 4 && !missing, "every folder of the plan scanned (%d folders, %d not)", nplan, missing);
+				(void)raw_bios;
+				/* The server back: everyone reached, Up to date */
+				world("{\"connected\": [\"" PEND "\", \"" AWAY "\"], \"devices\": [{\"deviceID\": \"" AWAY "\","
+				      " \"name\": \"Zima Server\", \"introducedBy\": \"" PEND "\"}]}");
+				for (i = 0; i < 100; i++) {
+					pass(&f, 50);
+					syncd_value(v, sizeof v);
+					if (!strcmp(v, T(S_SYNC_UP_TO_DATE))) break;
+				}
+				CHECK(!strcmp(v, T(S_SYNC_UP_TO_DATE)), "the server back: Up to date, got \"%s\"", v);
+				/* A power-off between Sync Now's two changes left it paused:
+				 * resumed as the devices are read */
+				k = log_count("POST /rest/system/resume?device=" AWAY, NULL);
+				world("{\"connected\": [\"" PEND "\", \"" AWAY "\"], \"devices\": [{\"deviceID\": \"" AWAY "\","
+				      " \"name\": \"Zima Server\", \"introducedBy\": \"" PEND "\"}], \"left_paused\": [\"" AWAY "\"]}");
+				for (i = 0; i < 100 && log_count("POST /rest/system/resume?device=" AWAY, NULL) == k; i++) pass(&f, 50);
+				CHECK(log_count("POST /rest/system/resume?device=" AWAY, NULL) == k + 1,
+				      "a device left paused: resumed as the devices are read");
+				for (i = 0; i < 100; i++) {
+					pass(&f, 50);
+					syncd_value(v, sizeof v);
+					if (!strcmp(v, T(S_SYNC_UP_TO_DATE))) break;
+				}
+				CHECK(!strcmp(v, T(S_SYNC_UP_TO_DATE)), "and reached again: Up to date, got \"%s\"", v);
+				world("{\"connected\": [\"" PEND "\"]}");
+				pass(&f, 300);
+			}
 
 			/* One picked that never connects, and one that connects and is
 			 * not confirmed: the page closed, nothing trusted, taken out */
@@ -853,9 +1091,18 @@ int main(int argc, char **argv)
 	      log_has("POST /rest/db/scan?folder=zyperos-states"), "the game's folders scanned at once");
 
 	/* The battery, the heat, the network */
-	f.battery = 15;
+	f.battery = 17;
 	pass(&f, 100);
-	CHECK(state_of(pid) == 'T' && syncd_run() == SR_WAIT_BATTERY, "off the charger under 20%%: waits, stopped");
+	CHECK(state_of(pid) != 'T' && syncd_run() == SR_RUN, "17%% off the charger: runs");
+	f.battery = 4;
+	pass(&f, 100);
+	CHECK(state_of(pid) == 'T' && syncd_run() == SR_WAIT_BATTERY, "off the charger under 5%%: waits, stopped");
+	f.battery = 5;
+	pass(&f, 100);
+	CHECK(state_of(pid) != 'T' && syncd_run() == SR_RUN, "5%% off the charger: goes on");
+	f.battery = 4;
+	pass(&f, 100);
+	CHECK(state_of(pid) == 'T' && syncd_run() == SR_WAIT_BATTERY, "4%% again: waits");
 	f.charging = true;
 	pass(&f, 100);
 	CHECK(state_of(pid) != 'T' && syncd_run() == SR_RUN, "on the charger: goes on");
@@ -911,82 +1158,155 @@ int main(int argc, char **argv)
 #endif
 
 #ifndef SYNCD_CHECK_OLD
-	/* Two versions of a game met: a race left mid-way on a Pixel 2, the
-	 * same game played here. Picking the Pixel's takes its save AND its
-	 * auto state (and its picture): the file Continue hands Diatom is the
-	 * Pixel's, and no conflict copy stays in a shared folder */
+	/* Two versions of a game met, as two handhelds and a computer make
+	 * them (2026-12-17, Mario Kart DS on an R36S and a Pixel 2). This one
+	 * played at the menu with no network; the other left a race later. As
+	 * the other's files came, Syncthing put them under the game's names (the
+	 * newer) and moved this one's aside as copies named after the OTHER
+	 * handheld (3TAAKFN: whose change won, Syncthing's moveForConflict),
+	 * and a computer did the same with an older race of the other's. Each
+	 * version is told by who played the game when it was left (Play Time),
+	 * never by a copy's name, and by when; the pick takes its save, its
+	 * auto state and its picture together. */
 	{
-		char sd[700], td[700], p[1600];
+		char sd[700], td[700], vd[800], ld[700], p[2400], q[1600], key[700];
 		const char *base = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip", *stem = "Mario Kart DS (USA) (En,Fr,De,Es,It)";
+		const char *file = "Mario Kart DS (USA) (En,Fr,De,Es,It).zip";
+		long long now = (long long)time(NULL);
 		syncd_conflict two[2];
-		int pix = -1;
+		FILE *lf;
 
 		snprintf(sd, sizeof sd, "%s/Saves/Nintendo DS", card);
 		snprintf(td, sizeof td, "%s/.zyperos/Nintendo DS", shared);
-		snprintf(p, sizeof p, "mkdir -p '%s' '%s'", sd, td);
+		snprintf(vd, sizeof vd, "%s/.zyperos/.stversions/Nintendo DS", shared);
+		snprintf(ld, sizeof ld, "%s/sync/lists", shared);
+		snprintf(p, sizeof p, "mkdir -p '%s' '%s' '%s'", sd, td, ld);
 		if (system(p)) { }
-		snprintf(p, sizeof p, "%s/%s.srm", sd, stem);
-		put(p, "R36S save", 900);
-		snprintf(p, sizeof p, "%s/%s.sync-conflict-20261212-063143-3TAAKFN.srm", sd, stem);
-		put(p, "Pixel save", 300);
+		/* The other's files under the game's names: its race */
+		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
+		put(q, "R36S save", 240);
 		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
-		put(p, "R36S state", 900);
-		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261212-063351-3TAAKFN.state", td, base);
-		put(p, "Pixel state", 290);
+		put_state(p, "R36S race", 220, q);
 		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
-		put(p, "R36S picture", 900);
-		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261212-063351-3TAAKFN.bmp", td, base);
-		put(p, "Pixel picture", 290);
-		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", "Mario Kart.zip", two),
-		      "two versions of the game: asked");
-		for (i = 0; i < 2; i++)
-			if (!strcmp(two[i].f.by, "3TAAKFN")) pix = i;
-		CHECK(pix == 0 && two[0].save[0] && two[0].state[0] && strstr(two[0].state, "3TAAKFN") &&
-		      !strcmp(two[1].state, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.state"),
-		      "the Pixel's first (newer), with its save and its auto state; this one's second");
-		if (pix >= 0) CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[pix]), "the Pixel's picked");
-		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
-		CHECK(holds(p, "Pixel state"), "Continue loads the Pixel's auto state (the file Diatom is handed)");
-		snprintf(p, sizeof p, "%s/%s.srm", sd, stem);
-		CHECK(holds(p, "Pixel save"), "with the Pixel's battery save");
-		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
-		CHECK(holds(p, "Pixel picture"), "and its picture");
-		CHECK(!conflicts_in(sd) && !conflicts_in(td), "no conflict copy left in the shared folders");
-		{
-			char cmd[1500], out[16] = "0";
-			FILE *lf;
-
-			snprintf(cmd, sizeof cmd, "ls -A '%s/.stversions' | grep -c 'R36S\\|~' ; true", td);
-			snprintf(cmd, sizeof cmd, "ls -A '%s/.stversions' 2>/dev/null | wc -l", td);
-			if ((lf = popen(cmd, "r"))) {
-				if (!fgets(out, sizeof out, lf)) out[0] = '0';
-				pclose(lf);
-			}
-			CHECK(atoi(out) >= 2, "this one's state and picture kept in the older copies: %d", atoi(out));
+		put(p, "R36S picture", 220);
+		/* This one's, moved aside by Syncthing, named after the other */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261216-234012-3TAAKFN.srm", sd, stem);
+		put(q, "Pixel save", 600);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261216-234017-3TAAKFN.state", td, base);
+		put_state(p, "Pixel menu", 580, q);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261216-234014-3TAAKFN.bmp", td, base);
+		put(p, "Pixel picture", 579);
+		/* The other's older race, made aside by a computer */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-023745-3TAAKFN.srm", sd, stem);
+		put(q, "R36S old save", 3000);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261217-023747-3TAAKFN.state", td, base);
+		put_state(p, "R36S old race", 2990, q);
+		/* Who played when: the other's sessions in its lists file, this
+		 * one's in its library (not in its own file yet: no network) */
+		snprintf(p, sizeof p, "%s/3TAAKFN.txt", ld);
+		if ((lf = fopen(p, "w"))) {
+			fprintf(lf, "zyperos-lists\t1\nname\tR36S 1A2B\n");
+			fprintf(lf, "sess\t%lld.4410.NDS\t%s\t190\tquit\n", now - 400, file);
+			fprintf(lf, "sess\t%lld.3120.NDS\t%s\t120\tquit\n", now - 3100, file);
+			fclose(lf);
 		}
+		snprintf(key, sizeof key, "sess.%lld.812.NDS\t%s", now - 700, file);
+		db_set_str(db_lib(), key, "130\tquit");
 
-		/* The auto state alone met (the battery saves agree): asked too */
-		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261212-070000-3TAAKFN.state", td, base);
-		put(p, "Pixel state 2", 60);
-		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", "Mario Kart.zip", two) &&
-		      !strcmp(two[0].f.by, "3TAAKFN") && strstr(two[0].state, "070000"),
-		      "two auto states alone: asked as well");
-		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[1]), "this one's kept");
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", file, two), "two versions of the game: asked");
+		CHECK(!strcmp(two[0].by, "3TAAKFN") && !strcmp(two[0].where, "R36S 1A2B") && !two[0].mine &&
+		      !strcmp(two[0].state, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.state") &&
+		      !strcmp(two[0].save, "Mario Kart DS (USA) (En,Fr,De,Es,It).srm") && two[0].resumes &&
+		      !strcmp(two[0].bmp, "Mario Kart DS (USA) (En,Fr,De,Es,It).zip.auto.bmp"),
+		      "the other's race first, by its name (%s, %s), under the game's own names", two[0].by, two[0].where);
+		CHECK(!strcmp(two[1].by, "MFZWI3D") && two[1].mine && !strcmp(two[1].where, "Pixel 2 7F2A") &&
+		      strstr(two[1].state, "234017") && strstr(two[1].save, "234012") && strstr(two[1].bmp, "234014"),
+		      "this one's second, by this one's own name though its copies are named after the other "
+		      "(%s, %s, %s)", two[1].by, two[1].where, two[1].state);
+		CHECK(two[0].f.mtime > two[1].f.mtime && (long long)two[0].f.mtime >= now - 221 &&
+		      (long long)two[0].f.mtime <= now - 219, "each with when it was left: the race 220 s ago");
+		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[0]), "the race picked");
 		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
-		CHECK(holds(p, "Pixel state") && !conflicts_in(td), "this one's state stays, the copy out of the folder");
+		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
+		CHECK(begins(p, "R36S race") && holds(q, "R36S save"), "Continue loads the race, with its own save");
+		CHECK(!conflicts_in(sd) && !conflicts_in(td), "no conflict copy left in the shared folders");
+		CHECK(dir_holds(vd, "Pixel menu") && dir_holds(vd, "R36S old race"),
+		      "every other state in the states' folder's older copies, at its root (.zyperos/.stversions)");
+		snprintf(p, sizeof p, "%s/.stversions", td);
+		CHECK(!dir_has(td, ".stversions"), "none in a .stversions under a system's folder, which Syncthing would sync");
+		snprintf(p, sizeof p, "%s/.stversions", sd);
+		CHECK(dir_holds(p, "Pixel save") && dir_holds(p, "R36S old save"), "every other save in its folder's");
 
-		/* Two lookups at once, each on its own lists */
+		/* As he picked: this one's, at the menu. The race is kept. */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-030001-3TAAKFN.srm", sd, stem);
+		put(q, "Pixel save 2", 500);
+		snprintf(p, sizeof p, "%s/%s.auto.sync-conflict-20261217-030002-3TAAKFN.state", td, base);
+		put_state(p, "Pixel menu 2", 490, q);
+		snprintf(key, sizeof key, "sess.%lld.813.NDS\t%s", now - 520, file);
+		db_set_str(db_lib(), key, "40\tquit");
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", file, two) && two[1].mine &&
+		      syncd_conflict_pick("Nintendo DS", stem, base, &two[1]), "this one's picked");
+		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
+		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
+		CHECK(begins(p, "Pixel menu 2") && holds(q, "Pixel save 2") && dir_holds(vd, "R36S race"),
+		      "this one's in place, its own save with it, and the race in the older copies");
+		snprintf(p, sizeof p, "%s/%s.auto.bmp", td, base);
+		CHECK(access(p, F_OK) != 0 && dir_holds(vd, "R36S picture"),
+		      "a version with no picture of its own: the other's picture goes too, never shown over it");
+
+		/* A save alone (the other handheld syncs no states), newer than this
+		 * one's state: this one's still first, as the way to go on */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-031000-MFZWI3D.srm", sd, stem);
+		put(q, "R36S save only", 250);
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", file, two) && two[0].mine && two[0].resumes &&
+		      !strcmp(two[1].by, "3TAAKFN") && !two[1].resumes && !two[1].state[0],
+		      "a version that goes on from a state before a save alone, though the save is newer");
+		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[1]), "the save alone picked");
+		snprintf(p, sizeof p, "%s/%s.auto.state", td, base);
+		snprintf(q, sizeof q, "%s/%s.srm", sd, stem);
+		CHECK(holds(q, "R36S save only") && access(p, F_OK) != 0 && dir_holds(vd, "Pixel menu 2"),
+		      "its save in place and no state left to go over it: the game starts from that save");
+
+		/* Nobody's session at that time: said plainly, never a name */
+		snprintf(q, sizeof q, "%s/%s.sync-conflict-20261217-032000-3TAAKFN.srm", sd, stem);
+		put(q, "made where", 90000);
+		CHECK(syncd_conflict_find("Nintendo DS", stem, base, "NDS", file, two) && !two[1].by[0] && !two[1].where[0] &&
+		      !two[1].mine, "a version no handheld's Play Time holds: no maker (%s)", two[1].where);
+		CHECK(syncd_conflict_pick("Nintendo DS", stem, base, &two[0]), "and the newer kept");
+
+		/* Two copies of one file (made on two devices): one version */
+		snprintf(q, sizeof q, "%s/Race.srm", sd);
+		put(q, "here", 900);
+		snprintf(p, sizeof p, "%s/Race.zip.auto.state", td);
+		put_state(p, "here", 880, q);
+		snprintf(q, sizeof q, "%s/Race.sync-conflict-20261212-080000-3TAAKFN.srm", sd);
+		put(q, "there", 100);
+		snprintf(p, sizeof p, "%s/Race.zip.auto.sync-conflict-20261212-080001-3TAAKFN.state", td);
+		put_state(p, "there", 90, q);
+		snprintf(p, sizeof p, "%s/Race.zip.auto.sync-conflict-20261212-080009-P2CYCTS.state", td);
+		put_state(p, "there", 90, q);
+		snprintf(p, sizeof p, "%s/3TAAKFN.txt", ld);
+		if ((lf = fopen(p, "a"))) {
+			fprintf(lf, "sess\t%lld.77.NDS\tRace.zip\t60\tquit\n", now - 140);
+			fclose(lf);
+		}
+		snprintf(key, sizeof key, "sess.%lld.91.NDS\tRace.zip", now - 950);
+		db_set_str(db_lib(), key, "100\tquit");
+		CHECK(syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) &&
+		      !strcmp(two[0].by, "3TAAKFN") && strstr(two[0].state, "3TAAKFN") && two[1].mine,
+		      "two copies of one version count once: %s, %s", two[0].state, two[1].state);
 		{
 			pthread_t t1, t2;
 
-			snprintf(p, sizeof p, "%s/Race.srm", sd);
-			put(p, "here", 900);
-			snprintf(p, sizeof p, "%s/Race.sync-conflict-20261212-080000-3TAAKFN.srm", sd);
-			put(p, "there", 100);
-			snprintf(p, sizeof p, "%s/Race.zip.auto.state", td);
-			put(p, "here", 900);
-			snprintf(p, sizeof p, "%s/Race.zip.auto.sync-conflict-20261212-080001-3TAAKFN.state", td);
-			put(p, "there", 90);
+			/* As Sync's thread and the launcher's may ask at once: the
+			 * other's version first, under its own name after a pick */
+			CHECK(syncd_conflict_pick("Nintendo DS", "Race", "Race.zip", &two[0]), "the other's picked");
+			snprintf(q, sizeof q, "%s/Race.sync-conflict-20261212-090000-3TAAKFN.srm", sd);
+			put(q, "here 2", 880);
+			snprintf(p, sizeof p, "%s/Race.zip.auto.sync-conflict-20261212-090001-3TAAKFN.state", td);
+			put_state(p, "here 2", 870, q);
+			snprintf(key, sizeof key, "sess.%lld.92.NDS\tRace.zip", now - 890);
+			db_set_str(db_lib(), key, "30\tquit");
 			pthread_create(&t1, NULL, race_lookup, NULL);
 			pthread_create(&t2, NULL, race_lookup, NULL);
 			pthread_join(t1, NULL);
@@ -995,13 +1315,13 @@ int main(int argc, char **argv)
 		}
 		/* The pick's copy gone between the question and the pick: nothing
 		 * moved by its old name, the save here as it was */
-		CHECK(syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) &&
-		      !strcmp(two[0].f.by, "3TAAKFN"), "asked again");
-		snprintf(p, sizeof p, "%s/%s", sd, two[0].save);
+		CHECK(syncd_conflict_find("Nintendo DS", "Race", "Race.zip", "NDS", "Race.zip", two) && two[1].mine,
+		      "asked again");
+		snprintf(p, sizeof p, "%s/%s", sd, two[1].save);
 		unlink(p);
-		CHECK(!syncd_conflict_pick("Nintendo DS", "Race", "Race.zip", &two[0]), "its copy gone: the pick says so");
-		snprintf(p, sizeof p, "%s/Race.srm", sd);
-		CHECK(holds(p, "here"), "and the save here is where it was, not moved to the older copies");
+		CHECK(!syncd_conflict_pick("Nintendo DS", "Race", "Race.zip", &two[1]), "its copy gone: the pick says so");
+		snprintf(p, sizeof p, "%s/Race.zip.auto.state", td);
+		CHECK(begins(p, "there"), "and the state here is where it was, not moved to the older copies");
 	}
 #endif
 

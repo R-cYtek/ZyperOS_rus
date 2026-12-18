@@ -7,14 +7,19 @@ CHECKS += check-usbowner
 #| retry rule after a failed one, never takes an answer from before it for its own, says a late job,
 #| asks nothing with no owner, and makes File Transfer's fresh link a `reconnect` request; usbdrive's
 #| binds (`gbind.c`) are asked and waited for, the `UDC` file never written, and written as before with
-#| no owner (the Pixel 2); and plastron's Brick and Smart Pro (`tools/usbowner-board-check.sh`): no other
-#| writer of the controller there, usbrole in both images with the Brick's defaults; and where the
-#| launcher binds the gadget itself (`src/device/pixel2.c`'s Pixel 2, R36S, G350 and Smart Pro S),
-#| the gadget it binds (`RK_GADGET`) is the one its image's start script makes
+#| no owner (the Pixel 2); and plastron's Brick, Smart Pro and Smart Pro S
+#| (`tools/usbowner-board-check.sh`): no other writer of the controller there, usbrole in each image
+#| with the Brick's defaults or the Smart Pro S's own (a device port for good), the launcher's
+#| owner folder (`brick.c`, the Smart Pro S's `RK_LINK_OWNER`) usbrole's; and on
+#| `src/device/pixel2.c`'s Pixel 2, R36S, G350 and Smart Pro S, the gadget the launcher binds or
+#| names to its owner (`RK_GADGET`) is the one its image's start script makes, and each that names
+#| an owner (`RK_LINK_OWNER`: the Smart Pro S, the G350) asks in usbrole's folder, its board's
+#| `LINK_GADGET` that gadget
 
 check-usbowner: build-native/usbowner-check
 	@./build-native/usbowner-check
 	@sh tools/usbowner-board-check.sh
+	@sh tools/rg35xxsp-owner-check.sh
 
 build-native/usbowner-check: tools/usbowner-check.c src/gadget.c src/gadget.h src/hwput.c src/hwput.h src/klog.c \
 		src/cablefresh.c src/cablefresh.h src/linkowner.c src/linkowner.h src/linksteps.c \

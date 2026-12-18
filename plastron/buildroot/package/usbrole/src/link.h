@@ -153,4 +153,24 @@ const char *ul_peer_name(int peer);
 const char *ul_job_name(int job);
 const char *ul_verb_name(int verb);
 
+/* How usbrole runs a port, from what it found on the board at its start and
+ * the board's defaults (/etc/default/usbrole):
+ *
+ *  - UL_START_ROLE: a role to set and something to follow it by: a role
+ *    switch (/sys/class/usb_role) or Allwinner's otg manager, and the PHY's
+ *    USB-HOST cable, the PMIC's Type-C state (PIN=cc) or a fixed ROLE=;
+ *  - UL_START_LINK: no role to set, the gadget's link all there is to
+ *    follow (LINK_GADGET named): a port the board holds a device for good
+ *    (ROLE=device) whatever else the kernel gives (an extcon's USB-HOST
+ *    cable, whose role the kernel's own driver follows), or a Type-C port
+ *    (PIN=cc) whose kernel has no otg manager;
+ *  - UL_START_STOP: neither, so nothing to do: said once, and init's
+ *    respawn waits behind usbrole's sleep.
+ *
+ * role_file: a role switch or otg manager was found; host_pin: the PHY's
+ * USB-HOST cable; scope: PIN=cc's state file; fixed: ROLE= ("host",
+ * "device", "demand"), NULL for none; link: LINK_GADGET named */
+enum { UL_START_ROLE, UL_START_LINK, UL_START_STOP };
+int ul_start(int role_file, int host_pin, int scope, const char *fixed, int link);
+
 #endif

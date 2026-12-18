@@ -80,9 +80,11 @@ impl Release {
     }
 
     /// The device's card image: ZyperOS-v0.1.0-pixel2.img.xz or
-    /// ZyperOS-v0.1.0-brick.img.xz
+    /// ZyperOS-v0.1.0-brick.img.xz. A handheld another's image carries has
+    /// none of its own: its card is written from that one's (the Brick
+    /// Pro's from the Brick's), as an image file chosen for it is
     pub fn asset(&self, device: Device) -> Result<&Asset, String> {
-        let want = format!("ZyperOS-v{}-{}.img.xz", self.version(), device.id());
+        let want = format!("ZyperOS-v{}-{}.img.xz", self.version(), device.image().id());
         self.assets
             .iter()
             .find(|a| a.name == want)
@@ -90,11 +92,11 @@ impl Release {
     }
 
     /// The devices this release has a card image for, from its files' names,
-    /// in the page's order. A device this installer doesn't know is left out:
-    /// it can't tell its card or write it; and so is a handheld another's
-    /// image carries (the Brick Pro), which has no image of its own
+    /// in the page's order: a handheld another's image carries with it (the
+    /// Brick Pro with the Brick). A device this installer doesn't know is
+    /// left out: it can't tell its card or write it
     pub fn devices(&self) -> Vec<Device> {
-        Device::all().filter(|&d| !d.carried() && self.asset(d).is_ok()).collect()
+        Device::all().filter(|&d| self.asset(d).is_ok()).collect()
     }
 
     /// The file `name` of this release, if it has one
@@ -499,6 +501,28 @@ mod tests {
         assert!(release("v0.2.0", &["ZyperOS-v0.2.0-pixel2.img.xz"]).asset(dev("brick")).is_err());
     }
 
+    /// A handheld another's image carries comes with that image: 1.1.2-rc.3
+    /// has the Brick's image and none named for the Brick Pro, and its
+    /// "Latest release" is the Brick Pro's too, downloaded as the Brick's
+    /// file. Without the carrier's image, neither is offered
+    #[test]
+    fn a_carried_handheld_takes_its_carriers_image() {
+        let r = release(
+            "v1.1.2-rc.3",
+            &["SHA256SUMS", "ZyperOS-v1.1.2-rc.3-brick.img.xz", "ZyperOS-v1.1.2-rc.3-r36s.img.xz"],
+        );
+        assert_eq!(r.devices(), vec![dev("brick"), dev("r36s"), dev("brickpro"), dev("rgb20s")]);
+        assert_eq!(r.asset(dev("brickpro")).unwrap().name, "ZyperOS-v1.1.2-rc.3-brick.img.xz");
+        assert_eq!(r.asset(dev("rgb20s")).unwrap().name, "ZyperOS-v1.1.2-rc.3-r36s.img.xz");
+        for d in Device::all().filter(|d| d.carried()) {
+            assert_eq!(r.asset(d).unwrap().name, r.asset(d.image()).unwrap().name, "{d:?}");
+        }
+        let pixel = release("v1.1.2", &["ZyperOS-v1.1.2-pixel2.img.xz"]);
+        assert_eq!(pixel.devices(), vec![dev("pixel2")]);
+        let e = pixel.asset(dev("brickpro")).unwrap_err();
+        assert!(e.contains("ZyperOS-v1.1.2-brick.img.xz"), "{e}");
+    }
+
     #[test]
     fn offers_the_devices_the_release_has_an_image_for() {
         // 1.0.5 as GitHub has it: the Pixel 2 only, with its update files
@@ -512,7 +536,7 @@ mod tests {
         assert_eq!(r.devices(), vec![dev("pixel2")]);
         // Both, in the page's order whatever the release's
         let both = release("v1.1.0", &["ZyperOS-v1.1.0-brick.img.xz", "SHA256SUMS", "ZyperOS-v1.1.0-pixel2.img.xz"]);
-        assert_eq!(both.devices(), vec![dev("pixel2"), dev("brick")]);
+        assert_eq!(both.devices(), vec![dev("pixel2"), dev("brick"), dev("brickpro")]);
         // Only an image counts: the Brick's sources, update files or an
         // image of another version are no image to download
         let not = release(
@@ -521,8 +545,9 @@ mod tests {
               "ZyperOS-brick-update.txt", "ZyperOS-v1.0.9-brick.img.xz", "ZyperOS-v1.1.0-brick.img", "ZyperOS-v1.1.0-Brick.img.xz"],
         );
         assert_eq!(not.devices(), vec![dev("pixel2")]);
-        // A device this installer doesn't know, one another's image carries
-        // (no image of its own), and a release with no image
+        // A device this installer doesn't know, a file named for one another's
+        // image carries (it has no image of its own), and a release with no
+        // image
         assert_eq!(release("v1.2.0", &["ZyperOS-v1.2.0-tg4070.img.xz"]).devices(), vec![]);
         assert_eq!(release("v1.2.0", &["ZyperOS-v1.2.0-brickpro.img.xz"]).devices(), vec![]);
         assert_eq!(release("v1.2.0", &["SHA256SUMS", "ZyperOS-Installer-1.2.0-macOS.zip"]).devices(), vec![]);
@@ -736,7 +761,7 @@ mod tests {
         let r = release_for(&base, "0.2.0-kit.1").unwrap();
         assert_eq!(r.version(), "0.2.0-kit.1");
         assert!(!r.published(), "a kit is never a published release");
-        assert_eq!(r.devices(), vec![dev("brick")]);
+        assert_eq!(r.devices(), vec![dev("brick"), dev("brickpro")]);
         let path = download(&r, r.asset(dev("brick")).unwrap(), &dir, &mut |_| {}, &|| false).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), image);
         assert_eq!(release_for(&base, "0.2.0-kit.2").unwrap_err(), NO_RELEASE, "a draft");

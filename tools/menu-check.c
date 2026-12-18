@@ -769,8 +769,8 @@ static void zyperos_menu_online(void)
 	/* ONE ROW, DOWNLOADS, where Scraper was (and Box Art before it): the
 	 * runs, Video Snaps and SteamGridDB's key behind it (my pick in the
 	 * downloads lab, 2026-11-19: one door; DESIGN.md 11.53). The two
-	 * accounts are Connections' rows, each row the account's page (the
-	 * accounts lab, 2026-12-09), and the Achievements row is gone. */
+	 * accounts are Connections' rows (the accounts lab, 2026-12-09),
+	 * RetroAchievements' opening its page, and the Achievements row is gone. */
 	printf("the Downloads row and its screen:\n");
 	ck(PM_SCRAPER == PM_RANDOM + 1 && sys_menu_tab_of(PM_SCRAPER) == PT_GAMES,
 	   "Downloads is in Games, under Random Game");
@@ -865,6 +865,25 @@ static void zyperos_menu_online(void)
 		ck(!pr[0].live && !strcmp(val(&pr[0]), "Not in this build"), "a build without its key says so");
 	}
 	{
+		menu_row pr[RAP_ROWS];
+		rap_row pid[RAP_ROWS];
+		char v[96];
+		int m;
+
+		sys_menu_ra_value(NULL, false, v, sizeof v);
+		m = sys_menu_ra_rows(v, true, pr, pid);
+		ck(m == RAP_ROWS && pid[0] == RAP_ACCOUNT && pr[0].live && !strcmp(lbl(&pr[0]), "Account") &&
+		   !strcmp(val(&pr[0]), "Sign in"), "RetroAchievements' page: Account first, Sign in with none");
+		ck(pid[1] == RAP_PROGRESS && pr[1].live && !strcmp(lbl(&pr[1]), "Progress Pop-ups") &&
+		   !strcmp(val(&pr[1]), "On"), "then Progress Pop-ups, On");
+		sys_menu_ra_rows(v, false, pr, pid);
+		ck(!strcmp(val(&pr[1]), "Off"), "Off when it is");
+		sys_menu_ra_value("eric", false, v, sizeof v);
+		ck(!strcmp(v, "Linked as eric"), "signed in: Linked as and the name");
+		sys_menu_ra_value("eric", true, v, sizeof v);
+		ck(!strcmp(v, "Sign in again"), "refused: Sign in again, whoever it was");
+	}
+	{
 		menu_row sr[SG_ROWS];
 		sg_row ids[SG_ROWS];
 		const char *masked = "\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2" "1a2b";
@@ -907,6 +926,60 @@ static void zyperos_menu_online(void)
 		   "Delete All last, with what it gives back");
 	}
 
+	/* Report a Bug (src/report_screen.h, DESIGN.md 11.84): right after
+	 * About ZyperOS, in the About tab; it needs nothing to open (no Wi-Fi is
+	 * the code alone), so it is live in every state, says nothing in its
+	 * value column, and opens a screen, so it is plain. */
+	printf("the Report a Bug row:\n");
+	ck(!strcmp(rows[PM_REPORT].label, "Report a Bug"), "it is there");
+	ck(rows[PM_REPORT].live, "and live with the radio down and nobody signed in");
+	ck(!rows[PM_REPORT].value, "and says nothing in the value column");
+	ck(PM_REPORT == PM_ABOUT + 1 && sys_menu_tab_of(PM_REPORT) == PT_ABOUT,
+	   "and sits right after About ZyperOS, in About");
+	ck(b.sound[PM_REPORT] == 0, "a row that opens a screen is plain");
+
+	/* Suggest an Idea (src/report_screen.h, DESIGN.md 11.86): right after
+	 * Report a Bug, on every build, live, nothing in its value column, a
+	 * screen, so plain */
+	printf("the Suggest an Idea row:\n");
+	ck(!strcmp(rows[PM_IDEA].label, "Suggest an Idea"), "it is there");
+	ck(rows[PM_IDEA].live && !rows[PM_IDEA].value, "live, and nothing in its value column");
+	ck(PM_IDEA == PM_REPORT + 1 && sys_menu_tab_of(PM_IDEA) == PT_ABOUT, "and sits right after Report a Bug, in About");
+	ck(b.sound[PM_IDEA] == 0, "a row that opens a screen is plain");
+
+	/* Test This Build (src/testbuild_screen.h, DESIGN.md 11.85): About's
+	 * first row on a test build alone, live, its value the build's name in
+	 * accent-ink, plain */
+	printf("the Test This Build row:\n");
+	ck(!strcmp(rows[PM_TEST].label, "Test This Build"), "it is there on a test build");
+	ck(rows[PM_TEST].live && b.sound[PM_TEST] == 0, "live, and plain");
+	ck(PM_TEST == PM_ABOUT - 1 && sys_menu_tab_of(PM_TEST) == PT_ABOUT, "and sits before About ZyperOS, in About");
+	ck(b.vcol[PM_TEST] == SM_VCOL_INK, "its value in accent-ink");
+	{
+		int k, ink = 0;
+
+		for (k = 0; k < n; k++) ink += b.vcol[k] != 0;
+		ck(ink == 1, "and no other row's");
+	}
+	{
+		menu_row tr[MENU_MAX_ROWS];
+		menu_bufs tb;
+		const char *th;
+		pm_row tab[PM_ROWS];
+		int tn;
+
+		u.test_build = "rc.3";
+		tn = sys_menu_build(&u, tr, &tb, &th);
+		ck(tn == n && !strcmp(val(&tr[PM_TEST]), "rc.3"), "its value the build's name");
+		u.test_build = NULL;
+		u.no_test_build = true;
+		tn = sys_menu_build(&u, tr, &tb, &th);
+		ck(tn == n - 1 && !has_label(tr, tn, "Test This Build"), "not a test build: no row");
+		tn = sys_menu_tab_rows(&u, PT_ABOUT, tab);
+		ck(tab[0] == PM_ABOUT, "and About ZyperOS leads About again");
+		u.no_test_build = false;
+	}
+
 	/* Controls needs nothing of the device - no network, no account, no
 	 * card - so it is live in every state this menu can be in, and it sits
 	 * with About at the end where the rows you only read live. */
@@ -914,7 +987,8 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_CONTROLS].label, "Controls"), "it is there");
 	ck(rows[PM_CONTROLS].live, "and live with the radio down and nobody signed in");
 	ck(!rows[PM_CONTROLS].value, "and says nothing in the value column");
-	ck(PM_CONTROLS == PM_TOUR - 1, "and sits just above Show Tutorial");
+	ck(PM_CONTROLS == PM_TOUR - 1 && PM_CONTROLS == PM_IDEA + 1,
+	   "and sits between Suggest an Idea and Show Tutorial");
 
 	/* The tutorial again (DESIGN.md 11.10): drawn from shapes, so it needs
 	 * no library, no network and no account, and it sits between the two
@@ -948,10 +1022,13 @@ static void zyperos_menu_online(void)
 		tn = sys_menu_tab_rows(&u, PT_ABOUT, tab);
 		ck(dn == n - 1 && !has_label(dr, dn, "Developer Tools") && !strcmp(dr[dn - 1].label, "Show Tutorial"),
 		   "Developer Mode off: no row, and Show Tutorial closes About again");
-		ck(tn == 3 && tab[tn - 1] == PM_TOUR, "About's tab is its three rows");
+		ck(tn == 6 && tab[0] == PM_TEST && tab[1] == PM_ABOUT && tab[2] == PM_REPORT && tab[3] == PM_IDEA &&
+		   tab[tn - 1] == PM_TOUR,
+		   "About's tab on a test build is its six rows, Test This Build first, Report a Bug and Suggest an Idea "
+		   "after About ZyperOS");
 		u.no_devtools = false;
 		tn = sys_menu_tab_rows(&u, PT_ABOUT, tab);
-		ck(tn == 4 && tab[tn - 1] == PM_DEVTOOLS, "with it on, four, Developer Tools last");
+		ck(tn == 7 && tab[tn - 1] == PM_DEVTOOLS, "with it on, seven, Developer Tools last");
 		/* The Developer Mode row and this one go together on a release
 		 * image (sysmenu_screen.c's devtools_offered): neither without it */
 		u.no_developer = true;
@@ -987,7 +1064,7 @@ static void zyperos_menu_online(void)
 	ck(!strcmp(rows[PM_CHANNEL].label, "Update Channel"), "it is there");
 	ck(rows[PM_CHANNEL].live && !strcmp(val(&rows[PM_CHANNEL]), "Stable"), "live, and Stable as it ships");
 	ck(b.sound[PM_CHANNEL] == MENU_SND_RING, "a switch's sound, round its two values");
-	ck(sys_menu_tab_of(PM_CHANNEL) == PT_SYSTEM && PM_CHANNEL == PM_ABOUT - 1,
+	ck(sys_menu_tab_of(PM_CHANNEL) == PT_SYSTEM && PM_CHANNEL == PM_TEST - 1,
 	   "and closes System, the tab before About");
 	u.update_test = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
@@ -1782,6 +1859,16 @@ static void radio_less(void)
 	n = sys_menu_build(&u, rows, &b, &heading);
 	for (i = 0; i < n && strcmp(rows[i].label, "USB Accessories"); i++) ;
 	ck(i < n && rows[i].value && !strcmp(rows[i].value, "Ask"), "and Ask, the default");
+	u.usb_demand = true;
+	u.usb_host = false;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0; i < n && strcmp(rows[i].label, "USB Accessories"); i++) ;
+	ck(i < n && rows[i].value && !strcmp(rows[i].value, "Off"), "demand-host port: USB Accessories reads Off");
+	u.usb_host = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	for (i = 0; i < n && strcmp(rows[i].label, "USB Accessories"); i++) ;
+	ck(i < n && rows[i].value && !strcmp(rows[i].value, "On"), "and On when active");
+	u.usb_demand = u.usb_host = false;
 	u.no_usb_wait = false;
 	u.no_usb_power = true;
 	n = sys_menu_build(&u, rows, &b, &heading);
@@ -4121,6 +4208,37 @@ static void lights_row(void)
 		n = sys_menu_lights_rows(LIGHTS_ALL, 0, page, ids);
 		ck(n == 0 && !strcmp(side_lights_value(LIGHTS_ALL, 0, buf, sizeof buf), "Off"),
 		   "no lights: no rows");
+	}
+
+	/* One light whose tree names its colours (the R36S's): under the
+	 * parts, a rule and Color with the colour at rest; Red changes no part
+	 * and the count says nothing of it. Its low colour by the board: one
+	 * named, its name; two (the board's not known), "Green or Blue", never
+	 * one of them */
+	{
+		const side_lights one = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER);
+		const side_one rg = { 7, 2, 0 }, rb = { 7, 4, 0 }, either = { 7, 2, 4 };   /* DS_ACCENT: red 7th, green 2nd, blue 4th */
+		const side_lights red = side_one_put(LIGHTS_DEFAULT, true);
+		menu_row rest[LIGHTS_REST_ROWS];
+		int rids[LIGHTS_REST_ROWS];
+
+		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, rg, rest, rids);
+		ck(n == 2 && rids[0] == LR_NONE && !rest[0].label && !rest[0].live && rids[1] == LR_ONE && rest[1].live,
+		   "a rule, then Color");
+		ck(!strcmp(lbl(&rest[1]), "Color") && !strcmp(val(&rest[1]), "Green"),
+		   "a board whose light is green low: Color Green on a new card, as the light always was");
+		n = sys_menu_lights_one_rows(red, rg, rest, rids);
+		ck(n == 2 && !strcmp(val(&rest[1]), "Red"), "Red: says Red");
+		ck(!strcmp(side_lights_value(red, one, buf, sizeof buf), "All on"), "LED Lights' value counts the parts alone");
+		n = sys_menu_lights_rows(red, one, page, ids);
+		ck(n == 4 && !strcmp(val(&page[0]), "On") && !strcmp(val(&page[3]), "On"), "the parts' rows as they were");
+		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, rb, rest, rids);
+		ck(n == 2 && !strcmp(val(&rest[1]), "Blue"), "a board whose light is blue low: Blue");
+		n = sys_menu_lights_one_rows(LIGHTS_DEFAULT, either, rest, rids);
+		ck(n == 2 && !strcmp(val(&rest[1]), "Green or Blue"),
+		   "a card that does not say the board's colour: Green or Blue, never Green alone");
+		n = sys_menu_lights_one_rows(red, either, rest, rids);
+		ck(n == 2 && !strcmp(val(&rest[1]), "Red"), "and Red there too");
 	}
 
 	/* RGB lights (DESIGN.md 11.27): under the parts, a rule and the look at

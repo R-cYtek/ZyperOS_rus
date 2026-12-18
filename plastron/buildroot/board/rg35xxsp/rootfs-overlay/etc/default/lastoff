@@ -1,0 +1,7 @@
+# plastron's lastoff (package/zyperos/zyperos-lastoff), the last step of a
+# power-off ZyperOS asked for, on the Anbernic RG35XX SP: the AXP717's USB
+# input, the charger's online file to read last. With a charger in by the
+# end, the SP restarts instead, and ZyperOS finds launch.sh's off-pending
+# and the cable and shows its charging screen (sd/rg35xxsp/device.sh,
+# HAS_OFF_PENDING).
+ONLINE=/sys/class/power_supply/axp20x-usb/online

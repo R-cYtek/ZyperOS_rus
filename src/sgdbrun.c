@@ -14,11 +14,17 @@
 
 #include "artscrape.h"
 #include "artshrink.h"
+#include "card2io.h"
 #include "fileio.h"
 #include "monoclock.h"
 #include "net.h"
 #include "sgdb.h"
 
+/* A cover for the second card comes here first: curl writes by a path and
+ * follows a link, so it is copied on from RAM (card2io_place) */
+#ifndef SGDB_RAM
+#define SGDB_RAM "/tmp/zyperos-sgdb-cover"
+#endif
 #ifndef SGDB_TMP
 #define SGDB_TMP "/tmp/zyperos-sgdb-reply.json"
 #endif
@@ -87,7 +93,8 @@ bool sgdb_run_begin(const char *stem, const char *dest)
 	sgdb_title(stem, g.want, sizeof g.want);
 	if (!g.want[0]) return false;
 	if (snprintf(g.dest, sizeof g.dest, "%s", dest) >= (int)sizeof g.dest ||
-	    snprintf(g.got, sizeof g.got, "%s.sgdb", dest) >= (int)sizeof g.got) {
+	    (card2io_rel(dest) ? snprintf(g.got, sizeof g.got, "%s", SGDB_RAM)
+	                       : snprintf(g.got, sizeof g.got, "%s.sgdb", dest)) >= (int)sizeof g.got) {
 		memset(&g, 0, sizeof g);
 		return false;
 	}
@@ -221,14 +228,27 @@ int sgdb_run_step(void)
 			return -1;
 		}
 		/* A 200 with a page in it is not a cover. */
-		if (!art_is_cover(g.got) || rename(g.got, g.dest) != 0) {
+		if (!art_is_cover(g.got)) {
 			say("cover: %s - not a PNG or JPEG, not kept", art_answer());
 			unlink(g.got);
 			g.phase = G_FAIL;
 			return -1;
 		}
+		/* Over the cover there, from beside it; onto the second card from
+		 * RAM, refused through a link (card2io_place) */
+		{
+			char part[SGDB_PATH_MAX + 8];
+
+			snprintf(part, sizeof part, "%s.part", g.dest);
+			if (!card2io_place(g.got, part, g.dest)) {
+				say("cover: %s - could not be put in its place", art_answer());
+				unlink(g.got);
+				g.phase = G_FAIL;
+				return -1;
+			}
+		}
 		say("cover: %s, %ld bytes", art_answer(),
-		    stat(g.dest, &st) == 0 ? (long)st.st_size : 0L);
+		    card2io_stat(g.dest, &st) == 0 ? (long)st.st_size : 0L);
 		g.got[0] = '\0';
 		/* To the size the shelf draws, and to PNG */
 		art_shrink(g.dest);

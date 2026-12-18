@@ -21,7 +21,10 @@ in config/handhelds:
     stand-in Diatom told nothing;
   - B: back to the menu, the game still paused (no RESUME);
   - B again: the menu closes and the game goes on (RESUME).
-And as the host's own profile, which has no table: no Screen Colors row.
+And as the host's own profile, which has no table, and as a handheld whose
+profile says its display has none (screen_colors false: the RG35XX SP's
+kernel has no gamma table): no Screen Colors row. Which one has a table is
+each profile's own word (tools/ingame-colors-facts.c), never its name.
 
 Over your PICO-8 too (1.1.0-rc.8, its menu on the game's tabs): the real
 launcher as portkeys starts it over the program (--port-menu PICO8 CART),
@@ -166,7 +169,7 @@ def drawn(logp, text):
                for line in logp.read_text(errors='replace').splitlines())
 
 
-def walk(binary, desk, tmp, card, device):
+def walk(binary, desk, tmp, card, device, table):
     """One start on `card` as `device`, into the game, and the walk"""
     name = device
     sock = Path(tempfile.gettempdir()) / f'zyperos-gmcolors-{os.getpid()}-{name}.sock'
@@ -183,7 +186,6 @@ def walk(binary, desk, tmp, card, device):
     env.pop('ZYPEROS_HEADLESS', None)
     diatom = Diatom(dsock)
     logp = tmp / f'{name}.log'
-    table = device != 'desktop'
     with open(logp, 'w') as log:
         p = subprocess.Popen([str(binary), '--device', device], env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -253,7 +255,7 @@ def walk(binary, desk, tmp, card, device):
     return logp
 
 
-def pico8_walk(binary, desk, tmp, base, device):
+def pico8_walk(binary, desk, tmp, base, device, table):
     """The menu over your PICO-8 as portkeys starts it, as `device`, and
     its Screen Colors"""
     dw = module('deskwalk', ROOT / 'tools/deskwalk.py')
@@ -275,7 +277,6 @@ def pico8_walk(binary, desk, tmp, base, device):
     env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
                ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_FLAG_DIR=str(flags))
     env.pop('ZYPEROS_HEADLESS', None)
-    table = device != 'desktop'
     procs = []
 
     def start(name, args):
@@ -350,10 +351,24 @@ def pico8_walk(binary, desk, tmp, base, device):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--binary', default=str(ROOT / 'build-native/zyperos'))
+    ap.add_argument('--facts', default=str(ROOT / 'build-native/ingame-colors-facts'),
+                    help='each profile\'s id and whether its display has a table (tools/ingame-colors-facts.c)')
     args = ap.parse_args()
     binary = Path(args.binary)
     if not binary.is_file():
         print(f'check-ingame-colors: {binary} missing (make native)')
+        return 1
+    r = subprocess.run([args.facts], capture_output=True, text=True)
+    if r.returncode != 0 or not r.stdout.strip():
+        print(f'check-ingame-colors: {args.facts} gave no facts: {r.stderr.strip()}')
+        return 1
+    tables = {}
+    for line in r.stdout.splitlines():
+        hid, has = line.split()
+        tables[hid] = has == '1'
+    missing = [d for d in ids() + ['desktop'] if d not in tables]
+    if missing:
+        print(f'check-ingame-colors: {args.facts} has no line for {", ".join(missing)}')
         return 1
     desk = module('desk', ROOT / 'tools/desk')
     rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
@@ -369,8 +384,8 @@ def main():
             card = tmp / device
             shutil.copytree(base, card, symlinks=True)
             game_left_running(card)
-            walk(binary, desk, tmp, card, device)
-            pico8_walk(binary, desk, tmp, base, device)
+            walk(binary, desk, tmp, card, device, tables[device])
+            pico8_walk(binary, desk, tmp, base, device, tables[device])
     finally:
         if not fails:
             shutil.rmtree(tmp, ignore_errors=True)

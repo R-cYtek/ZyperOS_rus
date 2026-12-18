@@ -1,9 +1,30 @@
-# The BatleXP G350's single top USB-C port: proven on real hardware
-# (2026-12-07) that u2phy_otg permanently reads USB-HOST=1 with no cable
-# plugged in (ID grounded on PCB, matching stock rk3326-batlexp-linux.dtb,
-# which disables u2phy_otg), and charging feeds an external charger IC
-# (dc-charger/online=1, rk817-charger/online=0, in=0 V). Hold the port in
-# device mode so charging and PC USB gadget connections work safely; no
-# FED_GADGET or FED_INPUT_UA because u2phy_otg is disabled and RK817's input
-# is unpowered.
-ROLE=device
+# The BatleXP G350's single top USB-C port: cold device default (0 V) with
+# demand-driven sticky host mode (ROLE=demand). Proven on real BatleXP G350
+# hardware and G350 MB V2.0 PCB teardown photos (2026-12-07, 2026-12-13,
+# 2026-12-14):
+# - external ME4057AN linear charger (U9) sits behind an active USB-C path
+#   (U4016/Q4/U4017/Q20), leaving RK817's USB_IN at 0 V and reporting external
+#   power via dc-charger/online (gpio0 PB3 = 1 on charger/PC, 0 otherwise);
+# - u2phy_otg permanently reads ID grounded (A) with no cable plugged in across
+#   all 128 GPIOs and 6 SARADC channels, so u2phy_otg stays disabled;
+# - in cold device mode ("none" idle, "device" on external power with usb_midu
+#   off via otg_switch -> vcc9-supply), USB-A to USB-C connects 100% (5/5),
+#   powered-off C-to-C connects 100% (4/4), and powered-on C-to-C connects
+#   ~55% (16/29 combined across role=device 14/23 and role=none 2/6, with
+#   0/29 Mac UFP loops and zero idle boost draw);
+# - LINK_GADGET gives usbrole sole ownership of px2/UDC and soft_connect so it
+#   probes computer vs charger on incoming dc-charger power (enabling Computer
+#   Connected, Flash Drive, and Developer Mode SSH on any screen);
+# - ROLE=demand enters host mode (4.991 V via otg_switch/usb_midu) when the
+#   player turns MENU > Connections > USB Accessories On, stays host for Wi-Fi
+#   dongles (including usb_modeswitch CD-ROM -> WLAN re-enumeration), and
+#   returns automatically to cold device ("none") on dongle unplug, external 5 V,
+#   Mac host enumeration, or Off.
+ROLE=demand
+SUPPLY=dc-charger
+LINK_GADGET=/sys/kernel/config/usb_gadget/px2
+
+# Diagnostics logged on state change (package/usbrole, log_facts), read only
+FACTS_REGULATORS="usb_midu otg_switch LDO_REG9"
+FACTS_PX30_USB2PHY=0xff2c0000
+FACTS_DWC2=0xff300000

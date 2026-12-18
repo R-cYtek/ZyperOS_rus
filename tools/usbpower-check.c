@@ -281,8 +281,22 @@ int main(void)
 		CHECK(!strcmp(mt, "ask\n"), "the mode reads \"%s\"", mt);
 		unlink(mp);
 	}
-	unlink(path);
+	/* Demand-driven host mode toggle, written whole */
+	CHECK(usbpower_demand(dir, true), "host demand on not written");
 	snprintf(path, sizeof path, "%s/host", dir);
+	if ((fp = fopen(path, "r"))) {
+		if (!fgets(text, sizeof text, fp)) text[0] = '\0';
+		fclose(fp);
+	}
+	CHECK(!strcmp(text, "on\n"), "host demand on reads \"%s\"", text);
+	CHECK(usbpower_demand(dir, false), "host demand off not written");
+	if ((fp = fopen(path, "r"))) {
+		if (!fgets(text, sizeof text, fp)) text[0] = '\0';
+		fclose(fp);
+	}
+	CHECK(!strcmp(text, "off\n"), "host demand off reads \"%s\"", text);
+	unlink(path);
+	snprintf(path, sizeof path, "%s/state", dir);
 	unlink(path);
 	rmdir(dir);
 

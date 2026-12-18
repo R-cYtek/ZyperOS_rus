@@ -10,10 +10,12 @@
  * wifi.log.1 (the Wi-Fi supplicant's joins and drops, on the Pixel 2),
  * syncthing.log (Sync's engine's own, src/syncd.c, its end),
  * card-check.txt (what the card check after a dirty power-off found, from
- * plastron's datapart), crash-*.txt (a panic's or a reset's report, from
+ * plastron's datapart), second-card-check.txt (the same for the second
+ * card, from plastron's cardslot), crash-*.txt (a panic's or a reset's report, from
  * plastron's crashlog), an about.txt the caller writes, the ports' own logs
  * (LOGPACK_PORT_LOGS below), gzipped into one tar by the device's own tar.
- * Over The Hare's Download logs button is the one caller.
+ * Over The Hare's Download logs button, Developer Tools' Logs page and
+ * MENU > About > Report a Bug (src/report_screen.c) are its callers.
  *
  * MASKED ON THE WAY OUT, never on the card. A log names the Wi-Fi network,
  * the headset, and the RetroAchievements and ScreenScraper accounts - nothing
@@ -101,6 +103,19 @@ extern const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS];
  * outside the Ports folder goes out. */
 #define LOGPACK_PORT_LOGS 10
 
+/* The logs a port's first-time setup writes beside its log.txt, which its
+ * log.txt does not hold: the step that failed is only there. TMNT:
+ * Shredder's Revenge's texture repack writes repack.log; the GameMaker
+ * ports' patcher (Shovel Knight Pocket Dungeon, Dokimon) patchlog.txt and,
+ * on an error, patcherr.txt. A failed setup says only "Fatal error
+ * performing first time setup" on screen and in log.txt (2026-12-17, a
+ * Brick after an update: no log of the step was left). Each goes in as
+ * log.txt does, only where it is a file in the folder of a port whose
+ * log.txt went in, its last LOGPACK_SETUP_TAIL: at most 11 ports x 3 x
+ * 64 KB more before gzip. */
+#define LOGPACK_SETUP_LOGS "repack.log", "patchlog.txt", "patcherr.txt"
+#define LOGPACK_SETUP_TAIL (64L * 1024)
+
 /* Pack `logs_dir`'s zyperos.log files and `about` into `out` (a .tar.gz), with
  * everything inside one folder named `folder`, and `syslog` (logread's text,
  * NULL for none) as system.log, through logpack_syslog, when a line of it is
@@ -108,7 +123,9 @@ extern const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS];
  * update; NULL for none): its log and log.1 as update.log and update.log.1,
  * and the ports' logs from `ports_dir` (the Ports shelf's folder, NULL or one
  * that is not there for none). The staging happens under /tmp and is removed
- * again. False with a reason in `err` when it could not. */
+ * again. False with a reason in `err` when it could not. Any thread, one
+ * pack at a time: a second waits for the first (MENU > About > Report a
+ * Bug packs on a thread of its own). */
 bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
                    const char *about, const char *syslog, const char *const *secrets, int n,
                    const char *folder, const char *out, char *err, size_t en);

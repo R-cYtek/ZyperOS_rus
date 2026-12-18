@@ -330,12 +330,18 @@ static bool same_count(const cheevo *a, const chv_tier *ta, const cheevo *b, con
 	return na && na == nb && !strncmp(a->title, b->title, na);
 }
 
+static bool g_popups = true;
+
+bool chv_progress_popups(void) { return g_popups; }
+void chv_progress_popups_set(bool on) { g_popups = on; }
+
 bool chv_progress_said(int id)
 {
 	const chv_tier *ta = tier_of(id), *tb;
 	const cheevo *a = NULL;
 	int i;
 
+	if (!g_popups) return false;
 	for (i = 0; i < g_n; i++) if (g_ach[i].id == id) { a = &g_ach[i]; break; }
 	if (a && (a->earned || a->earned_now)) return false;
 	if (!a || !ta) return true;

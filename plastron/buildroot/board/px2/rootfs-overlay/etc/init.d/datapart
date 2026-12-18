@@ -20,6 +20,8 @@ DATA_LABEL=PIXEL2
 CHECK_CPU_MAX=
 # Where on the mounted partition the repair's report goes
 CHECK_LOG=.plastron/card-check.txt
+# What fsck.exfat prints, until report puts it in CHECK_LOG
+CHECK_OUT=/tmp/datapart-check
 # What tells the boot screen how far the repair is, where the image has a
 # splash to show it (its package's cardcheck.sh): read on that path only
 CARDCHECK=/usr/share/splash/cardcheck.sh
@@ -99,6 +101,9 @@ create() {
 # What fsck.exfat said and did goes into CHECK_LOG once the partition is
 # mounted (report, below): it is what tells which file a repair took away.
 #
+# `repair refused`: the same repair for a partition the kernel would not
+# mount (mount_data, below), whatever its flag says.
+#
 # On a full card it takes minutes (141,000 files took a player's 237 s) and
 # prints nothing as it goes, so the boot screen shows how far it is: the
 # splash's cardcheck.sh tells the splash its process and how much the card's
@@ -107,24 +112,29 @@ create() {
 # known; it is the same check.
 repair() {
 	local cpu_max=/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq cpu_was= t0 t1 rest rc pid cc=
-	flags=$(od -An -tu1 -j106 -N1 $DATA)
-	[ $(( flags & 2 )) -eq 0 ] && return
+	if [ "$1" = refused ]; then
+		why="the kernel would not mount it"
+	else
+		flags=$(od -An -tu1 -j106 -N1 $DATA)
+		[ $(( flags & 2 )) -eq 0 ] && return
+		why="the card was not shut down cleanly"
+	fi
 	stage C3
-	echo "datapart: $DATA was not unmounted cleanly; checking it" > /dev/kmsg
+	echo "datapart: $DATA: $why; checking it" > ${KMSG:-/dev/kmsg}
 	[ -r $CARDCHECK ] && . $CARDCHECK && cardcheck_begin $DATA ${PART}1 && cc=1
 	if [ -n "$CHECK_CPU_MAX" ] && [ -w $cpu_max ] && read -r cpu_was < $cpu_max; then
 		echo "$CHECK_CPU_MAX" > $cpu_max
 	fi
 	read -r t0 rest < /proc/uptime
-	fsck.exfat -p $DATA > /tmp/datapart-check 2>&1 &
+	fsck.exfat -p $DATA > $CHECK_OUT 2>&1 &
 	pid=$!
 	[ -n "$cc" ] && cardcheck_ask $pid $t0
 	wait $pid
 	rc=$?
 	[ -n "$cpu_was" ] && echo "$cpu_was" > $cpu_max
 	read -r t1 rest < /proc/uptime
-	echo "datapart: fsck.exfat finished with status $rc" > /dev/kmsg
-	echo "status $rc, from ${t0}s to ${t1}s after the kernel started" >> /tmp/datapart-check
+	echo "datapart: fsck.exfat finished with status $rc" > ${KMSG:-/dev/kmsg}
+	echo "status $rc, from ${t0}s to ${t1}s after the kernel started" >> $CHECK_OUT
 	[ -n "$cc" ] && cardcheck_end $rc $t0 $t1
 }
 
@@ -135,14 +145,30 @@ repair() {
 # it, 4 that some was left as it was.
 report() {
 	local log=$MOUNT/$CHECK_LOG
-	[ -f /tmp/datapart-check ] || return 0
+	[ -f $CHECK_OUT ] || return 0
 	mkdir -p "${log%/*}"
 	{
 		[ -f "$log" ] && tail -n 400 "$log"
-		echo "--- $(date '+%Y-%m-%d %H:%M:%S') the card was not shut down cleanly; fsck.exfat -p:"
-		cat /tmp/datapart-check
+		echo "--- $(date '+%Y-%m-%d %H:%M:%S') $why; fsck.exfat -p:"
+		cat $CHECK_OUT
 	} > "$log.new" && mv "$log.new" "$log"
-	rm -f /tmp/datapart-check
+	rm -f $CHECK_OUT
+}
+
+# The games partition mounted. One the kernel refuses though nothing marked
+# it as not unmounted cleanly is damaged in its own records: a computer that
+# wrote on clusters its bitmap called free (a second card's, an R36S's stock
+# card after a Mac indexed it, 2026-12-17: "failed to load alloc-bitmap",
+# EIO), or a fault the flag never saw. It is repaired as a dirty one is,
+# then mounted; what the repair could not mend stays unmounted, as before.
+# ZyperOS cannot start without this partition, and it is ZyperOS's own, so
+# this is not asked, as a second card's repair is (Storage, cardslot).
+# ROCKNIX's automount does the same for its games card (fsck, then mount).
+mount_data() {
+	mount -t exfat -o noatime $DATA $MOUNT && return 0
+	echo "datapart: $DATA would not mount" > ${KMSG:-/dev/kmsg}
+	repair refused
+	mount -t exfat -o noatime $DATA $MOUNT
 }
 
 start() {
@@ -180,7 +206,7 @@ start() {
 	fi
 	mkdir -p $MOUNT
 	stage C1
-	mount -t exfat -o noatime $DATA $MOUNT || return 1
+	mount_data || return 1
 	report
 	# The kernel's random numbers ready at once: last boot's seed from the
 	# card, and a fresh one written for the next. The read-only root can't

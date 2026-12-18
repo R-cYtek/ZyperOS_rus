@@ -5,6 +5,7 @@
 #include "aout_route.h"
 #include "app.h"
 #include "artscrape.h"
+#include "card2_shelf.h"
 #include "dlq.h"
 #include "ds/flex.h"     /* the pages' bodies, laid out by rules */
 #include "ds/layout.h"
@@ -227,6 +228,11 @@ static bool art_lane_none(const char *folder)
 
 static bool art_lane_begin(void)
 {
+	static dl_card2 c2;
+
+	/* The second card's games after the system card's, while its card is
+	 * in and its games used (src/dlcard2.h), as the count had them */
+	art_card2(card2_shelf_dl(&c2) ? &c2 : NULL);
 	art_begin(&g_art_sys, P_ROMS, NULL);
 	return true;
 }
@@ -349,62 +355,58 @@ void scraper_count_begin(void)
 	stats_summarize(STATS_ALL, false, (long)time(NULL));
 }
 
-/* A game of a shelf that a run takes: a file of the system card's Roms/,
+/* A game of a shelf that a run takes: a file of its card's games folder,
  * as every run lists them (artscrape.c's read_roms and lib_scan, the
- * cheats' and achievements' lib_scan_listing on P_ROMS). Not a second
- * card's game (src/card2lib.h: Downloads stay the system card's, DESIGN.md
- * 11.77; it gets its own from its Cover and Video page), and not an entry
- * the shelf adds that is no file there: Splore's on the PICO-8 shelf,
- * PortMaster's while it is offered (src/shelfbuild.h: never a game):
- * Splore's was a video to download on my R36S on 1.1.2-rc.2 that no run
- * ever asked for. */
-static bool run_takes(const app *a, int sys, const game_entry *g)
+ * cheats' and achievements' lib_scan_listing): the system card's always, a
+ * second card's while its card is in and its games used (card2_shelf_dl:
+ * the runs are given it then, src/dlcard2.h; DESIGN.md 11.53), and not an
+ * entry the shelf adds that is no file there: Splore's on the PICO-8
+ * shelf, PortMaster's while it is offered (src/shelfbuild.h: never a
+ * game): Splore's was a video to download on my R36S on 1.1.2-rc.2 that no
+ * run ever asked for. */
+static bool run_takes(const app *a, int sys, const game_entry *g, int card)
 {
-	return !g->card && !splore_is_entry(a, sys, g) && !pm_is_offer(a, sys, g);
+	return g->card == card && !splore_is_entry(a, sys, g) && !pm_is_offer(a, sys, g);
 }
 
-/* One system's count (scraper_screen.h): a's i-th, false for one with no
- * games to count (a folder of its own, MP4's, an empty one). `box_art`
- * counts its covers whatever its switch says, as a console's Box Art did. */
-bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, scraper_sys_count *s)
+/* One card's part of system i's count: its games on the shelf of that card
+ * (`card`), in `folder` under `root`; on the second card, a copy the system
+ * card has too (in `twin`) is not its */
+static void count_part(app *a, int i, int card, const char *root, const char *folder, const char *twin,
+                       bool ss_in, long long now, scraper_sys_count *s)
 {
 	const system_cfg *sc = &a->sys.systems[i];
-	const game_list *gl;
+	const game_list *gl = sys_games(&a->view[i]);
 	char dir[LIB_PATH * 2], **mp4, **png;
-	int k, nmp4, npng;
-	db_titles titles = { 0 }, miss = { 0 };
+	int k, nmp4, npng, miss, ncov = 0;
+	db_titles titles = { 0 }, misses = { 0 };
 	bool named, known;
 
-	memset(s, 0, sizeof *s);
-	if (!sc->folder[0] || a->view[i].owner || is_mp4(sc)) return false;
-	gl = sys_games(&a->view[i]);
-	if (!gl->count) return false;
-	/* The games a run takes (run_takes) */
-	for (k = 0; k < gl->count; k++) s->games += run_takes(a, i, &gl->items[k]);
-	if (!s->games) return false;
-	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, sc->folder);
-	s->miss = art_missing(dir, sc->exts, NULL, NULL);
+	snprintf(dir, sizeof dir, "%s/%s", root, folder);
+	miss = art_missing_apart(dir, sc->exts, twin, NULL, NULL);
+	s->miss += miss;
 	/* The ones a run looks for: none on a shelf it passes over, with no
 	 * collection of libretro's and no SteamGridDB key (Ports) */
-	s->look = art_covers_source(sc->folder) ? s->miss : 0;
-	s->cov = box_art ? true : snaps_covers(sc->folder);
-	s->vid = snaps_get(sc->folder);
-	s->vroom = snaps_bytes(P_ROMS, sc->folder);
-	mp4 = snaps_stems(P_ROMS, sc->folder, &nmp4);
-	png = snaps_cover_stems(P_ROMS, sc->folder, &npng);
-	s->nvideos = nmp4;
-	s->cover_bytes = snaps_cover_bytes(P_ROMS, sc->folder, &s->ncovers, 24);
+	s->look += art_covers_source(folder) ? miss : 0;
+	s->vroom += snaps_bytes(root, folder);
+	mp4 = snaps_stems(root, folder, &nmp4);
+	png = snaps_cover_stems(root, folder, &npng);
+	s->nvideos += nmp4;
+	s->cover_bytes += snaps_cover_bytes(root, folder, &ncov, 24);
+	s->ncovers += ncov;
 	/* The details part's games, as artscrape.c's details_count picks
 	 * them: a system ScreenScraper knows, then for a name a cover and none
 	 * yet, and no miss in its 30 days. Its video comes only with that
 	 * lookup (P_META), so the videos are counted by the same rule: none on
 	 * a system ScreenScraper does not know (Ports), none for a game it said
-	 * lately it does not know, whether or not the account is linked now */
-	known = ss_system_id(sc->folder) != 0;
+	 * lately it does not know, whether or not the account is linked now.
+	 * Each by the folder the game is in: its titles and misses are kept
+	 * under it */
+	known = ss_system_id(folder) != 0;
 	named = ss_in && known;
-	s->ss_named = named;
-	if (named) db_titles_load(db_lib(), sc->folder, &titles);
-	if (known) db_ss_misses_load(db_lib(), sc->folder, now - 30 * 86400LL, now + 86400, &miss);
+	if (named) s->ss_named = true;
+	if (named) db_titles_load(db_lib(), folder, &titles);
+	if (known) db_ss_misses_load(db_lib(), folder, now - 30 * 86400LL, now + 86400, &misses);
 	for (k = 0; k < gl->count; k++) {
 		const game_entry *g = &gl->items[k];
 		const char *stem = g->name, *t;
@@ -412,9 +414,9 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 		bool name = false, missed;
 		int w;
 
-		if (!run_takes(a, i, g)) continue;
-
-		missed = known && db_titles_find(&miss, g->file);
+		if (!run_takes(a, i, g, card)) continue;
+		s->games++;
+		missed = known && db_titles_find(&misses, g->file);
 		if (named && ((npng && bsearch(&stem, png, (size_t)npng, sizeof *png, scp_bsearch_cmp)) ||
 		              es_art_cover(dir, g->file, g->name))) {
 			t = db_titles_find(&titles, g->file);
@@ -437,10 +439,42 @@ bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, s
 		}
 	}
 	if (named) db_titles_free(&titles);
-	if (known) db_titles_free(&miss);
+	if (known) db_titles_free(&misses);
 	snaps_stems_free(mp4, nmp4);
 	snaps_stems_free(png, npng);
-	return true;
+}
+
+/* One system's count (scraper_screen.h): a's i-th, false for one with no
+ * games to count (a folder of its own, MP4's, an empty one). `box_art`
+ * counts its covers whatever its switch says, as a console's Box Art did. */
+bool scraper_count_sys(app *a, int i, bool box_art, bool ss_in, long long now, scraper_sys_count *s)
+{
+	const system_cfg *sc = &a->sys.systems[i];
+	const game_list *gl;
+	const char *f2;
+	static dl_card2 c2;
+	char twin[LIB_PATH];
+	int k, here = 0, there = 0;
+
+	memset(s, 0, sizeof *s);
+	if (!sc->folder[0] || a->view[i].owner || is_mp4(sc)) return false;
+	gl = sys_games(&a->view[i]);
+	if (!gl->count) return false;
+	/* The second card's games while its card is in and its games used:
+	 * cardslot's state as it is now, as a run that started now would have it */
+	card2_shelf_dl(&c2);
+	f2 = dl_card2_folder(&c2, sc->tag);
+	for (k = 0; k < gl->count; k++) {
+		here += run_takes(a, i, &gl->items[k], 0);
+		there += f2 && run_takes(a, i, &gl->items[k], 1);
+	}
+	if (!here && !there) return false;
+	s->cov = box_art ? true : snaps_covers(sc->folder);
+	s->vid = snaps_get(sc->folder);
+	if (here) count_part(a, i, 0, P_ROMS, sc->folder, NULL, ss_in, now, s);
+	if (there && dl_card2_twin_dir(&c2, sc->folder, twin, sizeof twin))
+		count_part(a, i, 1, c2.root, f2, twin, ss_in, now, s);
+	return s->games > 0;
 }
 
 static void scp_count(scp_view *v)

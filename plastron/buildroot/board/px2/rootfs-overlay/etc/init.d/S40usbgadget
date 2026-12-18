@@ -43,10 +43,14 @@ start)
 	# The port's role switch starts out as host. Make it a device, so the
 	# gadget actually connects (only ever this way: going host while the
 	# Mac supplies VBUS is what ROCKNIX's script warns can fry a board).
-	# Not where the board's usbrole defaults hold the port a host for good
-	# (ROLE=host): the role is usbrole's there, and File Transfer asks it
-	# for a device.
-	if ! grep -qx 'ROLE=host' /etc/default/usbrole 2>/dev/null; then
+	# Not where the board's usbrole defaults manage the port role (ROLE=host
+	# or ROLE=demand) or own the gadget link (LINK_GADGET): usbrole owns
+	# role and UDC binding there.
+	role_managed=0
+	grep -Eq '^ROLE=(host|demand)$' /etc/default/usbrole 2>/dev/null && role_managed=1
+	link_owner=0
+	grep -q '^LINK_GADGET=' /etc/default/usbrole 2>/dev/null && link_owner=1
+	if [ "$role_managed" = 0 ]; then
 		for role in /sys/class/usb_role/*/role; do
 			[ -w "$role" ] && echo device > "$role"
 		done
@@ -111,13 +115,25 @@ start)
 	# card's .userdata/<device>/developer, which ZyperOS keeps, says "0". A
 	# release image binds nothing here, whatever a development image left on
 	# the card. This runs after datapart has mounted the card.
+	# Skip boot-time UDC bind when usbrole manages the role or owns the gadget:
+	# - ROLE=host starts in host mode (binding in host mode triggers dwc2
+	#   host-mode ep_disable / Mode Mismatch errors).
+	# - LINK_GADGET (e.g. G350 ROLE=demand): usbrole is the sole writer of UDC
+	#   and soft_connect; tell it Developer Mode via /run/usbrole/dev instead.
 	dev=0
-	if [ -e /etc/init.d/S50dropbear ]; then
+	if [ "$role_managed" = 0 ] && [ "$link_owner" = 0 ] && [ -e /etc/init.d/S50dropbear ]; then
 		dev=1
 		v=
 		[ -r "/mnt/SDCARD/.userdata/$USERDATA/developer" ] &&
 			read -r v < "/mnt/SDCARD/.userdata/$USERDATA/developer"
 		[ "$v" = 0 ] && dev=0
+	elif [ "$link_owner" = 1 ] && [ -e /etc/init.d/S50dropbear ]; then
+		owndev=1
+		v=
+		[ -r "/mnt/SDCARD/.userdata/$USERDATA/developer" ] &&
+			read -r v < "/mnt/SDCARD/.userdata/$USERDATA/developer"
+		[ "$v" = 0 ] && owndev=0
+		mkdir -p -m 0700 /run/usbrole && echo "$owndev" > /run/usbrole/dev.new && mv -f /run/usbrole/dev.new /run/usbrole/dev
 	fi
 	# The network (usb0's address, udhcpd) with the bind only: a gadget
 	# bound by usbrole at a computer's power keeps usb0 down, nothing on

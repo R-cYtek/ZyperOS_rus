@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -434,11 +435,12 @@ static bool port_before(const port_log *a, const port_log *b)
 	return a->when != b->when ? a->when > b->when : strcmp(a->name, b->name) < 0;
 }
 
-/* `folder`'s log in the Ports folder `pfd`, open to read, or NULL: a folder
- * that is not a link, then a log that is not a link and is a file. Opened a
- * step at a time with O_NOFOLLOW, so what the listing saw cannot be swapped
- * for a link to somewhere else before the read. `st` gets the log's stat. */
-static FILE *open_port_log(int pfd, const char *folder, struct stat *st)
+/* `folder`'s log `name` in the Ports folder `pfd`, open to read, or NULL: a
+ * folder that is not a link, then a log that is not a link and is a file.
+ * Opened a step at a time with O_NOFOLLOW, so what the listing saw cannot be
+ * swapped for a link to somewhere else before the read. `st` gets the log's
+ * stat. */
+static FILE *open_port_log(int pfd, const char *folder, const char *name, struct stat *st)
 {
 	int dfd = openat(pfd, folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW), fd;
 	FILE *f;
@@ -446,7 +448,7 @@ static FILE *open_port_log(int pfd, const char *folder, struct stat *st)
 	if (dfd < 0) return NULL;
 	/* O_NONBLOCK: a pipe by that name cannot hold the pack up before fstat
 	 * turns it away */
-	fd = openat(dfd, PM_LOG, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+	fd = openat(dfd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
 	close(dfd);
 	if (fd < 0) return NULL;
 	if (fstat(fd, st) != 0 || !S_ISREG(st->st_mode) || !(f = fdopen(fd, "r"))) {
@@ -456,24 +458,39 @@ static FILE *open_port_log(int pfd, const char *folder, struct stat *st)
 	return f;
 }
 
-/* One port's log into `dir`/ports/<folder>/log.txt, masked, its tail only,
- * with the time it was written (tar keeps it, so whoever reads the pack
- * sees when the port last ran) */
-static bool pack_port_log(int pfd, const char *folder, const char *dir,
-                          const char *const *secrets, int n)
+/* One of a port's logs, `name`, into `dir`/ports/<folder>/<name>, masked,
+ * its last `tail` only, with the time it was written (tar keeps it, so
+ * whoever reads the pack sees when the port last ran) */
+static bool pack_one_port_log(int pfd, const char *folder, const char *name, const char *dir,
+                              const char *const *secrets, int n, long tail)
 {
 	char path[1024];
 	struct stat st;
 	struct utimbuf when;
 	FILE *in;
 
-	if (!(in = open_port_log(pfd, folder, &st))) return false;
+	if (!(in = open_port_log(pfd, folder, name, &st))) return false;
 	snprintf(path, sizeof path, "%s/ports/%s", dir, folder);
 	if (mkdir(path, 0755) != 0 && errno != EEXIST) { fclose(in); return false; }
-	snprintf(path, sizeof path, "%s/ports/%s/%s", dir, folder, PM_LOG);
-	if (!copy_masked_from(in, path, secrets, n, LOGPACK_WIFI_TAIL, NULL)) return false;
+	snprintf(path, sizeof path, "%s/ports/%s/%s", dir, folder, name);
+	if (!copy_masked_from(in, path, secrets, n, tail, NULL)) return false;
 	when.actime = when.modtime = st.st_mtime;
 	utime(path, &when);
+	return true;
+}
+
+/* One port's logs: its log.txt, and with it the logs its first-time setup
+ * writes beside it (LOGPACK_SETUP_LOGS, logpack.h) where they are there.
+ * Whether its log.txt went in. */
+static bool pack_port_log(int pfd, const char *folder, const char *dir,
+                          const char *const *secrets, int n)
+{
+	static const char *const setup[] = { LOGPACK_SETUP_LOGS };
+	size_t i;
+
+	if (!pack_one_port_log(pfd, folder, PM_LOG, dir, secrets, n, LOGPACK_WIFI_TAIL)) return false;
+	for (i = 0; i < sizeof setup / sizeof setup[0]; i++)
+		pack_one_port_log(pfd, folder, setup[i], dir, secrets, n, LOGPACK_SETUP_TAIL);
 	return true;
 }
 
@@ -552,7 +569,9 @@ static bool run(char *const argv[])
  * and wifi.log.1, /etc/init.d/wpa_supplicant on the Pixel 2), Sync's engine's
  * own (syncthing.log, src/syncd.c: why it stopped is only there), and the card
  * checks after a power-off that left the card dirty (card-check.txt,
- * plastron's /etc/init.d/datapart: what fsck.exfat found and did). The
+ * plastron's /etc/init.d/datapart: what fsck.exfat found and did), and the
+ * second card's (second-card-check.txt, plastron's cardslot: its check at
+ * each mount and a Repair's, where a check that left errors is told). The
  * system log is not one of them: logpack_build takes it as text, never from
  * the card */
 static bool packed(const char *name)
@@ -561,7 +580,7 @@ static bool packed(const char *name)
 	       !strcmp(name, "kernel.log") ||
 	       !strcmp(name, "wifi.log") || !strcmp(name, "wifi.log.1") ||
 	       !strcmp(name, "syncthing.log") ||
-	       !strcmp(name, "card-check.txt") ||
+	       !strcmp(name, "card-check.txt") || !strcmp(name, "second-card-check.txt") ||
 	       /* and the reports of a panic or a reset before a start
 	        * (crash-*.txt, plastron's /usr/sbin/crashlog) */
 	       (!strncmp(name, "crash-", 6) && strlen(name) > 10 &&
@@ -570,9 +589,9 @@ static bool packed(const char *name)
 
 const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS] = { "/tmp/sppad.log", NULL };
 
-bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
-                   const char *about, const char *syslog, const char *const *secrets, int n,
-                   const char *folder, const char *out, char *err, size_t en)
+static bool pack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
+                       const char *about, const char *syslog, const char *const *secrets, int n,
+                       const char *folder, const char *out, char *err, size_t en)
 {
 	char stage[] = "/tmp/zyperos-logpack.XXXXXX", dir[512], path[1024], from[1024];
 	DIR *d;
@@ -674,5 +693,21 @@ out:
 
 		run(argv);
 	}
+	return ok;
+}
+
+/* One pack at a time: its system log is kept in a buffer of its own, and
+ * Report a Bug packs on a thread of its own while File Transfer's Download
+ * logs packs on the screens' (logpack.h) */
+bool logpack_build(const char *logs_dir, const char *update_dir, const char *ports_dir,
+                   const char *about, const char *syslog, const char *const *secrets, int n,
+                   const char *folder, const char *out, char *err, size_t en)
+{
+	static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
+	bool ok;
+
+	pthread_mutex_lock(&one);
+	ok = pack_build(logs_dir, update_dir, ports_dir, about, syslog, secrets, n, folder, out, err, en);
+	pthread_mutex_unlock(&one);
 	return ok;
 }

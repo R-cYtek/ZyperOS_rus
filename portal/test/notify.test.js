@@ -36,6 +36,13 @@ describe("delivery", () => {
     expect(box.sent[0].text).toContain("https://zyperos.com/board/me");
     expect(dms).toHaveLength(0);
   });
+  it("with email off (SEND_EMAIL), no email goes: the update stays on the bell", async () => {
+    const p = await person("dario", { email: "d@example.com" }); await ident(p, "email", "d@example.com");
+    const id = await request({ title: "Black screen after sleep", status: "accepted" });
+    await run(ctx => notify({ ...E(), SEND_EMAIL: "" }, ctx, id, "Ready to test in 1.1.2-rc.4.", { to: p }));
+    expect(box.sent).toHaveLength(0);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM updates WHERE person_id = ?").bind(p).first()).n).toBe(1);
+  });
   it("Discord people get a message from Zyper", async () => {
     const p = await person("sami"); await ident(p, "discord", "123");
     const id = await request({ status: "accepted" });

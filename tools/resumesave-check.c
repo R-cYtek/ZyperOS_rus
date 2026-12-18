@@ -142,6 +142,23 @@ int main(void)
 	unlink(ST);
 	CHECK(!rsv_save_changed(ST, SRM), "no state: nothing to resume, nothing said");
 
+	printf("a state and the save it was made with, one version (Sync's Two Saves):\n");
+	state(true, THERE, 32768, T, 64);
+	put(SRM, 32768, 0x11, T + 1, 0);
+	CHECK(rsv_made_with(ST, SRM), "its own save: one version");
+	put(SRM, 32768, 0x22, T + 3600, 0);
+	CHECK(!rsv_made_with(ST, SRM), "another handheld's save: not its own");
+	unlink(SRM);
+	CHECK(!rsv_made_with(ST, SRM), "its save not here: none of its own");
+	state(true, SF_SAVEMARK_KNOWN, 0, 0, 64);
+	CHECK(rsv_made_with(ST, SRM), "made with no save, none here: one version");
+	state(false, 0, 0, 0, 64);
+	put(SRM, 32768, 0x11, T, 0);
+	CHECK(!rsv_made_with(ST, SRM) && !rsv_save_changed(ST, SRM),
+	      "a state from before the mark: neither (it goes on with any save, as before)");
+	unlink(ST);
+	CHECK(!rsv_made_with(ST, SRM), "no state: no version");
+
 	if (failures) {
 		printf("\n%d resumesave check(s) failed\n", failures);
 		return 1;

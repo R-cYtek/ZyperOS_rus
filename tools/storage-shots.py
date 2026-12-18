@@ -76,6 +76,8 @@ SHOTS = {
     "card2-reading": ["card2-reading", "--device", "r36s"],
     "card2-checking": ["card2-checking", "--device", "r36s"],
     "card2-unreadable": ["card2-unreadable", "--device", "r36s"],
+    "card2-failed": ["card2-failed", "--device", "r36s"],
+    "card2-failed-repair": ["card2-failed-repair", "--device", "r36s"],
     "card2-held": ["card2-held", "--device", "r36s"],
     "card2-first": ["card2-first", "--device", "r36s"],
     "card2-pop-joined": ["card2-pop-joined", "--device", "r36s"],

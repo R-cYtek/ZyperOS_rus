@@ -10,6 +10,7 @@ import com.zyperos.installer.core.HomeFile
 import com.zyperos.installer.core.ImageHead
 import com.zyperos.installer.core.ImageSource
 import com.zyperos.installer.core.InstallerData
+import com.zyperos.installer.core.R36sBoot
 import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
@@ -39,6 +40,8 @@ data class PreparedImage(
     val closedFiles: Int,
     /** The R36S's board written in it, or null for the card's own default */
     val board: InstallerData.Board?,
+    /** The screen panel written in it, or null for the card's own default */
+    val panel: InstallerData.Panel? = null,
 )
 
 /**
@@ -46,7 +49,7 @@ data class PreparedImage(
  * before it opens the card: the image checked to be ZyperOS for that handheld; for a handheld
  * whose images list closed files, those its own lists name, fetched and checked (ClosedLists);
  * its boot partition unpacked from the image's first bytes, those files, the R36S's board lines,
- * the line naming a handheld another's image carries and an erase's systems left off the home put
+ * a screen panel's line, the line naming a handheld another's image carries and an erase's systems left off the home put
  * in it (BootFat, BootLines, HomeFile), and all of it read back from what was written. Only the
  * boot partition is unpacked on the phone: the rest of the image is read from the .xz as it is
  * written. When anything can't be had or isn't right, nothing is written, and the error says
@@ -85,6 +88,10 @@ object Preparer {
         ref: SourceRef,
         name: String,
         board: InstallerData.Board?,
+        /** The screen panel picked, for a handheld with panels: a row that writes a line, or the default, nothing written */
+        panel: InstallerData.Panel?,
+        /** The card's own board lines an update keeps (the board not picked again), or null: nothing written */
+        keep: R36sBoot.CardLines?,
         /** zyperos-home.txt's text (HomeFile.text), or null: every system on */
         home: String?,
         progress: StageProgress,
@@ -107,6 +114,9 @@ object Preparer {
         // The R36S's board lines: a panel or a clone board and the handheld it names, and its parts
         // or a motor its owner added; nothing for the card's own default with no motor
         val picked = board?.takeIf { handheld.boards && (it.value() != null || it.parts != null) }
+        val kept = keep?.takeIf { handheld.boards && picked == null }
+        val panels = data.panels(handheld.id)
+        val panelRow = panel?.takeIf { panels != null && it.writes() }
         val dir = workDir(context).apply { mkdirs() }
         val head = File(dir, "head-${System.currentTimeMillis()}.img")
         try {
@@ -125,6 +135,8 @@ object Preparer {
                     for ((n, b) in files) fat.put(folder, n, b)
                 }
                 if (picked != null) BootLines.board(fat, data.r36s, picked)
+                if (kept != null) BootLines.keepBoard(fat, data.r36s, kept)
+                if (panelRow != null) BootLines.panel(fat, panels!!, panelRow)
                 if (handheld.carried()) BootLines.carriedHandheld(fat, data, handheld)
                 if (home != null) HomeFile.put(fat, data.home, home)
                 fat.flush()
@@ -139,6 +151,8 @@ object Preparer {
                     }
                 }
                 if (picked != null) BootLines.checkBoard(fat, data.r36s, picked)
+                if (kept != null) BootLines.checkKeptBoard(fat, data.r36s, kept)
+                if (panelRow != null) BootLines.checkPanel(fat, panels!!, panelRow)
                 if (handheld.carried()) BootLines.checkCarriedHandheld(fat, data, handheld)
                 if (home != null) HomeFile.check(fat, data.home, home)
             }
@@ -146,7 +160,7 @@ object Preparer {
             head.delete()
             throw e
         }
-        return PreparedImage(handheld, head, headLen, image.size(), ref, name, files.size, picked)
+        return PreparedImage(handheld, head, headLen, image.size(), ref, name, files.size, picked, panelRow)
     }
 
     /** The closed files of [list], each from the app's own copy when it is still the one the list names, else fetched and checked */

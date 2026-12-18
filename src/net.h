@@ -103,7 +103,7 @@ int net_get_pngs(const char *const *urls, const char *const *paths, int n,
  *
  * Everything runs on the screens' thread, so the slot in use is plain
  * state: whoever selects one puts the old one back before returning. */
-typedef enum { NET_SLOT_MAIN, NET_SLOT_ART, NET_SLOT_RA, NET_SLOT_CHT, NET_SLOTS } net_slot;
+typedef enum { NET_SLOT_MAIN, NET_SLOT_ART, NET_SLOT_RA, NET_SLOT_CHT, NET_SLOT_REPORT, NET_SLOTS } net_slot;
 net_slot net_slot_use(net_slot s);
 
 /* The same request, started and left to run. Nothing waits for it.
@@ -148,6 +148,15 @@ bool net_get_async(const char *url, const char *path, int timeout_s);
 bool net_get_async_hdr(const char *url, const char *path, int timeout_s,
                        const char *header);
 
+/* A file sent as a POST's body, byte for byte, with one request header
+ * (its type: "Content-Type: application/gzip"), the reply landing at `path`
+ * as net_get_async's does: only once it came whole with a 2xx, through a
+ * temporary. MENU > About > Report a Bug's logs to the Board (src/report.h),
+ * on its own slot (NET_SLOT_REPORT), so nothing else waits for it. The file
+ * is read by curl, named in the 0600 config, never in argv. */
+bool net_post_file_async(const char *url, const char *file, const char *header,
+                         const char *path, int timeout_s);
+
 /* What the server answered with, once net_async_poll has returned non-zero:
  * an HTTP status, or 0 when the request never reached a server at all.
  *
@@ -165,6 +174,11 @@ int net_async_http(void);
  * timeout (curl's 28) is a different problem from a quick refusal. */
 int net_async_ms(void);
 int net_async_exit(void);
+
+/* How far the file net_post_file_async sends has gone, 0 to 100, by curl's
+ * own progress bar (its stderr, a file beside the reply's): -1 for no
+ * upload in flight on the slot in use */
+int net_async_percent(void);
 
 /* Give up on whatever is in flight: kill it, reap it, and free the slot.
  *

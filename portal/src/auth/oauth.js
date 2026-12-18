@@ -1,4 +1,5 @@
-// Sign in with Discord (people) or GitHub (developers). A second method can
+// Sign in with Discord (people), GitHub (developers), Google or Apple. None
+// sends an email, so the Board needs no paid plan for them. A second method can
 // be added from the profile; when that method already has a person of its
 // own, the two people become one.
 import { gate } from "./email.js";
@@ -14,7 +15,30 @@ import { giveFounding } from "../founding.js";
 // A Discord id holds the moment the account was made
 export const discordCreatedAt = id => Number((BigInt(id) >> 22n) + 1420070400000n);
 
-const PROVIDERS = {
+// An ID token comes straight from the provider's token endpoint (over TLS,
+// for our own client secret), so its claims are read as they are; who it is
+// for, who made it and that it is still good are checked
+const fromB64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const b64u = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64uJson = o => b64u(new TextEncoder().encode(JSON.stringify(o)));
+function idClaims(token, issuers, aud) {
+  let c;
+  try { c = JSON.parse(new TextDecoder().decode(fromB64u(String(token).split(".")[1]))); } catch { return null; }
+  return c && issuers.includes(c.iss) && c.aud === aud && Number(c.exp) * 1000 > Date.now() && typeof c.sub === "string" && c.sub ? c : null;
+}
+// Apple's client secret: a short JWT signed (ES256) with the Board's key from
+// Apple, made for each sign-in, so it never needs renewing
+async function appleSecret(env) {
+  const der = fromB64u(String(env.APPLE_PRIVATE_KEY || "").replace(/-----[^-]+-----|\s/g, "").replace(/\+/g, "-").replace(/\//g, "_"));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const t = Math.floor(Date.now() / 1000);
+  const unsigned = `${b64uJson({ alg: "ES256", kid: env.APPLE_KEY_ID, typ: "JWT" })}.${b64uJson({ iss: env.APPLE_TEAM_ID, iat: t, exp: t + 300, aud: "https://appleid.apple.com", sub: env.APPLE_SERVICES_ID })}`;
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned)));
+  return `${unsigned}.${b64u(sig)}`;
+}
+const form = body => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
+
+export const PROVIDERS = {
   discord: {
     authorize: (env, state, cb) => "https://discord.com/oauth2/authorize?" + new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, redirect_uri: cb, response_type: "code", scope: "identify", state, prompt: "none" }),
     async user(env, code, cb) {
@@ -39,9 +63,33 @@ const PROVIDERS = {
       return { id: String(u.id), login: u.login, name: u.name || u.login, email, githubCreatedAt: Date.parse(u.created_at || "") || null };
     },
   },
+  google: {
+    ready: env => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+    authorize: (env, state, cb) => "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: cb, response_type: "code", scope: "openid email profile", state, prompt: "select_account" }),
+    async user(env, code, cb) {
+      const t = await (await fetch("https://oauth2.googleapis.com/token", form({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, grant_type: "authorization_code", code, redirect_uri: cb }))).json();
+      const c = idClaims(t.id_token, ["https://accounts.google.com", "accounts.google.com"], env.GOOGLE_CLIENT_ID);
+      // A first name only, to start from: the person picks the name people see
+      return c ? { id: c.sub, login: null, name: c.given_name || "", email: c.email && (c.email_verified === true || c.email_verified === "true") ? String(c.email).toLowerCase() : null, picks: true } : null;
+    },
+  },
+  apple: {
+    ready: env => !!(env.APPLE_SERVICES_ID && env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY),
+    // No name or email asked: Apple then answers with a plain link back (a
+    // form post from Apple's site would need cross-site cookies)
+    authorize: (env, state, cb) => "https://appleid.apple.com/auth/authorize?" + new URLSearchParams({ client_id: env.APPLE_SERVICES_ID, redirect_uri: cb, response_type: "code", response_mode: "query", state }),
+    async user(env, code, cb) {
+      const t = await (await fetch("https://appleid.apple.com/auth/token", form({ client_id: env.APPLE_SERVICES_ID, client_secret: await appleSecret(env), grant_type: "authorization_code", code, redirect_uri: cb }))).json();
+      const c = idClaims(t.id_token, ["https://appleid.apple.com"], env.APPLE_SERVICES_ID);
+      return c ? { id: c.sub, login: null, name: "", email: null, picks: true } : null;
+    },
+  },
 };
+// The ways set up on this Board, in the order the sign-in page shows them
+export const ready = env => ["discord", "github", "google", "apple"].filter(p => !PROVIDERS[p].ready || PROVIDERS[p].ready(env));
 
 export function start(req, env, provider, url) {
+  if (!ready(env).includes(provider)) return failed();
   const state = randomToken(16);
   const ret = safeReturn(url.searchParams.get("return") || "");
   const link = url.searchParams.get("link") === "1" ? "1" : "";
@@ -111,7 +159,7 @@ export async function callback(req, env, provider, url) {
   const db = env.DB, clear = setCookie("zb_o", "", { maxAge: 0 });
   const found = await identity(db, provider, u.id);
   const current = link ? await currentPerson(req, env) : null;
-  let id;
+  let id, fresh = false;
   if (current) {
     id = current.id;
     // One GitHub account a person: its roles come from that one
@@ -122,7 +170,8 @@ export async function callback(req, env, provider, url) {
     id = found.person_id;
   } else {
     const sameEmail = u.email && await db.prepare("SELECT id FROM people WHERE email = ? AND deleted_at IS NULL").bind(u.email).first();
-    id = sameEmail ? sameEmail.id : await createPerson(db, { name: [...u.name].slice(0, 32).join(""), email: u.email || null, discordCreatedAt: u.discordCreatedAt || null });
+    fresh = !sameEmail && !!u.picks;
+    id = sameEmail ? sameEmail.id : await createPerson(db, { name: [...(u.name || "New member")].slice(0, 32).join(""), email: u.email || null, discordCreatedAt: u.discordCreatedAt || null });
     await addIdentity(db, provider, u.id, id, u.login);
   }
   if (provider === "github") {
@@ -143,7 +192,8 @@ export async function callback(req, env, provider, url) {
   } else await refreshSeasoned(db, id);
   // Imports keep the GitHub account id, never the login (logins change hands)
   await linkOrigins(db, id, provider, [u.id]);
-  const headers = new Headers({ location: safeReturn(ret), "x-board": "1" });
+  // A new person from Google or Apple picks the name people see first
+  const headers = new Headers({ location: fresh ? "/board/signin/name?return=" + encodeURIComponent(safeReturn(ret)) : safeReturn(ret), "x-board": "1" });
   headers.append("set-cookie", clear);
   if (!current) headers.append("set-cookie", await startSession(env, id));
   return new Response(null, { status: 303, headers });

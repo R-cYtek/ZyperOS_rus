@@ -1,7 +1,9 @@
 package com.zyperos.installer
 
 import com.zyperos.installer.core.InstallerData
+import com.zyperos.installer.core.R36sBoot
 import eu.depau.etchdroid.R
+import com.zyperos.installer.ui.finishedOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -190,5 +192,115 @@ class PagesTest {
         val drive = reader(card = CardInfo(0, flashDrive = true))
         assertFalse(pages.choosable(drive))
         assertEquals(Res(R.string.zy_flash_drive) to true, pages.describe(drive))
+    }
+
+    @Test
+    fun theBoardStepAlsoAppliesToAHandheldWithScreenPanels() {
+        val flow = listOf(Step.DEVICE, Step.CARD, Step.ACTION, Step.BOARD, Step.SOURCE, Step.EXTRAS, Step.REVIEW)
+        for (id in listOf("g350", "rg35xxsp")) {
+            val s = at(Step.ACTION, id, reader(card = blank)).copy(action = Action.UPDATE)
+            assertEquals(id, flow, pages.flow(s))
+            // No boards, no motor: only the handheld's panels
+            assertTrue(pages.boards(s).isEmpty())
+            assertEquals(data.panels(id)!!.rows, pages.panelRows(s))
+        }
+        assertFalse(pages.applies(at(Step.ACTION), Step.BOARD))
+        assertTrue(pages.panelRows(at(Step.ACTION)).isEmpty())
+        assertNull(pages.panelFor(at(Step.ACTION)))
+        // The R36S's board step is as it was
+        val r36s = at(Step.ACTION, "r36s", reader(card = blank))
+        assertTrue(pages.applies(r36s, Step.BOARD))
+        assertTrue(pages.panelRows(r36s).isEmpty())
+        assertNull(pages.plan(r36s.copy(action = Action.FRESH, step = Step.REVIEW))!!.panel)
+    }
+
+    @Test
+    fun theFirstPanelIsTheDefaultAndAPickedOneGoesInThePlan() {
+        val s = at(Step.BOARD, "g350", reader(card = blank)).copy(action = Action.FRESH)
+        val rows = data.panels("g350")!!.rows
+        assertEquals(rows[0], pages.panelFor(s))
+        assertNull(pages.plan(s)!!.panel!!.panel)
+        val picked = s.copy(panel = rows[1].id)
+        assertEquals(rows[1], pages.panelFor(picked))
+        assertEquals(rows[1], pages.plan(picked)!!.panel)
+        // A pick left from another handheld is no pick here
+        assertEquals(rows[0], pages.panelFor(s.copy(panel = "rg35xxsp-v2")))
+    }
+
+    @Test
+    fun anUpdateStartsOnThePanelTheCardsOwnFilePicks() {
+        val rows = data.panels("g350")!!.rows
+        val card = CardInfo(15_931_539_456, device = "g350", label = "ZYPEROS", panel = rows[1].id)
+        val update = at(Step.BOARD, "g350", reader(card = card))
+        assertEquals(Action.UPDATE, update.action)
+        assertEquals(rows[1], pages.panelFor(update))
+        // The player's own pick, the first row included, stands
+        assertEquals(rows[0], pages.panelFor(update.copy(panel = rows[0].id)))
+        // An erase starts on the card's own default
+        assertEquals(rows[0], pages.panelFor(update.copy(action = Action.FRESH)))
+    }
+
+    @Test
+    fun theFinishedScreenSaysWhatToDoIfThePanelStaysBlack() {
+        val s = at(Step.REVIEW, "rg35xxsp", reader(card = blank)).copy(action = Action.FRESH)
+        val plan = pages.plan(s)!!
+        assertEquals("Plus panel", plan.panel!!.name)
+        val said = finishedOf(Finished(true, wrote = true, plan = plan)).what
+        assertEquals(Sentences(listOf(Res(R.string.zy_finished_fresh_what, plan.deviceName), Res(R.string.zy_finished_panel))), said)
+    }
+
+    private val r36sLines = R36sBoot.CardLines("4v22", null, "r36h", null, "blue", "hl-r36h-v21")
+    private val r36sCard = CardInfo(15_931_539_456, device = "r36s", label = "ZYPEROS", boardLines = r36sLines)
+
+    @Test
+    fun anUpdateKeepsTheBoardTheCardHasUntilOneIsPicked() {
+        val s = at(Step.BOARD, "r36s", reader(card = r36sCard))
+        assertEquals(Action.UPDATE, s.action)
+        assertTrue(pages.keepsBoard(s))
+        // The card's own board id is the row shown, and its lines go in the image
+        assertEquals("hl-r36h-v21", pages.boardFor(s)!!.id)
+        val plan = pages.plan(s)!!
+        assertTrue(plan.keeps)
+        assertEquals(r36sLines, plan.keepLines)
+        assertEquals("hl-r36h-v21", plan.keepBoard!!.id)
+        assertNull(plan.board)
+        assertNull(plan.writes)
+        // No motor while kept
+        assertFalse(pages.plan(s.copy(motor = true))!!.motor)
+        // A card with no board id (or one that is no board's) shows no row
+        val noId = s.copy(readers = listOf(reader(card = r36sCard.copy(boardLines = r36sLines.let { R36sBoot.CardLines("4v22", null, null, null, null, "future") }))))
+        assertNull(pages.boardFor(noId))
+        assertTrue(pages.plan(noId)!!.keeps)
+        // A card whose lines could not be read, or has none: kept, nothing to write
+        val unread = s.copy(readers = listOf(reader(card = r36sCard.copy(boardLines = null))))
+        assertTrue(pages.keepsBoard(unread))
+        assertNull(pages.boardFor(unread))
+        assertNull(pages.plan(unread)!!.keepLines)
+    }
+
+    @Test
+    fun aPickedBoardNotSureIncludedIsNotKeptAndAnEraseNeverKeeps() {
+        val s = at(Step.BOARD, "r36s", reader(card = r36sCard))
+        val notSure = s.copy(board = NOT_SURE)
+        assertFalse(pages.keepsBoard(notSure))
+        assertEquals(NOT_SURE, pages.boardFor(notSure)!!.id)
+        val p = pages.plan(notSure)!!
+        assertFalse(p.keeps)
+        assertNull(p.keepLines)
+        assertNull(p.keepBoard)
+        // A board picked is written as before, and takes a motor
+        val v21 = pages.plan(s.copy(board = "v21", motor = true))!!
+        assertFalse(v21.keeps)
+        assertEquals("v21", v21.board!!.id)
+        assertTrue(v21.motor)
+        // An erase starts on Not sure and keeps nothing
+        val erase = s.copy(action = Action.FRESH)
+        assertFalse(pages.keepsBoard(erase))
+        assertEquals(NOT_SURE, pages.boardFor(erase)!!.id)
+        assertFalse(pages.plan(erase)!!.keeps)
+        assertNull(pages.plan(erase)!!.keepLines)
+        // And a handheld whose board is not picked keeps nothing
+        assertFalse(pages.keepsBoard(at(Step.SOURCE)))
+        assertFalse(pages.plan(at(Step.SOURCE))!!.keeps)
     }
 }

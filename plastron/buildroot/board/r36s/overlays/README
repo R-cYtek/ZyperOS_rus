@@ -198,16 +198,24 @@ lines are not the Y3506 tree's:
                  display on), 77.7 Hz
   clone-ssp4     the Y3506's Panel 4: 151 init commands, 106.7 Hz
 
+  clone-ss2548   Y3506_V04_20250529, marked 2548: its own tree ("Panel 2");
+                 Panel 2's 2 init commands, 77.7 Hz, but the 2551's sound
+                 (the class D with its amplifier line, the jack active high
+                 on its rockchip_headset node) and battery. A unit of it on
+                 clone-ssp2 played its speaker from the headphone output and
+                 read its jack the wrong way round (a tester's logs on
+                 1.1.2-rc.3)
+
 The 2601's tree and the three for Panels 1, 2 and 4 are device trees made
 for the Y3506's panels (Panel 1 to 5, Panel 3 the 2551's), the same but for
 the panel, not stock cards' dumps: their sound card and jack are those
 trees' (an amplifier fed from the headphone output, the jack active low),
 where the 2551's own stock tree has the class D with its line and the jack
 active high. Stock trees for other units marked 2551 and 2601 have Panels 1
-and 3, no amplifier line and no-1-8-v: the mark does not settle the panel. The board's earlier revisions, Y3506_V03 and V04, are
-refused: their trees name the amplifier line without use-ext-amplifier
-(the class D behind it), and some put SELECT and FN, or the jack, on other
-pins.
+and 3, no amplifier line and no-1-8-v: the mark does not settle the panel. Of the board's earlier revisions,
+Y3506_V03 and V04, only the V04 marked 2548 has an overlay: their trees
+name the amplifier line without use-ext-amplifier (the class D behind it,
+as the 2551's), and some put SELECT and FN, or the jack, on other pins.
 
 To make one again (NAME for a tree whose model names no board), and all of
 them, compared with the ones here, from a folder of the boards' stock trees

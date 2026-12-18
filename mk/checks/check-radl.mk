@@ -5,4 +5,7 @@ CHECKS += check-radl
 #| Game Boy library behind a 429, Ports with no console) gets exactly the requests it needs; a
 #| second run asks only each system's two and hashes nothing; the network gone mid-run waits and
 #| goes on; a stopped run is finished by the next; libraries that never come fall back to one
-#| `gameid` a game; a refused account stops the run. The time is the check's. No network
+#| `gameid` a game; a refused account stops the run; a run given a second card (src/dlcard2.h)
+#| puts its games' sets, badges and hashes beside them on it and none on the system card, leaves the
+#| copy the system card has too, and with the card pulled mid-run asks nothing more for it and
+#| writes nothing more there. The time is the check's. No network

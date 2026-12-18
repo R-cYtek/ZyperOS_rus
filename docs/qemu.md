@@ -64,7 +64,7 @@ theirs are) and puts its sha256 in `SHA256SUMS`, beside
 `ZyperOS-v<version>-qemu-sources.tar`: the sources of what only the QEMU
 image has, px2sim and the kernel's and U-Boot's configuration for QEMU
 (plastron's `scripts/qemu-sources.sh`). Every other package's source is in
-the Pixel 2's sources tar, at the same version, and
+the Pixel 2's sources tar (or its parts), at the same version, and
 `tools/qemu-sources-check.sh` stops the release if a package under a
 copyleft license has its source in neither. The build stops if any key
 of any kind is in the image's root filesystem (plastron's

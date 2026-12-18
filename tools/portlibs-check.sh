@@ -753,7 +753,8 @@ if [ "$s" -eq 2 ]; then ok "no root folder: an error"; else fail "no root folder
 # makes them (configs/lib32_defconfig); the RK3326 handhelds' systems take
 # them (board/zyperos/ports-lib32.config in their flavor, BR2_PACKAGE_LIB32
 # set there), the A133 and A523 ones, whose GPU drivers are closed 64-bit
-# ones, do not
+# ones, do not, and neither does an image that runs no ports (no HAS_PORTS=1
+# in its sd/<device>/device.sh: the RG35XX SP's), whatever its GPU driver
 echo "the 32-bit ARM libraries:"
 L32=$P/board/zyperos/ports-libs-armhf.txt
 C32=$P/configs/lib32_defconfig
@@ -775,7 +776,10 @@ for flavor in "$P"/board/*/*.flavor; do
 	defc=$(sed -n 's/^DEFCONFIG=//p' "$flavor")
 	[ -n "$dev" ] || continue
 	case " $frags " in *" $F32 "*) has=1 ;; *) has= ;; esac
-	if grep -q '^BR2_PACKAGE_MESA3D_PX2=y' "$P/configs/$defc" && [ "$dev" != qemu ]; then
+	if ! grep -Eq '^HAS_PORTS=1([[:space:]]|$)' "sd/$dev/device.sh" 2>/dev/null; then
+		[ -z "$has" ] && ok "$dev runs no ports (sd/$dev/device.sh): none" ||
+			fail "$dev's flavor ($flavor) takes $F32, but it runs no ports (sd/$dev/device.sh)"
+	elif grep -q '^BR2_PACKAGE_MESA3D_PX2=y' "$P/configs/$defc"; then
 		[ -n "$has" ] && ok "$dev (Mesa's Panfrost, an RK3326): the 32-bit libraries" ||
 			fail "$dev's flavor ($flavor) has no $F32: its 32-bit ports find no loader"
 	else

@@ -1,0 +1,98 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# check-usbowner's part for the Anbernic RG35XX SP: usbrole is the gadget's
+# link's one owner there, and nothing else in its image writes the USB
+# controller.
+#
+# Its kernel has no role switch (no driver in it registers one, no Allwinner
+# otg manager): the PHY follows the ID pin itself. With only its power named
+# in its usbrole defaults, usbrole found nothing to do and was started again
+# every 10 s. Its board now holds the port a device for good in usbrole's eyes
+# (ROLE=device) and names the gadget (LINK_GADGET), so usbrole runs the link
+# alone (package/usbrole/src/link.h, ul_start, which its link-check holds);
+# this holds the image and the launcher to that:
+# 1. the board's defaults: ROLE=device, LINK_GADGET, the cable's power the
+#    AXP717's USB input the launcher reads too, LINK_GADGET the gadget the
+#    image's start script makes and the launcher names;
+# 2. usbrole in the image (its defconfig), respawned by init (the inittab
+#    the image takes), and building its link job;
+# 3. no other writer: the start script binds nothing at boot where the board
+#    names LINK_GADGET (Developer Mode told to usbrole instead), and the card
+#    script runs no usbdrive (HAS_USBDRIVE=0);
+# 4. the launcher (src/device/rg35xxsp.c) asks usbrole in its own folder and
+#    gives its link an owner, so it never writes the gadget's UDC file.
+set -u
+cd "$(dirname "$0")/.."
+B=plastron/buildroot
+fails=0
+ok() { echo "  ok   $1"; }
+bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
+code() { sed -e 's/^[[:space:]]*#.*//' "$1"; }
+cdef() { sed -n "s|^#define $2 *\"\(.*\)\"\$|\1|p" "$1" | head -n 1; }
+
+echo "the RG35XX SP's USB link's owner:"
+# The overlays the image takes, in their order; a file from the last that has it
+o=$(sed -n 's/^BR2_ROOTFS_OVERLAY="\(.*\)"$/\1/p' $B/board/rg35xxsp/rg35xxsp.config |
+	tr ' ' '\n' | sed -n 's|^\$(BR2_EXTERNAL_PX2_PATH)/||p')
+[ -n "$o" ] || bad "board/rg35xxsp/rg35xxsp.config names no rootfs overlay"
+last() { # file under etc/: the image's copy, from the last overlay that has it
+	f=
+	for d in $o; do [ -f "$B/$d/$1" ] && f=$B/$d/$1; done
+	echo "$f"
+}
+
+# 1. The defaults
+df=$(last etc/default/usbrole)
+[ "$df" = "$B/board/rg35xxsp/rootfs-overlay/etc/default/usbrole" ] &&
+	ok "the image's /etc/default/usbrole is the SP's own (${df#$B/})" ||
+	bad "the image's /etc/default/usbrole is '${df#$B/}', not board/rg35xxsp's"
+key() { sed -n "s/^$1=//p" "$df" | tail -n 1; }
+[ "$(key ROLE)" = device ] && [ -n "$(key LINK_GADGET)" ] &&
+	ok "ROLE=device and LINK_GADGET: with no role switch, usbrole runs the link alone (ul_start), never a stop" ||
+	bad "${df#$B/} lacks ROLE=device or LINK_GADGET: on this kernel, with no role switch, usbrole stops and is started again every 10 s"
+online=$(cdef src/device/rg35xxsp_usb.c CABLE_ONLINE)
+[ -n "$(key SUPPLY)" ] && [ "/sys/class/power_supply/$(key SUPPLY)/online" = "$online" ] &&
+	ok "usbrole reads the cable's power where the launcher does ($online)" ||
+	bad "${df#$B/}'s SUPPLY '$(key SUPPLY)' is not the power the launcher reads ('$online')"
+sg=$(last etc/init.d/S40usbgadget)
+made=$(sed -n 's/^GADGET=\(.*\)$/\1/p' "$sg" | head -n 1)
+udc=$(cdef src/device/rg35xxsp.c GADGET_UDC)
+[ -n "$made" ] && [ "$(key LINK_GADGET)" = "$made" ] && [ "$udc" = "$made/UDC" ] &&
+	ok "usbrole owns the gadget the start script makes and the launcher names (LINK_GADGET=$made)" ||
+	bad "LINK_GADGET '$(key LINK_GADGET)', the start script's '$made' (${sg#$B/}) and the launcher's '$udc' are not one gadget"
+# None of the Pixel 2's FED_ keys, which cap an RK817 this board does not have
+grep -q '^FED_' "$df" && bad "${df#$B/} has the Pixel 2's FED_ keys" ||
+	ok "none of the Pixel 2's FED_ keys"
+
+# 2. usbrole in the image, respawned, with its link job
+grep -qx 'BR2_PACKAGE_USBROLE=y' $B/configs/rg35xxsp_defconfig &&
+	ok "usbrole is in the image (configs/rg35xxsp_defconfig)" ||
+	bad "configs/rg35xxsp_defconfig does not build usbrole"
+it=$(last etc/inittab)
+code "$it" | grep -qx '::respawn:/usr/sbin/usbrole' &&
+	ok "init starts usbrole with respawn (${it#$B/})" ||
+	bad "${it#$B/} does not respawn usbrole"
+grep -q 'link\.c' $B/package/usbrole/usbrole.mk && grep -q 'linkio\.c' $B/package/usbrole/usbrole.mk &&
+	ok "usbrole builds its link job (usbrole.mk: link.c, linkio.c)" ||
+	bad "usbrole.mk does not build link.c and linkio.c"
+
+# 3. No other writer of the controller
+code "$sg" | grep -q 'link_owner=1' && code "$sg" | grep -q '"$link_owner" = 0' &&
+	ok "the start script binds nothing at boot where the board names LINK_GADGET, and tells usbrole Developer Mode" ||
+	bad "${sg#$B/} binds the gadget at boot whatever the board's LINK_GADGET: two writers of the controller"
+grep -Eq '^HAS_USBDRIVE=0([[:space:]]|$)' sd/rg35xxsp/device.sh &&
+	ok "the card script runs no usbdrive (HAS_USBDRIVE=0), which would write the gadget with no owner" ||
+	bad "sd/rg35xxsp/device.sh runs usbdrive, which has no owner's facts for this board"
+
+# 4. The launcher asks usbrole, in usbrole's folder
+run=$(cdef $B/package/usbrole/src/usbrole.c RUN_DIR)
+own=$(cdef src/device/rg35xxsp_usb.h RG35XXSP_LINK_OWNER)
+[ -n "$run" ] && [ "$own" = "$run" ] &&
+	ok "the launcher asks the owner in usbrole's own folder ($run)" ||
+	bad "rg35xxsp_usb.h's RG35XXSP_LINK_OWNER '$own' is not usbrole's RUN_DIR '$run'"
+grep -q 'after_bind, plat_now_ms, rg35xxsp_owner_dir() });' src/device/rg35xxsp.c &&
+	ok "the launcher's link has its owner (gadget_cfg.owner): it never writes the gadget's UDC file" ||
+	bad "src/device/rg35xxsp.c's gadget_init gives its link no owner: the launcher would write the controller beside usbrole"
+
+echo "rg35xxsp-owner: $fails failed"
+[ "$fails" = 0 ]

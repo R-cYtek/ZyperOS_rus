@@ -149,3 +149,53 @@ void luns_eject(const char *g, int n)
 		put(p, "1");
 	}
 }
+
+static void serial_path(char *out, const char *g)
+{
+	snprintf(out, P_MAX, "%s/strings/0x409/serialnumber", g);
+}
+
+/* "aa:bb:cc:dd:ee:ff" as the kernel shows dev_addr, to "AABBCCDDEEFF";
+ * false for anything else */
+static bool serial_from_mac(const char *mac, char *out)
+{
+	static const char HEX[] = "0123456789ABCDEF";
+	int n = 0;
+
+	if (strlen(mac) != 17) return false;
+	for (int i = 0; i < 17; i++) {
+		const char *h;
+		char c = mac[i];
+
+		if (i % 3 == 2) {
+			if (c != ':') return false;
+			continue;
+		}
+		if (c >= 'a' && c <= 'f') c = (char)(c - 'a' + 'A');
+		if (!c || !(h = strchr(HEX, c))) return false;
+		out[n++] = *h;
+	}
+	out[n] = '\0';
+	return n == LUNS_SERIAL_LEN;
+}
+
+int luns_serial_on(const char *g)
+{
+	char p[P_MAX], at[P_MAX], mac[64], was[128], serial[LUNS_SERIAL_LEN + 1];
+
+	serial_path(p, g);
+	get(p, was, sizeof was);
+	if (was[0]) return 0;
+	snprintf(at, sizeof at, "%s/functions/ncm.usb0/dev_addr", g);
+	get(at, mac, sizeof mac);
+	if (!serial_from_mac(mac, serial)) return -1;
+	return put(p, serial) == 0 ? 1 : -1;
+}
+
+bool luns_serial_off(const char *g)
+{
+	char p[P_MAX];
+
+	serial_path(p, g);
+	return put(p, "\n") == 0;
+}

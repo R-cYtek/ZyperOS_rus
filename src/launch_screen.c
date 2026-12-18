@@ -50,6 +50,7 @@
 #include "rumble.h"
 #include "remapstore.h"
 #include "resumesave.h"
+#include "syncconfl.h"
 #include "../diatom/include/diatom_save.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
@@ -976,6 +977,35 @@ void launch(app *a)
 	launch_on(a);
 	if (swap) snprintf(s->core, sizeof s->core, "%s", was);
 }
+/* A resume the start does not hand Diatom (another language, another
+ * core, another BIOS, another battery save) is kept, its picture with it:
+ * the state Diatom writes as this game ends would go over it, and with it
+ * where it was left (2026-12-17: a Mario Kart DS race on an R36S, refused
+ * for a save Sync had just brought, went under the title screen's state).
+ * Into the older copies of the states' folder, where Two Saves keeps the
+ * one not picked (src/syncconfl.h): its root .stversions, which Syncthing
+ * does not sync and keeps 30 days. */
+static void keep_refused_resume(const char *st)
+{
+	char dir[1024], vdir[1200], bmp[600];
+	const char *slash = strrchr(st, '/'), *z = strstr(st, "/.zyperos/");
+	size_t sl;
+
+	if (!slash) return;
+	snprintf(dir, sizeof dir, "%.*s", (int)(slash - st), st);
+	if (z && z < slash)
+		snprintf(vdir, sizeof vdir, "%.*s/.stversions%.*s", (int)(z - st + 9), st, (int)(slash - (z + 9)), z + 9);
+	else
+		snprintf(vdir, sizeof vdir, "%s/.stversions", dir);
+	if (!syncconfl_set_aside(dir, vdir, slash + 1)) return;
+	fprintf(stderr, "resume: %s kept in %s, not written over\n", slash + 1, vdir);
+	sl = strlen(slash + 1);
+	if (sl > 6 && !strcmp(slash + 1 + sl - 6, ".state")) {
+		snprintf(bmp, sizeof bmp, "%.*s.bmp", (int)(sl - 6), slash + 1);
+		syncconfl_set_aside(dir, vdir, bmp);
+	}
+}
+
 
 static void launch_on(app *a)
 {
@@ -1346,6 +1376,7 @@ static void launch_on(app *a)
 			fprintf(stderr, "resumesave: %s: its battery save is not the one its auto state "
 			        "was made with: starting it from the save\n", romfile);
 	}
+	if (ds_fresh || core_fresh || bios_fresh || save_fresh) keep_refused_resume(st);
 	ds_had = ds_lang[0] && stat(st, &ds_before) == 0;
 	quick_bind(a, o, &v->list.items[v->cursor]);
 	/* The scratch, not the Auto card - see pause_preview_path. The card is
@@ -1856,6 +1887,10 @@ static void launch_on(app *a)
 		 * start to its end. This path kept none before, so a game run the
 		 * slow way was on neither Recents nor Played */
 		stats_begin(s->tag, romfile, (unsigned)stats_mono_ms());
+		/* Sync's engine stopped for this game too, as for a resident's: it
+		 * ran beside a game started this way and could put another
+		 * handheld's save under it (syncd_game_end below goes on) */
+		syncd_game_begin();
 		plat_run_on_tick(fallback_tick);
 		fprintf(stderr, "diatom exited %d\n", plat_run(argv, NULL, P_ROOT));
 		plat_run_on_tick(NULL);

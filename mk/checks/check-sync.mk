@@ -5,19 +5,31 @@ CHECKS += check-sync
 #| `src/syncgroups.c`, `src/syncfolders.c`, `src/syncconfl.c`): the six digits both handhelds show
 #| when they pair (vectors from Python's hashlib, the same whichever asked, none for one device
 #| twice or what is no ID); when Syncthing may run (never in a game, never without a network, a
-#| phone's tethering one, under 20% off the charger and while Getting hot it waits); the ring, a
-#| sync cut short in warning until it finishes, and the row's words; Favorites and Play Time
+#| phone's tethering one, under 5% off the charger and while Getting hot it waits: 4% waits, 5% and
+#| 17% run); the ring, a sync cut short in warning until it finishes, and the row's words; Up to
+#| Date once a check finds every paired device reached and matched, its time renewed at each check
+#| with nothing moved, gone as a device goes, files move or the engine stops; a check that does not
+#| reach every one says Synced ... ago, and names the one not seen longest ("Den PC: not seen")
+#| only once it was away 6 min while the engine ran 6 min (`SYNCSTAT_AWAY_S`); a device's last
+#| seen time on Devices; Favorites and Play Time
 #| between two handhelds' own libraries (a favorite and its removal travel, the newer word wins,
 #| a session added on the other and listed only by the one that played it, a second pass writes
 #| nothing); the settings of the groups on (a shipped value never takes back a choice, a group
 #| off takes nothing, nothing of one handheld's hardware in any file, the accounts only with
 #| their group, the networks only the ones a handheld lacks); the folders other devices see (one
 #| a system, the PSP's one, the states' without the library, Staggered for 30 days); two saves
-#| of one game kept newer first, the pick under the save's name and the other in the older
-#| copies, and one put back; a game's save folder decided by its save, never by a cartridge's
+#| of one game told apart by who played each (Play Time's sessions, never a copy's name, which
+#| carries whose change won), each auto state with the save it was made with, a save alone after
+#| a state, the pick under the game's names and the rest in the older copies at the folder's root,
+#| a refused resume set aside, and one put back; a game's save folder decided by its save, never by a cartridge's
 #| clock (`.rtc`) alone, the clock copied in with its save; Syncthing (a stand-in, tools/sync-fake.py) stopped for a game with no
-#| CPU at all, going on and scanning the game's folders as it ends, waiting under 20% off the charger,
-#| while hot and with no network, and stopped when Sync goes off; the folders shared only with the devices the player confirmed (and the
+#| CPU at all, going on and scanning the game's folders as it ends, waiting under 5% off the charger,
+#| while hot and with no network, and stopped when Sync goes off; the row with no page open Up to Date
+#| with its one paired device (its time renewed by a later check), a server introduced through it and
+#| away 3 h (Syncthing's lastSeen) named only once the engine ran 6 min, Sync Now (one job for two
+#| presses, the device away paused then resumed, the connected one left alone, every folder of the
+#| plan scanned, then Up to Date as the server comes back), a device a power-off left paused resumed
+#| as the devices are read; the folders shared only with the devices the player confirmed (and the
 #| handhelds a confirmed computer introduced), a pairing done only when Syncthing says so, a datagram's
 #| "no" only from the pairing's address, and a REST path with a game's name in it encoded (a space, a
 #| control byte or a # refused); the BIOS group (`src/syncbios.c`): Bios/ shared with no delete taken
@@ -46,7 +58,7 @@ check-sync: build-native/sync-check build-native/syncd-check build-native/syncla
 
 SYNC_CHECK_SRC := src/syncpair.c src/syncrule.c src/synclists.c src/syncgroups.c src/syncfolders.c \
                   src/syncconfl.c src/syncbios.c src/synccase.c src/syncfile.c src/syncpeers.c src/stapi.c src/cableid.c src/db.c \
-                  src/atomic.c
+                  src/atomic.c src/resumesave.c
 
 build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE
 	@mkdir -p build-native
@@ -55,9 +67,9 @@ build-native/sync-check: tools/sync-check.c $(SYNC_CHECK_SRC) $(SYNC_CHECK_SRC:.
 
 # The engine around a game with tools/sync-fake.py as Syncthing: started on,
 # stopped (SIGSTOP, no CPU) for a game and every pass of it, going on and
-# scanning the game's folders as it ends, waiting under 20% off the charger,
-# while hot and with no network, no folder for an unconfirmed device, and
-# told to stop when Sync goes off
+# scanning the game's folders as it ends, waiting under 5% off the charger,
+# while hot and with no network, no folder for an unconfirmed device, told
+# to stop when Sync goes off; Up to Date, a device away, Sync Now
 SYNCD_CHECK_SRC := src/syncd.c $(SYNC_CHECK_SRC) src/spawn.c src/rajson.c src/taskhold.c
 
 build-native/syncd-check: tools/syncd-check.c tools/sync-fake.py $(SYNCD_CHECK_SRC) src/syncd.h $(I18N_SRC) FORCE

@@ -2,6 +2,7 @@
 /* The zipped DS games DSperate unpacked, kept under a cap. See src/dscache.h. */
 #include "dscache.h"
 #include "card2io.h"
+#include "macfiles.h"
 
 #include <dirent.h>
 #include <stdlib.h>
@@ -43,7 +44,8 @@ unsigned long long dsc_trim(const char *dir, unsigned long long cap, const char 
 		struct stat st;
 		dsc_entry *x;
 
-		if (len < 5 || strcmp(e->d_name + len - 4, ".nds")) continue;
+		/* a Mac's ._ twin of one is no image (src/macfiles.h) */
+		if (len < 5 || strcmp(e->d_name + len - 4, ".nds") || macfile_name(e->d_name)) continue;
 		if (n == room) {
 			dsc_entry *nv = realloc(v, (size_t)(room = room ? room * 2 : 16) * sizeof *v);
 

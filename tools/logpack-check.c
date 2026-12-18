@@ -90,7 +90,7 @@ static void pack(void)
 	char dir[] = "/tmp/logpack-check.XXXXXX", p[600], out[600], cmd[1400], line[512], ports[600], upd[600];
 	char err[128];
 	FILE *f;
-	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_upd = false,
+	bool found_net = false, found_mac = false, found_about = false, found_sys = false, found_card2 = false, found_upd = false,
 	     found_upd1 = false;
 	int files = 0;
 
@@ -110,6 +110,10 @@ static void pack(void)
 	}
 	snprintf(p, sizeof p, "%s/logs/card-check.txt", dir);
 	if ((f = fopen(p, "w"))) { fputs("status 1, from 1.2s to 3.4s after the kernel started\n", f); fclose(f); }
+	/* The second card's checks (plastron's cardslot): a check that left
+	 * errors is what a damaged second card is found by */
+	snprintf(p, sizeof p, "%s/logs/second-card-check.txt", dir);
+	if ((f = fopen(p, "w"))) { fputs("--- /dev/mmcblk1p1 (TF2) was not unmounted cleanly; fsck.exfat -p: status 4\n", f); fclose(f); }
 	snprintf(p, sizeof p, "%s/logs/crash-20261115-093000.txt", dir);
 	if ((f = fopen(p, "w"))) { fputs("Kernel panic - not syncing: softlockup: hung tasks\n", f); fclose(f); }
 	/* The kernel's log, written just before the pack (src/xfer_screen.c),
@@ -165,14 +169,16 @@ static void pack(void)
 			if (strstr(line, "XX:XX:XX:XX:XX:7F")) found_mac = true;
 			if (strstr(line, "ss: e...r")) found_about = true;
 			if (strstr(line, "left stick 1050")) found_sys = true;
+			if (strstr(line, "(TF2) was not unmounted cleanly")) found_card2 = true;
 			if (strstr(line, "no-rollback: ZyperOS 0.2.0 needs system 0.2.0")) found_upd = true;
 			if (strstr(line, "apply: went back from 0.2.0 to 0.1.0")) found_upd1 = true;
 		}
 		pclose(f);
 	}
-	CHECK(files == 11, "three logs (wifi.log among them), the kernel's log, the system log, the card checks, a crash report, sppad.log, "
+	CHECK(files == 12, "three logs (wifi.log among them), the kernel's log, the system log, both cards' checks, a crash report, sppad.log, "
 	      "System Update's two logs and about.txt, not the other files: %d", files);
 	CHECK(found_sys, "the system's log from outside the folder went in");
+	CHECK(found_card2, "the second card's checks went in");
 	CHECK(found_upd && found_upd1, "System Update's log and the one before it went in: %d %d", found_upd, found_upd1);
 	CHECK(found_net && found_mac && found_about,
 	      "each masked, in the logs and in about.txt: %d %d %d",
@@ -524,6 +530,24 @@ static void ports(void)
 	snprintf(p, sizeof p, "%s/Ports/log.txt", dir);
 	put(p, "a log at the top, no port's\n", base + 7200);
 
+	/* The setup's own logs beside a port's log.txt: in with it, a long one
+	 * its last LOGPACK_SETUP_TAIL; one that is a link, or in a port whose
+	 * log.txt stays out, not */
+	snprintf(p, sizeof p, "%s/Ports/p05/repack.log", dir);
+	put(p, "Repacking textures\nUnhandled exception: OutOfMemoryException\n", base + 300);
+	snprintf(p, sizeof p, "%s/Ports/p06/patchlog.txt", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("PATCHFIRST\n", f);
+		for (i = 0; i < 4000; i++) fprintf(f, "%d: xdelta3 patching data.win chunk\n", i);
+		fputs("PATCHLAST\n", f);
+		fclose(f);
+	}
+	snprintf(q, sizeof q, "%s/outside/log.txt", dir);
+	snprintf(p, sizeof p, "%s/Ports/p06/patcherr.txt", dir);
+	CHECK(symlink(q, p) == 0, "a setup log that is a link to a file outside");
+	snprintf(p, sizeof p, "%s/Ports/p00/repack.log", dir);
+	put(p, "an old port's setup\n", base);
+
 	logpack_system_logs[0] = NULL;
 	snprintf(p, sizeof p, "%s/logs", dir);
 	snprintf(q, sizeof q, "%s/Ports", dir);
@@ -547,6 +571,15 @@ static void ports(void)
 	CHECK(!has(un, "ports/linked") && !has(un, "ports/leak") && !has(un, "ports/dirlog") &&
 	      !has(un, "ports/nolog") && !has(un, "ports/.media") && !has(un, "ports/log.txt"),
 	      "no link, no folder for a log, no folder with none, no hidden folder, no stray file");
+	CHECK(has(un, "ports/p05/repack.log") && has(un, "ports/p06/patchlog.txt"),
+	      "the setup's own logs went in beside their ports' log.txt");
+	CHECK(!has(un, "ports/p06/patcherr.txt") && !has(un, "ports/p00"),
+	      "no setup log through a link, none of a port whose log.txt stayed out");
+	snprintf(p, sizeof p, "%s/ports/p06/patchlog.txt", un);
+	CHECK(stat(p, &st) == 0 && st.st_size <= LOGPACK_SETUP_TAIL && st.st_size > LOGPACK_SETUP_TAIL / 2,
+	      "a long setup log is its end only: %ld bytes", (long)st.st_size);
+	snprintf(p, sizeof p, "%s/ports/p05/repack.log", un);
+	CHECK(stat(p, &st) == 0 && st.st_mtime == base + 300, "the setup log's time kept");
 	snprintf(p, sizeof p, "%s/ports/p03/log.txt", un);
 	CHECK(stat(p, &st) == 0 && st.st_mtime == base + 180,
 	      "the time the log was written kept: %ld, wanted %ld", (long)st.st_mtime, (long)(base + 180));
