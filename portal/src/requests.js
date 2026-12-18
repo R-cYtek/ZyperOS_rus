@@ -1,4 +1,5 @@
 // Requests: posting, the similar ones, votes and follows, who may see what.
+import { award } from "./bones.js";
 import { html, redirect, done } from "./http.js";
 import { now, createRequest, requestById, countSince, addEvent, getSetting, setStatus, VOTES } from "./db.js";
 import { notify } from "./notify.js";
@@ -163,6 +164,8 @@ export async function works(req, env, id) {
   const r = await requestById(env.DB, id, p.id);
   if (!r || !["ready", "released"].includes(r.status)) return redirect(`/board/${id}`);
   await env.DB.prepare("INSERT OR IGNORE INTO works (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
+  // Testing a fix: the release confirms it (src/bones.js onShipped)
+  await award(env, p.id, "verify", `req:${id}`, 5, { held: r.status === "ready" });
   return done(`/board/${id}`, "works");
 }
 
@@ -175,6 +178,7 @@ export async function broken(req, env, ctx, id) {
     return page({ title: "Still broken", status: 403, body: html`<h1>Only people who follow it can say that</h1><p class="sub">Vote for it or follow it first, then try the test build.</p><p><a href="${`/board/${id}`}">Back</a></p>` });
   }
   if (r.status === "ready") {
+    await award(env, p.id, "verify", `req:${id}`, 5, { held: true, ctx });
     await env.DB.prepare("DELETE FROM works WHERE request_id = ? AND person_id = ?").bind(id, p.id).run();
     // The fix that was tried no longer finishes it: a new Fixes PR has to
     await env.DB.prepare("UPDATE prs SET rel = 'part' WHERE request_id = ? AND rel = 'fixes'").bind(id).run();

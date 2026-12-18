@@ -216,6 +216,14 @@ export async function toggleDesign(req, env, id) {
   await env.DB.prepare("UPDATE requests SET needs_design = 1 - needs_design WHERE id = ?").bind(id).run();
   return done(`/board/${id}`, "saved");
 }
+// A bug that was a crash: its reporter finds the secret Squeaky Duck
+export async function markCrash(req, env, ctx, id) {
+  const p = await maint(req, env);
+  if (!p) return notFound();
+  const r = await env.DB.prepare("UPDATE requests SET crash = 1 WHERE id = ? AND kind = 'bug' RETURNING person_id").bind(id).first();
+  if (r && r.person_id && r.person_id !== p.id) await giveToy(env, ctx, r.person_id, "duck", `req:${id}`);
+  return done(`/board/${id}`, "saved");
+}
 export async function setArea(req, env, id) {
   const p = await maint(req, env);
   if (!p) return notFound();
@@ -246,6 +254,7 @@ export function maintBlock(r, p, choices = []) {
   if (!p || !p.roles.has("maint")) return "";
   return html`<div class="box"><h3>Maintainer</h3>
 <form method="post" action="${`/board/${r.id}/needs-design`}"><button class="btn full">${r.needs_design ? "Design is agreed" : "Needs design"}</button></form>
+${r.kind === "bug" && !r.crash ? html`<form method="post" action="${`/board/${r.id}/crash`}"><button class="btn full quiet" title="Its reporter finds a secret toy">It was a crash</button></form>` : ""}
 <div class="btns"><a class="btn" href="${`/board/${r.id}/edit`}">Edit</a><a class="btn" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="btn" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
 <form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="btn quiet">Hide</button></form></div>
 <form method="post" action="${`/board/${r.id}/area`}" class="row2"><label for="area">Area</label><select id="area" name="area">${[["firmware", "Firmware"], ["site", "Site"], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${t}</option>`)}</select><button class="btn">Set</button></form>

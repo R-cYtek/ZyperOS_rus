@@ -788,3 +788,4 @@ a.chip.plan:hover { background: var(--raised); }
 .vgroup { margin: 0 0 22px; }
 .vgroup h2 { display: flex; align-items: baseline; gap: 8px; font-size: 17px; margin: 0 0 10px; }
 .vgroup h2 .n { font-size: 13px; font-weight: 600; color: var(--text-dim); }
+form.inline { display: inline; }

@@ -1,5 +1,6 @@
 // Pictures on a request: JPEG, PNG or WebP (told by their first bytes, not
 // their names), 3 a request, 5 MB each, kept in R2.
+import { award } from "./bones.js";
 import { answered } from "./asks.js";
 import { cleanJpeg, cleanPng, cleanWebp, archiveProblem } from "./scrub.js";
 import { html, redirect, done } from "./http.js";
@@ -156,6 +157,16 @@ const HOW = hh => html`<details class="how"><summary>How to get your logs</summa
 <p class="small"><b>Screen black, or no Wi-Fi?</b> Turn the handheld off and put its card in a computer. Make a .zip of the folder ${LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : html`<code>logs</code> in the card's <code>.userdata</code> folder`} and add it here.</p>
 <p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive.</p></details>`;
 
+// A maintainer's mark: these logs helped find the cause; their sender earns 10
+export async function logsHelped(req, env, ctx, id) {
+  const p = await currentPerson(req, env);
+  if (!p || !p.roles.has("maint")) return notFound();
+  const key = String((await req.formData()).get("key") || "");
+  const m = await env.DB.prepare("SELECT person_id FROM media WHERE key = ? AND request_id = ? AND kind = 'log'").bind(key, id).first();
+  if (m && m.person_id !== p.id) await award(env, m.person_id, "logs_helped", `media:${key}`, 10, { ctx });
+  return done(`/board/${id}#logs`, "saved");
+}
+
 export async function logsBlock(env, r, p) {
   if (r.kind !== "bug" && !(p && isDev(p))) return "";
   const rows = (await env.DB.prepare(`SELECT m.key, m.name, m.size, m.person_id, m.created_at, pe.name AS who FROM media m JOIN people pe ON pe.id = m.person_id
@@ -168,7 +179,7 @@ export async function logsBlock(env, r, p) {
   const count = rows.length === 1 ? "1 log file" : `${rows.length} log files`;
   return html`<section class="logs" id="logs" aria-label="Logs"><h2>Logs</h2>
 ${rows.length ? html`<p class="small">${count}. Only whoever added each one, the developers working on it and maintainers can open them.</p>
-<ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}</span></li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
+<ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}</span>${p && p.roles.has("maint") && x.person_id !== p.id ? html` <form method="post" action="${`/board/${r.id}/logs/helped`}" class="inline"><input type="hidden" name="key" value="${x.key}"><button class="btn small quiet" title="Its sender earns 10 bones">They helped</button></form>` : ""}</li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
 ${!p && open && r.kind === "bug" ? html`${HOW(r.handheld)}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a>` : ""}
 ${canAdd ? html`${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form>` : ""}
 </section>`;
