@@ -16,5 +16,8 @@
   "allowScripts": {
     "workerd@1.20261210.1": true,
     "esbuild@0.28.2": true
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0"
   }
 }

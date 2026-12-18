@@ -33,6 +33,8 @@ import { refreshJoined, backfillSeasoned } from "./trust.js";
 import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { json } from "./http.js";
+import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import { mcp } from "./mcp/server.js";
 import { notFound } from "./pages/layout.js";
 
 const ROUTES = [
@@ -134,7 +136,7 @@ const ROUTES = [
 
 const ASSET = /^\/board\/[\w.-]+\.(css|js|svg|png|webp)$/;
 
-export default {
+const board = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if ((req.method === "GET" || req.method === "HEAD") && ASSET.test(url.pathname)) {
@@ -165,4 +167,41 @@ export default {
     await confirmHeld(env, ctx);
     await discord.deliverShouts(env);
   },
+};
+
+// Tools sign in with OAuth (@cloudflare/workers-oauth-provider): it answers
+// the discovery documents, the token and registration addresses, and checks
+// the token on /board/mcp; every other request reaches the Board as before.
+// Its addresses are absolute, so there is one provider for each ORIGIN.
+export const SCOPES = ["board:read", "board:write", "board:approve"];
+const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
+const providers = new Map();
+function provider(origin) {
+  if (!providers.has(origin)) providers.set(origin, new OAuthProvider({
+    apiRoute: "/board/mcp",
+    apiHandler: mcp,
+    defaultHandler: board,
+    authorizeEndpoint: `${origin}/board/oauth/authorize`,
+    tokenEndpoint: `${origin}/board/oauth/token`,
+    clientRegistrationEndpoint: `${origin}/board/oauth/register`,
+    scopesSupported: SCOPES,
+    requiredScopes: ["board:read"],
+    resourceMetadata: { resource: `${origin}/board/mcp`, authorization_servers: [origin] },
+    accessTokenTTL: 3600,
+    refreshTokenTTL: 2592000,
+    refreshTokenIdleTTL: 1209600,
+    clientRegistrationTTL: 7776000,
+    allowPrivateUseRedirectUris: false,
+    // Only https, or this computer's own address (a tool on the person's machine)
+    clientRegistrationCallback: ({ clientMetadata }) => {
+      const uris = Array.isArray(clientMetadata.redirect_uris) ? clientMetadata.redirect_uris : [];
+      if (!uris.length || uris.some(u => typeof u !== "string" || !(u.startsWith("https://") || LOCAL.test(u)))) return { code: "invalid_redirect_uri", description: "Use an https address or localhost." };
+    },
+  }));
+  return providers.get(origin);
+}
+
+export default {
+  fetch: (req, env, ctx) => provider(env.ORIGIN).fetch(req, env, ctx),
+  scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
 };
