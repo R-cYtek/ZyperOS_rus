@@ -1,5 +1,6 @@
 // Sessions: a random token in the zb_s cookie; the database keeps only its
 // SHA-256, so a copy of the database signs nobody in.
+import { context } from "../ctx.js";
 import { refreshMod } from "../discord.js";
 import { cookies, setCookie } from "../http.js";
 import { now } from "../db.js";
@@ -29,16 +30,23 @@ export async function endSession(req, env) {
 // The signed-in person, with roles: 'dev' for a GitHub sign-in, 'maint' for
 // one with write access to the repository (role_cache, kept by oauth.js)
 export async function currentPerson(req, env) {
+  // A tool acting through its OAuth grant (src/mcp/act.js): its person, set in
+  // this call's context by the MCP code only, never read from the request
+  const as = context().actAs;
+  if (as) return personBy(env, "p.id = ? AND p.deleted_at IS NULL", [as]);
   const t = cookies(req).zb_s;
   if (!t) return null;
+  return personBy(env, "s.token_hash = ? AND s.expires_at > ? AND p.deleted_at IS NULL", [await sha256(t), now()], true);
+}
+async function personBy(env, where, binds, viaSession = false) {
   const p = await env.DB.prepare(`SELECT p.id, p.name, p.email, p.created_at, p.discord_created_at, p.seasoned_at, p.shoutouts, p.blocked, p.notify, p.is_mod, p.mod_checked_at,
         (SELECT i.login FROM identities i WHERE i.person_id = p.id AND i.provider = 'github') AS github,
         (SELECT i.provider_id FROM identities i WHERE i.person_id = p.id AND i.provider = 'github') AS github_id,
         (SELECT rc.role FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = p.id AND i.provider = 'github') AS role,
         (SELECT rc.checked_at FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = p.id AND i.provider = 'github') AS role_checked,
         (SELECT COUNT(*) FROM updates u WHERE u.person_id = p.id AND u.seen = 0) AS unread
-      FROM sessions s JOIN people p ON p.id = s.person_id
-      WHERE s.token_hash = ? AND s.expires_at > ? AND p.deleted_at IS NULL`).bind(await sha256(t), now()).first();
+      FROM ${viaSession ? "sessions s JOIN people p ON p.id = s.person_id" : "people p"}
+      WHERE ${where}`).bind(...binds).first();
   if (!p) return null;
   const roles = new Set();
   if (p.github) roles.add("dev");

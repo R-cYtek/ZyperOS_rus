@@ -9,6 +9,9 @@ import { planVersion } from "./plans.js";
 import { page, notFound } from "./pages/layout.js";
 
 const FROM = { discord: "Discord", github: "GitHub" };
+// Where an item started, as a link while that page is there: the repository's
+// GitHub issues are turned off, so an issue's address would not open
+export const sourceUrl = r => r.origin_url && !(r.origin_provider === "github" && /\/issues\/\d+/.test(r.origin_url)) ? r.origin_url : "";
 // The tracker's own items: no link, never shown as a source
 const TRACKER = "tracker";
 
@@ -36,6 +39,8 @@ export async function importDrafts(req, env) {
     // GitHub logins change hands; only the account's number is kept
     if (x.origin_provider === "github" && !/^\d+$/.test(String(x.origin_id))) return json({ error: "a GitHub origin_id is the account's number", item: x.title }, 400);
   }
+  for (const x of items) for (const w of [...(x.voters || []), ...(x.followers || [])])
+    if (!w || !FROM[w.provider] || !/^\d{1,25}$/.test(String(w.id))) return json({ error: "voters and followers are {provider: discord or github, id: the account's number}", item: x.title || null }, 400);
   let created = 0, skipped = 0;
   for (const x of items) {
     const t = now();
@@ -45,8 +50,43 @@ export async function importDrafts(req, env) {
       ["firmware", "site", "discord"].includes(x.area) ? x.area : "firmware", handhelds().includes(x.handheld) ? x.handheld : "Every handheld",
       x.origin_provider, String(x.origin_id), String(x.origin_name || "").slice(0, 60), x.origin_provider === TRACKER ? null : x.origin_url, t, t).first();
     if (r) { created++; if (FROM[x.origin_provider]) await addEvent(env.DB, r.id, `Moved here from ${FROM[x.origin_provider]}`); } else skipped++;
+    // The thread's votes and follows, for the item made now or before (a second run adds new people)
+    const rid = r ? r.id : FROM[x.origin_provider] ? (await env.DB.prepare("SELECT id FROM requests WHERE origin_provider = ? AND origin_url = ?").bind(x.origin_provider, x.origin_url).first() || {}).id : null;
+    if (rid) await addInterest(env.DB, rid, x);
   }
   return json({ created, skipped });
+}
+
+// Who reacted (a vote and a follow) and who replied (a follow) in the old
+// thread; the author is left out, as the item is theirs. Each waits for the
+// person's first sign-in with that account, or is given now if they are here.
+async function addInterest(db, rid, x) {
+  const author = `${x.origin_provider}:${x.origin_id}`;
+  const rows = [...(x.voters || []).map(w => [w, 1]), ...(x.followers || []).map(w => [w, 0])].filter(([w]) => `${w.provider}:${w.id}` !== author);
+  for (const [w, vote] of rows)
+    await db.prepare("INSERT INTO pending_interest (request_id, provider, provider_id, vote) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET vote = MAX(vote, excluded.vote)")
+      .bind(rid, w.provider, String(w.id), vote).run();
+  for (const [w] of rows) {
+    const who = await db.prepare("SELECT person_id FROM identities WHERE provider = ? AND provider_id = ?").bind(w.provider, String(w.id)).first();
+    if (who) await applyInterest(db, who.person_id, w.provider, String(w.id));
+  }
+}
+export async function applyInterest(db, personId, provider, providerId) {
+  const rows = (await db.prepare("DELETE FROM pending_interest WHERE provider = ? AND provider_id = ? RETURNING request_id, vote").bind(provider, String(providerId)).all()).results;
+  if (!rows.length) return;
+  await db.batch(rows.flatMap(r => [
+    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(r.request_id, personId),
+    ...(r.vote ? [db.prepare("INSERT INTO votes (request_id, person_id, imported) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET imported = 1").bind(r.request_id, personId)] : []),
+  ]));
+}
+
+// A merge moves the waiting votes and follows too, a person's vote kept once
+export async function mergeInterest(db, from, into) {
+  await db.batch([
+    db.prepare(`INSERT INTO pending_interest (request_id, provider, provider_id, vote) SELECT ?, provider, provider_id, vote FROM pending_interest WHERE request_id = ?
+      ON CONFLICT DO UPDATE SET vote = MAX(vote, excluded.vote)`).bind(into, from),
+    db.prepare("DELETE FROM pending_interest WHERE request_id = ?").bind(from),
+  ]);
 }
 
 export async function draftsPage(req, env) {
@@ -58,7 +98,7 @@ export async function draftsPage(req, env) {
   return page({ title: "Drafts", person: p, body: html`<a class="back" href="/board/inbox">‹ To review</a><h1>Drafts</h1>
 <p class="sub">${rows.length} moved here from Discord and GitHub. Edit each one, then publish it or discard it. Nobody else sees them.</p>
 ${rows.map(r => html`<form method="post" action="${`/board/inbox/${r.id}/draft`}" class="ibx stack">
-<p class="meta">${r.kind === "bug" ? "Bug" : "Idea"} · ${FROM[r.origin_provider] ? html`from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]} · <a href="${r.origin_url}">source</a>` : "from the tracker"}</p>
+<p class="meta">${r.kind === "bug" ? "Bug" : "Idea"} · ${FROM[r.origin_provider] ? html`from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]}${sourceUrl(r) ? html` · <a href="${sourceUrl(r)}">source</a>` : ""}` : "from the tracker"}</p>
 <label for="${"t" + r.id}">Title</label><input id="${"t" + r.id}" name="title" value="${r.title}" maxlength="120">
 <label for="${"b" + r.id}">Text</label><textarea id="${"b" + r.id}" name="body" class="short">${r.body}</textarea>
 <div class="ibtn"><button class="btn pri" name="action" value="publish">Publish</button>
@@ -89,5 +129,5 @@ export async function saveDraft(req, env, id) {
 
 export function originLine(r) {
   if (!r.origin_provider || !FROM[r.origin_provider]) return "";
-  return html`<p class="small">from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]}${r.origin_url ? html` · <a href="${r.origin_url}">where it started</a>` : ""}</p>`;
+  return html`<p class="small">from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]}${sourceUrl(r) ? html` · <a href="${sourceUrl(r)}">where it started</a>` : ""}</p>`;
 }

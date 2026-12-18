@@ -1,8 +1,11 @@
 // The Board's queries, one function each. `db` is env.DB (D1).
 
+import { context } from "./ctx.js";
 import { refreshSeasoned, COUNTS_NOW } from "./trust.js";
 
 export const now = () => Date.now();
+// The tool that made a change, kept beside the history line (src/mcp/act.js)
+const viaTool = () => { const v = context().via; return v ? String(v).slice(0, 40) : null; };
 
 export async function createPerson(db, { name, email = null, discordCreatedAt = null }) {
   const r = await db.prepare("INSERT INTO people (name, email, created_at, discord_created_at) VALUES (?, ?, ?, ?) RETURNING id")
@@ -32,8 +35,12 @@ export async function createRequest(db, fields) {
   return r.id;
 }
 
-// Votes that count: people not blocked and seasoned (src/trust.js)
-export const VOTES = `(SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id AND ${COUNTS_NOW})`;
+// Votes that count: people not blocked and seasoned (src/trust.js); a vote
+// from the old Discord and GitHub threads counts at once, while it waits for
+// its person (pending_interest) and after they sign in (imported)
+export const VOTES = `((SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id
+    AND (${COUNTS_NOW} OR (v.imported = 1 AND p.blocked = 0 AND p.deleted_at IS NULL)))
+  + (SELECT COUNT(*) FROM pending_interest w WHERE w.request_id = r.id AND w.vote = 1))`;
 const COUNTS = `${VOTES} AS votes`;
 const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged`;
 export const requestById = (db, id, viewerId = 0) =>
@@ -50,6 +57,8 @@ const TABS = {
   new: "r.status = 'new'",
 };
 const SORTS = { top: "votes DESC, r.id DESC", newest: "r.id DESC" };
+// author: the person's Board name, or for an item moved here, the name it had
+// on Discord or GitHub (the tracker is never shown as a source)
 export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", planned = "", viewerId = 0, limit = 200 } = {}) {
   const where = [TABS[tab] || TABS.open], binds = [];
   // Every word in the title or the text, as typed (at most 6 words)
@@ -62,6 +71,7 @@ export async function listRequests(db, { tab = "open", sort = "top", q = "", hh 
   if (planned) { where.push("r.planned_for = ?"); binds.push(planned); }
   const order = tab === "released" && sort === "top" ? "r.updated_at DESC, r.id DESC" : SORTS[sort] || SORTS.top;
   return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
+      COALESCE((SELECT name FROM people WHERE id = r.person_id), CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author,
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
       (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments
     FROM requests r WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(viewerId, ...binds, limit).all()).results;
@@ -77,15 +87,15 @@ export async function setStatus(db, id, status, eventText, extra = {}, personId 
   await db.batch([
     db.prepare(`UPDATE requests SET status = ?, updated_at = ?${keys.map(k => `, ${k} = ?`).join("")} WHERE id = ?`)
       .bind(status, t, ...keys.map(k => extra[k]), id),
-    ...(eventText ? [db.prepare("INSERT INTO events (request_id, text, person_id, created_at, step) VALUES (?, ?, ?, ?, ?)").bind(id, eventText, personId, t, status)] : []),
+    ...(eventText ? [db.prepare("INSERT INTO events (request_id, text, person_id, created_at, step, via) VALUES (?, ?, ?, ?, ?, ?)").bind(id, eventText, personId, t, status, viaTool())] : []),
   ]);
 }
 // personId: whose name the text carries, so deleting the account can take it out
 export async function addEvent(db, requestId, text, personId = null) {
-  await db.prepare("INSERT INTO events (request_id, text, person_id, created_at, step) VALUES (?, ?, ?, ?, (SELECT status FROM requests WHERE id = ?))").bind(requestId, text, personId, now(), requestId).run();
+  await db.prepare("INSERT INTO events (request_id, text, person_id, created_at, step, via) VALUES (?, ?, ?, ?, (SELECT status FROM requests WHERE id = ?), ?)").bind(requestId, text, personId, now(), requestId, viaTool()).run();
 }
 export async function events(db, requestId) {
-  return (await db.prepare("SELECT text, created_at, step FROM events WHERE request_id = ? ORDER BY created_at, id").bind(requestId).all()).results;
+  return (await db.prepare("SELECT text, created_at, step, via FROM events WHERE request_id = ? ORDER BY created_at, id").bind(requestId).all()).results;
 }
 
 const COUNTABLE = { requests: "requests", comments: "comments" };

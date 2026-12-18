@@ -28,7 +28,7 @@ describe("no block inside a paragraph", () => {
     await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, 'Looking at it.', 1, 2)").bind(id, mid).run();
     const closed = await request({ status: "closed" });
     const fresh = await request({ person_id: rid });
-    const pages = [["/board"], ["/board/new"], ["/board/new?kind=bug"], ["/board/new?kind=idea"], ["/board/signin"], ["/board/privacy"],
+    const pages = [["/board"], ["/board/new"], ["/board/new?kind=bug"], ["/board/new?kind=idea"], ["/board/signin"], ["/board/privacy"], ["/board/developers"],
       [`/board/${id}`], [`/board/${id}`, c], [`/board/${id}`, m], [`/board/${closed}`, m], [`/board/${fresh}`, m], ["/board/me", c], ["/board/me", m],
       ["/board/updates", c], ["/board/inbox", m], [`/board/${id}/edit`, m]];
     for (const [path, cookie] of pages) {

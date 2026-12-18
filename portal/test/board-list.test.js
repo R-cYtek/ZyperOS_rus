@@ -69,3 +69,17 @@ describe("the profile", () => {
     expect(t).toMatch(/<p class="danger"><a href="\/board\/me\/delete">Delete my account<\/a><\/p>/);
   });
 });
+
+describe("who posted it", () => {
+  it("each row names its author, or the person it came from on Discord or GitHub", async () => {
+    const sami = await person("sami");
+    await request({ status: "accepted", title: "Posted here", person_id: sami });
+    await request({ status: "accepted", title: "From Discord", origin_provider: "discord", origin_id: "1", origin_name: "moroboshi69" });
+    await request({ status: "accepted", title: "From the tracker", origin_provider: "tracker", origin_id: "t1", origin_name: "tracker" });
+    const t = await text(call("/board"));
+    expect(t).toMatch(/Posted here<\/span>[^]*?by sami/);
+    expect(t).toMatch(/From Discord<\/span>[^]*?by moroboshi69/);
+    // The tracker is never shown as a source
+    expect(t).not.toContain("by tracker");
+  });
+});

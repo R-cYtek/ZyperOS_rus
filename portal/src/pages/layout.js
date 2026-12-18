@@ -38,8 +38,12 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 <meta property="og:site_name" content="ZyperOS">
 <meta property="og:title" content="${title} · ZyperOS">
 <meta property="og:description" content="${desc}">
-<meta property="og:image" content="https://zyperos.com/og.png">
+<meta property="og:image" content="${"https://zyperos.com/board/og.png?v=" + ASSET_V.og}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The ZyperOS Board: bugs and ideas, with votes and where each one stands">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${"https://zyperos.com/board/og.png?v=" + ASSET_V.og}">
 <link rel="icon" href="https://zyperos.com/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&amp;display=swap">
@@ -50,7 +54,7 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 ${raw(HEADER_HTML)}
 <div class="wrap0">${bar(person, crumb)}</div>
 <main class="wrap">${body}</main>
-<footer class="wrap foot"><a href="/board/privacy">Privacy</a> · <a href="https://github.com/tarikbc/ZyperOS">Code</a></footer>
+<footer class="wrap foot"><a href="/board/developers">For developers</a> · <a href="/board/privacy">Privacy</a> · <a href="https://github.com/tarikbc/ZyperOS">Code</a></footer>
 <script src="/board/site-header.js" defer></script>
 <script src="${"/board/board.js?v=" + ASSET_V.js}" defer></script>
 </body>

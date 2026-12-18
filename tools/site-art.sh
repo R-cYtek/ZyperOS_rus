@@ -13,6 +13,7 @@
 #   site/icon-192.png, site/icon-512.png  the web manifest's icons
 #                            (these three on res/readme/icon.svg, 32 cells)
 #   site/og.png              1200 x 630, tools/site-og.html drawn
+#   portal/public/board/og.png  the Board's, 1200 x 630, tools/board-og.html drawn
 #
 #   sh tools/site-art.sh
 #
@@ -54,5 +55,7 @@ magick "$TMP/favicon-16.png" "$TMP/favicon-32.png" "$TMP/favicon-48.png" "$ROOT/
 
 shot "$ROOT/tools/site-og.html" "$TMP/og.png" 1200 630
 magick "$TMP/og.png" -strip "$ROOT/site/og.png"
+shot "$ROOT/tools/board-og.html" "$TMP/board-og.png" 1200 630
+magick "$TMP/board-og.png" -strip "$ROOT/portal/public/board/og.png"
 
-echo "site-art: favicons and og.png in site/"
+echo "site-art: favicons and og.png in site/, the Board's og.png in portal/public/board/"

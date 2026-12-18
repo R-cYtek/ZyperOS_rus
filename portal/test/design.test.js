@@ -48,7 +48,9 @@ describe("link previews", () => {
   it("the board and a request carry Open Graph tags", async () => {
     let t = await text(call("/board"));
     expect(t).toContain('<meta property="og:title" content="Bugs and ideas · ZyperOS">');
-    expect(t).toContain('<meta property="og:image" content="https://zyperos.com/og.png">');
+    // The Board's own card, its address versioned by content so apps that keep a card fetch the new one
+    expect(t).toMatch(/<meta property="og:image" content="https:\/\/zyperos\.com\/board\/og\.png\?v=[0-9a-f]{10}">/);
+    expect(t).toMatch(/<meta name="twitter:image" content="https:\/\/zyperos\.com\/board\/og\.png\?v=[0-9a-f]{10}">/);
     const id = await request({ status: "accepted", title: "Swap buttons", body: "One switch for menus and games." });
     t = await text(call(`/board/${id}`));
     expect(t).toContain('<meta property="og:title" content="Swap buttons · ZyperOS">');

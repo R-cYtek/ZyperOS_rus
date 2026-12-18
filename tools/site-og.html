@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- The social card for zyperos.com (og:image, 1200 x 630): the lockup, the
-     page's title line and the Spotlight home, on Beard's ground with
+     landing page's title and five of its handhelds to scale, on Beard's ground with
      DESIGN.md's type and corners. tools/site-art.sh draws it to site/og.png
      with headless Chrome; open it in a browser to look at it first. -->
 <html lang="en">
@@ -10,30 +10,32 @@
 <style>
   html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
   body {
-    background: #e6e4da; color: #1a1c1a;
+    background: #e6e4da; color: #1a1c1a; position: relative;
     font-family: Lexend, "Avenir Next", system-ui, sans-serif;
-    display: grid; grid-template-columns: 560px 1fr; align-items: center;
     -webkit-font-smoothing: antialiased;
   }
-  .text { padding: 0 0 0 72px; display: grid; gap: 26px; }
-  .lockup { width: 360px; height: auto; display: block; }
-  h1 { font-weight: 600; font-size: 50px; line-height: 1.08; margin: 0; letter-spacing: -.01em; }
+  .text { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px;
+    display: flex; flex-direction: column; justify-content: center; gap: 26px; }
+  .lockup { width: 330px; height: auto; display: block; }
+  h1 { font-weight: 600; font-size: 76px; line-height: 1; margin: 0; letter-spacing: -.02em; }
   p { font-size: 25px; line-height: 1.4; margin: 0; color: #3d403e; }
   .url { font-size: 22px; color: #476b00; font-weight: 600; }
-  .shot {
-    width: 576px; height: 432px; border-radius: 28px; overflow: hidden;
-    box-shadow: 0 18px 48px rgb(17 19 16 / .22); justify-self: center;
-  }
-  .shot img { width: 100%; height: 100%; display: block; }
+  /* site/models' posters all draw 8.807 px to the millimetre (poster_px over
+     frame_mm in site/devices.json), so one width scale keeps the row to scale */
+  .d { position: absolute; filter: drop-shadow(0 14px 22px rgb(17 19 16 / .18)); }
 </style>
 </head>
 <body>
   <div class="text">
     <img class="lockup" src="../res/readme/lockup-light.png" alt="">
-    <h1>Fast custom firmware for the GKD Pixel 2</h1>
-    <p>Forty-five systems with their box art, PortMaster ports and RetroAchievements.</p>
+    <h1>Pick up.<br>Play on.</h1>
+    <p>Custom firmware for the GKD Pixel 2, TrimUI handhelds, the R36S and more. Free and open source.</p>
     <span class="url">zyperos.com</span>
   </div>
-  <div class="shot"><img src="../res/readme/shelf-n64.png" alt=""></div>
+  <img class="d" src="../site/models/smartpros-poster.webp" alt="" style="width: 550px; left: 625px; bottom: 300px">
+  <img class="d" src="../site/models/rg35xxsp-poster.webp" alt="" style="width: 333px; left: 585px; bottom: -40px">
+  <img class="d" src="../site/models/r36s-poster.webp" alt="" style="width: 282px; left: 735px; bottom: -30px">
+  <img class="d" src="../site/models/brick-poster.webp" alt="" style="width: 256px; left: 860px; bottom: -20px">
+  <img class="d" src="../site/models/pixel2-poster.webp" alt="" style="width: 256px; left: 950px; bottom: -10px">
 </body>
 </html>

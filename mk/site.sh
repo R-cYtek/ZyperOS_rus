@@ -112,4 +112,16 @@ day=$(git -C "$ROOT" log -1 --format=%cs -- site/index.html 2>/dev/null || true)
 python3 "$ROOT/mk/blog.py" --out "$OUT" --home-lastmod "$day"
 # One shared, static header on the landing page, standalone pages and blog.
 python3 "$ROOT/mk/site_header.py" --out "$OUT"
+# The social card's address carries a version of its content (?v=), so apps
+# that keep a card for an address (Discord, X) fetch a new one when it changes
+python3 - "$OUT" <<'PY'
+import hashlib, pathlib, sys
+out = pathlib.Path(sys.argv[1])
+card = 'https://zyperos.com/og.png'
+versioned = card + '?v=' + hashlib.sha256((out / 'og.png').read_bytes()).hexdigest()[:12]
+for page in out.rglob('*.html'):
+    text = page.read_text()
+    if card + '"' in text:
+        page.write_text(text.replace(card + '"', versioned + '"'))
+PY
 echo "site: $OUT"

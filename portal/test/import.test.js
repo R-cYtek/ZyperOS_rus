@@ -44,7 +44,8 @@ describe("the import", () => {
     expect(await one("SELECT status, title FROM requests WHERE id = ?", id)).toEqual({ status: "accepted", title: "Choose the cover art: box, screenshot or title" });
     const t = await (await call(`/board/${id}`)).text();
     expect(t).toContain("from trebol on GitHub");
-    expect(t).toContain('href="https://github.com/tarikbc/ZyperOS/issues/916"');
+    // The repository's issues are off, so no link to the issue itself
+    expect(t).not.toContain('href="https://github.com/tarikbc/ZyperOS/issues/916"');
     expect(t).toContain("Moved here from GitHub");
   });
   it("discard hides it", async () => {
@@ -53,5 +54,54 @@ describe("the import", () => {
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
     await call(`/board/inbox/${id}/draft`, { method: "POST", cookie: m, form: { action: "discard" } });
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "hidden" });
+  });
+});
+
+describe("votes and follows from the old threads", () => {
+  const D = { ...DRAFT, origin_provider: "discord", origin_id: "111", origin_url: "https://discord.com/channels/1/22" };
+  it("wait for each person, and come at their first sign-in: a reaction is a vote and a follow, a reply a follow", async () => {
+    await send([{ ...D, voters: [{ provider: "discord", id: "555" }, { provider: "discord", id: "111" }], followers: [{ provider: "discord", id: "777" }] }]);
+    const id = (await one("SELECT id FROM requests")).id;
+    // The author's own id is left out: the author already owns and follows it
+    expect((await one("SELECT COUNT(*) AS n FROM pending_interest")).n).toBe(2);
+    const { applyInterest } = await import("../src/imports.js");
+    const [, p] = await signedIn("fan");
+    await applyInterest(env.DB, p, "discord", "555");
+    expect(await one("SELECT COUNT(*) AS n FROM votes WHERE request_id = ? AND person_id = ?", id, p)).toEqual({ n: 1 });
+    expect(await one("SELECT COUNT(*) AS n FROM follows WHERE request_id = ? AND person_id = ?", id, p)).toEqual({ n: 1 });
+    const [, q] = await signedIn("asker");
+    await applyInterest(env.DB, q, "discord", "777");
+    expect(await one("SELECT COUNT(*) AS n FROM votes WHERE person_id = ?", q)).toEqual({ n: 0 });
+    expect(await one("SELECT COUNT(*) AS n FROM follows WHERE person_id = ?", q)).toEqual({ n: 1 });
+    expect((await one("SELECT COUNT(*) AS n FROM pending_interest")).n).toBe(0);
+  });
+  it("someone already on the Board gets it at the import", async () => {
+    const [, p] = await signedIn("early");
+    await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id) VALUES ('github', '9001', ?)").bind(p).run();
+    await send([{ ...DRAFT, voters: [{ provider: "github", id: "9001" }] }]);
+    expect(await one("SELECT COUNT(*) AS n FROM votes WHERE person_id = ?", p)).toEqual({ n: 1 });
+    expect((await one("SELECT COUNT(*) AS n FROM pending_interest")).n).toBe(0);
+  });
+  it("a second run adds new people to the same item, once", async () => {
+    await send([{ ...D, voters: [{ provider: "discord", id: "555" }] }]);
+    await send([{ ...D, voters: [{ provider: "discord", id: "555" }, { provider: "discord", id: "556" }] }]);
+    expect((await one("SELECT COUNT(*) AS n FROM requests")).n).toBe(1);
+    expect((await one("SELECT COUNT(*) AS n FROM pending_interest")).n).toBe(2);
+  });
+  it("refuses a person that is not a Discord or GitHub account number", async () => {
+    expect((await send([{ ...D, voters: [{ provider: "email", id: "a@b.co" }] }])).status).toBe(400);
+    expect((await send([{ ...D, followers: [{ provider: "discord", id: "12; DROP" }] }])).status).toBe(400);
+    expect((await one("SELECT COUNT(*) AS n FROM requests")).n).toBe(0);
+  });
+});
+
+describe("a source on GitHub", () => {
+  it("names the person, without a link to the issue (the repository's issues are off)", async () => {
+    const { originLine } = await import("../src/imports.js");
+    const gh = String(originLine({ origin_provider: "github", origin_name: "Trebolero", origin_url: "https://github.com/tarikbc/ZyperOS/issues/916" }));
+    expect(gh).toContain("from Trebolero on GitHub");
+    expect(gh).not.toContain("github.com/tarikbc/ZyperOS/issues");
+    const dc = String(originLine({ origin_provider: "discord", origin_name: "megamind", origin_url: "https://discord.com/channels/1/2/3" }));
+    expect(dc).toContain('href="https://discord.com/channels/1/2/3"');
   });
 });
