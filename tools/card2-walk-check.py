@@ -288,6 +288,55 @@ def main():
         check(ASK not in w.drawn(), 'asked once: no question')
         s.stop()
 
+        print('a native port\'s exit, a new launcher of the same mount: the listing kept (src/card2lib.h):')
+        # The file on /run stands in a folder of the walk's own; the state's
+        # seq is the mount's (cardslot writes a new one as the card moves)
+        keep = tmp / 'kept-listing'
+        env['ZYPEROS_CARD2_KEEP'] = str(keep)
+        kept_at = mounted(SERIAL).replace('seq 1', 'seq 7')
+        dw.write_whole(state, kept_at)
+        s = start('r36s', 'keep-first')
+        w = s.walk
+        check(w.up() and drawn(w, 'Second card ready: 3 games joined') and dw.until(keep.exists, 10),
+              'a start with nothing kept: the card read, and its listing kept')
+        check('games kept from this boot' not in s.log.read_text(errors='replace'), 'nothing kept used')
+        s.stop()
+        s = start('r36s', 'keep-again')
+        w = s.walk
+        log = lambda: s.log.read_text(errors='replace')
+        check(w.up() and dw.until(lambda: 'card2: 3 games kept from this boot' in log(), 10),
+              'the next launcher, the same mount: the kept games on the shelves at once')
+        check(drawn(w, 'Second card ready: 3 games joined') and ASK not in w.drawn(),
+              '"Second card ready: 3 games joined" as a read says it, and no question')
+        check(dw.until(lambda: 'card2: the kept listing checked, 3 games on the shelves' in log(), 10) and
+              'kept listing differs' not in log(), 'the card read again behind them: the same, nothing moved')
+        check(home_has(w, 'GBC') and home_has(w, 'GBA') and w.step('a', 'games'), 'the GBA shelf')
+        games = shelf_games(w)
+        check(all(any(g.split(' (')[0] in (x or '') for x in games) for g in MINE) and
+              sum(1 for x in games if (x or '').startswith(both.split(' (')[0])) == 1,
+              f'its two games, the game on both cards there once ({games})')
+        s.stop()
+        away = tmp / 'away.gba'
+        (c2 / 'roms/gba' / MINE[0]).rename(away)
+        s = start('r36s', 'keep-moved')
+        w = s.walk
+        check(w.up() and dw.until(lambda: 'card2: 3 games kept from this boot' in log(), 10) and
+              dw.until(lambda: 'kept listing differs' in log(), 10) and
+              dw.until(lambda: 'card2: the kept listing checked, 2 games on the shelves' in log(), 10),
+              'a game gone from the card meanwhile: the kept listing shown, then the card as it is')
+        check(home_has(w, 'GBA') and w.step('a', 'games') and
+              not any('Lumen Drift' in (x or '') for x in shelf_games(w)), 'the gone game not on the shelf')
+        s.stop()
+        away.rename(c2 / 'roms/gba' / MINE[0])
+        dw.write_whole(state, mounted(SERIAL).replace('seq 1', 'seq 8'))
+        s = start('r36s', 'keep-other-mount')
+        w = s.walk
+        check(w.up() and drawn(w, 'Second card ready: 3 games joined') and
+              'games kept from this boot' not in log(), 'another state of the card (it left and came back): '
+              'the card read, nothing kept used')
+        s.stop()
+        env.pop('ZYPEROS_CARD2_KEEP', None)
+
         print('a start with the card in, the place left on its own shelf:')
         # The power-off left the home on the Game Boy Color, a shelf the
         # second card's games alone make, so it is not on the home until

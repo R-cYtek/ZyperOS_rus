@@ -1087,6 +1087,9 @@ static void launch_on(app *a)
 			        s->name, romfile);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
 			result_message(a, v->list.items[v->cursor].title, T(S_LAUNCH_COULDNT_START));
+			/* a game gone from the card since it was listed (or kept, src/card2lib.h):
+			 * the card read again, so its shelf says what is there */
+			card2_shelf_reread();
 			return;
 		}
 	}

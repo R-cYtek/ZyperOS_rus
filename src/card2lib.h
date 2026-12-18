@@ -102,6 +102,46 @@ uint64_t card2_listing_digest(const card2_listing *l);
 /* The shelf of system `tag` in it, or NULL */
 card2_shelf *card2_listing_find(card2_listing *l, const char *tag);
 
+/* THE LISTING KEPT FOR THE NEXT LAUNCHER. A native port's exit starts a new
+ * launcher process (sd/zyperos/launch.sh), which holds no listing and would
+ * read the whole card again before its games show (CARD2_DO_READY). The
+ * listing the shelves hold is kept in a file on /run, which lives as long as
+ * the boot, under a key of the mount it was read from: cardslot's state
+ * sequence, serial, device and mount (any change of the card's state -
+ * out, in, held by Flash Drive, ejected, repaired - writes a new sequence),
+ * the boot's id, and systems.cfg's size, inode and mtime (the folders a
+ * listing reads). A new launcher whose key is the same shows the kept
+ * games at once and reads the card again behind them; a key that differs,
+ * a bad or cut file, a layout from another build, or a listing that had
+ * folders it could not read is never used: the card is read as before.
+ * Nothing of it is ever written on the card.
+ *
+ * card2_keep_path: ZYPEROS_CARD2_KEEP when set ("" for none), none on a host
+ * standing in for cardslot (ZYPEROS_CARDSLOT_STATE), else
+ * /run/zyperos-card2-listing. */
+typedef struct {
+	unsigned long seq;
+	char serial[40];
+	char dev[64];
+	char mount[128];
+	char boot[40];
+	long long sys_size, sys_ino, sys_mtime_ns;
+} card2_keep_key;
+
+const char *card2_keep_path(void);
+/* The key of the mounted card `st` and the systems file at `systems_path`;
+ * false for a card not mounted or a systems file that cannot be read */
+bool card2_keep_key_of(const card2_state *st, const char *systems_path, card2_keep_key *k);
+bool card2_keep_key_same(const card2_keep_key *a, const card2_keep_key *b);
+/* `l` kept at `path` under `k`, replaced whole (a rename); a listing with
+ * folders it could not read removes what was kept instead. False when
+ * nothing was kept. */
+bool card2_keep_save(const char *path, const card2_keep_key *k, const card2_listing *l);
+/* The listing kept at `path`, when its key is `want` and the file is whole;
+ * false, `out` empty, otherwise */
+bool card2_keep_load(const char *path, const card2_keep_key *want, card2_listing *out);
+void card2_keep_drop(const char *path);
+
 /* A game on both cards: the second card's copy, which Storage may delete
  * (src/gamedel.h's rules: its file, or its own folder for a game that is a
  * folder); the system card's stays */

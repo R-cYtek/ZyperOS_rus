@@ -705,6 +705,170 @@ static void mac(systems_cfg *s)
 	card2io_mount(NULL);
 }
 
+static bool same_list(const game_list *a, const game_list *b)
+{
+	if (a->count != b->count || a->skipped != b->skipped || a->err != b->err) return false;
+	for (int i = 0; i < a->count; i++) {
+		const game_entry *x = &a->items[i], *y = &b->items[i];
+
+		if (strcmp(x->name, y->name) || strcmp(x->title, y->title) || strcmp(x->file, y->file) ||
+		    x->dir != y->dir || x->apart != y->apart || x->card != y->card || x->added != y->added)
+			return false;
+	}
+	return true;
+}
+
+static bool same_listing(const card2_listing *a, const card2_listing *b)
+{
+	if (strcmp(a->root, b->root) || a->count != b->count || a->games != b->games || a->both != b->both ||
+	    card2_listing_digest(a) != card2_listing_digest(b))
+		return false;
+	for (int i = 0; i < a->count; i++) {
+		const card2_shelf *x = &a->shelves[i], *y = &b->shelves[i];
+
+		if (strcmp(x->tag, y->tag) || strcmp(x->folder, y->folder) || strcmp(x->sys_folder, y->sys_folder) ||
+		    strcmp(x->exts, y->exts) || x->hooked != y->hooked || !same_list(&x->list, &y->list) ||
+		    !same_list(&x->both, &y->both))
+			return false;
+		for (int k = 0; k < x->both.count; k++)
+			if (x->both_bytes[k] != y->both_bytes[k]) return false;
+	}
+	return true;
+}
+
+static long file_size(const char *path)
+{
+	struct stat sb;
+
+	return stat(path, &sb) == 0 ? (long)sb.st_size : -1;
+}
+
+/* The listing kept for the next launcher of the same boot (card2_keep_*):
+ * a native port's exit starts a new launcher, which holds no listing */
+static void kept(systems_cfg *s)
+{
+	static const char *const ROOT_EIO[] = { "roms/gb", NULL };
+	char root[512], keep[512], sysfile[512];
+	card2_listing l, got;
+	card2_state st;
+	card2_keep_key k, other;
+	card2_shelf *gba;
+	FILE *f;
+
+	printf("the listing kept for the next launcher of the boot:\n");
+	put("ksys/Roms/Game Boy Advance/Both (World).gba", 4);
+	put("kcard/roms/gba/Both (World).gba", 12);
+	put("kcard/roms/gba/Only (World).gba", 4);
+	put("kcard/roms/gba/Hacks/Deep (World).gba", 4);
+	put("kcard/roms/gb/Pocket (World).gb", 4);
+	put("ksystems.cfg", 16);
+	snprintf(sysfile, sizeof sysfile, "%s", at("ksystems.cfg"));
+	snprintf(keep, sizeof keep, "%s", at("kept-listing"));
+	card2io_mount(at("kcard"));
+	CHECK(card2_games_root(at("kcard"), root, sizeof root), "its games root");
+	CHECK(card2_listing_read(s, at("ksys/Roms"), root, &l) && l.games == 3 && l.both == 1,
+	      "the card read: 3 games, 1 on both cards");
+
+	st = st_of(CARD2_MOUNTED, "KEEP-TF2");
+	st.seq = 41;
+	snprintf(st.dev, sizeof st.dev, "/dev/mmcblk1p1");
+	snprintf(st.mount, sizeof st.mount, "%s", at("kcard"));
+	CHECK(card2_keep_key_of(&st, sysfile, &k), "the mounted card's key");
+	{
+		card2_state out = st;
+
+		out.state = CARD2_HELD;
+		CHECK(!card2_keep_key_of(&out, sysfile, &other), "no key for a card lent to Flash Drive");
+		out.state = CARD2_ABSENT;
+		CHECK(!card2_keep_key_of(&out, sysfile, &other), "no key for an empty slot");
+		CHECK(!card2_keep_key_of(&st, at("no-such-systems.cfg"), &other), "no key without the systems file");
+	}
+
+	/* kept, and read back whole in a new launcher of the same mount */
+	CHECK(card2_keep_save(keep, &k, &l), "kept");
+	CHECK(card2_keep_load(keep, &k, &got) && same_listing(&l, &got),
+	      "the same mount: every game, the copies on both cards and their sizes back as read");
+	gba = card2_listing_find(&got, "GBA");
+	CHECK(gba && gba->both.count == 1 && gba->both_bytes[0] == 12 && listed(&gba->both, "Both (World).gba") &&
+	      !listed(&gba->list, "Both (World).gba"), "the game on both cards still kept apart, never joined");
+	CHECK(gba && listed(&gba->list, "Hacks/Deep (World).gba"), "a game in a folder on its shelf, kept");
+	card2_listing_free(&got);
+
+	/* any change of the mount, the boot or the systems file: never used */
+	other = k; other.seq++;
+	CHECK(!card2_keep_load(keep, &other, &got) && got.count == 0, "another state of the card (out and in, "
+	      "Flash Drive, eject, repair): not used");
+	other = k; snprintf(other.serial, sizeof other.serial, "OTHER-TF2");
+	CHECK(!card2_keep_load(keep, &other, &got), "another card: not used");
+	other = k; snprintf(other.dev, sizeof other.dev, "/dev/mmcblk1p2");
+	CHECK(!card2_keep_load(keep, &other, &got), "another device: not used");
+	other = k; snprintf(other.mount, sizeof other.mount, "/mnt/elsewhere");
+	CHECK(!card2_keep_load(keep, &other, &got), "another mount point: not used");
+	other = k; snprintf(other.boot, sizeof other.boot, "another-boot");
+	CHECK(!card2_keep_load(keep, &other, &got), "another boot: not used");
+	other = k; other.sys_mtime_ns++;
+	CHECK(!card2_keep_load(keep, &other, &got), "systems.cfg changed: not used");
+	other = k; other.serial[0] = '\0';
+	CHECK(!card2_keep_load(keep, &other, &got), "no card: not used");
+	CHECK(!card2_keep_load(NULL, &k, &got), "no file to keep it in: nothing");
+
+	/* a cut or changed file: never used */
+	{
+		long n = file_size(keep);
+		char cmd[3 * sizeof keep + 96];
+
+		snprintf(cmd, sizeof cmd, "cp '%s' '%s.whole' && truncate -s %ld '%s'", keep, keep, n / 2, keep);
+		CHECK(n > 0 && system(cmd) == 0, "the kept file cut in half");
+		CHECK(!card2_keep_load(keep, &k, &got) && got.count == 0, "a cut file: not used");
+		snprintf(cmd, sizeof cmd, "cp '%s.whole' '%s'", keep, keep);
+		CHECK(system(cmd) == 0 && card2_keep_load(keep, &k, &got), "whole again: used");
+		card2_listing_free(&got);
+		if ((f = fopen(keep, "r+b"))) {
+			int c;
+
+			fseek(f, n - 20, SEEK_SET);
+			c = fgetc(f);
+			fseek(f, n - 20, SEEK_SET);
+			fputc(c ^ 0x5a, f);
+			fclose(f);
+		}
+		CHECK(!card2_keep_load(keep, &k, &got), "a byte changed: not used");
+		snprintf(cmd, sizeof cmd, "cp '%s.whole' '%s' && printf x >> '%s'", keep, keep, keep);
+		CHECK(system(cmd) == 0 && !card2_keep_load(keep, &k, &got), "something after its end: not used");
+	}
+
+	/* what the launcher changes keeps the kept listing as the shelves have it */
+	CHECK(card2_keep_save(keep, &k, &l), "kept again");
+	{
+		card2_shelf *sh = card2_listing_find(&l, "GB");
+
+		if (sh && sh->list.count == 1) {
+			sh->list.count = 0;
+			l.games--;
+		}
+		CHECK(card2_keep_save(keep, &k, &l) && card2_keep_load(keep, &k, &got) &&
+		      card2_listing_find(&got, "GB") && card2_listing_find(&got, "GB")->list.count == 0 &&
+		      got.games == 2, "a game deleted from the shelf: the kept listing without it");
+		card2_listing_free(&got);
+	}
+	card2_listing_free(&l);
+
+	/* a card with folders it could not read is never kept: read whole each start */
+	card2io_eio = ROOT_EIO;
+	CHECK(card2_listing_read(s, at("ksys/Roms"), root, &l) && l.unread_n == 1, "read, its gb folder giving EIO");
+	CHECK(!card2_keep_save(keep, &k, &l) && file_size(keep) < 0,
+	      "a listing with a folder it could not read: not kept, and what was kept removed");
+	card2io_eio = NULL;
+	card2_listing_free(&l);
+
+	/* the key of the same card, the same boot: the same key (a new launcher finds it) */
+	CHECK(card2_keep_key_of(&st, sysfile, &other) && card2_keep_key_same(&k, &other),
+	      "a new launcher of the same mount: the same key");
+	card2_keep_drop(keep);
+	CHECK(file_size(keep) < 0, "dropped");
+	card2io_mount(NULL);
+}
+
 int main(void)
 {
 	char dev[512], lib[512];
@@ -722,6 +886,7 @@ int main(void)
 	links(s);
 	damaged(s);
 	mac(s);
+	kept(s);
 	free(s);
 	db_shutdown();
 	{
@@ -733,7 +898,8 @@ int main(void)
 	if (fails) return 1;
 	printf("ok card2-library: the second card's games found as its tree has them, joined as one, "
 	       "kept by their own card, the rules as it comes and goes, no link or FIFO on it "
-	       "listed, written through, deleted through, started or waited on, and a damaged "
-	       "card's folders that cannot be read named; a Mac's files none of it\n");
+	       "listed, written through, deleted through, started or waited on, a damaged "
+	       "card's folders that cannot be read named, a Mac's files excluded, and its listing kept for the next "
+	       "launcher of the same mount only\n");
 	return 0;
 }

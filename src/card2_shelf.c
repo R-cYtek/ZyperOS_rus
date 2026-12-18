@@ -35,6 +35,7 @@ typedef enum {
 	J_BACK,     /* in again, used before: "Second card back: its games are in" */
 	J_QUIET,    /* Use for Games turned on in Storage, which said so */
 	J_REREAD,   /* after a Rescan: joined again only if it moved */
+	J_VERIFY,   /* behind a kept listing shown at the start: nothing said, joined again only if it moved */
 } job_why;
 
 /* The listing's thread: one at a time */
@@ -211,9 +212,35 @@ static void mark_card(void)
 	if (made > 0) fprintf(stderr, "card2: %d mark(s) against a Mac's index and log made at its top\n", made);
 }
 
+/* The key of the card in now, when it is the one whose games the library
+ * holds (src/card2lib.h, the listing kept for the next launcher) */
+static bool keep_key_now(card2_keep_key *k)
+{
+	const card2_state *st = card2_now();
+	char path[CFG_STR * 2];
+
+	if (!mounted(st) || !g_lib_serial[0] || strcmp(st->serial, g_lib_serial)) return false;
+	snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
+	return card2_keep_key_of(st, path, k);
+}
+
+/* What the library holds of the card, kept for the next launcher of the
+ * boot; what was kept dropped when there is nothing to keep */
+static void keep_lib(void)
+{
+	card2_keep_key k;
+
+	if (g_lib_serial[0] && !g_out && keep_key_now(&k)) {
+		if (!card2_keep_save(card2_keep_path(), &k, &g_lib) && g_lib.unread_n == 0)
+			fprintf(stderr, "card2: its listing could not be kept for the next start\n");
+	} else {
+		card2_keep_drop(card2_keep_path());
+	}
+}
+
 /* The library's listing replaced by `got` (emptied), and the shelves built
  * again with its games; NULL for none, its games leaving */
-static void hold(app *a, card2_listing *got, const char *serial)
+static void hold_listing(app *a, card2_listing *got, const char *serial, bool already_kept)
 {
 	card2_lib_hold(NULL);
 	card2_listing_free(&g_lib);
@@ -227,10 +254,57 @@ static void hold(app *a, card2_listing *got, const char *serial)
 		g_seen = true;
 		mark_card();
 	}
+	if (!already_kept) keep_lib();
 	/* after the shelves: a system of the second card's alone has its
 	 * shelf from then on */
 	shelves_card2_rebuild(a);
 	folders_also(a);
+}
+
+static void hold(app *a, card2_listing *got, const char *serial)
+{
+	hold_listing(a, got, serial, false);
+}
+
+/* The card's games joined at the start, read or kept: the game a power-off
+ * left, or the start's place, and "Second card ready" */
+static void ready_joined(app *a, int n)
+{
+	char line[160];
+
+	/* The game a power-off left, when it was on this card: back into
+	 * it now, as the start would have (main.c launches it). Before the
+	 * place: the game's shelf is where a resume leaves the home */
+	if (playing_restore_joined(a)) {
+		a->resume_menu = true;
+	} else if (place_restore_pending(a)) {
+		/* The start's place, when its shelf is the second card's own */
+		home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
+		a->tint = a->sys.systems[a->sys_cursor].accent;
+	}
+	snprintf(line, sizeof line, TN(S_CARD2_POP_READY, n), n);
+	say_joined(line, &g_lib);
+}
+
+static void job_start(job_why why, const card2_state *st);
+
+/* At the start, the listing a launcher of the same boot kept of this very
+ * mount: its games on the shelves at once, and the card read again behind
+ * them (J_VERIFY). False when there is none to use. */
+static bool ready_kept(app *a, const card2_state *st)
+{
+	card2_keep_key k;
+	card2_listing got;
+	char path[CFG_STR * 2];
+
+	snprintf(path, sizeof path, "%s/systems.cfg", P_ROOT);
+	if (!card2_keep_key_of(st, path, &k) || !card2_keep_load(card2_keep_path(), &k, &got)) return false;
+	fprintf(stderr, "card2: %d games kept from this boot's last start of %s (seq %lu): on the shelves, "
+	        "the card read again behind them\n", got.games, st->serial, st->seq);
+	hold_listing(a, &got, st->serial, true);
+	ready_joined(a, g_lib.games);
+	job_start(J_VERIFY, st);
+	return true;
 }
 
 static void state_moved(app *a);
@@ -241,7 +315,6 @@ static void pictures_again(app *a);
 static void job_take(app *a)
 {
 	const card2_state *st = card2_now();
-	char line[160];
 	bool recheck = g_job.recheck;
 	int n;
 
@@ -282,25 +355,26 @@ static void job_take(app *a)
 		break;
 	case J_READY:
 		hold(a, &g_job.got, g_job.serial);
-		/* The game a power-off left, when it was on this card: back into
-		 * it now, as the start would have (main.c launches it). Before the
-		 * place: the game's shelf is where a resume leaves the home */
-		if (playing_restore_joined(a)) {
-			a->resume_menu = true;
-		} else if (place_restore_pending(a)) {
-			/* The start's place, when its shelf is the second card's own */
-			home_reset(&a->home, a->sys_cursor, a->sys.count, plat_now_ms());
-			a->tint = a->sys.systems[a->sys_cursor].accent;
-		}
-		snprintf(line, sizeof line, TN(S_CARD2_POP_READY, n), n);
-		say_joined(line, &g_lib);
+		ready_joined(a, n);
 		break;
 	case J_QUIET:
 		hold(a, &g_job.got, g_job.serial);
 		break;
+	case J_VERIFY:
+		/* The kept listing, read again: nothing seen when it is the card
+		 * as it is; its games as they are now when they moved meanwhile */
+		if (g_lib_serial[0] && !strcmp(g_lib_serial, g_job.serial) && !g_out &&
+		    card2_listing_digest(&g_lib) == card2_listing_digest(&g_job.got)) {
+			card2_listing_free(&g_job.got);
+		} else {
+			fprintf(stderr, "card2: the kept listing differs from the card: its games as read now\n");
+			hold(a, &g_job.got, g_job.serial);
+		}
+		break;
 	}
 	{
-		static const char *const WHY[] = { "the question asked", "ready", "back", "joined", "read again" };
+		static const char *const WHY[] = { "the question asked", "ready", "back", "joined", "read again",
+		                                   "the kept listing checked" };
 
 		fprintf(stderr, "card2: %s, %d games on the shelves\n", WHY[g_job.why], g_lib.games);
 	}
@@ -349,7 +423,9 @@ static void state_moved(app *a)
 			/* asked once: not again while its question waits for its pass */
 			if (!(g_ask.due && !strcmp(g_ask.serial, st->serial))) job_start(J_ASK, st);
 			return;
-		case CARD2_DO_READY: job_start(J_READY, st); return;
+		case CARD2_DO_READY:
+			if (!ready_kept(a, st)) job_start(J_READY, st);
+			return;
 		case CARD2_DO_BACK:  job_start(J_BACK, st); return;
 		case CARD2_DO_JOIN:  job_start(J_QUIET, st); return;
 		case CARD2_DO_NOTHING:
@@ -606,11 +682,15 @@ void card2_shelf_forget(const char *tag, const char *file)
 	        (size_t)(sh->list.count - k - 1) * sizeof *sh->list.items);
 	sh->list.count--;
 	g_lib.games--;
+	keep_lib();
 }
 
 bool card2_shelf_unhide(const char *tag, const char *file)
 {
-	return g_lib_serial[0] && card2_unhide(&g_lib, tag, file);
+	bool back = g_lib_serial[0] && card2_unhide(&g_lib, tag, file);
+
+	if (back) keep_lib();
+	return back;
 }
 
 void card2_shelf_renamed(const char *tag, const char *file, const char *new_file,
@@ -622,6 +702,7 @@ void card2_shelf_renamed(const char *tag, const char *file, const char *new_file
 	if (!sh || (k = lib_find_entry(&sh->list, NULL, 0, file)) < 0) return;
 	snprintf(sh->list.items[k].file, sizeof sh->list.items[k].file, "%s", new_file);
 	snprintf(sh->list.items[k].name, sizeof sh->list.items[k].name, "%s", new_name);
+	keep_lib();
 }
 
 /* MENU > Downloads' part on the second card (src/dlcard2.h): the card
