@@ -43,6 +43,8 @@ import * as drafts from "./mcp/drafts.js";
 import { notFound, page } from "./pages/layout.js";
 import { html } from "./http.js";
 import { cardImage } from "./card.js";
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { discordPost } from "./discordpost.js";
 
 const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
@@ -240,3 +242,9 @@ export default {
   fetch: (req, env, ctx) => provider(env.ORIGIN, env).fetch(req, env, ctx),
   scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
 };
+
+// Zyper's /bug and /idea forms (discord/worker): a service binding's method,
+// which nothing on the web can call
+export class DiscordPosts extends WorkerEntrypoint {
+  async post(form) { return discordPost(this.env, form); }
+}
