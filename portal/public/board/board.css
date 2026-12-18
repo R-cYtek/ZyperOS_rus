@@ -1007,3 +1007,9 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .thumb.vid::after { content: "\25B6"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 16px; text-shadow: 0 1px 3px #000; pointer-events: none; }
 [data-vstate] { color: var(--text-dim); }
 .btn[hidden] { display: none; }
+.sso.google { background: #fff; color: #1f1f1f; border-color: #747775; }
+.sso.google:hover { box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--text-dim); }
+.sso.apple { background: #000; color: #fff; border-color: #000; }
+.sso.apple:hover { box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--text-dim); }
+/* Apple asks for a white button on a dark page */
+@media (prefers-color-scheme: dark) { .sso.apple { background: #fff; color: #000; border-color: #fff; } }

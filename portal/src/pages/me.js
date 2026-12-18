@@ -7,10 +7,11 @@ import { page } from "./layout.js";
 import { chip } from "./parts.js";
 import { heardBy } from "../notify.js";
 import { zyper } from "./zyper.js";
+import { ready } from "../auth/oauth.js";
 
 const minis = rows => html`<ul class="minis">${rows.map(r => html`<li><a class="mini" href="${`/board/${r.id}`}"><span class="ti">${r.title}</span><span class="minimeta">#${r.id} ${chip(r)}</span></a></li>`)}</ul>`;
 
-const NAMES = { discord: "Discord", github: "GitHub", email: "Email link" };
+const NAMES = { discord: "Discord", github: "GitHub", google: "Google", apple: "Apple", email: "Email link" };
 
 export async function mePage(req, env) {
   const p = await currentPerson(req, env);
@@ -42,7 +43,7 @@ ${mine.some(r => r.asked) ? html`<section class="mesec waitme"><h2>Waiting for y
 <p class="small">${p.shoutouts ? "When you reach something big (an idea shipped, a high rank, a secret toy), Zyper cheers in our Discord's #general and mentions you." : "Zyper does not name you on Discord."}</p>
 <button class="btn" type="submit">${p.shoutouts ? "Turn shout-outs off" : "Turn shout-outs on"}</button></form></div>
 <div class="box"><h3>How you sign in</h3><ul class="signins">${ids.map(i => html`<li>${NAMES[i.provider]}${i.login ? html` <span class="small">${i.login}</span>` : ""}</li>`)}</ul>
-${["discord", "github"].filter(x => !have.has(x)).map(x => html`<a class="btn small" href="${`/board/signin/${x}?link=1&return=%2Fboard%2Fme`}">Add ${NAMES[x]}</a>`)}</div>
+${ready(env).filter(x => !have.has(x)).map(x => html`<a class="btn small" href="${`/board/signin/${x}?link=1&return=%2Fboard%2Fme`}">Add ${NAMES[x]}</a>`)}</div>
 <div class="box"><form method="post" action="/board/signout"><button class="btn" type="submit">Sign out</button></form>
 <p class="small"><a href="/board/privacy">What the board keeps</a></p>
 <p class="danger"><a href="/board/me/delete">Delete my account</a></p></div>

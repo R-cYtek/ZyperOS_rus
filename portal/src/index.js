@@ -11,7 +11,7 @@ import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
 import { shortReport } from "./pages/new.js";
 import { postTicket } from "./tickets.js";
-import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage } from "./auth/email.js";
+import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage, emailOn } from "./auth/email.js";
 import { endSession, currentPerson } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
 import { mePage, setNotify, saveName as saveMyName } from "./pages/me.js";
@@ -119,14 +119,14 @@ const ROUTES = [
   ["GET", /^\/board\/media\/(r\/\d+\/[\w-]+\.(?:jpg|png|webp|mp4))$/, (req, env, ctx, m) => media.serve(req, env, m[0])],
   ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],
   ["GET", /^\/board\/signin$/, (req, env, ctx, m, url) => signinPage(req, env, url)],
-  ["POST", /^\/board\/signin\/email$/, (req, env) => askLink(req, env)],
-  ["GET", /^\/board\/signin\/email\/([\w-]+)$/, (req, env, ctx, m, url) => openLink(req, env, m[0], url)],
-  ["POST", /^\/board\/signin\/email\/([\w-]+)$/, (req, env, ctx, m) => confirmLink(req, env, m[0])],
-  ["POST", /^\/board\/signin\/code$/, (req, env) => useCode(req, env)],
+  ["POST", /^\/board\/signin\/email$/, (req, env) => emailOn(env) ? askLink(req, env) : notFound()],
+  ["GET", /^\/board\/signin\/email\/([\w-]+)$/, (req, env, ctx, m, url) => emailOn(env) ? openLink(req, env, m[0], url) : notFound()],
+  ["POST", /^\/board\/signin\/email\/([\w-]+)$/, (req, env, ctx, m) => emailOn(env) ? confirmLink(req, env, m[0]) : notFound()],
+  ["POST", /^\/board\/signin\/code$/, (req, env) => emailOn(env) ? useCode(req, env) : notFound()],
   ["GET", /^\/board\/signin\/name$/, (req, env, ctx, m, url) => namePage(req, env, url)],
   ["POST", /^\/board\/signin\/name$/, (req, env) => saveName(req, env)],
-  ["GET", /^\/board\/signin\/(discord|github)$/, (req, env, ctx, m, url) => oauthStart(req, env, m[0], url)],
-  ["GET", /^\/board\/signin\/(discord|github)\/callback$/, (req, env, ctx, m, url) => oauthCallback(req, env, m[0], url)],
+  ["GET", /^\/board\/signin\/(discord|github|google|apple)$/, (req, env, ctx, m, url) => oauthStart(req, env, m[0], url)],
+  ["GET", /^\/board\/signin\/(discord|github|google|apple)\/callback$/, (req, env, ctx, m, url) => oauthCallback(req, env, m[0], url)],
   ["GET", /^\/board\/updates$/, (req, env) => updatesPage(req, env)],
   ["GET", /^\/board\/privacy$/, () => privacyPage()],
   ["GET", /^\/board\/me\/delete$/, (req, env) => deletePage(req, env)],

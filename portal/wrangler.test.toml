@@ -25,6 +25,8 @@ REPO = "tarikbc/ZyperOS"
 DISCORD_CLIENT_ID = "1569500359448338452"
 GITHUB_CLIENT_ID = "Ov23liUc0h8kPCuEi6iy"
 TURNSTILE_SITE_KEY = "0x4AAAAAAG0pZkA-lMyQom74"
+# Email (sign-in links, follower updates) is on in the tests; off on zyperos.com (the free plan emails only verified addresses)
+SEND_EMAIL = "on"
 
 [[d1_databases]]
 binding = "DB"
