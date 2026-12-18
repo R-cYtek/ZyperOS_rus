@@ -1,0 +1,5 @@
+node_modules/
+src/gen/
+public/board/site-header.js
+public/board/zyper*.svg
+.wrangler/

@@ -2318,6 +2318,18 @@ check-portkeys-flow:
 check-design:
 	@python3 tools/designdef.py --check
 
+# The ZyperOS Board (portal/), its Worker's tests in workerd. It needs Node 22
+# or newer and portal/node_modules (cd portal && npm install); without them it
+# says so and skips, as check-simulator does without Swift.
+check-board:
+	@if ! command -v node > /dev/null 2>&1 || [ "$$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then \
+		echo "check-board: skipped (needs Node 22 or newer)"; \
+	elif [ ! -d portal/node_modules ]; then \
+		echo "check-board: skipped (run: cd portal && npm install)"; \
+	else \
+		cd portal && npm test --silent; \
+	fi
+
 # Every string a player reads, in English, 简体中文, Español, Português
 # (Brasil) and Français: res/strings/*.txt, the source, and tools/i18n.py,
 # which writes src/i18n_ids.h, src/i18n_tables.c (the build's own, see

@@ -1,0 +1,176 @@
+// The ZyperOS Board, a Cloudflare Worker at https://zyperos.com/board.
+//
+// It draws every page on the server and keeps everything in one D1
+// database (migrations/). GitHub's webhook moves a request's status when its
+// PR merges and when a release has it. Setup, secrets and deploy: README.md.
+import { findSimilar, indexMissing } from "./meaning.js";
+import { over } from "./limits.js";
+import { withBoardHeader, sameOrigin, redirect } from "./http.js";
+import { withContext } from "./ctx.js";
+import * as asks from "./asks.js";
+import * as takedown from "./takedown.js";
+import { shortReport } from "./pages/new.js";
+import { postTicket } from "./tickets.js";
+import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage } from "./auth/email.js";
+import { endSession, currentPerson } from "./auth/session.js";
+import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
+import { mePage, setNotify, saveName as saveMyName } from "./pages/me.js";
+import { boardPage } from "./pages/board.js";
+import { newPage, sendNew } from "./pages/new.js";
+import { requestPage } from "./pages/request.js";
+import { toggleVote, toggleFollow, similar, works, broken } from "./requests.js";
+import { postComment, toggleHelpful } from "./comments.js";
+import * as maint from "./maint.js";
+import * as claims from "./claims.js";
+import { webhook } from "./github.js";
+import { updatesPage } from "./notify.js";
+import * as media from "./media.js";
+import { importDrafts, draftsPage, saveDraft } from "./imports.js";
+import { setPlan, versionPage } from "./plans.js";
+import * as runs from "./runs.js";
+import * as pack from "./pack.js";
+import * as discord from "./discord.js";
+import * as founding from "./founding.js";
+import { refreshJoined, backfillSeasoned } from "./trust.js";
+import { confirmHeld } from "./bones.js";
+import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
+import { json } from "./http.js";
+import { notFound, page } from "./pages/layout.js";
+import { html } from "./http.js";
+
+const ROUTES = [
+  ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
+  ["GET", /^\/board\/?$/, (req, env, ctx, m, url) => boardPage(req, env, url)],
+  ["GET", /^\/board\/new$/, (req, env, ctx, m, url) => newPage(req, env, url)],
+  // The short link a handheld's QR code carries (fewer, larger squares on a small screen)
+  ["POST", /^\/board\/tickets$/, (req, env) => postTicket(req, env)],
+  ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
+  ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
+  // New requests show only to signed-in people, here as on the board
+  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => await over(env.DB, `sim:${req.headers.get("cf-connecting-ip") || "?"}`, 20, 60000)
+    ? json({ error: "Too many searches. Try again in a minute." }, 429) : json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
+    url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
+  ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
+  ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]), ctx)],
+  ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],
+  ["GET", /^\/board\/inbox$/, (req, env, ctx, m, url) => url.searchParams.get("drafts") === "1" ? draftsPage(req, env) : maint.inboxPage(req, env, url)],
+  ["POST", /^\/board\/inbox\/(\d+)\/draft$/, (req, env, ctx, m) => saveDraft(req, env, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/accept$/, (req, env, ctx, m) => maint.accept(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/hide$/, (req, env, ctx, m) => maint.hide(req, env, ctx, Number(m[0]))],
+  ["GET", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m, url) => maint.closePage(req, env, Number(m[0]), url)],
+  ["GET", /^\/board\/(\d+)\/edit$/, (req, env, ctx, m) => maint.editPage(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/edit$/, (req, env, ctx, m) => maint.saveEdit(req, env, Number(m[0]))],
+  ["POST", /^\/board\/comment\/(\d+)\/helpful$/, (req, env, ctx, m) => toggleHelpful(req, env, Number(m[0]))],
+  ["POST", /^\/board\/comment\/(\d+)\/hide$/, (req, env, ctx, m) => maint.hideComment(req, env, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m) => maint.close(req, env, ctx, Number(m[0]))],
+  ["GET", /^\/board\/inbox\/(\d+)\/merge$/, (req, env, ctx, m, url) => maint.mergeSearch(req, env, Number(m[0]), url)],
+  ["GET", /^\/board\/inbox\/(\d+)\/merge\/(\d+)$/, (req, env, ctx, m, url) => maint.mergeConfirm(req, env, Number(m[0]), Number(m[1]), url)],
+  ["POST", /^\/board\/inbox\/(\d+)\/merge\/(\d+)$/, (req, env, ctx, m) => maint.merge(req, env, ctx, Number(m[0]), Number(m[1]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/block$/, (req, env, ctx, m) => maint.block(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
+  ["GET", /^\/board\/v\/([\w.]+)$/, (req, env, ctx, m) => versionPage(req, env, m[0])],
+  ["POST", /^\/board\/admin\/founding$/, (req, env) => founding.importFounding(req, env)],
+  ["GET", /^\/board\/founding$/, (req, env) => founding.foundingPage(req, env)],
+  ["POST", /^\/board\/founding$/, (req, env) => founding.setFounding(req, env)],
+  ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
+  ["POST", /^\/board\/discord\/roles$/, (req, env) => discord.makeRolesRoute(req, env)],
+  ["POST", /^\/board\/discord\/welcome$/, (req, env) => discord.welcomeRoute(req, env)],
+  ["GET", /^\/board\/pack$/, (req, env) => pack.packPage(req, env)],
+  ["GET", /^\/board\/u\/(\d+)$/, (req, env, ctx, m) => pack.profilePage(req, env, Number(m[0]))],
+  ["POST", /^\/board\/u\/(\d+)\/takeback$/, (req, env, ctx, m) => pack.takeBackRoute(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/me\/shoutouts$/, (req, env) => pack.setShoutouts(req, env)],
+  // rc test runs
+  ["GET", /^\/board\/t$/, (req, env, ctx, m, url) => runs.link(req, env, ctx, url)],
+  ["GET", /^\/board\/t\/logs\/(\d+)$/, (req, env, ctx, m) => runs.reportLogs(req, env, Number(m[0]))],
+  ["GET", /^\/board\/t\/([\w.-]+)$/, (req, env, ctx, m, url) => runs.runPage(req, env, m[0], url)],
+  ["POST", /^\/board\/t\/([\w.-]+)\/answer$/, (req, env, ctx, m) => runs.answer(req, env, m[0])],
+  ["GET", /^\/board\/t\/([\w.-]+)\/review$/, (req, env, ctx, m, url) => runs.reviewPage(req, env, m[0], url)],
+  ["POST", /^\/board\/t\/([\w.-]+)\/send$/, (req, env, ctx, m) => runs.send(req, env, ctx, m[0])],
+  ["GET", /^\/board\/t\/([\w.-]+)\/grid$/, (req, env, ctx, m) => runs.gridPage(req, env, m[0])],
+  ["GET", /^\/board\/t\/([\w.-]+)\/edit$/, (req, env, ctx, m) => runs.editPage(req, env, m[0])],
+  ["POST", /^\/board\/t\/([\w.-]+)\/edit$/, (req, env, ctx, m) => runs.saveEdit(req, env, m[0])],
+  ["GET", /^\/board\/t\/([\w.-]+)\/report\/(\d+)$/, (req, env, ctx, m) => runs.reportPage(req, env, m[0], Number(m[1]))],
+  ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/count$/, (req, env, ctx, m) => runs.checkReport(req, env, ctx, m[0], Number(m[1]), true)],
+  ["POST", /^\/board\/t\/([\w.-]+)\/report\/(\d+)\/reject$/, (req, env, ctx, m) => runs.checkReport(req, env, ctx, m[0], Number(m[1]), false)],
+  ["POST", /^\/board\/(\d+)\/crash$/, (req, env, ctx, m) => maint.markCrash(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/logs\/helped$/, (req, env, ctx, m) => media.logsHelped(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/done$/, (req, env, ctx, m) => maint.editDone(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/claim$/, (req, env, ctx, m) => claims.claim(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/claim\/approve$/, (req, env, ctx, m) => claims.approve(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/claim\/end$/, (req, env, ctx, m) => claims.endByMaintainer(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/claim\/decline$/, (req, env, ctx, m) => claims.decline(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/join$/, (req, env, ctx, m) => claims.join(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/still$/, (req, env, ctx, m) => claims.still(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/letgo$/, (req, env, ctx, m) => claims.letGo(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/works$/, (req, env, ctx, m) => works(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/broken$/, (req, env, ctx, m) => broken(req, env, ctx, Number(m[0]))],
+  ["GET", /^\/board\/api\/me$/, async (req, env) => json({ signedIn: !!(await currentPerson(req, env)) }, 200, { "cache-control": "no-store" })],
+  ["POST", /^\/board\/(\d+)\/media$/, (req, env, ctx, m) => media.upload(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/logs$/, (req, env, ctx, m) => media.addLog(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/take-down$/, (req, env, ctx, m) => takedown.takeDown(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/reopen$/, (req, env, ctx, m) => takedown.reopen(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/close-ask$/, (req, env, ctx, m) => takedown.decide(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/ask$/, (req, env, ctx, m) => asks.ask(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/answered$/, (req, env, ctx, m) => asks.markAnswered(req, env, Number(m[0]))],
+  ["GET", /^\/board\/media\/(l\/\d+\/[\w.-]+)$/, (req, env, ctx, m) => media.serve(req, env, m[0])],
+  ["GET", /^\/board\/media\/(r\/\d+\/[\w-]+\.(?:jpg|png|webp|mp4))$/, (req, env, ctx, m) => media.serve(req, env, m[0])],
+  ["POST", /^\/board\/(\d+)\/follow$/, (req, env, ctx, m) => toggleFollow(req, env, Number(m[0]))],
+  ["GET", /^\/board\/signin$/, (req, env, ctx, m, url) => signinPage(req, env, url)],
+  ["POST", /^\/board\/signin\/email$/, (req, env) => askLink(req, env)],
+  ["GET", /^\/board\/signin\/email\/([\w-]+)$/, (req, env, ctx, m, url) => openLink(req, env, m[0], url)],
+  ["POST", /^\/board\/signin\/email\/([\w-]+)$/, (req, env, ctx, m) => confirmLink(req, env, m[0])],
+  ["POST", /^\/board\/signin\/code$/, (req, env) => useCode(req, env)],
+  ["GET", /^\/board\/signin\/name$/, (req, env, ctx, m, url) => namePage(req, env, url)],
+  ["POST", /^\/board\/signin\/name$/, (req, env) => saveName(req, env)],
+  ["GET", /^\/board\/signin\/(discord|github)$/, (req, env, ctx, m, url) => oauthStart(req, env, m[0], url)],
+  ["GET", /^\/board\/signin\/(discord|github)\/callback$/, (req, env, ctx, m, url) => oauthCallback(req, env, m[0], url)],
+  ["GET", /^\/board\/updates$/, (req, env) => updatesPage(req, env)],
+  ["GET", /^\/board\/privacy$/, () => privacyPage()],
+  ["GET", /^\/board\/me\/delete$/, (req, env) => deletePage(req, env)],
+  ["POST", /^\/board\/me\/delete$/, (req, env) => deleteAccount(req, env)],
+  ["GET", /^\/board\/me$/, (req, env) => mePage(req, env)],
+  ["POST", /^\/board\/me\/notify$/, (req, env) => setNotify(req, env)],
+  ["POST", /^\/board\/me\/name$/, (req, env) => saveMyName(req, env)],
+  ["POST", /^\/board\/signout$/, async (req, env) => redirect("/board", { "set-cookie": await endSession(req, env) })],
+];
+
+// The Board's own files, and the video library in /board/vendor
+const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if ((req.method === "GET" || req.method === "HEAD") && ASSET.test(url.pathname)) {
+      const r = await env.ASSETS.fetch(req);
+      if (r.status !== 404) return withBoardHeader(r);
+    }
+    // GitHub's webhook and the import carry their own proof (a signature, a token)
+    if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return page({ title: "Not from the Board", status: 403, person: null, body: html`<h1>That did not come from the Board</h1><p class="sub">Go back to the Board's page and try again from there.</p><p><a href="/board">Back to the Board</a></p>` });
+    let person = null, waiting = 0;
+    try {
+      person = await currentPerson(req, env);
+      if (person && person.roles.has("mod")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new' OR (close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress'))").first()).n;
+    } catch {}
+    return withContext({ person, waiting, path: url.pathname + url.search }, () => {
+      for (const [method, re, handler] of ROUTES) {
+        const m = req.method === method && url.pathname.match(re);
+        if (m) return handler(req, env, ctx, m.slice(1), url);
+      }
+      return notFound();
+    });
+  },
+
+  // Daily: claims that ran out, and the 3-day warnings
+  async scheduled(event, env, ctx) {
+    await claims.expireClaims(env, ctx);
+    await backfillSeasoned(env.DB);
+    await refreshJoined(env);
+    await confirmHeld(env, ctx);
+    await discord.deliverShouts(env);
+    await indexMissing(env);
+    await env.DB.prepare("DELETE FROM hits WHERE until < ?").bind(Date.now()).run();
+  },
+};

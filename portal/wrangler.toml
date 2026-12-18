@@ -1,0 +1,54 @@
+# The ZyperOS Board (src/index.js), served at https://zyperos.com/board.
+# Setup, secrets and deploy: README.md.
+name = "zyper-board"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# AsyncLocalStorage: the signed-in person, found once a request (src/ctx.js)
+compatibility_flags = ["nodejs_als"]
+workers_dev = false
+routes = [{ pattern = "zyperos.com/board*", zone_name = "zyperos.com" }]
+
+[build]
+command = "node tools/gen-header.mjs"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+ORIGIN = "https://zyperos.com"
+VERSIONS = "1.1.1,1.1.2-rc.3"
+REPO = "tarikbc/ZyperOS"
+# Public ids (the secrets are set with wrangler secret put; README.md)
+DISCORD_CLIENT_ID = "1569500359448338452"
+GITHUB_CLIENT_ID = "Ov23liUc0h8kPCuEi6iy"
+TURNSTILE_SITE_KEY = "0x4AAAAAAG0pZkA-lMyQom74"
+# Zyper's server, and #general for its shout-outs (src/discord.js). The try-out has neither.
+DISCORD_GUILD_ID = "1569495086528729141"
+DISCORD_GENERAL_ID = "1569495087057215592"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "board"
+database_id = "16655a2e-cc0f-4254-a077-b44957187904"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "board-media"
+
+[[send_email]]
+name = "EMAIL"
+
+# Daily: claims that ran out, and the 3-day warnings
+[triggers]
+crons = ["0 9 * * *"]
+
+# Similar by meaning (src/meaning.js): Workers AI and its vector index
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "board-requests"

@@ -1,0 +1,192 @@
+// GitHub's webhook: PRs link to requests ("Fixes zyperos.com/board/12" or
+// "Part of ..."), a merge moves them, and a release that has the merge marks
+// them Ready to test (an rc) or Released (a final). Nobody types a status.
+import { onPrMerged, onShipped, endSeason } from "./bones.js";
+import { createRun } from "./runs.js";
+import { json } from "./http.js";
+import { now, addEvent, putSetting } from "./db.js";
+import { touch } from "./claims.js";
+import { notify } from "./notify.js";
+
+const LINK = /^\s*(fixes|part of)\s+(?:https?:\/\/)?zyperos\.com\/board\/(\d+)\b/gim;
+export function parseLinks(body) {
+  const out = [];
+  for (const m of String(body || "").matchAll(LINK)) out.push({ n: Number(m[2]), rel: m[1].toLowerCase() === "fixes" ? "fixes" : "part" });
+  return out;
+}
+
+// Only v1.2.3 and v1.2.3-rc.4 count; test/, cores-, kit and backup tags do not
+const COUNTS = /^v(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$/;
+const key = tag => { const m = tag.match(COUNTS); return [+m[1], +m[2], +m[3], m[4] == null ? Infinity : +m[4]]; };
+const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; };
+const label = tag => tag.slice(1);
+
+async function verify(req, env, body) {
+  if (!env.GITHUB_WEBHOOK_SECRET) return false;
+  const sig = req.headers.get("X-Hub-Signature-256") || "";
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.GITHUB_WEBHOOK_SECRET || ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const want = "sha256=" + [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(body)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  if (sig.length !== want.length) return false;
+  let d = 0;
+  for (let i = 0; i < want.length; i++) d |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  return d === 0;
+}
+
+const gh = (env, path) => fetch(`https://api.github.com/repos/${env.REPO || "tarikbc/ZyperOS"}${path}`,
+  { headers: { Authorization: "Bearer " + env.GITHUB_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "zyper-board" } });
+
+async function countedReleases(env) {
+  const r = await gh(env, "/releases?per_page=50");
+  if (!r.ok) throw new Error("GitHub releases: " + r.status);
+  return (await r.json()).filter(x => !x.draft && COUNTS.test(x.tag_name))
+    .map(x => ({ tag: x.tag_name, pre: !!x.prerelease, at: Date.parse(x.published_at || 0) || 0 })).sort((a, b) => cmp(a.tag, b.tag));
+}
+
+async function contains(env, sha, tag, cache) {
+  const k = sha + "@" + tag;
+  if (!(k in cache)) {
+    const r = await gh(env, `/compare/${sha}...${encodeURIComponent(tag)}`);
+    if (!r.ok && r.status !== 404) throw new Error("GitHub compare: " + r.status);
+    cache[k] = r.ok && ["ahead", "identical"].includes((await r.json()).status);
+  }
+  return cache[k];
+}
+
+// The merged "Fixes" PRs of a request and when the last one merged, or null
+// while any is not merged
+async function fixes(db, id) {
+  const rows = (await db.prepare("SELECT state, merge_sha, merged_at FROM prs WHERE request_id = ? AND rel = 'fixes'").bind(id).all()).results;
+  if (!rows.length || rows.some(x => x.state !== "merged" || !x.merge_sha)) return null;
+  return { shas: rows.map(x => x.merge_sha), mergedAt: Math.max(...rows.map(x => x.merged_at || 0)) };
+}
+
+// Move a request only from where it is expected to be, in one statement, so
+// two deliveries at once cannot both move it (and tell people twice)
+async function moveIf(db, id, status, from, eventText, extra = {}) {
+  const keys = Object.keys(extra);
+  const r = await db.prepare(`UPDATE requests SET status = ?, updated_at = ?${keys.map(k => `, ${k} = ?`).join("")}
+    WHERE id = ? AND status IN (${from.map(() => "?").join(",")}) RETURNING id`).bind(status, now(), ...keys.map(k => extra[k]), id, ...from).first();
+  if (r) await addEvent(db, id, eventText);
+  return !!r;
+}
+
+// Move a firmware request on to the first rc and the first final, among
+// `rels`, that have all its fixes. Releases made before the last fix merged
+// cannot have it, so GitHub is not asked about them.
+async function advance(env, ctx, id, rels, cache) {
+  const db = env.DB;
+  const r = await db.prepare("SELECT id, status, area, ready_in FROM requests WHERE id = ?").bind(id).first();
+  if (!r || r.area !== "firmware" || !["accepted", "progress", "ready"].includes(r.status)) return;
+  const f = await fixes(db, id);
+  if (!f) return;
+  let rc = null, fin = null;
+  for (const x of rels) {
+    if ((x.pre ? rc : fin) || (f.mergedAt && x.at && x.at < f.mergedAt)) continue;
+    let all = true;
+    for (const s of f.shas) if (!(await contains(env, s, x.tag, cache))) { all = false; break; }
+    if (all) { if (x.pre) rc = x.tag; else fin = x.tag; }
+  }
+  if (fin) {
+    if (await moveIf(db, id, "released", ["accepted", "progress", "ready"], `Released in ${label(fin)}`, { released_in: label(fin), ready_in: r.ready_in || (rc && cmp(rc, fin) < 0 ? label(rc) : null) })) {
+      await notify(env, ctx, id, `Released in ${label(fin)}.`, { to: "followers" });
+      await onShipped(env, ctx, id, label(fin));
+    }
+  } else if (rc) {
+    if (await moveIf(db, id, "ready", ["accepted", "progress"], `Ready to test in ${label(rc)}`, { ready_in: label(rc) }))
+      await notify(env, ctx, id, `Ready to test in ${label(rc)}. Install it, then tell us if it works.`, { to: "followers" });
+  }
+}
+
+// After a Fixes PR merges or closes: a site or Discord request is live at
+// once; a firmware one waits for the release that has it
+async function settle(env, ctx, id, state) {
+  const db = env.DB;
+  if (!(await fixes(db, id))) return;
+  const r = await db.prepare("SELECT area FROM requests WHERE id = ?").bind(id).first();
+  if (r.area !== "firmware") {
+    if (await moveIf(db, id, "released", ["accepted", "progress"], "Released")) {
+      await notify(env, ctx, id, "Released: it is live now.", { to: "followers" });
+      await onShipped(env, ctx, id, null);
+    }
+    return;
+  }
+  state.rels = state.rels || await countedReleases(env);
+  await advance(env, ctx, id, state.rels, state.cache);
+}
+
+// The versions a bug's form offers: the newest final, and the newest rc when it is newer
+async function keepVersions(db, rels) {
+  const fin = rels.filter(x => !x.pre).at(-1), rc = rels.filter(x => x.pre).at(-1);
+  const v = [fin, rc && (!fin || cmp(rc.tag, fin.tag) > 0) ? rc : null].filter(Boolean).map(x => label(x.tag));
+  if (v.length) await putSetting(db, "versions", v.join(","));
+}
+
+async function onPull(env, ctx, p, action) {
+  const db = env.DB, n = p.number, state = { rels: null, cache: {} };
+  // A merged PR's links are what they were at the merge: a later edit moves nothing
+  if (p.merged && action !== "closed") return;
+  // Closed without a merge: it no longer links anything, and stops holding its requests back
+  if (p.state === "closed" && !p.merged) {
+    const had = (await db.prepare("SELECT request_id FROM prs WHERE number = ?").bind(n).all()).results;
+    await db.prepare("DELETE FROM prs WHERE number = ?").bind(n).run();
+    for (const h of had) await settle(env, ctx, h.request_id, state);
+    return;
+  }
+  const links = parseLinks(p.body);
+  const pstate = p.merged ? "merged" : p.draft ? "draft" : "open";
+  const known = (await db.prepare(`SELECT id FROM requests WHERE id IN (${links.map(() => "?").join(",") || "NULL"}) AND status NOT IN ('hidden', 'draft')`).bind(...links.map(l => l.n)).all()).results.map(x => x.id);
+  const mine = links.filter(l => known.includes(l.n));
+  const mergedAt = p.merged ? (Date.parse(p.merged_at || "") || now()) : null;
+  await db.batch([
+    db.prepare(`DELETE FROM prs WHERE number = ?${mine.length ? ` AND request_id NOT IN (${mine.map(() => "?").join(",")})` : ""}`).bind(n, ...mine.map(l => l.n)),
+    ...mine.map(l => db.prepare(`INSERT INTO prs (number, request_id, rel, state, merge_sha, merged_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(number, request_id) DO UPDATE SET rel = excluded.rel, state = excluded.state, merge_sha = excluded.merge_sha, merged_at = excluded.merged_at`)
+      .bind(n, l.n, l.rel, pstate, p.merged ? p.merge_commit_sha : null, mergedAt)),
+  ]);
+  // A PR is activity on a claim only when its author is on that claim
+  const author = p.user && await db.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(String(p.user.id)).first();
+  if (author) for (const l of mine) await touch(db, l.n, author.person_id);
+  if (!p.merged) return;
+  if (author && mine.some(l => l.rel === "fixes")) await onPrMerged(env, ctx, author.person_id, n);
+  for (const l of mine) {
+    await addEvent(db, l.n, `#${n} merged`);
+    if (l.rel === "fixes") await settle(env, ctx, l.n, state);
+  }
+}
+
+// GitHub sends "published" and also "prereleased" or "released" for one
+// release; only "published" counts. Only the new release is asked about:
+// older ones were checked when each fix merged.
+async function onRelease(env, ctx, rel) {
+  if (!rel || rel.draft || !COUNTS.test(rel.tag_name)) return;
+  const all = await countedReleases(env);
+  const me = { tag: rel.tag_name, pre: !!rel.prerelease, at: Date.parse(rel.published_at || "") || now() };
+  if (!all.some(x => x.tag === me.tag)) all.push(me), all.sort((a, b) => cmp(a.tag, b.tag));
+  await keepVersions(env.DB, all);
+  const waiting = (await env.DB.prepare(`SELECT DISTINCT r.id FROM requests r JOIN prs p ON p.request_id = r.id
+    WHERE r.area = 'firmware' AND r.status IN ('accepted', 'progress', 'ready') AND p.rel = 'fixes'`).all()).results;
+  const cache = {};
+  for (const w of waiting) await advance(env, ctx, w.id, [me], cache);
+  // A final release ends the season (its own bones in it)
+  if (!me.pre) await endSeason(env, ctx, label(me.tag));
+  // An rc's "Please test" list becomes its test run
+  else await createRun(env, label(me.tag), rel.body || "");
+}
+
+export async function webhook(req, env, ctx) {
+  const body = await req.text();
+  if (!(await verify(req, env, body))) return json({ error: "bad signature" }, 401);
+  const id = req.headers.get("X-GitHub-Delivery") || "";
+  const fresh = await env.DB.prepare("INSERT OR IGNORE INTO webhook_deliveries (id, received_at) VALUES (?, ?)").bind(id, now()).run();
+  if (!fresh.meta.changes) return json({ ok: true, seen: true });
+  try {
+    const ev = req.headers.get("X-GitHub-Event"), p = JSON.parse(body || "{}");
+    if (ev === "pull_request" && p.pull_request) await onPull(env, ctx, p.pull_request, p.action);
+    if (ev === "release" && p.action === "published") await onRelease(env, ctx, p.release);
+  } catch (e) {
+    // Not done: free the delivery so GitHub's Redeliver can bring it back
+    await env.DB.prepare("DELETE FROM webhook_deliveries WHERE id = ?").bind(id).run();
+    return json({ error: String(e && e.message || e) }, 500);
+  }
+  return json({ ok: true });
+}

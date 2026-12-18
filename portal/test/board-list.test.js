@@ -1,0 +1,71 @@
+// The board list: one column; find by words, handheld and kind; status tabs
+// apart from the sort; the post button beside the title
+import { describe, it, expect, beforeEach } from "vitest";
+import { env } from "cloudflare:workers";
+import { wipe, call, request, signedIn, vote, person } from "./helpers.js";
+
+beforeEach(wipe);
+const text = async r => (await r).text();
+const titles = t => [...t.matchAll(/<span class="ti">([^<]*)<\/span>/g)].map(m => m[1]);
+
+describe("finding a request", () => {
+  beforeEach(async () => {
+    await request({ status: "accepted", kind: "bug", title: "Screen stays black after sleep", handheld: "R36S" });
+    await request({ status: "progress", kind: "bug", title: "Sound crackles in PSP games", body: "PPSSPP audio pops", handheld: "GKD Pixel 2" });
+    await request({ status: "accepted", kind: "idea", title: "Hide games I finished", handheld: "Every handheld" });
+    await request({ status: "released", kind: "bug", title: "Black screen on boot", handheld: "R36S" });
+  });
+  it("by words, in the title or the text", async () => {
+    expect(titles(await text(call("/board?q=black+sleep")))).toEqual(["Screen stays black after sleep"]);
+    expect(titles(await text(call("/board?q=ppsspp")))).toEqual(["Sound crackles in PSP games"]);
+  });
+  it("by handheld (Every handheld's requests too) and by kind", async () => {
+    expect(titles(await text(call("/board?hh=R36S"))).sort()).toEqual(["Hide games I finished", "Screen stays black after sleep"]);
+    expect(titles(await text(call("/board?kind=idea")))).toEqual(["Hide games I finished"]);
+  });
+  it("status tabs keep the search; Released finds the released one", async () => {
+    const t = await text(call("/board?f=released&q=black"));
+    expect(titles(t)).toEqual(["Black screen on boot"]);
+    expect(t).toMatch(/<a href="\/board\?q=black"[^>]*>Open<\/a>/);
+  });
+  it("sorts by votes or by newest", async () => {
+    const id = (await env.DB.prepare("SELECT id FROM requests WHERE title LIKE 'Hide%'").first()).id;
+    await vote(id, await person("a")); await vote(id, await person("b"));
+    expect(titles(await text(call("/board")))[0]).toBe("Hide games I finished");
+    expect(titles(await text(call("/board?sort=newest")))[0]).toBe("Hide games I finished");
+    expect(titles(await text(call("/board?sort=newest")))[2]).toBe("Screen stays black after sleep");
+  });
+  it("says how many it found, and what to do when none match", async () => {
+    expect(await text(call("/board?q=black+sleep"))).toContain("1 request");
+    const t = await text(call("/board?q=zzzz"));
+    expect(t).toContain("Nothing matches");
+    expect(t).toContain('href="/board/new"');
+  });
+  it("the old top and newest links still work", async () => {
+    expect(titles(await text(call("/board?f=newest"))).length).toBe(3);
+    expect(titles(await text(call("/board?f=top"))).length).toBe(3);
+  });
+});
+
+describe("the page", () => {
+  it("has the post button beside the title, a finder, and one column of rows", async () => {
+    const t = await text(call("/board"));
+    expect(t).toMatch(/<div class="boardhead">[\s\S]*<h1>Bugs and ideas<\/h1>[\s\S]*<a class="btn pri" href="\/board\/new">/);
+    expect(t).toMatch(/<form class="finder" method="get" action="\/board" role="search">/);
+    expect(t).toContain('name="q"'); expect(t).toContain('name="hh"'); expect(t).toContain('name="kind"'); expect(t).toContain('name="sort"');
+    const css = await text(call("/board/board.css"));
+    expect(css).not.toContain(".rows { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }");
+  });
+});
+
+describe("the profile", () => {
+  it("a merged request says which one it joined, and Delete my account is its own line", async () => {
+    const [c, p] = await signedIn("sami");
+    const into = await request({ status: "accepted" });
+    const id = await request({ person_id: p });
+    await env.DB.prepare("UPDATE requests SET status = 'merged', merged_into = ? WHERE id = ?").bind(into, id).run();
+    const t = await text(call("/board/me", { cookie: c }));
+    expect(t).toContain(`Joined #${into}`);
+    expect(t).toMatch(/<p class="danger"><a href="\/board\/me\/delete">Delete my account<\/a><\/p>/);
+  });
+});

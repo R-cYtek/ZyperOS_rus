@@ -22,6 +22,8 @@ Writes, from the tables in this file alone:
                                --check also holds the page's text pairs
   res/web/play/play.css        the same block, for NES player 2's play page,
                                held to the same pairs
+  portal/public/board/board.css  the same block, for the ZyperOS Board on
+                               zyperos.com
   android/app/src/main/res/values/design.xml, values-night/design.xml
                                ZyperOS Installer for Android's colors, Beard
                                and Salt & Pepper by the phone's dark theme
@@ -676,6 +678,8 @@ def contrast_failures():
 # play page in its clothes. The panel lift is for the File Transfer page's
 # panel (fill_css), the play page's too-old panel being as wide.
 PAGE_CSS = ("res/web/app.css", "res/web/play/play.css")
+# The ZyperOS Board's page (portal/): the same block, its own colour pairs
+BOARD_CSS = "portal/public/board/board.css"
 
 
 def page_role_failures(css, name):
@@ -1200,6 +1204,8 @@ def outputs():
     }
     for name, text in css.items():
         out[os.path.join(ROOT, name)] = fill_css(text, css[PAGE_CSS[0]], name)
+    with open(os.path.join(ROOT, BOARD_CSS)) as f:
+        out[os.path.join(ROOT, BOARD_CSS)] = fill_css(f.read(), css[PAGE_CSS[0]], BOARD_CSS)
     out[os.path.join(ROOT, ANDROID_RES, "values", "design.xml")] = android_colors("light")
     out[os.path.join(ROOT, ANDROID_RES, "values-night", "design.xml")] = android_colors("dark")
     out[os.path.join(ROOT, ANDROID_KT)] = android_kt()

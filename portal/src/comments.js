@@ -1,0 +1,87 @@
+// Comments: one thread per request. Developers' comments carry a tag. A bare
+// "+1" becomes the offer to vote, which counts and follows.
+import { html, redirect, done } from "./http.js";
+import { px } from "./pages/pixel.js";
+import { now, requestById, countSince } from "./db.js";
+import { currentPerson } from "./auth/session.js";
+import { canSee } from "./requests.js";
+import { touch } from "./claims.js";
+import { answered } from "./asks.js";
+import { page, notFound } from "./pages/layout.js";
+import { checkPicture, checkVideo, isVideo, storeCommentPictures, videoTag } from "./media.js";
+import { COUNTS_NOW } from "./trust.js";
+
+const PICS = 3;
+
+export const COMMENT_MAX = 2000;
+const PLUS_ONE = /^\s*(\+\s*1|me\s*too|same(\s+here)?|this)\s*[!.]*\s*$/i;
+const CLOSED = ["closed", "merged", "hidden"];
+const fmt = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+export async function postComment(req, env, id, ctx = { waitUntil() {} }) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${id}`));
+  const r = await requestById(env.DB, id, p.id);
+  if (!canSee(r, p)) return redirect("/board");
+  const f = await req.formData();
+  const body = String(f.get("body") || "").trim().slice(0, COMMENT_MAX);
+  const no = (status, msg) => page({ title: "Comment", status, body: html`<h1>${msg}</h1><p><a href="${`/board/${id}`}">Back to the request</a></p>` });
+  if (CLOSED.includes(r.status)) return no(400, "This request takes no more comments.");
+  if (p.blocked) return no(403, "You cannot comment here.");
+  if (!body) return redirect(`/board/${id}`);
+  if (PLUS_ONE.test(body)) {
+    return page({ title: "Vote instead", body: html`<h1>Vote instead: it counts, and you follow it</h1>
+<p class="sub">A vote moves "${r.title}" up the board, and you hear when it is ready to test.</p>
+<form method="post" action="${`/board/${id}/vote`}"><input type="hidden" name="same" value="1"><button class="btn pri" type="submit">Vote</button></form>` });
+  }
+  if (await countSince(env.DB, "comments", p.id, now() - 86400000) >= 30) return no(429, "You wrote 30 comments today. Try again tomorrow.");
+  // Up to 3 pictures and 1 video, each checked before the comment is kept
+  const pics = [];
+  let shots = 0, videos = 0;
+  for (const file of f.getAll("pics").filter(x => typeof x !== "string" && x.size)) {
+    const video = await isVideo(file);
+    if (video && ++videos > 1) return no(400, "A comment can have 1 video.");
+    if (!video && ++shots > PICS) continue;
+    const ok = video ? await checkVideo(file) : await checkPicture(file);
+    if (ok.error) return no(400, ok.error);
+    pics.push(ok);
+  }
+  const isDev = p.roles.has("dev") || p.roles.has("maint") ? 1 : 0;
+  const cid = (await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id").bind(id, p.id, body, isDev, now()).first()).id;
+  if (pics.length && !(await storeCommentPictures(env, p, id, cid, pics))) return done(`/board/${id}#c-last`, "commented-no-pics");
+  if (isDev) await touch(env.DB, id, p.id);
+  await answered(env, ctx, r, p);
+  return done(`/board/${id}#c-last`, "commented");
+}
+
+// Helpful: one vote a person, never on your own comment; only votes of
+// people who count (src/trust.js) are shown
+export async function toggleHelpful(req, env, cid) {
+  const p = await currentPerson(req, env);
+  const c = await env.DB.prepare("SELECT c.id, c.request_id, c.person_id FROM comments c WHERE c.id = ? AND c.hidden = 0").bind(cid).first();
+  if (!c) return notFound();
+  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${c.request_id}`));
+  const r = await requestById(env.DB, c.request_id, p.id);
+  if (!canSee(r, p) || p.blocked || c.person_id === p.id) return redirect(`/board/${c.request_id}`);
+  const had = await env.DB.prepare("DELETE FROM comment_votes WHERE comment_id = ? AND person_id = ?").bind(cid, p.id).run();
+  if (!had.meta.changes) await env.DB.prepare("INSERT OR IGNORE INTO comment_votes (comment_id, person_id) VALUES (?, ?)").bind(cid, p.id).run();
+  return redirect(`/board/${c.request_id}#c${cid}`);
+}
+
+export async function commentsBlock(env, r, p) {
+  const rows = (await env.DB.prepare(`SELECT c.id, c.body, c.is_dev, c.created_at, c.person_id, pe.name,
+      (SELECT COUNT(*) FROM comment_votes v JOIN people p ON p.id = v.person_id WHERE v.comment_id = c.id AND ${COUNTS_NOW}) AS helpful,
+      EXISTS (SELECT 1 FROM comment_votes WHERE comment_id = c.id AND person_id = ?) AS mine
+    FROM comments c JOIN people pe ON pe.id = c.person_id
+    WHERE c.request_id = ? AND pe.blocked = 0 AND c.hidden = 0 ORDER BY c.created_at, c.id`).bind(p ? p.id : 0, r.id).all()).results;
+  const media = (await env.DB.prepare("SELECT key, comment_id, type FROM media WHERE request_id = ? AND kind = 'comment' ORDER BY slot").bind(r.id).all()).results;
+  const top = rows.reduce((best, c) => c.helpful >= 3 && (!best || c.helpful > best.helpful) ? c : best, null);
+  const open = !CLOSED.includes(r.status);
+  return html`<section class="comments" aria-label="Comments"><h2>Comments · ${rows.length}</h2>
+<ol class="cms">${rows.map((c, i) => html`<li class="${top && top.id === c.id ? "cm top" : "cm"}" id="${i === rows.length - 1 ? "c-last" : "c" + c.id}"><i aria-hidden="true">${[...(c.name || "?")][0].toUpperCase()}</i><div><div class="who"><b>${c.name}</b>${c.is_dev ? html`<span class="tag">Developer</span>` : ""}<small>${fmt(c.created_at)}</small>${top && top.id === c.id ? html`<span class="tag helpful">Most helpful</span>` : ""}${p && p.id !== c.person_id ? html`<form method="post" action="${`/board/comment/${c.id}/helpful`}" class="hpf"><button class="hp" aria-pressed="${c.mine ? "true" : "false"}" aria-label="${`Helpful, ${c.helpful}`}">${px("up")} Helpful · ${c.helpful}</button></form>` : c.helpful ? html`<span class="hp own" title="${p ? "Your comment" : "Sign in to vote"}">${px("up")} Helpful · ${c.helpful}</span>` : ""}${p && p.roles.has("mod") ? html`<form method="post" action="${`/board/comment/${c.id}/hide`}" class="rm"><button class="x" aria-label="Hide this comment" title="Hide this comment">Hide</button></form>` : ""}</div><p>${c.body}</p>
+${media.some(m => m.comment_id === c.id) ? html`<div class="cpics">${media.filter(m => m.comment_id === c.id).map(m => m.type.startsWith("video/") ? videoTag(m.key, `A video from ${c.name}`) : html`<a href="${"/board/media/" + m.key}"><img src="${"/board/media/" + m.key}" alt="${`A picture from ${c.name}`}" loading="lazy"></a>`)}</div>` : ""}
+</div></li>`)}</ol>
+${!open ? "" : p ? html`<form method="post" action="${`/board/${r.id}/comment`}" class="composer" enctype="multipart/form-data"><label for="cmt">Add a comment</label><textarea id="cmt" name="body" maxlength="${COMMENT_MAX}" placeholder="What do you think?"></textarea>
+<div class="thumbs" data-thumbs hidden></div><div class="ctools"><label class="iconbtn" for="cpics" title="Add pictures or a video">${px("pic")}<span class="sr">Add pictures or a video</span></label><input id="cpics" class="sr" type="file" name="pics" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple><span class="pcount" data-pcount>Up to 3 pictures and 1 video</span><button type="button" class="btn quiet small" data-vcancel hidden>Cancel</button><button class="btn pri" type="submit">Comment</button></div></form>`
+  : html`<a class="btn full" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}`)}">Sign in to comment</a>`}</section>`;
+}

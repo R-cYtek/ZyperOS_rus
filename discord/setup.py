@@ -100,10 +100,11 @@ PLAN = [
     ]),
     ("Help", [
         ("technical-support", FORUM, None, {"tags": []}),
-        ("bug-reports", FORUM, "One post per bug: your handheld and ZyperOS version, the system or game, the steps, and what happened.",
-         {"tags": ["Launcher", "Emulator", "Port", "File Transfer", "Update", "Fixed", "In progress"], "react": "👍"}),
-        ("ideas", FORUM, "Ideas and requests for ZyperOS. One idea per post, and react to the ones you want.",
-         {"tags": ["Idea", "Planned", "Done", "In progress"], "react": "👍"}),
+        # Closed: bugs and ideas live on the ZyperOS Board. The forums stay to read.
+        ("bug-reports", FORUM, "Closed. Bugs and ideas now go on the ZyperOS Board: https://zyperos.com/board . Post there, vote, and follow yours to the release.",
+         {"tags": ["Launcher", "Emulator", "Port", "File Transfer", "Update", "Fixed", "In progress"], "react": "👍", "ro": True}),
+        ("ideas", FORUM, "Closed. Bugs and ideas now go on the ZyperOS Board: https://zyperos.com/board . Post there, vote, and follow yours to the release.",
+         {"tags": ["Idea", "Planned", "Done", "In progress"], "react": "👍", "ro": True}),
     ]),
     ("Testing and QA", [
         ("test-reports", FORUM, None, {"tags": []}),
@@ -128,8 +129,7 @@ Code and releases: https://github.com/tarikbc/ZyperOS
 **Where things are**
 • <#{general}> for questions and everything ZyperOS
 • <#{technical-support}> if something doesn't work the way you expect
-• <#{bug-reports}> for bugs: say your handheld and version (MENU > About), the system or game, and the steps
-• <#{ideas}> for ideas and requests
+• The ZyperOS Board, https://zyperos.com/board, for bugs and ideas: post, vote, and follow each one to its release
 • <#{test-reports}> to tell how a test build went on your handheld
 • <#{what-are-you-playing}>, <#{show-your-setup}>, <#{share-your-pet}>, <#{music-and-media}> and <#{off-topic}> to hang out, plus the Hangout voice channel
 • Device Discussion: a channel for each family (GKD, TrimUI, R36S and its variants, Anbernic, others) to talk about the handhelds themselves
@@ -142,7 +142,7 @@ RULES = """**Rules**
 
 1. **Be kind.** Everyone here was new once. No harassment, slurs or personal attacks.
 2. **No piracy.** ZyperOS ships no games and no BIOS. Don't post or ask for links to ROMs, BIOS files or anything you don't own.
-3. **Keep bugs in <#{bug-reports}> and ideas in <#{ideas}>**, one post each, so answers stay findable. Search first, someone may have posted it already.
+3. **Post bugs and ideas on the ZyperOS Board** (https://zyperos.com/board), one each, so answers stay findable. It shows similar ones as you type: vote for yours if it is there.
 4. **Say your handheld and ZyperOS version** (MENU > About ZyperOS) when you ask for help or report a bug.
 5. **No spam or self-promotion.** Sharing your own ZyperOS mods, themes or ports is welcome.
 6. **English is the common language,** and every language is welcome. ZyperOS speaks eight of them.
@@ -421,7 +421,7 @@ def finish(gid, guild, ids, roles, me):
         "required": False, "in_onboarding": True,
         "options": [opt(s, None, emoji, SOURCE_ROLE.format(s)) for s, emoji in SOURCES]}]
     defaults = ["welcome", "rules", "announcements", "releases", "general", "what-are-you-playing",
-                "show-your-setup", "share-your-pet", "music-and-media", "off-topic", "bug-reports", "ideas"]
+                "show-your-setup", "share-your-pet", "music-and-media", "off-topic"]
 
     cur = api("GET", f"/guilds/{gid}/onboarding")
     role_name = {r["id"]: n for n, r in roles.items()}
@@ -490,7 +490,6 @@ def finish(gid, guild, ids, roles, me):
         "welcome_channels": [
             {"channel_id": ids["welcome"], "description": "Start here", "emoji_name": "👋"},
             {"channel_id": ids["general"], "description": "Ask a question", "emoji_name": "🙋"},
-            {"channel_id": ids["bug-reports"], "description": "Report a bug", "emoji_name": "🐞"},
             {"channel_id": ids["show-your-setup"], "description": "Show your setup", "emoji_name": "📸"},
             {"channel_id": ids["releases"], "description": "New releases", "emoji_name": "🚀"},
         ]}

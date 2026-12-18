@@ -811,6 +811,9 @@ def check(out, posts):
                 continue
             if href.partition("#")[0].partition("?")[0] in redirected:
                 continue
+            # The ZyperOS Board is a Worker on zyperos.com/board (portal/), not a page here
+            if re.match(r"/board(?:[/?#]|$)", href):
+                continue
             f, frag = target(out, page, href)
             if not f.is_file():
                 problems.append("%s: %s goes nowhere" % (rel, href))

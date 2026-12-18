@@ -1,0 +1,52 @@
+# The try-out Board on workers.dev, with its own database and pictures.
+# npx wrangler deploy -c wrangler.dev.toml
+name = "zyper-board-dev"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# AsyncLocalStorage: the signed-in person, found once a request (src/ctx.js)
+compatibility_flags = ["nodejs_als"]
+workers_dev = true
+
+[build]
+command = "node tools/gen-header.mjs"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+ORIGIN = "https://zyper-board-dev.tarikcaramanico.workers.dev"
+VERSIONS = "1.1.1,1.1.2-rc.3"
+REPO = "tarikbc/ZyperOS"
+# Public ids (the secrets are set with wrangler secret put; README.md)
+DISCORD_CLIENT_ID = "1569500359448338452"
+GITHUB_CLIENT_ID = "Ov23liUc0h8kPCuEi6iy"
+TURNSTILE_SITE_KEY = "0x4AAAAAAG0pZkA-lMyQom74"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "board-dev"
+database_id = "12c84fc5-21ce-4896-b6e7-1540d2b2ee29"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "board-media-dev"
+
+[[send_email]]
+name = "EMAIL"
+
+# Daily: claims that ran out, and the 3-day warnings
+# No daily job on the try-out: the account's plan allows 5 cron triggers,
+# and the production Board needs one (12-18). Run the clean-up by hand if needed.
+[triggers]
+crons = []
+
+# Similar by meaning (src/meaning.js): Workers AI and its vector index
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "board-requests-dev"
