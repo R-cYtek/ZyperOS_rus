@@ -102,6 +102,18 @@ describe("Apple", () => {
     expect(back.headers.get("location")).toBe("/board/signin/name?return=%2Fboard%2Fnew");
     expect(await one("SELECT name, email FROM people")).toEqual({ name: "New member", email: null });
   });
+  it("the name page starts empty and focused, with a placeholder (Apple gives no name)", async () => {
+    const { back } = await signIn("apple");
+    const c = back.headers.getSetCookie().map(x => x.split(";")[0]).join("; ");
+    const h = await (await call(back.headers.get("location"), { cookie: c })).text();
+    expect(h).toMatch(/<input id="name" name="name" value="" placeholder="Your name or nickname" maxlength="32" required autofocus>/);
+  });
+  it("a Google first name stays filled in, and the box is focused", async () => {
+    const { back } = await signIn("google");
+    const c = back.headers.getSetCookie().map(x => x.split(";")[0]).join("; ");
+    const h = await (await call(back.headers.get("location"), { cookie: c })).text();
+    expect(h).toMatch(/<input id="name" name="name" value="Ana" placeholder="Your name or nickname" maxlength="32" required autofocus>/);
+  });
   it("refuses a token for another app", async () => {
     apple.aud = "com.other";
     expect((await signIn("apple")).back.status).toBe(400);
