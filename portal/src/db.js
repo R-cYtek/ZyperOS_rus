@@ -45,7 +45,7 @@ const TABS = {
   new: "r.status = 'new'",
 };
 const SORTS = { top: "votes DESC, r.id DESC", newest: "r.id DESC" };
-export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", viewerId = 0, limit = 200 } = {}) {
+export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", planned = "", viewerId = 0, limit = 200 } = {}) {
   const where = [TABS[tab] || TABS.open], binds = [];
   // Every word in the title or the text, as typed (at most 6 words)
   for (const w of String(q).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6)) {
@@ -54,8 +54,9 @@ export async function listRequests(db, { tab = "open", sort = "top", q = "", hh 
   }
   if (hh) { where.push("(r.handheld = ? OR r.handheld = 'Every handheld' OR r.handheld IS NULL)"); binds.push(hh); }
   if (kind === "bug" || kind === "idea") { where.push("r.kind = ?"); binds.push(kind); }
+  if (planned) { where.push("r.planned_for = ?"); binds.push(planned); }
   const order = tab === "released" && sort === "top" ? "r.updated_at DESC, r.id DESC" : SORTS[sort] || SORTS.top;
-  return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, ${COUNTS}, ${MERGED},
+  return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
       (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments
     FROM requests r WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(viewerId, ...binds, limit).all()).results;

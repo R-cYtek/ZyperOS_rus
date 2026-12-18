@@ -10,6 +10,7 @@ import { mediaBlock, logsBlock } from "../media.js";
 import { askBlock } from "../asks.js";
 import { takeBlock } from "../takedown.js";
 import { originLine } from "../imports.js";
+import { planChip, planChoices } from "../plans.js";
 import { heardBy } from "../notify.js";
 import { zyper } from "./zyper.js";
 import { page, notFound } from "./layout.js";
@@ -98,6 +99,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
 <h1 class="title">${r.title}</h1>
 ${originLine(r)}
 ${track(r, ev)}
+${planChip(r)}
 ${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}
 ${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}
 ${r.status === "new" ? html`<p class="small">Only you and signed-in people see it until a maintainer accepts it.</p>` : ""}
@@ -114,5 +116,5 @@ ${also.length ? html`<section class="also"><h2>Also reported</h2>${also.map(a =>
 ${logs}
 ${comments}
 ${takeEnd}
-</article><aside>${extra.side || ""}${claim}${done}${maintBlock(r, p)}</aside></div>` });
+</article><aside>${extra.side || ""}${claim}${done}${maintBlock(r, p, p && p.roles.has("maint") ? await planChoices(env) : [])}</aside></div>` });
 }

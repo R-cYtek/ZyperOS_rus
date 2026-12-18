@@ -775,3 +775,16 @@ input[type=radio]:focus-visible { outline: 3px solid var(--accent-ink); outline-
 .fromhh { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--radius-card); border: 1px solid var(--accent-ink); background: var(--surface); }
 .fromhh p { margin: 0; }
 .fromhh span { color: var(--text-dim); }
+/* "Planned for": the tag on a request, the board's filter, the version's page */
+a.chip.plan { text-decoration: none; border-color: var(--accent-ink); color: var(--text); min-height: 28px; }
+a.chip.plan:hover { background: var(--raised); }
+@media (min-width: 760px) { .finder.plans { grid-template-columns: minmax(0, 1fr) 176px 150px 170px 140px auto; } }
+@media (min-width: 560px) and (max-width: 759px) { .finder.plans { grid-template-columns: 1fr 1fr; } }
+.vhead { margin: 4px 0 20px; }
+.vhead h1 { margin-bottom: 4px; }
+.vdone { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; }
+.vdone .bar { flex: 0 1 280px; height: 10px; border-radius: 999px; background: var(--raised); border: 1px solid var(--field-edge); overflow: hidden; }
+.vdone .bar i { display: block; height: 100%; background: var(--accent); border-right: 1px solid var(--accent-ink); }
+.vgroup { margin: 0 0 22px; }
+.vgroup h2 { display: flex; align-items: baseline; gap: 8px; font-size: 17px; margin: 0 0 10px; }
+.vgroup h2 .n { font-size: 13px; font-weight: 600; color: var(--text-dim); }

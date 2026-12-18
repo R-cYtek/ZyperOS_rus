@@ -1,5 +1,6 @@
 // The maintainer's tools: the New list (accept, merge, close, hide, block)
 // and, on a request, needs design, the area and the "Done means" list.
+import { planField } from "./plans.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent, identitiesOf } from "./db.js";
 import { currentPerson } from "./auth/session.js";
@@ -231,11 +232,12 @@ export async function doneBlock(env, r, p) {
 ${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="row2"><input name="add" placeholder="Add a line" aria-label="Add a line" maxlength="200"><button class="btn">Add</button></form>` : ""}</div>`;
 }
 
-export function maintBlock(r, p) {
+export function maintBlock(r, p, choices = []) {
   if (!p || !p.roles.has("maint")) return "";
   return html`<div class="box"><h3>Maintainer</h3>
 <form method="post" action="${`/board/${r.id}/needs-design`}"><button class="btn full">${r.needs_design ? "Design is agreed" : "Needs design"}</button></form>
 <div class="btns"><a class="btn" href="${`/board/${r.id}/edit`}">Edit</a><a class="btn" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="btn" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
 <form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="btn quiet">Hide</button></form></div>
-<form method="post" action="${`/board/${r.id}/area`}" class="row2"><label for="area">Area</label><select id="area" name="area">${[["firmware", "Firmware"], ["site", "Site"], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${t}</option>`)}</select><button class="btn">Set</button></form></div>`;
+<form method="post" action="${`/board/${r.id}/area`}" class="row2"><label for="area">Area</label><select id="area" name="area">${[["firmware", "Firmware"], ["site", "Site"], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${t}</option>`)}</select><button class="btn">Set</button></form>
+${planField(r, choices)}</div>`;
 }
