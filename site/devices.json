@@ -216,7 +216,6 @@
       "id": "g350",
       "name": "BatleXP G350",
       "short": "G350",
-      "test": true,
       "size_mm": [81, 128],
       "color": { "hex": "#c5bdb3", "of": "retro grey", "source": "the retro grey BatleXP G350 of the orthographic six-view product images (tools/build-g350-model.py)" },
       "model": {
@@ -280,7 +279,6 @@
       "id": "smartpros",
       "name": "TrimUI Smart Pro S",
       "short": "Smart Pro S",
-      "test": true,
       "size_mm": [188, 80],
       "color": { "hex": "#f5b34a", "of": "yellow", "source": "the yellow Smart Pro S of TrimUI's six-view product image, its flat face (tools/build-smartpro-model.py)" },
       "model": {
@@ -347,7 +345,6 @@
       "id": "rgb20s",
       "name": "Powkiddy RGB20S",
       "short": "RGB20S",
-      "test": true,
       "size_mm": [83, 120],
       "color": { "hex": "#26272a", "of": "black", "source": "the black RGB20S of the maker's pictures (tools/build-rgb20s-model.py)" },
       "model": {
@@ -409,7 +406,6 @@
       "id": "brickpro",
       "name": "TrimUI Brick Pro",
       "short": "Brick Pro",
-      "test": true,
       "size_mm": [86, 130],
       "color": { "hex": "#d5d4d0", "of": "light grey", "source": "the light grey Brick Pro of TrimUI's six straight views (tools/build-brickpro-model.py)" },
       "model": {
@@ -465,7 +461,6 @@
       "id": "rg35xxsp",
       "name": "Anbernic RG35XX SP",
       "short": "RG35XX SP",
-      "test": true,
       "size_mm": [89, 152],
       "color": { "hex": "#b3b7bc", "of": "silver", "source": "the silver RG35XX SP of Anbernic's six views, its lid open flat (tools/build-rg35xxsp-model.py)" },
       "model": {

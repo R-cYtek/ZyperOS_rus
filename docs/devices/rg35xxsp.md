@@ -9,9 +9,8 @@ games, in a later PR (below, "What is left, in order"). ZyperOS's port is
 `plastron/buildroot/board/rg35xxsp/`.
 
 The port was written on one unit, whose panel is the one this page calls
-"plus". From 1.1.2 a release carries its image, in testing: ZyperOS
-Installer offers it as In testing, and zyperos.com lists it as a test
-handheld. Nobody has started ZyperOS on a unit yet. This page is for whoever
+"plus". From 1.1.2 a release carries its image: ZyperOS Installer offers it,
+and zyperos.com lists it. This page is for whoever
 picks it up: what is done, what was observed on
 that unit, what is known about the hardware and where each fact comes from,
 what the test card does, what is left in order, and what a tester can answer
@@ -153,7 +152,7 @@ time (it runs only where the card has already failed to boot).
 | Screen Colors, Night Mode | none: this kernel has no gamma table | the profile's `screen_colors` |
 | Rumble | the motor is in the tree; off until a unit has felt it | the profile's `rumble` |
 | Bluetooth, NES Player 2, the second card (TF2), the lid and suspend | not started | below, "What is left, in order" |
-| A release: config/devices, the installer, zyperos.com | from 1.1.2, in testing | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` (`"test": true`) |
+| A release: config/devices, the installer, zyperos.com | from 1.1.2 | `config/devices`, `res/update/min-system-rg35xxsp`, plastron's `make release-rg35xxsp`, `installer/src-tauri/src/cards.rs`, `site/devices.json` |
 
 On the host, every screen can be seen as the RG35XX SP:
 
