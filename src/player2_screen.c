@@ -474,6 +474,7 @@ bool player2_page(app *a, SDL_Texture *bg)
 	 * the Wi-Fi the player had is back */
 	if (p2_state_now() == P2_FAILED) p2_page_stop(a, bg, q, can, cur);
 	panel_close(a, lv, false);
+	p2panel_free();
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	if (quit) fprintf(stderr, "player 2: X on the page, Quit\n");
