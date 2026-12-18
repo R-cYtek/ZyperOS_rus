@@ -17,7 +17,10 @@ describe("acting as a person", () => {
     const id = await request({ status: "accepted" });
     const r = await act(env, ctx, d, "Claude Code", (req, e, c) => claims.claim(req, e, c, id), `/board/${id}/claim`, {});
     expect(r.ok).toBe(true);
-    expect((await events(id)).some(t => t.endsWith("(via Claude Code)"))).toBe(true);
+    // The tool's name sits beside the history line, not in its words
+    const ev = await env.DB.prepare("SELECT text, via FROM events WHERE request_id = ? AND via IS NOT NULL").bind(id).first();
+    expect(ev.via).toBe("Claude Code");
+    expect(ev.text).not.toContain("via");
   });
   it("refuses what the website refuses that person", async () => {
     const [, d] = await signedIn("dev", { github: "dev1" });

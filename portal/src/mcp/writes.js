@@ -1,0 +1,112 @@
+// The write tools. Each goes through the website's own handler as the
+// person (src/mcp/act.js). A maintainer's public change (words people read,
+// or a step that messages them) becomes a draft that waits for that
+// maintainer's OK (src/mcp/drafts.js); a contributor's goes live, exactly as
+// on the website.
+import { now } from "../db.js";
+import { similar, handhelds } from "../requests.js";
+import { act } from "./act.js";
+import * as claims from "../claims.js";
+import * as maint from "../maint.js";
+import * as asks from "../asks.js";
+import { postComment } from "../comments.js";
+import { works, broken } from "../requests.js";
+import { setPlan } from "../plans.js";
+import { sendNew } from "../pages/new.js";
+import { NEEDS } from "../asks.js";
+
+const MAX_WAITING = 200;
+const OPEN = ["new", "accepted", "progress", "ready"];
+const STEP = { accept: ["new"], close: OPEN, merge: OPEN, ask_reporter: ["new", "accepted", "progress"], comment: [...OPEN, "released", "closed"],
+  claim: ["accepted", "progress"], join: ["accepted", "progress"], plan_version: OPEN, done_item: [...OPEN, "released"] };
+const n = v => { const x = Number(v); return Number.isInteger(x) && x > 0 && x < 1e9 ? x : 0; };
+const s = (v, max) => String(v ?? "").slice(0, max);
+const ID = { id: { type: "integer", minimum: 1 } };
+const obj = (props, req = ["id"]) => ({ type: "object", properties: props, required: req, additionalProperties: false });
+
+// name, who may, input, and how it maps to the website: [handler, path, form fields]
+export const DEFS = {
+  claim: { dev: true, input: obj(ID), title: "Claim it", description: "Say you work on it (developers).", web: a => [(r, e, c) => claims.claim(r, e, c, a.id), `/board/${a.id}/claim`, {}] },
+  join: { dev: true, input: obj(ID), title: "Join the claim", description: "Work on it with whoever claimed it.", web: a => [(r, e, c) => claims.join(r, e, c, a.id), `/board/${a.id}/join`, {}] },
+  let_go: { dev: true, input: obj(ID), title: "Let it go", description: "Stop working on it.", web: a => [(r, e, c) => claims.letGo(r, e, c, a.id), `/board/${a.id}/letgo`, {}] },
+  still_on_it: { dev: true, input: obj(ID), title: "Still on it", description: "Keep your claim from running out.", web: a => [(r, e, c) => claims.still(r, e, c, a.id), `/board/${a.id}/still`, {}] },
+  done_item: { maint: true, input: obj({ ...ID, add: { type: "string", maxLength: 200 }, tick: { type: "integer" } }), title: "Done means", description: "Add a Done means item, or tick one by its number.",
+    web: a => [(r, e) => maint.editDone(r, e, a.id), `/board/${a.id}/done`, { ...(a.add ? { add: s(a.add, 200) } : {}), ...(a.tick ? { tick: String(n(a.tick)) } : {}) }] },
+  plan_version: { maint: true, input: obj({ ...ID, version: { type: "string", maxLength: 12 } }), title: "Plan for a version", description: "Plan it for a version (1.1.3), or clear with an empty version.",
+    web: a => [(r, e) => setPlan(r, e, a.id), `/board/${a.id}/plan`, { planned_for: s(a.version, 12) }] },
+  set_area: { maint: true, input: obj({ ...ID, area: { type: "string", enum: ["firmware", "site", "discord"] } }), title: "Area", description: "Firmware, site or Discord.",
+    web: a => [(r, e) => maint.setArea(r, e, a.id), `/board/${a.id}/area`, { area: s(a.area, 10) }] },
+  needs_design: { maint: true, input: obj(ID), title: "Needs design", description: "Turn Needs design on or off.", web: a => [(r, e) => maint.toggleDesign(r, e, a.id), `/board/${a.id}/needs-design`, {}] },
+  // Public: people read these, or they message people
+  comment: { public: true, input: obj({ ...ID, body: { type: "string", maxLength: 3000 } }, ["id", "body"]), title: "Comment", description: "Comment on it.",
+    web: a => [(r, e, c) => postComment(r, e, a.id, c), `/board/${a.id}/comment`, { body: s(a.body, 3000) }], text: ["body"] },
+  works: { public: true, input: obj(ID), title: "Works for me", description: "The test build fixed it for you.", web: a => [(r, e) => works(r, e, a.id), `/board/${a.id}/works`, {}] },
+  still_broken: { public: true, input: obj(ID), title: "Still broken", description: "The test build did not fix it for you.", web: a => [(r, e, c) => broken(r, e, c, a.id), `/board/${a.id}/broken`, {}] },
+  accept: { public: true, maint: true, input: obj(ID), title: "Accept", description: "Put a New request on the board.", web: a => [(r, e, c) => maint.accept(r, e, c, a.id), `/board/inbox/${a.id}/accept`, {}] },
+  close: { public: true, maint: true, input: obj({ ...ID, reason: { type: "string", maxLength: 120 } }, ["id", "reason"]), title: "Close", description: "Close it with one of the Board's reasons (see the close page).",
+    web: a => [(r, e, c) => maint.close(r, e, c, a.id), `/board/inbox/${a.id}/close`, { reason: s(a.reason, 120) }] },
+  merge: { public: true, maint: true, input: obj({ ...ID, into: { type: "integer", minimum: 1 } }, ["id", "into"]), title: "Merge", description: "Merge it into another item: votes and followers move.",
+    web: a => [(r, e, c) => maint.merge(r, e, c, a.id, n(a.into)), `/board/inbox/${a.id}/merge/${n(a.into)}`, {}] },
+  ask_reporter: { public: true, maint: true, input: obj({ ...ID, needs: { type: "array", items: { type: "string", enum: Object.keys(NEEDS) } }, note: { type: "string", maxLength: 300 } }, ["id", "needs"]),
+    title: "Ask the reporter", description: "Ask the reporter for logs, the board, the version or more.",
+    web: a => [(r, e, c) => asks.ask(r, e, c, a.id), `/board/${a.id}/ask`, { need: (Array.isArray(a.needs) ? a.needs : []).filter(k => NEEDS[k]).join(","), ...(a.note ? { note: s(a.note, 300) } : {}) }], text: ["note"] },
+};
+
+function summary(name, a) {
+  const t = { comment: `Comment on #${a.id}: ${s(a.body, 200)}`, works: `Works for you on #${a.id}`, still_broken: `Still broken on #${a.id}`, accept: `Accept #${a.id}`,
+    close: `Close #${a.id}: ${s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post a ${a.kind === "bug" ? "bug" : "idea"}: ${s(a.title, 120)}` };
+  return t[name] || `${name} #${a.id}`;
+}
+
+// Run a call as the person; the tool's name goes into the history
+export async function runCall(env, ctx, person, client, name, a) {
+  if (name === "post") {
+    const r = await act(env, ctx, person, client, (rq, e) => sendNew(rq, e, new URL(env.ORIGIN + "/board/new")), "/board/new",
+      { kind: a.kind === "bug" ? "bug" : "idea", title: s(a.title, 120), body: s(a.body, 5000), handheld: handhelds().includes(a.handheld) ? a.handheld : "Every handheld",
+        found_on: s(a.version || "I don't know", 40), confirm: "new" });
+    const id = r.ok && (r.location.match(/^\/board\/(\d+)/) || [])[1];
+    return id ? { done: true, url: `${env.ORIGIN}/board/${id}` } : { error: r.error || "It could not be posted." };
+  }
+  const d = DEFS[name];
+  if (!d || !n(a.id)) return { error: "Not a valid call." };
+  // The item must still be where the change makes sense (a draft may be old)
+  if (STEP[name]) {
+    const r = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(n(a.id)).first();
+    if (!r || !STEP[name].includes(r.status)) return { error: r ? `#${n(a.id)} is ${r.status} now, so this no longer applies.` : "Not found." };
+  }
+  const [fn, path, fields] = d.web(a);
+  const r = await act(env, ctx, person, client, fn, path, fields);
+  return r.ok ? { done: true, url: `${env.ORIGIN}/board/${n(a.id)}` } : { error: r.error };
+}
+
+async function draftIt(env, person, client, name, a) {
+  const waiting = (await env.DB.prepare("SELECT COUNT(*) AS c FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).c;
+  if (waiting >= MAX_WAITING) return { error: `${MAX_WAITING} drafts already wait for your OK. Approve or drop some on the Board first.` };
+  const r = await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
+    .bind(person.id, client, name, JSON.stringify(a), summary(name, a), n(a.id) || null, now()).first();
+  return { draft: r.id, waiting: `Waiting for your OK: ${env.ORIGIN}/board/inbox/sessions`, summary: summary(name, a) };
+}
+
+const tool = (name, d) => ({ name, title: d.title, description: d.description + (d.public ? " A maintainer's change waits for their OK as a draft." : ""), input: d.input,
+  scope: "write", maint: d.maint, dev: d.dev,
+  async run({ env, ctx, person, client, args }) {
+    if (!n(args.id)) return { error: "Give the item's number (id)." };
+    if (d.public && person.roles.has("maint")) return draftIt(env, person, client, name, args);
+    return runCall(env, ctx, person, client, name, args);
+  } });
+
+export const WRITES = [
+  ...Object.entries(DEFS).map(([k, d]) => tool(k, d)),
+  { name: "post", title: "Post a bug or idea", scope: "write",
+    description: "Post a bug or an idea to New. First call shows similar items; call again with confirm: true to post. A maintainer's post waits for their OK as a draft.",
+    input: { type: "object", properties: { kind: { type: "string", enum: ["bug", "idea"] }, title: { type: "string", maxLength: 120 }, body: { type: "string", maxLength: 5000 },
+      handheld: { type: "string" }, version: { type: "string", maxLength: 40 }, confirm: { type: "boolean" } }, required: ["kind", "title"], additionalProperties: false },
+    async run({ env, ctx, person, client, args }) {
+      if (!args.confirm) {
+        const sim = await similar(env.DB, `${s(args.title, 120)} ${s(args.body, 5000)}`, handhelds().includes(args.handheld) ? args.handheld : "");
+        if (sim.length) return { similar: sim.map(x => ({ id: x.id, title: x.title, url: `${env.ORIGIN}/board/${x.id}` })), next: "If none of these is it, call post again with confirm: true." };
+      }
+      if (person.roles.has("maint")) return draftIt(env, person, client, "post", args);
+      return runCall(env, ctx, person, client, "post", args);
+    } },
+];

@@ -36,6 +36,7 @@ import { json } from "./http.js";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { mcp } from "./mcp/server.js";
 import * as consent from "./oauth/consent.js";
+import * as drafts from "./mcp/drafts.js";
 import { notFound } from "./pages/layout.js";
 
 const ROUTES = [
@@ -76,6 +77,8 @@ const ROUTES = [
   ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
   ["POST", /^\/board\/discord\/roles$/, (req, env) => discord.makeRolesRoute(req, env)],
   ["POST", /^\/board\/discord\/welcome$/, (req, env) => discord.welcomeRoute(req, env)],
+  ["GET", /^\/board\/inbox\/sessions$/, (req, env) => drafts.draftsPage(req, env)],
+  ["POST", /^\/board\/inbox\/sessions\/(\d+)$/, (req, env, ctx, m) => drafts.draftAnswer(req, env, ctx, Number(m[0]))],
   ["GET", /^\/board\/oauth\/authorize$/, (req, env, ctx, m, url) => consent.consentPage(req, env, url)],
   ["POST", /^\/board\/oauth\/authorize$/, (req, env) => consent.consentAnswer(req, env)],
   ["POST", /^\/board\/me\/tools\/cancel$/, (req, env) => consent.cancelTool(req, env)],
@@ -170,6 +173,14 @@ const board = {
     await refreshJoined(env);
     await confirmHeld(env, ctx);
     await discord.deliverShouts(env);
+    // The MCP's old counters, sessions and finished drafts
+    const t = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM mcp_rate WHERE until < ?").bind(t),
+      env.DB.prepare("DELETE FROM mcp_sessions WHERE last_at < ?").bind(t - 30 * 86400000),
+      env.DB.prepare("DELETE FROM mcp_elicits WHERE created_at < ?").bind(t - 86400000),
+      env.DB.prepare("DELETE FROM mcp_drafts WHERE status != 'waiting' AND created_at < ?").bind(t - 90 * 86400000),
+    ]);
   },
 };
 
