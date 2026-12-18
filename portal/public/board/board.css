@@ -1010,3 +1010,12 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .iconbtn{cursor:pointer}
 .cm .who .hpf + .rm { margin-left: 0; }
 .cm .who { align-items: center; }
+
+/* Videos: on the item, in a comment, and as a thumbnail in the box */
+.vids { display: grid; gap: 10px; margin: 12px 0; }
+.vids video, .cpics video { width: 100%; max-width: 640px; max-height: 70vh; border-radius: var(--radius-card); background: #000; display: block; }
+.cpics video { max-width: 420px; }
+.thumb.vid video { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid var(--edge); display: block; background: #000; }
+.thumb.vid::after { content: "\25B6"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 16px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+[data-vstate] { color: var(--text-dim); }
+.btn[hidden] { display: none; }

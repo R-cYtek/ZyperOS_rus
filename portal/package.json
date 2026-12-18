@@ -6,10 +6,12 @@
     "gen": "node tools/gen-header.mjs",
     "test": "node tools/gen-header.mjs && vitest run",
     "deploy": "wrangler deploy",
-    "dev": "wrangler dev -c wrangler.dev.toml"
+    "dev": "wrangler dev -c wrangler.dev.toml",
+    "vendor": "esbuild tools/video-entry.mjs --bundle --minify --format=esm --target=es2022 --legal-comments=inline --banner:js=\"/* Mediabunny 1.66.8 (MPL-2.0, https://github.com/Vanilagy/mediabunny): the parts the Board uses. Built from tools/video-entry.mjs with npm run vendor. */\" --outfile=public/board/vendor/video.mjs && cp node_modules/mediabunny/LICENSE public/board/vendor/MEDIABUNNY-LICENSE.txt"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.12.1",
+    "mediabunny": "1.66.8",
     "vitest": "5.1.2",
     "wrangler": "4.175.0"
   },

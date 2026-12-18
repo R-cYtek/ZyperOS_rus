@@ -36,15 +36,33 @@ describe("the comment box and the Helpful pill", () => {
     const h = await page(id, a);
     expect(h).toContain('class="composer"');
     expect(h).toContain('<div class="thumbs" data-thumbs hidden></div>');
-    expect(h).toMatch(/<div class="ctools"><label class="iconbtn" for="cpics" title="Add a picture \(up to 3\)"><svg[^]*?<\/svg><span class="sr">Add a picture<\/span><\/label>/);
-    expect(h).toContain('<input id="cpics" class="sr" type="file" name="pics" accept="image/jpeg,image/png,image/webp" multiple>');
-    expect(h).toContain('<span class="pcount" data-pcount>Up to 3 pictures</span><button class="btn pri" type="submit">Comment</button>');
+    expect(h).toMatch(/<div class="ctools"><label class="iconbtn" for="cpics" title="Add pictures or a video"><svg[^]*?<\/svg><span class="sr">Add pictures or a video<\/span><\/label>/);
+    expect(h).toContain('<input id="cpics" class="sr" type="file" name="pics" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple>');
+    expect(h).toContain('<span class="pcount" data-pcount>Up to 3 pictures and 1 video</span><button type="button" class="btn quiet small" data-vcancel hidden>Cancel</button><button class="btn pri" type="submit">Comment</button>');
   });
-  it("counts the pictures and keeps at most 3", () => {
-    expect(ZB.picCount(0)).toBe("Up to 3 pictures");
-    expect(ZB.picCount(2)).toBe("2 of 3 pictures");
+  it("counts the pictures and keeps at most 3, and 1 video", () => {
+    expect(ZB.picCount(0, 0)).toBe("Up to 3 pictures and 1 video");
+    expect(ZB.picCount(2, 0)).toBe("2 of 3 pictures");
+    expect(ZB.picCount(1, 1)).toBe("1 of 3 pictures, 1 video");
+    expect(ZB.picCount(0, 1)).toBe("1 video");
     expect(ZB.keepPics(["a", "b", "c", "d"], -1)).toEqual(["a", "b", "c"]);
     expect(ZB.keepPics(["a", "b", "c"], 1)).toEqual(["a", "c"]);
+    const v = n => ({ name: n, type: "video/mp4" });
+    expect(ZB.keepPics(["a", v("v1"), "b", v("v2"), "c", "d"], -1)).toEqual(["a", v("v1"), "b", "c"]);
+  });
+  it("makes a video at most 1280 px on its long side, in even numbers", () => {
+    expect(ZB.videoSize(1920, 1080)).toEqual([1280, 720]);
+    expect(ZB.videoSize(1080, 1920)).toEqual([720, 1280]);
+    expect(ZB.videoSize(640, 480)).toEqual([640, 480]);
+    expect(ZB.videoSize(1001, 563)).toEqual([1000, 562]);
+  });
+  it("tells a video by its type or name, and which may go as they are", () => {
+    expect(ZB.isVideoFile({ type: "video/quicktime", name: "IMG_1.MOV" })).toBe(true);
+    expect(ZB.isVideoFile({ type: "", name: "clip.mp4" })).toBe(true);
+    expect(ZB.isVideoFile({ type: "image/png", name: "a.png" })).toBe(false);
+    expect(ZB.asIs({ type: "video/mp4", name: "a.mp4", size: 20e6 })).toBe(true);
+    expect(ZB.asIs({ type: "video/mp4", name: "a.mp4", size: 30e6 })).toBe(false);
+    expect(ZB.asIs({ type: "video/webm", name: "a.webm", size: 1e6 })).toBe(false);
   });
 });
 
