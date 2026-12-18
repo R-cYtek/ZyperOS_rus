@@ -44,3 +44,11 @@ name = "EMAIL"
 # Daily: claims that ran out, and the 3-day warnings
 [triggers]
 crons = ["0 9 * * *"]
+
+# Similar by meaning (src/meaning.js): Workers AI and its vector index
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "board-requests"
