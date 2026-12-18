@@ -1819,8 +1819,13 @@ static int vec_read(const char *text, vcount *out, int max)
 			out[n].v = strtoull(vv.b, NULL, 10);
 			n++;
 		} else if (js_str(e, word, sizeof word) && (colon = strrchr(word, ':'))) {
+			/* the ID cut to its field, as the one above is (memset
+			 * left its end) */
+			size_t l;
+
 			*colon = '\0';
-			snprintf(out[n].id, sizeof out[n].id, "%s", word);
+			l = strnlen(word, sizeof out[n].id - 1);
+			memcpy(out[n].id, word, l);
 			out[n].v = strtoull(colon + 1, NULL, 10);
 			n++;
 		}

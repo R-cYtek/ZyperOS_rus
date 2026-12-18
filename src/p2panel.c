@@ -355,7 +355,16 @@ static void pic_draw(SDL_Renderer *r, int tx, int ty, int side, p2pic pic, bool 
 	total = hb.w + pb.w;
 	h = hb.h > pb.h ? hb.h : pb.h;
 	if (total <= 0.0f || h <= 0.0f) return;
-	s = (zw - gap) / total;
+	/* With one handheld its two tags stand over its two sides, half of
+	 * each past them: the room for those halves comes off its width */
+	if (!peer) {
+		TTF_Font *f = ui_font(UI_F_META);
+		const int w1 = ui_text_width(f, "1P"), w2 = ui_text_width(f, "2P");
+
+		s = (zw - (float)(w1 > w2 ? w1 : w2)) / total;
+	} else {
+		s = (zw - gap) / total;
+	}
 	if (zh / h < s) s = zh / h;
 	/* The tags, a row over the devices, and the line the devices stand on:
 	 * the whole in the middle of the tile */
