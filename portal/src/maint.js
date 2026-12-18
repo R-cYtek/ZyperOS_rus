@@ -1,6 +1,7 @@
 // The maintainer's tools: the New list (accept, merge, close, hide, block)
 // and, on a request, needs design, the area and the "Done means" list.
 import { revokeAllGrants } from "./oauth/consent.js";
+import { findSimilar } from "./meaning.js";
 import { planField } from "./plans.js";
 import { award, giveToy, revokeAll } from "./bones.js";
 import { problemAccepted, waitingReports } from "./runs.js";
@@ -16,6 +17,8 @@ import { STATUS, KIND } from "./pages/parts.js";
 
 const NAMES = { discord: "Discord", github: "GitHub", email: "Email link" };
 async function maint(req, env) { const p = await currentPerson(req, env); return p && p.roles.has("maint") ? p : null; }
+// Moderators (and maintainers): review, close, merge, hide; never accept or block
+async function moderator(req, env) { const p = await currentPerson(req, env); return p && p.roles.has("mod") ? p : null; }
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const ago = t => { const d = (now() - t) / 60000; return d < 60 ? plural(Math.max(1, Math.round(d)), "minute") : d < 2880 ? plural(Math.round(d / 60), "hour") : d < 86400 ? plural(Math.round(d / 1440), "day") : plural(Math.round(d / 525600), "year"); };
 
@@ -25,7 +28,7 @@ export async function closeReasons(env) {
 }
 
 export async function inboxPage(req, env, url) {
-  const p = await maint(req, env);
+  const p = await moderator(req, env);
   if (!p) return notFound();
   const rows = (await env.DB.prepare("SELECT id FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
   // Reporters who ask to close a request others share
@@ -42,7 +45,9 @@ export async function inboxPage(req, env, url) {
   const via = who ? (await identitiesOf(env.DB, who.id)).map(x => NAMES[x.provider]).join(", ") : r.origin_provider ? NAMES[r.origin_provider] : "";
   const day = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, now() - 86400000).first()).n : 0;
   const burst = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, r.created_at - 600000).first()).n : 0;
-  const like = (await similar(env.DB, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
+  // A post that asked to join an item: that one; else the most similar
+  const wants = r.merged_into ? await env.DB.prepare("SELECT id, title, (SELECT COUNT(*) FROM votes WHERE request_id = requests.id) AS votes FROM requests WHERE id = ?").bind(r.merged_into).first() : null;
+  const like = wants || (await findSimilar(env, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
   const a = path => `/board/inbox/${r.id}/${path}`;
   return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
 <p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${draftLink}${askList}
@@ -50,11 +55,11 @@ export async function inboxPage(req, env, url) {
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
 ${who ? html`<span>${who.discord_created_at ? `Discord account ${ago(who.discord_created_at)} old` : `on the board for ${ago(who.created_at)}`}</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? `${burst} posts in 10 minutes` : `${day} ${day === 1 ? "post" : "posts"} today`}</span>` : ""}</p>
-${like ? html`<p class="looks">Looks like <b>#${like.id} ${like.title}</b> (${votesLabel(like.votes)}).</p>` : ""}
-<div class="ibtn"><form method="post" action="${a("accept")}"><button class="btn pri full">Accept</button></form>
+${wants ? html`<p class="looks">Wants to join #${wants.id}: <b>${wants.title}</b>.</p>` : like ? html`<p class="looks">Looks like <b>#${like.id} ${like.title}</b> (${votesLabel(like.votes)}).</p>` : ""}
+<div class="ibtn">${p.roles.has("maint") ? html`<form method="post" action="${a("accept")}"><button class="btn pri full">Accept</button></form>` : ""}
 <a class="btn" href="${like ? a("merge/" + like.id) : a("merge")}">${like ? `Merge into #${like.id}` : "Merge into…"}</a>
 <a class="btn" href="${a("close")}">Close…</a><form method="post" action="${a("hide")}"><button class="btn full">Hide</button></form></div>
-${burst >= 3 && who ? html`<form method="post" action="${a("block")}"><button class="btn quiet warn full">Hide all from ${who.name} and block</button></form>` : ""}
+${burst >= 3 && who && p.roles.has("maint") ? html`<form method="post" action="${a("block")}"><button class="btn quiet warn full">Hide all from ${who.name} and block</button></form>` : ""}
 </article><p class="count">${i + 1} of ${rows.length}${rows.length > 1 ? html` · <a href="${`/board/inbox?i=${(i + 1) % rows.length}`}">Skip</a>` : ""}</p>` });
 }
 
@@ -95,15 +100,20 @@ export async function saveEdit(req, env, id) {
 
 // Moderation: a maintainer hides a comment
 export async function hideComment(req, env, cid) {
-  const p = await maint(req, env);
+  const p = await moderator(req, env);
   const c = p && await env.DB.prepare("SELECT request_id FROM comments WHERE id = ?").bind(cid).first();
   if (!c) return notFound();
   await env.DB.prepare("UPDATE comments SET hidden = 1 WHERE id = ?").bind(cid).run();
   return done(`/board/${c.request_id}`, "hidden-comment");
 }
 
-async function inboxItem(req, env, id) {
-  const p = await maint(req, env);
+async function inboxItem(req, env, id, who = maint) {
+  const p = await who(req, env);
+  // A moderator works on what the board shows; hidden items and drafts are maintainers'
+  if (p && !p.roles.has("maint")) {
+    const st = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(id).first();
+    if (!st || ["hidden", "draft"].includes(st.status)) return [null, null];
+  }
   const r = p && await requestById(env.DB, id);
   return p && r ? [p, r] : [null, null];
 }
@@ -123,7 +133,7 @@ export async function accept(req, env, ctx, id) {
 }
 
 export async function hide(req, env, ctx, id) {
-  const [p] = await inboxItem(req, env, id);
+  const [p] = await inboxItem(req, env, id, moderator);
   if (!p) return notFound();
   await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "hidden", "Hidden");
@@ -131,7 +141,7 @@ export async function hide(req, env, ctx, id) {
 }
 
 export async function closePage(req, env, id, url) {
-  const [p, r] = await inboxItem(req, env, id);
+  const [p, r] = await inboxItem(req, env, id, moderator);
   if (!p) return notFound();
   const back = url && url.searchParams.get("back") === "1";
   return page({ title: "Close", person: p, body: html`<a class="back" href="${back ? `/board/${id}` : "/board/inbox"}">‹ ${back ? "The request" : "To review"}</a><h1>Close with a reason</h1>
@@ -140,7 +150,7 @@ export async function closePage(req, env, id, url) {
 }
 
 export async function close(req, env, ctx, id) {
-  const [p] = await inboxItem(req, env, id);
+  const [p] = await inboxItem(req, env, id, moderator);
   if (!p) return notFound();
   const f = await req.formData();
   const reason = String(f.get("reason") || "");
@@ -153,7 +163,7 @@ export async function close(req, env, ctx, id) {
 
 const BOARD = "('accepted', 'progress', 'ready', 'released')";
 export async function mergeSearch(req, env, id, url) {
-  const [p, r] = await inboxItem(req, env, id);
+  const [p, r] = await inboxItem(req, env, id, moderator);
   if (!p) return notFound();
   const q = (url.searchParams.get("q") || "").trim();
   const back = url.searchParams.get("back") === "1" ? "?back=1" : "";
@@ -163,7 +173,7 @@ export async function mergeSearch(req, env, id, url) {
     const hit = await env.DB.prepare(`SELECT r.id, r.title, r.status, r.handheld, ${VOTES} AS votes FROM requests r WHERE r.id = ? AND r.id != ? AND r.status IN ${BOARD}`).bind(Number(num[1]), id).first();
     if (hit) rows.push(hit);
   }
-  for (const s of await similar(env.DB, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
+  for (const s of await findSimilar(env, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
   return page({ title: "Merge into", body: html`<a class="back" href="/board/inbox">‹ To review</a><h1>Merge "${r.title}" into…</h1>
 <p class="sub">Its votes and followers move. The reporter hears where it went.</p>
 <form method="get" class="stack" role="search">${back ? html`<input type="hidden" name="back" value="1">` : ""}<label for="q">Find by words or by number (#41)</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>
@@ -171,7 +181,7 @@ export async function mergeSearch(req, env, id, url) {
 }
 
 export async function mergeConfirm(req, env, id, target, url) {
-  const [p, r] = await inboxItem(req, env, id);
+  const [p, r] = await inboxItem(req, env, id, moderator);
   const t = p && await requestById(env.DB, target);
   if (!p || !t || target === id) return notFound();
   const card = (x, label) => html`<div class="box"><p class="meta">${label} · #${x.id} · ${STATUS[x.status]} · ${votesLabel(x.votes)}</p><h2>${x.title}</h2>${x.body ? html`<p class="body">${x.body}</p>` : ""}</div>`;
@@ -181,7 +191,7 @@ export async function mergeConfirm(req, env, id, target, url) {
 }
 
 export async function merge(req, env, ctx, id, target) {
-  const [p] = await inboxItem(req, env, id);
+  const [p] = await inboxItem(req, env, id, moderator);
   const t = p && await env.DB.prepare(`SELECT id, title FROM requests WHERE id = ? AND status IN ${BOARD}`).bind(target).first();
   if (!p || !t || target === id) return notFound();
   const db = env.DB;
@@ -257,7 +267,9 @@ ${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="row2"><i
 }
 
 export function maintBlock(r, p, choices = []) {
-  if (!p || !p.roles.has("maint")) return "";
+  if (!p || !p.roles.has("mod")) return "";
+  if (!p.roles.has("maint")) return html`<div class="box"><h3>Moderator</h3><div class="btns"><a class="btn" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="btn" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
+<form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="btn quiet">Hide</button></form></div></div>`;
   return html`<div class="box"><h3>Maintainer</h3>
 <form method="post" action="${`/board/${r.id}/needs-design`}"><button class="btn full">${r.needs_design ? "Design is agreed" : "Needs design"}</button></form>
 ${r.kind === "bug" && !r.crash ? html`<form method="post" action="${`/board/${r.id}/crash`}"><button class="btn full quiet" title="Its reporter finds a secret toy">It was a crash</button></form>` : ""}

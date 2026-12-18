@@ -3,6 +3,7 @@
 // as they go, and sends it with logs from the handheld after testing. Each
 // Problem becomes a New bug (or joins one), and the answers earn bones once
 // the logs (or a maintainer) confirm the build ran on that handheld.
+import { findSimilar } from "./meaning.js";
 import { html, redirect, done } from "./http.js";
 import { now, createRequest, addEvent, countSince } from "./db.js";
 import { currentPerson, randomToken } from "./auth/session.js";
@@ -184,7 +185,7 @@ ${HOW}` });
   const answers = rep ? Object.fromEntries((await env.DB.prepare("SELECT test_id, answer, note, request_id FROM answers WHERE report_id = ?").bind(rep.id).all()).results.map(a => [a.test_id, a])) : {};
   const n = list.filter(t => answers[t.id]).length;
   const can = !!p && !p.blocked && !(rep && rep.sent_at);
-  const twinsFor = async t => answers[t.id] && answers[t.id].answer === "bad" ? await similar(env.DB, `${t.title} ${answers[t.id].note}`, hh, { includeNew: true }) : [];
+  const twinsFor = async t => answers[t.id] && answers[t.id].answer === "bad" ? await findSimilar(env, `${t.title} ${answers[t.id].note}`, hh, { includeNew: true }) : [];
   const items = [];
   for (const t of list) items.push(testItem(v, t, answers[t.id], rep, hh, board, can, await twinsFor(t)));
   const others = mine.filter(x => x.handheld !== hh);
@@ -214,7 +215,7 @@ export async function answer(req, env, v) {
   const note = a === "bad" ? String(f.get("note") || "").trim().slice(0, NOTE_MAX) : "";
   // Only a bug the Board offered as similar can take this problem
   const sameId = Number(f.get("same")) || null;
-  const same = sameId && a === "bad" && (await similar(env.DB, `${t.title} ${note}`, hh, { includeNew: true })).some(s => s.id === sameId) ? { id: sameId } : null;
+  const same = sameId && a === "bad" && (await findSimilar(env, `${t.title} ${note}`, hh, { includeNew: true })).some(s => s.id === sameId) ? { id: sameId } : null;
   await env.DB.prepare(`INSERT INTO answers (report_id, test_id, answer, note, request_id, at) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(report_id, test_id) DO UPDATE SET answer = excluded.answer, note = CASE WHEN excluded.answer = 'bad' AND excluded.note = '' THEN answers.note ELSE excluded.note END,
       request_id = excluded.request_id, at = excluded.at`).bind(rep.id, t.id, a, note, same ? same.id : null, now()).run();
@@ -380,22 +381,22 @@ export async function saveEdit(req, env, v) {
 export async function reportPage(req, env, v, id) {
   const p = await currentPerson(req, env);
   const rep = await env.DB.prepare("SELECT r.*, pe.name FROM reports r JOIN people pe ON pe.id = r.person_id WHERE r.id = ? AND r.version = ?").bind(id, v).first();
-  if (!p || !rep || !(p.id === rep.person_id || p.roles.has("maint"))) return notFound();
+  if (!p || !rep || !(p.id === rep.person_id || p.roles.has("mod"))) return notFound();
   const ans = (await env.DB.prepare("SELECT a.answer, a.note, a.request_id, t.n, t.title FROM answers a JOIN tests t ON t.id = a.test_id WHERE a.report_id = ? ORDER BY t.n").bind(id).all()).results;
-  const maint = p.roles.has("maint");
+  const maint = p.roles.has("mod");
   return page({ title: `${rep.name}'s ${v} report`, person: p, crumb: `Test ${v}`, body: html`<a class="back" href="${`/board/t/${v}/grid`}">‹ The grid</a>
 <h1>${rep.name}'s ${v} report</h1><p class="sub">${rep.board || rep.handheld}${rep.sent_at ? "" : " · not sent yet"}</p>
-${rep.logs_key ? html`<p><a class="btn" href="${`/board/t/logs/${rep.id}`}" download>Download the logs</a></p>` : html`<p class="small">No logs.</p>`}
+${rep.logs_key && (p.id === rep.person_id || p.roles.has("maint")) ? html`<p><a class="btn" href="${`/board/t/logs/${rep.id}`}" download>Download the logs</a></p>` : rep.logs_key ? html`<p class="small">It has logs; maintainers read them.</p>` : html`<p class="small">No logs.</p>`}
 <ul class="tl">${ans.map(a => html`<li><b>${a.n} ${a.title}:</b> ${ANSWERS[a.answer]}${a.note ? html`. ${a.note}` : ""}${a.request_id ? html` · <a href="${`/board/${a.request_id}`}">#${a.request_id}</a>` : ""}</li>`)}</ul>
 ${rep.logs_key && !rep.logs_ok ? html`<p class="small">These logs do not name ${v}: check them before counting.</p>` : ""}
-${maint && rep.sent_at && !rep.logs_ok && !rep.checked ? html`<div class="btns"><form method="post" action="${`/board/t/${v}/report/${id}/count`}"><button class="btn pri">Count its bones</button></form>
+${maint && rep.person_id !== p.id && rep.sent_at && !rep.logs_ok && !rep.checked ? html`<div class="btns"><form method="post" action="${`/board/t/${v}/report/${id}/count`}"><button class="btn pri">Count its bones</button></form>
 <form method="post" action="${`/board/t/${v}/report/${id}/reject`}"><button class="btn quiet">Not a real test</button></form></div>` : ""}` });
 }
 export async function checkReport(req, env, ctx, v, id, ok) {
   const p = await currentPerson(req, env);
-  if (!p || !p.roles.has("maint")) return notFound();
-  // checked: 1 counted, 2 not a real test
-  const r = await env.DB.prepare("UPDATE reports SET checked = ? WHERE id = ? AND version = ? AND sent_at IS NOT NULL RETURNING id").bind(ok ? 1 : 2, id, v).first();
+  if (!p || !p.roles.has("mod")) return notFound();
+  // checked: 1 counted, 2 not a real test; nobody checks their own
+  const r = await env.DB.prepare("UPDATE reports SET checked = ? WHERE id = ? AND version = ? AND sent_at IS NOT NULL AND person_id != ? AND checked = 0 AND logs_ok = 0 RETURNING id").bind(ok ? 1 : 2, id, v, p.id).first();
   if (!r) return notFound();
   if (ok) await release(env, ctx, "answer", `report:${id}:%`);
   else for (const b of (await env.DB.prepare("SELECT id FROM bones WHERE kind = 'answer' AND ref LIKE ?").bind(`report:${id}:%`).all()).results) await takeBack(env, b.id, "Not a real test", ctx);

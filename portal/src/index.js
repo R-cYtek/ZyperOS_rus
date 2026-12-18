@@ -3,6 +3,7 @@
 // It draws every page on the server and keeps everything in one D1
 // database (migrations/). GitHub's webhook moves a request's status when its
 // PR merges and when a release has it. Setup, secrets and deploy: README.md.
+import { findSimilar, indexMissing } from "./meaning.js";
 import { withBoardHeader, sameOrigin, redirect } from "./http.js";
 import { withContext } from "./ctx.js";
 import * as asks from "./asks.js";
@@ -17,7 +18,7 @@ import { boardPage } from "./pages/board.js";
 import { newPage, sendNew } from "./pages/new.js";
 import { requestPage } from "./pages/request.js";
 import { toggleVote, toggleFollow, similar, works, broken } from "./requests.js";
-import { postComment } from "./comments.js";
+import { postComment, toggleHelpful } from "./comments.js";
 import * as maint from "./maint.js";
 import * as claims from "./claims.js";
 import { webhook } from "./github.js";
@@ -48,7 +49,7 @@ const ROUTES = [
   ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
   // New requests show only to signed-in people, here as on the board
-  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await similar(env.DB, (url.searchParams.get("q") || "").slice(0, 400),
+  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
@@ -61,6 +62,7 @@ const ROUTES = [
   ["GET", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m, url) => maint.closePage(req, env, Number(m[0]), url)],
   ["GET", /^\/board\/(\d+)\/edit$/, (req, env, ctx, m) => maint.editPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/edit$/, (req, env, ctx, m) => maint.saveEdit(req, env, Number(m[0]))],
+  ["POST", /^\/board\/comment\/(\d+)\/helpful$/, (req, env, ctx, m) => toggleHelpful(req, env, Number(m[0]))],
   ["POST", /^\/board\/comment\/(\d+)\/hide$/, (req, env, ctx, m) => maint.hideComment(req, env, Number(m[0]))],
   ["POST", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m) => maint.close(req, env, ctx, Number(m[0]))],
   ["GET", /^\/board\/inbox\/(\d+)\/merge$/, (req, env, ctx, m, url) => maint.mergeSearch(req, env, Number(m[0]), url)],
@@ -156,7 +158,7 @@ const board = {
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);
-      if (person && person.roles.has("maint")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new' OR (close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress'))").first()).n;
+      if (person && person.roles.has("mod")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new' OR (close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress'))").first()).n;
     } catch {}
     return withContext({ person, waiting, path: url.pathname + url.search }, () => {
       for (const [method, re, handler] of ROUTES) {
@@ -182,6 +184,7 @@ const board = {
       env.DB.prepare("DELETE FROM mcp_elicits WHERE created_at < ?").bind(t - 86400000),
       env.DB.prepare("DELETE FROM mcp_drafts WHERE status != 'waiting' AND created_at < ?").bind(t - 90 * 86400000),
     ]);
+    await indexMissing(env);
   },
 };
 

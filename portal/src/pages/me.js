@@ -18,7 +18,7 @@ export async function mePage(req, env) {
   if (!p) return redirect("/board/signin?return=%2Fboard%2Fme");
   const ids = await identitiesOf(env.DB, p.id);
   const have = new Set(ids.map(i => i.provider));
-  const role = p.roles.has("maint") ? "Maintainer" : p.roles.has("dev") ? "Developer" : "";
+  const role = p.roles.has("maint") ? "Maintainer" : p.roles.has("mod") ? "Moderator" : p.roles.has("dev") ? "Developer" : "";
   const cols = "r.id, r.title, r.status, r.ready_in, r.released_in, r.needs_design, r.asked, r.merged_into";
   const mine = (await env.DB.prepare(`SELECT ${cols} FROM requests r WHERE r.person_id = ? AND r.status NOT IN ('draft') ORDER BY r.id DESC LIMIT 100`).bind(p.id).all()).results;
   const followed = (await env.DB.prepare(`SELECT ${cols} FROM follows f JOIN requests r ON r.id = f.request_id

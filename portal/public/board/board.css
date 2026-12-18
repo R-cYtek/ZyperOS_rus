@@ -894,3 +894,11 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .tools li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .tools small { display: block; color: var(--text-soft); font-size: 13px; }
 .via { font-size: 12px; color: var(--text-dim); }
+/* Comments: Helpful votes and pictures */
+.cm.top { border-left: 3px solid var(--accent-ink); padding-left: 8px; }
+.tag.helpful { border-color: var(--accent-ink); }
+.helpfulf { margin-top: 4px; }
+.helpb { font: inherit; font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--field-edge); background: var(--ground); color: var(--text-soft); cursor: pointer; }
+.helpb[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
+.cpics { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cpics img { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid var(--edge); }

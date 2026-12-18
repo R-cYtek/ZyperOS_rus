@@ -3,6 +3,7 @@
 // or a step that messages them) becomes a draft that waits for that
 // maintainer's OK (src/mcp/drafts.js); a contributor's goes live, exactly as
 // on the website.
+import { findSimilar } from "../meaning.js";
 import { now } from "../db.js";
 import { similar, handhelds } from "../requests.js";
 import { act } from "./act.js";
@@ -124,7 +125,7 @@ export const WRITES = [
       handheld: { type: "string" }, version: { type: "string", maxLength: 40 }, confirm: { type: "boolean" } }, required: ["kind", "title"], additionalProperties: false },
     async run({ env, ctx, person, client, args }) {
       if (!args.confirm) {
-        const sim = await similar(env.DB, `${s(args.title, 120)} ${s(args.body, 5000)}`, handhelds().includes(args.handheld) ? args.handheld : "");
+        const sim = await findSimilar(env, `${s(args.title, 120)} ${s(args.body, 5000)}`, handhelds().includes(args.handheld) ? args.handheld : "");
         if (sim.length) return { similar: sim.map(x => ({ id: x.id, title: x.title, url: `${env.ORIGIN}/board/${x.id}` })), next: "If none of these is it, call post again with confirm: true." };
       }
       if (person.roles.has("maint")) return draftIt(env, person, client, "post", args);

@@ -102,6 +102,23 @@ export async function deliverShouts(env) {
   }
 }
 
+// The Discord Moderator role (DISCORD_MOD_ROLE names it; "Moderator" by
+// default): a person with it is a Board moderator. Asked again daily.
+export async function refreshMod(env, personId) {
+  if (!ready(env)) return;
+  const db = env.DB, did = await discordId(db, personId);
+  let isMod = 0;
+  if (did) {
+    const roles = await api(env, "GET", `/guilds/${env.DISCORD_GUILD_ID}/roles`);
+    if (!Array.isArray(roles)) return;
+    const want = roles.find(r => r.name === (env.DISCORD_MOD_ROLE || "Moderator"));
+    // Not in the server (or no such role): not a moderator
+    const member = want && await api(env, "GET", `/guilds/${env.DISCORD_GUILD_ID}/members/${did}`);
+    isMod = want && member && Array.isArray(member.roles) && member.roles.includes(want.id) ? 1 : 0;
+  }
+  await db.prepare("UPDATE people SET is_mod = ?, mod_checked_at = ? WHERE id = ?").bind(isMod, now(), personId).run();
+}
+
 export const seasonRoles = async env => (await getSetting(env.DB, "season_holders")) || [];
 
 // A final release: the thank-you post, and the season role to its top 3

@@ -1,4 +1,6 @@
 // Post a bug or an idea: the kind first, then its form.
+import { findSimilar } from "../meaning.js";
+import { setStatus, addEvent } from "../db.js";
 import { html, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
 import { postRequest, versions, handhelds, votesLabel, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
@@ -107,13 +109,31 @@ export async function sendNew(req, env, url) {
   const back = hhq && hhq.get("from") === "hh" ? `&${new URLSearchParams([...hhq].filter(([k]) => HH_KEYS.includes(k))).toString()}` : "";
   if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/new?kind=${kind}${back}`));
   const out = await postRequest(env, p, f);
+  // "This is mine too": the post joins an open item at once (its details and
+  // logs show there under Also reported), with a vote and a follow
+  const join = Number(f.get("join")) || 0;
+  if (out.id && join && join !== out.id) {
+    const t = await env.DB.prepare("SELECT id, kind FROM requests WHERE id = ? AND status IN ('new', 'accepted', 'progress', 'ready')").bind(join).first();
+    // Only an item the Board offered for this post: same kind, similar
+    const offered = t && t.kind === kind && (await findSimilar(env, `${String(f.get("title") || "")} ${String(f.get("body") || "")}`, String(f.get("handheld") || ""))).some(x => x.id === t.id);
+    if (offered) {
+      // It waits in New, marked to join, until a maintainer or moderator merges it
+      await env.DB.prepare("UPDATE requests SET merged_into = ? WHERE id = ?").bind(t.id, out.id).run();
+      await addEvent(env.DB, out.id, `Wants to join #${t.id}`);
+      await env.DB.batch([
+        env.DB.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(t.id, p.id),
+        env.DB.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(t.id, p.id),
+      ]);
+      return redirect(`/board/${t.id}?joined=${out.id}`);
+    }
+  }
   if (out.id) return redirect(`/board/${out.id}?sent=1`);
   if (out.similar) {
     const d = out.draft;
     return page({ title: "Is it one of these?", body: html`<h1>Is it one of these?</h1>
 <p class="sub">Your vote on one of these counts more than a second post, and you follow it to the release.</p>
-<ul class="simlist">${out.similar.map(s => html`<li><span><a href="${`/board/${s.id}`}" target="_blank" rel="noopener"><b>${s.title}</b></a><small>${votesLabel(s.votes)} · ${STATUS[s.status]}</small></span>
-<form method="post" action="${`/board/${s.id}/vote`}"><input type="hidden" name="same" value="1"><button class="btn" type="submit">That's mine</button></form></li>`)}</ul>
+<ul class="simlist">${out.similar.map(s => html`<li><span><a href="${`/board/${s.id}`}" target="_blank" rel="noopener"><b>${s.title}</b></a><small>${s.match ? `${s.match}% like this · ` : ""}${votesLabel(s.votes)} · ${STATUS[s.status]}</small></span>
+<form method="post" action="/board/new">${Object.entries(d).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<input type="hidden" name="confirm" value="new"><input type="hidden" name="join" value="${s.id}"><button class="btn" type="submit" title="Vote for it, follow it, and add your details${d.t ? " and logs" : ""} to it">This is mine too</button></form></li>`)}</ul>
 <form method="post" action="/board/new" class="stack">${Object.entries(d).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
 <input type="hidden" name="confirm" value="new"><button class="btn pri full" type="submit">No, mine is new</button></form>
 <p><a class="back" href="${`/board/new?kind=${d.kind}`}">‹ Back to edit</a></p>` });

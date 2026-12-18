@@ -47,3 +47,10 @@ crons = []
 [[kv_namespaces]]
 binding = "OAUTH_KV"
 id = "f4ae14e69a544448a672aebbf8fd21a9"
+# Similar by meaning (src/meaning.js): Workers AI and its vector index
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "board-requests-dev"
