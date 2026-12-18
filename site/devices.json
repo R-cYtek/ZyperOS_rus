@@ -26,9 +26,9 @@
         "controls-tab": "The in-game Controls tab with button remapping and a TrimUI Brick drawing that highlights the selected buttons."
       },
       "facts": [
-        { "value": "45", "label": "Systems to explore", "note": true },
-        { "value": "Wi-Fi", "label": "Built into the Brick" },
-        { "value": "0", "label": "Writes to the Brick's own storage" }
+        { "icon": "cart", "value": "45", "label": "Systems to explore", "note": true },
+        { "icon": "wifi", "value": "Wi-Fi", "label": "Built into the Brick" },
+        { "icon": "lock", "value": "0", "label": "Writes to the Brick's own storage" }
       ],
       "fact_note": "*Dreamcast, NAOMI, Atomiswave, Nintendo 64, PSP and Saturn among them, drawn by the Brick's graphics chip from 1.1.0.",
       "hidden_systems": [],
@@ -83,9 +83,9 @@
         "controls-tab": "The in-game Controls tab with button remapping and a TrimUI Brick Pro drawing that highlights the selected buttons."
       },
       "facts": [
-        { "value": "45", "label": "Systems to explore", "note": true },
-        { "value": "2", "label": "Sticks, with L3, R3 and HOME" },
-        { "value": "0", "label": "Writes to the Brick Pro's own storage" }
+        { "icon": "cart", "value": "45", "label": "Systems to explore", "note": true },
+        { "icon": "pad", "value": "2", "label": "Sticks, with L3, R3 and HOME" },
+        { "icon": "lock", "value": "0", "label": "Writes to the Brick Pro's own storage" }
       ],
       "fact_note": "*The Brick's systems, on the Brick's chip: the Brick Pro runs the Brick's card.",
       "hidden_systems": [],
@@ -137,9 +137,9 @@
         "controls-tab": "The in-game Controls tab with button remapping and a TrimUI Smart Pro drawing that highlights the selected buttons."
       },
       "facts": [
-        { "value": "45", "label": "Systems to explore", "note": true },
-        { "value": "16:9", "label": "The launcher across its wide screen" },
-        { "value": "2", "label": "Sticks, both in your games" }
+        { "icon": "cart", "value": "45", "label": "Systems to explore", "note": true },
+        { "icon": "handheld", "value": "16:9", "label": "The launcher across its wide screen" },
+        { "icon": "pad", "value": "2", "label": "Sticks, both in your games" }
       ],
       "fact_note": "*The Dreamcast, Nintendo 64, PSP and Saturn among them, drawn by its graphics chip.",
       "hidden_systems": [],
@@ -193,9 +193,9 @@
         "controls-tab": "The in-game Controls tab with button remapping and a TrimUI Smart Pro S drawing that highlights the selected buttons."
       },
       "facts": [
-        { "value": "45", "label": "Systems on its shelves", "note": true },
-        { "value": "16:9", "label": "The launcher across its wide screen" },
-        { "value": "2", "label": "Sticks in your games, L3 and R3 too" }
+        { "icon": "cart", "value": "45", "label": "Systems on its shelves", "note": true },
+        { "icon": "handheld", "value": "16:9", "label": "The launcher across its wide screen" },
+        { "icon": "pad", "value": "2", "label": "Sticks in your games, L3 and R3 too" }
       ],
       "fact_note": "*On an image of its own, for its Allwinner A523 and Mali-G57.",
       "hidden_systems": [],
@@ -253,9 +253,9 @@
         "controls-tab": "The in-game Controls tab with button remapping and an R36S drawing that highlights the selected buttons."
       },
       "facts": [
-        { "value": "0", "label": "Closed files on its card" },
-        { "value": "45", "label": "Systems on its shelves", "note": true },
-        { "value": "2", "label": "Sticks in your games, L3 and R3 too" }
+        { "icon": "lock", "value": "0", "label": "Closed files on its card" },
+        { "icon": "cart", "value": "45", "label": "Systems on its shelves", "note": true },
+        { "icon": "pad", "value": "2", "label": "Sticks in your games, L3 and R3 too" }
       ],
       "fact_note": "*I play the Nintendo 64 and the PSP on my own R36S.",
       "hidden_systems": [],
@@ -314,9 +314,9 @@
       },
       "captures": "",
       "facts": [
-        { "value": "2", "unit": "s", "label": "From power to play", "note": true },
-        { "value": "45", "label": "Systems to explore" },
-        { "value": "2", "label": "Players. One handheld." }
+        { "icon": "power", "value": "2", "unit": "s", "label": "From power to play", "note": true },
+        { "icon": "cart", "value": "45", "label": "Systems to explore" },
+        { "icon": "pad", "value": "2", "label": "Players. One handheld." }
       ],
       "fact_note": "*About two seconds, measured on my Pixel 2.",
       "hidden_systems": [],
@@ -347,9 +347,9 @@
         "controls-tab": "The in-game Controls tab with button remapping and a Powkiddy RGB20S drawing that highlights the selected buttons."
       },
       "facts": [
-        { "value": "0", "label": "Closed files on its card" },
-        { "value": "45", "label": "Systems on its shelves", "note": true },
-        { "value": "2", "label": "Sticks, plus rumble" }
+        { "icon": "lock", "value": "0", "label": "Closed files on its card" },
+        { "icon": "cart", "value": "45", "label": "Systems on its shelves", "note": true },
+        { "icon": "pad", "value": "2", "label": "Sticks, plus rumble" }
       ],
       "fact_note": "*On the R36S's card: its screen, keys, sticks, speaker, rumble, Wi-Fi over a USB adapter, File Transfer and battery are tried on a real one.",
       "hidden_systems": [],
@@ -406,9 +406,9 @@
         "controls-tab": "The in-game Controls tab with button remapping and a BatleXP G350 drawing that highlights the selected buttons."
       },
       "facts": [
-        { "value": "0", "label": "Closed files on its card" },
-        { "value": "45", "label": "Systems on its shelves", "note": true },
-        { "value": "2", "label": "Sticks, plus rumble" }
+        { "icon": "lock", "value": "0", "label": "Closed files on its card" },
+        { "icon": "cart", "value": "45", "label": "Systems on its shelves", "note": true },
+        { "icon": "pad", "value": "2", "label": "Sticks, plus rumble" }
       ],
       "fact_note": "*On the BatleXP G350 (RK3326): display, controls, sticks, speaker, headphones, rumble, USB Wi-Fi adapters and USB File Transfer verified on hardware.",
       "hidden_systems": [],
@@ -470,9 +470,9 @@
         "controls-tab": "The in-game Controls tab with button remapping and an Anbernic RG35XX SP drawing that highlights the selected buttons."
       },
       "facts": [
-        { "value": "3.5 in", "label": "640x480 screen in a lid that folds shut" },
-        { "value": "H700", "label": "Its own system, kernel and device tree", "note": true },
-        { "value": "Wi-Fi", "label": "Built in, for File Transfer and updates" }
+        { "icon": "handheld", "value": "3.5 in", "label": "640x480 screen in a lid that folds shut" },
+        { "icon": "sd", "value": "H700", "label": "Its own system, kernel and device tree", "note": true },
+        { "icon": "wifi", "value": "Wi-Fi", "label": "Built in, for File Transfer and updates" }
       ],
       "fact_note": "*From 1.1.2, on an image of its own for the Allwinner H700, from mroemore's port.",
       "hidden_systems": [],

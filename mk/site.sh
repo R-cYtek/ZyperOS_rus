@@ -26,6 +26,9 @@ cp -R "$ROOT/site/music" "$OUT/music"
 cp -R "$ROOT/site/scenes" "$OUT/scenes"
 cp -R "$ROOT/site/tip" "$OUT/tip"
 cp -R "$ROOT/site/download" "$OUT/download"
+# The pixel art: the icons tools/site-pixel-icons.py draws, and the handhelds'
+# shelf and the night room the videos draw (video/src/site-art)
+cp -R "$ROOT/site/pixel" "$OUT/pixel"
 # Every file at the top of site/: the page, its script, the 404 page, the
 # icons and social card tools/site-art.sh draws, robots.txt, llms.txt, the
 # web manifest, the IndexNow key, Cloudflare's _headers, and the blog's

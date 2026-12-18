@@ -87,6 +87,9 @@ def load(path):
                 fail(f"{d['id']}: its model has no {key}")
         if len(d["facts"]) != 3:
             fail(f"{d['id']}: three facts, beside the page's own fourth")
+        for f in d["facts"]:
+            if not (ROOT / "site/pixel/icons" / (f.get("icon", "") + ".png")).is_file():
+                fail(f"{d['id']}: the fact {f['value']!r} has no icon in site/pixel/icons (tools/site-pixel-icons.py)")
         d.setdefault("captures", "")
         d.setdefault("test", False)
         for key, empty in (("swap", {}), ("alts", {}), ("missing", {}), ("lines", {}),
@@ -203,7 +206,8 @@ def facts(devices):
             f = d["facts"][i]
             unit = f'<span>{esc(f["unit"])}</span>' if f.get("unit") else ""
             note = "<sup>*</sup>" if f.get("note") else ""
-            parts.append(f'<div data-for="{d["id"]}"><strong>{esc(f["value"])}{unit}</strong><p>{esc(f["label"])}{note}</p></div>')
+            icon = f'<img class="fact-icon" src="pixel/icons/{f["icon"]}.png" width="80" height="80" alt="">'
+            parts.append(f'<div data-for="{d["id"]}">{icon}<strong>{esc(f["value"])}{unit}</strong><p>{esc(f["label"])}{note}</p></div>')
     return "\n    ".join(parts)
 
 
