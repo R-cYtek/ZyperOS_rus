@@ -39,7 +39,7 @@ USBDRIVE_CARDSLOT = $(BR2_EXTERNAL_PX2_PATH)/package/cardslot/src
 # splash's fbpage.h, for panel_fb.c: which framebuffer shows its page only
 # through a pan (the Smart Pro's, turned by the G2D)
 USBDRIVE_FBPAGE = $(BR2_EXTERNAL_PX2_PATH)/package/splash/src
-USBDRIVE_PLASTRON_INPUTS = $(USBDRIVE_FACTS) $(USBDRIVE_CARDSLOT)/cardslot.h $(USBDRIVE_FBPAGE)/fbpage.h
+USBDRIVE_PLASTRON_INPUTS = $(USBDRIVE_FACTS) $(USBDRIVE_CARDSLOT)/cardslot.h $(USBDRIVE_FBPAGE)/fbpage.h $(USBDRIVE_FBPAGE)/drmcard.h
 
 define USBDRIVE_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra $(USBDRIVE_DEVICE_FLAGS) \

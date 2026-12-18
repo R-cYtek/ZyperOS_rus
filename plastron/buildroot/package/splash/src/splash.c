@@ -90,6 +90,7 @@
 #include <xf86drmMode.h>
 #include <zlib.h>
 
+#include "drmcard.h"
 #include "bright.h"
 #include "paneldir.h"
 #include "portout.h"
@@ -638,9 +639,11 @@ int main(int argc, char **argv)
 		 why, charging ? ", a charger's start: the ground only" : "");
 	log_to_kernel(line0);
 
-	int fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+	/* The display's card, not always card0 (drmcard.h: the RG35XX SP's
+	 * card0 is its GPU) */
+	int fd = drmcard_open(O_RDWR | O_CLOEXEC, NULL, 0);
 	if (fd < 0) {
-		perror("splash: /dev/dri/card0");
+		perror("splash: the display's /dev/dri/card");
 		return 1;
 	}
 
@@ -980,7 +983,7 @@ static int still(const char *path)
 	FILE *f;
 
 	out_follow();
-	fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+	fd = drmcard_open(O_RDWR | O_CLOEXEC, NULL, 0);
 	if (fd < 0 || !(res = drmModeGetResources(fd))) return 1;
 	for (int i = 0; i < res->count_connectors; i++) {
 		conn = drmModeGetConnector(fd, res->connectors[i]);
