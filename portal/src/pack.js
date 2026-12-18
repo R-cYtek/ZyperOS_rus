@@ -23,6 +23,17 @@ const TAG = raw(`<svg class="t" viewBox="0 0 74 86" aria-hidden="true"><path fil
 
 // What a bone was for, in words
 function said(b) {
+  // Help from before the Board: the release notes' item and release
+  if (b.item) {
+    const q = `"${b.item}"`;
+    switch (b.kind) {
+      case "bug_ok": return `You reported ${q} (${b.release} release notes)`;
+      case "idea_ok": return `You asked for ${q} (${b.release} release notes)`;
+      case "pr_merged": return `You built ${q} (${b.release} release notes)`;
+      case "bug_fixed": return `${q} was fixed in ${b.release}`;
+      default: return `${q} shipped in ${b.release}`;
+    }
+  }
   const id = (b.ref.match(/^req:(\d+)/) || [])[1], pr = (b.ref.match(/^pr:(\d+)/) || [])[1];
   switch (b.kind) {
     case "bug_ok": return `Your bug #${id} was accepted`;
@@ -42,8 +53,9 @@ function said(b) {
 }
 // The latest bones, a test report's answers as one line
 async function latest(db, personId) {
-  const rows = (await db.prepare(`SELECT id, kind, ref, status, reason, created_at, CASE WHEN kind = 'answer' THEN substr(ref, 1, instr(substr(ref, 8), ':') + 6) ELSE ref END AS g,
-      SUM(amount) AS amount, COUNT(*) AS n FROM bones WHERE person_id = ? GROUP BY kind, g, status ORDER BY MAX(created_at) DESC, MAX(id) DESC LIMIT 12`).bind(personId).all()).results;
+  const rows = (await db.prepare(`SELECT b.id, b.kind, b.ref, b.status, b.reason, b.created_at, CASE WHEN b.kind = 'answer' THEN substr(b.ref, 1, instr(substr(b.ref, 8), ':') + 6) ELSE b.ref END AS g,
+      SUM(b.amount) AS amount, COUNT(*) AS n, pc.item, pc.release FROM bones b LEFT JOIN past_credits pc ON b.ref = 'past:' || pc.id
+      WHERE b.person_id = ? GROUP BY b.kind, g, b.status ORDER BY MAX(b.created_at) DESC, MAX(b.id) DESC LIMIT 12`).bind(personId).all()).results;
   return rows;
 }
 
