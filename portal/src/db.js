@@ -53,6 +53,8 @@ const TABS = {
   new: "r.status = 'new'",
 };
 const SORTS = { top: "votes DESC, r.id DESC", newest: "r.id DESC" };
+// author: the person's Board name, or for an item moved here, the name it had
+// on Discord or GitHub (the tracker is never shown as a source)
 export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", planned = "", viewerId = 0, limit = 200 } = {}) {
   const where = [TABS[tab] || TABS.open], binds = [];
   // Every word in the title or the text, as typed (at most 6 words)
@@ -65,6 +67,7 @@ export async function listRequests(db, { tab = "open", sort = "top", q = "", hh 
   if (planned) { where.push("r.planned_for = ?"); binds.push(planned); }
   const order = tab === "released" && sort === "top" ? "r.updated_at DESC, r.id DESC" : SORTS[sort] || SORTS.top;
   return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
+      COALESCE((SELECT name FROM people WHERE id = r.person_id), CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author,
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
       (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments
     FROM requests r WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(viewerId, ...binds, limit).all()).results;
