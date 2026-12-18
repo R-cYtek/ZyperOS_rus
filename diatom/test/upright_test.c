@@ -153,6 +153,7 @@
 #define PANEL_H 480
 #define SURF_W  640
 #define SURF_H  480
+#define LIT_UM  52500
 #define UNIT_S  (480.0f / 768.0f)
 #elif defined(UPRIGHT_R36SPLUS)
 #define PORT_NAME "r36splus"
