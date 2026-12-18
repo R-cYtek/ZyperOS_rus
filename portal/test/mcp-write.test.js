@@ -1,0 +1,111 @@
+// Writing through tools: quiet changes at once; a maintainer's public
+// changes become drafts that wait for that maintainer; limits.
+import { describe, it, expect, beforeEach } from "vitest";
+import { env } from "cloudflare:workers";
+import { wipe, call, signedIn, request } from "./helpers.js";
+import { toolToken, session, tool } from "./oauth-helpers.js";
+
+beforeEach(wipe);
+const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
+async function maintTool() {
+  const [m, mid] = await signedIn("tarik", { github: "tarikbc", maint: true });
+  const tok = await toolToken(m); const s = await session(tok);
+  return { m, mid, tok, sid: s.id };
+}
+
+describe("quiet changes", () => {
+  it("a maintainer's tool plans a version at once, and the history names the tool", async () => {
+    const { tok, sid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    const r = await tool(tok, sid, "plan_version", { id, version: "1.1.3" });
+    expect(r.isError).toBeFalsy();
+    expect((await one("SELECT planned_for FROM requests WHERE id = ?", id)).planned_for).toBe("1.1.3");
+    expect((await one("SELECT via FROM events WHERE request_id = ? ORDER BY id DESC", id)).via).toBe("Claude Code");
+  });
+  it("a developer's tool claims at once", async () => {
+    const [c, d] = await signedIn("dev", { github: "dev1" });
+    const tok = await toolToken(c); const s = await session(tok);
+    const id = await request({ status: "accepted" });
+    expect((await tool(tok, s.id, "claim", { id })).isError).toBeFalsy();
+    expect(await one("SELECT person_id FROM claim_people WHERE request_id = ?", id)).toEqual({ person_id: d });
+  });
+});
+
+describe("public changes", () => {
+  it("a maintainer's tool's comment becomes a draft and changes nothing yet", async () => {
+    const { tok, sid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    const r = await tool(tok, sid, "comment", { id, body: "Fixed in the next build." });
+    expect(r.data.waiting).toContain("/board/inbox/sessions");
+    expect((await one("SELECT COUNT(*) AS n FROM comments")).n).toBe(0);
+    expect(await one("SELECT tool, status, request_id FROM mcp_drafts")).toEqual({ tool: "comment", status: "waiting", request_id: id });
+  });
+  it("a contributor's comment goes live, as on the website", async () => {
+    const [c] = await signedIn("joshua");
+    const tok = await toolToken(c); const s = await session(tok);
+    const id = await request({ status: "accepted" });
+    expect((await tool(tok, s.id, "comment", { id, body: "Same on my Brick." })).isError).toBeFalsy();
+    expect((await one("SELECT body FROM comments")).body).toBe("Same on my Brick.");
+  });
+  it("a step that no longer applies names the status as people read it", async () => {
+    const [c] = await signedIn("joshua");
+    const tok = await toolToken(c); const s = await session(tok);
+    const id = await request({ status: "progress" });
+    const r = await tool(tok, s.id, "works", { id });
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toBe(`#${id} is In progress now, so this no longer applies.`);
+  });
+  it("post shows similar items first, and posts with confirm", async () => {
+    const [c] = await signedIn("joshua");
+    await request({ status: "accepted", title: "Wi-Fi drops after sleep on the R36S", kind: "bug" });
+    const tok = await toolToken(c); const s = await session(tok);
+    const args = { kind: "idea", title: "Wi-Fi drops after sleep", body: "It drops after sleep.", handheld: "R36S" };
+    const first = await tool(tok, s.id, "post", args);
+    expect(first.data.similar.length).toBe(1);
+    expect((await one("SELECT COUNT(*) AS n FROM requests")).n).toBe(1);
+    const second = await tool(tok, s.id, "post", { ...args, confirm: true });
+    expect(second.data.url).toMatch(/\/board\/\d+$/);
+    expect((await one("SELECT COUNT(*) AS n FROM requests")).n).toBe(2);
+  });
+  it("Approve runs the draft; Drop drops it; a stale draft is refused and stays", async () => {
+    const { m, tok, sid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    await tool(tok, sid, "comment", { id, body: "Fixed soon." });
+    await tool(tok, sid, "close", { id, reason: "Not planned: it does not fit ZyperOS" });
+    const page = await (await call("/board/inbox/sessions", { cookie: m })).text();
+    expect(page).toContain("Fixed soon.");
+    const [d1, d2] = (await env.DB.prepare("SELECT id FROM mcp_drafts ORDER BY id").all()).results.map(r => r.id);
+    await call(`/board/inbox/sessions/${d1}`, { method: "POST", cookie: m, form: { action: "approve", body: "Fixed in rc.4." } });
+    expect((await one("SELECT body FROM comments")).body).toBe("Fixed in rc.4.");
+    await env.DB.prepare("UPDATE requests SET status = 'closed' WHERE id = ?").bind(id).run();
+    await call(`/board/inbox/sessions/${d2}`, { method: "POST", cookie: m, form: { action: "approve" } });
+    expect((await one("SELECT status, result FROM mcp_drafts WHERE id = ?", d2)).status).toBe("waiting");
+    await call(`/board/inbox/sessions/${d2}`, { method: "POST", cookie: m, form: { action: "drop" } });
+    expect((await one("SELECT status FROM mcp_drafts WHERE id = ?", d2)).status).toBe("dropped");
+  });
+  it("one person approves only their own tools' drafts", async () => {
+    const { tok, sid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    await tool(tok, sid, "comment", { id, body: "Hi" });
+    const d = (await one("SELECT id FROM mcp_drafts")).id;
+    const [other] = await signedIn("other", { github: "other", maint: true });
+    expect((await call(`/board/inbox/sessions/${d}`, { method: "POST", cookie: other, form: { action: "approve" } })).status).toBe(404);
+  });
+});
+
+describe("limits", () => {
+  it("the 31st change in an hour waits", async () => {
+    const [c] = await signedIn("joshua");
+    const tok = await toolToken(c); const s = await session(tok);
+    const id = await request({ status: "accepted" });
+    let last;
+    for (let i = 0; i < 31; i++) last = await tool(tok, s.id, "comment", { id, body: "n" + i });
+    expect(JSON.stringify(last)).toMatch(/Too many changes this hour/);
+  });
+  it("at most 200 drafts wait", async () => {
+    const { mid, tok, sid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    for (let i = 0; i < 200; i++) await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, 'x', 'comment', '{}', 's', ?, 1)").bind(mid, id).run();
+    expect(JSON.stringify(await tool(tok, sid, "comment", { id, body: "one more" }))).toMatch(/200 drafts/);
+  });
+});

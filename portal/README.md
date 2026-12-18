@@ -118,3 +118,37 @@ IMPORT_TOKEN=... node tools/import.mjs drafts.json --to https://zyperos.com
 `drafts.json` is an array of `{kind, title, body, handheld, area,
 origin_provider, origin_id, origin_name, origin_url}`. When an author signs in
 with that Discord or GitHub account, their requests become theirs.
+
+## Connecting a coding tool (MCP)
+
+The Board is an MCP server at `https://zyperos.com/board/mcp`. A tool signs
+in with OAuth in the browser: you sign in to the Board (GitHub or Discord)
+and allow it on a consent page. With Claude Code:
+
+```bash
+claude mcp add --transport http zyper-board https://zyperos.com/board/mcp
+```
+
+Then run `/mcp` in Claude Code and choose the server to sign in.
+
+- **Read the Board** (always): search, one item (with its comments,
+  Helpful votes, and links to its pictures and videos), your work, a
+  version's plan, an rc's tests, and (maintainers) what waits for review and
+  what became of your drafts (waiting, ran with its link, or dropped).
+- **Change things** (always): claim, comment, post, Works / Still broken,
+  and (maintainers) plan a version, area, Needs design, Done means. A
+  maintainer's public changes (comments, posts, accept, close, merge,
+  questions to reporters) become drafts that wait for that maintainer at
+  `/board/inbox/sessions`.
+- **Approve your drafts** (only if you tick it on the consent page): the
+  tool opens the draft's page on the Board, which shows every word, and you
+  press Approve there in your signed-in browser. A tool can never approve by
+  itself: its token cannot act as your browser.
+
+Your Board page lists each connected tool, with Cancel. A block or a deleted
+account cancels every tool of that person. Limits: 60 calls a minute and
+30 changes an hour per tool, plus the website's own daily limits.
+
+Setup: the `OAUTH_KV` KV namespace (tokens and grants, hashed by the
+library), and a second route for the OAuth discovery documents at the site
+root: `zyperos.com/.well-known/oauth*`.

@@ -6,7 +6,11 @@ compatibility_date = "2026-11-01"
 # AsyncLocalStorage: the signed-in person, found once a request (src/ctx.js)
 compatibility_flags = ["nodejs_als"]
 workers_dev = false
-routes = [{ pattern = "zyperos.com/board*", zone_name = "zyperos.com" }]
+# The Board, and the OAuth discovery documents coding tools read at the site's root
+routes = [
+  { pattern = "zyperos.com/board*", zone_name = "zyperos.com" },
+  { pattern = "zyperos.com/.well-known/oauth*", zone_name = "zyperos.com" },
+]
 
 [build]
 command = "node tools/gen-header.mjs"
@@ -49,6 +53,11 @@ name = "EMAIL"
 # Daily: claims that ran out, and the 3-day warnings
 [triggers]
 crons = ["0 9 * * *"]
+
+# Tools' sign-ins (OAuth grants and tokens, hashed): src/index.js
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "f79c77ca3d834296a4d22cb0502651ed"
 
 # Similar by meaning (src/meaning.js): Workers AI and its vector index
 [ai]

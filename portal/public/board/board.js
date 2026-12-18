@@ -24,6 +24,11 @@
       return `<p class="small">Is it one of these? Your vote counts more than a second post.</p><ul class="simlist">${list.map(s =>
         `<li><span><a href="/board/${Number(s.id)}" target="_blank" rel="noopener"><b>${esc(s.title)}</b></a><small>${Number(s.votes) === 1 ? "1 vote" : Number(s.votes) + " votes"} · ${esc(STATUS[s.status] || "")}</small></span></li>`).join("")}</ul>`;
     },
+    // A Helpful press: the pill's next state, shown at once
+    helpfulNext(pressed, count) {
+      const c = Math.max(0, count + (pressed ? -1 : 1));
+      return { pressed: !pressed, count: c, text: ` Helpful · ${c}`, label: `Helpful, ${c}` };
+    },
     // The comment box's pictures and video: how many, and the ones kept (3 and 1)
     picCount(pics, vids = 0) {
       if (!pics && !vids) return "Up to 3 pictures and 1 video";
@@ -103,6 +108,23 @@
       const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
       if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
       document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax";
+    } catch { f.submit(); }
+  });
+
+  // Helpful without a reload, as votes; the form still works on its own
+  document.addEventListener("submit", async e => {
+    const f = e.target.closest(".hpf");
+    if (!f) return;
+    e.preventDefault();
+    const b = f.querySelector(".hp"), t = [...b.childNodes].reverse().find(x => x.nodeType === 3);
+    const next = ZB.helpfulNext(b.getAttribute("aria-pressed") === "true", Number((b.textContent.match(/(\d+)\s*$/) || [0, 0])[1]));
+    b.setAttribute("aria-pressed", String(next.pressed));
+    b.setAttribute("aria-label", next.label);
+    if (t) t.textContent = next.text;
+    b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
+    try {
+      const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
+      if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
     } catch { f.submit(); }
   });
 
@@ -192,7 +214,7 @@
     voted: "Voted. You follow it now.", unvoted: "Vote taken back.", followed: "Following. You hear when it moves.", unfollowed: "Not following now.",
     commented: "Comment posted.", claimed: "It's yours. Put the PR line in your PR.", asked: "Asked. A maintainer OKs it once the design is agreed.",
     approved: "Approved. The work can start.", joined: "You joined the work.", still: "Thanks. The 14 days start again.", letgo: "It's open for others again.",
-    ended: "The claim ended.", declined: "Not yet: the design comes first.", edited: "Saved.", saved: "Saved.", "not-version": "Not a version. Type it as 1.1.3.", "commented-no-pics": "Commented. Its pictures or video did not save: that is a day's uploads.", accepted: "Accepted. It's on the board.",
+    ended: "The claim ended.", declined: "Not yet: the design comes first.", edited: "Saved.", saved: "Saved.", "not-version": "Not a version. Type it as 1.1.3.", "commented-no-pics": "Commented. Its pictures or video did not save: that is a day's uploads.", "not-done": "It could not run now. The draft still waits; see why on it.", accepted: "Accepted. It's on the board.",
     closed: "Closed. The reporter sees why.", merged: "Merged. Votes and followers moved.", hidden: "Hidden.", "hidden-comment": "Comment hidden.",
     blocked: "Hidden and blocked.", picture: "Picture added.", video: "Video added.", logs: "Logs added. Thank you.", "asked-reporter": "Asked. You hear when they answer.", "taken-down": "Taken down. You can open it again for 30 days.", "close-asked": "Asked. A maintainer decides.", reopened: "Open again.", kept: "Kept open.",
     works: "Thanks for testing it.", broken: "Sent to the developers.", sent: "Sent.", name: "Name saved.",

@@ -886,6 +886,14 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .vdone .bar { flex: 1 1 auto; min-width: 60px; max-width: 280px; }
 .vdone b { flex: none; }
 @media (max-width: 420px) { .ans { gap: 5px; } .ans button { padding: 0 11px; font-size: 14px; } .test { padding: 10px; gap: 8px; grid-template-columns: 30px minmax(0, 1fr); } }
+/* Allowing a tool (src/oauth/consent.js) and the tools on your page */
+.consent .warn { border-left: 3px solid var(--warning); padding: 6px 10px; margin: 10px 0; }
+.consent .scopes { margin: 6px 0; padding-left: 20px; display: grid; gap: 4px; }
+.consent .check { display: flex; gap: 8px; align-items: center; }
+.tools { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 8px; }
+.tools li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.tools small { display: block; color: var(--text-soft); font-size: 13px; }
+.via { font-size: 12px; color: var(--text-dim); }
 /* Comments: Helpful votes and pictures */
 .cm.top { border-left: 3px solid var(--accent-ink); padding-left: 8px; }
 .tag.helpful { border-color: var(--accent-ink); }
@@ -923,9 +931,6 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .togrow small{display:block;font-size:13.5px;line-height:1.4;color:var(--text-dim);margin-top:2px}
 .sw{display:block;width:46px;height:28px;border-radius:999px;background:var(--raised);border:1px solid var(--field-edge);position:relative;transition:background var(--t-quick) var(--ease-out),border-color var(--t-quick) var(--ease-out)}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--text-dim);transition:transform var(--t-quick) var(--ease-out),background var(--t-quick) var(--ease-out)}
-.togrow[aria-checked=true] .sw{background:var(--accent);border-color:var(--accent-ink)}
-.togrow[aria-checked=true] .sw::after{transform:translateX(18px);background:var(--on-accent)}
-.togrow .state{font-size:12px;font-weight:600;color:var(--text-dim);text-align:center;margin-top:4px}
 .notice{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:12px 14px;border-radius:var(--radius-card);border:1px solid var(--warning);background:rgba(var(--warning-rgb),.08);font-size:14px;line-height:1.45;color:var(--text)}
 .notice .px{width:16px;height:16px;color:var(--warning);margin-top:2px}
 .notice b{display:block}
@@ -969,6 +974,13 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .meter i b.on{background:var(--accent-ink)}
 .orline{display:flex;align-items:center;gap:10px;margin:18px 0 10px;font-size:13px;color:var(--text-dim)}
 .orline::before,.orline::after{content:"";flex:1;height:1px;background:var(--edge)}
+/* The approve switch is a checkbox, hidden but focusable; .sw draws it */
+.togrow input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.togrow { position: relative; }
+.togrow:has(input:checked) .sw { background: var(--accent); border-color: var(--accent-ink); }
+.togrow:has(input:checked) .sw::after { transform: translateX(18px); background: var(--on-accent); }
+.togrow:has(input:focus-visible) { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.small.center { text-align: center; margin: 0; }
 /* Comments: Helpful as a pill in the name row, pictures in the comment box */
 .cm .who .hpf{margin:0 0 0 auto}
 .cm .who .hp.own{margin-left:auto}
@@ -1013,3 +1025,27 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .sso.apple:hover { box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--text-dim); }
 /* Apple asks for a white button on a dark page */
 @media (prefers-color-scheme: dark) { .sso.apple { background: #fff; color: #000; border-color: #fff; } }
+/* Your page: each way you sign in, with its logo; the others to add as logo buttons */
+.ways { list-style: none; padding: 0; margin: 0 0 4px; display: grid; gap: 8px; }
+.way { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--ground); }
+.wayic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.wayic svg { width: 20px; height: 20px; }
+.wayic.discord { background: #5865f2; color: #fff; }
+.wayic.github { background: var(--text); color: var(--ground); }
+.wayic.google { background: #fff; border: 1px solid #dadce0; }
+.wayic.apple { background: #000; color: #fff; }
+.wayic.email { background: var(--raised); color: var(--text); }
+.wayic.email .px { width: 18px; height: 18px; }
+@media (prefers-color-scheme: dark) { .wayic.apple { background: #fff; color: #000; } }
+.wayname { display: grid; gap: 1px; min-width: 0; }
+.wayname b { font-size: 15px; }
+.wayname small { color: var(--text-dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linked { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--accent-ink); }
+.linked .px { width: 10px; height: 10px; }
+.box h4 { margin: 18px 0 8px; font-size: 14px; color: var(--text-soft); font-weight: 600; }
+.addways { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sso.small { min-height: 44px; font-size: 15px; gap: 10px; padding: 0 14px; }
+.sso.small svg { width: 20px; height: 20px; }
+/* A centered empty page: the text box is centered too (.sub has a max width) */
+.lone .sub, .lone p { margin-left: auto; margin-right: auto; }
+.hp.bump .px { animation: rise var(--t-zyper-hop) var(--ease-out); }

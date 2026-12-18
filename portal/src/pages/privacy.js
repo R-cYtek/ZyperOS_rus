@@ -1,4 +1,5 @@
 // What the Board keeps, and how to delete your account.
+import { revokeAllGrants } from "../oauth/consent.js";
 import { syncRole } from "../discord.js";
 import { html, redirect, setCookie } from "../http.js";
 import { now } from "../db.js";
@@ -55,5 +56,7 @@ export async function deleteAccount(req, env) {
     db.prepare(`UPDATE people SET name = 'deleted user', email = NULL, discord_created_at = NULL, github_created_at = NULL, discord_joined_at = NULL,
       seasoned_at = NULL, rank_role = NULL, deleted_at = ? WHERE id = ?`).bind(now(), p.id),
   ]);
+  // Tools last: storage trouble here must not leave a half-deleted account
+  try { await revokeAllGrants(env, p.id); } catch {}
   return redirect("/board", { "set-cookie": setCookie("zb_s", "", { maxAge: 0 }) });
 }

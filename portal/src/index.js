@@ -35,6 +35,10 @@ import { refreshJoined, backfillSeasoned } from "./trust.js";
 import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { json } from "./http.js";
+import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
+import { mcp } from "./mcp/server.js";
+import * as consent from "./oauth/consent.js";
+import * as drafts from "./mcp/drafts.js";
 import { notFound, page } from "./pages/layout.js";
 import { html } from "./http.js";
 
@@ -78,6 +82,12 @@ const ROUTES = [
   ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
   ["POST", /^\/board\/discord\/roles$/, (req, env) => discord.makeRolesRoute(req, env)],
   ["POST", /^\/board\/discord\/welcome$/, (req, env) => discord.welcomeRoute(req, env)],
+  ["GET", /^\/board\/inbox\/sessions$/, (req, env) => drafts.draftsPage(req, env)],
+  ["GET", /^\/board\/inbox\/sessions\/(\d+)\/approve$/, (req, env, ctx, m) => drafts.approvePage(req, env, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/sessions\/(\d+)$/, (req, env, ctx, m) => drafts.draftAnswer(req, env, ctx, Number(m[0]))],
+  ["GET", /^\/board\/oauth\/authorize$/, (req, env, ctx, m, url) => consent.consentPage(req, env, url)],
+  ["POST", /^\/board\/oauth\/authorize$/, (req, env) => consent.consentAnswer(req, env)],
+  ["POST", /^\/board\/me\/tools\/cancel$/, (req, env) => consent.cancelTool(req, env)],
   ["GET", /^\/board\/pack$/, (req, env) => pack.packPage(req, env)],
   ["GET", /^\/board\/u\/(\d+)$/, (req, env, ctx, m) => pack.profilePage(req, env, Number(m[0]))],
   ["POST", /^\/board\/u\/(\d+)\/takeback$/, (req, env, ctx, m) => pack.takeBackRoute(req, env, ctx, Number(m[0]))],
@@ -140,7 +150,7 @@ const ROUTES = [
 // The Board's own files, and the video library in /board/vendor
 const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 
-export default {
+const board = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if ((req.method === "GET" || req.method === "HEAD") && ASSET.test(url.pathname)) {
@@ -153,6 +163,8 @@ export default {
     try {
       person = await currentPerson(req, env);
       if (person && person.roles.has("mod")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new' OR (close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress'))").first()).n;
+      // and a maintainer's own session drafts
+      if (person && person.roles.has("maint")) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
     } catch {}
     return withContext({ person, waiting, path: url.pathname + url.search }, () => {
       for (const [method, re, handler] of ROUTES) {
@@ -170,7 +182,56 @@ export default {
     await refreshJoined(env);
     await confirmHeld(env, ctx);
     await discord.deliverShouts(env);
+    // The MCP's old counters, sessions and finished drafts
+    const t = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM mcp_rate WHERE until < ?").bind(t),
+      env.DB.prepare("DELETE FROM mcp_sessions WHERE last_at < ?").bind(t - 30 * 86400000),
+      env.DB.prepare("DELETE FROM mcp_elicits WHERE created_at < ?").bind(t - 86400000),
+      env.DB.prepare("DELETE FROM mcp_drafts WHERE status != 'waiting' AND created_at < ?").bind(t - 90 * 86400000),
+    ]);
     await indexMissing(env);
     await env.DB.prepare("DELETE FROM hits WHERE until < ?").bind(Date.now()).run();
   },
+};
+
+// Tools sign in with OAuth (@cloudflare/workers-oauth-provider): it answers
+// the discovery documents, the token and registration addresses, and checks
+// the token on /board/mcp; every other request reaches the Board as before.
+// Its addresses are absolute, so there is one provider for each ORIGIN.
+export const SCOPES = ["board:read", "board:write", "board:approve"];
+const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
+const providers = new Map();
+function provider(origin, env) {
+  if (!providers.has(origin)) providers.set(origin, new OAuthProvider({
+    apiRoute: "/board/mcp",
+    apiHandler: mcp,
+    defaultHandler: board,
+    authorizeEndpoint: `${origin}/board/oauth/authorize`,
+    tokenEndpoint: `${origin}/board/oauth/token`,
+    clientRegistrationEndpoint: `${origin}/board/oauth/register`,
+    scopesSupported: SCOPES,
+    requiredScopes: ["board:read"],
+    resourceMetadata: { resource: `${origin}/board/mcp`, authorization_servers: [origin] },
+    accessTokenTTL: 3600,
+    refreshTokenTTL: 2592000,
+    refreshTokenIdleTTL: 1209600,
+    clientRegistrationTTL: 7776000,
+    allowPrivateUseRedirectUris: false,
+    // Only https, or this computer's own address (a tool on the person's machine)
+    clientRegistrationCallback: async ({ clientMetadata, request }) => {
+      // 20 tools an hour from one address
+      const ip = request.headers.get("cf-connecting-ip") || "unknown", hour = Math.floor(Date.now() / 3600000);
+      const r = await env.DB.prepare("INSERT INTO mcp_rate (k, n, until) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n").bind(`reg:${ip}:${hour}`, (hour + 1) * 3600000).first();
+      if (r.n > 20) return { code: "access_denied", description: "Too many tools registered from here. Try again later." };
+      const uris = Array.isArray(clientMetadata.redirect_uris) ? clientMetadata.redirect_uris : [];
+      if (!uris.length || uris.some(u => typeof u !== "string" || !(u.startsWith("https://") || LOCAL.test(u)))) return { code: "invalid_redirect_uri", description: "Use an https address or localhost." };
+    },
+  }));
+  return providers.get(origin);
+}
+
+export default {
+  fetch: (req, env, ctx) => provider(env.ORIGIN, env).fetch(req, env, ctx),
+  scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
 };

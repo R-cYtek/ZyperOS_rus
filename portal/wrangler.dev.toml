@@ -48,6 +48,10 @@ name = "EMAIL"
 [triggers]
 crons = []
 
+# Tools' sign-ins (OAuth grants and tokens, hashed): src/index.js
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "f4ae14e69a544448a672aebbf8fd21a9"
 # Similar by meaning (src/meaning.js): Workers AI and its vector index
 [ai]
 binding = "AI"

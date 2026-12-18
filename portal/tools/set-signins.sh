@@ -21,8 +21,12 @@ export WRANGLER_HIDE_BANNER=true
 # shellcheck disable=SC2086
 put() { npx wrangler secret put "$1" $C; }
 
-echo "1/2 Google: the ZyperOS Board client's secret (Google Cloud > Google Auth Platform > Clients > ZyperOS Board). Paste it here."
-put GOOGLE_CLIENT_SECRET
+# Read here (hidden) and checked, so an empty paste never becomes the secret
+printf "1/2 Google: the ZyperOS Board client's secret (Google Cloud > Google Auth Platform > Clients > ZyperOS Board).\n    Paste it and press Return (it does not show): "
+stty -echo 2>/dev/null || true; read -r GSECRET; stty echo 2>/dev/null || true; echo
+if [ "${#GSECRET}" -lt 20 ]; then echo "    That paste was empty or too short (${#GSECRET} characters). Copy the secret again, then run this again."; exit 1; fi
+printf %s "$GSECRET" | put GOOGLE_CLIENT_SECRET
+unset GSECRET
 KEY="${2:-$HOME/Downloads/AuthKey_94HFA35T62.p8}"
 case "$KEY" in "~/"*) KEY="$HOME/${KEY#"~/"}" ;; esac
 [ -f "$KEY" ] || { echo "No Apple key file at $KEY (give its path as the second word)"; exit 1; }

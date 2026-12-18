@@ -137,6 +137,18 @@ describe("the sign-in page", () => {
   it("shows the email form when email sign-in is on", async () => {
     expect(await (await call("/board/signin", { envOver: { SEND_EMAIL: "on" } })).text()).toContain('action="/board/signin/email"');
   });
+  it("your page shows each way with its logo, and adds the others as logo buttons", async () => {
+    const [c, id] = await signedIn("sami");
+    await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id, login) VALUES ('github', 'g1', ?, 'sami-dev'), ('apple', 'a1', ?, NULL)").bind(id, id).run();
+    const h = await (await call("/board/me", { cookie: c, envOver: ENV() })).text();
+    expect(h).toMatch(/<li class="way"><span class="wayic github"><svg[^]*?<\/svg><\/span><span class="wayname"><b>GitHub<\/b><small>sami-dev<\/small><\/span><span class="linked">/);
+    expect(h).toMatch(/<li class="way"><span class="wayic apple"><svg[^]*?<\/svg><\/span><span class="wayname"><b>Apple<\/b><\/span>/);
+    expect(h).toContain("<h4>Add another way</h4>");
+    expect(h).toMatch(/<a class="sso small google" href="\/board\/signin\/google\?link=1&amp;return=%2Fboard%2Fme"><svg/);
+    expect(h).toMatch(/<a class="sso small discord" href="\/board\/signin\/discord\?link=1&amp;return=%2Fboard%2Fme"><svg/);
+    expect(h).not.toContain('href="/board/signin/apple?link=1');
+    expect(h).not.toContain('href="/board/signin/github?link=1');
+  });
   it("your page offers to add Google and Apple", async () => {
     const [c] = await signedIn("sami");
     const h = await (await call("/board/me", { cookie: c, envOver: ENV() })).text();

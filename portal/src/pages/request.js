@@ -59,7 +59,7 @@ export function track(r, ev = []) {
     const list = at[k], from = list.length ? list[0].created_at : i === 0 ? r.created_at : null;
     const more = list.length - SHOWN;
     return html`<p class="tiphead"><b>${STATUS[k]}${ver[k] ? html` ${ver[k]}` : ""}</b>${from ? html`<span>${fmt(from)}</span>` : ""}</p>
-${list.length ? html`<ul>${more > 0 ? html`<li class="more">${more === 1 ? "1 earlier" : `${more} earlier`}</li>` : ""}${list.slice(-SHOWN).map(e => html`<li>${e.text}<small>${fmt(e.created_at)}</small></li>`)}</ul>` : html`<p>${i === cur ? says(r) : "No news in this step."}</p>`}`;
+${list.length ? html`<ul>${more > 0 ? html`<li class="more">${more === 1 ? "1 earlier" : `${more} earlier`}</li>` : ""}${list.slice(-SHOWN).map(e => html`<li>${e.text}${e.via ? html` <span class="via">via ${e.via}</span>` : ""}<small>${fmt(e.created_at)}</small></li>`)}</ul>` : html`<p>${i === cur ? says(r) : "No news in this step."}</p>`}`;
   };
   return html`<div class="status${r.status === "progress" && !r.merged ? " working" : ""}">
 <p class="stephead"><b>${STATUS[r.status]}</b><span>Step ${cur + 1} of 5</span></p>
@@ -107,7 +107,7 @@ ${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">
 ${r.status === "new" ? html`<p class="small">Only you and signed-in people see it until a maintainer accepts it.</p>` : ""}
 ${asked}
 ${take}
-${STEPS.includes(r.status) ? "" : html`<section class="happened" aria-label="What happened"><h2>What happened</h2><ul class="tl">${ev.map(e => html`<li>${e.text}<small>${fmt(e.created_at)}</small></li>`)}</ul></section>`}
+${STEPS.includes(r.status) ? "" : html`<section class="happened" aria-label="What happened"><h2>What happened</h2><ul class="tl">${ev.map(e => html`<li>${e.text}${e.via ? html` <span class="via">via ${e.via}</span>` : ""}<small>${fmt(e.created_at)}</small></li>`)}</ul></section>`}
 ${ready}
 ${extra.top || ""}
 <div class="act">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? "Following" : "Follow"}</button></form></div>

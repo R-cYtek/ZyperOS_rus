@@ -2,7 +2,7 @@
 import { env } from "cloudflare:workers";
 import { createPerson, createRequest, setStatus } from "../src/db.js";
 
-const TABLES = ["hits", "comment_votes", "tickets", "answers", "reports", "tests", "runs", "bones", "toys", "shouts", "founding", "works", "updates", "events", "prs", "claim_people", "claims", "done_items", "media", "comments", "follows", "votes",
+const TABLES = ["mcp_grants", "hits", "comment_votes", "mcp_elicits", "mcp_drafts", "mcp_sessions", "mcp_rate", "tickets", "answers", "reports", "tests", "runs", "bones", "toys", "shouts", "founding", "works", "updates", "events", "prs", "claim_people", "claims", "done_items", "media", "comments", "follows", "votes",
   "requests", "login_links", "sessions", "identities", "role_cache", "settings", "webhook_deliveries", "people"];
 export async function wipe() {
   await env.DB.batch(TABLES.map(t => env.DB.prepare(`DELETE FROM ${t}`)));
@@ -24,11 +24,11 @@ export async function vote(requestId, personId) {
 
 // Call the Worker as Cloudflare would, with bindings the test can replace
 import worker from "../src/index.js";
-export function call(path, { method = "GET", form, headers = {}, cookie, envOver = {} } = {}) {
+export function call(path, { method = "GET", form, body: raw, headers = {}, cookie, envOver = {} } = {}) {
   const h = new Headers(headers);
   if (method !== "GET" && !h.has("Origin")) h.set("Origin", "https://zyperos.com");
   if (cookie) h.set("Cookie", cookie);
-  let body;
+  let body = raw;
   if (form) { body = new URLSearchParams(form); h.set("content-type", "application/x-www-form-urlencoded"); }
   const waits = [];
   const ctx = { waitUntil: p => waits.push(p), passThroughOnException() {} };
