@@ -21,6 +21,8 @@ import { H as R112_H, Reddit112, Reddit112Props, W as R112_W } from "./r112/Redd
 import { R112, R112B } from "./r112/timeline";
 import { TH as R112_TH, Thumb112, TW as R112_TW } from "./r112/Thumb";
 import { H as R36112_H, R36112, R36112Props, W as R36112_W } from "./r36-112/R36112";
+import { H as ART_H, SiteArt, W as ART_W } from "./site-art/SiteArt";
+import { LH, LW, SiteLineup } from "./site-art/Lineup";
 import { H as TU112_H, TU112, TU112Props, W as TU112_W } from "./tu-112/TU112";
 import { R112 as TU_112, R112B as TU_112B } from "./tu-112/timeline";
 import { R36 as R36_112 } from "./r36-112/timeline";
@@ -157,5 +159,7 @@ export const Root: React.FC = () => (
       height={R36112_H} defaultProps={{ footage: {} } as R36112Props} calculateMetadata={r36112Meta} />
     <Composition id="TU112" component={TU112} durationInFrames={TU_112.total} fps={FPS} width={TU112_W}
       height={TU112_H} defaultProps={{ footage: {} } as TU112Props} calculateMetadata={tu112Meta} />
+    <Composition id="SiteArt" component={SiteArt} durationInFrames={1} fps={FPS} width={ART_W} height={ART_H} />
+    <Composition id="SiteLineup" component={SiteLineup} durationInFrames={1} fps={FPS} width={LW} height={LH} />
   </>
 );
