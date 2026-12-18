@@ -239,7 +239,9 @@
       thumbs.innerHTML = files.map((f, i) => `<span class="thumb"><img src="${urls[i]}" alt="Picture ${i + 1}"><button type="button" class="x" aria-label="Take picture ${i + 1} off" data-drop="${i}">×</button></span>`).join("");
       pcount.textContent = ZB.picCount(files.length);
     };
-    pics.addEventListener("change", () => { if (pics.files.length > 3) set(ZB.keepPics(pics.files, -1)); else draw(); });
-    thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) set(ZB.keepPics(pics.files, Number(b.dataset.drop))); });
+    // A second choice adds to the first (a file input alone would replace it)
+    let kept = [];
+    pics.addEventListener("change", () => { kept = ZB.keepPics([...kept, ...pics.files], -1); set(kept); });
+    thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) { kept = ZB.keepPics(kept, Number(b.dataset.drop)); set(kept); } });
   }
 })();
