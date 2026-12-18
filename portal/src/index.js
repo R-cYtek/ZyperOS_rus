@@ -17,7 +17,7 @@ import { boardPage } from "./pages/board.js";
 import { newPage, sendNew } from "./pages/new.js";
 import { requestPage } from "./pages/request.js";
 import { toggleVote, toggleFollow, similar, works, broken } from "./requests.js";
-import { postComment } from "./comments.js";
+import { postComment, toggleHelpful } from "./comments.js";
 import * as maint from "./maint.js";
 import * as claims from "./claims.js";
 import { webhook } from "./github.js";
@@ -57,6 +57,7 @@ const ROUTES = [
   ["GET", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m, url) => maint.closePage(req, env, Number(m[0]), url)],
   ["GET", /^\/board\/(\d+)\/edit$/, (req, env, ctx, m) => maint.editPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/edit$/, (req, env, ctx, m) => maint.saveEdit(req, env, Number(m[0]))],
+  ["POST", /^\/board\/comment\/(\d+)\/helpful$/, (req, env, ctx, m) => toggleHelpful(req, env, Number(m[0]))],
   ["POST", /^\/board\/comment\/(\d+)\/hide$/, (req, env, ctx, m) => maint.hideComment(req, env, Number(m[0]))],
   ["POST", /^\/board\/inbox\/(\d+)\/close$/, (req, env, ctx, m) => maint.close(req, env, ctx, Number(m[0]))],
   ["GET", /^\/board\/inbox\/(\d+)\/merge$/, (req, env, ctx, m, url) => maint.mergeSearch(req, env, Number(m[0]), url)],

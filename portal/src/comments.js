@@ -6,7 +6,11 @@ import { currentPerson } from "./auth/session.js";
 import { canSee } from "./requests.js";
 import { touch } from "./claims.js";
 import { answered } from "./asks.js";
-import { page } from "./pages/layout.js";
+import { page, notFound } from "./pages/layout.js";
+import { checkPicture, storeCommentPictures } from "./media.js";
+import { COUNTS_NOW } from "./trust.js";
+
+const PICS = 3;
 
 export const COMMENT_MAX = 2000;
 const PLUS_ONE = /^\s*(\+\s*1|me\s*too|same(\s+here)?|this)\s*[!.]*\s*$/i;
@@ -30,19 +34,50 @@ export async function postComment(req, env, id, ctx = { waitUntil() {} }) {
 <form method="post" action="${`/board/${id}/vote`}"><input type="hidden" name="same" value="1"><button class="btn pri" type="submit">Vote</button></form>` });
   }
   if (await countSince(env.DB, "comments", p.id, now() - 86400000) >= 30) return no(429, "You wrote 30 comments today. Try again tomorrow.");
+  // Up to 3 pictures, each checked before the comment is kept
+  const pics = [];
+  for (const file of f.getAll("pics").filter(x => typeof x !== "string" && x.size).slice(0, PICS)) {
+    const ok = await checkPicture(file);
+    if (ok.error) return no(400, ok.error);
+    pics.push(ok);
+  }
   const isDev = p.roles.has("dev") || p.roles.has("maint") ? 1 : 0;
-  await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, ?, ?)").bind(id, p.id, body, isDev, now()).run();
+  const cid = (await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id").bind(id, p.id, body, isDev, now()).first()).id;
+  if (pics.length && !(await storeCommentPictures(env, p, id, cid, pics))) return done(`/board/${id}#c-last`, "commented-no-pics");
   if (isDev) await touch(env.DB, id, p.id);
   await answered(env, ctx, r, p);
   return done(`/board/${id}#c-last`, "commented");
 }
 
+// Helpful: one vote a person, never on your own comment; only votes of
+// people who count (src/trust.js) are shown
+export async function toggleHelpful(req, env, cid) {
+  const p = await currentPerson(req, env);
+  const c = await env.DB.prepare("SELECT c.id, c.request_id, c.person_id FROM comments c WHERE c.id = ? AND c.hidden = 0").bind(cid).first();
+  if (!c) return notFound();
+  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${c.request_id}`));
+  const r = await requestById(env.DB, c.request_id, p.id);
+  if (!canSee(r, p) || p.blocked || c.person_id === p.id) return redirect(`/board/${c.request_id}`);
+  const had = await env.DB.prepare("DELETE FROM comment_votes WHERE comment_id = ? AND person_id = ?").bind(cid, p.id).run();
+  if (!had.meta.changes) await env.DB.prepare("INSERT OR IGNORE INTO comment_votes (comment_id, person_id) VALUES (?, ?)").bind(cid, p.id).run();
+  return redirect(`/board/${c.request_id}#c${cid}`);
+}
+
 export async function commentsBlock(env, r, p) {
-  const rows = (await env.DB.prepare(`SELECT c.id, c.body, c.is_dev, c.created_at, pe.name FROM comments c JOIN people pe ON pe.id = c.person_id
-    WHERE c.request_id = ? AND pe.blocked = 0 AND c.hidden = 0 ORDER BY c.created_at, c.id`).bind(r.id).all()).results;
+  const rows = (await env.DB.prepare(`SELECT c.id, c.body, c.is_dev, c.created_at, c.person_id, pe.name,
+      (SELECT COUNT(*) FROM comment_votes v JOIN people p ON p.id = v.person_id WHERE v.comment_id = c.id AND ${COUNTS_NOW}) AS helpful,
+      EXISTS (SELECT 1 FROM comment_votes WHERE comment_id = c.id AND person_id = ?) AS mine
+    FROM comments c JOIN people pe ON pe.id = c.person_id
+    WHERE c.request_id = ? AND pe.blocked = 0 AND c.hidden = 0 ORDER BY c.created_at, c.id`).bind(p ? p.id : 0, r.id).all()).results;
+  const media = (await env.DB.prepare("SELECT key, comment_id FROM media WHERE request_id = ? AND kind = 'comment' ORDER BY slot").bind(r.id).all()).results;
+  const top = rows.reduce((best, c) => c.helpful >= 3 && (!best || c.helpful > best.helpful) ? c : best, null);
   const open = !CLOSED.includes(r.status);
   return html`<section class="comments" aria-label="Comments"><h2>Comments · ${rows.length}</h2>
-<ol class="cms">${rows.map((c, i) => html`<li class="cm"${i === rows.length - 1 ? html` id="c-last"` : ""}><i aria-hidden="true">${[...(c.name || "?")][0].toUpperCase()}</i><div><div class="who"><b>${c.name}</b>${c.is_dev ? html`<span class="tag">Developer</span>` : ""}<small>${fmt(c.created_at)}</small>${p && p.roles.has("maint") ? html`<form method="post" action="${`/board/comment/${c.id}/hide`}" class="rm"><button class="x" aria-label="Hide this comment" title="Hide this comment">Hide</button></form>` : ""}</div><p>${c.body}</p></div></li>`)}</ol>
-${!open ? "" : p ? html`<form method="post" action="${`/board/${r.id}/comment`}" class="stack"><label for="cmt">Add a comment</label><textarea id="cmt" name="body" maxlength="${COMMENT_MAX}" class="short"></textarea><button class="btn" type="submit">Comment</button></form>`
+<ol class="cms">${rows.map((c, i) => html`<li class="${top && top.id === c.id ? "cm top" : "cm"}" id="${i === rows.length - 1 ? "c-last" : "c" + c.id}"><i aria-hidden="true">${[...(c.name || "?")][0].toUpperCase()}</i><div><div class="who"><b>${c.name}</b>${c.is_dev ? html`<span class="tag">Developer</span>` : ""}<small>${fmt(c.created_at)}</small>${top && top.id === c.id ? html`<span class="tag helpful">Most helpful</span>` : ""}${p && p.roles.has("mod") ? html`<form method="post" action="${`/board/comment/${c.id}/hide`}" class="rm"><button class="x" aria-label="Hide this comment" title="Hide this comment">Hide</button></form>` : ""}</div><p>${c.body}</p>
+${media.some(m => m.comment_id === c.id) ? html`<div class="cpics">${media.filter(m => m.comment_id === c.id).map(m => html`<a href="${"/board/media/" + m.key}"><img src="${"/board/media/" + m.key}" alt="${`A picture from ${c.name}`}" loading="lazy"></a>`)}</div>` : ""}
+${p && p.id !== c.person_id ? html`<form method="post" action="${`/board/comment/${c.id}/helpful`}" class="helpfulf"><button class="helpb" aria-pressed="${c.mine ? "true" : "false"}">Helpful · ${c.helpful}</button></form>` : c.helpful ? html`<span class="small">Helpful · ${c.helpful}</span>` : ""}</div></li>`)}</ol>
+${!open ? "" : p ? html`<form method="post" action="${`/board/${r.id}/comment`}" class="stack" enctype="multipart/form-data"><label for="cmt">Add a comment</label><textarea id="cmt" name="body" maxlength="${COMMENT_MAX}" class="short"></textarea>
+<label class="filebtn" for="cpics">Add pictures (up to 3)</label><input id="cpics" class="sr" type="file" name="pics" accept="image/jpeg,image/png,image/webp" multiple>
+<button class="btn" type="submit">Comment</button></form>`
   : html`<a class="btn full" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}`)}">Sign in to comment</a>`}</section>`;
 }

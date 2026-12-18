@@ -31,6 +31,32 @@ function kindOf(b) {
   return null;
 }
 
+// One picture a person sent: its kind by its first bytes, its metadata gone
+export async function checkPicture(f) {
+  if (!f || typeof f === "string" || !f.size) return { error: "Pick a picture first." };
+  if (f.size > MAX) return { error: "Pictures can be 5 MB at most." };
+  const k = kindOf(new Uint8Array(await f.slice(0, 16).arrayBuffer()));
+  if (!k) return { error: "Pictures can be JPEG, PNG or WebP." };
+  const bytes = CLEAN[k[1]](new Uint8Array(await f.arrayBuffer()));
+  return bytes ? { bytes, type: k[0], ext: k[1] } : { error: "That picture could not be read. Try another one." };
+}
+// A comment's pictures, checked first (checkPicture), kept under the request
+export async function storeCommentPictures(env, p, requestId, commentId, pics) {
+  for (const x of pics) {
+    const key = `r/${requestId}/c${randomToken(12)}.${x.ext}`;
+    let took;
+    try {
+      took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, kind, comment_id, created_at)
+        SELECT ?, ?, ?, ?, ?, 1000 + (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'comment'), 'comment', ?, ? WHERE 1${DAY_SQL}`)
+        .bind(key, requestId, p.id, x.type, x.bytes.length, requestId, commentId, now(), ...dayBinds(p, x.bytes.length)).run();
+    } catch { took = { meta: { changes: 0 } }; }
+    if (!took.meta.changes) return false;
+    try { await env.MEDIA.put(key, x.bytes, { httpMetadata: { contentType: x.type } }); }
+    catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return false; }
+  }
+  return true;
+}
+
 export async function upload(req, env, id) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${id}`));
@@ -62,8 +88,10 @@ export async function upload(req, env, id) {
 }
 
 export async function serve(req, env, key) {
-  const m = await env.DB.prepare("SELECT request_id, type, kind, name, person_id FROM media WHERE key = ?").bind(key).first();
+  const m = await env.DB.prepare("SELECT request_id, type, kind, name, person_id, comment_id FROM media WHERE key = ?").bind(key).first();
   if (!m) return notFound();
+  // A comment's picture goes with its comment: hidden, or its author blocked, it is gone
+  if (m.comment_id && !(await env.DB.prepare("SELECT 1 FROM comments c JOIN people pe ON pe.id = c.person_id WHERE c.id = ? AND c.hidden = 0 AND pe.blocked = 0").bind(m.comment_id).first())) return notFound();
   const p = await currentPerson(req, env);
   const r = await requestById(env.DB, m.request_id);
   if (!canSee(r, p)) return notFound();
