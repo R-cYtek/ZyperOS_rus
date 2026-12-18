@@ -8,6 +8,7 @@ import { html, redirect, done } from "../http.js";
 import { currentPerson } from "../auth/session.js";
 import { page, notFound } from "../pages/layout.js";
 import { zyper } from "../pages/zyper.js";
+import { px } from "../pages/pixel.js";
 
 export const SCOPE_WORDS = {
   "board:read": "Read the Board as you",
@@ -25,19 +26,30 @@ export async function consentPage(req, env, url) {
   if (p.blocked) return refused("This account cannot connect tools");
   const d = await env.OAUTH_PROVIDER.describeConsent(ask);
   const tx = await env.OAUTH_PROVIDER.beginConsent(ask);
-  const maint = p.roles.has("maint");
-  const r = page({ title: "Allow a tool", person: p, crumb: "Allow a tool", body: html`<div class="gate consent"><h1>Allow ${d.clientName || "this tool"}?</h1>
-<p class="sub">It asks to use the Board as <b>${p.name}</b>. When you allow it, it sends you back to <b>${d.redirectHost}</b>${d.redirectIsLoopback ? " (a program on this computer)" : ""}.</p>
-${maint ? html`<p class="warn">This tool acts as a maintainer. Its public changes wait for your OK.</p>` : ""}
-<form method="post" action="/board/oauth/authorize" class="stack"><input type="hidden" name="handle" value="${tx.handle}">
-<ul class="scopes"><li>${SCOPE_WORDS["board:read"]}</li><li>${SCOPE_WORDS["board:write"]}</li></ul>
-<label class="check"><input type="checkbox" name="approve" value="1"> ${SCOPE_WORDS["board:approve"]}</label>
-<p class="small">Only allow a tool you started yourself. You can cancel it any time on your page. A tool never approves by itself: approving needs your signed-in browser on the Board.</p>
-<div class="btns"><button class="btn pri" name="action" value="allow">Allow</button><button class="btn" name="action" value="deny">Cancel</button></div></form></div>` });
+  const r = page({ title: "Allow a tool", person: p, crumb: "Allow a tool", body: consentBody({ ...d, redirectHost: hostOf(ask.redirectUri) || d.redirectHost }, p, p.roles.has("maint"), tx.handle) });
   // The library's headers bind the form to this browser and forbid framing
   for (const [k, v] of tx.headers) r.headers.append(k, v);
   r.headers.set("cache-control", "no-store");
   return r;
+}
+
+// The address with its port: two programs on one computer differ by the port
+const hostOf = u => { try { return new URL(u).host; } catch { return ""; } };
+
+// The page: the tool in a card (its name, the address it sends you back to,
+// who you are signed in as), what it may do, approving as its own switch
+// (off), the maintainer notice, then Allow. No script: the switch is a checkbox.
+export function consentBody(d, p, maint, handle) {
+  const name = d.clientName ? toolName(d.clientName) : "This tool";
+  return html`<form method="post" action="/board/oauth/authorize" class="cs2"><input type="hidden" name="handle" value="${handle}">
+<section class="idcard"><div class="idtop"><span class="tooltile">${px("term")}</span><div><h1>${name}</h1><p>wants to use the Board as you</p></div></div>
+<p class="hostline"><span class="hostb">${d.redirectHost}</span><span>${d.redirectIsLoopback ? "A program on this computer" : "A website"}. After Allow, you go back there.</span></p>
+<p class="asme"><i class="av" aria-hidden="true">${String(p.name || "?").slice(0, 1).toUpperCase()}</i><span>Signed in as <b>${p.name}</b></span></p></section>
+<section class="can"><h2>It may</h2><ul class="checks"><li>${px("check")}<span>${SCOPE_WORDS["board:read"]}</span></li><li>${px("check")}<span>Claim, comment, post and tick Done means, as you</span></li></ul></section>
+<label class="togrow"><span><b>Approve in your browser</b><small>It can open its drafts here for you to approve. It never approves by itself.</small></span><input type="checkbox" role="switch" name="approve" value="1"><span class="sw" aria-hidden="true"></span></label>
+${maint ? html`<div class="notice" role="note">${px("warn")}<div><b>You are a maintainer</b>It acts with your role. Its public changes wait as drafts until you approve them here.</div></div>` : ""}
+<div class="go2"><button class="btn pri big full" name="action" value="allow">Allow ${name}</button><button class="btn textonly" name="action" value="deny">Cancel</button></div>
+<p class="small center">Only allow a tool you started yourself. You can cancel it any time on your page.</p></form>`;
 }
 
 export async function consentAnswer(req, env) {

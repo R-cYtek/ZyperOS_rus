@@ -36,17 +36,31 @@ describe("the consent page", () => {
     expect(r.status).toBe(303);
     expect(r.headers.get("location")).toBe("/board/signin?return=" + encodeURIComponent(url));
   });
-  it("shows the tool, where it sends you back, what it may do, approving off; a maintainer is warned", async () => {
+  it("shows the tool in a card: its address, who you are, what it may do, approving off; a maintainer is warned", async () => {
     const client = await register("Claude Code");
     const [c] = await signedIn("joshua");
     const { html } = await consentPage(c, client);
-    expect(html).toContain("Claude Code");
-    expect(html).toContain("localhost");
-    expect(html).toContain("Read the Board");
-    expect(html).toMatch(/<input type="checkbox" name="approve"(?![^>]*checked)/);
-    expect(html).not.toContain("acts as a maintainer");
+    expect(html).toContain('<section class="idcard">');
+    expect(html).toContain("<h1>Claude Code</h1>");
+    expect(html).toContain('<span class="hostb">localhost:5555</span>');
+    expect(html).toContain("A program on this computer");
+    expect(html).toContain("Signed in as <b>joshua</b>");
+    expect(html).toContain("<h2>It may</h2>");
+    expect(html).toContain("Read the Board as you");
+    expect(html).toMatch(/<input type="checkbox" role="switch" name="approve" value="1"(?![^>]*checked)/);
+    expect(html).toContain("Approve in your browser");
+    expect(html).toContain('<button class="btn pri big full" name="action" value="allow">Allow Claude Code</button>');
+    expect(html).toContain('<button class="btn textonly" name="action" value="deny">Cancel</button>');
+    expect(html).not.toContain("You are a maintainer");
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
-    expect((await consentPage(m, client)).html).toContain("This tool acts as a maintainer. Its public changes wait for your OK.");
+    expect((await consentPage(m, client)).html).toContain("<b>You are a maintainer</b>It acts with your role. Its public changes wait as drafts until you approve them here.");
+  });
+  it("names a web address as one, not as a program on this computer", async () => {
+    const { consentBody } = await import("../src/oauth/consent.js");
+    const h = String(consentBody({ clientName: "A web tool", redirectHost: "tool.example.com", redirectIsLoopback: false }, { name: "joshua" }, false, "h1"));
+    expect(h).toContain('<span class="hostb">tool.example.com</span>');
+    expect(h).not.toContain("A program on this computer");
+    expect(h).toContain("A website. After Allow, you go back there.");
   });
   it("Allow sends the code back to the tool, with its state", async () => {
     const client = await register();

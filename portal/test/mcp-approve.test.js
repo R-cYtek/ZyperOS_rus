@@ -29,6 +29,39 @@ async function events(res) {
     } } };
 }
 
+describe("the approval page", () => {
+  it("shows the change as a card: the action, the item and its status, every word, who drafted it", async () => {
+    const { m, draft, id } = await setup();
+    await env.DB.prepare("UPDATE requests SET title = 'Screen stays black after sleep' WHERE id = ?").bind(id).run();
+    const page = await (await call(`/board/inbox/sessions/${draft}/approve`, { cookie: m })).text();
+    expect(page).toContain('<article class="chg">');
+    expect(page).toContain(`<p class="act">Comment on #${id}</p>`);
+    expect(page).toContain(`<a href="/board/${id}">Screen stays black after sleep</a><span class="chip accepted">Accepted</span>`);
+    expect(page).toContain('<p class="lbl">Text: every word that will run</p><blockquote class="exact">Fixed in rc.4.</blockquote>');
+    expect(page).toContain("Drafted by the tool Claude Code");
+    expect(page).toMatch(/<div class="apart"><button class="btn textonly" name="action" value="drop">Drop it<\/button><button class="btn pri big" name="action" value="approve">Approve<\/button><\/div>/);
+  });
+  it("shows hidden line and direction marks as codes, never acts on them", async () => {
+    const { m, draft } = await setup();
+    await env.DB.prepare("UPDATE mcp_drafts SET args = json_set(args, '$.body', ?) WHERE id = ?").bind("a\u202eb\u2028c", draft).run();
+    const page = await (await call(`/board/inbox/sessions/${draft}/approve`, { cookie: m })).text();
+    expect(page).not.toMatch(/[\u202e\u2028]/);
+    expect(page).toContain("a\\u202eb\\u2028c");
+  });
+  it("a merge shows both items", async () => {
+    const { m, tok, sid } = await setup();
+    const a = await request({ status: "new", title: "Black screen when I wake my Brick" });
+    const b = await request({ status: "progress", title: "Screen stays black after sleep" });
+    await tool(tok, sid, "merge", { id: a, into: b });
+    const d = (await one("SELECT id FROM mcp_drafts WHERE tool = 'merge'")).id;
+    const page = await (await call(`/board/inbox/sessions/${d}/approve`, { cookie: m })).text();
+    expect(page).toContain(`<p class="act">Merge #${a} into #${b}</p>`);
+    expect(page).toContain(`<a href="/board/${a}">Black screen when I wake my Brick</a>`);
+    expect(page).toContain(`<a href="/board/${b}">Screen stays black after sleep</a>`);
+    expect(page).toContain("Its votes and followers move");
+  });
+});
+
 describe("approve", () => {
   it("opens the draft's page on the Board; approving there in the browser runs it, and the tool hears", async () => {
     const { m, tok, sid, draft } = await setup();
@@ -38,7 +71,7 @@ describe("approve", () => {
     expect(ask.params.mode).toBe("url");
     expect(ask.params.url).toBe(`https://zyperos.com/board/inbox/sessions/${draft}/approve`);
     const page = await (await call(`/board/inbox/sessions/${draft}/approve`, { cookie: m })).text();
-    expect(page).toContain('Text: &quot;Fixed in rc.4.&quot;');
+    expect(page).toContain('<blockquote class="exact">Fixed in rc.4.</blockquote>');
     await call(`/board/inbox/sessions/${draft}`, { method: "POST", cookie: m, form: { action: "approve" } });
     const complete = await ev.next();
     expect(complete.method).toBe("notifications/elicitation/complete");

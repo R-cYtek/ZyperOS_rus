@@ -5,6 +5,8 @@ import { html, done, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
 import { page, notFound } from "../pages/layout.js";
 import { runCall, DEFS, clean } from "./writes.js";
+import { px } from "../pages/pixel.js";
+import { STATUS } from "../pages/parts.js";
 
 const TEXT = { comment: ["body"], ask_reporter: ["note"], post: ["title", "body"], done_item: ["add"] };
 const LIMIT = { body: 3000, note: 300, title: 120, add: 200 };
@@ -15,17 +17,43 @@ export const toolName = s => String(s || "a tool").replace(/[\u0000-\u001f\u007f
 // The whole change, every word that will run (a summary can be cut short)
 // Invisible line, paragraph and direction marks: shown as \\uXXXX, never acted on
 const VISIBLE = s => s.replace(/[\u0085\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
-export function exactChange(tool, raw) {
+// Each value that will run: [label, text, long]. Long ones show as a quoted block
+function changeFields(tool, raw) {
   const a = clean(tool, raw);
-  const lines = [];
+  const f = [];
+  if (Number.isInteger(a.id)) f.push(["Item", `#${a.id}`]);
+  if (Number.isInteger(a.into)) f.push(["Into", `#${a.into}`]);
+  for (const [k, label, long] of [["kind", "Kind"], ["handheld", "Handheld"], ["title", "Title", 1], ["body", "Text", 1], ["reason", "Reason", 1], ["note", "Note", 1], ["version", "Version"]])
+    if (typeof a[k] === "string" && a[k] !== "") f.push([label, a[k], long]);
+  if (a.add) f.push(["Done means line", a.add, 1]);
+  if (Array.isArray(a.needs) && a.needs.length) f.push(["Asks for", a.needs.join(", ")]);
+  return { a, f };
+}
+export function exactChange(tool, raw) {
   // Numbers as numbers; every text value quoted, so a line break inside it shows as \n
-  if (Number.isInteger(a.id)) lines.push(`Item: #${a.id}`);
-  if (Number.isInteger(a.into)) lines.push(`Into: #${a.into}`);
-  for (const [k, label] of [["kind", "Kind"], ["handheld", "Handheld"], ["title", "Title"], ["body", "Text"], ["reason", "Reason"], ["note", "Note"], ["version", "Version"]])
-    if (typeof a[k] === "string" && a[k] !== "") lines.push(`${label}: ${VISIBLE(JSON.stringify(a[k]))}`);
-  if (a.add) lines.push(`Done means line: ${VISIBLE(JSON.stringify(a.add))}`);
-  if (Array.isArray(a.needs) && a.needs.length) lines.push(`Asks for: ${JSON.stringify(a.needs.join(", "))}`);
+  const { f } = changeFields(tool, raw);
+  const lines = f.map(([label, v]) => label === "Item" || label === "Into" ? `${label}: ${v}` : `${label}: ${VISIBLE(JSON.stringify(v))}`);
   return `${(DEFS[tool] && DEFS[tool].title) || "Post"}\n${lines.join("\n")}`;
+}
+
+// The change card: what it does as the title, the item (or both, for a
+// merge) with its status, then every word that will run, marks made visible
+const ACT = { comment: a => `Comment on #${a.id}`, merge: a => `Merge #${a.id} into #${a.into}`, close: a => `Close #${a.id}`, ask_reporter: a => `Ask the reporter of #${a.id}`,
+  accept: a => `Accept #${a.id}`, works: a => `Works for me on #${a.id}`, still_broken: a => `Still broken on #${a.id}`, done_item: a => `Add a Done means line to #${a.id}`,
+  post: a => `Post ${a.kind === "bug" ? "a bug" : "an idea"}` };
+const GLYPH = { merge: "merge", close: "x", ask_reporter: "bug", post: "idea" };
+async function changeCard(env, d) {
+  const { a, f } = changeFields(d.tool, JSON.parse(d.args));
+  const ids = [a.id, a.into].filter(Number.isInteger);
+  const items = ids.length ? (await env.DB.prepare(`SELECT id, title, status FROM requests WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all()).results : [];
+  const item = id => { const r = items.find(x => x.id === id); return r ? html`<a href="${`/board/${r.id}`}">${r.title}</a><span class="${`chip ${r.status}`}">${STATUS[r.status] || r.status}</span>` : html`#${id}`; };
+  const merge = d.tool === "merge" && Number.isInteger(a.into);
+  const act = (ACT[d.tool] || (() => (DEFS[d.tool] && DEFS[d.tool].title) || "Post"))(a);
+  const long = f.filter(x => x[2]), short = f.filter(x => !x[2] && x[0] !== "Item" && x[0] !== "Into");
+  const body = merge ? html`<div class="twoitems"><p><b>#${a.id}</b> ${item(a.id)}</p><p class="arrow">${px("merge")} goes into</p><p><b>#${a.into}</b> ${item(a.into)}</p></div><p class="small" style="margin:0">Its votes and followers move to #${a.into}.</p>`
+    : html`${long.map(([label, v]) => html`<p class="lbl">${label}: every word that will run</p><blockquote class="exact">${VISIBLE(v)}</blockquote>`)}`;
+  return html`<article class="chg"><div class="hd"><span class="tooltile sm">${px(GLYPH[d.tool] || "term")}</span><div><p class="act">${act}</p><p class="item">${merge ? "Two items" : Number.isInteger(a.id) ? item(a.id) : "A new post"}</p></div></div>
+<div class="bd">${body}${short.map(([label, v]) => html`<p class="small" style="margin:0">${label}: ${VISIBLE(v)}</p>`)}<p class="by">${px("term")} Drafted by the tool ${toolName(d.client)}</p></div></article>`;
 }
 
 // Run one waiting draft of this person; edited: new text for its text fields;
@@ -67,8 +95,8 @@ export async function approvePage(req, env, id) {
   if (!d) return notFound();
   if (d.status !== "waiting") return page({ title: "Draft", person: p, body: html`<h1>${d.status === "done" ? "It already ran" : "It was dropped"}</h1><p><a href="/board/inbox/sessions">Your drafts</a></p>` });
   return page({ title: "Approve a change", person: p, crumb: "Approve", body: html`<a class="back" href="/board/inbox/sessions">‹ Your drafts</a><h1>Approve this change?</h1>
-<p class="sub">Drafted by the tool "${toolName(d.client)}". Every word that will run:</p><pre class="welcome">${exactChange(d.tool, JSON.parse(d.args))}</pre>
-<form method="post" action="${`/board/inbox/sessions/${d.id}`}"><div class="btns"><button class="btn pri" name="action" value="approve">Approve</button><button class="btn quiet" name="action" value="drop">Drop</button></div></form>` });
+${await changeCard(env, d)}
+<form method="post" action="${`/board/inbox/sessions/${d.id}`}"><div class="apart"><button class="btn textonly" name="action" value="drop">Drop it</button><button class="btn pri big" name="action" value="approve">Approve</button></div></form>` });
 }
 
 export async function draftAnswer(req, env, ctx, id) {
