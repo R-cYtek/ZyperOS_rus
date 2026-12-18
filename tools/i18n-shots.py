@@ -2169,6 +2169,12 @@ LIGHT_TREES = {
 BOOT_MARKS = {"about-1-panel": "0.92 init\n1.40 panel: nv3052, with TrimUI's waits\n"}
 EXTRA.setdefault("about-1-panel", ("demo", "PS1", ["--about", "1", "--about-scroll", "1"]))
 
+# Report a Bug's What It Sends on an R36S family card whose kernel's line
+# names only its panel (the boot script's zyperos.board=panel:..., in the
+# shot's ZYPEROS_FLAG_DIR as /proc/cmdline): the Board row, "Panel 4v22"
+CMDLINES = {"report-what-panel": "root=/dev/mmcblk0p2 zyperos.board=panel:4v22\n"}
+EXTRA.setdefault("report-what-panel", ("demo", "PS1", ["--report", "what"]))
+
 # MENU > System > Storage on a handheld with a second card slot (the R36S,
 # DESIGN.md 11.32): a tab for each card, the second card's tab in each of
 # cardslot's states, Eject's wait and refusal, Games on Both Cards' question
@@ -2758,10 +2764,13 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (tree / _f).parent.mkdir(parents=True, exist_ok=True)
                     (tree / _f).write_text(_text)
                 env["ZYPEROS_DEVTOOLS_ROOT"] = str(tree)
-            if name in BOOT_MARKS:
+            if name in BOOT_MARKS or name in CMDLINES:
                 flags = Path(tmp) / ("flags-" + name)
                 flags.mkdir(exist_ok=True)
-                (flags / "boot-times").write_text(BOOT_MARKS[name])
+                if name in BOOT_MARKS:
+                    (flags / "boot-times").write_text(BOOT_MARKS[name])
+                if name in CMDLINES:
+                    (flags / "cmdline").write_text(CMDLINES[name])
                 env["ZYPEROS_FLAG_DIR"] = str(flags)
 
             def shoot():
