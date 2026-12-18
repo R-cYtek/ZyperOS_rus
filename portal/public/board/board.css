@@ -1077,3 +1077,13 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .place { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--accent-ink); border-radius: 12px; background: var(--surface); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .place .pxm { color: var(--accent-ink); }
 
+/* ---- The board's pack card: the leader, your place, the way in ---- */
+.packcard { display: flex; align-items: center; gap: 14px; margin: 16px 0 4px; padding: 12px 16px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--surface); color: var(--text); text-decoration: none; }
+.packcard:hover { border-color: var(--accent-ink); }
+.packcard .pcart .pxm { color: #d4a017; display: block; }
+.packcard .pctx { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.packcard .pctx span { font-size: 14px; color: var(--text-soft); }
+.packcard .pcyou { font-size: 14px; font-weight: 600; color: var(--accent-ink); white-space: nowrap; }
+.packcard .pcgo { font-size: 14px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 559px) { .packcard { flex-wrap: wrap; } .packcard .pcyou, .packcard .pcgo { flex-basis: 100%; padding-left: 66px; } }
+
