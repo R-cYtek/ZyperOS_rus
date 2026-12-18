@@ -1,4 +1,5 @@
 // What the Board keeps, and how to delete your account.
+import { revokeAllGrants } from "../oauth/consent.js";
 import { syncRole } from "../discord.js";
 import { html, redirect, setCookie } from "../http.js";
 import { now } from "../db.js";
@@ -41,6 +42,7 @@ export async function deleteAccount(req, env) {
   // Zyper takes the Discord roles back while it still knows the account
   await db.prepare("UPDATE people SET rank_role = NULL, deleted_at = ? WHERE id = ?").bind(now(), p.id).run();
   await syncRole(env, null, p.id);
+  await revokeAllGrants(env, p.id);
   await db.batch([
     db.prepare("DELETE FROM login_links WHERE email = ?").bind(p.email || ""),
     // A new sign-in later is a new person: these must not count twice

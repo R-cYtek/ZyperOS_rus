@@ -1,5 +1,6 @@
 // The maintainer's tools: the New list (accept, merge, close, hide, block)
 // and, on a request, needs design, the area and the "Done means" list.
+import { revokeAllGrants } from "./oauth/consent.js";
 import { planField } from "./plans.js";
 import { award, giveToy, revokeAll } from "./bones.js";
 import { problemAccepted, waitingReports } from "./runs.js";
@@ -210,6 +211,7 @@ export async function block(req, env, ctx, id) {
   ]);
   await leaveAllClaims(env, r.person_id);
   await revokeAll(env, ctx, r.person_id, "Blocked");
+  await revokeAllGrants(env, r.person_id);
   return done("/board/inbox", "blocked");
 }
 

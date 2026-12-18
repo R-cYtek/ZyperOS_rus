@@ -35,6 +35,7 @@ import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { json } from "./http.js";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { mcp } from "./mcp/server.js";
+import * as consent from "./oauth/consent.js";
 import { notFound } from "./pages/layout.js";
 
 const ROUTES = [
@@ -75,6 +76,9 @@ const ROUTES = [
   ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
   ["POST", /^\/board\/discord\/roles$/, (req, env) => discord.makeRolesRoute(req, env)],
   ["POST", /^\/board\/discord\/welcome$/, (req, env) => discord.welcomeRoute(req, env)],
+  ["GET", /^\/board\/oauth\/authorize$/, (req, env, ctx, m, url) => consent.consentPage(req, env, url)],
+  ["POST", /^\/board\/oauth\/authorize$/, (req, env) => consent.consentAnswer(req, env)],
+  ["POST", /^\/board\/me\/tools\/cancel$/, (req, env) => consent.cancelTool(req, env)],
   ["GET", /^\/board\/pack$/, (req, env) => pack.packPage(req, env)],
   ["GET", /^\/board\/u\/(\d+)$/, (req, env, ctx, m) => pack.profilePage(req, env, Number(m[0]))],
   ["POST", /^\/board\/u\/(\d+)\/takeback$/, (req, env, ctx, m) => pack.takeBackRoute(req, env, ctx, Number(m[0]))],

@@ -1,4 +1,5 @@
 // Your profile: your name, how you sign in, messages, sign out.
+import { connectedTools } from "../oauth/consent.js";
 import { packBlock } from "../pack.js";
 import { html, redirect, done } from "../http.js";
 import { identitiesOf } from "../db.js";
@@ -41,6 +42,7 @@ ${mine.some(r => r.asked) ? html`<section class="mesec waitme"><h2>Waiting for y
 <div class="box"><h3>Shout-outs</h3><form method="post" action="/board/me/shoutouts"><input type="hidden" name="on" value="${p.shoutouts ? "0" : "1"}">
 <p class="small">${p.shoutouts ? "When you reach something big (an idea shipped, a high rank, a secret toy), Zyper cheers in our Discord's #general and mentions you." : "Zyper does not name you on Discord."}</p>
 <button class="btn" type="submit">${p.shoutouts ? "Turn shout-outs off" : "Turn shout-outs on"}</button></form></div>
+${await connectedTools(env, p.id)}
 <div class="box"><h3>How you sign in</h3><ul class="signins">${ids.map(i => html`<li>${NAMES[i.provider]}${i.login ? html` <span class="small">${i.login}</span>` : ""}</li>`)}</ul>
 ${["discord", "github"].filter(x => !have.has(x)).map(x => html`<a class="btn small" href="${`/board/signin/${x}?link=1&return=%2Fboard%2Fme`}">Add ${NAMES[x]}</a>`)}</div>
 <div class="box"><form method="post" action="/board/signout"><button class="btn" type="submit">Sign out</button></form>

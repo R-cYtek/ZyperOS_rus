@@ -24,11 +24,11 @@ export async function vote(requestId, personId) {
 
 // Call the Worker as Cloudflare would, with bindings the test can replace
 import worker from "../src/index.js";
-export function call(path, { method = "GET", form, headers = {}, cookie, envOver = {} } = {}) {
+export function call(path, { method = "GET", form, body: raw, headers = {}, cookie, envOver = {} } = {}) {
   const h = new Headers(headers);
   if (method !== "GET" && !h.has("Origin")) h.set("Origin", "https://zyperos.com");
   if (cookie) h.set("Cookie", cookie);
-  let body;
+  let body = raw;
   if (form) { body = new URLSearchParams(form); h.set("content-type", "application/x-www-form-urlencoded"); }
   const waits = [];
   const ctx = { waitUntil: p => waits.push(p), passThroughOnException() {} };

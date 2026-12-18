@@ -886,3 +886,10 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .vdone .bar { flex: 1 1 auto; min-width: 60px; max-width: 280px; }
 .vdone b { flex: none; }
 @media (max-width: 420px) { .ans { gap: 5px; } .ans button { padding: 0 11px; font-size: 14px; } .test { padding: 10px; gap: 8px; grid-template-columns: 30px minmax(0, 1fr); } }
+/* Allowing a tool (src/oauth/consent.js) and the tools on your page */
+.consent .warn { border-left: 3px solid var(--warning); padding: 6px 10px; margin: 10px 0; }
+.consent .scopes { margin: 6px 0; padding-left: 20px; display: grid; gap: 4px; }
+.consent .check { display: flex; gap: 8px; align-items: center; }
+.tools { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 8px; }
+.tools li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.tools small { display: block; color: var(--text-soft); font-size: 13px; }
