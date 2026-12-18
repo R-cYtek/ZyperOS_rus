@@ -1,8 +1,10 @@
 # The ZyperOS Board
 
 Bugs and ideas for ZyperOS, at https://zyperos.com/board. Anyone reads it.
-People sign in with Discord or an email link (no password) to post, vote,
-comment and follow; developers sign in with GitHub to claim work. A new
+People sign in with Discord, Google or Apple (no password) to post, vote,
+comment and follow; developers sign in with GitHub to claim work. Email
+sign-in links and email updates are there too, but off until `SEND_EMAIL`
+is "on" (Cloudflare's free plan emails only verified addresses). A new
 request shows as New until a maintainer (anyone with write access to this
 repository) accepts it. A PR that says `Fixes zyperos.com/board/12` (or
 `Part of ...`) links to it; the merge and the release that has it move it to
@@ -58,6 +60,23 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
    `GITHUB_WEBHOOK_SECRET`.
 8. **Import token:** a long random string in `IMPORT_TOKEN`, for
    `tools/import.mjs` at the launch.
+9. **Google sign-in:** Google Cloud Console, a project, APIs & Services >
+   OAuth consent screen (External, the app name and support email; scopes
+   openid, email, profile, which need no review), then Credentials > Create
+   OAuth client ID > Web application, with the redirects
+   `https://zyperos.com/board/signin/google/callback` and the try-out one.
+   `sh tools/set-signins.sh prod` (or `dev`) puts its id and secret in
+   `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+10. **Apple sign-in:** developer.apple.com > Certificates, Identifiers &
+   Profiles: an App ID with Sign in with Apple, a Services ID (its identifier
+   goes in `APPLE_SERVICES_ID`) with Sign in with Apple configured for the
+   domains `zyperos.com` and the try-out host and the return URLs
+   `https://zyperos.com/board/signin/apple/callback` and the try-out one, and
+   a key with Sign in with Apple (its Key ID in `APPLE_KEY_ID`, the
+   downloaded .p8 file in `APPLE_PRIVATE_KEY`); the Team ID goes in
+   `APPLE_TEAM_ID`. The same script asks for each. The Board signs its own
+   short client secret with the key for each sign-in, so nothing needs
+   renewing every 6 months.
 
 `sh tools/set-secrets.sh dev` (or `prod`) asks for each one in turn, makes the webhook secret and the import token by itself, and puts the webhook secret on the clipboard for GitHub's form. By hand, each secret, typed at the prompt (add `-c wrangler.dev.toml` for the try-out):
 

@@ -1,7 +1,8 @@
 // Sign in with an email link: no password. The email carries a link that
 // works once for 15 minutes, and a 6-digit code for the browser that is
 // still waiting when the link was opened on another device.
-import { DISCORD, GITHUB } from "../pages/brands.js";
+import { DISCORD, GITHUB, GOOGLE, APPLE } from "../pages/brands.js";
+import { ready } from "./oauth.js";
 import { px } from "../pages/pixel.js";
 import { html, redirect, cookies, setCookie } from "../http.js";
 import { now, identity, createPerson, addIdentity, personById } from "../db.js";
@@ -180,6 +181,13 @@ function reason(ret) {
   return "";
 }
 
+// The Board sends email (sign-in links, updates to followers) only when
+// SEND_EMAIL is "on": Cloudflare's free plan emails only addresses verified
+// in the account, so on zyperos.com people sign in with Discord, GitHub,
+// Google or Apple, and updates go to Discord and the bell
+export const emailOn = env => env.SEND_EMAIL === "on";
+const SSO = { discord: [DISCORD, "Discord"], github: [GITHUB, "GitHub"], google: [GOOGLE, "Google"], apple: [APPLE, "Apple"] };
+
 export async function signinPage(req, env, url) {
   return signinForm(env, safeReturn(url.searchParams.get("return") || ""));
 }
@@ -189,16 +197,15 @@ function signinForm(env, ret, { email = "", error = "" } = {}) {
   const why = reason(ret);
   return page({ title: "Sign in", status: error ? 400 : 200, body: html`${gate(html`${zyper(error ? "tilt" : "")}<h1>Sign in</h1>
 <p class="lead">${why || "Vote, post and follow what you care about."}</p>`, html`
-<a class="sso discord" href="${"/board/signin/discord" + q}">${DISCORD}<span>Continue with Discord</span></a>
-<a class="sso github" href="${"/board/signin/github" + q}">${GITHUB}<span>Continue with GitHub</span><em>Developers</em></a>
-<p class="or"><span>or with your email</span></p>
+${ready(env).map(w => html`<a class="${`sso ${w}`}" href="${`/board/signin/${w}` + q}">${SSO[w][0]}<span>Continue with ${SSO[w][1]}</span>${w === "github" ? html`<em>Developers</em>` : ""}</a>`)}
+${emailOn(env) ? html`<p class="or"><span>or with your email</span></p>
 <form method="post" action="/board/signin/email" class="stack" data-human="${env.TURNSTILE_SITE_KEY || ""}">
   <input type="hidden" name="return" value="${ret}"><input type="hidden" name="cf-turnstile-response" value="">
   <label for="email" class="sr">Your email</label>
   <div class="mailin">${px("mail")}<input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="${email}"></div>
   ${error ? html`<p class="err" role="alert">${error}</p>` : ""}
   <button class="btn full" type="submit">Email me a sign-in link</button>
-</form>
+</form>` : ""}
 <ul class="gatefacts"><li>${px("check")}No password</li><li>${px("check")}Your email stays hidden</li></ul>
 <p class="small center gatelink"><a href="/board/privacy">What we keep, and why</a></p>`)}
 <dialog class="human" aria-labelledby="human-t"><div class="humancard">${zyper("", "small")}<h2 id="human-t">One quick check</h2>
