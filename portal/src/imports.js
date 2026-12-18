@@ -73,8 +73,17 @@ export async function applyInterest(db, personId, provider, providerId) {
   if (!rows.length) return;
   await db.batch(rows.flatMap(r => [
     db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(r.request_id, personId),
-    ...(r.vote ? [db.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(r.request_id, personId)] : []),
+    ...(r.vote ? [db.prepare("INSERT INTO votes (request_id, person_id, imported) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET imported = 1").bind(r.request_id, personId)] : []),
   ]));
+}
+
+// A merge moves the waiting votes and follows too, a person's vote kept once
+export async function mergeInterest(db, from, into) {
+  await db.batch([
+    db.prepare(`INSERT INTO pending_interest (request_id, provider, provider_id, vote) SELECT ?, provider, provider_id, vote FROM pending_interest WHERE request_id = ?
+      ON CONFLICT DO UPDATE SET vote = MAX(vote, excluded.vote)`).bind(into, from),
+    db.prepare("DELETE FROM pending_interest WHERE request_id = ?").bind(from),
+  ]);
 }
 
 export async function draftsPage(req, env) {

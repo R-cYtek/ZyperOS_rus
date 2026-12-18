@@ -14,6 +14,7 @@ import { dropClaim, leaveAllClaims } from "./claims.js";
 import { zyper } from "./pages/zyper.js";
 import { page, notFound } from "./pages/layout.js";
 import { STATUS, KIND } from "./pages/parts.js";
+import { mergeInterest } from "./imports.js";
 
 const NAMES = { discord: "Discord", github: "GitHub", email: "Email link" };
 async function maint(req, env) { const p = await currentPerson(req, env); return p && p.roles.has("maint") ? p : null; }
@@ -200,11 +201,13 @@ export async function merge(req, env, ctx, id, target) {
   if (!p || !t || target === id) return notFound();
   const db = env.DB;
   await db.batch([
-    db.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) SELECT ?, person_id FROM votes WHERE request_id = ?").bind(target, id),
+    db.prepare(`INSERT INTO votes (request_id, person_id, imported) SELECT ?, person_id, imported FROM votes WHERE request_id = ?
+      ON CONFLICT DO UPDATE SET imported = MAX(imported, excluded.imported)`).bind(target, id),
     db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM follows WHERE request_id = ?").bind(target, id),
     db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL").bind(target, id),
     db.prepare("DELETE FROM votes WHERE request_id = ?").bind(id),
   ]);
+  await mergeInterest(db, id, target);
   await dropClaim(db, id);
   await setStatus(db, id, "merged", `Merged into #${target}`, { merged_into: target });
   await addEvent(db, target, `#${id} merged into this`);
