@@ -15,11 +15,12 @@ export const toolName = s => String(s || "a tool").replace(/[\u0000-\u001f\u007f
 // The whole change, every word that will run (a summary can be cut short)
 export function exactChange(tool, a) {
   const lines = [];
-  if (a.id) lines.push(`Item: #${a.id}`);
-  for (const [k, label] of [["title", "Title"], ["body", "Text"], ["reason", "Reason"], ["note", "Note"], ["into", "Into"], ["version", "Version"]])
-    if (a[k] !== undefined && a[k] !== "") lines.push(`${label}: ${k === "into" ? "#" + a[k] : String(a[k])}`);
-  if (Array.isArray(a.needs) && a.needs.length) lines.push(`Asks for: ${a.needs.join(", ")}`);
-  if (a.kind) lines.push(`Kind: ${a.kind}`);
+  // Numbers as numbers; every text value quoted, so a line break inside it shows as \n
+  if (Number.isInteger(a.id)) lines.push(`Item: #${a.id}`);
+  if (Number.isInteger(a.into)) lines.push(`Into: #${a.into}`);
+  for (const [k, label] of [["kind", "Kind"], ["handheld", "Handheld"], ["title", "Title"], ["body", "Text"], ["reason", "Reason"], ["note", "Note"], ["version", "Version"]])
+    if (typeof a[k] === "string" && a[k] !== "") lines.push(`${label}: ${JSON.stringify(a[k])}`);
+  if (Array.isArray(a.needs) && a.needs.length) lines.push(`Asks for: ${JSON.stringify(a.needs.join(", "))}`);
   return `${(DEFS[tool] && DEFS[tool].title) || "Post"}\n${lines.join("\n")}`;
 }
 

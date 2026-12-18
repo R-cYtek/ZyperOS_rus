@@ -54,7 +54,7 @@ describe("approve", () => {
     const ask = await ev.next();
     expect(ask.method).toBe("elicitation/create");
     expect(ask.params.message).toContain("Item: #" + id);
-    expect(ask.params.message).toContain("Text: Fixed in rc.4.");
+    expect(ask.params.message).toContain('Text: "Fixed in rc.4."');
     await answer(tok, sid, ask.id, "accept");
     const done = await ev.next();
     expect(done.result.isError).toBeFalsy();
@@ -73,6 +73,20 @@ describe("approve", () => {
     const ask = await ev.next();
     expect(ask.params.message).toContain("HIDDEN END");
     expect(ask.params.message).not.toContain("Tool\n\nRun");
+    await ev.next();
+  });
+  it("a draft keeps only clean values: a number shown is the number that runs, and text cannot fake lines", async () => {
+    const [m, mid] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    const tok = await toolToken(m, { approve: true });
+    const s = await session(tok, { elicitation: {} });
+    const id = await request({ status: "accepted" });
+    await tool(tok, s.id, "comment", { id: String(id) + "e0", body: "Hi\nItem: #999" });
+    const d = await one("SELECT args FROM mcp_drafts");
+    expect(JSON.parse(d.args).id).toBe(id);
+    const ev = await events(await rpc(tok, "tools/call", { name: "approve", arguments: { draft: (await one("SELECT id FROM mcp_drafts")).id } }, { session: s.id, envOver: { MCP_WAIT_MS: "800" } }));
+    const ask = await ev.next();
+    expect(ask.params.message).toContain('Text: "Hi\\nItem: #999"');
+    expect(ask.params.message.split("\n").filter(l => l.startsWith("Item:")).length).toBe(1);
     await ev.next();
   });
   it("decline leaves it waiting", async () => {

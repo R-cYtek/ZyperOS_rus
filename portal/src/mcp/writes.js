@@ -79,7 +79,20 @@ export async function runCall(env, ctx, person, client, name, a) {
   return r.ok ? { done: true, url: `${env.ORIGIN}/board/${n(a.id)}` } : { error: r.error };
 }
 
-async function draftIt(env, person, client, name, a) {
+// Only the values that will run: numbers as numbers, text cut to what runs
+function clean(name, a) {
+  const o = {};
+  if (a.id !== undefined) o.id = n(a.id);
+  if (a.into !== undefined) o.into = n(a.into);
+  for (const [k, max] of [["title", 120], ["body", name === "post" ? 5000 : 3000], ["reason", 120], ["note", 300], ["version", 40]]) if (a[k] !== undefined) o[k] = s(a[k], max);
+  if (Array.isArray(a.needs)) o.needs = a.needs.filter(k => NEEDS[k]);
+  if (a.kind !== undefined) o.kind = a.kind === "bug" ? "bug" : "idea";
+  if (a.handheld !== undefined) o.handheld = handhelds().includes(a.handheld) ? a.handheld : "Every handheld";
+  return o;
+}
+async function draftIt(env, person, client, name, raw) {
+  const a = clean(name, raw);
+  if (name !== "post" && !a.id) return { error: "Give the item's number (id)." };
   const waiting = (await env.DB.prepare("SELECT COUNT(*) AS c FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).c;
   if (waiting >= MAX_WAITING) return { error: `${MAX_WAITING} drafts already wait for your OK. Approve or drop some on the Board first.` };
   const r = await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
