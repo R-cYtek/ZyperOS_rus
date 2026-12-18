@@ -48,6 +48,7 @@ static struct {
 	char         root[LIB_PATH];
 	card2_listing got;
 	bool         recheck;     /* the state moved while it ran */
+	bool         lib_changed; /* the shelves changed after this read began (main thread only) */
 } g_job;
 
 /* The library's listing: the card whose games are on the shelves, by its
@@ -98,6 +99,20 @@ static int job_run(void *unused)
 		}
 	}
 	free(s);
+#ifdef ZYPEROS_DESK
+	/* The walk can hold the first finished read before it is published. */
+	static bool gated;
+	const char *gate = getenv("ZYPEROS_CARD2_READ_GATE");
+	if (!gated && gate && *gate) {
+		gated = true;
+		fprintf(stderr, "card2: read waiting for the walk\n");
+		FILE *f = fopen(gate, "r");
+		if (f) {
+			(void)fgetc(f);
+			fclose(f);
+		}
+	}
+#endif
 	SDL_AtomicSet(&g_job.done, 1);
 	return 0;
 }
@@ -111,6 +126,7 @@ static void job_start(job_why why, const card2_state *st)
 	memset(&g_job.got, 0, sizeof g_job.got);
 	g_job.why = why;
 	g_job.recheck = false;
+	g_job.lib_changed = false;
 	snprintf(g_job.serial, sizeof g_job.serial, "%s", st->serial);
 	card2_games_root(card2_mount_path(), g_job.root, sizeof g_job.root);
 	SDL_AtomicSet(&g_job.done, 0);
@@ -242,6 +258,7 @@ static void keep_lib(void)
  * again with its games; NULL for none, its games leaving */
 static void hold_listing(app *a, card2_listing *got, const char *serial, bool already_kept)
 {
+	if (g_job.on) g_job.lib_changed = true;
 	card2_lib_hold(NULL);
 	card2_listing_free(&g_lib);
 	g_lib_serial[0] = '\0';
@@ -330,6 +347,21 @@ static void job_take(app *a)
 		state_moved(a);
 		return;
 	}
+	/* The read and the shelf edit have separate owners. A read begun before
+	 * Delete Game, Rename or unhide may contain the old files, even when its
+	 * digest differs from the shelf's. Only a read begun after the edit can
+	 * replace the shelf, including when the card is back or being rescanned. */
+	if (g_job.why != J_ASK && card2_use(db_dev(), st->serial) != CARD2_USE_ON) {
+		card2_listing_free(&g_job.got);
+		return;
+	}
+	if (g_job.lib_changed) {
+		fprintf(stderr, "card2: the shelf changed during the read: reading again\n");
+		card2_listing_free(&g_job.got);
+		job_start(g_job.why, st);
+		g_job.recheck = recheck;
+		return;
+	}
 	n = g_job.got.games;
 	switch (g_job.why) {
 	case J_ASK:
@@ -347,6 +379,7 @@ static void job_take(app *a)
 		    card2_listing_digest(&g_lib) == card2_listing_digest(&g_job.got)) {
 			card2_listing_free(&g_job.got);
 			g_out = false;
+			keep_lib();
 			pictures_again(a);
 		} else {
 			hold(a, &g_job.got, g_job.serial);
@@ -682,6 +715,7 @@ void card2_shelf_forget(const char *tag, const char *file)
 	        (size_t)(sh->list.count - k - 1) * sizeof *sh->list.items);
 	sh->list.count--;
 	g_lib.games--;
+	if (g_job.on) g_job.lib_changed = true;
 	keep_lib();
 }
 
@@ -689,7 +723,10 @@ bool card2_shelf_unhide(const char *tag, const char *file)
 {
 	bool back = g_lib_serial[0] && card2_unhide(&g_lib, tag, file);
 
-	if (back) keep_lib();
+	if (back) {
+		if (g_job.on) g_job.lib_changed = true;
+		keep_lib();
+	}
 	return back;
 }
 
@@ -702,6 +739,7 @@ void card2_shelf_renamed(const char *tag, const char *file, const char *new_file
 	if (!sh || (k = lib_find_entry(&sh->list, NULL, 0, file)) < 0) return;
 	snprintf(sh->list.items[k].file, sizeof sh->list.items[k].file, "%s", new_file);
 	snprintf(sh->list.items[k].name, sizeof sh->list.items[k].name, "%s", new_name);
+	if (g_job.on) g_job.lib_changed = true;
 	keep_lib();
 }
 

@@ -11,6 +11,7 @@
 #include "i18n.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -277,7 +278,8 @@ int card2_listing_both_count(const card2_listing *l)
 
 /* ---- the listing kept for the next launcher of the same boot */
 
-#define KEEP_MAGIC "ZYC2KEEP1\n"
+#define KEEP_MAGIC "ZYC2KEEP\n"
+#define KEEP_VERSION 1u
 /* Bounds a kept file is held to before anything of it is believed */
 #define KEEP_MAX_SHELVES 512
 #define KEEP_MAX_GAMES   (1 << 20)
@@ -460,6 +462,14 @@ static void kr_list(keep_io *io, game_list *l, int *games_left)
 		kr(io, &apart, sizeof apart);
 		kr(io, &folder, sizeof folder);
 		kr(io, &card, sizeof card);
+		/* A kept entry is a game on the second card, not a shelf folder.
+		 * Its folder length ends at a slash, and its title mark is within
+		 * the title (as written by lib_titles_apart). */
+		if ((dir && (dir >= strlen(e->file) || e->file[dir] != '/')) ||
+		    (apart && apart >= strlen(e->title)) || folder || card != 1) {
+			io->bad = true;
+			break;
+		}
 		e->added = (long)added;
 		e->dir = dir;
 		e->apart = apart;
@@ -515,7 +525,7 @@ bool card2_keep_save(const char *path, const card2_keep_key *k, const card2_list
 	char tmp[LIB_PATH + 16];
 	keep_io io = { 0 };
 	int32_t count, games, both;
-	uint32_t ms;
+	uint32_t ms, version = KEEP_VERSION;
 	bool ok;
 
 	if (!path) return false;
@@ -525,10 +535,14 @@ bool card2_keep_save(const char *path, const card2_keep_key *k, const card2_list
 		unlink(path);
 		return false;
 	}
-	snprintf(tmp, sizeof tmp, "%s.new", path);
-	if (!(io.f = fopen(tmp, "wb"))) return false;
+	if (snprintf(tmp, sizeof tmp, "%s.new", path) >= (int)sizeof tmp ||
+	    !(io.f = fopen(tmp, "wb"))) {
+		unlink(path);
+		return false;
+	}
 	io.sum = 14695981039346656037ULL;
 	if (fwrite(KEEP_MAGIC, 1, strlen(KEEP_MAGIC), io.f) != strlen(KEEP_MAGIC)) io.bad = true;
+	kw(&io, &version, sizeof version);
 	kw_shape(&io);
 	kw_key(&io, k);
 	count = l->count;
@@ -566,6 +580,7 @@ bool card2_keep_save(const char *path, const card2_keep_key *k, const card2_list
 	if (fclose(io.f) != 0) ok = false;
 	if (!ok || rename(tmp, path) != 0) {
 		unlink(tmp);
+		unlink(path);
 		return false;
 	}
 	return true;
@@ -577,7 +592,7 @@ bool card2_keep_load(const char *path, const card2_keep_key *want, card2_listing
 	keep_io io = { 0 };
 	card2_keep_key k;
 	int32_t count = 0, games = 0, both = 0;
-	uint32_t ms = 0;
+	uint32_t ms = 0, version = 0;
 	int games_left = KEEP_MAX_GAMES;
 	uint64_t sum, end;
 
@@ -589,7 +604,8 @@ bool card2_keep_load(const char *path, const card2_keep_key *want, card2_listing
 		return false;
 	}
 	io.sum = 14695981039346656037ULL;
-	if (!kr_shape(&io)) goto bad;
+	kr(&io, &version, sizeof version);
+	if (io.bad || version != KEEP_VERSION || !kr_shape(&io)) goto bad;
 	kr_key(&io, &k);
 	if (io.bad || !card2_keep_key_same(&k, want)) goto bad;
 	kr_str(&io, out->root, sizeof out->root);
@@ -831,7 +847,7 @@ const char *card2_card_name(int card)
 	return T(card ? S_CARD2_SECOND_CARD : S_CARD2_SYSTEM_CARD);
 }
 
-bool card2_game_plain(const char *dir, const char *file)
+card2_game_check card2_game_plain(const char *dir, const char *file)
 {
 	char path[LIB_PATH * 3];
 	sheet_names *names;
@@ -839,11 +855,12 @@ bool card2_game_plain(const char *dir, const char *file)
 	bool ok;
 	int fd;
 
-	if (snprintf(path, sizeof path, "%s/%s", dir, file) >= (int)sizeof path) return false;
-	if ((fd = card2io_open(path, O_RDONLY, 0)) < 0) return false;
+	if (snprintf(path, sizeof path, "%s/%s", dir, file) >= (int)sizeof path) return CARD2_GAME_REFUSED;
+	if ((fd = card2io_open(path, O_RDONLY, 0)) < 0)
+		return errno == ENOENT ? CARD2_GAME_GONE : CARD2_GAME_REFUSED;
 	close(fd);
-	if (!sheet_is(file)) return true;
-	if (!(names = malloc(sizeof *names))) return false;
+	if (!sheet_is(file)) return CARD2_GAME_PLAIN;
+	if (!(names = malloc(sizeof *names))) return CARD2_GAME_REFUSED;
 	names->n = 0;
 	names->outside = false;
 	sheet_read(dir, file, names, 0);
@@ -852,5 +869,5 @@ bool card2_game_plain(const char *dir, const char *file)
 		ok = snprintf(path, sizeof path, "%s/%s", dir, names->name[k]) < (int)sizeof path &&
 		     card2io_stat(path, &st) == 0 && S_ISREG(st.st_mode);
 	free(names);
-	return ok;
+	return ok ? CARD2_GAME_PLAIN : CARD2_GAME_REFUSED;
 }

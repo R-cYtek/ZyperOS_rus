@@ -600,14 +600,19 @@ static void links(systems_cfg *s)
 	      "nothing written on the system card");
 
 	/* A start, and a sheet read */
-	CHECK(card2_game_plain(at("ext4/roms/Game Boy"), "Fifo (World).gb") == false,
+	CHECK(card2_game_plain(at("ext4/roms/Game Boy"), "Fifo (World).gb") == CARD2_GAME_REFUSED,
 	      "a start of a FIFO under a game's name: refused");
-	CHECK(card2_game_plain(at("ext4/roms/Game Boy"), "Link (World).gb") == false,
+	CHECK(card2_game_plain(at("ext4/roms/Game Boy"), "Link (World).gb") == CARD2_GAME_REFUSED,
 	      "a start of a game that is a link: refused");
-	CHECK(card2_game_plain(at("ext4/roms/PlayStation"), "Disc (World).cue") == false,
+	CHECK(card2_game_plain(at("ext4/roms/PlayStation"), "Disc (World).cue") == CARD2_GAME_REFUSED,
 	      "a start of a sheet that names a FIFO: refused");
-	CHECK(card2_game_plain(at("ext4/roms/PlayStation"), "Good (World).cue"),
+	CHECK(card2_game_plain(at("ext4/roms/PlayStation"), "Good (World).cue") == CARD2_GAME_PLAIN,
 	      "a start of a plain sheet with its plain track: on");
+	CHECK(card2_game_plain(at("ext4/roms/PlayStation"), "Missing (World).cue") == CARD2_GAME_GONE,
+	      "the launch file itself gone: read the card again");
+	CHECK(card2io_unlink(at("ext4/roms/PlayStation/Disc (World).bin")) == 0 &&
+	      card2_game_plain(at("ext4/roms/PlayStation"), "Disc (World).cue") == CARD2_GAME_REFUSED,
+	      "the sheet still there but its track gone: refuse without reading the card again");
 	CHECK(sheet_reads(at("ext4/roms/PlayStation"), "Stuck (World).cue"),
 	      "a sheet that is a FIFO is never waited on");
 	CHECK(port_plan_made("Stuck Port.sh", "Stuck Port"),
@@ -835,6 +840,61 @@ static void kept(systems_cfg *s)
 		CHECK(!card2_keep_load(keep, &k, &got), "a byte changed: not used");
 		snprintf(cmd, sizeof cmd, "cp '%s.whole' '%s' && printf x >> '%s'", keep, keep, keep);
 		CHECK(system(cmd) == 0 && !card2_keep_load(keep, &k, &got), "something after its end: not used");
+	}
+
+	/* A file well formed and with its correct sum, but with a game entry
+	 * that the listing could never have written. */
+	{
+		card2_shelf *sh = card2_listing_find(&l, "GBA");
+		game_entry *e = &sh->list.items[0], valid = *e;
+
+		e->dir = (unsigned short)strlen(e->file);
+		CHECK(card2_keep_save(keep, &k, &l) && !card2_keep_load(keep, &k, &got),
+		      "dir at the end of a path: not used");
+		*e = valid;
+		e->dir = 1;
+		CHECK(card2_keep_save(keep, &k, &l) && !card2_keep_load(keep, &k, &got),
+		      "dir not at a slash: not used");
+		*e = valid;
+		e->apart = (unsigned short)strlen(e->title) + 1;
+		CHECK(card2_keep_save(keep, &k, &l) && !card2_keep_load(keep, &k, &got),
+		      "apart outside the title: not used");
+		*e = valid;
+		e->card = 0;
+		CHECK(card2_keep_save(keep, &k, &l) && !card2_keep_load(keep, &k, &got),
+		      "a system card game in a second card listing: not used");
+		*e = valid;
+		e = &sh->both.items[0]; valid = *e;
+		e->card = 2;
+		CHECK(card2_keep_save(keep, &k, &l) && !card2_keep_load(keep, &k, &got),
+		      "an invalid card in the apart list: not used");
+		*e = valid;
+		CHECK(card2_keep_save(keep, &k, &l), "kept in the current format");
+		if ((f = fopen(keep, "r+b"))) {
+			uint32_t version = 0;
+			uint64_t sum = 14695981039346656037ULL;
+			long start = (long)strlen("ZYC2KEEP\n"), end = file_size(keep) - (long)sizeof sum;
+
+			fseek(f, start, SEEK_SET);
+			fwrite(&version, sizeof version, 1, f);
+			/* A version mismatch even with a correct sum. */
+			fseek(f, start, SEEK_SET);
+			for (long i = start; i < end; i++) sum = (sum ^ (unsigned char)fgetc(f)) * 1099511628211ULL;
+			fseek(f, end, SEEK_SET);
+			fwrite(&sum, sizeof sum, 1, f);
+			fclose(f);
+		}
+		CHECK(!card2_keep_load(keep, &k, &got), "a different format version with a correct sum: not used");
+	}
+	/* The old file under an unchanged key cannot survive a failed save. */
+	{
+		char failed[sizeof keep + 5];
+
+		snprintf(failed, sizeof failed, "%s.new", keep);
+		CHECK(card2_keep_save(keep, &k, &l) && mkdir(failed, 0755) == 0, "kept, but .new cannot be opened");
+		CHECK(!card2_keep_save(keep, &k, &l) && !card2_keep_load(keep, &k, &got) && file_size(keep) < 0,
+		      "a failed save invalidates the older file under the same key");
+		CHECK(rmdir(failed) == 0, "the save path free again");
 	}
 
 	/* what the launcher changes keeps the kept listing as the shelves have it */

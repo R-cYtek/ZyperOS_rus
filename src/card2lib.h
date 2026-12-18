@@ -135,7 +135,7 @@ bool card2_keep_key_of(const card2_state *st, const char *systems_path, card2_ke
 bool card2_keep_key_same(const card2_keep_key *a, const card2_keep_key *b);
 /* `l` kept at `path` under `k`, replaced whole (a rename); a listing with
  * folders it could not read removes what was kept instead. False when
- * nothing was kept. */
+ * nothing was kept; any previous file is removed on failure. */
 bool card2_keep_save(const char *path, const card2_keep_key *k, const card2_listing *l);
 /* The listing kept at `path`, when its key is `want` and the file is whole;
  * false, `out` empty, otherwise */
@@ -263,6 +263,11 @@ const char *card2_card_name(int card);
  * them out of the folder. The listing lists no link and no FIFO; this is
  * the card as it is when the game would start, since the core opens these
  * files by their paths itself. */
-bool card2_game_plain(const char *dir, const char *file);
+typedef enum {
+	CARD2_GAME_PLAIN,
+	CARD2_GAME_GONE,     /* the launch path itself no longer exists */
+	CARD2_GAME_REFUSED,  /* unsafe file, unreadable or a bad disc sheet */
+} card2_game_check;
+card2_game_check card2_game_plain(const char *dir, const char *file);
 
 #endif
