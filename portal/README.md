@@ -131,8 +131,10 @@ claude mcp add --transport http zyper-board https://zyperos.com/board/mcp
 
 Then run `/mcp` in Claude Code and choose the server to sign in.
 
-- **Read the Board** (always): search, one item, your work, a version's
-  plan, an rc's tests, and (maintainers) what waits for review.
+- **Read the Board** (always): search, one item (with its comments,
+  Helpful votes, and links to its pictures and videos), your work, a
+  version's plan, an rc's tests, and (maintainers) what waits for review and
+  what became of your drafts (waiting, ran with its link, or dropped).
 - **Change things** (always): claim, comment, post, Works / Still broken,
   and (maintainers) plan a version, area, Needs design, Done means. A
   maintainer's public changes (comments, posts, accept, close, merge,
