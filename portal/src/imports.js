@@ -9,6 +9,9 @@ import { planVersion } from "./plans.js";
 import { page, notFound } from "./pages/layout.js";
 
 const FROM = { discord: "Discord", github: "GitHub" };
+// Where an item started, as a link while that page is there: the repository's
+// GitHub issues are turned off, so an issue's address would not open
+export const sourceUrl = r => r.origin_url && !(r.origin_provider === "github" && /\/issues\/\d+/.test(r.origin_url)) ? r.origin_url : "";
 // The tracker's own items: no link, never shown as a source
 const TRACKER = "tracker";
 
@@ -95,7 +98,7 @@ export async function draftsPage(req, env) {
   return page({ title: "Drafts", person: p, body: html`<a class="back" href="/board/inbox">‹ To review</a><h1>Drafts</h1>
 <p class="sub">${rows.length} moved here from Discord and GitHub. Edit each one, then publish it or discard it. Nobody else sees them.</p>
 ${rows.map(r => html`<form method="post" action="${`/board/inbox/${r.id}/draft`}" class="ibx stack">
-<p class="meta">${r.kind === "bug" ? "Bug" : "Idea"} · ${FROM[r.origin_provider] ? html`from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]} · <a href="${r.origin_url}">source</a>` : "from the tracker"}</p>
+<p class="meta">${r.kind === "bug" ? "Bug" : "Idea"} · ${FROM[r.origin_provider] ? html`from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]}${sourceUrl(r) ? html` · <a href="${sourceUrl(r)}">source</a>` : ""}` : "from the tracker"}</p>
 <label for="${"t" + r.id}">Title</label><input id="${"t" + r.id}" name="title" value="${r.title}" maxlength="120">
 <label for="${"b" + r.id}">Text</label><textarea id="${"b" + r.id}" name="body" class="short">${r.body}</textarea>
 <div class="ibtn"><button class="btn pri" name="action" value="publish">Publish</button>
@@ -126,5 +129,5 @@ export async function saveDraft(req, env, id) {
 
 export function originLine(r) {
   if (!r.origin_provider || !FROM[r.origin_provider]) return "";
-  return html`<p class="small">from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]}${r.origin_url ? html` · <a href="${r.origin_url}">where it started</a>` : ""}</p>`;
+  return html`<p class="small">from ${r.origin_name || "someone"} on ${FROM[r.origin_provider]}${sourceUrl(r) ? html` · <a href="${sourceUrl(r)}">where it started</a>` : ""}</p>`;
 }
