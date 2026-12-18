@@ -7,6 +7,7 @@ import { json } from "./http.js";
 import { now, addEvent, putSetting } from "./db.js";
 import { touch } from "./claims.js";
 import { notify } from "./notify.js";
+import { tellPr } from "./discord.js";
 
 const LINK = /^\s*(fixes|part of)\s+(?:https?:\/\/)?zyperos\.com\/board\/(\d+)\b/gim;
 export function parseLinks(body) {
@@ -148,7 +149,7 @@ async function onPull(env, ctx, p, action) {
       .bind(n, l.n, l.rel, pstate, sha, mergedAt)),
     db.prepare("UPDATE prs SET state = ?, merge_sha = ?, merged_at = ? WHERE number = ? AND manual = 1").bind(pstate, sha, mergedAt, n),
   ]);
-  await keepUnlinked(db, p, mine.length > 0, pstate, sha, mergedAt);
+  await keepUnlinked(env, p, mine.length > 0, pstate, sha, mergedAt);
   // A PR is activity on a claim only when its author is on that claim
   const author = p.user && await db.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(String(p.user.id)).first();
   if (author) for (const l of mine) await touch(db, l.n, author.person_id);
@@ -163,12 +164,16 @@ async function onPull(env, ctx, p, action) {
 // A PR from outside (not the repo's owner, members or collaborators, not a
 // bot) with no Board item waits in the review queue; once linked it leaves
 const INSIDE = ["OWNER", "MEMBER", "COLLABORATOR"];
-async function keepUnlinked(db, p, linked, state, sha, mergedAt) {
+async function keepUnlinked(env, p, linked, state, sha, mergedAt) {
+  const db = env.DB;
   const outside = p.user && p.user.type !== "Bot" && !INSIDE.includes(p.author_association);
   if (linked || !outside) return db.prepare("DELETE FROM unlinked_prs WHERE number = ?").bind(p.number).run();
+  const seen = await db.prepare("SELECT 1 FROM unlinked_prs WHERE number = ?").bind(p.number).first();
   await db.prepare(`INSERT INTO unlinked_prs (number, title, url, author_id, author_login, state, merge_sha, merged_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(number) DO UPDATE SET title = excluded.title, state = excluded.state, merge_sha = excluded.merge_sha, merged_at = excluded.merged_at`)
     .bind(p.number, String(p.title || "").slice(0, 200), String(p.html_url || ""), String(p.user.id), String(p.user.login || "").slice(0, 60), state, sha, mergedAt, now()).run();
+  // #mod-log hears of it once, when it first arrives
+  if (!seen) await tellPr(env, p.number, p.title, p.user.login).catch(e => console.error("mod-log", e.message));
 }
 
 // The review queue's Link: a maintainer's link from a PR to an item. It
