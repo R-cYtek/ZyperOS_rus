@@ -79,3 +79,12 @@ describe("the pack", () => {
     expect(h).toContain("Test 1 on the R36S");
   });
 });
+
+describe("the Founding Pack toy", () => {
+  it("is hidden: only the people who have it see it, and others see no sign of it", async () => {
+    const [c, p] = await signedIn("joshua");
+    expect(await text(await call("/board/me", { cookie: c }))).not.toContain("Founding Pack");
+    await giveToy(env, ctx, p, "founding");
+    expect(await text(await call("/board/me", { cookie: c }))).toMatch(/class="toy got"[^]*?Founding Pack/);
+  });
+});

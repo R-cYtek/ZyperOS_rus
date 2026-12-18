@@ -35,7 +35,8 @@ export const TOYS = {
   stick: { name: "Stick", why: "Tested 5 handhelds" },
   tag: { name: "Collar Tag", why: "Your first PR merged", big: true },
   gold: { name: "Gold Ball", why: "Top 3 of a season", big: true },
-  founding: { name: "Founding Pack", why: "Helped before the Board" },
+  // Hidden: shows only for the people who have it
+  founding: { name: "Founding Pack", why: "Helped before the Board", hidden: true },
   duck: { name: "Squeaky Duck", why: "Found a crash", secret: true, big: true },
 };
 

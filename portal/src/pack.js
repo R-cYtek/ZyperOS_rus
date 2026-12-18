@@ -68,7 +68,7 @@ export async function packBlock(env, personId, { own = false, maint = false } = 
 ${own && t.held ? html`<p class="small">${bone(12)} ${t.held} more on the way: they count once they are confirmed.</p>` : ""}
 ${next ? html`<div class="next"><p>Next: <b>${next.name}</b> at ${next.at} bones</p><span class="bar" role="img" aria-label="${`${t.all} of ${next.at} bones`}"><i style="${`width:${Math.min(100, Math.round(t.all * 100 / next.at))}%`}"></i></span>
 <ul>${gates.map(([w, ok]) => html`<li class="${ok ? "y" : ""}">${mark(ok ? "gold" : "lock", 12)} ${w}</li>`)}</ul></div>` : html`<p class="small">The top rank. Thank you for all of it.</p>`}
-<h2 class="sm">Toy box</h2><div class="toys">${Object.entries(TOYS).map(([k, x]) => {
+<h2 class="sm">Toy box</h2><div class="toys">${Object.entries(TOYS).filter(([k, x]) => !x.hidden || toys.has(k)).map(([k, x]) => {
     const got = toys.has(k);
     return html`<div class="${got ? "toy got" : "toy"}" title="${got || !x.secret ? x.why : "A secret toy"}">${mark(got ? k : "lock", 22)}<b>${got || !x.secret ? x.name : "???"}</b><span>${got || !x.secret ? x.why : "A secret toy"}</span></div>`;
   })}</div>
