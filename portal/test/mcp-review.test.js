@@ -117,3 +117,28 @@ describe("limits everywhere", () => {
     expect(last.status).toBe(400);
   });
 });
+
+describe("reaching the session drafts", () => {
+  const addDraft = (mid, id) => env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, 'Claude Code', 'comment', ?, 'Comment on it', ?, 1)")
+    .bind(mid, JSON.stringify({ id, body: "Hi" }), id).run();
+  it("To review links them with their count, and the top bar counts them", async () => {
+    const { m, mid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    await addDraft(mid, id);
+    const h = await (await call("/board/inbox", { cookie: m })).text();
+    expect(h).toContain('<a class="btn pri" href="/board/inbox/sessions">From your sessions · 1</a>');
+    expect(h).not.toContain("Nothing to review");
+    expect(h).toMatch(/<a class="pill" href="\/board\/inbox">To review <b>1<\/b><\/a>/);
+  });
+  it("with none waiting, a quiet link still opens the page", async () => {
+    const { m } = await maintTool();
+    const h = await (await call("/board/inbox", { cookie: m })).text();
+    expect(h).toContain('<a class="small" href="/board/inbox/sessions">From your sessions</a>');
+    expect(h).toContain("Nothing to review");
+  });
+  it("a moderator without drafts of their own sees no sessions link", async () => {
+    const [c, id] = await signedIn("mod");
+    await env.DB.prepare("UPDATE people SET is_mod = 1, mod_checked_at = ? WHERE id = ?").bind(Date.now(), id).run();
+    expect(await (await call("/board/inbox", { cookie: c })).text()).not.toContain("/board/inbox/sessions");
+  });
+});

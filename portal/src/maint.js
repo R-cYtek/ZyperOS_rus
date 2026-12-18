@@ -38,7 +38,11 @@ export async function inboxPage(req, env, url) {
   const askList = repList + (asks.length ? html`<section class="mesec"><h2>Asks to close <span class="cnt">${asks.length}</span></h2><ul class="minis">${asks.map(x => html`<li><a class="mini" href="${`/board/${x.id}`}"><span class="ti">${x.title}</span><span class="minimeta">#${x.id} · the reporter asks to close it</span></a></li>`)}</ul></section>` : "");
   const drafts = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'draft'").first()).n;
   const draftLink = drafts ? html`<p><a class="btn" href="/board/inbox?drafts=1">Drafts to publish · ${drafts}</a></p>` : "";
-  if (!rows.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${draftLink}${askList}${asks.length || reps.length ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>`}` });
+  // A maintainer's coding tools' public changes, waiting for them (src/mcp/drafts.js)
+  const sess = p.roles.has("maint") ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(p.id).first()).n : -1;
+  const sessLink = sess > 0 ? html`<p><a class="btn pri" href="/board/inbox/sessions">From your sessions · ${sess}</a></p>`
+    : sess === 0 ? html`<p><a class="small" href="/board/inbox/sessions">From your sessions</a></p>` : "";
+  if (!rows.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${sessLink}${draftLink}${askList}${asks.length || reps.length || sess > 0 ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>`}` });
   const i = Math.min(Math.max(0, Number(url.searchParams.get("i") || 0)), rows.length - 1);
   const r = await requestById(env.DB, rows[i].id);
   const who = r.person_id ? await env.DB.prepare("SELECT * FROM people WHERE id = ?").bind(r.person_id).first() : null;
@@ -50,7 +54,7 @@ export async function inboxPage(req, env, url) {
   const like = wants || (await findSimilar(env, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
   const a = path => `/board/inbox/${r.id}/${path}`;
   return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
-<p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${draftLink}${askList}
+<p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${sessLink}${draftLink}${askList}
 <article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a></p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
