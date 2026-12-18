@@ -35,8 +35,12 @@ export async function createRequest(db, fields) {
   return r.id;
 }
 
-// Votes that count: people not blocked and seasoned (src/trust.js)
-export const VOTES = `(SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id AND ${COUNTS_NOW})`;
+// Votes that count: people not blocked and seasoned (src/trust.js); a vote
+// from the old Discord and GitHub threads counts at once, while it waits for
+// its person (pending_interest) and after they sign in (imported)
+export const VOTES = `((SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id
+    AND (${COUNTS_NOW} OR (v.imported = 1 AND p.blocked = 0 AND p.deleted_at IS NULL)))
+  + (SELECT COUNT(*) FROM pending_interest w WHERE w.request_id = r.id AND w.vote = 1))`;
 const COUNTS = `${VOTES} AS votes`;
 const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged`;
 export const requestById = (db, id, viewerId = 0) =>
