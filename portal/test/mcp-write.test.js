@@ -47,6 +47,14 @@ describe("public changes", () => {
     expect((await tool(tok, s.id, "comment", { id, body: "Same on my Brick." })).isError).toBeFalsy();
     expect((await one("SELECT body FROM comments")).body).toBe("Same on my Brick.");
   });
+  it("a step that no longer applies names the status as people read it", async () => {
+    const [c] = await signedIn("joshua");
+    const tok = await toolToken(c); const s = await session(tok);
+    const id = await request({ status: "progress" });
+    const r = await tool(tok, s.id, "works", { id });
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toBe(`#${id} is In progress now, so this no longer applies.`);
+  });
   it("post shows similar items first, and posts with confirm", async () => {
     const [c] = await signedIn("joshua");
     await request({ status: "accepted", title: "Wi-Fi drops after sleep on the R36S", kind: "bug" });

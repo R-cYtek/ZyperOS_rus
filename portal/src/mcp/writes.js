@@ -15,6 +15,7 @@ import { works, broken } from "../requests.js";
 import { setPlan } from "../plans.js";
 import { sendNew } from "../pages/new.js";
 import { NEEDS } from "../asks.js";
+import { STATUS } from "../pages/parts.js";
 
 const MAX_WAITING = 200;
 const OPEN = ["new", "accepted", "progress", "ready"];
@@ -73,7 +74,7 @@ export async function runCall(env, ctx, person, client, name, a) {
   // The item must still be where the change makes sense (a draft may be old)
   if (STEP[name]) {
     const r = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(n(a.id)).first();
-    if (!r || !STEP[name].includes(r.status)) return { error: r ? `#${n(a.id)} is ${r.status} now, so this no longer applies.` : "Not found." };
+    if (!r || !STEP[name].includes(r.status)) return { error: r ? `#${n(a.id)} is ${STATUS[r.status] || r.status} now, so this no longer applies.` : "Not found." };
   }
   // Done means: the number in the list, as get_item shows it, to that line's id
   if (name === "done_item" && a.tick) {
