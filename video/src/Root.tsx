@@ -20,6 +20,8 @@ import { TU, TU2 } from "./trimui/timeline";
 import { H as R112_H, Reddit112, Reddit112Props, W as R112_W } from "./r112/Reddit112";
 import { R112, R112B } from "./r112/timeline";
 import { TH as R112_TH, Thumb112, TW as R112_TW } from "./r112/Thumb";
+import { H as R36112_H, R36112, R36112Props, W as R36112_W } from "./r36-112/R36112";
+import { R36 as R36_112 } from "./r36-112/timeline";
 
 /** The footage index (video/footage/takes.py) and the device's screen rect (video/device) */
 const load = async () => {
@@ -97,6 +99,12 @@ const r112Meta: CalculateMetadataFunction<Reddit112Props> = async ({ props: give
   if (!given.draft) check(props.footage, [...R112.clips, ...R112B.clips]);
   return { props: { footage: props.footage, draft: given.draft } };
 };
+/** The R36S 1.1.2 video's: the R36S room and the family layer, every clip inside its take */
+const r36112Meta: CalculateMetadataFunction<R36112Props> = async () => {
+  const props = await load();
+  check(props.footage, R36_112.clips);
+  return { props: { footage: props.footage } };
+};
 const posterMeta: CalculateMetadataFunction<PosterProps> = async ({ props }) => ({ props: { ...props, ...(await load()) } });
 
 const empty = { footage: {}, device: { image: "", width: 2000, height: 2400, screen: { x: 0, y: 0, w: 1, h: 1 } } };
@@ -136,5 +144,8 @@ export const Root: React.FC = () => (
       height={R112_H} defaultProps={{ footage: {} } as Reddit112Props} calculateMetadata={r112Meta} />
     {/* Its YouTube thumbnail, 1280x720 */}
     <Still id="Thumb112" component={Thumb112} width={R112_TW} height={R112_TH} />
+    {/* ZyperOS 1.1.2 for the R36S and its family, for r/R36S: the R36S room, 4:5 (src/r36-112) */}
+    <Composition id="R36112" component={R36112} durationInFrames={R36_112.total} fps={FPS} width={R36112_W}
+      height={R36112_H} defaultProps={{ footage: {} } as R36112Props} calculateMetadata={r36112Meta} />
   </>
 );

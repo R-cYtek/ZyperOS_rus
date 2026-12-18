@@ -1063,6 +1063,15 @@ shots('brick-up112', [(PS1, ['--update'], 2000, update_state('1.1.1', 'state ava
                       (PS1, ['--update'], 2200, update_state('1.1.2', 'state uptodate\ninstalled 1.1.2\nother 1.1.1\nkind system\n'))],
       card=V11, device=BRICK)
 
+# The R36S 1.1.2 video (src/r36-112): Wi-Fi File Transfer on an R36S with a USB
+# Wi-Fi adapter (the Brick's take on the R36S's profile), and System Update on
+# an R36S on 1.1.1 offered 1.1.2 (the size of 1.1.2's r36s-system.zpk)
+TAKES['r36-hare'] = {**TAKES['brick-wifi'], 'device': R36}
+shots('r36-up112', [(PS1, ['--update'], 2000, update_state('1.1.1', 'state available\ndownload 410853720\n' + UP_111)),
+                    (PS1, ['--update'], 1700, update_state('1.1.1', 'state ready\n' + UP_111)),
+                    (PS1, ['--update'], 2200, update_state('1.1.2', 'state uptodate\ninstalled 1.1.2\nother 1.1.1\nkind system\n'))],
+      card=V11, device=R36)
+
 # ---- running them --------------------------------------------------------------
 def write_last(card, tag, game):
     (card / 'ZyperOS/.last').write_text(f'{tag}\n{game}\n')
