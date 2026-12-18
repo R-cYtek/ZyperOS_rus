@@ -395,7 +395,11 @@ Diatom's.
   linux-firmware has it (https://git.kernel.org/pub/scm/linux/kernel/git/
   firmware/linux-firmware.git at c46910a, `aic/aic8800d80`, v6.9.1.1),
   under AIC's own license (`LICENSES/LICENSE.aic` there), which lets the
-  image carry it unchanged: `package/aic8800-firmware`.
+  image carry it unchanged: `package/aic8800-firmware`. Its transmit
+  power file, `aic_userconfig_8800d80.txt`, is AIC's in the form the A523
+  BSP's driver reads (one value a line, "AIC USERCONFIG 2022/0803/1707"),
+  as https://github.com/shenmintao/aic8800d80 at 139780f has it in
+  `fw/aic8800D80`, kept in the package's folder.
 - **BlueZ**'s hciattach with an `aic` type for the AIC8800's Bluetooth
   (GPL-2.0-or-later, as BlueZ): the vendor commands and their values are
   facts from **Allwinner's** own support for the chip in their Tina SDK's

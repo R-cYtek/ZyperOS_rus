@@ -6,7 +6,10 @@ config BR2_PACKAGE_AIC8800_FIRMWARE
 	  v6.9.1.1, at its commit c46910a, tag 20261124), into
 	  /lib/firmware/aic8800d80, the folder the A523 BSP's AIC8800 driver
 	  is told to read it from (aic8800_bsp's aic_fw_path). AIC's license
-	  (LICENSE.aic) lets the image carry it unchanged.
+	  (LICENSE.aic) lets the image carry it unchanged. Its transmit
+	  power file (aic_userconfig_8800d80.txt) is AIC's in the form this
+	  driver reads, one value a line, as package/aic8800 has it, kept
+	  here: linux-firmware's has five a line, which the driver misreads.
 
 	  linux-firmware's own package here predates these files, so they
 	  come from a folder mounted at /smartpros-aic (SMARTPROS_AIC in the
