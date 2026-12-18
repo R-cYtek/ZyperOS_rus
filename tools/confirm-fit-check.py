@@ -146,8 +146,8 @@ def main():
     for f in fails:
         print("FAIL " + f)
     if not fails:
-        print("check-confirm: 46 questions in 8 languages on %s: side by side, nothing cut, nothing "
-              "sliding" % ", ".join(DEVICES))
+        print("check-confirm: %d questions in %d languages on %s: side by side, nothing cut, nothing "
+              "sliding" % (QUESTIONS, len(LANGS), ", ".join(DEVICES)))
     return 1 if fails else 0
 
 
