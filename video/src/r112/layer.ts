@@ -23,10 +23,10 @@ const ROWS: { ids: string[]; foot: number }[] = [
 /** The poster: they stand from frame 0, and
  * each hops on its shelf half a beat after the one before, its name lit while it does */
 const ORDER = ["pixel2", "r36s", "rgb20s", "g350", "brick", "brickpro", "rg35xxsp", "smartpro", "smartpros"];
-const hopAt = (id: string) => 0.5 + ORDER.indexOf(id) * 0.5;
+const hopAt = (id: string) => 0.05 + ORDER.indexOf(id) * 0.4;
 const fall = (id: string, sc: SceneR, b: number) => {
   if (sc.id !== "open") return { show: true, dy: 0, lit: false };
-  const k = (b - hopAt(id)) / 0.5;
+  const k = (b - hopAt(id)) / 0.4;
   if (k < 0 || k >= 1) return { show: true, dy: 0, lit: k >= 1 };
   return { show: true, dy: [0, -16, -26, -16, -6, 0][Math.floor(k * 6)], lit: true };
 };
@@ -63,7 +63,7 @@ function kinSlots(b: number): Slot[] {
   const total = hands.reduce((a, h) => a + h.w * KS, 0), gap = (W - total) / (hands.length + 1);
   let x = gap;
   return hands.map((hand, i) => {
-    const at = 0.25 + i * 0.5, k = stepped(clamp((b - at) / 0.4, 0, 1), 6);
+    const at = 0.1 + i * 0.3, k = stepped(clamp((b - at) / 0.3, 0, 1), 6);
     const dy = b < at ? 0 : [-90, -60, -30, 0, -8, 0, 0][Math.round(k * 6)];
     const sl = { hand, x: Math.round(x), y: KIN_FOOT - hand.h * KS + dy, cx: x + (hand.w * KS) / 2, foot: KIN_FOOT, show: b >= at, s: KS };
     x += hand.w * KS + gap;
@@ -137,7 +137,7 @@ export function drawLayerFront(c: Ctx, n: Now) {
   }
   if (sc.layer === "kin") {
     for (const s of kinSlots(b)) if (s.show) centred(c, s.hand.name, s.cx, s.foot + 56, 34, C.cream, 700);
-    if (b >= 1.75) centred(c, "And the clone boards", W / 2, 950, 48, C.lime, 700);
+    if (b >= 1) centred(c, "And the clone boards", W / 2, 950, 48, C.lime, 700);
     // the pills, in rows, centred
     c.font = `700 34px ${UI}`;
     const pw = CLONES.map((t) => c.measureText(t).width + 40), rows: number[][] = [[0, 1, 2], [3, 4], [5]];
@@ -145,7 +145,7 @@ export function drawLayerFront(c: Ctx, n: Now) {
       const tw = row.reduce((a, i) => a + pw[i], 0) + 18 * (row.length - 1);
       let x = (W - tw) / 2;
       row.forEach((i) => {
-        const at = 2 + i * 0.4, y = 1000 + r * 86;
+        const at = 1.2 + i * 0.3, y = 1000 + r * 86;
         if (b >= at) {
           const pop = [0.6, 1.12, 1][Math.min(2, Math.floor((b - at) * 10))];
           c.save(); c.translate(x + pw[i] / 2, y + 30); c.scale(pop, pop);

@@ -547,7 +547,7 @@ function bandIcon(c: Ctx, kind: NonNullable<SceneTU["icon"]>, b: number, t: numb
     if (b >= 5.5) { c.font = `700 26px ${PIX}`; c.fillStyle = C.grey; c.fillText("Undo", X - 36, Y + 52); }
   } else if (kind === "trophy") {
     const s = pop(1);
-    if (s > 0) q6(c, icon("trophy"), X, Y, q, s);
+    if (s > 0) q6(c, icon("trophy"), X, Y, 5, s);
     if (b >= 1.3) [[-70, -50], [70, -40], [-60, 50], [66, 56]].forEach(([dx, dy], i) => sparkle(c, X + dx, Y + dy, Math.floor(((b - 1.3) * 6 + i) % 5), 6, i % 2 ? C.lime : C.cream));
   } else if (kind === "crate") {
     const open = b >= 2 ? Math.min(3, Math.floor((b - 2) * 10)) : 0;
@@ -570,9 +570,13 @@ function bandIcon(c: Ctx, kind: NonNullable<SceneTU["icon"]>, b: number, t: numb
       const w = [30, 22, 18, 14, 10][i];
       c.fillStyle = col; c.fillRect(x, Y - 11, w, 22); x += w;
     });
-  } else if (kind === "shield") {
-    q6(c, icon("shield"), X, Y, 9);
-    if (b >= 2) { const s = [2, 1.4, 1][Math.min(2, Math.floor((b - 2) * 10))]; q6(c, icon("tick"), X, Y - 4, 8, s); }
+  } else if (kind === "lock") {
+    // the padlock pops in and settles
+    const s = pop(1);
+    if (s > 0) q6(c, icon("lock"), X, Y - (b < 1.6 ? 6 : 0), 5, s);
+  } else if (kind === "sd") {
+    const s = pop(1);
+    if (s > 0) q6(c, icon("sd"), X, Y, 5, s);
   } else if (kind === "boost") {
     for (let i = 0; i < 4; i++) {
       const x = X - 70 + i * 36, h = 24 + i * 22, y = Y + 50 - h;
@@ -618,13 +622,13 @@ export function drawOver(c: Ctx, n: Now, v: View) {
     c.beginPath(); c.moveTo(gx, s.y); c.lineTo(gx + 90, s.y); c.lineTo(gx - s.h * 0.5 + 90, s.y + s.h); c.lineTo(gx - s.h * 0.5, s.y + s.h); c.fill();
     c.restore();
   }
+
   // the laptop: a drive appears on it (flash drive)
   if (R.laptop && sc.id === "drive" && b >= 0.6) {
     const L = videoRect(v, R.laptop);
     const pk = Math.floor((b - 0.6) * 12), s2 = [0, 0.6, 1.25, 1][Math.min(pk, 3)];
-    q6(c, icon("drive"), L.x + L.w * 0.8, L.y + L.h * 0.3, v.sc, s2);
-  }
-  if (sc.layer) return;
+    q6(c, icon("drive"), L.x + L.w * 0.8, L.y + L.h * 0.45, Math.max(2, Math.round(v.sc / 2)), s2);
+  }  if (sc.layer) return;
   drawBand(c, n);
 }
 
