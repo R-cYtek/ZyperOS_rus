@@ -6,24 +6,15 @@ import { page, notFound } from "./pages/layout.js";
 import { RANKS, TOYS, rankOf, totals, facts, takeBack } from "./bones.js";
 import { latestRun, quests } from "./runs.js";
 import { planChoices } from "./plans.js";
+import { TOY_ART } from "./gen/pixel.js";
 
-// Zyper's things on the Board's pixel grid ("o": the shade along an edge)
-const ART = {
-  bone: ".##..........##.\n####........####\n#####......#####\n.##############.\n.#############o.\n#####......####o\n####........###o\n.oo..........oo.",
-  ball: "..####..\n.##..##.\n##.##.##\n#.####.#\n#.####.#\n##.##.##\n.##..##.\n..####..",
-  frisbee: "..######..\n.########.\n##..##..##\n##########\n.########.\n..######..",
-  rope: "##......##\n###....###\n.##.##.##.\n..##..##..\n.##.##.##.\n###....###\n##......##",
-  duck: "...###...\n..#####..\n..##.###.\n...####..\n.#######.\n#########\n.#######.",
-  stick: "##.......\n.##......\n..###....\n....##.#.\n.....###.\n......###\n.......##",
-  tag: "..####..\n.#....#.\n.######.\n########\n########\n########\n.######.",
-  gold: "...#...\n..###..\n#######\n.#####.\n.##.##.\n##...##",
-  founding: ".#...#.\n##...##\n...#...\n.#####.\n#######\n#######\n.#####.",
-  lock: "..###..\n.#...#.\n.#...#.\n#######\n###.###\n###.###\n#######",
-};
+// Zyper's things on the Board's pixel grid: res/pixel/toys/ ("x": the shade
+// along an edge), shared with the launcher and the site
+const ART = TOY_ART;
 export function mark(name, size = 16) {
-  const rows = ART[name].split("\n"), h = rows.length, w = rows[0].length;
+  const rows = ART[name], h = rows.length, w = rows[0].length;
   let d = "", o = "";
-  rows.forEach((r, y) => { for (let x = 0; x < w; x++) { if (r[x] === "#") d += `M${x} ${y}h1v1H${x}z`; else if (r[x] === "o") o += `M${x} ${y}h1v1H${x}z`; } });
+  rows.forEach((r, y) => { for (let x = 0; x < w; x++) { if (r[x] === "X") d += `M${x} ${y}h1v1H${x}z`; else if (r[x] === "x") o += `M${x} ${y}h1v1H${x}z`; } });
   return raw(`<svg class="pxm" viewBox="0 0 ${w} ${h}" width="${Math.round(size * w / h)}" height="${size}" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="${d}"/>${o ? `<path fill="currentColor" fill-opacity=".55" d="${o}"/>` : ""}</svg>`);
 }
 const bone = s => mark("bone", s);

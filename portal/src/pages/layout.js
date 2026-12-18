@@ -54,7 +54,7 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 ${raw(HEADER_HTML)}
 <div class="wrap0">${bar(person, crumb)}</div>
 <main class="wrap">${body}</main>
-<footer class="wrap foot"><a href="/board/privacy">Privacy</a> · <a href="https://github.com/tarikbc/ZyperOS">Code</a></footer>
+<footer class="wrap foot"><a href="/board/developers">For developers</a> · <a href="/board/privacy">Privacy</a> · <a href="https://github.com/tarikbc/ZyperOS">Code</a></footer>
 <script src="/board/site-header.js" defer></script>
 <script src="${"/board/board.js?v=" + ASSET_V.js}" defer></script>
 </body>
