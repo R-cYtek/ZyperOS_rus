@@ -1,5 +1,5 @@
 title: BatleXP G350 Custom Firmware: ZyperOS, Install, What Works
-description: ZyperOS 1.1.2 has a release image for the BatleXP G350: its two panels, how to install it, and what works on it, from testers' units.
+description: ZyperOS 1.1.2 has a release image for the BatleXP G350: its two panels, USB Wi-Fi adapters, how to install it, and what works on it.
 summary: The G350's own release image: its two panels, and what works on it.
 card: Its own release image, from ZyperOS 1.1.2.
 device: g350
@@ -9,7 +9,7 @@ family: More
 since: 1.1.2
 version: 1.1.2
 published: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-19
 image: BatleXP G350
 guides: zyperos-guide, zyperos-systems-and-folders, zyperos-controls-and-saves
 ---
@@ -38,24 +38,27 @@ guides: zyperos-guide, zyperos-systems-and-folders, zyperos-controls-and-saves
     <tr><th scope="row">Rumble</th><td>[yes] Its motor, at every level, quiet at the start</td></tr>
     <tr><th scope="row">Sound</th><td>[yes] Its speaker, and the headphone jack, switching cleanly between them</td></tr>
     <tr><th scope="row">USB cable</th><td>[yes] File Transfer and Flash Drive over a USB-A to USB-C cable from a computer</td></tr>
+    <tr><th scope="row">Wi-Fi</th><td>[yes] A USB Wi-Fi adapter on its USB-C port, with MENU &gt; Connections &gt; USB Accessories set to On: Wi-Fi, Wi-Fi File Transfer, Sync, NES Player 2 and the Link Cable</td></tr>
+    <tr><th scope="row">Second card</th><td>[yes] A card of games in its second slot joins your shelves</td></tr>
+    <tr><th scope="row">32-bit ports</th><td>[yes] PortMaster's 32-bit ports start</td></tr>
     <tr><th scope="row">Screen Colors</th><td>[yes] On a tester's unit</td></tr>
     <tr><th scope="row">Charging</th><td>[yes] Charging shows, and the charging screen while it is off</td></tr>
     <tr><th scope="row">Charge limit, side lights</th><td>[no] It charges through a chip of its own, which no software can limit, and it has a green power LED, no side lights</td></tr>
-    <tr><th scope="row">Panel 1</th><td>[yes] For rev-1 boards, from their stock tree: one line on the card picks it</td></tr>
+    <tr><th scope="row">Panel 1</th><td>[yes] For rev-1 boards, from their stock tree: ZyperOS Installer's Panel step picks it</td></tr>
   </tbody>
 </table>
 </div>
 
 <h2>Install ZyperOS on the G350</h2>
 <ol class="steps">
-  <li>Open ZyperOS Installer on your computer with a microSD card in it, and pick BatleXP G350, then the card.</li>
-  <li>Choose Erase and install.</li>
+  <li>Open ZyperOS Installer on your computer, or on your Android phone with a USB card reader, with a microSD card in it, and pick BatleXP G350, then the card.</li>
+  <li>Pick your unit's screen panel on the Panel step (Panel 0 or Panel 1), and choose Erase and install.</li>
   <li>Put the card in the TF1/INT slot and turn the G350 on.</li>
-  <li>If the screen stays black, your unit may have the other panel: on a computer, open g350-boot.txt on the card's G350BOOT drive and take the # off zy_panel=1.</li>
+  <li>If the screen stays black, your unit has the other panel: install again and pick the other one. An update keeps your pick.</li>
 </ol>
 
 <h2 id="questions">Questions</h2>
 <h3>Does ZyperOS run on the BatleXP G350?</h3>
-<p>Yes, from ZyperOS 1.1.2, on an image of its own. Its screen, keys, sticks, rumble, sound, charging and USB File Transfer work on testers' units.</p>
+<p>Yes, from ZyperOS 1.1.2, on an image of its own. Its screen, keys, sticks, rumble, sound, charging, USB Wi-Fi adapters and USB File Transfer work.</p>
 <h3>My G350's screen stays black. What do I do?</h3>
-<p>It may have the other panel. Open g350-boot.txt on the card's G350BOOT drive and take the # off zy_panel=1.</p>
+<p>It has the other panel. Install again with ZyperOS Installer, and pick the other one on the Panel step.</p>

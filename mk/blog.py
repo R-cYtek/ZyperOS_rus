@@ -568,8 +568,8 @@ HREQUIRED = ("title", "description", "summary", "published", "updated", "crumb",
 # The hub's groups, in the site's order of handhelds: TrimUI, the R36S, GKD, the rest
 FAMILIES = (("TrimUI", "TrimUI"), ("R36S", "The R36S family"), ("GKD", "GKD"), ("More", "More handhelds"))
 HUB_TITLE = "Handhelds ZyperOS Runs On: TrimUI, R36S Family, GKD Pixel 2"
-HUB_DESC = ("Every handheld ZyperOS runs on: the TrimUI Brick and Smart Pro, the R36S and its clones, R36S Plus "
-            "and R36H, the GKD Pixel 2, the G350 and the RGB20S.")
+HUB_DESC = ("Every handheld ZyperOS runs on: TrimUI Brick and Smart Pro, the R36S, its clones, R36S Plus and R36H, "
+            "GKD Pixel 2, BatleXP G350, RGB20S and RG35XX SP.")
 # The hub's own order of those groups: the R36S family last
 HUB_ORDER = ("TrimUI", "GKD", "More", "R36S")
 # A handheld with no model of its own wears this one's poster
