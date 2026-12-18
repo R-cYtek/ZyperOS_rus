@@ -36,6 +36,11 @@ p { text-wrap: pretty; }
 .hero-copy { position: relative; z-index: 1; padding-bottom: 26px; }
 .compatibility { display: flex; align-items: center; gap: 10px; margin-bottom: 30px; font-size: 13px; color: var(--text-soft); }
 .compatibility > span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-ink); }
+/* The hero's h1 is its line of handhelds, in the small type above the big
+ * words; the big words are a paragraph, in the type h1 had */
+h1.compatibility { align-items: flex-start; font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: normal; max-width: 60ch; }
+h1.compatibility > span { flex: none; margin-top: .55em; }
+.hero-title { font-size: clamp(72px, 7.6vw, 112px); line-height: .99; letter-spacing: -.075em; font-weight: 600; }
 .hero-description { margin-top: 28px; font-size: 18px; line-height: 1.7; color: var(--text-soft); letter-spacing: -.025em; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 28px; margin-top: 32px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 24px; min-height: 56px; padding: 16px 23px; border-radius: 14px; font-size: 15px; font-weight: 600; text-decoration: none; transition: box-shadow 180ms, transform 180ms var(--ease); }
@@ -67,6 +72,8 @@ p { text-wrap: pretty; }
 .picks { --px-mm: 1.1px; display: flex; align-items: flex-end; gap: 22px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: 10px 12px 4px; }
 .picks::-webkit-scrollbar { display: none; }
 /* While the row scrolls, its edges fade: there is more to either side */
+.picks.dragging { scroll-snap-type: none; }
+.picks.dragging, .picks.dragging * { cursor: grabbing; }
 .picks.scrolls { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 /* Centred while they fit, and scrolling from the start once they don't */
 .picks > :first-child { margin-left: auto; }
@@ -89,6 +96,7 @@ p { text-wrap: pretty; }
 .motion-control:hover { color: var(--text); }
 .motion-symbol { width: 12px; font-size: 12px; }
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--edge); padding-block: 38px 28px; gap: 8px 28px; }
+.fact-icon { display: block; width: 40px; height: 40px; margin-bottom: 14px; image-rendering: pixelated; }
 .facts strong { font-size: 43px; line-height: 1.2; font-weight: 600; letter-spacing: -.065em; }
 .facts strong span { font-size: 27px; margin-left: 3px; }
 .facts p { margin-top: 7px; font-size: 13px; color: var(--text-soft); }
@@ -205,11 +213,18 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 .feature-copy { padding: 32px 32px 28px; }
 .feature-copy p { font-size: 14px; color: var(--text-soft); margin-top: 12px; max-width: 43ch; }
 .feature-achievements > img { margin-top: auto; width: calc(100% - 64px); align-self: center; border-radius: 14px 14px 0 0; border: 1px solid var(--edge); border-bottom: 0; }
+.feature-sync { grid-column: 1 / -1; flex-direction: row; align-items: flex-end; }
+.feature-sync .feature-copy { flex: 1; align-self: center; }
+.feature-sync > img { width: 46%; margin: 32px 32px 0 0; border-radius: 14px 14px 0 0; border: 1px solid var(--edge); border-bottom: 0; }
 .browser-frame { margin: auto 32px 0; border: 1px solid var(--edge); border-bottom: 0; border-radius: 14px 14px 0 0; overflow: hidden; }
 .browser-frame > img { width: 100%; }
 .browser-bar { display: flex; align-items: center; gap: 5px; padding: 10px 12px; background: var(--ground); }
 .browser-bar i { width: 5px; height: 5px; border: 1px solid var(--text-dim); border-radius: 50%; }
 .browser-bar span { font-size: 9px; color: var(--text-dim); text-align: center; flex: 1; padding-right: 30px; }
+.art-lineup { max-width: 1180px; margin: 0 auto 56px; }
+.art-lineup img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.step-icon { display: block; width: 36px; height: 36px; margin-bottom: 10px; image-rendering: pixelated; }
+.questions-side .art-room { display: block; width: 100%; max-width: 440px; height: auto; margin-top: 36px; border-radius: 18px; image-rendering: pixelated; }
 .install-section { padding-block: 88px 38px; background: var(--surface); color: var(--text); }
 .eric-credit { padding-block: 52px; background: var(--surface); }
 .eric-credit-layout { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; gap: 48px; }
@@ -261,6 +276,7 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
   .nav-links { gap: 18px; }
   .hero { min-height: 610px; }
   h1 { font-size: 86px; }
+  .hero-title { font-size: 86px; }
   .hero-description { font-size: 16px; }
   .actions { gap: 18px; }
   .screen-story { gap: 32px; grid-template-columns: 2fr 1fr; }
@@ -285,8 +301,9 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
   .nav a { font-size: 12px; }
   .hero { grid-template-columns: 1fr; padding-top: 50px; padding-bottom: 25px; }
   .hero-copy { padding-bottom: 0; }
-  .compatibility { margin-bottom: 26px; font-size: 12px; }
+  .compatibility, h1.compatibility { margin-bottom: 26px; font-size: 12px; }
   h1 { font-size: clamp(76px, 16vw, 108px); }
+  .hero-title { font-size: clamp(76px, 16vw, 108px); }
   .hero-description { margin-top: 24px; font-size: 15px; }
   .actions { margin-top: 26px; gap: 24px; }
   .button { font-size: 13px; min-height: 52px; padding: 14px 18px; gap: 18px; }
@@ -300,6 +317,8 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
   .motion-control { font-size: 10px; }
   .facts { grid-template-columns: repeat(2, 1fr); gap: 25px 20px; padding-top: 26px; }
   .facts strong { font-size: 35px; }
+  .fact-icon { width: 32px; height: 32px; margin-bottom: 10px; }
+  .questions-side .art-room { max-width: 320px; margin-top: 24px; }
   .facts p { font-size: 11px; }
   .facts .fact-note { margin-top: 0; }
   .tour-section { margin-top: 26px; padding-block: 56px 35px; }
@@ -350,6 +369,8 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
   .feature-copy p { font-size: 13px; }
   .browser-frame { margin-inline: 24px; }
   .feature-achievements > img { width: calc(100% - 48px); }
+  .feature-sync { flex-direction: column; align-items: stretch; }
+  .feature-sync > img { width: calc(100% - 48px); margin: 0 auto; }
   .install-section { padding-block: 55px 24px; }
   .eric-credit { padding-block: 36px; }
   .eric-credit-layout { grid-template-columns: 100px minmax(0, 1fr); gap: 24px; align-items: start; }

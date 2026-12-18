@@ -45,6 +45,10 @@
 .feature-detail > summary:hover .feature-label strong { color: var(--accent-ink); }
 .feature-detail > summary > .feature-number { font-size: 11px; font-weight: 400; color: var(--text-dim); align-self: start; padding-top: 5px; font-variant-numeric: tabular-nums; transform: none; }
 .feature-label { display: grid; gap: 4px; }
+.feature-label-icon { display: flex; align-items: center; gap: 18px; }
+.chapter-icon { flex: none; width: 40px; height: 40px; image-rendering: pixelated; }
+.feature-label > .feature-words { display: grid; gap: 4px; font-size: inherit; color: inherit; font-weight: inherit; }
+.feature-words > span { font-size: 12px; color: var(--text-dim); font-weight: 400; }
 .feature-label strong { font-size: 19px; font-weight: 600; letter-spacing: -.025em; }
 .feature-label > span { font-size: 12px; color: var(--text-dim); font-weight: 400; }
 .feature-plus { text-align: center; font-size: 25px; font-weight: 400; }
@@ -86,7 +90,10 @@
   .feature-index-heading > p { margin-top: 16px; }
   .feature-detail > summary { grid-template-columns: 24px 1fr 22px; gap: 10px; padding-block: 21px; }
   .feature-label strong { font-size: 16px; }
-  .feature-label > span { font-size: 11px; }
+  .feature-label > span, .feature-words > span { font-size: 11px; }
+  .feature-label > .feature-words { font-size: inherit; }
+  .chapter-icon { width: 32px; height: 32px; }
+  .feature-label-icon { gap: 12px; }
   .feature-detail > summary > .feature-number { font-size: 10px; padding-top: 3px; }
   .feature-detail-body { grid-template-columns: 1fr; padding: 0 0 28px; gap: 24px; }
   .feature-detail-copy h4 { font-size: 14px; margin-bottom: 15px; }

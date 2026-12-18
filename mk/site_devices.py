@@ -14,7 +14,8 @@ versions the page's addresses. Every handheld in the list gets:
   ?device=<id>), drawn to scale, and "In testing" under a test handheld's
   name ("test": true, a handheld with no release yet)
 - its own handheld in Player 2's demo and in the music section
-- its facts and their note, its install note, its FAQ entries
+- its facts and their note, its install note, its FAQ entries, each with
+  a link to its own page ("page": its slug in site/handhelds/)
 - a mark wherever the page offers something it doesn't have yet (an
   element's data-needs="<key>", the key in its "missing"; only the chosen
   handheld's shows), on the systems it
@@ -86,11 +87,16 @@ def load(path):
                 fail(f"{d['id']}: its model has no {key}")
         if len(d["facts"]) != 3:
             fail(f"{d['id']}: three facts, beside the page's own fourth")
+        for f in d["facts"]:
+            if not (ROOT / "site/pixel/icons" / (f.get("icon", "") + ".png")).is_file():
+                fail(f"{d['id']}: the fact {f['value']!r} has no icon in site/pixel/icons (tools/site-pixel-icons.py)")
         d.setdefault("captures", "")
         d.setdefault("test", False)
         for key, empty in (("swap", {}), ("alts", {}), ("missing", {}), ("lines", {}),
                            ("hidden_systems", []), ("faq", [])):
             d.setdefault(key, empty)
+        if d.get("page") and not (ROOT / "site/handhelds" / (d["page"] + ".html")).is_file():
+            fail(f"{d['id']}: page {d['page']} has no site/handhelds/{d['page']}.html")
     return devices
 
 
@@ -200,7 +206,8 @@ def facts(devices):
             f = d["facts"][i]
             unit = f'<span>{esc(f["unit"])}</span>' if f.get("unit") else ""
             note = "<sup>*</sup>" if f.get("note") else ""
-            parts.append(f'<div data-for="{d["id"]}"><strong>{esc(f["value"])}{unit}</strong><p>{esc(f["label"])}{note}</p></div>')
+            icon = f'<img class="fact-icon" src="pixel/icons/{f["icon"]}.png" width="80" height="80" alt="">'
+            parts.append(f'<div data-for="{d["id"]}">{icon}<strong>{esc(f["value"])}{unit}</strong><p>{esc(f["label"])}{note}</p></div>')
     return "\n    ".join(parts)
 
 
@@ -225,6 +232,8 @@ def faq(devices):
         for q in d["faq"]:
             body = "".join(f"<p>{esc(p)}</p>" for p in q["a"])
             link = f'<a href="#{d["id"]}">{esc(q["link"])}</a>' if q.get("link") else ""
+            if d.get("page"):
+                link = f'<p><a href="/handhelds/{d["page"]}/">ZyperOS on the {esc(d["short"])}: how to install it and what works</a></p>' + link
             ident = f' id="{q["id"]}"' if q.get("id") else ""
             out.append(f'<details{ident}><summary>{esc(q["q"])} <span aria-hidden="true">+</span></summary>{body}{link}</details>')
     return "\n      ".join(out)
