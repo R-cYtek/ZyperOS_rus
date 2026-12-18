@@ -7,6 +7,7 @@ import { RANKS, TOYS, rankOf, totals, facts, takeBack } from "./bones.js";
 import { latestRun, quests } from "./runs.js";
 import { planChoices } from "./plans.js";
 import { TOY_ART } from "./gen/pixel.js";
+import { unclaimed } from "./founding.js";
 
 // Zyper's things on the Board's pixel grid: res/pixel/toys/ ("x": the shade
 // along an edge), shared with the launcher and the site
@@ -117,9 +118,12 @@ export async function packPage(req, env) {
   const tab = TABS[url.searchParams.get("tab")] ? url.searchParams.get("tab") : "season";
   const all = (await db.prepare(`SELECT pe.id, pe.name, SUM(b.amount) AS n FROM bones b JOIN people pe ON pe.id = b.person_id
     WHERE ${TABS[tab].where} AND b.status = 'ok' AND pe.blocked = 0 AND pe.deleted_at IS NULL GROUP BY pe.id ORDER BY n DESC, MIN(b.created_at)`).all()).results;
+  // Helpers from before the Board, waiting for their first sign-in
+  all.push(...await unclaimed(db, tab));
+  all.sort((x, y) => y.n - x.n);
   const rows = all.slice(0, 30);
   const ranks = [];
-  for (const r of rows) ranks.push(RANKS[rankOf((await totals(db, r.id)).all, await facts(db, r.id))].name);
+  for (const r of rows) ranks.push(RANKS[r.unclaimed ? rankOf(r.all, r.facts) : rankOf((await totals(db, r.id)).all, await facts(db, r.id))].name);
   const run = tab === "season" ? await latestRun(db) : null;
   const qs = run ? await quests(db, run.version) : [];
   // Your place: where you are, and the bones that pass the next person
@@ -128,13 +132,13 @@ export async function packPage(req, env) {
     : at === 0 ? html`<p class="place">You lead the pack with ${all[0].n} bones ${bone(14)}</p>`
     : html`<p class="place">You're #${at + 1} with ${all[at].n} bones. ${all[at - 1].n - all[at].n + 1} more to pass ${all[at - 1].name}.</p>`;
   // The podium: first in the middle, second on its left, third on its right
-  const step = (i, cls) => rows[i] ? html`<a class="${`step ${cls}${p && p.id === rows[i].id ? " you" : ""}`}" href="${`/board/u/${rows[i].id}`}"><span class="medal">${mark("bone", 26)}</span><b>${rows[i].name}</b><span class="rk">${ranks[i]}</span><span class="b">${bone(14)} ${rows[i].n}</span><span class="plinth">${i + 1}</span></a>` : html`<span class="${`step ${cls} empty`}"></span>`;
+  const step = (i, cls) => rows[i] ? html`<a class="${`step ${cls}${p && p.id === rows[i].id ? " you" : ""}`}"${rows[i].id ? html` href="${`/board/u/${rows[i].id}`}"` : html` title="Joins at their first sign-in"`}><span class="medal">${mark("bone", 26)}</span><b>${rows[i].name}</b><span class="rk">${ranks[i]}</span><span class="b">${bone(14)} ${rows[i].n}</span><span class="plinth">${i + 1}</span></a>` : html`<span class="${`step ${cls} empty`}"></span>`;
   const keep = k => k === "season" ? "/board/pack" : `/board/pack?tab=${k}`;
   return page({ title: "The pack", person: p || null, crumb: "The pack", body: html`<h1>The pack of ${next}</h1>
 <nav class="chips" aria-label="Show">${Object.entries(TABS).map(([k, t]) => html`<a href="${keep(k)}"${k === tab ? html` aria-current="page"` : ""}>${t.label}</a>`)}</nav>
 <p class="sub">${TABS[tab].sub}</p>${place}
 ${rows.length ? html`<div class="podium">${step(1, "second")}${step(0, "first")}${step(2, "third")}</div><!-- /podium -->
-${rows.length > 3 ? html`<ol class="lead">${rows.slice(3).map((r, j) => html`<li class="${p && p.id === r.id ? "you" : ""}"><span class="pos">${j + 4}</span><a class="nm" href="${`/board/u/${r.id}`}"><b>${r.name}</b><span>${ranks[j + 3]}</span></a><span class="b">${bone(14)} ${r.n}</span></li>`)}</ol>` : ""}`
+${rows.length > 3 ? html`<ol class="lead">${rows.slice(3).map((r, j) => html`<li class="${p && p.id === r.id ? "you" : ""}"><span class="pos">${j + 4}</span><a class="nm"${r.id ? html` href="${`/board/u/${r.id}`}"` : html` title="Joins at their first sign-in"`}><b>${r.name}</b><span>${ranks[j + 3]}${r.unclaimed ? " · from before the Board" : ""}</span></a><span class="b">${bone(14)} ${r.n}</span></li>`)}</ol>` : ""}`
   : html`<p class="small">${tab === "season" ? "Nobody has bones this season yet." : "Nobody has bones here yet."}</p>`}
 <p class="small">At the release, everyone with bones this season goes into the release's thanks, and the top 3 get the Gold Ball.</p>
 ${run ? html`<h2 class="sm">Fetch quests for ${run.version}</h2>${qs.length ? html`<div class="quests">${qs.map(q => html`<a class="q" href="${`/board/t/${run.version}?hh=${encodeURIComponent(q.handheld)}`}"><b>${bone(14)}&times;2 Test ${q.n} on the ${q.handheld}</b><span>${q.title}. Nobody ran it there yet.</span></a>`)}</div>`

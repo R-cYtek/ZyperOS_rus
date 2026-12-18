@@ -78,6 +78,7 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
   ["GET", /^\/board\/v\/([\w.]+)$/, (req, env, ctx, m) => versionPage(req, env, m[0])],
   ["POST", /^\/board\/admin\/founding$/, (req, env) => founding.importFounding(req, env)],
+  ["POST", /^\/board\/admin\/past$/, (req, env) => founding.importPast(req, env)],
   ["GET", /^\/board\/founding$/, (req, env) => founding.foundingPage(req, env)],
   ["POST", /^\/board\/founding$/, (req, env) => founding.setFounding(req, env)],
   ["GET", /^\/board\/discord$/, (req, env) => discord.discordPage(req, env)],
@@ -160,7 +161,7 @@ const board = {
       if (r.status !== 404) return withBoardHeader(r);
     }
     // GitHub's webhook and the import carry their own proof (a signature, a token)
-    if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return page({ title: "Not from the Board", status: 403, person: null, body: html`<h1>That did not come from the Board</h1><p class="sub">Go back to the Board's page and try again from there.</p><p><a href="/board">Back to the Board</a></p>` });
+    if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|admin\/past|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return page({ title: "Not from the Board", status: 403, person: null, body: html`<h1>That did not come from the Board</h1><p class="sub">Go back to the Board's page and try again from there.</p><p><a href="/board">Back to the Board</a></p>` });
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);

@@ -67,7 +67,7 @@ export async function rankFor(db, personId) {
 }
 
 // A new rank: the Discord role follows, and rank 4 and up is a shout-out
-async function checkRank(env, ctx, personId) {
+export async function checkRank(env, ctx, personId) {
   const p = await env.DB.prepare("SELECT rank_role FROM people WHERE id = ?").bind(personId).first();
   const i = await rankFor(env.DB, personId), name = RANKS[i].name;
   if (!p || p.rank_role === name) return;
