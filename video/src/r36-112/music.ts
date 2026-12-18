@@ -8,16 +8,9 @@
  * theme 4-7, lower 8-11, the full band 12-23, a break 24-27, the finale
  * 28-31, the end from 32, the last hit on beat 4 of bar 36.
  */
-export const TRACK_R36 = {
-  file: "interstellar-fleet-1-short.wav",
-  title: "Interstellar Fleet 1",
-  artist: "Zane Little Music",
-  license: "CC BY 4.0",
-  page: "https://opengameart.org/content/interstellar-fleet-1",
-  bpm: 130,
-  startS: 0,
-  gain: 0.53,
-};
+import { BEAT, SONGS } from "../kit/songs";
+
+export const TRACK_R36 = SONGS.interstellarFleet1Short;
 
 /** 13.85 frames at 130 BPM */
-export const BEAT_R36 = (60 * 30) / TRACK_R36.bpm;
+export const BEAT_R36 = BEAT(TRACK_R36);

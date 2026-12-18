@@ -87,6 +87,10 @@ TAKES.update({
                           ('sync-handheld-paired', 1400), ('sync-page-up-to-date', 2200)], {'ZYPEROS_SHOT_SYNC_PEER': 'Pixel 2 7F2A'}),
     # ...and the Pixel 2's side of it, a picture for its screen in the room
     'p2-sync': ('pixel2', [('sync-incoming', 2000), ('sync-handheld-paired', 2000)], {'ZYPEROS_SHOT_SYNC_PEER': 'R36S 1A2B'}),
+    # The second card on the R36S: the question, its games joined, Storage's
+    # Second Card tab, a game's Card row
+    'r36-card2': ('r36s', [('ask-card2-ask-top', 1700), ('card2-pop-joined', 1400), ('storage-card2', 2000),
+                           ('card2-info-second', 1600)], {}),
     'r36-twosaves': ('r36s', [('sync-loading-getting', 2200), ('sync-conflict', 3200)], {}),
     'r36-led': ('r36s', [('r36x-led-page', 4000)], {}),
     'r36-battery': ('r36s', [('r36x-batt-row-bars', 1100), ('r36x-batt-list-0', 400), ('r36x-batt-list-1', 600),

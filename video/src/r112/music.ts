@@ -13,17 +13,9 @@
  * 48-55 of the cut are the theme and the lower part again, 56-67 the full
  * band, 68-75 the finale, and the last hit is beat 4 of bar 76.
  */
-export const TRACK_R112 = {
-  file: "interstellar-fleet-1-long.wav",
-  title: "Interstellar Fleet 1",
-  artist: "Zane Little Music",
-  license: "CC BY 4.0",
-  page: "https://opengameart.org/content/interstellar-fleet-1",
-  bpm: 130,
-  startS: 0,
-  /** -11.5 LUFS: 4.6 dB over the tour's Leap, so 0.53 where Leap sat at 0.9 */
-  gain: 0.53,
-};
+import { BEAT, SONGS } from "../kit/songs";
+
+export const TRACK_R112 = SONGS.interstellarFleet1Long;
 
 /** 13.85 frames at 130 BPM */
-export const BEAT_R112 = (60 * 30) / TRACK_R112.bpm;
+export const BEAT_R112 = BEAT(TRACK_R112);

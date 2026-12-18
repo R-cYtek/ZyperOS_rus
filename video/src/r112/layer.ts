@@ -6,7 +6,8 @@
  * (Reddit112.tsx lays the pictures from `layerPics` over the screens). The
  * back canvas is drawn under the pictures, the front one over them.
  */
-import { HANDS, Hand } from "./hand";
+import { Hand } from "../kit/hands";
+import { centred as centredKit, put as putKit, rowSlots, screenOf, shelf as shelfKit, wall as wallKit, WALL } from "../kit/shelves";
 import { C, clamp, Ctx } from "./pixel";
 import { R112, SceneR, SCENES_R } from "./timeline";
 import { drawBand, H, Now, PIX, stepped, W } from "./world";
@@ -32,18 +33,8 @@ const fall = (id: string, sc: SceneR, b: number) => {
 };
 type Slot = { hand: Hand; x: number; y: number; cx: number; foot: number; show: boolean; s: number; lit?: boolean };
 function lineup(sc: SceneR, b: number): Slot[] {
-  const out: Slot[] = [];
-  for (const row of ROWS) {
-    const hands = row.ids.map((id) => HANDS[id]);
-    const total = hands.reduce((a, h) => a + h.w * S, 0), gap = (W - total) / (hands.length + 1);
-    let x = gap;
-    for (const hand of hands) {
-      const f = fall(hand.id, sc, b);
-      out.push({ hand, x: Math.round(x), y: row.foot - hand.h * S + f.dy, cx: x + (hand.w * S) / 2, foot: row.foot, show: f.show, s: S, lit: f.lit });
-      x += hand.w * S + gap;
-    }
-  }
-  return out;
+  return ROWS.flatMap((row) => rowSlots(row.ids, row.foot, S, W, (id) => fall(id, sc, b).dy)
+    .map((sl) => ({ ...sl, show: fall(sl.hand.id, sc, b).show, lit: fall(sl.hand.id, sc, b).lit })));
 }
 
 /** The pictures over the handhelds' screens: each one's own home */
@@ -51,7 +42,7 @@ export function layerPics(n: Now): Pic[] {
   const { sc, b } = n;
   const slots = sc.layer === "lineup" ? lineup(sc, b) : sc.layer === "kin" ? kinSlots(b) : [];
   return slots.filter((s) => s.show).map((s) => ({
-    src: `img/hh/home-${s.hand.id}.png`, x: s.x + s.hand.scr.x * s.s, y: s.y + s.hand.scr.y * s.s, w: s.hand.scr.w * s.s, h: s.hand.scr.h * s.s,
+    src: `img/hh/home-${s.hand.id}.png`, ...screenOf(s),
   }));
 }
 
@@ -59,41 +50,20 @@ export function layerPics(n: Now): Pic[] {
 /* ---------- the R36S card's kin ("kin"): three handhelds on one shelf, then the clone boards ---------- */
 const KS = 2, KIN = ["r36splus", "r36h", "r46h"], KIN_FOOT = 770;
 function kinSlots(b: number): Slot[] {
-  const hands = KIN.map((id) => HANDS[id]);
-  const total = hands.reduce((a, h) => a + h.w * KS, 0), gap = (W - total) / (hands.length + 1);
-  let x = gap;
-  return hands.map((hand, i) => {
+  const drop = (i: number) => {
     const at = 0.1 + i * 0.3, k = stepped(clamp((b - at) / 0.3, 0, 1), 6);
-    const dy = b < at ? 0 : [-90, -60, -30, 0, -8, 0, 0][Math.round(k * 6)];
-    const sl = { hand, x: Math.round(x), y: KIN_FOOT - hand.h * KS + dy, cx: x + (hand.w * KS) / 2, foot: KIN_FOOT, show: b >= at, s: KS };
-    x += hand.w * KS + gap;
-    return sl;
-  });
+    return { show: b >= at, dy: b < at ? 0 : [-90, -60, -30, 0, -8, 0, 0][Math.round(k * 6)] };
+  };
+  return rowSlots(KIN, KIN_FOOT, KS, W, (id) => drop(KIN.indexOf(id)).dy).map((sl, i) => ({ ...sl, show: drop(i).show }));
 }
 /** The clone boards the R36S card has rows for (the 1.1.2 notes), a pill each, half a beat apart from beat 4 */
 const CLONES = ["R36XX", "K36", "R36 Ultra", "Soy Sauce (Y3506)", "G80C and G80CA", "R36S-V12 clones"];
 const UI = '"ZyMenu", Lexend, sans-serif';
 
 /* ---------- the back: the wall, the shelves, the handhelds ---------- */
-const WALL = "#22262f";
-function wall(c: Ctx) {
-  c.fillStyle = WALL; c.fillRect(0, 0, W, H);
-  c.fillStyle = "#2b303d"; for (let x = 12; x < W; x += 36) c.fillRect(x, 0, 3, H);
-}
-/** A wooden shelf board across the frame, its top at y, two brackets under it */
-function shelf(c: Ctx, y: number, x0 = 24, x1 = W - 24) {
-  c.fillStyle = "rgba(0,0,0,.3)"; c.fillRect(x0 + 6, y + 18, x1 - x0, 8);
-  c.fillStyle = "#8a5a3b"; c.fillRect(x0, y, x1 - x0, 14);
-  c.fillStyle = "#a87250"; c.fillRect(x0, y, x1 - x0, 2);
-  c.fillStyle = "#5c3a26"; c.fillRect(x0, y + 12, x1 - x0, 2);
-  c.fillStyle = "#3e271a"; [x0 + 30, x1 - 42].forEach((x) => c.fillRect(x, y + 14, 12, 16));
-}
-/** A handheld's sprite at s video pixels an art pixel, with its shadow on the shelf */
-function put(c: Ctx, slot: Slot) {
-  const im = slot.hand.sprite();
-  c.fillStyle = "rgba(0,0,0,.28)"; c.fillRect(Math.round(slot.x + 4 * slot.s), slot.foot - slot.s, Math.round((slot.hand.w - 6) * slot.s), 2 * slot.s);
-  c.drawImage(im, 0, 0, slot.hand.w, slot.hand.h, slot.x, Math.round(slot.y), slot.hand.w * slot.s, slot.hand.h * slot.s);
-}
+const wall = (c: Ctx) => wallKit(c, W, H);
+const shelf = (c: Ctx, y: number) => shelfKit(c, y, 24, W - 24);
+const put = putKit;
 
 export function drawLayerBack(c: Ctx, n: Now) {
   const { sc, b } = n;
@@ -111,12 +81,8 @@ export function drawLayerBack(c: Ctx, n: Now) {
 }
 
 /* ---------- the front: the names, the title, the band ---------- */
-const centred = (c: Ctx, text: string, x: number, y: number, size: number, color: string, weight = 700) => {
-  c.font = `${weight} ${size}px ${PIX}`;
-  c.textAlign = "center"; c.fillStyle = "#000"; c.fillText(text, x + 3, y + 3);
-  c.fillStyle = color; c.fillText(text, x, y);
-  c.textAlign = "left";
-};
+const centred = (c: Ctx, text: string, x: number, y: number, size: number, color: string, weight = 700) =>
+  centredKit(c, text, x, y, size, color, PIX, weight);
 
 export function drawLayerFront(c: Ctx, n: Now) {
   const { sc, b } = n;

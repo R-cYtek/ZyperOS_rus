@@ -1,7 +1,7 @@
 /**
  * The handhelds ZyperOS runs on, in pixel art, one art pixel a millimetre, as
  * the R36S and TrimUI launch videos drew theirs: the Brick and the Smart Pro
- * (./pixel.ts, the TrimUI video's), the R36S and the GKD Pixel 2 (the R36S
+ * (../trimui/pixel.ts, the TrimUI video's), the R36S and the GKD Pixel 2 (the R36S
  * video's, ../r36s/pixel.ts), and here the others, each from its own
  * src/device/<id>_model.c millimetres (its flat drawing's body, glass,
  * screen, keys and sticks, and its colours): the BatleXP G350, the Powkiddy
@@ -11,10 +11,12 @@
  * the shoulders are left out, a clean outline, as the Brick's.
  *
  * Each comes with its sprite's size and its lit screen's rectangle in it, so
- * the video lays the launcher's own home over the screen.
+ * a video lays the launcher's own home over the screen (img/hh/home-<id>.png,
+ * kit/README.md says how to shoot one). A new handheld: draw it here from its
+ * model file, add it to HANDS, shoot its home.
  */
 import { pixel2 as p2Sprite, P2, r36s as r36Sprite, SCR as R36SCR, R36_H, R36_W } from "../r36s/pixel";
-import { brick, BRICK_H, BRICK_W, BSCR, C, disc, dpad, mk, roundKey, rr, smartpro, SP_H, SP_W, SSCR } from "./pixel";
+import { brick, BRICK_H, BRICK_W, BSCR, C, disc, dpad, mk, roundKey, rr, smartpro, SP_H, SP_W, SSCR } from "../trimui/pixel";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Hand = { id: string; name: string; sprite: () => HTMLCanvasElement; w: number; h: number; scr: Rect };

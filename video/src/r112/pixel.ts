@@ -8,6 +8,7 @@
  * Zyper's head (res/web/zyper.svg's polygons) and Zyper whole (src/stickhero.c's
  * Try It hero, the same shapes and colours on its 48 x 42 cells).
  */
+import { KIT_ICONS } from "../kit/icons";
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -319,6 +320,8 @@ export function laptop(open: number) {
 /* ---------- small things ---------- */
 type Icon = [string[], Record<string, string>];
 export const ICONS: Record<string, Icon> = {
+  // the shared, redrawn ones (../kit/icons.ts): trophy, drive, sd, lock
+  ...KIT_ICONS,
   cart: [["#########", "#RRRRRRR#", "#RLLLLLR#", "#RLLLLLR#", "#RRRRRRR#", "#GGGGGGG#", "#G#G#G#G#", "#########"],
     { "#": C.ink, R: "#8f918e", L: C.lime, G: "#6b6e6c" }],
   disc: [["..#####..", ".#SHHSS#.", "#SHSSSSS#", "#SSS#SSS#", "#SS#.#SS#", "#SSS#SSS#", "#SSSSSSS#", ".#SSSSS#.", "..#####.."],
@@ -327,18 +330,6 @@ export const ICONS: Record<string, Icon> = {
     { "#": C.ink, L: "#e090a0" }],
   folder: [["####.......", "#YYY#######", "#YYYYYYYYY#", "#WWWWWWWWW#", "#WWWWWWWWW#", "#WWWWWWWWW#", "#WWWWWWWWW#", "###########"],
     { "#": C.ink, Y: "#d9a63e", W: "#f2d27a" }],
-  // a gold cup with handles, a star, a stem and a wooden base, outlined in its own dark gold (ink vanishes on the band)
-  trophy: [[".....############.....", ".####AAAAAAAAAAAA####.", "#BBBBAAAAAAAAACCCBBBB#", "#B###AAAAAADAACCC###B#", "#B#.#AAAAADDDACCC#.#B#", "#B#.#AAAADDDDDCCC#.#B#", "#B###AAAAADADACCC###B#", "#BBBBAAAAAAAAACCCCCCC#", ".#####BBBBBBBCCC#####.", ".....#BBBBBBBCCC#.....", "......#BBBBBCCC#......", ".......#BBBBBB#.......", "........##BC##........", ".........#BC#.........", "........##BC##........", ".......#BBBBBB#.......", "......#EEEEEEEE#......", "......#FFBBBBFF#......", "......#FFFFFFFF#......", ".......########.......", "......................", "......................"],
-    { "#": "#7a5208", "A": "#fff1a8", "B": "#f2c43c", "C": "#c9891c", "D": "#fffbe6", "E": "#a0643c", "F": "#7a4a2c" }],
-  // a USB flash drive, upright: the silver plug and its two holes, a dark body, a lime label and light
-  drive: [["....########....", "...#ABBBBBBC#...", "...#ABBBBBBC#...", "...#ADDBBDDC#...", "...#ADDBBDDC#...", "...#ABBBBBBC#...", "...#ABBBBBBC#...", "...#ABBBBBBC#...", "..##ABBBBBBC##..", ".#EEEEEEEEEEEE#.", ".#EFFFFFFFFFFG#.", ".#EFFFFFFFFFFG#.", ".#EFFFFFFFFFFG#.", ".#EFFHHHHHHFFG#.", ".#EFFIIIIIIFFG#.", ".#EFFIIIIIIFFG#.", ".#EFFIIIIIIFFG#.", ".#EFFIIIIIIFFG#.", ".#EFFIIIIIIFFG#.", ".#EFFIIIIIIFFG#.", ".#EFFFFFFFFFFG#.", ".#EFFFFFFFFFFG#.", ".#EFFFFJJFFFFG#.", ".#EFFFFFFFFFFG#.", "..#GGGGGGGGGG#..", "...##########..."],
-    { "#": "#8f9396", "A": "#f1f0ea", "B": "#c9c7bc", "C": "#8f8d84", "D": "#3a3d40", "E": "#5a5e62", "F": "#3a3d40", "G": "#26282b", "H": "#dcff7a", "I": "#bef23c", "J": "#bef23c" }],
-  // a microSD card: its gold contacts, the notch on its side, a lime label
-  sd: [["..##############..", ".#AAAAAAAAAAAAAA#.", ".#BCBCBCBCBCBCBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBB#...", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBBBB#.", ".#BEEEEEEEEEEEBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BGGGGGGGGGGGBB#.", ".#BBBBBBBBBBBBBB#.", ".#BBBBBBBBBBBBBB#.", "..##############.."],
-    { "#": "#8f9396", "A": "#4a4d4b", "B": "#2b2d2c", "C": "#f2d27a", "D": "#d9a63e", "E": "#dcff7a", "F": "#bef23c", "G": "#8fb82a" }],
-  // a padlock, for a signed update: the shackle, a lime body, its keyhole
-  lock: [["....................", "....................", "........####........", "......##AAAA##......", ".....#AAAAAAAA#.....", "....#AAAAAAAAAA#....", "...#AAA######AAA#...", "...#AA#......#AA#...", "..#AAA#......#AAA#..", "..#AAA#......#AAA#..", "..#AA##########AA#..", ".#BBBBBBBBBBBBBBBB#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BDDDDDDDDDDDDDDD#.", "..################.."],
-    { "#": "#3a2e08", "A": "#c9c7bc", "B": "#e2ff8a", "C": "#bef23c", "D": "#8fb82a" }],
   shield: [["#########", "#SSSSSSS#", "#SWSSSSS#", "#SSSSSSS#", "#SSSSSSS#", ".#SSSSS#.", ".#SSSSS#.", "..#SSS#..", "...###..."],
     { "#": C.ink, S: "#5ec8f2", W: "#c9eefc" }],
   tick: [["......##", ".....##.", "##..##..", ".####...", "..##...."], { "#": C.lime }],

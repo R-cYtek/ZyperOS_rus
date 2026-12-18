@@ -9,7 +9,7 @@
  */
 import React, { useLayoutEffect, useRef } from "react";
 import { AbsoluteFill, continueRender, delayRender, Img, staticFile } from "remotion";
-import { HANDS } from "./hand";
+import { HANDS } from "../kit/hands";
 import { C } from "./pixel";
 
 export const TW = 1080, TH = 1350;

@@ -6,7 +6,8 @@
  * on its own home, each hopping in turn with its name lit. "clones": the clone
  * boards the R36S card has rows for (the 1.1.2 notes), a pill each.
  */
-import { HANDS, Hand } from "../r112/hand";
+import { Hand } from "../kit/hands";
+import { centred as centredKit, put, rowSlots, screenOf, shelf as shelfKit, wall as wallKit, WALL } from "../kit/shelves";
 import { C, clamp, Ctx } from "./pixel";
 import { R36, SceneR36, SCENES_R36 } from "./timeline";
 import { drawBand, H, Now, PIX, stepped, W } from "./world";
@@ -29,18 +30,8 @@ const hop = (id: string, sc: SceneR36, b: number) => {
   return { dy: [0, -18, -30, -18, -6, 0][Math.floor(k * 6)], lit: true };
 };
 function lineup(sc: SceneR36, b: number): Slot[] {
-  const out: Slot[] = [];
-  for (const row of ROWS) {
-    const hands = row.ids.map((id) => HANDS[id]);
-    const total = hands.reduce((a, h) => a + h.w * S, 0), gap = (W - total) / (hands.length + 1);
-    let x = gap;
-    for (const hand of hands) {
-      const h = hop(hand.id, sc, b);
-      out.push({ hand, x: Math.round(x), y: row.foot - hand.h * S + h.dy, cx: x + (hand.w * S) / 2, foot: row.foot, s: S, lit: h.lit });
-      x += hand.w * S + gap;
-    }
-  }
-  return out;
+  return ROWS.flatMap((row) => rowSlots(row.ids, row.foot, S, W, (id) => hop(id, sc, b).dy)
+    .map((sl) => ({ ...sl, lit: hop(sl.hand.id, sc, b).lit })));
 }
 
 /** The clone boards, a pill each, half a beat apart */
@@ -51,34 +42,13 @@ const UI = '"ZyMenu", Lexend, sans-serif';
 export function layerPics(n: Now): Pic[] {
   const { sc, b } = n;
   if (sc.layer !== "lineup") return [];
-  return lineup(sc, b).map((s) => ({
-    src: `img/hh/home-${s.hand.id}.png`, x: s.x + s.hand.scr.x * s.s, y: s.y + s.hand.scr.y * s.s, w: s.hand.scr.w * s.s, h: s.hand.scr.h * s.s,
-  }));
+  return lineup(sc, b).map((s) => ({ src: `img/hh/home-${s.hand.id}.png`, ...screenOf(s) }));
 }
 
-const WALL = "#22262f";
-function wall(c: Ctx) {
-  c.fillStyle = WALL; c.fillRect(0, 0, W, H);
-  c.fillStyle = "#2b303d"; for (let x = 12; x < W; x += 36) c.fillRect(x, 0, 3, H);
-}
-function shelf(c: Ctx, y: number, x0 = 24, x1 = W - 24) {
-  c.fillStyle = "rgba(0,0,0,.3)"; c.fillRect(x0 + 6, y + 18, x1 - x0, 8);
-  c.fillStyle = "#8a5a3b"; c.fillRect(x0, y, x1 - x0, 14);
-  c.fillStyle = "#a87250"; c.fillRect(x0, y, x1 - x0, 2);
-  c.fillStyle = "#5c3a26"; c.fillRect(x0, y + 12, x1 - x0, 2);
-  c.fillStyle = "#3e271a"; [x0 + 30, x1 - 42].forEach((x) => c.fillRect(x, y + 14, 12, 16));
-}
-function put(c: Ctx, slot: Slot) {
-  const im = slot.hand.sprite();
-  c.fillStyle = "rgba(0,0,0,.28)"; c.fillRect(Math.round(slot.x + 4 * slot.s), slot.foot - slot.s, Math.round((slot.hand.w - 6) * slot.s), 2 * slot.s);
-  c.drawImage(im, 0, 0, slot.hand.w, slot.hand.h, slot.x, Math.round(slot.y), slot.hand.w * slot.s, slot.hand.h * slot.s);
-}
-const centred = (c: Ctx, text: string, x: number, y: number, size: number, color: string, weight = 700, font = PIX) => {
-  c.font = `${weight} ${size}px ${font}`;
-  c.textAlign = "center"; c.fillStyle = "#000"; c.fillText(text, x + 3, y + 3);
-  c.fillStyle = color; c.fillText(text, x, y);
-  c.textAlign = "left";
-};
+const wall = (c: Ctx) => wallKit(c, W, H);
+const shelf = (c: Ctx, y: number) => shelfKit(c, y, 24, W - 24);
+const centred = (c: Ctx, text: string, x: number, y: number, size: number, color: string, weight = 700, font = PIX) =>
+  centredKit(c, text, x, y, size, color, font, weight);
 
 export function drawLayerBack(c: Ctx, n: Now) {
   const { sc, b } = n;

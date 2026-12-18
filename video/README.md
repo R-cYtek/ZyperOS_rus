@@ -398,3 +398,28 @@ cd video && npm run stills:r112
 npx remotion render Reddit112 out/r112/zyperos-1.1.2-raw.mp4 --crf=6 --concurrency=4
 sh scripts/finish-r112.sh DIR
 ```
+
+## ZyperOS 1.1.2 for the R36S, for r/R36S
+
+`src/r36-112/`, `R36112`: what 1.1.2 brings to the R36S and its family, 4:5,
+67 s, on Interstellar Fleet 1's short cut (`src/kit/songs.ts`), in the R36S
+launch video's room. The poster is the R36S family on shelves in pixel art
+(`src/kit/hands.ts`, `src/kit/shelves.ts`), then the clone boards the R36S
+card has rows for, then 1.1.2's R36S features from `footage/r112-shots.py`'s
+`r36-*` takes and takes.py's `r36-hare`, `r36-up112`, `r36-ports`, `r36-home`.
+
+```sh
+python3 video/footage/takes.py r36-home r36-ports r36-hare r36-up112
+python3 video/footage/r112-shots.py r36-sync p2-sync r36-card2 r36-led r36-battery r36-menubutton r36-report r36-same r36-lock
+# the Pixel 2's Sync picture: video/public/stills/p2-sync/sync-incoming.png as img/r36-112/p2-sync.png
+sh video/scripts/prepare-assets.sh          # the short cut of the song
+cd video && npm run stills:r36-112
+npx remotion render R36112 out/r36-112/zyperos-r36s-1.1.2-raw.mp4 --crf=6 --concurrency=4
+sh scripts/finish-r36-112.sh DIR
+```
+
+## The kit
+
+`src/kit/` holds what the videos share: the handhelds in pixel art, the
+shelves, the pixel icons and every measured song. Its README says how to use
+each part in the next video.
