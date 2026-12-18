@@ -339,6 +339,7 @@ input.sr:focus-visible + .btn, .filebtn:focus-within { outline: 3px solid var(--
 .how summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
 .how ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
 .how code { font: 500 13px "IBM Plex Mono", ui-monospace, monospace; }
+.sub code, p > code, .list code { font: 500 .92em "IBM Plex Mono", ui-monospace, monospace; }
 
 /* ---- The status: the step in words, five segments, what comes next ---- */
 .status { margin: 14px 0 6px; padding: 14px 16px 12px; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--edge); }
@@ -1049,3 +1050,9 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 /* A centered empty page: the text box is centered too (.sub has a max width) */
 .lone .sub, .lone p { margin-left: auto; margin-right: auto; }
 .hp.bump .px { animation: rise var(--t-zyper-hop) var(--ease-out); }
+
+/* ---- For developers: Zyper at his laptop beside the title ---- */
+.devhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; }
+.devart { display: block; width: 244px; height: auto; }
+@media (max-width: 640px) { .devhead { grid-template-columns: 1fr; } .devart { order: -1; width: 183px; } }
+

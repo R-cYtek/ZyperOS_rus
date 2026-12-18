@@ -34,6 +34,7 @@ import * as founding from "./founding.js";
 import { refreshJoined, backfillSeasoned } from "./trust.js";
 import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
+import { developersPage } from "./pages/developers.js";
 import { json } from "./http.js";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { mcp } from "./mcp/server.js";
@@ -139,6 +140,7 @@ const ROUTES = [
   ["GET", /^\/board\/signin\/(discord|github|google|apple)\/callback$/, (req, env, ctx, m, url) => oauthCallback(req, env, m[0], url)],
   ["GET", /^\/board\/updates$/, (req, env) => updatesPage(req, env)],
   ["GET", /^\/board\/privacy$/, () => privacyPage()],
+  ["GET", /^\/board\/developers$/, (r, e) => developersPage(e)],
   ["GET", /^\/board\/me\/delete$/, (req, env) => deletePage(req, env)],
   ["POST", /^\/board\/me\/delete$/, (req, env) => deleteAccount(req, env)],
   ["GET", /^\/board\/me$/, (req, env) => mePage(req, env)],
