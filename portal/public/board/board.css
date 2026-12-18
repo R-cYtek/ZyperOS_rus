@@ -1025,3 +1025,24 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .sso.apple:hover { box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--text-dim); }
 /* Apple asks for a white button on a dark page */
 @media (prefers-color-scheme: dark) { .sso.apple { background: #fff; color: #000; border-color: #fff; } }
+/* Your page: each way you sign in, with its logo; the others to add as logo buttons */
+.ways { list-style: none; padding: 0; margin: 0 0 4px; display: grid; gap: 8px; }
+.way { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--ground); }
+.wayic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.wayic svg { width: 20px; height: 20px; }
+.wayic.discord { background: #5865f2; color: #fff; }
+.wayic.github { background: var(--text); color: var(--ground); }
+.wayic.google { background: #fff; border: 1px solid #dadce0; }
+.wayic.apple { background: #000; color: #fff; }
+.wayic.email { background: var(--raised); color: var(--text); }
+.wayic.email .px { width: 18px; height: 18px; }
+@media (prefers-color-scheme: dark) { .wayic.apple { background: #fff; color: #000; } }
+.wayname { display: grid; gap: 1px; min-width: 0; }
+.wayname b { font-size: 15px; }
+.wayname small { color: var(--text-dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linked { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--accent-ink); }
+.linked .px { width: 10px; height: 10px; }
+.box h4 { margin: 18px 0 8px; font-size: 14px; color: var(--text-soft); font-weight: 600; }
+.addways { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sso.small { min-height: 44px; font-size: 15px; gap: 10px; padding: 0 14px; }
+.sso.small svg { width: 20px; height: 20px; }
