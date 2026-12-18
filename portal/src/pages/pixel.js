@@ -9,6 +9,10 @@ const GLYPHS = {
   up: ["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", "..XXX..", "..XXX..", "..XXX.."],
   find: ["..XXXX.....", ".XX..XX....", "XX....XX...", "XX....XX...", ".XX..XX....", "..XXXXXX...", "......XXX..", ".......XXX.", "........XX."],
   mail: ["XXXXXXXXXXX", "XX.......XX", "X.X.....X.X", "X..X...X..X", "X...XXX...X", "X.........X", "X.........X", "XXXXXXXXXXX"],
+  term: ["XXXXXXXXXXX", "X.........X", "X.X.......X", "X..X......X", "X...X.....X", "X..X......X", "X.X..XXXX.X", "X.........X", "XXXXXXXXXXX"],
+  warn: [".....X.....", "....XXX....", "....X.X....", "...XX.XX...", "...X.X.X...", "..XX.X.XX..", "..X..X..X..", ".XX.....XX.", ".X...X...X.", "XXXXXXXXXXX"],
+  x: ["X.....X", ".X...X.", "..X.X..", "...X...", "..X.X..", ".X...X.", "X.....X"],
+  merge: ["X.....X", "X.....X", ".X...X.", "..X.X..", "...X...", "...X...", "...X..."],
   check: ["......X", ".....XX", "X...XX.", "XX.XX..", ".XXX...", "..X....", "......."],
 };
 

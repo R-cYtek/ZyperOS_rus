@@ -64,6 +64,6 @@ describe("meaning", () => {
     await indexRequest(E, a);
     const [c] = await signedIn("joshua");
     const h = await (await call("/board/new", { method: "POST", cookie: c, envOver: f, form: { kind: "bug", title: "Screen stays black after sleep", body: "", handheld: "R36S", found_on: "1.1.1" } })).text();
-    expect(h).toMatch(/\d+% like this/);
+    expect(h).toMatch(/\d+% like yours/);
   });
 });

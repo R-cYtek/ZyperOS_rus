@@ -63,6 +63,27 @@ describe("posting", () => {
     expect(fresh.status).toBe(303);
     expect(await one("SELECT COUNT(*) AS n FROM requests")).toEqual({ n: 2 });
   });
+  it("shows each similar item as a card with a primary This is mine too", async () => {
+    const old = await request({ title: "Swap A/B buttons for the whole system", status: "accepted", handheld: "TrimUI Brick" });
+    const [c] = await signedIn();
+    const t = await (await post(c, { kind: "idea", title: "Swap buttons please", body: "" })).text();
+    expect(t).toContain('<ul class="simc">');
+    expect(t).toContain("Your post: <b>Swap buttons please</b>");
+    expect(t).toContain(`#${old}`);
+    expect(t).toContain("TrimUI Brick");
+    expect(t).toContain('<button class="btn pri full" type="submit">This is mine too</button>');
+    expect(t).toContain("Adds your vote and your details");
+    expect(t).toContain('<div class="orline">or</div>');
+  });
+  it("shows how close a match is as a meter", async () => {
+    const { simCard } = await import("../src/pages/new.js");
+    const card = String(simCard({ id: 4, title: "Black screen", status: "progress", votes: 3, handheld: "", match: 92 }, "<form></form>", true));
+    expect(card).toContain("92% like yours");
+    expect(card.match(/<b class="on"><\/b>/g)).toHaveLength(5);
+    expect(card).toContain("Adds your vote, your details and your logs");
+    expect(String(simCard({ id: 4, title: "B", status: "new", votes: 1, handheld: "", match: 50 }, "", false))).toMatch(/(<b class="on"><\/b>){3}<b class=""><\/b>/);
+    expect(String(simCard({ id: 4, title: "B", status: "new", votes: 1, handheld: "" }, "", false))).not.toContain("like yours");
+  });
   it("needs a title", async () => {
     const [c] = await signedIn();
     expect((await post(c, { title: "  ", body: "x" })).status).toBe(400);
