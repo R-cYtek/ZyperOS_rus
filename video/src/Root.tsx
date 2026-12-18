@@ -17,6 +17,8 @@ import { H as R36_H, R36Launch, R36LaunchProps, W as R36_W } from "./r36s/R36Lau
 import { R36 } from "./r36s/timeline";
 import { H as TU_H, TrimUILaunch, TrimUILaunchProps, W as TU_W } from "./trimui/TrimUILaunch";
 import { TU, TU2 } from "./trimui/timeline";
+import { H as R112_H, Reddit112, Reddit112Props, W as R112_W } from "./r112/Reddit112";
+import { R112, R112B } from "./r112/timeline";
 
 /** The footage index (video/footage/takes.py) and the device's screen rect (video/device) */
 const load = async () => {
@@ -88,6 +90,12 @@ const tuMeta: CalculateMetadataFunction<TrimUILaunchProps> = async ({ props: giv
   if (!given.draft) check(props.footage, clips);
   return { props: { footage: props.footage, draft: given.draft } };
 };
+/** The 1.1.2 Reddit video's: the TrimUI room, the R36S large, every clip inside its take */
+const r112Meta: CalculateMetadataFunction<Reddit112Props> = async ({ props: given }) => {
+  const props = await load();
+  if (!given.draft) check(props.footage, [...R112.clips, ...R112B.clips]);
+  return { props: { footage: props.footage, draft: given.draft } };
+};
 const posterMeta: CalculateMetadataFunction<PosterProps> = async ({ props }) => ({ props: { ...props, ...(await load()) } });
 
 const empty = { footage: {}, device: { image: "", width: 2000, height: 2400, screen: { x: 0, y: 0, w: 1, h: 1 } } };
@@ -122,5 +130,8 @@ export const Root: React.FC = () => (
     {/* ZyperOS on the TrimUI Brick and Smart Pro, the same pixel room, wider, 4:5 for r/trimui (src/trimui) */}
     <Composition id="TrimUILaunch" component={TrimUILaunch} durationInFrames={TU.total} fps={FPS} width={TU_W}
       height={TU_H} defaultProps={{ footage: {} } as TrimUILaunchProps} calculateMetadata={tuMeta} />
+    {/* ZyperOS and 1.1.2, for r/SBCGaming: the TrimUI room and the handhelds on shelves, 4:5 (src/r112) */}
+    <Composition id="Reddit112" component={Reddit112} durationInFrames={R112.total} fps={FPS} width={R112_W}
+      height={R112_H} defaultProps={{ footage: {} } as Reddit112Props} calculateMetadata={r112Meta} />
   </>
 );
