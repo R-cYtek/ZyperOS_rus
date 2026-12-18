@@ -98,3 +98,13 @@ describe("account ages from sign-in", () => {
     expect(await at(y)).toBeLessThanOrEqual(Date.now());
   });
 });
+
+describe("a deleted person", () => {
+  it("no longer counts, even if a vote row is left", async () => {
+    const r = await request({ status: "accepted" });
+    const p = await person("gone");
+    await vote(r, p);
+    await env.DB.prepare("UPDATE people SET deleted_at = 1 WHERE id = ?").bind(p).run();
+    expect(await (await call(`/board/${r}`)).text()).toMatch(/aria-label="Vote"[^>]*>[^]*?<span>0<\/span>/);
+  });
+});

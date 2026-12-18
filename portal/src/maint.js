@@ -1,6 +1,7 @@
 // The maintainer's tools: the New list (accept, merge, close, hide, block)
 // and, on a request, needs design, the area and the "Done means" list.
 import { planField } from "./plans.js";
+import { award, giveToy, revokeAll } from "./bones.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent, identitiesOf, VOTES } from "./db.js";
 import { currentPerson } from "./auth/session.js";
@@ -108,6 +109,11 @@ export async function accept(req, env, ctx, id) {
   if (!p) return notFound();
   await setStatus(env.DB, id, "accepted", "Accepted");
   await notify(env, ctx, id, "Accepted. Your request is on the board now.", { to: "reporter", actor: p.id });
+  // The reporter's first confirmed deed of this request
+  if (r.person_id && r.person_id !== p.id) {
+    await award(env, r.person_id, r.kind === "bug" ? "bug_ok" : "idea_ok", `req:${id}`, 10, { ctx });
+    if (r.kind === "bug") await giveToy(env, ctx, r.person_id, "ball", `req:${id}`);
+  }
   return done("/board/inbox", "accepted");
 }
 
@@ -183,6 +189,9 @@ export async function merge(req, env, ctx, id, target) {
   await dropClaim(db, id);
   await setStatus(db, id, "merged", `Merged into #${target}`, { merged_into: target });
   await addEvent(db, target, `#${id} merged into this`);
+  // The first reporter keeps the credit; the second gets a little for helping
+  const second = await db.prepare("SELECT person_id FROM requests WHERE id = ?").bind(id).first();
+  if (second && second.person_id && second.person_id !== p.id) await award(env, second.person_id, "merged_second", `req:${id}`, 5, { ctx });
   await notify(env, ctx, id, `Merged into #${target}: ${t.title}`, { to: "reporter", actor: p.id });
   return done(await backTo(req, `/board/${target}`), "merged");
 }
@@ -196,6 +205,7 @@ export async function block(req, env, ctx, id) {
     env.DB.prepare("DELETE FROM sessions WHERE person_id = ?").bind(r.person_id),
   ]);
   await leaveAllClaims(env, r.person_id);
+  await revokeAll(env, ctx, r.person_id, "Blocked");
   return done("/board/inbox", "blocked");
 }
 

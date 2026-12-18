@@ -29,7 +29,7 @@ export async function refreshSeasoned(db, personId) {
 }
 
 // In SQL: the person p counts now (not blocked, seasoned)
-export const COUNTS_NOW = "(p.blocked = 0 AND p.seasoned_at IS NOT NULL AND p.seasoned_at <= CAST(strftime('%s', 'now') AS INTEGER) * 1000)";
+export const COUNTS_NOW = "(p.blocked = 0 AND p.deleted_at IS NULL AND p.seasoned_at IS NOT NULL AND p.seasoned_at <= CAST(strftime('%s', 'now') AS INTEGER) * 1000)";
 
 // When a Discord account joined our server, asked of Zyper (null: not a member)
 export async function fetchJoined(env, discordId) {

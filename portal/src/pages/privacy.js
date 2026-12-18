@@ -1,4 +1,5 @@
 // What the Board keeps, and how to delete your account.
+import { syncRole } from "../discord.js";
 import { html, redirect, setCookie } from "../http.js";
 import { now } from "../db.js";
 import { currentPerson } from "../auth/session.js";
@@ -13,12 +14,14 @@ export function privacyPage() {
 <li>How you sign in: your Discord or GitHub account id, or your email address. Nobody else sees these.</li>
 <li>Your email address, to send you a sign-in link and, if you want them, messages about what you follow.</li>
 <li>What you post: requests, comments, pictures, votes and follows.</li>
+<li>Your test reports and their logs, and the bones you earn.</li>
+<li>When your Discord and GitHub accounts were made, and when you joined our Discord, so new accounts wait before their votes count.</li>
 <li>A cookie that keeps you signed in for 90 days.</li>
 </ul>
 <h2>Messages</h2>
 <p>You get a message when something you follow moves. Turn them off on <a href="/board/me">your page</a>.</p>
 <h2>Deleting your account</h2>
-<p>On <a href="/board/me">your page</a>, Delete my account removes your email and your sign-ins. Your requests, comments and their history stay, under "deleted user", so the work they started stays readable. Your votes still count.</p>` });
+<p>On <a href="/board/me">your page</a>, Delete my account removes your email and your sign-ins. Your requests, comments and their history stay, under "deleted user", so the work they started stays readable. Your votes and bones go, and Zyper takes back your roles on Discord.</p>` });
 }
 
 export async function deletePage(req, env) {
@@ -35,15 +38,22 @@ export async function deleteAccount(req, env) {
   // A block stays with the accounts it was given to
   if (p.blocked) return page({ title: "Delete your account", status: 403, body: html`<h1>This account is blocked</h1><p class="sub">A blocked account cannot be deleted here.</p>` });
   const db = env.DB;
+  // Zyper takes the Discord roles back while it still knows the account
+  await db.prepare("UPDATE people SET rank_role = NULL WHERE id = ?").bind(p.id).run();
+  await syncRole(env, null, p.id);
   await db.batch([
     db.prepare("DELETE FROM login_links WHERE email = ?").bind(p.email || ""),
+    // A new sign-in later is a new person: these must not count twice
+    db.prepare("DELETE FROM votes WHERE person_id = ?").bind(p.id),
+    db.prepare("UPDATE bones SET status = 'revoked', reason = 'Account deleted' WHERE person_id = ?").bind(p.id),
     db.prepare("DELETE FROM identities WHERE person_id = ?").bind(p.id),
     db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(p.id),
     db.prepare("DELETE FROM updates WHERE person_id = ?").bind(p.id),
     db.prepare("DELETE FROM follows WHERE person_id = ?").bind(p.id),
     db.prepare("DELETE FROM claim_people WHERE person_id = ?").bind(p.id),
     db.prepare("UPDATE events SET text = REPLACE(text, ?, 'deleted user') WHERE person_id = ?").bind(p.name, p.id),
-    db.prepare("UPDATE people SET name = 'deleted user', email = NULL, discord_created_at = NULL, deleted_at = ? WHERE id = ?").bind(now(), p.id),
+    db.prepare(`UPDATE people SET name = 'deleted user', email = NULL, discord_created_at = NULL, github_created_at = NULL, discord_joined_at = NULL,
+      seasoned_at = NULL, rank_role = NULL, deleted_at = ? WHERE id = ?`).bind(now(), p.id),
   ]);
   return redirect("/board", { "set-cookie": setCookie("zb_s", "", { maxAge: 0 }) });
 }

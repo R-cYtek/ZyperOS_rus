@@ -20,7 +20,7 @@ describe("deleting an account", () => {
     expect(t).toContain("Delete your account?");
     expect(t).toContain('action="/board/me/delete"');
   });
-  it("removes the email, the sign-ins and the sessions; posts stay as deleted user; votes still count", async () => {
+  it("removes the email, the sign-ins and the sessions; posts stay as deleted user; votes, bones and account dates go", async () => {
     const [c, p] = await signedIn("dario", { email: "d@example.com" });
     await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id) VALUES ('email', 'd@example.com', ?)").bind(p).run();
     const id = await request({ status: "accepted", person_id: p, title: "Mine" });
@@ -32,7 +32,9 @@ describe("deleting an account", () => {
     expect(await one("SELECT name, email FROM people WHERE id = ?", p)).toEqual({ name: "deleted user", email: null });
     expect(await one("SELECT COUNT(*) AS n FROM identities")).toEqual({ n: 0 });
     expect(await one("SELECT COUNT(*) AS n FROM sessions")).toEqual({ n: 0 });
-    expect(await one("SELECT COUNT(*) AS n FROM votes")).toEqual({ n: 1 });
+    // Signing in again would make a new person: the old votes must not count twice
+    expect(await one("SELECT COUNT(*) AS n FROM votes")).toEqual({ n: 0 });
+    expect(await one("SELECT seasoned_at, github_created_at, discord_joined_at, rank_role FROM people WHERE id = ?", p)).toEqual({ seasoned_at: null, github_created_at: null, discord_joined_at: null, rank_role: null });
     const t = await (await call(`/board/${id}`)).text();
     expect(t).toContain("Mine");
     expect(t).toContain("deleted user");
