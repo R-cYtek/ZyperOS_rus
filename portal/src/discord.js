@@ -192,3 +192,14 @@ export async function welcomeRoute(req, env) {
   }
   return done("/board/discord", "saved");
 }
+
+// A post waiting for review: one line in the staff channel (DISCORD_REVIEW_ID,
+// #mod-log), no pings, with the link to the review. Quiet without a channel.
+const KINDS = { bug: "bug", idea: "idea" };
+export async function tellReviewers(env, id) {
+  if (!env.DISCORD_REVIEW_ID || !env.DISCORD_TOKEN) return;
+  const r = await env.DB.prepare("SELECT r.kind, r.title, r.handheld, COALESCE(p.name, r.origin_name, 'someone') AS who FROM requests r LEFT JOIN people p ON p.id = r.person_id WHERE r.id = ?").bind(id).first();
+  if (!r) return;
+  const content = `New ${KINDS[r.kind] || "post"} to review: **${safe(r.title)}** (${safe(r.handheld || "Every handheld")}) by ${safe(r.who)}\n${env.ORIGIN || "https://zyperos.com"}/board/inbox`;
+  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content, allowed_mentions: { parse: [] }, flags: 4 });
+}
