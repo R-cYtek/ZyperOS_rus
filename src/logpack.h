@@ -103,6 +103,19 @@ extern const char *logpack_system_logs[LOGPACK_SYSTEM_LOGS];
  * outside the Ports folder goes out. */
 #define LOGPACK_PORT_LOGS 10
 
+/* The logs a port's first-time setup writes beside its log.txt, which its
+ * log.txt does not hold: the step that failed is only there. TMNT:
+ * Shredder's Revenge's texture repack writes repack.log; the GameMaker
+ * ports' patcher (Shovel Knight Pocket Dungeon, Dokimon) patchlog.txt and,
+ * on an error, patcherr.txt. A failed setup says only "Fatal error
+ * performing first time setup" on screen and in log.txt (2026-12-17, a
+ * Brick after an update: no log of the step was left). Each goes in as
+ * log.txt does, only where it is a file in the folder of a port whose
+ * log.txt went in, its last LOGPACK_SETUP_TAIL: at most 11 ports x 3 x
+ * 64 KB more before gzip. */
+#define LOGPACK_SETUP_LOGS "repack.log", "patchlog.txt", "patcherr.txt"
+#define LOGPACK_SETUP_TAIL (64L * 1024)
+
 /* Pack `logs_dir`'s zyperos.log files and `about` into `out` (a .tar.gz), with
  * everything inside one folder named `folder`, and `syslog` (logread's text,
  * NULL for none) as system.log, through logpack_syslog, when a line of it is
