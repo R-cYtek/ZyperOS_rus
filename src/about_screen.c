@@ -223,7 +223,7 @@ static void support_header(app *a, const SDL_Rect *r)
 	int foot = r->y + (g_sup.side > r->h ? r->h : g_sup.side);
 	int ny = foot - 2 * line, y = r->y;
 
-	hotpanel_code_in(a->r, r->x, r->y, g_sup.side, g_sup.module, g_sup_page ? SUPPORT_TIP_QR : SUPPORT_DISCORD_QR);
+	hotpanel_code_fill(a->r, r->x, r->y, g_sup.side, g_sup_page ? SUPPORT_TIP_QR : SUPPORT_DISCORD_QR);
 	for (i = 0; i < p->nlines; i++, y += line)
 		ui_text(a->r, fs, p->lines[i], x, ui_line_y(UI_F_META, y), -1, UI_TEXT_SOFT);
 	/* the name and the address at the tile's foot, or under the words */

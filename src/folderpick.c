@@ -3,6 +3,7 @@
  * so the second card's games are placed by the same rule. */
 #include "folderpick.h"
 #include "card2io.h"
+#include "macfiles.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -31,7 +32,7 @@ void roms_dirs_read(const char *root, roms_dirs *d)
 			d->err = errno;
 			break;
 		}
-		if (e->d_name[0] == '.') continue;
+		if (card_hidden_name(e->d_name)) continue;
 		if (e->d_type != DT_DIR && e->d_type != DT_UNKNOWN) continue;
 		if (e->d_type == DT_UNKNOWN) {
 			char p[LIB_PATH * 2];

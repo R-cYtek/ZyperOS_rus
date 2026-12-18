@@ -5,8 +5,8 @@
  * stock G350 battery curve, active-high headphone jack detection, VOP gamma
  * LUT, hardware watchdog, 90-phase SDR104 tuning, clean 1 kHz PWM0 rumble
  * motor (with boot-time GPIO hog so it does not buzz before joypad probe),
- * single-port USB-C device mode, stock dc_det_gpio monitor, green power
- * LED on gpio2 PB5, and 328/528/666 MHz DDR scaling.
+ * single-port USB-C OTG host/device mode, stock dc_det_gpio monitor, green
+ * power LED on gpio2 PB5, and 328/528/666 MHz DDR scaling.
  */
 #include "rk3326-batlexp-g350.dts"
 
@@ -139,12 +139,37 @@
 
 /*
  * Single top USB-C DC/OTG port: proven on real BatleXP G350 hardware
- * (2026-12-07) that enabling u2phy_otg permanently reads USB-HOST=1 with no
- * cable plugged in (ID pin grounded on PCB, matching why stock
- * rk3326-batlexp-linux.dtb and r3xs.dtsi disable u2phy_otg). Keep u2phy_otg
- * disabled (inherited from r3xs.dtsi), keep otg_switch off at boot, and drop
- * role-switch-default-mode so dwc2 never sources 5 V onto a charger or PC.
+ * (2026-12-07, 2026-12-13 & 2026-12-14) that enabling u2phy_otg permanently
+ * reads USB-HOST=1 with no cable plugged in (ID pin grounded on PCB, matching
+ * why stock rk3326-batlexp-linux.dtb and r3xs.dtsi disable u2phy_otg), while
+ * dwc2's vbus-supply (otg_switch, fed by usb_midu via vcc9-supply) drives
+ * 4.991 V to the port in host mode and dc-charger/online (gpio0 PB3) isolates
+ * external incoming 5 V (1 on charger/PC, 0 while otg_switch drives 4.991 V
+ * out).
+ *
+ * Also drop regulator-always-on and regulator-boot-on inherited from
+ * r3xs.dtsi on &usb_midu (RK817 BOOST, 0xB4 bit 1): proven on hardware
+ * (2026-12-14) that keeping usb_midu always at 5.0 V leaks 5 V onto the
+ * USB-C OTG path even when otg_switch is disabled, causing a MacBook Pro
+ * connected via C-to-C cable to enter UFP ("usb brick" 5 V / 500 mA) and
+ * issue 3 USB-PD Hard Resets (8/12 plugs with 0xB4=0x02 vs 0/10 UFP with
+ * 0xB4=0x00). Without regulator-always-on, Linux's regulator parent chain
+ * (otg_switch -> vcc9-supply = <&usb_midu>) turns usb_midu on only in host
+ * mode and off in device mode; both external charging (+80 mA at 4.17 V) and
+ * RK817 speaker audio verified working with 0xB4=0x00.
+ *
+ * Keep u2phy_otg disabled, keep otg_switch off at boot, and drop
+ * role-switch-default-mode so the kernel never sources 5 V during boot onto
+ * a plugged-in charger or PC; usbrole (ROLE=demand, SUPPLY=dc-charger,
+ * LINK_GADGET=/sys/kernel/config/usb_gadget/px2) idles in cold "none"
+ * (0 V), switches to "device" on incoming dc-charger power, and enters host
+ * mode only on explicit USB Accessories demand.
  */
+&usb_midu {
+	/delete-property/ regulator-always-on;
+	/delete-property/ regulator-boot-on;
+};
+
 &otg_switch {
 	/delete-property/ regulator-boot-on;
 };

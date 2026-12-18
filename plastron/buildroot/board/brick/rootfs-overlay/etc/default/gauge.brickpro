@@ -1,0 +1,45 @@
+# plastron's gauge on the TrimUI Brick Pro (package/gauge), which runs the
+# Brick's image: the gauge reads this file in place of the Brick's
+# (etc/default/gauge) when the boot names the Brick Pro on the kernel's line
+# (zyperos.handheld=brickpro, from the card's zy_handheld; lights.h,
+# lights_handheld). The same AXP2202 battery and charger and the same card
+# folder as the Brick's, and the same LED controller, written as one frame
+# (kernel patch 0046, /sys/class/led/frame), with its LEDs in other places.
+#
+# Where each LED is, from TrimUI's own Brick Pro kernel (firmware 1.1.1,
+# trimui_tg4040, its LED thread, "ledc daemon"): it fills frame words 0-7
+# from its "middle" effect, 8 from "f2", 9 from "f1", 10-13 from the left
+# stick's, 14-17 from the right stick's and 18-21 from the "rear" one, and
+# it drives 22 LEDs; it sends words 18-21 green first and the others red
+# first, which the Brick Pro's device tree says with led_grb (kernel patch
+# 0064). A tester's video of 1.1.2-rc.3 (2026-12-17) agrees: the two lights
+# at the top of the face and the two stick rings light from the front, and
+# LEDs 0-5 show nothing there (the bar's first step dark, the low red never
+# seen). So FRAME_LEDS is the 22 TrimUI drives; LED 22, which no frame of
+# TrimUI's names, stays dark.
+#
+# The four lights the gauge draws, bottom to top: the two top lights (8-9),
+# so the bottom light, which says low (red) and charging (green), is seen
+# from the front; then both rings in three runs, both rings together, as
+# the Smart Pro's, so the bar and the level climb on the rings. Where in its
+# ring each run sits is not known yet: a tester's photo of L2+R2 at a known
+# level says, and these numbers change, nothing else. The middle and rear
+# LEDs, not seen from the front, show the colour at rest alone.
+#
+# FRAME_LEVEL is a lit channel, of the kernel's 60 at most (led_max_level,
+# TrimUI's own limit). FRAME_LEVELS are MENU > LED Lights' Brightness, Low,
+# Medium and High: half of it, it, and that limit, as the Brick's. FRAME_ZONES
+# are the places MENU > LED Lights turns on and off one by one for the colour
+# at rest, by these words (ZyperOS's Brick Pro profile names the same four):
+# the top lights, each stick's ring, and the LEDs not on the face (TrimUI's
+# middle and rear), together.
+BATTERY=/sys/class/power_supply/axp2202-battery/capacity
+STATUS=/sys/class/power_supply/axp2202-battery/status
+CHARGER=/sys/class/power_supply/axp2202-usb/online
+MODE=/mnt/SDCARD/.userdata/brick/side-lights
+FRAME=/sys/class/led/frame
+FRAME_LEDS=22
+FRAME_LIGHTS="8-9 10-11,14-15 12,16 13,17"
+FRAME_LEVEL=40
+FRAME_LEVELS="20 40 60"
+FRAME_ZONES="top:8-9 left:10-13 right:14-17 back:0-7,18-21"

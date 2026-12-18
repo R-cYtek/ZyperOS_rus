@@ -43,6 +43,17 @@ const char *const *xs_words(int which);
  * to /tmp, its path and its file's name into `path` and `name`; false where
  * it could not be made. Developer Tools' Logs page saves the same pack. */
 bool xfer_logs_pack(char *path, size_t pn, char *name, size_t nn);
+/* The same pack in two halves, for a pack made on a thread of its own
+ * (MENU > About > Report a Bug): what goes in, gathered on the screens'
+ * thread (the names to hide, about.txt, the kernel's and the system's
+ * logs: the launcher's state); then the pack written to `out` from it, on
+ * any thread, tar as long as it takes; then freed. The pack's file name is
+ * xfer_logs_name's. */
+typedef struct xfer_logs_kit xfer_logs_kit;
+xfer_logs_kit *xfer_logs_gather(void);
+const char *xfer_logs_name(const xfer_logs_kit *k);
+bool xfer_logs_build(xfer_logs_kit *k, const char *out);
+void xfer_logs_free(xfer_logs_kit *k);
 void hare_head(char *out, size_t n, int room, const char *name, const char *addr,
                const char *pin);
 void xs_way_set(bool cable, bool phone, const char *name, const char *addr, const char *pin);

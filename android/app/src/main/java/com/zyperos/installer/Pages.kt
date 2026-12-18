@@ -1,6 +1,7 @@
 package com.zyperos.installer
 
 import com.zyperos.installer.core.InstallerData
+import com.zyperos.installer.core.R36sBoot
 import eu.depau.etchdroid.R
 
 /**
@@ -44,6 +45,10 @@ data class CardInfo(
     val label: String? = null,
     /** A ZyperOS handheld's Flash Drive: only the ZYPEROS part of its card. Shown, never chosen */
     val flashDrive: Boolean = false,
+    /** The screen panel row (its id) the card's own boot file picks, for a handheld with panels; null for none */
+    val panel: String? = null,
+    /** The R36S's board lines the card's own r36s-boot.txt gives, for a handheld with boards; null for none or none readable */
+    val boardLines: R36sBoot.CardLines? = null,
 )
 
 /**
@@ -87,10 +92,12 @@ data class UiState(
     val cardKey: String? = null,
     /** None until chosen, or Update when the card can take it. Never Erase by itself */
     val action: Action? = null,
-    /** The R36S's board: "not-sure", the card's own panel, until another is picked */
-    val board: String = NOT_SURE,
+    /** The R36S's board picked ("not-sure" is a pick); null until one is: an update then keeps the card's own */
+    val board: String? = null,
     /** A rumble motor the owner added (r36s.rs's MOTOR): ticked beside a board that can take one, off until it is */
     val motor: Boolean = false,
+    /** The screen panel row picked, by id, for a handheld with panels: null is the first row, or the card's own on an update */
+    val panel: String? = null,
     val source: Source = Source.RELEASE,
     val release: ReleaseInfo? = null,
     val releaseError: Words? = null,
@@ -136,10 +143,18 @@ data class Plan(
     val local: Boolean,
     /** The R36S's board written, or null */
     val board: InstallerData.Board?,
+    /** An update that keeps the board the card has (none picked), for a handheld with boards */
+    val keeps: Boolean = false,
+    /** The card's own board lines, put in the image's file when [keeps]; null for none, nothing written */
+    val keepLines: R36sBoot.CardLines? = null,
+    /** The board row the card's own zy_board_id names, when [keeps] and it is one */
+    val keepBoard: InstallerData.Board? = null,
     /** A rumble motor the owner added, written with the board: its zy_board= line */
     val motor: Boolean,
     /** The board the write takes: [board], with the motor when it goes, or the motor alone on Not sure */
     val writes: InstallerData.Board?,
+    /** The screen panel picked (the card's own default is the first row), or null for a handheld with none */
+    val panel: InstallerData.Panel? = null,
     val systemsOff: List<String>,
     /** Its images list closed files, which the app fetches first */
     val closed: Boolean,
@@ -220,11 +235,26 @@ class Pages(val data: InstallerData) {
     fun boards(s: UiState): List<InstallerData.Board> =
         if (handheld(s.device)?.boards == true) data.r36s.boards else emptyList()
 
-    /** The board picked, while a system is written on a handheld whose board is picked */
+    /**
+     * Whether the board step keeps the board the card has now: an update of a handheld whose board is
+     * picked, with none picked yet (Not sure is a pick). An erase never keeps.
+     */
+    fun keepsBoard(s: UiState): Boolean =
+        s.board == null && s.action == Action.UPDATE && handheld(s.device)?.boards == true
+
+    /** The row the card's own zy_board_id names, while its board is kept; null for none or an id that is no board's */
+    fun keptRow(s: UiState): InstallerData.Board? {
+        if (!keepsBoard(s)) return null
+        val id = selected(s)?.card?.boardLines?.boardId ?: return null
+        return boards(s).firstOrNull { it.id == id }
+    }
+
+    /** The board picked, while a system is written on a handheld whose board is picked; while kept, the card's own row, if it names one */
     fun boardFor(s: UiState): InstallerData.Board? {
         val boards = boards(s)
         if (boards.isEmpty()) return null
-        return boards.firstOrNull { it.id == s.board } ?: boards[0]
+        if (keepsBoard(s)) return keptRow(s)
+        return boards.firstOrNull { it.id == (s.board ?: NOT_SURE) } ?: boards[0]
     }
 
     /**
@@ -234,12 +264,27 @@ class Pages(val data: InstallerData) {
     fun motorFits(b: InstallerData.Board?): Boolean = b != null && b.motorFits()
 
     /** The motor ticked, for the board a write takes */
-    fun motorFor(s: UiState): Boolean = s.motor && motorFits(boardFor(s))
+    fun motorFor(s: UiState): Boolean = s.motor && !keepsBoard(s) && motorFits(boardFor(s))
 
     /** The R36S's board by its name, with its panel where the name doesn't say it */
     fun boardLabel(b: InstallerData.Board): String =
         if (b.name.contains("panel", ignoreCase = true)) b.name
         else b.name + " · panel " + (b.panel ?: data.r36s.defaultPanel)
+
+    /** The screen panels to pick, for a handheld whose units come with more than one */
+    fun panelRows(s: UiState): List<InstallerData.Panel> = data.panels(s.device)?.rows ?: emptyList()
+
+    /**
+     * The panel row picked, for a handheld with panels: the one chosen; else, on an update, the one
+     * the card's own boot file picks (so a card set to another panel keeps it); else the first, the
+     * card's own default
+     */
+    fun panelFor(s: UiState): InstallerData.Panel? {
+        val rows = panelRows(s)
+        if (rows.isEmpty()) return null
+        val own = if (s.action == Action.UPDATE) selected(s)?.card?.panel else null
+        return rows.firstOrNull { it.id == s.panel } ?: rows.firstOrNull { it.id == own } ?: rows[0]
+    }
 
     /** The systems on the Systems step for this handheld: Ports only where ports run */
     fun systemsFor(device: String?): List<InstallerData.HomeSystem> {
@@ -252,7 +297,7 @@ class Pages(val data: InstallerData) {
 
     /** Whether a step has anything to ask, for the choices made so far */
     fun applies(s: UiState, step: Step): Boolean = when (step) {
-        Step.BOARD -> boards(s).isNotEmpty()
+        Step.BOARD -> boards(s).isNotEmpty() || panelRows(s).isNotEmpty()
         // An erase only: the card's first start sets the home up from it
         Step.SYSTEMS -> s.action == Action.FRESH
         else -> true
@@ -386,12 +431,17 @@ class Pages(val data: InstallerData) {
         val c = r.card ?: return null
         val h = handheld(s.device) ?: return null
         val action = s.action ?: return null
-        val board = boardFor(s)
+        val keeps = keepsBoard(s)
+        val board = if (keeps) null else boardFor(s)
         val motor = motorFor(s)
         return Plan(
             cardName = cardName(r), cardSize = c.size, device = h.id, deviceName = h.name, action = action,
             local = s.source == Source.FILE,
+            panel = panelFor(s),
             board = board?.takeIf { it.value() != null },
+            keeps = keeps,
+            keepLines = if (keeps) c.boardLines else null,
+            keepBoard = keptRow(s),
             motor = motor,
             writes = if (motor) board?.withMotor(data.r36s.motor) else board?.takeIf { it.value() != null },
             systemsOff = if (applies(s, Step.SYSTEMS)) systemsOff(s) else emptyList(),

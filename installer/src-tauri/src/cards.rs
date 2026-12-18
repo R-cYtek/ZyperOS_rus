@@ -63,6 +63,10 @@ pub struct Spec {
     /// The boards picked on the page, each with the panel its card drives
     /// (r36s.rs); empty where a card is the same for every board
     pub boards: &'static [crate::r36s::Board],
+    /// The screen panels its units come with, picked on the page, and the
+    /// file at its boot partition's top whose zy_panel= line picks one
+    /// (panels.rs); None where the card drives the one panel every unit has
+    pub panels: Option<&'static crate::panels::Panels>,
     /// Its system runs PortMaster's ports ("ports" in its build's
     /// ZYDEV_HELPERS, config/device/<id>.mk): the page offers PortMaster for
     /// use without Wi-Fi for its cards (portmaster.rs), and only for them
@@ -80,7 +84,7 @@ pub struct Spec {
 /// A test handheld is here too: the page offers it as In testing, and its
 /// card is written only from an image file that is for it, until a release
 /// carries its image (config/devices).
-pub static DEVICES: [Spec; 8] = [
+pub static DEVICES: [Spec; 9] = [
     Spec {
         id: "pixel2",
         name: "GKD Pixel 2",
@@ -91,6 +95,7 @@ pub static DEVICES: [Spec; 8] = [
         boot_loader_at: 32 * 1024,
         closed: false,
         boards: &[],
+        panels: None,
         ports: true,
         carried_by: "",
     },
@@ -103,6 +108,7 @@ pub static DEVICES: [Spec; 8] = [
         boot_loader_at: 128 * 1024,
         closed: true,
         boards: &[],
+        panels: None,
         ports: true,
         carried_by: "",
     },
@@ -117,6 +123,7 @@ pub static DEVICES: [Spec; 8] = [
         boot_loader_at: 128 * 1024,
         closed: true,
         boards: &[],
+        panels: None,
         ports: true,
         carried_by: "",
     },
@@ -132,6 +139,7 @@ pub static DEVICES: [Spec; 8] = [
         boot_loader_at: 32 * 1024,
         closed: false,
         boards: &crate::r36s::BOARDS,
+        panels: None,
         ports: true,
         carried_by: "",
     },
@@ -148,11 +156,13 @@ pub static DEVICES: [Spec; 8] = [
         boot_loader_at: 128 * 1024,
         closed: true,
         boards: &[],
+        panels: None,
         ports: true,
         carried_by: "brick",
     },
     // The BatleXP G350, on the RK3326 card layout with its own boot partition
-    // (plastron's board/g350) and PortMaster support
+    // (plastron's board/g350) and PortMaster support. Its units come with one
+    // of two panels, picked on the page (panels.rs)
     Spec {
         id: "g350",
         name: "BatleXP G350",
@@ -162,6 +172,7 @@ pub static DEVICES: [Spec; 8] = [
         boot_loader_at: 32 * 1024,
         closed: false,
         boards: &[],
+        panels: Some(&crate::panels::G350),
         ports: true,
         carried_by: "",
     },
@@ -179,6 +190,7 @@ pub static DEVICES: [Spec; 8] = [
         boot_loader_at: 128 * 1024,
         closed: true,
         boards: &[],
+        panels: None,
         ports: true,
         carried_by: "",
     },
@@ -194,10 +206,49 @@ pub static DEVICES: [Spec; 8] = [
         boot_loader_at: 32 * 1024,
         closed: false,
         boards: &[],
+        panels: None,
         ports: true,
         carried_by: "r36s",
     },
+    // The Anbernic RG35XX SP (Allwinner H700): an image of its own
+    // (plastron's board/rg35xxsp) on an MBR card whose boot loader starts at
+    // 8 KiB, where the H700's boot ROM reads it; no closed files and no
+    // ports. Its units come with one of two panels, picked on the page
+    // (panels.rs)
+    Spec {
+        id: "rg35xxsp",
+        name: "Anbernic RG35XX SP",
+        the: "the Anbernic RG35XX SP",
+        boot_label: "RG35XXSP",
+        image_var: "ZYPEROS_RG35XXSP_IMAGE",
+        boot_loader_at: 8 * 1024,
+        closed: false,
+        boards: &[],
+        panels: Some(&crate::panels::RG35XXSP),
+        ports: false,
+        carried_by: "",
+    },
 ];
+
+/// What the page sends for an update with no board or panel picked: the
+/// write reads the card's own boot file on the card itself (cardfile.rs) and
+/// keeps its board's lines (r36s.rs's keep_into_boot) or its panel
+/// (panels.rs), whether or not this computer mounted its boot partition
+pub const KEEP: &str = "keep";
+
+/// The row of a device's Board step its card's own boot file picks, on its
+/// boot partition mounted at `root`: its panel (panels.rs), or its board by
+/// the id the file names (r36s.rs). None for a device with neither, and for
+/// a file that names none
+fn board_on(root: &Path, d: Device) -> Option<String> {
+    if d.spec().panels.is_some() {
+        crate::panels::on_card(root, d)
+    } else if !d.spec().boards.is_empty() {
+        crate::r36s::on_card(root)
+    } else {
+        None
+    }
+}
 
 /// A handheld this installer knows: a row of DEVICES. The page gets its id.
 #[derive(Clone, Copy)]
@@ -314,6 +365,12 @@ pub struct Card {
     /// the drive's root (drive.rs), for Update over Flash Drive. None
     /// before a ZyperOS that writes it, and on every card
     pub handheld: Option<crate::drive::Handheld>,
+    /// The row of its Board step its boot partition's own file picks, by
+    /// the page's value for it (board_on): its screen panel, or the R36S's
+    /// board its file names. The page's update starts on it; the write keeps
+    /// what the card has whether or not this is known (KEEP). None when the
+    /// file names none, and while the boot partition isn't mounted
+    pub board: Option<String>,
 }
 
 /// A Flash Drive mounted at `root`: its volume, and the handheld's note on it
@@ -558,6 +615,7 @@ mod system {
             pico8: None,
             portmaster: false,
             handheld: None,
+            board: None,
         };
         // A handheld's Flash Drive: the whole disk is its ZYPEROS, with no
         // partition table, which macOS mounts as the disk itself. Nothing of
@@ -588,6 +646,15 @@ mod system {
         match main.map(|p| text(p, "MountPoint")).filter(|m| !m.is_empty()) {
             Some(m) => read_contents(&mut card, Path::new(&m), system),
             None => card.device = system,
+        }
+        // The row its boot partition's own file picks, where it is mounted
+        if let Some(d) = system {
+            card.board = partitions
+                .iter()
+                .find(|p| text(p, "VolumeName") == d.spec().boot_label)
+                .map(|p| text(p, "MountPoint"))
+                .filter(|m| !m.is_empty())
+                .and_then(|m| board_on(Path::new(&m), d));
         }
         Some(card)
     }
@@ -746,6 +813,7 @@ mod system {
                 pico8: None,
                 portmaster: false,
                 handheld: None,
+                board: None,
             };
             // A handheld's Flash Drive, by its vendor (lsblk's VENDOR, the
             // drive's inquiry as the kernel keeps it in the disk's
@@ -776,6 +844,15 @@ mod system {
             match main.map(|p| text(p, "mountpoint")).filter(|m| !m.is_empty()) {
                 Some(m) => read_contents(&mut card, Path::new(m), system),
                 None => card.device = system,
+            }
+            // The row its boot partition's own file picks, where it is mounted
+            if let Some(d) = system {
+                card.board = parts
+                    .iter()
+                    .find(|p| text(p, "label") == d.spec().boot_label)
+                    .map(|p| text(p, "mountpoint"))
+                    .filter(|m| !m.is_empty())
+                    .and_then(|m| board_on(Path::new(m), d));
             }
             cards.push(card);
         }
@@ -1005,6 +1082,7 @@ mod system {
                 pico8: None,
                 portmaster: false,
                 handheld: None,
+                board: None,
             };
             if flash_drive {
                 if let Some((_, l)) = volumes.iter().find(|(_, l)| !l.is_empty()) {
@@ -1024,6 +1102,13 @@ mod system {
                 // Not started yet, or nothing readable on it: what its boot
                 // partition says, if anything
                 None => card.device = system,
+            }
+            // The row its boot partition's own file picks, where it has a letter
+            if let Some(d) = system {
+                card.board = volumes
+                    .iter()
+                    .find(|(_, l)| l == d.spec().boot_label)
+                    .and_then(|(letter, _)| board_on(Path::new(&format!("{letter}:\\")), d));
             }
             cards.push(card);
         }
@@ -1104,7 +1189,7 @@ mod tests {
     fn card() -> Card {
         Card { id: "t".into(), name: String::new(), size_bytes: 0, reader: String::new(), locked: false,
                flash_drive: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, started: true,
-               pico8: None, portmaster: false, handheld: None }
+               pico8: None, portmaster: false, handheld: None, board: None }
     }
 
     #[test]
@@ -1474,6 +1559,7 @@ mod tests {
         assert_eq!(system_of("R36SBOOT"), Some(dev("r36s")));
         assert_eq!(system_of("G350BOOT"), Some(dev("g350")));
         assert_eq!(system_of("SMARTSBOOT"), Some(dev("smartpros")));
+        assert_eq!(system_of("RG35XXSP"), Some(dev("rg35xxsp")));
         assert_eq!(system_of("EMUELEC"), None);
     }
 
@@ -1492,6 +1578,8 @@ mod tests {
         for id in ["pixel2", "r36s", "g350", "rgb20s"] {
             assert_eq!(at(id), 32 * 1024, "{id}");
         }
+        // The H700's: its boot ROM reads 8 KiB in
+        assert_eq!(at("rg35xxsp"), 8 * 1024);
         // The Brick's system's closed files, which the Pixel 2's has none of
         assert!(dev("brick").spec().closed && dev("smartpro").spec().closed && dev("brickpro").spec().closed);
         assert!(!dev("pixel2").spec().closed && !dev("r36s").spec().closed && !dev("g350").spec().closed && !dev("rgb20s").spec().closed);
@@ -1555,6 +1643,7 @@ mod tests {
                 ("g350", "BatleXP G350", "the BatleXP G350", "G350BOOT", "ZYPEROS_G350_IMAGE", 32, false, false),
                 ("smartpros", "TrimUI Smart Pro S", "the TrimUI Smart Pro S", "SMARTSBOOT", "ZYPEROS_SMARTPROS_IMAGE", 128, true, false),
                 ("rgb20s", "Powkiddy RGB20S", "the Powkiddy RGB20S", "R36SBOOT", "ZYPEROS_R36S_IMAGE", 32, false, false),
+                ("rg35xxsp", "Anbernic RG35XX SP", "the Anbernic RG35XX SP", "RG35XXSP", "ZYPEROS_RG35XXSP_IMAGE", 8, false, false),
             ]
         );
         assert_eq!(dev("r36s").spec().boards, &crate::r36s::BOARDS[..]);
@@ -1731,7 +1820,8 @@ mod tests {
                 let s = d.spec();
                 let note = if s.id == "brickpro" { "TG4040 only" } else { "" };
                 serde_json::json!({ "id": s.id, "name": s.name, "the": s.the, "boards": !s.boards.is_empty(),
-                "ports": s.ports, "closed": s.closed, "image": d.image().id(), "note": note })
+                "panels": s.panels.is_some(), "ports": s.ports, "closed": s.closed, "image": d.image().id(),
+                "note": note })
             })
             .collect();
         assert_eq!(page, serde_json::Value::from(want), "app.js's DEVICES is not cards.rs's DEVICES");

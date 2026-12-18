@@ -8,11 +8,19 @@
  *     a third device, IDs with or without their dashes and in either case,
  *     and nothing for what is no ID or for one device twice;
  *   - when the engine runs: never in a game, never without a network, a
- *     phone's tethering a network, off the charger under 20% it waits, on
- *     the charger it runs, while Getting hot shows it waits, off is off;
+ *     phone's tethering a network, off the charger under 5% it waits (4%
+ *     waits, 5% and 17% run), on the charger it runs, while Getting hot
+ *     shows it waits, off is off;
  *   - what is said: the ring's percent while files move, a device lost
  *     mid-file a sync cut short (the arrows in warning, Not finished) until
  *     it finishes, the time it finished, nothing in a game, the row's words;
+ *     Up to Date once a check finds every paired device reached and matched,
+ *     its time renewed at every check with nothing moved, and gone as a
+ *     device goes, something moves or the engine stops; a check that did
+ *     not reach every device says Synced ... ago, and names the one not
+ *     seen longest ("Den PC: not seen") only once it was away
+ *     SYNCSTAT_AWAY_S while the engine ran that long; a device never seen
+ *     never named; when a device not connected was last seen;
  *   - Favorites and Play Time between two handhelds' own databases: a
  *     favorite made on one is on the other, a removal travels as a removal,
  *     the newer word wins, a session played on one is added on the other
@@ -152,6 +160,117 @@ static void check_pair(void)
 
 /* ---- when it runs, and what it says ------------------------------------ */
 
+/* The checks of the paired devices (syncstat_check): Up to Date with its
+ * time, a check that does not reach every one, a device away named */
+static void check_up_to_date(void)
+{
+	const long long t = 1797000000;   /* 2026-12-12 */
+	syncstat_dev two[2] = { { "Den PC", true, true, t }, { "Brick 0C11", true, true, t } };
+	syncstat st;
+	char v[96], want[96];
+
+	i18n_set(LANG_EN);
+	/* A day since anything moved, and every paired device matched now:
+	 * Up to date, never Synced 1 d ago */
+	syncstat_init(&st, t - 86400);
+	syncstat_value(&st, SR_RUN, t, 0, v, sizeof v);
+	CHECK(!strcmp(v, "Synced 1 d ago"), "before any check: the last finish, got %s", v);
+	syncstat_check(&st, two, 2, true, t);
+	syncstat_value(&st, SR_RUN, t, 0, v, sizeof v);
+	CHECK(st.up && st.up_at == t && st.last_done == t && !strcmp(v, "Up to date"),
+	      "every paired device matched: Up to date, at its check's time, got %s", v);
+	/* Renewed at every check, though nothing moved */
+	syncstat_check(&st, two, 2, true, t + 3600);
+	syncstat_value(&st, SR_RUN, t + 3600 + 30, 0, v, sizeof v);
+	CHECK(st.up && st.up_at == t + 3600 && st.last_done == t + 3600 && !strcmp(v, "Up to date"),
+	      "a check an hour on with nothing moved: still Up to date, its time the new check's (%lld)", st.up_at - t);
+	/* This one scanning, or needing a file: not up to date */
+	syncstat_check(&st, two, 2, false, t + 3700);
+	CHECK(!st.up && st.up_at == t + 3600, "this one not done: not up to date, the time kept");
+	syncstat_check(&st, two, 2, true, t + 3800);
+	/* One of them needs a file of this one's: not matched */
+	two[1].matched = false;
+	syncstat_check(&st, two, 2, true, t + 3900);
+	syncstat_value(&st, SR_RUN, t + 3900, 0, v, sizeof v);
+	CHECK(!st.up && st.last_done == t + 3800 && !strcmp(v, "Synced 1 min ago"),
+	      "a device needing a file: no longer Up to date, and no new time: %s", v);
+	two[1].matched = true;
+	syncstat_check(&st, two, 2, true, t + 4000);
+	CHECK(st.up, "matched again: up to date");
+	/* Something moves (an event): not up to date until a check says so */
+	syncstat_peer_set(&st, "BRICK", true, t + 4001);
+	syncstat_remote(&st, "zyperos-states", "BRICK", 1000, 2000, true, t + 4002);
+	CHECK(!st.up, "files moving: no longer up to date");
+	syncstat_remote(&st, "zyperos-states", "BRICK", 0, 2000, true, t + 4003);
+	syncstat_check(&st, two, 2, true, t + 4004);
+	CHECK(st.up, "done, and checked: up to date");
+	/* A device gone (its event), or the engine stopped (a game wrote its
+	 * save): not up to date */
+	syncstat_peer_set(&st, "BRICK", false, t + 4005);
+	CHECK(!st.up, "a device gone: not up to date");
+	syncstat_check(&st, two, 2, true, t + 4006);
+	syncstat_halt(&st, t + 4007);
+	syncstat_value(&st, SR_RUN, t + 4007, 0, v, sizeof v);
+	CHECK(!st.up && strcmp(v, "Up to date"), "the engine stopped: not up to date, got %s", v);
+	/* No paired device at all: never up to date */
+	syncstat_check(&st, NULL, 0, true, t + 4100);
+	CHECK(!st.up, "no paired device: never Up to date");
+
+	/* A check that does not reach every device: Den PC (a server) away
+	 * three hours, the Brick reached and matched */
+	syncstat_init(&st, t - 86400);
+	two[0].reached = two[0].matched = false;
+	two[0].seen = t - 3 * 3600;
+	syncstat_check(&st, two, 2, true, t);
+	CHECK(!st.up && st.last_done == t && !strcmp(st.away, "Den PC") && st.away_seen == t - 3 * 3600,
+	      "one not reached: not up to date, synced with the Brick now, Den PC kept by name");
+	syncstat_value(&st, SR_RUN, t, 60, v, sizeof v);
+	CHECK(!strcmp(v, "Synced just now"), "the engine on a minute: Den PC not named yet (it may come), got %s", v);
+	syncstat_value(&st, SR_RUN, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
+	snprintf(want, sizeof want, T(S_SYNC_VALUE_AWAY), "Den PC");
+	CHECK(!strcmp(v, want) && !strcmp(v, "Den PC: not seen"),
+	      "the engine on SYNCSTAT_AWAY_S: \"%s\", got \"%s\"", want, v);
+	syncstat_value(&st, SR_WAIT_BATTERY, t + 120, SYNCSTAT_AWAY_S, v, sizeof v);
+	CHECK(!strcmp(v, "Battery low"), "a wait says the wait, got %s", v);
+	/* Away just under the line: not named; just over: named */
+	two[0].seen = t - SYNCSTAT_AWAY_S + 1;
+	syncstat_check(&st, two, 2, true, t);
+	syncstat_value(&st, SR_RUN, t, 3600, v, sizeof v);
+	CHECK(!strcmp(v, "Synced just now"), "away %d s: not named, got %s", SYNCSTAT_AWAY_S - 1, v);
+	syncstat_value(&st, SR_RUN, t + 1, 3600, v, sizeof v);
+	CHECK(!strcmp(v, "Den PC: not seen"), "away %d s: named, got %s", SYNCSTAT_AWAY_S, v);
+	two[0].seen = t - 3 * 86400;
+	syncstat_check(&st, two, 2, true, t);
+	syncstat_value(&st, SR_RUN, t, 3600, v, sizeof v);
+	CHECK(!strcmp(v, "Den PC: not seen"), "three days: %s", v);
+	/* Two away: the one seen longest ago */
+	two[1].reached = two[1].matched = false;
+	two[1].seen = t - 5 * 86400;
+	syncstat_check(&st, two, 2, true, t);
+	syncstat_value(&st, SR_RUN, t, 3600, v, sizeof v);
+	CHECK(!strcmp(v, "Brick 0C11: not seen") && st.last_done == t,
+	      "two away: the one seen longest ago, got %s; nothing reached, no new time", v);
+	/* A device never seen here is never named */
+	two[1].seen = 0;
+	syncstat_check(&st, two, 2, true, t);
+	CHECK(!strcmp(st.away, "Den PC"), "never seen: not the one named (%s)", st.away);
+	/* Everyone back: up to date, and nobody named */
+	two[0].reached = two[0].matched = two[1].reached = two[1].matched = true;
+	syncstat_check(&st, two, 2, true, t + 10);
+	syncstat_value(&st, SR_RUN, t + 10, 3600, v, sizeof v);
+	CHECK(st.up && !st.away[0] && !strcmp(v, "Up to date"), "everyone back: %s", v);
+
+	/* When a device not connected was last seen, on the Devices page */
+	syncstat_seen(t - 20, t, v, sizeof v);
+	CHECK(!strcmp(v, "Seen just now"), "20 s: %s", v);
+	syncstat_seen(t - 9 * 60, t, v, sizeof v);
+	CHECK(!strcmp(v, "Seen 9 min ago"), "9 min: %s", v);
+	syncstat_seen(t - 3 * 3600 - 300, t, v, sizeof v);
+	CHECK(!strcmp(v, "Seen 3 h ago"), "3 h: %s", v);
+	syncstat_seen(t - 2 * 86400, t, v, sizeof v);
+	CHECK(!strcmp(v, "Seen 2 d ago"), "2 d: %s", v);
+}
+
 static void check_rule(void)
 {
 	sync_facts f = { .on = true, .engine = true, .radio = true, .network = true, .battery = 80 };
@@ -169,13 +288,18 @@ static void check_rule(void)
 	CHECK(syncrule_run(&f) == SR_NEEDS_WIFI, "no radio, no network: needs Wi-Fi");
 	f.network = true;
 	CHECK(syncrule_run(&f) == SR_RUN, "no radio but a phone's tethering: runs");
-	f.battery = 19;
-	CHECK(syncrule_run(&f) == SR_WAIT_BATTERY, "off the charger under 20%%: waits");
+	f.battery = 4;
+	CHECK(syncrule_run(&f) == SR_WAIT_BATTERY, "off the charger under 5%%: waits");
 	f.charging = true;
-	CHECK(syncrule_run(&f) == SR_RUN, "on the charger under 20%%: runs");
-	f.battery = 20;
+	CHECK(syncrule_run(&f) == SR_RUN, "on the charger under 5%%: runs");
+	f.battery = 5;
 	f.charging = false;
-	CHECK(syncrule_run(&f) == SR_RUN, "20%% is not under the line");
+	CHECK(syncrule_run(&f) == SR_RUN, "5%% is not under the line");
+	f.battery = 17;
+	CHECK(syncrule_run(&f) == SR_RUN, "17%% off the charger runs (it said Battery low under the old 20%%)");
+	f.battery = -1;
+	CHECK(syncrule_run(&f) == SR_RUN, "a battery not known never holds it");
+	f.battery = 5;
 	f.hot = true;
 	CHECK(syncrule_run(&f) == SR_WAIT_HEAT, "Getting hot: waits");
 	f.on = false;
@@ -185,7 +309,7 @@ static void check_rule(void)
 
 	i18n_set(LANG_EN);
 	syncstat_init(&st, 0);
-	syncstat_value(&st, SR_RUN, 1000, v, sizeof v);
+	syncstat_value(&st, SR_RUN, 1000, 0, v, sizeof v);
 	CHECK(!strcmp(v, "Not synced yet"), "nothing synced yet, got %s", v);
 	CHECK(syncstat_mark(&st, SR_RUN, &pct) == SYNCMARK_NONE, "no mark at rest");
 	syncstat_peer_set(&st, "BRICK", true, 1000);
@@ -193,23 +317,23 @@ static void check_rule(void)
 	CHECK(syncstat_moving(&st) && syncstat_mark(&st, SR_RUN, &pct) == SYNCMARK_RING && pct == 0,
 	      "a PSP state starting: the ring at 0, got %d", pct);
 	syncstat_remote(&st, "zyperos-states", "BRICK", 9301344, 18602689 + 115254, true, 1003);
-	syncstat_value(&st, SR_RUN, 1003, v, sizeof v);
+	syncstat_value(&st, SR_RUN, 1003, 0, v, sizeof v);
 	CHECK(syncstat_mark(&st, SR_RUN, &pct) == SYNCMARK_RING && pct == 50 && !strcmp(v, "Syncing 50%"),
 	      "half way: %d, %s", pct, v);
 	CHECK(syncstat_mark(&st, SR_GAME, &pct) == SYNCMARK_NONE, "nothing in a game's top bar");
 	/* The Wi-Fi lost mid-file: the device gone */
 	syncstat_peer_set(&st, "BRICK", false, 1004);
-	syncstat_value(&st, SR_RUN, 1005, v, sizeof v);
+	syncstat_value(&st, SR_RUN, 1005, 0, v, sizeof v);
 	CHECK(!syncstat_moving(&st) && syncstat_mark(&st, SR_RUN, NULL) == SYNCMARK_WARN &&
 	      !strcmp(v, "Not finished"), "cut short: warning and Not finished, got %s", v);
-	syncstat_value(&st, SR_NO_NETWORK, 1005, v, sizeof v);
+	syncstat_value(&st, SR_NO_NETWORK, 1005, 0, v, sizeof v);
 	CHECK(syncstat_mark(&st, SR_NO_NETWORK, NULL) == SYNCMARK_WARN && !strcmp(v, "Needs Wi-Fi"),
 	      "with no network the arrows stay in warning, the row needs Wi-Fi: %s", v);
 	/* Back: it goes on, then finishes */
 	syncstat_peer_set(&st, "BRICK", true, 1100);
 	CHECK(syncstat_mark(&st, SR_RUN, &pct) == SYNCMARK_RING, "going on: the ring again");
 	syncstat_remote(&st, "zyperos-states", "BRICK", 0, 18602689 + 115254, true, 1110);
-	syncstat_value(&st, SR_RUN, 1110 + 125, v, sizeof v);
+	syncstat_value(&st, SR_RUN, 1110 + 125, 0, v, sizeof v);
 	CHECK(!st.cut && st.last_done == 1110 && syncstat_mark(&st, SR_RUN, NULL) == SYNCMARK_NONE &&
 	      !strcmp(v, "Synced 2 min ago"), "finished: no mark, %s", v);
 	/* Stopped for a game while something moved: cut */
@@ -218,9 +342,9 @@ static void check_rule(void)
 	CHECK(syncstat_moving(&st), "pulling a save");
 	syncstat_halt(&st, 1201);
 	CHECK(st.cut && !syncstat_moving(&st), "a game's start mid-file: cut");
-	syncstat_value(&st, SR_WAIT_BATTERY, 1201, v, sizeof v);
+	syncstat_value(&st, SR_WAIT_BATTERY, 1201, 0, v, sizeof v);
 	CHECK(!strcmp(v, "Battery low"), "the battery's wait, got %s", v);
-	syncstat_value(&st, SR_OFF, 1201, v, sizeof v);
+	syncstat_value(&st, SR_OFF, 1201, 0, v, sizeof v);
 	CHECK(!strcmp(v, "Off"), "off, got %s", v);
 
 	/* Stopped with no network while a percentage was kept (the Pixel 2 on
@@ -229,14 +353,14 @@ static void check_rule(void)
 	syncstat_init(&st, 0);
 	syncstat_peer_set(&st, "ZIMA", true, 2000);
 	syncstat_remote(&st, "zyperos-cheats", "ZIMA", 900, 1000, true, 2001);
-	syncstat_value(&st, SR_RUN, 2001, v, sizeof v);
+	syncstat_value(&st, SR_RUN, 2001, 0, v, sizeof v);
 	CHECK(!strcmp(v, "Syncing 10%"), "moving: %s", v);
-	syncstat_value(&st, SR_NEEDS_WIFI, 2002, v, sizeof v);
+	syncstat_value(&st, SR_NEEDS_WIFI, 2002, 0, v, sizeof v);
 	CHECK(!strcmp(v, "Needs Wi-Fi") && syncstat_mark(&st, SR_NEEDS_WIFI, &pct) != SYNCMARK_RING,
 	      "no Wi-Fi: the wait, never the percentage kept: %s", v);
 	syncstat_halt(&st, 2003);
 	syncstat_peer_set(&st, "ZIMA", true, 2100);
-	syncstat_value(&st, SR_RUN, 2100, v, sizeof v);
+	syncstat_value(&st, SR_RUN, 2100, 0, v, sizeof v);
 	CHECK(!syncstat_moving(&st) && !strstr(v, "Syncing") && !strcmp(v, "Not finished"),
 	      "going on: no percentage of before, it says it was cut: %s", v);
 	syncstat_remote(&st, "zyperos-cheats", "ZIMA", 0, 1000, true, 2110);
@@ -248,12 +372,14 @@ static void check_rule(void)
 	syncstat_init(&st, 1797000000);
 	syncstat_peer_set(&st, "ZIMA", true, 3000);
 	syncstat_remote(&st, "zyperos-bios", "ZIMA", 4096 + 16384, 4096 + 16384, false, 3001);
-	syncstat_value(&st, SR_RUN, 3001, v, sizeof v);
+	syncstat_value(&st, SR_RUN, 3001, 0, v, sizeof v);
 	CHECK(!syncstat_moving(&st) && !strstr(v, "Syncing") && syncstat_mark(&st, SR_RUN, &pct) == SYNCMARK_NONE,
 	      "a list not in: not moving, got %s", v);
 	syncstat_remote(&st, "zyperos-bios", "ZIMA", 4096, 4096 + 16384, true, 3002);
-	syncstat_value(&st, SR_RUN, 3002, v, sizeof v);
+	syncstat_value(&st, SR_RUN, 3002, 0, v, sizeof v);
 	CHECK(!strcmp(v, "Syncing 80%"), "once its list is in, what it needs moves: %s", v);
+
+	check_up_to_date();
 }
 
 /* ---- Favorites and Play Time ------------------------------------------- */
@@ -865,7 +991,8 @@ static void check_conflict(void)
 	CHECK(syncconfl_pair(dir, "Moss Knight.srm", two) &&
 	      !strcmp(two[0].name, "Moss Knight.sync-conflict-20261211-143012-PX27F2A.srm") &&
 	      !strcmp(two[0].by, "PX27F2A") && !strcmp(two[1].name, "Moss Knight.srm"),
-	      "both, newer first, the copy's maker from its name: %s (%s)", two[0].name, two[0].by);
+	      "both, newer first, the seven characters in the copy's name (whose change won against it): %s (%s)",
+	      two[0].name, two[0].by);
 	/* The player picks the newer, the conflict copy */
 	CHECK(syncconfl_resolve(dir, "Moss Knight.srm", two[0].name), "the pick kept");
 	snprintf(p, sizeof p, "%s/Sky Tide.srm", dir);
@@ -891,6 +1018,78 @@ static void check_conflict(void)
 		while ((e = readdir(d))) k += e->d_name[0] != '.';
 		closedir(d);
 		CHECK(k == 1, "one older copy, no half-written file: %d", k);
+	}
+}
+
+/* Who played a version: each handheld's own sessions in its lists file
+ * (src/synclists.h), the one whose session held the moment; and a file set
+ * aside into the root older copies of its Syncthing folder */
+static void check_who_played(void)
+{
+	char dir[512], p[1024], by[8];
+	syncconfl_session s[16];
+	FILE *f;
+	int n;
+
+	at("lists", dir, sizeof dir);
+	mkdir(dir, 0755);
+	snprintf(p, sizeof p, "%s/3TAAKFN.txt", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("zyperos-lists\t1\nname\tPixel 2 A3F6\n"
+		      "sess\t1797475000.100.NDS\tMario Kart DS.zip\t60\tquit\n"
+		      "sess\t1797475000.100.NDS\tMario Kart DS (USA).zip\t1440\tquit\n"
+		      "sess\t1797479000.100.GBA\tMario Kart DS.zip\t60\tquit\n", f);
+		fclose(f);
+	}
+	snprintf(p, sizeof p, "%s/LR4VC34.txt", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("zyperos-lists\t1\nname\tR36S A3F6\nsess\t1797476000.9.NDS\tMario Kart DS.zip\t100\tquit\n", f);
+		fclose(f);
+	}
+	snprintf(p, sizeof p, "%s/notes.txt", dir);
+	if ((f = fopen(p, "w"))) {
+		fputs("sess\t1797476000.9.NDS\tMario Kart DS.zip\t100\tquit\n", f);
+		fclose(f);
+	}
+	n = syncconfl_sessions(dir, NULL, "NDS", "Mario Kart DS.zip", s, 16);
+	CHECK(n == 2, "the game's sessions, one a handheld, the same name on another system and in no "
+	      "handheld's file left out: %d", n);
+	CHECK(syncconfl_sessions(dir, "LR4VC34", "NDS", "Mario Kart DS.zip", s, 16) == 1 && !strcmp(s[0].by, "3TAAKFN"),
+	      "this handheld's own file skipped (its library holds its own)");
+	n = syncconfl_sessions(dir, NULL, "NDS", "Mario Kart DS.zip", s, 16);
+	CHECK(syncconfl_played_at(s, n, 1797475030, by) && !strcmp(by, "3TAAKFN"), "in a session: %s", by);
+	CHECK(syncconfl_played_at(s, n, 1797475062, by) && !strcmp(by, "3TAAKFN"),
+	      "two seconds past its end (a card's step): still it");
+	CHECK(!syncconfl_played_at(s, n, 1797475063, by) && !by[0], "three past: nobody");
+	CHECK(syncconfl_played_at(s, n, 1797475998, by) && !strcmp(by, "LR4VC34"), "two before a start: that one");
+	/* Two handhelds playing it at one moment: not known which */
+	s[n] = s[0];
+	s[n].start = 1797476050;
+	snprintf(s[n].by, sizeof s[n].by, "3TAAKFN");
+	CHECK(!syncconfl_played_at(s, n + 1, 1797476060, by) && !by[0], "two handhelds' sessions at once: no maker");
+
+	/* Set aside into the folder's root older copies, folders made */
+	at("states", dir, sizeof dir);
+	snprintf(p, sizeof p, "mkdir -p '%s/nds'", dir);
+	if (system(p)) { }
+	snprintf(p, sizeof p, "%s/nds/Race.zip.auto.state", dir);
+	write_file(p, "race", 1797000000);
+	{
+		char sub[600], vdir[700];
+
+		snprintf(sub, sizeof sub, "%s/nds", dir);
+		snprintf(vdir, sizeof vdir, "%s/.stversions/nds", dir);
+		CHECK(syncconfl_set_aside(sub, vdir, "Race.zip.auto.state") && !exists(p), "a refused resume set aside");
+		n = 0;
+		{
+			DIR *d = opendir(vdir);
+			struct dirent *e;
+
+			while (d && (e = readdir(d))) n += !strncmp(e->d_name, "Race.zip.auto~", 14);
+			if (d) closedir(d);
+		}
+		CHECK(n == 1, "in .stversions/nds at the folder's root, under Syncthing's version name: %d", n);
+		CHECK(!syncconfl_set_aside(sub, vdir, "Race.zip.auto.state"), "nothing there: nothing set aside");
 	}
 }
 
@@ -954,6 +1153,7 @@ int main(void)
 	check_groups();
 	check_folders();
 	check_conflict();
+	check_who_played();
 	check_bios();
 	check_case();
 	check_security();

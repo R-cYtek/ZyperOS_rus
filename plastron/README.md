@@ -252,8 +252,9 @@ With the USB cable plugged into a computer, each device appears as a network
 interface, and gives the computer an address. Each handheld has its own: a
 /30 in 10.42.2.0 to 10.42.255.255, the handheld at its first address and the
 computer at its second, with MAC addresses of its own, all made from a
-SHA-256 of the SoC's serial (ZyperOS's `src/cableid.h`), which none of them
-carries, by `/usr/lib/zyperos/cableid` at boot, so two handhelds can be on
+SHA-256 of the chip's own id (the RK3326's OTP id, which the kernel reads;
+the TrimUI handhelds' serial from U-Boot; ZyperOS's `src/cableid.h`), which
+none of them carries, by `/usr/lib/zyperos/cableid` at boot, so two handhelds can be on
 one computer at once. The gadget scripts
 (`S40usbgadget`, the Brick's `usbgadget`) take them from it before anything
 can bind the gadget, and it writes udhcpd's file to `/run/udhcpd-cable.conf`.

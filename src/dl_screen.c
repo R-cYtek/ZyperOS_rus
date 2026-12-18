@@ -13,12 +13,14 @@
 #include "ds/page.h"
 #include "home.h"
 #include "levels.h"
+#include "macfiles.h"
 #include "media_screen.h"
 #include "mediatex.h"
 #include "menu_pick.h"
 #include "net.h"
 #include "panel.h"         /* step_sound */
 #include "cardgen.h"
+#include "card2io.h"
 #include "card2lib.h"
 #include "card2_shelf.h"
 #include "cheatsdl.h"
@@ -158,6 +160,7 @@ typedef struct {
 	int year;
 	int sets;                /* its set's achievements, 0 not known */
 	int gi;                  /* its place in the shelf's list */
+	unsigned char card;      /* the card it is on (game_entry.card): dg_root, dg_folder */
 } dl_game;
 
 typedef struct {
@@ -186,6 +189,7 @@ typedef struct {
 	int end;
 	char why[160];
 	int pending;             /* a download to start once counted: -2 none */
+	bool c2_in;              /* the count has the second card's games (card2_shelf_dl_in) */
 	/* a system's games */
 	dl_game *games;
 	int ngames;
@@ -205,6 +209,11 @@ static int g_cht_games;
 
 static bool cht_lane_begin(void)
 {
+	static dl_card2 c2;
+
+	/* The second card's games after the system card's, while its card is
+	 * in and its games used (src/dlcard2.h), as the count had them */
+	cheats_card2(card2_shelf_dl(&c2) ? &c2 : NULL);
 	return cheats_begin(&g_cht_sys, g_cht_only[0] ? g_cht_only : NULL, g_cht_games);
 }
 
@@ -1208,7 +1217,8 @@ static int name_cmp(const void *x, const void *y)
 
 static char **list_dir(const char *dir, int *n)
 {
-	DIR *d = opendir(dir);
+	/* the second card's through src/card2io.h */
+	DIR *d = card2io_opendir(dir);
 	struct dirent *e;
 	char **v = NULL;
 	int cap = 0;
@@ -1216,7 +1226,7 @@ static char **list_dir(const char *dir, int *n)
 	*n = 0;
 	if (!d) return NULL;
 	while ((e = readdir(d))) {
-		if (e->d_name[0] == '.') continue;
+		if (card_hidden_name(e->d_name)) continue;
 		if (*n == cap) {
 			char **nv = realloc(v, (size_t)(cap = cap ? cap * 2 : 64) * sizeof *v);
 
@@ -1248,15 +1258,52 @@ static bool listed(char **v, int n, const char *name, const char *ext)
 	return n && bsearch(&p, v, (size_t)n, sizeof *v, name_cmp);
 }
 
-/* The system's games and what each has: its folder's list read once, its
- * covers', its videos' and its sets' folders read once, its titles once */
+/* One card's folder of a system, read once for its games' marks: its sets',
+ * its videos' and its covers' folders, and its titles (kept under the
+ * folder the games are in) */
+typedef struct {
+	const char *root, *folder;
+	char dir[LIB_PATH * 2];
+	char **sets, **mp4, **png;
+	int nset, nmp4, npng;
+	db_titles titles;
+} card_lists;
+
+static void card_lists_load(card_lists *l, const char *root, const char *folder)
+{
+	char dir[LIB_PATH * 2];
+
+	memset(l, 0, sizeof *l);
+	l->root = root;
+	l->folder = folder;
+	snprintf(dir, sizeof dir, "%s/%s/.cheevos", root, folder);
+	l->sets = list_dir(dir, &l->nset);
+	l->mp4 = snaps_stems(root, folder, &l->nmp4);
+	l->png = snaps_cover_stems(root, folder, &l->npng);
+	db_titles_load(db_lib(), folder, &l->titles);
+	snprintf(l->dir, sizeof l->dir, "%s/%s", root, folder);
+}
+
+static void card_lists_free(card_lists *l)
+{
+	db_titles_free(&l->titles);
+	snaps_stems_free(l->mp4, l->nmp4);
+	snaps_stems_free(l->png, l->npng);
+	list_free(l->sets, l->nset);
+}
+
+/* The system's games and what each has: each card's folder's lists read
+ * once (card_lists). The second card's games while its card is in and its
+ * games used (card2_shelf_dl): out, they are not in the list, as the count
+ * has none of them */
 static void sysgames_load(dl_view *v, const char *folder)
 {
 	app *a = v->a;
-	int i, si = -1, nset = 0, nmp4 = 0, npng = 0;
+	int i, si = -1;
 	const game_list *gl;
-	char dir[LIB_PATH * 2], **sets, **mp4, **png;
-	db_titles titles = { 0 };
+	card_lists here, there;
+	static dl_card2 c2;
+	const char *f2;
 	const dl_sys *s = sys_of(v, folder);
 
 	sysgames_free(v);
@@ -1264,33 +1311,34 @@ static void sysgames_load(dl_view *v, const char *folder)
 	if (si < 0) return;
 	gl = sys_games(&a->view[si]);
 	if (!gl->count || !(v->games = calloc((size_t)gl->count, sizeof *v->games))) return;
-	snprintf(dir, sizeof dir, "%s/%s/.cheevos", P_ROMS, folder);
-	sets = list_dir(dir, &nset);
-	mp4 = snaps_stems(P_ROMS, folder, &nmp4);
-	png = snaps_cover_stems(P_ROMS, folder, &npng);
-	db_titles_load(db_lib(), folder, &titles);
-	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, folder);
+	card2_shelf_dl(&c2);
+	f2 = dl_card2_folder(&c2, a->sys.systems[si].tag);
+	card_lists_load(&here, P_ROMS, folder);
+	if (f2) card_lists_load(&there, c2.root, f2);
 	for (i = 0; i < gl->count; i++) {
 		const game_entry *g = &gl->items[i];
+		const card_lists *l = g->card ? &there : &here;
 		dl_game *d;
 		const char *stem = g->name, *t;
 
-		/* Downloads are the system card's: a second card's game
-		 * (src/card2lib.h) keeps its own on its card */
-		if (g->card) continue;
+		if (g->card && !f2) continue;
 		d = &v->games[v->ngames++];
 
 		snprintf(d->name, sizeof d->name, "%s", g->name);
 		snprintf(d->title, sizeof d->title, "%s", g->title[0] ? g->title : g->name);
 		snprintf(d->file, sizeof d->file, "%s", g->file);
 		d->gi = i;
-		d->st[DLK_COVERS] = (npng && bsearch(&stem, png, (size_t)npng, sizeof *png, name_cmp)) ||
-		                    es_art_cover(dir, g->file, g->name) ? GS_HAVE : GS_MISS;
-		if ((nmp4 && bsearch(&stem, mp4, (size_t)nmp4, sizeof *mp4, name_cmp)) || es_art_video(dir, g->file, g->name))
+		d->card = g->card;
+		d->st[DLK_COVERS] = (l->npng && bsearch(&stem, l->png, (size_t)l->npng, sizeof *l->png, name_cmp)) ||
+		                    es_art_cover(l->dir, g->file, g->name) ? GS_HAVE : GS_MISS;
+		if ((l->nmp4 && bsearch(&stem, l->mp4, (size_t)l->nmp4, sizeof *l->mp4, name_cmp)) ||
+		    es_art_video(l->dir, g->file, g->name))
 			d->st[DLK_VIDEOS] = GS_HAVE;
 		else d->st[DLK_VIDEOS] = dl_sys_on(DLK_VIDEOS, folder) ? GS_MISS : GS_OFF;
-		t = db_titles_find(&titles, g->file);
+		t = db_titles_find(&l->titles, g->file);
 		d->st[DLK_NAMES] = t && *t ? GS_HAVE : GS_MISS;
+		/* a game's cheats are in the system card's Cheats/<its system's
+		 * folder>, on either card (the in-game list's place) */
 		if (!s || !s->cht_sys) d->st[DLK_CHEATS] = GS_OFF;
 		else {
 			int cs = cheats_game_state(folder, g->name);
@@ -1298,14 +1346,12 @@ static void sysgames_load(dl_view *v, const char *folder)
 			d->st[DLK_CHEATS] = cs > 0 ? GS_HAVE : cs < 0 ? GS_NONE : GS_MISS;
 		}
 		if (!s || !s->ach_sys) d->st[DLK_ACH] = GS_OFF;
-		else if (listed(sets, nset, g->name, ".set")) d->st[DLK_ACH] = GS_HAVE;
-		else if (listed(sets, nset, g->name, ".none")) d->st[DLK_ACH] = GS_NONE;
+		else if (listed(l->sets, l->nset, g->name, ".set")) d->st[DLK_ACH] = GS_HAVE;
+		else if (listed(l->sets, l->nset, g->name, ".none")) d->st[DLK_ACH] = GS_NONE;
 		else d->st[DLK_ACH] = GS_MISS;
 	}
-	db_titles_free(&titles);
-	snaps_stems_free(mp4, nmp4);
-	snaps_stems_free(png, npng);
-	list_free(sets, nset);
+	card_lists_free(&here);
+	if (f2) card_lists_free(&there);
 }
 
 /* What a game has and lacks, in two lines over the keys */
@@ -1492,6 +1538,24 @@ static void rec_reopen(void)
 	g_rec.nc_out = 0;
 }
 
+/* An arrival's cover: the game's own, on its card. `key` is its system's
+ * folder on the system card (the runs say a game's system by it), `card2`
+ * whether the game is the second card's, whose folder for the system the
+ * library's listing has */
+static void arrival_cover(const char *key, const char *name, bool card2, char *out, size_t n)
+{
+	const card2_listing *l = card2_lib_held();
+	const char *root = P_ROMS, *folder = key;
+
+	out[0] = '\0';
+	for (int i = 0; card2 && l && i < l->count; i++)
+		if (!strcmp(l->shelves[i].sys_folder, key)) {
+			root = l->root;
+			folder = l->shelves[i].folder;
+		}
+	if (has_box_art(root, folder, name)) box_art_path(root, folder, name, out, n);
+}
+
 void downloads_stepped(dlq_lane l)
 {
 	char path[LIB_PATH * 3] = "";
@@ -1517,7 +1581,7 @@ void downloads_stepped(dlq_lane l)
 		cheats_status(&p);
 		if (p.seq == g_rec.seq[l]) return;
 		g_rec.seq[l] = p.seq;
-		if (has_box_art(P_ROMS, p.got_folder, p.got_game)) box_art_path(P_ROMS, p.got_folder, p.got_game, path, sizeof path);
+		arrival_cover(p.got_folder, p.got_game, p.got_card2, path, sizeof path);
 		rec_add(DLK_CHEATS, path, p.got_game, p.got_folder, p.got_count);
 	} else {
 		radl_progress p;
@@ -1532,7 +1596,7 @@ void downloads_stepped(dlq_lane l)
 		snprintf(name, sizeof name, "%s", b ? b + 1 : p.set_path);
 		ln = strlen(name);
 		if (ln > 4 && !strcmp(name + ln - 4, ".set")) name[ln - 4] = '\0';
-		if (has_box_art(P_ROMS, p.folder_now, name)) box_art_path(P_ROMS, p.folder_now, name, path, sizeof path);
+		arrival_cover(p.folder_now, name, card2io_rel(p.set_path) != NULL, path, sizeof path);
 		rec_add(DLK_ACH, path, p.set_title[0] ? p.set_title : name, p.folder_now, p.set_count);
 	}
 }
@@ -2317,28 +2381,50 @@ static int room_build(void *ctx, menu_row *rows, int max, const char **heading)
 	return DLK_KINDS + 1;
 }
 
-static void delete_sets(const dl_counts *c)
+/* A system's sets in `folder` under `root`: the sets and the nones; the
+ * hashes stay, so a download does not hash the card again */
+static void delete_sets_in(const char *root, const char *folder)
 {
 	char dir[LIB_PATH * 2], p[LIB_PATH * 3];
-	int i, j, n;
+	int j, n;
 	char **v;
 
-	for (i = 0; c && i < c->n; i++) {
-		if (!c->s[i].ach_sys) continue;
-		snprintf(dir, sizeof dir, "%s/%s/.cheevos", P_ROMS, c->s[i].folder);
-		v = list_dir(dir, &n);
-		for (j = 0; j < n; j++) {
-			size_t l = strlen(v[j]);
+	snprintf(dir, sizeof dir, "%s/%s/.cheevos", root, folder);
+	v = list_dir(dir, &n);
+	for (j = 0; j < n; j++) {
+		size_t l = strlen(v[j]);
 
-			/* the sets and the nones; the hashes stay, so a download does
-			 * not hash the card again */
-			if ((l > 4 && !strcmp(v[j] + l - 4, ".set")) || (l > 5 && !strcmp(v[j] + l - 5, ".none"))) {
-				snprintf(p, sizeof p, "%s/%s", dir, v[j]);
-				remove(p);
-			}
+		if ((l > 4 && !strcmp(v[j] + l - 4, ".set")) || (l > 5 && !strcmp(v[j] + l - 5, ".none"))) {
+			snprintf(p, sizeof p, "%s/%s", dir, v[j]);
+			card2io_unlink(p);
 		}
-		list_free(v, n);
 	}
+	list_free(v, n);
+}
+
+/* What On the Card and a Systems row delete, as the count has it: each
+ * system's on the system card, and its games' on the second card while the
+ * count has them (card2_shelf_dl), beside them there */
+static void delete_kind(const dl_sys *s, dl_kind k)
+{
+	static dl_card2 c2;
+	const char *f2;
+
+	card2_shelf_dl(&c2);
+	f2 = dl_card2_folder(&c2, s->tag);
+	if (k == DLK_VIDEOS) {
+		snaps_delete(P_ROMS, s->folder);
+		if (f2) snaps_delete(c2.root, f2);
+	} else if (k == DLK_ACH) {
+		delete_sets_in(P_ROMS, s->folder);
+		if (f2) delete_sets_in(c2.root, f2);
+	}
+}
+
+static void delete_sets(const dl_counts *c)
+{
+	for (int i = 0; c && i < c->n; i++)
+		if (c->s[i].ach_sys) delete_kind(&c->s[i], DLK_ACH);
 }
 
 static menu_result room_key(app *a, void *ctx, in_button key, int sel)
@@ -2359,7 +2445,7 @@ static menu_result room_key(app *a, void *ctx, in_button key, int sel)
 	if (sel == DLK_VIDEOS) {
 		cq_text(CQ_DL_DELETE_VIDEOS, q, sizeof q, sz);
 		if (confirm_ask(a, CQ_DL_DELETE_VIDEOS, q)) {
-			for (int i = 0; i < c->n; i++) snaps_delete(P_ROMS, c->s[i].folder);
+			for (int i = 0; i < c->n; i++) delete_kind(&c->s[i], DLK_VIDEOS);
 			dl_count_stale();
 			dl_count_again(a, c->only);
 			return MENU_CHANGED;
@@ -2497,10 +2583,24 @@ typedef struct {
 
 static game_ctx *g_one;
 
-/* Asked by the ScreenScraper run for this game alone */
+/* Where a listed game is: its card's games root, and its folder there (the
+ * library's listing's for a second card's game), as its Cover and Video
+ * page has them (game_roms_root, game_folder) */
+static const char *dg_root(const dl_game *g)
+{
+	return card2_game_root(P_ROMS, g->card);
+}
+
+static const char *dg_folder(const system_cfg *sc, const dl_game *g)
+{
+	return card2_game_folder(sc->tag, sc->folder, g->card);
+}
+
+/* Asked by the ScreenScraper run for this game alone, by the folder the
+ * game is in */
 static bool one_wants_video(const char *folder, const char *file)
 {
-	return g_one && g_one->g->st[DLK_VIDEOS] != GS_HAVE && !strcmp(folder, g_one->sc->folder) &&
+	return g_one && g_one->g->st[DLK_VIDEOS] != GS_HAVE && !strcmp(folder, dg_folder(g_one->sc, g_one->g)) &&
 	       !strcmp(file, g_one->g->file);
 }
 
@@ -2513,10 +2613,11 @@ static bool one_wants_video(const char *folder, const char *file)
 static bool video_there(const system_cfg *sc, const dl_game *g)
 {
 	char dir[LIB_PATH * 2], p[LIB_PATH * 3];
+	const char *root = dg_root(g), *folder = dg_folder(sc, g);
 	struct stat st;
 
-	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, sc->folder);
-	return (snaps_path(P_ROMS, sc->folder, g->name, p, sizeof p) && stat(p, &st) == 0 && st.st_size > 0) ||
+	snprintf(dir, sizeof dir, "%s/%s", root, folder);
+	return (snaps_path(root, folder, g->name, p, sizeof p) && card2io_stat(p, &st) == 0 && st.st_size > 0) ||
 	       es_art_video(dir, g->file, g->name);
 }
 
@@ -2528,15 +2629,16 @@ static void one_look(game_ctx *x)
 {
 	dl_game *g = x->g;
 	char dir[LIB_PATH * 2], p[LIB_PATH * 3], t[GAME_TITLE_MAX], np[RADL_SET_PATH + 16];
+	const char *root = dg_root(g), *folder = dg_folder(x->sc, g);
 
-	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, x->sc->folder);
-	if (has_box_art(P_ROMS, x->sc->folder, g->name) || es_art_cover(dir, g->file, g->name)) g->st[DLK_COVERS] = GS_HAVE;
+	snprintf(dir, sizeof dir, "%s/%s", root, folder);
+	if (has_box_art(root, folder, g->name) || es_art_cover(dir, g->file, g->name)) g->st[DLK_COVERS] = GS_HAVE;
 	g->st[DLK_VIDEOS] = video_there(x->sc, g) ? GS_HAVE : dl_sys_on(DLK_VIDEOS, x->sc->folder) ? GS_MISS : GS_OFF;
-	if (db_game_title(db_lib(), x->sc->folder, g->file, t, sizeof t) && t[0]) g->st[DLK_NAMES] = GS_HAVE;
-	chv_path(P_ROMS, x->sc->folder, g->name, p, sizeof p);
+	if (db_game_title(db_lib(), folder, g->file, t, sizeof t) && t[0]) g->st[DLK_NAMES] = GS_HAVE;
+	chv_path(root, folder, g->name, p, sizeof p);
 	chv_none_path(p, np, sizeof np);
-	if (access(p, F_OK) == 0) g->st[DLK_ACH] = GS_HAVE;
-	else if (access(np, F_OK) == 0) g->st[DLK_ACH] = GS_NONE;
+	if (card2io_access(p, F_OK) == 0) g->st[DLK_ACH] = GS_HAVE;
+	else if (card2io_access(np, F_OK) == 0) g->st[DLK_ACH] = GS_NONE;
 	if (g->st[DLK_CHEATS] != GS_OFF) {
 		int cs = cheats_game_state(x->sc->folder, g->name);
 
@@ -2560,8 +2662,9 @@ static void one_done(game_ctx *x)
 static void one_next(game_ctx *x)
 {
 	char dir[LIB_PATH * 2], rom[LIB_PATH * 3];
+	const char *root = dg_root(x->g), *folder = dg_folder(x->sc, x->g);
 
-	snprintf(dir, sizeof dir, "%s/%s", P_ROMS, x->sc->folder);
+	snprintf(dir, sizeof dir, "%s/%s", root, folder);
 	while (x->at < x->nq) {
 		int k = x->queue[x->at];
 
@@ -2570,7 +2673,7 @@ static void one_next(game_ctx *x)
 			if (cheats_dl_one_begin(x->sc->folder, x->g->file)) { x->phase = ONE_CHT; return; }
 		} else if (k == DLK_ACH) {
 			snprintf(rom, sizeof rom, "%s/%s", dir, x->g->file);
-			chv_path(P_ROMS, x->sc->folder, x->g->name, x->set, sizeof x->set);
+			chv_path(root, folder, x->g->name, x->set, sizeof x->set);
 			if (rhj_begin(rom, x->sc->tag, x->set)) { x->phase = ONE_HASH; return; }
 		} else {
 			bool ok;
@@ -2581,8 +2684,8 @@ static void one_next(game_ctx *x)
 				x->video_asked = true;
 			}
 			ok = k == DLK_NAMES && x->g->st[DLK_COVERS] == GS_HAVE
-			   ? ss_run_begin_metadata(x->sc->folder, x->g->file, x->g->name, dir, x->sc->exts)
-			   : ss_run_begin(x->sc->folder, x->g->file, x->g->name, dir, x->sc->exts);
+			   ? ss_run_begin_metadata(folder, x->g->file, x->g->name, dir, x->sc->exts)
+			   : ss_run_begin(folder, x->g->file, x->g->name, dir, x->sc->exts);
 			if (ok) { x->phase = ONE_SS; return; }
 			if (x->video_asked) ss_run_videos_default();
 			x->video_asked = false;
@@ -2935,7 +3038,7 @@ static void systems_keys(dl_view *v, dl_frame *f)
 			bytes_text((double)s->vid_bytes, sz, sizeof sz);
 			cq_text(CQ_DL_SYS_VIDEOS, q, sizeof q, s->name, sz);
 			if (confirm_ask(a, CQ_DL_SYS_VIDEOS, q)) {
-				snaps_delete(P_ROMS, s->folder);
+				delete_kind(s, DLK_VIDEOS);
 				dl_count_stale();
 				dl_count_again(a, v->only);
 			}
@@ -2973,6 +3076,29 @@ static void systems_keys(dl_view *v, dl_frame *f)
 		snprintf(top_of(v)->sys, sizeof top_of(v)->sys, "%s", folder);
 		sysgames_load(v, folder);
 	}
+}
+
+/* A system's games read again (the second card came or went): the cursor
+ * kept where it can be */
+static void sysgames_reload(dl_view *v, dl_frame *f)
+{
+	sysgames_load(v, f->sys);
+	if (f->sel >= v->ngames) f->sel = v->ngames ? v->ngames - 1 : 0;
+	if (f->win > f->sel) f->win = f->sel;
+}
+
+/* Whether the second card's games came into what the page counts, or left
+ * it, since it last counted: cardslot's state followed (card2_follow, as the
+ * shelf and Storage follow it: cheap, an inotify read), on a handheld with a
+ * second slot alone */
+static bool card2_moved(dl_view *v)
+{
+	bool in = card2_shelf_dl_in();
+
+	if (in == v->c2_in) return false;
+	v->c2_in = in;
+	fprintf(stderr, "downloads: the second card %s: counted again\n", in ? "is in" : "is out");
+	return true;
 }
 
 static void sysgames_keys(dl_view *v, dl_frame *f, unsigned now)
@@ -3026,6 +3152,8 @@ static void sysgames_keys(dl_view *v, dl_frame *f, unsigned now)
  * whether it is the empty card's. card2: until a second card's games are on
  * the shelves, its state followed as the shelf's loop follows it
  * (card2_shelf_step), and then a count again with them (check-dl-count).
+ * card2=in|out: until the page has seen the second card come in or go out
+ * (cardslot's state file, which the check writes) and counted again.
  * sums: each kind's numbers as the count has them, whatever an account or
  * the network says (a host build has no ScreenScraper account), and what
  * Download would get with every kind in (dl_plan_of).
@@ -3036,6 +3164,7 @@ static const char *g_dl_test;
 static unsigned g_dl_until, g_dl_wait_end;
 static bool g_dl_count_wait, g_dl_run_wait, g_dl_hold_wait, g_dl_pics_wait, g_dl_gone_wait, g_dl_counted_wait;
 static bool g_dl_card2_wait;
+static int g_dl_card2_is = -1;   /* card2=in|out: until the page counts it so (1, 0) */
 static char g_dl_gone[512];
 #define DL_TEST_WAIT_MS 30000
 
@@ -3216,6 +3345,10 @@ static void dl_test(dl_view *v, app *a)
 	g_dl_pics_wait = false;
 	if (g_dl_gone_wait && access(g_dl_gone, F_OK) == 0 && now < g_dl_wait_end) return;
 	g_dl_gone_wait = false;
+	if (g_dl_card2_is >= 0 && (int)v->c2_in != g_dl_card2_is && now < g_dl_wait_end) return;
+	if (g_dl_card2_is >= 0)
+		fprintf(stderr, "downloads-test: card2 in=%d\n", (int)v->c2_in);
+	g_dl_card2_is = -1;
 	if (!*g_dl_test) { want_quit = 1; return; }
 	n = strcspn(g_dl_test, ",");
 	snprintf(tok, sizeof tok, "%.*s", (int)n, g_dl_test);
@@ -3232,6 +3365,10 @@ static void dl_test(dl_view *v, app *a)
 	if (!strcmp(tok, "run")) g_dl_run_wait = true;
 	if (!strcmp(tok, "card2")) {
 		g_dl_card2_wait = true;
+		g_dl_wait_end = now + DL_TEST_WAIT_MS;
+	}
+	if (!strncmp(tok, "card2=", 6)) {
+		g_dl_card2_is = !strcmp(tok + 6, "in");
 		g_dl_wait_end = now + DL_TEST_WAIT_MS;
 	}
 	if (!strcmp(tok, "sums")) test_sums(v);
@@ -3288,6 +3425,7 @@ static void dl_page(app *a, const char *only)
 	 * itself, and the loop takes that count as it takes any other */
 	v->c = dl_count_shown(v->only);
 	v->gen = dl_count_gen();
+	v->c2_in = card2_shelf_dl_in();
 	dl_count_again(a, v->only);
 	push(v, V_HUB);
 	/* What came is as it was left, with what came meanwhile (g_rec) */
@@ -3336,6 +3474,14 @@ static void dl_page(app *a, const char *only)
 		if (a->in.pressed[IN_MENU]) {
 			menu_leaving(a);           /* a run goes on behind the screens */
 			break;
+		}
+		/* The second card in or out while the page is open (cardslot's
+		 * state, followed here as the shelf follows it): counted again, so
+		 * its games' numbers and rows go with it and come back with it */
+		if (card2_moved(v)) {
+			dl_count_again(a, v->only);
+			if (f->v == V_GAMES) sysgames_reload(v, f);
+			dirty = true;
 		}
 		/* The count goes on a system at a time, a frame's share */
 		if (dl_counting()) {

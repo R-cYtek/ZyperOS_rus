@@ -1,0 +1,37 @@
+From: ZyperOS
+Subject: [PATCH] kmsdrm: no default arrow on a handheld
+
+SDL makes its default arrow the cursor of every program as the program's
+first window opens (KMSDRM_InitMouse sets it, SDL_SetMouseFocus shows it),
+so it is on screen unless the program hides it. A handheld has no mouse to
+move it. Where the display has a cursor plane (the R36S family's VOP) a port
+that never called SDL_ShowCursor(SDL_DISABLE) played with an arrow over the
+game, until something else cleared the plane: the in-game menu does, as the
+launcher hides the pointer when it takes the display, and the arrow was gone
+when the game came back.
+
+That one cursor now never shows. A cursor the program made itself
+(SDL_CreateCursor, SDL_CreateColorCursor) still does, as the program asked
+for it. On a turned panel none shows (the patch before this one).
+---
+--- a/src/video/kmsdrm/SDL_kmsdrmmouse.c
++++ b/src/video/kmsdrm/SDL_kmsdrmmouse.c
+@@ -311,6 +311,18 @@
+        the cursor plane is not turned with it, and it only ever showed as an
+        arrow in a corner over the game */
+     if (((SDL_VideoData *)SDL_GetVideoDevice()->driverdata)->rotation) {
++        cursor = NULL;
++    }
++
++    /* Nor SDL's own arrow, on any handheld. SDL makes it the cursor of every
++       program as its first window opens (KMSDRM_InitMouse), so it shows
++       unless the program hides it, and a handheld has no mouse to move it:
++       where the display has a cursor plane (the R36S's VOP) a port that
++       never called SDL_ShowCursor(SDL_DISABLE) played under an arrow until
++       something else cleared the plane (the in-game menu, as the launcher
++       hides it). A cursor the program made itself (SDL_CreateCursor and the
++       rest) still shows, as the program asked for it. */
++    if (cursor && cursor == SDL_GetDefaultCursor()) {
+         cursor = NULL;
+     }
+ 

@@ -216,7 +216,6 @@
       "id": "g350",
       "name": "BatleXP G350",
       "short": "G350",
-      "test": true,
       "size_mm": [81, 128],
       "color": { "hex": "#c5bdb3", "of": "retro grey", "source": "the retro grey BatleXP G350 of the orthographic six-view product images (tools/build-g350-model.py)" },
       "model": {
@@ -238,40 +237,39 @@
         { "value": "45", "label": "Systems on its shelves", "note": true },
         { "value": "2", "label": "Sticks, plus rumble" }
       ],
-      "fact_note": "*In testing on the BatleXP G350 (RK3326): display, controls, sticks, speaker, headphones, rumble and USB File Transfer verified on hardware.",
+      "fact_note": "*In testing on the BatleXP G350 (RK3326): display, controls, sticks, speaker, headphones, rumble, USB Wi-Fi adapters and USB File Transfer verified on hardware.",
       "hidden_systems": [],
       "missing": {
         "side-lights": "no side lights; green power LED and hardware charge LED",
         "charge-limit": "external charger IC, which no software can limit",
-        "usb-ask": "USB-C port held in device mode for computer File Transfer",
-        "usb-tethering": "no USB host mode",
-        "hotspot": "no Wi-Fi built in",
-        "player2": "no Wi-Fi built in",
-        "link-cable": "no Wi-Fi or USB host mode"
+        "usb-ask": "not tried on one yet",
+        "usb-tethering": "not tried on one yet",
+        "player2": "not tried on one yet",
+        "link-cable": "not tried on one yet"
       },
       "lines": {
         "summary-gameplay": "Save slots, hotkeys, rumble and shaders.",
         "summary-care": "Battery care and sensible power use.",
-        "summary-connections": "File Transfer over a USB-A to USB-C cable from your computer.",
-        "p2-adapter": "The BatleXP G350 has no built-in Wi-Fi, so NES Player 2 is not available on it.",
-        "p2-ways": "NES Player 2 is not available on the BatleXP G350 (no built-in Wi-Fi).",
-        "xfer-ways": "Use PIN-protected File Transfer over a USB-A to USB-C cable from your computer.",
+        "summary-connections": "File Transfer and system updates, over a USB Wi-Fi adapter or a USB cable.",
+        "p2-adapter": "Phone play needs a USB Wi-Fi adapter that can make a hotspot, or a computer on a USB-A to USB-C cable.",
+        "p2-ways": "A friend joins an NES game from a phone browser over the hotspot of a USB Wi-Fi adapter in the G350, or from a computer on a USB cable.",
+        "xfer-ways": "Use PIN-protected File Transfer over Wi-Fi with a USB Wi-Fi adapter, or over a USB-A to USB-C cable from your computer.",
         "update-usb": "With no Wi-Fi, ZyperOS Installer's Update puts a new version on its card.",
-        "hotspot": "The BatleXP G350 has no built-in Wi-Fi.",
-        "link-cable": "not available on the BatleXP G350.",
+        "hotspot": "A BatleXP G350 with a USB Wi-Fi adapter makes its own hotspot, if the adapter can make one. Scan its QR code from your phone.",
+        "link-cable": "two G350s over Wi-Fi with USB adapters, or a G350 with a Pixel 2 over one USB-C cable (not tried on one yet).",
         "headphones": "The BatleXP G350 takes wired headphones and switches cleanly between its mono speaker and the 3.5 mm jack.",
         "bluetooth": "The BatleXP G350 has no Bluetooth.",
-        "wifi-faq": "The BatleXP G350 has no Wi-Fi, and its one USB-C port takes no Wi-Fi adapter. File Transfer works directly over a USB-A to USB-C cable from your computer.",
+        "wifi-faq": "For Wi-Fi, yes: the BatleXP G350 has none built in, and takes a USB Wi-Fi adapter in its top USB-C port. File Transfer also works over a USB-A to USB-C cable from your computer.",
         "guide": "The guide shows the GKD Pixel 2; the BatleXP G350 installs the same way."
       },
-      "install": "No release carries the BatleXP G350 yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose. It needs no closed files.",
+      "install": "No release carries the BatleXP G350 yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose. It needs no closed files. The installer asks which screen panel it has: keep Panel 0, and if the screen stays black, install again with Panel 1.",
       "after_install": "The BatleXP G350 has no storage of its own: it starts from this card.",
       "faq": [
         {
           "id": "g350-faq",
           "q": "Does it run on the BatleXP G350?",
           "a": [
-            "In testing: the BatleXP G350 (RK3326), from its first card slot (TF1/INT). Panel 0 (ST7703), DDR scaling, controls, both sticks, PWM rumble, speaker and 3.5 mm headphone jack switching, and USB File Transfer over a USB-A to USB-C cable are verified on hardware. Panel 1 (NV3051D) is shipped as an overlay on the boot partition for rev-1 boards. It has no Wi-Fi, no Bluetooth and no side lights."
+            "In testing: the BatleXP G350 (RK3326), from its first card slot (TF1/INT). Panel 0 (ST7703), DDR scaling, controls, both sticks, PWM rumble, speaker and 3.5 mm headphone jack switching, USB Wi-Fi adapters on its top USB-C port, and USB File Transfer over a USB-A to USB-C cable are verified on hardware. Panel 1 (NV3051D), for rev-1 boards, is a choice in ZyperOS Installer. It has no built-in Wi-Fi, no Bluetooth and no side lights."
           ],
           "link": "See the page for the G350"
         }
@@ -281,7 +279,6 @@
       "id": "smartpros",
       "name": "TrimUI Smart Pro S",
       "short": "Smart Pro S",
-      "test": true,
       "size_mm": [188, 80],
       "color": { "hex": "#f5b34a", "of": "yellow", "source": "the yellow Smart Pro S of TrimUI's six-view product image, its flat face (tools/build-smartpro-model.py)" },
       "model": {
@@ -348,7 +345,6 @@
       "id": "rgb20s",
       "name": "Powkiddy RGB20S",
       "short": "RGB20S",
-      "test": true,
       "size_mm": [83, 120],
       "color": { "hex": "#26272a", "of": "black", "source": "the black RGB20S of the maker's pictures (tools/build-rgb20s-model.py)" },
       "model": {
@@ -410,7 +406,6 @@
       "id": "brickpro",
       "name": "TrimUI Brick Pro",
       "short": "Brick Pro",
-      "test": true,
       "size_mm": [86, 130],
       "color": { "hex": "#d5d4d0", "of": "light grey", "source": "the light grey Brick Pro of TrimUI's six straight views (tools/build-brickpro-model.py)" },
       "model": {
@@ -459,6 +454,70 @@
             "In testing: the TrimUI Brick Pro (TG4040) is the Brick's chip in a larger body with two sticks, L3, R3 and HOME, so it runs the Brick's card, with its own device tree. Its panel, keys and sticks are done from TrimUI's own firmware; nothing has run on a unit yet. Not the TG4070, the Brick Pro U, another chip in the same body."
           ],
           "link": "See the page for the Brick Pro"
+        }
+      ]
+    },
+    {
+      "id": "rg35xxsp",
+      "name": "Anbernic RG35XX SP",
+      "short": "RG35XX SP",
+      "size_mm": [89, 152],
+      "color": { "hex": "#b3b7bc", "of": "silver", "source": "the silver RG35XX SP of Anbernic's six views, its lid open flat (tools/build-rg35xxsp-model.py)" },
+      "model": {
+        "glb": "models/rg35xxsp.glb",
+        "poster": "models/rg35xxsp-poster.webp",
+        "thumb": "models/rg35xxsp-thumb.png",
+        "music": "models/rg35xxsp-music.png",
+        "poster_px": [1040, 1500],
+        "frame_mm": 170.31,
+        "label": "Silver Anbernic RG35XX SP",
+        "studio": { "env": 0.96, "tone": 0.58, "softbox": 0.35, "coat": 0.2 }
+      },
+      "captures": "rg35xxsp",
+      "alts": {
+        "controls-tab": "The in-game Controls tab with button remapping and an Anbernic RG35XX SP drawing that highlights the selected buttons."
+      },
+      "facts": [
+        { "value": "3.5 in", "label": "640x480 screen in a lid that folds shut" },
+        { "value": "H700", "label": "Its own system, kernel and device tree", "note": true },
+        { "value": "Wi-Fi", "label": "Built in, for File Transfer and updates" }
+      ],
+      "fact_note": "*In testing: built for the Anbernic RG35XX SP (Allwinner H700) and not yet run on one.",
+      "hidden_systems": [],
+      "missing": {
+        "ports": "not built for it yet",
+        "player2": "not built for it yet",
+        "link-cable": "not tried on one yet",
+        "rumble": "not tried on one yet",
+        "side-lights": "not tried on one yet",
+        "usb-tethering": null,
+        "charge-limit": "not tried on one yet",
+        "charging-off": "not tried on one yet",
+        "hotspot": "not tried on one yet"
+      },
+      "lines": {
+        "summary-gameplay": "Save slots, hotkeys and shaders.",
+        "summary-care": "Battery care and sensible power use.",
+        "summary-connections": "File Transfer and system updates, over its own Wi-Fi or the USB cable.",
+        "p2-adapter": "NES Player 2 is not built for the RG35XX SP yet.",
+        "p2-ways": "NES Player 2 is not built for the RG35XX SP yet.",
+        "xfer-ways": "Use PIN-protected File Transfer over its own Wi-Fi, or over the USB cable.",
+        "hotspot": "The RG35XX SP has Wi-Fi built in; its own hotspot is not tried on one yet.",
+        "link-cable": "not tried on the RG35XX SP yet.",
+        "headphones": "The RG35XX SP has a headphone jack and one speaker. Nobody has tried them with ZyperOS yet.",
+        "bluetooth": "The RG35XX SP's radio has Bluetooth; ZyperOS does not turn it on there yet.",
+        "wifi-faq": "No: the Anbernic RG35XX SP has Wi-Fi built in.",
+        "guide": "The guide shows the GKD Pixel 2; the RG35XX SP installs the same way."
+      },
+      "install": "No release carries the Anbernic RG35XX SP yet. Testers on the ZyperOS Discord run test images: ZyperOS Installer writes one only from an image file you choose, to the card in its first slot (TF1/INT). The installer asks which screen panel it has: keep the plus panel, the one most units have, and if the screen stays black, install again with the V2 panel.",
+      "faq": [
+        {
+          "id": "rg35xxsp-faq",
+          "q": "Does it run on the Anbernic RG35XX SP?",
+          "a": [
+            "In testing: the Anbernic RG35XX SP (Allwinner H700), a clamshell with a 640x480 screen in its lid, from the card in its first slot (TF1/INT). ZyperOS has a system of its own for it, with its own kernel and device tree. Nobody has run it on one yet: testers on the ZyperOS Discord are the first."
+          ],
+          "link": "See the page for the RG35XX SP"
         }
       ]
     }

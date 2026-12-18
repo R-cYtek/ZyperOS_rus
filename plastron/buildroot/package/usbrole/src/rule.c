@@ -99,8 +99,105 @@ const char *ur_fixed_role(const char *text)
 			return "host";
 		if (!strncmp(l, "ROLE=device", 11) && (!l[11] || l[11] == '\n'))
 			return "device";
+		if (!strncmp(l, "ROLE=demand", 11) && (!l[11] || l[11] == '\n'))
+			return "demand";
 	}
 	return NULL;
+}
+
+int ur_demand_parse(const char *text, int *on)
+{
+	size_t n;
+
+	if (!text || !on)
+		return 0;
+	n = strlen(text);
+	while (n && (text[n - 1] == '\n' || text[n - 1] == '\r'))
+		n--;
+	if ((n == 2 && !strncmp(text, "on", 2)) || (n == 1 && text[0] == '1')) {
+		*on = 1;
+		return 1;
+	}
+	if ((n == 3 && !strncmp(text, "off", 3)) || (n == 1 && text[0] == '0')) {
+		*on = 0;
+		return 1;
+	}
+	return 0;
+}
+
+int ur_demand_set(ur_demand *d, int on, int vbus, int dev_held)
+{
+	if (!d)
+		return 0;
+	if (!on) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		return 1;
+	}
+	if (vbus != 0 || dev_held)
+		return 0;
+	d->wanted = 1;
+	d->seen_dev = 0;
+	d->computer = 0;
+	return 1;
+}
+
+const char *ur_demand_want(ur_demand *d, const ur_demand_in *in, const char **why)
+{
+	const char *w, *want;
+
+	(void)in->udc_state;
+	if (in->vbus > 0) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		want = "device";
+		w = "power coming in on the port: a device until it goes";
+	} else if (in->vbus < 0) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		want = "device";
+		w = "power reading failed: a device until it can be read";
+	} else if (in->dev_held) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		want = "device";
+		w = "the launcher holds the port for a computer";
+	} else if (in->computer) {
+		d->wanted = 0;
+		d->seen_dev = 0;
+		d->computer = 1;
+		want = "none";
+		w = "a computer on the host bus: back to device";
+	} else if (d->wanted) {
+		if (in->role_now && !strncmp(in->role_now, "host", 4)) {
+			if (in->accessory)
+				d->seen_dev = 1;
+			if (d->seen_dev && !in->bus_any) {
+				d->wanted = 0;
+				d->seen_dev = 0;
+				want = "none";
+				w = "accessory unplugged: back to cold device";
+			} else {
+				want = "host";
+				w = "host mode active for USB accessory";
+			}
+		} else if (in->link_busy) {
+			want = "device";
+			w = "waiting for gadget link to unbind before host";
+		} else {
+			want = "host";
+			w = "host mode requested for USB accessory";
+		}
+	} else if (in->link_busy) {
+		want = "device";
+		w = "waiting for gadget link to unbind after unplug";
+	} else {
+		want = "none";
+		w = "cold device idle (no external power, no host demand)";
+	}
+	if (why)
+		*why = w;
+	return want;
 }
 
 /* The keys whose values move without a fact changing */
@@ -194,8 +291,20 @@ void ur_dwc2_line(const char *dump, char *out, unsigned long n)
 		PUT("pull-up %s", (v >> 1) & 1 ? "off" : "on");
 	if (dump && reg_in(dump, "DSTS", &v))
 		PUT("device side suspended %lu, speed %s", v & 1, speed[(v >> 1) & 3]);
-	if (dump && reg_in(dump, "HPRT0", &v))
-		PUT("host port power %lu, connected %lu, enabled %lu", (v >> 12) & 1, v & 1, (v >> 2) & 1);
+	if (dump && reg_in(dump, "HPRT0", &v)) {
+		static const char *const port_speed[4] = { "high", "full", "low", "-" };
+		char more[64] = "";
+
+		/* With a device on the port: whether the port is suspended (no
+		 * start-of-frames then, and so no high-speed disconnect for the
+		 * PHY to see: it samples the end of each one) and the speed the
+		 * device took. An over-current whenever it is flagged. */
+		if (v & 1)
+			snprintf(more, sizeof more, ", suspended %lu, speed %s", (v >> 7) & 1,
+			         port_speed[(v >> 17) & 3]);
+		PUT("host port power %lu, connected %lu, enabled %lu%s%s", (v >> 12) & 1, v & 1,
+		    (v >> 2) & 1, more, (v >> 4) & 1 ? ", over-current" : "");
+	}
 #undef PUT
 	if (!used) snprintf(out, n, "-");
 }
@@ -211,9 +320,21 @@ void ur_dwc2_lines(const char *dump, char *out, unsigned long n)
 		k = snprintf(out, n, "device side D+ %lu D- %lu", (v >> 22) & 1, (v >> 23) & 1);
 		if (k > 0) used = (unsigned long)k < n ? (unsigned long)k : n - 1;
 	}
-	if (dump && reg_in(dump, "HPRT0", &v) && used + 1 < n)
-		snprintf(out + used, n - used, "%shost port D+ %lu D- %lu", used ? "; " : "",
-		         (v >> 10) & 1, (v >> 11) & 1);
+	if (dump && reg_in(dump, "HPRT0", &v) && used + 1 < n) {
+		k = snprintf(out + used, n - used, "%shost port D+ %lu D- %lu", used ? "; " : "",
+		             (v >> 10) & 1, (v >> 11) & 1);
+		if (k > 0) used = (unsigned long)k < n - used ? used + (unsigned long)k : n - 1;
+	}
+	/* The host's frame timer, read twice a few register reads apart: its
+	 * time left in the frame (bits 31:16, in PHY clocks) moves while the
+	 * port sends start-of-frames, and stands while it sends none */
+	{
+		unsigned long a, b;
+
+		if (dump && reg_in(dump, "HFNUM", &a) && reg_in(dump, "HFNUM2", &b) && used + 1 < n)
+			snprintf(out + used, n - used, "%sframe timer %s", used ? ", " : "",
+			         a != b ? "running" : "standing");
+	}
 	if (!out[0]) snprintf(out, n, "-");
 }
 
@@ -230,8 +351,8 @@ static int udc_session(const char *state)
 	                 !strncmp(state, "default", 7));
 }
 
-const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
-                          const char *udc_state, const char **why)
+static const char *fixed_want(const char *fixed, int asked, int vbus_sensed, int vbus,
+                              const char *role_now, const char *udc_state, const char **why)
 {
 	const char *w;
 	const char *want;
@@ -239,9 +360,20 @@ const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
 	if (!fixed || strcmp(fixed, "host")) {
 		want = "device";
 		w = "a device for good";
+	} else if (vbus_sensed && vbus == 0 && role_now &&
+	           (!strncmp(role_now, "device", 6) || !strncmp(role_now, "none", 4)) &&
+	           udc_session(udc_state)) {
+		want = "none";
+		w = "cable unplugged with a session on the gadget: dropping B-session";
 	} else if (asked) {
 		want = "device";
 		w = "the launcher holds the port for a computer";
+	} else if (vbus_sensed && vbus > 0) {
+		want = "device";
+		w = "power coming in on the port: a device until it goes";
+	} else if (vbus_sensed && vbus < 0) {
+		want = "device";
+		w = "power reading failed: a device until it can be read";
 	} else if (role_now && !strncmp(role_now, "device", 6) && udc_session(udc_state)) {
 		want = "device";
 		w = "let go, and a computer's session still on the cable: a device until it ends";
@@ -251,6 +383,37 @@ const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
 	}
 	if (why) *why = w;
 	return want;
+}
+
+const char *ur_fixed_vbus_want(const char *fixed, int asked, int vbus, const char *role_now,
+                               const char *udc_state, const char **why)
+{
+	return fixed_want(fixed, asked, 1, vbus, role_now, udc_state, why);
+}
+
+const char *ur_fixed_want(const char *fixed, int asked, const char *role_now,
+                          const char *udc_state, const char **why)
+{
+	return fixed_want(fixed, asked, 0, 0, role_now, udc_state, why);
+}
+
+static size_t trim_len(const char *s)
+{
+	size_t n = s ? strlen(s) : 0;
+
+	while (n && (s[n - 1] == '\n' || s[n - 1] == '\r' || s[n - 1] == ' ' || s[n - 1] == '\t'))
+		n--;
+	return n;
+}
+
+int ur_is_computer(const char *vendor, const char *product)
+{
+	size_t vn = trim_len(vendor), pn = trim_len(product);
+
+	if (vn != 4 || strncmp(vendor, "05ac", 4))
+		return 0;
+	return (pn >= 3 && !strncmp(product, "Mac", 3)) ||
+	       (pn >= 4 && !strncmp(product, "iMac", 4));
 }
 
 long ur_request_pid(const char *text)
@@ -331,9 +494,9 @@ void ur_usb2phy_line(long status, long control, char *out, unsigned long n)
 	if (!n) return;
 	out[0] = '\0';
 	if (status >= 0)
-		k = snprintf(out, n, "ID %s, B-valid %ld, A-valid %ld",
+		k = snprintf(out, n, "ID %s, B-valid %ld, A-valid %ld, host disconnect %ld",
 		             (status >> 6) & 1 ? "high (B)" : "grounded (A)", (status >> 9) & 1,
-		             (status >> 10) & 1);
+		             (status >> 10) & 1, (status >> 7) & 1);
 	else
 		k = snprintf(out, n, "status unread");
 	if (k > 0) used = (unsigned long)k < n ? (unsigned long)k : n - 1;

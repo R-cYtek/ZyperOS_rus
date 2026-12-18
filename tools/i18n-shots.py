@@ -310,6 +310,26 @@ EXTRA = {
     "about-3": ("demo", "PS1", ["--about", "3"]),
     "about-4": ("demo", "PS1", ["--about", "4"]),
     "about-5": ("demo", "PS1", ["--about", "5"]),
+    # MENU > About > Report a Bug: the code alone (no Wi-Fi), its logs
+    # going, sent and not sent, and Y's What It Sends
+    "report-off": ("demo", "PS1", ["--report", "off"]),
+    "report-sending": ("demo", "PS1", ["--report", "sending"]),
+    "report-sent": ("demo", "PS1", ["--report", "sent"]),
+    "report-failed": ("demo", "PS1", ["--report", "failed"]),
+    "report-limit": ("demo", "PS1", ["--report", "limit"]),
+    "report-what": ("demo", "PS1", ["--report", "what"]),
+    # MENU > About > Suggest an Idea: the code alone, B alone
+    "report-idea": ("demo", "PS1", ["--report", "idea"]),
+    # MENU > About > Test This Build, as a release candidate: About's tab
+    # with it first, its name in accent-ink; its screen at step 1, sending,
+    # not sent, the Board's limit, and the Last Step with logs and without
+    "menu-about-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
+    "testbuild-start": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "start"]),
+    "testbuild-sending": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "sending"]),
+    "testbuild-failed": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "failed"]),
+    "testbuild-limit": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "limit"]),
+    "testbuild-last": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "last"]),
+    "testbuild-last-off": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "last-off"]),
     "controls-0": ("demo", "PS1", ["--controls", "0"]),
     "controls-1": ("demo", "PS1", ["--controls", "1"]),
     "controls-2": ("demo", "PS1", ["--controls", "2"]),
@@ -780,7 +800,7 @@ CONFIRM_QUESTIONS = (
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "coreopts-reset")
+    "coreopts-reset", "report-metered", "test-start", "test-done", "test-done-off")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
@@ -790,19 +810,22 @@ for _q in CONFIRM_QUESTIONS:
 # Wi-Fi, the list, the cursor on a long name, what to do there, connected,
 # linked), from away (the QR code, the code as text, its ask, adding), two
 # saves of one game, the loading picture while a newer save comes or the
-# Wi-Fi joins, the two messages; and MENU's row in each of its states
+# Wi-Fi joins, the two messages; Sync Now running, Status Up to date and a
+# device away, when each device was last seen; and MENU's row in each of
+# its states
 for _k in ("page", "off", "page-starting", "page-failed", "page-card-full", "page-folder-error",
+           "page-up-to-date", "page-now", "page-away",
            "status-card-full", "status-card-full-unknown", "status-folder-error",
-           "devices", "devices-up-to-date", "devices-one", "devices-busy",
+           "devices", "devices-up-to-date", "devices-one", "devices-busy", "devices-away", "devices-seen-now",
            "what", "handheld-starting", "handheld-looking", "handheld-list", "handheld-code",
            "handheld-waiting", "handheld-paired", "handheld-no", "incoming", "incoming-waiting",
            "computer-starting", "computer-looking", "computer-wifi-off", "computer-list", "computer-long",
            "computer-on", "computer-connected", "computer-sharing", "computer-linked", "computer-failed", "away-qr", "away-text", "away-asks",
-           "away-adding", "conflict", "loading-getting", "loading-getting-zima", "loading-getting-long", "loading-checking", "loading-wifi",
+           "away-adding", "conflict", "conflict-save-only", "conflict-unknown", "loading-getting", "loading-getting-zima", "loading-getting-long", "loading-checking", "loading-wifi",
            "loading-bios", "what-bios", "needs-net", "turn-on"):
     EXTRA.setdefault("sync-" + _k, ("demo", "PS1", ["--sync", _k]))
 for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", "needs-wifi", "starting", "failed",
-           "card-full"):
+           "card-full", "up-to-date", "away"):
     EXTRA.setdefault("sync-row-" + _v, ("demo", "PS1", ["--sync", "value-" + _v, "--menu", "Sync"]))
 EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu", "Sync"]))
 # A second card (DESIGN.md "A second card", 2026-12-10): its question with
@@ -1249,6 +1272,8 @@ SHOT_SETTINGS["menu-homesys"] = _HS_OFF
 EXTRA.setdefault("homesys-page", ("demo", "PS1", ["--homesys-page", "4"]))
 SHOT_SETTINGS["homesys-page"] = _HS_OFF
 EXTRA.setdefault("homesys-last", ("openbor", "OPENBOR", ["--homesys-page", "3"]))
+# MENU > Connections > RetroAchievements' page (DESIGN.md 11.53)
+EXTRA.setdefault("ra-page", ("demo", "PS1", ["--ra-page", "1"]))
 # MENU > LED Lights (DESIGN.md 11.27), where the handheld has the lights (the
 # Pixel 2; nothing over the shelf on the Brick): its page, the cursor on
 # Battery Level, Off as on a new card
@@ -1259,10 +1284,17 @@ EXTRA.setdefault("lights-page", ("demo", "PS1", ["--lights-page", "2"]))
 # page, Effect's once for each choice's note
 EXTRA.setdefault("lights-rest", ("demo", "PS1", ["--lights-page", "8"]))
 EXTRA.setdefault("lights-zones", ("demo", "PS1", ["--lights-page", "12"]))
+# ...and the Brick Pro's fourth zone, Back Lights, its last row (the others'
+# pages are as lights-page draws them at its top)
+EXTRA.setdefault("lights-zones-back", ("demo", "PS1", ["--lights-page", "13"]))
 EXTRA.setdefault("lights-color", ("demo", "PS1", ["--lights-pick", "7", "--pick-at", "5"]))
 for _i, _name in enumerate(("off", "steady", "breathe")):
     EXTRA.setdefault("lights-effect-" + _name, ("demo", "PS1", ["--lights-pick", "8", "--pick-at", str(_i)]))
 EXTRA.setdefault("lights-glow", ("demo", "PS1", ["--lights-pick", "9", "--pick-at", "2"]))
+# ...and where the lights are one LED of two colours (the R36S's, its
+# profile's one_light), Color under the four parts, the cursor on it: read from a stand-in of the R36S tree's light (LIGHT_TREES); the
+# other handhelds' pages are as lights-page draws them
+EXTRA.setdefault("lights-one", ("demo", "PS1", ["--lights-page", "5"]))
 for _name, _flags in (("home-recents", []), ("shelf-recents", ["--screen", "games"]),
                       # when each was last played, under its name, in every View
                       ("shelf-recents-grid", ["--screen", "games", "--view", "grid"]),
@@ -2133,11 +2165,27 @@ BATTERY_DIRS = {
 for _name in BATTERY_DIRS:
     EXTRA.setdefault(_name, ("demo", "PS1", ["--about", "1"]))
 
+# A shot's stand-in of the device tree's lights, as /sys/class/leds shows them
+# (ZYPEROS_DEVTOOLS_ROOT, src/sidelights.h's side_one_read): the R36S's
+# red:status, which names its colours on its node, as
+# rk3326-gameconsole-r36s-zyperos.dts has them with no board's line on the
+# card: red high, green or blue low, Color's longest value ("Green or Blue")
+LIGHT_TREES = {
+    "lights-one": {"sys/class/leds/red:status/device/of_node/led-1/led-high-color": "red\0",
+                   "sys/class/leds/red:status/device/of_node/led-1/led-low-color": "green\0blue\0"},
+}
+
 # About's second page on a handheld whose start named its panel (the start's
 # marks, ABOUT_BOOT_MARKS in src/about.h, in the shot's ZYPEROS_FLAG_DIR):
 # its seventh row, Panel, walked into view
 BOOT_MARKS = {"about-1-panel": "0.92 init\n1.40 panel: nv3052, with TrimUI's waits\n"}
 EXTRA.setdefault("about-1-panel", ("demo", "PS1", ["--about", "1", "--about-scroll", "1"]))
+
+# Report a Bug's What It Sends on an R36S family card whose kernel's line
+# names only its panel (the boot script's zyperos.board=panel:..., in the
+# shot's ZYPEROS_FLAG_DIR as /proc/cmdline): the Board row, "Panel 4v22"
+CMDLINES = {"report-what-panel": "root=/dev/mmcblk0p2 zyperos.board=panel:4v22\n"}
+EXTRA.setdefault("report-what-panel", ("demo", "PS1", ["--report", "what"]))
 
 # MENU > System > Storage on a handheld with a second card slot (the R36S,
 # DESIGN.md 11.32): a tab for each card, the second card's tab in each of
@@ -2162,6 +2210,8 @@ for _name, _flags in {
     "storage-card2-reading": ["card2-reading"],
     "storage-card2-checking": ["card2-checking"],
     "storage-card2-unreadable": ["card2-unreadable"],
+    "storage-card2-failed": ["card2-failed"],
+    "storage-card2-failed-repair": ["card2-failed-repair"],
     "storage-card2-held": ["card2-held"],
     "storage-card2-first": ["card2-first"],
     "storage-card2-pop-joined": ["card2-pop-joined"],
@@ -2720,10 +2770,19 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 for _f, _text in BATTERY_DIRS[name].items():
                     (bat / _f).write_text(_text)
                 env["ZYPEROS_BATTERY_DIR"] = str(bat)
-            if name in BOOT_MARKS:
+            if name in LIGHT_TREES:
+                tree = Path(tmp) / ("tree-" + name)
+                for _f, _text in LIGHT_TREES[name].items():
+                    (tree / _f).parent.mkdir(parents=True, exist_ok=True)
+                    (tree / _f).write_text(_text)
+                env["ZYPEROS_DEVTOOLS_ROOT"] = str(tree)
+            if name in BOOT_MARKS or name in CMDLINES:
                 flags = Path(tmp) / ("flags-" + name)
                 flags.mkdir(exist_ok=True)
-                (flags / "boot-times").write_text(BOOT_MARKS[name])
+                if name in BOOT_MARKS:
+                    (flags / "boot-times").write_text(BOOT_MARKS[name])
+                if name in CMDLINES:
+                    (flags / "cmdline").write_text(CMDLINES[name])
                 env["ZYPEROS_FLAG_DIR"] = str(flags)
 
             def shoot():

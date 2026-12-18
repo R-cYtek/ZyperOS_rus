@@ -111,6 +111,8 @@ static void settle(syncstat *s, long long now)
 		if (s->moving_before || s->cut) s->last_done = now;
 		s->cut = false;
 	}
+	/* Something left to move: not up to date until a check finds it so */
+	if (!all_done(s)) s->up = false;
 	s->moving_before = moving;
 }
 
@@ -124,6 +126,8 @@ void syncstat_peer_set(syncstat *s, const char *id, bool connected, long long no
 	if (!connected && s->peer[k].connected) {
 		for (i = 0; i < s->nf; i++)
 			if (s->f[i].remote_need[k] > 0 || (s->f[i].need > 0 && s->f[i].syncing)) s->cut = true;
+		/* a device gone: not every one reached until a check says so */
+		s->up = false;
 	}
 	s->peer[k].connected = connected;
 	settle(s, now);
@@ -178,6 +182,9 @@ void syncstat_halt(syncstat *s, long long now)
 	}
 	s->moving_before = false;
 	s->untold = true;
+	/* Stopped: nothing is reached, and nothing is known up to date (a game
+	 * just wrote its save) until a check after it goes on */
+	s->up = false;
 }
 
 void syncstat_drop_folder(syncstat *s, const char *folder)
@@ -187,6 +194,34 @@ void syncstat_drop_folder(syncstat *s, const char *folder)
 	if (i < 0) return;
 	memmove(&s->f[i], &s->f[i + 1], (size_t)(s->nf - i - 1) * sizeof s->f[0]);
 	s->nf--;
+}
+
+void syncstat_check(syncstat *s, const syncstat_dev *d, int n, bool here_done, long long now)
+{
+	int i, reached = 0, matched = 0, away = -1;
+
+	for (i = 0; i < n; i++) {
+		if (d[i].reached) reached++;
+		if (d[i].reached && d[i].matched) matched++;
+		/* the one not reached that was seen longest ago */
+		if (!d[i].reached && d[i].seen > 0 && (away < 0 || d[i].seen < d[away].seen)) away = i;
+	}
+	/* What every device it reached has, and nothing here: synced now, a
+	 * sync cut short or forgotten as the engine stopped finished by
+	 * Syncthing's own word */
+	if (reached && matched == reached && here_done) {
+		s->last_done = now;
+		s->cut = s->untold = false;
+	}
+	s->up = n > 0 && matched == n && here_done;
+	if (s->up) s->up_at = now;
+	if (away >= 0) {
+		snprintf(s->away, sizeof s->away, "%s", d[away].name ? d[away].name : "");
+		s->away_seen = d[away].seen;
+	} else {
+		s->away[0] = '\0';
+		s->away_seen = 0;
+	}
 }
 
 sync_mark syncstat_mark(const syncstat *s, sync_run r, int *pct)
@@ -201,7 +236,7 @@ sync_mark syncstat_mark(const syncstat *s, sync_run r, int *pct)
 	return s->cut ? SYNCMARK_WARN : SYNCMARK_NONE;
 }
 
-void syncstat_value(const syncstat *s, sync_run r, long long now, char *out, size_t n)
+void syncstat_value(const syncstat *s, sync_run r, long long now, long long ran_s, char *out, size_t n)
 {
 	long long ago;
 
@@ -229,6 +264,19 @@ void syncstat_value(const syncstat *s, sync_run r, long long now, char *out, siz
 		snprintf(out, n, "%s", T(S_SYNC_VALUE_NOT_FINISHED));
 		return;
 	}
+	/* Every paired device as this one at the last check */
+	if (s->up) {
+		snprintf(out, n, "%s", T(S_SYNC_UP_TO_DATE));
+		return;
+	}
+	/* One not reached for long, while the engine had that long to reach
+	 * it: by its name alone, as MENU's row has room for little more than
+	 * the name beside "Synchronisierung"; Devices says when it was seen */
+	ago = now - s->away_seen;
+	if (r == SR_RUN && s->away[0] && s->away_seen > 0 && ran_s >= SYNCSTAT_AWAY_S && ago >= SYNCSTAT_AWAY_S) {
+		snprintf(out, n, T(S_SYNC_VALUE_AWAY), s->away);
+		return;
+	}
 	if (s->last_done <= 0) {
 		snprintf(out, n, "%s", T(S_SYNC_VALUE_NEVER));
 		return;
@@ -238,4 +286,14 @@ void syncstat_value(const syncstat *s, sync_run r, long long now, char *out, siz
 	else if (ago < 3600)     snprintf(out, n, T(S_SYNC_VALUE_MIN), (int)(ago / 60));
 	else if (ago < 86400)    snprintf(out, n, T(S_SYNC_VALUE_HOURS), (int)(ago / 3600));
 	else                     snprintf(out, n, T(S_SYNC_VALUE_DAYS), (int)(ago / 86400));
+}
+
+void syncstat_seen(long long seen, long long now, char *out, size_t n)
+{
+	long long ago = now - seen;
+
+	if (ago < 60)         snprintf(out, n, "%s", T(S_SYNC_SEEN_NOW));
+	else if (ago < 3600)  snprintf(out, n, T(S_SYNC_SEEN_MIN), (int)(ago / 60));
+	else if (ago < 86400) snprintf(out, n, T(S_SYNC_SEEN_HOURS), (int)(ago / 3600));
+	else                  snprintf(out, n, T(S_SYNC_SEEN_DAYS), (int)(ago / 86400));
 }

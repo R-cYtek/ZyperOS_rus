@@ -110,8 +110,21 @@ it = %d g fa
 vi = %d ngày trước
 ko = %d일 전 동기화됨
 
+[sync.value_away]
+note = Sync's row value when one of the devices it syncs with has not been reached for 6 minutes or more: %s is that device's own name ("Den PC", "Brick 0C11"). The name comes first in every language. Short: it shares MENU's row with the row's name, and Devices says when it was last seen.
+en = %s: not seen
+zh-Hans = %s：未连接
+es = %s: ausente
+pt-BR = %s: ausente
+fr = %s\u00a0: absent
+de = %s: nicht da
+ja = %s：未接続
+it = %s: assente
+vi = %s: vắng mặt
+ko = %s: 연결 안 됨
+
 [sync.value_battery]
-note = Sync's row value while it waits: off the charger with the battery under 20%. Starts with a capital.
+note = Sync's row value while it waits: off the charger with the battery under 5%, about to run out. Starts with a capital.
 en = Battery low
 zh-Hans = 电量低
 es = Batería baja
@@ -219,6 +232,32 @@ ja = %d / %d
 it = %d su %d
 vi = %d / %d
 ko = %d / %d
+
+[sync.sync_now]
+note = A row on Sync's page, under Status: A looks at every folder that syncs for changes at once and asks Syncthing to reach every device it syncs with that is not connected now. A button's name, short.
+en = Sync Now
+zh-Hans = 立即同步
+es = Sincronizar ahora
+pt-BR = Sincronizar agora
+fr = Synchroniser
+de = Jetzt abgleichen
+ja = 今すぐ同期
+it = Sincronizza ora
+vi = Đồng bộ ngay
+ko = 지금 동기화
+
+[sync.now_running]
+note = The Sync Now row's value from A until Syncthing has looked at every folder and was asked to reach every device; then the row has no value again and Status says the outcome. Ends in an ellipsis. Short.
+en = Checking...
+zh-Hans = 正在检查…
+es = Comprobando...
+pt-BR = Conferindo...
+fr = Vérification…
+de = Prüfung läuft …
+ja = 確認中…
+it = Verifica...
+vi = Đang kiểm tra...
+ko = 확인 중...
 
 [sync.note_edges]
 note = A note under Sync's page: when a save leaves. A sentence, short: a note is one line of about 28 characters.
@@ -688,6 +727,110 @@ it = L'altro resta 30 giorni.
 vi = Bản kia được giữ 30 ngày.
 ko = 다른 하나는 30일 동안 보관돼요.
 
+[sync.conflict_unknown]
+note = A row's name on Two Saves when the handheld that played this version is not known (no Play Time of it from that handheld). Short: a row's name.
+en = Unknown device
+zh-Hans = 未知设备
+es = Desconocido
+pt-BR = Aparelho desconhecido
+fr = Appareil inconnu
+de = Unbekanntes Gerät
+ja = 不明なデバイス
+it = Dispositivo sconosciuto
+vi = Thiết bị không rõ
+ko = 알 수 없는 기기
+
+[sync.conflict_saved_now]
+note = A row's value on Two Saves: this version was left under a minute ago. Short: it shares the row with a handheld's name.
+en = Just now
+zh-Hans = 刚刚
+es = Hace un momento
+pt-BR = Agora mesmo
+fr = À l'instant
+de = Gerade eben
+ja = たった今
+it = Proprio ora
+vi = Vừa xong
+ko = 방금
+
+[sync.conflict_saved_min]
+note = A row's value on Two Saves: this version was left %d minutes ago (1 to 59). A short unit, no plural. As Sync's row says it (sync.value_min): the verb may go where the row is short.
+en = %d min ago
+zh-Hans = %d 分钟前
+es = Hace %d min
+pt-BR = Há %d min
+fr = Il y a %d min
+de = Vor %d Min.
+ja = %d 分前
+it = %d min fa
+vi = %d phút trước
+ko = %d분 전
+
+[sync.conflict_saved_hours]
+note = A row's value on Two Saves: this version was left %d hours ago (1 to 23). A short unit, no plural. As Sync's row says it (sync.value_min): the verb may go where the row is short.
+en = %d h ago
+zh-Hans = %d 小时前
+es = Hace %d h
+pt-BR = Há %d h
+fr = Il y a %d h
+de = Vor %d Std.
+ja = %d 時間前
+it = %d h fa
+vi = %d giờ trước
+ko = %d시간 전
+
+[sync.conflict_saved_days]
+note = A row's value on Two Saves: this version was left %d days ago. A short unit, no plural. As Sync's row says it (sync.value_min): the verb may go where the row is short.
+en = %d d ago
+zh-Hans = %d 天前
+es = Hace %d d
+pt-BR = Há %d d
+fr = Il y a %d j
+de = Vor %d T.
+ja = %d 日前
+it = %d g fa
+vi = %d ngày trước
+ko = %d일 전
+
+[sync.conflict_resumes]
+note = The note under Two Saves' rows for the one under the cursor: A on it plays the game on from where it was left on that handheld (its auto state). Short: one line.
+en = Goes on where it was left.
+zh-Hans = 从离开的地方继续。
+es = Sigue donde se dejó.
+pt-BR = Continua de onde parou.
+fr = Reprend là où elle s'est arrêtée.
+de = Geht dort weiter, wo er aufhörte.
+ja = 中断したところから続けます。
+it = Riprende da dove si era fermato.
+vi = Chơi tiếp từ chỗ đã dừng.
+ko = 멈춘 곳부터 이어서 해요.
+
+[sync.conflict_from_save]
+note = The note under Two Saves' rows for the one under the cursor: this version has no place to go on from, A on it starts the game from its in-game save (its battery save). Short: one line.
+en = Starts from the game's save.
+zh-Hans = 从游戏存档开始。
+es = Empieza desde la partida.
+pt-BR = Começa do save do jogo.
+fr = Repart de la sauvegarde du jeu.
+de = Startet vom Spielstand.
+ja = ゲームのセーブから始めます。
+it = Parte dal salvataggio.
+vi = Bắt đầu từ bản lưu game.
+ko = 게임 저장 데이터로 시작해요.
+
+[sync.conflict_save_only]
+note = Written inside the picture's frame on Two Saves for a version that has only the game's in-game save and no picture of where it was left. Very short: two or three words.
+en = Save only
+zh-Hans = 仅存档
+es = Solo la partida
+pt-BR = Só o save
+fr = Sauvegarde seule
+de = Nur Spielstand
+ja = セーブのみ
+it = Solo salvataggio
+vi = Chỉ bản lưu
+ko = 저장 데이터만
+
 [sync.loading_getting]
 note = The loading picture's line while a newer save of the game comes from another device first: %s is that device's name, which can be long (it slides when the line is wider than its place). One line under the bar: keep the words around the name short, about 30 characters.
 en = Getting your newer save from %s
@@ -936,7 +1079,7 @@ vi = Đang quét...
 ko = 검사 중...
 
 [sync.up_to_date]
-note = A device's row value on the Devices page: connected, and it has everything this handheld has and the other way round. Short.
+note = A device's row value on the Devices page: connected, and it has everything this handheld has and the other way round. Also Sync's own row value (MENU > Connections > Sync, and Status on its page) when every device it syncs with was reached and had everything at the last check. Short.
 en = Up to date
 zh-Hans = 已是最新
 es = Al día
@@ -947,6 +1090,58 @@ ja = 最新
 it = Aggiornato
 vi = Đã mới nhất
 ko = 최신 상태
+
+[sync.seen_now]
+note = A device's row value on the Devices page when it is not connected: this handheld last saw it under a minute ago. Short.
+en = Seen just now
+zh-Hans = 刚刚在线
+es = Visto hace un momento
+pt-BR = Visto agora mesmo
+fr = Vu à l'instant
+de = Gerade eben gesehen
+ja = たった今接続
+it = Visto proprio ora
+vi = Vừa thấy
+ko = 방금 연결됨
+
+[sync.seen_min]
+note = A device's row value on the Devices page when it is not connected: this handheld last saw it %d minutes ago (1 to 59). A short unit, no plural.
+en = Seen %d min ago
+zh-Hans = %d 分钟前在线
+es = Visto hace %d min
+pt-BR = Visto há %d min
+fr = Vu il y a %d min
+de = Vor %d Min. gesehen
+ja = %d 分前に接続
+it = Visto %d min fa
+vi = Thấy %d phút trước
+ko = %d분 전 연결됨
+
+[sync.seen_hours]
+note = The same, %d hours ago (1 to 23). A short unit, no plural.
+en = Seen %d h ago
+zh-Hans = %d 小时前在线
+es = Visto hace %d h
+pt-BR = Visto há %d h
+fr = Vu il y a %d h
+de = Vor %d Std. gesehen
+ja = %d 時間前に接続
+it = Visto %d h fa
+vi = Thấy %d giờ trước
+ko = %d시간 전 연결됨
+
+[sync.seen_days]
+note = The same, %d days ago. A short unit, no plural.
+en = Seen %d d ago
+zh-Hans = %d 天前在线
+es = Visto hace %d d
+pt-BR = Visto há %d d
+fr = Vu il y a %d j
+de = Vor %d T. gesehen
+ja = %d 日前に接続
+it = Visto %d g fa
+vi = Thấy %d ngày trước
+ko = %d일 전 연결됨
 
 [sync.to_send]
 note = A device's row value on the Devices page: connected, and %d files still go from this handheld to it. Short.

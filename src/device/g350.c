@@ -16,34 +16,27 @@
  *   IC (dc-charger/online=1 while rk817-charger/online=0 and in=0 V);
  * - its levels (RK_LEVELS_H, src/device/g350_levels.h): SPK 0..97, HP 7..188
  *   (HP_ATT_TOP tuned by ear on hardware) and backlight ladder;
- * - single top USB-C port held in device mode (ROLE=device, u2phy_otg
- *   disabled because ID is grounded on the PCB) with peer detection from the
- *   gadget controller state (plat_usb_port -> usbport_udc_peer), because
- *   u2phy_otg is disabled and rk817-charger reads 0 V.
+ * - single top USB-C port defaulting to cold device mode (0 V) with
+ *   demand-driven sticky host mode (board/g350's etc/default/usbrole:
+ *   ROLE=demand with SUPPLY=dc-charger and LINK_GADGET; u2phy_otg disabled
+ *   because ID is grounded on the PCB), its policy in g350_profile.c's
+ *   usb_port (host_demand, S_XFER_CABLE_A_TO_C) and gadget link owned by
+ *   usbrole via RK_LINK_OWNER.
  *
  * Its panel scans 640x480 landscape, so pixel2.c's panel_turn (derived from
  * mode.h > mode.w) is automatically 0 here. */
 #define RK_ID            "g350"
 #define RK_DC_ONLINE     "/sys/class/power_supply/dc-charger/online"
+#define RK_LINK_OWNER    "/run/usbrole"
 #define RK_LEVELS_H      "g350_levels.h"
 #define RK_JACK          1
 
 #include "pixel2.c"
 
-/* ---- the USB-C port (src/usbport.h) --------------------------------------
+/* ---- the USB-C port -------------------------------------------------------
  *
- * Device mode by default (board/g350's etc/default/usbrole, ROLE=device): the
- * G350 has one USB-C port shared for charging and data, its PHY's ID pin is
- * grounded on the PCB (proven 2026-12-07, so u2phy_otg stays disabled), and
- * its RK817 reads 0 V on USB_IN while charging through dc-charger. So a
- * computer on the cable is told from the gadget controller's state alone
- * (usbport_udc_peer, src/udcpeer.h), and File Transfer hints at a USB-A to
- * USB-C cable. */
-#include "usbport.h"
-
-const usb_port *plat_usb_port(void)
-{
-	static const usb_port port = { false, usbport_udc_peer, S_XFER_CABLE_A_TO_C };
-
-	return &port;
-}
+ * Cold device default with demand-driven sticky host mode (yielding to device
+ * on incoming dc-charger power or automatically dropping back to cold device
+ * when a plugged-in USB accessory is removed), its policy in its profile
+ * (g350_profile.c's usb_port, src/usbport.h's usbport_of): plat_usb_port is
+ * the default's. */

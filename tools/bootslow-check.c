@@ -124,6 +124,11 @@ static const handheld HANDHELDS[] = {
 	 * SPLASH_SLOW = px2), in both themes */
 	{ "r36s-dark", "r36s", PKG "r36s/frames.bin", "px2", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
 	{ "r36s-light", "r36s", PKG "r36s/frames-light.bin", "px2", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
+	/* The RG35XX SP's: the same 640x480 landscape panel and R36S frames,
+	 * with the Pixel 2's lines (splash.mk's SPLASH_SLOW = px2), in both
+	 * themes */
+	{ "rg35xxsp-dark", "rg35xxsp", PKG "r36s/frames.bin", "px2", 0, 0, 0xff111310, 0xffc3c3ba, 0xff969998 },
+	{ "rg35xxsp-light", "rg35xxsp", PKG "r36s/frames-light.bin", "px2", 0, 1, 0xffe6e4da, 0xff3d403e, 0xff5a5d5a },
 	/* The R36S Plus's, on the R36S's card in its 720x720 folder with its
 	 * own lines (splash.mk's SPLASH_PANELS, src/paneldir.h), in the 4:3
 	 * block in the middle of its square panel (slowline.h's slow_y) */

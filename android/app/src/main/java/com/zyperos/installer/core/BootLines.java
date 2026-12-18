@@ -27,7 +27,8 @@ public final class BootLines {
         String value = board.value();
         if ((value == null && board.parts == null) || (value != null && !r.known(value))
                 || (board.handheld != null && !r.handhelds.contains(board.handheld))
-                || (board.parts != null && !r.boardParts.contains(board.parts))) {
+                || (board.parts != null && !r.boardParts.contains(board.parts))
+                || (board.light != null && !r.lights.contains(board.light))) {
             throw new CoreException(CoreException.Kind.NO_OVERLAY, board.id);
         }
         String text = text(fat.read(r.bootTxt));
@@ -39,7 +40,15 @@ public final class BootLines {
         if (board.parts != null && fat.read(R36sBoot.partsOverlay(board.parts)) == null) {
             throw new CoreException(CoreException.Kind.NO_OVERLAY, R36sBoot.partsOverlay(board.parts));
         }
-        fat.put("", r.bootTxt, R36sBoot.forBoard(r, text, board).getBytes(StandardCharsets.UTF_8));
+        fat.put("", r.bootTxt, R36sBoot.forBoard(r, text, board, light(fat, board)).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * The board's light's colour where the image has its overlay, else null: an image from before
+     * it reads no zy_light= line, its card's Color says "Green or Blue", and the install goes on
+     */
+    private static String light(BootFat fat, InstallerData.Board board) throws IOException {
+        return board.light != null && fat.read(R36sBoot.lightOverlay(board.light)) != null ? board.light : null;
     }
 
     /** Whether r36s-boot.txt reads back with {@code board}'s lines */
@@ -52,8 +61,53 @@ public final class BootLines {
         boolean sameHandheld = board.handheld == null ? named == null : board.handheld.equals(named);
         String parts = text == null ? null : R36sBoot.partsIn(text);
         boolean sameParts = board.parts == null ? parts == null : board.parts.equals(parts);
+        String lit = text == null ? null : R36sBoot.lightIn(text), want = light(fat, board);
+        boolean sameLight = want == null ? lit == null : want.equals(lit);
         boolean samePick = value == null ? text != null : value.equals(picked);
-        if (!samePick || !sameHandheld || !sameParts) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
+        if (!samePick || !sameHandheld || !sameParts || !sameLight) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
+    }
+
+    /**
+     * The card's own lines as they go in the image: its light dropped where the image has no overlay
+     * for it, its board id dropped where it isn't one of the boards'. Nothing is checked here.
+     */
+    private static R36sBoot.CardLines kept(BootFat fat, InstallerData.R36s r, R36sBoot.CardLines c) throws IOException {
+        String light = c.light != null && fat.read(R36sBoot.lightOverlay(c.light)) != null ? c.light : null;
+        String id = c.boardId != null && r.board(c.boardId) != null ? c.boardId : null;
+        return new R36sBoot.CardLines(c.panel, c.clone, c.handheld, c.parts, light, id);
+    }
+
+    /**
+     * The card's own board lines {@code lines} put in the image's r36s-boot.txt, for an update whose
+     * board is not picked again (null: the card has none, nothing is written). Refused, with nothing
+     * written, for a value this doesn't know (the board is to be picked) or an image with no overlay
+     * for the card's panel, clone board or parts (an image older than the board the card has).
+     */
+    public static void keepBoard(BootFat fat, InstallerData.R36s r, R36sBoot.CardLines lines) throws IOException {
+        if (lines == null) return;
+        String unknown = R36sBoot.unknownIn(r, lines);
+        if (unknown != null) throw new CoreException(CoreException.Kind.KEPT_VALUE, unknown);
+        for (String overlay : R36sBoot.overlaysOf(r, lines)) {
+            if (fat.read(overlay) == null) throw new CoreException(CoreException.Kind.KEPT_OLDER, overlay);
+        }
+        String text = text(fat.read(r.bootTxt));
+        if (text == null) throw new CoreException(CoreException.Kind.IMAGE, "its boot partition has no " + r.bootTxt);
+        fat.put("", r.bootTxt, R36sBoot.keep(text, kept(fat, r, lines)).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Whether r36s-boot.txt reads back with the card's own lines {@code lines} as {@link #keepBoard} put them */
+    public static void checkKeptBoard(BootFat fat, InstallerData.R36s r, R36sBoot.CardLines lines) throws IOException {
+        if (lines == null) return;
+        String text = text(fat.read(r.bootTxt));
+        R36sBoot.CardLines c = kept(fat, r, lines);
+        boolean ok = text != null
+                && (c.panel == null || c.panel.equals(R36sBoot.panelIn(text)))
+                && (c.clone == null || c.clone.equals(R36sBoot.cloneIn(text)))
+                && (c.handheld == null || c.handheld.equals(R36sBoot.handheldIn(text)))
+                && (c.parts == null || c.parts.equals(R36sBoot.partsIn(text)))
+                && (c.light == null || c.light.equals(R36sBoot.lightIn(text)))
+                && (c.boardId == null || c.boardId.equals(R36sBoot.boardIdIn(text)));
+        if (!ok) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
     }
 
     /**
@@ -94,5 +148,27 @@ public final class BootLines {
     public static void checkCarriedHandheld(BootFat fat, InstallerData data, InstallerData.Handheld h) throws IOException {
         if (h.board == null) checkCarried(fat, data.carried, h.id);
         else checkBoard(fat, data.r36s, data.r36s.board(h.board));
+    }
+
+    /**
+     * The boot file of {@code panels} picking {@code row}, a screen panel that writes (the G350's
+     * and the RG35XX SP's second ones), refused when the image has no file for it (an image from
+     * before it) or no boot file, with nothing written
+     */
+    public static void panel(BootFat fat, InstallerData.Panels panels, InstallerData.Panel row) throws IOException {
+        if (row.panel == null || panels.row(row.id) == null) throw new CoreException(CoreException.Kind.NO_OVERLAY, row.id);
+        String text = text(fat.read(panels.bootTxt));
+        if (text == null) throw new CoreException(CoreException.Kind.IMAGE, "its boot partition has no " + panels.bootTxt);
+        if (fat.read(row.file) == null) throw new CoreException(CoreException.Kind.NO_OVERLAY, row.file);
+        fat.put("", panels.bootTxt, PanelBoot.withPanel(panels, text, row).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Whether the boot file reads back picking {@code row} */
+    public static void checkPanel(BootFat fat, InstallerData.Panels panels, InstallerData.Panel row) throws IOException {
+        if (row.panel == null) throw new CoreException(CoreException.Kind.NO_OVERLAY, row.id);
+        String text = text(fat.read(panels.bootTxt));
+        if (text == null || !row.panel.equals(PanelBoot.panelIn(panels, text))) {
+            throw new CoreException(CoreException.Kind.READ_BACK, panels.bootTxt);
+        }
     }
 }

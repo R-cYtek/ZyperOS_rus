@@ -61,6 +61,9 @@ bool usbpower_parse(const char *text, usb_power *out);
  * (beside it, then renamed, so usbrole reads it whole) */
 bool usbpower_read(const char *dir, usb_power *out);
 bool usbpower_request(const char *dir, unsigned plug);
+/* Request host mode on/off for a ROLE=demand port ("on\n" or "off\n" in
+ * `dir`/host, written beside and renamed). */
+bool usbpower_demand(const char *dir, bool on);
 /* The setting for usbrole, MENU > USB Accessories: "auto" or "ask" in
  * `dir`/mode, written beside and renamed as the request is */
 bool usbpower_mode(const char *dir, bool automatic);

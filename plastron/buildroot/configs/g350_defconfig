@@ -89,15 +89,63 @@ BR2_PACKAGE_DOSFSTOOLS_FSCK_FAT=y
 BR2_PACKAGE_E2FSPROGS=y
 # BR2_PACKAGE_E2FSPROGS_FSCK is not set
 
-# No Wi-Fi: the G350 has no radio, and its one USB-C port is a device
-# (board/g350's etc/default/usbrole), so no USB adapter can go in. No
-# Realtek firmware, wpa_supplicant or regulatory database, as the Pixel 2
-# and the R36S carry for theirs; board/g350/g350.config leaves out the
-# hotspot's hostapd and rtl8188eu too. curl stays: ZyperOS's online
-# features run it (src/net.c) over whatever network the handheld has, with
-# OpenSSL, which wpa_supplicant and hostapd brought in on the others: named
-# here, or curl's TLS falls back to none.
-BR2_PACKAGE_OPENSSL=y
+# Wi-Fi from a USB adapter on the top USB-C port (usbrole ROLE=demand,
+# enabled on demand from MENU > Connections > USB Accessories): the kernel's drivers in board/px2/linux-px2.config (modules
+# usbrole loads when one is plugged in), as on the Pixel 2 and R36S: the
+# firmware for the chips they drive, from linux-firmware, wpa_supplicant and
+# wpa_cli over nl80211, the wireless regulatory database, usb_modeswitch_data
+# for adapters that start as a CD drive (e.g. RTL8821CU 0bda:1a2b), and
+# AIC8800D80's out-of-tree driver and firmware (package/aic8800).
+BR2_PACKAGE_LINUX_FIRMWARE=y
+# rtl8xxxu (rtlwifi/)
+BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX=y
+BR2_PACKAGE_LINUX_FIRMWARE_RTL_87XX=y
+# rtw88 (rtw88/, every chip's: RTL8821CU 0bda:c820 and RTL8723DU 0bda:d723
+# proven on real G350 hardware 2026-12-13)
+BR2_PACKAGE_LINUX_FIRMWARE_RTL_RTW88=y
+# mt7601u
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7601U=y
+# mt76x0u (mt7610e.bin, the one it asks for first)
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7610E=y
+# mt76x2u
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT76X2E=y
+# rt2800usb (rt2870.bin)
+BR2_PACKAGE_LINUX_FIRMWARE_RALINK_RT2XX=y
+# rt73usb (rt73.bin)
+BR2_PACKAGE_LINUX_FIRMWARE_RALINK_RT73=y
+# ath9k_htc (ath9k_htc/htc_9271-1.4.0.fw, htc_7010-1.4.0.fw)
+BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_9271=y
+BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_7010=y
+# carl9170 (carl9170-1.fw)
+BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_9170=y
+# ath6kl_usb (ath6k/AR6004/)
+BR2_PACKAGE_LINUX_FIRMWARE_ATHEROS_6004=y
+# mt7921u
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7921=y
+# mt7925u
+BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7925=y
+# mwifiex_usb's 88W8797 and 88W8801 (external.mk adds 88W8766 and 88W8997)
+BR2_PACKAGE_LINUX_FIRMWARE_MWIFIEX_USB8797=y
+BR2_PACKAGE_LINUX_FIRMWARE_MWIFIEX_USB8801=y
+# usb8xxx (libertas): the 88W8388
+BR2_PACKAGE_LINUX_FIRMWARE_LIBERTAS_USB8388_V9=y
+# rsi_usb
+BR2_PACKAGE_LINUX_FIRMWARE_REDPINE_RS9113=y
+BR2_PACKAGE_LINUX_FIRMWARE_REDPINE_RS9116=y
+# The files of rtw89's USB chips, mt7663u, ar5523, rtl8192du and brcmfmac's
+# USB chips: external.mk, under BR2_PACKAGE_LINUX_FIRMWARE
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+BR2_PACKAGE_WPA_SUPPLICANT_WPA3=y
+# Sync's engine (MENU > Connections > Sync, src/syncd.h): Syncthing, which
+# the launcher runs only while Sync is on and never during a game
+BR2_PACKAGE_SYNCTHING=y
+BR2_PACKAGE_WIRELESS_REGDB=y
+BR2_PACKAGE_USB_MODESWITCH_DATA=y
+BR2_PACKAGE_AIC8800=y
+# curl, which ZyperOS's online features run (src/net.c: scraping,
+# RetroAchievements), over OpenSSL; ZyperOS brings its own CA bundle
 BR2_PACKAGE_LIBCURL=y
 BR2_PACKAGE_LIBCURL_CURL=y
 BR2_PACKAGE_LIBCURL_OPENSSL=y

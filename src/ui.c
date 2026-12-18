@@ -3035,10 +3035,11 @@ void ui_round_rect(SDL_Renderer *r, const SDL_Rect *q, int radius, SDL_Color col
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 	SDL_SetRenderDrawColor(r, col.r, col.g, col.b, col.a);
 	if (radius > ROUND_MAX) {
+		int dx = radius;
+
 		SDL_RenderFillRect(r, &(SDL_Rect){ q->x, q->y + radius, q->w, q->h - radius * 2 });
 		for (y = 0; y < radius; y++) {
-			int dy = radius - y;
-			int dx = radius - (int)(sqrt((double)(radius * radius - dy * dy)) + 0.5);
+			dx = round_rect_inset(radius, y, dx);
 			SDL_RenderFillRect(r, &(SDL_Rect){ q->x + dx, q->y + y, q->w - dx * 2, 1 });
 			SDL_RenderFillRect(r, &(SDL_Rect){ q->x + dx, q->y + q->h - 1 - y,
 			                                   q->w - dx * 2, 1 });

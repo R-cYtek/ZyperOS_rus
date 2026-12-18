@@ -684,13 +684,17 @@ static bool space_by(const char *root, long long *free, long long *total)
 }
 
 /* cardslot's state file, written whole and renamed into place as cardslot
- * writes it (cardslot.h) */
+ * writes it (cardslot.h): its seq one more at each write, which is how the
+ * launcher's follower (card2_follow) tells a state it read again from the
+ * same state written anew, with others between them it never read */
 static void card2_state_put(const char *path, const char *text)
 {
-	char tmp[400];
+	static unsigned long seq;
+	char tmp[400], whole[400];
 
 	snprintf(tmp, sizeof tmp, "%s.new", path);
-	mkfile(tmp, text);
+	snprintf(whole, sizeof whole, "seq %lu\n%s", ++seq, text);
+	mkfile(tmp, whole);
 	rename(tmp, path);
 }
 
@@ -1506,6 +1510,33 @@ int main(void)
 		      !strstr(b, "\"name\":\".media\""), ".media is in the listing: %s", b);
 		CHECK(req("GET", "/api/list?p=roms/NES&hidden=1", g_cookie, NULL, 0, b, sizeof b) == 200 &&
 		      strstr(b, "\".media\""), "hidden=1 does not show .media: %s", b);
+		/* A Mac's files (src/macfiles.h): never listed, hidden folders
+		 * shown or not; a dot name of anyone else's still is */
+		{
+			static const char *const MAC[] = { "._Contra.nes", ".DS_Store", "__MACOSX", ".Spotlight-V100",
+			                                   ".fseventsd", ".Trashes" };
+
+			for (size_t k = 0; k < sizeof MAC / sizeof MAC[0]; k++) {
+				snprintf(p, sizeof p, "%s/NES/%s", g_roms, MAC[k]);
+				if (k == 2 || k == 3) mkdir(p, 0777);
+				else mkfile(p, "MAC");
+			}
+			snprintf(p, sizeof p, "%s/NES/.mine", g_roms);
+			mkfile(p, "MINE");
+			CHECK(req("GET", "/api/list?p=roms/NES&hidden=1", g_cookie, NULL, 0, b, sizeof b) == 200 &&
+			      strstr(b, "\".mine\"") && !strstr(b, "._Contra") && !strstr(b, "DS_Store") &&
+			      !strstr(b, "__MACOSX") && !strstr(b, "Spotlight") && !strstr(b, "fseventsd") &&
+			      !strstr(b, "Trashes"), "hidden=1 lists a Mac's files: %s", b);
+			CHECK(req("GET", "/api/list?p=roms/NES", g_cookie, NULL, 0, b, sizeof b) == 200 &&
+			      !strstr(b, "__MACOSX") && !strstr(b, ".mine"), "a Mac's __MACOSX listed: %s", b);
+			for (size_t k = 0; k < sizeof MAC / sizeof MAC[0]; k++) {
+				snprintf(p, sizeof p, "%s/NES/%s", g_roms, MAC[k]);
+				if (k == 2 || k == 3) rmdir(p);
+				else unlink(p);
+			}
+			snprintf(p, sizeof p, "%s/NES/.mine", g_roms);
+			unlink(p);
+		}
 		hare_set_folder_icon(icon_of);
 		hare_set_folder_color(color_of);
 		CHECK(req("GET", "/api/list?p=roms", g_cookie, NULL, 0, b, sizeof b) == 200 &&
@@ -2330,14 +2361,33 @@ int main(void)
 			CHECK(req("PUT", "/api/file?p=card2/roms/psx/After.chd", g_cookie, "X", 1, NULL, 0) == 410,
 			      "an upload went to the card after it was let go of");
 			CHECK(get("/api/list?p=card2", g_cookie) == 410, "the card let go of was listed");
-			/* Ejected, then back: the paused upload goes on from its part */
+			/* Ejected, then back: the paused upload goes on from its part.
+			 * The place went out when it let go, before cardslot said a
+			 * word, so "ejected" changes nothing the page answers, and the
+			 * page's poll may take it before the card is back or find both
+			 * written and read only "mounted". Each order is made here, not
+			 * left to the scheduler. First the poll between the two: */
+			polls_pause();
 			card2_state_put(st, "state ejected\nslot TF2\nfs ext4\n");
-			CHECK(wait_answer("/api/state", "\"in\":false", true), "ejected is not out");
+			hare_poll();
+			CHECK(card2_now()->state == CARD2_EJECTED && xfer_card2_state() == XFER_CARD2_OUT,
+			      "ejected is not out: state %d, place %d", (int)card2_now()->state, (int)xfer_card2_state());
 			card2_state_put(st, "state mounted\nslot TF2\nfs ext4\n");
+			serve_polls();
 			CHECK(wait_answer("/api/state", "\"in\":true", true), "the card back is not in");
 			CHECK(upload_have(K, NULL, NULL) == 2000, "the paused part is not there to go on with: %lld",
 			      upload_have(K, NULL, NULL));
 			hare_drop_paused();
+			/* Then both written before the page's next poll: it reads
+			 * "mounted" again, and still sees by cardslot's seq that the
+			 * state moved */
+			polls_pause();
+			card2_let_go();
+			card2_state_put(st, "state ejected\nslot TF2\nfs ext4\n");
+			card2_state_put(st, "state mounted\nslot TF2\nfs ext4\n");
+			serve_polls();
+			CHECK(wait_answer("/api/state", "\"in\":true", true),
+			      "the card back is not in when the page's poll found ejected and mounted both written");
 		}
 
 		/* Links, FIFOs and sockets on a card (an ext4 card made by another

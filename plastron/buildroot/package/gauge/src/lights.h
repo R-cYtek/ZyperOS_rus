@@ -56,6 +56,13 @@ struct lights_cfg {
 	unsigned rgb;
 	int glow;
 	char unlit[64];
+
+	/* One light that is red or green (lights_one): its colour at rest,
+	 * MENU > LED Lights' Color where the board's device tree names the
+	 * light's colours. 0 as it ships: the line low, green (blue on some
+	 * boards); 1 for "one=red": red, the line high, as the stock firmware's
+	 * "Change LED to Red.sh" sets it. An older gauge leaves the word alone. */
+	int one_red;
 };
 
 enum { REST_OFF, REST_STEADY, REST_BREATHE };
@@ -187,9 +194,21 @@ int lights_level_bits(int pct);
  * Low Battery's (lights_one_parts turns them off). L2+R2 is not offered
  * there (ZyperOS's R36S profile), and is ignored.
  *
+ * With its colour at rest red ("one=red", cfg's one_red), as the stock
+ * firmware's red setting keeps it, every colour above is the other one: red
+ * the rest, and each part in the line-low colour (green, or blue on some
+ * boards: green while it charges and red when full, a green flash on a low
+ * battery, the wave's filling half green), so no part is lost in the colour
+ * at rest.
+ *
  * L_RED for red, 0 for green; *wait as lights_frame's.
  */
 int lights_one(const struct lights_cfg *c, struct lights_state *s, long now, int *wait);
+
+/* The one light with nothing to say: its colour at rest, L_RED or 0. What
+ * the gauge leaves on it as it stops (gauge.c, SIGTERM), as a stock card's
+ * light keeps its colour to the end. */
+int lights_one_rest(const struct lights_cfg *c);
 
 /* The setting as one light reads it: Battery Level and Volume and Brightness
  * off whatever the line says, so their lines are not taken (a level line
@@ -216,6 +235,23 @@ void lights_one_parts(struct lights_cfg *c);
  */
 #define LIGHTS_BOARD_MAX 8192
 int lights_default(const char *text, const char *key, char *out, unsigned long n);
+
+/*
+ * One image can run more than one handheld (the Brick's runs the TrimUI
+ * Brick Pro too), and the boot names the one it runs on the kernel's line,
+ * "zyperos.handheld=ID", a word of its own (U-Boot's boot-slot.cmd, from
+ * the card's zy_handheld), as ZyperOS's launcher reads it to wear that
+ * handheld's profile (src/profile.c, plat_profile_from_cmdline). A handheld
+ * whose lights are not the board's has its own file beside the board's,
+ * /etc/default/gauge.ID, which gauge.c reads in its place where it is
+ * there (board/brick/rootfs-overlay/etc/default/gauge.brickpro).
+ *
+ * The ID the line names into out (n bytes, always ended): 1 when it names
+ * one, else 0 and out "". A word that ends in the key (xzyperos.handheld=)
+ * is not it, and an ID is lower-case letters and digits alone, up to n - 1
+ * of them, so it names a file beside the board's and nowhere else.
+ */
+int lights_handheld(const char *cmdline, char *out, unsigned long n);
 
 /*
  * The four lights on a board whose LEDs are one chain of RGB LEDs written as

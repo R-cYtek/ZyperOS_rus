@@ -37,7 +37,9 @@ static uint64_t le(const unsigned char *p, int bytes)
 	return v;
 }
 
-bool rsv_save_changed(const char *state_path, const char *srm_path)
+/* The state's save mark against the save at `srm_path`: -1 no state or no
+ * mark (or no save name in it), 0 the same save, 1 another */
+static int mark_vs(const char *state_path, const char *srm_path)
 {
 	unsigned char m[MARK_N];
 	struct stat st, sv;
@@ -47,20 +49,30 @@ bool rsv_save_changed(const char *state_path, const char *srm_path)
 	ssize_t got;
 	int fd;
 
-	if (!state_path || !srm_path || (fd = open(state_path, O_RDONLY | O_CLOEXEC)) < 0) return false;
+	if (!state_path || !srm_path || (fd = open(state_path, O_RDONLY | O_CLOEXEC)) < 0) return -1;
 	if (fstat(fd, &st) || st.st_size < STATE_HEADER + MARK_N) {
 		close(fd);
-		return false;
+		return -1;
 	}
 	got = pread(fd, m, sizeof m, st.st_size - MARK_N);
 	close(fd);
-	if (got != (ssize_t)sizeof m || memcmp(m, MARK_MAGIC, 4)) return false;
+	if (got != (ssize_t)sizeof m || memcmp(m, MARK_MAGIC, 4)) return -1;
 	flags = (uint32_t)le(m + 4, 4);
-	if (!(flags & MARK_KNOWN)) return false;
+	if (!(flags & MARK_KNOWN)) return -1;
 	there = flags & MARK_THERE;
 	now = !stat(srm_path, &sv);
-	if (there != now) return true;
-	if (!there) return false;
+	if (there != now) return 1;
+	if (!there) return 0;
 	gap = (int64_t)sv.st_mtime - (int64_t)le(m + 16, 8);
 	return (uint64_t)sv.st_size != le(m + 8, 8) || gap > MTIME_WINDOW || gap < -MTIME_WINDOW;
+}
+
+bool rsv_save_changed(const char *state_path, const char *srm_path)
+{
+	return mark_vs(state_path, srm_path) == 1;
+}
+
+bool rsv_made_with(const char *state_path, const char *srm_path)
+{
+	return mark_vs(state_path, srm_path) == 0;
 }

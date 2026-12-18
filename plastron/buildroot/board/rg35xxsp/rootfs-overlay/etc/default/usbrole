@@ -1,0 +1,27 @@
+# The Anbernic RG35XX SP's USB-C port (package/usbrole).
+#
+# Its kernel has no role for usbrole to set. The PHY (phy-sun4i-usb, with the
+# tree's usb0_id_det-gpios on PI4) follows the ID pin itself: it routes the
+# port to the MUSB's host or its gadget, turns the port's own 5 V
+# (usb0-vbus) on and off with it, and says it in its extcon's USB-HOST and
+# USB cables. Nothing registers a role switch (no driver in this kernel
+# calls usb_role_switch_register) and there is no Allwinner otg manager, so
+# with only its power named here usbrole found nothing to do, slept 10 s,
+# ended, and was started again for ever.
+#
+# So usbrole is the gadget's link's one owner, as on the Smart Pro S: the
+# port a device for good in usbrole's eyes (ROLE=device: it sets no role,
+# the kernel's ID pin does), and the only writer of the gadget's UDC file and
+# of the controller's soft_connect. It follows the cable's power (SUPPLY, the
+# AXP717's USB input, the PHY's usb0_vbus_power-supply), binds the gadget at
+# each power-in for a computer to configure (the MUSB says a host's reset
+# and configuration in the UDC's state), lets a charger's go, and says which
+# (link.h); ZyperOS asks it (/run/usbrole/linkreq, src/device/rg35xxsp.c).
+# The gadget is board/px2's S40usbgadget's, "px2", made at boot and, with
+# LINK_GADGET here, never bound there: Developer Mode is told to usbrole.
+#
+# None of the Pixel 2's FED_ lines: they cap its RK817's input with a kernel
+# patch this board does not have.
+ROLE=device
+SUPPLY=axp20x-usb
+LINK_GADGET=/sys/kernel/config/usb_gadget/px2

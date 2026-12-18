@@ -132,6 +132,7 @@ PLAT_DEFAULT bool plat_cable_sense(link_sense *out) { (void)out; return false; }
 PLAT_DEFAULT bool plat_usb_power(usb_power *out) { (void)out; return false; }
 PLAT_DEFAULT bool plat_usb_power_grant(unsigned plug) { (void)plug; return false; }
 PLAT_DEFAULT bool plat_usb_power_mode(bool automatic) { (void)automatic; return false; }
+PLAT_DEFAULT bool plat_usb_host_demand(bool on) { (void)on; return false; }
 /* A port that is never a host */
 PLAT_DEFAULT bool plat_phone_link(bool act, char *ifname, size_t in, char *ip, size_t n)
 {

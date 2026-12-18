@@ -39,6 +39,16 @@ The genuine tree itself stays as it is for every other board.
          RGB20S's line on the same board design: the RGB20S's parts, and the
          model left as the R36S's (None below: the genuine tree's own).
 
+And the light's colour with its line low, which differs by board and which
+nothing on the board tells (one GPIO, gpio2 PB5: red high, green or blue
+low). The genuine tree's light (red_green_led) names both it may have,
+led-low-color "green", "blue"; overlays/light-ID.dtbo names one, which
+r36s-boot.txt's zy_light=ID picks, laid after the board's overlay:
+
+  green  my R36S-V21, seen green.
+  blue   R36S-V22 2534 and R36S-V30 2603, whose makers' trees say so
+         (led-high-color "red", led-low-color "blue" on their gpio_leds).
+
   r36s-board-check.py
       Each overlay: its .dtbo is dtc's build of its .dts; it holds the
       board's lines below and nothing else; the card, the boot scripts,
@@ -136,11 +146,8 @@ def rail_on(node, b):
             and 'regulator-always-on' in node.props)
 
 
-def check_overlay(bid, b):
-    path = os.path.join(OVERLAYS, 'board-%s.dtbo' % bid)
-    print('board-%s' % bid)
-    if not check(os.path.isfile(path) and os.path.isfile(path[:-5] + '.dts'), 'board-%s.dts and .dtbo are there' % bid):
-        return
+def built(path):
+    """An overlay's .dtbo is dtc's build of its .dts, and fits the room U-Boot makes for it"""
     with tempfile.TemporaryDirectory() as t:
         out = os.path.join(t, 'o.dtbo')
         try:
@@ -153,6 +160,14 @@ def check_overlay(bid, b):
         room = int(re.search(r'fdt resize (\d+)', f.read()).group(1))
     check(os.path.getsize(path) < room, 'its %d bytes fit the %d bytes of room U-Boot makes (fdt resize)' % (
         os.path.getsize(path), room))
+
+
+def check_overlay(bid, b):
+    path = os.path.join(OVERLAYS, 'board-%s.dtbo' % bid)
+    print('board-%s' % bid)
+    if not check(os.path.isfile(path) and os.path.isfile(path[:-5] + '.dts'), 'board-%s.dts and .dtbo are there' % bid):
+        return
+    built(path)
     o = Overlay(path)
     if b['kind'] == 'motor':
         return check_motor_overlay(o, b)
@@ -173,6 +188,61 @@ def check_overlay(bid, b):
         bat = o.by.get(BATTERY)
         check(bat is not None and sorted(bat.props) == BATTERY_PROPS and battery_ok(bat, b),
               'the battery: %d mAh and its curve, nothing else' % (b['battery']['uah'] // 1000))
+
+
+# The light's colours with its line low (zy_light=, light-ID.dtbo), on the
+# genuine tree's light, which names both
+LIGHTS = ('green', 'blue')
+LIGHT = 'red_green_led'
+
+
+def check_light_overlay(lid):
+    path = os.path.join(OVERLAYS, 'light-%s.dtbo' % lid)
+    print('light-%s' % lid)
+    if not check(os.path.isfile(path) and os.path.isfile(path[:-5] + '.dts'), 'light-%s.dts and .dtbo are there' % lid):
+        return
+    built(path)
+    o = Overlay(path)
+    node = o.by.get(LIGHT)
+    check(sorted(o.by) == [LIGHT] and node is not None and node.props == {'led-low-color': (lid + '\0').encode()}
+          and not node.kids, 'it names the light\'s colour with its line low, "%s", on %s, and nothing else' % (lid, LIGHT))
+
+
+def light_low(root):
+    """The colours the light names with its line low, as a list"""
+    led = labelled(root, LIGHT)
+    raw = led.props.get('led-low-color') if led is not None else None
+    return raw.decode().rstrip('\0').split('\0') if raw else None
+
+
+def check_light_applied(base, tool):
+    """Each light's overlay on the built genuine tree, after each panel's,
+    and after panel 4's and each board's"""
+    panels = sorted(f for f in os.listdir(OVERLAYS) if f.startswith('panel-') and f.endswith('.dtbo'))
+    print('the light\'s colours on %s' % os.path.basename(base))
+    genuine = load(base)
+    led = labelled(genuine, LIGHT)
+    check(led is not None and led.text('led-high-color') == 'red' and light_low(genuine) == list(LIGHTS),
+          'the genuine tree alone: red high, "green" or "blue" low')
+    stacks = [[p] for p in panels] + [['panel-4.dtbo', 'board-%s.dtbo' % bid] for bid in sorted(BOARDS)]
+    with tempfile.TemporaryDirectory() as t:
+        for lid in LIGHTS:
+            light = os.path.join(OVERLAYS, 'light-%s.dtbo' % lid)
+            for stack in stacks:
+                alone, both = os.path.join(t, 'alone.dtb'), os.path.join(t, 'both.dtb')
+                over = [os.path.join(OVERLAYS, o) for o in stack]
+                r1 = subprocess.run([tool, '-i', base, '-o', alone] + over, capture_output=True, text=True)
+                r2 = subprocess.run([tool, '-i', base, '-o', both] + over + [light], capture_output=True, text=True)
+                what = ' then '.join(stack + ['light-%s' % lid])
+                if not check(r1.returncode == 0 and r2.returncode == 0, '%s: fdtoverlay lays them%s' % (
+                        what, (': ' + (r1.stderr + r2.stderr).strip()) if r1.returncode or r2.returncode else '')):
+                    continue
+                a, z = load(alone), load(both)
+                path = labelled(z, LIGHT).path if labelled(z, LIGHT) is not None else None
+                rest = lambda root: [(q, [kv for kv in props if (q, kv[0]) != (path, 'led-low-color')])
+                                     for q, props in nodes(root)]
+                check(light_low(a) == list(LIGHTS) and light_low(z) == [lid] and rest(a) == rest(z),
+                      '%s: the light "%s" low, nothing else changed' % (what, lid))
 
 
 def vbus_fixed(node, b):
@@ -279,9 +349,59 @@ def check_wiring():
     clone = re.search(r'\nif test -n "\$\{zy_clone\}"; then\n(.*?)\nfi\n', pre, re.S)
     check(clone is not None and '\tsetenv zy_board\n' in clone.group(1) + '\n',
           'boot-prelude.cmd: a clone board never gets a genuine board\'s overlay')
+    # Report a Bug names the board: the Installer's id, else the clone or the
+    # panel, as zyperos.board= on the kernel's line; a card without the line
+    # passes none from the card before it (the prelude empties it first)
+    load = pre.find('/r36s-boot.txt')
+    check(re.search(r'\nsetenv zy_board_id\n', pre[:load] if load != -1 else '') is not None,
+          'boot-prelude.cmd: zy_board_id is emptied before the card\'s lines are read')
+    # One-line ifs only, as the rest of the script (no elif there): the last set wins
+    words = re.search(r'\nsetenv zy_board_arg\n'
+                      r'if test -n "\$\{zy_panel\}"; then setenv zy_board_arg zyperos\.board=panel:\$\{zy_panel\}; fi\n'
+                      r'if test -n "\$\{zy_clone\}"; then setenv zy_board_arg zyperos\.board=clone:\$\{zy_clone\}; fi\n'
+                      r'if test -n "\$\{zy_board_id\}"; then setenv zy_board_arg zyperos\.board=\$\{zy_board_id\}; fi\n', slots)
+    args = re.search(r'\nsetenv bootargs "[^"]*\$\{zy_board_arg\}"', slots)
+    check(words is not None and args is not None,
+          'boot-slots.cmd: zyperos.board= names the board for Report a Bug (its id, else the clone or the panel)')
     txt = read('plastron/buildroot/board/r36s/r36s-boot.txt')
     check(not re.search(r'^\s*zy_board=', txt, re.M) and all('\n#zy_board=%s\n' % i in txt for i in BOARDS),
           'r36s-boot.txt: each board\'s line there, commented out (a card as built picks none)')
+    # The light's colours: every overlay on the card, laid after the
+    # board's, never on a clone's tree, each line commented out
+    on_disk = sorted(f[6:-5] for f in os.listdir(OVERLAYS) if f.startswith('light-') and f.endswith('.dtbo'))
+    check(on_disk == sorted(LIGHTS), 'the light overlays here are the colours above: %s' % ' '.join(on_disk))
+    check(all('file overlays/light-%s.dtbo { image = "light-%s.dtbo" }' % (i, i) in img for i in LIGHTS) and
+          re.search(r'^\t"\$BOARD_DIR"/overlays/light-\*\.dtbo "\$BINARIES_DIR/"', post, re.M) is not None,
+          'genimage.cfg puts every light overlay on the card, post-image.sh copies them')
+    lm = re.search(r'\nif test -n "\$\{zy_light\}"; then\n'
+                   r'\tif load \$\{devtype\} \$\{devnum\}:\$\{distro_bootpart\} \$\{zy_ovl_addr\} '
+                   r'/overlays/light-\$\{zy_light\}\.dtbo; then\n'
+                   r'\t\tfdt addr \$\{zy_fdt\}\n\t\tfdt resize \d+\n\t\tfdt apply \$\{zy_ovl_addr\}\n\tfi\nfi\n', slots)
+    check(lm is not None and m is not None and lm.start() > m.start() and lm.end() < slots.find('\nbooti '),
+          'boot-slots.cmd: zy_light=ID lays overlays/light-ID.dtbo after the board\'s, before booti')
+    check(clone is not None and '\tsetenv zy_light\n' in clone.group(1) + '\n',
+          'boot-prelude.cmd: a clone board never gets the genuine light\'s colour')
+    check(not re.search(r'^\s*zy_light=', txt, re.M) and all('\n#zy_light=%s\n' % i in txt for i in LIGHTS),
+          'r36s-boot.txt: each colour\'s line there, commented out (a card as built names none)')
+    # Cards run through the boot scripts (scripts/ubootsh.py): a genuine
+    # board's zy_light= loads its colour's overlay after its panel's and its
+    # board's; no line, none; a clone board's, none
+    sys.path.insert(0, os.path.join(PLASTRON, 'scripts'))
+    from ubootsh import Hush
+    files = {'/a/Image': 'Image', '/a/rk3326-gameconsole-r36s-zyperos.dtb': 'tree',
+             '/a/rk3326-gameconsole-r36s-clone-zyperos.dtb': 'clone tree', '/overlays/clone-v2p1.dtbo': 'clone'}
+    files.update({'/overlays/%s' % f: f for f in os.listdir(OVERLAYS) if f.endswith('.dtbo')})
+    boot = pre + '\n' + slots
+    for lines, want in (('zy_panel=4v22\nzy_board=motor\nzy_light=blue\n',
+                         ['/overlays/panel-4v22.dtbo', '/overlays/board-motor.dtbo', '/overlays/light-blue.dtbo']),
+                        ('zy_panel=4v22\nzy_light=green\n', ['/overlays/panel-4v22.dtbo', '/overlays/light-green.dtbo']),
+                        ('zy_panel=4v22\n', ['/overlays/panel-4v22.dtbo']),
+                        ('zy_clone=v2p1\nzy_light=blue\n', ['/overlays/clone-v2p1.dtbo'])):
+        card = dict(files, **{'/r36s-boot.txt': lines})
+        sh = Hush({'slot': 'a', 'devtype': 'mmc', 'devnum': '1', 'distro_bootpart': '1'}, card=card).run(boot)
+        got = [f for f in sh.loads if f.startswith('/overlays/')]
+        check(got == want, 'a card with %s: %s' % (' '.join(lines.split()), ', then '.join(
+            f.split('/')[-1] for f in got) or 'no overlay'))
     ur = read('plastron/buildroot/board/r36s/rootfs-overlay/etc/default/usbrole')
     names = re.search(r'^FACTS_REGULATORS="([^"]*)"', ur, re.M)
     check(names is not None and all(b['name'] in names.group(1).split() for b in BOARDS.values() if 'name' in b),
@@ -456,9 +576,12 @@ def main():
     else:
         for bid, b in sorted(BOARDS.items()):
             check_overlay(bid, b)
+        for lid in LIGHTS:
+            check_light_overlay(lid)
         if a.base:
             for bid, b in sorted(BOARDS.items()):
                 check_applied(bid, b, a.base, a.fdtoverlay)
+            check_light_applied(a.base, a.fdtoverlay)
         else:
             check_source()
             check_wiring()

@@ -195,6 +195,15 @@ BOARDS = {
                  mode='40000 640,120,120,120 480,17,5,13', card='rk817-sound-amplified', jack_low=True),
     'ssp4': dict(stock='R36S Soy Sauce Panel 4', name='Y3506 Panel 4', tree='y3506', mah=3156, init=151,
                  mode='40000 640,46,2,44 480,16,2,14', card='rk817-sound-amplified', jack_low=True),
+    # Y3506_V04_20250529 marked 2548, from its own tree (in a folder of that
+    # name and "Panel 2"): Panel 2's panel, but the 2551's sound (the class D
+    # with the amplifier line, the jack active high on the headset node) and
+    # battery. A unit of it on clone-ssp2 played its speaker from the
+    # headphone output and read its jack the wrong way round (a tester's
+    # logs on 1.1.2-rc.3)
+    'ss2548': dict(stock='Y3506_V04_20250529 2548 Panel 2', name='Y3506_V04_20250529 2548', tree='y3506',
+                   mah=3188, init=2, mode='40000 640,120,120,120 480,17,5,13', card='rk817-sound-classd-amp',
+                   jack_low=False),
 }
 VENDOR_FILE = 'rk3326-evb-lp3-v12-linux.dtb'
 
@@ -593,7 +602,8 @@ def check_y3506_applied(oid, b, base, tool):
           and label('pmic_int').u32s('rockchip,pins') == [0, Y['pmic_int'][1], 0, label('pcfg_pull_up').u32s('phandle')[0]],
           'the RK817\'s interrupt on %s, low, pulled up' % name(Y['pmic_int']))
     dc = root.at('/dc-charger')
-    check(dc is not None and dc.on() and gp(dc, 'gpios') == Y['dc'] + (0,), 'the DC port: dc-charger on %s' % name(Y['dc']))
+    check(dc is not None and not dc.on() and gp(dc, 'gpios') == Y['dc'] + (0,),
+          'no dc-charger: %s reads high with a charger and without one, and the RK817 is its charger' % name(Y['dc']))
     host = label('vcc_host')
     otg = label('otg_switch')
     check('gpio' not in host.props and ph.get((host.u32s('vin-supply') or [0])[0]) is otg
@@ -626,6 +636,8 @@ def check_y3506_applied(oid, b, base, tool):
     led = [n for n in label('leds').kids if n.on() and 'gpios' in n.props]
     check(len(led) == 1 and gp(led[0], 'gpios') == Y['led'] + (0,) and led[0].u32s('color') == [1]
           and led[0].text('function') == 'status', 'one light, red:status on %s' % name(Y['led']))
+    check(not any(c in n.props for n in label('leds').kids for c in ('led-high-color', 'led-low-color')),
+          'its one red LED names no two colours: no LED Lights Color, dark at rest')
     regs = {n.name: n for n in pmic.at('regulators').kids}
     check('regulator-always-on' in regs['LDO_REG7'].props and regs['LDO_REG9'].u32s('regulator-min-microvolt')
           == [1100000] and 'regulator-always-on' in regs['LDO_REG9'].props
@@ -706,6 +718,8 @@ def check_applied(oid, b, base, tool):
     led = [n for n in label('leds').kids if n.on() and 'gpios' in n.props]
     check(len(led) == 1 and gp(led[0], 'gpios') == SHARED['led'] + (0,) and led[0].u32s('color') == [1]
           and led[0].text('function') == 'status', 'one light, red:status on gpio0 PC1')
+    check(not any(c in n.props for n in label('leds').kids for c in ('led-high-color', 'led-low-color')),
+          'its one red LED names no two colours: no LED Lights Color, dark at rest')
     check(label('wdt').on() and not label('emmc').on() and label('adc_keys').on(),
           'the watchdog on, no eMMC, the volume keys on the ADC')
     aliases = root.at('/aliases')
@@ -781,6 +795,13 @@ def check_wiring():
               and sh.loaded.get('${zy_ovl_addr}') == '/overlays/clone-%s.dtbo' % oid
               and ' zyaudio=JACK ' in sh.env.get('bootargs', ''),
               'a card with zy_clone=%s boots %s with overlays/clone-%s.dtbo, zyaudio=JACK' % (oid, tree, oid))
+        # A Y3506's port follows its ID pin (package/usbrole): the RK817's
+        # 5 V on it, a host's, stops its charge; every other board's port
+        # stays a host for good
+        pin = re.search(r'(^| )zyusbrole=pin( |$)', sh.env.get('bootargs', '')) is not None
+        check(pin == (b.get('tree') == 'y3506'),
+              'a card with zy_clone=%s: %s' % (oid, 'zyusbrole=pin, its port follows its ID pin' if pin
+                                               else 'no zyusbrole=, its port a host for good'))
     check('file a/%s ' % Y3506_DTB in img, 'genimage.cfg puts the Y3506 tree on the card')
     for rel in ('plastron/buildroot/configs/r36s_defconfig', 'plastron/scripts/build-r36s-kernel.sh',
                 'plastron/buildroot/external.mk'):
@@ -796,6 +817,17 @@ def check_wiring():
         check(BASE_DTB[:-4] in read(rel), '%s builds the clone tree' % rel.split('/')[-1])
     check('CONFIG_SND_SOC_SIMPLE_AMPLIFIER=y' in read('plastron/buildroot/board/r36s/linux-r36s.fragment'),
           'the kernel has simple-audio-amplifier, the clones\' speaker amplifier')
+    # The light's two colours (LED Lights' Color) are the genuine R36S's
+    # alone, on its LED, led-1: the clone tree names none, and the Y3506
+    # tree, which is laid on the genuine one, deletes that LED
+    dts = 'plastron/buildroot/board/r36s/dts/'
+    clone = [dts + 'rk3326-gameconsole-eeclone.dts', dts + 'rk3326-gameconsole-r36s-clone-zyperos.dts'] + \
+        ['plastron/buildroot/board/r36s/overlays/clone-%s.dts' % o for o in BOARDS]
+    check(not any(c in code_of(read(r)) for r in clone for c in ('led-high-color', 'led-low-color')),
+          'the clone tree and its overlays name no colours for their one red LED')
+    leds = block(code_of(read(dts + 'rk3326-gameconsole-r36s-y3506-zyperos.dts')), '&leds {')
+    check(leds is not None and '/delete-node/ led-1;' in leds and 'led-low-color' not in leds,
+          'the Y3506 tree deletes the genuine light (led-1) and its colours with it')
 
 
 # ---- the sound: what plays with nothing in the jack, and with headphones ----

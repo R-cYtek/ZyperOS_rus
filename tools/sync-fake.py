@@ -57,6 +57,15 @@ before the index came and said after it), and
 available from it. The world's "devices" are more devices of its config
 ({"deviceID", "name"}).
 
+Its devices are paused and resumed as Syncthing's /rest/system/pause and
+/rest/system/resume do (a change of its config each, saved as any is); a
+paused one is never connected, and the world's "left_paused" are paused as
+it starts (a config a power-off left so). /rest/stats/device says when it
+last saw each device: now for a connected one, the world's "seen" ({ID:
+seconds ago}) for the others, Syncthing's zero time (1970) for one never
+seen. A change of the world's "devices" or "left_paused" is a change of its
+config: a ConfigSaved event, as Syncthing sends one.
+
 The card's free space is the world's "free_mb" of "total_mb" (720 of 118000,
 a full game card, by default): as Syncthing does, every folder is in error
 ("insufficient space on disk for database") while the free space is under
@@ -86,6 +95,7 @@ OTHER = "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ2"
 
 devices = {SELF: {"deviceID": SELF, "name": ""},
            OTHER: {"deviceID": OTHER, "name": "Not Confirmed"}}
+paused = set()
 folders = {}
 gone_pending = set()
 options = {"minHomeDiskFree": {"value": 1, "unit": "%"}}
@@ -104,7 +114,11 @@ def shared_with(fid, did):
 
 
 def connected_ids():
-    return [OTHER] + list(world("connected") or [])
+    return [d for d in [OTHER] + list(world("connected") or []) if d not in paused]
+
+
+def iso(t):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
 def remote_state(fid, did):
@@ -129,7 +143,13 @@ def summary(fid):
 def world_events():
     """Devices that connect or go, a word on the folders coming, a newer copy
     announced: the events Syncthing sends for each"""
-    conn = set(world("connected") or [])
+    # the world's devices or a pause left by a power-off: its config changed
+    cfg = json.dumps([world("devices") or [], world("left_paused") or []], sort_keys=True)
+    if state.get("#cfg", "[[], []]") != cfg:
+        state["#cfg"] = cfg
+        paused.update(world("left_paused") or [])
+        add_event("ConfigSaved", {})
+    conn = set(world("connected") or []) - paused
     was = state.setdefault("#conn", set())
     for did in sorted(conn - was):
         add_event("DeviceConnected", {"id": did, "addr": "192.168.1.30:22000", "type": "tcp-client"})
@@ -307,7 +327,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, {"myID": SELF})
         if p == "/rest/config/devices" and method == "GET":
             more = {d["deviceID"]: d for d in world("devices") or [] if d.get("deviceID") not in devices}
-            return self.answer(200, list(devices.values()) + list(more.values()))
+            return self.answer(200, [dict(d, paused=d["deviceID"] in paused)
+                                     for d in list(devices.values()) + list(more.values())])
+        if p in ("/rest/system/pause", "/rest/system/resume"):
+            did = (q.get("device") or [""])[0]
+            if p.endswith("pause"):
+                paused.add(did)
+            else:
+                paused.discard(did)
+            saved()
+            return self.answer(200)
         if p.startswith("/rest/config/devices/"):
             did = urllib.parse.unquote(p.rsplit("/", 1)[1])
             if method in ("PUT", "PATCH"):
@@ -349,7 +378,10 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/rest/system/connections":
             return self.answer(200, {"connections": {d: {"connected": True} for d in connected_ids()}})
         if p == "/rest/stats/device":
-            return self.answer(200, {})
+            now, seen, conn = time.time(), world("seen") or {}, connected_ids()
+            ids = list(devices) + [d["deviceID"] for d in world("devices") or []]
+            return self.answer(200, {d: {"lastSeen": iso(now if d in conn else now - seen[d] if d in seen else 0),
+                                         "lastConnectionDurationS": 0} for d in ids})
         if p == "/rest/db/status":
             return self.answer(200, summary((q.get("folder") or [""])[0]))
         if p == "/rest/system/discovery":

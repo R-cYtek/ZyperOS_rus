@@ -1,13 +1,13 @@
-/* rootswitch: the TrimUI Brick's whole initramfs.
+/* rootswitch: the initramfs's whole program: the TrimUI Brick's /rdinit, and
+ * the RG35XX SP's, built from this file by package/rg35xxsp-rootswitch.
  *
- * The boot script (board/brick/boot-slot.cmd) loads the slot's
- * initramfs.cpio.gz and runs /rdinit; this is that /rdinit. It mounts the
- * root partition the boot script names for the slot it boots
+ * The boot script (board/<board>/boot-slot.cmd) loads the slot's
+ * initramfs.cpio.gz and runs /rdinit; this is that /rdinit. It mounts the root
+ * partition the boot script names for the slot it boots
  * (zyperos.root=/dev/mmcblk0p2 or p4), or, on a line without it, the card's
- * GPT partition named plastron-root, squashfs, read-only, and hands over to
- * its /sbin/init, which runs plastron's Brick system from there. No shell and
- * no BusyBox: built static (package/brick-rootswitch), packed by
- * board/brick/post-image.sh.
+ * partition named plastron-root, squashfs, read-only, and hands over to its
+ * /sbin/init, which runs plastron's system from there. No shell and no
+ * BusyBox: built static, packed by the board's post-image.sh.
  *
  * A new root comes the same way: put on the games partition as
  * .dev/root-update.squashfs, with a file named root-update on the boot
@@ -16,8 +16,16 @@
  * partition first, checks it, and removes both. A write cut short leaves
  * both, to start over at the next boot. The SoC's watchdog runs all the
  * while, so the write pets it (rootwrite.h).
+ *
+ * Two things belong to the Brick's card and not to every card, and the SP's
+ * build leaves them out (ROOTSWITCH_NAMED_PARTS and ROOTSWITCH_ROOT_UPDATE
+ * below): the names its partitions carry (GPT; an MBR card has none, and the
+ * SP's is MBR), and the games partition a root update is put on (the SP's has
+ * none until its first boot's datapart makes one, and its updates are the
+ * slots themselves). The mount and the hand-over are one implementation, so
+ * they cannot drift between the two boards, which is why this is one file
+ * with two builds and not two files.
  */
-#include <dirent.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
@@ -28,9 +36,36 @@
 #include <unistd.h>
 
 #include "cmdline.h"
-#include "rootwrite.h"
 
+/* A partition found by the name its table gives it: a GPT's (the Brick's). An
+ * MBR card has no such name (the RG35XX SP's), and its boot script always
+ * names the root on the kernel's line, so the SP's build has no lookup. */
+#ifndef ROOTSWITCH_NAMED_PARTS
+#define ROOTSWITCH_NAMED_PARTS 1
+#endif
+
+/* The developer's new root in the games partition, the Brick's card: its boot
+ * partition is found by name too, and written back to. */
+#ifndef ROOTSWITCH_ROOT_UPDATE
+#define ROOTSWITCH_ROOT_UPDATE 1
+#endif
+#if ROOTSWITCH_ROOT_UPDATE && !ROOTSWITCH_NAMED_PARTS
+#error ROOTSWITCH_ROOT_UPDATE looks the games and boot partitions up by name: it needs ROOTSWITCH_NAMED_PARTS
+#endif
+
+#if ROOTSWITCH_NAMED_PARTS
+#include <dirent.h>
+#endif
+#if ROOTSWITCH_ROOT_UPDATE
+#include <linux/fs.h>
+#include <sys/ioctl.h>
+#include "rootwrite.h"
+#endif
+
+#if ROOTSWITCH_NAMED_PARTS
 #define ROOT_LABEL "plastron-root"
+#endif
+#if ROOTSWITCH_ROOT_UPDATE
 #define GAMES_LABEL "zyperos"
 #define BOOT_LABEL "boot"
 #define UPDATE "/games/.dev/root-update.squashfs"
@@ -40,6 +75,7 @@
 /* The watchdog while a root update has it, open until the exec of the
  * root's init closes it (rootwrite.h); -1 otherwise */
 static int g_watchdog = -1;
+#endif
 
 static void say(const char *message)
 {
@@ -51,6 +87,7 @@ static void say(const char *message)
 	}
 }
 
+#if ROOTSWITCH_ROOT_UPDATE
 /* The watchdog, opened for a root update to pet: the open keeps it running,
  * with the 16 s its probe gave it. Without one the update goes on unpetted,
  * as it did before, and says so */
@@ -61,7 +98,9 @@ static int watchdog_take(void)
 		say("root update: no " WATCHDOG " to pet while it writes");
 	return g_watchdog;
 }
+#endif
 
+#if ROOTSWITCH_NAMED_PARTS
 /* The partition's device name, from its uevent's PARTNAME (GPT names) */
 static int find_partition(const char *label, char *device, size_t size)
 {
@@ -93,7 +132,9 @@ static int find_partition(const char *label, char *device, size_t size)
 	closedir(dir);
 	return found;
 }
+#endif
 
+#if ROOTSWITCH_ROOT_UPDATE
 /* The new root, if one is waiting: checked as a squashfs that fits the root
  * partition, written, read back, then removed with the boot partition's
  * marker */
@@ -164,6 +205,7 @@ static void root_update(const char *device)
 	}
 	sync();
 }
+#endif
 
 /* The kernel's command line into line, "" when it can't be read */
 static void read_cmdline(char *line, size_t size)
@@ -208,19 +250,38 @@ int main(void)
 
 	read_cmdline(cmdline, sizeof cmdline);
 	named = root_from_cmdline(cmdline, device, sizeof device);
-	/* The card is probed alongside the rest of the boot: up to 3 s */
-	for (i = 0; i < 600; i++) {
-		if (named ? stat(device, &info) == 0 : find_partition(ROOT_LABEL, device, sizeof device))
-			break;
-		usleep(5000);
-	}
-	if (i == 600) {
-		say(named ? "no root partition where the boot script says" : "no partition named " ROOT_LABEL);
+#if !ROOTSWITCH_NAMED_PARTS
+	/* No name to look one up by: the line has to say where the root is */
+	if (!named) {
+		say("the kernel's line names no root (zyperos.root=)");
 		for (;;)
 			pause();
 	}
+#endif
+	/* The card is probed alongside the rest of the boot: up to 3 s */
+	for (i = 0; i < 600; i++) {
+#if ROOTSWITCH_NAMED_PARTS
+		if (named ? stat(device, &info) == 0 : find_partition(ROOT_LABEL, device, sizeof device))
+			break;
+#else
+		if (stat(device, &info) == 0)
+			break;
+#endif
+		usleep(5000);
+	}
+	if (i == 600) {
+#if ROOTSWITCH_NAMED_PARTS
+		say(named ? "no root partition where the boot script says" : "no partition named " ROOT_LABEL);
+#else
+		say("no root partition where the boot script says");
+#endif
+		for (;;)
+			pause();
+	}
+#if ROOTSWITCH_ROOT_UPDATE
 	if (update_from_cmdline(cmdline))
 		root_update(device);
+#endif
 	umount("/sys");
 	/* squashfs, read-only: half the bytes to read, the boot's files packed
 	 * together at its front (board/brick/squashfs-sort.txt) */

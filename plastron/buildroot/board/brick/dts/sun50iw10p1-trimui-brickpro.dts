@@ -21,6 +21,10 @@
  * regulator that stays on, so the LED controller gets no led_power_gpio,
  * which on the Brick turns that 5 V off while its LEDs are dark (kernel
  * patch 0046), as TrimUI's tree has none.
+ *
+ * Its LEDs 18-21, the rear ones, take their words green first: TrimUI's
+ * kernel sends those four words green first and the others red first (its
+ * LED thread's frame commit), so they get led_grb (kernel patch 0064).
  */
 /include/ "sun50iw10p1-trimui-brick.dts"
 
@@ -91,6 +95,7 @@
 
 &ledc {
 	/delete-property/ led_power_gpio;
+	led_grb = <0x12 0x13 0x14 0x15>;
 };
 
 &bat_power_supply {

@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel rg35xxsp rg35xxsp-kernel rg35xxsp-bootloader kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-rg35xxsp release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros third-party-rg35xxsp
 
 all: image
 
@@ -263,6 +263,47 @@ smartpro-bootloader: volume
 		chown $(shell id -u):$(shell id -g) /out/u-boot-sunxi-with-spl.bin'
 	@ls -l buildroot/board/smartpro/bootloader/u-boot-sunxi-with-spl.bin
 
+# The RG35XX SP (Allwinner H700): ZyperOS on the Pixel 2's system with
+# the SP's kernel, device tree, card and launcher (FLAVOR=rg35xxsp, configs/
+# rg35xxsp_defconfig), in output-rg35xxsp, out/rg35xxsp-sdcard.img. Its boot
+# loader comes from make rg35xxsp-bootloader; the kernel is built with the
+# card, as every defconfig's, and make rg35xxsp-kernel checks it alone. On
+# four CPUs (RG35XXSP_CPUS, docker's --cpuset-cpus), as the R36S is.
+RG35XXSP_CPUS ?= 0-3
+rg35xxsp: builder volume cores
+	@[ -f buildroot/board/rg35xxsp/bootloader/u-boot-sunxi-with-spl.bin ] || \
+		{ echo "no RG35XX SP boot loader yet: make rg35xxsp-bootloader first" >&2; exit 1; }
+	docker run --rm -t --cpuset-cpus=$(RG35XXSP_CPUS) $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) \
+		-v $(VOLUME):/work $(IMAGE) env FLAVOR=rg35xxsp sh /src/scripts/build.sh $(RG35XXSP_TARGET)
+	$(if $(RG35XXSP_TARGET),,$(MAKE) copy-out OUTPUT=output-rg35xxsp CARD=rg35xxsp-sdcard.img)
+
+# The SP's kernel alone (scripts/build-rg35xxsp-kernel.sh): kernel.org 7.2.0
+# with board/rg35xxsp/patches/linux and the port's config, fragment, dts and
+# firmware, built into the volume's rg35xxsp-kernel and copied to
+# out/rg35xxsp-kernel. A quick check: make rg35xxsp builds the whole card,
+# with the same kernel in it. Four jobs at most: JOBS=N for more.
+rg35xxsp-kernel: builder volume
+	docker run --rm -t --cpus=$(or $(JOBS),4) -e JOBS=$(or $(JOBS),4) $(STAMP) -v $(CURDIR):/src:ro \
+		-v $(VOLUME):/work $(IMAGE) sh /src/scripts/build-rg35xxsp-kernel.sh
+	rm -rf out/rg35xxsp-kernel && mkdir -p out/rg35xxsp-kernel
+	docker run --rm -v $(VOLUME):/work:ro $(IMAGE) \
+		sh -c 'cd /work/rg35xxsp-kernel && tar -cf - Image *.dtb linux.config' | \
+		tar -C out/rg35xxsp-kernel -xf -
+
+# The SP's boot loader: TF-A's BL31 and U-Boot, built by scripts/
+# build-rg35xxsp-bootloader.sh in docker/brick-boot (the GCC 14 it was tested
+# with) into buildroot/board/rg35xxsp/bootloader/u-boot-sunxi-with-spl.bin,
+# which goes 8 KiB into the card. Rarely needed: the result is committed.
+rg35xxsp-bootloader: volume
+	docker build -q -t $(BRICK_BOOT_IMAGE) docker/brick-boot
+	docker run --rm -v $(CURDIR):/src:ro -v $(VOLUME):/work $(BRICK_BOOT_IMAGE) \
+		sh /src/scripts/build-rg35xxsp-bootloader.sh
+	mkdir -p buildroot/board/rg35xxsp/bootloader
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR)/buildroot/board/rg35xxsp/bootloader:/out \
+		--user root $(BRICK_BOOT_IMAGE) sh -c 'cp /work/rg35xxsp-boot/u-boot-sunxi-with-spl.bin /out/ && \
+		chown $(shell id -u):$(shell id -g) /out/u-boot-sunxi-with-spl.bin'
+	@ls -l buildroot/board/rg35xxsp/bootloader/u-boot-sunxi-with-spl.bin
+
 # The TrimUI Smart Pro S's kernel: Allwinner's Linux 5.15 BSP for the A523
 # with board/smartpros/linux (scripts/build-smartpros-kernel.sh), in the
 # Brick's kernel container for its GCC 10, into the volume's
@@ -285,7 +326,6 @@ smartpros-bootloader: volume
 		--user root $(BRICK_BOOT_IMAGE) sh -c 'cp /work/smartpros-boot/u-boot-sunxi-with-spl.bin /out/ && \
 		chown $(shell id -u):$(shell id -g) /out/u-boot-sunxi-with-spl.bin'
 	@ls -l buildroot/board/smartpros/bootloader/u-boot-sunxi-with-spl.bin
-
 # The Brick panel probe (board/brick/probe): a card that shows and saves which
 # panel a Brick has, to hand to other Brick owners. Kernel and boot loader only,
 # none of Imagination's libraries, so it can be shared. In out/. After make
@@ -362,6 +402,12 @@ third-party-g350:
 		python3 /src/scripts/third-party.py $$l/manifest.csv g350 $$(ls $$l/lib32/manifest.csv 2>/dev/null)' \
 		> buildroot/board/g350/third-party-packages.md
 
+# The Anbernic RG35XX SP's, from its release build (make release-rg35xxsp),
+# on its own
+third-party-rg35xxsp:
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
+		/work/release-output-rg35xxsp/legal-info/manifest.csv rg35xxsp > buildroot/board/rg35xxsp/third-party-packages.md
+
 # The TrimUI Smart Pro S's, from its release build (make release-smartpros),
 # on its own
 third-party-smartpros:
@@ -411,6 +457,14 @@ release-smartpros: smartpros-inputs cores
 		{ echo "no Smart Pro S kernel modules yet: make smartpros-kernel first" >&2; exit 1; }
 	$(SMARTPROS_RUN) sh /src/scripts/release.sh $(VERSION) smartpros > out/release-smartpros.log 2>&1 || \
 		{ tail -30 out/release-smartpros.log; exit 1; }
+
+# The Anbernic RG35XX SP's, for its releases from 1.1.2 (ZyperOS's
+# tools/release.sh): its kernel is built in Buildroot with the card, and its
+# boot loader is committed (make rg35xxsp-bootloader), so nothing comes first
+release-rg35xxsp: cores
+	@mkdir -p out
+	$(DOCKER_RUN) sh /src/scripts/release.sh $(VERSION) rg35xxsp > out/release-rg35xxsp.log 2>&1 || \
+		{ tail -30 out/release-rg35xxsp.log; exit 1; }
 
 # QEMU's image for a release, ZyperOS-v<VERSION>-qemu.tar.xz, and the
 # sources of what only it has, ZyperOS-v<VERSION>-qemu-sources.tar

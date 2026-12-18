@@ -88,6 +88,8 @@
     <string name="zy_board_clone_tested">dArkOS läuft darauf. Mit ZyperOS noch nicht getestet.</string>
     <string name="zy_board_clone_untested">Mit ZyperOS und dArkOS noch nicht getestet.</string>
     <string name="zy_board_hint_black">Bleibt der Bildschirm schwarz, wähle eine andere Platine und installiere erneut.</string>
+    <string name="zy_panel_title">Welches Display-Panel hat dein %1$s?</string>
+    <string name="zy_panel_sub">Die Geräte kommen mit einem von zwei Panels, und die Karte kann nicht erkennen, welches deins hat. Bleibt der Bildschirm schwarz, installiere erneut mit dem anderen.</string>
 
     <!-- Which ZyperOS -->
     <string name="zy_source_title">Welches ZyperOS?</string>
@@ -143,6 +145,7 @@
     <string name="zy_review_erase_what">Alles darauf wird gelöscht. Danach kommt %1$s für %2$s darauf.</string>
     <string name="zy_review_update_what">%1$s ersetzt das System darauf. Spiele, Musik und Spielstände bleiben.</string>
     <string name="zy_review_board">Platine: %1$s.</string>
+    <string name="zy_review_panel">Display-Panel: %1$s.</string>
     <string name="zy_review_motor_added">Vibrationsmotor eingebaut</string>
     <string name="zy_review_motor">Dein eingebauter Vibrationsmotor läuft in Spielen, nicht die ganze Zeit.</string>
     <string name="zy_review_erase_tick">%1$s, %2$s löschen</string>
@@ -192,6 +195,7 @@
     <string name="zy_finished_update_what">Steck sie in %1$s und schalte das Gerät ein. Spiele, Musik und Spielstände sind wie vorher.</string>
     <string name="zy_finished_put_in">Steck sie in deinen Handheld und schalte ihn ein.</string>
     <string name="zy_finished_board">Bleibt der Bildschirm schwarz, wähle eine andere Platine und installiere erneut.</string>
+    <string name="zy_finished_panel">Bleibt der Bildschirm schwarz, installiere erneut mit dem anderen Display-Panel.</string>
     <string name="zy_done">Fertig</string>
     <string name="zy_stopped">Gestoppt</string>
     <string name="zy_stopped_nothing">Es wurde nichts geschrieben.</string>
@@ -247,4 +251,9 @@
     <string name="zy_update_not_it">Der Download ist nicht ZyperOS Installer %1$s.</string>
     <string name="zy_update_err_sum">Der Download kann nicht geprüft werden: %1$s.</string>
     <string name="zy_update_busy">Gerade wird eine Karte geschrieben. Installiere, wenn es fertig ist.</string>
+    <string name="zy_board_kept">Ein Update behält die Platine, die die Karte jetzt hat. Wähle nur eine, um sie zu ändern.</string>
+    <string name="zy_review_board_kept">Platine: die, die die Karte jetzt hat.</string>
+    <string name="zy_review_board_kept_named">Platine: die, die die Karte jetzt hat, %1$s.</string>
+    <string name="zy_err_kept_value">Die Karte hat eine Platinenzeile, die diese App nicht kennt (%1$s). Gehe zurück zum Schritt Platine und wähle die Platine. Es wurde nichts geschrieben.</string>
+    <string name="zy_err_kept_older">Dieses Image ist älter als die Platine auf der Karte: Es hat kein %1$s. Wähle ein neueres ZyperOS oder wähle die Platine im Schritt Platine. Es wurde nichts geschrieben.</string>
 </resources>

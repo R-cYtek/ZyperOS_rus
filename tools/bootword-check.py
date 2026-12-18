@@ -46,6 +46,7 @@ FILES = (
     ("r36s/frames-light.bin", "light", "r36s"),
     ("r36s/frames.bin", "dark", "g350"),
     ("r36s/frames-light.bin", "light", "g350"),
+    ("r36s/frames.bin", "dark", "rg35xxsp"),
     ("frames-brick.bin", "dark", "brick"),
     ("frames-brick-light.bin", "light", "brick"),
     ("smartpro/frames.bin", "dark", "smartpro"),
@@ -92,7 +93,7 @@ def to_pixel(device, x, y):
     if device == "pixel2":       # 640x480, turned counter-clockwise onto 480x640
         lx, ly = x * 0.625, y * 0.625
         return ly, 639 - lx
-    if device in ("r36s", "g350"):  # 640x480 landscape
+    if device in ("r36s", "rg35xxsp", "g350"):  # 640x480 landscape, the Pixel 2's turned back
         return x * 0.625, y * 0.625
     if device == "smartpro":     # 960x720 in the middle of 1280x720
         return 160 + x * 0.9375, y * 0.9375

@@ -1213,6 +1213,19 @@ it = ZyperOS legge schede formattate in exFAT, FAT32 o ext4.
 vi = ZyperOS đọc được thẻ định dạng exFAT, FAT32 hoặc ext4.
 ko = ZyperOS는 exFAT, FAT32, ext4로 포맷된 카드를 읽을 수 있어요.
 
+[storage.card2_failed_sub]
+note = Under storage.card2_unreadable when the card's format is one ZyperOS reads but the system could not open it (its records are damaged): %s is the format's name, exFAT, FAT32 or ext4, never translated. Repair is storage.card2_repair, the key under it. Two short sentences.
+en = Its %s has errors, so it could not be opened. Repair can fix them.
+zh-Hans = 它的 %s 有错误，所以无法打开。修复可以解决这些错误。
+es = Su %s tiene errores y no se pudo abrir. Reparar puede corregirlos.
+pt-BR = O %s dele tem erros e não pôde ser aberto. Reparar pode corrigi-los.
+fr = Son %s a des erreurs et n'a pas pu être ouvert. Réparer peut les corriger.
+de = Ihr %s hat Fehler und ließ sich nicht öffnen. Reparieren kann sie beheben.
+ja = %s にエラーがあるため、開けませんでした。修復で直せます。
+it = Il suo %s ha degli errori e non si è potuto aprire. Ripara può correggerli.
+vi = %s của thẻ có lỗi nên không mở được. Sửa lỗi có thể khắc phục.
+ko = %s에 오류가 있어 열 수 없었어요. 복구로 고칠 수 있어요.
+
 [storage.card2_held]
 note = The second card's tab while Flash Drive lends it to a computer. Flash Drive is a feature's name (glossary). Sentence case, no full stop.
 en = Flash Drive has the second card

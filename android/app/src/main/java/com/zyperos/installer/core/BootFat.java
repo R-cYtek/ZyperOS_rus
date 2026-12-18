@@ -23,7 +23,65 @@ import java.util.Set;
  * them with no clock, so the same edit makes the same bytes.
  */
 public final class BootFat {
-    private final RandomAccessFile f;
+    /** What this reads and writes through: a file in the image's head, or (read only) a card's bytes */
+    private interface Io {
+        void seek(long at) throws IOException;
+
+        void readFully(byte[] b) throws IOException;
+
+        void readFully(byte[] b, int off, int len) throws IOException;
+
+        void write(byte[] b) throws IOException;
+    }
+
+    private static Io over(RandomAccessFile raf) {
+        return new Io() {
+            public void seek(long at) throws IOException {
+                raf.seek(at);
+            }
+
+            public void readFully(byte[] b) throws IOException {
+                raf.readFully(b);
+            }
+
+            public void readFully(byte[] b, int off, int len) throws IOException {
+                raf.readFully(b, off, len);
+            }
+
+            public void write(byte[] b) throws IOException {
+                raf.write(b);
+            }
+        };
+    }
+
+    /** A card's bytes, read only: a write is refused */
+    private static Io over(CardProbe.Disk disk) {
+        return new Io() {
+            private long at;
+
+            public void seek(long to) {
+                at = to;
+            }
+
+            public void readFully(byte[] b) throws IOException {
+                readFully(b, 0, b.length);
+            }
+
+            public void readFully(byte[] b, int off, int len) throws IOException {
+                if (len == 0) return;
+                if (at + len > disk.size()) throw new java.io.EOFException("The card ended early.");
+                byte[] got = disk.read(at, len);
+                System.arraycopy(got, 0, b, off, len);
+                at += len;
+            }
+
+            public void write(byte[] b) throws IOException {
+                throw new IOException("A card is only read here.");
+            }
+        };
+    }
+
+    private final Io f;
     private final long partStart;
     private int bps, spc, clusterBytes, rootEntries, nfats;
     private long fatStart, fatSectors, rootStart, dataStart, clusterCount, rootCluster;
@@ -31,7 +89,7 @@ public final class BootFat {
     private byte[] fat;
     private boolean dirty;
 
-    private BootFat(RandomAccessFile f, long partStart) {
+    private BootFat(Io f, long partStart) {
         this.f = f;
         this.partStart = partStart;
     }
@@ -41,7 +99,24 @@ public final class BootFat {
     }
 
     /** The FAT volume that starts at byte {@code partStart} of {@code f} */
-    public static BootFat open(RandomAccessFile f, long partStart) throws IOException {
+    public static BootFat open(RandomAccessFile file, long partStart) throws IOException {
+        return open(over(file), partStart);
+    }
+
+    /**
+     * The FAT volume that starts at byte {@code partStart} of a card, to read files from (the boot
+     * file a card's panel is read from): {@link #put} and {@link #flush} refuse
+     */
+    public static BootFat open(CardProbe.Disk disk, long partStart) throws IOException {
+        return open(over(disk), partStart, disk.size() - partStart);
+    }
+
+    private static BootFat open(Io f, long partStart) throws IOException {
+        return open(f, partStart, Long.MAX_VALUE);
+    }
+
+    /** As above, its volume no longer than {@code room} bytes: what is left of the card after its start */
+    private static BootFat open(Io f, long partStart, long room) throws IOException {
         BootFat t = new BootFat(f, partStart);
         byte[] b = new byte[512];
         f.seek(partStart);
@@ -63,6 +138,7 @@ public final class BootFat {
         long rootSectors = ((long) t.rootEntries * 32 + t.bps - 1) / t.bps;
         long firstData = reserved + t.nfats * t.fatSectors + rootSectors;
         if (total <= firstData) throw bad("is a FAT this can't read");
+        if (total * t.bps > room) throw bad("says it is bigger than the card");
         t.clusterCount = (total - firstData) / t.spc;
         if (t.clusterCount < 4085) throw bad("is FAT12, which this can't read");
         t.fatStart = partStart + (long) reserved * t.bps;
@@ -100,10 +176,18 @@ public final class BootFat {
     }
 
     private List<Long> chain(long first) throws CoreException {
+        return chain(first, clusterCount);
+    }
+
+    /**
+     * The clusters of the chain from {@code first}, refused past {@code most} of them: a broken or
+     * made-up chain never grows a list bigger than what is read through it
+     */
+    private List<Long> chain(long first, long most) throws CoreException {
         List<Long> out = new ArrayList<>();
         long cl = first;
         while (true) {
-            if (cl < 2 || cl >= clusterCount + 2 || out.size() > clusterCount) throw bad("has a broken cluster chain");
+            if (cl < 2 || cl >= clusterCount + 2 || out.size() >= Math.min(most, clusterCount)) throw bad("has a broken cluster chain");
             out.add(cl);
             long n = next(cl);
             if (isEnd(n)) return out;
@@ -138,6 +222,9 @@ public final class BootFat {
 
     // ---- folders ----------------------------------------------------------------------------
 
+    /** The most entries a folder has, as FAT allows them */
+    private static final int MAX_ENTRIES = 65536;
+
     /** A folder: FAT16's root (its fixed area) or a chain of clusters */
     private final class Dir {
         final boolean fixed;
@@ -147,7 +234,8 @@ public final class BootFat {
         Dir(boolean fixed, long first) throws CoreException {
             this.fixed = fixed;
             this.first = first;
-            if (!fixed) clusters.addAll(chain(first));
+            // A folder holds at most 65536 entries (FAT's own limit), 2 MB
+            if (!fixed) clusters.addAll(chain(first, (MAX_ENTRIES * 32L + clusterBytes - 1) / clusterBytes));
         }
 
         int capacity() {
@@ -260,23 +348,42 @@ public final class BootFat {
 
     /** The bytes of the file at {@code path} ("overlays/panel-4.dtbo"), or null when there is no such file */
     public byte[] read(String path) throws IOException {
+        return read(path, Integer.MAX_VALUE - 8);
+    }
+
+    /**
+     * The bytes of the file at {@code path}, or null when there is no such file; refused when its
+     * entry says more than {@code most} bytes, or more than its own cluster chain holds, before
+     * anything that size is made: a card's own entry can say anything
+     */
+    public byte[] read(String path, long most) throws IOException {
         int slash = path.lastIndexOf('/');
         Dir d = dir(slash < 0 ? "" : path.substring(0, slash));
         if (d == null) return null;
         Entry e = find(d, path.substring(slash + 1));
         if (e == null || (e.attr & 0x10) != 0) return null;
-        if (e.size > Integer.MAX_VALUE - 8) throw bad("has a file too big to read");
+        if (e.size > Math.min(most, Integer.MAX_VALUE - 8)) throw bad("has a file too big to read");
+        if (e.size == 0) return new byte[0];
+        long clusters = (e.size + clusterBytes - 1) / clusterBytes;
+        if (clusters > clusterCount) throw bad("has a file bigger than itself");
+        // Only the clusters its size needs, and its chain must have them all
+        List<Long> chain = new ArrayList<>();
+        for (long cl = e.firstCluster; chain.size() < clusters; ) {
+            if (cl < 2 || cl >= clusterCount + 2) throw bad("has a file shorter than its size");
+            chain.add(cl);
+            if (chain.size() == clusters) break;
+            long n = next(cl);
+            if (isEnd(n)) throw bad("has a file shorter than its size");
+            cl = n;
+        }
         byte[] out = new byte[(int) e.size];
-        if (e.size == 0) return out;
         int pos = 0;
-        for (long cl : chain(e.firstCluster)) {
-            if (pos >= out.length) break;
+        for (long cl : chain) {
             int n = Math.min(clusterBytes, out.length - pos);
             f.seek(offsetOf(cl));
             f.readFully(out, pos, n);
             pos += n;
         }
-        if (pos != out.length) throw bad("has a file shorter than its size");
         return out;
     }
 
