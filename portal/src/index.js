@@ -137,7 +137,8 @@ const ROUTES = [
   ["POST", /^\/board\/signout$/, async (req, env) => redirect("/board", { "set-cookie": await endSession(req, env) })],
 ];
 
-const ASSET = /^\/board\/[\w.-]+\.(css|js|svg|png|webp)$/;
+// The Board's own files, and the video library in /board/vendor
+const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 
 export default {
   async fetch(req, env, ctx) {

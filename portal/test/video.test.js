@@ -97,3 +97,12 @@ describe("playing a video", () => {
     expect((await get("/board/media/" + key, { Range: `bytes=${size + 5}-` })).status).toBe(416);
   });
 });
+
+describe("the compression library", () => {
+  it("is served as JavaScript from /board/vendor", async () => {
+    const r = await get("/board/vendor/video.mjs");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toMatch(/javascript/);
+    expect((await get("/board/vendor/MEDIABUNNY-LICENSE.txt")).status).toBe(200);
+  });
+});
