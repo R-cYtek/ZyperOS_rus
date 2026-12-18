@@ -3,7 +3,9 @@
  * a few of the handhelds ZyperOS runs on in pixel art (./hand.ts) on two
  * shelves, each screen on its own home (img/hh/home-<id>.png, the launcher's
  * own), Zyper's head, and a hook of a few words, large enough to read at a
- * phone's thumbnail size.
+ * phone's thumbnail size. YouTube makes a vertical video under 3 minutes a
+ * Short and shows its thumbnail cut to 9:16, so the words stay in the middle
+ * 9:16 band (x 160 to 919 of 1080).
  */
 import React, { useLayoutEffect, useRef } from "react";
 import { AbsoluteFill, continueRender, delayRender, Img, staticFile } from "remotion";
@@ -24,7 +26,7 @@ Promise.all([
 });
 
 /** The handhelds: id, scale (video pixels an art pixel), left, the shelf's top */
-const ROW1 = ["pixel2", "r36s", "brick", "g350"], FOOT1 = 1040, FOOT2 = 1320, S = 3;
+const ROW1 = ["pixel2", "r36s", "brick", "g350"], FOOT1 = 1054, FOOT2 = 1334, S = 3;
 const PUT: { id: string; s: number; x: number; foot: number }[] = (() => {
   const total = ROW1.reduce((a, id) => a + HANDS[id].w * S, 0), gap = (TW - total) / (ROW1.length + 1);
   let x = gap;
@@ -44,19 +46,21 @@ function shelf(c: CanvasRenderingContext2D, x0: number, x1: number, y: number) {
   c.fillStyle = "#5c3a26"; c.fillRect(x0, y + 12, x1 - x0, 2);
 }
 /** Words with a hard pixel shadow */
-function text(c: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, col: string, sh = 6) {
+function text(c: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, col: string, sh = 6, centre = false) {
   c.font = `700 ${size}px ${PIX}`;
+  c.textAlign = centre ? "center" : "left";
   c.fillStyle = "#000"; c.fillText(s, x + sh, y + sh);
   c.fillStyle = col; c.fillText(s, x, y);
+  c.textAlign = "left";
 }
 /** A pill: lime with dark words, or dark with lime words */
 function pill(c: CanvasRenderingContext2D, s: string, x: number, y: number, on: boolean) {
-  c.font = `700 32px ${UI}`;
-  const w = c.measureText(s).width + 36, h = 54;
+  c.font = `700 28px ${UI}`;
+  const w = c.measureText(s).width + 32, h = 50;
   c.fillStyle = "#000"; c.fillRect(x + 5, y + 5, w, h);
   c.fillStyle = on ? C.lime : "#2b303d"; c.fillRect(x, y, w, h);
   if (!on) { c.fillStyle = C.lime; c.fillRect(x, y, w, 3); c.fillRect(x, y + h - 3, w, 3); c.fillRect(x, y, 3, h); c.fillRect(x + w - 3, y, 3, h); }
-  c.fillStyle = on ? C.ink : C.lime; c.fillText(s, x + 18, y + 38);
+  c.fillStyle = on ? C.ink : C.lime; c.fillText(s, x + 16, y + 35);
   return w;
 }
 
@@ -79,16 +83,21 @@ export const Thumb112: React.FC = () => {
     const f = front.current!.getContext("2d")!;
     f.imageSmoothingEnabled = false;
     f.clearRect(0, 0, TW, TH);
-    // the hook
-    text(f, "FREE", 40, 400, 230, C.lime, 10);
-    text(f, "FIRMWARE", 40, 520, 128, C.cream, 8);
-    f.font = `600 56px ${UI}`; f.fillStyle = "#000"; f.fillText("for your retro handheld", 46, 596);
-    f.fillStyle = C.grey; f.fillText("for your retro handheld", 40, 590);
-    // what makes people click: three short promises
-    let x = 40;
-    x += pill(f, "Open source", x, 612, true) + 16;
-    x += pill(f, "Saves sync", x, 612, false) + 16;
-    pill(f, "9 handhelds", x, 612, false);
+    // the hook, centred: YouTube shows a vertical video's thumbnail cut to 9:16
+    // (a Short), so every word stays inside SAFE
+    const mid = TW / 2;
+    text(f, "FREE", mid, 400, 230, C.lime, 10, true);
+    text(f, "FIRMWARE", mid, 520, 128, C.cream, 8, true);
+    f.font = `600 52px ${UI}`; f.textAlign = "center";
+    f.fillStyle = "#000"; f.fillText("for your retro handheld", mid + 5, 584);
+    f.fillStyle = C.grey; f.fillText("for your retro handheld", mid, 578);
+    f.textAlign = "left";
+    // what makes people click: three short promises, in one centred row
+    const words = ["Open source", "Saves sync", "9 handhelds"];
+    f.font = `700 28px ${UI}`;
+    const ws = words.map((w) => f.measureText(w).width + 32), all = ws.reduce((a, b) => a + b, 0) + 12 * (words.length - 1);
+    let x = mid - all / 2;
+    words.forEach((w, k) => { pill(f, w, x, 598, k === 0); x += ws[k] + 12; });
   });
   return (
     <AbsoluteFill style={{ background: "#22262f" }}>
@@ -102,7 +111,7 @@ export const Thumb112: React.FC = () => {
       })}
       <canvas ref={front} width={TW} height={TH} style={{ position: "absolute", inset: 0 }} />
       {/* ZyperOS's own lockup (res/readme/lockup.png): Zyper and the wordmark */}
-      <Img src={staticFile("img/lockup.png")} style={{ position: "absolute", left: 34, top: 34, width: 560, height: 159 }} />
+      <Img src={staticFile("img/lockup.png")} style={{ position: "absolute", left: (TW - 560) / 2, top: 34, width: 560, height: 159 }} />
     </AbsoluteFill>
   );
 };
