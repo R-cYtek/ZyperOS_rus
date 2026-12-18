@@ -140,3 +140,35 @@ export async function closeSeason(env, ctx, version) {
   for (const t of thanks.slice(0, 3)) await giveToy(env, ctx, t.id, "gold", version);
   return thanks;
 }
+
+// GitHub: a Fixes PR merged (its author's), and a request shipped in a release
+export async function onPrMerged(env, ctx, personId, n) {
+  if (await award(env, personId, "pr_merged", `pr:${n}`, 30, { ctx })) await giveToy(env, ctx, personId, "tag", `pr:${n}`);
+}
+export async function onShipped(env, ctx, requestId, version) {
+  const db = env.DB;
+  const r = await db.prepare("SELECT id, kind, title, person_id FROM requests WHERE id = ?").bind(requestId).first();
+  if (!r) return;
+  if (r.person_id) {
+    if (r.kind === "bug") await award(env, r.person_id, "bug_fixed", `req:${r.id}`, 20, { ctx });
+    else if (await award(env, r.person_id, "idea_shipped", `req:${r.id}`, 40, { ctx })) {
+      await giveToy(env, ctx, r.person_id, "frisbee", `req:${r.id}`);
+      await queueShout(env, ctx, r.person_id, "shipped", `req:${r.id}`, `'s idea **${r.title}** shipped${version ? ` in ${version}` : ""}!`);
+    }
+  }
+  // "Works" and "Still broken" on it are confirmed by the release
+  await release(env, ctx, "verify", `req:${r.id}`);
+  // The authors of its Fixes PRs
+  const prs = (await db.prepare("SELECT number FROM prs WHERE request_id = ? AND rel = 'fixes' AND state = 'merged'").bind(requestId).all()).results;
+  for (const p of prs) {
+    const a = await db.prepare("SELECT person_id FROM bones WHERE kind = 'pr_merged' AND ref = ? AND status != 'revoked'").bind(`pr:${p.number}`).first();
+    if (a) await award(env, a.person_id, "pr_released", `pr:${p.number}`, 30, { ctx });
+  }
+}
+// A final release: the season ends; its thanks list is kept for About and the notes
+export async function endSeason(env, ctx, version) {
+  const thanks = await closeSeason(env, ctx, version);
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .bind(`thanks:${version}`, JSON.stringify(thanks.map(t => t.name))).run();
+  return thanks;
+}

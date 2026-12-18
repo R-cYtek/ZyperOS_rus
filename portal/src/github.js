@@ -1,6 +1,7 @@
 // GitHub's webhook: PRs link to requests ("Fixes zyperos.com/board/12" or
 // "Part of ..."), a merge moves them, and a release that has the merge marks
 // them Ready to test (an rc) or Released (a final). Nobody types a status.
+import { onPrMerged, onShipped, endSeason } from "./bones.js";
 import { json } from "./http.js";
 import { now, addEvent, putSetting } from "./db.js";
 import { touch } from "./claims.js";
@@ -85,8 +86,10 @@ async function advance(env, ctx, id, rels, cache) {
     if (all) { if (x.pre) rc = x.tag; else fin = x.tag; }
   }
   if (fin) {
-    if (await moveIf(db, id, "released", ["accepted", "progress", "ready"], `Released in ${label(fin)}`, { released_in: label(fin), ready_in: r.ready_in || (rc && cmp(rc, fin) < 0 ? label(rc) : null) }))
+    if (await moveIf(db, id, "released", ["accepted", "progress", "ready"], `Released in ${label(fin)}`, { released_in: label(fin), ready_in: r.ready_in || (rc && cmp(rc, fin) < 0 ? label(rc) : null) })) {
       await notify(env, ctx, id, `Released in ${label(fin)}.`, { to: "followers" });
+      await onShipped(env, ctx, id, label(fin));
+    }
   } else if (rc) {
     if (await moveIf(db, id, "ready", ["accepted", "progress"], `Ready to test in ${label(rc)}`, { ready_in: label(rc) }))
       await notify(env, ctx, id, `Ready to test in ${label(rc)}. Install it, then tell us if it works.`, { to: "followers" });
@@ -100,8 +103,10 @@ async function settle(env, ctx, id, state) {
   if (!(await fixes(db, id))) return;
   const r = await db.prepare("SELECT area FROM requests WHERE id = ?").bind(id).first();
   if (r.area !== "firmware") {
-    if (await moveIf(db, id, "released", ["accepted", "progress"], "Released"))
+    if (await moveIf(db, id, "released", ["accepted", "progress"], "Released")) {
       await notify(env, ctx, id, "Released: it is live now.", { to: "followers" });
+      await onShipped(env, ctx, id, null);
+    }
     return;
   }
   state.rels = state.rels || await countedReleases(env);
@@ -141,6 +146,7 @@ async function onPull(env, ctx, p, action) {
   const author = p.user && await db.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(String(p.user.id)).first();
   if (author) for (const l of mine) await touch(db, l.n, author.person_id);
   if (!p.merged) return;
+  if (author && mine.some(l => l.rel === "fixes")) await onPrMerged(env, ctx, author.person_id, n);
   for (const l of mine) {
     await addEvent(db, l.n, `#${n} merged`);
     if (l.rel === "fixes") await settle(env, ctx, l.n, state);
@@ -160,6 +166,8 @@ async function onRelease(env, ctx, rel) {
     WHERE r.area = 'firmware' AND r.status IN ('accepted', 'progress', 'ready') AND p.rel = 'fixes'`).all()).results;
   const cache = {};
   for (const w of waiting) await advance(env, ctx, w.id, [me], cache);
+  // A final release ends the season (its own bones in it)
+  if (!me.pre) await endSeason(env, ctx, label(me.tag));
 }
 
 export async function webhook(req, env, ctx) {
