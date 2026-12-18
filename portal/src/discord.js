@@ -14,8 +14,9 @@ const SEASON = ["Top of the season", 0xffd166];
 
 async function api(env, method, path, body) {
   try {
+    // A slow Discord must not hold the Board: give up after a few seconds
     const r = await fetch("https://discord.com/api/v10" + path, { method, headers: { Authorization: "Bot " + env.DISCORD_TOKEN, "content-type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined });
+      body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(Number(env.DISCORD_TIMEOUT_MS) || 5000) });
     if (!r.ok) return null;
     return r.status === 204 ? {} : await r.json().catch(() => ({}));
   } catch { return null; }
