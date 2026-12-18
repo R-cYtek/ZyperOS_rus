@@ -62,3 +62,18 @@ export async function tarGz(entries) {
   const tar = new Uint8Array(blocks.reduce((a, b) => a + b.length, 0)); let o = 0; for (const b of blocks) { tar.set(b, o); o += b.length; }
   return new Uint8Array(await new Response(new Blob([tar]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
 }
+
+// A small MP4 (ISO BMFF): ftyp, then moov with a phone's place in udta and
+// meta boxes, a track, then the media data
+const u32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const ascii = s => [...s].map(c => c.charCodeAt(0));
+export const mp4box = (type, ...parts) => { const body = parts.flatMap(p => Array.from(p)); return new Uint8Array([...u32(8 + body.length), ...ascii(type), ...body]); };
+export const PLACE = "+40.7128-074.0060/";
+export function mp4({ moov = true, data = 64 } = {}) {
+  const parts = [mp4box("ftyp", ascii("isom"), u32(512), ascii("isomavc1"))];
+  if (moov) parts.push(mp4box("moov", mp4box("mvhd", new Uint8Array(100)), mp4box("udta", mp4box("©xyz", ascii(PLACE))),
+    mp4box("meta", u32(0), mp4box("keys", ascii("com.apple.quicktime.location.ISO6709")), mp4box("ilst", ascii(PLACE))),
+    mp4box("trak", mp4box("tkhd", new Uint8Array(84)), mp4box("udta", ascii("Pixel 8 Pro")), mp4box("mdia", new Uint8Array(20)))));
+  parts.push(mp4box("mdat", new Uint8Array(data).fill(7)));
+  return new Uint8Array(parts.flatMap(p => Array.from(p)));
+}

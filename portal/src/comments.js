@@ -8,7 +8,7 @@ import { canSee } from "./requests.js";
 import { touch } from "./claims.js";
 import { answered } from "./asks.js";
 import { page, notFound } from "./pages/layout.js";
-import { checkPicture, storeCommentPictures } from "./media.js";
+import { checkPicture, checkVideo, isVideo, storeCommentPictures, videoTag } from "./media.js";
 import { COUNTS_NOW } from "./trust.js";
 
 const PICS = 3;
@@ -35,10 +35,14 @@ export async function postComment(req, env, id, ctx = { waitUntil() {} }) {
 <form method="post" action="${`/board/${id}/vote`}"><input type="hidden" name="same" value="1"><button class="btn pri" type="submit">Vote</button></form>` });
   }
   if (await countSince(env.DB, "comments", p.id, now() - 86400000) >= 30) return no(429, "You wrote 30 comments today. Try again tomorrow.");
-  // Up to 3 pictures, each checked before the comment is kept
+  // Up to 3 pictures and 1 video, each checked before the comment is kept
   const pics = [];
-  for (const file of f.getAll("pics").filter(x => typeof x !== "string" && x.size).slice(0, PICS)) {
-    const ok = await checkPicture(file);
+  let shots = 0, videos = 0;
+  for (const file of f.getAll("pics").filter(x => typeof x !== "string" && x.size)) {
+    const video = await isVideo(file);
+    if (video && ++videos > 1) return no(400, "A comment can have 1 video.");
+    if (!video && ++shots > PICS) continue;
+    const ok = video ? await checkVideo(file) : await checkPicture(file);
     if (ok.error) return no(400, ok.error);
     pics.push(ok);
   }
@@ -70,14 +74,14 @@ export async function commentsBlock(env, r, p) {
       EXISTS (SELECT 1 FROM comment_votes WHERE comment_id = c.id AND person_id = ?) AS mine
     FROM comments c JOIN people pe ON pe.id = c.person_id
     WHERE c.request_id = ? AND pe.blocked = 0 AND c.hidden = 0 ORDER BY c.created_at, c.id`).bind(p ? p.id : 0, r.id).all()).results;
-  const media = (await env.DB.prepare("SELECT key, comment_id FROM media WHERE request_id = ? AND kind = 'comment' ORDER BY slot").bind(r.id).all()).results;
+  const media = (await env.DB.prepare("SELECT key, comment_id, type FROM media WHERE request_id = ? AND kind = 'comment' ORDER BY slot").bind(r.id).all()).results;
   const top = rows.reduce((best, c) => c.helpful >= 3 && (!best || c.helpful > best.helpful) ? c : best, null);
   const open = !CLOSED.includes(r.status);
   return html`<section class="comments" aria-label="Comments"><h2>Comments · ${rows.length}</h2>
 <ol class="cms">${rows.map((c, i) => html`<li class="${top && top.id === c.id ? "cm top" : "cm"}" id="${i === rows.length - 1 ? "c-last" : "c" + c.id}"><i aria-hidden="true">${[...(c.name || "?")][0].toUpperCase()}</i><div><div class="who"><b>${c.name}</b>${c.is_dev ? html`<span class="tag">Developer</span>` : ""}<small>${fmt(c.created_at)}</small>${top && top.id === c.id ? html`<span class="tag helpful">Most helpful</span>` : ""}${p && p.id !== c.person_id ? html`<form method="post" action="${`/board/comment/${c.id}/helpful`}" class="hpf"><button class="hp" aria-pressed="${c.mine ? "true" : "false"}" aria-label="${`Helpful, ${c.helpful}`}">${px("up")} Helpful · ${c.helpful}</button></form>` : c.helpful ? html`<span class="hp own" title="${p ? "Your comment" : "Sign in to vote"}">${px("up")} Helpful · ${c.helpful}</span>` : ""}${p && p.roles.has("mod") ? html`<form method="post" action="${`/board/comment/${c.id}/hide`}" class="rm"><button class="x" aria-label="Hide this comment" title="Hide this comment">Hide</button></form>` : ""}</div><p>${c.body}</p>
-${media.some(m => m.comment_id === c.id) ? html`<div class="cpics">${media.filter(m => m.comment_id === c.id).map(m => html`<a href="${"/board/media/" + m.key}"><img src="${"/board/media/" + m.key}" alt="${`A picture from ${c.name}`}" loading="lazy"></a>`)}</div>` : ""}
+${media.some(m => m.comment_id === c.id) ? html`<div class="cpics">${media.filter(m => m.comment_id === c.id).map(m => m.type.startsWith("video/") ? videoTag(m.key, `A video from ${c.name}`) : html`<a href="${"/board/media/" + m.key}"><img src="${"/board/media/" + m.key}" alt="${`A picture from ${c.name}`}" loading="lazy"></a>`)}</div>` : ""}
 </div></li>`)}</ol>
 ${!open ? "" : p ? html`<form method="post" action="${`/board/${r.id}/comment`}" class="composer" enctype="multipart/form-data"><label for="cmt">Add a comment</label><textarea id="cmt" name="body" maxlength="${COMMENT_MAX}" placeholder="What do you think?"></textarea>
-<div class="thumbs" data-thumbs hidden></div><div class="ctools"><label class="iconbtn" for="cpics" title="Add a picture (up to 3)">${px("pic")}<span class="sr">Add a picture</span></label><input id="cpics" class="sr" type="file" name="pics" accept="image/jpeg,image/png,image/webp" multiple><span class="pcount" data-pcount>Up to 3 pictures</span><button class="btn pri" type="submit">Comment</button></div></form>`
+<div class="thumbs" data-thumbs hidden></div><div class="ctools"><label class="iconbtn" for="cpics" title="Add pictures or a video">${px("pic")}<span class="sr">Add pictures or a video</span></label><input id="cpics" class="sr" type="file" name="pics" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple><span class="pcount" data-pcount>Up to 3 pictures and 1 video</span><button type="button" class="btn quiet small" data-vcancel hidden>Cancel</button><button class="btn pri" type="submit">Comment</button></div></form>`
   : html`<a class="btn full" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}`)}">Sign in to comment</a>`}</section>`;
 }

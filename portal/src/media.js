@@ -1,5 +1,7 @@
 // Pictures on a request: JPEG, PNG or WebP (told by their first bytes, not
-// their names), 3 a request, 5 MB each, kept in R2.
+// their names), 3 a request, 5 MB each, kept in R2. Videos: MP4 or MOV,
+// 25 MB, one on a request and one in a comment (the browser makes them
+// small first, but the server checks them all the same).
 import { award } from "./bones.js";
 import { answered } from "./asks.js";
 import { cleanJpeg, cleanPng, cleanWebp, archiveProblem } from "./scrub.js";
@@ -22,6 +24,7 @@ export async function dayFull(env, p, size) {
 // The same limit inside the INSERT, so uploads sent at once cannot pass it
 export const DAY_SQL = " AND (SELECT COUNT(*) FROM media WHERE person_id = ? AND created_at > ?) < ? AND (SELECT COALESCE(SUM(size), 0) FROM media WHERE person_id = ? AND created_at > ?) + ? <= ?";
 export const dayBinds = (p, size) => { const m = p.roles.has("maint"), since = now() - 86400000; return [p.id, since, m ? 1e9 : DAY_FILES, p.id, since, size, m ? 1e15 : DAY_BYTES]; };
+const VIDEO_MAX = 25 * 1024 * 1024, VIDEO_SLOT = 50;
 const CLEAN = { jpg: cleanJpeg, png: cleanPng, webp: cleanWebp };
 // Served for an hour at a time (see serve)
 function kindOf(b) {
@@ -30,6 +33,45 @@ function kindOf(b) {
   if (String.fromCharCode(...b.slice(0, 4)) === "RIFF" && String.fromCharCode(...b.slice(8, 12)) === "WEBP") return ["image/webp", "webp"];
   return null;
 }
+
+// ---- Videos ----------------------------------------------------------------
+// An MP4 or MOV starts with its ftyp box
+const isMp4 = b => b.length >= 12 && String.fromCharCode(b[4], b[5], b[6], b[7]) === "ftyp";
+export const isVideo = async f => isMp4(new Uint8Array(await f.slice(0, 12).arrayBuffer()));
+// Boxes where a phone writes about the video (its place, its name, the
+// time): each becomes a "free" box of the same size with nothing in it, so
+// every offset in the file stays right. Looked for at the top, in moov and
+// in each trak. Null when the boxes do not add up or there is no moov.
+const DROP = new Set(["udta", "meta", "uuid", "XMP_"]);
+export function scrubMp4(src) {
+  const b = new Uint8Array(src), dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let moov = false;
+  const walk = (start, end, depth) => {
+    for (let i = start; i < end;) {
+      if (end - i < 8) return false;
+      let size = dv.getUint32(i), head = 8;
+      const type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+      if (size === 1) { if (end - i < 16) return false; size = dv.getUint32(i + 8) * 2 ** 32 + dv.getUint32(i + 12); head = 16; }
+      else if (size === 0) size = end - i;
+      if (size < head || i + size > end) return false;
+      if (depth === 0 && type === "moov") moov = true;
+      if (DROP.has(type)) { b.set([0x66, 0x72, 0x65, 0x65], i + 4); b.fill(0, i + head, i + size); }
+      else if ((depth === 0 && type === "moov") || (depth === 1 && type === "trak")) { if (!walk(i + head, i + size, depth + 1)) return false; }
+      i += size;
+    }
+    return true;
+  };
+  return isMp4(b) && walk(0, b.length, 0) && moov ? b : null;
+}
+export async function checkVideo(f) {
+  if (!f || typeof f === "string" || !f.size) return { error: "Pick a video first." };
+  if (f.size > VIDEO_MAX) return { error: "Videos can be 25 MB at most." };
+  if (!(await isVideo(f))) return { error: "Videos can be MP4 or MOV." };
+  const bytes = scrubMp4(new Uint8Array(await f.arrayBuffer()));
+  return bytes ? { bytes, type: "video/mp4", ext: "mp4" } : { error: "That video could not be read. Try another one." };
+}
+// A video on the page: its first frame until it plays
+export const videoTag = (key, label) => html`<video controls preload="metadata" playsinline src="${"/board/media/" + key}" aria-label="${label}"></video>`;
 
 // One picture a person sent: its kind by its first bytes, its metadata gone
 export async function checkPicture(f) {
@@ -66,6 +108,7 @@ export async function upload(req, env, id) {
   let f;
   try { f = (await req.formData()).get("file"); } catch { return no("That file did not arrive. Try again."); }
   if (!f || typeof f === "string") return no("Pick a picture first.");
+  if (f.size && await isVideo(f)) return uploadVideo(env, p, id, f, no);
   if (f.size > MAX) return no("Pictures can be 5 MB at most.");
   const k = kindOf(new Uint8Array(await f.slice(0, 16).arrayBuffer()));
   if (!k) return no("Pictures can be JPEG, PNG or WebP.");
@@ -87,6 +130,46 @@ export async function upload(req, env, id) {
   return done(`/board/${id}`, "picture");
 }
 
+// One video on a request: its own place (slot), so a second cannot take it
+async function uploadVideo(env, p, id, f, no) {
+  const v = await checkVideo(f);
+  if (v.error) return no(v.error);
+  const full = () => page({ title: "Videos", status: 429, body: html`<h1>That is a day's uploads</h1><p class="sub">You can add more tomorrow.</p><p><a href="${`/board/${id}`}">Back to the request</a></p>` });
+  if (await dayFull(env, p, v.bytes.length)) return full();
+  const key = `r/${id}/${randomToken(12)}.mp4`;
+  let took;
+  try {
+    took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, kind, created_at)
+      SELECT ?, ?, ?, ?, ?, ?, 'video', ? WHERE NOT EXISTS (SELECT 1 FROM media WHERE request_id = ? AND kind = 'video')${DAY_SQL}`)
+      .bind(key, id, p.id, v.type, v.bytes.length, VIDEO_SLOT, now(), id, ...dayBinds(p, v.bytes.length)).run();
+  } catch { took = { meta: { changes: 0 } }; }
+  if (!took.meta.changes) return await dayFull(env, p, v.bytes.length) ? full() : no("A request can have 1 video.");
+  try { await env.MEDIA.put(key, v.bytes, { httpMetadata: { contentType: v.type } }); }
+  catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no("That video did not save. Try again."); }
+  return done(`/board/${id}`, "video");
+}
+
+// A video in parts (Range): Safari needs it to play, every browser to seek.
+// One range of bytes; any other Range is ignored and the whole file is sent.
+async function serveVideo(req, env, key, headers) {
+  const h = await env.MEDIA.head(key);
+  if (!h) return notFound();
+  const size = h.size, base = { ...headers, "accept-ranges": "bytes" };
+  const m = /^bytes=(\d*)-(\d*)$/.exec((req.headers.get("range") || "").trim());
+  if (m && (m[1] || m[2])) {
+    let start, end;
+    if (m[1] === "") { start = size - Math.min(Number(m[2]), size); end = size - 1; }
+    else { start = Number(m[1]); end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1); }
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { ...base, "content-range": `bytes */${size}` } });
+    const o = await env.MEDIA.get(key, { range: { offset: start, length: end - start + 1 } });
+    if (!o) return notFound();
+    return new Response(o.body, { status: 206, headers: { ...base, "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) } });
+  }
+  const o = await env.MEDIA.get(key);
+  if (!o) return notFound();
+  return new Response(o.body, { headers: { ...base, "content-length": String(size) } });
+}
+
 export async function serve(req, env, key) {
   const m = await env.DB.prepare("SELECT request_id, type, kind, name, person_id, comment_id FROM media WHERE key = ?").bind(key).first();
   if (!m) return notFound();
@@ -104,12 +187,14 @@ export async function serve(req, env, key) {
     return new Response(o.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${m.name}"`,
       "x-content-type-options": "nosniff", "cache-control": "private, no-store", "x-board": "1" } });
   }
+  const open = r.status !== "hidden" && r.status !== "draft" && r.status !== "new";
+  const headers = { "content-type": m.type, "x-board": "1", "x-content-type-options": "nosniff",
+    // An hour at most, so a picture a maintainer hides goes away soon
+    "cache-control": open ? "public, max-age=3600, must-revalidate" : "private, no-store" };
+  if (m.type.startsWith("video/")) return serveVideo(req, env, key, headers);
   const o = await env.MEDIA.get(key);
   if (!o) return notFound();
-  const open = r.status !== "hidden" && r.status !== "draft" && r.status !== "new";
-  return new Response(o.body, { headers: { "content-type": m.type, "x-board": "1", "x-content-type-options": "nosniff",
-    // An hour at most, so a picture a maintainer hides goes away soon
-    "cache-control": open ? "public, max-age=3600, must-revalidate" : "private, no-store" } });
+  return new Response(o.body, { headers });
 }
 
 // Its own, and those of reports merged into it (they show here, "from #N")
@@ -117,11 +202,14 @@ const WITH_MERGED = "(m.request_id = ?1 OR m.request_id IN (SELECT id FROM reque
 // Logs are private (only the item's log readers): a post waiting to join shows its logs there at once
 const WITH_JOINING = "(m.request_id = ?1 OR m.request_id IN (SELECT id FROM requests WHERE merged_into = ?1 AND status IN ('merged', 'new')))";
 export async function mediaBlock(env, r, p) {
-  const rows = (await env.DB.prepare(`SELECT m.key, m.request_id FROM media m WHERE ${WITH_MERGED} AND m.kind = 'picture' ORDER BY m.created_at`).bind(r.id).all()).results;
-  const mine = p && r.person_id === p.id && rows.length < PER && !["closed", "merged", "hidden"].includes(r.status);
+  const rows = (await env.DB.prepare(`SELECT m.key, m.request_id, m.kind FROM media m WHERE ${WITH_MERGED} AND m.kind IN ('picture', 'video') ORDER BY m.created_at`).bind(r.id).all()).results;
+  const pics = rows.filter(x => x.kind === "picture"), vids = rows.filter(x => x.kind === "video");
+  const own = n => rows.filter(x => x.kind === n && x.request_id === r.id).length;
+  const mine = p && r.person_id === p.id && (own("picture") < PER || !own("video")) && !["closed", "merged", "hidden"].includes(r.status);
   if (!rows.length && !mine) return "";
-  return html`<div class="pics">${rows.map(x => html`<a href="${"/board/media/" + x.key}"><img src="${"/board/media/" + x.key}" alt="${x.request_id === r.id ? "A picture from the reporter" : `A picture from #${x.request_id}`}" title="${x.request_id === r.id ? "" : `from #${x.request_id}`}" loading="lazy"></a>`)}</div>
-${mine ? html`<form method="post" action="${`/board/${r.id}/media`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="pic">Add a picture (up to 3)</label><input id="pic" class="sr" type="file" name="file" accept="image/jpeg,image/png,image/webp" required><button class="btn">Upload</button></form>` : ""}`;
+  return html`${pics.length ? html`<div class="pics">${pics.map(x => html`<a href="${"/board/media/" + x.key}"><img src="${"/board/media/" + x.key}" alt="${x.request_id === r.id ? "A picture from the reporter" : `A picture from #${x.request_id}`}" title="${x.request_id === r.id ? "" : `from #${x.request_id}`}" loading="lazy"></a>`)}</div>` : ""}
+${vids.length ? html`<div class="vids">${vids.map(x => videoTag(x.key, x.request_id === r.id ? "A video from the reporter" : `A video from #${x.request_id}`))}</div>` : ""}
+${mine ? html`<form method="post" action="${`/board/${r.id}/media`}" enctype="multipart/form-data" class="row2" data-media><label class="filebtn" for="pic">Add a picture or a video</label><input id="pic" class="sr" type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" required><span class="small" data-vstate>Up to 3 pictures and 1 video</span><button type="button" class="btn quiet small" data-vcancel hidden>Cancel</button><button class="btn">Upload</button></form>` : ""}`;
 }
 
 // ---- Logs -----------------------------------------------------------------

@@ -24,9 +24,23 @@
       return `<p class="small">Is it one of these? Your vote counts more than a second post.</p><ul class="simlist">${list.map(s =>
         `<li><span><a href="/board/${Number(s.id)}" target="_blank" rel="noopener"><b>${esc(s.title)}</b></a><small>${Number(s.votes) === 1 ? "1 vote" : Number(s.votes) + " votes"} · ${esc(STATUS[s.status] || "")}</small></span></li>`).join("")}</ul>`;
     },
-    // The comment box's pictures: how many, and the ones kept (at most 3)
-    picCount(n) { return n ? `${n} of 3 pictures` : "Up to 3 pictures"; },
-    keepPics(list, drop) { return Array.from(list).filter((_, i) => i !== drop).slice(0, 3); },
+    // The comment box's pictures and video: how many, and the ones kept (3 and 1)
+    picCount(pics, vids = 0) {
+      if (!pics && !vids) return "Up to 3 pictures and 1 video";
+      return [pics ? `${pics} of 3 pictures` : "", vids ? "1 video" : ""].filter(Boolean).join(", ");
+    },
+    keepPics(list, drop) {
+      let p = 0, v = 0;
+      return Array.from(list).filter((x, i) => i !== drop && (ZB.isVideoFile(x) ? ++v <= 1 : ++p <= 3));
+    },
+    // Videos: told by their type or name; sent as they are only when the
+    // browser cannot make them smaller, and only an MP4 or MOV the Board takes
+    isVideoFile(f) { return !!f && typeof f === "object" && (/^video\//.test(f.type || "") || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name || "")); },
+    asIs(f) { return f.size <= 25 * 1024 * 1024 && (/^video\/(mp4|quicktime)$/.test(f.type || "") || /\.(mp4|m4v|mov)$/i.test(f.name || "")); },
+    videoSize(w, h) {
+      const s = Math.min(1, 1280 / Math.max(w, h)), even = n => Math.max(2, Math.floor(n * s / 2) * 2);
+      return [even(w), even(h)];
+    },
   };
   globalThis.ZB = ZB;
   if (typeof document === "undefined") return;
@@ -178,9 +192,9 @@
     voted: "Voted. You follow it now.", unvoted: "Vote taken back.", followed: "Following. You hear when it moves.", unfollowed: "Not following now.",
     commented: "Comment posted.", claimed: "It's yours. Put the PR line in your PR.", asked: "Asked. A maintainer OKs it once the design is agreed.",
     approved: "Approved. The work can start.", joined: "You joined the work.", still: "Thanks. The 14 days start again.", letgo: "It's open for others again.",
-    ended: "The claim ended.", declined: "Not yet: the design comes first.", edited: "Saved.", saved: "Saved.", "not-version": "Not a version. Type it as 1.1.3.", "commented-no-pics": "Commented. Its pictures did not save: that is a day's uploads.", accepted: "Accepted. It's on the board.",
+    ended: "The claim ended.", declined: "Not yet: the design comes first.", edited: "Saved.", saved: "Saved.", "not-version": "Not a version. Type it as 1.1.3.", "commented-no-pics": "Commented. Its pictures or video did not save: that is a day's uploads.", accepted: "Accepted. It's on the board.",
     closed: "Closed. The reporter sees why.", merged: "Merged. Votes and followers moved.", hidden: "Hidden.", "hidden-comment": "Comment hidden.",
-    blocked: "Hidden and blocked.", picture: "Picture added.", logs: "Logs added. Thank you.", "asked-reporter": "Asked. You hear when they answer.", "taken-down": "Taken down. You can open it again for 30 days.", "close-asked": "Asked. A maintainer decides.", reopened: "Open again.", kept: "Kept open.",
+    blocked: "Hidden and blocked.", picture: "Picture added.", video: "Video added.", logs: "Logs added. Thank you.", "asked-reporter": "Asked. You hear when they answer.", "taken-down": "Taken down. You can open it again for 30 days.", "close-asked": "Asked. A maintainer decides.", reopened: "Open again.", kept: "Kept open.",
     works: "Thanks for testing it.", broken: "Sent to the developers.", sent: "Sent.", name: "Name saved.",
     "messages-on": "Messages on.", "messages-off": "Messages off.", copied: "Copied.",
   };
@@ -224,24 +238,101 @@
     setTimeout(tick, 3000);
   }
 
-  // The comment box: each chosen picture as a thumbnail you can take off.
-  // The file input itself keeps the kept pictures, so the form sends them.
+  // Videos are made smaller here before they go: 60 seconds at most, 1280
+  // px on the long side, about 1.5 Mbit/s, an MP4 with nothing about the
+  // phone in it. The encoder is the browser's own (WebCodecs); the part of
+  // Mediabunny that drives it loads only now. Null: this browser cannot.
+  async function shrink(file, progress, ctl) {
+    if (typeof VideoEncoder !== "function") return null;
+    let mb;
+    const lib = "/board/vendor/video.mjs";
+    try { mb = await import(/* @vite-ignore */ lib); } catch { return null; }
+    const input = new mb.Input({ formats: [mb.MP4, mb.QTFF, mb.WEBM, mb.MATROSKA], source: new mb.BlobSource(file) });
+    try {
+      const track = await input.getPrimaryVideoTrack();
+      if (!track) return null;
+      const long = await input.computeDuration() > 60;
+      const [width, height] = ZB.videoSize(track.displayWidth, track.displayHeight);
+      const target = new mb.BufferTarget();
+      const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target });
+      const conv = await mb.Conversion.init({ input, output, tracks: "primary", tags: {},
+        video: { width, height, fit: "contain", forceTranscode: true, quality: new mb.Quality({ bitrate: 1500000 }) },
+        audio: { quality: new mb.Quality({ bitrate: 96000 }) },
+        ...(long ? { trim: { start: 0, end: 60 } } : {}) });
+      if (!conv.isValid) return null;
+      ctl.cancel = () => { ctl.cancelled = true; conv.cancel(); };
+      conv.onProgress = progress;
+      await conv.execute();
+      return { file: new File([target.buffer], file.name.replace(/\.[^.]*$/, "") + ".mp4", { type: "video/mp4" }), long };
+    } catch { return ctl.cancelled ? { cancelled: true } : null; }
+    finally { input.dispose(); }
+  }
+  // One video at a time: progress in the given line, Cancel beside it, and
+  // the form's buttons wait. Gives the file to send, or null (with a reason said)
+  async function prepare(file, say, cancelBtn, form) {
+    const ctl = {}, buttons = [...form.querySelectorAll("button[type=submit], button:not([type])")];
+    buttons.forEach(b => { b.disabled = true; });
+    cancelBtn.hidden = false;
+    cancelBtn.onclick = () => ctl.cancel && ctl.cancel();
+    say("Making the video smaller…");
+    try {
+      const out = await shrink(file, p => say(`Making the video smaller… ${Math.round(p * 100)}%`), ctl);
+      if (out && out.cancelled) return { note: "Video taken off." };
+      if (out && out.file.size > 25 * 1024 * 1024) return { note: "That video is still over 25 MB. Try a shorter clip." };
+      if (out) return { file: out.file, note: out.long ? "Kept the first 60 seconds." : "" };
+      if (ZB.asIs(file)) return { file, note: "" };
+      return { note: "Your browser cannot make this video smaller. Try a shorter clip, or Chrome, Edge, Safari or Firefox." };
+    } finally {
+      buttons.forEach(b => { b.disabled = false; });
+      cancelBtn.hidden = true;
+    }
+  }
+
+  // The comment box: each chosen picture as a thumbnail you can take off,
+  // the video made smaller first. The file input itself holds what is kept,
+  // so the form sends it; a second choice adds to the first.
   const pics = document.getElementById("cpics");
   const thumbs = document.querySelector("[data-thumbs]"), pcount = document.querySelector("[data-pcount]");
   if (pics && thumbs && pcount && typeof DataTransfer === "function") {
-    let urls = [];
-    const set = list => { const dt = new DataTransfer(); list.forEach(f => dt.items.add(f)); pics.files = dt.files; draw(); };
+    const form = pics.form, cancelBtn = form.querySelector("[data-vcancel]");
+    let urls = [], kept = [], note = "";
+    const set = list => { kept = list; const dt = new DataTransfer(); list.forEach(f => dt.items.add(f)); pics.files = dt.files; draw(); };
     const draw = () => {
       urls.forEach(u => URL.revokeObjectURL(u));
-      const files = Array.from(pics.files);
-      urls = files.map(f => URL.createObjectURL(f));
-      thumbs.hidden = !files.length;
-      thumbs.innerHTML = files.map((f, i) => `<span class="thumb"><img src="${urls[i]}" alt="Picture ${i + 1}"><button type="button" class="x" aria-label="Take picture ${i + 1} off" data-drop="${i}">×</button></span>`).join("");
-      pcount.textContent = ZB.picCount(files.length);
+      urls = kept.map(f => URL.createObjectURL(f));
+      thumbs.hidden = !kept.length;
+      thumbs.innerHTML = kept.map((f, i) => ZB.isVideoFile(f)
+        ? `<span class="thumb vid"><video src="${urls[i]}" muted preload="metadata" aria-label="Your video"></video><button type="button" class="x" aria-label="Take the video off" data-drop="${i}">×</button></span>`
+        : `<span class="thumb"><img src="${urls[i]}" alt="Picture ${i + 1}"><button type="button" class="x" aria-label="Take picture ${i + 1} off" data-drop="${i}">×</button></span>`).join("");
+      const v = kept.filter(ZB.isVideoFile).length;
+      pcount.textContent = [ZB.picCount(kept.length - v, v), note].filter(Boolean).join(". ");
     };
-    // A second choice adds to the first (a file input alone would replace it)
-    let kept = [];
-    pics.addEventListener("change", () => { kept = ZB.keepPics([...kept, ...pics.files], -1); set(kept); });
-    thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) { kept = ZB.keepPics(kept, Number(b.dataset.drop)); set(kept); } });
+    pics.addEventListener("change", async () => {
+      const chosen = [...pics.files];
+      const vids = chosen.filter(ZB.isVideoFile), shots = chosen.filter(f => !ZB.isVideoFile(f));
+      const hasVideo = kept.some(ZB.isVideoFile);
+      note = vids.length && (hasVideo || vids.length > 1) ? "A comment can have 1 video." : "";
+      set(ZB.keepPics([...kept, ...shots], -1));
+      if (!vids.length || hasVideo || !cancelBtn) return;
+      const r = await prepare(vids[0], t => { pcount.textContent = t; }, cancelBtn, form);
+      note = r.note;
+      set(ZB.keepPics(r.file ? [...kept, r.file] : kept, -1));
+    });
+    thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) { note = ""; set(ZB.keepPics(kept, Number(b.dataset.drop))); } });
+  }
+
+  // The item's upload: a video is made smaller before Upload sends it
+  const one = document.querySelector("form[data-media] input[type=file]");
+  if (one && typeof DataTransfer === "function") {
+    const form = one.form, state = form.querySelector("[data-vstate]"), cancelBtn = form.querySelector("[data-vcancel]");
+    one.addEventListener("change", async () => {
+      const f = one.files[0];
+      if (!f || !ZB.isVideoFile(f) || !state || !cancelBtn) return;
+      const r = await prepare(f, t => { state.textContent = t; }, cancelBtn, form);
+      const dt = new DataTransfer();
+      if (r.file) dt.items.add(r.file);
+      one.files = dt.files;
+      state.textContent = r.file ? [`Ready: ${(r.file.size / 1048576).toFixed(1)} MB`, r.note].filter(Boolean).join(". ") : r.note;
+    });
   }
 })();

@@ -126,7 +126,7 @@ describe("16: pictures are offered plainly", () => {
     expect(await text(call("/board/new?kind=idea"))).toContain("Pictures, after you send");
     const [c, p] = await aged("sami");
     const id = await request({ person_id: p, status: "accepted" });
-    expect(await text(call(`/board/${id}`, { cookie: c }))).toContain("Add a picture (up to 3)");
+    expect(await text(call(`/board/${id}`, { cookie: c }))).toContain("Add a picture or a video");
   });
 });
 
