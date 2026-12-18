@@ -42,6 +42,7 @@ import * as consent from "./oauth/consent.js";
 import * as drafts from "./mcp/drafts.js";
 import { notFound, page } from "./pages/layout.js";
 import { html } from "./http.js";
+import { cardImage } from "./card.js";
 
 const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
@@ -56,6 +57,7 @@ const ROUTES = [
     ? json({ error: "Too many searches. Try again in a minute." }, 429) : json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
+  ["GET", /^\/board\/(\d+)\/card\.png$/, (req, env, ctx, m) => cardImage(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]), ctx)],
   ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],

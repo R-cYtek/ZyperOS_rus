@@ -23,7 +23,7 @@ ${person ? html`<a href="/board/updates" class="bell" aria-label="${person.unrea
 
 const DESC = "Bugs and ideas for ZyperOS. Post, vote, and follow each one to its release.";
 
-export function page({ title, body, status = 200, headers = {}, person, description = DESC, crumb = "" }) {
+export function page({ title, body, status = 200, headers = {}, person, description = DESC, crumb = "", image = "", imageAlt = "" }) {
   if (person === undefined) person = context().person || null;
   const desc = String(description || DESC).replace(/\s+/g, " ").slice(0, 200);
   return htmlResponse(html`<!DOCTYPE html>
@@ -38,12 +38,12 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 <meta property="og:site_name" content="ZyperOS">
 <meta property="og:title" content="${title} · ZyperOS">
 <meta property="og:description" content="${desc}">
-<meta property="og:image" content="${"https://zyperos.com/board/og.png?v=" + ASSET_V.og}">
+<meta property="og:image" content="${image || "https://zyperos.com/board/og.png?v=" + ASSET_V.og}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The ZyperOS Board: bugs and ideas, with votes and where each one stands">
+<meta property="og:image:alt" content="${imageAlt || "The ZyperOS Board: bugs and ideas, with votes and where each one stands"}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="${"https://zyperos.com/board/og.png?v=" + ASSET_V.og}">
+<meta name="twitter:image" content="${image || "https://zyperos.com/board/og.png?v=" + ASSET_V.og}">
 <link rel="icon" href="https://zyperos.com/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&amp;display=swap">
