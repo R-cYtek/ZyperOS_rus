@@ -8,11 +8,12 @@ import { runDraft, exactChange, toolName } from "./drafts.js";
 
 const WAIT_MS = 120000, POLL_MS = 400;
 
-export async function answerElicit(env, sid, personId, msg) {
+export async function answerElicit(env, sid, personId, msg, clientId = "") {
   if (!sid || typeof msg.id !== "string") return;
   const answer = msg.result && typeof msg.result === "object" ? { action: String(msg.result.action || ""), content: msg.result.content || null } : { action: "error" };
-  await env.DB.prepare("UPDATE mcp_elicits SET answer = ? WHERE id = ? AND session_id = ? AND person_id = ? AND answer IS NULL")
-    .bind(JSON.stringify(answer), msg.id, sid, personId).run();
+  // The same session, person and tool (grant) that was asked
+  await env.DB.prepare("UPDATE mcp_elicits SET answer = ? WHERE id = ? AND session_id = ? AND person_id = ? AND answer IS NULL AND session_id IN (SELECT id FROM mcp_sessions WHERE client_id = ?)")
+    .bind(JSON.stringify(answer), msg.id, sid, personId, String(clientId)).run();
 }
 
 const sse = obj => `event: message\ndata: ${JSON.stringify(obj)}\n\n`;

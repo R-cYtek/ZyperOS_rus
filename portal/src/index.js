@@ -191,7 +191,7 @@ const board = {
 export const SCOPES = ["board:read", "board:write", "board:approve"];
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
 const providers = new Map();
-function provider(origin) {
+function provider(origin, env) {
   if (!providers.has(origin)) providers.set(origin, new OAuthProvider({
     apiRoute: "/board/mcp",
     apiHandler: mcp,
@@ -208,7 +208,11 @@ function provider(origin) {
     clientRegistrationTTL: 7776000,
     allowPrivateUseRedirectUris: false,
     // Only https, or this computer's own address (a tool on the person's machine)
-    clientRegistrationCallback: ({ clientMetadata }) => {
+    clientRegistrationCallback: async ({ clientMetadata, request }) => {
+      // 20 tools an hour from one address
+      const ip = request.headers.get("cf-connecting-ip") || "unknown", hour = Math.floor(Date.now() / 3600000);
+      const r = await env.DB.prepare("INSERT INTO mcp_rate (k, n, until) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n").bind(`reg:${ip}:${hour}`, (hour + 1) * 3600000).first();
+      if (r.n > 20) return { code: "access_denied", description: "Too many tools registered from here. Try again later." };
       const uris = Array.isArray(clientMetadata.redirect_uris) ? clientMetadata.redirect_uris : [];
       if (!uris.length || uris.some(u => typeof u !== "string" || !(u.startsWith("https://") || LOCAL.test(u)))) return { code: "invalid_redirect_uri", description: "Use an https address or localhost." };
     },
@@ -217,6 +221,6 @@ function provider(origin) {
 }
 
 export default {
-  fetch: (req, env, ctx) => provider(env.ORIGIN).fetch(req, env, ctx),
+  fetch: (req, env, ctx) => provider(env.ORIGIN, env).fetch(req, env, ctx),
   scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
 };

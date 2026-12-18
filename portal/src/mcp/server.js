@@ -42,9 +42,22 @@ function allowed(t, person, scope) {
 export const mcp = {
   async fetch(req, env, ctx) {
     if (req.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
+    // Read at most MAX_BODY bytes, whatever the request says its length is
     const len = Number(req.headers.get("content-length") || 0);
-    const text = len > MAX_BODY ? null : await req.text();
-    if (text === null || text.length > MAX_BODY) return fail(null, -32600, "The request is too large.", 413);
+    let text = null;
+    if (len <= MAX_BODY && req.body) {
+      const reader = req.body.getReader(), parts = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        got += value.length;
+        if (got > MAX_BODY) { reader.cancel(); parts.length = 0; got = -1; break; }
+        parts.push(value);
+      }
+      if (got >= 0) text = new TextDecoder().decode(parts.length === 1 ? parts[0] : new Uint8Array(parts.reduce((a, b) => [...a, ...b], [])));
+    } else if (!req.body) text = "";
+    if (text === null) return fail(null, -32600, "The request is too large.", 413);
     let msg;
     try { msg = JSON.parse(text); } catch { return fail(null, -32700, "Not JSON.", 400); }
     if (Array.isArray(msg)) return fail(null, -32600, "Batches are not supported.");
@@ -54,7 +67,7 @@ export const mcp = {
     const sid = req.headers.get("mcp-session-id") || "";
     // A response from the client: an answer to a confirmation this server asked
     if (msg.method === undefined && msg.id !== undefined && ("result" in msg || "error" in msg)) {
-      await answerElicit(env, sid, personId, msg);
+      await answerElicit(env, sid, personId, msg, (ctx.auth && ctx.auth.clientId) || "");
       return new Response(null, { status: 202 });
     }
     if (typeof msg.method !== "string") return fail(msg.id, -32600, "No method.");
@@ -63,6 +76,10 @@ export const mcp = {
     if (!person || person.blocked) return fail(msg.id, -32001, "This account cannot use the Board's tools.", 403);
     const p = msg.params || {};
     const name = String(client || "a tool").slice(0, 60);
+    // Every call counts toward the minute's limit; changes also toward the hour's
+    const t0 = TOOLS.find(x => msg.method === "tools/call" && x.name === p.name);
+    const busy = await limit(env, `${person.id}:${(ctx.auth && ctx.auth.clientId) || name}`, !!(t0 && t0.scope !== "read"));
+    if (busy) return msg.method === "tools/call" ? reply(msg.id, { isError: true, content: [{ type: "text", text: busy }] }) : fail(msg.id, -32002, busy);
     switch (msg.method) {
       case "initialize": {
         const id = crypto.randomUUID();
@@ -84,8 +101,6 @@ export const mcp = {
       case "tools/call": {
         const t = TOOLS.find(x => x.name === p.name);
         if (!t || !allowed(t, person, scope)) return fail(msg.id, -32602, "No such tool for this sign-in.");
-        const busy = await limit(env, `${person.id}:${(ctx.auth && ctx.auth.clientId) || name}`, t.scope !== "read");
-        if (busy) return reply(msg.id, { isError: true, content: [{ type: "text", text: busy }] });
         const s = sid ? await env.DB.prepare("SELECT * FROM mcp_sessions WHERE id = ? AND person_id = ?").bind(sid, person.id).first() : null;
         if (s) await env.DB.prepare("UPDATE mcp_sessions SET last_at = ? WHERE id = ?").bind(now(), sid).run();
         try {

@@ -17,7 +17,7 @@ import { NEEDS } from "../asks.js";
 
 const MAX_WAITING = 200;
 const OPEN = ["new", "accepted", "progress", "ready"];
-const STEP = { accept: ["new"], close: OPEN, merge: OPEN, ask_reporter: ["new", "accepted", "progress"], comment: [...OPEN, "released", "closed"],
+const STEP = { works: ["ready", "released"], still_broken: ["ready", "released"], accept: ["new"], close: OPEN, merge: OPEN, ask_reporter: ["new", "accepted", "progress"], comment: [...OPEN, "released", "closed"],
   claim: ["accepted", "progress"], join: ["accepted", "progress"], plan_version: OPEN, done_item: [...OPEN, "released"] };
 const n = v => { const x = Number(v); return Number.isInteger(x) && x > 0 && x < 1e9 ? x : 0; };
 const s = (v, max) => String(v ?? "").slice(0, max);
@@ -30,7 +30,7 @@ export const DEFS = {
   join: { dev: true, input: obj(ID), title: "Join the claim", description: "Work on it with whoever claimed it.", web: a => [(r, e, c) => claims.join(r, e, c, a.id), `/board/${a.id}/join`, {}] },
   let_go: { dev: true, input: obj(ID), title: "Let it go", description: "Stop working on it.", web: a => [(r, e, c) => claims.letGo(r, e, c, a.id), `/board/${a.id}/letgo`, {}] },
   still_on_it: { dev: true, input: obj(ID), title: "Still on it", description: "Keep your claim from running out.", web: a => [(r, e, c) => claims.still(r, e, c, a.id), `/board/${a.id}/still`, {}] },
-  done_item: { maint: true, input: obj({ ...ID, add: { type: "string", maxLength: 200 }, tick: { type: "integer" } }), title: "Done means", description: "Add a Done means item, or tick one by its number.",
+  done_item: { maint: true, public: a => !!a.add, input: obj({ ...ID, add: { type: "string", maxLength: 200 }, tick: { type: "integer", minimum: 1 } }), title: "Done means", description: "Add a Done means line (people read it, so a maintainer's waits as a draft), or tick one by its number in the list (1 is the first).",
     web: a => [(r, e) => maint.editDone(r, e, a.id), `/board/${a.id}/done`, { ...(a.add ? { add: s(a.add, 200) } : {}), ...(a.tick ? { tick: String(n(a.tick)) } : {}) }] },
   plan_version: { maint: true, input: obj({ ...ID, version: { type: "string", maxLength: 12 } }), title: "Plan for a version", description: "Plan it for a version (1.1.3), or clear with an empty version.",
     web: a => [(r, e) => setPlan(r, e, a.id), `/board/${a.id}/plan`, { planned_for: s(a.version, 12) }] },
@@ -63,7 +63,7 @@ export async function runCall(env, ctx, person, client, name, a) {
   if (name === "post") {
     const r = await act(env, ctx, person, client, (rq, e) => sendNew(rq, e, new URL(env.ORIGIN + "/board/new")), "/board/new",
       { kind: a.kind === "bug" ? "bug" : "idea", title: s(a.title, 120), body: s(a.body, 5000), handheld: handhelds().includes(a.handheld) ? a.handheld : "Every handheld",
-        found_on: s(a.version || "I don't know", 40), confirm: "new" });
+        found_on: s(a.version || "I don't know", 40), confirm: "new" }, loc => /^\/board\/\d+\?sent=1$/.test(loc));
     const id = r.ok && (r.location.match(/^\/board\/(\d+)/) || [])[1];
     return id ? { done: true, url: `${env.ORIGIN}/board/${id}` } : { error: r.error || "It could not be posted." };
   }
@@ -74,17 +74,24 @@ export async function runCall(env, ctx, person, client, name, a) {
     const r = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(n(a.id)).first();
     if (!r || !STEP[name].includes(r.status)) return { error: r ? `#${n(a.id)} is ${r.status} now, so this no longer applies.` : "Not found." };
   }
+  // Done means: the number in the list, as get_item shows it, to that line's id
+  if (name === "done_item" && a.tick) {
+    const row = await env.DB.prepare("SELECT id FROM done_items WHERE request_id = ? ORDER BY pos, id LIMIT 1 OFFSET ?").bind(n(a.id), n(a.tick) - 1).first();
+    if (!row) return { error: "No such line in Done means." };
+    a = { ...a, tick: row.id };
+  }
   const [fn, path, fields] = d.web(a);
   const r = await act(env, ctx, person, client, fn, path, fields);
   return r.ok ? { done: true, url: `${env.ORIGIN}/board/${n(a.id)}` } : { error: r.error };
 }
 
 // Only the values that will run: numbers as numbers, text cut to what runs
-function clean(name, a) {
+export function clean(name, a) {
   const o = {};
   if (a.id !== undefined) o.id = n(a.id);
   if (a.into !== undefined) o.into = n(a.into);
-  for (const [k, max] of [["title", 120], ["body", name === "post" ? 5000 : 3000], ["reason", 120], ["note", 300], ["version", 40]]) if (a[k] !== undefined) o[k] = s(a[k], max);
+  for (const [k, max] of [["title", 120], ["body", name === "post" ? 5000 : 3000], ["reason", 120], ["note", 300], ["version", 40], ["add", 200]]) if (a[k] !== undefined) o[k] = s(a[k], max);
+  if (a.tick !== undefined) o.tick = n(a.tick);
   if (Array.isArray(a.needs)) o.needs = a.needs.filter(k => NEEDS[k]);
   if (a.kind !== undefined) o.kind = a.kind === "bug" ? "bug" : "idea";
   if (a.handheld !== undefined) o.handheld = handhelds().includes(a.handheld) ? a.handheld : "Every handheld";
@@ -100,11 +107,12 @@ async function draftIt(env, person, client, name, raw) {
   return { draft: r.id, waiting: `Waiting for your OK: ${env.ORIGIN}/board/inbox/sessions`, summary: summary(name, a) };
 }
 
-const tool = (name, d) => ({ name, title: d.title, description: d.description + (d.public ? " A maintainer's change waits for their OK as a draft." : ""), input: d.input,
+const tool = (name, d) => ({ name, title: d.title, description: d.description + (d.public === true ? " A maintainer's change waits for their OK as a draft." : ""), input: d.input,
   scope: "write", maint: d.maint, dev: d.dev,
   async run({ env, ctx, person, client, args }) {
     if (!n(args.id)) return { error: "Give the item's number (id)." };
-    if (d.public && person.roles.has("maint")) return draftIt(env, person, client, name, args);
+    const pub = typeof d.public === "function" ? d.public(args) : d.public;
+    if (pub && person.roles.has("maint")) return draftIt(env, person, client, name, args);
     return runCall(env, ctx, person, client, name, args);
   } });
 

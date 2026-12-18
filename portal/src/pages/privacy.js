@@ -42,7 +42,6 @@ export async function deleteAccount(req, env) {
   // Zyper takes the Discord roles back while it still knows the account
   await db.prepare("UPDATE people SET rank_role = NULL, deleted_at = ? WHERE id = ?").bind(now(), p.id).run();
   await syncRole(env, null, p.id);
-  await revokeAllGrants(env, p.id);
   await db.batch([
     db.prepare("DELETE FROM login_links WHERE email = ?").bind(p.email || ""),
     // A new sign-in later is a new person: these must not count twice
@@ -57,5 +56,7 @@ export async function deleteAccount(req, env) {
     db.prepare(`UPDATE people SET name = 'deleted user', email = NULL, discord_created_at = NULL, github_created_at = NULL, discord_joined_at = NULL,
       seasoned_at = NULL, rank_role = NULL, deleted_at = ? WHERE id = ?`).bind(now(), p.id),
   ]);
+  // Tools last: storage trouble here must not leave a half-deleted account
+  try { await revokeAllGrants(env, p.id); } catch {}
   return redirect("/board", { "set-cookie": setCookie("zb_s", "", { maxAge: 0 }) });
 }

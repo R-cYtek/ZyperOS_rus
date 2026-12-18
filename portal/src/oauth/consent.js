@@ -81,7 +81,8 @@ const day = t => new Date(t * (t < 1e12 ? 1000 : 1)).toLocaleDateString("en-GB",
 export async function connectedTools(env, personId) {
   const api = env.OAUTH_PROVIDER;
   if (!api) return "";
-  const { items } = await api.listUserGrants(String(personId));
+  let items;
+  try { ({ items } = await api.listUserGrants(String(personId))); } catch { return html`<div class="box"><h3>Connected tools</h3><p class="small">The list is not available now. Try again later.</p></div>`; }
   return html`<div class="box"><h3>Connected tools</h3>${items.length ? html`<ul class="tools">${items.map(g => html`<li><span><b>${(g.metadata && g.metadata.client) || "A tool"}</b>
 <small>${g.scope.map(s => SHORT[s] || s).join(", ")} · since ${day(g.createdAt)}</small></span>
 <form method="post" action="/board/me/tools/cancel"><input type="hidden" name="grant" value="${g.id}"><button class="btn small quiet">Cancel</button></form></li>`)}</ul>`

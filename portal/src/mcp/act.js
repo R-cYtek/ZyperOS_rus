@@ -8,7 +8,7 @@ const h1 = html => ((html.match(/<h1[^>]*>([^]*?)<\/h1>/) || [])[1] || "").repla
 
 // handler(req, env, ctx) is a website handler; fields are its form fields.
 // Returns { ok: true, location, code } or { ok: false, status, error }.
-export async function act(env, ctx, person, via, handler, path, fields = {}) {
+export async function act(env, ctx, person, via, handler, path, fields = {}, okIf = null) {
   const req = new Request(env.ORIGIN + path, { method: "POST", body: new URLSearchParams(fields),
     headers: { "content-type": "application/x-www-form-urlencoded", Origin: env.ORIGIN } });
   const id = typeof person === "number" ? person : person.id;
@@ -18,6 +18,9 @@ export async function act(env, ctx, person, via, handler, path, fields = {}) {
   if (res.status >= 300 && res.status < 400 && location && !location.startsWith("/board/signin")) {
     // A refusal that sends back with a toast code ("not-version"), not a page
     if (code && /^not-/.test(code)) return { ok: false, status: 400, error: code };
+    // A handler that did the thing says so with its toast code; a plain
+    // redirect is the website quietly refusing (already claimed, not ready)
+    if (!code && !(okIf && okIf(location))) return { ok: false, status: 409, error: "That did not change anything: the item may not allow it now." };
     return { ok: true, location, code };
   }
   const text = res.status >= 300 && res.status < 400 ? "" : await res.text();
