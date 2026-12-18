@@ -12,7 +12,7 @@ import { zyper } from "../pages/zyper.js";
 export const SCOPE_WORDS = {
   "board:read": "Read the Board as you",
   "board:write": "Change things as you: claim, comment, post, tick Done means",
-  "board:approve": "Approve your drafts here, with a confirmation you answer",
+  "board:approve": "Open your drafts for you to approve in your browser",
 };
 const SHORT = { "board:read": "Read", "board:write": "change", "board:approve": "approve" };
 const refused = msg => page({ title: "Not allowed", status: 403, body: html`<div class="lone">${zyper("tilt")}<h1>${msg}</h1><p><a href="/board">Back to the Board</a></p></div>` });
@@ -32,7 +32,7 @@ ${maint ? html`<p class="warn">This tool acts as a maintainer. Its public change
 <form method="post" action="/board/oauth/authorize" class="stack"><input type="hidden" name="handle" value="${tx.handle}">
 <ul class="scopes"><li>${SCOPE_WORDS["board:read"]}</li><li>${SCOPE_WORDS["board:write"]}</li></ul>
 <label class="check"><input type="checkbox" name="approve" value="1"> ${SCOPE_WORDS["board:approve"]}</label>
-<p class="small">Only allow a tool you started yourself. You can cancel it any time on your page. A tool you set to answer confirmations by itself approves without you.</p>
+<p class="small">Only allow a tool you started yourself. You can cancel it any time on your page. A tool never approves by itself: approving needs your signed-in browser on the Board.</p>
 <div class="btns"><button class="btn pri" name="action" value="allow">Allow</button><button class="btn" name="action" value="deny">Cancel</button></div></form></div>` });
   // The library's headers bind the form to this browser and forbid framing
   for (const [k, v] of tx.headers) r.headers.append(k, v);

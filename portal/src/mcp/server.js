@@ -89,10 +89,12 @@ export const mcp = {
     switch (msg.method) {
       case "initialize": {
         const id = crypto.randomUUID();
-        const asks = !!(p.capabilities && p.capabilities.elicitation);
+        // 2: the tool opens links (approving needs one); 1: forms only; 0: none
+        const el = p.capabilities && p.capabilities.elicitation;
+        const asks = !el ? 0 : el.url ? 2 : 1;
         const version = VERSIONS.includes(p.protocolVersion) ? p.protocolVersion : VERSIONS[0];
         await env.DB.prepare("INSERT INTO mcp_sessions (id, person_id, client, client_id, elicitation, protocol, created_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-          .bind(id, person.id, name, String((ctx.auth && ctx.auth.clientId) || ""), asks ? 1 : 0, version, now(), now()).run();
+          .bind(id, person.id, name, String((ctx.auth && ctx.auth.clientId) || ""), asks, version, now(), now()).run();
         return reply(msg.id, {
           protocolVersion: version,
           capabilities: { tools: { listChanged: false } },

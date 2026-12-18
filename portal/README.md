@@ -119,9 +119,9 @@ Then run `/mcp` in Claude Code and choose the server to sign in.
   questions to reporters) become drafts that wait for that maintainer at
   `/board/inbox/sessions`.
 - **Approve your drafts** (only if you tick it on the consent page): the
-  tool shows a confirmation with the exact change, and only your answer
-  runs it. A tool you set to answer confirmations by itself approves
-  without you.
+  tool opens the draft's page on the Board, which shows every word, and you
+  press Approve there in your signed-in browser. A tool can never approve by
+  itself: its token cannot act as your browser.
 
 Your Board page lists each connected tool, with Cancel. A block or a deleted
 account cancels every tool of that person. Limits: 60 calls a minute and

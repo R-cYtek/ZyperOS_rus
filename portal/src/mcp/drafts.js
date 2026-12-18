@@ -59,6 +59,18 @@ ${d.result ? html`<p class="small warn">Last try: ${d.result}</p>` : ""}
 <div class="btns"><button class="btn pri" name="action" value="approve">Approve</button><button class="btn quiet" name="action" value="drop">Drop</button></div></form>`; })}</div>` });
 }
 
+// One draft's page, opened from the tool's link: every word, then Approve
+export async function approvePage(req, env, id) {
+  const p = await currentPerson(req, env);
+  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/inbox/sessions/${id}/approve`));
+  const d = await env.DB.prepare("SELECT * FROM mcp_drafts WHERE id = ? AND person_id = ?").bind(id, p.id).first();
+  if (!d) return notFound();
+  if (d.status !== "waiting") return page({ title: "Draft", person: p, body: html`<h1>${d.status === "done" ? "It already ran" : "It was dropped"}</h1><p><a href="/board/inbox/sessions">Your drafts</a></p>` });
+  return page({ title: "Approve a change", person: p, crumb: "Approve", body: html`<a class="back" href="/board/inbox/sessions">‹ Your drafts</a><h1>Approve this change?</h1>
+<p class="sub">Drafted by the tool "${toolName(d.client)}". Every word that will run:</p><pre class="welcome">${exactChange(d.tool, JSON.parse(d.args))}</pre>
+<form method="post" action="${`/board/inbox/sessions/${d.id}`}"><div class="btns"><button class="btn pri" name="action" value="approve">Approve</button><button class="btn quiet" name="action" value="drop">Drop</button></div></form>` });
+}
+
 export async function draftAnswer(req, env, ctx, id) {
   const p = await currentPerson(req, env);
   if (!p) return notFound();
