@@ -42,3 +42,11 @@ name = "EMAIL"
 # and the production Board needs one (12-18). Run the clean-up by hand if needed.
 [triggers]
 crons = []
+
+# Similar by meaning (src/meaning.js): Workers AI and its vector index
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORIZE"
+index_name = "board-requests-dev"

@@ -9,7 +9,7 @@ const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
 const FORM = { kind: "bug", title: "Wi-Fi drops after sleep", body: "After sleep the Wi-Fi is gone.", handheld: "R36S", found_on: "1.1.1" };
 
 describe("This is mine too", () => {
-  it("is offered on each similar item, and joins it: vote, follow, your details under Also reported, no new item on the board", async () => {
+  it("is offered on each similar item, and joins it: vote and follow at once; the post waits in New to be merged", async () => {
     const [c, p] = await signedIn("joshua");
     const t = await request({ status: "accepted", kind: "bug", title: "Wi-Fi drops after sleep on the R36S" });
     const sim = await (await call("/board/new", { method: "POST", cookie: c, form: FORM })).text();
@@ -18,11 +18,21 @@ describe("This is mine too", () => {
     const r = await call("/board/new", { method: "POST", cookie: c, form: { ...FORM, confirm: "new", join: String(t) } });
     expect(r.headers.get("location")).toMatch(new RegExp(`^/board/${t}\\?joined=\\d+$`));
     const child = await one("SELECT id, status, merged_into FROM requests WHERE id != ?", t);
-    expect(child).toMatchObject({ status: "merged", merged_into: t });
+    expect(child).toMatchObject({ status: "new", merged_into: t });
     expect(await one("SELECT 1 AS v FROM votes WHERE request_id = ? AND person_id = ?", t, p)).toEqual({ v: 1 });
     expect(await one("SELECT 1 AS f FROM follows WHERE request_id = ? AND person_id = ?", t, p)).toEqual({ f: 1 });
+    // Nobody else reads its words until a maintainer or moderator merges it
+    expect(await (await call(`/board/${t}`)).text()).not.toContain("Also reported");
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    expect(await (await call("/board/inbox", { cookie: m })).text()).toContain(`Wants to join #${t}`);
+    await call(`/board/inbox/${child.id}/merge/${t}`, { method: "POST", cookie: m });
     expect(await (await call(`/board/${t}`)).text()).toContain("Also reported");
-    expect((await one("SELECT COUNT(*) AS n FROM bones")).n).toBe(0);
+  });
+  it("joins only an item the Board offered: same kind, open, similar", async () => {
+    const [c] = await signedIn("joshua");
+    const other = await request({ status: "accepted", kind: "bug", title: "Battery icon colors" });
+    await call("/board/new", { method: "POST", cookie: c, form: { ...FORM, confirm: "new", join: String(other) } });
+    expect((await one("SELECT merged_into FROM requests WHERE id != ?", other)).merged_into).toBe(null);
   });
   it("joins only an item that is still open", async () => {
     const [c] = await signedIn("joshua");

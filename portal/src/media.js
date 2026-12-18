@@ -97,7 +97,7 @@ export async function serve(req, env, key) {
   if (!canSee(r, p)) return notFound();
   if (m.kind === "log") {
     // A merged report's logs are read by whoever reads the item it joined
-    const at = r && r.status === "merged" && r.merged_into ? r.merged_into : m.request_id;
+    const at = r && ["merged", "new"].includes(r.status) && r.merged_into ? r.merged_into : m.request_id;
     if (!p || !(p.id === m.person_id || await readsLogs(env, at, p))) return notFound();
     const o = await env.MEDIA.get(key);
     if (!o) return notFound();
@@ -114,6 +114,8 @@ export async function serve(req, env, key) {
 
 // Its own, and those of reports merged into it (they show here, "from #N")
 const WITH_MERGED = "(m.request_id = ?1 OR m.request_id IN (SELECT id FROM requests WHERE merged_into = ?1 AND status = 'merged'))";
+// Logs are private (only the item's log readers): a post waiting to join shows its logs there at once
+const WITH_JOINING = "(m.request_id = ?1 OR m.request_id IN (SELECT id FROM requests WHERE merged_into = ?1 AND status IN ('merged', 'new')))";
 export async function mediaBlock(env, r, p) {
   const rows = (await env.DB.prepare(`SELECT m.key, m.request_id FROM media m WHERE ${WITH_MERGED} AND m.kind = 'picture' ORDER BY m.created_at`).bind(r.id).all()).results;
   const mine = p && r.person_id === p.id && rows.length < PER && !["closed", "merged", "hidden"].includes(r.status);
@@ -202,7 +204,7 @@ export async function logsHelped(req, env, ctx, id) {
 export async function logsBlock(env, r, p) {
   if (r.kind !== "bug" && !(p && isDev(p))) return "";
   const rows = (await env.DB.prepare(`SELECT m.key, m.name, m.size, m.person_id, m.created_at, m.request_id, pe.name AS who FROM media m JOIN people pe ON pe.id = m.person_id
-    WHERE ${WITH_MERGED} AND m.kind = 'log' ORDER BY m.created_at`).bind(r.id).all()).results;
+    WHERE ${WITH_JOINING} AND m.kind = 'log' ORDER BY m.created_at`).bind(r.id).all()).results;
   const open = !["closed", "merged", "hidden", "draft", "released"].includes(r.status);
   const canAdd = open && await affected(env, r, p);
   const reads = await readsLogs(env, r.id, p);

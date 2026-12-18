@@ -1,4 +1,5 @@
 // Post a bug or an idea: the kind first, then its form.
+import { findSimilar } from "../meaning.js";
 import { setStatus, addEvent } from "../db.js";
 import { html, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
@@ -112,14 +113,17 @@ export async function sendNew(req, env, url) {
   // logs show there under Also reported), with a vote and a follow
   const join = Number(f.get("join")) || 0;
   if (out.id && join && join !== out.id) {
-    const t = await env.DB.prepare("SELECT id FROM requests WHERE id = ? AND status IN ('new', 'accepted', 'progress', 'ready')").bind(join).first();
-    if (t) {
-      await setStatus(env.DB, out.id, "merged", `Joined #${t.id}`, { merged_into: t.id });
+    const t = await env.DB.prepare("SELECT id, kind FROM requests WHERE id = ? AND status IN ('new', 'accepted', 'progress', 'ready')").bind(join).first();
+    // Only an item the Board offered for this post: same kind, similar
+    const offered = t && t.kind === kind && (await findSimilar(env, `${String(f.get("title") || "")} ${String(f.get("body") || "")}`, String(f.get("handheld") || ""))).some(x => x.id === t.id);
+    if (offered) {
+      // It waits in New, marked to join, until a maintainer or moderator merges it
+      await env.DB.prepare("UPDATE requests SET merged_into = ? WHERE id = ?").bind(t.id, out.id).run();
+      await addEvent(env.DB, out.id, `Wants to join #${t.id}`);
       await env.DB.batch([
         env.DB.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(t.id, p.id),
         env.DB.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(t.id, p.id),
       ]);
-      await addEvent(env.DB, t.id, `#${out.id} joined this`);
       return redirect(`/board/${t.id}?joined=${out.id}`);
     }
   }

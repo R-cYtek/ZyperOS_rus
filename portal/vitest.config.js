@@ -6,7 +6,7 @@ export default defineConfig(async () => {
   const migrations = await readD1Migrations(path.join(import.meta.dirname, "migrations"));
   return {
     plugins: [cloudflareTest({
-      wrangler: { configPath: "./wrangler.dev.toml" },
+      wrangler: { configPath: "./wrangler.test.toml" },
       miniflare: { bindings: { TEST_MIGRATIONS: migrations, ORIGIN: "https://zyperos.com" } },
     })],
     test: { setupFiles: ["./test/apply-migrations.js"] },
