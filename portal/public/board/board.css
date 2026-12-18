@@ -1056,3 +1056,24 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .devart { display: block; width: 244px; height: auto; }
 @media (max-width: 640px) { .devhead { grid-template-columns: 1fr; } .devart { order: -1; width: 183px; } }
 
+/* ---- The pack: the podium for the top 3, and your place ---- */
+.podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; margin: 18px 0 8px; }
+.step { display: grid; justify-items: center; gap: 3px; text-decoration: none; color: var(--text); text-align: center; min-width: 0; }
+.step b { max-width: 100%; overflow-wrap: anywhere; }
+.step .rk { font-size: 13px; color: var(--text-soft); }
+.step .b { display: flex; gap: 4px; align-items: center; font-weight: 600; }
+.step .b .pxm { color: var(--accent-ink); }
+.step .medal { margin-bottom: 2px; }
+.step.first .medal .pxm { color: #d4a017; }
+.step.second .medal .pxm { color: #a3a8ad; }
+.step.third .medal .pxm { color: #b8733f; }
+.step .plinth { width: 100%; margin-top: 6px; border: 1px solid var(--edge); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface); display: grid; place-items: center; font-size: 22px; font-weight: 600; color: var(--text-soft); }
+.step.first .plinth { height: 92px; background: var(--accent); color: #1a1c1a; border-color: transparent; }
+.step.second .plinth { height: 64px; }
+.step.third .plinth { height: 44px; }
+.step.you b { color: var(--accent-ink); }
+.podium + .lead { margin-top: 0; }
+.podium, .podium + .lead { margin-bottom: 14px; }
+.place { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--accent-ink); border-radius: 12px; background: var(--surface); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.place .pxm { color: var(--accent-ink); }
+
