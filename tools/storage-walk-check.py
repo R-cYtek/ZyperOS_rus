@@ -100,7 +100,8 @@ class Fifo:
         os.mkfifo(path)
         self.fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
         self.lines, self.stop = [], False
-        threading.Thread(target=self.read, daemon=True).start()
+        self.reader = threading.Thread(target=self.read, daemon=True)
+        self.reader.start()
 
     def read(self):
         buf = b''
@@ -118,7 +119,11 @@ class Fifo:
                 self.lines.append(line.decode(errors='replace'))
 
     def close(self):
+        # The reader out of its select first, then the descriptor closed: a
+        # number closed under a running select is free for the next walk's
+        # FIFO, and this reader would then take that walk's lines as its own
         self.stop = True
+        self.reader.join()
         os.close(self.fd)
 
 
