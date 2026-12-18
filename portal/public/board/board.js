@@ -24,6 +24,9 @@
       return `<p class="small">Is it one of these? Your vote counts more than a second post.</p><ul class="simlist">${list.map(s =>
         `<li><span><a href="/board/${Number(s.id)}" target="_blank" rel="noopener"><b>${esc(s.title)}</b></a><small>${Number(s.votes) === 1 ? "1 vote" : Number(s.votes) + " votes"} · ${esc(STATUS[s.status] || "")}</small></span></li>`).join("")}</ul>`;
     },
+    // The comment box's pictures: how many, and the ones kept (at most 3)
+    picCount(n) { return n ? `${n} of 3 pictures` : "Up to 3 pictures"; },
+    keepPics(list, drop) { return Array.from(list).filter((_, i) => i !== drop).slice(0, 3); },
   };
   globalThis.ZB = ZB;
   if (typeof document === "undefined") return;
@@ -219,5 +222,24 @@
       setTimeout(tick, 3000);
     };
     setTimeout(tick, 3000);
+  }
+
+  // The comment box: each chosen picture as a thumbnail you can take off.
+  // The file input itself keeps the kept pictures, so the form sends them.
+  const pics = document.getElementById("cpics");
+  const thumbs = document.querySelector("[data-thumbs]"), pcount = document.querySelector("[data-pcount]");
+  if (pics && thumbs && pcount && typeof DataTransfer === "function") {
+    let urls = [];
+    const set = list => { const dt = new DataTransfer(); list.forEach(f => dt.items.add(f)); pics.files = dt.files; draw(); };
+    const draw = () => {
+      urls.forEach(u => URL.revokeObjectURL(u));
+      const files = Array.from(pics.files);
+      urls = files.map(f => URL.createObjectURL(f));
+      thumbs.hidden = !files.length;
+      thumbs.innerHTML = files.map((f, i) => `<span class="thumb"><img src="${urls[i]}" alt="Picture ${i + 1}"><button type="button" class="x" aria-label="Take picture ${i + 1} off" data-drop="${i}">×</button></span>`).join("");
+      pcount.textContent = ZB.picCount(files.length);
+    };
+    pics.addEventListener("change", () => { if (pics.files.length > 3) set(ZB.keepPics(pics.files, -1)); else draw(); });
+    thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) set(ZB.keepPics(pics.files, Number(b.dataset.drop))); });
   }
 })();
