@@ -73,7 +73,9 @@ export async function mergePeople(db, keep, drop) {
   // Bones and toys follow the person too
   await db.batch(["bones", "toys", "reports"].map(t => db.prepare(`UPDATE OR IGNORE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)));
   await db.batch([
-    ...both("votes (request_id, person_id)"), ...both("follows (request_id, person_id)"), ...both("claim_people (request_id, person_id)"),
+    ...both("votes (request_id, person_id)"), ...both("follows (request_id, person_id)"), ...both("claim_people (request_id, person_id)"), ...both("works (request_id, person_id)"),
+    db.prepare("INSERT OR IGNORE INTO comment_votes (comment_id, person_id) SELECT comment_id, ? FROM comment_votes WHERE person_id = ?").bind(keep, drop),
+    db.prepare("DELETE FROM comment_votes WHERE person_id = ?").bind(drop),
     ...["requests", "comments", "media", "updates", "identities"].map(t => db.prepare(`UPDATE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)),
     db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(drop),
     db.prepare("UPDATE people SET email = NULL, deleted_at = ?, name = 'deleted user' WHERE id = ?").bind(now(), drop),
@@ -112,6 +114,8 @@ export async function callback(req, env, provider, url) {
   let id;
   if (current) {
     id = current.id;
+    // One GitHub account a person: its roles come from that one
+    if (provider === "github" && !found && await db.prepare("SELECT 1 FROM identities WHERE person_id = ? AND provider = 'github'").bind(id).first()) return failed();
     if (!found) await addIdentity(db, provider, u.id, id, u.login);
     else if (found.person_id !== id) await mergePeople(db, id, found.person_id);
   } else if (found) {

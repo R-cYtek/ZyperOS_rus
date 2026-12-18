@@ -4,6 +4,7 @@
 // database (migrations/). GitHub's webhook moves a request's status when its
 // PR merges and when a release has it. Setup, secrets and deploy: README.md.
 import { findSimilar, indexMissing } from "./meaning.js";
+import { over } from "./limits.js";
 import { withBoardHeader, sameOrigin, redirect } from "./http.js";
 import { withContext } from "./ctx.js";
 import * as asks from "./asks.js";
@@ -34,7 +35,8 @@ import { refreshJoined, backfillSeasoned } from "./trust.js";
 import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { json } from "./http.js";
-import { notFound } from "./pages/layout.js";
+import { notFound, page } from "./pages/layout.js";
+import { html } from "./http.js";
 
 const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
@@ -45,7 +47,8 @@ const ROUTES = [
   ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
   // New requests show only to signed-in people, here as on the board
-  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
+  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => await over(env.DB, `sim:${req.headers.get("cf-connecting-ip") || "?"}`, 20, 60000)
+    ? json({ error: "Too many searches. Try again in a minute." }, 429) : json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
@@ -144,7 +147,7 @@ export default {
       if (r.status !== 404) return withBoardHeader(r);
     }
     // GitHub's webhook and the import carry their own proof (a signature, a token)
-    if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return new Response("Not from the Board", { status: 403, headers: { "x-board": "1" } });
+    if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return page({ title: "Not from the Board", status: 403, person: null, body: html`<h1>That did not come from the Board</h1><p class="sub">Go back to the Board's page and try again from there.</p><p><a href="/board">Back to the Board</a></p>` });
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);
@@ -167,5 +170,6 @@ export default {
     await confirmHeld(env, ctx);
     await discord.deliverShouts(env);
     await indexMissing(env);
+    await env.DB.prepare("DELETE FROM hits WHERE until < ?").bind(Date.now()).run();
   },
 };

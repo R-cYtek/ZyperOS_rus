@@ -76,10 +76,11 @@ const plain = s => s.replace(/[\\*_~`|>[\]()#-]/g, c => "\\" + c).replace(/:\/\/
 
 async function discordMessage(env, userId, content) {
   const h = { Authorization: "Bot " + env.DISCORD_TOKEN, "content-type": "application/json" };
-  const ch = await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: h, body: JSON.stringify({ recipient_id: userId }) });
+  const signal = () => AbortSignal.timeout(Number(env.DISCORD_TIMEOUT_MS) || 5000);
+  const ch = await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: h, body: JSON.stringify({ recipient_id: userId }), signal: signal() });
   if (!ch.ok) return;
   const { id } = await ch.json();
-  await fetch(`https://discord.com/api/v10/channels/${id}/messages`, { method: "POST", headers: h, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }) });
+  await fetch(`https://discord.com/api/v10/channels/${id}/messages`, { method: "POST", headers: h, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }), signal: signal() });
 }
 
 export async function updatesPage(req, env) {

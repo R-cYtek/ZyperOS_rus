@@ -39,7 +39,7 @@ export const COUNTS_NOW = "(p.blocked = 0 AND p.deleted_at IS NULL AND p.seasone
 export async function fetchJoined(env, discordId) {
   if (!env.DISCORD_GUILD_ID || !env.DISCORD_TOKEN) return null;
   try {
-    const r = await fetch(`https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${discordId}`, { headers: { Authorization: "Bot " + env.DISCORD_TOKEN } });
+    const r = await fetch(`https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${discordId}`, { headers: { Authorization: "Bot " + env.DISCORD_TOKEN }, signal: AbortSignal.timeout(Number(env.DISCORD_TIMEOUT_MS) || 5000) });
     if (!r.ok) return null;
     const t = Date.parse((await r.json()).joined_at || "");
     return Number.isFinite(t) ? t : null;
