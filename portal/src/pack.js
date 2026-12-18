@@ -102,19 +102,40 @@ export async function setShoutouts(req, env) {
 
 // The season: this season's bones, most first; and the rc's fetch quests
 export async function packPage(req, env) {
+  const url = new URL(req.url);
   const p = await currentPerson(req, env);
   const db = env.DB;
-  const rows = (await db.prepare(`SELECT pe.id, pe.name, SUM(b.amount) AS n FROM bones b JOIN people pe ON pe.id = b.person_id
-    WHERE b.season IS NULL AND b.status = 'ok' AND pe.blocked = 0 AND pe.deleted_at IS NULL GROUP BY pe.id ORDER BY n DESC, MIN(b.created_at) LIMIT 30`).all()).results;
+  const next = (await planChoices(env))[0] || "the next release";
+  // The tabs: which bones count. Shipped bones come at a release, which also
+  // ends the season, so Testers and Shipped count all time
+  const TABS = {
+    season: { label: "This season", where: "b.season IS NULL", sub: `This season's bones: they count from the last release to ${next}. Ranks keep everything you ever earned; the season starts from zero each release, so anyone can top it.` },
+    all: { label: "All time", where: "1 = 1", sub: "Every bone ever earned, every season." },
+    testers: { label: "Testers", where: "b.kind IN ('answer', 'verify', 'logs_helped')", sub: "Bones from test reports, fixes tried and logs that found a cause, all time." },
+    shipped: { label: "Shipped", where: "b.kind IN ('bug_fixed', 'idea_shipped', 'pr_released')", sub: "Bones from bugs fixed, ideas shipped and pull requests released, all time." },
+  };
+  const tab = TABS[url.searchParams.get("tab")] ? url.searchParams.get("tab") : "season";
+  const all = (await db.prepare(`SELECT pe.id, pe.name, SUM(b.amount) AS n FROM bones b JOIN people pe ON pe.id = b.person_id
+    WHERE ${TABS[tab].where} AND b.status = 'ok' AND pe.blocked = 0 AND pe.deleted_at IS NULL GROUP BY pe.id ORDER BY n DESC, MIN(b.created_at)`).all()).results;
+  const rows = all.slice(0, 30);
   const ranks = [];
   for (const r of rows) ranks.push(RANKS[rankOf((await totals(db, r.id)).all, await facts(db, r.id))].name);
-  const run = await latestRun(db);
+  const run = tab === "season" ? await latestRun(db) : null;
   const qs = run ? await quests(db, run.version) : [];
-  const next = (await planChoices(env))[0] || "the next release";
+  // Your place: where you are, and the bones that pass the next person
+  const at = p ? all.findIndex(r => r.id === p.id) : -2;
+  const place = at === -2 ? "" : at === -1 ? html`<p class="place">${tab === "season" ? "No bones yet this season." : "No bones here yet."} A bug or idea that goes on the board earns your first ones.</p>`
+    : at === 0 ? html`<p class="place">You lead the pack with ${all[0].n} bones ${bone(14)}</p>`
+    : html`<p class="place">You're #${at + 1} with ${all[at].n} bones. ${all[at - 1].n - all[at].n + 1} more to pass ${all[at - 1].name}.</p>`;
+  // The podium: first in the middle, second on its left, third on its right
+  const step = (i, cls) => rows[i] ? html`<a class="${`step ${cls}${p && p.id === rows[i].id ? " you" : ""}`}" href="${`/board/u/${rows[i].id}`}"><span class="medal">${mark("bone", 26)}</span><b>${rows[i].name}</b><span class="rk">${ranks[i]}</span><span class="b">${bone(14)} ${rows[i].n}</span><span class="plinth">${i + 1}</span></a>` : html`<span class="${`step ${cls} empty`}"></span>`;
+  const keep = k => k === "season" ? "/board/pack" : `/board/pack?tab=${k}`;
   return page({ title: "The pack", person: p || null, crumb: "The pack", body: html`<h1>The pack of ${next}</h1>
-<p class="sub">This season's bones: they count from the last release to ${next}. Ranks keep everything you ever earned; the season starts from zero each release, so anyone can top it.</p>
-${rows.length ? html`<ol class="lead">${rows.map((r, i) => html`<li class="${p && p.id === r.id ? "you" : ""}"><span class="pos">${i + 1}</span><a class="nm" href="${`/board/u/${r.id}`}"><b>${r.name}</b><span>${ranks[i]}</span></a><span class="b">${bone(14)} ${r.n}</span></li>`)}</ol>`
-  : html`<p class="small">Nobody has bones this season yet.</p>`}
+<nav class="chips" aria-label="Show">${Object.entries(TABS).map(([k, t]) => html`<a href="${keep(k)}"${k === tab ? html` aria-current="page"` : ""}>${t.label}</a>`)}</nav>
+<p class="sub">${TABS[tab].sub}</p>${place}
+${rows.length ? html`<div class="podium">${step(1, "second")}${step(0, "first")}${step(2, "third")}</div><!-- /podium -->
+${rows.length > 3 ? html`<ol class="lead">${rows.slice(3).map((r, j) => html`<li class="${p && p.id === r.id ? "you" : ""}"><span class="pos">${j + 4}</span><a class="nm" href="${`/board/u/${r.id}`}"><b>${r.name}</b><span>${ranks[j + 3]}</span></a><span class="b">${bone(14)} ${r.n}</span></li>`)}</ol>` : ""}`
+  : html`<p class="small">${tab === "season" ? "Nobody has bones this season yet." : "Nobody has bones here yet."}</p>`}
 <p class="small">At the release, everyone with bones this season goes into the release's thanks, and the top 3 get the Gold Ball.</p>
 ${run ? html`<h2 class="sm">Fetch quests for ${run.version}</h2>${qs.length ? html`<div class="quests">${qs.map(q => html`<a class="q" href="${`/board/t/${run.version}?hh=${encodeURIComponent(q.handheld)}`}"><b>${bone(14)}&times;2 Test ${q.n} on the ${q.handheld}</b><span>${q.title}. Nobody ran it there yet.</span></a>`)}</div>`
   : html`<p class="small">Every test has an answer on each handheld tested so far.</p>`}` : ""}
