@@ -14,7 +14,7 @@ beforeEach(async () => {
   const der = new Uint8Array(await crypto.subtle.exportKey("pkcs8", keys.privateKey));
   pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der)).match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----`;
   const t = Math.floor(Date.now() / 1000);
-  google = { iss: "https://accounts.google.com", aud: "goog-id", sub: "1098", email: "Ana@Example.com", email_verified: true, given_name: "Ana", name: "Ana Lima", exp: t + 300 };
+  google = { iss: "https://accounts.google.com", aud: "goog-id", sub: "1098", email: "Ana@Gmail.com", email_verified: true, given_name: "Ana", name: "Ana Lima", exp: t + 300 };
   apple = { iss: "https://appleid.apple.com", aud: "com.zyperos.board", sub: "000123.abc", exp: t + 300 };
   sent = {};
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
@@ -48,7 +48,7 @@ describe("Google", () => {
     expect(back.status).toBe(303);
     expect(back.headers.get("location")).toBe("/board/signin/name?return=%2Fboard%2Fnew");
     const p = await one("SELECT p.name, p.email, p.seasoned_at - p.created_at AS wait FROM people p JOIN identities i ON i.person_id = p.id WHERE i.provider = 'google' AND i.provider_id = '1098'");
-    expect(p).toEqual({ name: "Ana", email: "ana@example.com", wait: 30 * 86400000 });
+    expect(p).toEqual({ name: "Ana", email: "ana@gmail.com", wait: 30 * 86400000 });
   });
   it("the second time goes straight back", async () => {
     await signIn("google");
@@ -60,6 +60,21 @@ describe("Google", () => {
     google.email_verified = false;
     await signIn("google");
     expect((await one("SELECT email FROM people")).email).toBe(null);
+  });
+  it("trusts an email only from Gmail or a Google Workspace domain (hd), as Google says", async () => {
+    google.email = "ana@example.com";
+    await signIn("google");
+    expect((await one("SELECT email FROM people")).email).toBe(null);
+    await wipe();
+    google.hd = "example.com";
+    await signIn("google");
+    expect((await one("SELECT email FROM people")).email).toBe("ana@example.com");
+  });
+  it("never joins someone else's account by an email Google cannot vouch for", async () => {
+    const id = (await env.DB.prepare("INSERT INTO people (name, email, created_at) VALUES ('Victim', 'boss@example.com', 1) RETURNING id").first()).id;
+    google.email = "boss@example.com";
+    await signIn("google");
+    expect((await one("SELECT person_id FROM identities WHERE provider = 'google'")).person_id).not.toBe(id);
   });
   it("refuses a token for another app, from another issuer, or out of date", async () => {
     for (const bad of [{ aud: "other" }, { iss: "https://evil.example" }, { exp: 1 }]) {

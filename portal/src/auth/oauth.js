@@ -38,6 +38,15 @@ async function appleSecret(env) {
 }
 const form = body => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
 
+// Google vouches for an email only on Gmail or a Workspace domain (the hd
+// claim); any other address on a Google account may have changed hands, so it
+// is not kept and never joins an account that has it
+function googleEmail(c) {
+  const e = typeof c.email === "string" ? c.email.toLowerCase() : "";
+  const verified = c.email_verified === true || c.email_verified === "true";
+  return e && verified && (/@(gmail|googlemail)\.com$/.test(e) || (typeof c.hd === "string" && e.endsWith("@" + c.hd.toLowerCase()))) ? e : null;
+}
+
 export const PROVIDERS = {
   discord: {
     authorize: (env, state, cb) => "https://discord.com/oauth2/authorize?" + new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, redirect_uri: cb, response_type: "code", scope: "identify", state, prompt: "none" }),
@@ -70,7 +79,7 @@ export const PROVIDERS = {
       const t = await (await fetch("https://oauth2.googleapis.com/token", form({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, grant_type: "authorization_code", code, redirect_uri: cb }))).json();
       const c = idClaims(t.id_token, ["https://accounts.google.com", "accounts.google.com"], env.GOOGLE_CLIENT_ID);
       // A first name only, to start from: the person picks the name people see
-      return c ? { id: c.sub, login: null, name: c.given_name || "", email: c.email && (c.email_verified === true || c.email_verified === "true") ? String(c.email).toLowerCase() : null, picks: true } : null;
+      return c ? { id: c.sub, login: null, name: c.given_name || "", email: googleEmail(c), picks: true } : null;
     },
   },
   apple: {
