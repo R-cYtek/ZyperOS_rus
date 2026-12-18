@@ -89,6 +89,8 @@ const CAMS: Record<CamName, Cam> = {
   desk: pose(3.8, 223, BPOS.y + BOY - 4, BAND),
   // the laptop and the Brick
   lap: pose(6.2, 87, BPOS.y + BOY - 4, BAND),
+  // the laptop's screen large under the band (ZyperOS Installer)
+  lapscreen: pose(18, LAPPOS.x + LAP.scr.x + LAP.scr.w / 2, LAPPOS.y + LAP.scr.y, 330),
   // a screen large under the band, the keys peeking below it
   bscreen: pose(14, BS.x + BSCR.w / 2, BS.y, 300),
   spscreen: pose(9, SS.x + SSCR.w / 2, SS.y, 300),
@@ -421,6 +423,13 @@ function drawDesk(c: Ctx, n: Now) {
   }
   // Player 2: the Smart Pro's own Wi-Fi sign while the code waits and a friend plays
   if (n.sc.id === "player2" && n.b >= P2_CODE() - 0.6) wifiSign(c, sx + 94, sy - 10, gb, gbOf("player2", P2_CODE()));
+  // the roms folder, from the laptop into the Brick
+  if (n.sc.id === "import" && n.b >= 1 && n.b < 3.2) {
+    const k = stepped((n.b - 1) / 2, 10);
+    const x = lerp(LAPPOS.x + 30, bx + 36, k), y = lerp(LAPPOS.y + 14, by + 26, k) - Math.sin(k * Math.PI) * 30;
+    c.drawImage(icon("folder"), Math.round(x - 5), Math.round(y - 4));
+    word3(c, "roms", Math.round(x - 7), Math.round(y + 6), C.cream);
+  }
   // Sync over Wi-Fi: a sign over each, a save flying from the Smart Pro to the Brick once they pair
   if (n.sc.id === "sync" && n.b >= 1) {
     wifiSign(c, bx + 36.6, by - 8, gb, gbOf("sync", 1));

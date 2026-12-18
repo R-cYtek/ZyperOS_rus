@@ -11,7 +11,7 @@
 import { layout, Scene, Step } from "../timeline";
 import { BEAT_R112 } from "./music";
 
-export type CamName = "room" | "desk" | "lap" | "bscreen" | "spscreen" | "bdev" | "spdev";
+export type CamName = "room" | "desk" | "lap" | "lapscreen" | "bscreen" | "spscreen" | "bdev" | "spdev";
 export type Dev = "brick" | "sp" | "both";
 export type Layer = "lineup";
 
@@ -50,7 +50,7 @@ export const SCENES_R: SceneR[] = [
   { id: "systems", bars: 2, dev: "brick", pose: "main", cams: [[0, "bscreen"]], screen: [fb("systems", 3200, 9100)],
     label: "45 systems, in pixel art", sub: "Each one its own console" },
   { id: "gpu", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], icon: "chip", screen: [fs("gpu", 2400, 8900)],
-    label: "N64, Dreamcast, PSP, Saturn", sub: "On the Smart Pro's own graphics chip" },
+    label: "N64, Dreamcast, PSP, Saturn", sub: "On the handhelds with the power for them" },
   { id: "shelf", bars: 2, dev: "brick", pose: "main", cams: [[0, "bscreen"]], icon: "shelf",
     screen: [{ take: "brick-shelf", from: 2600, to: 6000, rate: 2 }, fb("snap", 1800, 5400)],
     label: "Real box art on every shelf", sub: "And video snaps, when you rest on a game" },
@@ -64,7 +64,7 @@ export const SCENES_R: SceneR[] = [
     label: "Player 2 on a friend's phone", sub: "NES games, on your Wi-Fi. No app, no account." },
   // Sync: the Smart Pro finds the Brick, both show the same six digits, paired, up to date
   { id: "sync", bars: 4, dev: "both", pose: "main", cams: [[0, "desk"]], screen: [fb("sync", 0, 7400)],
-    other: [fs("sync", 0, 7400)], label: "Sync your saves", sub: "Saves and states follow you, handheld to handheld" },
+    other: [fs("sync", 0, 7400)], label: "Sync your saves", sub: "Handheld to handheld. No server, no account." },
   { id: "link", bars: 2, dev: "both", pose: "main", cams: [[0, "desk"]], screen: [fb("link", 1160, 6900)],
     other: [{ image: "img/pokemon-red.png" }],
     label: "Link two handhelds", sub: "Trade and battle in Game Boy games" },
@@ -77,16 +77,27 @@ export const SCENES_R: SceneR[] = [
   // The handhelds drop onto their shelves one by one, as the theme comes back
   { id: "handhelds", bars: 4, dev: "both", pose: "main", layer: "lineup", cams: [[0, "room"]], screen: [HOME_B], other: [HOME_S],
     label: "Runs on all of these", sub: "And the R36S card runs the R36S Plus, R36H, R46H, R36XX and clones" },
+  // ZyperOS starts from its own card: the boot, then the home
+  { id: "owncard", bars: 2, dev: "brick", pose: "main", cams: [[0, "bdev"]],
+    screen: [{ video: "boot/zyperos-fly.mp4", from: 0, to: 3000 }, fb("poster", 2700, 3600)],
+    label: "Runs from its own card", sub: "Your stock system stays as it was" },
+  // ZyperOS Installer's own pages (its browser demo at twice the scale), the laptop's screen large
+  { id: "installer", bars: 2, dev: "brick", pose: "main", cams: [[0, "lapscreen"]],
+    laptop: [[0, "img/installer-action.png"], [4, "img/installer-board.png"]], screen: [HOME_B],
+    label: "Install in minutes", sub: "ZyperOS Installer, on a computer or a phone" },
+  // A roms folder flies from the laptop into the Brick; its games on their shelves
+  { id: "import", bars: 2, dev: "brick", pose: "main", cams: [[0, "lap"]], screen: [fb("import", 7000, 12810)],
+    label: "Coming from another firmware?", sub: "Copy your roms folder as it is" },
   { id: "tour", bars: 2, dev: "brick", pose: "main", cams: [[0, "bdev"]], screen: [fb("tour", 2217, 8683)],
     label: "Zyper shows you every button", sub: "Your own handheld, drawn key by key" },
+  { id: "ports", bars: 2, dev: "brick", pose: "main", cams: [[0, "bscreen"]], icon: "crate", screen: [fb("ports", 0, 5900)],
+    label: "PortMaster's ports, one press", sub: "Then they play like any game" },
   { id: "looks", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], screen: [fs("looks", 5000, 10080)],
     label: "Borders and Screen Colors", sub: "See each one before you pick it" },
   { id: "look", bars: 2, dev: "brick", pose: "main", cams: [[0, "lap"]], screen: [fb("look", 300, 7700)],
     label: "Light, dark, ten accents", sub: "In ten languages" },
   { id: "buttons", bars: 2, dev: "sp", pose: "main", cams: [[0, "spdev"]], screen: [fs("buttons", 0, 7300)],
     label: "Change any button", sub: "Hotkeys, too, on your handheld drawn" },
-  { id: "ports", bars: 2, dev: "brick", pose: "main", cams: [[0, "bscreen"]], icon: "crate", screen: [fb("ports", 0, 5900)],
-    label: "PortMaster's ports, one press", sub: "Then they play like any game" },
   { id: "pico8", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], screen: [fs("p8", 2700, 9600)],
     label: "Your own PICO-8", sub: "Splore and your carts" },
   { id: "homes", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], screen: [fs("homegrid", 2500, 9400)],
@@ -95,16 +106,10 @@ export const SCENES_R: SceneR[] = [
     label: "Collections of your own", sub: "Any game, any system, one list" },
   { id: "recents", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], screen: [fs("recents", 0, 5350)],
     label: "Recents, at your last screen", sub: "See where you stopped in each game" },
-  { id: "storage", bars: 2, dev: "brick", pose: "main", cams: [[0, "bscreen"]], screen: [fb("storage", 0, 5950)],
-    label: "See what fills your card", sub: "By part, by system, by game" },
-  { id: "shots", bars: 2, dev: "brick", pose: "main", cams: [[0, "bscreen"]], screen: [fb("shots", 2500, 9400)],
-    label: "Your screenshots, on the home", sub: "Newest first, on the whole screen" },
   { id: "saver", bars: 2, dev: "sp", pose: "main", cams: [[0, "spscreen"]], screen: [fs("saver", 300, 4033)],
     label: "Video snaps as a screensaver", sub: "After a minute on a shelf" },
   { id: "media", bars: 2, dev: "sp", pose: "main", cams: [[0, "spdev"]], icon: "boost", screen: [fs("media", 1500, 8800)],
     label: "Music and videos, in style", sub: "Cassette, vinyl, and a volume boost" },
-  { id: "eq", bars: 2, dev: "brick", pose: "main", cams: [[0, "bdev"]], screen: [fb("eq", 0, 3700)],
-    label: "An equalizer for all you hear", sub: "Presets, or five bands of your own" },
   // The left stick spun round, then Try It: Zyper walks, runs, jumps
   { id: "sticks", bars: 2, dev: "sp", pose: "main", cams: [[0, "spdev"]],
     screen: [{ take: "sp-sticks", from: 700, to: 2900, rate: 1.5 }, fs("sticks", 5100, 9300)],
