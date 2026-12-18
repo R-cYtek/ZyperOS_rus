@@ -121,8 +121,9 @@ def fakes(count):
                  hidden_systems=["PSP"], hidden_note="one comes later.",
                  missing={"ports": None, "player2": None, "shaders-old": "two of six, for now"},
                  fact_note="*Made up, for this check.", test=ident == "testtwo")
-        d["facts"] = [{"value": str(40 + len(ident)), "label": "Systems, made up", "note": True},
-                      {"value": "Test", "label": "A made-up fact"}, {"value": "1", "label": "Another"}]
+        d["facts"] = [{"icon": "cart", "value": str(40 + len(ident)), "label": "Systems, made up", "note": True},
+                      {"icon": "handheld", "value": "Test", "label": "A made-up fact"},
+                      {"icon": "lock", "value": "1", "label": "Another"}]
         real["devices"].append(d)
     return real
 
