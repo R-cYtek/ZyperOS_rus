@@ -10,7 +10,7 @@ import { page, notFound } from "./pages/layout.js";
 import { HANDHELD_IDS } from "./gen/devices.js";
 import { BOARD_IDS } from "./gen/boards.js";
 import { TICKET } from "./tickets.js";
-import { handhelds, cutTitle, similar, TEST_VERSION } from "./requests.js";
+import { handhelds, cutTitle, similar, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
 import { award, release, giveToy, takeBack } from "./bones.js";
 import { zyper } from "./pages/zyper.js";
 
@@ -66,6 +66,29 @@ export function fits(t, hh, board) {
   if (!t.handhelds || t.handhelds === "all") return true;
   return t.handhelds.split(",").map(s => s.trim()).some(x => x === hh || x.startsWith(hh + " ") || (board && board.startsWith(x)));
 }
+// A board name only when it is one of ours, for a handheld that has boards
+const BOARDS = new Set(Object.values(BOARD_IDS));
+const validBoard = (hh, b) => BOARD_HANDHELDS.includes(hh) && BOARDS.has(b) ? b : "";
+const LOGS_A_DAY = 10;
+
+// Do the logs name this rc? Read through the archive (gzip) for the version,
+// as about.txt and the logs write it. A pack from another build does not.
+export async function namesVersion(bytes, v) {
+  try {
+    const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+    const dec = new TextDecoder("utf-8");
+    let tail = "", total = 0;
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      if (end) return false;
+      total += value.length;
+      if (total > 64 * 1048576) { reader.cancel(); return false; }
+      const s = tail + dec.decode(value, { stream: true });
+      if (s.includes(v)) { reader.cancel(); return true; }
+      tail = s.slice(-v.length);
+    }
+  } catch { return false; }
+}
 const runOf = (db, v) => TEST_VERSION.test(v) ? db.prepare("SELECT version FROM runs WHERE version = ?").bind(v).first() : null;
 const testsOf = async (db, v) => (await db.prepare("SELECT id, n, title, body, handhelds FROM tests WHERE version = ? ORDER BY n").bind(v).all()).results;
 const reportOf = (db, v, pid, hh) => db.prepare("SELECT * FROM reports WHERE version = ? AND person_id = ? AND handheld = ?").bind(v, pid, hh).first();
@@ -78,18 +101,22 @@ const hhLink = (v, hh, board, path = "") => `/board/t/${v}${path}?` + new URLSea
 
 // The logs a handheld sent: claimed once, within the hour, into the report
 async function claimForReport(env, ctx, ticket, rep) {
-  const row = await env.DB.prepare("UPDATE tickets SET report_id = ? WHERE id = ? AND request_id IS NULL AND report_id IS NULL AND created_at > ? RETURNING key, size")
-    .bind(rep.id, ticket, now() - HOUR).first();
+  // At most LOGS_A_DAY reports a day get logs from one person, in the same statement
+  const row = await env.DB.prepare(`UPDATE tickets SET report_id = ? WHERE id = ? AND request_id IS NULL AND report_id IS NULL AND created_at > ?
+      AND (SELECT COUNT(*) FROM reports WHERE person_id = ? AND logs_at > ?) < ? RETURNING key, size`)
+    .bind(rep.id, ticket, now() - HOUR, rep.person_id, now() - 24 * HOUR, LOGS_A_DAY).first();
   if (!row) return false;
   const o = await env.MEDIA.get(row.key);
   if (!o) { await env.DB.prepare("UPDATE tickets SET report_id = NULL WHERE id = ?").bind(ticket).run(); return false; }
   const key = `t/${rep.id}/${randomToken(12)}-zyperos-logs.tar.gz`;
-  await env.MEDIA.put(key, await o.arrayBuffer(), { httpMetadata: { contentType: "application/octet-stream" } });
+  const bytes = await o.arrayBuffer();
+  const ok = await namesVersion(bytes, rep.version) ? 1 : 0;
+  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "application/octet-stream" } });
   await env.MEDIA.delete(row.key);
   if (rep.logs_key) await env.MEDIA.delete(rep.logs_key);
-  await env.DB.prepare("UPDATE reports SET logs_key = ?, logs_size = ?, logs_at = ? WHERE id = ?").bind(key, row.size, now(), rep.id).run();
-  // Logs after the report was sent: its held bones count now
-  if (rep.sent_at) await release(env, ctx, "answer", `report:${rep.id}:%`);
+  await env.DB.prepare("UPDATE reports SET logs_key = ?, logs_size = ?, logs_at = ?, logs_ok = ? WHERE id = ?").bind(key, row.size, now(), ok, rep.id).run();
+  // Logs of this rc after the report was sent: its held bones count now
+  if (rep.sent_at && ok) await release(env, ctx, "answer", `report:${rep.id}:%`);
   return true;
 }
 
@@ -140,7 +167,7 @@ export async function runPage(req, env, v, url) {
   let hh = url.searchParams.get("hh") || (mine[0] && mine[0].handheld) || "";
   if (!HHS().includes(hh)) hh = "";
   const rep = p && hh ? await reportOf(env.DB, v, p.id, hh) : null;
-  const board = String(url.searchParams.get("b") || (rep && rep.board) || "").slice(0, 80);
+  const board = validBoard(hh, String(url.searchParams.get("b") || (rep && rep.board) || ""));
   const head = html`<a class="back" href="/board">‹ Bugs and ideas</a><h1>Test ${v}</h1>`;
   if (!hh) return page({ title: `Test ${v}`, person: p || null, crumb: `Test ${v}`, body: html`${head}
 <p class="sub">Pick the handheld you test on. Each handheld gets its own report.</p>
@@ -171,7 +198,8 @@ export async function answer(req, env, v) {
   const p = await currentPerson(req, env);
   if (!p || p.blocked || !(await runOf(env.DB, v))) return notFound();
   const f = await req.formData();
-  const hh = String(f.get("hh") || ""), board = String(f.get("board") || "").slice(0, 80), a = String(f.get("answer") || "");
+  const hh = String(f.get("hh") || ""), a = String(f.get("answer") || "");
+  const board = validBoard(hh, String(f.get("board") || ""));
   const t = await env.DB.prepare("SELECT id, handhelds FROM tests WHERE id = ? AND version = ?").bind(Number(f.get("test")), v).first();
   if (!HHS().includes(hh) || !t || !ANSWERS[a] || !fits(t, hh, board)) return page({ title: "Not for this handheld", status: 400, body: html`<h1>That test is not for this handheld</h1><p><a href="${hhLink(v, hh, board)}">Back to the tests</a></p>` });
   const rep = await ensureReport(env.DB, v, p.id, hh, board);
@@ -198,8 +226,9 @@ export async function reviewPage(req, env, v, url) {
   const left = list.filter(t => !got.has(t.id));
   return page({ title: "Ready to send", person: p, crumb: `Test ${v}`, body: html`<a class="back" href="${hhLink(v, hh, "")}">‹ Your tests</a><h1>Ready to send</h1>
 <p class="sub">Your ${v} report for the ${rep.board || hh}.</p>
-<section class="box logsstep${rep.logs_key ? " got" : ""}"><h2>${rep.logs_key ? "Logs added" : "No logs"}</h2><p class="small">${rep.logs_key
-  ? "Logs from this handheld, sent after you started testing."
+<section class="box logsstep${rep.logs_ok ? " got" : ""}"><h2>${rep.logs_key ? "Logs added" : "No logs"}</h2><p class="small">${rep.logs_ok
+  ? "Logs from this handheld on this build, sent after you started testing."
+  : rep.logs_key ? `These logs do not name ${v}, so a maintainer checks the report before its bones count.`
   : "Without logs your report goes too, and a maintainer checks it before its bones count. To add them: Test This Build, I'm Done, then scan the new code."}</p></section>
 <div class="counts"><div><b>${ans.filter(a => a.answer !== "skip").length}</b><span>of ${list.length} tested</span></div><div><b>${bad}</b><span>${bad === 1 ? "problem: it becomes a bug" : "problems: each becomes a bug"}</span></div></div>
 ${left.length ? html`<p class="small">Not answered: ${left.map(t => t.n).join(", ")}. They go as Did not test. <a href="${hhLink(v, hh, "")}">Answer them</a></p>` : ""}
@@ -236,7 +265,7 @@ export async function send(req, env, ctx, v) {
         db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(bug, p.id),
       ]);
     } else await db.prepare("UPDATE answers SET gap = ? WHERE report_id = ? AND test_id = ?").bind(a.gap, rep.id, a.test_id).run();
-    await award(env, p.id, "answer", `report:${rep.id}:${a.test_id}`, a.gap ? 4 : 2, { held: !rep.logs_key, ctx });
+    await award(env, p.id, "answer", `report:${rep.id}:${a.test_id}`, a.gap ? 4 : 2, { held: !rep.logs_ok, ctx });
   }
   // Rope: 3 rcs in a row; Stick: 5 handhelds
   const runs = (await db.prepare("SELECT version FROM runs ORDER BY created_at DESC, rowid DESC LIMIT 3").all()).results.map(r => r.version);
@@ -329,13 +358,15 @@ export async function reportPage(req, env, v, id) {
 <h1>${rep.name}'s ${v} report</h1><p class="sub">${rep.board || rep.handheld}${rep.sent_at ? "" : " · not sent yet"}</p>
 ${rep.logs_key ? html`<p><a class="btn" href="${`/board/t/logs/${rep.id}`}" download>Download the logs</a></p>` : html`<p class="small">No logs.</p>`}
 <ul class="tl">${ans.map(a => html`<li><b>${a.n} ${a.title}:</b> ${ANSWERS[a.answer]}${a.note ? html`. ${a.note}` : ""}${a.request_id ? html` · <a href="${`/board/${a.request_id}`}">#${a.request_id}</a>` : ""}</li>`)}</ul>
-${maint && rep.sent_at && !rep.logs_key && !rep.checked ? html`<div class="btns"><form method="post" action="${`/board/t/${v}/report/${id}/count`}"><button class="btn pri">Count its bones</button></form>
+${rep.logs_key && !rep.logs_ok ? html`<p class="small">These logs do not name ${v}: check them before counting.</p>` : ""}
+${maint && rep.sent_at && !rep.logs_ok && !rep.checked ? html`<div class="btns"><form method="post" action="${`/board/t/${v}/report/${id}/count`}"><button class="btn pri">Count its bones</button></form>
 <form method="post" action="${`/board/t/${v}/report/${id}/reject`}"><button class="btn quiet">Not a real test</button></form></div>` : ""}` });
 }
 export async function checkReport(req, env, ctx, v, id, ok) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
-  const r = await env.DB.prepare("UPDATE reports SET checked = 1 WHERE id = ? AND version = ? AND sent_at IS NOT NULL RETURNING id").bind(id, v).first();
+  // checked: 1 counted, 2 not a real test
+  const r = await env.DB.prepare("UPDATE reports SET checked = ? WHERE id = ? AND version = ? AND sent_at IS NOT NULL RETURNING id").bind(ok ? 1 : 2, id, v).first();
   if (!r) return notFound();
   if (ok) await release(env, ctx, "answer", `report:${id}:%`);
   else for (const b of (await env.DB.prepare("SELECT id FROM bones WHERE kind = 'answer' AND ref LIKE ?").bind(`report:${id}:%`).all()).results) await takeBack(env, b.id, "Not a real test", ctx);
@@ -352,5 +383,5 @@ export async function reportLogs(req, env, id) {
 // For the inbox: sent reports with no logs, waiting for a check
 export async function waitingReports(db) {
   return (await db.prepare(`SELECT r.id, r.version, r.handheld, r.board, pe.name FROM reports r JOIN people pe ON pe.id = r.person_id
-    WHERE r.sent_at IS NOT NULL AND r.logs_key IS NULL AND r.checked = 0 AND pe.blocked = 0 ORDER BY r.sent_at LIMIT 50`).all()).results;
+    WHERE r.sent_at IS NOT NULL AND r.logs_ok = 0 AND r.checked = 0 AND pe.blocked = 0 ORDER BY r.sent_at LIMIT 50`).all()).results;
 }

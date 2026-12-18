@@ -51,7 +51,7 @@ export async function totals(db, personId) {
 }
 export async function facts(db, personId) {
   const rows = (await db.prepare(`SELECT kind, COALESCE(season, 'now') AS s FROM bones WHERE person_id = ? AND ${OK}`).bind(personId).all()).results;
-  const logs = await db.prepare("SELECT 1 FROM reports WHERE person_id = ? AND sent_at IS NOT NULL AND logs_key IS NOT NULL").bind(personId).first();
+  const logs = await db.prepare("SELECT 1 FROM reports WHERE person_id = ? AND sent_at IS NOT NULL AND (logs_ok = 1 OR checked = 1)").bind(personId).first();
   return {
     deeds: rows.length,
     kinds: new Set(rows.map(r => KIND_OF[r.kind]).filter(Boolean)).size,

@@ -101,3 +101,5 @@ CREATE INDEX founding_discord ON founding(discord_id) WHERE discord_id IS NOT NU
 
 -- A test report's logs come by the same ticket
 ALTER TABLE tickets ADD COLUMN report_id INTEGER REFERENCES reports(id);
+-- The logs name this report's rc (the archive was read): they prove the build ran
+ALTER TABLE reports ADD COLUMN logs_ok INTEGER NOT NULL DEFAULT 0;

@@ -27,6 +27,11 @@ afterEach(() => vi.restoreAllMocks());
 const all = (sql, ...b) => env.DB.prepare(sql).bind(...b).all().then(r => r.results);
 const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
 const testId = async n => (await one("SELECT id FROM tests WHERE version = ? AND n = ?", V, n)).id;
+async function logsTicket(id, text) {
+  const gz = await new Response(new Blob([new TextEncoder().encode(text)]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  await env.MEDIA.put("tk/" + id, gz);
+  await env.DB.prepare("INSERT INTO tickets (id, key, size, ip_hash, created_at) VALUES (?, ?, ?, 'x', ?)").bind(id, "tk/" + id, gz.byteLength, Date.now()).run();
+}
 const answer = (c, n, a, o = {}) => testId(n).then(id => call(`/board/t/${V}/answer`, { method: "POST", cookie: c, form: { hh: o.hh || "R36S", board: o.board || "R36S Plus-V20", test: String(id), answer: a, note: o.note || "" } }));
 
 describe("the list from the release text", () => {
@@ -98,15 +103,36 @@ describe("a tester's report", () => {
   it("logs from the handheld's code, after testing: the report has them, and its bones count", async () => {
     const [c, p] = await signedIn("joshua");
     await answer(c, 1, "ok");
-    await env.MEDIA.put("tk/abcdefghjk", new Uint8Array([1, 2, 3]));
-    await env.DB.prepare("INSERT INTO tickets (id, key, size, ip_hash, created_at) VALUES ('abcdefghjk', 'tk/abcdefghjk', 3, 'x', ?)").bind(Date.now()).run();
+    await logsTicket("abcdefghjk", `Version: ${V}\nHandheld: R36S`);
     const r = await call(`/board/t?h=r36s&v=${V}&b=plus-v20&t=abcdefghjk`, { cookie: c });
     expect(r.headers.get("location")).toBe(`/board/t/${V}/review?hh=R36S`);
     const rep = await one("SELECT logs_key, logs_size FROM reports WHERE person_id = ?", p);
-    expect(rep.logs_size).toBe(3);
+    expect(rep.logs_size).toBeGreaterThan(10);
     expect(await env.MEDIA.get(rep.logs_key)).not.toBe(null);
     await call(`/board/t/${V}/send`, { method: "POST", cookie: c, form: { hh: "R36S" } });
     expect(await all("SELECT status FROM bones WHERE person_id = ? AND kind = 'answer'", p)).toEqual([{ status: "ok" }]);
+  });
+  it("logs that do not name this rc join the report, but its bones wait for a maintainer", async () => {
+    const [c, p] = await signedIn("joshua");
+    await answer(c, 1, "ok");
+    await logsTicket("abcdefghjk", "Version: 1.1.1\n");
+    await call(`/board/t?h=r36s&v=${V}&b=plus-v20&t=abcdefghjk`, { cookie: c });
+    await call(`/board/t/${V}/send`, { method: "POST", cookie: c, form: { hh: "R36S" } });
+    expect(await all("SELECT status FROM bones WHERE person_id = ? AND kind = 'answer'", p)).toEqual([{ status: "held" }]);
+    expect(await (await call("/board/inbox", { cookie: m })).text()).toContain("/report/");
+  });
+  it("one person attaches logs to 10 reports a day at most", async () => {
+    const [c, p] = await signedIn("joshua");
+    for (let i = 0; i < 10; i++) await env.DB.prepare("INSERT INTO reports (version, person_id, handheld, created_at, logs_key, logs_at) VALUES (?, ?, ?, 1, 'k', ?)").bind(V, p, "H" + i, Date.now()).run();
+    await answer(c, 1, "ok");
+    await logsTicket("abcdefghjk", `Version: ${V}`);
+    await call(`/board/t?h=r36s&v=${V}&b=plus-v20&t=abcdefghjk`, { cookie: c });
+    expect((await one("SELECT logs_key FROM reports WHERE person_id = ? AND handheld = 'R36S'", p)).logs_key).toBe(null);
+  });
+  it("a board that is not one of the handheld's is not kept", async () => {
+    const [c, p] = await signedIn("joshua");
+    await answer(c, 1, "ok", { board: "My own words" });
+    expect((await one("SELECT board FROM reports WHERE person_id = ?", p)).board).toBe(null);
   });
   it("logs for another rc do not join this report", async () => {
     const [c, p] = await signedIn("joshua");
