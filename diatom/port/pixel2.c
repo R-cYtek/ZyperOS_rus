@@ -30,9 +30,10 @@
 #ifndef RK_PORT
 #define RK_PORT          "pixel2"
 #include "../../src/device/pixel2_input.h"
-#include "../../plastron/buildroot/package/splash/src/drmcard.h"   /* the display's card */
 #define RK_KEYS          PIXEL2_KEYS
 #endif
+/* The display's card, not always card0, on every handheld built from here */
+#include "../../plastron/buildroot/package/splash/src/drmcard.h"   /* the display's card */
 /* Whether the handheld has sticks to read (the R36S's two, and their clicks
  * as L3 and R3). None on the Pixel 2: its pad is read as it always was. */
 #ifndef RK_STICKS
