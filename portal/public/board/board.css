@@ -1048,3 +1048,4 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .sso.small svg { width: 20px; height: 20px; }
 /* A centered empty page: the text box is centered too (.sub has a max width) */
 .lone .sub, .lone p { margin-left: auto; margin-right: auto; }
+.hp.bump .px { animation: rise var(--t-zyper-hop) var(--ease-out); }
