@@ -41,3 +41,17 @@ describe("past credits", () => {
     expect(h).not.toContain("moroboshi69");
   });
 });
+
+describe("past credits on your page", () => {
+  it("name the item and its release, never a missing number", async () => {
+    await send([{ name: "moroboshi69", provider: "discord", provider_id: "694646280005353523", release: "1.1.1", kind: "bug", item: "Rename on arcade sets" },
+      { name: "moroboshi69", provider: "discord", provider_id: "694646280005353523", release: "1.1.0", kind: "idea", item: "Favorites First" }]);
+    const [c, p] = await signedIn("moro");
+    await givePast(env, null, p, "discord", "694646280005353523");
+    const h = await (await call("/board/me", { cookie: c })).text();
+    expect(h).not.toContain("#undefined");
+    expect(h).toContain("You reported &quot;Rename on arcade sets&quot; (1.1.1 release notes)");
+    expect(h).toContain("&quot;Rename on arcade sets&quot; was fixed in 1.1.1");
+    expect(h).toContain("&quot;Favorites First&quot; shipped in 1.1.0");
+  });
+});
