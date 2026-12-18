@@ -8,10 +8,13 @@ import { chip } from "./parts.js";
 import { heardBy } from "../notify.js";
 import { zyper } from "./zyper.js";
 import { ready } from "../auth/oauth.js";
+import { px } from "./pixel.js";
+import { DISCORD, GITHUB, GOOGLE, APPLE } from "./brands.js";
 
 const minis = rows => html`<ul class="minis">${rows.map(r => html`<li><a class="mini" href="${`/board/${r.id}`}"><span class="ti">${r.title}</span><span class="minimeta">#${r.id} ${chip(r)}</span></a></li>`)}</ul>`;
 
 const NAMES = { discord: "Discord", github: "GitHub", google: "Google", apple: "Apple", email: "Email link" };
+const LOGO = { discord: DISCORD, github: GITHUB, google: GOOGLE, apple: APPLE, email: px("mail") };
 
 export async function mePage(req, env) {
   const p = await currentPerson(req, env);
@@ -42,8 +45,9 @@ ${mine.some(r => r.asked) ? html`<section class="mesec waitme"><h2>Waiting for y
 <div class="box"><h3>Shout-outs</h3><form method="post" action="/board/me/shoutouts"><input type="hidden" name="on" value="${p.shoutouts ? "0" : "1"}">
 <p class="small">${p.shoutouts ? "When you reach something big (an idea shipped, a high rank, a secret toy), Zyper cheers in our Discord's #general and mentions you." : "Zyper does not name you on Discord."}</p>
 <button class="btn" type="submit">${p.shoutouts ? "Turn shout-outs off" : "Turn shout-outs on"}</button></form></div>
-<div class="box"><h3>How you sign in</h3><ul class="signins">${ids.map(i => html`<li>${NAMES[i.provider]}${i.login ? html` <span class="small">${i.login}</span>` : ""}</li>`)}</ul>
-${ready(env).filter(x => !have.has(x)).map(x => html`<a class="btn small" href="${`/board/signin/${x}?link=1&return=%2Fboard%2Fme`}">Add ${NAMES[x]}</a>`)}</div>
+<div class="box"><h3>How you sign in</h3><ul class="ways">${ids.map(i => html`<li class="way"><span class="${`wayic ${i.provider}`}">${LOGO[i.provider]}</span><span class="wayname"><b>${NAMES[i.provider]}</b>${i.login ? html`<small>${i.login}</small>` : ""}</span><span class="linked">${px("check")}Linked</span></li>`)}</ul>
+${(w => w.length ? html`<h4>Add another way</h4><div class="addways">${w.map(x => html`<a class="${`sso small ${x}`}" href="${`/board/signin/${x}?link=1&return=%2Fboard%2Fme`}">${LOGO[x]}<span>${NAMES[x]}</span></a>`)}</div>
+<p class="small">Each way signs you in to this same account.</p>` : "")(ready(env).filter(x => !have.has(x)))}</div>
 <div class="box"><form method="post" action="/board/signout"><button class="btn" type="submit">Sign out</button></form>
 <p class="small"><a href="/board/privacy">What the board keeps</a></p>
 <p class="danger"><a href="/board/me/delete">Delete my account</a></p></div>
