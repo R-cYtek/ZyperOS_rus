@@ -883,3 +883,6 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .relas { display: inline-flex; gap: 6px; align-items: center; }
 .relas input { width: 7.5ch; }
 .vdone b { white-space: nowrap; }
+.vdone .bar { flex: 1 1 auto; min-width: 60px; max-width: 280px; }
+.vdone b { flex: none; }
+@media (max-width: 420px) { .ans { gap: 5px; } .ans button { padding: 0 11px; font-size: 14px; } .test { padding: 10px; gap: 8px; grid-template-columns: 30px minmax(0, 1fr); } }
