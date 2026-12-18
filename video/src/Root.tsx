@@ -19,6 +19,7 @@ import { H as TU_H, TrimUILaunch, TrimUILaunchProps, W as TU_W } from "./trimui/
 import { TU, TU2 } from "./trimui/timeline";
 import { H as R112_H, Reddit112, Reddit112Props, W as R112_W } from "./r112/Reddit112";
 import { R112, R112B } from "./r112/timeline";
+import { TH as R112_TH, Thumb112, TW as R112_TW } from "./r112/Thumb";
 
 /** The footage index (video/footage/takes.py) and the device's screen rect (video/device) */
 const load = async () => {
@@ -133,5 +134,7 @@ export const Root: React.FC = () => (
     {/* ZyperOS and 1.1.2, for r/SBCGaming: the TrimUI room and the handhelds on shelves, 4:5 (src/r112) */}
     <Composition id="Reddit112" component={Reddit112} durationInFrames={R112.total} fps={FPS} width={R112_W}
       height={R112_H} defaultProps={{ footage: {} } as Reddit112Props} calculateMetadata={r112Meta} />
+    {/* Its YouTube thumbnail, 1280x720 */}
+    <Still id="Thumb112" component={Thumb112} width={R112_TW} height={R112_TH} />
   </>
 );
