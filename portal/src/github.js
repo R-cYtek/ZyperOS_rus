@@ -32,8 +32,32 @@ async function verify(req, env, body) {
   return d === 0;
 }
 
-const gh = (env, path) => fetch(`https://api.github.com/repos/${env.REPO || "tarikbc/ZyperOS"}${path}`,
-  { headers: { Authorization: "Bearer " + env.GITHUB_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "zyper-board" } });
+const gh = (env, path, init = {}) => fetch(`https://api.github.com/repos/${env.REPO || "tarikbc/ZyperOS"}${path}`,
+  { headers: { Authorization: "Bearer " + env.GITHUB_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "zyper-board" }, ...init });
+
+// The repository's stars and contributors (people, not bots), for the
+// README's numbers (src/readme.js); null for what GitHub did not answer
+export async function repoCounts(env) {
+  if (!env.GITHUB_TOKEN) return { stars: null, contributors: null };
+  const get = async path => {
+    try {
+      // A slow GitHub must not hold the timer
+      const r = await gh(env, path, { signal: AbortSignal.timeout(Number(env.GITHUB_TIMEOUT_MS) || 5000) });
+      return r.status === 204 ? [] : r.ok ? await r.json() : null;
+    } catch { return null; }
+  };
+  const repo = await get("");
+  const stars = repo && Number.isInteger(repo.stargazers_count) ? repo.stargazers_count : null;
+  let contributors = 0;
+  // 100 a page, 1,000 at most
+  for (let page = 1; page <= 10; page++) {
+    const list = await get(`/contributors?per_page=100&page=${page}`);
+    if (!Array.isArray(list)) { contributors = null; break; }
+    contributors += list.filter(u => u && u.type === "User").length;
+    if (list.length < 100) break;
+  }
+  return { stars, contributors };
+}
 
 async function countedReleases(env) {
   const r = await gh(env, "/releases?per_page=50");

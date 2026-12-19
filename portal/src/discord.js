@@ -122,6 +122,15 @@ export async function refreshMod(env, personId) {
 
 export const seasonRoles = async env => (await getSetting(env.DB, "season_holders")) || [];
 
+// How many people are in Zyper's server, for the README's numbers
+// (src/readme.js); null without a server set, or when Discord does not answer
+export async function memberCount(env) {
+  if (!ready(env)) return null;
+  const g = await api(env, "GET", `/guilds/${env.DISCORD_GUILD_ID}?with_counts=true`);
+  const n = g && g.approximate_member_count;
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
 // A final release: the thank-you post, and the season role to its top 3
 export async function releaseThanks(env, ctx, version, thanks) {
   const db = env.DB;
