@@ -514,7 +514,7 @@ int main(void)
 		CHECK(role_is("device", 0), "a host with the computer's session still on the cable");
 		from = log_end();
 		g_want = -1;
-		usblink_port_start();             /* the next launcher's start */
+		usblink_port_start(false);             /* the next launcher's start */
 		plat_usb_peer();
 		CHECK(role_is("host", 500), "the next launcher's start did not bring the port back to host");
 		CHECK(logged("5V on", from, 500), "the 5 V not on again after the restart");
@@ -588,6 +588,61 @@ int main(void)
 		      at("5V on", from) > c,
 		      "not the launcher gone, the drive bound, unbound, then host and 5 V on (%d %d %d)", a, b, c);
 		CHECK(at("5V on", from) == at("5V on", b), "the 5 V on before usbdrive let go");
+	}
+
+	printf("  SSH over USB: kept by launch.sh's id through File Transfer, the launcher's exit and restart:\n");
+	{
+		pid_t sh;
+		int st = 0;
+
+		g_want = -1;
+		sh = fork();
+		if (sh == 0) {
+			/* launch.sh: two launchers, one after the other */
+			char hold[32];
+			int bad = 0;
+			pid_t l = fork();
+
+			if (l == 0) {
+				int b = 0;
+
+				usblink_port_start(true);     /* the setting on at its start */
+				if (!role_is("device", 500)) b |= 1;
+				usblink_for_transfer();       /* File Transfer opens and closes */
+				usblink_after_transfer(NULL);
+				if (access(g_hold, F_OK) != 0 || !usbport_kept()) b |= 2;
+				_exit(b);                     /* the launcher leaves (a port, a restart) */
+			}
+			waitpid(l, &st, 0);
+			if (!WIFEXITED(st) || WEXITSTATUS(st)) bad |= WIFEXITED(st) ? WEXITSTATUS(st) : 64;
+			ms(60);
+			get(g_hold, hold, sizeof hold);
+			if (atol(hold) != (long)getpid()) bad |= 4;
+			if (!role_is("device", 0)) bad |= 8;
+			l = fork();
+			if (l == 0) {
+				int b = 0;
+
+				usblink_port_start(true);     /* the next launcher: taken over, not let go */
+				if (!usbport_kept() || !usbport_held()) b |= 16;
+				if (!role_is("device", 0)) b |= 32;
+				usbport_keep(false);          /* the switch turned off */
+				if (access(g_hold, F_OK) == 0) b |= 64;
+				_exit(b);
+			}
+			waitpid(l, &st, 0);
+			if (!WIFEXITED(st) || WEXITSTATUS(st)) bad |= WIFEXITED(st) ? WEXITSTATUS(st) : 64;
+			_exit(bad);
+		}
+		waitpid(sh, &st, 0);
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 1), "SSH over USB did not make the port a device");
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 2), "File Transfer's close let the kept port go");
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 4), "the kept hold is not launch.sh's id");
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 8), "a host after the launcher left, the port kept");
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 16), "the next launcher did not take the kept hold over");
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 32), "a host at the next launcher's start, the port kept");
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 64), "SSH over USB off left the hold");
+		CHECK(role_is("host", 500), "not a host after SSH over USB was turned off");
 	}
 
 	printf("  usbrole restarted while File Transfer holds the port: still held:\n");
