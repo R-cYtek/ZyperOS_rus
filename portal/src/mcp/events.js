@@ -95,9 +95,11 @@ export async function eventsStream(env, person, p, rpcId) {
   if (s.error) return s;
   const tick = Number(env.MCP_EVENTS_TICK_MS) || 15000, life = Number(env.MCP_STREAM_MS) || 15 * 60000;
   const slot = `stream:${person.id}:${crypto.randomUUID()}`;
-  const open = (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_rate WHERE k LIKE ? AND until > ?").bind(`stream:${person.id}:%`, Date.now()).first()).n;
-  if (open >= MAX_STREAMS) return { error: { code: -32025, message: `${MAX_STREAMS} event streams are open for you already. Close one first.`, data: { limit: MAX_STREAMS } } };
-  await env.DB.prepare("INSERT INTO mcp_rate (k, n, until) VALUES (?, 1, ?)").bind(slot, Date.now() + life + 60000).run();
+  // The count and the claim in one statement, so streams opened at once cannot both pass
+  const got = await env.DB.prepare(`INSERT INTO mcp_rate (k, n, until) SELECT ?1, 1, ?2
+      WHERE (SELECT COUNT(*) FROM mcp_rate WHERE k LIKE ?3 AND until > ?4) < ?5 RETURNING k`)
+    .bind(slot, Date.now() + life + 60000, `stream:${person.id}:%`, Date.now(), MAX_STREAMS).first();
+  if (!got) return { error: { code: -32025, message: `${MAX_STREAMS} event streams are open for you already. Close one first.`, data: { limit: MAX_STREAMS } } };
   const minHb = Number(env.MCP_HEARTBEAT_MIN_MS) || 5000;
   const hb = Math.max(minHb, Math.min(60000, Number(p.heartbeatMs) || 30000));
   const meta = { "io.modelcontextprotocol/subscriptionId": rpcId };
