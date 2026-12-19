@@ -20,7 +20,10 @@ command = "node tools/gen-header.mjs"
 [assets]
 directory = "public"
 binding = "ASSETS"
-run_worker_first = true
+# The Board's own files (public/board/*) go straight from the edge; the Worker
+# runs only for what is not a file. With Smart Placement the Worker runs by
+# the database, so a file sent through it would cross the ocean too.
+run_worker_first = false
 
 # Run the Worker beside its database (D1 is in Eastern North America), so a
 # page's reads take milliseconds each, not a round trip from the visitor's

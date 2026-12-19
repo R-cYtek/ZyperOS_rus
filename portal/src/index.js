@@ -7,6 +7,7 @@ import { findSimilar, indexMissing } from "./meaning.js";
 import { over } from "./limits.js";
 import { withBoardHeader, sameOrigin, redirect, cookies } from "./http.js";
 import { withContext } from "./ctx.js";
+import { getSetting, pagesChanged } from "./db.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
 import { shortReport } from "./pages/new.js";
@@ -164,12 +165,18 @@ const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 // kept for PAGE_CACHE_SECONDS, so a visitor after another reads no database.
 // Only with no Board cookie at all: a signed-in person, and one with a
 // message to show (zb_ok), always gets a live page.
+// The key carries the pages' version (settings.page_v), which every change
+// moves on (pagesChanged): a hidden item, a take-down or a block is gone for
+// visitors at once, in the list and on its page, not a minute later.
 const CACHED = /^\/board(\/(\d+|pack))?$/;
-function cacheKey(req, env, url) {
-  if (!(Number(env.PAGE_CACHE_SECONDS) > 0) || req.method !== "GET" || !CACHED.test(url.pathname)) return null;
+const cacheSeconds = env => Math.min(Number(env.PAGE_CACHE_SECONDS) || 0, 300);
+async function cacheKey(req, env, url) {
+  if (!(cacheSeconds(env) > 0) || req.method !== "GET" || !CACHED.test(url.pathname)) return null;
   const c = cookies(req);
   if (c.zb_s || c.zb_ok) return null;
-  return new Request(url.toString(), { method: "GET" });
+  const v = (await getSetting(env.DB, "page_v").catch(() => null)) || "0";
+  const k = new URL(url); k.searchParams.set("__pv", v);
+  return new Request(k.toString(), { method: "GET" });
 }
 
 const board = {
@@ -182,7 +189,7 @@ const board = {
     // GitHub's webhook and the import carry their own proof (a signature, a token)
     if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|admin\/past|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return page({ title: "Not from the Board", status: 403, person: null, body: html`<h1>That did not come from the Board</h1><p class="sub">Go back to the Board's page and try again from there.</p><p><a href="/board">Back to the Board</a></p>` });
     // A signed-out visitor's page, kept for a moment (PAGE_CACHE_SECONDS)
-    const key = cacheKey(req, env, url);
+    const key = await cacheKey(req, env, url);
     if (key) {
       const hit = await caches.default.match(key);
       if (hit) { const r = new Response(hit.body, hit); r.headers.set("cache-control", "no-cache"); r.headers.set("x-board-cache", "hit"); return r; }
@@ -201,9 +208,15 @@ const board = {
       }
       return notFound();
     });
+    // A change that went through makes the kept pages old: a signed-in
+    // person's, or GitHub's and an import's with their proof checked (a bad
+    // one is a 401). A signed-out visitor's post, or one sent to sign in
+    // first, changes nothing and moves nothing.
+    if (req.method !== "GET" && req.method !== "HEAD" && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "")
+      && (person || /^\/board\/(hooks\/github|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env);
     if (key && res.status === 200 && !res.headers.has("set-cookie") && /^text\/html/.test(res.headers.get("content-type") || "")) {
       const copy = new Response(res.clone().body, res);
-      copy.headers.set("cache-control", `max-age=${Number(env.PAGE_CACHE_SECONDS)}`);
+      copy.headers.set("cache-control", `max-age=${cacheSeconds(env)}`);
       ctx.waitUntil(caches.default.put(key, copy));
     }
     return res;
