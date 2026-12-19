@@ -81,11 +81,10 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   if (!canSee(r, p)) return notFound();
   const show = url && url.searchParams.get("show") === "comments" ? "comments" : "all";
   // The page's parts read the database at once, not one after another
-  const [entries, done, ready, pics, logs, asked, ask, take, takeEnd, also, choices] = await Promise.all([
-    stream(env, r, p, { show }), doneBlock(env, r, p), readyBlock(env, r, p), mediaBlock(env, r, p),
+  const [entries, work, ready, pics, logs, asked, ask, take, takeEnd, also, choices] = await Promise.all([
+    stream(env, r, p, { show }), doneBlock(env, r, p).then(done => workParts(env, r, p, done)), readyBlock(env, r, p), mediaBlock(env, r, p),
     logsBlock(env, r, p), askBlock(env, r, p), askForm(env, r, p), takeBlock(env, r, p, "top"), takeBlock(env, r, p, "end"), mergedHere(env.DB, id),
     p && p.roles.has("maint") ? planChoices(env) : []]);
-  const work = await workParts(env, r, p, done);
   const follows = r.followed || (p && r.person_id === p.id);
   let sent = "";
   const joined = url && Number(url.searchParams.get("joined"));

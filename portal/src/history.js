@@ -77,7 +77,8 @@ export async function stream(env, r, p, { show = "all" } = {}) {
     r.person_id ? db.prepare("SELECT id, blocked FROM people WHERE id = ?").bind(r.person_id).first() : null,
   ]);
   const out = [];
-  const add = (e, seq) => out.push({ ...e, _o: ORDER[e.kind], _s: seq });
+  const add = (e, seq) => { e._o = ORDER[e.kind]; e._s = seq; out.push(e); };
+  const together = new Map();
   for (const c of coms) add({ kind: "comment", at: c.created_at, who: c.name, text: "", via: null, comment: { ...c, pics: cpics.filter(m => m.comment_id === c.id) } }, c.id);
   if (show !== "comments") {
     let step = null;
@@ -87,10 +88,24 @@ export async function stream(env, r, p, { show = "all" } = {}) {
     }
     const mayOld = ownerId => team || !!(p && ownerId && p.id === ownerId);
     const itemOwner = owner && !owner.blocked ? owner.id : null;
+    // An item's title and text translated at once are one line
     eds.forEach((e, n) => {
       const key = x => `${x.field}:${x.comment_id || 0}`;
       // A comment's translation shows in its own card
       if (e.kind === "translate" && e.comment_id) return;
+      if (e.kind === "translate") {
+        const editedLater = eds.slice(n + 1).some(x => x.kind === "edit" && key(x) === key(e));
+        const shows = !editedLater || mayOld(itemOwner);
+        const lang = r.lang && /^[a-z]{2}$/.test(r.lang) && r.lang !== "en" ? langName(r.lang) : "another language";
+        let line = together.get(e.created_at);
+        if (!line) {
+          line = { kind: "edit", at: e.created_at, who: null, field: e.field, edit: "translate", via: e.via || null, text: `Translated from ${lang}`, parts: [] };
+          together.set(e.created_at, line);
+          add(line, e.id);
+        }
+        if (shows) line.parts.push(e);
+        return;
+      }
       const editedLater = eds.slice(n + 1).some(x => x.kind === "edit" && key(x) === key(e));
       const ownerId = e.comment_id ? (e.c_blocked ? null : e.c_person) : itemOwner;
       const shows = e.kind === "translate" && !editedLater ? true : mayOld(ownerId);
@@ -108,10 +123,16 @@ export async function stream(env, r, p, { show = "all" } = {}) {
     let seq = 0;
     for (const g of groups.values()) {
       const [one, many] = FILES[g.kind];
-      add({ kind: "files", at: g.created_at, who: g.who || null, via: null, text: `added ${g.n === 1 ? one : `${g.n} ${many}`}`,
+      // Who sent a log shows only to those who may open logs, and to the sender
+      const named = g.kind !== "log" || logsOk || !!(p && p.id === g.person_id);
+      add({ kind: "files", at: g.created_at, who: named ? g.who || null : null, via: null, text: `added ${g.n === 1 ? one : `${g.n} ${many}`}`,
         ...(g.kind === "log" && logsOk && g.names.length ? { title: g.names.join(", ") } : {}) }, seq++);
     }
     ints.forEach((i, n) => add({ kind: "interest", at: i.created_at, who: i.name, via: null, text: "is interested" }, n));
+  }
+  for (const line of together.values()) {
+    if (line.parts.length) { line.old = line.parts.map(x => x.old).join("\n\n"); line.neu = line.parts.map(x => x.new).join("\n\n"); }
+    delete line.parts;
   }
   out.sort((a, b) => a.at - b.at || a._o - b._o || a._s - b._s);
   return out.map(({ _o, _s, ...e }) => e);

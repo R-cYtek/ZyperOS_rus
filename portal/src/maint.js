@@ -326,7 +326,6 @@ export async function markCrash(req, env, ctx, id) {
   const p = await maint(req, env);
   if (!p) return notFound();
   const r = await env.DB.prepare("UPDATE requests SET crash = 1 WHERE id = ? AND kind = 'bug' AND crash = 0 RETURNING person_id").bind(id).first();
-  if (r) await addEvent(env.DB, id, "It was a crash", p.id);
   if (r && r.person_id && r.person_id !== p.id) await giveToy(env, ctx, r.person_id, "duck", `req:${id}`);
   return done(`/board/${id}`, "saved");
 }

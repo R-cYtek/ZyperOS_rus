@@ -68,7 +68,7 @@ describe("history lines", () => {
     const t = await pid("tarik");
     const ev = (await env.DB.prepare("SELECT text, person_id FROM events WHERE request_id = ? AND text NOT IN ('Accepted', 'Set by the test') ORDER BY id").bind(id).all()).results;
     expect(ev.map(e => e.text)).toEqual(['Done means: added "Boots in 10 s"', 'Done means: ticked "Boots in 10 s"', 'Done means: unticked "Boots in 10 s"', 'Done means: removed "Boots in 10 s"',
-      "Area: Site", "Needs design", "Design is agreed", "It was a crash"]);
+      "Area: Site", "Needs design", "Design is agreed"]);
     expect(ev.every(e => e.person_id === t)).toBe(true);
   });
 });
@@ -184,6 +184,37 @@ describe("stream", () => {
   });
   it("wordDiff", () => {
     expect(wordDiff("His speaker only works", "The speaker only works")).toEqual([{ op: "-", text: "His" }, { op: "+", text: "The" }, { op: "=", text: "speaker only works" }]);
+  });
+});
+
+describe("stream: review fixes", () => {
+  it("a log's sender is named only to people who may open logs, and to the sender", async () => {
+    const team = await viewer("tarik", { github: "tarikbc", maint: true }), voter = await viewer("vic");
+    const bob = await viewer("bob");
+    const id = await request({ status: "accepted" });
+    await file(id, bob.id, "log", T, { name: "l.tar.gz" });
+    const r = await env.DB.prepare("SELECT * FROM requests WHERE id = ?").bind(id).first();
+    const who = async p => (await stream(env, r, p)).find(e => e.kind === "files").who;
+    expect(await who(null)).toBe(null);
+    expect(await who(voter)).toBe(null);
+    expect(await who(bob)).toBe("bob");
+    expect(await who(team)).toBe("bob");
+  });
+  it("a translation of the title and the text at once is one line", async () => {
+    const id = await request({});
+    await env.DB.prepare("UPDATE requests SET lang = 'pt' WHERE id = ?").bind(id).run();
+    await ed(id, { at: T, kind: "translate", field: "title", old: "Título", neu: "Title", via: "Workers AI" });
+    await ed(id, { at: T, kind: "translate", field: "body", old: "Texto", neu: "Text", via: "Workers AI" });
+    const r = await env.DB.prepare("SELECT * FROM requests WHERE id = ?").bind(id).first();
+    const lines = (await stream(env, r, null)).filter(e => e.kind === "edit");
+    expect(lines.length).toBe(1);
+    expect(lines[0].old).toBe("Título\n\nTexto");
+  });
+  it("It was a crash stays a secret: no public history line", async () => {
+    const id = await request({ status: "accepted", kind: "bug" });
+    const [c] = await tarik();
+    await call(`/board/${id}/crash`, { method: "POST", cookie: c, form: {} });
+    expect(await (await call(`/board/${id}`)).text()).not.toContain("It was a crash");
   });
 });
 
