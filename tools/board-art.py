@@ -11,9 +11,13 @@ that he has (DESIGN.md 10.1). Writes:
                                         leader
     res/readme/board-step-*.png         the blog's five steps of an item:
                                         new, board, progress, test, released
+    res/readme/community-*.png          the README's community numbers, a
+                                        thing each: cards (written), talk
+                                        (on Discord), star (GitHub stars),
+                                        paw (contributors, the pack)
 
-The PNGs are transparent, 3 px a cell, crisp on the blog's light and dark
-grounds.
+The PNGs are transparent, crisp on light and dark grounds: the steps 3 px a
+cell, the community's 5.
 
     python3 tools/board-art.py            write them
     python3 tools/board-art.py --check    fail if what is written is stale
@@ -30,6 +34,7 @@ import pixelart as px  # noqa: E402
 
 ROOT = px.ROOT
 STEPS = ("new", "board", "progress", "test", "released")
+COMMUNITY = ("cards", "talk", "star", "paw")
 # The ranks in order, as RANKS in portal/src/bones.js
 RANK_ART = ("pup", "barker", "fetcher", "tracker", "guard", "leader")
 
@@ -56,6 +61,8 @@ def outputs():
         yield ROOT / f"portal/public/board/rank-{name}.svg", px.svg(px.outlined(px.load(f"ranks/{name}"))).encode()
     for name in STEPS:
         yield ROOT / f"res/readme/board-step-{name}.png", px.png(px.outlined(px.load(f"things/step-{name}")), 3)
+    for name in COMMUNITY:
+        yield ROOT / f"res/readme/community-{name}.png", px.png(px.outlined(px.load(f"things/community-{name}")), 5)
 
 
 def main():
@@ -69,7 +76,7 @@ def main():
             path.write_bytes(data)
     if stale:
         raise SystemExit("board-art: stale, run tools/board-art.py: " + ", ".join(stale))
-    print("board-art: " + ("up to date" if check else "dev-art.svg and the blog's board-step-*.png"))
+    print("board-art: " + ("up to date" if check else "dev-art.svg, the blog's board-step-*.png and the README's community-*.png"))
 
 
 if __name__ == "__main__":

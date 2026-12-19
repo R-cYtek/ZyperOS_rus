@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, request, vote, person } from "./helpers.js";
 import { boardNow, boardNowSvg, layout, communitySvg, communityNumbers, refreshCommunity, fitLines, short, clean } from "../src/readme.js";
+import { COMMUNITY_ART } from "../src/gen/readme-art.js";
 import worker from "../src/index.js";
 
 beforeEach(wipe);
@@ -190,6 +191,13 @@ describe("the community's numbers", () => {
     expect(n.discord).toBeNull();
     expect(n.stars).toBe(93);
     expect(communitySvg(n).match(/>–</g)).toHaveLength(1);
+  });
+  it("draw each tile with its thing: an SD card, a speech bubble, a star and a paw, in that order", () => {
+    const svg = communitySvg({ cards: "3.7k", discord: 379, stars: 93, contributors: 10 }, "dark");
+    const art = [...svg.matchAll(/<image [^>]*href="([^"]+)"/g)].map(m => m[1]);
+    expect(art).toEqual(["cards", "talk", "star", "paw"].map(k => COMMUNITY_ART[k].href));
+    expect(art.every(h => h.startsWith("data:image/png;base64,"))).toBe(true);
+    expect([...svg.matchAll(/font-size="22"[^>]*>([^<]+)</g)].map(m => m[1])).toEqual(["Cards written", "On Discord", "GitHub stars", "Contributors"]);
   });
   it("are asked for on the Board's timer, on the hour's first tick", async () => {
     const tick = async (h, m) => worker.scheduled({ cron: "*/15 * * * *", scheduledTime: Date.UTC(2026, 11, 20, h, m) }, E(), { waitUntil() {} });

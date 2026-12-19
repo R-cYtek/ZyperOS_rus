@@ -19,7 +19,7 @@
 import lexend from "./gen/fonts/lexend.ttf";
 import lexendSemi from "./gen/fonts/lexend-semibold.ttf";
 import { ZYPER } from "./gen/zyper.js";
-import { THEMES, STEP_ART } from "./gen/readme-art.js";
+import { THEMES, STEP_ART, COMMUNITY_ART } from "./gen/readme-art.js";
 import { svgPng } from "./card.js";
 import { glyphPath } from "./pages/pixel.js";
 import { KIND } from "./pages/parts.js";
@@ -293,20 +293,24 @@ export async function refreshCommunity(env, at = Date.now()) {
   return true;
 }
 
-const CW = 1280, CH = 230, TILE = 305, TGAP = 20;
+// Each tile: its thing (res/pixel/things/community-*, 5 px a cell) in a
+// column of its own on the left, the number and its label beside it
+const CW = 1280, CH = 230, TILE = 305, TGAP = 20, ART_X = 24, ART_W = 90, TEXT_X = ART_X + ART_W + 20;
 export function communitySvg(n, theme = "light") {
   const c = THEMES[theme] || THEMES.light;
-  const tiles = [[typeof n.cards === "string" ? n.cards : short(n.cards), "Cards written"], [short(n.discord), "On Discord"],
-    [short(n.stars), "GitHub stars"], [short(n.contributors), "Contributors"]];
+  const tiles = [[typeof n.cards === "string" ? n.cards : short(n.cards), "Cards written", "cards"],
+    [short(n.discord), "On Discord", "talk"], [short(n.stars), "GitHub stars", "star"],
+    [short(n.contributors), "Contributors", "paw"]];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}">
 <g font-family="Lexend">
-${tiles.map(([value, label], i) => {
-    const x = i * (TILE + TGAP), [, main, k] = String(value || "–").match(/^(.*?)(k?)$/);
-    // A number wider than its tile is drawn smaller
-    const width = measure(main, 76, 600) + (k ? 4 + measure(k, 38, 600) : 0), s = Math.min(1, (TILE - 48) / width);
+${tiles.map(([value, label, thing], i) => {
+    const x = i * (TILE + TGAP), [, main, k] = String(value || "–").match(/^(.*?)(k?)$/), art = COMMUNITY_ART[thing];
+    // A number wider than its room is drawn smaller
+    const width = measure(main, 76, 600) + (k ? 4 + measure(k, 38, 600) : 0), s = Math.min(1, (TILE - TEXT_X - 22) / width);
     return `<rect x="${x + 1}" y="1" width="${TILE - 2}" height="${CH - 2}" rx="23" fill="${c.surface}" stroke="${c.edge}" stroke-width="2"/>
-<text x="${(x + (TILE - width * s) / 2).toFixed(1)}" y="125" font-size="${(76 * s).toFixed(1)}" font-weight="600" fill="${value ? c.text : c["text-dim"]}">${esc(main)}${k ? `<tspan dx="${(4 * s).toFixed(1)}" font-size="${(38 * s).toFixed(1)}" fill="${c["accent-ink"]}">${k}</tspan>` : ""}</text>
-<text x="${x + TILE / 2}" y="168" text-anchor="middle" font-size="22" fill="${c["text-soft"]}">${label}</text>`;
+<image x="${x + ART_X + (ART_W - art.w) / 2}" y="${(CH - art.h) / 2}" width="${art.w}" height="${art.h}" image-rendering="optimizeSpeed" href="${art.href}"/>
+<text x="${x + TEXT_X}" y="120" font-size="${(76 * s).toFixed(1)}" font-weight="600" fill="${value ? c.text : c["text-dim"]}">${esc(main)}${k ? `<tspan dx="${(4 * s).toFixed(1)}" font-size="${(38 * s).toFixed(1)}" fill="${c["accent-ink"]}">${k}</tspan>` : ""}</text>
+<text x="${x + TEXT_X + 2}" y="160" font-size="22" fill="${c["text-soft"]}">${label}</text>`;
   }).join("\n")}
 </g>
 </svg>`;
