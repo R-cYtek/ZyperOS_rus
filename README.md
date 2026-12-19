@@ -257,6 +257,8 @@ ZyperOS is named after **Zyper**, my dog, who passed away. He was quick, light o
 
 The name is also two words in one: **zippy** and **hyper**. Games start the moment you press A, the menus never make you wait, and the whole system is small enough to come up in about two seconds.
 
+<br clear="right">
+
 ## <img src="site/pixel/icons/folder.png" height="20" alt="">&nbsp;Credits
 
 ZyperOS stands on other people's work:
