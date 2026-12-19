@@ -186,17 +186,19 @@ ICONS['paw'] = (lit(paw), {**LIME, '#': '#3f5212'})
 
 # Discord's mark on cells, white on its blurple, on a rounded tile lit as the
 # kit lights its icons: for the README's Discord numbers, beside the site's
-# own icons. The mark is Discord's: its two eyes, the ears and the feet
+# own icons. The mark as Discord draws it: a domed head with its two points,
+# the oval eyes, the smile's upturned corners and the feet
 tile = same_both_sides(["." * 20, "...XXXXXXXXXXXXXX...", "..XXXXXXXXXXXXXXXX.."] + [".XXXXXXXXXXXXXXXXXX."] * 14 +
                        ["..XXXXXXXXXXXXXXXX..", "...XXXXXXXXXXXXXX...", "." * 20])
-clyde = ["..XX......XX..", ".XXXXXXXXXXXX.", "XXXXXXXXXXXXXX", "XXXX..XX..XXXX", "XXXX..XX..XXXX",
-         "XXXX..XX..XXXX", "XXXXXXXXXXXXXX", "XXXXXXXXXXXXXX", ".XXXX....XXXX.", "..XX......XX.."]
+clyde = ["....X....X....", "..XXXXXXXXXX..", ".XXXXXXXXXXXX.", ".XXXXXXXXXXXX.", "XXXX..XX..XXXX",
+         "XXXX..XX..XXXX", "XXXX..XX..XXXX", "XXXXXXXXXXXXXX", "XXX.XXXXXX.XXX", ".XXX......XXX.",
+         "...X......X..."]
 assert all(r == r[::-1] for r in clyde)
 g = lit(tile)
 for y, r in enumerate(clyde):
     for x, v in enumerate(r):
         if v == "X":
-            g.px(3 + x, 5 + y, 'D')
+            g.px(3 + x, 4 + y, 'D')
 ICONS['discord'] = (g, {'#': '#262b78', 'A': '#8c94f7', 'B': '#5865f2', 'C': '#4148c0', 'D': '#ffffff'})
 
 # The kit's own two (video/src/kit/icons.ts), as Tarik picked them for the videos
