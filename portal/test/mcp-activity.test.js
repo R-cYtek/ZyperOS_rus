@@ -15,8 +15,11 @@ describe("activity", () => {
     await call(`/board/${id}/interest`, { method: "POST", cookie: d });
     await tool(tok, s.id, "activity");
     const ana = await person("ana");
-    await at("INSERT INTO comments (request_id, person_id, body, created_at) VALUES (?, ?, ?, ?)", id, ana, "I can test it on my Brick.\nSecond line", Date.now() + 5);
-    await at("INSERT INTO comments (request_id, person_id, body, created_at) VALUES (?, ?, ?, ?)", id, did, "My own note", Date.now() + 6);
+    // Written after the call that set the marker, at the real time
+    await new Promise(r => setTimeout(r, 2));
+    await at("INSERT INTO comments (request_id, person_id, body, created_at) VALUES (?, ?, ?, ?)", id, ana, "I can test it on my Brick.\nSecond line", Date.now());
+    await at("INSERT INTO comments (request_id, person_id, body, created_at) VALUES (?, ?, ?, ?)", id, did, "My own note", Date.now());
+    await new Promise(r => setTimeout(r, 2));
     const r = await tool(tok, s.id, "activity");
     expect(r.data.items).toHaveLength(1);
     expect(r.data.items[0]).toMatchObject({ id, title: "A photo viewer", why: ["interested"] });
