@@ -28,7 +28,7 @@ describe("a reporter with no Board account hears on Discord", () => {
     expect(sent[0].to).toBe(DID);
     expect(sent[0].content).toContain("Accepted. Your request is on the board now.");
     expect(sent[0].content).toContain(`https://zyperos.com/board/${id}`);
-    expect(sent[0].content).toContain("Sign in to the Board with Discord to follow it");
+    expect(sent[0].content).toContain("Sign in to the Board with Discord to follow it, or to turn these messages off");
   });
   it("not when the post has a Board account (that one hears as before), nor from GitHub", async () => {
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
@@ -45,9 +45,16 @@ describe("a reporter with no Board account hears on Discord", () => {
     const { notify } = await import("../src/notify.js");
     const id = await request({ status: "accepted", origin_provider: "discord", origin_id: DID });
     const waits = [];
-    await notify({ ...env, DISCORD_TOKEN: "b", ORIGIN: "https://zyperos.com" }, { waitUntil: p => waits.push(p) }, id, "Released in 1.1.3.", { to: "followers" });
+    await notify({ ...env, DISCORD_TOKEN: "b", ORIGIN: "https://zyperos.com" }, { waitUntil: p => waits.push(p) }, id, "Released in 1.1.3.", { to: "followers", origin: true });
     await Promise.all(waits);
     expect(sent).toHaveLength(1);
     expect(sent[0].content).toContain("Released in 1.1.3.");
   });
+  it("never for a notice that names someone else, such as a claim", async () => {
+    const id = await request({ status: "accepted", origin_provider: "discord", origin_id: DID });
+    const [d] = await signedIn("dev", { github: "dev" });
+    await call(`/board/${id}/claim`, { method: "POST", cookie: d, envOver: { DISCORD_TOKEN: "b" } });
+    expect(sent).toHaveLength(0);
+  });
 });
+

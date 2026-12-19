@@ -8,7 +8,7 @@ import { now } from "./db.js";
 
 // to: 'reporter' | 'followers' | 'claimers' | a person id | an array of those.
 // The person whose action it was is not told about it.
-export async function notify(env, ctx, requestId, text, { to = "followers", actor = 0 } = {}) {
+export async function notify(env, ctx, requestId, text, { to = "followers", actor = 0, origin = false } = {}) {
   const db = env.DB, ids = new Set();
   for (const t of [].concat(to)) {
     let rows = [];
@@ -21,12 +21,14 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
   ids.delete(actor);
   // A reporter with no Board account, whose post is linked to their Discord
   // account (Zyper's forms, the imports): a DM with the link, and how to
-  // follow it, for what a reporter or a follower hears
-  if ([].concat(to).some(t => t === "reporter" || t === "followers")) {
+  // follow it or stop these, only for the steps that pass origin (Accepted,
+  // Closed, Merged, Ready to test, Released: the maintainers' and the
+  // releases' own words, never another person's name)
+  if (origin) {
     const o = await db.prepare("SELECT origin_id FROM requests WHERE id = ? AND person_id IS NULL AND origin_provider = 'discord'").bind(requestId).first();
     if (o && /^\d{15,25}$/.test(String(o.origin_id)) && env.DISCORD_TOKEN) {
       const link = `${env.ORIGIN}/board/${requestId}`;
-      ctx.waitUntil(discordMessage(env, String(o.origin_id), `${plain(text)}\n${link}\nSign in to the Board with Discord to follow it and hear each step: ${env.ORIGIN}/board/signin`).catch(() => {}));
+      ctx.waitUntil(discordMessage(env, String(o.origin_id), `${plain(text)}\n${link}\nSign in to the Board with Discord to follow it, or to turn these messages off: ${env.ORIGIN}/board/signin`).catch(() => {}));
     }
   }
   if (!ids.size) return [];
