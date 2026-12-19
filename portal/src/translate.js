@@ -3,6 +3,7 @@
 // beside it (orig_title, orig_body) for the page to show. Without the AI
 // (tests, an outage) the text stays as written and the timer tries again.
 import { indexRequest } from "./meaning.js";
+import { TITLE_MAX, BODY_MAX } from "./requests.js";
 
 export const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const SYS = `You translate bug reports and comments for a handheld firmware's issue board into English.
@@ -25,7 +26,8 @@ export async function toEnglish(env, { title = "", body = "" }) {
   }
   if (!out || typeof out !== "object" || !/^[a-z]{2}$/.test(String(out.lang))) return { lang: "?" };
   if (out.lang === "en") return { lang: "en" };
-  const t = title ? String(out.title || "").trim() : "", b = body ? String(out.body || "").trim() : "";
+  // No longer than typed text may be
+  const t = title ? String(out.title || "").trim().slice(0, TITLE_MAX) : "", b = body ? String(out.body || "").trim().slice(0, BODY_MAX) : "";
   if ((title && !t) || (body && !b)) return { lang: "?" };
   return { lang: out.lang, title: t, body: b };
 }
@@ -38,7 +40,7 @@ export async function translateRequest(env, id) {
   if (!e.title) return !!(await env.DB.prepare("UPDATE requests SET lang = ? WHERE id = ? AND lang IS NULL").bind(e.lang, id).run());
   // Only if nobody changed it meanwhile
   const done = await env.DB.prepare(`UPDATE requests SET lang = ?, orig_title = title, orig_body = body, title = ?, body = ?
-    WHERE id = ? AND lang IS NULL AND title = ? AND COALESCE(body, '') = ?`).bind(e.lang, e.title.slice(0, 200), r.body ? e.body : r.body, id, r.title, r.body || "").run();
+    WHERE id = ? AND lang IS NULL AND title = ? AND COALESCE(body, '') = ?`).bind(e.lang, e.title, r.body ? e.body : r.body, id, r.title, r.body || "").run();
   if (done.meta.changes) await indexRequest(env, id);
   return !!done.meta.changes;
 }
