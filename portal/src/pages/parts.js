@@ -38,9 +38,17 @@ export function rowTags(r) {
   return t ? html`<span class="tags">${raw(t)}</span>` : "";
 }
 
+// A phone's short info line (board.css shows it under 520 px, in place of
+// the full one): the status tags, the handheld when it is one, the
+// comments' count with a speech bubble
+const TALK = px("talk");
+function phoneMeta(r) {
+  return html`<span class="pmeta">${rowTags(r)}${r.handheld && r.handheld !== "Every handheld" ? html`<span class="hh">${r.handheld}</span>` : ""}${r.comments ? html`<span class="cm" aria-label="${r.comments === 1 ? "1 comment" : `${r.comments} comments`}">${TALK}${r.comments}</span>` : ""}</span>`;
+}
+
 export function row(r, { dev = false } = {}) {
   const rib = ribbon(r, dev);
   return html`<li class="${rib ? "row rib" : "row"}">${voteButton(r, { from: "board" })}
-<a class="rt" href="${`/board/${r.id}`}"><span class="ti">${r.title}</span>
-<span class="meta">${rowTags(r)}${px(r.kind)}${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.author ? html` · by ${r.author}` : ""}${r.planned_for && ["new", "accepted", "progress", "ready"].includes(r.status) ? html` · for ${r.planned_for}` : ""}${r.comments ? html` · ${r.comments === 1 ? "1 comment" : `${r.comments} comments`}` : ""}</span></a>${rib}</li>`;
+<a class="rt" href="${`/board/${r.id}`}"><span class="ti"><span class="kd">${px(r.kind)}</span>${r.title}</span>
+<span class="meta">${rowTags(r)}${px(r.kind)}${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.author ? html` · by ${r.author}` : ""}${r.planned_for && ["new", "accepted", "progress", "ready"].includes(r.status) ? html` · for ${r.planned_for}` : ""}${r.comments ? html` · ${r.comments === 1 ? "1 comment" : `${r.comments} comments`}` : ""}</span>${phoneMeta(r)}</a>${rib}</li>`;
 }
