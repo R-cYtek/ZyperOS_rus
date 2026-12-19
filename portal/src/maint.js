@@ -1,6 +1,8 @@
 // The maintainer's tools: the New list (accept, merge, close, hide, block)
 // and, on a request, needs design, the area and the "Done means" list.
 import { revokeAllGrants } from "./oauth/consent.js";
+import { editRow } from "./history.js";
+import { context } from "./ctx.js";
 import { findSimilar } from "./meaning.js";
 import { planField } from "./plans.js";
 import { award, giveToy, revokeAll } from "./bones.js";
@@ -168,7 +170,12 @@ export async function saveEdit(req, env, id) {
   // A changed text is read again (src/translate.js), and the original of the
   // old text goes with it, so what a moderator removed stays removed
   const changed = title !== r.title || (body || "") !== (r.body || "");
-  await env.DB.prepare(`UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, board = ?, updated_at = ?${changed ? ", lang = NULL, orig_title = NULL, orig_body = NULL" : ""} WHERE id = ?`).bind(title, body, kind, hh, board, now(), id).run();
+  const who = { requestId: id, personId: p.id, via: context().via || null };
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, board = ?, updated_at = ?${changed ? ", lang = NULL, orig_title = NULL, orig_body = NULL" : ""} WHERE id = ?`).bind(title, body, kind, hh, board, now(), id),
+    ...(title !== r.title ? [editRow(env.DB, { ...who, field: "title", old: r.title, neu: title })] : []),
+    ...((body || "") !== (r.body || "") ? [editRow(env.DB, { ...who, field: "body", old: r.body || "", neu: body || "" })] : []),
+  ]);
   return done(f.get("from") === "inbox" ? "/board/inbox" : `/board/${id}`, "edited");
 }
 
@@ -310,14 +317,15 @@ export async function block(req, env, ctx, id) {
 export async function toggleDesign(req, env, id) {
   const p = await maint(req, env);
   if (!p) return notFound();
-  await env.DB.prepare("UPDATE requests SET needs_design = 1 - needs_design WHERE id = ?").bind(id).run();
+  const r = await env.DB.prepare("UPDATE requests SET needs_design = 1 - needs_design WHERE id = ? RETURNING needs_design").bind(id).first();
+  if (r) await addEvent(env.DB, id, r.needs_design ? "Needs design" : "Design is agreed", p.id);
   return done(`/board/${id}`, "saved");
 }
 // A bug that was a crash: its reporter finds the secret Squeaky Duck
 export async function markCrash(req, env, ctx, id) {
   const p = await maint(req, env);
   if (!p) return notFound();
-  const r = await env.DB.prepare("UPDATE requests SET crash = 1 WHERE id = ? AND kind = 'bug' RETURNING person_id").bind(id).first();
+  const r = await env.DB.prepare("UPDATE requests SET crash = 1 WHERE id = ? AND kind = 'bug' AND crash = 0 RETURNING person_id").bind(id).first();
   if (r && r.person_id && r.person_id !== p.id) await giveToy(env, ctx, r.person_id, "duck", `req:${id}`);
   return done(`/board/${id}`, "saved");
 }
@@ -325,7 +333,11 @@ export async function setArea(req, env, id) {
   const p = await maint(req, env);
   if (!p) return notFound();
   const a = String((await req.formData()).get("area"));
-  if (["firmware", "site", "discord"].includes(a)) await env.DB.prepare("UPDATE requests SET area = ? WHERE id = ?").bind(a, id).run();
+  const AREAS = { firmware: "Firmware", site: "Site", discord: "Discord" };
+  if (AREAS[a]) {
+    const r = await env.DB.prepare("UPDATE requests SET area = ? WHERE id = ? AND COALESCE(area, '') != ? RETURNING id").bind(a, id, a).first();
+    if (r) await addEvent(env.DB, id, `Area: ${AREAS[a]}`, p.id);
+  }
   return done(`/board/${id}`, "saved");
 }
 export async function editDone(req, env, id) {
@@ -333,9 +345,18 @@ export async function editDone(req, env, id) {
   if (!p) return notFound();
   const f = await req.formData(), db = env.DB;
   const add = String(f.get("add") || "").trim().slice(0, 200);
-  if (add) await db.prepare("INSERT INTO done_items (request_id, text, pos) VALUES (?, ?, (SELECT COALESCE(MAX(pos), 0) + 1 FROM done_items WHERE request_id = ?))").bind(id, add, id).run();
-  if (f.get("tick")) await db.prepare("UPDATE done_items SET ok = 1 - ok WHERE id = ? AND request_id = ?").bind(Number(f.get("tick")), id).run();
-  if (f.get("remove")) await db.prepare("DELETE FROM done_items WHERE id = ? AND request_id = ?").bind(Number(f.get("remove")), id).run();
+  if (add) {
+    await db.prepare("INSERT INTO done_items (request_id, text, pos) VALUES (?, ?, (SELECT COALESCE(MAX(pos), 0) + 1 FROM done_items WHERE request_id = ?))").bind(id, add, id).run();
+    await addEvent(db, id, `Done means: added "${add}"`, p.id);
+  }
+  if (f.get("tick")) {
+    const d = await db.prepare("UPDATE done_items SET ok = 1 - ok WHERE id = ? AND request_id = ? RETURNING text, ok").bind(Number(f.get("tick")), id).first();
+    if (d) await addEvent(db, id, `Done means: ${d.ok ? "ticked" : "unticked"} "${d.text}"`, p.id);
+  }
+  if (f.get("remove")) {
+    const d = await db.prepare("DELETE FROM done_items WHERE id = ? AND request_id = ? RETURNING text").bind(Number(f.get("remove")), id).first();
+    if (d) await addEvent(db, id, `Done means: removed "${d.text}"`, p.id);
+  }
   return done(`/board/${id}`, "saved");
 }
 
@@ -343,19 +364,21 @@ export async function doneBlock(env, r, p) {
   const items = (await env.DB.prepare("SELECT id, text, ok FROM done_items WHERE request_id = ? ORDER BY pos, id").bind(r.id).all()).results;
   const m = p && p.roles.has("maint");
   if (!items.length && !m) return "";
-  return html`<div class="box"><h3>Done means</h3><ul class="done">${items.map(d => html`<li class="${d.ok ? "ok" : ""}">${m ? html`<form method="post" action="${`/board/${r.id}/done`}"><input type="hidden" name="tick" value="${d.id}"><button class="tick" aria-label="${d.ok ? "Not done" : "Done"}"></button></form>` : ""}<span>${d.text}</span>${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="rm"><input type="hidden" name="remove" value="${d.id}"><button class="x" aria-label="${"Remove: " + d.text}">×</button></form>` : ""}</li>`)}</ul>
+  return html`<div class="wk-done"><h3>Done means</h3><ul class="done">${items.map(d => html`<li class="${d.ok ? "ok" : ""}">${m ? html`<form method="post" action="${`/board/${r.id}/done`}"><input type="hidden" name="tick" value="${d.id}"><button class="tick" aria-label="${d.ok ? "Not done" : "Done"}"></button></form>` : ""}<span>${d.text}</span>${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="rm"><input type="hidden" name="remove" value="${d.id}"><button class="x" aria-label="${"Remove: " + d.text}">×</button></form>` : ""}</li>`)}</ul>
 ${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="row2"><input name="add" placeholder="Add a line" aria-label="Add a line" maxlength="200"><button class="btn">Add</button></form>` : ""}</div>`;
 }
 
-export function maintBlock(r, p, choices = []) {
+// Manage: the team's controls on an item, in one menu. A moderator gets
+// Close, Merge and Hide; a maintainer all of them
+export function manageItems(r, p, choices = []) {
   if (!p || !p.roles.has("mod")) return "";
-  if (!p.roles.has("maint")) return html`<div class="box"><h3>Moderator</h3><div class="btns"><a class="btn" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="btn" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
-<form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="btn quiet">Hide</button></form></div></div>`;
-  return html`<div class="box"><h3>Maintainer</h3>
-<form method="post" action="${`/board/${r.id}/needs-design`}"><button class="btn full">${r.needs_design ? "Design is agreed" : "Needs design"}</button></form>
-${r.kind === "bug" && !r.crash ? html`<form method="post" action="${`/board/${r.id}/crash`}"><button class="btn full quiet" title="Its reporter finds a secret toy">It was a crash</button></form>` : ""}
-<div class="btns"><a class="btn" href="${`/board/${r.id}/edit`}">Edit</a><a class="btn" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="btn" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
-<form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="btn quiet">Hide</button></form></div>
+  const moderate = html`<a class="mi" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="mi" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
+<form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="mi">Hide</button></form>`;
+  if (!p.roles.has("maint")) return moderate;
+  return html`<a class="mi" href="${`/board/${r.id}/edit`}">Edit</a>
+<form method="post" action="${`/board/${r.id}/needs-design`}"><button class="mi">${r.needs_design ? "Design is agreed" : "Needs design"}</button></form>
+${r.kind === "bug" && !r.crash ? html`<form method="post" action="${`/board/${r.id}/crash`}"><button class="mi" title="Its reporter finds a secret toy">It was a crash</button></form>` : ""}
 <form method="post" action="${`/board/${r.id}/area`}" class="row2"><label for="area">Area</label><select id="area" name="area">${[["firmware", "Firmware"], ["site", "Site"], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${t}</option>`)}</select><button class="btn">Set</button></form>
-${planField(r, choices)}</div>`;
+${planField(r, choices)}
+<hr>${moderate}`;
 }

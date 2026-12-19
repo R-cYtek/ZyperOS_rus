@@ -160,9 +160,9 @@ describe("a request's page", () => {
     const id = await request({ title: "Sync saves", status: "released" });
     await env.DB.prepare("UPDATE requests SET ready_in = '1.1.2-rc.3', released_in = '1.1.2' WHERE id = ?").bind(id).run();
     const t = await text(await call(`/board/${id}`));
-    for (const s of ["New", "Accepted", "In progress", "Ready to test", "Released"]) expect(t).toContain(s);
-    expect(t).toContain("1.1.2-rc.3");
-    expect(t).toContain("1.1.2");
+    expect(t).toContain("<b>Released 1.1.2</b>");
+    expect(t).toContain("step 5 of 5");
+    expect(t).toContain("Released in 1.1.2. Get it with System Update.");
         expect(t).toContain("Set by the test");
   });
   it("a merged request sends you to the one it joined", async () => {

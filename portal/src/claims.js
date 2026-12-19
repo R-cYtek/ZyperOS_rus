@@ -169,31 +169,42 @@ export async function expireClaims(env, ctx, t = now()) {
 
 const first = s => [...String(s || "?")][0].toUpperCase();
 const ago = t => { const d = Math.floor((now() - t) / DAY); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
-export async function claimBlock(env, r, p) {
+// The work on an item, for the card at the top of its page: who works on
+// it, its PRs, Done means (done: from maint.js), who is Interested, the
+// Fixes line and the buttons. interest: the Interested button for the head
+// row; summary: one line for the card folded on a phone; card: "" when
+// there is nothing to show
+export async function workParts(env, r, p, done = "") {
   const c = await env.DB.prepare("SELECT * FROM claims WHERE request_id = ?").bind(r.id).first();
   const who = c ? (await env.DB.prepare("SELECT pe.id, pe.name FROM claim_people cp JOIN people pe ON pe.id = cp.person_id WHERE cp.request_id = ? ORDER BY pe.name").bind(r.id).all()).results : [];
   const mine = p && who.some(w => w.id === p.id);
   const a = what => `/board/${r.id}/${what}`;
   const prs = (await env.DB.prepare("SELECT number, rel, state FROM prs WHERE request_id = ? ORDER BY number").bind(r.id).all()).results;
-  const btn = (what, text, cls = "") => html`<form method="post" action="${a(what)}"><button class="btn full ${cls}">${text}</button></form>`;
+  const btn = (what, text, cls = "") => html`<form method="post" action="${a(what)}"><button class="btn ${cls}">${text}</button></form>`;
   let actions = "";
   if (isDev(p) && ["accepted", "progress"].includes(r.status)) {
     if (!c) actions = btn("claim", r.needs_design ? "Ask to work on it" : "Work on it", "pri");
-    else if (!c.approved && p.roles.has("maint")) actions = html`<div class="row2">${btn("claim/approve", "Approve", "pri")}${btn("claim/decline", "Not yet", "quiet")}</div>`;
+    else if (!c.approved && p.roles.has("maint")) actions = html`${btn("claim/approve", "Approve", "pri")}${btn("claim/decline", "Not yet", "quiet")}`;
     else if (c.approved && !mine) actions = btn("join", `Join ${who[0] ? who[0].name : ""}`);
-    else if (mine && c.approved) actions = html`<div class="row2">${btn("still", "Still on it")}${btn("letgo", "Let it go", "quiet")}</div>`;
+    else if (mine && c.approved) actions = html`${btn("still", "Still on it")}${btn("letgo", "Let it go", "quiet")}`;
   }
   const looking = (await env.DB.prepare("SELECT pe.id, pe.name FROM interest i JOIN people pe ON pe.id = i.person_id WHERE i.request_id = ? AND pe.blocked = 0 AND pe.deleted_at IS NULL ORDER BY i.created_at").bind(r.id).all()).results;
   const interested = p && looking.some(w => w.id === p.id);
-  const lookBox = looking.length || (isDev(p) && LOOKABLE.includes(r.status)) ? html`<div class="box"><h3>Interested</h3>
-${looking.length ? html`<p class="who2">${looking.slice(0, 6).map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<b>${names(looking.map(w => w.name))} ${looking.length === 1 ? "is" : "are"} interested</b></p>` : html`<p class="small">Nobody yet.</p>`}
-${isDev(p) && LOOKABLE.includes(r.status) && !mine ? html`<p class="small">Mark what you would like to work on, so others know. It does not claim it.</p>${btn("interest", interested ? "Not interested anymore" : "I'm interested", interested ? "quiet" : "")}` : ""}</div>` : "";
-  return html`${lookBox}<div class="box"><h3>Who works on it</h3>
-${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<b>${who.map(w => w.name).join(", ")}</b></p>
-${c.approved ? html`<p class="small">Last activity ${ago(c.last_activity)}. With no PR or comment for 14 days, it opens again for others.</p>` : html`<p class="wait">Asked to work on it. It needs design first, so it waits for a maintainer's OK.</p>`}`
-  : html`<p class="small">Nobody yet.${r.status === "new" ? " A maintainer accepts it first." : ""}</p>${r.needs_design ? html`<p class="wait">Needs design: a maintainer OKs who works on it, after the design is agreed.</p>` : ""}`}
-${isDev(p) && ["accepted", "progress", "ready"].includes(r.status) ? html`<p class="prline"><code>Fixes zyperos.com/board/${r.id}</code><button type="button" class="btn quiet" data-copy="${`Fixes zyperos.com/board/${r.id}`}">Copy</button></p>
+  const interest = isDev(p) && LOOKABLE.includes(r.status) && !mine
+    ? html`<form method="post" action="${a("interest")}"><button class="btn${interested ? " on" : ""}" aria-pressed="${interested ? "true" : "false"}" title="Mark what you would like to work on, so others know. It does not claim it.">${interested ? "Not interested anymore" : "I'm interested"}</button></form>` : "";
+  const fixes = isDev(p) && ["accepted", "progress", "ready"].includes(r.status);
+  if (!c && !prs.length && !looking.length && !done && !(isDev(p) && ["accepted", "progress"].includes(r.status))) return { interest, summary: "", card: "" };
+  const team = who.map(w => w.name).join(", ");
+  const summary = c ? `${team} ${who.length === 1 ? "works" : "work"} on it${prs.length ? ` · #${prs.map(x => x.number).join(", #")}` : ""}`
+    : prs.length ? `#${prs.map(x => x.number).join(", #")}` : "Nobody works on it yet";
+  const card = html`<div class="wk-who">${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<span><b>${team}</b> ${who.length === 1 ? "works" : "work"} on it${c.approved ? html`<span class="small"> · last activity ${ago(c.last_activity)}</span>` : ""}</span></p>
+${c.approved ? "" : html`<p class="wait">Asked to work on it. It needs design first, so it waits for a maintainer's OK.</p>`}`
+  : html`<p class="small">Nobody works on it yet.${r.status === "new" ? " A maintainer accepts it first." : ""}</p>${r.needs_design ? html`<p class="wait">Needs design: a maintainer OKs who works on it, after the design is agreed.</p>` : ""}`}
+${prs.length ? html`<p class="prs">${prs.map(x => html`<span class="pr"><a href="${`https://github.com/tarikbc/ZyperOS/pull/${x.number}`}"><b>#${x.number}</b></a> ${x.rel === "fixes" ? "Fixes" : "Part of"} <span class="chip">${x.state}</span></span>`)}</p>` : ""}</div>
+${looking.length ? html`<p class="small wk-int">Interested: ${names(looking.map(w => w.name))}</p>` : ""}
+${done}
+${fixes ? html`<p class="prline"><code>Fixes zyperos.com/board/${r.id}</code><button type="button" class="btn quiet" data-copy="${`Fixes zyperos.com/board/${r.id}`}">Copy</button></p>
 <p class="small">Put this line in your PR's text. "Part of zyperos.com/board/${r.id}" links a PR that does only some of it.</p>` : ""}
-${actions}${c && p && p.roles.has("maint") && !mine ? html`<form method="post" action="${a("claim/end")}"><button class="btn quiet full">End this claim</button></form>` : ""}${!isDev(p) && !["released", "closed"].includes(r.status) ? html`<p class="small">Developers sign in with GitHub to work on it.</p>` : ""}</div>
-${prs.length ? html`<div class="box"><h3>Code</h3>${prs.map(x => html`<p class="pr"><a href="${`https://github.com/tarikbc/ZyperOS/pull/${x.number}`}"><b>#${x.number}</b></a> ${x.rel === "fixes" ? "Fixes" : "Part of"}<span>${x.state}</span></p>`)}</div>` : ""}`;
+${actions || (c && p && p.roles.has("maint") && !mine) ? html`<div class="btns">${actions}${c && p && p.roles.has("maint") && !mine ? html`<form method="post" action="${a("claim/end")}"><button class="btn quiet">End this claim</button></form>` : ""}</div>` : ""}`;
+  return { interest, summary, card };
 }

@@ -73,3 +73,26 @@ describe("get_item: pictures, videos and Helpful", () => {
     expect(c.pictures).toBeUndefined();
   });
 });
+
+describe("get_item: history", () => {
+  it("history says via mcp, never the tool's name", async () => {
+    const m = await as("tarik", { github: "tarikbc", maint: true });
+    const id = await request({ status: "accepted" });
+    await run("INSERT INTO events (request_id, text, person_id, created_at, step, via) VALUES (?, 'Tarik works on it', ?, ?, 'progress', 'Claude Code (zyper-board)')", id, m.id, Date.now());
+    const d = (await tool(m.tok, m.sid, "get_item", { id })).data.item;
+    expect(d.history.find(h => h.text === "Tarik works on it").via).toBe("mcp");
+    expect(JSON.stringify(d)).not.toContain("Claude Code");
+  });
+  it("lists edits; old and new only for the team or the author", async () => {
+    const m = await as("tarik", { github: "tarikbc", maint: true });
+    const v = await as("vic", {});
+    const id = await request({ status: "accepted" });
+    await run("INSERT INTO edits (request_id, field, old, new, person_id, kind, created_at) VALUES (?, 'body', 'Old words', 'New words', ?, 'edit', ?)", id, m.id, Date.now());
+    const team = (await tool(m.tok, m.sid, "get_item", { id })).data.item.history.find(h => h.text === "edited the text");
+    expect(team).toMatchObject({ old: "Old words", new: "New words", via: "website" });
+    const voter = (await tool(v.tok, v.sid, "get_item", { id })).data.item.history.find(h => h.text === "edited the text");
+    expect(voter.old).toBeUndefined();
+    expect(voter.new).toBeUndefined();
+  });
+});
+

@@ -129,6 +129,7 @@ async function onPull(env, ctx, p, action) {
   if (p.state === "closed" && !p.merged) {
     const had = (await db.prepare("SELECT request_id FROM prs WHERE number = ?").bind(n).all()).results;
     await db.batch([db.prepare("DELETE FROM prs WHERE number = ?").bind(n), db.prepare("DELETE FROM unlinked_prs WHERE number = ?").bind(n)]);
+    for (const h of had) await addEvent(db, h.request_id, `Pull request #${n} was closed`);
     for (const h of had) await settle(env, ctx, h.request_id, state);
     return;
   }
@@ -139,6 +140,7 @@ async function onPull(env, ctx, p, action) {
   // The links a maintainer made in the review queue hold whatever the description says
   const kept = (await db.prepare("SELECT request_id AS n, rel FROM prs WHERE number = ? AND manual = 1").bind(n).all()).results;
   const mine = [...said, ...kept.filter(k => !said.some(l => l.n === k.n))];
+  const before = (await db.prepare("SELECT request_id FROM prs WHERE number = ?").bind(n).all()).results.map(x => x.request_id);
   const mergedAt = p.merged ? (Date.parse(p.merged_at || "") || now()) : null;
   const sha = p.merged ? p.merge_commit_sha : null;
   await db.batch([
@@ -148,6 +150,8 @@ async function onPull(env, ctx, p, action) {
       .bind(n, l.n, l.rel, pstate, sha, mergedAt)),
     db.prepare("UPDATE prs SET state = ?, merge_sha = ?, merged_at = ? WHERE number = ? AND manual = 1").bind(pstate, sha, mergedAt, n),
   ]);
+  // A new link is a line in the item's history
+  for (const l of said) if (!before.includes(l.n)) await addEvent(db, l.n, `Pull request #${n} ${l.rel === "fixes" ? "fixes it" : "is part of it"}`);
   await keepUnlinked(env, p, mine.length > 0, pstate, sha, mergedAt);
   // A PR is activity on a claim only when its author is on that claim
   const author = p.user && await db.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(String(p.user.id)).first();

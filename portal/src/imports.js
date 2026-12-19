@@ -2,6 +2,8 @@
 // drafts only maintainers see; a maintainer edits each, then publishes or
 // discards it. Their authors own them when they sign in with that account.
 import { html, json, redirect, done } from "./http.js";
+import { editRow } from "./history.js";
+import { context } from "./ctx.js";
 import { now, addEvent, setStatus } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { cutTitle, BODY_MAX, handhelds, versions } from "./requests.js";
@@ -110,12 +112,18 @@ ${rows.map(r => html`<form method="post" action="${`/board/inbox/${r.id}/draft`}
 export async function saveDraft(req, env, id) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
-  const r = await env.DB.prepare("SELECT id FROM requests WHERE id = ? AND status = 'draft'").bind(id).first();
+  const r = await env.DB.prepare("SELECT id, title, body FROM requests WHERE id = ? AND status = 'draft'").bind(id).first();
   if (!r) return notFound();
   const f = await req.formData();
   const title = cutTitle(f.get("title")), body = f.get("body");
-  if (title) await env.DB.prepare("UPDATE requests SET title = ?, updated_at = ?, lang = NULL, orig_title = NULL, orig_body = NULL WHERE id = ?").bind(title, now(), id).run();
-  if (body != null) await env.DB.prepare("UPDATE requests SET body = ?, lang = NULL, orig_title = NULL, orig_body = NULL WHERE id = ?").bind(String(body).trim().slice(0, BODY_MAX), id).run();
+  const who = { requestId: id, personId: p.id, via: context().via || null };
+  if (title && title !== r.title) await env.DB.batch([
+    env.DB.prepare("UPDATE requests SET title = ?, updated_at = ?, lang = NULL, orig_title = NULL, orig_body = NULL WHERE id = ?").bind(title, now(), id),
+    editRow(env.DB, { ...who, field: "title", old: r.title, neu: title })]);
+  const text = body == null ? null : String(body).trim().slice(0, BODY_MAX);
+  if (text != null && text !== (r.body || "")) await env.DB.batch([
+    env.DB.prepare("UPDATE requests SET body = ?, lang = NULL, orig_title = NULL, orig_body = NULL WHERE id = ?").bind(text, id),
+    editRow(env.DB, { ...who, field: "body", old: r.body || "", neu: text })]);
   const action = f.get("action");
   if (action === "publish") await setStatus(env.DB, id, "accepted", "Accepted");
   if (action === "released") {

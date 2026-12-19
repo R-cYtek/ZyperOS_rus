@@ -14,7 +14,8 @@ describe("Interested", () => {
     const [d] = await signedIn("tarik", { github: "tarikbc" });
     expect((await mark(id, d)).status).toBe(303);
     const page = await (await call(`/board/${id}`)).text();
-    expect(page).toContain("tarik is interested");
+    expect(page).toContain("Interested: tarik");
+    expect(page).toMatch(/<b>tarik<\/b> is interested/);
     expect(await (await call(`/board/${id}`, { cookie: d })).text()).toContain("Not interested anymore");
     await mark(id, d);
     expect(await one("SELECT COUNT(*) AS n FROM interest")).toEqual({ n: 0 });
@@ -29,7 +30,7 @@ describe("Interested", () => {
   it("names several, and the list shows how many look", async () => {
     const id = await request({ status: "accepted", title: "A photo viewer" });
     for (const n of ["ana", "bo", "cy"]) { const [d] = await signedIn(n, { github: n }); await mark(id, d); }
-    expect(await (await call(`/board/${id}`)).text()).toContain("ana, bo and cy are interested");
+    expect(await (await call(`/board/${id}`)).text()).toContain("Interested: ana, bo and cy");
     expect(await (await call("/board")).text()).toContain("3 developers are interested");
   });
   it("a developer's Picked tab lists only their picks", async () => {

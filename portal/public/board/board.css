@@ -1136,3 +1136,69 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .orig { margin: 6px 0 0; }
 .orig summary { cursor: pointer; color: var(--text-dim); font-size: .85em; width: fit-content; }
 .orig p { margin: 4px 0 0; padding-left: 10px; border-left: 2px solid var(--edge); }
+
+/* An item's page: one column. The head row, the work card, the text, the
+   logs line, then the Activity (history and comments in time order) */
+.rq1 { max-width: 760px; }
+.rq1 .title { font-size: clamp(24px, 4.4vw, 32px); line-height: 1.12; margin: 0 0 12px; }
+.rq1 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+.rq1 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rq1 .acts form { margin: 0; }
+.rq1 .acts .btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
+.rq1 .acts .vote { width: auto; min-height: 40px; grid-auto-flow: column; gap: 6px; padding: 0 14px; }
+.statpill { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 5px 12px 5px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--edge); font-size: 15px; }
+.statpill .small { font-size: 13.5px; }
+.statpill b { white-space: nowrap; }
+@media (max-width: 519px) { .statpill .nx { display: none; } }
+.marks { display: inline-flex; gap: 3px; }
+.marks i { width: 16px; height: 4px; border-radius: var(--radius-bar); background: var(--track); }
+.marks i.on { background: var(--accent); }
+.stepsay { margin: 0 0 14px; color: var(--text-dim); font-size: 14.5px; }
+/* Manage: the team's controls in one menu */
+.manage { position: relative; }
+.manage > summary { list-style: none; cursor: pointer; }
+.manage > summary::-webkit-details-marker { display: none; }
+.manage > summary::after { content: "▾"; margin-left: 2px; font-size: 12px; }
+.manage .pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(300px, 90vw); display: grid; gap: 2px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--edge); box-shadow: var(--small-lift); }
+.manage .pop form { margin: 0; }
+.manage .pop .mi { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; text-decoration: none; cursor: pointer; }
+.manage .pop .mi:hover, .manage .pop .mi:focus-visible { background: var(--raised); }
+.manage .pop .row2 { padding: 4px 6px; font-size: 14px; }
+.manage .pop hr { border: 0; border-top: 1px solid var(--edge); margin: 4px 0; width: 100%; }
+.manage .pop .askform { margin: 0 0 4px; }
+/* The work: who, PRs, Done means, Interested, the Fixes line */
+.work { margin: 10px 0 14px; padding: 12px 14px; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--edge); }
+.work .who2 { margin: 0 0 4px; flex-wrap: wrap; }
+.work .prs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0; font-size: 15px; }
+.work .wk-int { margin: 4px 0; }
+.work .wk-done h3 { font-size: 14px; margin: 10px 0 4px; color: var(--text-dim); font-weight: 500; }
+.work .btns { margin-top: 8px; }
+.work .btns form { margin: 0; }
+.work-fold > summary { cursor: pointer; font-size: 15px; font-weight: 500; }
+.work-fold[open] > summary { margin-bottom: 8px; }
+.work-fold { display: none; }
+@media (max-width: 719px) { .work-full { display: none; } .work-fold { display: block; } }
+/* Logs: one line; adding them opens in place */
+.rq1 .logs { margin: 14px 0; }
+.addlogs > summary { cursor: pointer; width: fit-content; font-size: 15px; color: var(--text-soft); text-decoration: underline; text-underline-offset: 4px; }
+/* Activity */
+.activity { margin-top: 26px; }
+.acthead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.acthead h2 { margin: 0; }
+.showsw { display: flex; gap: 4px; }
+.showsw a { padding: 5px 12px; border-radius: 999px; font-size: 14px; text-decoration: none; color: var(--text-soft); border: 1px solid transparent; }
+.showsw a[aria-current] { background: var(--surface); border-color: var(--edge); color: var(--text); }
+.stream { list-style: none; margin: 8px 0 18px 6px; padding: 0 0 0 20px; border-left: 2px solid var(--edge); display: grid; gap: 12px; }
+.stream > li { position: relative; }
+.stream > li::before { content: ""; position: absolute; left: -27px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--ground); border: 2px solid var(--track); }
+.stream > li.k-step::before { background: var(--accent); border-color: var(--accent-ink); }
+.stream > li.cm::before { top: 12px; }
+.stream > li.ev { font-size: 14px; color: var(--text-dim); }
+.stream > li.ev b { color: var(--text-soft); font-weight: 500; }
+.stream > li.ev .via { font-size: 12.5px; }
+.stream > li.ev details { margin-top: 4px; }
+.stream > li.ev summary { cursor: pointer; width: fit-content; font-size: 13px; }
+.stream .old { margin: 4px 0 0; padding: 6px 10px; border-left: 2px solid var(--edge); color: var(--text-soft); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.stream del { color: var(--warning); }
+.stream ins { color: var(--accent-ink); text-decoration: none; background: rgba(var(--accent-rgb), .14); border-radius: 3px; }
+.stream > li.cm { padding: 10px 12px; margin: 0; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--edge); }
