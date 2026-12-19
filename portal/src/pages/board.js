@@ -52,7 +52,7 @@ ${plans.length ? html`<label><span class="sr">Planned for</span><select name="v"
 <button class="btn" type="submit">Find</button></form>
 <nav class="chips" aria-label="Show">${tabs.map(([k, t]) => html`<a href="${keep(k)}"${k === tab ? html` aria-current="page"` : ""}>${t}</a>`)}</nav>
 ${tab === "new" ? html`<p class="small">New requests wait for a maintainer. Only signed-in people see them.</p>` : ""}
-${tab === "picked" ? html`<p class="small">What you marked Interested. Others see you are looking at these; claim one when you start.</p>` : ""}
+${tab === "picked" ? html`<p class="small">What you saved. Others see you are interested in these; claim one when you start.</p>` : ""}
 ${narrowed ? html`<p class="found small">${rows.length === 1 ? "1 request" : `${rows.length} requests`}${q ? html` for "${q}"` : ""}${v ? html` · <a href="${`/board/v/${v}`}">All of ${v}</a>` : ""} · <a href="${clear}">Clear</a></p>` : ""}
-<ol class="rows">${rows.length ? rows.map(row) : html`<li class="empty">${zyper("", "small")}<span>${narrowed ? html`Nothing matches. Is it new? <a href="/board/new">Post it</a>.` : tab === "open" ? html`No requests here yet. Be the first: <a href="/board/new">post a bug or an idea</a>.` : "Nothing here right now."}</span></li>`}</ol>` });
+<ol class="rows">${rows.length ? rows.map(r => row(r, { dev })) : html`<li class="empty">${zyper("", "small")}<span>${narrowed ? html`Nothing matches. Is it new? <a href="/board/new">Post it</a>.` : tab === "open" ? html`No requests here yet. Be the first: <a href="/board/new">post a bug or an idea</a>.` : "Nothing here right now."}</span></li>`}</ol>` });
 }

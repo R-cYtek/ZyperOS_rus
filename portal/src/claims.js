@@ -82,7 +82,8 @@ export async function interest(req, env, ctx, id) {
   if (!r || !LOOKABLE.includes(r.status)) return refuse(id, "This request is not open for work now.");
   const gone = await env.DB.prepare("DELETE FROM interest WHERE request_id = ? AND person_id = ? RETURNING person_id").bind(id, p.id).first();
   if (!gone) await env.DB.prepare("INSERT OR IGNORE INTO interest (request_id, person_id, created_at) VALUES (?, ?, ?)").bind(id, p.id, now()).run();
-  return done(`/board/${id}`, gone ? "uninterested" : "interested");
+  const f = await req.formData().catch(() => null);
+  return done(f && f.get("return") === "board" ? "/board" : `/board/${id}`, gone ? "uninterested" : "interested");
 }
 const names = list => list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
 
@@ -185,7 +186,7 @@ export async function claimBlock(env, r, p) {
   const looking = (await env.DB.prepare("SELECT pe.id, pe.name FROM interest i JOIN people pe ON pe.id = i.person_id WHERE i.request_id = ? AND pe.blocked = 0 AND pe.deleted_at IS NULL ORDER BY i.created_at").bind(r.id).all()).results;
   const interested = p && looking.some(w => w.id === p.id);
   const lookBox = looking.length || (isDev(p) && LOOKABLE.includes(r.status)) ? html`<div class="box"><h3>Interested</h3>
-${looking.length ? html`<p class="who2">${looking.slice(0, 6).map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<b>${names(looking.map(w => w.name))} ${looking.length === 1 ? "is" : "are"} looking at it</b></p>` : html`<p class="small">Nobody yet.</p>`}
+${looking.length ? html`<p class="who2">${looking.slice(0, 6).map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<b>${names(looking.map(w => w.name))} ${looking.length === 1 ? "is" : "are"} interested</b></p>` : html`<p class="small">Nobody yet.</p>`}
 ${isDev(p) && LOOKABLE.includes(r.status) && !mine ? html`<p class="small">Mark what you would like to work on, so others know. It does not claim it.</p>${btn("interest", interested ? "Not interested anymore" : "I'm interested", interested ? "quiet" : "")}` : ""}</div>` : "";
   return html`${lookBox}<div class="box"><h3>Who works on it</h3>
 ${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<b>${who.map(w => w.name).join(", ")}</b></p>

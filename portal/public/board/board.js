@@ -111,6 +111,29 @@
     } catch { f.submit(); }
   });
 
+  // Interested without a reload, as votes; the form still works on its own
+  document.addEventListener("submit", async e => {
+    const f = e.target.closest(".ribform");
+    if (!f) return;
+    e.preventDefault();
+    const b = f.querySelector(".ribbon"), n = b.querySelector("span");
+    const on = !b.classList.contains("on");
+    const count = Math.max(0, (Number(n.textContent) || 0) + (on ? 1 : -1));
+    b.classList.toggle("on", on);
+    b.classList.toggle("zero", !on && !count);
+    b.setAttribute("aria-pressed", String(on));
+    b.setAttribute("aria-label", on ? "Not interested anymore" : "I'm interested");
+    b.title = on ? "In your Picked. Press to remove." : "Save to Picked: show others you are interested";
+    n.textContent = count ? String(count) : "+";
+    b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
+    say(on ? "interested" : "uninterested");
+    try {
+      const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
+      if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
+      document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax";
+    } catch { f.submit(); }
+  });
+
   // Helpful without a reload, as votes; the form still works on its own
   document.addEventListener("submit", async e => {
     const f = e.target.closest(".hpf");
@@ -213,7 +236,7 @@
   const SAY = {
     voted: "Voted. You follow it now.", unvoted: "Vote taken back.", followed: "Following. You hear when it moves.", unfollowed: "Not following now.",
     commented: "Comment posted.", claimed: "It's yours. Put the PR line in your PR.", asked: "Asked. A maintainer OKs it once the design is agreed.",
-    approved: "Approved. The work can start.", joined: "You joined the work.", interested: "Marked. Others see you are looking at it.", uninterested: "Unmarked.", still: "Thanks. The 14 days start again.", letgo: "It's open for others again.",
+    approved: "Approved. The work can start.", joined: "You joined the work.", interested: "Saved to Picked. Others see you are interested.", uninterested: "Unmarked.", still: "Thanks. The 14 days start again.", letgo: "It's open for others again.",
     ended: "The claim ended.", declined: "Not yet: the design comes first.", edited: "Saved.", saved: "Saved.", "not-version": "Not a version. Type it as 1.1.3.", "commented-no-pics": "Commented. Its pictures or video did not save: that is a day's uploads.", "not-done": "It could not run now. The draft still waits; see why on it.", accepted: "Accepted. It's on the board.", linked: "Linked. The item shows the pull request now.", noitem: "No item with that number on the board.", dismissed: "Set aside.",
     closed: "Closed. The reporter sees why.", merged: "Merged. Votes and followers moved.", hidden: "Hidden.", "hidden-comment": "Comment hidden.",
     blocked: "Hidden and blocked.", picture: "Picture added.", video: "Video added.", logs: "Logs added. Thank you.", "asked-reporter": "Asked. You hear when they answer.", "taken-down": "Taken down. You can open it again for 30 days.", "close-asked": "Asked. A maintainer decides.", reopened: "Open again.", kept: "Kept open.",

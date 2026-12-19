@@ -7,7 +7,6 @@ import { json } from "./http.js";
 import { now, addEvent, putSetting } from "./db.js";
 import { touch } from "./claims.js";
 import { notify } from "./notify.js";
-import { tellPr } from "./discord.js";
 
 const LINK = /^\s*(fixes|part of)\s+(?:https?:\/\/)?zyperos\.com\/board\/(\d+)\b/gim;
 export function parseLinks(body) {
@@ -168,12 +167,9 @@ async function keepUnlinked(env, p, linked, state, sha, mergedAt) {
   const db = env.DB;
   const outside = p.user && p.user.type !== "Bot" && !INSIDE.includes(p.author_association);
   if (linked || !outside) return db.prepare("DELETE FROM unlinked_prs WHERE number = ?").bind(p.number).run();
-  const seen = await db.prepare("SELECT 1 FROM unlinked_prs WHERE number = ?").bind(p.number).first();
   await db.prepare(`INSERT INTO unlinked_prs (number, title, url, author_id, author_login, state, merge_sha, merged_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(number) DO UPDATE SET title = excluded.title, state = excluded.state, merge_sha = excluded.merge_sha, merged_at = excluded.merged_at`)
     .bind(p.number, String(p.title || "").slice(0, 200), String(p.html_url || ""), String(p.user.id), String(p.user.login || "").slice(0, 60), state, sha, mergedAt, now()).run();
-  // #mod-log hears of it once, when it first arrives
-  if (!seen) await tellPr(env, p.number, p.title, p.user.login).catch(e => console.error("mod-log", e.message));
 }
 
 // The review queue's Link: a maintainer's link from a PR to an item. It

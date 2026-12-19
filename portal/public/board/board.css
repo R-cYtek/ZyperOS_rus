@@ -213,6 +213,22 @@ textarea { min-height: 140px; resize: vertical; }
 .vote { display: grid; place-items: center; align-content: center; width: 52px; min-height: 56px; border: 1px solid var(--edge); border-radius: 12px; background: var(--ground); color: var(--text); font: 600 15px/1.1 Lexend, system-ui, sans-serif; cursor: pointer; transition: background var(--t-quick) var(--ease-out); }
 .vote svg { width: 14px; height: 14px; }
 .vote.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent-ink); }
+/* Interested on the list: a ribbon hanging from the card's top edge, with
+   the number interested; lime once it is in your picks */
+.row.rib { position: relative; padding-right: 52px; }
+.ribform { display: contents; }
+.ribbon { position: absolute; z-index: 1; top: -1px; right: 16px; width: 26px; height: 36px; padding: 0 0 8px; border: 0; display: grid; place-items: center; font: 600 12px/1 Lexend, system-ui, sans-serif; color: var(--text); background: var(--edge); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); cursor: pointer; transition: background var(--t-quick) var(--ease-out), color var(--t-quick) var(--ease-out), height var(--t-quick) var(--ease-out), opacity var(--t-quick) var(--ease-out); }
+.ribbon:hover { height: 40px; background: var(--text-dim); color: var(--ground); }
+.ribbon:focus-visible { outline: none; height: 40px; background: var(--accent-ink); color: var(--on-accent); }
+.ribbon.zero { opacity: .55; }
+.ribbon.zero:hover { opacity: 1; }
+.ribbon.on, .ribbon.on:hover { background: var(--accent); color: var(--on-accent); opacity: 1; }
+.ribbon.still { cursor: default; color: var(--text-dim); }
+.ribbon.still:hover { height: 36px; background: var(--edge); color: var(--text-dim); }
+.ribbon.bump span { animation: bump var(--t-move) var(--ease-out); }
+/* The list's status tags lead the info line */
+.meta .tags { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-right: 8px; vertical-align: 1px; }
+.meta .tags .chip { font-size: 11px; padding: 1px 8px; }
 .rt { display: grid; gap: 4px; align-content: start; color: inherit; text-decoration: none; padding: 2px 0; }
 .ti { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .meta { font-size: 13px; color: var(--text-dim); }
@@ -768,10 +784,6 @@ input[type=radio]:focus-visible { outline: 3px solid var(--accent-ink); outline-
 .searchin:focus-within .px { color: var(--accent-ink); }
 .found { margin: 0 0 10px; }
 .row .rt { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 4px; }
-@media (min-width: 760px) {
-  .row .rt { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "ti chip" "meta chip"; column-gap: 16px; }
-  .row .rt .ti { grid-area: ti; } .row .rt .meta { grid-area: meta; } .row .rt > .chip { grid-area: chip; align-self: center; justify-self: end; }
-}
 .chip.merged { border-style: dashed; }
 /* Profile: the side boxes start at the first heading; deleting stands apart */
 .megrid > aside, .megrid > div:last-child { margin-top: 0; }
@@ -1098,3 +1110,24 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .ranks .rkm { height: 30px; width: 36px; margin-right: 8px; }
 .tagb .in .rkm { height: 18px; width: 22px; margin-right: 4px; }
 
+/* A phone's row (under 520 px): the title takes the whole width with the
+   kind's mark before it; under it, the vote as a pill, the status, the
+   handheld when it is one, and the comments' count at the end */
+.ti .kd, .pmeta { display: none; }
+@media (max-width: 519px) {
+  .row { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ti ti" "vote pm"; row-gap: 10px; column-gap: 10px; padding: 12px 14px 10px; }
+  .row.rib { padding-right: 48px; }
+  .row .rt { display: contents; }
+  .row .rt .ti { grid-area: ti; font-size: 16px; }
+  .row .rt .meta { display: none; }
+  .ti .kd { display: inline; }
+  .ti .kd .px { width: 14px; height: 14px; margin-right: 7px; vertical-align: -1px; color: var(--text-dim); }
+  .row .voteform { grid-area: vote; align-self: center; position: relative; z-index: 1; }
+  .row .vote { width: auto; min-height: 32px; height: 32px; grid-auto-flow: column; gap: 6px; padding: 0 12px; border-radius: 999px; font-size: 14px; }
+  .row .vote .px, .row .vote svg { width: 12px; height: 12px; }
+  .pmeta { grid-area: pm; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; font-size: 13px; color: var(--text-dim); }
+  .pmeta .tags { display: inline-flex; gap: 6px; margin: 0; }
+  .pmeta .tags .chip { font-size: 11px; padding: 1px 8px; }
+  .pmeta .cm { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; }
+  .pmeta .cm .px { width: 14px; height: 12px; }
+}

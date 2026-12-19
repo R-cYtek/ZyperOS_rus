@@ -7,7 +7,6 @@
 // a new Discord account, five for others.
 import { createRequest, addEvent, countSince, now } from "./db.js";
 import { cutTitle, BODY_MAX, handhelds, addVote, dayLimit } from "./requests.js";
-import { tellReviewers } from "./discord.js";
 
 const DAY = 86400000;
 // When a Discord account was made: the first 42 bits of its id, from 2015
@@ -45,6 +44,5 @@ export async function discordPost(env, x) {
   if (who) await addVote(db, id, who.id);
   await addEvent(db, id, `Posted from Discord by ${who ? who.name : name}`, who ? who.id : null);
   await (await import("./meaning.js")).indexRequest(env, id);
-  await tellReviewers(env, id);
   return { id, url: `${env.ORIGIN || "https://zyperos.com"}/board/${id}` };
 }

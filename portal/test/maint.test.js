@@ -32,11 +32,13 @@ describe("the New list", () => {
     await request({ title: "Second in line", person_id: reporter });
     const t = await (await call("/board/inbox", { cookie: m })).text();
     expect(t).toContain("Swap buttons system wide please");
-    expect(t).not.toContain("Second in line");
+    expect(t).toContain("Second in line");
+    expect(t.indexOf("Swap buttons system wide please")).toBeLessThan(t.indexOf("Second in line"));
     expect(t).toContain("dario");
     expect(t).toContain("Discord");
     expect(t).toContain(`Looks like <b>#${dup}`);
-    expect(t).toContain("1 of 2");
+    expect(t).toContain("2 waiting");
+    expect(t).not.toContain("1 of 2");
   });
   it("flags 3 posts in 10 minutes and offers hide all and block", async () => {
     for (let i = 0; i < 3; i++) await request({ title: "FREE ROMS " + i, person_id: reporter });
