@@ -44,7 +44,7 @@ export function exactChange(tool, raw) {
 // merge) with its status, then every word that will run, marks made visible
 const ACT = { comment: a => `Comment on #${a.id}`, merge: a => `Merge #${a.id} into #${a.into}`, close: a => `Close #${a.id}`, ask_reporter: a => `Ask the reporter of #${a.id}`,
   accept: a => `Accept #${a.id}`, works: a => `Works for me on #${a.id}`, still_broken: a => `Still broken on #${a.id}`, done_item: a => `Add a Done means line to #${a.id}`,
-  post: a => `Post ${a.kind === "bug" ? "a bug" : "an idea"}` };
+  post: a => `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name} (${a.for.provider === "github" ? "GitHub" : "Discord"} ${a.for.id})` : ""}` };
 const GLYPH = { merge: "merge", close: "x", ask_reporter: "bug", post: "idea" };
 async function changeCard(env, d) {
   const { a, f } = changeFields(d.tool, JSON.parse(d.args));
