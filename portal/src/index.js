@@ -118,6 +118,7 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/crash$/, (req, env, ctx, m) => maint.markCrash(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/logs\/helped$/, (req, env, ctx, m) => media.logsHelped(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/done$/, (req, env, ctx, m) => maint.editDone(req, env, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/logs\/allow$/, (req, env, ctx, m) => media.allowLogs(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/claim$/, (req, env, ctx, m) => claims.claim(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/claim\/approve$/, (req, env, ctx, m) => claims.approve(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/claim\/end$/, (req, env, ctx, m) => claims.endByMaintainer(req, env, ctx, Number(m[0]))],

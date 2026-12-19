@@ -104,3 +104,49 @@ describe("signed out", () => {
     expect(t).toContain("Sign in to add your logs");
   });
 });
+
+describe("who reads the logs: a developer's GitHub account 30 days old, or let in", () => {
+  async function bugWithLog(opts = {}) {
+    const [rc, rp] = await signedIn("reporter");
+    const id = await request({ status: "accepted", kind: "bug", person_id: rp, needs_design: opts.design ? 1 : 0 });
+    await addLog(id, rc, file(GZ, "zyperos-logs.tar.gz"));
+    const key = (await one("SELECT key FROM media WHERE kind = 'log'")).key;
+    return { id, key, rc };
+  }
+  const claim = (id, c) => call(`/board/${id}/claim`, { method: "POST", cookie: c });
+  it("a developer on the claim with an older GitHub account reads them, and the reporter sees who did", async () => {
+    const { id, key, rc } = await bugWithLog();
+    const [d] = await signedIn("olddev", { github: "olddev" });
+    await claim(id, d);
+    expect((await get(`/board/media/${key}`, d)).status).toBe(200);
+    expect(await (await get(`/board/${id}`, rc)).text()).toContain("Downloaded by olddev");
+  });
+  it("a new GitHub account is told why and when, and a maintainer can let it in", async () => {
+    const { id, key } = await bugWithLog();
+    const [d, did] = await signedIn("newdev", { github: "newdev", githubDays: 10 });
+    await claim(id, d);
+    const r = await get(`/board/media/${key}`, d);
+    expect(r.status).toBe(403);
+    expect(await r.text()).toContain("Logs open for developers whose GitHub account is 30 days old, or once a maintainer lets you in. Yours is 10 days old.");
+    expect(await (await get(`/board/${id}`, d)).text()).toContain("Logs open for developers whose GitHub account is 30 days old");
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    expect(await (await get(`/board/${id}`, m)).text()).toContain("Let newdev read logs");
+    expect((await call(`/board/${id}/logs/allow`, { method: "POST", cookie: m, form: { person: String(did) } })).status).toBe(303);
+    expect((await get(`/board/media/${key}`, d)).status).toBe(200);
+  });
+  it("a claim still waiting for a maintainer opens no logs, and says so", async () => {
+    const { id, key } = await bugWithLog({ design: true });
+    const [d] = await signedIn("olddev", { github: "olddev" });
+    await claim(id, d);
+    const r = await get(`/board/media/${key}`, d);
+    expect(r.status).toBe(403);
+    expect(await r.text()).toContain("The logs open once a maintainer approves your claim.");
+  });
+  it("only a maintainer lets someone in", async () => {
+    const { id } = await bugWithLog();
+    const [d, did] = await signedIn("newdev", { github: "newdev", githubDays: 10 });
+    expect((await call(`/board/${id}/logs/allow`, { method: "POST", cookie: d, form: { person: String(did) } })).status).toBe(404);
+    expect(await one("SELECT logs_ok FROM people WHERE id = ?", did)).toEqual({ logs_ok: 0 });
+  });
+});
+
