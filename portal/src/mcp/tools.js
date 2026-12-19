@@ -65,6 +65,39 @@ const READS = [
         following: await q(`SELECT ${cols} FROM follows f JOIN requests r ON r.id = f.request_id WHERE f.person_id = ? AND r.status NOT IN ('draft', 'hidden', 'merged') ORDER BY r.updated_at DESC LIMIT 50`, person.id),
       };
     } },
+  { name: "activity", title: "What changed on my items", scope: "read",
+    description: "What others did on the items you claimed, marked Interested, follow or posted, since this tool last asked: comments (who and the first line), logs and pictures added, status steps, pull requests, new people interested. Your own doings are left out. The first call looks back 7 days; since (a date) looks back further without moving where it stopped.",
+    input: { type: "object", properties: { since: { type: "string", description: "An ISO date to look back to, for this call only" } }, additionalProperties: false },
+    async run({ env, person, client, args }) {
+      const db = env.DB, t = Date.now();
+      const seen = await db.prepare("SELECT seen_at FROM mcp_activity WHERE person_id = ? AND client = ?").bind(person.id, client).first();
+      const given = args.since ? Date.parse(str(args.since, 40)) : NaN;
+      const since = Number.isFinite(given) ? given : seen ? seen.seen_at : t - 7 * 86400000;
+      const MINE = `SELECT request_id FROM claim_people WHERE person_id = ?1 UNION SELECT request_id FROM interest WHERE person_id = ?1
+        UNION SELECT request_id FROM follows WHERE person_id = ?1 UNION SELECT id FROM requests WHERE person_id = ?1`;
+      const rows = (await db.prepare(`SELECT * FROM (
+          SELECT c.request_id AS rid, c.created_at AS at, 'comment' AS kind, pe.name AS who, c.body AS text FROM comments c JOIN people pe ON pe.id = c.person_id
+            WHERE c.request_id IN (${MINE}) AND c.created_at > ?2 AND c.person_id != ?1 AND c.hidden = 0 AND pe.blocked = 0
+          UNION ALL SELECT m.request_id, m.created_at, CASE m.kind WHEN 'log' THEN 'logs' ELSE 'picture' END, pe.name, CASE m.kind WHEN 'log' THEN 'Added logs' ELSE 'Added a picture or video' END
+            FROM media m JOIN people pe ON pe.id = m.person_id WHERE m.request_id IN (${MINE}) AND m.created_at > ?2 AND m.person_id != ?1 AND m.comment_id IS NULL AND pe.blocked = 0
+          UNION ALL SELECT e.request_id, e.created_at, 'step', NULL, e.text FROM events e
+            WHERE e.request_id IN (${MINE}) AND e.created_at > ?2 AND (e.person_id IS NULL OR e.person_id != ?1)
+          UNION ALL SELECT i.request_id, i.created_at, 'interested', pe.name, 'Marked Interested' FROM interest i JOIN people pe ON pe.id = i.person_id
+            WHERE i.request_id IN (${MINE}) AND i.created_at > ?2 AND i.person_id != ?1 AND pe.blocked = 0
+        ) ORDER BY at DESC LIMIT 400`).bind(person.id, since).all()).results;
+      const ids = [...new Set(rows.map(r => r.rid))].slice(0, 50);
+      const reqs = ids.length ? (await db.prepare(`SELECT r.id, r.title, r.status, r.person_id,
+          EXISTS (SELECT 1 FROM claim_people WHERE request_id = r.id AND person_id = ?) AS claimed, EXISTS (SELECT 1 FROM interest WHERE request_id = r.id AND person_id = ?) AS interested,
+          EXISTS (SELECT 1 FROM follows WHERE request_id = r.id AND person_id = ?) AS followed
+        FROM requests r WHERE r.id IN (${ids.map(() => "?").join(",")}) AND r.status NOT IN ('hidden', 'draft')`).bind(person.id, person.id, person.id, ...ids).all()).results : [];
+      const items = reqs.map(r => ({ id: r.id, title: r.title, status: STATUS[r.status] || r.status, url: link(env, r.id),
+        why: [r.claimed && "claimed", r.interested && "interested", r.followed && "following", r.person_id === person.id && "posted"].filter(Boolean),
+        changes: rows.filter(x => x.rid === r.id).slice(0, 20).map(x => ({ at: new Date(x.at).toISOString(), kind: x.kind, who: x.who || null,
+          text: x.kind === "comment" ? str(String(x.text).split("\n")[0], 200) : x.text })) }))
+        .sort((a, b) => b.changes[0].at.localeCompare(a.changes[0].at));
+      if (!Number.isFinite(given)) await db.prepare("INSERT INTO mcp_activity (person_id, client, seen_at) VALUES (?, ?, ?) ON CONFLICT(person_id, client) DO UPDATE SET seen_at = excluded.seen_at").bind(person.id, client, t).run();
+      return { since: new Date(since).toISOString(), items, note: items.length ? NOTE : "Nothing new." };
+    } },
   { name: "version", title: "What is planned for a version", scope: "read",
     description: "Everything planned for one version (for example 1.1.3), by status.",
     input: { type: "object", properties: { version: { type: "string" } }, required: ["version"], additionalProperties: false },
