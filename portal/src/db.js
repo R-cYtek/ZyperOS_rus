@@ -56,7 +56,8 @@ const TABS = {
   released: "r.status = 'released'",
   new: "r.status = 'new'",
 };
-const SORTS = { top: "votes DESC, r.id DESC", newest: "r.id DESC" };
+// Top: what is in progress first, whatever its votes, then the most voted
+const SORTS = { top: "(r.status = 'progress') DESC, votes DESC, r.id DESC", newest: "r.id DESC" };
 // author: the person's Board name, or for an item moved here, the name it had
 // on Discord or GitHub (the tracker is never shown as a source)
 export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", planned = "", viewerId = 0, limit = 200 } = {}) {
