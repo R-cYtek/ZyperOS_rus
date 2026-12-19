@@ -165,7 +165,10 @@ export async function saveEdit(req, env, id) {
   const kind = f.get("kind") === "bug" || f.get("kind") === "idea" ? f.get("kind") : r.kind;
   const hh = handhelds().includes(f.get("handheld")) || f.get("handheld") === r.handheld ? f.get("handheld") : r.handheld;
   const board = pickBoard(f, hh);
-  await env.DB.prepare("UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, board = ?, updated_at = ? WHERE id = ?").bind(title, body, kind, hh, board, now(), id).run();
+  // A changed text is read again (src/translate.js), and the original of the
+  // old text goes with it, so what a moderator removed stays removed
+  const changed = title !== r.title || (body || "") !== (r.body || "");
+  await env.DB.prepare(`UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, board = ?, updated_at = ?${changed ? ", lang = NULL, orig_title = NULL, orig_body = NULL" : ""} WHERE id = ?`).bind(title, body, kind, hh, board, now(), id).run();
   return done(f.get("from") === "inbox" ? "/board/inbox" : `/board/${id}`, "edited");
 }
 

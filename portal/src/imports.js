@@ -114,8 +114,8 @@ export async function saveDraft(req, env, id) {
   if (!r) return notFound();
   const f = await req.formData();
   const title = cutTitle(f.get("title")), body = f.get("body");
-  if (title) await env.DB.prepare("UPDATE requests SET title = ?, updated_at = ? WHERE id = ?").bind(title, now(), id).run();
-  if (body != null) await env.DB.prepare("UPDATE requests SET body = ? WHERE id = ?").bind(String(body).trim().slice(0, BODY_MAX), id).run();
+  if (title) await env.DB.prepare("UPDATE requests SET title = ?, updated_at = ?, lang = NULL, orig_title = NULL, orig_body = NULL WHERE id = ?").bind(title, now(), id).run();
+  if (body != null) await env.DB.prepare("UPDATE requests SET body = ?, lang = NULL, orig_title = NULL, orig_body = NULL WHERE id = ?").bind(String(body).trim().slice(0, BODY_MAX), id).run();
   const action = f.get("action");
   if (action === "publish") await setStatus(env.DB, id, "accepted", "Accepted");
   if (action === "released") {

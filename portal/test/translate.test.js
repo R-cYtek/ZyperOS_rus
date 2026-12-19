@@ -2,7 +2,7 @@
 // the words as written beside it. A stand-in model here.
 import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
-import { wipe, call, request, person } from "./helpers.js";
+import { wipe, call, request, person, signedIn } from "./helpers.js";
 import { toEnglish, translateRequest, translateComment, translatePending, MODEL } from "../src/translate.js";
 
 beforeEach(wipe);
@@ -78,6 +78,21 @@ describe("translate", () => {
     expect(rows).toEqual([{ id: a, title: "One", lang: "pt" }, { id: b, title: "Two", lang: "en" }]);
     expect((await env.DB.prepare("SELECT lang FROM comments WHERE id = ?").bind(c1).first()).lang).toBe("pt");
     expect((await env.DB.prepare("SELECT lang FROM comments WHERE id = ?").bind(c2).first()).lang).toBe(null);
+  });
+  it("a maintainer's edit drops the old original, and the new text is read again", async () => {
+    const id = await request({ status: "accepted", title: "Título ruim", body: "Texto ruim" });
+    await translateRequest({ ...env, AI: model(() => ({ lang: "pt", title: "Bad title", body: "Bad text" })) }, id);
+    const [c] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    await call(`/board/${id}/edit`, { method: "POST", cookie: c, form: { title: "Clean title", body: "Clean text", kind: "idea", handheld: "Every handheld" } });
+    expect(await env.DB.prepare("SELECT title, lang, orig_title, orig_body FROM requests WHERE id = ?").bind(id).first())
+      .toEqual({ title: "Clean title", lang: null, orig_title: null, orig_body: null });
+    expect(await (await call(`/board/${id}`)).text()).not.toContain("Título ruim");
+  });
+  it("a translation is never longer than typed text may be", async () => {
+    const long = "x".repeat(9000);
+    const e = await toEnglish({ AI: model(() => ({ lang: "pt", title: long, body: long })) }, { title: "Um", body: "Dois" });
+    expect(e.title.length).toBeLessThanOrEqual(120);
+    expect(e.body.length).toBeLessThanOrEqual(5000);
   });
   it("the post form says any language works", async () => {
     const t = await (await call("/board/new?kind=bug")).text();
