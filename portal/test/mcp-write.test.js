@@ -67,6 +67,43 @@ describe("public changes", () => {
     expect(second.data.url).toMatch(/\/board\/\d+$/);
     expect((await one("SELECT COUNT(*) AS n FROM requests")).n).toBe(2);
   });
+  it("a maintainer posts in someone else's name: a draft, and once approved an accepted item that is theirs", async () => {
+    const { m, tok, sid } = await maintTool();
+    const who = { provider: "discord", id: "1427490902770978970", name: "Superior By Design", url: "https://discord.com/channels/1/2/3" };
+    const r = await tool(tok, sid, "post", { kind: "idea", title: "RG35XX SP: run PortMaster's ports", body: "Done means: ports start.", handheld: "R36S", version: "1.1.2", for: who, confirm: true });
+    expect(r.data.draft).toBeTruthy();
+    expect(r.data.summary).toBe("Post an idea for Superior By Design: RG35XX SP: run PortMaster's ports");
+    const page = await (await call(`/board/inbox/sessions/${r.data.draft}/approve`, { cookie: m })).text();
+    expect(page).toContain("Superior By Design");
+    await call(`/board/inbox/sessions/${r.data.draft}`, { method: "POST", cookie: m, form: { action: "approve" } });
+    const x = await one("SELECT id, kind, title, status, person_id, origin_provider, origin_id, origin_name, origin_url, found_on, handheld FROM requests");
+    expect(x).toMatchObject({ kind: "idea", title: "RG35XX SP: run PortMaster's ports", status: "accepted", person_id: null, origin_provider: "discord",
+      origin_id: "1427490902770978970", origin_name: "Superior By Design", origin_url: "https://discord.com/channels/1/2/3", found_on: "1.1.2", handheld: "R36S" });
+    expect((await one("SELECT COUNT(*) AS n FROM votes")).n).toBe(0);
+  });
+  it("in someone's name: their own at once when they signed in with that account, with their vote", async () => {
+    const { m, tok, sid } = await maintTool();
+    const [, ben] = await signedIn("ben");
+    await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id) VALUES ('github', '96000', ?)").bind(ben).run();
+    const r = await tool(tok, sid, "post", { kind: "bug", title: "A bug", for: { provider: "github", id: "96000", name: "ben", url: "https://github.com/x" }, confirm: true });
+    await call(`/board/inbox/sessions/${r.data.draft}`, { method: "POST", cookie: m, form: { action: "approve" } });
+    expect(await one("SELECT person_id, status FROM requests")).toEqual({ person_id: ben, status: "accepted" });
+    expect(await one("SELECT person_id FROM votes")).toEqual({ person_id: ben });
+  });
+  it("only a maintainer posts in someone else's name, and the account must be real", async () => {
+    const [c] = await signedIn("joshua");
+    const tok = await toolToken(c); const s = await session(tok);
+    const r = await tool(tok, s.id, "post", { kind: "idea", title: "X", for: { provider: "discord", id: "1427490902770978970", name: "Y", url: "https://discord.com/x" }, confirm: true });
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toBe("Only a maintainer posts in someone else's name.");
+    const { tok: mt, sid } = await maintTool();
+    for (const bad of [{ provider: "reddit", id: "a", name: "Y", url: "https://x" }, { provider: "discord", id: "abc", name: "Y", url: "https://x" },
+      { provider: "github", id: "12", name: "Y", url: "http://x" }, { provider: "discord", id: "1427490902770978970", name: "", url: "https://x" }]) {
+      const b = await tool(mt, sid, "post", { kind: "idea", title: "X", for: bad, confirm: true });
+      expect(b.isError).toBe(true);
+    }
+    expect((await one("SELECT COUNT(*) AS n FROM mcp_drafts")).n).toBe(0);
+  });
   it("Approve runs the draft; Drop drops it; a stale draft is refused and stays", async () => {
     const { m, tok, sid } = await maintTool();
     const id = await request({ status: "accepted" });

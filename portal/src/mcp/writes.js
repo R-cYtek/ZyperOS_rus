@@ -4,8 +4,8 @@
 // maintainer's OK (src/mcp/drafts.js); a contributor's goes live, exactly as
 // on the website.
 import { findSimilar } from "../meaning.js";
-import { now } from "../db.js";
-import { similar, handhelds } from "../requests.js";
+import { now, createRequest, addEvent } from "../db.js";
+import { similar, handhelds, cutTitle, addVote } from "../requests.js";
 import { act } from "./act.js";
 import * as claims from "../claims.js";
 import * as maint from "../maint.js";
@@ -56,12 +56,13 @@ export const DEFS = {
 
 function summary(name, a) {
   const t = { comment: `Comment on #${a.id}: ${s(a.body, 200)}`, works: `Works for you on #${a.id}`, still_broken: `Still broken on #${a.id}`, accept: `Accept #${a.id}`,
-    close: `Close #${a.id}: ${s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post a ${a.kind === "bug" ? "bug" : "idea"}: ${s(a.title, 120)}` };
+    close: `Close #${a.id}: ${s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}` };
   return t[name] || `${name} #${a.id}`;
 }
 
 // Run a call as the person; the tool's name goes into the history
 export async function runCall(env, ctx, person, client, name, a) {
+  if (name === "post" && a.for) return postFor(env, person, a);
   if (name === "post") {
     const r = await act(env, ctx, person, client, (rq, e) => sendNew(rq, e, new URL(env.ORIGIN + "/board/new")), "/board/new",
       { kind: a.kind === "bug" ? "bug" : "idea", title: s(a.title, 120), body: s(a.body, 5000), handheld: handhelds().includes(a.handheld) ? a.handheld : "Every handheld",
@@ -97,7 +98,34 @@ export function clean(name, a) {
   if (Array.isArray(a.needs)) o.needs = a.needs.filter(k => NEEDS[k]);
   if (a.kind !== undefined) o.kind = a.kind === "bug" ? "bug" : "idea";
   if (a.handheld !== undefined) o.handheld = handhelds().includes(a.handheld) ? a.handheld : "Every handheld";
+  if (a.for && typeof a.for === "object") o.for = { provider: String(a.for.provider), id: String(a.for.id), name: s(a.for.name, 60), url: s(a.for.url, 300) };
   return o;
+}
+
+// A maintainer's post in someone else's name (MCP post's "for"): the account
+// it came from, as an import's. Their own at once, with their vote, when they
+// signed in with that account; else theirs at their first sign-in. It runs
+// only from an approved draft, so it goes on the board as Accepted.
+const FOR = { discord: /^\d{15,25}$/, github: /^\d{1,20}$/ };
+export function forError(f) {
+  if (!f || typeof f !== "object" || !FOR[f.provider]) return "for.provider is discord or github: the accounts that can sign in to the Board.";
+  if (!FOR[f.provider].test(String(f.id || ""))) return `for.id is the ${f.provider === "github" ? "GitHub" : "Discord"} account's number.`;
+  if (!String(f.name || "").trim()) return "for.name is the name they go by there.";
+  if (!/^https:\/\/\S+$/.test(String(f.url || ""))) return "for.url is an https link to where they asked for it.";
+  return null;
+}
+async function postFor(env, person, a) {
+  const err = forError(a.for);
+  if (err) return { error: err };
+  const db = env.DB, f = a.for;
+  const who = await db.prepare("SELECT person_id FROM identities WHERE provider = ? AND provider_id = ?").bind(f.provider, f.id).first();
+  const id = await createRequest(db, { kind: a.kind === "bug" ? "bug" : "idea", title: cutTitle(a.title), body: s(a.body, 5000), status: "accepted",
+    handheld: handhelds().includes(a.handheld) ? a.handheld : "Every handheld", found_on: a.version ? s(a.version, 40) : undefined,
+    person_id: who ? who.person_id : null, origin_provider: f.provider, origin_id: f.id, origin_name: s(f.name, 60), origin_url: s(f.url, 300) });
+  if (who) await addVote(db, id, who.person_id);
+  await addEvent(db, id, `Posted for ${s(f.name, 60)} by ${person.name}`, person.id);
+  await (await import("../meaning.js")).indexRequest(env, id);
+  return { done: true, url: `${env.ORIGIN}/board/${id}` };
 }
 async function draftIt(env, person, client, name, raw) {
   const a = clean(name, raw);
@@ -123,10 +151,19 @@ const tool = (name, d) => ({ name, title: d.title, description: d.description + 
 export const WRITES = [
   ...Object.entries(DEFS).map(([k, d]) => tool(k, d)),
   { name: "post", title: "Post a bug or idea", scope: "write",
-    description: "Post a bug or an idea to New. First call shows similar items; call again with confirm: true to post. A maintainer's post waits for their OK as a draft.",
+    description: "Post a bug or an idea to New. First call shows similar items; call again with confirm: true to post. A maintainer's post waits for their OK as a draft. A maintainer can post in someone else's name with for (their Discord or GitHub account): approved, it goes on the board as Accepted and is theirs when they sign in.",
     input: { type: "object", properties: { kind: { type: "string", enum: ["bug", "idea"] }, title: { type: "string", maxLength: 120 }, body: { type: "string", maxLength: 5000 },
-      handheld: { type: "string" }, version: { type: "string", maxLength: 40 }, confirm: { type: "boolean" } }, required: ["kind", "title"], additionalProperties: false },
+      handheld: { type: "string" }, version: { type: "string", maxLength: 40 }, confirm: { type: "boolean" },
+      for: { type: "object", description: "Maintainers only: post it in someone else's name, so it is theirs when they sign in.",
+        properties: { provider: { type: "string", enum: ["discord", "github"] }, id: { type: "string", description: "Their account's number there" },
+          name: { type: "string", maxLength: 60 }, url: { type: "string", description: "An https link to where they asked for it" } },
+        required: ["provider", "id", "name", "url"], additionalProperties: false } }, required: ["kind", "title"], additionalProperties: false },
     async run({ env, ctx, person, client, args }) {
+      if (args.for) {
+        if (!person.roles.has("maint")) return { error: "Only a maintainer posts in someone else's name." };
+        const err = forError(args.for);
+        if (err) return { error: err };
+      }
       if (!args.confirm) {
         const sim = await findSimilar(env, `${s(args.title, 120)} ${s(args.body, 5000)}`, handhelds().includes(args.handheld) ? args.handheld : "");
         if (sim.length) return { similar: sim.map(x => ({ id: x.id, title: x.title, url: `${env.ORIGIN}/board/${x.id}` })), next: "If none of these is it, call post again with confirm: true." };
