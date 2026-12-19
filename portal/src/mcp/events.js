@@ -87,10 +87,17 @@ export async function eventsPoll(env, person, p) {
 // every MCP_EVENTS_TICK_MS), a heartbeat when nothing else went for the
 // granted interval, and after MCP_STREAM_MS the closing result (the client
 // opens a new one with the last cursor)
-export function eventsStream(env, person, p, rpcId) {
+// At most MAX_STREAMS open at once a person: each open stream is a row in
+// mcp_rate with its end, so one that dies without closing frees its place
+const MAX_STREAMS = 3;
+export async function eventsStream(env, person, p, rpcId) {
   const s = start(p);
   if (s.error) return s;
   const tick = Number(env.MCP_EVENTS_TICK_MS) || 15000, life = Number(env.MCP_STREAM_MS) || 15 * 60000;
+  const slot = `stream:${person.id}:${crypto.randomUUID()}`;
+  const open = (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_rate WHERE k LIKE ? AND until > ?").bind(`stream:${person.id}:%`, Date.now()).first()).n;
+  if (open >= MAX_STREAMS) return { error: { code: -32025, message: `${MAX_STREAMS} event streams are open for you already. Close one first.`, data: { limit: MAX_STREAMS } } };
+  await env.DB.prepare("INSERT INTO mcp_rate (k, n, until) VALUES (?, 1, ?)").bind(slot, Date.now() + life + 60000).run();
   const minHb = Number(env.MCP_HEARTBEAT_MIN_MS) || 5000;
   const hb = Math.max(minHb, Math.min(60000, Number(p.heartbeatMs) || 30000));
   const meta = { "io.modelcontextprotocol/subscriptionId": rpcId };
@@ -121,6 +128,7 @@ export function eventsStream(env, person, p, rpcId) {
       // The client went away: nothing more to send
     } finally {
       try { await w.close(); } catch {}
+      await env.DB.prepare("DELETE FROM mcp_rate WHERE k = ?").bind(slot).run().catch(() => {});
     }
   })();
   return new Response(readable, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });

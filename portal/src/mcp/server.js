@@ -177,7 +177,7 @@ async function modern(req, env, ctx, msg, p, meta, person, scope, name) {
       return done(eventsList());
     case "events/poll": case "events/stream": {
       if (!scope.includes("board:read")) return failM(msg.id, -32024, "This sign-in cannot read the Board.", 403);
-      const out = msg.method === "events/poll" ? await eventsPoll(env, person, p) : eventsStream(env, person, p, msg.id);
+      const out = msg.method === "events/poll" ? await eventsPoll(env, person, p) : await eventsStream(env, person, p, msg.id);
       if (out instanceof Response) return out;
       if (out.error) return failM(msg.id, out.error.code, out.error.message, 200, out.error.data);
       return done(out);

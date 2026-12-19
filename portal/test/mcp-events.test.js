@@ -118,4 +118,19 @@ describe("the events extension", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } }) });
     expect((await r.json()).result.protocolVersion).toBe("2025-06-18");
   });
+  it("allows 3 open streams a person; a 4th is ResourceExhausted", async () => {
+    const { tok } = await devWithItem();
+    const ENV = { envOver: { MCP_EVENTS_TICK_MS: "50", MCP_STREAM_MS: "3000" } };
+    const open = [];
+    for (let i = 0; i < 3; i++) {
+      const r = await modern(tok, "events/stream", { name: "board.activity", arguments: {}, cursor: null }, ENV);
+      expect(r.headers.get("content-type")).toContain("text/event-stream");
+      open.push(r);
+    }
+    const fourth = await (await modern(tok, "events/stream", { name: "board.activity", arguments: {}, cursor: null }, ENV)).json();
+    expect(fourth.error.code).toBe(-32025);
+    expect(fourth.error.data.limit).toBe(3);
+    for (const r of open) await r.body.cancel();
+  });
 });
+
