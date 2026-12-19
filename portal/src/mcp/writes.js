@@ -27,6 +27,24 @@ const ID = { id: { type: "integer", minimum: 1 } };
 const obj = (props, req = ["id"]) => ({ type: "object", properties: props, required: req, additionalProperties: false });
 
 // name, who may, input, and how it maps to the website: [handler, path, form fields]
+// close's reasons by key, in the order maint.closeReasons gives their words
+const CLOSE_KEYS = ["not_zyperos", "not_enough", "not_planned", "already_done"];
+const OTHER_MAX = 200;
+const oneLine = v => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, OTHER_MAX);
+// The reason as the close page takes it, checked when the draft is made:
+// a key's words, the words themselves, or the maintainer's own line
+async function closeArgs(env, a) {
+  const words = await maint.closeReasons(env);
+  if (a.reason === "other") {
+    const other = oneLine(a.other);
+    return other ? { a: { id: a.id, other } } : { error: "With reason other, put your own words in other (one line)." };
+  }
+  const i = CLOSE_KEYS.indexOf(a.reason);
+  if (i >= 0) return { a: { id: a.id, reason: words[i] } };
+  if (words.includes(a.reason)) return { a: { id: a.id, reason: a.reason } };
+  return { error: `Pick one reason: ${CLOSE_KEYS.map((k, j) => `${k} (${words[j]})`).join(", ")}, or other with your own words in other.` };
+}
+
 export const DEFS = {
   claim: { dev: true, input: obj(ID), title: "Claim it", description: "Say you work on it (developers).", web: a => [(r, e, c) => claims.claim(r, e, c, a.id), `/board/${a.id}/claim`, {}] },
   join: { dev: true, input: obj(ID), title: "Join the claim", description: "Work on it with whoever claimed it.", web: a => [(r, e, c) => claims.join(r, e, c, a.id), `/board/${a.id}/join`, {}] },
@@ -45,8 +63,9 @@ export const DEFS = {
   works: { public: true, input: obj(ID), title: "Works for me", description: "The test build fixed it for you.", web: a => [(r, e) => works(r, e, a.id), `/board/${a.id}/works`, {}] },
   still_broken: { public: true, input: obj(ID), title: "Still broken", description: "The test build did not fix it for you.", web: a => [(r, e, c) => broken(r, e, c, a.id), `/board/${a.id}/broken`, {}] },
   accept: { public: true, maint: true, input: obj(ID), title: "Accept", description: "Put a New request on the board.", web: a => [(r, e, c) => maint.accept(r, e, c, a.id), `/board/inbox/${a.id}/accept`, {}] },
-  close: { public: true, maint: true, input: obj({ ...ID, reason: { type: "string", maxLength: 120 } }, ["id", "reason"]), title: "Close", description: "Close it with one of the Board's reasons (see the close page).",
-    web: a => [(r, e, c) => maint.close(r, e, c, a.id), `/board/inbox/${a.id}/close`, { reason: s(a.reason, 120) }] },
+  close: { public: true, maint: true, input: obj({ ...ID, reason: { type: "string", enum: [...CLOSE_KEYS, "other"] }, other: { type: "string", maxLength: OTHER_MAX } }, ["id", "reason"]), title: "Close",
+    description: "Close it with one of the Board's reasons: not_zyperos (Not a ZyperOS thing: a game or a core's own bug), not_enough (Not enough to go on: please post again with steps), not_planned (Not planned: it does not fit ZyperOS), already_done (Already done in the last release), or other with your own words in one line in other.",
+    web: a => [(r, e, c) => maint.close(r, e, c, a.id), `/board/inbox/${a.id}/close`, a.other ? { other: a.other } : { reason: s(a.reason, 120) }] },
   merge: { public: true, maint: true, input: obj({ ...ID, into: { type: "integer", minimum: 1 } }, ["id", "into"]), title: "Merge", description: "Merge it into another item: votes and followers move.",
     web: a => [(r, e, c) => maint.merge(r, e, c, a.id, n(a.into)), `/board/inbox/${a.id}/merge/${n(a.into)}`, {}] },
   ask_reporter: { public: true, maint: true, input: obj({ ...ID, needs: { type: "array", items: { type: "string", enum: Object.keys(NEEDS) } }, note: { type: "string", maxLength: 300 } }, ["id", "needs"]),
@@ -56,7 +75,7 @@ export const DEFS = {
 
 function summary(name, a) {
   const t = { comment: `Comment on #${a.id}: ${s(a.body, 200)}`, works: `Works for you on #${a.id}`, still_broken: `Still broken on #${a.id}`, accept: `Accept #${a.id}`,
-    close: `Close #${a.id}: ${s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}` };
+    close: `Close #${a.id}: ${a.other || s(a.reason, 120)}`, merge: `Merge #${a.id} into #${n(a.into)}`, ask_reporter: `Ask #${a.id}'s reporter for ${(a.needs || []).join(", ")}${a.note ? `: ${s(a.note, 200)}` : ""}`, post: `Post ${a.kind === "bug" ? "a bug" : "an idea"}${a.for ? ` for ${a.for.name}` : ""}: ${s(a.title, 120)}` };
   return t[name] || `${name} #${a.id}`;
 }
 
@@ -94,6 +113,7 @@ export function clean(name, a) {
   if (a.id !== undefined) o.id = n(a.id);
   if (a.into !== undefined) o.into = n(a.into);
   for (const [k, max] of [["title", 120], ["body", name === "post" ? 5000 : 3000], ["reason", 120], ["note", 300], ["version", 40], ["add", 200]]) if (a[k] !== undefined) o[k] = s(a[k], max);
+  if (a.other !== undefined) o.other = oneLine(a.other);
   if (a.tick !== undefined) o.tick = n(a.tick);
   if (Array.isArray(a.needs)) o.needs = a.needs.filter(k => NEEDS[k]);
   if (a.kind !== undefined) o.kind = a.kind === "bug" ? "bug" : "idea";
@@ -128,7 +148,12 @@ async function postFor(env, person, a) {
   return { done: true, url: `${env.ORIGIN}/board/${id}` };
 }
 async function draftIt(env, person, client, name, raw) {
-  const a = clean(name, raw);
+  let a = clean(name, raw);
+  if (name === "close") {
+    const c = await closeArgs(env, a);
+    if (c.error) return { error: c.error };
+    a = c.a;
+  }
   // A draft runs only what its page shows: a line and a tick go in one call each
   if (name === "done_item" && a.add && a.tick !== undefined) return { error: "Add a line and tick a line in one call each." };
   if (name !== "post" && !a.id) return { error: "Give the item's number (id)." };
@@ -150,6 +175,17 @@ const tool = (name, d) => ({ name, title: d.title, description: d.description + 
 
 export const WRITES = [
   ...Object.entries(DEFS).map(([k, d]) => tool(k, d)),
+  { name: "drop_draft", title: "Drop a draft", scope: "write", maint: true,
+    description: "Maintainers: drop one of your tools' drafts that still waits for your OK (the id from drafts), so it never runs.",
+    input: { type: "object", properties: { id: { type: "integer", minimum: 1 } }, required: ["id"], additionalProperties: false },
+    async run({ env, person, args }) {
+      const id = n(args.id);
+      if (!id) return { error: "Give the draft's number (id)." };
+      const d = await env.DB.prepare("UPDATE mcp_drafts SET status = 'dropped' WHERE id = ? AND person_id = ? AND status = 'waiting' RETURNING id").bind(id, person.id).first();
+      if (d) return { dropped: id };
+      const was = await env.DB.prepare("SELECT status FROM mcp_drafts WHERE id = ? AND person_id = ?").bind(id, person.id).first();
+      return { error: was ? `Draft ${id} is not waiting: ${was.status === "done" ? "it already ran" : "it was dropped"}.` : "No such draft of yours." };
+    } },
   { name: "post", title: "Post a bug or idea", scope: "write",
     description: "Post a bug or an idea to New. First call shows similar items; call again with confirm: true to post. A maintainer's post waits for their OK as a draft. A maintainer can post in someone else's name with for (their Discord or GitHub account): approved, it goes on the board as Accepted and is theirs when they sign in.",
     input: { type: "object", properties: { kind: { type: "string", enum: ["bug", "idea"] }, title: { type: "string", maxLength: 120 }, body: { type: "string", maxLength: 5000 },

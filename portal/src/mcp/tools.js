@@ -139,7 +139,7 @@ const READS = [
       };
     } },
   { name: "drafts", title: "My drafts", scope: "read", maint: true,
-    description: "Maintainers: what became of your tools' drafts, newest first: waiting (with the link to approve it, and why the last try failed, if it did), ran (with the link to what it made), or dropped. Give an id for one draft, or a state.",
+    description: "Maintainers: what became of your tools' drafts, newest first: waiting (with the link to approve it, and why the last try failed, if it did), ran (with the link to what it made), or dropped. Give an id for one draft, or a state. To drop a waiting one, use drop_draft.",
     input: { type: "object", properties: { id: { type: "integer", minimum: 1 }, state: { type: "string", enum: ["waiting", "ran", "dropped"] } }, additionalProperties: false },
     async run({ env, person, args }) {
       const STATE = { waiting: "waiting", ran: "done", dropped: "dropped" };
