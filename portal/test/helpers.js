@@ -2,7 +2,7 @@
 import { env } from "cloudflare:workers";
 import { createPerson, createRequest, setStatus } from "../src/db.js";
 
-const TABLES = ["unlinked_prs", "past_credits", "pending_interest", "mcp_grants", "hits", "comment_votes", "mcp_elicits", "mcp_drafts", "mcp_sessions", "mcp_rate", "tickets", "answers", "reports", "tests", "runs", "bones", "toys", "shouts", "founding", "works", "updates", "events", "prs", "claim_people", "claims", "done_items", "media", "comments", "follows", "votes",
+const TABLES = ["log_reads", "unlinked_prs", "past_credits", "pending_interest", "mcp_grants", "hits", "comment_votes", "mcp_elicits", "mcp_drafts", "mcp_sessions", "mcp_rate", "tickets", "answers", "reports", "tests", "runs", "bones", "toys", "shouts", "founding", "works", "updates", "events", "prs", "claim_people", "claims", "done_items", "media", "comments", "follows", "votes",
   "requests", "login_links", "sessions", "identities", "role_cache", "settings", "webhook_deliveries", "people"];
 export async function wipe() {
   await env.DB.batch(TABLES.map(t => env.DB.prepare(`DELETE FROM ${t}`)));
@@ -46,6 +46,8 @@ import { startSession } from "../src/auth/session.js";
 export async function signedIn(name = "sami", o = {}) {
   const id = await person(name, o);
   if (o.github) {
+    // A GitHub account a year old, as most are, unless the test says how old
+    await env.DB.prepare("UPDATE people SET github_created_at = ? WHERE id = ?").bind(Date.now() - (o.githubDays ?? 365) * 86400000, id).run();
     await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id, login) VALUES ('github', ?, ?, ?)").bind("gh" + id, id, o.github).run();
     await env.DB.prepare("INSERT INTO role_cache (github_id, role, checked_at) VALUES (?, ?, ?)").bind("gh" + id, o.maint ? "maint" : "dev", Date.now()).run();
   }

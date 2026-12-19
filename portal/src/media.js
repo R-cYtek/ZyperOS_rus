@@ -11,6 +11,7 @@ import { notify } from "./notify.js";
 import { currentPerson, randomToken } from "./auth/session.js";
 import { canSee } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
+import { px } from "./pages/pixel.js";
 
 const MAX = 5 * 1024 * 1024, PER = 3;
 const LOG_MAX = 10 * 1024 * 1024, LOGS = 10, LOG_SLOT = 100;
@@ -192,9 +193,14 @@ export async function serve(req, env, key) {
   if (m.kind === "log") {
     // A merged report's logs are read by whoever reads the item it joined
     const at = r && ["merged", "new"].includes(r.status) && r.merged_into ? r.merged_into : m.request_id;
-    if (!p || !(p.id === m.person_id || await readsLogs(env, at, p))) return notFound();
+    if (!p || !(p.id === m.person_id || await readsLogs(env, at, p))) {
+      const why = await logsWhyNot(env, at, p);
+      return why ? page({ title: "Logs", status: 403, person: p, body: html`<h1>Not yet</h1><p class="sub">${why}</p><p><a href="${`/board/${at}#logs`}">Back to the request</a></p>` }) : notFound();
+    }
     const o = await env.MEDIA.get(key);
     if (!o) return notFound();
+    // Who downloaded it, for the one who sent it
+    if (p.id !== m.person_id) await env.DB.prepare("INSERT INTO log_reads (key, person_id, at) VALUES (?, ?, ?) ON CONFLICT(key, person_id) DO UPDATE SET at = excluded.at").bind(key, p.id, now()).run();
     return new Response(o.body, { headers: { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${m.name}"`,
       "x-content-type-options": "nosniff", "cache-control": "private, no-store", "x-board": "1" } });
   }
@@ -236,11 +242,33 @@ function logKind(b, name) {
 const cleanName = n => String(n || "log").split(/[\\/]/).pop().replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+/, "").slice(0, 80) || "log";
 const isDev = p => !!p && !p.blocked && (p.roles.has("dev") || p.roles.has("maint"));
 // Logs hold a person's own details: they open only for whoever added them,
-// the developers on the request's claim, and maintainers
+// maintainers, and the developers on the request's approved claim whose
+// GitHub account is 30 days old or whom a maintainer let in
+const LOG_DAYS = 30, DAY = 86400000;
+const githubDays = p => p.github_created_at ? Math.floor((now() - p.github_created_at) / DAY) : 0;
+const logsOpenTo = p => p.roles.has("maint") || !!p.logs_ok || githubDays(p) >= LOG_DAYS;
+// Why a developer on the claim cannot read them yet, or "" when they can (or are not on it)
+export async function logsWhyNot(env, requestId, p) {
+  if (!p || p.blocked || p.roles.has("maint")) return "";
+  const c = await env.DB.prepare("SELECT c.approved FROM claim_people cp JOIN claims c ON c.request_id = cp.request_id WHERE cp.request_id = ? AND cp.person_id = ?").bind(requestId, p.id).first();
+  if (!c) return "";
+  if (!c.approved) return "The logs open once a maintainer approves your claim.";
+  if (!logsOpenTo(p)) { const d = githubDays(p); return `Logs open for developers whose GitHub account is ${LOG_DAYS} days old, or once a maintainer lets you in. Yours is ${d} ${d === 1 ? "day" : "days"} old.`; }
+  return "";
+}
 export async function readsLogs(env, requestId, p) {
   if (!p || p.blocked) return false;
   if (p.roles.has("maint")) return true;
-  return !!(await env.DB.prepare("SELECT 1 FROM claim_people WHERE request_id = ? AND person_id = ?").bind(requestId, p.id).first());
+  if (!logsOpenTo(p)) return false;
+  return !!(await env.DB.prepare("SELECT 1 FROM claim_people cp JOIN claims c ON c.request_id = cp.request_id WHERE cp.request_id = ? AND cp.person_id = ? AND c.approved = 1").bind(requestId, p.id).first());
+}
+// A maintainer lets a developer read logs before their GitHub account is 30 days old
+export async function allowLogs(req, env, id) {
+  const p = await currentPerson(req, env);
+  if (!p || !p.roles.has("maint")) return notFound();
+  const who = Number((await req.formData()).get("person"));
+  if (Number.isInteger(who) && who > 0) await env.DB.prepare("UPDATE people SET logs_ok = 1 WHERE id = ?").bind(who).run();
+  return done(`/board/${id}#logs`, "saved");
 }
 async function affected(env, r, p) {
   if (!p || p.blocked) return false;
@@ -308,11 +336,21 @@ export async function logsBlock(env, r, p) {
   const canAdd = open && await affected(env, r, p);
   const reads = await readsLogs(env, r.id, p);
   const sees = x => p && (reads || x.person_id === p.id);
+  const why = rows.length ? await logsWhyNot(env, r.id, p) : "";
+  // Who downloaded each log, for its sender and maintainers
+  const mine = rows.filter(x => p && (x.person_id === p.id || p.roles.has("maint")));
+  const readers = {};
+  if (mine.length) for (const x of (await env.DB.prepare(`SELECT lr.key, pe.name FROM log_reads lr JOIN people pe ON pe.id = lr.person_id WHERE lr.key IN (${mine.map(() => "?").join(",")}) ORDER BY lr.at`).bind(...mine.map(x => x.key)).all()).results) (readers[x.key] = readers[x.key] || []).push(x.name);
+  // A maintainer sees who on the claim waits for the 30 days, and lets them in
+  const waiting = p && p.roles.has("maint") && rows.length ? (await env.DB.prepare(`SELECT pe.id, pe.name, pe.github_created_at FROM claim_people cp JOIN people pe ON pe.id = cp.person_id
+    WHERE cp.request_id = ? AND pe.logs_ok = 0 AND (pe.github_created_at IS NULL OR pe.github_created_at > ?)`).bind(r.id, now() - LOG_DAYS * DAY).all()).results : [];
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
   const count = rows.length === 1 ? "1 log file" : `${rows.length} log files`;
   return html`<section class="logs" id="logs" aria-label="Logs"><h2>Logs</h2>
 ${rows.length ? html`<p class="small">${count}. Only whoever added each one, the developers working on it and maintainers can open them.</p>
-<ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}${x.request_id !== r.id ? ` · from #${x.request_id}` : ""}</span>${p && p.roles.has("maint") && x.person_id !== p.id ? html` <form method="post" action="${`/board/${r.id}/logs/helped`}" class="inline"><input type="hidden" name="key" value="${x.key}"><button class="btn small quiet" title="Its sender earns 10 bones">They helped</button></form>` : ""}</li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
+<ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}${x.request_id !== r.id ? ` · from #${x.request_id}` : ""}${readers[x.key] ? ` · Downloaded by ${readers[x.key].join(", ")}` : ""}</span>${p && p.roles.has("maint") && x.person_id !== p.id ? html` <form method="post" action="${`/board/${r.id}/logs/helped`}" class="inline"><input type="hidden" name="key" value="${x.key}"><button class="btn small quiet" title="Its sender earns 10 bones">They helped</button></form>` : ""}</li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
+${why ? html`<div class="notice" role="status">${px("warn")}<div>${why}</div></div>` : ""}
+${waiting.map(w => html`<form method="post" action="${`/board/${r.id}/logs/allow`}" class="inline"><input type="hidden" name="person" value="${w.id}"><span class="small">${w.name}'s GitHub account is ${githubDays(w)} days old. </span><button class="btn small">Let ${w.name} read logs</button></form>`)}
 ${!p && open && r.kind === "bug" ? html`${HOW(r.handheld)}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a>` : ""}
 ${canAdd ? html`${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form>` : ""}
 </section>`;
