@@ -34,41 +34,10 @@ function says(r) {
     default: return "";
   }
 }
-// What each step means, for a step not reached yet
-const MEANS = {
-  new: "A maintainer reads it, then puts it on the board or closes it with the reason.",
-  accepted: "It is on the board, waiting for a developer to work on it.",
-  progress: "A developer works on it. A merged fix goes into the next test build.",
-  ready: "A test build has the fix. You try it and say if it works.",
-  released: "The fix is in a release. You get it with System Update.",
-};
-const SHOWN = 6;
-// Each event under the step it happened in. An event while closed or merged
-// goes to the step before it.
-function bySteps(r, ev) {
-  const at = Object.fromEntries(STEPS.map(k => [k, []]));
-  let cur = "new";
-  for (const e of ev) { if (STEPS.includes(e.step)) cur = e.step; at[cur].push(e); }
-  return at;
-}
-export function track(r, ev = []) {
-  const cur = STEPS.indexOf(r.status);
-  // A reporter's take-down says so itself; any other close is "Closed: why"
-  if (cur < 0) return html`<p class="closed">${r.close_reason && r.close_reason.startsWith("The reporter took it down") ? r.close_reason : html`${STATUS[r.status]}${r.close_reason ? html`: ${r.close_reason}` : ""}`}</p>`;
-  const ver = { ready: r.ready_in, released: r.released_in };
-  const at = bySteps(r, ev);
-  const tip = (k, i) => {
-    if (i > cur) return html`<p class="tiphead"><b>${STATUS[k]}</b><span>Not yet</span></p><p>${MEANS[k]}</p>`;
-    const list = at[k], from = list.length ? list[0].created_at : i === 0 ? r.created_at : null;
-    const more = list.length - SHOWN;
-    return html`<p class="tiphead"><b>${STATUS[k]}${ver[k] ? html` ${ver[k]}` : ""}</b>${from ? html`<span>${fmt(from)}</span>` : ""}</p>
-${list.length ? html`<ul>${more > 0 ? html`<li class="more">${more === 1 ? "1 earlier" : `${more} earlier`}</li>` : ""}${list.slice(-SHOWN).map(e => html`<li>${e.text}${e.via ? html` <span class="via">via ${e.via}</span>` : ""}<small>${fmt(e.created_at)}</small></li>`)}</ul>` : html`<p>${i === cur ? says(r) : "No news in this step."}</p>`}`;
-  };
-  return html`<div class="status${r.status === "progress" && !r.merged ? " working" : ""}">
-<p class="stephead"><b>${STATUS[r.status]}</b><span>Step ${cur + 1} of 5</span></p>
-<p class="stepsay">${says(r)}</p>
-<ol class="segs" aria-label="Where it is">${STEPS.map((k, i) => html`<li class="${i < cur ? "seg past" : i === cur ? "seg now" : "seg"}"${i === cur ? html` aria-current="step"` : ""}><button type="button" class="segb" aria-describedby="tip-${k}"><i></i><span class="lbl">${STATUS[k]}${ver[k] && i <= cur ? html` ${ver[k]}` : ""}</span></button><div class="tip" role="tooltip" id="tip-${k}">${tip(k, i)}</div></li>`)}</ol>
-${cur < 4 ? html`<p class="next">Next: ${STATUS[STEPS[cur + 1]]}</p>` : ""}</div>`;
+// A closed item's line: a reporter's take-down says so itself; any other
+// close is "Closed: why"
+function closedLine(r) {
+  return html`<p class="closed">${r.close_reason && r.close_reason.startsWith("The reporter took it down") ? r.close_reason : html`${STATUS[r.status]}${r.close_reason ? html`: ${r.close_reason}` : ""}`}</p>`;
 }
 
 // What was merged here, except posts later hidden or by someone blocked
@@ -111,7 +80,7 @@ ${originLine(r)}
 ${STEPS.includes(r.status) ? html`<p class="stepsay">${says(r)}</p>` : ""}
 ${planChip(r)}${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}
 ${r.status === "new" ? html`<p class="small">Only you and signed-in people see it until a maintainer accepts it.</p>` : ""}
-${work.card ? html`<section class="work work-full">${work.card}</section><details class="work work-fold"><summary>${work.summary}</summary>${work.card}</details>` : ""}
+${work.note || ""}${work.card ? html`<section class="work work-full">${work.card}</section><details class="work work-fold"><summary>${work.summary}</summary>${work.card}</details>` : ""}
 ${ready}
 ${extra.top || ""}
 ${r.body ? html`<p class="body">${r.body}</p>` : ""}
@@ -139,15 +108,18 @@ function entry(e, r, p, o) {
   const said = e.kind === "edit" || e.kind === "files" || e.kind === "interest" ? html`${e.who ? html`<b>${e.who}</b> ` : ""}${e.text}` : html`${e.text}`;
   const change = e.kind === "edit" && e.old !== undefined
     ? e.edit === "translate" ? html`<details><summary>Show the original</summary><p class="old">${e.old}</p></details>`
-    : html`<details><summary>Show the change</summary><p class="old">${wordDiff(e.old, e.neu).map(d => d.op === "-" ? html`<del>${d.text}</del> ` : d.op === "+" ? html`<ins>${d.text}</ins> ` : html`${d.text} `)}</p></details>` : "";
+    : html`<details><summary>Show the change</summary><p class="old">${wordDiff(e.old, e.neu).map(d => { const sp = d.text.endsWith("\n") ? "" : " "; return d.op === "-" ? html`<del>${d.text}</del>${sp}` : d.op === "+" ? html`<ins>${d.text}</ins>${sp}` : html`${d.text}${sp}`; })}</p></details>` : "";
   return html`<li class="${"ev k-" + e.kind}"${e.title ? html` title="${e.title}"` : ""}><span>${said}${via} · ${when}</span>${change}</li>`;
 }
-const when_ = t => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+const when_ = t => {
+  const d = new Date(t), year = d.getUTCFullYear() !== new Date().getUTCFullYear();
+  return d.toLocaleString("en-GB", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+};
 
 // Where it is: five small marks up to the current step, its name and what
 // comes next; a closed item says why
 function statusPill(r) {
   const cur = STEPS.indexOf(r.status);
-  if (cur < 0) return track(r);
+  if (cur < 0) return closedLine(r);
   return html`<p class="statpill" title="${says(r)}"><span class="marks" aria-hidden="true">${STEPS.map((k, i) => html`<i${i <= cur ? html` class="on"` : ""}></i>`)}</span><b>${STATUS[r.status]}${r.status === "ready" && r.ready_in ? ` ${r.ready_in}` : r.status === "released" && r.released_in ? ` ${r.released_in}` : ""}</b><span class="small">step ${cur + 1} of 5${cur < 4 ? html`<span class="nx"> · next: ${STATUS[STEPS[cur + 1]]}</span>` : ""}</span></p>`;
 }

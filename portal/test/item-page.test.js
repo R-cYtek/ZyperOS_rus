@@ -87,3 +87,20 @@ describe("item page", () => {
     expect(t).toMatch(/<a href="\?show=all"/);
   });
 });
+
+describe("item page polish", () => {
+  it("someone who is not a developer reads how developers work on it", async () => {
+    const id = await request({ status: "accepted" });
+    const [c] = await signedIn("vic");
+    const [t] = [await page(id, c)];
+    expect(t).toContain("Developers sign in with GitHub to work on it.");
+  });
+  it("the folded card says asked to work on it while the claim waits", async () => {
+    const id = await request({ status: "accepted" });
+    const [c, tid] = await tarik();
+    await env.DB.prepare("INSERT INTO claims (request_id, approved, last_activity, created_at) VALUES (?, 0, ?, ?)").bind(id, Date.now(), Date.now()).run();
+    await env.DB.prepare("INSERT INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, tid).run();
+    expect(await page(id, c)).toMatch(/<details class="work work-fold"><summary>tarik asked to work on it<\/summary>/);
+  });
+});
+
