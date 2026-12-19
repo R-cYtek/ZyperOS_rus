@@ -3,6 +3,7 @@
 // beside it (orig_title, orig_body) for the page to show. Without the AI
 // (tests, an outage) the text stays as written and the timer tries again.
 import { indexRequest } from "./meaning.js";
+import { editRow } from "./history.js";
 import { TITLE_MAX, BODY_MAX } from "./requests.js";
 
 export const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -41,18 +42,23 @@ export async function translateRequest(env, id) {
   // Only if nobody changed it meanwhile
   const done = await env.DB.prepare(`UPDATE requests SET lang = ?, orig_title = title, orig_body = body, title = ?, body = ?
     WHERE id = ? AND lang IS NULL AND title = ? AND COALESCE(body, '') = ?`).bind(e.lang, e.title, r.body ? e.body : r.body, id, r.title, r.body || "").run();
-  if (done.meta.changes) await indexRequest(env, id);
-  return !!done.meta.changes;
+  if (!done.meta.changes) return false;
+  const ai = { requestId: id, via: "Workers AI", kind: "translate" };
+  await env.DB.batch([editRow(env.DB, { ...ai, field: "title", old: r.title, neu: e.title }),
+    ...(r.body ? [editRow(env.DB, { ...ai, field: "body", old: r.body, neu: e.body })] : [])]);
+  await indexRequest(env, id);
+  return true;
 }
 
 export async function translateComment(env, cid) {
-  const c = await env.DB.prepare("SELECT id, body FROM comments WHERE id = ? AND lang IS NULL").bind(cid).first();
+  const c = await env.DB.prepare("SELECT id, request_id, body FROM comments WHERE id = ? AND lang IS NULL").bind(cid).first();
   if (!c) return false;
   const e = await toEnglish(env, { body: c.body });
   if (!e) return false;
   if (!e.body) return !!(await env.DB.prepare("UPDATE comments SET lang = ? WHERE id = ? AND lang IS NULL").bind(e.lang, cid).run());
   const done = await env.DB.prepare("UPDATE comments SET lang = ?, orig_body = body, body = ? WHERE id = ? AND lang IS NULL AND body = ?")
     .bind(e.lang, e.body, cid, c.body).run();
+  if (done.meta.changes) await editRow(env.DB, { requestId: c.request_id, commentId: cid, field: "comment", old: c.body, neu: e.body, via: "Workers AI", kind: "translate" }).run();
   return !!done.meta.changes;
 }
 

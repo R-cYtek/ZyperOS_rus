@@ -1,6 +1,8 @@
 // The maintainer's tools: the New list (accept, merge, close, hide, block)
 // and, on a request, needs design, the area and the "Done means" list.
 import { revokeAllGrants } from "./oauth/consent.js";
+import { editRow } from "./history.js";
+import { context } from "./ctx.js";
 import { findSimilar } from "./meaning.js";
 import { planField } from "./plans.js";
 import { award, giveToy, revokeAll } from "./bones.js";
@@ -168,7 +170,12 @@ export async function saveEdit(req, env, id) {
   // A changed text is read again (src/translate.js), and the original of the
   // old text goes with it, so what a moderator removed stays removed
   const changed = title !== r.title || (body || "") !== (r.body || "");
-  await env.DB.prepare(`UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, board = ?, updated_at = ?${changed ? ", lang = NULL, orig_title = NULL, orig_body = NULL" : ""} WHERE id = ?`).bind(title, body, kind, hh, board, now(), id).run();
+  const who = { requestId: id, personId: p.id, via: context().via || null };
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE requests SET title = ?, body = ?, kind = ?, handheld = ?, board = ?, updated_at = ?${changed ? ", lang = NULL, orig_title = NULL, orig_body = NULL" : ""} WHERE id = ?`).bind(title, body, kind, hh, board, now(), id),
+    ...(title !== r.title ? [editRow(env.DB, { ...who, field: "title", old: r.title, neu: title })] : []),
+    ...((body || "") !== (r.body || "") ? [editRow(env.DB, { ...who, field: "body", old: r.body || "", neu: body || "" })] : []),
+  ]);
   return done(f.get("from") === "inbox" ? "/board/inbox" : `/board/${id}`, "edited");
 }
 
