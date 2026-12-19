@@ -1131,3 +1131,8 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
   .pmeta .cm { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; }
   .pmeta .cm .px { width: 14px; height: 12px; }
 }
+
+/* The words as written, under a translated text */
+.orig { margin: 6px 0 0; }
+.orig summary { cursor: pointer; color: var(--text-dim); font-size: .85em; width: fit-content; }
+.orig p { margin: 4px 0 0; padding-left: 10px; border-left: 2px solid var(--edge); }

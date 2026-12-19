@@ -46,6 +46,7 @@ import { html } from "./http.js";
 import { cardImage } from "./card.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { discordPost } from "./discordpost.js";
+import { translateRequest, translatePending } from "./translate.js";
 
 const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
@@ -54,7 +55,7 @@ const ROUTES = [
   // The short link a handheld's QR code carries (fewer, larger squares on a small screen)
   ["POST", /^\/board\/tickets$/, (req, env) => postTicket(req, env)],
   ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
-  ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url)],
+  ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url, ctx)],
   // New requests show only to signed-in people, here as on the board
   ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => await over(env.DB, `sim:${req.headers.get("cf-connecting-ip") || "?"}`, 20, 60000)
     ? json({ error: "Too many searches. Try again in a minute." }, 429) : json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
@@ -230,6 +231,7 @@ const board = {
   // moderator; the 09:00 UTC tick also runs the daily jobs
   async scheduled(event, env, ctx) {
     await discord.tellPending(env).catch(e => console.error("review notice", e.message));
+    await translatePending(env).catch(e => console.error("translate", e.message));
     const at = new Date(event.scheduledTime || Date.now());
     if (at.getUTCHours() !== 9 || at.getUTCMinutes() >= 15) return;
     await claims.expireClaims(env, ctx);
@@ -294,5 +296,9 @@ export default {
 // Zyper's /bug and /idea forms (discord/worker): a service binding's method,
 // which nothing on the web can call
 export class DiscordPosts extends WorkerEntrypoint {
-  async post(form) { return discordPost(this.env, form); }
+  async post(form) {
+    const out = await discordPost(this.env, form);
+    if (out && out.id) this.ctx.waitUntil(translateRequest(this.env, out.id).catch(() => {}));
+    return out;
+  }
 }

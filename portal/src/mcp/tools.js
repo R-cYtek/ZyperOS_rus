@@ -34,7 +34,7 @@ const READS = [
       const id = n(args.id), db = env.DB;
       const r = id && await requestById(db, id, person.id);
       if (!canSee(r, person)) return { error: "Not found." };
-      const comments = (await db.prepare(`SELECT c.id, c.body, c.is_dev, c.created_at, pe.name,
+      const comments = (await db.prepare(`SELECT c.id, c.body, c.lang, c.orig_body, c.is_dev, c.created_at, pe.name,
           (SELECT COUNT(*) FROM comment_votes v JOIN people p ON p.id = v.person_id WHERE v.comment_id = c.id AND ${COUNTS_NOW}) AS helpful
         FROM comments c JOIN people pe ON pe.id = c.person_id WHERE c.request_id = ? AND c.hidden = 0 AND pe.blocked = 0 ORDER BY c.created_at LIMIT 100`).bind(id).all()).results;
       // Pictures and videos as links (the same rules as on the page decide who may open them)
@@ -47,10 +47,10 @@ const READS = [
       const done = (await db.prepare("SELECT text, ok FROM done_items WHERE request_id = ? ORDER BY pos").bind(id).all()).results;
       const prs = (await db.prepare("SELECT number, rel, state FROM prs WHERE request_id = ? ORDER BY number").bind(id).all()).results;
       const logs = await readsLogs(env, id, person) ? (await db.prepare("SELECT name, size, created_at FROM media WHERE request_id = ? AND kind = 'log' ORDER BY created_at").bind(id).all()).results : undefined;
-      return { item: { ...item(env, r), body: r.body, area: r.area, needs_design: !!r.needs_design, found_on: r.found_on || null, board: r.board || null,
+      return { item: { ...item(env, r), body: r.body, ...(r.orig_title ? { original: { lang: r.lang, title: r.orig_title, body: r.orig_body || "" } } : {}), area: r.area, needs_design: !!r.needs_design, found_on: r.found_on || null, board: r.board || null,
         history: (await events(db, id)).map(e => ({ text: e.text, via: e.via || undefined, at: new Date(e.created_at).toISOString() })),
         done_means: done.map(d => ({ text: d.text, ok: !!d.ok })), prs, logs, pictures: of(own, false), videos: of(own, true),
-        comments: comments.map(c => ({ by: c.name, developer: !!c.is_dev, text: c.body, at: new Date(c.created_at).toISOString(), helpful: c.helpful, ...files(c.id) })) } };
+        comments: comments.map(c => ({ by: c.name, developer: !!c.is_dev, text: c.body, ...(c.orig_body ? { original: { lang: c.lang, text: c.orig_body } } : {}), at: new Date(c.created_at).toISOString(), helpful: c.helpful, ...files(c.id) })) } };
     } },
   { name: "my_work", title: "What I work on", scope: "read",
     description: "Your claims, the items you marked Interested (your picks), your own bugs and ideas, and what you follow.",
@@ -93,7 +93,7 @@ const READS = [
       const items = reqs.map(r => ({ id: r.id, title: r.title, status: STATUS[r.status] || r.status, url: link(env, r.id),
         why: [r.claimed && "claimed", r.interested && "interested", r.followed && "following", r.person_id === person.id && "posted"].filter(Boolean),
         changes: rows.filter(x => x.rid === r.id).slice(0, 20).map(x => ({ at: new Date(x.at).toISOString(), kind: x.kind, who: x.who || null,
-          text: x.kind === "comment" ? str(String(x.text).split("\n")[0], 200) : x.text })) }))
+          text: x.kind === "comment" ? str(String(x.text).split(/\r?\n/)[0], 200) : x.text })) }))
         .sort((a, b) => b.changes[0].at.localeCompare(a.changes[0].at));
       if (!Number.isFinite(given)) await db.prepare("INSERT INTO mcp_activity (person_id, client, seen_at) VALUES (?, ?, ?) ON CONFLICT(person_id, client) DO UPDATE SET seen_at = excluded.seen_at").bind(person.id, client, t).run();
       return { since: new Date(since).toISOString(), items, note: items.length ? NOTE : "Nothing new." };

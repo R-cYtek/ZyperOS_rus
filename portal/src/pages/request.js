@@ -1,5 +1,6 @@
 // One request: where it is, what happened so far, votes and follows.
 import { html, redirect } from "../http.js";
+import { langName } from "../translate.js";
 import { requestById, events } from "../db.js";
 import { currentPerson } from "../auth/session.js";
 import { canSee, readyBlock } from "../requests.js";
@@ -110,6 +111,8 @@ ${ready}
 ${extra.top || ""}
 <div class="act">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? "Following" : "Follow"}</button></form></div>
 ${r.body ? html`<p class="body">${r.body}</p>` : ""}
+${r.orig_title ? html`<details class="orig"><summary>${`Translated from ${langName(r.lang)}`}</summary><p class="body"><b>${r.orig_title}</b>
+${r.orig_body || ""}</p></details>` : ""}
 ${pics}
 ${extra.main || ""}
 ${also.length ? html`<section class="also"><h2>Also reported</h2>${also.map(a => html`<div class="box"><p class="meta">#${a.id} · ${a.handheld || "Every handheld"}${a.found_on ? html` · ${a.found_on}` : ""}</p><h3>${a.title}</h3>${a.body ? html`<p class="body">${a.body}</p>` : ""}</div>`)}</section>` : ""}
