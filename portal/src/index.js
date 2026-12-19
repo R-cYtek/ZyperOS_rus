@@ -123,6 +123,7 @@ const ROUTES = [
   ["POST", /^\/board\/(\d+)\/claim\/approve$/, (req, env, ctx, m) => claims.approve(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/claim\/end$/, (req, env, ctx, m) => claims.endByMaintainer(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/claim\/decline$/, (req, env, ctx, m) => claims.decline(req, env, ctx, Number(m[0]))],
+  ["POST", /^\/board\/(\d+)\/interest$/, (req, env, ctx, m) => claims.interest(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/join$/, (req, env, ctx, m) => claims.join(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/still$/, (req, env, ctx, m) => claims.still(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/letgo$/, (req, env, ctx, m) => claims.letGo(req, env, ctx, Number(m[0]))],
