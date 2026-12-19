@@ -22,7 +22,15 @@ directory = "public"
 binding = "ASSETS"
 run_worker_first = true
 
+# Run the Worker beside its database (D1 is in Eastern North America), so a
+# page's reads take milliseconds each, not a round trip from the visitor's
+# city; the visitor pays that trip once. Static files stay at the edge.
+[placement]
+mode = "smart"
+
 [vars]
+# Signed-out visitors' list, item and Pack pages are kept this long (src/index.js)
+PAGE_CACHE_SECONDS = "60"
 # Google and Apple sign-in: public ids (the secrets: sh tools/set-signins.sh)
 GOOGLE_CLIENT_ID = "1053428591214-jap620rbuv7v3c72eh72dueosobht3km.apps.googleusercontent.com"
 APPLE_SERVICES_ID = "com.zyperos.board"

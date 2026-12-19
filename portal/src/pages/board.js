@@ -27,8 +27,8 @@ export async function boardPage(req, env, url) {
   const hhs = handhelds().filter(h => h !== "Every handheld" && h !== "Another handheld");
   const hh = hhs.includes(sp.get("hh")) ? sp.get("hh") : "";
   const kind = ["bug", "idea"].includes(sp.get("kind")) ? sp.get("kind") : "";
-  const plans = await plannedVersions(env.DB);
-  const run = await latestRun(env.DB);
+  // Reads that do not wait for each other run at once
+  const [plans, run, pc] = await Promise.all([plannedVersions(env.DB), latestRun(env.DB), packCard(env, p)]);
   const v = plans.includes(sp.get("v")) ? sp.get("v") : "";
   const rows = await listRequests(env.DB, { tab, sort, q, hh, kind, planned: v, viewerId: p ? p.id : 0 });
   const tabs = p ? [...TABS, ["new", "New"]] : TABS;
@@ -41,7 +41,7 @@ export async function boardPage(req, env, url) {
 <p class="sub">Tell us what broke or what you want. Vote for what should come next, and follow it to the release.</p>
 ${run ? html`<p class="boardlinks"><a href="${`/board/t/${run.version}`}">Testing ${run.version}? Your tests</a></p>` : ""}</div>
 <a class="btn pri" href="/board/new">Post a bug or idea</a></div>
-${await packCard(env, p)}
+${pc}
 <form class="${plans.length ? "finder plans" : "finder"}" method="get" action="/board" role="search">${tab !== "open" ? html`<input type="hidden" name="f" value="${tab}">` : ""}
 <label class="searchin"><span class="sr">Search</span>${px("find")}<input type="search" name="q" value="${q}" placeholder="Search bugs and ideas" autocomplete="off"></label>
 <label><span class="sr">Handheld</span><select name="hh">${opt("", "Every handheld", hh)}${hhs.map(h => opt(h, h, hh))}</select></label>

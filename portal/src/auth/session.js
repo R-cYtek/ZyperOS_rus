@@ -32,8 +32,10 @@ export async function endSession(req, env) {
 export async function currentPerson(req, env) {
   // A tool acting through its OAuth grant (src/mcp/act.js): its person, set in
   // this call's context by the MCP code only, never read from the request
-  const as = context().actAs;
+  const c = context(), as = c.actAs;
   if (as) return personBy(env, "p.id = ? AND p.deleted_at IS NULL", [as]);
+  // Found once for this request in index.js: no second read
+  if (c.req === req && "person" in c) return c.person;
   const t = cookies(req).zb_s;
   if (!t) return null;
   return personBy(env, "s.token_hash = ? AND s.expires_at > ? AND p.deleted_at IS NULL", [await sha256(t), now()], true);
