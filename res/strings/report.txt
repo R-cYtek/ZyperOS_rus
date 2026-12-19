@@ -294,32 +294,6 @@ it = Attiva il Wi-Fi
 vi = Bật Wi-Fi
 ko = Wi-Fi 켜기
 
-[report.logs_card]
-note = What It Sends: the Logs row's value once they are saved on the card, %s their size ("1.8 MB").
-en = %s, on the card
-zh-Hans = %s，在存储卡上
-es = %s, en la tarjeta
-pt-BR = %s, no cartão
-fr = %s, sur la carte
-de = %s, auf der Karte
-ja = %s（カード内）
-it = %s, sulla scheda
-vi = %s, trong thẻ
-ko = %s, 카드에 있음
-
-[report.card_note]
-note = What It Sends: the note under its rows once the logs are on the card. zyperos-logs.tar.gz is the file's name and stays as it is; the Board is zyperos.com/board, named as in report.idea_scan. Wrapped to the panel.
-en = zyperos-logs.tar.gz is in the card's top folder. Add it to your report on the Board.
-zh-Hans = zyperos-logs.tar.gz 在存储卡最上层的文件夹里。请在 Board 上把它添加到你的报告中。
-es = zyperos-logs.tar.gz está en la carpeta principal de la tarjeta. Agrégalo a tu reporte en el Board.
-pt-BR = O zyperos-logs.tar.gz está na pasta principal do cartão. Adicione ao seu relato no Board.
-fr = zyperos-logs.tar.gz est dans le dossier principal de la carte. Ajoutez-le à votre rapport sur le Board.
-de = zyperos-logs.tar.gz liegt im obersten Ordner der Karte. Füge es deinem Bericht im Board hinzu.
-ja = zyperos-logs.tar.gz はカードのいちばん上のフォルダにあります。Board のあなたの報告に追加してください。
-it = zyperos-logs.tar.gz è nella cartella principale della scheda. Aggiungilo alla tua segnalazione sul Board.
-vi = zyperos-logs.tar.gz nằm trong thư mục gốc của thẻ. Hãy thêm nó vào báo cáo của bạn trên Board.
-ko = zyperos-logs.tar.gz는 카드의 맨 위 폴더에 있어요. Board의 신고에 추가하세요.
-
 # MENU > About > Test This Build (src/testbuild_screen.c, DESIGN.md 11.85): on
 # a test build only (a release candidate, a test card), a screen with a QR code
 # that opens the build's tests on the Board, three numbered steps beside it,

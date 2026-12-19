@@ -13083,8 +13083,9 @@ radio **USB File Transfer** while File Transfer has its way over the cable
 (`xfer_link_up`), opening it. Its page (11.15) sends the pack to the Board
 through the computer and opens the form with its ticket; once the Board has
 it the page asks the handheld to remove its copy, and back on this screen
-the line is **Logs sent**. **What It Sends** says **Logs** "1.8 MB, on the
-card" and, under the rows, where the file is and what to do with it.
+the line is **Logs sent**. **What It Sends** says **Logs**
+`zyperos-logs.tar.gz`, the file to find on the card (a row: the panel holds
+five and no more on an R36S family card with a Last Restart code).
 
 **What It Sends** (Y): a panel of rows, read-only as About's pages, no
 legend: **Handheld** (the profile's name), **Board** (where the kernel names

@@ -287,17 +287,10 @@ static void report_show(app *a)
 
 /* ---- What It Sends ------------------------------------------------------- */
 
-#define SENDS_ROWS 10
-#define SENDS_NOTE 3      /* the card's note's lines at most */
-
-/* The card's note, wrapped to the panel a line a row (cheats_screen.c's way) */
-static char g_note[SENDS_NOTE][CHV_WRAP_COLS];
+#define SENDS_ROWS 8
 
 static int sends_rows(menu_row *rows, char *board, size_t bn, char *size, size_t sn)
 {
-	char bytes[32];
-	int k, got;
-
 	int n = 0;
 
 	rows[n++] = (menu_row){ T(S_REPORT_HANDHELD), plat_profile()->name, false };
@@ -317,13 +310,10 @@ static int sends_rows(menu_row *rows, char *board, size_t bn, char *size, size_t
 		sys_menu_bytes((unsigned long long)reportsend_bytes(), size, sn);
 		rows[n++] = (menu_row){ T(S_REPORT_LOGS), size, false };
 	} else if (reportsend_stage() == RS_SAVED && !g_rl.page_sent) {
-		/* on the card: their size, where, and what to do with them */
-		sys_menu_bytes((unsigned long long)reportsend_bytes(), bytes, sizeof bytes);
-		snprintf(size, sn, T(S_REPORT_LOGS_CARD), bytes);
-		rows[n++] = (menu_row){ T(S_REPORT_LOGS), size, false };
-		got = wrap_text(ui_font(UI_F_MENU), T(S_REPORT_CARD_NOTE), menu_most_w(), g_note, SENDS_NOTE);
-		ui_fit_drawn(T(S_REPORT_CARD_NOTE));    /* drawn in lines, said whole to the host's check */
-		for (k = 0; k < got; k++) rows[n++] = MENU_BODY(g_note[k]);
+		/* on the card (the screen's line says so): the file's name, to
+		 * find it there. A row, as the panel holds five rows and no more
+		 * on the R36S family's cards with a Last Restart code */
+		rows[n++] = (menu_row){ T(S_REPORT_LOGS), REPORT_CARD_PACK, false };
 	}
 	return n;
 }
@@ -331,7 +321,7 @@ static int sends_rows(menu_row *rows, char *board, size_t bn, char *size, size_t
 static void sends_draw(app *a)
 {
 	menu_row rows[SENDS_ROWS];
-	char board[80], size[96];
+	char board[80], size[32];
 	int n = sends_rows(rows, board, sizeof board, size, sizeof size);
 
 	menu_draw_caption(a, T(S_REPORT_WHAT), rows, n, -1, 0, MENU_ZYPEROS, NULL, false, 0, NULL);
