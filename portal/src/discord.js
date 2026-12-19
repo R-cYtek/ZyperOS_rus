@@ -196,16 +196,35 @@ export async function welcomeRoute(req, env) {
 // A post waiting for review: one line in the staff channel (DISCORD_REVIEW_ID,
 // #mod-log), no pings, with the link to the review. Quiet without a channel.
 const KINDS = { bug: "bug", idea: "idea" };
-// A pull request from outside with no Board item waits in the review queue
-export async function tellPr(env, n, title, login) {
+// What waits for review: #mod-log hears of a post (or an outside pull
+// request) only once it has waited an hour with no moderator (a maintainer,
+// for pull requests) opening the review page since it came in; once each.
+// The cron runs it every 15 minutes.
+const HOUR = 3600000;
+export async function tellPending(env) {
   if (!env.DISCORD_REVIEW_ID || !env.DISCORD_TOKEN) return;
-  const content = `New pull request without a Board item: **#${n} ${safe(title || "")}** by ${safe(login || "someone")}\n${env.ORIGIN || "https://zyperos.com"}/board/inbox`;
-  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content, allowed_mentions: { parse: [] }, flags: 4 });
+  const db = env.DB, t = now();
+  const seen = Number((await db.prepare("SELECT value FROM settings WHERE key = 'inbox_seen_at'").first() || {}).value || 0);
+  const prSeen = Number((await db.prepare("SELECT value FROM settings WHERE key = 'prs_seen_at'").first() || {}).value || 0);
+  const posts = (await db.prepare(`SELECT r.id, r.kind, r.title, r.handheld, COALESCE(p.name, r.origin_name, 'someone') AS who FROM requests r LEFT JOIN people p ON p.id = r.person_id
+    WHERE r.status = 'new' AND r.review_told_at IS NULL AND r.created_at <= ? AND r.created_at > ? ORDER BY r.created_at LIMIT 20`).bind(t - HOUR, seen).all()).results;
+  const prs = (await db.prepare(`SELECT number, title, author_login FROM unlinked_prs WHERE dismissed = 0 AND told_at IS NULL AND created_at <= ? AND created_at > ? ORDER BY created_at LIMIT 20`)
+    .bind(t - HOUR, prSeen).all()).results;
+  if (!posts.length && !prs.length) return;
+  const lines = [];
+  if (posts.length) lines.push(`${posts.length === 1 ? "1 post waits" : `${posts.length} posts wait`} for review for over an hour:`,
+    ...posts.map(r => `- ${KINDS[r.kind] || "post"}: **${safe(r.title)}** (${safe(r.handheld || "Every handheld")}) by ${safe(r.who)}`));
+  if (prs.length) lines.push(`${prs.length === 1 ? "1 pull request without a Board item waits" : `${prs.length} pull requests without a Board item wait`} for over an hour:`,
+    ...prs.map(x => `- #${x.number} ${safe(x.title || "")} by ${safe(x.author_login || "someone")}`));
+  lines.push(`${env.ORIGIN || "https://zyperos.com"}/board/inbox`);
+  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content: lines.join("\n").slice(0, 1900), allowed_mentions: { parse: [] }, flags: 4 });
+  await db.batch([...posts.map(r => db.prepare("UPDATE requests SET review_told_at = ? WHERE id = ?").bind(t, r.id)),
+    ...prs.map(x => db.prepare("UPDATE unlinked_prs SET told_at = ? WHERE number = ?").bind(t, x.number))]);
 }
-export async function tellReviewers(env, id) {
-  if (!env.DISCORD_REVIEW_ID || !env.DISCORD_TOKEN) return;
-  const r = await env.DB.prepare("SELECT r.kind, r.title, r.handheld, COALESCE(p.name, r.origin_name, 'someone') AS who FROM requests r LEFT JOIN people p ON p.id = r.person_id WHERE r.id = ?").bind(id).first();
-  if (!r) return;
-  const content = `New ${KINDS[r.kind] || "post"} to review: **${safe(r.title)}** (${safe(r.handheld || "Every handheld")}) by ${safe(r.who)}\n${env.ORIGIN || "https://zyperos.com"}/board/inbox`;
-  await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content, allowed_mentions: { parse: [] }, flags: 4 });
+// A moderator opened the review page: what came in before is checked
+export async function inboxSeen(env, maint) {
+  const t = String(now());
+  await env.DB.batch([env.DB.prepare("INSERT INTO settings (key, value) VALUES ('inbox_seen_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(t),
+    ...(maint ? [env.DB.prepare("INSERT INTO settings (key, value) VALUES ('prs_seen_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(t)] : [])]);
 }
+

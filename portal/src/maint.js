@@ -8,6 +8,7 @@ import { problemAccepted, waitingReports } from "./runs.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, setStatus, addEvent, identitiesOf, VOTES, createRequest } from "./db.js";
 import { linkPr } from "./github.js";
+import { inboxSeen } from "./discord.js";
 import { currentPerson } from "./auth/session.js";
 import { similar, versions, votesLabel, handhelds, cutTitle, BODY_MAX, BOARD_GROUPS, pickBoard } from "./requests.js";
 import { notify } from "./notify.js";
@@ -33,6 +34,7 @@ export async function closeReasons(env) {
 export async function inboxPage(req, env, url) {
   const p = await moderator(req, env);
   if (!p) return notFound();
+  await inboxSeen(env, p.roles.has("maint"));
   const rows = (await env.DB.prepare("SELECT id FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
   // Reporters who ask to close a request others share
   const asks = (await env.DB.prepare("SELECT id, title FROM requests WHERE close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress') ORDER BY close_ask_at").all()).results;

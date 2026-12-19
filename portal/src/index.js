@@ -181,6 +181,7 @@ async function cacheKey(req, env, url) {
   return new Request(k.toString(), { method: "GET" });
 }
 
+const REVIEW_CRON = "*/15 * * * *";
 const board = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -226,6 +227,8 @@ const board = {
 
   // Daily: claims that ran out, and the 3-day warnings
   async scheduled(event, env, ctx) {
+    // Every 15 minutes: what waits for review an hour with no moderator
+    if (event.cron === REVIEW_CRON) return discord.tellPending(env);
     await claims.expireClaims(env, ctx);
     await backfillSeasoned(env.DB);
     await refreshJoined(env);
