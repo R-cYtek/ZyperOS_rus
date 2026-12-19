@@ -111,7 +111,9 @@ export async function versionPage(req, env, ver) {
     FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC, r.id DESC`).bind(p ? p.id : 0, v, v).all()).results;
   const fin = await newestFinal(env);
   const out = !!fin && cmpVersion(fin, v) >= 0;
-  const notes = out ? await fromNotes(env, v) : [];
+  // A notes line that has its own item shows once, as the item
+  const have = new Set(rows.map(r => r.title.toLowerCase()));
+  const notes = out ? (await fromNotes(env, v)).filter(l => !have.has(l.title.toLowerCase())) : [];
   const doneRows = rows.filter(r => r.status === "released"), left = rows.filter(r => r.status !== "released");
   const list = (title, rs) => rs.length ? html`<section class="vgroup"><h2>${title} <span class="n">${rs.length}</span></h2><ol class="rows">${rs.map(row)}</ol></section>` : "";
   const notesPart = notes.length ? html`<section class="vnotes" aria-label="From the release notes"><h2>From the release notes <span class="n">${notes.length}</span></h2>
