@@ -104,13 +104,13 @@ const READS = [
       return { since: new Date(since).toISOString(), items, note: items.length ? NOTE : "Nothing new." };
     } },
   { name: "version", title: "What is planned for a version", scope: "read",
-    description: "Everything planned for one version (for example 1.1.3), by status.",
+    description: "Everything planned for one version (for example 1.1.3), by status, and what came in it once it is out.",
     input: { type: "object", properties: { version: { type: "string" } }, required: ["version"], additionalProperties: false },
     async run({ env, person, args }) {
       const v = planVersion(args.version);
       if (!v) return { error: "Not a version. Type it as 1.1.3." };
       const shown = person ? "('new', 'accepted', 'progress', 'ready', 'released')" : "('accepted', 'progress', 'ready', 'released')";
-      const rows = (await env.DB.prepare(`SELECT r.*, ${VOTES} AS votes FROM requests r WHERE r.planned_for = ? AND r.status IN ${shown} ORDER BY votes DESC LIMIT 200`).bind(v).all()).results;
+      const rows = (await env.DB.prepare(`SELECT r.*, ${VOTES} AS votes FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC LIMIT 200`).bind(v, v).all()).results;
       return { version: v, items: rows.map(r => item(env, r)), done: rows.filter(r => r.status === "released").length };
     } },
   { name: "test_run", title: "An rc's tests", scope: "read",
