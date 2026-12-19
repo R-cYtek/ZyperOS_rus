@@ -193,7 +193,7 @@ export async function accept(req, env, ctx, id) {
   const [p, r] = await inboxItem(req, env, id);
   if (!p) return notFound();
   await setStatus(env.DB, id, "accepted", "Accepted");
-  await notify(env, ctx, id, "Accepted. Your request is on the board now.", { to: "reporter", actor: p.id });
+  await notify(env, ctx, id, "Accepted. Your request is on the board now.", { to: "reporter", actor: p.id, origin: true });
   // The reporter's first confirmed deed of this request
   if (r.person_id && r.person_id !== p.id) {
     await award(env, r.person_id, r.kind === "bug" ? "bug_ok" : "idea_ok", `req:${id}`, 10, { ctx });
@@ -233,7 +233,7 @@ export async function close(req, env, ctx, id) {
   if (!other && !(await closeReasons(env)).includes(reason)) return page({ title: "Close", status: 400, body: html`<h1>Pick one of the reasons</h1><p><a href="${`/board/inbox/${id}/close`}">Back</a></p>` });
   await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "closed", "Closed: " + reason, { close_reason: reason });
-  await notify(env, ctx, id, "Closed: " + reason, { to: "reporter", actor: p.id });
+  await notify(env, ctx, id, "Closed: " + reason, { to: "reporter", actor: p.id, origin: true });
   return done(f.get("back") === "1" ? `/board/${id}` : "/board/inbox", "closed");
 }
 
@@ -285,7 +285,7 @@ export async function merge(req, env, ctx, id, target) {
   // The first reporter keeps the credit; the second gets a little for helping
   const second = await db.prepare("SELECT person_id FROM requests WHERE id = ?").bind(id).first();
   if (second && second.person_id && second.person_id !== p.id) await award(env, second.person_id, "merged_second", `req:${id}`, 5, { ctx });
-  await notify(env, ctx, id, `Merged into #${target}: ${t.title}`, { to: "reporter", actor: p.id });
+  await notify(env, ctx, id, `Merged into #${target}: ${t.title}`, { to: "reporter", actor: p.id, origin: true });
   return done(await backTo(req, `/board/${target}`), "merged");
 }
 

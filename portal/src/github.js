@@ -88,12 +88,12 @@ async function advance(env, ctx, id, rels, cache) {
   }
   if (fin) {
     if (await moveIf(db, id, "released", ["accepted", "progress", "ready"], `Released in ${label(fin)}`, { released_in: label(fin), ready_in: r.ready_in || (rc && cmp(rc, fin) < 0 ? label(rc) : null) })) {
-      await notify(env, ctx, id, `Released in ${label(fin)}.`, { to: "followers" });
+      await notify(env, ctx, id, `Released in ${label(fin)}.`, { to: "followers", origin: true });
       await onShipped(env, ctx, id, label(fin));
     }
   } else if (rc) {
     if (await moveIf(db, id, "ready", ["accepted", "progress"], `Ready to test in ${label(rc)}`, { ready_in: label(rc) }))
-      await notify(env, ctx, id, `Ready to test in ${label(rc)}. Install it, then tell us if it works.`, { to: "followers" });
+      await notify(env, ctx, id, `Ready to test in ${label(rc)}. Install it, then tell us if it works.`, { to: "followers", origin: true });
   }
 }
 
@@ -105,7 +105,7 @@ async function settle(env, ctx, id, state) {
   const r = await db.prepare("SELECT area FROM requests WHERE id = ?").bind(id).first();
   if (r.area !== "firmware") {
     if (await moveIf(db, id, "released", ["accepted", "progress"], "Released")) {
-      await notify(env, ctx, id, "Released: it is live now.", { to: "followers" });
+      await notify(env, ctx, id, "Released: it is live now.", { to: "followers", origin: true });
       await onShipped(env, ctx, id, null);
     }
     return;
