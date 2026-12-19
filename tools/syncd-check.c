@@ -59,6 +59,7 @@
  *
  * Built with -DSYNCD_CHECK_OLD against an older src/syncd.c, only what that
  * one has is checked: the waits, and the folders sent. */
+#include "../src/atomic.h"
 #include "../src/db.h"
 #include "../src/i18n.h"
 #include "../src/spawn.h"
@@ -406,13 +407,16 @@ static bool dir_holds(const char *dir, const char *label)
 	return found;
 }
 
+/* The stand-in's world, replaced whole: it reads the file at every request
+ * and every 20 ms while an events request waits, and a file truncated and
+ * not written yet reads as no world at all (every device gone, then back) */
 static void world(const char *json)
 {
-	FILE *o = fopen(worldpath, "w");
+	FILE *o = atomic_open(worldpath, 0644);
 
 	if (o) {
 		fputs(json, o);
-		fclose(o);
+		atomic_commit(o, worldpath);
 	}
 }
 
