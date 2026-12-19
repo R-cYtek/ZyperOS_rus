@@ -294,17 +294,10 @@ export async function refreshCommunity(env, at = Date.now()) {
 }
 
 // Each tile: its icon in a column of its own on the left, the number and its
-// label beside it. The icons are the site's pixel icons (4 px a cell, placed
-// on whole pixels so every cell stays square) and Discord's own mark, white
-// on its blurple as on the README's Discord button
+// label beside it. The icons are the site's pixel icons (4 px a cell),
+// placed on whole pixels so every cell stays square
 const CW = 1280, CH = 230, TILE = 305, TGAP = 20, ART_X = 24, ART_W = 88, TEXT_X = ART_X + ART_W + 22;
-const BLURPLE = "#5865F2", MARK = 72;
 function tileArt(thing, x) {
-  if (thing === "discord") {
-    const ax = x + ART_X + (ART_W - MARK) / 2, ay = (CH - MARK) / 2, s = 46 / 24;
-    return `<rect x="${ax}" y="${ay}" width="${MARK}" height="${MARK}" rx="18" fill="${BLURPLE}"/>
-<path transform="translate(${ax + (MARK - 46) / 2} ${ay + (MARK - 46) / 2}) scale(${s.toFixed(4)})" fill="#fff" d="${COMMUNITY_ART.discord.d}"/>`;
-  }
   const a = COMMUNITY_ART[thing];
   return `<image x="${x + ART_X + Math.round((ART_W - a.w) / 2)}" y="${Math.round((CH - a.h) / 2)}" width="${a.w}" height="${a.h}" image-rendering="optimizeSpeed" href="${a.href}"/>`;
 }

@@ -136,39 +136,68 @@ def lit(shape):
     """A shape's rows (X filled) lit as the kit lights its icons: light (A)
     on the top and left edges, shade (C) on the bottom and right, the rest
     its own colour (B), and the outline round it"""
-    g = G()
-    for y, r in enumerate(shape):
-        for x, v in enumerate(r):
-            if v == "X":
-                g.px(x, y, "B")
+    g = G(len(shape))
     f = lambda x, y: 0 <= y < len(shape) and 0 <= x < len(shape[y]) and shape[y][x] == "X"
     for y, r in enumerate(shape):
         for x, v in enumerate(r):
             if v == "X":
-                if not f(x + 1, y) or not f(x, y + 1):
-                    g.px(x, y, "C")
-                elif not f(x - 1, y) or not f(x, y - 1):
-                    g.px(x, y, "A")
+                g.px(x, y, "C" if not f(x + 1, y) or not f(x, y + 1) else "A" if not f(x - 1, y) or not f(x, y - 1) else "B")
     return g.outline()
 
 
-# a five-point star, gold as the kit's trophy, the same on both sides
-star = ["....................", ".........XX.........", ".........XX.........", "........XXXX........",
-        "........XXXX........", ".......XXXXXX.......", ".XXXXXXXXXXXXXXXXXX.", "..XXXXXXXXXXXXXXXX..",
-        "...XXXXXXXXXXXXXX...", "....XXXXXXXXXXXX....", ".....XXXXXXXXXX.....", ".....XXXXXXXXXX.....",
-        "....XXXXXXXXXXXX....", "....XXXXX..XXXXX....", "...XXXXX....XXXXX...", "...XXXX......XXXX...",
-        "..XXX..........XXX..", "..XX............XX..", "....................", "...................."]
-ICONS['star'] = (lit(star), {'#': '#7a5208', 'A': '#fff1a8', 'B': '#f2c43c', 'C': '#c9891c'})
+def star_shape(n, cx, cy, R, inner):
+    """A five-point star on an n x n grid: the cells whose centre is inside
+    the star of outer radius R and inner radius R * inner, its top point up"""
+    import math
+    pts = [(cx + (R if i % 2 == 0 else R * inner) * math.cos(math.radians(-90 + 36 * i)),
+            cy + (R if i % 2 == 0 else R * inner) * math.sin(math.radians(-90 + 36 * i))) for i in range(10)]
+
+    def inside(x, y):
+        c = False
+        for i in range(10):
+            (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % 10]
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                c = not c
+        return c
+    return ["".join("X" if inside(x, y) else "." for x in range(n)) for y in range(n)]
+
+
+def same_both_sides(shape):
+    assert all(r == r[::-1] for r in shape) and all(len(r) == len(shape) for r in shape)
+    return shape
+
+
+# a five-point star, gold as the kit's trophy, with its shine: drawn from the
+# star's own geometry on 19 cells, so it has a one-cell point, a true middle
+# and the same arms on both sides
+star = same_both_sides(star_shape(19, 9, 10.1, 9.2, 0.52))
+g = lit(star)
+for x, y in ((8, 4), (8, 5), (7, 7)):
+    g.px(x, y, 'D')
+ICONS['star'] = (g, {'#': '#7a5208', 'A': '#fff1a8', 'B': '#f2c43c', 'C': '#c9891c', 'D': '#fffbe6'})
 
 # a paw print, lime: four toes and the pad, the same on both sides
-paw = ["....................", "......XX....XX......", ".....XXXX..XXXX.....", ".....XXXX..XXXX.....",
+paw = same_both_sides(["....................", "......XX....XX......", ".....XXXX..XXXX.....", ".....XXXX..XXXX.....",
        ".....XXXX..XXXX.....", "......XX....XX......", "..XX............XX..", ".XXXX..........XXXX.",
        ".XXXX..........XXXX.", ".XXXX..........XXXX.", "..XX....XXXX....XX..", ".......XXXXXX.......",
        "......XXXXXXXX......", ".....XXXXXXXXXX.....", "....XXXXXXXXXXXX....", "....XXXXXXXXXXXX....",
-       "....XXXXXXXXXXXX....", ".....XXXX..XXXX.....", "......XX....XX......", "...................."]
+       "....XXXXXXXXXXXX....", ".....XXXX..XXXX.....", "......XX....XX......", "...................."])
 ICONS['paw'] = (lit(paw), {**LIME, '#': '#3f5212'})
-for _shape in (star, paw):
-    assert all(r == r[::-1] for r in _shape) and len(_shape) == N and all(len(r) == N for r in _shape)
+
+# Discord's mark on cells, white on its blurple, on a rounded tile lit as the
+# kit lights its icons: for the README's Discord numbers, beside the site's
+# own icons. The mark is Discord's: its two eyes, the ears and the feet
+tile = same_both_sides(["." * 20, "...XXXXXXXXXXXXXX...", "..XXXXXXXXXXXXXXXX.."] + [".XXXXXXXXXXXXXXXXXX."] * 14 +
+                       ["..XXXXXXXXXXXXXXXX..", "...XXXXXXXXXXXXXX...", "." * 20])
+clyde = ["..XX......XX..", ".XXXXXXXXXXXX.", "XXXXXXXXXXXXXX", "XXXX..XX..XXXX", "XXXX..XX..XXXX",
+         "XXXX..XX..XXXX", "XXXXXXXXXXXXXX", "XXXXXXXXXXXXXX", ".XXXX....XXXX.", "..XX......XX.."]
+assert all(r == r[::-1] for r in clyde)
+g = lit(tile)
+for y, r in enumerate(clyde):
+    for x, v in enumerate(r):
+        if v == "X":
+            g.px(3 + x, 5 + y, 'D')
+ICONS['discord'] = (g, {'#': '#262b78', 'A': '#8c94f7', 'B': '#5865f2', 'C': '#4148c0', 'D': '#ffffff'})
 
 # The kit's own two (video/src/kit/icons.ts), as Tarik picked them for the videos
 KIT = {"sd": [["..##############..", ".#AAAAAAAAAAAAAA#.", ".#BCBCBCBCBCBCBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBB#...", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBBBB#.", ".#BEEEEEEEEEEEBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BGGGGGGGGGGGBB#.", ".#BBBBBBBBBBBBBB#.", ".#BBBBBBBBBBBBBB#.", "..##############.."], {"#": "#8f9396", "A": "#4a4d4b", "B": "#2b2d2c", "C": "#f2d27a", "D": "#d9a63e", "E": "#dcff7a", "F": "#bef23c", "G": "#8fb82a"}], "lock": [["....................", "....................", "........####........", "......##AAAA##......", ".....#AAAAAAAA#.....", "....#AAAAAAAAAA#....", "...#AAA######AAA#...", "...#AA#......#AA#...", "..#AAA#......#AAA#..", "..#AAA#......#AAA#..", "..#AA##########AA#..", ".#BBBBBBBBBBBBBBBB#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BDDDDDDDDDDDDDDD#.", "..################.."], {"#": "#3a2e08", "A": "#c9c7bc", "B": "#e2ff8a", "C": "#bef23c", "D": "#8fb82a"}]}
