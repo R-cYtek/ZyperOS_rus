@@ -1,0 +1,51 @@
+SPDX-License-Identifier: GPL-2.0-only
+Subject: drm/bridge: dw-mipi-dsi: preserve mode before opt-in panel init
+
+Adapt Douglas Teles's Arch R patch 062 to Linux 7.1.2 for the HL-R45H-V22 panel.
+Keep the original command-mode reset unless the panel explicitly opts in.
+
+Origin: https://github.com/archr-linux/Arch-R/commit/9ebdd5c3f45a40995fa7eb502d9ccb76768aeeab
+
+--- a/drivers/gpu/drm/bridge/synopsys/dw-mipi-dsi.c
++++ b/drivers/gpu/drm/bridge/synopsys/dw-mipi-dsi.c
+@@ -16,6 +16,7 @@
+ #include <linux/math64.h>
+ #include <linux/media-bus-format.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/reset.h>
+@@ -255,6 +256,7 @@
+ 	u32 lanes;
+ 	u32 format;
+ 	unsigned long mode_flags;
++	bool init_keep_mode;
+ 
+ #ifdef CONFIG_DEBUG_FS
+ 	struct dentry *debugfs;
+@@ -332,6 +334,8 @@
+ 	dsi->channel = device->channel;
+ 	dsi->format = device->format;
+ 	dsi->mode_flags = device->mode_flags;
++	dsi->init_keep_mode = of_property_read_bool(device->dev.of_node,
++						    "archr,init-in-video-mode");
+ 
+ 	bridge = devm_drm_of_get_bridge(dsi->dev, dsi->dev->of_node, 1, 0);
+ 	if (IS_ERR(bridge))
+@@ -1019,8 +1023,13 @@
+ 
+ 	dw_mipi_dsi_wait_for_two_frames(adjusted_mode);
+ 
+-	/* Switch to cmd mode for panel-bridge pre_enable & panel prepare */
+-	dw_mipi_dsi_set_mode(dsi, 0);
++	/* Some panels need their init sequence without a command-mode reset. */
++	if (dsi->init_keep_mode) {
++		dsi_write(dsi, DSI_PWR_UP, POWERUP);
++		dev_info_once(dsi->dev, "Preserving DSI mode before panel initialization\n");
++	} else {
++		dw_mipi_dsi_set_mode(dsi, 0);
++	}
+ 
+ 	if (phy_ops->power_on)
+ 		phy_ops->power_on(dsi->plat_data->priv_data);
