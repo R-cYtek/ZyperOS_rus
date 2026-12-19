@@ -11,7 +11,7 @@ describe("the status track", () => {
   it("says the step, what it means and what comes next", async () => {
     const id = await request({ status: "accepted" });
     let t = await text(call(`/board/${id}`));
-    expect(t).toContain("step 2 of 5 · next: In progress");
+    expect(t).toContain("step 2 of 5<span class=\"nx\"> · next: In progress</span>");
     expect(t).toContain("On the board. Waiting for someone to work on it.");
     await setR(id, "status = 'ready', ready_in = '1.1.2-rc.4'");
     t = await text(call(`/board/${id}`));

@@ -197,7 +197,7 @@ export async function workParts(env, r, p, done = "") {
   const team = who.map(w => w.name).join(", ");
   const summary = c ? `${team} ${who.length === 1 ? "works" : "work"} on it${prs.length ? ` · #${prs.map(x => x.number).join(", #")}` : ""}`
     : prs.length ? `#${prs.map(x => x.number).join(", #")}` : "Nobody works on it yet";
-  const card = html`<div class="wk-who">${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<b>${team}</b> ${who.length === 1 ? "works" : "work"} on it${c.approved ? html`<span class="small"> · last activity ${ago(c.last_activity)}</span>` : ""}</p>
+  const card = html`<div class="wk-who">${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<span><b>${team}</b> ${who.length === 1 ? "works" : "work"} on it${c.approved ? html`<span class="small"> · last activity ${ago(c.last_activity)}</span>` : ""}</span></p>
 ${c.approved ? "" : html`<p class="wait">Asked to work on it. It needs design first, so it waits for a maintainer's OK.</p>`}`
   : html`<p class="small">Nobody works on it yet.${r.status === "new" ? " A maintainer accepts it first." : ""}</p>${r.needs_design ? html`<p class="wait">Needs design: a maintainer OKs who works on it, after the design is agreed.</p>` : ""}`}
 ${prs.length ? html`<p class="prs">${prs.map(x => html`<span class="pr"><a href="${`https://github.com/tarikbc/ZyperOS/pull/${x.number}`}"><b>#${x.number}</b></a> ${x.rel === "fixes" ? "Fixes" : "Part of"} <span class="chip">${x.state}</span></span>`)}</p>` : ""}</div>

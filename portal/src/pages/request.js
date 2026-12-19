@@ -141,7 +141,7 @@ function entry(e, r, p, o) {
   const change = e.kind === "edit" && e.old !== undefined
     ? e.edit === "translate" ? html`<details><summary>Show the original</summary><p class="old">${e.old}</p></details>`
     : html`<details><summary>Show the change</summary><p class="old">${wordDiff(e.old, e.neu).map(d => d.op === "-" ? html`<del>${d.text}</del> ` : d.op === "+" ? html`<ins>${d.text}</ins> ` : html`${d.text} `)}</p></details>` : "";
-  return html`<li class="${"ev " + e.kind}"${e.title ? html` title="${e.title}"` : ""}><span>${said}${via} · ${when}</span>${change}</li>`;
+  return html`<li class="${"ev k-" + e.kind}"${e.title ? html` title="${e.title}"` : ""}><span>${said}${via} · ${when}</span>${change}</li>`;
 }
 const when_ = t => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
@@ -150,5 +150,5 @@ const when_ = t => new Date(t).toLocaleString("en-GB", { day: "numeric", month: 
 function statusPill(r) {
   const cur = STEPS.indexOf(r.status);
   if (cur < 0) return track(r);
-  return html`<p class="statpill" title="${says(r)}"><span class="marks" aria-hidden="true">${STEPS.map((k, i) => html`<i${i <= cur ? html` class="on"` : ""}></i>`)}</span><b>${STATUS[r.status]}${r.status === "ready" && r.ready_in ? ` ${r.ready_in}` : r.status === "released" && r.released_in ? ` ${r.released_in}` : ""}</b><span class="small">step ${cur + 1} of 5${cur < 4 ? ` · next: ${STATUS[STEPS[cur + 1]]}` : ""}</span></p>`;
+  return html`<p class="statpill" title="${says(r)}"><span class="marks" aria-hidden="true">${STEPS.map((k, i) => html`<i${i <= cur ? html` class="on"` : ""}></i>`)}</span><b>${STATUS[r.status]}${r.status === "ready" && r.ready_in ? ` ${r.ready_in}` : r.status === "released" && r.released_in ? ` ${r.released_in}` : ""}</b><span class="small">step ${cur + 1} of 5${cur < 4 ? html`<span class="nx"> · next: ${STATUS[STEPS[cur + 1]]}</span>` : ""}</span></p>`;
 }
