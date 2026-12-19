@@ -92,6 +92,7 @@ static struct {
 	bool     saved_here;  /* this visit put them on the card */
 	bool     page_sent;   /* File Transfer's page sent them, the card's copy gone */
 	bool     link_up;     /* USB File Transfer has its way (xfer_link_up) */
+	bool     wifi_off;    /* Wi-Fi was off when last looked at: X turns it on, else opens its list */
 	unsigned link_at;     /* when that was looked at */
 	report_facts_now f;
 } g_rl;
@@ -118,7 +119,9 @@ static bool logs_wifi(app *a)
 		if (!a->running) return false;
 		wifi_screen(a);
 	}
-	if (!a->running || reportsend_way() != RS_WAY_FREE) return false;
+	if (!a->running) return false;
+	g_rl.wifi_off = wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
+	if (reportsend_way() != RS_WAY_FREE) return false;
 	fprintf(stderr, "report: online now, the logs go to the Board\n");
 	g_rl.tried = true;
 	reportsend_start();
@@ -198,7 +201,7 @@ static const char *screen_legend(void)
 
 	/* X while the logs are on the card: Wi-Fi to send them, or USB File
 	 * Transfer, whose page sends them through a computer */
-	if (x == RX_WIFI) h[n++] = (key_hint){ "X", T(S_REPORT_WIFI_ON) };
+	if (x == RX_WIFI) h[n++] = (key_hint){ "X", g_rl.wifi_off ? T(S_REPORT_WIFI_ON) : T(S_MENU_WIFI) };
 	else if (x == RX_USB) h[n++] = (key_hint){ "X", XFER_NAME_CABLE };
 	/* Suggest an Idea sends nothing: B alone */
 	if (!g_rl.idea) h[n++] = (key_hint){ "Y", T(S_REPORT_WHAT) };
@@ -438,6 +441,7 @@ static void code_screen(app *a, bool idea)
 			char text[512];
 
 			g_rl.tried = true;
+			g_rl.wifi_off = has_radio() && wifi_status(NULL, 0, NULL, 0) == WIFI_OFF;
 			if (way == RS_WAY_METERED) {
 				cq_text(CQ_REPORT_METERED, text, sizeof text);
 				if (confirm_ask(a, CQ_REPORT_METERED, text)) {
@@ -447,13 +451,13 @@ static void code_screen(app *a, bool idea)
 					fprintf(stderr, "report: not over the phone's data\n");
 					logs_save(WHY_PHONE);
 				}
-			} else if (plat_has_wifi() && wifi_status(NULL, 0, NULL, 0) == WIFI_OFF) {
+			} else if (g_rl.wifi_off) {
 				cq_text(CQ_REPORT_WIFI, text, sizeof text);
 				if (!confirm_ask(a, CQ_REPORT_WIFI, text) || !logs_wifi(a)) {
 					if (a->running) logs_save(WHY_WIFI);
 				}
 			} else {
-				logs_save(plat_has_wifi() ? WHY_WIFI : WHY_RADIOLESS);
+				logs_save(has_radio() ? WHY_WIFI : WHY_RADIOLESS);
 			}
 			if (!a->running) break;
 			continue;
@@ -523,6 +527,7 @@ bool report_shot(app *a, const char *state)
 		reportsend_pose(RS_SAVED, 1840000, NULL, 0);
 		reportsend_pose_card();
 		g_rl.why = WHY_WIFI;
+		g_rl.wifi_off = true;
 		g_radio_pose = 1;
 	} else if (!strcmp(state, "not-saved")) {
 		reportsend_pose(RS_FAILED, 0, NULL, 0);
