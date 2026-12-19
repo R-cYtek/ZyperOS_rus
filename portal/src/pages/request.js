@@ -69,29 +69,24 @@ ${list.length ? html`<ul>${more > 0 ? html`<li class="more">${more === 1 ? "1 ea
 ${cur < 4 ? html`<p class="next">Next: ${STATUS[STEPS[cur + 1]]}</p>` : ""}</div>`;
 }
 
+// What was merged here, except posts later hidden or by someone blocked
+const mergedHere = async (db, id) => (await db.prepare(`SELECT r.id, r.title, r.body, r.handheld, r.found_on FROM requests r LEFT JOIN people pe ON pe.id = r.person_id
+    WHERE r.merged_into = ? AND r.status = 'merged' AND COALESCE(pe.blocked, 0) = 0 ORDER BY r.id`).bind(id).all()).results;
 export async function requestPage(req, env, id, extra = {}, url = null) {
   const p = await currentPerson(req, env);
   const r = await requestById(env.DB, id, p ? p.id : 0);
   if (r && r.status === "merged" && r.merged_into) return redirect(`/board/${r.merged_into}?merged=${r.id}`);
   if (!canSee(r, p)) return notFound();
-  const ev = await events(env.DB, id);
-  const comments = await commentsBlock(env, r, p);
-  const done = await doneBlock(env, r, p);
-  const claim = await claimBlock(env, r, p);
-  const ready = await readyBlock(env, r, p);
-  const pics = await mediaBlock(env, r, p);
-  const logs = await logsBlock(env, r, p);
-  const asked = await askBlock(env, r, p);
-  const take = await takeBlock(env, r, p, "top"), takeEnd = await takeBlock(env, r, p, "end");
+  // The page's parts read the database at once, not one after another
+  const [ev, comments, done, claim, ready, pics, logs, asked, take, takeEnd, also] = await Promise.all([
+    events(env.DB, id), commentsBlock(env, r, p), doneBlock(env, r, p), claimBlock(env, r, p), readyBlock(env, r, p), mediaBlock(env, r, p),
+    logsBlock(env, r, p), askBlock(env, r, p), takeBlock(env, r, p, "top"), takeBlock(env, r, p, "end"), mergedHere(env.DB, id)]);
   const follows = r.followed || (p && r.person_id === p.id);
   let sent = "";
   const joined = url && Number(url.searchParams.get("joined"));
   const from = url && Number(url.searchParams.get("merged"));
   if (from) sent = html`<p class="sentnote" role="status"><b>#${from} joined this request.</b> Its votes and followers are here now.</p>`;
   if (joined) sent = html`<p class="sentnote" role="status"><b>Added.</b> You vote for it and follow it. Your logs reach its developers now; your words show here once a maintainer looks at them.</p>`;
-  // What was merged here, except posts later hidden or by someone blocked
-  const also = (await env.DB.prepare(`SELECT r.id, r.title, r.body, r.handheld, r.found_on FROM requests r LEFT JOIN people pe ON pe.id = r.person_id
-    WHERE r.merged_into = ? AND r.status = 'merged' AND COALESCE(pe.blocked, 0) = 0 ORDER BY r.id`).bind(id).all()).results;
   if (url && url.searchParams.get("sent") === "1" && p && r.person_id === p.id) {
     const way = await heardBy(env.DB, p.id);
     sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>Sent.</b> It shows as New until a maintainer accepts it. You hear at each step${way ? html` by ${way}` : ""}, and on the board's Updates.</p></div>`;

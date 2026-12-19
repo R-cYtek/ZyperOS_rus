@@ -5,7 +5,7 @@
 // PR merges and when a release has it. Setup, secrets and deploy: README.md.
 import { findSimilar, indexMissing } from "./meaning.js";
 import { over } from "./limits.js";
-import { withBoardHeader, sameOrigin, redirect } from "./http.js";
+import { withBoardHeader, sameOrigin, redirect, cookies } from "./http.js";
 import { withContext } from "./ctx.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
@@ -160,6 +160,18 @@ const ROUTES = [
 // The Board's own files, and the video library in /board/vendor
 const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 
+// The pages most visitors open signed out (the list, an item, the Pack) are
+// kept for PAGE_CACHE_SECONDS, so a visitor after another reads no database.
+// Only with no Board cookie at all: a signed-in person, and one with a
+// message to show (zb_ok), always gets a live page.
+const CACHED = /^\/board(\/(\d+|pack))?$/;
+function cacheKey(req, env, url) {
+  if (!(Number(env.PAGE_CACHE_SECONDS) > 0) || req.method !== "GET" || !CACHED.test(url.pathname)) return null;
+  const c = cookies(req);
+  if (c.zb_s || c.zb_ok) return null;
+  return new Request(url.toString(), { method: "GET" });
+}
+
 const board = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -169,6 +181,12 @@ const board = {
     }
     // GitHub's webhook and the import carry their own proof (a signature, a token)
     if (!/^\/board\/(hooks\/github|admin\/import|admin\/founding|admin\/past|tickets)$/.test(url.pathname) && !sameOrigin(req, env)) return page({ title: "Not from the Board", status: 403, person: null, body: html`<h1>That did not come from the Board</h1><p class="sub">Go back to the Board's page and try again from there.</p><p><a href="/board">Back to the Board</a></p>` });
+    // A signed-out visitor's page, kept for a moment (PAGE_CACHE_SECONDS)
+    const key = cacheKey(req, env, url);
+    if (key) {
+      const hit = await caches.default.match(key);
+      if (hit) { const r = new Response(hit.body, hit); r.headers.set("cache-control", "no-cache"); r.headers.set("x-board-cache", "hit"); return r; }
+    }
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);
@@ -176,13 +194,19 @@ const board = {
       // and a maintainer's own session drafts
       if (person && person.roles.has("maint")) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
     } catch {}
-    return withContext({ person, waiting, path: url.pathname + url.search }, () => {
+    const res = await withContext({ person, waiting, path: url.pathname + url.search, req }, () => {
       for (const [method, re, handler] of ROUTES) {
         const m = req.method === method && url.pathname.match(re);
         if (m) return handler(req, env, ctx, m.slice(1), url);
       }
       return notFound();
     });
+    if (key && res.status === 200 && !res.headers.has("set-cookie") && /^text\/html/.test(res.headers.get("content-type") || "")) {
+      const copy = new Response(res.clone().body, res);
+      copy.headers.set("cache-control", `max-age=${Number(env.PAGE_CACHE_SECONDS)}`);
+      ctx.waitUntil(caches.default.put(key, copy));
+    }
+    return res;
   },
 
   // Daily: claims that ran out, and the 3-day warnings
