@@ -6,7 +6,8 @@ import { wipe, call, request, signedIn, vote, person } from "./helpers.js";
 
 beforeEach(wipe);
 const text = async r => (await r).text();
-const titles = t => [...t.matchAll(/<span class="ti">([^<]*)<\/span>/g)].map(m => m[1]);
+// A row's title, after the kind's mark a phone shows before it
+const titles = t => [...t.matchAll(/<span class="ti">(?:<span class="kd">[\s\S]*?<\/span>)?([^<]*)<\/span>/g)].map(m => m[1]);
 
 describe("finding a request", () => {
   beforeEach(async () => {
