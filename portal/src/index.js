@@ -11,7 +11,7 @@ import { getSetting, pagesChanged } from "./db.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
 import { shortReport } from "./pages/new.js";
-import { postTicket } from "./tickets.js";
+import { postTicket, ticketsPreflight } from "./tickets.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage, emailOn } from "./auth/email.js";
 import { endSession, currentPerson } from "./auth/session.js";
 import { start as oauthStart, callback as oauthCallback } from "./auth/oauth.js";
@@ -55,6 +55,7 @@ const ROUTES = [
   ["GET", /^\/board\/new$/, (req, env, ctx, m, url) => newPage(req, env, url)],
   // The short link a handheld's QR code carries (fewer, larger squares on a small screen)
   ["POST", /^\/board\/tickets$/, (req, env) => postTicket(req, env)],
+  ["OPTIONS", /^\/board\/tickets$/, () => ticketsPreflight()],
   ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url, ctx)],
   // New requests show only to signed-in people, here as on the board

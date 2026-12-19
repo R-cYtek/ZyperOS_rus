@@ -79,7 +79,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}">
 ${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.t ? html`<input type="hidden" name="t" value="${draft.t}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
-${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>Filled in from your handheld.</b> <span>${[draft.handheld, draft.board, draft.found_on, draft.restart ? `Last Restart ${draft.restart}` : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? "Your logs come with it. " : ""}Check it, then say what happened.</span></p></div>` : ""}
+${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>Filled in from your handheld.</b> <span>${[draft.handheld, draft.board, draft.found_on, draft.restart ? `Last Restart ${draft.restart}` : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? "Your logs come with it. " : kind === "bug" ? html`If the handheld saved its logs on its card, add <code>zyperos-logs.tar.gz</code> once you have sent this. ` : ""}Check it, then say what happened.</span></p></div>` : ""}
 <div class="field"><label for="title"><span>${c.title}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
 <input id="title" name="title" maxlength="${TITLE_MAX}" required value="${draft.title || ""}" autocomplete="off" placeholder="${kind === "bug" ? "The screen stays black after sleep" : "Hide games I finished"}">
 <div class="similar" data-similar aria-live="polite"></div></div>

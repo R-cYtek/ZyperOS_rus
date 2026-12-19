@@ -315,7 +315,8 @@ const HOW = hh => html`<details class="how"><summary>How to get your logs</summa
 <li>Open the address it shows in a browser on your computer or phone.</li>
 <li>Click <b>Download logs</b> (behind <b>⋯</b> on a phone). You get one <code>.tar.gz</code> file. Names of networks, headsets and accounts are hidden in it.</li>
 <li>Add that file here.</li></ol>
-<p class="small"><b>Screen black, or no Wi-Fi?</b> Turn the handheld off and put its card in a computer. Make a .zip of the folder ${LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : html`<code>logs</code> in the card's <code>.userdata</code> folder`} and add it here.</p>
+<p class="small"><b>No Wi-Fi?</b> Report a Bug saves them on the card as <code>zyperos-logs.tar.gz</code>, in its top folder: add that file here.</p>
+<p class="small"><b>Screen black?</b> Turn the handheld off and put its card in a computer. Make a .zip of the folder ${LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : html`<code>logs</code> in the card's <code>.userdata</code> folder`} and add it here.</p>
 <p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive.</p></details>`;
 
 // A maintainer's mark: these logs helped find the cause; their sender earns 10

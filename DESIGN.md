@@ -3488,6 +3488,16 @@ question, 74 dp. *(My picks in the Android installer lab, 2026-12-16.)*
   cable only), SteamGridDB, The card (its room, and Show hidden folders, a
   switch: **track**, **accent** when on, the knob **surface**), and Help (the
   logs). Each shows only where it works here.
+- **Report a Bug** (11.84): over the folders, a **surface** panel as
+  Settings' are, while the card holds the logs Report a Bug saved there
+  with no way out (`/api/report`): when and how large, that names are
+  masked, then **Send Logs and Open the Form** (**accent**) and **Download
+  Them**. The page posts the pack to the Board's `/tickets` with the
+  computer's internet (the Board answers any origin, CORS), opens the form
+  the handheld's code opens with the ticket in a tab opened on the press,
+  and tells the handheld to remove its copy; a bar while it goes, "Too many
+  reports. Try again later." at the Board's limit, and where the Board is
+  out of reach or refuses them, Download them and add them on the Board.
 - **Update ZyperOS** *(pick: "Download, then drop")*: "ZyperOS 0.4.1 is out.
   You have 0.4.0." in **text-soft** ("The handheld's system is 0.4.0." when
   only the system is behind its folder), then two numbered steps (30 circles in
@@ -12992,22 +13002,31 @@ block, no heading. At its left the code on a tile drawn as Wi-Fi File
 Transfer's (11.16, `hotpanel_code_in`: ink on Beard's surface in both
 themes, four modules of light), the tile as large as the panel leaves
 beside the column, the same whatever the link says so it holds still, and
-the code in it as large as it holds, whole units a module. Beside it,
-centred on the tile: **Report a Bug** in **label** **text**, "Scan it with your phone." in
-**meta** **text-soft**, `zyperos.com/board` in **meta** **text-dim** (to
-type where a camera cannot read), and while logs go a status line under
-them: "Sending logs…" in **text-dim**, then the tick and **Logs sent** in
-**accent-ink**, or **Logs not sent** in **text-dim** where the Board did not
-take them, or **Too many reports. Try again later.** in **warning** where it
-answered 429 (its five an hour from one network). Without Wi-Fi nothing is
-said about logs. The column is as wide
-as the address, which is the same in every language, and the words go on
-more lines in it (the name two at most, the line and the status three),
-so the code is as large in every language; it keeps the room of the
-longest status, so it does not move as the logs go. Under a rule the hints, **Y** What It Sends and **B** Back.
-Nothing else is on it. In English on a 4:3 canvas the tile is about 488
-units, the code 37 squares of 10 units with a ticket (370 units, about 18
-mm on the Pixel 2) and 33 of 11 without.
+the code in it as large as it holds, whole units a module. Beside it a
+column lined up with the code *(my pick in the Report a Bug lab's second
+round, 2026-12-19: the column had floated in the middle of the tile, as
+wide as the address, touching the panel's edge)*: **Report a Bug** in
+**label** **text**, its capitals' top on the code's first row; "Scan it
+with your phone." in **meta** **text-soft**, its lines balanced so no word
+stands alone; `zyperos.com/board` in **meta** **text-dim** (to type where a
+camera cannot read); and at the column's foot the logs' status line, its
+last line's baseline on the code's last row: "Sending logs…" in
+**text-dim**, then the tick and **Logs sent** in **accent-ink**, or **Logs
+not sent** in **text-dim** where the Board did not take them, or **Too many
+reports. Try again later.** in **warning** where it answered 429 (its five
+an hour from one network); "Saving logs…", then the to-card mark and **Logs
+saved on the card.** (**No Wi-Fi: logs saved on the card.** on a handheld
+with Wi-Fi) in **text-soft**, or **Logs not saved** in **text-dim**. The
+column is as wide as the address, which is the same in every language, and
+never under 416 units (52 grid steps); the words go on more lines in it
+(the name two at most, the line and the status three), so the code is as
+large in every language. It keeps the room of the longest status, so
+nothing moves as the logs go; words too long for the two ends to fit apart
+put the status under the rest, and the panel grows. Under a rule the
+hints: **X** while the logs are on the card (below), **Y** What It Sends
+and **B** Back. Nothing else is on it. In English on a 4:3 canvas the tile
+is 424 units, the code 33 squares of 10 units (330 units, about 16 mm on
+the Pixel 2) and 37 of 9 with a ticket.
 
 **The link** (src/reportlink.c): the Board's short address,
 `zyperos.com/board/r?h=<handheld>&v=<version>&b=<board>&r=<code>&t=<ticket>`,
@@ -13042,6 +13061,31 @@ removes the pack; a pack still being made is removed by its thread as it
 ends, or taken by the screen opened again before then. Each visit sends its
 own.
 
+**With no way out** *(my picks in the Report a Bug lab's second round,
+2026-12-19: the Pixel 2 has no radio of its own and most R36S boards none,
+so the screen sent nothing and said nothing)*. With Wi-Fi off on a handheld
+that has it, a question with two answers (11.3) over the code's panel, once
+a visit: **Report a Bug**, "Wi-Fi is off. Turn it on, and your logs go with
+the report.", **Not Now** and **Turn On Wi-Fi**, the cursor on Turn On
+Wi-Fi. It turns Wi-Fi on and joins the saved network as Splore's question
+does (`wifi_join_saved`, 15 s at most), or with none saved opens MENU >
+Wi-Fi's list; online, the logs go as above. Not Now, no network joined, the
+phone's data declined, or no radio at all: the same pack is saved on the
+card, `zyperos-logs.tar.gz` in its top folder, one file replaced each time,
+and beside it in the handheld's folder `report-logs.txt`, the code's link
+(src/reportsend.h's `reportsend_save`). It is made on the pack's thread and
+copied to the card there, a temporary renamed into place (src/atomic.h);
+leaving the screen does not stop it. A pack made now keeps the bug's logs
+however often the handheld restarts before they reach the Board. Then **X**
+in the hints: **Turn On Wi-Fi** on a handheld with Wi-Fi (as the question's
+answer; once online they go, and the card's copy goes), or on one with no
+radio **USB File Transfer** while File Transfer has its way over the cable
+(`xfer_link_up`), opening it. Its page (11.15) sends the pack to the Board
+through the computer and opens the form with its ticket; once the Board has
+it the page asks the handheld to remove its copy, and back on this screen
+the line is **Logs sent**. **What It Sends** says **Logs** "1.8 MB, on the
+card" and, under the rows, where the file is and what to do with it.
+
 **What It Sends** (Y): a panel of rows, read-only as About's pages, no
 legend: **Handheld** (the profile's name), **Board** (where the kernel names
 one: the id, or "Panel 4v22" for an older card), **Version**, **Last
@@ -13054,9 +13098,13 @@ on Y, **back** on B, **reward** when the Board has the logs.
 **Checks.** `check-reportlink`: the link, its values, the code's size, the
 kernel line's board, the Board's ticket. `check-menus`: the row, after
 About ZyperOS, live, plain. The i18n shots `report-off`, `report-sending`,
-`report-sent`, `report-failed`, `report-limit`, `report-what` and the
-question `ask-report-metered` in every language; check-confirm holds the
-question's answers. Host
+`report-sent`, `report-failed`, `report-limit`, `report-what`,
+`report-saving`, `report-saved`, `report-saved-wifi`, `report-not-saved`,
+`report-what-card` and the questions `ask-report-metered` and
+`ask-report-wifi` in every language; check-confirm holds the questions'
+answers. `check-portal`: the page's Report a Bug against a stand-in Board
+(its CORS preflight, the limit, the ticket in the form's link, the card's
+copy gone). Host
 shots: `--report off|sending|sent|failed|limit|what`, the board from
 `$ZYPEROS_FLAG_DIR/cmdline`.
 

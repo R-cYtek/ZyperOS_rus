@@ -318,6 +318,11 @@ EXTRA = {
     "report-failed": ("demo", "PS1", ["--report", "failed"]),
     "report-limit": ("demo", "PS1", ["--report", "limit"]),
     "report-what": ("demo", "PS1", ["--report", "what"]),
+    "report-saving": ("demo", "PS1", ["--report", "saving"]),
+    "report-saved": ("demo", "PS1", ["--report", "saved"]),
+    "report-saved-wifi": ("demo", "PS1", ["--report", "saved-wifi"]),
+    "report-not-saved": ("demo", "PS1", ["--report", "not-saved"]),
+    "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
     # MENU > About > Suggest an Idea: the code alone, B alone
     "report-idea": ("demo", "PS1", ["--report", "idea"]),
     # MENU > About > Test This Build, as a release candidate: About's tab
@@ -800,7 +805,7 @@ CONFIRM_QUESTIONS = (
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "coreopts-reset", "report-metered", "test-start", "test-done", "test-done-off")
+    "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
