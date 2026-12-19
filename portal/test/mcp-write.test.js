@@ -182,3 +182,21 @@ describe("drafts: drop, and close's reasons", () => {
   });
 });
 
+describe("draft items: accept publishes, merge moves them", () => {
+  it("accept on a Draft item publishes it, as the Drafts page does", async () => {
+    const { m, tok, sid } = await maintTool();
+    const id = await request({ status: "draft", title: "Hide a game" });
+    const d = (await tool(tok, sid, "accept", { id })).data.draft;
+    await call(`/board/inbox/sessions/${d}`, { method: "POST", cookie: m, form: { action: "approve" } });
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "accepted" });
+    expect(await one("SELECT status FROM mcp_drafts WHERE id = ?", d)).toEqual({ status: "done" });
+  });
+  it("merge moves a Draft item into a public one", async () => {
+    const { m, tok, sid } = await maintTool();
+    const into = await request({ status: "accepted" }), id = await request({ status: "draft" });
+    const d = (await tool(tok, sid, "merge", { id, into })).data.draft;
+    await call(`/board/inbox/sessions/${d}`, { method: "POST", cookie: m, form: { action: "approve" } });
+    expect(await one("SELECT status, merged_into FROM requests WHERE id = ?", id)).toEqual({ status: "merged", merged_into: into });
+  });
+});
+

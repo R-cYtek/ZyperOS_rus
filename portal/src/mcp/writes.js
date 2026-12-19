@@ -16,10 +16,11 @@ import { setPlan } from "../plans.js";
 import { sendNew } from "../pages/new.js";
 import { NEEDS } from "../asks.js";
 import { STATUS } from "../pages/parts.js";
+import { saveDraft } from "../imports.js";
 
 const MAX_WAITING = 200;
 const OPEN = ["new", "accepted", "progress", "ready"];
-const STEP = { works: ["ready", "released"], still_broken: ["ready", "released"], accept: ["new"], close: OPEN, merge: OPEN, ask_reporter: ["new", "accepted", "progress"], comment: [...OPEN, "released", "closed"],
+const STEP = { works: ["ready", "released"], still_broken: ["ready", "released"], accept: ["new", "draft"], close: OPEN, merge: [...OPEN, "draft"], ask_reporter: ["new", "accepted", "progress"], comment: [...OPEN, "released", "closed"],
   claim: ["accepted", "progress"], join: ["accepted", "progress"], plan_version: OPEN, done_item: [...OPEN, "released"] };
 const n = v => { const x = Number(v); return Number.isInteger(x) && x > 0 && x < 1e9 ? x : 0; };
 const s = (v, max) => String(v ?? "").slice(0, max);
@@ -62,11 +63,11 @@ export const DEFS = {
     web: a => [(r, e, c) => postComment(r, e, a.id, c), `/board/${a.id}/comment`, { body: s(a.body, 3000) }], text: ["body"] },
   works: { public: true, input: obj(ID), title: "Works for me", description: "The test build fixed it for you.", web: a => [(r, e) => works(r, e, a.id), `/board/${a.id}/works`, {}] },
   still_broken: { public: true, input: obj(ID), title: "Still broken", description: "The test build did not fix it for you.", web: a => [(r, e, c) => broken(r, e, c, a.id), `/board/${a.id}/broken`, {}] },
-  accept: { public: true, maint: true, input: obj(ID), title: "Accept", description: "Put a New request on the board.", web: a => [(r, e, c) => maint.accept(r, e, c, a.id), `/board/inbox/${a.id}/accept`, {}] },
+  accept: { public: true, maint: true, input: obj(ID), title: "Accept", description: "Put a New request on the board. On a Draft (moved here from Discord or GitHub) it publishes it, as the Drafts page does.", web: a => [(r, e, c) => maint.accept(r, e, c, a.id), `/board/inbox/${a.id}/accept`, {}] },
   close: { public: true, maint: true, input: obj({ ...ID, reason: { type: "string", enum: [...CLOSE_KEYS, "other"] }, other: { type: "string", maxLength: OTHER_MAX } }, ["id", "reason"]), title: "Close",
     description: "Close it with one of the Board's reasons: not_zyperos (Not a ZyperOS thing: a game or a core's own bug), not_enough (Not enough to go on: please post again with steps), not_planned (Not planned: it does not fit ZyperOS), already_done (Already done in the last release), or other with your own words in one line in other.",
     web: a => [(r, e, c) => maint.close(r, e, c, a.id), `/board/inbox/${a.id}/close`, a.other ? { other: a.other } : { reason: s(a.reason, 120) }] },
-  merge: { public: true, maint: true, input: obj({ ...ID, into: { type: "integer", minimum: 1 } }, ["id", "into"]), title: "Merge", description: "Merge it into another item: votes and followers move.",
+  merge: { public: true, maint: true, input: obj({ ...ID, into: { type: "integer", minimum: 1 } }, ["id", "into"]), title: "Merge", description: "Merge it into another item: votes and followers move. Works on a Draft too.",
     web: a => [(r, e, c) => maint.merge(r, e, c, a.id, n(a.into)), `/board/inbox/${a.id}/merge/${n(a.into)}`, {}] },
   ask_reporter: { public: true, maint: true, input: obj({ ...ID, needs: { type: "array", items: { type: "string", enum: Object.keys(NEEDS) } }, note: { type: "string", maxLength: 300 } }, ["id", "needs"]),
     title: "Ask the reporter", description: "Ask the reporter for logs, the board, the version or more.",
@@ -95,6 +96,11 @@ export async function runCall(env, ctx, person, client, name, a) {
   if (STEP[name]) {
     const r = await env.DB.prepare("SELECT status FROM requests WHERE id = ?").bind(n(a.id)).first();
     if (!r || !STEP[name].includes(r.status)) return { error: r ? `#${n(a.id)} is ${STATUS[r.status] || r.status} now, so this no longer applies.` : "Not found." };
+    // Accepting a Draft (moved here from Discord or GitHub) is the Drafts page's Publish
+    if (name === "accept" && r.status === "draft") {
+      const pub = await act(env, ctx, person, client, (rq, e) => saveDraft(rq, e, n(a.id)), `/board/inbox/${n(a.id)}/draft`, { action: "publish" });
+      return pub.ok ? { done: true, url: `${env.ORIGIN}/board/${n(a.id)}` } : { error: pub.error };
+    }
   }
   // Done means: the number in the list, as get_item shows it, to that line's id
   if (name === "done_item" && a.tick) {
