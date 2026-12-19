@@ -184,6 +184,23 @@ paw = same_both_sides(["....................", "......XX....XX......", ".....XXX
        "....XXXXXXXXXXXX....", ".....XXXX..XXXX.....", "......XX....XX......", "...................."])
 ICONS['paw'] = (lit(paw), {**LIME, '#': '#3f5212'})
 
+# a globe, lime: its meridians meeting at the poles and three latitudes, in
+# the lime's dark shade, for the languages
+def globe_icon():
+    import math
+    n, c, R, a = 19, 9, 8, 4
+    shape = same_both_sides(["".join("X" if math.hypot(x - c, y - c) <= R + 0.3 else "." for x in range(n))
+                             for y in range(n)])
+    g = lit(shape)
+    for y in range(n):
+        off = round(a * math.sqrt(max(0, 1 - ((y - c) / R) ** 2)))
+        cells = {c, c - off, c + off} | ({x for x in range(n)} if y in (5, 9, 13) else set())
+        for x in cells:
+            if shape[y][x] == "X":
+                g.px(x, y, 'D')
+    return g
+ICONS['globe'] = (globe_icon(), {**LIME, '#': '#3f5212', 'D': '#5f8a12'})
+
 # Discord's mark on cells, white on its blurple, on a rounded tile lit as the
 # kit lights its icons: for the README's Discord numbers, beside the site's
 # own icons. The mark as Discord draws it: a domed head with its two points,

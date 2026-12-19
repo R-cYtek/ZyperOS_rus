@@ -199,7 +199,7 @@ describe("the community's numbers", () => {
     expect(art.every(h => h.startsWith("data:image/png;base64,"))).toBe(true);
     // the pixel icons on whole pixels, so their cells stay square
     for (const m of svg.matchAll(/<image x="([^"]+)" y="([^"]+)"/g)) expect([m[1], m[2]].every(v => Number.isInteger(Number(v)))).toBe(true);
-    expect([...svg.matchAll(/font-size="22"[^>]*>([^<]+)</g)].map(m => m[1])).toEqual(["Cards written", "On Discord", "GitHub stars", "Contributors"]);
+    expect([...svg.matchAll(/font-size="20"[^>]*>([^<]+)</g)].map(m => m[1])).toEqual(["Cards written", "On Discord", "GitHub stars", "Contributors"]);
   });
   it("are asked for on the Board's timer, on the hour's first tick", async () => {
     const tick = async (h, m) => worker.scheduled({ cron: "*/15 * * * *", scheduledTime: Date.UTC(2026, 11, 20, h, m) }, E(), { waitUntil() {} });

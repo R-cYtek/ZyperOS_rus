@@ -296,7 +296,7 @@ export async function refreshCommunity(env, at = Date.now()) {
 // Each tile: its icon in a column of its own on the left, the number and its
 // label beside it. The icons are the site's pixel icons (4 px a cell),
 // placed on whole pixels so every cell stays square
-const CW = 1280, CH = 230, TILE = 305, TGAP = 20, ART_X = 24, ART_W = 88, TEXT_X = ART_X + ART_W + 22;
+const CW = 1280, CH = 230, TILE = 305, TGAP = 20, ART_X = 20, ART_W = 80, TEXT_X = ART_X + ART_W + 18;
 function tileArt(thing, x) {
   const a = COMMUNITY_ART[thing];
   return `<image x="${x + ART_X + Math.round((ART_W - a.w) / 2)}" y="${Math.round((CH - a.h) / 2)}" width="${a.w}" height="${a.h}" image-rendering="optimizeSpeed" href="${a.href}"/>`;
@@ -315,7 +315,7 @@ ${tiles.map(([value, label, thing], i) => {
     return `<rect x="${x + 1}" y="1" width="${TILE - 2}" height="${CH - 2}" rx="23" fill="${c.surface}" stroke="${c.edge}" stroke-width="2"/>
 ${tileArt(thing, x)}
 <text x="${x + TEXT_X}" y="120" font-size="${(76 * s).toFixed(1)}" font-weight="600" fill="${value ? c.text : c["text-dim"]}">${esc(main)}${k ? `<tspan dx="${(4 * s).toFixed(1)}" font-size="${(38 * s).toFixed(1)}" fill="${c["accent-ink"]}">${k}</tspan>` : ""}</text>
-<text x="${x + TEXT_X + 2}" y="160" font-size="22" fill="${c["text-soft"]}">${label}</text>`;
+<text x="${x + TEXT_X + 2}" y="158" font-size="20" fill="${c["text-soft"]}">${label}</text>`;
   }).join("\n")}
 </g>
 </svg>`;
