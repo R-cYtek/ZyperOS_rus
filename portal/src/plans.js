@@ -69,6 +69,35 @@ const GROUPS = [["ready", "Ready to test"], ["progress", "In progress"], ["accep
 const COUNTS = `${VOTES} AS votes`;
 const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged`;
 
+// One entry of the release notes, short: its first sentence, without its
+// "Asked for by" and "(above)"
+export function noteTitle(item) {
+  let t = String(item || "").replace(/\s*\((?:above|below)\)/g, "").replace(/\.?\s*(?:Asked for|Reported|Ported)\s+by\s[\s\S]*$/, "").trim();
+  const dot = t.search(/\.\s/);
+  if (dot > 0) t = t.slice(0, dot);
+  t = t.replace(/[.:;,\s]+$/, "");
+  return t.length > 90 ? t.slice(0, 90).replace(/\s+\S*$/, "") + "…" : t;
+}
+const VERB = { idea: "Asked for by", bug: "Reported by", code: "By" };
+const NOTE_KIND = { idea: "Idea", bug: "Bug", code: "Code" };
+const and = list => list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
+// What the release notes credited for a version (src/founding.js imports
+// them), one line per entry with everyone it names
+async function fromNotes(env, v) {
+  const rows = (await env.DB.prepare("SELECT name, kind, item FROM past_credits WHERE release = ? ORDER BY id").bind(v).all()).results;
+  const lines = new Map();
+  for (const r of rows) {
+    const title = noteTitle(r.item);
+    if (!title) continue;
+    const k = r.kind + ":" + title.toLowerCase();
+    if (!lines.has(k)) lines.set(k, { kind: r.kind, title, names: [] });
+    const l = lines.get(k);
+    if (!l.names.includes(r.name)) l.names.push(r.name);
+  }
+  const order = { idea: 0, bug: 1, code: 2 };
+  return [...lines.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title));
+}
+
 export async function versionPage(req, env, ver) {
   const v = planVersion(ver);
   if (!v || v !== ver) return notFound();
@@ -82,9 +111,13 @@ export async function versionPage(req, env, ver) {
     FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC, r.id DESC`).bind(p ? p.id : 0, v, v).all()).results;
   const fin = await newestFinal(env);
   const out = !!fin && cmpVersion(fin, v) >= 0;
+  const notes = out ? await fromNotes(env, v) : [];
   const doneRows = rows.filter(r => r.status === "released"), left = rows.filter(r => r.status !== "released");
   const list = (title, rs) => rs.length ? html`<section class="vgroup"><h2>${title} <span class="n">${rs.length}</span></h2><ol class="rows">${rs.map(row)}</ol></section>` : "";
-  const body = !rows.length
+  const notesPart = notes.length ? html`<section class="vnotes" aria-label="From the release notes"><h2>From the release notes <span class="n">${notes.length}</span></h2>
+<p class="small">What people asked for and reported before the Board, as the <a href="${`https://github.com/tarikbc/ZyperOS/releases/tag/v${v}`}">${v} release notes</a> thank them.</p>
+<ul class="notes">${notes.map(l => html`<li><span class="chip">${NOTE_KIND[l.kind]}</span><span class="nt"><b>${l.title}</b><span class="small">${VERB[l.kind]} ${and(l.names)}</span></span></li>`)}</ul></section>` : "";
+  const body = !rows.length && notes.length ? "" : !rows.length
     ? html`<ol class="rows"><li class="empty">${zyper("", "small")}<span>Nothing is planned for ${v} yet.</span></li></ol>`
     : out
       ? html`${list(`In ${v}`, doneRows)}${list(`Not in ${v}`, left)}`
@@ -93,5 +126,6 @@ export async function versionPage(req, env, ver) {
   return page({ title: `Planned for ${v}`, person: p || null, crumb: v, description: `What is planned for ZyperOS ${v}, and how much of it is done.`, body: html`<a class="back" href="/board">‹ Bugs and ideas</a>
 <div class="vhead"><h1>${v}</h1><p class="sub">${out ? `Released. What was planned for ${v}, and what came in it.` : `What is planned for ${v}. Plans can change before the release.`}</p>
 ${rows.length ? html`<p class="vdone"><span class="bar" role="img" aria-label="${`${doneRows.length} of ${rows.length} done`}"><i style="${`width:${pct}%`}"></i></span><b>${doneRows.length} of ${rows.length} done</b></p>` : ""}</div>
-${body}` });
+${body}
+${notesPart}` });
 }
