@@ -61,4 +61,14 @@ describe("the page cache", () => {
     await call("/board/inbox/999/hide", { ...ON, method: "POST" });
     expect((await call("/board" + q, ON)).headers.get("x-board-cache")).toBe("hit");
   });
+  it("a signed-out visitor's posts change nothing, so the kept pages stay", async () => {
+    const id = await request({ status: "accepted", title: "An item" });
+    const q = fresh();
+    await call("/board" + q, ON);
+    const vote = await call(`/board/${id}/vote`, { ...ON, method: "POST" });
+    expect(vote.status).toBeLessThan(400);
+    await call("/board/signin/email", { ...ON, method: "POST", form: { email: "someone@example.com" } });
+    expect((await call("/board" + q, ON)).headers.get("x-board-cache")).toBe("hit");
+    expect(await env.DB.prepare("SELECT value FROM settings WHERE key = 'page_v'").first()).toBe(null);
+  });
 });

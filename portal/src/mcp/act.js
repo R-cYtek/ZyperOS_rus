@@ -15,7 +15,7 @@ export async function act(env, ctx, person, via, handler, path, fields = {}, okI
   const id = typeof person === "number" ? person : person.id;
   const res = await withContext({ actAs: id, via }, () => handler(req, env, ctx));
   // A change a tool made, as one on the website, makes visitors' kept pages old
-  if (res.status < 400) await pagesChanged(env);
+  if (res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "")) await pagesChanged(env);
   const code = ((res.headers.get("set-cookie") || "").match(/zb_ok=([\w-]+)/) || [])[1] || null;
   const location = res.headers.get("location");
   if (res.status >= 300 && res.status < 400 && location && !location.startsWith("/board/signin")) {

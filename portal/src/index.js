@@ -208,8 +208,12 @@ const board = {
       }
       return notFound();
     });
-    // Anything that changed something: the kept pages are old now
-    if (req.method !== "GET" && req.method !== "HEAD" && res.status < 400) await pagesChanged(env);
+    // A change that went through makes the kept pages old: a signed-in
+    // person's, or GitHub's and an import's with their proof checked (a bad
+    // one is a 401). A signed-out visitor's post, or one sent to sign in
+    // first, changes nothing and moves nothing.
+    if (req.method !== "GET" && req.method !== "HEAD" && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "")
+      && (person || /^\/board\/(hooks\/github|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env);
     if (key && res.status === 200 && !res.headers.has("set-cookie") && /^text\/html/.test(res.headers.get("content-type") || "")) {
       const copy = new Response(res.clone().body, res);
       copy.headers.set("cache-control", `max-age=${cacheSeconds(env)}`);
