@@ -14,8 +14,9 @@ export const SCOPE_WORDS = {
   "board:read": "Read the Board as you",
   "board:write": "Change things as you: claim, comment, post, tick Done means",
   "board:approve": "Open your drafts for you to approve in your browser",
+  "board:approve_now": "Approve its own drafts, with no page to read first (maintainers)",
 };
-const SHORT = { "board:read": "Read", "board:write": "change", "board:approve": "approve" };
+const SHORT = { "board:read": "Read", "board:write": "change", "board:approve": "approve", "board:approve_now": "approve by itself" };
 const refused = msg => page({ title: "Not allowed", status: 403, body: html`<div class="lone">${zyper("tilt")}<h1>${msg}</h1><p><a href="/board">Back to the Board</a></p></div>` });
 
 export async function consentPage(req, env, url) {
@@ -47,6 +48,7 @@ export function consentBody(d, p, maint, handle) {
 <p class="asme"><i class="av" aria-hidden="true">${String(p.name || "?").slice(0, 1).toUpperCase()}</i><span>Signed in as <b>${p.name}</b></span></p></section>
 <section class="can"><h2>It may</h2><ul class="checks"><li>${px("check")}<span>${SCOPE_WORDS["board:read"]}</span></li><li>${px("check")}<span>Claim, comment, post and tick Done means, as you</span></li></ul></section>
 <label class="togrow"><span><b>Approve in your browser</b><small>It can open its drafts here for you to approve. It never approves by itself.</small></span><input type="checkbox" role="switch" name="approve" value="1"><span class="sw" aria-hidden="true"></span></label>
+${maint ? html`<label class="togrow"><span><b>Approve without the browser</b><small>Maintainers only. It can run its own drafts at once, with no page for you to read first. Turn it on only for a tool you watch.</small></span><input type="checkbox" role="switch" name="approve_now" value="1"><span class="sw" aria-hidden="true"></span></label>` : ""}
 ${maint ? html`<div class="notice" role="note">${px("warn")}<div><b>You are a maintainer</b>It acts with your role. Its public changes wait as drafts until you approve them here.</div></div>` : ""}
 <div class="go2"><button class="btn pri big full" name="action" value="allow">Allow ${name}</button><button class="btn textonly" name="action" value="deny">Cancel</button></div>
 <p class="small center">Only allow a tool you started yourself. You can cancel it any time on your page.</p></form>`;
@@ -63,7 +65,9 @@ export async function consentAnswer(req, env) {
       const no = await env.OAUTH_PROVIDER.denyConsent(req, handle);
       return new Response(null, { status: 302, headers: no.headers });
     }
-    const scope = ["board:read", "board:write", ...(f.get("approve") === "1" ? ["board:approve"] : [])];
+    // Approving by itself is a maintainer's, and it opens the drafts too
+    const now = f.get("approve_now") === "1" && p.roles.has("maint");
+    const scope = ["board:read", "board:write", ...(f.get("approve") === "1" || now ? ["board:approve"] : []), ...(now ? ["board:approve_now"] : [])];
     const ok = await env.OAUTH_PROVIDER.approveConsent(req, handle, { scope });
     const client = await env.OAUTH_PROVIDER.lookupClient(ok.request.clientId);
     const name = toolName(client && client.clientName);

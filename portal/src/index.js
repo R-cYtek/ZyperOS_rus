@@ -246,7 +246,7 @@ const board = {
 // the discovery documents, the token and registration addresses, and checks
 // the token on /board/mcp; every other request reaches the Board as before.
 // Its addresses are absolute, so there is one provider for each ORIGIN.
-export const SCOPES = ["board:read", "board:write", "board:approve"];
+export const SCOPES = ["board:read", "board:write", "board:approve", "board:approve_now"];
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
 const providers = new Map();
 function provider(origin, env) {

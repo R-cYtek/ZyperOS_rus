@@ -7,6 +7,7 @@ import { page, notFound } from "../pages/layout.js";
 import { runCall, DEFS, clean } from "./writes.js";
 import { px } from "../pages/pixel.js";
 import { STATUS } from "../pages/parts.js";
+import { now } from "../db.js";
 
 const TEXT = { comment: ["body"], ask_reporter: ["note"], post: ["title", "body"], done_item: ["add"] };
 const LIMIT = { body: 3000, note: 300, title: 120, add: 200 };
@@ -62,7 +63,7 @@ async function changeCard(env, d) {
 
 // Run one waiting draft of this person; edited: new text for its text fields;
 // shown: the args the person confirmed (refused if the draft changed since)
-export async function runDraft(env, ctx, person, draftId, edited = {}, shown = null) {
+export async function runDraft(env, ctx, person, draftId, edited = {}, shown = null, via = "browser") {
   // Claimed first (marked done), so two approvals at once run it once
   const d = await env.DB.prepare("UPDATE mcp_drafts SET status = 'done', result = 'running' WHERE id = ? AND person_id = ? AND status = 'waiting' RETURNING *").bind(draftId, person.id).first();
   if (!d) return { ok: false, error: "No such waiting draft." };
@@ -73,7 +74,7 @@ export async function runDraft(env, ctx, person, draftId, edited = {}, shown = n
   let out;
   try { out = await runCall(env, ctx, person, d.client, d.tool, args); } catch { return back("That did not work."); }
   if (out.error) return back(out.error);
-  await env.DB.prepare("UPDATE mcp_drafts SET status = 'done', result = ?, args = ? WHERE id = ?").bind(out.url || "", JSON.stringify(args), d.id).run();
+  await env.DB.prepare("UPDATE mcp_drafts SET status = 'done', result = ?, args = ?, approved_via = ?, approved_at = ? WHERE id = ?").bind(out.url || "", JSON.stringify(args), via, now(), d.id).run();
   return { ok: true, url: out.url };
 }
 

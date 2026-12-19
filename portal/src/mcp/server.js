@@ -112,7 +112,7 @@ export const mcp = {
         const s = sid ? await env.DB.prepare("SELECT * FROM mcp_sessions WHERE id = ? AND person_id = ?").bind(sid, person.id).first() : null;
         if (s) await env.DB.prepare("UPDATE mcp_sessions SET last_at = ? WHERE id = ?").bind(now(), sid).run();
         try {
-          const out = await t.run({ env, ctx, person, client: name, session: s, args: p.arguments && typeof p.arguments === "object" ? p.arguments : {}, rpcId: msg.id });
+          const out = await t.run({ env, ctx, person, client: name, session: s, scope, args: p.arguments && typeof p.arguments === "object" ? p.arguments : {}, rpcId: msg.id });
           if (out instanceof Response) return out;
           if (out && out.error) return reply(msg.id, { isError: true, content: [{ type: "text", text: out.error }] });
           const data = { note: NOTE, ...out };
