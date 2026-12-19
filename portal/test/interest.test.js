@@ -1,5 +1,5 @@
 // Interested: a developer marks what they would like to work on; everyone
-// sees who is looking, and the developer keeps their picks in a tab
+// sees who is interested, and the developer keeps their picks in a tab
 import { describe, it, expect, beforeEach } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, request, signedIn } from "./helpers.js";
@@ -9,12 +9,12 @@ const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
 const mark = (id, c) => call(`/board/${id}/interest`, { method: "POST", cookie: c });
 
 describe("Interested", () => {
-  it("a developer marks an item; everyone sees who is looking; a second press unmarks it", async () => {
+  it("a developer marks an item; everyone sees who is interested; a second press unmarks it", async () => {
     const id = await request({ status: "accepted", title: "A photo viewer" });
     const [d] = await signedIn("tarik", { github: "tarikbc" });
     expect((await mark(id, d)).status).toBe(303);
     const page = await (await call(`/board/${id}`)).text();
-    expect(page).toContain("tarik is looking at it");
+    expect(page).toContain("tarik is interested");
     expect(await (await call(`/board/${id}`, { cookie: d })).text()).toContain("Not interested anymore");
     await mark(id, d);
     expect(await one("SELECT COUNT(*) AS n FROM interest")).toEqual({ n: 0 });
@@ -29,8 +29,8 @@ describe("Interested", () => {
   it("names several, and the list shows how many look", async () => {
     const id = await request({ status: "accepted", title: "A photo viewer" });
     for (const n of ["ana", "bo", "cy"]) { const [d] = await signedIn(n, { github: n }); await mark(id, d); }
-    expect(await (await call(`/board/${id}`)).text()).toContain("ana, bo and cy are looking at it");
-    expect(await (await call("/board")).text()).toContain("3 developers are looking at it");
+    expect(await (await call(`/board/${id}`)).text()).toContain("ana, bo and cy are interested");
+    expect(await (await call("/board")).text()).toContain("3 developers are interested");
   });
   it("a developer's Picked tab lists only their picks", async () => {
     const a = await request({ status: "accepted", title: "Picked one" });
@@ -66,9 +66,9 @@ describe("Interested", () => {
     const [d] = await signedIn("tarik", { github: "tarikbc" });
     expect((await call(`/board/${a}/interest`, { method: "POST", cookie: d, form: { return: "board" } })).headers.get("location")).toBe("/board");
     const t = await (await call("/board", { cookie: d })).text();
-    expect(t).toContain(`<form method="post" action="/board/${a}/interest" class="lookform">`);
-    expect(t).toMatch(/class="look on" type="submit" aria-pressed="true" aria-label="Not interested anymore"/);
-    expect(t).toMatch(/class="look" type="submit" aria-pressed="false" aria-label="I&#39;m interested"/);
+    expect(t).toContain(`<form method="post" action="/board/${a}/interest" class="ribform">`);
+    expect(t).toMatch(/class="ribbon on" type="submit" aria-pressed="true" aria-label="Not interested anymore"/);
+    expect(t).toMatch(/class="ribbon zero" type="submit" aria-pressed="false" aria-label="I&#39;m interested"/);
   });
   it("everyone else sees only how many look, and nothing where nobody does", async () => {
     const a = await request({ status: "accepted", title: "Picked one" });
@@ -77,8 +77,17 @@ describe("Interested", () => {
     await call(`/board/${a}/interest`, { method: "POST", cookie: d });
     const t = await (await call("/board")).text();
     expect(t).not.toContain("/interest");
-    expect(t).toContain('<span class="look still" title="1 developer is looking at it">');
-    expect((t.match(/class="look still"/g) || []).length).toBe(1);
+    expect(t).toContain('<span class="ribbon still" title="1 developer is interested">');
+    expect((t.match(/class="ribbon still"/g) || []).length).toBe(1);
+  });
+  it("the list shows a status tag first in the info line, but not the plain Accepted", async () => {
+    await request({ status: "accepted", title: "Plain one" });
+    await request({ status: "progress", title: "Moving one" });
+    await request({ status: "accepted", title: "Design one", needs_design: 1 });
+    const t = await (await call("/board")).text();
+    expect(t).not.toContain('<span class="chip accepted">');
+    expect(t).toMatch(/<span class="meta"><span class="tags"><span class="chip progress">In progress<\/span><\/span>/);
+    expect(t).toContain('<span class="chip design">Needs design</span>');
   });
 });
 
