@@ -1,5 +1,6 @@
 // One request: where it is, what happened so far, votes and follows.
 import { html, redirect } from "../http.js";
+import { timeTag } from "../when.js";
 import { langName } from "../translate.js";
 import { requestById } from "../db.js";
 import { stream, viaLabel, wordDiff } from "../history.js";
@@ -20,7 +21,6 @@ import { chip, voteButton, KIND, STATUS } from "./parts.js";
 import { PUBLIC, cardUrl } from "../card.js";
 
 const STEPS = ["new", "accepted", "progress", "ready", "released"];
-const fmt = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 // Where a request is, in words: the step, what it means, what comes next,
 // and five segments filled up to it (the current one in the accent)
@@ -104,17 +104,13 @@ function entry(e, r, p, o) {
   const team = p && p.roles.has("mod");
   const v = viaLabel(e.via);
   const via = v === "MCP" ? html` <span class="via"${team ? html` title="${e.via}"` : ""}>via MCP</span>` : "";
-  const when = html`<time datetime="${new Date(e.at).toISOString()}">${when_(e.at)}</time>`;
+  const when = timeTag(e.at);
   const said = e.kind === "edit" || e.kind === "files" || e.kind === "interest" ? html`${e.who ? html`<b>${e.who}</b> ` : ""}${e.text}` : html`${e.text}`;
   const change = e.kind === "edit" && e.old !== undefined
     ? e.edit === "translate" ? html`<details><summary>Show the original</summary><p class="old">${e.old}</p></details>`
     : html`<details><summary>Show the change</summary><p class="old">${wordDiff(e.old, e.neu).map(d => { const sp = d.text.endsWith("\n") ? "" : " "; return d.op === "-" ? html`<del>${d.text}</del>${sp}` : d.op === "+" ? html`<ins>${d.text}</ins>${sp}` : html`${d.text}${sp}`; })}</p></details>` : "";
   return html`<li class="${"ev k-" + e.kind}"${e.title ? html` title="${e.title}"` : ""}><span>${said}${via} · ${when}</span>${change}</li>`;
 }
-const when_ = t => {
-  const d = new Date(t), year = d.getUTCFullYear() !== new Date().getUTCFullYear();
-  return d.toLocaleString("en-GB", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
-};
 
 // Where it is: five small marks up to the current step, its name and what
 // comes next; a closed item says why
