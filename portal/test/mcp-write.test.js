@@ -146,3 +146,39 @@ describe("limits", () => {
     expect(JSON.stringify(await tool(tok, sid, "comment", { id, body: "one more" }))).toMatch(/200 drafts/);
   });
 });
+
+// A tool's refusal: an error result with its words as text
+const err = r => (r.isError && r.content[0].text) || "";
+describe("drafts: drop, and close's reasons", () => {
+  it("drop_draft drops your own waiting draft, not another's, not one that ran", async () => {
+    const { tok, sid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    const d = (await tool(tok, sid, "comment", { id, body: "A note" })).data.draft;
+    expect((await tool(tok, sid, "drop_draft", { id: d })).data).toMatchObject({ dropped: d });
+    expect(await one("SELECT status FROM mcp_drafts WHERE id = ?", d)).toEqual({ status: "dropped" });
+    expect(err(await tool(tok, sid, "drop_draft", { id: d }))).toMatch(/not waiting: it was dropped/);
+    const [o] = await signedIn("ana", { github: "ana-m", maint: true });
+    const otok = await toolToken(o); const os = await session(otok);
+    const od = (await tool(otok, os.id, "comment", { id, body: "Hers" })).data.draft;
+    expect(err(await tool(tok, sid, "drop_draft", { id: od }))).toMatch(/No such draft of yours/);
+    expect(await one("SELECT status FROM mcp_drafts WHERE id = ?", od)).toEqual({ status: "waiting" });
+  });
+  it("close takes a fixed reason by its key, and refuses free text when the draft is made", async () => {
+    const { tok, sid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    expect(err(await tool(tok, sid, "close", { id, reason: "Not planned: ZyperOS won't integrate RomM." }))).toMatch(/not_planned \(Not planned: it does not fit ZyperOS\)/);
+    expect(await one("SELECT COUNT(*) AS n FROM mcp_drafts")).toEqual({ n: 0 });
+    const ok = (await tool(tok, sid, "close", { id, reason: "not_planned" })).data;
+    expect(ok.summary).toBe(`Close #${id}: Not planned: it does not fit ZyperOS`);
+  });
+  it("close with other: the maintainer's own words in one line", async () => {
+    const { m, tok, sid } = await maintTool();
+    const id = await request({ status: "accepted" });
+    expect(err(await tool(tok, sid, "close", { id, reason: "other" }))).toMatch(/own words in other/);
+    const d = (await tool(tok, sid, "close", { id, reason: "other", other: "ZyperOS will not   integrate RomM." })).data;
+    expect(d.summary).toBe(`Close #${id}: ZyperOS will not integrate RomM.`);
+    await call(`/board/inbox/sessions/${d.draft}`, { method: "POST", cookie: m, form: { action: "approve" } });
+    expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "closed", close_reason: "ZyperOS will not integrate RomM." });
+  });
+});
+
