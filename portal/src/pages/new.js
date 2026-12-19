@@ -72,7 +72,8 @@ export async function newPage(req, env, url, draft = {}, error = "") {
   const sel = (id, name, prompt, opts, value, required) => html`<select id="${id}" name="${name}"${required ? " required" : ""}>
 <option value=""${value ? "" : " selected"} disabled>${prompt}</option>${opts.map(o => html`<option${o === value ? " selected" : ""}>${o}</option>`)}</select>`;
   return page({ title: kind === "bug" ? "Post a bug" : "Post an idea", person: p || null, status: error ? 400 : 200, crumb: kind === "bug" ? "New bug" : "New idea", body: html`<div class="formhead">${px(kind, "mid")}<div><h1>${kind === "bug" ? "Post a bug" : "Post an idea"}</h1>
-<p class="small">${kind === "bug" ? "Not a bug?" : "Not an idea?"} <a href="${`/board/new?kind=${other}`}">${kind === "bug" ? "Post an idea" : "Post a bug"}</a></p></div></div>
+<p class="small">${kind === "bug" ? "Not a bug?" : "Not an idea?"} <a href="${`/board/new?kind=${other}`}">${kind === "bug" ? "Post an idea" : "Post a bug"}</a></p>
+<p class="small">Please write in English, so everyone can read it and vote.</p></div></div>
 <div class="formgrid">
 <form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}">

@@ -62,6 +62,18 @@ describe("acting", () => {
     expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "closed", close_reason: "Not planned: it does not fit ZyperOS" });
     expect(await told(reporter)).toEqual(["Closed: Not planned: it does not fit ZyperOS"]);
   });
+  it("close takes a reason of the maintainer's own words too", async () => {
+    const id = await request({ person_id: reporter });
+    const page = await (await call(`/board/inbox/${id}/close`, { cookie: m })).text();
+    expect(page).toContain('name="other"');
+    expect((await act(`/board/inbox/${id}/close`, { other: "   " })).status).toBe(400);
+    await act(`/board/inbox/${id}/close`, { other: "  Not for this one:\n the RG353 needs a port first  " });
+    expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "closed", close_reason: "Not for this one: the RG353 needs a port first" });
+    expect(await told(reporter)).toEqual(["Closed: Not for this one: the RG353 needs a port first"]);
+    const id2 = await request({ person_id: reporter });
+    await act(`/board/inbox/${id2}/close`, { other: "x".repeat(400) });
+    expect((await one("SELECT close_reason FROM requests WHERE id = ?", id2)).close_reason).toHaveLength(200);
+  });
   it("merge moves votes and followers once, and tells where it went", async () => {
     const into = await request({ title: "Swap A/B buttons", status: "accepted" });
     const id = await request({ title: "Swap buttons", person_id: reporter });

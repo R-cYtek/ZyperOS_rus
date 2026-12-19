@@ -16,6 +16,9 @@ describe("the post form", () => {
     expect(t).toContain("A bug");
     expect(t).toContain("An idea");
   });
+  it("both forms ask for English", async () => {
+    for (const k of ["bug", "idea"]) expect(await text(await call(`/board/new?kind=${k}`))).toContain("Please write in English, so everyone can read it and vote.");
+  });
   it("a bug's form has the handheld and the version", async () => {
     const t = await text(await call("/board/new?kind=bug"));
     expect(t).toContain('name="handheld"');
