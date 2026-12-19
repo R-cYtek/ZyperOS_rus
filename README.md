@@ -251,7 +251,7 @@ open "simulator/build/ZyperOS Simulator.app"
 
 ## <img src="res/web/zyper.svg" height="20" alt="">&nbsp;The name
 
-<img align="right" src="res/zyper.png" width="200" alt="Zyper, a grey miniature schnauzer, sitting on the grass with his tongue out">
+<img align="right" src="res/zyper.png" width="160" alt="Zyper, a grey miniature schnauzer, sitting on the grass with his tongue out">
 
 ZyperOS is named after **Zyper**, my dog, who passed away. He was quick, light on his feet and full of energy, and that is what this system tries to be.
 
