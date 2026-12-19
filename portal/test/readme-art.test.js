@@ -192,11 +192,18 @@ describe("the community's numbers", () => {
     expect(n.stars).toBe(93);
     expect(communitySvg(n).match(/>–</g)).toHaveLength(1);
   });
-  it("draw each tile with its thing: an SD card, a speech bubble, a star and a paw, in that order", () => {
+  it("draw each tile with its icon: the site's SD card, Discord's mark, the site's star and paw, in that order", () => {
     const svg = communitySvg({ cards: "3.7k", discord: 379, stars: 93, contributors: 10 }, "dark");
     const art = [...svg.matchAll(/<image [^>]*href="([^"]+)"/g)].map(m => m[1]);
-    expect(art).toEqual(["cards", "talk", "star", "paw"].map(k => COMMUNITY_ART[k].href));
+    expect(art).toEqual(["sd", "star", "paw"].map(k => COMMUNITY_ART[k].href));
     expect(art.every(h => h.startsWith("data:image/png;base64,"))).toBe(true);
+    // Discord's mark, white on its blurple, between the SD card and the star
+    const mark = svg.indexOf(`d="${COMMUNITY_ART.discord.d}"`);
+    expect(mark).toBeGreaterThan(svg.indexOf(COMMUNITY_ART.sd.href));
+    expect(mark).toBeLessThan(svg.indexOf(COMMUNITY_ART.star.href));
+    expect(svg).toContain(`fill="#5865F2"`);
+    // the pixel icons on whole pixels, so their cells stay square
+    for (const m of svg.matchAll(/<image x="([^"]+)" y="([^"]+)"/g)) expect([m[1], m[2]].every(v => Number.isInteger(Number(v)))).toBe(true);
     expect([...svg.matchAll(/font-size="22"[^>]*>([^<]+)</g)].map(m => m[1])).toEqual(["Cards written", "On Discord", "GitHub stars", "Contributors"]);
   });
   it("are asked for on the Board's timer, on the hour's first tick", async () => {

@@ -132,6 +132,44 @@ g.rect(9,1,10,10,'A')
 ICONS['power']=(g.outline(),{**LIME,'#':'#3f5212'})
 
 
+def lit(shape):
+    """A shape's rows (X filled) lit as the kit lights its icons: light (A)
+    on the top and left edges, shade (C) on the bottom and right, the rest
+    its own colour (B), and the outline round it"""
+    g = G()
+    for y, r in enumerate(shape):
+        for x, v in enumerate(r):
+            if v == "X":
+                g.px(x, y, "B")
+    f = lambda x, y: 0 <= y < len(shape) and 0 <= x < len(shape[y]) and shape[y][x] == "X"
+    for y, r in enumerate(shape):
+        for x, v in enumerate(r):
+            if v == "X":
+                if not f(x + 1, y) or not f(x, y + 1):
+                    g.px(x, y, "C")
+                elif not f(x - 1, y) or not f(x, y - 1):
+                    g.px(x, y, "A")
+    return g.outline()
+
+
+# a five-point star, gold as the kit's trophy, the same on both sides
+star = ["....................", ".........XX.........", ".........XX.........", "........XXXX........",
+        "........XXXX........", ".......XXXXXX.......", ".XXXXXXXXXXXXXXXXXX.", "..XXXXXXXXXXXXXXXX..",
+        "...XXXXXXXXXXXXXX...", "....XXXXXXXXXXXX....", ".....XXXXXXXXXX.....", ".....XXXXXXXXXX.....",
+        "....XXXXXXXXXXXX....", "....XXXXX..XXXXX....", "...XXXXX....XXXXX...", "...XXXX......XXXX...",
+        "..XXX..........XXX..", "..XX............XX..", "....................", "...................."]
+ICONS['star'] = (lit(star), {'#': '#7a5208', 'A': '#fff1a8', 'B': '#f2c43c', 'C': '#c9891c'})
+
+# a paw print, lime: four toes and the pad, the same on both sides
+paw = ["....................", "......XX....XX......", ".....XXXX..XXXX.....", ".....XXXX..XXXX.....",
+       ".....XXXX..XXXX.....", "......XX....XX......", "..XX............XX..", ".XXXX..........XXXX.",
+       ".XXXX..........XXXX.", ".XXXX..........XXXX.", "..XX....XXXX....XX..", ".......XXXXXX.......",
+       "......XXXXXXXX......", ".....XXXXXXXXXX.....", "....XXXXXXXXXXXX....", "....XXXXXXXXXXXX....",
+       "....XXXXXXXXXXXX....", ".....XXXX..XXXX.....", "......XX....XX......", "...................."]
+ICONS['paw'] = (lit(paw), {**LIME, '#': '#3f5212'})
+for _shape in (star, paw):
+    assert all(r == r[::-1] for r in _shape) and len(_shape) == N and all(len(r) == N for r in _shape)
+
 # The kit's own two (video/src/kit/icons.ts), as Tarik picked them for the videos
 KIT = {"sd": [["..##############..", ".#AAAAAAAAAAAAAA#.", ".#BCBCBCBCBCBCBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBB#...", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBBBB#.", ".#BEEEEEEEEEEEBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BGGGGGGGGGGGBB#.", ".#BBBBBBBBBBBBBB#.", ".#BBBBBBBBBBBBBB#.", "..##############.."], {"#": "#8f9396", "A": "#4a4d4b", "B": "#2b2d2c", "C": "#f2d27a", "D": "#d9a63e", "E": "#dcff7a", "F": "#bef23c", "G": "#8fb82a"}], "lock": [["....................", "....................", "........####........", "......##AAAA##......", ".....#AAAAAAAA#.....", "....#AAAAAAAAAA#....", "...#AAA######AAA#...", "...#AA#......#AA#...", "..#AAA#......#AAA#..", "..#AAA#......#AAA#..", "..#AA##########AA#..", ".#BBBBBBBBBBBBBBBB#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BDDDDDDDDDDDDDDD#.", "..################.."], {"#": "#3a2e08", "A": "#c9c7bc", "B": "#e2ff8a", "C": "#bef23c", "D": "#8fb82a"}]}
 for _k, (_rows, _pal) in KIT.items():
