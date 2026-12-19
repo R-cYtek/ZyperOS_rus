@@ -24,6 +24,7 @@ async function moderator(req, env) { const p = await currentPerson(req, env); re
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const ago = t => { const d = (now() - t) / 60000; return d < 60 ? plural(Math.max(1, Math.round(d)), "minute") : d < 2880 ? plural(Math.round(d / 60), "hour") : d < 86400 ? plural(Math.round(d / 1440), "day") : plural(Math.round(d / 525600), "year"); };
 
+const OTHER_MAX = 200;
 export async function closeReasons(env) {
   const stable = (await versions(env)).filter(v => !v.includes("-"))[0] || "the last release";
   return ["Not a ZyperOS thing (a game or a core's own bug)", "Not enough to go on: please post again with steps", "Not planned: it does not fit ZyperOS", `Already done in ${stable}`];
@@ -208,15 +209,20 @@ export async function closePage(req, env, id, url) {
   const back = url && url.searchParams.get("back") === "1";
   return page({ title: "Close", person: p, body: html`<a class="back" href="${back ? `/board/${id}` : "/board/inbox"}">‹ ${back ? "The request" : "To review"}</a><h1>Close with a reason</h1>
 <p class="sub">"${r.title}". The reporter sees the reason.</p>
-<div class="stack">${(await closeReasons(env)).map(t => html`<form method="post" action="${`/board/inbox/${id}/close`}"><input type="hidden" name="reason" value="${t}">${back ? html`<input type="hidden" name="back" value="1">` : ""}<button class="btn full left">${t}</button></form>`)}</div>` });
+<div class="stack">${(await closeReasons(env)).map(t => html`<form method="post" action="${`/board/inbox/${id}/close`}"><input type="hidden" name="reason" value="${t}">${back ? html`<input type="hidden" name="back" value="1">` : ""}<button class="btn full left">${t}</button></form>`)}
+<form method="post" action="${`/board/inbox/${id}/close`}" class="stack">${back ? html`<input type="hidden" name="back" value="1">` : ""}
+<div class="field"><label for="other"><span>Another reason</span></label><textarea id="other" name="other" rows="2" maxlength="${OTHER_MAX}" required placeholder="In a few words, for the reporter"></textarea></div>
+<button class="btn full">Close with this reason</button></form></div>` });
 }
 
 export async function close(req, env, ctx, id) {
   const [p] = await inboxItem(req, env, id, moderator);
   if (!p) return notFound();
   const f = await req.formData();
-  const reason = String(f.get("reason") || "");
-  if (!(await closeReasons(env)).includes(reason)) return page({ title: "Close", status: 400, body: html`<h1>Pick one of the reasons</h1><p><a href="${`/board/inbox/${id}/close`}">Back</a></p>` });
+  // One of the reasons, or the maintainer's own words in one line
+  const other = String(f.get("other") || "").replace(/\s+/g, " ").trim().slice(0, OTHER_MAX);
+  const reason = other || String(f.get("reason") || "");
+  if (!other && !(await closeReasons(env)).includes(reason)) return page({ title: "Close", status: 400, body: html`<h1>Pick one of the reasons</h1><p><a href="${`/board/inbox/${id}/close`}">Back</a></p>` });
   await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "closed", "Closed: " + reason, { close_reason: reason });
   await notify(env, ctx, id, "Closed: " + reason, { to: "reporter", actor: p.id });
