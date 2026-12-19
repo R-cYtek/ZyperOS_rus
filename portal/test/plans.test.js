@@ -132,3 +132,14 @@ describe("the version's page", () => {
     expect((await call("/board/v/soon")).status).toBe(404);
   });
 });
+
+describe("a released version's page", () => {
+  it("lists what came in it, planned or not", async () => {
+    const a = await request({ status: "released", title: "Came without a plan" });
+    await env.DB.prepare("UPDATE requests SET released_in = '1.1.2' WHERE id = ?").bind(a).run();
+    const t = await (await call("/board/v/1.1.2")).text();
+    expect(t).toContain("Came without a plan");
+    expect(t).not.toContain("Nothing is planned for 1.1.2 yet.");
+  });
+});
+

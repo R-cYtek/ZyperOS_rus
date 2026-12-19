@@ -79,7 +79,7 @@ export async function versionPage(req, env, ver) {
       COALESCE((SELECT name FROM people WHERE id = r.person_id), CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author,
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
       (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments
-    FROM requests r WHERE r.planned_for = ? AND r.status IN ${shown} ORDER BY votes DESC, r.id DESC`).bind(p ? p.id : 0, v).all()).results;
+    FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC, r.id DESC`).bind(p ? p.id : 0, v, v).all()).results;
   const fin = await newestFinal(env);
   const out = !!fin && cmpVersion(fin, v) >= 0;
   const doneRows = rows.filter(r => r.status === "released"), left = rows.filter(r => r.status !== "released");
