@@ -82,7 +82,8 @@ export async function interest(req, env, ctx, id) {
   if (!r || !LOOKABLE.includes(r.status)) return refuse(id, "This request is not open for work now.");
   const gone = await env.DB.prepare("DELETE FROM interest WHERE request_id = ? AND person_id = ? RETURNING person_id").bind(id, p.id).first();
   if (!gone) await env.DB.prepare("INSERT OR IGNORE INTO interest (request_id, person_id, created_at) VALUES (?, ?, ?)").bind(id, p.id, now()).run();
-  return done(`/board/${id}`, gone ? "uninterested" : "interested");
+  const f = await req.formData().catch(() => null);
+  return done(f && f.get("return") === "board" ? "/board" : `/board/${id}`, gone ? "uninterested" : "interested");
 }
 const names = list => list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
 

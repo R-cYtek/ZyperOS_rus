@@ -111,6 +111,26 @@
     } catch { f.submit(); }
   });
 
+  // Interested without a reload, as votes; the form still works on its own
+  document.addEventListener("submit", async e => {
+    const f = e.target.closest(".lookform");
+    if (!f) return;
+    e.preventDefault();
+    const b = f.querySelector(".look"), n = b.querySelector("span");
+    const on = !b.classList.contains("on");
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    b.setAttribute("aria-label", on ? "Not interested anymore" : "I'm interested");
+    n.textContent = String(Math.max(0, Number(n.textContent) + (on ? 1 : -1)));
+    b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
+    say(on ? "interested" : "uninterested");
+    try {
+      const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
+      if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
+      document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax";
+    } catch { f.submit(); }
+  });
+
   // Helpful without a reload, as votes; the form still works on its own
   document.addEventListener("submit", async e => {
     const f = e.target.closest(".hpf");

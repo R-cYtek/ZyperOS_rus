@@ -30,7 +30,7 @@ describe("Interested", () => {
     const id = await request({ status: "accepted", title: "A photo viewer" });
     for (const n of ["ana", "bo", "cy"]) { const [d] = await signedIn(n, { github: n }); await mark(id, d); }
     expect(await (await call(`/board/${id}`)).text()).toContain("ana, bo and cy are looking at it");
-    expect(await (await call("/board")).text()).toContain("3 looking");
+    expect(await (await call("/board")).text()).toContain("3 developers are looking at it");
   });
   it("a developer's Picked tab lists only their picks", async () => {
     const a = await request({ status: "accepted", title: "Picked one" });
@@ -60,4 +60,25 @@ describe("Interested", () => {
     const r = await tool(tok, s.id, "my_work");
     expect(r.data.interested.map(x => x.title)).toEqual(["A photo viewer"]);
   });
+  it("the list has the eye button for developers, pressed on their picks, and it returns to the list", async () => {
+    const a = await request({ status: "accepted", title: "Picked one" });
+    await request({ status: "accepted", title: "Other one" });
+    const [d] = await signedIn("tarik", { github: "tarikbc" });
+    expect((await call(`/board/${a}/interest`, { method: "POST", cookie: d, form: { return: "board" } })).headers.get("location")).toBe("/board");
+    const t = await (await call("/board", { cookie: d })).text();
+    expect(t).toContain(`<form method="post" action="/board/${a}/interest" class="lookform">`);
+    expect(t).toMatch(/class="look on" type="submit" aria-pressed="true" aria-label="Not interested anymore"/);
+    expect(t).toMatch(/class="look" type="submit" aria-pressed="false" aria-label="I&#39;m interested"/);
+  });
+  it("everyone else sees only how many look, and nothing where nobody does", async () => {
+    const a = await request({ status: "accepted", title: "Picked one" });
+    await request({ status: "accepted", title: "Other one" });
+    const [d] = await signedIn("tarik", { github: "tarikbc" });
+    await call(`/board/${a}/interest`, { method: "POST", cookie: d });
+    const t = await (await call("/board")).text();
+    expect(t).not.toContain("/interest");
+    expect(t).toContain('<span class="look still" title="1 developer is looking at it">');
+    expect((t.match(/class="look still"/g) || []).length).toBe(1);
+  });
 });
+
