@@ -1,5 +1,6 @@
 // Post a bug or an idea: the kind first, then its form.
 import { findSimilar } from "../meaning.js";
+import { translateRequest } from "../translate.js";
 import { setStatus, addEvent } from "../db.js";
 import { html, redirect } from "../http.js";
 import { currentPerson } from "../auth/session.js";
@@ -73,7 +74,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <option value=""${value ? "" : " selected"} disabled>${prompt}</option>${opts.map(o => html`<option${o === value ? " selected" : ""}>${o}</option>`)}</select>`;
   return page({ title: kind === "bug" ? "Post a bug" : "Post an idea", person: p || null, status: error ? 400 : 200, crumb: kind === "bug" ? "New bug" : "New idea", body: html`<div class="formhead">${px(kind, "mid")}<div><h1>${kind === "bug" ? "Post a bug" : "Post an idea"}</h1>
 <p class="small">${kind === "bug" ? "Not a bug?" : "Not an idea?"} <a href="${`/board/new?kind=${other}`}">${kind === "bug" ? "Post an idea" : "Post a bug"}</a></p>
-<p class="small">Please write in English, so everyone can read it and vote.</p></div></div>
+<p class="small">Write in any language: the Board shows it in English for everyone, with your words below.</p></div></div>
 <div class="formgrid">
 <form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}">
@@ -108,7 +109,7 @@ ${kind === "bug" ? html`<h3>If it is about</h3><dl class="topics">${[["A game or
 </div>` });
 }
 
-export async function sendNew(req, env, url) {
+export async function sendNew(req, env, url, ctx = { waitUntil() {} }) {
   const f = await req.formData();
   const p = await currentPerson(req, env);
   const kind = f.get("kind") === "bug" ? "bug" : "idea";
@@ -117,6 +118,8 @@ export async function sendNew(req, env, url) {
   const back = hhq && hhq.get("from") === "hh" ? `&${new URLSearchParams([...hhq].filter(([k]) => HH_KEYS.includes(k))).toString()}` : "";
   if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/new?kind=${kind}${back}`));
   const out = await postRequest(env, p, f);
+  // In English for everyone, after the answer (src/translate.js)
+  if (out.id) ctx.waitUntil(translateRequest(env, out.id).catch(() => {}));
   // "This is mine too": the post joins an open item at once (its details and
   // logs show there under Also reported), with a vote and a follow
   const join = Number(f.get("join")) || 0;

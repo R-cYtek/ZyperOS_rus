@@ -105,9 +105,9 @@ function form(kind) {
   return json({ type: MODAL, data: {
     custom_id: `post:${kind}`, title: bug ? "Report a bug" : "Suggest an idea",
     components: [
-      field("title", "Title (in English, please)", 1, 120, true, bug ? "Wi-Fi drops after sleep" : "A favorites shelf for each system"),
+      field("title", "Title (any language)", 1, 120, true, bug ? "Wi-Fi drops after sleep" : "A favorites shelf for each system"),
       field("body", bug ? "What happened, and how to make it happen" : "What you'd like, and why", 2, 2000, true,
-            bug ? "In English: the steps, what you expected, the version (MENU > About)" : "In English: how it would work for you"),
+            bug ? "The steps, what you expected, the version (MENU > About)" : "How it would work for you"),
       field("handheld", "Handheld (optional)", 1, 60, false, "GKD Pixel 2, R36S, TrimUI Brick..."),
     ],
   } });

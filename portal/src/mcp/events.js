@@ -51,7 +51,7 @@ async function after(env, personId, cur, until, max) {
 }
 const occurrence = (env, x) => ({ eventId: x.sid, name: NAME, timestamp: new Date(x.at).toISOString(), data: {
   itemId: x.rid, itemTitle: x.title, url: `${env.ORIGIN}/board/${x.rid}`, kind: x.kind, who: x.who || null,
-  text: x.kind === "comment" ? String(x.text).split("\n")[0].slice(0, 200) : String(x.text) } });
+  text: x.kind === "comment" ? String(x.text).split(/\r?\n/)[0].slice(0, 200) : String(x.text) } });
 
 // Occurrences are read up to a moment in the past (MCP_EVENTS_SETTLE_MS),
 // so one written in the same millisecond as a read is not skipped
