@@ -19,6 +19,16 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
     rows.forEach(r => ids.add(r.id));
   }
   ids.delete(actor);
+  // A reporter with no Board account, whose post is linked to their Discord
+  // account (Zyper's forms, the imports): a DM with the link, and how to
+  // follow it, for what a reporter or a follower hears
+  if ([].concat(to).some(t => t === "reporter" || t === "followers")) {
+    const o = await db.prepare("SELECT origin_id FROM requests WHERE id = ? AND person_id IS NULL AND origin_provider = 'discord'").bind(requestId).first();
+    if (o && /^\d{15,25}$/.test(String(o.origin_id)) && env.DISCORD_TOKEN) {
+      const link = `${env.ORIGIN}/board/${requestId}`;
+      ctx.waitUntil(discordMessage(env, String(o.origin_id), `${plain(text)}\n${link}\nSign in to the Board with Discord to follow it and hear each step: ${env.ORIGIN}/board/signin`).catch(() => {}));
+    }
+  }
   if (!ids.size) return [];
   const t = now();
   await db.batch([...ids].map(id => db.prepare("INSERT INTO updates (person_id, request_id, text, created_at) SELECT ?, ?, ?, ? FROM people WHERE id = ? AND deleted_at IS NULL")
