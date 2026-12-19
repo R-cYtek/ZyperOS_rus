@@ -52,8 +52,9 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
    try-out one. Its id is in `GITHUB_CLIENT_ID`, its secret goes in
    `GITHUB_CLIENT_SECRET`.
 6. **GitHub token:** a fine-grained token for this repository, read-only:
-   Metadata and Contents. It asks who has write access and which release has
-   a merge. It goes in `GITHUB_TOKEN`.
+   Metadata and Contents. It asks who has write access, which release has
+   a merge, and the stars and contributors the README's numbers show. It goes
+   in `GITHUB_TOKEN`.
 7. **Webhook:** this repository's Settings > Webhooks: payload URL
    `https://zyperos.com/board/hooks/github`, content type JSON, a secret, and
    the events Pull requests and Releases. The secret goes in
@@ -104,6 +105,36 @@ site on Cloudflare Pages. Check that the Worker answers there:
 
 The try-out Board: `npx wrangler deploy -c wrangler.dev.toml`, on workers.dev
 with its own database; set its `ORIGIN` to the address wrangler prints.
+
+## The README's live pictures
+
+The project's README shows two pictures the Board draws (`src/readme.js`),
+in the launcher's light theme (Beard) and, with `-dark`, its dark one (Salt
+& Pepper):
+
+- `/board/readme.png` and `/board/readme-dark.png` (1280 x 700): the five
+  open ideas with the most votes, then up to four items in progress or ready
+  to test (the newest step first) and, while there is room, the latest
+  released ones.
+- `/board/readme-community.png` and `/board/readme-community-dark.png`
+  (1280 x 230): card images written (the Downloads badge's
+  `downloads.json`), people on Discord, GitHub stars and contributors.
+
+The timer asks `downloads.json`, Discord (`DISCORD_TOKEN`,
+`DISCORD_GUILD_ID`) and GitHub (`GITHUB_TOKEN`) for the numbers once an hour
+and keeps them in the `settings` table (`community`). A picture is drawn
+only from what is kept, so it never waits for them; a number not known yet,
+such as Discord's on the try-out, is a dash. Each PNG is kept in R2
+(`readme/*.png`) until what it shows changes, and goes out with
+`Cache-Control: public, max-age=3600`, so GitHub's image proxy asks again
+about once an hour. In the README:
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-dark.png">
+  <img src="https://zyperos.com/board/readme.png" width="640" alt="On the ZyperOS Board now: the most wanted ideas, and what is on its way">
+</picture>
+```
 
 ## The launch import
 
