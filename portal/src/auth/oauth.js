@@ -132,6 +132,8 @@ export async function mergePeople(db, keep, drop) {
   await db.batch(["bones", "toys", "reports"].map(t => db.prepare(`UPDATE OR IGNORE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)));
   await db.batch([
     ...both("votes (request_id, person_id)"), ...both("follows (request_id, person_id)"), ...both("claim_people (request_id, person_id)"), ...both("works (request_id, person_id)"),
+    db.prepare("INSERT OR IGNORE INTO interest (request_id, person_id, created_at) SELECT request_id, ?, created_at FROM interest WHERE person_id = ?").bind(keep, drop),
+    db.prepare("DELETE FROM interest WHERE person_id = ?").bind(drop),
     db.prepare("INSERT OR IGNORE INTO comment_votes (comment_id, person_id) SELECT comment_id, ? FROM comment_votes WHERE person_id = ?").bind(keep, drop),
     db.prepare("DELETE FROM comment_votes WHERE person_id = ?").bind(drop),
     ...["requests", "comments", "media", "updates", "identities"].map(t => db.prepare(`UPDATE ${t} SET person_id = ? WHERE person_id = ?`).bind(keep, drop)),

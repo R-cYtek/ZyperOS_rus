@@ -38,7 +38,8 @@ export async function claim(req, env, ctx, id) {
   // One claim a request, even for two taps at once
   const took = await db.prepare("INSERT OR IGNORE INTO claims (request_id, approved, last_activity, created_at) VALUES (?, ?, ?, ?)").bind(id, wait, t, t).run();
   if (!took.meta.changes) return redirect(`/board/${id}`);
-  await db.prepare("INSERT OR IGNORE INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
+  await db.batch([db.prepare("INSERT OR IGNORE INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, p.id),
+    db.prepare("DELETE FROM interest WHERE request_id = ? AND person_id = ?").bind(id, p.id)]);
   if (wait) {
     await setStatus(db, id, "progress", `${p.name} works on it`, {}, p.id);
     await notify(env, ctx, id, `${p.name} is working on it.`, { to: "followers", actor: p.id });
@@ -64,11 +65,26 @@ export async function join(req, env, ctx, id) {
   const [p, r] = await dev(req, env, id);
   if (!isDev(p) || !r || !WORKABLE.includes(r.status)) return refuse(id, "Developers sign in with GitHub to work on a request.");
   if (!(await env.DB.prepare("SELECT 1 FROM claims WHERE request_id = ? AND approved = 1").bind(id).first())) return redirect(`/board/${id}`);
-  await env.DB.prepare("INSERT OR IGNORE INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
+  await env.DB.batch([env.DB.prepare("INSERT OR IGNORE INTO claim_people (request_id, person_id) VALUES (?, ?)").bind(id, p.id),
+    env.DB.prepare("DELETE FROM interest WHERE request_id = ? AND person_id = ?").bind(id, p.id)]);
   await touch(env.DB, id, p.id);
   await notify(env, ctx, id, `${p.name} joined the work on #${id}.`, { to: "claimers", actor: p.id });
   return done(`/board/${id}`, "joined");
 }
+
+// Interested: a developer's public "I'd like to work on this", with no limit
+// and no change to the item; pressed again, it goes
+const LOOKABLE = ["accepted", "progress", "ready"];
+export async function interest(req, env, ctx, id) {
+  const [p, r] = await dev(req, env, id);
+  if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${id}`));
+  if (!isDev(p)) return refuse(id, "Developers sign in with GitHub to mark what they would like to work on.");
+  if (!r || !LOOKABLE.includes(r.status)) return refuse(id, "This request is not open for work now.");
+  const gone = await env.DB.prepare("DELETE FROM interest WHERE request_id = ? AND person_id = ? RETURNING person_id").bind(id, p.id).first();
+  if (!gone) await env.DB.prepare("INSERT OR IGNORE INTO interest (request_id, person_id, created_at) VALUES (?, ?, ?)").bind(id, p.id, now()).run();
+  return done(`/board/${id}`, gone ? "uninterested" : "interested");
+}
+const names = list => list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
 
 export async function still(req, env, ctx, id) {
   const [p, r] = await dev(req, env, id);
@@ -166,7 +182,12 @@ export async function claimBlock(env, r, p) {
     else if (c.approved && !mine) actions = btn("join", `Join ${who[0] ? who[0].name : ""}`);
     else if (mine && c.approved) actions = html`<div class="row2">${btn("still", "Still on it")}${btn("letgo", "Let it go", "quiet")}</div>`;
   }
-  return html`<div class="box"><h3>Who works on it</h3>
+  const looking = (await env.DB.prepare("SELECT pe.id, pe.name FROM interest i JOIN people pe ON pe.id = i.person_id WHERE i.request_id = ? AND pe.blocked = 0 AND pe.deleted_at IS NULL ORDER BY i.created_at").bind(r.id).all()).results;
+  const interested = p && looking.some(w => w.id === p.id);
+  const lookBox = looking.length || (isDev(p) && LOOKABLE.includes(r.status)) ? html`<div class="box"><h3>Interested</h3>
+${looking.length ? html`<p class="who2">${looking.slice(0, 6).map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<b>${names(looking.map(w => w.name))} ${looking.length === 1 ? "is" : "are"} looking at it</b></p>` : html`<p class="small">Nobody yet.</p>`}
+${isDev(p) && LOOKABLE.includes(r.status) && !mine ? html`<p class="small">Mark what you would like to work on, so others know. It does not claim it.</p>${btn("interest", interested ? "Not interested anymore" : "I'm interested", interested ? "quiet" : "")}` : ""}</div>` : "";
+  return html`${lookBox}<div class="box"><h3>Who works on it</h3>
 ${c ? html`<p class="who2">${who.map(w => html`<span class="av" aria-hidden="true">${first(w.name)}</span>`)}<b>${who.map(w => w.name).join(", ")}</b></p>
 ${c.approved ? html`<p class="small">Last activity ${ago(c.last_activity)}. With no PR or comment for 14 days, it opens again for others.</p>` : html`<p class="wait">Asked to work on it. It needs design first, so it waits for a maintainer's OK.</p>`}`
   : html`<p class="small">Nobody yet.${r.status === "new" ? " A maintainer accepts it first." : ""}</p>${r.needs_design ? html`<p class="wait">Needs design: a maintainer OKs who works on it, after the design is agreed.</p>` : ""}`}

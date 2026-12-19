@@ -61,6 +61,8 @@ const SORTS = { top: "votes DESC, r.id DESC", newest: "r.id DESC" };
 // on Discord or GitHub (the tracker is never shown as a source)
 export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", planned = "", viewerId = 0, limit = 200 } = {}) {
   const where = [TABS[tab] || TABS.open], binds = [];
+  // A developer's picks: the open items they marked Interested
+  if (tab === "picked") { where[0] = TABS.open; where.push("EXISTS (SELECT 1 FROM interest i WHERE i.request_id = r.id AND i.person_id = ?)"); binds.push(viewerId); }
   // Every word in the title or the text, as typed (at most 6 words)
   for (const w of String(q).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6)) {
     where.push("(lower(r.title) LIKE ? ESCAPE '\\' OR lower(r.body) LIKE ? ESCAPE '\\')");
@@ -73,7 +75,8 @@ export async function listRequests(db, { tab = "open", sort = "top", q = "", hh 
   return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
       COALESCE((SELECT name FROM people WHERE id = r.person_id), CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author,
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
-      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments
+      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments,
+      (SELECT COUNT(*) FROM interest i JOIN people pe ON pe.id = i.person_id WHERE i.request_id = r.id AND pe.blocked = 0 AND pe.deleted_at IS NULL) AS looking
     FROM requests r WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(viewerId, ...binds, limit).all()).results;
 }
 

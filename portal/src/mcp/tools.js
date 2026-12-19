@@ -53,13 +53,14 @@ const READS = [
         comments: comments.map(c => ({ by: c.name, developer: !!c.is_dev, text: c.body, at: new Date(c.created_at).toISOString(), helpful: c.helpful, ...files(c.id) })) } };
     } },
   { name: "my_work", title: "What I work on", scope: "read",
-    description: "Your claims, your own bugs and ideas, and what you follow.",
+    description: "Your claims, the items you marked Interested (your picks), your own bugs and ideas, and what you follow.",
     input: { type: "object", properties: {}, additionalProperties: false },
     async run({ env, person }) {
       const db = env.DB, cols = `r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.ready_in, r.released_in, ${VOTES} AS votes`;
       const q = async (sql, ...b) => (await db.prepare(sql).bind(...b).all()).results.map(r => item(env, r));
       return {
         claims: await q(`SELECT ${cols} FROM claim_people c JOIN requests r ON r.id = c.request_id WHERE c.person_id = ? ORDER BY r.updated_at DESC LIMIT 50`, person.id),
+        interested: await q(`SELECT ${cols} FROM interest i JOIN requests r ON r.id = i.request_id WHERE i.person_id = ? AND r.status IN ('accepted', 'progress', 'ready') ORDER BY i.created_at DESC LIMIT 50`, person.id),
         mine: await q(`SELECT ${cols} FROM requests r WHERE r.person_id = ? AND r.status != 'draft' ORDER BY r.id DESC LIMIT 50`, person.id),
         following: await q(`SELECT ${cols} FROM follows f JOIN requests r ON r.id = f.request_id WHERE f.person_id = ? AND r.status NOT IN ('draft', 'hidden', 'merged') ORDER BY r.updated_at DESC LIMIT 50`, person.id),
       };
