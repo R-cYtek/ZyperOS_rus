@@ -39,7 +39,9 @@ twice. Post one first when there is none, claim it, and put its line in the
 pull request's description, on a line of its own: "Fixes
 zyperos.com/board/123" when the pull request does the whole item, "Part of
 zyperos.com/board/123" when it does a part. The item then shows the pull
-request, and it moves on its own when the pull request merges and ships.
+request, and it moves on its own when the pull request merges and ships. A
+check (Board item) waits for that line on pull requests from outside the
+project.
 
 The template asks for the root cause, why the fix is the proper one, and
 whether any part is a workaround. A check (`.github/workflows/pr-body.yml`)
