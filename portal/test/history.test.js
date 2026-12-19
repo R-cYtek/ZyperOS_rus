@@ -48,3 +48,26 @@ describe("edits", () => {
     expect((await edits()).map(e => [e.field, e.old, e.new, e.kind, e.via])).toEqual([["title", "Título", "Title", "translate", "Workers AI"], ["body", "Texto", "Text", "translate", "Workers AI"]]);
   });
 });
+
+describe("history lines", () => {
+  it("done means, area, needs design and crash write history lines", async () => {
+    const id = await request({ status: "accepted", kind: "bug" });
+    const [c] = await tarik();
+    const post = (path, form) => call(`/board/${id}/${path}`, { method: "POST", cookie: c, form });
+    await post("done", { add: "Boots in 10 s" });
+    const line = (await env.DB.prepare("SELECT id FROM done_items WHERE request_id = ?").bind(id).first()).id;
+    await post("done", { tick: String(line) });
+    await post("done", { tick: String(line) });
+    await post("done", { remove: String(line) });
+    await post("area", { area: "site" });
+    await post("needs-design", {});
+    await post("needs-design", {});
+    await post("crash", {});
+    const t = await pid("tarik");
+    const ev = (await env.DB.prepare("SELECT text, person_id FROM events WHERE request_id = ? AND text NOT IN ('Accepted', 'Set by the test') ORDER BY id").bind(id).all()).results;
+    expect(ev.map(e => e.text)).toEqual(['Done means: added "Boots in 10 s"', 'Done means: ticked "Boots in 10 s"', 'Done means: unticked "Boots in 10 s"', 'Done means: removed "Boots in 10 s"',
+      "Area: Site", "Needs design", "Design is agreed", "It was a crash"]);
+    expect(ev.every(e => e.person_id === t)).toBe(true);
+  });
+});
+
