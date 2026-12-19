@@ -17,3 +17,102 @@ export const BACKFILL_SQL = [
   `INSERT INTO edits (request_id, comment_id, field, old, new, via, kind, created_at)
      SELECT request_id, id, 'comment', orig_body, body, 'Workers AI', 'translate', created_at FROM comments WHERE orig_body IS NOT NULL`,
 ];
+
+// "via MCP" for any tool; the stored name is the team's to see
+export function viaLabel(via) {
+  if (!via) return null;
+  return via === "import" || via === "Workers AI" ? via : "MCP";
+}
+
+// Words removed (-) and added (+) between two texts, the rest (=)
+export function wordDiff(a, b) {
+  const x = String(a || "").split(/\s+/).filter(Boolean), y = String(b || "").split(/\s+/).filter(Boolean);
+  if (x.length * y.length > 4e6) return [{ op: "-", text: x.join(" ") }, { op: "+", text: y.join(" ") }].filter(o => o.text);
+  // L[i][j]: the longest common run of x[i..] and y[j..]
+  const L = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1));
+  for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--)
+    L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [];
+  const put = (op, w) => { const last = out[out.length - 1]; if (last && last.op === op) last.text += " " + w; else out.push({ op, text: w }); };
+  let i = 0, j = 0;
+  while (i < x.length && j < y.length) {
+    if (x[i] === y[j]) { put("=", x[i]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) put("-", x[i++]); else put("+", y[j++]);
+  }
+  while (i < x.length) put("-", x[i++]);
+  while (j < y.length) put("+", y[j++]);
+  return out;
+}
+
+const ORDER = { step: 0, event: 0, edit: 1, files: 2, interest: 3, comment: 4 };
+const FIELD = { title: "the title", body: "the text", comment: "a comment" };
+const FILES = { log: ["a log file", "log files"], picture: ["a picture", "pictures"], video: ["a video", "videos"] };
+
+// The item's history and comments, in time order, as this viewer may see
+// them: old text only for its author and the team (and a translation's
+// original for everyone until the team edits that field); log names only
+// for people who may open logs; nothing from hidden comments
+export async function stream(env, r, p, { show = "all" } = {}) {
+  const db = env.DB, id = r.id, team = !!(p && p.roles && p.roles.has("mod"));
+  const { readsLogs } = await import("./media.js");
+  const { langName } = await import("./translate.js");
+  const { COUNTS_NOW } = await import("./trust.js");
+  const all = (q, ...b) => db.prepare(q).bind(...b).all().then(x => x.results);
+  const [evs, eds, files, ints, coms, cpics, logsOk, owner] = await Promise.all([
+    all(`SELECT e.id, e.text, e.created_at, e.step, e.via, e.person_id, pe.name FROM events e LEFT JOIN people pe ON pe.id = e.person_id
+      WHERE e.request_id = ? ORDER BY e.created_at, e.id`, id),
+    all(`SELECT ed.*, pe.name, c.person_id AS c_person, cp.blocked AS c_blocked FROM edits ed LEFT JOIN people pe ON pe.id = ed.person_id
+      LEFT JOIN comments c ON c.id = ed.comment_id LEFT JOIN people cp ON cp.id = c.person_id
+      WHERE ed.request_id = ? AND (ed.comment_id IS NULL OR (c.hidden = 0 AND cp.blocked = 0)) ORDER BY ed.created_at, ed.id`, id),
+    all(`SELECT m.kind, m.name, m.person_id, m.created_at, pe.name AS who FROM media m LEFT JOIN people pe ON pe.id = m.person_id
+      WHERE m.request_id = ? AND m.kind IN ('log', 'picture', 'video') ORDER BY m.created_at, m.slot`, id),
+    all(`SELECT i.created_at, pe.name FROM interest i JOIN people pe ON pe.id = i.person_id
+      WHERE i.request_id = ? AND pe.blocked = 0 AND pe.deleted_at IS NULL ORDER BY i.created_at`, id),
+    all(`SELECT c.id, c.body, c.lang, c.orig_body, c.is_dev, c.created_at, c.person_id, pe.name,
+        (SELECT COUNT(*) FROM comment_votes v JOIN people p ON p.id = v.person_id WHERE v.comment_id = c.id AND ${COUNTS_NOW}) AS helpful,
+        EXISTS (SELECT 1 FROM comment_votes WHERE comment_id = c.id AND person_id = ?) AS mine
+      FROM comments c JOIN people pe ON pe.id = c.person_id
+      WHERE c.request_id = ? AND pe.blocked = 0 AND c.hidden = 0 ORDER BY c.created_at, c.id`, p ? p.id : 0, id),
+    all("SELECT key, comment_id, type FROM media WHERE request_id = ? AND kind = 'comment' ORDER BY slot", id),
+    readsLogs(env, id, p),
+    r.person_id ? db.prepare("SELECT id, blocked FROM people WHERE id = ?").bind(r.person_id).first() : null,
+  ]);
+  const out = [];
+  const add = (e, seq) => out.push({ ...e, _o: ORDER[e.kind], _s: seq });
+  for (const c of coms) add({ kind: "comment", at: c.created_at, who: c.name, text: "", via: null, comment: { ...c, pics: cpics.filter(m => m.comment_id === c.id) } }, c.id);
+  if (show !== "comments") {
+    let step = null;
+    for (const e of evs) {
+      add({ kind: e.step !== step ? "step" : "event", at: e.created_at, who: e.name || null, text: e.text, via: e.via || null }, e.id);
+      step = e.step;
+    }
+    const mayOld = ownerId => team || !!(p && ownerId && p.id === ownerId);
+    const itemOwner = owner && !owner.blocked ? owner.id : null;
+    eds.forEach((e, n) => {
+      const key = x => `${x.field}:${x.comment_id || 0}`;
+      // A comment's translation shows in its own card
+      if (e.kind === "translate" && e.comment_id) return;
+      const editedLater = eds.slice(n + 1).some(x => x.kind === "edit" && key(x) === key(e));
+      const ownerId = e.comment_id ? (e.c_blocked ? null : e.c_person) : itemOwner;
+      const shows = e.kind === "translate" && !editedLater ? true : mayOld(ownerId);
+      const lang = r.lang && /^[a-z]{2}$/.test(r.lang) && r.lang !== "en" ? langName(r.lang) : "another language";
+      add({ kind: "edit", at: e.created_at, who: e.name || null, field: e.field, edit: e.kind, via: e.via || null,
+        text: e.kind === "translate" ? `Translated from ${lang}` : `edited ${FIELD[e.field]}`, ...(shows ? { old: e.old, neu: e.new } : {}) }, e.id);
+    });
+    // Files a person added in the same minute are one line
+    const groups = new Map();
+    for (const f of files) {
+      const k = `${f.person_id}:${f.kind}:${Math.floor(f.created_at / 60000)}`;
+      if (!groups.has(k)) groups.set(k, { ...f, n: 0, names: [] });
+      const g = groups.get(k); g.n++; if (f.name) g.names.push(f.name);
+    }
+    let seq = 0;
+    for (const g of groups.values()) {
+      const [one, many] = FILES[g.kind];
+      add({ kind: "files", at: g.created_at, who: g.who || null, via: null, text: `added ${g.n === 1 ? one : `${g.n} ${many}`}`,
+        ...(g.kind === "log" && logsOk && g.names.length ? { title: g.names.join(", ") } : {}) }, seq++);
+    }
+    ints.forEach((i, n) => add({ kind: "interest", at: i.created_at, who: i.name, via: null, text: "is interested" }, n));
+  }
+  out.sort((a, b) => a.at - b.at || a._o - b._o || a._s - b._s);
+  return out.map(({ _o, _s, ...e }) => e);
+}
