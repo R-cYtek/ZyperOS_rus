@@ -3,6 +3,7 @@
 // from the tool's OAuth grant (never from the request), kept in this call's
 // context, where currentPerson finds it; "via <tool>" goes into the history.
 import { withContext } from "../ctx.js";
+import { pagesChanged } from "../db.js";
 
 const h1 = html => ((html.match(/<h1[^>]*>([^]*?)<\/h1>/) || [])[1] || "").replace(/<[^>]+>/g, "").trim();
 
@@ -13,6 +14,8 @@ export async function act(env, ctx, person, via, handler, path, fields = {}, okI
     headers: { "content-type": "application/x-www-form-urlencoded", Origin: env.ORIGIN } });
   const id = typeof person === "number" ? person : person.id;
   const res = await withContext({ actAs: id, via }, () => handler(req, env, ctx));
+  // A change a tool made, as one on the website, makes visitors' kept pages old
+  if (res.status < 400) await pagesChanged(env);
   const code = ((res.headers.get("set-cookie") || "").match(/zb_ok=([\w-]+)/) || [])[1] || null;
   const location = res.headers.get("location");
   if (res.status >= 300 && res.status < 400 && location && !location.startsWith("/board/signin")) {

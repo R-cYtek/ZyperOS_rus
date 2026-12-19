@@ -43,4 +43,22 @@ describe("the page cache", () => {
     await call("/board" + q2);
     expect((await call("/board" + q2)).headers.get("x-board-cache")).toBe(null);
   });
+  it("a change anywhere makes every kept page stale at once: a hidden item is gone for visitors", async () => {
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    const id = await request({ status: "accepted", title: "Spam to hide" });
+    const q = fresh();
+    expect(await (await call("/board" + q, ON)).text()).toContain("Spam to hide");
+    expect(await (await call(`/board/${id}`, ON)).text()).toContain("Spam to hide");
+    expect((await call(`/board/inbox/${id}/hide`, { ...ON, method: "POST", cookie: m })).status).toBe(303);
+    const list = await call("/board" + q, ON);
+    expect(list.headers.get("x-board-cache")).toBe(null);
+    expect(await list.text()).not.toContain("Spam to hide");
+    expect((await call(`/board/${id}`, ON)).status).toBe(404);
+  });
+  it("a refused change keeps the kept pages", async () => {
+    const q = fresh();
+    await call("/board" + q, ON);
+    await call("/board/inbox/999/hide", { ...ON, method: "POST" });
+    expect((await call("/board" + q, ON)).headers.get("x-board-cache")).toBe("hit");
+  });
 });
