@@ -76,7 +76,7 @@ export async function remind(env, ctx, t = now()) {
 export async function askBlock(env, r, p) {
   const can = p && OPEN(r) && await readsLogs(env, r.id, p);
   const ks = keys(r.asked);
-  if (!ks.length && !can) return "";
+  if (!ks.length) return "";
   const asker = ks.length && r.asked_by ? await env.DB.prepare("SELECT name FROM people WHERE id = ?").bind(r.asked_by).first() : null;
   const mine = p && r.person_id === p.id;
   const fresh = r.asked_at && r.asked_at > now() - 86400000;
@@ -86,9 +86,19 @@ ${ks.length ? html`<p class="askhead"><b>Waiting for an answer</b>${asker ? html
 ${r.asked_note ? html`<p class="asknote">${r.asked_note}</p>` : ""}
 ${mine ? html`<p class="small">Answer in a comment below${ks.includes("logs") ? ", and add your logs under Logs" : ""}. Your answer ends the wait.</p>` : ""}
 ${can ? html`<form method="post" action="${`/board/${r.id}/answered`}"><button class="btn quiet">Mark as answered</button></form>` : ""}` : ""}
-${can && !fresh ? html`<details class="askform how"><summary>Ask the reporter</summary>
-<form method="post" action="${`/board/${r.id}/ask`}"><fieldset><legend class="small">What is missing?</legend><div class="needpick">${Object.entries(NEEDS).map(([k, n]) => html`<label><input type="checkbox" name="need" value="${k}"> ${n.label}</label>`)}</div></fieldset>
-<label for="asknote" class="small">Anything else (optional)</label><textarea id="asknote" name="note" maxlength="${NOTE_MAX}" rows="2"></textarea>
-<button class="btn pri">Ask</button><p class="small">The reporter and those who voted hear it. One ask a day.</p></form></details>` : ""}
+
 </section>`;
 }
+
+// The form that asks the reporter for what is missing: in Manage, for
+// whoever may ask (maintainers and the developers who may open its logs)
+export async function askForm(env, r, p) {
+  const can = p && OPEN(r) && await readsLogs(env, r.id, p);
+  const fresh = r.asked_at && r.asked_at > now() - 86400000;
+  if (!can || fresh) return "";
+  return html`<details class="askform how"><summary>Ask the reporter</summary>
+<form method="post" action="${`/board/${r.id}/ask`}"><fieldset><legend class="small">What is missing?</legend><div class="needpick">${Object.entries(NEEDS).map(([k, n]) => html`<label><input type="checkbox" name="need" value="${k}"> ${n.label}</label>`)}</div></fieldset>
+<label for="asknote" class="small">Anything else (optional)</label><textarea id="asknote" name="note" maxlength="${NOTE_MAX}" rows="2"></textarea>
+<button class="btn pri">Ask</button><p class="small">The reporter and those who voted hear it. One ask a day.</p></form></details>`;
+}
+

@@ -365,19 +365,21 @@ export async function doneBlock(env, r, p) {
   const items = (await env.DB.prepare("SELECT id, text, ok FROM done_items WHERE request_id = ? ORDER BY pos, id").bind(r.id).all()).results;
   const m = p && p.roles.has("maint");
   if (!items.length && !m) return "";
-  return html`<div class="box"><h3>Done means</h3><ul class="done">${items.map(d => html`<li class="${d.ok ? "ok" : ""}">${m ? html`<form method="post" action="${`/board/${r.id}/done`}"><input type="hidden" name="tick" value="${d.id}"><button class="tick" aria-label="${d.ok ? "Not done" : "Done"}"></button></form>` : ""}<span>${d.text}</span>${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="rm"><input type="hidden" name="remove" value="${d.id}"><button class="x" aria-label="${"Remove: " + d.text}">×</button></form>` : ""}</li>`)}</ul>
+  return html`<div class="wk-done"><h3>Done means</h3><ul class="done">${items.map(d => html`<li class="${d.ok ? "ok" : ""}">${m ? html`<form method="post" action="${`/board/${r.id}/done`}"><input type="hidden" name="tick" value="${d.id}"><button class="tick" aria-label="${d.ok ? "Not done" : "Done"}"></button></form>` : ""}<span>${d.text}</span>${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="rm"><input type="hidden" name="remove" value="${d.id}"><button class="x" aria-label="${"Remove: " + d.text}">×</button></form>` : ""}</li>`)}</ul>
 ${m ? html`<form method="post" action="${`/board/${r.id}/done`}" class="row2"><input name="add" placeholder="Add a line" aria-label="Add a line" maxlength="200"><button class="btn">Add</button></form>` : ""}</div>`;
 }
 
-export function maintBlock(r, p, choices = []) {
+// Manage: the team's controls on an item, in one menu. A moderator gets
+// Close, Merge and Hide; a maintainer all of them
+export function manageItems(r, p, choices = []) {
   if (!p || !p.roles.has("mod")) return "";
-  if (!p.roles.has("maint")) return html`<div class="box"><h3>Moderator</h3><div class="btns"><a class="btn" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="btn" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
-<form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="btn quiet">Hide</button></form></div></div>`;
-  return html`<div class="box"><h3>Maintainer</h3>
-<form method="post" action="${`/board/${r.id}/needs-design`}"><button class="btn full">${r.needs_design ? "Design is agreed" : "Needs design"}</button></form>
-${r.kind === "bug" && !r.crash ? html`<form method="post" action="${`/board/${r.id}/crash`}"><button class="btn full quiet" title="Its reporter finds a secret toy">It was a crash</button></form>` : ""}
-<div class="btns"><a class="btn" href="${`/board/${r.id}/edit`}">Edit</a><a class="btn" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="btn" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
-<form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="btn quiet">Hide</button></form></div>
+  const moderate = html`<a class="mi" href="${`/board/inbox/${r.id}/close?back=1`}">Close…</a><a class="mi" href="${`/board/inbox/${r.id}/merge?back=1`}">Merge into…</a>
+<form method="post" action="${`/board/inbox/${r.id}/hide`}"><input type="hidden" name="back" value="1"><button class="mi">Hide</button></form>`;
+  if (!p.roles.has("maint")) return moderate;
+  return html`<a class="mi" href="${`/board/${r.id}/edit`}">Edit</a>
+<form method="post" action="${`/board/${r.id}/needs-design`}"><button class="mi">${r.needs_design ? "Design is agreed" : "Needs design"}</button></form>
+${r.kind === "bug" && !r.crash ? html`<form method="post" action="${`/board/${r.id}/crash`}"><button class="mi" title="Its reporter finds a secret toy">It was a crash</button></form>` : ""}
 <form method="post" action="${`/board/${r.id}/area`}" class="row2"><label for="area">Area</label><select id="area" name="area">${[["firmware", "Firmware"], ["site", "Site"], ["discord", "Discord"]].map(([v, t]) => html`<option value="${v}"${r.area === v ? " selected" : ""}>${t}</option>`)}</select><button class="btn">Set</button></form>
-${planField(r, choices)}</div>`;
+${planField(r, choices)}
+<hr>${moderate}`;
 }

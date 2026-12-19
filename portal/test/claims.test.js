@@ -21,8 +21,7 @@ describe("claiming", () => {
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "progress" });
     expect(await told(fan)).toEqual(["kai is working on it."]);
     const t = await (await call(`/board/${id}`)).text();
-    expect(t).toContain("Who works on it");
-    expect(t).toContain("kai");
+    expect(t).toMatch(/<b>kai<\/b> works on it/);
   });
   it("on Needs design, the claim waits for a maintainer", async () => {
     const id = await request({ status: "accepted" });

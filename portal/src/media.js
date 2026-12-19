@@ -346,12 +346,12 @@ export async function logsBlock(env, r, p) {
     WHERE cp.request_id = ? AND pe.logs_ok = 0 AND (pe.github_created_at IS NULL OR pe.github_created_at > ?)`).bind(r.id, now() - LOG_DAYS * DAY).all()).results : [];
   const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
   const count = rows.length === 1 ? "1 log file" : `${rows.length} log files`;
-  return html`<section class="logs" id="logs" aria-label="Logs"><h2>Logs</h2>
+  return html`<section class="logs" id="logs" aria-label="Logs"><h2 class="sr">Logs</h2>
 ${rows.length ? html`<p class="small">${count}. Only whoever added each one, the developers working on it and maintainers can open them.</p>
 <ul class="loglist">${rows.filter(sees).map(x => html`<li><a href="${"/board/media/" + x.key}" download>${x.name}</a> <span class="small">${kb(x.size)} · ${x.who}${x.request_id !== r.id ? ` · from #${x.request_id}` : ""}${readers[x.key] ? ` · Downloaded by ${readers[x.key].join(", ")}` : ""}</span>${p && p.roles.has("maint") && x.person_id !== p.id ? html` <form method="post" action="${`/board/${r.id}/logs/helped`}" class="inline"><input type="hidden" name="key" value="${x.key}"><button class="btn small quiet" title="Its sender earns 10 bones">They helped</button></form>` : ""}</li>`)}</ul>` : html`<p class="small">No logs yet.</p>`}
 ${why ? html`<div class="notice" role="status">${px("warn")}<div>${why}</div></div>` : ""}
 ${waiting.map(w => html`<form method="post" action="${`/board/${r.id}/logs/allow`}" class="inline"><input type="hidden" name="person" value="${w.id}"><span class="small">${w.name}'s GitHub account is ${githubDays(w)} days old. </span><button class="btn small">Let ${w.name} read logs</button></form>`)}
-${!p && open && r.kind === "bug" ? html`${HOW(r.handheld)}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a>` : ""}
-${canAdd ? html`${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form>` : ""}
+${!p && open && r.kind === "bug" ? html`<details class="addlogs"><summary>Add logs</summary>${HOW(r.handheld)}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a></details>` : ""}
+${canAdd ? html`<details class="addlogs"><summary>Add logs</summary>${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form></details>` : ""}
 </section>`;
 }

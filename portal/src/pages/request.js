@@ -1,14 +1,15 @@
 // One request: where it is, what happened so far, votes and follows.
 import { html, redirect } from "../http.js";
 import { langName } from "../translate.js";
-import { requestById, events } from "../db.js";
+import { requestById } from "../db.js";
+import { stream, viaLabel, wordDiff } from "../history.js";
 import { currentPerson } from "../auth/session.js";
 import { canSee, readyBlock } from "../requests.js";
-import { commentsBlock } from "../comments.js";
-import { doneBlock, maintBlock } from "../maint.js";
-import { claimBlock } from "../claims.js";
+import { commentCard, commentForm, topComment } from "../comments.js";
+import { doneBlock, manageItems } from "../maint.js";
+import { workParts } from "../claims.js";
 import { mediaBlock, logsBlock } from "../media.js";
-import { askBlock } from "../asks.js";
+import { askBlock, askForm } from "../asks.js";
 import { takeBlock } from "../takedown.js";
 import { originLine } from "../imports.js";
 import { planChip, planChoices } from "../plans.js";
@@ -78,10 +79,13 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   const r = await requestById(env.DB, id, p ? p.id : 0);
   if (r && r.status === "merged" && r.merged_into) return redirect(`/board/${r.merged_into}?merged=${r.id}`);
   if (!canSee(r, p)) return notFound();
+  const show = url && url.searchParams.get("show") === "comments" ? "comments" : "all";
   // The page's parts read the database at once, not one after another
-  const [ev, comments, done, claim, ready, pics, logs, asked, take, takeEnd, also] = await Promise.all([
-    events(env.DB, id), commentsBlock(env, r, p), doneBlock(env, r, p), claimBlock(env, r, p), readyBlock(env, r, p), mediaBlock(env, r, p),
-    logsBlock(env, r, p), askBlock(env, r, p), takeBlock(env, r, p, "top"), takeBlock(env, r, p, "end"), mergedHere(env.DB, id)]);
+  const [entries, done, ready, pics, logs, asked, ask, take, takeEnd, also, choices] = await Promise.all([
+    stream(env, r, p, { show }), doneBlock(env, r, p), readyBlock(env, r, p), mediaBlock(env, r, p),
+    logsBlock(env, r, p), askBlock(env, r, p), askForm(env, r, p), takeBlock(env, r, p, "top"), takeBlock(env, r, p, "end"), mergedHere(env.DB, id),
+    p && p.roles.has("maint") ? planChoices(env) : []]);
+  const work = await workParts(env, r, p, done);
   const follows = r.followed || (p && r.person_id === p.id);
   let sent = "";
   const joined = url && Number(url.searchParams.get("joined"));
@@ -94,30 +98,57 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   }
   // A public item's link picture is its own card (src/card.js)
   const card = PUBLIC.includes(r.status) ? { image: cardUrl(env, r), imageAlt: `${r.kind === "bug" ? "Bug" : "Idea"} #${r.id} on the ZyperOS Board: ${r.title}` } : {};
+  const menu = html`${ask}${manageItems(r, p, choices)}`;
+  const comments = entries.filter(e => e.kind === "comment").map(e => e.comment);
+  const top = topComment(comments), last = comments.length ? comments[comments.length - 1].id : 0;
   return page({ title: r.title, person: p || null, description: r.body || undefined, crumb: `#${r.id}`, ...card, body: html`${sent}
-<div class="rq"><article>
+<article class="rq1">
+${take}
+${asked}
 <p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · found on ${r.found_on}` : ""}${r.installed ? html` · ${r.installed}` : ""}${r.restart ? html` · Last Restart ${r.restart}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>
 ${originLine(r)}
-${track(r, ev)}
-${planChip(r)}
-${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}
-${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}
+<div class="head">${statusPill(r)}<div class="acts">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? "Following" : "Follow"}</button></form>${work.interest}${String(menu).trim() ? html`<details class="manage"><summary class="btn">Manage</summary><div class="pop">${menu}</div></details>` : ""}</div></div>
+${STEPS.includes(r.status) ? html`<p class="stepsay">${says(r)}</p>` : ""}
+${planChip(r)}${r.status === "progress" && r.merged ? html`<p>${chip(r)}</p>` : ""}${r.needs_design && r.status !== "released" ? html`<p><span class="chip design">Needs design</span></p>` : ""}
 ${r.status === "new" ? html`<p class="small">Only you and signed-in people see it until a maintainer accepts it.</p>` : ""}
-${asked}
-${take}
-${STEPS.includes(r.status) ? "" : html`<section class="happened" aria-label="What happened"><h2>What happened</h2><ul class="tl">${ev.map(e => html`<li>${e.text}${e.via ? html` <span class="via">via ${e.via}</span>` : ""}<small>${fmt(e.created_at)}</small></li>`)}</ul></section>`}
+${work.card ? html`<section class="work work-full">${work.card}</section><details class="work work-fold"><summary>${work.summary}</summary>${work.card}</details>` : ""}
 ${ready}
 ${extra.top || ""}
-<div class="act">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? "Following" : "Follow"}</button></form></div>
 ${r.body ? html`<p class="body">${r.body}</p>` : ""}
 ${r.orig_title ? html`<details class="orig"><summary>${`Translated from ${langName(r.lang)}`}</summary><p class="body"><b>${r.orig_title}</b>
 ${r.orig_body || ""}</p></details>` : ""}
 ${pics}
 ${extra.main || ""}
-${also.length ? html`<section class="also"><h2>Also reported</h2>${also.map(a => html`<div class="box"><p class="meta">#${a.id} · ${a.handheld || "Every handheld"}${a.found_on ? html` · ${a.found_on}` : ""}</p><h3>${a.title}</h3>${a.body ? html`<p class="body">${a.body}</p>` : ""}</div>`)}</section>` : ""}
 ${logs}
-${comments}
+${also.length ? html`<section class="also"><h2>Also reported</h2>${also.map(a => html`<div class="box"><p class="meta">#${a.id} · ${a.handheld || "Every handheld"}${a.found_on ? html` · ${a.found_on}` : ""}</p><h3>${a.title}</h3>${a.body ? html`<p class="body">${a.body}</p>` : ""}</div>`)}</section>` : ""}
+${extra.side || ""}
+<section class="activity" aria-label="Activity"><div class="acthead"><h2>Activity</h2><nav class="showsw" aria-label="Show"><a href="?show=all"${show === "all" ? html` aria-current="page"` : ""}>Everything</a><a href="?show=comments"${show === "comments" ? html` aria-current="page"` : ""}>Comments · ${comments.length}</a></nav></div>
+<ol class="stream">${entries.map(e => entry(e, r, p, { top, last }))}</ol>
+${commentForm(r, p)}</section>
 ${takeEnd}
-</article><aside>${extra.side || ""}${claim}${done}${maintBlock(r, p, p && p.roles.has("maint") ? await planChoices(env) : [])}</aside></div>` });
+</article>` });
+}
+
+// One line of the Activity: a step, an edit, files, Interested, or a comment
+function entry(e, r, p, o) {
+  if (e.kind === "comment") return commentCard(e.comment, r, p, { top: o.top && o.top.id === e.comment.id, last: o.last === e.comment.id });
+  const team = p && p.roles.has("mod");
+  const v = viaLabel(e.via);
+  const via = v === "MCP" ? html` <span class="via"${team ? html` title="${e.via}"` : ""}>via MCP</span>` : "";
+  const when = html`<time datetime="${new Date(e.at).toISOString()}">${when_(e.at)}</time>`;
+  const said = e.kind === "edit" || e.kind === "files" || e.kind === "interest" ? html`${e.who ? html`<b>${e.who}</b> ` : ""}${e.text}` : html`${e.text}`;
+  const change = e.kind === "edit" && e.old !== undefined
+    ? e.edit === "translate" ? html`<details><summary>Show the original</summary><p class="old">${e.old}</p></details>`
+    : html`<details><summary>Show the change</summary><p class="old">${wordDiff(e.old, e.neu).map(d => d.op === "-" ? html`<del>${d.text}</del> ` : d.op === "+" ? html`<ins>${d.text}</ins> ` : html`${d.text} `)}</p></details>` : "";
+  return html`<li class="${"ev " + e.kind}"${e.title ? html` title="${e.title}"` : ""}><span>${said}${via} · ${when}</span>${change}</li>`;
+}
+const when_ = t => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+
+// Where it is: five small marks up to the current step, its name and what
+// comes next; a closed item says why
+function statusPill(r) {
+  const cur = STEPS.indexOf(r.status);
+  if (cur < 0) return track(r);
+  return html`<p class="statpill" title="${says(r)}"><span class="marks" aria-hidden="true">${STEPS.map((k, i) => html`<i${i <= cur ? html` class="on"` : ""}></i>`)}</span><b>${STATUS[r.status]}${r.status === "ready" && r.ready_in ? ` ${r.ready_in}` : r.status === "released" && r.released_in ? ` ${r.released_in}` : ""}</b><span class="small">step ${cur + 1} of 5${cur < 4 ? ` · next: ${STATUS[STEPS[cur + 1]]}` : ""}</span></p>`;
 }
