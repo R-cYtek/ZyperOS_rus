@@ -47,8 +47,16 @@ export async function inboxPage(req, env, url) {
   const sessLink = sess > 0 ? html`<p><a class="btn pri" href="/board/inbox/sessions">From your sessions · ${sess}</a></p>`
     : sess === 0 ? html`<p><a class="small" href="/board/inbox/sessions">From your sessions</a></p>` : "";
   if (!rows.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${sessLink}${draftLink}${askList}${asks.length || reps.length || sess > 0 || prList ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>`}` });
-  const i = Math.min(Math.max(0, Number(url.searchParams.get("i") || 0)), rows.length - 1);
-  const r = await requestById(env.DB, rows[i].id);
+  // Every waiting post at once, oldest first, each with its own buttons
+  const cards = await Promise.all(rows.slice(0, REVIEW_MAX).map(x => reviewCard(env, p, x.id)));
+  return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
+<p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${sessLink}${draftLink}${askList}
+<div class="stack">${cards}</div>${rows.length > REVIEW_MAX ? html`<p class="count">The oldest ${REVIEW_MAX} of ${rows.length}. The rest show as these are sorted.</p>` : ""}` });
+}
+
+const REVIEW_MAX = 30;
+async function reviewCard(env, p, id) {
+  const r = await requestById(env.DB, id);
   const who = r.person_id ? await env.DB.prepare("SELECT * FROM people WHERE id = ?").bind(r.person_id).first() : null;
   const via = who ? (await identitiesOf(env.DB, who.id)).map(x => NAMES[x.provider]).join(", ") : r.origin_provider ? NAMES[r.origin_provider] : "";
   const day = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, now() - 86400000).first()).n : 0;
@@ -57,9 +65,7 @@ export async function inboxPage(req, env, url) {
   const wants = r.merged_into ? await env.DB.prepare("SELECT id, title, (SELECT COUNT(*) FROM votes WHERE request_id = requests.id) AS votes FROM requests WHERE id = ?").bind(r.merged_into).first() : null;
   const like = wants || (await findSimilar(env, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0];
   const a = path => `/board/inbox/${r.id}/${path}`;
-  return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
-<p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${sessLink}${draftLink}${askList}
-<article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a>${p.roles.has("maint") ? html` · <a href="${`/board/${r.id}/edit?from=inbox`}">Edit</a>` : ""}</p>
+  return html`<article class="ibx"><p class="meta">${KIND[r.kind]} · ${r.handheld || "Every handheld"}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a>${p.roles.has("maint") ? html` · <a href="${`/board/${r.id}/edit?from=inbox`}">Edit</a>` : ""}</p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || "someone"}</b>${via ? html` via ${via}` : ""}</span>
 ${who ? html`<span>${who.discord_created_at ? `Discord account ${ago(who.discord_created_at)} old` : `on the board for ${ago(who.created_at)}`}</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? `${burst} posts in 10 minutes` : `${day} ${day === 1 ? "post" : "posts"} today`}</span>` : ""}</p>
@@ -68,7 +74,7 @@ ${wants ? html`<p class="looks">Wants to join #${wants.id}: <b>${wants.title}</b
 <a class="btn" href="${like ? a("merge/" + like.id) : a("merge")}">${like ? `Merge into #${like.id}` : "Merge into…"}</a>
 <a class="btn" href="${a("close")}">Close…</a><form method="post" action="${a("hide")}"><button class="btn full">Hide</button></form></div>
 ${burst >= 3 && who && p.roles.has("maint") ? html`<form method="post" action="${a("block")}"><button class="btn quiet warn full">Hide all from ${who.name} and block</button></form>` : ""}
-</article><p class="count">${i + 1} of ${rows.length}${rows.length > 1 ? html` · <a href="${`/board/inbox?i=${(i + 1) % rows.length}`}">Skip</a>` : ""}</p>` });
+</article>`;
 }
 
 // Pull requests from outside with no Board item (src/github.js keeps them):
