@@ -442,6 +442,21 @@ npx remotion render TU112 out/tu-112/zyperos-trimui-1.1.2-raw.mp4 --crf=6 --conc
 sh scripts/finish-tu-112.sh DIR
 ```
 
+## A plain cut of the r/SBCGaming video
+
+`Simple112` (`src/simple-112/`): the same scenes, takes, captions and music as
+`Reddit112`, with no pixel room, no pixel art and no camera moves. Each scene
+is the launcher's recording, full width on a light ground, with its caption
+below in the launcher's own face (`fonts/menu.ttf`). The scenes that drew the
+room get a recording of their own: the home for the opening, the R36S's home
+for the R36S family, and ZyperOS Installer's two pages for the installer.
+
+```sh
+npx remotion render Simple112 out/simple-112/zyperos-1.1.2-simple-raw.mp4 --crf=6 --concurrency=4
+sh scripts/finish-simple-112.sh
+npm run stills:simple-112
+```
+
 ## The kit
 
 `src/kit/` holds what the videos share: the handhelds in pixel art, the

@@ -24,6 +24,8 @@ import { H as R36112_H, R36112, R36112Props, W as R36112_W } from "./r36-112/R36
 import { H as ART_H, SiteArt, W as ART_W } from "./site-art/SiteArt";
 import { LH, LW, SiteLineup } from "./site-art/Lineup";
 import { H as TU112_H, TU112, TU112Props, W as TU112_W } from "./tu-112/TU112";
+import { H as S112_H, Simple112, Simple112Props, W as S112_W } from "./simple-112/Simple112";
+import { S112 } from "./simple-112/timeline";
 import { R112 as TU_112, R112B as TU_112B } from "./tu-112/timeline";
 import { R36 as R36_112 } from "./r36-112/timeline";
 
@@ -103,6 +105,12 @@ const r112Meta: CalculateMetadataFunction<Reddit112Props> = async ({ props: give
   if (!given.draft) check(props.footage, [...R112.clips, ...R112B.clips]);
   return { props: { footage: props.footage, draft: given.draft } };
 };
+/** The plain cut of the r/SBCGaming video: every clip inside its take */
+const s112Meta: CalculateMetadataFunction<Simple112Props> = async ({ props: given }) => {
+  const props = await load();
+  if (!given.draft) check(props.footage, S112.clips);
+  return { props: { footage: props.footage, draft: given.draft } };
+};
 /** The TrimUI 1.1.2 video's: the TrimUI room, the four on shelves and two close up, every clip inside its take */
 const tu112Meta: CalculateMetadataFunction<TU112Props> = async ({ props: given }) => {
   const props = await load();
@@ -159,6 +167,8 @@ export const Root: React.FC = () => (
       height={R36112_H} defaultProps={{ footage: {} } as R36112Props} calculateMetadata={r36112Meta} />
     <Composition id="TU112" component={TU112} durationInFrames={TU_112.total} fps={FPS} width={TU112_W}
       height={TU112_H} defaultProps={{ footage: {} } as TU112Props} calculateMetadata={tu112Meta} />
+    <Composition id="Simple112" component={Simple112} durationInFrames={S112.total} fps={FPS} width={S112_W}
+      height={S112_H} defaultProps={{ footage: {} } as Simple112Props} calculateMetadata={s112Meta} />
     <Composition id="SiteArt" component={SiteArt} durationInFrames={1} fps={FPS} width={ART_W} height={ART_H} />
     <Composition id="SiteLineup" component={SiteLineup} durationInFrames={1} fps={FPS} width={LW} height={LH} />
   </>
