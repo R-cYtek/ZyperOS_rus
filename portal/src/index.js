@@ -44,6 +44,7 @@ import * as drafts from "./mcp/drafts.js";
 import { notFound, page } from "./pages/layout.js";
 import { html } from "./http.js";
 import { cardImage } from "./card.js";
+import * as readme from "./readme.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { discordPost } from "./discordpost.js";
 import { translateRequest, translatePending } from "./translate.js";
@@ -62,6 +63,9 @@ const ROUTES = [
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
   ["GET", /^\/board\/(\d+)\/card\.png$/, (req, env, ctx, m) => cardImage(req, env, ctx, Number(m[0]))],
+  // The README's live pictures, light and dark (src/readme.js)
+  ["GET", /^\/board\/readme(-dark)?\.png$/, (req, env, ctx, m) => readme.boardNowImage(env, ctx, m[0] ? "dark" : "light")],
+  ["GET", /^\/board\/readme-community(-dark)?\.png$/, (req, env, ctx, m) => readme.communityImage(env, ctx, m[0] ? "dark" : "light")],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/comment$/, (req, env, ctx, m) => postComment(req, env, Number(m[0]), ctx)],
   ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],
@@ -228,11 +232,13 @@ const board = {
   // Daily: claims that ran out, and the 3-day warnings
   // One timer, every 15 minutes (the account's plan limits how many): each
   // tick tells #mod-log what has waited for review an hour with no
-  // moderator; the 09:00 UTC tick also runs the daily jobs
+  // moderator, and asks for the README's numbers when they are an hour
+  // old; the 09:00 UTC tick also runs the daily jobs
   async scheduled(event, env, ctx) {
     await discord.tellPending(env).catch(e => console.error("review notice", e.message));
     await translatePending(env).catch(e => console.error("translate", e.message));
     const at = new Date(event.scheduledTime || Date.now());
+    await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
     if (at.getUTCHours() !== 9 || at.getUTCMinutes() >= 15) return;
     await claims.expireClaims(env, ctx);
     await backfillSeasoned(env.DB);
