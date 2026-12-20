@@ -167,7 +167,7 @@ describe("7: names in Zyper's messages cannot be links", () => {
   });
 });
 
-describe("8: maintainers end claims; one person holds 3 at most", () => {
+describe("8: maintainers end claims; a developer holds 5 at most, a maintainer any number", () => {
   it("a maintainer ends someone's claim", async () => {
     const [d] = await signedIn("kai", { github: "kai-dev" });
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
@@ -186,6 +186,14 @@ describe("8: maintainers end claims; one person holds 3 at most", () => {
     const r = await call(`/board/${ids[5]}/claim`, { method: "POST", cookie: d });
     expect(r.status).toBe(403);
     expect(await r.text()).toContain("5 at a time");
+  });
+  it("a maintainer's 6th and 7th claims go through", async () => {
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    const ids = [];
+    for (let i = 0; i < 7; i++) ids.push(await request({ status: "accepted" }));
+    for (const id of ids) expect((await call(`/board/${id}/claim`, { method: "POST", cookie: m })).status).toBe(303);
+    expect(await one("SELECT COUNT(*) AS n FROM claim_people")).toEqual({ n: 7 });
+    for (const id of ids) expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "progress" });
   });
 });
 
