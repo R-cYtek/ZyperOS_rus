@@ -371,7 +371,8 @@ static void r36s(void)
 	   "the MENU key's word: FN on the R36S, MENU on the others and with no profile");
 	/* A clone board's 720x720 (the R36 Ultra's): its panel_twin, worn when
 	 * the panel comes up at that mode (plat_profile_panel), the R36S in all
-	 * but the screen, and the screen the R36S Plus's glass; the launcher
+	 * but the screen and the Wi-Fi (its RK915 inside), and the screen the
+	 * R36S Plus's glass; the launcher
 	 * makes its canvas again on it (src/device/pixel2.c) */
 	{
 		const device_profile *t = p->panel_twin, *plus = &device_profile_r36splus;
@@ -389,7 +390,10 @@ static void r36s(void)
 			memset(&a.screen, 0, sizeof a.screen);
 			memset(&b.screen, 0, sizeof b.screen);
 			a.panel_twin = b.panel_twin = NULL;
-			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen");
+			a.wifi = b.wifi = DEV_WIFI_NONE;
+			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen and the Wi-Fi");
+			ck(t->wifi == DEV_WIFI_BUILTIN,
+			   "r36s: its panel_twin, the R36 Ultra's board, Wi-Fi inside (its RK915), not an adapter");
 			canvas_init(t);
 			ck(canvas_w == 1056 && canvas_h == 1056,
 			   "r36s: its panel_twin's canvas the R36S Plus's, 1056 x 1056, not the R36S's 4:3");

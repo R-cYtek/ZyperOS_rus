@@ -28,8 +28,9 @@
 /* Its core options (src/device/r36s_coreopts.c), linked in its build alone */
 extern const dev_default dev_coreopts_r36s[];
 
-/* Everything but the screen, the same on every R36S board: the R36S's
- * 640x480 and, as its panel_twin, a clone board's 720x720 (below) */
+/* Everything but the screen and the Wi-Fi, the same on every R36S board:
+ * the R36S's 640x480 and, as its panel_twin, a clone board's 720x720
+ * (below) */
 #define R36S_PROFILE \
 	.id = "r36s", \
 	.name = "R36S", \
@@ -134,12 +135,6 @@ extern const dev_default dev_coreopts_r36s[];
 	.side_lights = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER), \
 	/* ...on one LED of two colours: LED Lights' Color where its tree names them */ \
 	.one_light = true, \
-	/* A USB adapter on the OTG port, as the Pixel 2 takes one (docs/devices/ \
-	 * r36s.md, "Wi-Fi"). Most boards have no radio of their own; some, the \
-	 * R36S-V22 for one, have an RTL8723BU soldered on the OTG port's own USB \
-	 * lines, which the system sees as an adapter in that port (rtl8xxxu, \
-	 * rtlwifi/rtl8723bu_nic.bin), so the answer is the same for both */ \
-	.wifi = DEV_WIFI_ADAPTER, \
 	.thermal_zones = r36s_zones, \
 	/* None until a real R36S's cutoff is measured: ROCKNIX's battery table \
 	 * for it (rk3326-gameconsole-r3xs.dtsi, the BSP's curve) puts 3.38 V at \
@@ -165,6 +160,12 @@ const device_profile device_profile_r36s = {
 		.aspect_w = 4, .aspect_h = 3,
 		.still = true,
 	},
+	/* A USB adapter on the OTG port, as the Pixel 2 takes one (docs/devices/
+	 * r36s.md, "Wi-Fi"). Most boards have no radio of their own; some, the
+	 * R36S-V22 for one, have an RTL8723BU soldered on the OTG port's own USB
+	 * lines, which the system sees as an adapter in that port (rtl8xxxu,
+	 * rtlwifi/rtl8723bu_nic.bin), so the answer is the same for both */
+	.wifi = DEV_WIFI_ADAPTER,
 	.panel_twin = &device_profile_r36s_720,
 };
 
@@ -176,7 +177,8 @@ const device_profile device_profile_r36s = {
  * the R36S Plus's (its stock trees' 153 x 85 mm is another panel's, as the
  * Plus's is). Square, so its canvas is the Plus's, not the R36S's 4:3: the
  * launcher lays out again when it wears this (src/device/pixel2.c), where
- * the R36S's canvas went on it at 720x540 with a band above and below */
+ * the R36S's canvas went on it at 720x540 with a band above and below. Its
+ * board's own beside the screen: its Wi-Fi (below) */
 static const device_profile device_profile_r36s_720 = {
 	R36S_PROFILE,
 	.screen = {
@@ -185,4 +187,10 @@ static const device_profile device_profile_r36s_720 = {
 		.aspect_w = 1, .aspect_h = 1,
 		.still = true,
 	},
+	/* Wi-Fi inside: the R36 Ultra's RK915 on its sdio, which both its
+	 * overlays turn on (docs/devices/r36s.md, "Built-in Wi-Fi"), so its
+	 * words say "connect in MENU", not "plug in an adapter" (emptyhome.c,
+	 * dl_screen.c). The only 720x720 board the card runs as the R36S;
+	 * another one gets its own row in tools/devices-check.c */
+	.wifi = DEV_WIFI_BUILTIN,
 };
