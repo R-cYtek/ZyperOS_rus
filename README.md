@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tarikbc/ZyperOS/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="res/readme/btn-download-dark.png"><img src="res/readme/btn-download-light.png" height="48" alt="Download ZyperOS"></picture></a>&nbsp;
+  <a href="https://zyperos.com/download/"><picture><source media="(prefers-color-scheme: dark)" srcset="res/readme/btn-download-dark.png"><img src="res/readme/btn-download-light.png" height="48" alt="Download ZyperOS"></picture></a>&nbsp;
   <a href="https://zyperos.com/board"><picture><source media="(prefers-color-scheme: dark)" srcset="res/readme/btn-board-dark.png"><img src="res/readme/btn-board-light.png" height="48" alt="Bugs and ideas: the ZyperOS Board"></picture></a>&nbsp;
   <a href="https://discord.gg/Ust8sE22Tm"><picture><source media="(prefers-color-scheme: dark)" srcset="res/readme/btn-discord-dark.png"><img src="res/readme/btn-discord-light.png" height="48" alt="Join the ZyperOS Discord"></picture></a>
 </p>
@@ -251,11 +251,13 @@ open "simulator/build/ZyperOS Simulator.app"
 
 ## <img src="res/web/zyper.svg" height="20" alt="">&nbsp;The name
 
-<img align="right" src="res/zyper.png" width="200" alt="Zyper, a grey miniature schnauzer, sitting on the grass with his tongue out">
+<img align="right" src="res/zyper.png" width="160" alt="Zyper, a grey miniature schnauzer, sitting on the grass with his tongue out">
 
 ZyperOS is named after **Zyper**, my dog, who passed away. He was quick, light on his feet and full of energy, and that is what this system tries to be.
 
 The name is also two words in one: **zippy** and **hyper**. Games start the moment you press A, the menus never make you wait, and the whole system is small enough to come up in about two seconds.
+
+<br clear="right">
 
 ## <img src="site/pixel/icons/folder.png" height="20" alt="">&nbsp;Credits
 

@@ -1,6 +1,7 @@
 // Logs from a handheld's Report a Bug, sent with Wi-Fi on and no sign-in:
 // the Download logs file (.tar.gz) and nothing else, read through the same
-// checks as any log; 5 an hour and 20 a day from one address; 500 waiting at
+// checks as any log; 10 an hour and 40 a day from one address (testers on
+// one Wi-Fi share it); 500 waiting at
 // most. The answer is a ticket the QR code carries; the report sent with it
 // takes the logs as the reporter's own, once, within the hour.
 import { now, addEvent } from "./db.js";
@@ -8,7 +9,7 @@ import { randomToken, sha256 } from "./auth/session.js";
 import { archiveProblem } from "./scrub.js";
 import { DAY_SQL, dayBinds } from "./media.js";
 
-const MAX = 10 * 1024 * 1024, HOUR = 3600000, PER_HOUR = 5, PER_DAY = 20, WAITING = 500;
+const MAX = 10 * 1024 * 1024, HOUR = 3600000, PER_HOUR = 10, PER_DAY = 40, WAITING = 500;
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 export const TICKET = /^[a-z2-9]{10}$/;
 const text = (status, body) => new Response(body + "\n", { status, headers: { "content-type": "text/plain; charset=utf-8", "x-board": "1" } });

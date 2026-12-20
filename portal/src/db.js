@@ -111,6 +111,15 @@ export async function countSince(db, table, personId, sinceMs) {
   return r.n;
 }
 
+// When the lim-th newest row since sinceMs leaves a window of windowMs:
+// the moment a person under a limit of lim may write again
+export async function freesAt(db, table, personId, lim, windowMs) {
+  const t = COUNTABLE[table];
+  if (!t) throw new Error("cannot count " + table);
+  const r = await db.prepare(`SELECT created_at FROM ${t} WHERE person_id = ? ORDER BY created_at DESC LIMIT 1 OFFSET ?`).bind(personId, lim - 1).first();
+  return r ? r.created_at + windowMs : now();
+}
+
 export async function getSetting(db, key) {
   const r = await db.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first();
   return r ? r.value : null;
