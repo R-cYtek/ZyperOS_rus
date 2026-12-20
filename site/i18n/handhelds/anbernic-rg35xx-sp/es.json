@@ -3,7 +3,7 @@
  "ZyperOS 1.1.2 has an image of its own for the Anbernic RG35XX SP: how to install it, its two panels, and what works on it.": "ZyperOS 1.1.2 trae una imagen propia para la Anbernic RG35XX SP: cómo instalarla, sus dos paneles y qué funciona en ella.",
  "The RG35XX SP's own image: how to install it, and what works on it.": "La imagen propia de la RG35XX SP: cómo instalarla y qué funciona.",
  "RG35XX SP": "RG35XX SP",
- "The Anbernic RG35XX SP is a clamshell handheld on Allwinner's H700, with a 3.5 in 640x480 screen in its lid and Wi-Fi built in. ZyperOS 1.1.2 gives it an image of its own, with its own kernel, device tree and boot loader, from mroemore's port.": "La Anbernic RG35XX SP es una portátil tipo concha con el H700 de Allwinner, una pantalla de 3.5 in a 640x480 en la tapa y Wi-Fi integrado. ZyperOS 1.1.2 le da una imagen propia, con su kernel, su device tree y su boot loader, a partir del port de mroemore.",
+ "The Anbernic RG35XX SP is a clamshell handheld on Allwinner's H700, with a 3.5 in 640x480 screen in its lid and Wi-Fi built in. ZyperOS 1.1.2 gives it an image of its own, with its own kernel, device tree and boot loader, from mroemore's port.": "La Anbernic RG35XX SP es una consola tipo concha con el H700 de Allwinner, una pantalla de 3.5 in a 640x480 en la tapa y Wi-Fi integrado. ZyperOS 1.1.2 le da una imagen propia, con su kernel, su device tree y su boot loader, a partir del port de mroemore.",
  "First release": "Primera versión",
  "ZyperOS 1.1.2": "ZyperOS 1.1.2",
  "Chip": "Chip",

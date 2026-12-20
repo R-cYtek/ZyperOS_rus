@@ -14,7 +14,7 @@
  "The card in TF1-OS": "La tarjeta en TF1-OS",
  "Closed files": "Archivos cerrados",
  "None": "Ninguno",
- "An R36S Plus with Allwinner's A133P chip is sold under the same name: it is another handheld, and ZyperOS does not run on it.": "Se vende con el mismo nombre una R36S Plus con el chip A133P de Allwinner: es otra portátil, y ZyperOS no funciona en ella.",
+ "An R36S Plus with Allwinner's A133P chip is sold under the same name: it is another handheld, and ZyperOS does not run on it.": "Se vende con el mismo nombre una R36S Plus con el chip A133P de Allwinner: es otra consola, y ZyperOS no funciona en ella.",
  "What works on the R36S Plus": "Qué funciona en la R36S Plus",
  "A tester plays ZyperOS on his R36S Plus. Every screen of the launcher is drawn for the square panel, as a 1024x1024 canvas, with the Plus's own name and drawing in the tutorial and the Controls tab, and its start animation plays at 720x720.": "Un tester juega ZyperOS en su R36S Plus. Cada pantalla del launcher está dibujada para el panel cuadrado, como un lienzo de 1024x1024, con el nombre y el dibujo propios de la Plus en el tutorial y la pestaña Controles, y su animación de inicio se reproduce a 720x720.",
  "Part": "Componente",
@@ -37,9 +37,9 @@
  "By hand, on a card already written for the R36S: open <code>r36s-boot.txt</code> on the <strong>R36SBOOT</strong> drive, find <code>#zy_panel=0</code>, take the <code>#</code> off and write <code>plus</code> after the <code>=</code>.": "A mano, en una tarjeta ya escrita para la R36S: abre <code>r36s-boot.txt</code> en la unidad <strong>R36SBOOT</strong>, busca <code>#zy_panel=0</code>, quita el <code>#</code> y escribe <code>plus</code> después del <code>=</code>.",
  "Questions": "Preguntas",
  "Does ZyperOS run on the R36S Plus?": "¿ZyperOS funciona en la R36S Plus?",
- "Yes, from ZyperOS 1.1.2, on the R36S Plus with the RK3326 (board R36S Plus-V20). ZyperOS 1.1.1 has no setting for its 720x720 screen. The A133P handheld sold as the R36S Plus is another device, and ZyperOS does not run on it.": "Sí, desde ZyperOS 1.1.2, en la R36S Plus con el RK3326 (placa R36S Plus-V20). ZyperOS 1.1.1 no tiene un ajuste para su pantalla de 720x720. La portátil A133P que se vende como R36S Plus es otro dispositivo, y ZyperOS no funciona en ella.",
+ "Yes, from ZyperOS 1.1.2, on the R36S Plus with the RK3326 (board R36S Plus-V20). ZyperOS 1.1.1 has no setting for its 720x720 screen. The A133P handheld sold as the R36S Plus is another device, and ZyperOS does not run on it.": "Sí, desde ZyperOS 1.1.2, en la R36S Plus con el RK3326 (placa R36S Plus-V20). ZyperOS 1.1.1 no tiene un ajuste para su pantalla de 720x720. La consola A133P que se vende como R36S Plus es otro dispositivo, y ZyperOS no funciona en ella.",
  "Is the R36S Plus's screen used in full?": "¿Se usa la pantalla de la R36S Plus completa?",
- "Yes. Its card names the handheld from its panel, and the launcher lays every screen out for its square panel instead of the R36S's 4:3 one.": "Sí. Su tarjeta reconoce la portátil por su panel, y el launcher ajusta cada pantalla a su panel cuadrado en lugar del 4:3 de la R36S.",
+ "Yes. Its card names the handheld from its panel, and the launcher lays every screen out for its square panel instead of the R36S's 4:3 one.": "Sí. Su tarjeta reconoce la consola por su panel, y el launcher ajusta cada pantalla a su panel cuadrado en lugar del 4:3 de la R36S.",
  "Does the R36S Plus need a Wi-Fi adapter?": "¿La R36S Plus necesita un adaptador Wi-Fi?",
  "No: it has a Wi-Fi chip of its own, which ZyperOS uses.": "No: tiene un chip Wi-Fi propio, que ZyperOS usa."
 }
