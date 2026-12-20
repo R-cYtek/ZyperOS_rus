@@ -6,7 +6,8 @@
                                                    the lockup and one line
     res/readme/numbers-light.png, numbers-dark.png 2 s back in your game, and
                                                    the systems, handhelds and
-                                                   languages
+                                                   languages, each with its
+                                                   icon from site/pixel/icons/
     res/readme/btn-<name>-light.png, -dark.png     the README's buttons:
                                                    download, board, discord,
                                                    bug, idea
