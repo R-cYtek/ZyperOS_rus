@@ -3997,9 +3997,14 @@ It follows the port, live: on the Pixel 2 the cable and the USB Wi-Fi adapter
 share it, so the way that cannot start now has its name, mark and steps in
 **text-dim**, its button plain, and one line at the card's foot saying why in
 **text-soft** ("Unplug the Wi-Fi adapter." / "Plug in the Wi-Fi adapter
-first."); its button plays **deny**. The Brick's words are its own (a cable
-that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
-itself.
+first."); its button plays **deny**. On a port that powers accessories only on
+demand (`usb_port.host_demand`), the Wi-Fi card sets its steps in **chrome** so
+five single-line steps fit cleanly (Open Settings > Connections, Turn on USB
+Accessories, Plug in the Wi-Fi adapter, Press Y, Open the address it shows), and
+its foot reads "Turn USB Accessories on first." while USB Accessories is off
+and "Plug in the Wi-Fi adapter first." once it is on. The Brick's words are its
+own (a cable that links when a computer is on it, Wi-Fi built in). Nothing on
+it moves by itself.
 
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes
@@ -4008,7 +4013,7 @@ the **ground** (65%) on **move**, Zyper hops and pants (8.3) at the middle,
 the tutorial's lime check pops on **zyper-pop**, his bubble says "12
 games!", and with the **reward** sound it holds **tour-reward** and leaves
 on **fade-out**. Any button ends it early. Host shots: `--ways
-usb|wifi|both|none[,brick]` on a card with no games, and `--cheer MS` over a
+usb|wifi|both|none[,brick|demand[,host]]` on a card with no games, and `--cheer MS` over a
 home. *(My picks in the empty home lab,
 2026-11-06: Two cards, with the USB
 trident; Follow the port; Zyper cheers first.)*
