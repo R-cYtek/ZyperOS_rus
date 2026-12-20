@@ -32,11 +32,11 @@ export async function claim(req, env, ctx, id) {
   if (!isDev(p)) return refuse(id, "Developers sign in with GitHub to work on a request.");
   if (!r || r.status !== "accepted") return refuse(id, "This request cannot be claimed now.");
   const db = env.DB, t = now();
-  // A developer holds 3 claims at a time; a maintainer runs the Board and
+  // A developer holds 5 claims at a time; a maintainer runs the Board and
   // works on as many as the release needs
   if (!p.roles.has("maint")) {
     const mine = await db.prepare("SELECT COUNT(*) AS n FROM claim_people WHERE person_id = ?").bind(p.id).first();
-    if (mine.n >= 3) return refuse(id, "You can work on 3 at a time. Finish or let go of one first.");
+    if (mine.n >= 5) return refuse(id, "You can work on 5 at a time. Finish or let go of one first.");
   }
   const wait = r.needs_design ? 0 : 1;
   // One claim a request, even for two taps at once
