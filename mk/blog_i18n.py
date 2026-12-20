@@ -152,6 +152,19 @@ def places(text):
     return sorted(set(re.findall(r"\{(\w+)\}", text)))
 
 
+# A date may name its month by its number instead ({year}年{month_number}月{day}日)
+DATE = "{day} {month} {year}"
+
+
+def places_kept(english, said):
+    """A page word's translation has the English text's {places}; the date
+    has its day, its year, and its month by name or by number"""
+    have = set(places(said))
+    if english == DATE:
+        return {"day", "year"} <= have <= {"day", "month", "month_number", "year"} and bool(have & {"month", "month_number"})
+    return have == set(places(english))
+
+
 def problems():
     """What each table asked in the last build lacks, keeps unused, or changes"""
     out = []
@@ -165,7 +178,7 @@ def problems():
         page_words = path.parent.name == "pages"
         changed = sorted(t for t in asked if words.get(t) and (
             tags(t) != tags(words[t]) or marks(t) != marks(words[t])
-            or (page_words and places(t.rpartition("|")[2]) != places(words[t]))))
+            or (page_words and not places_kept(t.rpartition("|")[2], words[t]))))
         if lacks:
             out.append("%s lacks %d: %s" % (rel, len(lacks), " | ".join(t[:60] for t in lacks[:4])))
         if unused:
