@@ -7,22 +7,39 @@
   const toggle = header.querySelector('.zy-site-header__toggle');
   const menu = header.querySelector('.zy-site-header__links');
   const label = toggle.querySelector('[data-site-menu-label]');
+  const nav = header.querySelector('.zy-site-header__nav');
   const mobile = matchMedia('(max-width: 900px)');
+  // Above 900 px the links share one row with the logo. A language with
+  // longer words may not fit in it: then the header takes the phone's menu
+  // too (is-crowded in header.css), as the row itself measures.
+  let crowded = false;
+  const compact = () => mobile.matches || crowded;
+  function measure() {
+    header.classList.remove('is-crowded');
+    const hidden = menu.hidden;
+    menu.hidden = false;
+    const was = crowded;
+    crowded = !mobile.matches && nav.scrollWidth > nav.clientWidth;
+    header.classList.toggle('is-crowded', crowded);
+    menu.hidden = hidden;
+    return crowded !== was;
+  }
   let open = false;
 
   function setOpen(next, restoreFocus = false) {
-    open = mobile.matches && next;
-    menu.hidden = mobile.matches && !open;
+    open = compact() && next;
+    menu.hidden = compact() && !open;
     toggle.setAttribute('aria-expanded', String(open));
     label.textContent = open ? t('Close') : t('Menu');
-    if (restoreFocus && mobile.matches) toggle.focus();
+    if (restoreFocus && compact()) toggle.focus();
   }
   function resize() {
+    measure();
     const focusedLink = menu.contains(document.activeElement);
     const focusedToggle = document.activeElement === toggle;
-    toggle.hidden = !mobile.matches;
-    setOpen(false, mobile.matches && focusedLink);
-    if (!mobile.matches && focusedToggle) menu.querySelector('a').focus();
+    toggle.hidden = !compact();
+    setOpen(false, compact() && focusedLink);
+    if (!compact() && focusedToggle) menu.querySelector('a').focus();
   }
   toggle.addEventListener('click', () => setOpen(!open));
   header.addEventListener('keydown', event => {
@@ -43,6 +60,15 @@
     }, 0);
   });
   mobile.addEventListener('change', resize);
+  // A wider or narrower window above 900 px, or the web font arriving, can
+  // change whether the row fits; a phone's own resizes (its address bar) never do
+  let queued = false;
+  addEventListener('resize', () => {
+    if (mobile.matches || queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; if (measure()) resize(); });
+  });
+  document.fonts?.ready.then(() => { if (measure()) resize(); });
   resize();
 
   // The globe: this page in each language (mk/site_i18n.py's lang_menu). It

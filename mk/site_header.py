@@ -41,7 +41,10 @@ def render(out):
               '<script src="/header.js?v=%s" defer></script>') % (versions['css'], versions['js'])
     # The words header.js writes (its t() calls), for a page in another language
     script_words = [m.group(2) for m in i18n.WORDS.finditer((ROOT / 'site/header.js').read_text(encoding='utf-8'))]
-    tables = {L["code"]: i18n.table(L["code"]) for L in langs if L["dir"]}
+    # The home page's header has Explore as its current link: its words are
+    # looked up with no aria-current, so they fit every page's header
+    plain = lambda s: re.sub(r' aria-current="[^"]*"', '', s)
+    tables = {L["code"]: {plain(k): plain(v) for k, v in i18n.table(L["code"]).items()} for L in langs if L["dir"]}
     pages = sorted(out.rglob('*.html'))
     for page in pages:
         text = page.read_text(encoding='utf-8')
@@ -64,10 +67,6 @@ def render(out):
         lang = lang or langs[0]
         words = tables.get(lang["code"], {})
         header = template
-        if active:
-            header = header.replace('data-site-link="%s"' % active,
-                                    'data-site-link="%s" aria-current="%s"' % (active, current))
-        header = header.replace(LANGUAGES, i18n.lang_menu(lang["code"], hrefs, words.get("Language") or "Language"))
         extra = ''
         if lang["dir"]:
             header, _ = i18n.say_all(header, words)
@@ -77,6 +76,10 @@ def render(out):
             said = {w: words[w] for w in script_words if words.get(w)}
             extra = '<script type="application/json" id="page-words">%s</script>\n' % json.dumps(
                 said, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+        header = header.replace(LANGUAGES, i18n.lang_menu(lang["code"], hrefs, words.get("Language") or "Language"))
+        if active:
+            header = header.replace('data-site-link="%s"' % active,
+                                    'data-site-link="%s" aria-current="%s"' % (active, current))
         text = MARKER.sub(lambda match: header, text)
         page.write_text(text.replace('</head>', extra + assets + '\n</head>'), encoding='utf-8')
     print('header: %d pages' % len(pages))

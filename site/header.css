@@ -104,3 +104,19 @@
 .lang-offer a:hover { text-decoration: underline; }
 .lang-offer button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: rgb(127 127 127 / .22); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 @media (prefers-color-scheme: dark) { .lang-offer { background: #e4e2d8; color: #111310; } }
+
+/* A row too narrow for a language's longer words, above 900 px (header.js
+ * measures it): the same menu as on a phone. These repeat the 900 px rules
+ * above, which work without JavaScript. */
+.zy-site-header.is-crowded .zy-site-header__nav { flex-wrap: wrap; gap: 0 8px; }
+.zy-site-header.is-crowded .zy-site-header__links { flex: 0 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 4px 16px; margin: 16px 0 0; padding: 16px 0 4px; border-top: 1px solid var(--zh-edge); }
+.zy-site-header.is-crowded .zy-site-header__links a { min-height: 48px; padding: 12px; border-radius: 8px; }
+.zy-site-header.is-crowded .zy-site-header__links a[aria-current]:not(.zy-site-header__download) { background: var(--zh-surface); box-shadow: inset 3px 0 var(--zh-accent-ink); }
+.zy-site-header.is-crowded .zy-site-header__links .zy-site-header__download { justify-content: space-between; height: 100%; padding-inline: 12px; }
+.zy-site-header.is-crowded .zy-site-header__toggle:not([hidden]) { display: flex; }
+.zy-site-header.is-crowded .zy-site-header__social { display: flex; }
+.zy-site-header.is-crowded .zy-site-header__social + .zy-site-header__toggle { margin-left: 4px; }
+.zy-site-header.is-crowded .zy-site-header__links li.zy-site-header__iconitem { display: none; }
+.zy-site-header.is-crowded .zy-site-header__links li.zy-site-header__lang { grid-column: 1 / -1; order: 1; margin-left: 0; }
+.zy-site-header.is-crowded .zy-lang summary { min-height: 48px; padding: 12px; border-radius: 8px; }
+.zy-site-header.is-crowded .zy-lang ul { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; min-width: 0; padding: 4px 0 0; border: 0; box-shadow: none; background: none; }
