@@ -2,6 +2,7 @@
 // Pictures are public, so they lose what phones hide in them (the place, the
 // phone, the time); a JPEG keeps only its turn, so it still shows upright.
 // Log archives go to developers' computers, so they may hold log files only.
+import { tr } from "./i18n.js";
 
 const be16 = (b, o) => b[o] << 8 | b[o + 1];
 const cat = parts => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
@@ -187,7 +188,7 @@ export async function archiveProblem(b, name) {
   if (b[0] === 0x50 && b[1] === 0x4b) names = zipNames(b);
   else if (b[0] === 0x1f && b[1] === 0x8b) names = await tarGzNames(b);
   else return null;
-  if (!names) return "That archive could not be read. Send the Download logs file as it came, or a .zip of the logs folder.";
-  if (names.some(badName)) return "An archive of logs can hold only log files (.log, .txt): this one has something else, a link or a path outside its folder. Send the Download logs file as it came, or a .zip of the logs folder.";
+  if (!names) return tr("That archive could not be read. Send the Download logs file as it came, or a .zip of the logs folder.");
+  if (names.some(badName)) return tr("An archive of logs can hold only log files (.log, .txt): this one has something else, a link or a path outside its folder. Send the Download logs file as it came, or a .zip of the logs folder.");
   return null;
 }

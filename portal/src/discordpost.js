@@ -5,6 +5,7 @@
 // vote), else linked to the account as the imports are, so it is theirs at
 // their first sign-in. The day's limit is the website's (dayLimit): one for
 // a new Discord account, five for others.
+import { en } from "./i18n.js";
 import { createRequest, addEvent, countSince, now } from "./db.js";
 import { cutTitle, BODY_MAX, handhelds, addVote, dayLimit } from "./requests.js";
 
@@ -42,7 +43,7 @@ export async function discordPost(env, x) {
   const id = await createRequest(db, { kind, title, body, handheld, person_id: who ? who.id : null, status: "new",
     origin_provider: "discord", origin_id: String(user.id), origin_name: name });
   if (who) await addVote(db, id, who.id);
-  await addEvent(db, id, `Posted from Discord by ${who ? who.name : name}`, who ? who.id : null);
+  await addEvent(db, id, en("Posted from Discord by {name}", { name: who ? who.name : name }), who ? who.id : null);
   await (await import("./meaning.js")).indexRequest(env, id);
   return { id, url: `${env.ORIGIN || "https://zyperos.com"}/board/${id}` };
 }

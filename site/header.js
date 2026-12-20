@@ -12,7 +12,8 @@
     open = mobile.matches && next;
     menu.hidden = mobile.matches && !open;
     toggle.setAttribute('aria-expanded', String(open));
-    label.textContent = open ? 'Close' : 'Menu';
+    // A page in another language names the two words on the toggle (the Board does)
+    label.textContent = open ? toggle.dataset.closeLabel || 'Close' : toggle.dataset.menuLabel || 'Menu';
     if (restoreFocus && mobile.matches) toggle.focus();
   }
   function resize() {

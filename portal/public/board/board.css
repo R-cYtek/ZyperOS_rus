@@ -331,8 +331,18 @@ textarea.short { min-height: 90px; }
 .pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 12px 0; }
 .pics img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--edge); background: var(--surface); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.foot { padding: 20px 0 40px; border-top: 1px solid var(--edge); font-size: 14px; color: var(--text-dim); }
+.foot { padding: 20px 0 40px; border-top: 1px solid var(--edge); font-size: 14px; color: var(--text-dim); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .foot a { color: var(--text-soft); }
+/* Line breaks as each language makes them (res/strings/GLOSSARY.md): no
+   break before a small kana or a closing mark, Japanese between its
+   phrases, Korean at its spaces */
+:lang(ja), :lang(zh-Hans) { line-break: strict; }
+:lang(ja) { word-break: auto-phrase; }
+:lang(ko) { word-break: keep-all; }
+/* The language switch: each language in its own words */
+.langsw { display: flex; align-items: center; gap: 8px; margin: 0; }
+.langsw label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--text-dim); }
+.langsw select { width: auto; height: 38px; font-size: 14px; padding: 0 36px 0 12px; border-radius: 10px; }
 .hint { margin: 2px 0 0; font-size: 14px; color: var(--text-dim); }
 .lead { font-size: 18px; color: var(--text); margin-bottom: 4px; }
 .sentnote { margin: 10px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--accent-ink); }
@@ -769,11 +779,15 @@ input[type=radio]:focus-visible { outline: 3px solid var(--accent-ink); outline-
 .boardhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .boardhead .sub { margin-bottom: 0; max-width: 52ch; }
 @media (max-width: 559px) { .boardhead .btn { width: 100%; } }
-.finder { display: grid; gap: 8px; margin: 20px 0 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.finder .searchin { grid-column: 1 / -1; }
+/* The finder wraps: each list as wide as its longest choice and the search
+   at least as wide as its hint, in every language, so neither is ever cut;
+   the search takes the rest of its row */
+.finder { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+.finder .searchin { flex: 999 1 auto; }
+.finder .searchin input { field-sizing: content; }
+.finder > label:not(.searchin), .finder .btn { flex: 1 0 auto; }
 @media (max-width: 559px) { .finder select { font-size: 15px; padding-right: 34px; } }
-@media (min-width: 760px) { .finder { grid-template-columns: minmax(0, 1fr) 196px 186px 156px auto; } .finder .searchin { grid-column: auto; } }
-@media (min-width: 560px) and (max-width: 759px) { .finder { grid-template-columns: 1fr 1fr 1fr; } .finder .btn { grid-column: 1 / -1; } }
+
 .finder label { display: block; }
 .finder select, .finder input { height: 46px; }
 .finder select { text-overflow: ellipsis; }
@@ -796,8 +810,7 @@ input[type=radio]:focus-visible { outline: 3px solid var(--accent-ink); outline-
 /* "Planned for": the tag on a request, the board's filter, the version's page */
 a.chip.plan { text-decoration: none; border-color: var(--accent-ink); color: var(--text); min-height: 28px; }
 a.chip.plan:hover { background: var(--raised); }
-@media (min-width: 760px) { .finder.plans { grid-template-columns: minmax(0, 1fr) 176px 150px 170px 140px auto; } }
-@media (min-width: 560px) and (max-width: 759px) { .finder.plans { grid-template-columns: 1fr 1fr; } }
+
 .vhead { margin: 4px 0 20px; }
 .vhead h1 { margin-bottom: 4px; }
 .vdone { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; }
@@ -1147,8 +1160,11 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .rq1 .acts .btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
 .rq1 .acts .vote { width: auto; min-height: 40px; grid-auto-flow: column; gap: 6px; padding: 0 14px; }
 .statpill { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 5px 12px 5px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--edge); font-size: 15px; }
-.statpill .small { font-size: 13.5px; }
-.statpill b { white-space: nowrap; }
+.statpill .small { font-size: 13.5px; white-space: nowrap; }
+/* The step's name never shrinks under its words: a long one (a version, a
+   longer language) puts the step count on a second line */
+.statpill { flex-wrap: wrap; row-gap: 0; }
+.statpill b { white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 519px) { .statpill .nx { display: none; } }
 .marks { display: inline-flex; gap: 3px; }
 .marks i { width: 16px; height: 4px; border-radius: var(--radius-bar); background: var(--track); }
