@@ -116,6 +116,9 @@ day=$(git -C "$ROOT" log -1 --format=%cs -- site/index.html 2>/dev/null || true)
 python3 "$ROOT/mk/blog.py" --out "$OUT" --home-lastmod "$day"
 # One shared, static header on the landing page, standalone pages and blog.
 python3 "$ROOT/mk/site_header.py" --out "$OUT"
+# The home page in each of ZyperOS's languages, /<dir>/ (site/i18n/), from
+# the English one as it is served, its header in
+python3 "$ROOT/mk/site_i18n.py" --out "$OUT"
 # The social card's address carries a version of its content (?v=), so apps
 # that keep a card for an address (Discord, X) fetch a new one when it changes
 python3 - "$OUT" <<'PY'

@@ -225,8 +225,8 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
   .section-heading { flex-direction: column; align-items: flex-start; gap: 22px; margin-bottom: 32px; }
   h2 { font-size: 37px; }
   .section-heading > p, .section-heading > div { font-size: 13px; }
-  .screen-tabs { gap: 0; flex-wrap: nowrap; margin-bottom: 24px; }
-  .screen-tabs button { flex: 1; padding: 9px 8px; font-size: 11px; white-space: nowrap; }
+  .screen-tabs { gap: 0; flex-wrap: wrap; margin-bottom: 24px; }
+  .screen-tabs button { flex: 1 1 auto; padding: 9px 8px; font-size: 11px; white-space: nowrap; }
   .screen-story { grid-template-columns: 1fr; gap: 20px; }
   .screen-frame { border-radius: 12px; }
   .screen-description { position: relative; padding-block: 0; padding-right: 0; }
@@ -507,3 +507,19 @@ a.join:hover { transform: translateY(-3px); }
   .legend-item:first-child { padding-right: 4px; }
   .legend .hero-pause { padding: 0 6px; }
 }
+
+/* The languages: the footer's list, and the offer of the browser's own */
+.site-footer nav { grid-template-columns: repeat(4, minmax(110px, auto)); }
+.f-langs a[aria-current] { color: var(--text); font-weight: 600; }
+.lang-offer { position: fixed; z-index: 30; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; max-width: calc(100% - 32px); padding: 6px 6px 6px 18px; border-radius: 999px; background: var(--text); color: var(--ground); box-shadow: var(--lift); font-size: 14px; }
+.lang-offer a { color: inherit; font-weight: 600; text-decoration: none; padding-block: 10px; }
+.lang-offer a:hover { text-decoration: underline; }
+.lang-offer button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: rgb(127 127 127 / .22); color: inherit; font-size: 13px; }
+/* Chinese, Japanese and Korean: no tight letter spacing; Korean keeps words whole */
+:lang(zh) :is(h1, h2, h3, .hero-title), :lang(ja) :is(h1, h2, h3, .hero-title), :lang(ko) :is(h1, h2, h3, .hero-title) { letter-spacing: 0; }
+:lang(ko) { word-break: keep-all; }
+@media (max-width: 760px) {
+  .site-footer nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* A translation's long word (German's above all) breaks with a hyphen, not past the page */
+html:not([lang="en"]) :is(.hero-title, h2, h3, .hero-name b) { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }

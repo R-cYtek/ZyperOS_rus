@@ -7,6 +7,8 @@
  * screen, and while motion is paused (the legend's Pause, landing.js) or
  * reduced. Under it: the middle one's name, its line and its place. */
 const HOLD = 5200;
+// The page's language's words for the ones this script writes (mk/site_i18n.py; none on the English page)
+const t = (() => { let w = {}; try { w = JSON.parse(document.getElementById('page-words')?.textContent || '{}'); } catch { /* English */ } return s => w[s] || s; })();
 const root = document.querySelector('[data-hero]');
 const data = JSON.parse(document.querySelector('#device-data')?.textContent || '{"devices":[]}').devices;
 if (root && data.length) {
@@ -28,7 +30,7 @@ if (root && data.length) {
     root.querySelector('.hero-name b').textContent = d.title;
     root.querySelector('.hero-name span').textContent = d.line;
     root.querySelector('.hero-test')?.remove();
-    if (d.test) root.querySelector('.hero-name').insertAdjacentHTML('beforeend', '<span class="hero-test">In testing</span>');
+    if (d.test) root.querySelector('.hero-name').insertAdjacentHTML('beforeend', `<span class="hero-test">${t('In testing')}</span>`);
     root.querySelector('.hero-count').textContent = `${at + 1} / ${order.length}`;
   }
   let settle = 0;

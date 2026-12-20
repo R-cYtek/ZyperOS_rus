@@ -50,6 +50,7 @@ can miss a page.
 
 import argparse
 import hashlib
+import importlib.util
 import html
 from html.parser import HTMLParser
 import json
@@ -876,8 +877,11 @@ def handheld_text(page, posts):
 
 
 def render_sitemap(posts, home_day, pages=()):
-    urls = [(SITE + "/", home_day), (SITE + "/tip/", home_day), (SITE + "/download/", home_day),
-            (SITE + "/blog/", max(p["updated"] for p in posts))]
+    # The home page in each of its languages (site/i18n/languages.json; mk/site_i18n.py writes them)
+    homes = [(SITE + "/" + (L["dir"] + "/" if L["dir"] else ""), home_day)
+             for L in json.loads((ROOT / "site" / "i18n" / "languages.json").read_text(encoding="utf-8"))["languages"]]
+    urls = homes + [(SITE + "/tip/", home_day), (SITE + "/download/", home_day),
+                    (SITE + "/blog/", max(p["updated"] for p in posts))]
     urls += [(p["url"], p["updated"]) for p in posts]
     if pages:
         urls += [(SITE + "/handhelds/", max(p["updated"] for p in pages))] + [(p["url"], p["updated"]) for p in pages]
@@ -1408,13 +1412,17 @@ def run_check():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "site"
         subprocess.run(["sh", str(ROOT / "mk" / "site.sh"), str(out)], check=True, stdout=subprocess.DEVNULL)
-        problems = check(out, posts) + tip_problems(out)
+        # The home page's languages: every text of the page in each (mk/site_i18n.py)
+        spec = importlib.util.spec_from_file_location("site_i18n", ROOT / "mk" / "site_i18n.py")
+        site_i18n = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(site_i18n)
+        problems = check(out, posts) + tip_problems(out) + site_i18n.check(out)
     for p in problems:
         print("check-blog: " + p, file=sys.stderr)
     if problems:
         return 1
     print("check-blog: %d posts, their index, feed, sitemap, llms.txt lines and llms-full.txt text, "
-          "every link reaching a page, the tip page's currencies" % len(posts))
+          "every link reaching a page, the tip page's currencies, the home page in each language" % len(posts))
     return 0
 
 

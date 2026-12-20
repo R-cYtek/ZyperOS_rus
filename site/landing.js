@@ -1,5 +1,7 @@
 /* Progressive enhancements. The page and first screenshots need no script. */
 (() => {
+  // The page's language's words for the ones this script writes (mk/site_i18n.py; none on the English page)
+  const t = (() => { let w = {}; try { w = JSON.parse(document.getElementById('page-words')?.textContent || '{}'); } catch { /* English */ } return s => w[s] || s; })();
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   // The hero's Pause (its legend, under its handhelds) pauses every motion
   // on the page: the handhelds, the systems' art, the tour's slides
@@ -9,7 +11,7 @@
   function updateMotion() {
     document.documentElement.classList.toggle('motion-paused', paused());
     motionButton.setAttribute('aria-pressed', String(paused()));
-    motionButton.querySelector('.legend-word').textContent = reduce.matches ? 'Motion off' : userPaused ? 'Play' : 'Pause';
+    motionButton.querySelector('.legend-word').textContent = reduce.matches ? t('Motion off') : userPaused ? t('Play') : t('Pause');
     motionButton.disabled = reduce.matches;
     if (paused()) document.getAnimations().forEach(animation => animation.cancel());
     document.dispatchEvent(new CustomEvent('zyperos-motion', { detail: { paused: paused() } }));
@@ -51,11 +53,11 @@
 
   // Decode first, then replace. A slow previous request cannot win a later click.
   const screens = {
-    home: { image: 'systems', dark: true, title: 'A familiar face. A whole new home.', copy: 'Original animated art for every system. A cartridge slides in. A handheld comes to life.', alt: 'ZyperOS home with the new original PlayStation illustration.' },
-    library: { image: 'shelf-n64', dark: true, title: 'Your games, cover by cover.', copy: 'Real box art. Video previews. All your favorites, ready for another round.', alt: 'Nintendo 64 library with Super Mario 64, Mario Kart 64, and Ocarina of Time.' },
-    theme: { image: 'theme', title: 'A little more you.', copy: 'Choose your accent, background, and corners. See your new look before you leave the menu.', alt: 'ZyperOS Theme settings with accent colors and light and dark previews.' },
-    music: { image: 'mp4', title: 'Let the soundtrack follow.', copy: 'Albums, audiobooks, and videos share a shelf of their own. One button opens it from anywhere.', alt: 'MP4 shelf with an album, a film, and an audiobook.' },
-    menu: { image: 'menu', dark: true, title: 'Everything in its place.', copy: 'Six clear tabs. A menu that remembers where you left it. Less searching, more playing.', alt: 'ZyperOS settings menu with six tabs.' }
+    home: { image: 'systems', dark: true, title: t('A familiar face. A whole new home.'), copy: t('Original animated art for every system. A cartridge slides in. A handheld comes to life.'), alt: t('ZyperOS home with the new original PlayStation illustration.') },
+    library: { image: 'shelf-n64', dark: true, title: t('Your games, cover by cover.'), copy: t('Real box art. Video previews. All your favorites, ready for another round.'), alt: t('Nintendo 64 library with Super Mario 64, Mario Kart 64, and Ocarina of Time.') },
+    theme: { image: 'theme', title: t('A little more you.'), copy: t('Choose your accent, background, and corners. See your new look before you leave the menu.'), alt: t('ZyperOS Theme settings with accent colors and light and dark previews.') },
+    music: { image: 'mp4', title: t('Let the soundtrack follow.'), copy: t('Albums, audiobooks, and videos share a shelf of their own. One button opens it from anywhere.'), alt: t('MP4 shelf with an album, a film, and an audiobook.') },
+    menu: { image: 'menu', dark: true, title: t('Everything in its place.'), copy: t('Six clear tabs. A menu that remembers where you left it. Less searching, more playing.'), alt: t('ZyperOS settings menu with six tabs.') }
   };
   const image = document.querySelector('#tour-image');
   const tabs = [...document.querySelectorAll('[data-screen]')];
@@ -77,7 +79,7 @@
     catch {
       if (ticket === requested) {
         status.hidden = false;
-        status.textContent = 'This screen could not load. Select it to try again.';
+        status.textContent = t('This screen could not load. Select it to try again.');
       }
       return;
     }
@@ -250,7 +252,8 @@
     const left = artSection.getBoundingClientRect().left;
     const visible = artButtons.map((button, index) => ({ index, rect: button.getBoundingClientRect() }))
       .filter(({ rect }) => rect.right > left + 10 && rect.left < left + artSection.clientWidth - 10);
-    if (visible.length) document.querySelector('[data-shelf-count]').textContent = `${visible[0].index + 1}–${visible.at(-1).index + 1} of ${artButtons.length} systems`;
+    if (visible.length) document.querySelector('[data-shelf-count]').textContent = t('{from}–{to} of {count} systems')
+      .replace('{from}', visible[0].index + 1).replace('{to}', visible.at(-1).index + 1).replace('{count}', artButtons.length);
   }
   artSection.addEventListener('scroll', shelfPosition, { passive: true });
   new ResizeObserver(shelfPosition).observe(artSection);
@@ -289,6 +292,43 @@
   // (the Pixel 2's, res/readme/), wherever it is in the list: any other
   // handheld, the first one too, puts its own in at the start
   if (device() !== DEVICES[0].id || info(device()).captures) showDevice();
+
+  // A visitor whose browser asks for another of the home page's languages
+  // (site/i18n/languages.json) is offered it, in its own words, at the foot
+  // of the screen, where it moves nothing. A pick in the footer's list, or No,
+  // is kept: the offer does not come back.
+  try {
+    const list = JSON.parse(document.getElementById('languages')?.textContent || '[]');
+    const here = document.documentElement.lang.toLowerCase();
+    const of = w => list.find(l => {
+      const c = l.hreflang.toLowerCase();
+      if (w === c) return true;
+      if (c === 'zh-hans') return /^zh(-cn|-sg|-hans.*)?$/.test(w);
+      return w.split('-')[0] === c.split('-')[0];
+    });
+    const keep = code => { try { localStorage.setItem('zyperos-language', code); } catch { /* a private window */ } };
+    document.querySelectorAll('.f-langs a').forEach(a => a.addEventListener('click', () => keep(a.hreflang)));
+    const wanted = (navigator.languages || [navigator.language]).map(w => String(w).toLowerCase()).map(of).find(Boolean);
+    let kept = null;
+    try { kept = localStorage.getItem('zyperos-language'); } catch { /* a private window */ }
+    if (wanted && wanted.hreflang.toLowerCase() !== here && !kept) {
+      const bar = document.createElement('aside');
+      bar.className = 'lang-offer';
+      bar.lang = wanted.hreflang;
+      bar.setAttribute('aria-label', wanted.name);
+      const go = document.createElement('a');
+      go.href = '/' + (wanted.dir ? wanted.dir + '/' : '') + location.search + location.hash;
+      go.hreflang = wanted.hreflang;
+      go.textContent = wanted.offer;
+      go.addEventListener('click', () => keep(wanted.hreflang));
+      const no = document.createElement('button');
+      no.type = 'button';
+      no.textContent = wanted.close;
+      no.addEventListener('click', () => { keep(here); bar.remove(); });
+      bar.append(go, no);
+      document.body.append(bar);
+    }
+  } catch { /* the page in its own language */ }
 
   // The community's numbers, as the Board counts them each hour: the buttons
   // under the title and Free, open, and moving fast. With no answer, the
