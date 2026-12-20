@@ -23,8 +23,9 @@ The translations, English text to translation, one file per language:
 An article's texts are read as mk/site_i18n.py reads the home page: a
 block's words with their marks (a, strong, code...), a loose run of words, an
 alt, aria-label or title. A <pre> stays as it is. A translation keeps the
-English text's marks and links as they are, its [yes:], [no:] and [unk] in
-the same order, and a page word's {places}. A text with no translation shows
+English text's marks and links as they are (it may move them in its
+sentence, never cross two), its [yes:], [no:] and [unk] in the same order,
+and a page word's {places}. A text with no translation shows
 in English, and make check-blog fails on it, and on a translation no text
 uses any more: a change to an English post brings its translations with it.
 
@@ -148,6 +149,24 @@ def marks(text):
     return re.findall(r"\[(yes|no|unk)\b", text)
 
 
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+def nested(text):
+    """Whether a text's marks close in the order they open: a translation may
+    move a mark in its sentence, never cross two"""
+    stack = []
+    for m in re.finditer(r"<(/?)([a-zA-Z][\w-]*)[^>]*?(/?)>", text):
+        close, tag, selfclosed = m.group(1), m.group(2).lower(), m.group(3)
+        if tag in VOID or selfclosed:
+            continue
+        if not close:
+            stack.append(tag)
+        elif not stack or stack.pop() != tag:
+            return False
+    return not stack
+
+
 def places(text):
     return sorted(set(re.findall(r"\{(\w+)\}", text)))
 
@@ -177,14 +196,14 @@ def problems():
         unused = sorted(w for w in words if w not in asked)
         page_words = path.parent.name == "pages"
         changed = sorted(t for t in asked if words.get(t) and (
-            tags(t) != tags(words[t]) or marks(t) != marks(words[t])
+            tags(t) != tags(words[t]) or marks(t) != marks(words[t]) or (nested(t) and not nested(words[t]))
             or (page_words and not places_kept(t.rpartition("|")[2], words[t]))))
         if lacks:
             out.append("%s lacks %d: %s" % (rel, len(lacks), " | ".join(t[:60] for t in lacks[:4])))
         if unused:
             out.append("%s keeps %d no text uses: %s" % (rel, len(unused), " | ".join(t[:60] for t in unused[:4])))
         if changed:
-            out.append("%s changes the marks, links or {places} of %d: %s" % (rel, len(changed), " | ".join(t[:60] for t in changed[:4])))
+            out.append("%s changes the marks, links or {places} of %d, or crosses its marks: %s" % (rel, len(changed), " | ".join(t[:60] for t in changed[:4])))
     # A table for a post or page that is gone
     for kind in ("blog", "handhelds"):
         for d in sorted((DATA / kind).glob("*")) if (DATA / kind).is_dir() else ():
