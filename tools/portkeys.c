@@ -560,6 +560,10 @@ static bool find_crtc(int fd)
 			G.crtc_index = (int)i;
 			G.pw = c.mode.hdisplay;
 			G.ph = c.mode.vdisplay;
+			/* The board's screen this panel is, as the launcher wears it
+			 * (its profile's panel_twin: an R36 Ultra's 720x720 on the
+			 * R36S's card), for its glass */
+			if (plat_profile_panel(G.pw, G.ph)) pk_lit_h_mm = plat_profile()->screen.active_h_mm;
 			/* Turned where it is portrait, as the bar always was */
 			panel_fit(G.ph > G.pw ? G.ph : G.pw, G.ph > G.pw ? G.pw : G.ph);
 			return true;
