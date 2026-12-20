@@ -1,15 +1,15 @@
 /* Progressive enhancements. The page and first screenshots need no script. */
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const motionButton = document.querySelector('.motion-control');
+  // The hero's Pause (its legend, under its handhelds) pauses every motion
+  // on the page: the handhelds, the systems' art, the tour's slides
+  const motionButton = document.querySelector('.hero-pause');
   let userPaused = false;
   const paused = () => userPaused || reduce.matches;
   function updateMotion() {
     document.documentElement.classList.toggle('motion-paused', paused());
     motionButton.setAttribute('aria-pressed', String(paused()));
-    motionButton.querySelector('[data-motion-label]').textContent = reduce.matches
-      ? 'Reduced motion' : userPaused ? 'Play motion' : 'Pause motion';
-    motionButton.querySelector('.motion-symbol').textContent = paused() ? '▷' : 'Ⅱ';
+    motionButton.querySelector('.legend-word').textContent = reduce.matches ? 'Motion off' : userPaused ? 'Play' : 'Pause';
     motionButton.disabled = reduce.matches;
     if (paused()) document.getAnimations().forEach(animation => animation.cancel());
     document.dispatchEvent(new CustomEvent('zyperos-motion', { detail: { paused: paused() } }));
@@ -23,8 +23,7 @@
   // in the page), and the one the page shows: the hero's choice. An inline
   // script there has already restored ?device=<id>, #<id> or the last one.
   const { devices: DEVICES } = JSON.parse(document.querySelector('#device-data').textContent);
-  const deviceInputs = [...document.querySelectorAll('input[name="device"]')];
-  const device = () => deviceInputs.find(input => input.checked)?.value || DEVICES[0].id;
+  const device = () => DEVICES.some(d => d.id === document.documentElement.dataset.device) ? document.documentElement.dataset.device : DEVICES[0].id;
   const info = id => DEVICES.find(d => d.id === id) || DEVICES[0];
   // A capture by the first handheld's name, as the chosen one has it: its
   // own (img/<captures>/), its swap for that screen, or the page's own
@@ -258,16 +257,6 @@
   document.querySelector('.shelf-navigation').hidden = false;
   shelfPosition();
 
-  // Native disclosure provides keyboard and no-script behavior. Motion only
-  // answers an opening action; closed sections do not load their pictures.
-  document.querySelectorAll('.feature-detail').forEach(detail => {
-    detail.addEventListener('toggle', () => {
-      if (detail.open && !paused()) detail.querySelector('.feature-detail-body').animate(
-        [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'translateY(0)' }],
-        { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
-    });
-  });
-
   // Old inbound section links still lead to the relevant content. Native
   // details remain accessible without this convenience enhancement.
   function openLinkedDetails() {
@@ -277,102 +266,44 @@
   }
   addEventListener('hashchange', openLinkedDetails); openLinkedDetails();
 
-  // Everything else that shows a screenshot follows the choice: the feature
-  // galleries show the chosen handheld's capture where it has one.
-  const views = new Map();
-  let mod = null;
+  // The page follows the chosen handheld: the tour's screens, Player 2's and
+  // the music section's handheld (by the rules the build writes), its words.
   function showDevice() {
     const which = device();
     document.documentElement.dataset.device = which;
     keepInAddress(which);
-    document.querySelectorAll('#features img[src^="img/"], #features [data-feature-src]').forEach(element => {
-      // A gallery's picture follows its pressed button, below
-      if (element.tagName === 'IMG' && element.closest('[data-feature-gallery]')) return;
-      const attr = element.hasAttribute('data-feature-src') ? 'data-feature-src' : 'src';
-      const altAttr = attr === 'src' ? 'alt' : 'data-feature-alt';
-      // The build versions the page's own addresses (?v=); keep each one as it was
-      if (!element.dataset.pageSrc) { element.dataset.pageSrc = element.getAttribute(attr); element.dataset.pageAlt = element.getAttribute(altAttr); }
-      const name = element.dataset.pageSrc.replace(/^img\//, '').replace(/\.png(\?.*)?$/, '');
-      const own = shot(name, false, which);
-      const mine = own.path !== `img/${name}.png`;
-      element.setAttribute(attr, mine ? own.path : element.dataset.pageSrc);
-      element.setAttribute(altAttr, mine && own.alt ? own.alt : element.dataset.pageAlt);
-    });
-    document.querySelectorAll('#features [data-feature-gallery]').forEach(gallery => {
-      const pressed = gallery.querySelector('[data-feature-src][aria-pressed="true"]');
-      const image = gallery.querySelector('img');
-      if (!pressed || image.getAttribute('src') === pressed.dataset.featureSrc) return;
-      image.src = pressed.dataset.featureSrc; image.alt = pressed.dataset.featureAlt;
-    });
-    picks.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.pick === which)));
-    views.forEach((view, id) => view?.setTurntable(id === which));
-    stage(which);
-    inView();
     chooseScreen(wantedScreen, wantedAppearance);
   }
-  const picks = [...document.querySelectorAll('[data-pick]')];
+  // A pick, from the hero (L1, R1, a poster) or #<id> in the address: kept
+  // for the next visit too
   function pick(which) {
-    const input = deviceInputs.find(item => item.value === which);
-    if (!input || input.checked) return;
-    input.checked = true;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  deviceInputs.forEach(input => input.addEventListener('change', () => {
-    try { localStorage.setItem('zyperos-device', device()); } catch { /* a private window */ }
+    if (!DEVICES.some(d => d.id === which) || which === device()) return;
+    document.documentElement.dataset.device = which;
+    try { localStorage.setItem('zyperos-device', which); } catch { /* a private window */ }
     showDevice();
-  }));
-  picks.forEach(button => button.addEventListener('click', () => pick(button.dataset.pick)));
-  // A pick's label would focus its radio and scroll the page to it; the
-  // choice is made here instead, the page left where it is
-  document.querySelectorAll('.pick').forEach(label => label.addEventListener('click', event => {
-    const input = label.querySelector('input');
-    if (event.target === input) return;
-    event.preventDefault();
-    input.focus({ preventScroll: true });
-    pick(input.value);
-  }));
-  document.querySelector('.device-pick').hidden = false;
-  // The row of picks scrolls when it is wider than the page; its edges fade then
-  const row = document.querySelector('.picks');
-  dragToScroll(row);
-  new ResizeObserver(() => row.classList.toggle('scrolls', row.scrollWidth > row.clientWidth + 1)).observe(row);
-  // The chosen pick in view in its row, as the launcher keeps its chosen
-  // system in view: the row scrolls, never the page
-  function inView(behavior = paused() ? 'instant' : 'smooth') {
-    const chosen = row.querySelector('input:checked')?.closest('.pick');
-    if (!chosen || row.scrollWidth <= row.clientWidth + 1) return;
-    const r = row.getBoundingClientRect(), p = chosen.getBoundingClientRect();
-    if (p.left >= r.left && p.right <= r.right) return;
-    row.scrollTo({ left: row.scrollLeft + p.left - r.left - (r.width - p.width) / 2, behavior });
   }
-  inView('instant');
-  addEventListener('hashchange', () => { if (DEVICES.some(d => d.id === location.hash.slice(1))) pick(location.hash.slice(1)); });
+  document.addEventListener('zyperos-pick', event => pick(event.detail));
+  addEventListener('hashchange', () => pick(location.hash.slice(1)));
 
-  // The chosen handheld's 3D model on the stage, loaded the first time it is
-  // chosen; the stage's others stay hidden. Its poster stays until it draws.
-  function stage(which) {
-    if (!mod || views.has(which)) return;
-    const box = document.querySelector(`.stage .device[data-model="${which}"]`), d = info(which);
-    if (!box) return;
-    const canvas = box.querySelector('canvas');
-    views.set(which, null);
-    canvas.hidden = false;
-    mod.mount(canvas, {
-      glb: d.glb, frameMm: d.frame_mm, studio: d.studio, turntable: which === device(), motionAllowed: () => !paused(),
-      shots: ['systems', 'shelf-n64', 'theme', 'mp4', 'menu'].map(name => shot(name, false, which).path)
-    }).then(view => {
-      views.set(which, view);
-      view.setTurntable(which === device());
-      box.classList.add('ready');
-      box.querySelector('.device-poster').setAttribute('aria-hidden', 'true');
-      document.querySelector('.device-hint').textContent = 'The row is to scale. Pick yours, or drag it to take a closer look.';
-    }).catch(() => { canvas.hidden = true; views.delete(which); });
-  }
   // The page's own screenshots are the handheld with no captures of its own
   // (the Pixel 2's, res/readme/), wherever it is in the list: any other
   // handheld, the first one too, puts its own in at the start
   if (device() !== DEVICES[0].id || info(device()).captures) showDevice();
-  if (!navigator.connection?.saveData) {
-    import('./pixel2.js').then(module => { mod = module; stage(device()); }).catch(() => {});
-  }
+
+  // The community's numbers, as the Board counts them each hour: the buttons
+  // under the title and Free, open, and moving fast. With no answer, the
+  // buttons show none and the numbers a dash.
+  fetch('/board/community.json').then(r => r.ok ? r.json() : null).then(n => {
+    if (!n) return;
+    const short = v => typeof v === 'string' ? v : Number.isFinite(v) ? (v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, '')}k` : String(v)) : null;
+    document.querySelectorAll('[data-count]').forEach(el => {
+      const v = short(n[el.dataset.count]);
+      if (v === null) return;
+      const k = v.endsWith('k');
+      el.textContent = k ? v.slice(0, -1) : v;
+      if (k && el.tagName === 'STRONG') el.insertAdjacentHTML('beforeend', '<span>k</span>');
+      else if (k) el.textContent = v;
+      el.closest('.count')?.removeAttribute('hidden');
+    });
+  }).catch(() => {});
 })();

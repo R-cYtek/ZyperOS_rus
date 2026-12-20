@@ -53,6 +53,12 @@ done
 for f in shelf-n64 systems menu; do
 	cp "$ROOT/res/readme/dark/$f.png" "$OUT/img/dark/"
 done
+# Zyper's photo, in The name
+cp "$ROOT/res/readme/zyper-photo.jpg" "$OUT/img/"
+# The Board's five steps, in Stuck? Found a bug?
+for step in new board progress test released; do
+	cp "$ROOT/res/readme/board-step-$step.png" "$OUT/img/"
+done
 # The handhelds the page shows (site/devices.json, or SITE_DEVICES for a
 # check's list): their models and captures, and the page's parts for them
 python3 "$ROOT/mk/site_devices.py" --out "$OUT" --devices "${SITE_DEVICES:-$ROOT/site/devices.json}"
@@ -99,8 +105,6 @@ download = out / 'download/index.html'
 download.write_text(re.sub(r'/(?:download\.css|downloads\.js|models/pixel2-poster\.webp)(?=")',
                           lambda match: match[0] + '?v=' + version(match[0][1:]), download.read_text()))
 PY
-# Zyper's photo, in The name
-cp "$ROOT/res/readme/zyper-photo.jpg" "$OUT/img/"
 # The blog (mk/blog.py, python3's standard library): the posts in site/blog/
 # as pages under /blog/, its index and RSS feed, the sitemap, a Blog
 # section at the end of llms.txt, and llms-full.txt, llms.txt's own top with
