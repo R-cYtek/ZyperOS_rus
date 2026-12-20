@@ -177,6 +177,7 @@
 #include "zyperrig.h"
 #include "songpop.h"
 #include "heat.h"
+#include "throttle.h"
 #include "lowbatt.h"
 #include "charging.h"
 #include "app.h"
@@ -3366,6 +3367,33 @@ void heat_said(const char *where)
 {
 	fprintf(stderr, "heat: %d.%d C, getting hot (%s)\n", g_heat.mc / 1000,
 	        (g_heat.mc % 1000) / 100, where);
+}
+
+/* MENU > System > Slow Down At (src/throttle.h, DESIGN.md 11.23): the degrees
+ * at which the kernel starts to slow the chip down, the tree's own (85 C on
+ * the RK3326) until the player picks 5 or 10 more; 0 on a handheld with no
+ * such row (the profile's throttle). The kernel forgets it at a power-off,
+ * so it is given at every start, and "Getting hot" is said at the same
+ * degrees. */
+int g_throttle_c;
+
+bool throttle_offered(void)
+{
+	return plat_profile()->throttle.tree_c > 0;
+}
+
+static int throttle_load(void)
+{
+	int tree = plat_profile()->throttle.tree_c;
+
+	return throttle_valid(tree, db_get_int(db_dev(), THROTTLE_KEY, tree));
+}
+
+void throttle_apply(void)
+{
+	if (!g_throttle_c) return;
+	heat_set_trip(&g_heat, (unsigned)g_throttle_c * 1000u);
+	if (plat_throttle_set(g_throttle_c)) fprintf(stderr, "heat: the chip slows down at %d C\n", g_throttle_c);
 }
 
 /* The pop-ups over a game, further down */
@@ -8908,6 +8936,8 @@ int main(int argc, char *argv[])
 		/* A full charge asked for ends with the cable out, here too */
 		if (!on_charger()) remove(CHG_FULL_ONCE);
 		charge_limit_apply();
+		g_throttle_c = throttle_load();
+		throttle_apply();
 		g_aout_policy = aout_load();
 		g_channels = channels_load();
 

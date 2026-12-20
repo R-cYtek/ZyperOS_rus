@@ -737,6 +737,7 @@ extern const int AUTO_OFF[6];
 extern int g_saver_s;
 extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
+extern int g_throttle_c;
 extern bool g_usb_auto;
 extern bool g_usb_host;
 extern bool g_up_test;

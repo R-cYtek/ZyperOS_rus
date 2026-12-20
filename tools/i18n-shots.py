@@ -1197,6 +1197,15 @@ for _job in ("mute", "ffwd", "night", "lightsoff", "wifioff", "nothing"):
     EXTRA.setdefault("menu-fnswitch-list-" + _job, ("demo", "PS1", ["--menu", "FN Switch", "--press", "a"]))
     SHOT_SETTINGS["menu-fnswitch-list-" + _job] = {"fnswitch": _job}
     SOME_HANDHELDS.add("menu-fnswitch-list-" + _job)
+# MENU > System > Slow Down At (src/throttle.h), on the handhelds whose kernel
+# has a slow-down trip it moves alone: its row at 90°C, and its list opened
+# there, the note under it
+EXTRA.setdefault("menu-throttle", ("demo", "PS1", ["--menu", "Slow Down At"]))
+SHOT_SETTINGS["menu-throttle"] = {"throttle": "90"}
+SOME_HANDHELDS.add("menu-throttle")
+EXTRA.setdefault("menu-throttle-list", ("demo", "PS1", ["--menu", "Slow Down At", "--press", "a"]))
+SHOT_SETTINGS["menu-throttle-list"] = {"throttle": "90"}
+SOME_HANDHELDS.add("menu-throttle-list")
 # MENU > About on its last row while Developer Mode is on: Developer Tools
 # (src/devtools.h), the row in the language on, its pages in English
 EXTRA.setdefault("menu-devtools", ("demo", "PS1", ["--menu", "Developer Tools"]))

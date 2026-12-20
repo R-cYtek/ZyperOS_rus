@@ -4407,8 +4407,9 @@ thermometer)*. The Pixel 2's kernel slows the CPU
 and GPU at 70 and 85 C and powers off at 115 C; at 85 C, the second step, a
 game gets visibly slower. src/heat.h: read every 5 s from the two thermal
 zones, the hotter counting; said after two readings in a row at 85 C or
-more; said again only once the chip has been under 80 C since, and never
-within 5 minutes of the last time. No sound: the slow-down is nothing the
+more (or at the trip Slow Down At gives, below); said again only once the
+chip has been 5 C under it since (80 C), and never within 5 minutes of the
+last time. No sound: the slow-down is nothing the
 player did.
 
 On the home and the shelves Zyper says it himself *(My pick, "Zyper's
@@ -4434,6 +4435,29 @@ At 115 C the kernel powers the handheld off in order (/sbin/poweroff): the
 system's shutdown ends the launcher and Diatom, Diatom saves the game and its
 state as it does for POWER, and the game stays marked so the next start goes
 back into it. The chip's own cut, at 120 C, is outside Linux.
+
+**Slow Down At** in MENU > System, under LED Lights and over Storage, moves
+that second trip *(2026-12-20, asked for in chat: 85, 90 or 95 C)*: **85°C**,
+the device tree's own and the default on every card, as every release before
+had it; **90°C**; **95°C**. Left and right step it round, A opens the three
+with one note under each, "Higher keeps games fast longer, but runs
+hotter.", heard as a ring, as Charge Limit is. Its value is
+written as On-Screen Stats writes the chip's temperature, "90°C". The kernel
+takes it in both zones' `trip_point_1_temp` (soc-thermal's on the CPU's
+cpufreq, gpu-thermal's on the GPU's devfreq; the 70 C trip has no cooling
+map and the 115 C critical trip is never touched) and forgets it at a
+power-off, so the launcher gives it at every start and at once when the row
+changes, writing a zone only where it holds another value: at 85°C nothing
+is written. "Getting hot" moves with it, said at the chosen trip and again
+once the chip has cooled 5 C under it, over a game, on the home and over a
+port (portkeys reads the same setting). On a genuine R36S at full load the
+chip passes 85 C in about 2 min 20 s, and the kernel then holds its CPU at
+1008 MHz about half the time; the GPU has one step there, so only the CPU
+slows. The row trades heat for that speed. Only where the profile names
+such a trip (`throttle`, src/throttle.h): every RK3326 handheld, whose trees
+all take px30.dtsi's zones. Not on the TrimUI handhelds or the RG35XX SP,
+whose trees slow their chips at other trips (the Brick's at 58 and 63 C,
+its critical trip at 90 C).
 
 ### 11.24 A battery too low to start
 A start at 2% or less off the charger (BATT_EMPTY_PCT, where a game already

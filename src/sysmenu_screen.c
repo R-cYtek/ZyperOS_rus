@@ -80,6 +80,7 @@
 #include "usbpower.h"
 #include "shaderdemo.h"
 #include "rumble.h"
+#include "throttle.h"
 #include "fnswitch.h"
 
 #include <math.h>
@@ -828,7 +829,7 @@ static void menu_choices(app *a, int sys, bool games)
 {
 	/* A system's menu and MENU each their own words: the shelf under MENU
 	 * builds a system's rows too, and must not write over MENU's */
-	static ch_pool PS[PS_SLOTS], PM[15];
+	static ch_pool PS[PS_SLOTS], PM[16];
 	ch_pool *P = games ? PS : PM;
 	int i, n, cur;
 
@@ -1057,6 +1058,22 @@ static void menu_choices(app *a, int sys, bool games)
 	}
 	g_pm_choice[PM_CHARGE] = ch_make(&P[2], CHARGE_LIMITS_COUNT, cur, false);
 	{
+		/* Slow Down At's three, the tree's own first, as Left and Right
+		 * step them (throttle_step), each with what the row is for under
+		 * it: the trade between the heat and the speed */
+		static const char *tnotes[THROTTLE_CHOICES];
+		int tree = plat_profile()->throttle.tree_c;
+
+		for (i = 0; i < THROTTLE_CHOICES; i++) {
+			snprintf(P[15].buf[i], sizeof P[15].buf[i], "%d\xc2\xb0" "C", throttle_choice(tree, i));
+			P[15].lab[i] = P[15].buf[i];
+			tnotes[i] = T(S_SYSMENU_SLOW_DOWN_NOTE);
+		}
+		cur = throttle_index(tree, g_throttle_c);
+		g_pm_choice[PM_THROTTLE] = ch_make(&P[15], THROTTLE_CHOICES, cur, false);
+		g_pm_choice[PM_THROTTLE].notes = tnotes;
+	}
+	{
 		/* The screens' shaders, in screen_shader_step's order, the note
 		 * the same under each: what the row is for */
 		static const char *snotes[CH_MAX], *tnotes[CH_MAX];
@@ -1225,6 +1242,7 @@ int menu_build(app *a, screen_id screen, int sys,
 	u.sticks = stickcal_row_value();
 	u.fnswitch = fns_job_name(fns_job_get());
 	u.charge_limit = g_charge_limit;
+	u.throttle = g_throttle_c;
 	u.usb_auto = g_usb_auto;
 	u.tab = g_tabs.at;
 	u.test_build = u.no_test_build ? NULL : testbuild_name();
@@ -2491,6 +2509,7 @@ static sys_ui menu_dev(void)
 	                 .no_lights = !plat_side_light_parts(),
 	                 .no_screen_colors = !plat_screen_colors_here(),
 	                 .no_charge_limit = !charge_limit_offered(),
+	                 .no_throttle = !throttle_offered(),
 	                 .no_usb_power = !usb_power_offered(),
 	                 .usb_demand = plat_usb_port()->host_demand,
 	                 .usb_host = g_usb_host,
@@ -3046,6 +3065,17 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		g_charge_limit = CHARGE_LIMITS[at];
 		db_set_int(db_dev(), "chargelimit", g_charge_limit);
 		charge_limit_apply();
+		redraw_now();
+		return MENU_CHANGED;
+	}
+	/* Slow Down At, round its three as Charge Limit goes round its four (A
+	 * opens their list, menu_choose): saved, and the kernel and "Getting
+	 * hot" told at once, so the chip slows at the new trip from the zones'
+	 * next reading */
+	if (sel == PM_THROTTLE && (d || key == IN_ACCEPT)) {
+		g_throttle_c = throttle_step(plat_profile()->throttle.tree_c, g_throttle_c, d ? d : 1);
+		db_set_int(db_dev(), THROTTLE_KEY, g_throttle_c);
+		throttle_apply();
 		redraw_now();
 		return MENU_CHANGED;
 	}

@@ -399,6 +399,10 @@ int  charge_limit_saved(void);
 
 /* "Getting hot": the chip's temperature, read */
 void heat_tick(void);
+/* Slow Down At (src/throttle.h): offered where the profile has a slow-down
+ * trip; the degrees in force given to the kernel and "Getting hot" */
+bool throttle_offered(void);
+void throttle_apply(void);
 
 /* The status corner's clock, `t` as it shows it */
 bool status_clock(time_t t, char *out, size_t n);
