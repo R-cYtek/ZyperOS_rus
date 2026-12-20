@@ -185,6 +185,37 @@ def script_words():
 
 
 DEVICE_DATA = re.compile(r'(<script type="application/json" id="device-data">)(.*?)(</script>)', re.S)
+LINKED_DATA = re.compile(r'(<script type="application/ld\+json">)(.*?)(</script>)', re.S)
+SAID_IN_DATA = ("description", "applicationSubCategory")
+
+
+def data_texts(data):
+    """The words a search engine reads in the page's structured data"""
+    for node in data.get("@graph", []):
+        if node.get("@type") == "SoftwareApplication":
+            yield from (node[f] for f in SAID_IN_DATA if node.get(f))
+
+
+def linked_data(page, lang, say=None):
+    """The structured data in this language: the firmware's words in it, and the page itself as a
+    WebPage in it (the site is English; this page is in its own language)"""
+    m = LINKED_DATA.search(page)
+    if not m:
+        fail("the home page has no structured data")
+    data = json.loads(m.group(2))
+    for node in data["@graph"]:
+        if say and node.get("@type") == "SoftwareApplication":
+            for f in SAID_IN_DATA:
+                if node.get(f) and say(node[f]) is not None:
+                    node[f] = say(node[f])
+    title = re.search(r"<title>(.*?)</title>", page, re.S)
+    url = f'{SITE}/{lang["dir"]}/' if lang["dir"] else f"{SITE}/"
+    data["@graph"].append({"@type": "WebPage", "@id": f"{url}#webpage", "url": url,
+                           "name": html.unescape(title.group(1)) if title else "ZyperOS",
+                           "inLanguage": lang["hreflang"], "isPartOf": {"@id": f"{SITE}/#website"},
+                           "about": {"@id": f"{SITE}/#software"}})
+    text = json.dumps(data, ensure_ascii=False, indent=1).replace("</", "<\\/")
+    return page[:m.start(2)] + "\n" + text + "\n" + page[m.end(2):]
 
 
 def source_texts(page):
@@ -192,6 +223,9 @@ def source_texts(page):
     m = DEVICE_DATA.search(page)
     if m:
         texts += [key(t) for t in device_texts(json.loads(m.group(2).replace("<\\/", "</")))]
+    m = LINKED_DATA.search(page)
+    if m:
+        texts += [key(t) for t in data_texts(json.loads(m.group(2)))]
     texts += script_words()
     seen, out = set(), []
     for t in texts:
@@ -256,6 +290,7 @@ def translate(page, lang):
             d["alts"] = {k: (say(v) or v) for k, v in d.get("alts", {}).items()}
         text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
         out = out[:m.start(2)] + text + out[m.end(2):]
+    out = linked_data(out, lang, say)
     page_words = {w: words[w] for w in script_words() if words.get(w)}
     missing |= {w for w in script_words() if not words.get(w)}
     here = f'/{lang["dir"]}/'
@@ -280,7 +315,7 @@ def build(out):
     for lang in LANGS:
         page = head_and_links(english, lang)
         if not lang["dir"]:
-            index.write_text(page, encoding="utf-8")
+            index.write_text(linked_data(page, lang), encoding="utf-8")
             continue
         page, missing = translate(page, lang)
         (out / lang["dir"]).mkdir(exist_ok=True)
