@@ -237,6 +237,31 @@ describe("the community's numbers", () => {
     // 1,000 or more: the k is its own, smaller and in the accent
     expect(svg).toContain('fill="#bef23c">k</tspan>');
   });
+  it("draw one tile alone, so each card in the README is its own link", () => {
+    const n = { cards: "3.7k", discord: 379, stars: 93, contributors: 10 };
+    const tiles = { cards: ["sd", "Cards written", ">3.7<"], discord: ["discord", "On Discord", ">379<"],
+      stars: ["star", "GitHub stars", ">93<"], contributors: ["paw", "Contributors", ">10<"] };
+    for (const [thing, [art, label, value]] of Object.entries(tiles)) {
+      const svg = communitySvg(n, "light", thing);
+      expect(svg).toMatch(/^<svg [^>]*width="305" height="230" viewBox="0 0 305 230"/);
+      expect([...svg.matchAll(/<image [^>]*href="([^"]+)"/g)].map(m => m[1])).toEqual([COMMUNITY_ART[art].href]);
+      expect(svg.match(/<rect /g)).toHaveLength(1);
+      expect([...svg.matchAll(/font-size="20"[^>]*>([^<]+)</g)].map(m => m[1])).toEqual([label]);
+      expect(svg).toContain(value);
+    }
+  });
+  it("answer each tile alone as a picture, light and dark, and nothing else by that name", async () => {
+    await keep({ cards: "3.5k", discord: 1234, stars: 93, contributors: 10, at: 1 });
+    for (const thing of ["cards", "discord", "stars", "contributors"]) for (const dark of ["", "-dark"]) {
+      const r = await call(`/board/readme-community-${thing}${dark}.png`, { envOver: E() });
+      expect(r.status).toBe(200);
+      expect(r.headers.get("content-type")).toBe("image/png");
+      expect(r.headers.get("cache-control")).toBe("public, max-age=3600");
+      expect(await isPng(r)).toEqual(PNG);
+    }
+    expect(calls).toEqual([]);
+    expect((await call("/board/readme-community-downloads.png")).status).not.toBe(200);
+  });
   it("are dashes when nothing is kept yet, never an error", async () => {
     const r = await call("/board/readme-community.png");
     expect(r.status).toBe(200);

@@ -66,6 +66,9 @@ const ROUTES = [
   // The README's live pictures, light and dark (src/readme.js)
   ["GET", /^\/board\/readme(-dark)?\.png$/, (req, env, ctx, m) => readme.boardNowImage(env, ctx, m[0] ? "dark" : "light")],
   ["GET", /^\/board\/readme-community(-dark)?\.png$/, (req, env, ctx, m) => readme.communityImage(env, ctx, m[0] ? "dark" : "light")],
+  // ... and each of its tiles alone, so each card in the README has its own link
+  ["GET", /^\/board\/readme-community-(cards|discord|stars|contributors)(-dark)?\.png$/,
+    (req, env, ctx, m) => readme.communityImage(env, ctx, m[1] ? "dark" : "light", m[0])],
   // The same numbers as data, for the site's home page
   ["GET", /^\/board\/community\.json$/, (req, env) => readme.communityJson(env)],
   ["POST", /^\/board\/(\d+)\/vote$/, (req, env, ctx, m) => toggleVote(req, env, Number(m[0]))],
