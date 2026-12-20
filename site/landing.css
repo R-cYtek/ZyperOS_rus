@@ -33,7 +33,7 @@ p { text-wrap: pretty; }
  * words; the big words are a paragraph, in the type h1 had */
 h1.compatibility { align-items: flex-start; font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: normal; max-width: 60ch; }
 h1.compatibility > span { flex: none; margin-top: .55em; }
-.hero-title { font-size: clamp(72px, 7.6vw, 112px); line-height: .99; letter-spacing: -.075em; font-weight: 600; }
+.hero-title { --hero-size: clamp(72px, 7.6vw, 112px); font-size: min(var(--hero-size), var(--hero-fit, 999px)); line-height: .99; letter-spacing: -.075em; font-weight: 600; }
 .hero-description { margin-top: 28px; font-size: 18px; line-height: 1.7; color: var(--text-soft); letter-spacing: -.025em; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 28px; margin-top: 32px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 24px; min-height: 56px; padding: 16px 23px; border-radius: 14px; font-size: 15px; font-weight: 600; text-decoration: none; transition: box-shadow 180ms, transform 180ms var(--ease); }
@@ -184,7 +184,7 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 
   .hero { min-height: 610px; }
   h1 { font-size: 86px; }
-  .hero-title { font-size: 86px; }
+  .hero-title { --hero-size: 86px; }
   .hero-description { font-size: 16px; }
   .actions { gap: 18px; }
   .screen-story { gap: 32px; grid-template-columns: 2fr 1fr; }
@@ -207,7 +207,7 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
   .hero-copy { padding-bottom: 0; }
   .compatibility, h1.compatibility { margin-bottom: 26px; font-size: 12px; }
   h1 { font-size: clamp(76px, 16vw, 108px); }
-  .hero-title { font-size: clamp(76px, 16vw, 108px); }
+  .hero-title { --hero-size: clamp(76px, 16vw, 108px); }
   .hero-description { margin-top: 24px; font-size: 15px; }
   .actions { margin-top: 26px; gap: 24px; }
   .button { font-size: 13px; min-height: 52px; padding: 14px 18px; gap: 18px; }
@@ -518,4 +518,10 @@ a.join:hover { transform: translateY(-3px); }
   .site-footer nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* A translation's long word (German's above all) breaks with a hyphen, not past the page */
-html:not([lang="en"]) :is(.hero-title, h2, h3, .hero-name b) { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+html:not([lang="en"]) :is(h2, h3, .hero-name b) { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 12 5 5; overflow-wrap: break-word; }
+/* The slogan's words stay whole; a word wider than the screen still breaks */
+html:not([lang="en"]) .hero-title { overflow-wrap: break-word; }
+/* Chinese and Japanese break between any two characters: each slogan line stays whole, and the
+   size fits its longest line (5 characters in Chinese, 7 in Japanese) to the column */
+:lang(zh) .hero-title { word-break: keep-all; --hero-fit: calc(100cqi / 5.3); }
+:lang(ja) .hero-title { word-break: keep-all; --hero-fit: calc(100cqi / 7.2); }

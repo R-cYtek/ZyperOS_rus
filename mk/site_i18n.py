@@ -189,6 +189,66 @@ def script_words():
 
 
 DEVICE_DATA = re.compile(r'(<script type="application/json" id="device-data">)(.*?)(</script>)', re.S)
+LINKED_DATA = re.compile(r'(<script type="application/ld\+json">)(.*?)(</script>)', re.S)
+SAID_IN_DATA = ("description", "applicationSubCategory")
+
+
+def data_texts(data):
+    """The words a search engine reads in the page's structured data"""
+    for node in data.get("@graph", []):
+        if node.get("@type") == "SoftwareApplication":
+            yield from (node[f] for f in SAID_IN_DATA if node.get(f))
+
+
+QUESTION = re.compile(r"<details\b[^>]*\bdata-faq\b[^>]*>(.*?)</details>", re.S)
+
+
+def plain(fragment):
+    """A piece of the page as the words a reader sees, its marks hidden from screen readers left out"""
+    fragment = re.sub(r'<span aria-hidden="true">.*?</span>', "", fragment, flags=re.S)
+    text = re.sub(r"<[^>]+>", "", re.sub(r"</(p|span|li|div)>", r"</\1> ", fragment))
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+
+
+def questions(page):
+    """The page's questions (<details data-faq>) and their answers (its paragraphs; a line each
+    handheld has its own of joins them all, since each names its handheld)"""
+    for m in QUESTION.finditer(page):
+        asked = re.search(r"<summary>(.*?)</summary>", m.group(1), re.S)
+        if not asked:
+            fail("a question of the page has no summary")
+        answer = " ".join(plain(p) for p in re.findall(r"<p\b[^>]*>(.*?)</p>", m.group(1)[asked.end():], re.S))
+        if not answer:
+            fail(f"the page's question '{plain(asked.group(1))}' has no answer")
+        yield plain(asked.group(1)), answer
+
+
+def linked_data(page, lang, say=None):
+    """The structured data in this language: the firmware's words in it, and the page itself as a
+    WebPage in it (the site is English; this page is in its own language)"""
+    m = LINKED_DATA.search(page)
+    if not m:
+        fail("the home page has no structured data")
+    data = json.loads(m.group(2))
+    for node in data["@graph"]:
+        if say and node.get("@type") == "SoftwareApplication":
+            for f in SAID_IN_DATA:
+                if node.get(f) and say(node[f]) is not None:
+                    node[f] = say(node[f])
+    title = re.search(r"<title>(.*?)</title>", page, re.S)
+    url = f'{SITE}/{lang["dir"]}/' if lang["dir"] else f"{SITE}/"
+    data["@graph"].append({"@type": "WebPage", "@id": f"{url}#webpage", "url": url,
+                           "name": html.unescape(title.group(1)) if title else "ZyperOS",
+                           "inLanguage": lang["hreflang"], "isPartOf": {"@id": f"{SITE}/#website"},
+                           "about": {"@id": f"{SITE}/#software"}})
+    asked = [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+             for q, a in questions(page)]
+    if asked:
+        data["@graph"].append({"@type": "FAQPage", "@id": f"{url}#questions", "url": url,
+                               "inLanguage": lang["hreflang"], "isPartOf": {"@id": f"{SITE}/#website"},
+                               "mainEntity": asked})
+    text = json.dumps(data, ensure_ascii=False, indent=1).replace("</", "<\\/")
+    return page[:m.start(2)] + "\n" + text + "\n" + page[m.end(2):]
 
 
 def source_texts(page):
@@ -196,6 +256,9 @@ def source_texts(page):
     m = DEVICE_DATA.search(page)
     if m:
         texts += [key(t) for t in device_texts(json.loads(m.group(2).replace("<\\/", "</")))]
+    m = LINKED_DATA.search(page)
+    if m:
+        texts += [key(t) for t in data_texts(json.loads(m.group(2)))]
     texts += script_words()
     seen, out = set(), []
     for t in texts:
@@ -299,6 +362,7 @@ def translate(page, lang):
             d["alts"] = {k: (say(v) or v) for k, v in d.get("alts", {}).items()}
         text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
         out = out[:m.start(2)] + text + out[m.end(2):]
+    out = linked_data(out, lang, say)
     page_words = {w: words[w] for w in script_words() if words.get(w)}
     missing |= {w for w in script_words() if not words.get(w)}
     here = f'/{lang["dir"]}/'
@@ -328,7 +392,7 @@ def build(out):
     for lang in LANGS:
         page = head_and_links(english, lang)
         if not lang["dir"]:
-            index.write_text(page, encoding="utf-8")
+            index.write_text(linked_data(page, lang), encoding="utf-8")
             continue
         page, missing = translate(page, lang)
         (out / lang["dir"]).mkdir(exist_ok=True)

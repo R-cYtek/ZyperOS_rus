@@ -1232,10 +1232,13 @@ def tokens(css):
     return read(light.group(1)), read(dark.group(1))
 
 
-def target(out, page, href):
-    """The file an absolute or relative link on `page` reaches, and its #part."""
+def target(out, page, href, base=None):
+    """The file an absolute or relative link on `page` reaches, and its #part;
+    a relative one from the page's <base href> when it has one."""
     path, _, frag = href.partition("#")
     path = path.partition("?")[0]
+    if base and not path.startswith("/"):
+        path = base.rstrip("/") + "/" + path
     if not path:
         return page, frag
     if path.startswith("/"):
@@ -1339,6 +1342,8 @@ def check(out, posts):
                 json.loads(ld)
             except ValueError as e:
                 problems.append("%s: its structured data is not JSON (%s)" % (rel, e))
+        base = re.search(r'<base href="(/[^"]*)">', text)
+        base = base.group(1) if base else None
         for href in re.findall(r'\b(?:href|src|srcset)="([^"]+)"', text):
             if re.match(r"(https?:|mailto:|data:)", href):
                 continue
@@ -1347,7 +1352,7 @@ def check(out, posts):
             # The ZyperOS Board is a Worker on zyperos.com/board (portal/), not a page here
             if re.match(r"/board(?:[/?#]|$)", href):
                 continue
-            f, frag = target(out, page, href)
+            f, frag = target(out, page, href, base)
             if not f.is_file():
                 problems.append("%s: %s goes nowhere" % (rel, href))
             elif frag and f in ids and frag not in ids[f]:
