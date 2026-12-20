@@ -367,7 +367,8 @@ int shot_dev = -1;   /* --dev-page [N]: Developer Mode's page on the cable with 
                       * says it is on (3); over Wi-Fi with one key signed in (4); SSH over Wi-Fi's message as it is turned
                       * on (5); over Wi-Fi with no key (6); Wi-Fi up with SSH over Wi-Fi off (7); the cursor on
                       * the page's last switch (8); with SSH over USB's row where the port is a host by default
-                      * (--device r36s; 9 draws it on any): on, the cursor on it (9); its message as it is turned on (10) */
+                      * (--device r36s; 9 draws it on any): on, the cursor on it (9); its message as it is turned on (10);
+                      * the message About's hold leaves as it turns Developer Mode off (11) */
 bool shot_usb_dev = true;   /* --usb-ask N plain: without the development image's tile */
 bool shot_usb_ssh;          /* --usb-ask N ssh: Developer Mode's SSH on the cable, its line under the tiles */
 /* --usb-power [N]: What did you plug in?, row N focused (1, Computer,
@@ -2463,6 +2464,11 @@ static void shot_compose_once(app *a)
 
 			n = dev_usb_lines(a, said_lines, rows);
 			menu_draw(a, T(S_DEVMODE_USB), rows, n, -1, menu_std_width(a), MENU_ZYPEROS);
+		} else if (shot_dev == 11) {
+			/* the same hold on About turns it off: one line, as
+			 * about_screen leaves it */
+			rows[0] = (menu_row){ T(S_DEVMODE_IS_OFF), NULL, false };
+			menu_draw(a, T(S_SYSMENU_DEVELOPER), rows, 1, -1, 0, MENU_ZYPEROS);
 		} else {
 			rows[0] = (menu_row){ T(S_DEVMODE_IS_ON), NULL, false };
 			rows[1] = (menu_row){ T(S_DEVMODE_WHERE), NULL, false };
