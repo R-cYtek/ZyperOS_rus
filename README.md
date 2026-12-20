@@ -22,9 +22,21 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tarikbc/ZyperOS/stargazers"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-dark.png">
-    <img src="https://zyperos.com/board/readme-community.png" width="100%" alt="ZyperOS's community now: card images written, people on the Discord, GitHub stars and contributors">
+  <a href="https://zyperos.com/download/"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-cards-dark.png">
+    <img src="https://zyperos.com/board/readme-community-cards.png" width="24%" alt="Card images written from every release">
+  </picture></a>
+  <a href="https://discord.gg/Ust8sE22Tm"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-discord-dark.png">
+    <img src="https://zyperos.com/board/readme-community-discord.png" width="24%" alt="People on the ZyperOS Discord">
+  </picture></a>
+  <a href="https://github.com/tarikbc/ZyperOS"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-stars-dark.png">
+    <img src="https://zyperos.com/board/readme-community-stars.png" width="24%" alt="GitHub stars">
+  </picture></a>
+  <a href="https://github.com/tarikbc/ZyperOS/graphs/contributors"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-contributors-dark.png">
+    <img src="https://zyperos.com/board/readme-community-contributors.png" width="24%" alt="Contributors">
   </picture></a>
 </p>
 <p align="center"><sub>Counted each hour: the card images written from every release, the people on <a href="https://discord.gg/Ust8sE22Tm">the Discord</a>, and the stars and contributors here. Like ZyperOS? A star at the top of this page helps other people find it.</sub></p>
