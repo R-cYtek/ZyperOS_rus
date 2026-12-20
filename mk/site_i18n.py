@@ -121,8 +121,10 @@ def inline_only(node):
     return True
 
 
-def segments(page):
-    """Every text of the page: (kind, start, end, English) by its place"""
+def segments(page, skip=SKIP):
+    """Every text of the page: (kind, start, end, English) by its place. A
+    post's article leaves its <pre> out too (mk/blog_i18n.py): a command
+    reads the same in every language."""
     tree, out = Tree(page), []
 
     def attrs(node):
@@ -140,7 +142,7 @@ def segments(page):
                 out.append(("attr", node["start"] + m.start(1), node["start"] + m.end(1), html.unescape(m.group(1))))
 
     def walk(node):
-        if node["tag"] in SKIP or node["attrs"].get("translate") == "no":
+        if node["tag"] in skip or node["attrs"].get("translate") == "no":
             return
         if node["tag"] != "#root":
             attrs(node)
@@ -152,6 +154,8 @@ def segments(page):
                 out.append(("block", node["open_end"] + lead, node["open_end"] + lead + len(body), body))
                 return
         for c in node["children"]:
+            if c["tag"] in skip:
+                continue
             if c["tag"] == "#text":
                 body = c["raw"].strip()
                 if body and letters(body):
@@ -201,23 +205,61 @@ def source_texts(page):
     return out
 
 
+def say_all(page, words, skip=SKIP):
+    """page with every text that has a translation in words put in its place,
+    and the set of texts that have none (they stay English)"""
+    missing, out = set(), page
+    for kind, start, end, english in sorted(segments(page, skip), key=lambda s: s[1], reverse=True):
+        k = key(english)
+        if words.get(k):
+            out = out[:start] + (html.escape(words[k], quote=True) if kind == "attr" else words[k]) + out[end:]
+        else:
+            missing.add(k)
+    return out, missing
+
+
 def table(code):
     f = DATA / f"{code}.json"
     return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
 
 
-def languages_list(current):
-    links = "".join(
-        f'<a href="/{L["dir"] + "/" if L["dir"] else ""}" hreflang="{L["hreflang"]}" lang="{L["hreflang"]}" translate="no"'
+def home(L):
+    return "/" + (L["dir"] + "/" if L["dir"] else "")
+
+
+def languages_list(current, hrefs=None):
+    """The footer's list: each language in its own words, to this page in it
+    (hrefs: {code: address}; the home pages when none)"""
+    return "".join(
+        f'<a href="{(hrefs or {}).get(L["code"], home(L))}" hreflang="{L["hreflang"]}" lang="{L["hreflang"]}" translate="no"'
         + (' aria-current="page"' if L["code"] == current else "") + f'>{html.escape(L["name"])}</a>' for L in LANGS)
-    offer = json.dumps([{k: L[k] for k in ("code", "dir", "hreflang", "name", "offer", "close")} for L in LANGS],
-                       ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    return links + f'<script type="application/json" id="languages">{offer}</script>'
 
 
-def alternates():
-    tags = [f'<link rel="alternate" hreflang="{L["hreflang"]}" href="{SITE}/{L["dir"] + "/" if L["dir"] else ""}">' for L in LANGS]
-    return "\n".join(tags + [f'<link rel="alternate" hreflang="x-default" href="{SITE}/">'])
+LANG_MENU = re.compile(r'<li class="zy-site-header__lang"[^>]*>.*?</details></li>', re.S)
+
+
+def lang_menu(current, hrefs, word):
+    """The shared header's globe (mk/site_header.py): this page in each
+    language, each in its own words, and the offer each makes to a browser
+    that asks for it (site/header.js). word is "Language" in the page's own."""
+    here = next(L for L in LANGS if L["code"] == current)
+    items = "".join(
+        f'<li><a href="{hrefs.get(L["code"], home(L))}" hreflang="{L["hreflang"]}" lang="{L["hreflang"]}"'
+        + (' aria-current="page"' if L["code"] == current else "")
+        + f' data-offer="{html.escape(L["offer"], quote=True)}" data-close="{html.escape(L["close"], quote=True)}">{html.escape(L["name"])}</a></li>'
+        for L in LANGS)
+    return (f'<li class="zy-site-header__lang" translate="no"><details class="zy-lang">'
+            f'<summary aria-label="{html.escape(word, quote=True)}: {html.escape(here["name"], quote=True)}">'
+            f'<img src="/pixel/icons/globe.png" width="80" height="80" alt=""><span>{html.escape(here["short"])}</span></summary>'
+            f'<ul>{items}</ul></details></li>')
+
+
+def alternates(hrefs=None):
+    """hreflang links to each language's address of a page (hrefs: {code:
+    path}; the home pages when none), and English as the default"""
+    hrefs = hrefs or {L["code"]: home(L) for L in LANGS}
+    tags = [f'<link rel="alternate" hreflang="{L["hreflang"]}" href="{SITE}{hrefs[L["code"]]}">' for L in LANGS if L["code"] in hrefs]
+    return "\n".join(tags + [f'<link rel="alternate" hreflang="x-default" href="{SITE}{hrefs[LANGS[0]["code"]]}">'])
 
 
 def head_and_links(page, lang):
@@ -233,6 +275,7 @@ def head_and_links(page, lang):
 
 def translate(page, lang):
     words, missing = table(lang["code"]), set()
+    menu = LANG_MENU.search(page)
 
     def say(english):
         k = key(english)
@@ -259,6 +302,11 @@ def translate(page, lang):
     page_words = {w: words[w] for w in script_words() if words.get(w)}
     missing |= {w for w in script_words() if not words.get(w)}
     here = f'/{lang["dir"]}/'
+    # The header's globe on this language's home
+    if menu:
+        out = LANG_MENU.sub(lambda m: lang_menu(lang["code"], {L["code"]: home(L) for L in LANGS}, words.get("Language") or "Language"), out, count=1)
+    # The blog and the handheld pages are in this language too (mk/blog.py)
+    out = re.sub(r'href="/(blog|handhelds)/', rf'href="{here}\1/', out)
     out = out.replace('<html lang="en"', f'<html lang="{lang["hreflang"]}"', 1)
     out = re.sub(r'(<link rel="canonical" href=")[^"]*(")', rf"\g<1>{SITE}{here}\2", out, count=1)
     out = re.sub(r'(<meta property="og:url" content=")[^"]*(")', rf"\g<1>{SITE}{here}\2", out, count=1)
