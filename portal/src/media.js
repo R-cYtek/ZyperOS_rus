@@ -4,7 +4,7 @@
 // small first, but the server checks them all the same).
 import { award } from "./bones.js";
 import { answered } from "./asks.js";
-import { cleanJpeg, cleanPng, cleanWebp, archiveProblem } from "./scrub.js";
+import { cleanJpeg, cleanPng, cleanWebp, archiveProblem, deviceTreeProblem } from "./scrub.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, addEvent } from "./db.js";
 import { notify } from "./notify.js";
@@ -230,9 +230,11 @@ ${mine ? html`<form method="post" action="${`/board/${r.id}/media`}" enctype="mu
 }
 
 // ---- Logs -----------------------------------------------------------------
-// A bug's logs: File Transfer's Download logs file (.tar.gz), a .zip, or a
-// text log such as zyperos-setup.txt. Added any time by the people the bug
-// affects; seen only by them and developers, and always as a download.
+// A bug's logs: File Transfer's Download logs file (.tar.gz), a .zip, a text
+// log such as zyperos-setup.txt, or the board's device tree (.dtb, .dtbo) a
+// developer asked for. Added any time by the people the bug affects; seen only
+// by them and developers, and always as a download.
+const DTB = /\.dtbo?$/i;
 function logKind(b, name) {
   if (b[0] === 0x1f && b[1] === 0x8b) return true;
   if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) return true;
@@ -290,8 +292,10 @@ export async function addLog(req, env, ctx, id) {
   if (await dayFull(env, p, f.size)) return no(429, "That is a day's uploads. You can add more tomorrow.");
   const bytes = new Uint8Array(await f.arrayBuffer());
   const name = cleanName(f.name);
-  if (!logKind(bytes, name)) return no(400, "Logs can be File Transfer's Download logs file (.tar.gz), a .zip, or a .txt or .log file.");
-  const bad = await archiveProblem(bytes, name);
+  // A name that says device tree must be one; any other is a log by its first bytes
+  const bad = DTB.test(name) ? deviceTreeProblem(bytes)
+    : !logKind(bytes, name) ? "Logs can be File Transfer's Download logs file (.tar.gz), a .zip, a .txt or .log file, or a device tree (.dtb, .dtbo)."
+    : await archiveProblem(bytes, name);
   if (bad) return no(400, bad);
   const key = `l/${id}/${randomToken(12)}-${name}`;
   let took;
@@ -316,7 +320,8 @@ const HOW = hh => html`<details class="how"><summary>How to get your logs</summa
 <li>Click <b>Download logs</b> (behind <b>⋯</b> on a phone). You get one <code>.tar.gz</code> file. Names of networks, headsets and accounts are hidden in it.</li>
 <li>Add that file here.</li></ol>
 <p class="small"><b>Screen black, or no Wi-Fi?</b> Turn the handheld off and put its card in a computer. Make a .zip of the folder ${LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : html`<code>logs</code> in the card's <code>.userdata</code> folder`} and add it here.</p>
-<p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive.</p></details>`;
+<p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive.</p>
+<p class="small"><b>A developer asked for your handheld's device tree?</b> Add the <code>.dtb</code> file from the boot drive of the card it came with, as it is, or in a .zip with your logs.</p></details>`;
 
 // A maintainer's mark: these logs helped find the cause; their sender earns 10
 export async function logsHelped(req, env, ctx, id) {
@@ -352,6 +357,6 @@ ${rows.length ? html`<p class="small">${count}. Only whoever added each one, the
 ${why ? html`<div class="notice" role="status">${px("warn")}<div>${why}</div></div>` : ""}
 ${waiting.map(w => html`<form method="post" action="${`/board/${r.id}/logs/allow`}" class="inline"><input type="hidden" name="person" value="${w.id}"><span class="small">${w.name}'s GitHub account is ${githubDays(w)} days old. </span><button class="btn small">Let ${w.name} read logs</button></form>`)}
 ${!p && open && r.kind === "bug" ? html`<details class="addlogs"><summary>Add logs</summary>${HOW(r.handheld)}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a></details>` : ""}
-${canAdd ? html`<details class="addlogs"><summary>Add logs</summary>${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form></details>` : ""}
+${canAdd ? html`<details class="addlogs"><summary>Add logs</summary>${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log or .dtb file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,.dtb,.dtbo,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form></details>` : ""}
 </section>`;
 }
