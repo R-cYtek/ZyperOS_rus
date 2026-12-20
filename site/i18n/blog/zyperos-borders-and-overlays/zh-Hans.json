@@ -25,6 +25,8 @@
  "Select <strong>Border</strong>, under <strong>Display</strong>.": "在<strong>画面</strong>下选择<strong>边框</strong>。",
  "Press <kbd>Left</kbd> or <kbd>Right</kbd> to step through the kinds, or <kbd>A</kbd> to open the list.": "按<kbd>左</kbd>或<kbd>右</kbd>逐个切换种类，或按 <kbd>A</kbd> 打开列表。",
  "The list shows a game of that system where its display mode puts it, with the kind under the cursor around it. Your choice is saved at once, for that system alone: every Game Boy game gets it, and the other systems keep theirs.": "列表会把该系统的一个游戏按它的显示模式摆放，光标所在的那一种边框围在它周围。你的选择会立即保存，只对该系统生效：每个 Game Boy 游戏都用它，其他系统保持各自的设置。",
+ "The Game Boy's Border list: Off is chosen, Handheld is under the cursor, and beside the list a game shows the handheld's face around it": "Game Boy 的边框列表：已选关闭，光标在掌机上，列表旁的游戏周围是掌机的机身外框",
+ "<kbd>MENU</kbd> on the Game Boy's shelf, then <strong>Border</strong>.": "在 Game Boy 的游戏列表中按 <kbd>MENU</kbd>，再选<strong>边框</strong>。",
  "Change it during a game": "在游戏中更改",
  "In a game, press <kbd>MENU</kbd> and go to the <strong>Display</strong> tab with <kbd>L1</kbd> or <kbd>R1</kbd>. <strong>Border</strong> is under <strong>Display</strong> there too. The new border is around the game the moment the menu closes, and the system keeps it for its other games, as its own menu does.": "在游戏中按 <kbd>MENU</kbd>，用 <kbd>L1</kbd> 或 <kbd>R1</kbd> 切换到<strong>画面</strong>标签页。<strong>边框</strong>同样在那里的<strong>画面</strong>下。菜单一关闭，新边框就围在游戏周围了，系统也会像它自己的菜单那样，把它用于其他游戏。",
  "When the row is not there": "没有这一行时",

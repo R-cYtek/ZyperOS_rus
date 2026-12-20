@@ -25,6 +25,8 @@
  "Select <strong>Border</strong>, under <strong>Display</strong>.": "<strong>画面</strong>の中の<strong>枠</strong>を選びます。",
  "Press <kbd>Left</kbd> or <kbd>Right</kbd> to step through the kinds, or <kbd>A</kbd> to open the list.": "<kbd>左</kbd>または<kbd>右</kbd>で種類を切り替えるか、<kbd>A</kbd> で一覧を開きます。",
  "The list shows a game of that system where its display mode puts it, with the kind under the cursor around it. Your choice is saved at once, for that system alone: every Game Boy game gets it, and the other systems keep theirs.": "一覧には、そのシステムのゲームが、表示モードで決まる位置に表示され、カーソルのある種類の枠がその周りに付きます。選んだ内容はすぐに保存され、そのシステムだけに効きます。Game Boyのゲームはすべて同じ設定になり、ほかのシステムの設定は変わりません。",
+ "The Game Boy's Border list: Off is chosen, Handheld is under the cursor, and beside the list a game shows the handheld's face around it": "Game Boyの枠の一覧。オフが選ばれていて、カーソルは本体にあります。一覧の横には、本体の外観に囲まれたゲームが表示されています",
+ "<kbd>MENU</kbd> on the Game Boy's shelf, then <strong>Border</strong>.": "Game Boyのゲーム一覧で<kbd>MENU</kbd>を押し、<strong>枠</strong>を選んだところ。",
  "Change it during a game": "ゲーム中に変える",
  "In a game, press <kbd>MENU</kbd> and go to the <strong>Display</strong> tab with <kbd>L1</kbd> or <kbd>R1</kbd>. <strong>Border</strong> is under <strong>Display</strong> there too. The new border is around the game the moment the menu closes, and the system keeps it for its other games, as its own menu does.": "ゲーム中に <kbd>MENU</kbd> を押し、<kbd>L1</kbd> か <kbd>R1</kbd> で<strong>画面</strong>タブに移ります。ここにも<strong>画面</strong>の中に<strong>枠</strong>があります。メニューを閉じるとすぐ、新しい枠がゲームの周りに付きます。システム自身のメニューで変えたときと同じく、そのシステムのほかのゲームでも同じ枠になります。",
  "When the row is not there": "項目が出ないとき",

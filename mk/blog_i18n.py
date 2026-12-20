@@ -15,8 +15,8 @@ The translations, English text to translation, one file per language:
                                              the articles; {name} is where a
                                              value goes (a version, a date)
     site/i18n/blog/<slug>/<code>.json       a post's title, description,
-                                             summary, crumb, image_alt, and
-                                             every text of its article
+                                             summary, crumb, and every text
+                                             of its article
     site/i18n/handhelds/<slug>/<code>.json  a handheld page's, with its name,
                                              short and crumb
 
