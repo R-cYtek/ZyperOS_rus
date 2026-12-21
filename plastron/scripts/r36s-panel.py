@@ -73,6 +73,17 @@ SPEAKER_FROM_HP = {
     'Y3506_V04_20250529 2548': 'the speaker silent on SPKO, playing on HP (1.1.2 logs)',
 }
 
+# And the clone boards the other way round: the speaker on the RK817's class D
+# (SPKO), though the stock tree names use-ext-amplifier, for the same reason.
+# R36S-V12 2023-08-18 Variant 1 Panel 8 A: on the card fed from the headphone
+# output a unit's speaker stayed silent with the amplifier line up and the mux
+# on HP, and played on the class D card with the line up and the mux on SPK;
+# another unit was silent on that card too and played on clone-v2p1, the class
+# D alone (both on 1.1.2).
+SPEAKER_FROM_SPKO = {
+    'R36S-V12 2023-08-18 Variant 1 Panel 8 A': 'the speaker silent on HP, playing on SPKO (two units on 1.1.2)',
+}
+
 # Panels whose stock trees give another panel's size, known by their init
 # sequence as above: (width, height) in mm, what the overlay's G line says
 # instead. The R36S Plus's ST7703, 720x720 (board R36S Plus-V20 2025-03-18):
@@ -622,6 +633,10 @@ def clone_main(args):
     from_hp = codec is not None and 'use-ext-amplifier' in codec.props
     if from_hp and not amp:
         refuse('its codec names an external amplifier but no line for it')
+    # A board whose speaker is proven to be on the class D (SPEAKER_FROM_SPKO
+    # says how), its stock tree's use-ext-amplifier notwithstanding
+    if model in SPEAKER_FROM_SPKO:
+        from_hp = False
 
     battery = battery_of(st, charger, refuse)
 
