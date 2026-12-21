@@ -11889,10 +11889,11 @@ moved). The next start without it lists none of them.
 
 **A game on it at a power-off** *(2026-12-12, my pick: an R36H powered off
 by Auto Off in a game on TF2 started on the home)*: the start does not wait
-for the card. Its home comes as ever, and when the card's games join
-("Second card ready") the start goes back into the game, as it does into one
-on the system card, if the player is still on the home where the start put
-them; else the record waits for the next start. With the card not in, or
+for the card. Its home comes as ever, and once the card is mounted that
+game's shelf is read first, alone, and the start goes back into the game, as
+it does into one on the system card, if the player is still on the home where
+the start put them; else the record waits for the next start. The rest of the
+card's games join after the game ("Second card ready"). With the card not in, or
 its games not used, the record waits too; with its games read and the game
 not among them, the record is cleared.
 
