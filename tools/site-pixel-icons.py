@@ -2,8 +2,9 @@
 """The pixel icons zyperos.com shows (the facts row, the chapters, the install
 steps), drawn as the ZyperOS videos draw theirs (video/src/kit/icons.ts): a
 20 x 20 grid, flat colours lit from the left and shaded on the right, and an
-outline in a dark shade of the icon's own colour. The microSD card and the
-padlock are the kit's own, reviewed for the videos. Each icon is written at
+outline in a dark shade of the icon's own colour. The padlock is the kit's
+own, reviewed for the videos; the microSD card is the kit's with a faint
+circuit in place of its lime label. Each icon is written at
 4 video pixels an art pixel, site/pixel/icons/<name>.png, and the page shows
 it at half that size.
 
@@ -124,18 +125,160 @@ ICONS['handheld']=(g.outline(),{**LIME,**CREAM,**DARK,'#':'#111312'})
 g=G(); g.box(3,3,16,13,'I','H','J'); g.rect(5,5,14,11,'D'); g.rect(9,5,10,8,'B'); g.rect(6,8,13,8,'B'); g.rect(7,9,12,9,'B'); g.rect(8,10,11,10,'B'); g.rect(9,11,10,11,'B'); g.box(1,14,18,16,'E','D','F'); g.rect(8,15,11,15,'F')
 ICONS['laptop']=(g.outline(),{**LIME,**CREAM,**DARK,'#':'#111312'})
 
-# a power symbol: a lime ring broken at the top, and its bar
-g=G(); g.ring(9.5,10.5,5.6,7.2,'B'); 
-for y in range(1,10): 
-    for x in range(8,12): g.px(x,y,'.')
-g.rect(9,1,10,10,'A')
+# a power symbol, by hand: a 16-cell circle less a 12-cell one (two cells
+# all round), six cells open at the top for its two-cell bar; lit on the top
+# and left, shaded on the right and the bottom, as the others
+POWER_OUT = {3: (7, 12), 4: (5, 14), 5: (4, 15), 6: (3, 16), 7: (3, 16), 8: (2, 17), 9: (2, 17), 10: (2, 17),
+             11: (2, 17), 12: (2, 17), 13: (2, 17), 14: (3, 16), 15: (3, 16), 16: (4, 15), 17: (5, 14), 18: (7, 12)}
+POWER_IN = {5: (8, 11), 6: (6, 13), 7: (5, 14), 8: (5, 14), 9: (4, 15), 10: (4, 15), 11: (4, 15), 12: (4, 15),
+            13: (5, 14), 14: (5, 14), 15: (6, 13), 16: (8, 11)}
+g = G()
+for y, (x0, x1) in POWER_OUT.items():
+    for x in range(x0, x1 + 1):
+        hole = POWER_IN.get(y)
+        if (hole and hole[0] <= x <= hole[1]) or (y <= 6 and 7 <= x <= 12):
+            continue
+        if (x == x0 and x < 9.5 and y < 14) or (y <= 4 and x < 9.5):
+            c = 'A'
+        elif (x == x1 and x > 9.5) or y >= 16:
+            c = 'C'
+        else:
+            c = 'B'
+        g.px(x, y, c)
+for y in range(1, 11):
+    g.px(9, y, 'A'); g.px(10, y, 'B')
+g.px(9, 10, 'B'); g.px(10, 10, 'C')
 ICONS['power']=(g.outline(),{**LIME,'#':'#3f5212'})
 
+
+def lit(shape):
+    """A shape's rows (X filled) lit as the kit lights its icons: light (A)
+    on the top and left edges, shade (C) on the bottom and right, the rest
+    its own colour (B), and the outline round it"""
+    g = G(len(shape))
+    f = lambda x, y: 0 <= y < len(shape) and 0 <= x < len(shape[y]) and shape[y][x] == "X"
+    for y, r in enumerate(shape):
+        for x, v in enumerate(r):
+            if v == "X":
+                g.px(x, y, "C" if not f(x + 1, y) or not f(x, y + 1) else "A" if not f(x - 1, y) or not f(x, y - 1) else "B")
+    return g.outline()
+
+
+def star_shape(n, cx, cy, R, inner):
+    """A five-point star on an n x n grid: the cells whose centre is inside
+    the star of outer radius R and inner radius R * inner, its top point up"""
+    import math
+    pts = [(cx + (R if i % 2 == 0 else R * inner) * math.cos(math.radians(-90 + 36 * i)),
+            cy + (R if i % 2 == 0 else R * inner) * math.sin(math.radians(-90 + 36 * i))) for i in range(10)]
+
+    def inside(x, y):
+        c = False
+        for i in range(10):
+            (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % 10]
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                c = not c
+        return c
+    return ["".join("X" if inside(x, y) else "." for x in range(n)) for y in range(n)]
+
+
+def same_both_sides(shape):
+    assert all(r == r[::-1] for r in shape) and all(len(r) == len(shape) for r in shape)
+    return shape
+
+
+# a five-point star, gold as the kit's trophy, with its shine: drawn from the
+# star's own geometry on 19 cells, so it has a one-cell point, a true middle
+# and the same arms on both sides
+star = same_both_sides(star_shape(19, 9, 10.1, 9.2, 0.52))
+g = lit(star)
+for x, y in ((8, 4), (8, 5), (7, 7)):
+    g.px(x, y, 'D')
+ICONS['star'] = (g, {'#': '#7a5208', 'A': '#fff1a8', 'B': '#f2c43c', 'C': '#c9891c', 'D': '#fffbe6'})
+
+# a paw print, lime: four toes and the pad, the same on both sides
+paw = same_both_sides(["....................", "......XX....XX......", ".....XXXX..XXXX.....", ".....XXXX..XXXX.....",
+       ".....XXXX..XXXX.....", "......XX....XX......", "..XX............XX..", ".XXXX..........XXXX.",
+       ".XXXX..........XXXX.", ".XXXX..........XXXX.", "..XX....XXXX....XX..", ".......XXXXXX.......",
+       "......XXXXXXXX......", ".....XXXXXXXXXX.....", "....XXXXXXXXXXXX....", "....XXXXXXXXXXXX....",
+       "....XXXXXXXXXXXX....", ".....XXXX..XXXX.....", "......XX....XX......", "...................."])
+ICONS['paw'] = (lit(paw), {**LIME, '#': '#3f5212'})
+
+# a globe, lime: its meridians meeting at the poles and three latitudes, in
+# the lime's dark shade, for the languages
+def globe_icon():
+    import math
+    n, c, R, a = 19, 9, 8, 4
+    shape = same_both_sides(["".join("X" if math.hypot(x - c, y - c) <= R + 0.3 else "." for x in range(n))
+                             for y in range(n)])
+    g = lit(shape)
+    for y in range(n):
+        off = round(a * math.sqrt(max(0, 1 - ((y - c) / R) ** 2)))
+        cells = {c, c - off, c + off} | ({x for x in range(n)} if y in (5, 9, 13) else set())
+        for x in cells:
+            if shape[y][x] == "X":
+                g.px(x, y, 'D')
+    return g
+ICONS['globe'] = (globe_icon(), {**LIME, '#': '#3f5212', 'D': '#5f8a12'})
+
+# Discord's mark on cells, white on its blurple, on a rounded tile lit as the
+# kit lights its icons: for the README's Discord numbers, beside the site's
+# own icons. The mark as Discord draws it: a domed head with its two points,
+# the oval eyes, the smile's upturned corners and the feet
+tile = same_both_sides(["." * 20, "...XXXXXXXXXXXXXX...", "..XXXXXXXXXXXXXXXX.."] + [".XXXXXXXXXXXXXXXXXX."] * 14 +
+                       ["..XXXXXXXXXXXXXXXX..", "...XXXXXXXXXXXXXX...", "." * 20])
+clyde = ["....X....X....", "..XXXXXXXXXX..", ".XXXXXXXXXXXX.", ".XXXXXXXXXXXX.", "XXXX..XX..XXXX",
+         "XXXX..XX..XXXX", "XXXX..XX..XXXX", "XXXXXXXXXXXXXX", "XXX.XXXXXX.XXX", ".XXX......XXX.",
+         "...X......X..."]
+assert all(r == r[::-1] for r in clyde)
+g = lit(tile)
+for y, r in enumerate(clyde):
+    for x, v in enumerate(r):
+        if v == "X":
+            g.px(3 + x, 4 + y, 'D')
+ICONS['discord'] = (g, {'#': '#262b78', 'A': '#8c94f7', 'B': '#5865f2', 'C': '#4148c0', 'D': '#ffffff'})
 
 # The kit's own two (video/src/kit/icons.ts), as Tarik picked them for the videos
 KIT = {"sd": [["..##############..", ".#AAAAAAAAAAAAAA#.", ".#BCBCBCBCBCBCBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BDBDBDBDBDBDBB#.", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBB#...", ".#BBBBBBBBBBBB##..", ".#BBBBBBBBBBBBBB#.", ".#BEEEEEEEEEEEBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BFFFFFFFFFFFBB#.", ".#BGGGGGGGGGGGBB#.", ".#BBBBBBBBBBBBBB#.", ".#BBBBBBBBBBBBBB#.", "..##############.."], {"#": "#8f9396", "A": "#4a4d4b", "B": "#2b2d2c", "C": "#f2d27a", "D": "#d9a63e", "E": "#dcff7a", "F": "#bef23c", "G": "#8fb82a"}], "lock": [["....................", "....................", "........####........", "......##AAAA##......", ".....#AAAAAAAA#.....", "....#AAAAAAAAAA#....", "...#AAA######AAA#...", "...#AA#......#AA#...", "..#AAA#......#AAA#..", "..#AAA#......#AAA#..", "..#AA##########AA#..", ".#BBBBBBBBBBBBBBBB#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCC####CCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCC##CCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BCCCCCCCCCCCCCCD#.", ".#BDDDDDDDDDDDDDDD#.", "..################.."], {"#": "#3a2e08", "A": "#c9c7bc", "B": "#e2ff8a", "C": "#bef23c", "D": "#8fb82a"}]}
 for _k, (_rows, _pal) in KIT.items():
     ICONS[_k] = (_rows, _pal)
+
+# The site's microSD: the kit's card and contacts, with a faint circuit where
+# the kit has its lime label: three lines down from the contacts, each to its
+# pad, and one short run, a shade above the card
+_sd = [list(r) for r in KIT["sd"][0]]
+for _y in range(11, 19):
+    for _x in range(2, 14):
+        _sd[_y][_x] = 'B'
+for _x, _y in [*[(3, y) for y in range(10, 16)], *[(x, 15) for x in range(3, 7)],
+               *[(5, y) for y in range(10, 13)], *[(x, 12) for x in range(5, 11)], *[(10, y) for y in range(12, 18)],
+               *[(12, y) for y in range(10, 15)], *[(x, 18) for x in range(4, 9)]]:
+    _sd[_y][_x] = 'T'
+for _x, _y in [(6, 15), (10, 17), (12, 14), (4, 18), (8, 18)]:
+    _sd[_y][_x] = 'P'
+ICONS['sd'] = (["".join(r) for r in _sd], {**KIT["sd"][1], 'T': '#3a3d3b', 'P': '#5a5e5b'})
+
+# people, for the Discord count beside GitHub's star: two figures, the one
+# behind darker and set apart by a line, in Discord's blurple, on the star's
+# 19 cells (the page shows it at 1x beside the star)
+def users_icon():
+    n = 19
+    cells = lambda rows: {(x, y) for y, (x0, x1) in rows.items() for x in range(x0, x1 + 1)}
+    back = cells({2: (12, 14), 3: (11, 15), 4: (11, 15), 5: (11, 15), 6: (12, 14),
+                  8: (11, 15), 9: (10, 16), 10: (10, 16), 11: (10, 16), 12: (10, 16), 13: (10, 16), 14: (10, 16)})
+    front = cells({3: (6, 9), 4: (5, 10), 5: (5, 10), 6: (5, 10), 7: (5, 10), 8: (6, 9),
+                   10: (4, 11), 11: (3, 12), 12: (2, 13), 13: (2, 13), 14: (2, 13), 15: (2, 13), 16: (2, 13)})
+    ring = {(x + dx, y + dy) for x, y in front for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - front
+    def shade(cs, x, y, light, fill, dark):
+        if (x - 1, y) not in cs or ((x, y - 1) not in cs and (x - 1, y - 1) not in cs):
+            return light
+        return dark if (x + 1, y) not in cs else fill
+    g = G(n)
+    for x, y in back:
+        g.px(x, y, '#' if (x, y) in ring else shade(back, x, y, 'D', 'E', 'F'))
+    for x, y in front:
+        g.px(x, y, shade(front, x, y, 'A', 'B', 'C'))
+    return g.outline()
+ICONS['users'] = (users_icon(), {'A': '#b3baff', 'B': '#7c86f7', 'C': '#4f5bd5', 'D': '#6d76d0', 'E': '#5059b8', 'F': '#3a4294', '#': '#1e2365'})
 
 
 def rows_of(grid):

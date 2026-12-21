@@ -27,7 +27,7 @@ function changeFields(tool, raw) {
   const f = [];
   if (Number.isInteger(a.id)) f.push(["Item", `#${a.id}`]);
   if (Number.isInteger(a.into)) f.push(["Into", `#${a.into}`]);
-  for (const [k, label, long] of [["kind", "Kind"], ["handheld", "Handheld"], ["title", "Title", 1], ["body", "Text", 1], ["reason", "Reason", 1], ["note", "Note", 1], ["version", "Version"]])
+  for (const [k, label, long] of [["kind", "Kind"], ["handheld", "Handheld"], ["title", "Title", 1], ["body", "Text", 1], ["reason", "Reason", 1], ["other", "Reason", 1], ["note", "Note", 1], ["version", "Version"]])
     if (typeof a[k] === "string" && a[k] !== "") f.push([label, a[k], long]);
   if (a.add) f.push(["Done means line", a.add, 1]);
   if (Number.isInteger(a.tick)) f.push(["Ticks line", String(a.tick)]);
@@ -78,19 +78,62 @@ export async function runDraft(env, ctx, person, draftId, edited = {}, shown = n
   return { ok: true, url: out.url };
 }
 
+// One box an item, its changes in the order they were drafted (a new post is
+// a box of its own). The item heads the box, so a change's row leads with
+// what it does; its words show once, in their edit box, and words that
+// cannot be edited (a close's reason) as a quote. Two or more: Approve all.
+const EDIT = { body: "Text", note: "Note", add: "Done means line", title: "Title" };
+const ROW = { merge: a => `Merge into #${a.into}`, done_item: () => "Add a Done means line" };
+const rowAct = (d, a) => !d.request_id ? (ACT[d.tool] || ACT.post)(a) : ROW[d.tool] ? ROW[d.tool](a) : (DEFS[d.tool] && DEFS[d.tool].title) || "Post";
+function draftRow(d, many) {
+  const a = JSON.parse(d.args), { f } = changeFields(d.tool, a);
+  const edit = (TEXT[d.tool] || []).filter(k => a[k] !== undefined), editing = new Set(edit.map(k => EDIT[k]));
+  return html`<div class="draft" id="${"draft" + d.id}"><p><b>${rowAct(d, a)}</b></p>
+${f.filter(x => !x[2] && x[0] !== "Item" && x[0] !== "Into").map(([label, v]) => html`<p class="small">${label}: ${VISIBLE(v)}</p>`)}
+${f.filter(x => x[2] && !editing.has(x[0])).map(([label, v]) => html`<p class="lbl">${label}</p><blockquote class="exact">${VISIBLE(v)}</blockquote>`)}
+${edit.map(k => html`<label for="${k + d.id}">${EDIT[k]}</label><textarea id="${k + d.id}" name="${`${k}:${d.id}`}" class="short" maxlength="${LIMIT[k]}">${a[k] || ""}</textarea>`)}
+${d.result ? html`<p class="small warn">Last try: ${d.result}</p>` : ""}
+<div class="btns"><button class="${many ? "btn" : "btn pri"}" name="action" value="${"approve:" + d.id}">Approve</button><button class="btn quiet" name="action" value="${"drop:" + d.id}">Drop</button></div></div>`;
+}
+function draftBox(b) {
+  const d = b.drafts[0], many = b.drafts.length > 1;
+  return html`<form method="post" action="/board/inbox/sessions" class="box stack drafts">
+<p class="meta">${[...new Set(b.drafts.map(x => toolName(x.client)))].join(", ")}</p>
+<p class="item">${b.id ? html`<a href="${`/board/${b.id}`}"><b>#${b.id}</b> ${d.item_title || ""}</a>${d.item_status ? html`<span class="${`chip ${d.item_status}`}">${STATUS[d.item_status] || d.item_status}</span>` : ""}` : "A new post"}</p>
+${b.drafts.map(x => draftRow(x, many))}
+${many ? html`<div class="btns all"><button class="btn pri" name="action" value="${"all:" + b.drafts.map(x => x.id).join(",")}">${b.drafts.length === 2 ? "Approve both" : `Approve all ${b.drafts.length}`}</button></div>` : ""}</form>`;
+}
 export async function draftsPage(req, env) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin?return=%2Fboard%2Finbox%2Fsessions");
-  const rows = (await env.DB.prepare("SELECT * FROM mcp_drafts WHERE person_id = ? AND status = 'waiting' ORDER BY id").bind(p.id).all()).results;
+  const rows = (await env.DB.prepare(`SELECT d.*, r.title AS item_title, r.status AS item_status FROM mcp_drafts d LEFT JOIN requests r ON r.id = d.request_id
+    WHERE d.person_id = ? AND d.status = 'waiting' ORDER BY d.id`).bind(p.id).all()).results;
+  const boxes = [];
+  for (const d of rows) { const b = d.request_id && boxes.find(x => x.id === d.request_id); if (b) b.drafts.push(d); else boxes.push({ id: d.request_id, drafts: [d] }); }
   return page({ title: "From your sessions", person: p, crumb: "From your sessions", body: html`<a class="back" href="/board/inbox">‹ To review</a><h1>From your sessions</h1>
 <p class="sub">${rows.length === 1 ? "1 change waits" : `${rows.length} changes wait`} for your OK. Approve runs it now, with every check; you can edit the words first.</p>
-<div class="stack">${rows.map(d => { const a = JSON.parse(d.args); return html`<form method="post" action="${`/board/inbox/sessions/${d.id}`}" class="box stack">
-<p class="meta">${d.client} · ${d.request_id ? html`<a href="${`/board/${d.request_id}`}">#${d.request_id}</a> · ` : ""}${DEFS[d.tool] ? DEFS[d.tool].title : "Post"}</p>
-<p><b>${d.summary}</b></p>
-${changeFields(d.tool, a).f.filter(x => !x[2] && x[0] !== "Item").map(([label, v]) => html`<p class="small">${label}: ${VISIBLE(v)}</p>`)}
-${(TEXT[d.tool] || []).filter(k => a[k] !== undefined).map(k => html`<label for="${k + d.id}">${k === "body" ? "Text" : k === "note" ? "Note" : k === "add" ? "Done means line" : "Title"}</label><textarea id="${k + d.id}" name="${k}" class="short" maxlength="${LIMIT[k]}">${a[k] || ""}</textarea>`)}
-${d.result ? html`<p class="small warn">Last try: ${d.result}</p>` : ""}
-<div class="btns"><button class="btn pri" name="action" value="approve">Approve</button><button class="btn quiet" name="action" value="drop">Drop</button></div></form>`; })}</div>` });
+<div class="stack">${boxes.map(draftBox)}</div>` });
+}
+
+// The list's answer: Approve or Drop one change, or Approve all of an item's
+// in the order they were drafted, stopping at the first that does not run
+// (it and the rest stay, with why)
+export async function draftsAnswer(req, env, ctx) {
+  const p = await currentPerson(req, env);
+  if (!p) return notFound();
+  const f = await req.formData();
+  const [what, list] = String(f.get("action") || "").split(":");
+  const ids = String(list || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0).sort((x, y) => x - y);
+  if (!ids.length || ids.length > 50 || !["approve", "drop", "all"].includes(what) || (what !== "all" && ids.length > 1)) return done("/board/inbox/sessions", "not-done");
+  if (what === "drop") {
+    await env.DB.prepare("UPDATE mcp_drafts SET status = 'dropped' WHERE id = ? AND person_id = ? AND status = 'waiting'").bind(ids[0], p.id).run();
+    return done("/board/inbox/sessions", "saved");
+  }
+  for (const id of ids) {
+    const edited = Object.fromEntries(Object.keys(EDIT).map(k => [k, f.get(`${k}:${id}`)]).filter(([, v]) => typeof v === "string"));
+    if (!(await runDraft(env, ctx, p, id, edited)).ok) return done("/board/inbox/sessions", "not-done");
+  }
+  return done("/board/inbox/sessions", "saved");
 }
 
 // One draft's page, opened from the tool's link: every word, then Approve

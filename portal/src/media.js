@@ -4,11 +4,12 @@
 // small first, but the server checks them all the same).
 import { award } from "./bones.js";
 import { answered } from "./asks.js";
-import { cleanJpeg, cleanPng, cleanWebp, archiveProblem } from "./scrub.js";
+import { cleanJpeg, cleanPng, cleanWebp, archiveProblem, deviceTreeProblem } from "./scrub.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, addEvent } from "./db.js";
 import { notify } from "./notify.js";
-import { currentPerson, randomToken } from "./auth/session.js";
+import { currentPerson, randomToken, sha256 } from "./auth/session.js";
+import { withContext } from "./ctx.js";
 import { canSee } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
 import { px } from "./pages/pixel.js";
@@ -187,7 +188,7 @@ export async function serve(req, env, key) {
   if (!m) return notFound();
   // A comment's picture goes with its comment: hidden, or its author blocked, it is gone
   if (m.comment_id && !(await env.DB.prepare("SELECT 1 FROM comments c JOIN people pe ON pe.id = c.person_id WHERE c.id = ? AND c.hidden = 0 AND pe.blocked = 0").bind(m.comment_id).first())) return notFound();
-  const p = await currentPerson(req, env);
+  const p = await currentPerson(req, env) || (m.kind === "log" ? await linkPerson(req, env, key) : null);
   const r = await requestById(env.DB, m.request_id);
   if (!canSee(r, p)) return notFound();
   if (m.kind === "log") {
@@ -214,6 +215,30 @@ export async function serve(req, env, key) {
   return new Response(o.body, { headers });
 }
 
+// A coding tool's links to an item's logs (log_links in src/mcp/tools.js):
+// each opens one file for the person who asked, with no website sign-in, for
+// LINK_MS. Only the token's hash is kept.
+export const LINK_MS = 10 * 60 * 1000;
+export async function logLinks(env, p, rows) {
+  const until = now() + LINK_MS;
+  await env.DB.prepare("DELETE FROM log_links WHERE expires_at <= ?").bind(now()).run();
+  const out = [];
+  for (const m of rows) {
+    const t = randomToken();
+    await env.DB.prepare("INSERT INTO log_links (token_hash, key, person_id, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256(t), m.key, p.id, until).run();
+    out.push({ name: m.name, size: m.size, added: new Date(m.created_at).toISOString(), url: `${env.ORIGIN}/board/media/${m.key}?t=${t}` });
+  }
+  return { logs: out, expires_at: new Date(until).toISOString() };
+}
+// The person a link was made for, while it lasts and only for its own file;
+// serve() then checks their rights as it does for a signed-in person
+async function linkPerson(req, env, key) {
+  const t = new URL(req.url).searchParams.get("t");
+  if (!t || t.length > 100) return null;
+  const l = await env.DB.prepare("SELECT person_id FROM log_links WHERE token_hash = ? AND key = ? AND expires_at > ?").bind(await sha256(t), key, now()).first();
+  return l ? withContext({ actAs: l.person_id }, () => currentPerson(new Request(env.ORIGIN + "/board"), env)) : null;
+}
+
 // Its own, and those of reports merged into it (they show here, "from #N")
 const WITH_MERGED = "(m.request_id = ?1 OR m.request_id IN (SELECT id FROM requests WHERE merged_into = ?1 AND status = 'merged'))";
 // Logs are private (only the item's log readers): a post waiting to join shows its logs there at once
@@ -230,9 +255,11 @@ ${mine ? html`<form method="post" action="${`/board/${r.id}/media`}" enctype="mu
 }
 
 // ---- Logs -----------------------------------------------------------------
-// A bug's logs: File Transfer's Download logs file (.tar.gz), a .zip, or a
-// text log such as zyperos-setup.txt. Added any time by the people the bug
-// affects; seen only by them and developers, and always as a download.
+// A bug's logs: File Transfer's Download logs file (.tar.gz), a .zip, a text
+// log such as zyperos-setup.txt, or the board's device tree (.dtb, .dtbo) a
+// developer asked for. Added any time by the people the bug affects; seen only
+// by them and developers, and always as a download.
+const DTB = /\.dtbo?$/i;
 function logKind(b, name) {
   if (b[0] === 0x1f && b[1] === 0x8b) return true;
   if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) return true;
@@ -290,8 +317,10 @@ export async function addLog(req, env, ctx, id) {
   if (await dayFull(env, p, f.size)) return no(429, "That is a day's uploads. You can add more tomorrow.");
   const bytes = new Uint8Array(await f.arrayBuffer());
   const name = cleanName(f.name);
-  if (!logKind(bytes, name)) return no(400, "Logs can be File Transfer's Download logs file (.tar.gz), a .zip, or a .txt or .log file.");
-  const bad = await archiveProblem(bytes, name);
+  // A name that says device tree must be one; any other is a log by its first bytes
+  const bad = DTB.test(name) ? deviceTreeProblem(bytes)
+    : !logKind(bytes, name) ? "Logs can be File Transfer's Download logs file (.tar.gz), a .zip, a .txt or .log file, or a device tree (.dtb, .dtbo)."
+    : await archiveProblem(bytes, name);
   if (bad) return no(400, bad);
   const key = `l/${id}/${randomToken(12)}-${name}`;
   let took;
@@ -317,7 +346,8 @@ const HOW = hh => html`<details class="how"><summary>How to get your logs</summa
 <li>Add that file here.</li></ol>
 <p class="small"><b>No Wi-Fi?</b> Report a Bug saves them on the card as <code>zyperos-logs.tar.gz</code>, in its top folder: add that file here.</p>
 <p class="small"><b>Screen black?</b> Turn the handheld off and put its card in a computer. Make a .zip of the folder ${LOG_DIR[hh] ? html`<code>${`.userdata/${LOG_DIR[hh]}/logs`}</code>` : html`<code>logs</code> in the card's <code>.userdata</code> folder`} and add it here.</p>
-<p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive.</p></details>`;
+<p class="small">If the handheld restarted by itself, write the code from <b>MENU &gt; About ZyperOS &gt; Last Restart</b> in a comment. If the first start stopped, add <code>zyperos-setup.txt</code> from the card's boot drive.</p>
+<p class="small"><b>A developer asked for your handheld's device tree?</b> Add the <code>.dtb</code> file from the boot drive of the card it came with, as it is, or in a .zip with your logs.</p></details>`;
 
 // A maintainer's mark: these logs helped find the cause; their sender earns 10
 export async function logsHelped(req, env, ctx, id) {
@@ -353,6 +383,6 @@ ${rows.length ? html`<p class="small">${count}. Only whoever added each one, the
 ${why ? html`<div class="notice" role="status">${px("warn")}<div>${why}</div></div>` : ""}
 ${waiting.map(w => html`<form method="post" action="${`/board/${r.id}/logs/allow`}" class="inline"><input type="hidden" name="person" value="${w.id}"><span class="small">${w.name}'s GitHub account is ${githubDays(w)} days old. </span><button class="btn small">Let ${w.name} read logs</button></form>`)}
 ${!p && open && r.kind === "bug" ? html`<details class="addlogs"><summary>Add logs</summary>${HOW(r.handheld)}<a class="btn" href="${"/board/signin?return=" + encodeURIComponent(`/board/${r.id}#logs`)}">Sign in to add your logs</a></details>` : ""}
-${canAdd ? html`<details class="addlogs"><summary>Add logs</summary>${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form></details>` : ""}
+${canAdd ? html`<details class="addlogs"><summary>Add logs</summary>${HOW(r.handheld)}<form method="post" action="${`/board/${r.id}/logs`}" enctype="multipart/form-data" class="row2"><label class="filebtn" for="logf">Add a log or .dtb file</label><input id="logf" class="sr" type="file" name="file" accept=".gz,.tgz,.zip,.txt,.log,.dtb,.dtbo,application/gzip,application/zip,text/plain" required><button class="btn">Upload</button></form></details>` : ""}
 </section>`;
 }
