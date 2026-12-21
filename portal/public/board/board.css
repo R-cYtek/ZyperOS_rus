@@ -979,6 +979,14 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .chg .bd{padding:14px 16px;display:grid;gap:10px}
 .lbl{margin:0;font-size:13px;font-weight:600;color:var(--text-dim)}
 .exact{margin:0;padding:12px 14px;border-left:3px solid var(--accent-ink);background:var(--ground);border-radius:0 10px 10px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5;color:var(--text)}
+/* The drafts list: one box an item, a row a change, Approve all at the foot */
+.drafts .item{margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.drafts .item a{color:var(--text)}
+.drafts .draft{display:grid;gap:8px}
+.drafts .draft p{margin:0}
+.drafts .draft + .draft{border-top:1px solid var(--edge);padding-top:14px}
+.drafts .draft .btns{margin:4px 0 0}
+.box .btns.all{grid-template-columns:1fr;margin:0}
 .twoitems{display:grid;gap:6px}
 .twoitems p{margin:0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:10px 12px;background:var(--ground);border-radius:10px;font-size:15px}
 .twoitems p.arrow{justify-content:center;align-items:center;background:none;color:var(--text-dim);font-size:13px;padding:0}

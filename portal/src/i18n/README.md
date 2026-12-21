@@ -16,6 +16,9 @@ English (`src/translate.js`); a visitor's browser translates that if they want.
   key no code uses, or a `{value}` lost.
 - The keys the code uses, and where: `src/gen/i18n-keys.js`, written by
   `node tools/gen-header.mjs` (`tools/i18n-keys.mjs`).
+- The site's header above every page is not in these files: it takes the
+  site's own words from `site/i18n/<code>.json` (`HEADER_WORDS`, written by
+  `tools/gen-header.mjs`), so it reads the same on the site and the Board.
 
 ## Adding a string
 

@@ -32,7 +32,13 @@ describe("the visitor's language", () => {
     expect(r.headers.get("content-language")).toBe("ja");
     expect(t).toMatch(/<option value="ja" lang="ja" selected>日本語<\/option>/);
     r = await call("/board", { headers: { "Accept-Language": "ja" }, cookie: "zy_lang=de" });
-    expect(await r.text()).toContain('<html lang="de">');
+    t = await r.text();
+    expect(t).toContain('<html lang="de">');
+    // The site's header in the site's own German (site/i18n/de.json), and
+    // the menu button's words for site/header.js
+    expect(t).toContain('data-site-link="Support">Unterstützen</a>');
+    expect(t).toContain('aria-label="ZyperOS auf GitHub"');
+    expect(t).toContain('<script type="application/json" id="page-words">{"Menu":"Menü","Close":"Schließen"}</script>');
     // A cookie that is not one of the ten is passed over
     expect(await (await call("/board", { headers: { "Accept-Language": "it" }, cookie: "zy_lang=xx" })).text()).toContain('<html lang="it">');
     expect(await (await call("/board")).text()).toContain('<html lang="en">');

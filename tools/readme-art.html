@@ -34,10 +34,14 @@ html, body { background: transparent; font-family: Lexend, sans-serif; color: va
 
 /* numbers: 1280 x 230 */
 .nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; position: absolute; inset: 0; }
-.num { background: var(--surface); border: 2px solid var(--edge); border-radius: 24px; display: grid; place-content: center; text-align: center; }
-.num b { font: 600 78px/1 Lexend; letter-spacing: -0.02em; }
-.num b i { font-style: normal; font-size: 40px; color: var(--ink2); margin-left: 4px; }
-.num span { font: 400 22px/1.2 Lexend; color: var(--soft); margin-top: 12px; }
+.num { background: var(--surface); border: 2px solid var(--edge); border-radius: 24px; display: flex; align-items: center; gap: 18px; padding-left: 20px; }
+/* its icon from the site's pixel set, in a column of its own, on whole pixels; then the number and its label */
+.num .icon { width: 80px; display: flex; justify-content: center; }
+.num .icon img { image-rendering: pixelated; }
+.num .words { display: flex; flex-direction: column; white-space: nowrap; }
+.num b { font: 600 76px/1 Lexend; letter-spacing: -0.02em; }
+.num b i { font-style: normal; font-size: 38px; color: var(--ink2); margin-left: 4px; }
+.num span { font: 400 20px/1.2 Lexend; color: var(--soft); margin-top: 12px; margin-left: 2px; }
 
 /* buttons: 360 x 76 */
 .btn { position: absolute; inset: 0; border-radius: 38px; display: flex; align-items: center; justify-content: center; gap: 14px; font: 600 27px Lexend; background: var(--surface); color: var(--text); border: 2px solid var(--edge); }
@@ -81,8 +85,19 @@ if (kind === "hero") {
 }
 
 if (kind === "numbers") {
-  const n = [["2", "s", "Back in your game"], [q.get("systems"), "", "Systems"], [q.get("handhelds"), "", "Handhelds"], [q.get("languages"), "", "Languages"]];
-  root.innerHTML = `<div style="position:relative;width:1280px;height:230px"><div class="nums">${n.map(([v, u, l]) => `<div class="num"><b>${v}${u ? `<i>${u}</i>` : ""}</b><span>${l}</span></div>`).join("")}</div></div>`;
+  const n = [["2", "s", "Back in your game", "power"], [q.get("systems"), "", "Systems", "cart"],
+             [q.get("handhelds"), "", "Handhelds", "handheld"], [q.get("languages"), "", "Languages", "globe"]];
+  root.innerHTML = `<div style="position:relative;width:1280px;height:230px"><div class="nums">${n.map(([v, u, l, icon]) =>
+    `<div class="num"><div class="icon"><img src="../site/pixel/icons/${icon}.png" alt=""></div><div class="words"><b>${v}${u ? `<i>${u}</i>` : ""}</b><span>${l}</span></div></div>`).join("")}</div></div>`;
+  /* every label at the size the longest one fits at, 16 px clear of its tile's edge, measured in Lexend once it is loaded */
+  document.fonts.ready.then(() => {
+    const spans = [...root.querySelectorAll(".num span")];
+    let size = 20;
+    while (size > 14 && spans.some(sp => sp.getBoundingClientRect().right > sp.closest(".num").getBoundingClientRect().right - 16)) {
+      size -= 0.5;
+      spans.forEach(sp => { sp.style.fontSize = size + "px"; });
+    }
+  });
 }
 
 if (kind.startsWith("btn-")) {

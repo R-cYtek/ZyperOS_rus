@@ -33,8 +33,8 @@ describe("sending logs from the handheld", () => {
     expect((await send(new Uint8Array(11 * 1048576))).status).toBe(413);
     expect((await one("SELECT COUNT(*) AS n FROM tickets")).n).toBe(0);
   });
-  it("takes 5 an hour from one address", async () => {
-    for (let i = 0; i < 5; i++) expect((await send(await logs())).status).toBe(201);
+  it("takes 10 an hour from one address", async () => {
+    for (let i = 0; i < 10; i++) expect((await send(await logs())).status).toBe(201);
     expect((await send(await logs())).status).toBe(429);
     expect((await send(await logs(), "198.51.100.9")).status).toBe(201);
   });
@@ -78,17 +78,18 @@ describe("the day's post limit", () => {
   it("does not hold a maintainer back; a GitHub sign-in alone gets no more", async () => {
     const { dayLimit } = await import("../src/requests.js");
     const young = { created_at: Date.now(), roles: new Set() };
-    expect(dayLimit(young)).toBe(1);
-    expect(dayLimit({ ...young, roles: new Set(["dev"]) })).toBe(1);
+    expect(dayLimit(young)).toBe(3);
+    expect(dayLimit({ ...young, roles: new Set(["dev"]) })).toBe(3);
+    expect(dayLimit({ created_at: Date.now() - 30 * 86400000, roles: new Set() })).toBe(10);
     expect(dayLimit({ ...young, roles: new Set(["maint"]) })).toBe(Infinity);
   });
 });
 
 describe("what the review found", () => {
-  it("logs sent at the same moment stop at 5 an hour", async () => {
+  it("logs sent at the same moment stop at 10 an hour", async () => {
     const b = await logs();
-    await Promise.all(Array.from({ length: 9 }, () => send(b, "192.0.2.44")));
-    expect((await one("SELECT COUNT(*) AS n FROM tickets")).n).toBe(5);
+    await Promise.all(Array.from({ length: 14 }, () => send(b, "192.0.2.44")));
+    expect((await one("SELECT COUNT(*) AS n FROM tickets")).n).toBe(10);
   });
   it("counts the bytes as they come: a body with no length stops at 10 MB", async () => {
     const big = new Uint8Array(11 * 1048576); big[0] = 0x1f; big[1] = 0x8b;
@@ -119,7 +120,7 @@ describe("the review's second round", () => {
     expect((await one("SELECT COUNT(*) AS n FROM tickets WHERE request_id IS NULL")).n).toBeGreaterThanOrEqual(1);
   });
   it("refuses an address over its hour before reading what it sends", async () => {
-    for (let i = 0; i < 5; i++) await send(await logs(), "192.0.2.60");
+    for (let i = 0; i < 10; i++) await send(await logs(), "192.0.2.60");
     const r = await send(new TextEncoder().encode("not even gzip"), "192.0.2.60");
     expect(r.status).toBe(429);
   });

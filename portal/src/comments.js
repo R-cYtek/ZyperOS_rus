@@ -4,7 +4,8 @@ import { html, redirect, done } from "./http.js";
 import { timeTag } from "./when.js";
 import { translateComment, langName } from "./translate.js";
 import { px } from "./pages/pixel.js";
-import { now, requestById, countSince } from "./db.js";
+import { now, requestById, countSince, freesAt } from "./db.js";
+import { waitWords } from "./limits.js";
 import { currentPerson } from "./auth/session.js";
 import { canSee } from "./requests.js";
 import { touch } from "./claims.js";
@@ -36,7 +37,7 @@ export async function postComment(req, env, id, ctx = { waitUntil() {} }) {
 <p class="sub">${tr("A vote moves \"{title}\" up the board, and you hear when it is ready to test.", { title: r.title })}</p>
 <form method="post" action="${`/board/${id}/vote`}"><input type="hidden" name="same" value="1"><button class="btn pri" type="submit">${tr("Vote")}</button></form>` });
   }
-  if (await countSince(env.DB, "comments", p.id, now() - 86400000) >= 30) return no(429, tr("You wrote 30 comments today. Try again tomorrow."));
+  if (await countSince(env.DB, "comments", p.id, now() - 86400000) >= 30) return no(429, tr("You wrote 30 comments in the last 24 hours. Try again {when}.", { when: waitWords(await freesAt(env.DB, "comments", p.id, 30, 86400000) - now()) }));
   // Up to 3 pictures and 1 video, each checked before the comment is kept
   const pics = [];
   let shots = 0, videos = 0;

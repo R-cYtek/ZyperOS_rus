@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tarikbc/ZyperOS/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="res/readme/btn-download-dark.png"><img src="res/readme/btn-download-light.png" height="48" alt="Download ZyperOS"></picture></a>&nbsp;
+  <a href="https://zyperos.com/download/"><picture><source media="(prefers-color-scheme: dark)" srcset="res/readme/btn-download-dark.png"><img src="res/readme/btn-download-light.png" height="48" alt="Download ZyperOS"></picture></a>&nbsp;
   <a href="https://zyperos.com/board"><picture><source media="(prefers-color-scheme: dark)" srcset="res/readme/btn-board-dark.png"><img src="res/readme/btn-board-light.png" height="48" alt="Bugs and ideas: the ZyperOS Board"></picture></a>&nbsp;
   <a href="https://discord.gg/Ust8sE22Tm"><picture><source media="(prefers-color-scheme: dark)" srcset="res/readme/btn-discord-dark.png"><img src="res/readme/btn-discord-light.png" height="48" alt="Join the ZyperOS Discord"></picture></a>
 </p>
@@ -22,10 +22,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tarikbc/ZyperOS/stargazers"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-dark.png">
-    <img src="https://zyperos.com/board/readme-community.png" width="100%" alt="ZyperOS's community now: card images written, people on the Discord, GitHub stars and contributors">
-  </picture></a>
+  <a href="https://zyperos.com/download/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-cards-dark.png"><img src="https://zyperos.com/board/readme-community-cards.png" width="24%" alt="Card images written from every release"></picture></a>
+  <a href="https://discord.gg/Ust8sE22Tm"><picture><source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-discord-dark.png"><img src="https://zyperos.com/board/readme-community-discord.png" width="24%" alt="People on the ZyperOS Discord"></picture></a>
+  <a href="https://github.com/tarikbc/ZyperOS"><picture><source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-stars-dark.png"><img src="https://zyperos.com/board/readme-community-stars.png" width="24%" alt="GitHub stars"></picture></a>
+  <a href="https://github.com/tarikbc/ZyperOS/graphs/contributors"><picture><source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-contributors-dark.png"><img src="https://zyperos.com/board/readme-community-contributors.png" width="24%" alt="Contributors"></picture></a>
 </p>
 <p align="center"><sub>Counted each hour: the card images written from every release, the people on <a href="https://discord.gg/Ust8sE22Tm">the Discord</a>, and the stars and contributors here. Like ZyperOS? A star at the top of this page helps other people find it.</sub></p>
 
@@ -251,11 +251,13 @@ open "simulator/build/ZyperOS Simulator.app"
 
 ## <img src="res/web/zyper.svg" height="20" alt="">&nbsp;The name
 
-<img align="right" src="res/zyper.png" width="200" alt="Zyper, a grey miniature schnauzer, sitting on the grass with his tongue out">
+<img align="right" src="res/zyper.png" width="160" alt="Zyper, a grey miniature schnauzer, sitting on the grass with his tongue out">
 
 ZyperOS is named after **Zyper**, my dog, who passed away. He was quick, light on his feet and full of energy, and that is what this system tries to be.
 
 The name is also two words in one: **zippy** and **hyper**. Games start the moment you press A, the menus never make you wait, and the whole system is small enough to come up in about two seconds.
+
+<br clear="right">
 
 ## <img src="site/pixel/icons/folder.png" height="20" alt="">&nbsp;Credits
 
@@ -265,11 +267,13 @@ ZyperOS stands on other people's work:
 |---|---|
 | **Eric Reinsmidt** | [TortOS](https://github.com/ericreinsmidt/TortOS), [TortOS Installer](https://github.com/ericreinsmidt/TortOS-Installer), [plastron](https://github.com/ericreinsmidt/plastron) and [Diatom](https://github.com/ericreinsmidt/diatom), where ZyperOS's launcher, installer, Linux and emulator started. His code in ZyperOS keeps his copyright and notices. |
 | **[ROCKNIX](https://github.com/ROCKNIX/distribution)** | The RK3326 kernel patches, the Pixel 2's, the R36S's and the BatleXP G350's device trees, the U-Boot setup and the DDR clock driver |
+| **[ArkOS](https://github.com/christianhaitian/arkos)** by christianhaitian | The Powkiddy RGB20S's screen driver, from [ArkOS's kernel](https://github.com/christianhaitian/linux) |
 | **Allwinner**, through **Creality**'s [Sonic Pad SDK](https://github.com/CrealityTech/sonic_pad_os) | The A133's Linux and its drivers, which the TrimUI Brick and the Smart Pro run on |
 | **[Knulli](https://github.com/knulli-cfw/knulli-linux)** | The copies of TrimUI's GPU libraries and Wi-Fi firmware that ZyperOS Installer puts on their cards |
 | **[PocketForge](https://github.com/pocketforge-os/gpu-km-tsp)** | The A133 port of the GPU's DDK 1.19 kernel driver |
 | **[PortMaster](https://portmaster.games)** | The ports and the runtimes they run on |
 | **[plorpOS](https://github.com/thwonp/plorpOS)** by Thwonp | The DSperate libretro wrapper and the FAKE-08 patches |
+| **[Deadstation Portable](https://github.com/tyrannotorus/emulator-deadstation-portable)** by tyrannotorus | Four of its ARM64 speedups in the PSP core: the JIT's block layout, more of the VFPU compiled, the VFPU's dot product in NEON and two vertices a loop in the vertex decoder |
 | **congusbongus** (Napping on a Cloud), **Zane Little Music** (Apple Cider, Hush Hamlet), **HydroGene** (Truth), **Spring Spring** (Scheatt), **TAD** (Ice Cave), **John Oestmann** (Starfall Island), **nene** (Leap), **LordZintick** (The Arplands) and **Joth** (Bossa Nova) | The free 8-bit tracks a fresh card plays as its menu music, all given away under CC0 on [OpenGameArt](https://opengameart.org) |
 | **The libretro core authors**, ScummVM's, YabaSanshiro's and FreeJ2ME-Plus's among them | The emulators that do the real work, each under its own license |
 | **[OpenBOR](https://github.com/DCurrent/openbor)**, by Senile Team and the OpenBOR Team | The OpenBOR shelf |

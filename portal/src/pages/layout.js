@@ -1,12 +1,12 @@
 // The frame of every Board page: the site's header, the Board's style sheet.
 import { html, raw, htmlResponse } from "../http.js";
-import { HEADER_HTML, HEADER_CSS } from "../gen/header.js";
+import { HEADER_HTML, HEADER_CSS, HEADER_WORDS } from "../gen/header.js";
 import { CLIENT } from "../gen/i18n-keys.js";
 import { zyper } from "./zyper.js";
 import { ASSET_V } from "../gen/assets.js";
 import { context } from "../ctx.js";
 import { px } from "./pixel.js";
-import { tr, tk, trIn, lang, LANGS, CATALOGS } from "../i18n.js";
+import { tr, tk, lang, LANGS, CATALOGS } from "../i18n.js";
 
 // The Board's own header under the site's: Zyper and Board, where you are,
 // then To review (maintainers), Updates and you, or Sign in; Zyper at the
@@ -23,21 +23,20 @@ ${person ? html`<a href="/board/updates" class="bell" aria-label="${person.unrea
 <span class="corner">${zyper("", "tiny")}</span></nav>`;
 }
 
-// The site's header in a language: its links' words and the home link's name
-const SITE_WORDS = [tk("Explore"), tk("Guide"), tk("Handhelds"), tk("Blog"), tk("Support"), tk("Download"), tk("Menu"), tk("ZyperOS home"), tk("Close"), tk("Site")];
+// The site's header in a language, in the site's own words (HEADER_WORDS,
+// from site/i18n by tools/gen-header.mjs): its links, its labels, and the
+// menu button's two words, which site/header.js reads from #page-words
 const headers = new Map();
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function siteHeader(code) {
-  if (code === "en") return HEADER_HTML;
+  const words = HEADER_WORDS[code];
+  if (!words) return HEADER_HTML;
   if (!headers.has(code)) {
     let h = HEADER_HTML;
-    for (const w of SITE_WORDS) {
-      const to = trIn(code, w).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-      h = h.split(`>${w}<`).join(`>${to}<`).split(`>${w} <`).join(`>${to} <`).split(`aria-label="${w}"`).join(`aria-label="${to}"`);
-    }
-    // site/header.js reads the toggle's two words from these
-    const attr = w => trIn(code, w).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    h = h.replace('class="zy-site-header__toggle"', `class="zy-site-header__toggle" data-menu-label="${attr("Menu")}" data-close-label="${attr("Close")}"`);
-    headers.set(code, h);
+    for (const [w, to] of Object.entries(words))
+      h = h.split(`>${w}<`).join(`>${esc(to)}<`).split(`>${w} <`).join(`>${esc(to)} <`).split(`aria-label="${w}"`).join(`aria-label="${esc(to)}"`);
+    const page = JSON.stringify({ Menu: words.Menu, Close: words.Close }).replace(/</g, "\\u003c");
+    headers.set(code, `${h}\n<script type="application/json" id="page-words">${page}</script>`);
   }
   return headers.get(code);
 }

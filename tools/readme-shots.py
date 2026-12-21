@@ -178,8 +178,15 @@ SHOTS={
     # themes small (DESIGN.md 11.3, 11.42)
     'display':('demo','PS1',['--menu-tab','1','--menu','Theme']),
     'theme':('demo','PS1',['--look-page','theme','0']),
+    # The Game Boy's Border list (DESIGN.md 11.59), at Sharp Pixels, with
+    # Handheld under the cursor and a picture of the player's own on the card,
+    # so Your Own is in it (the blog's Border guide)
+    'border':('demo','GB',['--screen','games','--menu','Border','--press','a','--pick-en','Handheld']),
     'mp4':('media','MP4',['--screen','games']),
     'nowplaying':('demo','MP4',['--nowplaying','0','0','83']),
+    # The same song in the Cassette look, its tape filling the screen: the
+    # landing page's music section shows it on each handheld (tools/build-<id>-model.py)
+    'nowplaying-cassette':('demo','MP4',['--nowplaying','0','0','83','--np-look','cassette']),
     'hare':('demo','PS1',['--hare','http://192.168.1.42','1 connected','Tobu Tobu Girl.gb']),
     # Wi-Fi File Transfer's way in (DESIGN.md 11.35): the address, the name
     # and the PIN at full size until someone signs in
@@ -315,7 +322,7 @@ SHOT_FAVS={'shelf':[('PS1',FOCUS+'.chd'),('PS1',GAMES[1]+'.chd')],
                         ('NES','Super Mario Bros. 3 (USA).nes'),('DC','Jet Grind Radio (USA).chd')]}
 # The game a shot's shelf opens on, where it is not its system's own (below)
 # MP4's on the film, between an album and the book, so its three kinds show
-SHOT_FOCUS={'ports-menu':'Star Farm.sh','ports-controls':'Star Farm.sh','mp4':'Videos',
+SHOT_FOCUS={'border':'Tetris (World).gb','ports-menu':'Star Farm.sh','ports-controls':'Star Farm.sh','mp4':'Videos',
             'folders':'Commercial Owned','list':'Commercial Owned','grid':'Commercial Owned',
             'grid-favorites':'Sonic The Hedgehog 2 (USA).md',
             'folder-inside':'Commercial Owned/Golden Sun (USA).gba',
@@ -596,7 +603,19 @@ def media_card(card,art=None,manifest=None):
 # A shot's settings in the handheld's own database (userdata/zyperos.db, as
 # the launcher's db_dev keeps them), there only while it is taken
 SHOT_OWN_LIB={'controls-tab'}   # shots that write the library, on one of their own
-SHOT_SETTINGS={'gamemenu-shader':{'shader.PS1':'shimmerless'}}
+SHOT_SETTINGS={'gamemenu-shader':{'shader.PS1':'shimmerless'},
+               'border':{'display.GB':'integer','display_source.GB':'160x144','display_shape.GB':'1.11111'}}
+# A shot's picture of the player's own on its card, made before it and taken
+# away after: Border's Your Own (src/border.h) is in the list only when the
+# system's Borders/ folder has one
+SHOT_BORDER={'border':'Borders/Game Boy/Waves.png'}
+
+def border_png(path):
+    """Ours, for Your Own: diagonal bands in two blues round a plain middle"""
+    path.parent.mkdir(parents=True,exist_ok=True)
+    rows=[[(28,36,64) if 40<=x<280 and 24<=y<216 else ((60,98,168) if ((x+y)//12)%2 else (44,72,132))
+           for x in range(320)] for y in range(240)]
+    png_rgb(path,320,240,rows)
 
 def set_settings(card,settings,on):
     """A shot's settings (SHOT_SETTINGS) into the handheld's database, or out"""
@@ -1050,6 +1069,7 @@ def main():
                 if backdrop and name in BACKDROP: command+=['--backdrop',str(backdrop)]
                 set_favs(card,SHOT_FAVS.get(name,[]),True)
                 set_settings(card,SHOT_SETTINGS.get(name),True)
+                if name in SHOT_BORDER: border_png(card/SHOT_BORDER[name])
                 shot_env=pm_env(env_for(card),name,temporary)
                 if name in SHOT_OWN_LIB:
                     lib=Path(tempfile.mkdtemp(prefix='shot-lib-',dir=temporary));shot_env['ZYPEROS_SHARED']=str(lib)
@@ -1057,6 +1077,11 @@ def main():
                                       stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
                 set_favs(card,SHOT_FAVS.get(name,[]),False)
                 set_settings(card,SHOT_SETTINGS.get(name),False)
+                if name in SHOT_BORDER:
+                    (card/SHOT_BORDER[name]).unlink()
+                    for folder in (card/SHOT_BORDER[name]).parents:
+                        if folder==card: break
+                        folder.rmdir()
                 (dest/(name+'.log')).write_text(result.stdout)
                 if result.returncode and not (name in CORNER_OWN and CORNER_OWN[name] in result.stdout):
                     raise RuntimeError(f'{theme}/{name}: {result.stdout}')
