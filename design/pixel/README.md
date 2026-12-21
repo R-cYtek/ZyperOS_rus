@@ -9,7 +9,7 @@ cells, Zyper's palette, and one cell of outline round a thing.
 
 A sprite is a text file of rows, one letter a cell. The letters are
 [palette.txt](palette.txt)'s, and the colors named there in capitals are
-Zyper's own, from `tools/zyperdef.py`, so the things beside him match him.
+Zyper's own, from `design/tools/zyperdef.py`, so the things beside him match him.
 `.` is empty. A line that starts with `#` is a note.
 
 ```
@@ -30,36 +30,36 @@ Zyper's own, from `tools/zyperdef.py`, so the things beside him match him.
 |---|---|---|
 | `glyphs/` | small icons in the text's color: bug, idea, bell, find, term, check... | the Board's `px()` |
 | `toys/` | the pack's toys and marks: bone, ball, frisbee, lock... | the Board's pack page |
-| `things/` | colored things: a laptop, the five steps of a Board item | `tools/board-art.py` scenes |
+| `things/` | colored things: a laptop, the five steps of a Board item | `design/tools/board-art.py` scenes |
 
 Zyper himself is not here. His head is a shape that the launcher poses (the
-tilt, the tongue, a blink), so `tools/zyperdef.py` stays his definition, and
-`tools/genzyper.py` draws him for every place (`res/web/zyper*.svg`,
+tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, and
+`design/tools/genzyper.py` draws him for every place (`res/web/zyper*.svg`,
 `src/zypermark.h`). The tools here read his head from `res/web/zyper.svg`.
 
 ## Who reads it
 
 - **The Board**: `portal/tools/gen-header.mjs` makes `glyphs/` and `toys/`
   into `portal/src/gen/pixel.js` on every build and test.
-- **The site and the blog**: `tools/board-art.py` draws scenes and icons from
+- **The site and the blog**: `design/tools/board-art.py` draws scenes and icons from
   `things/` (`portal/public/board/dev-art.svg`, `res/readme/board-step-*.png`).
   `--check` fails when they are stale.
-- **The launcher**: `tools/pixelart.py c NAMES...` writes a C header of the
+- **The launcher**: `design/tools/pixelart.py c NAMES...` writes a C header of the
   sprites and the palette, `PIXEL_<FOLDER>_<NAME>` with its `_W` and `_H`:
 
   ```bash
-  python3 tools/pixelart.py c glyphs/bug toys/bone > src/pixelart.h
+  python3 design/tools/pixelart.py c glyphs/bug toys/bone > src/pixelart.h
   ```
 
   Commit the header with the code that first draws from it.
 
-`tools/pixelart.py` is the one reader: it loads a sprite, adds the outline,
+`design/tools/pixelart.py` is the one reader: it loads a sprite, adds the outline,
 and writes SVG, PNG or C.
 
 ## Adding a sprite
 
 1. Draw it as a `.txt` in the folder it belongs to, with the palette's
    letters.
-2. Use it: `px("name")` on the Board, a scene in `tools/board-art.py`, or a
+2. Use it: `px("name")` on the Board, a scene in `design/tools/board-art.py`, or a
    header for the launcher.
 3. Run the tool that draws it, and commit what it writes.

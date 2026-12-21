@@ -1,4 +1,4 @@
-# The first start's line and bar. Written by tools/genfirststart.py; edit that.
+# The first start's line and bar. Written by design/tools/genfirststart.py; edit that.
 # Panel pixels, 640x480 landscape: the bar's box, every pixel bar.png
 # draws. It fills left to right: bar.png's pixels from x to the fill,
 # in its rows only; setup.png's or update.png's everywhere else.

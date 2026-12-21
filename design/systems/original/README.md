@@ -12,7 +12,7 @@ The gallery includes all 61 designs, pause, and a dark background.
 It starts paused when the system requests reduced motion.
 
 ```sh
-python3 -m http.server 8881 --bind 127.0.0.1 --directory res/system-art/original
+python3 -m http.server 8881 --bind 127.0.0.1 --directory design/systems/original
 ```
 
 Then open `http://127.0.0.1:8881/gallery.html`.
@@ -77,7 +77,7 @@ Run `ZyperArtExporter.batch(keys)` on `index.html` through the browser tool.
 Save its JSON result, then run:
 
 ```sh
-python3 tools/systemart-original-pack.py /path/to/export.json
+python3 design/tools/systemart-original-pack.py /path/to/export.json
 /usr/bin/python3 tools/systemart-original-check.py
 /usr/bin/python3 tools/systemart-symbol-pixels-check.py
 ```
@@ -108,7 +108,7 @@ Its two poses, 400 ms each, lift the top cartridge off the stack.
 Its name is not `collections.py`, which would hide Python's own `collections` module from the script.
 
 ```sh
-/usr/bin/python3 res/system-art/original/placeholders/collections-card.py res/system-art/original/animations
+/usr/bin/python3 design/systems/original/placeholders/collections-card.py design/systems/original/animations
 ```
 
 Screenshots (`SCREENSHOTS`), the home's group of the Screenshot hotkey's pictures, is another, made the same way.
@@ -116,7 +116,7 @@ Screenshots (`SCREENSHOTS`), the home's group of the Screenshot hotkey's picture
 Its two poses, 400 ms each, fire the camera's flash.
 
 ```sh
-/usr/bin/python3 res/system-art/original/placeholders/screenshots-card.py res/system-art/original/animations
+/usr/bin/python3 design/systems/original/placeholders/screenshots-card.py design/systems/original/animations
 ```
 
 The SG-1000 (`SG1000`) is the last.
@@ -129,8 +129,8 @@ The console's colors are the same blue-grey as the other consoles, so it shows o
 Run the script to draw it again:
 
 ```sh
-/usr/bin/python3 res/system-art/original/placeholders/sg1000.py
-/usr/bin/python3 tools/systemart.py
+/usr/bin/python3 design/systems/original/placeholders/sg1000.py
+/usr/bin/python3 design/tools/systemart.py
 ```
 
 The script writes `source/SG1000.png`, the three poses at 128 pixels, and the 256-pixel atlas and still, with every pixel doubled.
@@ -173,7 +173,7 @@ The File Transfer page and the Storage page show each card folder's still under 
 
 ## Runtime
 
-This is the launcher's system art. `tools/systemart.py` compiles it into `res/system-icons` and `src/systemart_data.h`.
+This is the launcher's system art. `design/tools/systemart.py` compiles it into `design/systems/system-icons` and `src/systemart_data.h`.
 Each design keeps its 256-pixel first pose whole, with the moving region of every pose packed under it.
 The launcher writes the region of the pose due into the first pose's texture.
 This keeps each decoded atlas under 4 MiB; the largest is 2.1 MiB.

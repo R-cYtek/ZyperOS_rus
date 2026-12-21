@@ -364,7 +364,7 @@ def signed_in(page, server, path='roms'):
 
 # EmulationStation's layouts beside ZyperOS's own (DESIGN.md 11.40), with
 # pictures a browser draws: the shelf's own pixel art and a photo
-ES_PNG = ROOT / 'res/system-icons/NDS.png'
+ES_PNG = ROOT / 'design/systems/system-icons/NDS.png'
 ES_JPG = ROOT / 'res/readme/zyper-photo.jpg'
 ES_LIST = '''<?xml version="1.0"?>
 <gameList>

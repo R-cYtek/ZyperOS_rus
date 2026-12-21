@@ -1,6 +1,6 @@
 /* ZyperOS mock kit: the handheld's screens and components as HTML.
  *
- * Needs tokens.js (window.ZYPER_TOKENS, written by tools/designdef.py) and
+ * Needs tokens.js (window.ZYPER_TOKENS, written by design/tools/designdef.py) and
  * kit.css, and the Zyper symbol (#zyper) in the page - tools/mockpage.py puts
  * all three in. Everything is drawn in the launcher's 1024x768 units from the
  * DESIGN.md tokens, so a mock and the handheld agree on every size, color
@@ -213,7 +213,7 @@
   }
 
   /* A DESIGN.md sound in a voice (the default when none is named), from its
-   * tones as tools/gensounds.py makes the launcher's WAVs: a rise of min(4 ms,
+   * tones as design/tools/gensounds.py makes the launcher's WAVs: a rise of min(4 ms,
    * a quarter of the tone) to its peak, an exponential fall to 1/10000 at its
    * end, and a glide over its first third. Web Audio's oscillators and ramps
    * are near that and not sample for sample; the sound lab plays the WAVs.

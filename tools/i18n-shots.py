@@ -2361,7 +2361,7 @@ def pico8_card(card):
     (card / "ZyperOS/pico8").mkdir()
     shutil.copy(ROOT / "sd/zyperos/PICO-8.sh", card / "ZyperOS/pico8/PICO-8.sh")
     for art in ("cover-light.png", "cover-dark.png", "icon.png"):
-        shutil.copy(ROOT / "res/pico8" / art, card / "ZyperOS/pico8" / art)
+        shutil.copy(ROOT / "design/illustrations/pico8" / art, card / "ZyperOS/pico8" / art)
     # fake08, the shelf's other core, as the payload has it (a stand-in file)
     (card / "ZyperOS/cores").mkdir()
     (card / "ZyperOS/cores/fake08_libretro.so").write_bytes(b"")

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The first start's line and bar, over the boot animation's loop.
 
-    make genfirststart                          res/boot/first-start/, with the
+    make genfirststart                          design/illustrations/boot/first-start/, with the
                                                 Pillow it is drawn with
-    python3 tools/genfirststart.py --check      whether it is what this draws
+    python3 design/tools/genfirststart.py --check      whether it is what this draws
                                                 (make check-genfirststart)
-    python3 tools/genfirststart.py --preview F [light]  F: the three over a loop frame
-    python3 tools/genfirststart.py --panel 720x540 DIR  the same at another panel's
+    python3 design/tools/genfirststart.py --preview F [light]  F: the three over a loop frame
+    python3 design/tools/genfirststart.py --panel 720x540 DIR  the same at another panel's
                                                 4:3 block, into DIR (not kept: the
                                                 R36S Plus's, which plastron's
                                                 make-splash-frames.py --first-start-r36splus
@@ -18,7 +18,7 @@ A card with no ZyperOS on it gets the copy the system image carries on its
 first start, and a newer system image puts its own in the same way on its
 first start after a system update. That is the ZyperOS folder, cores, ScummVM
 and all: 468 MB, about 54 s on a Pixel 2 (2026-11-06). The boot animation's
-loop (tools/genboot.py) plays all that time, Zyper panting over and over, and
+loop (design/tools/genboot.py) plays all that time, Zyper panting over and over, and
 nothing said what was happening. My pick of three (2026-11-06): the
 loop goes on, and under the lockup a line says what is happening, over a bar
 that fills as the card fills (DESIGN.md 11.20).
@@ -30,7 +30,7 @@ has begun. The bar's fill is the splash's own, from how much of the copy is
 on the card.
 
 Everything is in PANEL pixels, the GKD Pixel 2's 640x480 landscape, as
-tools/genloading.py's frames are: the splash draws straight to the panel.
+design/tools/genloading.py's frames are: the splash draws straight to the panel.
 Drawn at the launcher's 1024x768 and brought down with LANCZOS, as the boot
 frames are brought down from it, so the line is the size and weight the
 launcher's meta is on the panel.
@@ -43,7 +43,7 @@ launcher's meta is on the panel.
                  res/strings (boot.setup, boot.update; src/i18n.h), as
                  English's are: the splash shows the language MENU > Language
                  chose (DESIGN.md 11.20). Chinese in the Noto Sans SC cut
-                 (tools/cjkfont.py), the rest in Lexend. bar.png is every
+                 (design/tools/cjkfont.py), the rest in Lexend. bar.png is every
                  language's.
 
 Transparent around them: the splash lays them on the animation's ground,
@@ -57,27 +57,28 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))
 import designdef as D   # noqa: E402
 import genboot as B     # noqa: E402
 import gendrift         # noqa: E402
 import i18n             # noqa: E402
 import drawnwith        # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "res", "boot", "first-start")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "design", "illustrations", "boot", "first-start")
 
-# The Pillow these files are drawn with (tools/drawnwith.py): another
+# The Pillow these files are drawn with (design/tools/drawnwith.py): another
 # refuses to write them or compare them, and says which it needs; make
 # genfirststart runs this with PYIMG
 DRAWN_WITH = "Pillow 9.0.1, Raqm 0.7.2, HarfBuzz 3.2.0, FreeType 2.11.1"
-FONT = os.path.join(ROOT, "res", "fonts", "menu.ttf")   # Lexend Regular
+FONT = os.path.join(ROOT, "design", "fonts", "menu.ttf")   # Lexend Regular
 
 PANEL_W, PANEL_H = 640, 480
 W, H = B.W, B.H                  # the launcher's drawing space, the boot frames'
 
 # Each theme's colors (DESIGN.md 3.1), as the boot animation is in each
-# (tools/genboot.py): Salt & Pepper's in this folder, Beard's in light/, as
-# res/loading has them
+# (design/tools/genboot.py): Salt & Pepper's in this folder, Beard's in light/, as
+# design/illustrations/loading has them
 def _rgb(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 COLORS = {"dark": {name: _rgb(dark) for name, _, dark in D.COLORS},
           "light": {name: _rgb(light) for name, light, _ in D.COLORS}}
@@ -103,7 +104,7 @@ def lines(code):
 def font_for(code):
     """The face a language's line is drawn in: the UI's own for it"""
     name = i18n.FONTS.get(code, i18n.LATIN_FONTS)[0]
-    return os.path.join(ROOT, "res", "fonts", name)
+    return os.path.join(ROOT, "design", "fonts", name)
 
 
 LINES = lines("en")
@@ -146,7 +147,7 @@ def write(out):
         bar.save(os.path.join(folder, "bar.png"))
     x0, y0, x1, y1 = bar.getchannel("A").getbbox()
     with open(os.path.join(out, "first-start.txt"), "w") as f:
-        f.write("# The first start's line and bar. Written by tools/genfirststart.py; edit that.\n")
+        f.write("# The first start's line and bar. Written by design/tools/genfirststart.py; edit that.\n")
         f.write("# Panel pixels, %dx%d landscape: the bar's box, every pixel bar.png\n" % (PANEL_W, PANEL_H))
         f.write("# draws. It fills left to right: bar.png's pixels from x to the fill,\n")
         f.write("# in its rows only; setup.png's or update.png's everywhere else.\n")
@@ -168,11 +169,11 @@ def check():
     finally:
         shutil.rmtree(tmp)
     for b in bad:
-        print("check-genfirststart: res/boot/first-start/" + b, file=sys.stderr)
+        print("check-genfirststart: design/illustrations/boot/first-start/" + b, file=sys.stderr)
     if bad:
-        print("check-genfirststart: run python3 tools/genfirststart.py", file=sys.stderr)
+        print("check-genfirststart: run python3 design/tools/genfirststart.py", file=sys.stderr)
         return 1
-    print("check-genfirststart: res/boot/first-start is what tools/genfirststart.py draws")
+    print("check-genfirststart: design/illustrations/boot/first-start is what design/tools/genfirststart.py draws")
     return 0
 
 
@@ -198,7 +199,7 @@ def main():
         print(why, file=sys.stderr)
         sys.exit(2)
     x0, y0, x1, y1 = write(OUT)
-    print("res/boot/first-start (and light/): setup.png update.png bar.png first-start.txt, bar %d %d %d %d"
+    print("design/illustrations/boot/first-start (and light/): setup.png update.png bar.png first-start.txt, bar %d %d %d %d"
           % (x0, y0, x1 - x0, y1 - y0))
 
 

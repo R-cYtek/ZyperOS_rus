@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Build the TrimUI Smart Pro S in Blender: the Smart Pro's body and parts.
 
-blender --background --python tools/build-smartpros-model.py -- [--render]
+blender --background --python design/tools/build-smartpros-model.py -- [--render]
 
 TrimUI keeps the Smart Pro's body and layout, so this runs
-tools/build-smartpro-model.py with --smartpros: the same script, with what
+design/tools/build-smartpro-model.py with --smartpros: the same script, with what
 the S changes on the outside (HOME on the top edge, a shorter POWER, the
 fan's exhaust and intake on the back) and its own colour, into
-build/smartpros-model/ and site/models/smartpros.glb, its poster, thumbnail
+build/smartpros-model/ and design/handhelds/models/smartpros.glb, its poster, thumbnail
 and music picture (res/readme/smartpros/systems.png and nowplaying-cassette.png on its
 screen, or SMARTPROS_SCREEN).
 """

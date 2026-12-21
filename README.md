@@ -59,19 +59,19 @@ ZyperOS runs from a microSD card, with the same menus on each handheld, drawn fo
 
 <table>
 <tr>
-<td align="center" width="33%"><a href="https://zyperos.com/handhelds/gkd-pixel-2/"><img src="site/models/pixel2-thumb.png" height="140" alt="A green GKD Pixel 2 showing the ZyperOS home"><br><b>GKD Pixel 2</b></a><br><sub>Where ZyperOS began · Wi-Fi with a USB adapter</sub></td>
-<td align="center" width="33%"><a href="https://zyperos.com/handhelds/trimui-brick/"><img src="site/models/brick-thumb.png" height="140" alt="A TrimUI Brick showing the ZyperOS home"><br><b>TrimUI Brick</b></a><br><sub>Wi-Fi built in · leaves its own storage alone</sub></td>
-<td align="center" width="33%"><a href="https://zyperos.com/handhelds/trimui-brick-pro/"><img src="site/models/brickpro-thumb.png" height="140" alt="A TrimUI Brick Pro showing the ZyperOS home"><br><b>TrimUI Brick Pro</b></a><br><sub>Two sticks · runs the Brick's card</sub></td>
+<td align="center" width="33%"><a href="https://zyperos.com/handhelds/gkd-pixel-2/"><img src="design/handhelds/models/pixel2-thumb.png" height="140" alt="A green GKD Pixel 2 showing the ZyperOS home"><br><b>GKD Pixel 2</b></a><br><sub>Where ZyperOS began · Wi-Fi with a USB adapter</sub></td>
+<td align="center" width="33%"><a href="https://zyperos.com/handhelds/trimui-brick/"><img src="design/handhelds/models/brick-thumb.png" height="140" alt="A TrimUI Brick showing the ZyperOS home"><br><b>TrimUI Brick</b></a><br><sub>Wi-Fi built in · leaves its own storage alone</sub></td>
+<td align="center" width="33%"><a href="https://zyperos.com/handhelds/trimui-brick-pro/"><img src="design/handhelds/models/brickpro-thumb.png" height="140" alt="A TrimUI Brick Pro showing the ZyperOS home"><br><b>TrimUI Brick Pro</b></a><br><sub>Two sticks · runs the Brick's card</sub></td>
 </tr>
 <tr>
-<td align="center"><a href="https://zyperos.com/handhelds/trimui-smart-pro/"><img src="site/models/smartpro-thumb.png" height="140" alt="A TrimUI Smart Pro showing the ZyperOS home"><br><b>TrimUI Smart Pro</b></a><br><sub>Its 16:9 screen, both sticks</sub></td>
-<td align="center"><a href="https://zyperos.com/handhelds/trimui-smart-pro-s/"><img src="site/models/smartpros-thumb.png" height="140" alt="A TrimUI Smart Pro S showing the ZyperOS home"><br><b>TrimUI Smart Pro S</b></a><br><sub>Allwinner A523 · Bluetooth and rumble</sub></td>
-<td align="center"><a href="https://zyperos.com/handhelds/r36s/"><img src="site/models/r36s-thumb.png" height="140" alt="A white R36S showing the ZyperOS home"><br><b>R36S and its family</b></a><br><sub>R36S Plus, R36XX, R36H, R46H and the clone boards</sub></td>
+<td align="center"><a href="https://zyperos.com/handhelds/trimui-smart-pro/"><img src="design/handhelds/models/smartpro-thumb.png" height="140" alt="A TrimUI Smart Pro showing the ZyperOS home"><br><b>TrimUI Smart Pro</b></a><br><sub>Its 16:9 screen, both sticks</sub></td>
+<td align="center"><a href="https://zyperos.com/handhelds/trimui-smart-pro-s/"><img src="design/handhelds/models/smartpros-thumb.png" height="140" alt="A TrimUI Smart Pro S showing the ZyperOS home"><br><b>TrimUI Smart Pro S</b></a><br><sub>Allwinner A523 · Bluetooth and rumble</sub></td>
+<td align="center"><a href="https://zyperos.com/handhelds/r36s/"><img src="design/handhelds/models/r36s-thumb.png" height="140" alt="A white R36S showing the ZyperOS home"><br><b>R36S and its family</b></a><br><sub>R36S Plus, R36XX, R36H, R46H and the clone boards</sub></td>
 </tr>
 <tr>
-<td align="center"><a href="https://zyperos.com/handhelds/batlexp-g350/"><img src="site/models/g350-thumb.png" height="140" alt="A BatleXP G350 showing the ZyperOS home"><br><b>BatleXP G350</b></a><br><sub>Two sticks and rumble</sub></td>
-<td align="center"><a href="https://zyperos.com/handhelds/powkiddy-rgb20s/"><img src="site/models/rgb20s-thumb.png" height="140" alt="A Powkiddy RGB20S showing the ZyperOS home"><br><b>Powkiddy RGB20S</b></a><br><sub>Runs the R36S's card · rumble</sub></td>
-<td align="center"><a href="https://zyperos.com/handhelds/anbernic-rg35xx-sp/"><img src="site/models/rg35xxsp-thumb.png" height="140" alt="An Anbernic RG35XX SP, open, showing the ZyperOS home"><br><b>Anbernic RG35XX SP</b></a><br><sub>A clamshell · Wi-Fi built in</sub></td>
+<td align="center"><a href="https://zyperos.com/handhelds/batlexp-g350/"><img src="design/handhelds/models/g350-thumb.png" height="140" alt="A BatleXP G350 showing the ZyperOS home"><br><b>BatleXP G350</b></a><br><sub>Two sticks and rumble</sub></td>
+<td align="center"><a href="https://zyperos.com/handhelds/powkiddy-rgb20s/"><img src="design/handhelds/models/rgb20s-thumb.png" height="140" alt="A Powkiddy RGB20S showing the ZyperOS home"><br><b>Powkiddy RGB20S</b></a><br><sub>Runs the R36S's card · rumble</sub></td>
+<td align="center"><a href="https://zyperos.com/handhelds/anbernic-rg35xx-sp/"><img src="design/handhelds/models/rg35xxsp-thumb.png" height="140" alt="An Anbernic RG35XX SP, open, showing the ZyperOS home"><br><b>Anbernic RG35XX SP</b></a><br><sub>A clamshell · Wi-Fi built in</sub></td>
 </tr>
 </table>
 
@@ -251,7 +251,7 @@ open "simulator/build/ZyperOS Simulator.app"
 
 ## <img src="res/web/zyper.svg" height="20" alt="">&nbsp;The name
 
-<img align="right" src="res/zyper.png" width="160" alt="Zyper, a grey miniature schnauzer, sitting on the grass with his tongue out">
+<img align="right" src="design/brand/zyper-photo.png" width="160" alt="Zyper, a grey miniature schnauzer, sitting on the grass with his tongue out">
 
 ZyperOS is named after **Zyper**, my dog, who passed away. He was quick, light on his feet and full of energy, and that is what this system tries to be.
 

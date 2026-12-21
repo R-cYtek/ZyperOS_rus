@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Render ZyperOS's boot animation: the name wakes Zyper up.
 
-Run from the repo root:  python3 tools/genboot.py   (or make boot)
-                         python3 tools/genboot.py --light   Beard's frames only
-                         python3 tools/genboot.py --smartpro   the Smart Pro's
-                         python3 tools/genboot.py --r36splus   the R36S Plus's, both themes
-                         python3 tools/genboot.py --r46h   the R46H's, both themes
+Run from the repo root:  python3 design/tools/genboot.py   (or make boot)
+                         python3 design/tools/genboot.py --light   Beard's frames only
+                         python3 design/tools/genboot.py --smartpro   the Smart Pro's
+                         python3 design/tools/genboot.py --r36splus   the R36S Plus's, both themes
+                         python3 design/tools/genboot.py --r46h   the R46H's, both themes
 
 Output: its PNG frames in build/boot-frames (1024x768, 60 fps) with
-build/boot-frames/loop.txt, and res/boot/zyperos-fly.mp4, the intro and the
+build/boot-frames/loop.txt, and design/illustrations/boot/zyperos-fly.mp4, the intro and the
 loop once, H.264. plastron's scripts/make-splash-frames.py takes either, and
 prefers the PNG folder, where the flat ground stays cheap.
 
@@ -32,7 +32,7 @@ repeats the one before as nothing, and the splash file stays near 0.9 MB.
 Motion follows DESIGN.md section 8: the interface's curves for the word (the
 pen's smoothstep), and Zyper's own moves (8.3: hop, tilt, tongue), the only
 thing allowed to overshoot and settle. The head, the word and the colors are
-tools/zyperdef.py's, the word drawn through tools/genzyper.py's PIL routines,
+design/tools/zyperdef.py's, the word drawn through design/tools/genzyper.py's PIL routines,
 so this cannot drift from the README's lockup or from src/zypermark.h. The
 word is drawn at 3x and downsampled with LANCZOS: PIL's rasterizer has no
 antialiasing of its own.
@@ -64,8 +64,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zyperdef as Z   # noqa: E402
 import genzyper as G   # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_DIR = os.path.join(ROOT, "res", "boot")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT_DIR = os.path.join(ROOT, "design", "illustrations", "boot")
 TMP_DIR = os.path.join(ROOT, "build", "boot-frames")
 # The animation in each theme (DESIGN.md 3.1): plastron's splash plays the one
 # the card's Appearance asks for (DESIGN.md 11.21). Salt & Pepper's is the
@@ -73,7 +73,7 @@ TMP_DIR = os.path.join(ROOT, "build", "boot-frames")
 # cap's dark and the Z in accent-ink (tools/zyperdef.word_colors, the
 # README's light lockup), and
 # Zyper with the focus-small shadow of DESIGN.md 7 under him, as the light
-# loading loop has it (tools/genloading.py): on Beard's ground his beard and
+# loading loop has it (design/tools/genloading.py): on Beard's ground his beard and
 # brows are nearly its own color, and the shadow gives him his edge.
 THEMES = {
     "dark": dict(ground=Z.BG, on_dark=True, dir=TMP_DIR),
@@ -279,7 +279,7 @@ def zyper(pose, size, scale, cell, bob=None):
 def shadow(pose, alpha, size, scale, cell):
     """Beard's focus-small shadow: his silhouette where he rests (no bob),
     lowered and blurred, ink at its alpha; softer and lighter as a hop lifts
-    him off the page, as tools/genloading.py's"""
+    him off the page, as design/tools/genloading.py's"""
     lift = max(0.0, Z.jround(pose.get("bob", 0.0) * scale / cell) * cell / scale)
     sil = zyper(pose, size, scale, cell, bob=0.0).getchannel("A")
     moved = Image.new("L", sil.size, 0)

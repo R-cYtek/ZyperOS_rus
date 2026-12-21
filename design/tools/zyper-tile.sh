@@ -1,4 +1,4 @@
-# Zyper's head on a tile, the app and site icons' picture, for tools/site-art.sh
+# Zyper's head on a tile, the app and site icons' picture, for design/tools/site-art.sh
 # and installer/tools/icons.sh, which source this. Chrome draws each size on
 # its own, so the head's cells are whole pixels at every size that has room
 # for them.
@@ -8,7 +8,7 @@
 #
 # INSET, RADIUS and HEAD are 1024ths of the side: the tile's margin and its
 # corners' radius (0 0: a full-bleed square), and the most of the side the
-# head's square may take. The head is res/readme/icon.svg's (32 cells) where
+# head's square may take. The head is design/brand/icon.svg's (32 cells) where
 # its cells can be 2 pixels or more; else res/web/icon.svg's (16 cells) where
 # a pixel or more a cell fills 85% of that room; else, where no whole cell
 # fits (16 and 24 pixels), the 16 cells' tile drawn at 1024 and brought down
@@ -60,7 +60,7 @@ EOF
 }
 
 zyper_tile() {
-	zt_big=$ZYPER_ROOT/res/readme/icon.svg
+	zt_big=$ZYPER_ROOT/design/brand/icon.svg
 	zt_small=$ZYPER_ROOT/res/web/icon.svg
 	zt_room=$(( $1 * $4 / 1024 ))
 	zt_draw=$1

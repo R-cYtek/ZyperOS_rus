@@ -8,8 +8,8 @@ from pathlib import Path
 import re
 import struct
 
-ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / 'res/system-art/original/animations'
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = ROOT / 'design/systems/original/animations'
 KEY = re.compile(r'[A-Z0-9_]{1,32}\Z')
 
 

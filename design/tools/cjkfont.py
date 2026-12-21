@@ -2,7 +2,7 @@
 """The Chinese and Japanese UI's fonts: Noto Sans SC and JP cut to what
 ZyperOS writes.
 
-    python3 tools/cjkfont.py DIR     res/fonts/zh-menu.otf, zh-title.otf,
+    python3 design/tools/cjkfont.py DIR     design/fonts/zh-menu.otf, zh-title.otf,
                                      ja-menu.otf and ja-title.otf from
                                      DIR/NotoSansSC-Regular.otf, -Bold.otf,
                                      NotoSansJP-Regular.otf and -Bold.otf
@@ -33,7 +33,7 @@ a character its cut lacks, and says to run this.
 
 The sources are Google's Noto Sans SC 2.002 and Noto Sans JP 2.001
 (github.com/notofonts/noto-cjk, the Google Fonts static cuts), under the SIL
-Open Font License 1.1, res/fonts/OFL-NotoSansSC.txt and
+Open Font License 1.1, design/fonts/OFL-NotoSansSC.txt and
 OFL-NotoSansJP.txt. They are not kept here: DIR is wherever a copy is.
 """
 import os
@@ -41,10 +41,11 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))
 import i18n  # noqa: E402
 
 ROOT = i18n.ROOT
-OUT = os.path.join(ROOT, "res", "fonts")
+OUT = os.path.join(ROOT, "design", "fonts")
 # Each cut: its files from the sources, and the encoding rows of its
 # language's common characters (the first byte's range, as EUC writes them)
 CUTS = {
@@ -98,7 +99,7 @@ def main():
                                    "--text-file=" + text, "--output-file=" + os.path.join(OUT, out),
                                    "--no-hinting", "--layout-features=kern",
                                    "--name-IDs=*", "--name-legacy", "--name-languages=*"])
-            print("res/fonts/%s: %d KB" % (out, os.path.getsize(os.path.join(OUT, out)) // 1024))
+            print("design/fonts/%s: %d KB" % (out, os.path.getsize(os.path.join(OUT, out)) // 1024))
 
 
 if __name__ == "__main__":

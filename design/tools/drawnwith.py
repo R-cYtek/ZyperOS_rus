@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """The Pillow a generator's committed files are drawn with, for the
-generators whose files are drawn text (tools/genbootslow.py,
+generators whose files are drawn text (design/tools/genbootslow.py,
 genfirststart.py, genloading.py, genclosed.py).
 
 Another Pillow draws other pixels at the letters' edges with the same

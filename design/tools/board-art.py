@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The Board's pixel scenes, from res/pixel/ (tools/pixelart.py reads it).
+"""The Board's pixel scenes, from design/pixel/ (design/tools/pixelart.py reads it).
 
-Zyper's head is res/web/zyper.svg as tools/genzyper.py draws it; the things
-beside him are res/pixel/things/, each with the one cell of outline round it
+Zyper's head is res/web/zyper.svg as design/tools/genzyper.py draws it; the things
+beside him are design/pixel/things/, each with the one cell of outline round it
 that he has (DESIGN.md 10.1). Writes:
 
     portal/public/board/dev-art.svg     For developers: Zyper at his laptop
-    portal/public/board/rank-*.svg      each rank's mark (res/pixel/ranks/):
+    portal/public/board/rank-*.svg      each rank's mark (design/pixel/ranks/):
                                         pup, barker, fetcher, tracker, guard,
                                         leader
     res/readme/board-step-*.png         the blog's five steps of an item:
@@ -15,8 +15,8 @@ that he has (DESIGN.md 10.1). Writes:
 The PNGs are transparent, 3 px a cell, crisp on the blog's light and dark
 grounds.
 
-    python3 tools/board-art.py            write them
-    python3 tools/board-art.py --check    fail if what is written is stale
+    python3 design/tools/board-art.py            write them
+    python3 design/tools/board-art.py --check    fail if what is written is stale
 
 Run it again after a sprite or Zyper's head changes, and commit what it
 writes.
@@ -42,7 +42,7 @@ def zyper():
     c = [["."] * w for _ in range(h)]
     for fill, d in re.findall(r'<path fill="(#[0-9A-Fa-f]{6})" d="([^"]+)"', text):
         if fill.lower() not in letter:
-            raise SystemExit(f"board-art: Zyper's {fill} is not in res/pixel/palette.txt")
+            raise SystemExit(f"board-art: Zyper's {fill} is not in design/pixel/palette.txt")
         for x, y, n in re.findall(r"M(\d+) (\d+)h(\d+)", d):
             for i in range(int(n)):
                 c[int(y)][int(x) + i] = letter[fill.lower()]
@@ -68,7 +68,7 @@ def main():
         else:
             path.write_bytes(data)
     if stale:
-        raise SystemExit("board-art: stale, run tools/board-art.py: " + ", ".join(stale))
+        raise SystemExit("board-art: stale, run design/tools/board-art.py: " + ", ".join(stale))
     print("board-art: " + ("up to date" if check else "dev-art.svg and the blog's board-step-*.png"))
 
 

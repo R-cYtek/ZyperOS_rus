@@ -8,7 +8,7 @@ circuit in place of its lime label. Each icon is written at
 4 video pixels an art pixel, site/pixel/icons/<name>.png, and the page shows
 it at half that size.
 
-    python3 tools/site-pixel-icons.py [--sheet OUT.png]
+    python3 design/tools/site-pixel-icons.py [--sheet OUT.png]
 
 Needs Pillow. Run it again after an icon changes, and commit what it writes.
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 N = 20
 class G:
     def __init__(s, n=N): s.n=n; s.g=[['.']*n for _ in range(n)]

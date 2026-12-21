@@ -1,5 +1,5 @@
-# One letter a color, for every sprite in res/pixel/. A color named in
-# capitals is Zyper's own, from tools/zyperdef.py, so his head and the things
+# One letter a color, for every sprite in design/pixel/. A color named in
+# capitals is Zyper's own, from design/tools/zyperdef.py, so his head and the things
 # beside him never drift apart; the rest are written here.
 #
 # letter  color   what it is for

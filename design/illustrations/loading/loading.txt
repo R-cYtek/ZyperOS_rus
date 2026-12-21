@@ -1,4 +1,4 @@
-# Zyper's loading loop. Written by tools/genloading.py; edit that.
+# Zyper's loading loop. Written by design/tools/genloading.py; edit that.
 loop bounce
 frames 12
 fps 12

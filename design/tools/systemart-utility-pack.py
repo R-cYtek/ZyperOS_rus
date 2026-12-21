@@ -7,7 +7,7 @@ from pathlib import Path
 import struct
 import sys
 
-ROOT=Path(__file__).resolve().parents[1]/'res/system-art/original'
+ROOT=Path(__file__).resolve().parents[2]/'design/systems/original'
 SIZES={
     'portmaster-icon.png':(256,256),
     'portmaster-cover-light.png':(512,656),

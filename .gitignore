@@ -26,7 +26,7 @@ __pycache__/
 .DS_Store
 ._*
 
-# Copied in from res/fonts at deploy and payload time so the browser can ask
+# Copied in from design/fonts at deploy and payload time so the browser can ask
 # for /web/menu.ttf and /web/title.ttf - one copy in the repo, two on the card.
 /res/web/menu.ttf
 /res/web/title.ttf
@@ -42,7 +42,7 @@ __pycache__/
 /docs/design/mock/portal.js
 
 # Design labs: a page built on the mock kit to pick one design, thrown away
-# once DESIGN.md has the pick. Only the kit in docs/design/mock is kept.
+# once DESIGN.md has the pick. Only the kit in design/mock is kept.
 /docs/design/mock/*lab*.html
 
 # Design specs and plans stay on my computer, not in the repo

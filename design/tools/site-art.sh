@@ -11,17 +11,17 @@
 #   site/favicon-96.png      the search-result size
 #   site/apple-touch-icon.png  180 px; iOS rounds the corners itself
 #   site/icon-192.png, site/icon-512.png  the web manifest's icons
-#                            (these three on res/readme/icon.svg, 32 cells)
+#                            (these three on design/brand/icon.svg, 32 cells)
 #   site/og.png              1200 x 630, tools/site-og.html drawn
 #   portal/public/board/og.png  the Board's, 1200 x 630, tools/board-og.html drawn
 #
-#   sh tools/site-art.sh
+#   sh design/tools/site-art.sh
 #
 # Needs Google Chrome (CHROME= names another) and ImageMagick's magick. Run it
 # again after the head, the lockup or the Spotlight screenshot changes, and
 # commit what it writes: Cloudflare Pages' build has neither tool.
 set -eu
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CHROME=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 TILE='#bef23c'
 TMP=$(mktemp -d)
@@ -37,13 +37,13 @@ shot() { # shot <html> <png> <width> <height>
 
 # The icons: the head on a full-bleed tile of the accent, in 720 of 1024 of
 # the side at most, which keeps his ears inside the circle the tile holds.
-# Each size drawn on its own by tools/zyper-tile.sh, with the most detailed
+# Each size drawn on its own by design/tools/zyper-tile.sh, with the most detailed
 # head whose cells are whole pixels there: 32 cells for the home screen's and
 # the manifest's, 16 for the search result's and the tab's 32, and the 16
 # cells brought down where no whole cell fits (16 and 48).
 ZYPER_ROOT=$ROOT
 ZYPER_TILE=$TILE
-. "$ROOT/tools/zyper-tile.sh"
+. "$ROOT/design/tools/zyper-tile.sh"
 cells=$(sed -n 's/.*viewBox="0 0 \([0-9]*\) .*/\1/p' "$ROOT/res/web/icon.svg")
 zyper_tile_svg 512 0 0 "$ROOT/res/web/icon.svg" $(( 360 / cells * cells )) >"$ROOT/site/favicon.svg"
 zyper_tile 512 0 0 720 "$ROOT/site/icon-512.png"

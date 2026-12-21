@@ -55,7 +55,7 @@ Apache License 2.0, with its notice in the file.
 
 ## The font
 
-Lexend, ZyperOS's font (`res/fonts/menu.ttf` and `title.ttf`, as
+Lexend, ZyperOS's font (`design/fonts/menu.ttf` and `title.ttf`, as
 `res/font/lexend_regular.ttf` and `lexend_semibold.ttf`), under the SIL Open
 Font License 1.1, its text in `app/src/main/assets/licenses/OFL-Lexend.txt`.
 

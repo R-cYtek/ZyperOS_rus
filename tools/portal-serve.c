@@ -10,7 +10,7 @@
  *
  * CARD holds Roms/, Music/, Bios/, Saves/ and the rest as a card does,
  * ZyperOS/systems.cfg for the consoles' colors and icons, and
- * ZyperOS/system-icons for the pictures (res/system-icons); WEB is res/web
+ * ZyperOS/system-icons for the pictures (design/systems/system-icons); WEB is res/web
  * with the two fonts beside it, as mk/payload.sh lays it out. "usb" serves
  * the page as the USB cable does: under the cable's name, USB File Transfer,
  * with SSH's line; without it the page is Wi-Fi File Transfer's. "update="

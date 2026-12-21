@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Focused checks of tools/systemart.py, the launcher's system art. Requires
+"""Focused checks of design/tools/systemart.py, the launcher's system art. Requires
 Pillow; no SDL or launcher build (the C contract needs a C compiler)."""
 import importlib.util
 import io
@@ -22,7 +22,7 @@ CELL = sa.CELL
 
 
 def export(directory, key, poses, frames, bounds=None, still=None):
-    """A design as tools/systemart-original-pack.py writes it: `poses` are
+    """A design as design/tools/systemart-original-pack.py writes it: `poses` are
     256-pixel RGBA images, `frames` (tile, ms) pairs"""
     directory.mkdir(parents=True, exist_ok=True)
     cols = min(8, len(poses))

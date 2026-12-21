@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the Singles cover: res/singles.png.
+"""Draw the Singles cover: design/illustrations/singles.png.
 
 Singles is Music/Singles, where the launcher moves songs left loose at the top
 of Music/ (src/mp4lib.h), and this is the cover it puts at
@@ -21,15 +21,15 @@ nothing at the size a cover is drawn on the shelf.
 SQUARE, 500px: MP4 draws covers square and crops anything that is not, and
 the Cover Art Archive's 500px is the size Album Art fetches.
 
-    tools/gensingles.py
+    design/tools/gensingles.py
 """
 import os
 
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONT = os.path.join(ROOT, "res", "fonts", "menu.ttf")
-OUT = os.path.join(ROOT, "res", "singles.png")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+FONT = os.path.join(ROOT, "design", "fonts", "menu.ttf")
+OUT = os.path.join(ROOT, "design", "illustrations", "singles.png")
 
 SIZE = 500
 SS = 4                              # supersample, so the circles are not ragged

@@ -6,7 +6,7 @@ saves and settings on it: the [desktop installer](../installer/README.md)'s
 steps and checks, with no computer. By [Jason3x](https://github.com/Jason3x),
 built on [EtchDroid](https://github.com/EtchDroid/EtchDroid)'s USB writer.
 
-Its screens are in ZyperOS's design ([DESIGN.md](../DESIGN.md): Lexend, the
+Its screens are in ZyperOS's design ([DESIGN.md](../design/DESIGN.md): Lexend, the
 Beard and Salt & Pepper themes, lime for what is on), at the desktop
 installer's sizes and with its motion, in the firmware's ten languages
 ([res/strings/GLOSSARY.md](../res/strings/GLOSSARY.md)).
@@ -126,7 +126,7 @@ page, and the release goes on once the test build is uninstalled.
 | `app/src/main/java/eu/depau/etchdroid/` | EtchDroid's USB writer: the write and the read-back, and its screen, which wears the installer's working and finished screens |
 | `app/src/main/assets/3d/`, `assets/zyper/` | The handhelds' posters and Zyper, the desktop page's own (`installer/tools/site-3d.py`, `installer/tools/check-design.sh`) |
 | `app/src/main/assets/installer-data.json` | What both installers know of the handhelds, written by `tools/installer-data.py` |
-| `app/src/main/res/values*/design.xml`, `ui/Design.kt` | ZyperOS's colors, and the installer's sizes and motion (the desktop page's too), written by `tools/designdef.py` |
+| `app/src/main/res/values*/design.xml`, `ui/Design.kt` | ZyperOS's colors, and the installer's sizes and motion (the desktop page's too), written by `design/tools/designdef.py` |
 
 The handhelds, the R36S's boards, the update's span, the closed files' rules
 and the Flash Drive's vendor come from one file, `installer-data.json`, which
@@ -136,7 +136,7 @@ is not what the script writes, and the desktop installer's cargo tests hold
 the same file to their tables, so a change on one side and not the other
 fails. Run `make installer-data` after a handheld, a board or a closed-file
 rule changes. The colors are the same, and so are the sizes and the motion's
-times and curves (`tools/designdef.py`'s INSTALLER table, also the desktop
+times and curves (`design/tools/designdef.py`'s INSTALLER table, also the desktop
 page's `generated:installer` block): `make design` writes them,
 `make check-design` holds them, and `installer/tools/check-design.sh` holds the
 font and the lockups to `res/`. The launcher icons are Zyper's head on lime,

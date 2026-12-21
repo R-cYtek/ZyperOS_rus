@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Zyper waits: the loading animation, his pixel head from the mark's own shapes.
 
-    make genloading                             res/loading/ and res/loading/light/,
+    make genloading                             design/illustrations/loading/ and design/illustrations/loading/light/,
                                                 with the Pillow they are drawn with
-    python3 tools/genloading.py --check         whether they are what it draws
+    python3 design/tools/genloading.py --check         whether they are what it draws
                                                 (make check-genloading)
-    python3 tools/genloading.py --preview DIR   GIFs and contact sheets of every
+    python3 design/tools/genloading.py --preview DIR   GIFs and contact sheets of every
                                                 loop in both themes, for choosing
 
 A port or a standalone emulator can take most of a minute to start (Stardew
@@ -21,7 +21,7 @@ The frames are PNGs with transparency in PANEL pixels, the GKD Pixel 2's
 640x480 landscape, not the launcher's 1024x768 drawing space: splash draws
 straight to the framebuffer. loading.txt beside them says how many, how fast
 and where. Zyper is pixel art here as everywhere (DESIGN.md 10): his head is
-tools/zyperdef.py's cells(), the launcher's own, on cells of 3 panel pixels,
+design/tools/zyperdef.py's cells(), the launcher's own, on cells of 3 panel pixels,
 the size the launcher gives a head this big, with the cell round him. Each
 cell is a square of whole pixels, so nothing is resampled, and the loop is
 seamless, its last frame leading back into its first.
@@ -30,9 +30,9 @@ Two themes (DESIGN.md 3.1), two sets of frames, the same size, so a player
 treats them alike. The launcher writes the word `light` or `dark` to
 /tmp/zyperos-theme (src/themefile.h):
 
-  dark   Salt & Pepper, res/loading/zyper-NN.png. Zyper as he was drawn, on
+  dark   Salt & Pepper, design/illustrations/loading/zyper-NN.png. Zyper as he was drawn, on
          the ground #111310; he needs nothing else (DESIGN.md 10).
-  light  Beard, res/loading/light/zyper-NN.png. The same Zyper with the
+  light  Beard, design/illustrations/loading/light/zyper-NN.png. The same Zyper with the
          focus-small shadow of DESIGN.md 7 baked in: on Beard's ground
          #e6e4da his beard and brows are nearly the ground's own color, and
          the shadow is what gives him an edge (DESIGN.md 10).
@@ -67,10 +67,10 @@ import zyperdef as Z   # noqa: E402
 import gendrift        # noqa: E402
 import drawnwith       # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "res", "loading")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "design", "illustrations", "loading")
 
-# The Pillow these files are drawn with (tools/drawnwith.py): another
+# The Pillow these files are drawn with (design/tools/drawnwith.py): another
 # refuses to write them or compare them, and says which it needs; make
 # genloading runs this with PYIMG
 DRAWN_WITH = "Pillow 9.0.1, Raqm 0.7.2, HarfBuzz 3.2.0, FreeType 2.11.1"
@@ -85,9 +85,9 @@ CORNER = (int(CORNER_UNITS[0] * PANEL_PER_UNIT + 0.5), int(CORNER_UNITS[1] * PAN
 
 # ---- the two themes ------------------------------------------------------------
 #
-# DESIGN.md 3.2 (tools/designdef.py): the roles the loading
+# DESIGN.md 3.2 (design/tools/designdef.py): the roles the loading
 # screen is drawn from, per theme. `word` is what the launcher writes to
-# /tmp/zyperos-theme, `dir` where the frames are, under res/loading/.
+# /tmp/zyperos-theme, `dir` where the frames are, under design/illustrations/loading/.
 
 THEMES = [
     #  word     name             dir      ground           text           text-dim
@@ -302,7 +302,7 @@ def arg(flag, n=1):
 
 def write(out):
     """The chosen loop's frames in both themes and loading.txt, into `out`:
-    res/loading, or a temp folder for --check"""
+    design/illustrations/loading, or a temp folder for --check"""
     cv = canvas(CHOSEN)
     _, n, fps = LOOPS[CHOSEN]
     for th in THEMES:
@@ -316,7 +316,7 @@ def write(out):
             f.save(os.path.join(folder, "zyper-%02d.png" % i), optimize=True)
     with open(os.path.join(out, "loading.txt"), "w") as f:
         f.write(
-            "# Zyper's loading loop. Written by tools/genloading.py; edit that.\n"
+            "# Zyper's loading loop. Written by design/tools/genloading.py; edit that.\n"
             "loop %s\n"
             "frames %d\n"
             "fps %d\n"
@@ -358,7 +358,7 @@ def write(out):
 
 
 def check():
-    """res/loading against a fresh drawing of it"""
+    """design/illustrations/loading against a fresh drawing of it"""
     tmp = tempfile.mkdtemp(prefix="genloading-")
     try:
         write(tmp)
@@ -367,11 +367,11 @@ def check():
     finally:
         shutil.rmtree(tmp)
     for b in bad:
-        print("check-genloading: res/loading/" + b, file=sys.stderr)
+        print("check-genloading: design/illustrations/loading/" + b, file=sys.stderr)
     if bad:
-        print("check-genloading: run python3 tools/genloading.py", file=sys.stderr)
+        print("check-genloading: run python3 design/tools/genloading.py", file=sys.stderr)
         return 1
-    print("check-genloading: res/loading is what tools/genloading.py draws")
+    print("check-genloading: design/illustrations/loading is what design/tools/genloading.py draws")
     return 0
 
 
@@ -399,7 +399,7 @@ def main():
         print(why, file=sys.stderr)
         sys.exit(2)
     cv, n, fps = write(OUT)
-    print("  res/loading, res/loading/light: %d frames each, %dx%d at %d fps, loading.txt"
+    print("  design/illustrations/loading, design/illustrations/loading/light: %d frames each, %dx%d at %d fps, loading.txt"
           % (n, cv.w, cv.h, fps))
 
 

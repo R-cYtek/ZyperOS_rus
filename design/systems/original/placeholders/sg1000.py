@@ -10,10 +10,10 @@ controller in front of it, wired to it, the way the other consoles stand.
 Three poses: at rest, then the joystick rocks left with button 1 pressed and
 right with button 2 pressed, and rests again.
 
-    python3 res/system-art/original/placeholders/sg1000.py
-    python3 res/system-art/original/placeholders/sg1000.py --preview out.png
+    python3 design/systems/original/placeholders/sg1000.py
+    python3 design/systems/original/placeholders/sg1000.py --preview out.png
 
-The first writes, under res/system-art/original:
+The first writes, under design/systems/original:
 
   source/SG1000.png             the drawing, its three poses side by side,
                                 128 square each
@@ -23,7 +23,7 @@ The first writes, under res/system-art/original:
   animations/catalogue.json     every design again, with SG1000's
   manifest.json, source-index.json  the source recorded beside the others'
 
-and tools/systemart.py then compiles it for the launcher. --preview writes
+and design/tools/systemart.py then compiles it for the launcher. --preview writes
 only a 4x enlargement to look at.
 """
 import argparse
@@ -278,7 +278,7 @@ def write_records(poses):
     (ART / source_name).write_bytes(source)
     (animations / f"{KEY}.png").write_bytes(atlas_png)
     (animations / f"{KEY}-still.png").write_bytes(still_png)
-    # The frame table, in the order tools/systemart-original-pack.py writes one
+    # The frame table, in the order design/tools/systemart-original-pack.py writes one
     meta = {
         "key": KEY, "name": NAME,
         "description": "Placeholder drawn by script: dark angular console with a red stripe and a "

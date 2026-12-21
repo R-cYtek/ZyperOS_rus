@@ -1,7 +1,7 @@
 #!/bin/sh
 # Whether the installer's page still wears ZyperOS's design, as the rest of
 # this repository has it: ui/style.css's color block against the one
-# tools/designdef.py writes into res/web/app.css (make design), and the
+# design/tools/designdef.py writes into res/web/app.css (make design), and the
 # fonts and Zyper marks in ui/ against res/, and the 3D handhelds in ui/3d
 # against site/ (tools/site-3d.py). They are copies because the page is
 # built from ui/ alone (Tauri's frontendDist), on every system; the Android
@@ -28,7 +28,7 @@ fi
 # The Android app's too (../android/app/src/main), its font, its lockup
 # for each theme (the README's: the light one on Beard, the other on Salt &
 # Pepper) and Zyper on its finished screen, as the page's; its colors are
-# written by tools/designdef.py, which check-design holds
+# written by design/tools/designdef.py, which check-design holds
 APP=../android/app/src/main
 for pair in "fonts/menu.ttf ui/fonts/menu.ttf" "fonts/title.ttf ui/fonts/title.ttf" "fonts/OFL.txt ui/fonts/OFL.txt" \
 	"web/mark.svg ui/mark.svg" "web/mark-light.svg ui/mark-light.svg" "web/zyper.svg ui/zyper.svg" \

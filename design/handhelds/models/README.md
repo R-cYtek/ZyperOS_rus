@@ -20,18 +20,18 @@ anodized aluminium, plastic, glass, steel, markings and battery lenses.
 With Blender 5.2:
 
 ```sh
-blender --background --python-exit-code 1 --python tools/build-pixel2-model.py -- --render
+blender --background --python-exit-code 1 --python design/tools/build-pixel2-model.py -- --render
 ```
 
 The script writes:
 
-- `site/models/pixel2.glb`: self-contained glTF 2.0, metres, Y up, front +Z.
+- `design/handhelds/models/pixel2.glb`: self-contained glTF 2.0, metres, Y up, front +Z.
   No compression decoder or external textures are required.
-- `site/models/pixel2-poster.webp`: transparent fallback render using the same
+- `design/handhelds/models/pixel2-poster.webp`: transparent fallback render using the same
   rest pose and the `systems.png` screenshot. Every poster is WebP: its alpha
   lossless, its colours at quality 90, about a twentieth of the PNG's bytes.
-- `site/models/pixel2-thumb.png`: a quarter of the poster, for its card in Made for yours.
-- `site/models/pixel2-music.png`: the launcher's Now Playing in the Cassette look,
+- `design/handhelds/models/pixel2-thumb.png`: a quarter of the poster, for its card in Made for yours.
+- `design/handhelds/models/pixel2-music.png`: the launcher's Now Playing in the Cassette look,
   `res/readme/nowplaying-cassette.png`, on the same product.
 - `build/pixel2-model/pixel2.blend`: editable parts, materials and studio setup.
 - `build/pixel2-model/{front,back,left,right,top,bottom,hero,music}.png`: review renders.
@@ -180,7 +180,7 @@ millimetre.
 
 `smartpro.glb`, `smartpro-poster.webp`, `smartpro-thumb.png` and
 `smartpro-music.png` are the TrimUI Smart Pro, built by
-`tools/build-smartpro-model.py` from the published outline (188 x 80 x 17
+`design/tools/build-smartpro-model.py` from the published outline (188 x 80 x 17
 mm) and the key places measured on the line drawing in TrimUI's user manual,
 the numbers `src/device/smartpro_model.c` and `src/tourdevice.c`'s Smart Pro
 art draw the launcher's own Smart Pro with. The drawing is reference only:
@@ -199,7 +199,7 @@ and R2 no taller but triggers reaching behind the back, and Switch-style
 sticks, a cap 11.6 across with a raised rim and a dished top on a collar.
 
 ```sh
-blender --background --python-exit-code 1 --python tools/build-smartpro-model.py -- --render
+blender --background --python-exit-code 1 --python design/tools/build-smartpro-model.py -- --render
 ```
 
 The poster uses the Pixel 2 poster's pose, studio and scale (8.807 px a
@@ -245,8 +245,8 @@ millimetre), 880 x 1280 for the 128 mm tall G350 (`frame_mm = 145.33`), with
 `smartpros.glb`, `smartpros-poster.webp`, `smartpros-thumb.png` and
 `smartpros-music.png` are the TrimUI Smart Pro S. TrimUI keeps the Smart
 Pro's body and layout (187.4 x 79.8 x 17.2 mm published, the Smart Pro's
-188 x 80 x 17 within the model's precision), so `tools/build-smartpros-model.py`
-runs `tools/build-smartpro-model.py` with `--smartpros`: the same body and
+188 x 80 x 17 within the model's precision), so `design/tools/build-smartpros-model.py`
+runs `design/tools/build-smartpro-model.py` with `--smartpros`: the same body and
 parts, with what the S changes on the outside. Those are measured on
 TrimUI's six-view product image of the yellow Smart Pro S (5.54 px a
 millimetre, the Smart Pro's six-view's scale) and on the key test picture in
@@ -281,7 +281,7 @@ The images are reference only: nothing is traced from them, and none of
 TrimUI's marks is on the model.
 
 ```sh
-blender --background --python-exit-code 1 --python tools/build-smartpros-model.py -- --render
+blender --background --python-exit-code 1 --python design/tools/build-smartpros-model.py -- --render
 ```
 
 The poster uses the Smart Pro's pose, studio and scale, 1720 x 880, with

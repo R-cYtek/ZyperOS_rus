@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The art of Splore's entry on the PICO-8 shelf: its icon and its covers.
 
-    python3 tools/genpico8-art.py     writes res/pico8/icon.png,
-                                      res/pico8/cover-light.png and
-                                      res/pico8/cover-dark.png
+    python3 design/tools/genpico8-art.py     writes design/illustrations/pico8/icon.png,
+                                      design/illustrations/pico8/cover-light.png and
+                                      design/illustrations/pico8/cover-dark.png
 
 What it draws: a magnifying glass (a brass rim, shaded and outlined, pale
 blue glass with a white highlight, a wooden handle going down to the right)
@@ -19,7 +19,7 @@ window, two grip lines), and their colors are from PICO-8's public 16-color
 palette.
 
 icon.png is the grid at 4x, 256 x 256, on nothing. The covers follow
-cover() in res/system-art/original/utility-export.js, which draws
+cover() in design/systems/original/utility-export.js, which draws
 PortMaster's: 512 x 656 clipped to a 22 px rounded rect, the slab (#edece4
 light, #171b18 dark), a 6 px band of the shelf's color (PICO-8's, #29adff)
 across the top, the sun in light and the moon and a few stars in dark, then
@@ -35,8 +35,8 @@ import os
 import struct
 import zlib
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "res", "pico8")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "design", "illustrations", "pico8")
 
 GRID = 64                        # the drawing is 64 x 64 art pixels
 ICON_SCALE = 4                   # icon.png: 256 x 256

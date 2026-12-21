@@ -3007,7 +3007,7 @@ static bool idle_input, idle_charging, idle_fired;
 static void vpad_update(void);
 
 /* The shutter of every voice, read now so a shot reads no card
- * (shot_feel): res/sounds beside this program, as the launcher's; once */
+ * (shot_feel): design/sounds beside this program, as the launcher's; once */
 static void shutter_load(void)
 {
 	static bool loaded;

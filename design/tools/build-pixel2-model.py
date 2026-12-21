@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the website's reference-matched Pixel 2 in Blender.
 
-blender --background --python tools/build-pixel2-model.py -- [--render]
+blender --background --python design/tools/build-pixel2-model.py -- [--render]
 
 Source dimensions: the supplied GKD Pixel II dimensioned and six-view
 product drawings (63 wide x 81 tall x 17 deep mm). The green front spans
@@ -11,7 +11,7 @@ This is a visual reconstruction, not manufacturer CAD or a printable part.
 
 Blender coordinates: x right, -y front, z up. glTF export converts to y-up.
 The editable .blend and review renders go in build/pixel2-model/; the
-self-contained deployment asset goes in site/models/pixel2.glb.
+self-contained deployment asset goes in design/handhelds/models/pixel2.glb.
 """
 import math
 import sys
@@ -20,7 +20,7 @@ from pathlib import Path
 import bpy
 from mathutils import Vector, Matrix
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'build/pixel2-model'
 OUT.mkdir(parents=True, exist_ok=True)
 bpy.ops.object.select_all(action='SELECT')
@@ -521,7 +521,7 @@ scene.render.image_settings.file_format='PNG'
 scene.render.film_transparent=False
 # A real studio around the product, for its reflections: Blender's own
 # studio light (Poly Haven's studio_small_01, CC0), the same one the web page
-# lights the 3D model with (site/models/studio.hdr)
+# lights the 3D model with (design/handhelds/models/studio.hdr)
 scene.world.use_nodes=True
 world_nodes=scene.world.node_tree.nodes; world_nodes.clear()
 studio_image=world_nodes.new('ShaderNodeTexEnvironment')
@@ -559,8 +559,8 @@ body.name='Housing and controls'
 bpy.ops.object.select_all(action='DESELECT')
 root.select_set(True); body.select_set(True); screen.select_set(True)
 root.scale=(.001,)*3
-(ROOT/'site/models').mkdir(parents=True,exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=str(ROOT/'site/models/pixel2.glb'),export_format='GLB',use_selection=True,export_apply=True,export_yup=True,export_cameras=False,export_lights=False)
+(ROOT/'design/handhelds/models').mkdir(parents=True,exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=str(ROOT/'design/handhelds/models/pixel2.glb'),export_format='GLB',use_selection=True,export_apply=True,export_yup=True,export_cameras=False,export_lights=False)
 root.scale=(1,1,1)
 # The site's camera (site/pixel2.js), for the poster and the music picture:
 # in perspective, EYE_LONG times the handheld's longest side from the middle
@@ -615,17 +615,17 @@ if '--render' in sys.argv:
     # its colours at quality 90. The thumbnail and the music picture stay PNG
     settings=scene.render.image_settings; was=(settings.file_format,settings.color_mode,settings.quality)
     settings.file_format='WEBP'; settings.color_mode='RGBA'; settings.quality=90
-    bpy.data.images['Render Result'].save_render(str(ROOT/'site/models/pixel2-poster.webp'))
+    bpy.data.images['Render Result'].save_render(str(ROOT/'design/handhelds/models/pixel2-poster.webp'))
     settings.file_format,settings.color_mode,settings.quality=was
     # The page's row of handhelds shows a quarter of it (site/devices.json)
     thumb=bpy.data.images.load(str(OUT/'hero.png'))
     thumb.scale(thumb.size[0]//4,thumb.size[1]//4)
-    thumb.filepath_raw=str(ROOT/'site/models/pixel2-thumb.png'); thumb.file_format='PNG'; thumb.save()
+    thumb.filepath_raw=str(ROOT/'design/handhelds/models/pixel2-thumb.png'); thumb.file_format='PNG'; thumb.save()
     # Static product illustrations reuse the same geometry and real launcher
     # frames. Their screens are not AI-generated or edited mock interfaces.
     # The music section's picture: Now Playing in the Cassette look
     image.image=bpy.data.images.load(str(ROOT/'res/readme/nowplaying-cassette.png'))
     scene.render.filepath=str(OUT/'music.png')
     bpy.ops.render.render(write_still=True)
-    bpy.data.images['Render Result'].save_render(str(ROOT/'site/models/pixel2-music.png'))
-print('Pixel 2 asset:',ROOT/'site/models/pixel2.glb')
+    bpy.data.images['Render Result'].save_render(str(ROOT/'design/handhelds/models/pixel2-music.png'))
+print('Pixel 2 asset:',ROOT/'design/handhelds/models/pixel2.glb')

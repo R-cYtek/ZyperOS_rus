@@ -5,7 +5,7 @@ GKD Pixel 2 or the TrimUI Brick, or updates a card that already has it
 without touching the games, music and saves on it. For macOS, Windows and
 Linux.
 
-Its window is in ZyperOS's design ([DESIGN.md](../DESIGN.md): Lexend, the
+Its window is in ZyperOS's design ([DESIGN.md](../design/DESIGN.md): Lexend, the
 Beard and Salt & Pepper themes, Zyper).
 
 ## Download
@@ -312,7 +312,7 @@ cd src-tauri && npx --yes @tauri-apps/cli@2 dev
 The handhelds' 3D models are the site's own files, so the page and
 zyperos.com show the same handhelds: the renderer `site/pixel2.js`, the list
 that frames and lights each one (`site/devices.json`), each one's model and
-poster (WebP) in `site/models`, and the ZyperOS screen the site puts
+poster (WebP) in `design/handhelds/models`, and the ZyperOS screen the site puts
 on it (`res/readme/<captures>/systems.png`). `tools/site-3d.py` copies them
 into `ui/3d`, with the site's layout, for the handhelds `ui/app.js` knows:
 run it after any of them changes, and commit the copy (git keeps one copy of

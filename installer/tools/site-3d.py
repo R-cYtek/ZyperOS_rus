@@ -3,7 +3,7 @@
 """Copies the site's 3D handhelds into the installer's page, or checks the
 copy: site/pixel2.js (the renderer), site/devices.json (each handheld's
 model, poster, frame and light), each model's .glb and poster from
-site/models (the cards show the posters; the site's thumbnails are for its
+design/handhelds/models (the cards show the posters; the site's thumbnails are for its
 own row), and the ZyperOS screen the site puts on each
 model first (res/readme/<captures>/systems.png, as mk/site.sh copies it to
 the site's img/), into ui/3d/ with the site's own layout. Only the handhelds

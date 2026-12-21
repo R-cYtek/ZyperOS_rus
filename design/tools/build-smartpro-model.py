@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Build the TrimUI Smart Pro in Blender, beside the Pixel 2, the Brick and the R36S.
 
-blender --background --python tools/build-smartpro-model.py -- [--render]
+blender --background --python design/tools/build-smartpro-model.py -- [--render]
 
-With --smartpros (tools/build-smartpros-model.py runs it so) it builds the
+With --smartpros (design/tools/build-smartpros-model.py runs it so) it builds the
 TrimUI Smart Pro S instead: the same body and parts, with what the S changes
-on the outside (S below), into build/smartpros-model and site/models/smartpros.*.
+on the outside (S below), into build/smartpros-model and design/handhelds/models/smartpros.*.
 
 Source dimensions: the published outline (188 wide x 80 tall x 17 deep mm)
 and the key places measured on the line drawing in TrimUI's user manual, the
@@ -20,11 +20,11 @@ manufacturer CAD or a printable part. Like the launcher's art, the body is
 one block with rounded ends: the grips on its back are not measured, so they
 are not drawn.
 
-Blender coordinates, as tools/build-pixel2-model.py's: x right, -y front,
+Blender coordinates, as design/tools/build-pixel2-model.py's: x right, -y front,
 z up, millimetres, the body's middle at the origin (the launcher's art uses
 the same x, y and z). glTF export converts to y-up. The editable .blend and
 review renders go in build/smartpro-model/; the deployment asset goes in
-site/models/smartpro.glb. --render also draws the poster and its thumbnail
+design/handhelds/models/smartpro.glb. --render also draws the poster and its thumbnail
 in the Pixel 2 poster's pose and scale (8.807 px a millimetre), with the
 Smart Pro's home (res/readme/smartpro/systems.png, the Pixel 2's README shot
 as the Smart Pro draws it, 16:9) on its screen, or SMARTPRO_SCREEN, and the
@@ -37,7 +37,7 @@ from pathlib import Path
 import bpy
 from mathutils import Vector, Matrix
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 # The Smart Pro S: TrimUI keeps the Smart Pro's body (187.4 x 79.8 x 17.2
 # mm published, the same within the model's precision) and its layout. What
 # it changes outside, from TrimUI's six-view product image of the yellow
@@ -429,8 +429,8 @@ body.name='Housing and controls'
 bpy.ops.object.select_all(action='DESELECT')
 root.select_set(True); body.select_set(True); screen.select_set(True)
 root.scale=(.001,)*3
-(ROOT/'site/models').mkdir(parents=True,exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=str(ROOT/f'site/models/{ID}.glb'),export_format='GLB',use_selection=True,export_apply=True,export_yup=True,export_cameras=False,export_lights=False)
+(ROOT/'design/handhelds/models').mkdir(parents=True,exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=str(ROOT/f'design/handhelds/models/{ID}.glb'),export_format='GLB',use_selection=True,export_apply=True,export_yup=True,export_cameras=False,export_lights=False)
 root.scale=(1,1,1)
 # The site's camera (site/pixel2.js), for the poster and the music picture:
 # in perspective, EYE_LONG times the handheld's longest side from the middle
@@ -484,16 +484,16 @@ if '--render' in sys.argv:
     # its colours at quality 90. The thumbnail and the music picture stay PNG
     settings=scene.render.image_settings; was=(settings.file_format,settings.color_mode,settings.quality)
     settings.file_format='WEBP'; settings.color_mode='RGBA'; settings.quality=90
-    bpy.data.images['Render Result'].save_render(str(ROOT/f'site/models/{ID}-poster.webp'))
+    bpy.data.images['Render Result'].save_render(str(ROOT/f'design/handhelds/models/{ID}-poster.webp'))
     settings.file_format,settings.color_mode,settings.quality=was
     thumb=bpy.data.images.load(str(OUT/'hero.png'))
     thumb.scale(thumb.size[0]//4,thumb.size[1]//4)
-    thumb.filepath_raw=str(ROOT/f'site/models/{ID}-thumb.png'); thumb.file_format='PNG'; thumb.save()
+    thumb.filepath_raw=str(ROOT/f'design/handhelds/models/{ID}-thumb.png'); thumb.file_format='PNG'; thumb.save()
     # The music section's picture, as the Pixel 2's: the same pose and
     # scale, its own Now Playing in the Cassette look
     # (res/readme/<id>/nowplaying-cassette.png) on the screen
     image.image=bpy.data.images.load(str(ROOT/f'res/readme/{ID}/nowplaying-cassette.png'))
     scene.render.filepath=str(OUT/'music.png')
     bpy.ops.render.render(write_still=True)
-    bpy.data.images['Render Result'].save_render(str(ROOT/f'site/models/{ID}-music.png'))
-print('Smart Pro S asset:' if S else 'Smart Pro asset:',ROOT/f'site/models/{ID}.glb')
+    bpy.data.images['Render Result'].save_render(str(ROOT/f'design/handhelds/models/{ID}-music.png'))
+print('Smart Pro S asset:' if S else 'Smart Pro asset:',ROOT/f'design/handhelds/models/{ID}.glb')

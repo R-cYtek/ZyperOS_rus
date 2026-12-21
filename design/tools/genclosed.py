@@ -4,9 +4,9 @@ closed files, and the letters of the line its start says.
 
     make genclosed                           the splash's pictures, in plastron,
                                              with the Pillow they are drawn with
-    python3 tools/genclosed.py --check       whether they are what this draws
+    python3 design/tools/genclosed.py --check       whether they are what this draws
                                              (make check-genclosed)
-    python3 tools/genclosed.py --preview F [CODE]   F: one as a PNG, to look at
+    python3 design/tools/genclosed.py --preview F [CODE]   F: one as a PNG, to look at
 
 The Brick's graphics and its Wi-Fi need closed files (Imagination's PowerVR
 driver, XRadio's firmware) that ZyperOS does not pass on: the ZyperOS
@@ -46,15 +46,16 @@ import zlib
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))
 import designdef as D   # noqa: E402
 import i18n             # noqa: E402
 import zyperdef as Z    # noqa: E402
 import drawnwith        # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "plastron", "buildroot", "package", "splash")
 
-# The Pillow these files are drawn with (tools/drawnwith.py): another
+# The Pillow these files are drawn with (design/tools/drawnwith.py): another
 # refuses to write them or compare them, and says which it needs; make
 # genclosed runs this with PYIMG
 DRAWN_WITH = "Pillow 9.0.1, Raqm 0.7.2, HarfBuzz 3.2.0, FreeType 2.11.1"
@@ -84,7 +85,7 @@ def words(code, device=""):
 
 def font_for(code, size):
     name = i18n.FONTS.get(code, i18n.LATIN_FONTS)[0]
-    return ImageFont.truetype(os.path.join(ROOT, "res", "fonts", name), size)
+    return ImageFont.truetype(os.path.join(ROOT, "design", "fonts", name), size)
 
 
 def wrap(text, font, cjk):
@@ -170,8 +171,8 @@ GLYPH_FIRST, GLYPH_COUNT = 32, 95
 def glyphs(size=GLYPH_SIZE):
     """The splash's letters: "TSPG" and each printable ASCII letter's
     coverage, its advance wide, at `size` pixels (the boot screen's tester's
-    view draws them at each handheld's scale: tools/genbootslow.py)"""
-    font = ImageFont.truetype(os.path.join(ROOT, "res", "fonts", "menu.ttf"), size)
+    view draws them at each handheld's scale: design/tools/genbootslow.py)"""
+    font = ImageFont.truetype(os.path.join(ROOT, "design", "fonts", "menu.ttf"), size)
     ascent, descent = font.getmetrics()
     height = ascent + descent
     out = bytearray(struct.pack("<4sHHHH", b"TSPG", height, ascent, GLYPH_FIRST, GLYPH_COUNT))
@@ -214,7 +215,7 @@ def main():
                    if not os.path.isfile(os.path.join(OUT, n)) or
                    open(os.path.join(tmp, n), "rb").read() != open(os.path.join(OUT, n), "rb").read()]
         if bad:
-            print("check-genclosed: not what tools/genclosed.py draws: %s (run it)" % ", ".join(bad))
+            print("check-genclosed: not what design/tools/genclosed.py draws: %s (run it)" % ", ".join(bad))
             return 1
         print("check-genclosed: the missing-files screen in %d languages on the Brick and the Smart Pro, and its start's letters, as drawn" % len(i18n.CODES))
         return 0

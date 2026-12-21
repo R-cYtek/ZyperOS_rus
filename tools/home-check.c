@@ -162,8 +162,8 @@ int main(void)
     assert(r);
     theme_set_file(NULL);
     theme_init(APPEAR_LIGHT);
-    assert(ui_init(r,"res/fonts/menu.ttf"));
-    assert(page_fonts_init("res/fonts/menu.ttf"));
+    assert(ui_init(r,"design/fonts/menu.ttf"));
+    assert(page_fonts_init("design/fonts/menu.ttf"));
     systems_cfg cfg;
     assert(cfg_load_systems("config/systems.cfg",&cfg));
     for(int i=0;i<cfg.count;i++) {
@@ -334,7 +334,7 @@ int main(void)
     /* Home requests must not erase an unrelated game-image request. */
     home_free(&h);
     assert(texload_start());
-    assert(texload_want(42,0,"res/system-icons/GB-still.png",NULL));
+    assert(texload_want(42,0,"design/systems/system-icons/GB-still.png",NULL));
     home_reset(&h,0,5,0);
     home_prepare(&h,r,"res",items,5,0,0);
     assert(!h.atlas.tex); /* No main-thread decode while workers exist. */

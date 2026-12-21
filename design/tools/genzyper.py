@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Export Zyper and the ZyperOS lettering everywhere a still of them is kept.
 
-    python3 tools/genzyper.py
+    python3 design/tools/genzyper.py
 
-Writes, from tools/zyperdef.py alone:
+Writes, from design/tools/zyperdef.py alone:
 
-  res/readme/lockup.png    the head beside the word, transparent, for the README
-  res/readme/lockup-light.png  the same with the word dark, for a light page
-  res/readme/zyper.png     the head alone, transparent
-  res/readme/icon.svg      the same head, square, a cell a unit: the big
-                           icons' (tools/site-art.sh, installer/tools/icons.sh)
-  res/readme/wordmark.png  the word alone, transparent
+  design/brand/lockup.png    the head beside the word, transparent, for the README
+  design/brand/lockup-light.png  the same with the word dark, for a light page
+  design/brand/zyper.png     the head alone, transparent
+  design/brand/icon.svg      the same head, square, a cell a unit: the big
+                           icons' (design/tools/site-art.sh, installer/tools/icons.sh)
+  design/brand/wordmark.png  the word alone, transparent
   res/web/mark.svg         the lockup, Over The Hare's logo
   res/web/mark-light.svg   the same with the word dark, for the page in Beard
   res/web/icon.svg         the head on fewer cells, square, the favicon and
@@ -47,7 +47,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zyperdef as Z  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SS = 4
 
 # The sizes, in cells across the grid (zyperdef.VW) and a cell's pixels. The
@@ -320,7 +320,7 @@ def web_heads():
 
 
 def main():
-    rd = os.path.join(ROOT, "res", "readme")
+    rd = os.path.join(ROOT, "design", "brand")
     web = os.path.join(ROOT, "res", "web")
     os.makedirs(rd, exist_ok=True)
     # Two lockups: GitHub picks one by the reader's color scheme through a
@@ -331,7 +331,7 @@ def main():
     png_head(512, HEAD_N).save(os.path.join(rd, "zyper.png"), dpi=(144, 144))
     png_word(320).save(os.path.join(rd, "wordmark.png"), dpi=(144, 144))
     open(os.path.join(rd, "icon.svg"), "w").write(svg_icon(HEAD_N))
-    print("  res/readme/lockup.png lockup-light.png zyper.png wordmark.png icon.svg")
+    print("  design/brand/lockup.png lockup-light.png zyper.png wordmark.png icon.svg")
     # Two lockups for Over The Hare as for the README: the page wears Beard
     # or Salt & Pepper as the browser asks, and picks the one for its ground.
     box, heads = web_heads()

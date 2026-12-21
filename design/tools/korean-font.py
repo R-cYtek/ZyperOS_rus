@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build static Korean Regular/Bold faces from a licensed Noto Sans KR VF.
 
-python3 tools/korean-font.py /path/to/NotoSansKR-VF.ttf
+python3 design/tools/korean-font.py /path/to/NotoSansKR-VF.ttf
 Needs fontTools; the output fonts are shipped, no runtime dependency.
 """
 import hashlib
@@ -13,7 +13,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from fontTools import subset
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import i18n
 
@@ -58,7 +58,7 @@ def main():
                 record.string = text.encode(record.getEncoding())
         font['head'].modified = 3406620153  # stable timestamp, not build wall clock
         font.recalcTimestamp = False
-        path = ROOT / 'res/fonts' / name
+        path = ROOT / 'design/fonts' / name
         font.save(path)
         check = TTFont(path)
         cmap = check.getBestCmap()
@@ -67,7 +67,7 @@ def main():
         metadata['faces'][name] = {'weight': weight, 'bytes': path.stat().st_size,
                                    'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
         print(name, weight, path.stat().st_size)
-    (ROOT / 'res/fonts/korean-fonts.json').write_text(
+    (ROOT / 'design/fonts/korean-fonts.json').write_text(
         json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
 
 

@@ -4,12 +4,12 @@
     make genbootslow                         the splash's strips, in plastron,
                                              with the Pillow they are drawn with
                                              (PYIMG; DRAWN_WITH below)
-    python3 tools/genbootslow.py --check     whether every file is there, in its
+    python3 design/tools/genbootslow.py --check     whether every file is there, in its
                                              format, with this Pillow's lines
                                              (their ids, their widths within a
                                              few pixels) and every line fits
                                              (make check-genbootslow)
-    python3 tools/genbootslow.py --drift     whether they are byte for byte
+    python3 design/tools/genbootslow.py --drift     whether they are byte for byte
                                              what this Pillow draws (make
                                              check-genbootslow-drift, out of the
                                              suite: another Pillow or FreeType
@@ -22,7 +22,7 @@ at the foot, with its code ("Checking the card · C3"); from 20 s "Taking
 longer than usual" over Zyper and, under it, what to do if it never ends
 ("Stuck? Hold POWER for 10 s, then turn it on."). The splash has no
 fonts, so each line is drawn here, in every language (res/strings' boot.slow,
-boot.stage_*, boot.stuck), as the first start's line is (tools/genfirststart.py):
+boot.stage_*, boot.stuck), as the first start's line is (design/tools/genfirststart.py):
 at the launcher's 1024-unit sizes (label 55 for the first line, meta 37 for
 the rest) in Lexend, Chinese and Japanese in their faces, then brought down to
 the handheld's pixels with LANCZOS, as the boot frames are.
@@ -60,7 +60,7 @@ digits 0 to 9 at label and 24 to 33 at meta, in the language's face, each
 as wide as its widest, so a time that ticks keeps its line still.
 
 Beside them, each handheld's glyphs.bin: the tester's view's ASCII letters
-(tools/genclosed.py's format), TESTER units tall, drawn at the handheld's own
+(design/tools/genclosed.py's format), TESTER units tall, drawn at the handheld's own
 pixel size, so the view looks the same on every panel.
 """
 import os
@@ -73,11 +73,12 @@ import zlib
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))
 import i18n             # noqa: E402
 import genclosed        # noqa: E402
 import drawnwith        # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # The Pillow these files are drawn with, and what lays its text out and
 # draws it: the one the Makefile's PYIMG picks first (with Raqm). Another
@@ -86,7 +87,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # came from another one and were drawn again (2026-12-13; 13,414 of
 # 1,000,282 pixels of its six languages changed, every one at a letter's
 # edge, by up to 175 of 255). So this one writes them, and another refuses
-# to, saying which it needs (tools/drawnwith.py). A move to another Pillow is
+# to, saying which it needs (design/tools/drawnwith.py). A move to another Pillow is
 # this line changed and every file drawn again with it, in one commit.
 DRAWN_WITH = "Pillow 9.0.1, Raqm 0.7.2, HarfBuzz 3.2.0, FreeType 2.11.1"
 
@@ -114,7 +115,7 @@ TESTER = 35.2
 
 
 def other_pillow(what):
-    """None with DRAWN_WITH's Pillow, else why not (tools/drawnwith.py)"""
+    """None with DRAWN_WITH's Pillow, else why not (design/tools/drawnwith.py)"""
     return drawnwith.other("genbootslow", DRAWN_WITH, what)
 
 
@@ -126,7 +127,7 @@ def strings(code):
 
 def font_for(code, size):
     name = i18n.FONTS.get(code, i18n.LATIN_FONTS)[0]
-    return ImageFont.truetype(os.path.join(ROOT, "res", "fonts", name), size)
+    return ImageFont.truetype(os.path.join(ROOT, "design", "fonts", name), size)
 
 
 def template(text):
@@ -307,7 +308,7 @@ def check():
         if not os.path.isfile(path) or os.path.getsize(path) == 0:
             bad.append(os.path.join(dev, "glyphs.bin"))
     if bad:
-        print("check-genbootslow: not what tools/genbootslow.py draws: %s (run it)" % ", ".join(bad))
+        print("check-genbootslow: not what design/tools/genbootslow.py draws: %s (run it)" % ", ".join(bad))
         return 1
     w = widest()
     if max(w.values()) > LINE_MAX:
@@ -333,7 +334,7 @@ def main():
                    if not os.path.isfile(os.path.join(OUT, n)) or
                    open(os.path.join(tmp, n), "rb").read() != open(os.path.join(OUT, n), "rb").read()]
         if bad:
-            print("check-genbootslow-drift: not what tools/genbootslow.py draws: %s (run it)" % ", ".join(bad))
+            print("check-genbootslow-drift: not what design/tools/genbootslow.py draws: %s (run it)" % ", ".join(bad))
             return 1
         w = widest()
         print("check-genbootslow-drift: the slow start's lines in %d languages for the Pixel 2, the Brick, the Smart Pro, the R36S Plus and the R46H, and the"
