@@ -670,6 +670,7 @@
  "The oldest {max} of {total}. The rest show as these are sorted.": "全 {total} 件中、古い {max} 件。仕分けが進むと残りが表示されます。",
  "The pack": "群れ",
  "The pack of {next}": "{next} の群れ",
+ "The reporter and those who voted hear it.": "投稿者と投票した人に届きます。",
  "The reporter and those who voted hear it. One ask a day.": "投稿者と投票した人に届きます。質問は 1 日 1 回までです。",
  "The reporter answered; it reads the post again in its next batch.": "投稿者が回答しました。次のバッチで投稿を読み直します。",
  "The reporter asks to close it:": "投稿者がクローズを依頼しています：",

@@ -40,6 +40,14 @@ describe("a post from Discord", () => {
     for (let i = 0; i < 10; i++) expect((await discordPost(E(), form({ title: "Idea " + i }))).id).toBeTruthy();
     expect((await discordPost(E(), form({ title: "Eleven" }))).error).toMatch(/^That's 10 in the last 24 hours/);
   });
+  it("counts nothing for a maintainer", async () => {
+    const p = await person("tarik");
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id) VALUES ('discord', ?, ?)").bind(OLD, p),
+      env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id, login) VALUES ('github', 'gh1', ?, 'tarikbc')").bind(p),
+      env.DB.prepare("INSERT INTO role_cache (github_id, role, checked_at) VALUES ('gh1', 'maint', ?)").bind(Date.now())]);
+    for (let i = 0; i < 11; i++) expect((await discordPost(E(), form({ title: "Idea " + i }))).id).toBeTruthy();
+  });
   it("refuses a blocked person and an empty title", async () => {
     const p = await person("bad");
     await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(p).run();

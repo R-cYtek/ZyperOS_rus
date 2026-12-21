@@ -670,6 +670,7 @@
  "The oldest {max} of {total}. The rest show as these are sorted.": "共 {total} 条中最早的 {max} 条。处理完这些后会显示其余的。",
  "The pack": "狗群",
  "The pack of {next}": "{next} 的狗群",
+ "The reporter and those who voted hear it.": "提交者和投票者都会收到。",
  "The reporter and those who voted hear it. One ask a day.": "提交者和投票者都会收到。每天只能询问一次。",
  "The reporter answered; it reads the post again in its next batch.": "提交者已回答；它会在下一批中重新阅读这条反馈。",
  "The reporter asks to close it:": "提交者请求关闭：",
