@@ -15,8 +15,8 @@ kept as trademarks in [`TRADEMARK.md`](../TRADEMARK.md):
 > ZyperOS: Copyright (C) 2026 Tarik Caramanico
 
 Its icons and lockup (`app/src/main/res/mipmap-*/`,
-`drawable-nodpi/ic_launcher_*.png`, and `zyper_lockup.png` in
-`design/export/android/res/drawable-*/`) are Zyper and the ZyperOS lockup,
+`drawable-nodpi/ic_launcher_*.png`, and `zyper_lockup.png` and
+`zyper_lockup_small.png` in `design/export/android/res/drawable-*/`) are Zyper and the ZyperOS lockup,
 marks `NOTICE` keeps.
 
 ## EtchDroid

@@ -52,7 +52,7 @@ for use of some trade names, trademarks, or service marks":
       android/app/src/main/res/ (mipmap-*/ic_launcher*.png,
       drawable-nodpi/ic_launcher_foreground.png and
       ic_launcher_monochrome.png) and design/export/android/res/
-      (drawable-*/zyper_lockup.png), the lockups and the wordmark at each
+      (drawable-*/zyper_lockup*.png), the lockups and the wordmark at each
       size under design/export/web/, and
       the site's favicon, app icons, and social preview image under site/;
     - the project website at https://zyperos.com.

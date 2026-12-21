@@ -40,7 +40,8 @@ them; `make check-design-export` fails when one is stale, missing or extra.
 | `export/web/` | `wordmark.png` | 110 x 31 at 1x (the word in the 1x lockup), `@2x`, `@3x` |
 | `export/web/glyphs/`, `toys/` | every glyph and toy in `pixel/`, as masks (black with alpha, for `mask-image` over `currentColor`) | 1 px a cell (glyphs) and 2 px a cell (toys) at 1x, `@2x`, `@3x` |
 | `export/web/ranks/`, `things/` | every rank and thing in `pixel/`, outlined, in color | 2 px a cell (ranks) and 3 px a cell (things) at 1x, `@2x`, `@3x` |
-| `export/android/res/drawable-*/` | `zyper_lockup.png`, the word dark; `drawable-night-*` the word white | 56 dp tall: mdpi, hdpi, xhdpi, xxhdpi, xxxhdpi (1, 1.5, 2, 3, 4 times) |
+| `export/android/res/drawable-*/` | `zyper_lockup.png`, the word dark; `drawable-night-*` the word white | 56 dp tall (the About screen): mdpi, hdpi, xhdpi, xxhdpi, xxxhdpi (1, 1.5, 2, 3, 4 times) |
+| `export/android/res/drawable-*/` | `zyper_lockup_small.png`, the same two | 40 dp tall (the header), at the same densities |
 
 The Android build adds `export/android/res` to its resources; a web page asks
 for `name.png` with `srcset` naming `name@2x.png 2x, name@3x.png 3x`.

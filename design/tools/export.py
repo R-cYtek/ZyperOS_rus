@@ -48,10 +48,13 @@ adds it to the app's res), at mdpi, hdpi, xhdpi, xxhdpi and xxxhdpi, 1, 1.5,
   drawable-*/zyper_lockup.png        the lockup with the word dark, for the
                                      light theme
   drawable-night-*/zyper_lockup.png  with the word white, for the dark one
+  drawable-*/zyper_lockup_small.png  the same, 40 dp tall, for the header
+  drawable-night-*/zyper_lockup_small.png
 
-  1x is 190 x 56 dp, the About screen's lockup, 56 dp tall: the biggest the
-  app shows it (the header draws it 40 dp tall). The head is on 21 cells of
-  2 dp, so a cell is whole pixels at every density.
+  zyper_lockup is 190 x 56 dp, the About screen's: the head on 21 cells of
+  2 dp. zyper_lockup_small is 140 x 40 dp, the header's: the head on 15
+  cells of 2 dp, three quarters of its height as in the big one. Each is
+  drawn at the size it is shown, so a cell is whole pixels at every density.
 
 The PNGs carry no time and no resolution, so a run draws the same bytes with
 the same Pillow; --check compares a PNG by its pixels (gendrift.py), so
@@ -86,6 +89,9 @@ MASK = "#000000"
 # The Android app's lockup: 21 cells of 2 dp and a margin of 4 make it
 # 56 dp tall, the margin even so it stays whole at hdpi's 1.5
 ANDROID_LOCKUP = {"n": 21, "cpx": 2, "pad": 4, "width": 190}
+# The header's: 15 cells of 2 dp and a margin of 2 make it 40 dp tall, the
+# head three quarters of it as above, and every part whole at hdpi too
+ANDROID_LOCKUP_SMALL = {"n": 15, "cpx": 2, "pad": 2, "width": 140}
 DENSITIES = (("mdpi", 1), ("hdpi", 1.5), ("xhdpi", 2), ("xxhdpi", 3), ("xxxhdpi", 4))
 
 
@@ -110,6 +116,8 @@ def outputs():
     for dpi, s in DENSITIES:
         yield "android/res/drawable-%s/zyper_lockup.png" % dpi, G.png_lockup(False, scale=s, **ANDROID_LOCKUP)
         yield "android/res/drawable-night-%s/zyper_lockup.png" % dpi, G.png_lockup(True, scale=s, **ANDROID_LOCKUP)
+        yield "android/res/drawable-%s/zyper_lockup_small.png" % dpi, G.png_lockup(False, scale=s, **ANDROID_LOCKUP_SMALL)
+        yield "android/res/drawable-night-%s/zyper_lockup_small.png" % dpi, G.png_lockup(True, scale=s, **ANDROID_LOCKUP_SMALL)
 
 
 def write(into):
