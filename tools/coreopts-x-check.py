@@ -45,7 +45,9 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import re
 import shutil
+import signal
 import socket
 import sqlite3
 import subprocess
@@ -558,6 +560,11 @@ def run(desk, tmp, device):
                 dp.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 dp.kill()
+        # The Diatoms the launcher started again after a death outlive it
+        for pid in re.findall(r'resident emulator: restarted \(pid (\d+)', llog_path.read_text(errors='replace')):
+            cmd = subprocess.run(['ps', '-o', 'command=', '-p', pid], capture_output=True, text=True).stdout
+            if str(dsock) in cmd:
+                os.kill(int(pid), signal.SIGTERM)
         llog.close()
         dlog.close()
         for f in (sock, dsock):

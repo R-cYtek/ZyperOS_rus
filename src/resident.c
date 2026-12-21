@@ -73,6 +73,25 @@ static void dclose(void)
 	dused = 0;
 }
 
+/* Diatom is gone, but what it said before it went may still wait to be read:
+ * a core that dies as its game loads says ERROR code=crash and the socket
+ * closes behind it, while the launcher still sends the levels or draws the
+ * loading picture. Its lines are kept for dline, and the next connection
+ * starts without them (dconnect). */
+static void dgone(void)
+{
+	while (dsock >= 0 && dused < sizeof dbuf) {
+		struct pollfd p = { dsock, POLLIN, 0 };
+		ssize_t n;
+
+		if (poll(&p, 1, 0) <= 0) break;
+		if ((n = read(dsock, dbuf + dused, sizeof dbuf - dused)) <= 0) break;
+		dused += (size_t)n;
+	}
+	if (dsock >= 0) close(dsock);
+	dsock = -1;
+}
+
 /* The next RUN's own keys, and the stylus and the swap Diatom reports. See
  * platform.h. */
 /* RUN's keys beyond the usual: power, controller, stick, a DS game's
@@ -103,7 +122,7 @@ static bool dsend(const char *fmt, ...)
 	 * or a newer client displaced this one - killed the launcher outright,
 	 * and launch.sh had to bring it back. A closed socket is an answer here,
 	 * not a crash: the next call connects again. */
-	if (send(dsock, line, (size_t)n, MSG_NOSIGNAL) != n) { dclose(); return false; }
+	if (send(dsock, line, (size_t)n, MSG_NOSIGNAL) != n) { dgone(); return false; }
 	return true;
 }
 
@@ -248,7 +267,9 @@ static bool dconnect(void)
 	memset(&a, 0, sizeof a);
 	a.sun_family = AF_UNIX;
 	snprintf(a.sun_path, sizeof a.sun_path, "%s", path);
-	if (connect(dsock, (struct sockaddr *)&a, sizeof a) != 0) { dclose(); return false; }
+	/* A connection refused leaves the last one's lines to be read (dgone) */
+	if (connect(dsock, (struct sockaddr *)&a, sizeof a) != 0) { close(dsock); dsock = -1; return false; }
+	dused = 0;
 
 	while ((l = dline(400))) {
 		if (strncmp(l, "READY", 5) == 0) {
@@ -514,7 +535,7 @@ bool plat_resident_load_over(void)
 		if (dused >= sizeof dbuf || poll(&p, 1, 0) <= 0) break;
 		n = read(dsock, dbuf + dused, sizeof dbuf - dused);
 		if (n <= 0) {
-			dclose();
+			dgone();
 			return true;
 		}
 		dused += (size_t)n;
@@ -1308,7 +1329,7 @@ static int diatom_wait(void)
 	for (;;) {
 		char *l;
 
-		if (dsock < 0) return RES_DEAD;
+		if (dsock < 0 && !memchr(dbuf, '\n', dused)) return RES_DEAD;
 		/* THE MUTE SWITCH IS READ DURING A GAME TOO, and this is the half
 		 * that matters: a player reaching for it is almost always reaching
 		 * for it because a game is loud. plat_input_poll is not called from
