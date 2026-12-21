@@ -59,7 +59,7 @@ jobs:
           python-version: '3.12'
 
       - name: Pillow for the image checks
-        run: python -m pip install Pillow
+        run: python -m pip install --require-hashes -r .github/ci-requirements.txt
 
       - name: make check, part ${{ matrix.shard }} of 4
         env:
