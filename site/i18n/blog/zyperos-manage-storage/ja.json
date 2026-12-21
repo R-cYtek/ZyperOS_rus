@@ -1,11 +1,10 @@
 {
- "Manage Storage on the GKD Pixel 2": "GKD Pixel 2 のストレージを管理する",
- "Find large games, albums and videos in ZyperOS Storage. Sort the lists, remove unused art and old states, and check what Delete Game removes.": "ZyperOS のストレージで、大きなゲーム、アルバム、動画を探します。一覧の並べ替え、不要なアートや古いステートの削除、ゲームの削除で消えるもの。",
- "See what fills the card, compare large files and choose what to remove.": "カードを埋めているものを確認し、大きなファイルを比べて、消すものを選べます。",
+ "Manage Storage on ZyperOS: What Fills Your Card": "ZyperOS のストレージ管理：カードを埋めているもの",
+ "Find large games, albums and videos in ZyperOS Storage. Sort the lists, remove unused art and old states, see what Delete Game removes, and use two cards.": "ZyperOS のストレージで、大きなゲーム、アルバム、動画を探します。一覧の並べ替え、不要なアートや古いステートの削除、ゲームの削除で消えるもの、2 枚のカード。",
+ "See what fills the card, or each card on a handheld with two, compare large files and choose what to remove.": "カード（2 枚入っている機種では各カード）を埋めているものを確認し、大きなファイルを比べて、消すものを選べます。",
  "Storage": "ストレージ",
- "ZyperOS Storage shows what fills the card and how much space each game uses. It also lists music, videos and audiobooks. Open it from the home screen at <strong>MENU &gt; System &gt; Storage</strong>.": "ZyperOS のストレージでは、カードを埋めているものと、ゲームごとの使用量がわかります。音楽、動画、オーディオブックも一覧で見られます。ホーム画面から <strong>MENU &gt; システム &gt; ストレージ</strong>で開きます。",
- "These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.": "この手順は <strong>ZyperOS 1.0.5</strong> のものです。バージョンは <strong>MENU &gt; 情報</strong>で確認できます。",
- "Storage works the same way on every handheld ZyperOS runs on.": "ストレージは、ZyperOS が動くどの携帯ゲーム機でも同じように使えます。",
+ "ZyperOS Storage shows what fills the card and how much space each game uses. It also lists music, videos and audiobooks. Open it from the home screen at <strong>MENU &gt; System &gt; Storage</strong>. It works the same way on every handheld ZyperOS runs on; a handheld with a second card in also gets a tab for that card.": "ZyperOS のストレージでは、カードを埋めているものと、ゲームごとの使用量がわかります。音楽、動画、オーディオブックも一覧で見られます。ホーム画面から <strong>MENU &gt; システム &gt; ストレージ</strong>で開きます。ZyperOS が動くどの携帯ゲーム機でも同じように使えます。2 枚目のカードが入っている機種には、そのカードのタブも出ます。",
+ "These steps cover <strong>ZyperOS 1.1.2</strong>. Check your version in <strong>MENU &gt; About</strong>.": "この手順は <strong>ZyperOS 1.1.2</strong> のものです。バージョンは <strong>MENU &gt; 情報</strong>で確認できます。",
  "Read the storage bar": "ストレージバーの見方",
  "The top shows used space and free space. The colored bar divides the card into six parts. The first scan measures the files; later visits show stored sizes while the scan updates them.": "上部に、使用中の容量と空き容量が表示されます。色分けされたバーは、カードを 6 つの部分に分けています。最初のスキャンでファイルを測定します。2 回目以降は、スキャンが更新している間、保存されたサイズが表示されます。",
  "A 128 GB card with Games as its largest part and cleanup choices above the system list": "128 GB のカード。ゲームが最大の部分で、システム一覧の上に整理の選択肢がある",
@@ -43,5 +42,11 @@
  "Choose <strong>Delete</strong> only if you want to remove that item.": "その項目を本当に削除するときだけ、<strong>削除</strong>を選びます。",
  "The question starts on <strong>Cancel</strong>. <kbd>B</kbd> also cancels. Deletion cannot be undone.": "確認の質問は<strong>キャンセル</strong>の位置から始まります。<kbd>B</kbd> でもキャンセルできます。削除は元に戻せません。",
  "Delete Game removes its files, saves, states, cover and video preview. It also removes local details and play-time records. Files that another game still uses stay.": "ゲームを削除すると、そのファイル、セーブデータ、ステート、カバー、動画プレビューが消えます。ローカルの詳細情報とプレイ時間の記録も消えます。ほかのゲームがまだ使っているファイルは残ります。",
- "An album or book folder goes with its contents. A video series folder goes with its videos. The displayed size helps you compare choices before deletion.": "アルバムや本のフォルダは、中身ごと削除されます。動画のシリーズのフォルダは、動画ごと削除されます。表示されるサイズは、削除する前に選択肢を比べる助けになります。"
+ "An album or book folder goes with its contents. A video series folder goes with its videos. The displayed size helps you compare choices before deletion.": "アルバムや本のフォルダは、中身ごと削除されます。動画のシリーズのフォルダは、動画ごと削除されます。表示されるサイズは、削除する前に選択肢を比べる助けになります。",
+ "A second card": "2 枚目のカード",
+ "On a handheld with a second card slot, <strong>TF2-GAME</strong> on the R36S and most handhelds on its card and <strong>TF2/EXT</strong> on the BatleXP G350, Storage has a tab for each card while a second card is in: <strong>System Card</strong> and <strong>Second Card</strong>. <kbd>L1</kbd> and <kbd>R1</kbd> change between them. The second card's tab adds these rows:": "2 枚目のカードスロットがある携帯ゲーム機（R36S とそのカードで動く大半の機種は <strong>TF2-GAME</strong>、BatleXP G350 は <strong>TF2/EXT</strong>）では、2 枚目のカードが入っている間、ストレージにカードごとのタブが出ます。<strong>システムカード</strong>と<strong>2枚目のカード</strong>です。<kbd>L1</kbd> と <kbd>R1</kbd> で切り替えます。2 枚目のカードのタブには、次の行が加わります。",
+ "<strong>Use for Games</strong> says whether its games are in the library, beside the system card's.": "<strong>ゲームに使う</strong>は、そのカードのゲームを、システムカードのゲームと並べてライブラリに入れるかどうかを示します。",
+ "<strong>Eject</strong> stops reading the card, so it can come out safely.": "<strong>取り出す</strong>は、カードの読み取りを止めて、安全に抜けるようにします。",
+ "<strong>Games on Both Cards</strong> deletes the second card's copies of games the system card also has.": "<strong>両方のカードにあるゲーム</strong>は、システムカードにもあるゲームについて、2 枚目のカードにあるコピーを削除します。",
+ "<strong>Repair</strong> shows when the card has errors and its folders cannot be read. It asks first.": "<strong>修復</strong>は、カードにエラーがあってフォルダが読めないときに出ます。実行前に確認が出ます。"
 }

@@ -1,11 +1,10 @@
 {
- "Manage Storage on the GKD Pixel 2": "GKD Pixel 2 저장 공간 관리하기",
- "Find large games, albums and videos in ZyperOS Storage. Sort the lists, remove unused art and old states, and check what Delete Game removes.": "ZyperOS 저장 공간에서 큰 게임, 앨범, 영상을 찾으세요. 목록을 정렬하고, 안 쓰는 이미지와 오래된 상태 저장을 지우고, 게임 삭제가 무엇을 지우는지 확인하세요.",
- "See what fills the card, compare large files and choose what to remove.": "카드를 채우는 것을 확인하고, 큰 파일을 비교하고, 지울 것을 고르세요.",
+ "Manage Storage on ZyperOS: What Fills Your Card": "ZyperOS 저장 공간 관리: 카드를 채우는 것",
+ "Find large games, albums and videos in ZyperOS Storage. Sort the lists, remove unused art and old states, see what Delete Game removes, and use two cards.": "ZyperOS 저장 공간에서 큰 게임, 앨범, 영상을 찾으세요. 목록을 정렬하고, 안 쓰는 이미지와 오래된 상태 저장을 지우고, 게임 삭제가 지우는 것과 카드 두 장을 확인하세요.",
+ "See what fills the card, or each card on a handheld with two, compare large files and choose what to remove.": "카드(두 장이면 각 카드)를 채우는 것을 확인하고, 큰 파일을 비교하고, 지울 것을 고르세요.",
  "Storage": "저장 공간",
- "ZyperOS Storage shows what fills the card and how much space each game uses. It also lists music, videos and audiobooks. Open it from the home screen at <strong>MENU &gt; System &gt; Storage</strong>.": "ZyperOS 저장 공간은 카드를 채우는 것과 게임마다 쓰는 공간을 보여 줘요. 음악, 영상, 오디오북도 목록으로 보여요. 홈 화면에서 <strong>MENU &gt; 시스템 &gt; 저장 공간</strong>으로 여세요.",
- "These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.": "이 단계는 <strong>ZyperOS 1.0.5</strong> 기준이에요. 버전은 <strong>MENU &gt; 정보</strong>에서 확인하세요.",
- "Storage works the same way on every handheld ZyperOS runs on.": "저장 공간은 ZyperOS가 돌아가는 모든 게임기에서 똑같이 동작해요.",
+ "ZyperOS Storage shows what fills the card and how much space each game uses. It also lists music, videos and audiobooks. Open it from the home screen at <strong>MENU &gt; System &gt; Storage</strong>. It works the same way on every handheld ZyperOS runs on; a handheld with a second card in also gets a tab for that card.": "ZyperOS 저장 공간은 카드를 채우는 것과 게임마다 쓰는 공간을 보여 줘요. 음악, 영상, 오디오북도 목록으로 보여요. 홈 화면에서 <strong>MENU &gt; 시스템 &gt; 저장 공간</strong>으로 여세요. ZyperOS가 돌아가는 모든 게임기에서 똑같이 동작해요. 두 번째 카드가 들어 있는 게임기에는 그 카드의 탭도 나와요.",
+ "These steps cover <strong>ZyperOS 1.1.2</strong>. Check your version in <strong>MENU &gt; About</strong>.": "이 단계는 <strong>ZyperOS 1.1.2</strong> 기준이에요. 버전은 <strong>MENU &gt; 정보</strong>에서 확인하세요.",
  "Read the storage bar": "저장 공간 막대 읽기",
  "The top shows used space and free space. The colored bar divides the card into six parts. The first scan measures the files; later visits show stored sizes while the scan updates them.": "맨 위에 사용 중인 공간과 남은 공간이 나와요. 색깔 막대는 카드를 여섯 부분으로 나눠요. 처음 검사할 때 파일 크기를 측정하고, 이후에 열면 검사가 갱신하는 동안 저장된 크기를 보여 줘요.",
  "A 128 GB card with Games as its largest part and cleanup choices above the system list": "게임이 가장 큰 부분인 128GB 카드. 시스템 목록 위에 정리 항목이 보여요",
@@ -43,5 +42,11 @@
  "Choose <strong>Delete</strong> only if you want to remove that item.": "그 항목을 지우려는 경우에만 <strong>삭제</strong>를 고르세요.",
  "The question starts on <strong>Cancel</strong>. <kbd>B</kbd> also cancels. Deletion cannot be undone.": "질문은 <strong>취소</strong>에서 시작해요. <kbd>B</kbd>로도 취소돼요. 삭제는 되돌릴 수 없어요.",
  "Delete Game removes its files, saves, states, cover and video preview. It also removes local details and play-time records. Files that another game still uses stay.": "게임 삭제는 그 게임의 파일, 세이브, 상태 저장, 표지, 미리보기 영상을 지워요. 기기 안의 세부 정보와 플레이 시간 기록도 지워요. 다른 게임이 아직 쓰는 파일은 남아요.",
- "An album or book folder goes with its contents. A video series folder goes with its videos. The displayed size helps you compare choices before deletion.": "앨범이나 책 폴더는 내용과 함께 지워져요. 영상 시리즈 폴더는 영상과 함께 지워져요. 표시된 크기로 삭제 전에 선택지를 비교할 수 있어요."
+ "An album or book folder goes with its contents. A video series folder goes with its videos. The displayed size helps you compare choices before deletion.": "앨범이나 책 폴더는 내용과 함께 지워져요. 영상 시리즈 폴더는 영상과 함께 지워져요. 표시된 크기로 삭제 전에 선택지를 비교할 수 있어요.",
+ "A second card": "두 번째 카드",
+ "On a handheld with a second card slot, <strong>TF2-GAME</strong> on the R36S and most handhelds on its card and <strong>TF2/EXT</strong> on the BatleXP G350, Storage has a tab for each card while a second card is in: <strong>System Card</strong> and <strong>Second Card</strong>. <kbd>L1</kbd> and <kbd>R1</kbd> change between them. The second card's tab adds these rows:": "두 번째 카드 슬롯이 있는 게임기(R36S와 R36S 카드를 쓰는 대부분의 게임기는 <strong>TF2-GAME</strong>, BatleXP G350은 <strong>TF2/EXT</strong>)에서는 두 번째 카드가 들어 있는 동안 저장 공간에 카드마다 탭이 생겨요. <strong>시스템 카드</strong>와 <strong>두 번째 카드</strong>예요. <kbd>L1</kbd>과 <kbd>R1</kbd>로 오갈 수 있어요. 두 번째 카드 탭에는 이런 행이 더해져요.",
+ "<strong>Use for Games</strong> says whether its games are in the library, beside the system card's.": "<strong>게임에 사용</strong>은 그 카드의 게임이 시스템 카드의 게임 옆에 라이브러리로 들어가 있는지 알려 줘요.",
+ "<strong>Eject</strong> stops reading the card, so it can come out safely.": "<strong>꺼내기</strong>는 카드 읽기를 멈춰서 안전하게 뺄 수 있게 해요.",
+ "<strong>Games on Both Cards</strong> deletes the second card's copies of games the system card also has.": "<strong>두 카드에 있는 게임</strong>은 시스템 카드에도 있는 게임의 두 번째 카드 사본을 지워요.",
+ "<strong>Repair</strong> shows when the card has errors and its folders cannot be read. It asks first.": "<strong>복구</strong>는 카드에 오류가 있어 폴더를 읽을 수 없을 때 나타나요. 먼저 확인을 물어요."
 }

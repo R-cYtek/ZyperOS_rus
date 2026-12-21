@@ -1,11 +1,10 @@
 {
- "Manage Storage on the GKD Pixel 2": "管理 GKD Pixel 2 的存储空间",
- "Find large games, albums and videos in ZyperOS Storage. Sort the lists, remove unused art and old states, and check what Delete Game removes.": "在 ZyperOS 存储空间里找出大的游戏、专辑和视频。给列表排序，清除闲置的封面和旧存档，并查看删除游戏会移除什么。",
- "See what fills the card, compare large files and choose what to remove.": "看看什么占满了卡，比较大文件，选择要删除的内容。",
+ "Manage Storage on ZyperOS: What Fills Your Card": "管理 ZyperOS 存储空间：什么占满了卡",
+ "Find large games, albums and videos in ZyperOS Storage. Sort the lists, remove unused art and old states, see what Delete Game removes, and use two cards.": "在 ZyperOS 存储空间里找出大的游戏、专辑和视频。给列表排序，清除闲置的封面和旧存档，查看删除游戏会移除什么，并使用两张卡。",
+ "See what fills the card, or each card on a handheld with two, compare large files and choose what to remove.": "看看什么占满了卡（有两张卡的掌机可看每张卡），比较大文件，选择要删除的内容。",
  "Storage": "存储空间",
- "ZyperOS Storage shows what fills the card and how much space each game uses. It also lists music, videos and audiobooks. Open it from the home screen at <strong>MENU &gt; System &gt; Storage</strong>.": "ZyperOS 存储空间会显示什么占满了卡，以及每个游戏用了多少空间。它也列出音乐、视频和有声书。在主屏幕上打开 <strong>MENU &gt; 系统 &gt; 存储空间</strong>。",
- "These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.": "这些步骤适用于 <strong>ZyperOS 1.0.5</strong>。在 <strong>MENU &gt; 关于</strong>里查看你的版本。",
- "Storage works the same way on every handheld ZyperOS runs on.": "存储空间在 ZyperOS 支持的每一款掌机上都一样。",
+ "ZyperOS Storage shows what fills the card and how much space each game uses. It also lists music, videos and audiobooks. Open it from the home screen at <strong>MENU &gt; System &gt; Storage</strong>. It works the same way on every handheld ZyperOS runs on; a handheld with a second card in also gets a tab for that card.": "ZyperOS 存储空间会显示什么占满了卡，以及每个游戏用了多少空间。它也列出音乐、视频和有声书。在主屏幕上打开 <strong>MENU &gt; 系统 &gt; 存储空间</strong>。它在 ZyperOS 支持的每一款掌机上都一样；插着第二张卡的掌机还会多出一个该卡的标签页。",
+ "These steps cover <strong>ZyperOS 1.1.2</strong>. Check your version in <strong>MENU &gt; About</strong>.": "这些步骤适用于 <strong>ZyperOS 1.1.2</strong>。在 <strong>MENU &gt; 关于</strong>里查看你的版本。",
  "Read the storage bar": "读懂存储条",
  "The top shows used space and free space. The colored bar divides the card into six parts. The first scan measures the files; later visits show stored sizes while the scan updates them.": "顶部显示已用空间和可用空间。彩色条把卡分成六部分。第一次扫描会测量文件；以后再打开时，会显示已存的大小，同时扫描更新它们。",
  "A 128 GB card with Games as its largest part and cleanup choices above the system list": "一张 128 GB 的卡，游戏占最大一块，系统列表上方有清理选项",
@@ -43,5 +42,11 @@
  "Choose <strong>Delete</strong> only if you want to remove that item.": "只有确实想移除这一项时，才选择<strong>删除</strong>。",
  "The question starts on <strong>Cancel</strong>. <kbd>B</kbd> also cancels. Deletion cannot be undone.": "提问时默认停在<strong>取消</strong>上。<kbd>B</kbd> 也能取消。删除无法撤销。",
  "Delete Game removes its files, saves, states, cover and video preview. It also removes local details and play-time records. Files that another game still uses stay.": "删除游戏会移除它的文件、存档、即时存档、封面和视频预览。它也会移除本地的详细信息和游玩时间记录。其他游戏还在用的文件会保留。",
- "An album or book folder goes with its contents. A video series folder goes with its videos. The displayed size helps you compare choices before deletion.": "专辑或书的文件夹连同里面的内容一起删除。视频系列的文件夹连同里面的视频一起删除。显示的大小可以帮你在删除前比较各个选择。"
+ "An album or book folder goes with its contents. A video series folder goes with its videos. The displayed size helps you compare choices before deletion.": "专辑或书的文件夹连同里面的内容一起删除。视频系列的文件夹连同里面的视频一起删除。显示的大小可以帮你在删除前比较各个选择。",
+ "A second card": "第二张卡",
+ "On a handheld with a second card slot, <strong>TF2-GAME</strong> on the R36S and most handhelds on its card and <strong>TF2/EXT</strong> on the BatleXP G350, Storage has a tab for each card while a second card is in: <strong>System Card</strong> and <strong>Second Card</strong>. <kbd>L1</kbd> and <kbd>R1</kbd> change between them. The second card's tab adds these rows:": "在有第二个存储卡插槽的掌机上（R36S 和大多数使用 R36S 同类存储卡的掌机是 <strong>TF2-GAME</strong>，BatleXP G350 是 <strong>TF2/EXT</strong>），插着第二张卡时，存储空间会为每张卡各设一个标签页：<strong>系统存储卡</strong>和<strong>第二存储卡</strong>。<kbd>L1</kbd> 和 <kbd>R1</kbd> 用来在两者之间切换。第二张卡的标签页多出这几行：",
+ "<strong>Use for Games</strong> says whether its games are in the library, beside the system card's.": "<strong>用于游戏</strong>表示这张卡上的游戏是否与系统卡的游戏一起放进游戏库。",
+ "<strong>Eject</strong> stops reading the card, so it can come out safely.": "<strong>弹出</strong>会停止读取这张卡，这样就能安全取出。",
+ "<strong>Games on Both Cards</strong> deletes the second card's copies of games the system card also has.": "<strong>两张卡上都有的游戏</strong>会删除第二张卡上、系统卡也有的游戏副本。",
+ "<strong>Repair</strong> shows when the card has errors and its folders cannot be read. It asks first.": "<strong>修复</strong>在卡有错误、文件夹无法读取时出现。它会先询问。"
 }
