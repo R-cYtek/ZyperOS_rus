@@ -210,6 +210,14 @@ void usbport_keep(bool on)
 	g_kept = on;
 	snprintf(path, sizeof path, "%s/device", g_run);
 	if (on) {
+		/* usbrole makes its folder as it starts (root's alone, 0700, checked
+		 * there), and init starts usbrole after rcS but the launcher ahead of
+		 * it (board/zyperos's inittab): at a power-on this request can come
+		 * first, and with no folder to go in the port stayed a host. Made
+		 * here the same way, the request waits in it for usbrole, which
+		 * reads it at its start as any other */
+		if (mkdir(g_run, 0700) == 0)
+			fprintf(stderr, "usb: SSH over USB: usbrole's folder made, usbrole not started yet\n");
 		/* launch.sh's id: it lives from the start to the power-off, through
 		 * a port (which the launcher leaves for) and a launcher's restart */
 		if (!request_write(getppid())) {

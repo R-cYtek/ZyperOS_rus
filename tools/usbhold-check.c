@@ -35,6 +35,8 @@
  *     the same process), its drive bound and taken, the cable out, the drive
  *     unbound and the hold let go (package/usbdrive's hostport.c, the real
  *     one): a device all the way through, then a host and its 5 V on;
+ *   - SSH over USB on at a power-on, the launcher ahead of usbrole: the
+ *     request made with usbrole's folder (0700), a device once usbrole starts;
  *   - a hold whose launcher lives survives usbrole's own restart.
  */
 #include <errno.h>
@@ -645,6 +647,46 @@ int main(void)
 		CHECK(role_is("host", 500), "not a host after SSH over USB was turned off");
 	}
 
+	printf("  SSH over USB at a power-on, the launcher ahead of usbrole and its folder:\n");
+	{
+		/* init starts the launcher ahead of rcS and usbrole after it
+		 * (board/zyperos's inittab), and usbrole makes its folder as it
+		 * starts: the launcher's request can come first */
+		char cmd[200];
+		pid_t sh;
+		int st = 0;
+
+		usbrole_stop(ur);
+		snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_run);
+		if (system(cmd) != 0) { /* checked below: the request needs no folder before it */ }
+		put(g_role, "host\n");
+		put(g_vbus, "on\n");
+		sh = fork();
+		if (sh == 0) {
+			pid_t l = fork();
+
+			if (l == 0) {
+				struct stat rs;
+				int b = 0;
+
+				usblink_port_start(true);     /* the setting on, usbrole not started */
+				if (!usbport_kept() || access(g_hold, F_OK) != 0) b |= 1;
+				if (stat(g_run, &rs) != 0 || !S_ISDIR(rs.st_mode) || (rs.st_mode & 0077)) b |= 2;
+				if (!role_is("device", 500)) b |= 4;
+				_exit(b);
+			}
+			waitpid(l, &st, 0);
+			_exit(WIFEXITED(st) ? WEXITSTATUS(st) : 64);
+		}
+		ms(100);
+		ur = usbrole_start();                 /* usbrole's start, after the launcher's */
+		waitpid(sh, &st, 0);
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 1), "the request was not written before usbrole's folder was there");
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 2), "usbrole's folder not a folder of its owner's alone (0700)");
+		CHECK(WIFEXITED(st) && !(WEXITSTATUS(st) & 4), "not a device once usbrole started");
+		CHECK(role_is("host", 500), "not a host after launch.sh was gone");
+	}
+
 	printf("  usbrole restarted while File Transfer holds the port: still held:\n");
 	usblink_for_transfer();
 	plat_usb_peer();
@@ -671,6 +713,6 @@ int main(void)
 	       "then makes it a device, then binds; its close unbinds, then lets go, then the port is a host and its "
 	       "5 V on; a crash comes back to host (at once, or at the next launcher's start with a computer on); "
 	       "Flash Drive's hand-over keeps it a device from the launcher through usbdrive, then a host and its 5 V on; a "
-	       "usbrole restart keeps the hold; the R36S's tree gives dwc2 its 5 V to turn off\n");
+	       "usbrole restart keeps the hold; SSH over USB at a power-on waits for usbrole's start in a folder of its own making; the R36S's tree gives dwc2 its 5 V to turn off\n");
 	return 0;
 }
