@@ -229,7 +229,7 @@
       },
       "hidden_systems": [],
       "missing": {
-        "player2": null
+        "player2": "not tried on one yet"
       },
       "lines": {
         "p2-adapter": "Phone play needs a USB Wi-Fi adapter on its USB-C port, turned on in MENU > Connections > USB Accessories.",
