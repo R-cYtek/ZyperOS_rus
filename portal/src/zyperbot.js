@@ -145,7 +145,10 @@ export async function boardIndex(env) {
 export function request(env, input, index) {
   return {
     model: String(env.ZYPERBOT_MODEL || "").trim() || MODEL,
-    max_tokens: 16000,
+    // Its answers measured 93 to 373 tokens with its thinking; a post written
+    // to make it think long stops here, at $0.08 on Opus 5.5 (a cut-short
+    // answer is the maintainer's call)
+    max_tokens: 4000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },

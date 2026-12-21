@@ -132,6 +132,14 @@ API keys), typed at the prompt, never in a file:
 npx wrangler secret put ANTHROPIC_API_KEY
 ```
 
+Use a key for the Board alone, in a Claude Console workspace of its own with
+a monthly spend limit, so a key that leaks costs no more than that limit and
+is revoked without touching anything else. The key lives only in the Worker's
+secrets: it is never in this repository, never logged, and never in what
+Claude reads, so no post can make ZyperBot repeat it. What one review may
+cost is held by the post's own limits (title and text length) and by 4,000
+output tokens; what a day may cost, by `ZYPERBOT_DAILY`.
+
 Without the key it is off and nothing else changes. When the API refuses the
 key or the model, To review says so, and it tries again each tick.
 `wrangler.toml` sets:
