@@ -38,7 +38,7 @@ for f in "$ROOT"/site/*; do
 	case "${f##*/}" in devices.json|release.json) continue ;; esac
 	if [ -f "$f" ]; then cp "$f" "$OUT/"; fi
 done
-# The Pixel 2 for pixel2.js's own default and the download and tip pages;
+# The Pixel 2 for pixel2.js's own default;
 # every handheld's model, poster, thumbnail and music picture come with the
 # list (mk/site_devices.py, below)
 cp "$ROOT/site/models/pixel2.glb" "$ROOT/site/models/pixel2-poster.webp" "$OUT/models/"
@@ -99,10 +99,10 @@ page.write_text(re.sub(r'(?:landing\.(?:css|js)|features\.(?:css|js)|music\.js|p
 tip = out / 'tip/index.html'
 tip_text = tip.read_text().replace('href="/blog.css"',
     'href="/blog.css?v=' + hashlib.sha1((out / 'blog.css').read_bytes()).hexdigest()[:8] + '"')
-tip.write_text(re.sub(r'/(?:tip\.(?:css|js)|models/pixel2-poster\.webp)(?=")',
+tip.write_text(re.sub(r'/(?:tip\.(?:css|js)|models/[a-z0-9]+-poster\.webp)(?=")',
                      lambda match: match[0] + '?v=' + version(match[0][1:]), tip_text))
 download = out / 'download/index.html'
-download.write_text(re.sub(r'/(?:download\.css|downloads\.js|models/pixel2-poster\.webp)(?=")',
+download.write_text(re.sub(r'/(?:download\.css|downloads\.js|models/[a-z0-9]+-poster\.webp)(?=")',
                           lambda match: match[0] + '?v=' + version(match[0][1:]), download.read_text()))
 PY
 # The blog (mk/blog.py, python3's standard library): the posts in site/blog/
