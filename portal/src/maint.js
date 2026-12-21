@@ -20,6 +20,7 @@ import { page, notFound } from "./pages/layout.js";
 import { STATUS, KIND } from "./pages/parts.js";
 import { mergeInterest } from "./imports.js";
 import { botLine, stoppedLine } from "./zyperbot.js";
+import { reviewStates } from "./zyperbot-queue.js";
 
 const NAMES = { discord: "Discord", github: "GitHub", email: "Email link" };
 async function maint(req, env) { const p = await currentPerson(req, env); return p && p.roles.has("maint") ? p : null; }
@@ -38,7 +39,14 @@ export async function inboxPage(req, env, url) {
   const p = await moderator(req, env);
   if (!p) return notFound();
   await inboxSeen(env, p.roles.has("maint"));
-  const rows = (await env.DB.prepare("SELECT id FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
+  // ZyperBot comes first (src/zyperbot-queue.js): a post shows once it is
+  // ready, with ZyperBot's result; ?all=1 shows those still with it too
+  const states = await reviewStates(env), all = url && url.searchParams.get("all") === "1";
+  const rows = (await env.DB.prepare("SELECT id, title, created_at, asked_at FROM requests WHERE status = 'new' ORDER BY created_at, id").all()).results;
+  const withBot = rows.filter(x => (states.get(x.id) || {}).state === "bot"), onReporter = rows.filter(x => (states.get(x.id) || {}).state === "reporter");
+  const ready = all ? rows : rows.filter(x => !states.has(x.id) || states.get(x.id).state === "review");
+  const botList = html`${withBot.length ? html`<p class="small">${withBot.length === 1 ? "1 post waits" : `${withBot.length} posts wait`} for ZyperBot (the oldest has waited ${ago(Math.min(...withBot.map(x => states.get(x.id).since)))}). ${all ? html`<a href="/board/inbox">Show only the ready ones</a>` : html`<a href="/board/inbox?all=1">Show them too</a>`}</p>` : ""}
+${onReporter.length ? html`<section class="mesec"><h2>Waiting on the reporter <span class="cnt">${onReporter.length}</span></h2><ul class="minis">${onReporter.map(x => html`<li><a class="mini" href="${`/board/${x.id}`}"><span class="ti">${x.title}</span><span class="minimeta">#${x.id} · ZyperBot asked ${ago(x.asked_at)} ago; it reads the answer first</span></a></li>`)}</ul></section>` : ""}`;
   // Reporters who ask to close a request others share
   const asks = (await env.DB.prepare("SELECT id, title FROM requests WHERE close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress') ORDER BY close_ask_at").all()).results;
   const reps = await waitingReports(env.DB);
@@ -51,12 +59,12 @@ export async function inboxPage(req, env, url) {
   const sess = p.roles.has("maint") ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(p.id).first()).n : -1;
   const sessLink = html`${sess > 0 ? html`<p><a class="btn pri" href="/board/inbox/sessions">From your sessions · ${sess}</a></p>`
     : sess === 0 ? html`<p><a class="small" href="/board/inbox/sessions">From your sessions</a></p>` : ""}${await stoppedLine(env, p)}`;
-  if (!rows.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${sessLink}${draftLink}${askList}${asks.length || reps.length || sess > 0 || prList ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>`}` });
+  if (!ready.length) return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>${sessLink}${draftLink}${botList}${askList}${asks.length || reps.length || sess > 0 || prList || withBot.length || onReporter.length ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">Nothing to review. Every request is sorted.</p></div>`}` });
   // Every waiting post at once, oldest first, each with its own buttons
-  const cards = await Promise.all(rows.slice(0, REVIEW_MAX).map(x => reviewCard(env, p, x.id)));
+  const cards = await Promise.all(ready.slice(0, REVIEW_MAX).map(x => reviewCard(env, p, x.id)));
   return page({ title: "To review", person: p, crumb: "To review", body: html`<h1>To review</h1>
-<p class="sub">${rows.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${sessLink}${draftLink}${askList}
-<div class="stack">${cards}</div>${rows.length > REVIEW_MAX ? html`<p class="count">The oldest ${REVIEW_MAX} of ${rows.length}. The rest show as these are sorted.</p>` : ""}` });
+<p class="sub">${ready.length} waiting. Accept puts a request on the board; the reporter hears each step.</p>${sessLink}${draftLink}${botList}${askList}
+<div class="stack">${cards}</div>${ready.length > REVIEW_MAX ? html`<p class="count">The oldest ${REVIEW_MAX} of ${ready.length}. The rest show as these are sorted.</p>` : ""}` });
 }
 
 const REVIEW_MAX = 30;

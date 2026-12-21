@@ -49,6 +49,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { discordPost } from "./discordpost.js";
 import { translateRequest, translatePending } from "./translate.js";
 import * as zyperbot from "./zyperbot.js";
+import { reviewStates } from "./zyperbot-queue.js";
 
 const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
@@ -213,7 +214,12 @@ const board = {
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);
-      if (person && person.roles.has("mod")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new' OR (close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress'))").first()).n;
+      // New posts ready for review (ZyperBot's first: src/zyperbot-queue.js), and asks to close
+      if (person && person.roles.has("mod")) {
+        const states = await reviewStates(env);
+        waiting = [...states.values()].filter(s => s.state === "review").length
+          + (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE close_ask IS NOT NULL AND status IN ('accepted', 'progress')").first()).n;
+      }
       // and a maintainer's own session drafts
       if (person && person.roles.has("maint")) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
     } catch {}

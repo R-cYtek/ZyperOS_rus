@@ -94,43 +94,50 @@ npx wrangler secret put IMPORT_TOKEN
 
 ## ZyperBot, the first review of each new post
 
-ZyperBot (`src/zyperbot.js`) reads each New post once, on the 15-minute
-timer, after its translation, and picks one step with Claude (the Anthropic
-API), in one request. It looks for the post's goal on the Board first, not
-its words: it reads the Board's index (the id, status and title of every item
-on the Board and of the ideas closed as not planned) beside the 20 items
-nearest by meaning (with their match, no lower limit) and the 10 that share
-the most words, never ordered by votes. It follows my standing decisions in
-`src/zyperbot-decisions.js`, one line each with the item that holds it; edit
-that list when a decision changes. The rules, the decisions and the index are
-one cached prefix: reviews close together read it from the cache.
+ZyperBot (`src/zyperbot.js`) reads each New post before it reaches To review,
+and picks one step with Claude (the Anthropic API). It looks for the post's
+goal on the Board first, not its words: it reads the Board's index (the id,
+status and title of every item on the Board and of the ideas closed as not
+planned) beside the 20 items nearest by meaning (with their match, no lower
+limit) and the 10 that share the most words, never ordered by votes. It
+follows my standing decisions in `src/zyperbot-decisions.js`, one line each
+with the item that holds it; edit that list when a decision changes.
 
-- **More context needed:** ZyperBot asks the reporter itself, at once, in its
-  own name, for what is missing (logs, the board, the version...), with a
-  short note (left out when it carries a link, an address or an email). The
-  reporter hears it as they hear a maintainer's ask; one with no Board
-  account (Zyper's forms) hears it on Discord. Nobody else can take the name
-  ZyperBot.
-- **Accept, merge, or close** (with a comment): drafts that wait for the
-  maintainer in `ZYPERBOT_FOR` on To review > From your sessions, with
-  ZyperBot's one line why. Approve runs them; nothing else goes out. It
-  closes only as a game's own bug, not enough to go on, or already done.
-- **Needs your call:** no step; To review shows ZyperBot's line on the post
-  and the items to look at. A post that may not fit ZyperOS, or that a
-  standing decision says no to, is always this: ZyperBot never drafts a
-  close as not planned.
+From a new post to To review:
 
-It sends only the post's title, text and fields and the nearest items on the
-Board: never logs, pictures, videos or who posted. One review a post: an edit
+1. The post is translated (as before) and waits for ZyperBot. It is not in
+   To review (a line there says how many wait, with a link to show them),
+   the MCP's inbox (`with_zyperbot`), the header's count or #mod-log's notice.
+2. The 15-minute timer sends the waiting posts as one Message Batch (half
+   price) when `ZYPERBOT_BATCH_SIZE` wait or the oldest has waited
+   `ZYPERBOT_BATCH_WAIT` minutes. The rules, the decisions and the index are
+   one cached prefix the batch's posts share. A later tick reads the results.
+3. Each post then reaches To review with ZyperBot's result:
+   - **Accept, merge, or close** (with a comment): drafts that wait for the
+     maintainer in `ZYPERBOT_FOR` on To review > From your sessions, with
+     ZyperBot's one line why. Approve runs them; nothing else goes out. It
+     closes only as a game's own bug, not enough to go on, or already done.
+   - **Needs your call:** no step; ZyperBot's line and the items to look at.
+     A post that may not fit ZyperOS, or that a standing decision says no to,
+     is always this: ZyperBot never drafts a close as not planned.
+   - **More context needed:** ZyperBot asks the reporter itself, at once, in
+     its own name, with a short note (left out when it carries a link, an
+     address or an email). The post waits on the reporter (To review lists
+     it apart, as does the MCP's `waiting_on_reporter`). Their answer sends
+     it back to ZyperBot once, with what they wrote; no answer in 7 days and
+     it reaches To review, saying so. Nobody else can take the name ZyperBot.
+4. A batch not ended after `ZYPERBOT_BATCH_LIMIT` minutes is cancelled. A
+   post its batch did not answer, or that Claude declined in it (a batch
+   takes no fallback model), is read alone, two a tick, with the fallback.
+
+A post is never held back: with ZyperBot off (no key, the key or the model
+refused, the day's reviews spent) or after `ZYPERBOT_WAIT_MAX` minutes of
+waiting, it reaches To review as before, and ZyperBot still reads it when it
+can. One review a post, and one more after its reporter's answer: an edit
 does not review it again; Review again on To review does (and drops its
-drafts).
-
-Turn it on with an API key from the Claude Console (console.anthropic.com >
-API keys), typed at the prompt, never in a file:
-
-```sh
-npx wrangler secret put ANTHROPIC_API_KEY
-```
+drafts). It sends only the post's title, text and fields, the reporter's own
+comments after its ask, and the Board's index and nearest items: never logs,
+pictures, videos or who posted.
 
 Use a key for the Board alone, in a Claude Console workspace of its own with
 a monthly spend limit, so a key that leaks costs no more than that limit and
@@ -140,22 +147,26 @@ Claude reads, so no post can make ZyperBot repeat it. What one review may
 cost is held by the post's own limits (title and text length) and by 4,000
 output tokens; what a day may cost, by `ZYPERBOT_DAILY`.
 
-Without the key it is off and nothing else changes. When the API refuses the
-key or the model, To review says so, and it tries again each tick.
+Without the key it is off, and every post reaches To review as before. When
+the API refuses the key or the model, To review says so, and it tries again
+each tick.
 `wrangler.toml` sets:
 
 - `ZYPERBOT_FOR`: the GitHub account number of the maintainer its drafts
   wait for (`gh api users/<login> --jq .id`); it needs write access.
 - `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most (40; `"0"`
-  turns it off). Two posts a tick; a post stops being tried after 3 calls
-  with no answer.
+  turns it off); a post stops being tried after 3 calls with no answer.
+- `ZYPERBOT_BATCH_SIZE` (5) and `ZYPERBOT_BATCH_WAIT` (120 minutes): when a
+  batch goes. At about 20 posts a day, about 4 batches, and a post reaches To
+  review about 2 hours 15 minutes after it came in, at most.
+- `ZYPERBOT_BATCH_LIMIT` (180 minutes): a batch not ended by then is
+  cancelled. `ZYPERBOT_WAIT_MAX` (360 minutes): the longest a post waits.
 - `ZYPERBOT_MODEL`: `claude-opus-5-5`, with the API's default fallback model
   when it declines.
 
 Each review keeps its model, its tokens (input, cache read, cache write,
-output) and its cost (`bot_reviews`). The
-MCP's `similar` tool is the same search, for a review by hand. What the last
-week cost:
+output) and its cost (`bot_reviews`). The MCP's `similar` tool is the same
+search, for a review by hand. What the last week cost:
 
 ```sh
 npx wrangler d1 execute board --remote --command "SELECT COUNT(*) AS reviews, SUM(cost_micro) / 1e6 AS dollars, AVG(cost_micro) / 1e6 AS per_post FROM bot_reviews WHERE created_at > (unixepoch() - 7 * 86400) * 1000"

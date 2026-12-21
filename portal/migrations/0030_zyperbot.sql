@@ -22,9 +22,27 @@ CREATE TABLE bot_reviews (
   output_tokens INTEGER,
   -- US dollars x 1,000,000, from the model's price per token
   cost_micro INTEGER,
+  -- 1, or 2 for its read after the reporter answered its ask; requeued_at:
+  -- when that answer came, while the post waits for that second read
+  round INTEGER NOT NULL DEFAULT 1,
+  requeued_at INTEGER,
   created_at INTEGER NOT NULL
 );
 CREATE INDEX bot_reviews_at ON bot_reviews(created_at);
+-- The Message Batches out (ZyperBot sends the waiting posts as one), and
+-- the posts in them; a post with solo = 1 is read alone (its batch failed,
+-- ended without it, or declined it: a batch takes no fallback model)
+CREATE TABLE bot_batches (
+  id TEXT PRIMARY KEY,
+  sent_at INTEGER NOT NULL,
+  canceled_at INTEGER
+);
+CREATE TABLE bot_sent (
+  request_id INTEGER PRIMARY KEY REFERENCES requests(id),
+  batch_id TEXT,
+  solo INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL
+);
 -- Each call that got no answer (busy, down, too slow): it counts toward the
 -- daily cap, and a post stops being tried after 3
 CREATE TABLE bot_tries (

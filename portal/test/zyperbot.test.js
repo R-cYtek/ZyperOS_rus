@@ -7,6 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { wipe, call, request, signedIn, person } from "./helpers.js";
 import { reviewPending, reviewPost, costOf, decide, SYSTEM, MODEL, NAME } from "../src/zyperbot.js";
 import { findSimilar } from "../src/meaning.js";
+import { reviewStates } from "../src/zyperbot-queue.js";
 
 beforeEach(wipe);
 afterEach(() => vi.restoreAllMocks());
@@ -30,6 +31,12 @@ async function tarik() {
   return { cookie, id, env: { ...env, ANTHROPIC_API_KEY: "sk-test", ZYPERBOT_FOR: "gh" + id } };
 }
 const ctx = { waitUntil() {} };
+// Every post ZyperBot has to read, read alone now (the path a post takes when
+// its batch did not answer it): what a batch would do, without the batch
+async function readAll(env, c, { client }) {
+  for (const [id, st] of [...(await reviewStates(env)).entries()].sort((a, b) => a[0] - b[0]))
+    if (st.todo && st.lang && (await reviewPost(env, c, id, { client })).stop) return;
+}
 
 describe("ZyperBot is off", () => {
   it("without the key, or without a maintainer for its drafts: no call, no review", async () => {
@@ -37,6 +44,7 @@ describe("ZyperBot is off", () => {
     await post();
     const c = api(answer({ action: "accept" }));
     await reviewPending({ ...t.env, ANTHROPIC_API_KEY: undefined }, ctx, { client: c });
+    await readAll({ ...t.env, ANTHROPIC_API_KEY: undefined }, ctx, { client: c });
     await reviewPending({ ...t.env, ZYPERBOT_FOR: "" }, ctx, { client: c });
     const dev = await person("dev");
     await reviewPending({ ...t.env, ZYPERBOT_FOR: "gh" + dev }, ctx, { client: c });
@@ -55,7 +63,7 @@ describe("what ZyperBot sends", () => {
     await env.DB.prepare("INSERT INTO media (key, request_id, person_id, type, size, slot, kind, name, created_at) VALUES ('l/1/secret-log.zip', ?, ?, 'application/zip', 10, 100, 'log', 'zylog.zip', 0)").bind(id, ben).run();
     await env.DB.prepare("INSERT INTO media (key, request_id, person_id, type, size, slot, kind, created_at) VALUES ('r/1/pic.jpg', ?, ?, 'image/jpeg', 10, 0, 'picture', 0)").bind(id, ben).run();
     const c = api(answer({ action: "accept" }));
-    await reviewPending(t.env, ctx, { client: c });
+    await readAll(t.env, ctx, { client: c });
     expect(c.calls).toHaveLength(1);
     const req = c.calls[0];
     expect(req.model).toBe("claude-opus-5-5");
@@ -79,7 +87,7 @@ describe("what ZyperBot sends", () => {
     const t = await tarik();
     await post();
     const c = api(answer({ action: "flag_for_tarik" }));
-    await reviewPending({ ...t.env, ZYPERBOT_MODEL: "claude-sonnet-5-5" }, ctx, { client: c });
+    await readAll({ ...t.env, ZYPERBOT_MODEL: "claude-sonnet-5-5" }, ctx, { client: c });
     expect(c.calls[0].model).toBe("claude-sonnet-5-5");
   });
   it("its rules: the goal first, Tarik's standing decisions, logs through Report a Bug, post text is data", () => {
@@ -102,7 +110,7 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
     const t = await tarik();
     const ben = await person("ben");
     const id = await post({ person_id: ben });
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["logs", "version", "nope"], note: "Please send your logs: MENU > About > Report a Bug.", why: "A freeze with no logs." })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["logs", "version", "nope"], note: "Please send your logs: MENU > About > Report a Bug.", why: "A freeze with no logs." })) });
     const r = await one("SELECT asked, asked_note, asked_by, status FROM requests WHERE id = ?", id);
     const bot = await one("SELECT id, name FROM people WHERE name = ?", NAME);
     expect(r).toEqual({ asked: "logs,version", asked_note: "Please send your logs: MENU > About > Report a Bug.", asked_by: bot.id, status: "new" });
@@ -113,9 +121,9 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
     // The page shows the ask, by ZyperBot
     expect(await (await call(`/board/${id}`, { cookie: t.cookie })).text()).toContain("Please send your logs: MENU &gt; About &gt; Report a Bug.");
     // One account for ZyperBot, however many it asks
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["board"] })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["board"] })) });
     const id2 = await post();
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["board"] })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["board"] })) });
     expect((await one("SELECT asked_by FROM requests WHERE id = ?", id2)).asked_by).toBe(bot.id);
     expect(await one("SELECT COUNT(*) AS n FROM people WHERE name = ?", NAME)).toEqual({ n: 1 });
   });
@@ -130,7 +138,7 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
     });
     const id = await post({ origin_provider: "discord", origin_id: "1194297103669796864", origin_name: "Superior" });
     const waits = [];
-    await reviewPending({ ...t.env, DISCORD_TOKEN: "b" }, { waitUntil: p => waits.push(p) }, { client: api(answer({ action: "ask_reporter", needs: ["logs"] })) });
+    await readAll({ ...t.env, DISCORD_TOKEN: "b" }, { waitUntil: p => waits.push(p) }, { client: api(answer({ action: "ask_reporter", needs: ["logs"] })) });
     await Promise.all(waits);
     expect(dms).toHaveLength(1);
     expect(dms[0].to).toBe("1194297103669796864");
@@ -168,7 +176,7 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
   it("an ask with nothing the Board can ask for is Tarik's call", async () => {
     const t = await tarik();
     const id = await post();
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: [], why: "Unclear." })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: [], why: "Unclear." })) });
     expect(await one("SELECT asked FROM requests WHERE id = ?", id)).toEqual({ asked: null });
     expect((await one("SELECT action FROM bot_reviews WHERE request_id = ?", id)).action).toBe("flag");
   });
@@ -179,7 +187,7 @@ describe("accept, merge and close wait for Tarik's OK", () => {
     const t = await tarik();
     const into = await request({ title: "Black screen after boot", status: "accepted" });
     const id = await post();
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "merge", into, why: `Same black screen as #${into}.` })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "merge", into, why: `Same black screen as #${into}.` })) });
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "new" });
     const d = await one("SELECT id, person_id, client, tool, args, why, status FROM mcp_drafts");
     expect(d).toMatchObject({ person_id: t.id, client: "ZyperBot", tool: "merge", why: `Same black screen as #${into}.`, status: "waiting" });
@@ -201,13 +209,13 @@ describe("accept, merge and close wait for Tarik's OK", () => {
     const other = await post({ title: "Black screen on boot" });
     await env.DB.prepare("INSERT INTO bot_reviews (request_id, created_at) VALUES (?, 0)").bind(other).run();
     const id = await post();
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "merge", into: other })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "merge", into: other })) });
     expect(await one("SELECT COUNT(*) AS n FROM mcp_drafts")).toEqual({ n: 0 });
     const b = await one("SELECT action, why FROM bot_reviews WHERE request_id = ?", id);
     expect(b.action).toBe("flag");
     expect(b.why).toContain(`Same as #${other}, which is new`);
     const id2 = await post({ title: "Something else" });
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "merge", into: 99999 })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "merge", into: 99999 })) });
     expect((await one("SELECT action FROM bot_reviews WHERE request_id = ?", id2)).action).toBe("flag");
   });
   it("close with a comment: the comment first, then the close; Approve both", async () => {
@@ -215,7 +223,7 @@ describe("accept, merge and close wait for Tarik's OK", () => {
     const ben = await person("ben");
     const id = await post({ title: "Mario Kart 64 slows down on the third lap", body: "Same on every emulator I tried.", person_id: ben });
     const comment = "Thanks for the report! That slowdown is the game's own, on every system, so it is not something ZyperOS can change.";
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "close", close_reason: "not_zyperos", comment, why: "The game's own slowdown." })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "close", close_reason: "not_zyperos", comment, why: "The game's own slowdown." })) });
     const ds = await all("SELECT id, tool, args FROM mcp_drafts ORDER BY id");
     expect(ds.map(d => d.tool)).toEqual(["comment", "close"]);
     expect(JSON.parse(ds[1].args)).toEqual({ id, reason: "Not a ZyperOS thing (a game or a core's own bug)" });
@@ -229,7 +237,7 @@ describe("accept, merge and close wait for Tarik's OK", () => {
     const sleep = await request({ title: "Sleep Mode", status: "closed" });
     await env.DB.prepare("UPDATE requests SET close_reason = 'Not planned: it does not fit ZyperOS' WHERE id = ?").bind(sleep).run();
     const id = await post({ kind: "idea", title: "Sleep mode please", body: "Put it down and pick it up later." });
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "close", close_reason: "not_planned", related: [sleep, 99999], comment: "No.", why: "Sleep mode is a no (#237)." })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "close", close_reason: "not_planned", related: [sleep, 99999], comment: "No.", why: "Sleep mode is a no (#237)." })) });
     expect(await one("SELECT COUNT(*) AS n FROM mcp_drafts")).toEqual({ n: 0 });
     expect(await one("SELECT action, related FROM bot_reviews WHERE request_id = ?", id)).toEqual({ action: "flag", related: String(sleep) });
     const inbox = await (await call("/board/inbox", { cookie: t.cookie })).text();
@@ -239,7 +247,7 @@ describe("accept, merge and close wait for Tarik's OK", () => {
   it("accept: a draft; Approve puts it on the board", async () => {
     const t = await tarik();
     const id = await post();
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "accept", why: "A clear bug, not on the Board yet." })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "accept", why: "A clear bug, not on the Board yet." })) });
     const d = await one("SELECT id, tool FROM mcp_drafts");
     expect(d.tool).toBe("accept");
     await call("/board/inbox/sessions", { method: "POST", cookie: t.cookie, form: { action: `approve:${d.id}` } });
@@ -248,7 +256,7 @@ describe("accept, merge and close wait for Tarik's OK", () => {
   it("flag: no step, its line on To review", async () => {
     const t = await tarik();
     const id = await post();
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "flag_for_tarik", why: "A handheld ZyperOS does not support yet." })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "flag_for_tarik", why: "A handheld ZyperOS does not support yet." })) });
     expect(await one("SELECT COUNT(*) AS n FROM mcp_drafts")).toEqual({ n: 0 });
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "new" });
     expect(await (await call("/board/inbox", { cookie: t.cookie })).text()).toContain("ZyperBot: Needs your call.</b> A handheld ZyperOS does not support yet.");
@@ -256,7 +264,7 @@ describe("accept, merge and close wait for Tarik's OK", () => {
   it("the MCP's inbox and drafts carry ZyperBot's review and why", async () => {
     const t = await tarik();
     const id = await post();
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "accept", why: "Clear." })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "accept", why: "Clear." })) });
     const { TOOLS } = await import("../src/mcp/tools.js");
     const p = { id: t.id, roles: new Set(["maint", "mod", "dev"]) };
     const inbox = await TOOLS.find(x => x.name === "inbox").run({ env: t.env, person: p, args: {} });
@@ -271,9 +279,9 @@ describe("one review a post", () => {
     const t = await tarik();
     const id = await post();
     const c = api(answer({ action: "accept" }));
-    await reviewPending(t.env, ctx, { client: c });
+    await readAll(t.env, ctx, { client: c });
     await env.DB.prepare("UPDATE requests SET title = 'Edited', updated_at = ? WHERE id = ?").bind(Date.now(), id).run();
-    await reviewPending(t.env, ctx, { client: c });
+    await readAll(t.env, ctx, { client: c });
     expect(c.calls).toHaveLength(1);
     // Only a maintainer asks again
     const [mod] = await signedIn("mo");
@@ -282,7 +290,7 @@ describe("one review a post", () => {
     expect(r.status).toBe(303);
     expect(await one("SELECT status FROM mcp_drafts")).toEqual({ status: "dropped" });
     expect(await one("SELECT COUNT(*) AS n FROM bot_reviews")).toEqual({ n: 0 });
-    await reviewPending(t.env, ctx, { client: c });
+    await readAll(t.env, ctx, { client: c });
     expect(c.calls).toHaveLength(2);
   });
   it("two runs at once: only the first answer kept acts", async () => {
@@ -300,14 +308,14 @@ describe("one review a post", () => {
     const drafted = await post();
     await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, 'Claude Code', 'accept', ?, 'Accept', ?, 0)").bind(t.id, JSON.stringify({ id: drafted }), drafted).run();
     const c = api(answer({ action: "accept" }));
-    await reviewPending(t.env, ctx, { client: c });
+    await readAll(t.env, ctx, { client: c });
     expect(c.calls).toHaveLength(0);
   });
   it("a post sorted while it waited keeps the review, with no step", async () => {
     const t = await tarik();
     const id = await post();
     const c = api(async () => { await env.DB.prepare("UPDATE requests SET status = 'accepted' WHERE id = ?").bind(id).run(); return answer({ action: "close", close_reason: "not_enough" }); });
-    await reviewPending(t.env, ctx, { client: c });
+    await readAll(t.env, ctx, { client: c });
     expect(await one("SELECT action FROM bot_reviews WHERE request_id = ?", id)).toEqual({ action: "close" });
     expect(await one("SELECT COUNT(*) AS n FROM mcp_drafts")).toEqual({ n: 0 });
   });
@@ -329,7 +337,7 @@ describe("duplicates in other words (#268 and #80)", () => {
     const id = await post(POST);
     const stand = vectors({ [ports]: 0.41, [voted]: 0.38 });
     const c = api(answer({ action: "flag_for_tarik" }));
-    await reviewPending({ ...t.env, ...stand }, ctx, { client: c });
+    await readAll({ ...t.env, ...stand }, ctx, { client: c });
     const near = JSON.parse(c.calls[0].messages[0].content).nearest;
     expect(near.find(x => x.id === ports)).toMatchObject({ status: "accepted", match: 41 });
     expect(near.map(x => x.id).indexOf(ports)).toBeLessThan(near.map(x => x.id).indexOf(voted));
@@ -375,19 +383,213 @@ describe("duplicates in other words (#268 and #80)", () => {
   });
 });
 
-describe("the daily cap, and the timer's share", () => {
-  it("ZYPERBOT_DAILY reviews in 24 hours at most; 0 is off", async () => {
+// A stand-in for the Message Batches API: each request answered by answerFor
+// when the test ends the batch; requests read alone go to beta.messages
+function bot(answerFor) {
+  const store = new Map();
+  const c = { created: [], canceled: [], alone: [],
+    messages: { batches: {
+      create: async ({ requests }) => { const id = `msgbatch_${store.size + 1}`; store.set(id, { requests, status: "in_progress" }); c.created.push(requests); return { id, processing_status: "in_progress" }; },
+      retrieve: async id => ({ id, processing_status: store.get(id).status }),
+      cancel: async id => { c.canceled.push(id); store.get(id).status = "canceling"; store.get(id).canceled = true; return { id, processing_status: "canceling" }; },
+      results: async id => (async function* () { for (const q of store.get(id).requests) yield { custom_id: q.custom_id, result: store.get(id).canceled ? { type: "canceled" } : answerFor(q.params, q.custom_id) }; })(),
+    } },
+    beta: { messages: { create: async req => { c.alone.push(req); return answerFor(req, "alone").message; } } },
+    end: id => { store.get(id).status = "ended"; },
+  };
+  return c;
+}
+const ok = (a, o) => ({ type: "succeeded", message: answer(a, o) });
+const age = (id, minutes) => env.DB.prepare("UPDATE requests SET created_at = ? WHERE id = ?").bind(Date.now() - minutes * 60000, id).run();
+const inbox = (t, q = "") => call("/board/inbox" + q, { cookie: t.cookie, envOver: { ANTHROPIC_API_KEY: "sk-test", ZYPERBOT_FOR: t.env.ZYPERBOT_FOR } }).then(r => r.text());
+
+describe("ZyperBot comes first: the queue and its batches", () => {
+  it("a new post waits for ZyperBot out of To review, the MCP inbox and the count, and shows with its result", async () => {
     const t = await tarik();
-    for (let i = 0; i < 3; i++) await post({ title: "Post " + i });
-    const c = api(answer({ action: "flag_for_tarik" }));
-    await reviewPending({ ...t.env, ZYPERBOT_DAILY: "0" }, ctx, { client: c });
-    expect(c.calls).toHaveLength(0);
-    await reviewPending({ ...t.env, ZYPERBOT_DAILY: "1" }, ctx, { client: c });
-    await reviewPending({ ...t.env, ZYPERBOT_DAILY: "1" }, ctx, { client: c });
-    expect(c.calls).toHaveLength(1);
-    // Without the setting: 40 a day, two a tick (each tick ends well inside the timer's 15 minutes)
+    const id = await post({ title: "Wi-Fi icon stays grey" });
+    let page = await inbox(t);
+    expect(page).not.toContain("Wi-Fi icon stays grey");
+    expect(page).toContain("1 post waits for ZyperBot");
+    expect(await inbox(t, "?all=1")).toContain("Wi-Fi icon stays grey");
+    const { TOOLS } = await import("../src/mcp/tools.js");
+    const p = { id: t.id, roles: new Set(["maint", "mod", "dev"]) };
+    let mcp = await TOOLS.find(x => x.name === "inbox").run({ env: t.env, person: p, args: {} });
+    expect(mcp.new.map(x => x.id)).not.toContain(id);
+    expect(mcp.with_zyperbot.map(x => x.id)).toEqual([id]);
+    await readAll(t.env, ctx, { client: api(answer({ action: "accept", why: "A clear bug." })) });
+    page = await inbox(t);
+    expect(page).toContain("Wi-Fi icon stays grey");
+    expect(page).toContain("ZyperBot: Accept.</b> A clear bug.");
+    expect(page).not.toContain("waits for ZyperBot");
+    mcp = await TOOLS.find(x => x.name === "inbox").run({ env: t.env, person: p, args: {} });
+    expect(mcp.new.map(x => x.id)).toEqual([id]);
+  });
+  it("a batch goes when 5 posts wait, or when the oldest has waited 120 minutes; all share the cached rules, decisions and index", async () => {
+    const t = await tarik();
+    for (let i = 0; i < 4; i++) await post({ title: `Post ${i}` });
+    const c = bot(() => ok({ action: "flag_for_tarik" }));
     await reviewPending(t.env, ctx, { client: c });
-    expect(c.calls).toHaveLength(3);
+    expect(c.created).toHaveLength(0);
+    await post({ title: "Post 4" });
+    await reviewPending(t.env, ctx, { client: c });
+    expect(c.created).toHaveLength(1);
+    const reqs = c.created[0];
+    expect(reqs.map(q => q.custom_id)).toHaveLength(5);
+    for (const q of reqs) {
+      expect(q.params.fallbacks).toBeUndefined();
+      expect(q.params.betas).toBeUndefined();
+      expect(q.params.system).toEqual(reqs[0].params.system);
+      expect(q.params.system[1].cache_control).toEqual({ type: "ephemeral" });
+    }
+    // Sent once: the next tick sends nothing new while it is out
+    await reviewPending(t.env, ctx, { client: c });
+    expect(c.created).toHaveLength(1);
+    await wipe();
+    const t2 = await tarik();
+    const one = await post({ title: "Alone" });
+    const c2 = bot(() => ok({ action: "flag_for_tarik" }));
+    await age(one, 100);
+    await reviewPending(t2.env, ctx, { client: c2 });
+    expect(c2.created).toHaveLength(0);
+    await age(one, 121);
+    await reviewPending(t2.env, ctx, { client: c2 });
+    expect(c2.created.map(r => r.map(q => q.custom_id))).toEqual([[`post-${one}`]]);
+  });
+  it("the next tick reads an ended batch: each answer kept and acted on, at half price", async () => {
+    const t = await tarik();
+    const into = await request({ title: "Black screen after boot", status: "accepted" });
+    const ids = [];
+    for (let i = 0; i < 5; i++) ids.push(await post({ title: `Black screen ${i}` }));
+    const c = bot((params, cid) => ok({ action: cid === `post-${ids[0]}` ? "merge" : "flag_for_tarik", into, why: "Same." }));
+    await reviewPending(t.env, ctx, { client: c });
+    c.end("msgbatch_1");
+    await reviewPending(t.env, ctx, { client: c });
+    expect(await one("SELECT COUNT(*) AS n FROM bot_reviews")).toEqual({ n: 5 });
+    expect(await one("SELECT tool, args FROM mcp_drafts")).toEqual({ tool: "merge", args: JSON.stringify({ id: ids[0], into }) });
+    // Claude Opus 5.5, half price: (3000 x $4 + 900 x $20) / 2
+    expect((await one("SELECT cost_micro FROM bot_reviews WHERE request_id = ?", ids[1])).cost_micro).toBe(15000);
+    expect(await one("SELECT (SELECT COUNT(*) FROM bot_sent) + (SELECT COUNT(*) FROM bot_batches) AS n")).toEqual({ n: 0 });
+    expect(c.alone).toHaveLength(0);
+  });
+  it("a post its batch did not answer, or that Claude declined in it, is read alone with the fallback model", async () => {
+    const t = await tarik();
+    const ids = [];
+    for (let i = 0; i < 5; i++) ids.push(await post({ title: `Post ${i}` }));
+    const c = bot((params, cid) => cid === `post-${ids[0]}` ? { type: "errored", error: { type: "error", error: { type: "api_error", message: "x" } } }
+      : cid === `post-${ids[1]}` ? ok({}, { stop_reason: "refusal", content: [] }) : ok({ action: "flag_for_tarik" }));
+    await reviewPending(t.env, ctx, { client: c });
+    c.end("msgbatch_1");
+    await reviewPending(t.env, ctx, { client: c });
+    expect(c.alone).toHaveLength(2);
+    for (const r of c.alone) expect(r.fallbacks).toBe("default");
+    expect(await one("SELECT COUNT(*) AS n FROM bot_reviews")).toEqual({ n: 5 });
+    expect(await one("SELECT COUNT(*) AS n FROM bot_sent")).toEqual({ n: 0 });
+  });
+  it("a batch not ended after 3 hours is cancelled, and its posts are read alone", async () => {
+    const t = await tarik();
+    for (let i = 0; i < 5; i++) await post({ title: `Post ${i}` });
+    const c = bot(() => ok({ action: "flag_for_tarik" }));
+    await reviewPending(t.env, ctx, { client: c });
+    await env.DB.prepare("UPDATE bot_batches SET sent_at = ?").bind(Date.now() - 179 * 60000).run();
+    await reviewPending(t.env, ctx, { client: c });
+    expect(c.canceled).toHaveLength(0);
+    await env.DB.prepare("UPDATE bot_batches SET sent_at = ?").bind(Date.now() - 181 * 60000).run();
+    await reviewPending(t.env, ctx, { client: c });
+    expect(c.canceled).toEqual(["msgbatch_1"]);
+    c.end("msgbatch_1");
+    // Two read alone a tick
+    await reviewPending(t.env, ctx, { client: c });
+    await reviewPending(t.env, ctx, { client: c });
+    await reviewPending(t.env, ctx, { client: c });
+    expect(c.alone).toHaveLength(5);
+    expect(await one("SELECT COUNT(*) AS n FROM bot_reviews")).toEqual({ n: 5 });
+  });
+  it("the day's reviews hold the batch to what is left; with none left, the posts go to Tarik", async () => {
+    const t = await tarik();
+    for (let i = 0; i < 3; i++) await post({ title: `Post ${i}` });
+    const c = bot(() => ok({ action: "flag_for_tarik" }));
+    const zero = { ...t.env, ZYPERBOT_DAILY: "0", ZYPERBOT_BATCH_SIZE: "1" };
+    await reviewPending(zero, ctx, { client: c });
+    expect(c.created).toHaveLength(0);
+    expect([...(await reviewStates(zero)).values()].map(x => x.state)).toEqual(["review", "review", "review"]);
+    await reviewPending({ ...t.env, ZYPERBOT_DAILY: "2", ZYPERBOT_BATCH_SIZE: "1" }, ctx, { client: c });
+    expect(c.created[0]).toHaveLength(2);
+  });
+  it("never held back: ZyperBot off, or a post that waited 6 hours, goes to Tarik as before", async () => {
+    const t = await tarik();
+    const id = await post();
+    expect((await reviewStates({ ...t.env, ANTHROPIC_API_KEY: undefined })).get(id).state).toBe("review");
+    expect((await reviewStates(t.env)).get(id).state).toBe("bot");
+    await age(id, 359);
+    expect((await reviewStates(t.env)).get(id).state).toBe("bot");
+    await age(id, 361);
+    expect((await reviewStates(t.env)).get(id)).toMatchObject({ state: "review", todo: false });
+    // Its key or model refused: to Tarik now, and still read when it comes back
+    await age(id, 10);
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('zyperbot_stopped', '{\"why\":\"x\"}')").run();
+    expect((await reviewStates(t.env)).get(id)).toMatchObject({ state: "review", todo: true });
+  });
+  it("waits on the reporter after its ask, then reads the post again with the answer, once", async () => {
+    const t = await tarik();
+    const [rc, ben] = await signedIn("ben");
+    const id = await post({ person_id: ben, title: "Freezes in the menu" });
+    await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["logs"], note: "Please send your logs." })) });
+    expect((await reviewStates(t.env)).get(id).state).toBe("reporter");
+    let page = await inbox(t);
+    expect(page).toContain("Waiting on the reporter");
+    expect(page).toMatch(/ZyperBot asked [^<]* ago; it reads the answer first/);
+    expect(page).not.toContain("ZyperBot: Asked the reporter");
+    const { TOOLS } = await import("../src/mcp/tools.js");
+    expect((await TOOLS.find(x => x.name === "inbox").run({ env: t.env, person: { id: t.id, roles: new Set(["maint"]) }, args: {} })).waiting_on_reporter.map(x => x.id)).toEqual([id]);
+    // The reporter answers: back to ZyperBot, with the answer
+    await call(`/board/${id}/comment`, { method: "POST", cookie: rc, form: { body: "It freezes after the Wi-Fi turns on. Logs are up." } });
+    expect((await reviewStates(t.env)).get(id).state).toBe("bot");
+    const c = api(answer({ action: "accept", why: "Now clear: Wi-Fi at the menu." }));
+    await readAll(t.env, ctx, { client: c });
+    const sent = JSON.parse(c.calls[0].messages[0].content);
+    expect(sent.asked).toEqual({ needs: ["logs"], note: null });
+    expect(sent.answer).toEqual(["It freezes after the Wi-Fi turns on. Logs are up."]);
+    expect(await one("SELECT action, round, requeued_at FROM bot_reviews WHERE request_id = ?", id)).toEqual({ action: "accept", round: 2, requeued_at: null });
+    expect((await reviewStates(t.env)).get(id).state).toBe("review");
+    expect(await inbox(t)).toMatch(/Its second look, after the reporter(&#39;|')s answer\./);
+    // Once: a later answer does not send it back
+    await call(`/board/${id}/comment`, { method: "POST", cookie: rc, form: { body: "More." } });
+    expect((await reviewStates(t.env)).get(id).state).toBe("review");
+  });
+  it("on its second look it does not ask again: that is Tarik's call", async () => {
+    const t = await tarik();
+    const [rc, ben] = await signedIn("ben");
+    const id = await post({ person_id: ben });
+    await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["logs"] })) });
+    await call(`/board/${id}/comment`, { method: "POST", cookie: rc, form: { body: "Here." } });
+    await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["board"] })) });
+    expect(await one("SELECT action, round FROM bot_reviews WHERE request_id = ?", id)).toEqual({ action: "flag", round: 2 });
+    expect((await one("SELECT asked FROM requests WHERE id = ?", id)).asked).toBe(null);
+  });
+  it("no answer in 7 days: the post goes to Tarik, saying so", async () => {
+    const t = await tarik();
+    const ben = await person("ben");
+    const id = await post({ person_id: ben });
+    await readAll(t.env, ctx, { client: api(answer({ action: "ask_reporter", needs: ["logs"] })) });
+    await env.DB.prepare("UPDATE requests SET asked_at = ? WHERE id = ?").bind(Date.now() - 8 * 86400000, id).run();
+    expect((await reviewStates(t.env)).get(id).state).toBe("review");
+    expect(await inbox(t)).toContain("No answer after 7 days.");
+  });
+  it("#mod-log hears of a post only once it is ready for review", async () => {
+    const t = await tarik();
+    const sentMsgs = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => { if (String(url).startsWith("https://discord.com/")) sentMsgs.push(JSON.parse(init.body || "null")); return Response.json({ id: "m" }); });
+    const { tellPending } = await import("../src/discord.js");
+    const E = { ...t.env, DISCORD_TOKEN: "b", DISCORD_REVIEW_ID: "MOD" };
+    const id = await post({ title: "Old enough" });
+    await age(id, 120);
+    await tellPending(E);
+    expect(sentMsgs).toHaveLength(0);
+    await readAll(t.env, ctx, { client: api(answer({ action: "flag_for_tarik" })) });
+    await env.DB.prepare("UPDATE bot_reviews SET created_at = ? WHERE request_id = ?").bind(Date.now() - 61 * 60000, id).run();
+    await tellPending(E);
+    expect(sentMsgs).toHaveLength(1);
+    expect(sentMsgs[0].content).toContain("Old enough");
   });
 });
 
@@ -397,12 +599,12 @@ describe("when the API does not answer", () => {
     const t = await tarik();
     await post();
     vi.spyOn(console, "error").mockImplementation(() => {});
-    await reviewPending(t.env, ctx, { client: api(() => { throw err(Anthropic.RateLimitError, 429); }) });
-    await reviewPending(t.env, ctx, { client: api(() => { throw err(Anthropic.InternalServerError, 529); }) });
+    await readAll(t.env, ctx, { client: api(() => { throw err(Anthropic.RateLimitError, 429); }) });
+    await readAll(t.env, ctx, { client: api(() => { throw err(Anthropic.InternalServerError, 529); }) });
     expect(await one("SELECT COUNT(*) AS n FROM bot_reviews")).toEqual({ n: 0 });
     expect(await one("SELECT COUNT(*) AS n FROM bot_tries")).toEqual({ n: 2 });
     const c = api(answer({ action: "accept" }));
-    await reviewPending(t.env, ctx, { client: c });
+    await readAll(t.env, ctx, { client: c });
     expect(c.calls).toHaveLength(1);
   });
   it("each failed try counts toward the daily cap, and a post stops being tried after 3", async () => {
@@ -410,10 +612,16 @@ describe("when the API does not answer", () => {
     const id = await post();
     vi.spyOn(console, "error").mockImplementation(() => {});
     const down = api(() => { throw new Anthropic.APIConnectionTimeoutError(); });
-    for (let i = 0; i < 3; i++) await reviewPending({ ...t.env, ZYPERBOT_DAILY: "2" }, ctx, { client: down });
-    // The cap is spent on the two tries: nothing more today
+    await readAll(t.env, ctx, { client: down });
+    await readAll(t.env, ctx, { client: down });
     expect(down.calls).toHaveLength(2);
-    await reviewPending(t.env, ctx, { client: down });
+    // The day's share is spent on the two tries: the post goes to Tarik, and no batch goes
+    const two = { ...t.env, ZYPERBOT_DAILY: "2", ZYPERBOT_BATCH_SIZE: "1" };
+    expect((await reviewStates(two)).get(id).state).toBe("review");
+    const c = bot(() => ok({ action: "accept" }));
+    await reviewPending(two, ctx, { client: c });
+    expect(c.created).toHaveLength(0);
+    await readAll(t.env, ctx, { client: down });
     expect(await one("SELECT action, error FROM bot_reviews WHERE request_id = ?", id)).toEqual({ action: null, error: "The API gave no answer 3 times." });
     // Review again starts its count anew
     await call(`/board/inbox/${id}/zyperbot`, { method: "POST", cookie: t.cookie });
@@ -425,12 +633,12 @@ describe("when the API does not answer", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     for (const [Cls, status] of [[Anthropic.AuthenticationError, 401], [Anthropic.NotFoundError, 404]]) {
       const c = api(() => { throw err(Cls, status); });
-      await reviewPending(t.env, ctx, { client: c });
+      await readAll(t.env, ctx, { client: c });
       expect(c.calls).toHaveLength(1);
     }
     expect(await one("SELECT COUNT(*) AS n FROM bot_reviews")).toEqual({ n: 0 });
     expect(await (await call("/board/inbox", { cookie: t.cookie })).text()).toContain("ZyperBot stopped: the API refused its key or its model");
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "flag_for_tarik" })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "flag_for_tarik" })) });
     expect(await (await call("/board/inbox", { cookie: t.cookie })).text()).not.toContain("ZyperBot stopped");
   });
   it("a post's request the API refuses is kept with why, so the posts after it are not held behind it", async () => {
@@ -438,8 +646,8 @@ describe("when the API does not answer", () => {
     const id = await post();
     const bad = err(Anthropic.BadRequestError, 400);
     const c = api(() => { throw bad; });
-    await reviewPending(t.env, ctx, { client: c });
-    await reviewPending(t.env, ctx, { client: c });
+    await readAll(t.env, ctx, { client: c });
+    await readAll(t.env, ctx, { client: c });
     expect(c.calls).toHaveLength(1);
     expect((await one("SELECT action, error FROM bot_reviews WHERE request_id = ?", id))).toEqual({ action: null, error: `The API refused it: ${bad.message}` });
     expect(await (await call("/board/inbox", { cookie: t.cookie })).text()).toContain("ZyperBot: Could not review it.");
@@ -465,7 +673,7 @@ describe("what a review cost", () => {
     expect(costOf(answer({}, { model: "claude-unknown" }), "claude-unknown")).toBe(null);
     const t = await tarik();
     const id = await post();
-    await reviewPending(t.env, ctx, { client: api(answer({ action: "accept" })) });
+    await readAll(t.env, ctx, { client: api(answer({ action: "accept" })) });
     expect(await one("SELECT model, input_tokens, output_tokens, cost_micro FROM bot_reviews WHERE request_id = ?", id)).toEqual({ model: MODEL, input_tokens: 3000, output_tokens: 900, cost_micro: 30000 });
   });
 });

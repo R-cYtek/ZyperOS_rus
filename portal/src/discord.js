@@ -4,6 +4,7 @@
 // best-effort, and with no DISCORD_GUILD_ID (the try-out) it does nothing.
 import { html, done } from "./http.js";
 import { now } from "./db.js";
+import { reviewStates } from "./zyperbot-queue.js";
 import { currentPerson } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
 
@@ -215,8 +216,12 @@ export async function tellPending(env) {
   const db = env.DB, t = now();
   const seen = Number((await db.prepare("SELECT value FROM settings WHERE key = 'inbox_seen_at'").first() || {}).value || 0);
   const prSeen = Number((await db.prepare("SELECT value FROM settings WHERE key = 'prs_seen_at'").first() || {}).value || 0);
+  // A post counts from when it is ready for review: after ZyperBot's look
+  // (src/zyperbot-queue.js), or at once when ZyperBot is off
+  const states = await reviewStates(env);
   const posts = (await db.prepare(`SELECT r.id, r.kind, r.title, r.handheld, COALESCE(p.name, r.origin_name, 'someone') AS who FROM requests r LEFT JOIN people p ON p.id = r.person_id
-    WHERE r.status = 'new' AND r.review_told_at IS NULL AND r.created_at <= ? AND r.created_at > ? ORDER BY r.created_at LIMIT 20`).bind(t - HOUR, seen).all()).results;
+    WHERE r.status = 'new' AND r.review_told_at IS NULL ORDER BY r.created_at LIMIT 200`).all()).results
+    .filter(r => { const s = states.get(r.id); return s && s.state === "review" && s.at <= t - HOUR && s.at > seen; }).slice(0, 20);
   const prs = (await db.prepare(`SELECT number, title, author_login FROM unlinked_prs WHERE dismissed = 0 AND told_at IS NULL AND created_at <= ? AND created_at > ? ORDER BY created_at LIMIT 20`)
     .bind(t - HOUR, prSeen).all()).results;
   if (!posts.length && !prs.length) return;

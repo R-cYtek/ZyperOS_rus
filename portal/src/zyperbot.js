@@ -13,11 +13,18 @@
 //   the items it rests on. A post that may not fit ZyperOS is always this:
 //   ZyperBot never drafts a close as not planned.
 //
-// One review a post (bot_reviews), on the 15-minute timer: a waitUntil
-// after the post ends 30 seconds after the page answers (Cloudflare's
-// limit), and a review can take longer. An edit does not review it again;
-// Review again on To review does. ZYPERBOT_DAILY reviews and failed tries in
-// 24 hours at most.
+// ZyperBot comes first: a new post waits for it (src/zyperbot-queue.js says
+// where each post is), and reaches the maintainer's To review with its
+// result. The 15-minute timer sends the waiting posts as one Message Batch
+// (half price; the rules, decisions and index cached once for all) when
+// ZYPERBOT_BATCH_SIZE wait or the oldest has waited ZYPERBOT_BATCH_WAIT, and
+// reads the results on a later tick. A batch not ended after
+// ZYPERBOT_BATCH_LIMIT is cancelled; a post its batch did not answer (or
+// declined: a batch takes no fallback model) is read alone. Not a waitUntil
+// after the post: that ends 30 seconds after the page answers (Cloudflare).
+// One review a post (bot_reviews), and one more when its reporter answers
+// ZyperBot's ask. An edit does not review it again; Review again on To
+// review does. ZYPERBOT_DAILY reviews and failed tries in 24 hours at most.
 // Off without the secret ANTHROPIC_API_KEY or a maintainer in ZYPERBOT_FOR.
 import Anthropic from "@anthropic-ai/sdk";
 import { now, getSetting, putSetting, createPerson } from "./db.js";
@@ -30,13 +37,14 @@ import { COMMENT_MAX } from "./comments.js";
 import { html, done } from "./http.js";
 import { currentPerson } from "./auth/session.js";
 import { notFound } from "./pages/layout.js";
+import { NAME, maintainer, isOn, conf, used, reviewStates, REPORTER_DAYS } from "./zyperbot-queue.js";
+export { NAME, maintainer, isOn };
 
-export const NAME = "ZyperBot";
 export const MODEL = "claude-opus-5-5";
-const DAILY = 40;
-// Two posts a tick, one request each, at most 2 tries of 90 seconds: 6
-// minutes at worst, inside the timer's 15 (Cloudflare) with the other jobs
-const PER_TICK = 2, TIMEOUT = 90000, TRIES = 1, TRIES_MAX = 3;
+// Posts read alone, two a tick, one request each, at most 2 tries of 90
+// seconds: 6 minutes at worst, inside the timer's 15 (Cloudflare) with the
+// other jobs; a batch takes at most BATCH_MAX posts
+const PER_TICK = 2, TIMEOUT = 90000, TRIES = 1, TRIES_MAX = 3, BATCH_MAX = 100;
 // The closes it may draft; not planned is never one of them (Tarik's call)
 const CLOSE_KEYS = ["not_zyperos", "not_enough", "already_done"];
 const RELATED_MAX = 5;
@@ -67,6 +75,8 @@ Pick one action:
 
 "related": the ids of the items Tarik should look at for this post (the closest ones, a decision's item), at most ${RELATED_MAX}, from the index or "nearest". Empty when there are none.
 
+When the post has "answer", ZyperBot asked its reporter before ("asked") and "answer" is what the reporter wrote back since. Do not ask again: pick another action, and flag_for_tarik when the answer still leaves it unclear.
+
 "why" is one line for Tarik, at most 160 characters: the reason for the action, with the item numbers it rests on.
 
 "note" (ask_reporter) goes to the reporter at once, signed ZyperBot. "comment" (close) goes out in Tarik's name after he approves it, so write it as Tarik: friendly, plain and short, a thank-you first. For both:
@@ -90,16 +100,6 @@ const SCHEMA = {
   required: ["action", "why", "into", "close_reason", "related", "comment", "needs", "note"],
   additionalProperties: false,
 };
-
-// The maintainer ZyperBot's drafts wait for: the GitHub account in
-// ZYPERBOT_FOR (its number), while it has write access
-export async function maintainer(env) {
-  const gh = String(env.ZYPERBOT_FOR || "").trim();
-  if (!gh) return null;
-  return env.DB.prepare(`SELECT p.id, p.name FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id JOIN people p ON p.id = i.person_id
-    WHERE i.provider = 'github' AND i.provider_id = ? AND rc.role = 'maint' AND p.blocked = 0 AND p.deleted_at IS NULL`).bind(gh).first();
-}
-export const isOn = async env => !!env.ANTHROPIC_API_KEY && !!(await maintainer(env));
 
 // ZyperBot's own account on the Board, made the first time it asks
 export async function botPerson(env) {
@@ -128,7 +128,17 @@ export async function postInput(env, r) {
       installed: r.installed || null, last_restart: r.restart || null, logs_attached: !!(m && m.logs), pictures_or_videos: (m && m.shots) || 0 },
     versions: { released: vs.filter(v => !v.includes("-")), test: vs.filter(v => v.includes("-")) },
     nearest: await searchBoard(env, `${r.title}\n${r.body || ""}`, r.id),
+    ...await answered(env, r),
   };
+}
+// Its second read: what it asked, and what the reporter wrote back since
+// (their own comments, public; never their logs)
+async function answered(env, r) {
+  const b = await env.DB.prepare("SELECT needs, created_at FROM bot_reviews WHERE request_id = ? AND requeued_at IS NOT NULL").bind(r.id).first();
+  if (!b) return {};
+  const said = (await env.DB.prepare("SELECT body FROM comments WHERE request_id = ? AND person_id = ? AND hidden = 0 AND created_at >= ? ORDER BY id LIMIT 5")
+    .bind(r.id, r.person_id || 0, b.created_at).all()).results.map(c => String(c.body).slice(0, 2000));
+  return { asked: { needs: String(b.needs || "").split(",").filter(k => NEEDS[k]), note: r.asked_note || null }, answer: said };
 }
 
 // The Board's index for the prompt: every item on the Board, and the ideas
@@ -142,15 +152,15 @@ export async function boardIndex(env) {
   return { rows, text };
 }
 
-export function request(env, input, index) {
+// batch: the form a Message Batch takes (no beta, no fallback model)
+export function request(env, input, index, { batch = false } = {}) {
   return {
     model: String(env.ZYPERBOT_MODEL || "").trim() || MODEL,
     // Its answers measured 93 to 373 tokens with its thinking; a post written
     // to make it think long stops here, at $0.08 on Opus 5.5 (a cut-short
     // answer is the maintainer's call)
     max_tokens: 4000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    ...(batch ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }),
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
     // One cached prefix: the rules, the decisions and the index, one
     // breakpoint at its end; the post comes after it
@@ -160,8 +170,9 @@ export function request(env, input, index) {
 }
 
 // What it cost, in millionths of a dollar: each model that ran at its own
-// price (a fallback is billed at the fallback's); null for a price not known
-export function costOf(msg, asked) {
+// price (a fallback is billed at the fallback's), half in a batch; null for
+// a price not known
+export function costOf(msg, asked, batch = false) {
   const u = msg.usage || {};
   const parts = Array.isArray(u.iterations) && u.iterations.some(i => i.type === "message" || i.type === "fallback_message")
     ? u.iterations.filter(i => i.type === "message" || i.type === "fallback_message").map(i => ({ ...i, model: i.model || asked }))
@@ -172,7 +183,7 @@ export function costOf(msg, asked) {
     if (!price) return null;
     micro += (p.input_tokens || 0) * price[0] + (p.output_tokens || 0) * price[1] + (p.cache_read_input_tokens || 0) * price[2] + (p.cache_creation_input_tokens || 0) * price[3];
   }
-  return Math.round(micro);
+  return Math.round(batch ? micro / 2 : micro);
 }
 
 const line = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -188,7 +199,8 @@ const flag = why => ({ action: "flag", why: line(why, WHY_MAX) });
 export const seenOf = (index, input) => new Map([...index.rows, ...input.nearest].map(x => [x.id, x]));
 // Claude's answer, held to what the Board can run; anything else is Tarik's
 // call. seen: the items it was shown, by id
-export function decide(msg, seen) {
+// second: its read after the reporter answered (no second ask)
+export function decide(msg, seen, { second = false } = {}) {
   if (msg.stop_reason === "refusal") return flag("Claude declined to review this post.");
   if (msg.stop_reason === "max_tokens") return flag("The review was cut short.");
   const text = (msg.content || []).filter(b => b.type === "text").map(b => b.text).join("");
@@ -214,6 +226,7 @@ export function decide(msg, seen) {
   if (a.action === "ask_reporter") {
     const needs = [...new Set(Array.isArray(a.needs) ? a.needs : [])].filter(k => NEEDS[k]);
     if (!needs.length) return flagged(`Ask the reporter, with nothing to ask for. ${why}`);
+    if (second) return flagged(`The reporter answered, and it would ask again: ${why}`);
     return { action: "ask_reporter", needs, note: safeNote(a.note), why, related };
   }
   return flagged(why);
@@ -237,26 +250,33 @@ async function act(env, ctx, who, r, d) {
   return null;
 }
 
-// One post. { stop: true } when the key or the model is refused: no more
-// this tick, and To review says why until a review goes through
+// The API refused the key, or a model it does not know or may not use: a
+// setting to fix. No more this tick; To review says why until a review goes
+const refused = e => e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.NotFoundError;
+async function stopped(env, e) {
+  console.error("zyperbot: the API refused the key or the model", e.status, e.message);
+  await putSetting(env.DB, "zyperbot_stopped", JSON.stringify({ at: now(), why: line(e.message, WHY_MAX) }));
+  return { stop: true };
+}
+const newClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: TIMEOUT, maxRetries: TRIES });
+// Not read yet, or read once and answered since
+const toRead = id => `SELECT r.* FROM requests r LEFT JOIN bot_reviews b ON b.request_id = r.id WHERE r.id = ${Number(id)} AND r.status = 'new' AND r.lang IS NOT NULL AND (b.request_id IS NULL OR b.requeued_at IS NOT NULL)`;
+
+// One post read alone, with the fallback model. { stop: true } when the key
+// or the model is refused
 export async function reviewPost(env, ctx, id, { client } = {}) {
   const who = await maintainer(env);
   if (!env.ANTHROPIC_API_KEY || !who) return { off: true };
-  const r = await env.DB.prepare("SELECT * FROM requests WHERE id = ? AND status = 'new' AND lang IS NOT NULL").bind(id).first();
-  if (!r || await env.DB.prepare("SELECT 1 FROM bot_reviews WHERE request_id = ?").bind(id).first()) return { skipped: true };
+  const r = await env.DB.prepare(toRead(id)).first();
+  if (!r) return { skipped: true };
   const input = await postInput(env, r);
   const index = await boardIndex(env);
   const req = request(env, input, index);
   let msg;
   try {
-    msg = await (client || new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: TIMEOUT, maxRetries: TRIES })).beta.messages.create(req);
+    msg = await (client || newClient(env)).beta.messages.create(req);
   } catch (e) {
-    // The key, or a model it does not know or may not use: a setting to fix
-    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.NotFoundError) {
-      console.error("zyperbot: the API refused the key or the model", e.status, e.message);
-      await putSetting(env.DB, "zyperbot_stopped", JSON.stringify({ at: now(), why: line(e.message, WHY_MAX) }));
-      return { stop: true };
-    }
+    if (refused(e)) return stopped(env, e);
     // This post's request, refused: kept with why, so the posts after it are not held behind it
     if (e instanceof Anthropic.BadRequestError) return keep(env, id, { error: line(`The API refused it: ${e.message}`, WHY_MAX), model: req.model });
     // Busy, down, unreachable or too slow: the next tick tries again. Each
@@ -271,46 +291,115 @@ export async function reviewPost(env, ctx, id, { client } = {}) {
     }
     throw e;
   }
-  const d = decide(msg, seenOf(index, input));
+  return finish(env, ctx, who, r, msg, { input, index, model: req.model });
+}
+
+// Its answer, kept and acted on (read alone, or from a batch)
+async function finish(env, ctx, who, r, msg, { input, index, model, batch = false }) {
+  const second = !!(await env.DB.prepare("SELECT 1 FROM bot_reviews WHERE request_id = ? AND requeued_at IS NOT NULL").bind(r.id).first());
+  const d = decide(msg, seenOf(index, input), { second });
   const u = msg.usage || {};
   const row = { action: d.action, why: d.why, into_id: d.into ?? null, close_reason: d.close_reason ?? null, needs: d.needs ? d.needs.join(",") : null,
-    related: d.related && d.related.length ? d.related.join(",") : null, model: msg.model || req.model,
+    related: d.related && d.related.length ? d.related.join(",") : null, model: msg.model || model,
     input_tokens: u.input_tokens || 0, cache_read_tokens: u.cache_read_input_tokens || 0, cache_write_tokens: u.cache_creation_input_tokens || 0, output_tokens: u.output_tokens || 0,
-    cost_micro: costOf(msg, req.model) };
-  const kept = await keep(env, id, row);
+    cost_micro: costOf(msg, model, batch) };
+  const kept = await keep(env, r.id, row);
   await env.DB.prepare("DELETE FROM settings WHERE key = 'zyperbot_stopped'").run();
   if (!kept.kept) return kept;
   // Sorted while it waited: the review stays, the step is not needed
-  const still = await env.DB.prepare("SELECT * FROM requests WHERE id = ? AND status = 'new'").bind(id).first();
+  const still = await env.DB.prepare("SELECT * FROM requests WHERE id = ? AND status = 'new'").bind(r.id).first();
   const err = still ? await act(env, ctx, who, still, d) : null;
-  if (err) await env.DB.prepare("UPDATE bot_reviews SET error = ? WHERE request_id = ?").bind(line(err, WHY_MAX), id).run();
+  if (err) await env.DB.prepare("UPDATE bot_reviews SET error = ? WHERE request_id = ?").bind(line(err, WHY_MAX), r.id).run();
   return { ...kept, decision: d, error: err || undefined };
 }
 
-// One review a post: the first run to keep its answer acts on it
+// One review a post, and one more after its reporter's answer: the first
+// run to keep its answer acts on it
 async function keep(env, id, row) {
   const cols = ["action", "why", "into_id", "close_reason", "needs", "related", "error", "model", "input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "cost_micro"];
   const won = await env.DB.prepare(`INSERT INTO bot_reviews (request_id, ${cols.join(", ")}, created_at) VALUES (?, ${cols.map(() => "?").join(", ")}, ?)
-    ON CONFLICT(request_id) DO NOTHING RETURNING request_id`).bind(id, ...cols.map(c => row[c] ?? null), now()).first();
+    ON CONFLICT(request_id) DO UPDATE SET ${cols.map(c => `${c} = excluded.${c}`).join(", ")}, created_at = excluded.created_at, round = bot_reviews.round + 1, requeued_at = NULL
+    WHERE bot_reviews.requeued_at IS NOT NULL RETURNING request_id`).bind(id, ...cols.map(c => row[c] ?? null), now()).first();
+  await env.DB.prepare("DELETE FROM bot_tries WHERE request_id = ?").bind(id).run();
   return { kept: !!won };
 }
 
-// Each timer tick: the oldest New posts not reviewed yet, read in English
-// (translate.js runs first), not a maintainer's own, and none with a
-// maintainer's draft already waiting
+// Each timer tick: the batches out first (their results, or a cancel past
+// ZYPERBOT_BATCH_LIMIT), then the posts to read alone, then a new batch when
+// ZYPERBOT_BATCH_SIZE posts wait or the oldest has waited ZYPERBOT_BATCH_WAIT
 export async function reviewPending(env, ctx, { client } = {}) {
   if (!(await isOn(env))) return;
-  const cap = env.ZYPERBOT_DAILY === undefined || env.ZYPERBOT_DAILY === "" ? DAILY : Math.max(0, Math.floor(Number(env.ZYPERBOT_DAILY)) || 0);
-  const day = now() - 86400000;
-  const used = (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM bot_reviews WHERE created_at > ?) + (SELECT COUNT(*) FROM bot_tries WHERE created_at > ?) AS n").bind(day, day).first()).n;
-  const left = Math.min(cap - used, PER_TICK);
+  const c = client || newClient(env), t = now(), cf = conf(env);
+  try {
+    for (const b of (await env.DB.prepare("SELECT * FROM bot_batches ORDER BY sent_at").all()).results) {
+      const got = await c.messages.batches.retrieve(b.id);
+      if (got.processing_status === "ended") await collect(env, ctx, c, b.id);
+      else if (!b.canceled_at && b.sent_at <= t - cf.limit) {
+        await c.messages.batches.cancel(b.id);
+        await env.DB.prepare("UPDATE bot_batches SET canceled_at = ? WHERE id = ?").bind(t, b.id).run();
+      }
+    }
+  } catch (e) {
+    if (refused(e)) return stopped(env, e);
+    if (!(e instanceof Anthropic.APIError)) throw e;
+    // Busy or down: the batches are read on the next tick
+    console.error("zyperbot batches", e.status ?? "no connection", e.message);
+  }
+  for (const x of (await env.DB.prepare("SELECT request_id FROM bot_sent WHERE solo = 1 ORDER BY at LIMIT ?").bind(PER_TICK).all()).results) {
+    const out = await reviewPost(env, ctx, x.request_id, { client: c });
+    if (out.stop) return out;
+    if (!out.retry) await env.DB.prepare("DELETE FROM bot_sent WHERE request_id = ?").bind(x.request_id).run();
+  }
+  await sendBatch(env, c);
+}
+
+// The waiting posts read in English (translate.js runs first), oldest first,
+// as one batch: each with the same cached rules, decisions and index
+async function sendBatch(env, c) {
+  const cf = conf(env), t = now();
+  const left = Math.min(cf.daily - await used(env), BATCH_MAX);
   if (left <= 0) return;
-  const rows = (await env.DB.prepare(`SELECT r.id FROM requests r WHERE r.status = 'new' AND r.lang IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM bot_reviews b WHERE b.request_id = r.id)
-      AND NOT EXISTS (SELECT 1 FROM mcp_drafts d WHERE d.request_id = r.id AND d.status = 'waiting')
-      AND NOT EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = r.person_id AND i.provider = 'github' AND rc.role = 'maint')
-    ORDER BY r.id LIMIT ?`).bind(left).all()).results;
-  for (const x of rows) if ((await reviewPost(env, ctx, x.id, { client })).stop) return;
+  // While its key or model is refused, it still sends what waits: that is how it finds them taken again
+  const ready = [...(await reviewStates(env)).entries()].filter(([, s]) => s.todo && s.lang && !s.sent).sort((a, b) => a[1].since - b[1].since);
+  if (!ready.length || (ready.length < cf.size && ready[0][1].since > t - cf.wait)) return;
+  const index = await boardIndex(env);
+  const requests = [];
+  for (const [id] of ready.slice(0, left)) {
+    const r = await env.DB.prepare(toRead(id)).first();
+    if (r) requests.push({ custom_id: `post-${id}`, params: request(env, await postInput(env, r), index, { batch: true }) });
+  }
+  if (!requests.length) return;
+  let b;
+  try { b = await c.messages.batches.create({ requests }); } catch (e) {
+    if (refused(e)) return stopped(env, e);
+    if (!(e instanceof Anthropic.APIError)) throw e;
+    console.error("zyperbot batch", e.status ?? "no connection", e.message);
+    // A batch the API will not take: its posts are read alone, each kept with its own answer
+    if (e instanceof Anthropic.BadRequestError) await env.DB.batch(requests.map(q => env.DB.prepare("INSERT OR IGNORE INTO bot_sent (request_id, solo, at) VALUES (?, 1, ?)").bind(Number(q.custom_id.slice(5)), t)));
+    return;
+  }
+  await env.DB.batch([env.DB.prepare("INSERT INTO bot_batches (id, sent_at) VALUES (?, ?)").bind(b.id, t),
+    ...requests.map(q => env.DB.prepare("INSERT OR IGNORE INTO bot_sent (request_id, batch_id, at) VALUES (?, ?, ?)").bind(Number(q.custom_id.slice(5)), b.id, t))]);
+}
+
+// An ended batch: each answer kept and acted on; a post it did not answer
+// (errored, cancelled, expired) or that Claude declined is read alone, with
+// the fallback model
+async function collect(env, ctx, c, batchId) {
+  const who = await maintainer(env);
+  const index = await boardIndex(env);
+  for await (const res of await c.messages.batches.results(batchId)) {
+    const id = Number(String(res.custom_id || "").replace(/^post-/, ""));
+    if (!Number.isInteger(id) || !(await env.DB.prepare("SELECT 1 FROM bot_sent WHERE request_id = ? AND batch_id = ?").bind(id, batchId).first())) continue;
+    const msg = res.result && res.result.type === "succeeded" ? res.result.message : null;
+    const r = msg && msg.stop_reason !== "refusal" ? await env.DB.prepare(toRead(id)).first() : null;
+    if (msg && msg.stop_reason !== "refusal") {
+      if (r) await finish(env, ctx, who, r, msg, { input: await postInput(env, r), index, model: msg.model, batch: true });
+      await env.DB.prepare("DELETE FROM bot_sent WHERE request_id = ?").bind(id).run();
+    } else await env.DB.prepare("UPDATE bot_sent SET batch_id = NULL, solo = 1 WHERE request_id = ?").bind(id).run();
+  }
+  await env.DB.batch([env.DB.prepare("UPDATE bot_sent SET batch_id = NULL, solo = 1 WHERE batch_id = ?").bind(batchId),
+    env.DB.prepare("DELETE FROM bot_batches WHERE id = ?").bind(batchId)]);
 }
 
 // Review again (a maintainer on To review): its waiting drafts go, and the
@@ -320,6 +409,7 @@ export async function forget(env, id) {
     env.DB.prepare("UPDATE mcp_drafts SET status = 'dropped' WHERE request_id = ? AND client = ? AND status = 'waiting'").bind(id, NAME),
     env.DB.prepare("DELETE FROM bot_reviews WHERE request_id = ?").bind(id),
     env.DB.prepare("DELETE FROM bot_tries WHERE request_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM bot_sent WHERE request_id = ?").bind(id),
   ]);
 }
 
@@ -344,13 +434,17 @@ const REASON = { not_zyperos: "not a ZyperOS thing", not_enough: "not enough to 
 const STEP = { accept: () => "Accept", merge: b => `Merge into #${b.into_id}`, close: b => `Close, ${REASON[b.close_reason] || b.close_reason}`,
   ask_reporter: b => `Asked the reporter for ${String(b.needs || "").split(",").filter(k => NEEDS[k]).map(k => NEEDS[k].ask).join(", ")}`, flag: () => "Needs your call" };
 export async function botLine(env, id, p) {
-  const b = await env.DB.prepare("SELECT action, why, into_id, close_reason, needs, related, error FROM bot_reviews WHERE request_id = ?").bind(id).first();
+  const b = await env.DB.prepare(`SELECT b.action, b.why, b.into_id, b.close_reason, b.needs, b.related, b.error, b.round, b.requeued_at, r.asked, r.asked_at
+    FROM bot_reviews b JOIN requests r ON r.id = b.request_id WHERE b.request_id = ?`).bind(id).first();
   if (!b) return "";
+  const later = b.requeued_at ? " The reporter answered; it reads the post again in its next batch."
+    : b.action === "ask_reporter" && b.asked && b.asked_at < now() - REPORTER_DAYS * 86400000 ? ` No answer after ${REPORTER_DAYS} days.`
+    : b.round > 1 ? " Its second look, after the reporter's answer." : "";
   const ids = String(b.related || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0);
   const rel = ids.length ? (await env.DB.prepare(`SELECT id, title FROM requests WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all()).results : [];
   const maint = p.roles.has("maint");
   const drafts = maint ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE request_id = ? AND client = ? AND person_id = ? AND status = 'waiting'").bind(id, NAME, p.id).first()).n : 0;
-  return html`<p class="looks bot"><b>${NAME}: ${b.action ? STEP[b.action](b) : "Could not review it"}.</b> ${b.why || ""}${b.error ? html` <span class="warn">${b.error}</span>` : ""}${drafts ? html` <a href="/board/inbox/sessions">${drafts === 1 ? "Its draft waits for your OK" : `Its ${drafts} drafts wait for your OK`}</a>` : ""}</p>
+  return html`<p class="looks bot"><b>${NAME}: ${b.action ? STEP[b.action](b) : "Could not review it"}.</b> ${b.why || ""}${later}${b.error ? html` <span class="warn">${b.error}</span>` : ""}${drafts ? html` <a href="/board/inbox/sessions">${drafts === 1 ? "Its draft waits for your OK" : `Its ${drafts} drafts wait for your OK`}</a>` : ""}</p>
 ${rel.length ? html`<p class="small">Look at: ${ids.map(x => rel.find(r => r.id === x)).filter(Boolean).map((r, i) => html`${i ? ", " : ""}<a href="${`/board/${r.id}`}">#${r.id} ${r.title}</a>`)}</p>` : ""}
 ${maint ? html`<form method="post" action="${`/board/inbox/${id}/zyperbot`}"><button class="btn quiet full">Review again</button></form>` : ""}`;
 }

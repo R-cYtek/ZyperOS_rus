@@ -57,6 +57,9 @@ export async function answered(env, ctx, r, p) {
   await env.DB.prepare("UPDATE requests SET asked = NULL, asked_note = NULL WHERE id = ?").bind(r.id).run();
   await addEvent(env.DB, r.id, `${p.name} answered`, p.id);
   if (r.asked_by) await notify(env, ctx, r.id, `${p.name} answered on #${r.id}.`, { to: r.asked_by, actor: p.id });
+  // ZyperBot's own ask (src/zyperbot.js): it reads the post again, once, with the answer
+  await env.DB.prepare(`UPDATE bot_reviews SET requeued_at = ? WHERE request_id = ? AND action = 'ask_reporter' AND round = 1 AND requeued_at IS NULL
+    AND ? = (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'zyperbot_person')`).bind(now(), r.id, r.asked_by || 0).run();
 }
 
 // The developer saw the answer somewhere else (a vote's comment, Discord)
