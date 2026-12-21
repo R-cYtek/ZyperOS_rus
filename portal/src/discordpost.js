@@ -9,6 +9,8 @@ import { en } from "./i18n.js";
 import { createRequest, addEvent, countSince, now } from "./db.js";
 import { cutTitle, BODY_MAX, handhelds, addVote, dayLimit, YOUNG_DAY, DAY_POSTS } from "./requests.js";
 import { waitWords } from "./limits.js";
+import { withContext } from "./ctx.js";
+import { currentPerson } from "./auth/session.js";
 
 const DAY = 86400000;
 // When a Discord account was made: the first 42 bits of its id, from 2015
@@ -30,16 +32,16 @@ export async function discordPost(env, x) {
   if (typed && !known) body += `${body ? "\n\n" : ""}Handheld: ${typed}`;
   body = body.slice(0, BODY_MAX);
 
-  const who = await db.prepare(`SELECT p.*, EXISTS (SELECT 1 FROM identities g JOIN role_cache rc ON rc.github_id = g.provider_id
-      WHERE g.person_id = p.id AND g.provider = 'github' AND rc.role = 'maint') AS maint
-    FROM identities i JOIN people p ON p.id = i.person_id
+  const who = await db.prepare(`SELECT p.* FROM identities i JOIN people p ON p.id = i.person_id
     WHERE i.provider = 'discord' AND i.provider_id = ?`).bind(String(user.id)).first();
   if (who && (who.blocked || who.deleted_at)) return { error: "This account can't post on the Board." };
   const since = now() - DAY;
   const posted = who ? await countSince(db, "requests", who.id, since)
     : (await db.prepare("SELECT COUNT(*) AS n FROM requests WHERE origin_provider = 'discord' AND origin_id = ? AND person_id IS NULL AND created_at >= ?")
       .bind(String(user.id), since).first()).n;
-  const limit = who ? dayLimit({ ...who, roles: new Set(who.maint ? ["maint"] : []) }) : now() - madeAt(user.id) < 7 * DAY ? YOUNG_DAY : DAY_POSTS;
+  // The person as the website sees them, so a maintainer's role is as fresh as there
+  const me = who && await withContext({ actAs: who.id }, () => currentPerson(new Request(env.ORIGIN + "/board"), env));
+  const limit = who ? dayLimit(me || { ...who, roles: new Set() }) : now() - madeAt(user.id) < 7 * DAY ? YOUNG_DAY : DAY_POSTS;
   if (posted >= limit) {
     // The moment the oldest of those posts leaves the 24 hours
     const old = who ? await db.prepare("SELECT created_at FROM requests WHERE person_id = ? ORDER BY created_at DESC LIMIT 1 OFFSET ?").bind(who.id, limit - 1).first()

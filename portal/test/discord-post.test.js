@@ -47,6 +47,10 @@ describe("a post from Discord", () => {
       env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id, login) VALUES ('github', 'gh1', ?, 'tarikbc')").bind(p),
       env.DB.prepare("INSERT INTO role_cache (github_id, role, checked_at) VALUES ('gh1', 'maint', ?)").bind(Date.now())]);
     for (let i = 0; i < 11; i++) expect((await discordPost(E(), form({ title: "Idea " + i }))).id).toBeTruthy();
+    // The role ended on GitHub: the next post finds it out, and a new account's 3 a day count
+    await env.DB.prepare("UPDATE role_cache SET checked_at = ?").bind(Date.now() - 2 * 86400000).run();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ permission: "read", role_name: "read" }));
+    expect((await discordPost(E(), form({ title: "Twelve" }))).error).toMatch(/^That's 3 in the last 24 hours/);
   });
   it("refuses a blocked person and an empty title", async () => {
     const p = await person("bad");
