@@ -1253,10 +1253,12 @@ the cursor on **Cancel**; the game stays. MENU on the shelf has
 **Sort By** (`Recently Added` to start with, `Name` or `System`) and **View**,
 as on any shelf. MENU > Home Systems can hide the group.
 
-The shots stay on the card in `Screenshots/<system>/`, where File Transfer
-shows them too. A shot of a game you renamed or deleted stays. OpenBOR's own
-screenshots, which it takes with SELECT into `Saves/openbor/ScreenShots`, are
-on the shelf too, under OpenBOR.
+The shots stay on the card in `Screenshots/<system>/`. File Transfer does
+not list that folder: to copy them to a computer, use
+[Flash Drive](#plugging-into-a-computer) (the whole ZYPEROS drive) or put
+the card in a card reader. A shot of a game you renamed or deleted stays.
+OpenBOR's own screenshots, which it takes with SELECT into
+`Saves/openbor/ScreenShots`, are on the shelf too, under OpenBOR.
 
 Display is per-system, because a Game Boy and a Genesis do not want the
 same answer. Set here it applies from the next launch; the same row in the
