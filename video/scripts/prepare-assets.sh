@@ -93,7 +93,7 @@ fi
 [ "$(shasum -a 256 "$PIXELIFY" | cut -d' ' -f1)" = 0f2216c1b7bf13b775e7b825c15e1c8414f3899cbd4120f275cdc96001a053a0 ] ||
 	{ echo "$PIXELIFY is not the Pixelify Sans that was checked" >&2; exit 1; }
 cp "$PIXELIFY" "$PUB/fonts/"
-cp "$ROOT"/res/sounds/wood/*.wav "$PUB/audio/ui/"
+cp "$ROOT"/design/sounds/wood/*.wav "$PUB/audio/ui/"
 snap="$ART/Sega_-_Mega_Drive_-_Genesis/Named_Snaps/Sonic The Hedgehog 2 (World).png"
 [ -f "$snap" ] || { echo "no $snap: run video/footage/takes.py first, which fills the art cache" >&2; exit 1; }
 cp "$snap" "$PUB/img/sonic2.png"
