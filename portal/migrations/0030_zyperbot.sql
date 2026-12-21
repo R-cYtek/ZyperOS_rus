@@ -20,5 +20,14 @@ CREATE TABLE bot_reviews (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX bot_reviews_at ON bot_reviews(created_at);
+-- Each call that got no answer (busy, down, too slow): it counts toward the
+-- daily cap, and a post stops being tried after 3
+CREATE TABLE bot_tries (
+  id INTEGER PRIMARY KEY,
+  request_id INTEGER NOT NULL REFERENCES requests(id),
+  error TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX bot_tries_at ON bot_tries(created_at);
 -- Why a tool made a draft, shown beside it (ZyperBot's one line)
 ALTER TABLE mcp_drafts ADD COLUMN why TEXT;

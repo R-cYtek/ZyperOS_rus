@@ -100,8 +100,10 @@ API):
 
 - **More context needed:** ZyperBot asks the reporter itself, at once, in its
   own name, for what is missing (logs, the board, the version...), with a
-  short note. The reporter hears it as they hear a maintainer's ask; one with
-  no Board account (Zyper's forms) hears it on Discord.
+  short note (left out when it carries a link, an address or an email). The
+  reporter hears it as they hear a maintainer's ask; one with no Board
+  account (Zyper's forms) hears it on Discord. Nobody else can take the name
+  ZyperBot.
 - **Accept, merge, or close** (with a comment): drafts that wait for the
   maintainer in `ZYPERBOT_FOR` on To review > From your sessions, with
   ZyperBot's one line why. Approve runs them; nothing else goes out.
@@ -125,8 +127,9 @@ key or the model, To review says so, and it tries again each tick.
 
 - `ZYPERBOT_FOR`: the GitHub account number of the maintainer its drafts
   wait for (`gh api users/<login> --jq .id`); it needs write access.
-- `ZYPERBOT_DAILY`: reviews in 24 hours at most (40; `"0"` turns it off).
-  Two run each tick.
+- `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most (40; `"0"`
+  turns it off). Two run each tick; a post stops being tried after 3 calls
+  with no answer.
 - `ZYPERBOT_MODEL`: `claude-opus-5-5`, with the API's default fallback model
   when it declines.
 

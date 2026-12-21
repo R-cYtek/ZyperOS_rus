@@ -13,7 +13,8 @@
 // One review a post (bot_reviews), on the 15-minute timer: a waitUntil
 // after the post ends 30 seconds after the page answers (Cloudflare's
 // limit), and a review can take longer. An edit does not review it again;
-// Review again on To review does. ZYPERBOT_DAILY reviews in 24 hours at most.
+// Review again on To review does. ZYPERBOT_DAILY reviews and failed tries in
+// 24 hours at most.
 // Off without the secret ANTHROPIC_API_KEY or a maintainer in ZYPERBOT_FOR.
 import Anthropic from "@anthropic-ai/sdk";
 import { now, getSetting, putSetting, createPerson } from "./db.js";
@@ -32,7 +33,7 @@ const DAILY = 40;
 // Two a tick, each at most 2 tries of 2 minutes: the timer's run ends at 15
 // minutes (Cloudflare), with the other jobs in it; 96 ticks a day is room for
 // 192 posts
-const PER_TICK = 2, TIMEOUT = 120000, TRIES = 1;
+const PER_TICK = 2, TIMEOUT = 120000, TRIES = 1, TRIES_MAX = 3;
 const CLOSE_KEYS = ["not_zyperos", "not_enough", "not_planned", "already_done"];
 const ON_BOARD = ["accepted", "progress", "ready", "released"];
 const WHY_MAX = 200;
@@ -96,7 +97,7 @@ export async function botPerson(env) {
   };
   const had = await known();
   if (had) return had;
-  const id = await createPerson(env.DB, { name: NAME });
+  const id = await createPerson(env.DB, { name: NAME, own: true });
   // Two runs at once: the first account kept wins, the other goes
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('zyperbot_person', ?) ON CONFLICT(key) DO NOTHING").bind(String(id)).run();
   const kept = await known();
@@ -147,6 +148,11 @@ export function costOf(msg, asked) {
 }
 
 const line = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+// The ask's note goes out with no one's OK, and a post's words can steer
+// the model: a note with a link, an address or an email is left out (the
+// ask's own words still say how to send each thing)
+const LINKISH = /:\/\/|\bwww\.|@|\b[a-z0-9-]+\.(com|net|org|io|gg|me|ly|co|app|dev|xyz|ru|cn|info|link|site|online|top|click|to|us|tk|ml)\b/i;
+const safeNote = s => { const t = line(s, 300); return LINKISH.test(t) ? "" : t; };
 const flag = why => ({ action: "flag", why: line(why, WHY_MAX) });
 // Claude's answer, held to what the Board can run; anything else is Tarik's call
 export function decide(msg, input) {
@@ -172,7 +178,7 @@ export function decide(msg, input) {
   if (a.action === "ask_reporter") {
     const needs = [...new Set(Array.isArray(a.needs) ? a.needs : [])].filter(k => NEEDS[k]);
     if (!needs.length) return flag(`Ask the reporter, with nothing to ask for. ${why}`);
-    return { action: "ask_reporter", needs, note: line(a.note, 300), why };
+    return { action: "ask_reporter", needs, note: safeNote(a.note), why };
   }
   return flag(why);
 }
@@ -216,8 +222,16 @@ export async function reviewPost(env, ctx, id, { client } = {}) {
     }
     // This post's request, refused: kept with why, so the posts after it are not held behind it
     if (e instanceof Anthropic.BadRequestError) return keep(env, id, { error: line(`The API refused it: ${e.message}`, WHY_MAX), model: req.model });
-    // Busy, down or unreachable: the next tick tries again
-    if (e instanceof Anthropic.APIError) { console.error("zyperbot", e.status ?? "no connection", e.message); return { retry: true }; }
+    // Busy, down, unreachable or too slow: the next tick tries again. Each
+    // try counts toward the daily cap (one that timed out may be billed),
+    // and a post stops being tried after TRIES_MAX
+    if (e instanceof Anthropic.APIError) {
+      console.error("zyperbot", e.status ?? "no connection", e.message);
+      await env.DB.prepare("INSERT INTO bot_tries (request_id, error, created_at) VALUES (?, ?, ?)").bind(id, line(`${e.status ?? ""} ${e.message}`, WHY_MAX), now()).run();
+      const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM bot_tries WHERE request_id = ?").bind(id).first()).n;
+      if (n >= TRIES_MAX) return keep(env, id, { error: `The API gave no answer ${n} times.`, model: req.model });
+      return { retry: true };
+    }
     throw e;
   }
   const d = decide(msg, input);
@@ -247,7 +261,8 @@ async function keep(env, id, row) {
 export async function reviewPending(env, ctx, { client } = {}) {
   if (!(await isOn(env))) return;
   const cap = env.ZYPERBOT_DAILY === undefined || env.ZYPERBOT_DAILY === "" ? DAILY : Math.max(0, Math.floor(Number(env.ZYPERBOT_DAILY)) || 0);
-  const used = (await env.DB.prepare("SELECT COUNT(*) AS n FROM bot_reviews WHERE created_at > ?").bind(now() - 86400000).first()).n;
+  const day = now() - 86400000;
+  const used = (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM bot_reviews WHERE created_at > ?) + (SELECT COUNT(*) FROM bot_tries WHERE created_at > ?) AS n").bind(day, day).first()).n;
   const left = Math.min(cap - used, PER_TICK);
   if (left <= 0) return;
   const rows = (await env.DB.prepare(`SELECT r.id FROM requests r WHERE r.status = 'new' AND r.lang IS NOT NULL
@@ -264,6 +279,7 @@ export async function forget(env, id) {
   await env.DB.batch([
     env.DB.prepare("UPDATE mcp_drafts SET status = 'dropped' WHERE request_id = ? AND client = ? AND status = 'waiting'").bind(id, NAME),
     env.DB.prepare("DELETE FROM bot_reviews WHERE request_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM bot_tries WHERE request_id = ?").bind(id),
   ]);
 }
 

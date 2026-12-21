@@ -129,6 +129,26 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
     expect(dms[0].content).toContain(`ZyperBot asks you about \\#${id}: your logs. Open the page to answer.`);
     expect(dms[0].content).toContain(`https://zyperos.com/board/${id}`);
   });
+  it("a note with a link, an address or an email is left out: the ask goes with the Board's own words", async () => {
+    const t = await tarik();
+    for (const note of ["Send your logs to https://example.com/upload.", "Mail them to help@example.com.", "Post them on example.net please."]) {
+      const id = await post({ title: note });
+      await reviewPost(t.env, ctx, id, { client: api(answer({ action: "ask_reporter", needs: ["logs"], note })) });
+      expect(await one("SELECT asked, asked_note FROM requests WHERE id = ?", id)).toEqual({ asked: "logs", asked_note: null });
+    }
+    const id = await post({ title: "Plain" });
+    await reviewPost(t.env, ctx, id, { client: api(answer({ action: "ask_reporter", needs: ["logs"], note: "The logs zip is in .userdata/R36S/logs on the card." })) });
+    expect((await one("SELECT asked_note FROM requests WHERE id = ?", id)).asked_note).toBe("The logs zip is in .userdata/R36S/logs on the card.");
+  });
+  it("nobody else carries its name", async () => {
+    const [c, id] = await signedIn("sami");
+    for (const name of ["ZyperBot", "zyper bot", "Ｚｙｐｅｒ-Ｂｏｔ"]) {
+      await call("/board/me/name", { method: "POST", cookie: c, form: { name } });
+      expect((await one("SELECT name FROM people WHERE id = ?", id)).name).toBe("sami");
+    }
+    const { createPerson } = await import("../src/db.js");
+    expect((await one("SELECT name FROM people WHERE id = ?", await createPerson(env.DB, { name: "ZyperBot" }))).name).toBe("New member");
+  });
   it("an ask with nothing the Board can ask for is Tarik's call", async () => {
     const t = await tarik();
     const id = await post();
@@ -290,9 +310,28 @@ describe("when the API does not answer", () => {
     await reviewPending(t.env, ctx, { client: api(() => { throw err(Anthropic.RateLimitError, 429); }) });
     await reviewPending(t.env, ctx, { client: api(() => { throw err(Anthropic.InternalServerError, 529); }) });
     expect(await one("SELECT COUNT(*) AS n FROM bot_reviews")).toEqual({ n: 0 });
+    expect(await one("SELECT COUNT(*) AS n FROM bot_tries")).toEqual({ n: 2 });
     const c = api(answer({ action: "accept" }));
     await reviewPending(t.env, ctx, { client: c });
     expect(c.calls).toHaveLength(1);
+  });
+  it("each failed try counts toward the daily cap, and a post stops being tried after 3", async () => {
+    const t = await tarik();
+    const id = await post();
+    await post({ title: "Two" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const down = api(() => { throw new Anthropic.APIConnectionTimeoutError(); });
+    await reviewPending({ ...t.env, ZYPERBOT_DAILY: "2" }, ctx, { client: down });
+    expect(down.calls).toHaveLength(2);
+    // The cap is spent on the two tries: nothing more today
+    await reviewPending({ ...t.env, ZYPERBOT_DAILY: "2" }, ctx, { client: down });
+    expect(down.calls).toHaveLength(2);
+    await reviewPending(t.env, ctx, { client: down });
+    await reviewPending(t.env, ctx, { client: down });
+    expect(await one("SELECT action, error FROM bot_reviews WHERE request_id = ?", id)).toEqual({ action: null, error: "The API gave no answer 3 times." });
+    // Review again starts its count anew
+    await call(`/board/inbox/${id}/zyperbot`, { method: "POST", cookie: t.cookie });
+    expect(await one("SELECT COUNT(*) AS n FROM bot_tries WHERE request_id = ?", id)).toEqual({ n: 0 });
   });
   it("a refused key or model stops the tick: no review kept, no second call, and To review says so until one goes through", async () => {
     const t = await tarik();

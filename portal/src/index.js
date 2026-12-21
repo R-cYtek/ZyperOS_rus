@@ -263,6 +263,8 @@ const board = {
       env.DB.prepare("DELETE FROM mcp_sessions WHERE last_at < ?").bind(t - 30 * 86400000),
       env.DB.prepare("DELETE FROM mcp_elicits WHERE created_at < ?").bind(t - 86400000),
       env.DB.prepare("DELETE FROM mcp_drafts WHERE status != 'waiting' AND created_at < ?").bind(t - 90 * 86400000),
+      // ZyperBot's failed tries count for a day (src/zyperbot.js); a post's stay while it is New
+      env.DB.prepare("DELETE FROM bot_tries WHERE created_at < ? AND request_id NOT IN (SELECT id FROM requests WHERE status = 'new')").bind(t - 86400000),
     ]);
     await indexMissing(env);
     await env.DB.prepare("DELETE FROM hits WHERE until < ?").bind(Date.now()).run();

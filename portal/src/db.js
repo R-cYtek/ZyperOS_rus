@@ -7,7 +7,12 @@ export const now = () => Date.now();
 // The tool that made a change, kept beside the history line (src/mcp/act.js)
 const viaTool = () => { const v = context().via; return v ? String(v).slice(0, 40) : null; };
 
-export async function createPerson(db, { name, email = null, discordCreatedAt = null }) {
+// Names only the Board's own accounts carry (ZyperBot, src/zyperbot.js), so
+// nobody passes for it: compared without case, spaces, marks or width
+export const reservedName = name => ["zyperbot"].includes(String(name || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+// own: the Board's own account, the one place a reserved name is given
+export async function createPerson(db, { name, email = null, discordCreatedAt = null, own = false }) {
+  if (!own && reservedName(name)) name = "New member";
   const r = await db.prepare("INSERT INTO people (name, email, created_at, discord_created_at) VALUES (?, ?, ?, ?) RETURNING id")
     .bind(name, email, now(), discordCreatedAt).first();
   await refreshSeasoned(db, r.id);

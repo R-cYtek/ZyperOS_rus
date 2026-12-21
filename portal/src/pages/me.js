@@ -2,7 +2,7 @@
 import { connectedTools } from "../oauth/consent.js";
 import { packBlock } from "../pack.js";
 import { html, redirect, done } from "../http.js";
-import { identitiesOf } from "../db.js";
+import { identitiesOf, reservedName } from "../db.js";
 import { currentPerson } from "../auth/session.js";
 import { page } from "./layout.js";
 import { chip } from "./parts.js";
@@ -68,6 +68,7 @@ export async function saveName(req, env) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin");
   const name = [...String((await req.formData()).get("name") || "").replace(/\s+/g, " ").trim()].slice(0, 32).join("");
+  if (reservedName(name)) return done("/board/me", "not-name");
   if (name) await env.DB.prepare("UPDATE people SET name = ? WHERE id = ?").bind(name, p.id).run();
   return done("/board/me", "name");
 }
