@@ -17,7 +17,9 @@ the page's address, https://zyperos.com/blog/<slug>/. The keys:
     related      optional: up to three slugs for Read next, comma-separated
     weight       optional: lower comes first among posts of the same day (50)
     device       optional: the handheld a guide is for, an id in site/devices.json
-                 (pixel2); its side box points to that handheld's install guide
+                 (pixel2); its side box points to that handheld's install guide.
+                 A post with none is for every handheld: its side box points
+                 to the download page and the handhelds' hub
 
 In the article, the first paragraph is the lead, and the ZyperOS box goes
 after it. Every <h2> is a line in On this page. An <img src="/img/NAME.png">
@@ -398,7 +400,7 @@ ZMINI = """<div class="zmini">
   <img src="/img/zyper.svg" width="60" height="58" alt="">
   <b>ZyperOS</b>
   <p>{ready}</p>
-  <a class="btn go" href="/blog/{install}">{guide}</a>{page}
+  <a class="btn go" href="{install}">{guide}</a>{page}
 </div>"""
 
 # Each handheld's install guide, for the side box of a post with that device
@@ -413,13 +415,17 @@ def handhelds():
 
 
 def zmini(post, I):
-    device = post.get("device") or "pixel2"
+    device = post.get("device")
+    if not device:
+        return ZMINI.format(ready=I.tr("Ready to start? Install ZyperOS on your handheld."), install="/download/",
+                            guide=I.tr("Download"),
+                            page='\n  <a href="/handhelds/">%s</a>' % I.tr("The handhelds ZyperOS runs on"))
     card = og_card(device, I)
     short = esc(handhelds()[device][1])
     link = ""
     if card[0] != OG[0]:
         link = '\n  <a href="/handhelds/%s/">%s</a>' % (card[0][4:-4], I.tr("What works on the {short}", short=short))
-    return ZMINI.format(ready=I.tr("Ready to start? Install ZyperOS on your {short}.", short=short), install=INSTALL[device],
+    return ZMINI.format(ready=I.tr("Ready to start? Install ZyperOS on your {short}.", short=short), install="/blog/" + INSTALL[device],
                         guide=I.tr("Installation guide"), page=link)
 
 
