@@ -5,7 +5,7 @@
 ## Pages
 - [ZyperOS home](https://zyperos.com/): what it does, the screens, the forty-five systems, how it compares with the stock firmware, ROGUE OS, TortOS, ROCKNIX and plumOS, and how to install it.
 - [Handhelds](https://zyperos.com/handhelds/): a page for each handheld ZyperOS runs on, with how to install it and what works on it, each also as text (its llms.txt). Listed under Handhelds below.
-- [Blog](https://zyperos.com/blog/): guides for ZyperOS on every handheld it runs on, many for the GKD Pixel 2 and installing it on the R36S (installing custom firmware, Wi-Fi adapters, adding games, PortMaster, RetroAchievements, box art, Nintendo DS, BIOS files, battery care, music and video, trying ZyperOS on a Mac) and sourced comparisons of ZyperOS with the other systems for it. Every post is listed under Blog at the end of this file.
+- [Blog](https://zyperos.com/blog/): guides for ZyperOS on every handheld it runs on (installing it on the GKD Pixel 2 and the R36S, Wi-Fi adapters, adding games, PortMaster, RetroAchievements, box art, Nintendo DS, BIOS files, battery care, music and video, trying ZyperOS on a Mac) and sourced comparisons of ZyperOS with the other systems for the GKD Pixel 2. Every post is listed under Blog at the end of this file.
 - [Everything in one file](https://zyperos.com/llms-full.txt): this file's top, then every blog post's whole text.
 - [Download ZyperOS](https://zyperos.com/download/): direct files from the latest release and checksums.
 - [Source code on GitHub](https://github.com/tarikbc/ZyperOS): the launcher, the card's scripts, the Diatom emulator frontend, ZyperOS Installer and the tools.
