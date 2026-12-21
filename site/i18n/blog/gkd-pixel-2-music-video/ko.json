@@ -5,7 +5,7 @@
  "Music and video": "음악과 영상",
  "The GKD Pixel 2 has a good screen, a speaker, a headphone jack and room for a big card, so it makes a handy music and video player too. ZyperOS has one built in, called MP4, for music, audiobooks and videos. SELECT opens it from the library and menus, including a paused game's menu. This guide shows where files go, which ones play well, and the controls.": "GKD Pixel 2는 화면이 좋고, 스피커와 이어폰 잭이 있고, 큰 카드도 쓸 수 있어서 음악과 영상 플레이어로도 쓰기 좋아요. ZyperOS에는 음악, 오디오북, 영상용 플레이어 MP4가 내장돼 있어요. 라이브러리와 메뉴에서, 일시정지한 게임의 메뉴에서도 SELECT를 누르면 열려요. 이 가이드는 파일을 넣을 위치, 잘 재생되는 파일, 조작법을 알려 드려요.",
  "These steps cover <strong>ZyperOS 1.0.5</strong>. Check your version in <strong>MENU &gt; About</strong>.": "이 단계는 <strong>ZyperOS 1.0.5</strong> 기준이에요. 버전은 <strong>MENU &gt; 정보</strong>에서 확인하세요.",
- "MP4, its folders and the menu music are the same on every handheld ZyperOS runs on. The formats and video sizes on this page were measured on my Pixel 2.": "MP4, 폴더, 메뉴 음악은 ZyperOS가 돌아가는 모든 게임기에서 똑같아요. 이 페이지의 형식과 영상 크기는 제 Pixel 2에서 측정했어요.",
+ "MP4, its folders and the menu music are the same on every handheld ZyperOS runs on. The formats and video sizes on this page were measured on the GKD Pixel 2.": "MP4, 폴더, 메뉴 음악은 ZyperOS가 돌아가는 모든 게임기에서 똑같아요. 이 페이지의 형식과 영상 크기는 GKD Pixel 2에서 측정했어요.",
  "Where files go": "파일을 넣는 곳",
  "What": "종류",
  "Folder": "폴더",
