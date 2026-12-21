@@ -359,8 +359,9 @@ describe("ZyperBot takes accept, merge and close itself; To review lists them wi
 
 describe("ZyperBot defers only when it is not sure", () => {
   it("its rules and its answer: a confidence, and only high runs", () => {
-    expect(SYSTEM).toMatch(/Your step runs at once, with no one to check it first, only when "confidence" is "high"/);
-    expect(SYSTEM).toMatch(/for an ask, the post plainly cannot be worked on without what you ask for/);
+    expect(SYSTEM).toMatch(/Your step runs at once only when "confidence" is "high"/);
+    expect(SYSTEM).toMatch(/An item that only touches the same topic is no doubt/);
+    expect(SYSTEM).toMatch(/A bug with a clear symptom on a named handheld is an accept, even without logs/);
   });
   it("below the bar, every step is a flag with its step and why, and the items it rests on", async () => {
     const t = await tarik();

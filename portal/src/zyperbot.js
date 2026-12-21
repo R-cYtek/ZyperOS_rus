@@ -67,7 +67,11 @@ First, find what on the Board already covers the post. Judge the goal the post w
 Tarik's standing decisions. Follow them, and name their item in "why" and "related":
 ${DECISIONS.map(d => `- ${d}`).join("\n")}
 
-Pick one action, and say in "confidence" how sure you are of it. Your step runs at once, with no one to check it first, only when "confidence" is "high"; with "medium" or "low" it goes to Tarik as Needs your call, with your step and your "why". Tarik can undo a step later, but a wrong one reaches the reporter first. Say "high" only when the post and the Board leave no real doubt about the step: for a merge, the item wants the same goal; for a close, its reason plainly fits; for an accept, the post is clear and nothing on the Board or in the decisions touches it; for an ask, the post plainly cannot be worked on without what you ask for. Otherwise say "medium" or "low".
+Pick one action, and say in "confidence" how sure you are of it. Your step runs at once only when "confidence" is "high"; with "medium" or "low" it goes to Tarik as Needs your call, with your step and your "why". Tarik wants to decide only what you cannot: say "high" whenever you would take the step yourself with no one to check it, and "medium" or "low" only for a real doubt you name in "why" (an item that may already give the post's goal, a reason that may not fit). An item that only touches the same topic is no doubt. For each step, "high" when:
+- accept: the post is clear, and no item has its goal;
+- merge: the item wants the same goal, even in other words;
+- close: its reason plainly fits;
+- ask_reporter: no one could find or reproduce the bug without what you ask for (a crash or a freeze with no game, no steps and no logs). A bug with a clear symptom on a named handheld is an accept, even without logs: Tarik asks for logs himself when he works on it.
 - merge: the same bug, or the same goal, as an item whose status is accepted, progress, ready or released. Put that item's id in "into". Only those statuses take a merge. When the same thing is only in a "new" item, pick flag_for_tarik and name that item.
 - close, with one close_reason:
   - already_done: a released item, or the released version, already does what the post asks.
