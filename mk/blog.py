@@ -79,9 +79,9 @@ AUTHOR = {"@type": "Person", "@id": SITE + "/#tarik", "name": "Tarik Caramanico"
 TOPICS = {"compare": ("Comparison", "Comparisons"), "guide": ("Guide", "Guides"), "story": ("Story", "Stories")}
 REQUIRED = ("title", "description", "summary", "topic", "published", "updated", "image", "image_alt")
 TITLE_MAX, DESC_MAX = 60, 155
-INDEX_TITLE = "GKD Pixel 2 and R36S Guides and Comparisons | ZyperOS Blog"
-INDEX_DESC = ("Guides and firmware comparisons for the GKD Pixel 2, and installing on the R36S: Wi-Fi, "
-              "adding games, PortMaster, box art, and how ZyperOS compares.")
+INDEX_TITLE = "Guides for the R36S, TrimUI and GKD Pixel 2 | ZyperOS Blog"
+INDEX_DESC = ("Guides for ZyperOS on the R36S family, TrimUI and the GKD Pixel 2: installing, Wi-Fi, "
+              "adding games, Sync, PortMaster, box art, and how it compares.")
 
 TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>'
@@ -541,8 +541,8 @@ def render_index(posts, assets, I):
 </main>
 <script>document.querySelector(".chips").hidden = false;</script>
 """.format(chips=chips, cards="\n".join(cards), show=esc(I.tr("Show")),
-           h1=I.tr("Guides and comparisons for the GKD Pixel 2 and the R36S"),
-           soft=I.tr("How to set up the GKD Pixel 2 and the R36S, and how ZyperOS compares with the other systems for the Pixel 2, with a source for every claim about them."))
+           h1=I.tr("Guides and comparisons for every handheld ZyperOS runs on"),
+           soft=I.tr("How to set up ZyperOS on your handheld, and how it compares with the other systems for it, with a source for every claim about them."))
     return I.links(page) + footer(I, "/blog/")
 
 
