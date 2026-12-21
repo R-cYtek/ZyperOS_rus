@@ -33,13 +33,14 @@ export async function ask(req, env, ctx, id) {
   if (!OPEN(r)) return notFound();
   const f = await req.formData();
   const ks = [...new Set(f.getAll("need").flatMap(v => String(v).split(",")))].filter(k => NEEDS[k]);
-  if (!ks.length || !(await askReporter(env, ctx, p, r, ks, f.get("note")))) return redirect(`/board/${id}#ask`);
+  if (!ks.length || !(await askReporter(env, ctx, p, r, ks, f.get("note"), { origin: p.roles.has("maint") }))) return redirect(`/board/${id}#ask`);
   return done(`/board/${id}#ask`, "asked-reporter");
 }
 
 // The ask itself, by a person or by ZyperBot (src/zyperbot.js), whose words
 // are the Board's own: a reporter with no Board account (Zyper's forms) hears
-// ZyperBot's ask on Discord, as they hear a maintainer's steps. False when
+// ZyperBot's ask, and a maintainer's, on Discord, as they hear a maintainer's
+// steps. A developer's ask waits on the page. False when
 // the request was asked already today and `by` is no maintainer.
 export async function askReporter(env, ctx, by, r, ks, rawNote, { origin = false } = {}) {
   // Once a day a request, so asking cannot become a flood of messages; a
