@@ -35,8 +35,8 @@ const READS = [
   { name: "similar", title: "Find items like a text", scope: "read",
     description: "Items like a text: the nearest by meaning, each with its match (a percentage, no lower limit), and those that share the most words; never ranked by votes. New and closed items too. Use it to find a duplicate that says the same thing in other words before you accept, merge or close a post; try the post's goal in your own words too.",
     input: { type: "object", properties: { text: { type: "string", maxLength: 2000 }, exclude: { type: "integer", minimum: 1, description: "An item to leave out (the post itself)" } }, required: ["text"], additionalProperties: false },
-    async run({ env, args }) {
-      return { items: (await searchBoard(env, str(args.text, 2000), n(args.exclude))).map(x => ({ ...x, url: link(env, x.id) })) };
+    async run({ env, person, args }) {
+      return { items: (await searchBoard(env, str(args.text, 2000), n(args.exclude))).filter(x => canSee(x, person)).map(x => ({ ...x, url: link(env, x.id) })) };
     } },
   { name: "get_item", title: "Read one bug or idea", scope: "read",
     description: "One item: its text, status, history, Done means, linked PRs, pictures and videos (links), and comments with their Helpful votes and pictures; its logs list when you may read them.",

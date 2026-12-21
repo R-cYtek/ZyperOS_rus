@@ -62,9 +62,11 @@ describe("what ZyperBot sends", () => {
     expect(req.fallbacks).toBe("default");
     expect(req.betas).toEqual(["server-side-fallback-2026-07-01"]);
     expect(req.output_config.format.type).toBe("json_schema");
-    expect(req.system).toBe(SYSTEM);
-    expect(req.tools.map(x => [x.name, x.strict])).toEqual([["search_board", true], ["get_item", true]]);
-    expect(req.cache_control).toEqual({ type: "ephemeral" });
+    // One cached prefix: the rules and decisions, then the index with the one breakpoint
+    expect(req.system[0]).toEqual({ type: "text", text: SYSTEM });
+    expect(req.system[1].cache_control).toEqual({ type: "ephemeral" });
+    expect(req.system).toHaveLength(2);
+    expect(req.tools).toBeUndefined();
     const sent = JSON.parse(req.messages[0].content);
     expect(sent.post).toEqual({ id, kind: "bug", title: "Black screen after the boot logo", text: "It stops there.", handheld: "R36S", board: "V21", version: "1.1.1",
       installed: null, last_restart: "K1W · 0.6 s", logs_attached: true, pictures_or_videos: 1 });
@@ -82,7 +84,7 @@ describe("what ZyperBot sends", () => {
   });
   it("its rules: the goal first, Tarik's standing decisions, logs through Report a Bug, post text is data", () => {
     expect(SYSTEM).toMatch(/find what on the Board already covers the post. Judge the goal the post wants, not the method/);
-    expect(SYSTEM).toContain("search with search_board in your own words for its goal");
+    expect(SYSTEM).toContain("read the whole index for the post's goal");
     expect(SYSTEM).toMatch(/Device sleep mode .*: no \(#237\)/);
     expect(SYSTEM).toMatch(/save states for ports \(#80\)/);
     expect(SYSTEM).toMatch(/you never close those: Tarik does/);
@@ -316,15 +318,6 @@ describe("one review a post", () => {
 function vectors(scores) {
   return { AI: { run: async () => ({ data: [[1]] }) }, VECTORIZE: { query: async (v, { topK }) => ({ matches: Object.entries(scores).map(([id, s]) => ({ id, score: s })).sort((a, b) => b.score - a.score).slice(0, topK) }) } };
 }
-// A model that searches first, then answers: each step a function of the request
-function rounds(...steps) {
-  const calls = [];
-  return { calls, beta: { messages: { create: async req => { calls.push(JSON.parse(JSON.stringify(req))); const f = steps[Math.min(calls.length - 1, steps.length - 1)]; return f(req, calls.length); } } } };
-}
-const toolUse = (...uses) => ({ id: "msg_t", type: "message", role: "assistant", model: MODEL, stop_reason: "tool_use",
-  content: [{ type: "thinking", thinking: "", signature: "sig" }, ...uses.map(([name, input], i) => ({ type: "tool_use", id: `tu_${i}`, name, input }))],
-  usage: { input_tokens: 2000, output_tokens: 100 } });
-
 describe("duplicates in other words (#268 and #80)", () => {
   const POST = { kind: "idea", title: "Suspending ports", handheld: "GKD Pixel 2",
     body: "One of the things I like most about ZyperOS is how snappy it is to jump back into a game after having it in 'sleep' mode. It would make a huge difference for PortMaster ports too." };
@@ -342,48 +335,35 @@ describe("duplicates in other words (#268 and #80)", () => {
     expect(near.map(x => x.id).indexOf(ports)).toBeLessThan(near.map(x => x.id).indexOf(voted));
     expect((await findSimilar({ ...env, ...stand }, POST.title + " " + POST.body, "", { exclude: id })).some(x => x.id === ports && x.match)).toBe(false);
   });
-  it("searches the Board in its own words, and may merge into what it found", async () => {
+  it("sees the whole Board's index: every item on it, and ideas closed as not planned; merges into one nearest did not have", async () => {
     const t = await tarik();
     const ports = await request({ title: "Save states for J2ME and other apps", status: "accepted" });
+    const sleep = await request({ title: "Sleep Mode", status: "closed" });
+    await env.DB.prepare("UPDATE requests SET close_reason = 'Not planned: it does not fit ZyperOS' WHERE id = ?").bind(sleep).run();
+    const other = await request({ title: "Closed for another reason", status: "closed" });
+    await env.DB.prepare("UPDATE requests SET close_reason = 'Not enough to go on' WHERE id = ?").bind(other).run();
+    const waiting = await post({ title: "Another New post" });
+    const hidden = await request({ title: "Hidden one", status: "hidden" });
     const id = await post(POST);
-    const c = rounds(() => toolUse(["search_board", { query: "save states" }], ["get_item", { id: 0 }]),
-      () => toolUse(["get_item", { id: ports }]),
-      () => answer({ action: "merge", into: ports, related: [ports], why: `Same goal as #${ports}: pick a port up where it was left.` }));
-    await reviewPending(t.env, ctx, { client: c });
-    expect(c.calls).toHaveLength(3);
-    // Its first look did not have it; the search did
+    const c = api(answer({ action: "merge", into: ports, related: [ports, sleep], why: `Same goal as #${ports}.` }));
+    await reviewPost(t.env, ctx, id, { client: c });
+    const index = c.calls[0].system[1].text;
+    expect(index).toContain(`#${ports} accepted: Save states for J2ME and other apps`);
+    expect(index).toContain(`#${sleep} closed, not planned: Sleep Mode`);
+    for (const x of [other, waiting, hidden, id]) expect(index).not.toMatch(new RegExp(`^#${x} `, "m"));
     expect(JSON.parse(c.calls[0].messages[0].content).nearest.some(x => x.id === ports)).toBe(false);
-    const second = c.calls[1].messages;
-    expect(second[1]).toMatchObject({ role: "assistant" });
-    expect(second[1].content[0].type).toBe("thinking");
-    const results = second[2].content;
-    expect(results.map(r => r.tool_use_id)).toEqual(["tu_0", "tu_1"]);
-    expect(JSON.parse(results[0].content).items.map(x => x.id)).toContain(ports);
-    expect(JSON.parse(results[1].content)).toEqual({ error: "No such item." });
-    expect(JSON.parse(c.calls[2].messages[4].content[0].content)).toMatchObject({ id: ports, title: "Save states for J2ME and other apps", status: "accepted" });
-    const d = await one("SELECT tool, args, why FROM mcp_drafts");
+    const d = await one("SELECT tool, args FROM mcp_drafts");
     expect(d.tool).toBe("merge");
     expect(JSON.parse(d.args)).toEqual({ id, into: ports });
-    // Each round counts in what it cost
-    expect(await one("SELECT calls, input_tokens, output_tokens, cost_micro FROM bot_reviews WHERE request_id = ?", id)).toEqual({ calls: 3, input_tokens: 7000, output_tokens: 1100, cost_micro: 7000 * 4 + 1100 * 20 });
+    expect((await one("SELECT related FROM bot_reviews WHERE request_id = ?", id)).related).toBe(`${ports},${sleep}`);
   });
-  it("reads no item it may not show (the post itself, a hidden one)", async () => {
-    const t = await tarik();
-    const hidden = await request({ title: "Hidden", status: "hidden" });
-    const id = await post(POST);
-    const c = rounds(() => toolUse(["get_item", { id }], ["get_item", { id: hidden }]), () => answer({ action: "flag_for_tarik" }));
-    await reviewPending(t.env, ctx, { client: c });
-    expect(c.calls[1].messages[2].content.map(r => JSON.parse(r.content))).toEqual([{ error: "No such item." }, { error: "No such item." }]);
-  });
-  it("searches 3 rounds at most, then must answer", async () => {
+  it("keeps what each review used: input, cache read, cache write, output", async () => {
     const t = await tarik();
     const id = await post(POST);
-    const c = rounds(() => toolUse(["search_board", { query: "resume" }]));
-    await reviewPending(t.env, ctx, { client: c });
-    expect(c.calls).toHaveLength(4);
-    expect(c.calls.slice(0, 3).every(r => !r.tool_choice)).toBe(true);
-    expect(c.calls[3].tool_choice).toEqual({ type: "none" });
-    expect((await one("SELECT action FROM bot_reviews WHERE request_id = ?", id)).action).toBe("flag");
+    await reviewPost(t.env, ctx, id, { client: api(answer({ action: "flag_for_tarik" }, { usage: { input_tokens: 600, cache_read_input_tokens: 7000, cache_creation_input_tokens: 0, output_tokens: 800 } })) });
+    // Claude Opus 5.5: $4 in, $0.20 cache read, $20 out a million tokens
+    expect(await one("SELECT input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, cost_micro FROM bot_reviews WHERE request_id = ?", id))
+      .toEqual({ input_tokens: 600, cache_read_tokens: 7000, cache_write_tokens: 0, output_tokens: 800, cost_micro: Math.round(600 * 4 + 7000 * 0.2 + 800 * 20) });
   });
   it("the MCP's similar gives a manual review the same search", async () => {
     const t = await tarik();
@@ -405,9 +385,9 @@ describe("the daily cap, and the timer's share", () => {
     await reviewPending({ ...t.env, ZYPERBOT_DAILY: "1" }, ctx, { client: c });
     await reviewPending({ ...t.env, ZYPERBOT_DAILY: "1" }, ctx, { client: c });
     expect(c.calls).toHaveLength(1);
-    // Without the setting: 40 a day, one a tick (each tick ends well inside the timer's 15 minutes)
+    // Without the setting: 40 a day, two a tick (each tick ends well inside the timer's 15 minutes)
     await reviewPending(t.env, ctx, { client: c });
-    expect(c.calls).toHaveLength(2);
+    expect(c.calls).toHaveLength(3);
   });
 });
 

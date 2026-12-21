@@ -15,9 +15,10 @@ CREATE TABLE bot_reviews (
   -- why it could not review the post, or could not act on its answer
   error TEXT,
   model TEXT,
-  -- its rounds: searches, then the answer
-  calls INTEGER,
+  -- its usage: input after the cache, the cached part read and written, output
   input_tokens INTEGER,
+  cache_read_tokens INTEGER,
+  cache_write_tokens INTEGER,
   output_tokens INTEGER,
   -- US dollars x 1,000,000, from the model's price per token
   cost_micro INTEGER,

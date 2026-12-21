@@ -96,12 +96,14 @@ npx wrangler secret put IMPORT_TOKEN
 
 ZyperBot (`src/zyperbot.js`) reads each New post once, on the 15-minute
 timer, after its translation, and picks one step with Claude (the Anthropic
-API). It looks for the post's goal on the Board first, not its words: it gets
-the 20 items nearest by meaning (with their match, no lower limit) and the 10
-that share the most words, never ordered by votes, and searches the Board in
-its own words (up to 3 rounds) before it says nothing there covers the post.
-It follows my standing decisions in `src/zyperbot-decisions.js`, one line
-each with the item that holds it; edit that list when a decision changes.
+API), in one request. It looks for the post's goal on the Board first, not
+its words: it reads the Board's index (the id, status and title of every item
+on the Board and of the ideas closed as not planned) beside the 20 items
+nearest by meaning (with their match, no lower limit) and the 10 that share
+the most words, never ordered by votes. It follows my standing decisions in
+`src/zyperbot-decisions.js`, one line each with the item that holds it; edit
+that list when a decision changes. The rules, the decisions and the index are
+one cached prefix: reviews close together read it from the cache.
 
 - **More context needed:** ZyperBot asks the reporter itself, at once, in its
   own name, for what is missing (logs, the board, the version...), with a
@@ -137,12 +139,13 @@ key or the model, To review says so, and it tries again each tick.
 - `ZYPERBOT_FOR`: the GitHub account number of the maintainer its drafts
   wait for (`gh api users/<login> --jq .id`); it needs write access.
 - `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most (40; `"0"`
-  turns it off). One post a tick; a post stops being tried after 3 calls
+  turns it off). Two posts a tick; a post stops being tried after 3 calls
   with no answer.
 - `ZYPERBOT_MODEL`: `claude-opus-5-5`, with the API's default fallback model
   when it declines.
 
-Each review keeps its model, its calls, tokens and cost (`bot_reviews`). The
+Each review keeps its model, its tokens (input, cache read, cache write,
+output) and its cost (`bot_reviews`). The
 MCP's `similar` tool is the same search, for a review by hand. What the last
 week cost:
 
