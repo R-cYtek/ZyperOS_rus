@@ -54,7 +54,7 @@
  "Memory speed": "Tốc độ bộ nhớ",
  "[yes] 528 MHz, the speed its own firmware uses": "[yes] 528 MHz, tốc độ firmware gốc của nó dùng",
  "Wi-Fi": "Wi-Fi",
- "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">which adapters</a>)": "[yes] Hầu hết các bo không có sẵn: bộ thu Wi-Fi USB ở cổng OTG, qua đầu chuyển USB-C sang USB-A, cho máy Wi-Fi, Truyền tệp qua Wi-Fi và, nếu bộ thu tạo được, hotspot riêng (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">bộ thu nào</a>)",
+ "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">which adapters</a>)": "[yes] Hầu hết các bo không có sẵn: bộ thu Wi-Fi USB ở cổng OTG, qua đầu chuyển USB-C sang USB-A, cho máy Wi-Fi, Truyền tệp qua Wi-Fi và, nếu bộ thu tạo được, hotspot riêng (<a href=\"/blog/zyperos-wifi-adapter/\">bộ thu nào</a>)",
  "Bluetooth": "Bluetooth",
  "[no] None built in": "[no] Không có sẵn",
  "PortMaster's ports": "Port của PortMaster",

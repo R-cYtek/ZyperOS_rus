@@ -54,7 +54,7 @@
  "Memory speed": "メモリの速度",
  "[yes] 528 MHz, the speed its own firmware uses": "[yes] 528 MHz。純正ファームウェアと同じ速度です",
  "Wi-Fi": "Wi-Fi",
- "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">which adapters</a>)": "[yes] ほとんどのボードは内蔵していません。OTG ポートに、USB-C から USB-A のアダプター経由で USB Wi-Fi アダプターをつなぐと、Wi-Fi と Wi-Fi ファイル転送が使えます。アダプターが対応していれば、専用のホットスポットも使えます（<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">対応アダプター</a>）",
+ "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">which adapters</a>)": "[yes] ほとんどのボードは内蔵していません。OTG ポートに、USB-C から USB-A のアダプター経由で USB Wi-Fi アダプターをつなぐと、Wi-Fi と Wi-Fi ファイル転送が使えます。アダプターが対応していれば、専用のホットスポットも使えます（<a href=\"/blog/zyperos-wifi-adapter/\">対応アダプター</a>）",
  "Bluetooth": "Bluetooth",
  "[no] None built in": "[no] 内蔵はありません",
  "PortMaster's ports": "PortMaster のゲーム",

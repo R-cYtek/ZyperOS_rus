@@ -54,7 +54,7 @@
  "Memory speed": "内存速度",
  "[yes] 528 MHz, the speed its own firmware uses": "[yes] 528 MHz，是它自己固件使用的速度",
  "Wi-Fi": "Wi-Fi",
- "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">which adapters</a>)": "[yes] 大多数主板没有内置：OTG 口通过 USB-C 转 USB-A 转接头接 USB Wi-Fi 网卡，就有 Wi-Fi、Wi-Fi 文件传输，如果网卡能建热点，还有它自己的热点（<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">哪些网卡</a>）",
+ "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">which adapters</a>)": "[yes] 大多数主板没有内置：OTG 口通过 USB-C 转 USB-A 转接头接 USB Wi-Fi 网卡，就有 Wi-Fi、Wi-Fi 文件传输，如果网卡能建热点，还有它自己的热点（<a href=\"/blog/zyperos-wifi-adapter/\">哪些网卡</a>）",
  "Bluetooth": "蓝牙",
  "[no] None built in": "[no] 没有内置",
  "PortMaster's ports": "PortMaster 的移植游戏",
