@@ -14,7 +14,7 @@ from unittest.mock import patch
 from PIL import Image
 
 sys.dont_write_bytecode = True
-SPEC = importlib.util.spec_from_file_location("systemart", Path(__file__).with_name("systemart.py"))
+SPEC = importlib.util.spec_from_file_location("systemart", Path(__file__).resolve().parents[1] / "design" / "tools" / "systemart.py")
 sa = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = sa
 SPEC.loader.exec_module(sa)
