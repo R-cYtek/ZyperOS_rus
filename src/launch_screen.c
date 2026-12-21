@@ -56,6 +56,7 @@
 #include "shots_screen.h"
 #include "shotname.h"
 #include "startfail.h"
+#include "coreopts_page.h"
 #include "stats.h"
 #include "strength.h"
 #include "ui.h"
@@ -1032,6 +1033,13 @@ static void launch_on(app *a)
 	 * have dropped every option rather than failing loudly. */
 	char *argv[35 + 2 * 32];
 	bool resident = false, want_menu, link_open = false;
+	/* The game ended before its first frame, not by the player's hand: its
+	 * resident Diatom crashed before RUNNING, or refused it (an ERROR before
+	 * RUNNING) and the standalone one run after refused it too. Then, with
+	 * picks of the player's for its core, the shelf asks once whether to put
+	 * them back (coreopts_start_failed, DESIGN.md 11.65). `refused`: the
+	 * resident's ERROR before RUNNING, for the standalone run's answer */
+	bool start_failed = false, refused = false;
 	/* Diatom said its core would not load (src/startfail.h): the shelf says
 	 * so, and a second Diatom that would fail the same way is not started */
 	bool core_said = false;
@@ -1679,6 +1687,8 @@ static void launch_on(app *a)
 			g_ctl_game.on = false;
 			screen_shader_apply();
 			resident = (r == RES_EXIT);
+			start_failed = resident && plat_resident_crashed() && !plat_resident_started();
+			refused = !resident && !plat_resident_started();
 			/* A game that stopped by itself with cheats on asks at its next
 			 * start whether to start without them */
 			cheats_game_end(resident && plat_resident_crashed());
@@ -1892,7 +1902,15 @@ static void launch_on(app *a)
 		 * handheld's save under it (syncd_game_end below goes on) */
 		syncd_game_begin();
 		plat_run_on_tick(fallback_tick);
-		fprintf(stderr, "diatom exited %d\n", plat_run(argv, NULL, P_ROOT));
+		{
+			int rc = plat_run(argv, NULL, P_ROOT);
+
+			fprintf(stderr, "diatom exited %d\n", rc);
+			/* Diatom's own words for a start it refused: 3 a core that would
+			 * not load, 4 a game or its BIOS refused (diatom/src/main.c's
+			 * run_session). A signal is no answer: the game may have run */
+			if (refused) start_failed = rc == 3 || rc == 4;
+		}
 		plat_run_on_tick(NULL);
 		stats_end(NULL, (unsigned)stats_mono_ms());
 		g_ctl_game.on = false;
@@ -2013,6 +2031,14 @@ static void launch_on(app *a)
 	 * (DESIGN.md 11.68): read again only after a game that took one */
 	if (shots_take_new()) refresh_shots_shelf(a);
 
+	/* Its core's picks of the player's, asked about over the shelf once
+	 * a start ended before its first frame (DESIGN.md 11.65): the question
+	 * says what happened, never why */
+	if (start_failed) {
+		tick_theme(a);
+		render(a);
+		coreopts_start_failed(a, s);
+	}
 	/* The shelf's first frame, not a screen over it: px2-open's commands
 	 * wait for the shelf's own turn (ctl_shelf_turn) a moment later, as on
 	 * every pass of the shelf's loop. Asked here as a screen's, they had

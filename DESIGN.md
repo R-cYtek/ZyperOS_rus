@@ -9765,7 +9765,9 @@ config/systems.cfg, the first its default: the Game Boy's and the Game Boy
 Color's, **mgba** or **gambatte** (1.0.7), beside the Nintendo 64's and the
 Dreamcast's. Two choices, so Left, Right or A turns it over; kept by the
 shelf's tag (`core.<TAG>`), and the next game started runs on it. Timing,
-Display, Shader and the buttons stay the system's, whatever the core.
+Display, Shader and the buttons stay the system's, whatever the core. Under
+Core and Timing, **Reset Core Settings** puts back the options of the core
+in the Core row, and only that core's, with no game running (11.65).
 
 - **A resume point is one core's own.** A game left on the other core
   starts fresh, and says so, as the N64's do (src/corestate.h: the state's
@@ -10054,8 +10056,9 @@ running and its bars moving. Left and Right step it round. Kept as
 The in-game menu's Game-tab **Core Settings** row opens one page while a
 game is running: every option that core offers (mapper, palette, sound
 cart, …), or only the keys listed for it in `config/coreopts-show.cfg`
-when that file names some. There is no shelf row: without a running core
-there is nothing to ask.
+when that file names some. There is no shelf row for the options: without
+a running core there is nothing to ask. Their reset works with no game
+(**With no game running**, below).
 
 **Where the list comes from.** Diatom's `OPTIONS` lines fill it live over
 the paused game. With none, the page says **No options.** Values the
@@ -10105,6 +10108,47 @@ starts changes at Reset or the next start, as one changed by hand does,
 which the question's second sentence says in the in-game menu's own word
 for Reset. *(`coreopts_own`, `coreopts_reset`, src/coreopts.h;
 check-coreopts, check-confirm, check-coreopts-x.)*
+
+**With no game running** *(1.1.3, a player on the Board: a Dreamcast core
+setting made every game stop at its start, and the reset was only inside a
+game)*. The same Reset two more ways, neither one asking a core:
+
+- **A system's menu's Reset Core Settings**, under Core, Game Language,
+  Super Game Boy and Timing (11.62): the in-game row's words and question,
+  without its second sentence (no game waits for a Reset), Cancel first,
+  Reset in **warning**. It forgets the picks of the core the system's games
+  run on now, its Core row's, and is live while that core has one, quiet
+  and passed by the cursor otherwise, as the in-game row is. Nothing is
+  sent: no core runs, and the next game is sent the defaults.
+- **The shelf asks once after a start that ended before its first frame**,
+  when all of these hold: the game's resident Diatom crashed before RUNNING
+  (`EXIT reason=crash`), or refused it (an `ERROR` before `RUNNING`) and the
+  standalone Diatom started after it refused it too (its exit 3 or 4; a
+  signal is no answer, the game may have run); it was not a core that
+  would not load, which says so instead (src/startfail.h), nor a start the
+  player ended; the game's core has picks of the player's for its system;
+  and those picks, values and all, are not the ones the player kept after
+  this question last time. The question says what happened and never why,
+  as a missing BIOS or a damaged game stops a start too: heading **Reset
+  Core Settings**, "The game stopped before it started. Put back the default
+  core settings for every Dreamcast game?", **Cancel** first (the cursor on
+  it, B gives it), **Reset** in **warning**. Reset forgets the picks as the
+  menu's row does. Cancel keeps them and a print of them
+  (`coreopts.kept.<tag>.<core>`), so the question comes again only once a
+  pick is added, changed or forgotten.
+
+Which picks are a core's: on a shelf with one core that has options (the
+Dreamcast's flycast2021; Flycast 2.7 is a program of its own and has none),
+every row of the system's (`coreopt.<TAG>.<key>`); on a shelf of two (11.62),
+the ones that core declared the last time Core Settings opened on it (kept
+as `coreopts.keys.<core>`, every option it declared, before
+config/coreopts-show.cfg cuts the list), or, for a core never seen there,
+every pick no other core of the shelf declared. Every system's rows and
+another system's stay. *(`coreopts_core_picks`, `coreopts_start_asks`,
+`coreopts_start_kept`, src/coreopts.h; `coreopts_shelf_reset`,
+`coreopts_start_failed`, src/coreopts_page.h; check-coreopts, check-confirm,
+check-coreopts-x; host shots `system-menu-coreopts-reset`,
+`ask-coreopts-reset-shelf`, `ask-coreopts-start`.)*
 
 **The core's words for its values** *(1.1.1, for issue #507, LeroyGreen:
 "Is there currently a way in ZyperOS to change from MVS to AES mode?")*.

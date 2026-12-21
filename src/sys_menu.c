@@ -624,6 +624,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		full[SM_SGB]     = (menu_row){ T(S_SYSMENU_SGB), u->sgb, u->sgb != NULL };
 		/* Smooth or Exact, how its games meet the screen (src/pacing.h) */
 		full[SM_PACE]    = (menu_row){ T(S_SYSMENU_PACE), u->pace, u->pace != NULL };
+		/* The core's settings put back with no game running, as the in-game
+		 * Core Settings' last row does (DESIGN.md 11.65): A asks first */
+		full[SM_COREOPTS_RESET] = (menu_row){ T(S_SYSMENU_CORE_SETTINGS_RESET), NULL, u->coreopts_own };
 		full[SM_SORT]    = (menu_row){ T(S_SYSMENU_SORT_BY),
 		                              u->sort ? u->sort : T(S_SORT_NAME), true  };
 		/* Its favorites ahead of its other games, each part in Sort By's
