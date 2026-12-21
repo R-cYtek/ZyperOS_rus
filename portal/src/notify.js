@@ -6,6 +6,7 @@ import { timeTag } from "./when.js";
 import { currentPerson } from "./auth/session.js";
 import { page } from "./pages/layout.js";
 import { now } from "./db.js";
+import { mailOn, sendMail } from "./mail.js";
 import { tr, tk, trIn, trStored, negotiate, okLang } from "./i18n.js";
 
 // to: 'reporter' | 'followers' | 'claimers' | a person id | an array of those.
@@ -72,8 +73,8 @@ export async function deliver(env, personIds) {
       const link = `${env.ORIGIN}/board/${u.request_id}`, text = trStored(u.text, code);
       try {
         if (p.discord) await discordMessage(env, p.discord, `${plain(text)}\n${link}`);
-        // Email only when it is on (SEND_EMAIL): the free plan emails only verified addresses
-        else if (p.email && env.SEND_EMAIL === "on") await env.EMAIL.send({
+        // Email only when there is a way to send it (src/mail.js)
+        else if (p.email && mailOn(env)) await sendMail(env, {
           to: p.email, from: { email: "board@zyperos.com", name: "ZyperOS Board" },
           subject: `#${u.request_id} ${short(u.title || "", 60)}: ${short(text.replace(/[.。]\s.*$/, "").replace(/[.。]$/, ""), 70)}`,
           text: `${text}
@@ -85,7 +86,7 @@ ${trIn(code, "To stop these messages: {link}", { link: `${env.ORIGIN}/board/me` 
 `,
           html: String(html`<p>${text}</p><p><a href="${link}">#${u.request_id} ${u.title || ""}</a></p><p style="color:#5a5d5a;font-size:13px">${trIn(code, "To stop these messages: {link}", { link: html`<a href="${env.ORIGIN + "/board/me"}">${trIn(code, "your page on the board")}</a>` })}.</p>`),
         });
-      } catch {}
+      } catch (e) { console.error("update", u.id, "not sent:", e.message); }
     }
   }
 }

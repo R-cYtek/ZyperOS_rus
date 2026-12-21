@@ -43,6 +43,32 @@ describe("delivery", () => {
     expect(box.sent).toHaveLength(0);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM updates WHERE person_id = ?").bind(p).first()).n).toBe(1);
   });
+  it("with Resend's key, the email goes through Resend, with SEND_EMAIL off", async () => {
+    const sent = [];
+    globalThis.fetch.mockImplementation(async (url, init) => { sent.push([String(url), init]); return Response.json({ id: "e1" }); });
+    const p = await person("dario", { email: "d@example.com" }); await ident(p, "google", "g1");
+    const id = await request({ title: "Black screen after sleep", status: "accepted" });
+    await run(ctx => notify({ ...E(), SEND_EMAIL: "", RESEND_KEY: "k" }, ctx, id, "Ready to test in 1.1.2-rc.4.", { to: p }));
+    expect(box.sent).toHaveLength(0);
+    expect(sent).toHaveLength(1);
+    const [url, init] = sent[0], b = JSON.parse(init.body);
+    expect(url).toBe("https://api.resend.com/emails");
+    expect(init.headers.Authorization).toBe("Bearer k");
+    expect(init.headers["User-Agent"]).toBeTruthy();
+    expect([b.from, b.to]).toEqual(["ZyperOS Board <board@zyperos.com>", ["d@example.com"]]);
+    expect(b.text).toContain(`https://zyperos.com/board/${id}`);
+    expect(b.html).toContain(`https://zyperos.com/board/${id}`);
+  });
+  it("Resend refusing one email (the day's limit) stops nothing, and the log names no address", async () => {
+    let n = 0; const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    globalThis.fetch.mockImplementation(async () => ++n === 1 ? Response.json({ name: "daily_quota_exceeded", message: "d@example.com" }, { status: 429 }) : Response.json({ id: "e2" }));
+    const a = await person("dario", { email: "d@example.com" }), b = await person("rui", { email: "r@example.com" });
+    const id = await request({ status: "accepted" });
+    await run(ctx => notify({ ...E(), SEND_EMAIL: "", RESEND_KEY: "k" }, ctx, id, "Released in 1.1.2.", { to: [a, b] }));
+    expect(n).toBe(2);
+    expect(log.mock.calls.flat().join(" ")).toContain("429 daily_quota_exceeded");
+    expect(log.mock.calls.flat().join(" ")).not.toContain("@");
+  });
   it("Discord people get a message from Zyper", async () => {
     const p = await person("sami"); await ident(p, "discord", "123");
     const id = await request({ status: "accepted" });
