@@ -8,7 +8,8 @@ import { cleanJpeg, cleanPng, cleanWebp, archiveProblem } from "./scrub.js";
 import { html, redirect, done } from "./http.js";
 import { now, requestById, addEvent } from "./db.js";
 import { notify } from "./notify.js";
-import { currentPerson, randomToken } from "./auth/session.js";
+import { currentPerson, randomToken, sha256 } from "./auth/session.js";
+import { withContext } from "./ctx.js";
 import { canSee } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
 import { px } from "./pages/pixel.js";
@@ -187,7 +188,7 @@ export async function serve(req, env, key) {
   if (!m) return notFound();
   // A comment's picture goes with its comment: hidden, or its author blocked, it is gone
   if (m.comment_id && !(await env.DB.prepare("SELECT 1 FROM comments c JOIN people pe ON pe.id = c.person_id WHERE c.id = ? AND c.hidden = 0 AND pe.blocked = 0").bind(m.comment_id).first())) return notFound();
-  const p = await currentPerson(req, env);
+  const p = await currentPerson(req, env) || (m.kind === "log" ? await linkPerson(req, env, key) : null);
   const r = await requestById(env.DB, m.request_id);
   if (!canSee(r, p)) return notFound();
   if (m.kind === "log") {
@@ -212,6 +213,30 @@ export async function serve(req, env, key) {
   const o = await env.MEDIA.get(key);
   if (!o) return notFound();
   return new Response(o.body, { headers });
+}
+
+// A coding tool's links to an item's logs (log_links in src/mcp/tools.js):
+// each opens one file for the person who asked, with no website sign-in, for
+// LINK_MS. Only the token's hash is kept.
+export const LINK_MS = 10 * 60 * 1000;
+export async function logLinks(env, p, rows) {
+  const until = now() + LINK_MS;
+  await env.DB.prepare("DELETE FROM log_links WHERE expires_at <= ?").bind(now()).run();
+  const out = [];
+  for (const m of rows) {
+    const t = randomToken();
+    await env.DB.prepare("INSERT INTO log_links (token_hash, key, person_id, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256(t), m.key, p.id, until).run();
+    out.push({ name: m.name, size: m.size, added: new Date(m.created_at).toISOString(), url: `${env.ORIGIN}/board/media/${m.key}?t=${t}` });
+  }
+  return { logs: out, expires_at: new Date(until).toISOString() };
+}
+// The person a link was made for, while it lasts and only for its own file;
+// serve() then checks their rights as it does for a signed-in person
+async function linkPerson(req, env, key) {
+  const t = new URL(req.url).searchParams.get("t");
+  if (!t || t.length > 100) return null;
+  const l = await env.DB.prepare("SELECT person_id FROM log_links WHERE token_hash = ? AND key = ? AND expires_at > ?").bind(await sha256(t), key, now()).first();
+  return l ? withContext({ actAs: l.person_id }, () => currentPerson(new Request(env.ORIGIN + "/board"), env)) : null;
 }
 
 // Its own, and those of reports merged into it (they show here, "from #N")
