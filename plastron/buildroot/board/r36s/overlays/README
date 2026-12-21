@@ -8,7 +8,7 @@ without an overlays/mipi-panel.dtbo, the card uses panel-4.dtbo
 Each panel-NAME.dts is what plastron/scripts/r36s-panel.py writes from that
 panel's stock device tree, and panel-NAME.dtbo is dtc's build of it. The
 facts each one holds (the panel's init sequence, its mode, its size, its DSI
-lanes and flags) come from the stock device trees in lcdyk0517/arkos4clone
+lanes and flags, the backlight's PWM period) come from the stock device trees in lcdyk0517/arkos4clone
 (MIT), commit 94d5431f070857736ae2ebe40e567608a08db47d,
 boot/dArkOS/consoles/:
 

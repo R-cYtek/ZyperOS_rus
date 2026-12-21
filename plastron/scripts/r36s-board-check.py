@@ -112,6 +112,12 @@ BOARDS = {
         (3494000, 10), (3442000, 5), (3400000, 0)])),
 }
 
+# The backlight's PWM period in ns, by panel, as each one's stock tree has it.
+# The genuine tree's own is 25000 (ROCKNIX's), which left Panel 4 black at the
+# lowest brightness levels
+PANEL_PERIOD = {'0': 40000, '1': 40000, '2': 62745, '3': 62745, '4': 62745, '4v22': 62745,
+                'plus': 40000, 'rgb20s': 62745, 'r46h': 40000, 'r46hv22': 40000}
+
 # The battery's properties a board's overlay gives it
 BATTERY_PROPS = ['charge-full-design-microamp-hours', 'ocv-capacity-table-0']
 
@@ -160,6 +166,19 @@ def built(path):
         room = int(re.search(r'fdt resize (\d+)', f.read()).group(1))
     check(os.path.getsize(path) < room, 'its %d bytes fit the %d bytes of room U-Boot makes (fdt resize)' % (
         os.path.getsize(path), room))
+
+
+def check_panels():
+    """Each panel's overlay runs the backlight at its stock tree's period"""
+    print('the panels\' backlight')
+    have = {f[len('panel-'):-len('.dtbo')] for f in os.listdir(OVERLAYS) if f.startswith('panel-') and f.endswith('.dtbo')}
+    check(have == set(PANEL_PERIOD), 'every panel has its stock period here (%s)' % ' '.join(sorted(have)))
+    for name in sorted(have & set(PANEL_PERIOD)):
+        path = os.path.join(OVERLAYS, 'panel-%s.dtbo' % name)
+        with open(path[:-5] + '.dts') as f:
+            m = re.findall(r'^&backlight \{\n\tpwms = <&pwm1 0 (\d+) 0>;\n\};', f.read(), re.M)
+        check(m == [str(PANEL_PERIOD[name])], 'panel-%s: %d ns' % (name, PANEL_PERIOD[name]))
+        built(path)
 
 
 def check_overlay(bid, b):
@@ -578,6 +597,7 @@ def main():
             check_overlay(bid, b)
         for lid in LIGHTS:
             check_light_overlay(lid)
+        check_panels()
         if a.base:
             for bid, b in sorted(BOARDS.items()):
                 check_applied(bid, b, a.base, a.fdtoverlay)
