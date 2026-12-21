@@ -13,6 +13,15 @@ import { zyper } from "../pages/zyper.js";
 const MINUTES_15 = 15 * 60 * 1000;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const FROM = { email: "board@zyperos.com", name: "ZyperOS Board" };
+// The six-digit code, each one as likely as the next: 2^32 is no multiple of
+// a million, so a draw in its last, partial million is drawn again (as Node's
+// crypto.randomInt does); a plain % 1000000 makes codes under 967296 likelier.
+const LAST_WHOLE_MILLION = 4294 * 1000000;
+function sixDigits() {
+  let n;
+  do n = crypto.getRandomValues(new Uint32Array(1))[0]; while (n >= LAST_WHOLE_MILLION);
+  return String(n % 1000000).padStart(6, "0");
+}
 
 async function turnstileOk(env, token, ip) {
   if (!token) return false;
@@ -54,7 +63,7 @@ export async function askLink(req, env) {
   const token = randomToken(), nonce = randomToken(16);
   // A new link ends the older ones
   await env.DB.prepare("UPDATE login_links SET used_at = COALESCE(used_at, ?), code_used_at = COALESCE(code_used_at, ?) WHERE email = ? AND (used_at IS NULL OR code_used_at IS NULL)").bind(now(), now(), email).run();
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+  const code = sixDigits();
   await env.DB.prepare("INSERT INTO login_links (token_hash, code_hash, nonce_hash, email, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(await sha256(token), await sha256(email + ":" + code), await sha256(nonce), email, now() + MINUTES_15, now()).run();
   const link = `${env.ORIGIN}/board/signin/email/${token}?return=${encodeURIComponent(ret)}`;

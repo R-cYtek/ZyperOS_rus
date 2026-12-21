@@ -248,9 +248,11 @@ export async function webhook(req, env, ctx) {
     if (ev === "pull_request" && p.pull_request) await onPull(env, ctx, p.pull_request, p.action);
     if (ev === "release" && p.action === "published") await onRelease(env, ctx, p.release);
   } catch (e) {
-    // Not done: free the delivery so GitHub's Redeliver can bring it back
+    // Not done: free the delivery so GitHub's Redeliver can bring it back.
+    // The reason goes to the Worker's log, not into the answer.
+    console.error("github webhook", req.headers.get("X-GitHub-Event"), e && e.message || e);
     await env.DB.prepare("DELETE FROM webhook_deliveries WHERE id = ?").bind(id).run();
-    return json({ error: String(e && e.message || e) }, 500);
+    return json({ error: "Not done. Redeliver it from GitHub." }, 500);
   }
   return json({ ok: true });
 }
