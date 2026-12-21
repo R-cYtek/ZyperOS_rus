@@ -295,19 +295,23 @@ static void smartpros(void)
 	ck(p->bluetooth, "smartpros: the AIC8800's Bluetooth, attached over its UART, as the Brick's for headsets and pads");
 	{
 		/* Its motor on pwm-vibrator, and only the options it needs: the
-		 * N64's Rumble Pak in both cores and PrBoom's rumble */
+		 * N64's Rumble Pak in both cores and PrBoom's rumble; and the
+		 * PlayStation's analog switch on its sticks' clicks, as every
+		 * handheld with sticks has it */
 		const dev_default *d;
-		int rumble = 0, other = 0;
+		int rumble = 0, combo = 0, other = 0;
 
 		for (d = p->coreopts; d && d->key; d++) {
 			if ((strstr(d->key, "pak1") && !strcmp(d->value, "rumble")) ||
 			    (strstr(d->key, "prboom-rumble") && !strcmp(d->value, "enabled")))
 				rumble++;
+			else if (!strcmp(d->key, "coreopt.PS1.pcsx_rearmed_analog_combo") && !strcmp(d->value, "l3+r3"))
+				combo++;
 			else
 				other++;
 		}
-		ck(p->rumble && rumble == 3 && !other,
-		   "smartpros: its motor (pwm-vibrator), the N64's Rumble Pak and Doom's rumble its only core options");
+		ck(p->rumble && rumble == 3 && combo == 1 && !other,
+		   "smartpros: its motor (pwm-vibrator), the N64's Rumble Pak and Doom's rumble, and L3+R3 for the PlayStation's analog, its only core options");
 	}
 	ck(p->side_lights == LIGHTS_ALL, "smartpros: its LEDs, as four lights, show every part of LED Lights");
 	ck(p->rgb_lights && p->light_zones && p->light_zones[0].word && !strcmp(p->light_zones[0].word, "center") &&
