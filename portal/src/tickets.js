@@ -9,6 +9,7 @@
 // handheld's own address, so the answers carry CORS, for any origin, as
 // nothing here rests on a cookie or on who asks.
 import { now, addEvent } from "./db.js";
+import { en } from "./i18n.js";
 import { randomToken, sha256 } from "./auth/session.js";
 import { archiveProblem } from "./scrub.js";
 import { DAY_SQL, dayBinds } from "./media.js";
@@ -93,7 +94,7 @@ export async function claimTicket(env, ticket, requestId, person) {
     .bind(key, requestId, personId, row.size, now(), ...dayBinds(person, row.size)).run();
   if (!took.meta.changes) { await env.MEDIA.delete(key); await undo(); return false; }
   await env.MEDIA.delete(row.key);
-  await addEvent(env.DB, requestId, "Logs came from the handheld", personId);
+  await addEvent(env.DB, requestId, en("Logs came from the handheld"), personId);
   return true;
 }
 

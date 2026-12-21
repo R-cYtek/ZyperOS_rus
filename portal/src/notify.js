@@ -6,9 +6,12 @@ import { timeTag } from "./when.js";
 import { currentPerson } from "./auth/session.js";
 import { page } from "./pages/layout.js";
 import { now } from "./db.js";
+import { tr, tk, trIn, trStored, negotiate, okLang } from "./i18n.js";
 
 // to: 'reporter' | 'followers' | 'claimers' | a person id | an array of those.
-// The person whose action it was is not told about it.
+// The person whose action it was is not told about it. The text is stored in
+// English (made with en(), src/i18n.js); each person reads it in their own
+// language, on the bell and in Zyper's message or the email.
 export async function notify(env, ctx, requestId, text, { to = "followers", actor = 0, origin = false } = {}) {
   const db = env.DB, ids = new Set();
   for (const t of [].concat(to)) {
@@ -26,10 +29,11 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
   // Closed, Merged, Ready to test, Released: the maintainers' and the
   // releases' own words, never another person's name)
   if (origin) {
-    const o = await db.prepare("SELECT origin_id FROM requests WHERE id = ? AND person_id IS NULL AND origin_provider = 'discord'").bind(requestId).first();
+    // In the language they wrote it in, as the translation found it
+    const o = await db.prepare("SELECT origin_id, lang FROM requests WHERE id = ? AND person_id IS NULL AND origin_provider = 'discord'").bind(requestId).first();
     if (o && /^\d{15,25}$/.test(String(o.origin_id)) && env.DISCORD_TOKEN) {
-      const link = `${env.ORIGIN}/board/${requestId}`;
-      ctx.waitUntil(discordMessage(env, String(o.origin_id), `${plain(text)}\n${link}\nSign in to the Board with Discord to follow it, or to turn these messages off: ${env.ORIGIN}/board/signin`).catch(() => {}));
+      const link = `${env.ORIGIN}/board/${requestId}`, code = o.lang && o.lang !== "?" ? negotiate(o.lang) : "en";
+      ctx.waitUntil(discordMessage(env, String(o.origin_id), `${plain(trStored(text, code))}\n${link}\n${trIn(code, "Sign in to the Board with Discord to follow it, or to turn these messages off: {link}", { link: `${env.ORIGIN}/board/signin` })}`).catch(() => {}));
     }
   }
   if (!ids.size) return [];
@@ -45,7 +49,7 @@ export async function heardBy(db, personId) {
   const p = await db.prepare(`SELECT p.email, p.notify, (SELECT 1 FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
     FROM people p WHERE p.id = ?`).bind(personId).first();
   if (!p || !p.notify) return null;
-  return p.discord ? "a Discord message from Zyper" : p.email ? "an email" : null;
+  return p.discord ? tk("a Discord message from Zyper") : p.email ? tk("an email") : null;
 }
 
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
@@ -59,26 +63,27 @@ export async function deliver(env, personIds) {
       WHERE u.person_id = ? AND u.sent = 0 ORDER BY u.id`).bind(pid).all()).results;
     if (!rows.length) continue;
     await db.prepare(`UPDATE updates SET sent = 1 WHERE person_id = ? AND id IN (${rows.map(() => "?").join(",")})`).bind(pid, ...rows.map(r => r.id)).run();
-    const p = await db.prepare(`SELECT p.email, p.notify, p.blocked,
+    const p = await db.prepare(`SELECT p.email, p.notify, p.blocked, p.lang,
         (SELECT provider_id FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
       FROM people p WHERE p.id = ? AND p.deleted_at IS NULL`).bind(pid).first();
     if (!p || !p.notify || p.blocked) continue;
+    const code = okLang(p.lang);
     for (const u of rows) {
-      const link = `${env.ORIGIN}/board/${u.request_id}`;
+      const link = `${env.ORIGIN}/board/${u.request_id}`, text = trStored(u.text, code);
       try {
-        if (p.discord) await discordMessage(env, p.discord, `${plain(u.text)}\n${link}`);
+        if (p.discord) await discordMessage(env, p.discord, `${plain(text)}\n${link}`);
         // Email only when it is on (SEND_EMAIL): the free plan emails only verified addresses
         else if (p.email && env.SEND_EMAIL === "on") await env.EMAIL.send({
           to: p.email, from: { email: "board@zyperos.com", name: "ZyperOS Board" },
-          subject: `#${u.request_id} ${short(u.title || "", 60)}: ${short(u.text.replace(/\.\s.*$/, "").replace(/\.$/, ""), 70)}`,
-          text: `${u.text}
+          subject: `#${u.request_id} ${short(u.title || "", 60)}: ${short(text.replace(/[.。]\s.*$/, "").replace(/[.。]$/, ""), 70)}`,
+          text: `${text}
 
 ${u.title || ""}
 ${link}
 
-To stop these messages: ${env.ORIGIN}/board/me
+${trIn(code, "To stop these messages: {link}", { link: `${env.ORIGIN}/board/me` })}
 `,
-          html: String(html`<p>${u.text}</p><p><a href="${link}">#${u.request_id} ${u.title || ""}</a></p><p style="color:#5a5d5a;font-size:13px">To stop these messages: <a href="${env.ORIGIN + "/board/me"}">your page on the board</a>.</p>`),
+          html: String(html`<p>${text}</p><p><a href="${link}">#${u.request_id} ${u.title || ""}</a></p><p style="color:#5a5d5a;font-size:13px">${trIn(code, "To stop these messages: {link}", { link: html`<a href="${env.ORIGIN + "/board/me"}">${trIn(code, "your page on the board")}</a>` })}.</p>`),
         });
       } catch {}
     }
@@ -103,7 +108,7 @@ export async function updatesPage(req, env) {
   const rows = (await env.DB.prepare(`SELECT u.text, u.created_at, u.seen, u.request_id, r.title FROM updates u LEFT JOIN requests r ON r.id = u.request_id
     WHERE u.person_id = ? ORDER BY u.id DESC LIMIT 100`).bind(p.id).all()).results;
   await env.DB.prepare("UPDATE updates SET seen = 1 WHERE person_id = ? AND seen = 0").bind(p.id).run();
-  return page({ title: "Updates", person: { ...p, unread: 0 }, body: html`<h1>Updates</h1>
-${rows.length ? html`<ul class="upd">${rows.map(u => html`<li class="${u.seen ? "" : "unseen"}"><a href="${`/board/${u.request_id}`}"><b>${u.text}</b><span>#${u.request_id} ${u.title || ""} · ${timeTag(u.created_at)}</span></a></li>`)}</ul>`
-  : html`<p class="sub">Nothing yet. You hear here when something you follow moves.</p>`}` });
+  return page({ title: tr("Updates"), person: { ...p, unread: 0 }, body: html`<h1>${tr("Updates")}</h1>
+${rows.length ? html`<ul class="upd">${rows.map(u => html`<li class="${u.seen ? "" : "unseen"}"><a href="${`/board/${u.request_id}`}"><b>${trStored(u.text)}</b><span>#${u.request_id} ${u.title || ""} · ${timeTag(u.created_at)}</span></a></li>`)}</ul>`
+  : html`<p class="sub">${tr("Nothing yet. You hear here when something you follow moves.")}</p>`}` });
 }

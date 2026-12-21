@@ -6,6 +6,7 @@ import { html, done } from "./http.js";
 import { now } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
+import { tr } from "./i18n.js";
 
 const DAY = 86400000;
 // The ranks that get a role (Pup and Barker stay off the member list)
@@ -177,13 +178,13 @@ export async function discordPage(req, env) {
   if (!p || !p.roles.has("maint")) return notFound();
   const map = await getSetting(env.DB, "discord_roles");
   const waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM shouts WHERE sent_at IS NULL").first()).n;
-  return page({ title: "Discord", person: p, crumb: "Discord", body: html`<h1>Zyper on Discord</h1>
-${ready(env) ? "" : html`<p class="sub">This Board has no Discord server set, so nothing here goes to Discord.</p>`}
-<section class="box"><h2>Roles</h2><p class="small">${map ? `Made: ${ROLES.map(r => r[0]).join(", ")}, and the season role.` : "Not made yet."} Zyper gives one rank role from Fetcher up, and the season role to the season's top 3. Zyper's own role must sit above them in Server Settings, Roles.</p>
-<form method="post" action="/board/discord/roles"><button class="btn${map ? "" : " pri"}">${map ? "Check the roles" : "Make the roles"}</button></form></section>
-<section class="box"><h2>The welcome post</h2><p class="small">Zyper posts it in the channel you name and pins it.</p><pre class="welcome">${WELCOME(env.ORIGIN)}</pre>
-<form method="post" action="/board/discord/welcome" class="row2"><label for="ch">Channel id</label><input id="ch" name="channel" inputmode="numeric" pattern="[0-9]{17,20}" required><button class="btn">Post and pin it</button></form></section>
-<p class="small">${waiting === 1 ? "1 shout-out waits" : `${waiting} shout-outs wait`} (one a day for each person).</p>` });
+  return page({ title: "Discord", person: p, crumb: "Discord", body: html`<h1>${tr("Zyper on Discord")}</h1>
+${ready(env) ? "" : html`<p class="sub">${tr("This Board has no Discord server set, so nothing here goes to Discord.")}</p>`}
+<section class="box"><h2>${tr("Roles")}</h2><p class="small">${map ? tr("Made: {names}, and the season role.", { names: ROLES.map(r => r[0]).join(", ") }) : tr("Not made yet.")} ${tr("Zyper gives one rank role from Fetcher up, and the season role to the season's top 3. Zyper's own role must sit above them in Server Settings, Roles.")}</p>
+<form method="post" action="/board/discord/roles"><button class="btn${map ? "" : " pri"}">${map ? tr("Check the roles") : tr("Make the roles")}</button></form></section>
+<section class="box"><h2>${tr("The welcome post")}</h2><p class="small">${tr("Zyper posts it in the channel you name and pins it.")}</p><pre class="welcome">${WELCOME(env.ORIGIN)}</pre>
+<form method="post" action="/board/discord/welcome" class="row2"><label for="ch">${tr("Channel id")}</label><input id="ch" name="channel" inputmode="numeric" pattern="[0-9]{17,20}" required><button class="btn">${tr("Post and pin it")}</button></form></section>
+<p class="small">${tr("{n} shout-outs wait (one a day for each person).", { n: waiting })}</p>` });
 }
 export async function makeRolesRoute(req, env) {
   const p = await currentPerson(req, env);

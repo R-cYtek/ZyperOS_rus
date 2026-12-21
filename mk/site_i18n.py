@@ -51,7 +51,10 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 ATTRS = ("alt", "aria-label", "title", "placeholder")
 META = {"description", "og:title", "og:description", "og:image:alt", "twitter:title", "twitter:description", "twitter:image:alt"}
 SCRIPTS = ("landing.js", "hero.js", "player-two.js", "music.js", "header.js")
-WORDS = re.compile(r"""\bt\((['"])((?:\\.|(?!\1).)*)\1\s*[,)]""")
+# t('...') in SCRIPTS: an escape, or any other character that is not the quote;
+# [^\\] keeps a backslash to the escape alone, so a run of them cannot be split
+# two ways (which backtracked exponentially on a string that never closes)
+WORDS = re.compile(r"""\bt\((['"])((?:\\.|(?!\1)[^\\])*)\1\s*[,)]""")
 
 
 def fail(message):

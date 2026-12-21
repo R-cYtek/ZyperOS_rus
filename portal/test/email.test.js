@@ -120,6 +120,18 @@ describe("the code, for a link opened on another device", () => {
     const r = await call("/board/signin/code", { method: "POST", form: { email: "dario@example.com", code } });
     expect(r.status).toBe(400);
   });
+  it("is drawn again from 2^32's last, partial million, so each code is as likely", async () => {
+    // 4294000000 % 1000000 would give 000000, and 4294967295 would give 967295
+    const draws = [4294000000, 4294967295, 1234567];
+    const real = crypto.getRandomValues.bind(crypto);
+    vi.spyOn(crypto, "getRandomValues").mockImplementation(a => {
+      if (a instanceof Uint32Array && draws.length) { a[0] = draws.shift(); return a; }
+      return real(a);
+    });
+    await ask();
+    expect(draws).toEqual([]);
+    expect(codeIn(box.sent[0])).toBe("234567");
+  });
 });
 
 describe("hardening", () => {
