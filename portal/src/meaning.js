@@ -36,6 +36,25 @@ export async function indexMissing(env) {
   for (const r of rows) await indexRequest(env, r.id);
 }
 
+// ZyperBot's look at the Board (src/zyperbot.js): the n nearest items to a
+// new post, by meaning, each with its match; by words when the AI is not
+// there. New and closed ones too: a second report of a New item, or of an
+// idea closed as not planned, is what the review looks for.
+const NEAR = "('new', 'accepted', 'progress', 'ready', 'released', 'closed')";
+export async function nearest(env, text, exclude, n = 10) {
+  let near = [];
+  const v = await embed(env, [text]);
+  if (v) {
+    try { near = ((await env.VECTORIZE.query(v[0], { topK: n + 1 })).matches || []).map(m => ({ id: Number(m.id), match: Math.round(m.score * 100) })); } catch { near = []; }
+  }
+  if (!near.length) near = (await similar(env.DB, text, "", { exclude })).map(w => ({ id: w.id }));
+  near = near.filter(m => m.id !== exclude).slice(0, n);
+  if (!near.length) return [];
+  const rows = (await env.DB.prepare(`SELECT id, kind, title, status, handheld, close_reason FROM requests WHERE id IN (${near.map(() => "?").join(",")}) AND status IN ${NEAR}`)
+    .bind(...near.map(m => m.id)).all()).results;
+  return near.map(m => { const r = rows.find(x => x.id === m.id); return r ? { ...r, ...(m.match !== undefined ? { match: m.match } : {}) } : null; }).filter(Boolean);
+}
+
 // The nearest items a person may see, by meaning first, then by words
 export async function findSimilar(env, text, handheld, { exclude = 0, includeNew = true } = {}) {
   const words = await similar(env.DB, text, handheld, { exclude, includeNew });

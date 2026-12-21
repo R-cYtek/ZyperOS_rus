@@ -48,6 +48,7 @@ import * as readme from "./readme.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { discordPost } from "./discordpost.js";
 import { translateRequest, translatePending } from "./translate.js";
+import * as zyperbot from "./zyperbot.js";
 
 const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
@@ -91,6 +92,8 @@ const ROUTES = [
   ["GET", /^\/board\/inbox\/(\d+)\/merge\/(\d+)$/, (req, env, ctx, m, url) => maint.mergeConfirm(req, env, Number(m[0]), Number(m[1]), url)],
   ["POST", /^\/board\/inbox\/(\d+)\/merge\/(\d+)$/, (req, env, ctx, m) => maint.merge(req, env, ctx, Number(m[0]), Number(m[1]))],
   ["POST", /^\/board\/inbox\/(\d+)\/block$/, (req, env, ctx, m) => maint.block(req, env, ctx, Number(m[0]))],
+  // ZyperBot's Review again (src/zyperbot.js)
+  ["POST", /^\/board\/inbox\/(\d+)\/zyperbot$/, (req, env, ctx, m) => zyperbot.againRoute(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
@@ -243,6 +246,8 @@ const board = {
   async scheduled(event, env, ctx) {
     await discord.tellPending(env).catch(e => console.error("review notice", e.message));
     await translatePending(env).catch(e => console.error("translate", e.message));
+    // ZyperBot reads what is in English now (src/zyperbot.js)
+    await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
     const at = new Date(event.scheduledTime || Date.now());
     await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
     if (at.getUTCHours() !== 9 || at.getUTCMinutes() >= 15) return;

@@ -31,14 +31,22 @@ export async function ask(req, env, ctx, id) {
   if (!OPEN(r)) return notFound();
   const f = await req.formData();
   const ks = [...new Set(f.getAll("need").flatMap(v => String(v).split(",")))].filter(k => NEEDS[k]);
-  if (!ks.length) return redirect(`/board/${id}#ask`);
-  // Once a day a request, so asking cannot become a flood of messages
-  if (r.asked_at && r.asked_at > now() - 86400000) return redirect(`/board/${id}#ask`);
-  const note = String(f.get("note") || "").replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) || null;
-  await env.DB.prepare("UPDATE requests SET asked = ?, asked_note = ?, asked_by = ?, asked_at = ?, asked_reminded = 0 WHERE id = ?").bind(ks.join(","), note, p.id, now(), id).run();
-  await addEvent(env.DB, id, `${p.name} asked for ${words(ks)}`, p.id);
-  await notify(env, ctx, id, `${p.name} asks you about #${id}: ${words(ks)}. Open the page to answer.`, { to: ["reporter", ...await voters(env, id)], actor: p.id });
+  if (!ks.length || !(await askReporter(env, ctx, p, r, ks, f.get("note")))) return redirect(`/board/${id}#ask`);
   return done(`/board/${id}#ask`, "asked-reporter");
+}
+
+// The ask itself, by a person or by ZyperBot (src/zyperbot.js), whose words
+// are the Board's own: a reporter with no Board account (Zyper's forms) hears
+// ZyperBot's ask on Discord, as they hear a maintainer's steps. False when
+// the request was asked already today.
+export async function askReporter(env, ctx, by, r, ks, rawNote, { origin = false } = {}) {
+  // Once a day a request, so asking cannot become a flood of messages
+  if (r.asked_at && r.asked_at > now() - 86400000) return false;
+  const note = String(rawNote || "").replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) || null;
+  await env.DB.prepare("UPDATE requests SET asked = ?, asked_note = ?, asked_by = ?, asked_at = ?, asked_reminded = 0 WHERE id = ?").bind(ks.join(","), note, by.id, now(), r.id).run();
+  await addEvent(env.DB, r.id, `${by.name} asked for ${words(ks)}`, by.id);
+  await notify(env, ctx, r.id, `${by.name} asks you about #${r.id}: ${words(ks)}. Open the page to answer.`, { to: ["reporter", ...await voters(env, r.id)], actor: by.id, origin });
+  return true;
 }
 
 const voters = async (env, id) => (await env.DB.prepare("SELECT person_id AS id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.id);

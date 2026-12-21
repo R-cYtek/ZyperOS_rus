@@ -51,6 +51,13 @@ DISCORD_GUILD_ID = "1569495086528729141"
 DISCORD_GENERAL_ID = "1569495087057215592"
 # Zyper tells the staff here when a post waits for review (#mod-log)
 DISCORD_REVIEW_ID = "1569502671180660928"
+# ZyperBot, the first review of each new post (src/zyperbot.js; README.md):
+# its drafts wait for this maintainer (the GitHub account's number); at most
+# this many reviews in 24 hours ("0" turns it off); with this model. Off until
+# the secret ANTHROPIC_API_KEY is set.
+ZYPERBOT_FOR = "6200673"
+ZYPERBOT_DAILY = "40"
+ZYPERBOT_MODEL = "claude-opus-5-5"
 
 [[d1_databases]]
 binding = "DB"

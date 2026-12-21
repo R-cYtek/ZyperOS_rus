@@ -92,6 +92,51 @@ npx wrangler secret put TURNSTILE_SECRET
 npx wrangler secret put IMPORT_TOKEN
 ```
 
+## ZyperBot, the first review of each new post
+
+ZyperBot (`src/zyperbot.js`) reads each New post once, on the 15-minute
+timer, after its translation, and picks one step with Claude (the Anthropic
+API):
+
+- **More context needed:** ZyperBot asks the reporter itself, at once, in its
+  own name, for what is missing (logs, the board, the version...), with a
+  short note. The reporter hears it as they hear a maintainer's ask; one with
+  no Board account (Zyper's forms) hears it on Discord.
+- **Accept, merge, or close** (with a comment): drafts that wait for the
+  maintainer in `ZYPERBOT_FOR` on To review > From your sessions, with
+  ZyperBot's one line why. Approve runs them; nothing else goes out.
+- **Needs your call:** no step; To review shows ZyperBot's line on the post.
+
+It sends only the post's title, text and fields and the nearest items on the
+Board: never logs, pictures, videos or who posted. One review a post: an edit
+does not review it again; Review again on To review does (and drops its
+drafts).
+
+Turn it on with an API key from the Claude Console (console.anthropic.com >
+API keys), typed at the prompt, never in a file:
+
+```sh
+npx wrangler secret put ANTHROPIC_API_KEY
+```
+
+Without the key it is off and nothing else changes. When the API refuses the
+key or the model, To review says so, and it tries again each tick.
+`wrangler.toml` sets:
+
+- `ZYPERBOT_FOR`: the GitHub account number of the maintainer its drafts
+  wait for (`gh api users/<login> --jq .id`); it needs write access.
+- `ZYPERBOT_DAILY`: reviews in 24 hours at most (40; `"0"` turns it off).
+  Two run each tick.
+- `ZYPERBOT_MODEL`: `claude-opus-5-5`, with the API's default fallback model
+  when it declines.
+
+Each review keeps its model, tokens and cost (`bot_reviews`). What the last
+week cost:
+
+```sh
+npx wrangler d1 execute board --remote --command "SELECT COUNT(*) AS reviews, SUM(cost_micro) / 1e6 AS dollars, AVG(cost_micro) / 1e6 AS per_post FROM bot_reviews WHERE created_at > (unixepoch() - 7 * 86400) * 1000"
+```
+
 ## Deploy
 
 ```sh

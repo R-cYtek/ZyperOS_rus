@@ -58,7 +58,7 @@ async function changeCard(env, d) {
   const body = merge ? html`<div class="twoitems"><p><b>#${a.id}</b> ${item(a.id)}</p><p class="arrow">${px("merge")} goes into</p><p><b>#${a.into}</b> ${item(a.into)}</p></div><p class="small" style="margin:0">Its votes and followers move to #${a.into}.</p>`
     : html`${long.map(([label, v]) => html`<p class="lbl">${label}: every word that will run</p><blockquote class="exact">${VISIBLE(v)}</blockquote>`)}`;
   return html`<article class="chg"><div class="hd"><span class="tooltile sm">${px(GLYPH[d.tool] || "term")}</span><div><p class="act">${act}</p><p class="item">${merge ? "Two items" : Number.isInteger(a.id) ? item(a.id) : "A new post"}</p></div></div>
-<div class="bd">${body}${short.map(([label, v]) => html`<p class="small" style="margin:0">${label}: ${VISIBLE(v)}</p>`)}<p class="by">${px("term")} Drafted by the tool ${toolName(d.client)}</p></div></article>`;
+<div class="bd">${body}${short.map(([label, v]) => html`<p class="small" style="margin:0">${label}: ${VISIBLE(v)}</p>`)}${d.why ? html`<p class="small" style="margin:0">Why: ${VISIBLE(d.why)}</p>` : ""}<p class="by">${px("term")} Drafted by the tool ${toolName(d.client)}</p></div></article>`;
 }
 
 // Run one waiting draft of this person; edited: new text for its text fields;
@@ -89,6 +89,7 @@ function draftRow(d, many) {
   const a = JSON.parse(d.args), { f } = changeFields(d.tool, a);
   const edit = (TEXT[d.tool] || []).filter(k => a[k] !== undefined), editing = new Set(edit.map(k => EDIT[k]));
   return html`<div class="draft" id="${"draft" + d.id}"><p><b>${rowAct(d, a)}</b></p>
+${d.why ? html`<p class="small">${toolName(d.client)}: ${VISIBLE(d.why)}</p>` : ""}
 ${f.filter(x => !x[2] && x[0] !== "Item" && x[0] !== "Into").map(([label, v]) => html`<p class="small">${label}: ${VISIBLE(v)}</p>`)}
 ${f.filter(x => x[2] && !editing.has(x[0])).map(([label, v]) => html`<p class="lbl">${label}</p><blockquote class="exact">${VISIBLE(v)}</blockquote>`)}
 ${edit.map(k => html`<label for="${k + d.id}">${EDIT[k]}</label><textarea id="${k + d.id}" name="${`${k}:${d.id}`}" class="short" maxlength="${LIMIT[k]}">${a[k] || ""}</textarea>`)}

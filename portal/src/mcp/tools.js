@@ -143,10 +143,13 @@ const READS = [
       const db = env.DB;
       const rows = async sql => (await db.prepare(sql).all()).results;
       return {
-        new: (await rows(`SELECT r.*, ${VOTES} AS votes FROM requests r WHERE r.status = 'new' ORDER BY r.id LIMIT 50`)).map(r => item(env, r)),
+        // with ZyperBot's first review, when it read the post (src/zyperbot.js)
+        new: (await rows(`SELECT r.*, ${VOTES} AS votes, b.action AS bot_action, b.why AS bot_why, b.error AS bot_error FROM requests r
+          LEFT JOIN bot_reviews b ON b.request_id = r.id WHERE r.status = 'new' ORDER BY r.id LIMIT 50`)).map(r => ({ ...item(env, r),
+          ...(r.bot_action || r.bot_error ? { zyperbot: { step: r.bot_action || null, why: r.bot_why || null, ...(r.bot_error ? { error: r.bot_error } : {}) } } : {}) })),
         asks_to_close: (await rows("SELECT id, title FROM requests WHERE close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress') LIMIT 50")).map(r => ({ id: r.id, title: r.title, url: link(env, r.id) })),
         reports_to_check: await rows("SELECT r.id, r.version, r.handheld FROM reports r WHERE r.sent_at IS NOT NULL AND r.logs_ok = 0 AND r.checked = 0 LIMIT 50"),
-        drafts: (await db.prepare("SELECT id, tool, summary, request_id, created_at FROM mcp_drafts WHERE person_id = ? AND status = 'waiting' ORDER BY id LIMIT 200").bind(person.id).all()).results,
+        drafts: (await db.prepare("SELECT id, client, tool, summary, why, request_id, created_at FROM mcp_drafts WHERE person_id = ? AND status = 'waiting' ORDER BY id LIMIT 200").bind(person.id).all()).results,
       };
     } },
   { name: "drafts", title: "My drafts", scope: "read", maint: true,
@@ -155,9 +158,9 @@ const READS = [
     async run({ env, person, args }) {
       const STATE = { waiting: "waiting", ran: "done", dropped: "dropped" };
       const id = n(args.id), st = STATE[args.state];
-      const rows = (await env.DB.prepare(`SELECT id, tool, summary, request_id, status, result, created_at FROM mcp_drafts WHERE person_id = ?${id ? " AND id = ?" : ""}${st ? " AND status = ?" : ""} ORDER BY id DESC LIMIT 50`)
+      const rows = (await env.DB.prepare(`SELECT id, client, tool, summary, why, request_id, status, result, created_at FROM mcp_drafts WHERE person_id = ?${id ? " AND id = ?" : ""}${st ? " AND status = ?" : ""} ORDER BY id DESC LIMIT 50`)
         .bind(person.id, ...(id ? [id] : []), ...(st ? [st] : [])).all()).results;
-      return { drafts: rows.map(d => ({ id: d.id, action: d.summary, item: d.request_id || null, at: new Date(d.created_at).toISOString(),
+      return { drafts: rows.map(d => ({ id: d.id, action: d.summary, item: d.request_id || null, at: new Date(d.created_at).toISOString(), ...(d.why ? { by: d.client, why: d.why } : {}),
         state: d.status === "done" ? "ran" : d.status,
         ...(d.status === "waiting" ? { approve_link: `${env.ORIGIN}/board/inbox/sessions/${d.id}/approve`, ...(d.result ? { last_try: d.result } : {}) } : {}),
         ...(d.status === "done" && d.result && d.result !== "running" ? { link: d.result } : {}) })) };
