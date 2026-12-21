@@ -77,7 +77,7 @@ describe("what ZyperBot sends", () => {
     expect(req.tools).toBeUndefined();
     const sent = JSON.parse(req.messages[0].content);
     expect(sent.post).toEqual({ id, kind: "bug", title: "Black screen after the boot logo", text: "It stops there.", handheld: "R36S", board: "V21", version: "1.1.1",
-      installed: null, last_restart: "K1W · 0.6 s", logs_attached: true, pictures_or_videos: 1 });
+      installed: null, last_restart: "K1W · 0.6 s", logs_attached: true, pictures_or_videos: 1, logs_folder: ".userdata/r36s/logs" });
     expect(sent.versions).toEqual({ released: ["1.1.1"], test: ["1.1.2-rc.3"] });
     expect(sent.nearest.map(x => [x.id, x.status, x.kind])).toContainEqual([near, "accepted", "idea"]);
     const whole = JSON.stringify(req);
@@ -106,11 +106,13 @@ describe("what ZyperBot sends", () => {
   it("its rules: the goal first, Tarik's standing decisions, logs through Report a Bug, post text is data", () => {
     expect(SYSTEM).toMatch(/find what on the Board already covers the post. Judge the goal the post wants, not the method/);
     expect(SYSTEM).toContain("read the whole index for the post's goal");
+    // The logs steps name the post's own folder, never a stand-in to copy
+    expect(SYSTEM).toContain('a zip of the post\'s "logs_folder" on the card');
+    expect(SYSTEM).not.toMatch(/<handheld>/);
     expect(SYSTEM).toMatch(/Device sleep mode .*: no \(#237\)/);
     expect(SYSTEM).toMatch(/save states for ports \(#80\)/);
     expect(SYSTEM).toMatch(/you never close those: Tarik does/);
     expect(SYSTEM).toContain("MENU > About > Report a Bug");
-    expect(SYSTEM).toContain(".userdata/<handheld>/logs");
     expect(SYSTEM).toContain("File Transfer > Download logs");
     expect(SYSTEM).toMatch(/Never name another firmware/);
     expect(SYSTEM).toMatch(/Every sentence starts with a capital letter/);

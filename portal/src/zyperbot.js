@@ -32,6 +32,7 @@ import { searchBoard } from "./meaning.js";
 import { DECISIONS } from "./zyperbot-decisions.js";
 import { versions } from "./requests.js";
 import { NEEDS, askReporter } from "./asks.js";
+import { LOG_DIR } from "./media.js";
 import { draftIt } from "./mcp/writes.js";
 import { COMMENT_MAX } from "./comments.js";
 import { html, done } from "./http.js";
@@ -69,7 +70,7 @@ Pick one action:
   - not_zyperos: the bug is a game's or an emulator core's own, not ZyperOS's.
   - not_enough: the post says too little to act on and is not a bug report that an ask could fix.
   Add a short "comment" when the reporter needs more than the reason (what to do instead, where it is already).
-- ask_reporter: a bug that cannot be worked on without more facts. Put what is missing in "needs" (only from: ${Object.keys(NEEDS).join(", ")}; "logs" for most crashes, freezes and things that do not start) and a "note" of at most 300 characters on what to send and how. Ask only for what the post does not give: logs_attached, version, board, installed and last_restart say what is there already. For logs, the note says: on the handheld, MENU > About > Report a Bug sends them over Wi-Fi; without Wi-Fi, the logs zip in .userdata/<handheld>/logs on the card, or File Transfer > Download logs. Write no link, web address or email in the note.
+- ask_reporter: a bug that cannot be worked on without more facts. Put what is missing in "needs" (only from: ${Object.keys(NEEDS).join(", ")}; "logs" for most crashes, freezes and things that do not start) and a "note" of at most 300 characters on what to send and how. Ask only for what the post does not give: logs_attached, version, board, installed and last_restart say what is there already. For logs, the note says: on the handheld, MENU > About > Report a Bug sends them over Wi-Fi; without Wi-Fi, a zip of the post's "logs_folder" on the card (when it is null: the logs folder in the card's .userdata folder), or File Transfer > Download logs. Write no link, web address or email in the note.
 - accept: a clear bug, or a clear idea, that nothing in the index or "nearest" covers, that no standing decision answers, and that needs nothing more from the reporter.
 - flag_for_tarik: a post that may not fit ZyperOS, or that a standing decision says no to (you never close those: Tarik does); a decision only Tarik can make (a new handheld or hardware, a change of direction); spam, abuse or a test; the same thing waiting as a "new" item; or you are not sure.
 
@@ -125,7 +126,8 @@ export async function postInput(env, r) {
   const vs = await versions(env);
   return {
     post: { id: r.id, kind: r.kind, title: r.title, text: r.body || "", handheld: r.handheld || "Every handheld", board: r.board || null, version: r.found_on || null,
-      installed: r.installed || null, last_restart: r.restart || null, logs_attached: !!(m && m.logs), pictures_or_videos: (m && m.shots) || 0 },
+      installed: r.installed || null, last_restart: r.restart || null, logs_attached: !!(m && m.logs), pictures_or_videos: (m && m.shots) || 0,
+      logs_folder: LOG_DIR[r.handheld] ? `.userdata/${LOG_DIR[r.handheld]}/logs` : null },
     versions: { released: vs.filter(v => !v.includes("-")), test: vs.filter(v => v.includes("-")) },
     nearest: await searchBoard(env, `${r.title}\n${r.body || ""}`, r.id),
     ...await answered(env, r),

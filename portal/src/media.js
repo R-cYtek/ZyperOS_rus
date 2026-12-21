@@ -338,7 +338,9 @@ export async function addLog(req, env, ctx, id) {
 }
 
 // Where each handheld keeps its logs on the card
-const LOG_DIR = { "GKD Pixel 2": "pixel2", "TrimUI Brick": "brick", "TrimUI Smart Pro": "smartpro", "R36S": "r36s" };
+// Each handheld's folder on the card (.userdata/<it>/logs), for the item
+// page's steps and ZyperBot's asks
+export const LOG_DIR = { "GKD Pixel 2": "pixel2", "TrimUI Brick": "brick", "TrimUI Smart Pro": "smartpro", "R36S": "r36s" };
 const HOW = hh => html`<details class="how"><summary>How to get your logs</summary><ol>
 <li>On the handheld, open <b>MENU &gt; Wi-Fi File Transfer</b> (or <b>USB File Transfer</b> with the cable in).</li>
 <li>Open the address it shows in a browser on your computer or phone.</li>
