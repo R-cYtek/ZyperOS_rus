@@ -440,18 +440,29 @@ export async function stoppedLine(env, p) {
 const REASON = { not_zyperos: "not a ZyperOS thing", not_enough: "not enough to go on", not_planned: "not planned", already_done: "already done" };
 const STEP = { accept: () => "Accept", merge: b => `Merge into #${b.into_id}`, close: b => `Close, ${REASON[b.close_reason] || b.close_reason}`,
   ask_reporter: b => `Asked the reporter for ${String(b.needs || "").split(",").filter(k => NEEDS[k]).map(k => NEEDS[k].ask).join(", ")}`, flag: () => "Needs your call" };
-export async function botLine(env, id, p) {
+// ZyperBot's part of a post's card in To review: its line (step, reason,
+// the items to look at, Review again), and its waiting drafts as the card's
+// main button, so one press does what it proposed
+export async function botPart(env, id, p) {
   const b = await env.DB.prepare(`SELECT b.action, b.why, b.into_id, b.close_reason, b.needs, b.related, b.error, b.round, b.requeued_at, r.asked, r.asked_at
     FROM bot_reviews b JOIN requests r ON r.id = b.request_id WHERE b.request_id = ?`).bind(id).first();
-  if (!b) return "";
+  if (!b) return { reviewed: false, action: null, line: "", main: "" };
   const later = b.requeued_at ? " The reporter answered; it reads the post again in its next batch."
     : b.action === "ask_reporter" && b.asked && b.asked_at < now() - REPORTER_DAYS * 86400000 ? ` No answer after ${REPORTER_DAYS} days.`
     : b.round > 1 ? " Its second look, after the reporter's answer." : "";
   const ids = String(b.related || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0);
   const rel = ids.length ? (await env.DB.prepare(`SELECT id, title FROM requests WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all()).results : [];
   const maint = p.roles.has("maint");
-  const drafts = maint ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE request_id = ? AND client = ? AND person_id = ? AND status = 'waiting'").bind(id, NAME, p.id).first()).n : 0;
-  return html`<p class="looks bot"><b>${NAME}: ${b.action ? STEP[b.action](b) : "Could not review it"}.</b> ${b.why || ""}${later}${b.error ? html` <span class="warn">${b.error}</span>` : ""}${drafts ? html` <a href="/board/inbox/sessions">${drafts === 1 ? "Its draft waits for your OK" : `Its ${drafts} drafts wait for your OK`}</a>` : ""}</p>
-${rel.length ? html`<p class="small">Look at: ${ids.map(x => rel.find(r => r.id === x)).filter(Boolean).map((r, i) => html`${i ? ", " : ""}<a href="${`/board/${r.id}`}">#${r.id} ${r.title}</a>`)}</p>` : ""}
-${maint ? html`<form method="post" action="${`/board/inbox/${id}/zyperbot`}"><button class="btn quiet full">Review again</button></form>` : ""}`;
+  const drafts = maint ? (await env.DB.prepare("SELECT id FROM mcp_drafts WHERE request_id = ? AND client = ? AND person_id = ? AND status = 'waiting' ORDER BY id").bind(id, NAME, p.id).all()).results.map(x => x.id) : [];
+  const step = b.action ? STEP[b.action](b) : null;
+  const look = rel.length ? html`<p class="small">Look at: ${ids.map(x => rel.find(r => r.id === x)).filter(Boolean).map((r, i) => html`${i ? ", " : ""}<a href="${`/board/${r.id}`}">#${r.id} ${r.title}</a>`)}</p>` : html`<span></span>`;
+  const line = html`<div class="looks bot"><p><b>${NAME}: ${step || "Could not review it"}.</b> ${b.why || ""}${later}${b.error ? html` <span class="warn">${b.error}</span>` : ""}</p>
+${rel.length || maint ? html`<div class="botfoot">${look}${maint ? html`<form method="post" action="${`/board/inbox/${id}/zyperbot`}"><button class="btn textonly">Review again</button></form>` : ""}</div>` : ""}</div>`;
+  const main = drafts.length && step ? html`<form class="wide" method="post" action="/board/inbox/sessions"><input type="hidden" name="back" value="inbox"><button class="btn pri full" name="action" value="${"all:" + drafts.join(",")}">${step}</button></form>` : "";
+  return { reviewed: !!b.action, action: b.action, line, main };
+}
+// The post was decided another way in To review: ZyperBot's drafts on it
+// have nothing left to do
+export async function dropDrafts(env, id) {
+  await env.DB.prepare("UPDATE mcp_drafts SET status = 'dropped' WHERE request_id = ? AND client = ? AND status = 'waiting'").bind(id, NAME).run();
 }

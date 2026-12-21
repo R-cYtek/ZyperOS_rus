@@ -212,14 +212,43 @@ describe("accept, merge and close wait for Tarik's OK", () => {
     const page = await (await call("/board/inbox/sessions", { cookie: t.cookie })).text();
     expect(page).toContain(`ZyperBot: Same black screen as #${into}.`);
     expect(await (await call(`/board/inbox/sessions/${d.id}/approve`, { cookie: t.cookie })).text()).toContain(`Why: Same black screen as #${into}.`);
-    // To review shows ZyperBot's line, its draft and Review again
+    // To review: ZyperBot's line, Review again, and its step as the card's main
+    // button; no "Looks like" beside it, and the other merge is "elsewhere"
     const inbox = await (await call("/board/inbox", { cookie: t.cookie })).text();
     expect(inbox).toContain(`ZyperBot: Merge into #${into}.`);
-    expect(inbox).toContain("Its draft waits for your OK");
     expect(inbox).toContain(`/board/inbox/${id}/zyperbot`);
-    const r = await call("/board/inbox/sessions", { method: "POST", cookie: t.cookie, form: { action: `approve:${d.id}` } });
+    expect(inbox).toContain(`<button class="btn pri full" name="action" value="all:${d.id}">Merge into #${into}</button>`);
+    expect(inbox).toContain('<input type="hidden" name="back" value="inbox">');
+    expect(inbox).not.toContain("Looks like");
+    expect(inbox).toContain("Merge elsewhere…");
+    expect(inbox).toContain(`<button class="btn full">Accept</button>`);
+    // One press runs it and comes back to To review
+    const r = await call("/board/inbox/sessions", { method: "POST", cookie: t.cookie, form: { action: `all:${d.id}`, back: "inbox" } });
     expect(r.status).toBe(303);
+    expect(r.headers.get("location")).toMatch(/^\/board\/inbox(\?|$)/);
     expect(await one("SELECT status, merged_into FROM requests WHERE id = ?", id)).toEqual({ status: "merged", merged_into: into });
+  });
+  it("Tarik decides another way in To review: ZyperBot's drafts on the post are dropped", async () => {
+    const t = await tarik();
+    const into = await request({ title: "Black screen after boot", status: "accepted" });
+    const id = await post();
+    await readAll(t.env, ctx, { client: api(answer({ action: "merge", into })) });
+    expect(await one("SELECT status FROM mcp_drafts")).toEqual({ status: "waiting" });
+    const r = await call(`/board/inbox/${id}/accept`, { method: "POST", cookie: t.cookie, form: {} });
+    expect(r.status).toBe(303);
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "accepted" });
+    expect(await one("SELECT status FROM mcp_drafts")).toEqual({ status: "dropped" });
+  });
+  it("a post ZyperBot flagged keeps Accept as the main button and no merge guess", async () => {
+    const t = await tarik();
+    await request({ title: "Black screen after the boot logo on R36S", status: "accepted" });
+    const id = await post();
+    await readAll(t.env, ctx, { client: api(answer({ action: "flag_for_tarik", why: "Not sure." })) });
+    const inbox = await (await call("/board/inbox", { cookie: t.cookie })).text();
+    expect(inbox).toContain("ZyperBot: Needs your call.");
+    expect(inbox).toContain(`<button class="btn pri full">Accept</button>`);
+    expect(inbox).toContain(`href="/board/inbox/${id}/merge">Merge into…</a>`);
+    expect(inbox).not.toContain("Looks like");
   });
   it("a merge into a New item, or one it was not shown, is Tarik's call: no draft", async () => {
     const t = await tarik();

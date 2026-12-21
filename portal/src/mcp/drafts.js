@@ -123,18 +123,20 @@ export async function draftsAnswer(req, env, ctx) {
   const p = await currentPerson(req, env);
   if (!p) return notFound();
   const f = await req.formData();
+  // From a card in To review (ZyperBot's step as its main button): back there
+  const to = f.get("back") === "inbox" ? "/board/inbox" : "/board/inbox/sessions";
   const [what, list] = String(f.get("action") || "").split(":");
   const ids = String(list || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0).sort((x, y) => x - y);
-  if (!ids.length || ids.length > 50 || !["approve", "drop", "all"].includes(what) || (what !== "all" && ids.length > 1)) return done("/board/inbox/sessions", "not-done");
+  if (!ids.length || ids.length > 50 || !["approve", "drop", "all"].includes(what) || (what !== "all" && ids.length > 1)) return done(to, "not-done");
   if (what === "drop") {
     await env.DB.prepare("UPDATE mcp_drafts SET status = 'dropped' WHERE id = ? AND person_id = ? AND status = 'waiting'").bind(ids[0], p.id).run();
-    return done("/board/inbox/sessions", "saved");
+    return done(to, "saved");
   }
   for (const id of ids) {
     const edited = Object.fromEntries(Object.keys(EDIT).map(k => [k, f.get(`${k}:${id}`)]).filter(([, v]) => typeof v === "string"));
-    if (!(await runDraft(env, ctx, p, id, edited)).ok) return done("/board/inbox/sessions", "not-done");
+    if (!(await runDraft(env, ctx, p, id, edited)).ok) return done(to, "not-done");
   }
-  return done("/board/inbox/sessions", "saved");
+  return done(to, "saved");
 }
 
 // One draft's page, opened from the tool's link: every word, then Approve
