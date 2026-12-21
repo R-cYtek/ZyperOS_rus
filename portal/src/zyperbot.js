@@ -152,6 +152,11 @@ export async function boardIndex(env) {
   return { rows, text };
 }
 
+// How hard it thinks (ZYPERBOT_EFFORT): low by default, where it took the
+// same step as medium on 47 of 53 of Tarik's own decisions, agreed with him
+// on 4 more, and cost a third less
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+export const effortOf = env => EFFORTS.includes(String(env.ZYPERBOT_EFFORT || "").trim()) ? String(env.ZYPERBOT_EFFORT).trim() : "low";
 // batch: the form a Message Batch takes (no beta, no fallback model)
 export function request(env, input, index, { batch = false } = {}) {
   return {
@@ -161,7 +166,7 @@ export function request(env, input, index, { batch = false } = {}) {
     // answer is the maintainer's call)
     max_tokens: 4000,
     ...(batch ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }),
-    output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+    output_config: { effort: effortOf(env), format: { type: "json_schema", schema: SCHEMA } },
     // One cached prefix: the rules, the decisions and the index, one
     // breakpoint at its end; the post comes after it
     system: [{ type: "text", text: SYSTEM }, { type: "text", text: index.text, cache_control: { type: "ephemeral" } }],

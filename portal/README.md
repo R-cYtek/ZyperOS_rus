@@ -162,7 +162,9 @@ each tick.
 - `ZYPERBOT_BATCH_LIMIT` (180 minutes): a batch not ended by then is
   cancelled. `ZYPERBOT_WAIT_MAX` (360 minutes): the longest a post waits.
 - `ZYPERBOT_MODEL`: `claude-opus-5-5`, with the API's default fallback model
-  when it declines.
+  when it declines. `ZYPERBOT_EFFORT`: `low` (or medium, high): on 53 of my
+  own decisions it took the same step as medium on 47, agreed with me on 4
+  more, and cost a third less.
 
 Each review keeps its model, its tokens (input, cache read, cache write,
 output) and its cost (`bot_reviews`). The MCP's `similar` tool is the same

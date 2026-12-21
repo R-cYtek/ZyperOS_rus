@@ -83,6 +83,19 @@ describe("what ZyperBot sends", () => {
     const whole = JSON.stringify(req);
     for (const secret of ["secret-log", "zylog.zip", "pic.jpg", "Ben Igel", "ben@example.com"]) expect(whole).not.toContain(secret);
   });
+  it("its effort is a setting, low unless set", async () => {
+    const t = await tarik();
+    const id = await post();
+    const c = api(answer({ action: "flag_for_tarik" }));
+    await reviewPost(t.env, ctx, id, { client: c });
+    expect(c.calls[0].output_config.effort).toBe("low");
+    await env.DB.prepare("DELETE FROM bot_reviews").run();
+    await reviewPost({ ...t.env, ZYPERBOT_EFFORT: "medium" }, ctx, id, { client: c });
+    expect(c.calls[1].output_config.effort).toBe("medium");
+    await env.DB.prepare("DELETE FROM bot_reviews").run();
+    await reviewPost({ ...t.env, ZYPERBOT_EFFORT: "turbo" }, ctx, id, { client: c });
+    expect(c.calls[2].output_config.effort).toBe("low");
+  });
   it("the model is a setting", async () => {
     const t = await tarik();
     await post();
