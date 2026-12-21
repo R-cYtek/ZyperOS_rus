@@ -20,7 +20,7 @@ import { page, notFound } from "./pages/layout.js";
 import { STATUS, KIND, hhName } from "./pages/parts.js";
 import { tr, tk, en, trStored } from "./i18n.js";
 import { mergeInterest } from "./imports.js";
-import { botPart, dropDrafts, stoppedLine } from "./zyperbot.js";
+import { botPart, didList, dropDrafts, stoppedLine } from "./zyperbot.js";
 import { reviewStates } from "./zyperbot-queue.js";
 
 const NAMES = { discord: "Discord", github: "GitHub", email: tk("Email link") };
@@ -60,11 +60,13 @@ ${onReporter.length ? html`<section class="mesec"><h2>${tr("Waiting on the repor
   const sess = p.roles.has("maint") ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(p.id).first()).n : -1;
   const sessLink = html`${sess > 0 ? html`<p><a class="btn pri" href="/board/inbox/sessions">${tr("From your sessions · {n}", { n: sess })}</a></p>`
     : sess === 0 ? html`<p><a class="small" href="/board/inbox/sessions">${tr("From your sessions")}</a></p>` : ""}${await stoppedLine(env, p)}`;
-  if (!ready.length) return page({ title: tr("To review"), person: p, crumb: tr("To review"), body: html`<h1>${tr("To review")}</h1>${sessLink}${draftLink}${botList}${askList}${asks.length || reps.length || sess > 0 || prList || withBot.length || onReporter.length ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">${tr("Nothing to review. Every request is sorted.")}</p></div>`}` });
+  // What ZyperBot did itself, each with an Undo (src/zyperbot.js)
+  const did = await didList(env, p);
+  if (!ready.length) return page({ title: tr("To review"), person: p, crumb: tr("To review"), body: html`<h1>${tr("To review")}</h1>${sessLink}${draftLink}${botList}${did}${askList}${asks.length || reps.length || sess > 0 || prList || withBot.length || onReporter.length ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">${tr("Nothing to review. Every request is sorted.")}</p></div>`}` });
   // Every waiting post at once, oldest first, each with its own buttons
   const cards = await Promise.all(ready.slice(0, REVIEW_MAX).map(x => reviewCard(env, p, x.id)));
   return page({ title: tr("To review"), person: p, crumb: tr("To review"), body: html`<h1>${tr("To review")}</h1>
-<p class="sub">${tr("{n} waiting. Accept puts a request on the board; the reporter hears each step.", { n: ready.length })}</p>${sessLink}${draftLink}${botList}${askList}
+<p class="sub">${tr("{n} waiting. Accept puts a request on the board; the reporter hears each step.", { n: ready.length })}</p>${sessLink}${draftLink}${botList}${did}${askList}
 <div class="stack">${cards}</div>${ready.length > REVIEW_MAX ? html`<p class="count">${tr("The oldest {max} of {total}. The rest show as these are sorted.", { max: REVIEW_MAX, total: ready.length })}</p>` : ""}` });
 }
 
@@ -88,10 +90,20 @@ ${who ? html`<span>${who.discord_created_at ? tr("Discord account {age} old", { 
 ${wants ? html`<p class="looks">${tr("Wants to join #{id}: {title}.", { id: wants.id, title: html`<b>${wants.title}</b>` })}</p>` : like ? html`<p class="looks">${tr("Looks like {item} ({votes}).", { item: html`<b>#${like.id} ${like.title}</b>`, votes: votes(like.votes) })}</p>` : ""}
 ${bot.line}
 <div class="ibtn">${bot.main}${p.roles.has("maint") && !(bot.main && bot.action === "accept") ? html`<form method="post" action="${a("accept")}"><button class="${bot.main ? "btn full" : "btn pri full"}">${tr("Accept")}</button></form>` : ""}
-<a class="btn" href="${like ? a("merge/" + like.id) : a("merge")}">${like ? tr("Merge into #{id}", { id: like.id }) : bot.main && bot.action === "merge" ? tr("Merge elsewhere…") : tr("Merge into…")}</a>
-<a class="btn" href="${a("close")}">${tr("Close…")}</a><form method="post" action="${a("hide")}"><button class="btn full">${tr("Hide")}</button></form></div>
+${like ? html`<form method="post" action="${a("merge/" + like.id)}"><button class="btn full">${tr("Merge into #{id}", { id: like.id })}</button></form>`
+  : html`<a class="btn" href="${a("merge")}">${bot.main && bot.action === "merge" ? tr("Merge elsewhere…") : tr("Merge into…")}</a>`}
+${await closePick(env, r.id)}<form method="post" action="${a("hide")}"><button class="btn full">${tr("Hide")}</button></form></div>
 ${burst >= 3 && who && p.roles.has("maint") ? html`<form method="post" action="${a("block")}"><button class="btn quiet warn full">${tr("Hide all from {name} and block", { name: who.name })}</button></form>` : ""}
 </article>`;
+}
+
+// Close on the card itself: its reasons open in place, one press each, or
+// the maintainer's own words; the page of reasons stays for no script
+async function closePick(env, id) {
+  const act = `/board/inbox/${id}/close`;
+  return html`<details class="closepick"><summary class="btn">${tr("Close…")}</summary><div class="stack">
+${(await closeReasons(env)).map(t => html`<form method="post" action="${act}"><input type="hidden" name="reason" value="${t}"><button class="btn full left">${trStored(t)}</button></form>`)}
+<form method="post" action="${act}" class="row2"><input name="other" maxlength="${OTHER_MAX}" required aria-label="${tr("Another reason")}" placeholder="${tr("In a few words, for the reporter")}"><button class="btn">${tr("Close")}</button></form></div></details>`;
 }
 
 // Pull requests from outside with no Board item (src/github.js keeps them):
@@ -212,18 +224,57 @@ async function inboxItem(req, env, id, who = maint) {
   return p && r ? [p, r] : [null, null];
 }
 
+// The steps themselves, for To review's buttons and for ZyperBot, who takes
+// its own (src/zyperbot.js). `by` takes the step; `signed` puts its name on
+// the item's history (ZyperBot's), as a maintainer's has none
+// `held`: its points wait (bones held, the toy later) until ZyperBot's Undo
+// window ends (zyperbot.js releaseSteps), so a post that fooled it earns nothing
+export async function acceptItem(env, ctx, by, r, { signed = false, held = false } = {}) {
+  await setStatus(env.DB, r.id, "accepted", en("Accepted"), {}, signed ? by.id : null);
+  await dropDrafts(env, r.id);
+  await notify(env, ctx, r.id, en("Accepted. Your request is on the board now."), { to: "reporter", actor: by.id, origin: true });
+  // The reporter's first confirmed deed of this request
+  if (r.person_id && r.person_id !== by.id) {
+    await award(env, r.person_id, r.kind === "bug" ? "bug_ok" : "idea_ok", `req:${r.id}`, 10, { ctx, held });
+    if (r.kind === "bug" && !held) await giveToy(env, ctx, r.person_id, "ball", `req:${r.id}`);
+    if (r.kind === "bug") await problemAccepted(env, ctx, r.id);
+  }
+}
+export async function closeItem(env, ctx, by, id, reason, { signed = false } = {}) {
+  await dropClaim(env.DB, id);
+  await setStatus(env.DB, id, "closed", en("Closed: {reason}", { reason }), { close_reason: reason }, signed ? by.id : null);
+  await dropDrafts(env, id);
+  await notify(env, ctx, id, en("Closed: {reason}", { reason }), { to: "reporter", actor: by.id, origin: true });
+}
+// The people whose votes moved, for an Undo
+export async function mergeItem(env, ctx, by, id, t, { signed = false, held = false } = {}) {
+  const db = env.DB;
+  const moved = (await db.prepare("SELECT person_id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.person_id);
+  await db.batch([
+    db.prepare(`INSERT INTO votes (request_id, person_id, imported) SELECT ?, person_id, imported FROM votes WHERE request_id = ?
+      ON CONFLICT DO UPDATE SET imported = MAX(imported, excluded.imported)`).bind(t.id, id),
+    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM follows WHERE request_id = ?").bind(t.id, id),
+    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL").bind(t.id, id),
+    db.prepare("DELETE FROM votes WHERE request_id = ?").bind(id),
+  ]);
+  await mergeInterest(db, id, t.id);
+  await dropClaim(db, id);
+  await setStatus(db, id, "merged", en("Merged into #{id}", { id: t.id }), { merged_into: t.id }, signed ? by.id : null);
+  await dropDrafts(env, id);
+  await addEvent(db, t.id, en("#{id} merged into this", { id }), signed ? by.id : null);
+  // The first reporter keeps the credit; the second gets a little for helping
+  const second = await db.prepare("SELECT person_id FROM requests WHERE id = ?").bind(id).first();
+  if (second && second.person_id && second.person_id !== by.id) await award(env, second.person_id, "merged_second", `req:${id}`, 5, { ctx, held });
+  await notify(env, ctx, id, en("Merged into #{id}: {title}", { id: t.id, title: t.title }), { to: "reporter", actor: by.id, origin: true });
+  return moved;
+}
+// An item a post can merge into: one on the board
+export const mergeTarget = (env, id) => env.DB.prepare("SELECT id, title FROM requests WHERE id = ? AND status IN ('accepted', 'progress', 'ready', 'released')").bind(id).first();
+
 export async function accept(req, env, ctx, id) {
   const [p, r] = await inboxItem(req, env, id);
   if (!p) return notFound();
-  await setStatus(env.DB, id, "accepted", en("Accepted"));
-  await dropDrafts(env, id);
-  await notify(env, ctx, id, en("Accepted. Your request is on the board now."), { to: "reporter", actor: p.id, origin: true });
-  // The reporter's first confirmed deed of this request
-  if (r.person_id && r.person_id !== p.id) {
-    await award(env, r.person_id, r.kind === "bug" ? "bug_ok" : "idea_ok", `req:${id}`, 10, { ctx });
-    if (r.kind === "bug") await giveToy(env, ctx, r.person_id, "ball", `req:${id}`);
-    if (r.kind === "bug") await problemAccepted(env, ctx, id);
-  }
+  await acceptItem(env, ctx, p, r);
   return done("/board/inbox", "accepted");
 }
 
@@ -256,10 +307,7 @@ export async function close(req, env, ctx, id) {
   const other = String(f.get("other") || "").replace(/\s+/g, " ").trim().slice(0, OTHER_MAX);
   const reason = other || String(f.get("reason") || "");
   if (!other && !(await closeReasons(env)).includes(reason)) return page({ title: tr("Close"), status: 400, body: html`<h1>${tr("Pick one of the reasons")}</h1><p><a href="${`/board/inbox/${id}/close`}">${tr("Back")}</a></p>` });
-  await dropClaim(env.DB, id);
-  await setStatus(env.DB, id, "closed", en("Closed: {reason}", { reason }), { close_reason: reason });
-  await dropDrafts(env, id);
-  await notify(env, ctx, id, en("Closed: {reason}", { reason }), { to: "reporter", actor: p.id, origin: true });
+  await closeItem(env, ctx, p, id, reason);
   return done(f.get("back") === "1" ? `/board/${id}` : "/board/inbox", "closed");
 }
 
@@ -294,25 +342,9 @@ export async function mergeConfirm(req, env, id, target, url) {
 
 export async function merge(req, env, ctx, id, target) {
   const [p] = await inboxItem(req, env, id, moderator);
-  const t = p && await env.DB.prepare(`SELECT id, title FROM requests WHERE id = ? AND status IN ${BOARD}`).bind(target).first();
+  const t = p && await mergeTarget(env, target);
   if (!p || !t || target === id) return notFound();
-  const db = env.DB;
-  await db.batch([
-    db.prepare(`INSERT INTO votes (request_id, person_id, imported) SELECT ?, person_id, imported FROM votes WHERE request_id = ?
-      ON CONFLICT DO UPDATE SET imported = MAX(imported, excluded.imported)`).bind(target, id),
-    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM follows WHERE request_id = ?").bind(target, id),
-    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) SELECT ?, person_id FROM requests WHERE id = ? AND person_id IS NOT NULL").bind(target, id),
-    db.prepare("DELETE FROM votes WHERE request_id = ?").bind(id),
-  ]);
-  await mergeInterest(db, id, target);
-  await dropClaim(db, id);
-  await setStatus(db, id, "merged", en("Merged into #{id}", { id: target }), { merged_into: target });
-  await dropDrafts(env, id);
-  await addEvent(db, target, en("#{id} merged into this", { id }));
-  // The first reporter keeps the credit; the second gets a little for helping
-  const second = await db.prepare("SELECT person_id FROM requests WHERE id = ?").bind(id).first();
-  if (second && second.person_id && second.person_id !== p.id) await award(env, second.person_id, "merged_second", `req:${id}`, 5, { ctx });
-  await notify(env, ctx, id, en("Merged into #{id}: {title}", { id: target, title: t.title }), { to: "reporter", actor: p.id, origin: true });
+  await mergeItem(env, ctx, p, id, t);
   return done(await backTo(req, `/board/${target}`), "merged");
 }
 
