@@ -32,6 +32,7 @@
  "ZyperOS, custom firmware for the {name}": "ZyperOS、{name} 向けカスタムファームウェア",
  "What works on the {short}": "{short} で使える機能",
  "Ready to start? Install ZyperOS on your {short}.": "準備はできましたか？{short} に ZyperOS をインストールしましょう。",
+ "Ready to start? Install ZyperOS on your handheld.": "準備はできましたか？あなたの携帯ゲーム機に ZyperOS をインストールしましょう。",
  "Installation guide": "インストールガイド",
  "Comparison": "比較",
  "Yes": "はい",
