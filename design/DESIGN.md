@@ -15,6 +15,17 @@ those disagree, and when a text color falls under the contrast it is owed.
 To change a value, change `design/tools/designdef.py`, run `make design`, and say
 why in the commit.
 
+Everything of the design lives in `design/`, next to this document: the
+tokens, the fonts, the sounds, Zyper and the lettering, the icons and pixel
+art, the system art, the handhelds' models and the other pictures, the mock
+kit and every generator. No other folder keeps a design file by hand: each
+part of ZyperOS (the launcher, Diatom, the File Transfer page, the Board, the
+site, both installers) takes what it needs from `design/` when it is built,
+and what it needs at another size or under another name from
+`design/export/`, which `make design` writes. `make check-design-files`
+fails on a copy kept anywhere else. `design/README.md` maps every folder and
+what reads it.
+
 The choices here were made by me on 2026-11-04 in the first design lab,
 from options drawn on live screens: two themes,
 **Beard** (light, the default) and **Salt & Pepper** (dark); focus as an
@@ -7811,7 +7822,7 @@ the tiles' style is read off a name.
 | A color chart | `src/ds/colorref.c`, `colorref.h` | 11.3: `ds_color_ref_draw`, the 24-patch chart, a grey ramp and the hues, tall in a column or wide in a list's picture. |
 | Status corner | `src/status.c`; the charge's digits `src/topbar.c` (cell_digits) | 11.12. Its marks keep drawings of their own, by decision (2026-11-14, round 2 of the design system): at 30 units, 19 pixels on the panel (24 and 15 until 1.1.2-rc.1), each shows a state - a signal's lit arcs, a charge, a sweep - and is drawn for that size as a distance field, where `ui_glyph`'s are 56 to 72-unit marks for a choice. They share their distances (`src/ds/sdf.h`), not their shapes. |
 | Zyper | `design/tools/zyperdef.py` → `src/zypermark.h`; `src/zyper.h` (`src/zyperhead.c`, `src/zyperbody.c`); `src/zyperdraw.c` | section 10 |
-| Art | `res/` | the table below |
+| Art | `design/` | the table below; `design/README.md` says where every design file is and what reads it |
 
 A page, as the Scraper's plan is built:
 
@@ -7839,7 +7850,7 @@ The art, where it comes from and what holds it:
 | Set | Source | Made by | Read by | Held by |
 |---|---|---|---|---|
 | `design/systems/system-icons` | `design/systems/original/animations` | `make system-art` (`design/tools/systemart.py`, which writes `src/systemart_data.h` too) | `src/home.c`, Storage, File Transfer's page | `check-systemart` |
-| Zyper's pictures | `design/tools/zyperdef.py` | `design/tools/genzyper.py`: `src/zypermark.h`, `res/readme/`, `res/web/*.svg`; `installer/tools/icons.sh`, `design/tools/site-art.sh` | `src/zyperhead.c`, `src/zyperdraw.c`, `src/noticeart.c` | `checkmark`, `check-zyperhead`, `check-zyper` |
+| Zyper's pictures | `design/tools/zyperdef.py` | `design/tools/genzyper.py`: `src/zypermark.h`, `design/brand/`, `res/web/*.svg`; `installer/tools/icons.sh`, `design/tools/site-art.sh` | `src/zyperhead.c`, `src/zyperdraw.c`, `src/noticeart.c` | `checkmark`, `check-zyperhead`, `check-zyper` |
 | `design/fonts` | Lexend; Noto Sans SC and JP | as they come; `make cjk-font` | `ui_init`, `ui_fonts_for` (`DS_FONT_*`) | |
 | `design/sounds` | `design/tools/designdef.py`'s voices | `make sounds` | `src/uisound_out.c` | `check-sounds` |
 | `design/illustrations/loading` | `design/tools/zyperdef.py` | `design/tools/genloading.py` | plastron's splash, once Zyper's loop lands (14) | `check-genloading`, by hand |
