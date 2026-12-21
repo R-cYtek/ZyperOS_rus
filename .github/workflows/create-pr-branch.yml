@@ -1,0 +1,33 @@
+name: Create PR branch (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Add upstream remote
+        run: git remote add upstream https://github.com/tarikbc/ZyperOS.git
+      - name: Fetch upstream
+        run: git fetch upstream main
+      - name: Create branch from upstream main
+        run: |
+          git checkout -b russian-language upstream/main
+          git checkout origin/main -- .
+          git checkout upstream/main -- mk/gpsp-check.sh tools/gpsp-check.c
+          if [ -f .github/workflows/russian-test.yml ]; then git rm -f .github/workflows/russian-test.yml; fi
+          sed -i 's/Russian set (Onest), Lexend having no Cyrillic/Russian set (Inter), Lexend having no Cyrillic/' src/ui.c || true
+          git add -A
+          git -c user.name="R-cYtek" -c user.email="eugene.meizu22@gmail.com" commit -m "Add Russian language support"
+      - name: Push branch
+        run: |
+          git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/R-cYtek/ZyperOS_rus.git
+          git push -f origin russian-language

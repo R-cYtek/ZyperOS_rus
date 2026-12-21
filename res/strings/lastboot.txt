@@ -15,6 +15,7 @@ ja = 再起動しました！
 it = Ho dovuto riavviare!
 vi = Tớ phải khởi động lại!
 ko = 다시 시작했어요!
+ru = Мне пришлось перезапуститься!
 
 [lastboot.start]
 note = Under lastboot.zyper: the last start stopped before the home and was restarted. %s is the code, as "K1W · 0.6 s": keep it as it is. The logs are what File Transfer's Download logs packs; the Discord is ZyperOS's Discord server. tight: three lines of about 600 units at meta size.
@@ -28,6 +29,7 @@ ja = 前回の起動が完了しませんでした。コード %s。ログを Di
 it = L'ultimo avvio non si è concluso. Codice %s. Inviare i tuoi log sul Discord aiuta.
 vi = Lần khởi động trước chưa xong. Mã %s. Gửi nhật ký lên Discord sẽ giúp ích.
 ko = 지난 부팅이 완료되지 않았습니다. 코드 %s. Discord로 로그를 보내 주시면 도움이 됩니다.
+ru = Прошлый запуск не завершился. Код %s. Если пришлёте логи в Discord, это поможет.
 
 [lastboot.froze]
 note = The same as lastboot.start when the handheld froze after the home (while playing) and was restarted. %s is the code. tight: three lines of about 600 units at meta size.
@@ -41,6 +43,7 @@ ja = 本体がフリーズしました。コード %s。ログを Discord に送
 it = La console si è bloccata. Codice %s. Inviare i tuoi log sul Discord aiuta.
 vi = Máy đã bị treo. Mã %s. Gửi nhật ký lên Discord sẽ giúp ích.
 ko = 기기가 멈췄습니다. 코드 %s. Discord로 로그를 보내 주시면 도움이 됩니다.
+ru = Консоль зависла. Код %s. Если пришлёте логи в Discord, это поможет.
 
 [lastboot.row]
 note = About ZyperOS, page 1: a row label. Its value is the code ("K1W · 0.6 s"), shown for 30 days after a restart ZyperOS made.
@@ -54,3 +57,4 @@ ja = 前回の再起動
 it = Ultimo riavvio
 vi = Lần khởi động lại cuối
 ko = 지난 재시작
+ru = Последний перезапуск

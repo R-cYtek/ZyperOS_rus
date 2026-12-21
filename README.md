@@ -181,7 +181,7 @@ Each line has its details in [the guide](docs/guide.md).
 - **Light and dark,** ten accents, backgrounds, corners and focus styles, and **see a choice before you take it** ([light and dark](docs/guide.md#light-and-dark)).
 - **An equalizer, a boost past the top,** mono audio, and the menu's sounds in Wood, Glass or Bubble ([audio](docs/guide.md#audio)).
 - **MP4** for your music, audiobooks and videos, with a click on POWER to lock the screen while it plays, and ten free 8-bit tracks behind the menus ([MP4](docs/guide.md#mp4)).
-- **Ten languages,** down to the charging screen ([languages](docs/guide.md#languages)).
+- **Eleven languages,** down to the charging screen ([languages](docs/guide.md#languages)).
 
 ### Made to be picked up
 
