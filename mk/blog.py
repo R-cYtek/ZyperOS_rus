@@ -935,7 +935,7 @@ def render_sitemap(posts, home_day, pages=()):
     languages: mk/site_i18n.py writes them; the blog's and the handhelds': here)"""
     langs = blog_i18n.languages()
     urls = [(L.url("/"), home_day) for L in langs]
-    urls += [(SITE + "/tip/", home_day), (SITE + "/download/", home_day)]
+    urls += [(SITE + "/tip/", home_day)] + [(L.url("/download/"), home_day) for L in langs]
     for L in langs:
         urls += [(L.url("/blog/"), max(p["updated"] for p in posts))]
         urls += [(L.url("/blog/%s/" % p["slug"]), p["updated"]) for p in posts]
@@ -1162,7 +1162,9 @@ def build(out, home_day):
     if download.is_file():
         rel, note = release(), ""
         if rel.get("candidate"):
-            note = ('<p class="release-candidate">ZyperOS %s is in testing. Its release candidate, with its own ZyperOS '
+            # English on every language's download page (translate="no", left out
+            # of mk/site_i18n.py's texts): it is there only while a release is in testing
+            note = ('<p class="release-candidate" translate="no">ZyperOS %s is in testing. Its release candidate, with its own ZyperOS '
                     'Installer and card images, is on <a href="%s">the releases page</a>, and a handheld on ZyperOS gets it '
                     'from <strong>MENU &gt; System Update</strong> with <strong>MENU &gt; System &gt; Update Channel</strong> '
                     'on Test.</p>' % (rel["candidate"], RELEASES))
