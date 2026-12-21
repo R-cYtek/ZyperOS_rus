@@ -9,11 +9,9 @@ that he has (DESIGN.md 10.1). Writes:
     portal/public/board/rank-*.svg      each rank's mark (design/pixel/ranks/):
                                         pup, barker, fetcher, tracker, guard,
                                         leader
-    res/readme/board-step-*.png         the blog's five steps of an item:
-                                        new, board, progress, test, released
-
-The PNGs are transparent, 3 px a cell, crisp on the blog's light and dark
-grounds.
+The blog's five steps of an item (new, board, progress, test, released) are
+design/tools/export.py's (design/export/web/things/step-*.png), with the rest
+of the pixel art at every size.
 
     python3 design/tools/board-art.py            write them
     python3 design/tools/board-art.py --check    fail if what is written is stale
@@ -29,7 +27,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pixelart as px  # noqa: E402
 
 ROOT = px.ROOT
-STEPS = ("new", "board", "progress", "test", "released")
 # The ranks in order, as RANKS in portal/src/bones.js
 RANK_ART = ("pup", "barker", "fetcher", "tracker", "guard", "leader")
 
@@ -54,8 +51,6 @@ def outputs():
     yield ROOT / "portal/public/board/dev-art.svg", px.svg(dev).encode()
     for name in RANK_ART:
         yield ROOT / f"portal/public/board/rank-{name}.svg", px.svg(px.outlined(px.load(f"ranks/{name}"))).encode()
-    for name in STEPS:
-        yield ROOT / f"res/readme/board-step-{name}.png", px.png(px.outlined(px.load(f"things/step-{name}")), 3)
 
 
 def main():
@@ -69,7 +64,7 @@ def main():
             path.write_bytes(data)
     if stale:
         raise SystemExit("board-art: stale, run design/tools/board-art.py: " + ", ".join(stale))
-    print("board-art: " + ("up to date" if check else "dev-art.svg and the blog's board-step-*.png"))
+    print("board-art: " + ("up to date" if check else "dev-art.svg and the ranks' marks"))
 
 
 if __name__ == "__main__":

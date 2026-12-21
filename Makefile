@@ -2508,6 +2508,8 @@ cjk-font:
 
 design:
 	python3 design/tools/designdef.py
+	@py='$(PYART)'; [ -n "$$py" ] || { echo "design: Pillow 9.1+ is required for design/export; set PYART" >&2; exit 1; }; \
+	"$$py" -B design/tools/export.py
 
 # Diatom's copies of the launcher's files (diatom/tools/check-copies.py's
 # COPIES: plastron builds Diatom from diatom/ alone) written from their
@@ -2616,6 +2618,12 @@ system-art:
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
 	"$$py" -c 'import PIL; assert tuple(map(int, PIL.__version__.split(".")[:2])) >= (9,1), "Pillow 9.1+ is required"' && \
 	"$$py" -B design/tools/systemart.py
+
+# design/export/ (the web's pictures at 1x, 2x and 3x, the Android app's lockup
+# at each density) against what design/tools/export.py draws now
+check-design-export:
+	@py='$(PYART)'; [ -n "$$py" ] || { echo "check-design-export: Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \
+	"$$py" -B design/tools/export.py --check
 
 check-systemart:
 	@py='$(PYART)'; [ -n "$$py" ] || { echo "Pillow 9.1+ is required; set PYART" >&2; exit 1; }; \

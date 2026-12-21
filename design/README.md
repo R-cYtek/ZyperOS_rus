@@ -25,7 +25,25 @@ under another name from `export/`, which `make design` writes.
 | `handhelds/models/` | each handheld's 3D model, poster, thumbnail and music screen | `tools/build-*-model.py` (Blender) and the launcher's own shots |
 | `illustrations/` | the loading loop, the boot and first start, the tutorial's Home previews, the PICO-8 art, Singles' cover | `tools/genloading.py`, `genboot.py`, `genfirststart.py`, `genbootslow.py`, `genclosed.py`, `genpico8-art.py`, `gensingles.py`; the previews by `make tour-previews` |
 | `mock/` | the browser kit design labs are built on | `tokens.js` by `tools/designdef.py`; the rest by hand |
-| `export/` | the same pictures at the sizes and names each part wants | `tools/export.py` (`make design`) |
+| `export/` | the pictures at the sizes and names each part wants (below) | `tools/export.py` (`make design`) |
+
+## export/
+
+`tools/export.py` draws these from the sources, fresh at each size (never a
+bitmap resized), so every cell lands on whole pixels. `make design` writes
+them; `make check-design-export` fails when one is stale, missing or extra.
+
+| Folder | What | Sizes |
+|---|---|---|
+| `export/web/` | `lockup.png`, `lockup-light.png` | 162 x 46 at 1x (the site header's width), `@2x`, `@3x` |
+| `export/web/` | `zyper.png`, Zyper's head | 90 x 87 at 1x (the PIN gate's box, as `res/web/zyper*.svg`), `@2x`, `@3x` |
+| `export/web/` | `wordmark.png` | 110 x 31 at 1x (the word in the 1x lockup), `@2x`, `@3x` |
+| `export/web/glyphs/`, `toys/` | every glyph and toy in `pixel/`, as masks (black with alpha, for `mask-image` over `currentColor`) | 1 px a cell (glyphs) and 2 px a cell (toys) at 1x, `@2x`, `@3x` |
+| `export/web/ranks/`, `things/` | every rank and thing in `pixel/`, outlined, in color | 2 px a cell (ranks) and 3 px a cell (things) at 1x, `@2x`, `@3x` |
+| `export/android/res/drawable-*/` | `zyper_lockup.png`, the word dark; `drawable-night-*` the word white | 56 dp tall: mdpi, hdpi, xhdpi, xxhdpi, xxxhdpi (1, 1.5, 2, 3, 4 times) |
+
+The Android build adds `export/android/res` to its resources; a web page asks
+for `name.png` with `srcset` naming `name@2x.png 2x, name@3x.png 3x`.
 
 ## Generated files kept where a part reads them
 
@@ -47,7 +65,7 @@ sources here, never by hand, and their check fails when they differ:
    `pixel/`, Zyper in `tools/zyperdef.py`...).
 2. Run its generator: `make design` for the tokens and the exports, or the
    one its row above names.
-3. `make check-design check-design-files` and the generator's own check.
+3. `make check-design check-design-export check-design-files` and the generator's own check.
 
 The launcher's device paths do not follow this folder: `mk/payload.sh` puts
 each file where the handheld reads it (`res/sounds`, `res/loading`,

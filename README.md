@@ -29,7 +29,7 @@
 </p>
 <p align="center"><sub>Counted each hour: the card images written from every release, the people on <a href="https://discord.gg/Ust8sE22Tm">the Discord</a>, and the stars and contributors here. Like ZyperOS? A star at the top of this page helps other people find it.</sub></p>
 
-## <img src="res/readme/board-step-released.png" height="20" alt="">&nbsp;New in 1.1.2
+## <img src="design/export/web/things/step-released.png" height="20" alt="">&nbsp;New in 1.1.2
 
 Everything is in [the 1.1.2 release notes](https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2), and the Board lists [each bug and idea that 1.1.2 closed](https://zyperos.com/board/v/1.1.2).
 
@@ -85,7 +85,7 @@ ZyperOS runs from a microSD card, with the same menus on each handheld, drawn fo
 
 No computer? [ZyperOS Installer for Android](android/README.md), by [Jason3x](https://github.com/Jason3x), writes the card from a phone with a USB card reader. Then add games over Wi-Fi, the USB cable or the card itself ([the guide](docs/guide.md#installing)).
 
-## <img src="res/readme/board-step-board.png" height="20" alt="">&nbsp;Bugs, ideas and what's next
+## <img src="design/export/web/things/step-board.png" height="20" alt="">&nbsp;Bugs, ideas and what's next
 
 Bugs and ideas live on [the ZyperOS Board](https://zyperos.com/board), not in GitHub issues. Post one, vote for the ones you want, and follow each to your handheld.
 
@@ -95,11 +95,11 @@ Bugs and ideas live on [the ZyperOS Board](https://zyperos.com/board), not in Gi
 
 <table>
 <tr>
-<td align="center" valign="bottom" width="20%"><img src="res/readme/board-step-new.png" alt=""></td>
-<td align="center" valign="bottom" width="20%"><img src="res/readme/board-step-board.png" alt=""></td>
-<td align="center" valign="bottom" width="20%"><img src="res/readme/board-step-progress.png" alt=""></td>
-<td align="center" valign="bottom" width="20%"><img src="res/readme/board-step-test.png" alt=""></td>
-<td align="center" valign="bottom" width="20%"><img src="res/readme/board-step-released.png" alt=""></td>
+<td align="center" valign="bottom" width="20%"><img src="design/export/web/things/step-new.png" alt=""></td>
+<td align="center" valign="bottom" width="20%"><img src="design/export/web/things/step-board.png" alt=""></td>
+<td align="center" valign="bottom" width="20%"><img src="design/export/web/things/step-progress.png" alt=""></td>
+<td align="center" valign="bottom" width="20%"><img src="design/export/web/things/step-test.png" alt=""></td>
+<td align="center" valign="bottom" width="20%"><img src="design/export/web/things/step-released.png" alt=""></td>
 </tr>
 <tr>
 <td align="center" valign="top"><b>New</b><br><sub>I read it, and accept it or say why not</sub></td>

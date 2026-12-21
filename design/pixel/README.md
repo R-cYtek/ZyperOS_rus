@@ -41,9 +41,12 @@ tilt, the tongue, a blink), so `design/tools/zyperdef.py` stays his definition, 
 
 - **The Board**: `portal/tools/gen-header.mjs` makes `glyphs/` and `toys/`
   into `portal/src/gen/pixel.js` on every build and test.
-- **The site and the blog**: `design/tools/board-art.py` draws scenes and icons from
-  `things/` (`portal/public/board/dev-art.svg`, `res/readme/board-step-*.png`).
+- **The Board**: `design/tools/board-art.py` draws its scenes and marks from
+  `things/` and `ranks/` (`portal/public/board/dev-art.svg`, `rank-*.svg`).
   `--check` fails when they are stale.
+- **The site, the blog and the README**: `design/tools/export.py` draws every
+  sprite at 1x, 2x and 3x into `design/export/web/` (the five steps of an
+  item are `things/step-*.png` there).
 - **The launcher**: `design/tools/pixelart.py c NAMES...` writes a C header of the
   sprites and the palette, `PIXEL_<FOLDER>_<NAME>` with its `_W` and `_H`:
 

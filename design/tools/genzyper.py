@@ -23,6 +23,10 @@ Writes, from design/tools/zyperdef.py alone:
   res/web/zyper-land.svg   the hop's landing, squashed, for the right PIN
   src/zypermark.h          the head's shapes and extent, for src/zyperhead.c
 
+design/tools/export.py draws the lockup, the head and the word again with
+these functions at the sizes the web pages and the Android app show them
+(design/export/).
+
 Zyper is pixel art wherever he is (DESIGN.md 10): the head is zyperdef's
 cells(), a grid of square cells with the cell round him, at a size picked for
 each file, as the launcher picks one for each place. A PNG draws each cell as
@@ -187,14 +191,26 @@ def svg_word(x0, base, k, on_dark=True):
     return "".join(out)
 
 
-def png_word(height):
+def png_word(height, scale=1):
+    """The word `height` pixels tall; `scale` draws it again that many times
+    bigger, the size worked out at 1x, so 2x is twice 1x to the pixel."""
     _, ww = Z.word()
     pad = Z.STROKE
     k = height * SS / (Z.CAPH + 45 + 2 * pad)
     W = int(round((ww + 2 * pad) * k / SS))
+    if scale != 1:
+        W, height, k = whole(W * scale), whole(height * scale), k * scale
     im = Image.new("RGBA", (W * SS, height * SS), (0, 0, 0, 0))
     draw_word(ImageDraw.Draw(im), pad * k, (Z.CAPH + pad) * k, k)
     return im.resize((W, height), Image.LANCZOS)
+
+
+def whole(v):
+    """v as an int, when it is one: a scale that leaves a cell or a size
+    between pixels is no size to draw at"""
+    if v != int(v):
+        raise ValueError("%s is not a whole number of pixels at this scale" % v)
+    return int(v)
 
 
 # ---- the lockup -----------------------------------------------------------------
@@ -217,15 +233,24 @@ def lockup_layout(n, cpx, pad=None):
     return f, box, (pad, pad), (wx, base, kw), (W, hh + 2 * pad)
 
 
-def png_lockup(on_dark=True):
-    f, box, (hx, hy), (wx, base, kw), (W, H) = lockup_layout(README_N, README_CPX)
+def png_lockup(on_dark=True, n=README_N, cpx=README_CPX, width=LOCKUP_W, pad=None, scale=1):
+    """The lockup laid out on n cells of cpx pixels, in the middle of a
+    `width` wide box (the README's by default). `scale` draws that same
+    layout again that many times bigger: the same cells, each cpx * scale
+    pixels, and the word drawn again at its size, never a picture resized.
+    It may be 1.5 where the cells, the margin and the box stay whole."""
+    f, box, (hx, hy), (wx, base, kw), (W, H) = lockup_layout(n, cpx, pad)
     # in the middle of the size it is laid out at, whole pixels
-    dx = (LOCKUP_W - round(W)) // 2
-    W = LOCKUP_W
+    dx = (width - round(W)) // 2
+    W = width
+    if scale != 1:
+        W, H, cpx = whole(W * scale), whole(H * scale), whole(cpx * scale)
+        hx, hy, dx = whole(hx * scale), whole(hy * scale), whole(dx * scale)
+        wx, base, kw = wx * scale, base * scale, kw * scale
     im = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
     draw_word(ImageDraw.Draw(im), (wx + dx) * SS, base * SS, kw * SS, on_dark)
     im = im.resize((W, H), Image.LANCZOS)
-    draw_cells(im, f, box, hx + dx, hy, README_CPX)
+    draw_cells(im, f, box, hx + dx, hy, cpx)
     return im
 
 
@@ -310,6 +335,22 @@ WEB_POSES = (
     ("zyper-wrong.svg", {"tilt": -8.0, "tongue": 0.0}),
     ("zyper-land.svg", {"squash": Z.SQUASH}),
 )
+
+
+def web_box():
+    """The box all the PIN gate's poses fit in, in cells: zyper*.svg's"""
+    return union([frame(WEB_N, **pose) for _, pose in WEB_POSES])
+
+
+def png_web_head(scale=1, **pose):
+    """The PIN gate's head as a PNG, on zyper*.svg's box, so it lays over
+    them: WEB_CPX pixels a cell, times `scale` (whole cells, never a
+    picture resized)"""
+    box = web_box()
+    cpx = whole(WEB_CPX * scale)
+    im = Image.new("RGBA", (box[2] * cpx, box[3] * cpx), (0, 0, 0, 0))
+    draw_cells(im, frame(WEB_N, **pose), box, 0, 0, cpx)
+    return im
 
 
 def web_heads():

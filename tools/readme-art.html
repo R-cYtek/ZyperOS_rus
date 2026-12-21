@@ -9,7 +9,7 @@
      colors are Beard (light) and Salt & Pepper (dark) from design/tools/designdef.py,
      the type is design/fonts/menu.ttf and title.ttf (Lexend Regular and
      SemiBold), the handhelds are design/handhelds/models/'s renders, the icons are
-     site/pixel/icons/ and res/readme/board-step-*, the one-color glyphs come
+     site/pixel/icons/ and design/export/web/things/step-*, the one-color glyphs come
      from design/pixel/glyphs/ (passed in by the script), and Zyper is the
      lockup. -->
 <style>
@@ -103,7 +103,7 @@ if (kind === "numbers") {
 if (kind.startsWith("btn-")) {
   const ink = dark ? "#e4e2d8" : "#1a1c1a";
   /* [label, icon, look]: an icon is a picture of the design system, a design/pixel glyph, or Discord's mark */
-  const B = { download: [`Download ${version}`, "img:../site/pixel/icons/sd.png", "hi"], board: ["Bugs and ideas", "img:../res/readme/board-step-board.png", ""],
+  const B = { download: [`Download ${version}`, "img:../site/pixel/icons/sd.png", "hi"], board: ["Bugs and ideas", "img:../design/export/web/things/step-board.png", ""],
               discord: ["Discord", "discord", "discord"], bug: ["Report a bug", "bug", "hi"], idea: ["Suggest an idea", "idea", ""] }[kind.slice(4)];
   const icon = B[1] === "discord" ? DISCORD : B[1].startsWith("img:") ? `<img src="${B[1].slice(4)}" alt="">` : glyph(G[B[1]], B[2] === "hi" ? "#111310" : ink);
   root.innerHTML = `<div style="position:relative;width:360px;height:76px"><div class="btn ${B[2]}">${icon}<span>${B[0]}</span></div></div>`;

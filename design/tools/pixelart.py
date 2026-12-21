@@ -112,8 +112,10 @@ def svg(rows, extra=' aria-hidden="true"'):
             f'shape-rendering="crispEdges"{extra}>{paths}</svg>\n')
 
 
-def png(rows, cell):
-    """A transparent PNG, cell px a cell. One-color art has no color of its own: not here."""
+def png(rows, cell, ink=None):
+    """A transparent PNG, cell px a cell. One-color art has no color of its own:
+    only with `ink`, an "#rrggbb" its cells are drawn in (its shaded edge at 55%
+    alpha), for a mask a page colors as it likes."""
     pal = palette()
     raw = bytearray()
     for r in rows:
@@ -123,7 +125,10 @@ def png(rows, cell):
             if color is None:
                 line += b"\0\0\0\0" * cell
             elif color.startswith("text"):
-                raise SystemExit("pixelart: one-color art takes the text's color: draw it as SVG")
+                if ink is None:
+                    raise SystemExit("pixelart: one-color art takes the text's color: draw it as SVG")
+                alpha = 255 if color == "text" else 140
+                line += bytes((int(ink[1:3], 16), int(ink[3:5], 16), int(ink[5:7], 16), alpha)) * cell
             else:
                 line += bytes((int(color[1:3], 16), int(color[3:5], 16), int(color[5:7], 16), 255)) * cell
         for _ in range(cell):

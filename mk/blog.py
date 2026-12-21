@@ -80,6 +80,9 @@ BRAND = {"lockup": ROOT / "design" / "brand" / "lockup.png",
          "lockup-light": ROOT / "design" / "brand" / "lockup-light.png",
          # the Board's card (design/tools/site-art.sh), its post's picture
          "board-card": ROOT / "design" / "brand" / "board-card.png"}
+# the Board's five steps of an item, drawn on cells (design/tools/export.py)
+BRAND.update({"board-step-" + s: ROOT / "design" / "export" / "web" / "things" / ("step-%s.png" % s)
+              for s in ("new", "board", "progress", "test", "released")})
 
 
 def shot(name):
@@ -251,7 +254,7 @@ def images(body, used):
         name = src.group(1)
         if "/" in name and name.split("/")[0] not in captures() or name.count("/") > 1:
             raise Fail("/img/%s.png: screenshots are light theme, from res/readme/ itself or a handheld's captures" % name)
-        path = SHOTS / (name + ".png")
+        path = shot(name)
         if not path.is_file():
             raise Fail("no res/readme/%s.png" % name)
         if not re.search(r'\balt="', tag):

@@ -60,7 +60,7 @@ done
 cp "$ROOT/res/readme/zyper-photo.jpg" "$OUT/img/"
 # The Board's five steps, in Stuck? Found a bug?
 for step in new board progress test released; do
-	cp "$ROOT/res/readme/board-step-$step.png" "$OUT/img/"
+	cp "$ROOT/design/export/web/things/step-$step.png" "$OUT/img/board-step-$step.png"
 done
 # The handhelds the page shows (site/devices.json, or SITE_DEVICES for a
 # check's list): their models and captures, and the page's parts for them
