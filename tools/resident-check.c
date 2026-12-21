@@ -602,6 +602,9 @@ int main(void)
 		bool got;
 		int r;
 
+		r = refused_by("ERROR\tcode=crash\tmsg=SIGSEGV\n", &e, &got, 0);
+		CHECK(r == RES_DEAD && !plat_resident_ready(),
+		      "its connection is let go while it still ends, so a new Diatom is started");
 		refusing_dies = true;
 		r = refused_by("ERROR\tcode=crash\tmsg=SIGSEGV\n", &e, &got, 3);
 		CHECK(r == RES_DEAD && !strcmp(plat_resident_refused(), "crash"),

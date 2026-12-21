@@ -15,4 +15,5 @@ CHECKS += check-resident
 #| each PAUSED is for (`plat_resident_paused_for`) read whole, every reason Diatom sets and the
 #| longest its own buffer holds, a longer one taken as MENU's rather than cut into another reason;
 #| and the last line of a Diatom whose core died as its game loaded, read though a send to it had
-#| failed or the loading picture had seen the socket's end
+#| failed or the loading picture had seen the socket's end, its connection let go so a new one is
+#| started

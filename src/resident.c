@@ -1499,6 +1499,10 @@ static int diatom_wait(void)
 				if (!d_got_running) {
 					d_field(l, "code", d_refused, sizeof d_refused);
 					d_note_start_error(l);
+					/* On its way out, as EXIT reason=crash above: kept,
+					 * the next game was sent to a Diatom that was gone
+					 * and no new one was started */
+					if (!strcmp(d_refused, "crash")) dclose();
 					return RES_DEAD;
 				}
 			}
