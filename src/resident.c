@@ -573,6 +573,12 @@ static void d_field(const char *line, const char *key, char *out, size_t n)
 	out[len] = '\0';
 }
 
+/* The code of the ERROR that came before RUNNING for the game last sent
+ * ("crash", "rom_unreadable", "bios_missing", "core_load"...), "" for none */
+static char d_refused[24];
+
+const char *plat_resident_refused(void) { return d_refused; }
+
 /* An ERROR line that came before RUNNING: a core that would not load says
  * why (code=core_load, diatom/src/corefail.h) and the launcher keeps it for
  * the shelf to say. Any other refusal is left to the log. */
@@ -612,6 +618,7 @@ bool plat_resident_send(const plat_game_run *run)
 	 * menu and the answer must survive those. */
 	d_got_running = 0;
 	d_start_err_set = 0;
+	d_refused[0] = '\0';
 	d_lock_asked = false;
 
 	{
@@ -1469,6 +1476,7 @@ static int diatom_wait(void)
 				 * engine in-kernel, and the supervisor powered the device
 				 * off. */
 				if (!d_got_running) {
+					d_field(l, "code", d_refused, sizeof d_refused);
 					d_note_start_error(l);
 					return RES_DEAD;
 				}

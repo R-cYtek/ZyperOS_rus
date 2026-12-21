@@ -1034,12 +1034,14 @@ static void launch_on(app *a)
 	char *argv[35 + 2 * 32];
 	bool resident = false, want_menu, link_open = false;
 	/* The game ended before its first frame, not by the player's hand: its
-	 * resident Diatom crashed before RUNNING, or refused it (an ERROR before
-	 * RUNNING) and the standalone one run after refused it too. Then, with
-	 * picks of the player's for its core, the shelf asks once whether to put
-	 * them back (coreopts_start_failed, DESIGN.md 11.65). `refused`: the
-	 * resident's ERROR before RUNNING, for the standalone run's answer */
+	 * resident Diatom refused it or died with it before RUNNING, and the
+	 * standalone Diatom run after did not play it either. Then, with picks
+	 * of the player's for its core, the shelf asks once whether to put them
+	 * back (coreopts_start_failed, DESIGN.md 11.65). `refused`: the
+	 * resident's ERROR before RUNNING, its code in `refused_code`, for the
+	 * standalone run's answer */
 	bool start_failed = false, refused = false;
+	char refused_code[24] = "";
 	/* Diatom said its core would not load (src/startfail.h): the shelf says
 	 * so, and a second Diatom that would fail the same way is not started */
 	bool core_said = false;
@@ -1689,6 +1691,7 @@ static void launch_on(app *a)
 			resident = (r == RES_EXIT);
 			start_failed = resident && plat_resident_crashed() && !plat_resident_started();
 			refused = !resident && !plat_resident_started();
+			snprintf(refused_code, sizeof refused_code, "%s", plat_resident_refused());
 			/* A game that stopped by itself with cheats on asks at its next
 			 * start whether to start without them */
 			cheats_game_end(resident && plat_resident_crashed());
@@ -1908,8 +1911,12 @@ static void launch_on(app *a)
 			fprintf(stderr, "diatom exited %d\n", rc);
 			/* Diatom's own words for a start it refused: 3 a core that would
 			 * not load, 4 a game or its BIOS refused (diatom/src/main.c's
-			 * run_session). A signal is no answer: the game may have run */
-			if (refused) start_failed = rc == 3 || rc == 4;
+			 * run_session). A signal after a resident that died as the game
+			 * loaded (its ERROR code=crash before RUNNING) is the same death
+			 * again; after any other refusal it is no answer, as the game
+			 * may have run. 0: it played */
+			if (refused)
+				start_failed = rc == 3 || rc == 4 || (rc != 0 && !strcmp(refused_code, "crash"));
 		}
 		plat_run_on_tick(NULL);
 		stats_end(NULL, (unsigned)stats_mono_ms());

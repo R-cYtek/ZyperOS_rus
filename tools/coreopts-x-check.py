@@ -358,15 +358,22 @@ def shelf_reset_walk(sock, ctl, card, llog_path, dlog_path, device, game, core):
     wait_state(sock, lambda s: s.get('screen') in ('games', 'systems'))
 
 
-def start_fail(sock, ctl, dlog_path, game, core):
+def said(text, *logs):
+    """How many times the logs say `text`: the first Diatom's own, and the
+    launcher's, where the Diatom it starts again after a death writes"""
+    return sum(p.read_text(errors='replace').count(text) for p in logs if p.exists())
+
+
+def start_fail(sock, ctl, logs, game, core):
     """The game opened, and its start ended before its first frame (the stub
-    dies as it loads): back on the shelf, or under the question"""
-    died = dlog_path.read_text(errors='replace').count('dying as the game loads')
+    dies as it loads, the resident Diatom and then the standalone one):
+    back on the shelf, or under the question"""
+    died = said('dying as the game loads', *logs)
     open_game(ctl, game, core)
     end = time.time() + 20
-    while time.time() < end and dlog_path.read_text(errors='replace').count('dying as the game loads') <= died:
+    while time.time() < end and said('dying as the game loads', *logs) <= died:
         time.sleep(0.05)
-    return dlog_path.read_text(errors='replace').count('dying as the game loads') > died
+    return said('dying as the game loads', *logs) > died
 
 
 def start_fail_walk(sock, ctl, card, llog_path, dlog_path, device, game, core):
@@ -377,8 +384,9 @@ def start_fail_walk(sock, ctl, card, llog_path, dlog_path, device, game, core):
     game_page_pick(sock, ctl, dlog_path, game, core, 'Start (Test)', 1)
     check(nes_rows(card).get('coreopt.NES.stubcore_start') == 'start-crash',
           f'{device}: the test setting that stops a start, picked ({nes_rows(card)})')
+    logs = (dlog_path, llog_path)
     n0 = llog_path.read_text(errors='replace').count(asked)
-    check(start_fail(sock, ctl, dlog_path, game, core), f'{device}: the stub dies as the game loads')
+    check(start_fail(sock, ctl, logs, game, core), f'{device}: the stub dies as the game loads')
     st = wait_state(sock, lambda s: s.get('screen') == head, 15)
     check(st.get('screen') == head and st.get('focus') == 'Cancel',
           f'{device}: the shelf asks, on Cancel (screen "{st.get("screen")}", on "{st.get("focus")}")')
@@ -387,14 +395,14 @@ def start_fail_walk(sock, ctl, card, llog_path, dlog_path, device, game, core):
     wait_state(sock, lambda s: s.get('screen') in ('games', 'systems'))
     check(nes_rows(card).get('coreopt.NES.stubcore_start') == 'start-crash', f'{device}: B is Cancel: kept')
 
-    check(start_fail(sock, ctl, dlog_path, game, core), f'{device}: a second start dies the same way')
+    check(start_fail(sock, ctl, logs, game, core), f'{device}: a second start dies the same way')
     time.sleep(3)
     st = ask(sock, 'state')
     check(st.get('screen') != head and llog_path.read_text(errors='replace').count(asked) == n0 + 1,
           f'{device}: the same picks kept: not asked again (screen "{st.get("screen")}")')
 
     set_nes_row(card, 'coreopt.NES.mgba_gb_model', 'Game Boy')
-    check(start_fail(sock, ctl, dlog_path, game, core), f'{device}: a third start, a pick more, dies')
+    check(start_fail(sock, ctl, logs, game, core), f'{device}: a third start, a pick more, dies')
     st = wait_state(sock, lambda s: s.get('screen') == head, 15)
     check(st.get('screen') == head, f'{device}: the picks changed: asked again (screen "{st.get("screen")}")')
     focus_after(sock, 'right', 'Reset')
@@ -403,14 +411,14 @@ def start_fail_walk(sock, ctl, card, llog_path, dlog_path, device, game, core):
           f'{device}: Reset forgets both picks')
     check(not nes_rows(card), f'{device}: no pick of the NES\'s left')
     wait_state(sock, lambda s: s.get('screen') in ('games', 'systems'))
-    loads = dlog_path.read_text(errors='replace').count('retro_load_game')
-    died = dlog_path.read_text(errors='replace').count('dying as the game loads')
+    loads = said('stubcore: path=', *logs)
+    died = said('dying as the game loads', *logs)
     open_game(ctl, game, core)
     end = time.time() + 15
-    while time.time() < end and dlog_path.read_text(errors='replace').count('retro_load_game') <= loads:
+    while time.time() < end and said('stubcore: path=', *logs) <= loads:
         time.sleep(0.05)
     time.sleep(2)
-    check(dlog_path.read_text(errors='replace').count('dying as the game loads') == died and
+    check(said('stubcore: path=', *logs) > loads and said('dying as the game loads', *logs) == died and
           ask(sock, 'state').get('screen') not in (head,),
           f'{device}: with the defaults back, the game starts')
     ask(sock, 'tap menu')

@@ -398,6 +398,11 @@ bool plat_resident_started(void);   /* shared: resident.c */
  * Taken once: false when the last start gave no such error, or when it was
  * taken already. */
 bool plat_resident_start_error(plat_start_error *out);   /* shared: resident.c */
+/* The code of the ERROR before RUNNING that refused the game last sent
+ * ("crash" for a core that died as it loaded, "rom_unreadable",
+ * "bios_missing"...), "" when it said RUNNING or no such ERROR came. Read as
+ * often as asked, until the next game is sent. */
+const char *plat_resident_refused(void);   /* shared: resident.c */
 
 /* Called from inside plat_resident_wait when Diatom reports an achievement
  * unlocked. A callback rather than a queue because the wait blocks: anything

@@ -10121,12 +10121,13 @@ game)*. The same Reset two more ways, neither one asking a core:
   and passed by the cursor otherwise, as the in-game row is. Nothing is
   sent: no core runs, and the next game is sent the defaults.
 - **The shelf asks once after a start that ended before its first frame**,
-  when all of these hold: the game's resident Diatom crashed before RUNNING
-  (`EXIT reason=crash`), or refused it (an `ERROR` before `RUNNING`) and the
-  standalone Diatom started after it refused it too (its exit 3 or 4; a
-  signal is no answer, the game may have run); it was not a core that
-  would not load, which says so instead (src/startfail.h), nor a start the
-  player ended; the game's core has picks of the player's for its system;
+  when all of these hold: the game's resident Diatom died with it before
+  RUNNING (its `ERROR code=crash`, or `EXIT reason=crash`) or refused it (any
+  other `ERROR` before `RUNNING`), and the standalone Diatom the launcher
+  runs after did not play it either: after a death, any exit but 0; after a
+  refusal, its own exit 3 or 4 (a signal there is no answer, as the game may
+  have run); it was not a core that would not load, which says so instead
+  (src/startfail.h), nor a start the player ended; the game's core has picks of the player's for its system;
   and those picks, values and all, are not the ones the player kept after
   this question last time. The question says what happened and never why,
   as a missing BIOS or a damaged game stops a start too: heading **Reset
