@@ -11,8 +11,9 @@
 //   /board/readme-community-<cards|discord|stars|contributors>(-dark).png
 //     (305 x 230): one of those tiles alone, so each is its own link
 //
-// The community's numbers come from the README's Downloads badge, Discord
-// and GitHub. The timer asks for them once an hour (refreshCommunity) and
+// The community's numbers come from GitHub (the cards written, counted from
+// its releases, and the stars and contributors) and Discord. The timer asks
+// for them once an hour (refreshCommunity) and
 // keeps them in settings, so a picture never waits on another service; a
 // number not known yet is a dash. Each PNG is kept in storage (MEDIA,
 // readme/*.png) with a hash of what it shows and drawn again only when that
@@ -28,7 +29,7 @@ import { glyphPath } from "./pages/pixel.js";
 import { KIND } from "./pages/parts.js";
 import { VOTES, getSetting, putSetting } from "./db.js";
 import { memberCount } from "./discord.js";
-import { repoCounts } from "./github.js";
+import { repoCounts, cardImageDownloads } from "./github.js";
 
 // The pictures' design: a new one draws every kept picture again
 const DESIGN = 1;
@@ -266,17 +267,14 @@ export async function communityNumbers(db) {
   try { const v = JSON.parse(await getSetting(db, "community")); return v && typeof v === "object" ? v : {}; } catch { return {}; }
 }
 
-// The README's Downloads badge, which the site's workflow writes
-// (.github/workflows/pages.yml): the card images written, as "3.5k"
+// The card images written (src/github.js counts them from GitHub's releases
+// on this same timer), as "3.5k". They were read from a file a GitHub Actions
+// schedule wrote each hour, which GitHub ran about 2.5 times a day
+// (2026-12-01 to 12-21, gaps up to 26 h): it delays scheduled runs under load
+// and drops some.
 async function cardsWritten(env) {
-  const [owner, name] = (env.REPO || "tarikbc/ZyperOS").split("/");
-  try {
-    const r = await fetch(`https://${owner}.github.io/${name}/downloads.json`, { signal: AbortSignal.timeout(5000) });
-    if (!r.ok) return null;
-    const m = String((await r.json()).message || "").trim();
-    if (/^\d+$/.test(m)) return short(Number(m));
-    return /^\d+(\.\d)?k$/.test(m) ? m : null;
-  } catch { return null; }
+  const n = await cardImageDownloads(env);
+  return n === null ? null : short(n);
 }
 
 // Once an hour, on the Board's timer (at: the tick's time). A number that

@@ -211,11 +211,15 @@ in the launcher's light theme (Beard) and, with `-dark`, its dark one (Salt
   to test (the newest step first) and, while there is room, the latest
   released ones.
 - `/board/readme-community.png` and `/board/readme-community-dark.png`
-  (1280 x 230): card images written (the Downloads badge's
-  `downloads.json`), people on Discord, GitHub stars and contributors.
+  (1280 x 230): card images written, people on Discord, GitHub stars and
+  contributors.
 
-The timer asks `downloads.json`, Discord (`DISCORD_TOKEN`,
-`DISCORD_GUILD_ID`) and GitHub (`GITHUB_TOKEN`) for the numbers once an hour
+The timer asks Discord (`DISCORD_TOKEN`, `DISCORD_GUILD_ID`) and GitHub
+(`GITHUB_TOKEN`) for the numbers once an hour. The cards written are the
+downloads of every release's card images, `ZyperOS-v<version>-<id>.img.xz`
+for each device in `config/devices` (`src/gen/devices.js`'s
+`RELEASE_IMAGES`), a test card's release (`test/...`) left out; a page
+GitHub did not answer leaves the number before. The timer
 and keeps them in the `settings` table (`community`). A picture is drawn
 only from what is kept, so it never waits for them; a number not known yet,
 such as Discord's on the try-out, is a dash. Each PNG is kept in R2
