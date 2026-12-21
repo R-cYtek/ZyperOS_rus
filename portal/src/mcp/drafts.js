@@ -62,7 +62,7 @@ async function changeCard(env, d) {
   const body = merge ? html`<div class="twoitems"><p><b>#${a.id}</b> ${item(a.id)}</p><p class="arrow">${px("merge")} ${tr("goes into")}</p><p><b>#${a.into}</b> ${item(a.into)}</p></div><p class="small" style="margin:0">${tr("Its votes and followers move to #{into}.", { into: a.into })}</p>`
     : html`${long.map(([label, v]) => html`<p class="lbl">${tr("{label}: every word that will run", { label: tr(label) })}</p><blockquote class="exact">${VISIBLE(v)}</blockquote>`)}`;
   return html`<article class="chg"><div class="hd"><span class="tooltile sm">${px(GLYPH[d.tool] || "term")}</span><div><p class="act">${act}</p><p class="item">${merge ? tr("Two items") : Number.isInteger(a.id) ? item(a.id) : tr("A new post")}</p></div></div>
-<div class="bd">${body}${short.map(([label, v]) => html`<p class="small" style="margin:0">${tr(label)}: ${VISIBLE(v)}</p>`)}<p class="by">${px("term")} ${tr("Drafted by the tool {name}", { name: toolName(d.client) })}</p></div></article>`;
+<div class="bd">${body}${short.map(([label, v]) => html`<p class="small" style="margin:0">${tr(label)}: ${VISIBLE(v)}</p>`)}${d.why ? html`<p class="small" style="margin:0">${tr("Why: {why}", { why: VISIBLE(d.why) })}</p>` : ""}<p class="by">${px("term")} ${tr("Drafted by the tool {name}", { name: toolName(d.client) })}</p></div></article>`;
 }
 
 // Run one waiting draft of this person; edited: new text for its text fields;
@@ -93,6 +93,7 @@ function draftRow(d, many) {
   const a = JSON.parse(d.args), { f } = changeFields(d.tool, a);
   const edit = (TEXT[d.tool] || []).filter(k => a[k] !== undefined), editing = new Set(edit.map(k => EDIT[k]));
   return html`<div class="draft" id="${"draft" + d.id}"><p><b>${rowAct(d, a)}</b></p>
+${d.why ? html`<p class="small">${toolName(d.client)}: ${VISIBLE(d.why)}</p>` : ""}
 ${f.filter(x => !x[2] && x[0] !== "Item" && x[0] !== "Into").map(([label, v]) => html`<p class="small">${tr(label)}: ${VISIBLE(v)}</p>`)}
 ${f.filter(x => x[2] && !editing.has(x[0])).map(([label, v]) => html`<p class="lbl">${tr(label)}</p><blockquote class="exact">${VISIBLE(v)}</blockquote>`)}
 ${edit.map(k => html`<label for="${k + d.id}">${tr(EDIT[k])}</label><textarea id="${k + d.id}" name="${`${k}:${d.id}`}" class="short" maxlength="${LIMIT[k]}">${a[k] || ""}</textarea>`)}
@@ -126,18 +127,20 @@ export async function draftsAnswer(req, env, ctx) {
   const p = await currentPerson(req, env);
   if (!p) return notFound();
   const f = await req.formData();
+  // From a card in To review (ZyperBot's step as its main button): back there
+  const to = f.get("back") === "inbox" ? "/board/inbox" : "/board/inbox/sessions";
   const [what, list] = String(f.get("action") || "").split(":");
   const ids = String(list || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0).sort((x, y) => x - y);
-  if (!ids.length || ids.length > 50 || !["approve", "drop", "all"].includes(what) || (what !== "all" && ids.length > 1)) return done("/board/inbox/sessions", "not-done");
+  if (!ids.length || ids.length > 50 || !["approve", "drop", "all"].includes(what) || (what !== "all" && ids.length > 1)) return done(to, "not-done");
   if (what === "drop") {
     await env.DB.prepare("UPDATE mcp_drafts SET status = 'dropped' WHERE id = ? AND person_id = ? AND status = 'waiting'").bind(ids[0], p.id).run();
-    return done("/board/inbox/sessions", "saved");
+    return done(to, "saved");
   }
   for (const id of ids) {
     const edited = Object.fromEntries(Object.keys(EDIT).map(k => [k, f.get(`${k}:${id}`)]).filter(([, v]) => typeof v === "string"));
-    if (!(await runDraft(env, ctx, p, id, edited)).ok) return done("/board/inbox/sessions", "not-done");
+    if (!(await runDraft(env, ctx, p, id, edited)).ok) return done(to, "not-done");
   }
-  return done("/board/inbox/sessions", "saved");
+  return done(to, "saved");
 }
 
 // One draft's page, opened from the tool's link: every word, then Approve

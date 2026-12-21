@@ -78,5 +78,13 @@
  "{n} shout-outs wait (one a day for each person).": {
   "one": "1 shout-out waits (one a day for each person).",
   "other": "{n} shout-outs wait (one a day for each person)."
+ },
+ "{n} posts wait for ZyperBot (the oldest has waited {age}).": {
+  "one": "1 post waits for ZyperBot (the oldest has waited {age}).",
+  "other": "{n} posts wait for ZyperBot (the oldest has waited {age})."
+ },
+ "No answer after {n} days.": {
+  "one": "No answer after 1 day.",
+  "other": "No answer after {n} days."
  }
 }

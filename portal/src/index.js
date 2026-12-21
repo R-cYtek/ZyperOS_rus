@@ -49,6 +49,8 @@ import * as readme from "./readme.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { discordPost } from "./discordpost.js";
 import { translateRequest, translatePending } from "./translate.js";
+import * as zyperbot from "./zyperbot.js";
+import { reviewStates } from "./zyperbot-queue.js";
 
 const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
@@ -93,6 +95,8 @@ const ROUTES = [
   ["GET", /^\/board\/inbox\/(\d+)\/merge\/(\d+)$/, (req, env, ctx, m, url) => maint.mergeConfirm(req, env, Number(m[0]), Number(m[1]), url)],
   ["POST", /^\/board\/inbox\/(\d+)\/merge\/(\d+)$/, (req, env, ctx, m) => maint.merge(req, env, ctx, Number(m[0]), Number(m[1]))],
   ["POST", /^\/board\/inbox\/(\d+)\/block$/, (req, env, ctx, m) => maint.block(req, env, ctx, Number(m[0]))],
+  // ZyperBot's Review again (src/zyperbot.js)
+  ["POST", /^\/board\/inbox\/(\d+)\/zyperbot$/, (req, env, ctx, m) => zyperbot.againRoute(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
@@ -228,7 +232,12 @@ const board = {
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);
-      if (person && person.roles.has("mod")) waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status = 'new' OR (close_ask IS NOT NULL AND status IN ('new', 'accepted', 'progress'))").first()).n;
+      // New posts ready for review (ZyperBot's first: src/zyperbot-queue.js), and asks to close
+      if (person && person.roles.has("mod")) {
+        const states = await reviewStates(env);
+        waiting = [...states.values()].filter(s => s.state === "review").length
+          + (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE close_ask IS NOT NULL AND status IN ('accepted', 'progress')").first()).n;
+      }
       // and a maintainer's own session drafts
       if (person && person.roles.has("maint")) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
       // A signed-in person reads the Board in their own language on every
@@ -271,6 +280,8 @@ const board = {
   async scheduled(event, env, ctx) {
     await discord.tellPending(env).catch(e => console.error("review notice", e.message));
     await translatePending(env).catch(e => console.error("translate", e.message));
+    // ZyperBot reads what is in English now (src/zyperbot.js)
+    await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
     const at = new Date(event.scheduledTime || Date.now());
     await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
     if (at.getUTCHours() !== 9 || at.getUTCMinutes() >= 15) return;
@@ -286,6 +297,8 @@ const board = {
       env.DB.prepare("DELETE FROM mcp_sessions WHERE last_at < ?").bind(t - 30 * 86400000),
       env.DB.prepare("DELETE FROM mcp_elicits WHERE created_at < ?").bind(t - 86400000),
       env.DB.prepare("DELETE FROM mcp_drafts WHERE status != 'waiting' AND created_at < ?").bind(t - 90 * 86400000),
+      // ZyperBot's failed tries count for a day (src/zyperbot.js); a post's stay while it is New
+      env.DB.prepare("DELETE FROM bot_tries WHERE created_at < ? AND request_id NOT IN (SELECT id FROM requests WHERE status = 'new')").bind(t - 86400000),
     ]);
     await indexMissing(env);
     await env.DB.prepare("DELETE FROM hits WHERE until < ?").bind(Date.now()).run();
