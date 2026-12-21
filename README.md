@@ -275,6 +275,7 @@ ZyperOS stands on other people's work:
 | **[plorpOS](https://github.com/thwonp/plorpOS)** by Thwonp | The DSperate libretro wrapper and the FAKE-08 patches |
 | **[Deadstation Portable](https://github.com/tyrannotorus/emulator-deadstation-portable)** by tyrannotorus | Four of its ARM64 speedups in the PSP core: the JIT's block layout, more of the VFPU compiled, the VFPU's dot product in NEON and two vertices a loop in the vertex decoder |
 | **congusbongus** (Napping on a Cloud), **Zane Little Music** (Apple Cider, Hush Hamlet), **HydroGene** (Truth), **Spring Spring** (Scheatt), **TAD** (Ice Cave), **John Oestmann** (Starfall Island), **nene** (Leap), **LordZintick** (The Arplands) and **Joth** (Bossa Nova) | The free 8-bit tracks a fresh card plays as its menu music, all given away under CC0 on [OpenGameArt](https://opengameart.org) |
+| **Sean B. Moore** (Glyphans, guitars by Stephen Rebl) | A menu music track from the ZyperOS community, under CC BY 4.0 on [OpenGameArt](https://opengameart.org/content/glyphans) |
 | **The libretro core authors**, ScummVM's, YabaSanshiro's and FreeJ2ME-Plus's among them | The emulators that do the real work, each under its own license |
 | **[OpenBOR](https://github.com/DCurrent/openbor)**, by Senile Team and the OpenBOR Team | The OpenBOR shelf |
 | **Eclipse Temurin** (OpenJDK) and **DejaVu Sans** | The Java runtime and the font J2ME games run with |
