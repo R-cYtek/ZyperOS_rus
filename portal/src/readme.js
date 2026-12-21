@@ -8,6 +8,8 @@
 //   /board/readme-community.png, /board/readme-community-dark.png
 //     (1280 x 230): card images written, people on Discord, GitHub stars
 //     and contributors
+//   /board/readme-community-<cards|discord|stars|contributors>(-dark).png
+//     (305 x 230): one of those tiles alone, so each is its own link
 //
 // The community's numbers come from the README's Downloads badge, Discord
 // and GitHub. The timer asks for them once an hour (refreshCommunity) and
@@ -302,12 +304,16 @@ function tileArt(thing, x) {
   const a = COMMUNITY_ART[thing];
   return `<image x="${x + ART_X + Math.round((ART_W - a.w) / 2)}" y="${Math.round((CH - a.h) / 2)}" width="${a.w}" height="${a.h}" image-rendering="optimizeSpeed" href="${a.href}"/>`;
 }
-export function communitySvg(n, theme = "light") {
+// One tile alone (only: a key of COMMUNITY_TILES) is the README's own picture
+// for that card, so each card is its own link there
+export const COMMUNITY_TILES = ["cards", "discord", "stars", "contributors"];
+export function communitySvg(n, theme = "light", only = null) {
   const c = THEMES[theme] || THEMES.light;
-  const tiles = [[typeof n.cards === "string" ? n.cards : short(n.cards), "Cards written", "sd"],
+  const all = [[typeof n.cards === "string" ? n.cards : short(n.cards), "Cards written", "sd"],
     [short(n.discord), "On Discord", "discord"], [short(n.stars), "GitHub stars", "star"],
     [short(n.contributors), "Contributors", "paw"]];
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${CW}" height="${CH}" viewBox="0 0 ${CW} ${CH}">
+  const tiles = only ? [all[COMMUNITY_TILES.indexOf(only)]] : all, w = only ? TILE : CW;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${CH}" viewBox="0 0 ${w} ${CH}">
 <g font-family="Lexend">
 ${tiles.map(([value, label, thing], i) => {
     const x = i * (TILE + TGAP), [, main, k] = String(value || "–").match(/^(.*?)(k?)$/);
@@ -332,6 +338,7 @@ export async function communityJson(env) {
     200, { "cache-control": "public, max-age=3600" });
 }
 
-export async function communityImage(env, ctx, theme) {
-  return picture(env, ctx, `community-${theme}`, communitySvg(await communityNumbers(env.DB), theme));
+export async function communityImage(env, ctx, theme, only = null) {
+  return picture(env, ctx, only ? `community-${only}-${theme}` : `community-${theme}`,
+    communitySvg(await communityNumbers(env.DB), theme, only));
 }

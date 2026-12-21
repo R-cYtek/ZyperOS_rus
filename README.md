@@ -22,10 +22,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tarikbc/ZyperOS/stargazers"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-dark.png">
-    <img src="https://zyperos.com/board/readme-community.png" width="100%" alt="ZyperOS's community now: card images written, people on the Discord, GitHub stars and contributors">
-  </picture></a>
+  <a href="https://zyperos.com/download/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-cards-dark.png"><img src="https://zyperos.com/board/readme-community-cards.png" width="24%" alt="Card images written from every release"></picture></a>
+  <a href="https://discord.gg/Ust8sE22Tm"><picture><source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-discord-dark.png"><img src="https://zyperos.com/board/readme-community-discord.png" width="24%" alt="People on the ZyperOS Discord"></picture></a>
+  <a href="https://github.com/tarikbc/ZyperOS"><picture><source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-stars-dark.png"><img src="https://zyperos.com/board/readme-community-stars.png" width="24%" alt="GitHub stars"></picture></a>
+  <a href="https://github.com/tarikbc/ZyperOS/graphs/contributors"><picture><source media="(prefers-color-scheme: dark)" srcset="https://zyperos.com/board/readme-community-contributors-dark.png"><img src="https://zyperos.com/board/readme-community-contributors.png" width="24%" alt="Contributors"></picture></a>
 </p>
 <p align="center"><sub>Counted each hour: the card images written from every release, the people on <a href="https://discord.gg/Ust8sE22Tm">the Discord</a>, and the stars and contributors here. Like ZyperOS? A star at the top of this page helps other people find it.</sub></p>
 
@@ -267,11 +267,13 @@ ZyperOS stands on other people's work:
 |---|---|
 | **Eric Reinsmidt** | [TortOS](https://github.com/ericreinsmidt/TortOS), [TortOS Installer](https://github.com/ericreinsmidt/TortOS-Installer), [plastron](https://github.com/ericreinsmidt/plastron) and [Diatom](https://github.com/ericreinsmidt/diatom), where ZyperOS's launcher, installer, Linux and emulator started. His code in ZyperOS keeps his copyright and notices. |
 | **[ROCKNIX](https://github.com/ROCKNIX/distribution)** | The RK3326 kernel patches, the Pixel 2's, the R36S's and the BatleXP G350's device trees, the U-Boot setup and the DDR clock driver |
+| **[ArkOS](https://github.com/christianhaitian/arkos)** by christianhaitian | The Powkiddy RGB20S's screen driver, from [ArkOS's kernel](https://github.com/christianhaitian/linux) |
 | **Allwinner**, through **Creality**'s [Sonic Pad SDK](https://github.com/CrealityTech/sonic_pad_os) | The A133's Linux and its drivers, which the TrimUI Brick and the Smart Pro run on |
 | **[Knulli](https://github.com/knulli-cfw/knulli-linux)** | The copies of TrimUI's GPU libraries and Wi-Fi firmware that ZyperOS Installer puts on their cards |
 | **[PocketForge](https://github.com/pocketforge-os/gpu-km-tsp)** | The A133 port of the GPU's DDK 1.19 kernel driver |
 | **[PortMaster](https://portmaster.games)** | The ports and the runtimes they run on |
 | **[plorpOS](https://github.com/thwonp/plorpOS)** by Thwonp | The DSperate libretro wrapper and the FAKE-08 patches |
+| **[Deadstation Portable](https://github.com/tyrannotorus/emulator-deadstation-portable)** by tyrannotorus | Four of its ARM64 speedups in the PSP core: the JIT's block layout, more of the VFPU compiled, the VFPU's dot product in NEON and two vertices a loop in the vertex decoder |
 | **congusbongus** (Napping on a Cloud), **Zane Little Music** (Apple Cider, Hush Hamlet), **HydroGene** (Truth), **Spring Spring** (Scheatt), **TAD** (Ice Cave), **John Oestmann** (Starfall Island), **nene** (Leap), **LordZintick** (The Arplands) and **Joth** (Bossa Nova) | The free 8-bit tracks a fresh card plays as its menu music, all given away under CC0 on [OpenGameArt](https://opengameart.org) |
 | **The libretro core authors**, ScummVM's, YabaSanshiro's and FreeJ2ME-Plus's among them | The emulators that do the real work, each under its own license |
 | **[OpenBOR](https://github.com/DCurrent/openbor)**, by Senile Team and the OpenBOR Team | The OpenBOR shelf |
