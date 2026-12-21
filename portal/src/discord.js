@@ -4,8 +4,10 @@
 // best-effort, and with no DISCORD_GUILD_ID (the try-out) it does nothing.
 import { html, done } from "./http.js";
 import { now } from "./db.js";
+import { reviewStates } from "./zyperbot-queue.js";
 import { currentPerson } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
+import { tr } from "./i18n.js";
 
 const DAY = 86400000;
 // The ranks that get a role (Pup and Barker stay off the member list)
@@ -177,13 +179,13 @@ export async function discordPage(req, env) {
   if (!p || !p.roles.has("maint")) return notFound();
   const map = await getSetting(env.DB, "discord_roles");
   const waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM shouts WHERE sent_at IS NULL").first()).n;
-  return page({ title: "Discord", person: p, crumb: "Discord", body: html`<h1>Zyper on Discord</h1>
-${ready(env) ? "" : html`<p class="sub">This Board has no Discord server set, so nothing here goes to Discord.</p>`}
-<section class="box"><h2>Roles</h2><p class="small">${map ? `Made: ${ROLES.map(r => r[0]).join(", ")}, and the season role.` : "Not made yet."} Zyper gives one rank role from Fetcher up, and the season role to the season's top 3. Zyper's own role must sit above them in Server Settings, Roles.</p>
-<form method="post" action="/board/discord/roles"><button class="btn${map ? "" : " pri"}">${map ? "Check the roles" : "Make the roles"}</button></form></section>
-<section class="box"><h2>The welcome post</h2><p class="small">Zyper posts it in the channel you name and pins it.</p><pre class="welcome">${WELCOME(env.ORIGIN)}</pre>
-<form method="post" action="/board/discord/welcome" class="row2"><label for="ch">Channel id</label><input id="ch" name="channel" inputmode="numeric" pattern="[0-9]{17,20}" required><button class="btn">Post and pin it</button></form></section>
-<p class="small">${waiting === 1 ? "1 shout-out waits" : `${waiting} shout-outs wait`} (one a day for each person).</p>` });
+  return page({ title: "Discord", person: p, crumb: "Discord", body: html`<h1>${tr("Zyper on Discord")}</h1>
+${ready(env) ? "" : html`<p class="sub">${tr("This Board has no Discord server set, so nothing here goes to Discord.")}</p>`}
+<section class="box"><h2>${tr("Roles")}</h2><p class="small">${map ? tr("Made: {names}, and the season role.", { names: ROLES.map(r => r[0]).join(", ") }) : tr("Not made yet.")} ${tr("Zyper gives one rank role from Fetcher up, and the season role to the season's top 3. Zyper's own role must sit above them in Server Settings, Roles.")}</p>
+<form method="post" action="/board/discord/roles"><button class="btn${map ? "" : " pri"}">${map ? tr("Check the roles") : tr("Make the roles")}</button></form></section>
+<section class="box"><h2>${tr("The welcome post")}</h2><p class="small">${tr("Zyper posts it in the channel you name and pins it.")}</p><pre class="welcome">${WELCOME(env.ORIGIN)}</pre>
+<form method="post" action="/board/discord/welcome" class="row2"><label for="ch">${tr("Channel id")}</label><input id="ch" name="channel" inputmode="numeric" pattern="[0-9]{17,20}" required><button class="btn">${tr("Post and pin it")}</button></form></section>
+<p class="small">${tr("{n} shout-outs wait (one a day for each person).", { n: waiting })}</p>` });
 }
 export async function makeRolesRoute(req, env) {
   const p = await currentPerson(req, env);
@@ -215,8 +217,12 @@ export async function tellPending(env) {
   const db = env.DB, t = now();
   const seen = Number((await db.prepare("SELECT value FROM settings WHERE key = 'inbox_seen_at'").first() || {}).value || 0);
   const prSeen = Number((await db.prepare("SELECT value FROM settings WHERE key = 'prs_seen_at'").first() || {}).value || 0);
+  // A post counts from when it is ready for review: after ZyperBot's look
+  // (src/zyperbot-queue.js), or at once when ZyperBot is off
+  const states = await reviewStates(env);
   const posts = (await db.prepare(`SELECT r.id, r.kind, r.title, r.handheld, COALESCE(p.name, r.origin_name, 'someone') AS who FROM requests r LEFT JOIN people p ON p.id = r.person_id
-    WHERE r.status = 'new' AND r.review_told_at IS NULL AND r.created_at <= ? AND r.created_at > ? ORDER BY r.created_at LIMIT 20`).bind(t - HOUR, seen).all()).results;
+    WHERE r.status = 'new' AND r.review_told_at IS NULL ORDER BY r.created_at LIMIT 200`).all()).results
+    .filter(r => { const s = states.get(r.id); return s && s.state === "review" && s.at <= t - HOUR && s.at > seen; }).slice(0, 20);
   const prs = (await db.prepare(`SELECT number, title, author_login FROM unlinked_prs WHERE dismissed = 0 AND told_at IS NULL AND created_at <= ? AND created_at > ? ORDER BY created_at LIMIT 20`)
     .bind(t - HOUR, prSeen).all()).results;
   if (!posts.length && !prs.length) return;

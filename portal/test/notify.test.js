@@ -91,3 +91,43 @@ describe("the bell", () => {
     expect(await (await call("/board", { cookie: c })).text()).not.toContain('class="count-dot"');
   });
 });
+
+// Each person reads an update in their own language (people.lang); the
+// stored text stays English
+describe("in the reader's language", () => {
+  const READY = "Ready to test in {v}. Install it, then tell us if it works.";
+  it("Zyper's message, the email and the bell", async () => {
+    const { trIn } = await import("../src/i18n.js");
+    const d = await person("dario", { email: "d@example.com" }); await ident(d, "email", "d@example.com");
+    const s = await person("sami"); await ident(s, "discord", "123");
+    await env.DB.prepare("UPDATE people SET lang = ? WHERE id = ?").bind("de", d).run();
+    await env.DB.prepare("UPDATE people SET lang = ? WHERE id = ?").bind("pt-BR", s).run();
+    const id = await request({ title: "Black screen after sleep", status: "accepted" });
+    const text = trIn("en", READY, { v: "1.1.2-rc.4" });
+    await run(ctx => notify(E(), ctx, id, text, { to: [d, s] }));
+    const pt = trIn("pt-BR", READY, { v: "1.1.2-rc.4" }), de = trIn("de", READY, { v: "1.1.2-rc.4" });
+    expect(pt).not.toBe(text);
+    // Zyper's messages escape Discord's marks (the "-" in a version)
+    expect(dms).toEqual([{ channel: "dm123", content: `${pt.replace("1.1.2-rc.4", "1.1.2\\-rc.4")}\nhttps://zyperos.com/board/${id}` }]);
+    expect(box.sent[0].text.startsWith(de)).toBe(true);
+    expect(box.sent[0].text).toContain(trIn("de", "To stop these messages: {link}", { link: "https://zyperos.com/board/me" }));
+    expect((await env.DB.prepare("SELECT text FROM updates WHERE person_id = ?").bind(s).first()).text).toBe(text);
+  });
+  it("a reporter from Zyper's Discord forms, in the language they wrote in", async () => {
+    const { trIn } = await import("../src/i18n.js");
+    const id = await request({ status: "accepted", origin_provider: "discord", origin_id: "123456789012345678" });
+    await env.DB.prepare("UPDATE requests SET person_id = NULL, origin_provider = 'discord', origin_id = '123456789012345678', lang = 'es' WHERE id = ?").bind(id).run();
+    await run(ctx => notify(E(), ctx, id, "Accepted. Your request is on the board now.", { origin: true }));
+    expect(dms).toHaveLength(1);
+    expect(dms[0].content.startsWith(trIn("es", "Accepted. Your request is on the board now."))).toBe(true);
+    expect(dms[0].content).toContain(trIn("es", "Sign in to the Board with Discord to follow it, or to turn these messages off: {link}", { link: "https://zyperos.com/board/signin" }));
+  });
+  it("the bell's page, in the page's language", async () => {
+    const { trIn } = await import("../src/i18n.js");
+    const [c, p] = await signedIn("sami");
+    const id = await request({ status: "accepted" });
+    await run(ctx => notify(E(), ctx, id, trIn("en", "{name} is working on it.", { name: "Kai" }), { to: p }));
+    const t = await (await call("/board/updates", { cookie: c + "; zy_lang=ja" })).text();
+    expect(t).toContain(`<b>${trIn("ja", "{name} is working on it.", { name: "Kai" })}</b>`);
+  });
+});
