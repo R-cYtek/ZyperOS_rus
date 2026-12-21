@@ -440,7 +440,7 @@ static v3 shade(filt f, int dx, int dy, v2 scale, float strength)
 			const float RATIO = 1.0f - ratio[k], ALPHA = 1.0f - opacity[k] * strength;
 			float tl = iv[k] * floorf(p[k]), br = iv[k] * ceilf(p[k]);
 			float t_tl = floorf(tl), t_br = floorf(br), ftl = fractf(tl), fbr = fractf(br);
-			float a_tl = mixf(RATIO - ftl + ALPHA * (1.0f - RATIO), ALPHA * (1.0f - RATIO), stepf(RATIO, ftl));
+			float a_tl = mixf(RATIO - ftl + ALPHA * (1.0f - RATIO), ALPHA * (1.0f - ftl), stepf(RATIO, ftl));
 			float a_br = mixf(fbr, RATIO + ALPHA * (fbr - RATIO), stepf(RATIO, fbr));
 			float w = mixf(a_br / (a_tl + a_br), 1.0f, stepf(t_br, t_tl));
 			float ff = (fbr + clampf(RATIO - ftl, 0.0f, 1.0f)) * s[k];

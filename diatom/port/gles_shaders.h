@@ -114,7 +114,14 @@ static const char *SHIMMERLESS_SHADER =
  * screen pixel is what it covers, by area: the band stays the same width
  * however the picture is scaled, and nothing shimmers. One texture read.
  * `ratio` and `opacity` are vec2s, across and down: with nothing across it is
- * scanlines; with both, an LCD's grid. */
+ * scanlines; with both, an LCD's grid.
+ *
+ * Changed from the original: a pixel that starts inside a band (a_tl where
+ * RATIO <= ftl) counts what is left of the band, 1 - ftl, not the band's
+ * whole width. The whole width gave the pixel before it up to three times
+ * its share of the color, so where the factor is not whole the grid's edges
+ * took their neighbor's color, some more than others. With it every pixel is
+ * the area's own mix (make check-screenfx). */
 #define GRID_SHADER_SRC(ratio, alpha, light) \
 	"#version 300 es\n" \
 	"precision highp float;\n" \
@@ -126,7 +133,7 @@ static const char *SHIMMERLESS_SHADER =
 	"	vec2 tl = u_inv * floor(px), br = u_inv * ceil(px);\n" \
 	"	vec2 t_tl = floor(tl), t_br = floor(br);\n" \
 	"	vec2 ftl = fract(tl), fbr = fract(br);\n" \
-	"	vec2 a_tl = mix(RATIO - ftl + ALPHA * (1.0 - RATIO), ALPHA * (1.0 - RATIO), step(RATIO, ftl));\n" \
+	"	vec2 a_tl = mix(RATIO - ftl + ALPHA * (1.0 - RATIO), ALPHA * (1.0 - ftl), step(RATIO, ftl));\n" \
 	"	vec2 a_br = mix(fbr, RATIO + ALPHA * (fbr - RATIO), step(RATIO, fbr));\n" \
 	"	vec2 w = mix(a_br / (a_tl + a_br), vec2(1.0), step(t_br, t_tl));\n" \
 	"	vec2 f = (fbr + clamp(RATIO - ftl, 0.0, 1.0)) * u_scale;\n" \
@@ -142,9 +149,8 @@ static const char *SHIMMERLESS_SHADER =
 	GRID_SHADER_SRC(ratio, "const vec2 ALPHA = 1.0 - " opacity ";\n", "")
 /* Under 100% strength the band is that much as dark: OPACITY times
  * u_strength, 0 to 1. The band's width stays, so nothing shimmers at any
- * strength, and at 0 nothing is dark and the weights are the box filter's -
- * Sharp-Shimmerless, but for a pixel that starts inside a band, where the
- * original counts the band's whole width. Still one texture read. */
+ * strength, and at 0 nothing is dark and the weights are the box filter's:
+ * Sharp-Shimmerless. Still one texture read. */
 #define GRID_SHADER_SOFT(ratio, opacity) \
 	GRID_SHADER_SRC(ratio, "uniform float u_strength;\n" \
 	                "#define ALPHA (1.0 - " opacity " * u_strength)\n", "")
