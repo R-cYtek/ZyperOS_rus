@@ -104,6 +104,7 @@ const ROUTES = [
   ["POST", /^\/board\/discord\/welcome$/, (req, env) => discord.welcomeRoute(req, env)],
   ["GET", /^\/board\/inbox\/sessions$/, (req, env) => drafts.draftsPage(req, env)],
   ["GET", /^\/board\/inbox\/sessions\/(\d+)\/approve$/, (req, env, ctx, m) => drafts.approvePage(req, env, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/sessions$/, (req, env, ctx) => drafts.draftsAnswer(req, env, ctx)],
   ["POST", /^\/board\/inbox\/sessions\/(\d+)$/, (req, env, ctx, m) => drafts.draftAnswer(req, env, ctx, Number(m[0]))],
   ["GET", /^\/board\/oauth\/authorize$/, (req, env, ctx, m, url) => consent.consentPage(req, env, url)],
   ["POST", /^\/board\/oauth\/authorize$/, (req, env) => consent.consentAnswer(req, env)],
