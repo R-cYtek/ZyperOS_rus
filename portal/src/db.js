@@ -18,6 +18,10 @@ const LOOKS = { 0: "o", 1: "l", 2: "z", 3: "e", 5: "s", 7: "t", 8: "b",
   "α": "a", "β": "b", "γ": "y", "ε": "e", "ζ": "z", "η": "n", "ι": "i", "κ": "k", "ν": "v", "ο": "o", "ρ": "p", "τ": "t", "υ": "y", "χ": "x",
   "օ": "o", "ս": "u", "ց": "g", "հ": "h", "ո": "n", "ყ": "y",
   "ʙ": "b", "ʏ": "y", "ᴘ": "p", "ᴇ": "e", "ʀ": "r", "ᴛ": "t", "ᴏ": "o", "ᴢ": "z", "ɡ": "g", "ı": "i" };
+// Cherokee and Lisu capitals that look like Latin ones, in both cases
+for (const [c, l] of Object.entries({ "Ꭺ": "a", "Ᏼ": "b", "Ꮯ": "c", "Ꭼ": "e", "Ꮐ": "g", "Ꮋ": "h", "Ꭻ": "j", "Ꮶ": "k", "Ꮮ": "l", "Ꮇ": "m", "Ꮻ": "o", "Ꮲ": "p", "Ꭱ": "r", "Ꮪ": "s", "Ꭲ": "t", "Ꮩ": "v", "Ꮃ": "w", "Ꭹ": "y", "Ꮓ": "z",
+  "ꓮ": "a", "ꓐ": "b", "ꓚ": "c", "ꓓ": "d", "ꓰ": "e", "ꓝ": "f", "ꓖ": "g", "ꓧ": "h", "ꓲ": "i", "ꓙ": "j", "ꓗ": "k", "ꓡ": "l", "ꓟ": "m", "ꓠ": "n", "ꓳ": "o", "ꓑ": "p", "ꓣ": "r", "ꓢ": "s", "ꓔ": "t", "ꓴ": "u", "ꓦ": "v", "ꓪ": "w", "ꓫ": "x", "ꓬ": "y", "ꓜ": "z" }))
+  LOOKS[c] = LOOKS[c.toLowerCase()] = l;
 function plain(s) {
   const letters = [...String(s || "").normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFKC").toLowerCase()].map(c => LOOKS[c] || c).filter(c => /\p{L}/u.test(c));
   const latin = letters.filter(c => c >= "a" && c <= "z").join("");

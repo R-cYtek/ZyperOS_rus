@@ -10,9 +10,13 @@ CREATE TABLE bot_reviews (
   into_id INTEGER,
   close_reason TEXT,
   needs TEXT,
+  -- the items it named for the maintainer to look at (ids, comma between)
+  related TEXT,
   -- why it could not review the post, or could not act on its answer
   error TEXT,
   model TEXT,
+  -- its rounds: searches, then the answer
+  calls INTEGER,
   input_tokens INTEGER,
   output_tokens INTEGER,
   -- US dollars x 1,000,000, from the model's price per token
