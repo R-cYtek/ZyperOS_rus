@@ -147,12 +147,14 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
   });
   it("nobody else carries its name", async () => {
     const [c, id] = await signedIn("sami");
-    for (const name of ["ZyperBot", "zyper bot", "Ｚｙｐｅｒ-Ｂｏｔ", "ZуperBоt", "Zyper B0t", "Zypérbot", "Zყperbօt", "ℤyperBot", "Zyper_Bot!"]) {
+    for (const name of ["ZyperBot", "zyper bot", "Ｚｙｐｅｒ-Ｂｏｔ", "ZуperBоt", "Zyper B0t", "Zypérbot", "Zყperbօt", "ℤyperBot", "Zyper_Bot!", "Zурerbоt", "Zʏᴘᴇʀʙᴏᴛ", "Zℽ⍴erb⍺t", "Zᏺᏸerbot"]) {
       await call("/board/me/name", { method: "POST", cookie: c, form: { name } });
       expect((await one("SELECT name FROM people WHERE id = ?", id)).name).toBe("sami");
     }
-    await call("/board/me/name", { method: "POST", cookie: c, form: { name: "Zyper fan" } });
-    expect((await one("SELECT name FROM people WHERE id = ?", id)).name).toBe("Zyper fan");
+    for (const name of ["Zyper fan", "张三李四王五赵六", "Иван Петров", "Tarik 李"]) {
+      await call("/board/me/name", { method: "POST", cookie: c, form: { name } });
+      expect((await one("SELECT name FROM people WHERE id = ?", id)).name).toBe(name);
+    }
     const { createPerson } = await import("../src/db.js");
     expect((await one("SELECT name FROM people WHERE id = ?", await createPerson(env.DB, { name: "ZyperBot" }))).name).toBe("New member");
   });

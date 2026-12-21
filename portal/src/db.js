@@ -8,12 +8,21 @@ export const now = () => Date.now();
 const viaTool = () => { const v = context().via; return v ? String(v).slice(0, 40) : null; };
 
 // Names only the Board's own accounts carry (ZyperBot, src/zyperbot.js), so
-// nobody passes for it. A positive rule, for look-alikes of any script: the
-// name's plain letters (no case, width or accents; digits read as the letters
-// they look like; every other letter, space and mark dropped) may not come
-// within 2 edits of a reserved name
-const DIGIT = { 0: "o", 1: "l", 2: "z", 3: "e", 5: "s", 7: "t", 8: "b" };
-const plain = s => String(s || "").normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFKC").toLowerCase().replace(/[0-9]/g, d => DIGIT[d] || d).replace(/[^a-z]/g, "");
+// nobody passes for it. Read without case, width or accents, with the letters
+// and digits that look like Latin ones read as those; then the Latin letters
+// may not come within 2 edits of a reserved name, where each other letter in
+// a name that mixes Latin with another script counts as one edit (a
+// look-alike the table misses still costs no more than a typo)
+const LOOKS = { 0: "o", 1: "l", 2: "z", 3: "e", 5: "s", 7: "t", 8: "b",
+  "а": "a", "в": "b", "е": "e", "ё": "e", "з": "z", "і": "i", "ј": "j", "к": "k", "м": "m", "н": "h", "о": "o", "р": "p", "с": "c", "ѕ": "s", "т": "t", "у": "y", "х": "x", "ь": "b", "ԛ": "q", "ԝ": "w",
+  "α": "a", "β": "b", "γ": "y", "ε": "e", "ζ": "z", "η": "n", "ι": "i", "κ": "k", "ν": "v", "ο": "o", "ρ": "p", "τ": "t", "υ": "y", "χ": "x",
+  "օ": "o", "ս": "u", "ց": "g", "հ": "h", "ո": "n", "ყ": "y",
+  "ʙ": "b", "ʏ": "y", "ᴘ": "p", "ᴇ": "e", "ʀ": "r", "ᴛ": "t", "ᴏ": "o", "ᴢ": "z", "ɡ": "g", "ı": "i" };
+function plain(s) {
+  const letters = [...String(s || "").normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFKC").toLowerCase()].map(c => LOOKS[c] || c).filter(c => /\p{L}/u.test(c));
+  const latin = letters.filter(c => c >= "a" && c <= "z").join("");
+  return { latin, other: latin ? letters.length - latin.length : 0 };
+}
 function edits(a, b) {
   let row = [...Array(b.length + 1).keys()];
   for (let i = 1; i <= a.length; i++) {
@@ -23,7 +32,7 @@ function edits(a, b) {
   }
   return row[b.length];
 }
-export const reservedName = name => { const p = plain(name); return ["zyperbot"].some(r => edits(p, r) <= 2); };
+export const reservedName = name => { const { latin, other } = plain(name); return ["zyperbot"].some(r => edits(latin, r) - other <= 2); };
 // own: the Board's own account, the one place a reserved name is given
 export async function createPerson(db, { name, email = null, discordCreatedAt = null, own = false }) {
   if (!own && reservedName(name)) name = "New member";
