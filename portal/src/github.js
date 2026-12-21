@@ -7,6 +7,7 @@ import { json } from "./http.js";
 import { now, addEvent, putSetting } from "./db.js";
 import { touch } from "./claims.js";
 import { notify } from "./notify.js";
+import { en } from "./i18n.js";
 
 const LINK = /^\s*(fixes|part of)\s+(?:https?:\/\/)?zyperos\.com\/board\/(\d+)\b/gim;
 export function parseLinks(body) {
@@ -111,13 +112,13 @@ async function advance(env, ctx, id, rels, cache) {
     if (all) { if (x.pre) rc = x.tag; else fin = x.tag; }
   }
   if (fin) {
-    if (await moveIf(db, id, "released", ["accepted", "progress", "ready"], `Released in ${label(fin)}`, { released_in: label(fin), ready_in: r.ready_in || (rc && cmp(rc, fin) < 0 ? label(rc) : null) })) {
-      await notify(env, ctx, id, `Released in ${label(fin)}.`, { to: "followers", origin: true });
+    if (await moveIf(db, id, "released", ["accepted", "progress", "ready"], en("Released in {v}", { v: label(fin) }), { released_in: label(fin), ready_in: r.ready_in || (rc && cmp(rc, fin) < 0 ? label(rc) : null) })) {
+      await notify(env, ctx, id, en("Released in {v}.", { v: label(fin) }), { to: "followers", origin: true });
       await onShipped(env, ctx, id, label(fin));
     }
   } else if (rc) {
-    if (await moveIf(db, id, "ready", ["accepted", "progress"], `Ready to test in ${label(rc)}`, { ready_in: label(rc) }))
-      await notify(env, ctx, id, `Ready to test in ${label(rc)}. Install it, then tell us if it works.`, { to: "followers", origin: true });
+    if (await moveIf(db, id, "ready", ["accepted", "progress"], en("Ready to test in {v}", { v: label(rc) }), { ready_in: label(rc) }))
+      await notify(env, ctx, id, en("Ready to test in {v}. Install it, then tell us if it works.", { v: label(rc) }), { to: "followers", origin: true });
   }
 }
 
@@ -128,8 +129,8 @@ async function settle(env, ctx, id, state) {
   if (!(await fixes(db, id))) return;
   const r = await db.prepare("SELECT area FROM requests WHERE id = ?").bind(id).first();
   if (r.area !== "firmware") {
-    if (await moveIf(db, id, "released", ["accepted", "progress"], "Released")) {
-      await notify(env, ctx, id, "Released: it is live now.", { to: "followers", origin: true });
+    if (await moveIf(db, id, "released", ["accepted", "progress"], en("Released"))) {
+      await notify(env, ctx, id, en("Released: it is live now."), { to: "followers", origin: true });
       await onShipped(env, ctx, id, null);
     }
     return;
@@ -153,7 +154,7 @@ async function onPull(env, ctx, p, action) {
   if (p.state === "closed" && !p.merged) {
     const had = (await db.prepare("SELECT request_id FROM prs WHERE number = ?").bind(n).all()).results;
     await db.batch([db.prepare("DELETE FROM prs WHERE number = ?").bind(n), db.prepare("DELETE FROM unlinked_prs WHERE number = ?").bind(n)]);
-    for (const h of had) await addEvent(db, h.request_id, `Pull request #${n} was closed`);
+    for (const h of had) await addEvent(db, h.request_id, en("Pull request #{n} was closed", { n }));
     for (const h of had) await settle(env, ctx, h.request_id, state);
     return;
   }
@@ -175,7 +176,7 @@ async function onPull(env, ctx, p, action) {
     db.prepare("UPDATE prs SET state = ?, merge_sha = ?, merged_at = ? WHERE number = ? AND manual = 1").bind(pstate, sha, mergedAt, n),
   ]);
   // A new link is a line in the item's history
-  for (const l of said) if (!before.includes(l.n)) await addEvent(db, l.n, `Pull request #${n} ${l.rel === "fixes" ? "fixes it" : "is part of it"}`);
+  for (const l of said) if (!before.includes(l.n)) await addEvent(db, l.n, l.rel === "fixes" ? en("Pull request #{n} fixes it", { n }) : en("Pull request #{n} is part of it", { n }));
   await keepUnlinked(env, p, mine.length > 0, pstate, sha, mergedAt);
   // A PR is activity on a claim only when its author is on that claim
   const author = p.user && await db.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(String(p.user.id)).first();
@@ -183,7 +184,7 @@ async function onPull(env, ctx, p, action) {
   if (!p.merged) return;
   if (author && mine.some(l => l.rel === "fixes")) await onPrMerged(env, ctx, author.person_id, n);
   for (const l of mine) {
-    await addEvent(db, l.n, `#${n} merged`);
+    await addEvent(db, l.n, en("#{n} merged", { n }));
     if (l.rel === "fixes") await settle(env, ctx, l.n, state);
   }
 }
@@ -212,9 +213,9 @@ export async function linkPr(env, ctx, u, id, rel) {
   ]);
   const author = await db.prepare("SELECT person_id FROM identities WHERE provider = 'github' AND provider_id = ?").bind(u.author_id).first();
   if (author) await touch(db, id, author.person_id);
-  if (u.state !== "merged") return addEvent(db, id, `#${u.number} linked`);
+  if (u.state !== "merged") return addEvent(db, id, en("#{n} linked", { n: u.number }));
   if (author && rel === "fixes") await onPrMerged(env, ctx, author.person_id, u.number);
-  await addEvent(db, id, `#${u.number} merged`);
+  await addEvent(db, id, en("#{n} merged", { n: u.number }));
   if (rel === "fixes") await settle(env, ctx, id, { rels: null, cache: {} });
 }
 
@@ -248,9 +249,11 @@ export async function webhook(req, env, ctx) {
     if (ev === "pull_request" && p.pull_request) await onPull(env, ctx, p.pull_request, p.action);
     if (ev === "release" && p.action === "published") await onRelease(env, ctx, p.release);
   } catch (e) {
-    // Not done: free the delivery so GitHub's Redeliver can bring it back
+    // Not done: free the delivery so GitHub's Redeliver can bring it back.
+    // The reason goes to the Worker's log, not into the answer.
+    console.error("github webhook", req.headers.get("X-GitHub-Event"), e && e.message || e);
     await env.DB.prepare("DELETE FROM webhook_deliveries WHERE id = ?").bind(id).run();
-    return json({ error: String(e && e.message || e) }, 500);
+    return json({ error: "Not done. Redeliver it from GitHub." }, 500);
   }
   return json({ ok: true });
 }
