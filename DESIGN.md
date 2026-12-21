@@ -13143,3 +13143,33 @@ It Sends: **B** Back alone in the hints. *(My pick in the Tests and Pack lab,
 2026-12-18: its own row.)* Checks: `check-reportlink` (k=i),
 `check-menus` (the row), the i18n shot `report-idea`; host shot `--report
 idea`.
+
+### 11.87 The Board's emails
+
+An update's email and the sign-in email are one letter (`letter()`,
+portal/src/letter.js). On the page's **ground**, 560 px at most: "ZyperOS
+Board" at the left, and Zyper (90 px, his still) at the right, his chin on
+the card's edge. The card is **surface** with an **edge** line and the card's
+14 px corners, and holds, from the top:
+
+1. The news, 24 px SemiBold (21 on a phone): the sentence the bell shows.
+2. The post it is about, on **ground** with a row's 9 px corners: its number
+   in **text-dim**, its title, the five marks of its steps (**accent** up to
+   the current one, **track** after it) and the step's name with its build.
+   A closed or merged post has its name and no marks.
+3. One **accent** button, as the Board's: **Open #229**, or **Sign in**.
+
+Under the card, in **text-dim**, how to stop the messages. The sign-in
+letter has no post, and its code comes under the button at 22 px.
+
+Beard is written on each element, since many mail programs drop a style
+sheet; Salt & Pepper is a style sheet for those that keep one. Both come
+from `tools/designdef.py` (THEMES). No mail program loads a font from the
+page, so Lexend shows where it is installed and the program's own sans-serif
+elsewhere. Zyper is a PNG made from res/web/zyper.svg at the build (18
+pixels to each of his: sharp at 1x, 2x and 3x), and the only picture; with
+pictures off nothing is lost. The words are in the person's language. The
+plain text goes along.
+
+**Checks.** `portal/test/notify.test.js`: the news, the marks for the step,
+none for a closed post, the button, the language, and a title that is markup.

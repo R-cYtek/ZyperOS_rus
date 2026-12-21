@@ -7,6 +7,7 @@ import { currentPerson } from "./auth/session.js";
 import { page } from "./pages/layout.js";
 import { now } from "./db.js";
 import { mailOn, sendMail } from "./mail.js";
+import { letter } from "./letter.js";
 import { tr, tk, trIn, trStored, negotiate, okLang } from "./i18n.js";
 
 // to: 'reporter' | 'followers' | 'claimers' | a person id | an array of those.
@@ -60,7 +61,7 @@ const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s)
 export async function deliver(env, personIds) {
   const db = env.DB;
   for (const pid of personIds) {
-    const rows = (await db.prepare(`SELECT u.id, u.text, u.request_id, r.title FROM updates u LEFT JOIN requests r ON r.id = u.request_id
+    const rows = (await db.prepare(`SELECT u.id, u.text, u.request_id, r.title, r.status, r.ready_in, r.released_in FROM updates u LEFT JOIN requests r ON r.id = u.request_id
       WHERE u.person_id = ? AND u.sent = 0 ORDER BY u.id`).bind(pid).all()).results;
     if (!rows.length) continue;
     await db.prepare(`UPDATE updates SET sent = 1 WHERE person_id = ? AND id IN (${rows.map(() => "?").join(",")})`).bind(pid, ...rows.map(r => r.id)).run();
@@ -84,7 +85,12 @@ ${link}
 
 ${trIn(code, "To stop these messages: {link}", { link: `${env.ORIGIN}/board/me` })}
 `,
-          html: String(html`<p>${text}</p><p><a href="${link}">#${u.request_id} ${u.title || ""}</a></p><p style="color:#5a5d5a;font-size:13px">${trIn(code, "To stop these messages: {link}", { link: html`<a href="${env.ORIGIN + "/board/me"}">${trIn(code, "your page on the board")}</a>` })}.</p>`),
+          html: letter({
+            code, origin: env.ORIGIN, title: text, news: text,
+            post: u.title ? { id: u.request_id, title: u.title, status: u.status, ready_in: u.ready_in, released_in: u.released_in } : null,
+            button: { href: link, label: trIn(code, "Open #{id}", { id: u.request_id }) },
+            foot: trIn(code, "To stop these messages: {link}", { link: html`<a href="${env.ORIGIN + "/board/me"}" style="color:inherit">${trIn(code, "your page on the board")}</a>` }),
+          }),
         });
       } catch (e) { console.error("update", u.id, "not sent:", e.message); }
     }

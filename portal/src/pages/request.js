@@ -17,12 +17,11 @@ import { planChip, planChoices } from "../plans.js";
 import { heardBy } from "../notify.js";
 import { zyper } from "./zyper.js";
 import { page, notFound } from "./layout.js";
-import { chip, voteButton, KIND, STATUS } from "./parts.js";
+import { chip, voteButton, KIND, STATUS, STEPS, versionOf } from "./parts.js";
 import { PUBLIC, cardUrl } from "../card.js";
 import { hhName } from "./parts.js";
 import { tr, trStored } from "../i18n.js";
 
-const STEPS = ["new", "accepted", "progress", "ready", "released"];
 
 // Where a request is, in words: the step, what it means, what comes next,
 // and five segments filled up to it (the current one in the accent)
@@ -119,5 +118,5 @@ function entry(e, r, p, o) {
 function statusPill(r) {
   const cur = STEPS.indexOf(r.status);
   if (cur < 0) return closedLine(r);
-  return html`<p class="statpill" title="${says(r)}"><span class="marks" aria-hidden="true">${STEPS.map((k, i) => html`<i${i <= cur ? html` class="on"` : ""}></i>`)}</span><b>${tr(STATUS[r.status])}${r.status === "ready" && r.ready_in ? ` ${r.ready_in}` : r.status === "released" && r.released_in ? ` ${r.released_in}` : ""}</b><span class="small">${tr("step {n} of 5", { n: cur + 1 })}${cur < 4 ? html`<span class="nx"> · ${tr("next: {step}", { step: tr(STATUS[STEPS[cur + 1]]) })}</span>` : ""}</span></p>`;
+  return html`<p class="statpill" title="${says(r)}"><span class="marks" aria-hidden="true">${STEPS.map((k, i) => html`<i${i <= cur ? html` class="on"` : ""}></i>`)}</span><b>${tr(STATUS[r.status])}${versionOf(r) ? ` ${versionOf(r)}` : ""}</b><span class="small">${tr("step {n} of 5", { n: cur + 1 })}${cur < 4 ? html`<span class="nx"> · ${tr("next: {step}", { step: tr(STATUS[STEPS[cur + 1]]) })}</span>` : ""}</span></p>`;
 }

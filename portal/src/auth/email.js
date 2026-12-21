@@ -9,7 +9,8 @@ import { now, identity, createPerson, addIdentity, personById, reservedName } fr
 import { randomToken, sha256, startSession, currentPerson, safeReturn } from "./session.js";
 import { page } from "../pages/layout.js";
 import { zyper } from "../pages/zyper.js";
-import { tr } from "../i18n.js";
+import { tr, lang } from "../i18n.js";
+import { letter } from "../letter.js";
 
 const MINUTES_15 = 15 * 60 * 1000;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -72,10 +73,13 @@ export async function askLink(req, env) {
     to: email, from: FROM, subject: tr("Sign in to the ZyperOS Board"),
     text: `${tr("Here is your link to sign in to the ZyperOS Board. It works once, for 15 minutes.")}\n\n${link}\n\n` +
       `${tr("Opened this on another device? Type this code on the page that is waiting: {code}", { code })}\n\n${tr("If you did not ask for it, do nothing.")}\n`,
-    html: String(html`<p>${tr("Here is your link to sign in to the ZyperOS Board. It works once, for 15 minutes.")}</p>
-<p><a href="${link}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#bef23c;color:#111310;font-weight:600;text-decoration:none">${tr("Sign in")}</a></p>
-<p>${tr("Opened this on another device? Type this code on the page that is waiting: {code}", { code: html`<b style="font-size:20px;letter-spacing:.1em">${code}</b>` })}</p>
-<p style="color:#5a5d5a">${tr("If you did not ask for it, do nothing.")}</p>`),
+    html: letter({
+      code: lang(), origin: env.ORIGIN, title: tr("Sign in to the ZyperOS Board"), news: tr("Sign in to the ZyperOS Board"),
+      body: tr("Here is your link to sign in to the ZyperOS Board. It works once, for 15 minutes."),
+      button: { href: link, label: tr("Sign in") },
+      after: tr("Opened this on another device? Type this code on the page that is waiting: {code}", { code: html`<b class="text" style="font-size:22px;letter-spacing:2px;white-space:nowrap">${code}</b>` }),
+      foot: tr("If you did not ask for it, do nothing."),
+    }),
   });
   return waiting(email, ret, { "set-cookie": setCookie("zb_e", nonce, { maxAge: 900 }) });
 }

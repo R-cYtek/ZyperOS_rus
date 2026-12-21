@@ -35,6 +35,29 @@ describe("delivery", () => {
     expect(box.sent[0].text).toContain(`https://zyperos.com/board/${id}`);
     expect(box.sent[0].text).toContain("https://zyperos.com/board/me");
     expect(dms).toHaveLength(0);
+    // The letter (src/letter.js): the news, the post with its marks, one button
+    const h = box.sent[0].html;
+    expect(h).toContain("Install it, then tell us if it works.</h1>");
+    expect(h).toContain("Black screen after sleep");
+    expect((h.match(/<td class="on"/g) || []).length).toBe(2);
+    expect((h.match(/<td class="off"/g) || []).length).toBe(3);
+    expect(h).toContain(`>Open #${id}</a>`);
+    expect(h).toContain('href="https://zyperos.com/board/me"');
+    expect(h).toMatch(/https:\/\/zyperos\.com\/board\/zyper-mail\.png\?v=[0-9a-f]{10}/);
+  });
+  it("the email is in the person's language, and a title is text, never markup", async () => {
+    const p = await person("dario", { email: "d@example.com" }); await ident(p, "email", "d@example.com");
+    await env.DB.prepare("UPDATE people SET lang = 'pt-BR' WHERE id = ?").bind(p).run();
+    const id = await request({ title: "<img src=x> & sleep", status: "closed" });
+    await run(ctx => notify(E(), ctx, id, "Released in 1.1.2.", { to: p }));
+    const h = box.sent[0].html;
+    expect(h).toContain('<html lang="pt-BR">');
+    expect(h).toContain(`>Abrir #${id}</a>`);
+    expect(h).toContain("&lt;img src=x&gt; &amp; sleep");
+    expect(h).not.toContain("<img src=x>");
+    // Closed is no step: its name, no marks
+    expect(h).not.toContain('<td class="on"');
+    expect(h).toContain("Fechado");
   });
   it("with email off (SEND_EMAIL), no email goes: the update stays on the bell", async () => {
     const p = await person("dario", { email: "d@example.com" }); await ident(p, "email", "d@example.com");
