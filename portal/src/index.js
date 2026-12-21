@@ -303,6 +303,8 @@ const board = {
     await backfillSeasoned(env.DB);
     await refreshJoined(env);
     await confirmHeld(env, ctx);
+    // ZyperBot's steps past their Undo window keep their points (src/zyperbot.js)
+    await zyperbot.releaseSteps(env, ctx);
     await discord.deliverShouts(env);
     // The MCP's old counters, sessions and finished drafts
     const t = Date.now();

@@ -227,14 +227,16 @@ async function inboxItem(req, env, id, who = maint) {
 // The steps themselves, for To review's buttons and for ZyperBot, who takes
 // its own (src/zyperbot.js). `by` takes the step; `signed` puts its name on
 // the item's history (ZyperBot's), as a maintainer's has none
-export async function acceptItem(env, ctx, by, r, { signed = false } = {}) {
+// `held`: its points wait (bones held, the toy later) until ZyperBot's Undo
+// window ends (zyperbot.js releaseSteps), so a post that fooled it earns nothing
+export async function acceptItem(env, ctx, by, r, { signed = false, held = false } = {}) {
   await setStatus(env.DB, r.id, "accepted", en("Accepted"), {}, signed ? by.id : null);
   await dropDrafts(env, r.id);
   await notify(env, ctx, r.id, en("Accepted. Your request is on the board now."), { to: "reporter", actor: by.id, origin: true });
   // The reporter's first confirmed deed of this request
   if (r.person_id && r.person_id !== by.id) {
-    await award(env, r.person_id, r.kind === "bug" ? "bug_ok" : "idea_ok", `req:${r.id}`, 10, { ctx });
-    if (r.kind === "bug") await giveToy(env, ctx, r.person_id, "ball", `req:${r.id}`);
+    await award(env, r.person_id, r.kind === "bug" ? "bug_ok" : "idea_ok", `req:${r.id}`, 10, { ctx, held });
+    if (r.kind === "bug" && !held) await giveToy(env, ctx, r.person_id, "ball", `req:${r.id}`);
     if (r.kind === "bug") await problemAccepted(env, ctx, r.id);
   }
 }
@@ -245,7 +247,7 @@ export async function closeItem(env, ctx, by, id, reason, { signed = false } = {
   await notify(env, ctx, id, en("Closed: {reason}", { reason }), { to: "reporter", actor: by.id, origin: true });
 }
 // The people whose votes moved, for an Undo
-export async function mergeItem(env, ctx, by, id, t, { signed = false } = {}) {
+export async function mergeItem(env, ctx, by, id, t, { signed = false, held = false } = {}) {
   const db = env.DB;
   const moved = (await db.prepare("SELECT person_id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.person_id);
   await db.batch([
@@ -262,7 +264,7 @@ export async function mergeItem(env, ctx, by, id, t, { signed = false } = {}) {
   await addEvent(db, t.id, en("#{id} merged into this", { id }), signed ? by.id : null);
   // The first reporter keeps the credit; the second gets a little for helping
   const second = await db.prepare("SELECT person_id FROM requests WHERE id = ?").bind(id).first();
-  if (second && second.person_id && second.person_id !== by.id) await award(env, second.person_id, "merged_second", `req:${id}`, 5, { ctx });
+  if (second && second.person_id && second.person_id !== by.id) await award(env, second.person_id, "merged_second", `req:${id}`, 5, { ctx, held });
   await notify(env, ctx, id, en("Merged into #{id}: {title}", { id: t.id, title: t.title }), { to: "reporter", actor: by.id, origin: true });
   return moved;
 }

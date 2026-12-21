@@ -19,7 +19,7 @@ const post = async (o = {}) => { const id = await request({ kind: "bug", title: 
   await env.DB.prepare("UPDATE requests SET lang = 'en' WHERE id = ?").bind(id).run(); return id; };
 // The API as the SDK gives it back: the answer as JSON text
 const answer = (a, o = {}) => ({ id: "msg_1", type: "message", role: "assistant", model: MODEL, stop_reason: "end_turn",
-  content: [{ type: "text", text: JSON.stringify({ into: null, close_reason: null, related: [], comment: null, needs: [], note: null, why: "Because.", ...a }) }],
+  content: [{ type: "text", text: JSON.stringify({ into: null, close_reason: null, related: [], comment: null, needs: [], note: null, why: "Because.", confidence: "high", ...a }) }],
   usage: { input_tokens: 3000, output_tokens: 900, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, iterations: null }, ...o });
 function api(reply) {
   const calls = [];
@@ -354,6 +354,66 @@ describe("ZyperBot takes accept, merge and close itself; To review lists them wi
     const p = { id: t.id, roles: new Set(["maint", "mod", "dev"]) };
     const inbox = await TOOLS.find(x => x.name === "inbox").run({ env: t.env, person: p, args: {} });
     expect(inbox.new.find(x => x.id === id).zyperbot).toEqual({ step: "flag", why: "Not sure." });
+  });
+});
+
+describe("ZyperBot defers only when it is not sure", () => {
+  it("its rules and its answer: a confidence, and only high runs", () => {
+    expect(SYSTEM).toMatch(/Your step runs at once, with no one to check it first, only when "confidence" is "high"/);
+    expect(SYSTEM).toMatch(/for an ask, the post plainly cannot be worked on without what you ask for/);
+  });
+  it("below the bar, every step is a flag with its step and why, and the items it rests on", async () => {
+    const t = await tarik();
+    const into = await request({ title: "Black screen after boot", status: "accepted" });
+    const cases = [
+      [{ action: "merge", into, confidence: "medium", why: "Maybe the same." }, `Not sure enough to merge it into #${into} (medium). Maybe the same.`],
+      [{ action: "accept", confidence: "low", why: "Clear?" }, "Not sure enough to accept it (low). Clear?"],
+      [{ action: "close", close_reason: "not_enough", confidence: "medium" }, "Not sure enough to close it (not_enough) (medium). Because."],
+      [{ action: "ask_reporter", needs: ["logs"], confidence: "medium" }, "Not sure enough to ask the reporter for logs (medium). Because."],
+      [{ action: "accept", confidence: undefined }, "Not sure enough to accept it (no confidence given). Because."],
+    ];
+    for (const [a, why] of cases) {
+      const id = await post({ title: "Case " + why.slice(0, 30) });
+      await readAll(t.env, ctx, { client: api(answer(a)) });
+      expect(await one("SELECT status, asked FROM requests WHERE id = ?", id)).toEqual({ status: "new", asked: null });
+      expect(await one("SELECT action, why, confidence FROM bot_reviews WHERE request_id = ?", id)).toEqual({ action: "flag", why, confidence: a.confidence || null });
+      if (a.action === "merge") expect((await one("SELECT related FROM bot_reviews WHERE request_id = ?", id)).related).toBe(String(into));
+    }
+    expect(await one("SELECT COUNT(*) AS n FROM comments")).toEqual({ n: 0 });
+  });
+  it("ZYPERBOT_CONFIDENCE medium lets a medium step run; the confidence is kept", async () => {
+    const t = await tarik();
+    const id = await post();
+    await readAll({ ...t.env, ZYPERBOT_CONFIDENCE: "medium" }, ctx, { client: api(answer({ action: "accept", confidence: "medium" })) });
+    expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "accepted" });
+    expect(await one("SELECT confidence FROM bot_reviews WHERE request_id = ?", id)).toEqual({ confidence: "medium" });
+  });
+  it("the points of its own accept wait for the Undo window, then count; the toy comes then", async () => {
+    const t = await tarik();
+    const [, ben] = await signedIn("ben");
+    await env.DB.prepare("UPDATE people SET seasoned_at = 0 WHERE id = ?").bind(ben).run();
+    const id = await post({ person_id: ben });
+    await readAll(t.env, ctx, { client: api(answer({ action: "accept" })) });
+    expect(await one("SELECT status FROM bones WHERE person_id = ? AND ref = ?", ben, `req:${id}`)).toEqual({ status: "held" });
+    expect(await one("SELECT COUNT(*) AS n FROM toys WHERE person_id = ?", ben)).toEqual({ n: 0 });
+    const { releaseSteps } = await import("../src/zyperbot.js");
+    await releaseSteps(t.env, ctx);
+    expect(await one("SELECT status FROM bones WHERE person_id = ? AND ref = ?", ben, `req:${id}`)).toEqual({ status: "held" });
+    await releaseSteps(t.env, ctx, Date.now() + 7 * 86400000 + 1000);
+    expect(await one("SELECT status FROM bones WHERE person_id = ? AND ref = ?", ben, `req:${id}`)).toEqual({ status: "ok" });
+    expect(await one("SELECT COUNT(*) AS n FROM toys WHERE person_id = ? AND ref = ?", ben, `req:${id}`)).toEqual({ n: 1 });
+  });
+  it("an undone step's points are taken back and never released", async () => {
+    const t = await tarik();
+    const [, ben] = await signedIn("ben");
+    await env.DB.prepare("UPDATE people SET seasoned_at = 0 WHERE id = ?").bind(ben).run();
+    const id = await post({ person_id: ben });
+    await readAll(t.env, ctx, { client: api(answer({ action: "accept" })) });
+    await call(`/board/inbox/${id}/zyperbot/undo`, { method: "POST", cookie: t.cookie, form: {} });
+    const { releaseSteps } = await import("../src/zyperbot.js");
+    await releaseSteps(t.env, ctx, Date.now() + 7 * 86400000 + 1000);
+    expect(await one("SELECT status FROM bones WHERE person_id = ? AND ref = ?", ben, `req:${id}`)).toEqual({ status: "revoked" });
+    expect(await one("SELECT COUNT(*) AS n FROM toys WHERE person_id = ?", ben)).toEqual({ n: 0 });
   });
 });
 

@@ -112,10 +112,14 @@ From a new post to To review:
    price) when `ZYPERBOT_BATCH_SIZE` wait or the oldest has waited
    `ZYPERBOT_BATCH_WAIT` minutes. The rules, the decisions and the index are
    one cached prefix the batch's posts share. A later tick reads the results.
-3. Then ZyperBot takes its step:
+3. Then ZyperBot takes its step when it is sure of it: its answer says how
+   sure (high, medium or low), and only a step at `ZYPERBOT_CONFIDENCE`
+   (high) or above runs. Any other is **Needs your call**, with its step
+   and why on the card.
    - **Accept, merge, or close** (with a comment): ZyperBot takes the step
      itself, at once, in its own name, and the reporter hears it as from a
-     maintainer. It closes only as a game's own bug, not enough to go on, or
+     maintainer. The points an accept or a merge gives are held until its
+     Undo window ends (7 days), then count; a bug's toy comes then too. It closes only as a game's own bug, not enough to go on, or
      already done; a close comment with a link, an address or an email is
      your call instead. To review lists what ZyperBot did in the last 7
      days, each with its one line why and an **Undo**: the post goes back to
@@ -160,6 +164,8 @@ each tick.
 - `ZYPERBOT_FOR`: the GitHub account number of the maintainer ZyperBot
   works for (`gh api users/<login> --jq .id`); it needs write access, and
   ZyperBot is off without one.
+- `ZYPERBOT_CONFIDENCE`: how sure ZyperBot must be to take a step itself
+  (`high`; `medium` lets more through); below it, the post is yours.
 - `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most (40; `"0"`
   turns it off); a post stops being tried after 3 calls with no answer.
 - `ZYPERBOT_BATCH_SIZE` (5) and `ZYPERBOT_BATCH_WAIT` (120 minutes): when a

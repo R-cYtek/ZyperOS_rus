@@ -37,7 +37,7 @@ import { LOG_DIR } from "./media.js";
 import { tr, tk, en } from "./i18n.js";
 import { acceptItem, closeItem, closeReasons, mergeItem, mergeTarget } from "./maint.js";
 import { translateComment } from "./translate.js";
-import { takeBack } from "./bones.js";
+import { takeBack, release, giveToy } from "./bones.js";
 import { COMMENT_MAX } from "./comments.js";
 import { html, done } from "./http.js";
 import { currentPerson } from "./auth/session.js";
@@ -67,7 +67,7 @@ First, find what on the Board already covers the post. Judge the goal the post w
 Tarik's standing decisions. Follow them, and name their item in "why" and "related":
 ${DECISIONS.map(d => `- ${d}`).join("\n")}
 
-Pick one action. Merge, close and accept run at once, with no one to check them first (Tarik can undo them later): pick one only when you are sure, and flag_for_tarik when you are not.
+Pick one action, and say in "confidence" how sure you are of it. Your step runs at once, with no one to check it first, only when "confidence" is "high"; with "medium" or "low" it goes to Tarik as Needs your call, with your step and your "why". Tarik can undo a step later, but a wrong one reaches the reporter first. Say "high" only when the post and the Board leave no real doubt about the step: for a merge, the item wants the same goal; for a close, its reason plainly fits; for an accept, the post is clear and nothing on the Board or in the decisions touches it; for an ask, the post plainly cannot be worked on without what you ask for. Otherwise say "medium" or "low".
 - merge: the same bug, or the same goal, as an item whose status is accepted, progress, ready or released. Put that item's id in "into". Only those statuses take a merge. When the same thing is only in a "new" item, pick flag_for_tarik and name that item.
 - close, with one close_reason:
   - already_done: a released item, or the released version, already does what the post asks.
@@ -101,8 +101,9 @@ const SCHEMA = {
     comment: { anyOf: [{ type: "string" }, { type: "null" }] },
     needs: { type: "array", items: { type: "string", enum: Object.keys(NEEDS) } },
     note: { anyOf: [{ type: "string" }, { type: "null" }] },
+    confidence: { type: "string", enum: ["high", "medium", "low"] },
   },
-  required: ["action", "why", "into", "close_reason", "related", "comment", "needs", "note"],
+  required: ["action", "why", "into", "close_reason", "related", "comment", "needs", "note", "confidence"],
   additionalProperties: false,
 };
 
@@ -211,7 +212,18 @@ export const seenOf = (index, input) => new Map([...index.rows, ...input.nearest
 // Claude's answer, held to what the Board can run; anything else is Tarik's
 // call. seen: the items it was shown, by id
 // second: its read after the reporter answered (no second ask)
-export function decide(msg, seen, { second = false } = {}) {
+// How sure it is; a step below ZYPERBOT_CONFIDENCE (high unless set) is Tarik's
+const LEVELS = ["low", "medium", "high"];
+export const barOf = env => LEVELS.includes(env.ZYPERBOT_CONFIDENCE) ? env.ZYPERBOT_CONFIDENCE : "high";
+export function decide(msg, seen, opts = {}) {
+  const d = read(msg, seen, opts);
+  if (d.action === "flag" || d.sure) { delete d.sure; return d; }
+  const what = d.action === "accept" ? "accept it" : d.action === "merge" ? `merge it into #${d.into}`
+    : d.action === "close" ? `close it (${d.close_reason})` : `ask the reporter for ${d.needs.join(", ")}`;
+  return { ...flag(`Not sure enough to ${what} (${d.confidence || "no confidence given"}). ${d.why}`), confidence: d.confidence,
+    related: [...new Set([...(d.into ? [d.into] : []), ...d.related])].slice(0, RELATED_MAX) };
+}
+function read(msg, seen, { second = false, bar = "high" } = {}) {
   if (msg.stop_reason === "refusal") return flag("Claude declined to review this post.");
   if (msg.stop_reason === "max_tokens") return flag("The review was cut short.");
   const text = (msg.content || []).filter(b => b.type === "text").map(b => b.text).join("");
@@ -220,13 +232,15 @@ export function decide(msg, seen, { second = false } = {}) {
   if (!a || typeof a !== "object") return flag("The review could not be read.");
   const why = line(a.why, WHY_MAX) || "No reason given.";
   const related = [...new Set(Array.isArray(a.related) ? a.related : [])].filter(id => seen.has(id)).slice(0, RELATED_MAX);
-  const flagged = w => ({ ...flag(w), related });
-  if (a.action === "accept") return { action: "accept", why, related };
+  const confidence = LEVELS.includes(a.confidence) ? a.confidence : null;
+  const sure = !!confidence && LEVELS.indexOf(confidence) >= LEVELS.indexOf(bar);
+  const flagged = w => ({ ...flag(w), related, confidence });
+  if (a.action === "accept") return { action: "accept", why, related, confidence, sure };
   if (a.action === "merge") {
     const t = seen.get(a.into);
     if (!t) return flagged(`Merge into #${Number(a.into) || "?"}, an item not on the Board. ${why}`);
     if (!ON_BOARD.includes(t.status)) return { ...flagged(`Same as #${t.id}, which is ${t.status}, so it takes no merge. ${why}`), related: [...new Set([t.id, ...related])].slice(0, RELATED_MAX) };
-    return { action: "merge", into: t.id, why, related };
+    return { action: "merge", into: t.id, why, related, confidence, sure };
   }
   if (a.action === "close") {
     // Not planned, or any reason it may not give, is Tarik's call
@@ -234,13 +248,13 @@ export function decide(msg, seen, { second = false } = {}) {
     const comment = String(a.comment ?? "").trim().slice(0, COMMENT_MAX);
     // It goes out at once in ZyperBot's name: no link, address or email in it
     if (comment && LINKISH.test(comment.normalize("NFKC"))) return flagged(`Close, with a comment that has a link or an address in it. ${why}`);
-    return { action: "close", close_reason: a.close_reason, ...(comment ? { comment } : {}), why, related };
+    return { action: "close", close_reason: a.close_reason, ...(comment ? { comment } : {}), why, related, confidence, sure };
   }
   if (a.action === "ask_reporter") {
     const needs = [...new Set(Array.isArray(a.needs) ? a.needs : [])].filter(k => NEEDS[k]);
     if (!needs.length) return flagged(`Ask the reporter, with nothing to ask for. ${why}`);
     if (second) return flagged(`The reporter answered, and it would ask again: ${why}`);
-    return { action: "ask_reporter", needs, note: safeNote(a.note), why, related };
+    return { action: "ask_reporter", needs, note: safeNote(a.note), why, related, confidence, sure };
   }
   return flagged(why);
 }
@@ -255,11 +269,11 @@ async function act(env, ctx, who, r, d) {
     return null;
   }
   let moved = null;
-  if (d.action === "accept") await acceptItem(env, ctx, bot, r, { signed: true });
+  if (d.action === "accept") await acceptItem(env, ctx, bot, r, { signed: true, held: true });
   if (d.action === "merge") {
     const t = await mergeTarget(env, d.into);
     if (!t) return `#${d.into} is not on the Board now, so it took no merge.`;
-    moved = (await mergeItem(env, ctx, bot, r.id, t, { signed: true })).join(",") || null;
+    moved = (await mergeItem(env, ctx, bot, r.id, t, { signed: true, held: true })).join(",") || null;
   }
   if (d.action === "close") {
     // The Board's reasons, in maint.closeReasons' order
@@ -323,10 +337,10 @@ export async function reviewPost(env, ctx, id, { client } = {}) {
 // Its answer, kept and acted on (read alone, or from a batch)
 async function finish(env, ctx, who, r, msg, { input, index, model, batch = false }) {
   const second = !!(await env.DB.prepare("SELECT 1 FROM bot_reviews WHERE request_id = ? AND requeued_at IS NOT NULL").bind(r.id).first());
-  const d = decide(msg, seenOf(index, input), { second });
+  const d = decide(msg, seenOf(index, input), { second, bar: barOf(env) });
   const u = msg.usage || {};
   const row = { action: d.action, why: d.why, into_id: d.into ?? null, close_reason: d.close_reason ?? null, needs: d.needs ? d.needs.join(",") : null,
-    related: d.related && d.related.length ? d.related.join(",") : null, model: msg.model || model,
+    related: d.related && d.related.length ? d.related.join(",") : null, confidence: d.confidence ?? null, model: msg.model || model,
     input_tokens: u.input_tokens || 0, cache_read_tokens: u.cache_read_input_tokens || 0, cache_write_tokens: u.cache_creation_input_tokens || 0, output_tokens: u.output_tokens || 0,
     cost_micro: costOf(msg, model, batch) };
   const kept = await keep(env, r.id, row);
@@ -342,7 +356,7 @@ async function finish(env, ctx, who, r, msg, { input, index, model, batch = fals
 // One review a post, and one more after its reporter's answer: the first
 // run to keep its answer acts on it
 async function keep(env, id, row) {
-  const cols = ["action", "why", "into_id", "close_reason", "needs", "related", "error", "model", "input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "cost_micro"];
+  const cols = ["action", "why", "into_id", "close_reason", "needs", "related", "confidence", "error", "model", "input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "cost_micro"];
   const won = await env.DB.prepare(`INSERT INTO bot_reviews (request_id, ${cols.join(", ")}, created_at) VALUES (?, ${cols.map(() => "?").join(", ")}, ?)
     ON CONFLICT(request_id) DO UPDATE SET ${cols.map(c => `${c} = excluded.${c}`).join(", ")}, created_at = excluded.created_at, round = bot_reviews.round + 1, requeued_at = NULL
     WHERE bot_reviews.requeued_at IS NOT NULL RETURNING request_id`).bind(id, ...cols.map(c => row[c] ?? null), now()).first();
@@ -491,6 +505,19 @@ export async function undoRoute(req, env, ctx, id) {
   }
   await env.DB.prepare("UPDATE bot_reviews SET undone_at = ? WHERE request_id = ?").bind(now(), id).run();
   return done("/board/inbox", "undone");
+}
+
+// Daily: ZyperBot's accepts and merges past their Undo window keep what they
+// gave: the held points count now (unless the account is still young: those
+// wait as any), and an accepted bug's toy comes. The last two days are read
+// again, so a missed day loses nothing; both steps are once only.
+export async function releaseSteps(env, ctx, t = now()) {
+  const rows = (await env.DB.prepare(`SELECT b.request_id AS id, b.action, r.kind, r.person_id FROM bot_reviews b JOIN requests r ON r.id = b.request_id
+    WHERE b.action IN ('accept', 'merge') AND b.undone_at IS NULL AND b.acted_at <= ? AND b.acted_at > ?`).bind(t - DID_DAYS * 86400000, t - (DID_DAYS + 2) * 86400000).all()).results;
+  for (const x of rows) {
+    for (const kind of x.action === "accept" ? ["bug_ok", "idea_ok"] : ["merged_second"]) await release(env, ctx, kind, `req:${x.id}`);
+    if (x.action === "accept" && x.kind === "bug" && x.person_id) await giveToy(env, ctx, x.person_id, "ball", `req:${x.id}`);
+  }
 }
 
 // To review's line when the key or the model was refused (src/maint.js)
