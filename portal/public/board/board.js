@@ -164,6 +164,39 @@
     } catch { f.submit(); }
   });
 
+  // To review and the drafts page act in the background: each card (or
+  // draft, or ZyperBot's step) shows its own result, and several can run at
+  // once. The forms still work on their own; index.js answers these as JSON
+  const IBX = ".ibx, .zbrow";
+  document.addEventListener("submit", async e => {
+    const f = e.target, sub = e.submitter;
+    const drafts = f.matches(".drafts");
+    const cards = drafts ? String(sub && sub.value || "").replace(/^\w+:/, "").split(",").map(id => document.getElementById("draft" + id)).filter(Boolean)
+      : [f.closest(IBX)].filter(Boolean);
+    if (!cards.length) return;
+    e.preventDefault();
+    if (cards.some(c => c.classList.contains("busy"))) return;
+    const body = new FormData(f);
+    if (sub && sub.name) body.append(sub.name, sub.value);
+    for (const c of cards) { c.classList.add("busy"); c.setAttribute("aria-busy", "true"); c.querySelectorAll(":scope > .ibres").forEach(x => x.remove()); }
+    let code = null, ok = false;
+    try {
+      const r = await fetch(f.action, { method: "POST", body, headers: { "x-zb-async": "1" } });
+      const j = r.ok && /json/.test(r.headers.get("content-type") || "") ? await r.json() : null;
+      if (j && /^\/board\/signin/.test(j.to || "")) { location.href = j.to; return; }
+      code = j && j.ok; ok = !!j && !/^not-/.test(code || "");
+    } catch {}
+    for (const c of cards) {
+      c.classList.remove("busy"); c.removeAttribute("aria-busy");
+      const res = document.createElement("p");
+      res.className = ok ? "ibres" : "ibres warn"; res.setAttribute("role", "status");
+      res.textContent = ok ? SAY[code] || T("Done.") : SAY[code] || T("It did not go through. Try again.");
+      c.append(res);
+      if (ok) { c.classList.add("did"); c.querySelectorAll("details[open]").forEach(d => d.open = false); }
+    }
+    if (ok) hop();
+  });
+
   // Zyper blinks at rest, every three to six seconds (zyper-blink-gap), as
   // on the File Transfer page; he shuts his eyes while a code is typed
   const ms = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--t-" + n)) || 0;
@@ -237,7 +270,7 @@
     approved: T("Approved. The work can start."), joined: T("You joined the work."), interested: T("Saved to Picked. Others see you are interested."), uninterested: T("Unmarked."), still: T("Thanks. The 14 days start again."), letgo: T("It's open for others again."),
     ended: T("The claim ended."), declined: T("Not yet: the design comes first."), edited: T("Saved."), saved: T("Saved."), "not-version": T("Not a version. Type it as 1.1.3."), "commented-no-pics": T("Commented. Its pictures or video did not save: that is a day's uploads."), "not-done": T("It could not run now. The draft still waits; see why on it."), accepted: T("Accepted. It's on the board."), linked: T("Linked. The item shows the pull request now."), noitem: T("No item with that number on the board."), dismissed: T("Set aside."),
     closed: T("Closed. The reporter sees why."), merged: T("Merged. Votes and followers moved."), hidden: T("Hidden."), "hidden-comment": T("Comment hidden."),
-    blocked: T("Hidden and blocked."), picture: T("Picture added."), video: T("Video added."), logs: T("Logs added. Thank you."), "asked-reporter": T("Asked. You hear when they answer."), "review-again": T("ZyperBot reviews it again in the next 15 minutes."), "taken-down": T("Taken down. You can open it again for 30 days."), "close-asked": T("Asked. A maintainer decides."), reopened: T("Open again."), kept: T("Kept open."),
+    blocked: T("Hidden and blocked."), picture: T("Picture added."), video: T("Video added."), logs: T("Logs added. Thank you."), "asked-reporter": T("Asked. You hear when they answer."), "review-again": T("ZyperBot reviews it again in the next 15 minutes."), undone: T("Undone. It is back in To review."), "not-undone": T("Not undone: it changed since ZyperBot's step."), "taken-down": T("Taken down. You can open it again for 30 days."), "close-asked": T("Asked. A maintainer decides."), reopened: T("Open again."), kept: T("Kept open."),
     works: T("Thanks for testing it."), broken: T("Sent to the developers."), sent: T("Sent."), name: T("Name saved."), "not-name": T("That name is the Board's own. Pick another."),
     "messages-on": T("Messages on."), "messages-off": T("Messages off."), copied: T("Copied."),
   };

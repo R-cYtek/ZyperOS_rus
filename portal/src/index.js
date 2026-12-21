@@ -96,6 +96,7 @@ const ROUTES = [
   ["POST", /^\/board\/inbox\/(\d+)\/block$/, (req, env, ctx, m) => maint.block(req, env, ctx, Number(m[0]))],
   // ZyperBot's Review again (src/zyperbot.js)
   ["POST", /^\/board\/inbox\/(\d+)\/zyperbot$/, (req, env, ctx, m) => zyperbot.againRoute(req, env, Number(m[0]))],
+  ["POST", /^\/board\/inbox\/(\d+)\/zyperbot\/undo$/, (req, env, ctx, m) => zyperbot.undoRoute(req, env, ctx, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/needs-design$/, (req, env, ctx, m) => maint.toggleDesign(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/area$/, (req, env, ctx, m) => maint.setArea(req, env, Number(m[0]))],
   ["POST", /^\/board\/(\d+)\/plan$/, (req, env, ctx, m) => setPlan(req, env, Number(m[0]))],
@@ -211,6 +212,20 @@ async function cacheKey(req, env, url, lang) {
   return new Request(k.toString(), { method: "GET" });
 }
 
+// A form board.js sent in the background (To review, the drafts page): the
+// step's word (done()'s zb_ok) and where it would go, as JSON, so several
+// can run at once and none reads another's cookie. Any other answer stays.
+function asyncAnswer(res) {
+  if (res.status !== 303) return res;
+  const h = new Headers({ "x-board": "1", "cache-control": "no-store" });
+  let code = null;
+  for (const c of res.headers.getSetCookie ? res.headers.getSetCookie() : []) {
+    const m = c.match(/^zb_ok=([\w-]+)/);
+    if (m) code = m[1]; else h.append("set-cookie", c);
+  }
+  return Response.json({ ok: code, to: res.headers.get("location") }, { headers: h });
+}
+
 const board = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -268,7 +283,7 @@ const board = {
       copy.headers.set("cache-control", `max-age=${cacheSeconds(env)}`);
       ctx.waitUntil(caches.default.put(key, copy));
     }
-    return res;
+    return req.headers.get("x-zb-async") === "1" ? asyncAnswer(res) : res;
   },
 
   // Daily: claims that ran out, and the 3-day warnings

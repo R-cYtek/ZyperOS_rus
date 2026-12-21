@@ -112,14 +112,19 @@ From a new post to To review:
    price) when `ZYPERBOT_BATCH_SIZE` wait or the oldest has waited
    `ZYPERBOT_BATCH_WAIT` minutes. The rules, the decisions and the index are
    one cached prefix the batch's posts share. A later tick reads the results.
-3. Each post then reaches To review with ZyperBot's result:
-   - **Accept, merge, or close** (with a comment): drafts that wait for the
-     maintainer in `ZYPERBOT_FOR` on To review > From your sessions, with
-     ZyperBot's one line why. Approve runs them; nothing else goes out. It
-     closes only as a game's own bug, not enough to go on, or already done.
-   - **Needs your call:** no step; ZyperBot's line and the items to look at.
-     A post that may not fit ZyperOS, or that a standing decision says no to,
-     is always this: ZyperBot never drafts a close as not planned.
+3. Then ZyperBot takes its step:
+   - **Accept, merge, or close** (with a comment): ZyperBot takes the step
+     itself, at once, in its own name, and the reporter hears it as from a
+     maintainer. It closes only as a game's own bug, not enough to go on, or
+     already done; a close comment with a link, an address or an email is
+     your call instead. To review lists what ZyperBot did in the last 7
+     days, each with its one line why and an **Undo**: the post goes back to
+     New and to To review (an accept's points taken back, a merge's votes
+     given back, a close's comment hidden).
+   - **Needs your call:** no step; the post reaches To review with
+     ZyperBot's line and the items to look at. A post that may not fit
+     ZyperOS, or that a standing decision says no to, is always this:
+     ZyperBot never closes a post as not planned.
    - **More context needed:** ZyperBot asks the reporter itself, at once, in
      its own name, with a short note (left out when it carries a link, an
      address or an email). The post waits on the reporter (To review lists
@@ -152,8 +157,9 @@ the API refuses the key or the model, To review says so, and it tries again
 each tick.
 `wrangler.toml` sets:
 
-- `ZYPERBOT_FOR`: the GitHub account number of the maintainer its drafts
-  wait for (`gh api users/<login> --jq .id`); it needs write access.
+- `ZYPERBOT_FOR`: the GitHub account number of the maintainer ZyperBot
+  works for (`gh api users/<login> --jq .id`); it needs write access, and
+  ZyperBot is off without one.
 - `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most (40; `"0"`
   turns it off); a post stops being tried after 3 calls with no answer.
 - `ZYPERBOT_BATCH_SIZE` (5) and `ZYPERBOT_BATCH_WAIT` (120 minutes): when a

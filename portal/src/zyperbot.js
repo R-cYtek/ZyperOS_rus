@@ -6,12 +6,13 @@
 // the same goal in other words), in one request, and picks one step:
 // - more context needed: ZyperBot asks the reporter itself, at once, in its
 //   own name (asks.js askReporter), as a maintainer's ask;
-// - accept, merge, close (with a comment): drafts that wait for the
-//   maintainer in ZYPERBOT_FOR on From your sessions (src/mcp/drafts.js),
-//   in their name, with ZyperBot's one line why; Approve runs them;
+// - accept, merge, close (with a comment): ZyperBot takes the step itself,
+//   at once, in its own name, as a maintainer's buttons do (maint.js
+//   acceptItem, mergeItem, closeItem). To review lists what it did for 7
+//   days, each with an Undo that puts the post back in New;
 // - flag: no step; To review shows ZyperBot's line for the maintainer, with
 //   the items it rests on. A post that may not fit ZyperOS is always this:
-//   ZyperBot never drafts a close as not planned.
+//   ZyperBot never closes a post as not planned.
 //
 // ZyperBot comes first: a new post waits for it (src/zyperbot-queue.js says
 // where each post is), and reaches the maintainer's To review with its
@@ -27,14 +28,16 @@
 // review does. ZYPERBOT_DAILY reviews and failed tries in 24 hours at most.
 // Off without the secret ANTHROPIC_API_KEY or a maintainer in ZYPERBOT_FOR.
 import Anthropic from "@anthropic-ai/sdk";
-import { now, getSetting, putSetting, createPerson } from "./db.js";
+import { now, getSetting, putSetting, createPerson, setStatus } from "./db.js";
 import { searchBoard } from "./meaning.js";
 import { DECISIONS } from "./zyperbot-decisions.js";
 import { versions } from "./requests.js";
 import { NEEDS, askReporter } from "./asks.js";
 import { LOG_DIR } from "./media.js";
-import { tr, tk } from "./i18n.js";
-import { draftIt } from "./mcp/writes.js";
+import { tr, tk, en } from "./i18n.js";
+import { acceptItem, closeItem, closeReasons, mergeItem, mergeTarget } from "./maint.js";
+import { translateComment } from "./translate.js";
+import { takeBack } from "./bones.js";
 import { COMMENT_MAX } from "./comments.js";
 import { html, done } from "./http.js";
 import { currentPerson } from "./auth/session.js";
@@ -64,7 +67,7 @@ First, find what on the Board already covers the post. Judge the goal the post w
 Tarik's standing decisions. Follow them, and name their item in "why" and "related":
 ${DECISIONS.map(d => `- ${d}`).join("\n")}
 
-Pick one action:
+Pick one action. Merge, close and accept run at once, with no one to check them first (Tarik can undo them later): pick one only when you are sure, and flag_for_tarik when you are not.
 - merge: the same bug, or the same goal, as an item whose status is accepted, progress, ready or released. Put that item's id in "into". Only those statuses take a merge. When the same thing is only in a "new" item, pick flag_for_tarik and name that item.
 - close, with one close_reason:
   - already_done: a released item, or the released version, already does what the post asks.
@@ -229,6 +232,8 @@ export function decide(msg, seen, { second = false } = {}) {
     // Not planned, or any reason it may not give, is Tarik's call
     if (!CLOSE_KEYS.includes(a.close_reason)) return flagged(`Close${a.close_reason ? ` (${line(a.close_reason, 20)})` : ""}: Tarik's call. ${why}`);
     const comment = String(a.comment ?? "").trim().slice(0, COMMENT_MAX);
+    // It goes out at once in ZyperBot's name: no link, address or email in it
+    if (comment && LINKISH.test(comment.normalize("NFKC"))) return flagged(`Close, with a comment that has a link or an address in it. ${why}`);
     return { action: "close", close_reason: a.close_reason, ...(comment ? { comment } : {}), why, related };
   }
   if (a.action === "ask_reporter") {
@@ -240,21 +245,34 @@ export function decide(msg, seen, { second = false } = {}) {
   return flagged(why);
 }
 
-// Its step, once its answer is kept: the ask now, the rest as drafts
+// Its step, once its answer is kept, in its own name: the ask, or the step
+// itself (accept, merge, close), kept for To review's list and its Undo
 async function act(env, ctx, who, r, d) {
+  if (!["ask_reporter", "accept", "merge", "close"].includes(d.action)) return null;
+  const bot = await botPerson(env);
   if (d.action === "ask_reporter") {
-    const bot = await botPerson(env);
     if (!(await askReporter(env, ctx, bot, r, d.needs, d.note, { origin: true }))) return "Someone asked the reporter already today.";
     return null;
   }
-  const drafts = d.action === "accept" ? [["accept", { id: r.id }]]
-    : d.action === "merge" ? [["merge", { id: r.id, into: d.into }]]
-    : d.action === "close" ? [...(d.comment ? [["comment", { id: r.id, body: d.comment }]] : []), ["close", { id: r.id, reason: d.close_reason }]] : [];
-  // The comment first: a closed item takes none
-  for (const [tool, args] of drafts) {
-    const out = await draftIt(env, who, NAME, tool, args, d.why);
-    if (out.error) return out.error;
+  let moved = null;
+  if (d.action === "accept") await acceptItem(env, ctx, bot, r, { signed: true });
+  if (d.action === "merge") {
+    const t = await mergeTarget(env, d.into);
+    if (!t) return `#${d.into} is not on the Board now, so it took no merge.`;
+    moved = (await mergeItem(env, ctx, bot, r.id, t, { signed: true })).join(",") || null;
   }
+  if (d.action === "close") {
+    // The Board's reasons, in maint.closeReasons' order
+    const reason = (await closeReasons(env))[["not_zyperos", "not_enough", "not_planned", "already_done"].indexOf(d.close_reason)];
+    if (!reason) return "No such close reason.";
+    // The comment first: a closed item takes none
+    if (d.comment) {
+      const cid = (await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, 0, ?) RETURNING id").bind(r.id, bot.id, d.comment, now()).first()).id;
+      ctx.waitUntil(translateComment(env, cid).catch(() => {}));
+    }
+    await closeItem(env, ctx, bot, r.id, reason, { signed: true });
+  }
+  await env.DB.prepare("UPDATE bot_reviews SET acted_at = ?, moved = ? WHERE request_id = ?").bind(now(), moved, r.id).run();
   return null;
 }
 
@@ -428,6 +446,53 @@ export async function againRoute(req, env, id) {
   return done("/board/inbox", "review-again");
 }
 
+// What ZyperBot did itself in the last 7 days, for To review: newest first,
+// each with an Undo while the post is still as ZyperBot left it
+const DID_DAYS = 7, DID_MAX = 50;
+const AS_LEFT = `((b.action = 'accept' AND r.status = 'accepted') OR (b.action = 'merge' AND r.status = 'merged' AND r.merged_into = b.into_id)
+  OR (b.action = 'close' AND r.status = 'closed'))`;
+export async function didList(env, p) {
+  if (!p.roles.has("maint")) return "";
+  const rows = (await env.DB.prepare(`SELECT b.request_id AS id, b.action, b.into_id, b.close_reason, b.why, b.acted_at, r.title FROM bot_reviews b JOIN requests r ON r.id = b.request_id
+    WHERE b.acted_at > ? AND b.undone_at IS NULL AND ${AS_LEFT} ORDER BY b.acted_at DESC LIMIT ?`).bind(now() - DID_DAYS * 86400000, DID_MAX).all()).results;
+  if (!rows.length) return "";
+  return html`<section class="mesec zbdid"><h2>${tr("ZyperBot did")} <span class="cnt">${rows.length}</span></h2><ul class="zbrows">${rows.map(x => html`<li class="zbrow"><div>
+<a href="${`/board/${x.id}`}"><b>#${x.id}</b> ${x.title}</a><p class="small"><b>${STEP[x.action](x)}</b> · ${x.why || ""}</p></div>
+<form method="post" action="${`/board/inbox/${x.id}/zyperbot/undo`}"><button class="btn">${tr("Undo")}</button></form></li>`)}</ul></section>`;
+}
+
+// Undo (a maintainer on To review): the post goes back to New, as before
+// ZyperBot's step: an accept's points back, a merge's votes back, a close's
+// comment hidden. Its line on the card says it was undone; it does not
+// review the post again unless asked (Review again)
+export async function undoRoute(req, env, ctx, id) {
+  const p = await currentPerson(req, env);
+  if (!p || !p.roles.has("maint")) return notFound();
+  const b = await env.DB.prepare(`SELECT b.*, r.person_id AS reporter FROM bot_reviews b JOIN requests r ON r.id = b.request_id
+    WHERE b.request_id = ? AND b.acted_at IS NOT NULL AND b.undone_at IS NULL AND ${AS_LEFT}`).bind(id).first();
+  if (!b) return done("/board/inbox", "not-undone");
+  const bot = Number(await getSetting(env.DB, "zyperbot_person")) || 0;
+  const back = en("{name} undid ZyperBot's step", { name: p.name });
+  if (b.action === "accept") {
+    const bones = (await env.DB.prepare("SELECT id FROM bones WHERE ref = ? AND kind IN ('bug_ok', 'idea_ok') AND status != 'revoked'").bind(`req:${id}`).all()).results;
+    for (const x of bones) await takeBack(env, x.id, "undone", ctx);
+    await setStatus(env.DB, id, "new", back, {}, p.id);
+  }
+  if (b.action === "merge") {
+    const ids = String(b.moved || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0);
+    if (ids.length) await env.DB.batch(ids.map(x => env.DB.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(id, x)));
+    const bones = (await env.DB.prepare("SELECT id FROM bones WHERE ref = ? AND kind = 'merged_second' AND status != 'revoked'").bind(`req:${id}`).all()).results;
+    for (const x of bones) await takeBack(env, x.id, "undone", ctx);
+    await setStatus(env.DB, id, "new", back, { merged_into: null }, p.id);
+  }
+  if (b.action === "close") {
+    await env.DB.prepare("UPDATE comments SET hidden = 1 WHERE request_id = ? AND person_id = ? AND created_at >= ?").bind(id, bot, b.acted_at - 60000).run();
+    await setStatus(env.DB, id, "new", back, { close_reason: null }, p.id);
+  }
+  await env.DB.prepare("UPDATE bot_reviews SET undone_at = ? WHERE request_id = ?").bind(now(), id).run();
+  return done("/board/inbox", "undone");
+}
+
 // To review's line when the key or the model was refused (src/maint.js)
 export async function stoppedLine(env, p) {
   if (!p.roles.has("maint")) return "";
@@ -445,10 +510,11 @@ const STEP = { accept: () => tr("Accept"), merge: b => tr("Merge into #{id}", { 
 // the items to look at, Review again), and its waiting drafts as the card's
 // main button, so one press does what it proposed
 export async function botPart(env, id, p) {
-  const b = await env.DB.prepare(`SELECT b.action, b.why, b.into_id, b.close_reason, b.needs, b.related, b.error, b.round, b.requeued_at, r.asked, r.asked_at
+  const b = await env.DB.prepare(`SELECT b.action, b.why, b.into_id, b.close_reason, b.needs, b.related, b.error, b.round, b.requeued_at, b.undone_at, r.asked, r.asked_at
     FROM bot_reviews b JOIN requests r ON r.id = b.request_id WHERE b.request_id = ?`).bind(id).first();
   if (!b) return { reviewed: false, action: null, line: "", main: "" };
-  const later = b.requeued_at ? tr("The reporter answered; it reads the post again in its next batch.")
+  const later = b.undone_at ? tr("Its step was undone.")
+    : b.requeued_at ? tr("The reporter answered; it reads the post again in its next batch.")
     : b.action === "ask_reporter" && b.asked && b.asked_at < now() - REPORTER_DAYS * 86400000 ? tr("No answer after {n} days.", { n: REPORTER_DAYS })
     : b.round > 1 ? tr("Its second look, after the reporter's answer.") : "";
   const ids = String(b.related || "").split(",").map(Number).filter(x => Number.isInteger(x) && x > 0);
