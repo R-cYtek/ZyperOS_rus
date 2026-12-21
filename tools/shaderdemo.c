@@ -505,8 +505,9 @@ static v3 shade(filt f, int dx, int dy, v2 scale, float strength)
 			if (k) b = t; else a = t;
 		}
 		float off = pos.y - y0;
-		float sa = cosf(fminf(0.5f, off * THIN) * 6.2831853f) * 0.5f + 0.5f;
-		float sb = cosf(fminf(0.5f, (1.0f - off) * THIN) * 6.2831853f) * 0.5f + 0.5f;
+		float low = 1.0f / sqrtf(1.0f + 1.4348f * inv.y * inv.y), thin = THIN * low;
+		float sa = (cosf(fminf(0.5f, off * thin) * 6.2831853f) * 0.5f + 0.5f) * low;
+		float sb = (cosf(fminf(0.5f, (1.0f - off) * thin) * 6.2831853f) * 0.5f + 0.5f) * low;
 
 		c.r = (a.r * sa + b.r * sb) * vin;
 		c.g = (a.g * sa + b.g * sb) * vin;

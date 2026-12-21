@@ -64,7 +64,7 @@ static int against_diatom(screenfx_kind k, filt f, int strength)
 	int x, y, worst = 0;
 
 	if (!m) return 255;
-	screenfx_mask_grid(k, strength, W, H, (float)SW, (float)SH, 0.0f, m);
+	screenfx_mask_grid(k, strength, W, H, (float)SW, (float)SH, 0.0f, (float)SH / H, m);
 	for (y = 0; y < H; y++)
 		for (x = 0; x < W; x++) {
 			v3 c = shade(f, x, y, scale, (float)strength / 100.0f);
@@ -119,6 +119,35 @@ static float grid_worst(int w)
 	return worst;
 }
 
+/* The CRT's bands: a white picture of SH lines on `h` rows, its rows' light
+ * (linear) smoothed over a line and a half, the most less the least of it in
+ * hundredths of its middle */
+static float crt_band(int h)
+{
+	const v2 scale = { 1.0f, (float)h / SH };
+	const float wide = 0.6f * scale.y;
+	const int r = (int)(4.0f * wide) + 1;
+	float lo = 1e9f, hi = 0;
+
+	for (int y = r; y < h - r; y++) {
+		float sum = 0, of = 0;
+
+		for (int k = -r; k <= r; k++) {
+			const float g = expf(-(float)(k * k) / (2.0f * wide * wide));
+
+			for (int x = 0; x < 3; x++) {
+				const float v = shade(F_CRT, x, y + k, scale, 1.0f).g;
+
+				sum += g * v * v;
+			}
+			of += g;
+		}
+		lo = fminf(lo, sum / of);
+		hi = fmaxf(hi, sum / of);
+	}
+	return (hi - lo) / ((hi + lo) / 2.0f) * 100.0f;
+}
+
 int main(void)
 {
 	static const struct { screenfx_kind k; filt f; const char *name; } KINDS[] = {
@@ -149,6 +178,7 @@ int main(void)
 	printf("sizes that are not a whole number of times the picture's\n");
 	{
 		static const int WIDE[] = { 512, 640, 683, 720, 853, 1024, 1366 };
+		static const int TALL[] = { 480, 720, 768 };
 
 		for (i = 0; i < sizeof WIDE / sizeof WIDE[0]; i++) {
 			const float worst = grid_worst(WIDE[i]);
@@ -156,6 +186,12 @@ int main(void)
 			snprintf(what, sizeof what, "LCD Grid, 256 columns on %d: each pixel its area's color (worst %.1f)",
 			         WIDE[i], worst);
 			ok(what, worst <= 1.0f);
+		}
+		for (i = 0; i < sizeof TALL / sizeof TALL[0]; i++) {
+			const float band = crt_band(TALL[i]);
+
+			snprintf(what, sizeof what, "CRT, 224 lines on %d rows: no bands (%.1f%% of the light)", TALL[i], band);
+			ok(what, band < 2.0f);
 		}
 	}
 

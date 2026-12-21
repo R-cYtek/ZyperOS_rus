@@ -216,6 +216,13 @@ static const char *LCD_UNLIT_SOFT_SHADER = LCD_UNLIT_SOFT_SHADER_SRC;
  *
  * Changed for this GPU: gamma 2 (a square in, a square root out) where it
  * has 2.4 and pow() on every read, so the pass takes no pow() at all.
+ * And the scanlines widen as the screen's rows get few: the original takes a
+ * line's light at the middle of a row, which is not the light the whole row
+ * covers, and at 224 lines on 480 rows (2.14 rows a line) the lines beat
+ * with the rows in broad bands, 10% of the light. Here a line's window is
+ * the raised cosine as wide as the original's spread over one row (their
+ * variances added: 1.4348 is 4 THIN^2 / (12 x 0.1307)) and as much
+ * lower, so its light is the same. At 5 rows a line it is 3% wider.
  * The mask goes by the screen column within the picture, so it stays
  * upright on the turned panel. With WARP, its curvature and corners, the
  * original's defaults: warp 0.02 across and 0.015 down (a 4:3 screen),
@@ -251,8 +258,9 @@ static const char *LCD_UNLIT_SOFT_SHADER = LCD_UNLIT_SOFT_SHADER_SRC;
 	"	vec2 p = vec2(xi + xf - 0.5, y0);\n" \
 	"	vec3 a = fetch(p), b = fetch(p + vec2(0.0, 1.0));\n" \
 	"	float off = pos.y - y0;\n" \
-	"	float sa = cos(min(0.5, off * THIN) * 6.2831853) * 0.5 + 0.5;\n" \
-	"	float sb = cos(min(0.5, (1.0 - off) * THIN) * 6.2831853) * 0.5 + 0.5;\n" \
+	"	float low = inversesqrt(1.0 + 1.4348 * u_inv.y * u_inv.y), thin = THIN * low;\n" \
+	"	float sa = (cos(min(0.5, off * thin) * 6.2831853) * 0.5 + 0.5) * low;\n" \
+	"	float sb = (cos(min(0.5, (1.0 - off) * thin) * 6.2831853) * 0.5 + 0.5) * low;\n" \
 	"	vec3 c = (a * sa + b * sb) * vin;\n" \
 	"	float m = fract(px.x * (1.0 / 3.0));\n" \
 	"	c *= m < 1.0 / 3.0 ? vec3(DARK, 1.0, 1.0) : m < 2.0 / 3.0 ? vec3(1.0, DARK, 1.0) : vec3(1.0, 1.0, DARK);\n" \
