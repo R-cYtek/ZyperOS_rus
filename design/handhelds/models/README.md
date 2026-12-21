@@ -107,10 +107,9 @@ in the Cassette look, on the screen), all written by its `tools/build-<id>-model
 
 ZyperOS Installer shows the same handhelds, with the same files: its Handheld
 step's cards show each poster, the chosen card and the side after it the
-`.glb` through `site/pixel2.js`. `installer/tools/site-3d.py` copies them,
-`site/pixel2.js` and
-`site/devices.json` into `installer/ui/3d`: after one changes, run it and
-commit the copy, or `installer/tools/check-design.sh` fails.
+`.glb` through `site/pixel2.js`. `installer/tools/design-files.py` copies
+them, `site/pixel2.js` and `site/devices.json` into `installer/ui/3d` before
+every build of the installer; nothing there is kept in git.
 
 Every script lights the product the same way: Blender's own studio light
 (`studio.exr`, Poly Haven's studio_small_01, CC0) for its reflections, the

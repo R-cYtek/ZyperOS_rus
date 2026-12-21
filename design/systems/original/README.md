@@ -180,5 +180,5 @@ This keeps each decoded atlas under 4 MiB; the largest is 2.1 MiB.
 The 128-pixel stills serve the home's row, the Storage page and the File Transfer page.
 The small folder is the launcher's `FOLDER`: a folder of no system.
 The eight card folders keep their keys.
-PortMaster's covers and icon are copied to `res/portmaster`.
+The payload copies PortMaster's covers and icon to the card's `portmaster` folder, as `cover-light.png`, `cover-dark.png` and `icon.png` (`mk/payload.sh`).
 The payload carries only the compiled files, not this source directory.

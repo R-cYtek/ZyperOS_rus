@@ -5529,8 +5529,8 @@ The Ports shelf installs the official PortMaster (portmaster.games) when it
 is not on the card (src/pminstall.h). It is the shelf's own entry and System
 Update's page (11.17) with its own words, and its own art.
 
-- **The art** (`res/portmaster/`, copies of the system art's
-  `design/systems/original/utility`), drawn for ZyperOS, with no part of
+- **The art** (`design/systems/original/utility`, put in the card's
+  PortMaster folder by `mk/payload.sh`), drawn for ZyperOS, with no part of
   PortMaster's logo or any brand's art: a dock crane lowering a game
   cartridge (ZyperOS's lime label with a gear, gold contacts at its foot)
   onto a stack of shipping containers in Ports' pink, blue and teal, on a
@@ -7855,7 +7855,6 @@ The art, where it comes from and what holds it:
 | `design/sounds` | `design/tools/designdef.py`'s voices | `make sounds` | `src/uisound_out.c` | `check-sounds` |
 | `design/illustrations/loading` | `design/tools/zyperdef.py` | `design/tools/genloading.py` | plastron's splash, once Zyper's loop lands (14) | `check-genloading`, by hand |
 | `design/illustrations/boot/first-start` | `design/tools/zyperdef.py`, `res/strings` | `design/tools/genfirststart.py` | plastron's splash | `check-genfirststart`, by hand (its text needs Pillow with Raqm) |
-| `res/portmaster` pictures | `design/systems/original/utility` | copies | PortMaster's install | `check-pmart` |
 | `design/illustrations/tour` | the launcher's own shots | `make tour-previews` | the tutorial | `check-tour-previews` |
 
 Every system icon's source is in its catalogue and manifest with its

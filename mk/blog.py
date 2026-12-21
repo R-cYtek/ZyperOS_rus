@@ -74,6 +74,17 @@ import blog_i18n  # noqa: E402 (beside this file; python3's standard library onl
 
 SRC = ROOT / "site" / "blog"
 SHOTS = ROOT / "res" / "readme"
+# The lockups every page's header shows: ZyperOS's own, beside the screenshots
+# in /img/ but kept in design/brand
+BRAND = {"lockup": ROOT / "design" / "brand" / "lockup.png",
+         "lockup-light": ROOT / "design" / "brand" / "lockup-light.png",
+         # the Board's card (design/tools/site-art.sh), its post's picture
+         "board-card": ROOT / "design" / "brand" / "board-card.png"}
+
+
+def shot(name):
+    """A picture by name: ZyperOS's own from design/brand, else a screenshot"""
+    return BRAND.get(name) or SHOTS / (name + ".png")
 SITE = "https://zyperos.com"
 AUTHOR = {"@type": "Person", "@id": SITE + "/#tarik", "name": "Tarik Caramanico", "url": "https://github.com/tarikbc"}
 TOPICS = {"compare": ("Comparison", "Comparisons"), "guide": ("Guide", "Guides"), "story": ("Story", "Stories")}
@@ -154,7 +165,7 @@ def parse(path):
             raise Fail("%s: no %s" % (path.name, key))
     if meta["topic"] not in TOPICS:
         raise Fail("%s: unknown topic %s" % (path.name, meta["topic"]))
-    if not (SHOTS / (meta["image"] + ".png")).is_file():
+    if not shot(meta["image"]).is_file():
         raise Fail("%s: no res/readme/%s.png" % (path.name, meta["image"]))
     if meta.get("device") and meta["device"] not in INSTALL:
         raise Fail("%s: device %s has no install guide in INSTALL" % (path.name, meta["device"]))
@@ -509,13 +520,13 @@ def render_index(posts, assets, I):
     url = I.url("/blog/")
     cards = []
     for i, p in enumerate(posts):
-        w, h = png_size(SHOTS / (p["image"] + ".png"))
+        w, h = png_size(shot(p["image"]))
         lazy = "" if i < 3 else ' loading="lazy"'
         fit = ' class="image-contain"' if p.get("image_fit") == "contain" else ""
         cards.append('<li data-topic="%s"><a class="card" href="/blog/%s/"><img src="/img/%s.png?v=%s" width="%d" height="%d" alt=""%s%s decoding="async">'
                      '<span class="topic">%s</span><b>%s</b><span class="soft">%s</span>'
                      '<span class="meta"><time datetime="%s">%s</time></span></a></li>'
-                     % (p["topic"], p["slug"], p["image"], version(SHOTS / (p["image"] + ".png")), w, h, fit, lazy, topic(p["topic"], I), esc(p["title"]),
+                     % (p["topic"], p["slug"], p["image"], version(shot(p["image"])), w, h, fit, lazy, topic(p["topic"], I), esc(p["title"]),
                         esc(p["summary"]), p["published"], I.day(p["published"])))
     chips = '<button type="button" data-topic="all" aria-pressed="true">%s</button>' % I.tr("All") + "".join(
         '<button type="button" data-topic="%s" aria-pressed="false">%s</button>' % (t, topic(t, I, many=True)) for t in TOPICS)
@@ -1134,7 +1145,7 @@ def render_all(home_day=None):
         raise Fail("no posts in site/blog/")
     pages = load_handhelds(posts)
     assets = {"css": version(ROOT / "site" / "blog.css"), "js": version(ROOT / "site" / "blog.js")}
-    used = {p["image"] for p in posts} | {"lockup", "lockup-light"}
+    used = {p["image"] for p in posts} | set(BRAND)
     files = {}
     for I in blog_i18n.languages():
         at = I.dir + "/" if I.dir else ""
@@ -1177,7 +1188,7 @@ def build(out, home_day):
         dest = out / "img" / (name + ".png")
         if not dest.exists():
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(SHOTS / (name + ".png"), dest)
+            shutil.copyfile(shot(name), dest)
     llms = out / "llms.txt"
     if llms.exists():
         top = llms.read_text(encoding="utf-8").rstrip("\n") + "\n"

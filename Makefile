@@ -1108,15 +1108,6 @@ build-native/pminstall-check: tools/pminstall-check.c src/pminstall.c src/pminst
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -O1 -g -o $@ tools/pminstall-check.c src/pminstall.c src/sysupdate.c $(I18N_SRC)
 
-# PortMaster's cover in each theme and its page's icon (res/portmaster/*.png)
-# are ZyperOS's art's (design/systems/original/utility), byte for byte
-.PHONY: check-pmart
-check-pmart:
-	@for f in icon cover-light cover-dark; do \
-		cmp -s res/portmaster/$$f.png design/systems/original/utility/portmaster-$$f.png || \
-		{ echo "check-pmart: res/portmaster/$$f.png is not design/systems/original/utility/portmaster-$$f.png" >&2; exit 1; }; \
-	done
-
 # The PortMaster installer itself (res/portmaster/pm-install.py), on this
 # computer against a made-up release served from a folder: an install, a
 # second press, a checksum that does not match, a zip with a member outside
@@ -3561,9 +3552,9 @@ check-corepins:
 # which writes DESIGN.md's tables, src/design.h, the mock kit's tokens.js and
 # the token block in res/web/app.css). Two have generators of their own, run as
 # they say: design/tools/gensingles.py writes design/illustrations/singles.png, and design/tools/genzyper.py
-# the stills of Zyper and the ZyperOS lettering (res/readme/, res/web/ and
-# src/zypermark.h). PortMaster's covers and icon (res/portmaster/) are copies
-# of the system art's (design/systems/original/utility), which check-pmart holds.
+# the stills of Zyper and the ZyperOS lettering (design/brand/, res/web/ and
+# src/zypermark.h). mk/payload.sh takes PortMaster's covers and icon from the
+# system art (design/systems/original/utility), under the card's names.
 boot:
 	python3 design/tools/genboot.py
 

@@ -45,7 +45,7 @@
     document.getElementById('line').textContent = q.get('line');
     document.getElementById('path').textContent = 'zyperos.com' + q.get('path');
     const img = document.getElementById('poster');
-    if (q.get('poster')) img.src = '../site/' + q.get('poster');
+    if (q.get('poster')) img.src = '../design/handhelds/' + q.get('poster');
     else { img.className = 'shot'; img.src = '../res/readme/' + q.get('shot') + '.png'; }
   </script>
 </body>

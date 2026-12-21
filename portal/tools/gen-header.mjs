@@ -51,6 +51,9 @@ writeFileSync(join(here, "src/gen/devices.js"),
   `export const HANDHELDS = ${JSON.stringify([...new Set(names), "Every handheld"])};\n` +
   `export const HANDHELD_IDS = ${JSON.stringify(Object.fromEntries((Array.isArray(devices) ? devices : devices.devices || Object.values(devices)).filter(d => d && d.id && d.name).map(d => [d.id, d.name])))};\n`);
 copyFileSync(join(repo, "site/header.js"), join(here, "public/board/site-header.js"));
+// The Board's social card, /board/og.png: the one the blog's post about the
+// Board shows too (design/brand/board-card.png, design/tools/site-art.sh draws it)
+copyFileSync(join(repo, "design/brand/board-card.png"), join(here, "public/board/og.png"));
 // The style sheet's, the script's and the social card's addresses carry a version of their
 // content (?v=), so a deploy reaches every browser at once, as the blog's do
 const v = f => createHash("sha256").update(readFileSync(join(here, "public/board", f))).digest("hex").slice(0, 10);

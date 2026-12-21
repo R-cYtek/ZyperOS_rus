@@ -681,10 +681,10 @@ def ports_card(card):
 
 def pm_art(card):
     """PortMaster's covers and icon in the card's ZyperOS, as the payload
-    puts them there (res/portmaster)"""
+    puts them there (design/systems/original/utility/portmaster-<name>)"""
     (card/'ZyperOS/portmaster').mkdir(parents=True,exist_ok=True)
     for name in ('cover-light.png','cover-dark.png','icon.png'):
-        shutil.copyfile(ROOT/'res/portmaster'/name,card/'ZyperOS/portmaster'/name)
+        shutil.copyfile(ROOT/'design/systems/original/utility'/f'portmaster-{name}',card/'ZyperOS/portmaster'/name)
 
 def pm_env(env,name,folder):
     """env with name's status file, when it is one of PM_SHOTS"""

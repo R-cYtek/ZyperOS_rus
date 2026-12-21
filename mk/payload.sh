@@ -117,7 +117,7 @@ cp "$ROOT/design/brand/zyper-photo.png" "$P/zyper.png"  # Zyper's photo, on Abou
 # The interface sounds, every voice (src/uisound.h): the launcher reads them
 # from res/sounds/<voice>/ beside res/web/, and plays nothing without them.
 # The WAVs only, so a .DS_Store left in the folder does not ship.
-for v in "$ROOT"/res/sounds/*/; do
+for v in "$ROOT"/design/sounds/*/; do
 	v=$(basename "$v")
 	mkdir -p "$P/res/sounds/$v"
 	cp "$ROOT/design/sounds/$v/"*.wav "$P/res/sounds/$v/"
@@ -307,9 +307,11 @@ if has_helper ports; then
 		{ echo "payload: $DEVICE runs ports and has no sd/$DEVICE/portmaster.txt for PortMaster" >&2; exit 1; }
 	mkdir -p "$P/portmaster"
 	cp "$ROOT/res/portmaster/control.txt" "$ROOT/res/portmaster/libgl_ZyperOS.txt" \
-	   "$ROOT/res/portmaster/mod_ZyperOS.txt" "$ROOT/res/portmaster/pm-install.py" \
-	   "$ROOT/res/portmaster/cover-light.png" "$ROOT/res/portmaster/cover-dark.png" \
-	   "$ROOT/res/portmaster/icon.png" "$P/portmaster/"
+	   "$ROOT/res/portmaster/mod_ZyperOS.txt" "$ROOT/res/portmaster/pm-install.py" "$P/portmaster/"
+	# Its art under the names the launcher asks for (src/pminstall.h)
+	for f in cover-light cover-dark icon; do
+		cp "$ROOT/design/systems/original/utility/portmaster-$f.png" "$P/portmaster/$f.png"
+	done
 	cp "$ROOT/sd/$DEVICE/portmaster.txt" "$P/portmaster/device.txt"
 	# OpenBOR, the OpenBOR shelf's program (mk/build-openbor.sh), beside the
 	# script its "run:" names (mk/card-scripts.sh put it there), on every
