@@ -32,14 +32,22 @@ export async function ask(req, env, ctx, id) {
   if (!OPEN(r)) return notFound();
   const f = await req.formData();
   const ks = [...new Set(f.getAll("need").flatMap(v => String(v).split(",")))].filter(k => NEEDS[k]);
-  if (!ks.length) return redirect(`/board/${id}#ask`);
-  // Once a day a request, so asking cannot become a flood of messages
-  if (r.asked_at && r.asked_at > now() - 86400000) return redirect(`/board/${id}#ask`);
-  const note = String(f.get("note") || "").replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) || null;
-  await env.DB.prepare("UPDATE requests SET asked = ?, asked_note = ?, asked_by = ?, asked_at = ?, asked_reminded = 0 WHERE id = ?").bind(ks.join(","), note, p.id, now(), id).run();
-  await addEvent(env.DB, id, en("{name} asked for {list}", { name: p.name, list: words(ks) }), p.id);
-  await notify(env, ctx, id, en("{name} asks you about #{id}: {list}. Open the page to answer.", { name: p.name, id, list: words(ks) }), { to: ["reporter", ...await voters(env, id)], actor: p.id });
+  if (!ks.length || !(await askReporter(env, ctx, p, r, ks, f.get("note")))) return redirect(`/board/${id}#ask`);
   return done(`/board/${id}#ask`, "asked-reporter");
+}
+
+// The ask itself, by a person or by ZyperBot (src/zyperbot.js), whose words
+// are the Board's own: a reporter with no Board account (Zyper's forms) hears
+// ZyperBot's ask on Discord, as they hear a maintainer's steps. False when
+// the request was asked already today.
+export async function askReporter(env, ctx, by, r, ks, rawNote, { origin = false } = {}) {
+  // Once a day a request, so asking cannot become a flood of messages
+  if (r.asked_at && r.asked_at > now() - 86400000) return false;
+  const note = String(rawNote || "").replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) || null;
+  await env.DB.prepare("UPDATE requests SET asked = ?, asked_note = ?, asked_by = ?, asked_at = ?, asked_reminded = 0 WHERE id = ?").bind(ks.join(","), note, by.id, now(), r.id).run();
+  await addEvent(env.DB, r.id, en("{name} asked for {list}", { name: by.name, list: words(ks) }), by.id);
+  await notify(env, ctx, r.id, en("{name} asks you about #{id}: {list}. Open the page to answer.", { name: by.name, id: r.id, list: words(ks) }), { to: ["reporter", ...await voters(env, r.id)], actor: by.id, origin });
+  return true;
 }
 
 const voters = async (env, id) => (await env.DB.prepare("SELECT person_id AS id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.id);
@@ -50,6 +58,9 @@ export async function answered(env, ctx, r, p) {
   await env.DB.prepare("UPDATE requests SET asked = NULL, asked_note = NULL WHERE id = ?").bind(r.id).run();
   await addEvent(env.DB, r.id, en("{name} answered", { name: p.name }), p.id);
   if (r.asked_by) await notify(env, ctx, r.id, en("{name} answered on #{id}.", { name: p.name, id: r.id }), { to: r.asked_by, actor: p.id });
+  // ZyperBot's own ask (src/zyperbot.js): it reads the post again, once, with the answer
+  await env.DB.prepare(`UPDATE bot_reviews SET requeued_at = ? WHERE request_id = ? AND action = 'ask_reporter' AND round = 1 AND requeued_at IS NULL
+    AND ? = (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'zyperbot_person')`).bind(now(), r.id, r.asked_by || 0).run();
 }
 
 // The developer saw the answer somewhere else (a vote's comment, Discord)

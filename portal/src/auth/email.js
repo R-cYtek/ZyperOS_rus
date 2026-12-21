@@ -5,7 +5,7 @@ import { DISCORD, GITHUB, GOOGLE, APPLE } from "../pages/brands.js";
 import { ready } from "./oauth.js";
 import { px } from "../pages/pixel.js";
 import { html, redirect, cookies, setCookie } from "../http.js";
-import { now, identity, createPerson, addIdentity, personById } from "../db.js";
+import { now, identity, createPerson, addIdentity, personById, reservedName } from "../db.js";
 import { randomToken, sha256, startSession, currentPerson, safeReturn } from "./session.js";
 import { page } from "../pages/layout.js";
 import { zyper } from "../pages/zyper.js";
@@ -183,7 +183,7 @@ export async function saveName(req, env) {
   if (!p) return redirect("/board/signin");
   const f = await req.formData();
   const name = [...String(f.get("name") || "").replace(/\s+/g, " ").trim()].slice(0, 32).join("");
-  if (name) await env.DB.prepare("UPDATE people SET name = ? WHERE id = ?").bind(name, p.id).run();
+  if (name && !reservedName(name)) await env.DB.prepare("UPDATE people SET name = ? WHERE id = ?").bind(name, p.id).run();
   return redirect(safeReturn(String(f.get("return") || "")));
 }
 

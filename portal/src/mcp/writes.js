@@ -153,7 +153,8 @@ async function postFor(env, person, a) {
   await (await import("../meaning.js")).indexRequest(env, id);
   return { done: true, url: `${env.ORIGIN}/board/${id}` };
 }
-async function draftIt(env, person, client, name, raw) {
+// why: one line beside the draft (ZyperBot's reason), never run
+export async function draftIt(env, person, client, name, raw, why = null) {
   let a = clean(name, raw);
   if (name === "close") {
     const c = await closeArgs(env, a);
@@ -165,8 +166,8 @@ async function draftIt(env, person, client, name, raw) {
   if (name !== "post" && !a.id) return { error: "Give the item's number (id)." };
   const waiting = (await env.DB.prepare("SELECT COUNT(*) AS c FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).c;
   if (waiting >= MAX_WAITING) return { error: `${MAX_WAITING} drafts already wait for your OK. Approve or drop some on the Board first.` };
-  const r = await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
-    .bind(person.id, client, name, JSON.stringify(a), summary(name, a), n(a.id) || null, now()).first();
+  const r = await env.DB.prepare("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, why, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
+    .bind(person.id, client, name, JSON.stringify(a), summary(name, a), n(a.id) || null, why ? oneLine(why) : null, now()).first();
   return { draft: r.id, waiting: `Waiting for your OK: ${env.ORIGIN}/board/inbox/sessions`, summary: summary(name, a) };
 }
 
