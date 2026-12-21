@@ -68,3 +68,4 @@ libdbus-1.so.3      dbus         BR2_PACKAGE_DBUS        the FluidSynth (libflui
 libicuuc.so.78      icu          BR2_PACKAGE_ICU         .NET ports' runtime (PortMaster's .NET 8 one), for culture and text data (Stardew Valley Mainline, 1.1.2-rc.1: "Couldn't find a valid ICU package")
 libicui18n.so.78    icu          BR2_PACKAGE_ICU         the same runtime, for collation and formatting
 libicudata.so.78    icu          BR2_PACKAGE_ICU         libicuuc.so.78 and libicui18n.so.78, which hold the data
+libfontconfig.so.1  fontconfig   BR2_PACKAGE_FONTCONFIG  the Source engine's 64-bit ports, through their libvguimatsurface.so (Portal, 1.1.2: "Unable to load module vguimatsurface.so!")
