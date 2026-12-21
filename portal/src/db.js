@@ -8,12 +8,22 @@ export const now = () => Date.now();
 const viaTool = () => { const v = context().via; return v ? String(v).slice(0, 40) : null; };
 
 // Names only the Board's own accounts carry (ZyperBot, src/zyperbot.js), so
-// nobody passes for it: compared without case, spaces, marks, width, accents,
-// and with the Greek and Cyrillic letters and digits that look like its own
-const LOOKS = { "а": "a", "в": "b", "е": "e", "ё": "e", "к": "k", "о": "o", "р": "p", "т": "t", "у": "y", "х": "x", "з": "z", "ь": "b",
-  "α": "a", "β": "b", "ε": "e", "ζ": "z", "ο": "o", "ρ": "p", "τ": "t", "υ": "y", "γ": "y", "0": "o", "8": "b", "3": "e", "7": "t", "2": "z" };
-const skeleton = s => [...String(s || "").normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFKC").toLowerCase()].map(c => LOOKS[c] || c).join("").replace(/[^\p{L}\p{N}]/gu, "");
-export const reservedName = name => ["zyperbot"].includes(skeleton(name));
+// nobody passes for it. A positive rule, for look-alikes of any script: the
+// name's plain letters (no case, width or accents; digits read as the letters
+// they look like; every other letter, space and mark dropped) may not come
+// within 2 edits of a reserved name
+const DIGIT = { 0: "o", 1: "l", 2: "z", 3: "e", 5: "s", 7: "t", 8: "b" };
+const plain = s => String(s || "").normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFKC").toLowerCase().replace(/[0-9]/g, d => DIGIT[d] || d).replace(/[^a-z]/g, "");
+function edits(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+export const reservedName = name => { const p = plain(name); return ["zyperbot"].some(r => edits(p, r) <= 2); };
 // own: the Board's own account, the one place a reserved name is given
 export async function createPerson(db, { name, email = null, discordCreatedAt = null, own = false }) {
   if (!own && reservedName(name)) name = "New member";

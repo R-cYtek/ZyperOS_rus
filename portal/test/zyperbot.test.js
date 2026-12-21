@@ -147,7 +147,7 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
   });
   it("nobody else carries its name", async () => {
     const [c, id] = await signedIn("sami");
-    for (const name of ["ZyperBot", "zyper bot", "Ｚｙｐｅｒ-Ｂｏｔ", "ZуperBоt", "Zyper B0t", "Zypérbot"]) {
+    for (const name of ["ZyperBot", "zyper bot", "Ｚｙｐｅｒ-Ｂｏｔ", "ZуperBоt", "Zyper B0t", "Zypérbot", "Zყperbօt", "ℤyperBot", "Zyper_Bot!"]) {
       await call("/board/me/name", { method: "POST", cookie: c, form: { name } });
       expect((await one("SELECT name FROM people WHERE id = ?", id)).name).toBe("sami");
     }
