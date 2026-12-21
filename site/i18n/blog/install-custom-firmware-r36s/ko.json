@@ -54,7 +54,7 @@
  "Memory speed": "메모리 속도",
  "[yes] 528 MHz, the speed its own firmware uses": "[yes] 자체 펌웨어가 쓰는 속도인 528MHz예요",
  "Wi-Fi": "Wi-Fi",
- "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">which adapters</a>)": "[yes] 대부분의 보드는 내장 Wi-Fi가 없어요. OTG 포트에 USB-C to USB-A 어댑터로 USB Wi-Fi 어댑터를 꽂으면 Wi-Fi, Wi-Fi 파일 전송을 쓰고, 어댑터가 지원하면 자체 핫스폿도 만들 수 있어요(<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">어떤 어댑터</a>)",
+ "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">which adapters</a>)": "[yes] 대부분의 보드는 내장 Wi-Fi가 없어요. OTG 포트에 USB-C to USB-A 어댑터로 USB Wi-Fi 어댑터를 꽂으면 Wi-Fi, Wi-Fi 파일 전송을 쓰고, 어댑터가 지원하면 자체 핫스폿도 만들 수 있어요(<a href=\"/blog/zyperos-wifi-adapter/\">어떤 어댑터</a>)",
  "Bluetooth": "Bluetooth",
  "[no] None built in": "[no] 내장돼 있지 않아요",
  "PortMaster's ports": "PortMaster의 포트 게임",

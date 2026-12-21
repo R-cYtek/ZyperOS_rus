@@ -54,7 +54,7 @@
  "Memory speed": "Velocità della memoria",
  "[yes] 528 MHz, the speed its own firmware uses": "[yes] 528 MHz, la velocità che usa il suo firmware",
  "Wi-Fi": "Wi-Fi",
- "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">which adapters</a>)": "[yes] Non è integrato sulla maggior parte delle schede: un adattatore Wi-Fi USB nella porta OTG, su un adattatore da USB-C a USB-A, le dà il Wi-Fi, Trasferimento file via Wi-Fi e, se l'adattatore può crearne una, la sua rete hotspot (<a href=\"/blog/gkd-pixel-2-wifi-adapter/\">quali adattatori</a>)",
+ "[yes] None built in on most boards: a USB Wi-Fi adapter in the OTG port, on a USB-C to USB-A adapter, gives it Wi-Fi, Wi-Fi File Transfer and, if the adapter can make one, its own hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">which adapters</a>)": "[yes] Non è integrato sulla maggior parte delle schede: un adattatore Wi-Fi USB nella porta OTG, su un adattatore da USB-C a USB-A, le dà il Wi-Fi, Trasferimento file via Wi-Fi e, se l'adattatore può crearne una, la sua rete hotspot (<a href=\"/blog/zyperos-wifi-adapter/\">quali adattatori</a>)",
  "Bluetooth": "Bluetooth",
  "[no] None built in": "[no] Non è integrato",
  "PortMaster's ports": "I port di PortMaster",
