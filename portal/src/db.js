@@ -8,8 +8,12 @@ export const now = () => Date.now();
 const viaTool = () => { const v = context().via; return v ? String(v).slice(0, 40) : null; };
 
 // Names only the Board's own accounts carry (ZyperBot, src/zyperbot.js), so
-// nobody passes for it: compared without case, spaces, marks or width
-export const reservedName = name => ["zyperbot"].includes(String(name || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+// nobody passes for it: compared without case, spaces, marks, width, accents,
+// and with the Greek and Cyrillic letters and digits that look like its own
+const LOOKS = { "а": "a", "в": "b", "е": "e", "ё": "e", "к": "k", "о": "o", "р": "p", "т": "t", "у": "y", "х": "x", "з": "z", "ь": "b",
+  "α": "a", "β": "b", "ε": "e", "ζ": "z", "ο": "o", "ρ": "p", "τ": "t", "υ": "y", "γ": "y", "0": "o", "8": "b", "3": "e", "7": "t", "2": "z" };
+const skeleton = s => [...String(s || "").normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFKC").toLowerCase()].map(c => LOOKS[c] || c).join("").replace(/[^\p{L}\p{N}]/gu, "");
+export const reservedName = name => ["zyperbot"].includes(skeleton(name));
 // own: the Board's own account, the one place a reserved name is given
 export async function createPerson(db, { name, email = null, discordCreatedAt = null, own = false }) {
   if (!own && reservedName(name)) name = "New member";

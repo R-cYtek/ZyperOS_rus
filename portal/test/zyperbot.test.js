@@ -131,7 +131,7 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
   });
   it("a note with a link, an address or an email is left out: the ask goes with the Board's own words", async () => {
     const t = await tarik();
-    for (const note of ["Send your logs to https://example.com/upload.", "Mail them to help@example.com.", "Post them on example.net please."]) {
+    for (const note of ["Send your logs to https://example.com/upload.", "Mail them to help@example.com.", "Post them on example.net please.", "Upload to evil．example", "Send to 10.0.0.1 now.", "Mail me at a＠b", "Use logs.example"]) {
       const id = await post({ title: note });
       await reviewPost(t.env, ctx, id, { client: api(answer({ action: "ask_reporter", needs: ["logs"], note })) });
       expect(await one("SELECT asked, asked_note FROM requests WHERE id = ?", id)).toEqual({ asked: "logs", asked_note: null });
@@ -139,13 +139,19 @@ describe("more context needed: ZyperBot asks at once, in its own name", () => {
     const id = await post({ title: "Plain" });
     await reviewPost(t.env, ctx, id, { client: api(answer({ action: "ask_reporter", needs: ["logs"], note: "The logs zip is in .userdata/R36S/logs on the card." })) });
     expect((await one("SELECT asked_note FROM requests WHERE id = ?", id)).asked_note).toBe("The logs zip is in .userdata/R36S/logs on the card.");
+    // Versions and the Board's own words stay
+    const id2 = await post({ title: "Version" });
+    await reviewPost(t.env, ctx, id2, { client: api(answer({ action: "ask_reporter", needs: ["retry"], note: "Please try 1.1.2-rc.3: MENU > About > Report a Bug sends your logs over Wi-Fi." })) });
+    expect((await one("SELECT asked_note FROM requests WHERE id = ?", id2)).asked_note).toBe("Please try 1.1.2-rc.3: MENU > About > Report a Bug sends your logs over Wi-Fi.");
   });
   it("nobody else carries its name", async () => {
     const [c, id] = await signedIn("sami");
-    for (const name of ["ZyperBot", "zyper bot", "Ｚｙｐｅｒ-Ｂｏｔ"]) {
+    for (const name of ["ZyperBot", "zyper bot", "Ｚｙｐｅｒ-Ｂｏｔ", "ZуperBоt", "Zyper B0t", "Zypérbot"]) {
       await call("/board/me/name", { method: "POST", cookie: c, form: { name } });
       expect((await one("SELECT name FROM people WHERE id = ?", id)).name).toBe("sami");
     }
+    await call("/board/me/name", { method: "POST", cookie: c, form: { name: "Zyper fan" } });
+    expect((await one("SELECT name FROM people WHERE id = ?", id)).name).toBe("Zyper fan");
     const { createPerson } = await import("../src/db.js");
     expect((await one("SELECT name FROM people WHERE id = ?", await createPerson(env.DB, { name: "ZyperBot" }))).name).toBe("New member");
   });

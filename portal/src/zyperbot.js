@@ -149,10 +149,12 @@ export function costOf(msg, asked) {
 
 const line = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 // The ask's note goes out with no one's OK, and a post's words can steer
-// the model: a note with a link, an address or an email is left out (the
-// ask's own words still say how to send each thing)
-const LINKISH = /:\/\/|\bwww\.|@|\b[a-z0-9-]+\.(com|net|org|io|gg|me|ly|co|app|dev|xyz|ru|cn|info|link|site|online|top|click|to|us|tk|ml)\b/i;
-const safeNote = s => { const t = line(s, 300); return LINKISH.test(t) ? "" : t; };
+// the model: a note with anything that reads as a link is left out (the
+// ask's own words still say how to send each thing). Read as NFKC, so wide
+// and look-alike punctuation counts: an at sign, a scheme, any name.name
+// (a domain), an IP address
+const LINKISH = /@|:\/\/|[\p{L}\p{N}_-]\.[\p{L}][\p{L}\p{N}-]*|\d+\.\d+\.\d+\.\d+|[\u2024\u2027\uFE52\uFF0E\u3002]/u;
+const safeNote = s => { const t = line(s, 300); return LINKISH.test(t.normalize("NFKC")) ? "" : t; };
 const flag = why => ({ action: "flag", why: line(why, WHY_MAX) });
 // Claude's answer, held to what the Board can run; anything else is Tarik's call
 export function decide(msg, input) {
