@@ -582,6 +582,9 @@ void plat_resident_map(const char *map);   /* shared: resident.c */
  * so over them): a choice the player made for one game, as the N64's Pak
  * (src/main.c, pak_*). Like the map, for the next plat_resident_send only. */
 void plat_resident_opt(const char *key, const char *value);   /* shared: resident.c */
+/* The state the running game was to go on from, which its core refused
+ * (Diatom's REFUSED): its path once, then false until the next */
+bool plat_resident_refused(char *out, size_t n);              /* shared: resident.c */
 /* The stylus of a game with two screens, as Diatom last said (STYLUS on=):
  * R2 turns it in the game, where this process cannot see. Off at every RUN.
  * _note records what the menu just asked for, so the row says it at once. */
