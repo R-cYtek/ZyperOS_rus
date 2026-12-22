@@ -691,7 +691,7 @@
  "The Logs part of this page says how to get them.": "Mục Nhật ký trên trang này hướng dẫn cách lấy.",
  "The ZyperOS Board: bugs and ideas, with votes and where each one stands": "Board ZyperOS: lỗi và ý tưởng, kèm lượt bình chọn và tình trạng của từng mục",
  "The ask to work on it ended": "Đề nghị nhận làm đã kết thúc",
- "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The pages load the Lexend font from Google Fonts, and the email sign-in uses Cloudflare Turnstile to keep bots out.": "Board chỉ lưu những gì cần để hoạt động, và không theo dõi người dùng: không quảng cáo, không phân tích. Các trang tải phông chữ Lexend từ Google Fonts, và đăng nhập bằng email dùng Cloudflare Turnstile để chặn bot.",
+ "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The email sign-in uses Cloudflare Turnstile to keep bots out.": "Board chỉ lưu những gì cần để hoạt động, và không theo dõi người dùng: không quảng cáo, không phân tích. Đăng nhập bằng email dùng Cloudflare Turnstile để chặn bot.",
  "The card or the Installer": "Thẻ nhớ hoặc Installer",
  "The card's brand and size.": "Hãng và dung lượng thẻ nhớ.",
  "The check did not work. Close this and send again.": "Kiểm tra không thành công. Đóng cửa sổ này và gửi lại.",

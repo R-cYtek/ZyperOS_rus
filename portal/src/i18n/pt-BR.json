@@ -693,7 +693,7 @@
  "The Logs part of this page says how to get them.": "A parte Logs desta página explica como pegar.",
  "The ZyperOS Board: bugs and ideas, with votes and where each one stands": "O Board do ZyperOS: bugs e ideias, com votos e a situação de cada um",
  "The ask to work on it ended": "O pedido para trabalhar nisso terminou",
- "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The pages load the Lexend font from Google Fonts, and the email sign-in uses Cloudflare Turnstile to keep bots out.": "O Board guarda só o que precisa para funcionar, e não há rastreamento: nem anúncios nem análises. As páginas carregam a fonte Lexend do Google Fonts, e o login por e-mail usa o Cloudflare Turnstile para barrar bots.",
+ "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The email sign-in uses Cloudflare Turnstile to keep bots out.": "O Board guarda só o que precisa para funcionar, e não há rastreamento: nem anúncios nem análises. O login por e-mail usa o Cloudflare Turnstile para barrar bots.",
  "The card or the Installer": "O cartão ou o Installer",
  "The card's brand and size.": "A marca e o tamanho do cartão.",
  "The check did not work. Close this and send again.": "A verificação não funcionou. Feche isto e envie de novo.",

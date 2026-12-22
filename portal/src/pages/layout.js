@@ -94,8 +94,7 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${image || "https://zyperos.com/board/og.png?v=" + ASSET_V.og}">
 <link rel="icon" href="https://zyperos.com/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&amp;display=swap">
+<link rel="preload" href="/fonts/lexend-v26-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>${raw(HEADER_CSS)}</style>
 <link rel="stylesheet" href="${"/board/board.css?v=" + ASSET_V.css}">
 </head>
