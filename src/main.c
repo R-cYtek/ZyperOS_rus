@@ -122,6 +122,7 @@
 #include "message.h"
 #include "menusnap.h"
 #include "mp4c.h"
+#include "mp4idx.h"
 #include "mp4lock.h"
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
@@ -1942,6 +1943,7 @@ void mp4_quit(void)
 void mp4_poll(void)
 {
 	mp4c_poll();
+	mp4idx_step();
 	book_keep(false);
 	/* Menu music is quiet while MP4 is heard, or about to be */
 	bgm_hold(BGM_HOLD_MP4, mp4c_heard());

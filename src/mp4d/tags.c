@@ -69,6 +69,40 @@ int tags_folder_artist(const char *dir, char *out, size_t n)
 	return read;
 }
 
+int tags_of_song(const char *path, tags_song *out)
+{
+	static const char *const LYRICS[] = { "lyrics", "unsyncedlyrics", NULL };
+	AVFormatContext *f = NULL;
+	int si, i;
+
+	memset(out, 0, sizeof *out);
+	if (avformat_open_input(&f, path, NULL, NULL) < 0) return -1;
+	if ((si = audio_stream(f)) < 0) { avformat_close_input(&f); return 0; }
+	tag_of(f, si, "title", out->title, sizeof out->title);
+	tag_of(f, si, "artist", out->artist, sizeof out->artist);
+	tag_of(f, si, "album_artist", out->album_artist, sizeof out->album_artist);
+	tag_of(f, si, "album", out->album, sizeof out->album);
+	tag_of(f, si, "genre", out->genre, sizeof out->genre);
+	tag_of(f, si, "track", out->track, sizeof out->track);
+	tag_of(f, si, "disc", out->disc, sizeof out->disc);
+	tag_of(f, si, "date", out->date, sizeof out->date);
+	if (!out->date[0]) tag_of(f, si, "year", out->date, sizeof out->date);
+	/* The words: ID3's USLT comes as "lyrics-<language>", MP4's atom as
+	 * "lyrics", Vorbis comments as LYRICS or UNSYNCEDLYRICS; a key is
+	 * matched in any case, and by its start for the first */
+	for (i = 0; LYRICS[i] && !out->lyrics; i++) {
+		AVDictionaryEntry *e = av_dict_get(f->metadata, LYRICS[i], NULL, AV_DICT_IGNORE_SUFFIX);
+
+		if (!e) e = av_dict_get(f->streams[si]->metadata, LYRICS[i], NULL, AV_DICT_IGNORE_SUFFIX);
+		if (e && e->value && e->value[0]) out->lyrics = 1;
+	}
+	if (f->duration == AV_NOPTS_VALUE) avformat_find_stream_info(f, NULL);
+	if (f->duration != AV_NOPTS_VALUE && f->duration > 0)
+		out->ms = (int)(f->duration / (AV_TIME_BASE / 1000));
+	avformat_close_input(&f);
+	return 1;
+}
+
 double tags_folder_length(const char *dir)
 {
 	DIR *d = opendir(dir);

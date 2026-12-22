@@ -254,4 +254,19 @@ bool mp4c_artist_take(char *dir, size_t dn, char *name, size_t nn);
 bool mp4c_length_ask(const char *dir);
 bool mp4c_length_take(char *dir, size_t dn, double *s);
 
+/* The music index's run (src/mp4index.h): the daemon reads every song's
+ * tags under the root's Music folder, on a thread of its own behind the
+ * music, and writes the index. Asked once; a daemon that was not up yet, or
+ * went away halfway, is asked again by mp4c_poll until a run has ended. */
+void mp4c_index_ask(void);
+typedef struct {
+	bool wanted;       /* asked for, and not ended yet */
+	int  done, n;      /* songs read of the songs to read; n 0 until it says */
+	int  songs;        /* songs the index holds so far */
+} mp4c_index_run;
+void mp4c_index_now(mp4c_index_run *out);
+/* True once for each run that ended: `changed`, that the file was written
+ * again and is to be loaded again */
+bool mp4c_index_take(bool *changed);
+
 #endif

@@ -4188,6 +4188,14 @@ build-native/mp4queue-check: tools/mp4queue-check.c src/mp4queue.c src/mp4queue.
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/mp4queue-check.c src/mp4queue.c
 
+check-mp4index: build-native/mp4index-check
+	@./build-native/mp4index-check
+
+build-native/mp4index-check: tools/mp4index-check.c src/mp4index.c src/mp4index.h src/atomic.c src/atomic.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	      -o $@ tools/mp4index-check.c src/mp4index.c src/atomic.c
+
 # Album covers from MusicBrainz: the rule that picks the record, against what
 # MusicBrainz said about the first card's albums, and a run on stubbed network.
 check-mp4art: build-native/mp4art-check

@@ -310,13 +310,49 @@ static void field(const char *line, const char *key, char *out, size_t n)
 
 static bool adopt_state(const char *line, const char *state);
 
+/* The music index's run: asked for, where it stands, and its end to take */
+static struct {
+	bool wanted, sent, heard, ended, changed;
+	unsigned sent_ms;
+	int  done, n, songs;
+} g_idx;
+
+/* Asked again when nothing was heard of it: a line the socket had no room
+ * for is not sent (sendf), and a run already under way takes a second
+ * asking as nothing */
+#define INDEX_ASK_AGAIN_MS 5000
+
+static void index_send(void)
+{
+	if (g_fd < 0 || !g_idx.wanted) return;
+	if (g_idx.sent && (g_idx.heard || plat_now_ms() - g_idx.sent_ms < INDEX_ASK_AGAIN_MS)) return;
+	g_idx.sent = true;
+	g_idx.sent_ms = plat_now_ms();
+	sendf("INDEX\tcard=%s", g_root);
+}
+
 static void event(const char *line)
 {
 	char v[256];
 
 	if (!strncmp(line, "READY", 5)) {
 		show_send();
+		/* A daemon started anew knows of no run */
+		g_idx.sent = g_idx.heard = false;
+		index_send();
 		if (g_pending) play_current();
+	} else if (!strncmp(line, "INDEX", 5)) {
+		g_idx.heard = true;
+		field(line, "done", v, sizeof v);  g_idx.done = atoi(v);
+		field(line, "n", v, sizeof v);     g_idx.n = atoi(v);
+		field(line, "songs", v, sizeof v); g_idx.songs = atoi(v);
+		field(line, "end", v, sizeof v);
+		if (atoi(v) && g_idx.wanted) {
+			field(line, "changed", v, sizeof v);
+			g_idx.changed = atoi(v) != 0;
+			g_idx.ended = true;
+			g_idx.wanted = g_idx.sent = false;
+		}
 	} else if (!strncmp(line, "BANDS", 5)) {
 		/* 32 levels, two hex digits each: anything else is not taken */
 		const char *v = strstr(line, "\tv=");
@@ -558,9 +594,10 @@ void mp4c_poll(void)
 	 * finish the track it was on and stop, because its END went to a socket
 	 * nobody was reading. */
 	if (g_fd < 0) {
-		if ((!g_pending && g_qn == 0 && !g_snap_want[0]) || !connected()) return;
+		if ((!g_pending && g_qn == 0 && !g_snap_want[0] && !g_idx.wanted) || !connected()) return;
 	}
 	snap_send();
+	index_send();
 	for (;;) {
 		got = recv(g_fd, g_in + g_have, sizeof g_in - g_have - 1, MSG_DONTWAIT);
 		if (got == 0) { drop("closed by MP4", 0); return; }
@@ -976,6 +1013,28 @@ bool mp4c_artist_take(char *dir, size_t dn, char *name, size_t nn)
 	snprintf(name, nn, "%s", g_art[g_art_head].name);
 	g_art_head = (g_art_head + 1) % ARTIST_RING;
 	g_art_n--;
+	return true;
+}
+
+void mp4c_index_ask(void)
+{
+	if (g_idx.wanted) return;
+	g_idx.wanted = true;
+	g_idx.sent = g_idx.heard = g_idx.ended = false;
+	g_idx.done = g_idx.n = g_idx.songs = 0;
+	if (connected()) index_send();
+}
+
+void mp4c_index_now(mp4c_index_run *out)
+{
+	*out = (mp4c_index_run){ g_idx.wanted, g_idx.done, g_idx.n, g_idx.songs };
+}
+
+bool mp4c_index_take(bool *changed)
+{
+	if (!g_idx.ended) return false;
+	g_idx.ended = false;
+	if (changed) *changed = g_idx.changed;
 	return true;
 }
 

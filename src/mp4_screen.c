@@ -9,6 +9,7 @@
 #include "covercolor.h"
 #include "mp4art.h"
 #include "mp4c.h"
+#include "mp4idx.h"
 #include "net.h"
 #include "nowplaying_screen.h"
 #include "panel.h"
@@ -721,6 +722,7 @@ void mp4_shelf_screen(app *a, bool now)
 	if (mp4 < 0 || a->view[mp4].list.count <= 0) return;
 
 	g_mp4_up++;
+	mp4idx_open();
 	a->sys_cursor = mp4;
 	mp4_input_reset();
 	enter_system(a);                      /* the screen, the coverflow, the window */
