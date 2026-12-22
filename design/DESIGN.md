@@ -3312,8 +3312,8 @@ keyed by the file, not the tag, and keep their names.
 - **Shuffle All.** MENU on the music shelf: every song on the card, the mode
   set to shuffle and kept.
 - **Player Look.** MENU on the music shelf, under Shuffle All: how Now
-  Playing shows a song. Cover, the cover large as it always was, is the
-  default; the others are 11.64's.
+  Playing shows a song. Cassette is the default (since 1.1.3; Cover, the
+  cover large as it always was, before); the looks are 11.64's.
 - **Repeat.** MP4's MENU on the shelves with videos (Videos, and All):
   videos' own play mode, **Off** (each once, in order, as before), **One**
   (the video playing, again and again) or **All** (its folder, round
