@@ -1175,6 +1175,27 @@ static const char *album_fact(const sysview *v, int k)
 	return g->name[0] ? g->name : NULL;
 }
 
+/* The letter over a shelf as a jump lands (src/jumppop.h): in the middle of
+ * the covers, of the List's picture, of the Grid */
+static void jump_pop(app *a, int cx, int cy)
+{
+	uint32_t wait = jumppop_draw(a->r, cx, cy, anim_now());
+
+	if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
+}
+static void jump_pop_covers(app *a)
+{
+	jump_pop(a, ZYPEROS_SCREEN_W / 2, games_frame().covers.y + games_frame().covers.h / 2);
+}
+/* In the List over the entry's picture, its middle: the rows are what a jump
+ * is read on, and the row it lands on stays clear */
+static void jump_pop_list(app *a)
+{
+	gl_boxes b = gl_boxes_for(games_frame().sys, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H);
+
+	jump_pop(a, b.media.x + b.media.w / 2, b.media.y + b.media.h / 2);
+}
+
 static void draw_album_views(app *a, sysview *v, const system_cfg *s)
 {
 	static const str_id SHOW[ML_ALL + 1] = { S_SYSMENU_MP4_MUSIC, S_SYSMENU_MP4_AUDIOBOOKS,
@@ -1225,6 +1246,7 @@ static void draw_album_views(app *a, sysview *v, const system_cfg *s)
 			.every = in_held_every(&a->in), .peek = grid_peek,
 		}, game_get_tex, a, now, title_phase(a));
 		if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
+		jump_pop_list(a);
 		evict_far(v, TEX_KEEP_NEAR);
 		g_title_caps = (SDL_Rect){ 0, 0, 0, 0 };
 		return;
@@ -1241,6 +1263,7 @@ static void draw_album_views(app *a, sysview *v, const system_cfg *s)
 		shelf_focusfx(a, v, g, a->sys_cursor, !games_moving(&v->row, now), now, &info);
 		wait = games_draw(&v->row, a->r, &info, game_get_tex, a, now, title_phase(a));
 		if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
+		jump_pop_covers(a);
 		evict_far(v, TEX_KEEP_NEAR);
 		g_title_caps = (SDL_Rect){ 64, games_frame().title.y, 656, 88 };
 	}
@@ -1276,17 +1299,6 @@ static const char *shelf_origin(app *a, int owner, const game_entry *g)
 	if (owner != a->sys_cursor && !strcmp(a->sys.systems[a->sys_cursor].tag, HOMESYS_RECENT))
 		return recents_facts(a, owner, g);
 	return owner != a->sys_cursor ? a->sys.systems[owner].name : NULL;
-}
-
-/* All Games' letter over its shelf as a jump lands (src/jumppop.h): in
- * the middle of the covers, of the List's rows, of the Grid */
-static void jump_pop(app *a, const sysview *v, int cx, int cy)
-{
-	uint32_t wait;
-
-	if (!v->ref) return;
-	wait = jumppop_draw(a->r, cx, cy, anim_now());
-	if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
 }
 
 /* A direction held on the shelf: a snap asked at once waits for its let-go,
@@ -1370,7 +1382,7 @@ static void draw_games(app *a)
 		g_video_playing = vi.playing && !shots;
 		wait = vv_draw(&v->vm, &v->row, a->r, &vi, game_get_tex, a, now, title_phase(a));
 		if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
-		jump_pop(a, v, ZYPEROS_SCREEN_W / 2, 330);
+		jump_pop(a, ZYPEROS_SCREEN_W / 2, 330);
 		evict_far(v, TEX_KEEP_NEAR);
 		g_title_caps = (SDL_Rect){ 0, 0, 0, 0 };
 		return;
@@ -1431,7 +1443,7 @@ static void draw_games(app *a)
 				.every = in_held_every(&a->in),
 			};
 			wait = gg_draw(&v->gm, a->r, &gi, game_get_tex, a, now, title_phase(a));
-			jump_pop(a, v, ZYPEROS_SCREEN_W / 2, 340);
+			jump_pop(a, ZYPEROS_SCREEN_W / 2, 340);
 			if (v->gm.settled && !v->grid_saved) {
 				if (fabsf(v->gm.measured - v->grid_kept) > .005f)
 					grid_shape_save(a, a->sys_cursor, v->gm.measured);
@@ -1481,7 +1493,7 @@ static void draw_games(app *a)
 		if (!g_home_live) snaprest_touch(&v->lm.details, now);
 		wait = gl_draw(&v->lm, a->r, &li, game_get_tex, a, now, title_phase(a));
 		if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
-		jump_pop(a, v, (40 + 464) / 2, 424);
+		jump_pop_list(a);
 		evict_far(v, TEX_KEEP_NEAR);
 		g_title_caps = (SDL_Rect){ 0, 0, 0, 0 };
 		return;
@@ -1527,7 +1539,7 @@ static void draw_games(app *a)
 	shelf_focusfx(a, v, folder ? NULL : g, owner, !games_moving(&v->row, now), now, &info);
 	unsigned wait = games_draw(&v->row, a->r, &info, game_get_tex, a, now, title_phase(a));
 	if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
-	jump_pop(a, v, ZYPEROS_SCREEN_W / 2, games_frame().covers.y + games_frame().covers.h / 2);
+	jump_pop_covers(a);
 	evict_far(v, TEX_KEEP_NEAR);
 	g_title_caps = (SDL_Rect){ 64, games_frame().title.y, 656, 88 };
 }

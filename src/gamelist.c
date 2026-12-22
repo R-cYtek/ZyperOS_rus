@@ -462,9 +462,6 @@ static void gl_details(SDL_Renderer *r, const gl_info *in, int games, float down
 	g_alpha = 255;
 }
 
-/* The picture's width at which All Games' pill is its full size */
-#define GL_PILL_W 384.0f
-
 uint32_t gl_draw(gl_motion *m, SDL_Renderer *r, const gl_info *in,
                  cf_tex_fn texture, void *ctx, uint32_t now, uint32_t phase)
 {
@@ -561,10 +558,10 @@ uint32_t gl_draw(gl_motion *m, SDL_Renderer *r, const gl_info *in,
 			SDL_SetTextureAlphaMod(t, (Uint8)lroundf(was * (1 - k)));
 			if (k < 1) SDL_RenderCopyF(r, t, NULL, &dst);
 			SDL_SetTextureAlphaMod(t, was);
-			/* All Games' pill on it, as on a cover (DESIGN.md 11.88), as
-			 * large as the picture is wide, fading as its snap comes */
+			/* All Games' pill on it, as large as on a cover (DESIGN.md
+			 * 11.88), fading as its snap comes */
 			if (k < 1 && in->label_of && in->label_of(ctx, in->cursor))
-				ab_pill_draw_at(r, in->label_of(ctx, in->cursor), dst.x, dst.y, dst.w / GL_PILL_W,
+				ab_pill_draw_at(r, in->label_of(ctx, in->cursor), dst.x, dst.y, dst.w / (float)GAMES_COVER_W,
 				                (Uint8)lroundf(255 * (1 - k)));
 			if (k > 0) {
 				/* The cover turns into its video, as on the cover row: the

@@ -456,7 +456,7 @@ A game on more than one disc, such as Shenmue or Skies of Arcadia, goes in as an
 | | |
 |---|---|
 | **Left/Right** | move left or right along the shelf |
-| **Up/Down** | jump to the previous or next initial on the games shelf. On a shelf shown as a list (MENU > View), Up and Down step along it and Left and Right jump an initial; in the grid, Up and Down move a row and stop at the top and bottom |
+| **Up/Down** | jump to the previous or next initial on the games shelf, and the letter you land on shows big for a moment. On a shelf shown as a list (MENU > View), Up and Down step along it and Left and Right jump an initial; in the grid, Up and Down move a row and stop at the top and bottom |
 | **L1/R1** | jump three systems on the systems row, a screenful on a games shelf, coming round at the ends. In the grid and the list, a screenful or to the last game, then round to the first |
 | **L2/R2** | the previous / next song on the systems row and a games shelf: MP4's while it plays (a book's chapter, as L1/R1 in MP4), else the menu music's. Zyper pops up with its name |
 | **A** | open a system, a folder of games, or start a game |
@@ -1254,8 +1254,8 @@ the end of its row in the list. A game that is on two systems is there twice, ea
 system.
 
 To get across a big library, Left and Right in the list (Up and Down on the covers) jump a letter,
-and the letter shows big in the middle as it lands. Held, Up and Down go faster the longer you
-hold them. **MENU > Search Games** on the shelf finds a game by a few letters of its name and puts
+and the letter shows big as it lands, as on every shelf. Held, Up and Down go faster the longer you
+hold them, and the letter you are running through shows too. **MENU > Search Games** on the shelf finds a game by a few letters of its name and puts
 the cursor on it. MENU on the shelf also has **Random Game**, **Sort By** (Name, Play Time, Last
 Played, Recently Added or System), **Favorites First** and **View**. In the System order, the jump
 goes a system at a time.
