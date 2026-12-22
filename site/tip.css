@@ -29,6 +29,13 @@
 .px-lime { left: 466px; z-index: 3; width: 128px; height: 168px; background-position: -1361px -164px; }
 .zyper-run { display: block; width: 120px; height: 116px; background: url(/pixel/zyper-run.png) 0 0 / 1440px 116px no-repeat; image-rendering: pixelated; animation: zyper-run 960ms steps(12) infinite; }
 @keyframes zyper-run { to { background-position: -1440px 0; } }
+/* Zyper from the side, a strip of frames with a pixel for a cell (design/tools/genzyperside.py),
+   --k pixels a cell */
+.zyper-side { --k: 3; display: block; flex: none; width: calc(39px * var(--k)); height: calc(var(--h) * var(--k)); background: var(--strip) 0 0 / calc(39px * var(--n) * var(--k)) 100% no-repeat; image-rendering: pixelated; animation: zyper-side var(--t) steps(var(--n)) infinite; }
+.zyper-side.runs { --strip: url(/pixel/zyper-side/run.png); --n: 8; --h: 28px; --t: 560ms; }
+.zyper-side.stands { --strip: url(/pixel/zyper-side/stand.png); --n: 8; --h: 28px; --t: 720ms; }
+.zyper-side.flies { --strip: url(/pixel/zyper-side/fly.png); --n: 6; --h: 34px; --t: 480ms; }
+@keyframes zyper-side { to { background-position-x: calc(-39px * var(--n) * var(--k)); } }
 .tip-set .zyper-run { left: 312px; bottom: 150px; z-index: 1; }
 .tip-plank { left: 0; right: 0; bottom: 0; height: 18px; z-index: 4; background: linear-gradient(#a06a45 0 4px, #8a5a3b 4px 14px, #5e3b26 14px); }
 .tip-say { --line: #1a1c1a; left: 356px; top: 6px; z-index: 4; padding: 10px 16px; background: #f5f4ee; color: #1a1c1a; font-size: 16px; line-height: 1.4; font-weight: 600; box-shadow: 0 -4px var(--line), 0 4px var(--line), -4px 0 var(--line), 4px 0 var(--line); }
@@ -90,7 +97,6 @@ button.tip-checkout { width: 100%; border: 0; font-family: var(--font); cursor: 
 /* The latest tips: one moving row of pixel-edged cards */
 .tip-wall { background: var(--surface); padding-block: 44px 40px; overflow: hidden; overflow: clip; }
 .tip-wall-head { display: flex; align-items: center; gap: 18px; }
-.tip-wall-head .zyper-run { flex: none; zoom: .7; }
 .tip-wall h2 { font-size: 35px; letter-spacing: -.045em; margin: 0; }
 .tip-wall-head p { margin: 6px 0 0; font-size: 17px; color: var(--text-soft); }
 .tip-hold { flex: none; min-height: 44px; margin-left: auto; padding: 0 14px; border: 0; background: none; color: var(--text); font: 600 14px var(--font); cursor: pointer; text-decoration: underline; text-underline-offset: 5px; }
@@ -114,7 +120,9 @@ button.tip-checkout { width: 100%; border: 0; font-family: var(--font); cursor: 
 .tip-takes-grid img { width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; }
 .tip-takes-grid h3 { font-size: 19px; margin: 0; }
 .tip-takes-grid p { margin: 4px 0 0; font-size: 15px; line-height: 1.55; color: var(--text-soft); }
-.tip-details { padding-block: 60px; }
+.tip-details { position: relative; padding-block: 60px; }
+.tip-details .zyper-side { --k: 5; position: absolute; top: 44px; right: 60px; animation: zyper-side var(--t) steps(var(--n)) infinite, zyper-bob 3.2s ease-in-out infinite; }
+@keyframes zyper-bob { 50% { transform: translateY(-14px); } }
 .tip-details h2 { font-size: 31px; letter-spacing: -.04em; margin: 0; }
 .tip-details-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; }
 .tip-details-grid > div { padding-top: 25px; border-top: 1px solid var(--edge); }
@@ -130,7 +138,7 @@ button.tip-checkout { width: 100%; border: 0; font-family: var(--font); cursor: 
 .tip-photo figcaption { font-size: 13px; color: #3d403e; text-align: center; margin-top: 15px; }
 .tip-story h2 { font-size: 35px; letter-spacing: -.045em; margin: 0 0 22px; }
 .tip-story p { font-size: 17px; line-height: 1.8; color: var(--text-soft); max-width: 44ch; margin: 0 0 15px; }
-.tip-story-zyper { width: 200px; height: auto; transform: rotate(8deg); }
+.tip-story .zyper-side { --k: 5; }
 .tip-text-link { display: inline-flex; align-items: center; gap: 14px; padding-block: 10px; font-size: 15px; font-weight: 600; text-decoration: none; }
 .tip-text-link:hover { text-decoration: underline; }
 .tip-ways { padding-block: 60px 44px; }
@@ -153,7 +161,8 @@ button.tip-checkout { width: 100%; border: 0; font-family: var(--font); cursor: 
   .tip-set { zoom: .76; }
   .tip-takes-grid { grid-template-columns: 1fr 1fr; }
   .tip-story-layout { grid-template-columns: 240px minmax(0, 1fr); gap: 36px; }
-  .tip-story-zyper { display: none; }
+  .tip-story .zyper-side { display: none; }
+  .tip-details .zyper-side { --k: 4; right: 24px; }
 }
 @media (max-width: 760px) {
   .tip-page .in { padding-inline: 22px; }
@@ -167,7 +176,10 @@ button.tip-checkout { width: 100%; border: 0; font-family: var(--font); cursor: 
   .tip-set { zoom: .575; }
   .tip-say { font-size: 20px; }
   .tip-wall h2, .tip-takes h2 { font-size: 30px; }
-  .tip-wall-head .zyper-run { zoom: .5; }
+  .tip-wall-head { gap: 12px; }
+  .tip-wall-head .zyper-side { --k: 2; }
+  .tip-details .zyper-side { --k: 3; position: static; margin-bottom: 14px; }
+  .tip-story .zyper-side { --k: 4; display: block; justify-self: center; }
   .tip-belt li { width: 276px; }
   .tip-care { font-size: 17px; }
   .tip-takes { padding-block: 44px; }
