@@ -1090,5 +1090,7 @@
  "‹ Find another": "‹ Tìm mục khác",
  "‹ The request": "‹ Yêu cầu",
  "‹ To review": "‹ Cần duyệt",
- "‹ Your drafts": "‹ Bản nháp của bạn"
+ "‹ Your drafts": "‹ Bản nháp của bạn",
+ "{name} added {n} log files to #{id}.": "{name} đã thêm {n} tệp nhật ký vào #{id}.",
+ "{file}: {why}": "{file}: {why}"
 }

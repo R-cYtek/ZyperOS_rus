@@ -1112,5 +1112,7 @@
  "‹ Find another": "‹ Buscar otra",
  "‹ The request": "‹ La solicitud",
  "‹ To review": "‹ Por revisar",
- "‹ Your drafts": "‹ Tus borradores"
+ "‹ Your drafts": "‹ Tus borradores",
+ "{name} added {n} log files to #{id}.": "{name} agregó {n} archivos de registro a #{id}.",
+ "{file}: {why}": "{file}: {why}"
 }
