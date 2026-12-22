@@ -1,6 +1,6 @@
-/* The tip card's currency and the page's copy buttons. The checkouts stay plain
-   links and the currency choice works by CSS alone; this only picks a first
-   currency and makes the copy buttons work. */
+/* The tip page. The checkouts are plain links and the currency choice works by
+   CSS alone; this picks a first currency, puts one button with amounts in the
+   links' place, makes the copy buttons work and shows the latest tips. */
 (() => {
   // The first currency, from the visitor's first language: Brazil pays with
   // Pix, Europe in euros, everyone else in US dollars. A region decides when
@@ -44,19 +44,114 @@
     button.addEventListener('click', () => copy(button.dataset.copy, pixStatus, button.dataset.copied));
   }
 
-  // Optional sharing aid
-  const share = document.querySelector('.tip-copy');
-  const shareStatus = document.querySelector('.tip-copy-status');
-  if (share && shareStatus) {
-    share.hidden = false;
-    share.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText('https://zyperos.com/');
-        shareStatus.textContent = 'Copied. The link is ready to share.';
-      } catch {
-        shareStatus.textContent = 'Copy this link: https://zyperos.com/';
-      }
-      shareStatus.hidden = false;
+  // One button in place of each currency's links: how often, how much, pay
+  const card = document.querySelector('.tip-card');
+  const go = card.querySelector('.tip-go');
+  const often = card.querySelector('.tip-often');
+  const amounts = card.querySelector('.tip-amounts');
+  const note = card.querySelector('.tip-often-note');
+  const title = document.getElementById('tip-card-title');
+  const pays = [...card.querySelectorAll('.tip-pay')];
+  let monthly = false, amount = null; // null: the currency's first; 0: Other
+  const press = (group, on) => { for (const b of group.children) b.setAttribute('aria-pressed', on(b)); };
+
+  const show = () => {
+    const currency = card.querySelector('input[name=currency]:checked').value;
+    const pay = pays.find(p => p.dataset.currency === currency), sign = pay.dataset.sign;
+    const months = [...pay.querySelectorAll('[data-month]')];
+    const list = monthly ? months.map(a => +a.dataset.month) : (pay.dataset.amounts || '').split(' ').filter(Boolean).map(Number);
+    const pix = !list.length; // one time in reais: the Pix code, no checkout
+    if (!list.includes(amount) && !(amount === 0 && !monthly)) amount = monthly ? list[0] : +pay.dataset.first;
+    for (const p of pays) p.hidden = !(pix && p === pay);
+    for (const m of card.querySelectorAll('.tip-monthly')) m.hidden = true;
+    amounts.hidden = go.hidden = pix;
+    amounts.replaceChildren(...list.concat(monthly || pix ? [] : 0).map(n => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = n ? sign + n : 'Other';
+      b.setAttribute('aria-pressed', n === amount);
+      b.addEventListener('click', () => { amount = n; press(amounts, x => x === b); link(); });
+      return b;
+    }));
+    press(often, b => (b.dataset.often === 'month') === monthly);
+    title.textContent = monthly ? 'A little each month.' : 'A little support.';
+    note.textContent = monthly ? 'Stop any time.' + (currency === 'brl' ? ' Monthly tips use a card. Pix is for one time.' : '') : 'One time. No account.';
+    note.hidden = false;
+    const link = () => {
+      if (pix) return;
+      const url = new URL(monthly ? months.find(a => +a.dataset.month === amount).href : pay.querySelector('.tip-checkout').href);
+      if (!monthly && amount) url.searchParams.set('prefilled_amount', amount * 100);
+      go.href = url;
+      go.textContent = monthly ? `Give ${sign}${amount} a month` : amount ? `Leave a ${sign}${amount} tip` : 'Choose the amount on Stripe';
+    };
+    link();
+  };
+  often.hidden = false;
+  often.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) { monthly = b.dataset.often === 'month'; amount = null; show(); }
+  });
+  card.addEventListener('change', e => { if (e.target.name === 'currency') { amount = null; show(); } });
+  show();
+
+  // The thank-you page opens only in the browser that paid: the Board leaves
+  // a secret in a cookie here, and Stripe gets its fingerprint alone. With no
+  // answer in a moment the tip goes on without it.
+  let leaving = false;
+  addEventListener('pageshow', () => { leaving = false; });
+  go.addEventListener('click', async e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (leaving) return;
+    leaving = true;
+    const url = new URL(go.href);
+    try {
+      const r = await fetch('/board/tips/start', { method: 'POST', signal: AbortSignal.timeout(1500) });
+      const { ref } = await r.json();
+      if (r.ok && /^[0-9a-f]{64}$/.test(ref)) url.searchParams.set('client_reference_id', ref);
+    } catch { /* no thank-you page this time */ }
+    location.href = url;
+  });
+
+  // The latest tips, one moving row. Every text is set as text, never as HTML
+  const wall = document.querySelector('.tip-wall');
+  const ICONS = ['cassette', 'heart', 'pad', 'cart', 'star', 'floppy'];
+  const SIGNS = { USD: '$', EUR: '€', BRL: 'R$ ' };
+  const add = (to, tag, text) => { const e = to.appendChild(document.createElement(tag)); if (text) e.textContent = text; return e; };
+  const DAY = 86400000;
+  const when = (day, today) => {
+    const n = Math.round((today - Date.parse(day)) / DAY);
+    return n <= 0 ? 'today' : n === 1 ? 'yesterday' : new Date(day).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  };
+  const fill = tips => {
+    const today = Date.parse(new Date().toISOString().slice(0, 10));
+    const days = tips.map(t => t.day).filter(Boolean).sort();
+    // A quiet month: the names stay, the days go
+    const dated = days.length && today - Date.parse(days[days.length - 1]) <= 30 * DAY;
+    const row = document.createElement('ul');
+    tips.forEach((t, i) => {
+      const li = add(row, 'li'), icon = add(li, 'img'), who = add(li, 'div');
+      icon.src = `/pixel/icons/${ICONS[i % ICONS.length]}.png`;
+      icon.alt = '';
+      add(who, 'b', t.name);
+      const small = [t.monthly && 'each month', dated && t.day && when(t.day, today)].filter(Boolean).join(', ');
+      if (small) add(who, 'small', small);
+      add(li, 'strong', (SIGNS[t.currency] || t.currency + ' ') + (Number.isInteger(t.amount) ? t.amount : t.amount.toFixed(2)));
+      if (t.words) add(li, 'q', t.words);
     });
-  }
+    const belt = wall.querySelector('.tip-belt');
+    belt.replaceChildren(row);
+    wall.hidden = false;
+    // The row again until it is wider than the widest window, then all of it
+    // once more: the belt moves by half and starts over with no gap
+    const again = Math.max(1, Math.ceil(Math.max(screen.width, innerWidth) / row.scrollWidth)) * 2;
+    for (let i = 1; i < again; i++) { const c = row.cloneNode(true); c.setAttribute('aria-hidden', 'true'); belt.append(c); }
+    belt.style.animationDuration = `${tips.length * again / 2 * 7}s`;
+    const hold = wall.querySelector('.tip-hold');
+    hold.addEventListener('click', () => {
+      const held = belt.classList.toggle('held');
+      hold.setAttribute('aria-pressed', held);
+    });
+  };
+  fetch('/board/tips/latest.json').then(r => r.ok ? r.json() : null).then(d => { if (d && d.tips.length) fill(d.tips); }).catch(() => {});
 })();

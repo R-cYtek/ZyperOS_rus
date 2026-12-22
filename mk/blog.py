@@ -1496,8 +1496,8 @@ def qr_text(svg):
 
 def tip_problems(out):
     """The tip page's currencies: a choice of USD, EUR and BRL, each with its
-    part of the card; a Stripe Payment Link each for USD and EUR, and not the
-    same one; Pix by its key and, once the page has one, a static Pix code and
+    part of the card; a live Stripe Payment Link each for USD and EUR and for
+    every monthly amount, no two the same; where to stop a monthly tip; Pix by its key and, once the page has one, a static Pix code and
     its QR code, read back by zbarimg where installed; and the note that a
     tip is not a donation."""
     rel = "tip/index.html"
@@ -1506,11 +1506,11 @@ def tip_problems(out):
     for cur in ("usd", "eur", "brl"):
         if len(re.findall(r'<input type="radio" name="currency" value="%s"' % cur, text)) != 1:
             problems.append("%s: no one choice for %s" % (rel, cur.upper()))
-        if not re.search(r'<div class="tip-pay[^"]*" data-currency="%s">' % cur, text):
+        if not re.search(r'<div class="tip-pay[^"]*" data-currency="%s"' % cur, text):
             problems.append("%s: no part of the card for %s" % (rel, cur.upper()))
     links = {}
     for cur in ("usd", "eur"):
-        part = re.search(r'<div class="tip-pay" data-currency="%s">(.*?)</div>' % cur, text, re.S)
+        part = re.search(r'<div class="tip-pay" data-currency="%s"[^>]*>(.*?)</div>' % cur, text, re.S)
         href = part and re.search(r'class="tip-checkout" href="([^"]+)"', part.group(1))
         links[cur] = href.group(1) if href else ""
         if "TODO" in links[cur]:
@@ -1518,8 +1518,20 @@ def tip_problems(out):
         elif not re.fullmatch(r"https://buy\.stripe\.com/[A-Za-z0-9]+", links[cur]):
             problems.append("%s: the %s checkout is not a Stripe Payment Link (%s)"
                             % (rel, cur.upper(), links[cur] or "none"))
-    if links["usd"] and links["usd"] == links["eur"]:
-        problems.append("%s: USD and EUR use the same Payment Link" % rel)
+    # A link for each monthly amount, and the page where a person stops one
+    for cur, amounts in (("usd", "3 5 10 20"), ("eur", "3 5 10 20"), ("brl", "10 20 30 50")):
+        part = re.search(r'<div class="tip-pay[^"]*" data-currency="%s".*?<p class="tip-monthly">(.*?)</p>' % cur, text, re.S)
+        months = re.findall(r'<a data-month="(\d+)" href="([^"]+)"', part.group(1)) if part else []
+        if " ".join(n for n, _ in months) != amounts:
+            problems.append("%s: the %s monthly amounts are not %s" % (rel, cur.upper(), amounts))
+        for n, link in months:
+            links[cur + n] = link
+            if not re.fullmatch(r"https://buy\.stripe\.com/[A-Za-z0-9]+", link):
+                problems.append("%s: the %s %s a month checkout is not a live Stripe Payment Link (%s)" % (rel, cur.upper(), n, link))
+    if len(set(links.values())) != len(links):
+        problems.append("%s: two of the checkouts use the same Payment Link" % rel)
+    if not re.search(r'href="https://billing\.stripe\.com/p/login/(?!TODO)[A-Za-z0-9]+"', text):
+        problems.append("%s: no page to change or stop a monthly tip" % rel)
     key = re.search(r'<div class="tip-pix-key">.*?<code>([^<]*)</code>', text, re.S)
     key = key.group(1) if key else ""
     if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", key):
