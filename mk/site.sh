@@ -31,6 +31,8 @@ cp -R "$ROOT/site/download" "$OUT/download"
 # The pixel art: the icons design/tools/site-pixel-icons.py draws, and the handhelds'
 # shelf and the night room the videos draw (video/src/site-art)
 cp -R "$ROOT/site/pixel" "$OUT/pixel"
+# Zyper from the side, as the launcher draws him (design/tools/genzyperside.py)
+cp -R "$ROOT/design/illustrations/zyper-side" "$OUT/pixel/zyper-side"
 # Every file at the top of site/: the page, its script, the 404 page, the
 # icons and social card design/tools/site-art.sh draws, robots.txt, llms.txt, the
 # web manifest, the IndexNow key, Cloudflare's _headers, and the blog's

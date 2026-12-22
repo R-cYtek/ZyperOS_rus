@@ -1253,6 +1253,19 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .stream ins { color: var(--accent-ink); text-decoration: none; background: rgba(var(--accent-rgb), .14); border-radius: 3px; }
 .stream > li.cm { padding: 10px 12px; margin: 0; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--edge); }
 
+/* The thank-you after a tip, and the owner's list of them (src/tips.js) */
+.tipform { display: grid; gap: 16px; }
+.tipchecks label { font-weight: 400; cursor: pointer; }
+.tipchecks input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent-ink); }
+.tiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; }
+.tiprow > span { flex: 1 1 240px; }
+/* Zyper from the side: a strip of frames, a pixel for a cell, 4 a cell here */
+.zyside { display: block; width: 156px; image-rendering: pixelated; margin-bottom: 8px; }
+.zyside.stand { height: 112px; background: url(/board/zyper-side-stand.png) 0 0 / 1248px 112px no-repeat; animation: zyside-stand 720ms steps(8) infinite; }
+.zyside.fly { height: 136px; background: url(/board/zyper-side-fly.png) 0 0 / 936px 136px no-repeat; animation: zyside-fly 480ms steps(6) infinite; }
+@keyframes zyside-stand { to { background-position-x: -1248px; } }
+@keyframes zyside-fly { to { background-position-x: -936px; } }
+
 /* A released version's credits from its release notes */
 .vnotes { margin-top: 28px; }
 .vnotes .notes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
