@@ -59,10 +59,18 @@ reported. What each part reads:
            in "kind" (release, train, preflight, checks, build, kit or
            study), "pr" and "item" (numbers), "class" (1, 2, 3 or 5, its
            place among the kinds) and "kind_refused" (a kind that did not
-           fit its command). A ticket may start with its class,
-           <class>.<time>.<pid>. A file that is not there, is empty or holds
+           fit its command). The class is never read from a ticket's
+           name, but for a ticket with no "class" file: one that starts
+           with 1. is class 1, with 2. class 2, the lanes of an older
+           script. A file that is not there, is empty or holds
            anything else is not reported. Only a live pid counts: a
            slot or a ticket left by a job that ended is not reported.
+           "order", when it is there, is the path of the queue's own
+           order script. It is asked with --list --queue <folder> and says
+           each ticket's place, and until when a hold keeps it, as lines
+           of ticket, place, class and that time (ISO, or empty) with a tab
+           between. With no answer in 5 seconds, or a wrong one, a place
+           is the ticket's by its name, and no hold is said.
   trains   The jobs above whose command matches "match" are merge trains.
            Their pull requests are the numbers right after --merge in the
            command, else the train's own list (train-<name>.prs in a
@@ -110,6 +118,7 @@ It is replaced whole in the same way, and is empty when nothing goes first.
 --print leaves both alone.
 """
 import argparse
+import datetime
 import json
 import os
 import plistlib
@@ -141,6 +150,7 @@ WHY = ("contributor", "urgent", "release")
 # for them
 FOLDERS_EVERY = 1800
 FOLDERS_BUDGET = 5
+ORDER_TIMEOUT = 5
 PASSED = ("pass", "passed", "ok", "green", "true")
 
 path = lambda p: os.path.abspath(os.path.expanduser(p))
@@ -499,6 +509,39 @@ def said_of(d):
     return said
 
 
+def class_of(d, said):
+    """A ticket's class where its file is not there: the lane an older script
+    put at the head of its name"""
+    lane = re.match(r"([12])\.", os.path.basename(d))
+    if lane and not os.path.exists(os.path.join(d, "class")):
+        return dict(said, **{"class": int(lane.group(1))})
+    return said
+
+
+def places(helper, queue):
+    """The queue's own order, from its script: {ticket: (place, held until)}.
+    None when it gave no answer or one that is not whole: a part of an order
+    is no order."""
+    try:
+        r = subprocess.run([sys.executable or "python3", path(helper), "--list", "--queue", queue], capture_output=True, text=True, timeout=ORDER_TIMEOUT)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    out = {}
+    for line in r.stdout.splitlines():
+        f = line.split("\t")
+        if len(f) != 4 or not NUMBER.match(f[1]):
+            return None
+        held = ""
+        if f[3]:
+            try:
+                # A time with no zone is this machine's own; Python 3.9 does not read the Z
+                held = datetime.datetime.fromisoformat(re.sub(r"Z$", "+00:00", f[3])).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            except (ValueError, OverflowError, OSError):
+                return None
+        out[f[0]] = (int(f[1]), held)
+    return out if r.returncode == 0 and out else None
+
+
 def collect_slots(conf, trains_conf, unnamed, now):
     """The build slots' lane and, from the same jobs, the trains' lane"""
     wrapper, make_vars = conf.get("wrapper"), tuple(conf.get("make_vars", MAKE_VARS))
@@ -528,9 +571,22 @@ def collect_slots(conf, trains_conf, unnamed, now):
             except OSError:
                 since = now
             # The queue's own order: the first number, then the second
-            tickets.append({"pid": pid, "order": (int(m.group(1)), int(m.group(2) or pid), t), "lane": "first" if m.group(1) == "2" else "", "what": read(os.path.join(q, t, "what")),
+            tickets.append({"pid": pid, "ticket": t, "order": (int(m.group(1)), int(m.group(2) or pid), t), "lane": "first" if m.group(1) == "2" else "", "what": read(os.path.join(q, t, "what")),
                             "slots": int(n) if n.isdigit() and int(n) > 0 else 1, "since": since, **owner_of(os.path.join(q, t))})
+            tickets[-1]["said"] = class_of(os.path.join(q, t), tickets[-1]["said"])
     tickets.sort(key=lambda t: t["order"])
+    listed = places(conf["order"], q) if conf.get("order") and tickets else None
+    if listed:
+        # A ticket that came after the script looked goes behind the ones it knows
+        last = max(p for p, _ in listed.values())
+        for t in tickets:
+            t["place"], hold = listed.get(t["ticket"], (None, ""))
+            if t["place"] is None:
+                last += 1
+                t["place"] = last
+            if hold:
+                t["said"] = dict(t["said"], held_until=hold)
+        tickets.sort(key=lambda t: t["place"])
     pids = list(held) + [t["pid"] for t in tickets]
     args = {p: argv_of(p) for p in pids}
     cmds = commands([p for p in pids if not args[p]])
@@ -556,15 +612,17 @@ def collect_slots(conf, trains_conf, unnamed, now):
         if tr:
             r["what"] = ("merge train " + tr["name"]).strip()
             rails.append({"what": ("Train " + tr["name"]).strip(), "who": who, "since": r["since"], "prs": tr["prs"], "slots": r["slots"], "session": r["session"], "folder": who, **more})
-            # What holds a train that waits is the head of the queue, when that is another job
-            if into is waiting and waiting:
-                rails[-1]["held_by"] = {k: waiting[0][k] for k in ("what", "folder", "session", "since", "slots")}
+            # What holds a train that waits is the head of the queue, when that is another job:
+            # the first that may start. A train on hold itself waits for that
+            head = next((w for w in waiting if "held_until" not in w), None)
+            if into is waiting and head and "held_until" not in more:
+                rails[-1]["held_by"] = {k: head[k] for k in ("what", "folder", "session", "since", "slots")}
         into.append(r)
 
     for pid, j in held.items():
         row(pid, j["what"] or cmds.get(pid, ""), j["slots"], j["since"], running, rails_run, {"lane": "", **j["said"]})
     for i, t in enumerate(tickets):
-        row(t["pid"], cmds.get(t["pid"], "") or t["what"], t["slots"], t["since"], waiting, rails_wait, {"lane": t["lane"], "place": i + 1, **t["said"]})
+        row(t["pid"], cmds.get(t["pid"], "") or t["what"], t["slots"], t["since"], waiting, rails_wait, {"lane": t["lane"], "place": t.get("place", i + 1), **t["said"]})
     busy = sum(r["slots"] for r in running)
     lane = {"name": conf.get("name", "Build slots"), "kind": "build", "slots": len(locks), "free": max(0, len(locks) - busy), "running": running, "waiting": waiting}
     lanes = [cut(lane)]
@@ -871,7 +929,7 @@ def self_test():
         # Tickets of the queue that knows classes: a release build, work that goes first, and one whose kind was refused
         q3 = os.path.join(d, "class.queue")
         for name, files in (("1797900000." + pids[2], {"what": "sh /x/train-g.sh", "kind": "", "pr": "", "item": "", "class": "", "kind_refused": "train"}),
-                            ("3.1797900200." + pids[1], {"what": "make new", "kind": "preflight", "pr": "1101", "item": "412", "class": "3"}),
+                            ("1797900200." + pids[1], {"what": "make new", "kind": "preflight", "pr": "1101", "item": "412", "class": "3"}),
                             ("1.1797900300." + pids[0], {"what": "make old", "kind": "release", "pr": "", "item": "", "class": "1"})):
             os.makedirs(os.path.join(q3, name))
             for f, v in dict(files, n="1", who=own, cwd=work).items():
@@ -879,11 +937,29 @@ def self_test():
         for f, v in (("kind", "checks"), ("item", "7"), ("class", "5")):
             open(os.path.join(locks[0], f), "w").write(v + "\n")
         told = report(dict(conf, slots=dict(conf["slots"], queue=q3)))["lanes"]
-        for name, files in (("3.1797900200." + pids[1], {"kind": "rocket", "pr": "-4", "item": "12 $(x)", "class": "4", "kind_refused": "a\nb"}),
+        for name, files in (("1797900200." + pids[1], {"kind": "rocket", "pr": "-4", "item": "12 $(x)", "class": "4", "kind_refused": "a\nb"}),
                             ("1.1797900300." + pids[0], {"kind": "", "pr": "0", "item": "1234567", "class": "first", "kind_refused": ""})):
             for f, v in files.items():
                 open(os.path.join(q3, name, f), "w").write(v)
         wrong = report(dict(conf, slots=dict(conf["slots"], queue=q3)))["lanes"]
+        # The queue's own order: a stand-in for its script, that says what a file tells it to
+        helper, says = os.path.join(d, "order.py"), os.path.join(d, "order.txt")
+        open(helper, "w").write("import sys, time\nassert sys.argv[1:] == ['--list', '--queue', %r]\nt = open(%r).read()\nif t == 'slow': time.sleep(30)\nif t == 'fail': print('x\\t1\\t\\t'); sys.exit(1)\nsys.stdout.write(t)\n" % (q3, says))
+        a, b, c = "1.1797900300." + pids[0], "1797900200." + pids[1], "1797900000." + pids[2]
+        asked = dict(conf, slots=dict(conf["slots"], queue=q3, order=helper))
+
+        def ordered(text, conf=asked):
+            open(says, "w").write(text)
+            return report(conf)["lanes"]
+        given = ordered("%s\t1\t3\t\n%s\t2\t\t\n%s\t3\t1\t2026-12-22T23:00:00-03:00\n" % (b, c, a))
+        behind = ordered("%s\t1\t3\t2026-12-23T02:00:00Z\n%s\t2\t1\t\n" % (b, a))
+        held = ordered("%s\t1\t\t2026-12-23T02:00:00Z\n%s\t2\t1\t\n%s\t3\t3\t\n" % (c, a, b))
+        plain = report(dict(conf, slots=dict(conf["slots"], queue=q3)))["lanes"]
+        global ORDER_TIMEOUT
+        ORDER_TIMEOUT, limit = 1, ORDER_TIMEOUT
+        broken = [ordered(t) for t in ("slow", "fail", "", b + "\t1\t3\n", b + "\tfirst\t3\t\n", b + "\t1\t3\tsoon\n")]
+        ORDER_TIMEOUT = limit
+        broken.append(ordered("", dict(conf, slots=dict(conf["slots"], queue=q3, order=os.path.join(d, "none.py")))))
         for p in [holder] + more:
             p.kill()
             p.wait()
@@ -924,12 +1000,19 @@ def self_test():
         ]
         said = lambda r: {k: r[k] for k in ("kind", "pr", "item", "class", "kind_refused") if k in r}
         ok += [
-            ("a job says what it declared: its kind, pull request, item and class, from its ticket", [(w["what"], said(w)) for w in told[0]["waiting"]] == [("make old", {"kind": "release", "class": 1}), ("make new", {"kind": "preflight", "pr": 1101, "item": 412, "class": 3}), ("merge train g", {"kind_refused": "train"})]),
-            ("the class at the head of a ticket's name orders it, and only the train's is the priority lane", [w["lane"] for w in told[0]["waiting"]] == ["", "", ""]),
+            ("a job says what it declared: its kind, pull request, item and class, from its ticket", [(w["what"], said(w)) for w in told[0]["waiting"]] == [("make old", {"kind": "release", "class": 1}), ("merge train g", {"kind_refused": "train"}), ("make new", {"kind": "preflight", "pr": 1101, "item": 412, "class": 3})]),
+            ("only a ticket of the lane 2. is in the priority lane", [w["lane"] for w in told[0]["waiting"]] == ["", "", ""]),
             ("a train's own row says it too", said(told[1]["waiting"][0]) == {"kind_refused": "train"}),
             ("a job that runs says it from its slot", said(told[0]["running"][0]) == {"kind": "checks", "item": 7, "class": 5}),
-            ("a value the Board does not know is dropped, and so is an empty one", said(wrong[0]["waiting"][0]) == {} and said(wrong[0]["waiting"][1]) == {}),
-            ("a ticket with none of the files says none of it", all(said(w) == {} for w in line[0]["waiting"] + build["running"])),
+            ("a value the Board does not know is dropped, and so is an empty one", said(wrong[0]["waiting"][0]) == {} and said(wrong[0]["waiting"][2]) == {}),
+            ("a ticket with none of the files says none of it but the class of its old lane", [said(w) for w in line[0]["waiting"] + build["running"]] == [{"class": 2}, {"class": 2}, {}, {}]),
+            ("the lane 1. of an old ticket is class 1, and a ticket's time is no class", class_of("/q/1.1797900300.7", {}) == {"class": 1} and class_of("/q/1.7", {}) == {"class": 1} and class_of("/q/1797900300.7", {}) == {} and class_of("/q/3.1797900300.7", {}) == {}),
+            ("with the queue's own order, a job has the place it gives", [(w["what"], w["place"]) for w in given[0]["waiting"]] == [("make new", 1), ("merge train g", 2), ("make old", 3)]),
+            ("and the end of its hold, in UTC", [w.get("held_until") for w in given[0]["waiting"]] == [None, None, "2026-12-23T02:00:00Z"]),
+            ("a ticket that the order does not know yet is behind the ones it knows", [(w["what"], w["place"]) for w in behind[0]["waiting"]] == [("make new", 1), ("make old", 2), ("merge train g", 3)]),
+            ("what holds a train is the first job that may start, not one on hold", behind[1]["waiting"][0]["held_by"]["what"] == "make old"),
+            ("a train on hold says its hold, and nothing else holds it", held[1]["waiting"][0].get("held_until") == "2026-12-23T02:00:00Z" and "held_by" not in held[1]["waiting"][0]),
+            ("an order that is late, failed, empty, not whole or not there leaves the places of the names", all(o == plain for o in broken) and [w["place"] for w in plain[0]["waiting"]] == [1, 2, 3]),
         ]
         kept, alarms = os.path.join(d, "alarms.json"), [{"key": "held", "level": "bad", "on": True, "since": 1, "taken_client": None}]
         tsv = os.path.join(d, "queue-first.tsv")
