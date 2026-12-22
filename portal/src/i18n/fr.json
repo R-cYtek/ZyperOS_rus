@@ -1114,5 +1114,10 @@
  "‹ To review": "‹ À examiner",
  "‹ Your drafts": "‹ Vos brouillons",
  "{name} added {n} log files to #{id}.": "{name} a ajouté {n} fichiers journaux à #{id}.",
- "{file}: {why}": "{file} : {why}"
+ "{file}: {why}": "{file} : {why}",
+ "Previous": "Précédent",
+ "Next": "Suivant",
+ "{n} of {total}": "{n} sur {total}",
+ "Open the original": "Ouvrir l'original",
+ "Pictures and videos": "Images et vidéos"
 }

@@ -1092,5 +1092,10 @@
  "‹ To review": "‹ 待审核",
  "‹ Your drafts": "‹ 你的草稿",
  "{name} added {n} log files to #{id}.": "{name} 为 #{id} 添加了 {n} 个日志文件。",
- "{file}: {why}": "{file}：{why}"
+ "{file}: {why}": "{file}：{why}",
+ "Previous": "上一个",
+ "Next": "下一个",
+ "{n} of {total}": "{n} / {total}",
+ "Open the original": "打开原图",
+ "Pictures and videos": "图片和视频"
 }

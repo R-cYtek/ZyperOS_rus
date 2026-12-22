@@ -1092,5 +1092,10 @@
  "‹ To review": "‹ Cần duyệt",
  "‹ Your drafts": "‹ Bản nháp của bạn",
  "{name} added {n} log files to #{id}.": "{name} đã thêm {n} tệp nhật ký vào #{id}.",
- "{file}: {why}": "{file}: {why}"
+ "{file}: {why}": "{file}: {why}",
+ "Previous": "Trước",
+ "Next": "Tiếp",
+ "{n} of {total}": "{n} / {total}",
+ "Open the original": "Mở bản gốc",
+ "Pictures and videos": "Hình ảnh và video"
 }

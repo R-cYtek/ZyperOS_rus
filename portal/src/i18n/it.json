@@ -1114,5 +1114,10 @@
  "‹ To review": "‹ Da rivedere",
  "‹ Your drafts": "‹ Le tue bozze",
  "{name} added {n} log files to #{id}.": "{name} ha aggiunto {n} file di log a #{id}.",
- "{file}: {why}": "{file}: {why}"
+ "{file}: {why}": "{file}: {why}",
+ "Previous": "Precedente",
+ "Next": "Successivo",
+ "{n} of {total}": "{n} di {total}",
+ "Open the original": "Apri l'originale",
+ "Pictures and videos": "Immagini e video"
 }

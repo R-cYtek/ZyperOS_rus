@@ -85,7 +85,8 @@ export async function checkVideo(f) {
   return { bytes: r.bytes, type: "video/mp4", ext: "mp4" };
 }
 // A video on the page: its first frame until it plays
-export const videoTag = (key, label) => html`<video controls preload="metadata" playsinline src="${"/board/media/" + key}" aria-label="${label}"></video>`;
+// data-view: one of the page's pictures and videos, in the viewer board.js opens
+export const videoTag = (key, label) => html`<video controls preload="metadata" playsinline src="${"/board/media/" + key}" aria-label="${label}" data-view></video>`;
 
 // One picture a person sent: its kind by its first bytes, its metadata gone
 export async function checkPicture(f) {
@@ -251,7 +252,7 @@ export async function mediaBlock(env, r, p) {
   const own = n => rows.filter(x => x.kind === n && x.request_id === r.id).length;
   const mine = p && r.person_id === p.id && (own("picture") < PER || !own("video")) && !["closed", "merged", "hidden"].includes(r.status);
   if (!rows.length && !mine) return "";
-  return html`${pics.length ? html`<div class="pics">${pics.map(x => html`<a href="${"/board/media/" + x.key}"><img src="${"/board/media/" + x.key}" alt="${x.request_id === r.id ? tr("A picture from the reporter") : tr("A picture from #{id}", { id: x.request_id })}" title="${x.request_id === r.id ? "" : tr("from #{id}", { id: x.request_id })}" loading="lazy"></a>`)}</div>` : ""}
+  return html`${pics.length ? html`<div class="pics">${pics.map(x => html`<a href="${"/board/media/" + x.key}" data-view><img src="${"/board/media/" + x.key}" alt="${x.request_id === r.id ? tr("A picture from the reporter") : tr("A picture from #{id}", { id: x.request_id })}" title="${x.request_id === r.id ? "" : tr("from #{id}", { id: x.request_id })}" loading="lazy"></a>`)}</div>` : ""}
 ${vids.length ? html`<div class="vids">${vids.map(x => videoTag(x.key, x.request_id === r.id ? tr("A video from the reporter") : tr("A video from #{id}", { id: x.request_id })))}</div>` : ""}
 ${mine ? html`<form method="post" action="${`/board/${r.id}/media`}" enctype="multipart/form-data" class="row2" data-media><label class="filebtn" for="pic">${tr("Add a picture or a video")}</label><input id="pic" class="sr" type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" required><span class="small" data-vstate>${tr("Up to 3 pictures and 1 video")}</span><button type="button" class="btn quiet small" data-vcancel hidden>${tr("Cancel")}</button><button class="btn">${tr("Upload")}</button></form>` : ""}`;
 }
