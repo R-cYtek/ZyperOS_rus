@@ -2824,6 +2824,7 @@ sound.
 | **L1/R1** | previous / next track, or chapter in a book that has them. More than three seconds in, L1 starts the track or chapter over |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
 | **Y** | a favorite, for a song; the speed for a book, 1x to 2x and 0.75x, kept for each book |
+| **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back |
 | **Down** | Up Next, for a song: the songs that will play. A plays one now, X takes one out, and Up on the first row, B or SELECT go back |
 | **X** | More, for a song: Add to Playlist, Favorite, Go to Artist, Go to Album and Mode. On a book or a video, the lock |
 | **B** | the page it was opened from |
@@ -2846,6 +2847,13 @@ so the mode is set where it can be read. Shuffle starts from the track you
 chose and plays the rest in a random order, and when
 it runs out it shuffles again and carries on - never starting the new round
 with the song that ended the last. The mode is kept across restarts.
+
+**Lyrics** come from the card. A `.lrc` file beside a song with the same
+name (`01 First Light.mp3` and `01 First Light.lrc`) has a time for each
+line, and the page follows the song line by line. Words kept inside the
+song's own tags are shown too; they usually have no times, and go by with
+the song. The top bar of Now Playing shows the two pages: Up for Lyrics,
+Down for Up Next.
 
 **While music plays, a running game is silent.** Only the game's own sound:
 the music, the volume keys and the FN switch on Mute all carry on as before. Pause

@@ -13350,11 +13350,31 @@ the pop-up pill (`src/ds/pop.h`): "Plays next", "Added to Up Next". With
 nothing playing to put it after, it plays.
 
 **Now Playing** keeps its looks (11.64). On a song, X is More, Y is its
-favorite (the mode Y turned is More's Mode row), and **Down is Up Next**; from Up Next, Up on its first row, B or SELECT go back to the
+favorite (the mode Y turned is More's Mode row), **Up is Lyrics** and **Down
+is Up Next**: the words are over the tape and the queue under it, as pages
+on a phone. The top bar's middle says so, as a hint: the d-pad with its up
+and down lit and "Lyrics · Up Next". From Lyrics, Down, B or SELECT go back
+to the tape; from Up Next, Up on its first row, B or SELECT go back to the
 tape. The tape's style, which Up and Down stepped, is MENU's Tape Style row
 alone. In Up Next A plays the focused song now, the list going on from it,
 and X takes it out ("Removed from Up Next"); on the song that plays A pauses
 and plays. A book and a video have neither page, and keep X as the lock.
+
+**Lyrics** (`music_lyrics`, `src/lyrics.h`): the song and who it is by on
+the shelf's line with its time at the end ("1:23 / 3:56"), the words from
+margin to margin in the rows' room, and under them the bar, **track** with
+its fill in **accent-ink**. Words with a time for each line (an .lrc file):
+the line that is sung stands in the middle in **menu** type and **text**, on
+two lines balanced where one does not hold it, never cut; the lines before
+and after in **meta** **text-dim**, a **list-row** apart; and the sung line
+glides to the middle in **move** as the song reaches it, a seek taking the
+words with it. Words with no times (what a song's tags usually carry): every
+line **meta** **text-soft**, **look-list-row** apart, going by with the
+share of the song that has played. The words come from the song's own
+`.lrc` file beside it first, then from its tags, which MP4 writes out for
+the page when it is asked (`LYRICS`, to `/tmp`, never to the card). A song
+with neither says "No lyrics for this song" in the lines' place, once that is
+known. A pauses and plays, L1 and R1 change the song, Left and Right seek.
 
 **The queue** (`src/mp4queue.h`, `src/mp4c.h`): a song put in plays right
 after the one playing or last, and the one playing never changes under it.
@@ -13379,5 +13399,6 @@ ZyperOS draws.
 
 **Checks.** `check-mp4index` (the index's file), `check-mp4songs` (the
 model), `check-mp4queue` (the queue's order under Up Next), `check-playlist`
-(a playlist's file), `check-mp4plays` (the record of what was played), and
+(a playlist's file), `check-mp4plays` (the record of what was played),
+`check-lyrics` (a song's words, timed and plain), and
 `check-music-pages`, the pages walked on the real launcher.
