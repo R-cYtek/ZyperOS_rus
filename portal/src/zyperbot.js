@@ -149,15 +149,13 @@ export async function postInput(env, r) {
     ...await answered(env, r),
   };
 }
-// Its second read: what it asked, and what came back since from those it
-// asked (asks.js: the reporter and the voters; anyone on a post with no
-// reporter on the Board): their comments, public; never their logs
+// Its second read: what it asked, and what the reporter wrote back since
+// (their own comments, public; never their logs)
 async function answered(env, r) {
   const b = await env.DB.prepare("SELECT needs, created_at FROM bot_reviews WHERE request_id = ? AND requeued_at IS NOT NULL").bind(r.id).first();
   if (!b) return {};
-  const said = (await env.DB.prepare(`SELECT body FROM comments c WHERE request_id = ?1 AND hidden = 0 AND created_at >= ?2 AND person_id != ?3
-      AND (?4 = 0 OR person_id = ?4 OR person_id IN (SELECT person_id FROM votes WHERE request_id = ?1)) ORDER BY id LIMIT 5`)
-    .bind(r.id, b.created_at, Number(await getSetting(env.DB, "zyperbot_person")) || 0, r.person_id || 0).all()).results.map(c => String(c.body).slice(0, 2000));
+  const said = (await env.DB.prepare("SELECT body FROM comments WHERE request_id = ? AND person_id = ? AND hidden = 0 AND created_at >= ? ORDER BY id LIMIT 5")
+    .bind(r.id, r.person_id || 0, b.created_at).all()).results.map(c => String(c.body).slice(0, 2000));
   return { asked: { needs: String(b.needs || "").split(",").filter(k => NEEDS[k]), note: r.asked_note || null }, answer: said };
 }
 
