@@ -120,6 +120,7 @@ static int  g_shot_row = -1; /* a shot's page: one frame, the cursor here */
 
 typedef struct mpage mpage;
 struct mpage {
+	unsigned gen;            /* the library it lists (g_mp4_gen), for a draw under a panel */
 	void *ctx;
 	char  heading[300];
 	/* The list: how many rows there are, built again each pass (a library
@@ -220,11 +221,28 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 }
 
 /* A page as what is under a panel (a song's More) */
-static void page_under(app *a, void *ctx)
+/* A page drawn under a panel of its own (MENU, More, the keyboard, a run's
+ * count): the panel's loop reads the card's index and may read the library
+ * again (mp4_poll), so the page counts its rows afresh before it draws
+ * them, and a page of a library that is gone draws the ground alone - its
+ * rows are of albums and songs that are no longer there */
+static void page_behind(app *a, mpage *p)
 {
 	uint32_t wait = UINT32_MAX;
 
-	page_draw(a, ctx, plat_now_ms(), &wait);
+	if (p->gen != g_mp4_gen) {
+		SDL_SetRenderDrawColor(a->r, UI_BG_R, UI_BG_G, UI_BG_B, 255);
+		SDL_RenderClear(a->r);
+		return;
+	}
+	p->n = p->count(p);
+	if (p->cursor >= p->n) p->cursor = p->n > 0 ? p->n - 1 : 0;
+	page_draw(a, p, plat_now_ms(), &wait);
+}
+
+static void page_under(app *a, void *ctx)
+{
+	page_behind(a, ctx);
 }
 
 static void say(int mark, const char *text)
@@ -267,9 +285,7 @@ static int letter_jump(mpage *p, int dir)
  * MP4's shelf */
 static void page_base(app *a, void *ctx)
 {
-	uint32_t wait = UINT32_MAX;
-
-	page_draw(a, ctx, plat_now_ms(), &wait);
+	page_behind(a, ctx);
 }
 
 static mp4_exit page_run(app *a, mpage *p)
@@ -281,6 +297,7 @@ static mp4_exit page_run(app *a, mpage *p)
 	bool dirty = true;
 
 	p->a = a;
+	p->gen = gen;
 	g_lead_app = a;
 	if (g_shot_row >= 0) {
 		/* A shot: the page as it stands, once, with nothing read */
@@ -1242,13 +1259,29 @@ static mp4_exit artist_page(app *a, int artist)
 static char g_end[80];
 
 static int artists_count(mpage *p) { (void)p; return music() ? music()->nartists : 0; }
-static const char *artists_name_of(void *ctx, int i) { (void)ctx; return music()->artists[i].name; }
+/* The artist at row `i`, or NULL: the list may have been made again since
+ * the rows were counted */
+static const ms_artist *artist_row(int i)
+{
+	const ms_lib *m = music();
+
+	return m && i >= 0 && i < m->nartists ? &m->artists[i] : NULL;
+}
+
+static const char *artists_name_of(void *ctx, int i)
+{
+	const ms_artist *ar = artist_row(i);
+
+	(void)ctx;
+	return ar ? ar->name : "";
+}
 
 static const char *artists_end_of(void *ctx, int i)
 {
-	const ms_artist *ar = &music()->artists[i];
+	const ms_artist *ar = artist_row(i);
 
 	(void)ctx;
+	if (!ar) return "";
 	if (ar->n > 0) snprintf(g_end, sizeof g_end, TN(S_MP4_N_ALBUMS, ar->n), ar->n);
 	else           snprintf(g_end, sizeof g_end, TN(S_MP4_N_SONGS, ar->nsongs), ar->nsongs);
 	return g_end;
@@ -1257,9 +1290,10 @@ static const char *artists_end_of(void *ctx, int i)
 static void artists_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink)
 {
 	const ms_lib *m = music();
-	const ms_artist *ar = &m->artists[i];
+	const ms_artist *ar = artist_row(i);
 
 	(void)ctx; (void)ink;
+	if (!ar) return;
 	/* The artist's latest album's cover; one with singles alone has no
 	 * record, and gets the mark */
 	if (ar->n > 0) cover_in(g_lead_app, m->albums_of[ar->first + ar->n - 1], THUMB_PX, thumb_box(box));
@@ -1290,9 +1324,17 @@ static mp4_exit artists_page(app *a)
 /* ---- the songs ---------------------------------------------------------------------- */
 
 static int all_count(mpage *p) { (void)p; return music() ? music()->nsongs : 0; }
-static const char *all_name_of(void *ctx, int i) { (void)ctx; return music()->songs[music()->az[i]].title; }
-static const char *all_end_of(void *ctx, int i) { (void)ctx; return music()->songs[music()->az[i]].artist; }
-static int all_mark_of(void *ctx, int i) { (void)ctx; return song_mark(music(), music()->az[i]); }
+/* The song at row `i` of every song by title, or NULL */
+static const ms_song *all_row(int i)
+{
+	const ms_lib *m = music();
+
+	return m && i >= 0 && i < m->nsongs ? &m->songs[m->az[i]] : NULL;
+}
+
+static const char *all_name_of(void *ctx, int i) { (void)ctx; return all_row(i) ? all_row(i)->title : ""; }
+static const char *all_end_of(void *ctx, int i) { (void)ctx; return all_row(i) ? all_row(i)->artist : ""; }
+static int all_mark_of(void *ctx, int i) { (void)ctx; return all_row(i) ? song_mark(music(), music()->az[i]) : -1; }
 
 static int play_hints(mpage *p, key_hint *h)
 {
