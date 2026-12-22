@@ -29,10 +29,10 @@ const withDiscord = async (name, did) => { const p = await person(name); await e
 const posts = () => calls.filter(c => c.method === "POST" && c.u === "/channels/GEN/messages").map(c => c.body);
 
 describe("roles", () => {
-  it("makes the four rank roles and the season role once", async () => {
+  it("makes the four rank roles, the season role and the tips' role once", async () => {
     await makeRoles(E());
     await makeRoles(E());
-    expect(made).toEqual(["Fetcher", "Tracker", "Guard Dog", "Pack Leader", "Top of the season"]);
+    expect(made).toEqual(["Fetcher", "Tracker", "Guard Dog", "Pack Leader", "Top of the season", "Treat Giver"]);
   });
   it("gives the rank role, and swaps it at the next rank: one at a time", async () => {
     await makeRoles(E());
@@ -125,7 +125,7 @@ describe("the maintainers' Discord page", () => {
     const [c] = await signedIn("other");
     expect((await call("/board/discord", { cookie: c, envOver: E() })).status).toBe(404);
     await call("/board/discord/roles", { method: "POST", cookie: m, envOver: E() });
-    expect(made.length).toBe(5);
+    expect(made.length).toBe(6);
     await call("/board/discord/welcome", { method: "POST", cookie: m, envOver: E(), form: { channel: "1569502641552236655" } });
     const w = calls.find(x => x.method === "POST" && x.u === "/channels/1569502641552236655/messages");
     expect(w.body.content).toContain("https://zyperos.com/board");

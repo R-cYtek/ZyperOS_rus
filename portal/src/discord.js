@@ -13,6 +13,8 @@ const DAY = 86400000;
 // The ranks that get a role (Pup and Barker stay off the member list)
 const ROLES = [["Fetcher", 0x8fa3b0], ["Tracker", 0x6fc2e8], ["Guard Dog", 0xc8f24a], ["Pack Leader", 0xf0b232]];
 const SEASON = ["Top of the season", 0xffd166];
+// A thank-you for a tip (src/tips.js), the same for any amount: a name and a color, no permissions
+const TREAT = ["Treat Giver", 0xe8638b];
 
 async function api(env, method, path, body) {
   try {
@@ -30,7 +32,7 @@ const discordId = async (db, personId) => { const r = await db.prepare("SELECT p
 // A person's name in Zyper's words: plain text, never a ping or a link
 export const safe = s => String(s).replace(/[\\*_~`|>[\]()#]/g, c => "\\" + c).replace(/@/g, "@​").replace(/:\/\//g, ":​//");
 
-// Once, by a maintainer: the four rank roles and the season role
+// Once, by a maintainer: the four rank roles, the season role and the tips' role
 export async function makeRoles(env) {
   if (!ready(env)) return null;
   const g = env.DISCORD_GUILD_ID;
@@ -43,6 +45,7 @@ export async function makeRoles(env) {
     map[name] = byName[name] || (await api(env, "POST", `/guilds/${g}/roles`, { name, color, hoist: true, mentionable: false, permissions: "0" }) || {}).id;
   }
   if (!(map.season && ids.has(map.season))) map.season = byName[SEASON[0]] || (await api(env, "POST", `/guilds/${g}/roles`, { name: SEASON[0], color: SEASON[1], hoist: false, mentionable: false, permissions: "0" }) || {}).id;
+  if (!(map.treat && ids.has(map.treat))) map.treat = byName[TREAT[0]] || (await api(env, "POST", `/guilds/${g}/roles`, { name: TREAT[0], color: TREAT[1], hoist: false, mentionable: false, permissions: "0" }) || {}).id;
   await putSetting(env.DB, "discord_roles", map);
   return map;
 }
@@ -59,9 +62,17 @@ export async function syncRole(env, ctx, personId) {
   if (!member || !p) return;
   const gone = p.blocked || p.deleted_at;
   const want = !gone && map[p.rank_role] ? map[p.rank_role] : null;
-  const ours = ROLES.map(([n]) => map[n]).filter(Boolean).concat(gone && map.season ? [map.season] : []);
+  const ours = ROLES.map(([n]) => map[n]).filter(Boolean).concat(gone ? [map.season, map.treat].filter(Boolean) : []);
   for (const id of ours) if (id !== want && member.roles.includes(id)) await api(env, "DELETE", `/guilds/${g}/members/${did}/roles/${id}`);
   if (want && !member.roles.includes(want)) await api(env, "PUT", `/guilds/${g}/members/${did}/roles/${want}`);
+}
+
+// The tips' role; false when it is not made yet, or the person is not in the server
+export async function giveTreat(env, personId) {
+  if (!ready(env)) return false;
+  const map = await getSetting(env.DB, "discord_roles"), did = await discordId(env.DB, personId);
+  if (!map || !map.treat || !did) return false;
+  return !!(await api(env, "PUT", `/guilds/${env.DISCORD_GUILD_ID}/members/${did}/roles/${map.treat}`));
 }
 
 // A shout-out waits in shouts until it goes; one for each (kind, ref)

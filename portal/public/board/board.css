@@ -1265,3 +1265,10 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .vnotes .notes .chip { justify-self: start; }
 .vnotes .nt { display: grid; gap: 1px; }
 .vnotes .nt b { font-weight: 500; }
+
+/* The thank-you after a tip, and the owner's list of them (src/tips.js) */
+.tipform { display: grid; gap: 16px; }
+.tipchecks label { font-weight: 400; cursor: pointer; }
+.tipchecks input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent-ink); }
+.tiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; }
+.tiprow > span { flex: 1 1 240px; }
