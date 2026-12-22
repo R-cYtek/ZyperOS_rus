@@ -179,7 +179,7 @@ int main(void)
 		loses += !!(d->flags & CQ_LOSES);
 		bnone += !!(d->flags & CQ_B_NONE);
 	}
-	check(loses == 40, "40 questions lose something", NULL);
+	check(loses == 41, "41 questions lose something", NULL);
 	check(bnone == 4, "4 questions where B gives no answer", NULL);
 	keys();
 
