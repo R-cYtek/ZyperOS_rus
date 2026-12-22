@@ -65,7 +65,9 @@ reported. What each part reads:
 
 A job's name is the work folder it runs in (a folder listed in "unnamed", the
 main checkout, gives none). Its command is cut to its own words: no wrapper,
-no folder paths. Nothing else about the machine is sent.
+no folder paths, and no secret: a value that a variable, an option, a header
+or an address names as a token, key or password is masked, and so is any long
+key. Nothing else about the machine is sent.
 """
 import argparse
 import json
@@ -166,17 +168,38 @@ def job_name(cwd, unnamed):
     return os.path.basename(d)[:MAX_TEXT]
 
 
+SECRET = r"token|secret|passw(?:or)?d|pass|key|auth|credential|cookie|bearer|signature"
+
+
+def no_secrets(c):
+    """A command with no secret in it. A command line can carry one (a token
+    in a variable, an option or an address), and this text leaves the
+    machine, so each such value is masked whatever it is."""
+    # NAME=value where the name says it is a secret, as a variable or an option
+    c = re.sub(r"(?i)((?:^|[\s;&|(\"'])-{0,2}[\w.-]*(?:%s)[\w.-]*=)(\"[^\"]*\"|'[^']*'|\S+)" % SECRET, r"\1***", c)
+    # --token value, -H "Authorization: ...", an option named for a secret
+    c = re.sub(r"(?i)((?:^|\s)-{1,2}[\w-]*(?:%s)[\w-]*\s+)(\"[^\"]*\"|'[^']*'|\S+)" % SECRET, r"\1***", c)
+    c = re.sub(r"(?i)(-H|--header)(\s+)(\"[^\"]*\"|'[^']*'|\S+)", r"\1\2***", c)
+    c = re.sub(r"(?i)\b(bearer|basic)\s+[\w.~+/=-]{8,}", r"\1 ***", c)
+    # user:password@ in an address
+    c = re.sub(r"(\b[a-z][a-z0-9+.-]*://)[^/\s@]+@", r"\1***@", c)
+    # what looks like a key whatever holds it: a long run of letters and digits
+    c = re.sub(r"\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b", "***", c)
+    return c
+
+
 def short_command(cmd, wrapper=None):
     """A command in its own words: no wrapper and its options, no shell
-    around it, no start note, no folder paths"""
-    c = cmd.strip()
+    around it, no start note, no folder paths, no secret"""
+    c = no_secrets(cmd.strip())
     if wrapper:
         c = re.sub(r"^(\S+\s+)?\S*(?:%s)\s+((--say|--all|--slots[= ]\d+|--give-up \d+)\s+)*" % wrapper, "", c)
     c = re.sub(r"^(/bin/|/usr/bin/)?(ba|z)?sh\s+-c\s+", "", c)
     if len(c) > 1 and c[0] == c[-1] and c[0] in "'\"":
         c = c[1:-1]
     c = re.sub(r"^echo\s+\"started[^;]*;\s*", "", c)
-    c = re.sub(r"(?<![\w.~-])~?(?:/[\w.@+~-]+)+/(?=[\w.@+~-])", "", c)
+    # a folder path goes, the file's own name stays; an address is no path
+    c = re.sub(r"(?<![\w.~:/-])~?(?:/[\w.@+~-]+)+/(?=[\w.@+~-])", "", c)
     c = re.sub(r"\s+", " ", c).strip()
     return (c or "job")[:90]
 
@@ -237,7 +260,16 @@ def collect_slots(conf, trains_conf, unnamed, now):
             tickets.append({"pid": m.group(2), "order": (int(m.group(1)), int(m.group(2))), "slots": int(n) if n.isdigit() and int(n) > 0 else 1, "since": since})
     tickets.sort(key=lambda t: t["order"])
     pids = list(held) + [t["pid"] for t in tickets]
-    cmds, cwds = commands(pids), folders(pids)
+    cmds = commands(pids)
+    if wrapper:
+        # A slot or a ticket is its wrapper's own process. A pid that is some
+        # other program now (the number was given again after the job ended)
+        # is not that job, and its command is nobody's to report
+        mine = {p for p in pids if re.search(wrapper, cmds.get(p, ""))}
+        held = {p: j for p, j in held.items() if p in mine}
+        tickets = [t for t in tickets if t["pid"] in mine]
+        pids = [p for p in pids if p in mine]
+    cwds = folders(pids)
     running, waiting, rails_run, rails_wait = [], [], [], []
 
     def row(pid, what, slots, since, into, rails):
@@ -282,7 +314,7 @@ def collect_locks(conf, now):
         used = os.path.isdir(d) and (not pid.isdigit() or alive(pid))
         lane = {"name": str(l.get("name", os.path.basename(d)))[:MAX_TEXT], "kind": "device", "free": 0 if used else 1, "running": [], "waiting": []}
         if used:
-            lane["running"].append({"what": short_command(read(os.path.join(d, "what")) or "in use"), "who": read(os.path.join(d, "who"))[:MAX_TEXT], "since": int(os.path.getmtime(d) * 1000)})
+            lane["running"].append({"what": short_command(read(os.path.join(d, "what")) or "in use"), "who": no_secrets(read(os.path.join(d, "who")))[:MAX_TEXT], "since": int(os.path.getmtime(d) * 1000)})
         lanes.append(lane)
     return lanes
 
@@ -453,7 +485,7 @@ def self_test():
         today = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime())
         open(os.path.join(rec, "failures.tsv"), "w").write("check-a\t%s\tt\tmacOS\tx\ncheck-a\t%s\tt\tLinux\tx\ncheck-b\t%s\tt\tLinux\tx\ncheck-old\t2020-01-01T00:00Z\tt\tLinux\tx\n" % (today, today, today))
         conf = {"cache": os.path.join(d, "cache.json"), "unnamed": [os.path.join(d, "main")],
-                "slots": {"locks": locks, "queue": q, "wrapper": r"heavy-lock\.sh"}, "trains": {"match": r"merge-train\.py|train-[\w-]+\.sh", "scripts": [os.path.join(d, "trains")]},
+                "slots": {"locks": locks, "queue": q, "wrapper": r"heavy-lock\.sh|board-report\.py"}, "trains": {"match": r"merge-train\.py|train-[\w-]+\.sh", "scripts": [os.path.join(d, "trains")]},
                 "locks": [{"name": "Handheld", "path": os.path.join(d, "dev.lock")}, {"name": "Free one", "path": os.path.join(d, "none.lock")}],
                 "gauges": {"disk": d}, "gates": {"records": rec, "failures": os.path.join(rec, "failures.tsv")}}
         out = report(conf)
@@ -479,6 +511,18 @@ def self_test():
             ("and none when nothing says", train_of("sh /x/train-e.sh", conf["trains"]) == {"name": "e", "prs": []}),
             ("a job that is no train is none", train_of("make preflight", conf["trains"]) is None),
         ]
+        other = dict(conf, slots=dict(conf["slots"], wrapper=r"no-such-wrapper"))
+        ok.append(("a live pid that is not the wrapper's is no job", report(other)["lanes"][0]["running"] == []))
+        for said, cmd, want in (
+                ("a secret in a variable is masked", "GITHUB_TOKEN=ghp_abc123 make release", "GITHUB_TOKEN=*** make release"),
+                ("and in an option with =", "tool --api-key=abc123 run", "tool --api-key=*** run"),
+                ("and in an option's value", "tool --password hunter2 run", "tool --password *** run"),
+                ("and in a header", "curl -H 'Authorization: Bearer abcdef123456' https://example.com/x", "curl -H *** https://example.com/x"),
+                ("and in an address", "git fetch https://me:s3cret@example.com/r.git", "git fetch https://***@example.com/r.git"),
+                ("and a long key anywhere", "run zbm_Ab3dEf6hIj9kLmNoPq2sTuVwXy5zAb3dEf6hIj9k now", "run *** now"),
+                ("a plain setting stays", "make preflight PREFLIGHT_BASE=origin/main VERSION=1.1.2-rc.3", "make preflight PREFLIGHT_BASE=origin/main VERSION=1.1.2-rc.3"),
+                ("a commit's name stays", "git checkout 937e975c0a1b2c3d", "git checkout 937e975c0a1b2c3d")):
+            ok.append((said, short_command(cmd) == want))
         big = cut({"running": [{"what": "r"}], "waiting": [{"what": str(i)} for i in range(150)]})
         ok.append(("a long queue is cut to the oldest rows, with the count of all", len(big["waiting"]) == 99 and big["waiting_total"] == 150 and big["waiting"][0]["what"] == "0"))
         ok.append(("no path of this machine is in the report", "/Users/" not in json.dumps(out) and d not in json.dumps(out)))
