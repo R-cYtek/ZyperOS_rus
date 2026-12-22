@@ -36,9 +36,8 @@ ko = 카드의 ZyperOS 업데이트 중
 # tool: drawn into pictures by design/tools/genclosed.py, which the splash
 # shows instead of starting ZyperOS. The heading and what the card lacks,
 # centered; a QR code to the help page beside three steps; what POWER does at
-# the foot. "ZyperOS Installer" is the app's own name and stays as it is;
-# Update card is its button, in the words ZyperOS Installer for Android
-# gives it (zy_update_card).
+# the foot. "ZyperOS Installer" is the app's own name and stays as it is,
+# and Update card, its button, as its desktop window prints it (in English).
 
 [boot.closed_needs]
 note = The heading. At most 900 of the canvas's units (1024 on the Brick, 1368 on the Smart Pro and Smart Pro S).
@@ -106,17 +105,17 @@ vi = Mở ZyperOS Installer trên máy tính.
 ko = 컴퓨터에서 ZyperOS Installer를 열어요.
 
 [boot.closed_step2]
-note = The second step: Update card is ZyperOS Installer's button (zy_update_card in the Android app's words). As boot.closed_step1.
+note = The second step: Update card is ZyperOS Installer's button, left in English as its desktop window prints it (as POWER is). As boot.closed_step1.
 en = Choose this card, then Update card.
-zh-Hans = 选这张存储卡，再选“更新存储卡”。
-es = Elige esta tarjeta y luego Actualizar tarjeta.
-pt-BR = Escolha este cartão e depois Atualizar cartão.
-fr = Choisissez cette carte, puis Mettre à jour la carte.
-de = Wähle diese Karte, dann Karte aktualisieren.
-ja = このカードを選んで、「カードを更新」を選びます。
-it = Scegli questa scheda, poi Aggiorna scheda.
-vi = Chọn thẻ này, rồi chọn Cập nhật thẻ.
-ko = 이 카드를 고른 다음 카드 업데이트를 눌러요.
+zh-Hans = 选这张存储卡，再选“Update card”。
+es = Elige esta tarjeta y luego Update card.
+pt-BR = Escolha este cartão e depois Update card.
+fr = Choisissez cette carte, puis Update card.
+de = Wähle diese Karte, dann Update card.
+ja = このカードを選んで、「Update card」を選びます。
+it = Scegli questa scheda, poi Update card.
+vi = Chọn thẻ này, rồi chọn Update card.
+ko = 이 카드를 고른 다음 Update card를 눌러요.
 
 [boot.closed_step3]
 note = The third step: what Update card keeps. As boot.closed_step1.

@@ -369,6 +369,12 @@ def main():
         if bad:
             print("check-genclosed: not what design/tools/genclosed.py draws: %s (run it)" % ", ".join(bad))
             return 1
+        # ZyperOS Installer's button as its desktop window prints it, in
+        # English, in every language (as POWER is)
+        unprinted = [c for c in i18n.CODES if "Update card" not in words(c)["steps"][1]]
+        if unprinted:
+            print("check-genclosed: boot.closed_step2 must say Update card as printed: %s" % ", ".join(unprinted))
+            return 1
         # Each code says its language's help page, as a camera reads it
         unread = []
         for device in DEVICES:
