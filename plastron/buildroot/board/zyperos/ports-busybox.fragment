@@ -27,6 +27,20 @@ CONFIG_STAT=y
 CONFIG_FEATURE_STAT_FORMAT=y
 CONFIG_FEATURE_STAT_FILESYSTEM=y
 
+# What the applets that were there could not do, and ports' scripts ask of
+# them as of GNU's: "find ... -delete" (7 ports; Super Hexagon removes the
+# SDL2 that came with the game, so that it takes the system's), "tar -xf" of
+# a compressed file with no letter for its kind ("tar: short read"; Enigma
+# unpacks its data.tar.bz2 so, and the port stores their packages), "tar -xj"
+# (Morrowind), and tac (a port store puts back the clocks it raised, in
+# reverse). sha256sum's --quiet is patches/busybox beside this
+CONFIG_FEATURE_FIND_DELETE=y
+CONFIG_FEATURE_SEAMLESS_GZ=y
+CONFIG_FEATURE_SEAMLESS_BZ2=y
+CONFIG_FEATURE_SEAMLESS_XZ=y
+CONFIG_FEATURE_TAR_AUTODETECT=y
+CONFIG_TAC=y
+
 # The rest the ports run from BusyBox, on in Buildroot's config already, and
 # kept on here: pidof (hundreds of ports, "kill -9 $(pidof gptokeyb)"),
 # killall (VCMI, OpenMW), xargs, nproc and mountpoint (ports that look for
@@ -37,3 +51,5 @@ CONFIG_KILLALL=y
 CONFIG_XARGS=y
 CONFIG_NPROC=y
 CONFIG_MOUNTPOINT=y
+CONFIG_SHA256SUM=y
+CONFIG_FEATURE_MD5_SHA1_SUM_CHECK=y

@@ -3,8 +3,8 @@
 plastron's own code (its build scripts, board files, init scripts, packages
 and patches written for it) is licensed under the GNU General Public License,
 version 3 or later; see `LICENSE`. It was MIT until 2026-10-25. Patches to the
-kernel and U-Boot are under their GPL, as the code they change is. Patches to
-SDL2 (`buildroot/board/zyperos/patches/sdl2` and
+kernel, U-Boot and BusyBox are under their GPL, as the code they change is.
+Patches to SDL2 (`buildroot/board/zyperos/patches/sdl2` and
 `buildroot/board/brick/patches/sdl2`) are under SDL2's zlib license for the
 same reason, so SDL2 stays under its own terms for every program that loads
 it, PortMaster's closed-source ports among them.
