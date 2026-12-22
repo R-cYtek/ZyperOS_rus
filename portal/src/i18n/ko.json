@@ -1091,6 +1091,8 @@
  "‹ The request": "‹ 이 요청",
  "‹ To review": "‹ 검토 대기",
  "‹ Your drafts": "‹ 내 초안",
+ "{name} added {n} log files to #{id}.": "{name}님이 #{id}에 로그 파일 {n}개를 추가했어요.",
+ "{file}: {why}": "{file}: {why}",
  "Previous": "이전",
  "Next": "다음",
  "{n} of {total}": "{n} / {total}",

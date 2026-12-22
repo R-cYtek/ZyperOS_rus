@@ -1091,6 +1091,8 @@
  "‹ The request": "‹ この投稿",
  "‹ To review": "‹ 確認待ち",
  "‹ Your drafts": "‹ あなたの下書き",
+ "{name} added {n} log files to #{id}.": "{name} が #{id} にログファイルを {n} 件追加しました。",
+ "{file}: {why}": "{file}：{why}",
  "Previous": "前へ",
  "Next": "次へ",
  "{n} of {total}": "{n} / {total}",
