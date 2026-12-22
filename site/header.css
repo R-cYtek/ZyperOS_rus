@@ -83,6 +83,7 @@
 }
 /* A long word for Close or Menu stays in the row: "Schließen", "メニュー" */
 @media (max-width: 380px) {
+  .zy-site-header__nav { padding-inline: max(20px, env(safe-area-inset-left, 0px)) max(20px, env(safe-area-inset-right, 0px)); }
   .zy-site-header__social a { min-width: 36px; padding-inline: 7px; }
   .zy-site-header__toggle[aria-expanded="true"] .zy-site-header__menu-icon { display: none; }
 }
