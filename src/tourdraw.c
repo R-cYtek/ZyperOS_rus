@@ -1241,18 +1241,23 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 
 /* ---- a step's frame ----------------------------------------------------------------- */
 
-/* Ten 40 x 6 segments at the top center: done **accent-ink**, current
+/* A segment a step at the top center, 40 x 6 and 8 apart, narrower where
+ * that many would pass the inset at the screen's right (the lessons' strip
+ * stands over the stage, moved right for the handheld beside it), the same
+ * in every step: done **accent-ink**, current
  * **text**, to come **track**. `cur` the lesson on, `done` its press. */
 static void progress(SDL_Renderer *r, int n, int cur, bool done)
 {
 	const ds_theme *t = theme();
-	const float left = (SCR_W - (n * 40.0f + (n - 1) * 8.0f)) / 2.0f;
+	const float room = SCR_W - 2.0f * (TOURDEV_SHIFT + DS_INSET), gap = 8.0f;
+	const float w = fminf(40.0f, floorf((room + gap) / (float)n) - gap);
+	const float left = (SCR_W - ((float)n * (w + gap) - gap)) / 2.0f;
 	int i;
 
 	for (i = 0; i < n; i++) {
 		ds_rgb c = i < cur || (i == cur && done) ? t->accent_ink : i == cur ? t->text : t->track;
 
-		rr(r, left + i * 48.0f, 32, 40, DS_BAR, 3, col(rgb(c), 1.0f));
+		rr(r, left + (float)i * (w + gap), 32, w, DS_BAR, 3, col(rgb(c), 1.0f));
 	}
 }
 
