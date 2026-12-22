@@ -8,6 +8,7 @@ import { page } from "./pages/layout.js";
 import { now } from "./db.js";
 import { mailOn, sendMail } from "./mail.js";
 import { letter, split } from "./letter.js";
+import { NEEDS, waitingFor, isAsk, isReminder } from "./asks.js";
 import { tr, tk, trIn, trStored, negotiate, okLang } from "./i18n.js";
 
 // to: 'reporter' | 'followers' | 'claimers' | a person id | an array of those.
@@ -98,8 +99,11 @@ export async function mailUpdates(env, at = now()) {
     // Taken before it goes, so two ticks never send it twice
     const taken = new Set((await db.prepare("UPDATE updates SET sent = ? WHERE person_id = ? AND sent = 0 RETURNING id").bind(mine ? at : 1, pid).all()).results.map(r => r.id));
     if (!mine || !taken.size) continue;
-    const rows = (await db.prepare(`SELECT u.id, u.text, u.request_id, r.title, r.status, r.ready_in, r.released_in FROM updates u
-      JOIN requests r ON r.id = u.request_id WHERE u.person_id = ? AND u.sent = ? AND r.status != 'hidden' ORDER BY u.id DESC`).bind(pid, at).all()).results.filter(r => taken.has(r.id));
+    const rows = (await db.prepare(`SELECT u.id, u.text, u.request_id, r.title, r.status, r.ready_in, r.released_in, r.asked, r.asked_note,
+      (SELECT name FROM people WHERE id = r.asked_by) AS asker FROM updates u
+      JOIN requests r ON r.id = u.request_id WHERE u.person_id = ? AND u.sent = ? AND r.status != 'hidden' ORDER BY u.id DESC`).bind(pid, at).all()).results
+      // A question answered meanwhile asks no more
+      .filter(r => taken.has(r.id) && (!isAsk(r.text) || waitingFor(r).length));
     if (!rows.length) continue;
     try { await sendMail(env, { to: p.email, from: { email: "board@zyperos.com", name: "ZyperOS Board" }, ...updateMail(env, okLang(p.lang), rows) }); }
     catch (e) {
@@ -111,20 +115,32 @@ export async function mailUpdates(env, at = now()) {
   }
 }
 
-// One update is its own letter; more are one letter that lists their posts,
-// the newest first, each with what happened to it
+// One update is its own letter, a question the one that says what is missing
+// and how to get it; more are one letter that lists their posts, the questions
+// first, then the newest first, each with what happened to it
 export function updateMail(env, code, rows) {
   const posts = new Map();
   for (const u of rows) {
     if (!posts.has(u.request_id)) posts.set(u.request_id, { id: u.request_id, title: u.title || "", status: u.status, ready_in: u.ready_in, released_in: u.released_in, link: `${env.ORIGIN}/board/${u.request_id}`, news: [] });
-    const said = trStored(u.text, code), { news } = posts.get(u.request_id);
-    if (!news.includes(said)) news.push(said);
+    const p = posts.get(u.request_id), said = trStored(u.text, code);
+    if (isAsk(u.text)) {
+      if (!p.ask) p.ask = askWords(u, code);
+    } else if (!p.news.includes(said)) p.news.push(said);
   }
-  const list = [...posts.values()], open = p => trIn(code, "Open #{id}", { id: p.id });
+  const list = [...posts.values()].sort((a, b) => !!b.ask - !!a.ask), open = p => trIn(code, "Open #{id}", { id: p.id }), answer = trIn(code, "Answer on the Board");
   const stop = link => trIn(code, "To stop these messages: {link}", { link });
   const foot = stop(html`<a href="${env.ORIGIN + "/board/me"}" style="color:inherit">${trIn(code, "your page on the board")}</a>`);
   const end = `${stop(`${env.ORIGIN}/board/me`)}\n`;
-  const [p] = list, n = list.reduce((k, x) => k + x.news.length, 0);
+  const needsText = a => `${a.note ? `"${a.note}"\n\n` : ""}${a.needs.map(n => `- ${n.label}: ${n.how}`).join("\n")}`;
+  const [p] = list, asks = list.filter(x => x.ask).length, n = asks + list.reduce((k, x) => k + x.news.length, 0);
+  if (n === 1 && p.ask) {
+    const title = trIn(code, "Can you help us with #{id}?", { id: p.id });
+    return {
+      subject: `${title} ${short(p.title, 70)}`,
+      text: `${title}\n${p.ask.lead}\n\n#${p.id} ${p.title}\n\n${needsText(p.ask)}\n\n${p.ask.where}\n${p.link}#ask\n\n${end}`,
+      html: letter({ code, origin: env.ORIGIN, title, news: title, body: p.ask.lead, art: "board", posts: [{ ...p, ask: null, bare: true }], ask: p.ask, button: { href: p.link + "#ask", label: answer }, after: p.ask.where, foot }),
+    };
+  }
   if (n === 1) {
     const [text] = p.news, [news, body] = split(text);
     return {
@@ -133,13 +149,25 @@ export function updateMail(env, code, rows) {
       html: letter({ code, origin: env.ORIGIN, title: text, news, body, posts: [{ ...p, news: [] }], button: { href: p.link, label: open(p) }, foot }),
     };
   }
-  const all = `${env.ORIGIN}/board/updates`, title = trIn(code, "{n} updates on the Board", { n });
-  const shown = list.slice(0, 8).map(x => ({ ...x, news: x.news.slice(0, 3), open: open(x) }));
+  const all = `${env.ORIGIN}/board/updates`, title = trIn(code, "{n} updates on the Board", { n }), body = asks ? trIn(code, "Waiting for your answer: {n}.", { n: asks }) : "";
+  const shown = list.slice(0, 8).map(x => ({ ...x, news: x.news.slice(0, 3), link: x.link + (x.ask ? "#ask" : ""), open: x.ask ? answer : open(x) }));
   const more = list.length > shown.length ? trIn(code, "More posts have news: {n}.", { n: list.length - shown.length }) : "";
   return {
     subject: short(`${title}: ${list.map(x => `#${x.id} ${short(x.title, 40)}`).join(", ")}`, 120),
-    text: `${title}\n\n${shown.map(x => `#${x.id} ${x.title}\n${x.news.map(t => `- ${t}`).join("\n")}\n${x.link}`).join("\n\n")}\n\n${more ? more + "\n" : ""}${all}\n\n${end}`,
-    html: letter({ code, origin: env.ORIGIN, title, news: title, art: "board", posts: shown, more, button: { href: all, label: trIn(code, "See all your updates") }, foot }),
+    text: `${title}\n${body ? body + "\n" : ""}\n${shown.map(x => `#${x.id} ${x.title}\n${x.ask ? `${x.ask.lead}\n${needsText(x.ask)}\n` : ""}${x.news.map(s => `- ${s}\n`).join("")}${x.link}`).join("\n\n")}\n\n${more ? more + "\n" : ""}${all}\n\n${end}`,
+    html: letter({ code, origin: env.ORIGIN, title, news: title, body, art: "board", posts: shown, more, button: { href: all, label: trIn(code, "See all your updates") }, foot }),
+  };
+}
+
+// A question as its letter says it: who asks, their note, and each thing with
+// where to find it (the page's own words, but for the Logs part "of this page")
+function askWords(u, code) {
+  const ks = waitingFor(u), name = u.asker || "ZyperOS";
+  return {
+    lead: isReminder(u.text) ? trIn(code, "{name} still waits for your answer.", { name }) : trIn(code, "{name} needs your answer to go on.", { name }),
+    note: u.asked_note || "",
+    needs: ks.map(k => ({ label: trIn(code, NEEDS[k].label), how: k === "logs" ? trIn(code, "The Logs part of the page says how to get them.") : trIn(code, NEEDS[k].how) })),
+    where: ks.includes("logs") ? trIn(code, "Answer in a comment on the page, and add your logs under Logs.") : trIn(code, "Answer in a comment on the page."),
   };
 }
 

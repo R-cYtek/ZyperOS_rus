@@ -24,6 +24,11 @@ export const NEEDS = {
 };
 const OPEN = r => r && !["closed", "merged", "hidden", "draft", "released"].includes(r.status);
 const keys = s => String(s || "").split(",").filter(k => NEEDS[k]);
+// What a request still waits for, for its email (src/notify.js), and whether
+// an update's stored words are an ask, or the reminder of one
+export const waitingFor = r => (OPEN(r) ? keys(r.asked) : []);
+export const isAsk = text => /^[\s\S]+? asks you about #\d+: /.test(text) || isReminder(text);
+export const isReminder = text => /^Still waiting for your answer on #\d+: /.test(text);
 const words = ks => ks.map(k => NEEDS[k].ask).join(", ");
 export const NOTE_MAX = 300;
 

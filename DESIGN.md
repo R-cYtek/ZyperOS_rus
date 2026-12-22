@@ -13172,6 +13172,13 @@ waits 10 minutes for others, a person gets one email in 6 hours at most, and
 what they saw on the bell meanwhile is left out (`mailUpdates()`,
 portal/src/notify.js).
 
+**A question is its own letter**: the clipboard beside "Can you help us with
+#212?" and who needs the answer, the post's title alone in its box, the note
+as a quote behind a 4 px **accent** bar, then an empty box in **text-dim** for
+each missing thing with where to find it, and **Answer on the Board**, which
+opens the page at the question. In a letter of several the questions come
+first, their things without the how, and one answered meanwhile is left out.
+
 Under the card, in **text-dim**, how to stop the messages. The sign-in
 letter has no post, and its code comes under the button at 30 px.
 

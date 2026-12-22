@@ -90,6 +90,35 @@ describe("updates by email never flood", () => {
     expect(box.sent).toHaveLength(0);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM updates WHERE sent = 0").first()).n).toBe(0);
   });
+  const ask = (id, needs, note, by) => env.DB.prepare("UPDATE requests SET asked = ?, asked_note = ?, asked_by = ?, asked_at = 1 WHERE id = ?").bind(needs, note, by, id).run();
+  it("a question says what is missing, where to find it and the note, with a button to answer", async () => {
+    const p = await mailer("dario", "d@example.com"), k = await person("kai"), id = await request({ title: "Games stop", status: "accepted" });
+    await ask(id, "logs,board", "Does it <b>also</b> stop in other games?", k);
+    await say(id, `kai asks you about #${id}: your logs, your board. Open the page to answer.`, p);
+    await tick();
+    const m = box.sent[0];
+    expect(m.subject).toBe(`Can you help us with #${id}? Games stop`);
+    expect(m.html).toContain("kai needs your answer to go on.");
+    expect(m.html).toContain("Does it &lt;b&gt;also&lt;/b&gt; stop in other games?");
+    expect((m.html.match(/<td class="tick"/g) || []).length).toBe(2);
+    expect(m.html).toContain(`href="https://zyperos.com/board/${id}#ask"`);
+    expect(m.html).toContain(">Answer on the Board</a>");
+    for (const w of ["Your logs", "Printed on the board under the back cover", "Does it", "add your logs under Logs", `/board/${id}#ask`]) expect(m.text).toContain(w);
+    expect(m.html).not.toContain("this page says");
+  });
+  it("in a joined email the questions come first; one answered meanwhile is left out", async () => {
+    const p = await mailer("dario", "d@example.com"), k = await person("kai");
+    const a = await request({ title: "Games stop", status: "accepted" }), b = await request({ title: "Volume resets", status: "progress" }), c = await request({ title: "Old one", status: "accepted" });
+    await ask(a, "card", null, k);
+    await say(a, `Still waiting for your answer on #${a}: your card.`, p); await say(b, "kai is working on it.", p); await say(c, `kai asks you about #${c}: your card. Open the page to answer.`, p);
+    await tick();
+    const m = box.sent[0];
+    expect(m.html).toContain(">2 updates on the Board</h1>");
+    expect(m.html).toContain("Waiting for your answer: 1.");
+    expect(m.html).toContain("kai still waits for your answer.");
+    expect(m.html.indexOf("Games stop")).toBeLessThan(m.html.indexOf("Volume resets"));
+    expect(m.html).not.toContain("Old one");
+  });
   it("lists eight posts and says how many more", async () => {
     const p = await mailer("dario", "d@example.com");
     for (let i = 0; i < 10; i++) await say(await request({ title: "Post " + i, status: "accepted" }), "Accepted.", p);
