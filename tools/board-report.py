@@ -176,8 +176,16 @@ def job_name(cwd, unnamed):
 SETUP = {"echo", "date", "cd", "set", "export", "[", "test", "true", ":", "git", "sleep", "wait", "trap", "umask", "mkdir"}
 RUNNERS = {"sh", "bash", "zsh", "dash", "python", "python3", "node", "exec", "env", "nice", "nohup", "taskpolicy", "time", "caffeinate", "command", "arch"}
 SHELLS = {"sh", "bash", "zsh", "dash"}
-# A runner's own options that take a value, so the value is not read as the job
-VALUED = {"nice": ("-n",), "env": ("-u",), "python": ("-W", "-X", "-m", "-c"), "taskpolicy": ("-c", "-d", "-g", "-t", "-l", "-s"), "arch": ("-arch",)}
+# A runner's own options: those that take a value (the value is not the job)
+# and those that take none. An option in neither list is not guessed at: the
+# word after it may be its value, so the job then has no name
+VALUED = {"nice": ("-n",), "env": ("-u",), "python": ("-W", "-X"), "taskpolicy": ("-c", "-d", "-g", "-t", "-l", "-s"), "arch": ("-arch",),
+          "caffeinate": ("-t", "-w"), "exec": ("-a",)}
+PLAIN_FLAGS = {"python": re.compile(r"-[uBIEsSOqbdv]+$"), "taskpolicy": re.compile(r"-b$"), "nice": re.compile(r"-\d+$"), "env": re.compile(r"-i$"),
+               "caffeinate": re.compile(r"-[dimsu]+$"), "time": re.compile(r"-[lp]+$"), "command": re.compile(r"-p$"), "exec": re.compile(r"-[cl]+$"),
+               "arch": re.compile(r"-(arm64|arm64e|x86_64)$"),
+               "sh": re.compile(r"-[euxlis]+$"), "bash": re.compile(r"-[euxlis]+$"), "zsh": re.compile(r"-[euxlis]+$"), "dash": re.compile(r"-[euxlis]+$")}
+MODULE = re.compile(r"[A-Za-z_][\w.]{0,39}$")
 # Programs whose first word after them says what they do
 WITH_VERB = {"docker", "git", "npm", "npx", "cargo", "go", "gh", "wrangler", "swift", "xcodebuild", "gradle", "gradlew"}
 # make's settings whose values may be said (the config's "make_vars" names others)
@@ -274,10 +282,17 @@ def words(st, make_vars=MAKE_VARS, depth=0):
                 # A shell given its script as text (-c, -lc, -ec): the job is in that text
                 if kind in SHELLS and re.match(r"-[A-Za-z]*c[A-Za-z]*$", o):
                     return name_of(statements(st[i + 1]), make_vars, depth + 1) if i + 1 < len(st) and depth < 3 else ""
-                # Code given in an option has no name to say
-                if (kind == "python" and o == "-c") or (kind == "node" and o in ("-e", "-p", "--eval", "--print")):
+                # python -m: the module is the job, and what follows is the module's own
+                if kind == "python" and o == "-m":
+                    mod = st[i + 1] if i + 1 < len(st) else ""
+                    return "python -m " + mod if MODULE.match(mod) and not keylike(mod) else ""
+                if o in takes:
+                    i += 2
+                elif kind in PLAIN_FLAGS and PLAIN_FLAGS[kind].match(o):
+                    i += 1
+                else:
+                    # Code given in an option (python -c, node -e), or an option not known here
                     return ""
-                i += 2 if o in takes else 1
         else:
             break
     if i >= len(st):
@@ -688,6 +703,10 @@ def self_test():
                 ("with the shell's other options too", ["bash", "-lc", "cd /x && TOKEN=abc make check-board"], "make check-board"),
                 ("code given in an option has no name", ["python3", "-c", "import os; print('s3cret')"], "job"),
                 ("nor has node's", ["node", "-e", "fetch('https://h.example/?key=abc')"], "job"),
+                ("a module is the job, and its words are left out", ["python3", "-m", "tool", "--password", "hunter2"], "python -m tool"),
+                ("an option not known here is not guessed at", ["node", "--opt", "value", "x.js"], "job"),
+                ("nor is a runner's unknown option before a program", ["env", "--chdir", "hunter2", "make", "release"], "job"),
+                ("a runner's known options are passed", ["taskpolicy", "-b", "nice", "-n", "19", "python3", "-u", "-B", "x.py"], "x.py"),
                 ("text with a space in it is no program", ["env", "curl https://h.example/secret-path"], "job"),
                 ("nor is a long key", ["Ab3dEf6hIj9kLmNoPq2sTuVw"], "job")):
             ok.append((said, short_args(args) == want))
