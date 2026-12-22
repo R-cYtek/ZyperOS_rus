@@ -1257,15 +1257,6 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .stream ins { color: var(--accent-ink); text-decoration: none; background: rgba(var(--accent-rgb), .14); border-radius: 3px; }
 .stream > li.cm { padding: 10px 12px; margin: 0; border-radius: var(--radius-card); background: var(--surface); border: 1px solid var(--edge); }
 
-/* A released version's credits from its release notes */
-.vnotes { margin-top: 28px; }
-.vnotes .notes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
-.vnotes .notes li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: var(--radius-row); }
-.vnotes .notes li:nth-child(odd) { background: var(--surface); }
-.vnotes .notes .chip { justify-self: start; }
-.vnotes .nt { display: grid; gap: 1px; }
-.vnotes .nt b { font-weight: 500; }
-
 /* The thank-you after a tip, and the owner's list of them (src/tips.js) */
 .tipform { display: grid; gap: 16px; }
 .tipchecks label { font-weight: 400; cursor: pointer; }
@@ -1278,3 +1269,12 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .zyside.fly { height: 136px; background: url(/board/zyper-side-fly.png) 0 0 / 936px 136px no-repeat; animation: zyside-fly 480ms steps(6) infinite; }
 @keyframes zyside-stand { to { background-position-x: -1248px; } }
 @keyframes zyside-fly { to { background-position-x: -936px; } }
+
+/* A released version's credits from its release notes */
+.vnotes { margin-top: 28px; }
+.vnotes .notes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.vnotes .notes li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: var(--radius-row); }
+.vnotes .notes li:nth-child(odd) { background: var(--surface); }
+.vnotes .notes .chip { justify-self: start; }
+.vnotes .nt { display: grid; gap: 1px; }
+.vnotes .nt b { font-weight: 500; }
