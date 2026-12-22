@@ -69,11 +69,50 @@ int tags_folder_artist(const char *dir, char *out, size_t n)
 	return read;
 }
 
+/* The words: ID3's USLT comes as "lyrics-<language>", MP4's atom as
+ * "lyrics", Vorbis comments as LYRICS or UNSYNCEDLYRICS; a key is matched in
+ * any case, and by its start for the first */
+static const char *const LYRICS[] = { "lyrics", "unsyncedlyrics", NULL };
+
+static const char *lyrics_of(AVFormatContext *f, int si)
+{
+	int i;
+
+	for (i = 0; LYRICS[i]; i++) {
+		AVDictionaryEntry *e = av_dict_get(f->metadata, LYRICS[i], NULL, AV_DICT_IGNORE_SUFFIX);
+
+		if (!e) e = av_dict_get(f->streams[si]->metadata, LYRICS[i], NULL, AV_DICT_IGNORE_SUFFIX);
+		if (e && e->value && e->value[0]) return e->value;
+	}
+	return NULL;
+}
+
+int tags_lyrics_to(const char *path, const char *file)
+{
+	AVFormatContext *f = NULL;
+	const char *words;
+	char tmp[2048];
+	FILE *out;
+	int si, r = -1;
+
+	if (snprintf(tmp, sizeof tmp, "%s.new", file) >= (int)sizeof tmp) return -1;
+	if (avformat_open_input(&f, path, NULL, NULL) < 0) return -1;
+	if ((si = audio_stream(f)) < 0 || !(words = lyrics_of(f, si))) { avformat_close_input(&f); return si < 0 ? -1 : 0; }
+	if ((out = fopen(tmp, "wb"))) {
+		const size_t len = strlen(words);
+		const bool whole = fwrite(words, 1, len, out) == len;
+
+		if (fclose(out) == 0 && whole && rename(tmp, file) == 0) r = 1;
+		else remove(tmp);
+	}
+	avformat_close_input(&f);
+	return r;
+}
+
 int tags_of_song(const char *path, tags_song *out)
 {
-	static const char *const LYRICS[] = { "lyrics", "unsyncedlyrics", NULL };
 	AVFormatContext *f = NULL;
-	int si, i;
+	int si;
 
 	memset(out, 0, sizeof *out);
 	if (avformat_open_input(&f, path, NULL, NULL) < 0) return -1;
@@ -87,15 +126,7 @@ int tags_of_song(const char *path, tags_song *out)
 	tag_of(f, si, "disc", out->disc, sizeof out->disc);
 	tag_of(f, si, "date", out->date, sizeof out->date);
 	if (!out->date[0]) tag_of(f, si, "year", out->date, sizeof out->date);
-	/* The words: ID3's USLT comes as "lyrics-<language>", MP4's atom as
-	 * "lyrics", Vorbis comments as LYRICS or UNSYNCEDLYRICS; a key is
-	 * matched in any case, and by its start for the first */
-	for (i = 0; LYRICS[i] && !out->lyrics; i++) {
-		AVDictionaryEntry *e = av_dict_get(f->metadata, LYRICS[i], NULL, AV_DICT_IGNORE_SUFFIX);
-
-		if (!e) e = av_dict_get(f->streams[si]->metadata, LYRICS[i], NULL, AV_DICT_IGNORE_SUFFIX);
-		if (e && e->value && e->value[0]) out->lyrics = 1;
-	}
+	out->lyrics = lyrics_of(f, si) != NULL;
 	if (f->duration == AV_NOPTS_VALUE) avformat_find_stream_info(f, NULL);
 	if (f->duration != AV_NOPTS_VALUE && f->duration > 0)
 		out->ms = (int)(f->duration / (AV_TIME_BASE / 1000));

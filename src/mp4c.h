@@ -265,6 +265,13 @@ bool mp4c_artist_take(char *dir, size_t dn, char *name, size_t nn);
 bool mp4c_length_ask(const char *dir);
 bool mp4c_length_take(char *dir, size_t dn, double *s);
 
+/* Ask for the words `track` (relative to the music root) carries in its
+ * tags, written to `file` (src/mp4d/tags.h). False when it could not be
+ * asked, as mp4c_cover_ask. The answer is collected with mp4c_lyrics_take:
+ * `track` as it was asked, and whether the file was written. */
+bool mp4c_lyrics_ask(const char *track, const char *file);
+bool mp4c_lyrics_take(char *track, size_t n, bool *ok);
+
 /* The music index's run (src/mp4index.h): the daemon reads every song's
  * tags under the root's Music folder, on a thread of its own behind the
  * music, and writes the index. Asked once; a daemon that was not up yet, or

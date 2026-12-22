@@ -54,6 +54,11 @@ int main(void)
 	if (f) { fputs("ZyperOS music plays 1\nplay\tx\t50\tMusic/A/one.mp3\nplay\t0\t5\tMusic/z.mp3\nplay\t2\t70\t\nplay\t2\t70\tMusic/ok.mp3\n", f); fclose(f); }
 	CHECK(mp_load(file, &q) && q.n == 1 && !strcmp(q.plays[0].song, "Music/ok.mp3"), "bad lines are passed over: %d kept", q.n);
 	mp_free(&q);
+	/* A song on two lines is in the record once */
+	f = fopen(file, "wb");
+	if (f) { fputs("ZyperOS music plays 1\nplay\t2\t70\tMusic/a.mp3\nplay\t3\t90\tMusic/a.mp3\nplay\t1\t80\tMusic/b.mp3\n", f); fclose(f); }
+	CHECK(mp_load(file, &q) && q.n == 2 && q.plays[0].count == 5 && q.plays[0].last == 90, "a song on two lines: %d in the record", q.n);
+	mp_free(&q);
 	mp_free(&p);
 	unlink(file);
 	if (fails) { fprintf(stderr, "mp4plays-check: %d failed\n", fails); return 1; }

@@ -73,7 +73,18 @@ bool mp_load(const char *file, mp_plays *out)
 		/* A line with no end is a file cut short: what came before it stands */
 		if (!len || line[len - 1] != '\n') break;
 		line[len - 1] = '\0';
+		int k;
+
 		if (sscanf(line, "play\t%d\t%lld\t%n", &count, &last, &at) != 2 || at <= 0 || !line[at] || count <= 0) continue;
+		/* A song on two lines (a file put together by hand) is in the
+		 * record once: its counts together, its latest time */
+		for (k = 0, e = NULL; k < out->n && !e; k++)
+			if (!strcmp(out->plays[k].song, line + at)) e = &out->plays[k];
+		if (e) {
+			e->count += count;
+			if (last > e->last) e->last = last;
+			continue;
+		}
 		if (!(e = add(out, line + at))) break;
 		e->count = count;
 		e->last = last;

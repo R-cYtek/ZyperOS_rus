@@ -34,8 +34,10 @@
 #include "home.h"
 #include "i18n.h"
 #include "keyhints_draw.h"
+#include "fileio.h"
 #include "keyboard.h"
 #include "listbox.h"        /* gl_boxes_for: the List view's column and its media's box */
+#include "lyrics.h"
 #include "menu_pick.h"
 #include "mp4_screen.h"
 #include "mp4c.h"
@@ -53,6 +55,7 @@
 #include "usbdrive_screen.h"
 #include "zyperdraw.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1281,7 +1284,8 @@ static int kept_songs(kept_id k, int *out)
 		const mp_plays *p = plays();
 		int top[KEPT_SONGS], got = k == KL_PLAYED ? mp_recent(p, top, KEPT_SONGS) : mp_most(p, top, KEPT_SONGS);
 
-		for (i = 0; i < got; i++)
+		/* No more than the card's songs, whatever the record says */
+		for (i = 0; i < got && n < m->nsongs; i++)
 			if ((s = song_at(m, p->plays[top[i]].song)) >= 0) out[n++] = s;
 	}
 	return n;
@@ -1475,6 +1479,261 @@ mp4_exit music_up_next(app *a)
 
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_MP4_LIB_NOW), T(S_MP4_UP_NEXT));
 	return page_run(a, &p);
+}
+
+/* ---- Lyrics: the song's words (DESIGN.md 11.88) ---------------------------------------- */
+
+/* Where MP4 writes the words a song's tags carry, for this to read: off the
+ * card, since they are read once and never kept */
+#define LYR_TMP    "/tmp/zyperos-lyrics.txt"
+#define LYR_MAX    (512L * 1024)
+/* How long MP4 has to answer about a song's tags before it has no words */
+#define LYR_WAIT   3000
+
+static struct {
+	char     song[LIB_PATH];
+	lyr_text text;
+	bool     have, asked, done;
+	unsigned asked_ms;
+} g_lyr;
+
+static void lyrics_read(const char *file)
+{
+	size_t len = 0;
+	char *text = file_read(file, LYR_MAX, &len);
+
+	if (!text) return;
+	g_lyr.have = lyr_parse(text, &g_lyr.text);
+	free(text);
+}
+
+/* The words of the song that plays, brought up to date: its own .lrc file
+ * first (a line a time), then what its tags carry, which MP4 reads. True
+ * when what the page shows changed. */
+static bool lyrics_step(void)
+{
+	const char *path = mp4c_track(mp4c_now()->index);
+	char file[LIB_PATH * 2], lrc[LIB_PATH + 8], got[LIB_PATH];
+	const mi_song *g;
+	bool ok;
+
+	if (!path) path = "";
+	if (strcmp(path, g_lyr.song)) {
+		lyr_free(&g_lyr.text);
+		g_lyr.have = g_lyr.asked = g_lyr.done = false;
+		snprintf(g_lyr.song, sizeof g_lyr.song, "%s", path);
+		if (path[0] && lyr_file_for(path, lrc, (int)sizeof lrc)) {
+			snprintf(file, sizeof file, "%s/%s", g_mp4_root, lrc);
+			lyrics_read(file);
+		}
+		g = path[0] ? mp4idx_song(path) : NULL;
+		/* Its file had them, or the index says its tags have none, or there
+		 * is no MP4 to ask (a shot): settled */
+		if (g_lyr.have || !path[0] || shot_path || (g && g->lyrics == MI_LYRICS_NONE)) { g_lyr.done = true; return true; }
+		g_lyr.asked = mp4c_lyrics_ask(path, LYR_TMP);
+		g_lyr.asked_ms = plat_now_ms();
+		return true;
+	}
+	if (g_lyr.done) return false;
+	if (mp4c_lyrics_take(got, sizeof got, &ok) && !strcmp(got, g_lyr.song)) {
+		if (ok) lyrics_read(LYR_TMP);
+		g_lyr.done = true;
+		return true;
+	}
+	/* MP4 was starting: asked again; no answer at all: no words */
+	if (!g_lyr.asked && plat_now_ms() - g_lyr.asked_ms > 500) {
+		g_lyr.asked = mp4c_lyrics_ask(g_lyr.song, LYR_TMP);
+		g_lyr.asked_ms = plat_now_ms();
+	} else if (plat_now_ms() - g_lyr.asked_ms > LYR_WAIT) {
+		g_lyr.done = true;
+		return true;
+	}
+	return false;
+}
+
+/* The page. `pos` is the line in the middle, a fraction while it glides. */
+static void lyrics_draw(app *a, float pos, int sung, uint32_t *wait)
+{
+	SDL_Renderer *r = a->r;
+	const shelf_frame sf = games_frame();
+	const gl_boxes b = gl_boxes_for(sf.sys, ZYPEROS_SCREEN_W, ZYPEROS_SCREEN_H);
+	TTF_Font *meta = page_font(PAGE_META), *chrome = page_font(PAGE_CHROME), *big = ui_font(UI_F_MENU);
+	const mu_now *mn = mp4c_now();
+	const SDL_Rect area = { sf.sys.x, b.list.y, sf.sys.w, b.media.h };
+	const int sys_cy = sf.sys.y + sf.sys.h / 2, mid = area.y + area.h / 2;
+	const int step = g_lyr.have && g_lyr.text.timed ? DS_LIST_ROW : DS_LOOK_LIST_ROW;
+	SDL_Rect bar = { area.x, area.y + area.h + DS_SECTION, area.w, UI_BAR_H };
+	char head[300], fit[LB_LINE], t0[16], t1[16], times[40];
+	key_hint h[KEYHINTS_MAX];
+	unsigned corner;
+	int nh = 0, tw, i;
+
+	SDL_SetRenderDrawColor(r, UI_BG_R, UI_BG_G, UI_BG_B, 255);
+	SDL_RenderClear(r);
+	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+	ui_lift(r, &(SDL_Rect){ 0, ZYPEROS_SCREEN_H - sf.keys.h * 6, ZYPEROS_SCREEN_W, sf.keys.h * 12 },
+	        ZYPEROS_ACCENT, UI_LIFT_WASH);
+
+	/* The song and who it is by on the shelf's line, its time at the end */
+	if (mn->artist[0]) snprintf(head, sizeof head, "%s \xc2\xb7 %s", mn->title, mn->artist);
+	else snprintf(head, sizeof head, "%s", mn->title);
+	mmss(t0, sizeof t0, mn->at);
+	mmss(t1, sizeof t1, mn->len);
+	snprintf(times, sizeof times, "%s / %s", t0, t1);
+	tw = ui_text_tabular_width(chrome, times);
+	ui_fit_text(meta, head, fit, sizeof fit, sf.sys.w - tw - DS_HINTS_GAP);
+	ui_text(r, meta, fit, sf.sys.x, ui_cap_y(meta, sys_cy), -1, UI_TEXT_SOFT);
+	ui_text_tabular(r, chrome, times, sf.sys.x + sf.sys.w, ui_cap_y(chrome, sys_cy), 1, UI_TEXT_DIM);
+
+	if (!g_lyr.have) {
+		/* Still asked about: nothing said yet, so no "none" flashes by */
+		if (g_lyr.done) ui_text(r, meta, T(S_MP4_LYRICS_NONE), area.x + area.w / 2, ui_cap_y(meta, mid), 0, UI_TEXT_SOFT);
+	} else {
+		SDL_RenderSetClipRect(r, &area);
+		for (i = 0; i < g_lyr.text.n; i++) {
+			const int y = mid + (int)lroundf(((float)i - pos) * (float)step);
+			const char *line = g_lyr.text.lines[i].text;
+
+			if (y < area.y - step || y > area.y + area.h + step || !line[0]) continue;
+			if (i == sung) {
+				/* The line that is sung: larger, in **text**, on two lines
+				 * where one does not hold it, never cut */
+				char two[2][LB_LINE];
+				int n = ui_balance_lines(big, line, area.w, 2, two), k;
+
+				for (k = 0; k < n; k++)
+					ui_text(r, big, two[k], area.x, ui_cap_y(big, y + (2 * k - (n - 1)) * DS_LINE_MENU / 2), -1, UI_TEXT);
+			} else {
+				ui_fit_text(meta, line, fit, sizeof fit, area.w);
+				ui_text(r, meta, fit, area.x, ui_cap_y(meta, y), -1, g_lyr.text.timed ? UI_TEXT_DIM : UI_TEXT_SOFT);
+			}
+		}
+		SDL_RenderSetClipRect(r, NULL);
+	}
+	/* Where the song is, under the words */
+	ui_round_rect(r, &bar, UI_BAR_H / 2, ui_col(theme()->track, 255));
+	if (mn->len > 0) {
+		bar.w = (int)(area.w * (mn->at < 0 ? 0 : mn->at > mn->len ? 1 : mn->at / mn->len) + 0.5);
+		if (bar.w >= UI_BAR_H) ui_round_rect(r, &bar, UI_BAR_H / 2, ui_col(theme()->accent_ink, 255));
+	}
+	h[nh++] = (key_hint){ "A", T(mn->state == MU_PLAYING ? S_MP4_HINT_PAUSE : S_MP4_HINT_PLAY) };
+	h[nh++] = (key_hint){ "B", T(S_CONTROLS_BACK) };
+	h[nh++] = (key_hint){ "L1/R1", T(S_MP4_HINT_TRACK) };
+	h[nh++] = (key_hint){ KEYHINT_LEFT_RIGHT, T(S_MP4_HINT_SEEK) };
+	nh = keyhints_one_row(h, nh, sf.keys.w, KEYHINTS_GAP_SPREAD, keyhints_width, "B");
+	keyhints_draw(r, h, nh, sf.keys.x, sf.keys.x + sf.keys.w, sf.keys.y + sf.keys.h / 2, KEYHINTS_SPREAD, true, 255);
+	corner = draw_topbar(r, theme_index(), UI_TEXT_SOFT, *wait <= 50);
+	if (corner < *wait) *wait = corner;
+}
+
+mp4_exit music_lyrics(app *a)
+{
+	mp4_exit how = MP4_BACK, got;
+	float from = 0, to = 0;
+	unsigned moved = 0, due = 0;
+	int sung = -2, shown_s = -1, shown_state = -1;
+	bool dirty = true;
+
+	if (shot_path) {
+		/* A shot: the page as it stands, once */
+		uint32_t wait = UINT32_MAX;
+
+		lyrics_step();
+		sung = g_lyr.have ? lyr_at(&g_lyr.text, (int)(mp4c_now()->at * 1000)) : -1;
+		lyrics_draw(a, (float)(sung < 0 ? 0 : sung), sung, &wait);
+		return MP4_BACK;
+	}
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	mp4_input_reset();
+
+	while (!want_quit && a->running) {
+		const mu_now *mn;
+		unsigned now;
+		float pos;
+		int at_ms, i;
+
+		mp4_screen_poll();
+		if (lyrics_step()) { dirty = true; sung = -2; }
+		mn = mp4c_now();
+		mp4_input(a);
+		if (a->in.quit_requested) { a->running = false; break; }
+		if (usb_questions(a)) {
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
+		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); how = MP4_CLOSE; break; }
+		/* Back to the tape it came up from: B, Down, or SELECT */
+		if (a->in.pressed[IN_BACK] || a->in.pressed[IN_DOWN] || mp4_select()) { uisound_play(DS_SOUND_BACK); break; }
+		if (a->in.pressed[IN_ACCEPT]) { uisound_play(DS_SOUND_ACCEPT); mp4c_toggle(); }
+		if (in_repeat(&a->in, IN_L1))    { moved_sound(a, IN_L1); mp4c_prev(); }
+		if (in_repeat(&a->in, IN_R1))    { moved_sound(a, IN_R1); mp4c_next(); }
+		if (in_repeat(&a->in, IN_LEFT))  { moved_sound(a, IN_LEFT); mp4c_seek_by(-seek_step(&a->in, IN_LEFT)); }
+		if (in_repeat(&a->in, IN_RIGHT)) { moved_sound(a, IN_RIGHT); mp4c_seek_by(+seek_step(&a->in, IN_RIGHT)); }
+		if (mp4_keys_chord(a)) {
+			mp4_locked(a);
+			if (!a->running || g_mp4_gone) { how = MP4_CLOSE; break; }
+			dirty = true;
+			continue;
+		}
+		if (a->in.pressed[IN_MENU]) {
+			got = mp4_menu(a);
+			if (got != MP4_BACK) { how = got; break; }
+			mp4_input_reset();
+			dirty = true;
+			continue;
+		}
+		if (a->in.presses > 0) dirty = true;
+
+		now = plat_now_ms();
+		at_ms = (int)(mp4c_at_live() * 1000);
+		if (g_lyr.have && g_lyr.text.timed) {
+			/* The sung line glides to the middle (**move**, out) */
+			i = lyr_at(&g_lyr.text, at_ms);
+			if (i != sung) {
+				const float k = moved && now - moved < DS_MS_MOVE ? ds_out((float)(now - moved) / DS_MS_MOVE) : 1;
+
+				from = sung == -2 ? (float)(i < 0 ? 0 : i) : from + (to - from) * k;
+				to = (float)(i < 0 ? 0 : i);
+				moved = now;
+				sung = i;
+				dirty = true;
+			}
+			pos = now - moved < DS_MS_MOVE ? from + (to - from) * ds_out((float)(now - moved) / DS_MS_MOVE) : to;
+			if (now - moved < DS_MS_MOVE) dirty = true;
+		} else {
+			/* Words with no times go by with the song's share played */
+			sung = -1;
+			pos = g_lyr.have && mn->len > 0 ? (float)(mp4c_at_live() / mn->len) * (float)(g_lyr.text.n - 1) : 0;
+		}
+		if ((int)mn->at != shown_s || (int)mn->state != shown_state) dirty = true;
+		if (tick_theme(a)) dirty = true;
+		if (dirty || now >= due) {
+			uint32_t wait = UINT32_MAX;
+
+			lyrics_draw(a, pos, sung, &wait);
+			plat_draw_osd(a->r);
+			plat_present();
+			shown_s = (int)mn->at;
+			shown_state = (int)mn->state;
+			/* Again when the next line is due, a second at most */
+			if (g_lyr.have && g_lyr.text.timed && mn->state == MU_PLAYING && sung + 1 < g_lyr.text.n) {
+				const int next = g_lyr.text.lines[sung + 1].ms - at_ms;
+
+				if (next >= 0 && (uint32_t)next < wait) wait = (uint32_t)next;
+			}
+			if (g_lyr.have && !g_lyr.text.timed && mn->state == MU_PLAYING && wait > 100) wait = 100;
+			due = now + (wait < 1000 ? wait : 1000);
+			dirty = false;
+		}
+		ui_frame_rest(8);
+	}
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	return how;
 }
 
 /* ---- the Library --------------------------------------------------------------------- */
@@ -1698,6 +1957,7 @@ void music_shot(app *a, const char *page, int arg, int row)
 	else if (!strcmp(page, "artists")) artists_page(a);
 	else if (!strcmp(page, "songs")) all_songs_page(a);
 	else if (!strcmp(page, "playlists")) playlists_page(a);
+	else if (!strcmp(page, "lyrics")) music_lyrics(a);
 	else if (!strcmp(page, "artist") && m && arg < m->nartists) artist_page(a, arg);
 	else if (!strcmp(page, "album")) music_album_page(a, arg);
 	g_shot_row = -1;

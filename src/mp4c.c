@@ -310,6 +310,10 @@ static void field(const char *line, const char *key, char *out, size_t n)
 
 static bool adopt_state(const char *line, const char *state);
 
+/* The last answer about a song's words (mp4c_lyrics_ask), not yet taken */
+static char g_lyr_path[LIB_PATH * 2];
+static bool g_lyr_ok, g_lyr_got;
+
 /* The music index's run: asked for, where it stands, and its end to take */
 static struct {
 	bool wanted, sent, heard, ended, changed;
@@ -341,6 +345,11 @@ static void event(const char *line)
 		g_idx.sent = g_idx.heard = false;
 		index_send();
 		if (g_pending) play_current();
+	} else if (!strncmp(line, "LYRICS", 6)) {
+		field(line, "path", g_lyr_path, sizeof g_lyr_path);
+		field(line, "ok", v, sizeof v);
+		g_lyr_ok = atoi(v) != 0;
+		g_lyr_got = true;
 	} else if (!strncmp(line, "INDEX", 5)) {
 		g_idx.heard = true;
 		field(line, "done", v, sizeof v);  g_idx.done = atoi(v);
@@ -1013,6 +1022,27 @@ bool mp4c_artist_take(char *dir, size_t dn, char *name, size_t nn)
 	snprintf(name, nn, "%s", g_art[g_art_head].name);
 	g_art_head = (g_art_head + 1) % ARTIST_RING;
 	g_art_n--;
+	return true;
+}
+
+bool mp4c_lyrics_ask(const char *track, const char *file)
+{
+	if (strpbrk(track, "\t\n\r") || strpbrk(file, "\t\n\r")) return false;
+	if (!connected()) return false;
+	sendf("LYRICS\tpath=%s/%s\tfile=%s", g_root, track, file);
+	return g_fd >= 0;
+}
+
+bool mp4c_lyrics_take(char *track, size_t n, bool *ok)
+{
+	size_t root = strlen(g_root);
+	const char *p = g_lyr_path;
+
+	if (!g_lyr_got) return false;
+	g_lyr_got = false;
+	if (!strncmp(p, g_root, root) && p[root] == '/') p += root + 1;
+	snprintf(track, n, "%s", p);
+	*ok = g_lyr_ok;
 	return true;
 }
 

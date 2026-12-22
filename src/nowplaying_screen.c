@@ -1206,15 +1206,16 @@ static mp4_exit mp4_now_screen_run(app *a)
 			}
 		}
 		/* A song's pages (DESIGN.md 11.88, my picks in the Music Player lab,
-		 * 2026-12-22): Up Next is under the tape, Down from it, and X is
-		 * the song's More. Up and Down stepped the tape's style here (the
+		 * 2026-12-22): Lyrics are over the tape, Up from it, Up Next is
+		 * under it, Down from it, and X is the song's More. Up and Down stepped the tape's style here (the
 		 * Tape Styles lab, 2026-11-23); the style is MENU's Tape Style row
 		 * alone now. A book and a video have neither page. */
-		if (music && (a->in.pressed[IN_DOWN] || a->in.pressed[IN_X])) {
+		if (music && (a->in.pressed[IN_UP] || a->in.pressed[IN_DOWN] || a->in.pressed[IN_X])) {
 			mp4_exit got;
 
 			uisound_play(a->in.pressed[IN_X] ? DS_SOUND_ACCEPT : DS_SOUND_MOVE);
-			got = a->in.pressed[IN_X] ? music_more_now(a, np_under, NULL) : music_up_next(a);
+			got = a->in.pressed[IN_X] ? music_more_now(a, np_under, NULL)
+			    : a->in.pressed[IN_UP] ? music_lyrics(a) : music_up_next(a);
 			if (got == MP4_REBUILT || (got == MP4_CLOSE && (g_mp4_gone || !a->running))) { how = got; break; }
 			plat_input_flush();
 			memset(&a->in, 0, sizeof a->in);
@@ -1336,6 +1337,16 @@ static mp4_exit mp4_now_screen_run(app *a)
 			unsigned wait = np_draw_now(a, mn, next);
 			Uint32 osd;
 
+			/* A song's two pages, said in the top bar's middle: the d-pad's
+			 * up and down, Lyrics over the tape and Up Next under it */
+			if (music) {
+				char words[120];
+				int w;
+
+				snprintf(words, sizeof words, "%s \xc2\xb7 %s", T(S_MP4_LYRICS), T(S_MP4_UP_NEXT));
+				w = page_hint_width("^ v", words, false);
+				page_hint_fade(a->r, "^ v", words, (ZYPEROS_SCREEN_W - w) / 2, DS_MARGIN, false, false, 255);
+			}
 			/* What a press said ("Added to Favorites"), while it is up */
 			ds_pop_draw(a->r, now);
 			if (ds_pop_up(now)) wait = 0;

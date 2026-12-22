@@ -44,4 +44,11 @@ typedef struct {
  * be opened */
 int tags_of_song(const char *path, tags_song *out);
 
+/* The words a song carries in its tags (what tags_song's `lyrics` says is
+ * there), written to `file` as they are, for MP4's Lyrics page
+ * (src/lyrics.h reads them): through a temporary name and a rename, so the
+ * launcher never reads half of them. 1 written, 0 the song carries none, -1
+ * the song could not be read or the file not written. */
+int tags_lyrics_to(const char *path, const char *file);
+
 #endif

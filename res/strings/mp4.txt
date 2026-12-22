@@ -1029,3 +1029,29 @@ ja = シャッフル
 it = Casuale
 vi = Ngẫu nhiên
 ko = 셔플
+
+[mp4.lyrics]
+note = The page of a song's words, opened with Up on Now Playing; its word in the top bar beside the d-pad's mark. One word, Title Case
+en = Lyrics
+zh-Hans = 歌词
+es = Letra
+pt-BR = Letra
+fr = Paroles
+de = Songtext
+ja = 歌詞
+it = Testo
+vi = Lời bài hát
+ko = 가사
+
+[mp4.lyrics_none]
+note = On the Lyrics page, in the lines' place, for a song with no words on the card. A capital first, no period
+en = No lyrics for this song
+zh-Hans = 这首歌没有歌词
+es = Esta canción no tiene letra
+pt-BR = Esta música não tem letra
+fr = Pas de paroles pour ce titre
+de = Kein Songtext für diesen Titel
+ja = この曲の歌詞はありません
+it = Nessun testo per questo brano
+vi = Bài hát này không có lời
+ko = 이 노래의 가사가 없습니다

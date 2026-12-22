@@ -6,7 +6,8 @@ README's media card against check-pico8-mp4's stand-in daemon.
 
 SELECT opens MP4 on its Library; Artists opens the artists, an artist its
 page (All Songs, then its albums), an album its songs. A on a song plays the
-album from it and opens Now Playing; B goes back to the album. X on another
+album from it and opens Now Playing; Up there opens Lyrics, the song's words
+from the .lrc file beside it, and Down goes back; B goes back to the album. X on another
 song opens its More, and Play Next puts it after the song playing: SELECT
 opens Now Playing from the page, R1 there plays the song put next, and R1
 again the song that was next before. Down on Now Playing opens Up Next;
@@ -118,6 +119,11 @@ def run(desk, tmp, card):
                 out.append(path.rsplit('/', 1)[-1])
         return out
 
+    def keep(tag):
+        """The screen as it is, kept as a picture where MUSIC_PAGES_SHOTS says (a look at the pages)"""
+        if os.environ.get('MUSIC_PAGES_SHOTS'):
+            walk.ask(dsock, f'shot {Path(os.environ["MUSIC_PAGES_SHOTS"]) / (tag + ".png")}')
+
     def played(n, name):
         return lambda: len(plays()) >= n and plays()[n - 1] == name
 
@@ -151,6 +157,13 @@ def run(desk, tmp, card):
                       waited(lambda: drawn('Pause'), 'Now Playing drawn, playing'))
             check(ok, 'A on a song plays the album from it and opens Now Playing')
             if ok:
+                # Up: the song's words, from the .lrc file beside it; Down goes back to the tape
+                key('up')
+                ok = waited(lambda: drawn('Kettle on, the street is still'), 'Up on Now Playing: the Lyrics page')
+            check(ok, 'Up on Now Playing opens Lyrics, read from the song\'s .lrc file')
+            keep('lyrics')
+            if ok:
+                key('down')
                 key('b')
                 ok = waited(on_screen('album'), 'B: the album\'s page again')
             if ok:
@@ -163,6 +176,7 @@ def run(desk, tmp, card):
                 key('a')
                 ok = waited(lambda: drawn('Plays next'), 'Play Next: said in the pill')
             check(ok and len(plays()) == 1, 'X opens a song\'s More, and Play Next plays nothing by itself')
+            keep('said-next')
             if ok:
                 ok = waited(foot_of('album'), 'the album\'s page under the More list again')
             if ok:
@@ -182,6 +196,7 @@ def run(desk, tmp, card):
                 key('down')
                 ok = waited(lambda: drawn('Now Playing / Up Next'), 'Down on Now Playing: Up Next')
             check(ok, 'Down on Now Playing opens Up Next')
+            keep('up-next')
             if ok:
                 key('select')      # Up Next closes, back to the tape
                 key('select')      # Now Playing closes, back to the album's page
@@ -240,6 +255,9 @@ def main():
         rs.media_card(card)
         desk.card_sounds(card)
         quit_check.no_song_popup(card)
+        # The first song's words, as a computer's player keeps them: a line a time
+        (card / 'Music/Demo Library/First Light/01 First Light.lrc').write_text(
+            '[ar:Demo Library]\n[00:08.00]Kettle on, the street is still\n[00:14.50]Blue behind the window sill\n')
         subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=desk.card_env(card, None), check=True,
                        stdout=subprocess.DEVNULL)
         run(desk, tmp, card)

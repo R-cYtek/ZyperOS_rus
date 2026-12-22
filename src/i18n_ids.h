@@ -1256,6 +1256,8 @@ typedef enum {
 	S_MP4_MODE_ALL,
 	S_MP4_MODE_ONE,
 	S_MP4_MODE_SHUFFLE,
+	S_MP4_LYRICS,
+	S_MP4_LYRICS_NONE,
 	/* res/strings/music.txt */
 	S_MUSIC_MUSIC,
 	S_MUSIC_VOLUME,

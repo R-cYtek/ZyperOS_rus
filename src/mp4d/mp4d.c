@@ -771,6 +771,17 @@ static void command(int fd, const char *line)
 		send_line(fd, "LENGTH\tdir=%s\ts=%.1f", clean(dir, a, sizeof a), tags_folder_length(dir));
 		return;
 	}
+	if (!strncmp(line, "LYRICS", 6)) {
+		/* As COVER: read from the file's header, written where the
+		 * launcher asks, answered at once */
+		char file[PATH_MAX_], a[PATH_MAX_ + 8];
+
+		arg(line, "path", q.path, sizeof q.path);
+		arg(line, "file", file, sizeof file);
+		if (!q.path[0] || !file[0]) return;
+		send_line(fd, "LYRICS\tpath=%s\tok=%d", clean(q.path, a, sizeof a), tags_lyrics_to(q.path, file) > 0 ? 1 : 0);
+		return;
+	}
 	if (!strncmp(line, "INDEX", 5)) {
 		/* The music index's run (index.h): started or stopped here, done
 		 * on a thread of its own, and told of by index_say */
