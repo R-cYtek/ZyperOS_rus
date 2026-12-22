@@ -586,6 +586,9 @@ static void mp4_front(app *a, bool now);
 
 bool mp4_open(app *a, const menu_style *over, void *ctx)
 {
+	/* From a panel of MP4's own (its menu, a song's More): MP4 is up
+	 * already, and is not opened inside itself */
+	if (mp4_up()) return false;
 	snap_off();
 	const mu_now *mn = mp4c_now();
 

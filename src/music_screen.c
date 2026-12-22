@@ -454,11 +454,13 @@ static mp4_exit artist_page(app *a, int artist);
 
 typedef enum { MORE_NEXT, MORE_ADD, MORE_ARTIST, MORE_ALBUM, MORE_IDS } more_id;
 
+/* The song by its path and its title, the list's own copies: the library
+ * and the index can be read again while the list is up (the index's run
+ * ending), and what the model pointed at is then gone */
 typedef struct {
 	void     (*under)(app *a, void *ctx);
 	void      *under_ctx;
-	const ms_lib *m;
-	int        song, artist;
+	char       path[LIB_PATH], title[160];
 	more_id    id[MORE_IDS];
 	int        n, picked;
 	menu_style st;
@@ -470,7 +472,7 @@ static int more_build(void *ctx, menu_row *rows, int max, const char **heading)
 	more_ctx *c = ctx;
 	int i;
 
-	*heading = c->m->songs[c->song].title;
+	*heading = c->title;
 	for (i = 0; i < c->n && i < max; i++) rows[i] = (menu_row){ T(NAME[c->id[i]]), NULL, true };
 	return i;
 }
@@ -495,42 +497,59 @@ static void more_backdrop(app *a, void *ctx, float scrim)
 	ui_scrim_k(a->r, 0, scrim);
 }
 
+/* Who the song `song` of `m` is by, as an artist of `m`: its album's, or for
+ * a single the artist of its own name; -1 none */
+static int artist_of_song(const ms_lib *m, int song)
+{
+	int artist = m->albums[m->songs[song].album].artist, i;
+
+	for (i = 0; artist < 0 && i < m->nartists; i++)
+		if (!strcmp(m->artists[i].name, m->songs[song].artist)) artist = i;
+	return artist;
+}
+
 /* The More list of the song at `path`, over what `under` draws. `now`: the
  * song is the one playing, on Now Playing, so the rows that put it in the
  * queue are left out. How the page under it goes on. */
 static mp4_exit more_run(app *a, const char *path, bool now, void (*under)(app *, void *), void *under_ctx)
 {
-	more_ctx c = { .under = under, .under_ctx = under_ctx, .m = music(), .picked = -1 };
-	int i;
+	more_ctx c = { .under = under, .under_ctx = under_ctx, .picked = -1 };
+	const ms_lib *m = music();
+	const unsigned gen = g_mp4_gen;
+	int song = song_at(m, path);
+	const char *one;
 
-	c.song = song_at(c.m, path);
-	if (c.song < 0) { uisound_play(DS_SOUND_DENY); return MP4_BACK; }
-	/* Who it is by: its album's artist, or for a single the artist of its
-	 * own name */
-	c.artist = c.m->albums[c.m->songs[c.song].album].artist;
-	for (i = 0; c.artist < 0 && i < c.m->nartists; i++)
-		if (!strcmp(c.m->artists[i].name, c.m->songs[c.song].artist)) c.artist = i;
+	if (song < 0 || strlen(path) >= sizeof c.path) { uisound_play(DS_SOUND_DENY); return MP4_BACK; }
+	snprintf(c.path, sizeof c.path, "%s", path);
+	snprintf(c.title, sizeof c.title, "%s", m->songs[song].title);
 	if (!now) { c.id[c.n++] = MORE_NEXT; c.id[c.n++] = MORE_ADD; }
-	if (c.artist >= 0) c.id[c.n++] = MORE_ARTIST;
+	if (artist_of_song(m, song) >= 0) c.id[c.n++] = MORE_ARTIST;
 	c.id[c.n++] = MORE_ALBUM;
 	c.st.accent = ZYPEROS_ACCENT;
 	c.st.fixed_w = menu_std_width(a);
 	c.st.backdrop = more_backdrop;
 	menu_run(a, &c.st, more_build, more_key, &c);
 	if (!a->running || g_mp4_gone) return MP4_CLOSE;
+	/* The library read again under the list: the song may be another, or
+	 * gone; the pages under it are told */
+	if (gen != g_mp4_gen) return MP4_REBUILT;
 	if (c.picked < 0) return MP4_BACK;
+	/* The song found again by its path: the index may have been read again */
+	m = music();
+	if ((song = song_at(m, c.path)) < 0) return MP4_BACK;
 	switch (c.id[c.picked]) {
 	case MORE_NEXT:
 	case MORE_ADD: {
 		const bool next = c.id[c.picked] == MORE_NEXT;
 
 		/* With nothing playing to put it after, it plays */
-		if (!mp4c_queue_put(path, next)) mp4_play(&path, 1, 0, 0, false, 1.0, NULL, NULL);
+		one = c.path;
+		if (!mp4c_queue_put(c.path, next)) mp4_play(&one, 1, 0, 0, false, 1.0, NULL, NULL);
 		say(UI_GLYPH_LIST, T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
 		return MP4_BACK;
 	}
-	case MORE_ARTIST: return artist_page(a, c.artist);
-	case MORE_ALBUM:  return music_album_page(a, c.m->songs[c.song].album);
+	case MORE_ARTIST: return artist_page(a, artist_of_song(m, song));
+	case MORE_ALBUM:  return music_album_page(a, m->songs[song].album);
 	default: break;
 	}
 	return MP4_BACK;
@@ -745,14 +764,23 @@ mp4_exit music_album_page(app *a, int album)
 
 /* ---- an artist ------------------------------------------------------------------ */
 
-typedef struct { int artist; char end[80]; } artist_ctx;
+/* The artist by name: the artists are listed again when the index is read
+ * again, and a place in the old list is then another artist's, or none's */
+typedef struct { int artist; char name[160], end[80]; } artist_ctx;
 
 static int artist_count(mpage *p)
 {
 	const ms_lib *m = music();
 	artist_ctx *c = p->ctx;
+	int i;
 
-	return m && c->artist < m->nartists ? m->artists[c->artist].n + 1 : 0;
+	if (!m) return 0;
+	if (c->artist < 0 || c->artist >= m->nartists || strcmp(m->artists[c->artist].name, c->name)) {
+		c->artist = -1;
+		for (i = 0; i < m->nartists; i++)
+			if (!strcmp(m->artists[i].name, c->name)) c->artist = i;
+	}
+	return c->artist >= 0 ? m->artists[c->artist].n + 1 : 0;
 }
 
 static const char *artist_name_of(void *ctx, int i)
@@ -760,7 +788,7 @@ static const char *artist_name_of(void *ctx, int i)
 	const ms_lib *m = music();
 	artist_ctx *c = ctx;
 
-	if (i == 0) return T(S_MP4_ALL_SONGS);
+	if (i == 0 || !m || c->artist < 0 || i > m->artists[c->artist].n) return T(S_MP4_ALL_SONGS);
 	return g_mp4.albums[m->albums_of[m->artists[c->artist].first + i - 1]].name;
 }
 
@@ -768,9 +796,12 @@ static const char *artist_end_of(void *ctx, int i)
 {
 	const ms_lib *m = music();
 	artist_ctx *c = ctx;
-	const ms_artist *ar = &m->artists[c->artist];
+	const ms_artist *ar;
 	char songs[64];
 
+	c->end[0] = '\0';
+	if (!m || c->artist < 0 || i > m->artists[c->artist].n) return c->end;
+	ar = &m->artists[c->artist];
 	if (i == 0) {
 		snprintf(c->end, sizeof c->end, TN(S_MP4_N_SONGS, ar->nsongs), ar->nsongs);
 	} else {
@@ -789,7 +820,7 @@ static void artist_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool fo
 	artist_ctx *c = ctx;
 
 	(void)ink;
-	if (i == 0) thumb_mark(r, box, UI_GLYPH_NOTE, focus);
+	if (i == 0 || !m || c->artist < 0 || i > m->artists[c->artist].n) thumb_mark(r, box, UI_GLYPH_NOTE, focus);
 	else cover_in(g_lead_app, m->albums_of[m->artists[c->artist].first + i - 1], THUMB_PX, thumb_box(box));
 }
 
@@ -809,7 +840,7 @@ static bool artist_accept(app *a, mpage *p, mp4_exit *how)
 	artist_ctx *c = p->ctx;
 	mp4_exit got;
 
-	if (!m) return false;
+	if (!m || c->artist < 0 || p->cursor > m->artists[c->artist].n) return false;
 	if (p->cursor == 0) {
 		album_ctx s = { .album = -1, .artist = c->artist };
 		char heading[300];
@@ -838,6 +869,7 @@ static bool artist_accept(app *a, mpage *p, mp4_exit *how)
 
 static mp4_exit artist_page(app *a, int artist)
 {
+	const ms_lib *lib = music();
 	artist_ctx c = { .artist = artist };
 	mpage p = {
 		.ctx = &c, .count = artist_count, .name_of = artist_name_of, .end_of = artist_end_of,
@@ -845,7 +877,9 @@ static mp4_exit artist_page(app *a, int artist)
 		.row_h = DS_LIST_ROW, .lead_w = DS_ROWS_THUMB + DS_ROWS_LEAD_GAP,
 	};
 
-	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_MP4_LIB_ARTISTS), music()->artists[artist].name);
+	if (!lib || artist < 0 || artist >= lib->nartists) return MP4_BACK;
+	snprintf(c.name, sizeof c.name, "%s", lib->artists[artist].name);
+	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_MP4_LIB_ARTISTS), c.name);
 	return page_run(a, &p);
 }
 

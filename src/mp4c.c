@@ -1071,7 +1071,9 @@ bool mp4c_queue_put(const char *path, bool next)
 	char **bigger, *copy;
 	int at, i;
 
-	if (g_qn <= 0 || g_book || g_videos || !path || !path[0]) return false;
+	/* A tab or a line's end in a path would be another field or another
+	 * command to MP4: no such song is queued, as mp4c_play queues none */
+	if (g_qn <= 0 || g_book || g_videos || !path || !path[0] || strpbrk(path, "\t\n\r")) return false;
 	/* Where it goes in the list: after the track playing when the order
 	 * is the list's own, so the list stays the order; at its end when it
 	 * is shuffled, or put last */
