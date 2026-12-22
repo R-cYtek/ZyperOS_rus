@@ -249,7 +249,7 @@ def statements(text):
     return out
 
 
-def words(st, make_vars=MAKE_VARS):
+def words(st, make_vars=MAKE_VARS, depth=0):
     """What may be said of one command: its program, and only the words
     that are safe by their kind. A command line can carry a secret (a token
     in a variable, an option, a header or an address) and this text leaves
@@ -266,16 +266,27 @@ def words(st, make_vars=MAKE_VARS):
             i += 1
         elif b in RUNNERS or re.match(r"python[\d.]+$", b):
             ran = True
-            takes = VALUED.get("python" if b.startswith("python") else b, ())
+            kind = "python" if b.startswith("python") else b
+            takes = VALUED.get(kind, ())
             i += 1
             while i < len(st) and st[i].startswith("-"):
-                i += 2 if st[i] in takes else 1
+                o = st[i]
+                # A shell given its script as text (-c, -lc, -ec): the job is in that text
+                if kind in SHELLS and re.match(r"-[A-Za-z]*c[A-Za-z]*$", o):
+                    return name_of(statements(st[i + 1]), make_vars, depth + 1) if i + 1 < len(st) and depth < 3 else ""
+                # Code given in an option has no name to say
+                if (kind == "python" and o == "-c") or (kind == "node" and o in ("-e", "-p", "--eval", "--print")):
+                    return ""
+                i += 2 if o in takes else 1
         else:
             break
     if i >= len(st):
         return ""
+    # A program is one plain word: text with a space or a shell's marks in it is no program's name
+    if re.search(r"[\s;&|<>()$`'\"\\*?]", st[i]):
+        return ""
     prog, rest = os.path.basename(st[i]), st[i + 1:]
-    if not PLAIN.match(prog):
+    if not PLAIN.match(prog) or keylike(prog):
         return ""
     keep = [prog]
     if prog in ("make", "gmake"):
@@ -308,16 +319,16 @@ def words(st, make_vars=MAKE_VARS):
     return " ".join(keep)
 
 
-def name_of(commands, make_vars=MAKE_VARS):
+def name_of(commands, make_vars=MAKE_VARS, depth=0):
     """A job's short name from its commands: the first that is not a setup step"""
-    named = [w for w in (words(st, make_vars) for st in commands) if w]
+    named = [w for w in (words(st, make_vars, depth) for st in commands) if w]
     job = [w for w in named if w.split()[0] not in SETUP]
     return ((job or named or ["job"])[0])[:90]
 
 
 def short_args(args, wrapper=None, make_vars=MAKE_VARS):
-    """A job's short name from its process's own arguments: past the wrapper
-    and its options; a shell given its script as text is that script"""
+    """A job's short name from its process's own arguments, past the wrapper
+    and its options"""
     if wrapper:
         at = next((i for i, a in enumerate(args) if re.search(wrapper, os.path.basename(a))), None)
         if at is None:
@@ -325,8 +336,6 @@ def short_args(args, wrapper=None, make_vars=MAKE_VARS):
         args = args[at + 1:]
         while args and (WRAPPER_FLAGS.match(args[0]) or args[0] in WRAPPER_VALUED):
             args = args[2:] if args[0] in WRAPPER_VALUED else args[1:]
-    if len(args) >= 3 and os.path.basename(args[0]) in SHELLS and args[1] == "-c":
-        return name_of(statements(args[2]), make_vars)
     return name_of([args], make_vars)
 
 
@@ -674,6 +683,14 @@ def self_test():
         ok.append(("a job is named from its arguments, past the wrapper", short_args(["/bin/sh", "/x/heavy-lock.sh", "--slots", "2", "--say", "sh", "-c", "echo \"started $(date +%T)\"; make preflight X='a b' check"], r"heavy-lock\.sh") == "make preflight"))
         ok.append(("an argument with a space is one word, so it is no target", short_args(["make", "release", "NOTE=my secret", "check"]) == "make release"))
         ok.append(("a process that is not the wrapper's has no name", short_args(["python3", "x.py"], r"heavy-lock\.sh") is None))
+        for said, args, want in (
+                ("a script given to a shell behind a runner is read as a script", ["nice", "sh", "-c", "curl https://h.example/secret-path"], "curl"),
+                ("with the shell's other options too", ["bash", "-lc", "cd /x && TOKEN=abc make check-board"], "make check-board"),
+                ("code given in an option has no name", ["python3", "-c", "import os; print('s3cret')"], "job"),
+                ("nor has node's", ["node", "-e", "fetch('https://h.example/?key=abc')"], "job"),
+                ("text with a space in it is no program", ["env", "curl https://h.example/secret-path"], "job"),
+                ("nor is a long key", ["Ab3dEf6hIj9kLmNoPq2sTuVw"], "job")):
+            ok.append((said, short_args(args) == want))
         ok.append(("a live pid that is not the wrapper's is no job", strangers == []))
         for said, cmd, want in (
                 ("a variable before the program is left out", "GITHUB_TOKEN=ghp_abc123 make release", "make release"),
