@@ -2553,7 +2553,7 @@ static const char *g_keep_file;
 static void rebuild(app *a, saved_lib *pre, bool keep_place)
 {
 	char tag[sizeof a->sys.systems[0].tag];
-	char path[CFG_STR * 2], file[LIB_PATH] = "", dir[LIB_PATH] = "";
+	char path[CFG_STR * 2], file[LIB_PATH] = "", dir[LIB_PATH] = "", own[sizeof a->sys.systems[0].tag] = "";
 	int i;
 
 	/* Indices move when a system appears or empties, so the tag is the only
@@ -2569,6 +2569,9 @@ static void rebuild(app *a, saved_lib *pre, bool keep_place)
 
 		if (v->cursor >= 0 && v->cursor < v->list.count)
 			snprintf(file, sizeof file, "%s", sv_game(v, v->cursor)->file);
+		/* A group can have one file name from two systems: whose this is */
+		if (file[0] && v->owner && !sv_game(v, v->cursor)->folder)
+			snprintf(own, sizeof own, "%s", a->sys.systems[v->owner[v->cursor]].tag);
 	}
 
 	/* First, and on their own: their lists and owner maps are this file's
@@ -2652,7 +2655,8 @@ static void rebuild(app *a, saved_lib *pre, bool keep_place)
 		if (dir[0] && (v->all || a->sys_cursor == shelf_coll_at(a)) && i < a->sys.count)
 			shelf_open_dir(a, a->sys_cursor, dir, NULL);
 		for (int k = 0; file[0] && k < v->list.count; k++)
-			if (!strcmp(sv_game(v, k)->file, file)) { at = k; break; }
+			if (!strcmp(sv_game(v, k)->file, file) &&
+			    (!own[0] || !v->owner || !strcmp(a->sys.systems[v->owner[k]].tag, own))) { at = k; break; }
 		a->tint = a->sys.systems[a->sys_cursor].accent;
 		/* The rebuilt view starts at zero, or on the kept game, and its
 		 * coverflow has to agree, or the shelf animates from wherever the

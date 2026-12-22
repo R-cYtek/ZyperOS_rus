@@ -2,7 +2,10 @@
 /* See jumppop.h. The slab and its words are drawn once a text into a
  * texture (ui_panel's frame and ground, the title face in **text**), and
  * copied each frame at the alpha its time gives, its panel's lift under it
- * at the same strength: in quick, held for letter-hold, out in fade-out. */
+ * at the same strength: in over quick as a panel opens (from 96% of its
+ * size), held for letter-hold, out in fade-out. A letter that comes while
+ * one is up takes its place where it stands, as strong as it is: a held
+ * jump is one slab whose letter changes, never a slab coming in again. */
 #include "jumppop.h"
 
 #include "design.h"
@@ -17,6 +20,7 @@ static struct {
 	char text[32];
 	bool name, on;
 	uint32_t t0;
+	float k0;            /* how strong it was as this text came: 0 from nothing */
 	SDL_Texture *tex;
 	SDL_Renderer *r;
 	char made[32];
@@ -24,8 +28,20 @@ static struct {
 	int theme, w, h;
 } g;
 
+/* How strong it is at `now`, 0 to 1 */
+static float strength(uint32_t now)
+{
+	uint32_t t = now - g.t0;
+
+	if (!g.on || t >= DS_MS_LETTER_HOLD + DS_MS_FADE_OUT) return 0;
+	if (t >= DS_MS_LETTER_HOLD) return 1.0f - (float)(t - DS_MS_LETTER_HOLD) / DS_MS_FADE_OUT;
+	if (t >= DS_MS_QUICK) return 1.0f;
+	return g.k0 + (1.0f - g.k0) * ds_out((float)t / DS_MS_QUICK);
+}
+
 void jumppop_show(const char *text, bool name, uint32_t now)
 {
+	g.k0 = strength(now);
 	snprintf(g.text, sizeof g.text, "%s", text ? text : "");
 	g.name = name;
 	g.on = g.text[0] != '\0';
@@ -34,7 +50,7 @@ void jumppop_show(const char *text, bool name, uint32_t now)
 
 void jumppop_again(uint32_t now)
 {
-	if (g.on) g.t0 = now;
+	if (g.on) { g.t0 = now; g.k0 = 0; }
 }
 
 void jumppop_hide(void)
@@ -121,17 +137,20 @@ static SDL_Texture *made(SDL_Renderer *r)
 uint32_t jumppop_draw(SDL_Renderer *r, int cx, int cy, uint32_t now)
 {
 	uint32_t t = now - g.t0;
-	float k;
+	float k, size;
 	SDL_Texture *tex;
 	SDL_Rect q;
+	int w, h;
 
 	if (!jumppop_on(now)) { g.on = false; return UINT32_MAX; }
 	if (!(tex = made(r))) return UINT32_MAX;
-	k = t < DS_MS_QUICK ? ds_out((float)t / DS_MS_QUICK)
-	  : t < DS_MS_LETTER_HOLD ? 1.0f
-	  : 1.0f - (float)(t - DS_MS_LETTER_HOLD) / DS_MS_FADE_OUT;
-	if (k < 0) k = 0;
-	q = (SDL_Rect){ cx - g.w / 2, cy - g.h / 2, g.w, g.h };
+	k = strength(now);
+	/* A panel's opening (DESIGN.md 8.2): from JP_FROM of its size as it
+	 * comes; its full size once it is in, and as it goes */
+	size = t < DS_MS_LETTER_HOLD ? JP_FROM + (1.0f - JP_FROM) * k : 1.0f;
+	w = (int)(g.w * size + 0.5f);
+	h = (int)(g.h * size + 0.5f);
+	q = (SDL_Rect){ cx - w / 2, cy - h / 2, w, h };
 	ui_lift_k(r, &q, 0, UI_LIFT_PANEL, k);
 	SDL_SetTextureAlphaMod(tex, (Uint8)(k * 255 + 0.5f));
 	SDL_RenderCopy(r, tex, NULL, &q);

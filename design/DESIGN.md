@@ -810,7 +810,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-band** | 2000 | - | the Video view's band of covers and keys, and the List view's details over the media, after the last press on a game whose snap plays, before they go down |
 | **slide-hold** | 1400 | - | a name or a line too long for its place, still before it slides (at 70 units a second, its ends faded over 36: src/ui.c's marquee) |
 | **slide-end** | 900 | - | ...and still at its far end before it slides back |
-| **letter-hold** | 700 | - | All Games' letter, or system in its System order, big in the middle of the shelf as a jump lands or a held list runs fast (DESIGN.md 11.88), before it goes in fade-out |
+| **letter-hold** | 700 | - | a shelf's letter big in its middle as a letter jump lands (DESIGN.md 11.39), and on All Games as a held list runs fast, or its system in the System order (11.88), before it goes in fade-out |
 | **sheen** | 480 | turn | one light crossing a game's card with no art, once, as the cover row stops on it |
 | **sweep** | 1200 | turn | a bar whose end is not known (the card's check at the start with no estimate): a quarter of it in accent-ink crossing the track, then back |
 | **sharpen** | 200 | fade | a played game's card with no art turning from its blurred frame of play to the sharp one, as the cover row stops on it |
@@ -6453,6 +6453,23 @@ turning View moves only the middle:
   them up, as the Video view keeps its band. It is the Video view's band's
   rule in the same code: src/snaprest.h drives both (check-snaprest,
   check-games).
+- **The letter shows as it jumps** (src/jumppop.h; my pick in the All Games
+  lab, and my ask for every shelf, 2026-12-22): on every shelf with a
+  letter jump, in the List, the covers and the Video view, on the groups
+  and MP4's shelf too, the initial a jump lands on stands big over the
+  shelf's art: in the List in the middle of the entry's picture, so the
+  rows, and the row it landed on, stay clear; on the covers in their
+  middle. The title face at 112 on a **surface** slab 176 square with the
+  panel's frame and lift, # for a name with no letter or digit. It comes as
+  a panel opens (8.2), in **quick** from 96% of its size, is held for
+  **letter-hold** (700 ms, a token of its own) and goes in **fade-out**;
+  gone at once with a press that leaves the shelf or turns its View. **One
+  slab for a run of jumps**: the next jump, or a jump held, changes its
+  letter where it stands, as strong as it is, and its hold starts again; it
+  never comes in a second time *(it did, and a held jump's letter flickered
+  and never reached full strength: each repeat, 90 ms, started the 120 ms
+  fade over)*. A shelf whose names all start alike has nowhere to jump and
+  shows none.
 - Up and Down step, Left and Right jump a letter, L1 and R1 a page: the
   row turned, as the cover row's d-pad turns with it. A press goes round
   past the ends; **a held Up or Down stops at the end** with the edge
@@ -7826,7 +7843,7 @@ the tiles' style is read off a name.
 | Marks | `src/ds/mark.c`, `mark.h` | `ds_badge`, `ds_switch` (a switch as a mark), `ds_play_disc` (a cover's video snap), `ds_more` (more rows above or below, `DS_MORE_W` by `DS_MORE_H`, 24 by 12), `ds_bar` and `ds_bar_in` (a bar of any size and colors; one rule for a small fill: never shorter than its own round end) |
 | Distances | `src/ds/sdf.h` | the segment, polygon and rounded-box distances the distance-field marks share: the status corner, the cover badges |
 | A card's badge and pill | `src/artbadge.c`, `artbadge.h`; on screen `src/artbadge_draw.c` | 11.1's art badge (`ab_draw`, `ab_draw_at`), and All Games' system pill (`ab_pill_draw`, `ab_pill_draw_at`: its ground by distance, `ab_render_pill`, its words in the launcher's face), 11.88; `check-artbadge` |
-| A jump's letter | `src/jumppop.c`, `jumppop.h` | All Games' letter, or system, as a jump lands (11.88): `jumppop_show`, `jumppop_draw` |
+| A jump's letter | `src/jumppop.c`, `jumppop.h` | A shelf's letter as a jump lands (11.39), or its system on All Games (11.88): `jumppop_show`, `jumppop_draw` |
 | Button hints | `src/keyhints.c`, `src/keyhints_draw.c`; `page_hint` in `src/home.c` | 11.4 |
 | Menu panel | `src/menu_panel.c` (its slab `ds_panel_open`, its more marks `ds_more`) | 11.3 |
 | What a list's cursor shows | `src/ds/hover.c`, `hover.h` | 11.3: a list's `ds_hover` (`menu_choice.hover`) - `show(k)` the choice in memory, `undo(kept)`, `draw(k, box)` its picture, `tick`, `end`, `rest_ms`, `own_sound` (the list's moves quiet, the show's click heard), `at` (told the cursor each pass: Rumble's level felt), `keep_header` (the page's band kept) - run by `ds_hover_run`: a show once per choice the cursor comes to, the kept one back on the cursor's return and when the list closes, before A's choice is applied. The runner tells a list its cursor after the keys and before the frame (`menu_style.at`). `check-hover` (its rules), `check-hover-sweep` (every list on five cards, nothing written). |
@@ -13334,14 +13351,10 @@ sight; a name can be on four systems.)*
 **Getting across it.** As every long shelf: the letter jump, L1 and R1 a
 screenful, Up and Down held on the List and the Grid faster the longer
 they are held (11.3). Two more, its own:
-- **The letter shows as it jumps** (src/jumppop.h): the initial a jump
-  lands on, big in the middle of the covers, of the List's rows or of the
-  Grid, the title face at 112 on a **surface** slab 176 square with the
-  panel's frame and lift; in the System order the system's short name, at
-  60, on a slab 128 tall. In over **quick**, held for **letter-hold**
-  (700 ms, a token of its own), gone in **fade-out**. A List or a Grid held
-  past its first pace shows the letter it is running through. Only on All
-  Games, where a letter holds hundreds of games.
+- **Its letter** (11.39) shows as it jumps, as on every shelf, and here a
+  List or a Grid held past its first pace shows the letter it is running
+  through too: a letter holds hundreds of games. In the System order the
+  letter is the system's short name, at 60, on a slab 128 tall.
 - **Search Games in its MENU**: MENU > Search Games' keyboard and page
   (11.89, its query kept), over All Games' games, each named with its own system;
   A on one lands the cursor on it and the menu closes onto it, nothing

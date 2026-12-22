@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* All Games' letter (DESIGN.md 11.88, my pick in its lab: "the letter shows
- * as it jumps"): the initial a jump lands on, big in the middle of the
- * shelf on a **surface** slab, for letter-hold, then gone in fade-out; and
- * the initial a held list runs through once it goes faster than its first
- * pace. In All Games' System order, where a jump goes a system at a time,
- * the system's short name instead. Only All Games: a console's shelf is a
- * few hundred games, and its letter is under the cursor. Nothing per frame
- * once it has gone. */
+/* A jump's letter (DESIGN.md 11.39; my pick in the All Games lab, "the
+ * letter shows as it jumps", and on every shelf since 2026-12-22): the
+ * initial a letter jump lands on, big on a **surface** slab over the shelf's
+ * art (the List's picture, the covers), never over the names, for
+ * letter-hold, then gone in fade-out. A jump held, or the next one while it
+ * is up, changes its letter where it stands. On All Games
+ * (11.88) also the initial a held list runs through once it goes faster than
+ * its first pace, and in its System order, where a jump goes a system at a
+ * time, the system's short name instead. Nothing per frame once it has
+ * gone. */
 #ifndef ZYPEROS_JUMPPOP_H
 #define ZYPEROS_JUMPPOP_H
 
@@ -23,8 +25,11 @@
 #define JP_LETTER_PT 112
 #define JP_NAME_PT   DS_TYPE_TITLE
 #define JP_NAME_PAD  (DS_GRID * 4)
+/* Its size as it comes in, of its own: a panel's opening (DESIGN.md 8.2) */
+#define JP_FROM      0.96f
 
-/* `text` shown from `now`; a system's name with `name` */
+/* `text` shown from `now`, in the place of the one that is up if one is; a
+ * system's name with `name` */
 void jumppop_show(const char *text, bool name, uint32_t now);
 /* Shown from `now` instead, when it is on: a shot's clock starts after the
  * presses it is given (src/shots.c) */

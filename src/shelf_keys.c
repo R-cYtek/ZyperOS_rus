@@ -279,14 +279,14 @@ static int shelf_group(const sysview *v, int i)
 	return (unsigned char)shelf_initial(shelf_key(v, i)) | fav;
 }
 
-/* All Games' letter for the game at `i`: its initial, or its system's
- * short name in the System order (src/jumppop.h) */
+/* The letter for the entry at `i`, over the shelf (src/jumppop.h): its
+ * initial, or on All Games in the System order its system's short name */
 static void shelf_jump_say(app *a, const sysview *v, int i)
 {
 	char one[2] = { 0, 0 };
 
-	if (!v->ref || i < 0 || i >= v->list.count) return;
-	if (v->sort == SORT_SYSTEM) {
+	if (i < 0 || i >= v->list.count) return;
+	if (v->ref && v->sort == SORT_SYSTEM) {
 		const system_cfg *o = &a->sys.systems[v->owner[i]];
 
 		jumppop_show(home_label(o->tag, o->name), true, anim_now());
@@ -411,12 +411,21 @@ int shelf_move(app *a, sysview *v)
 		}
 	}
 	/* A letter: a jump, at the one pace held (in_repeat_even), Up and Down
-	 * on the cover row too */
+	 * on the cover row too, and the letter it lands on over the shelf. A
+	 * shelf of one letter has nowhere to jump, and says none */
 	if (jdn != IN_NONE && in_repeat_even(&a->in, jdn))  {
-		v->cursor = shelf_letter_jump(v, +1); sb = jdn; shelf_jump_say(a, v, v->cursor);
+		int to = shelf_letter_jump(v, +1);
+
+		if (to != v->cursor) shelf_jump_say(a, v, to);
+		v->cursor = to;
+		sb = jdn;
 	}
 	if (jup != IN_NONE && in_repeat_even(&a->in, jup))  {
-		v->cursor = shelf_letter_jump(v, -1); sb = jup; shelf_jump_say(a, v, v->cursor);
+		int to = shelf_letter_jump(v, -1);
+
+		if (to != v->cursor) shelf_jump_say(a, v, to);
+		v->cursor = to;
+		sb = jup;
 	}
 	/* ...and on All Games' List and Grid held past its first pace, the
 	 * letter it runs through */
@@ -445,6 +454,12 @@ int shelf_move(app *a, sysview *v)
 	}
 	if (sb != IN_NONE)
 		step_sound(a, sb, was, v->cursor);
+	/* The letter goes with a press that leaves the shelf or turns its View:
+	 * what comes next is not where the jump landed (main.c reads MENU on a
+	 * games shelf, and hides it too) */
+	if (a->in.pressed[IN_ACCEPT] || a->in.pressed[IN_BACK] || a->in.pressed[IN_X] || a->in.pressed[IN_Y] ||
+	    a->in.pressed[IN_START] || a->in.pressed[IN_SELECT] || a->in.pressed[IN_MENU])
+		jumppop_hide();
 	return dir;
 }
 
@@ -516,12 +531,6 @@ void update_games(app *a)
 	 * move the cursor without a direction, and cf_set_cursor_dir works out the
 	 * rest itself. It returns immediately when the cursor has not moved. */
 	games_select(&v->row, v->cursor, n, dir, plat_now_ms());
-	/* All Games' letter goes with a press that leaves the shelf or turns its
-	 * View: what comes next is not where the jump landed (MENU's is in
-	 * main.c, which reads it) */
-	if (a->in.pressed[IN_ACCEPT] || a->in.pressed[IN_BACK] || a->in.pressed[IN_X] || a->in.pressed[IN_Y] ||
-	    a->in.pressed[IN_START])
-		jumppop_hide();
 	/* ...and its A, B, X, Y and START where they are its own: A opens a
 	 * shot on the whole screen, B closes it, X deletes it */
 	if (shots && shots_keys(a, v)) return;

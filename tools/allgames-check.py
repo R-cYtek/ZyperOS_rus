@@ -20,6 +20,9 @@ Neo Geo Pocket Color, and a game of one name on two systems. Then:
   cursor is still on that game, and A starts that game, not the one the
   SNES's order now puts where it was (allgames_follow: its places follow a
   system's games as they move);
+- a system turned off in Home Systems builds the shelves again, and the
+  cursor stays on the second of two games of one file name, not on the other
+  system's;
 - Right in its List jumps a letter, and the letter is over the rows as it
   lands and gone after letter-hold and fade-out.
 
@@ -49,8 +52,8 @@ STATUS = '10:08 24h wifi=3 bt batt=82'
 # so its shelf's sort moves the very games All Games points at (a shelf with
 # folders sorts a copy, src/shelfdir.h)
 GAMES = {'SFC': ('SNES', [('Chrono Trigger (USA).sfc', 1000000000), ('Super Metroid (USA).sfc', 1700000000),
-                          ('Tetris Attack (USA).sfc', 1300000000)]),
-         'GBA': ('Game Boy Advance', [('Metroid Fusion (USA).gba', 0), ('Tetris Attack (USA).gba', 0),
+                          ('Tetris Attack (USA).zip', 1300000000)]),
+         'GBA': ('Game Boy Advance', [('Metroid Fusion (USA).gba', 0), ('Tetris Attack (USA).zip', 0),
                                       ('RPGs/Golden Sun (USA).gba', 0)]),
          'NGPC': ('Neo Geo Pocket Color', [('Metal Slug - 2nd Mission (World) (En,Ja).ngc', 0)])}
 ALL = sum(len(g) for _, g in GAMES.values())
@@ -236,8 +239,44 @@ finally:
         w.proc.kill()
     w.proc.wait()
 
-# The letter as a jump lands: Right in the List. Its slab is 176 square, its
-# middle at (252, 424) (src/shelf_draw.c's jump_pop), up at 400 ms, gone at 1400
+# Every shelf built again under it: MENU > Display > Home Systems with a system
+# turned off. Tetris Attack is one file name on two systems, and the cursor is
+# on the second of them
+base, env = card('again', {'home.all': 'on'})
+run(env, '--set', 'startup_system=All Games')
+w = walk(base, env, 'again')
+try:
+    ck(w.up('systems') and w.step('a', 'games'), 'All Games open')
+    ck(w.step('up', 'games', 'Tetris Attack'), f'Up from the first game to the last ({w.state()})')
+    ck(w.state().get('cursor') == ALL - 1, '...the second Tetris Attack')
+    ck(w.step('b', 'systems') and w.step('menu'), 'MENU on the home')
+    ck(w.step('r1', 'Display'), 'its Display tab')
+    ck(w.to('down', 'Home Systems', 'Display', 24) and w.step('a', 'Home Systems'), f'Home Systems ({w.state()})')
+    ck(w.to('down', 'Neo Geo Pocket Color', 'Home Systems', 24), f'Down to the Neo Geo Pocket Color ({w.state()})')
+    w.press('a')
+    ck(w.step('b', 'Display') and w.step('b', 'systems'), f'turned off, and back on the home ({w.state()})')
+    with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as dev:
+        off = dev.execute("SELECT value FROM settings WHERE key='home.hidden'").fetchone()
+    ck(off is not None and 'NGPC' in off[0], f'the Neo Geo Pocket Color is off the home ({off})')
+    ck(w.at('systems', 'ALL') and w.step('a', 'games'), f'still on All Games ({w.state()})')
+    ck(w.state().get('cursor') == ALL - 1, f'the cursor still on the second Tetris Attack ({w.state()})')
+finally:
+    if w.proc.poll() is None:
+        w.proc.kill()
+    w.proc.wait()
+
+# The letter as a jump lands: Right in the List. Its slab is 176 square, over
+# the middle of the game's picture, (736, 424) (src/shelf_draw.c's
+# jump_pop_list), so the rows stay clear; up at 400 ms, gone at 1400
+SLAB = (736 - 60, 424 - 80, 736 + 60, 424 - 60)      # a band of its ground over the letter
+ROWS = (64, 200, 464, 648)                           # the List's eight rows
+
+
+def crop(png, box):
+    with Image.open(png) as im:
+        return im.convert('RGB').crop(box).tobytes()
+
+
 base, env = card('letter', {'home.all': 'on'})
 run(env, '--set', 'startup_system=All Games')
 slab = []
@@ -245,14 +284,44 @@ for ms in (400, 1400):
     png = OUT / f'letter-{ms}.png'
     run(env, '--shot', str(png), '--screen', 'games', '--shelf-press', 'right', '--shot-at', str(ms), '--status', STATUS)
     with Image.open(png) as im:
-        slab.append(im.convert('RGB').crop((252 - 60, 424 - 80, 252 + 60, 424 - 60)).getcolors(1 << 16))
-ck(len(slab[0]) == 1, f'the letter\'s slab is over the rows as the jump lands ({len(slab[0])} colors)')
+        slab.append(im.convert('RGB').crop(SLAB).getcolors(1 << 16))
+ck(len(slab[0]) == 1, f'the letter\'s slab is over the picture as the jump lands ({len(slab[0])} colors)')
 ck(slab[0] != slab[1], '...and gone after')
+ck(crop(OUT / 'letter-400.png', ROWS) == crop(OUT / 'letter-1400.png', ROWS),
+   '...and the rows are the same with it and without: it covers no name')
+# A console's shelf has it too: Down on the SNES's covers, the slab in their middle
+run(env, '--set', 'startup_system=SNES')
+both = []
+for ms in (400, 1400):
+    png = OUT / f'letter-snes-{ms}.png'
+    run(env, '--shot', str(png), '--screen', 'games', '--shelf-press', 'down', '--shot-at', str(ms), '--status', STATUS)
+    with Image.open(png) as im:
+        w, h = im.size
+        both.append(im.convert('RGB').crop((w // 2 - 60, 0, w // 2 + 60, h)))
+solid = [y for y in range(both[0].height - 12)
+         if len(both[0].crop((0, y, 120, y + 12)).getcolors(1 << 16) or []) == 1 and
+         both[0].crop((0, y, 120, y + 12)).tobytes() != both[1].crop((0, y, 120, y + 12)).tobytes()]
+ck(bool(solid), 'a console\'s shelf shows the letter of a jump too, over its covers')
+run(env, '--set', 'startup_system=All Games')
 w = walk(base, env, 'letter')
 try:
     ck(w.up('systems') and w.step('a', 'games'), 'All Games open in desk mode')
     w.press('right')
     ck(dw.until(lambda: w.state().get('focus', '').startswith('Golden')), f'Right jumps a letter ({w.state()})')
+    # Right held: one slab whose letter changes, at full strength, never one
+    # coming in again at each repeat (a repeat is 90 ms, its coming in 120)
+    dw.ask(w.sock, 'press right')
+    held = []
+    for i in range(4):
+        dw.until(lambda: False, 0.45 if i == 0 else 0.07)
+        png = OUT / f'letter-held-{i}.png'
+        dw.ask(w.sock, f'shot {png}')
+        with Image.open(png) as im:
+            k = im.width / 1024         # the panel's own pixels, the canvas's units scaled
+            box = (int(SLAB[0] * k) + 2, int(SLAB[1] * k) + 2, int(SLAB[2] * k) - 2, int(SLAB[3] * k) - 2)
+            held.append(len(im.convert('RGB').crop(box).getcolors(1 << 16) or []))
+    dw.ask(w.sock, 'release right')
+    ck(held == [1, 1, 1, 1], f'held, the slab stays whole as its letter changes ({held} colors a frame)')
 finally:
     if w.proc.poll() is None:
         w.proc.kill()
