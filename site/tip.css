@@ -133,7 +133,7 @@
 .tip-text-link:hover { text-decoration: underline; }
 .tip-ways { padding-block: 60px 44px; }
 .tip-ways h2 { font-size: 31px; letter-spacing: -.04em; margin: 0; }
-.tip-ways-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin: 28px 0 20px; }
+.tip-ways-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin: 28px 0 20px; }
 .tip-ways-grid > div { padding: 22px; background: var(--surface); border: 1px solid var(--edge); border-radius: 22px; }
 .tip-ways-grid img { display: block; width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; margin-bottom: 14px; }
 .tip-ways-grid h3 { font-size: 19px; margin: 0; }

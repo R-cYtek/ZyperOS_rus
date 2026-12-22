@@ -23,6 +23,11 @@
     const l = language.toLowerCase();
     return l === 'pt' ? 'brl' : EU_LANGUAGES.has(l) ? 'eur' : 'usd';
   };
+  // The page's words in its language (mk/site_i18n.py writes #page-words on
+  // /<dir>/tip/; English has none, so each word stays as it is)
+  const words = (() => { try { return JSON.parse(document.getElementById('page-words')?.textContent || '{}'); } catch { return {}; } })();
+  const t = (text, values = {}) => (words[text] || text).replace(/\{(\w+)\}/g, (all, name) => name in values ? values[name] : all);
+
   const choice = document.querySelector(`.tip-currency input[value="${firstCurrency()}"]`);
   if (choice) choice.checked = true;
 
@@ -48,20 +53,22 @@
     amounts.replaceChildren(...list.concat(monthly ? [] : 0).map(n => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = n ? sign + n : 'Other';
+      b.textContent = n ? sign + n : t('Other');
       b.setAttribute('aria-pressed', n === amount);
       b.addEventListener('click', () => { amount = n; press(amounts, x => x === b); link(); });
       return b;
     }));
     press(often, b => (b.dataset.often === 'month') === monthly);
-    title.textContent = monthly ? 'A little each month.' : 'A little support.';
-    note.textContent = monthly ? 'Stop any time.' + (currency === 'brl' ? ' Monthly tips use a card. Pix is for one time.' : '') : 'One time. No account.' + (currency === 'brl' ? ' Pix asks for your CPF and adds a small tax, the IOF.' : '');
+    title.textContent = monthly ? t('A little each month.') : t('A little support.');
+    const brl = currency === 'brl';
+    note.textContent = monthly ? (brl ? t('Stop any time. Monthly tips use a card. Pix is for one time.') : t('Stop any time.'))
+      : brl ? t('One time. No account. Pix asks for your CPF and adds a small tax, the IOF.') : t('One time. No account.');
     note.hidden = false;
     const link = () => {
       const url = new URL(monthly ? months.find(a => +a.dataset.month === amount).href : pay.querySelector('.tip-checkout').href);
       if (!monthly && amount) url.searchParams.set('prefilled_amount', amount * 100);
       go.href = url;
-      go.textContent = monthly ? `Give ${sign}${amount} a month` : amount ? `Leave a ${sign}${amount} tip` : 'Choose the amount on Stripe';
+      go.textContent = monthly ? t('Give {amount} a month', { amount: sign + amount }) : amount ? t('Leave a {amount} tip', { amount: sign + amount }) : t('Choose the amount on Stripe');
     };
     link();
   };
@@ -100,7 +107,7 @@
   const DAY = 86400000;
   const when = (day, today) => {
     const n = Math.round((today - Date.parse(day)) / DAY);
-    return n <= 0 ? 'today' : n === 1 ? 'yesterday' : new Date(day).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    return n <= 0 ? t('today') : n === 1 ? t('yesterday') : new Date(day).toLocaleDateString(document.documentElement.lang, { month: 'short', day: 'numeric', timeZone: 'UTC' });
   };
   const fill = tips => {
     const today = Date.parse(new Date().toISOString().slice(0, 10));
@@ -108,15 +115,15 @@
     // A quiet month: the names stay, the days go
     const dated = days.length && today - Date.parse(days[days.length - 1]) <= 30 * DAY;
     const row = document.createElement('ul');
-    tips.forEach((t, i) => {
+    tips.forEach((tip, i) => {
       const li = add(row, 'li'), icon = add(li, 'img'), who = add(li, 'div');
       icon.src = `/pixel/icons/${ICONS[i % ICONS.length]}.png`;
       icon.alt = '';
-      add(who, 'b', t.name);
-      const small = [t.monthly && 'each month', dated && t.day && when(t.day, today)].filter(Boolean).join(', ');
+      add(who, 'b', tip.name);
+      const small = [tip.monthly && t('each month'), dated && tip.day && when(tip.day, today)].filter(Boolean).join(', ');
       if (small) add(who, 'small', small);
-      add(li, 'strong', (SIGNS[t.currency] || t.currency + ' ') + (Number.isInteger(t.amount) ? t.amount : t.amount.toFixed(2)));
-      if (t.words) add(li, 'q', t.words);
+      add(li, 'strong', (SIGNS[tip.currency] || tip.currency + ' ') + (Number.isInteger(tip.amount) ? tip.amount : tip.amount.toFixed(2)));
+      if (tip.words) add(li, 'q', tip.words);
     });
     const belt = wall.querySelector('.tip-belt');
     belt.replaceChildren(row);
