@@ -312,8 +312,9 @@ static void shoot(void)
 }
 
 /* The notice made from its file: "Screenshot saved" over Screenshots/ZyperOS,
- * the picture small beside them, as a game's (DESIGN.md 11.7) */
-static void note_make(SDL_Renderer *r)
+ * the picture small beside them, as a game's (DESIGN.md 11.7); or `said`
+ * under the MENU Button's name */
+static void note_make(SDL_Renderer *r, const char *said)
 {
 	char dt[300], body[64];
 	unsigned char hd[8];
@@ -323,7 +324,8 @@ static void note_make(SDL_Renderer *r)
 	snprintf(body, sizeof body, "%s/%s", SHOT_DIR, MK_SHOT_FOLDER);
 	if (g_note) SDL_DestroyTexture(g_note);
 	g_note = NULL;
-	if (!notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), body, g_saved_path, NOTICE_PICTURE, 0, 0, dt, theme_index()))
+	if (said ? !notice_render(T(S_HOTKEYS_MENU_BUTTON), said, dt, theme_index())
+	         : !notice_render_ex(T(S_HOTKEYS_SHOT_SAVED), body, g_saved_path, NOTICE_PICTURE, 0, 0, dt, theme_index()))
 		return;
 	if ((f = fopen(dt, "rb"))) {
 		if (fread(hd, 1, 8, f) == 8 && !memcmp(hd, "DTOV", 4)) {
@@ -342,6 +344,30 @@ static void note_make(SDL_Renderer *r)
 		fclose(f);
 	}
 	unlink(dt);
+}
+
+void mk_rescue(bool game)
+{
+	/* As its row in Hotkeys says them: MENU Button, Hold SELECT */
+	const char *said = T(S_HOTKEYS_MENU_BUTTON_HOLD);
+
+	if (!mb_offered(plat_profile(), MB_SELECT)) return;
+	unlink(plat_flag(CTL_MENU_FLAG));   /* heard late: not again at the next start */
+	fprintf(stderr, "menubutton: START+SELECT held\n");
+	mk_no_menu_key(MB_SELECT);
+	/* The game's MENU too, with no wait for its next start: paused under
+	 * the launcher's menu or not, and nothing to a Diatom with no game */
+	plat_resident_line("SETMENU\tmenu=%s", mb_word(MB_SELECT));
+	uisound_play(DS_SOUND_REWARD);
+	if (game) {
+		popup_say(T(S_HOTKEYS_MENU_BUTTON), said);
+		uisound_release();
+		return;
+	}
+	if (!g_app) return;
+	note_make(g_app->r, said);
+	g_note_until = plat_now_ms() + DS_MS_HOLD_LONG;
+	redraw_now();
 }
 
 /* Where a notice stands over a screen: centered at the foot, as the shots
@@ -365,7 +391,7 @@ void mk_overlay(SDL_Renderer *r)
 			/* ...and on the Screenshots group, read again on the shelf's
 			 * next pass (main.c) */
 			shots_taken();
-			note_make(r);
+			note_make(r, NULL);
 			g_note_until = now + MK_NOTICE_MS;
 			g_writing = false;
 		} else if (said == 2) {
@@ -782,7 +808,7 @@ void mk_lock_shot(app *a, float k)
 void mk_notice_shot(app *a)
 {
 	snprintf(g_saved_path, sizeof g_saved_path, "%s", "tools/fixtures/screenshot.png");
-	note_make(a->r);
+	note_make(a->r, NULL);
 	if (g_note) {
 		note_draw(a->r, 255);
 		SDL_DestroyTexture(g_note);
@@ -870,6 +896,8 @@ void mk_init(app *a)
 	g_mb = mb_parse(plat_profile(), s);
 	plat_in_own_menu(own_menu);
 	menu_button_apply();
+	/* START+SELECT held while no launcher ran (CTL_MENU_FLAG) */
+	if (!unlink(plat_flag(CTL_MENU_FLAG)) && mb_offered(plat_profile(), MB_SELECT)) mk_no_menu_key(MB_SELECT);
 	/* POWER while music plays: a click locks, a hold turns off */
 	plat_power_on_music(music_plays, power_click);
 }

@@ -701,6 +701,10 @@ left, as the volume's does; when it is full, a check comes at its end and
 the handheld buzzes once (where it has a motor): let go and MENU opens. Your
 handheld's own MENU key opens MENU whatever you pick.
 
+If your handheld has no MENU key, or its key does nothing, hold **START** and
+**SELECT** together for ten seconds, on any screen or in a game: **Hold
+SELECT** opens MENU from then on, and ZyperOS says so on the screen.
+
 The Hotkeys list's last row in a game, **All Controls**, opens what you could
 always read here: what a system adds (the Nintendo 64's C buttons, hold
 SELECT and press X, A, B or Y, and which Pak is in; a DS game's two screens

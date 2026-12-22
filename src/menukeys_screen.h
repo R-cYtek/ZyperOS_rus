@@ -32,6 +32,10 @@ void mk_wear_menu_button(mb_choice c);
  * `c` is its MENU Button: the tutorial's answer, both kept. Taken back by
  * itself the first time the key is pressed after all, the button kept. */
 void mk_no_menu_key(mb_choice c);
+/* START+SELECT held ten seconds (tools/zyhome.c), over a screen or a game
+ * (`game`): SELECT held is the MENU Button, on a unit with no MENU key, the
+ * game told and a notice up */
+void mk_rescue(bool game);
 /* How many times the handheld's own MENU key has gone down, its stand-in's
  * not counted: a change says the key is there */
 unsigned mk_own_menus(void);

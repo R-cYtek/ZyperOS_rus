@@ -9782,6 +9782,18 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   pressed once, ever, says it is there after all: the fact goes, MENU is
   drawn as the key again, and the button chosen stays the MENU Button beside
   it.
+- **START and SELECT held ten seconds** make SELECT held the MENU Button, on
+  every screen, in a game and over a port (zyperos.com/board/298): the way
+  back to MENU where the key is not there or does nothing and the tutorial
+  is past. The two alone: another button with them, a game's soft reset,
+  starts the wait again. zyhome judges it, as it reads the pad through all
+  three (`tools/zychord.h`'s `zyrescue`), and tells the launcher over its
+  command socket (`menu-select`), which keeps it as a unit with no MENU key
+  (above), says "MENU Button", "Hold SELECT", as the row in Hotkeys does
+  (for **hold-long** on a screen, as the other pop-ups in a game) with the
+  **reward** sound, and tells the game (Diatom's `SETMENU`). Over a port,
+  with no launcher to hear it, the next one has it. The key pressed after
+  all is MENU again, and SELECT held stays beside it.
 - **R3 or L3** is MENU's alone, on every screen, in a game and over a
   program: MENU held while it is, its press as it is let go, MENU's chords
   under it (R3+L1 the screenshot, R3+L2 the lock, R3+VOL the backlight where
