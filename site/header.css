@@ -102,7 +102,7 @@
 }
 
 /* The offer of the browser's own language, at the foot of the screen */
-.lang-offer { position: fixed; z-index: 30; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; max-width: calc(100% - 32px); padding: 6px 6px 6px 18px; border-radius: 999px; background: #1a1c1a; color: #e6e4da; box-shadow: 0 12px 32px rgb(0 0 0 / .28); font: 400 14px/1.4 Lexend, "Avenir Next", system-ui, -apple-system, sans-serif; }
+.lang-offer { position: fixed; z-index: 30; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 32px); padding: 6px 6px 6px 18px; border-radius: 999px; background: #1a1c1a; color: #e6e4da; box-shadow: 0 12px 32px rgb(0 0 0 / .28); font: 400 14px/1.4 Lexend, "Avenir Next", system-ui, -apple-system, sans-serif; }
 .lang-offer a { color: inherit; font-weight: 600; text-decoration: none; padding-block: 10px; }
 .lang-offer a:hover { text-decoration: underline; }
 .lang-offer button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: rgb(127 127 127 / .22); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
