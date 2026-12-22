@@ -2107,16 +2107,70 @@ static lyrrun_job *lyrics_jobs(const mp_plays *asked, int *count)
 	return jobs;
 }
 
+/* The songs LRCLIB had no words for, kept between runs (LYR_ASKED_FILE):
+ * open while a run goes, its screen's or Downloads' lane's */
+static mp_plays g_asked;
+static bool     g_asked_open;
+static int      g_asked_unsaved;
+
+static void asked_file(char *out, size_t n)
+{
+	snprintf(out, n, "%s/Music/" LYR_ASKED_FILE, g_mp4_root);
+}
+
+lyrrun_job *music_lyrics_jobs(int *count)
+{
+	char file[LIB_PATH * 2];
+
+	if (!g_asked_open) {
+		asked_file(file, sizeof file);
+		mp_load(file, &g_asked);
+		g_asked_open = true;
+		g_asked_unsaved = 0;
+	}
+	return lyrics_jobs(&g_asked, count);
+}
+
+void music_lyrics_took(const lyrrun_status *st)
+{
+	char file[LIB_PATH * 2];
+
+	/* A song with no words there is remembered, so the next run does not
+	 * ask about it again; kept every so often and at the end */
+	if (g_asked_open && st->none[0] && mp_bump(&g_asked, st->none, (long long)time(NULL)) && ++g_asked_unsaved >= 25) {
+		asked_file(file, sizeof file);
+		mp_save(file, &g_asked);
+		g_asked_unsaved = 0;
+	}
+	/* The song on the Lyrics page got its words: read again there */
+	if (st->landed) g_lyr.song[0] = '\0';
+}
+
+void music_lyrics_end(bool asked_any)
+{
+	char file[LIB_PATH * 2];
+
+	if (!g_asked_open) return;
+	if (g_asked_unsaved || asked_any) {
+		snprintf(file, sizeof file, "%s/Music/.media", g_mp4_root);
+		mkdir(file, 0755);
+		asked_file(file, sizeof file);
+		mp_save(file, &g_asked);
+	}
+	mp_free(&g_asked);
+	g_asked_open = false;
+	g_asked_unsaved = 0;
+}
+
 void music_lyrics_get(app *a)
 {
 	const char *base = getenv("ZYPEROS_LRCLIB_URL");
-	char file[LIB_PATH * 2], head[400], fit[200], where[64], counts[160];
+	char head[400], fit[200], where[64], counts[160];
 	lyrrun_job *jobs;
 	lyrrun_status st;
-	mp_plays asked;
 	menu_row rows[3];
 	bool working, done = false;
-	int n, lv, unsaved = 0;
+	int n, lv;
 	float k;
 
 	if (!net_online()) {
@@ -2125,9 +2179,10 @@ void music_lyrics_get(app *a)
 		timed_message(a, T(S_SYSMENU_MP4_LYRICS), &row, 1, 0, ZYPEROS_ACCENT);
 		return;
 	}
-	snprintf(file, sizeof file, "%s/Music/" LYR_ASKED_FILE, g_mp4_root);
-	mp_load(file, &asked);
-	if (!(jobs = lyrics_jobs(&asked, &n))) { mp_free(&asked); return; }
+	/* Downloads' lane is getting them behind the screens: its run is the
+	 * one, and this panel would ask the same songs beside it */
+	if (g_asked_open) { uisound_play(DS_SOUND_DENY); return; }
+	if (!(jobs = music_lyrics_jobs(&n))) { music_lyrics_end(false); return; }
 	/* The one async slot, which another screen's request may still hold
 	 * (album_art_screen gives it up first too) */
 	sync_abandon();
@@ -2141,18 +2196,13 @@ void music_lyrics_get(app *a)
 	lv = panel_open();
 
 	while (!done && !want_quit && a->running) {
-		if (working && lyrrun_step(plat_now_ms()) == 0) working = false;
-		lyrrun_status_get(&st);
-		/* A song with no words there is remembered, so the next run does
-		 * not ask about it again; kept every so often and at the end */
-		if (st.none[0] && mp_bump(&asked, st.none, (long long)time(NULL)) && ++unsaved >= 25) {
-			mp_save(file, &asked);
-			unsaved = 0;
-		}
-		/* The song on the Lyrics page got its words: read again there */
-		if (st.landed) g_lyr.song[0] = '\0';
-		if (!working && st.done == st.n && st.n > 0 && !st.problem[0] && !done)
+		if (working && lyrrun_step(plat_now_ms()) == 0) {
+			working = false;
+			lyrrun_status_get(&st);
 			fprintf(stderr, "lyrics: %d found, %d not found, %d failed\n", st.found, st.missing, st.failed);
+		}
+		lyrrun_status_get(&st);
+		music_lyrics_took(&st);
 
 		ui_fit_text(ui_font(UI_F_LABEL),
 		            working ? (st.now[0] ? st.now : T(S_MP4_ART_STARTING))
@@ -2172,8 +2222,7 @@ void music_lyrics_get(app *a)
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) {
 			lyrrun_cancel();
-			mp_save(file, &asked);
-			mp_free(&asked);
+			music_lyrics_end(true);
 			power_off(a);
 			return;
 		}
@@ -2194,12 +2243,7 @@ void music_lyrics_get(app *a)
 	}
 	panel_close(a, lv, false);
 	lyrrun_cancel();
-	if (unsaved || st.done > 0) {
-		snprintf(head, sizeof head, "%s/Music/.media", g_mp4_root);
-		mkdir(head, 0755);
-		mp_save(file, &asked);
-	}
-	mp_free(&asked);
+	music_lyrics_end(st.done > 0);
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 }

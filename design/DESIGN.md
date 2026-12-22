@@ -8308,17 +8308,45 @@ body, one line over the keys, the keys. A console's menu has the same page
 for that console alone where Box Art was (its row is **Downloads**, its
 value the console's count), its name as the heading.
 
-**Music, the hub's last row** (a note), on a card with songs: no kind of the
-page, since its downloads are of songs and not of games, so it has no
-value, no switch (Left, Right and Y deny) and no system. A opens a list of
-MP4's own two runs, **Album Art** and **Get Lyrics** (11.92), each saying
-"Needs Wi-Fi" with none; over the keys the row says what it gets ("Album
-covers and lyrics for your songs"), and its keys are A Open, START Settings,
-B Close. Under Download and its rule the page holds five rows (more on a
+**Music, the hub's last row** (a note), on a card with songs: what MP4's
+songs lack, a cover for each album with none (or one too small) and the
+words of each song with none. It is no kind of the page - its downloads are
+of songs, not of games - so it has no system and no page of its own (Y
+denies). Its value is a kind's: what there is to ask about ("12 to look up",
+the albums and the songs together, counted a few songs a frame while the
+page is open: `musicdl_count_step`), **Complete**, **Off**, and while its
+lane runs how far it has got ("37%"). Left and Right take it into the
+Download run or out of it (`dl.off.music`; in until it is turned off). A
+opens a list of MP4's own two runs, **Album Art** and **Get Lyrics**
+(11.92), each saying "Needs Wi-Fi" with none - or, while its lane runs, the
+run. Over the keys the row says what it gets ("Album covers and lyrics for
+your songs"); its keys are A Open, Left and Right On/Off, START Settings, B
+Close. Under Download and its rule the page holds five rows (more on a
 taller canvas): with Music there are six, so those rows go by as a list's
 do, the mark of more (`ds_more`, **text-dim**) on the rule while a row is
 above them and under the last row while one is below, and the line over the
-keys keeps its place. A card with no music has the five kinds as before.
+keys keeps its place. A card with no music has the five kinds as before; a
+card of songs alone has the page with its rows, never the empty state.
+
+**The music lane** (`src/musicdl.h`, `src/musicseq.h`): Download gets the
+music with everything else, by the one press and behind the screens, on a
+lane and a network slot of its own beside the other three - never with one
+kind's or one system's download. One run of two parts, Album Art's and then
+Get Lyrics', as the two screens run them, with one count ("12 / 40"); a
+part that stops for a reason (the network gone, the lyrics service busy)
+ends the lane there and is the done page's second line where nothing else
+is. Download's value and the heading's time take the longer of the games'
+and the music's (a second an album, two songs a second), and with nothing
+but music to get Download says how much ("12 to look up"). On the run page
+the counts over the keys have the music's after the kinds', a note and the
+covers and lyrics got together; with the music lane alone the heading is
+the album or the song it asks about, a record or a note where a system's
+tile stands. Six counts and the time left are more than the line holds
+once the numbers are large: they go in **meta** a section apart then, and
+without the time where that is still too wide. Y stops it with the others.
+While it runs, MP4's own Album Art and Get Lyrics deny: the lane has their
+run. What arrives is MP4's - a cover on its shelf, a song's words on its
+Lyrics page - and the run's wall stays the games'.
 
 **The hub.** A list in rows DS_LINE_MENU tall on the ground, the focus fill
 (**accent**, **radius-row**) gliding over **quick**: **Download**, a rule,

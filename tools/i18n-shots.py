@@ -633,6 +633,12 @@ EXTRA = {
     # its Music row under the cursor, on a card with songs: the rows under Download gone up by one
     # (Covers out, the mark of more over them), what the row gets over the keys
     "downloads-music": ("demo", "PS1", ["--downloads", "40"]),
+    # ...its lane going (how far it has got in the row's value), and a run of the music lane alone,
+    # the song it asks about where a game's name stands
+    "downloads-music-running": ("demo", "PS1", ["--downloads", "42"]),
+    # ...and Music turned off (Left or Right on its row): Off, the row dim
+    "downloads-music-off": ("demo", "PS1", ["--downloads", "40"]),
+    "downloads-music-run": ("demo", "PS1", ["--downloads", "43"]),
     "downloads-running": ("demo", "PS1", ["--downloads", "1"]),
     "downloads-done": ("demo", "PS1", ["--downloads", "2"]),
     "downloads-offline": ("demo", "PS1", ["--downloads", "3"]),
@@ -913,6 +919,7 @@ SHOT_SETTINGS = {**R.SHOT_SETTINGS,
                  "screens-scanlines-shelf": {"launcher_shader": "scanlines"},
                  "screens-lcd-menu": {"launcher_shader": "lcd", "launcher_strength": "50"},
                  "menu-saver-off": {"saver": "0"},
+                 "downloads-music-off": {"dl.off.music": "1"},
                  "mp4-grid": {"view.MP4": "grid"},
                  "mp4-list": {"view.MP4": "list"}}
 
