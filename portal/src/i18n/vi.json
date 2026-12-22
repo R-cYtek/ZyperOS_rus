@@ -1420,5 +1420,12 @@
  "Note by {tool}": "Ghi chú của {tool}",
  "Priority": "Ưu tiên",
  "Taken by {tool}": "{tool} nhận xử lý",
- "session {id}": "phiên {id}"
+ "session {id}": "phiên {id}",
+ "Its work goes first in the build queue. Only maintainers see this.": "Việc của mục này được làm trước trong hàng chờ build. Chỉ người bảo trì thấy điều này.",
+ "marked it urgent: {why}": "đã đánh dấu là gấp: {why}",
+ "took Urgent off": "đã bỏ dấu gấp",
+ "only maintainers see this": "chỉ người bảo trì thấy",
+ "Urgent": "Gấp",
+ "Not urgent any more": "Không còn gấp",
+ "Say why, in 1 to 300 characters.": "Hãy nêu lý do, từ 1 đến 300 ký tự."
 }

@@ -1465,5 +1465,12 @@
  "Note by {tool}": "Note de {tool}",
  "Priority": "Prioritaire",
  "Taken by {tool}": "Pris en charge par {tool}",
- "session {id}": "session {id}"
+ "session {id}": "session {id}",
+ "Its work goes first in the build queue. Only maintainers see this.": "Son travail passe en premier dans la file de builds. Seuls les mainteneurs le voient.",
+ "marked it urgent: {why}": "l'a marqué comme urgent : {why}",
+ "took Urgent off": "a retiré la marque Urgent",
+ "only maintainers see this": "seuls les mainteneurs le voient",
+ "Urgent": "Urgent",
+ "Not urgent any more": "N'est plus urgent",
+ "Say why, in 1 to 300 characters.": "Dites pourquoi, en 1 à 300 caractères."
 }

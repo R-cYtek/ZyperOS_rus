@@ -1420,5 +1420,12 @@
  "Note by {tool}": "{tool} のメモ",
  "Priority": "優先",
  "Taken by {tool}": "{tool} が対応中",
- "session {id}": "セッション {id}"
+ "session {id}": "セッション {id}",
+ "Its work goes first in the build queue. Only maintainers see this.": "この項目の作業はビルド待ちの先頭になります。メンテナーにだけ表示されます。",
+ "marked it urgent: {why}": "緊急にしました：{why}",
+ "took Urgent off": "緊急を外しました",
+ "only maintainers see this": "メンテナーにだけ表示",
+ "Urgent": "緊急",
+ "Not urgent any more": "緊急を外す",
+ "Say why, in 1 to 300 characters.": "理由を1〜300文字で書いてください。"
 }

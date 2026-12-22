@@ -1420,5 +1420,12 @@
  "Note by {tool}": "{tool}의 메모",
  "Priority": "우선",
  "Taken by {tool}": "{tool}에서 맡음",
- "session {id}": "세션 {id}"
+ "session {id}": "세션 {id}",
+ "Its work goes first in the build queue. Only maintainers see this.": "이 항목의 작업이 빌드 대기열에서 먼저 진행돼요. 메인테이너에게만 보여요.",
+ "marked it urgent: {why}": "긴급으로 표시했어요: {why}",
+ "took Urgent off": "긴급 표시를 해제했어요",
+ "only maintainers see this": "메인테이너에게만 보여요",
+ "Urgent": "긴급",
+ "Not urgent any more": "긴급 해제",
+ "Say why, in 1 to 300 characters.": "이유를 1~300자로 적어 주세요."
 }

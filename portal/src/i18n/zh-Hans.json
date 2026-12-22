@@ -1420,5 +1420,12 @@
  "Note by {tool}": "{tool} 的备注",
  "Priority": "优先",
  "Taken by {tool}": "由 {tool} 处理",
- "session {id}": "会话 {id}"
+ "session {id}": "会话 {id}",
+ "Its work goes first in the build queue. Only maintainers see this.": "它的工作在构建队列中优先。只有维护者能看到。",
+ "marked it urgent: {why}": "标记为紧急：{why}",
+ "took Urgent off": "取消了紧急标记",
+ "only maintainers see this": "只有维护者能看到",
+ "Urgent": "紧急",
+ "Not urgent any more": "不再紧急",
+ "Say why, in 1 to 300 characters.": "请用 1 到 300 个字符说明原因。"
 }
