@@ -193,15 +193,16 @@ static void motion_draw(app *a, const SDL_Rect *box, unsigned now)
 	}
 }
 
-/* A picture of the card's, else the repository's (a computer's shots) */
-static SDL_Texture *picture(app *a, const char *rel)
+/* A picture of the card's, else the repository's in design/ (a computer's
+ * shots) */
+static SDL_Texture *picture(app *a, const char *card, const char *repo)
 {
 	char path[1024];
 	SDL_Texture *t;
 
-	snprintf(path, sizeof path, "%s/%s", P_ROOT, rel);
+	snprintf(path, sizeof path, "%s/%s", P_ROOT, card);
 	if (!(t = IMG_LoadTexture(a->r, path))) {
-		snprintf(path, sizeof path, "res/%s", rel);
+		snprintf(path, sizeof path, "design/%s", repo);
 		t = IMG_LoadTexture(a->r, path);
 	}
 	if (t) SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
@@ -215,12 +216,13 @@ static void pictures_load(app *a)
 	if (g_ds.loaded) return;
 	g_ds.loaded = true;
 	for (i = 0; i < ZG_FRAMES; i++) {
-		char rel[64];
+		char card[64], repo[64];
 
-		snprintf(rel, sizeof rel, "loading/zyper-%02d.png", i);
-		g_ds.loop[i] = picture(a, rel);
+		snprintf(card, sizeof card, "res/loading/zyper-%02d.png", i);
+		snprintf(repo, sizeof repo, "illustrations/loading/zyper-%02d.png", i);
+		g_ds.loop[i] = picture(a, card, repo);
 	}
-	g_ds.photo = picture(a, "zyper.png");
+	g_ds.photo = picture(a, "zyper.png", "brand/zyper-photo.png");
 }
 
 static void pictures_free(void)

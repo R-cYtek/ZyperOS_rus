@@ -2,7 +2,7 @@
   "schema": 1,
   "date": "2026-11-13",
   "status": "complete-review-set",
-  "system_count": 49,
+  "system_count": 51,
   "preview_cell": 256,
   "runtime_integrated": true,
   "method": "Built-in image generation; fixed hardware layers; reconstructed startup graphics; bounded PNG atlases",
@@ -589,14 +589,14 @@
     }
   ],
   "verification": {
-    "systems": 49,
+    "systems": 51,
     "fixed_pixels": true,
     "motion_bounds": true,
     "alpha_and_clipping": true,
     "loop_return": true,
     "source_and_renderer_hashes": true,
     "independent_perspective_review": "No remaining material findings.",
-    "designs": 60,
+    "designs": 62,
     "two_pose_symbols": 10,
     "utility_files": 9,
     "mechanical_loading_added": 19,
@@ -607,7 +607,7 @@
       40
     ]
   },
-  "design_count": 60,
+  "design_count": 62,
   "placeholders": {
     "SG1000": {
       "name": "SG-1000",

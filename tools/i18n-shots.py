@@ -2899,10 +2899,12 @@ def cache_dir():
 
 
 # What a verdict is made of besides the launcher: the cards and their files
-# (res/, the fixtures, the systems), the strings this reads the drawn text
-# against (res/strings, tools/i18n.py), the list of strings no shot draws,
-# and this tool and the one it takes its cards and shots from
-VERDICT_INPUTS = ["res", "tools/i18n-shots.py", "tools/readme-shots.py", "tools/i18n.py",
+# (res/, design/'s fonts and pictures, the fixtures, the systems), the strings
+# this reads the drawn text against (res/strings, tools/i18n.py), the list of
+# strings no shot draws, and this tool and the one it takes its cards and
+# shots from
+DESIGN_INPUTS = ["design/brand", "design/fonts", "design/illustrations", "design/systems"]
+VERDICT_INPUTS = ["res", *DESIGN_INPUTS, "tools/i18n-shots.py", "tools/readme-shots.py", "tools/i18n.py",
                   "tools/i18n-unshot.txt", "tools/fixtures", "config/systems.cfg"]
 
 

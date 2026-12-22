@@ -47,7 +47,7 @@
     "source/SG1000.png": "3353b0c784bdc2c5f7b0d15d00cf7f248dad01d2c28ada9a92b8194336469782"
   },
   "renderer_sha256": {
-    "placeholders/sg1000.py": "7647a5cd7b1dede484fde1efb5dc9067987f0251346b9cb4d207472f6a747266"
+    "placeholders/sg1000.py": "916f6049748f77fcb257c14d7ba5ca5181714645eb4873f310fa0e5dce8883a9"
   },
   "atlas": "SG1000.png",
   "still": "SG1000-still.png",
