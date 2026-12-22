@@ -129,10 +129,11 @@ BOARDS = {
     # The K36: its stock trees' Panel 1 (and the same with "V2" and "2TF")
     # and Panel 4; its right stick turned round as well as its left
     # (arkos4clone's k36 tree, and a K36 on 1.1.2-rc.1, whose right stick
-    # ran the wrong way with the left alone turned)
+    # ran the wrong way with the left alone turned); a blue light beside the
+    # red one, all four trees' charge_blue_gpio, as the R36 Ultra's below
     'k36p1': dict(stock='K36/Stock (Panel1)', name='K36 Panel 1',
                   also=['K36/Stock (Panel1 V2)', 'K36/Stock (Panel1 2TF)'], vendor=True,
-                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH,
+                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH, blue=P('gpio0 PA0'),
                   reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                   amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2353, init=24,
                   mode='30000 640,150,50,150 480,20,6,12'),
@@ -146,15 +147,15 @@ BOARDS = {
     # (the same unit, with the left turned alone, on 1.1.2-rc.1: right).
     # Its stock tree's file is rf3536k3ka.dtb. The third EE clone Panel 1
     # tree, Stock (P1) (from handhelds.wiki), names another battery (1848
-    # mAh)
+    # mAh). Its lights are the K36's two
     'eep1': dict(stock='R36S EE-Clone/Stock (P1) [E93995] (2025)', name='R36S-V12 EE clone Panel 1',
                  also=['R36S EE-Clone/Stock (P1) [Indian] (shared by Nico Angelis)'], vendor=True,
                  file='rf3536k3ka.dtb', sticks_tree='clone type1 panel1/rk3326-r36s-type1-panel1-linux.dtb',
-                 inverts=LEFT, reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                 inverts=LEFT, blue=P('gpio0 PA0'), reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                  amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2808, init=24,
                  mode='30000 640,150,50,150 480,20,6,12'),
     'k36p4': dict(stock='K36/Stock (Panel4)', name='K36 Panel 4', vendor=True,
-                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH,
+                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH, blue=P('gpio0 PA0'),
                   reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                   amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2353, init=151,
                   mode='30000 640,46,2,44 480,16,2,14'),

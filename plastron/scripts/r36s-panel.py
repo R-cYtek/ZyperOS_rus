@@ -77,7 +77,8 @@ SPEAKER_FROM_HP = {
 # Color; a board not here keeps the clone tree's red light, with no Color
 # row. Two lights: a blue LED beside the red one, each on a line of its own
 # (the BSP battery's charge_blue_gpio and charge_red_gpio), blue at rest. The
-# R36 Ultra's owners see a blue and a red light on their stock cards. The
+# R36 Ultra's owners see a blue and a red light on their stock cards; the
+# K36's and the R36S-V12 EE clone's trees name the same two lines. The
 # V12's Variant 1 Panel 3 A and Variant 3 Panel 3 and the G80C-MB Panel 8 are
 # not here: their trees' two properties point at a UART's pins, not a GPIO
 # bank, so their kernel lights nothing by them.
@@ -85,6 +86,9 @@ TWO_LIGHTS = 'charge_red_gpio', 'charge_blue_gpio'
 CLONE_LIGHTS = {
     'R36 Ultra V1': TWO_LIGHTS,
     'R36 Ultra V2': TWO_LIGHTS,
+    'K36 Panel 1': TWO_LIGHTS,
+    'K36 Panel 4': TWO_LIGHTS,
+    'R36S-V12 EE clone Panel 1': TWO_LIGHTS,
 }
 CLONE_RED_LED = (0, 17, 0)     # the clone tree's red:status
 

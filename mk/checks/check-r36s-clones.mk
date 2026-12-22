@@ -7,7 +7,7 @@ CHECKS += check-r36s-clones
 #| the script that makes them; the card carries the clone tree and every overlay, boot-prelude.cmd's
 #| zy_clone= boots them, the installer's Clone boards are the same boards and the kernel has the
 #| amplifier's driver; the clone tree and its overlays name nothing for their one red LED, but the
-#| R36 Ultra's, which have a blue one too, on gpio0 PA0, name both and say the light goes dark (LED
+#| R36 Ultra's, the K36's and the EE clone's, which have a blue one too, on gpio0 PA0, name both and say the light goes dark (LED
 #| Lights' Off), which no tree or overlay of a genuine R36S says, and
 #| the Y3506 tree deletes the genuine light with its colours (no LED Lights Color there). Each
 #| board's sound, played from the files (the kernel's line boot-prelude.cmd
