@@ -307,6 +307,17 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 34px; }
 .cta .button { gap: 12px; padding-inline: 18px; }
 @container (max-width: 604px) { .cta .button { flex: 1 1 100%; justify-content: center; } }
+/* The hero's three: Download over the whole width, the other two under it.
+ * Under Download's words, how many times a card's image was downloaded: the
+ * line opens when the number is there, in the button's own height. */
+.hero .cta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 420px; }
+.hero .cta .button { white-space: nowrap; }
+.hero .cta .dl { grid-column: 1 / -1; justify-content: space-between; padding-block: 8px; line-height: 1.2; }
+.dl-count { display: grid; grid-template-rows: 1fr; font-size: 12px; font-weight: 400; transition: grid-template-rows 200ms var(--ease), opacity 200ms; }
+.dl-count > div { overflow: hidden; padding-top: 3px; opacity: .8; }
+.dl-count[hidden] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.dl-count[hidden] > div { padding-top: 0; }
+@media (prefers-reduced-motion: reduce) { .dl-count { transition: none; } }
 .button .label { font-size: inherit; line-height: inherit; }
 .button .mark { width: 24px; height: 24px; flex: none; display: block; fill: currentColor; }
 .button img.mark { width: 20px; height: 20px; image-rendering: pixelated; }
@@ -382,7 +393,7 @@ button.legend-item:hover .kg, .legend-item button:hover .kg { background: var(--
 .why-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .why-grid li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 16px; align-content: start; padding: 26px 26px 28px; border-radius: 22px; background: var(--surface); }
 .why-grid img { width: 40px; height: 40px; image-rendering: pixelated; grid-row: span 2; align-self: center; }
-.why-grid strong { font-size: 30px; line-height: 1.1; font-weight: 600; letter-spacing: -.05em; }
+.why-grid strong { font-size: min(30px, 7.5vw); line-height: 1.1; font-weight: 600; letter-spacing: -.05em; }
 .why-grid strong span { font-size: 19px; margin-left: 2px; }
 .why-grid h3 { font-size: 16px; color: var(--text-soft); letter-spacing: -.02em; }
 .why-grid p { grid-column: 1 / -1; margin-top: 14px; font-size: 14px; line-height: 1.6; color: var(--text-soft); }
@@ -473,6 +484,7 @@ a.join:hover { transform: translateY(-3px); }
 @media (max-width: 760px) {
   .cta { margin-top: 26px; gap: 10px; }
   .cta .button { flex: 1 1 100%; justify-content: center; }
+  .hero .cta { grid-template-columns: minmax(0, 1fr); max-width: none; }
   .news-line { font-size: 12px; margin-bottom: 22px; }
   .hero-fan { height: 340px; }
   .fan-item { left: calc(50% + var(--o, 0) * 26%); }

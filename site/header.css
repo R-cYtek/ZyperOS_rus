@@ -57,6 +57,13 @@
   .zy-site-header__toggle:not([hidden]) { display: flex; }
 }
 
+/* The menu starts shut, before header.js runs, so the page under it does not
+ * jump; without JavaScript its links stay in the page. */
+@media (max-width: 900px) and (scripting: enabled) {
+  .zy-site-header .zy-site-header__toggle[hidden] { display: flex !important; }
+  .zy-site-header__toggle[aria-expanded="false"] ~ .zy-site-header__links { display: none; }
+}
+
 /* GitHub and Discord: icons before Download; on a phone beside Menu, and in
  * the menu when even that is too narrow. Pixel art at whole pixels (20 px). */
 .zy-site-header__social { display: none; align-items: center; margin-left: auto; }

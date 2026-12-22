@@ -306,7 +306,7 @@
       el.textContent = k ? v.slice(0, -1) : v;
       if (k && el.tagName === 'STRONG') el.insertAdjacentHTML('beforeend', '<span>k</span>');
       else if (k) el.textContent = v;
-      el.closest('.count')?.removeAttribute('hidden');
+      el.closest('.count, .dl-count')?.removeAttribute('hidden');
     });
   }).catch(() => {});
 })();
