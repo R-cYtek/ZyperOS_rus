@@ -131,6 +131,33 @@ describe("updates by email never flood", () => {
     expect(box.sent[0].html).not.toContain('class="tick"');
     expect(box.sent[0].html).not.toContain("Waiting for your answer:");
   });
+  it("what Discord refuses goes by email to someone who has one, and never both ways", async () => {
+    const p = await person("rui", { email: "r@example.com" }), q = await person("ana"), id = await request({ title: "Volume resets", status: "accepted" });
+    await ident(p, "discord", "222222222222222222"); await ident(q, "discord", "333333333333333333");
+    await say(id, "First.", p); await tick();
+    expect([dms.length, box.sent.length]).toEqual([1, 0]);
+    dmFail = true;
+    await say(id, "Second.", p); await say(id, "Third.", p); await say(id, "Third.", q);
+    await tick();
+    expect(box.sent.map(m => m.to)).toEqual(["r@example.com"]);
+    expect(box.sent[0].text).toContain("Second.");
+    expect(box.sent[0].text).toContain("Third.");
+    expect(box.sent[0].text).not.toContain("First.");
+    await tick(E(), LATER + 6 * H);
+    expect(box.sent).toHaveLength(1);
+    // Open again before the email went: Discord has it, the email does not
+    await say(id, "Fourth.", p); dmFail = false; await say(id, "Fifth.", p);
+    expect(dms.slice(1).map(d => d.content.split("\n")[0])).toEqual(["Fourth.", "Fifth."]);
+    await tick(E(), LATER + 12 * H);
+    expect(box.sent).toHaveLength(1);
+  });
+  it("no answer from Discord in time is not told twice", async () => {
+    const p = await person("rui", { email: "r@example.com" }), id = await request({ title: "Volume resets", status: "accepted" });
+    await ident(p, "discord", "222222222222222222");
+    globalThis.fetch.mockImplementation(async () => { throw new Error("timeout"); });
+    await say(id, "First.", p); await tick();
+    expect(box.sent).toHaveLength(0);
+  });
   it("lists eight posts and says how many more", async () => {
     const p = await mailer("dario", "d@example.com");
     for (let i = 0; i < 10; i++) await say(await request({ title: "Post " + i, status: "accepted" }), "Accepted.", p);

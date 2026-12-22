@@ -3,7 +3,8 @@
 Bugs and ideas for ZyperOS, at https://zyperos.com/board. Anyone reads it.
 People sign in with Discord, Google or Apple (no password) to post, vote,
 comment and follow; developers sign in with GitHub to claim work. Someone
-with no Discord hears of updates by email, through Resend (`RESEND_KEY`).
+with no Discord, or whose Discord refuses the message, hears of updates by
+email, through Resend (`RESEND_KEY`).
 Updates wait 10 minutes to be joined and a person gets one email in 6 hours at
 most. Signing in by email goes the same way, at most 40 links a day; with no
 `RESEND_KEY` both need `SEND_EMAIL` "on" (Cloudflare's Email Service). A new

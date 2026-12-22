@@ -58,8 +58,9 @@ export async function heardBy(db, personId) {
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
 // Send each person's unsent updates once, on Discord. A message that cannot go
-// (no email, Discord refuses, messages off) stays on the bell and is never
-// tried again; one for an email waits for mailUpdates() to join it with others.
+// (no email, messages off) stays on the bell and is never tried again; one for
+// an email, or one Discord refuses to someone who has an email, waits for
+// mailUpdates() to join it with others.
 // updates.sent: 0 waits, 1 is done, a time is when an email took it.
 export async function deliver(env, personIds) {
   const db = env.DB;
@@ -70,9 +71,16 @@ export async function deliver(env, personIds) {
     if (!rows.length) continue;
     await db.prepare(`UPDATE updates SET sent = 1 WHERE person_id = ? AND id IN (${rows.map(() => "?").join(",")})`).bind(pid, ...rows.map(r => r.id)).run();
     if (!p || !p.discord) continue;
-    for (const u of rows) {
-      try { await discordMessage(env, p.discord, `${plain(trStored(u.text, okLang(p.lang)))}\n${env.ORIGIN}/board/${u.request_id}`); }
+    for (const [i, u] of rows.entries()) {
+      let said = true;
+      try { said = await discordMessage(env, p.discord, `${plain(trStored(u.text, okLang(p.lang)))}\n${env.ORIGIN}/board/${u.request_id}`); }
       catch (e) { console.error("update", u.id, "not sent:", e.message); }
+      if (said) continue;
+      // Discord would not take it (their messages are closed): this one and the
+      // ones after it wait for an email, when there is an address for one
+      const left = rows.slice(i).map(r => r.id);
+      if (p.email && mailOn(env)) await db.prepare(`UPDATE updates SET sent = 0 WHERE id IN (${left.map(() => "?").join(",")})`).bind(...left).run();
+      break;
     }
   }
 }
@@ -95,7 +103,7 @@ export async function mailUpdates(env, at = now()) {
     HAVING MIN(created_at) <= ? AND (SELECT MAX(sent) FROM updates u WHERE u.person_id = w.person_id) <= ?
     ORDER BY MIN(created_at) LIMIT ?`).bind(at - GATHER, at - APART, A_TICK).all()).results;
   for (const { id: pid } of due) {
-    const p = await personToTell(db, pid), mine = p && !p.discord && p.email;
+    const p = await personToTell(db, pid), mine = p && p.email;
     // Taken before it goes, so two ticks never send it twice
     const taken = new Set((await db.prepare("UPDATE updates SET sent = ? WHERE person_id = ? AND sent = 0 RETURNING id").bind(mine ? at : 1, pid).all()).results.map(r => r.id));
     if (!mine || !taken.size) continue;
@@ -174,14 +182,18 @@ function askWords(u, code) {
 // Names are people's own text: in Zyper's messages they stay plain, never a link
 const plain = s => s.replace(/[\\*_~`|>[\]()#-]/g, c => "\\" + c).replace(/:\/\//g, ":​//").replace(/\b(www)\./gi, "$1​.");
 
+// True when Discord took it, false when it answered that it did not; no answer
+// in time throws, as it may have arrived
 async function discordMessage(env, userId, content) {
   const h = { Authorization: "Bot " + env.DISCORD_TOKEN, "content-type": "application/json" };
   const signal = () => AbortSignal.timeout(Number(env.DISCORD_TIMEOUT_MS) || 5000);
   const ch = await fetch("https://discord.com/api/v10/users/@me/channels", { method: "POST", headers: h, body: JSON.stringify({ recipient_id: userId }), signal: signal() });
-  if (!ch.ok) return;
+  if (!ch.ok) return refused(ch);
   const { id } = await ch.json();
-  await fetch(`https://discord.com/api/v10/channels/${id}/messages`, { method: "POST", headers: h, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }), signal: signal() });
+  const m = await fetch(`https://discord.com/api/v10/channels/${id}/messages`, { method: "POST", headers: h, body: JSON.stringify({ content, allowed_mentions: { parse: [] } }), signal: signal() });
+  return m.ok || refused(m);
 }
+const refused = r => { console.log("Discord refused a message:", r.status); return false; };
 
 export async function updatesPage(req, env) {
   const p = await currentPerson(req, env);
