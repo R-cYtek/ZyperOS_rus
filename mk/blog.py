@@ -17,7 +17,9 @@ the page's address, https://zyperos.com/blog/<slug>/. The keys:
     related      optional: up to three slugs for Read next, comma-separated
     weight       optional: lower comes first among posts of the same day (50)
     device       optional: the handheld a guide is for, an id in site/devices.json
-                 (pixel2); its side box points to that handheld's install guide
+                 (pixel2); its side box points to that handheld's install guide.
+                 A post with none is for every handheld: its side box points
+                 to the download page and the handhelds' hub
 
 In the article, the first paragraph is the lead, and the ZyperOS box goes
 after it. Every <h2> is a line in On this page. An <img src="/img/NAME.png">
@@ -74,14 +76,28 @@ import blog_i18n  # noqa: E402 (beside this file; python3's standard library onl
 
 SRC = ROOT / "site" / "blog"
 SHOTS = ROOT / "res" / "readme"
+# The lockups every page's header shows: ZyperOS's own, beside the screenshots
+# in /img/ but kept in design/brand
+BRAND = {"lockup": ROOT / "design" / "brand" / "lockup.png",
+         "lockup-light": ROOT / "design" / "brand" / "lockup-light.png",
+         # the Board's card (design/tools/site-art.sh), its post's picture
+         "board-card": ROOT / "design" / "brand" / "board-card.png"}
+# the Board's five steps of an item, drawn on cells (design/tools/export.py)
+BRAND.update({"board-step-" + s: ROOT / "design" / "export" / "web" / "things" / ("step-%s.png" % s)
+              for s in ("new", "board", "progress", "test", "released")})
+
+
+def shot(name):
+    """A picture by name: ZyperOS's own from design/brand, else a screenshot"""
+    return BRAND.get(name) or SHOTS / (name + ".png")
 SITE = "https://zyperos.com"
 AUTHOR = {"@type": "Person", "@id": SITE + "/#tarik", "name": "Tarik Caramanico", "url": "https://github.com/tarikbc"}
 TOPICS = {"compare": ("Comparison", "Comparisons"), "guide": ("Guide", "Guides"), "story": ("Story", "Stories")}
 REQUIRED = ("title", "description", "summary", "topic", "published", "updated", "image", "image_alt")
 TITLE_MAX, DESC_MAX = 60, 155
-INDEX_TITLE = "GKD Pixel 2 and R36S Guides and Comparisons | ZyperOS Blog"
-INDEX_DESC = ("Guides and firmware comparisons for the GKD Pixel 2, and installing on the R36S: Wi-Fi, "
-              "adding games, PortMaster, box art, and how ZyperOS compares.")
+INDEX_TITLE = "Guides for the R36S, TrimUI and GKD Pixel 2 | ZyperOS Blog"
+INDEX_DESC = ("Guides for ZyperOS on the R36S family, TrimUI and the GKD Pixel 2: installing, Wi-Fi, "
+              "adding games, Sync, PortMaster, box art, and how it compares.")
 
 TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>'
@@ -154,7 +170,7 @@ def parse(path):
             raise Fail("%s: no %s" % (path.name, key))
     if meta["topic"] not in TOPICS:
         raise Fail("%s: unknown topic %s" % (path.name, meta["topic"]))
-    if not (SHOTS / (meta["image"] + ".png")).is_file():
+    if not shot(meta["image"]).is_file():
         raise Fail("%s: no res/readme/%s.png" % (path.name, meta["image"]))
     if meta.get("device") and meta["device"] not in INSTALL:
         raise Fail("%s: device %s has no install guide in INSTALL" % (path.name, meta["device"]))
@@ -240,7 +256,7 @@ def images(body, used):
         name = src.group(1)
         if "/" in name and name.split("/")[0] not in captures() or name.count("/") > 1:
             raise Fail("/img/%s.png: screenshots are light theme, from res/readme/ itself or a handheld's captures" % name)
-        path = SHOTS / (name + ".png")
+        path = shot(name)
         if not path.is_file():
             raise Fail("no res/readme/%s.png" % name)
         if not re.search(r'\balt="', tag):
@@ -384,7 +400,7 @@ ZMINI = """<div class="zmini">
   <img src="/img/zyper.svg" width="60" height="58" alt="">
   <b>ZyperOS</b>
   <p>{ready}</p>
-  <a class="btn go" href="/blog/{install}">{guide}</a>{page}
+  <a class="btn go" href="{install}">{guide}</a>{page}
 </div>"""
 
 # Each handheld's install guide, for the side box of a post with that device
@@ -399,13 +415,17 @@ def handhelds():
 
 
 def zmini(post, I):
-    device = post.get("device") or "pixel2"
+    device = post.get("device")
+    if not device:
+        return ZMINI.format(ready=I.tr("Ready to start? Install ZyperOS on your handheld."), install="/download/",
+                            guide=I.tr("Download"),
+                            page='\n  <a href="/handhelds/">%s</a>' % I.tr("The handhelds ZyperOS runs on"))
     card = og_card(device, I)
     short = esc(handhelds()[device][1])
     link = ""
     if card[0] != OG[0]:
         link = '\n  <a href="/handhelds/%s/">%s</a>' % (card[0][4:-4], I.tr("What works on the {short}", short=short))
-    return ZMINI.format(ready=I.tr("Ready to start? Install ZyperOS on your {short}.", short=short), install=INSTALL[device],
+    return ZMINI.format(ready=I.tr("Ready to start? Install ZyperOS on your {short}.", short=short), install="/blog/" + INSTALL[device],
                         guide=I.tr("Installation guide"), page=link)
 
 
@@ -509,13 +529,13 @@ def render_index(posts, assets, I):
     url = I.url("/blog/")
     cards = []
     for i, p in enumerate(posts):
-        w, h = png_size(SHOTS / (p["image"] + ".png"))
+        w, h = png_size(shot(p["image"]))
         lazy = "" if i < 3 else ' loading="lazy"'
         fit = ' class="image-contain"' if p.get("image_fit") == "contain" else ""
         cards.append('<li data-topic="%s"><a class="card" href="/blog/%s/"><img src="/img/%s.png?v=%s" width="%d" height="%d" alt=""%s%s decoding="async">'
                      '<span class="topic">%s</span><b>%s</b><span class="soft">%s</span>'
                      '<span class="meta"><time datetime="%s">%s</time></span></a></li>'
-                     % (p["topic"], p["slug"], p["image"], version(SHOTS / (p["image"] + ".png")), w, h, fit, lazy, topic(p["topic"], I), esc(p["title"]),
+                     % (p["topic"], p["slug"], p["image"], version(shot(p["image"])), w, h, fit, lazy, topic(p["topic"], I), esc(p["title"]),
                         esc(p["summary"]), p["published"], I.day(p["published"])))
     chips = '<button type="button" data-topic="all" aria-pressed="true">%s</button>' % I.tr("All") + "".join(
         '<button type="button" data-topic="%s" aria-pressed="false">%s</button>' % (t, topic(t, I, many=True)) for t in TOPICS)
@@ -541,8 +561,8 @@ def render_index(posts, assets, I):
 </main>
 <script>document.querySelector(".chips").hidden = false;</script>
 """.format(chips=chips, cards="\n".join(cards), show=esc(I.tr("Show")),
-           h1=I.tr("Guides and comparisons for the GKD Pixel 2 and the R36S"),
-           soft=I.tr("How to set up the GKD Pixel 2 and the R36S, and how ZyperOS compares with the other systems for the Pixel 2, with a source for every claim about them."))
+           h1=I.tr("Guides and comparisons for every handheld ZyperOS runs on"),
+           soft=I.tr("How to set up ZyperOS on your handheld, and how it compares with the other systems for it, with a source for every claim about them."))
     return I.links(page) + footer(I, "/blog/")
 
 
@@ -935,7 +955,7 @@ def render_sitemap(posts, home_day, pages=()):
     languages: mk/site_i18n.py writes them; the blog's and the handhelds': here)"""
     langs = blog_i18n.languages()
     urls = [(L.url("/"), home_day) for L in langs]
-    urls += [(SITE + "/tip/", home_day), (SITE + "/download/", home_day)]
+    urls += [(SITE + "/tip/", home_day)] + [(L.url("/download/"), home_day) for L in langs]
     for L in langs:
         urls += [(L.url("/blog/"), max(p["updated"] for p in posts))]
         urls += [(L.url("/blog/%s/" % p["slug"]), p["updated"]) for p in posts]
@@ -1134,7 +1154,7 @@ def render_all(home_day=None):
         raise Fail("no posts in site/blog/")
     pages = load_handhelds(posts)
     assets = {"css": version(ROOT / "site" / "blog.css"), "js": version(ROOT / "site" / "blog.js")}
-    used = {p["image"] for p in posts} | {"lockup", "lockup-light"}
+    used = {p["image"] for p in posts} | set(BRAND)
     files = {}
     for I in blog_i18n.languages():
         at = I.dir + "/" if I.dir else ""
@@ -1162,7 +1182,9 @@ def build(out, home_day):
     if download.is_file():
         rel, note = release(), ""
         if rel.get("candidate"):
-            note = ('<p class="release-candidate">ZyperOS %s is in testing. Its release candidate, with its own ZyperOS '
+            # English on every language's download page (translate="no", left out
+            # of mk/site_i18n.py's texts): it is there only while a release is in testing
+            note = ('<p class="release-candidate" translate="no">ZyperOS %s is in testing. Its release candidate, with its own ZyperOS '
                     'Installer and card images, is on <a href="%s">the releases page</a>, and a handheld on ZyperOS gets it '
                     'from <strong>MENU &gt; System Update</strong> with <strong>MENU &gt; System &gt; Update Channel</strong> '
                     'on Test.</p>' % (rel["candidate"], RELEASES))
@@ -1175,7 +1197,7 @@ def build(out, home_day):
         dest = out / "img" / (name + ".png")
         if not dest.exists():
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(SHOTS / (name + ".png"), dest)
+            shutil.copyfile(shot(name), dest)
     llms = out / "llms.txt"
     if llms.exists():
         top = llms.read_text(encoding="utf-8").rstrip("\n") + "\n"

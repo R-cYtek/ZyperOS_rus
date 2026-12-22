@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write zyperos.com's home page in each of ZyperOS's languages.
+"""Write zyperos.com's home page, and its download page, in each of ZyperOS's languages.
 
 python3 mk/site_i18n.py --out OUT          the pages, from OUT/index.html
 python3 mk/site_i18n.py --out OUT --check  what a language lacks or keeps unused
@@ -26,6 +26,12 @@ links to its own sections, hreflang links to every language (on the English
 page too), and the language list (<!--i18n:languages-->). A text with no
 translation stays English on the page; --check (and mk/blog.py --check)
 fails on it, and on a translation no text uses any more.
+
+The download page (PAGES) is in each language too, at /<dir>/download/, from
+its own table, site/i18n/download/<code>.json, and the t() words of
+downloads.js and header.js. Its links are texts of their own, so a
+download's address (which names its release) is in none, and the release it
+offers is {version} in its texts: a new release needs no new translation.
 """
 import argparse
 import html
@@ -45,7 +51,10 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 ATTRS = ("alt", "aria-label", "title", "placeholder")
 META = {"description", "og:title", "og:description", "og:image:alt", "twitter:title", "twitter:description", "twitter:image:alt"}
 SCRIPTS = ("landing.js", "hero.js", "player-two.js", "music.js", "header.js")
-WORDS = re.compile(r"""\bt\((['"])((?:\\.|(?!\1).)*)\1\)""")
+# t('...') in SCRIPTS: an escape, or any other character that is not the quote;
+# [^\\] keeps a backslash to the escape alone, so a run of them cannot be split
+# two ways (which backtracked exponentially on a string that never closes)
+WORDS = re.compile(r"""\bt\((['"])((?:\\.|(?!\1)[^\\])*)\1\s*[,)]""")
 
 
 def fail(message):
@@ -112,16 +121,16 @@ class Tree(HTMLParser):
         self._text(f"&#{name};")
 
 
-def inline_only(node):
+def inline_only(node, inline=INLINE):
     for c in node["children"]:
         if c["tag"] == "#text":
             continue
-        if c["tag"] in SKIP or c["tag"] not in INLINE or not inline_only(c):
+        if c["tag"] in SKIP or c["tag"] not in inline or not inline_only(c, inline):
             return False
     return True
 
 
-def segments(page, skip=SKIP):
+def segments(page, skip=SKIP, inline=INLINE):
     """Every text of the page: (kind, start, end, English) by its place. A
     post's article leaves its <pre> out too (mk/blog_i18n.py): a command
     reads the same in every language."""
@@ -146,7 +155,7 @@ def segments(page, skip=SKIP):
             return
         if node["tag"] != "#root":
             attrs(node)
-        if node["tag"] not in ("#root", "#text") and node["children"] and inline_only(node):
+        if node["tag"] not in ("#root", "#text") and node["children"] and inline_only(node, inline):
             inner = page[node["open_end"]:node["close_start"]]
             if letters(inner):
                 lead = len(inner) - len(inner.lstrip())
@@ -176,9 +185,14 @@ def device_texts(data):
         yield from (v for v in d.get("alts", {}).values() if v)
 
 
-def script_words():
+# Pages beside the home page in every language too: /<dir>/<name>/, each from
+# its own table, site/i18n/<name>/<code>.json, with the t() words of its scripts
+PAGES = {"download": ("downloads.js", "header.js")}
+
+
+def script_words(names=SCRIPTS):
     words = []
-    for name in SCRIPTS:
+    for name in names:
         f = ROOT / "site" / name
         if f.is_file():
             for m in WORDS.finditer(f.read_text(encoding="utf-8")):
@@ -268,17 +282,49 @@ def source_texts(page):
     return out
 
 
-def say_all(page, words, skip=SKIP):
+def say_all(page, words, skip=SKIP, inline=INLINE):
     """page with every text that has a translation in words put in its place,
     and the set of texts that have none (they stay English)"""
     missing, out = set(), page
-    for kind, start, end, english in sorted(segments(page, skip), key=lambda s: s[1], reverse=True):
+    for kind, start, end, english in sorted(segments(page, skip, inline), key=lambda s: s[1], reverse=True):
         k = key(english)
         if words.get(k):
             out = out[:start] + (html.escape(words[k], quote=True) if kind == "attr" else words[k]) + out[end:]
         else:
             missing.add(k)
     return out, missing
+
+
+# A page of PAGES: a link is a text of its own (a download's address names
+# its release), and the release it offers is {version} in its texts, so a
+# new release needs no new translation
+PAGE_INLINE = INLINE - {"a"}
+RELEASE = re.compile(r"data-download-version>([^<]+)<")
+
+
+def release_of(page):
+    m = RELEASE.search(page)
+    return m.group(1).strip() if m else None
+
+
+def unversioned(text, version):
+    return text.replace(version, "{version}") if version else text
+
+
+def page_texts(page, name):
+    """A page of PAGES: every text of it, and its scripts' words"""
+    version = release_of(page)
+    seen, out = set(), []
+    for t in [unversioned(key(seg[3]), version) for seg in segments(page, inline=PAGE_INLINE)] + script_words(PAGES[name]):
+        if t and t not in seen:
+            seen.add(t)
+            out.append(t)
+    return out
+
+
+def page_table(name, code):
+    f = DATA / name / f"{code}.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
 
 
 def table(code):
@@ -385,7 +431,68 @@ def translate(page, lang):
     return out, missing
 
 
+def page_build(out, name):
+    """A page of PAGES in every language: English at /<name>/, each other
+    one at /<dir>/<name>/, from the English page as it is served, with its
+    hreflang links, its globe to the page in each language, its own links
+    (the blog, the handhelds, the home page) in its language, its scripts'
+    words, and the page itself as a WebPage in its language"""
+    f = out / name / "index.html"
+    english = f.read_text(encoding="utf-8")
+    hrefs = {L["code"]: f"{home(L)}{name}/" for L in LANGS}
+    version = release_of(english)
+    canonical = re.search(r'<link rel="canonical" href="[^"]*">', english)
+    if not canonical:
+        fail(f"/{name}/ has no canonical link")
+    english = english[:canonical.end()] + "\n" + alternates(hrefs) + english[canonical.end():]
+    gaps = {}
+    for lang in LANGS:
+        here = hrefs[lang["code"]]
+        url = SITE + here
+        said_table = {} if not lang["dir"] else page_table(name, lang["code"])
+        # The page's texts with this release in them; its scripts' words keep their {version}
+        words = {unversioned_back(k, version): unversioned_back(v, version) for k, v in said_table.items()}
+        page = english
+        if lang["dir"]:
+            page, missing = say_all(page, words, inline=PAGE_INLINE)
+            gaps[lang["code"]] = len(missing)
+            prefix = "/" + lang["dir"]
+            page = re.sub(r'\b(href|action)="/(blog|handhelds|download)/', rf'\1="{prefix}/\2/', page)
+            page = re.sub(r'\bhref="/(#[^"]*)?"', lambda m: f'href="{prefix}/{m.group(1) or ""}"', page)
+            page = page.replace('<html lang="en"', f'<html lang="{lang["hreflang"]}"', 1)
+            page = re.sub(r'(<link rel="canonical" href=")[^"]*(")', rf"\g<1>{url}\2", page, count=1)
+            page = re.sub(r'(<meta property="og:url" content=")[^"]*(")', rf"\g<1>{url}\2", page, count=1)
+            said = {w: said_table[w] for w in script_words(PAGES[name]) if said_table.get(w)}
+            said_json = json.dumps(said, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+            page = page.replace("</head>", f'<script type="application/json" id="page-words">{said_json}</script>\n</head>', 1)
+        if '<meta property="og:locale"' not in page:
+            page = re.sub(r'(<meta property="og:url" content="[^"]*">)', rf'\1\n<meta property="og:locale" content="{lang["og"]}">', page, count=1)
+        word = table(lang["code"]).get("Language") if lang["dir"] else "Language"
+        page = LANG_MENU.sub(lambda m: lang_menu(lang["code"], hrefs, word or "Language"), page, count=1)
+        title = re.search(r"<title>(.*?)</title>", page, re.S)
+        desc = re.search(r'<meta name="description" content="([^"]*)"', page)
+        data = {"@context": "https://schema.org", "@graph": [{
+            "@type": "WebPage", "@id": f"{url}#webpage", "url": url,
+            "name": html.unescape(title.group(1).strip()) if title else "ZyperOS",
+            "description": html.unescape(desc.group(1)) if desc else "",
+            "inLanguage": lang["hreflang"], "isPartOf": {"@id": f"{SITE}/#website"},
+            "about": {"@id": f"{SITE}/#software"}}]}
+        ld = json.dumps(data, ensure_ascii=False, indent=1).replace("</", "<\\/")
+        page = page.replace("</head>", f'<script type="application/ld+json">\n{ld}\n</script>\n</head>', 1)
+        target = out / lang["dir"] / name if lang["dir"] else out / name
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "index.html").write_text(page, encoding="utf-8")
+    gap = ", ".join(f"{c} {n} untranslated" for c, n in gaps.items() if n)
+    print(f"i18n: /{name}/ in {len(LANGS)} languages" + (f" ({gap}, shown in English)" if gap else ""))
+
+
+def unversioned_back(text, version):
+    return text.replace("{version}", version) if version else text
+
+
 def build(out):
+    for name in PAGES:
+        page_build(out, name)
     index = out / "index.html"
     english = index.read_text(encoding="utf-8")
     lines = {}
@@ -402,11 +509,34 @@ def build(out):
     print(f"i18n: {len(LANGS)} languages" + (f" ({gaps}, shown in English)" if gaps else ""))
 
 
+def page_check(out, name):
+    """The same for a page of PAGES, from its table site/i18n/<name>/<code>.json"""
+    english = (out / name / "index.html").read_text(encoding="utf-8")
+    texts = set(page_texts(english, name))
+    problems = []
+    for lang in LANGS[1:]:
+        words = page_table(name, lang["code"])
+        rel = f"site/i18n/{name}/{lang['code']}.json"
+        lacks = sorted(t for t in texts if not words.get(t))
+        unused = sorted(w for w in words if w not in texts)
+        tags = lambda t: sorted(re.findall(r"<[^>]+>", t))
+        changed = [t for t in texts if words.get(t) and tags(t) != tags(words[t])]
+        if lacks:
+            problems.append(f"{rel} lacks {len(lacks)}: " + " | ".join(t[:60] for t in lacks[:5]))
+        if unused:
+            problems.append(f"{rel} keeps {len(unused)} no text uses: " + " | ".join(t[:60] for t in unused[:5]))
+        if changed:
+            problems.append(f"{rel} changes the marks of {len(changed)}: " + " | ".join(t[:60] for t in changed[:5]))
+        if not (out / lang["dir"] / name / "index.html").is_file():
+            problems.append(f"no /{lang['dir']}/{name}/ page in the build")
+    return problems
+
+
 def check(out):
     """What each language lacks, and what it keeps that no text uses"""
     english = (out / "index.html").read_text(encoding="utf-8")
     texts = set(source_texts(english))
-    problems = []
+    problems = [p for name in PAGES for p in page_check(out, name)]
     for lang in LANGS[1:]:
         words = table(lang["code"])
         lacks = sorted(t for t in texts if not words.get(t))
