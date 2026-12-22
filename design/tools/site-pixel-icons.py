@@ -6,7 +6,8 @@ outline in a dark shade of the icon's own colour. The padlock is the kit's
 own, reviewed for the videos; the microSD card is the kit's with a faint
 circuit in place of its lime label. Each icon is written at
 4 video pixels an art pixel, site/pixel/icons/<name>.png, and the page shows
-it at half that size.
+it at half that size. Zyper running (site/pixel/zyper-run.png) is the launcher's
+loading frames in one strip.
 
     python3 design/tools/site-pixel-icons.py [--sheet OUT.png]
 
@@ -304,6 +305,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for name, (grid, pal) in ICONS.items():
         draw(rows_of(grid), pal, 4).save(out / f"{name}.png")
+    # Zyper running, the tip page's: the launcher's own loading frames, side by side
+    frames = [Image.open(f).convert("RGBA") for f in sorted((ROOT / "design/illustrations/loading").glob("zyper-*.png"))]
+    w, h = frames[0].size
+    strip = Image.new("RGBA", (w * len(frames), h))
+    for i, f in enumerate(frames):
+        strip.paste(f, (i * w, 0))
+    strip.save(out.parent / "zyper-run.png", optimize=True)
     if a.sheet:
         cell, q = 200, 8
         names = list(ICONS)

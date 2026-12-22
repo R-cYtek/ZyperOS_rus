@@ -188,7 +188,7 @@ def device_texts(data):
 
 # Pages beside the home page in every language too: /<dir>/<name>/, each from
 # its own table, site/i18n/<name>/<code>.json, with the t() words of its scripts
-PAGES = {"download": ("downloads.js", "header.js")}
+PAGES = {"download": ("downloads.js", "header.js"), "tip": ("tip.js", "header.js")}
 # The parts of the site with an address in every language: a page's links to
 # them, and its header's, stay in its language
 LOCAL = "|".join(["blog", "handhelds", *PAGES])
