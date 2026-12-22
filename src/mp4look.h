@@ -4,9 +4,10 @@
 
 /* MP4's Player Looks (DESIGN.md 11.64, my picks in the Sound lab,
  * 2026-11-19): how Now Playing draws a song. Cover, the album's cover
- * large, is the default and was the only one; the others are drawn by
+ * large, was the only one; the others are drawn by
  * src/nowplaying_looks.c from what this holds, which is the part with no
  * SDL in it, so tools/mp4look-check.c can hold the motion to its numbers.
+ * Cassette is the default since 1.1.3: MP4L_DEFAULT.
  *
  * The bars are the sound (src/mp4d/bands.h): 32 bands from the daemon, 30
  * times a second, each bar the loudest of the bands under it. A bar rises at
@@ -27,9 +28,13 @@ typedef enum {
 	MP4L_COUNT
 } mp4l_id;
 
+/* The look a card has until it says another, and for a word no longer
+ * known */
+#define MP4L_DEFAULT MP4L_CASSETTE
+
 /* The setting's word for a look ("cover", "classic", ...), kept as a word
  * so the list's order can change without a card's choice moving; and back,
- * Cover for one it does not know */
+ * MP4L_DEFAULT for one it does not know */
 const char *mp4l_key(mp4l_id id);
 mp4l_id     mp4l_from_key(const char *key);
 

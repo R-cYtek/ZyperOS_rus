@@ -49,11 +49,12 @@ int main(void)
 
 	memset(full, 255, sizeof full);
 
-	/* The words: each look's, round; one nobody knows is Cover */
+	/* The words: each look's, round; one nobody knows is the default, Cassette */
 	for (look = 0; look < MP4L_COUNT; look++)
 		if ((int)mp4l_from_key(mp4l_key((mp4l_id)look)) != look) fail("a look's word back", look, look);
-	if (mp4l_from_key("tape-deck") != MP4L_COVER || mp4l_from_key(NULL) != MP4L_COVER)
-		fail("an unknown word is Cover", 1, 0);
+	if (MP4L_DEFAULT != MP4L_CASSETTE) fail("the default look is Cassette", MP4L_DEFAULT, MP4L_CASSETTE);
+	if (mp4l_from_key("tape-deck") != MP4L_DEFAULT || mp4l_from_key(NULL) != MP4L_DEFAULT)
+		fail("an unknown word is the default", 1, 0);
 	if (mp4l_bars(MP4L_COVER) != 0) fail("Cover has bars", mp4l_bars(MP4L_COVER), 0);
 	if (mp4l_bars(MP4L_SPECTRUM) != 32) fail("Spectrum's bars", mp4l_bars(MP4L_SPECTRUM), 32);
 

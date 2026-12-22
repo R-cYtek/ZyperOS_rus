@@ -469,7 +469,7 @@ EXTRA = {
     # its Album Art row, under the fold since Repeat and Equalizer (opened, it
     # asks MusicBrainz, which no shot can hold still)
     "mp4-menu-art": ("media", "MP4", ["--screen", "games", "--menu", "Album Art"]),
-    "mp4-locked": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked"]),
+    "mp4-locked": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--np-look", "cover", "--locked"]),
     # ...with music playing: how to turn off, POWER held, under how to unlock
     "mp4-locked-music": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked-music"]),
     # MENU+L2's lock on any screen (src/menukeys_screen.h), its unlock held

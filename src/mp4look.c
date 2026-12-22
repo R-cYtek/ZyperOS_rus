@@ -33,7 +33,7 @@ mp4l_id mp4l_from_key(const char *key)
 
 	for (i = 0; key && i < MP4L_COUNT; i++)
 		if (!strcmp(key, LOOKS[i].key)) return (mp4l_id)i;
-	return MP4L_COVER;
+	return MP4L_DEFAULT;
 }
 
 int mp4l_bars(mp4l_id id)

@@ -1377,7 +1377,7 @@ vi = Giao diện trình phát
 ko = 플레이어 모양
 
 [sysmenu.look_cover]
-note = Player Look's first choice and the default: the album's cover large beside the song, as Now Playing always was. Begun with a capital
+note = Player Look's first choice: the album's cover large beside the song, as Now Playing always was. Begun with a capital
 en = Cover
 zh-Hans = 封面
 es = Portada

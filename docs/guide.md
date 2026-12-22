@@ -2662,7 +2662,7 @@ playing.
 **Shuffle All** plays every song on the card in a random order.
 
 **Player Look** changes how Now Playing shows a song: **Cover**, the album's
-cover large, as it always was; **Cassette**, a pixel-art tape that fills the screen, whose reels turn with the
+cover large; **Cassette**, the look a new card starts with, a pixel-art tape that fills the screen, whose reels turn with the
 song through its window, the next song rewinding it, the song and the album
 on its label; **Vinyl**, a record in the cover's color turning at 33⅓ with
 the cover as its label, its rings the album's songs and the tonearm's needle

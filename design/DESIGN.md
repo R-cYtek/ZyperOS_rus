@@ -3213,9 +3213,8 @@ keyed by the file, not the tag, and keep their names.
   16:9 under the header's band (the clock, the title in its row, the marks)
   on **ground**, the same size in every language; over its foot, on
   **surface** at 92%, the bar with the time played and the time left at its
-  two ends on one row, and the keys under it on every screen's foot. The band
-  is as tall as the keys need: a language whose words take a second row
-  makes it taller, never the picture smaller. The controls come up on any
+  two ends on one row, and the keys under it on every screen's foot, one row
+  in every language (below). The controls come up on any
   key, which also does what it does (the first press too, as a remote's
   would), stay for **hold-controls** after the last press and for as long
   as it is paused, in over **quick** and out over **fade-out**. Y turns
@@ -3263,10 +3262,12 @@ keyed by the file, not the tag, and keep their names.
   1440x1080 at 24 fps, 1280x720 at 60 and 1920x1080 at 30; 1920x1080 at 60
   is too big.
   The keys are hints as the shelves draw them (`page_hint`: a glyph and a word,
-  **chrome** type, **text-soft**), from x 64 to 960 with the room shared out, and
-  on a second row above where a language's words need it, never cut: A, B,
+  **chrome** type, **text-soft**), from x 64 to 960 with the room shared out, on
+  one row in every language, no hint cut: A, B,
   X, L1/R1 (a folder of more than one), the d-pad with its sides lit
-  (11.4). Now Playing's music view keeps Y (its mode or a book's speed).
+  (11.4). Where a language's words do not fit the row, B's Back leaves it,
+  which every screen has, then the last hint, the least needed
+  (`keyhints_one_row`, since 1.1.3; a second row before). Now Playing's music view keeps Y (its mode or a book's speed).
   The picture is drawn under the screen at the panel's own resolution
   (plat_video_under), so nothing scales it twice. A video keeps its place
   as a book does, per file; none is kept in its first or last minute.
@@ -9908,9 +9909,9 @@ Diatom and in the launcher's hash, and is not done.
 
 **Player Look**, in MP4's MENU on the music shelf (and on All when the card
 has songs) under Shuffle All, is how Now Playing shows a song
-(src/mp4look.h, src/nowplaying_looks.c). **Cover**, the cover large as it
-always was, is the default; **Cassette**, **Vinyl**, **Classic** and
-**Spectrum** beside it. A opens the list, its picture the look under the
+(src/mp4look.h, src/nowplaying_looks.c). **Cassette** is the default
+(`MP4L_DEFAULT`, since 1.1.3; Cover before); **Cover**, the cover large as
+it always was, **Vinyl**, **Classic** and **Spectrum** beside it. A opens the list, its picture the look under the
 cursor playing (src/ds/preview.h's column): Now Playing drawn whole at the
 screen's size into a texture, halved, then drawn into the box - the song
 that plays, or with none the shelf's album's first song in show, its clock

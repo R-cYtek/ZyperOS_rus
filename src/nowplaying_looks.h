@@ -4,8 +4,8 @@
 
 /* MP4's Player Looks drawn (DESIGN.md 11.64): Now Playing as the look MENU >
  * Player Look has on, for music. The looks and their motion are
- * src/mp4look.h's; Cover, the default, is src/nowplaying_screen.c's np_draw
- * as it always was. */
+ * src/mp4look.h's; Cover is src/nowplaying_screen.c's np_draw as it always
+ * was. */
 #include "app.h"
 #include "keyhints.h"
 #include "mp4look.h"
@@ -13,7 +13,7 @@
 
 #include <stdbool.h>
 
-/* The look that is on (the setting mp4.look, Cover until it is changed),
+/* The look that is on (the setting mp4.look, MP4L_DEFAULT until it is changed),
  * and setting it */
 mp4l_id np_look(void);
 void    np_look_set(mp4l_id id);

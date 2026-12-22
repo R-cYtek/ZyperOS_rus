@@ -752,7 +752,9 @@ static void np_next_name(char *next, size_t n)
 #define NPV_BAR_GAP  16
 
 /* What the buttons do on Now Playing, listed most needed first: A, B, X,
- * then Y and L1/R1, then the d-pad. `kind`: 0 music, 1 a book. On a video
+ * then Y and L1/R1, then the d-pad. The foot is one row in every language
+ * (DESIGN.md 12): where the words do not fit it, B's Back leaves, which
+ * every screen has, then the last (keyhints_one_row). `kind`: 0 music, 1 a book. On a video
  * Y is Repeat (MP4's MENU > Repeat: Off, One, All), its mark beside the
  * time when it is not Off. */
 int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
@@ -772,13 +774,12 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 		                                                         : T(S_MP4_HINT_FILE);
 	}
 	h[n].key = KEYHINT_LEFT_RIGHT; h[n++].label = T(S_MP4_HINT_SEEK);
-	return n;
+	return keyhints_one_row(h, n, ZYPEROS_SCREEN_W - 2 * DS_MARGIN, KEYHINTS_GAP_SPREAD, keyhints_width, "B");
 }
 
 /* The foot of the music view: the hints as the shelves' hints are drawn
- * (page_hint: a glyph and a word), spread from x 64 to 960, a row that does
- * not fit its language's words going on to a second one above it, never cut
- * (DESIGN.md 12). `cy` is the last row's middle (0 for a shelf's foot,
+ * (page_hint: a glyph and a word), spread from x 64 to 960 on one row
+ * (np_hint_list keeps it to one; DESIGN.md 12). `cy` is the last row's middle (0 for a shelf's foot,
  * DS_FOOT_Y, every screen's), `alpha` how much of it shows. */
 static void np_hints(SDL_Renderer *r, bool playing, int kind, int count, int cy,
                      bool video, Uint8 alpha)

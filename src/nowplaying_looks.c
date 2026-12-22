@@ -59,7 +59,7 @@ mp4l_id np_look(void)
 
 	if (g_look_shot < MP4L_COUNT) return (mp4l_id)g_look_shot;
 	if (g_look < 0) {
-		db_get_str(db_dev(), "mp4.look", k, sizeof k, mp4l_key(MP4L_COVER));
+		db_get_str(db_dev(), "mp4.look", k, sizeof k, mp4l_key(MP4L_DEFAULT));
 		g_look = mp4l_from_key(k);
 	}
 	return (mp4l_id)g_look;
@@ -204,7 +204,10 @@ typedef struct {
 static void frame_layout(npl_frame *F, const key_hint *h, int nh)
 {
 	static ds_flex L;
-	int kh = keyhints_height(h, nh, ZYPEROS_SCREEN_W - 2 * DS_MARGIN);
+	/* The rows the foot draws: a spread row's gap, as keyhints_draw's */
+	int start[KEYHINTS_MAX + 1];
+	int kh = keyhints_rows(h, nh, ZYPEROS_SCREEN_W - 2 * DS_MARGIN, KEYHINTS_GAP_SPREAD, keyhints_width,
+	                       start) * KEYHINTS_ROW;
 	int root, content, prog, bar, times, keys;
 
 	kh = (kh + DS_GRID - 1) / DS_GRID * DS_GRID;
