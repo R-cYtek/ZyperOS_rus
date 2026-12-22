@@ -691,7 +691,7 @@
  "The Logs part of this page says how to get them.": "本页的“日志”部分说明了获取方法。",
  "The ZyperOS Board: bugs and ideas, with votes and where each one stands": "ZyperOS Board：问题和建议，附带投票和各自的进展",
  "The ask to work on it ended": "认领申请已结束",
- "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The pages load the Lexend font from Google Fonts, and the email sign-in uses Cloudflare Turnstile to keep bots out.": "Board 只保存运作所需的内容，没有任何跟踪：没有广告，也没有统计分析。页面从 Google Fonts 加载 Lexend 字体，邮箱登录使用 Cloudflare Turnstile 阻挡机器人。",
+ "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The email sign-in uses Cloudflare Turnstile to keep bots out.": "Board 只保存运作所需的内容，没有任何跟踪：没有广告，也没有统计分析。邮箱登录使用 Cloudflare Turnstile 阻挡机器人。",
  "The card or the Installer": "存储卡或 Installer",
  "The card's brand and size.": "存储卡的品牌和容量。",
  "The check did not work. Close this and send again.": "验证没有成功。关闭这个窗口后重新发送。",

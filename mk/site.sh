@@ -32,6 +32,9 @@ cp -R "$ROOT/site/fix" "$OUT/fix"
 # The pixel art: the icons design/tools/site-pixel-icons.py draws, and the handhelds'
 # shelf and the night room the videos draw (video/src/site-art)
 cp -R "$ROOT/site/pixel" "$OUT/pixel"
+# Lexend, with its licence
+cp -R "$ROOT/site/fonts" "$OUT/fonts"
+cp "$ROOT/design/fonts/OFL.txt" "$OUT/fonts/"
 # Zyper from the side, as the launcher draws him (design/tools/genzyperside.py)
 cp -R "$ROOT/design/illustrations/zyper-side" "$OUT/pixel/zyper-side"
 # Every file at the top of site/: the page, its script, the 404 page, the
@@ -100,11 +103,11 @@ def version(path):
 device_script = out / 'pixel2.js'
 device_script.write_text(device_script.read_text().replace('"./models/pixel2.glb"',
                          '"./models/pixel2.glb?v=' + version('models/pixel2.glb') + '"'))
-for filename in ('landing.js', 'player-two.js'):
+for filename in ('hero.js', 'player-two.js'):
     script = out / filename
     script.write_text(script.read_text().replace("import('./pixel2.js')", "import('./pixel2.js?v=" + version('pixel2.js') + "')"))
 page = out / 'index.html'
-page.write_text(re.sub(r'(?:landing\.(?:css|js)|features\.(?:css|js)|music\.js|player-two\.(?:css|js)|models/pixel2-poster\.webp|img/[\w/-]+\.png)(?=")',
+page.write_text(re.sub(r'(?:landing\.(?:css|js)|features\.(?:css|js)|music\.js|hero\.js|player-two\.(?:css|js)|models/pixel2-poster\.webp|img/[\w/-]+\.png)(?=")',
                        lambda match: match[0] + '?v=' + version(match[0]), page.read_text()))
 tip = out / 'tip/index.html'
 tip_text = tip.read_text().replace('href="/blog.css"',

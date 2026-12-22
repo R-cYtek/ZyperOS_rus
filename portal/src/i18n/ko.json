@@ -691,7 +691,7 @@
  "The Logs part of this page says how to get them.": "이 페이지의 ‘로그’ 부분에 가져오는 방법이 있어요.",
  "The ZyperOS Board: bugs and ideas, with votes and where each one stands": "ZyperOS Board: 버그와 아이디어, 표와 각각의 진행 상황",
  "The ask to work on it ended": "맡기 요청이 끝났어요",
- "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The pages load the Lexend font from Google Fonts, and the email sign-in uses Cloudflare Turnstile to keep bots out.": "Board는 운영에 필요한 것만 보관하며, 추적은 하지 않아요: 광고도 분석도 없어요. 페이지는 Google Fonts에서 Lexend 글꼴을 불러오고, 이메일 로그인은 봇을 막기 위해 Cloudflare Turnstile을 써요.",
+ "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The email sign-in uses Cloudflare Turnstile to keep bots out.": "Board는 운영에 필요한 것만 보관하며, 추적은 하지 않아요: 광고도 분석도 없어요. 이메일 로그인은 봇을 막기 위해 Cloudflare Turnstile을 써요.",
  "The card or the Installer": "카드 또는 Installer",
  "The card's brand and size.": "카드의 브랜드와 용량.",
  "The check did not work. Close this and send again.": "확인이 잘 되지 않았어요. 이 창을 닫고 다시 보내세요.",

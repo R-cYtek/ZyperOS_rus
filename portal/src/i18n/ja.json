@@ -691,7 +691,7 @@
  "The Logs part of this page says how to get them.": "取り出し方は、このページの「ログ」の部分に書いてあります。",
  "The ZyperOS Board: bugs and ideas, with votes and where each one stands": "ZyperOS Board：不具合とアイデア、票とそれぞれの進み具合",
  "The ask to work on it ended": "担当の申し出が終了しました",
- "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The pages load the Lexend font from Google Fonts, and the email sign-in uses Cloudflare Turnstile to keep bots out.": "Board は動作に必要なものだけを保存し、トラッキングはしません：広告も分析もありません。ページは Google Fonts から Lexend フォントを読み込み、メールでのサインインではボット対策に Cloudflare Turnstile を使います。",
+ "The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The email sign-in uses Cloudflare Turnstile to keep bots out.": "Board は動作に必要なものだけを保存し、トラッキングはしません：広告も分析もありません。メールでのサインインではボット対策に Cloudflare Turnstile を使います。",
  "The card or the Installer": "カードまたは Installer",
  "The card's brand and size.": "カードのブランドと容量。",
  "The check did not work. Close this and send again.": "確認がうまくいきませんでした。これを閉じて、もう一度送信してください。",
