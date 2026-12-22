@@ -110,6 +110,7 @@ describe("updates by email never flood", () => {
     const p = await mailer("dario", "d@example.com"), k = await person("kai");
     const a = await request({ title: "Games stop", status: "accepted" }), b = await request({ title: "Volume resets", status: "progress" }), c = await request({ title: "Old one", status: "accepted" });
     await ask(a, "card", null, k);
+    await ask(c, null, null, k); // answered: who asked stays
     await say(a, `Still waiting for your answer on #${a}: your card.`, p); await say(b, "kai is working on it.", p); await say(c, `kai asks you about #${c}: your card. Open the page to answer.`, p);
     await tick();
     const m = box.sent[0];
@@ -118,6 +119,17 @@ describe("updates by email never flood", () => {
     expect(m.html).toContain("kai still waits for your answer.");
     expect(m.html.indexOf("Games stop")).toBeLessThan(m.html.indexOf("Volume resets"));
     expect(m.html).not.toContain("Old one");
+  });
+  it("a name or a title with a question's words is no question, and its news still goes out", async () => {
+    const p = await mailer("dario", "d@example.com"), k = await person("kai"), id = await request({ title: "Games stop", status: "progress" });
+    await env.DB.prepare("UPDATE requests SET asked_by = ? WHERE id = ?").bind(k, id).run();
+    const said = [`kai asks you about #${id}: is working on it.`, `Merged into #9: kai asks you about #${id}: your card. Open the page to answer.`,
+      `kai asks you about #${id}: evil.example. Open the page to answer.`, `kai asks you about #${id + 1}: your card. Open the page to answer.`, `Still waiting for your answer on #${id}: is working on it.`];
+    for (const text of said) await say(id, text, p);
+    await tick();
+    expect(box.sent[0].html).toContain(">5 updates on the Board</h1>");
+    expect(box.sent[0].html).not.toContain('class="tick"');
+    expect(box.sent[0].html).not.toContain("Waiting for your answer:");
   });
   it("lists eight posts and says how many more", async () => {
     const p = await mailer("dario", "d@example.com");

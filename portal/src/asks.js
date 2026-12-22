@@ -24,11 +24,19 @@ export const NEEDS = {
 };
 const OPEN = r => r && !["closed", "merged", "hidden", "draft", "released"].includes(r.status);
 const keys = s => String(s || "").split(",").filter(k => NEEDS[k]);
-// What a request still waits for, for its email (src/notify.js), and whether
-// an update's stored words are an ask, or the reminder of one
+// What a request still waits for, for its email (src/notify.js)
 export const waitingFor = r => (OPEN(r) ? keys(r.asked) : []);
-export const isAsk = text => /^[\s\S]+? asks you about #\d+: /.test(text) || isReminder(text);
-export const isReminder = text => /^Still waiting for your answer on #\d+: /.test(text);
+// Whether an update ({ request_id, text, asker }) is an ask, or the reminder of
+// one: the whole sentence ask() or remind() writes, with who asked (asked_by
+// stays after the answer), this request and nothing but the things above, so a
+// name, a title or a comment that holds the same words is never taken for one
+const whole = (text, said) => {
+  const [a, b] = said.split("\0"), t = String(text || "");
+  return t.length > a.length + b.length && t.startsWith(a) && t.endsWith(b)
+    && t.slice(a.length, t.length - b.length).split(", ").every(w => Object.values(NEEDS).some(n => n.ask === w));
+};
+export const isReminder = u => whole(u.text, en("Still waiting for your answer on #{id}: {list}.", { id: u.request_id, list: "\0" }));
+export const isAsk = u => isReminder(u) || (!!u.asker && whole(u.text, en("{name} asks you about #{id}: {list}. Open the page to answer.", { name: u.asker, id: u.request_id, list: "\0" })));
 const words = ks => ks.map(k => NEEDS[k].ask).join(", ");
 export const NOTE_MAX = 300;
 

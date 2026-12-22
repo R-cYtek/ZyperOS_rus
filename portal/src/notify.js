@@ -103,7 +103,7 @@ export async function mailUpdates(env, at = now()) {
       (SELECT name FROM people WHERE id = r.asked_by) AS asker FROM updates u
       JOIN requests r ON r.id = u.request_id WHERE u.person_id = ? AND u.sent = ? AND r.status != 'hidden' ORDER BY u.id DESC`).bind(pid, at).all()).results
       // A question answered meanwhile asks no more
-      .filter(r => taken.has(r.id) && (!isAsk(r.text) || waitingFor(r).length));
+      .filter(r => taken.has(r.id) && (!isAsk(r) || waitingFor(r).length));
     if (!rows.length) continue;
     try { await sendMail(env, { to: p.email, from: { email: "board@zyperos.com", name: "ZyperOS Board" }, ...updateMail(env, okLang(p.lang), rows) }); }
     catch (e) {
@@ -123,7 +123,7 @@ export function updateMail(env, code, rows) {
   for (const u of rows) {
     if (!posts.has(u.request_id)) posts.set(u.request_id, { id: u.request_id, title: u.title || "", status: u.status, ready_in: u.ready_in, released_in: u.released_in, link: `${env.ORIGIN}/board/${u.request_id}`, news: [] });
     const p = posts.get(u.request_id), said = trStored(u.text, code);
-    if (isAsk(u.text)) {
+    if (isAsk(u)) {
       if (!p.ask) p.ask = askWords(u, code);
     } else if (!p.news.includes(said)) p.news.push(said);
   }
@@ -164,7 +164,7 @@ export function updateMail(env, code, rows) {
 function askWords(u, code) {
   const ks = waitingFor(u), name = u.asker || "ZyperOS";
   return {
-    lead: isReminder(u.text) ? trIn(code, "{name} still waits for your answer.", { name }) : trIn(code, "{name} needs your answer to go on.", { name }),
+    lead: isReminder(u) ? trIn(code, "{name} still waits for your answer.", { name }) : trIn(code, "{name} needs your answer to go on.", { name }),
     note: u.asked_note || "",
     needs: ks.map(k => ({ label: trIn(code, NEEDS[k].label), how: k === "logs" ? trIn(code, "The Logs part of the page says how to get them.") : trIn(code, NEEDS[k].how) })),
     where: ks.includes("logs") ? trIn(code, "Answer in a comment on the page, and add your logs under Logs.") : trIn(code, "Answer in a comment on the page."),
