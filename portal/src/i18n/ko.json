@@ -273,6 +273,7 @@
  "Ideas": "아이디어",
  "If it is about": "이런 경우라면",
  "If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.": "기기가 저절로 재시작됐다면 {menu}의 코드를 댓글에 적어 주세요. 첫 시작이 멈췄다면 카드의 부팅 드라이브에 있는 {file} 파일을 추가하세요.",
+ "If the handheld saved its logs on its card, add {file} once you have sent this.": "기기가 로그를 카드에 저장했다면, 이걸 보낸 다음 {file} 파일을 추가하세요.",
  "If you did not ask for it, do nothing.": "요청한 적이 없다면 아무것도 하지 마세요.",
  "In a few words, for the reporter": "작성자에게 짧게",
  "In progress": "진행 중",
@@ -398,6 +399,7 @@
  "Newest": "최신순",
  "Next: {rank} at {n} bones": "다음: {rank}, 뼈다귀 {n}개",
  "No Discord account yet": "아직 Discord 계정 없음",
+ "No Wi-Fi?": "Wi-Fi가 안 되나요?",
  "No answer after {n} days.": {
   "other": "{n}일이 지나도 답변이 없어요."
  },
@@ -565,7 +567,7 @@
  "Say more": "자세히",
  "Say more: when would you use it?": "자세히: 언제 쓰고 싶나요?",
  "Scan.": "스캔.",
- "Screen black, or no Wi-Fi?": "화면이 검거나 Wi-Fi가 안 되나요?",
+ "Screen black?": "화면이 검은가요?",
  "Search": "검색",
  "Search bugs and ideas": "버그와 아이디어 검색",
  "See all your updates": "알림 모두 보기",
@@ -1078,6 +1080,7 @@
  "{ok} OK": "정상 {ok}",
  "{page} lists every tool you connected, with Cancel.": "{page}에서 연결한 모든 도구를 보고 취소할 수 있어요.",
  "{percent}% like yours": "유사도 {percent}%",
+ "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report}에서 로그를 카드의 맨 위 폴더에 {file} 파일로 저장해요. 그 파일을 여기에 추가하세요.",
  "{set} have a Discord account set; {given} got their bones.": "{set}명이 Discord 계정을 설정했고, {given}명이 뼈다귀를 받았어요.",
  "{status}: {reason}": "{status}: {reason}",
  "{v} release notes": "{v} 릴리스 노트",

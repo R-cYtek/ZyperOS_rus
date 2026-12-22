@@ -273,6 +273,7 @@
  "Ideas": "Ý tưởng",
  "If it is about": "Nếu liên quan đến",
  "If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.": "Nếu máy tự khởi động lại, hãy ghi mã từ {menu} vào bình luận. Nếu lần khởi động đầu bị dừng, hãy thêm {file} từ ổ khởi động của thẻ nhớ.",
+ "If the handheld saved its logs on its card, add {file} once you have sent this.": "Nếu máy đã lưu nhật ký vào thẻ nhớ, hãy thêm {file} sau khi gửi mục này.",
  "If you did not ask for it, do nothing.": "Nếu bạn không yêu cầu, hãy bỏ qua.",
  "In a few words, for the reporter": "Vài lời cho người đăng",
  "In progress": "Đang làm",
@@ -398,6 +399,7 @@
  "Newest": "Mới nhất",
  "Next: {rank} at {n} bones": "Tiếp theo: {rank} ở mốc {n} xương",
  "No Discord account yet": "Chưa có tài khoản Discord",
+ "No Wi-Fi?": "Không có Wi-Fi?",
  "No answer after {n} days.": {
   "other": "Không có trả lời sau {n} ngày."
  },
@@ -565,7 +567,7 @@
  "Say more": "Nói thêm",
  "Say more: when would you use it?": "Nói thêm: khi nào bạn sẽ dùng nó?",
  "Scan.": "Quét.",
- "Screen black, or no Wi-Fi?": "Màn hình đen, hoặc không có Wi-Fi?",
+ "Screen black?": "Màn hình đen?",
  "Search": "Tìm kiếm",
  "Search bugs and ideas": "Tìm lỗi và ý tưởng",
  "See all your updates": "Xem tất cả cập nhật",
@@ -1078,6 +1080,7 @@
  "{ok} OK": "{ok} OK",
  "{page} lists every tool you connected, with Cancel.": "{page} liệt kê mọi công cụ bạn đã kết nối, kèm nút Hủy.",
  "{percent}% like yours": "Giống {percent}% với của bạn",
+ "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} lưu nhật ký vào thẻ nhớ thành tệp {file}, ở thư mục gốc. Thêm tệp đó vào đây.",
  "{set} have a Discord account set; {given} got their bones.": "{set} người đã gắn tài khoản Discord; {given} người đã nhận xương.",
  "{status}: {reason}": "{status}: {reason}",
  "{v} release notes": "ghi chú phát hành {v}",

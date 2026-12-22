@@ -273,6 +273,7 @@
  "Ideas": "Ideias",
  "If it is about": "Se for sobre",
  "If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.": "Se o console reiniciou sozinho, escreva o código de {menu} em um comentário. Se a primeira inicialização parou, adicione {file} da unidade de boot do cartão.",
+ "If the handheld saved its logs on its card, add {file} once you have sent this.": "Se o console salvou os logs no cartão, adicione {file} depois de enviar isto.",
  "If you did not ask for it, do nothing.": "Se você não pediu, não faça nada.",
  "In a few words, for the reporter": "Em poucas palavras, para o autor",
  "In progress": "Em andamento",
@@ -399,6 +400,7 @@
  "Newest": "Mais recentes",
  "Next: {rank} at {n} bones": "Próximo: {rank} com {n} ossos",
  "No Discord account yet": "Ainda sem conta do Discord",
+ "No Wi-Fi?": "Sem Wi-Fi?",
  "No answer after {n} days.": {
   "one": "Sem resposta após {n} dia.",
   "other": "Sem resposta após {n} dias."
@@ -567,7 +569,7 @@
  "Say more": "Conte mais",
  "Say more: when would you use it?": "Conte mais: quando você usaria?",
  "Scan.": "Escaneie.",
- "Screen black, or no Wi-Fi?": "Tela preta ou sem Wi-Fi?",
+ "Screen black?": "Tela preta?",
  "Search": "Buscar",
  "Search bugs and ideas": "Buscar bugs e ideias",
  "See all your updates": "Ver todas as novidades",
@@ -1100,6 +1102,7 @@
  "{ok} OK": "{ok} OK",
  "{page} lists every tool you connected, with Cancel.": "{page} lista cada ferramenta que você conectou, com Cancelar.",
  "{percent}% like yours": "{percent}% parecido com o seu",
+ "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} salva os logs no cartão como {file}, na pasta principal. Adicione esse arquivo aqui.",
  "{set} have a Discord account set; {given} got their bones.": "{set} têm uma conta do Discord definida; {given} receberam seus ossos.",
  "{status}: {reason}": "{status}: {reason}",
  "{v} release notes": "notas da versão {v}",

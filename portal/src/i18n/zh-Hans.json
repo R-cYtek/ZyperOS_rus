@@ -273,6 +273,7 @@
  "Ideas": "建议",
  "If it is about": "如果涉及",
  "If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.": "如果掌机自行重启，请在评论中写下 {menu} 里的代码。如果首次启动中途停止，请添加存储卡启动分区中的 {file}。",
+ "If the handheld saved its logs on its card, add {file} once you have sent this.": "如果掌机把日志存到了存储卡上，发送之后再添加 {file}。",
  "If you did not ask for it, do nothing.": "如果不是你请求的，请忽略。",
  "In a few words, for the reporter": "简单写几句，给提交者看",
  "In progress": "进行中",
@@ -398,6 +399,7 @@
  "Newest": "最新",
  "Next: {rank} at {n} bones": "下一级：{rank}，需 {n} 根骨头",
  "No Discord account yet": "还没有 Discord 账号",
+ "No Wi-Fi?": "没有 Wi-Fi？",
  "No answer after {n} days.": {
   "other": "{n} 天后仍无回答。"
  },
@@ -565,7 +567,7 @@
  "Say more": "详细说明",
  "Say more: when would you use it?": "详细说明：你会在什么时候用到它？",
  "Scan.": "扫描。",
- "Screen black, or no Wi-Fi?": "屏幕黑了，或者没有 Wi-Fi？",
+ "Screen black?": "屏幕黑了？",
  "Search": "搜索",
  "Search bugs and ideas": "搜索问题和建议",
  "See all your updates": "查看全部动态",
@@ -1078,6 +1080,7 @@
  "{ok} OK": "{ok} 个正常",
  "{page} lists every tool you connected, with Cancel.": "{page}列出了你连接的每个工具，并可取消。",
  "{percent}% like yours": "相似度 {percent}%",
+ "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} 会把日志存到存储卡最上层的文件夹里，文件名是 {file}。把那个文件添加到这里。",
  "{set} have a Discord account set; {given} got their bones.": "{set} 人已设置 Discord 账号；{given} 人已拿到骨头。",
  "{status}: {reason}": "{status}：{reason}",
  "{v} release notes": "{v} 发布说明",

@@ -273,6 +273,7 @@
  "Ideas": "Ideas",
  "If it is about": "Si se trata de",
  "If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.": "Si la consola se reinició sola, escribe el código de {menu} en un comentario. Si el primer arranque se detuvo, agrega {file} de la unidad de arranque de la tarjeta.",
+ "If the handheld saved its logs on its card, add {file} once you have sent this.": "Si la consola guardó sus registros en la tarjeta, agrega {file} cuando hayas enviado esto.",
  "If you did not ask for it, do nothing.": "Si no lo pediste, no hagas nada.",
  "In a few words, for the reporter": "En pocas palabras, para el autor",
  "In progress": "En curso",
@@ -399,6 +400,7 @@
  "Newest": "Más recientes",
  "Next: {rank} at {n} bones": "Siguiente: {rank} con {n} huesos",
  "No Discord account yet": "Todavía sin cuenta de Discord",
+ "No Wi-Fi?": "¿Sin Wi-Fi?",
  "No answer after {n} days.": {
   "one": "Sin respuesta tras 1 día.",
   "other": "Sin respuesta tras {n} días."
@@ -567,7 +569,7 @@
  "Say more": "Cuenta más",
  "Say more: when would you use it?": "Cuenta más: ¿cuándo la usarías?",
  "Scan.": "Escanea.",
- "Screen black, or no Wi-Fi?": "¿Pantalla negra o sin Wi-Fi?",
+ "Screen black?": "¿Pantalla negra?",
  "Search": "Buscar",
  "Search bugs and ideas": "Buscar errores e ideas",
  "See all your updates": "Ver todas tus novedades",
@@ -1100,6 +1102,7 @@
  "{ok} OK": "{ok} OK",
  "{page} lists every tool you connected, with Cancel.": "{page} muestra cada herramienta que conectaste, con Cancelar.",
  "{percent}% like yours": "{percent}% similar a la tuya",
+ "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} guarda los registros en la tarjeta como {file}, en su carpeta principal. Agrega ese archivo aquí.",
  "{set} have a Discord account set; {given} got their bones.": "{set} tienen una cuenta de Discord asignada; {given} recibieron sus huesos.",
  "{status}: {reason}": "{status}: {reason}",
  "{v} release notes": "notas de la versión {v}",
