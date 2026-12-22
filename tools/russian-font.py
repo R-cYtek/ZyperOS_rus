@@ -66,7 +66,7 @@ def main():
                 record.string = text.encode(record.getEncoding())
         font['head'].modified = 3406620153  # stable timestamp, not build wall clock
         font.recalcTimestamp = False
-        path = ROOT / 'res/fonts' / name
+        path = ROOT / 'design/fonts' / name
         font.save(path)
         check = TTFont(path)
         cmap = check.getBestCmap()
@@ -75,7 +75,7 @@ def main():
         metadata['faces'][name] = {'weight': weight, 'bytes': path.stat().st_size,
                                    'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
         print(name, weight, path.stat().st_size)
-    (ROOT / 'res/fonts/russian-fonts.json').write_text(
+    (ROOT / 'design/fonts/russian-fonts.json').write_text(
         json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
 
 
