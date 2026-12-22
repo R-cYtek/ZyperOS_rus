@@ -27,7 +27,7 @@ const DONE = setCookie(COOKIE, "", { maxAge: 0, path: "/" });
 const SECRET = /^[\w-]{43}$/;
 const DAY = 86400000;
 const OPEN_FOR = 2 * DAY;          // how long the thank-you page can be answered
-export const SHOW_FROM = 5;        // fewer tips to show than this: no list
+export const SHOW_FROM = 4;        // fewer tips to show than this: no list
 const PROJECT = "zyperos-tip";     // the Payment Links' metadata; the Stripe account sells other things too
 const NAME_MAX = 24, WORDS_MAX = 80;
 

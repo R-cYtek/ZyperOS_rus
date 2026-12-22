@@ -72,13 +72,13 @@ describe("Stripe's webhook", () => {
   it("knows a monthly tip, and takes a refunded or disputed one off the list", async () => {
     await paid({ mode: "subscription", payment_intent: null });
     expect((await rows())[0].monthly).toBe(1);
-    for (let n = 1; n <= 6; n++) await show(n);
+    for (let n = 1; n <= 5; n++) await show(n);
     await env.DB.prepare("UPDATE tips SET payment_id = 'pi_' || name WHERE name IS NOT NULL").run();
-    await stripe("charge.refunded", { payment_intent: "pi_P6", refunded: false });
-    expect((await (await call("/board/tips/latest.json")).json()).tips).toHaveLength(6);
-    await stripe("charge.refunded", { payment_intent: "pi_P6", refunded: true });
-    expect((await (await call("/board/tips/latest.json")).json()).tips.map(t => t.name)).toEqual(["P5", "P4", "P3", "P2", "P1"]);
-    await stripe("charge.dispute.created", { payment_intent: "pi_P5" });
+    await stripe("charge.refunded", { payment_intent: "pi_P5", refunded: false });
+    expect((await (await call("/board/tips/latest.json")).json()).tips).toHaveLength(5);
+    await stripe("charge.refunded", { payment_intent: "pi_P5", refunded: true });
+    expect((await (await call("/board/tips/latest.json")).json()).tips.map(t => t.name)).toEqual(["P4", "P3", "P2", "P1"]);
+    await stripe("charge.dispute.created", { payment_intent: "pi_P4" });
     expect((await (await call("/board/tips/latest.json")).json()).tips).toEqual([]);
   });
 });
@@ -254,9 +254,9 @@ describe("the role's edges", () => {
 });
 
 describe("the site's list", () => {
-  it("appears at five, newest first, ten at most, and never with a private one", async () => {
+  it("appears at four, newest first, ten at most, and never with a private one", async () => {
     const get = async () => (await (await call("/board/tips/latest.json")).json()).tips;
-    for (let n = 1; n <= 4; n++) await show(n);
+    for (let n = 1; n <= 3; n++) await show(n);
     await show(20, { state: "asked", name: "Not yet" });
     await show(21, { state: "private", name: "Never" });
     expect(await get()).toEqual([]);
