@@ -273,6 +273,7 @@
  "Ideas": "Idées",
  "If it is about": "Selon le sujet",
  "If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.": "Si la console a redémarré toute seule, écrivez le code de {menu} dans un commentaire. Si le premier démarrage s'est arrêté, ajoutez {file} depuis la partition de démarrage de la carte.",
+ "If the handheld saved its logs on its card, add {file} once you have sent this.": "Si la console a enregistré ses journaux sur sa carte, ajoutez {file} une fois ceci envoyé.",
  "If you did not ask for it, do nothing.": "Si vous ne l'avez pas demandé, ne faites rien.",
  "In a few words, for the reporter": "En quelques mots, pour l'auteur",
  "In progress": "En cours",
@@ -399,6 +400,7 @@
  "Newest": "Plus récentes",
  "Next: {rank} at {n} bones": "Prochain rang : {rank} à {n} os",
  "No Discord account yet": "Pas encore de compte Discord",
+ "No Wi-Fi?": "Pas de Wi-Fi ?",
  "No answer after {n} days.": {
   "one": "Pas de réponse après {n} jour.",
   "other": "Pas de réponse après {n} jours."
@@ -567,7 +569,7 @@
  "Say more": "Dites-en plus",
  "Say more: when would you use it?": "Dites-en plus : quand l'utiliseriez-vous ?",
  "Scan.": "Scannez.",
- "Screen black, or no Wi-Fi?": "Écran noir, ou pas de Wi-Fi ?",
+ "Screen black?": "Écran noir ?",
  "Search": "Rechercher",
  "Search bugs and ideas": "Rechercher des bugs et des idées",
  "See all your updates": "Voir toutes tes nouveautés",
@@ -1100,6 +1102,7 @@
  "{ok} OK": "{ok} OK",
  "{page} lists every tool you connected, with Cancel.": "{page} liste chaque outil que vous avez connecté, avec Annuler.",
  "{percent}% like yours": "{percent} % similaire à la vôtre",
+ "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} enregistre les journaux sur la carte sous le nom {file}, dans son dossier principal. Ajoutez ce fichier ici.",
  "{set} have a Discord account set; {given} got their bones.": "{set} ont un compte Discord associé ; {given} ont reçu leurs os.",
  "{status}: {reason}": "{status} : {reason}",
  "{v} release notes": "notes de version {v}",

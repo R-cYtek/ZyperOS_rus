@@ -273,6 +273,7 @@
  "Ideas": "アイデア",
  "If it is about": "内容に応じて",
  "If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.": "本体が勝手に再起動した場合は、{menu} のコードをコメントに書いてください。初回起動が止まった場合は、カードのブートドライブにある {file} を追加してください。",
+ "If the handheld saved its logs on its card, add {file} once you have sent this.": "本体がログをカードに保存した場合は、これを送信したあとに {file} を追加してください。",
  "If you did not ask for it, do nothing.": "心当たりがない場合は、何もしないでください。",
  "In a few words, for the reporter": "投稿者に向けて、ひとこと",
  "In progress": "対応中",
@@ -398,6 +399,7 @@
  "Newest": "新しい順",
  "Next: {rank} at {n} bones": "次：{rank}（{n} ホネ）",
  "No Discord account yet": "Discord アカウント未設定",
+ "No Wi-Fi?": "Wi-Fi がない？",
  "No answer after {n} days.": {
   "other": "{n} 日たっても回答がありません。"
  },
@@ -565,7 +567,7 @@
  "Say more": "詳しく",
  "Say more: when would you use it?": "詳しく：どんなときに使いたいですか？",
  "Scan.": "スキャン。",
- "Screen black, or no Wi-Fi?": "画面が真っ暗、または Wi-Fi がない？",
+ "Screen black?": "画面が真っ暗？",
  "Search": "検索",
  "Search bugs and ideas": "不具合とアイデアを検索",
  "See all your updates": "お知らせをすべて見る",
@@ -1078,6 +1080,7 @@
  "{ok} OK": "OK {ok}",
  "{page} lists every tool you connected, with Cancel.": "{page}に、接続したツールがすべて表示されます。取り消すこともできます。",
  "{percent}% like yours": "類似度 {percent}%",
+ "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} はログをカードの一番上のフォルダに {file} として保存します。そのファイルをここに追加してください。",
  "{set} have a Discord account set; {given} got their bones.": "{set} 人が Discord アカウントを設定済み、{given} 人がホネを受け取りました。",
  "{status}: {reason}": "{status}：{reason}",
  "{v} release notes": "{v} リリースノート",

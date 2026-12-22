@@ -318,6 +318,11 @@ EXTRA = {
     "report-failed": ("demo", "PS1", ["--report", "failed"]),
     "report-limit": ("demo", "PS1", ["--report", "limit"]),
     "report-what": ("demo", "PS1", ["--report", "what"]),
+    "report-saving": ("demo", "PS1", ["--report", "saving"]),
+    "report-saved": ("demo", "PS1", ["--report", "saved"]),
+    "report-saved-wifi": ("demo", "PS1", ["--report", "saved-wifi"]),
+    "report-not-saved": ("demo", "PS1", ["--report", "not-saved"]),
+    "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
     # MENU > About > Suggest an Idea: the code alone, B alone
     "report-idea": ("demo", "PS1", ["--report", "idea"]),
     # MENU > About > Test This Build, as a release candidate: About's tab
@@ -800,7 +805,7 @@ CONFIRM_QUESTIONS = (
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "coreopts-reset", "report-metered", "test-start", "test-done", "test-done-off")
+    "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
@@ -2186,6 +2191,11 @@ EXTRA.setdefault("about-1-panel", ("demo", "PS1", ["--about", "1", "--about-scro
 # shot's ZYPEROS_FLAG_DIR as /proc/cmdline): the Board row, "Panel 4v22"
 CMDLINES = {"report-what-panel": "root=/dev/mmcblk0p2 zyperos.board=panel:4v22\n"}
 EXTRA.setdefault("report-what-panel", ("demo", "PS1", ["--report", "what"]))
+# ...and with the logs on the card and a Last Restart code: its tallest, five
+# rows
+CMDLINES["report-what-card-full"] = CMDLINES["report-what-panel"]
+SHOT_TEXT["report-what-card-full"] = SHOT_TEXT["about-0-restart"]
+EXTRA.setdefault("report-what-card-full", ("demo", "PS1", ["--report", "what-card"]))
 
 # MENU > System > Storage on a handheld with a second card slot (the R36S,
 # DESIGN.md 11.32): a tab for each card, the second card's tab in each of

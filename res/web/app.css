@@ -597,6 +597,9 @@ button {
 .set p { color: var(--text-dim); font-size: 15px; }
 .set p.now { color: var(--text-soft); font-size: var(--fs-menu); }
 .set .acts { justify-content: flex-start; }
+/* Report a Bug's logs on the card, over the folders (app.js) */
+.set.report { max-width: 760px; margin: 0 0 16px; }
+.set.report .bar { height: 8px; border-radius: 4px; }
 a.btn { text-decoration: none; }
 /* The update's steps: a number, done in lime, beside what to do */
 .steps { display: grid; gap: 14px; }

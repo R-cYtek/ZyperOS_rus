@@ -273,6 +273,7 @@
  "Ideas": "Ideen",
  "If it is about": "Je nach Thema",
  "If the handheld restarted by itself, write the code from {menu} in a comment. If the first start stopped, add {file} from the card's boot drive.": "Wenn die Konsole von selbst neu gestartet ist, schreib den Code aus {menu} in einen Kommentar. Wenn der erste Start abgebrochen ist, füge {file} vom Boot-Laufwerk der Karte hinzu.",
+ "If the handheld saved its logs on its card, add {file} once you have sent this.": "Wenn die Konsole ihre Protokolle auf der Karte gespeichert hat, füge {file} hinzu, sobald du das hier gesendet hast.",
  "If you did not ask for it, do nothing.": "Wenn du ihn nicht angefordert hast, tu nichts.",
  "In a few words, for the reporter": "In wenigen Worten, für den Ersteller",
  "In progress": "In Arbeit",
@@ -399,6 +400,7 @@
  "Newest": "Neueste",
  "Next: {rank} at {n} bones": "Als Nächstes: {rank} bei {n} Knochen",
  "No Discord account yet": "Noch kein Discord-Konto",
+ "No Wi-Fi?": "Kein WLAN?",
  "No answer after {n} days.": {
   "one": "Keine Antwort nach 1 Tag.",
   "other": "Keine Antwort nach {n} Tagen."
@@ -567,7 +569,7 @@
  "Say more": "Erzähl mehr",
  "Say more: when would you use it?": "Erzähl mehr: Wann würdest du es nutzen?",
  "Scan.": "Scannen.",
- "Screen black, or no Wi-Fi?": "Bildschirm schwarz oder kein WLAN?",
+ "Screen black?": "Bildschirm schwarz?",
  "Search": "Suchen",
  "Search bugs and ideas": "Fehler und Ideen suchen",
  "See all your updates": "Alle Neuigkeiten ansehen",
@@ -1100,6 +1102,7 @@
  "{ok} OK": "{ok} OK",
  "{page} lists every tool you connected, with Cancel.": "{page} zeigt jedes Tool, das du verbunden hast, mit Abbrechen.",
  "{percent}% like yours": "{percent} % ähnlich wie deiner",
+ "{report} saves the logs on the card as {file}, in its top folder. Add that file here.": "{report} speichert die Protokolle als {file} im obersten Ordner der Karte. Füge diese Datei hier hinzu.",
  "{set} have a Discord account set; {given} got their bones.": "{set} haben ein Discord-Konto hinterlegt; {given} haben ihre Knochen bekommen.",
  "{status}: {reason}": "{status}: {reason}",
  "{v} release notes": "Versionshinweise zu {v}",
