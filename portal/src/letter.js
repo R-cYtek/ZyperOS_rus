@@ -1,7 +1,7 @@
 // The Board's emails (DESIGN.md 11.87): an ink band with the wordmark and
 // Zyper, then the news with its step's art, the post with its five marks, and
 // one lime button. The colors are the design system's two themes (THEMES,
-// from tools/designdef.py). Made for the weakest mail programs first:
+// from design/tools/designdef.py). Made for the weakest mail programs first:
 // - tables, bgcolor and padding on cells only (Outlook on Windows, GMX)
 // - Beard written on each element; Salt & Pepper is a style sheet of its own
 //   for the programs that keep one, so one they refuse takes nothing with it

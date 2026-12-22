@@ -17,7 +17,7 @@ hears so, by email or as a Discord message from Zyper.
 One Cloudflare Worker (`src/index.js`) draws every page on the server, with
 one D1 database (`migrations/`), pictures in R2, and email through
 Cloudflare's Email Service. Its look is the site's: `public/board/board.css`
-carries the tokens `make design` writes (`tools/designdef.py`), and
+carries the tokens `make design` writes (`design/tools/designdef.py`), and
 `tools/gen-header.mjs` copies the site's header and list of handhelds in.
 
 ## Tests
