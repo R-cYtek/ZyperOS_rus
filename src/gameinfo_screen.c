@@ -261,8 +261,10 @@ static void info_core_choices(info_ctx *c, const menu_row *rows, int n)
 }
 
 /* The page's game again, after something moved its shelf's games: under the
- * shelf's cursor, which followed it, or by its file */
-static void info_find(info_ctx *c)
+ * shelf's cursor, which followed it, or by its file, on a system turned off
+ * the home too (sys_kept). False when it is on no shelf: `g` is then some
+ * other game's place, so the page closes and no row acts on it. */
+static bool info_find(info_ctx *c)
 {
 	app *a = c->a;
 	int i, k;
@@ -271,9 +273,9 @@ static void info_find(info_ctx *c)
 		c->v = &a->view[a->sys_cursor];
 		c->g = sv_game(c->v, c->v->cursor);
 		c->owner = shelf_owner(a, a->sys_cursor, c->v->cursor);
-		return;
+		return true;
 	}
-	for (i = 0; i < a->sys.count; i++) {
+	for (i = 0; i < sys_kept(a); i++) {
 		game_list *l = sys_games(&a->view[i]);
 
 		if (a->view[i].owner || strcmp(a->sys.systems[i].tag, c->tag)) continue;
@@ -281,9 +283,10 @@ static void info_find(info_ctx *c)
 			if (!strcmp(l->items[k].file, c->file)) {
 				c->owner = i;
 				c->g = &l->items[k];
-				return;
+				return true;
 			}
 	}
+	return false;
 }
 
 static int info_build(void *ctx, menu_row *rows, int max, const char **heading)
@@ -384,12 +387,15 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 	if (!strcmp(rows[sel].label, T(S_GAMEMENU_RENAME))) {
 		/* Renamed: the page stays, on the game under its new name, which
 		 * its shelf may have put somewhere else */
+		bool here = true;
+
 		c->said[0] = '\0';
 		if (game_rename(a, c->owner, c->g, c->said, sizeof c->said, c->file, sizeof c->file)) {
-			info_find(c);
+			here = info_find(c);
 			c->st.accent = a->sys.systems[c->owner].accent;
 		}
 		if (c->said[0]) result_message(a, T(S_GAMEMENU_RENAME), c->said);
+		if (!here) return MENU_DONE;
 		gi_gather(a, c->owner, c->g, &c->gi);
 		plat_input_flush();
 		memset(&a->in, 0, sizeof a->in);
@@ -430,7 +436,7 @@ static menu_result info_key(app *a, void *ctx, in_button key, int sel)
 		 * Replace Box Art, which fetched one cover nobody saw first. */
 		media_screen(a, c->owner, c->g);
 		/* The title sort moved entries, but retained this shelf's selection. */
-		info_find(c);
+		if (!info_find(c)) return MENU_DONE;
 	}
 	gi_gather(a, c->owner, c->g, &c->gi);
 	plat_input_flush();

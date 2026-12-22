@@ -29,7 +29,7 @@ GAMES = {'SFC': ('SNES', ['Zebra Racer.sfc', 'Alpha Zone.sfc']),
 DIATOM = '#!/bin/sh\nprintf "%s\\n" "$@" -- >> "$(dirname "$0")/diatom-args.txt"\nexit 0\n'
 
 
-def card(base, settings):
+def card(base, settings, more=()):
     for d in ('root', 'Roms', 'userdata', 'shared', 'flags'):
         (base / d).mkdir(parents=True)
     rows = [l for l in (ROOT / 'config/systems.cfg').read_text().splitlines()
@@ -38,6 +38,8 @@ def card(base, settings):
         (base / 'Roms' / folder).mkdir()
         for g in files:
             (base / 'Roms' / folder / g).write_bytes(b'\0' * 4096)
+    for g in more:
+        (base / 'Roms' / g).write_bytes(b'\0' * 4096)
     (base / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
     (base / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
     (base / 'root/diatom').write_text(DIATOM)
@@ -73,7 +75,7 @@ def given(base):
     return None
 
 
-def walk(name, settings, steps):
+def walk(name, settings, steps, more=()):
     """`steps(w, base, ck)` on a launcher of its own; its results"""
     res = []
 
@@ -82,7 +84,7 @@ def walk(name, settings, steps):
 
     with tempfile.TemporaryDirectory(prefix='zy-search-') as tmp:
         base = Path(tmp) / 'card'
-        env = card(base, settings)
+        env = card(base, settings, more)
         sock = Path(tmp) / 'desk.sock'
         env |= {'ZYPEROS_DESK_FORCE': '1', 'ZYPEROS_DESK_SOCK': str(sock), 'ZYPEROS_FLAG_DIR': str(base / 'flags'),
                 'ZYPEROS_CTL_DIR': str(base / 'ctl')}
@@ -180,9 +182,34 @@ def lands(w, base, ck):
     ck(given(base) is None, 'and starts nothing')
 
 
+def hidden(w, base, ck):
+    """A game of a system turned off the home, from All Games' search: renamed
+    past its neighbor, then deleted, and the neighbor's file still there"""
+    roms = base / 'Roms/SNES'
+    w.to('left', 'ALL', 'systems')
+    w.step('a', 'games')
+    w.step('menu', 'All Games')
+    w.to('down', 'Search Games', 'All Games')
+    search(w, ck)
+    ck(w.to('down', 'Zebra Racer', 'search'), 'Down to Zebra Racer')
+    ck(w.step('x', 'Zebra Racer'), f'X opens its details ({brief(w)})')
+    w.to('up', 'Rename', 'Zebra Racer')
+    w.step('a', None, 'Zebra Racer', lambda: key(w) == 10)
+    w.step('a', None, 'Zebra Racerq')
+    ck(w.step('start', 'Zebra Racerq'), f'renamed, its page still on it ({brief(w)})')
+    ck((roms / 'Zebra Racerq.sfc').exists(), 'its file renamed')
+    ck(w.to('up', 'Delete Game', 'Zebra Racerq'), 'Up to Delete Game')
+    w.step('a', 'Delete Game', 'Cancel')
+    w.step('right', 'Delete Game', 'Delete')
+    ck(w.step('a', 'search'), f'deleted, the page again ({brief(w)})')
+    left = sorted(f.name for f in roms.glob('*.sfc'))
+    ck(left == ['Alpha Zone.sfc', 'Zebra Racerb.sfc'], f'its file gone and no other ({left})')
+
+
 A, Y = starts('a'), starts('y')
-runs = [('details', {}, details), ('A', {}, A), ('Y', {}, Y), ('All Games', {'home.all': 'on'}, lands)]
-with ThreadPoolExecutor(4) as pool:
+runs = [('details', {}, details), ('A', {}, A), ('Y', {}, Y), ('All Games', {'home.all': 'on'}, lands),
+        ('A hidden system', {'home.all': 'on', 'home.hidden': 'SFC'}, hidden, ['SNES/Zebra Racerb.sfc'])]
+with ThreadPoolExecutor(5) as pool:
     res = [r for rs in pool.map(lambda r: walk(*r), runs) for r in rs]
 # From its resume point with A, from its beginning with Y
 same = getattr(A, 'args', None) == getattr(Y, 'args', None)
