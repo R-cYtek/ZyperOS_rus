@@ -178,6 +178,8 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 .thanks li { margin-block: 10px; }
 
 /* A single entrance gives the hero its rhythm. Other motion follows input. */
+/* The words only move: they can be read from the first picture on */
+@keyframes rise { from { transform: translateY(16px); } }
 @keyframes arrive { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @media (max-width: 1050px) {
   .in { width: calc(100% - 64px); }
@@ -287,7 +289,7 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 /* The lines of one handheld at a time, and what one doesn't have yet: the
  * rules for each are mk/site_devices.py's, beside the list in the page */
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.motion-paused) .hero-copy { animation: arrive 900ms var(--ease) both; }
+  html:not(.motion-paused) .hero-copy { animation: rise 900ms var(--ease) both; }
   html:not(.motion-paused) .hero-flow { animation: arrive 600ms var(--ease) both; }
 }
 .not-yet { display: inline-block; margin-left: 2px; padding: 0 9px 1px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 100px; font-size: 11px; font-weight: 600; line-height: 1.7; letter-spacing: 0; color: inherit; opacity: .72; white-space: nowrap; vertical-align: 1px; transition: opacity .2s, border-color .2s; }

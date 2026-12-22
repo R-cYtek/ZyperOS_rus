@@ -10,7 +10,7 @@ import { listChanged } from "../tips.js";
 
 export function privacyPage() {
   return page({ title: tr("Privacy"), body: html`<h1>${tr("Privacy")}</h1>
-<p class="sub">${tr("The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The pages load the Lexend font from Google Fonts, and the email sign-in uses Cloudflare Turnstile to keep bots out.")}</p>
+<p class="sub">${tr("The board keeps only what it needs to work, and there is no tracking: no ads and no analytics. The email sign-in uses Cloudflare Turnstile to keep bots out.")}</p>
 <h2>${tr("What it keeps")}</h2>
 <ul class="list">
 <li>${tr("Your name on the board, which everyone sees.")}</li>
