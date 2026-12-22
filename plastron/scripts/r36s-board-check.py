@@ -256,10 +256,22 @@ def check_r45hv22_panel():
     panel = o.by.get('internal_display')
     description = (panel.texts('panel_description') or []) if panel is not None else []
     check(set(o.by) == {'internal_display'} and panel.text('compatible') == 'rocknix,generic-dsi'
-          and 'archr,init-in-video-mode' in panel.props and len(description) >= 2
+          and panel.props.get('zyperos,init-lp-clock') == b''
+          and 'archr,init-in-video-mode' not in panel.props and len(description) >= 2
           and 'lanes=4 flags=0xa03' in description[0]
           and description[1] == 'M clock=52272 horizontal=1024,24,8,33 vertical=768,16,8,8 default=1',
-          'the 1024x768 panel opts into the video-mode init with its four-lane timings')
+          'the 1024x768 panel opts into low-power clock initialization with its four-lane timings')
+
+
+def check_r46h_panel_clock():
+    for name, expected in (('r46h', b''), ('r46hv22', None), ('0', None)):
+        path = os.path.join(OVERLAYS, 'panel-%s.dtbo' % name)
+        print('panel-%s clock' % name)
+        if name == 'r46h':
+            built(path)
+        panel = Overlay(path).by.get('internal_display')
+        check(panel is not None and panel.props.get('zyperos,init-lp-clock') == expected,
+              'only the 1024x768 R46H panel opts into low-power clock initialization')
 
 
 # The light's colours with its line low (zy_light=, light-ID.dtbo), on the
@@ -687,6 +699,7 @@ def main():
         check_tree(a.tree, a.board or 'r36xx')
     else:
         check_r45hv22_panel()
+        check_r46h_panel_clock()
         for bid, b in sorted(BOARDS.items()):
             check_overlay(bid, b)
         for lid in LIGHTS:
