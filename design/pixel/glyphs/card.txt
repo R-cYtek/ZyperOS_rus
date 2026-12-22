@@ -1,0 +1,11 @@
+....XXXXXX.
+...XX.X.XX.
+..XXX.X.XX.
+..XXXXXXXX.
+..XXXXXXXX.
+..XX....XX.
+..XX....XX.
+..XX....XX.
+..XXXXXXXX.
+..XXXXXXXX.
+...........
