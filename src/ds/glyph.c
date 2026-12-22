@@ -380,10 +380,9 @@ static void g_build(ui_glyph g, g_shape *s)
 		return;
 	}
 	if (g == UI_GLYPH_PERSON) {
-		/* A head and shoulders: the artists */
-		int q;
-
-		for (q = 0; q < 4; q++) g_arc(s, 0.50f, 0.30f, 0.16f, q * 0.5f * pi, (q + 1) * 0.5f * pi);
+		/* A head and shoulders: the artists. The head is a stroke of no
+		 * length, so the mark keeps to its strokes. */
+		g_line(s, 0.50f, 0.30f, 0.50f, 0.30f, 0.17f);
 		g_arc(s, 0.50f, 0.86f, 0.34f, pi, 1.5f * pi);
 		g_arc(s, 0.50f, 0.86f, 0.34f, 1.5f * pi, 2.0f * pi);
 		g_line(s, 0.16f, 0.86f, 0.84f, 0.86f, G_W);
@@ -402,12 +401,12 @@ static void g_build(ui_glyph g, g_shape *s)
 		return;
 	}
 	if (g == UI_GLYPH_DISC) {
-		/* A record: its rim, its label and the hole - the albums */
+		/* A record: its rim and its label, a stroke of no length - the
+		 * albums */
 		int q;
 
 		for (q = 0; q < 4; q++) g_arc(s, 0.50f, 0.50f, 0.40f, q * 0.5f * pi, (q + 1) * 0.5f * pi);
-		for (q = 0; q < 2; q++) g_arc(s, 0.50f, 0.50f, 0.15f, q * pi, (q + 1) * pi);
-		g_line(s, 0.50f, 0.50f, 0.50f, 0.50f, 0.045f);
+		g_line(s, 0.50f, 0.50f, 0.50f, 0.50f, 0.13f);
 		return;
 	}
 	if (g == UI_GLYPH_EJECT) {

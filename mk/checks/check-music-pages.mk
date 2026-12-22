@@ -1,0 +1,9 @@
+CHECKS += check-music-pages
+#@ slots: 1
+#| MP4's music pages walked on the real launcher (DESIGN.md 11.88): desk mode's dummy window on the
+#| README's media card against check-pico8-mp4's stand-in daemon: SELECT opens the Library, Artists an
+#| artist and an album, A on a song plays the album from it, X's Play Next puts a song after the one
+#| playing, Down on Now Playing opens Up Next, SELECT closes one screen alone and B leaves to the home
+
+check-music-pages: native
+	@python3 tools/music-pages-check.py

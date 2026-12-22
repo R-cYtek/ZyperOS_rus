@@ -4,7 +4,7 @@
 
 #include "app.h"
 
-/* MP4's music pages (src/music_screen.c, DESIGN.md 11.86) */
+/* MP4's music pages (src/music_screen.c, DESIGN.md 11.88) */
 
 /* The Library, MP4's first page on a card with music: `now` opens straight
  * onto Now Playing when something plays or is paused. How MP4 was left. */
@@ -12,6 +12,13 @@ mp4_exit music_library(app *a, bool now);
 
 /* Album `al`'s page: its cover and its songs, in the order they play */
 mp4_exit music_album_page(app *a, int al);
+
+/* Up Next, under Now Playing's tape (Down there): the songs that will
+ * play, to jump in and to take out of */
+mp4_exit music_up_next(app *a);
+/* The More list of the song playing, over what `under` draws (X on Now
+ * Playing) */
+mp4_exit music_more_now(app *a, void (*under)(app *a, void *ctx), void *ctx);
 
 /* For --shot: one frame of the page `page` ("library", "artists", "songs",
  * "artist", "album"), `arg` its artist or album, the cursor on `row` */

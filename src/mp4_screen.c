@@ -343,6 +343,7 @@ void video_cycle_repeat(void)
  * game's frame rather than a shelf it is not on, and power stops the game
  * rather than the device - which is what that menu's power rule does, and why
  * it has one. MP4 is modal and never opens itself, so one of each is enough. */
+bool              g_mp4_paged;   /* see mp4_screen.h */
 const menu_style *g_mp4_over;
 void             *g_mp4_over_ctx;
 bool              g_mp4_gone;    /* that rule ended what was underneath */
@@ -538,7 +539,7 @@ static mp4_exit mp4_tracks(app *a, int album, bool now)
 		}
 		if (a->in.pressed[IN_BACK] || mp4_select()) uisound_play(DS_SOUND_BACK);
 		if (a->in.pressed[IN_BACK]) done = 1;
-		if (mp4_select()) { how = MP4_CLOSE; break; }
+		if (mp4_select()) { how = g_mp4_paged ? MP4_BACK : MP4_CLOSE; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); how = MP4_CLOSE; break; }
 		/* After a rescan `al` is gone with the old library: not one more
 		 * frame from it. */
@@ -812,7 +813,7 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 			if (mn->state != MU_PLAYING && mn->state != MU_PAUSED) { uisound_play(DS_SOUND_DENY); continue; }
 			uisound_play(DS_SOUND_ACCEPT);
 			how = mp4_now_screen(a);
-			if (how == MP4_CLOSE && (g_mp4_gone || !a->running)) { left = MP4_CLOSE; break; }
+			if (how == MP4_CLOSE) { left = MP4_CLOSE; break; }
 			if (how == MP4_REBUILT) {
 				sysview *nv = mp4_shelf_refind(a);
 
@@ -854,9 +855,7 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 
 			uisound_play(DS_SOUND_ACCEPT);
 			how = mp4_album(a, v, v->cursor);
-			/* Under the Library, SELECT on a page over this shelf closed
-			 * that page alone */
-			if (g_mp4_gone || !a->running || (how == MP4_CLOSE && kind < 0)) { left = MP4_CLOSE; break; }
+			if (how == MP4_CLOSE || g_mp4_gone || !a->running) { left = MP4_CLOSE; break; }
 			if (how == MP4_REBUILT) {
 				sysview *nv = mp4_shelf_refind(a);
 

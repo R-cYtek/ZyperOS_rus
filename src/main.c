@@ -7438,7 +7438,7 @@ int main(int argc, char *argv[])
 		}
 		else if (!strcmp(argv[i], "--paused")) shot_np_paused = 1;
 		/* --music PAGE [N [ROW]] draws one of MP4's music pages (DESIGN.md
-		 * 11.86): library, artists, songs, artist N or album N (the artist's
+		 * 11.88): library, artists, songs, artist N or album N (the artist's
 		 * place by name, the album's in the scan), its cursor on ROW */
 		else if (!strcmp(argv[i], "--music") && i + 1 < argc) {
 			shot_music = argv[++i];

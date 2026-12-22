@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""check-music-pages: MP4's music pages walked on the real launcher (DESIGN.md
+11.88): desk mode in SDL's dummy window, as check-mp4quit runs it, on the
+README's media card against check-pico8-mp4's stand-in daemon.
+
+SELECT opens MP4 on its Library; Artists opens the artists, an artist its
+page (All Songs, then its albums), an album its songs. A on a song plays the
+album from it and opens Now Playing; B goes back to the album. X on another
+song opens its More, and Play Next puts it after the song playing: SELECT
+opens Now Playing from the page, R1 there plays the song put next, and R1
+again the song that was next before. Down on Now Playing opens Up Next;
+SELECT there, and on Now Playing, closes that screen alone
+(back to the album's page, not out of MP4); and B from page to page leaves
+MP4 to the home.
+
+Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
+drawn: "), a screen's foot the same in two shots or the same as its earlier
+shot, what the stand-in daemon was sent. build-native/zyperos must be built
+(make native)."""
+import importlib.machinery
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BINARY = ROOT / 'build-native/zyperos'
+fails = []
+
+
+def check(ok, what):
+    print(f'  {"ok  " if ok else "FAIL"} {what}')
+    if not ok:
+        fails.append(what)
+
+
+def module(name, path):
+    loader = importlib.machinery.SourceFileLoader(name, str(path))
+    spec = importlib.util.spec_from_loader(name, loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+quit_check = module('mp4quit_check', ROOT / 'tools/mp4quit-check.py')
+walk = quit_check.walk
+CEILING = walk.CEILING
+FOOT = quit_check.FOOT
+
+
+def run(desk, tmp, card):
+    short = Path(tempfile.gettempdir())
+    msock = short / f'zymp-m-{os.getpid()}.sock'
+    dsock = short / f'zymp-d-{os.getpid()}.sock'
+    cdir = short / f'zymp-c-{os.getpid()}'
+    cdir.mkdir(mode=0o700, exist_ok=True)
+    flags = tmp / 'flags'
+    flags.mkdir(exist_ok=True)
+    daemon = quit_check.Daemon(str(msock), str(card / 'Music/none.mp3'))
+    daemon.state = 'stopped'
+    env = desk.card_env(card, None)
+    env.update(SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', ZYPEROS_DESK_FORCE='1',
+               ZYPEROS_DESK_SOCK=str(dsock), ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_CTL_DIR=str(cdir),
+               ZYPEROS_MP4_SOCKET=str(msock), ZYPEROS_EQ_FILE=str(tmp / 'eq'))
+    env.pop('ZYPEROS_HEADLESS', None)
+    logp = tmp / 'launcher.log'
+    shots = {}
+
+    def log():
+        return logp.read_text(errors='replace')
+
+    def drawn(text):
+        return text in walk.drawn_lines(log())
+
+    def shot(tag):
+        path = tmp / f'{tag}.png'
+        walk.ask(dsock, f'shot {path}')
+        shots[tag] = path
+        return path
+
+    def on_screen(tag):
+        seen = []
+
+        def ok():
+            seen.append(quit_check.rows(shot(tag), *FOOT))
+            return any(seen[-1]) and len(seen) > 1 and seen[-2] == seen[-1]
+        return ok
+
+    def foot_of(tag):
+        want = quit_check.rows(shots[tag], *FOOT)
+        return lambda: all(abs(a - b) <= quit_check.NEAR for a, b in zip(quit_check.rows(shot('now'), *FOOT), want))
+
+    def waited(ok, what):
+        if walk.until(ok):
+            return True
+        check(False, f'{what}, within {CEILING} s')
+        keep = [l for l in log().splitlines() if 'fit: drawn: ' in l or l.startswith('mp4')]
+        print('    ' + '\n    '.join(keep[-30:]))
+        return False
+
+    def key(k):
+        walk.ask(dsock, f'press {k}')
+        walk.ask(dsock, f'release {k}')
+
+    def plays():
+        """The songs the daemon was told to play, in order, by their files' names"""
+        out = []
+        for line in list(daemon.got):
+            f = line.split('\t')
+            if f[0] == 'PLAY':
+                path = next((x[5:] for x in f[1:] if x.startswith('path=')), '')
+                out.append(path.rsplit('/', 1)[-1])
+        return out
+
+    def played(n, name):
+        return lambda: len(plays()) >= n and plays()[n - 1] == name
+
+    with open(logp, 'w') as out:
+        p = subprocess.Popen([str(BINARY), '--device', 'pixel2'], env=env, stdout=out, stderr=subprocess.STDOUT)
+        try:
+            ok = (waited(lambda: dsock.exists() or p.poll() is not None, 'the launcher up') and
+                  dsock.exists() and waited(lambda: drawn('Open games'), 'the home drawn') and
+                  waited(on_screen('home'), 'the home on the screen'))
+            if ok:
+                key('select')
+                ok = waited(lambda: drawn('MP4 / Library'), 'SELECT: MP4 opens on its Library')
+            check(ok, 'SELECT from the home opens the Library')
+            if ok:
+                # No song plays: the first row is Artists
+                key('a')
+                ok = waited(lambda: drawn('Music / Artists'), 'A on Artists: the artists')
+            if ok:
+                key('a')
+                ok = waited(lambda: drawn('All Songs'), 'A on an artist: its page, All Songs first')
+            check(ok, 'Artists, then an artist: All Songs and its albums')
+            if ok:
+                key('down')
+                key('a')
+                ok = waited(lambda: drawn('Open Road'), 'A on its first album: the album\'s songs')
+            check(ok and not plays(), 'an album opens on its songs, and plays nothing yet')
+            if ok:
+                key('a')
+                ok = (waited(played(1, '01 First Light.mp3'), 'A on the first song: PLAY sent for it') and
+                      waited(lambda: drawn('Pause'), 'Now Playing drawn, playing'))
+            check(ok, 'A on a song plays the album from it and opens Now Playing')
+            if ok:
+                key('b')
+                ok = waited(on_screen('album'), 'B: the album\'s page again')
+            if ok:
+                # The third song put next: it plays before the second
+                key('down')
+                key('down')
+                key('x')
+                ok = waited(lambda: drawn('Play Next'), 'X on a song: its More')
+            if ok:
+                key('a')
+                ok = waited(lambda: drawn('Plays next'), 'Play Next: said in the pill')
+            check(ok and len(plays()) == 1, 'X opens a song\'s More, and Play Next plays nothing by itself')
+            if ok:
+                ok = waited(foot_of('album'), 'the album\'s page under the More list again')
+            if ok:
+                key('select')
+                # Now Playing draws when it changes: its foot is not the album's
+                ok = waited(lambda: not foot_of('album')(), 'SELECT: Now Playing over the page')
+            check(ok, 'SELECT opens Now Playing from a page')
+            if ok:
+                key('r1')
+                ok = waited(played(2, '03 Home Again.mp3'), 'R1: the song put next plays')
+            check(ok, 'the song put next plays after the one playing')
+            if ok:
+                key('r1')
+                ok = waited(played(3, '02 Open Road.mp3'), 'R1 again: the song that was next before')
+            check(ok, 'then the album goes on from where it was')
+            if ok:
+                key('down')
+                ok = waited(lambda: drawn('Now Playing / Up Next'), 'Down on Now Playing: Up Next')
+            check(ok, 'Down on Now Playing opens Up Next')
+            if ok:
+                key('select')      # Up Next closes, back to the tape
+                key('select')      # Now Playing closes, back to the album's page
+                ok = waited(foot_of('album'), 'SELECT twice: the album\'s page, MP4 still open')
+            check(ok, 'SELECT on Up Next and on Now Playing closes that screen alone')
+            if ok:
+                for _ in range(4):     # the album, the artist, the artists, the Library
+                    key('b')
+                ok = waited(foot_of('home'), 'B from page to page: the home')
+            check(ok, 'B from page to page leaves MP4 to the home')
+            check(not any(l.split('\t')[0] == 'STOP' for l in daemon.got), 'and the song plays on behind it')
+            walk.ask(dsock, 'quit')
+            p.wait(timeout=CEILING)
+        except (OSError, subprocess.TimeoutExpired, ValueError) as e:
+            check(False, f'the launcher answered its socket ({e})')
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            daemon.close()
+            if dsock.exists():
+                dsock.unlink()
+            shutil.rmtree(cdir, ignore_errors=True)
+
+
+def main():
+    if not BINARY.is_file():
+        print('check-music-pages: build-native/zyperos missing (make native)')
+        return 1
+    desk = module('desk', ROOT / 'tools/desk')
+    rs = module('readme_shots', ROOT / 'tools/readme-shots.py')
+    tmp = Path(tempfile.mkdtemp(prefix='zyperos-musicpages-'))
+    try:
+        card = tmp / 'card'
+        rs.media_card(card)
+        desk.card_sounds(card)
+        quit_check.no_song_popup(card)
+        subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=desk.card_env(card, None), check=True,
+                       stdout=subprocess.DEVNULL)
+        run(desk, tmp, card)
+    finally:
+        if not fails:
+            shutil.rmtree(tmp, ignore_errors=True)
+    if fails:
+        print(f'check-music-pages: {len(fails)} failed (logs and shots in {tmp})')
+        return 1
+    print('check-music-pages: the Library, an artist, an album, a song played, Play Next, Up Next, '
+          'SELECT closing one screen, and B back to the home')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

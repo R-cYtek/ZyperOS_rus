@@ -210,6 +210,17 @@ void mp4c_on_before_heard(void (*fn)(void));
  * relative to the music root, or NULL past either end. */
 const char *mp4c_track(int i);
 
+/* Up Next (DESIGN.md 11.88). A song (relative to the music root) put into
+ * the queue that plays: right after the song playing (`next`), or last.
+ * False with no queue of songs to put it in (nothing loaded, or a book or
+ * videos playing): the caller plays it as a queue of its own. From then on
+ * the queue names each track's own artist and album (mp4c_names_by). */
+bool mp4c_queue_put(const char *path, bool next);
+/* The queue's track `i` in PLAY order taken out; false for the one playing */
+bool mp4c_queue_remove(int i);
+/* ...played now, the queue going on from it */
+bool mp4c_queue_jump(int i);
+
 /* What plays when this track finishes, or NULL when that is nothing or not yet
  * decided - see muq_upcoming. For "Next:", which has to follow the mode. */
 const char *mp4c_upcoming(void);

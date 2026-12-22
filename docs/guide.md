@@ -2646,9 +2646,35 @@ While the page is open, MP4 keeps only a little sound waiting, so a step is hear
 MP4 plays the music, the audiobooks and the videos on the card. Its card at the end of
 the shelf opens MP4,
 the same as SELECT does: Now Playing when something is playing or paused, and
-otherwise a shelf of album covers, the way a console's opens onto its games -
-in a horizontal row, with Up/Down jumping from one initial to the next. A on an
-album opens its tracks. MENU, anywhere in MP4, has the album count, Show,
+otherwise the **Library**, MP4's first page on a card with music. The Library
+is a short list with a picture of what each row holds: **Now Playing** while a
+song plays or is paused, **Artists**, **Albums**, **Songs**, **Audiobooks**,
+**Videos** and **Shuffle All** (a card with no audiobooks or no videos has no
+row for them, and one with no music at all opens on their shelf as before).
+
+- **Artists** lists who the card's albums are by. An artist opens **All
+  Songs** and its albums, oldest first.
+- **Albums** is the shelf of album covers, the way a console's opens onto its
+  games - in a horizontal row, with Up/Down jumping from one initial to the
+  next. Audiobooks and Videos open the same shelf on theirs.
+- **Songs** is every song on the card by title.
+- **An album** opens its page: the cover, the year, how long it plays, and its
+  songs in the order they play, each with its number and its length. A on a
+  song plays the album from there and opens Now Playing; on the song already
+  playing it just opens Now Playing.
+
+In the lists by name (Artists, Songs) L1 and R1 jump to the next letter.
+**X on a song opens More**: **Play Next** puts it right after the song that
+plays, **Add to Up Next** puts it last, and **Go to Artist** and **Go to
+Album** open its artist's and its album's pages.
+
+The titles, numbers, lengths and years come from the songs' tags. MP4 reads
+them once, behind the music, the first time it opens after music was copied
+on, and keeps them on the card beside the covers; until a song is read it
+shows by its file's name. A song with no tags keeps its file's and its
+folders' names, as before.
+
+MENU, anywhere in MP4, has the album count, Show,
 Sort By, Album Art (below), and Rescan Folder for music copied on while the
 Brick was running.
 
@@ -2693,9 +2719,12 @@ it is in (a film on its own by its own name), and Title.
 
 **SELECT** opens MP4 from anywhere that is not a running game: the
 shelf, every menu, and the in-game menu, where the game waits paused
-underneath. SELECT again closes it from any screen in MP4, as you let it go,
-and the music keeps playing; with START, it locks the screen instead (below). B goes back one screen: Now Playing to the album's tracks, the tracks
-to the shelf, and the shelf out of MP4. The exceptions are Wi-Fi File Transfer and a
+underneath. Inside MP4, SELECT is Now Playing: it opens it from any page
+while a song plays or is paused, and closes it again back to that page, as
+you let it go. Opened straight onto Now Playing, SELECT again closes MP4.
+The music keeps playing either way; with START, SELECT locks the screen
+instead (below). B goes back one screen: Now Playing to the page it was opened
+from, a page to the one before, and the Library out of MP4. The exceptions are Wi-Fi File Transfer and a
 Box Art fetch, which only keep working while they are on screen.
 
 Albums go in `Music/`, a folder per artist and one inside it per album:
@@ -2783,16 +2812,19 @@ sound.
 | **L1/R1** | previous / next track, or chapter in a book that has them. More than three seconds in, L1 starts the track or chapter over |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
 | **Y** | the play mode for music; the speed for a book, 1x to 2x and 0.75x, kept for each book |
-| **B** | the album's tracks |
+| **Down** | Up Next, for a song: the songs that will play. A plays one now, X takes one out, and Up on the first row, B or SELECT go back |
+| **X** | More, for a song: Go to Artist and Go to Album. On a book or a video, the lock |
+| **B** | the page it was opened from |
 | **MENU** | MP4's menu |
-| **X**, or **SELECT + START** | lock the screen |
-| **SELECT** | close MP4 |
+| **SELECT + START** | lock the screen |
+| **SELECT** | close Now Playing |
 
 The foot of Now Playing shows the keys as the shelves do, a button and a word:
-A pause or play, B back, X lock, Y the mode or the speed, L1/R1 the track, and
-the d-pad's sides seek. A video's two views show the same row, with Y changing
-the view and L1/R1 the video. A language whose words do not fit one row puts
-the rest on a second row above it.
+A pause or play, B back, X More (the lock on a book or a video), Y the mode or
+the speed, L1/R1 the track, and the d-pad's sides seek. A video's two views
+show the same row, with Y changing the view and L1/R1 the video. The row is
+one row in every language: where the words do not fit it, B's Back is left
+out.
 
 **Y changes the play mode on Now Playing**, and only there: in order, then
 repeat all, then repeat one, then shuffle, and round again. Its mark sits
@@ -2807,11 +2839,11 @@ the music, the volume keys and the FN switch on Mute all carry on as before. Pau
 the music, or let the album end, and the game is heard again within a tenth of
 a second. SELECT in the in-game menu is how to switch between them mid-game.
 
-An album's tracks are a list over its shelf, with what is playing under a rule
-at the foot. A on a track plays the album from there and opens Now Playing; on
-the track already playing it just opens Now Playing. The shoulders and the
-d-pad's sides do what they do on Now Playing. Auto Off waits while music plays,
-the way it does on the charger.
+A book's files and a series' episodes are a list over their shelf, with what
+is playing under a rule at the foot. A on one plays from there and opens Now
+Playing; on the one already playing it just opens Now Playing. The shoulders
+and the d-pad's sides do what they do on Now Playing. Auto Off waits while
+music plays, the way it does on the charger.
 
 Covers come from the music. The first time an album is shown, MP4 takes the
 picture its files carry and keeps it beside the album, in

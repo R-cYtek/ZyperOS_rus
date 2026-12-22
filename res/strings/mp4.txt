@@ -435,7 +435,7 @@ vi = %d tìm thấy · %d không thấy · %d lỗi
 ko = 찾음 %d · 없음 %d · 실패 %d
 
 
-# MP4's music pages (src/music_screen.c, DESIGN.md 11.86): the Library, its
+# MP4's music pages (src/music_screen.c, DESIGN.md 11.88): the Library, its
 # lists and an album's page.
 
 [mp4.lib_now]
@@ -585,3 +585,146 @@ ja = 頭文字
 it = A-Z
 vi = A đến Z
 ko = 가나다
+
+[mp4.more_next]
+note = A row of a song's More list: the song plays right after the one playing. Title Case
+en = Play Next
+zh-Hans = 下一首播放
+es = Reproducir a continuación
+pt-BR = Tocar a Seguir
+fr = Lire ensuite
+de = Als Nächstes spielen
+ja = 次に再生
+it = Riproduci dopo
+vi = Phát tiếp theo
+ko = 다음에 재생
+
+[mp4.more_add]
+note = A row of a song's More list: the song goes to the end of the list of songs that will play (Up Next). Title Case
+en = Add to Up Next
+zh-Hans = 添加到待播
+es = Añadir a la cola
+pt-BR = Adicionar à Fila
+fr = Ajouter à la file
+de = Zur Warteschlange
+ja = キューに追加
+it = Aggiungi alla coda
+vi = Thêm vào hàng chờ
+ko = 대기열에 추가
+
+[mp4.up_next]
+note = The page of the songs that will play, opened with Down on Now Playing; its heading and its word in the top bar. Title Case
+en = Up Next
+zh-Hans = 待播
+es = A continuación
+pt-BR = A Seguir
+fr = À suivre
+de = Als Nächstes
+ja = 次に再生
+it = In coda
+vi = Tiếp theo
+ko = 다음 곡
+
+[mp4.more_artist]
+note = A row of a song's More list: opens the page of the song's artist. Title Case
+en = Go to Artist
+zh-Hans = 前往艺人
+es = Ir al artista
+pt-BR = Ir para o Artista
+fr = Voir l'artiste
+de = Zum Künstler
+ja = アーティストへ
+it = Vai all'artista
+vi = Đến nghệ sĩ
+ko = 아티스트로 이동
+
+[mp4.more_album]
+note = A row of a song's More list: opens the page of the song's album. Title Case
+en = Go to Album
+zh-Hans = 前往专辑
+es = Ir al álbum
+pt-BR = Ir para o Álbum
+fr = Voir l'album
+de = Zum Album
+ja = アルバムへ
+it = Vai all'album
+vi = Đến album
+ko = 앨범으로 이동
+
+[mp4.hint_more]
+note = The word by X on the foot of a list of songs and of Now Playing: opens the song's More list. One short word
+en = More
+zh-Hans = 更多
+es = Más
+pt-BR = Mais
+fr = Plus
+de = Mehr
+ja = その他
+it = Altro
+vi = Thêm
+ko = 더 보기
+
+[mp4.hint_remove]
+note = The word by X on the foot of Up Next: takes the song out of the list of songs that will play. One short word
+en = Remove
+zh-Hans = 移除
+es = Quitar
+pt-BR = Remover
+fr = Retirer
+de = Entfernen
+ja = 削除
+it = Rimuovi
+vi = Xóa
+ko = 제거
+
+[mp4.said_next]
+note = A short notice at the top after Play Next: the song will play after the one playing. A capital first
+en = Plays next
+zh-Hans = 将在下一首播放
+es = Sonará a continuación
+pt-BR = Toca a seguir
+fr = Sera lu ensuite
+de = Wird als Nächstes gespielt
+ja = 次に再生します
+it = Verrà riprodotto dopo
+vi = Sẽ phát tiếp theo
+ko = 다음에 재생됩니다
+
+[mp4.said_added]
+note = A short notice at the top after Add to Up Next. A capital first
+en = Added to Up Next
+zh-Hans = 已添加到待播
+es = Añadido a la cola
+pt-BR = Adicionada à fila
+fr = Ajouté à la file
+de = Zur Warteschlange hinzugefügt
+ja = キューに追加しました
+it = Aggiunto alla coda
+vi = Đã thêm vào hàng chờ
+ko = 대기열에 추가됨
+
+[mp4.said_removed]
+note = A short notice at the top after X on Up Next: the song was taken out of the list of songs that will play. A capital first
+en = Removed from Up Next
+zh-Hans = 已从待播移除
+es = Quitado de la cola
+pt-BR = Removida da fila
+fr = Retiré de la file
+de = Aus der Warteschlange entfernt
+ja = キューから削除しました
+it = Rimosso dalla coda
+vi = Đã xóa khỏi hàng chờ
+ko = 대기열에서 제거됨
+
+[mp4.lib_title]
+note = The heading of MP4's first page, after "MP4 / ": the list of what there is to browse (Artists, Albums, Songs, Audiobooks, Videos). Title Case
+en = Library
+zh-Hans = 资料库
+es = Biblioteca
+pt-BR = Biblioteca
+fr = Bibliothèque
+de = Mediathek
+ja = ライブラリ
+it = Libreria
+vi = Thư viện
+ko = 보관함

@@ -1066,6 +1066,49 @@ const char *mp4c_track(int i)
 	return i >= 0 && i < g_qn ? g_q[g_order.order[i]] : NULL;
 }
 
+bool mp4c_queue_put(const char *path, bool next)
+{
+	char **bigger, *copy;
+	int at, i;
+
+	if (g_qn <= 0 || g_book || g_videos || !path || !path[0]) return false;
+	/* Where it goes in the list: after the track playing when the order
+	 * is the list's own, so the list stays the order; at its end when it
+	 * is shuffled, or put last */
+	at = next && g_order.mode != MUQ_SHUFFLE ? muq_current(&g_order) + 1 : g_qn;
+	if (!(copy = strdup(path))) return false;
+	if (!(bigger = realloc(g_q, sizeof *g_q * (size_t)(g_qn + 1)))) { free(copy); return false; }
+	g_q = bigger;
+	if (!muq_insert(&g_order, at, next)) { free(copy); return false; }
+	for (i = g_qn; i > at; i--) g_q[i] = g_q[i - 1];
+	g_q[at] = copy;
+	g_qn++;
+	g_names_each = true;
+	g_now.index = g_order.pos;
+	g_now.count = g_qn;
+	return true;
+}
+
+bool mp4c_queue_remove(int i)
+{
+	int t = muq_remove(&g_order, i), k;
+
+	if (t < 0 || t >= g_qn) return false;
+	free(g_q[t]);
+	for (k = t; k + 1 < g_qn; k++) g_q[k] = g_q[k + 1];
+	g_qn--;
+	g_now.index = g_order.pos;
+	g_now.count = g_qn;
+	return true;
+}
+
+bool mp4c_queue_jump(int i)
+{
+	if (g_book || g_videos || i == g_order.pos || muq_jump(&g_order, i) < 0) return false;
+	play_current();
+	return true;
+}
+
 const char *mp4c_upcoming(void)
 {
 	int t = muq_upcoming(&g_order);

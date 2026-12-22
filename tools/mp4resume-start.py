@@ -7,8 +7,8 @@ shows is the launcher's own, before a daemon would answer). On the README's
 media card, the row the launcher keeps (mp4.resume) set as a power-off left
 it, then a start:
   - playing, a song: Now Playing opens by itself on that song at its second,
-    paused, and the row says paused now; B goes back to its tracks and
-    SELECT closes MP4 to the home; the next start opens nothing (it was not
+    paused, and the row says paused now; B goes back to MP4's Library and
+    B again closes MP4 to the home; the next start opens nothing (it was not
     heard);
   - playing, a book and a video: the same, each on its own Now Playing;
   - paused: nothing opens; a file no longer on the card: nothing, and the
@@ -297,20 +297,20 @@ def main():
 
         # What each start waits for (start): Now Playing drawn ('Paused',
         # which only it says), the home ('Open games', its A), the game's
-        # menu ('Continue', its first row), MP4's shelf ('MP4 / All')
-        NOW, HOME, MENU, SHELF = 'Paused', 'Open games', 'Continue', 'MP4 / All'
+        # menu ('Continue', its first row), MP4's Library ('MP4 / Library')
+        NOW, HOME, MENU, SHELF = 'Paused', 'Open games', 'Continue', 'MP4 / Library'
 
         def says(value):
             return lambda: row_now(card) == value
 
         print('a song playing when the power went:')
         row(card, f'playing\talbum\t83.4\t{SONG}', True)
-        # B to its tracks (a row only they draw), SELECT out of MP4 to the home
-        log = start(desk, tmp, card, 'song', NOW, steps=(('b', 'Home Again'), ('select', HOME)),
+        # B to MP4's Library, under it, and B again out of MP4 to the home
+        log = start(desk, tmp, card, 'song', NOW, steps=(('b', SHELF), ('b', HOME)),
                     settle=says(f'paused\talbum\t83.4\t{SONG}'))
         check(f'mp4: resumed {SONG} at 83.4, paused' in log, 'the start resumes it, paused')
-        check(drawn(log, 'Open Road') and seen(log, NOW) and seen(log, HOME),
-              'Now Playing opens by itself on it, Paused; B goes back to its tracks and SELECT leaves, as ever')
+        check(seen(log, SHELF) and seen(log, NOW) and seen(log, HOME),
+              'Now Playing opens by itself on it, Paused; B goes back to the Library and B again leaves')
         check(row(card) == f'paused\talbum\t83.4\t{SONG}',
               f'the row says paused now, at the same second ({row(card)!r})')
         log = start(desk, tmp, card, 'song-again', HOME)
@@ -376,7 +376,7 @@ def main():
         check(f'mp4: resumed {VIDEO} at 42.0, paused' in log and drawn(log, 'Sintel') and seen(log, NOW),
               "SELECT in the game's menu: Now Playing on the video, Paused")
         game_left_running(card)
-        # SELECT with nothing held: MP4's shelf
+        # SELECT with nothing held: MP4's Library
         log = start(desk, tmp, card, 'game-video-again', MENU, steps=(('select', SHELF),), game=True)
         check('mp4: resumed' not in log and not drawn(log, NOW),
               'the next start opens nothing: it was not heard')

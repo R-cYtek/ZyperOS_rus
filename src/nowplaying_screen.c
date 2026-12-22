@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "nowplaying_screen.h"
+#include "music_screen.h"
+#include "mp4_screen.h"
 #include "seekstep.h"
 #include "menukeys_screen.h"
 
@@ -373,7 +375,7 @@ bool mp4_keys(app *a)
 }
 
 /* The same on a screen where X is the screen's own (MP4's music pages, where
- * X is a song's More, DESIGN.md 11.86): SELECT with START still locks, and
+ * X is a song's More, DESIGN.md 11.88): SELECT with START still locks, and
  * so does a short press on POWER */
 bool mp4_keys_chord(app *a)
 {
@@ -776,7 +778,10 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 
 	h[n].key = "A";  h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
 	h[n].key = "B";  h[n++].label = T(S_CONTROLS_BACK);
-	h[n].key = "X";  h[n++].label = T(S_MP4_HINT_LOCK);
+	/* X on a song is its More (DESIGN.md 11.88); a book and a video keep
+	 * the lock on it */
+	h[n].key = "X";  h[n++].label = T(!video && kind == 0 && !mp4c_is_book() && !mp4c_is_videos()
+	                                  ? S_MP4_HINT_MORE : S_MP4_HINT_LOCK);
 	if (video) {
 		h[n].key = "Y"; h[n++].label = T(S_SYSMENU_MP4_REPEAT);
 		if (count > 1) { h[n].key = "L1/R1"; h[n++].label = T(S_MP4_HINT_VIDEO); }
@@ -1095,6 +1100,16 @@ static void tape_click(ds_sound s, bool video)
 /* MP4_CLOSE for SELECT and the power button, which leave MP4 altogether;
  * MP4_BACK for B, which is the album's tracks underneath; MP4_REBUILT when
  * MENU's Rescan Folder replaced the library. MENU otherwise comes back here. */
+/* Now Playing as what is under a panel (the song's More) */
+static void np_under(app *a, void *ctx)
+{
+	char next[128];
+
+	(void)ctx;
+	np_next_name(next, sizeof next);
+	np_draw_now(a, mp4c_now(), next);
+}
+
 static mp4_exit mp4_now_screen_run(app *a)
 {
 	struct {
@@ -1143,9 +1158,12 @@ static mp4_exit mp4_now_screen_run(app *a)
 			continue;
 		}
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { mp4_power(a); how = MP4_CLOSE; break; }
+		/* A song, with its pages: not a book, a video or a folder of them */
+		const bool music = !video && !mp4c_is_book() && !mp4c_is_videos();
+
 		if (a->in.pressed[IN_BACK] || mp4_select()) uisound_play(DS_SOUND_BACK);
 		if (a->in.pressed[IN_BACK]) break;
-		if (mp4_select()) { how = MP4_CLOSE; break; }
+		if (mp4_select()) { how = g_mp4_paged ? MP4_BACK : MP4_CLOSE; break; }
 		if (a->in.pressed[IN_MENU]) {
 			mp4c_video_show(false);
 			how = mp4_menu(a);
@@ -1181,21 +1199,28 @@ static mp4_exit mp4_now_screen_run(app *a)
 				memset(&drawn, 0, sizeof drawn);
 			}
 		}
-		/* Up and Down step the tape's style on Cassette, round the kept
-		 * ones, kept at once, its name said a moment (my pick in the Tape
-		 * Styles lab, 2026-11-23); nothing on another look, a book or a
-		 * video */
-		if ((a->in.pressed[IN_UP] || a->in.pressed[IN_DOWN]) && !video && np_look_for() == MP4L_CASSETTE) {
-			uisound_play(DS_SOUND_MOVE);
-			np_tape_set(mp4t_step(np_tape(), a->in.pressed[IN_DOWN] ? 1 : -1));
-			npl_tape_said();
+		/* A song's pages (DESIGN.md 11.88, my picks in the Music Player lab,
+		 * 2026-12-22): Up Next is under the tape, Down from it, and X is
+		 * the song's More. Up and Down stepped the tape's style here (the
+		 * Tape Styles lab, 2026-11-23); the style is MENU's Tape Style row
+		 * alone now. A book and a video have neither page. */
+		if (music && (a->in.pressed[IN_DOWN] || a->in.pressed[IN_X])) {
+			mp4_exit got;
+
+			uisound_play(a->in.pressed[IN_X] ? DS_SOUND_ACCEPT : DS_SOUND_MOVE);
+			got = a->in.pressed[IN_X] ? music_more_now(a, np_under, NULL) : music_up_next(a);
+			if (got == MP4_REBUILT || (got == MP4_CLOSE && (g_mp4_gone || !a->running))) { how = got; break; }
+			plat_input_flush();
+			memset(&a->in, 0, sizeof a->in);
+			mp4_input_reset();
 			memset(&drawn, 0, sizeof drawn);
+			continue;
 		}
 		if (in_repeat(&a->in, IN_L1))       { moved_sound(a, IN_L1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_prev(); }
 		if (in_repeat(&a->in, IN_R1))       { moved_sound(a, IN_R1); tape_click(DS_SOUND_TAPE_WIND, video); mp4c_next(); }
 		if (in_repeat(&a->in, IN_LEFT))     { moved_sound(a, IN_LEFT); mp4c_seek_by(-seek_step(&a->in, IN_LEFT)); }
 		if (in_repeat(&a->in, IN_RIGHT))    { moved_sound(a, IN_RIGHT); mp4c_seek_by(+seek_step(&a->in, IN_RIGHT)); }
-		if (mp4_keys(a)) {
+		if (music ? mp4_keys_chord(a) : mp4_keys(a)) {
 			mp4_locked(a);
 			if (!a->running || g_mp4_gone) { how = MP4_CLOSE; break; }
 			memset(&drawn, 0, sizeof drawn);   /* the screen is back: draw it */

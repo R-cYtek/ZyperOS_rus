@@ -54,7 +54,7 @@ typedef enum {
 	UI_GLYPH_GLOBE,
 	UI_GLYPH_CARD, UI_GLYPH_CARD_OUT,
 	UI_GLYPH_EJECT,
-	/* MP4's Library (11.86): two notes on a beam for the songs, a head
+	/* MP4's Library (11.88): two notes on a beam for the songs, a head
 	 * and shoulders for the artists, three lines with their dots for a
 	 * list of songs, a record for the albums */
 	UI_GLYPH_NOTE, UI_GLYPH_PERSON, UI_GLYPH_LIST, UI_GLYPH_DISC,
