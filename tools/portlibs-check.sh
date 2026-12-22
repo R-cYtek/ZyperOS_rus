@@ -697,6 +697,31 @@ if [ -L "$f" ] && [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'BusyBox
 else
 	fail "an image whose grep is BusyBox's: exit $s, $out"
 fi
+# And what 1.1.2 lacked on every handheld, for the port stores people put on
+# the Ports shelf, whose installers are shell scripts written for firmwares
+# that have all three: stat (a download's size read as 0, so every download
+# "failed"; the card's own device not found, so no game could be installed),
+# 7-Zip (their catalogs' packages are .7z) and Info-ZIP's unzip (BusyBox's
+# says "unrecognized option: Z" to "unzip -Z1", a package's list of files)
+cp -R "$D/full" "$D/v112"
+for c in stat 7z 7za 7zr; do
+	grep -qx "$c" "$D/cmdnames" || fail "$c is not in $CMDS: the port stores' installers run it"
+	rm -f "$(cmdpath "$D/v112" "$c")"
+done
+grep -qx 'unzip unzip' "$D/cmdpkgs" || fail "unzip is not in $CMDS as Info-ZIP's (package unzip): the port stores need unzip -Z1"
+f=$(cmdpath "$D/v112" unzip)
+rm -f "$f"
+ln -s "$(dirname "$f" | sed -e "s#^$D/v112/##" -e 's#[^/]*#..#g')/bin/busybox" "$f"
+out=$(sh "$LIBS" "$D/v112" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 4 ] &&
+	printf '%s\n' "$out" | grep -q 'the command stat is not in the image (busybox, CONFIG_STAT)' &&
+	printf '%s\n' "$out" | grep -q 'the command 7z is not in the image (7zip, BR2_PACKAGE_7ZIP)' &&
+	printf '%s\n' "$out" | grep -q "the command unzip in the image is BusyBox's, not unzip's (BR2_PACKAGE_UNZIP)"; then
+	ok "an image without stat and 7-Zip and with BusyBox's unzip (1.1.2's): fails on those, stat, 7z and unzip among them"
+else
+	fail "an image without stat and 7-Zip and with BusyBox's unzip: exit $s, $out"
+fi
 # A BusyBox applet of BusyBox's own (pgrep) stays a link and passes
 if [ -L "$(cmdpath "$D/full" "$clink")" ] && sh "$LIBS" "$D/full" > /dev/null 2>&1; then
 	ok "a BusyBox applet ($clink) that is a link to busybox: passes, as BusyBox's own"
