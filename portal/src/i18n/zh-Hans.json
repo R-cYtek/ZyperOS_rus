@@ -1090,5 +1090,10 @@
  "‹ Find another": "‹ 重新查找",
  "‹ The request": "‹ 这条反馈",
  "‹ To review": "‹ 待审核",
- "‹ Your drafts": "‹ 你的草稿"
+ "‹ Your drafts": "‹ 你的草稿",
+ "Previous": "上一个",
+ "Next": "下一个",
+ "{n} of {total}": "{n} / {total}",
+ "Open the original": "打开原图",
+ "Pictures and videos": "图片和视频"
 }

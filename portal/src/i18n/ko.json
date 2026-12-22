@@ -1090,5 +1090,10 @@
  "‹ Find another": "‹ 다른 항목 찾기",
  "‹ The request": "‹ 이 요청",
  "‹ To review": "‹ 검토 대기",
- "‹ Your drafts": "‹ 내 초안"
+ "‹ Your drafts": "‹ 내 초안",
+ "Previous": "이전",
+ "Next": "다음",
+ "{n} of {total}": "{n} / {total}",
+ "Open the original": "원본 열기",
+ "Pictures and videos": "사진과 동영상"
 }

@@ -1090,5 +1090,10 @@
  "‹ Find another": "‹ ほかを探す",
  "‹ The request": "‹ この投稿",
  "‹ To review": "‹ 確認待ち",
- "‹ Your drafts": "‹ あなたの下書き"
+ "‹ Your drafts": "‹ あなたの下書き",
+ "Previous": "前へ",
+ "Next": "次へ",
+ "{n} of {total}": "{n} / {total}",
+ "Open the original": "元のファイルを開く",
+ "Pictures and videos": "画像と動画"
 }

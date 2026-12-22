@@ -1112,5 +1112,10 @@
  "‹ Find another": "‹ En chercher une autre",
  "‹ The request": "‹ La demande",
  "‹ To review": "‹ À examiner",
- "‹ Your drafts": "‹ Vos brouillons"
+ "‹ Your drafts": "‹ Vos brouillons",
+ "Previous": "Précédent",
+ "Next": "Suivant",
+ "{n} of {total}": "{n} sur {total}",
+ "Open the original": "Ouvrir l'original",
+ "Pictures and videos": "Images et vidéos"
 }

@@ -1112,5 +1112,10 @@
  "‹ Find another": "‹ Cerca un'altra",
  "‹ The request": "‹ La richiesta",
  "‹ To review": "‹ Da rivedere",
- "‹ Your drafts": "‹ Le tue bozze"
+ "‹ Your drafts": "‹ Le tue bozze",
+ "Previous": "Precedente",
+ "Next": "Successivo",
+ "{n} of {total}": "{n} di {total}",
+ "Open the original": "Apri l'originale",
+ "Pictures and videos": "Immagini e video"
 }

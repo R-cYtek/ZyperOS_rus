@@ -1090,5 +1090,10 @@
  "‹ Find another": "‹ Tìm mục khác",
  "‹ The request": "‹ Yêu cầu",
  "‹ To review": "‹ Cần duyệt",
- "‹ Your drafts": "‹ Bản nháp của bạn"
+ "‹ Your drafts": "‹ Bản nháp của bạn",
+ "Previous": "Trước",
+ "Next": "Tiếp",
+ "{n} of {total}": "{n} / {total}",
+ "Open the original": "Mở bản gốc",
+ "Pictures and videos": "Hình ảnh và video"
 }
