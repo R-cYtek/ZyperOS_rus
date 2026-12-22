@@ -3310,11 +3310,17 @@ void shot_portload_take(app *a)
 	if (!port_loading_draw(a, &a->sys.systems[shelf_owner(a, a->sys_cursor, gi)], gi))
 		shot_failed = 1;
 	/* ZYPEROS_PORTLOAD_OUT: the letters splash would draw the port's
-	 * output with, written there too (tools/portout-check.sh) */
+	 * output with, written there too (tools/portout-check.sh), for the
+	 * handheld's own panel or ZYPEROS_PORTLOAD_PANEL's, landscape ("720x720") */
 	{
-		const char *outp = getenv("ZYPEROS_PORTLOAD_OUT");
+		const char *outp = getenv("ZYPEROS_PORTLOAD_OUT"), *on = getenv("ZYPEROS_PORTLOAD_PANEL");
+		const device_profile *p = plat_profile();
+		const bool turned = p->screen.panel_h > p->screen.panel_w;
+		SDL_Point still = { turned ? p->screen.panel_h : p->screen.panel_w,
+		                    turned ? p->screen.panel_w : p->screen.panel_h };
 
-		if (outp && *outp && !port_out_write(outp)) {
+		if (outp && *outp && ((on && sscanf(on, "%dx%d", &still.x, &still.y) != 2) ||
+		                      !port_out_write(outp, still))) {
 			fprintf(stderr, "--portload: could not write %s\n", outp);
 			shot_failed = 1;
 		}
