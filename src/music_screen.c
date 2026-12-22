@@ -824,6 +824,7 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 		/* With nothing playing to put it after, it plays */
 		one = c.path;
 		if (!mp4c_queue_put(c.path, next)) mp4_play(&one, 1, 0, 0, false, 1.0, NULL, NULL);
+		else mp4_queue_edited();
 		say(UI_GLYPH_LIST, T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
 		return MP4_BACK;
 	}
@@ -1670,7 +1671,10 @@ static bool queue_accept(app *a, mpage *p, mp4_exit *how)
 static bool queue_x(app *a, mpage *p, mp4_exit *how)
 {
 	(void)a; (void)how;
-	if (p->cursor > 0 && mp4c_queue_remove(mp4c_now()->index + p->cursor)) say(UI_GLYPH_LIST, T(S_MP4_SAID_REMOVED));
+	if (p->cursor > 0 && mp4c_queue_remove(mp4c_now()->index + p->cursor)) {
+		mp4_queue_edited();
+		say(UI_GLYPH_LIST, T(S_MP4_SAID_REMOVED));
+	}
 	return false;
 }
 
