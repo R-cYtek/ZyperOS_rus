@@ -1503,5 +1503,11 @@
   "other": "Mais {n} tarefas esperam, fora da lista do relatório"
  },
  "On hold": "Em pausa",
- "until {time}": "até {time}"
+ "until {time}": "até {time}",
+ "Work has no version": "Trabalho sem versão",
+ "In progress with no version": "Em andamento, sem versão",
+ "{n} items in progress": {
+  "one": "{n} item em andamento",
+  "other": "{n} itens em andamento"
+ }
 }

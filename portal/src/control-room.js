@@ -188,7 +188,7 @@ export function line(snap) {
   stations.forEach((s, i) => { const next = stations[i + 1]; s.out = s.lamp === "bad" || (next && next.lamp === "bad") ? "held" : s.pipe; });
   const by = Object.fromEntries(stations.map(s => [s.id, s]));
 
-  // ---- the alarms: thirteen fixed tiles, each on at its own line. machine is
+  // ---- the alarms: fourteen fixed tiles, each on at its own line. machine is
   // the one whose report lights it; the Board's and GitHub's have none
   const from = f => (live.find(f) || {}).id ?? null;
   const waits = m => m.state.lanes.filter(l => l.kind === "build").reduce((a, l) => a + (l.waiting_total ?? l.waiting.length), 0), most1 = Math.max(0, ...live.map(waits));
@@ -196,6 +196,8 @@ export function line(snap) {
   // check. Counted in the build lanes only: a train's job is in both
   const wrong = live.flatMap(m => { const n = new Map(); for (const l of m.state.lanes) if (l.kind === "build") for (const j of [...l.running, ...l.waiting]) if (j.kind_refused && j.session) n.set(j.session, (n.get(j.session) || 0) + 1);
     return [...n].map(([session, n]) => ({ machine: m.id, session, n })); }).sort((a, b) => b.n - a.n)[0] || { n: 0 };
+  // Work with no version is in no release's count and on no version's page
+  const unplanned = work.filter(it => !it.plan).sort((a, b) => a.id - b.id);
   const tiles = [
     { key: "queue", on: waitN >= ALARM.queue, level: "bad", st: "slots", f: { n: waitN }, machine: from(m => waits(m) === most1) },
     { key: "held", on: mins > ALARM.trainMin, level: "bad", st: "train", f: { since: oldTrain }, machine: from(m => m.state.lanes.some(l => l.kind === "train" && l.waiting.some(r => r.since === oldTrain))) },
@@ -210,6 +212,7 @@ export function line(snap) {
     { key: "disk", on: disk != null && disk < ALARM.diskGb, level: "bad", st: "slots", f: { gb: disk }, machine: from(m => (m.state.gauges || {}).disk_free_gb === disk) },
     { key: "machine", on: silent.length > 0, level: "bad", st: "slots", f: silent.length ? { name: silent[0].name, seen: silent[0].seen_at } : {}, machine: silent.length ? silent[0].id : null },
     { key: "label", on: wrong.n >= ALARM.labels, level: "warn", st: "slots", f: { n: wrong.n, session: wrong.session }, machine: wrong.machine },
+    { key: "unplanned", on: unplanned.length > 0, level: "warn", st: "work", f: { n: unplanned.length, ids: unplanned.slice(0, 50).map(it => it.id) } },
   ];
   // Since when each is on and who handles it (src/alarms.js)
   const kept = snap.alarms || new Map();
@@ -256,7 +259,7 @@ export function line(snap) {
   const log = [...snap.events.map(e => ({ t: e.t, id: e.id, text: e.text })), ...(gh ? gh.merged.slice(0, 8).map(p => ({ t: p.merged, pr: p.n })) : [])].sort((a, b) => b.t - a.t).slice(0, 10);
 
   return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"),
-    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
+    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
     machines: snap.machines, gates, log, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };
 }

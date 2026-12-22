@@ -1456,5 +1456,10 @@
   "other": "{n} việc nữa đang chờ mà báo cáo không liệt kê"
  },
  "On hold": "Đang tạm giữ",
- "until {time}": "đến {time}"
+ "until {time}": "đến {time}",
+ "Work has no version": "Có việc chưa có phiên bản",
+ "In progress with no version": "Đang làm, chưa có phiên bản",
+ "{n} items in progress": {
+  "other": "{n} mục đang làm"
+ }
 }

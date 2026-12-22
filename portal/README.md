@@ -282,7 +282,7 @@ to a release, as eleven stations (Reports, Triage, Backlog, Work, Pull
 requests, Build slots, Merge train, main, Test builds, Testers, Release). Each
 has a number against a limit, a lamp, and a mode: Auto (it runs alone), Assist
 (a tool does it and a person says yes) or Manual (a person does it). Under the
-line are thirteen alarms, the machines and a log. The page only reads; each
+line are fourteen alarms, the machines and a log. The page only reads; each
 action on it is a link to the page that does it today. It reads again each
 minute. The rules (limits, lamps, alarms, an item's stage) are
 `src/control-room.js`; the words and the page are `src/pages/control-room.js`.
@@ -390,7 +390,12 @@ last commit's checks, or from the commit's own date when it has none.
 **A job's label is wrong** is on when a kind did not fit its command in 3 jobs
 or more of one session, of those a machine reports now.
 
-The thirteen alarms are kept over time (`src/alarms.js`, tables `alarms` and
+**Work has no version** is on when an item is In progress and planned for no
+version, so no release counts it and no version's page has it. The open Work
+station lists those items, and `control_room` gives them with the alarm
+(`items`: `{ id, title, kind }`), the lowest numbers first, 50 at most.
+
+The fourteen alarms are kept over time (`src/alarms.js`, tables `alarms` and
 `alarm_notes`): when each went on and off, who handles it and what they wrote.
 Which alarm is on is only the line's rule in `src/control-room.js`;
 `recordAlarms` there writes the changes: on the Board's timer, before
@@ -409,7 +414,7 @@ first. It is the last answer kept in
 `~/Library/Caches/ZyperOS/alarms.json` (beside its cache), so a watcher on the
 machine reads a file and asks the Board nothing. The keys: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
-`reporter`, `disk`, `machine`, `label`.
+`reporter`, `disk`, `machine`, `label`, `unplanned`.
 
 The same line is the MCP's `control_room` tool, for a maintainer's coding tool:
 each job with its `session`, `folder`, `lane`, `kind`, `pr`, `item` and `class`,

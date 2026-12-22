@@ -150,7 +150,7 @@ describe("the work that goes first", () => {
     clock.mockReturnValue(t0 + 5 * MIN);
     const r = await (await send(token, { lanes: [] })).json();
     expect(r.queue).toEqual({ first: [{ pr: 77, item: id, why: "urgent" }] });
-    expect(r.alarms).toHaveLength(13);
+    expect(r.alarms).toHaveLength(14);
     expect(lines()).toBe(2);
     // Never the reason: a machine needs the order only
     expect(JSON.stringify(r)).not.toContain(WHY);
@@ -243,10 +243,42 @@ describe("the alarm for a wrong label", () => {
   it("is a tile, in the report's answer, and a tool may take it", async () => {
     const [c, me] = await maint(), { token } = await newMachine(env, me, "Mac"), now = Date.now();
     const r = await (await send(token, { lanes: [{ name: "Build slots", kind: "build", slots: 3, running: [], waiting: wrong(3).map(j => ({ ...j, since: now })) }] })).json();
-    expect(r.alarms.at(-1)).toMatchObject({ key: "label", on: true, level: "warn" });
+    expect(r.alarms.find(a => a.key === "label")).toMatchObject({ key: "label", on: true, level: "warn" });
     expect(await (await call("/board/control-room", { cookie: c })).text()).toMatch(/<b>A job&#39;s label is wrong<\/b><span>3 jobs of session 6d69abcd<\/span>/);
     const tok = await toolToken(c), s = await session(tok);
     expect((await tool(tok, s.id, "take_alarm", { key: "label", note: "Looking" })).data).toMatchObject({ key: "label", on: true });
+  });
+});
+
+describe("the alarm for work with no version", () => {
+  const tile = (...items) => line(snap({ items })).alarms.find(a => a.key === "unplanned");
+  const going = (id, o = {}) => item(id, { status: "progress", kind: "bug", title: "Item " + id, ...o });
+  it("is on, amber, with one item in progress that has no version, and off with none", () => {
+    expect(tile()).toMatchObject({ on: false, f: { n: 0, ids: [] } });
+    expect(tile(going(5))).toMatchObject({ on: true, level: "warn", st: "work", machine: null, f: { n: 1, ids: [5] } });
+    // Planned for any version, one that is out too, or not in progress: none of these
+    expect(tile(going(5, { plan: "1.1.3" }), going(6, { plan: "2.0.0" }), going(7, { plan: "1.0.0" }), ...["new", "accepted", "ready", "released"].map((status, i) => item(20 + i, { status }))).on).toBe(false);
+  });
+  it("never turns red, and names 50 at most, the lowest first, with the count of all", () => {
+    const a = tile(...Array.from({ length: 60 }, (_, i) => going(60 - i)));
+    expect(a).toMatchObject({ level: "warn", f: { n: 60 } });
+    expect(a.f.ids).toEqual(Array.from({ length: 50 }, (_, i) => i + 1));
+  });
+  it("is a tile, in the report's answer, a tool may take it, and control_room lists the items", async () => {
+    const [c, me] = await maint(), { token } = await newMachine(env, me, "Mac");
+    const id = await request({ status: "progress", kind: "bug", title: "No <version>" }), planned = await request({ status: "progress", title: "Has one" });
+    await run("UPDATE requests SET planned_for = '1.1.3' WHERE id = ?", planned);
+    expect((await (await send(token, { lanes: [] })).json()).alarms.at(-1)).toMatchObject({ key: "unplanned", on: true, level: "warn" });
+    const t = await (await call("/board/control-room?open=work", { cookie: c })).text();
+    expect(t).toMatch(/class="al on warn"[^>]*data-st="work"><b>Work has no version<\/b><span>1 item in progress<\/span>/);
+    const list = t.split('data-sheet="work"')[1].split("</section>")[0].split("In progress with no version")[1];
+    expect(list).toContain(`href="/board/${id}"><span class="ti">No &lt;version&gt;</span>`);
+    expect(list).not.toContain("Has one");
+    const tok = await toolToken(c), s = await session(tok);
+    expect((await tool(tok, s.id, "take_alarm", { key: "unplanned", note: "Planning them" })).data).toMatchObject({ key: "unplanned", on: true });
+    expect((await tool(tok, s.id, "control_room")).data.alarms.find(a => a.key === "unplanned")).toMatchObject({ on: true, detail: "1 item in progress", items: [{ id, title: "No <version>", kind: "bug" }] });
+    await run("UPDATE requests SET planned_for = '1.1.4' WHERE id = ?", id);
+    expect(await (await call("/board/control-room?open=work", { cookie: c })).text()).not.toContain("In progress with no version");
   });
 });
 

@@ -1503,5 +1503,11 @@
   "other": "{n} weitere Jobs warten, die der Bericht nicht aufführt"
  },
  "On hold": "Angehalten",
- "until {time}": "bis {time}"
+ "until {time}": "bis {time}",
+ "Work has no version": "Arbeit ohne Version",
+ "In progress with no version": "In Arbeit, ohne Version",
+ "{n} items in progress": {
+  "one": "{n} Eintrag in Arbeit",
+  "other": "{n} Einträge in Arbeit"
+ }
 }

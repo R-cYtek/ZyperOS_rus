@@ -1456,5 +1456,10 @@
   "other": "レポートの一覧にないジョブがあと {n} 件待機中"
  },
  "On hold": "保留中",
- "until {time}": "{time} まで"
+ "until {time}": "{time} まで",
+ "Work has no version": "バージョン未定の作業あり",
+ "In progress with no version": "対応中でバージョン未定",
+ "{n} items in progress": {
+  "other": "対応中の項目 {n} 件"
+ }
 }

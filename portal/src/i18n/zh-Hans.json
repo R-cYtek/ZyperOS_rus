@@ -1456,5 +1456,10 @@
   "other": "还有 {n} 个任务在等，报告未列出"
  },
  "On hold": "暂缓",
- "until {time}": "到 {time}"
+ "until {time}": "到 {time}",
+ "Work has no version": "有工作未定版本",
+ "In progress with no version": "进行中，未定版本",
+ "{n} items in progress": {
+  "other": "{n} 个条目进行中"
+ }
 }

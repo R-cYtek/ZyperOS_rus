@@ -1503,5 +1503,11 @@
   "other": "{n} altri job in attesa, non elencati nel rapporto"
  },
  "On hold": "In pausa",
- "until {time}": "fino a {time}"
+ "until {time}": "fino a {time}",
+ "Work has no version": "Lavoro senza versione",
+ "In progress with no version": "In corso, senza versione",
+ "{n} items in progress": {
+  "one": "{n} elemento in corso",
+  "other": "{n} elementi in corso"
+ }
 }

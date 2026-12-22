@@ -1503,5 +1503,11 @@
   "other": "{n} autres tâches attendent, absentes du rapport"
  },
  "On hold": "En pause",
- "until {time}": "jusqu'au {time}"
+ "until {time}": "jusqu'au {time}",
+ "Work has no version": "Du travail sans version",
+ "In progress with no version": "En cours, sans version",
+ "{n} items in progress": {
+  "one": "{n} élément en cours",
+  "other": "{n} éléments en cours"
+ }
 }

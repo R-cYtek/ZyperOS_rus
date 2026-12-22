@@ -1503,5 +1503,11 @@
   "other": "Esperan {n} tareas más que el informe no enumera"
  },
  "On hold": "En pausa",
- "until {time}": "hasta {time}"
+ "until {time}": "hasta {time}",
+ "Work has no version": "Hay trabajo sin versión",
+ "In progress with no version": "En curso, sin versión",
+ "{n} items in progress": {
+  "one": "{n} elemento en curso",
+  "other": "{n} elementos en curso"
+ }
 }
