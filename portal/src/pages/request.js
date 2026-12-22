@@ -63,7 +63,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
   if (joined) sent = html`<p class="sentnote" role="status"><b>${tr("Added.")}</b> ${tr("You vote for it and follow it. Your logs reach its developers now; your words show here once a maintainer looks at them.")}</p>`;
   if (url && url.searchParams.get("sent") === "1" && p && r.person_id === p.id) {
     const way = await heardBy(env.DB, p.id);
-    sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>${tr("Sent.")}</b> ${way ? tr("It shows as New until a maintainer accepts it. You hear at each step by {way}, and on the board's Updates.", { way: tr(way) }) : tr("It shows as New until a maintainer accepts it. You hear at each step, and on the board's Updates.")}</p></div>`;
+    sent = html`<div class="sentnote" role="status">${zyper("hop", "small")}<p><b>${tr("Sent.")}</b> ${r.status !== "new" ? tr("Accepted. Your request is on the board now.") : way ? tr("It shows as New until a maintainer accepts it. You hear at each step by {way}, and on the board's Updates.", { way: tr(way) }) : tr("It shows as New until a maintainer accepts it. You hear at each step, and on the board's Updates.")}</p></div>`;
   }
   // A public item's link picture is its own card (src/card.js)
   const card = PUBLIC.includes(r.status) ? { image: cardUrl(env, r), imageAlt: r.kind === "bug" ? tr("Bug #{id} on the ZyperOS Board: {title}", { id: r.id, title: r.title }) : tr("Idea #{id} on the ZyperOS Board: {title}", { id: r.id, title: r.title }) } : {};

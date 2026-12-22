@@ -47,13 +47,22 @@ export async function active(env) {
 // undecided: ready, and ZyperBot gives no step for it (its flag, a review that
 // failed, or a post it did not read in time); not a maintainer's own post, one
 // with a step waiting for an OK, or one whose reporter did not answer
+export const byMaint = "EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = r.person_id AND i.provider = 'github' AND rc.role = 'maint')";
+// A maintainer's own post, on the board as Accepted from the start: for its
+// first day, while nobody works on it, ZyperBot reads it once, for the same
+// thing already on the Board and nothing else. SQL on requests r
+export const ownCheck = t => `(r.status = 'accepted' AND r.created_at > ${Number(t) - DAY} AND ${byMaint})`;
+export async function ownToCheck(env) {
+  return (await env.DB.prepare(`SELECT r.id, r.created_at AS since FROM requests r LEFT JOIN bot_reviews b ON b.request_id = r.id LEFT JOIN bot_sent s ON s.request_id = r.id
+    WHERE ${ownCheck(now())} AND r.lang IS NOT NULL AND b.request_id IS NULL AND s.request_id IS NULL ORDER BY r.created_at`).all()).results;
+}
 export async function reviewStates(env) {
   const on = await active(env);
   const bot = Number(await getSetting(env.DB, "zyperbot_person")) || 0;
   const { max } = conf(env), t = now();
   const rows = (await env.DB.prepare(`SELECT r.id, r.lang, r.created_at, r.asked, r.asked_by, r.asked_at,
       b.request_id AS reviewed, b.action, b.error, b.created_at AS reviewed_at, b.requeued_at, s.request_id AS sent,
-      EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id WHERE i.person_id = r.person_id AND i.provider = 'github' AND rc.role = 'maint') AS own,
+      ${byMaint} AS own,
       EXISTS (SELECT 1 FROM mcp_drafts d WHERE d.request_id = r.id AND d.status = 'waiting' AND d.client != ?) AS drafted
     FROM requests r LEFT JOIN bot_reviews b ON b.request_id = r.id LEFT JOIN bot_sent s ON s.request_id = r.id WHERE r.status = 'new'`).bind(NAME).all()).results;
   const out = new Map();
