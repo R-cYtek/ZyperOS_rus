@@ -3370,9 +3370,9 @@ void heat_said(const char *where)
 }
 
 /* MENU > System > Slow Down At (src/throttle.h, DESIGN.md 11.23): the degrees
- * at which the kernel starts to slow the chip down, the tree's own (85 C on
- * the RK3326) until the player picks 5 or 10 more; 0 on a handheld with no
- * such row (the profile's throttle). The kernel forgets it at a power-off,
+ * at which the kernel starts to slow the chip down, the profile's default
+ * (90 C on the R36S, 85 C on the other RK3326 handhelds) until the player
+ * picks; 0 on a handheld with no such row (the profile's throttle). The kernel forgets it at a power-off,
  * so it is given at every start, and "Getting hot" is said at the same
  * degrees. */
 int g_throttle_c;
@@ -3384,9 +3384,9 @@ bool throttle_offered(void)
 
 static int throttle_load(void)
 {
-	int tree = plat_profile()->throttle.tree_c;
+	const device_profile *p = plat_profile();
 
-	return throttle_valid(tree, db_get_int(db_dev(), THROTTLE_KEY, tree));
+	return throttle_valid(p->throttle.tree_c, p->throttle.def_c, db_get_int(db_dev(), THROTTLE_KEY, 0));
 }
 
 void throttle_apply(void)

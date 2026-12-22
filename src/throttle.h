@@ -10,14 +10,15 @@
  * power-off. At full load a genuine R36S passes 85 C in about two and a half
  * minutes, and from there the kernel holds its CPU at 1008 MHz about half of
  * the time, not 1296. The row lets a player trade heat for speed: the
- * second trip at the device tree's 85 C, as every release before had it, or
- * 90 or 95 C, still 20 C under the critical trip, which is never touched.
+ * second trip at the device tree's 85 C, or 90 or 95 C, still 20 C under
+ * the critical trip, which is never touched. Until the player picks, it is
+ * the profile's default: 90 C on the R36S, the tree's own on the others.
  *
  * The kernel takes the trip in its zones' trip_point_<n>_temp (writable by
  * root on these kernels) and forgets it at a power-off, so the launcher
  * gives it at every start and when the row changes (plat_throttle_set);
- * "Getting hot" moves with it (src/heat.h, heat_set_trip). Which trip, and
- * the tree's degrees, are the profile's (src/device/profile.h's throttle);
+ * "Getting hot" moves with it (src/heat.h, heat_set_trip). Which trip,
+ * the tree's degrees and the default are the profile's (src/device/profile.h's throttle);
  * a handheld whose tree slows its chip elsewhere has no row.
  *
  * Pure: no SDL, no files, so tools/heat-check.c holds it on a build machine
@@ -26,7 +27,7 @@
 #define ZYPEROS_THROTTLE_H
 
 /* The device database's key, the degrees as a number ("90"); none saved is
- * the tree's own */
+ * the profile's default */
 #define THROTTLE_KEY "throttle"
 
 /* The row's choices: the tree's own trip, then THROTTLE_STEP_C over it each */
@@ -41,9 +42,10 @@ int throttle_choice(int tree_c, int i);
 int throttle_index(int tree_c, int c);
 
 /* A saved value as the degrees in force: `saved` when it is one of the
- * choices, else the tree's own (nothing saved, a value from another tree, a
- * number no choice has). 0 where there is no tree trip (`tree_c` 0). */
-int throttle_valid(int tree_c, int saved);
+ * choices, else the handheld's default `def_c` (nothing saved, a value from
+ * another tree, a number no choice has), or the tree's own where that is no
+ * choice either. 0 where there is no tree trip (`tree_c` 0). */
+int throttle_valid(int tree_c, int def_c, int saved);
 
 /* The choice `d` steps away from `c` (-1 or +1), round past either end, as
  * Charge Limit's go; from the tree's own when `c` is none of them */

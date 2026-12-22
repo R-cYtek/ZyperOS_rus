@@ -152,11 +152,14 @@ int main(void)
 	      "nothing past them, and none with no tree trip");
 	CHECK(throttle_index(85, 85) == 0 && throttle_index(85, 95) == 2 && throttle_index(85, 87) == -1 &&
 	      throttle_index(0, 0) == -1, "each one's place, and none for another number");
-	CHECK(throttle_valid(85, 90) == 90 && throttle_valid(85, 95) == 95, "a saved choice is the one in force");
-	CHECK(throttle_valid(85, 0) == 85, "nothing saved: the tree's own, as every release before");
-	CHECK(throttle_valid(85, 100) == 85 && throttle_valid(85, 87) == 85 && throttle_valid(85, -5) == 85,
+	CHECK(throttle_valid(85, 85, 90) == 90 && throttle_valid(85, 85, 95) == 95, "a saved choice is the one in force");
+	CHECK(throttle_valid(85, 85, 0) == 85, "nothing saved, a default of 85: the tree's own");
+	CHECK(throttle_valid(85, 90, 0) == 90 && throttle_valid(85, 90, 87) == 90, "a default of 90: 90 until a choice is saved");
+	CHECK(throttle_valid(85, 90, 85) == 85 && throttle_valid(85, 90, 95) == 95, "and a saved 85 or 95 over it");
+	CHECK(throttle_valid(85, 0, 0) == 85 && throttle_valid(85, 100, 0) == 85, "a default no choice has: the tree's own");
+	CHECK(throttle_valid(85, 85, 100) == 85 && throttle_valid(85, 85, 87) == 85 && throttle_valid(85, 85, -5) == 85,
 	      "a number no choice has: the tree's own");
-	CHECK(throttle_valid(0, 90) == 0, "no tree trip: none, whatever is saved");
+	CHECK(throttle_valid(0, 90, 90) == 0, "no tree trip: none, whatever is saved");
 	CHECK(throttle_step(85, 85, 1) == 90 && throttle_step(85, 90, 1) == 95 && throttle_step(85, 95, 1) == 85,
 	      "Right goes round 85, 90, 95");
 	CHECK(throttle_step(85, 85, -1) == 95 && throttle_step(85, 95, -1) == 90, "Left the other way");

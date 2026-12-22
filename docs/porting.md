@@ -40,7 +40,7 @@ the release's file names (`ZyperOS-v<version>-<id>.img.xz`) and the site's
 | Diatom, over a game | `diatom/port/<port>.c`, `diatom/port/<port>.mk` | 3 |
 | portkeys, over a port | `tools/pkdev_<backend>.c` (`tools/pkdev.h`): the codec, the backlight and the battery as portkeys drives them, and where its overlay goes, the DRM display's cursor window or a layer of the display's own (`pkdev_layer`, `tools/pklayer.h`) | 4 |
 | The drawing for the tutorial and Controls | `src/device/<id>_model.c`, its art in `src/tourdevice.c` | 5 |
-| The site's 3D model | `tools/build-<id>-model.py` → `site/models/<id>.glb` and its pictures | 5 |
+| The site's 3D model | `tools/build-<id>-model.py` → `design/handhelds/models/<id>.glb` and its pictures | 5 |
 | The site and the README | `site/devices.json`, `README.md` | 9 |
 | The installer | one row of `DEVICES` in `installer/src-tauri/src/cards.rs`, and its copy in `installer/ui/app.js` | 8 |
 | Its page | `docs/devices/<id>.md` | all |
@@ -271,9 +271,9 @@ never guesses, each with where it came from.
   before.
 - **Power:** `thermal_zones` by the device tree's names, `batt_empty_mv`,
   and `throttle`, the trip of those zones that the tree's cooling maps hang
-  on and its degrees (`DEV_THROTTLE_PX30` on an RK3326, whose trees all
-  take px30.dtsi's zones), which MENU > System > Slow Down At moves 5 or
-  10 C up; leave it out (no row) where the tree's trips are other.
+  on, its degrees and Slow Down At's default (`DEV_THROTTLE_PX30(85)` on
+  an RK3326, whose trees all take px30.dtsi's zones), which MENU > System >
+  Slow Down At moves 5 or 10 C up; leave it out (no row) where the tree's trips are other.
 - **Card slots:** `card_slots`, 1, or 2 where a second microSD slot holds
   games beside the system card, and then `slot2_name`, the second slot's
   name as the case prints it ("TF2"). A second slot also needs its image's
@@ -478,8 +478,8 @@ has a model of its own and no row fails), `make check-simhandhelds`,
 check-keymap` for a button no handheld had before.
 
 **The site's model:** `tools/build-<id>-model.py`, a Blender script, writes
-`site/models/<id>.glb` and its poster, thumb and music pictures
-(`site/models/README.md` says how the Pixel 2's was made and reviewed). The
+`design/handhelds/models/<id>.glb` and its poster, thumb and music pictures
+(`design/handhelds/models/README.md` says how the Pixel 2's was made and reviewed). The
 site's hero picker reads `site/devices.json` (step 9) and puts that model
 on the stage. `video/device/render-device.py` renders it for the videos.
 

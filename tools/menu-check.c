@@ -3805,7 +3805,7 @@ static void throttle_row(void)
 		if (!strcmp(lbl(&rows[i]), "Slow Down At")) {
 			found++;
 			ck(rows[i].live, "is live");
-			ck(!strcmp(val(&rows[i]), "85\xc2\xb0" "C"), "85°C, the tree's own, as it ships");
+			ck(!strcmp(val(&rows[i]), "85\xc2\xb0" "C"), "85°C names itself");
 			ck(i > 0 && !strcmp(lbl(&rows[i - 1]), "LED Lights"), "directly under LED Lights");
 			ck(i + 1 < n && !strcmp(lbl(&rows[i + 1]), "Storage"), "and directly over Storage");
 			ck(menu_sound_at(b.sound, n, i) == MENU_SND_RING, "steps round, heard on the press");

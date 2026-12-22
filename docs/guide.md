@@ -810,7 +810,7 @@ than any one console:
 | **Auto Off** | how long without a button before the device powers itself down. It waits while a job runs in the background, and counts again from the start when the job ends: a download from **MENU > Downloads** (covers, videos, names and details, achievements, cheats), a System Update download or install, PortMaster's install or update, the library updating, the second card being read, checked or repaired, Storage measuring a card, files moving over File Transfer or a browser on its page, an SSH session, album covers coming in MP4, and music playing. In a game the downloads from **MENU > Downloads** wait, and so Auto Off does not wait for them there. On the charger it does not power down; on the shelf the screen goes off instead, the downloads going on in the dark, and any button (power too) lights it again. On USB File Transfer the screen goes off when nothing is moving, and only dims while files are on their way; a button, a browser coming to the page or files starting to move light it fully, and files keep moving while it is dark |
 | **Screensaver** | `Off`, `30s`, `1m`, `2m`, `5m` or `10m` with nothing pressed on the shelf before the video snaps of random games play over the whole screen, each with its game's name and system. START boots the game on screen; any other button goes back. `1m` on a new device. It never starts in a game, a menu, MP4 or File Transfer, while music plays or a long job runs, or under 20% on battery; on battery it ends by itself after 10 minutes, and Auto Off still powers the device off at its own time. With no video snaps on the card it shows covers instead, and with neither, nothing - see **Screensaver** below |
 | **LED Lights** | the Pixel 2 and the TrimUI Brick, Brick Pro, Smart Pro and Smart Pro S, whose LEDs also have **Color**, **Effect**, **Brightness** and a switch for each place (above), and the R36S (its one light has Charging Bar, Low Battery, Files and Covers and Achievements, and **Color**, `Red` or its other color (`Green`, `Blue`, or `Green or Blue` where the card does not say), its color when nothing else shows, [the R36S](#the-r36s)): a page of switches for what the side lights show on their own, `Charging Bar`, `Low Battery`, `Volume and Brightness`, `Files and Covers` and `Achievements`, each `On` or `Off`, and the row under the cursor plays its pattern on the lights; the row says how many are on, `All on` only when every part is. L2+R2 shows the level in all four. `5 on` on a new device (Battery Level starts off) |
-| **Slow Down At** | in System, under LED Lights, on the RK3326 handhelds (the Pixel 2, the R36S, R36S Plus, R36H, R46H, RGB20S and G350): the temperature at which the chip starts to slow down to cool off, `85°C` (as every release before, and on a new card), `90°C` or `95°C`. Higher keeps a heavy game at full speed for longer, and the handheld gets hotter; **Getting hot** comes at the same temperature. It is set again at every start |
+| **Slow Down At** | in System, under LED Lights, on the RK3326 handhelds (the Pixel 2, the R36S, R36S Plus, R36H, R46H, RGB20S and G350): the temperature at which the chip starts to slow down to cool off, `85°C`, `90°C` or `95°C`. It is `90°C` on the R36S and `85°C` on the others until you change it. Higher keeps a heavy game at full speed for longer, and the handheld gets hotter; **Getting hot** comes at the same temperature. It is set again at every start |
 | **FN Switch** | in System, under Sticks, on the TrimUI handhelds: the FN switch's job while it is on, `Mute`, `Fast Forward`, `Night Mode`, `Lights Off`, `Wi-Fi Off` or `Nothing` - see **The FN switch** above. `Mute` on a new card, `Nothing` on the Smart Pro |
 | **System Order** | the home's systems `A to Z` by name, on a new device and after an upgrade, or by `Release Date`. Favorites stays first, then Recents, and Ports and MP4 stay last |
 | **Home Systems** | which shelves the home shows: `All`, or how many are on. A opens a switch for Favorites, Recents (the ten games played last), Collections (once you have one), Screenshots (once you have one) and every system with games; Left, Right or A turns one on or off. A hidden system leaves the home, Random Game and Search; its games stay on Favorites, Recents, Collections and the card. The last system on stays on. On a card it erases, ZyperOS Installer's **Systems** step sets which systems are on before the card's first start |
@@ -828,6 +828,7 @@ than any one console:
 | **RetroAchievements** | under ScreenScraper: the account achievements and their downloads use. `Sign in`, `Linked as <your name>`, or `Sign in again` after a sign-in that did not work or a download it refused. **A** opens its page. **Account** signs in the same way; on a linked one it asks once, then signs out: what you earned stays on your account, and unlocks still waiting are kept for your next sign-in. **Progress Pop-ups** is `On` (as it ships) or `Off`: whether a pop-up over the game says each step of an achievement that counts (`74 / 100`). Off, unlocks still show, and the count is still in the game's achievements list |
 | **Test This Build** | on a test build (a release candidate or a test card) alone, About's first row, its value the build's name: a QR code that opens this build's tests on your phone, and three steps. Test, answer each test on the phone, then come back and press **A** I'm Done: with Wi-Fi the logs go to the Board, and the code is drawn again to send your report with them. The handheld keeps where you are for each version. Its first start asks once, with **Start Testing** to open it |
 | **About ZyperOS** | six pages: version, address, charge and uptime; storage, estimated battery health and the screen panel where a handheld has more than one; the name; the thanks; the Discord and the tip |
+| **Report a Bug** | under About ZyperOS: a QR code that opens the Board's bug form on your phone, with your handheld, version, board and Last Restart filled in. With Wi-Fi the logs go with it. With Wi-Fi off it asks to turn it on, and **X** turns it on later. With no way online the logs are saved on the card as `zyperos-logs.tar.gz`, in its top folder: add that file to your report, or plug in a computer and press **X** for **USB File Transfer**, whose page sends them and opens the form on the computer, with them. **Y** shows what goes with the report |
 | **Suggest an Idea** | under About ZyperOS and Report a Bug: a QR code that opens the Board's form on an idea, with your handheld and version filled in; nothing is sent from the handheld |
 | **Developer Tools** | About's last row, there only while Developer Mode is on: pages for looking inside the handheld, in English - see **Developer Tools** below |
 
@@ -961,8 +962,9 @@ libretro needs no account: covers by file name, and for zipped games by
 checksum.
 
 **Video Snaps** are a few seconds of a game's own screen, from ScreenScraper.
-After three seconds on a game, its cover turns wide into its snap, which loops;
-it goes back to the cover when the focus moves or a menu opens. Its page:
+After a second on a game, while a bar under its cover fills, the cover turns
+wide into its snap, which loops; it goes back to the cover when the focus
+moves or a menu opens. Its page:
 
 | Row | What it is |
 |---|---|
@@ -1253,10 +1255,12 @@ the cursor on **Cancel**; the game stays. MENU on the shelf has
 **Sort By** (`Recently Added` to start with, `Name` or `System`) and **View**,
 as on any shelf. MENU > Home Systems can hide the group.
 
-The shots stay on the card in `Screenshots/<system>/`, where File Transfer
-shows them too. A shot of a game you renamed or deleted stays. OpenBOR's own
-screenshots, which it takes with SELECT into `Saves/openbor/ScreenShots`, are
-on the shelf too, under OpenBOR.
+The shots stay on the card in `Screenshots/<system>/`. File Transfer does
+not list that folder: to copy them to a computer, use
+[Flash Drive](#plugging-into-a-computer) (the whole ZYPEROS drive) or put
+the card in a card reader. A shot of a game you renamed or deleted stays.
+OpenBOR's own screenshots, which it takes with SELECT into
+`Saves/openbor/ScreenShots`, are on the shelf too, under OpenBOR.
 
 Display is per-system, because a Game Boy and a Genesis do not want the
 same answer. Set here it applies from the next launch; the same row in the
@@ -1644,7 +1648,7 @@ In a game, the in-game menu's **Display** tab has a **Screen Colors** row too: A
 
 ### Battery care
 
-A battery too low to start says so and charges first; a charger plugged in while the Pixel 2 or the TrimUI Brick is off shows the charge and the time to full (hold POWER to start; on a Brick, on a card written with ZyperOS Installer from 1.1.1 on, as the start that shows it lives in the card's boot loader, which System Update does not change); **Getting hot** warns before the handheld slows down to cool, over a game or a port, and on the RK3326 handhelds (the Pixel 2, the R36S and the others its image runs, the G350) **MENU > System > Slow Down At** moves where that starts, from 85°C to 90°C or 95°C, so a heavy game keeps its speed longer at a hotter chip; over a port or your PICO-8, which keep no save state, **Battery almost empty** comes at 5% to say to save in the game before the battery runs out; and **MENU > Charge Limit** stops charging at 80, 85 or 90% to keep the battery young, and holds it within 2 points of the limit on the cable (78 to 80% at 80%), on the Pixel 2 and the Brick. Need it all for a trip? **Y** on the charging screen charges to 100% this time; the limit is back when the cable comes out.
+A battery too low to start says so and charges first; a charger plugged in while the Pixel 2, the TrimUI Brick, Brick Pro or Smart Pro, the Powkiddy RGB20S or the BatleXP G350 is off shows the charge and the time to full (hold POWER to start; on a Brick, on a card written with ZyperOS Installer from 1.1.1 on, as the start that shows it lives in the card's boot loader, which System Update does not change); **Getting hot** warns before the handheld slows down to cool, over a game or a port, and on the RK3326 handhelds (the Pixel 2, the R36S and the others its image runs, the G350) **MENU > System > Slow Down At** moves where that starts, 85°C, 90°C or 95°C, so a heavy game keeps its speed longer at a hotter chip; over a port or your PICO-8, which keep no save state, **Battery almost empty** comes at 5% to say to save in the game before the battery runs out; and **MENU > System > Charge Limit** stops charging at 80, 85 or 90% to keep the battery young, and holds it within 2 points of the limit on the cable (78 to 80% at 80%), on the Pixel 2 and the TrimUI Brick, Brick Pro and Smart Pro. Need it all for a trip? **Y** on the charging screen charges to 100% this time; the limit is back when the cable comes out.
 
 ### Clocks per system
 
@@ -1884,7 +1888,7 @@ that is open. It does not start while a Wi-Fi adapter is in (`not with
 Wi-Fi`), which on the Pixel 2 cannot happen with the cable in its one port.
 On the Brick, whose Wi-Fi is built in, it does not start while Wi-Fi is on:
 turn Wi-Fi off first. Copying files with `scp` needs its `-O` flag, since the
-handheld has no SFTP server: `scp -O game.zip root@zyperos.local:/roms/SNES/`.
+handheld has no SFTP server: `scp -O game.zip root@zyperos.local:/mnt/SDCARD/Roms/SNES/`.
 
 A release image starts no SSH at boot and has no keys in it; this screen is
 the only way in. A development image already has SSH on every interface with
@@ -2184,7 +2188,7 @@ Cable](#link-cable).
 
 ### A friend's phone
 
-On the Pixel 2, the Brick, the Smart Pro and the R36S, a friend can play an
+On every handheld but the Anbernic RG35XX SP, a friend can play an
 NES game with you as player 2, on their phone or on a computer, with nothing
 to install. The handheld's own buttons stay player 1, and the sound stays on
 the handheld.

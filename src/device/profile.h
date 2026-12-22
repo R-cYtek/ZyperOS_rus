@@ -87,8 +87,9 @@ typedef enum { DEV_WIFI_NONE, DEV_WIFI_ADAPTER, DEV_WIFI_BUILTIN } dev_wifi;
 /* The RK3326's slow-down trip (a profile's throttle): px30.dtsi's
  * trip-point-1 and gpu-target, 85 C, the second of each zone's three trips
  * and the one its cooling map names. Every RK3326 handheld's tree includes
- * px30.dtsi and none sets its own thermal zones. */
-#define DEV_THROTTLE_PX30 { .trip = 1, .tree_c = 85 }
+ * px30.dtsi and none sets its own thermal zones. `def`: the degrees Slow Down
+ * At has until the player picks. */
+#define DEV_THROTTLE_PX30(def) { .trip = 1, .tree_c = 85, .def_c = (def) }
 
 typedef struct device_profile {
 	const char *id;          /* "pixel2": --device, the build's DEVICE */
@@ -245,6 +246,7 @@ typedef struct device_profile {
 	struct {
 		int trip;
 		int tree_c;
+		int def_c;   /* Slow Down At's until the player picks: one of its choices */
 	} throttle;
 	/* The battery's voltage, in mV and under load, under which the launcher
 	 * saves the game and powers off whatever the level says, a little over

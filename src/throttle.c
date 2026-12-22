@@ -17,10 +17,11 @@ int throttle_index(int tree_c, int c)
 	return -1;
 }
 
-int throttle_valid(int tree_c, int saved)
+int throttle_valid(int tree_c, int def_c, int saved)
 {
 	if (tree_c <= 0) return 0;
-	return throttle_index(tree_c, saved) >= 0 ? saved : tree_c;
+	if (throttle_index(tree_c, saved) >= 0) return saved;
+	return throttle_index(tree_c, def_c) >= 0 ? def_c : tree_c;
 }
 
 int throttle_step(int tree_c, int c, int d)
