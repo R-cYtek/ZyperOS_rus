@@ -83,7 +83,13 @@ reported. What each part reads:
            changes are read at most each half hour, a few folders a run, so
            the count shows once every folder was read.
   gates    The merge train's records (<name>.json with "verdict" and
-           "heads") and its failure register (check, time, train, ...).
+           "heads") and its failure register (check, time, train, ...). A
+           failure from before its check's last fix reached main is not
+           counted: a fix is a commit on "main" (origin/main when it is not
+           there) of "repo" (the gauges' one when it is not there) whose
+           first line starts with the check's name and a colon, or that
+           says in one sentence that the check failed. With no repository,
+           or when git does not answer, every failure counts.
 
 A job's name is the work folder it runs in (a folder listed in "unnamed", the
 main checkout, gives none). Of its command only the safe words are sent: the
@@ -152,6 +158,10 @@ FOLDERS_EVERY = 1800
 FOLDERS_BUDGET = 5
 ORDER_TIMEOUT = 5
 PASSED = ("pass", "passed", "ok", "green", "true")
+# A commit that says so names a check it mends. Commits this many days older
+# than the failures counted are read too: a fix can wait long for its merge
+FAILED = re.compile(r"\b(fail\w*|flak\w*|tim(?:e|es|ed)\s+out)\b", re.I)
+FIX_AGE = 30
 
 path = lambda p: os.path.abspath(os.path.expanduser(p))
 
@@ -706,7 +716,52 @@ def collect_gauges(conf, cache, now):
     return g
 
 
-def collect_gates(conf, now):
+def mends(message, check):
+    """Whether a commit's message says that it mends this check. A message that only names it does not"""
+    first, _, rest = message.strip().partition("\n")
+    if first.startswith(check + ":"):
+        return True
+    name = re.compile(r"(?<![\w-])" + re.escape(check) + r"(?![\w-])")
+    return any(name.search(x) and FAILED.search(x) for x in [first] + re.split(r"(?<=[.;:])\s+|\n\s*\n", rest))
+
+
+def fixed_at(repo, main, checks, since, cache):
+    """{check: when its last fix reached main}. A fix counts from its merge, not from the day it was written"""
+    def git(*a):
+        try:
+            r = subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True, errors="replace", timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout if r.returncode == 0 else None
+    log = git("log", "--no-merges", "--since-as-filter=%d" % (since - 86400 * FIX_AGE), "--format=%H%n%B%x00", main, "--")
+    if log is None:
+        return {}
+    known, landed, fixed, line = cache.get("landed") or {}, {}, {}, None
+    for entry in log.split("\0"):
+        commit, _, message = entry.strip().partition("\n")
+        named = [c for c in checks if c in message and mends(message, c)]
+        if not named:
+            continue
+        at = known.get(commit)
+        if at is None:
+            if line is None:
+                line = [x.split() for x in (git("log", "--first-parent", "--format=%H %ct", main, "--") or "").splitlines()]
+            # It reached main with the oldest commit of main's own line that is it or comes after it
+            after = git("rev-list", "--ancestry-path", commit + ".." + main, "--")
+            if after is None:
+                continue
+            after = set(after.split()) | {commit}
+            at = min((int(t) for h, t in line if h in after), default=None)
+            if at is None:
+                continue
+        landed[commit] = at
+        for c in named:
+            fixed[c] = max(fixed.get(c, 0), at)
+    cache["landed"] = landed
+    return fixed
+
+
+def collect_gates(conf, now, cache):
     gates, flaky = [], []
     d = path(conf["records"]) if conf.get("records") else ""
     if d and os.path.isdir(d):
@@ -721,13 +776,20 @@ def collect_gates(conf, now):
                 gates.append({"at": int(os.path.getmtime(f) * 1000), "ok": str(r["verdict"]).lower() in PASSED, "prs": len(r.get("heads") or {})})
     reg = path(conf["failures"]) if conf.get("failures") else ""
     if reg and os.path.isfile(reg):
-        since = time.strftime("%Y-%m-%d", time.gmtime(now - 86400 * int(conf.get("days", 7))))
-        count = {}
+        start = now - 86400 * int(conf.get("days", 7))
+        since = time.strftime("%Y-%m-%d", time.gmtime(start))
+        failed, count = [], {}
         with open(reg, encoding="utf-8", errors="replace") as h:
             for line in h:
                 p = line.rstrip("\n").split("\t")
                 if len(p) > 2 and p[1][:10] >= since and re.match(r"[\w.-]{1,80}$", p[0]):
-                    count[p[0]] = count.get(p[0], 0) + 1
+                    failed.append((p[0], p[1]))
+        repo = path(conf["repo"]) if conf.get("repo") else ""
+        fixed = fixed_at(repo, conf.get("main", "origin/main"), {c for c, _ in failed}, start, cache) if failed and os.path.isdir(repo) else {}
+        for c, when in failed:
+            # The register's times are UTC, to the minute, as text: a fix's time is read the same way
+            if c not in fixed or when > time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(fixed[c])):
+                count[c] = count.get(c, 0) + 1
         flaky = [{"check": c, "n": n} for c, n in sorted(count.items(), key=lambda x: -x[1])[:MAX_FLAKY]]
     return gates, flaky
 
@@ -749,7 +811,7 @@ def report(conf, now=None):
     if conf.get("gauges"):
         out["gauges"] = collect_gauges(conf["gauges"], cache, now)
     if conf.get("gates"):
-        out["gates"], out["flaky"] = collect_gates(conf["gates"], now)
+        out["gates"], out["flaky"] = collect_gates(dict({"repo": (conf.get("gauges") or {}).get("repo")}, **conf["gates"]), now, cache)
     if json.dumps(cache, sort_keys=True) != before:
         try:
             os.makedirs(os.path.dirname(cache_file), exist_ok=True)
@@ -1096,6 +1158,34 @@ def self_test():
                    ("a folder is not read again before its time", kept == {"folders": 3, "folders_changed": 1}),
                    ("and is read again after it", later == {"folders": 3, "folders_changed": 2}),
                    ("a folder that went away needs no new read of the others", fewer == {"folders": 2, "folders_changed": 2})]
+            # The failure register with a history: main gets a fix by a merge, days after it was written
+            hist, T = os.path.join(d, "hist"), int(time.time())
+            os.makedirs(hist)
+            def step(days, *a):
+                when = "%d +0000" % (T - int(days * 86400))
+                return subprocess.run(["git", "-C", hist, "-c", "user.name=t", "-c", "user.email=t@example.com", *a], capture_output=True, text=True,
+                                      env=dict(os.environ, GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when))
+            step(9, "init", "-q", "-b", "main")
+            step(9, "commit", "-q", "--allow-empty", "-m", "one")
+            for days, merged, text in ((6, 3, "check-a: its world written whole"),
+                                       (6, 2, "Site: the pages again\n\nThe list was not copied over, so check-b failed\non main. The check-c row is new too."),
+                                       (6, 2, "docs: the check-c row as the check says")):
+                step(days, "checkout", "-q", "-b", "fix")
+                step(days, "commit", "-q", "--allow-empty", "-m", text)
+                step(days, "commit", "-q", "--allow-empty", "-m", "and another thing")
+                step(merged, "checkout", "-q", "main")
+                step(merged, "merge", "-q", "--no-ff", "-m", "Merge a fix", "fix")
+                step(merged, "branch", "-q", "-D", "fix")
+            reg = os.path.join(d, "fixed.tsv")
+            with open(reg, "w") as h:
+                for check, days in (("check-a", 5), ("check-a", 4), ("check-a", 1), ("check-b", 4), ("check-c", 4), ("check-c", 4), ("check-a-b", 4)):
+                    h.write("%s\t%s\tt\tLinux\tx\n" % (check, time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(T - days * 86400))))
+            count = lambda repo, cache: {f["check"]: f["n"] for f in collect_gates({"failures": reg, "repo": repo, "main": "main"}, T, cache)[1]}
+            every, notes = {"check-a": 3, "check-b": 1, "check-c": 2, "check-a-b": 1}, {}
+            ok += [("a failure from before its check's fix reached main is not counted, one after it is", count(hist, notes) == {"check-a": 1, "check-c": 2, "check-a-b": 1}),
+                   ("when a fix reached main is kept, so it is asked of git once", len(notes.get("landed", {})) == 2 and count(hist, notes) == {"check-a": 1, "check-c": 2, "check-a-b": 1}),
+                   ("with no repository every failure counts", count("", {}) == every),
+                   ("and when git does not answer", count(os.path.join(d, "trains"), {}) == every)]
         big = cut({"running": [{"what": "r"}], "waiting": [{"what": str(i)} for i in range(150)]})
         ok.append(("a long queue is cut to the oldest rows, with the count of all", len(big["waiting"]) == 99 and big["waiting_total"] == 150 and big["waiting"][0]["what"] == "0"))
         ok.append(("no path of this machine is in the report", "/Users/" not in json.dumps(out) and d not in json.dumps(out)))

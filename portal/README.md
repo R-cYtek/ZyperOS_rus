@@ -301,6 +301,8 @@ Three sources, each with its age on the page:
   the last gates. `tools/board-report.py` (Python, standard library only)
   reads them and sends them once a minute. A machine silent for 5 minutes is
   shown as silent and its numbers leave the stations.
+  A check's failures count toward "A check is not steady" from its last fix
+  on main: the script's first lines say what a fix is.
 
 A machine, once:
 
