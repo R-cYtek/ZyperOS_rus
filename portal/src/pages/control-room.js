@@ -13,6 +13,7 @@ import { currentPerson } from "../auth/session.js";
 import { controlRoomData, STATION_IDS, STAGES } from "../control-room.js";
 import { LIMITS } from "../machines.js";
 import { votesLabel } from "../requests.js";
+import { timeTag } from "../when.js";
 import { page, notFound } from "./layout.js";
 import { px, station as art } from "./pixel.js";
 import { KIND, hhName } from "./parts.js";
@@ -256,11 +257,14 @@ const sessionTag = r => (r.session ? html`<span class="ses" title="${r.session}"
 const laneTag = r => (r.lane ? html`<span class="lane">${tr("Priority")}</span>` : "");
 // What a job is and what it serves, each a link
 const servesTags = r => (r.kind || r.pr || r.item ? html`<span class="tags">${r.kind ? html`<span>${tr(JOB[r.kind])}</span>` : ""}${r.pr ? html`<a href="${`${GH}pull/${r.pr}`}">${tr("Pull request #{n}", { n: r.pr })}</a>` : ""}${r.item ? html`<a href="${`/board/${r.item}`}">${tr("Item #{n}", { n: r.item })}</a>` : ""}</span>` : "");
-// The jobs that wait, by class in the queue's order, each class with its longest wait
+// The jobs that wait, by class in the queue's order, each class with its
+// longest wait; then those on hold, each with the end of its hold
 function classList(room) {
   const t = room.now;
   return html`<h3>${tr("Waiting, by class")}</h3>${room.classes.length ? room.classes.map(c => html`<div class="qc"><p><b>${tr(CLASS[c.class])}</b> ${tr("{n} jobs wait", { n: c.n })} · ${tr("the longest {age}", { age: span(t - c.since) })}</p><ul class="minis tight">${c.jobs.map(j =>
-    html`<li><span class="mini"><span class="ti">${j.who || tr("No name")}${laneTag(j)}${servesTags(j)}</span><span class="minimeta">${j.n > 1 ? html`${tr("{n} jobs wait", { n: j.n })} · ` : ""}${span(t - j.since)} ${sessionTag(j)}</span></span></li>`)}</ul></div>`) : html`<p class="none">${tr("No job waits.")}</p>`}${room.unlisted > 0 ? html`<p class="none">${tr("{n} more jobs wait that the report does not list", { n: room.unlisted })}</p>` : ""}`;
+    html`<li><span class="mini"><span class="ti">${j.who || tr("No name")}${laneTag(j)}${servesTags(j)}</span><span class="minimeta">${j.n > 1 ? html`${tr("{n} jobs wait", { n: j.n })} · ` : ""}${span(t - j.since)} ${sessionTag(j)}</span></span></li>`)}</ul></div>`) : html`<p class="none">${tr("No job waits.")}</p>`}${room.unlisted > 0 ? html`<p class="none">${tr("{n} more jobs wait that the report does not list", { n: room.unlisted })}</p>` : ""}
+${room.holds.length ? html`<h3>${tr("On hold")} <span class="cnt">${room.holds.length}</span></h3><ul class="minis tight">${room.holds.map(j =>
+    html`<li><span class="mini"><span class="ti">${j.who || tr("No name")}<code>${j.what}</code>${servesTags(j)}</span><span class="minimeta">${tr("until {time}", { time: timeTag(j.until) })} ${sessionTag(j)}</span></span></li>`)}</ul>` : ""}`;
 }
 const STEP = { take: tk("Taken by {tool}"), note: tk("Note by {tool}"), release: tk("Let go by {tool}") };
 // What was done on this station's alarms in the last week, newest first

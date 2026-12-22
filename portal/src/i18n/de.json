@@ -1501,5 +1501,7 @@
  "{n} more jobs wait that the report does not list": {
   "one": "{n} weiterer Job wartet, den der Bericht nicht aufführt",
   "other": "{n} weitere Jobs warten, die der Bericht nicht aufführt"
- }
+ },
+ "On hold": "Angehalten",
+ "until {time}": "bis {time}"
 }

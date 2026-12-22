@@ -1454,5 +1454,7 @@
  },
  "{n} more jobs wait that the report does not list": {
   "other": "还有 {n} 个任务在等，报告未列出"
- }
+ },
+ "On hold": "暂缓",
+ "until {time}": "到 {time}"
 }

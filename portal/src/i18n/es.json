@@ -1501,5 +1501,7 @@
  "{n} more jobs wait that the report does not list": {
   "one": "Espera {n} tarea más que el informe no enumera",
   "other": "Esperan {n} tareas más que el informe no enumera"
- }
+ },
+ "On hold": "En pausa",
+ "until {time}": "hasta {time}"
 }

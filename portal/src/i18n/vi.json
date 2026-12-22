@@ -1454,5 +1454,7 @@
  },
  "{n} more jobs wait that the report does not list": {
   "other": "{n} việc nữa đang chờ mà báo cáo không liệt kê"
- }
+ },
+ "On hold": "Đang tạm giữ",
+ "until {time}": "đến {time}"
 }

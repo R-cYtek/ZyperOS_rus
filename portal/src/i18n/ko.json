@@ -1454,5 +1454,7 @@
  },
  "{n} more jobs wait that the report does not list": {
   "other": "보고서 목록에 없는 작업 {n}개가 더 대기 중"
- }
+ },
+ "On hold": "보류 중",
+ "until {time}": "{time}까지"
 }

@@ -341,9 +341,12 @@ head of the queue. It may also say what it is: `kind` (`release`, `train`,
 `preflight`, `checks`, `build`, `kit` or `study`), the pull request and the
 Board item it serves (`pr`, `item`), its `class` in the build queue (1 release
 builds, 2 merge trains, 3 work that goes first, 5 other declared work; none for
-the rest), and `kind_refused`, a kind that did not fit its command. The open
-Build slots station lists the jobs that wait by class, each class with its
-longest wait. Limits: 8 lanes, 100
+the rest), `kind_refused`, a kind that did not fit its command, and
+`held_until`, an ISO time in UTC, when a hold keeps it from its start until
+then. The open Build slots station lists the jobs that wait by class, each class
+with its longest wait, and the holds in force with their end. The script takes
+the places and the holds from the queue's own order script when its config names
+one (`slots.order`). Limits: 8 lanes, 100
 rows a lane (`waiting_total` says how many wait when the list is cut), 30 pull
 requests a row, 200 characters a text, 20 gates, 5 checks, 64 KB, 6 reports a
 minute. A report past a limit is refused whole, with the reason, and the kept

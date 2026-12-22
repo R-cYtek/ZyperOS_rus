@@ -64,7 +64,7 @@ export function nextVersion(planned, final) {
 }
 // The build queue's classes, in its order; 0 is a job that declared nothing
 const CLASSES = [1, 2, 3, 5, 0];
-// A ticket of the older script has no class; its priority lane was for trains
+// A report of the older script has no class; its priority lane was for trains
 // and releases only, and class 2 is that lane
 const classOf = j => j.class || (j.lane === "first" ? 2 : 0);
 
@@ -234,6 +234,8 @@ export function line(snap) {
   // The same jobs by class, for the open station: how many, the longest wait,
   // and the first few with what each serves
   const classes = CLASSES.map(c => { const jobs = waiting.filter(j => classOf(j) === c); return { class: c, n: jobs.length, since: oldest(jobs, "since"), jobs: together(jobs, serves).slice(0, 4) }; }).filter(c => c.n);
+  // The holds in force: jobs that keep their place and do not start before a time
+  const holds = waiting.filter(j => j.held_until && Date.parse(j.held_until) > t).map(j => ({ ...whose(j), ...serves(j), what: j.what, until: Date.parse(j.held_until) })).sort((a, b) => a.until - b.until);
   const pick = (it, more = {}) => ({ id: it.id, title: it.title, ...more });
   const rows = {
     reports: open.slice().sort((a, b) => b.created - a.created).slice(0, 5).map(it => pick(it, { at: it.created })),
@@ -254,7 +256,7 @@ export function line(snap) {
   const log = [...snap.events.map(e => ({ t: e.t, id: e.id, text: e.text })), ...(gh ? gh.merged.slice(0, 8).map(p => ({ t: p.merged, pr: p.n })) : [])].sort((a, b) => b.t - a.t).slice(0, 10);
 
   return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"),
-    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, classes, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
+    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
     machines: snap.machines, gates, log, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };
 }

@@ -1501,5 +1501,7 @@
  "{n} more jobs wait that the report does not list": {
   "one": "{n} autre tâche attend, absente du rapport",
   "other": "{n} autres tâches attendent, absentes du rapport"
- }
+ },
+ "On hold": "En pause",
+ "until {time}": "jusqu'au {time}"
 }

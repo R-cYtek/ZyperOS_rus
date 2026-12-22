@@ -1454,5 +1454,7 @@
  },
  "{n} more jobs wait that the report does not list": {
   "other": "レポートの一覧にないジョブがあと {n} 件待機中"
- }
+ },
+ "On hold": "保留中",
+ "until {time}": "{time} まで"
 }

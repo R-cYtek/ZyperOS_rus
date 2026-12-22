@@ -47,12 +47,15 @@ function owner(r, name) {
   return { owner: { ...(r.session ? { session: r.session } : {}), ...(folder ? { folder } : {}) } };
 }
 // What a job declared: its kind, the pull request and the item it serves, its
-// class, and a kind that failed the queue's own check of its command
+// class, and a kind that failed the queue's own check of its command. Until
+// when a hold keeps it from its start is an ISO time in UTC
+const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/;
 function declared(r) {
   for (const k of ["kind", "kind_refused"]) if (r[k] != null && r[k] !== "" && !JOB_KINDS.includes(r[k])) return { error: `a row's "${k}" is one of ${JOB_KINDS.join(", ")}, or empty` };
   for (const k of ["pr", "item"]) if (r[k] != null && !(whole(r[k]) && r[k] > 0)) return { error: `a row's "${k}" is a number, 1 to ${LIMITS.count}` };
   if (r.class != null && !JOB_CLASSES.includes(r.class)) return { error: `a row's "class" is one of ${JOB_CLASSES.join(", ")}` };
-  return { said: Object.fromEntries(["kind", "pr", "item", "class", "kind_refused"].filter(k => r[k]).map(k => [k, r[k]])) };
+  if (r.held_until != null && r.held_until !== "" && !(typeof r.held_until === "string" && ISO.test(r.held_until) && Number.isFinite(Date.parse(r.held_until)))) return { error: 'a row\'s "held_until" is an ISO time in UTC, or empty' };
+  return { said: Object.fromEntries(["kind", "pr", "item", "class", "kind_refused", "held_until"].filter(k => r[k]).map(k => [k, r[k]])) };
 }
 // What holds a train that waits: the job at the head of the queue
 function holder(h, t) {

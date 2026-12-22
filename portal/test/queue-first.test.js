@@ -165,13 +165,13 @@ describe("the work that goes first", () => {
 describe("what a job declares", () => {
   const one = r => checkPayload({ lanes: [{ name: "L", kind: "build", waiting: [{ what: "make", since: T - MIN, ...r }] }] }, T);
   it("is kept, and only what is there", () => {
-    const said = { kind: "preflight", pr: 1101, item: 412, class: 3, kind_refused: "train" };
+    const said = { kind: "preflight", pr: 1101, item: 412, class: 3, kind_refused: "train", held_until: "2026-12-23T02:00:00Z" };
     expect(one(said).state.lanes[0].waiting[0]).toEqual({ what: "make", who: "", since: T - MIN, slots: 1, ...said });
-    expect(one({ kind: "", pr: null, item: null, class: null, kind_refused: "" }).state.lanes[0].waiting[0]).toEqual({ what: "make", who: "", since: T - MIN, slots: 1 });
+    expect(one({ kind: "", pr: null, item: null, class: null, kind_refused: "", held_until: "" }).state.lanes[0].waiting[0]).toEqual({ what: "make", who: "", since: T - MIN, slots: 1 });
   });
   it("a value past its limit refuses the report", () => {
     for (const [r, why] of [[{ kind: "rocket" }, /"kind"/], [{ kind: ["build"] }, /"kind"/], [{ kind: 1 }, /"kind"/], [{ kind_refused: "<b>" }, /"kind_refused"/], [{ pr: 0 }, /"pr"/], [{ pr: "12" }, /"pr"/], [{ pr: 1e6 }, /"pr"/], [{ item: -1 }, /"item"/], [{ item: 1.5 }, /"item"/],
-      [{ class: 4 }, /"class"/], [{ class: "3" }, /"class"/], [{ class: 0 }, /"class"/]]) expect(one(r).error, JSON.stringify(r)).toMatch(why);
+      [{ held_until: "soon" }, /"held_until"/], [{ held_until: "2026-13-41T00:00:00Z" }, /"held_until"/], [{ held_until: "2026-12-23T02:00:00-03:00" }, /"held_until"/], [{ held_until: T }, /"held_until"/], [{ class: 4 }, /"class"/], [{ class: "3" }, /"class"/], [{ class: 0 }, /"class"/]]) expect(one(r).error, JSON.stringify(r)).toMatch(why);
   });
 });
 
@@ -198,6 +198,21 @@ describe("the jobs by class", () => {
     expect(byClass).toMatch(/<b>Work that goes first<\/b> 2 jobs wait · the longest 2 hours.*<b>Everything else<\/b> 1 job waits · the longest 5 minutes/s);
     expect(byClass).toContain('<span class="tags"><span>Preflight</span><a href="https://github.com/tarikbc/ZyperOS/pull/1101">Pull request #1101</a><a href="/board/412">Item #412</a></span>');
     expect(byClass).toContain("2 more jobs wait that the report does not list");
+  });
+  it("the holds in force are listed with their end, the first to end first", async () => {
+    const iso = ms => new Date(ms).toISOString();
+    const r = line(snap({ machines: [machine([job({ who: "late", held_until: iso(T + 3 * HOUR) }), job({ who: "over", held_until: iso(T) }), job({ who: "free" }), job({ who: "soon", kind: "train", pr: 9, held_until: iso(T + MIN) })])] }));
+    expect(r.holds.map(h => [h.who, h.until - T, h.pr])).toEqual([["soon", MIN, 9], ["late", 3 * HOUR, null]]);
+    // On hold it still waits, in its class
+    expect(r.classes[0]).toMatchObject({ n: 4 });
+    const [c, me] = await maint(), { token } = await newMachine(env, me, "Mac"), now = Date.now(), end = Math.floor((now + 2 * HOUR) / 1000) * 1000;
+    const lanes = o => ({ lanes: [{ name: "Build slots", kind: "build", slots: 3, running: [], waiting: [{ what: "make release", who: "<gate>", since: now, ...o }] }] });
+    const page = async () => (await (await call("/board/control-room?open=slots", { cookie: c })).text()).split('data-sheet="slots"')[1].split("</section>")[0];
+    await send(token, lanes({}));
+    expect(await page()).not.toContain("On hold");
+    await send(token, lanes({ held_until: iso(end).replace(".000Z", "Z"), item: 7 }));
+    expect(await page()).toMatch(new RegExp(`On hold <span class="cnt">1</span>.*&lt;gate&gt;<code>make release</code>.*/board/7.*until <time datetime="${iso(end)}">`, "s"));
+    expect((await controlRoomWords(env, { id: me, github: "tarikbc" })).machines[0].lanes[0].waiting[0].held_until).toBe(iso(end).replace(".000Z", "Z"));
   });
   it("control_room gives each job's kind, pull request, item and class, empty when it said none", async () => {
     const [, me] = await maint(), { token } = await newMachine(env, me, "Mac"), now = Date.now();
