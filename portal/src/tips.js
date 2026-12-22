@@ -94,7 +94,7 @@ const listed = env => env.DB.prepare("SELECT amount, currency, monthly, paid_at,
 // others end by themselves
 const LATEST = env => new Request(`${env.ORIGIN || "https://zyperos.com"}/board/tips/latest.json`);
 const keeps = env => Number(env.PAGE_CACHE_SECONDS) > 0;
-const listChanged = async env => { if (keeps(env)) await caches.default.delete(LATEST(env)); };
+export const listChanged = async env => { if (keeps(env)) await caches.default.delete(LATEST(env)); };
 
 export async function latest(env) {
   const kept = keeps(env) && await caches.default.match(LATEST(env));
