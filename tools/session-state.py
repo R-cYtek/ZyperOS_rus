@@ -65,10 +65,10 @@ SCHEME = re.compile(r"\b((?i:bearer)|Basic|BASIC)\s+(?:\u2026(?!\w)|[\"'`]*[^\s\
 # is matched as it is, so a second pass takes no more. No two parts beside each
 # other take the same character, so a long hostile text costs no more than its
 # length
-SECRET_LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)s?(?:[_-][\w-]{0,60})?[\\"'`*\])]*\s*(?::=|=>|[:=\uff1a])\s*(?:[*_]+\s*)?)"""
+SECRET_LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)s?(?:[_-][\w-]{0,60})?(?:[\\"'`*\])][\\"'`*_\])]*)?\s*(?::=|=>|[:=\uff1a])\s*(?:[*_]+\s*)?)"""
                           r"""(\u2026(?!\w)|```(?s:.*?)(?:```|\Z)|``(?s:.*?)(?:``|\Z)|\"{3}(?s:.*?)(?:\"{3}|\Z)|'{3}(?s:.*?)(?:'{3}|\Z)|\\"(?s:.*?)(?:\\"|\Z)"""
                           r"""|"(?:[^"\\]|\\(?s:.))+(?:"|\Z)|'(?:[^'\\]|\\(?s:.))+(?:'|\Z)|`[^`]+(?:`|\Z)|[^\s;]+(?:;\s*[^\s;=]+=[^\s;]+)*)""")
-AUTH = re.compile(r"((?i:authorization)[\"'`*]*\s*[:=]\s*[\"'`]*)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
+AUTH = re.compile(r"((?i:authorization)_*(?:[\"'`*][\"'`*_]*)?\s*[:=]\s*(?:[*_]+\s*)?[\"'`]*)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
 UUID = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])")
 KNOWN_KEY = re.compile(r"(?<![A-Za-z0-9])(?:(?:sk-|[spr]k_(?:live|test)|gh[opsur]_|github_pat_|glpat-|xox[abpsr]-|ya29\.|zbm_)\S+|(?:AKIA|ASIA|AIza)[\w-]{8,}|eyJ[\w-]*\.[\w-]*\.[\w-]*)")
 
@@ -524,6 +524,9 @@ def self_test():
         redact(redact(v)) == redact(v) == want for v, want in (
             ("pwd=x; Bearer y https://a:b@c.d/e", "pwd=\u2026; Bearer \u2026 https://\u2026@c.d/e"),
             ("0a1b2c3d-1111-4222-8333-444455556666 aB3.dE-5f/Gh+7jK=9LmN0pQ", "\u2026 \u2026"),
+            ("_**Password**_: hunter2 a", "_**Password**_: \u2026 a"),
+            ("_`token`_: x1 a", "_`token`_: \u2026 a"),
+            ("_**Authorization**_: Digest abc a", "_**Authorization**_: \u2026 a"),
             ("password: ```hunter2``` a", "password: \u2026 a"),
             ("password:\n```sh\nhunter2 b\n``` a", "password:\n\u2026 a"),
             ('token = """abc\n def""" a', "token = \u2026 a"),
@@ -533,7 +536,7 @@ def self_test():
 
     slow = 0
     # Past the limit, where the text is cut, and just under it, where all of it is read
-    for v in ("Password" + "_" * 5000, "Password" + "_" * 3900, "password-" * 430, "key_" * 990, "key: \"" + "\\" * 3900, "https://a:" * 390, "eyJ-" * 990, "a: " * 1300, "key:" + " " * 3900):
+    for v in ("Password" + "_" * 5000, "Password" + "_" * 3900, "password-" * 430, "key_" * 990, "Password" + "*_" * 1900, "authorization_*" * 260, "key: \"" + "\\" * 3900, "https://a:" * 390, "eyJ-" * 990, "a: " * 1300, "key:" + " " * 3900):
         at = time.monotonic()
         redact(v)
         slow = max(slow, time.monotonic() - at)

@@ -830,10 +830,10 @@ SCHEME = re.compile(r"\b((?i:bearer)|Basic|BASIC)\s+(?:\u2026(?!\w)|[\"'`]*[^\s\
 # is matched as it is, so a second pass takes no more. No two parts beside each
 # other take the same character, so a long hostile text costs no more than its
 # length
-SECRET_LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)s?(?:[_-][\w-]{0,60})?[\\"'`*\])]*\s*(?::=|=>|[:=\uff1a])\s*(?:[*_]+\s*)?)"""
+SECRET_LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)s?(?:[_-][\w-]{0,60})?(?:[\\"'`*\])][\\"'`*_\])]*)?\s*(?::=|=>|[:=\uff1a])\s*(?:[*_]+\s*)?)"""
                           r"""(\u2026(?!\w)|```(?s:.*?)(?:```|\Z)|``(?s:.*?)(?:``|\Z)|\"{3}(?s:.*?)(?:\"{3}|\Z)|'{3}(?s:.*?)(?:'{3}|\Z)|\\"(?s:.*?)(?:\\"|\Z)"""
                           r"""|"(?:[^"\\]|\\(?s:.))+(?:"|\Z)|'(?:[^'\\]|\\(?s:.))+(?:'|\Z)|`[^`]+(?:`|\Z)|[^\s;]+(?:;\s*[^\s;=]+=[^\s;]+)*)""")
-AUTH = re.compile(r"((?i:authorization)[\"'`*]*\s*[:=]\s*[\"'`]*)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
+AUTH = re.compile(r"((?i:authorization)_*(?:[\"'`*][\"'`*_]*)?\s*[:=]\s*(?:[*_]+\s*)?[\"'`]*)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
 UUID = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])")
 KNOWN_KEY = re.compile(r"(?<![A-Za-z0-9])(?:(?:sk-|[spr]k_(?:live|test)|gh[opsur]_|github_pat_|glpat-|xox[abpsr]-|ya29\.|zbm_)\S+|(?:AKIA|ASIA|AIza)[\w-]{8,}|eyJ[\w-]*\.[\w-]*\.[\w-]*)")
 
@@ -1174,6 +1174,9 @@ REDACTED = (
     ('secret: "" and key: "a\\" b" z', "secret: \u2026 and key: \u2026 z"),
     ('{\\"token\\": \\"abc d\\"} z', '{\\"token\\": \u2026} z'),
     ("Bearer 'abc' z", "Bearer \u2026' z"),
+    ("_**Password**_: hunter2 z", "_**Password**_: \u2026 z"),
+    ("_`token`_: x1 z", "_`token`_: \u2026 z"),
+    ("_**Authorization**_: Digest abc z, **Authorization:** Digest abc z", "_**Authorization**_: \u2026 z, **Authorization:** \u2026 z"),
     ("Authorization: Basic abc x", "Authorization: \u2026 x"),
     ("Cookie: a=b; c=d x", "Cookie: \u2026 x"),
     ("https://me:p4ss@h.example/x and postgres://u:p/w@db:5432/x", "https://\u2026@h.example/x and postgres://\u2026@db:5432/x"),
@@ -1432,7 +1435,7 @@ def self_test():
         part = lambda f: re.search(r"(?ms)^# ---- what is left out.*?^# ---- end of what is left out$", open(f, encoding="utf-8").read()).group(0)
         slow = 0
         # Past the limit, where the text is cut, and just under it, where all of it is read
-        for v in ("Password" + "_" * 5000, "Password" + "_" * 3900, "password-" * 430, "key_" * 990, "key: \"" + "\\" * 3900, "https://a:" * 390, "eyJ-" * 990, "a: " * 1300, "key:" + " " * 3900):
+        for v in ("Password" + "_" * 5000, "Password" + "_" * 3900, "password-" * 430, "key_" * 990, "Password" + "*_" * 1900, "authorization_*" * 260, "key: \"" + "\\" * 3900, "https://a:" * 390, "eyJ-" * 990, "a: " * 1300, "key:" + " " * 3900):
             at = time.monotonic()
             redact(v)
             slow = max(slow, time.monotonic() - at)
