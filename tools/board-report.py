@@ -80,7 +80,7 @@ command line can carry a secret, so every other word (options and their
 values, addresses, a script's other arguments) stays on the machine. Nothing
 else about the machine is sent.
 
-The Board answers a report with its alarms as they are now. They are kept in
+The Board answers a report with its alarms, 5 minutes old at most. They are kept in
 alarms.json beside the cache (~/Library/Caches/ZyperOS/alarms.json), so a
 watcher on this machine reads a file and asks the Board nothing:
 
@@ -89,7 +89,7 @@ watcher on this machine reads a file and asks the Board nothing:
 
 Every alarm is in it, on or off; "since" (milliseconds) and "taken_client"
 (the tool that handles it) are null when there is none. The file is replaced
-whole each time a report is accepted, so its own time is the list's age.
+whole each time a report is accepted; its own time says when that was.
 --print leaves it alone.
 """
 import argparse

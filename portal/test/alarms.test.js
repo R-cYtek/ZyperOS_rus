@@ -7,8 +7,8 @@ import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, request } from "./helpers.js";
 import { toolToken, session, tool, rpc } from "./oauth-helpers.js";
 import { checkPayload, newMachine } from "../src/machines.js";
-import { line, recordAlarms } from "../src/control-room.js";
-import { ALARM_KEYS, QUIET_MS, NOTE_MAX, KEEP_DAYS, openAlarms, alarmNotes, writeAlarms, takeAlarm, noteAlarm, releaseAlarm, dropOldAlarms } from "../src/alarms.js";
+import { line, recordAlarms, alarmsForReport } from "../src/control-room.js";
+import { ALARM_KEYS, AGAIN_MS, QUIET_MS, NOTE_MAX, KEEP_DAYS, openAlarms, alarmNotes, writeAlarms, takeAlarm, noteAlarm, releaseAlarm, dropOldAlarms } from "../src/alarms.js";
 import worker from "../src/index.js";
 
 beforeEach(wipe);
@@ -58,15 +58,48 @@ describe("an alarm goes on and off", () => {
     expect(a.disk).toEqual({ key: "disk", level: "bad", on: false, since: null, taken_client: null });
     const since = a.queue.since;
     expect((await openAlarms(env.DB)).get("queue")).toMatchObject({ machine_id: mid, machine: "Mac", on_since: since });
-    // Still on: the same row, and who took it is in the answer
+    // Still on five minutes later: the same row, and who took it is in the answer
+    const t0 = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(t0 + 5 * MIN);
     await takeAlarm(env, { id }, "Claude Code", "queue", "Reading the queue");
     a = await alarmsOf(await send(token, queue(25)));
     expect(a.queue).toMatchObject({ on: true, since, taken_client: "Claude Code" });
+    clock.mockReturnValue(t0 + 10 * MIN);
     a = await alarmsOf(await send(token, queue(19)));
     expect(a.queue).toMatchObject({ on: false, since: null, taken_client: null });
     const rows = await all("SELECT * FROM alarms WHERE key = 'queue'");
     expect(rows).toHaveLength(1);
     expect(rows[0].off_at).toBeGreaterThanOrEqual(since);
+  });
+  it("reports read the line once in 5 minutes for the whole Board; between, they get the kept answer", async () => {
+    const [, id] = await maint();
+    const one = await newMachine(env, id, "Mac"), two = await newMachine(env, id, "Second");
+    const t0 = Date.now(), clock = vi.spyOn(Date, "now").mockReturnValue(t0), at = async (min, m, n) => { clock.mockReturnValue(t0 + min); return alarmsOf(await send(m.token, queue(n))); };
+    const kept = async () => JSON.parse((await all("SELECT value FROM settings WHERE key = 'control_room_alarms'"))[0].value);
+    expect((await at(0, one, 0)).queue.on).toBe(false);
+    // The report itself is kept each time; only the alarms wait
+    expect((await at(4 * MIN, one, 30)).queue.on).toBe(false);
+    expect((await at(5 * MIN - 1, two, 30)).queue.on).toBe(false);
+    expect(await all("SELECT * FROM alarms WHERE key = 'queue'")).toEqual([]);
+    expect((await kept()).at).toBe(t0);
+    expect((await at(5 * MIN, two, 30)).queue).toMatchObject({ on: true, since: t0 + 5 * MIN });
+    expect((await kept()).at).toBe(t0 + 5 * MIN);
+    // The other machine gets the same answer
+    expect((await at(6 * MIN, one, 0)).queue).toMatchObject({ on: true, since: t0 + 5 * MIN });
+    // The timer's own record is as good, and the 5 minutes start again from it
+    await recordAlarms(env, t0 + 9 * MIN);
+    await at(10 * MIN, one, 0);
+    expect((await kept()).at).toBe(t0 + 9 * MIN);
+  });
+  it("of two reports that come together, one reads the line", async () => {
+    const t = Date.now();
+    await recordAlarms(env, t);
+    const prepared = vi.spyOn(env.DB, "prepare");
+    const lines = () => prepared.mock.calls.filter(([q]) => q.includes("FROM requests r WHERE r.status IN")).length;
+    const both = await Promise.all([alarmsForReport(env, t + 5 * MIN), alarmsForReport(env, t + 5 * MIN)]);
+    expect(lines()).toBe(1);
+    expect(both.map(a => a.length)).toEqual([12, 12]);
+    await alarmsForReport(env, t + 6 * MIN);
+    expect(lines()).toBe(1);
   });
   it("a refused report writes no alarm", async () => {
     const [, id] = await maint();
@@ -91,10 +124,22 @@ describe("an alarm goes on and off", () => {
     await drafts(b, 3);
     expect(await on()).toBe(true);
   });
-  it("one row is open at a time, and each time on is a row of its own", async () => {
-    await write(1000, "held"); await write(2000, "held"); await write(3000); await write(4000, "held");
-    expect(await all("SELECT on_since, off_at FROM alarms ORDER BY id")).toEqual([{ on_since: 1000, off_at: 3000 }, { on_since: 4000, off_at: null }]);
+  it("one row is open at a time, and an alarm that comes on later than 15 minutes is a new one", async () => {
+    const later = 3000 + AGAIN_MS + 1;
+    await write(1000, "held"); await write(2000, "held"); await write(3000); await write(later, "held");
+    expect(await all("SELECT on_since, off_at FROM alarms ORDER BY id")).toEqual([{ on_since: 1000, off_at: 3000 }, { on_since: later, off_at: null }]);
     await expect(run("INSERT INTO alarms (key, on_since) VALUES ('held', 5000)")).rejects.toThrow();
+  });
+  it("one that comes on again within 15 minutes goes on: its start, its holder and its notes", async () => {
+    const [, id] = await maint(), t = Date.now(), p = { id };
+    await write(t, "queue");
+    await takeAlarm(env, p, "Claude Code", "queue", "Reading the queue", t + MIN);
+    for (const at of [2, 20]) { await write(t + at * MIN); await write(t + at * MIN + AGAIN_MS, "queue"); }
+    const rows = await all("SELECT * FROM alarms");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ on_since: t, off_at: null, taken_by: id, taken_client: "Claude Code", note: "Reading the queue", note_at: t + MIN });
+    expect(await alarmNotes(env.DB, t)).toHaveLength(1);
+    expect(await noteAlarm(env, p, "Claude Code", "queue", "Still at it", t + 36 * MIN)).toMatchObject({ on: true, note: "Still at it" });
   });
   it("a read that ends late undoes nothing that a later one wrote", async () => {
     const before = await openAlarms(env.DB);
@@ -160,7 +205,7 @@ describe("who handles an alarm", () => {
     expect((await takeAlarm(env, ana, "Cursor", "held", "x", T + DAY)).error).toBe("This alarm is not on.");
     expect(await noteAlarm(env, tarik, "Claude Code", "held", "The train runs", T + 2 * MIN)).toMatchObject({ on: false });
     expect(await releaseAlarm(env, tarik, "Claude Code", "held", "Fixed", T + 3 * MIN)).toMatchObject({ on: false, taken_client: null });
-    await write(T + 4 * MIN, "held");
+    await write(T + MIN + AGAIN_MS + 1, "held");
     expect((await openAlarms(env.DB)).get("held")).toMatchObject({ taken_client: null, note: null });
   });
   it("a note is one line of 1 to 300 characters, and the key is one of the twelve", async () => {

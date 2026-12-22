@@ -15,7 +15,7 @@ import { currentPerson } from "./auth/session.js";
 import { refreshRole } from "./auth/oauth.js";
 import { page, notFound } from "./pages/layout.js";
 import { tr } from "./i18n.js";
-import { recordAlarms } from "./control-room.js";
+import { alarmsForReport } from "./control-room.js";
 
 // A machine that sent nothing for this long is silent: its numbers leave the
 // stations, and the page says when it was last seen
@@ -185,10 +185,10 @@ export async function machineReport(req, env) {
   const c = checkPayload(x, now());
   if (c.error) return json({ error: c.error }, 400);
   await env.DB.prepare("UPDATE machines SET state = ?, seen_at = ? WHERE id = ?").bind(JSON.stringify(c.state), now(), m.id).run();
-  // The answer says which alarms are on after this report, so a watcher on
-  // the machine asks for nothing more. The report is kept already: a fault
+  // The answer says which alarms are on, as of 5 minutes ago at most, so a
+  // watcher on the machine asks for nothing more. The report is kept already: a fault
   // here is the Board's, and does not refuse it
-  const alarms = await recordAlarms(env).catch(e => { console.error("alarms", e && e.message || e); return null; });
+  const alarms = await alarmsForReport(env).catch(e => { console.error("alarms", e && e.message || e); return null; });
   return json({ ok: true, ...(alarms ? { alarms } : {}) });
 }
 

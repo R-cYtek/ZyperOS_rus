@@ -10,7 +10,7 @@
 // snapshot into stations, alarms and rows. A source that gave nothing leaves
 // its stations with no number and a lamp that is off: no number is made up.
 // The words are the page's (src/pages/control-room.js).
-import { now, getSetting, VOTES } from "./db.js";
+import { now, getSetting, putSetting, VOTES } from "./db.js";
 import { reviewStates, conf, used, isOn } from "./zyperbot-queue.js";
 import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
 import { githubState } from "./github.js";
@@ -263,10 +263,26 @@ export async function snapshot(env, person, t = now()) {
 
 export const controlRoomData = async (env, person, t = now()) => line(await snapshot(env, person, t));
 
-// The alarms as they are now, with no viewer, and what changed written down
+const KEPT = "control_room_alarms", KEPT_MS = 5 * MIN;
+// The alarms as they are now, with no viewer, and what changed written down.
+// The answer is kept with its time, for the reports that come soon after
 export async function recordAlarms(env, t = now()) {
   const snap = await snapshot(env, null, t), room = line(snap);
   await writeAlarms(env.DB, room.alarms, snap.alarms, t);
   const open = await openAlarms(env.DB);
-  return room.alarms.map(a => { const k = open.get(a.key); return { key: a.key, level: a.level, on: !!k, since: k ? k.on_since : null, taken_client: (k && k.taken_client) || null }; });
+  const alarms = room.alarms.map(a => { const k = open.get(a.key); return { key: a.key, level: a.level, on: !!k, since: k ? k.on_since : null, taken_client: (k && k.taken_client) || null }; });
+  await putSetting(env.DB, KEPT, JSON.stringify({ at: t, alarms }));
+  return alarms;
+}
+// The alarms for a machine's report. A report comes each minute from each
+// machine, and the line is a read of every open item with its votes, claims
+// and pull requests: at each report it would add millions of rows a day to a
+// database that reads 3.9 million now. So reports read the line once in 5
+// minutes for the whole Board, and get the kept answer in between. The first
+// report after that moves the time in one statement, so of two that come
+// together one reads. Null when no answer was kept yet.
+export async function alarmsForReport(env, t = now()) {
+  const mine = await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, json_object('at', ?2, 'alarms', NULL))
+    ON CONFLICT(key) DO UPDATE SET value = json_set(value, '$.at', ?2) WHERE json_extract(value, '$.at') <= ?3 RETURNING key`).bind(KEPT, t, t - KEPT_MS).first();
+  return mine ? recordAlarms(env, t) : JSON.parse(await getSetting(env.DB, KEPT)).alarms;
 }

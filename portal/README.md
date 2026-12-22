@@ -353,15 +353,18 @@ the machine.
 The twelve alarms are kept over time (`src/alarms.js`, tables `alarms` and
 `alarm_notes`): when each went on and off, who handles it and what they wrote.
 Which alarm is on is only the line's rule in `src/control-room.js`;
-`recordAlarms` there writes the changes, on the Board's timer and after each
-accepted report. An alarm has one open row at most, and each time it goes on is
-a new row. "Review waits" counts the viewer's own drafts, so its row is open
+`recordAlarms` there writes the changes: on the Board's timer, before
+`take_alarm`, and from the machines' reports at most once in 5 minutes for the
+whole Board, because it reads the whole line (`alarmsForReport`). An alarm has
+one open row at most. One that comes on again within 15 minutes goes on in its
+row, with its start, holder and notes; later it is a new row. "Review waits" counts the viewer's own drafts, so its row is open
 when it is on for any maintainer. A lit tile says since when, who took it and
 the last note; the open station lists the notes of the last week. Rows go 90
 days after their alarm went off.
 
 The answer to a report is `{ "ok": true, "alarms": [...] }`: every alarm as
-`{ key, level, on, since, taken_client }`. The script keeps that list in
+`{ key, level, on, since, taken_client }`. It is the last answer kept in
+`settings.control_room_alarms`, 5 minutes old at most. The script keeps that list in
 `~/Library/Caches/ZyperOS/alarms.json` (beside its cache), so a watcher on the
 machine reads a file and asks the Board nothing. The keys: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
