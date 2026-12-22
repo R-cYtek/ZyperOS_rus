@@ -1094,3 +1094,68 @@ ja = MENU > 歌詞を取得 で Wi-Fi から探せます
 it = MENU > Scarica testi li cerca via Wi-Fi
 vi = MENU > Tải lời bài hát sẽ tìm qua Wi-Fi
 ko = MENU > 가사 가져오기로 Wi-Fi에서 찾을 수 있습니다
+
+[mp4.sleep]
+note = A row of MP4's menu and of Now Playing's More list: the music pauses by itself after a time. Its value is Off, minutes left ("15 min") or "End of Song". tight: a menu row beside its value. Title Case
+en = Sleep Timer
+zh-Hans = 睡眠定时
+es = Temporizador
+pt-BR = Timer de Repouso
+fr = Minuteur de veille
+de = Sleep-Timer
+ja = スリープタイマー
+it = Timer di spegnimento
+vi = Hẹn giờ tắt
+ko = 취침 타이머
+
+[mp4.sleep_song]
+note = The Sleep Timer row's value: the music pauses when the song that plays ends. tight. Title Case
+en = End of Song
+zh-Hans = 歌曲结束时
+es = Fin de la canción
+pt-BR = Fim da música
+fr = Fin du morceau
+de = Ende des Titels
+ja = 曲の終わり
+it = Fine del brano
+vi = Hết bài hát
+ko = 곡이 끝나면
+
+[mp4.search]
+note = A row of MP4's Library, the on-screen keyboard's title while a song is looked for, and the end of the heading over what it found ("Music / Search"): find a song by its title, artist or album. Title Case
+en = Search
+zh-Hans = 搜索
+es = Buscar
+pt-BR = Buscar
+fr = Rechercher
+de = Suchen
+ja = 検索
+it = Cerca
+vi = Tìm kiếm
+ko = 검색
+
+[mp4.search_none]
+note = A message when no song matches what was typed in the Library's Search: %s is what was typed
+en = No songs match "%s"
+zh-Hans = 没有与“%s”匹配的歌曲
+es = Ninguna canción coincide con "%s"
+pt-BR = Nenhuma música corresponde a "%s"
+fr = Aucun morceau ne correspond à «\u00a0%s\u00a0»
+de = Kein Titel passt zu „%s“
+ja = 「%s」に一致する曲はありません
+it = Nessun brano corrisponde a "%s"
+vi = Không có bài hát nào khớp "%s"
+ko = "%s"와 일치하는 노래가 없습니다
+
+[mp4.search_kind]
+note = Under the words typed, beside the songs the Library's Search found, where an album's page names its artist: what the list is. A capital first
+en = Search
+zh-Hans = 搜索
+es = Búsqueda
+pt-BR = Busca
+fr = Recherche
+de = Suche
+ja = 検索
+it = Ricerca
+vi = Tìm kiếm
+ko = 검색

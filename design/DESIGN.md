@@ -13291,8 +13291,8 @@ card of books or videos alone opens on their shelf as before. The List
 view's two columns (11.39, `gl_boxes_for`): at the left the rows, a mark and
 a word each with its count at the end, in this order and only those the card
 has: **Now Playing** while something plays or is paused, **Playlists**,
-**Artists**, **Albums**, **Songs**, **Audiobooks**, **Videos**, **Shuffle
-All**. At the
+**Artists**, **Albums**, **Songs**, **Audiobooks**, **Videos**, **Search**,
+**Shuffle All**. At the
 right, in the media's box, what the focused row holds: the cover that plays,
 or four of the row's covers; over its foot, on the ground at 91%, A's hint
 lit with its word (Open; Play for Shuffle All) and one fact in **chrome**
@@ -13398,6 +13398,31 @@ Auto Off waits while it runs (`TASK_LYRICS`).
 **MENU on a page** is MP4's menu over that page (`g_base_page`), whatever
 system SELECT was pressed on: MP4 is the system in front for as long as its
 Library is.
+
+**Search** (`lib_search`, `src/search.h`): the Library's row over Shuffle
+All. The on-screen keyboard takes the words; a song is found when every word
+is in its title, or in its artist, album and title together, accents and
+case aside, the best first as Search Games ranks games. What it found is a
+list of songs as any other (`Music / Search`, the words typed under the
+cover, "Search" and the count under them): A plays the list from the song, X
+is More, Y the favorite. B on the list is the keyboard again with the words
+in it; nothing found says so (`No songs match "..."`) and asks again.
+
+**Sleep Timer** (`src/mp4sleep.h`): a row of MP4's menu under Shuffle All,
+and the last row of Now Playing's More. Off, 15 min, 30 min, 60 min, End of
+Song, round with Left and Right and on with A, as a ring row turns. Its
+value is the minutes it has left. When it is due the music pauses, and is
+not stopped: the song is where it was, and Auto Off turns the handheld off
+from there as with any paused music. End of Song pauses in the song's last
+350 ms, so the next song is never heard, and waits through a song changed
+by hand. It is Off after a restart.
+
+**Menu Music in the player** (Board 18): where the card's Menu Music folder
+has songs (`src/bgm.h`), Playlists has a **Menu Music** row under the card's
+playlists, the note its mark and its count at the end. A plays the folder's
+songs from the first and opens Now Playing; they need not be in Music too.
+They are no songs of the library: no page lists them, they are no favorite
+(Y denies), and their More has Mode and Sleep Timer alone.
 
 **The queue** (`src/mp4queue.h`, `src/mp4c.h`): a song put in plays right
 after the one playing or last, and the one playing never changes under it.

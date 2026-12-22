@@ -2649,12 +2649,14 @@ the same as SELECT does: Now Playing when something is playing or paused, and
 otherwise the **Library**, MP4's first page on a card with music. The Library
 is a short list with a picture of what each row holds: **Now Playing** while a
 song plays or is paused, **Playlists**, **Artists**, **Albums**, **Songs**, **Audiobooks**,
-**Videos** and **Shuffle All** (a card with no audiobooks or no videos has no
+**Videos**, **Search** and **Shuffle All** (a card with no audiobooks or no videos has no
 row for them, and one with no music at all opens on their shelf as before).
 
 - **Playlists** has **Favorites**, three lists ZyperOS keeps by itself
   (**Recently Added**, **Recently Played**, **Most Played**, fifty songs
   each), your own playlists, and **New Playlist**, which asks for a name.
+  With songs in the card's **Menu Music** folder, a **Menu Music** row plays
+  them here too, so they need not be on the card twice.
 - **Artists** lists who the card's albums are by. An artist opens **All
   Songs** and its albums, oldest first.
 - **Albums** is the shelf of album covers, the way a console's opens onto its
@@ -2863,6 +2865,16 @@ the words are on the card from then on, with no Wi-Fi, and a computer's
 player reads the same files. B stops it; what it saved stays. A song it
 found nothing for is not asked about again for a month. It asks about a
 little over two songs a second, so a large library takes a few minutes.
+
+**Search**, in the Library, finds a song by its title, its artist or its
+album: type a few letters and press START. The songs it finds are a list
+like any other, so A plays, X is More and Y is the favorite.
+
+**Sleep Timer** pauses the music by itself: after 15, 30 or 60 minutes, or
+at the end of the song that plays. It is in MENU in MP4, and in More (X) on
+Now Playing, where A turns it. Its row shows the minutes left. The music is
+paused, not stopped, so it is where you left it the next day, and Auto Off
+turns the handheld off after it as usual.
 
 **While music plays, a running game is silent.** Only the game's own sound:
 the music, the volume keys and the FN switch on Mute all carry on as before. Pause

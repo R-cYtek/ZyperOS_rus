@@ -10,13 +10,16 @@ album from it and opens Now Playing; Up there opens Lyrics, the song's words
 from the .lrc file beside it, and Down goes back; B goes back to the album. X on another
 song opens its More, and Play Next puts it after the song playing: SELECT
 opens Now Playing from the page, R1 there plays the song put next, and R1
-again the song that was next before. Down on Now Playing opens Up Next;
+again the song that was next before. X there opens the song's More, whose
+Sleep Timer A turns from Off to End of Song. Down on Now Playing opens Up Next;
 SELECT there, and on Now Playing, closes that screen alone
-(back to the album's page, not out of MP4). MENU on a page is MP4's menu,
+(back to the album's page, not out of MP4). Search in the Library takes words on
+the keyboard and lists the songs they find. MENU on a page is MP4's menu,
 whatever system SELECT was pressed on. Y on a song makes it a favorite,
 written to Music/Playlists/Favorites.m3u8 as a line a computer's player
 reads, and Playlists lists the favorites with that song. B from page to page
-leaves MP4 to the home.
+leaves MP4 to the home. Playlists has Menu Music where the card's Menu Music
+folder has songs, and A on it plays them.
 
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
 drawn: "), a screen's foot the same in two shots or the same as its earlier
@@ -194,6 +197,25 @@ def run(desk, tmp, card):
                 ok = waited(played(3, '02 Open Road.mp3'), 'R1 again: the song that was next before')
             check(ok, 'then the album goes on from where it was')
             if ok:
+                # X on Now Playing: the song's More, the Sleep Timer its last row, which A turns
+                key('x')
+                ok = waited(lambda: drawn('Sleep Timer'), 'X on Now Playing: More, with the Sleep Timer')
+            if ok:
+                key('up')              # round from the top to the last row
+                key('a')
+                ok = waited(lambda: drawn('15 min'), 'A on Sleep Timer: 15 min')
+            if ok:
+                for _ in range(3):
+                    key('a')
+                ok = waited(lambda: drawn('End of Song'), 'A three times more: End of Song')
+            check(ok and drawn('30 min') and drawn('60 min'),
+                  'the Sleep Timer in Now Playing\'s More turns from Off through 15, 30 and 60 minutes to End of Song')
+            keep('sleep')
+            if ok:
+                key('a')               # Off again
+                key('b')
+                ok = waited(lambda: not foot_of('album')(), 'B: Now Playing again')
+            if ok:
                 key('down')
                 ok = waited(lambda: drawn('Now Playing / Up Next'), 'Down on Now Playing: Up Next')
             check(ok, 'Down on Now Playing opens Up Next')
@@ -225,9 +247,27 @@ def run(desk, tmp, card):
                       waited(lambda: drawn('1 song'), 'the favorites: one song'))
             check(ok, 'Playlists lists the favorites, and they hold the song')
             if ok:
-                key('b')               # the favorites, the playlists: the Library
+                # Menu Music, the row over New Playlist: Up from the favorites goes round to it.
+                # A plays the Menu Music folder's songs, which are no songs of the library
                 key('b')
-                ok = waited(on_screen('library'), 'B twice: the Library')
+                ok = waited(on_screen('lists'), 'B: the playlists again')
+            if ok:
+                key('up')
+                key('up')
+                key('a')
+                ok = waited(played(4, 'Tune A.mp3'), 'A on Menu Music: PLAY sent for its first song')
+                sent = [l for l in daemon.got if l.startswith('PLAY') and 'Tune A.mp3' in l]
+                if ok:
+                    key('r1')          # the folder's next song
+                    ok = waited(played(5, 'Tune B.mp3'), 'R1: Menu Music\'s second song')
+                check(ok and sent and '/Menu Music/Tune A.mp3' in sent[-1],
+                      'Playlists has Menu Music, which plays the Menu Music folder\'s songs in the player (Board 18)')
+            if ok:
+                key('select')          # Now Playing closes: the playlists
+                ok = waited(foot_of('lists'), 'SELECT: the playlists again')
+            if ok:
+                key('b')
+                ok = waited(on_screen('library'), 'B: the Library')
             if ok:
                 # MENU on a page is MP4's menu, over the page: SELECT was pressed on a games
                 # system, whose rows (its Core) are not these
@@ -239,6 +279,23 @@ def run(desk, tmp, card):
                 if ok:
                     key('b')
                     ok = waited(foot_of('library'), 'B: the Library again')
+            if ok:
+                # Search, the row over Shuffle All: Up from Playlists goes round to it. The keyboard
+                # opens on Q, and Q typed finds the songs of the album Quiet Hours
+                for _ in range(3):
+                    key('up')
+                key('a')
+                ok = waited(lambda: drawn('Search'), 'A on Search: the keyboard')
+            if ok:
+                key('a')
+                key('start')
+                ok = waited(lambda: drawn('Music / Search'), 'Q typed, START: what it found')
+            check(ok and drawn('q'), 'Search in the Library finds songs by what is typed, their album\'s name too')
+            keep('search')
+            if ok:
+                key('b')               # the list: the keyboard again, the words still in it
+                key('menu')            # the keyboard: the Library
+                ok = waited(foot_of('library'), 'B, then MENU on the keyboard: the Library again')
             if ok:
                 key('b')
                 ok = waited(foot_of('home'), 'B from the Library: the home')
@@ -271,6 +328,10 @@ def main():
         desk.card_sounds(card)
         quit_check.no_song_popup(card)
         # The first song's words, as a computer's player keeps them: a line a time
+        # Two songs for the menus, in the folder of their own
+        (card / 'Menu Music').mkdir(exist_ok=True)
+        for tune in ('Tune A.mp3', 'Tune B.mp3'):
+            shutil.copy(card / 'Music/Demo Library/First Light/01 First Light.mp3', card / 'Menu Music' / tune)
         (card / 'Music/Demo Library/First Light/01 First Light.lrc').write_text(
             '[ar:Demo Library]\n[00:08.00]Kettle on, the street is still\n[00:14.50]Blue behind the window sill\n')
         subprocess.run([str(BINARY), '--set', 'tour.done=1'], env=desk.card_env(card, None), check=True,
@@ -282,8 +343,8 @@ def main():
     if fails:
         print(f'check-music-pages: {len(fails)} failed (logs and shots in {tmp})')
         return 1
-    print('check-music-pages: the Library, an artist, an album, a song played, Play Next, Up Next, '
-          'SELECT closing one screen, and B back to the home')
+    print('check-music-pages: the Library, an artist, an album, a song played, Lyrics, Play Next, the Sleep Timer, '
+          'Up Next, SELECT closing one screen, a favorite, Menu Music, MP4\'s menu on a page, Search, and B back to the home')
     return 0
 
 

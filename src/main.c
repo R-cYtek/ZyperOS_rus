@@ -1946,6 +1946,7 @@ void mp4_poll(void)
 	mp4c_poll();
 	mp4idx_step();
 	music_heard();
+	music_sleep_step();
 	book_keep(false);
 	/* Menu music is quiet while MP4 is heard, or about to be */
 	bgm_hold(BGM_HOLD_MP4, mp4c_heard());

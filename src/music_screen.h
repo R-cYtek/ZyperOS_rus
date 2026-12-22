@@ -32,6 +32,12 @@ void music_fav_now(void);
 /* Each poll (mp4_poll): a song that started is put in the record of what was
  * played, for Recently Played and Most Played (src/mp4plays.h) */
 void music_heard(void);
+/* The Sleep Timer (src/mp4sleep.h): its step, each frame from mp4_poll,
+ * which pauses what plays when it is due; a turn of its row, round either
+ * way; and the row's value: Off, the minutes left, End of Song */
+void music_sleep_step(void);
+void music_sleep_turn(int d);
+const char *music_sleep_text(void);
 
 /* For --shot: one frame of the page `page` ("library", "artists", "songs",
  * "artist", "album"), `arg` its artist or album, the cursor on `row` */
