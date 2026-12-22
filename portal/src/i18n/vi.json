@@ -1112,5 +1112,7 @@
  "Your tip of {amount} arrived. Only you can see this page.": "Đã nhận khoản ủng hộ {amount} của bạn. Chỉ bạn xem được trang này.",
  "Your tip shows on the page after a quick check.": "Khoản ủng hộ của bạn sẽ hiện trên trang sau khi được kiểm tra nhanh.",
  "Your tip stays private.": "Khoản ủng hộ của bạn được giữ riêng tư.",
- "Zyper could not find you on our Discord. Join it, then try again.": "Zyper không tìm thấy bạn trên Discord của chúng tôi. Hãy tham gia rồi thử lại."
+ "Zyper could not find you on our Discord. Join it, then try again.": "Zyper không tìm thấy bạn trên Discord của chúng tôi. Hãy tham gia rồi thử lại.",
+ "Discord did not answer": "Discord không phản hồi",
+ "Your role is waiting for you. Try again in a moment.": "Vai trò của bạn vẫn đang chờ. Hãy thử lại sau giây lát."
 }

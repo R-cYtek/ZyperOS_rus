@@ -1134,5 +1134,7 @@
  "Your tip of {amount} arrived. Only you can see this page.": "La tua mancia di {amount} è arrivata. Solo tu puoi vedere questa pagina.",
  "Your tip shows on the page after a quick check.": "La tua mancia apparirà nella pagina dopo un rapido controllo.",
  "Your tip stays private.": "La tua mancia resta privata.",
- "Zyper could not find you on our Discord. Join it, then try again.": "Zyper non ti ha trovato nel nostro Discord. Entra, poi riprova."
+ "Zyper could not find you on our Discord. Join it, then try again.": "Zyper non ti ha trovato nel nostro Discord. Entra, poi riprova.",
+ "Discord did not answer": "Discord non ha risposto",
+ "Your role is waiting for you. Try again in a moment.": "Il tuo ruolo ti aspetta. Riprova tra un momento."
 }

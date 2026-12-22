@@ -6,6 +6,7 @@ CREATE TABLE tips (
   id INTEGER PRIMARY KEY,
   session_id TEXT UNIQUE,            -- Stripe's Checkout Session; none for one added by hand
   payment_id TEXT,                   -- its payment, to know a refund
+  customer_id TEXT,                  -- a monthly tip's: its session has no payment to know a refund by
   ref TEXT,
   amount INTEGER NOT NULL,           -- in the currency's smallest unit
   currency TEXT NOT NULL,
@@ -18,8 +19,10 @@ CREATE TABLE tips (
   state TEXT NOT NULL DEFAULT 'private' CHECK (state IN ('private', 'asked', 'shown', 'hidden')),
   want_role INTEGER NOT NULL DEFAULT 0,
   person_id INTEGER REFERENCES people(id),  -- who took the Discord role; one for a payment
+  granted_at INTEGER,                -- when Discord gave the role
   refunded_at INTEGER
 );
 CREATE INDEX tips_ref ON tips(ref);
 CREATE INDEX tips_payment ON tips(payment_id);
+CREATE INDEX tips_customer ON tips(customer_id);
 CREATE INDEX tips_shown ON tips(state, paid_at);

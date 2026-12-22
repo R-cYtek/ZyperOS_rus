@@ -20,6 +20,7 @@ import { tr } from "./i18n.js";
 const COOKIE = "zb_tip", PATH = "/board/tips";
 // Nothing left to do: the browser forgets the secret, so the next person at it sees nothing
 const DONE = setCookie(COOKIE, "", { maxAge: 0, path: PATH });
+const SECRET = /^[\w-]{43}$/;
 const DAY = 86400000;
 const OPEN_FOR = 2 * DAY;          // how long the thank-you page can be answered
 export const SHOW_FROM = 5;        // fewer tips to show than this: no list
@@ -30,9 +31,10 @@ const NAME_MAX = 24, WORDS_MAX = 80;
 const PRIVATE = { "cache-control": "no-store", "referrer-policy": "same-origin", "x-robots-tag": "noindex, nofollow", "content-security-policy": "frame-ancestors 'none'" };
 
 // The tip page, as Stripe is about to open: the secret stays in the cookie,
-// its fingerprint goes along with the payment
-export async function start() {
-  const token = randomToken();
+// its fingerprint goes along with the payment. The same secret for a browser
+// that has one: a tip paid in a tab opened earlier stays its own
+export async function start(req) {
+  const has = cookies(req)[COOKIE], token = SECRET.test(has || "") ? has : randomToken();
   return json({ ref: await sha256(token) }, 200, { ...PRIVATE, "set-cookie": setCookie(COOKIE, token, { maxAge: OPEN_FOR / 1000, path: PATH }) });
 }
 
@@ -52,6 +54,7 @@ async function signed(req, env, body) {
   return false;
 }
 
+const text = v => typeof v === "string" && v ? v : null;
 export async function hook(req, env) {
   const body = await req.text();
   if (!(await signed(req, env, body))) return json({ error: "signature" }, 401);
@@ -64,10 +67,12 @@ export async function hook(req, env) {
     if (!o.metadata || o.metadata.project !== PROJECT || o.payment_status !== "paid" || !(o.amount_total > 0)) return json({ ok: true });
     const ref = /^[0-9a-f]{64}$/.test(o.client_reference_id || "") ? o.client_reference_id : null;
     // Stripe sends an event again when it is not sure: one row for a session
-    await env.DB.prepare("INSERT OR IGNORE INTO tips (session_id, payment_id, ref, amount, currency, monthly, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(String(o.id), typeof o.payment_intent === "string" ? o.payment_intent : null, ref, o.amount_total, String(o.currency).toLowerCase(), o.mode === "subscription" ? 1 : 0, now()).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO tips (session_id, payment_id, customer_id, ref, amount, currency, monthly, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(String(o.id), text(o.payment_intent), o.mode === "subscription" ? text(o.customer) : null, ref, o.amount_total, String(o.currency).toLowerCase(), o.mode === "subscription" ? 1 : 0, now()).run();
   } else if ((e.type === "charge.refunded" && o.refunded === true) || e.type === "charge.dispute.created") {
-    if (typeof o.payment_intent === "string") await env.DB.prepare("UPDATE tips SET refunded_at = COALESCE(refunded_at, ?) WHERE payment_id = ?").bind(now(), o.payment_intent).run();
+    // A monthly tip is known by its customer. A dispute names no customer, so
+    // the owner hides a disputed monthly one by hand
+    await env.DB.prepare("UPDATE tips SET refunded_at = COALESCE(refunded_at, ?) WHERE payment_id = ? OR (monthly = 1 AND customer_id = ?)").bind(now(), text(o.payment_intent), text(o.customer)).run();
   }
   return json({ ok: true });
 }
@@ -96,7 +101,7 @@ const card = (title, top, rest = "", status = 200, headers = {}) => page({ title
 // This browser's own tip: the cookie's secret, never anything in the address
 async function mine(req, env) {
   const token = cookies(req)[COOKIE];
-  if (!/^[\w-]{43}$/.test(token || "")) return { held: false, tip: null };
+  if (!SECRET.test(token || "")) return { held: false, tip: null };
   const tip = await env.DB.prepare("SELECT * FROM tips WHERE ref = ? AND paid_at > ? AND refunded_at IS NULL ORDER BY answered_at IS NOT NULL, id DESC LIMIT 1").bind(await sha256(token), now() - OPEN_FOR).first();
   return { held: true, tip };
 }
@@ -136,21 +141,29 @@ export async function sendThanks(req, env) {
 }
 
 const answeredPage = tip => card(tr("Thank you"), html`${zyper("hop")}<h1>${tr("Got it. Thank you!")}</h1><p class="sub">${tip.state === "private" ? tr("Your tip stays private.") : tr("Your tip shows on the page after a quick check.")}</p>`,
-  html`${tip.want_role && !tip.person_id ? html`<a class="btn pri full" href="${PATH}/role">${tr("Get the Discord role")}</a>` : ""}<a class="btn full" href="https://zyperos.com/tip/">${tr("Back to ZyperOS")}</a>`,
-  200, tip.want_role && !tip.person_id ? {} : { "set-cookie": DONE });
+  html`${tip.want_role && !tip.granted_at ? html`<a class="btn pri full" href="${PATH}/role">${tr("Get the Discord role")}</a>` : ""}<a class="btn full" href="https://zyperos.com/tip/">${tr("Back to ZyperOS")}</a>`,
+  200, tip.want_role && !tip.granted_at ? {} : { "set-cookie": DONE });
 
 // The role goes to one Discord account for each payment, from the browser that paid
 export async function rolePage(req, env) {
   const { tip } = await mine(req, env);
   if (!tip || !tip.want_role) return redirect(`${PATH}/thanks`);
   const p = await currentPerson(req, env);
+  if (p && p.blocked) return plainThanks();
   const did = p && await env.DB.prepare("SELECT 1 FROM identities WHERE person_id = ? AND provider = 'discord'").bind(p.id).first();
-  if (!tip.person_id && !did) return redirect(`/board/signin/discord?return=${encodeURIComponent(PATH + "/role")}${p ? "&link=1" : ""}`);
-  if (tip.person_id && (!p || tip.person_id !== p.id)) return redirect(`${PATH}/thanks`);
-  // Taken first, so two tabs at once give one role; put back when Discord says no
-  if (!tip.person_id && !(await env.DB.prepare("UPDATE tips SET person_id = ? WHERE id = ? AND person_id IS NULL RETURNING id").bind(p.id, tip.id).first())) return redirect(`${PATH}/thanks`);
-  if (await giveTreat(env, p.id)) return card(tr("Thank you"), html`${zyper("hop")}<h1>${tr("You are a Treat Giver")}</h1><p class="sub">${tr("The role is beside your name on Discord now. Thank you!")}</p>`, html`<a class="btn full" href="https://zyperos.com/tip/">${tr("Back to ZyperOS")}</a>`, 200, { "set-cookie": DONE });
-  await env.DB.prepare("UPDATE tips SET person_id = NULL WHERE id = ?").bind(tip.id).run();
+  if (!did) return redirect(`/board/signin/discord?return=${encodeURIComponent(PATH + "/role")}${p ? "&link=1" : ""}`);
+  // Taken before Discord is asked, so two accounts at once get one role
+  if (!tip.person_id && await env.DB.prepare("UPDATE tips SET person_id = ? WHERE id = ? AND person_id IS NULL RETURNING id").bind(p.id, tip.id).first()) tip.person_id = p.id;
+  if (tip.person_id !== p.id) return redirect(`${PATH}/thanks`);
+  const got = tip.granted_at ? "given" : await giveTreat(env, p.id);
+  if (got === "given") {
+    await env.DB.prepare("UPDATE tips SET granted_at = COALESCE(granted_at, ?) WHERE id = ?").bind(now(), tip.id).run();
+    return card(tr("Thank you"), html`${zyper("hop")}<h1>${tr("You are a Treat Giver")}</h1><p class="sub">${tr("The role is beside your name on Discord now. Thank you!")}</p>`, html`<a class="btn full" href="https://zyperos.com/tip/">${tr("Back to ZyperOS")}</a>`, 200, { "set-cookie": DONE });
+  }
+  // Given back only when Discord says this account is not in the server, so
+  // another one can take it. No answer keeps it: the role may be there already
+  if (got === "absent") await env.DB.prepare("UPDATE tips SET person_id = NULL WHERE id = ? AND person_id = ? AND granted_at IS NULL").bind(tip.id, p.id).run();
+  else return card(tr("Thank you"), html`${zyper()}<h1>${tr("Discord did not answer")}</h1><p class="sub">${tr("Your role is waiting for you. Try again in a moment.")}</p>`, html`<a class="btn pri full" href="${PATH}/role">${tr("Try again")}</a>`);
   return card(tr("Thank you"), html`${zyper()}<h1>${tr("Join our Discord first")}</h1><p class="sub">${tr("Zyper could not find you on our Discord. Join it, then try again.")}</p>`,
     html`<a class="btn pri full" href="https://discord.gg/Ust8sE22Tm" target="_blank" rel="noopener">${tr("Join our Discord")}</a><a class="btn full" href="${PATH}/role">${tr("Try again")}</a>`);
 }

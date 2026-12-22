@@ -15,7 +15,9 @@ beforeEach(async () => {
   await wipe(); given = []; taken = []; member = true;
   await putSetting(env.DB, "discord_roles", JSON.stringify({ treat: "TREAT" }));
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
-    if (init.method === "PUT") { if (member) given.push(String(url)); return new Response(null, { status: member ? 204 : 404 }); }
+    if (init.method === "PUT") { if (member === "down") return new Response(null, { status: 500 });
+      if (!member) return Response.json({ code: 10007 }, { status: 404 });
+      given.push(String(url)); return new Response(null, { status: 204 }); }
     if (init.method === "DELETE") { taken.push(String(url)); return new Response(null, { status: 204 }); }
     return Response.json({ roles: ["TREAT"] });
   });
@@ -81,12 +83,27 @@ describe("Stripe's webhook", () => {
   });
 });
 
+it("a refunded monthly tip is known by its customer, and no one-time tip goes with it", async () => {
+  await paid({ id: "cs_m", mode: "subscription", payment_intent: null, customer: "cus_1" });
+  await paid({ id: "cs_o", customer: "cus_1" });
+  await paid({ id: "cs_n", mode: "subscription", payment_intent: null, customer: null });
+  await stripe("charge.refunded", { payment_intent: "pi_later", customer: "cus_1", refunded: true });
+  expect((await rows()).map(r => !!r.refunded_at)).toEqual([true, false, false]);
+  await stripe("charge.refunded", { payment_intent: null, customer: null, refunded: true });
+  expect((await rows()).map(r => !!r.refunded_at)).toEqual([true, false, false]);
+});
+
 describe("the thank-you page is the payer's alone", () => {
   it("puts the secret in a cookie no script reads, and sends out only its fingerprint", async () => {
     const b = await browser();
     expect(b.set).toMatch(/^zb_tip=[\w-]{43}; Path=\/board\/tips; HttpOnly; Secure; SameSite=Lax; Max-Age=172800$/);
     expect(b.ref).toBe(await sha256(b.cookie.slice(7)));
     expect((await call("/board/tips/start", { method: "POST", headers: { Origin: "https://evil.example" } })).status).toBe(403);
+  });
+  it("keeps a browser's secret when it opens Stripe again", async () => {
+    const b = await browser(), again = await call("/board/tips/start", { method: "POST", cookie: b.cookie });
+    expect((await again.json()).ref).toBe(b.ref);
+    expect(again.headers.get("set-cookie")).toContain(b.cookie);
   });
   it("shows the form in the browser that paid, and nothing in any other", async () => {
     const b = await browser(), other = await browser();
@@ -165,6 +182,32 @@ describe("the role", () => {
     member = true;
     await call(ROLE, { cookie: `${c}; ${b.cookie}` });
     expect(given).toHaveLength(1);
+  });
+});
+
+describe("the role's edges", () => {
+  const ask = async () => { const b = await browser(); await paid({ client_reference_id: b.ref }); await call(T, { method: "POST", form: { role: "1" }, cookie: b.cookie }); return b; };
+  it("keeps the claim when Discord does not answer, so no second account takes it", async () => {
+    const b = await ask(), [c, id] = await discordPerson(), [c2] = await discordPerson("second");
+    member = "down";
+    expect(await (await call(ROLE, { cookie: `${c}; ${b.cookie}` })).text()).toContain("Discord did not answer");
+    expect((await rows())[0]).toMatchObject({ person_id: id, granted_at: null });
+    member = true;
+    expect((await call(ROLE, { cookie: `${c2}; ${b.cookie}` })).headers.get("location")).toBe(T);
+    expect(given).toEqual([]);
+    await call(ROLE, { cookie: `${c}; ${b.cookie}` });
+    expect(given).toHaveLength(1);
+    // Given once: opening the page again asks Discord nothing, whatever it says now
+    member = false;
+    expect(await (await call(ROLE, { cookie: `${c}; ${b.cookie}` })).text()).toContain("Treat Giver");
+    expect((await rows())[0].person_id).toBe(id);
+  });
+  it("gives a blocked account nothing", async () => {
+    const b = await ask(), [c, id] = await discordPerson();
+    await env.DB.prepare("UPDATE people SET blocked = 1 WHERE id = ?").bind(id).run();
+    await call(ROLE, { cookie: `${c}; ${b.cookie}` });
+    expect(given).toEqual([]);
+    expect((await rows())[0].person_id).toBeNull();
   });
 });
 

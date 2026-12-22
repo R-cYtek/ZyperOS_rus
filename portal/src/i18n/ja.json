@@ -1112,5 +1112,7 @@
  "Your tip of {amount} arrived. Only you can see this page.": "{amount} のチップが届きました。このページはあなただけが見られます。",
  "Your tip shows on the page after a quick check.": "簡単な確認のあと、チップがページに表示されます。",
  "Your tip stays private.": "チップは非公開のままです。",
- "Zyper could not find you on our Discord. Join it, then try again.": "Discord で見つかりませんでした。参加してから、もう一度お試しください。"
+ "Zyper could not find you on our Discord. Join it, then try again.": "Discord で見つかりませんでした。参加してから、もう一度お試しください。",
+ "Discord did not answer": "Discord から応答がありません",
+ "Your role is waiting for you. Try again in a moment.": "ロールはお待ちしています。少し待ってから、もう一度お試しください。"
 }

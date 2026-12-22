@@ -1134,5 +1134,7 @@
  "Your tip of {amount} arrived. Only you can see this page.": "Votre pourboire de {amount} est arrivé. Vous seul pouvez voir cette page.",
  "Your tip shows on the page after a quick check.": "Votre pourboire s'affichera sur la page après une vérification rapide.",
  "Your tip stays private.": "Votre pourboire reste privé.",
- "Zyper could not find you on our Discord. Join it, then try again.": "Zyper ne vous a pas trouvé sur notre Discord. Rejoignez-le, puis réessayez."
+ "Zyper could not find you on our Discord. Join it, then try again.": "Zyper ne vous a pas trouvé sur notre Discord. Rejoignez-le, puis réessayez.",
+ "Discord did not answer": "Discord n'a pas répondu",
+ "Your role is waiting for you. Try again in a moment.": "Votre rôle vous attend. Réessayez dans un instant."
 }

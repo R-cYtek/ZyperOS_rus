@@ -57,7 +57,7 @@ const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
   // Tips: Stripe's webhook, the thank-you page, the site's list, the owner's page (src/tips.js)
   ["POST", /^\/board\/hooks\/stripe$/, (req, env) => tips.hook(req, env)],
-  ["POST", /^\/board\/tips\/start$/, () => tips.start()],
+  ["POST", /^\/board\/tips\/start$/, req => tips.start(req)],
   ["GET", /^\/board\/tips\/latest\.json$/, (req, env) => tips.latest(env)],
   ["GET", /^\/board\/tips\/thanks$/, (req, env, ctx, m, url) => tips.thanksPage(req, env, url)],
   ["POST", /^\/board\/tips\/thanks$/, (req, env) => tips.sendThanks(req, env)],
