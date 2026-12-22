@@ -19,10 +19,11 @@ const MAX = 5 * 1024 * 1024, PER = 3;
 const LOG_MAX = 10 * 1024 * 1024, LOGS = 10, LOG_SLOT = 100;
 // A day's uploads for one person, across requests (maintainers have none)
 const DAY_BYTES = 60 * 1024 * 1024, DAY_FILES = 30;
-export async function dayFull(env, p, size) {
+// count: how many files this upload adds (several logs at once)
+export async function dayFull(env, p, size, count = 1) {
   if (p.roles.has("maint")) return false;
   const d = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS b FROM media WHERE person_id = ? AND created_at > ?").bind(p.id, now() - 86400000).first();
-  return d.n >= DAY_FILES || d.b + size > DAY_BYTES;
+  return d.n + count > DAY_FILES || d.b + size > DAY_BYTES;
 }
 // The same limit inside the INSERT, so uploads sent at once cannot pass it
 export const DAY_SQL = " AND (SELECT COUNT(*) FROM media WHERE person_id = ? AND created_at > ?) < ? AND (SELECT COALESCE(SUM(size), 0) FROM media WHERE person_id = ? AND created_at > ?) + ? <= ?";
@@ -316,19 +317,25 @@ export async function addLog(req, env, ctx, id) {
   let files;
   try { files = (await req.formData()).getAll("file").filter(x => typeof x !== "string" && x.size); } catch { return no(400, tr("That file did not arrive. Try again.")); }
   if (!files.length) return no(400, tr("Pick your log file first."));
+  // Before any file is read: each one's size, the request's places left,
+  // and the day's files and bytes for them all
+  const which = (f, why) => files.length > 1 ? tr("{file}: {why}", { file: cleanName(f.name), why }) : why;
+  const big = files.find(f => f.size > LOG_MAX);
+  if (big) return no(400, which(big, tr("A log file can be 10 MB at most.")));
+  const have = (await env.DB.prepare("SELECT COUNT(*) AS n FROM media WHERE request_id = ? AND kind = 'log'").bind(id).first()).n;
+  if (have + files.length > LOGS) return no(400, tr("A request can have 10 log files. Ask a developer if more are needed."));
+  if (await dayFull(env, p, files.reduce((n, f) => n + f.size, 0), files.length)) return no(429, tr("That is a day's uploads. You can add more tomorrow."));
   const ready = [];
   for (const f of files) {
-    const name = cleanName(f.name), which = why => files.length > 1 ? tr("{file}: {why}", { file: name, why }) : why;
-    if (f.size > LOG_MAX) return no(400, which(tr("A log file can be 10 MB at most.")));
+    const name = cleanName(f.name);
     const bytes = new Uint8Array(await f.arrayBuffer());
     // A name that says device tree must be one; any other is a log by its first bytes
     const bad = DTB.test(name) ? deviceTreeProblem(bytes)
       : !logKind(bytes, name) ? tr("Logs can be File Transfer's Download logs file (.tar.gz), a .zip, a .txt or .log file, or a device tree (.dtb, .dtbo).")
       : await archiveProblem(bytes, name);
-    if (bad) return no(400, which(bad));
+    if (bad) return no(400, which(f, bad));
     ready.push({ name, bytes });
   }
-  if (await dayFull(env, p, ready.reduce((n, x) => n + x.bytes.length, 0))) return no(429, tr("That is a day's uploads. You can add more tomorrow."));
   let kept = 0, stop = null;
   for (const { name, bytes } of ready) {
     const key = `l/${id}/${randomToken(12)}-${name}`;

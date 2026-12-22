@@ -53,6 +53,14 @@ describe("a person's logs, one file at a time", () => {
 });
 
 describe("several log files in one go", () => {
+  it("more files than the day takes are refused before any is read", async () => {
+    const { id, tc, tom } = await setUp();
+    const other = await request({ status: "accepted", kind: "bug" });
+    await env.DB.batch(Array.from({ length: 28 }, (_, i) => env.DB.prepare("INSERT INTO media (key, request_id, person_id, type, size, slot, created_at) VALUES (?, ?, ?, 'image/png', 10, ?, ?)").bind(`x/${i}`, other, tom, i, Date.now())));
+    const r = await send(`/board/${id}/logs`, tc, [await log("a.tar.gz"), await log("b.tar.gz"), await log("c.tar.gz")]);
+    expect(r.status).toBe(429);
+    expect(await one("SELECT COUNT(*) AS n FROM media WHERE request_id = ?", id)).toEqual({ n: 0 });
+  });
   it("the form takes several; all are kept, and the developer hears it once", async () => {
     const { id, dev, tc } = await setUp();
     expect(await (await call(`/board/${id}`, { cookie: tc })).text()).toContain('name="file" accept=".gz,.tgz,.zip,.txt,.log,.dtb,.dtbo,application/gzip,application/zip,text/plain" multiple required>');
@@ -70,13 +78,16 @@ describe("several log files in one go", () => {
     expect(await r.text()).toContain("photo.png: Logs can be");
     expect(await one("SELECT COUNT(*) AS n FROM media WHERE request_id = ?", id)).toEqual({ n: 0 });
   });
-  it("past a request's 10, the first ones are kept and the page says the limit", async () => {
+  it("past a request's 10, none of them is kept and the page says the limit, before any is read", async () => {
     const { id, dev, tc } = await setUp();
     for (let i = 0; i < 8; i++) await send(`/board/${id}/logs`, tc, [await log(`x${i}.tar.gz`)]);
     const r = await send(`/board/${id}/logs`, tc, [await log("y1.tar.gz"), await log("y2.tar.gz"), await log("y3.tar.gz")]);
     expect(r.status).toBe(400);
     expect(await r.text()).toContain("A request can have 10 log files");
+    expect(await one("SELECT COUNT(*) AS n FROM media WHERE request_id = ? AND kind = 'log'", id)).toEqual({ n: 8 });
+    expect(await all("SELECT text, n FROM updates WHERE person_id = ?", dev)).toEqual([{ text: `Tom added 8 log files to #${id}.`, n: 8 }]);
+    // Two more still fit
+    expect((await send(`/board/${id}/logs`, tc, [await log("z1.tar.gz"), await log("z2.tar.gz")])).status).toBe(303);
     expect(await one("SELECT COUNT(*) AS n FROM media WHERE request_id = ? AND kind = 'log'", id)).toEqual({ n: 10 });
-    expect(await all("SELECT text, n FROM updates WHERE person_id = ?", dev)).toEqual([{ text: `Tom added 10 log files to #${id}.`, n: 10 }]);
   });
 });
