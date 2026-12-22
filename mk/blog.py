@@ -956,6 +956,7 @@ def render_sitemap(posts, home_day, pages=()):
     langs = blog_i18n.languages()
     urls = [(L.url("/"), home_day) for L in langs]
     urls += [(SITE + "/tip/", home_day)] + [(L.url("/download/"), home_day) for L in langs]
+    urls += [(L.url("/fix/"), home_day) for L in langs]
     for L in langs:
         urls += [(L.url("/blog/"), max(p["updated"] for p in posts))]
         urls += [(L.url("/blog/%s/" % p["slug"]), p["updated"]) for p in posts]
