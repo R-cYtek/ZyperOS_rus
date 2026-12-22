@@ -2106,13 +2106,18 @@ build-native/keyhints-check: tools/keyhints-check.c src/keyhints.c src/keyhints.
 	      -o $@ tools/keyhints-check.c src/keyhints.c $(I18N_SRC)
 
 # The hotspot's QR code (src/qr.c), read back by zbarimg where the host has it.
-check-qr: build-native/qr-check
+check-qr: build-native/qr-check build-native/qrtext
 	@./build-native/qr-check
 
 build-native/qr-check: tools/qr-check.c src/qr.c src/qr.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/qr-check.c src/qr.c
+
+# The modules of a QR code as text, for pictures drawn on the host
+build-native/qrtext: tools/qrtext.c src/qr.c src/qr.h
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -O1 -o $@ tools/qrtext.c src/qr.c
 
 # A name too wide for its box, broken as the port loading screen breaks it:
 # one line when it fits, else the fewest lines that fit and of those the break
