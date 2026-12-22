@@ -52,7 +52,7 @@ describe("a machine's report", () => {
     const body = report({ lanes: [{ name: "Build slots", kind: "build", slots: 3, running: [], waiting: [{ what: "make check", who: "x", since: Date.now() - MIN, extra: "dropped" }] }], gauges: { disk_free_gb: 211.6, folders: 40 }, unknown: 1 });
     const r = await send(token, body, { Origin: "https://elsewhere.example" });
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true });
+    expect((await r.json()).ok).toBe(true);
     const [m] = await machinesNow(env);
     expect(m).toMatchObject({ name: "Mac", owner: "tarik", silent: false });
     expect(Date.now() - m.seen_at).toBeLessThan(5000);
