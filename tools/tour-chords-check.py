@@ -4,8 +4,7 @@
 menukeys.h) as a player meets them, on every handheld, in desk mode (src/
 device/desk.h) in SDL's dummy window, over its control socket.
 
-Settings says "Press MENU for settings" and, in its note, that MENU+L1
-takes a screenshot. MENU+L1 there is MENU pressed too: the screenshot is
+Settings says "Press MENU for settings". MENU+L1, the screenshot, there is MENU pressed too: the screenshot is
 saved on the card and the step lands, as MENU alone does (the Brick test of
 1.1.1-rc.3: the shot was taken and the tutorial stayed on Settings, as a
 chord leaves no MENU press of its own). MENU alone still lands it. Lock the
@@ -13,8 +12,8 @@ Screen's MENU+L2 is its press and locks only the stage, and SELECT+START
 held opens it.
 
 And Settings on a unit without the MENU key its handheld prints (an R36S clone
-with no FN): left waiting five seconds it offers the stick's press, where the
-handheld has one, and SELECT held. Either lands it, is kept, and opens MENU in
+with no FN): left waiting five seconds, or at a wrong press before that, it
+offers the stick's press, where the handheld has one, and SELECT held. Either lands it, is kept, and opens MENU in
 the lessons after it; the key itself pressed later takes the fact back and
 leaves the button chosen. build-native/zyperos must be built (make native)."""
 import json
@@ -102,7 +101,11 @@ def settings(path, key):
 def no_menu_key(check, sock, said, to, base, stick):
     """Settings waiting, and answered with R3 (`stick`) or SELECT held"""
     offer = 'tour: another button offered for MENU'
-    if not check(until(lambda: said(offer), bool, 12.0), 'left waiting, Settings offers another button'):
+    # Left waiting with the stick, and by a wrong press with SELECT
+    if not stick:
+        ask(sock, 'tap a 40')
+    if not check(until(lambda: said(offer), bool, 12.0 if stick else 2.0),
+                 f'{"left waiting" if stick else "at a wrong press"}, Settings offers another button'):
         return
     time.sleep(0.3)
 

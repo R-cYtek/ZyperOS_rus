@@ -789,6 +789,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-away** | 600 | - | Zyper away after he flew off, before he may come back |
 | **zyper-return** | 1000 | out | Zyper flying back in from the other side; his cape then folds away in exit |
 | **tour-reward** | 1100 | - | a tutorial step's reward, before the next |
+| **tour-told** | 2600 | - | the tutorial's Settings, landed with another button than MENU's key: what that button does from now on, before the next step |
 | **tour-pulse** | 440 | - | the right glyph's two pulses after a press of the wrong button |
 | **hold-unlock** | 2000 | - | MP4's lock: SELECT and START held together this long unlock it |
 | **hold-power** | 1000 | - | POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld |
@@ -2434,7 +2435,7 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Go Back | B | the game shrinks back to its card | B |
 | See the Details | X | the card turns into the details, the info screen in small: the game's name over a rule, Synopsis in focus, Year, and Favorite Off with Y's glyph | X |
 | Keep a Favorite | Y | in those details Favorite turns from Off to On, the row's own Y pressing with the glyph; the line says Y does it in the details | Y |
-| Settings | MENU | a menu panel opens over the shelf; "MENU+L1 takes a screenshot." under the line | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen. After 5 s with neither, R3 or SELECT held, which the note then offers (below) |
+| Settings | MENU | a menu panel opens over the shelf | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen. After 5 s with neither, or a wrong press, R3 or SELECT held, which a note then offers (below) |
 | Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; MENU or B closes it again (back), and so does 3 s with no X, the lesson starting over at MENU; X first is "That's X. Press MENU first." |
 | Lock the Screen | MENU, a plus and L2 (the lock's button as Hotkeys has it), both lit on the handheld | the shelf goes dark at the chord and the lock's panel shows in small (the padlock and its lines), then the shelf comes back; "On every screen, in a game too." under the line | the chord, which the tutorial takes in place of the lock: the stage goes dark with the lock's panel and stays so for the next lesson; the handheld is never locked. MENU alone is "Hold MENU, then press L2.", L2 alone "That's L2. Hold MENU too." |
 | Unlock the Screen | SELECT, a plus and START, both lit on the handheld | on the stage the lock left, SELECT and START held fill a stand-in of the unlock's pill at the stage's top (11.6, at 0.8, as Volume's stand-in bar), its padlock opening as it is full, and the shelf comes back; the line is "Hold SELECT and START 2 s to unlock." (Hold to Unlock's seconds, "0.5" or "0,5" as the language writes) | SELECT and START held together for Hold to Unlock's time, the pill filling as they are held and gone when one is let go; START skips nothing in this step, and "START: Skip" is not drawn |
@@ -2478,10 +2479,13 @@ through the tutorial on every handheld in desk mode.)*
 prints one, and nothing it sends says so. Its player stood at Settings with
 START the only way on, and no way to open MENU after it.)* So Settings, where
 the profile prints a MENU key and MENU is that key, offers another button
-once it has waited 5 s with no MENU pressed (`TOUR_OTHER_MS`):
+once it has waited 5 s with no MENU pressed (`TOUR_OTHER_MS`), or at the
+first wrong press before that, beside Zyper's answer to it ("That's A. Try
+FN."):
 
-- its note becomes "No FN button? Press R3, or hold SELECT.", in **text**,
-  coming in in **move**; "No MENU button? Hold SELECT." where the handheld
+- a note says "No FN button? Press R3, or hold SELECT.", in **text**, coming
+  in in **move**; the lesson has none before it (the screenshot's, "MENU+L1
+  takes a screenshot.", went, so the lesson says one thing); "No MENU button? Hold SELECT." where the handheld
   has no stick to press. The choices are the MENU Button's (11.61), from the
   profile, never a list of handhelds;
 - on the handheld the offered buttons and MENU's key are lit in turn, 2 s
@@ -2493,9 +2497,13 @@ once it has waited 5 s with no MENU pressed (`TOUR_OTHER_MS`):
   are wrong presses, as in every lesson, so a player whose key is there is
   not led off it;
 - the button that landed it is the unit's MENU Button from then on, and the
-  unit is one with no MENU key (11.61): the glyph, the line and the handheld
-  change to it in the reward, and the lessons after it name it ("In a game,
-  press R3, then X.");
+  unit is one with no MENU key (11.61): the glyph and the handheld change to
+  it in the reward, and the lessons after it name it ("In a game, press R3,
+  then X.");
+- its reward says so, held **tour-told** (2600 ms) and not **tour-reward**,
+  as it is the one place that does: "R3 opens settings now." or "Holding
+  SELECT opens settings now.", and "MENU > System > Hotkeys changes it."
+  under it;
 - MENU's own key pressed takes the offer down and lands the lesson as ever.
 
 `check-tour` holds the rule, `check-tour-chords` walks it in desk mode with
@@ -9739,9 +9747,7 @@ yet: their keys are portkeys'.
   a decimal comma; 2 s, MP4's hold-unlock, until changed), for this lock and
   MP4's, its footer "How long to hold SELECT+START.". A game's Controls tab
   does not show them. *(The test of 1.1.1-test.3: a 0.5 s choice added.)*
-- **The tutorial**'s MENU lesson says the screenshot as its note, "MENU+L1
-  takes a screenshot.", with the keys as Hotkeys has them, and the lock is
-  the lesson after Leave a Game, Lock the Screen (11.10), then Unlock the
+- **The tutorial** has the lock as the lesson after Leave a Game, Lock the Screen (11.10), then Unlock the
   Screen. While the tutorial runs the lock's chord is its own and locks a
   stand-in on the stage, never the handheld. Settings lights MENU alone: with the
   shoulders lit too it turned to show them and MENU's dots went out of

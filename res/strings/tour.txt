@@ -224,21 +224,8 @@ it = Tieni %s per le impostazioni, ovunque.
 vi = Giữ %s để mở cài đặt, ở bất cứ đâu.
 ko = 어디서든 %s를 길게 누르면 설정이 열려요.
 
-[tour.menu.note]
-note = The MENU lesson's note, beside Zyper's corner: MENU held with a button takes a screenshot on every screen and in a game too, the one Screenshot hotkey there is. %s is the keys as printed, "MENU+L1" ("FN+L1" on the R36S); the lock, MENU's other chord, is the lesson after (tour.lock). Keep it about as long as English's.
-en = %s takes a screenshot, in a game too.
-zh-Hans = %s 截图，游戏中也可。
-es = %s hace una captura, en juego también.
-pt-BR = %s tira uma captura, no jogo também.
-fr = %s fait une capture, en jeu aussi.
-de = %s: Bildschirmfoto, auch im Spiel.
-ja = %s でスクショ。ゲーム中も。
-it = %s fa uno screenshot, anche in gioco.
-vi = %s để chụp màn hình, cả trong trò chơi.
-ko = %s로 스크린샷을 찍어요. 게임 중에도 돼요.
-
 [tour.menu.other]
-note = The MENU lesson's note after five seconds with no MENU pressed, in place of tour.menu.note, for a handheld that has no MENU key although others like it do. The first %s is that key as printed (FN), the second a stick's press (R3 or L3); SELECT is as printed. Keep it about as long as English's.
+note = The MENU lesson's note after five seconds with no MENU pressed, or a wrong press, for a handheld that has no MENU key although others like it do. The first %s is that key as printed (FN), the second a stick's press (R3 or L3); SELECT is as printed. Keep it about as long as English's.
 en = No %s button? Press %s, or hold SELECT.
 zh-Hans = 没有 %s 键？按 %s，或长按 SELECT。
 es = ¿Sin botón %s? Presiona %s o mantén SELECT.
@@ -262,6 +249,45 @@ ja = %s がない？ SELECT 長押し。
 it = Nessun tasto %s? Tieni SELECT.
 vi = Không có nút %s? Giữ SELECT.
 ko = %s 버튼이 없나요? SELECT 길게.
+
+[tour.menu.now]
+note = The MENU lesson's line once another button landed it (tour.menu.other): that button is MENU from now on. %s is a stick's press as printed (R3 or L3).
+en = %s opens settings now.
+zh-Hans = 现在按 %s 打开设置。
+es = Ahora %s abre la configuración.
+pt-BR = Agora %s abre as configurações.
+fr = %s ouvre maintenant les paramètres.
+de = %s öffnet jetzt die Einstellungen.
+ja = これからは %s で設定を開けます。
+it = Ora %s apre le impostazioni.
+vi = Giờ %s mở cài đặt.
+ko = 이제 %s로 설정을 열어요.
+
+[tour.menu.now_hold]
+note = As tour.menu.now, where SELECT held landed it. %s is SELECT as printed.
+en = Holding %s opens settings now.
+zh-Hans = 现在长按 %s 打开设置。
+es = Ahora mantener %s abre la configuración.
+pt-BR = Agora segurar %s abre as configurações.
+fr = Maintenir %s ouvre les paramètres.
+de = %s halten öffnet jetzt die Einstellungen.
+ja = これからは %s 長押しで設定を開けます。
+it = Ora tenere %s apre le impostazioni.
+vi = Giờ giữ %s để mở cài đặt.
+ko = 이제 %s를 길게 누르면 설정이 열려요.
+
+[tour.menu.now_note]
+note = Under tour.menu.now: where the choice is changed. System is MENU's tab (sysmenu.tab_system), Hotkeys its row (controls.page.hotkeys), MENU as it is.
+en = MENU > System > Hotkeys changes it.
+zh-Hans = 可在 MENU > 系统 > 快捷键 中更改。
+es = Cámbialo en MENU > Sistema > Atajos.
+pt-BR = Mude em MENU > Sistema > Atalhos.
+fr = À changer dans MENU > Système > Combos.
+de = Änderbar in MENU > System > Schnelltasten.
+ja = MENU > システム > ホットキー で変更できます。
+it = Cambialo in MENU > Sistema > Scorciatoie.
+vi = Đổi trong MENU > Hệ thống > Phím tắt.
+ko = MENU > 시스템 > 단축키에서 바꿀 수 있어요.
 
 [tour.quit.title]
 note = The lesson after Settings: leaving a game, MENU and then X (the in-game menu's Quit, whose X does it from anywhere on the menu). Short, as the other lessons' titles.

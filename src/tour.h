@@ -258,11 +258,12 @@ const tour_info *tour_step_info(tour_step s);
  * which have no glyph of the tutorial's) */
 tour_part tour_part_of(in_button b);
 
-/* MENU's chords on every screen (src/menukeys.h), the MENU lesson's note:
- * the screenshot's and the lock's buttons with MENU, IN_L1 and IN_L2 until
- * the caller says others (MENU > System > Hotkeys), and their names as the
- * note writes them ("MENU+L1"). The handheld lights MENU alone: lit with
- * the shoulders it turned to show them and hid MENU's dots. */
+/* MENU's chords on every screen (src/menukeys.h): the screenshot's and the
+ * lock's buttons with MENU, IN_L1 and IN_L2 until the caller says others
+ * (MENU > System > Hotkeys), and their names as printed ("MENU+L1"). The
+ * lock's is its lesson's; the screenshot's lands the MENU lesson as MENU
+ * alone does. The handheld lights MENU alone there: lit with the shoulders
+ * it turned to show them and hid MENU's dots. */
 void tour_menu_keys(in_button shot, in_button lock, const char *shot_said, const char *lock_said);
 in_button tour_menu_key(int i);
 /* How long SELECT and START are held to unlock (MENU > System > Hotkeys'
@@ -279,7 +280,8 @@ void tour_lock_hold(unsigned ms);
  * Either lands the lesson, and is the unit's MENU Button from then on
  * (src/menubutton.h's mb_no_key, the caller's to keep). Until the offer both
  * are wrong presses, as in any lesson, so a player whose key is there is not
- * led off it. */
+ * led off it; and a wrong press brings the offer at once, as it is what a
+ * player with no such key does. */
 #define TOUR_OTHER_MS 5000
 
 /* The little shelf on the stage: five systems by their systems.cfg names
@@ -373,6 +375,9 @@ typedef struct {
 	bool      other;
 	tour_key  other_stick;
 	in_button other_took;
+	/* A wrong press brought the offer before its time, and when */
+	bool      other_early;
+	uint32_t  other_at;
 } tour;
 
 /* The language that was on when the tutorial started, which the cursor
@@ -406,6 +411,9 @@ void tour_own_menu(tour *t);
  * (plat_menu_as), so its hold, its pill and its press are the real ones, and
  * a MENU that comes is SELECT's */
 bool tour_other_up(const tour *t, uint32_t now);
+/* When the offer came up, or will: TOUR_OTHER_MS into the step, or at the
+ * first wrong press before it */
+uint32_t tour_other_at(const tour *t);
 /* The button the player answered it with, the stick's press or IN_SELECT:
  * the unit's MENU Button from now on, the caller's to keep. IN_NONE until
  * then */
@@ -413,6 +421,12 @@ in_button tour_other(const tour *t);
 /* The step's note as it is now: the offer while it is up, else the step's
  * own (tour_info), or the one it has once its press landed */
 const char *tour_note(const tour *t, uint32_t now);
+/* The line under its title as it is now: Settings answered with another
+ * button says that button opens settings from now on, its note where that is
+ * changed, and holds both longer than a reward (tour-told, not
+ * tour-reward), as nothing else in the tutorial says it */
+const char *tour_line(const tour *t);
+int tour_reward_ms(const tour *t);
 
 /* One press. Returns the sound it plays (a ds_sound, src/design.h), or
  * TOUR_QUIET for none. VOL and BRIGHT are the levels' keys, which the caller

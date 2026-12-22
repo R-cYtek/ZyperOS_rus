@@ -1593,12 +1593,11 @@ static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	g_op = fade_in;
 	glyph(r, t, t->step, 512, GLYPH_Y, now, tour_wrong_pulse(t, now));
 	lesson_words(r, UI_F_TITLE, st->title, TITLE_Y, th->text);
-	lesson_words(r, UI_F_META, t->bright == DEV_BRIGHT_MENU_VOL && st->line_fn ? st->line_fn : st->line, LINE_Y,
-	             th->text_soft);
-	/* Settings' offer of another button comes in where the note was, in
-	 * text: it is the way on for a unit with no MENU key */
+	lesson_words(r, UI_F_META, tour_line(t), LINE_Y, th->text_soft);
+	/* Settings' offer of another button comes in where a note is, in text:
+	 * it is the way on for a unit with no MENU key */
 	if (tour_other_up(t, now)) {
-		g_op = tour_ease(TC_OUT, now, t->step_at + TOUR_OTHER_MS, DS_MS_MOVE);
+		g_op = tour_ease(TC_OUT, now, tour_other_at(t), DS_MS_MOVE);
 		lesson_note(r, t, now, tour_note(t, now), th->text);
 	} else {
 		lesson_note(r, t, now, tour_note(t, now), th->text_dim);

@@ -1188,7 +1188,7 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 	 * ring lies over MENU's where the two are neighbours. The view stays
 	 * MENU's */
 	if (tour_other_up(t, now)) {
-		const int ms = ((int32_t)(now - t->step_at) - TOUR_OTHER_MS) % (2 * OTHER_LIT_MS);
+		const int ms = (int32_t)(now - tour_other_at(t)) % (2 * OTHER_LIT_MS);
 		const float k = ds_out(clampf((float)(ms % OTHER_LIT_MS) / DS_MS_QUICK, 0.0f, 1.0f));
 		const float on = ms < OTHER_LIT_MS ? k : 1.0f - k;
 

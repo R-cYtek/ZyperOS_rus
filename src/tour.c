@@ -118,11 +118,10 @@ static const step_def STEPS[TOUR_STEPS] = {
 	 * pops is the one a favorite gets. */
 	[TOUR_Y]       = { S_TOUR_Y_TITLE, S_TOUR_Y_LINE,
 	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_FACE, "Y", NO_TEXT, "Y", NULL, &LOOP_Y },
-	/* MENU's chords on every screen as its note (2026-11-22: in the
-	 * tutorial too), as the shoulders ride on Move Around and Music; the
-	 * handheld lights MENU alone, so it stays turned to MENU */
+	/* No note of its own (2026-12-22: the screenshot's went): the line
+	 * says what MENU does, and the note's row is the offer's */
 	[TOUR_MENU]    = { S_TOUR_MENU_TITLE, S_TOUR_MENU_LINE,
-	                   NO_TEXT, S_TOUR_MENU_NOTE, NO_TEXT, TG_PILL, "MENU", NO_TEXT, "MENU", NULL,
+	                   NO_TEXT, NO_TEXT, NO_TEXT, TG_PILL, "MENU", NO_TEXT, "MENU", NULL,
 	                   &LOOP_MENU },
 	/* MENU's two other jobs, after it (the Pixel 2 test of 1.1.1-test.2):
 	 * leaving a game, MENU and then X, as the in-game menu's Quit does from
@@ -271,13 +270,6 @@ const tour_info *tour_step_info(tour_step s)
 		                 : stick ? S_STICKS_HOLD_SAVE : S_STICKS_HOLD_NEXT);
 		info[s].label = stick ? "R3" : "L3";
 	}
-	if (s == TOUR_MENU) {
-		static char note[200], shot[24];
-
-		snprintf(shot, sizeof shot, "%s+%s", g_menu_word, key_said(tour_key_of(g_mk_key[0])));
-		snprintf(note, sizeof note, T(S_TOUR_MENU_NOTE), shot);
-		info[s].note = note;
-	}
 	if (s == TOUR_LOCK) {
 		snprintf(line[s], sizeof line[s], T(d->line), g_menu_word, lock_key_name());
 		info[s].line = line[s];
@@ -299,11 +291,30 @@ const char *tour_note(const tour *t, uint32_t now)
 	static char note[200];
 	const tour_info *st = tour_step_info(t->step);
 
+	if (t->done && t->other_took != IN_NONE) return T(S_TOUR_MENU_NOW_NOTE);
 	if (t->done && st->note_done) return st->note_done;
 	if (!tour_other_up(t, now)) return st->note;
 	if (t->other_stick == TK_KEYS) snprintf(note, sizeof note, T(S_TOUR_MENU_OTHER_HOLD), g_menu_word);
 	else snprintf(note, sizeof note, T(S_TOUR_MENU_OTHER), g_menu_word, key_said(t->other_stick));
 	return note;
+}
+
+const char *tour_line(const tour *t)
+{
+	static char line[200];
+	const tour_info *st = tour_step_info(t->step);
+
+	if (t->step == TOUR_MENU && t->done && t->other_took != IN_NONE) {
+		snprintf(line, sizeof line, T(t->other_took == IN_SELECT ? S_TOUR_MENU_NOW_HOLD : S_TOUR_MENU_NOW),
+		         key_said(tour_key_of(t->other_took)));
+		return line;
+	}
+	return t->bright == DEV_BRIGHT_MENU_VOL && st->line_fn ? st->line_fn : st->line;
+}
+
+int tour_reward_ms(const tour *t)
+{
+	return t->step == TOUR_MENU && t->other_took != IN_NONE ? DS_MS_TOUR_TOLD : DS_MS_TOUR_REWARD;
 }
 
 void tour_menu_keys(in_button shot, in_button lock, const char *shot_said, const char *lock_said)
@@ -922,7 +933,12 @@ void tour_own_menu(tour *t)
 
 bool tour_other_up(const tour *t, uint32_t now)
 {
-	return t->other && t->step == TOUR_MENU && !t->done && !t->over && since(now, t->step_at) >= TOUR_OTHER_MS;
+	return t->other && t->step == TOUR_MENU && !t->done && !t->over && since(now, tour_other_at(t)) >= 0;
+}
+
+uint32_t tour_other_at(const tour *t)
+{
+	return t->other_early ? t->other_at : t->step_at + TOUR_OTHER_MS;
 }
 
 in_button tour_other(const tour *t)
@@ -1066,6 +1082,12 @@ static int missed(tour *t, tour_key k, uint32_t now)
 		snprintf(t->hint, sizeof t->hint, T(wrong), key_said(k), want);
 	t->wrong = true;
 	t->wrong_at = now;
+	/* Settings, and not its button: a player looking for a key that is not
+	 * there. The offer comes now, beside the answer, sooner than it would */
+	if (t->step == TOUR_MENU && t->other && !tour_other_up(t, now)) {
+		t->other_early = true;
+		t->other_at = now;
+	}
 	/* His answer to a failure, the menu's (section 10): the tongue in and
 	 * the head cocked, held, then settled. Up from the bottom edge for it
 	 * in a step, but in the power step, whose Zyper is the stage's: there
@@ -1113,9 +1135,8 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 		return landed(t, now);
 	}
 	/* The screenshot, taken by the launcher as on any screen: MENU was
-	 * pressed for it, which is what Settings asks for, and its note names
-	 * the chord, so it lands Settings as MENU alone does; nothing in any
-	 * other step, never a wrong press */
+	 * pressed for it, which is what Settings asks for, so it lands Settings
+	 * as MENU alone does; nothing in any other step, never a wrong press */
 	if (k == TK_SHOT) {
 		if (t->step != TOUR_MENU || t->done || in_step < DEAF_MS) return TOUR_QUIET;
 		return landed(t, now);
@@ -1287,7 +1308,7 @@ void tour_tick(tour *t, uint32_t now)
 		t->moves = 0;
 		t->moved_at = now;
 	}
-	if (t->done && since(now, t->done_at) >= DS_MS_TOUR_REWARD && t->step < TOUR_FINISH)
+	if (t->done && since(now, t->done_at) >= tour_reward_ms(t) && t->step < TOUR_FINISH)
 		enter(t, next_step(t, t->step), now);
 }
 

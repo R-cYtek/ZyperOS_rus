@@ -1206,12 +1206,10 @@ static void menu_jobs(void)
 	   !strcmp(tour_step_info(TOUR_LOCK)->line, "Hold MENU, then press R2 to lock.") &&
 	   !strcmp(tour_step_info(TOUR_UNLOCK)->line, "Hold SELECT and START 3 s to unlock."),
 	   "the lock's button and hold as Hotkeys has them");
-	ck(!strcmp(tour_step_info(TOUR_MENU)->note, "MENU+L1 takes a screenshot, in a game too."),
-	   "Settings' note says the screenshot, the lock being a lesson of its own");
+	ck(!tour_step_info(TOUR_MENU)->note, "Settings has no note of its own");
 	tour_menu_word("FN");
 	ck(!strcmp(tour_step_info(TOUR_LOCK)->line, "Hold FN, then press R2 to lock.") &&
-	   !strcmp(tour_step_info(TOUR_QUIT)->line, "In a game, press FN, then X.") &&
-	   !strcmp(tour_step_info(TOUR_MENU)->note, "FN+L1 takes a screenshot, in a game too."),
+	   !strcmp(tour_step_info(TOUR_QUIT)->line, "In a game, press FN, then X."),
 	   "with the R36S's FN for MENU");
 	tour_menu_word("MENU");
 	tour_menu_keys(IN_L1, IN_L2, "MENU+L1", "MENU+L2");
@@ -1346,26 +1344,42 @@ static void other_way(void)
 	printf("Settings with no MENU key:\n");
 	tour_menu_word("FN");
 	tour_pose(&t, TOUR_MENU, T0, 0, -1, DEV(true));
-	ck(!tour_other_up(&t, up + 60000) && strstr(tour_note(&t, up), "FN+L1"), "nothing is offered unless the caller says so");
+	ck(!tour_other_up(&t, up + 60000) && !tour_note(&t, up), "nothing is offered unless the caller says so");
 
 	tour_set_other(&t, true, IN_R3);
-	ck(!tour_other_up(&t, up - 1) && strstr(tour_note(&t, up - 1), "FN+L1"), "its note is the screenshot's until then");
-	ck(tour_press(&t, TK_R3, up - 1000) == DS_SOUND_DENY && !strcmp(t.hint, "That's R3. Try FN.") &&
-	   tour_press(&t, TK_SELECT, up - 900) == DS_SOUND_DENY && tour_other(&t) == IN_NONE,
-	   "before it R3 and SELECT are wrong presses, as in every lesson");
+	ck(!tour_other_up(&t, up - 1) && !tour_note(&t, up - 1), "it has no note until then");
+	ck(tour_other_at(&t) == up, "which comes TOUR_OTHER_MS in");
 	ck(tour_other_up(&t, up) && !strcmp(tour_note(&t, up), "No FN button? Press R3, or hold SELECT."),
 	   "then it offers R3 or SELECT held, naming the key as it is printed");
 	ck(tour_press(&t, TK_SELECT, up + 10) == TOUR_QUIET && !t.done, "SELECT let go too soon is no wrong press");
 	ck(tour_press(&t, TK_A, up + 20) == DS_SOUND_DENY && tour_press(&t, TK_L3, up + 30) == DS_SOUND_DENY && !t.done,
 	   "another button still is, the other stick's too");
+	ck(tour_other_at(&t) == up, "and moves the offer that is up no more");
+	/* A wrong press before it: the answer, and the offer with it */
+	tour_pose(&t, TOUR_MENU, T0, 0, -1, DEV(true));
+	tour_set_other(&t, true, IN_R3);
+	ck(tour_press(&t, TK_R3, T0 + 1500) == DS_SOUND_DENY && !strcmp(t.hint, "That's R3. Try FN.") &&
+	   !t.done && tour_other(&t) == IN_NONE, "before it R3 is a wrong press, as in every lesson");
+	ck(tour_other_up(&t, T0 + 1500) && tour_other_at(&t) == T0 + 1500 &&
+	   !strcmp(tour_note(&t, T0 + 1500), "No FN button? Press R3, or hold SELECT."),
+	   "and brings the offer at once");
+	ck(tour_press(&t, TK_R3, T0 + 1600) == DS_SOUND_REWARD && tour_other(&t) == IN_R3, "so R3 again lands it");
+	tour_pose(&t, TOUR_MENU, T0, 0, -1, DEV(true));
+	ck(tour_press(&t, TK_A, T0 + 1500) == DS_SOUND_DENY && !tour_other_up(&t, T0 + 60000),
+	   "a wrong press brings none where none is offered");
 	for (i = 0; i < sizeof LANDS / sizeof LANDS[0]; i++) {
 		tour_pose(&t, TOUR_MENU, T0, 0, -1, DEV(true));
 		tour_set_other(&t, true, IN_R3);
 		ck(tour_press(&t, LANDS[i].k, up + 10) == DS_SOUND_REWARD && t.done && tour_other(&t) == LANDS[i].took,
 		   LANDS[i].took == IN_R3 ? "R3 lands it, and is MENU from then on"
 		                               : "SELECT held, MENU while it is offered, lands it, and is MENU from then on");
-		ck(!tour_other_up(&t, up + 20) && strstr(tour_note(&t, up + 20), "+L1"), "and the offer is over");
-		tour_tick(&t, up + 10 + DS_MS_TOUR_REWARD);
+		ck(!tour_other_up(&t, up + 20) &&
+		   !strcmp(tour_line(&t), LANDS[i].took == IN_R3 ? "R3 opens settings now." : "Holding SELECT opens settings now.") &&
+		   !strcmp(tour_note(&t, up + 20), "MENU > System > Hotkeys changes it."),
+		   "the lesson says which button opens settings now, and where that is changed");
+		tour_tick(&t, up + 10 + DS_MS_TOUR_TOLD - 1);
+		ck(t.step == TOUR_MENU, "for as long as a two-line message is up");
+		tour_tick(&t, up + 10 + DS_MS_TOUR_TOLD);
 		ck(t.step == TOUR_QUIT, "and the next lesson comes on");
 	}
 	tour_pose(&t, TOUR_MENU, T0, 0, -1, DEV(true));
@@ -1378,6 +1392,8 @@ static void other_way(void)
 	ck(!tour_other_up(&t, up + 20), "the key pressed takes the offer down");
 	ck(tour_press(&t, TK_MENU, up + 20) == DS_SOUND_REWARD && tour_other(&t) == IN_NONE,
 	   "and lands it as ever, nothing else chosen");
+	ck(!strcmp(tour_line(&t), "Press FN for settings, anywhere.") && !tour_note(&t, up + 30) &&
+	   tour_reward_ms(&t) == DS_MS_TOUR_REWARD, "with its own line, and the reward every lesson has");
 	for (s = 0; s < TOUR_STEPS; s++) {
 		if (s == TOUR_MENU) continue;
 		tour_pose(&t, (tour_step)s, T0, 0, -1, DEV(true));
