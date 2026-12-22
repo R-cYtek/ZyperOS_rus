@@ -282,9 +282,11 @@ def words(fragment):
 # --- Pieces every page shares -----------------------------------------------
 
 def lockup(cls, href=None, eager=False, I=None):
-    pic = ('<picture><source media="(prefers-color-scheme: dark)" srcset="/img/lockup.png">'
-           '<img src="/img/lockup-light.png" width="1405" height="400" alt="ZyperOS"%s></picture>'
-           % ("" if eager else ' loading="lazy"'))
+    # At the size it shows, 1x to 3x (design/export/web, copied by mk/site.sh)
+    sizes = lambda name: ", ".join("/img/%s@%dx.png %dx" % (name, s, s) for s in (1, 2, 3))
+    pic = ('<picture><source media="(prefers-color-scheme: dark)" srcset="%s">'
+           '<img src="/img/lockup-light@2x.png" srcset="%s" width="162" height="46" alt="ZyperOS"%s></picture>'
+           % (sizes("lockup"), sizes("lockup-light"), "" if eager else ' loading="lazy"'))
     if href:
         return '<a class="%s" href="%s" aria-label="%s">%s</a>' % (cls, href, esc(I.tr("ZyperOS home")), pic.replace('alt="ZyperOS"', 'alt=""'))
     return '<span class="%s">%s</span>' % (cls, pic)

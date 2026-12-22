@@ -49,6 +49,13 @@ done
 cp "$ROOT/design/handhelds/models/pixel2.glb" "$ROOT/design/handhelds/models/pixel2-poster.webp" "$OUT/models/"
 cp "$ROOT/res/web/icon.svg" "$ROOT/res/web/zyper.svg" "$OUT/img/"
 cp "$ROOT/design/brand/lockup.png" "$ROOT/design/brand/lockup-light.png" "$OUT/img/"
+# ...and at the size every page's header shows it, 1x to 3x
+for l in lockup lockup-light; do
+	cp "$ROOT/design/export/web/$l.png" "$OUT/img/$l@1x.png"
+	cp "$ROOT/design/export/web/$l@2x.png" "$ROOT/design/export/web/$l@3x.png" "$OUT/img/"
+done
+cp "$ROOT/design/export/web/art/lineup.webp" "$OUT/pixel/"
+cp "$ROOT/design/export/web/art/favorites.webp" "$OUT/art/"
 # Every screenshot in the light theme; dark/ only for the light-and-dark section
 for f in systems gallery shelf shelf-n64 shelf-snes favorites info cheevos cheevo-notice menu scraper \
          mp4 storage nowplaying portal portmaster battery gamemenu-shader controls-tab controls-hotkeys achtab media folders list grid-favorites home-grid es-shelf info-rename display theme \
@@ -86,7 +93,7 @@ assert {a['key'] for a in assets} == keys
 for asset in assets:
     for name in (asset['atlas'], asset['still']):
         shutil.copyfile(source / name, out / 'art' / name)
-for name in ('MP4-still.png', 'FAVORITES-still.png'):
+for name in ('MP4-still.png',):
     shutil.copyfile(source / name, out / 'art' / name)
 (out / 'art/catalogue.json').write_text(json.dumps([{k: a[k] for k in fields} for a in assets], separators=(',', ':')) + '\n')
 # Returning visitors must receive the device code with the motion control,

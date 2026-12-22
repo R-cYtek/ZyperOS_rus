@@ -16,12 +16,12 @@
 .hg-brick { width: 36%; left: 0; top: 24%; transform: rotate(-9deg); }
 .hg-r36s { width: 37%; left: 63%; top: 20%; transform: rotate(8deg); }
 .hg-pixel2 { width: 40%; left: 30%; top: 40%; transform: rotate(3deg); }
-/* The pixel handhelds, cut from the videos' shelf (/pixel/lineup.png) at its own
+/* The pixel handhelds, cut from the videos' shelf (/pixel/lineup.webp) at its own
    size, on one plank; Zyper runs behind them */
 .tip-scene { grid-area: scene; width: 100%; max-width: 600px; min-width: 0; }
 .tip-set { position: relative; width: 600px; height: 392px; }
 .tip-set > * { position: absolute; }
-.tip-px { bottom: 18px; background: url(/pixel/lineup.png) no-repeat; image-rendering: pixelated; }
+.tip-px { bottom: 18px; background: url(/pixel/lineup.webp) no-repeat; image-rendering: pixelated; }
 .px-dark { left: 6px; z-index: 2; width: 146px; height: 222px; background-position: -21px -110px; }
 .px-clam { left: 140px; width: 178px; height: 326px; background-position: -1883px -6px; }
 .px-pearl { left: 424px; width: 168px; height: 242px; background-position: -1176px -90px; }
