@@ -3985,6 +3985,17 @@ build-native/covercolor-check: tools/covercolor-check.c src/covercolor.c src/cov
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/covercolor-check.c src/covercolor.c -lm
 
+# A secret cleared before a function returns (src/wipe.h), at the -O2 the
+# launcher is built with; and Player 2's PIN, whose bytes are cleared with it.
+check-wipe: build-native/wipe-check
+	@./build-native/wipe-check
+	@sed -n '/^static bool p2op_pin(/,/^}/p' src/player2_screen.c | grep -q 'wipe(b, sizeof b);' || \
+	  { echo "check-wipe: p2op_pin (src/player2_screen.c) does not clear its bytes with wipe()"; exit 1; }
+
+build-native/wipe-check: tools/wipe-check.c src/wipe.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g -o $@ tools/wipe-check.c -lpthread
+
 # The daemon's bands for the bars (src/mp4d/bands.h): each band lit by a tone
 # at its own middle, silence dark, the window where the listener is and not
 # where the decoder got to, and its time. `build-native/bands-check --song
