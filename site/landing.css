@@ -310,7 +310,7 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 .hero .cta .dl { grid-column: 1 / -1; justify-content: space-between; padding-block: 8px; line-height: 1.2; }
 .dl-count { display: grid; grid-template-rows: 1fr; font-size: 12px; font-weight: 400; transition: grid-template-rows 200ms var(--ease), opacity 200ms; }
 .dl-count > div { overflow: hidden; padding-top: 3px; opacity: .8; }
-.dl-count[hidden] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.dl-count[hidden] { display: grid !important; grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
 .dl-count[hidden] > div { padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { .dl-count { transition: none; } }
 .button .label { font-size: inherit; line-height: inherit; }
