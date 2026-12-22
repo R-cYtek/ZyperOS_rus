@@ -15,7 +15,13 @@ import { mailOn, sendMail } from "../mail.js";
 import { over } from "../limits.js";
 
 const MINUTES_15 = 15 * 60 * 1000;
-const LINKS_EACH = 8, LINKS_NEW = 25, LINKS_A_DAY = 40;
+const LINKS_EACH = 8, LINKS_A_DAY = 40;
+// A place on the internet: an IPv4 address, or the /64 a home has in IPv6
+export function netOf(ip) {
+  if (!ip.includes(":")) return ip;
+  const [a, b] = ip.split("::"), head = a ? a.split(":") : [], tail = b ? b.split(":") : [];
+  return (b === undefined ? head : [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail]).slice(0, 4).join(":");
+}
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const FROM = { email: "board@zyperos.com", name: "ZyperOS Board" };
 // The six-digit code, each one as likely as the next: 2^32 is no multiple of
@@ -65,18 +71,14 @@ export async function askLink(req, env) {
     return signinForm(env, ret, { email, error: tr("The human check did not finish. Send again.") });
   const recent = await env.DB.prepare("SELECT 1 FROM login_links WHERE email = ? AND created_at > ?").bind(email, now() - 60000).first();
   if (recent) return waiting(email, ret);
-  // One person asks for a few a day, by where they ask from and by address, so
-  // nobody can use up everyone's: Resend's day is 100 emails, the updates' too.
-  // Of the links' share the last part is kept for people already here.
-  const ip = req.headers.get("CF-Connecting-IP") || "", day = 86400000;
-  const noMore = () => signinForm(env, ret, { email, error: tr("The email could not be sent. Try again later, or sign in another way.") });
-  if (ip && await over(env.DB, "link-ip:" + (await sha256(ip)).slice(0, 24), LINKS_EACH, day)) return noMore();
-  if (await over(env.DB, "link-to:" + (await sha256(email)).slice(0, 24), LINKS_EACH, day)) return noMore();
-  if (env.RESEND_KEY) {
-    const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_links WHERE created_at > ?").bind(now() - day).first();
-    const here = n >= LINKS_NEW && n < LINKS_A_DAY && await env.DB.prepare("SELECT 1 FROM people WHERE email = ? AND deleted_at IS NULL").bind(email).first();
-    if (n >= LINKS_NEW && !here) return noMore();
-  }
+  // One place asks for a few a day, and all of them for no more than their part
+  // of Resend's day (100 emails, the updates' too). Never counted by address,
+  // which anyone can type to keep its owner out, and the answer never tells
+  // whether an address has an account.
+  const from = netOf(req.headers.get("CF-Connecting-IP") || ""), day = 86400000;
+  if ((from && await over(env.DB, "link-ip:" + (await sha256(from)).slice(0, 24), LINKS_EACH, day))
+    || (env.RESEND_KEY && (await env.DB.prepare("SELECT COUNT(*) AS n FROM login_links WHERE created_at > ?").bind(now() - day).first()).n >= LINKS_A_DAY))
+    return signinForm(env, ret, { email, error: tr("The email could not be sent. Try again later, or sign in another way.") });
   const token = randomToken(), nonce = randomToken(16);
   // A new link ends the older ones
   await env.DB.prepare("UPDATE login_links SET used_at = COALESCE(used_at, ?), code_used_at = COALESCE(code_used_at, ?) WHERE email = ? AND (used_at IS NULL OR code_used_at IS NULL)").bind(now(), now(), email).run();
