@@ -118,15 +118,18 @@ export async function thanksPage(req, env, url) {
     if (n >= 8) return plainThanks();
     return card(tr("Thank you"), html`${zyper()}<h1>${tr("One moment")}</h1><p class="sub">${tr("Your tip is on its way from Stripe.")}</p>`, "", 200, { refresh: `2; url=${PATH}/thanks?n=${n + 1}` });
   }
-  if (tip.answered_at) return answeredPage(tip);
-  return card(tr("Thank you"), html`${zyper("hop")}<h1>${tr("Thank you. Really.")}</h1><p class="sub">${tr("Your tip of {amount} arrived. Only you can see this page.", { amount: money(tip) })}</p>`, html`<form class="tipform" method="post" action="${PATH}/thanks">
+  return tip.answered_at ? answeredPage(tip) : formPage(tip);
+}
+
+// Asked to show with no name: the same form again, with what was typed
+const formPage = (tip, f = {}) => card(tr("Thank you"), html`${zyper("hop")}<h1>${tr("Thank you. Really.")}</h1><p class="sub">${tr("Your tip of {amount} arrived. Only you can see this page.", { amount: money(tip) })}</p>`, html`<form class="tipform" method="post" action="${PATH}/thanks">
+${f.role !== undefined ? html`<p class="err" role="alert">${tr("Write a name to show your tip.")}</p>` : ""}
 <div class="field"><label for="tn">${tr("Your name or nickname")} <span class="opt">${tr("Optional")}</span></label><input id="tn" name="name" maxlength="${NAME_MAX}" autocomplete="off"></div>
-<div class="field"><label for="tw">${tr("A few words")} <span class="opt">${tr("Optional")}</span></label><input id="tw" name="words" maxlength="${WORDS_MAX}" autocomplete="off"></div>
-<ul class="checks tipchecks"><li><input type="checkbox" id="ts" name="show" value="1"><label for="ts">${tr("Show my name, my words and {amount} on the tip page", { amount: money(tip) })}</label></li>
-<li><input type="checkbox" id="tr" name="role" value="1"><label for="tr">${tr("Give me the Treat Giver role on Discord")}</label></li></ul>
+<div class="field"><label for="tw">${tr("A few words")} <span class="opt">${tr("Optional")}</span></label><input id="tw" name="words" maxlength="${WORDS_MAX}" autocomplete="off" value="${f.words || ""}"></div>
+<ul class="checks tipchecks"><li><input type="checkbox" id="ts" name="show" value="1"${f.role !== undefined ? " checked" : ""}><label for="ts">${tr("Show my name, my words and {amount} on the tip page", { amount: money(tip) })}</label></li>
+<li><input type="checkbox" id="tr" name="role" value="1"${f.role ? " checked" : ""}><label for="tr">${tr("Give me the Treat Giver role on Discord")}</label></li></ul>
 <button class="btn pri full">${tr("Send")}</button>
 <p class="small">${tr("Leave both unchecked and your tip stays private.")}</p></form>`);
-}
 
 // Sent once: the update asks that nobody answered before
 export async function sendThanks(req, env) {
@@ -134,7 +137,8 @@ export async function sendThanks(req, env) {
   if (!tip) return redirect(`${PATH}/thanks`);
   const f = await req.formData().catch(() => null);
   if (!f) return redirect(`${PATH}/thanks`);
-  const name = clean(f.get("name"), NAME_MAX), show = f.get("show") === "1" && !!name, role = f.get("role") === "1";
+  const name = clean(f.get("name"), NAME_MAX), show = f.get("show") === "1", role = f.get("role") === "1";
+  if (show && !name && !tip.answered_at) return formPage(tip, { words: clean(f.get("words"), WORDS_MAX), role });
   await env.DB.prepare("UPDATE tips SET answered_at = ?, name = ?, words = ?, state = ?, want_role = ? WHERE id = ? AND answered_at IS NULL")
     .bind(now(), show ? name : null, show ? clean(f.get("words"), WORDS_MAX) || null : null, show ? "asked" : "private", role ? 1 : 0, tip.id).run();
   return redirect(role ? `${PATH}/role` : `${PATH}/thanks`);

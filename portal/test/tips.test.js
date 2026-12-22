@@ -150,13 +150,23 @@ describe("the thank-you page is the payer's alone", () => {
     expect((await call(T + "?n=8", { cookie: b.cookie })).headers.get("refresh")).toBeNull();
   });
   it("stays private unless the person asks, with a name", async () => {
-    for (const [i, form] of [{ name: "Ana", words: "Hi" }, { show: "1" }, {}].entries()) {
+    for (const [i, form] of [{ name: "Ana", words: "Hi" }, {}].entries()) {
       const b = await browser();
       await paid({ id: "cs_p" + i, client_reference_id: b.ref });
       await call(T, { method: "POST", form, cookie: b.cookie });
     }
     for (const r of await rows()) expect(r).toMatchObject({ state: "private", name: null, words: null });
   });
+});
+
+it("asks for a name when there is none to show, and keeps what was typed", async () => {
+  const b = await browser();
+  await paid({ client_reference_id: b.ref });
+  const t = await (await call(T, { method: "POST", form: { name: " ", words: 'Hi "you" <b>', show: "1", role: "1" }, cookie: b.cookie })).text();
+  expect(t).toContain("Write a name to show your tip.");
+  expect(t).toContain('value="Hi &quot;you&quot; &lt;b&gt;"');
+  expect(t).toMatch(/id="ts"[^>]* checked>[^]*id="tr"[^>]* checked>/);
+  expect((await rows())[0].answered_at).toBeNull();
 });
 
 describe("the role", () => {

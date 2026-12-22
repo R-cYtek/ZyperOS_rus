@@ -1114,5 +1114,6 @@
  "Your tip stays private.": "チップは非公開のままです。",
  "Zyper could not find you on our Discord. Join it, then try again.": "Discord で見つかりませんでした。参加してから、もう一度お試しください。",
  "Discord did not answer": "Discord から応答がありません",
- "Your role is waiting for you. Try again in a moment.": "ロールはお待ちしています。少し待ってから、もう一度お試しください。"
+ "Your role is waiting for you. Try again in a moment.": "ロールはお待ちしています。少し待ってから、もう一度お試しください。",
+ "Write a name to show your tip.": "チップを表示するには名前を入力してください。"
 }
