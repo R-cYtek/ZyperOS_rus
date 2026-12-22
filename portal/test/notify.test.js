@@ -151,6 +151,14 @@ describe("updates by email never flood", () => {
     await tick(E(), LATER + 12 * H);
     expect(box.sent).toHaveLength(1);
   });
+  it("a maintainer has the bell only: no Discord message, no email", async () => {
+    const m = await person("kai", { email: "k@example.com" }), id = await request({ title: "Volume resets", status: "accepted" });
+    await ident(m, "github", "gh-kai"); await ident(m, "discord", "222222222222222222");
+    await env.DB.prepare("INSERT INTO role_cache (github_id, role, checked_at) VALUES ('gh-kai', 'maint', ?)").bind(Date.now()).run();
+    await say(id, "ana answered on #1.", m); await tick();
+    expect([dms.length, box.sent.length]).toEqual([0, 0]);
+    expect(await env.DB.prepare("SELECT seen, sent FROM updates WHERE person_id = ?").bind(m).first()).toEqual({ seen: 0, sent: 1 });
+  });
   it("no answer from Discord in time is not told twice", async () => {
     const p = await person("rui", { email: "r@example.com" }), id = await request({ title: "Volume resets", status: "accepted" });
     await ident(p, "discord", "222222222222222222");

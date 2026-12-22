@@ -107,8 +107,9 @@ goal on the Board first, not its words: it reads the Board's index (the id,
 status and title of every item on the Board and of the ideas closed as not
 planned) beside the 20 items nearest by meaning (with their match, no lower
 limit) and the 10 that share the most words, never ordered by votes. It
-follows my standing decisions in `src/zyperbot-decisions.js`, one line each
-with the item that holds it; edit that list when a decision changes.
+follows the maintainers' standing decisions in `src/zyperbot-decisions.js`, one line each
+with the item that holds it; edit that list when a decision changes. It is
+the Board's own, with its own account, and works for every maintainer alike.
 
 From a new post to To review:
 
@@ -127,15 +128,18 @@ From a new post to To review:
      itself, at once, in its own name, and the reporter hears it as from a
      maintainer. The points an accept or a merge gives are held until its
      Undo window ends (7 days), then count; a bug's toy comes then too. It closes only as a game's own bug, not enough to go on, or
-     already done; a close comment with a link, an address or an email is
-     your call instead. To review lists what ZyperBot did in the last 7
+     already done; a close comment with a link, an address or an email is a
+     maintainer's call instead. To review lists what ZyperBot did in the last 7
      days, each with its one line why and an **Undo**: the post goes back to
      New and to To review (an accept's points taken back, a merge's votes
      given back, a close's comment hidden).
    - **Needs your call:** no step; the post reaches To review with
      ZyperBot's line and the items to look at. A post that may not fit
      ZyperOS, or that a standing decision says no to, is always this:
-     ZyperBot never closes a post as not planned.
+     ZyperBot never closes a post as not planned. Zyper says so in the staff
+     channel (`DISCORD_REVIEW_ID`), once, with ZyperBot's line. That is the
+     one thing the maintainers hear on Discord: replies, logs, claims and
+     posts open for a while stay on the bell, with no message and no email.
    - **More context needed:** ZyperBot asks the reporter itself, at once, in
      its own name, with a short note (left out when it carries a link, an
      address or an email). The post waits on the reporter (To review lists
@@ -168,11 +172,8 @@ the API refuses the key or the model, To review says so, and it tries again
 each tick.
 `wrangler.toml` sets:
 
-- `ZYPERBOT_FOR`: the GitHub account number of the maintainer ZyperBot
-  works for (`gh api users/<login> --jq .id`); it needs write access, and
-  ZyperBot is off without one.
 - `ZYPERBOT_CONFIDENCE`: how sure ZyperBot must be to take a step itself
-  (`high`; `medium` lets more through); below it, the post is yours.
+  (`high`; `medium` lets more through); below it, the post is a maintainer's.
 - `ZYPERBOT_DAILY`: reviews and failed tries in 24 hours at most (40; `"0"`
   turns it off); a post stops being tried after 3 calls with no answer.
 - `ZYPERBOT_BATCH_SIZE` (5) and `ZYPERBOT_BATCH_WAIT` (120 minutes): when a
