@@ -23,6 +23,10 @@ mp4_exit music_more_now(app *a, void (*under)(app *a, void *ctx), void *ctx);
 /* Lyrics, over Now Playing's tape (Up there): the song's words, the line
  * that is sung in the middle where they have times */
 mp4_exit music_lyrics(app *a);
+/* MENU > Get Lyrics: the words of the songs that have none, asked of LRCLIB
+ * and written beside each song (src/lyrrun.h), behind a panel that counts
+ * them; B stops it */
+void music_lyrics_get(app *a);
 /* Y on Now Playing: the song that plays, a favorite or no longer one */
 void music_fav_now(void);
 /* Each poll (mp4_poll): a song that started is put in the record of what was

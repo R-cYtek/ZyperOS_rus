@@ -37,7 +37,10 @@
 #include "fileio.h"
 #include "keyboard.h"
 #include "listbox.h"        /* gl_boxes_for: the List view's column and its media's box */
+#include "levels.h"
+#include "lyrfetch.h"
 #include "lyrics.h"
+#include "lyrrun.h"
 #include "menu_pick.h"
 #include "mp4_screen.h"
 #include "mp4c.h"
@@ -45,10 +48,12 @@
 #include "mp4plays.h"
 #include "mp4songs.h"
 #include "mp4thumb.h"
+#include "net.h"
 #include "nowplaying_screen.h"
 #include "panel.h"
 #include "playlist.h"
 #include "platform.h"
+#include "taskhold.h"
 #include "theme.h"
 #include "ui.h"
 #include "uisound.h"
@@ -253,8 +258,20 @@ static int letter_jump(mpage *p, int dir)
 	return i;
 }
 
+/* The page under a panel opened from it (g_base_page): MENU, a song's More,
+ * the keyboard and a run's count are over the page they came from, not over
+ * MP4's shelf */
+static void page_base(app *a, void *ctx)
+{
+	uint32_t wait = UINT32_MAX;
+
+	page_draw(a, ctx, plat_now_ms(), &wait);
+}
+
 static mp4_exit page_run(app *a, mpage *p)
 {
+	void (*const base_page)(app *, void *) = g_base_page;
+	void *const base_ctx = g_base_ctx;
 	mp4_exit how = MP4_BACK;
 	unsigned gen = g_mp4_gen, due = 0, drawn_state = 0;
 	bool dirty = true;
@@ -274,6 +291,8 @@ static mp4_exit page_run(app *a, mpage *p)
 	memset(&a->in, 0, sizeof a->in);
 	mp4_input_reset();
 	mq_reset(MQ_ROWS);
+	g_base_page = page_base;
+	g_base_ctx = p;
 
 	while (!want_quit && a->running) {
 		const mu_now *mn;
@@ -391,6 +410,8 @@ static mp4_exit page_run(app *a, mpage *p)
 		}
 		ui_frame_rest(8);
 	}
+	g_base_page = base_page;
+	g_base_ctx = base_ctx;
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	return how;
@@ -1587,7 +1608,14 @@ static void lyrics_draw(app *a, float pos, int sung, uint32_t *wait)
 
 	if (!g_lyr.have) {
 		/* Still asked about: nothing said yet, so no "none" flashes by */
-		if (g_lyr.done) ui_text(r, meta, T(S_MP4_LYRICS_NONE), area.x + area.w / 2, ui_cap_y(meta, mid), 0, UI_TEXT_SOFT);
+		if (g_lyr.done) {
+			ui_text(r, meta, T(S_MP4_LYRICS_NONE), area.x + area.w / 2, ui_cap_y(meta, mid), 0, UI_TEXT_SOFT);
+			/* ...and where to get them, on a handheld that can */
+			if (plat_has_wifi()) {
+				ui_fit_text(meta, T(S_MP4_LYRICS_NONE_HOW), fit, sizeof fit, area.w);
+				ui_text(r, meta, fit, area.x + area.w / 2, ui_cap_y(meta, mid + step), 0, UI_TEXT_DIM);
+			}
+		}
 	} else {
 		SDL_RenderSetClipRect(r, &area);
 		for (i = 0; i < g_lyr.text.n; i++) {
@@ -1734,6 +1762,147 @@ mp4_exit music_lyrics(app *a)
 	plat_input_flush();
 	memset(&a->in, 0, sizeof a->in);
 	return how;
+}
+
+/* ---- Get Lyrics: the words of the songs that have none (DESIGN.md 11.88) ---------------- */
+
+/* A song LRCLIB had no words for is not asked about again for this long:
+ * a card of thousands of songs with no lyrics anywhere would otherwise be
+ * asked about whole at every run */
+#define LYR_ASK_AGAIN_S (30LL * 24 * 3600)
+#define LYR_ASKED_FILE  ".media/lyrics-asked.tsv"    /* under Music/, as the plays' record (src/mp4plays.h) */
+
+/* The songs to ask about, the caller's to free: every song whose tags carry
+ * no words and that was not asked about lately. One that has its .lrc file
+ * is passed over by the run when its turn comes (src/lyrrun.h). */
+static lyrrun_job *lyrics_jobs(const mp_plays *asked, int *count)
+{
+	const ms_lib *m = music();
+	lyrrun_job *jobs;
+	const long long now = (long long)time(NULL);
+	char lrc[LIB_PATH + 8];
+	int n = 0, i, k;
+
+	*count = 0;
+	if (!m || !(jobs = calloc((size_t)m->nsongs + 1, sizeof *jobs))) return NULL;
+	for (i = 0; i < m->nsongs; i++) {
+		const ms_song *s = &m->songs[m->order[i]];
+		const char *path = g_mp4.tracks[s->track].path;
+		const mi_song *g = mp4idx_song(path);
+		lyrrun_job *j = &jobs[n];
+		bool lately = false;
+
+		if ((g && g->lyrics == MI_LYRICS_TAG) || !s->artist[0] || !lyr_file_for(path, lrc, (int)sizeof lrc)) continue;
+		for (k = 0; k < asked->n && !lately; k++)
+			lately = now - asked->plays[k].last < LYR_ASK_AGAIN_S && !strcmp(asked->plays[k].song, path);
+		if (lately) continue;
+		snprintf(j->song, sizeof j->song, "%s", path);
+		snprintf(j->title, sizeof j->title, "%s", s->title);
+		snprintf(j->artist, sizeof j->artist, "%s", s->artist);
+		snprintf(j->album, sizeof j->album, "%s", g && g->album[0] ? g->album : g_mp4.albums[s->album].name);
+		j->seconds = (s->ms + 500) / 1000;
+		snprintf(j->lrc, sizeof j->lrc, "%s/%s", g_mp4_root, lrc);
+		n++;
+	}
+	*count = n;
+	return jobs;
+}
+
+void music_lyrics_get(app *a)
+{
+	const char *base = getenv("ZYPEROS_LRCLIB_URL");
+	char file[LIB_PATH * 2], head[400], fit[200], where[64], counts[160];
+	lyrrun_job *jobs;
+	lyrrun_status st;
+	mp_plays asked;
+	menu_row rows[3];
+	bool working, done = false;
+	int n, lv, unsaved = 0;
+	float k;
+
+	if (!net_online()) {
+		menu_row row = { MSG_NEEDS_WIFI, NULL, false };
+
+		timed_message(a, T(S_SYSMENU_MP4_LYRICS), &row, 1, 0, ZYPEROS_ACCENT);
+		return;
+	}
+	snprintf(file, sizeof file, "%s/Music/" LYR_ASKED_FILE, g_mp4_root);
+	mp_load(file, &asked);
+	if (!(jobs = lyrics_jobs(&asked, &n))) { mp_free(&asked); return; }
+	/* The one async slot, which another screen's request may still hold
+	 * (album_art_screen gives it up first too) */
+	sync_abandon();
+	working = lyrrun_begin(jobs, n, "/tmp/zyperos-lrclib.json", base && base[0] ? base : LF_BASE,
+	                       T(S_MUSICLIB_ART_NO_NETWORK), T(S_MP4_LYR_BUSY));
+	free(jobs);
+	memset(&st, 0, sizeof st);
+	fprintf(stderr, "lyrics: %d song%s to ask about\n", n, n == 1 ? "" : "s");
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
+	lv = panel_open();
+
+	while (!done && !want_quit && a->running) {
+		if (working && lyrrun_step(plat_now_ms()) == 0) working = false;
+		lyrrun_status_get(&st);
+		/* A song with no words there is remembered, so the next run does
+		 * not ask about it again; kept every so often and at the end */
+		if (st.none[0] && mp_bump(&asked, st.none, (long long)time(NULL)) && ++unsaved >= 25) {
+			mp_save(file, &asked);
+			unsaved = 0;
+		}
+		/* The song on the Lyrics page got its words: read again there */
+		if (st.landed) g_lyr.song[0] = '\0';
+		if (!working && st.done == st.n && st.n > 0 && !st.problem[0] && !done)
+			fprintf(stderr, "lyrics: %d found, %d not found, %d failed\n", st.found, st.missing, st.failed);
+
+		ui_fit_text(ui_font(UI_F_LABEL),
+		            working ? (st.now[0] ? st.now : T(S_MP4_ART_STARTING))
+		            : st.problem[0] ? st.problem
+		            : n == 0 ? T(S_MP4_LYR_NONE_LEFT) : T(S_MP4_ART_DONE),
+		            fit, sizeof fit, ZYPEROS_SCREEN_W * 3 / 4);
+		snprintf(head, sizeof head, "%s\n%s", T(S_SYSMENU_MP4_LYRICS), fit);
+		snprintf(where, sizeof where, "%d / %d", st.done, st.n);
+		if (st.failed) snprintf(counts, sizeof counts, T(S_MP4_ART_COUNTS_FAILED), st.found, st.missing, st.failed);
+		else           snprintf(counts, sizeof counts, T(S_MP4_ART_COUNTS), st.found, st.missing);
+		rows[0] = (menu_row){ T(S_MP4_LIB_SONGS), where, false };
+		rows[1] = (menu_row){ T(S_MP4_LYRICS), counts, false };
+		rows[2] = (menu_row){ working ? b_legend(S_KEYHINT_STOP) : b_legend(S_KEYHINT_CLOSE), NULL, false };
+
+		plat_input_poll(&a->in);
+		ui_sounds_follow();
+		if (a->in.quit_requested) { a->running = false; break; }
+		if (a->in.pressed[IN_POWER] || idle_due(a)) {
+			lyrrun_cancel();
+			mp_save(file, &asked);
+			mp_free(&asked);
+			power_off(a);
+			return;
+		}
+		if (menu_leaving(a)) done = true;
+		levels_keys(&a->in, BOOST_OPEN);
+		/* Idle does not count while the words are coming (src/taskhold.h) */
+		if (working) task_note(TASK_LYRICS, plat_now_ms());
+
+		if (!panel_frame(a, lv, &k)) continue;
+		tick_tint(a);
+		tick_theme(a);
+		draw_shelf(a);
+		ui_scrim_k(a->r, 0, k);
+		menu_draw(a, head, rows, 3, -1, menu_std_width(a), ZYPEROS_ACCENT);
+		plat_draw_osd(a->r);
+		plat_present();
+		ui_frame_rest(8);
+	}
+	panel_close(a, lv, false);
+	lyrrun_cancel();
+	if (unsaved || st.done > 0) {
+		snprintf(head, sizeof head, "%s/Music/.media", g_mp4_root);
+		mkdir(head, 0755);
+		mp_save(file, &asked);
+	}
+	mp_free(&asked);
+	plat_input_flush();
+	memset(&a->in, 0, sizeof a->in);
 }
 
 /* ---- the Library --------------------------------------------------------------------- */

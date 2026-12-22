@@ -368,6 +368,7 @@ int sys_menu_mp4_rows(int kind, bool both, bool no_wifi, sm_mp4_row *out)
 	out[n++] = SMM_EQ;
 	out[n++] = SMM_LOCK;
 	if ((kind == 0 || kind == 3) && !no_wifi) out[n++] = SMM_ART;
+	if ((kind == 0 || kind == 3) && !no_wifi) out[n++] = SMM_LYRICS;
 	out[n++] = SMM_RESCAN;
 	out[n++] = SMM_QUIT;
 	return n;
@@ -601,6 +602,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 					break;
 				case SMM_ART:
 					out[k] = (menu_row){ T(S_SYSMENU_MP4_ART), NEEDS_WIFI(fetch), fetch };
+					break;
+				case SMM_LYRICS:
+					out[k] = (menu_row){ T(S_SYSMENU_MP4_LYRICS), NEEDS_WIFI(fetch), fetch };
 					break;
 				case SMM_RESCAN:
 					out[k] = (menu_row){ T(S_SYSMENU_RESCAN), NULL, true };

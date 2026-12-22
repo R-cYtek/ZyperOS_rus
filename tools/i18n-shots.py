@@ -469,6 +469,8 @@ EXTRA = {
     # its Album Art row, under the fold since Repeat and Equalizer (opened, it
     # asks MusicBrainz, which no shot can hold still)
     "mp4-menu-art": ("media", "MP4", ["--screen", "games", "--menu", "Album Art"]),
+    # ...and Get Lyrics under it (opened, it asks LRCLIB)
+    "mp4-menu-lyrics": ("media", "MP4", ["--screen", "games", "--menu", "Get Lyrics"]),
     "mp4-locked": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--np-look", "cover", "--locked"]),
     # ...with music playing: how to turn off, POWER held, under how to unlock
     "mp4-locked-music": ("demo", "MP4", ["--nowplaying", "0", "0", "83", "--locked-music"]),

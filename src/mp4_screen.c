@@ -733,6 +733,8 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 {
 	int prev_screen = a->screen, prev_sys = a->sys_cursor;
 	sysview *v;
+	void (*const base_page)(app *, void *) = g_base_page;
+	void *const base_ctx = g_base_ctx;
 	int mp4 = -1, i, playing, base;
 	bool done = false;
 	mp4_exit left = MP4_BACK;
@@ -746,6 +748,10 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 	g_mp4_up++;
 	mp4idx_open();
 	a->sys_cursor = mp4;
+	/* The shelf is what its panels are over, not the Library page it may
+	 * have been opened from (g_base_page) */
+	g_base_page = NULL;
+	g_base_ctx = NULL;
 	mp4_input_reset();
 	enter_system(a);                      /* the screen, the coverflow, the window */
 	v = &a->view[mp4];
@@ -888,6 +894,8 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 
 	panel_base_close(base);
 	evict_far(v, TEX_KEEP_FAR);
+	g_base_page = base_page;
+	g_base_ctx = base_ctx;
 	a->screen = prev_screen;
 	a->sys_cursor = prev_sys;
 	plat_input_flush();
@@ -910,9 +918,23 @@ mp4_exit mp4_shelf_kind(app *a, ml_kind kind)
  * one with books or videos alone, their shelf, as it always was */
 static void mp4_front(app *a, bool now)
 {
+	const screen_id prev_screen = a->screen;
+	const int prev_sys = a->sys_cursor;
+	int i;
+
 	g_mp4_up++;
-	if (ml_count_kind(&g_mp4, ML_MUSIC) > 0) music_library(a, now);
-	else mp4_shelf_run(a, now, -1);
+	if (ml_count_kind(&g_mp4, ML_MUSIC) > 0) {
+		/* MP4 is the system in front for as long as the Library is, as it
+		 * is on its shelf (mp4_shelf_run): MENU on a page of the Library
+		 * is MP4's menu, whatever system SELECT was pressed on */
+		for (i = 0; i < a->sys.count; i++)
+			if (is_mp4(&a->sys.systems[i])) { a->sys_cursor = i; a->screen = SCREEN_GAMES; break; }
+		music_library(a, now);
+		a->screen = prev_screen;
+		a->sys_cursor = prev_sys;
+	} else {
+		mp4_shelf_run(a, now, -1);
+	}
 	g_mp4_up--;
 }
 

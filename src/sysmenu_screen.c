@@ -47,6 +47,7 @@
 #include "menu_panel.h"
 #include "menu_pick.h"
 #include "nowplaying_looks.h"
+#include "music_screen.h"
 #include "nowplaying_screen.h"
 #include "osdbar.h"
 #include "panel.h"
@@ -2739,6 +2740,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			} else {
 				if (key != IN_ACCEPT) return MENU_STAY;
 				if (id == SMM_ART) { album_art_screen(a); return MENU_STAY; }
+				if (id == SMM_LYRICS) { music_lyrics_get(a); return MENU_STAY; }
 				if (id != SMM_RESCAN) return MENU_STAY;
 				wait_panel(a, "MP4", T(S_LIBRARY_SCANNING));
 				rescan_all(a);

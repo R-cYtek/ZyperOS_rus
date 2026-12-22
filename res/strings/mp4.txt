@@ -1055,3 +1055,42 @@ ja = この曲の歌詞はありません
 it = Nessun testo per questo brano
 vi = Bài hát này không có lời
 ko = 이 노래의 가사가 없습니다
+
+[mp4.lyr_none_left]
+note = Under the Get Lyrics heading when there is nothing to ask about: every song has its lyrics, or was asked about lately. A capital first, no period
+en = No more lyrics to get
+zh-Hans = 没有可获取的歌词
+es = No hay más letras que obtener
+pt-BR = Não há mais letras para baixar
+fr = Plus de paroles à obtenir
+de = Keine weiteren Songtexte zu laden
+ja = 取得できる歌詞はありません
+it = Nessun altro testo da scaricare
+vi = Không còn lời bài hát nào để tải
+ko = 가져올 가사가 더 없습니다
+
+[mp4.lyr_busy]
+note = Under the Get Lyrics heading: the lyrics service asked to slow down twice, so the run stopped. Sentences
+en = The lyrics service is busy. Try again later.
+zh-Hans = 歌词服务繁忙，请稍后再试。
+es = El servicio de letras está ocupado. Inténtalo más tarde.
+pt-BR = O serviço de letras está ocupado. Tente mais tarde.
+fr = Le service de paroles est occupé. Réessayez plus tard.
+de = Der Songtext-Dienst ist ausgelastet. Versuche es später erneut.
+ja = 歌詞サービスが混み合っています。後でもう一度お試しください。
+it = Il servizio dei testi è occupato. Riprova più tardi.
+vi = Dịch vụ lời bài hát đang bận. Hãy thử lại sau.
+ko = 가사 서비스가 혼잡합니다. 나중에 다시 시도하세요.
+
+[mp4.lyrics_none_how]
+note = On the Lyrics page under "No lyrics for this song", on a handheld with Wi-Fi: where to get them. "Get Lyrics" is MP4's menu row (sysmenu.mp4_lyrics), named as that row is. A capital first, no period
+en = MENU > Get Lyrics looks for them over Wi-Fi
+zh-Hans = MENU > 获取歌词 可通过 Wi-Fi 查找
+es = MENU > Obtener letras las busca por Wi-Fi
+pt-BR = MENU > Baixar Letras procura por Wi-Fi
+fr = MENU > Obtenir les paroles les cherche en Wi-Fi
+de = MENU > Songtexte laden sucht sie über WLAN
+ja = MENU > 歌詞を取得 で Wi-Fi から探せます
+it = MENU > Scarica testi li cerca via Wi-Fi
+vi = MENU > Tải lời bài hát sẽ tìm qua Wi-Fi
+ko = MENU > 가사 가져오기로 Wi-Fi에서 찾을 수 있습니다

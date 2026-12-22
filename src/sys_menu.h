@@ -302,12 +302,16 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out);
  * (src/mp4look.h, Pinstripe by default), live only while the look is Cassette
  * (my pick in the Tape Styles lab, 2026-11-23).
  *
+ * Get Lyrics, under Album Art and on the same shelves (DESIGN.md 11.88): the
+ * words of the songs that have none, over Wi-Fi; gone with no Wi-Fi at all,
+ * as Album Art is.
+ *
  * View, under Sort By on every kind: the shelf's Covers, Grid or List, as a
  * system's View row, START's turn of it on the shelf (DESIGN.md 11.67); no
  * Video, which plays a game's snap. */
 typedef enum { SMM_COUNT, SMM_SHOW, SMM_SORT, SMM_SHUFFLE, SMM_LOOK, SMM_EQ, SMM_LOCK, SMM_ART,
-               SMM_RESCAN, SMM_QUIT, SMM_REPEAT, SMM_VIEW, SMM_TAPE } sm_mp4_row;
-#define SM_MP4_ROWS 13
+               SMM_RESCAN, SMM_QUIT, SMM_REPEAT, SMM_VIEW, SMM_TAPE, SMM_LYRICS } sm_mp4_row;
+#define SM_MP4_ROWS 14
 
 /* MP4's rows in order, for the kind its shelf shows - 0 music, 1 books,
  * 2 videos, mp4lib.h's ml_kind, and 3 all of them with music among them

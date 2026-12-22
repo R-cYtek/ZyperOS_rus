@@ -1274,7 +1274,7 @@ static void system_menu(void)
 		m.wifi = WIFI_CONNECTED;     /* the case above left the radio down */
 		mn = sys_menu_build(&m, mrows, &mb, &mhead);
 		printf("MP4's shelf menu:\n");
-		ck(mn == 11, "eleven rows with only music, Quit last");
+		ck(mn == 12, "twelve rows with only music, Quit last");
 		ck(!strcmp(mrows[0].label, "Albums") && !strcmp(val(&mrows[0]), "7"),
 		   "how many albums");
 		ck(!strcmp(mrows[1].label, "Sort By") && mrows[1].live &&
@@ -1299,7 +1299,9 @@ static void system_menu(void)
 		   "Lock Screen, dead and saying why with nothing playing");
 		ck(!strcmp(mrows[8].label, "Album Art") && mrows[8].live,
 		   "covers to fetch, on a network");
-		ck(!strcmp(mrows[9].label, "Rescan Folder") && mrows[9].live,
+		ck(!strcmp(mrows[9].label, "Get Lyrics") && mrows[9].live,
+		   "lyrics to get under it, on a network (DESIGN.md 11.88)");
+		ck(!strcmp(mrows[10].label, "Rescan Folder") && mrows[10].live,
 		   "and a rescan that works");
 		m.grid = true;
 		sys_menu_build(&m, mrows, &mb, &mhead);
@@ -1334,8 +1336,9 @@ static void system_menu(void)
 		ck(!strcmp(val(&mrows[1]), "Album"), "the order it is in");
 		ck(!mrows[8].live && !strcmp(val(&mrows[8]), "Needs Wi-Fi"),
 		   "Album Art says why it cannot, off the network");
+		ck(!mrows[9].live && !strcmp(val(&mrows[9]), "Needs Wi-Fi"), "and so does Get Lyrics");
 		ck(mrows[1].live && mrows[2].live && mrows[3].live && mrows[4].live && mrows[6].live &&
-		   mrows[9].live,
+		   mrows[10].live,
 		   "and neither Sort By, View, Shuffle All, Player Look, Equalizer nor Rescan Folder needs one");
 		for (k = 0; k < mn; k++) {
 			ck(strcmp(lbl(&mrows[k]), "Core") != 0, "no Core: it has none");
@@ -1935,8 +1938,11 @@ static void radio_less(void)
 	   "Rescan Folder last");
 
 	k = sys_menu_mp4_rows(false, false, true, mu);
-	for (i = 0, ok = true; i < k; i++) if (mu[i] == SMM_ART) ok = false;
-	ck(ok, "MP4 loses Album Art too");
+	for (i = 0, ok = true; i < k; i++) if (mu[i] == SMM_ART || mu[i] == SMM_LYRICS) ok = false;
+	ck(ok, "MP4 loses Album Art and Get Lyrics too");
+	k = sys_menu_mp4_rows(false, false, false, mu);
+	for (i = 0, ok = false; i + 1 < k; i++) if (mu[i] == SMM_ART && mu[i + 1] == SMM_LYRICS) ok = true;
+	ck(ok, "with Wi-Fi, Get Lyrics is under Album Art");
 }
 
 /* The bound is the point. An all-dead menu must terminate, not spin. */

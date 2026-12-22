@@ -265,6 +265,8 @@ mp4.art_all_crisp
 mp4.art_albums
 mp4.art_counts
 mp4.art_counts_failed
+mp4.lyr_none_left  # Get Lyrics' run, as Album Art's: it asks LRCLIB, which no shot can hold still
+mp4.lyr_busy
 
 # musiclib: no shot draws it yet
 musiclib.sort_artist

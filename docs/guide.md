@@ -833,7 +833,7 @@ than any one console:
 
 The Pixel 2 has no radio, so the rows that need Wi-Fi show only while a
 USB Wi-Fi adapter is plugged in: Wi-Fi and Wi-Fi File Transfer here (USB
-File Transfer stays, with a computer on the cable), and Album Art in MP4's.
+File Transfer stays, with a computer on the cable), and Album Art and Get Lyrics in MP4's.
 Downloads stays, here and in a console's menu: its download says it needs
 Wi-Fi, and its counts and Systems need none. The ScreenScraper and
 RetroAchievements rows need the internet to sign in, so they show with an
@@ -2687,7 +2687,7 @@ shows by its file's name. A song with no tags keeps its file's and its
 folders' names, as before.
 
 MENU, anywhere in MP4, has the album count, Show,
-Sort By, Album Art (below), and Rescan Folder for music copied on while the
+Sort By, Album Art and Get Lyrics (below), and Rescan Folder for music copied on while the
 Brick was running.
 
 **Show** is `All` to start with: your albums, books and videos on one shelf,
@@ -2854,6 +2854,15 @@ line, and the page follows the song line by line. Words kept inside the
 song's own tags are shown too; they usually have no times, and go by with
 the song. The top bar of Now Playing shows the two pages: Up for Lyrics,
 Down for Up Next.
+
+**Get Lyrics**, in MENU anywhere in MP4, finds the words of the songs that
+have none, over Wi-Fi. It asks LRCLIB, a free lyrics database that needs no
+account, by each song's title and artist, and saves what it finds beside the
+song as a `.lrc` file, with a time for each line where LRCLIB has them. So
+the words are on the card from then on, with no Wi-Fi, and a computer's
+player reads the same files. B stops it; what it saved stays. A song it
+found nothing for is not asked about again for a month. It asks about a
+little over two songs a second, so a large library takes a few minutes.
 
 **While music plays, a running game is silent.** Only the game's own sound:
 the music, the volume keys and the FN switch on Mute all carry on as before. Pause

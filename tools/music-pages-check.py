@@ -12,7 +12,8 @@ song opens its More, and Play Next puts it after the song playing: SELECT
 opens Now Playing from the page, R1 there plays the song put next, and R1
 again the song that was next before. Down on Now Playing opens Up Next;
 SELECT there, and on Now Playing, closes that screen alone
-(back to the album's page, not out of MP4). Y on a song makes it a favorite,
+(back to the album's page, not out of MP4). MENU on a page is MP4's menu,
+whatever system SELECT was pressed on. Y on a song makes it a favorite,
 written to Music/Playlists/Favorites.m3u8 as a line a computer's player
 reads, and Playlists lists the favorites with that song. B from page to page
 leaves MP4 to the home.
@@ -224,9 +225,23 @@ def run(desk, tmp, card):
                       waited(lambda: drawn('1 song'), 'the favorites: one song'))
             check(ok, 'Playlists lists the favorites, and they hold the song')
             if ok:
-                for _ in range(3):     # the favorites, the playlists, the Library
+                key('b')               # the favorites, the playlists: the Library
+                key('b')
+                ok = waited(on_screen('library'), 'B twice: the Library')
+            if ok:
+                # MENU on a page is MP4's menu, over the page: SELECT was pressed on a games
+                # system, whose rows (its Core) are not these
+                key('menu')
+                ok = waited(lambda: drawn('Player Look'), 'MENU on the Library: MP4\'s rows')
+                check(ok and not drawn('Core'),
+                      'MENU on a page of the Library is MP4\'s menu, whatever system SELECT was pressed on')
+                keep('menu')
+                if ok:
                     key('b')
-                ok = waited(foot_of('home'), 'B from page to page: the home')
+                    ok = waited(foot_of('library'), 'B: the Library again')
+            if ok:
+                key('b')
+                ok = waited(foot_of('home'), 'B from the Library: the home')
             check(ok, 'B from page to page leaves MP4 to the home')
             check(not any(l.split('\t')[0] == 'STOP' for l in daemon.got), 'and the song plays on behind it')
             walk.ask(dsock, 'quit')

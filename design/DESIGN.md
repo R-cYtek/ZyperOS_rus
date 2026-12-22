@@ -13374,7 +13374,30 @@ share of the song that has played. The words come from the song's own
 `.lrc` file beside it first, then from its tags, which MP4 writes out for
 the page when it is asked (`LYRICS`, to `/tmp`, never to the card). A song
 with neither says "No lyrics for this song" in the lines' place, once that is
-known. A pauses and plays, L1 and R1 change the song, Left and Right seek.
+known, and under it in **text-dim**, on a handheld with Wi-Fi, where to get
+them ("MENU > Get Lyrics looks for them over Wi-Fi"). A pauses and plays, L1
+and R1 change the song, Left and Right seek.
+
+**Get Lyrics** (`music_lyrics_get`, `src/lyrrun.h`, `src/lyrfetch.h`): MP4's
+menu row under Album Art, on the same shelves and with the same "Needs
+Wi-Fi", gone with no Wi-Fi at all. It asks LRCLIB (lrclib.net, no account)
+for the words of every song that has none, by its title and artist and,
+where they are known, its album and length, and writes what it gets beside
+the song as its `.lrc` file: the lines with their times where LRCLIB has
+them, else the plain words. It is Album Art's panel: the song being asked
+about under the heading, **Songs** with "214 / 573", **Lyrics** with
+"180 found · 34 not found", and B to stop, then to close. One request at a
+time, 400 ms apart, with the launcher's own User-Agent, as LRCLIB asks; told
+to slow down (429) it waits a minute once, then stops and says the service
+is busy; three requests in a row with no answer stop it as Album Art's are
+stopped. A song that has its `.lrc` file is never asked about, nor one
+whose tags carry words; a song LRCLIB has no words for is remembered
+(`Music/.media/lyrics-asked.tsv`) and not asked about again for 30 days.
+Auto Off waits while it runs (`TASK_LYRICS`).
+
+**MENU on a page** is MP4's menu over that page (`g_base_page`), whatever
+system SELECT was pressed on: MP4 is the system in front for as long as its
+Library is.
 
 **The queue** (`src/mp4queue.h`, `src/mp4c.h`): a song put in plays right
 after the one playing or last, and the one playing never changes under it.
