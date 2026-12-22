@@ -36,6 +36,13 @@ with tempfile.TemporaryDirectory() as tmp:
     english = (out / "fix/index.html").read_text(encoding="utf-8") if (out / "fix/index.html").is_file() else ""
     check('href="/download/"' in english and 'href="/board/211"' in english,
           "the page leads to the download page and to the Smart Pro S's Board item")
+    check("Taking longer than usual" in english,
+          "the page names what a Smart Pro S on 1.1.2 shows with such a card (the boot animation, then Taking longer than usual)")
+    tables = {L["code"]: json.loads((ROOT / f"site/i18n/fix/{L['code']}.json").read_text(encoding="utf-8"))
+              for L in langs if L["dir"]}
+    step2 = [k for k in tables[next(iter(tables))] if "<strong>Update card</strong>" in k]
+    check(len(step2) == 1 and all("<strong>Update card</strong>" in t[step2[0]] for t in tables.values()),
+          "Update card as ZyperOS Installer prints it, in every language (its desktop window is in English)")
     i18n = subprocess.run([sys.executable, str(ROOT / "mk/site_i18n.py"), "--out", str(out), "--check"],
                           capture_output=True, text=True)
     lines = [x for x in (i18n.stdout + i18n.stderr).splitlines() if "/fix" in x]
