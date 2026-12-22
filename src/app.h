@@ -388,6 +388,11 @@ void card_frame_path(app *a, int s, const game_entry *g, char *out, size_t n);
 void state_path(app *a, int s, const game_entry *g, char *out, size_t n);
 int  shelf_owner(app *a, int sysidx, int item);
 void box_art_path(const char *roms, const char *folder, const char *name, char *out, size_t n);
+/* Game `g` of system `o`'s cover asked of the art workers as slot (sys, idx),
+ * where a game's card finds it (its own, then EmulationStation's); a game
+ * with none comes back with no picture, and no card is drawn for it. False
+ * with no workers (a shot): `*now` is it, the caller's to free, or NULL */
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now);
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb);
 
 /* MP4: the place in a book or a film kept, and the player polled */
@@ -524,7 +529,11 @@ void popup_say(const char *head, const char *body);
 #define RUN_PREFIX   "run:"
 /* A game Random Game, Search Games or px2-open picked, started once the
  * menu has gone (main.c's pick_launch) */
-typedef struct { int shelf, game; unsigned hold_ms; } game_pick;
+typedef struct {
+	int shelf, game;
+	unsigned hold_ms;
+	bool fresh;    /* from its beginning, without its resume point (the Search page's Y) */
+} game_pick;
 extern game_pick g_pick;
 void pick_launch(app *a);
 

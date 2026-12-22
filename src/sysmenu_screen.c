@@ -2784,7 +2784,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 				int place;
 
 				if (key != IN_ACCEPT) return MENU_STAY;
-				if (!search_screen_places(a, a->sys_cursor, &place)) return MENU_STAY;
+				if (!search_screen_places(a, &place)) return MENU_STAY;
 				allgames_land(a, a->sys_cursor, place);
 				return MENU_DONE;
 			}
@@ -3315,7 +3315,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	case PM_DEVTOOLS:     devtools_screen(a); break;
 	/* A game by its name: the menu closes once one is picked, and it starts */
 	case PM_SEARCH:
-		if (!search_screen(a, &g_pick.shelf, &g_pick.game)) break;
+		if (!search_screen(a, &g_pick.shelf, &g_pick.game, &g_pick.fresh)) break;
 		g_pick.hold_ms = 0;
 		return MENU_DONE;
 	default: break;

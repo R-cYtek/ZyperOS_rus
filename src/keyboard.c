@@ -1278,6 +1278,11 @@ kb_result kb_prompt_fields(SDL_Renderer *r, in_state *in, const kb_field *fields
 			pressed = false; /* This press starts the leave; the next cuts it. */
 		}
 draw:
+#ifdef ZYPEROS_DESK
+		/* tools/desk's `state`: the keyboard's title, the key under the focus
+		 * (ten a row) as its row, and what is typed so far */
+		desk_note_focus(title, k.row * KB_COLS + k.col, k.buf);
+#endif
 		if (panel) pose = panel(ctx, KB_PANEL_FRAME, pressed);
 		if (closing && !pose.moving) goto out;
 		kb_draw_pose(r, &k, title, plat_now_ms(), pose);

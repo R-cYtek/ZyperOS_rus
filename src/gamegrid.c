@@ -98,7 +98,7 @@ static void box_pass(Uint32 *p, int w, int h, int ch, int rad, bool along_x, int
 /* A picture's colors blurred small: sampled to at most 48 across, then three
  * passes of a box each way. Drawn stretched behind art of another shape, its
  * middle at the cell's shape. */
-static SDL_Surface *blur_small(const SDL_Surface *s)
+SDL_Surface *gg_blur_small(const SDL_Surface *s)
 {
 	enum { MOST = 48 };
 	int w, h, x, y;
@@ -168,7 +168,7 @@ void gg_note(gg_arts *t, SDL_Renderer *r, int count, int i, SDL_Texture *of,
 	}
 	e->cutout = gg_cutout(s);
 	if (!e->cutout) {
-		SDL_Surface *b = blur_small(s);
+		SDL_Surface *b = gg_blur_small(s);
 
 		if (b) {
 			e->blur = SDL_CreateTextureFromSurface(r, b);

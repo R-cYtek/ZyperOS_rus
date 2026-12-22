@@ -13342,8 +13342,8 @@ they are held (11.3). Two more, its own:
   (700 ms, a token of its own), gone in **fade-out**. A List or a Grid held
   past its first pace shows the letter it is running through. Only on All
   Games, where a letter holds hundreds of games.
-- **Search Games in its MENU**: MENU > Search Games' keyboard and list
-  (its query kept), over All Games' games, each named with its own system;
+- **Search Games in its MENU**: MENU > Search Games' keyboard and page
+  (11.89, its query kept), over All Games' games, each named with its own system;
   A on one lands the cursor on it and the menu closes onto it, nothing
   starting. MENU's own Search Games starts its pick, as it always has.
 
@@ -13370,3 +13370,69 @@ Host shots: `home-allgames`, `shelf-allgames` (the List),
 `shelf-allgames-covers`, `shelf-allgames-grid`, `allgames-menu`,
 `allgames-letter` and `homesys-page-all` (tools/i18n-shots.py).
 `make check-allgames` walks it on the host launcher (tools/allgames-check.py).
+
+### 11.89 The Search page
+
+MENU > Search Games asks for a few letters on the keyboard (11.5) and shows
+what it finds on a page of its own, over the shelf: every game of every
+system (`src/search.h`'s order, the best first), each with its cover. *(My
+picks in the lab: the details in the row itself, five games in sight, the
+cover on a tile of its own colors.)*
+
+**Its frame is a shelf's**: the status line, the heading's line where every
+shelf has its own (**Search: zelda** in **meta** and **text-soft**, the
+place at its right in **chrome** and **text-dim**: `3 / 17`, or `4 games`
+when all are in sight), the first row at the List's (11.39) and the keys on
+the shelf's foot. No panel, no scrim.
+
+**A row** is 80 tall, two of meta's lines:
+- its **cover** at the margin, a tile of 68, 6 in from the row's top, so the
+  tile's corners (8) nest in the fill's (14);
+- its **name** a section past the tile, in **meta**, cut with "..." where it
+  is too long and sliding (8.2's slide-hold) while focused;
+- its system's short name, as All Games' (11.88), at the margin's right end, in **support**
+  and **text-dim**, a favorite's heart before it.
+
+**The focused row opens** to 160: its name stays where it was, and under it,
+on the name's edge, two lines of **support**:
+1. which game it is: its system's whole name, its year, its genre;
+2. what it is to you: Played 4h 2m, Achievements 12 / 40, In Play Next,
+   Zelda Night; **Not played yet** with none of them.
+
+One row is always open, so the list is as tall wherever the cursor is. As it
+moves, the row it leaves closes by what the next one opens, over **move**,
+and no other row moves. The two lines are read once the cursor rests and come
+in over **quick**: held down, the list is names and covers. Two copies of a
+game on one system have what tells them apart in their names already.
+
+**The fill** goes a section past the margins, as the List's, by Highlight
+(3.5). With None the open row is the mark and its name does not stand in, so
+the name and its details keep one edge.
+
+**The tile** (`src/covertile.h`): the whole cover, never cropped, on a
+square of its own colors, blurred and toned toward the **ground**. It is made
+once, at the panel's own pixels, as the picture lands; covers land as they
+come, a **raised** square in their place till then, and what the window has
+passed is not waited for. A game with **no art** has a tile in its system's
+color with its short tag in **chrome**, 4 clear of its edges: on two lines
+where one is too wide (NEO GEO), and SCD, SVM and BOR for the three whose
+first word alone would fill it.
+
+**Keys.** Up and Down a row and L1 and R1 a screenful, as every list. **A**
+starts the game, and the menu closes onto its shelf. **X** opens its details
+over the page, nothing starting; **B** there comes back to the same
+game, a rename or a delete done there followed. **Y** is From the Start as on
+the shelf: only where the game would resume, and its hint with it. **B** goes
+back to the keyboard with the query in it, **MENU** closes all of it. On All
+Games' own search A lands the shelf's cursor and nothing starts, so there is
+no Y.
+
+**Nothing found** is said on the page: Zyper, **No games match "zelxa"** in
+**menu**, what to try in **meta**, all in the middle of the list's place, and
+B for the keyboard.
+
+The boxes are `src/searchlist.h`'s (`make check-searchlist`), the page
+`src/search_page.c`, the keyboard and the page's turns
+`src/search_screen.c`. `make check-searchpage` walks it on the host launcher.
+Host shots: `search`, `search-end` and `search-none` (tools/i18n-shots.py;
+`--search QUERY [CURSOR]`).

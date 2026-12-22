@@ -71,6 +71,9 @@ gg_art *gg_art_of(const gg_arts *t, int i, const SDL_Texture *of, unsigned key);
 /* Cover `i`'s let go, with its textures (main.c's evict_far, evict_grid) */
 void gg_drop(gg_arts *t, int i);
 void gg_arts_free(gg_arts *t);
+/* A picture's colors blurred small, 48 at the most across: what stands
+ * behind art of another shape than its cell's (and src/covertile.c's tile) */
+SDL_Surface *gg_blur_small(const SDL_Surface *s);
 /* ---- the grid on a shelf ------------------------------------------------- */
 
 typedef struct {

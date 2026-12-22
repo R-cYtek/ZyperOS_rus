@@ -573,7 +573,11 @@ list carries on past its end, while a held button stops at the end.
 
 **Search Games and Random Game.** **MENU > Search Games** finds any game by a
 few letters of its name, on any system, and lists every game it finds, the
-best first. **Random Game** picks one and starts
+best first, each with its cover. The one you are on opens to show its system,
+year and genre, how long you played it, its achievements and the collections
+it is in. **A** starts it, **X** opens its details without starting it, **Y**
+starts it from the beginning when it would resume, and **B** goes back to the
+keyboard. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
 **MENU > Controls** lists the buttons on six pages, each drawn as your
@@ -1255,7 +1259,7 @@ system.
 
 To get across a big library, Left and Right in the list (Up and Down on the covers) jump a letter,
 and the letter shows big in the middle as it lands. Held, Up and Down go faster the longer you
-hold them. **MENU > Search Games** on the shelf finds a game by a few letters of its name and puts
+hold them. **MENU > Search Games** on the shelf finds a game by a few letters of its name, and A puts
 the cursor on it. MENU on the shelf also has **Random Game**, **Sort By** (Name, Play Time, Last
 Played, Recently Added or System), **Favorites First** and **View**. In the System order, the jump
 goes a system at a time.

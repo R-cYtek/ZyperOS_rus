@@ -221,6 +221,7 @@
 #include "rmtree.h"
 #include "radl_screen.h"
 #include "scraper_screen.h"
+#include "search_page.h"
 #include "gameinfo_screen.h"
 #include "lights_screen.h"
 #include "shots.h"
@@ -2677,6 +2678,27 @@ void game_card_order(app *a, int o, const game_entry *g, ui_card_order *card)
 	ui_card_order_game(card, sc->tag, art, frames);
 }
 
+bool game_cover_ask(app *a, int sys, int idx, int o, const game_entry *g, SDL_Surface **now)
+{
+	const system_cfg *sc = &a->sys.systems[o];
+	const char *roms = game_roms_root(sc, g), *folder = game_folder(sc, g);
+	char art[LIB_PATH * 3], es[LIB_PATH * 3];
+
+	*now = NULL;
+	if (own_cover_path(a, o, g, theme_index(), art, sizeof art)) {
+		if (texload_want_art(sys, idx, art, NULL, theme_index())) return true;
+		if (!g_loads_held) *now = load_surface(art);
+		return false;
+	}
+	box_art_path(roms, folder, g->name, art, sizeof art);
+	es_cover_key(roms, folder, g, es, sizeof es);
+	if (texload_want(sys, idx, art, es)) return true;
+	if (g_loads_held) return true;
+	*now = load_surface(art);
+	if (!*now && es_cover_late(es + 1, es, sizeof es)) *now = load_surface(es);
+	return false;
+}
+
 SDL_Texture *game_get_tex(void *ctx, int i, int *w, int *h, float *cb)
 {
 	app *a = ctx;
@@ -2810,6 +2832,11 @@ void shelf_put(void *ctx, texload_got *g)
 	/* The Screenshots viewer's picture (src/shots_screen.h), asked apart */
 	if (s == SHOTS_VIEW_SYS) {
 		shots_view_put(a, i, surf, g->card);
+		return;
+	}
+	/* A row's cover on the Search page (src/search_page.h) */
+	if (s == SEARCH_LOADER_SYS) {
+		search_page_put(i, surf);
 		return;
 	}
 	/* The focused card's sharp one (src/focusfx.h), asked for apart */
@@ -6816,16 +6843,18 @@ int sysmenu_build(void *ctx, menu_row *rows, int max,
  * systems row and A get there, shown for `hold_ms` - Random Game's moment to
  * see what came up, in which B or MENU stays on the shelf at the game - and
  * launched as A there would. Shared by the two, word for word. */
-game_pick g_pick = { -1, -1, 0 };
+game_pick g_pick = { -1, -1, 0, false };
 
 void pick_launch(app *a)
 {
 	int shelf = g_pick.shelf, game = g_pick.game, was = a->sys_cursor;
+	const bool fresh = g_pick.fresh;
 	Uint32 until = plat_now_ms() + g_pick.hold_ms;
 
 	char file[LIB_PATH];
 
 	g_pick.shelf = -1;
+	g_pick.fresh = false;
 	if (shelf < 0 || shelf >= a->sys.count || game < 0 ||
 	    game >= sys_games(&a->view[shelf])->count)
 		return;
@@ -6854,7 +6883,9 @@ void pick_launch(app *a)
 		ui_frame_rest(8);
 	} while ((int)(until - plat_now_ms()) > 0 && a->running && !want_quit);
 	memset(&a->in, 0, sizeof a->in);
+	g_ctl_fresh = fresh;
 	launch(a);
+	g_ctl_fresh = false;
 }
 
 /* Copy the paused frame's preview beside a manual save, so the slot strip can
@@ -7870,6 +7901,11 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9') shot_media_tile = atoi(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--media-art") && i + 1 < argc) shot_media_art = argv[++i];
+		/* --search QUERY [CURSOR]: what Search Games finds, as its page */
+		else if (!strcmp(argv[i], "--search") && i + 1 < argc) {
+			shot_search = argv[++i];
+			if (i + 1 < argc && argv[i + 1][0] != '-') shot_search_at = atoi(argv[++i]);
+		}
 		else if (!strcmp(argv[i], "--storage")) {
 			shot_storage = "main";
 			if (i + 1 < argc && argv[i + 1][0] != '-') shot_storage = argv[++i];

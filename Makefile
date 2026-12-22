@@ -1632,6 +1632,16 @@ build-native/listbox-check: tools/listbox-check.c src/listbox.c src/listbox.h sr
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
 	      -o $@ tools/listbox-check.c src/listbox.c src/look.c src/ds/flex.c $$(pkg-config --libs sdl2) -lm
 
+# The Search page's boxes (src/searchlist.h, DESIGN.md 11.89): every edge on
+# the heading's, on every canvas
+check-searchlist: build-native/searchlist-check
+	@./build-native/searchlist-check
+
+build-native/searchlist-check: tools/searchlist-check.c src/searchlist.c src/searchlist.h src/listbox.c src/listbox.h src/ds/flex.c src/ds/flex.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g $$(pkg-config --cflags sdl2) -Isrc \
+	      -o $@ tools/searchlist-check.c src/searchlist.c src/listbox.c src/look.c src/ds/flex.c $$(pkg-config --libs sdl2) -lm
+
 # The List view's details over the media at rest (src/snaprest.h), on a
 # clock the check moves by hand
 check-snaprest: build-native/snaprest-check
@@ -4503,6 +4513,11 @@ check-homesys-groups: native
 # game in places, a system's sort followed (tools/allgames-check.py)
 check-allgames: native
 	@'$(PYIMG)' tools/allgames-check.py
+
+# The Search page on the host launcher: its games' details over it, a rename
+# and a delete there, A, Y and B (tools/searchpage-check.py)
+check-searchpage: native
+	@'$(PYIMG)' tools/searchpage-check.py
 
 # ZyperOS Installer's Systems step on the host launcher: the tags its erase
 # left in the boot partition, copied by launch.sh at the first start, set

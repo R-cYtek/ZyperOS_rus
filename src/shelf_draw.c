@@ -538,6 +538,54 @@ static int album_badge(void *ctx, int i)
 game_page_state g_game_page;
 int g_games_phase = -1;
 
+void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p)
+{
+	const system_cfg *system = &a->sys.systems[owner];
+	char path[LIB_PATH * 3];
+	long seconds;
+
+	p->played[0] = '\0';
+	stats_summarize(STATS_ALL, false, (long)time(NULL));
+	if (stats_lookup(system->tag, g->file, &seconds, NULL))
+		stats_format(seconds, p->played, sizeof p->played);
+	state_path(a, owner, g, path, sizeof path);
+	p->resume = !is_port(system) && file_nonempty(path) && access(path, R_OK) == 0;
+	chv_path(game_roms_root(system, g), game_folder(system, g), g->name, path, sizeof path);
+	p->achievements = chv_load(path) && chv_count() > 0;
+	p->earned = chv_earned();
+	p->total = chv_count();
+	/* Firmware it cannot start without, said before A is pressed: a few
+	 * stats here, as the row stops, and none in a frame. Only a file that
+	 * is not there; a file of the wrong size is said when A is pressed,
+	 * in full (src/biosfile.h). */
+	p->needs[0] = '\0';
+	if (!is_port(system) && bios_needs(system, g->file, lib_is_disc(g->file))) {
+		char bios[CFG_STR * 2];
+		bios_result br;
+
+		snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
+		if (bios_check_file(system, g->file, lib_is_disc(g->file), bios, &br) == BIOS_MISSING)
+			bios_message(&br, p->needs, sizeof p->needs);
+	}
+	/* How many of its cheats are on, and whether it stopped last time with
+	 * them on (the lab's shelf line; src/cheats_screen.h): a database read,
+	 * and its .cht files only for a game that has some on */
+	p->crashed = false;
+	p->cheats[0] = p->cheats_on[0] = '\0';
+	if (cheats_shelf_line(system, g->file, p->cheats_on, sizeof p->cheats_on,
+	                      &p->crashed) > 0) {
+		if (p->crashed) {
+			snprintf(p->cheats, sizeof p->cheats, "%s · %s",
+			         p->cheats_on, T(S_CHEATS_SHELF_CRASHED));
+			/* joined on the line, so said to the host's check apart */
+			ui_fit_drawn(T(S_CHEATS_SHELF_CRASHED));
+		}
+		else
+			snprintf(p->cheats, sizeof p->cheats, "%s", p->cheats_on);
+	}
+	p->valid = true;
+}
+
 static void game_page_facts(app *a, bool settled)
 {
 	sysview *v = &a->view[a->sys_cursor];
@@ -552,9 +600,6 @@ static void game_page_facts(app *a, bool settled)
 	g_game_page.seen = now;
 	if (!settled || g_game_page.valid) return;
 	int owner = shelf_owner(a, a->sys_cursor, v->cursor);
-	const system_cfg *system = &a->sys.systems[owner];
-	char path[LIB_PATH * 3];
-	long seconds;
 	g_game_page.sys = a->sys_cursor;
 	g_game_page.cursor = v->cursor;
 	snprintf(g_game_page.file, sizeof g_game_page.file, "%s", g->file);
@@ -568,45 +613,7 @@ static void game_page_facts(app *a, bool settled)
 		g_game_page.valid = true;
 		return;
 	}
-	stats_summarize(STATS_ALL, false, (long)time(NULL));
-	if (stats_lookup(system->tag, g->file, &seconds, NULL))
-		stats_format(seconds, g_game_page.played, sizeof g_game_page.played);
-	state_path(a, owner, g, path, sizeof path);
-	g_game_page.resume = !is_port(system) && file_nonempty(path) && access(path, R_OK) == 0;
-	chv_path(game_roms_root(system, g), game_folder(system, g), g->name, path, sizeof path);
-	g_game_page.achievements = chv_load(path) && chv_count() > 0;
-	g_game_page.earned = chv_earned();
-	g_game_page.total = chv_count();
-	/* Firmware it cannot start without, said before A is pressed: a few
-	 * stats here, as the row stops, and none in a frame. Only a file that
-	 * is not there; a file of the wrong size is said when A is pressed,
-	 * in full (src/biosfile.h). */
-	g_game_page.needs[0] = '\0';
-	if (!is_port(system) && bios_needs(system, g->file, lib_is_disc(g->file))) {
-		char bios[CFG_STR * 2];
-		bios_result br;
-
-		snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
-		if (bios_check_file(system, g->file, lib_is_disc(g->file), bios, &br) == BIOS_MISSING)
-			bios_message(&br, g_game_page.needs, sizeof g_game_page.needs);
-	}
-	/* How many of its cheats are on, and whether it stopped last time with
-	 * them on (the lab's shelf line; src/cheats_screen.h): a database read,
-	 * and its .cht files only for a game that has some on */
-	g_game_page.crashed = false;
-	g_game_page.cheats[0] = g_game_page.cheats_on[0] = '\0';
-	if (cheats_shelf_line(system, g->file, g_game_page.cheats_on, sizeof g_game_page.cheats_on,
-	                      &g_game_page.crashed) > 0) {
-		if (g_game_page.crashed) {
-			snprintf(g_game_page.cheats, sizeof g_game_page.cheats, "%s · %s",
-			         g_game_page.cheats_on, T(S_CHEATS_SHELF_CRASHED));
-			/* joined on the line, so said to the host's check apart */
-			ui_fit_drawn(T(S_CHEATS_SHELF_CRASHED));
-		}
-		else
-			snprintf(g_game_page.cheats, sizeof g_game_page.cheats, "%s", g_game_page.cheats_on);
-	}
-	g_game_page.valid = true;
+	game_facts_read(a, owner, g, &g_game_page);
 }
 /* ---- the focused game's video snap (src/snapshelf.h) --------------------
  *
