@@ -15,7 +15,8 @@ this script reads it and sends it, once a minute.
     python3 tools/board-report.py --self-test   check the script itself
 
 Standard library only. It reads; it changes nothing on the machine but its
-own small cache, and with --install its own launchd agent.
+own small cache with the Board's alarms beside it, and with --install its own
+launchd agent.
 
 Setup, once:
   1. On the Control Room page: Add a machine. Copy its token into a file only
@@ -50,13 +51,18 @@ reported. What each part reads:
   slots    A slot is a folder that exists while a job holds it, with the files
            "pid" and "what" (the command). A job that waits has a ticket in
            the queue folder, named <time>.<pid>, with a file "n" (the slots it
-           wants). Only a live pid counts: a slot or a ticket left by a job
-           that ended is not reported.
+           wants). A ticket named 2.<time>.<pid> (or 2.<pid>) is in the
+           priority lane, ahead of every timed one. A slot or a ticket may
+           also hold "host" and "who" (the session that started the job) and
+           "cwd" (the folder it runs in); without them the job has no session
+           and its folder is asked of the system. Only a live pid counts: a
+           slot or a ticket left by a job that ended is not reported.
   trains   The jobs above whose command matches "match" are merge trains.
            Their pull requests are the numbers right after --merge in the
            command, else the train's own list (train-<name>.prs in a
            "scripts" folder), else the numbers in the train's name
-           (train-1009-1005.sh).
+           (train-1009-1005.sh). A train that waits also says what holds it:
+           the ticket at the head of the queue.
   locks    A folder that exists while something is in use (a handheld).
   gauges   Free disk space, and the repository's work folders (git worktree
            list) with how many hold changes not committed.
@@ -71,6 +77,18 @@ there), the pull request numbers after --merge, a known program's verb. A
 command line can carry a secret, so every other word (options and their
 values, addresses, a script's other arguments) stays on the machine. Nothing
 else about the machine is sent.
+
+The Board answers a report with its alarms as they are now. They are kept in
+alarms.json beside the cache (~/Library/Caches/ZyperOS/alarms.json), so a
+watcher on this machine reads a file and asks the Board nothing:
+
+    [{"key": "held", "level": "bad", "on": true, "since": 1797960000000,
+      "taken_client": null}, ...]
+
+Every alarm is in it, on or off; "since" (milliseconds) and "taken_client"
+(the tool that handles it) are null when there is none. The file is replaced
+whole each time a report is accepted, so its own time is the list's age.
+--print leaves it alone.
 """
 import argparse
 import json
@@ -92,6 +110,7 @@ LABEL = "com.zyperos.board-report"
 HOME_COPY = "~/Library/Application Support/ZyperOS/board-report.py"
 # The Board's limits for a report (portal/src/machines.js)
 MAX_ROWS, MAX_PRS, MAX_TEXT, MAX_GATES, MAX_FLAKY = 100, 30, 200, 20, 5
+SESSION = re.compile(r"[A-Za-z0-9_-]{1,80}$")
 # Work folders are counted for changes this often: it reads every folder
 FOLDERS_EVERY = 1800
 PASSED = ("pass", "passed", "ok", "green", "true")
@@ -399,6 +418,13 @@ def train_of(cmd, conf):
     return {"name": name, "prs": seen[:MAX_PRS]}
 
 
+def owner_of(d):
+    """What a slot or a ticket says of its job: the session that started it
+    and the folder it runs in. Both empty in one made without those files."""
+    session = next((v for v in (read(os.path.join(d, f)) for f in ("host", "who")) if SESSION.match(v)), "")
+    return {"session": session, "cwd": read(os.path.join(d, "cwd"))}
+
+
 def collect_slots(conf, trains_conf, unnamed, now):
     """The build slots' lane and, from the same jobs, the trains' lane"""
     wrapper, make_vars = conf.get("wrapper"), tuple(conf.get("make_vars", MAKE_VARS))
@@ -408,7 +434,7 @@ def collect_slots(conf, trains_conf, unnamed, now):
         pid = read(os.path.join(d, "pid"))
         if not pid.isdigit() or not alive(pid):
             continue
-        j = held.setdefault(pid, {"what": read(os.path.join(d, "what")), "slots": 0, "since": now})
+        j = held.setdefault(pid, {"what": read(os.path.join(d, "what")), "slots": 0, "since": now, **owner_of(d)})
         j["slots"] += 1
         try:
             j["since"] = min(j["since"], os.path.getmtime(os.path.join(d, "pid")))
@@ -418,15 +444,18 @@ def collect_slots(conf, trains_conf, unnamed, now):
     q = path(conf["queue"]) if conf.get("queue") else ""
     if q and os.path.isdir(q):
         for t in os.listdir(q):
-            m = re.match(r"(\d+)\.(\d+)$", t)
-            if not m or not alive(m.group(2)) or m.group(2) in held:
+            m = re.match(r"(\d+)\.(?:(\d+)\.)?(\d+)$", t)
+            pid = m.group(3) if m else ""
+            if not m or not alive(pid) or pid in held:
                 continue
             n = read(os.path.join(q, t, "n"))
             try:
                 since = os.path.getmtime(os.path.join(q, t))
             except OSError:
                 since = now
-            tickets.append({"pid": m.group(2), "order": (int(m.group(1)), int(m.group(2))), "slots": int(n) if n.isdigit() and int(n) > 0 else 1, "since": since})
+            # The queue's own order: the first number, then the second
+            tickets.append({"pid": pid, "order": (int(m.group(1)), int(m.group(2) or pid), t), "lane": "first" if m.group(1) == "2" else "", "what": read(os.path.join(q, t, "what")),
+                            "slots": int(n) if n.isdigit() and int(n) > 0 else 1, "since": since, **owner_of(os.path.join(q, t))})
     tickets.sort(key=lambda t: t["order"])
     pids = list(held) + [t["pid"] for t in tickets]
     args = {p: argv_of(p) for p in pids}
@@ -440,24 +469,28 @@ def collect_slots(conf, trains_conf, unnamed, now):
         held = {p: j for p, j in held.items() if p in mine}
         tickets = [t for t in tickets if t["pid"] in mine]
         pids = [p for p in pids if p in mine]
-    cwds = folders(pids)
+    jobs = {**held, **{t["pid"]: t for t in tickets}}
+    cwds = folders([p for p in pids if not jobs[p]["cwd"]])
     running, waiting, rails_run, rails_wait = [], [], [], []
 
-    def row(pid, what, slots, since, into, rails):
+    def row(pid, what, slots, since, into, rails, more):
         full = cmds.get(pid, what)
-        who = job_name(cwds.get(pid, ""), unnamed)
+        who = job_name(jobs[pid]["cwd"] or cwds.get(pid, ""), unnamed)
         tr = train_of(full, trains_conf) or train_of(what, trains_conf)
         name = short_args(args[pid], wrapper, make_vars) if args.get(pid) else None
-        r = {"what": name or short_command(what, wrapper, make_vars), "who": who, "since": int(since * 1000), "slots": min(64, slots)}
+        r = {"what": name or short_command(what, wrapper, make_vars), "who": who, "since": int(since * 1000), "slots": min(64, slots), "session": jobs[pid]["session"], "folder": who, **more}
         if tr:
             r["what"] = ("merge train " + tr["name"]).strip()
-            rails.append({"what": ("Train " + tr["name"]).strip(), "who": who, "since": r["since"], "prs": tr["prs"]})
+            rails.append({"what": ("Train " + tr["name"]).strip(), "who": who, "since": r["since"], "prs": tr["prs"], "slots": r["slots"], "session": r["session"], "folder": who, **more})
+            # What holds a train that waits is the head of the queue, when that is another job
+            if into is waiting and waiting:
+                rails[-1]["held_by"] = {k: waiting[0][k] for k in ("what", "folder", "session", "since", "slots")}
         into.append(r)
 
     for pid, j in held.items():
-        row(pid, j["what"] or cmds.get(pid, ""), j["slots"], j["since"], running, rails_run)
-    for t in tickets:
-        row(t["pid"], cmds.get(t["pid"], ""), t["slots"], t["since"], waiting, rails_wait)
+        row(pid, j["what"] or cmds.get(pid, ""), j["slots"], j["since"], running, rails_run, {"lane": ""})
+    for i, t in enumerate(tickets):
+        row(t["pid"], cmds.get(t["pid"], "") or t["what"], t["slots"], t["since"], waiting, rails_wait, {"lane": t["lane"], "place": i + 1})
     busy = sum(r["slots"] for r in running)
     lane = {"name": conf.get("name", "Build slots"), "kind": "build", "slots": len(locks), "free": max(0, len(locks) - busy), "running": running, "waiting": waiting}
     lanes = [cut(lane)]
@@ -575,8 +608,9 @@ def send(conf, body):
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "zyperos-board-report"})
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return json.load(r).get("ok") is True
+        # The Board reads its line again before it answers, GitHub too when its kept read is old
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.load(r)
     except urllib.error.HTTPError as e:
         try:
             why = json.load(e).get("error", "")
@@ -585,6 +619,25 @@ def send(conf, body):
         sys.exit("board-report: the Board answered %d%s" % (e.code, ": " + why if why else ""))
     except (urllib.error.URLError, OSError, ValueError) as e:
         sys.exit("board-report: not sent: %s" % e)
+
+
+def keep_alarms(conf, answer):
+    """The Board's alarms, from its answer to an accepted report, in a file
+    beside the cache. Written aside and renamed, so a reader never finds a
+    part of it."""
+    alarms = answer.get("alarms")
+    if not isinstance(alarms, list):
+        return
+    d = os.path.dirname(path(conf.get("cache", CACHE)))
+    os.makedirs(d, exist_ok=True)
+    fd, aside = tempfile.mkstemp(dir=d, prefix=".alarms-", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as h:
+            json.dump(alarms, h, indent=1)
+        os.replace(aside, os.path.join(d, "alarms.json"))
+    except OSError:
+        os.unlink(aside)
+        raise
 
 
 def agent(config_file):
@@ -652,6 +705,20 @@ def self_test():
         for name, n in (("1797900000." + gone, "1"), ("2." + gone, "3"), ("junk", "1")):
             os.makedirs(os.path.join(q, name))
             open(os.path.join(q, name, "n"), "w").write(n)
+        # Three jobs that wait: an older priority ticket, a new one with its owner, and a timed train
+        more = []
+        for args in (["make", "old"], ["make", "new"], ["sh", "/x/train-g.sh"]):
+            more.append(subprocess.Popen(["/bin/sh", fake] + args, cwd=os.path.join(work, "sub")))
+        time.sleep(0.3)
+        pids = [str(p.pid) for p in more]
+        q2 = os.path.join(d, "live.queue")
+        host, own = "local_6d69abcd-0000-4000-8000-000000000001", "11111111-2222-4333-8444-555555555555"
+        for name, files in (("1797900000." + pids[2], {"n": "3", "host": "", "who": own, "cwd": work, "what": "sh /x/train-g.sh"}),
+                            ("2.1797900100." + pids[1], {"n": "2", "host": host, "who": own, "cwd": os.path.join(d, "main"), "what": "make new"}),
+                            ("2." + pids[0], {"n": "1"})):
+            os.makedirs(os.path.join(q2, name))
+            for f, v in files.items():
+                open(os.path.join(q2, name, f), "w").write(v)
         os.makedirs(os.path.join(d, "trains"))
         open(os.path.join(d, "trains", "train-g.prs"), "w").write("1101 1102\n")
         os.makedirs(os.path.join(d, "dev.lock"))
@@ -669,8 +736,18 @@ def self_test():
         out = report(conf)
         other = dict(conf, slots=dict(conf["slots"], wrapper=r"no-such-wrapper"))
         strangers = report(other)["lanes"][0]["running"]
-        holder.kill()
-        holder.wait()
+        line = report(dict(conf, slots=dict(conf["slots"], queue=q2)))["lanes"]
+        # The same queue with the older ticket gone, and a session that is not one
+        shutil.rmtree(os.path.join(q2, "2." + pids[0]))
+        open(os.path.join(q2, "2.1797900100." + pids[1], "host"), "w").write("not a session; $(x)")
+        for f, v in (("host", ""), ("who", own), ("cwd", work)):
+            open(os.path.join(locks[0], f), "w").write(v)
+        later = report(dict(conf, slots=dict(conf["slots"], queue=q2)))["lanes"]
+        shutil.rmtree(os.path.join(q2, "2.1797900100." + pids[1]))
+        alone = report(dict(conf, slots=dict(conf["slots"], queue=q2)))["lanes"]
+        for p in [holder] + more:
+            p.kill()
+            p.wait()
         build, rails, dev, free = out["lanes"]
         ok = [
             ("only the live pid's slots are reported, as one job", len(build["running"]) == 1 and build["running"][0]["slots"] == 3),
@@ -693,6 +770,26 @@ def self_test():
             ("and none when nothing says", train_of("sh /x/train-e.sh", conf["trains"]) == {"name": "e", "prs": []}),
             ("a job that is no train is none", train_of("make preflight", conf["trains"]) is None),
         ]
+        wait = line[0]["waiting"]
+        ok += [
+            ("the queue is in its own order: the priority lane, then by time, each with its place", [(w["what"], w["lane"], w["place"]) for w in wait] == [("make old", "first", 1), ("make new", "first", 2), ("merge train g", "", 3)]),
+            ("a job's session is its host's, else its own", [w["session"] for w in wait] == ["", host, own]),
+            ("its folder comes from its ticket, with no name for an unnamed one, else from the system", [w["folder"] for w in wait] == ["my-fix", "", "my-fix"]),
+            ("a train that waits says what holds it: the head of the queue", line[1]["waiting"][0]["held_by"] == {"what": "make old", "folder": "my-fix", "session": "", "since": wait[0]["since"], "slots": 1}),
+            ("and carries its own session, lane and place", [line[1]["waiting"][0][k] for k in ("session", "folder", "lane", "place", "slots")] == [own, "my-fix", "", 3, 3]),
+            ("a text that is no session is not sent, and the next file is read", later[0]["waiting"][0]["session"] == own),
+            ("a job that runs has its slot's session and folder, and no place", later[0]["running"][0]["session"] == own and later[0]["running"][0]["folder"] == "my-fix" and "place" not in later[0]["running"][0]),
+            ("a slot with no such files has no session", build["running"][0]["session"] == "" and build["running"][0]["folder"] == "my-fix"),
+            ("a train at the head of the queue is held by no ticket", "held_by" not in alone[1]["waiting"][0] and alone[1]["waiting"][0]["place"] == 1),
+            ("no path is in a job's new fields", "/Users/" not in json.dumps(line) and d not in json.dumps(line)),
+        ]
+        kept, alarms = os.path.join(d, "alarms.json"), [{"key": "held", "level": "bad", "on": True, "since": 1, "taken_client": None}]
+        ok.append(("reading the queues writes no alarms", not os.path.exists(kept)))
+        keep_alarms(conf, {"ok": True})
+        ok.append(("nor does an answer with none", not os.path.exists(kept)))
+        keep_alarms(conf, {"ok": True, "alarms": []})
+        keep_alarms(conf, {"ok": True, "alarms": alarms})
+        ok.append(("the answer's alarms are kept beside the cache, whole, with nothing left aside", json.load(open(kept)) == alarms and not [f for f in os.listdir(d) if f.startswith(".alarms-")]))
         mine = argv_of(os.getpid())
         ok.append(("this process's arguments are read whole from the system", mine is not None and mine[-1] == "--self-test" and os.path.basename(mine[-2]) == "board-report.py"))
         ok.append(("a job is named from its arguments, past the wrapper", short_args(["/bin/sh", "/x/heavy-lock.sh", "--slots", "2", "--say", "sh", "-c", "echo \"started $(date +%T)\"; make preflight X='a b' check"], r"heavy-lock\.sh") == "make preflight"))
@@ -764,7 +861,14 @@ def main():
     if a.show:
         print(json.dumps(body, indent=1))
         return 0
-    return 0 if send(conf, body) else 1
+    answer = send(conf, body)
+    if not isinstance(answer, dict) or answer.get("ok") is not True:
+        return 1
+    try:
+        keep_alarms(conf, answer)
+    except OSError as e:
+        sys.exit("board-report: sent, but its alarms are not kept: %s" % e)
+    return 0
 
 
 if __name__ == "__main__":
