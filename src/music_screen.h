@@ -27,6 +27,9 @@ mp4_exit music_lyrics(app *a);
  * and written beside each song (src/lyrrun.h), behind a panel that counts
  * them; B stops it */
 void music_lyrics_get(app *a);
+/* MENU > Downloads' Music row: Album Art and Get Lyrics in a list, each
+ * its own run (DESIGN.md 11.53) */
+void music_downloads(app *a);
 /* Y on Now Playing: the song that plays, a favorite or no longer one */
 void music_fav_now(void);
 /* Each poll (mp4_poll): a song that started is put in the record of what was

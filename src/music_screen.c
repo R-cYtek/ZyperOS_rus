@@ -2032,6 +2032,33 @@ void music_lyrics_get(app *a)
 	memset(&a->in, 0, sizeof a->in);
 }
 
+/* MENU > Downloads' Music row: the two runs that get what MP4's songs lack */
+static int music_dl_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	const bool net = net_online();
+
+	(void)ctx;
+	(void)max;
+	*heading = T(S_DOWNLOADS_MUSIC);
+	rows[0] = (menu_row){ T(S_SYSMENU_MP4_ART), net ? NULL : MSG_NEEDS_WIFI, net };
+	rows[1] = (menu_row){ T(S_SYSMENU_MP4_LYRICS), net ? NULL : MSG_NEEDS_WIFI, net };
+	return 2;
+}
+
+static menu_result music_dl_key(app *a, void *ctx, in_button key, int sel)
+{
+	(void)ctx;
+	if (key != IN_ACCEPT) return MENU_STAY;
+	if (sel == 0) album_art_screen(a);
+	else if (sel == 1) music_lyrics_get(a);
+	return MENU_STAY;
+}
+
+void music_downloads(app *a)
+{
+	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a) }, music_dl_build, music_dl_key, NULL);
+}
+
 /* ---- the Library --------------------------------------------------------------------- */
 
 typedef enum { LIB_NOW, LIB_LISTS, LIB_ARTISTS, LIB_ALBUMS, LIB_SONGS, LIB_BOOKS, LIB_VIDEOS, LIB_SEARCH, LIB_SHUFFLE,

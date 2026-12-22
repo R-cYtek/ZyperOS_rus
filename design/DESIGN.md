@@ -8303,6 +8303,18 @@ body, one line over the keys, the keys. A console's menu has the same page
 for that console alone where Box Art was (its row is **Downloads**, its
 value the console's count), its name as the heading.
 
+**Music, the hub's last row** (a note), on a card with songs: no kind of the
+page, since its downloads are of songs and not of games, so it has no
+value, no switch (Left, Right and Y deny) and no system. A opens a list of
+MP4's own two runs, **Album Art** and **Get Lyrics** (11.88), each saying
+"Needs Wi-Fi" with none; over the keys the row says what it gets ("Album
+covers and lyrics for your songs"), and its keys are A Open, START Settings,
+B Close. Under Download and its rule the page holds five rows (more on a
+taller canvas): with Music there are six, so those rows go by as a list's
+do, the mark of more (`ds_more`, **text-dim**) on the rule while a row is
+above them and under the last row while one is below, and the line over the
+keys keeps its place. A card with no music has the five kinds as before.
+
 **The hub.** A list in rows DS_LINE_MENU tall on the ground, the focus fill
 (**accent**, **radius-row**) gliding over **quick**: **Download**, a rule,
 then each kind with its mark - **Covers** (a cover), **Videos** (a screen and

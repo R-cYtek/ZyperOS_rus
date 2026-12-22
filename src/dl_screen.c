@@ -17,6 +17,8 @@
 #include "media_screen.h"
 #include "mediatex.h"
 #include "menu_pick.h"
+#include "mp4lib.h"
+#include "music_screen.h"
 #include "net.h"
 #include "panel.h"         /* step_sound */
 #include "cardgen.h"
@@ -811,14 +813,56 @@ static void sub_of(dl_view *v, int only, char *out, size_t n, ui_glyph *mark)
 	about_time(pl.secs, out, n);
 }
 
+/* The page's rows: Download, the kinds, and on a card with music a Music
+ * row under them, which opens MP4's own two runs (Album Art, Get Lyrics):
+ * they are of songs, not of games, so no kind, no system and no count here
+ * is theirs (DESIGN.md 11.53).
+ *
+ * Under Download and its rule the page has room for HUB_SHOWN rows, the
+ * five kinds: with Music they are six, and the rows under the rule go by
+ * as a list's do (`win`, the first of them shown), the marks of more over
+ * and under them, so the line over the keys keeps its place. */
+#define HUB_MUSIC (1 + DLK_KINDS)
+#define HUB_SHOWN (DLK_KINDS + canvas_more_h() / DL_ROW)
+
+static bool hub_music(void)
+{
+	return ml_count_kind(&g_mp4, ML_MUSIC) > 0;
+}
+
+static int hub_rows(void)
+{
+	return 1 + DLK_KINDS + (hub_music() ? 1 : 0);
+}
+
+/* The window on the row under the cursor; on Download, at its top */
+static void hub_window(dl_frame *f)
+{
+	const int under = hub_rows() - 1, shown = HUB_SHOWN < under ? HUB_SHOWN : under;
+	const int k = f->sel - 1;
+
+	if (f->sel <= 0) { f->win = 0; return; }
+	if (k < f->win) f->win = k;
+	if (k >= f->win + shown) f->win = k - shown + 1;
+	if (f->win > under - shown) f->win = under - shown;
+	if (f->win < 0) f->win = 0;
+}
+
+/* Where the row `sel` is drawn, the window as it stands */
+static int hub_row_y(const dl_frame *f, int sel)
+{
+	return DS_PAGE_BODY_Y + (sel > 0 ? (sel - f->win) * DL_ROW + DL_RULE_H : 0);
+}
+
 static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 {
 	app *a = v->a;
 	ds_page_frame pf = page_top(a, 1.0f);
-	dl_row rows[1 + DLK_KINDS];
+	dl_row all[2 + DLK_KINDS], rows[2 + DLK_KINDS];
 	char vals[1 + DLK_KINDS][96], sub[96], line[192];
 	ui_glyph mark;
-	int k, sel = f->sel;
+	int k, sel = f->sel, n = 0;
+	const int total = hub_rows(), under = total - 1, shown = HUB_SHOWN < under ? HUB_SHOWN : under;
 
 	sub_of(v, -1, sub, sizeof sub, &mark);
 	ds_page_head(a->r, &pf, DS_HEAD_SUB, page_title(v), sub, mark, now);
@@ -837,15 +881,33 @@ static void hub_draw(dl_view *v, dl_frame *f, unsigned now)
 		return;
 	}
 	download_value(v->c, vals[0], sizeof vals[0]);
-	rows[0] = (dl_row){ UI_GLYPH_COUNT, T(S_RADL_KEY_DOWNLOAD), vals[0], false };
+	all[0] = (dl_row){ UI_GLYPH_COUNT, T(S_RADL_KEY_DOWNLOAD), vals[0], false };
 	for (k = 0; k < DLK_KINDS; k++) {
 		kind_value(v->c, (dl_kind)k, vals[1 + k], sizeof vals[0]);
-		rows[1 + k] = (dl_row){ KIND_MARK[k], kind_name((dl_kind)k), vals[1 + k],
-		                        v->c && !strcmp(vals[1 + k], T(S_SCRAPER_OFF)) };
+		all[1 + k] = (dl_row){ KIND_MARK[k], kind_name((dl_kind)k), vals[1 + k],
+		                       v->c && !strcmp(vals[1 + k], T(S_SCRAPER_OFF)) };
 	}
-	rows_draw(v, f, rows, 1 + DLK_KINDS, 0, pf.body_y, sel, now);
+	all[HUB_MUSIC] = (dl_row){ UI_GLYPH_NOTE, T(S_DOWNLOADS_MUSIC), "", false };
+	/* Download, then the rows under the rule that the window shows */
+	hub_window(f);
+	rows[n++] = all[0];
+	for (k = 0; k < shown; k++) rows[n++] = all[1 + f->win + k];
+	rows_draw(v, f, rows, n, 0, pf.body_y, sel > 0 ? sel - f->win : sel, now);
+	if (f->win > 0)
+		ds_more(a->r, ZYPEROS_SCREEN_W / 2.0f, (float)(pf.body_y + DL_ROW + (DL_RULE_H - DS_MORE_H) / 2), true, UI_TEXT_DIM);
+	if (f->win + shown < under)
+		ds_more(a->r, ZYPEROS_SCREEN_W / 2.0f, (float)(pf.body_y + DL_ROW + DL_RULE_H + shown * DL_ROW + 4), false, UI_TEXT_DIM);
 	/* Over the keys: why it cannot, the room a download takes, or where the
 	 * kind under the cursor comes from */
+	if (sel == HUB_MUSIC) {
+		const char *K[3] = { "A", "START", "B" };
+		const char *W[3] = { T(S_DOWNLOADS_KEY_OPEN), T(S_HOME_SETTINGS), T(S_SCRAPER_KEY_CLOSE) };
+		ds_line_item it = { UI_GLYPH_NOTE, T(S_DOWNLOADS_MUSIC_FACTS), DS_TONE_INFO };
+
+		ds_page_line(a->r, &pf, &it, 1);
+		foot(v, &pf, K, W, 3);
+		return;
+	}
 	if (v->c && !online()) {
 		ds_line_item it = { UI_GLYPH_COUNT, no_net_line(), DS_TONE_INFO };
 
@@ -2858,11 +2920,6 @@ static bool move_list(app *a, int *sel, int n, bool rep_up, bool rep_dn)
 	return true;
 }
 
-static int hub_row_y(int sel)
-{
-	return DS_PAGE_BODY_Y + sel * DL_ROW + (sel > 0 ? DL_RULE_H : 0);
-}
-
 static void open_run(dl_view *v)
 {
 	push(v, V_RUN);
@@ -2919,7 +2976,7 @@ static void hub_keys(dl_view *v, dl_frame *f, unsigned now)
 {
 	app *a = v->a;
 	bool up = in_repeat(&a->in, IN_UP), dn = in_repeat(&a->in, IN_DOWN);
-	int from = f->sel;
+	const int from_y = hub_row_y(f, f->sel);
 
 	if (no_games(v)) {
 		/* nothing to get yet: START (Settings) and B alone */
@@ -2933,7 +2990,26 @@ static void hub_keys(dl_view *v, dl_frame *f, unsigned now)
 		}
 		return;
 	}
-	if ((up || dn) && move_list(a, &f->sel, 1 + DLK_KINDS, up, dn)) glide(f, a, hub_row_y(from), now);
+	if ((up || dn) && move_list(a, &f->sel, hub_rows(), up, dn)) {
+		/* The fill from where it was: a row the window brings in is under
+		 * it already */
+		hub_window(f);
+		glide(f, a, from_y, now);
+	}
+	if (f->sel == HUB_MUSIC) {
+		/* The Music row: A opens its two runs; no switch and no systems */
+		if (a->in.pressed[IN_ACCEPT]) {
+			uisound_play(DS_SOUND_ACCEPT);
+			music_downloads(a);
+		} else if (a->in.pressed[IN_START]) {
+			uisound_play(DS_SOUND_ACCEPT);
+			settings(v);
+			dl_count_again(a, v->only);
+		} else if (a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT] || a->in.pressed[IN_Y]) {
+			uisound_play(DS_SOUND_DENY);
+		}
+		return;
+	}
 	if ((a->in.pressed[IN_LEFT] || a->in.pressed[IN_RIGHT]) && f->sel > 0) {
 		dl_kind k = (dl_kind)(f->sel - 1);
 
@@ -3840,6 +3916,7 @@ void downloads_shot(app *a)
 	push(&v, V_HUB);
 	if (st == 6 || st == 7) top_of(&v)->sel = 1;
 	if (st == 25) top_of(&v)->sel = 1 + DLK_NAMES;
+	if (st == 40 && hub_music()) top_of(&v)->sel = HUB_MUSIC;   /* the cursor on the Music row */
 	if (st == 21) snprintf(v.only, sizeof v.only, "SNES");
 	if (st == 8 || st == 9 || st == 10 || st == 23 || st == 26) {
 		push(&v, V_KIND);

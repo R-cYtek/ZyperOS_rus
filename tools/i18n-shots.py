@@ -630,6 +630,9 @@ EXTRA = {
     # stopped, On the Card, RetroAchievements' account, a console's page,
     # Videos for and Cheats' page
     "downloads": ("demo", "PS1", ["--downloads", "0"]),
+    # its Music row under the cursor, on a card with songs: the rows under Download gone up by one
+    # (Covers out, the mark of more over them), what the row gets over the keys
+    "downloads-music": ("demo", "PS1", ["--downloads", "40"]),
     "downloads-running": ("demo", "PS1", ["--downloads", "1"]),
     "downloads-done": ("demo", "PS1", ["--downloads", "2"]),
     "downloads-offline": ("demo", "PS1", ["--downloads", "3"]),
