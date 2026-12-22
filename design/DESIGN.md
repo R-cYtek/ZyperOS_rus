@@ -10404,8 +10404,16 @@ resumed: it was not heard.
 
 - **Kept** in one row of the handheld's database, `mp4.resume`, beside a
   book's and a video's places: playing or paused, the queue (an album's,
-  a book's or a series' files, or Shuffle All's), the second, the file by
-  its path on the card, so a file added later moves nothing.
+  a book's or a series' files, Shuffle All's, or a list), the second, the
+  file by its path on the card, so a file added later moves nothing.
+- **A list** - a playlist, an artist's songs, what Search found, Menu
+  Music's folder, an album with a song put in or taken out - is a queue
+  that names no one album and is not every song. Its songs are kept beside
+  the row in a file of their own, `Music/.media/resume-queue` (the
+  hand-over's format, src/mp4hand.h: the songs, their order, the mode),
+  written when the list starts and when it changes, and the start plays
+  that list again from its song. With the file gone, the song's album
+  comes back.
 - **Written** as a book's place is, by the same calls (book_keep): when a
   queue starts, when its file changes, when it pauses or plays, every 30 s
   of playing, and at once when the launcher powers off or restarts - so a
@@ -13375,7 +13383,14 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   then the card's own by name, then **New Playlist**; each with how many
   songs it has. A playlist opens as an album's page does, "Playlist" where
   the artist stands; one with no songs says "No songs yet" in its rows'
-  place.
+  place, its mark on a tile where a cover would be. On a playlist's page a
+  song's More has **Move Up** and **Move Down** (where a song is over or
+  under it), and the cursor goes with the song. X on one of the card's own
+  playlists opens a list under its name, **Rename Playlist** (the keyboard,
+  its name in it) and **Delete Playlist**, which asks first ("Delete Road
+  Trip? Its songs stay on the card.", Cancel under the cursor) and takes
+  the file away, never a song; the lists ZyperOS keeps, the favorites and
+  Menu Music have no X.
 - **Up Next** (`Now Playing / Up Next`): the song that plays, then the songs
   that will, each with its cover and who it is by.
 

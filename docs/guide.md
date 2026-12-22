@@ -2656,6 +2656,9 @@ row for them, and one with no music at all opens on their shelf as before).
 - **Playlists** has **Favorites**, three lists ZyperOS keeps by itself
   (**Recently Added**, **Recently Played**, **Most Played**, fifty songs
   each), your own playlists, and **New Playlist**, which asks for a name.
+  **X** on one of your own playlists renames or deletes it (its songs stay
+  on the card), and on a playlist's page a song's More has **Move Up** and
+  **Move Down**.
   With songs in the card's **Menu Music** folder, a **Menu Music** row plays
   them here too, so they need not be on the card twice.
 - **Artists** lists who the card's albums are by. An artist opens **All

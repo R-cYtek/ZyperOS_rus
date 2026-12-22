@@ -26,6 +26,7 @@
 #include "app.h"
 #include "bgm.h"
 #include "aout_route.h"   /* mp4_screen_poll */
+#include "confirmq.h"
 #include "design.h"
 #include "ds/glyph.h"
 #include "ds/layout.h"
@@ -639,8 +640,12 @@ static int song_at(const ms_lib *m, const char *path)
 
 static mp4_exit artist_page(app *a, int artist);
 
-typedef enum { MORE_NEXT, MORE_ADD, MORE_ADDTO, MORE_FAV, MORE_UNLIST, MORE_ARTIST, MORE_ALBUM, MORE_MODE, MORE_SLEEP,
-               MORE_IDS } more_id;
+typedef enum { MORE_NEXT, MORE_ADD, MORE_ADDTO, MORE_FAV, MORE_UNLIST, MORE_UP, MORE_DOWN, MORE_ARTIST, MORE_ALBUM,
+               MORE_MODE, MORE_SLEEP, MORE_IDS } more_id;
+
+/* A song moved in its playlist by its More (Move Up, Move Down): how many
+ * places, for the page's cursor to go with it */
+static int g_more_moved;
 
 /* The play modes' names, in muq_mode's order (More's Mode row) */
 static const str_id MODE_NAME[MUQ_MODES] = { S_MP4_MODE_ORDER, S_MP4_MODE_ALL, S_MP4_MODE_ONE, S_MP4_MODE_SHUFFLE };
@@ -661,8 +666,8 @@ typedef struct {
 static int more_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	static const str_id NAME[MORE_IDS] = {
-		S_MP4_MORE_NEXT, S_MP4_MORE_ADD, S_MP4_MORE_ADDTO, S_MP4_MORE_FAV, S_MP4_MORE_UNLIST, S_MP4_MORE_ARTIST,
-		S_MP4_MORE_ALBUM, S_MP4_HINT_MODE, S_MP4_SLEEP,
+		S_MP4_MORE_NEXT, S_MP4_MORE_ADD, S_MP4_MORE_ADDTO, S_MP4_MORE_FAV, S_MP4_MORE_UNLIST, S_MP4_MORE_UP,
+		S_MP4_MORE_DOWN, S_MP4_MORE_ARTIST, S_MP4_MORE_ALBUM, S_MP4_HINT_MODE, S_MP4_SLEEP,
 	};
 	more_ctx *c = ctx;
 	int i;
@@ -709,6 +714,16 @@ static bool more_fill(more_ctx *c, const ms_lib *m, const char *path, bool now)
 		c->id[c->n++] = MORE_FAV;
 		/* On a playlist's own page; the favorites' is Remove Favorite, above */
 		if (c->in_list && strcmp(c->in_list, PL_FAVORITES)) c->id[c->n++] = MORE_UNLIST;
+		/* ...and its place in the list, the favorites' too: up where a
+		 * song is over it, down where one is under it */
+		if (c->in_list) {
+			pl_list l;
+			int at = pl_read(g_mp4_root, c->in_list, &l) ? pl_find(&l, path) : -1;
+
+			if (at > 0) c->id[c->n++] = MORE_UP;
+			if (at >= 0 && at < l.n - 1) c->id[c->n++] = MORE_DOWN;
+			pl_free(&l);
+		}
 		if (artist_of_song(m, song) >= 0) c->id[c->n++] = MORE_ARTIST;
 		c->id[c->n++] = MORE_ALBUM;
 	} else {
@@ -843,6 +858,22 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 		pl_free(&l);
 		return MP4_BACK;
 	}
+	case MORE_UP:
+	case MORE_DOWN: {
+		const int d = c.id[c.picked] == MORE_UP ? -1 : 1;
+		pl_list l;
+
+		if (pl_read(g_mp4_root, in_list, &l)) {
+			const int at = pl_find(&l, c.path);
+
+			if (pl_move(&l, at, at + d) && pl_write(g_mp4_root, in_list, &l)) {
+				g_more_moved = d;
+				uisound_play(DS_SOUND_MOVE);
+			}
+		}
+		pl_free(&l);
+		return MP4_BACK;
+	}
 	case MORE_ARTIST: return artist_page(a, artist_of_song(m, song));
 	case MORE_ALBUM:  return music_album_page(a, m->songs[song].album);
 	default: break;
@@ -853,8 +884,13 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 /* X on a page's song: its More, and how the page goes on */
 static bool more_on_page(app *a, mpage *p, const char *path, const char *in_list, mp4_exit *how)
 {
-	mp4_exit got = more_run(a, path, false, in_list, page_under, p);
+	mp4_exit got;
 
+	g_more_moved = 0;
+	got = more_run(a, path, false, in_list, page_under, p);
+	/* The cursor with the song that moved */
+	if (g_more_moved && p->cursor + g_more_moved >= 0) p->cursor += g_more_moved;
+	g_more_moved = 0;
 	return after(a, got, how);
 }
 
@@ -1583,12 +1619,86 @@ static bool lists_accept(app *a, mpage *p, mp4_exit *how)
 	return after(a, got, how);
 }
 
+/* X on one of the card's own playlists: Rename Playlist and Delete
+ * Playlist, in a list under its name. The ones ZyperOS keeps by itself,
+ * the favorites and Menu Music have neither. */
+static bool lists_own(const mpage *p)
+{
+	const lists_ctx *c = p->ctx;
+
+	return p->cursor >= KL_KEPT && p->cursor < KL_KEPT + c->n;
+}
+
+static int lists_hints(mpage *p, key_hint *h)
+{
+	int n = open_hints(p, h);
+
+	if (lists_own(p)) h[n++] = (key_hint){ "X", T(S_MP4_HINT_MORE) };
+	return n;
+}
+
+typedef struct { const char *name; int picked; } pl_more;
+
+static int pl_more_build(void *ctx, menu_row *rows, int max, const char **heading)
+{
+	pl_more *x = ctx;
+
+	(void)max;
+	*heading = x->name;
+	rows[0] = (menu_row){ T(S_MP4_PL_RENAME), NULL, true };
+	rows[1] = (menu_row){ T(S_MP4_PL_DELETE), NULL, true };
+	return 2;
+}
+
+static menu_result pl_more_key(app *a, void *ctx, in_button key, int sel)
+{
+	pl_more *x = ctx;
+
+	(void)a;
+	if (key == IN_X) return MENU_DONE;
+	if (key != IN_ACCEPT || sel < 0 || sel > 1) return MENU_STAY;
+	x->picked = sel;
+	return MENU_DONE;
+}
+
+static bool lists_x(app *a, mpage *p, mp4_exit *how)
+{
+	lists_ctx *c = p->ctx;
+	char name[PL_NAME], to[PL_NAME], q[PL_NAME + 200], *end;
+	pl_more x = { .picked = -1 };
+
+	if (!lists_own(p)) return false;
+	/* Its own copy: the page's names are read again under the panels */
+	snprintf(name, sizeof name, "%s", c->names[p->cursor - KL_KEPT]);
+	x.name = name;
+	menu_run(a, &(menu_style){ .accent = ZYPEROS_ACCENT, .fixed_w = menu_std_width(a) }, pl_more_build, pl_more_key, &x);
+	if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
+	c->fresh = false;
+	if (x.picked == 0) {
+		for (;;) {
+			snprintf(to, sizeof to, "%s", name);
+			if (keyboard_prompt(a, T(S_MP4_PL_RENAME), to, PL_NAME - (int)sizeof PL_EXT) != KB_ACCEPT) break;
+			for (end = to + strlen(to); end > to && end[-1] == ' '; ) *--end = '\0';
+			/* The same name: nothing to do. A name a file cannot have, or
+			 * one a playlist has: said, and asked again */
+			if (!strcmp(to, name) || pl_rename(g_mp4_root, name, to)) break;
+			if (!result_message(a, T(S_MP4_PL_RENAME), T(S_MP4_PL_NAME_BAD)) && !a->running) break;
+		}
+	} else if (x.picked == 1) {
+		cq_text(CQ_PLAYLIST_DELETE, q, sizeof q, name);
+		if (confirm_ask(a, CQ_PLAYLIST_DELETE, q) && a->running) pl_delete(g_mp4_root, name);
+	}
+	if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
+	c->fresh = false;
+	return false;
+}
+
 static mp4_exit playlists_page(app *a)
 {
 	static lists_ctx c;
 	mpage p = {
 		.ctx = &c, .count = lists_count, .name_of = lists_name_of, .end_of = lists_end_of, .lead = lists_lead,
-		.layout = layout_wide, .hints = open_hints, .accept = lists_accept,
+		.layout = layout_wide, .hints = lists_hints, .accept = lists_accept, .x_key = lists_x,
 		.row_h = DS_LIST_ROW, .lead_w = DS_ROWS_THUMB + DS_ROWS_LEAD_GAP,
 	};
 
@@ -2457,7 +2567,10 @@ static void more_shot(app *a, int kind, int turn)
 	g_shot_row = 0;
 	music_album_page(a, 0);
 	ui_scrim(a->r, 0);
-	menu_draw(a, heading, rows, n, kind == 1 ? n - 1 : 0, menu_std_width(a), ZYPEROS_ACCENT);
+	/* On a playlist's page `turn` is the cursor's row, so the rows under
+	 * the fold (Move Down) come into the list */
+	menu_draw(a, heading, rows, n, kind == 1 ? n - 1 : kind == 2 && turn < n ? turn : 0, menu_std_width(a),
+	          ZYPEROS_ACCENT);
 }
 
 void music_shot(app *a, const char *page, int arg, int row)
@@ -2479,6 +2592,19 @@ void music_shot(app *a, const char *page, int arg, int row)
 	else if (!strcmp(page, "artist") && m && arg < m->nartists) artist_page(a, arg);
 	else if (!strcmp(page, "album")) music_album_page(a, arg);
 	else if (!strcmp(page, "more")) more_shot(a, arg, row);
+	else if (!strcmp(page, "playlist-more")) {
+		/* X on one of the card's own playlists: its Rename and Delete,
+		 * over the playlists */
+		pl_more x = { .name = "Road Trip" };
+		menu_row rows[2];
+		const char *heading = "";
+		int n = pl_more_build(&x, rows, 2, &heading);
+
+		g_shot_row = KL_KEPT;
+		playlists_page(a);
+		ui_scrim(a->r, 0);
+		menu_draw(a, heading, rows, n, 0, menu_std_width(a), ZYPEROS_ACCENT);
+	}
 	else if (!strcmp(page, "playlist") && m) {
 		/* A list ZyperOS keeps (0 the favorites ... 3 the most played), or
 		 * from 4 the card's own, by name */
