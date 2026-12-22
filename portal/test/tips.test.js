@@ -147,6 +147,8 @@ describe("the thank-you page is the payer's alone", () => {
   it("has an address of its own, without the Board's bar, and comes back to it after a language pick", async () => {
     const x = await (await call(T)).text();
     expect(x).not.toContain('class="bbar"');
+    expect(x).not.toContain('data-site-link="Board" aria-current');
+    expect(await (await call("/board")).text()).toContain('data-site-link="Board" aria-current');
     expect(x).toContain(`name="return" value="${T}"`);
     const l = await call("/board/lang", { method: "POST", form: { l: "fr", return: T } });
     expect(l.headers.get("location")).toBe(T);

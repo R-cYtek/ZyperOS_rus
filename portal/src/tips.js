@@ -134,7 +134,7 @@ ${f.role !== undefined ? html`<p class="err" role="alert">${tr("Write a name to 
 <ul class="checks tipchecks"><li><input type="checkbox" id="ts" name="show" value="1"${f.role !== undefined ? " checked" : ""}><label for="ts">${tr("Show my name, my words and {amount} on the tip page", { amount: money(tip) })}</label></li>
 ${f.offer ? html`<li><input type="checkbox" id="tr" name="role" value="1"${f.role ? " checked" : ""}><label for="tr">${tr("Give me the Treat Giver role on Discord")}</label></li>` : ""}</ul>
 <button class="btn pri full">${tr("Send")}</button>
-<p class="small">${tr("Leave both unchecked and your tip stays private.")}</p></form>`);
+<p class="small">${tr("If you check nothing, your tip stays private.")}</p></form>`);
 
 // Sent once: the update asks that nobody answered before
 export async function sendThanks(req, env) {

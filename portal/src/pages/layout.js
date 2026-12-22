@@ -100,7 +100,7 @@ export function page({ title, body, status = 200, headers = {}, person, descript
 <link rel="stylesheet" href="${"/board/board.css?v=" + ASSET_V.css}">
 </head>
 <body>
-${raw(siteHeader(code))}
+${raw(board ? siteHeader(code) : siteHeader(code).replace(' aria-current="page"', ""))}
 ${board ? html`<div class="wrap0">${bar(person, crumb)}</div>` : ""}
 <main class="wrap">${body}</main>
 <footer class="wrap foot"><span><a href="/board/developers">${tr("For developers")}</a> · <a href="/board/privacy">${tr("Privacy")}</a> · <a href="https://github.com/tarikbc/ZyperOS">${tr("Code")}</a></span></footer>
