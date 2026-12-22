@@ -42,7 +42,9 @@ Setup, once:
       "gauges": {"disk": "/", "repo": "~/src/ZyperOS"},
       "gates": {"records": "~/Library/Caches/ZyperOS/merge-train",
                 "failures": "~/Library/Caches/ZyperOS/merge-train/failures.tsv",
-                "days": 7}
+                "days": 7},
+      "sessions": {"dir": "~/Library/Caches/ZyperOS/sessions",
+                   "apps": [{"match": "/Application Support/Claude/", "name": "Claude"}]}
     }
 
 Every part is optional: a part left out, or whose folder is not there, is not
@@ -90,6 +92,17 @@ reported. What each part reads:
            first line starts with the check's name and a colon, or that
            says in one sentence that the check failed. With no repository,
            or when git does not answer, every failure counts.
+  sessions The state files that tools/session-state.py writes, one for each
+           Claude Code session that works on ZyperOS, in "dir" (the folder
+           above when it is not there). Sent of each: its ids, its folder's
+           name, branch, title, model and state, its last status text, its
+           open question with the answers, and which app runs it: the first
+           of "apps" whose "match" fits the path of its program. In its
+           texts the home folder is ~ and what looks like a key is left out.
+           Its transcript's place, its whole path and its process are not
+           sent. A session whose process is gone without its end is said to
+           be gone. One that ended or is gone is sent for a day; its file is
+           deleted after a week. At most 60 are sent, those that wait first.
 
 A job's name is the work folder it runs in (a folder listed in "unnamed", the
 main checkout, gives none). Of its command only the safe words are sent: the
@@ -157,6 +170,13 @@ WHY = ("contributor", "urgent", "release")
 FOLDERS_EVERY = 1800
 FOLDERS_BUDGET = 5
 ORDER_TIMEOUT = 5
+# The state files of the sessions on this machine (tools/session-state.py)
+SESSIONS = "~/Library/Caches/ZyperOS/sessions"
+MAX_SESSIONS, SESSION_SENT, SESSION_KEPT = 60, 86400, 7 * 86400
+SESSION_FILE = re.compile(r"[A-Za-z0-9_-]{8,80}\.json$")
+LIVE_STATES = ("working", "waits", "idle")
+LIVE_WHY = ("turn", "question", "permission", "form", "answer", "turn_end", "start", "error")
+END_WHY = ("clear", "resume", "logout", "prompt_input_exit", "bypass_permissions_disabled", "other", "end")
 PASSED = ("pass", "passed", "ok", "green", "true")
 # A commit that says so names a check it mends. Commits this many days older
 # than the failures counted are read too: a fix can wait long for its merge
@@ -794,6 +814,109 @@ def collect_gates(conf, now, cache):
     return gates, flaky
 
 
+def utc(v):
+    """A time of a state file (ISO, UTC) in seconds, or None"""
+    try:
+        return datetime.datetime.strptime(v, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def said_text(v, most):
+    """A session's own words as one line, cut, with nothing of this machine:
+    its home folder is ~, and what looks like a key is left out"""
+    v = " ".join(v.split()) if isinstance(v, str) else ""
+    v = v.replace(os.path.expanduser("~"), "~")
+    v = re.sub(r"[A-Za-z0-9_]{16,}", lambda m: "\u2026" if keylike(m.group(0)) else m.group(0), v)
+    return v if len(v) <= most else v[:most - 1].rstrip() + "\u2026"
+
+
+def programs(pids):
+    """Each live pid's age in seconds and its program's path"""
+    out = {}
+    if pids:
+        for line in sh(["ps", "-o", "pid=,etime=,comm=", "-p", ",".join(pids)]).splitlines():
+            m = re.match(r"\s*(\d+)\s+(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)\s+(.*)$", line)
+            if m:
+                d, h, mins, s = (int(x or 0) for x in m.groups()[1:5])
+                out[m.group(1)] = (((d * 24 + h) * 60 + mins) * 60 + s, m.group(6))
+    return out
+
+
+def session_files(d):
+    """Every whole state file of the folder: (its path, what it holds)"""
+    out = []
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not SESSION_FILE.match(f):
+            continue
+        try:
+            with open(os.path.join(d, f), encoding="utf-8") as h:
+                s = json.load(h)
+        except (OSError, ValueError):
+            continue
+        if isinstance(s, dict) and s.get("session") == f[:-5] and isinstance(s.get("pid"), int) and all(utc(s.get(k)) for k in ("since", "seen", "started")) \
+                and (s.get("state") == "ended" or (s.get("state") in LIVE_STATES and s.get("why") in LIVE_WHY)):
+            out.append((os.path.join(d, f), s))
+    return out
+
+
+def running(files):
+    """{session: its program's path} of the sessions whose process still runs.
+    A process that began after its session's last word is another one, that
+    was given the same number"""
+    now, up, out = time.time(), programs(sorted({str(s["pid"]) for _, s in files})), {}
+    for _, s in files:
+        p = str(s["pid"])
+        if p in up:
+            if now - up[p][0] <= utc(s["seen"]) + 5:
+                out[s["session"]] = up[p][1]
+        elif not up and alive(p):
+            # The system did not answer: what is known is that the number is in use
+            out[s["session"]] = ""
+    return out
+
+
+def collect_sessions(conf, unnamed, now):
+    """The sessions of this machine, or None with no folder of state files"""
+    d = path(conf.get("dir") or SESSIONS)
+    if not os.path.isdir(d):
+        return None
+    files = session_files(d)
+    up, out = running(files), []
+    text = lambda v: v if isinstance(v, str) else ""
+    whole = lambda v: v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 100000 else 0
+    for _, s in files:
+        state, why, program = s["state"], s.get("why"), up.get(s["session"])
+        if state == "ended":
+            why = why if why in END_WHY else "other"
+        elif program is None:
+            state, why = "gone", state
+        if state in ("ended", "gone") and now - utc(s["seen"]) > SESSION_SENT:
+            continue
+        app = next((a["name"] for a in conf.get("apps", []) if program and re.search(a["match"], program)), "")
+        answers = s.get("answers") if isinstance(s.get("answers"), list) else []
+        out.append({"session": s["session"], "host": text(s.get("host")) if SESSION.match(text(s.get("host"))) else "", "folder": job_name(text(s.get("cwd")), unnamed),
+                    "branch": text(s.get("branch"))[:120], "title": said_text(s.get("title"), 120), "model": said_text(s.get("model"), 60), "app": app[:40],
+                    "state": state, "why": why, "since": s["since"], "seen": s["seen"], "started": s["started"], "turns": whole(s.get("turns")), "recap": said_text(s.get("recap"), 400),
+                    "ask": said_text(s.get("ask"), 200), "answers": [a for a in (said_text(a, 40) for a in answers) if a][:4],
+                    "blocked": s.get("blocked") is True, "background": whole(s.get("background"))})
+    out.sort(key=lambda s: s["seen"], reverse=True)
+    out.sort(key=lambda s: s["state"] != "waits")
+    return out[:MAX_SESSIONS]
+
+
+def drop_old_sessions(conf, now):
+    """Delete the state files of the sessions that ended, or are gone, a week ago"""
+    files = [(f, s) for f, s in session_files(path(conf.get("dir") or SESSIONS)) if now - utc(s["seen"]) > SESSION_KEPT]
+    up = running(files)
+    for f, s in files:
+        if s["state"] == "ended" or s["session"] not in up:
+            try:
+                os.unlink(f)
+            except OSError:
+                pass
+
+
 def report(conf, now=None):
     now = now or time.time()
     unnamed = {path(p) for p in conf.get("unnamed", [])}
@@ -812,6 +935,9 @@ def report(conf, now=None):
         out["gauges"] = collect_gauges(conf["gauges"], cache, now)
     if conf.get("gates"):
         out["gates"], out["flaky"] = collect_gates(dict({"repo": (conf.get("gauges") or {}).get("repo")}, **conf["gates"]), now, cache)
+    sessions = collect_sessions(conf.get("sessions") or {}, unnamed, now)
+    if sessions is not None:
+        out["sessions"] = sessions
     if json.dumps(cache, sort_keys=True) != before:
         try:
             os.makedirs(os.path.dirname(cache_file), exist_ok=True)
@@ -827,7 +953,7 @@ def send(conf, body):
     if not token:
         sys.exit("board-report: no token in %s (make one on the Control Room page: Add a machine)" % conf.get("token_file", "token_file"))
     url = conf.get("board", "https://zyperos.com").rstrip("/") + "/board/machine"
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+    req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode("utf-8", "replace"), method="POST",
                                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "zyperos-board-report"})
     try:
         # The Board reads its line again before it answers, GitHub too when its kept read is old
@@ -972,7 +1098,7 @@ def self_test():
         os.utime(os.path.join(rec, "a.json"), (time.time() - 100, time.time() - 100))
         today = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime())
         open(os.path.join(rec, "failures.tsv"), "w").write("check-a\t%s\tt\tmacOS\tx\ncheck-a\t%s\tt\tLinux\tx\ncheck-b\t%s\tt\tLinux\tx\ncheck-old\t2020-01-01T00:00Z\tt\tLinux\tx\n" % (today, today, today))
-        conf = {"cache": os.path.join(d, "cache.json"), "unnamed": [os.path.join(d, "main")],
+        conf = {"cache": os.path.join(d, "cache.json"), "sessions": {"dir": os.path.join(d, "no-sessions")}, "unnamed": [os.path.join(d, "main")],
                 "slots": {"locks": locks, "queue": q, "wrapper": r"heavy-lock\.sh"}, "trains": {"match": r"merge-train\.py|train-[\w-]+\.sh", "scripts": [os.path.join(d, "trains")]},
                 "locks": [{"name": "Handheld", "path": os.path.join(d, "dev.lock")}, {"name": "Free one", "path": os.path.join(d, "none.lock")}],
                 "gauges": {"disk": d}, "gates": {"records": rec, "failures": os.path.join(rec, "failures.tsv")}}
@@ -1131,6 +1257,53 @@ def self_test():
                 ("a setup step is not the job", "cd /x && git fetch -q origin && make check-board", "make check-board"),
                 ("a line that cannot be read gives no word of it", "weird 'unclosed \"quote", "weird")):
             ok.append((said, short_command(cmd) == want))
+        # Sessions: a stand-in folder of state files, with another process as the one that runs them
+        states, T = os.path.join(d, "states"), int(time.time())
+        os.makedirs(states)
+        iso = lambda ago: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(T - ago))
+        runs = subprocess.Popen(["/bin/sleep", "60"])
+        time.sleep(0.2)
+        base = {"v": 1, "host": host, "pid": runs.pid, "cwd": os.path.join(work, "sub"), "root": work, "branch": "my-fix", "title": "Mend the lamp", "model": "a-model", "state": "idle", "why": "turn_end",
+                "since": iso(0), "seen": iso(0), "started": iso(7200), "turns": 3, "recap": "Done.", "ask": "", "answers": [], "blocked": False, "background": 1, "transcript": "/secret/place.jsonl", "_seen_s": T}
+
+        def put(sid, **more):
+            with open(os.path.join(states, sid + ".json"), "w") as h:
+                json.dump(dict(base, session=sid, **more), h)
+        put("idle-one-1")
+        put("waits-one", state="waits", why="answer", ask="Push " + os.path.expanduser("~") + "/x?", answers=["Yes", "", 7, "No " * 30, "a", "b", "c"], blocked=True, since=iso(900), recap="The key is Ab3dEf6hIj9kLmNoPq2s. " + "word " * 200)
+        put("works-one", state="working", why="turn", turns=True, host="not one; $(x)", cwd=os.path.join(d, "main"))
+        put("gone-one1", state="working", why="turn", pid=int(gone), seen=iso(60))
+        put("reused-one", state="waits", why="question", seen=iso(3600))
+        put("ended-one", state="ended", why="something new", pid=int(gone), seen=iso(120))
+        put("ended-old", state="ended", why="clear", pid=int(gone), seen=iso(86400 + 60))
+        put("gone-old1", pid=int(gone), seen=iso(8 * 86400))
+        put("ended-wk1", state="ended", why="clear", pid=int(gone), seen=iso(8 * 86400))
+        put("odd-state", state="dreams")
+        put("odd-time1", seen="yesterday")
+        for f, v in (("broken-one.json", "{"), ("x.json", "{}"), (".idle-one-1.lock", "")):
+            with open(os.path.join(states, f), "w") as h:
+                h.write(v)
+        where = {"dir": states, "apps": [{"match": "/no/such/", "name": "Other"}, {"match": "sleep$", "name": "Desk"}]}
+        sent = report(dict(conf, sessions=where))["sessions"]
+        got = {s["session"]: s for s in sent}
+        ok += [("with no folder of state files a report has no sessions", "sessions" not in out),
+               ("those that wait are first, then the newest, and old, broken and unknown ones are left out", sent[0]["session"] == "waits-one" and [s["session"] for s in sent[3:]] == ["gone-one1", "ended-one", "reused-one"] and set(got) == {"waits-one", "idle-one-1", "works-one", "gone-one1", "ended-one", "reused-one"}),
+               ("a session is sent with only what the Board shows", got["idle-one-1"] == {"session": "idle-one-1", "host": host, "folder": "my-fix", "branch": "my-fix", "title": "Mend the lamp", "model": "a-model", "app": "Desk", "state": "idle", "why": "turn_end",
+                "since": iso(0), "seen": iso(0), "started": iso(7200), "turns": 3, "recap": "Done.", "ask": "", "answers": [], "blocked": False, "background": 1}),
+               ("nothing of the machine is in it: no path, no process, no key", not any(x in json.dumps(sent) for x in (d, "/secret", "transcript", "_seen_s", '"pid"', os.path.expanduser("~"), "Ab3dEf6hIj9kLmNoPq2s"))),
+               ("its question says ~, its answers are 4 of 40 at most, its last text 400", got["waits-one"]["ask"] == "Push ~/x?" and got["waits-one"]["answers"] == ["Yes", "No " * 12 + "No\u2026", "a", "b"] and 390 < len(got["waits-one"]["recap"]) <= 400 and got["waits-one"]["recap"].endswith("\u2026")),
+               ("a value of the wrong kind is as if it was not there, and an unnamed folder has no name", (got["works-one"]["turns"], got["works-one"]["host"], got["works-one"]["folder"]) == (0, "", "")),
+               ("one whose process is gone, or is another now, says so and what it did", [(got[k]["state"], got[k]["why"], got[k]["app"]) for k in ("gone-one1", "reused-one")] == [("gone", "working", ""), ("gone", "waits", "")]),
+               ("an end the Board does not know is another end", (got["ended-one"]["state"], got["ended-one"]["why"]) == ("ended", "other"))]
+        for i in range(70):
+            put("many-%05d" % i)
+        most = report(dict(conf, sessions=where))["sessions"]
+        ok.append(("60 are sent at most, one that waits first", len(most) == 60 and most[0]["session"] == "waits-one"))
+        drop_old_sessions(where, T)
+        left = set(os.listdir(states))
+        ok.append(("a week after its end a session's file is deleted, and no other file", not {"gone-old1.json", "ended-wk1.json"} & left and {"ended-old.json", "gone-one1.json", "broken-one.json", "x.json", ".idle-one-1.lock", "odd-state.json", "idle-one-1.json"} <= left))
+        runs.kill()
+        runs.wait()
         # Work folders: a few are read each run, and the count waits until all were read
         repo = os.path.join(d, "repo")
         git = lambda *a, cwd=repo: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=cwd, capture_output=True, text=True)
@@ -1229,6 +1402,7 @@ def main():
         keep_answer(conf, answer)
     except OSError as e:
         sys.exit("board-report: sent, but its answer is not kept: %s" % e)
+    drop_old_sessions(conf.get("sessions") or {}, time.time())
     return 0
 
 
