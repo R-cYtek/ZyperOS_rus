@@ -236,6 +236,11 @@ of it (dtc -@ -I dts -O dtb):
                always on, from lcdyk0517/arkos4clone (MIT), commit
                984506ce201e1433aafacba87409a9969fab1943,
                boot/dArkOS/consoles/r36xx/rk3326-r36xx-linux.dtb
+  board-v30    the R36S-V30's Wi-Fi chip: the same LDO9 lines, from the
+               board's own tree (R36S-V30 2025-11-18 2603, djparentx/
+               dArkOSen-R36S at 28f5427f7ae953ee6e813618705baf569fef0f27,
+               boot/dtb/r36s/), and no model. The card's zy_board_id=v30
+               picks it, no zy_board= line
   board-rgb20s the Powkiddy RGB20S's rumble motor on GPIO0_B7: vcc_host
                off, the OTG controller on a fixed 5 V with no switch
                (vbus_otg), PWM0 on and the joypad's rumble on it, from
