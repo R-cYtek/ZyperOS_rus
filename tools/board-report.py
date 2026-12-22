@@ -64,16 +64,18 @@ reported. What each part reads:
            "heads") and its failure register (check, time, train, ...).
 
 A job's name is the work folder it runs in (a folder listed in "unnamed", the
-main checkout, gives none). Its command is cut to its own words: no wrapper,
-no folder paths, and no secret: a value that a variable, an option, a header
-or an address names as a token, key or password is masked, and so is any long
-key. Nothing else about the machine is sent.
+main checkout, gives none). Of its command only the safe words are sent: the
+program, a script's name, make's targets and plain settings, numbers (pull
+requests), a known program's verb. A command line can carry a secret, so
+every other word (options and their values, addresses, a script's other
+arguments) stays on the machine. Nothing else about the machine is sent.
 """
 import argparse
 import json
 import os
 import plistlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -168,40 +170,115 @@ def job_name(cwd, unnamed):
     return os.path.basename(d)[:MAX_TEXT]
 
 
-SECRET = r"token|secret|passw(?:or)?d|pass|key|auth|credential|cookie|bearer|signature"
+SECRET = re.compile(r"token|secret|passw|pass|key|auth|cred|cookie|bearer|sign", re.I)
+# Words a shell runs before the job itself, and programs that only run another
+SETUP = {"echo", "date", "cd", "set", "export", "[", "test", "true", ":", "git", "sleep", "wait", "trap", "umask", "mkdir"}
+RUNNERS = {"sh", "bash", "zsh", "dash", "python", "python3", "node", "exec", "env", "nice", "nohup", "taskpolicy", "time", "caffeinate", "command", "arch"}
+SHELLS = {"sh", "bash", "zsh", "dash"}
+# A runner's own options that take a value, so the value is not read as the job
+VALUED = {"nice": ("-n",), "env": ("-u",), "python": ("-W", "-X", "-m", "-c"), "taskpolicy": ("-c", "-d", "-g", "-t", "-l", "-s"), "arch": ("-arch",)}
+# Programs whose first word after them says what they do
+WITH_VERB = {"docker", "git", "npm", "npx", "cargo", "go", "gh", "wrangler", "swift", "xcodebuild", "gradle", "gradlew"}
+SCRIPT = re.compile(r"[\w.+-]+\.(sh|py|mjs|js|ts|rb|pl)$")
+PLAIN = re.compile(r"[A-Za-z0-9][\w.+-]{0,39}$")
+BREAKS = {";", "&&", "||", "|", "&", "(", ")", "{", "}", ";;"}
 
 
-def no_secrets(c):
-    """A command with no secret in it. A command line can carry one (a token
-    in a variable, an option or an address), and this text leaves the
-    machine, so each such value is masked whatever it is."""
-    # NAME=value where the name says it is a secret, as a variable or an option
-    c = re.sub(r"(?i)((?:^|[\s;&|(\"'])-{0,2}[\w.-]*(?:%s)[\w.-]*=)(\"[^\"]*\"|'[^']*'|\S+)" % SECRET, r"\1***", c)
-    # --token value, -H "Authorization: ...", an option named for a secret
-    c = re.sub(r"(?i)((?:^|\s)-{1,2}[\w-]*(?:%s)[\w-]*\s+)(\"[^\"]*\"|'[^']*'|\S+)" % SECRET, r"\1***", c)
-    c = re.sub(r"(?i)(-H|--header)(\s+)(\"[^\"]*\"|'[^']*'|\S+)", r"\1\2***", c)
-    c = re.sub(r"(?i)\b(bearer|basic)\s+[\w.~+/=-]{8,}", r"\1 ***", c)
-    # user:password@ in an address
-    c = re.sub(r"(\b[a-z][a-z0-9+.-]*://)[^/\s@]+@", r"\1***@", c)
-    # what looks like a key whatever holds it: a long run of letters and digits
-    c = re.sub(r"\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b", "***", c)
-    return c
+def keylike(v):
+    """A value that may be a key: a long run of letters and digits together"""
+    return any(len(run) >= 16 and re.search(r"\d", run) and re.search(r"[A-Za-z]", run) for run in re.findall(r"[A-Za-z0-9_]+", v))
+
+
+def statements(text):
+    """A shell line as its commands, each a list of words"""
+    try:
+        lex = shlex.shlex(text, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        toks = list(lex)
+    except ValueError:
+        toks = text.split()
+    out, cur = [], []
+    for t in toks:
+        if t in BREAKS or set(t) <= set(";&|(){}"):
+            if cur:
+                out.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def words(st):
+    """What may be said of one command: its program, and only the words
+    that are safe by their kind. A command line can carry a secret (a token
+    in a variable, an option, a header or an address) and this text leaves
+    the machine, so nothing is kept for being harmless-looking: a make
+    target and a plain setting of make, a script's name, a number (a pull
+    request), a known program's verb. Every other word is left out."""
+    i, ran = 0, False
+    while i < len(st):
+        t = st[i]
+        b = os.path.basename(t)
+        if re.match(r"[A-Za-z_]\w*=", t):
+            i += 1
+        elif b in RUNNERS or re.match(r"python[\d.]+$", b):
+            ran = True
+            takes = VALUED.get("python" if b.startswith("python") else b, ())
+            i += 1
+            while i < len(st) and st[i].startswith("-"):
+                i += 2 if st[i] in takes else 1
+        else:
+            break
+    if i >= len(st):
+        return ""
+    prog, rest = os.path.basename(st[i]), st[i + 1:]
+    if not PLAIN.match(prog):
+        return ""
+    keep = [prog]
+    if prog in ("make", "gmake"):
+        j = 0
+        while j < len(rest):
+            t = rest[j]
+            if t == "-C" and j + 1 < len(rest):
+                d = os.path.basename(rest[j + 1].rstrip("/"))
+                if PLAIN.match(d):
+                    keep += ["-C", d]
+                j += 2
+                continue
+            m = re.match(r"([A-Z][A-Z0-9_]{0,30})=([\w.+/-]{1,40})$", t)
+            if m and not SECRET.search(m.group(1)) and not keylike(m.group(2)):
+                keep.append(t)
+            elif PLAIN.match(t) and not t.startswith("-") and not keylike(t):
+                keep.append(t)
+            j += 1
+    elif ran or SCRIPT.match(prog):
+        keep += [t for t in rest if re.match(r"\d{1,6}$", t)][:MAX_PRS]
+    elif prog in WITH_VERB and rest and re.match(r"[a-z][a-z-]{1,19}$", rest[0]):
+        keep.append(rest[0])
+    return " ".join(keep)
 
 
 def short_command(cmd, wrapper=None):
-    """A command in its own words: no wrapper and its options, no shell
-    around it, no start note, no folder paths, no secret"""
-    c = no_secrets(cmd.strip())
+    """A job's short name from its command: no wrapper and its options, no
+    shell around it, no setup step before it, and only the safe words"""
+    c = cmd.strip()
     if wrapper:
         c = re.sub(r"^(\S+\s+)?\S*(?:%s)\s+((--say|--all|--slots[= ]\d+|--give-up \d+)\s+)*" % wrapper, "", c)
-    c = re.sub(r"^(/bin/|/usr/bin/)?(ba|z)?sh\s+-c\s+", "", c)
-    if len(c) > 1 and c[0] == c[-1] and c[0] in "'\"":
-        c = c[1:-1]
-    c = re.sub(r"^echo\s+\"started[^;]*;\s*", "", c)
-    # a folder path goes, the file's own name stays; an address is no path
-    c = re.sub(r"(?<![\w.~:/-])~?(?:/[\w.@+~-]+)+/(?=[\w.@+~-])", "", c)
-    c = re.sub(r"\s+", " ", c).strip()
-    return (c or "job")[:90]
+    m = re.match(r"(\S+)\s+-c\s+(.*)$", c, re.S)
+    if m and os.path.basename(m.group(1)) in SHELLS:
+        c = m.group(2).strip()
+        if len(c) > 1 and c[0] == c[-1] and c[0] in "'\"":
+            c = c[1:-1]
+    named = [w for w in (words(st) for st in statements(c)) if w]
+    job = [w for w in named if w.split()[0] not in SETUP]
+    return ((job or named or ["job"])[0])[:90]
+
+
+def plain_name(v):
+    """A name from a file on this machine, as a few plain words"""
+    return re.sub(r"[^\w .+-]", "", v)[:60].strip()
 
 
 def train_of(cmd, conf):
@@ -314,7 +391,7 @@ def collect_locks(conf, now):
         used = os.path.isdir(d) and (not pid.isdigit() or alive(pid))
         lane = {"name": str(l.get("name", os.path.basename(d)))[:MAX_TEXT], "kind": "device", "free": 0 if used else 1, "running": [], "waiting": []}
         if used:
-            lane["running"].append({"what": short_command(read(os.path.join(d, "what")) or "in use"), "who": no_secrets(read(os.path.join(d, "who")))[:MAX_TEXT], "since": int(os.path.getmtime(d) * 1000)})
+            lane["running"].append({"what": short_command(read(os.path.join(d, "what")) or "in use"), "who": plain_name(read(os.path.join(d, "who"))), "since": int(os.path.getmtime(d) * 1000)})
         lanes.append(lane)
     return lanes
 
@@ -503,7 +580,6 @@ def self_test():
             ("a job is named after its checkout, from any folder in it", job_name(os.path.join(work, "sub"), set()) == "my-fix"),
             ("a job in an unnamed folder has no name", job_name(os.path.join(d, "main"), {os.path.join(d, "main")}) == ""),
             ("the wrapper and its options are cut", short_command("/bin/sh /x/y/heavy-lock.sh --all --say sh -c 'echo \"started 10:00\"; make check-board'", r"heavy-lock\.sh") == "make check-board"),
-            ("folder paths are cut", short_command("python3 /Users/me/work/tools/merge-train.py --merge 12 13") == "python3 merge-train.py --merge 12 13"),
             ("a train's pull requests come from its command", train_of("python3 tools/merge-train.py --merge 1009 1005", conf["trains"]) == {"name": "", "prs": [1009, 1005]}),
             ("not from an option's number", train_of("python3 -u tools/merge-train.py --merge --small 8 $(cat \"$1/train-g.prs\") sh /x/release-112/y", conf["trains"]) == {"name": "g", "prs": [1101, 1102]}),
             ("or from its own list", train_of("sh /x/train-g.sh", conf["trains"]) == {"name": "g", "prs": [1101, 1102]}),
@@ -514,14 +590,19 @@ def self_test():
         other = dict(conf, slots=dict(conf["slots"], wrapper=r"no-such-wrapper"))
         ok.append(("a live pid that is not the wrapper's is no job", report(other)["lanes"][0]["running"] == []))
         for said, cmd, want in (
-                ("a secret in a variable is masked", "GITHUB_TOKEN=ghp_abc123 make release", "GITHUB_TOKEN=*** make release"),
-                ("and in an option with =", "tool --api-key=abc123 run", "tool --api-key=*** run"),
-                ("and in an option's value", "tool --password hunter2 run", "tool --password *** run"),
-                ("and in a header", "curl -H 'Authorization: Bearer abcdef123456' https://example.com/x", "curl -H *** https://example.com/x"),
-                ("and in an address", "git fetch https://me:s3cret@example.com/r.git", "git fetch https://***@example.com/r.git"),
-                ("and a long key anywhere", "run zbm_Ab3dEf6hIj9kLmNoPq2sTuVwXy5zAb3dEf6hIj9k now", "run *** now"),
-                ("a plain setting stays", "make preflight PREFLIGHT_BASE=origin/main VERSION=1.1.2-rc.3", "make preflight PREFLIGHT_BASE=origin/main VERSION=1.1.2-rc.3"),
-                ("a commit's name stays", "git checkout 937e975c0a1b2c3d", "git checkout 937e975c0a1b2c3d")):
+                ("a variable before the program is left out", "GITHUB_TOKEN=ghp_abc123 make release", "make release"),
+                ("make keeps a plain setting", "make preflight PREFLIGHT_BASE=origin/main VERSION=1.1.2-rc.3 -j8", "make preflight PREFLIGHT_BASE=origin/main VERSION=1.1.2-rc.3"),
+                ("but not one named for a secret, or one that looks like a key", "make release API_KEY=abc123 X=Ab3dEf6hIj9kLmNoPq2sTuVw", "make release"),
+                ("make's folder is its name only", "make -C /Users/me/work/plastron release-r36s", "make -C plastron release-r36s"),
+                ("an option and its value are left out", "tool --password hunter2 run", "tool"),
+                ("so is a header, quoted or not", "curl -H Authorization: Bearer abcdef123456 https://example.com/x?token=abc123", "curl"),
+                ("and an address with a password in it", "git fetch https://me:s3cret@example.com/r.git", "git fetch"),
+                ("and an option with its value joined", "mysql -psecret -u root db", "mysql"),
+                ("and what a container is given", "docker run --rm -e TOKEN=abc -v a:/b image", "docker run"),
+                ("a script keeps its name and numbers, not its other words", "sh /Users/me/x/deploy.sh hunter2 1009", "deploy.sh 1009"),
+                ("a runner is not the job", "taskpolicy -b nice -n 19 python3 -u tools/merge-train.py --merge 12 13", "merge-train.py 12 13"),
+                ("a setup step is not the job", "cd /x && git fetch -q origin && make check-board", "make check-board"),
+                ("a line that cannot be read gives no word of it", "weird 'unclosed \"quote", "weird")):
             ok.append((said, short_command(cmd) == want))
         big = cut({"running": [{"what": "r"}], "waiting": [{"what": str(i)} for i in range(150)]})
         ok.append(("a long queue is cut to the oldest rows, with the count of all", len(big["waiting"]) == 99 and big["waiting_total"] == 150 and big["waiting"][0]["what"] == "0"))
