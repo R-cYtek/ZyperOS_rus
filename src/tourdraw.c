@@ -977,6 +977,46 @@ static void quit_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_
 	}
 }
 
+/* Take a Screenshot (MENU and its button): the stand-in game plays, and at
+ * the chord the pop-up of a saved picture comes up at the stage's foot in
+ * small (src/notice.c's: the picture beside its two lines), as over a game.
+ * The player's own chord takes the real one, of this very screen, whose
+ * pop-up is the launcher's: the stage's goes. */
+static void shot_note(SDL_Renderer *r, float op)
+{
+	const ds_theme *t = theme();
+	const float w = 264.0f, h = 72.0f, x = (STAGE_W - w) / 2.0f;
+	/* over the button's glyphs, which stand on the stage's lower edge */
+	const float y = STAGE_H - h - 48.0f + 14.0f * (1.0f - op);
+	const float px = x + 12.0f, py = y + 12.0f, pw = 76.0f, ph = 48.0f, was = g_op;
+
+	if (op <= 0.0f) return;
+	g_op = was * op;
+	ui_lift_k(r, &(SDL_Rect){ (int)lroundf(x + g_ox), (int)lroundf(y + g_oy), (int)w, (int)h },
+	          CFG_NO_COLOR, UI_LIFT_PANEL, g_op);
+	rr(r, x, y, w, h, 20, col(rgb(t->surface), 1.0f));
+	/* the picture: the game's sky, its hill and its ground */
+	clip_push(r, px, py, pw, ph);
+	rr(r, px, py, pw, ph, 0, col(mix(SNES, 0xFFFFFF, 0.65f), 1.0f));
+	ellipse(r, px + 24, py + 48, 26, 26, col(mix(SNES, 0xFFFFFF, 0.32f), 1.0f));
+	rr(r, px, py + ph - 10, pw, 10, 0, col(mix(SNES, 0x000000, 0.5f), 1.0f));
+	clip_pop(r);
+	rr(r, px + pw + 16, y + 20, 96, 9, 4.5f, col(rgb(t->text_dim), 0.5f));
+	rr(r, px + pw + 16, y + 40, 136, 13, 6.5f, col(rgb(t->text), 0.6f));
+	g_op = was;
+}
+
+static void shot_stage(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+{
+	zoom(r, 1.0f, now, hk);
+	if (!t->done) {
+		const int tl = tour_loop_time(t, TOUR_SHOT_LOOP_MS, now);
+
+		shot_note(r, ek(TC_OUT, tl, TOUR_SHOT_KEY_AT + DS_MS_QUICK, DS_MS_MOVE)
+		             * (1.0f - ek(TC_FADE, tl, TOUR_SHOT_GONE_AT, DS_MS_FADE_OUT)));
+	}
+}
+
 /* The lock's panel in small, as src/nowplaying_screen.c's lock_panel draws
  * it: the padlock in **accent-ink**, a bar for "Locked" and one for how to
  * open it; at `op`, centered on the stage. The hold that opens it fills the
@@ -1163,6 +1203,10 @@ static void stage_inner(SDL_Renderer *r, const tour *t, uint32_t now, const tour
 	/* The sticks' measure, the caller's: its gauge in the stage */
 	if (t->step == TOUR_STICKS) {
 		if (hk && hk->sticks) hk->sticks(hk->ctx, r, g_ox, g_oy, STAGE_W, STAGE_H, g_op, now);
+		return;
+	}
+	if (t->step == TOUR_SHOT) {
+		shot_stage(r, t, now, hk);
 		return;
 	}
 	if (t->step == TOUR_LOCK) {

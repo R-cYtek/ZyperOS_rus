@@ -492,6 +492,9 @@ EXTRA = {
     "tour-quit-wrong": ("demo", "PS1", ["--tour", "quit", "3000", "--tour-wrong", "x", "420"]),
     # ...and the player's MENU counted: its check on, the menu waiting for X
     "tour-quit-held": ("demo", "PS1", ["--tour", "quit", "2000", "--tour-held", "400"]),
+    # Take a Screenshot: the saved picture's pop-up on the stage; L1 alone
+    "tour-shot": ("demo", "PS1", ["--tour", "shot", "2400"]),
+    "tour-shot-wrong": ("demo", "PS1", ["--tour", "shot", "3000", "--tour-wrong", "l1", "420"]),
     # Lock the Screen: the lock's panel on the dark stage; L2 alone (hold
     # MENU too) and MENU alone (how the chord goes)
     "tour-lock": ("demo", "PS1", ["--tour", "lock", "2600"]),

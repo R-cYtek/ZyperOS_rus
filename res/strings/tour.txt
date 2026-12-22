@@ -341,8 +341,34 @@ it = La prossima volta riprende da lì.
 vi = Lần sau sẽ chơi tiếp từ chỗ đó.
 ko = 다음에 그 자리에서 이어해요.
 
+[tour.shot.title]
+note = The lesson after Leave a Game: MENU held with a button takes a screenshot, on every screen and in a game (MENU > System > Hotkeys' Screenshot). Short, as the other lessons' titles.
+en = Take a Screenshot
+zh-Hans = 截图
+es = Hacer una captura
+pt-BR = Capturar a tela
+fr = Faire une capture
+de = Bildschirmfoto machen
+ja = スクショを撮る
+it = Fai uno screenshot
+vi = Chụp màn hình
+ko = 스크린샷 찍기
+
+[tour.shot.line]
+note = Under the title: the first %s is the MENU key as it is printed (MENU, or FN on the R36S), the second the button with it (L1, or the one MENU > System > Hotkeys gives Screenshot). Keep both as they are, in Latin letters. As tour.lock.line.
+en = Hold %s, then press %s to take one.
+zh-Hans = 按住 %s，再按 %s 截图。
+es = Mantén %s y presiona %s para capturar.
+pt-BR = Segure %s e aperte %s para capturar.
+fr = Maintenez %s, puis %s pour capturer.
+de = Halte %s, dann %s für ein Bild.
+ja = %s を押しながら %s でスクショ。
+it = Tieni %s, poi premi %s per lo screenshot.
+vi = Giữ %s, rồi nhấn %s để chụp.
+ko = %s를 누른 채 %s를 누르면 찍혀요.
+
 [tour.lock.title]
-note = The lesson after Leave a Game: MENU held with a button locks the handheld on every screen, in a game too (MENU > System > Hotkeys' Lock Screen). Short, as the other lessons' titles.
+note = The lesson after Take a Screenshot: MENU held with a button locks the handheld on every screen, in a game too (MENU > System > Hotkeys' Lock Screen). Short, as the other lessons' titles.
 en = Lock the Screen
 zh-Hans = 锁定屏幕
 es = Bloquear la pantalla
@@ -368,7 +394,7 @@ vi = Giữ %s, rồi nhấn %s để khóa.
 ko = %s를 누른 채 %s를 누르면 잠겨요.
 
 [tour.lock.note]
-note = The lock lesson's second line: MENU held with its button locks on every screen of the launcher, and in a game too. Keep it about as long as English's.
+note = The second line of two lessons, Take a Screenshot and Lock the Screen: MENU held with its button works on every screen of the launcher, and in a game too. Keep it about as long as English's.
 en = On every screen, in a game too.
 zh-Hans = 所有画面均可，游戏中也可。
 es = En toda pantalla, y en juego.
