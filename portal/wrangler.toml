@@ -86,7 +86,7 @@ name = "EMAIL"
 # One timer (the account's plan limits how many): every 15 minutes #mod-log
 # hears of what waits for review an hour with no moderator (src/discord.js
 # tellPending), once an hour the README's numbers are asked for again
-# (src/readme.js), and the 09:00 UTC tick also runs the daily jobs
+# (src/readme.js), updates go out by email (src/notify.js mailUpdates), and the 09:00 UTC tick also runs the daily jobs
 crons = ["*/15 * * * *"]
 
 # Tools' sign-ins (OAuth grants and tokens, hashed): src/index.js

@@ -2,9 +2,12 @@
 
 Bugs and ideas for ZyperOS, at https://zyperos.com/board. Anyone reads it.
 People sign in with Discord, Google or Apple (no password) to post, vote,
-comment and follow; developers sign in with GitHub to claim work. Email
-sign-in links and email updates are there too, but off until `SEND_EMAIL`
-is "on" (Cloudflare's free plan emails only verified addresses). A new
+comment and follow; developers sign in with GitHub to claim work. Someone
+with no Discord, or whose Discord refuses the message, hears of updates by
+email, through Resend (`RESEND_KEY`).
+Updates wait 10 minutes to be joined and a person gets one email in 6 hours at
+most. Signing in by email goes the same way, at most 40 links a day; with no
+`RESEND_KEY` both need `SEND_EMAIL` "on" (Cloudflare's Email Service). A new
 request shows as New until a maintainer (anyone with write access to this
 repository) accepts it. A PR that says `Fixes zyperos.com/board/12` (or
 `Part of ...`) links to it; the merge and the release that has it move it to
@@ -40,7 +43,11 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
    then put each `database_id` in its toml; `npx wrangler r2 bucket create
    board-media-dev` (and `board-media`).
 2. **Email:** in Cloudflare, Email Service on the zyperos.com zone, with the
-   sender `board@zyperos.com` allowed for the `EMAIL` binding.
+   sender `board@zyperos.com` allowed for the `EMAIL` binding. For the
+   updates' emails on Cloudflare's free plan, a Resend account with
+   zyperos.com as a domain: its API key (sending access, that domain only)
+   goes in `RESEND_KEY`. Its free plan sends 100 emails a day; one over that
+   is not sent, and its update stays on the bell.
 3. **Turnstile:** a widget for `zyperos.com` (and the try-out host); its site
    key goes in `TURNSTILE_SITE_KEY`, its secret in `TURNSTILE_SECRET`.
 4. **Discord sign-in:** Zyper's application, OAuth2: add the redirect

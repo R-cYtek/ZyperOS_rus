@@ -3,3 +3,4 @@ src/gen/
 public/board/site-header.js
 public/board/zyper*.svg
 .wrangler/
+public/board/mail-wordmark.png
