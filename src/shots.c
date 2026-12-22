@@ -3432,6 +3432,7 @@ static void shot_tour_draw(app *a)
 		          &c, dev_tutorial_model(plat_profile(), &c));
 		tour_lang_from(&t, (int)i18n_lang());
 		tour_set_music(&t, shot_tour_music);
+		tour_set_empty(&t, no_games(a));
 		/* The sticks step where the handheld has it, and in its own shot */
 		tour_set_sticks(&t, plat_stick_tuning_here() || t.step == TOUR_STICKS);
 		if (t.step == TOUR_STICKS) {

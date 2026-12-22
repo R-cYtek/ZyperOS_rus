@@ -309,7 +309,7 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 .button .mark { width: 24px; height: 24px; flex: none; display: block; fill: currentColor; }
 .button img.mark { width: 20px; height: 20px; image-rendering: pixelated; }
 .button .count { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; background: var(--raised); color: var(--text-soft); font-size: 13px; line-height: 1; font-weight: 600; }
-.button .count img { width: 19px; height: 19px; image-rendering: pixelated; }
+.button .count img { width: 19px; height: 19px; object-fit: contain; image-rendering: pixelated; }
 .button.social { color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); }
 .button.social:hover { box-shadow: inset 0 0 0 1px var(--edge), 0 5px 0 var(--edge); }
 /* A press sinks every button the same way: flat, its lip gone, as Download;
