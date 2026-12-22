@@ -24,6 +24,7 @@
 #include "panel.h"
 #include "searchlist.h"
 #include "shelf_draw.h"
+#include "stats.h"
 #include "shelfbuild.h"
 #include "texload.h"
 #include "uisound.h"
@@ -37,6 +38,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* A tile's corners: the fill's own less what is between them, so the curves
  * nest (DESIGN.md 5); the cover's in it half that, as the Grid's */
@@ -46,6 +48,9 @@
 #define SP_KEEP 3
 /* The rows a page holds while its games may be moving under it */
 #define SP_HELD 32
+/* Games whose details are kept read, a game's place by its hit's number: many
+ * screens of them, so those round the cursor are always here */
+#define SP_FACTS 64
 #define SP_HEART 11       /* a favorite's heart, as the List's */
 
 enum { TILE_WANTED, TILE_HERE, TILE_NONE };
@@ -60,6 +65,13 @@ typedef struct {
 	unsigned accent;
 	bool fav, grey;
 } sp_row;
+
+/* A hit's details, as the open row says them */
+typedef struct {
+	int  hit;                /* -1 for none */
+	bool resume;
+	char line[2][512];
+} sp_facts;
 
 struct search_page {
 	app *a;
@@ -78,10 +90,10 @@ struct search_page {
 	float top_from, top_to, foc_from, foc_to;
 	unsigned moved, every;
 
-	/* The focused game's details, read once the cursor rests on it */
-	bool     read, resume;
-	unsigned read_at;
-	char     fact[2][512];
+	/* The details read, and since when the focused game's are shown */
+	sp_facts facts[SP_FACTS];
+	bool     shown;
+	unsigned shown_at;
 
 	/* Its details are open: the rows as they were */
 	bool   held;
@@ -139,12 +151,6 @@ static float glide(const search_page *p, float from, float to, unsigned now)
 	return k >= 1 ? to : from + (to - from) * ds_out(k);
 }
 
-static bool moving(const search_page *p, unsigned now)
-{
-	return repeat_paced(now - p->moved, p->every) < DS_MS_MOVE &&
-	       (p->top_from != p->top_to || p->foc_from != p->foc_to);
-}
-
 static void place(search_page *p, int cursor)
 {
 	p->cursor = cursor;
@@ -152,7 +158,7 @@ static void place(search_page *p, int cursor)
 	p->foc_from = p->foc_to = (float)cursor;
 	p->moved = anim_now() - DS_MS_MOVE;
 	p->every = 0;
-	p->read = false;
+	p->shown = false;
 }
 
 /* The cursor moves: both glide from where they are now. A jump of more than
@@ -176,7 +182,7 @@ static void follow(search_page *p, int cursor, unsigned now)
 	p->cursor = cursor;
 	p->moved = now;
 	p->every = in_held_every(&p->a->in);
-	p->read = false;
+	p->shown = false;
 	/* What was asked for the rows just passed goes: the rows in sight ask
 	 * again this frame */
 	if (to != was) texload_forget();
@@ -278,9 +284,9 @@ static void fact_add(char *line, size_t n, const char *fact)
  * player: how long it was played, its achievements, its collections. A copy
  * among others of its name on one system has its brackets in its name
  * already (lib_titles_apart). */
-static void facts_read(search_page *p)
+static void facts_read(search_page *p, int i)
 {
-	const int i = p->cursor;
+	sp_facts *to = &p->facts[i % SP_FACTS];
 	const system_cfg *s = system_of(p, i);
 	const game_entry *g = entry_of(p, i);
 	const char *folder = game_folder(s, g), *roms = game_roms_root(s, g);
@@ -288,8 +294,8 @@ static void facts_read(search_page *p)
 	static game_meta m;
 	char part[256], in[256] = "";
 
-	p->fact[0][0] = p->fact[1][0] = '\0';
-	fact_add(p->fact[0], sizeof p->fact[0], s->name);
+	to->line[0][0] = to->line[1][0] = '\0';
+	fact_add(to->line[0], sizeof to->line[0], s->name);
 	/* EmulationStation's list only where it is read already: the first
 	 * read of a folder's would stop a frame */
 	if (db_game_get(db_lib(), folder, g->file, &m) ||
@@ -297,24 +303,24 @@ static void facts_read(search_page *p)
 		size_t k = 0;
 
 		snprintf(part, sizeof part, "%.4s", m.year);
-		fact_add(p->fact[0], sizeof p->fact[0], part);
+		fact_add(to->line[0], sizeof to->line[0], part);
 		/* a space after each comma, as the details page has them */
 		for (const char *c = m.genres; *c && k + 2 < sizeof part; c++) {
 			part[k++] = *c;
 			if (*c == ',' && c[1] != ' ') part[k++] = ' ';
 		}
 		part[k] = '\0';
-		fact_add(p->fact[0], sizeof p->fact[0], part);
+		fact_add(to->line[0], sizeof to->line[0], part);
 	}
-	game_facts_read(p->a, p->hit[i].shelf, g, &f);
-	p->resume = f.resume;
+	game_facts_mine(p->a, p->hit[i].shelf, g, &f);
+	to->resume = f.resume;
 	if (f.played[0]) {
 		snprintf(part, sizeof part, T(S_GAMES_PLAYED), f.played);
-		fact_add(p->fact[1], sizeof p->fact[1], part);
+		fact_add(to->line[1], sizeof to->line[1], part);
 	}
 	if (f.achievements) {
 		snprintf(part, sizeof part, T(S_GAMES_ACHIEVEMENTS), f.earned, f.total);
-		fact_add(p->fact[1], sizeof p->fact[1], part);
+		fact_add(to->line[1], sizeof to->line[1], part);
 	}
 	for (int c = 0; c < coll_count(); c++)
 		if (coll_has(c, folder, g->file)) {
@@ -324,11 +330,35 @@ static void facts_read(search_page *p)
 		}
 	if (in[0]) {
 		snprintf(part, sizeof part, T(S_SEARCH_IN), in);
-		fact_add(p->fact[1], sizeof p->fact[1], part);
+		fact_add(to->line[1], sizeof to->line[1], part);
 	}
-	if (!p->fact[1][0]) snprintf(p->fact[1], sizeof p->fact[1], "%s", T(S_SEARCH_NOT_PLAYED));
-	p->read = true;
-	p->read_at = anim_now();
+	if (!to->line[1][0]) snprintf(to->line[1], sizeof to->line[1], "%s", T(S_SEARCH_NOT_PLAYED));
+	to->hit = i;
+}
+
+/* Hit `i`'s details where they are read, or NULL */
+static const sp_facts *facts_of(const search_page *p, int i)
+{
+	const sp_facts *f = &p->facts[i % SP_FACTS];
+
+	return f->hit == i ? f : NULL;
+}
+
+/* One game's details a frame, the cursor's first, then its neighbors' out to
+ * the window's reach and one past: read before the cursor comes to them, they
+ * open with their row */
+static void facts_ahead(search_page *p)
+{
+	const int reach = boxes()->rows + 1;
+
+	for (int d = 0; d <= reach; d++)
+		for (int side = 1; side >= (d ? -1 : 1); side -= 2) {
+			const int i = p->cursor + side * d;
+
+			if (i < 0 || i >= p->n || facts_of(p, i)) continue;
+			facts_read(p, i);
+			return;
+		}
 }
 
 /* ---- drawing ---------------------------------------------------------------- */
@@ -438,7 +468,7 @@ static void row_draw(search_page *p, int i, const sp_row *row, float y, bool foc
 	}
 	line_draw(r, name, row->title, left, mid, end - left, focus, phase, ink);
 	for (int k = 0; k < 2 && details > 0; k++)
-		line_draw(r, small, p->fact[k], x + b->fact[k].x, top + b->fact[k].y + b->fact[k].h / 2,
+		line_draw(r, small, facts_of(p, i)->line[k], x + b->fact[k].x, top + b->fact[k].y + b->fact[k].h / 2,
 		          b->fact[k].w, true, phase, ui_fade(on_fill ? on : UI_TEXT_SOFT, details));
 }
 
@@ -485,11 +515,10 @@ static void list_draw(search_page *p, unsigned now)
 	const SDL_Rect clip = { b->plate_x, b->list.y, b->plate_w, b->list.h };
 	float details = 0;
 
-	/* The details come in once the row is open */
-	if (p->read && !moving(p, now)) {
-		details = ds_out((float)(now - p->read_at) / DS_MS_QUICK);
-		if (now - p->read_at >= DS_MS_QUICK || shot_search) details = 1;
-	}
+	/* The details come in as the row opens; held down, once let go */
+	if (p->shown)
+		details = shot_search || now - p->shown_at >= DS_MS_QUICK
+		          ? 1 : ds_out((float)(now - p->shown_at) / DS_MS_QUICK);
 	if (focus == LOOK_FOCUS_LIFT) SDL_RenderSetClipRect(r, NULL);
 	else SDL_RenderSetClipRect(r, &clip);
 	plate_draw(r, (SDL_Rect){ b->plate_x, b->list.y + (int)lroundf((foc - top) * SL_ROW), b->plate_w,
@@ -508,7 +537,18 @@ static void list_draw(search_page *p, unsigned now)
 		} else {
 			row_read(p, i, &row);
 		}
+		/* A row still opening shows no more than its own height, so its
+		 * details never lie on the row under it */
+		if (on && details > 0 && sl_row_open(i, foc) < 1) {
+			const SDL_Rect open = { b->plate_x, b->list.y + (int)lroundf(sl_row_y(i, top, foc)), b->plate_w,
+			                        SL_ROW + (int)lroundf(SL_OPEN * sl_row_open(i, foc)) };
+			SDL_Rect in;
+
+			if (!SDL_IntersectRect(&open, &clip, &in)) continue;
+			SDL_RenderSetClipRect(r, &in);
+		}
 		row_draw(p, i, &row, sl_row_y(i, top, foc), on, focus == LOOK_FOCUS_BAR, on ? details : 0, phase);
+		SDL_RenderSetClipRect(r, &clip);
 	}
 	SDL_RenderSetClipRect(r, NULL);
 	/* More above, more below: every list's small triangles */
@@ -562,7 +602,11 @@ static void page_draw(search_page *p)
 		/* held faster than the first pace too: the covers land as they
 		 * come, and what the window has passed is let go of (follow) */
 		tiles_ask(p);
-		if (!p->read && !moving(p, now) && !in_held_every(&a->in)) facts_read(p);
+		facts_ahead(p);
+		if (!p->shown && facts_of(p, p->cursor) && !in_held_every(&a->in)) {
+			p->shown = true;
+			p->shown_at = now;
+		}
 	}
 	draw_background(a);
 	draw_topbar(a->r, theme_index(), UI_TEXT_SOFT, frames_wanted());
@@ -571,7 +615,7 @@ static void page_draw(search_page *p)
 	else none_draw(p);
 
 	foot[nf++] = (key_hint){ "B", T(S_SEARCH_KEYBOARD) };
-	if (p->n && p->read && p->resume && !p->places) foot[nf++] = (key_hint){ "Y", T(S_GAMES_FRESH) };
+	if (p->n && !p->places && facts_of(p, p->cursor) && facts_of(p, p->cursor)->resume) foot[nf++] = (key_hint){ "Y", T(S_GAMES_FRESH) };
 	if (p->n) foot[nf++] = (key_hint){ "X", T(S_GAMES_DETAILS) };
 	keyhints_draw(a->r, foot, nf, keys.x, keys.x + keys.w, keys.y + keys.h / 2, KEYHINTS_SPREAD, true, 255);
 }
@@ -623,6 +667,10 @@ bool search_page_show(search_page *p, const char *query, const sr_item *hit, int
 	p->hit = hit;
 	p->n = n;
 	p->held = false;
+	/* A game's details may have changed since: none kept, and every
+	 * session's time added up once for all of them */
+	for (int i = 0; i < SP_FACTS; i++) p->facts[i].hit = -1;
+	stats_summarize(STATS_ALL, false, (long)time(NULL));
 	snprintf(p->query, sizeof p->query, "%s", query);
 	if (keep && n > 0) {
 		for (at = 0; at < n; at++)
@@ -643,7 +691,8 @@ static void details_open(search_page *p)
 	const system_cfg *s = system_of(p, p->cursor);
 	const game_entry *g = entry_of(p, p->cursor);
 
-	if (!p->read) facts_read(p);
+	if (!facts_of(p, p->cursor)) facts_read(p, p->cursor);
+	p->shown = true;
 	p->held_from = first > 0 ? first : 0;
 	for (p->held_n = 0; p->held_n < SP_HELD && p->held_from + p->held_n < p->n &&
 	                    p->held_n < boxes()->rows + 2; p->held_n++)
@@ -702,8 +751,8 @@ spg_end search_page_run(search_page *p, int *at)
 		} else if (a->in.pressed[IN_Y]) {
 			/* From its beginning, where it has a resume point, as on a
 			 * shelf (src/shelf_keys.c); not where A only lands on it */
-			if (!p->places && !p->read) facts_read(p);
-			if (!p->places && p->resume) {
+			if (!p->places && !facts_of(p, p->cursor)) facts_read(p, p->cursor);
+			if (!p->places && facts_of(p, p->cursor)->resume) {
 				uisound_play(DS_SOUND_ACCEPT);
 				*at = p->cursor;
 				return SPG_FRESH;

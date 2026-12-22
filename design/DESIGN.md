@@ -13401,8 +13401,9 @@ on the name's edge, two lines of **support**:
 
 One row is always open, so the list is as tall wherever the cursor is. As it
 moves, the row it leaves closes by what the next one opens, over **move**,
-and no other row moves. The two lines are read once the cursor rests and come
-in over **quick**: held down, the list is names and covers. Two copies of a
+and no other row moves. The two lines come in over **quick** as their row
+opens, never after it: the games round the cursor have theirs read ahead, one
+a frame, and kept. Held down, the list is names and covers. Two copies of a
 game on one system have what tells them apart in their names already.
 
 **The fill** goes a section past the margins, as the List's, by Highlight

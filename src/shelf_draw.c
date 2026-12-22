@@ -538,14 +538,13 @@ static int album_badge(void *ctx, int i)
 game_page_state g_game_page;
 int g_games_phase = -1;
 
-void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p)
+void game_facts_mine(app *a, int owner, const game_entry *g, game_page_state *p)
 {
 	const system_cfg *system = &a->sys.systems[owner];
 	char path[LIB_PATH * 3];
 	long seconds;
 
 	p->played[0] = '\0';
-	stats_summarize(STATS_ALL, false, (long)time(NULL));
 	if (stats_lookup(system->tag, g->file, &seconds, NULL))
 		stats_format(seconds, p->played, sizeof p->played);
 	state_path(a, owner, g, path, sizeof path);
@@ -554,6 +553,14 @@ void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p)
 	p->achievements = chv_load(path) && chv_count() > 0;
 	p->earned = chv_earned();
 	p->total = chv_count();
+}
+
+void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p)
+{
+	const system_cfg *system = &a->sys.systems[owner];
+
+	stats_summarize(STATS_ALL, false, (long)time(NULL));
+	game_facts_mine(a, owner, g, p);
 	/* Firmware it cannot start without, said before A is pressed: a few
 	 * stats here, as the row stops, and none in a frame. Only a file that
 	 * is not there; a file of the wrong size is said when A is pressed,

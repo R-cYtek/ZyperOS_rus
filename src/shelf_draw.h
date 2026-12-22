@@ -35,6 +35,10 @@ typedef struct {
  * achievements, the firmware it lacks, its cheats. Files are opened, so once
  * the cursor rests on it and never in a frame. */
 void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p);
+/* Its first part, what the game is to its player: the play time, whether it
+ * resumes, the achievements. The play time is stats_summarize's of STATS_ALL,
+ * the caller's to have run, once for many games: it reads every session. */
+void game_facts_mine(app *a, int owner, const game_entry *g, game_page_state *p);
 
 /* Zyper in the cheer, posed by the rig at the cheer's clock */
 typedef struct { zr_rig z; unsigned now; } cheer_ctx;
