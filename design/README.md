@@ -23,7 +23,7 @@ under another name from `export/`, which `make design` writes.
 | `systems/original/` | the system and folder art: sources, animations, the PortMaster art in `utility/` | by hand; packed by `tools/systemart-original-pack.py` |
 | `systems/system-icons/` | the launcher's atlases and stills | `tools/systemart.py` (`make system-art`) |
 | `handhelds/models/` | each handheld's 3D model, poster, thumbnail and music screen | `tools/build-*-model.py` (Blender) and the launcher's own shots |
-| `illustrations/` | the loading loop, the boot and first start, the tutorial's Home previews, the PICO-8 art, Singles' cover | `tools/genloading.py`, `genboot.py`, `genfirststart.py`, `genbootslow.py`, `genclosed.py`, `genpico8-art.py`, `gensingles.py`; the previews by `make tour-previews` |
+| `illustrations/` | Zyper from the side, the loading loop, the boot and first start, the tutorial's Home previews, the PICO-8 art, Singles' cover | `tools/genzyperside.py`, `genloading.py`, `genboot.py`, `genfirststart.py`, `genbootslow.py`, `genclosed.py`, `genpico8-art.py`, `gensingles.py`; the previews by `make tour-previews` |
 | `mock/` | the browser kit design labs are built on | `tokens.js` by `tools/designdef.py`; the rest by hand |
 | `export/` | the pictures at the sizes and names each part wants (below) | `tools/export.py` (`make design`) |
 
@@ -35,6 +35,7 @@ them; `make check-design-export` fails when one is stale, missing or extra.
 
 | Folder | What | Sizes |
 |---|---|---|
+| `export/web/art/` | `lockup.webp`, `lockup-light.webp`, `lineup.webp`, `favorites.webp` | whole pictures at their own size, no pixel lost |
 | `export/web/` | `lockup.png`, `lockup-light.png` | 162 x 46 at 1x (the site header's width), `@2x`, `@3x` |
 | `export/web/` | `zyper.png`, Zyper's head | 90 x 87 at 1x (the PIN gate's box, as `res/web/zyper*.svg`), `@2x`, `@3x` |
 | `export/web/` | `wordmark.png` | 110 x 31 at 1x (the word in the 1x lockup), `@2x`, `@3x` |

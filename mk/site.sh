@@ -28,9 +28,15 @@ cp -R "$ROOT/site/music" "$OUT/music"
 cp -R "$ROOT/site/scenes" "$OUT/scenes"
 cp -R "$ROOT/site/tip" "$OUT/tip"
 cp -R "$ROOT/site/download" "$OUT/download"
+cp -R "$ROOT/site/fix" "$OUT/fix"
 # The pixel art: the icons design/tools/site-pixel-icons.py draws, and the handhelds'
 # shelf and the night room the videos draw (video/src/site-art)
 cp -R "$ROOT/site/pixel" "$OUT/pixel"
+# Lexend, with its licence
+cp -R "$ROOT/site/fonts" "$OUT/fonts"
+cp "$ROOT/design/fonts/OFL.txt" "$OUT/fonts/"
+# Zyper from the side, as the launcher draws him (design/tools/genzyperside.py)
+cp -R "$ROOT/design/illustrations/zyper-side" "$OUT/pixel/zyper-side"
 # Every file at the top of site/: the page, its script, the 404 page, the
 # icons and social card design/tools/site-art.sh draws, robots.txt, llms.txt, the
 # web manifest, the IndexNow key, Cloudflare's _headers, and the blog's
@@ -46,6 +52,10 @@ done
 cp "$ROOT/design/handhelds/models/pixel2.glb" "$ROOT/design/handhelds/models/pixel2-poster.webp" "$OUT/models/"
 cp "$ROOT/res/web/icon.svg" "$ROOT/res/web/zyper.svg" "$OUT/img/"
 cp "$ROOT/design/brand/lockup.png" "$ROOT/design/brand/lockup-light.png" "$OUT/img/"
+# ...and as the pages show them, every pixel kept in a third of the bytes
+cp "$ROOT/design/export/web/art/lockup.webp" "$ROOT/design/export/web/art/lockup-light.webp" "$OUT/img/"
+cp "$ROOT/design/export/web/art/lineup.webp" "$OUT/pixel/"
+cp "$ROOT/design/export/web/art/favorites.webp" "$OUT/art/"
 # Every screenshot in the light theme; dark/ only for the light-and-dark section
 for f in systems gallery shelf shelf-n64 shelf-snes favorites info cheevos cheevo-notice menu scraper \
          mp4 storage nowplaying portal portmaster battery gamemenu-shader controls-tab controls-hotkeys achtab media folders list grid-favorites home-grid es-shelf info-rename display theme \
@@ -83,7 +93,7 @@ assert {a['key'] for a in assets} == keys
 for asset in assets:
     for name in (asset['atlas'], asset['still']):
         shutil.copyfile(source / name, out / 'art' / name)
-for name in ('MP4-still.png', 'FAVORITES-still.png'):
+for name in ('MP4-still.png',):
     shutil.copyfile(source / name, out / 'art' / name)
 (out / 'art/catalogue.json').write_text(json.dumps([{k: a[k] for k in fields} for a in assets], separators=(',', ':')) + '\n')
 # Returning visitors must receive the device code with the motion control,
@@ -93,20 +103,21 @@ def version(path):
 device_script = out / 'pixel2.js'
 device_script.write_text(device_script.read_text().replace('"./models/pixel2.glb"',
                          '"./models/pixel2.glb?v=' + version('models/pixel2.glb') + '"'))
-for filename in ('landing.js', 'player-two.js'):
+for filename in ('hero.js', 'player-two.js'):
     script = out / filename
     script.write_text(script.read_text().replace("import('./pixel2.js')", "import('./pixel2.js?v=" + version('pixel2.js') + "')"))
 page = out / 'index.html'
-page.write_text(re.sub(r'(?:landing\.(?:css|js)|features\.(?:css|js)|music\.js|player-two\.(?:css|js)|models/pixel2-poster\.webp|img/[\w/-]+\.png)(?=")',
+page.write_text(re.sub(r'(?:landing\.(?:css|js)|features\.(?:css|js)|music\.js|hero\.js|player-two\.(?:css|js)|models/pixel2-poster\.webp|img/[\w/-]+\.png)(?=")',
                        lambda match: match[0] + '?v=' + version(match[0]), page.read_text()))
 tip = out / 'tip/index.html'
 tip_text = tip.read_text().replace('href="/blog.css"',
     'href="/blog.css?v=' + hashlib.sha1((out / 'blog.css').read_bytes()).hexdigest()[:8] + '"')
 tip.write_text(re.sub(r'/(?:tip\.(?:css|js)|models/[a-z0-9]+-poster\.webp)(?=")',
                      lambda match: match[0] + '?v=' + version(match[0][1:]), tip_text))
-download = out / 'download/index.html'
-download.write_text(re.sub(r'/(?:download\.css|downloads\.js|models/[a-z0-9]+-poster\.webp)(?=")',
-                          lambda match: match[0] + '?v=' + version(match[0][1:]), download.read_text()))
+for name in ('download', 'fix'):
+    page = out / name / 'index.html'
+    page.write_text(re.sub(r'/(?:download\.css|downloads\.js|models/[a-z0-9]+-poster\.webp)(?=")',
+                           lambda match: match[0] + '?v=' + version(match[0][1:]), page.read_text()))
 PY
 # The blog (mk/blog.py, python3's standard library): the posts in site/blog/
 # as pages under /blog/, its index and RSS feed, the sitemap, a Blog
@@ -117,6 +128,8 @@ PY
 day=$(git -C "$ROOT" log -1 --format=%cs -- site/index.html 2>/dev/null || true)
 [ -n "$day" ] || day=$(date -u +%Y-%m-%d)
 python3 "$ROOT/mk/blog.py" --out "$OUT" --home-lastmod "$day"
+# The 404 page in each language, before the header: each gets it in its words
+python3 "$ROOT/mk/site_i18n.py" --out "$OUT" --lost
 # One shared, static header on the landing page, standalone pages and blog.
 python3 "$ROOT/mk/site_header.py" --out "$OUT"
 # The home page in each of ZyperOS's languages, /<dir>/ (site/i18n/), from
