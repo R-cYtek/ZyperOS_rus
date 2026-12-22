@@ -15,6 +15,10 @@ PM_PARAM_DEVICE="gkd-pixel2"
 # (harbourmaster/hardware.py): gkd-pixel2, 640 x 480 with no sticks
 PM_BOARD="gkd-pixel2"
 
+# Its GPU driver, Mesa, has desktop OpenGL (docs/porting.md, "OpenGL for
+# ports"): the ports libgl_ZyperOS.txt names use it in place of gl4es
+PM_DESKTOP_GL=1
+
 # SDL 2.32 passes over a display it can't become DRM master of, and
 # PortMaster's own window starts SDL while PortMaster's splash (a LOVE
 # program) still holds the display: "No available video device", and
