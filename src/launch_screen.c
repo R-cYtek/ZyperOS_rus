@@ -1672,7 +1672,7 @@ static void launch_on(app *a)
 			resident = (r == RES_EXIT);
 			start_failed = resident && plat_resident_crashed() && !plat_resident_started();
 			refused = !resident && !plat_resident_started();
-			snprintf(refused_code, sizeof refused_code, "%s", plat_resident_refused());
+			snprintf(refused_code, sizeof refused_code, "%s", plat_resident_error());
 			/* A game that stopped by itself with cheats on asks at its next
 			 * start whether to start without them */
 			cheats_game_end(resident && plat_resident_crashed());

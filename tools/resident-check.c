@@ -588,7 +588,7 @@ int main(void)
 		CHECK(r == RES_DEAD, "a refusal, left untaken");
 		r = refused_by("", &e, &got, 2);
 		CHECK(!got, "a new game starts with nothing left over from the last");
-		CHECK(!strcmp(plat_resident_refused(), ""), "and no refusal's code");
+		CHECK(!strcmp(plat_resident_error(), ""), "and no refusal's code");
 	}
 
 	/* A core that dies as its game loads: Diatom's last line, then its end
@@ -607,7 +607,7 @@ int main(void)
 		      "its connection is let go while it still ends, so a new Diatom is started");
 		refusing_dies = true;
 		r = refused_by("ERROR\tcode=crash\tmsg=SIGSEGV\n", &e, &got, 3);
-		CHECK(r == RES_DEAD && !strcmp(plat_resident_refused(), "crash"),
+		CHECK(r == RES_DEAD && !strcmp(plat_resident_error(), "crash"),
 		      "its last line is read after a send to it failed");
 		r = refused_by("RUNNING\nEXIT\treason=crash\tsignal=SIGSEGV\n", &e, &got, 3);
 		CHECK(r == RES_EXIT && plat_resident_started() && plat_resident_crashed(),
@@ -616,7 +616,7 @@ int main(void)
 		r = refused_by("LOADING\tpath=/tmp/loading.dtld\tw=640\th=480\tseq=9\tstage=load\n"
 		               "ERROR\tcode=crash\tmsg=SIGSEGV\n", &e, &got, 4);
 		plat_resident_on_loading(NULL);
-		CHECK(r == RES_DEAD && !strcmp(plat_resident_refused(), "crash"),
+		CHECK(r == RES_DEAD && !strcmp(plat_resident_error(), "crash"),
 		      "and after the loading picture saw the socket's end");
 		refusing_dies = false;
 	}

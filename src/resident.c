@@ -596,9 +596,9 @@ static void d_field(const char *line, const char *key, char *out, size_t n)
 
 /* The code of the ERROR that came before RUNNING for the game last sent
  * ("crash", "rom_unreadable", "bios_missing", "core_load"...), "" for none */
-static char d_refused[24];
+static char d_errcode[24];
 
-const char *plat_resident_refused(void) { return d_refused; }
+const char *plat_resident_error(void) { return d_errcode; }
 
 /* An ERROR line that came before RUNNING: a core that would not load says
  * why (code=core_load, diatom/src/corefail.h) and the launcher keeps it for
@@ -639,7 +639,7 @@ bool plat_resident_send(const plat_game_run *run)
 	 * menu and the answer must survive those. */
 	d_got_running = 0;
 	d_start_err_set = 0;
-	d_refused[0] = '\0';
+	d_errcode[0] = '\0';
 	d_lock_asked = false;
 
 	{
@@ -1497,12 +1497,12 @@ static int diatom_wait(void)
 				 * engine in-kernel, and the supervisor powered the device
 				 * off. */
 				if (!d_got_running) {
-					d_field(l, "code", d_refused, sizeof d_refused);
+					d_field(l, "code", d_errcode, sizeof d_errcode);
 					d_note_start_error(l);
 					/* On its way out, as EXIT reason=crash above: kept,
 					 * the next game was sent to a Diatom that was gone
 					 * and no new one was started */
-					if (!strcmp(d_refused, "crash")) dclose();
+					if (!strcmp(d_errcode, "crash")) dclose();
 					return RES_DEAD;
 				}
 			}
