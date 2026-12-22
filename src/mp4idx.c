@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "mp4c.h"
+#include "panel.h"      /* shot_path */
 
 #include <stdio.h>
 
@@ -33,7 +34,8 @@ void mp4idx_shot(const char *file)
 
 void mp4idx_open(void)
 {
-	if (g_shot || g_ran_for == (unsigned)g_mp4_gen + 1) return;
+	/* A shot has no MP4 to ask */
+	if (g_shot || shot_path || g_ran_for == (unsigned)g_mp4_gen + 1) return;
 	g_ran_for = (unsigned)g_mp4_gen + 1;
 	mp4c_index_ask();
 }
@@ -50,6 +52,12 @@ const mi_song *mp4idx_song(const char *path)
 {
 	if (!g_loaded) load();
 	return mi_find(&g_ix, path);
+}
+
+const mi_index *mp4idx_get(void)
+{
+	if (!g_loaded) load();
+	return &g_ix;
 }
 
 unsigned mp4idx_gen(void)

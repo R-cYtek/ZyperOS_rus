@@ -301,7 +301,7 @@ static bool g_shuffle_asked;             /* MENU's Shuffle All, for mp4_menu */
 
 void mp4_ask_shuffle(void) { g_shuffle_asked = true; }
 
-static bool mp4_shuffle_all(void)
+bool mp4_shuffle_all(void)
 {
 	const char **paths = calloc((size_t)(g_mp4.ntracks > 0 ? g_mp4.ntracks : 1), sizeof *paths);
 	int i, t, n = 0;
@@ -368,6 +368,19 @@ bool mp4_keys(app *a)
 	if (in->pressed[IN_X] || g_mp4_said == MP4C_LOCK) {
 		if (lock_allowed()) { uisound_play(DS_SOUND_ACCEPT); return true; }
 		uisound_play(DS_SOUND_DENY);       /* nothing playing to lock over */
+	}
+	return false;
+}
+
+/* The same on a screen where X is the screen's own (MP4's music pages, where
+ * X is a song's More, DESIGN.md 11.86): SELECT with START still locks, and
+ * so does a short press on POWER */
+bool mp4_keys_chord(app *a)
+{
+	levels_keys(&a->in, BOOST_OPEN);
+	if (g_mp4_said == MP4C_LOCK) {
+		if (lock_allowed()) { uisound_play(DS_SOUND_ACCEPT); return true; }
+		uisound_play(DS_SOUND_DENY);
 	}
 	return false;
 }

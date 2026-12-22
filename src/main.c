@@ -7437,6 +7437,16 @@ int main(int argc, char *argv[])
 				shot_np_at = (float)atof(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "--paused")) shot_np_paused = 1;
+		/* --music PAGE [N [ROW]] draws one of MP4's music pages (DESIGN.md
+		 * 11.86): library, artists, songs, artist N or album N (the artist's
+		 * place by name, the album's in the scan), its cursor on ROW */
+		else if (!strcmp(argv[i], "--music") && i + 1 < argc) {
+			shot_music = argv[++i];
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
+				shot_music_arg = atoi(argv[++i]);
+			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
+				shot_music_row = atoi(argv[++i]);
+		}
 		/* --np-look cover|classic|spectrum...: Now Playing and MENU's
 		 * Player Look in that look, for the shot only, never saved */
 		else if (!strcmp(argv[i], "--np-look") && i + 1 < argc) np_look_shot(mp4l_from_key(argv[++i]));

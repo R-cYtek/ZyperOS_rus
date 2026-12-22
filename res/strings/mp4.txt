@@ -434,3 +434,154 @@ it = %d trovate · %d non trovate · %d errori
 vi = %d tìm thấy · %d không thấy · %d lỗi
 ko = 찾음 %d · 없음 %d · 실패 %d
 
+
+# MP4's music pages (src/music_screen.c, DESIGN.md 11.86): the Library, its
+# lists and an album's page.
+
+[mp4.lib_now]
+note = The Library's first row while something plays or is paused, and SELECT's word on the foot of a music page: opens Now Playing. Title Case
+en = Now Playing
+zh-Hans = 正在播放
+es = Reproduciendo
+pt-BR = Tocando Agora
+fr = En lecture
+de = Läuft gerade
+ja = 再生中
+it = In riproduzione
+vi = Đang phát
+ko = 지금 재생 중
+
+[mp4.lib_artists]
+note = A row of the Library, and the heading of the page it opens: the card's artists. Title Case
+en = Artists
+zh-Hans = 艺人
+es = Artistas
+pt-BR = Artistas
+fr = Artistes
+de = Künstler
+ja = アーティスト
+it = Artisti
+vi = Nghệ sĩ
+ko = 아티스트
+
+[mp4.lib_songs]
+note = A row of the Library, and the heading of the page it opens: every song on the card, A to Z. Title Case
+en = Songs
+zh-Hans = 歌曲
+es = Canciones
+pt-BR = Músicas
+fr = Titres
+de = Titel
+ja = 曲
+it = Brani
+vi = Bài hát
+ko = 노래
+
+[mp4.all_songs]
+note = The first row of an artist's page: every song by the artist, album after album. Title Case
+en = All Songs
+zh-Hans = 全部歌曲
+es = Todas las canciones
+pt-BR = Todas as Músicas
+fr = Tous les titres
+de = Alle Titel
+ja = すべての曲
+it = Tutti i brani
+vi = Tất cả bài hát
+ko = 모든 노래
+
+[mp4.n_songs]
+note = A count at a row's end or under a cover: how many songs. %d is the number
+en.one = %d song
+en.other = %d songs
+zh-Hans = %d 首歌曲
+es.one = %d canción
+es.other = %d canciones
+pt-BR.one = %d música
+pt-BR.other = %d músicas
+fr.one = %d titre
+fr.other = %d titres
+de.one = %d Titel
+de.other = %d Titel
+ja = %d 曲
+it.one = %d brano
+it.other = %d brani
+vi = %d bài hát
+ko = 노래 %d곡
+
+[mp4.n_albums]
+note = A count at an artist's row's end: how many albums. %d is the number
+en.one = %d album
+en.other = %d albums
+zh-Hans = %d 张专辑
+es.one = %d álbum
+es.other = %d álbumes
+pt-BR.one = %d álbum
+pt-BR.other = %d álbuns
+fr.one = %d album
+fr.other = %d albums
+de.one = %d Album
+de.other = %d Alben
+ja = アルバム %d 枚
+it.one = %d album
+it.other = %d album
+vi = %d album
+ko = 앨범 %d장
+
+[mp4.n_artists]
+note = A count under the Library's picture: how many artists. %d is the number
+en.one = %d artist
+en.other = %d artists
+zh-Hans = %d 位艺人
+es.one = %d artista
+es.other = %d artistas
+pt-BR.one = %d artista
+pt-BR.other = %d artistas
+fr.one = %d artiste
+fr.other = %d artistes
+de.one = %d Künstler
+de.other = %d Künstler
+ja = アーティスト %d 組
+it.one = %d artista
+it.other = %d artisti
+vi = %d nghệ sĩ
+ko = 아티스트 %d명
+
+[mp4.len_min]
+note = How long an album or a list plays, under its cover: minutes. %d is the number; keep it short
+en = %d min
+zh-Hans = %d 分钟
+es = %d min
+pt-BR = %d min
+fr = %d min
+de = %d Min.
+ja = %d 分
+it = %d min
+vi = %d phút
+ko = %d분
+
+[mp4.len_h_min]
+note = How long a list plays when it is an hour or more: hours, then minutes. The two %d are the numbers; keep it short
+en = %d h %d min
+zh-Hans = %d 小时 %d 分钟
+es = %d h %d min
+pt-BR = %d h %d min
+fr = %d h %d min
+de = %d Std. %d Min.
+ja = %d 時間 %d 分
+it = %d h %d min
+vi = %d giờ %d phút
+ko = %d시간 %d분
+
+[mp4.hint_letter]
+note = The word by L1/R1 on the foot of a long list (Artists, Songs): they jump to the next letter. Short
+en = A to Z
+zh-Hans = 按字母
+es = A a Z
+pt-BR = A a Z
+fr = A à Z
+de = A bis Z
+ja = 頭文字
+it = A-Z
+vi = A đến Z
+ko = 가나다

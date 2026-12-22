@@ -30,6 +30,8 @@ void mp4idx_step(void);
 /* What the index says of the song at `path` (relative to the card), or NULL
  * when it is not in it (yet) */
 const mi_song *mp4idx_song(const char *path);
+/* The copy itself, for what builds from it (src/mp4songs.h) */
+const mi_index *mp4idx_get(void);
 /* Moves each time the copy is loaded again */
 unsigned mp4idx_gen(void);
 /* A run under way: songs read of the songs to read (`n` 0 until it has

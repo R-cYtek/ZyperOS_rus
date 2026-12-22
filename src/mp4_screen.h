@@ -11,10 +11,14 @@
 
 /* What main.c uses of it; each is described where it is defined */
 bool cover_file(int al, char *out, size_t n);
+bool cover_none(int al);
 void cover_recheck(int al);
 void cover_shape(SDL_Surface **ps);
 void mp4_card_want(app *a, int s, int i);
 void mp4_shelf_screen(app *a, bool now);
+/* MP4's shelf of one kind, opened from the Library (src/music_screen.h):
+ * B goes back to it, and SELECT opens Now Playing as on the Library's pages */
+mp4_exit mp4_shelf_kind(app *a, ml_kind kind);
 char *albums_wanted(size_t *len, char *why, size_t wn);
 char *album_pick(int id, const char *json, size_t n, size_t *len,
                  char *why, size_t wn);
