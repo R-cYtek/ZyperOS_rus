@@ -5392,6 +5392,14 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   library", the card's mark): the answer is the card's, by its
   filesystem's serial (`card2_use_set`), and the library joins or drops its
   games when it sees it move. Until a card's first answer it reads Off.
+- **Use for PortMaster**, a switch as Use for Games is, under it while
+  PortMaster is on the system card and this card's games are in the library
+  (`pm_card2_offered`): "PortMaster installs ports on this card and shows
+  the ones on it." or "PortMaster installs ports on the system card.", Off
+  until it is turned. The pop-up: "PortMaster now uses this card" /
+  "PortMaster now uses the system card". The answer is the card's, by its
+  serial (`card2_pm_set`), and PortMaster's details page has the same one
+  (11.33's Install Ports On).
 - **Eject**, with Eject's mark (a triangle over a bar, `UI_GLYPH_EJECT`, the
   lab's), its line "Stops reading it, so it can leave TF2 safely." (the slot
   as the handheld prints it, `plat_slot2_name()`). A lets go of the card
@@ -5615,6 +5623,13 @@ Update's page (11.17) with its own words, and its own art.
   opens it again rather than a PortMaster about to be swapped.
   *(2026-11-12: a player's PortMaster closed at every start after its own
   update and a few ports, with no way back but deleting it.)*
+- **Install Ports On**, above Reinstall PortMaster on that details page
+  while a second card can be PortMaster's (`pm_card2_offered`): **System
+  Card** or **Second Card**, turned by A, Left or Right, heard as a move.
+  It is Storage's Use for PortMaster (11.32) said from PortMaster's side,
+  one answer in both. PortMaster is started on that card's Ports folder
+  (`card2_pm_dir`, launch.sh's `HM_PORTS_DIR` and `HM_SCRIPTS_DIR`); its
+  program, settings and runtimes stay on the system card.
 - **A PortMaster that closed with an error** opens this page by itself when
   the launcher comes back (launch.sh's `/tmp/zyperos_pm_ran`, its log read
   by `pm_failure`): the problem in full where the points go ("PortMaster

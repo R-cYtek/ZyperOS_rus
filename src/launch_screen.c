@@ -321,7 +321,7 @@ static void launch_port(app *a, const system_cfg *s, const char *file)
 static void launch_port_core(app *a, const system_cfg *s, const char *file, const char *core,
                              const char *roms, const char *folder)
 {
-	char path[LIB_PATH * 2], missing[CFG_STR];
+	char path[LIB_PATH * 2], missing[CFG_STR], pm_ports[LIB_PATH] = "";
 	const char *dmode = DMODES[0].name;
 	FILE *f;
 	bool ok;
@@ -361,7 +361,15 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	}
 	snprintf(path, sizeof path, "%s/%s/%s", roms, folder, file);
 	/* PortMaster itself: its cached lists and settings as it can start on */
-	if (!strcmp(s->core, PORT_CORE) && !strcasecmp(file, PM_SCRIPT)) pm_heal_config(s->folder);
+	if (!strcmp(s->core, PORT_CORE) && !strcasecmp(file, PM_SCRIPT)) {
+		card2_state c2;
+
+		pm_heal_config(s->folder);
+		/* ...and the second card's Ports folder where it keeps its ports
+		 * there (card2_pm), of the card in the slot now */
+		if (card2_offered() && card2_read(card2_state_path(), &c2))
+			card2_pm_dir(db_dev(), &c2, card2_mount_path(), pm_ports, sizeof pm_ports);
+	}
 	/* Written whole, then renamed into place: launch.sh reads it the moment
 	 * this process is gone, and half a path would run nothing. (In
 	 * ZYPEROS_FLAG_DIR on a computer, plat_flag, where a check reads it.) */
@@ -372,13 +380,15 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * gets the game as its argument, the second field; a port's script is
 	 * the game, and its second field is empty (port_menu_for). The fifth,
 	 * "mp4", is for a program MP4 plays on over (port_keeps_mp4: your
-	 * PICO-8): launch.sh stops MP4 for every other */
+	 * PICO-8): launch.sh stops MP4 for every other. The sixth, PortMaster's
+	 * alone, is the second card's folder it installs ports in */
 	if (!strncmp(core, RUN_PREFIX, strlen(RUN_PREFIX)))
 		ok = f && fprintf(f, "%s/%s\t%s\t%s\t%s%s%s\n", P_CARD, core + strlen(RUN_PREFIX), path,
 		                  port_menu_for(core) ? s->tag : "", dmode,
 		                  port_keeps_mp4(core) ? "\t" : "", port_keeps_mp4(core) ? PORT_KEEPS_MP4 : "") > 0;
 	else
-		ok = f && fprintf(f, "%s\t\t%s\t%s\n", path, port_menu_for(core) ? s->tag : "", dmode) > 0;
+		ok = f && fprintf(f, "%s\t\t%s\t%s%s%s\n", path, port_menu_for(core) ? s->tag : "", dmode,
+		                  pm_ports[0] ? "\t\t" : "", pm_ports) > 0;
 	if (f && fclose(f) != 0) ok = false;
 	if (!ok || rename(plat_flag(PORT_REQUEST ".tmp"), plat_flag(PORT_REQUEST)) != 0) {
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
