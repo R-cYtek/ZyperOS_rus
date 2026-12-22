@@ -26,7 +26,7 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
   // A reporter with no Board account, whose post is linked to their Discord
   // account (Zyper's forms, the imports): a DM with the link, and how to
   // follow it or stop these, only for the steps that pass origin (Accepted,
-  // Closed, Merged, Ready to test, Released: the maintainers' and the
+  // Closed, Merged, Ready to test, Released, an ask: the maintainers' and the
   // releases' own words, never another person's name)
   if (origin) {
     // In the language they wrote it in, as the translation found it
