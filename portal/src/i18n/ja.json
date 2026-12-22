@@ -651,6 +651,7 @@
  "That video could not be read. Try another one.": "その動画を読み取れませんでした。別の動画をお試しください。",
  "That video did not save. Try again.": "動画を保存できませんでした。もう一度お試しください。",
  "That video is still over 25 MB. Try a shorter clip.": "動画がまだ 25 MB を超えています。もっと短いクリップをお試しください。",
+ "The email could not be sent. Try again later, or sign in another way.": "メールを送信できませんでした。あとでもう一度試すか、別の方法でサインインしてください。",
  "The Founding Pack": "はじまりの群れ",
  "The Last Restart code": "前回の再起動のコード",
  "The Last Restart code: MENU > About ZyperOS.": "前回の再起動のコード：MENU > ZyperOS について。",

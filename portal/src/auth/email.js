@@ -11,8 +11,10 @@ import { page } from "../pages/layout.js";
 import { zyper } from "../pages/zyper.js";
 import { tr, lang } from "../i18n.js";
 import { letter } from "../letter.js";
+import { mailOn, sendMail } from "../mail.js";
 
 const MINUTES_15 = 15 * 60 * 1000;
+const LINKS_A_DAY = 40;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const FROM = { email: "board@zyperos.com", name: "ZyperOS Board" };
 // The six-digit code, each one as likely as the next: 2^32 is no multiple of
@@ -62,6 +64,9 @@ export async function askLink(req, env) {
     return signinForm(env, ret, { email, error: tr("The human check did not finish. Send again.") });
   const recent = await env.DB.prepare("SELECT 1 FROM login_links WHERE email = ? AND created_at > ?").bind(email, now() - 60000).first();
   if (recent) return waiting(email, ret);
+  // Resend's day is 100 emails, the updates' too: at most this many of them are links
+  if (env.RESEND_KEY && (await env.DB.prepare("SELECT COUNT(*) AS n FROM login_links WHERE created_at > ?").bind(now() - 86400000).first()).n >= LINKS_A_DAY)
+    return signinForm(env, ret, { email, error: tr("The email could not be sent. Try again later, or sign in another way.") });
   const token = randomToken(), nonce = randomToken(16);
   // A new link ends the older ones
   await env.DB.prepare("UPDATE login_links SET used_at = COALESCE(used_at, ?), code_used_at = COALESCE(code_used_at, ?) WHERE email = ? AND (used_at IS NULL OR code_used_at IS NULL)").bind(now(), now(), email).run();
@@ -69,18 +74,25 @@ export async function askLink(req, env) {
   await env.DB.prepare("INSERT INTO login_links (token_hash, code_hash, nonce_hash, email, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(await sha256(token), await sha256(email + ":" + code), await sha256(nonce), email, now() + MINUTES_15, now()).run();
   const link = `${env.ORIGIN}/board/signin/email/${token}?return=${encodeURIComponent(ret)}`;
-  await env.EMAIL.send({
+  const mail = {
     to: email, from: FROM, subject: tr("Sign in to the ZyperOS Board"),
     text: `${tr("Here is your link to sign in to the ZyperOS Board. It works once, for 15 minutes.")}\n\n${link}\n\n` +
       `${tr("Opened this on another device? Type this code on the page that is waiting: {code}", { code })}\n\n${tr("If you did not ask for it, do nothing.")}\n`,
     html: letter({
-      code: lang(), origin: env.ORIGIN, title: tr("Sign in to the ZyperOS Board"), news: tr("Sign in to the ZyperOS Board"),
+      code: lang(), origin: env.ORIGIN, art: "new", title: tr("Sign in to the ZyperOS Board"), news: tr("Sign in to the ZyperOS Board"),
       body: tr("Here is your link to sign in to the ZyperOS Board. It works once, for 15 minutes."),
       button: { href: link, label: tr("Sign in") },
-      after: tr("Opened this on another device? Type this code on the page that is waiting: {code}", { code: html`<b class="text" style="font-size:22px;letter-spacing:2px;white-space:nowrap">${code}</b>` }),
+      after: tr("Opened this on another device? Type this code on the page that is waiting: {code}", { code: html`<br><b class="text" style="font-size:30px;line-height:44px;letter-spacing:4px">${code}</b>` }),
       foot: tr("If you did not ask for it, do nothing."),
     }),
-  });
+  };
+  try { await sendMail(env, mail); }
+  catch (e) {
+    console.error("sign-in link not sent:", e.message);
+    // Never sent: it must not hold back the next try
+    await env.DB.prepare("DELETE FROM login_links WHERE token_hash = ?").bind(await sha256(token)).run();
+    return signinForm(env, ret, { email, error: tr("The email could not be sent. Try again later, or sign in another way.") });
+  }
   return waiting(email, ret, { "set-cookie": setCookie("zb_e", nonce, { maxAge: 900 }) });
 }
 
@@ -199,11 +211,8 @@ function reason(ret) {
   return "";
 }
 
-// The Board sends email (sign-in links, updates to followers) only when
-// SEND_EMAIL is "on": Cloudflare's free plan emails only addresses verified
-// in the account, so on zyperos.com people sign in with Discord, GitHub,
-// Google or Apple, and updates go to Discord and the bell
-export const emailOn = env => env.SEND_EMAIL === "on";
+// Signing in by email is offered when the Board can send one (src/mail.js)
+export const emailOn = mailOn;
 const SSO = { discord: [DISCORD, "Discord"], github: [GITHUB, "GitHub"], google: [GOOGLE, "Google"], apple: [APPLE, "Apple"] };
 
 export async function signinPage(req, env, url) {

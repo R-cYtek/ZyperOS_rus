@@ -4,8 +4,8 @@ Bugs and ideas for ZyperOS, at https://zyperos.com/board. Anyone reads it.
 People sign in with Discord, Google or Apple (no password) to post, vote,
 comment and follow; developers sign in with GitHub to claim work. Someone
 with no Discord hears of updates by email, through Resend (`RESEND_KEY`).
-Email sign-in links are there too, but off until `SEND_EMAIL` is "on"
-(Cloudflare's free plan emails only verified addresses). A new
+Signing in by email goes the same way, at most 40 links a day; with no
+`RESEND_KEY` both need `SEND_EMAIL` "on" (Cloudflare's Email Service). A new
 request shows as New until a maintainer (anyone with write access to this
 repository) accepts it. A PR that says `Fixes zyperos.com/board/12` (or
 `Part of ...`) links to it; the merge and the release that has it move it to

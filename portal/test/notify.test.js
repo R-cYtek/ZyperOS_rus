@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, request, person, mailbox } from "./helpers.js";
 import { notify } from "../src/notify.js";
+import { letter, split } from "../src/letter.js";
 
 let box, dms, dmFail;
 beforeEach(async () => {
@@ -24,6 +25,25 @@ const E = () => ({ ...env, ORIGIN: "https://zyperos.com", EMAIL: box, DISCORD_TO
 async function run(fn) { const waits = []; await fn({ waitUntil: p => waits.push(p) }); await Promise.all(waits); }
 const ident = (p, provider, id) => env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id) VALUES (?, ?, ?)").bind(provider, id, p).run();
 
+describe("the letter", () => {
+  it("splits the news from the words after it, never inside a version", () => {
+    expect(split("Ready to test in 1.1.2-rc.4. Install it, then tell us if it works.")).toEqual(["Ready to test in 1.1.2-rc.4", "Install it, then tell us if it works."]);
+    expect(split("Released in 1.1.2.")).toEqual(["Released in 1.1.2", ""]);
+    expect(split("已在 1.1.2-rc.4 中可供测试。请安装后告诉我们。")).toEqual(["已在 1.1.2-rc.4 中可供测试", "请安装后告诉我们。"]);
+  });
+  it("keeps to what every mail program takes", () => {
+    const h = letter({ code: "en", title: "t", news: "n", body: "b", post: { id: 1, title: "x", status: "ready", ready_in: "1.1.2" }, button: { href: "https://zyperos.com", label: "Open #1" }, foot: "f" });
+    expect(h).not.toMatch(/display:\s*(flex|grid)|position:|<svg|var\(--|rgba?\(|margin:[^;"]*-\d/);
+    // Every picture has its size and an alt, and a fill has its bgcolor for Outlook
+    for (const i of h.match(/<img[^>]*>/g)) expect(i).toMatch(/width="\d+" height="\d+" alt="/);
+    for (const t of h.match(/<t[dr][^>]*[;"]background:[^>]*>/g)) expect(t).toContain("bgcolor=");
+    // Gmail drops a style sheet past 8192 characters, and a letter past 102 KB is cut
+    expect(h.match(/<style>[\s\S]*?<\/style>/g).join("").length).toBeLessThan(8192);
+    expect(h.length).toBeLessThan(20000);
+    expect((h.match(/<table/g) || []).length).toBe((h.match(/<\/table>/g) || []).length);
+  });
+});
+
 describe("delivery", () => {
   it("email people get an email with the link and a way to stop", async () => {
     const p = await person("dario", { email: "d@example.com" }); await ident(p, "email", "d@example.com");
@@ -37,13 +57,15 @@ describe("delivery", () => {
     expect(dms).toHaveLength(0);
     // The letter (src/letter.js): the news, the post with its marks, one button
     const h = box.sent[0].html;
-    expect(h).toContain("Install it, then tell us if it works.</h1>");
+    expect(h).toContain(">Ready to test in 1.1.2-rc.4</h1>");
+    expect(h).toContain(">Install it, then tell us if it works.</p>");
+    expect(h).toMatch(/https:\/\/zyperos\.com\/board\/mail-board\.png\?v=/);
     expect(h).toContain("Black screen after sleep");
     expect((h.match(/<td class="on"/g) || []).length).toBe(2);
     expect((h.match(/<td class="off"/g) || []).length).toBe(3);
     expect(h).toContain(`>Open #${id}</a>`);
     expect(h).toContain('href="https://zyperos.com/board/me"');
-    expect(h).toMatch(/https:\/\/zyperos\.com\/board\/zyper-mail\.png\?v=[0-9a-f]{10}/);
+    expect(h).toMatch(/https:\/\/zyperos\.com\/board\/mail-zyper\.png\?v=[0-9a-f]{10}/);
   });
   it("the email is in the person's language, and a title is text, never markup", async () => {
     const p = await person("dario", { email: "d@example.com" }); await ident(p, "email", "d@example.com");
@@ -51,7 +73,7 @@ describe("delivery", () => {
     const id = await request({ title: "<img src=x> & sleep", status: "closed" });
     await run(ctx => notify(E(), ctx, id, "Released in 1.1.2.", { to: p }));
     const h = box.sent[0].html;
-    expect(h).toContain('<html lang="pt-BR">');
+    expect(h).toContain('<html lang="pt-BR"');
     expect(h).toContain(`>Abrir #${id}</a>`);
     expect(h).toContain("&lt;img src=x&gt; &amp; sleep");
     expect(h).not.toContain("<img src=x>");

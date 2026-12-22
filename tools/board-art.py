@@ -11,6 +11,10 @@ that he has (DESIGN.md 10.1). Writes:
                                         leader
     res/readme/board-step-*.png         the blog's five steps of an item:
                                         new, board, progress, test, released
+    portal/public/board/mail-*.png      the Board's emails (portal/src/letter.js):
+                                        the same five at 12 px a cell, shown at
+                                        4, and Zyper at 9, shown at 3: whole
+                                        pixels at 1x and 3x
 
 The PNGs are transparent, 3 px a cell, crisp on the blog's light and dark
 grounds.
@@ -56,6 +60,8 @@ def outputs():
         yield ROOT / f"portal/public/board/rank-{name}.svg", px.svg(px.outlined(px.load(f"ranks/{name}"))).encode()
     for name in STEPS:
         yield ROOT / f"res/readme/board-step-{name}.png", px.png(px.outlined(px.load(f"things/step-{name}")), 3)
+        yield ROOT / f"portal/public/board/mail-{name}.png", px.png(px.outlined(px.load(f"things/step-{name}")), 12)
+    yield ROOT / "portal/public/board/mail-zyper.png", px.png(zyper(), 9)
 
 
 def main():
@@ -69,7 +75,7 @@ def main():
             path.write_bytes(data)
     if stale:
         raise SystemExit("board-art: stale, run tools/board-art.py: " + ", ".join(stale))
-    print("board-art: " + ("up to date" if check else "dev-art.svg and the blog's board-step-*.png"))
+    print("board-art: " + ("up to date" if check else "dev-art.svg, the blog's board-step-*.png and the emails' mail-*.png"))
 
 
 if __name__ == "__main__":

@@ -38,6 +38,29 @@ describe("asking for a link", () => {
     expect(linkIn(m)).toMatch(/^\/board\/signin\/email\//);
     expect(codeIn(m)).toMatch(/^\d{6}$/);
   });
+  it("goes through Resend when its key is set; one that could not go says so, and can be asked for again at once", async () => {
+    let status = 429; const sent = [], log = vi.spyOn(console, "error").mockImplementation(() => {});
+    globalThis.fetch.mockImplementation(async (url, init) => {
+      if (String(url).includes("turnstile")) return Response.json({ success: true });
+      sent.push(JSON.parse(init.body)); return Response.json({ name: "daily_quota_exceeded", id: "e" }, { status });
+    });
+    const go = () => call("/board/signin/email", { method: "POST", form: { email: "dario@example.com", "cf-turnstile-response": "tok" }, envOver: { SEND_EMAIL: "", RESEND_KEY: "k", EMAIL: box } });
+    let r = await go();
+    expect(r.status).toBe(400);
+    expect(await r.text()).toContain("The email could not be sent.");
+    expect(log.mock.calls.flat().join(" ")).not.toContain("@");
+    status = 200; r = await go();
+    expect(await r.text()).toContain("Check your email");
+    expect(sent).toHaveLength(2);
+    expect(sent[1].html).toContain(">Sign in</a>");
+    expect(box.sent).toHaveLength(0);
+  });
+  it("leaves the updates their share of Resend's day", async () => {
+    for (let i = 0; i < 40; i++) await env.DB.prepare("INSERT INTO login_links (token_hash, code_hash, nonce_hash, email, expires_at, created_at) VALUES (?, 'c', 'n', ?, 0, ?)").bind("t" + i, `p${i}@example.com`, Date.now() - 3600000).run();
+    const r = await call("/board/signin/email", { method: "POST", form: { email: "dario@example.com", "cf-turnstile-response": "tok" }, envOver: { SEND_EMAIL: "", RESEND_KEY: "k" } });
+    expect(r.status).toBe(400);
+    expect(await r.text()).toContain("The email could not be sent.");
+  });
   it("sends nothing more within a minute, and says the same", async () => {
     await ask();
     const r = await ask();

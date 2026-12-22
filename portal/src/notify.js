@@ -7,7 +7,7 @@ import { currentPerson } from "./auth/session.js";
 import { page } from "./pages/layout.js";
 import { now } from "./db.js";
 import { mailOn, sendMail } from "./mail.js";
-import { letter } from "./letter.js";
+import { letter, split } from "./letter.js";
 import { tr, tk, trIn, trStored, negotiate, okLang } from "./i18n.js";
 
 // to: 'reporter' | 'followers' | 'claimers' | a person id | an array of those.
@@ -86,7 +86,7 @@ ${link}
 ${trIn(code, "To stop these messages: {link}", { link: `${env.ORIGIN}/board/me` })}
 `,
           html: letter({
-            code, origin: env.ORIGIN, title: text, news: text,
+            code, origin: env.ORIGIN, title: text, news: split(text)[0], body: split(text)[1],
             post: u.title ? { id: u.request_id, title: u.title, status: u.status, ready_in: u.ready_in, released_in: u.released_in } : null,
             button: { href: link, label: trIn(code, "Open #{id}", { id: u.request_id }) },
             foot: trIn(code, "To stop these messages: {link}", { link: html`<a href="${env.ORIGIN + "/board/me"}" style="color:inherit">${trIn(code, "your page on the board")}</a>` }),

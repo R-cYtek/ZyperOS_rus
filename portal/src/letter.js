@@ -1,62 +1,100 @@
-// The Board's emails (DESIGN.md 11.87): the page's ground, one card with
-// Zyper looking over its edge, the news, the post with its five marks, and
+// The Board's emails (DESIGN.md 11.87): an ink band with the wordmark and
+// Zyper, then the news with its step's art, the post with its five marks, and
 // one lime button. The colors are the design system's two themes (THEMES,
-// from tools/designdef.py). Mail programs drop style sheets, so Beard is
-// written on each element, and Salt & Pepper is a style sheet for those that
-// keep one. No picture carries meaning: with pictures off it reads the same.
+// from tools/designdef.py). Made for the weakest mail programs first:
+// - tables, bgcolor and padding on cells only (Outlook on Windows, GMX)
+// - Beard written on each element; Salt & Pepper is a style sheet of its own
+//   for the programs that keep one, so one they refuse takes nothing with it
+// - no picture carries meaning: with pictures off it reads the same
 import { html, raw } from "./http.js";
 import { THEMES } from "./gen/readme-art.js";
 import { ASSET_V } from "./gen/assets.js";
 import { STATUS, STEPS, versionOf } from "./pages/parts.js";
 import { trIn } from "./i18n.js";
 
-const L = THEMES.light, D = THEMES.dark;
+const L = THEMES.light, D = THEMES.dark, INK = L["on-accent"], WIDTH = 560;
 const FONT = "Lexend,'Avenir Next',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-const DARK = raw(`:root{color-scheme:light dark;supported-color-schemes:light dark}
-@media (max-width:480px){.pad{padding:24px 20px!important}.news{font-size:21px!important}}
-@media (prefers-color-scheme:dark){
-.ground{background:${D.ground}!important}.card{background:${D.surface}!important;border-color:${D.edge}!important}
-.post{background:${D.ground}!important;border-color:${D.edge}!important}.text{color:${D.text}!important}
-.soft{color:${D["text-soft"]}!important}.dim{color:${D["text-dim"]}!important}
-.off{background:${D.track}!important}.btn{border-color:${D["accent-ink"]}!important}}`);
+const PHONE = raw("@media (max-width:480px){.pad{padding:24px 20px 28px!important}.band{padding-left:20px!important}.news{font-size:23px!important}}");
+const DARK = raw(`@media (prefers-color-scheme:dark){.ground{background:${D.ground}!important}.card{background:${D.surface}!important;border-color:${D.edge}!important}.top{background:${D.raised}!important}.post{background:${D.ground}!important;border-color:${D.edge}!important}.text{color:${D.text}!important}.soft{color:${D["text-soft"]}!important}.dim{color:${D["text-dim"]}!important}.off{background:${D.track}!important}.btn{border-color:${D["accent-ink"]}!important}}`);
+// Outlook on Windows: its own font (it takes Times for a list it cannot
+// read), lines as high as written, and pictures at their size on any screen
+const MSO_HEAD = raw(`<!--[if mso]><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><style>td,p,h1,a,span,b{font-family:'Segoe UI',Arial,sans-serif!important;mso-line-height-rule:exactly}</style><![endif]-->`);
+// It knows no max-width either: a table as wide as the letter around it
+const MSO_OPEN = raw(`<!--[if mso]><table role="presentation" width="${WIDTH}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`);
+const MSO_CLOSE = raw("<!--[if mso]></td></tr></table><![endif]-->");
+const TABLE = raw(`role="presentation" cellpadding="0" cellspacing="0" border="0"`);
+const ART = { new: "new", accepted: "board", progress: "progress", ready: "test", released: "released" };
 
 const s = v => raw(`style="${v}"`);
+// A fill that stays itself where a program turns the colors round (Gmail on
+// iPhone turns colors, never pictures): only where no words stand on it
+const fill = c => `background:${c};background-image:linear-gradient(${c},${c})`;
+const bg = c => raw(`bgcolor="${c}"`);
+const type = (size, line, weight, color) => `font-family:${FONT};font-size:${size}px;line-height:${line}px;font-weight:${weight};color:${color}`;
+const picture = (origin, name, alt, more = "") => {
+  const p = ASSET_V.mail[name];
+  return html`<img src="${`${origin}/board/mail-${name}.png?v=${p.v}`}" width="${p.w}" height="${p.h}" alt="${alt}" ${s(`display:block;border:0;width:${p.w}px;height:${p.h}px;${more}`)}>`;
+};
+
+// The sentence that is the news, and what comes after it
+export function split(text) {
+  const m = String(text).match(/^(.{8,}?)(?:[.!?]\s+|[。！？]\s*)(\S[\s\S]*)$/);
+  return m ? [m[1], m[2]] : [String(text).replace(/[.。]$/, ""), ""];
+}
 
 // The post as the Board shows it: its number and title, and where it is
 function postBox(r, code) {
   const cur = STEPS.indexOf(r.status), v = versionOf(r);
-  const marks = cur < 0 ? "" : html`<table role="presentation" cellpadding="0" cellspacing="0" border="0" aria-hidden="true"><tr>${STEPS.map((k, i) => html`${i ? html`<td width="4" ${s("width:4px;font-size:0;line-height:0")}></td>` : ""}<td class="${i <= cur ? "on" : "off"}" width="24" height="5" ${s(`width:24px;height:5px;border-radius:2px;background:${i <= cur ? L.accent : L.track};font-size:0;line-height:0`)}>&nbsp;</td>`)}</tr></table>`;
-  return html`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="post" ${s(`padding:14px 16px;background:${L.ground};border:1px solid ${L.edge};border-radius:9px`)}>
-<p class="text" ${s(`margin:0 0 10px;font:600 16px/1.4 ${FONT};color:${L.text}`)}><span class="dim" ${s(`font-weight:400;color:${L["text-dim"]}`)}>#${r.id}</span> ${r.title}</p>
-${marks}<p class="soft" ${s(`margin:${cur < 0 ? 0 : 8}px 0 0;font:400 14px/1.4 ${FONT};color:${L["text-soft"]}`)}>${trIn(code, STATUS[r.status] || STATUS.new)}${v ? " " + v : ""}</p>
-</td></tr></table>`;
+  const mark = i => html`<td class="${i <= cur ? "on" : "off"}" width="19%" height="8" ${bg(i <= cur ? L.accent : L.track)} ${s(`height:8px;${i <= cur ? fill(L.accent) : `background:${L.track}`};border-radius:2px;font-size:1px;line-height:8px`)}>&nbsp;</td>`;
+  const gap = html`<td width="1%" ${s("font-size:1px;line-height:8px")}>&nbsp;</td>`;
+  const step = html`${trIn(code, STATUS[r.status] || STATUS.new)}${v ? " " + v : ""}`;
+  return html`<table ${TABLE} width="100%"><tr><td class="post" ${bg(L.ground)} ${s(`padding:16px;background:${L.ground};border:1px solid ${L.edge};border-radius:9px`)}>
+<p class="text" ${s(`margin:0;${type(16, 23, 600, L.text)};word-wrap:break-word`)}><span class="dim" ${s(`font-weight:400;color:${L["text-dim"]}`)}>#${r.id}</span> ${r.title}</p>
+${cur < 0 ? "" : html`<table ${TABLE} width="100%" ${s("margin:14px 0 0")}><tr>${STEPS.map((k, i) => html`${i ? gap : ""}${mark(i)}`)}</tr></table>
+`}<table ${TABLE} width="100%"><tr><td class="text" ${s(`padding:10px 0 0;${type(14, 20, 600, L.text)}`)}>${step}</td>${cur < 0 ? "" : html`<td class="dim" align="right" ${s(`padding:10px 0 0 12px;${type(14, 20, 400, L["text-dim"])}`)}>${trIn(code, "step {n} of 5", { n: cur + 1 })}</td>`}</tr></table>
+</td></tr></table>
+`;
 }
 
-// news: the one thing it says. post: the request it is about. body: more
-// words, under the news. button: { href, label }. foot: the small line.
-export function letter({ code, title, news, body = "", post = null, button, after = "", foot = "", origin = "https://zyperos.com" }) {
+// news: the one thing it says, and body, the words after it. post: the
+// request it is about, or art, a step's picture. button: { href, label }.
+// after: under the button. foot: the small line under the card.
+export function letter({ code, title, news, body = "", post = null, art = post && ART[post.status], button, after = "", foot = "", origin = "https://zyperos.com" }) {
+  const zy = ASSET_V.mail.zyper;
   return String(html`<!DOCTYPE html>
-<html lang="${code}">
+<html lang="${code}" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <title>${title}</title>
+${MSO_HEAD}
+<style>${PHONE}</style>
 <style>${DARK}</style>
 </head>
-<body class="ground" ${s(`margin:0;padding:0;background:${L.ground};-webkit-text-size-adjust:100%`)}>
-<table role="presentation" class="ground" width="100%" cellpadding="0" cellspacing="0" border="0" ${s(`background:${L.ground}`)}><tr><td align="center" ${s("padding:28px 16px 40px")}>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ${s("max-width:560px")}>
-<tr><td valign="bottom" ${s("padding:0 0 12px 4px")}><a href="${origin}/board" class="text" ${s(`font:600 20px/1.2 ${FONT};letter-spacing:-.4px;color:${L.text};text-decoration:none`)}>ZyperOS Board</a></td>
-<td width="90" valign="bottom" align="right" ${s("width:90px;padding:0 20px 0 0")}><img src="${`${origin}/board/zyper-mail.png?v=${ASSET_V.mail}`}" width="90" height="${ASSET_V.mailH}" alt="" ${s("display:block;border:0")}></td></tr>
-<tr><td colspan="2" class="card pad" ${s(`padding:32px;background:${L.surface};border:1px solid ${L.edge};border-radius:14px`)}>
-<h1 class="text news" ${s(`margin:0 0 20px;font:600 24px/1.3 ${FONT};letter-spacing:-.4px;color:${L.text}`)}>${news}</h1>
-${body ? html`<p class="soft" ${s(`margin:-8px 0 20px;font:400 16px/1.55 ${FONT};color:${L["text-soft"]}`)}>${body}</p>` : ""}${post ? postBox(post, code) : ""}
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" ${s(`margin:${post ? 20 : 0}px 0 0`)}><tr><td class="btn" bgcolor="${L.accent}" ${s(`background:${L.accent};border:1px solid ${L["accent-ink"]};border-radius:12px`)}><a href="${button.href}" ${s(`display:inline-block;padding:13px 22px;font:600 16px/1.25 ${FONT};color:${L["on-accent"]};text-decoration:none`)}>${button.label}</a></td></tr></table>
-${after ? html`<p class="soft" ${s(`margin:20px 0 0;font:400 15px/1.55 ${FONT};color:${L["text-soft"]}`)}>${after}</p>` : ""}</td></tr>
-${foot ? html`<tr><td colspan="2" class="dim" ${s(`padding:16px 4px 0;font:400 13.5px/1.55 ${FONT};color:${L["text-dim"]}`)}>${foot}</td></tr>` : ""}
-</table></td></tr></table>
+<body class="ground" ${bg(L.ground)} ${s(`margin:0;padding:0;background:${L.ground};-webkit-text-size-adjust:100%`)}>
+<table class="ground" ${TABLE} width="100%" ${bg(L.ground)} ${s(`background:${L.ground}`)}><tr><td align="center" ${s("padding:24px 12px 40px")}>
+${MSO_OPEN}
+<table ${TABLE} width="100%" ${s(`max-width:${WIDTH}px`)}>
+<tr><td class="top" ${bg(INK)} ${s(`${fill(INK)};border-radius:14px 14px 0 0`)}><table ${TABLE} width="100%"><tr>
+<td class="band" valign="middle" ${s("padding:16px 12px 16px 32px")}><a href="${origin}/board" ${s(`${type(22, 28, 600, D.text)};text-decoration:none`)}>${picture(origin, "wordmark", "ZyperOS")}</a></td>
+<td width="${zy.w + 24}" valign="bottom" align="right" ${s(`width:${zy.w + 24}px;padding:16px 24px 0 0`)}>${picture(origin, "zyper", "")}</td>
+</tr></table></td></tr>
+<tr><td class="card pad" align="left" ${bg(L.surface)} ${s(`padding:32px;background:${L.surface};border:1px solid ${L.edge};border-top:0;border-radius:0 0 14px 14px`)}>
+<table ${TABLE} width="100%"><tr>${art ? html`<td width="${ASSET_V.mail[art].w + 16}" valign="top" ${s(`width:${ASSET_V.mail[art].w + 16}px;padding:2px 0 0`)}>${picture(origin, art, "")}</td>` : ""}
+<td valign="${art && !body ? "middle" : "top"}"><h1 class="text news" ${s(`margin:0;${type(26, 32, 600, L.text)};letter-spacing:-.4px;word-wrap:break-word`)}>${news}</h1>
+${body ? html`<p class="soft" ${s(`margin:6px 0 0;${type(16, 25, 400, L["text-soft"])}`)}>${body}</p>` : ""}</td></tr></table>
+<table ${TABLE} width="100%"><tr><td ${s("padding:24px 0 0")}>
+${post ? postBox(post, code) : ""}<table ${TABLE} ${s(`margin:${post ? 20 : 0}px 0 0`)}><tr><td class="btn" align="center" ${bg(L.accent)} ${s(`background:${L.accent};border:1px solid ${L["accent-ink"]};border-radius:12px;mso-padding-alt:14px 26px`)}><a href="${button.href}" ${s(`display:inline-block;padding:14px 26px;${type(16, 20, 600, INK)};text-decoration:none`)}>${button.label}</a></td></tr></table>
+${after ? html`<p class="soft" ${s(`margin:24px 0 0;${type(15, 24, 400, L["text-soft"])}`)}>${after}</p>` : ""}</td></tr></table>
+</td></tr>
+${foot ? html`<tr><td class="dim" align="left" ${s(`padding:16px 4px 0;${type(13, 20, 400, L["text-dim"])}`)}>${foot}</td></tr>` : ""}
+</table>
+${MSO_CLOSE}
+</td></tr></table>
 </body>
 </html>`);
 }

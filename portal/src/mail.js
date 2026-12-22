@@ -1,6 +1,6 @@
-// An update's email: through Resend when its key is set (RESEND_KEY; its free
-// plan sends to anyone, 100 a day), else through Cloudflare's Email Service
-// when SEND_EMAIL is "on". The sign-in links are apart (src/auth/email.js).
+// The Board's emails, updates and sign-in links: through Resend when its key
+// is set (RESEND_KEY; its free plan sends to anyone, 100 a day), else through
+// Cloudflare's Email Service when SEND_EMAIL is "on".
 export const mailOn = env => !!env.RESEND_KEY || env.SEND_EMAIL === "on";
 
 export async function sendMail(env, { to, from, subject, text, html }) {
