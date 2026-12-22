@@ -889,7 +889,7 @@ check-genbootslow:
 .PHONY: genbootslow genfirststart genloading genclosed genhudglyphs
 genbootslow genfirststart genloading genclosed genhudglyphs:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "$@: needs Pillow; set PYIMG" >&2; exit 1; }; \
-	"$$py" -B tools/$@.py
+	"$$py" -B design/tools/$@.py
 
 .PHONY: check-genbootslow-drift
 check-genbootslow-drift:
@@ -3609,7 +3609,9 @@ check-genfirststart:
 	"$$py" -B design/tools/genfirststart.py --check
 
 # The TrimUI Brick's screen for a card without its closed files, plastron's
-# splash's closed-missing*.bin, as design/tools/genclosed.py draws it
+# splash's closed-missing*.bin, as design/tools/genclosed.py draws it, with
+# each picture's QR code read back where the host has zbarimg
+genclosed check-genclosed: build-native/qrtext
 check-genclosed:
 	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genclosed: needs Pillow; set PYIMG" >&2; exit 1; }; \
 	"$$py" -B design/tools/genclosed.py --check
