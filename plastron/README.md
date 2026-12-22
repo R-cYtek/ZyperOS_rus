@@ -25,8 +25,12 @@ frame's colors as they are, as the stock firmware does), sound with
 headphone switching and USB-C headphone adapters, every button, the
 rumble motor (force feedback on the joypad's own input device), power,
 brightness and battery. It has no radio of its own; a USB Wi-Fi adapter on
-one of Linux's USB Wi-Fi drivers (rtl8xxxu, rtw88, mt7601u, mt76 and
-rt2800usb) gives it Wi-Fi while it's plugged in. In the ZyperOS
+one of Linux's USB Wi-Fi drivers gives it Wi-Fi while it's plugged in:
+rtl8xxxu, rtw88, rtw89, rtl8187, rtl8192du, mt7601u, mt76, rt2x00,
+ath9k_htc, carl9170, ar5523, ath6kl, mwifiex, libertas, rsi and brcmfmac
+(`buildroot/board/px2/linux-px2.config`; ZyperOS's
+`tools/kernelconfig-check.sh` lists the few of Linux 7.1.2's USB Wi-Fi
+drivers left out, each with its reason). In the ZyperOS
 image the RTL8188EU adapters (the TL-WN725N v2/v3 among them) go to Realtek's
 own driver, rtl8188eu, instead (`buildroot/board/zyperos/rootfs-overlay/etc/modprobe.d/rtl8188eu.conf`):
 rtl8xxxu drives that chip as a client only, and ZyperOS's Wi-Fi File Transfer
@@ -55,7 +59,9 @@ Pixel 2 uses, and the patches cut down to the ones it needs: PX30S support,
 the panel and joypad drivers, and a few fixes, 19 in all. The Brick's is
 Allwinner's Linux 4.9.191 for the A133, from Creality's Sonic Pad SDK, with
 plastron's patches: mainline Linux's exFAT driver, the SDK's charger driver,
-and the Brick's own changes.
+and the Brick's own changes. Its GPU driver is built beside it from the
+PowerVR DDK 1.19@6345021 kernel source (PocketForge's gpu-km-tsp, at a
+pinned commit), the version of TrimUI's GPU libraries.
 
 The Pixel 2's bootloader is put together by `make bootloader`: U-Boot
 (`buildroot/board/px2/u-boot/`), built from source, with Rockchip's BL31, DDR
@@ -159,10 +165,12 @@ Brick), take most of their objects from it.
 The Brick's build needs its two closed parts, which plastron doesn't include:
 Imagination's GPU libraries, in `BRICK_GPU`, and XRadio's XR829 firmware, in
 `BRICK_XR829`. `buildroot/package/pvr-ge8300/Config.in` and
-`buildroot/package/xr829-firmware/Config.in` say which files they are. Both
-come from Creality's Sonic Pad SDK: the GPU libraries from
-[`package/libs/libgpu/ge8300/fbdev/glibc`](https://github.com/CrealityTech/sonic_pad_os/tree/7f37a7f/package/libs/libgpu/ge8300/fbdev/glibc)
-and the firmware from
+`buildroot/package/xr829-firmware/Config.in` say which files they are. The
+GPU libraries and firmware are TrimUI's own (PowerVR DDK 1.19@6345021, the
+version the kernel's GPU driver is built from), which TrimUI publishes only
+inside its firmware image, from Knulli's copy of them in
+[`fbdev/glibc`](https://github.com/knulli-cfw/ge8300-drivers/tree/3213ecb88a9e9c6813a7a6aafe78da1f055aa050/fbdev/glibc).
+The XR829 firmware comes from Creality's Sonic Pad SDK, in
 [`package/firmware/linux-firmware/xr829`](https://github.com/CrealityTech/sonic_pad_os/tree/7f37a7f/package/firmware/linux-firmware/xr829),
 except the Wi-Fi firmware itself, `fw_xr829.bin`: TrimUI's own, which
 TrimUI publishes only inside its firmware image, from Knulli's copy of it in
@@ -244,8 +252,9 @@ With the USB cable plugged into a computer, each device appears as a network
 interface, and gives the computer an address. Each handheld has its own: a
 /30 in 10.42.2.0 to 10.42.255.255, the handheld at its first address and the
 computer at its second, with MAC addresses of its own, all made from a
-SHA-256 of the SoC's serial (ZyperOS's `src/cableid.h`), which none of them
-carries, by `/usr/lib/zyperos/cableid` at boot, so two handhelds can be on
+SHA-256 of the chip's own id (the RK3326's OTP id, which the kernel reads;
+the TrimUI handhelds' serial from U-Boot; ZyperOS's `src/cableid.h`), which
+none of them carries, by `/usr/lib/zyperos/cableid` at boot, so two handhelds can be on
 one computer at once. The gadget scripts
 (`S40usbgadget`, the Brick's `usbgadget`) take them from it before anything
 can bind the gadget, and it writes udhcpd's file to `/run/udhcpd-cable.conf`.

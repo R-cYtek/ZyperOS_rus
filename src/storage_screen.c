@@ -247,7 +247,7 @@ static int store_count(store_view *v, int idx)
 	return s < 0 ? 0 : sys_games(&v->a->view[s])->count;
 }
 
-/* A design's still (res/system-icons, src/systemart_data.h), loaded once
+/* A design's still (design/systems/system-icons, src/systemart_data.h), loaded once
  * while the page is up; nearest-neighbour, as the home draws them */
 static SDL_Texture *store_tex(store_view *v, const char *key)
 {
@@ -354,6 +354,16 @@ static bool store_repair_offered(const store_view *v)
 {
 	if (v->c.unread_n > 0) return true;
 	return v->cs.repaired >= 0 ? v->cs.left > 0 : v->cs.checked && v->cs.status > 0;
+}
+
+/* A card whose filesystem cardslot knows (exFAT, FAT or ext) and whose mount
+ * the kernel refused (cardslot's "failed": my R36S's stock card after a Mac
+ * indexed it, "failed to load alloc-bitmap", EIO): Repair is offered on its
+ * page as on a damaged card's that mounted; cardslot takes "repair" in that
+ * state. A card with no filesystem it knows ("unreadable") has none. */
+static bool store_failed_repair(const store_view *v)
+{
+	return v->cs.state == CARD2_FAILED && v->cs.fs[0];
 }
 
 /* The walk of the card whose tab is on, and only that card's */
@@ -603,7 +613,7 @@ static sp_row *store_add(store_view *v)
 }
 
 /* The card's folders that are no system's, by the design they wear
- * (res/system-art/original): Music's vinyl album and the others' own art,
+ * (design/systems/original): Music's vinyl album and the others' own art,
  * as on the File Transfer page */
 #define STORE_ART_MUSIC  "MUSIC"
 #define STORE_ART_VIDEOS "VIDEOS"
@@ -1077,13 +1087,15 @@ static const char *store_media_name(int kind)
 static void store_page_second(store_view *v, sp_page *p)
 {
 	static const char *const KEYS[2] = { "B", "L1" };
-	static const char *words[2];
+	/* A failed mount's page, with A's Repair first (store_failed_repair) */
+	static const char *const KEYS_REPAIR[3] = { "A", "B", "L1" };
+	static const char *words[3];
 	const ds_theme *th = theme();
 	const st_card *c = &v->c;
 	char sz[24];
 
 	if (!store_c2_in(v)) {
-		static char line[96];
+		static char line[96], sub[256];
 		const char *slot = plat_slot2_name();
 
 		switch (v->cs.state) {
@@ -1107,6 +1119,12 @@ static void store_page_second(store_view *v, sp_page *p)
 			p->blank_mark = UI_GLYPH_CARD;
 			p->blank = T(S_STORAGE_CARD2_UNREADABLE);
 			p->blank_sub = T(S_STORAGE_CARD2_UNREADABLE_SUB);
+			/* Its format is one ZyperOS reads, its mount refused: what it
+			 * has, and what A does about it */
+			if (store_failed_repair(v)) {
+				snprintf(sub, sizeof sub, T(S_STORAGE_CARD2_FAILED_SUB), v->cs.kind[0] ? v->cs.kind : v->cs.fs);
+				p->blank_sub = sub;
+			}
 			break;
 		case CARD2_HELD:
 			p->blank_mark = UI_GLYPH_CARD;
@@ -1125,11 +1143,19 @@ static void store_page_second(store_view *v, sp_page *p)
 			p->blank_sub = T(S_STORAGE_CARD2_NONE_SUB);
 			break;
 		}
-		words[0] = T(S_UPDATE_BACK);
-		words[1] = card2_card_name(0);
-		p->foot_keys = KEYS;
+		if (store_failed_repair(v)) {
+			words[0] = T(S_STORAGE_CARD2_REPAIR);
+			words[1] = T(S_UPDATE_BACK);
+			words[2] = card2_card_name(0);
+			p->foot_keys = KEYS_REPAIR;
+			p->nfoot = 3;
+		} else {
+			words[0] = T(S_UPDATE_BACK);
+			words[1] = card2_card_name(0);
+			p->foot_keys = KEYS;
+			p->nfoot = 2;
+		}
 		p->foot_words = words;
-		p->nfoot = 2;
 		p->nrows = 0;
 		return;
 	}
@@ -1403,6 +1429,19 @@ static void store_repaired(store_view *v)
 	result_message(v->a, T(S_STORAGE_CARD2_REPAIR), said);
 }
 
+/* Repair, asked as Delete Game is, Cancel first: a few damaged files may be
+ * cut. From its row on a card that mounted, or A on a card whose mount
+ * failed (store_failed_repair) */
+static void store_ask_repair(store_view *v)
+{
+	char q[640];
+
+	uisound_play(DS_SOUND_ACCEPT);
+	cq_text(CQ_STORE_REPAIR, q, sizeof q);
+	if (!confirm_ask(v->a, CQ_STORE_REPAIR, q)) return;
+	store_repair(v);
+}
+
 /* A on the second card's tab */
 static void store_act_second(store_view *v, sp_row *r)
 {
@@ -1453,12 +1492,7 @@ static void store_act_second(store_view *v, sp_row *r)
 		break;
 	}
 	case SR_C2_REPAIR:
-		/* Asked as Delete Game is, Cancel first: a few damaged files may
-		 * be cut */
-		uisound_play(DS_SOUND_ACCEPT);
-		cq_text(CQ_STORE_REPAIR, q, sizeof q);
-		if (!confirm_ask(a, CQ_STORE_REPAIR, q)) break;
-		store_repair(v);
+		store_ask_repair(v);
 		break;
 	case SR_C2_UNREAD:
 		/* Nothing here reads them: deny, and why */
@@ -1754,6 +1788,12 @@ static void store_card_moved(store_view *v)
 			 * its answer comes when that walk ends */
 			v->repair_back = true;
 			v->repair_walks = st2_walks();
+		} else if (v->cs.state == CARD2_FAILED && answered) {
+			/* asked of a card whose mount failed, and its mount failed
+			 * again after the repair (or the repair could not start):
+			 * said, and its page as it is */
+			v->repairing = false;
+			result_message(a, T(S_STORAGE_CARD2_REPAIR), T(S_STORAGE_CARD2_REPAIR_REFUSED));
 		} else if (v->cs.state != CARD2_MOUNTED && v->cs.state != CARD2_REPAIRING) {
 			/* pulled out, or not mounted again: its tab says what is so */
 			v->repairing = false;
@@ -1921,7 +1961,11 @@ void storage_screen(app *a)
 				store_rows(v);
 			}
 		} else if (a->in.pressed[IN_ACCEPT]) {
-			uisound_play(DS_SOUND_DENY);
+			/* A card whose mount failed: A is its page's Repair */
+			if (v->card == STORE_SECOND && v->page < 0 && v->media < 0 && store_failed_repair(v))
+				store_ask_repair(v);
+			else
+				uisound_play(DS_SOUND_DENY);
 		}
 		if (g_menu_closing) break;
 
@@ -2090,6 +2134,9 @@ static bool store_shot_second(store_view *v, const char *name)
 		{ "card2-reading", CARD2_READING }, { "card2-checking", CARD2_CHECKING },
 		{ "card2-unreadable", CARD2_UNREADABLE }, { "card2-held", CARD2_HELD },
 		{ "card2-pop-ejected", CARD2_EJECTED },
+		/* an exFAT card whose mount the kernel refused: Repair at its foot,
+		 * and its question */
+		{ "card2-failed", CARD2_FAILED }, { "card2-failed-repair", CARD2_FAILED },
 	};
 	size_t k;
 
@@ -2100,6 +2147,7 @@ static bool store_shot_second(store_view *v, const char *name)
 	for (k = 0; k < sizeof AS / sizeof AS[0]; k++)
 		if (!strcmp(name, AS[k].name)) v->cs.state = AS[k].state;
 	snprintf(v->cs.serial, sizeof v->cs.serial, "%s", "1A2B-3C4D");
+	snprintf(v->cs.fs, sizeof v->cs.fs, "%s", "exfat");
 	snprintf(v->cs.kind, sizeof v->cs.kind, "%s", "exFAT");
 	v->cs.size = 255600000000ull;
 	v->card = STORE_SECOND;
@@ -2274,8 +2322,9 @@ void storage_shot(app *a)
 		cq_text(CQ_STORE_BOTH, q, sizeof q, v.c.both_games, sz);
 		ui_scrim(a->r, 0);
 		confirm_preview(a, CQ_STORE_BOTH, q);
-	} else if (v.card == STORE_SECOND && !strcmp(name, "card2-repair")) {
-		/* Repair's question, over the second card's tab */
+	} else if (v.card == STORE_SECOND && (!strcmp(name, "card2-repair") || !strcmp(name, "card2-failed-repair"))) {
+		/* Repair's question, over the second card's tab (a card whose
+		 * mount failed: over its page) */
 		cq_text(CQ_STORE_REPAIR, q, sizeof q);
 		ui_scrim(a->r, 0);
 		confirm_preview(a, CQ_STORE_REPAIR, q);

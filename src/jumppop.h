@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* All Games' letter (DESIGN.md 11.84, my pick in its lab: "the letter shows
+/* All Games' letter (DESIGN.md 11.88, my pick in its lab: "the letter shows
  * as it jumps"): the initial a jump lands on, big in the middle of the
  * shelf on a **surface** slab, for letter-hold, then gone in fade-out; and
  * the initial a held list runs through once it goes faster than its first

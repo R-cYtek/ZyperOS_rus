@@ -210,7 +210,7 @@ static void gl_row(SDL_Renderer *r, const gl_info *in, void *ctx, int i, int y,
 			           focus && on_fill ? ui_col(theme()->on_accent, 255) : ui_col(theme()->favorite, 255));
 			end -= (int)(hr * 2) + 16;
 		}
-		/* All Games (DESIGN.md 11.84): the game's system's short name at
+		/* All Games (DESIGN.md 11.88): the game's system's short name at
 		 * the row's end, before a favorite's heart, in **text-dim** */
 		if (in->label_of && in->label_of(ctx, i)) {
 			const char *lab = in->label_of(ctx, i);

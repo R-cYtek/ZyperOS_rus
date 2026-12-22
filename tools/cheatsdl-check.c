@@ -52,11 +52,33 @@ void art_norm(const char *in, char *out, size_t outn)
 	out[o] = '\0';
 }
 
+/* The system card's listing of a folder, as a run lists it: `g_listing`'s
+ * games for `g_listing_folder`, none for any other; and the second card's,
+ * `g_listing2`'s for `g_listing2_folder` under its root (g_card2_root) */
+static const game_list *g_listing, *g_listing2;
+static const char *g_listing_folder, *g_listing2_folder, *g_card2_root = "/second-card/roms";
+
 bool lib_scan_listing(const char *roms_root, const char *folder, const char *exts, game_list *out)
 {
-	(void)roms_root; (void)folder; (void)exts; (void)out;
-	return false;
+	const game_list *from = g_listing;
+	const char *want = g_listing_folder;
+
+	(void)exts;
+	memset(out, 0, sizeof *out);
+	if (roms_root && !strcmp(roms_root, g_card2_root)) {
+		from = g_listing2;
+		want = g_listing2_folder;
+	}
+	if (!from || !want || strcmp(folder, want)) return false;
+	if (!(out->items = calloc((size_t)from->count + 1, sizeof *out->items))) return false;
+	memcpy(out->items, from->items, (size_t)from->count * sizeof *out->items);
+	out->count = from->count;
+	return true;
 }
+
+/* The second card in its slot, as the run's `there` asks */
+static bool g_card2_in = true;
+static bool card2_there(void) { return g_card2_in; }
 void lib_free(game_list *l) { free(l->items); l->items = NULL; l->count = 0; }
 bool net_get_async_hdr(const char *url, const char *path, int timeout_s, const char *header)
 {
@@ -278,10 +300,100 @@ int main(void)
 		snprintf(items[0].name, sizeof items[0].name, "Super Mario World (USA)");
 		snprintf(items[1].name, sizeof items[1].name, "Chrono Trigger (USA)");
 		snprintf(items[2].name, sizeof items[2].name, "F-Zero (USA)");
-		cheats_count_sys("SNES", &gl, &c);
+		cheats_count_sys("SNES", &gl, false, &c);
 		ck(c.mapped && c.games == 3 && c.have == 1 && c.none == 1 && c.todo == 1, "counted: one with files, one none, one to check");
-		cheats_count_sys("Arcade", &gl, &c);
+		cheats_count_sys("Arcade", &gl, false, &c);
 		ck(!c.mapped && !c.todo, "a system libretro has no list for: nothing to check");
+	}
+
+	/* A shelf with a second card's games (DESIGN.md 11.53 and 11.77): a run
+	 * lists the system card's Roms/<folder>, and the second card's folder for
+	 * the system only when it is given the card (src/dlcard2.h), so the count
+	 * is of the second card's games only then. My R36S on 1.1.2-rc.2 counted
+	 * a second card's thousands as "to check" with no run given the card,
+	 * 61 MB to download, and Download got nothing. */
+	{
+		game_entry shelf[5], sys_card[2], second[3];
+		game_list gl, listing, listing2;
+		systems_cfg sys;
+		cheats_count c;
+		static dl_card2 c2;
+		int i;
+
+		memset(shelf, 0, sizeof shelf);
+		snprintf(shelf[0].name, sizeof shelf[0].name, "Super Mario World (USA)");
+		snprintf(shelf[1].name, sizeof shelf[1].name, "F-Zero (USA)");
+		snprintf(shelf[2].name, sizeof shelf[2].name, "Pilotwings (USA)");
+		snprintf(shelf[3].name, sizeof shelf[3].name, "ActRaiser (USA)");
+		snprintf(shelf[4].name, sizeof shelf[4].name, "Uniracers (USA)");
+		shelf[2].card = shelf[3].card = shelf[4].card = 1;
+		memset(&gl, 0, sizeof gl);
+		gl.items = shelf;
+		gl.count = 5;
+		cheats_count_sys("SNES", &gl, false, &c);
+		ck(c.mapped && c.games == 2 && c.have == 1 && c.todo == 1,
+		   "a second card's games on the shelf, its card out: counted only the system card's, one with files, one to check");
+
+		/* the run's own games for the system: the system card's listing */
+		memset(sys_card, 0, sizeof sys_card);
+		for (i = 0; i < 2; i++) sys_card[i] = shelf[i];
+		memset(&listing, 0, sizeof listing);
+		listing.items = sys_card;
+		listing.count = 2;
+		g_listing = &listing;
+		g_listing_folder = "SNES";
+		memset(&sys, 0, sizeof sys);
+		snprintf(sys.systems[0].folder, sizeof sys.systems[0].folder, "SNES");
+		sys.count = 1;
+		ck(cheats_begin(&sys, NULL, 0) && g.p.games == c.games,
+		   "and that is what a run looks at: the system card's listing");
+		g.active = false;
+
+		/* The card in, and the run given it: its games are counted and
+		 * listed after the system card's, their files where the in-game
+		 * list reads them (the system card's Cheats/SNES) */
+		cheats_count_sys("SNES", &gl, true, &c);
+		ck(c.mapped && c.games == 5 && c.have == 1 && c.todo == 4,
+		   "its card in: the second card's three counted too, each to check");
+		for (i = 0; i < 3; i++) second[i] = shelf[2 + i];
+		memset(&listing2, 0, sizeof listing2);
+		listing2.items = second;
+		listing2.count = 3;
+		g_listing2 = &listing2;
+		g_listing2_folder = "snes";
+		memset(&c2, 0, sizeof c2);
+		snprintf(c2.root, sizeof c2.root, "%s", g_card2_root);
+		snprintf(c2.sys_roms, sizeof c2.sys_roms, "%s", P_ROMS);
+		snprintf(c2.s[0].tag, sizeof c2.s[0].tag, "SFC");
+		snprintf(c2.s[0].folder, sizeof c2.s[0].folder, "snes");
+		c2.n = 1;
+		c2.there = card2_there;
+		snprintf(sys.systems[0].tag, sizeof sys.systems[0].tag, "SFC");
+		cheats_card2(&c2);
+		ck(cheats_begin(&sys, NULL, 0) && g.p.games == c.games,
+		   "and a run given the card looks at all five");
+		next_system();
+		ck(g.phase == P_GAME && g.games.count == 5 && !g.games.items[1].card && g.games.items[2].card &&
+		   g.games.items[4].card && !strcmp(g.folder, "SNES"),
+		   "its games after the system card's, their cheats under the system card's Cheats/SNES");
+		/* pulled before its first game: none of its games is looked at,
+		 * each counted as done so the run ends; the system card's are */
+		g_card2_in = false;
+		g.gi = 2;
+		game_look();
+		game_look();
+		game_look();
+		ck(g.c2_gone && g.gi == 5 && g.p.games_done == 3 && cheats_game_state("SNES", "Pilotwings (USA)") == 0,
+		   "the card out mid-run: its games are left, nothing written for them, the run goes on");
+		g.active = false;
+		lib_free(&g.games);
+		g_card2_in = true;
+		/* the card asked for is that begin's alone: the next begin, given
+		 * none, lists the system card's two and none of its */
+		ck(cheats_begin(&sys, NULL, 0) && g.p.games == 2 && !g.c2.root[0],
+		   "and the next run, given no card, lists none of its games");
+		g.active = false;
+		g_listing = g_listing2 = NULL;
 	}
 
 	/* your own file is never touched by the delete */

@@ -504,8 +504,11 @@ void language_apply(app *a, lang l, bool keep);
 /* PANEL_LINK: the Link Cable's page (src/linkpanel.h) */
 /* PANEL_CONFIRM a question with two answers (src/ds/confirm.h): its rows the
  * question, the left answer and the right, its marks theirs (confirm_show). */
+/* PANEL_REPORT: MENU > About > Report a Bug's screen (src/reportpanel.h),
+ * and Suggest an Idea's */
+/* PANEL_TEST: MENU > About > Test This Build's (src/testbuild_screen.h) */
 enum { PANEL_MENU, PANEL_HOT, PANEL_TILES, PANEL_P2, PANEL_MOVE, PANEL_TILES_GRID, PANEL_LIST,
-       PANEL_LINK, PANEL_CONFIRM };
+       PANEL_LINK, PANEL_CONFIRM, PANEL_REPORT, PANEL_TEST };
 typedef struct {
 	bool     run;            /* ours runs now, as `mode`, and has the name (mdns) */
 	bool     up;             /* sshlink_start or sshlink_start_net said yes */
@@ -735,6 +738,7 @@ extern int g_saver_s;
 extern const int CHARGE_LIMITS[4];
 extern int g_charge_limit;
 extern bool g_usb_auto;
+extern bool g_usb_host;
 extern bool g_up_test;
 extern unsigned g_usb_wait;
 extern bool shot_usb_menu;
@@ -788,6 +792,7 @@ bool xfer_cable_first(void);
 bool up_have(void);
 bool random_pick(app *a, bool all, int *shelf, int *game);
 void wifi_screen(app *a);
+bool wifi_join_saved(app *a);
 menu_result ra_signin_screen(app *a);
 void usb_power_ask(app *a, unsigned plug);
 void dev_screen(app *a);

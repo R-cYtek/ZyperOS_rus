@@ -185,6 +185,7 @@ typedef struct device_profile {
 		bool host_default;
 		bool udc_peer;
 		int  cable_hint;
+		bool host_demand;
 	} usb_port;
 	/* Its battery charges through a charger the system cannot stop: the
 	 * R36S's DC port feeds one of its own, beside the RK817's, which says
@@ -214,6 +215,13 @@ typedef struct device_profile {
 	 * tester has seen them lit one by one). */
 	bool rgb_lights;
 	const dev_light_zone *light_zones;
+	/* Or one LED that shows one colour while its line is high and another
+	 * while it is low, never dark (the R36S's red and green on gpio2 PB5,
+	 * plastron's gauge's ONE_LIGHT, lights_one): LED Lights' page has Color,
+	 * the colour at rest, where the board's device tree names both colours
+	 * on the LED's node (src/sidelights.h, side_one_read), so not on the
+	 * clone boards, whose tree gives their one red LED none. */
+	bool one_light;
 	dev_wifi wifi;
 	/* The chip's thermal zones by their type, as its device tree names
 	 * them, the hottest of them its temperature (src/thermal.h);
@@ -237,6 +245,13 @@ typedef struct device_profile {
 	 * tree gives it (the controller's vbus-supply): Developer Tools' Power
 	 * and USB page reads whether it is on. NULL where none is known */
 	const char        *usb_5v;
+	/* The same handheld on a board with another panel: that board's
+	 * profile, the same as this one but its screen's pixels and its GPIO
+	 * lines, worn when the panel comes up at its mode (plat_profile_panel).
+	 * The R46H's board HL-R46H-V22, 640x480, beside its V20's 1024x768:
+	 * one case, one name, one aspect, so the canvas laid out before the
+	 * panel is known stays the same. NULL for one panel. */
+	const struct device_profile *panel_twin;
 } device_profile;
 
 /* Each handheld's, device_profile_<id> in src/device/<id>_profile.c, for
@@ -265,6 +280,13 @@ bool plat_profile_select(const char *id);
  * own kept, with no such word or no linked profile by that id */
 bool plat_profile_from_cmdline(const char *line);
 bool plat_profile_boot(void);
+/* The panel came up at `w` x `h` (as it scans): where the profile in force
+ * has a panel_twin with that mode and is not that mode itself, wear the
+ * twin, so the screen's facts are the board's (its pixels in the log
+ * pack's facts, the display's page, the shots' cells). True when it did.
+ * The handheld is the one the boot named; its panel only picks which of
+ * its boards' screens. */
+bool plat_profile_panel(int w, int h);
 /* The `i`th linked profile, from 0, or NULL past the last: every handheld on
  * the host, the device's own and the ones its image carries on a device */
 const device_profile *plat_profile_at(int i);
@@ -352,11 +374,20 @@ int plat_boost_vol_cells(void);
  * switch is never read. */
 bool plat_has_fn_switch(void);
 int plat_fn_switch_job(void);
-/* Whether the handheld has a rumble motor ZyperOS runs (the profile's
- * rumble): the Pixel 2's, on PWM0 through the joypad's force feedback, and
+/* Whether the handheld has a rumble motor ZyperOS runs: the profile's
+ * rumble (the Pixel 2's, on PWM0 through the joypad's force feedback, and
  * the Brick's and the Smart Pro's, GPIO 227 on the bldo3 rail run as a duty
- * cycle (diatom/port/brick_motor.h). Not the R36S's. */
+ * cycle, diatom/port/brick_motor.h), or one its device layer found on the
+ * built-in joypad (plat_motor_found): an R36S has none of its own, but one
+ * whose owner added a motor on GPIO0_B7 has the joypad's force feedback once
+ * the card's zy_board=motor overlay gives PWM0 that line
+ * (plastron's board/r36s/overlays/board-motor.dts). */
 bool plat_has_rumble(void);
+/* What the device layer found at its input scan: whether the built-in
+ * joypad itself can rumble (force feedback, FF_RUMBLE). Diatom finds the
+ * same device the same way for a game (diatom/port/pixel2.c), so the
+ * launcher's Rumble rows and a game's rumble go together. */
+void plat_motor_found(bool on);
 /* Whether brightness is FUNCTION with the volume keys, the device having no
  * brightness keys of its own. What MENU > Controls calls them (controls.h). */
 bool plat_brightness_on_volume(void);
@@ -373,6 +404,8 @@ unsigned plat_side_light_parts(void);
  * or NULL-ended) */
 bool plat_rgb_lights(void);
 const dev_light_zone *plat_light_zones(void);
+/* Whether they are one LED of two colours (the profile's one_light) */
+bool plat_one_light(void);
 /* Whether NES Player 2 (src/p2.h) is offered here: a device whose own
  * hotspot (hostapd on a USB Wi-Fi adapter or the board's radio) and cable
  * link (the USB network gadget) it was built for, the Pixel 2, the Brick

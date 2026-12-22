@@ -468,7 +468,7 @@ impl<R: Read> Read for Overlay<R> {
 /// The image's partition `index` (0 its boot partition, ROOT its system):
 /// where it starts and how many bytes it is, from the image's own table.
 /// Reads only the head.
-fn span(image: &mut dyn Read, index: usize, what: &str) -> Result<(u64, u64), String> {
+pub(crate) fn span(image: &mut dyn Read, index: usize, what: &str) -> Result<(u64, u64), String> {
     use crate::writer::{table_of, HEAD, SECTOR};
     let mut head = vec![0u8; HEAD];
     image.read_exact(&mut head).map_err(|e| format!("Reading the image: {e}"))?;

@@ -8,6 +8,8 @@
 CUR_TTY=/dev/tty0
 PM_PARAM_DEVICE="g350"
 PM_ANALOG_STICKS=2
+# No PortMaster name for it (PM_BOARD): PortMaster's device list
+# (harbourmaster/hardware.py) has no G350
 
 # retrogame_joypad SDL2 mapping (src/device/g350_input.h, G350_SDL_PAD:
 # BUS_HOST, vendor 0x484b, product 0x1101, revision 0x0100, CRC-16 4d9b).

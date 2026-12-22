@@ -30,7 +30,11 @@ typedef struct {
 	unsigned    plug, id;
 } cable_fresh_cfg;
 
-void cable_fresh(const cable_fresh_cfg *c);
+/* True when it started the job (hwput.h), whose end is then its caller's
+ * to take (hwput_take): the child may have ended already, and a look with
+ * hwput_busy would reap it and say no job, so its end was never said
+ * (check-usbowner, 2026-12-15) */
+bool cable_fresh(const cable_fresh_cfg *c);
 
 /* For the check: the computer's answer from this, in the child, in place of
  * the ARP request over usb0 (NULL: the real one) */

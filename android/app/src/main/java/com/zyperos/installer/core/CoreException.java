@@ -26,6 +26,10 @@ public final class CoreException extends IOException {
         NO_OVERLAY,
         /** The image is older than the handheld picked: it has nothing for it */
         OLDER,
+        /** The card's own board line holds a value this doesn't know: the board is to be picked again */
+        KEPT_VALUE,
+        /** The image is older than the board the card has: it has no overlay for it */
+        KEPT_OLDER,
         /** The boot partition didn't read back as written */
         READ_BACK,
         /** The release has no checksum for the image, or the download isn't it */

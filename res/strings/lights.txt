@@ -113,7 +113,7 @@ vi = %d đang bật
 ko = %d개 켜짐
 
 [lights.color]
-note = A row of MENU > LED Lights, under the parts and a rule, on a handheld whose lights are RGB (the TrimUI Brick, Brick Pro and Smart Pro): the color the lights show at rest, when they show nothing else. Its value is the choice (lights.color_theme, or an accent's name, look.accent_*); A opens the list. Title Case in English
+note = A row of MENU > LED Lights, under the parts and a rule, on a handheld whose lights are RGB (the TrimUI Brick, Brick Pro and Smart Pro): the color the lights show at rest, when they show nothing else. Its value is the choice (lights.color_theme, or an accent's name, look.accent_*); A opens the list. The same row on a handheld with one light of two colors (the R36S's red and green): its value is one of the two (look.accent_*), and Left, Right or A step it. Title Case in English
 en = Color
 zh-Hans = 颜色
 es = Color
@@ -124,6 +124,19 @@ ja = カラー
 it = Colore
 vi = Màu
 ko = 색상
+
+[lights.green_or_blue]
+note = LED Lights' Color on the R36S, where its light is red, and green or blue on its other level by its board, and the card does not say which: the light's color at rest, not red. The accents' names (look.accent_green, look.accent_blue) joined
+en = Green or Blue
+zh-Hans = 绿色或蓝色
+es = Verde o azul
+pt-BR = Verde ou azul
+fr = Vert ou bleu
+de = Grün oder Blau
+ja = グリーンまたはブルー
+it = Verde o blu
+vi = Xanh lá hoặc xanh dương
+ko = 초록 또는 파랑
 
 [lights.color_theme]
 note = LED Lights' Color: the first choice, the theme's own accent (MENU > Display > Theme > Accent), followed when that accent changes; the accents' names come after it. A value, begun with a capital. Say it as the glossary's Accent is said, with the theme
@@ -294,8 +307,21 @@ it = Luce centrale
 vi = Đèn giữa
 ko = 가운데 조명
 
+[lights.zone_top]
+note = A row of MENU > LED Lights, under Brightness, On or Off (menu.on_title, menu.off_title), on the TrimUI Brick Pro: the two lights at the top of its face, between the D-pad and the face buttons, show the color at rest or stay dark. Title Case in English
+en = Top Lights
+zh-Hans = 顶部灯
+es = Luces superiores
+pt-BR = Luzes superiores
+fr = Lumières du haut
+de = Lichter oben
+ja = 上部のライト
+it = Luci superiori
+vi = Đèn trên
+ko = 위쪽 조명
+
 [lights.zone_left]
-note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro: the ring of lights round the left stick shows the color at rest or stays dark. Title Case in English
+note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro and Brick Pro: the ring of lights round the left stick shows the color at rest or stays dark. Title Case in English
 en = Left Stick Ring
 zh-Hans = 左摇杆灯环
 es = Aro izquierdo
@@ -308,7 +334,7 @@ vi = Vòng cần trái
 ko = 왼쪽 스틱 링
 
 [lights.zone_right]
-note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro: the ring of lights round the right stick shows the color at rest or stays dark. Title Case in English
+note = A row of MENU > LED Lights, On or Off, on the TrimUI Smart Pro and Brick Pro: the ring of lights round the right stick shows the color at rest or stays dark. Title Case in English
 en = Right Stick Ring
 zh-Hans = 右摇杆灯环
 es = Aro derecho
@@ -319,3 +345,16 @@ ja = 右スティックのリング
 it = Anello destro
 vi = Vòng cần phải
 ko = 오른쪽 스틱 링
+
+[lights.zone_back]
+note = A row of MENU > LED Lights, the last, On or Off, on the TrimUI Brick Pro: its lights that are not on its face (TrimUI's rear and middle ones) show the color at rest or stay dark. Title Case in English
+en = Back Lights
+zh-Hans = 背面灯
+es = Luces traseras
+pt-BR = Luzes traseiras
+fr = Lumières arrière
+de = Lichter hinten
+ja = 背面のライト
+it = Luci posteriori
+vi = Đèn mặt sau
+ko = 뒷면 조명

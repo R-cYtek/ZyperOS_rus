@@ -37,4 +37,21 @@ void about_read(about_info *info, const char *card, const char *battery_dir);
  * yet" for both health and full charge, not a 100% that means nothing. */
 int about_detail_rows(const about_info *info, menu_row rows[ABOUT_DETAIL_ROWS],
                        about_values *buf);
+
+/* The start's marks, "<seconds> <mark>" a line: the system's start script
+ * writes them and the log pack carries them. On a computer, in
+ * $ZYPEROS_FLAG_DIR when that is set (plat_flag). */
+#define ABOUT_BOOT_MARKS "/tmp/boot-times"
+/* The panel the kernel found, from the start's marks: the last "panel: "
+ * mark, its name up to a comma ("nv3052, with TrimUI's waits" is the
+ * nv3052), as the kernel spells it. A start whose kernel tells its panels
+ * apart marks it: the Brick's and the Smart Pro's (plastron's kernel patch
+ * 0012, /etc/init.d/brick), the Smart Pro S's (its kernel patch 0002,
+ * /etc/init.d/smartpros). A handheld with one panel, or a computer, has no
+ * such mark: false. A panel the kernel could not tell (the Brick's
+ * "unknown, sending jd9168's", the Smart Pro S's "none, the panel node's
+ * own") is true with out "", which About says as Unknown. */
+bool about_panel_mark(const char *marks, char *out, size_t n);
+/* The same from the marks' file at `path`: false without it */
+bool about_panel_read(const char *path, char *out, size_t n);
 #endif

@@ -8,7 +8,10 @@
 #   tools/release.sh --publish  the same, then a draft GitHub release
 #                               v<VERSION> with each device's image, its
 #                               sources, its System Update packs and signed
-#                               lists, and SHA256SUMS, and the tag pushed
+#                               lists, and SHA256SUMS, and the tag pushed. A
+#                               sources tar of 2 GiB or more, which GitHub
+#                               takes in no release file, goes up in parts,
+#                               each a tar of its own (tar_parts, below)
 #   tools/release.sh --publish-built
 #                               publish what the first form built, without
 #                               building again: the files tested on a device
@@ -183,19 +186,263 @@ qemu_sources_check() {
 say() { printf '\n== %s\n' "$*"; }
 stop() { echo "release.sh: $*" >&2; exit 1; }
 
+# GitHub takes no release file of 2 GiB or more: the upload answers "size must
+# be less than 2147483648" (HTTP 422), with the draft made. Since the 32-bit
+# libraries (#870, legal-info/lib32) an RK3326 device's sources tar is over it
+# (2.5 GB in 1.1.2-rc.3). A tar that big goes up as parts (tar_parts), and any
+# other file that big stops the release before the draft (release_assets)
+ASSET_MAX=2147483648
+# tar_parts TAR DIR: TAR as tars of their own in DIR, <name>-1.tar,
+# <name>-2.tar..., each under $ASSET_MAX bytes, and their names printed. A part
+# is cut only where a member starts, and holds a folder whole when it fits in
+# one: in a sources tar, each of legal-info's folders, or else each package's.
+# Its members are TAR's own bytes, but a hard link to a file in an earlier part
+# is that file again, so each part lists and extracts alone. Then each part is
+# read back: its members are TAR's, in order, each with the same bytes (a hard
+# link made a file holds its file's)
+tar_parts() {
+	python3 -I - "$1" "$2" "$ASSET_MAX" <<'EOF'
+import copy, hashlib, os, sys, tarfile
+src, out, limit = sys.argv[1], sys.argv[2], int(sys.argv[3])
+NAME = os.path.basename(src)
+BLOCK, RECORD = tarfile.BLOCKSIZE, tarfile.RECORDSIZE
+def fail(why):
+    print(f"release.sh: {NAME}: {why}", file=sys.stderr)
+    sys.exit(1)
+def pad(n):
+    return -n % BLOCK
+# The most a part's members may take: its end (two zero blocks, then zeros to
+# a whole record, as tar ends a tar) keeps it under the limit
+room = limit - 2 * BLOCK - RECORD
+# Each member from its first header (a long name's) to the end of its data,
+# one right after the other, and only zeros after the last
+tf = tarfile.open(src, "r:")
+members, starts, ends = [], [], []
+while True:
+    m = tf.next()
+    if m is None:
+        break
+    if m.offset != (ends[-1] if ends else 0):
+        fail(f"{m.name} does not start where the member before it ends")
+    members.append(m)
+    starts.append(m.offset)
+    ends.append(tf.offset)
+if not members:
+    fail("has no members")
+with open(src, "rb") as f:
+    f.seek(ends[-1])
+    while True:
+        b = f.read(1 << 20)
+        if not b:
+            break
+        if b.count(0) != len(b):
+            fail("has more than zeros after its last member")
+# A hard link names a file written before it
+target, seen = {}, {}
+for i, m in enumerate(members):
+    if m.islnk():
+        t = seen.get(m.linkname)
+        t = target.get(t, t)
+        if t is None or not members[t].isreg() or members[t].issparse():
+            fail(f"{m.name} links to {m.linkname}, which is no plain file before it")
+        target[i] = t
+    seen[m.name] = i
+def kept(i, first):
+    """Member i as it is in the part that starts at member first"""
+    return i not in target or target[i] >= first
+def as_file(i):
+    """Hard link i's header as the file it links to"""
+    f = copy.copy(members[i])
+    f.type, f.linkname, f.size = tarfile.REGTYPE, "", members[target[i]].size
+    return f.tobuf(tarfile.GNU_FORMAT, tf.encoding, tf.errors)
+def cost(i, first):
+    if kept(i, first):
+        return ends[i] - starts[i]
+    size = members[target[i]].size
+    return len(as_file(i)) + size + pad(size)
+# A member goes with the outermost folder over it that fits in a part
+under = {}
+for i, m in enumerate(members):
+    p = m.name.split("/")
+    for k in range(1, len(p) + 1):
+        d = "/".join(p[:k])
+        under[d] = under.get(d, 0) + ends[i] - starts[i]
+def unit(i):
+    p = members[i].name.split("/")
+    for k in range(1, len(p) + 1):
+        d = "/".join(p[:k])
+        if under[d] <= room:
+            return d
+    return members[i].name
+# macOS's tar writes a file's extended attributes as "._<name>" right before
+# it, and reads the two as one: they stay together
+atoms = []
+for i, m in enumerate(members):
+    if atoms and len(atoms[-1]) == 1:
+        a = members[atoms[-1][0]].name.rpartition("/")
+        if a[2].startswith("._") and m.name == a[0] + a[1] + a[2][2:]:
+            atoms[-1].append(i)
+            continue
+    atoms.append([i])
+groups = []
+for atom in atoms:
+    u = unit(atom[-1])
+    if groups and groups[-1][0] == u:
+        groups[-1][1].append(atom)
+    else:
+        groups.append((u, [atom]))
+# The parts: each group in the open part when it fits, or in the next; a
+# group too big for a part of its own (hard links made files) a member (with
+# its "._") at a time
+parts, used = [[]], 0
+def put(group):
+    global used
+    c = sum(cost(i, (parts[-1] or group)[0]) for i in group)
+    if parts[-1] and used + c > room:
+        parts.append([])
+        used = 0
+        c = sum(cost(i, group[0]) for i in group)
+    if c > room:
+        return False
+    parts[-1].extend(group)
+    used += c
+    return True
+for u, group in groups:
+    if not put([i for atom in group for i in atom]):
+        for atom in group:
+            if not put(atom):
+                fail(f"{members[atom[-1]].name} alone is too big for a part")
+parts = [g for g in parts if g]
+def copy_range(f, o, a, b):
+    f.seek(a)
+    while a < b:
+        chunk = f.read(min(1 << 23, b - a))
+        if not chunk:
+            fail("ends early")
+        o.write(chunk)
+        a += len(chunk)
+stem = NAME[:-len(".tar")]
+names = []
+with open(src, "rb") as f:
+    for n, group in enumerate(parts, 1):
+        name = f"{stem}-{n}.tar"
+        first = group[0]
+        with open(os.path.join(out, name), "wb") as o:
+            run = None
+            for i in group:
+                if kept(i, first):
+                    if run is None:
+                        run = i
+                    continue
+                if run is not None:
+                    copy_range(f, o, starts[run], starts[i])
+                    run = None
+                t = members[target[i]]
+                o.write(as_file(i))
+                copy_range(f, o, t.offset_data, t.offset_data + t.size)
+                o.write(b"\0" * pad(t.size))
+            if run is not None:
+                copy_range(f, o, starts[run], ends[group[-1]])
+            end = o.tell() + 2 * BLOCK
+            o.write(b"\0" * (end + (-end % RECORD) - o.tell()))
+            if o.tell() >= limit:
+                fail(f"{name} came out {o.tell()} bytes")
+        names.append(name)
+# Read back
+def sha(f, a, b):
+    h = hashlib.sha256()
+    f.seek(a)
+    while a < b:
+        chunk = f.read(min(1 << 23, b - a))
+        if not chunk:
+            break
+        h.update(chunk)
+        a += len(chunk)
+    return h.digest()
+i = 0
+with open(src, "rb") as f:
+    for name, group in zip(names, parts):
+        path = os.path.join(out, name)
+        with tarfile.open(path, "r:") as pt, open(path, "rb") as p:
+            while True:
+                pm = pt.next()
+                if pm is None:
+                    break
+                if i >= len(members) or pm.name != members[i].name:
+                    fail(f"{name} holds {pm.name} where the tar has {members[i].name if i < len(members) else 'no more'}")
+                if kept(i, group[0]):
+                    same = sha(p, pm.offset, pt.offset) == sha(f, starts[i], ends[i])
+                else:
+                    t = members[target[i]]
+                    same = (pm.isreg() and pm.size == t.size and
+                            sha(p, pm.offset_data, pm.offset_data + pm.size) == sha(f, t.offset_data, t.offset_data + t.size))
+                if not same:
+                    fail(f"{name}'s {pm.name} is not the tar's")
+                i += 1
+        if i != group[-1] + 1:
+            fail(f"{name} does not end with {members[group[-1]].name}")
+if i != len(members):
+    fail(f"the parts hold {i} of its {len(members)} members")
+print("\n".join(names))
+EOF
+}
+# The files the release gets, in $ASSETS (from $OUT): the built files, but a
+# tar of $ASSET_MAX bytes or more as its parts, which upload/ holds with the
+# SHA256SUMS GitHub gets: the build's, with the parts' lines in their tar's
+# place. upload/ is made again each time, and the build's files stay as they
+# are, so --publish-built checks them as built
+release_assets() {
+	local f n parts p sums
+	rm -rf upload
+	mkdir upload
+	cp SHA256SUMS upload/SHA256SUMS
+	ASSETS=
+	for f in $RELEASE_FILES $UPDATE_FILES; do
+		n=$(wc -c < "$f" | tr -d ' ')
+		if [ "$n" -lt $ASSET_MAX ]; then
+			ASSETS="$ASSETS $f"
+			continue
+		fi
+		case $f in
+		*.tar) ;;
+		*) stop "$f is $n bytes, and GitHub takes no release file of $ASSET_MAX bytes or more: only a tar goes up in parts" ;;
+		esac
+		echo "$f is $n bytes, more than GitHub takes in one file: it goes up in parts"
+		parts=$(tar_parts "$f" upload) || stop "$f could not be cut into parts"
+		# And this computer's tar reads each part alone, and lists the tar's
+		# members in them, in order
+		[ "$(for p in $parts; do tar -tf "upload/$p" 2>&1 || echo "upload/$p: unreadable"; done)" = "$(tar -tf "$f")" ] ||
+			stop "tar does not read $f's parts as $f"
+		sums=$(cd upload && shasum -a 256 $parts) || stop "no sums of $f's parts"
+		SUMS=$sums awk -v f="$f" '$2 == f { print ENVIRON["SUMS"]; next } { print }' \
+			upload/SHA256SUMS > upload/SHA256SUMS.new
+		mv upload/SHA256SUMS.new upload/SHA256SUMS
+		for p in $parts; do
+			ASSETS="$ASSETS upload/$p"
+			echo "  $p: $(wc -c < "upload/$p" | tr -d ' ') bytes"
+		done
+	done
+	ASSETS="$ASSETS upload/SHA256SUMS"
+	# Each file the release gets has its line in that SHA256SUMS, and nothing else
+	[ "$(awk '{ print $2 }' upload/SHA256SUMS | LC_ALL=C sort)" = \
+		"$(for f in $ASSETS; do basename "$f"; done | grep -vx SHA256SUMS | LC_ALL=C sort)" ] ||
+		stop "upload/SHA256SUMS does not name exactly the files the release gets"
+}
+
 # The draft and the tag, from the files in $OUT
 publish() {
 	say "Publishing $TAG"
 	# A draft first, with the image on it: the tag's workflow adds the installer
 	# to this release and publishes it, and refuses a tag with no draft waiting
 	[ $UPDATES = 0 ] || [ -n "$UPDATE_FILES" ] || stop "the update list is not signed"
+	release_assets
 	# A kit's commit, or a branch of the built commit with its Tested on lines,
 	# is on no branch GitHub has: the draft names main, and the tag, pushed
 	# before the workflow publishes it, is what it is made from
 	TARGET=$HEAD
 	git merge-base --is-ancestor "$HEAD" origin/main 2>/dev/null || TARGET=main
 	gh release create "$TAG" --repo $REPO --draft $PRERELEASE --target "$TARGET" --title "ZyperOS $VERSION" \
-		--notes-file "$ROOT/$NOTES" $RELEASE_FILES $UPDATE_FILES SHA256SUMS
+		--notes-file "$ROOT/$NOTES" $ASSETS
 	cd "$ROOT"
 	git tag -a "$TAG" -m "ZyperOS $VERSION" "$HEAD"
 	git -c credential.helper= -c "credential.helper=!gh auth git-credential" push origin "refs/tags/$TAG"

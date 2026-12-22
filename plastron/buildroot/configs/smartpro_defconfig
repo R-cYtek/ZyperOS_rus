@@ -36,7 +36,8 @@ BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_DEVTMPFS=y
 # No getty: see board/brick/rootfs-overlay/etc/inittab
 # Time zones, so local time can be any of them: ZyperOS's Date & Time chooses
 # one and sets TZ itself. The hardware clock keeps UTC, as on the Pixel 2.
-BR2_TARGET_TZ_INFO=y
+# plastron's zoneinfo, as on the Pixel 2 (package/zoneinfo/zoneinfo.mk).
+BR2_PACKAGE_ZONEINFO=y
 # BR2_TARGET_GENERIC_GETTY is not set
 # ZyperOS's patches to Buildroot's packages first, as the Pixel 2 has them
 # (board/zyperos/patches): SDL2 finding a pad of buttons alone, as the

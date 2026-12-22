@@ -336,7 +336,7 @@ uint32_t games_draw(games_row *row,SDL_Renderer *r,const games_info *info,
          * fading as the snap mark does when the snap takes the cover's place,
          * so it never sits over the video. */
         /* Its system's pill there instead, on All Games (DESIGN.md
-         * 11.84), at the turned corner the same way */
+         * 11.88), at the turned corner the same way */
         if(info->label_of && k<1 && info->label_of(ctx,slots[i].item)) {
             const char *lab=info->label_of(ctx,slots[i].item);
             if(turned) {

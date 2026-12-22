@@ -94,7 +94,7 @@ int main(void)
 		ck(!homesys_setup_word("xhidden=GB\n# hidden=GB\n", out, sizeof out), "the key only at a line's start");
 		ck(!homesys_setup_word("", out, sizeof out), "an empty file: false");
 	}
-	/* All Games (DESIGN.md 11.84): Off as it ships, in a word of its own,
+	/* All Games (DESIGN.md 11.88): Off as it ships, in a word of its own,
 	 * never in home.hidden's, and no count of the tags turned off */
 	{
 		char w[HOMESYS_WORD];

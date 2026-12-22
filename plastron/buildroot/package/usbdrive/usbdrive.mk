@@ -36,11 +36,14 @@ USBDRIVE_DEVICE_FLAGS += $(if $(USBDRIVE_FACTS),-DUSBDRIVE_FACTS='"$(USBDRIVE_FA
 # handheld; one with no second slot has no cardslot running and no state
 # file, and its drive stays the system card's
 USBDRIVE_CARDSLOT = $(BR2_EXTERNAL_PX2_PATH)/package/cardslot/src
-USBDRIVE_PLASTRON_INPUTS = $(USBDRIVE_FACTS) $(USBDRIVE_CARDSLOT)/cardslot.h
+# splash's fbpage.h, for panel_fb.c: which framebuffer shows its page only
+# through a pan (the Smart Pro's, turned by the G2D)
+USBDRIVE_FBPAGE = $(BR2_EXTERNAL_PX2_PATH)/package/splash/src
+USBDRIVE_PLASTRON_INPUTS = $(USBDRIVE_FACTS) $(USBDRIVE_CARDSLOT)/cardslot.h $(USBDRIVE_FBPAGE)/fbpage.h $(USBDRIVE_FBPAGE)/drmcard.h
 
 define USBDRIVE_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra $(USBDRIVE_DEVICE_FLAGS) \
-		-I$(USBDRIVE_CARDSLOT) \
+		-I$(USBDRIVE_CARDSLOT) -I$(USBDRIVE_FBPAGE) \
 		-o $(@D)/usbdrive $(@D)/usbdrive.c $(@D)/drive.c $(@D)/drivestat.c \
 		$(@D)/atlas.c $(@D)/cfgaside.c $(@D)/hostport.c $(@D)/gbind.c $(@D)/luns.c $(@D)/second.c \
 		$(@D)/$(USBDRIVE_PANEL) $(USBDRIVE_PANEL_LIBS)

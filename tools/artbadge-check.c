@@ -12,7 +12,7 @@
  *   - the shadow falls below the disc, not above it;
  *   - the heart is the same both sides of its middle;
  *   - the four badges are four different pictures at every size.
- *   - All Games' system pill (11.84): a stadium AB_D tall, whole surface
+ *   - All Games' system pill (11.88): a stadium AB_D tall, whole surface
  *     along its middle, round at its ends, shadowed below, in both themes.
  *
  * Plain C: links src/artbadge.c and nothing else. */
@@ -161,7 +161,7 @@ int main(void)
 	for (d = 0; d < ab_buf_side(0) * ab_buf_side(0); d++)
 		CHECK(!px[0][d], "a badge of no size drew something");
 
-	/* All Games' system pill (DESIGN.md 11.84): its ground a stadium AB_D
+	/* All Games' system pill (DESIGN.md 11.88): its ground a stadium AB_D
 	 * tall, whole surface along its middle, its ends round (clear past
 	 * them), its shadow below it, in both themes; nothing for one shorter
 	 * than it is tall */

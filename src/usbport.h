@@ -48,6 +48,8 @@ typedef struct {
 	/* A line on File Transfer's way in over the cable about which cable to
 	 * use, 0 for none */
 	str_id   cable_hint;
+	/* Cold device default (0 V), with demand-driven sticky host mode (ROLE=demand) */
+	bool     host_demand;
 } usb_port;
 
 /* The device's port: the default (platform_default.c) is its profile's

@@ -5,7 +5,7 @@
 /* The handheld beside each lesson of the tutorial (DESIGN.md 11.10, "The
  * handheld"): the handheld the tutorial is running on, drawn from its
  * model (src/device/td_model.h; the GKD Pixel 2's has the landing page's
- * millimetres, tools/build-pixel2-model.py's, the TrimUI Brick's its
+ * millimetres, design/tools/build-pixel2-model.py's, the TrimUI Brick's its
  * published outline's), turned to the side its
  * lesson's key is on, with that key lit and pressing with the glyph. Drawn in code from the theme's roles, from the tutorial's
  * state and the clock alone, into a small texture kept while it does not
@@ -119,6 +119,27 @@ void tourdev_draw(SDL_Renderer *r, const tour *t, uint32_t now, float op);
 
 /* Lets the kept texture go, with the tutorial's (tour_draw_free) */
 void tourdev_free(void);
+
+/* Another device beside the handheld, drawn in the handheld's own art (the
+ * same eye, faces, edges and theme roles): a friend's phone, or a computer
+ * (a laptop, open), for Player 2's page (DESIGN.md 11.43). Where (the
+ * middle), how big (screen units a millimetre), how far turned and tilted,
+ * as a td_pose; `on`, its screen lit with the play page on it (res/web/play),
+ * else dark. The phone is a small one's measures (64 x 131.5 mm); the
+ * laptop is half a 13-inch one's. */
+typedef enum { TD_PEER_PHONE, TD_PEER_LAPTOP } td_peer_kind;
+
+typedef struct {
+	td_peer_kind kind;
+	float cx, cy, scale, deg, pitch;
+	bool on;
+} td_peer;
+
+/* Draws it, straight to the render target: some 200 points, no kept texture */
+void td_peer_draw(SDL_Renderer *r, const td_peer *o);
+
+/* The screen rectangle it reaches, measured without drawing */
+void td_peer_bounds(const td_peer *o, SDL_FRect *out);
 
 /* The key that opens MENU on every drawing of the handheld (the tutorial's,
  * the Controls tab's): TD_MENU, or the player's MENU Button's (TD_R3, TD_L3,

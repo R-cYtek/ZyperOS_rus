@@ -93,7 +93,7 @@ void ab_draw_at(SDL_Renderer *r, ab_kind kind, float x, float y, float k, Uint8 
 	ab_draw(r, kind, cx, cy, k, alpha);
 }
 
-/* ---- All Games' system pill (DESIGN.md 11.84) -------------------------------
+/* ---- All Games' system pill (DESIGN.md 11.88) -------------------------------
  *
  * The art badge's ground as a stadium with the system's short name on it,
  * Lexend SemiBold at **chrome** (24) in **text**: one texture a (name,

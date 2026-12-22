@@ -273,7 +273,7 @@ static int shelf_group(const sysview *v, int i)
 {
 	const int fav = v->nfav > 0 && i >= v->fav_from && i < v->fav_from + v->nfav ? 0x100 : 0;
 
-	/* All Games in its System order (DESIGN.md 11.84): a system at a time,
+	/* All Games in its System order (DESIGN.md 11.88): a system at a time,
 	 * as its order runs */
 	if (v->ref && v->sort == SORT_SYSTEM) return (v->owner[i] + 1) << 9 | fav;
 	return (unsigned char)shelf_initial(shelf_key(v, i)) | fav;

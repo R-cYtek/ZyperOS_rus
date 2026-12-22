@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] The screen's layer opaque, as a scanout in XRGB8888
+
+fb0 is the display engine's bottom layer, and display_fb_request() set it
+up with pixel alpha (alpha_mode 0): each pixel's alpha byte blended it over
+the engine's black. What the GPU draws there is a scanout whose alpha means
+nothing: dc_sunxi gives it to the PowerVR stack as XRGB8888
+(DC_SUNXI_FORCE_XRGB8888, in DDK 1.19's build), and a DRM primary plane in
+XRGB8888 shows such a frame whole. A program that leaves its frame at
+alpha 0 was black on the panel while its picture was in fb0: Berusky 2 on
+the Brick played its music over a black screen, and its title showed only
+under the in-game menu, which draws the same page with its alpha made
+opaque (ZyperOS's src/device/brick.c, plat_load_screen). Global alpha at
+0xff (alpha_mode 1, include/video/sunxi_display2.h) shows every frame as
+its colors are. Every later change of the layer (pan, blank, the G2D's
+turn) starts from this config, so it holds for all of them.
+
+---
+diff --git a/drivers/video/fbdev/sunxi/disp2/disp/dev_fb.c b/drivers/video/fbdev/sunxi/disp2/disp/dev_fb.c
+index 323d7b3..5402f28 100755
+--- a/drivers/video/fbdev/sunxi/disp2/disp/dev_fb.c
++++ b/drivers/video/fbdev/sunxi/disp2/disp/dev_fb.c
+@@ -2282,7 +2282,14 @@
+ 
+ 			config.info.mode = LAYER_MODE_BUFFER;
+ 			config.info.zorder = 0;
+-			config.info.alpha_mode = 0;
++			/* The screen's layer, opaque: global alpha at 0xff,
++			 * not each pixel's. Nothing is under it but the
++			 * engine's black, and what the GPU draws here is a
++			 * scanout whose alpha means nothing (dc_sunxi gives it
++			 * as XRGB8888), as a DRM primary plane in XRGB8888
++			 * shows it. Pixel alpha hid every pixel a program left
++			 * at alpha 0. */
++			config.info.alpha_mode = 1;
+ 			config.info.alpha_value = 0xff;
+ 			config.info.fb.crop.x = ((long long)0) << 32;
+ 			config.info.fb.crop.y = ((long long)y_offset) << 32;

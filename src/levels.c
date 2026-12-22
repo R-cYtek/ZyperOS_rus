@@ -7,6 +7,7 @@
 #include "eq.h"
 #include "mp4c.h"
 #include "rumble.h"
+#include "uisound.h"
 
 #include <stdio.h>
 
@@ -97,9 +98,25 @@ static void levels_ensure(void)
 	if (!L.ready) levels_init();
 }
 
+/* The motor's tap (src/boost.h's boost_tap: a step landing on the top, the
+ * boost opening), as the hold pills' (plat_osd_hold_done): the arm-tap at
+ * MENU > Sound > Rumble's level, none with no motor or with Rumble off */
+static void levels_tap(int k, int did)
+{
+	const int pct = rumble_level_pct(rumble_menu());
+	const bool felt = pct > 0 && plat_rumble_buzz((float)pct / 100.0f, DS_MS_ARM_TAP);
+
+	fprintf(stderr, "levels: the %s %s, %s\n", k == 0 ? "volume" : "brightness",
+	        (did & BOOST_OPENED) ? "boost open" : "at its top",
+	        felt ? "the motor's tap" : pct > 0 ? "no motor" : "Rumble off");
+}
+
 /* What a press or the clock did, done: the level by the device's own nudge
  * (which keeps it, shows the bar and says it on the side lights, as every
- * level press always has), the boost's effect, the rumble as it opens */
+ * level press always has), the boost's effect, the motor's tap at the top
+ * and as it opens, and a volume step's pop at the level it reached, the
+ * boost's gain with it where what plays takes it (src/boost.h), in the
+ * voice of MENU > UI Sounds, beside what plays (src/uisound.h) */
 static void levels_act(int k, int dir, int did, unsigned now)
 {
 	(void)now;
@@ -114,8 +131,8 @@ static void levels_act(int k, int dir, int did, unsigned now)
 		levels_apply(k);
 		levels_keep(k);
 	}
-	if (did & BOOST_OPENED)
-		plat_rumble_buzz((float)rumble_level_pct(rumble_menu()) / 100.0f, 40);
+	if (boost_tap(did)) levels_tap(k, did);
+	if (boost_pops(kind_of(k), &L.bar[k], did)) uisound_pop(boost_pop_db(&L.bar[k], L.where));
 }
 
 /* Where the volume's keys are, as the boost takes it: a menu's place (the

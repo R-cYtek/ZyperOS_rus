@@ -248,6 +248,35 @@ bool coreopt_at_default(const char *zyperos, const char *core, const char *value
 	return d && value && !strcmp(value, d);
 }
 
+/* "coreopt.<tag>.<opt>" into `out`: false for no tag, no option or no room */
+static bool own_key(const char *tag, const char *opt, char *out, size_t n)
+{
+	if (!tag || !tag[0] || !opt || !opt[0]) return false;
+	return snprintf(out, n, PREFIX "%s.%s", tag, opt) < (int)n;
+}
+
+int coreopts_own(db *lib, const char *tag, const char *const *opts, int n)
+{
+	char key[192];
+	int i, own = 0;
+
+	if (!lib) return 0;
+	for (i = 0; i < n; i++)
+		if (own_key(tag, opts[i], key, sizeof key) && db_has(lib, key)) own++;
+	return own;
+}
+
+int coreopts_reset(db *lib, const char *tag, const char *const *opts, int n)
+{
+	char key[192];
+	int i, gone = 0;
+
+	if (!lib) return 0;
+	for (i = 0; i < n; i++)
+		if (own_key(tag, opts[i], key, sizeof key) && db_has(lib, key) && db_del(lib, key)) gone++;
+	return gone;
+}
+
 /* `t`'s rows taken out of `lib` where they still hold the value `t` gives */
 static void take_out(db *lib, const dev_default *t)
 {

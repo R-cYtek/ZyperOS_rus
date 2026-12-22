@@ -1,7 +1,7 @@
 # Cloudflare Pages headers for zyperos.com; mk/site.sh copies this file into
 # the build. The screenshots, the 3D model and its script keep their names
 # when they change, so a day, served stale for a week while it refreshes. The
-# icons, the manifest and the social card live at names browsers and crawlers
+# icons, the manifest and the social cards live at names browsers and crawlers
 # look up by convention, so a week. HTML keeps the platform default, so an
 # edit is live at once.
 
@@ -33,6 +33,8 @@
 /icon-512.png
   Cache-Control: public, max-age=604800
 /og.png
+  Cache-Control: public, max-age=604800
+/og/*
   Cache-Control: public, max-age=604800
 /site.webmanifest
   Content-Type: application/manifest+json

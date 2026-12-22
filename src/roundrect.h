@@ -2,10 +2,15 @@
 #ifndef ZYPEROS_ROUNDRECT_H
 #define ZYPEROS_ROUNDRECT_H
 
-/* A rounded rect as rects for ui_round_rect. The shape is the one it always
- * drew: the middle at full width, and each of the `radius` rows above and
- * below it inset by dx = radius - round(sqrt(radius^2 - (radius - y)^2)),
- * which shrinks toward the middle.
+/* A rounded rect as rects for ui_round_rect. The shape: the middle at full
+ * width, and each of the `radius` rows above and below it inset by dx, the
+ * first column whose pixel's centre is inside the corner's circle (the circle
+ * of `radius` touching the rect's two sides, its centre `radius` in from
+ * each). Measured at the pixel's centre, the shape is the same turned a
+ * quarter: a 34 by 34 circle is 34 tall as it is 34 wide. Until 2026-12-17
+ * dx was measured at the row's top edge, radius - round(sqrt(radius^2 -
+ * (radius - y)^2)), which left a circle's top and bottom rows empty: every
+ * circle and pill end was 2 pixels flatter than it was wide.
  *
  * It went to the renderer as those rows, each one unit tall and nearly the
  * rect's whole width: 57 for MENU's panel, 29 for its focus plate. The same
@@ -30,6 +35,13 @@ typedef struct { int x, y, w, h; } rr_rect;
 
 /* `radius` as the shape takes it: no more than half of either side */
 int round_rect_radius(int w, int h, int radius);
+
+/* The inset of corner row k (0 at the rect's edge, radius - 1 next to the
+ * middle), found from `from`, an inset at least as large: radius for the
+ * first row, then the row before's, as the inset only shrinks toward the
+ * middle. In whole numbers: column x of row k is in the shape when
+ * (2r - 2x - 1)^2 + (2r - 2k - 1)^2 <= (2r)^2, its centre in the circle. */
+int round_rect_inset(int radius, int k, int from);
 
 /* The rects of the rect at (x, y), w by h, with corners of `radius` (already
  * round_rect_radius'd, at most ROUND_MAX), into `out`; how many. The middle

@@ -13,7 +13,7 @@
  *
  * The art itself stays code (src/tourdevice.c): a handheld's caps, tabs and
  * edges are drawn by hand, and each device's are its own. It reads the key
- * places from here. Millimetres, as tools/build-pixel2-model.py measures the
+ * places from here. Millimetres, as design/tools/build-pixel2-model.py measures the
  * Pixel 2: x right, z up, from the body's middle; on a side face, x is the
  * face's own across (the depth, front negative); on the top edge and on a
  * back ledge, a shoulder's x, its top's z and its half width. No SDL, so the
@@ -32,12 +32,14 @@ typedef enum { TD_FACE_FRONT, TD_FACE_LEFT, TD_FACE_RIGHT, TD_FACE_TOP, TD_FACE_
  * the Brick Pro's, the R36S's, the R36S Plus's, the RGB20S's and the G350's
  * are one art of a thin part and a grip below a back ledge, each with its
  * own measures and marks; the Smart Pro's and the R36H's are one landscape
- * art, a block with its keys on the front and the top edge, each with its
- * own measures (the Smart Pro S is the Smart Pro's body: its art and
- * measures) */
+ * art, a block with its keys on the front and the top edge, the R46H's too,
+ * each with its own measures (the Smart Pro S is the Smart Pro's body: its
+ * art and measures); the RG35XX SP's, a clamshell open flat, is the slab
+ * art too, its lid the thin part and its base the thick part behind it,
+ * with a hinge across its front and wells round its keys */
 typedef enum {
 	TD_ART_PIXEL2, TD_ART_BRICK, TD_ART_SMARTPRO, TD_ART_R36S, TD_ART_G350, TD_ART_R36SPLUS, TD_ART_R36H,
-	TD_ART_BRICKPRO, TD_ART_RGB20S
+	TD_ART_BRICKPRO, TD_ART_RGB20S, TD_ART_R46H, TD_ART_RG35XXSP
 } td_art;
 
 /* A key: where on which face, and how big - a round key's radius, an
@@ -206,8 +208,10 @@ extern const td_model td_model_r36s;
 extern const td_model td_model_g350;
 extern const td_model td_model_r36splus;
 extern const td_model td_model_r36h;
+extern const td_model td_model_r46h;
 extern const td_model td_model_brickpro;
 extern const td_model td_model_smartpros;
 extern const td_model td_model_rgb20s;
+extern const td_model td_model_rg35xxsp;
 
 #endif

@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] Task I/O accounting: each task's reads and writes in
+ /proc/PID/io, as the Pixel 2's kernel has them (board/px2/linux.config).
+ Flash Drive counts what the computer writes to the card from the
+ gadget's file-storage thread's /proc/PID/io as each USB command is served
+ (usbdrive's drivestat.h). Without it this kernel has no such file, so
+ usbdrive fell back to the partition's /sys stat, which counts a write
+ only once the page cache reaches the card, up to dirty_expire (30 s)
+ later, and B always asked before ejecting. TASK_IO_ACCOUNTING depends on
+ TASK_XACCT, which gives the file its rchar and wchar, and that on
+ TASKSTATS (init/Kconfig); the card's check at the start (splash's
+ cardcheck.sh) reads rchar for its progress too. TASK_DELAY_ACCT, which
+ the Pixel 2's also has, stays off: nothing reads it, and it times every
+ task's waits
+
+---
+diff --git a/arch/arm64/configs/brick_defconfig b/arch/arm64/configs/brick_defconfig
+index 2c74bdc..b86a4af 100644
+--- a/arch/arm64/configs/brick_defconfig
++++ b/arch/arm64/configs/brick_defconfig
+@@ -7,6 +7,9 @@ CONFIG_NO_HZ=y
+ CONFIG_HIGH_RES_TIMERS=y
+ CONFIG_BSD_PROCESS_ACCT=y
+ CONFIG_BSD_PROCESS_ACCT_V3=y
++CONFIG_TASKSTATS=y
++CONFIG_TASK_XACCT=y
++CONFIG_TASK_IO_ACCOUNTING=y
+ CONFIG_RCU_EXPEDITE_BOOT=y
+ CONFIG_LOG_BUF_SHIFT=18
+ CONFIG_BLK_DEV_INITRD=y

@@ -17,7 +17,7 @@
  * plat_video_under), with the shared grab cut out of src/platform.c, and
  * built here on SDL's software renderer, with stand-ins for what is around
  * them: the splash, the watchdog, the bar over the frame, the screens'
- * shader. One build for each file (SV_PIXEL2, SV_BRICK), given the ids of
+ * shader. One build for each file (SV_PIXEL2, SV_RG35XXSP, SV_BRICK), given the ids of
  * the handhelds in config/handhelds whose platform layer runs that file's
  * present code (the make rule works them out from ZYDEV_BACKEND): each one
  * needs a case of its own here (its canvas and its panel), or it fails.
@@ -32,6 +32,7 @@
  * nothing back in its present.
  *
  *   SDL_VIDEODRIVER=dummy build-native/shotvideo/pixel2-check
+ *   SDL_VIDEODRIVER=dummy build-native/shotvideo/rg35xxsp-check
  *   SDL_VIDEODRIVER=dummy build-native/shotvideo/brick-check
  */
 #include "canvasfit.h"
@@ -107,8 +108,9 @@ static int read_back(SDL_Renderer *r, const SDL_Rect *q, Uint32 format, void *pi
 /* The shared grab, as src/platform.c has it */
 #include "platform_grab.c"
 
-#if defined SV_PIXEL2
-/* src/device/pixel2.c's screen, past its first frame, the display its own */
+#if defined SV_PIXEL2 || defined SV_RG35XXSP
+/* src/device/pixel2.c's screen, past its first frame, the display its own
+ * (and src/device/rg35xxsp.c's, which keeps the same state) */
 static SDL_Texture *screen_tex;
 static int          panel_w, panel_h;
 static SDL_Rect     pic;          /* the canvas on the panel (src/canvasfit.h) */
@@ -120,16 +122,21 @@ bool                g_port_menu;
 static void take_from_splash(void) { }
 static bool take_back(unsigned max_ms, int *err) { (void)max_ms; (void)err; return true; }
 
+#if defined SV_PIXEL2
 #include "pixel2_part.c"
+#define SV_FILE "src/device/pixel2.c"
+#else
+#include "rg35xxsp_part.c"
+#define SV_FILE "src/device/rg35xxsp.c"
+#endif
 
 void plat_draw_to_screen(void) { SDL_SetRenderTarget(ren, screen_tex); }
-#define SV_FILE "src/device/pixel2.c"
 #elif defined SV_BRICK
 #include "brick_state.c"
 #include "brick_part.c"
 #define SV_FILE "src/device/brick.c"
 #else
-#error "SV_PIXEL2 or SV_BRICK"
+#error "SV_PIXEL2, SV_RG35XXSP or SV_BRICK"
 #endif
 
 #undef SDL_CreateTexture
@@ -243,7 +250,7 @@ static bool case_open(const sv_case *c)
 		return false;
 	}
 	SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-#if defined SV_PIXEL2
+#if defined SV_PIXEL2 || defined SV_RG35XXSP
 	/* As plat_video_init makes it */
 	panel_w = c->win_w;
 	panel_h = c->win_h;
@@ -272,7 +279,7 @@ static bool case_open(const sv_case *c)
 
 static void case_close(void)
 {
-#if defined SV_PIXEL2
+#if defined SV_PIXEL2 || defined SV_RG35XXSP
 	SDL_DestroyTexture(screen_tex);
 	screen_tex = NULL;
 #else
@@ -391,20 +398,29 @@ int main(int argc, char **argv)
 		{ "r36s r36h rgb20s g350",
 		  "the R36S, the R36H, the Powkiddy RGB20S, the BatleXP G350 and QEMU (a 640 x 480 panel, not turned)", 1024,
 		  768, 640, 480, true, false },
-		{ "r36splus", "the R36S Plus (its 1024 x 1024 canvas on a 720 x 720 panel)", 1024, 1024, 720, 720, true,
+		{ "r36splus", "the R36S Plus (its 1056 x 1056 canvas on a 720 x 720 panel)", 1056, 1056, 720, 720, true,
 		  false },
-		{ "smartpros", "the Smart Pro S (its 1368 x 768 canvas on a 720 x 1280 panel, turned)", 1368, 768, 720,
+		{ "r46h", "the R46H (its 1192 x 896 canvas on board V20's 1024 x 768 panel, not turned)", 1192, 896,
+		  1024, 768, true, false },
+		{ "smartpros", "the Smart Pro S (its 1624 x 912 canvas on a 720 x 1280 panel, turned)", 1624, 912, 720,
 		  1280, true, false },
+	};
+#elif defined SV_RG35XXSP
+	static const sv_case cases[] = {
+		{ "rg35xxsp", "the Anbernic RG35XX SP (its 1024 x 768 canvas on a 640 x 480 panel, not turned)", 1024,
+		  768, 640, 480, true, false },
 	};
 #else
 	static const sv_case cases[] = {
-		{ "smartpro", "the Smart Pro (its 1368 x 768 canvas on a 1280 x 720 panel)", 1368, 768, 1280, 720, true,
+		{ "smartpro", "the Smart Pro (its 1624 x 912 canvas on a 1280 x 720 panel)", 1624, 912, 1280, 720, true,
 		  false },
-		{ "smartpro", "the Smart Pro under CRT Curved (the picture in the frame)", 1368, 768, 1280, 720, true,
+		{ "smartpro", "the Smart Pro under CRT Curved (the picture in the frame)", 1624, 912, 1280, 720, true,
 		  true },
-		{ "brick brickpro", "the TrimUI Brick and the Brick Pro (a 1024 x 768 panel is the canvas)", 1024, 768,
-		  1024, 768, false, false },
-		{ "brick brickpro", "the TrimUI Brick and the Brick Pro under CRT Curved", 1024, 768, 1024, 768, false, true },
+		{ "brick", "the TrimUI Brick (its 1024 x 768 panel is the canvas)", 1024, 768, 1024, 768, false, false },
+		{ "brick", "the TrimUI Brick under CRT Curved", 1024, 768, 1024, 768, false, true },
+		{ "brickpro", "the Brick Pro (its 1184 x 888 canvas on a 1024 x 768 panel)", 1184, 888, 1024, 768, true,
+		  false },
+		{ "brickpro", "the Brick Pro under CRT Curved", 1184, 888, 1024, 768, true, true },
 	};
 #endif
 	SDL_Renderer *probe;

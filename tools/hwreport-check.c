@@ -38,10 +38,10 @@ int main(void)
 	strcpy(f.inputs[0], "brick-pad");
 	strcpy(f.inputs[1], "axp2202-pek");
 	strcpy(f.gpu_kernel, "PVR_K: 301: Read BVNC 22.102.54.38");
-	strcpy(f.gpu_user, "PowerVR Rogue GE8300, OpenGL ES 3.2 build 1.11@5516664");
+	strcpy(f.gpu_user, "PowerVR Rogue GE8300, OpenGL ES 3.2 build 1.19@6345021");
 	strcpy(f.wifi, "xr829");
-	f.closed_present = 13;
-	f.closed_total = 13;
+	f.closed_present = 14;
+	f.closed_total = 14;
 	strcpy(f.boot_times, "0.61 init\n0.72 closed\n\n1.43 card\n");
 	strcpy(f.leds, "2: sunxi_led0r sunxi_led0g");
 	strcpy(f.motor_rail, "axp2202-bldo3, 3300000 uV, enabled");
@@ -51,9 +51,9 @@ int main(void)
 	           "  Panel: jd9168, with TrimUI's waits\n"
 	           "  Inputs: brick-pad, axp2202-pek\n"
 	           "  GPU driver: PVR_K: 301: Read BVNC 22.102.54.38\n"
-	           "  Graphics: PowerVR Rogue GE8300, OpenGL ES 3.2 build 1.11@5516664\n"
+	           "  Graphics: PowerVR Rogue GE8300, OpenGL ES 3.2 build 1.19@6345021\n"
 	           "  Wi-Fi: xr829\n"
-	           "  Closed files: 13 of 13\n"
+	           "  Closed files: 14 of 14\n"
 	           "  LEDs: 2: sunxi_led0r sunxi_led0g\n"
 	           "  Motor rail: axp2202-bldo3, 3300000 uV, enabled\n"
 	           "Boot times:\n"

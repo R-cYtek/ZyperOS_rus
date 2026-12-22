@@ -54,6 +54,7 @@ soc_driver() {
 	a133) echo SUNXI_WATCHDOG ;;    # drivers/watchdog/sunxi_wdt.c, "allwinner,sun50i-wdt"
 	a523) echo AW_WATCHDOG ;;       # the BSP's bsp/drivers/watchdog/sunxi_wdt.c, "allwinner,wdt-v103"
 	rk3326) echo DW_WATCHDOG ;;     # drivers/watchdog/dw_wdt.c, px30.dtsi's wdt
+	h616) echo SUNXI_WATCHDOG ;;   # the H700's, as the A133's (drivers/watchdog/sunxi_wdt.c)
 	esac
 }
 

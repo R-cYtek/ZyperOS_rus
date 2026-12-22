@@ -108,7 +108,7 @@ static bool group_take(app *a, int s, int owner, const char *file)
 
 static bool resume_on_group(app *a, int owner, const char *file)
 {
-	/* Recents, then Favorites, then All Games (DESIGN.md 11.84), which has
+	/* Recents, then Favorites, then All Games (DESIGN.md 11.88), which has
 	 * every game */
 	static const char *const groups[] = { HOMESYS_RECENT, HOMESYS_FAV, HOMESYS_ALL };
 

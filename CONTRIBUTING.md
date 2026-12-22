@@ -33,10 +33,25 @@ maintainer's explicit OK, and it is named as one in its title.
 
 ## Pull requests
 
+Every change starts as an item on the [ZyperOS Board](https://zyperos.com/board),
+so everyone can see what is being worked on and nobody builds the same thing
+twice. Post one first when there is none, claim it, and put its line in the
+pull request's description, on a line of its own: "Fixes
+zyperos.com/board/123" when the pull request does the whole item, "Part of
+zyperos.com/board/123" when it does a part. The item then shows the pull
+request, and it moves on its own when the pull request merges and ships. A
+check (Board item) waits for that line on pull requests from outside the
+project.
+
 The template asks for the root cause, why the fix is the proper one, and
 whether any part is a workaround. A check (`.github/workflows/pr-body.yml`)
 refuses a pull request whose description leaves those out. For a new feature
 with nothing to fix, write "Not a fix" under Root cause.
+
+A change comes with its check: a new feature adds one for what it does, and a
+fix adds one that fails without it, or adds the case to a check that is
+already there (docs/building.md lists them all). If something can only be
+seen on a real handheld, say so in the pull request.
 
 Run the checks that cover what you change (`make check-<name>`; the Makefile
 lists them), and say in the pull request what you checked on a real handheld
@@ -59,7 +74,7 @@ the pull request, and add it to [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.m
 
 A new handheld follows [docs/porting.md](docs/porting.md): the steps in the
 order a port is done, which handheld to copy for each part, the files and
-checks of each step, and what makes a port mergeable. Open a "New device"
-issue first, with its chip, its boards and its stock firmware, and say what
-already works on a real unit. Every hardware fact in a port says where it
+checks of each step, and what makes a port mergeable. Post it on the
+[ZyperOS Board](https://zyperos.com/board) first, with its chip, its boards
+and its stock firmware, and say what already works on a real unit. Every hardware fact in a port says where it
 comes from, and its device code stays in its own files.

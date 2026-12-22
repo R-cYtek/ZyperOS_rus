@@ -8,8 +8,10 @@
  *
  * So everything here is the R36S's (src/device/r36s_profile.c says why each
  * is so) but its names and its screen, and tools/devices-check.c holds the
- * rest to the R36S's. A square panel makes its canvas 1024 x 1024 units
- * (src/canvas.h): the 4:3 block's width, and more rows. Its 3D drawing is
+ * rest to the R36S's. A square panel makes its canvas square, and its 71.8
+ * mm of glass makes it 1056 x 1056 units (src/canvas.h: a unit no larger
+ * than the R36S's): a little more than the 4:3 block's width, and more
+ * rows. Its 3D drawing is
  * its own (r36splus_model.c), from photos of real ones. */
 #include "profile.h"
 #include "r36s_buttons.h"
@@ -83,6 +85,7 @@ const device_profile device_profile_r36splus = {
 	.no_charge_limit = true,
 	.screen_colors = true,
 	.side_lights = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER),
+	.one_light = true,
 	/* Wi-Fi inside: a USB Realtek chip on the board (RTL8188ETV class,
 	 * 0bda:0179), which the R36S's card finds as wlan0 as it finds an
 	 * adapter's. Its words say "connect in MENU", not "plug in an adapter"

@@ -19,8 +19,8 @@ config/handhelds: the Pixel 2, the README's, first, then the Brick, the
 Smart Pro and the R36S), with its own keys,
 rows and words: the Brick's MENU is the word on its key, wider than the
 Pixel 2's three dots, and it has rows the Pixel 2 has not (Bluetooth) and
-the other way round (LED Lights); the Smart Pro's canvas is 1368 units wide
-(src/canvas.h). A string must fit on each, and is drawn if any draws it.
+the other way round (LED Lights); the Smart Pro's canvas is 1624 units wide
+and 912 high (src/canvas.h). A string must fit on each, and is drawn if any draws it.
 
 A layout drawn for English meets words up to half again as long in French or
 Portuguese, and Chinese's taller face. The launcher, built for the host, says
@@ -310,6 +310,31 @@ EXTRA = {
     "about-3": ("demo", "PS1", ["--about", "3"]),
     "about-4": ("demo", "PS1", ["--about", "4"]),
     "about-5": ("demo", "PS1", ["--about", "5"]),
+    # MENU > About > Report a Bug: the code alone (no Wi-Fi), its logs
+    # going, sent and not sent, and Y's What It Sends
+    "report-off": ("demo", "PS1", ["--report", "off"]),
+    "report-sending": ("demo", "PS1", ["--report", "sending"]),
+    "report-sent": ("demo", "PS1", ["--report", "sent"]),
+    "report-failed": ("demo", "PS1", ["--report", "failed"]),
+    "report-limit": ("demo", "PS1", ["--report", "limit"]),
+    "report-what": ("demo", "PS1", ["--report", "what"]),
+    "report-saving": ("demo", "PS1", ["--report", "saving"]),
+    "report-saved": ("demo", "PS1", ["--report", "saved"]),
+    "report-saved-wifi": ("demo", "PS1", ["--report", "saved-wifi"]),
+    "report-not-saved": ("demo", "PS1", ["--report", "not-saved"]),
+    "report-what-card": ("demo", "PS1", ["--report", "what-card"]),
+    # MENU > About > Suggest an Idea: the code alone, B alone
+    "report-idea": ("demo", "PS1", ["--report", "idea"]),
+    # MENU > About > Test This Build, as a release candidate: About's tab
+    # with it first, its name in accent-ink; its screen at step 1, sending,
+    # not sent, the Board's limit, and the Last Step with logs and without
+    "menu-about-test": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--menu-tab", "5", "--menu", "0"]),
+    "testbuild-start": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "start"]),
+    "testbuild-sending": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "sending"]),
+    "testbuild-failed": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "failed"]),
+    "testbuild-limit": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "limit"]),
+    "testbuild-last": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "last"]),
+    "testbuild-last-off": ("demo", "PS1", ["--test-build", "1.1.2-rc.4", "--testbuild", "last-off"]),
     "controls-0": ("demo", "PS1", ["--controls", "0"]),
     "controls-1": ("demo", "PS1", ["--controls", "1"]),
     "controls-2": ("demo", "PS1", ["--controls", "2"]),
@@ -779,7 +804,8 @@ CONFIRM_QUESTIONS = (
     "screenshot-delete", "media-video-delete", "sgdb-unlink", "ss-unlink", "snaps-delete-all",
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
-    "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop")
+    "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
+    "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
@@ -789,19 +815,22 @@ for _q in CONFIRM_QUESTIONS:
 # Wi-Fi, the list, the cursor on a long name, what to do there, connected,
 # linked), from away (the QR code, the code as text, its ask, adding), two
 # saves of one game, the loading picture while a newer save comes or the
-# Wi-Fi joins, the two messages; and MENU's row in each of its states
+# Wi-Fi joins, the two messages; Sync Now running, Status Up to date and a
+# device away, when each device was last seen; and MENU's row in each of
+# its states
 for _k in ("page", "off", "page-starting", "page-failed", "page-card-full", "page-folder-error",
+           "page-up-to-date", "page-now", "page-away",
            "status-card-full", "status-card-full-unknown", "status-folder-error",
-           "devices", "devices-up-to-date", "devices-one", "devices-busy",
+           "devices", "devices-up-to-date", "devices-one", "devices-busy", "devices-away", "devices-seen-now",
            "what", "handheld-starting", "handheld-looking", "handheld-list", "handheld-code",
            "handheld-waiting", "handheld-paired", "handheld-no", "incoming", "incoming-waiting",
            "computer-starting", "computer-looking", "computer-wifi-off", "computer-list", "computer-long",
            "computer-on", "computer-connected", "computer-sharing", "computer-linked", "computer-failed", "away-qr", "away-text", "away-asks",
-           "away-adding", "conflict", "loading-getting", "loading-getting-zima", "loading-getting-long", "loading-checking", "loading-wifi",
+           "away-adding", "conflict", "conflict-save-only", "conflict-unknown", "loading-getting", "loading-getting-zima", "loading-getting-long", "loading-checking", "loading-wifi",
            "loading-bios", "what-bios", "needs-net", "turn-on"):
     EXTRA.setdefault("sync-" + _k, ("demo", "PS1", ["--sync", _k]))
 for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", "needs-wifi", "starting", "failed",
-           "card-full"):
+           "card-full", "up-to-date", "away"):
     EXTRA.setdefault("sync-row-" + _v, ("demo", "PS1", ["--sync", "value-" + _v, "--menu", "Sync"]))
 EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu", "Sync"]))
 # A second card (DESIGN.md "A second card", 2026-12-10): its question with
@@ -1057,6 +1086,11 @@ _COREOPTS_CACHE = (
 EXTRA.setdefault("coreopts-page", ("demo", "NES", ["--screen", "games", "--coreopts-page", "0"]))
 SHOT_FILES["coreopts-page"] = [_COREOPTS_CACHE]
 EXTRA.setdefault("coreopts-page-empty", ("demo", "PS1", ["--screen", "games", "--coreopts-page", "0"]))
+# Reset Core Settings, the last row: live with a pick of the player's for
+# the NES (the palette kept in the library), the cursor on it; the page
+# above draws it quiet, with none
+EXTRA.setdefault("coreopts-page-reset", ("demo", "NES", ["--screen", "games", "--coreopts-page", "2"]))
+SHOT_FILES["coreopts-page-reset"] = [_COREOPTS_CACHE]
 # mGBA's Game Boy palettes (mgba 0.11.0's own OPTION lines under Diatom):
 # its Game Boy Color ones are named for the d-pad and the button held at a
 # Game Boy Color's boot ("GBC Gray \u2190B"), arrows no face here has, drawn
@@ -1204,6 +1238,8 @@ SHOT_LIB = {"gamemenu-rumble-own-list": {"rumble.N64.Mario Kart 64 (USA).z64": "
 # mGBA's palette row on a Game Boy Color palette, as the page keeps a pick
 for _name, _pick in (("coreopts-page-arrows", "GBC Gray \u2190B"), ("coreopts-page-arrows-up", "GBC Red \u2191A")):
     SHOT_LIB[_name] = {"coreopt.GB.mgba_gb_colors": _pick}
+# Reset Core Settings live: a palette the player picked for the NES
+SHOT_LIB["coreopts-page-reset"] = {"coreopt.NES.fceumm_palette": "asqrealc"}
 
 
 # MENU > Display > Home Systems (src/homesys.h, DESIGN.md 11.48): its row with
@@ -1241,6 +1277,8 @@ SHOT_SETTINGS["menu-homesys"] = _HS_OFF
 EXTRA.setdefault("homesys-page", ("demo", "PS1", ["--homesys-page", "4"]))
 SHOT_SETTINGS["homesys-page"] = _HS_OFF
 EXTRA.setdefault("homesys-last", ("openbor", "OPENBOR", ["--homesys-page", "3"]))
+# MENU > Connections > RetroAchievements' page (DESIGN.md 11.53)
+EXTRA.setdefault("ra-page", ("demo", "PS1", ["--ra-page", "1"]))
 # MENU > LED Lights (DESIGN.md 11.27), where the handheld has the lights (the
 # Pixel 2; nothing over the shelf on the Brick): its page, the cursor on
 # Battery Level, Off as on a new card
@@ -1251,10 +1289,17 @@ EXTRA.setdefault("lights-page", ("demo", "PS1", ["--lights-page", "2"]))
 # page, Effect's once for each choice's note
 EXTRA.setdefault("lights-rest", ("demo", "PS1", ["--lights-page", "8"]))
 EXTRA.setdefault("lights-zones", ("demo", "PS1", ["--lights-page", "12"]))
+# ...and the Brick Pro's fourth zone, Back Lights, its last row (the others'
+# pages are as lights-page draws them at its top)
+EXTRA.setdefault("lights-zones-back", ("demo", "PS1", ["--lights-page", "13"]))
 EXTRA.setdefault("lights-color", ("demo", "PS1", ["--lights-pick", "7", "--pick-at", "5"]))
 for _i, _name in enumerate(("off", "steady", "breathe")):
     EXTRA.setdefault("lights-effect-" + _name, ("demo", "PS1", ["--lights-pick", "8", "--pick-at", str(_i)]))
 EXTRA.setdefault("lights-glow", ("demo", "PS1", ["--lights-pick", "9", "--pick-at", "2"]))
+# ...and where the lights are one LED of two colours (the R36S's, its
+# profile's one_light), Color under the four parts, the cursor on it: read from a stand-in of the R36S tree's light (LIGHT_TREES); the
+# other handhelds' pages are as lights-page draws them
+EXTRA.setdefault("lights-one", ("demo", "PS1", ["--lights-page", "5"]))
 for _name, _flags in (("home-recents", []), ("shelf-recents", ["--screen", "games"]),
                       # when each was last played, under its name, in every View
                       ("shelf-recents-grid", ["--screen", "games", "--view", "grid"]),
@@ -1274,7 +1319,7 @@ for _name, _flags in (("home-recents", []), ("shelf-recents", ["--screen", "game
         _name, "The Legend of Zelda - The Minish Cap (USA).gba")
 
 
-# All Games (DESIGN.md 11.84), turned on: the home on its group, its shelf in
+# All Games (DESIGN.md 11.88), turned on: the home on its group, its shelf in
 # the List as it ships (each row's system at its end), in Covers and the Grid
 # with each card's system pill, its menu on Search Games, the letter a jump
 # lands on (Right in the List, the frame 400 ms on), and Home Systems' page
@@ -1878,12 +1923,13 @@ SHOT_SETTINGS["hud-pick-corner-bottom-right"] = {"hud": "1"}
 # on_speed), each as it says: the slot saved, loaded, empty or failed, a game
 # whose core keeps no states, and the speed at a half step and a whole one;
 # the ones over a game started fresh: a DS game in a new Game Language, a
-# game whose resume the shelf's other core left, and a DS resume made with
-# other BIOS files (with the device that made it, and without); "Battery almost empty",
+# game whose resume the shelf's other core left, a game whose in-game save is
+# not the one its resume was made with, and a DS resume made with other BIOS
+# files (with the device that made it, and without); "Battery almost empty",
 # which portkeys shows over a port (DESIGN.md 11.78); and NES Player 2's, a
 # friend's browser joining and leaving
 for _kind in ("saved", "loaded", "save_failed", "load_failed", "slot_empty", "no_states", "dslang",
-              "corestate", "bios", "bios_from", "battsave", "stick_on", "stick_off", "player2_joined", "player2_left",
+              "corestate", "savechanged", "bios", "bios_from", "battsave", "stick_on", "stick_off", "player2_joined", "player2_left",
               "player2_stopped", "player2_same", "player2_off", "player2_same_off",
               "player2_waiting", "player2_cable", "shot", "shader", "display", "cheats", "cheats_one",
               "link_linked", "link_lost", "link_left"):
@@ -2140,6 +2186,33 @@ BATTERY_DIRS = {
 for _name in BATTERY_DIRS:
     EXTRA.setdefault(_name, ("demo", "PS1", ["--about", "1"]))
 
+# A shot's stand-in of the device tree's lights, as /sys/class/leds shows them
+# (ZYPEROS_DEVTOOLS_ROOT, src/sidelights.h's side_one_read): the R36S's
+# red:status, which names its colours on its node, as
+# rk3326-gameconsole-r36s-zyperos.dts has them with no board's line on the
+# card: red high, green or blue low, Color's longest value ("Green or Blue")
+LIGHT_TREES = {
+    "lights-one": {"sys/class/leds/red:status/device/of_node/led-1/led-high-color": "red\0",
+                   "sys/class/leds/red:status/device/of_node/led-1/led-low-color": "green\0blue\0"},
+}
+
+# About's second page on a handheld whose start named its panel (the start's
+# marks, ABOUT_BOOT_MARKS in src/about.h, in the shot's ZYPEROS_FLAG_DIR):
+# its seventh row, Panel, walked into view
+BOOT_MARKS = {"about-1-panel": "0.92 init\n1.40 panel: nv3052, with TrimUI's waits\n"}
+EXTRA.setdefault("about-1-panel", ("demo", "PS1", ["--about", "1", "--about-scroll", "1"]))
+
+# Report a Bug's What It Sends on an R36S family card whose kernel's line
+# names only its panel (the boot script's zyperos.board=panel:..., in the
+# shot's ZYPEROS_FLAG_DIR as /proc/cmdline): the Board row, "Panel 4v22"
+CMDLINES = {"report-what-panel": "root=/dev/mmcblk0p2 zyperos.board=panel:4v22\n"}
+EXTRA.setdefault("report-what-panel", ("demo", "PS1", ["--report", "what"]))
+# ...and with the logs on the card and a Last Restart code: its tallest, five
+# rows
+CMDLINES["report-what-card-full"] = CMDLINES["report-what-panel"]
+SHOT_TEXT["report-what-card-full"] = SHOT_TEXT["about-0-restart"]
+EXTRA.setdefault("report-what-card-full", ("demo", "PS1", ["--report", "what-card"]))
+
 # MENU > System > Storage on a handheld with a second card slot (the R36S,
 # DESIGN.md 11.32): a tab for each card, the second card's tab in each of
 # cardslot's states, Eject's wait and refusal, Games on Both Cards' question
@@ -2163,6 +2236,8 @@ for _name, _flags in {
     "storage-card2-reading": ["card2-reading"],
     "storage-card2-checking": ["card2-checking"],
     "storage-card2-unreadable": ["card2-unreadable"],
+    "storage-card2-failed": ["card2-failed"],
+    "storage-card2-failed-repair": ["card2-failed-repair"],
     "storage-card2-held": ["card2-held"],
     "storage-card2-first": ["card2-first"],
     "storage-card2-pop-joined": ["card2-pop-joined"],
@@ -2312,7 +2387,7 @@ def pico8_card(card):
     (card / "ZyperOS/pico8").mkdir()
     shutil.copy(ROOT / "sd/zyperos/PICO-8.sh", card / "ZyperOS/pico8/PICO-8.sh")
     for art in ("cover-light.png", "cover-dark.png", "icon.png"):
-        shutil.copy(ROOT / "res/pico8" / art, card / "ZyperOS/pico8" / art)
+        shutil.copy(ROOT / "design/illustrations/pico8" / art, card / "ZyperOS/pico8" / art)
     # fake08, the shelf's other core, as the payload has it (a stand-in file)
     (card / "ZyperOS/cores").mkdir()
     (card / "ZyperOS/cores/fake08_libretro.so").write_bytes(b"")
@@ -2565,8 +2640,9 @@ class Stop:
 
 # THE ROOM ON A TALLER CANVAS (DESIGN.md 2). A handheld whose image is
 # another's (config/handhelds' second word: the R36S Plus, carried by the
-# R36S's image) and whose canvas is taller than that one's (1024 x 1024
-# against 1024 x 768) is held to it on every English shot: what sits by an
+# R36S's image; the Brick Pro, by the Brick's) and whose canvas is taller
+# than that one's (1056 x 1056 against 1024 x 768; 1184 x 888 against the
+# Brick's) is held to it on every English shot: what sits by an
 # edge of the screen on the 4:3 canvas keeps to that edge (the top bar, the
 # key hints at the foot), and a piece in the middle stays there, so each edge's
 # plain band (rows with nothing drawn in them) grows by at most half the
@@ -2720,6 +2796,20 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 for _f, _text in BATTERY_DIRS[name].items():
                     (bat / _f).write_text(_text)
                 env["ZYPEROS_BATTERY_DIR"] = str(bat)
+            if name in LIGHT_TREES:
+                tree = Path(tmp) / ("tree-" + name)
+                for _f, _text in LIGHT_TREES[name].items():
+                    (tree / _f).parent.mkdir(parents=True, exist_ok=True)
+                    (tree / _f).write_text(_text)
+                env["ZYPEROS_DEVTOOLS_ROOT"] = str(tree)
+            if name in BOOT_MARKS or name in CMDLINES:
+                flags = Path(tmp) / ("flags-" + name)
+                flags.mkdir(exist_ok=True)
+                if name in BOOT_MARKS:
+                    (flags / "boot-times").write_text(BOOT_MARKS[name])
+                if name in CMDLINES:
+                    (flags / "cmdline").write_text(CMDLINES[name])
+                env["ZYPEROS_FLAG_DIR"] = str(flags)
 
             def shoot():
                 # A shot's own settings (readme-shots' SHOT_SETTINGS), only while
@@ -2835,10 +2925,12 @@ def cache_dir():
 
 
 # What a verdict is made of besides the launcher: the cards and their files
-# (res/, the fixtures, the systems), the strings this reads the drawn text
-# against (res/strings, tools/i18n.py), the list of strings no shot draws,
-# and this tool and the one it takes its cards and shots from
-VERDICT_INPUTS = ["res", "tools/i18n-shots.py", "tools/readme-shots.py", "tools/i18n.py",
+# (res/, design/'s fonts and pictures, the fixtures, the systems), the strings
+# this reads the drawn text against (res/strings, tools/i18n.py), the list of
+# strings no shot draws, and this tool and the one it takes its cards and
+# shots from
+DESIGN_INPUTS = ["design/brand", "design/fonts", "design/illustrations", "design/systems"]
+VERDICT_INPUTS = ["res", *DESIGN_INPUTS, "tools/i18n-shots.py", "tools/readme-shots.py", "tools/i18n.py",
                   "tools/i18n-unshot.txt", "tools/fixtures", "config/systems.cfg"]
 
 

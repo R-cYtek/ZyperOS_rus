@@ -10,9 +10,18 @@
  * changed rect or a small picture over it is scaled again from what is
  * around it. Nothing is handed back: the launcher pans to its own pages
  * when it starts again.
+ *
+ * The Brick's display scans that page, so a rect written there is on the
+ * panel as it is made. The Smart Pro's fb0 is turned onto its portrait
+ * panel by the G2D, and its display shows only a copy of the page made at
+ * each pan (splash's fbpage.h, which says how to tell: fb0's rotate). There
+ * every write is followed by a pan to the page, or the panel keeps the page
+ * as it was at the last one: the tiles' numbers and marks, the brightness
+ * bar and B's question would never show.
  */
 #include "panel.h"
 #include "atlas.h"
+#include "fbpage.h"
 
 #include <fcntl.h>
 #include <linux/fb.h>
@@ -31,6 +40,7 @@ static struct {
 	uint32_t opaque;
 	uint32_t *src;                /* the landscape picture, w x h */
 	int w, h;
+	bool turned;                  /* the panel shows a copy made at each pan */
 } P = { .fd = -1 };
 
 /* The picture's pixel at (x, y), clamped: 0x00RRGGBB */
@@ -110,6 +120,7 @@ static bool take(int w, int h)
 	if (P.map == MAP_FAILED) { P.map = NULL; goto fail; }
 	P.page = P.map + (size_t)(pages - 1) * P.v.yres * P.f.line_length;
 	P.opaque = P.v.transp.length ? ((1u << P.v.transp.length) - 1) << P.v.transp.offset : 0;
+	P.turned = fbpage_turned(P.v.rotate);
 	return true;
 fail:
 	close(P.fd);
@@ -126,6 +137,13 @@ static void pan(void)
 	v.yoffset = (uint32_t)(pages - 1) * v.yres;
 	v.activate = FB_ACTIVATE_VBL;
 	ioctl(P.fd, FBIOPAN_DISPLAY, &v);
+}
+
+/* A rect just written to the top page up on the panel: there already where
+ * the display scans the page; a pan to it where the driver turns fb0 */
+static void shown(void)
+{
+	if (P.turned) pan();
 }
 
 bool panel_open(const uint32_t *page, int w, int h)
@@ -145,6 +163,7 @@ void panel_update(const uint32_t *page, int x, int y, int rw, int rh)
 	for (j = y; j < y + rh; j++)
 		memcpy(P.src + (size_t)j * P.w + x, page + (size_t)j * P.w + x, (size_t)rw * 4);
 	draw_rect(x, y, rw, rh);
+	shown();
 }
 
 void panel_blit(const uint32_t *px, int w, int h, int x, int y)
@@ -155,6 +174,7 @@ void panel_blit(const uint32_t *px, int w, int h, int x, int y)
 	for (j = 0; j < h; j++)
 		memcpy(P.src + (size_t)(y + j) * P.w + x, px + (size_t)j * w, (size_t)w * 4);
 	draw_rect(x, y, w, h);
+	shown();
 }
 
 bool panel_show(const char *path, int w, int h, bool turned)

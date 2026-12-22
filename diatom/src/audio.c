@@ -29,6 +29,7 @@
 #include "diatom.h"
 #include "eqdsp.h"
 #include "pace.h"
+#include "../port/boost.h"   /* boost_pop_scale: the pop's gain, the launcher's rule */
 
 #define OUT_CHUNK 2048
 
@@ -285,6 +286,88 @@ static int16_t clamp16(float v)
 	return v > 32767.0f ? 32767 : v < -32768.0f ? -32768 : (int16_t)v;
 }
 
+/* The volume's pop (ZyperOS's DESIGN.md 11.6, eqdsp.h's eq_pop): each step
+ * of the volume pops once at the level it reached, mixed into the game's own
+ * sound, so nothing else opens the output and the game waits for nothing.
+ * The launcher names the file (SETPOP: its UI Sounds' move, none at Off),
+ * read here as the message comes, never in a frame; levels.c asks for a pop
+ * with the boost's gain (diatom_audio_pop), and the next push starts it from
+ * its first sample, after the equalizer, the channels and quiet, none of
+ * which shapes it: the launcher's own sounds are not equalized either, and a
+ * game quiet for MP4's music still says its level. It goes on the sides
+ * Audio Channels gives the game. The samples are kept in a fixed buffer
+ * the pushing thread reads under the lock; the ask is two numbers it reads
+ * without one, so a step's frame never waits on a core's push. */
+static int16_t           g_pop_src[EQ_POP_MAX];
+static int               g_pop_frames, g_pop_peak;
+static volatile unsigned g_pop_asked;
+static volatile int      g_pop_db;
+static unsigned          g_pop_took;
+static eq_pop            g_pop;
+static int16_t           g_pop_buf[OUT_CHUNK * 2];
+
+/* A WAV as the launcher's sounds are (its design/tools/gensounds.py): RIFF, PCM,
+ * one channel, 16-bit, EQ_POP_RATE. Its samples into `out`, at most `max`,
+ * and how many; -1 for a file that is not one */
+static int wav_read(const char *path, int16_t *out, int max)
+{
+	unsigned char *b = NULL;
+	long n;
+	size_t at = 12;
+	int got = -1, fmt = 0;
+	FILE *f = fopen(path, "rb");
+
+	if (!f) return -1;
+	if (fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) > 12 && n < (1L << 20) &&
+	    fseek(f, 0, SEEK_SET) == 0 && (b = malloc((size_t)n)) && fread(b, 1, (size_t)n, f) == (size_t)n &&
+	    !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WAVE", 4)) {
+		while (at + 8 <= (size_t)n) {
+			const unsigned char *c = b + at;
+			const uint32_t size = c[4] | c[5] << 8 | c[6] << 16 | (uint32_t)c[7] << 24;
+
+			if (size > (size_t)n - at - 8) break;
+			if (!memcmp(c, "fmt ", 4)) {
+				fmt = size >= 16 && (c[8] | c[9] << 8) == 1 && (c[10] | c[11] << 8) == 1 &&
+				      (uint32_t)(c[12] | c[13] << 8 | c[14] << 16 | (uint32_t)c[15] << 24) == EQ_POP_RATE &&
+				      (c[22] | c[23] << 8) == 16;
+				if (!fmt) break;
+			} else if (!memcmp(c, "data", 4)) {
+				uint32_t i;
+
+				if (!fmt) break;
+				for (i = 0; i < size / 2 && (int)i < max; i++)
+					out[i] = (int16_t)(c[8 + 2 * i] | c[9 + 2 * i] << 8);
+				got = (int)i;
+				break;
+			}
+			at += 8 + (size_t)size + (size & 1);
+		}
+	}
+	free(b);
+	fclose(f);
+	return got;
+}
+
+/* Into pcm, the device's rate and the sides as the channels are: a pop
+ * asked for since the last push */
+static void pop_take(void)
+{
+	const unsigned a = __atomic_load_n(&g_pop_asked, __ATOMIC_ACQUIRE);
+	const float *mix = CHANNEL_MIX[g_channels];
+	float scale;
+	int i;
+
+	if (a == g_pop_took) return;
+	g_pop_took = a;
+	if (g_pop_frames <= 0) return;
+	scale = boost_pop_scale(__atomic_load_n(&g_pop_db, __ATOMIC_RELAXED), g_pop_peak);
+	for (i = 0; i < g_pop_frames; i++) g_pop.pcm[i] = clamp16((float)g_pop_src[i] * scale);
+	g_pop.frames = g_pop_frames;
+	g_pop.pos = 0;
+	g_pop.left = mix[0] + mix[1];
+	g_pop.right = mix[2] + mix[3];
+}
+
 /* `n` frames of `in`, mixed into g_mix_buf, the weights moving one step a
  * frame. Only called when there is something to do: in stereo with nothing
  * left of a change, the frames go out as they came. */
@@ -324,6 +407,13 @@ static void push(const int16_t *f, size_t n)
 	if ((g_channels != DIATOM_CHANNELS_STEREO || !mixed_as_asked()) && n <= OUT_CHUNK)
 		f = mix_channels(f, n);
 	if ((g_quiet || g_gain < 1.0f) && n <= OUT_CHUNK) f = quieten(f, n);
+	/* The volume's pop over all of it, as asked since the last push */
+	pop_take();
+	if (eq_pop_active(&g_pop) && n <= OUT_CHUNK) {
+		if (f != g_pop_buf) memcpy(g_pop_buf, f, n * 2 * sizeof(int16_t));
+		eq_pop_mix_s16(&g_pop, g_pop_buf, (int)n);
+		f = g_pop_buf;
+	}
 
 	for (i = 0; i < n * 2; i++) {
 		int v = f[i] < 0 ? -f[i] : f[i];
@@ -405,6 +495,10 @@ static void configure(double src_rate, int dst_rate, int capacity_frames)
 	/* And mixed as asked, the same way: the launcher sends the channels
 	 * before RUN, so the first sample is already in the right ear. */
 	memcpy(g_mix, CHANNEL_MIX[g_channels], sizeof g_mix);
+	/* No pop from the last game, and a new one at the device's rate; one
+	 * asked before now is not this session's */
+	eq_pop_init(&g_pop, dst_rate);
+	g_pop_took = __atomic_load_n(&g_pop_asked, __ATOMIC_ACQUIRE);
 	/* And equalized as asked, the same way, at the device's rate: the
 	 * launcher sends SETEQ before RUN, so the first sample is shaped, with
 	 * no move from flat */
@@ -684,6 +778,33 @@ static size_t push_input(const int16_t *in, size_t frames)
  * keeps the rate in step: everything that writes this file's state takes the
  * lock. The figures read for the summary are read without it. */
 static pthread_mutex_t g_audio_mx = PTHREAD_MUTEX_INITIALIZER;
+
+bool diatom_audio_pop_file(const char *path)
+{
+	static int16_t got[EQ_POP_MAX];
+	int n = path && *path ? wav_read(path, got, EQ_POP_MAX) : 0, peak = 0, i;
+
+	if (n < 0) n = 0;
+	for (i = 0; i < n; i++) {
+		const int a = got[i] < 0 ? -got[i] : got[i];
+
+		if (a > peak) peak = a;
+	}
+	pthread_mutex_lock(&g_audio_mx);
+	memcpy(g_pop_src, got, (size_t)n * sizeof *got);
+	g_pop_frames = n;
+	g_pop_peak = peak;
+	pthread_mutex_unlock(&g_audio_mx);
+	return n > 0 || !path || !*path;
+}
+
+int diatom_audio_pop_frames(void) { return g_pop_frames; }
+
+void diatom_audio_pop(int db)
+{
+	__atomic_store_n(&g_pop_db, db < 0 ? 0 : db, __ATOMIC_RELAXED);
+	__atomic_fetch_add(&g_pop_asked, 1u, __ATOMIC_RELEASE);
+}
 
 void diatom_audio_note_input(const int16_t *f, size_t n)
 {

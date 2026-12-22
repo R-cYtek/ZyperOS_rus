@@ -30,6 +30,14 @@
  * silence, faded in and out over 20 ms (eqdsp.h's eq_fade). Nothing new in
  * the port's chain for it: the chain is the one every port has.
  *
+ * And the volume's pop (ZyperOS's DESIGN.md 11.6, eqdsp.h's eq_pop): each
+ * step of the volume over the port pops once at the level it reached, in
+ * the port's own sound, so it is heard where the port is heard and nothing
+ * else opens the output. portkeys writes the pop into the same file
+ * (eq_share_pop_put); the plugin takes a new one at the start of a period
+ * and mixes it in after the bands, the gain and the cut, so none of them
+ * shapes it, as none shapes the launcher's own sounds.
+ *
  * One plugin, stereo: two inputs and two outputs, the config binding the
  * port's two channels to them (policy none). Label "zyperos_eq".
  */
@@ -56,6 +64,8 @@ typedef struct {
 	const volatile eq_share *share;   /* the launcher's bands, mapped; NULL until there */
 	unsigned long look_in;            /* frames until the file is looked for again */
 	float        buf[EQ_SEG * 2];
+	eq_pop       pop;                 /* the volume's pop, playing */
+	uint32_t     pop_seen;            /* the file's last pop taken, or there as it was mapped */
 } zeq;
 
 static const char *share_path(void)
@@ -89,6 +99,8 @@ static int bands(zeq *z, unsigned long frames, int8_t db[EQ_BANDS], int8_t *gain
 		}
 		z->look_in = z->rate;
 		if (!(z->share = share_map())) return 0;
+		/* A pop already in it is from before this stream: never played */
+		z->pop_seen = eq_share_pop_seen(z->share);
 	}
 	return eq_share_read(z->share, db, gain);
 }
@@ -102,6 +114,7 @@ static LADSPA_Handle instantiate(const LADSPA_Descriptor *d, unsigned long rate)
 	z->rate = rate ? rate : 48000;
 	eq_init(&z->eq, (int)z->rate);
 	eq_fade_init(&z->fade, (int)z->rate);
+	eq_pop_init(&z->pop, (int)z->rate);
 	return z;
 }
 
@@ -125,6 +138,8 @@ static void activate(LADSPA_Handle h)
 	eq_gain_jump(&z->eq, gain);
 	eq_fade_init(&z->fade, (int)z->rate);
 	eq_fade_cut(&z->fade, eq_share_cut_get(z->share), 1);
+	eq_pop_init(&z->pop, (int)z->rate);
+	z->pop_seen = eq_share_pop_seen(z->share);
 }
 
 static void run(LADSPA_Handle h, unsigned long frames)
@@ -142,11 +157,14 @@ static void run(LADSPA_Handle h, unsigned long frames)
 	}
 	/* The cut, read every period as the bands are, whole or not at all */
 	eq_fade_cut(&z->fade, eq_share_cut_get(z->share), 0);
+	/* A pop written since the last period, from this one's first sample */
+	eq_share_pop_take(z->share, &z->pop_seen, &z->pop);
 	if (!eq_active(&z->eq)) {
 		/* Flat, no boost and at rest: the sound as it came */
 		if (ol != l) memmove(ol, l, frames * sizeof *ol);
 		if (or_ != r) memmove(or_, r, frames * sizeof *or_);
 		if (eq_fade_active(&z->fade)) eq_fade_run(&z->fade, ol, or_, (int)frames);
+		if (eq_pop_active(&z->pop)) eq_pop_mix_f(&z->pop, ol, or_, (int)frames);
 		return;
 	}
 	/* Through the shared arithmetic a run at a time: the two channels side
@@ -166,6 +184,7 @@ static void run(LADSPA_Handle h, unsigned long frames)
 		at += n;
 	}
 	if (eq_fade_active(&z->fade)) eq_fade_run(&z->fade, ol, or_, (int)frames);
+	if (eq_pop_active(&z->pop)) eq_pop_mix_f(&z->pop, ol, or_, (int)frames);
 }
 
 static void deactivate(LADSPA_Handle h)

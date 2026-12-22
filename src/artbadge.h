@@ -79,7 +79,7 @@ int ab_buf_side(int d);
  * else draws DS_LIGHT. The disc's center is the buffer's. */
 void ab_render(uint32_t *px, int side, int stride, int d, int theme, ab_kind kind);
 
-/* All Games' system pill (DESIGN.md 11.84, my pick in its lab: the system's
+/* All Games' system pill (DESIGN.md 11.88, my pick in its lab: the system's
  * short name on every card): the badge's ground and shadow as a stadium
  * AB_D tall and `pw` long, its words drawn on it by the caller (the
  * launcher's font, src/artbadge_draw.c). AB_PILL_PAD, two grid steps, of

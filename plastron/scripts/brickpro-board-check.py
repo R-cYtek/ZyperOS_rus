@@ -14,6 +14,8 @@ sunxi.fex) has otherwise, written out here by hand, apart from the tree:
     led_power_gpio on the LED controller, as TrimUI's tree has none;
   - its keys and sticks (the brick-pad node), which check-brick-pad holds to
     TrimUI's input daemon;
+  - led_grb on the LED controller (kernel patch 0064, ours, not TrimUI's
+    tree): its rear LEDs 18-21, which TrimUI's kernel sends green first;
   - nothing else: every other property of the two compiled trees is the same.
 
 The panel: kernel patch 0053 adds the gh7003, the Brick Pro's panel, as
@@ -85,6 +87,9 @@ WANT = {
     '//soc@03000000/lcd0@01c0c000:lcd_vbp': '<0x0b>',
     '//soc@03000000/lcd0@01c0c000:lcd_vt': '<0x320>',
     '//soc@03000000/ledc@0x05018000:led_power_gpio': None,
+    # Not TrimUI's tree: kernel patch 0064's, for the rear LEDs 18-21, which
+    # TrimUI's kernel sends green first (gauge.brickpro says where)
+    '//soc@03000000/ledc@0x05018000:led_grb': '<0x12 0x13 0x14 0x15>',
     '//soc@03000000/pinctrl@0300b000/twi3@0:allwinner,muxsel': '<0x02>',
     '//soc@03000000/pinctrl@0300b000/twi3@0:allwinner,pins': '"PE3", "PE4"',
     '//soc@03000000/pinctrl@0300b000/twi3@1:allwinner,pins': '"PE3", "PE4"',

@@ -188,9 +188,9 @@ static void show(const char *name)
 	}
 	return;
 #endif
-	if (access(path, R_OK) || access("/usr/bin/splash", X_OK)) return;
+	if (access(path, R_OK) || access("/usr/lib/zyperos/splash", X_OK)) return;
 	if ((still = fork()) == 0) {
-		execl("/usr/bin/splash", "splash", "--still", path, (char *)NULL);
+		execl("/usr/lib/zyperos/splash", "splash", "--still", path, (char *)NULL);
 		_exit(127);
 	}
 }
@@ -695,6 +695,9 @@ static bool gadget_bind(bool on)
 	return gb_bind(GADGET, udc, link_owner, on, say);
 }
 
+/* The drive's serial was written by export_on, so export_off takes it back */
+static bool serial_ours;
+
 /* The partition as the gadget's one function, in NCM's place, and its one
  * configuration: the others set aside (cfgaside.h; a Mac set the Pixel 2's
  * c.2, "Fed by a handheld", over the drive in c.1, and got no drive). A
@@ -723,6 +726,10 @@ static bool export_on(void)
 		say("usbdrive: the second LUN did not take %s: the system card alone\n", card2_file);
 		luns = took;
 	}
+	/* A serial of its own while it is a drive (luns.h): with none, Windows
+	 * showed the second card's drive no disk */
+	serial_ours = luns_serial_on(GADGET) == 1;
+	if (!serial_ours) say("usbdrive: the drive has no serial of its own\n", NULL);
 	put(GADGET "/bcdDevice", "0x0301");
 	put(GADGET "/configs/c.1/strings/0x409/configuration", "Mass Storage");
 	if (!gadget_bind(true) && link_owner) return false;
@@ -733,6 +740,8 @@ static void export_off(void)
 {
 	gadget_bind(false);
 	if (!luns_off(GADGET)) say("usbdrive: the drive's function did not come down whole\n", NULL);
+	if (serial_ours && !luns_serial_off(GADGET)) say("usbdrive: the drive's serial not taken back\n", NULL);
+	serial_ours = false;
 	put(GADGET "/bcdDevice", "0x0201");
 	put(GADGET "/configs/c.1/strings/0x409/configuration", "NCM");
 	if (symlink(GADGET "/functions/ncm.usb0", GADGET "/configs/c.1/ncm.usb0") && errno != EEXIST)

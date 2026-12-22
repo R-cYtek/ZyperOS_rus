@@ -70,7 +70,13 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
 			snprintf(gi->core, sizeof gi->core, "%s", core_label(own, lb, sizeof lb));
 		else
 			snprintf(gi->core, sizeof gi->core, T(S_GAMEMENU_CORE_SHELF), core_label(s->core, lb, sizeof lb));
-		gi->core_live = core_offered_count(s) > 1;
+		{
+			char ch[GAME_CORES][CFG_STR];
+
+			/* Live where the game has a choice: a game only one of the
+			 * shelf's cores opens says that core, as a fact */
+			gi->core_live = core_game_choices(s, g->file, ch, GAME_CORES, NULL) > 1;
+		}
 	}
 	/* Its file, brackets and all (DESIGN.md 11.69), and a set's discs.
 	 * Only a file that is on the card: Install PortMaster's entry and
@@ -197,10 +203,6 @@ static void gi_gather(app *a, int owner, const game_entry *g, game_info *gi)
  * again after an action changes something, rather than every frame - these
  * are numbers that only move when the player moves them, and the alternative
  * is a stat storm at 120 Hz for a panel nobody is interacting with. */
-/* The most cores the Core row lists: a shelf's cores field is one line of a
- * few names (config.h's `cores`) */
-#define GI_CORES 8
-
 /* The info screen's context. owner, g and v all move when a favorite is
  * toggled, so they live here where the key handler can put them back. */
 typedef struct {
@@ -219,36 +221,38 @@ typedef struct {
 	bool        coll_changed;
 	char        said[192];
 	/* The Core row's choices by place (menu.h's menu_choice): the shelf's,
-	 * then each core the shelf offers, in the order Left and Right step
-	 * them (core_game_step); A opens their list (DESIGN.md 11.3) */
+	 * then each core the shelf offers, those that open the game, in the
+	 * order Left and Right step them (core_game_choices, core_game_step);
+	 * A opens their list (DESIGN.md 11.3) */
 	menu_choice choice[GI_MAX];
-	const char *core_lab[GI_CORES + 1];
-	char        core_txt[GI_CORES + 1][64];
+	const char *core_lab[GAME_CORES];
+	char        core_txt[GAME_CORES][64];
 } info_ctx;
 
 /* The Core row's table, where it steps: the shelf's said as the row says it
- * (S_GAMEMENU_CORE_SHELF), then each offered core by its label */
+ * (S_GAMEMENU_CORE_SHELF), then each offered core that opens the game by
+ * its label */
 static void info_core_choices(info_ctx *c, const menu_row *rows, int n)
 {
 	const system_cfg *s = &c->a->sys.systems[c->owner];
-	const int k_n = core_offered_count(s);
-	char own[CFG_STR] = "", alt[CFG_STR], lb[64];
-	int i, k, on = 0;
+	char ch[GAME_CORES][CFG_STR], lb[64];
+	int i, k, on = 0, k_n;
 
 	memset(c->choice, 0, sizeof c->choice);
-	if (!c->gi.core_live || k_n < 2 || k_n > GI_CORES) return;
-	core_game_get(s, c->g->file, own, sizeof own);
-	snprintf(c->core_txt[0], sizeof c->core_txt[0], T(S_GAMEMENU_CORE_SHELF), core_label(s->core, lb, sizeof lb));
-	c->core_lab[0] = c->core_txt[0];
+	if (!c->gi.core_live) return;
+	k_n = core_game_choices(s, c->g->file, ch, GAME_CORES, &on);
+	if (k_n < 2) return;
 	for (k = 0; k < k_n; k++) {
-		if (!core_offered_at(s, k, alt, sizeof alt)) return;
-		snprintf(c->core_txt[k + 1], sizeof c->core_txt[k + 1], "%s", core_label(alt, lb, sizeof lb));
-		c->core_lab[k + 1] = c->core_txt[k + 1];
-		if (own[0] && !strcmp(own, alt)) on = k + 1;
+		if (ch[k][0])
+			snprintf(c->core_txt[k], sizeof c->core_txt[k], "%s", core_label(ch[k], lb, sizeof lb));
+		else
+			snprintf(c->core_txt[k], sizeof c->core_txt[k], T(S_GAMEMENU_CORE_SHELF),
+			         core_label(s->core, lb, sizeof lb));
+		c->core_lab[k] = c->core_txt[k];
 	}
 	for (i = 0; i < n; i++)
 		if (rows[i].label && !strcmp(rows[i].label, T(S_SYSMENU_CORE)))
-			c->choice[i] = (menu_choice){ .n = (unsigned char)(k_n + 1), .cur = (unsigned char)on,
+			c->choice[i] = (menu_choice){ .n = (unsigned char)k_n, .cur = (unsigned char)on,
 			                              .labels = c->core_lab };
 }
 

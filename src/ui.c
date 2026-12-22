@@ -63,7 +63,7 @@ static const float font_mul[UI_F_COUNT] = {
 };
 
 /* The faces of the roles, a set a script: Lexend's (menu.ttf and title.ttf)
- * for every language but Chinese and Japanese, and tools/cjkfont.py's cuts
+ * for every language but Chinese and Japanese, and design/tools/cjkfont.py's cuts
  * of Noto Sans SC and JP beside menu.ttf (DS_FONT_CJK..., DS_FONT_JA...),
  * each opened the first time its language or its text is drawn and kept from
  * then on: a language picker steps through them once a second, and a reopen
@@ -564,7 +564,7 @@ int ui_line_y(ui_font_role role, int top)
 /* ---- a marked key in running text ------------------------------------------
  *
  * The Pixel 2's MENU is a round graphite key with three dimples in a line
- * down the device's height (tools/build-pixel2-model.py: radius 2.65 mm, the
+ * down the device's height (design/tools/build-pixel2-model.py: radius 2.65 mm, the
  * dimples 0.3 mm across and 1.05 mm apart). 2026-11-05: wherever the
  * system says MENU it shows that key, not the word. So the word MENU, alone
  * or before +, >, a space or a stop, is drawn as a ring in the text's own
@@ -914,7 +914,7 @@ static TTF_Font *face_for(TTF_Font *f, const char *s)
 
 /* ---- the handwriting (MP4's tape labels, DESIGN.md 4) ------------------------
  *
- * Caveat SemiBold (res/fonts/hand.ttf), opened at a size for the label,
+ * Caveat SemiBold (design/fonts/hand.ttf), opened at a size for the label,
  * with a fallback for the characters it has not: a line in it is drawn run
  * by run, each run of characters Caveat lacks in Lexend at the size whose
  * x-height meets Caveat's, or where it is Chinese or Japanese in Noto (the
@@ -2593,7 +2593,7 @@ static void shadows_free(void)
  * each way by boxes that together spread it as far as three as wide as
  * DS_SHADOW's blur (blur_shadow_fill, at BLUR_UNIT). Three such boxes come
  * close to a Gaussian of half the blur, which is what CSS draws a box-shadow
- * of the same numbers with: the mock in docs/design/mock is CSS, and the
+ * of the same numbers with: the mock in design/mock is CSS, and the
  * shelf should look like it. */
 static bool shadow_make(SDL_Renderer *r, int kind)
 {
@@ -3035,10 +3035,11 @@ void ui_round_rect(SDL_Renderer *r, const SDL_Rect *q, int radius, SDL_Color col
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
 	SDL_SetRenderDrawColor(r, col.r, col.g, col.b, col.a);
 	if (radius > ROUND_MAX) {
+		int dx = radius;
+
 		SDL_RenderFillRect(r, &(SDL_Rect){ q->x, q->y + radius, q->w, q->h - radius * 2 });
 		for (y = 0; y < radius; y++) {
-			int dy = radius - y;
-			int dx = radius - (int)(sqrt((double)(radius * radius - dy * dy)) + 0.5);
+			dx = round_rect_inset(radius, y, dx);
 			SDL_RenderFillRect(r, &(SDL_Rect){ q->x + dx, q->y + y, q->w - dx * 2, 1 });
 			SDL_RenderFillRect(r, &(SDL_Rect){ q->x + dx, q->y + q->h - 1 - y,
 			                                   q->w - dx * 2, 1 });
@@ -3217,7 +3218,7 @@ static TTF_Font *button_letter(bool round, int size)
 
 /* A face's letters: one at the face's size; two (the Pixel 2's SE and ST,
  * a stick's L3) at 5/8 of it, as the model engraves them (1.75 mm to a face
- * letter's 2.8, tools/build-pixel2-model.py) */
+ * letter's 2.8, design/tools/build-pixel2-model.py) */
 static TTF_Font *key_letters(ds_key k, bool round, int size)
 {
 	if (round && k.mark == DS_KEY_MARK_NONE && k.text && k.text[0] && k.text[1])
@@ -3870,8 +3871,24 @@ static void dpad_key(SDL_Renderer *r, float cx, float cy, float size, int arms, 
 	disc_f(r, cx, cy, 7 * k, edge);
 }
 
+static void dpad_draw(SDL_Renderer *r, int cx, int cy, int size, const float arm[UI_DPAD_ARMS],
+                      float scale, float op, int only);
+
 void ui_dpad(SDL_Renderer *r, int cx, int cy, int size, const float arm[UI_DPAD_ARMS],
              float scale, float op)
+{
+	dpad_draw(r, cx, cy, size, arm, scale, op, -1);
+}
+
+void ui_dpad_dir(SDL_Renderer *r, int cx, int cy, int size, int dir)
+{
+	dpad_draw(r, cx, cy, size, NULL, 1.0f, 1.0f, dir);
+}
+
+/* The cross; `only`, when 0 or more, the one arm whose arrow is drawn, none
+ * pressed (ui_dpad_dir) */
+static void dpad_draw(SDL_Renderer *r, int cx, int cy, int size, const float arm[UI_DPAD_ARMS],
+                      float scale, float op, int only)
 {
 	/* Each arm's rect and its arrow's three points, in the cross's 120. */
 	static const float A[UI_DPAD_ARMS][4] = {
@@ -3905,6 +3922,7 @@ void ui_dpad(SDL_Renderer *r, int cx, int cy, int size, const float arm[UI_DPAD_
 		if (q > 0.004f)
 			dpad_rect(r, cx, cy, k, A[i][0], A[i][1], A[i][2], A[i][3], 7,
 			          col_toward(t->raised, t->accent, q));
+		if (only >= 0 && i != only) continue;
 		for (j = 0; j < 3; j++)
 			p[j] = (SDL_FPoint){ cx + (P[i][j * 2] - DPAD_U / 2) * k,
 			                     cy + (P[i][j * 2 + 1] - DPAD_U / 2) * k };

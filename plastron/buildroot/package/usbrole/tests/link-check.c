@@ -11,7 +11,8 @@
  * own, the files and the child as usbrole runs them: what is written to the
  * gadget's UDC and to soft_connect, in what order, the state line, the
  * request file read once and deleted, one from before the start answered and
- * not run.
+ * not run. And how usbrole runs each board's port from what its kernel and
+ * defaults give it (ul_start): a role to set, the link alone, or a stop.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -702,9 +703,46 @@ static void takes_every_request(void)
 	if (shell(cmd) != 0) { /* left for a look */ }
 }
 
+/* ---- how usbrole runs a port (ul_start) -------------------------------- */
+
+/* What each board's kernel and defaults give usbrole at its start: a role to
+ * set, the gadget's link alone, or nothing (said, then init's respawn waits
+ * behind its sleep) */
+static void start_modes(void)
+{
+	/* The Pixel 2: a role switch, the PHY's USB-HOST cable */
+	CHECK(ul_start(1, 1, 0, NULL, 0) == UL_START_ROLE, "a role switch and the ID pin: a role to set");
+	/* The R36S: ROLE=host, a role switch */
+	CHECK(ul_start(1, 0, 0, "host", 0) == UL_START_ROLE, "ROLE=host and a role switch: a role to set");
+	/* The Brick: the otg manager, PIN=cc, LINK_GADGET */
+	CHECK(ul_start(1, 0, 1, NULL, 1) == UL_START_ROLE, "the otg manager and PIN=cc: a role to set, the link too");
+	/* The Brick's kernel with no otg manager: the link alone */
+	CHECK(ul_start(0, 0, 1, NULL, 1) == UL_START_LINK, "PIN=cc with no otg manager: the link alone");
+	/* A device for good with no role switch and nothing on the port (the
+	 * Smart Pro S's ROLE=device): the link alone */
+	CHECK(ul_start(0, 0, 0, "device", 1) == UL_START_LINK, "ROLE=device, no role switch: the link alone");
+	/* The RG35XX SP: its PHY (phy-sun4i-usb) gives an extcon with a USB-HOST
+	 * cable and follows the ID pin itself, its MUSB registers no role switch,
+	 * and its board holds the port a device with the link named: the link
+	 * alone, not a stop for want of a role switch */
+	CHECK(ul_start(0, 1, 0, "device", 1) == UL_START_LINK,
+	      "the ID pin's extcon with no role switch, ROLE=device and LINK_GADGET: the link alone");
+	/* The same port with defaults that name only its power (no ROLE=, no
+	 * LINK_GADGET): nothing to do, so a stop, which init restarted every
+	 * 10 s for ever */
+	CHECK(ul_start(0, 1, 0, NULL, 0) == UL_START_STOP, "the ID pin's extcon and no role switch, nothing named: a stop");
+	/* A link with no ROLE=device and no Type-C state, or a device port with
+	 * no link: nothing to follow */
+	CHECK(ul_start(0, 1, 0, NULL, 1) == UL_START_STOP, "the link named, no ROLE=device, no PIN=cc: a stop");
+	CHECK(ul_start(0, 1, 0, "device", 0) == UL_START_STOP, "ROLE=device with no link named: a stop");
+	CHECK(ul_start(0, 0, 0, "host", 1) == UL_START_STOP, "ROLE=host with no role switch: a stop");
+	CHECK(ul_start(0, 0, 0, "demand", 1) == UL_START_STOP, "ROLE=demand with no role switch: a stop");
+}
+
 int main(void)
 {
 	signal(SIGCHLD, SIG_IGN);    /* as usbrole: its jobs' children are never waited for */
+	start_modes();
 	computer_plug();
 	charger_plug();
 	replug_during_a_write();
@@ -721,6 +759,7 @@ int main(void)
 		return 1;
 	}
 	printf("usbrole link: the rules and the files hold (plugs, a charger, the player's answers, "
-	       "Developer Mode's replug, usbdrive's off and on, failed and hung writes, the port a host)\n");
+	       "Developer Mode's replug, usbdrive's off and on, failed and hung writes, the port a host), "
+	       "and each board's start (a role, the link alone, or a stop)\n");
 	return 0;
 }

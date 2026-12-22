@@ -4,10 +4,11 @@
 // Interactions Endpoint URL), signed with the application's Ed25519 key; the
 // Worker checks the signature and answers. No gateway connection and no
 // server: the Worker runs only when someone uses a command, and once a week
-// on its cron to open the "What are you playing?" thread.
+// on its cron to open the "What are you playing?" thread and to tell the
+// moderators how many members picked each onboarding answer.
 //
 // Secrets (wrangler secret put): DISCORD_TOKEN, the bot's token, used to post
-// bug reports and the weekly thread. Vars (wrangler.toml): PUBLIC_KEY,
+// bug reports and the weekly posts. Vars (wrangler.toml): PUBLIC_KEY,
 // GUILD_ID, the channel ids.
 
 import { ANSWERS, LINKS } from "./answers.js";
@@ -19,6 +20,7 @@ const LIME = 0xbef23c;
 // Interaction and response types
 const PING = 1, COMMAND = 2, MODAL_SUBMIT = 5;
 const PONG = 1, MESSAGE = 4, MODAL = 9;
+const BOARD_NEW = "https://zyperos.com/board/new?kind=";
 const EPHEMERAL = 1 << 6;
 
 export default {
@@ -29,29 +31,105 @@ export default {
     const it = JSON.parse(body);
     if (it.type === PING) return json({ type: PONG });
     if (it.type === COMMAND) return command(it, env);
-    if (it.type === MODAL_SUBMIT && it.data.custom_id === "bug") return bugReport(it, env);
+    if (it.type === MODAL_SUBMIT) return posted(it, env);
     return json({ type: MESSAGE, data: { content: "I don't know that one yet.", flags: EPHEMERAL } });
   },
 
-  // Mondays: a fresh "What are you playing?" thread
+  // Mondays: a fresh "What are you playing?" thread, and the onboarding
+  // answers in #mod-log. One failing doesn't stop the other; both are reported
   async scheduled(event, env) {
-    const week = new Date().toISOString().slice(0, 10);
-    const msg = await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages`, {
-      content: "What are you playing this week? Share the game, the system, your handheld, and a screenshot if you have one.",
-    });
-    await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages/${msg.id}/threads`, {
-      name: `What are you playing? Week of ${week}`, auto_archive_duration: 10080,
-    });
+    const jobs = await Promise.allSettled([playingThread(env), onboardingCounts(env)]);
+    const failed = jobs.filter((j) => j.status === "rejected").map((j) => j.reason);
+    if (failed.length) throw new AggregateError(failed, "weekly posts failed");
   },
 };
+
+async function playingThread(env) {
+  const week = new Date().toISOString().slice(0, 10);
+  const msg = await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages`, {
+    content: "What are you playing this week? Share the game, the system, your handheld, and a screenshot if you have one.",
+  });
+  await discord(env, "POST", `/channels/${env.PLAYING_CHANNEL}/messages/${msg.id}/threads`, {
+    name: `What are you playing? Week of ${week}`, auto_archive_duration: 10080,
+  });
+}
+
+// How many members hold each onboarding answer's role (the handheld, and the
+// hidden "from: ..." roles of "How did you find ZyperOS?"), read from the
+// server's own onboarding questions; the same numbers as discord/members.py.
+// Listing the members needs the bot's Server Members Intent.
+async function onboardingCounts(env) {
+  const onboarding = await discord(env, "GET", `/guilds/${env.GUILD_ID}/onboarding`);
+  const members = [];
+  for (let after = "0"; ;) {
+    const page = await discord(env, "GET", `/guilds/${env.GUILD_ID}/members?limit=1000&after=${after}`);
+    members.push(...page);
+    if (page.length < 1000) break;
+    after = page.at(-1).user.id;
+  }
+  const people = members.filter((m) => !m.user.bot);
+  const holds = (m, roleIds) => roleIds.some((r) => m.roles.includes(r));
+  const lines = [`**Onboarding answers, ${new Date().toISOString().slice(0, 10)}** (${people.length} members)`];
+  for (const p of onboarding.prompts) {
+    lines.push("", `**${p.title}**`);
+    for (const o of p.options) lines.push(`${o.title}: ${people.filter((m) => holds(m, o.role_ids)).length}`);
+    const any = p.options.flatMap((o) => o.role_ids);
+    lines.push(`None of these: ${people.filter((m) => !holds(m, any)).length}`);
+  }
+  await discord(env, "POST", `/channels/${env.MODLOG_CHANNEL}/messages`, {
+    content: lines.join("\n"), allowed_mentions: { parse: [] },
+  });
+}
 
 async function command(it, env) {
   const name = it.data.name;
   if (ANSWERS[name]) return embed(ANSWERS[name]);
   if (name === "links") return embed(LINKS);
   if (name === "version") return version();
-  if (name === "bug") return json({ type: MODAL, data: bugModal() });
+  // /bug and /idea: a form that goes straight to the Board's review (BOARD,
+  // the Board's DiscordPosts entrypoint); without the binding, the links
+  if ((name === "bug" || name === "idea") && env.BOARD) return form(name);
+  // Bugs and ideas live on the ZyperOS Board: post, vote, and follow it to the release
+  if (name === "bug" || name === "idea") return json({ type: MESSAGE, data: {
+    content: "**Bugs and ideas live on the ZyperOS Board.** Post yours, vote for the ones you want, and follow each one to its release.",
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: "Report a bug", url: BOARD_NEW + "bug" }, { type: 2, style: 5, label: "Suggest an idea", url: BOARD_NEW + "idea" }] }],
+    flags: EPHEMERAL } });
   return json({ type: MESSAGE, data: { content: "I don't know that one yet.", flags: EPHEMERAL } });
+}
+
+// The form: a title, what happened or what you'd like, and the handheld
+function form(kind) {
+  const bug = kind === "bug";
+  const field = (id, label, style, max, required, placeholder) =>
+    ({ type: 1, components: [{ type: 4, custom_id: id, label, style, max_length: max, required, placeholder }] });
+  return json({ type: MODAL, data: {
+    custom_id: `post:${kind}`, title: bug ? "Report a bug" : "Suggest an idea",
+    components: [
+      field("title", "Title (any language)", 1, 120, true, bug ? "Wi-Fi drops after sleep" : "A favorites shelf for each system"),
+      field("body", bug ? "What happened, and how to make it happen" : "What you'd like, and why", 2, 2000, true,
+            bug ? "The steps, what you expected, the version (MENU > About)" : "How it would work for you"),
+      field("handheld", "Handheld (optional)", 1, 60, false, "GKD Pixel 2, R36S, TrimUI Brick..."),
+    ],
+  } });
+}
+
+// The form, sent: it waits for review on the Board, and the answer is only theirs
+async function posted(it, env) {
+  const kind = String(it.data.custom_id || "").replace(/^post:/, "");
+  const said = Object.fromEntries((it.data.components || []).flatMap((row) => row.components || []).map((c) => [c.custom_id, c.value || ""]));
+  const user = (it.member && it.member.user) || it.user || {};
+  const reply = (content) => json({ type: MESSAGE, data: { content, flags: EPHEMERAL, allowed_mentions: { parse: [] } } });
+  if (!env.BOARD || (kind !== "bug" && kind !== "idea")) return reply("I couldn't send that one. Post it on the Board instead: " + BOARD_NEW + (kind === "bug" ? "bug" : "idea"));
+  let r;
+  try {
+    r = await env.BOARD.post({ kind, title: said.title, body: said.body, handheld: said.handheld,
+                               user: { id: user.id, name: user.global_name || user.username } });
+  } catch {
+    return reply("The Board didn't answer just now. Try again in a minute, or post it on " + BOARD_NEW + kind);
+  }
+  if (!r || r.error) return reply((r && r.error) || "That didn't go through.");
+  return reply(`Got it!! Your ${kind} gets a quick look, then it's on the Board for everyone to vote: ${r.url}\n` +
+               "Sign in there with Discord to follow it and hear when it moves.");
 }
 
 function embed(a) {
@@ -84,68 +162,6 @@ async function version() {
           `On your handheld: **MENU > System Update** gets it over Wi-Fi, or **Update ZyperOS** on the File Transfer page over the USB cable.\n` +
           `New card: ZyperOS Installer, from ${rel.url}`,
   });
-}
-
-function bugModal() {
-  const field = (id, label, style, placeholder, required = true, max = 1000) =>
-    ({ type: 1, components: [{ type: 4, custom_id: id, label, style, placeholder, required, max_length: max }] });
-  return {
-    custom_id: "bug", title: "Report a bug",
-    components: [
-      field("title", "In a few words, what went wrong?", 1, "Mario Kart DS video restarts the launcher", true, 100),
-      field("version", "Your handheld and ZyperOS version", 1, "TrimUI Brick, 1.1.1 (MENU > About ZyperOS)", true, 60),
-      field("where", "Which system, game or screen?", 1, "Nintendo DS, the shelf, File Transfer...", true, 200),
-      field("steps", "What did you do, step by step?", 2, "1. Open ...\n2. Press ...", true),
-      field("what", "What happened, and what did you expect?", 2, "It went back to the home. I expected the video to play.", true),
-    ],
-  };
-}
-
-// Another server's invite, which the server's AutoMod blocks in messages; a
-// report Zyper posts never passes AutoMod, so the same rule is applied here
-const INVITE = /(discord\.gg|discord(app)?\.com\/invite)\/[a-z0-9-]+/i;
-const REPORT_EVERY_S = 120;
-
-async function bugReport(it, env) {
-  const v = {};
-  for (const row of it.data.components) for (const c of row.components) v[c.custom_id] = c.value.trim();
-  const who = it.member?.user || it.user;
-  const nope = (content) => json({ type: MESSAGE, data: { content, flags: EPHEMERAL } });
-  if (Object.values(v).some((s) => INVITE.test(s))) return nope("Invite links can't go in a bug report.");
-  // One report per member every two minutes, by the edge cache (a soft limit)
-  const cache = caches.default, key = new Request(`https://zyper.cache/bug/${who.id}`);
-  if (await cache.match(key)) return nope("Thanks! One report every two minutes, please. Try again in a moment.");
-  await cache.put(key, new Response("1", { headers: { "Cache-Control": `max-age=${REPORT_EVERY_S}` } }));
-  const body =
-    `**Handheld and version:** ${v.version}\n**Where:** ${v.where}\n\n**Steps**\n${v.steps}\n\n**What happened**\n${v.what}`;
-  const issue = new URL(`https://github.com/${REPO}/issues/new`);
-  issue.searchParams.set("title", v.title);
-  issue.searchParams.set("body", body.replaceAll("**", "") + "\n\n(From the ZyperOS Discord)");
-  const forum = await discord(env, "GET", `/channels/${env.BUGS_CHANNEL}`);
-  const tag = await pickTag(forum, v.where);
-  const thread = await discord(env, "POST", `/channels/${env.BUGS_CHANNEL}/threads`, {
-    name: v.title.slice(0, 100),
-    applied_tags: tag ? [tag] : [],
-    message: {
-      content: `Reported by <@${who.id}>\n\n${body}\n\nTo follow it on GitHub too: <${issue.toString().slice(0, 1800)}>`,
-      allowed_mentions: { users: [who.id] },
-    },
-  });
-  return json({
-    type: MESSAGE,
-    data: { content: `Thanks! Your report is up: <#${thread.id}>. I'll look at it there.`, flags: EPHEMERAL },
-  });
-}
-
-// The forum's tag that best matches where the bug is
-async function pickTag(forum, where) {
-  const w = where.toLowerCase(), tags = forum.available_tags || [];
-  const find = (n) => tags.find((t) => t.name === n)?.id;
-  if (/transfer|wi-?fi|usb|browser|hotspot/.test(w)) return find("File Transfer");
-  if (/update|install/.test(w)) return find("Update");
-  if (/port|portmaster|openbor/.test(w)) return find("Port");
-  if (/shelf|menu|home|mp4|music|video|storage|launcher|cover|setting/.test(w)) return find("Launcher");
-  return find("Emulator");
 }
 
 async function discord(env, method, path, body) {

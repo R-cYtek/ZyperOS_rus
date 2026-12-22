@@ -50,10 +50,6 @@
  * ends the link (link_game_end). */
 
 #define WLAN_ADDRESS "/sys/class/net/wlan0/address"
-/* With no adapter in, the handheld's own serial names it on the cable: the
- * SoC's, as the boot loader puts it in the device tree, else the card's */
-static const char *const SERIALS[] = { "/sys/firmware/devicetree/base/serial-number",
-                                       "/sys/block/mmcblk0/device/serial" };
 
 /* --link KIND: the page as a shot draws it, and the row's value with
  * --gamemenu */
@@ -580,22 +576,25 @@ static const char *game_title(app *a)
 }
 
 /* This handheld's address for its names: the adapter's, else one made from
- * its serial (link_mac_or_serial), so the cable's host is no "Pixel 2 0000" */
+ * the four hex digits that end its own name on the cable (plat_cable_id,
+ * "pixel2-4f2a": "Pixel 2 4F2A", link_mac_or_serial), so the cable's host is
+ * no "Pixel 2 0000", two handhelds never one name, and no digit of the
+ * chip's serial is shown (cableid.h) */
 static void self_address(char *mac, unsigned n)
 {
-	char got[32] = "", serial[64];
-	unsigned i;
+	char got[32] = "";
 
 	file_head(WLAN_ADDRESS, got, sizeof got);
 	if (link_mac_or_serial(got, NULL, mac, n)) return;
-	for (i = 0; i < sizeof SERIALS / sizeof SERIALS[0]; i++) {
-		serial[0] = '\0';
-		file_head(SERIALS[i], serial, sizeof serial);
-		if (link_mac_or_serial(NULL, serial, mac, n)) return;
-	}
 	mac[0] = '\0';
 	/* Desk mode as the cable's joiner: "Pixel 2 DE5C" on the other one */
-	if (desk_cable()) link_mac_or_serial(NULL, "de5c", mac, n);
+	if (desk_cable()) {
+		link_mac_or_serial(NULL, "de5c", mac, n);
+		return;
+	}
+#ifndef ZYPEROS_DESK
+	link_mac_or_serial(NULL, plat_cable_id()->name, mac, n);
+#endif
 }
 
 /* This handheld's adapter names it and its network: read as the page
@@ -721,19 +720,24 @@ link_page_end link_page(app *a, SDL_Texture *bg)
 					moved_sound(a, up ? IN_UP : IN_DOWN);
 					host_sel = (host_sel + (up ? -1 : 1) + v.nhosts) % v.nhosts;
 				}
-				if (a->in.pressed[IN_ACCEPT]) {
+				if (a->in.pressed[IN_ACCEPT] && link_join_choose(host_sel)) {
 					char title[128], typed[24] = "";
+					kb_result r;
 
 					uisound_play(DS_SOUND_ACCEPT);
 					/* The code the host's page shows, typed here: the
 					 * network's password, new each time it hosts. Four
 					 * digits and nothing else, so the number pad, its four
-					 * places shown (DESIGN.md 11.5, 11.72) */
+					 * places shown (DESIGN.md 11.5, 11.72). The host is
+					 * held as chosen: the list scanned again under the
+					 * pad may move, and the code goes to this one. */
 					snprintf(title, sizeof title, T(S_LINK_CODE_ASK), v.hosts[host_sel]);
-					if (keyboard_prompt_digits(a, title, typed, (int)sizeof typed,
-					                           LINK_CODE_LEN) == KB_ACCEPT && a->running &&
-					    !link_join_pick(host_sel, typed))
-						uisound_play(DS_SOUND_DENY);
+					r = keyboard_prompt_digits(a, title, typed, (int)sizeof typed, LINK_CODE_LEN);
+					if (r == KB_ACCEPT && a->running) {
+						if (!link_join_pick(typed)) uisound_play(DS_SOUND_DENY);
+					} else {
+						link_join_choose(-1);
+					}
 					memset(typed, 0, sizeof typed);
 					plat_input_flush();
 					memset(&a->in, 0, sizeof a->in);
@@ -1046,37 +1050,43 @@ static bool lop_scan_start(void)
 }
 static int  lop_scan_poll(void) { return desk_wifi() ? 1 : wifi_scan_poll(); }
 
-static int lop_scan_take(char ssids[][LINK_SSID_MAX], int max)
+static int lop_scan_take(link_heard *out, int max)
 {
 	wifi_net nets[WIFI_MAX_NETS];
 	const char *p = desk_wifi();
 	int n, i;
 
-	/* Desk mode's hosts, each by its name's network */
+	/* Desk mode's hosts, each by its name's network, no radio named */
 	if (p) {
 		for (i = 0; *p && i < max; i++) {
 			char name[LINK_NAME_MAX];
 			size_t len = strcspn(p, ",");
 
 			snprintf(name, sizeof name, "%.*s", (int)len, p);
-			link_ssid(name, ssids[i], LINK_SSID_MAX);
+			link_ssid(name, out[i].ssid, LINK_SSID_MAX);
+			out[i].bssid[0] = '\0';
 			p += len;
 			if (*p == ',') p++;
 		}
 		return i;
 	}
-	n = wifi_scan_take(nets, WIFI_MAX_NETS);
-	for (i = 0; i < n && i < max; i++) snprintf(ssids[i], LINK_SSID_MAX, "%s", nets[i].ssid);
+	/* The links' networks alone, one row a radio: two hosts under one
+	 * name are two handhelds (src/wifi.h) */
+	n = wifi_scan_take_named(LINK_SSID_PREFIX, nets, WIFI_MAX_NETS);
+	for (i = 0; i < n && i < max; i++) {
+		snprintf(out[i].ssid, LINK_SSID_MAX, "%s", nets[i].ssid);
+		snprintf(out[i].bssid, LINK_BSSID_MAX, "%s", nets[i].bssid);
+	}
 	return i;
 }
 
-static bool lop_join_start(const char *ssid, const char *pass)
+static bool lop_join_start(const char *ssid, const char *bssid, const char *pass)
 {
 	if (desk_wifi()) {
 		fprintf(stderr, "link: desk mode joins %s with the password %s, and waits\n", ssid, pass);
 		return true;
 	}
-	return wifi_join_temp(ssid, pass);
+	return wifi_join_temp(ssid, bssid, pass);
 }
 
 /* The supplicant asked at most twice a second: each ask is a fork of

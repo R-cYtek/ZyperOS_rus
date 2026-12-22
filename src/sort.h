@@ -71,7 +71,7 @@ static const int SORT_COLL_ORDERS[] = { SORT_LIST, 0, 2, SORT_SYSTEM };
  * (src/shots_screen.c's shots_sort) */
 static const int SORT_SHOTS_ORDERS[] = { 3, 0, SORT_SYSTEM };
 #define SORT_SHOTS ((int)(sizeof SORT_SHOTS_ORDERS / sizeof SORT_SHOTS_ORDERS[0]))
-/* All Games' (DESIGN.md 11.84): a games shelf's four, Name first as it
+/* All Games' (DESIGN.md 11.88): a games shelf's four, Name first as it
  * ships, and System, the home's order of the systems, A to Z in each */
 static const int SORT_ALL_ORDERS[] = { 0, 1, 2, 3, SORT_SYSTEM };
 #define SORT_ALL ((int)(sizeof SORT_ALL_ORDERS / sizeof SORT_ALL_ORDERS[0]))
@@ -321,7 +321,7 @@ static inline bool sort_apply_owned(game_entry *v, int *owner, int n, int order,
 }
 
 
-/* The same for All Games (DESIGN.md 11.84), whose games are places: a
+/* The same for All Games (DESIGN.md 11.88), whose games are places: a
  * pointer to each game where its own system keeps it (sysview.ref) and its
  * system (owner). Only the places move, 12 bytes each, never a game: the
  * keys are read into the games themselves, under each one's own system's

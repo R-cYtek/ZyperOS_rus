@@ -102,7 +102,7 @@ bool pm_offer_refresh(const app *a);
 bool pm_is_offer(const app *a, int sys, const game_entry *g);
 int  pm_shelf_offers(const app *a, int sys);
 bool pm_only_offer(const app *a, int sys);
-/* PortMaster's own cover (res/portmaster, DESIGN.md 11.33): whether
+/* PortMaster's own cover (the card's portmaster/, DESIGN.md 11.33): whether
  * `g`, a game of system `sys`, is the Ports shelf's PortMaster entry, on the
  * card or not; and that entry's cover for theme `theme_ix` (DS_LIGHT or
  * DS_DARK), in the card's ZyperOS folder, into `out`, false when `g` is no
@@ -161,7 +161,7 @@ bool shelf_shots_have(void);
 int shelf_coll_at(const app *a);
 /* Recents' (src/homesys.h), the same */
 int shelf_recents_at(const app *a);
-/* All Games (DESIGN.md 11.84): its shelf's index, or -1 with none */
+/* All Games (DESIGN.md 11.88): its shelf's index, or -1 with none */
 int shelf_all_at(const app *a);
 /* Its places taken again from its systems' games, in place, its order and
  * cursor (by the game) kept: after any change that moves a system's games

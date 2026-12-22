@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "config.h"
+#include "dlcard2.h"
 
 /* Box art, from libretro's thumbnail collection.
  *
@@ -64,6 +65,14 @@
  * keeps the one it had. Replace used to delete first and fetch after, and lost
  * exactly those. */
 void art_begin(const systems_cfg *sys, const char *roms_dir, const char *only);
+/* The second card for the next art_begin alone (src/dlcard2.h; NULL for
+ * none): after `sys`'s consoles on the system card, the same consoles'
+ * games on the second card, each cover and video in .media beside the game
+ * on its card, its names under its own folder; a game the system card has
+ * too left out. A replace (`only`) is the system card's game. Once the
+ * card's `there` says no, its part of the run ends: what was on its way for
+ * it is dropped and nothing more is written there. */
+void art_card2(const dl_card2 *c);
 void art_cancel(void);
 /* A run is under way: begun and neither finished nor cancelled. Auto Off waits
  * for it (src/taskhold.h): it is the one place that knows, whichever screen
@@ -222,6 +231,17 @@ const char *art_collection(const char *folder, int n);
  * Art run is going: it reads the folder into the same list a run uses. */
 int art_missing(const char *dir, const char *exts,
                 void (*fn)(const char *stem, void *ctx), void *ctx);
+/* The same for a second card's folder (src/dlcard2.h): a game also in
+ * `twin`, the system card's folder for its system, is that card's copy's
+ * and not this folder's (NULL or "": none is) */
+int art_missing_apart(const char *dir, const char *exts, const char *twin,
+                      void (*fn)(const char *stem, void *ctx), void *ctx);
+
+/* Whether a run looks for a shelf's missing covers at all: libretro has a
+ * collection for it, or SteamGridDB a key to ask (src/sgdb.h). A run passes
+ * a shelf with neither over ("not in the table"), so a count of the covers
+ * a run would look for (scraper_count_sys) has none of that shelf's. */
+bool art_covers_source(const char *folder);
 
 /* The match for `base` among `names`, one catalog name a line without its
  * .png, as the web page sends a collection's listing: exact first, then

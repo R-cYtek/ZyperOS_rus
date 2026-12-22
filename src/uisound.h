@@ -10,8 +10,8 @@
  * output, and mixes into it from a thread of its own, so a press never waits
  * on the sound it starts. The same split as src/audioout.c and main.c.
  *
- * The sounds are res/sounds/<voice>/<sound>.wav, which tools/gensounds.py
- * synthesizes from tools/designdef.py's tones: 48 kHz, the rate the system's
+ * The sounds are design/sounds/<voice>/<sound>.wav, which design/tools/gensounds.py
+ * synthesizes from design/tools/designdef.py's tones: 48 kHz, the rate the system's
  * mixed output runs at, 16-bit, one channel. */
 #ifndef ZYPEROS_UISOUND_H
 #define ZYPEROS_UISOUND_H
@@ -67,6 +67,15 @@ typedef struct { ds_sound sound; float level; } uis_cue;
  * neither waits for the file. */
 uis_cue uisound_shot(int setting);
 
+/* A volume step's pop (DESIGN.md 9 and 11.6; when, src/boost.h's
+ * boost_pops): move in UI Sounds' voice, as a step on a list is heard, at
+ * the sound's own level on every step, a held key's repeats too - the pop
+ * says how loud the level is, so it is never played softer - and nothing
+ * under UI Sounds Off. The launcher plays it on its own screens beside what
+ * plays (uisound_pop), Diatom mixes it into a game's own sound (its SETPOP,
+ * src/resident.c), portkeys into a port's (tools/pkkeys.h's pk_pop). */
+uis_cue uisound_level_pop(int setting);
+
 /* What one list or shelf remembers between steps: whether the last one was
  * held against the end. One per screen, put down when the screen opens. */
 typedef struct { bool edged; } uis_steps;
@@ -93,7 +102,7 @@ void uisound_sides(aout_channels chosen, aout_dest d, bool *left, bool *right);
 /* ---- the files ----------------------------------------------------------------
  *
  * The samples of a WAV in memory: RIFF, PCM, one channel, 16-bit, UIS_RATE,
- * which is all tools/gensounds.py writes. Anything else, or a file cut short,
+ * which is all design/tools/gensounds.py writes. Anything else, or a file cut short,
  * is NULL. The samples are malloc'd; *frames says how many. */
 int16_t *uisound_wav(const uint8_t *buf, size_t n, int *frames);
 
@@ -118,7 +127,7 @@ int uisound_mix(uis_voice *v, int nv, int16_t *out, int frames,
  * at once: the reading, the opening and the writing are the player's own
  * thread's. Before uisound_init, or with no files, they do nothing. */
 
-/* Start the player, reading the voices from `dir` (res/sounds) on its own
+/* Start the player, reading the voices from `dir` (res/sounds on the card) on its own
  * thread. Nothing is opened until the first sound. */
 void uisound_init(const char *dir);
 void uisound_quit(void);
@@ -129,6 +138,12 @@ int  uisound_setting(void);
 
 void uisound_play(ds_sound s);
 void uisound_cue(uis_cue c);
+
+/* A volume step's pop (uisound_level_pop) with `db` of the boost's gain on
+ * the sound's own level, held under the boost's ceiling (src/boost.h's
+ * boost_pop_scale): played after the step has set the level, so it is heard
+ * at the new one. Nothing under UI Sounds Off. */
+void uisound_pop(int db);
 
 /* Where to play: a device from uisound_device, or NULL for nowhere, and the
  * sides. Nowhere until the first call, so nothing plays before it. Cheap when

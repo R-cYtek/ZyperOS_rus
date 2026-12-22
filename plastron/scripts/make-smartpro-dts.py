@@ -7,8 +7,8 @@ ports of its buttons' two halves (uart3, uart4). One line of the Brick's it
 leaves
 out, as TrimUI's has none: the LEDs' 5 V pin (led_power_gpio, PD11), which
 on the Smart Pro is also its pads' 5 V, held by the start script. The
-LEDs' level limit (led_max_level) it keeps, and it names the one LED whose
-channels are active low (led_active_low, LED 0). TrimUI's
+LEDs' level limit (led_max_level) it keeps, and it names the one LED that
+takes its words green first (led_grb, LED 0). TrimUI's
 tree is the builder's own copy, never in this repository: its sunxi.fex
 from the firmware image, decompiled and sorted (dtc -s -I dtb -O dts).
 
@@ -143,11 +143,12 @@ for name in ("trip-point@0","trip-point@1","cpu_crit@0"):
 # without the pin, and keeps the Brick's level limit (led_max_level, 60):
 # TrimUI's kernel holds its LEDs to 60 in code ("tg5040 limit brightness
 # 60", its led_anim help), not in its tree. And its LED 0, the light at the
-# bottom centre, is active low (led_active_low, kernel patch 0064): each
-# channel lit 255 less than its number, cyan for red and magenta for green
-# while the rings showed the colour sent (a tester's photos, ZyperOS's
-# Discord, 2026-12-14). TrimUI's tree has no such line: its firmware only
-# ever shows that LED white
+# bottom centre, takes its words green first (led_grb, kernel patch 0064):
+# green for red, red for green and lime for orange while the rings showed
+# the colour sent (a tester's photos, ZyperOS's Discord, 2026-12-14); sent
+# each channel 255 less instead, it showed white for every colour (the same
+# tester on 1.1.2-rc.3). TrimUI's tree has no such line: its firmware only
+# ever shows that LED white, which is white either way
 a,b=node(sp,"ledc@0x05018000")
 assert "led_power_gpio" not in sp[a:b] and "led_max_level" not in sp[a:b], "TrimUI's ledc names PD11"
 a,b=node(out,"ledc@0x05018000")
@@ -159,13 +160,13 @@ seg,n=pat.subn(lambda m: (
     "%s * the pads', which the start script holds high\n"
     "%s */\n") % ((m.group(1),) * 5) + m.group(2) + (
     "%s/*\n"
-    "%s * LED 0, the light at the bottom centre, is active low: each\n"
-    "%s * channel lights 255 less than its number (kernel patch 0064)\n"
+    "%s * LED 0, the light at the bottom centre, takes its words green\n"
+    "%s * first, red and green traded from the rings' (kernel patch 0064)\n"
     "%s */\n"
-    "%sled_active_low = <0x00>;\n") % ((m.group(1),) * 5), out[a:b]); assert n==1, ("ledc", n)
+    "%sled_grb = <0x00>;\n") % ((m.group(1),) * 5), out[a:b]); assert n==1, ("ledc", n)
 out=out[:a]+seg+out[b:]
 assert "led_power_gpio = " not in out
-print("ledc: no led_power_gpio (PD11 is the start script's), led_max_level 60, LED 0 active low")
+print("ledc: no led_power_gpio (PD11 is the start script's), led_max_level 60, LED 0 green first")
 head='''/*
  * The TrimUI Smart Pro (Allwinner A133P): its device tree, as source.
  *
@@ -182,7 +183,7 @@ head='''/*
  * Their 5 V is PD11 (gpio 107), which the start script drives high, as
  * TrimUI's does: so the LED controller here, as in TrimUI's tree, has no
  * led_power_gpio, which the Brick's gives it for its LEDs. Its LED 0, the
- * light at the bottom centre, is active low (led_active_low).
+ * light at the bottom centre, takes its words green first (led_grb).
  * Written by plastron's scripts/make-smartpro-dts.py from the Brick's.
  *
  * What follows is the Brick's note on how its tree was made.

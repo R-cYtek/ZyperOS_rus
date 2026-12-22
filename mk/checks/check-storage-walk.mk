@@ -7,5 +7,7 @@ CHECKS += check-storage-walk
 #| "Ejecting..." for its answer, "ejected" and "refused eject busy"; Repair on a card whose check
 #| found errors, asked first (Cancel asks nothing), "repair" on the FIFO and "Repairing..." until
 #| the card is mounted again and read, then "refused repair busy", something left and nothing left
-#| (no Repair row after); the card pulled out, "No card in TF2"; as the Pixel 2, one slot, and an
+#| (no Repair row after); a card whose mount the kernel refused (its exFAT known): A Repair at its
+#| foot, asked first, "Repairing..." until it is mounted and read, "It could not be repaired." when
+#| it is refused again; an unreadable card no Repair; the card pulled out, "No card in TF2"; as the Pixel 2, one slot, and an
 #| R36S whose system has no cardslot: no tab, MENU's row the system card's alone

@@ -19,6 +19,7 @@
 #include "artsrc.h"
 #include "config.h"
 #include "db.h"
+#include "dlcard2.h"
 #include "fileio.h"
 #include "i18n.h"
 #include "library.h"
@@ -465,10 +466,27 @@ static int     g_nnames;      /* what the index held; for the message only */
 static char   *g_dat;
 static bool    g_crc_tried;
 
-typedef struct { char folder[CFG_STR]; char exts[CFG_STR]; } sysrow;
-static sysrow  g_sys[CFG_MAX_SYSTEMS];
+/* A console of the run: its folder under its card's games root. The system
+ * card's consoles, then the second card's (src/dlcard2.h), each with the
+ * system card's folder of its system (`key`: its switches) and where a copy
+ * of one of its games the system card has too would be (`twin`, "" on the
+ * system card) */
+#define ART_ROWS (CFG_MAX_SYSTEMS * 2)
+typedef struct {
+	char folder[LIB_NAME];
+	char exts[CFG_STR];
+	char root[LIB_PATH];
+	char key[CFG_STR];
+	char twin[LIB_PATH];
+	bool away;               /* on the second card */
+} sysrow;
+static sysrow  g_sys[ART_ROWS];
 static int     g_nsys;
 static char    g_romdir[LIB_PATH];
+/* The second card asked for the next art_begin (art_card2), and the run's
+ * own copy; its part left once `there` said no */
+static dl_card2 g_card2_next, g_card2;
+static bool    g_c2_gone;
 
 /* Where the step machine is. Split this way because a request must not be
  * waited for: these are called from a screen's frame loop, which is also
@@ -562,6 +580,14 @@ enum { P_SYSTEM, P_META, P_META_WAIT, P_ART_SYSTEM, P_SS, P_SS_WAIT, P_SS_LR_WAI
 #endif
 static int  g_phase;
 static char g_pending[ARTPATH_MAX];       /* the image being fetched */
+/* Where it goes: g_pending itself, or on the second card, where curl does
+ * not write (it opens by a path and follows a link): the image comes to RAM
+ * at g_pending and is copied on beside its place and renamed over it
+ * (card2io_place), as a cover the game's Cover and Video page fetches */
+static char g_img_dest[ARTPATH_MAX];
+#ifndef ART_RAM
+#define ART_RAM "/tmp/zyperos-art-cover.png"
+#endif
 
 /* ROMs still without art after the direct pass, as indices into g_roms. */
 static int  g_retry[ENTRIES_MAX];
@@ -585,7 +611,7 @@ static bool g_running;
  * what the player asked for. Each console's details are counted before the
  * part begins (P_DCOUNT), so it has a total of its own. */
 static bool g_details;
-static int  g_dcount[CFG_MAX_SYSTEMS];   /* each console's details to ask */
+static int  g_dcount[ART_ROWS];          /* each console's details to ask */
 static int  g_dlooked0;                  /* dlooked as this console's began */
 
 /* Progress by game (art_progress.looked): which of this console's games have
@@ -671,7 +697,7 @@ static bool snap_missing(const char *dir, const char *folder, const char *file, 
 	if (!ss_run_video_wanted(folder, file)) return false;
 	if (g_es_video && g_es_video(dir, file, stem)) return false;
 	if (snprintf(p, sizeof p, "%s/.media/%s.mp4", dir, stem) >= (int)sizeof p) return false;
-	return stat(p, &st) != 0 || st.st_size == 0;
+	return card2io_stat(p, &st) != 0 || st.st_size == 0;
 }
 
 /* ---- the last pass: SteamGridDB ------------------------------------------
@@ -775,8 +801,10 @@ static void rom_file(int i, char *out, size_t n)
  * list in systems.cfg takes, so `.media/`, dotfiles and a stray text file
  * are no games, which reported missing art for things that were never going
  * to have any. A disc set is a folder of its own and stays out, as it always
- * did here. */
-static void read_roms(const char *dir, const char *exts)
+ * did here. On the second card, a game the system card has too (`twin`,
+ * its folder there; NULL or "" for none) is that card's copy's, and no game
+ * of this folder's (src/dlcard2.h). */
+static void read_roms(const char *dir, const char *exts, const char *twin)
 {
 	char root[ARTPATH_MAX];
 	const char *slash = strrchr(dir, '/');
@@ -793,6 +821,7 @@ static void read_roms(const char *dir, const char *exts)
 
 		/* A disc set's own folder */
 		if (strchr(own, '/')) continue;
+		if (dl_card2_has_twin(twin, e->file)) continue;
 		/* PortMaster's script on the Ports shelf has its own cover in
 		 * every theme (src/pminstall.h, PM_COVER_LIGHT): no game of a
 		 * scrape, which would fetch art the shelf never shows */
@@ -1343,7 +1372,8 @@ const char *art_collection(const char *folder, int n)
 bool art_is_cover(const char *path)
 {
 	unsigned char head[4];
-	FILE *f = fopen(path, "rb");
+	/* on the second card never through a link or a FIFO (src/card2io.h) */
+	FILE *f = card2io_fopen(path, "rb");
 	size_t n;
 
 	if (!f) return false;
@@ -1401,7 +1431,7 @@ static char **cover_stems(const char *dir, int *n)
 
 	*n = 0;
 	if (snprintf(media, sizeof media, "%s/.media", dir) >= (int)sizeof media ||
-	    !(d = opendir(media))) return NULL;
+	    !(d = card2io_opendir(media))) return NULL;
 	while ((e = readdir(d))) {
 		size_t len = strlen(e->d_name);
 		char *stem;
@@ -1430,10 +1460,16 @@ static char **cover_stems(const char *dir, int *n)
 int art_missing(const char *dir, const char *exts,
                 void (*fn)(const char *stem, void *ctx), void *ctx)
 {
+	return art_missing_apart(dir, exts, NULL, fn, ctx);
+}
+
+int art_missing_apart(const char *dir, const char *exts, const char *twin,
+                      void (*fn)(const char *stem, void *ctx), void *ctx)
+{
 	int i, n = 0, nhave;
 	char **have;
 
-	read_roms(dir, exts);
+	read_roms(dir, exts, twin);
 	have = cover_stems(dir, &nhave);
 	for (i = 0; i < g_nroms; i++) {
 		const char *stem = g_roms[i];
@@ -1600,6 +1636,15 @@ void art_cancel(void)
 	/* Whatever was in flight is not wanted, and leaving it in flight holds
 	 * the one async slot the launcher has. */
 	net_async_abort();
+	/* An image on its way to RAM for the second card: never put there now */
+	if (g_pending[0] && strcmp(g_pending, g_img_dest)) {
+		char side[ARTPATH_MAX + 8];
+
+		unlink(g_pending);
+		snprintf(side, sizeof side, "%s.mirror", g_pending);
+		unlink(side);
+	}
+	g_pending[0] = g_img_dest[0] = '\0';
 	/* The ScreenScraper pass holds the same one async slot through its own
 	 * driver, so abandoning the run has to tell that half too. */
 	ss_run_cancel();
@@ -1611,6 +1656,12 @@ void art_cancel(void)
 	free(g_html);  g_html = NULL;
 	free(g_dat);   g_dat = NULL;
 	g_nnames = 0;
+}
+
+void art_card2(const dl_card2 *c)
+{
+	if (c) g_card2_next = *c;
+	else memset(&g_card2_next, 0, sizeof g_card2_next);
 }
 
 void art_begin(const systems_cfg *sys, const char *roms_dir, const char *only)
@@ -1641,6 +1692,10 @@ void art_begin(const systems_cfg *sys, const char *roms_dir, const char *only)
 	g_phase = P_SYSTEM;
 	g_nsys = 0;
 	snprintf(g_romdir, sizeof g_romdir, "%s", roms_dir ? roms_dir : "");
+	/* The second card, if this run was given one: for this run alone */
+	g_card2 = g_card2_next;
+	memset(&g_card2_next, 0, sizeof g_card2_next);
+	g_c2_gone = false;
 	if (!sys) return;
 
 	/* A name cut short names a different game, so it is refused rather than
@@ -1676,8 +1731,32 @@ void art_begin(const systems_cfg *sys, const char *roms_dir, const char *only)
 		             sys->systems[i].folder) >= (int)sizeof dir) continue;
 		if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
 
-		snprintf(g_sys[g_nsys].folder, CFG_STR, "%s", sys->systems[i].folder);
+		memset(&g_sys[g_nsys], 0, sizeof g_sys[g_nsys]);
+		snprintf(g_sys[g_nsys].folder, sizeof g_sys[g_nsys].folder, "%s", sys->systems[i].folder);
 		snprintf(g_sys[g_nsys].exts,   CFG_STR, "%s", sys->systems[i].exts);
+		snprintf(g_sys[g_nsys].root, sizeof g_sys[g_nsys].root, "%s", g_romdir);
+		snprintf(g_sys[g_nsys].key, CFG_STR, "%s", sys->systems[i].folder);
+		g_nsys++;
+	}
+	/* The same consoles' games on the second card, after them: a console
+	 * there whose games the system card has none of too */
+	for (i = 0; sys && !g_only[0] && dl_card2_there(&g_card2) && i < sys->count && g_nsys < ART_ROWS; i++) {
+		const system_cfg *sc = &sys->systems[i];
+		const char *f2 = sc->folder[0] ? dl_card2_folder(&g_card2, sc->tag) : NULL;
+		char dir[ARTPATH_MAX];
+		struct stat st;
+		sysrow *r = &g_sys[g_nsys];
+
+		if (!f2 || snprintf(dir, sizeof dir, "%s/%s", g_card2.root, f2) >= (int)sizeof dir ||
+		    card2io_stat(dir, &st) != 0 || !S_ISDIR(st.st_mode))
+			continue;
+		memset(r, 0, sizeof *r);
+		snprintf(r->folder, sizeof r->folder, "%s", f2);
+		snprintf(r->exts, sizeof r->exts, "%s", sc->exts);
+		snprintf(r->root, sizeof r->root, "%s", g_card2.root);
+		snprintf(r->key, sizeof r->key, "%s", sc->folder);
+		dl_card2_twin_dir(&g_card2, sc->folder, r->twin, sizeof r->twin);
+		r->away = true;
 		g_nsys++;
 	}
 	g_st.systems = g_nsys;
@@ -1729,7 +1808,8 @@ static bool fetch_image(int via, const char *name)
 
 static bool start_image(const char *remote, const char *name, const char *dest)
 {
-	snprintf(g_pending, sizeof g_pending, "%s", dest);
+	snprintf(g_img_dest, sizeof g_img_dest, "%s", dest);
+	snprintf(g_pending, sizeof g_pending, "%s", card2io_landing(dest, ART_RAM));
 	snprintf(g_asked, sizeof g_asked, "%s", name);
 	snprintf(g_img_remote, sizeof g_img_remote, "%s", remote);
 	return fetch_image(g_lr_dead ? IMG_MIRROR : IMG_LR, name);
@@ -1754,11 +1834,38 @@ static bool link_target(const char *path, char *out, size_t n)
 	return true;
 }
 
-/* The image in flight's answer, as net_async_poll's: 1 there (at g_pending),
- * 0 still going, -1 not. A refusal from libretro's own host (an HTTP error,
- * not the network) before it has served a cover this run is asked of the
- * mirror once; a link from the mirror is followed once. */
+/* An image that came to RAM for the second card, put in its place there;
+ * g_pending is then that place. -1, with nothing left in RAM, when it
+ * cannot be (a link at its place, the card gone) */
+static int image_placed(int r)
+{
+	char part[ARTPATH_MAX + 8];
+
+	if (r <= 0 || !strcmp(g_pending, g_img_dest)) return r;
+	snprintf(part, sizeof part, "%s.part", g_img_dest);
+	if (!card2io_place(g_pending, part, g_img_dest)) {
+		say("art: %s could not be put on the second card\n", g_img_dest);
+		unlink(g_pending);
+		return -1;
+	}
+	snprintf(g_pending, sizeof g_pending, "%s", g_img_dest);
+	return 1;
+}
+
+static int image_poll_raw(void);
+
+/* The image in flight's answer, as net_async_poll's: 1 there (at g_pending,
+ * its place), 0 still going, -1 not */
 static int image_poll(void)
+{
+	return image_placed(image_poll_raw());
+}
+
+/* The same, before an image for the second card is put in its place. A
+ * refusal from libretro's own host (an HTTP error, not the network) before
+ * it has served a cover this run is asked of the mirror once; a link from
+ * the mirror is followed once. */
+static int image_poll_raw(void)
 {
 	char target[NAME_MAX_];
 	int r = net_async_poll();
@@ -1799,9 +1906,9 @@ static void tidy_media(void)
 {
 	char p[ARTPATH_MAX];
 
-	if (g_si < 0 || g_si >= g_nsys) return;
-	if (snprintf(p, sizeof p, "%s/%s/.media", g_romdir, g_sys[g_si].folder) < (int)sizeof p)
-		rmdir(p);
+	if (g_si < 0 || g_si >= g_nsys || (g_sys[g_si].away && g_c2_gone)) return;
+	if (snprintf(p, sizeof p, "%s/%s/.media", g_sys[g_si].root, g_sys[g_si].folder) < (int)sizeof p)
+		card2io_rmdir(p);
 }
 
 static int next_system(int why)
@@ -1908,7 +2015,9 @@ static void arrived(const char *path, const char *game, int src, bool video)
 	g_st.found_names = false;
 	snprintf(g_st.found_path, sizeof g_st.found_path, "%s", path ? path : "");
 	snprintf(g_st.found_game, sizeof g_st.found_game, "%s", game ? game : "");
-	snprintf(g_st.found_folder, sizeof g_st.found_folder, "%s", g_si < g_nsys ? g_sys[g_si].folder : "");
+	/* the console it is of, by the system card's folder for it: a page
+	 * finds its icon and its name card by it (found_path is the file) */
+	snprintf(g_st.found_folder, sizeof g_st.found_folder, "%s", g_si < g_nsys ? g_sys[g_si].key : "");
 	g_st.found_src = src;
 	g_st.found_video = video;
 	g_st.found_seq++;
@@ -1990,19 +2099,21 @@ static int lr_now(const char *dest)
  * from one listing of the folder and one of its .media and one query each
  * for titles and misses, where P_META opens a cover and asks for a title a
  * game. */
-static int details_count(const char *dir, const char *folder, const char *exts)
+static int details_count(const sysrow *r, const char *dir)
 {
 	game_list l = { 0 };
 	db_titles titles, miss;
 	char **have;
 	int nhave = 0, i, n = 0;
 	long long now = (long long)time(NULL);
-	bool cov = covers_on(folder);
+	const char *folder = r->folder;
+	bool cov = covers_on(r->key);
 
-	if (!ss_system_id(folder) || !lib_scan(g_romdir, folder, exts, &l)) {
+	if (!ss_system_id(folder) || !lib_scan(r->root, folder, r->exts, &l)) {
 		lib_free(&l);
 		return 0;
 	}
+	dl_card2_drop_twins(&l, r->twin);
 	have = cover_stems(dir, &nhave);
 	db_titles_load(db_lib(), folder, &titles);
 	db_ss_misses_load(db_lib(), folder, now - SS_MISS_DAYS * 86400LL, now + 86400, &miss);
@@ -2014,7 +2125,7 @@ static int details_count(const char *dir, const char *folder, const char *exts)
 
 		if ((cov && !cover) || db_titles_find(&miss, g->file)) continue;
 		t = db_titles_find(&titles, g->file);
-		if ((names_on(folder) && g_names_on && (!t || !*t)) || snap_missing(dir, folder, g->file, g->name)) n++;
+		if ((names_on(r->key) && g_names_on && (!t || !*t)) || snap_missing(dir, folder, g->file, g->name)) n++;
 	}
 	for (i = 0; i < nhave; i++) free(have[i]);
 	free(have);
@@ -2044,6 +2155,13 @@ static bool details_wanted(void)
 static bool sg_on(void)
 {
 	return !g_sg_stop && sgdb_have_key();
+}
+
+/* A shelf's covers source as a run starts (artscrape.h): its own rule in
+ * P_ART_SYSTEM, `!remote && !sg_on()`, before a run has stopped SteamGridDB */
+bool art_covers_source(const char *folder)
+{
+	return remote_for(folder) != NULL || sgdb_have_key();
 }
 
 /* `why` is the run's closing heading (art_head): about 25 characters fit
@@ -2084,6 +2202,45 @@ static void lr_record(const char *stem)
 	if (g_si < g_nsys) artsrc_set(g_sys[g_si].folder, stem, &as);
 }
 
+/* The second card gone mid-run: its request in flight dropped, an image
+ * on its way to RAM for it deleted, nothing more written on it */
+static void c2_leave(void)
+{
+	g_c2_gone = true;
+	say("art: the second card is not there now: the run's part on it ends at %s\n", g_sys[g_si].folder);
+	ss_run_cancel();
+	sgdb_run_cancel();
+	net_async_abort();
+	if (g_pending[0] && strcmp(g_pending, g_img_dest)) {
+		char side[ARTPATH_MAX + 8];
+
+		unlink(g_pending);
+		snprintf(side, sizeof side, "%s.mirror", g_pending);
+		unlink(side);
+	}
+	g_pending[0] = g_img_dest[0] = '\0';
+}
+
+/* One of the gone card's consoles left as it is, in either part */
+static int c2_skip(void)
+{
+	switch (g_phase) {
+	case P_DCOUNT:
+		g_dcount[g_si++] = 0;
+		return 1;
+	case P_DSYSTEM:
+		g_dlooked0 = g_st.dlooked;
+		return d_next();
+	case P_META:
+	case P_META_WAIT:
+		return d_next();
+	default:
+		g_nsg = g_sgi = 0;
+		g_nretry = g_nleft = 0;
+		return next_system(NO_WHY);
+	}
+}
+
 int art_step(void)
 {
 	char dir[ARTPATH_MAX], media[ARTPATH_MAX], dest[ARTPATH_MAX];
@@ -2119,13 +2276,18 @@ int art_step(void)
 		return 0;
 	}
 
-	snprintf(dir, sizeof dir, "%s/%s", g_romdir, g_sys[g_si].folder);
+	/* The second card's part, once its card is not there (src/dlcard2.h):
+	 * what was on its way for it dropped, and each of its consoles left */
+	if (g_sys[g_si].away && !g_c2_gone && !dl_card2_there(&g_card2)) c2_leave();
+	if (g_sys[g_si].away && g_c2_gone) return c2_skip();
+
+	snprintf(dir, sizeof dir, "%s/%s", g_sys[g_si].root, g_sys[g_si].folder);
 
 	switch (g_phase) {
 	case P_SYSTEM:
 		g_looked0 = g_st.looked;
 		g_sys_want = 0;
-		if (stat(dir, &st) != 0 || !S_ISDIR(st.st_mode))
+		if (card2io_stat(dir, &st) != 0 || !S_ISDIR(st.st_mode))
 			return next_system(S_ART_WHY_NO_FOLDER);
 		g_phase = P_ART_SYSTEM;
 		return 1;
@@ -2133,14 +2295,14 @@ int art_step(void)
 	/* ---- the second part: details, for games with a cover ------------- */
 	case P_DCOUNT:
 		snprintf(g_st.now, sizeof g_st.now, "%s", g_sys[g_si].folder);
-		g_dcount[g_si] = details_count(dir, g_sys[g_si].folder, g_sys[g_si].exts);
+		g_dcount[g_si] = details_count(&g_sys[g_si], dir);
 		g_st.dtotal += g_dcount[g_si];
 		g_si++;
 		return 1;
 
 	case P_DSYSTEM:
 		if (g_si < g_nsys)
-			snprintf(g_st.folder_now, sizeof g_st.folder_now, "%s", g_sys[g_si].folder);
+			snprintf(g_st.folder_now, sizeof g_st.folder_now, "%s", g_sys[g_si].key);
 		g_dlooked0 = g_st.dlooked;
 		g_meta_i = 0;
 		g_ss_retried = false;
@@ -2149,7 +2311,8 @@ int art_step(void)
 		/* Stopped for the run: the details are over too */
 		if (g_ss_stop) { g_si = g_nsys; return 1; }
 		if (g_dcount[g_si] > 0 &&
-		    lib_scan(g_romdir, g_sys[g_si].folder, g_sys[g_si].exts, &g_meta_games)) {
+		    lib_scan(g_sys[g_si].root, g_sys[g_si].folder, g_sys[g_si].exts, &g_meta_games)) {
+			dl_card2_drop_twins(&g_meta_games, g_sys[g_si].twin);
 			misses_load(g_sys[g_si].folder);
 			g_phase = P_META;
 			return 1;
@@ -2165,14 +2328,14 @@ int art_step(void)
 		/* Skip local-only entries in this step, as the existing cover scan
 		 * does. A complete library must not cost one idle frame per title or
 		 * report a spent quota when there is no request to make. */
-		bool cov = covers_on(g_sys[g_si].folder);
+		bool cov = covers_on(g_sys[g_si].key);
 
 		while (g_meta_i < g_meta_games.count) {
 			game = &g_meta_games.items[g_meta_i];
 			/* A system with covers off: its videos only, cover or not */
 			if (art_paths(dir, game->name, media, sizeof media, dest, sizeof dest) &&
 			    (!cov || art_is_cover(dest) || (g_es_cover && g_es_cover(dir, game->file, game->name)))) {
-				g_meta_untitled = names_on(g_sys[g_si].folder) && g_names_on &&
+				g_meta_untitled = names_on(g_sys[g_si].key) && g_names_on &&
 				                  !db_game_title(db_lib(), g_sys[g_si].folder, game->file,
 				                                 title, sizeof title);
 				/* ScreenScraper said lately it does not know it */
@@ -2232,8 +2395,8 @@ int art_step(void)
 	case P_ART_SYSTEM:
 		/* Covers off for it (art_covers_rule): its videos come in the
 		 * details part */
-		if (!covers_on(g_sys[g_si].folder)) return next_system(NO_WHY);
-		snprintf(g_st.folder_now, sizeof g_st.folder_now, "%s", g_sys[g_si].folder);
+		if (!covers_on(g_sys[g_si].key)) return next_system(NO_WHY);
+		snprintf(g_st.folder_now, sizeof g_st.folder_now, "%s", g_sys[g_si].key);
 		remote = remote_for(g_sys[g_si].folder);
 		g_rem = 0;
 		g_nleft = 0;
@@ -2251,7 +2414,7 @@ int art_step(void)
 			g_rdir[0] = 0;
 			g_nroms = 1;
 		} else {
-			read_roms(dir, g_sys[g_si].exts);
+			read_roms(dir, g_sys[g_si].exts, g_sys[g_si].twin);
 		}
 		if (g_nroms == 0) return next_system(NO_WHY);
 
@@ -2275,7 +2438,14 @@ int art_step(void)
 			g_sys_want = want;
 			if (want == 0) return next_system(NO_WHY);
 		}
-		if (!remote && !sg_on()) return next_system(S_ART_WHY_NOT_IN_TABLE);
+		if (!remote && !sg_on()) {
+			/* With no source at all its covers were never in a count of
+			 * the ones to look for (art_covers_source), so none of them is
+			 * looked at either; one SteamGridDB stopped serving during the
+			 * run still was, and counts as passed over */
+			if (!art_covers_source(g_sys[g_si].folder)) g_sys_want = 0;
+			return next_system(S_ART_WHY_NOT_IN_TABLE);
+		}
 
 		snprintf(g_st.now, sizeof g_st.now, "%s", g_sys[g_si].folder);
 		g_sys_t0 = now_ms();
@@ -2326,7 +2496,7 @@ int art_step(void)
 			return 1;
 		}
 		snprintf(g_st.now, sizeof g_st.now, "%s", g_roms[g_ri]);
-		mkdir(media, 0777);
+		card2io_mkdir(media, 0777);
 		{
 			char file[LIB_PATH];
 
@@ -2424,7 +2594,7 @@ int art_step(void)
 
 		snprintf(g_st.now, sizeof g_st.now, "%s", g_roms[g_ri]);
 		g_st.src = ART_SRC_LR;
-		mkdir(media, 0777);
+		card2io_mkdir(media, 0777);
 		if (!start_image(remote_nth(g_sys[g_si].folder, 0), g_roms[g_ri], dest)) {
 			g_retry[g_nretry++] = g_ri;
 			look(g_ri);
@@ -2541,7 +2711,7 @@ int art_step(void)
 			return 1;
 		}
 		snprintf(g_st.now, sizeof g_st.now, "%s", g_roms[g_retry[g_qi]]);
-		mkdir(media, 0777);
+		card2io_mkdir(media, 0777);
 		if (!start_image(remote_nth(g_sys[g_si].folder, g_rem), hitbuf, dest)) {
 			g_left[g_nleft++] = g_retry[g_qi];
 			g_qi++;
@@ -2621,7 +2791,7 @@ int art_step(void)
 			return 1;
 		}
 		snprintf(g_st.now, sizeof g_st.now, "%s", g_roms[ri]);
-		mkdir(media, 0777);
+		card2io_mkdir(media, 0777);
 		if (!start_image(remote_nth(g_sys[g_si].folder, g_rem), hitbuf, dest)) {
 			g_left[g_nleft++] = ri;
 			g_qi++;
@@ -2670,7 +2840,7 @@ int art_step(void)
 			return 1;
 		}
 		snprintf(g_st.now, sizeof g_st.now, "%s", g_roms[ri]);
-		mkdir(media, 0777);
+		card2io_mkdir(media, 0777);
 		/* No title to search by: a stem that is all tags */
 		if (!sgdb_run_begin(g_roms[ri], dest)) {
 			g_st.missing++;

@@ -1,0 +1,27 @@
+{
+  "name": "zyper-board",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "node tools/gen-header.mjs",
+    "test": "node tools/gen-header.mjs && vitest run",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev -c wrangler.dev.toml",
+    "vendor": "esbuild tools/video-entry.mjs --bundle --minify --format=esm --target=es2022 --legal-comments=inline --banner:js=\"/* Mediabunny 1.66.8 (MPL-2.0, https://github.com/Vanilagy/mediabunny): the parts the Board uses. Built from tools/video-entry.mjs with npm run vendor. */\" --outfile=public/board/vendor/video.mjs && cp node_modules/mediabunny/LICENSE public/board/vendor/MEDIABUNNY-LICENSE.txt"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.12.1",
+    "mediabunny": "1.66.8",
+    "vitest": "5.1.2",
+    "wrangler": "4.175.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261210.1": true,
+    "esbuild@0.28.2": true
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0",
+    "@cloudflare/workers-oauth-provider": "1.5.0",
+    "@resvg/resvg-wasm": "^2.6.2"
+  }
+}

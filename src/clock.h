@@ -99,7 +99,7 @@ int clock_zone_step_auto(const char *id, bool autoz, int d);
  * unchecked. */
 bool clock_zone_name_ok(const char *id);
 
-/* Where the zone files are, on the devices (plastron's tzdata, every zone)
+/* Where the zone files are, on the devices (plastron's zoneinfo, every zone)
  * and on a Mac or a Linux host */
 #define CLOCK_ZONEINFO "/usr/share/zoneinfo"
 

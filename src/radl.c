@@ -5,7 +5,9 @@
 #include "radl.h"
 #include "rapack.h"
 
+#include "card2io.h"
 #include "cheevos.h"
+#include "dlcard2.h"
 #include "fileio.h"
 #include "library.h"
 #include "net.h"
@@ -40,6 +42,9 @@
 
 /* radl.h cannot include library.h for it */
 _Static_assert(RADL_SET_PATH == LIB_PATH * 2 + 64, "RADL_SET_PATH is a set's path in library.h's terms");
+
+/* A badge's place in RAM on its way to the second card */
+#define RADL_RAM_BADGE (sizeof RADL_TMP + 40)
 
 /* A ROM's path: Roms/<folder>/<file> */
 #define RADL_PATH (LIB_PATH + CFG_STR + LIB_PATH + 8)
@@ -88,7 +93,8 @@ int radl_consoles(const char *tag, int *out)
 bool radl_read_set(const char *path, int *game, int *count, int *ids,
                    char (*badges)[24], int max, char *hash)
 {
-	FILE *f = fopen(path, "r");
+	/* on the second card never through a link or a FIFO (src/card2io.h) */
+	FILE *f = card2io_fopen(path, "r");
 	char *line = NULL;
 	size_t cap = 0;
 	ssize_t got;
@@ -144,7 +150,7 @@ bool radl_set_stale(int set_count, int published, int checked)
 
 /* ---- the plan ---------------------------------------------------------------- */
 
-static bool exists(const char *p) { return access(p, F_OK) == 0; }
+static bool exists(const char *p) { return card2io_access(p, F_OK) == 0; }
 
 /* The games of a shelf a download would ask about, by its listing */
 static bool game_asked(const system_cfg *s, const game_entry *e)
@@ -163,7 +169,7 @@ static int name_cmp(const void *a, const void *b)
  * MENU > Downloads waited on it (1.1.0: it took a while to open). */
 static char **dir_names(const char *dir, int *n)
 {
-	DIR *d = opendir(dir);
+	DIR *d = card2io_opendir(dir);
 	struct dirent *e;
 	char **v = NULL;
 	int cap = 0;
@@ -191,7 +197,11 @@ static bool dir_has(char **v, int n, const char *name)
 	return n && bsearch(&name, v, (size_t)n, sizeof *v, name_cmp);
 }
 
-bool radl_plan_one(const system_cfg *s, const char *roms_dir, radl_sys *o)
+/* System `s`'s games in `folder` under `roms_dir`, those also in `twin`
+ * (the system card's folder, for the second card's: src/dlcard2.h) left
+ * out; the line is the system's, by its folder on the system card */
+static bool plan_one(const system_cfg *s, const char *roms_dir, const char *folder, const char *twin,
+                     radl_sys *o)
 {
 	game_list l;
 	char dir[RADL_SET_PATH], **names;
@@ -200,10 +210,11 @@ bool radl_plan_one(const system_cfg *s, const char *roms_dir, radl_sys *o)
 	memset(o, 0, sizeof *o);
 	if (!s || !radl_consoles(s->tag, NULL)) return false;
 	memset(&l, 0, sizeof l);
-	if (!lib_scan_listing(roms_dir, s->folder, s->exts, &l)) return false;
+	if (!lib_scan_listing(roms_dir, folder, s->exts, &l)) return false;
+	dl_card2_drop_twins(&l, twin);
 	snprintf(o->folder, sizeof o->folder, "%s", s->folder);
 	snprintf(o->tag, sizeof o->tag, "%s", s->tag);
-	snprintf(dir, sizeof dir, "%s/%s/.cheevos", roms_dir, s->folder);
+	snprintf(dir, sizeof dir, "%s/%s/.cheevos", roms_dir, folder);
 	names = dir_names(dir, &nn);
 	for (k = 0; k < l.count; k++) {
 		const char *name = l.items[k].name;
@@ -215,7 +226,7 @@ bool radl_plan_one(const system_cfg *s, const char *roms_dir, radl_sys *o)
 			/* a game in a folder of its own: its set is in one too */
 			char sp[RADL_SET_PATH], np[RADL_SET_PATH + 16];
 
-			chv_path(roms_dir, s->folder, name, sp, sizeof sp);
+			chv_path(roms_dir, folder, name, sp, sizeof sp);
 			chv_none_path(sp, np, sizeof np);
 			set = exists(sp);
 			none = !set && exists(np);
@@ -235,6 +246,21 @@ bool radl_plan_one(const system_cfg *s, const char *roms_dir, radl_sys *o)
 	free(names);
 	lib_free(&l);
 	return o->games > 0;
+}
+
+bool radl_plan_one(const system_cfg *s, const char *roms_dir, radl_sys *o)
+{
+	return s && plan_one(s, roms_dir, s->folder, NULL, o);
+}
+
+bool radl_plan_card2(const system_cfg *s, const dl_card2 *c, radl_sys *o)
+{
+	const char *f2 = s ? dl_card2_folder(c, s->tag) : NULL;
+	char twin[LIB_PATH];
+
+	memset(o, 0, sizeof *o);
+	if (!f2 || !dl_card2_twin_dir(c, s->folder, twin, sizeof twin)) return false;
+	return plan_one(s, c->root, f2, twin, o);
 }
 
 int radl_plan(const systems_cfg *sys, const char *roms_dir, radl_sys *out, int max)
@@ -297,7 +323,7 @@ static int by_md5_idx(const void *a, const void *b)
  * on the shelf of `tag`. True when it said anything. */
 static void hashes_load(const char *path, const char *tag, dl_game *games, int n)
 {
-	FILE *f = fopen(path, "r");
+	FILE *f = card2io_fopen(path, "r");
 	char *line = NULL;
 	size_t cap = 0;
 	int *idx, i;
@@ -352,10 +378,10 @@ static void hashes_save(const char *roms, const char *folder, const dl_game *gam
 	bool bad = false;
 
 	snprintf(dir, sizeof dir, "%s/%s/.cheevos", roms, folder);
-	mkdir(dir, 0755);
+	card2io_mkdir(dir, 0755);
 	hashes_path(roms, folder, path, sizeof path);
 	snprintf(tmp, sizeof tmp, "%s.part", path);
-	if (!(f = fopen(tmp, "w"))) return;
+	if (!(f = card2io_fopen(tmp, "w"))) return;
 	fprintf(f, "%s\n", HASHES_HEAD);
 	for (i = 0; i < n; i++) {
 		const dl_game *g = &games[i];
@@ -366,7 +392,7 @@ static void hashes_save(const char *roms, const char *folder, const dl_game *gam
 	}
 	if (ferror(f)) bad = true;
 	if (fclose(f) != 0) bad = true;
-	if (bad || rename(tmp, path) != 0) unlink(tmp);
+	if (bad || card2io_rename(tmp, path) != 0) card2io_unlink(tmp);
 }
 
 /* ---- the hash thread ---------------------------------------------------------- */
@@ -454,11 +480,14 @@ static void *bjob_run(void *arg)
 	char (*names)[24] = calloc((size_t)MAXB, sizeof *names);
 	char (*url)[96] = calloc((size_t)MAXB, sizeof *url);
 	char (*path)[LIB_PATH * 2 + 128] = calloc((size_t)MAXB, sizeof *path);
+	/* where each lands: its place, or for the second card's RAM, copied on
+	 * from there (card2io_place, as src/rabadge.c does) */
+	char (*ram)[RADL_RAM_BADGE] = calloc((size_t)MAXB, sizeof *ram);
 	const char **urls = calloc((size_t)MAXB, sizeof *urls);
 	const char **paths = calloc((size_t)MAXB, sizeof *paths);
 	int count = 0, n = 0, i, got = 0;
 
-	if (names && url && path && urls && paths &&
+	if (names && url && path && ram && urls && paths &&
 	    radl_read_set(j->set, NULL, &count, NULL, names, MAXB, NULL)) {
 		const char *slash = strrchr(j->set, '/');
 		int dlen = slash ? (int)(slash - j->set + 1) : 0;
@@ -471,21 +500,31 @@ static void *bjob_run(void *arg)
 		for (i = 0; i < count; i++) {
 			if (!names[i][0]) continue;
 			snprintf(path[n], sizeof path[n], "%.*sbadges/%s.png", dlen, j->set, names[i]);
-			if (access(path[n], R_OK) == 0 || rp_has(pack, names[i])) continue;
+			if (card2io_access(path[n], R_OK) == 0 || rp_has(pack, names[i])) continue;
 			snprintf(url[n], sizeof url[n], RADL_BADGE_URL "%s.png", names[i]);
+			snprintf(ram[n], sizeof ram[n], RADL_TMP "/zyperos-radl-badge-%d.png", n);
 			urls[n] = url[n];
-			paths[n] = path[n];
+			paths[n] = card2io_landing(path[n], ram[n]);
 			n++;
 		}
 		if (n) {
 			snprintf(dir, sizeof dir, "%.*sbadges", dlen, j->set);
-			mkdir(dir, 0755);
+			card2io_mkdir(dir, 0755);
 			/* As a set's badges after a game (src/rabadge.c) */
 			got = net_get_pngs(urls, paths, n, 30 + n);
+			for (i = 0; i < n; i++) {
+				char part[sizeof path[0] + 8];
+				struct stat st;
+
+				if (paths[i] == path[i]) continue;
+				snprintf(part, sizeof part, "%s.part", path[i]);
+				if (stat(paths[i], &st) == 0 && !card2io_place(paths[i], part, path[i])) got--;
+				unlink(paths[i]);
+			}
 			if (got > 0) rp_pack(j->set, (const char (*)[RP_NAME])names, count, NULL);
 		}
 	}
-	free(names); free(url); free(path); free(urls); free(paths);
+	free(names); free(url); free(path); free(ram); free(urls); free(paths);
 	pthread_mutex_lock(&j->lock);
 	j->got = got;
 	j->done = true;
@@ -556,6 +595,32 @@ static struct {
 } g;
 
 static const unsigned BACKOFF[] = { 5000, 15000, 30000 };
+
+/* The run's systems: the system card's (`sys`'s rows as given), then the
+ * same systems' games on the second card (src/dlcard2.h), each by its row
+ * (its tag, its extensions, and its folder on the system card: the line,
+ * the console page's `only`) and the folder it reads under its card's root.
+ * A second card's row leaves out a game the system card has too (`twin`). */
+typedef struct {
+	const system_cfg *s;
+	char folder[LIB_NAME];
+	char root[LIB_PATH];
+	char twin[LIB_PATH];
+	bool away;               /* on the second card */
+} radl_row;
+#define RADL_ROWS (CFG_MAX_SYSTEMS * 2)
+static radl_row g_rows[RADL_ROWS];
+static int g_nrows;
+/* The second card asked for the next radl_begin (radl_card2), the run's
+ * own copy, and its part left once its `there` said no */
+static dl_card2 g_c2_next, g_c2;
+static bool g_c2_gone;
+
+void radl_card2(const dl_card2 *c)
+{
+	if (c) g_c2_next = *c;
+	else memset(&g_c2_next, 0, sizeof g_c2_next);
+}
 
 static void log_line(const char *what)
 {
@@ -769,6 +834,33 @@ static void stop(int problem)
 	g.phase = PH_DONE;
 }
 
+/* The second card gone mid-run: the request in flight for it dropped, its
+ * sets' badges still queued let go; the system card's part goes on */
+static void c2_leave(void)
+{
+	int i, keep = 0;
+	char q[BQ][RADL_SET_PATH];
+
+	g_c2_gone = true;
+	fprintf(stderr, "radl: the second card is not there now: the run's part on it ends\n");
+	if (g.ask.state == AS_FLIGHT) {
+		net_async_abort();
+		unlink(g.tmp);
+	}
+	g.ask.state = AS_IDLE;
+	g.ask.kind = -1;
+	free(g.ask.body);
+	g.ask.body = NULL;
+	for (i = 0; i < g.bq_n; i++) {
+		const char *set = g.bq[(g.bq_head + i) % BQ];
+
+		if (!card2io_rel(set)) snprintf(q[keep++], sizeof q[0], "%s", set);
+	}
+	for (i = 0; i < keep; i++) snprintf(g.bq[i], sizeof g.bq[0], "%s", q[i]);
+	g.bq_head = 0;
+	g.bq_n = keep;
+}
+
 /* The next system with games to ask about, read off the card. False at the
  * end of the list. */
 static bool system_open(void)
@@ -778,13 +870,17 @@ static bool system_open(void)
 	int k;
 
 	free_system();
-	for (; g.si < g.sys->count; g.si++) {
-		const system_cfg *s = &g.sys->systems[g.si];
+	for (; g.si < g_nrows; g.si++) {
+		const radl_row *r = &g_rows[g.si];
+		const system_cfg *s = r->s;
 
 		if (g.only[0] && strcmp(g.only, s->folder)) continue;
+		if (r->away && !g_c2_gone && !dl_card2_there(&g_c2)) c2_leave();
+		if (r->away && g_c2_gone) continue;
 		if (!(g.ncons = radl_consoles(s->tag, g.cons))) continue;
 		memset(&l, 0, sizeof l);
-		if (!lib_scan_listing(g.roms, s->folder, s->exts, &l)) continue;
+		if (!lib_scan_listing(r->root, r->folder, s->exts, &l)) continue;
+		dl_card2_drop_twins(&l, r->twin);
 		g.games = calloc((size_t)(l.count ? l.count : 1), sizeof *g.games);
 		if (!g.games) { lib_free(&l); continue; }
 		g.ng = 0;
@@ -796,9 +892,9 @@ static bool system_open(void)
 			if (!game_asked(s, &l.items[k])) continue;
 			snprintf(d->file, sizeof d->file, "%s", l.items[k].file);
 			snprintf(d->name, sizeof d->name, "%s", l.items[k].name);
-			chv_path(g.roms, s->folder, d->name, d->set, sizeof d->set);
-			snprintf(rom, sizeof rom, "%s/%s/%s", g.roms, s->folder, d->file);
-			if (stat(rom, &st) == 0) { d->size = (long long)st.st_size; d->mtime = (long)st.st_mtime; }
+			chv_path(r->root, r->folder, d->name, d->set, sizeof d->set);
+			snprintf(rom, sizeof rom, "%s/%s/%s", r->root, r->folder, d->file);
+			if (card2io_stat(rom, &st) == 0) { d->size = (long long)st.st_size; d->mtime = (long)st.st_mtime; }
 			d->checked = d->published = d->unlocked = -1;
 			d->had_set = exists(d->set);
 			chv_none_path(d->set, none, sizeof none);
@@ -809,15 +905,16 @@ static bool system_open(void)
 		if (!g.ng) { free(g.games); g.games = NULL; continue; }
 		break;
 	}
-	if (g.si >= g.sys->count) return false;
+	if (g.si >= g_nrows) return false;
 
 	{
-		const system_cfg *s = &g.sys->systems[g.si];
+		const radl_row *r = &g_rows[g.si];
+		const system_cfg *s = r->s;
 		char msg[CFG_STR + 64];
 		int i, want = 0;
 
 		snprintf(g.p.folder_now, sizeof g.p.folder_now, "%s", s->folder);
-		hashes_path(g.roms, s->folder, hp, sizeof hp);
+		hashes_path(r->root, r->folder, hp, sizeof hp);
 		hashes_load(hp, s->tag, g.games, g.ng);
 
 		/* A game with a set needs no hash: its id is in the set. The rest
@@ -851,7 +948,7 @@ static bool system_open(void)
 				snprintf(j->tag, sizeof j->tag, "%s", s->tag);
 				for (i = 0; i < g.ng; i++) {
 					if (g.games[i].had_set || g.games[i].md5[0]) continue;
-					snprintf(j->rom[k2], sizeof j->rom[k2], "%s/%s/%s", g.roms, s->folder,
+					snprintf(j->rom[k2], sizeof j->rom[k2], "%s/%s/%s", r->root, r->folder,
 					         g.games[i].file);
 					j->gi[k2++] = i;
 				}
@@ -880,7 +977,8 @@ static bool system_open(void)
 			g.sys_asks[g.nsys_asks][0] = RQ_PROG;
 			g.sys_asks[g.nsys_asks++][1] = g.cons[i];
 		}
-		snprintf(msg, sizeof msg, "%s: %d games, %d to hash", s->folder, g.ng, want);
+		snprintf(msg, sizeof msg, "%s%s: %d games, %d to hash", s->folder, r->away ? " (second card)" : "",
+		         g.ng, want);
 		log_line(msg);
 	}
 	return true;
@@ -1315,7 +1413,8 @@ static int game_step(unsigned now)
 		if ((g.p.games_done & 15) == 0) {
 			struct statvfs vfs;
 
-			if (statvfs(g.roms, &vfs) == 0 &&
+			/* the second card's own room is its `there`'s */
+			if (!g_rows[g.si].away && statvfs(g_rows[g.si].root, &vfs) == 0 &&
 			    (unsigned long long)vfs.f_bavail * vfs.f_frsize < RADL_FLOOR)
 				stop(RADL_NO_ROOM);
 		}
@@ -1328,9 +1427,12 @@ static int game_step(unsigned now)
 bool radl_begin(const systems_cfg *sys, const char *roms_dir, const char *only,
                 unsigned now_ms)
 {
-	radl_sys *plan;
-	int n, i;
+	int i;
 
+	/* the second card asked for is this begin's, whatever comes of it */
+	g_c2 = g_c2_next;
+	memset(&g_c2_next, 0, sizeof g_c2_next);
+	g_c2_gone = false;
 	if (g.active || !sys || !roms_dir) return false;
 	if (!ra_signed_in() || !net_online()) return false;
 	memset(&g.p, 0, sizeof g.p);
@@ -1340,16 +1442,39 @@ bool radl_begin(const systems_cfg *sys, const char *roms_dir, const char *only,
 	ra_creds_copy(g.user, sizeof g.user, g.token, sizeof g.token);
 	snprintf(g.tmp, sizeof g.tmp, RADL_TMP "/zyperos-radl-%ld.json", (long)getpid());
 
-	/* What there is, for the bar */
-	plan = calloc(CFG_MAX_SYSTEMS, sizeof *plan);
-	if (!plan) return false;
-	n = radl_plan(sys, roms_dir, plan, CFG_MAX_SYSTEMS);
-	for (i = 0; i < n; i++) {
-		if (g.only[0] && strcmp(g.only, plan[i].folder)) continue;
-		g.p.systems++;
-		g.p.games += plan[i].games;
+	/* The systems: the system card's, then the second card's */
+	g_nrows = 0;
+	for (i = 0; i < sys->count && g_nrows < RADL_ROWS; i++) {
+		radl_row *r = &g_rows[g_nrows++];
+
+		memset(r, 0, sizeof *r);
+		r->s = &sys->systems[i];
+		snprintf(r->folder, sizeof r->folder, "%s", sys->systems[i].folder);
+		snprintf(r->root, sizeof r->root, "%s", roms_dir);
 	}
-	free(plan);
+	for (i = 0; dl_card2_there(&g_c2) && i < sys->count && g_nrows < RADL_ROWS; i++) {
+		const char *f2 = dl_card2_folder(&g_c2, sys->systems[i].tag);
+		radl_row *r = &g_rows[g_nrows];
+
+		if (!f2) continue;
+		memset(r, 0, sizeof *r);
+		r->s = &sys->systems[i];
+		snprintf(r->folder, sizeof r->folder, "%s", f2);
+		snprintf(r->root, sizeof r->root, "%s", g_c2.root);
+		if (!dl_card2_twin_dir(&g_c2, sys->systems[i].folder, r->twin, sizeof r->twin)) continue;
+		r->away = true;
+		g_nrows++;
+	}
+
+	/* What there is, for the bar */
+	for (i = 0; i < g_nrows; i++) {
+		radl_sys one;
+
+		if (g.only[0] && strcmp(g.only, g_rows[i].s->folder)) continue;
+		if (!plan_one(g_rows[i].s, g_rows[i].root, g_rows[i].folder, g_rows[i].twin, &one)) continue;
+		g.p.systems++;
+		g.p.games += one.games;
+	}
 
 	g.si = 0;
 	g.phase = PH_NEXT_SYS;
@@ -1365,10 +1490,10 @@ bool radl_begin(const systems_cfg *sys, const char *roms_dir, const char *only,
 
 static void save_system(void)
 {
-	if (g.games && g.si < g.sys->count) {
+	if (g.games && g.si < g_nrows && !(g_rows[g.si].away && g_c2_gone)) {
 		hashes_take();
 		if (g.cache_dirty)
-			hashes_save(g.roms, g.sys->systems[g.si].folder, g.games, g.ng);
+			hashes_save(g_rows[g.si].root, g_rows[g.si].folder, g.games, g.ng);
 		g.cache_dirty = false;
 	}
 }
@@ -1382,6 +1507,16 @@ int radl_step(unsigned now)
 
 	/* A few moves a step, never a wait: a cached game is a look and a move */
 	for (guard = 0; guard < 8; guard++) {
+		/* A system on the second card, its card not there now: left as it
+		 * is, nothing more asked for it or written there (src/dlcard2.h) */
+		if ((g.phase == PH_SYS_ASK || g.phase == PH_SYS_HASH || g.phase == PH_GAMES) && g.si < g_nrows &&
+		    g_rows[g.si].away && (g_c2_gone || !dl_card2_there(&g_c2))) {
+			if (!g_c2_gone) c2_leave();
+			free_system();
+			g.si++;
+			g.phase = PH_NEXT_SYS;
+			continue;
+		}
 		switch (g.phase) {
 		case PH_NEXT_SYS:
 			if (!system_open()) { g.phase = PH_BADGES; break; }
@@ -1424,7 +1559,7 @@ int radl_step(unsigned now)
 			g.p.state = RADL_WORKING;
 			/* Kept now: a run stopped later has them */
 			if (g.cache_dirty)
-				hashes_save(g.roms, g.sys->systems[g.si].folder, g.games, g.ng);
+				hashes_save(g_rows[g.si].root, g_rows[g.si].folder, g.games, g.ng);
 			g.cache_dirty = false;
 			system_match();
 			g.gi = 0;

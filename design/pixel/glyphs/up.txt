@@ -1,0 +1,7 @@
+...X...
+..XXX..
+.XXXXX.
+XXXXXXX
+..XXX..
+..XXX..
+..XXX..

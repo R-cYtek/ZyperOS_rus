@@ -53,6 +53,10 @@ fn update_skip(source: &Path) -> Result<u64, String> {
     Ok(device.spec().boot_loader_at)
 }
 
+/// The image's boot partition as it goes on the card: where it starts, and
+/// its bytes with what the write puts in it
+type BootOver = (u64, std::sync::Arc<Vec<u8>>);
+
 /// The write itself, with the card opened here. What the helper runs, and
 /// what macOS and Windows run in the window's process. `source` is the card
 /// image; `card_bytes` the card's size, which a GPT is fitted to; `closed`
@@ -62,8 +66,9 @@ fn update_skip(source: &Path) -> Result<u64, String> {
 /// R36S's); `pico8` the player's PICO-8 zip, for a card that never started,
 /// whose PICO-8 rides along in the same boot partition (pico8.rs); `board`
 /// the R36S's board, whose lines (its panel or clone board, and a handheld
-/// it names) go in that partition's r36s-boot.txt (r36s.rs; None for every
-/// other device, and for an R36S left to the card's own default); `handheld`
+/// it names) go in that partition's r36s-boot.txt (r36s.rs), or the panel
+/// of a handheld whose panel is picked, for its own boot file (panels.rs;
+/// None for every other device, and for a card left to its own default); `handheld`
 /// a handheld the image carries (the Brick Pro on the Brick's, the RGB20S on
 /// the R36S's), named in that partition's brick-boot.txt or given its board's
 /// lines in its r36s-boot.txt (carried.rs; None for every other); `home_off`
@@ -104,36 +109,83 @@ pub fn write_here(
     if let Some(p) = &p8 {
         folders.push((crate::pico8::FOLDER, &p.files));
     }
-    let over = if folders.is_empty() && board.is_none() && handheld.is_none() && home.is_none() {
-        None
+    // An update with no board or panel picked keeps the card's own: the
+    // card is opened first and its boot file read on it (cardfile.rs), and
+    // the boot partition is made with that panel's line, or the R36S's board
+    // lines the card has (r36s.rs, keep_into_boot)
+    let keep = board == Some(crate::cards::KEEP);
+    if keep && action != Action::Update {
+        return Err("Only an update keeps the card's board. Nothing was written.".into());
+    }
+    // `board` the page's pick, `kept` the card's own r36s-boot.txt to keep
+    let mut build = |board: Option<&str>, kept: Option<&str>| -> Result<Option<BootOver>, String> {
+        Ok(if folders.is_empty() && board.is_none() && kept.is_none() && handheld.is_none() && home.is_none() {
+            None
+        } else {
+            if p8.is_some() {
+                progress(Progress::Pico8 { done: 0, total: 2 });
+            }
+            let (at, mut boot) = crate::closed::boot_of(&plain)?;
+            if !folders.is_empty() {
+                boot = crate::closed::into_boot(boot, &folders)?;
+            }
+            if p8.is_some() {
+                progress(Progress::Pico8 { done: 2, total: 2 });
+            }
+            // The R36S's board's lines in its r36s-boot.txt, or a handheld's
+            // panel in its own boot file (panels.rs), read back from the FAT
+            // before the card is opened; the writer then compares the card with
+            // these bytes, as with every other
+            if let Some(board) = board {
+                boot = match crate::panels::find(board) {
+                    Some(_) => crate::panels::into_boot(boot, board)?,
+                    None => crate::r36s::into_boot(boot, board)?,
+                };
+            }
+            if let Some(card) = kept {
+                boot = crate::r36s::keep_into_boot(boot, card)?;
+            }
+            // The handheld the image carries, named in its brick-boot.txt, or
+            // its board's lines in r36s-boot.txt (carried.rs), read back the same
+            // way: refused for an image from before it
+            if let Some(d) = handheld.and_then(crate::cards::Device::from_id) {
+                boot = crate::carried::into_card(boot, d)?;
+            }
+            // The home's systems, read back the same way
+            if let Some(home) = &home {
+                boot = crate::home::into_boot(boot, home)?;
+            }
+            Some((at, std::sync::Arc::new(boot)))
+        })
+    };
+    // An update's start, from the image, before the card is opened
+    let skip = match action {
+        Action::Update => Some(update_skip(source)?),
+        Action::Fresh => None,
+    };
+    let (over, mut card) = if keep {
+        let device = crate::image::device_of(source)
+            .ok()
+            .flatten()
+            .filter(|d| d.spec().panels.is_some() || !d.spec().boards.is_empty())
+            .ok_or("This image's handheld has no board to keep. Nothing was written.")?;
+        let mut card = crate::device::open(card_id)?;
+        let over = match device.spec().panels {
+            Some(panels) => crate::panels::on_device(&mut card, panels)
+                .and_then(|row| build(row.filter(|r| r.panel.is_some()).map(|r| r.id), None)),
+            None => crate::cardfile::on_device(&mut card, crate::r36s::BOOT_TXT)
+                .and_then(|text| build(None, text.as_deref())),
+        };
+        match over {
+            Ok(over) => (over, card),
+            Err(e) => {
+                crate::device::close(card, card_id);
+                return Err(e);
+            }
+        }
     } else {
-        if p8.is_some() {
-            progress(Progress::Pico8 { done: 0, total: 2 });
-        }
-        let (at, mut boot) = crate::closed::boot_of(&plain)?;
-        if !folders.is_empty() {
-            boot = crate::closed::into_boot(boot, &folders)?;
-        }
-        if p8.is_some() {
-            progress(Progress::Pico8 { done: 2, total: 2 });
-        }
-        // The R36S's board's lines in its r36s-boot.txt, read back from the
-        // FAT before the card is opened; the writer then compares the card
-        // with these bytes, as with every other
-        if let Some(board) = board {
-            boot = crate::r36s::into_boot(boot, board)?;
-        }
-        // The handheld the image carries, named in its brick-boot.txt, or
-        // its board's lines in r36s-boot.txt (carried.rs), read back the same
-        // way: refused for an image from before it
-        if let Some(d) = handheld.and_then(crate::cards::Device::from_id) {
-            boot = crate::carried::into_card(boot, d)?;
-        }
-        // The home's systems, read back the same way
-        if let Some(home) = &home {
-            boot = crate::home::into_boot(boot, home)?;
-        }
-        Some((at, std::sync::Arc::new(boot)))
+        let over = build(board, None)?;
+        (over, crate::device::open(card_id)?)
     };
     let open = || -> std::io::Result<Box<dyn std::io::Read + Send>> {
         let image = crate::image::open(source)?;
@@ -142,12 +194,6 @@ pub fn write_here(
             None => image,
         })
     };
-    // An update's start, from the image, before the card is opened
-    let skip = match action {
-        Action::Update => Some(update_skip(source)?),
-        Action::Fresh => None,
-    };
-    let mut card = crate::device::open(card_id)?;
     let result = match skip {
         Some(skip) => crate::writer::update(&mut card, &open, len, skip, ROOT, progress, &cancelled).map(|_| ()),
         None => crate::writer::fresh(&mut card, &open, len, card_bytes, progress, &cancelled),
@@ -292,7 +338,8 @@ fn parse_line(line: &str) -> Option<Line> {
 /// The helper: `--write update|fresh CARD SOURCE CARD_BYTES
 /// PICO8 BOARD HANDHELD HOME [CLOSED...]`, run as root on Linux; PICO8 the
 /// player's PICO-8 zip for a card that never started, or `-`, BOARD the
-/// R36S's board whose lines go in its r36s-boot.txt (r36s::writes), or `-`,
+/// R36S's board whose lines go in its r36s-boot.txt (r36s::writes) or a
+/// handheld's panel for its own boot file (panels::writes), or `-`,
 /// HANDHELD a handheld the image carries, for its brick-boot.txt
 /// (carried.rs), or `-`, HOME the tags of the
 /// systems an erase leaves off the home, with commas (home.rs), or `-`, and
@@ -316,7 +363,7 @@ pub fn helper(args: &[String]) -> i32 {
     };
     let pico8 = (pico8 != NO_PICO8).then(|| PathBuf::from(pico8));
     let board = (board != NO_BOARD).then_some(board);
-    if board.is_some_and(|b| !crate::r36s::writes(b)) {
+    if board.is_some_and(|b| !crate::r36s::writes(b) && !crate::panels::writes(b) && b != crate::cards::KEEP) {
         eprintln!("{usage}");
         return 2;
     }

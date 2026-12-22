@@ -5,9 +5,10 @@
 # Every port sources it first, for where things are ($directory,
 # $controlfolder), how to run its helpers ($ESUDO, $GPTOKEYB) and the
 # controller (get_controls). What a handheld is (its name, its chip, its
-# screen, its terminal) is its own file, sd/<device>/portmaster.txt in
-# ZyperOS's tree, which mk/payload.sh puts in ZyperOS/portmaster/device.txt
-# and this sources.
+# screen, its sticks, its terminal) is its image's own file,
+# sd/<device>/portmaster.txt in ZyperOS's tree, for each handheld the image
+# runs, which mk/payload.sh puts in ZyperOS/portmaster/device.txt and this
+# sources (make check-pmdevice holds each to the handheld's profile).
 #
 # launch.sh copies this over Roms/Ports/PortMaster/control.txt before each
 # port runs: PortMaster's own install and updates write one for whichever
@@ -57,12 +58,55 @@ SDLDBFILE="${SDL_GAMECONTROLLERCONFIG_FILE}"
 SDLDBUSERFILE="${HOME}/.config/SDL-GameControllerDB/gamecontrollerdb.txt"
 [ ! -f "${SDLDBUSERFILE}" ] && SDLDBUSERFILE="${controlfolder}/gamecontrollerdb.txt"
 
-# The handheld's own file (sd/<device>/portmaster.txt), first: its terminal
+# Which handheld this is, where one image runs more than one (the Brick's
+# runs the Brick Pro, the R36S's the R36S Plus, the R36H, the RGB20S and the
+# R46H):
+# the one the boot names, zyperos.handheld=ID on the kernel's line, a word of
+# its own, as the launcher wears its profile (src/profile.c). Empty for the
+# image's own handheld. The image's file below gives that handheld's facts.
+PM_HANDHELD=""
+pm_words=()
+read -r -a pm_words 2> /dev/null < /proc/cmdline
+for pm_word in ${pm_words[@]+"${pm_words[@]}"}; do
+  case "$pm_word" in
+    zyperos.handheld=*) PM_HANDHELD="${pm_word#zyperos.handheld=}"; break ;;
+  esac
+done
+unset pm_words pm_word
+
+# The image's own file (sd/<device>/portmaster.txt), first: its terminal
 # (CUR_TTY), its pad's name for PortMaster (PM_PARAM_DEVICE), what its video
 # needs said, and pm_device, its facts, for after device_info.txt below. And
 # where its pad needs them, its sticks (PM_ANALOG_STICKS) and its pad's
-# database line (PM_SDL_LINE): the R36S's
+# database line (PM_SDL_LINE): the R36S's. And PortMaster's own name for the
+# handheld (PM_BOARD), where PortMaster's device list has it. Each for the
+# handheld PM_HANDHELD names, where the image runs more than one.
 source /mnt/SDCARD/ZyperOS/portmaster/device.txt
+
+# PortMaster's name for the handheld, in the file PortMaster reads a
+# system's device name from, $HOME/.config/.DEVICE, before device_info.txt
+# below reads it too. PortMaster's GUI in its stable release
+# (2026.06.23-0015, the one its installers and pm-install.py put on the
+# card) reads none of the facts this control.txt gives: its harbourmaster
+# (hardware.py, new_device_info) takes the handheld from that file, and with
+# none, from the device tree's model, and looks its screen and sticks up in
+# its own list (HW_INFO). Its later releases (its beta, 2026.12.14-0830)
+# read the facts below instead. The Brick's model is TrimUI's own,
+# sun50iw10, which TrimUI's Smart Pro has too and which that list takes for
+# the Smart Pro: 1280 x 720 and two sticks. On the Brick, TrimUI's own system tells it by a file of
+# TrimUI's (/usr/trimui/res/lang/en.lang), muOS by its board name
+# (tui-brick), knulli by its knulli.board; a system that is none of them
+# tells it by this file. Where PortMaster's list has no such handheld (no
+# PM_BOARD), there is no name to give it: a file another handheld left on
+# this card goes.
+if [ -n "${HOME:-}" ]; then
+  if [ -n "${PM_BOARD:-}" ]; then
+    [ "$(cat "$HOME/.config/.DEVICE" 2> /dev/null)" = "$PM_BOARD" ] ||
+      { mkdir -p "$HOME/.config" && printf '%s\n' "$PM_BOARD" > "$HOME/.config/.DEVICE"; }
+  else
+    rm -f "$HOME/.config/.DEVICE"
+  fi
+fi
 
 # The Pixel 2's and the Brick's pads report the standard gamepad codes
 # (BTN_SOUTH, BTN_DPAD_UP, ...) and no axes: the Pixel 2's from ROCKNIX's
@@ -102,7 +146,10 @@ CFW_NAME="ZyperOS"
 CFW_VERSION="$(cat /mnt/SDCARD/ZyperOS/VERSION 2> /dev/null || echo Unknown)"
 DEVICE_ARCH="aarch64"
 DEVICE_HAS_AARCH64="Y"
+# 32-bit ARM programs too where the system has their loader and libraries
+# (plastron's lib32, on the RK3326 handhelds), as device_info.txt tells it
 DEVICE_HAS_ARMHF="N"
+[ ! -e /lib/ld-linux-armhf.so.3 ] || DEVICE_HAS_ARMHF="Y"
 ANALOG_STICKS=${PM_ANALOG_STICKS:-0}
 pm_device
 

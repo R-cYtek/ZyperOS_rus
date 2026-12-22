@@ -18,6 +18,9 @@
 #include "../src/canvas.h"
 #include "../src/device/profile.h"
 #include "../src/device/evcode.h"
+#include "../src/device/rg35xxsp_levels.h"
+#include "../src/device/rg35xxsp_gpu.h"
+#include "../src/device/rg35xxsp_usb.h"
 #include "../src/sidelights.h"
 #include "../src/fnswitch.h"
 #include "../src/ds/button.h"
@@ -54,13 +57,15 @@ static void ck(int cond, const char *what)
 
 static bool near(float a, float b) { return a - b < 0.01f && b - a < 0.01f; }
 
-/* Whether the canvas is made for a panel of this shape as it is: at least
- * the 4:3 block and at most CANVAS_W_MAX x CANVAS_H_MAX (src/canvasfit.h),
- * from a 1:1 panel to a 2:1 one, 4:3, 16:9 and 3:2 among them */
+static bool zones_are(const char *const *z, const char *a, const char *b);
+
+/* Whether the canvas is made for a panel of this shape as it is: from a
+ * 1:1 panel to a 2:1 one, 4:3, 16:9 and 3:2 among them (src/canvasfit.h).
+ * The canvas a profile's glass makes at that shape is held within
+ * CANVAS_W_MAX x CANVAS_H_MAX, its shape whole, in whole() */
 static bool canvas_takes(int aw, int ah)
 {
-	return aw > 0 && ah > 0 && (long)CANVAS_H_MAX * aw >= (long)CANVAS_W * ah &&
-	       (long)CANVAS_H * aw <= (long)CANVAS_W_MAX * ah;
+	return aw > 0 && ah > 0 && aw >= ah && aw <= 2 * ah;
 }
 
 static void whole(const device_profile *p)
@@ -92,6 +97,16 @@ static void whole(const device_profile *p)
 	   p->screen.turn >= 0 && p->screen.turn < 360, what);
 	snprintf(what, sizeof what, "%s: the glass's size in millimetres", p->id);
 	ck(p->screen.active_w_mm > 0 && p->screen.active_h_mm > 0, what);
+	/* Its canvas, from its shape and its glass, within the most each way
+	 * at its own shape (the most cuts a side, never the shape) */
+	{
+		const canvasfit_size c = canvasfit_for(p->screen.aspect_w, p->screen.aspect_h, p->screen.active_h_mm);
+
+		snprintf(what, sizeof what, "%s: its %dx%d canvas within %dx%d, at its %d:%d", p->id, c.w, c.h,
+		         CANVAS_W_MAX, CANVAS_H_MAX, p->screen.aspect_w, p->screen.aspect_h);
+		ck(c.w <= CANVAS_W_MAX && c.h <= CANVAS_H_MAX &&
+		   canvasfit_shaped(c, p->screen.aspect_w, p->screen.aspect_h), what);
+	}
 	/* The card slots, stated (0 is a profile that forgot them), and the
 	 * second slot's printed name exactly where there is one (src/card2.h) */
 	snprintf(what, sizeof what, "%s: one card slot or two, stated", p->id);
@@ -155,6 +170,7 @@ static void pixel2(void)
 	   "pixel2: its battery empty under 3.45 V under load, 50 mV over its 3.40 V design minimum (src/battempty.h)");
 	ck(p->side_lights == LIGHTS_ALL, "pixel2: its four side lights show every part of LED Lights");
 	ck(!p->rgb_lights && !p->light_zones, "pixel2: its lights are green and red LEDs on GPIO pins, not RGB");
+	ck(!p->one_light, "pixel2: four lights, not one LED of two colours");
 }
 
 static void brick(void)
@@ -327,6 +343,8 @@ static void r36s(void)
 	ck(p->side_lights == ((1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER)),
 	   "r36s: its one light, red or green, shows the charging, the low battery, files and covers and the "
 	   "sparkle; not Battery Level's four steps or the volume's eight");
+	ck(p->one_light && !p->rgb_lights && !p->light_zones,
+	   "r36s: its light is one LED of two colours (LED Lights' Color where its tree names them), not RGB");
 	ck(menu && !strcmp(menu->label, "FN") && menu->cap == DEV_CAP_ROUND && menu->icon == DEV_ICON_NONE,
 	   "r36s: MENU is the round key printed FN");
 	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN), "r36s: no brightness keys of its own");
@@ -353,6 +371,124 @@ static void r36s(void)
 	   "the MENU key's word: FN on the R36S, MENU on the others and with no profile");
 }
 
+static void rg35xxsp(void)
+{
+	const device_profile *p = &device_profile_rg35xxsp;
+	const dev_button *menu = dev_button_of(p, IN_MENU);
+
+	ck(!strcmp(p->id, "rg35xxsp") && !strcmp(p->name, "Anbernic RG35XX SP") &&
+	   !strcmp(p->userdata, "rg35xxsp") && !strcmp(p->boot_label, "RG35XXSP"),
+	   "rg35xxsp: its id, its name, its folder and boot label");
+	ck(p->screen.panel_w == 640 && p->screen.panel_h == 480 && p->screen.turn == 0 &&
+	   p->screen.aspect_w == 4 && p->screen.aspect_h == 3,
+	   "rg35xxsp: a 640x480 4:3 panel, not turned");
+	ck(near(p->screen.active_w_mm, 70.0f) && near(p->screen.active_h_mm, 52.5f),
+	   "rg35xxsp: 70 x 52.5 mm of glass, its panel descriptors' 70 x 53 in whole mm, at 4:3");
+	ck(p->usb_5v && !strcmp(p->usb_5v, "usb0-vbus"),
+	   "rg35xxsp: its port's 5 V is the PHY's usb0_vbus-supply, usb0-vbus");
+	ck(p->chords.bright == DEV_BRIGHT_MENU_VOL && !p->chords.menu_on_release &&
+	   !p->chords.lr2_taps && p->chords.home_chord && !p->chords.battery_chord &&
+	   !p->chords.stick_dpad,
+	   "rg35xxsp: brightness on MENU+VOL, MENU on press, Home, no taps or battery lights, no stick");
+	ck(p->model == &td_model_rg35xxsp && !p->model_borrowed && p->model->art == TD_ART_RG35XXSP &&
+	   !p->bluetooth && p->gpu_shaders && p->gpu_frames &&
+	   p->speaker_mono && !p->rumble && !p->player2 && !p->usb_shared_port && p->wifi == DEV_WIFI_BUILTIN,
+	   "rg35xxsp: its own drawing (rg35xxsp_model.c), no Bluetooth, GPU shaders and frames, one speaker, "
+	   "no motor until one is felt, no Player 2, a port of its own and built-in Wi-Fi");
+	ck(!p->fn_switch && !p->screen_colors && p->batt_empty_mv == 0,
+	   "rg35xxsp: no mute switch, no Screen Colors (this kernel has no gamma table), and no empty "
+	   "voltage until its cutoff is measured");
+	ck(menu && !strcmp(menu->label, "MENU") && menu->cap == DEV_CAP_ROUND && menu->icon == DEV_ICON_NONE,
+	   "rg35xxsp: MENU is the word on a round key");
+	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN) &&
+	   !dev_button_of(p, IN_L3) && !dev_button_of(p, IN_R3),
+	   "rg35xxsp: no brightness keys and no stick, so no L3 or R3");
+	ck(label_is(p, IN_ACCEPT, "A") && label_is(p, IN_BACK, "B") && label_is(p, IN_X, "X") &&
+	   label_is(p, IN_Y, "Y") && label_is(p, IN_VOLDN, "VOL-"),
+	   "rg35xxsp: A, B, X, Y and VOL- as printed");
+	/* Its table: the A cap sends BTN_EAST (the unit's label/code swap) and
+	 * the B cap BTN_SOUTH, as on the R36S; the caps printed X and Y send
+	 * BTN_NORTH and BTN_WEST, the Linux positions, as on the R36S too -
+	 * the board's tree labels those two pads the other way round, and its
+	 * linux,code values follow the caps (board/rg35xxsp/dts says why); no
+	 * stick and no L3 */
+	ck(dev_button_of_code(&p->input, EVC_BTN_EAST) == IN_ACCEPT &&
+	   dev_button_of_code(&p->input, EVC_BTN_SOUTH) == IN_BACK &&
+	   dev_button_of_code(&p->input, EVC_BTN_NORTH) == IN_X &&
+	   dev_button_of_code(&p->input, EVC_BTN_WEST) == IN_Y,
+	   "rg35xxsp: A on BTN_EAST, B on BTN_SOUTH, X on BTN_NORTH and Y on BTN_WEST");
+	ck(dev_button_of_code(&p->input, EVC_BTN_MODE) == IN_MENU &&
+	   dev_button_of_code(&p->input, EVC_KEY_VOLUMEUP) == IN_VOLUP &&
+	   dev_button_of_code(&p->input, EVC_KEY_VOLUMEDOWN) == IN_VOLDN &&
+	   dev_button_of_code(&p->input, EVC_KEY_POWER) == IN_POWER,
+	   "rg35xxsp: MENU on BTN_MODE, the volume keys and POWER");
+	ck(dev_button_of_code(&p->input, EVC_BTN_THUMBL) == IN_NONE &&
+	   dev_button_of_code(&p->input, EVC_BTN_THUMBR) == IN_NONE &&
+	   !p->input.stick[DEV_STICK_L].present && !p->input.stick[DEV_STICK_R].present,
+	   "rg35xxsp: the pad's BTN_THUMBL and BTN_THUMBR unmapped, no stick");
+	{
+		const dev_default *d = p->coreopts;
+		bool any = false;
+		int rumble = 0;
+
+		for (; d && d->key; d++) {
+			any = true;
+			if (strstr(d->key, "pak1") || strstr(d->key, "rumble")) rumble++;
+		}
+		ck(any && rumble == 0,
+		   "rg35xxsp: the Pixel 2's core options, and none of its rumble options while no pad is there");
+	}
+	ck(zones_are(p->thermal_zones, "cpu-thermal", "gpu-thermal"),
+	   "rg35xxsp: its chip's zones, its device tree's cpu-thermal and gpu-thermal");
+	{
+		/* Its backlight: twelve rising rungs to 2499, and a dim on the
+		 * lowest (88, 3.5%), not PANELGAMMA_FLOOR's 17 (0.7%, black) */
+		static const int ladder[] = RG35XXSP_BRIGHT_LADDER;
+		int i, n = (int)(sizeof ladder / sizeof ladder[0]);
+		bool rising = true;
+
+		for (i = 1; i < n; i++)
+			if (ladder[i] <= ladder[i - 1]) rising = false;
+		ck(n == 12 && rising && ladder[0] == RG35XXSP_BRIGHT_FLOOR && ladder[n - 1] == RG35XXSP_BRIGHT_TOP &&
+		   RG35XXSP_BRIGHT_FLOOR * 100 >= RG35XXSP_BRIGHT_TOP * 2,
+		   "rg35xxsp: twelve rising rungs 88..2499, and a dim on the floor (3.5% of 2499), not near zero");
+		/* The default is 8% of the panel, on the rung nearest it, and at
+		 * most the design's 10% ceiling: 225 (rung 3), not the Pixel 2's
+		 * middle rung 5 (412, 16.5%) */
+		{
+			int want8 = RG35XXSP_BRIGHT_TOP * 8 / 100, best = 0;
+
+			for (i = 1; i < n; i++)
+				if (abs(ladder[i] - want8) < abs(ladder[best] - want8)) best = i;
+			ck(RG35XXSP_BRIGHT_DEFAULT >= 0 && RG35XXSP_BRIGHT_DEFAULT < n &&
+			   RG35XXSP_BRIGHT_DEFAULT == best &&
+			   ladder[RG35XXSP_BRIGHT_DEFAULT] * 100 <= RG35XXSP_BRIGHT_TOP * 10,
+			   "rg35xxsp: default brightness rung 3 (225, 9.0%), the rung nearest 8% and under 10%");
+		}
+	}
+	{
+		/* Its GPU: the H700's gpu@1800000 and the six OPPs plastron's 0007
+		 * patch gives it, 420..648 MHz, and Diatom's levels on two of
+		 * them: Light the lowest, Medium the second, Fast Forward's
+		 * floor the top (src/device/rg35xxsp_gpu.h). */
+		static const int opps[] = RG35XXSP_GPU_OPPS;
+		int i, n = (int)(sizeof opps / sizeof opps[0]);
+		bool rising = true;
+
+		for (i = 1; i < n; i++)
+			if (opps[i] <= opps[i - 1]) rising = false;
+		ck(!strcmp(RG35XXSP_GPU_NODE, "1800000.gpu") && n == RG35XXSP_GPU_OPP_N &&
+		   n == 6 && rising && opps[0] == 420000000 && opps[n - 1] == 648000000,
+		   "rg35xxsp: the H700's GPU devfreq gpu@1800000, six rising OPPs 420..648 MHz");
+		ck(RG35XXSP_GPU_LIGHT == opps[0] && RG35XXSP_GPU_MEDIUM == opps[1] &&
+		   RG35XXSP_GPU_TOP == opps[n - 1],
+		   "rg35xxsp: Diatom's light and medium on its two lowest steps, the floor on its top");
+	}
+	ck(rg35xxsp_cable_attached(1, 1) && !rg35xxsp_cable_attached(0, 1) &&
+	   !rg35xxsp_cable_attached(1, 0) && !rg35xxsp_cable_attached(-1, 1) &&
+	   !rg35xxsp_cable_attached(1, -1),
+	   "rg35xxsp: a cable is usb0's carrier and the AXP717's VBUS; a charger or no cable is no link");
+}
 /* The R36S Plus: the R36S's board with a 1:1 panel, which the R36S's image
  * carries (config/handhelds). Its profile is the R36S's but its names, its
  * screen and its 3D drawing (none yet: never the R36S's), so a change to the
@@ -393,7 +529,7 @@ static void r36splus(void)
 	   p->rumble == r->rumble && p->stick_gains == r->stick_gains &&
 	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
-	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights &&
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->one_light == r->one_light &&
 	   p->batt_empty_mv == r->batt_empty_mv,
 	   "r36splus: the R36S's chip, sound, power, light, USB and sensors: the same board");
 	ck(p->card_slots == r->card_slots && p->slot2_name && r->slot2_name && !strcmp(p->slot2_name, r->slot2_name),
@@ -455,7 +591,7 @@ static void r36h(void)
 	   p->rumble == r->rumble && p->stick_gains == r->stick_gains &&
 	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
-	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->wifi == r->wifi &&
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->one_light == r->one_light && p->wifi == r->wifi &&
 	   p->batt_empty_mv == r->batt_empty_mv,
 	   "r36h: the R36S's chip, sound, power, light, USB and sensors: the same board");
 	ck(p->card_slots == r->card_slots && p->slot2_name && r->slot2_name && !strcmp(p->slot2_name, r->slot2_name),
@@ -507,7 +643,7 @@ static void rgb20s(void)
 	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && !memcmp(&p->usb_port, &r->usb_port, sizeof p->usb_port) &&
 	   p->no_charge_limit == r->no_charge_limit && p->screen_colors == r->screen_colors &&
-	   p->side_lights == r->side_lights && p->wifi == r->wifi && p->batt_empty_mv == r->batt_empty_mv,
+	   p->side_lights == r->side_lights && p->one_light == r->one_light && p->wifi == r->wifi && p->batt_empty_mv == r->batt_empty_mv,
 	   "rgb20s: the R36S's chip, sound, power, light, USB and sensors: the same board");
 	ck(p->card_slots == r->card_slots && p->slot2_name && r->slot2_name && !strcmp(p->slot2_name, r->slot2_name),
 	   "rgb20s: the R36S's two card slots, TF1-OS and TF2-GAME, the second named as the R36S's: the same board");
@@ -527,6 +663,74 @@ static void rgb20s(void)
 			        g->group == h->group && g->key == h->key;
 	}
 	ck(lines, "rgb20s: the R36S's GPIO lines, in its order, but GPIO0_B7: the motor's, not vcc_host");
+}
+
+/* The R46H: the R36S's board in another landscape case with no FN key and
+ * a 4.0 in screen, which the R36S's image carries (config/handhelds). Its
+ * keys and codes are the R36H's (the same board, the same case's lack of FN)
+ * but its volume, a rocker; its chip, sound, power, light, USB and sensors
+ * the R36S's but its motor, a line its board's overlay gives the joypad. Two
+ * boards, two panels: the V20's 1024x768 is its profile's, the V22's
+ * 640x480 its panel_twin's, worn when the panel comes up at that mode
+ * (plat_profile_panel), the same profile in all but the panel's pixels and
+ * the motor's line. */
+static void r46h(void)
+{
+	const device_profile *p = &device_profile_r46h, *h = &device_profile_r36h, *r = &device_profile_r36s;
+	const device_profile *t = p->panel_twin;
+	bool keys = p->n_buttons == h->n_buttons && p->input.n_keys == h->input.n_keys;
+	int i, j;
+
+	ck(!strcmp(p->id, "r46h") && !strcmp(p->name, "R46H") && !strcmp(p->short_name, "R46H"),
+	   "r46h: its id and names");
+	ck(p->screen.panel_w == 1024 && p->screen.panel_h == 768 && p->screen.turn == 0 &&
+	   p->screen.aspect_w == 4 && p->screen.aspect_h == 3,
+	   "r46h: board HL-R46H-V20's panel, 1024x768 landscape at 4:3");
+	ck(p->model == &td_model_r46h && !p->model_borrowed, "r46h: its own 3D drawing, a landscape one");
+	ck(!strcmp(p->kernel, r->kernel) &&
+	   !strcmp(p->userdata, r->userdata) && !strcmp(p->boot_label, r->boot_label),
+	   "r46h: the R36S's kernel, card folder and boot label: the R36S's image");
+	ck(!dev_button_of(p, IN_MENU), "r46h: no MENU key: its case has no FN");
+	for (i = 0; keys && i < h->n_buttons; i++) {
+		const dev_button *b = dev_button_of(p, h->buttons[i].id);
+
+		keys = b && !strcmp(b->label, h->buttons[i].label) && b->icon == h->buttons[i].icon;
+	}
+	for (i = 0; keys && i < h->input.n_keys; i++) keys = !memcmp(&p->input.keys[i], &h->input.keys[i], sizeof p->input.keys[i]);
+	ck(keys && !memcmp(p->input.stick, h->input.stick, sizeof p->input.stick) &&
+	   !memcmp(&p->chords, &h->chords, sizeof p->chords) && !strcmp(p->sdl_pad.guid, h->sdl_pad.guid) &&
+	   !strcmp(p->sdl_pad.name, h->sdl_pad.name),
+	   "r46h: the R36H's keys and codes, sticks, chords and pad: the same board, no FN");
+	ck(dev_button_of(p, IN_VOLUP)->cap == DEV_CAP_ROCKER && dev_button_of(p, IN_VOLDN)->cap == DEV_CAP_ROCKER,
+	   "r46h: VOL- and VOL+ a rocker's halves");
+	for (j = 0; p->thermal_zones[j] && r->thermal_zones[j]; j++)
+		if (strcmp(p->thermal_zones[j], r->thermal_zones[j])) break;
+	ck(!p->thermal_zones[j] && !r->thermal_zones[j] && p->coreopts == r->coreopts &&
+	   p->bluetooth == r->bluetooth && p->gpu_shaders == r->gpu_shaders && p->gpu_frames == r->gpu_frames &&
+	   p->speaker_mono == r->speaker_mono && p->boost_vol_cells == r->boost_vol_cells &&
+	   p->fn_switch == r->fn_switch && p->fn_switch_job == r->fn_switch_job && p->stick_gains == r->stick_gains &&
+	   p->player2 == r->player2 && p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
+	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->one_light == r->one_light && p->wifi == r->wifi &&
+	   p->batt_empty_mv == r->batt_empty_mv && p->card_slots == r->card_slots &&
+	   !strcmp(p->slot2_name, r->slot2_name) && !strcmp(p->usb_5v, r->usb_5v),
+	   "r46h: the R36S's chip, sound, power, light, USB, sensors and card slots: the same board");
+	ck(p->rumble && !r->rumble, "r46h: a motor the R36S has not (its board's overlay names its line)");
+	ck(t && t != p && !t->panel_twin && !strcmp(t->id, p->id) && !strcmp(t->name, p->name) &&
+	   t->screen.panel_w == 640 && t->screen.panel_h == 480 && t->screen.turn == p->screen.turn &&
+	   t->screen.aspect_w == p->screen.aspect_w && t->screen.aspect_h == p->screen.aspect_h &&
+	   t->screen.active_w_mm == p->screen.active_w_mm && t->screen.active_h_mm == p->screen.active_h_mm,
+	   "r46h: board HL-R46H-V22's screen, its panel_twin: 640x480, the same glass, turn and aspect (the canvas)");
+	ck(t && t->model == p->model && t->buttons == p->buttons && t->n_buttons == p->n_buttons &&
+	   !memcmp(&t->input, &p->input, sizeof t->input) && !memcmp(&t->chords, &p->chords, sizeof t->chords) &&
+	   !memcmp(&t->usb_port, &p->usb_port, sizeof t->usb_port) && t->rumble == p->rumble &&
+	   t->side_lights == p->side_lights && t->one_light == p->one_light && t->wifi == p->wifi && t->card_slots == p->card_slots &&
+	   t->coreopts == p->coreopts && t->thermal_zones == p->thermal_zones && !strcmp(t->userdata, p->userdata) &&
+	   t->gpio != p->gpio && t->n_gpio == p->n_gpio,
+	   "r46h: its panel_twin the same handheld but the panel's pixels and the motor's line");
+	for (i = 0; i < N_HANDHELDS; i++)
+		if (HANDHELDS[i].p != p)
+			ck(!HANDHELDS[i].p->panel_twin, "a panel_twin is the R46H's alone so far: a new one gets a row here");
 }
 
 /* Every handheld's drawing has a MENU key where its buttons have one, and
@@ -614,9 +818,16 @@ static void brickpro(void)
 	   p->rumble == r->rumble && p->player2 == r->player2 &&
 	   p->link_wifi == r->link_wifi && p->link_cable == r->link_cable &&
 	   p->usb_shared_port == r->usb_shared_port && p->no_charge_limit == r->no_charge_limit &&
-	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->wifi == r->wifi &&
-	   p->batt_empty_mv == r->batt_empty_mv && p->rgb_lights == r->rgb_lights && p->light_zones == r->light_zones,
-	   "brickpro: the Brick's chip, sound, FN switch, motor, power, lights (RGB, no zones), Wi-Fi and sensors");
+	   p->screen_colors == r->screen_colors && p->side_lights == r->side_lights && p->one_light == r->one_light && p->wifi == r->wifi &&
+	   p->batt_empty_mv == r->batt_empty_mv && p->rgb_lights == r->rgb_lights,
+	   "brickpro: the Brick's chip, sound, FN switch, motor, power, lights (RGB), Wi-Fi and sensors");
+	/* Its own: its LEDs in other places than the Brick's, which TrimUI's
+	 * kernel lays out, so zones of its own (its gauge file's FRAME_ZONES,
+	 * check-rgb-lights holds the two the same) where the Brick has none */
+	for (i = 0; p->light_zones && p->light_zones[i].word; i++) {}
+	ck(i == 4 && !strcmp(p->light_zones[0].word, "top") && !strcmp(p->light_zones[3].word, "back") &&
+	   !r->light_zones,
+	   "brickpro: four zones of its own (its top lights, each ring, its LEDs off the face), the Brick none");
 	/* Its own: sticks that take gains (brick-pad's, kernel patch 0057) */
 	ck(p->stick_gains && !r->stick_gains, "brickpro: its sticks take gains, the Brick has none");
 	ck(p->card_slots == 1 && r->card_slots == 1 && !p->slot2_name,
@@ -624,8 +835,10 @@ static void brickpro(void)
 }
 
 /* The BatleXP G350 (docs/devices/g350.md): RK3326, 640x480 landscape panel,
- * M (MENU) cap, PWM0 rumble, dual sticks, external charger IC (dc-charger)
- * with no charge limit, and single USB-C port in device mode */
+ * M (MENU) cap, PWM0 rumble, dual sticks, external ME4057AN charger IC
+ * (dc-charger) with no charge limit, and cold device default / demand-host
+ * single top USB-C port (ROLE=demand, LINK_GADGET on dc-charger) taking a
+ * USB Wi-Fi adapter */
 static void g350(void)
 {
 	const device_profile *p = &device_profile_g350;
@@ -644,10 +857,11 @@ static void g350(void)
 	   "g350: MENU is the round key printed M");
 	ck(!dev_button_of(p, IN_BRIGHTUP) && !dev_button_of(p, IN_BRIGHTDN), "g350: no brightness keys of its own");
 	ck(p->model == &td_model_g350 && !p->model_borrowed && !p->bluetooth && p->rumble && p->speaker_mono &&
-	   p->stick_gains && p->no_charge_limit && !p->player2 && !p->link_wifi && !p->link_cable &&
-	   p->wifi == DEV_WIFI_NONE,
+	   p->stick_gains && p->no_charge_limit && p->player2 && p->link_wifi && p->link_cable &&
+	   !p->usb_port.host_default && p->usb_port.host_demand && !p->usb_port.udc_peer &&
+	   p->wifi == DEV_WIFI_ADAPTER,
 	   "g350: its own model, PWM0 rumble, stick gains, mono speaker, external charger IC (no charge limit), "
-	   "no Bluetooth or Wi-Fi/host features in ROLE=device");
+	   "no Bluetooth, cold-device / demand-host USB-C port with USB Wi-Fi adapter, Player 2 and Link Cable");
 	{
 		bool rumble = false, any = false;
 		int i;
@@ -1103,6 +1317,7 @@ static void builds(void)
 					snprintf(what, sizeof what, "%s: the USB port's policy (usb_port) of %s, whose image "
 					         "carries it", d->id, o->id);
 					ck(d->usb_port.host_default == o->usb_port.host_default &&
+					   d->usb_port.host_demand == o->usb_port.host_demand &&
 					   d->usb_port.udc_peer == o->usb_port.udc_peer &&
 					   d->usb_port.cable_hint == o->usb_port.cable_hint, what);
 				}
@@ -1143,7 +1358,8 @@ static void builds(void)
 	 * landscape size, which the launcher reads them by (the Pixel 2 and
 	 * the Smart Pro turned, the R36S and the G350 as they scan), then each panel of the
 	 * handhelds its image carries (src/device/handhelds.h's ZY_CARRIED_BY:
-	 * the R36S Plus's 720x720 on the R36S's), each panel once; the 1024x768
+	 * the R36S Plus's 720x720 and the R46H's 1024x768 on the R36S's), each
+	 * panel once; the 1024x768
 	 * ones where none is said, the Brick's */
 	(void)br;
 #define DEMO_PANEL(id) demo_panel(want, sizeof want, &device_profile_##id);
@@ -1182,7 +1398,7 @@ static void menu_look(void)
 	ck(key_is(px, "MENU", DS_KEY_FACE, DS_KEY_MARK_DOTS, "MENU"), "pixel2: MENU is its three-dot key");
 	ck(key_is(px, "SELECT", DS_KEY_FACE, DS_KEY_MARK_NONE, "SE") &&
 	   key_is(px, "START", DS_KEY_FACE, DS_KEY_MARK_NONE, "ST"),
-	   "pixel2: SELECT and START are round keys printed SE and ST (tools/build-pixel2-model.py)");
+	   "pixel2: SELECT and START are round keys printed SE and ST (design/tools/build-pixel2-model.py)");
 	ck(key_is(px, "A", DS_KEY_FACE, DS_KEY_MARK_NONE, "A") && key_is(px, "L1", DS_KEY_PILL, DS_KEY_MARK_NONE, "L1"),
 	   "pixel2: A is a face, L1 a pill");
 	ck(key_is(dt, "MENU", DS_KEY_FACE, DS_KEY_MARK_DOTS, "MENU") &&
@@ -1286,13 +1502,16 @@ static void choosing(void)
 }
 
 /* The canvas (src/canvas.h): at least 1024 x 768, the panel's shape on the
- * 8-unit grid; a 4:3 handheld's is the 1024 x 768 every screen was made in */
+ * 8-unit grid; a 4:3 handheld's up to 52.5 mm high is the 1024 x 768 every
+ * screen was made in, a taller glass's taller at its shape */
 static void canvas(void)
 {
-	static const struct { int aw, ah, w, h; } shapes[] = {
-		{ 4, 3, 1024, 768 }, { 16, 9, 1368, 768 }, { 3, 2, 1152, 768 }, { 1, 1, 1024, 1024 },
-		{ 5, 3, 1280, 768 }, { 16, 10, 1232, 768 }, { 5, 4, 1024, 816 }, { 0, 0, 1024, 768 },
-		{ 4, 0, 1024, 768 }, { 1, 4, 1024, CANVAS_H_MAX }, { 4, 1, CANVAS_W_MAX, 768 },
+	static const struct { int aw, ah; float mm; int w, h; } shapes[] = {
+		{ 4, 3, 0, 1024, 768 }, { 16, 9, 0, 1368, 768 }, { 3, 2, 0, 1152, 768 }, { 1, 1, 0, 1024, 1024 },
+		{ 5, 3, 0, 1280, 768 }, { 16, 10, 0, 1232, 768 }, { 5, 4, 0, 1024, 816 }, { 0, 0, 0, 1024, 768 },
+		{ 4, 0, 0, 1024, 768 }, { 1, 4, 0, 1024, CANVAS_H_MAX }, { 4, 1, 0, CANVAS_W_MAX, 768 },
+		{ 4, 3, 52.5f, 1024, 768 }, { 16, 9, 61.8f, 1624, 912 }, { 1, 1, 71.8f, 1056, 1056 },
+		{ 4, 3, 60.2f, 1184, 888 },
 	};
 	size_t i;
 	char what[96];
@@ -1302,18 +1521,19 @@ static void canvas(void)
 
 		p.screen.aspect_w = shapes[i].aw;
 		p.screen.aspect_h = shapes[i].ah;
+		p.screen.active_h_mm = shapes[i].mm;
 		canvas_init(&p);
-		snprintf(what, sizeof what, "canvas: %d:%d is %dx%d units (got %dx%d)", shapes[i].aw, shapes[i].ah,
-		         shapes[i].w, shapes[i].h, canvas_w, canvas_h);
+		snprintf(what, sizeof what, "canvas: %d:%d at %.1f mm is %dx%d units (got %dx%d)", shapes[i].aw,
+		         shapes[i].ah, shapes[i].mm, shapes[i].w, shapes[i].h, canvas_w, canvas_h);
 		ck(canvas_w == shapes[i].w && canvas_h == shapes[i].h && canvas_w % 8 == 0 && canvas_h % 8 == 0 &&
-		   canvas_w_for(shapes[i].aw, shapes[i].ah) == canvas_w, what);
+		   canvas_w_for(shapes[i].aw, shapes[i].ah, shapes[i].mm) == canvas_w, what);
 	}
 	/* The shapes a profile may have: what the canvas is made for, no more */
 	{
 		static const struct { int aw, ah; bool ok; } takes[] = {
 			{ 4, 3, true }, { 16, 9, true }, { 3, 2, true }, { 1, 1, true }, { 2, 1, true },
 			{ 16, 10, true }, { 5, 3, true }, { 5, 4, true }, { 21, 9, false }, { 3, 4, false }, { 0, 0, false },
-			{ 4, 0, false },
+			{ 4, 0, false }, { 0, 4, false },
 		};
 
 		for (i = 0; i < sizeof takes / sizeof takes[0]; i++) {
@@ -1332,11 +1552,16 @@ static void canvas(void)
 	canvas_init(&device_profile_desktop);
 	ck(canvas_w == 1024 && canvas_h == 768, "canvas: the host's desktop is 1024 x 768");
 	canvas_init(&device_profile_smartpro);
-	ck(canvas_w == 1368 && canvas_h == 768 && canvas_wide() && canvas_col_x() == 172 && canvas_row_y() == 0,
-	   "canvas: the Smart Pro's is 1368 x 768, its 4:3 block at 172, 0");
+	ck(canvas_w == 1624 && canvas_h == 912 && canvas_wide() && canvas_col_x() == 300 && canvas_row_y() == 72,
+	   "canvas: the Smart Pro's is 1624 x 912 (its 61.8 mm of glass), its 4:3 block at 300, 72");
+	canvas_init(&device_profile_smartpros);
+	ck(canvas_w == 1624 && canvas_h == 912, "canvas: the Smart Pro S's is the Smart Pro's, 1624 x 912");
 	canvas_init(&device_profile_r36splus);
-	ck(canvas_w == 1024 && canvas_h == 1024 && !canvas_wide() && canvas_col_x() == 0 && canvas_row_y() == 128,
-	   "canvas: the R36S Plus's is 1024 x 1024, its 4:3 block at 0, 128");
+	ck(canvas_w == 1056 && canvas_h == 1056 && !canvas_wide() && canvas_col_x() == 16 && canvas_row_y() == 144,
+	   "canvas: the R36S Plus's is 1056 x 1056 (its 71.8 mm of glass), its 4:3 block at 16, 144");
+	canvas_init(&device_profile_brickpro);
+	ck(canvas_w == 1184 && canvas_h == 888 && !canvas_wide() && canvas_col_x() == 80 && canvas_row_y() == 60,
+	   "canvas: the Brick Pro's is 1184 x 888 (its 60.2 mm of glass), its 4:3 block at 80, 60");
 	canvas_init(NULL);
 	ck(canvas_w == 1024 && canvas_h == 768, "canvas: no profile is 4:3");
 }
@@ -1379,12 +1604,49 @@ static void size_floor(void)
 	canvas_init(NULL);
 }
 
+/* And no handheld's interface physically larger than on the R36S: the
+ * millimetres of glass a canvas unit gets up (the lit height over the
+ * canvas's height) at most CANVAS_H_UM over CANVAS_H, 52.5 mm over 768
+ * units, which src/canvasfit.h keeps by giving a taller glass a taller
+ * canvas. A larger unit showed a 4.96-inch Smart Pro's every letter 1.18
+ * times the R36S's, and six rows of MENU > System. Each handheld's figure
+ * is printed. */
+static void size_ceiling(void)
+{
+	const double most = CANVAS_H_UM / 1000.0 / CANVAS_H;
+	int i;
+	char what[300];
+
+	canvas_init(&device_profile_r36s);
+	ck(near(device_profile_r36s.screen.active_h_mm, 52.5f) && canvas_h == 768 &&
+	   CANVAS_H_UM == 52500,
+	   "size: the ceiling is the R36S's 52.5 mm of glass over its 768 canvas units");
+	printf("  size: mm of glass a canvas unit up, at most the R36S's %.5f\n", most);
+	for (i = 0; i < N_HANDHELDS; i++) {
+		const device_profile *d = HANDHELDS[i].p;
+		double mm;
+
+		canvas_init(d);
+		mm = (double)d->screen.active_h_mm / canvas_h;
+		printf("    %-10s %6.1f mm / %4d units = %.5f mm a unit (%3.0f%% of the ceiling)\n", d->id,
+		       d->screen.active_h_mm, canvas_h, mm, 100.0 * mm / most);
+		snprintf(what, sizeof what,
+		         "%s: %.5f mm of glass a canvas unit (%.1f mm over %d units), over the R36S's %.5f: its text "
+		         "and keys drawn larger than on the R36S, fewer rows (src/canvasfit.h)",
+		         d->id, mm, d->screen.active_h_mm, canvas_h, most);
+		/* up, not divided, so a handheld at the ceiling is at it */
+		ck((double)d->screen.active_h_mm * 1000.0 * CANVAS_H <= (double)CANVAS_H_UM * canvas_h + 1e-6, what);
+	}
+	canvas_init(NULL);
+}
+
 /* Each handheld's own answers (docs/porting.md, step 2): a row for every
  * handheld in config/handhelds. A handheld with none fails here, never
  * passes unlooked at. */
 static const struct { const char *id; void (*facts)(void); } FACTS[] = {
-	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "g350", g350 },
+	{ "pixel2", pixel2 }, { "brick", brick }, { "smartpro", smartpro }, { "r36s", r36s }, { "rg35xxsp", rg35xxsp }, { "g350", g350 },
 	{ "smartpros", smartpros }, { "r36splus", r36splus }, { "r36h", r36h }, { "rgb20s", rgb20s }, { "brickpro", brickpro },
+	{ "r46h", r46h },
 };
 
 /* HANDHELDS' builds: the image's whose id is the handheld's, else the one
@@ -1453,6 +1715,7 @@ int main(void)
 	choosing();
 	canvas();
 	size_floor();
+	size_ceiling();
 	if (fails) {
 		printf("devices: %d of %d checks failed\n", fails, checks);
 		return 1;

@@ -3,7 +3,7 @@
  * src/tourdevice.h. Two arts: the GKD Pixel 2's, here, and the slab
  * handhelds', the TrimUI Brick's and the R36S's (slab_draw, below).
  *
- * The GKD Pixel 2's art, in millimetres as tools/build-pixel2-model.py builds
+ * The GKD Pixel 2's art, in millimetres as design/tools/build-pixel2-model.py builds
  * the landing page's model from its dimensioned drawing, its keys where its
  * td_model has them (src/device/pixel2_model.c): x right, z up, y deep
  * (the front at -8.5, the back at 8.5), the body's middle at 0. A pose turns
@@ -28,6 +28,7 @@
 #include "clamp.h"
 #include "design.h"
 #include "device/r36h_measures.h"   /* LAND_R36H */
+#include "device/r46h_measures.h"   /* LAND_R46H */
 #include "device/smartpro_measures.h"   /* LAND_SMARTPRO */
 #include "platform.h"   /* PLAT_TARGET_FORMAT */
 #include "theme.h"
@@ -37,6 +38,7 @@
 #include "device/r36splus_measures.h"   /* SLAB_R36SPLUS */
 #include "device/brickpro_measures.h"   /* SLAB_BRICKPRO */
 #include "device/rgb20s_measures.h"   /* SLAB_RGB20S */
+#include "device/rg35xxsp_measures.h"   /* SLAB_RG35XXSP */
 
 /* ---- the model ----------------------------------------------------------- */
 
@@ -1186,7 +1188,7 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 /* ---- the TrimUI Brick and the R36S ----------------------------------------------- */
 
 /* The slab handhelds' art (TD_ART_BRICK, TD_ART_BRICKPRO, TD_ART_R36S, TD_ART_R36SPLUS, TD_ART_G350,
- * TD_ART_RGB20S): a body of two blocks, the thin part, the whole outline
+ * TD_ART_RGB20S, TD_ART_RG35XXSP): a body of two blocks, the thin part, the whole outline
  * from the front, and behind it a thicker part below a ledge across the
  * back, which carries the shoulders.
  * Each one's measures and marks are its own `slab`, below; its keys are
@@ -1219,6 +1221,13 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
  * START round, FN a crescent under them, flat on top and round below; the
  * d-pad and A B X Y low on the face; POWER a pill and the reset key under
  * it.
+ *
+ * The Anbernic RG35XX SP, a clamshell open flat: the lid the thin part,
+ * 8.4 deep, the base behind it to 17.8 below its top behind the hinge
+ * (z 4.0), the shoulders on that top; the hinge across the front between
+ * the two, the glass in the lid, the d-pad and A B X Y in round wells, rings
+ * round MENU, SELECT and START, the speaker's holes; the volume key on the
+ * left, POWER a pill and RESET under it on the right.
  *
  * The TrimUI Brick Pro: the Brick's, larger (86 x 130), the thin part 12.0
  * deep and the grip to 22.0, the ledge lower (z 5.3) and the shoulders
@@ -1278,6 +1287,11 @@ typedef struct {
 	/* The USB-C housing between L2 and R2, a little higher than the ledge,
 	 * and the port in its back (w 0 none) */
 	float usb_w, usb_rise, port_w, port_h;
+	/* A clamshell's: the hinge across the front from hinge_low to
+	 * hinge_top (equal: none); a round well this big about the d-pad and
+	 * one about A B X Y's middle (0 none); a ring this much wider than
+	 * MENU, SELECT and START round each (0 none) */
+	float hinge_low, hinge_top, well_r, key_ring;
 } slab;
 
 static const slab SLAB_BRICK = {
@@ -1440,6 +1454,42 @@ static const slab SLAB_G350 = {
 	.key_low = 8.4f, .key_press = 1.2f, .key_out = 3.1f,
 	.panel_w = 38.6f, .panel_h = 15.5f, .panel_z = 47.2f,
 	.rib_z = -14.0f, .rib_gap = 12.0f, .rib_w = 48.0f, .rib_n = 3,
+};
+
+/* The Anbernic RG35XX SP's speaker holes, four rows of four between the
+ * wells, and its two indicator lights at the face's right edge, as slots
+ * (src/device/rg35xxsp_measures.h) */
+#define SP_HOLE(c, r) { RG35XXSP_GRILLE_D * ((float)(c) - 1.5f), \
+	RG35XXSP_GRILLE_Z + RG35XXSP_GRILLE_D * (1.5f - (float)(r)), RG35XXSP_HOLE }
+static const float RG35XXSP_SLOTS[18][3] = {
+	SP_HOLE(0, 0), SP_HOLE(1, 0), SP_HOLE(2, 0), SP_HOLE(3, 0),
+	SP_HOLE(0, 1), SP_HOLE(1, 1), SP_HOLE(2, 1), SP_HOLE(3, 1),
+	SP_HOLE(0, 2), SP_HOLE(1, 2), SP_HOLE(2, 2), SP_HOLE(3, 2),
+	SP_HOLE(0, 3), SP_HOLE(1, 3), SP_HOLE(2, 3), SP_HOLE(3, 3),
+	{ RG35XXSP_LIGHT_X, RG35XXSP_LIGHT_Z1, RG35XXSP_LIGHT_L },
+	{ RG35XXSP_LIGHT_X, RG35XXSP_LIGHT_Z2, RG35XXSP_LIGHT_L },
+};
+#undef SP_HOLE
+
+/* The Anbernic RG35XX SP open flat, from the maker's pictures
+ * (src/device/rg35xxsp_measures.h): the lid is the thin part, 8.4 deep,
+ * and the base the thick part behind it to 17.8, its top behind the hinge
+ * the ledge the shoulders stand on. The hinge across the front between the
+ * two, the d-pad's and A B X Y's round wells, the rings round MENU, SELECT
+ * and START, the speaker's holes, POWER a pill with RESET under it */
+static const slab SLAB_RG35XXSP = {
+	.w = RG35XXSP_BODY_W, .top = RG35XXSP_BODY_H / 2.0f, .rt = RG35XXSP_CORNER_TOP, .rb = RG35XXSP_CORNER_BOT,
+	.front = -RG35XXSP_BASE_DEPTH / 2.0f, .thin = -RG35XXSP_BASE_DEPTH / 2.0f + RG35XXSP_LID_DEPTH,
+	.back = RG35XXSP_BASE_DEPTH / 2.0f, .ledge = RG35XXSP_LEDGE_Z,
+	.glass_w = RG35XXSP_GLASS_W, .glass_h = RG35XXSP_GLASS_H, .glass_x = 0.0f, .glass_z = RG35XXSP_GLASS_Z,
+	.glass_r = 1.0f, .screen_w = RG35XXSP_SCREEN_W, .screen_h = RG35XXSP_SCREEN_H,
+	.arm = RG35XXSP_DPAD_ARM,
+	.slots = RG35XXSP_SLOTS, .n_slots = 18, .slot_h = RG35XXSP_HOLE,
+	.vol_w = RG35XXSP_SIDE_W, .power_pill = true,
+	.reset_z = RG35XXSP_RESET_Z, .reset_r = RG35XXSP_RESET_R,
+	.key_low = RG35XXSP_KEY_LOW, .key_press = 1.2f,
+	.hinge_low = RG35XXSP_HINGE_LOW, .hinge_top = RG35XXSP_HINGE_TOP,
+	.well_r = RG35XXSP_WELL_R, .key_ring = RG35XXSP_KEY_RING,
 };
 
 /* The slab being drawn (slab_draw) */
@@ -1752,6 +1802,37 @@ static void bk_front_face(const view *v)
 
 		for (j = 0; j < 4; j++) pt[j] = at(v, q[j][0], q[j][1], q[j][2]);
 		if (thinness(pt, 4) >= .4f) fill(v->r, pt, 4, col(v, v->mark, 1.0f));
+	}
+	/* A clamshell's hinge across the front, between the lid and the base */
+	if (g_slab->hinge_top > g_slab->hinge_low) {
+		const float x = BK_W / 2.0f, z0 = g_slab->hinge_low, z1 = g_slab->hinge_top;
+		const float q[4][3] = { { -x, BK_FRONT, z0 }, { x, BK_FRONT, z0 }, { x, BK_FRONT, z1 },
+		                        { -x, BK_FRONT, z1 } };
+
+		face_quad(v, q, col(v, top_col(v), 1.0f), col(v, v->line, 1.0f));
+	}
+	/* Its round wells about the d-pad and A B X Y's middle, and the rings
+	 * round MENU, SELECT and START */
+	if (g_slab->well_r > 0.0f) {
+		const td_part *dp = &v->part[TD_DPAD], *a = &v->part[TD_A], *y = &v->part[TD_Y];
+		const td_part *x = &v->part[TD_X], *b = &v->part[TD_B];
+		const float wx[2] = { dp->x, (a->x + y->x) / 2.0f }, wz[2] = { dp->z, (x->z + b->z) / 2.0f };
+
+		for (i = 0; i < 2; i++) {
+			n = disc(v, 0, wx[i], BK_FRONT, wz[i], g_slab->well_r, pt);
+			face_shape(v, pt, n, col(v, ui_mix(v->body, v->side, 0.35f), 1.0f), col(v, v->line, 1.0f), DS_FRAME);
+		}
+	}
+	if (g_slab->key_ring > 0.0f) {
+		static const td_key RINGED[3] = { TD_MENU, TD_SELECT, TD_START };
+
+		for (i = 0; i < 3; i++) {
+			const td_part *pa = &v->part[RINGED[i]];
+
+			if (pa->r <= 0.0f) continue;
+			n = disc(v, 0, pa->x, BK_FRONT, pa->z, pa->r + g_slab->key_ring, pt);
+			face_shape(v, pt, n, col(v, top_col(v), 1.0f), col(v, v->line, 1.0f), DS_FRAME);
+		}
 	}
 	/* The sticks: a well (a light ring standing out of the face, where the
 	 * slab has one, round the cap's dark base). Their caps are keys where
@@ -2214,13 +2295,14 @@ static void slab_draw(view *v, const slab *sl)
 		if (spots[i].ring) ring(v, spots[i].on, spots[i].cx, spots[i].cy, spots[i].rx, spots[i].ry);
 }
 
-/* ---- the landscape handhelds: the TrimUI Smart Pro and the R36H ------------ */
+/* ---- the landscape handhelds: the TrimUI Smart Pro, the R36H, the R46H ---- */
 
-/* The landscape handhelds' art (TD_ART_SMARTPRO, TD_ART_R36H): one block,
- * its four corners rounded, with its keys on the front and on the top edge
- * and none on its sides or its back. Each one's measures are its own
- * `land`, below; its keys are where its model has them
- * (src/device/smartpro_model.c, r36h_model.c), in its millimetres: x right,
+/* The landscape handhelds' art (TD_ART_SMARTPRO, TD_ART_R36H, TD_ART_R46H):
+ * one block, its four corners rounded, with its keys on the front and on the
+ * top edge and none on its sides or its back. Each one's measures are its
+ * own `land`, below; its keys are where its model has them
+ * (src/device/smartpro_model.c, r36h_model.c, r46h_model.c), in its
+ * millimetres: x right,
  * z up, y deep, from the body's middle. Original art from the published
  * outlines and the measured places; no maker's mark.
  *
@@ -2240,9 +2322,18 @@ static void slab_draw(view *v, const slab *sl)
  * left stick over the d-pad and A B X Y over the right stick, each stick in
  * the case's light ring; on its top edge the four shoulders side by side,
  * POWER, the reset key and the volume pills. Its sticks are keys, L3 and
- * R3, lit and pressed as any. */
+ * R3, lit and pressed as any.
+ *
+ * The R46H: 162 x 78.5 and 21 deep (src/device/r46h_measures.h, estimates
+ * from photos), its bottom corners, under the grips, rounder than its top
+ * ones: on its front the glass close under the top edge, SELECT and START
+ * round beside its top corners, the d-pad over the left stick and A B X Y
+ * over the right one; on its top edge the R36H's keys, the volume a rocker. */
 typedef struct {
 	float w, top, r, front, back;      /* the body, its half height, its corners, its depths */
+	/* The bottom corners where they are rounder than the top ones (the
+	 * R46H's grips), 0 for r */
+	float r_bot;
 	/* The glass and the lit picture in it */
 	float glass_w, glass_h, glass_z, glass_r, screen_w, screen_h, screen_r;
 	/* The d-pad's arms, half as wide as they are; SELECT's and START's
@@ -2333,6 +2424,36 @@ static const land LAND_R36H = {
 	.holes = R36H_HOLES, .n_holes = (int)(sizeof R36H_HOLES / sizeof R36H_HOLES[0]),
 };
 
+/* The R46H's bottom edge, left to right as the front faces you
+ * (src/device/r46h_measures.h): a speaker's slots under each grip, OTG,
+ * TF1-OS, the jack, TF2-GAME, DC */
+static const struct land_hole R46H_HOLES[] = {
+	{ LH_GRILLE, -R46H_GRILLE_X, R46H_GRILLE_W, 0.0f },
+	{ LH_USBC,   R46H_OTG_X,     R46H_USBC_W,   R46H_USBC_H },
+	{ LH_SLOT,   R46H_TF1_X,     R46H_TF_W,     R46H_TF_H },
+	{ LH_JACK,   R46H_JACK_X,    R46H_JACK_D,   R46H_JACK_D },
+	{ LH_SLOT,   R46H_TF2_X,     R46H_TF_W,     R46H_TF_H },
+	{ LH_USBC,   R46H_DC_X,      R46H_USBC_W,   R46H_USBC_H },
+	{ LH_GRILLE, R46H_GRILLE_X,  R46H_GRILLE_W, 0.0f },
+};
+
+/* Its measures (src/device/r46h_measures.h), as the R36H's land has them
+ * but SELECT and START round, no grip pads and no label plate on its back
+ * (its words are printed on the case) */
+static const land LAND_R46H = {
+	.w = R46H_BODY_W, .top = R46H_BODY_H / 2.0f, .r = R46H_CORNER, .r_bot = R46H_GRIP_CORNER,
+	.front = -R46H_DEPTH / 2.0f, .back = R46H_DEPTH / 2.0f,
+	.glass_w = R46H_GLASS_W, .glass_h = R46H_GLASS_H, .glass_z = R46H_GLASS_Z, .glass_r = 2.0f,
+	.screen_w = R46H_SCREEN_W, .screen_h = R46H_SCREEN_H, .screen_r = 0.3f,
+	.arm = R46H_DPAD_ARM,
+	.ring_out = R46H_STICK_WELL, .ring_in = R46H_STICK_WELL - 1.4f,
+	.row_y0 = -R46H_SHOULDER_D / 2.0f, .row_y1 = R46H_SHOULDER_D / 2.0f,
+	.rear_y0 = -R46H_SHOULDER_D / 2.0f, .rear_y1 = R46H_SHOULDER_D / 2.0f,
+	.mid_y0 = -R46H_PILL_D / 2.0f, .mid_y1 = R46H_PILL_D / 2.0f, .key_press = 0.6f,
+	.reset_x = R46H_RESET_X, .reset_r = R46H_RESET_R,
+	.holes = R46H_HOLES, .n_holes = (int)(sizeof R46H_HOLES / sizeof R46H_HOLES[0]),
+};
+
 /* The landscape handheld being drawn (land_draw) */
 static const land *g_land = &LAND_SMARTPRO;
 
@@ -2367,22 +2488,24 @@ static const land *g_land = &LAND_SMARTPRO;
 #define SP_PORT_W   (g_land->port_w)
 #define SP_PORT_H   (g_land->port_h)
 
-/* The front's outline in (x, z), counterclockwise from the bottom right, all
- * four corners SP_R. Into `xz`, its count. */
+/* The front's outline in (x, z), counterclockwise from the bottom right, the
+ * top corners SP_R, the bottom ones r_bot where it has one. Into `xz`, its
+ * count. */
 static int sp_outline(float *xz)
 {
 	int n = 0, q, i;
 
 	for (q = 0; q < 4; q++) {
 		const bool top = q == 1 || q == 2;
-		const float cx = q < 2 ? SP_W / 2.0f - SP_R : -SP_W / 2.0f + SP_R;
-		const float cz = top ? SP_TOP - SP_R : -SP_TOP + SP_R;
+		const float r = top || g_land->r_bot <= 0.0f ? SP_R : g_land->r_bot;
+		const float cx = q < 2 ? SP_W / 2.0f - r : -SP_W / 2.0f + r;
+		const float cz = top ? SP_TOP - r : -SP_TOP + r;
 
 		for (i = 0; i <= 8; i++) {
 			const float a = (float)M_PI / 2.0f * ((float)(q - 1) + (float)i / 8.0f);
 
-			xz[n * 2] = cx + cosf(a) * SP_R;
-			xz[n * 2 + 1] = cz + sinf(a) * SP_R;
+			xz[n * 2] = cx + cosf(a) * r;
+			xz[n * 2 + 1] = cz + sinf(a) * r;
 			n++;
 		}
 	}
@@ -2861,8 +2984,10 @@ static void draw_view(SDL_Renderer *r, view *vp)
 	if (!v.m) return;
 	v.r = r;
 	if (v.m->art == TD_ART_BRICK || v.m->art == TD_ART_R36S || v.m->art == TD_ART_R36SPLUS ||
-	    v.m->art == TD_ART_BRICKPRO || v.m->art == TD_ART_G350 || v.m->art == TD_ART_RGB20S) {
+	    v.m->art == TD_ART_BRICKPRO || v.m->art == TD_ART_G350 || v.m->art == TD_ART_RGB20S ||
+	    v.m->art == TD_ART_RG35XXSP) {
 		slab_draw(&v, v.m->art == TD_ART_G350 ? &SLAB_G350 :
+			      v.m->art == TD_ART_RG35XXSP ? &SLAB_RG35XXSP :
 			      v.m->art == TD_ART_R36S ? &SLAB_R36S :
 			      v.m->art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS :
 			      v.m->art == TD_ART_RGB20S ? &SLAB_RGB20S :
@@ -2870,8 +2995,9 @@ static void draw_view(SDL_Renderer *r, view *vp)
 		flush(r);
 		return;
 	}
-	if (v.m->art == TD_ART_SMARTPRO || v.m->art == TD_ART_R36H) {
-		land_draw(&v, v.m->art == TD_ART_R36H ? &LAND_R36H : &LAND_SMARTPRO);
+	if (v.m->art == TD_ART_SMARTPRO || v.m->art == TD_ART_R36H || v.m->art == TD_ART_R46H) {
+		land_draw(&v, v.m->art == TD_ART_R36H ? &LAND_R36H :
+			      v.m->art == TD_ART_R46H ? &LAND_R46H : &LAND_SMARTPRO);
 		flush(r);
 		return;
 	}
@@ -3249,7 +3375,7 @@ bool td_key_spot(const td_pose *p, td_key k, SDL_FRect *out)
 		y = (art == TD_ART_R36H ? &LAND_R36H : &LAND_SMARTPRO)->front;
 	else
 		y = (art == TD_ART_G350 ? &SLAB_G350 : art == TD_ART_R36S ? &SLAB_R36S : art == TD_ART_R36SPLUS ? &SLAB_R36SPLUS
-		     : art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : &SLAB_BRICK)->front;
+		     : art == TD_ART_BRICKPRO ? &SLAB_BRICKPRO : art == TD_ART_RG35XXSP ? &SLAB_RG35XXSP : &SLAB_BRICK)->front;
 	c = at(&v, pa->x, y, pa->z);
 	rx = pa->r * v.s * v.cp;
 	ry = pa->r * v.s * v.cq;
@@ -3340,4 +3466,186 @@ int tourdev_box_check(const td_model *m, int *measured)
 	fprintf(stderr, "handheld-box: the tutorial's reaches x %.1f to %.1f, y %.1f to %.1f of its %d x %d box\n",
 	        reach.x, reach.x + reach.w, reach.y, reach.y + reach.h, box.w, box.h);
 	return bad;
+}
+
+/* ---- another device beside it --------------------------------------------------- */
+
+/* A phone or a computer drawn as the handheld is (td_peer, tourdevice.h): the
+ * same eye, faces, edges and theme roles, so the two read as one drawing.
+ * The phone is a small one's measures (64 x 131.5 x 7.7 mm, corners 9); the
+ * computer is a laptop, open, at half a 13-inch one's size, so it stands
+ * beside a handheld rather than over it. Both in millimetres, x right, z
+ * up, y deep (the front less than 0), the middle at 0. */
+#define PH_W     64.0f
+#define PH_H     131.5f
+#define PH_D     7.7f
+#define PH_R     9.0f
+#define PH_RIM   1.2f    /* the metal rim round the glass */
+#define PH_BEZEL 3.0f    /* the glass round the lit screen */
+#define LT_W     150.0f
+#define LT_D     104.0f
+#define LT_T     6.0f
+#define LT_LID   98.0f
+#define LT_LEAN  0.21f   /* the lid leant back, radians (12 degrees) */
+#define LT_LOW   (-46.0f) /* the base's underside: the whole about its middle */
+
+static void peer_view(view *v, const td_peer *o)
+{
+	const float phi = o->deg * (float)M_PI / 180.0f;
+	const float w = o->kind == TD_PEER_PHONE ? PH_W : LT_W, h = o->kind == TD_PEER_PHONE ? PH_H : LT_LID;
+
+	memset(v, 0, sizeof *v);
+	v->cx = o->cx;
+	v->cy = o->cy;
+	v->s = o->scale;
+	v->yc = cosf(phi);
+	v->ys = sinf(phi);
+	v->cq = cosf(o->pitch * (float)M_PI / 180.0f);
+	v->ps = sinf(o->pitch * (float)M_PI / 180.0f);
+	v->eye = EYE_LONG * fmaxf(w, h);
+	v->ex = v->eye * v->cq * v->ys;
+	v->ey = -v->eye * v->cq * v->yc;
+	v->ez = v->eye * v->ps;
+	v->cp = faces(v, 0.0f, -1.0f, 0.0f, 0.0f);
+	v->op = 1.0f;
+	td_colors(v);
+}
+
+/* A flat quad on a plane of the model: its corners (x, y, z) a to d */
+static void peer_quad(const view *v, const float q[4][3], unsigned c)
+{
+	SDL_FPoint p[4];
+	int i;
+
+	for (i = 0; i < 4; i++) p[i] = at(v, q[i][0], q[i][1], q[i][2]);
+	fill(v->r, p, 4, col(v, c, 1.0f));
+}
+
+/* The play page on a phone held upright (res/web/play): the game's picture
+ * under the bar at the top, the d-pad at the left, B and A at the right,
+ * SELECT and START under them; on the screen's plane at depth y */
+static void peer_play_upright(const view *v, float sw, float sh, float y)
+{
+	SDL_FPoint p[MAXP];
+	const float top = sh / 2.0f - 6.0f, pw = sw - 4.0f, ph = pw * 0.75f;
+	const float pz = top - ph / 2.0f, cz = pz - ph / 2.0f - 20.0f;
+	int n;
+
+	n = front_rr(v, pw, ph, 1.0f, 0.0f, y, pz, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	/* The d-pad, a cross */
+	n = front_rr(v, 16.0f, 5.0f, 1.0f, -sw / 4.0f, y, cz, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	n = front_rr(v, 5.0f, 16.0f, 1.0f, -sw / 4.0f, y, cz, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	/* B and A */
+	n = front_rr(v, 8.0f, 8.0f, 4.0f, sw / 4.0f - 6.0f, y, cz - 3.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	n = front_rr(v, 8.0f, 8.0f, 4.0f, sw / 4.0f + 6.0f, y, cz + 3.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	/* SELECT and START */
+	n = front_rr(v, 9.0f, 3.0f, 1.5f, -6.5f, y, cz - 20.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+	n = front_rr(v, 9.0f, 3.0f, 1.5f, 6.5f, y, cz - 20.0f, p);
+	fill(v->r, p, n, col(v, v->key, 1.0f));
+}
+
+static void peer_phone(view *v, bool on)
+{
+	float ab[MAXP * 2];
+	SDL_FPoint p[MAXP];
+	const float front = -PH_D / 2.0f;
+	int n = rrect(PH_W, PH_H, PH_R, 0.0f, 5, ab);
+
+	block(v, ab, n, front, PH_D / 2.0f, PH_H / 2.0f, PH_W / 2.0f - PH_R, true, false);
+	if (v->cp <= 0.0f) return;
+	/* The glass, edge to edge inside the rim */
+	n = front_rr(v, PH_W - 2.0f * PH_RIM, PH_H - 2.0f * PH_RIM, PH_R - PH_RIM, 0.0f, front - 0.05f, 0.0f, p);
+	shape(v, p, n, col(v, v->glass, 1.0f), col(v, 0, 0.0f), 0.0f);
+	if (on) {
+		const float sw = PH_W - 2.0f * (PH_RIM + PH_BEZEL), sh = PH_H - 2.0f * (PH_RIM + PH_BEZEL);
+
+		n = front_rr(v, sw, sh, PH_R - PH_RIM - PH_BEZEL, 0.0f, front - 0.1f, 0.0f, p);
+		shape(v, p, n, col(v, v->screen, 1.0f), col(v, 0, 0.0f), 0.0f);
+		peer_play_upright(v, sw, sh, front - 0.15f);
+	}
+	/* The camera's pill at the top of the glass */
+	n = front_rr(v, 16.0f, 4.5f, 2.25f, 0.0f, front - 0.2f, PH_H / 2.0f - PH_RIM - PH_BEZEL - 4.0f, p);
+	fill(v->r, p, n, col(v, v->glass, 1.0f));
+}
+
+static void peer_laptop(view *v, bool on)
+{
+	const float y0 = -LT_D / 2.0f, y1 = LT_D / 2.0f, zt = LT_LOW + LT_T;
+	/* The lid: from the base's back edge, leant back */
+	const float ly0 = y1 - 2.0f, ly1 = ly0 + LT_LID * sinf(LT_LEAN), lz1 = zt + LT_LID * cosf(LT_LEAN);
+	const float side[] = { LT_W / 2.0f, LT_LOW, LT_W / 2.0f, zt, -LT_W / 2.0f, zt, -LT_W / 2.0f, LT_LOW };
+	int k;
+
+	{
+		const float q[4][3] = { { -LT_W / 2.0f, ly0, zt }, { LT_W / 2.0f, ly0, zt },
+		                        { LT_W / 2.0f, ly1, lz1 }, { -LT_W / 2.0f, ly1, lz1 } };
+
+		face_quad(v, q, col(v, v->body, 1.0f), col(v, v->line, 1.0f));
+	}
+	/* Its screen: the glass a bezel in, the lit screen inside it, and on it
+	 * the play page on a computer, the picture the whole height between
+	 * the pad's halves */
+	for (k = 0; k < 2; k++) {
+		const float in = k ? 9.0f : 5.0f, top = k ? 9.0f : 5.0f, bot = k ? 12.0f : 8.0f;
+		const float za = zt + bot * cosf(LT_LEAN), ya = ly0 + bot * sinf(LT_LEAN) - 0.1f - 0.05f * (float)k;
+		const float zb = lz1 - top * cosf(LT_LEAN), yb = ly1 - top * sinf(LT_LEAN) - 0.1f - 0.05f * (float)k;
+		const float q[4][3] = { { -LT_W / 2.0f + in, ya, za }, { LT_W / 2.0f - in, ya, za },
+		                        { LT_W / 2.0f - in, yb, zb }, { -LT_W / 2.0f + in, yb, zb } };
+
+		if (k && !on) break;
+		peer_quad(v, q, k ? v->screen : v->glass);
+		if (k) {
+			/* The picture, 4:3, the whole height between the pad's halves */
+			const float h = (zb - za) * 0.86f, w = h / cosf(LT_LEAN) * 4.0f / 3.0f;
+			const float zm = (za + zb) / 2.0f, ym = (ya + yb) / 2.0f - 0.05f;
+			const float dz = h / 2.0f, dy = dz * tanf(LT_LEAN);
+			const float pq[4][3] = { { -w / 2.0f, ym - dy, zm - dz }, { w / 2.0f, ym - dy, zm - dz },
+			                         { w / 2.0f, ym + dy, zm + dz }, { -w / 2.0f, ym + dy, zm + dz } };
+
+			peer_quad(v, pq, v->key);
+		}
+	}
+	/* The base, and on its top the keys and the touchpad */
+	block(v, side, 4, y0, y1, zt, LT_W / 2.0f, true, false);
+	if (v->ez > zt) {
+		const float kq[4][3] = { { -LT_W / 2.0f + 12.0f, y0 + 40.0f, zt + 0.05f },
+		                         { LT_W / 2.0f - 12.0f, y0 + 40.0f, zt + 0.05f },
+		                         { LT_W / 2.0f - 12.0f, y1 - 10.0f, zt + 0.05f },
+		                         { -LT_W / 2.0f + 12.0f, y1 - 10.0f, zt + 0.05f } };
+		const float tq[4][3] = { { -22.0f, y0 + 7.0f, zt + 0.05f }, { 22.0f, y0 + 7.0f, zt + 0.05f },
+		                         { 22.0f, y0 + 33.0f, zt + 0.05f }, { -22.0f, y0 + 33.0f, zt + 0.05f } };
+
+		peer_quad(v, kq, v->pocket);
+		peer_quad(v, tq, v->pocket);
+	}
+}
+
+static void peer_draw(SDL_Renderer *r, const td_peer *o)
+{
+	view v;
+
+	peer_view(&v, o);
+	v.r = r;
+	if (o->kind == TD_PEER_PHONE) peer_phone(&v, o->on);
+	else peer_laptop(&v, o->on);
+	flush(r);
+}
+
+void td_peer_draw(SDL_Renderer *r, const td_peer *o)
+{
+	peer_draw(r, o);
+}
+
+void td_peer_bounds(const td_peer *o, SDL_FRect *out)
+{
+	*out = (SDL_FRect){ 0.0f, 0.0f, -1.0f, -1.0f };
+	g_measure = out;
+	peer_draw(NULL, o);
+	g_measure = NULL;
 }

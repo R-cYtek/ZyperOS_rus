@@ -1,8 +1,8 @@
 /* Resolve official release assets without sending visitors through GitHub UI.
  * Verified links in the HTML remain useful without scripts or API access.
  * Each device with a card image in the release, ZyperOS-v<version>-<id>.img.xz,
- * gets its own card image button, made from the one in the HTML (the GKD
- * Pixel 2's): a device with none in the release has none. */
+ * gets its own card image button, made from the first one in the HTML:
+ * a device with none in the release has none. */
 (() => {
   const panel = document.querySelector('[data-downloads]');
   if (!panel) return;
@@ -18,6 +18,12 @@
   } catch (error) {
     deviceNames = {};
   }
+  // The page's words in its language (mk/site_i18n.py writes #page-words on
+  // /<dir>/download/; English has none, so each word stays as it is)
+  const words = (() => {
+    try { return JSON.parse(document.getElementById('page-words')?.textContent || '{}'); } catch { return {}; }
+  })();
+  const t = (text, values = {}) => (words[text] || text).replace(/\{(\w+)\}/g, (all, name) => name in values ? values[name] : all);
   let pending = false;
 
   function releaseFiles(release) {
@@ -29,6 +35,7 @@
       windows: `ZyperOS-Installer-${version}-Windows.exe`,
       deb: `ZyperOS-Installer-${version}-amd64.deb`,
       rpm: `ZyperOS-Installer-${version}-x86_64.rpm`,
+      android: `ZyperOS-Installer-${version}-Android.apk`,
       checksums: 'SHA256SUMS'
     };
     // Every device's card image in the release, keyed image-<id>
@@ -63,7 +70,7 @@
       const id = key.slice('image-'.length);
       const link = template.cloneNode(true);
       link.dataset.download = key;
-      link.querySelector('strong').textContent = `${deviceNames[id] || id} card image`;
+      link.querySelector('strong').textContent = t('{name} card image', { name: deviceNames[id] || id });
       const all = images();
       all[all.length - 1].after(link);
     }
@@ -86,13 +93,13 @@
         link.removeAttribute('href');
         link.removeAttribute('download');
         link.setAttribute('aria-disabled', 'true');
-        if (size) size.textContent = 'Not available in this release yet';
+        if (size) size.textContent = t('Not available in this release yet');
       }
     }
     versionLabel.textContent = release.tag_name;
     status.textContent = missing
-      ? 'Some files are not available in this release yet. Check again shortly.'
-      : 'Latest release checked. Choose your computer above.';
+      ? t('Some files are not available in this release yet. Check again shortly.')
+      : t('Latest release checked. Choose your computer above.');
     retry.hidden = !missing;
   }
   async function checkRelease() {
@@ -100,7 +107,7 @@
     pending = true;
     retry.disabled = true;
     panel.setAttribute('aria-busy', 'true');
-    status.textContent = 'Checking the latest release…';
+    status.textContent = t('Checking the latest release…');
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
@@ -112,7 +119,7 @@
       const release = await response.json();
       applyRelease(release, releaseFiles(release));
     } catch {
-      status.textContent = `Could not check for a newer release. These buttons still download ${versionLabel.textContent}.`;
+      status.textContent = t('Could not check for a newer release. These buttons still download {version}.', { version: versionLabel.textContent });
       retry.hidden = false;
     } finally {
       clearTimeout(timeout);

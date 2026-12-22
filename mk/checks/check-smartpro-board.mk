@@ -11,9 +11,9 @@ CHECKS += check-smartpro-board
 #| script runs sppad, never brick-pad, on a Smart Pro, after it drives PD11 (GPIO 107), the pads'
 #| 5 V, high, a pin its device tree, as TrimUI's, gives to no node: no `led_power_gpio`, which the
 #| Brick's hands to the LED driver, and its LEDs held to 60 (`led_max_level`, TrimUI's limit); its
-#| centre light, LED 0, active low (`led_active_low`: each channel lights 255 less than its number,
-#| so it showed each colour's opposite), which the kernel's patch 0064 sends each channel 255 less,
-#| after the limit, on the frame and the per-channel files; the gauge's board file is its own
+#| centre light, LED 0, green first (`led_grb`: it showed green for red and red for green, and white
+#| for every colour when sent each channel 255 less), which the kernel's patch 0064 sends red and
+#| green traded, after the limit, on the frame and the per-channel files; the gauge's board file is its own
 #| (`board/smartpro/rootfs-overlay/etc/default/gauge`): its card folder, its 23 LEDs as four
 #| lights, the centre light at the bottom and each ring round a stick in three runs; its plastron
 #| flavor merges the Brick's fragments, the ports' part (`board/zyperos/ports.config`) with them;

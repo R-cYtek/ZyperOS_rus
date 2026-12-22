@@ -7,7 +7,7 @@ on a first start or after a system update the copy's line and bar sit under
 it for most of a minute ("Updating ZyperOS on this card", DESIGN.md 11.20).
 Beard's frames once kept the Z in Salt & Pepper's lime, which is 1.0:1 on
 Beard's ground: the Z all but vanished (Pixel 2, 1.1.1-test.3, 2026-11-26),
-though tools/genboot.py had long drawn it in accent-ink, lime's dark green,
+though design/tools/genboot.py had long drawn it in accent-ink, lime's dark green,
 as the README's light lockup is. frames-light.bin had not been made again
 since.
 
@@ -16,7 +16,7 @@ themes, the R36S's, the TrimUI Brick's and the Smart Pro's, whose splash-fb.c
 plays Salt & Pepper's only), takes the last frame, the lockup at rest, and at
 the middle of each letter's first stroke checks the color is the one
 tools/zyperdef.word_colors gives that theme, and that it keeps TEXT_ON's
-4.5:1 on the frame's own ground (tools/designdef.py: accent-ink on ground,
+4.5:1 on the frame's own ground (design/tools/designdef.py: accent-ink on ground,
 which is what the Z is in Beard). Standard library only: the frames are zlib
 bands (plastron/scripts/make-splash-frames.py).
 """
@@ -26,7 +26,7 @@ import sys
 import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "design", "tools"))
 import designdef as D   # noqa: E402
 import zyperdef as Z    # noqa: E402
 
@@ -46,6 +46,7 @@ FILES = (
     ("r36s/frames-light.bin", "light", "r36s"),
     ("r36s/frames.bin", "dark", "g350"),
     ("r36s/frames-light.bin", "light", "g350"),
+    ("r36s/frames.bin", "dark", "rg35xxsp"),
     ("frames-brick.bin", "dark", "brick"),
     ("frames-brick-light.bin", "light", "brick"),
     ("smartpro/frames.bin", "dark", "smartpro"),
@@ -92,7 +93,7 @@ def to_pixel(device, x, y):
     if device == "pixel2":       # 640x480, turned counter-clockwise onto 480x640
         lx, ly = x * 0.625, y * 0.625
         return ly, 639 - lx
-    if device in ("r36s", "g350"):  # 640x480 landscape
+    if device in ("r36s", "rg35xxsp", "g350"):  # 640x480 landscape, the Pixel 2's turned back
         return x * 0.625, y * 0.625
     if device == "smartpro":     # 960x720 in the middle of 1280x720
         return 160 + x * 0.9375, y * 0.9375
@@ -166,8 +167,8 @@ def main():
             if name == "frames-light.bin" and ch == "Z":
                 beard_z = c
             if max(abs(a - b) for a, b in zip(got[i], want[i])) > CLOSE:
-                fails.append("%s: the %s is #%s, not #%s (%s's, tools/zyperdef.word_colors);"
-                             " run tools/genboot.py%s and plastron/scripts/make-splash-frames.py again"
+                fails.append("%s: the %s is #%s, not #%s (%s's, design/tools/zyperdef.word_colors);"
+                             " run design/tools/genboot.py%s and plastron/scripts/make-splash-frames.py again"
                              % (name, ch, hexof(got[i]), hexof(want[i]), theme,
                                 " --light" if theme == "light" else ""))
             if c < NEED:

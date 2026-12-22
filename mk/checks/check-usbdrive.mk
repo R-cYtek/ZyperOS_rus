@@ -7,13 +7,19 @@ CHECKS += check-usbdrive
 #| (src/atlas.c), read as untrusted: a broken one refused (a missing glyph, a glyph taller than its
 #| slots, rects that overflow or are inverted, a huge picture), a row from the left or
 #| right-aligned, cut at its slot, the slot cleared first, and a layout that skipped the parser
-#| still drawing only inside its slot; bright.txt read as untrusted (rungs 1 to 255 going up, the
+#| still drawing only inside its slot; the page on a framebuffer (src/panel_fb.c, on two stand-in
+#| fb0s): a slot written again, the brightness bar and B's question each on the panel as they are
+#| written, never panned for where the display scans the page (the Brick's), panned once each where
+#| the panel shows a copy made at each pan (the Smart Pro's fb0, turned by the G2D, its rotate
+#| 0x300); bright.txt read as untrusted (rungs 1 to 255 going up, the
 #| level on them, the bar inside the picture); the handheld's buttons (src/drive.c drv_key):
 #| FUNCTION and volume step the rungs and stop at the ends, each rung said to the side lights as
 #| `level brightness RUNG TOP`, volume alone does nothing, B ejects at once unless the computer may
 #| still be copying (then it asks: A ejects, B keeps): a write in the last 5 s, more than 1 MB
 #| dirty, or the gadget's counters unreadable, which always asks; /proc/<pid>/io and
-#| /proc/meminfo's Dirty read as the kernel writes them; across the clock's wrap; the side lights'
+#| /proc/meminfo's Dirty read as the kernel writes them, and where the computer running it has
+#| one, its kernel's own /proc/self/io read and a 4 KB write seen in its wchar; across the
+#| clock's wrap; the side lights'
 #| line (src/drivestat.c dst_lights_line): each way's bytes a second over the last look alone, a
 #| way under 64 KB/s still, `move 0 0` once when both go still, a short look counted at its length,
 #| a counter that goes back; and the drive the gadget's one configuration while the card is the
@@ -32,7 +38,10 @@ CHECKS += check-usbdrive
 #| folder with configfs's rules faked (src/luns.c): lun.1 made before the function goes in c.1
 #| and removed after it left, then the function, its attributes (removable, read-write, FUA, the
 #| inquiry) then its file, a second card the kernel will not open leaving the system card alone,
-#| a games partition refused leaving nothing; the export's end only once both drives are ejected,
+#| a games partition refused leaving nothing; the drive's USB serial while it is a drive (Windows
+#| showed no disk for a second LUN without one): the NCM address's 12 hex digits in capitals, empty
+#| again after, a gadget's own serial left alone, none made from an address not as the kernel
+#| writes it or from none; the export's end only once both drives are ejected,
 #| either first; B taking both drives' media; and the card borrowed from cardslot
 #| (src/second.c): its state file as cardslot writes it, lent when mounted, ejected, unreadable or
 #| failed (never while read or checked, held, or with no card), "hold" and "release" written to a

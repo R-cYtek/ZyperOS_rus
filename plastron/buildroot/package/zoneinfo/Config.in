@@ -1,0 +1,13 @@
+config BR2_PACKAGE_ZONEINFO
+	bool "zoneinfo"
+	depends on !BR2_TARGET_TZ_INFO
+	help
+	  The time zone database, IANA's tzdata, every zone of it in
+	  /usr/share/zoneinfo, built and laid out as Buildroot's own
+	  tzdata package does (BR2_TARGET_TZ_INFO), at a newer release
+	  than this Buildroot's: a zone's rules change with its
+	  country's laws, so an old release keeps a clock an hour off
+	  where a law changed. /etc/localtime is Etc/UTC, as
+	  BR2_TARGET_LOCALTIME's default makes it; ZyperOS sets TZ itself.
+
+	  https://www.iana.org/time-zones

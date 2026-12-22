@@ -141,7 +141,7 @@ bool search_screen(app *a, int *shelf, int *game)
 	return picked;
 }
 
-/* All Games' own Search Games (DESIGN.md 11.84): the same keyboard and
+/* All Games' own Search Games (DESIGN.md 11.88): the same keyboard and
  * list over its games, each named with its own system as MENU's are;
  * true with the place picked in *place, for the shelf's cursor to land on
  * (the menu closes onto it, nothing starts) */

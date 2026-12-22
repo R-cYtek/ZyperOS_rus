@@ -69,7 +69,7 @@ for f in rtl8710bufw_SMIC rtl8710bufw_UMC; do
 		ok "external.mk installs rtlwifi/$f.bin (RTL8188GU)" ||
 		bad "external.mk does not add rtlwifi/$f.bin: an RTL8188GU (0bda:b711) finds no firmware"
 done
-for d in px2 r36s; do
+for d in px2 r36s g350; do
 	grep -qx 'BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX=y' plastron/buildroot/configs/${d}_defconfig &&
 		ok "${d}_defconfig turns on LINUX_FIRMWARE_RTL_81XX, which external.mk's two files hang on" ||
 		bad "${d}_defconfig lacks BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX=y: no RTL8188GU / RTL8188CUS firmware"
@@ -80,19 +80,19 @@ done
 #    plastron's package/aic8800 with the kernel's firmware loader, its USB
 #    firmware held to its sums there, and a usb_modeswitch config for the USB
 #    drive these adapters show first (a69c:5723 and the rest the driver's own
-#    rules eject), on in the two images whose USB port takes an adapter and
-#    in no other. Its one need of this config is cfg80211
+#    rules eject), on in the images whose USB port takes an adapter and in no
+#    other. Its one need of this config is cfg80211
 A=plastron/buildroot/package/aic8800/aic8800.mk
 case "$(sed -n 's/^CONFIG_CFG80211=//p' "$C")" in
 	m|y) ok "linux.config builds cfg80211, which aic8800_fdrv registers with" ;;
 	*) bad "$C lacks CONFIG_CFG80211: aic8800_fdrv cannot load" ;;
 esac
-for d in px2 r36s; do
+for d in px2 r36s g350; do
 	grep -qx 'BR2_PACKAGE_AIC8800=y' plastron/buildroot/configs/${d}_defconfig &&
 		ok "${d}_defconfig builds the AIC8800D80's driver and firmware (package/aic8800)" ||
 		bad "${d}_defconfig lacks BR2_PACKAGE_AIC8800=y: an AIC8800D80 adapter (a69c:8d80) gets no driver"
 done
-for d in brick smartpro g350 qemu; do
+for d in brick smartpro qemu; do
 	grep -q '^BR2_PACKAGE_AIC8800=y' plastron/buildroot/configs/${d}_defconfig &&
 		bad "${d}_defconfig turns on package/aic8800, for a board whose USB port takes no adapter" ||
 		ok "${d}_defconfig leaves package/aic8800 off"
@@ -114,6 +114,131 @@ if [ -f "$A" ]; then
 else
 	bad "no plastron/buildroot/package/aic8800: the AIC8800D80 USB adapters get no driver"
 fi
+
+# 5. Every USB Wi-Fi driver Linux 7.1.2 has, built or left out with its
+#    reason. A built one is a module in linux.config (a bool part of one,
+#    =y), and each firmware file it loads goes into the root: by a
+#    linux-firmware option both defconfigs turn on (an upper-case word,
+#    BR2_PACKAGE_LINUX_FIRMWARE_<word>) or by external.mk (a path). "-" is a
+#    driver that loads none. A left-out one stays out of linux.config, so
+#    this list and the kernel's agree. The list is 7.1.2's: a newer kernel
+#    may have new USB drivers (drivers/net/wireless, `depends on USB`), so
+#    this fails until the list is read again against it.
+X=plastron/buildroot/external.mk
+version=$(sed -n 's|^# Linux/arm64 \([0-9.]*\) Kernel Configuration$|\1|p' "$C")
+[ "$version" = 7.1.2 ] &&
+	ok "linux.config is Linux 7.1.2's, the kernel this list of USB Wi-Fi drivers was made from" ||
+	bad "linux.config is Linux ${version:-?}'s: read its drivers/net/wireless for new USB Wi-Fi drivers and update this list (tools/kernelconfig-check.sh, part 5)"
+xfiles=$(grep -v '^[[:space:]]*#' "$X" | grep -v '^[[:space:]]*LINUX_FIRMWARE_ALL_LICENSE_FILES' | tr ' \t\\' '\n\n\n')
+while read -r option firmware; do
+	case "$option" in ''|\#*) continue ;; esac
+	before=$fails
+	case "$(sed -n "s/^CONFIG_$option=//p" "$C")" in
+		m|y) ;;
+		*) bad "$C does not build CONFIG_$option (a USB Wi-Fi driver): set it in linux-px2.config and run make kernel-config in plastron/" ;;
+	esac
+	for fw in $firmware; do
+		case "$fw" in
+		-) ;;
+		*/*|*.*)
+			printf '%s\n' "$xfiles" | grep -qxF "$fw" ||
+				bad "external.mk does not install $fw: $option finds no firmware" ;;
+		*)
+			for d in px2 r36s g350; do
+				grep -qx "BR2_PACKAGE_LINUX_FIRMWARE_$fw=y" plastron/buildroot/configs/${d}_defconfig ||
+					bad "${d}_defconfig lacks BR2_PACKAGE_LINUX_FIRMWARE_$fw=y: $option finds no firmware"
+			done ;;
+		esac
+	done
+	[ "$fails" = "$before" ] && ok "$option built, its firmware: $firmware"
+done <<'EOF'
+# Realtek
+RTL8XXXU		RTL_81XX RTL_87XX rtlwifi/rtl8710bufw_SMIC.bin rtlwifi/rtl8710bufw_UMC.bin
+RTW88_8822BU	RTL_RTW88
+RTW88_8821CU	RTL_RTW88
+RTW88_8821AU	RTL_RTW88
+RTW88_8812AU	RTL_RTW88
+RTW88_8814AU	RTL_RTW88
+RTW88_8822CU	RTL_RTW88
+RTW88_8723DU	RTL_RTW88
+RTW89_8851BU	rtw89/rtw8851b_fw.bin
+RTW89_8852AU	rtw89/rtw8852a_fw.bin
+RTW89_8852BU	rtw89/rtw8852b_fw-1.bin
+RTW89_8852CU	rtw89/rtw8852c_fw-2.bin
+RTL8187		-
+RTL8192DU	rtlwifi/rtl8192dufw.bin
+# MediaTek
+MT7601U		MEDIATEK_MT7601U
+MT76x0U		MEDIATEK_MT7610E
+MT76x2U		MEDIATEK_MT76X2E
+MT7663U		mediatek/mt7663pr2h.bin mediatek/mt7663_n9_v3.bin
+MT7921U		MEDIATEK_MT7921
+MT7925U		MEDIATEK_MT7925
+# Ralink
+RT2800USB	RALINK_RT2XX
+RT2800USB_RT3573	RALINK_RT2XX
+RT2800USB_UNKNOWN	RALINK_RT2XX
+RT73USB		RALINK_RT73
+RT2500USB	-
+# Atheros
+ATH9K_HTC	ATHEROS_9271 ATHEROS_7010
+CARL9170	ATHEROS_9170
+AR5523		ar5523.bin
+ATH6KL_USB	ATHEROS_6004
+# Marvell
+MWIFIEX_USB	MWIFIEX_USB8797 MWIFIEX_USB8801 mrvl/usb8766_uapsta.bin mrvl/usbusb8997_combo_v4.bin
+LIBERTAS_USB	LIBERTAS_USB8388_V9
+# Redpine
+RSI_USB		REDPINE_RS9113 REDPINE_RS9116
+# Broadcom
+BRCMFMAC_USB	brcm/brcmfmac43143.bin brcm/brcmfmac43236b.bin brcm/brcmfmac43242a.bin brcm/brcmfmac43569.bin brcm/brcmfmac4373.bin
+EOF
+while read -r option reason; do
+	case "$option" in ''|\#*) continue ;; esac
+	case "$(sed -n "s/^CONFIG_$option=//p" "$C")" in
+		m|y) bad "linux.config builds CONFIG_$option, which this check lists as left out ($reason): move it to the built list with its firmware" ;;
+		*) ok "linux.config leaves out $option: $reason" ;;
+	esac
+done <<'EOF'
+RTL8192CU	rtl8xxxu (RTL8XXXU_UNTESTED) claims its chips' ids, and two drivers on one id leave the choice to load order
+LIBERTAS_THINFIRM_USB	it claims the same two 88W8388 ids as libertas's usb8xxx (LIBERTAS_USB), for another firmware
+ATH10K_USB	upstream calls it unfinished work that will not fully work
+P54_USB	linux-firmware has no firmware for it (isl3886usb, isl3887usb)
+AT76C50X_USB	linux-firmware has no firmware for it (atmel_at76c50x-*.bin)
+ZD1211RW	linux-firmware has no firmware for it (zd1211/, a separate project's)
+PLFXLC	a LiFi (light) adapter, not a Wi-Fi radio
+EOF
+
+# 4. The chip's own id: each handheld's place on its USB cable (ZyperOS's
+#    src/cableid.h) comes from the RK3326's OTP, read through the kernel's
+#    nvmem driver in /sys/bus/nvmem, since U-Boot's serial-number is one
+#    value on every unit. So the RK3326 kernel (the Pixel 2's config, the
+#    R36S's and the G350's with their fragments) builds the OTP's driver and
+#    nvmem's sysfs, keeps the PX30S read protocol for the RK3326S (the Pixel
+#    2's chip), and no board's device tree or overlay turns the OTP off.
+for symbol in NVMEM NVMEM_SYSFS NVMEM_ROCKCHIP_OTP; do
+	if [ "$(sed -n "s/^CONFIG_$symbol=//p" "$C")" != y ]; then
+		bad "linux.config does not build CONFIG_$symbol in: the cable's address needs the RK3326's OTP id (src/cableid.h)"
+		continue
+	fi
+	off=$(grep -l -E "^# CONFIG_$symbol is not set|^CONFIG_$symbol=[nm]" \
+		plastron/buildroot/board/r36s/linux-r36s.fragment plastron/buildroot/board/g350/linux-g350.fragment)
+	[ -z "$off" ] && ok "CONFIG_$symbol=y for the Pixel 2, the R36S and the G350 (the chip's id for the cable)" ||
+		bad "$off turns CONFIG_$symbol off: the cable's address needs the RK3326's OTP id (src/cableid.h)"
+done
+ls $P/patches/linux/*-px30s-otp-read-protocol.patch > /dev/null 2>&1 &&
+	ok "the kernel reads the RK3326S's OTP with its own protocol (px30s-otp-read-protocol.patch)" ||
+	bad "no px30s-otp-read-protocol.patch in $P/patches/linux: the Pixel 2's RK3326S OTP reads wrong without it"
+otpoff=
+for f in $P/dts/*.dts* plastron/buildroot/board/r36s/dts/*.dts* plastron/buildroot/board/g350/dts/*.dts* \
+	plastron/buildroot/board/r36s/overlays/*.dts plastron/buildroot/board/g350/overlays/*.dts; do
+	[ -f "$f" ] || continue
+	# The node's block on one line: &otp { ... status = "disabled"; ... }
+	tr '\n' ' ' < "$f" | grep -q -E '(&otp|otp: nvmem@[0-9a-f]+)[[:space:]]*\{[^}]*status[[:space:]]*=[[:space:]]*"disabled"' &&
+		otpoff="${otpoff:+$otpoff }$f"
+done
+[ -z "$otpoff" ] && ok "no RK3326 board's device tree or overlay turns the OTP off" ||
+	bad "$otpoff turns the OTP off: the cable's address needs the chip's id (src/cableid.h)"
 
 echo "kernel-config: $fails failed"
 [ "$fails" = 0 ]

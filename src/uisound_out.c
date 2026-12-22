@@ -20,8 +20,10 @@
  * instead, so the host build is heard too. */
 #include "uisound.h"
 
+#include "boost.h"
 #include "fileio.h"
 #include "pcm_share.h"
+#include "platform.h"
 
 #include <SDL.h>
 #include <stdio.h>
@@ -55,6 +57,7 @@ static struct {
 	char        dir[512];
 	int16_t    *pcm[DS_VOICES][DS_SOUNDS];
 	int         frames[DS_VOICES][DS_SOUNDS];
+	int         peak[DS_VOICES][DS_SOUNDS];   /* the loudest sample, for uisound_pop */
 	int         setting;
 	uis_voice   v[UIS_VOICES];
 	int         nv;
@@ -112,15 +115,21 @@ static void load(void)
 	for (v = 0; v < DS_VOICES; v++)
 		for (s = 0; s < DS_SOUNDS; s++) {
 			int16_t *pcm;
-			int n;
+			int n, i, peak = 0;
 
 			snprintf(path, sizeof path, "%s/%s/%s.wav", g.dir, DS_VOICE_ID[v],
 			         DS_SOUND_ID[s]);
 			pcm = read_wav(path, &n);
 			if (!pcm) missing++;
+			for (i = 0; pcm && i < n; i++) {
+				const int a = pcm[i] < 0 ? -pcm[i] : pcm[i];
+
+				if (a > peak) peak = a;
+			}
 			SDL_LockMutex(g.lock);
 			g.pcm[v][s] = pcm;
 			g.frames[v][s] = n;
+			g.peak[v][s] = peak;
 			SDL_UnlockMutex(g.lock);
 		}
 	if (missing)
@@ -205,6 +214,19 @@ static int player(void *unused)
 
 /* ---- the main thread's side ------------------------------------------------------ */
 
+/* The volume's pop in a game is Diatom's to mix into the game's own sound
+ * (src/boost.h, uisound_level_pop): it is told the file of the voice's move,
+ * or none under Off, whenever the voice or the folder changes */
+static void pop_tell(void)
+{
+	char path[640] = "";
+
+	if (g.dir[0] && uisound_level_pop(g.setting).level > 0.0f)
+		snprintf(path, sizeof path, "%s/%s/%s.wav", g.dir, DS_VOICE_ID[g.setting],
+		         DS_SOUND_ID[DS_SOUND_MOVE]);
+	plat_resident_pop(path);
+}
+
 void uisound_init(const char *dir)
 {
 	if (g.thread) return;
@@ -213,6 +235,7 @@ void uisound_init(const char *dir)
 		fprintf(stderr, "uisound: %s\n", SDL_GetError());
 #endif
 	snprintf(g.dir, sizeof g.dir, "%s", dir);
+	pop_tell();
 	g.lock = SDL_CreateMutex();
 	g.wake = SDL_CreateCond();
 	if (!g.lock || !g.wake ||
@@ -246,10 +269,14 @@ void uisound_quit(void)
 void uisound_set(int setting)
 {
 	if (setting < 0 || setting > UIS_OFF) setting = DS_VOICE_DEFAULT;
-	if (!g.lock) { g.setting = setting; return; }
-	SDL_LockMutex(g.lock);
-	g.setting = setting;
-	SDL_UnlockMutex(g.lock);
+	if (!g.lock) {
+		g.setting = setting;
+	} else {
+		SDL_LockMutex(g.lock);
+		g.setting = setting;
+		SDL_UnlockMutex(g.lock);
+	}
+	pop_tell();
 }
 
 int uisound_setting(void)
@@ -283,6 +310,17 @@ void uisound_cue(uis_cue c)
 void uisound_play(ds_sound s)
 {
 	uisound_cue((uis_cue){ s, 1.0f });
+}
+
+void uisound_pop(int db)
+{
+	uis_cue c = uisound_level_pop(g.setting);
+
+	if (!g.thread || c.level <= 0.0f) return;
+	SDL_LockMutex(g.lock);
+	if (g.setting < DS_VOICES) c.level *= boost_pop_scale(db, g.peak[g.setting][c.sound]);
+	SDL_UnlockMutex(g.lock);
+	uisound_cue(c);
 }
 
 void uisound_route(const char *device, bool left, bool right)

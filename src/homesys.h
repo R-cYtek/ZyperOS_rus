@@ -37,7 +37,7 @@
 /* Screenshots (src/shotname.h, DESIGN.md 11.68): the Screenshot hotkey's
  * pictures, after Collections, once the card has one */
 #define HOMESYS_SHOT    "SHOT"
-/* All Games (DESIGN.md 11.84): every game on the card in one shelf, after
+/* All Games (DESIGN.md 11.88): every game on the card in one shelf, after
  * the other groups. The one shelf that is Off as it ships (my ask,
  * 2026-12-12: "Off by default"), so it is never in home.hidden, whose
  * tags are the ones turned OFF: its switch is a word of its own,

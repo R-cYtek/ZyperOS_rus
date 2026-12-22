@@ -15,6 +15,7 @@
 #include "keyhints_draw.h"
 #include "p2panel.h"
 #include "platform.h"
+#include "tourdevice.h"   /* the handheld, and the friend's phone or computer */
 #include "ui.h"
 
 /* The panel's air and its gaps, on the grid. The code is 9 units a module:
@@ -42,7 +43,6 @@
  * each side of its word (less, then **meta** type, where a language's words
  * are long), and the tick of the one in force after its word */
 #define P2P_CH_H      (8 * DS_GRID)
-#define P2P_CH_TOP    (P2P_PAD - DS_GRID / 2)
 #define P2P_CH_GAP    (2 * DS_GRID)
 #define P2P_CH_AIR    (3 * DS_GRID + DS_GRID / 2)
 #define P2P_CH_AIR_MIN (2 * DS_GRID)
@@ -62,7 +62,7 @@ typedef struct {
 	int      naddr;
 	/* With no code, the column's sentence and the small one under it */
 	char     big[P2P_COL_LINES][LB_LINE], small[P2P_COL_LINES][LB_LINE];
-	int      nbig, nsmall, small_y;
+	int      nbig, nsmall, big_y, small_y;
 	/* The choices: each slab's x (from the panel's left) and width, in
 	 * the type and with the air that fit */
 	int      ch_x[P2PANEL_CHOICES], ch_w[P2PANEL_CHOICES];
@@ -70,10 +70,13 @@ typedef struct {
 	int      ch_tick;
 } p2p_geom;
 
-/* The choices' slabs, side by side and centered in `inner`: each word with
- * P2P_CH_AIR each side and the tick after the one in force, in **menu**;
- * where that is too wide, the air less down to P2P_CH_AIR_MIN, then the
- * words in **meta** with the tick to match */
+/* The choices' slabs, side by side across the panel's inner width, so the
+ * row's ends are the rule's, the line's and the body's: each word with
+ * P2P_CH_AIR each side at least and the tick after the one in force, in
+ * **menu**; where that is too wide, the air less down to P2P_CH_AIR_MIN,
+ * then the words in **meta** with the tick to match. The row's room left
+ * over goes to the slabs: all one width where every word fits that width,
+ * else to each the same more */
 static void choices_geom(const p2panel *p, int w, p2p_geom *g)
 {
 	static const ui_font_role roles[2] = { UI_F_MENU, UI_F_META };
@@ -100,14 +103,23 @@ static void choices_geom(const p2panel *p, int w, p2p_geom *g)
 	if (air < 0) air = 0;
 	{
 		TTF_Font *f = ui_font(g->ch_role);
-		int total = 0;
+		const int room = inner - (p->nchoice - 1) * P2P_CH_GAP, even = room / p->nchoice;
+		int total = 0, widest = 0, more;
 
 		for (i = 0; i < p->nchoice; i++) {
 			g->ch_w[i] = ui_text_width(f, p->choice[i] ? p->choice[i] : "") + 2 * air +
 			             (i == p->chosen ? g->ch_tick + P2P_CH_TICK_GAP : 0);
-			total += g->ch_w[i] + (i ? P2P_CH_GAP : 0);
+			total += g->ch_w[i];
+			if (g->ch_w[i] > widest) widest = g->ch_w[i];
 		}
-		x = (w - total) / 2;
+		more = room > total ? (room - total) / p->nchoice : 0;
+		for (i = 0; i < p->nchoice; i++)
+			g->ch_w[i] = widest <= even ? even : g->ch_w[i] + more;
+		/* What the division leaves goes to the last, so the row ends where
+		 * the rule does */
+		for (i = 0, total = 0; i < p->nchoice; i++) total += g->ch_w[i];
+		if (total < room) g->ch_w[p->nchoice - 1] += room - total;
+		x = P2P_PAD;
 		for (i = 0; i < p->nchoice; i++) {
 			g->ch_x[i] = x;
 			x += g->ch_w[i] + P2P_CH_GAP;
@@ -134,12 +146,15 @@ static void geom(const p2panel *p, p2p_geom *g)
 	g->who_step = line * 3 / 2;
 	choices_geom(p, g->panel.w, g);
 
-	/* Offsets from the panel's top first */
+	/* Offsets from the panel's top first: the choices' row (or the
+	 * heading) as far in from the top as the body is from the sides */
 	g->head_y = P2P_PAD;
-	g->rule_y = g->head_y + ui_font_line(UI_F_LABEL) + P2P_GAP;
-	g->how_y = y = g->rule_y + DS_RULE + P2P_GAP;
+	g->rule_y = g->head_y + (p->nchoice > 0 ? P2P_CH_H : ui_font_line(UI_F_LABEL)) + P2P_GAP;
+	y = g->rule_y + DS_RULE + P2P_GAP;
 	/* Room for the line's two, whatever it says, so nothing under it moves
-	 * as the cursor goes from a choice to the next */
+	 * as the cursor goes from a choice to the next; a line of one in the
+	 * middle of that room, as far from the rule as from the body */
+	g->how_y = y + (P2P_HOW_LINES - (g->nhow ? g->nhow : P2P_HOW_LINES)) * line / 2;
 	y += P2P_HOW_LINES * line + P2P_GAP;
 	g->side = g->code ? hotpanel_code_side(p->qr, P2P_MODULE) : P2P_SIDE;
 	g->code_y = y;
@@ -172,8 +187,15 @@ static void geom(const p2panel *p, p2p_geom *g)
 		          ? ui_balance_lines(ui_font(UI_F_META), p->col_small, g->room, P2P_COL_LINES, g->small)
 		          : 0;
 		if (g->nsmall > 1) ui_fit_drawn(p->col_small);
+		g->big_y = y;
 		g->small_y = y + g->nbig * menu + (g->nbig ? P2P_GAP : 0);
 		col_h = g->small_y + g->nsmall * meta - y + (p->nwho ? P2P_GAP + p->nwho * g->who_step : 0);
+		/* With no players under them, the two sentences in the middle of
+		 * the picture's height, so the column and the tile share one middle */
+		if (!p->nwho && col_h < g->side) {
+			g->big_y += (g->side - col_h) / 2;
+			g->small_y += (g->side - col_h) / 2;
+		}
 	}
 	body_h = g->side > col_h ? g->side : col_h;
 	g->who_y = y + body_h - p->nwho * g->who_step;
@@ -194,6 +216,7 @@ static void geom(const p2panel *p, p2p_geom *g)
 	g->net_y += g->panel.y;
 	g->pass_y += g->panel.y;
 	g->addr_y += g->panel.y;
+	g->big_y += g->panel.y;
 	g->small_y += g->panel.y;
 	g->who_y += g->panel.y;
 	g->rule2_y += g->panel.y;
@@ -228,45 +251,35 @@ static void entry(SDL_Renderer *r, int x, int y, int room, const char *what, con
 
 /* ---- the pictures in the code's place ------------------------------------
  *
- * Drawn in the theme's own tones, no one's art: a handheld (its body in
- * **surface** framed in **edge**, its screen, its d-pad and two buttons),
- * "1P" and "2P" over it, each in **accent-ink** when that player is played
- * and **text-dim** when not; for Same Buttons a curve from one to the
- * other; for a friend's way a phone beside a smaller handheld, or on the
- * cable its cord, its plug and the USB mark. In the lab's units (a 240 by
- * 200 box), centered in the
- * tile. */
+ * The handheld this runs on as the tutorial and the Controls tab draw it
+ * (src/tourdevice.h, its own model), and beside it who plays player 2 in
+ * the same art: a friend's phone, or on the cable a computer (td_peer).
+ * Over each, on one row over them, its tag, "1P" and "2P" in
+ * **accent-ink** when that player is played and **text-dim** when not; for
+ * Same Buttons both tags over the one handheld and a curve from one to the
+ * other. Between the handheld and the friend's device, the way they meet,
+ * as it is: the Wi-Fi mark for a phone (on the network the handheld has
+ * joined, or on the handheld's own Wi-Fi), the USB cable's cord from the
+ * handheld's foot to the computer with the USB mark over it. With nothing
+ * to start it over, the phone's screen is dark and the mark and its tag in
+ * **text-dim**. The devices stand on one line, the tags and the devices
+ * together in the middle of the tile, as large as the tile lets them, the friend's as tall as the
+ * handheld (at their real sizes a phone is twice a Pixel 2's height). */
 
-static void pic_rect(SDL_Renderer *r, float x, float y, float w, float h, float rad, SDL_Color c)
+/* The tile's air round the drawing, the tags' row and the gap under it, the
+ * room the mark between the two devices takes, how far each is turned
+ * toward the other and how far both are tilted back */
+#define PIC_AIR    (3 * DS_GRID)
+#define PIC_LINK   (8 * DS_GRID)
+#define PIC_MARK   (5 * DS_GRID)
+#define PIC_TURN   18.0f
+#define PIC_TILT   8.0f
+
+static td_keep g_hand;
+
+void p2panel_free(void)
 {
-	SDL_Rect q = { (int)(x + 0.5f), (int)(y + 0.5f), (int)(w + 0.5f), (int)(h + 0.5f) };
-
-	ui_round_rect(r, &q, (int)(rad + 0.5f), c);
-}
-
-/* A slab of `fill` in a frame of `edge` three units wide */
-static void pic_frame(SDL_Renderer *r, float x, float y, float w, float h, float rad,
-                      SDL_Color fill, SDL_Color edge)
-{
-	pic_rect(r, x, y, w, h, rad, edge);
-	pic_rect(r, x + 3, y + 3, w - 6, h - 6, rad > 3 ? rad - 3 : 0, fill);
-}
-
-/* The handheld, `w` wide at (x, y): a body as wide as 0.62 of it tall */
-static void pic_handheld(SDL_Renderer *r, float x, float y, float w, SDL_Color screen)
-{
-	const ds_theme *t = theme();
-	SDL_Color soft = ui_col(t->text_soft, 255);
-	float u = w / 100.0f;
-
-	pic_frame(r, x, y, w, w * 0.62f, 10 * u, ui_col(t->surface, 255), ui_col(t->edge, 255));
-	pic_rect(r, x + 22 * u, y + 7 * u, 56 * u, 36 * u, 2 * u, screen);
-	/* The d-pad, a cross */
-	pic_rect(r, x + 8 * u, y + 26 * u, 12 * u, 4 * u, 1, soft);
-	pic_rect(r, x + 12 * u, y + 22 * u, 4 * u, 12 * u, 1, soft);
-	/* Two buttons */
-	pic_rect(r, x + 83 * u, y + 27 * u, 6 * u, 6 * u, 3 * u, soft);
-	pic_rect(r, x + 89 * u, y + 21 * u, 6 * u, 6 * u, 3 * u, soft);
+	td_keep_free(&g_hand);
 }
 
 /* A player's tag, its middle at (cx, cy) */
@@ -279,9 +292,9 @@ static void pic_tag(SDL_Renderer *r, const char *tag, float cx, float cy, bool l
 }
 
 /* Dots along a quadratic curve from p0 over c to p1, `d` across, every
- * `step` of t; a dash's gap when `gap` */
+ * `step` of t */
 static void pic_curve(SDL_Renderer *r, float x0, float y0, float cx, float cy, float x1, float y1,
-                      float d, int steps, bool gap, SDL_Color col)
+                      float d, int steps, SDL_Color col)
 {
 	int i;
 
@@ -289,63 +302,120 @@ static void pic_curve(SDL_Renderer *r, float x0, float y0, float cx, float cy, f
 		float t = (float)i / (float)steps, m = 1.0f - t;
 		float x = m * m * x0 + 2 * m * t * cx + t * t * x1;
 		float y = m * m * y0 + 2 * m * t * cy + t * t * y1;
+		SDL_Rect q = { (int)(x - d / 2 + 0.5f), (int)(y - d / 2 + 0.5f), (int)(d + 0.5f), (int)(d + 0.5f) };
 
-		if (gap && (i / 3) % 2) continue;
-		pic_rect(r, x - d / 2, y - d / 2, d, d, d / 2, col);
+		ui_round_rect(r, &q, (int)(d / 2 + 0.5f), col);
 	}
 }
 
 static void pic_draw(SDL_Renderer *r, int tx, int ty, int side, p2pic pic, bool dim)
 {
 	const ds_theme *t = theme();
-	const SDL_Color screen = ui_col(t->text, 217);
-	const SDL_Color lit = ui_col(t->accent_ink, 255), quiet = ui_col(t->text_dim, 255);
-	/* The lab's 240 by 200 box, centered */
-	const float k = (float)side / (float)P2P_SIDE, ox = tx + (side - 240 * k) / 2,
-	            oy = ty + (side - 200 * k) / 2;
+	const td_model *m = plat_profile()->model;
+	const bool peer = pic == P2PIC_PHONE || pic == P2PIC_CABLE;
+	const SDL_Color way = ui_col(dim ? t->text_dim : t->text_soft, 255), lit = ui_col(t->accent_ink, 255);
+	const int line = ui_font_line(UI_F_META);
+	/* The room the tags' row and the devices under it take, a step apart */
+	const float zx = (float)(tx + PIC_AIR), zw = (float)(side - 2 * PIC_AIR);
+	const float zh = (float)(side - 2 * PIC_AIR - line - 2 * DS_GRID);
 	SDL_Rect tile = { tx, ty, side, side };
+	SDL_FRect hb = { 0, 0, 0, 0 }, pb = { 0, 0, 0, 0 };
+	td_pose hp;
+	td_peer o;
+	float s, gap, total, h, base, hx, tag_y, px = 0.0f;
 
 	ui_round_rect(r, &tile, DS_RADIUS_ROW, ui_col(t->raised, 255));
-	if (pic == P2PIC_OFF || pic == P2PIC_SAME) {
-		pic_handheld(r, ox + 50 * k, oy + 80 * k, 140 * k, screen);
-		pic_tag(r, "1P", ox + 70 * k, oy + 52 * k, true);
-		pic_tag(r, "2P", ox + 170 * k, oy + 52 * k, pic == P2PIC_SAME);
-		/* Same Buttons: the one pad reaches player 2 too */
-		if (pic == P2PIC_SAME)
-			pic_curve(r, ox + 92 * k, oy + 50 * k, ox + 120 * k, oy + 30 * k, ox + 148 * k,
-			          oy + 50 * k, 4 * k, 24, false, lit);
-	} else if (pic == P2PIC_PHONE || pic == P2PIC_CABLE) {
-		const SDL_Color way = dim ? quiet : ui_col(t->text_soft, 255);
-
-		pic_handheld(r, ox + 18 * k, oy + 90 * k, 120 * k, screen);
-		pic_tag(r, "1P", ox + 40 * k, oy + 66 * k, true);
-		if (pic == P2PIC_PHONE) {
-			pic_frame(r, ox + 160 * k, oy + 50 * k, 64 * k, 120 * k, 12 * k,
-			          ui_col(t->surface, 255), ui_col(t->edge, 255));
-			pic_rect(r, ox + 168 * k, oy + 62 * k, 48 * k, 44 * k, 3 * k, dim ? quiet : screen);
-			pic_rect(r, ox + 174 * k, oy + 130 * k, 18 * k, 6 * k, 1, way);
-			pic_rect(r, ox + 180 * k, oy + 124 * k, 6 * k, 18 * k, 1, way);
-			pic_rect(r, ox + 201 * k, oy + 123 * k, 10 * k, 10 * k, 5 * k, way);
-			pic_rect(r, ox + 209 * k, oy + 135 * k, 10 * k, 10 * k, 5 * k, way);
-		} else {
-			/* The USB cable: a cord from the handheld to its plug and the
-			 * USB mark over it, the way and not what is on its other end,
-			 * which the handheld cannot tell (a computer, or a phone on a
-			 * USB-C-to-A adapter) */
-			pic_curve(r, ox + 138 * k, oy + 134 * k, ox + 172 * k, oy + 172 * k, ox + 192 * k,
-			          oy + 118 * k, 5 * k, 48, false, way);
-			pic_frame(r, ox + 180 * k, oy + 88 * k, 24 * k, 32 * k, 4 * k,
-			          ui_col(t->surface, 255), ui_col(t->edge, 255));
-			pic_rect(r, ox + 185 * k, oy + 76 * k, 14 * k, 13 * k, 2 * k, way);
-			ui_glyph_draw(r, UI_GLYPH_USB, (int)(ox + 192 * k + 0.5f), (int)(oy + 54 * k + 0.5f),
-			              (int)(38 * k + 0.5f), way);
+	/* Each measured at one unit a millimetre about (0, 0), then sized and
+	 * placed: its reach grows with its size about its middle */
+	memset(&hp, 0, sizeof hp);
+	hp.model = m;
+	hp.scale = 1.0f;
+	hp.deg = peer ? -PIC_TURN : (m ? m->front.deg : 0.0f);
+	hp.pitch = PIC_TILT;
+	hp.op = 1.0f;
+	if (m) td_bounds(&hp, &hb);
+	if (hb.w <= 0.0f || hb.h <= 0.0f) hb = (SDL_FRect){ 0, 0, 0, 0 };
+	memset(&o, 0, sizeof o);
+	if (peer) {
+		o.kind = pic == P2PIC_CABLE ? TD_PEER_LAPTOP : TD_PEER_PHONE;
+		o.scale = 1.0f;
+		o.deg = PIC_TURN;
+		o.pitch = o.kind == TD_PEER_LAPTOP ? 2.0f * PIC_TILT : PIC_TILT;
+		o.on = !dim;
+		td_peer_bounds(&o, &pb);
+		/* As tall as the handheld, standing beside it (at their real
+		 * sizes a phone is twice a Pixel 2's height), a laptop, wider, at
+		 * three quarters of it */
+		if (pb.h > 0.0f && hb.h > 0.0f) {
+			o.scale = hb.h / pb.h * (o.kind == TD_PEER_LAPTOP ? 0.75f : 1.0f);
+			td_peer_bounds(&o, &pb);
 		}
-		pic_tag(r, "2P", ox + 192 * k, oy + 24 * k, !dim);
-		/* The phone's way between them, a dashed curve (the cable's is its
-		 * cord) */
-		if (pic == P2PIC_PHONE)
-			pic_curve(r, ox + 142 * k, oy + 150 * k, ox + 156 * k, oy + 126 * k, ox + 150 * k,
-			          oy + 102 * k, 3 * k, 24, true, quiet);
+	}
+	gap = peer ? (float)PIC_LINK : 0.0f;
+	total = hb.w + pb.w;
+	h = hb.h > pb.h ? hb.h : pb.h;
+	if (total <= 0.0f || h <= 0.0f) return;
+	/* With one handheld its two tags stand over its two sides, half of
+	 * each past them: the room for those halves comes off its width */
+	if (!peer) {
+		TTF_Font *f = ui_font(UI_F_META);
+		const int w1 = ui_text_width(f, "1P"), w2 = ui_text_width(f, "2P");
+
+		s = (zw - (float)(w1 > w2 ? w1 : w2)) / total;
+	} else {
+		s = (zw - gap) / total;
+	}
+	if (zh / h < s) s = zh / h;
+	/* The tags, a row over the devices, and the line the devices stand on:
+	 * the whole in the middle of the tile */
+	tag_y = (float)ty + ((float)side - (line + 2 * DS_GRID + s * h)) / 2.0f + line / 2.0f;
+	base = tag_y + line / 2.0f + 2 * DS_GRID + s * h;
+	hx = zx + (zw - (s * total + gap)) / 2.0f;
+	hp.scale = s;
+	hp.cx = hx - s * hb.x;
+	hp.cy = base - s * (hb.y + hb.h);
+	if (m) {
+		g_hand.box = tile;
+		td_make(r, &g_hand, &hp);
+		td_draw(r, &g_hand, &hp);
+	}
+	if (peer) {
+		px = hx + s * hb.w + gap;
+		o.scale *= s;
+		o.cx = px - s * pb.x;
+		o.cy = base - s * (pb.y + pb.h);
+		td_peer_draw(r, &o);
+	}
+	if (!peer) {
+		/* Both tags over the one handheld, over its two sides; Same
+		 * Buttons' curve from one to the other */
+		const float mid = hx + s * hb.w / 2.0f, q = s * hb.w / 2.0f;
+		const int tw = ui_text_width(ui_font(UI_F_META), "2P");
+
+		pic_tag(r, "1P", mid - q, tag_y, true);
+		pic_tag(r, "2P", mid + q, tag_y, pic == P2PIC_SAME);
+		if (pic == P2PIC_SAME)
+			pic_curve(r, mid - q + tw / 2 + DS_GRID, tag_y, mid, tag_y - 2 * DS_GRID,
+			          mid + q - tw / 2 - DS_GRID, tag_y, 4.0f, 32, lit);
+		return;
+	}
+	pic_tag(r, "1P", hx + s * hb.w / 2.0f, tag_y, true);
+	pic_tag(r, "2P", px + s * pb.w / 2.0f, tag_y, !dim);
+	{
+		/* The way between them, at the middle of the lower one's height */
+		const float low = s * (hb.h < pb.h ? hb.h : pb.h), mx = hx + s * hb.w + gap / 2.0f;
+		const float my = base - low / 2.0f;
+
+		if (pic == P2PIC_CABLE) {
+			/* The cord from the handheld's foot, under the gap, into the
+			 * computer's side; the USB mark over it */
+			const float x0 = hx + s * hb.w / 2.0f, x1 = px + DS_GRID;
+
+			pic_curve(r, x0, base, mx, base + 3 * DS_GRID, x1, base - DS_GRID, 4.0f, 48, way);
+			ui_glyph_draw(r, UI_GLYPH_USB, (int)(mx + 0.5f), (int)(my + 0.5f), PIC_MARK, way);
+		} else {
+			ui_glyph_draw(r, UI_GLYPH_WIFI, (int)(mx + 0.5f), (int)(my + 0.5f), PIC_MARK, way);
+		}
 	}
 }
 
@@ -358,7 +428,7 @@ static void choices_draw(SDL_Renderer *r, const p2panel *p, const p2p_geom *g)
 {
 	const ds_theme *t = theme();
 	TTF_Font *f = ui_font(g->ch_role);
-	const int top = g->panel.y + P2P_CH_TOP, line = ui_font_line(g->ch_role);
+	const int top = g->panel.y + P2P_PAD, line = ui_font_line(g->ch_role);
 	float fx, fw;
 	int i;
 
@@ -454,7 +524,7 @@ void p2panel_draw(SDL_Renderer *r, const p2panel *p, bool lift)
 		if (p->pic != P2PIC_NONE) pic_draw(r, x0, g.code_y, g.side, p->pic, p->pic_dim);
 		for (i = 0; i < g.nbig; i++)
 			ui_text(r, ui_font(UI_F_MENU), g.big[i], g.col_x,
-			        ui_line_y(UI_F_MENU, g.code_y + i * ui_font_line(UI_F_MENU)), -1, UI_TEXT);
+			        ui_line_y(UI_F_MENU, g.big_y + i * ui_font_line(UI_F_MENU)), -1, UI_TEXT);
 		if (g.nbig > 1) ui_fit_drawn(p->col_big);
 		for (i = 0; i < g.nsmall; i++)
 			ui_text(r, ui_font(UI_F_META), g.small[i], g.col_x,

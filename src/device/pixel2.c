@@ -100,6 +100,25 @@
 #ifndef RK_WIFI_CHIP
 #define RK_WIFI_CHIP     0
 #endif
+/* The USB cable's gadget, by the configfs folder its board's start script
+ * makes, whose UDC file binds it: the Pixel 2's S40usbgadget makes "px2"
+ * (board/px2), and the R36S's and the G350's run that script. A board on
+ * another root names the one its script makes (src/device/smartpros.c). */
+#ifndef RK_GADGET
+#define RK_GADGET        "/sys/kernel/config/usb_gadget/px2"
+#endif
+/* The USB cable's link's one owner, where its board has one (RK_LINK_OWNER,
+ * its folder): plastron's usbrole, whose /etc/default/usbrole names the
+ * gadget (LINK_GADGET), the only writer of its UDC file and of the
+ * controller's soft_connect. It follows the cable's power, binds the gadget
+ * at each power-in for a computer to configure, and lets go of a charger's
+ * (src/linkowner.h), as on the TrimUI Brick and Smart Pro
+ * (src/device/brick.c): what is on the port is its word. Left out, the
+ * launcher binds the gadget itself and the port's PHY says what is on it:
+ * the Pixel 2's and the R36S's. A board whose port says nothing of its own
+ * names it (src/device/smartpros.c), and so does one whose port's role
+ * usbrole changes on demand (src/device/g350.c). File Transfer's way is
+ * another fact, the board's Wi-Fi (RK_WIFI_CHIP, plat_cable_way). */
 
 #include <dirent.h>
 #include <errno.h>
@@ -136,8 +155,11 @@ const char *P_FONT = "/mnt/SDCARD/ZyperOS/menu.ttf";
 /* theme.txt on the card's boot partition, PX2BOOT, the FAT one U-Boot reads
  * boot.scr and bootstate.txt from (src/boottheme.h). Mounted for the write
  * and let go: nothing else keeps it mounted, and System Update mounts it the
- * same way (update/slots.c). Written whole under another name and renamed
- * over, so a cut write leaves the old file, which boot.scr reads as it was.
+ * same way (update/slots.c); on a board that keeps it mounted read-only
+ * (the Smart Pro S's /boot), made writable there for the write and
+ * read-only again, as the Brick's. Written whole under another name and
+ * renamed over, so a cut write leaves the old file, which boot.scr reads as
+ * it was.
  *
  * A step that fails says which and why (its errno) before the caller's own
  * line. On the R36S the first write of a start worked and every later one
@@ -170,6 +192,26 @@ static void boot_theme_let_go(void)
 	else fprintf(stderr, "boot theme: %s detached, let go of when its user is done\n", BOOT_MOUNT);
 }
 
+/* Where dev is mounted read-only by another (the Smart Pro S's /boot, which
+ * plastron's init.d/smartpros mounts for good, read-only, for the closed
+ * files), into dir: false when it is not, or not read-only. A writer
+ * reuses another's mount only then (src/bootmount.h): a second mount of
+ * the partition beside it is "Device or resource busy" (EBUSY), and every
+ * boot theme write of a Smart Pro S failed so (try.8, 2026-12-15). */
+static bool boot_theme_ro_elsewhere(const char *dev, char *dir, size_t n)
+{
+	static char text[16384];
+	FILE *f = fopen("/proc/mounts", "r");
+	size_t got;
+	int ro = 0;
+
+	if (!f) return false;
+	got = fread(text, 1, sizeof text - 1, f);
+	fclose(f);
+	text[got] = '\0';
+	return bootmount_find(text, dev, NULL, dir, n, &ro) && ro && strcmp(dir, BOOT_MOUNT) != 0;
+}
+
 /* Whether BOOT_MOUNT is still a mount point (a let-go that failed before) */
 static bool boot_theme_still_mounted(void)
 {
@@ -186,10 +228,12 @@ static bool boot_theme_still_mounted(void)
 
 int plat_boot_theme(const char *text)
 {
-	char card[64] = "/dev/mmcblk0", dev[80], path[128], tmp[128], line[160];
+	const unsigned long flags = MS_NOATIME | MS_NOSUID | MS_NODEV;
+	char card[64] = "/dev/mmcblk0", dev[80], at[256], path[320], tmp[320], line[160];
 	FILE *f = fopen("/etc/default/datapart", "r");
 	size_t len = strlen(text);
 	int fd, ok, lock;
+	bool reuse;
 
 	while (f && fgets(line, sizeof line, f)) {
 		if (strncmp(line, "CARD=", 5)) continue;
@@ -205,18 +249,31 @@ int plat_boot_theme(const char *text)
 		boot_theme_failed("lock", BOOTLOCK_PATH);
 		return -1;
 	}
-	mkdir(BOOT_MOUNT, 0700);
-	if (boot_theme_still_mounted()) {
-		fprintf(stderr, "boot theme: %s still mounted from before: let go of first\n", BOOT_MOUNT);
-		boot_theme_let_go();
+	/* Mounted read-only for good by the board: writable there for the
+	 * write and read-only again after it, as the Brick's /boot
+	 * (src/device/brick.c). Otherwise a mount of its own, let go of after */
+	reuse = boot_theme_ro_elsewhere(dev, at, sizeof at);
+	if (reuse) {
+		if (mount(dev, at, "vfat", MS_REMOUNT | flags, "")) {
+			boot_theme_failed("remount read-write", at);
+			bootlock_drop(lock);
+			return -1;
+		}
+	} else {
+		mkdir(BOOT_MOUNT, 0700);
+		if (boot_theme_still_mounted()) {
+			fprintf(stderr, "boot theme: %s still mounted from before: let go of first\n", BOOT_MOUNT);
+			boot_theme_let_go();
+		}
+		if (mount(dev, BOOT_MOUNT, "vfat", flags | MS_NOEXEC, "")) {
+			boot_theme_failed("mount", dev);
+			bootlock_drop(lock);
+			return -1;
+		}
+		snprintf(at, sizeof at, "%s", BOOT_MOUNT);
 	}
-	if (mount(dev, BOOT_MOUNT, "vfat", MS_NOATIME | MS_NOSUID | MS_NODEV | MS_NOEXEC, "")) {
-		boot_theme_failed("mount", dev);
-		bootlock_drop(lock);
-		return -1;
-	}
-	snprintf(path, sizeof path, "%s/theme.txt", BOOT_MOUNT);
-	snprintf(tmp, sizeof tmp, "%s/theme.new", BOOT_MOUNT);
+	snprintf(path, sizeof path, "%s/theme.txt", at);
+	snprintf(tmp, sizeof tmp, "%s/theme.new", at);
 	len = strlen(text);
 	/* O_CLOEXEC: a program another thread starts meanwhile never keeps it,
 	 * and the mount busy with it */
@@ -231,7 +288,9 @@ int plat_boot_theme(const char *text)
 	wdog_hold("the card's sync");
 	sync();
 	wdog_release();
-	boot_theme_let_go();
+	if (!reuse) boot_theme_let_go();
+	else if (mount(dev, at, "vfat", MS_REMOUNT | MS_RDONLY | flags, ""))
+		boot_theme_failed("remount read-only", at);
 	bootlock_drop(lock);
 	return ok ? 1 : -1;
 }
@@ -708,6 +767,9 @@ bool plat_video_init(void)
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 	panel_w = mode.w;
 	panel_h = mode.h;
+	/* A handheld with boards of two panels (the profile's panel_twin) wears
+	 * the one this panel is */
+	plat_profile_panel(panel_w, panel_h);
 	panel_turn = panel_h > panel_w ? -90 : 0;
 	{
 		/* The panel as it is seen, landscape, and the canvas on it */
@@ -935,6 +997,9 @@ static void input_scan(void)
 		if (!kept && ff_node < 0 && BIT_IS_SET(ff, FF_RUMBLE)) ff_node = i;
 		if (!kept) close(fd);
 	}
+	/* The joypad's own motor, which a profile with none may still have (an
+	 * R36S with one added: plat_has_rumble), before any other device's */
+	plat_motor_found(motor_node >= 0 && motor_node == pad_node);
 	if (motor_node < 0) motor_node = ff_node;
 }
 
@@ -1796,6 +1861,34 @@ bool plat_usb_audio_present(void)
 #include "usbport.h"     /* the port's policy: plat_usb_port */
 
 #define CABLE_ADDR (plat_cable_id()->addr)
+
+static int charger_online(void);
+
+#if RK_WIFI_CHIP
+/* With Wi-Fi of the board's own (RK_WIFI_CHIP), as on the Brick: the link is
+ * the network the computer brought up, usb0's carrier, which a charger never
+ * brings, with the cable's power in (charger_online). Two small reads. */
+bool plat_cable_link(char *addr, size_t n)
+{
+	if (read_int("/sys/class/net/usb0/carrier") != 1 || charger_online() != 1) return false;
+	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
+	return true;
+}
+
+/* File Transfer's way, MENU's row and the screen it opens (xfer_cable_first),
+ * and the empty home's USB tile: a computer on the cable (plat_usb_peer), its
+ * link up or on its way. The role switch's read below is the way only where
+ * the one port is also the Wi-Fi adapter's, so a port that is not a host is
+ * the cable's: with Wi-Fi of its own, and a port with no role switch at all,
+ * the cable was the way with nothing on it, and Wi-Fi File Transfer was
+ * nowhere but the empty home (a Smart Pro S on 1.1.2-rc.3). */
+bool plat_cable_way(char *addr, size_t n)
+{
+	if (plat_usb_peer() != USB_PEER_COMPUTER) return false;
+	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
+	return true;
+}
+#else
 #define USB_ROLE   "/sys/class/usb_role/ff300000.usb-role-switch/role"
 
 bool plat_cable_link(char *addr, size_t n)
@@ -1807,36 +1900,79 @@ bool plat_cable_link(char *addr, size_t n)
 		if (read(fd, role, sizeof role - 1) < 0) role[0] = '\0';
 		close(fd);
 	}
-	/* A port that is a host by default (usbport.h) is a computer's cable
-	 * whenever nothing is plugged into it: File Transfer holds it then */
-	if (!strncmp(role, "host", 4) && !(plat_usb_port()->host_default && usbport_free())) return false;
+	/* A port that is a host by default or on demand (usbport.h) is a
+	 * computer's cable whenever nothing is plugged into it: File Transfer
+	 * holds it, or asks usbrole to leave its host mode, then */
+	if (!strncmp(role, "host", 4) && !((plat_usb_port()->host_default || plat_usb_port()->host_demand) && usbport_free())) return false;
 	if (addr && n) snprintf(addr, n, "%s", CABLE_ADDR);
 	return true;
 }
+#endif
 
 const char *plat_cable_addr(void) { return CABLE_ADDR; }
 
+static void link_setup(void);
+
+#ifdef RK_LINK_OWNER
+#include "linkowner.h"
+
+/* What usblink set (plat_usb_link's answer), as on the Brick: the owner
+ * binds the gadget by itself at each power-in for its probe, and keeps a
+ * computer's bound for the player's answer, so the gadget's being bound is
+ * not the launcher's link */
+static bool link_on;
+
+/* What is on the port, as the link's owner says its probe found it at this
+ * plug (linkowner.h): a computer configured the gadget it bound at the
+ * power-in, a charger never did. Each change said in the log, as on the
+ * Brick. The port says nothing itself here (the board's src/device file
+ * says why). */
+static usb_peer port_peer(void)
+{
+	static int      was = LINKOWNER_NONE;
+	static unsigned was_plug;
+	linkowner_state st;
+	int peer = linkowner_read(RK_LINK_OWNER, &st) ? st.peer : LINKOWNER_NONE;
+
+	if (peer != was || (peer != LINKOWNER_NONE && st.plug != was_plug)) {
+		if (peer == LINKOWNER_COMPUTER)
+			fprintf(stderr, "usb: a computer on the cable (plug %u)\n", st.plug);
+		else if (peer == LINKOWNER_CHARGER)
+			fprintf(stderr, "usb: a charger on the cable (plug %u)\n", st.plug);
+		else if (peer == LINKOWNER_NONE && was == LINKOWNER_COMPUTER)
+			fprintf(stderr, "usb: the cable came out\n");
+		was = peer;
+		was_plug = peer != LINKOWNER_NONE ? st.plug : 0;
+		/* The launcher's link on (Developer Mode) at a new computer's plug,
+		 * which the owner bound by itself (dev, want=on): no bind of the
+		 * launcher's for after_bind to finish, so usb0's address and udhcpd
+		 * come up here, only what is missing (plat_usb_link(1)) */
+		if (peer == LINKOWNER_COMPUTER && link_on && st.bound && st.want_on)
+			plat_usb_link(1);
+	}
+	return peer == LINKOWNER_COMPUTER ? USB_PEER_COMPUTER
+	     : peer == LINKOWNER_CHARGER ? USB_PEER_CHARGER : USB_PEER_NONE;
+}
+
+/* Developer Mode, for the owner: it keeps the link of a computer's plug
+ * bound with no launcher (a game's replug) while this says 1 */
+void plat_usb_developer(bool on)
+{
+	if (!linkowner_dev(RK_LINK_OWNER, on))
+		fprintf(stderr, "usb: Developer Mode not told to the link's owner (%s)\n", strerror(errno));
+}
+#else
 /* What is on the port, from the PHY's extcon (phy-rockchip-inno-usb2): its
  * charger detection marks a computer's port SDP or CDP and a wall charger
  * DCP, with or without the gadget bound, and USB-HOST is the ID pin of a host
  * cable. Every extcon's "state" is read, lines like "SDP=1". */
-static void link_setup(void);
-
-usb_peer plat_usb_peer(void)
+static usb_peer port_peer(void)
 {
 	DIR *d;
 	struct dirent *e;
 	bool host = false, data = false, dcp = false;
 	char in[8] = "";
 	int fd;
-
-	/* The link's work, at every look at the port: a job that ended said,
-	 * what was asked started (gadget.h) */
-	link_setup();
-	gadget_pump();
-	/* A port with a policy of its own says what is on it (usbport.h) */
-	if (plat_usb_port()->peer) return usbport_peer();
-
 	/* No power coming in is nothing on the port, whatever the extcon still
 	 * says: the RK817's input answers on its own interrupt, at once, where
 	 * the PHY's detection runs on a timer and could keep a quick replug's
@@ -1869,11 +2005,23 @@ usb_peer plat_usb_peer(void)
 	if (data) return USB_PEER_COMPUTER;
 	return dcp ? USB_PEER_CHARGER : USB_PEER_NONE;
 }
+#endif
 
-/* The gadget plastron's S40usbgadget makes, bound to the controller by
- * writing its name into UDC, and let go by writing nothing. S40usbgadget
- * binds it at boot only in Developer Mode (usblink.h). */
-#define GADGET_UDC "/sys/kernel/config/usb_gadget/px2/UDC"
+usb_peer plat_usb_peer(void)
+{
+	/* The link's work, at every look at the port: a job that ended said,
+	 * what was asked started (gadget.h) */
+	link_setup();
+	gadget_pump();
+	/* A port with a policy of its own says what is on it (usbport.h) */
+	if (plat_usb_port()->peer) return usbport_peer();
+	return port_peer();
+}
+
+/* The gadget plastron's S40usbgadget makes (RK_GADGET), bound to the
+ * controller by writing its name into UDC, and let go by writing nothing.
+ * S40usbgadget binds it at boot only in Developer Mode (usblink.h). */
+#define GADGET_UDC RK_GADGET "/UDC"
 /* The computer's address on the link, the one udhcpd gives (cableid.h) */
 #define CABLE_PEER (plat_cable_id()->peer)
 /* The cable's udhcpd is the one started on this file (S40usbgadget's, or
@@ -2159,7 +2307,13 @@ static void after_bind(void)
 }
 
 /* The gadget's link (gadget.h): asked for and never waited on; its writes
- * in hwput's child */
+ * in hwput's child, or the owner's to make where the board has one
+ * (RK_LINK_OWNER) */
+#ifdef RK_LINK_OWNER
+#define LINK_OWNER RK_LINK_OWNER
+#else
+#define LINK_OWNER NULL
+#endif
 static void link_setup(void)
 {
 	static bool done;
@@ -2167,7 +2321,7 @@ static void link_setup(void)
 	if (done) return;
 	done = true;
 	gadget_init(&(gadget_cfg){ NULL, "/sys/class/udc", GADGET_UDC, NULL, "usb0", CABLE_PEER, true,
-	                           after_bind, plat_now_ms, NULL });
+	                           after_bind, plat_now_ms, LINK_OWNER });
 }
 
 /* A gadget usbrole bound at the computer's power (plastron's
@@ -2184,7 +2338,12 @@ bool plat_usb_link(int op)
 	bool on;
 
 	link_setup();
+#ifdef RK_LINK_OWNER
+	if (op < 0) return link_on;
+	on = link_on = gadget_link(op);
+#else
 	on = gadget_link(op);
+#endif
 	if (op == 1 && on && gadget_idle() && netdev_missing()) net_ask(NET_UP);
 	/* let go: usb0 down, its address off and udhcpd stopped
 	 * (cable_netdev_down), so a gadget usbrole binds at the next computer's

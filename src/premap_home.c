@@ -102,7 +102,7 @@ static void gather(app *a, premap_list *out)
 	static premap_sys sys[CFG_MAX_SYSTEMS];
 	static premap_game first[HOMESYS_RECENTS + FAV_MAX], own[OWN_MAX];
 	int i, n = sys_kept(a), nfirst = 0, homes = 0;
-	/* All Games on the home (DESIGN.md 11.84) holds every system's games,
+	/* All Games on the home (DESIGN.md 11.88) holds every system's games,
 	 * the systems turned off it too: each of them is the home's then */
 	bool all = false;
 

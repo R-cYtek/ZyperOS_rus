@@ -80,7 +80,8 @@ BR2_PACKAGE_ZYPEROS_EQ=y
 # Sound: ALSA, on virtio-snd
 BR2_PACKAGE_ALSA_LIB=y
 
-BR2_TARGET_TZ_INFO=y
+# Time zones: plastron's zoneinfo, as on the Pixel 2 (package/zoneinfo/zoneinfo.mk)
+BR2_PACKAGE_ZONEINFO=y
 
 # The data partition, made on the first boot as on the Pixel 2
 BR2_PACKAGE_UTIL_LINUX=y

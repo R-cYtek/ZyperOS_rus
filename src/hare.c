@@ -24,6 +24,7 @@
 #include "fileio.h"
 #include "hare.h"
 #include "i18n.h"
+#include "macfiles.h"
 #include "monoclock.h"
 #include "mp4lib.h"
 #include "pathat.h"
@@ -74,6 +75,8 @@ static int      g_uploads;
 static bool     g_shelf_changed;  /* something the shelf would show has moved */
 static char     g_last[128];
 static bool   (*g_pack_logs)(char *path, size_t pn, char *name, size_t nn);
+static bool   (*g_report_info)(hare_report *out);   /* hare_set_report */
+static void   (*g_report_sent)(void);
 static void   (*g_before_delete)(const char *abs);
 static void   (*g_after_rename)(const char *from, const char *to, bool tidied);
 static char  *(*g_art_wanted)(size_t *len, char *why, size_t wn);
@@ -385,6 +388,12 @@ void hare_set_logs(bool (*pack)(char *path, size_t pn, char *name, size_t nn))
 	g_pack_logs = pack;
 }
 
+void hare_set_report(bool (*info)(hare_report *out), void (*sent)(void))
+{
+	g_report_info = info;
+	g_report_sent = sent;
+}
+
 void hare_set_before_delete(void (*fn)(const char *abs)) { g_before_delete = fn; }
 void hare_set_after_rename(void (*fn)(const char *from, const char *to, bool tidied))
 {
@@ -634,7 +643,7 @@ static int tidy_plan(const char *abs, const xfer_root *rt, tidy_item *it, int ma
 
 	if (!(d = opendir(abs))) return -1;
 	while ((e = readdir(d)) && n < max - 1) {
-		if (e->d_name[0] == '.' || !ml_is_audio(e->d_name)) continue;
+		if (card_hidden_name(e->d_name) || !ml_is_audio(e->d_name)) continue;
 		if (!ml_tidy_file(e->d_name, it[n].to, sizeof it[n].to) || !xfer_name_ok(it[n].to))
 			continue;
 		snprintf(it[n].from, sizeof it[n].from, "%s", e->d_name);
@@ -936,7 +945,7 @@ static void artist_covers(hj *j, const char *abs, const char *req, const char *a
 	    !(d = opendir(dir)))
 		return;
 	while ((e = readdir(d)) && n < (int)(sizeof names / sizeof names[0])) {
-		if (e->d_name[0] == '.') continue;
+		if (card_hidden_name(e->d_name)) continue;
 		if ((names[n] = strdup(e->d_name))) n++;
 	}
 	closedir(d);
@@ -967,7 +976,7 @@ static bool holds_songs(const char *dir)
 	bool found = false;
 
 	while (d && !found && (e = readdir(d)))
-		found = e->d_name[0] != '.' && ml_is_audio(e->d_name);
+		found = !card_hidden_name(e->d_name) && ml_is_audio(e->d_name);
 	if (d) closedir(d);
 	return found;
 }
@@ -1073,7 +1082,8 @@ static void route_list(httpd_req *r)
 	/* Dot names - .media, where covers go, and a Mac's ._ files - are not
 	 * what anyone opened the page for, and .media was in every console
 	 * (2026-11-06). Shown when the page asks: Settings' "Show hidden
-	 * folders". */
+	 * folders"; a Mac's own files never (src/macfiles.h), hidden folders
+	 * shown or not: ._ twins, .DS_Store, Spotlight's index. */
 	bool  hidden = httpd_query(r, "hidden", hid, sizeof hid)[0] == '1';
 	/* A folder per system lives in two roots: the consoles in ROMs, and
 	 * their save states, which the launcher files under the same names */
@@ -1184,7 +1194,7 @@ static void route_list(httpd_req *r)
 		size_t n = strlen(e->d_name);
 
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-		if (e->d_name[0] == '.' && !hidden) continue;
+		if (macfile_name(e->d_name) || (e->d_name[0] == '.' && !hidden)) continue;
 		/* A transfer that died left this behind; it is not a file anyone
 		 * asked for and showing it invites someone to try to use it. */
 		if (n > 5 && !strcmp(e->d_name + n - 5, ".part")) continue;
@@ -2757,6 +2767,58 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		if (body && n) memset((char *)body, 0, n);
 		if (op == HARE_SGDB_KEY) note("%s", T(S_HARE_SGDB_CHECKING));
 		else if (op == HARE_SGDB_REMOVE) note("%s", T(S_HARE_SGDB_REMOVED));
+		return;
+	}
+
+	/* Report a Bug's logs on the card (hare_set_report): whether they are
+	 * there, with the link and the Board's address the page sends them to;
+	 * the pack itself, for the page to send or to download; and that the
+	 * Board has them, so the handheld removes its copy. The page posts them
+	 * to the Board itself: the handheld has no way out, the computer has. */
+	if (!strcmp(path, "/api/report") && !strcmp(m, "GET")) {
+		hare_report rp;
+		hj j = { .max = 2048 };
+
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		memset(&rp, 0, sizeof rp);
+		if (!g_report_info || !g_report_info(&rp)) {
+			httpd_reply(r, 200, "application/json", "{\"on\":false}", 12, "Cache-Control: no-store\r\n");
+			return;
+		}
+		JLIT(&j, "{\"on\":true,\"link\":");
+		hj_str(&j, rp.link);
+		JLIT(&j, ",\"board\":");
+		hj_str(&j, rp.board);
+		jfmt(&j, ",\"bytes\":%ld,\"when\":%lld}", rp.bytes, rp.when);
+		if (j.bad) httpd_reply_status(r, 500, T(S_HARE_NO_MEMORY));
+		else httpd_reply(r, 200, "application/json", j.p, j.used, "Cache-Control: no-store\r\n");
+		free(j.p);
+		return;
+	}
+	if (!strcmp(path, "/api/report/pack") && !strcmp(m, "GET")) {
+		hare_report rp;
+
+		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+		memset(&rp, 0, sizeof rp);
+		if (!g_report_info || !g_report_info(&rp)) {
+			httpd_reply_status(r, 404, T(S_HARE_LOGS_FAILED));
+			return;
+		}
+		if (httpd_reply_file(r, rp.path, "application/gzip",
+		                     "Content-Disposition: attachment; filename=\"zyperos-logs.tar.gz\"\r\n"
+		                     "Cache-Control: no-store\r\n")) {
+			httpd_set_tag(r, TAG_SENDING);
+			g_sends++;
+		}
+		return;
+	}
+	if (!strcmp(path, "/api/report/sent") && !strcmp(m, "POST")) {
+		if (!done) {
+			httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+			if (httpd_content_len(r) > 0) return;     /* answered once the body is gone */
+		}
+		if (g_report_sent) g_report_sent();
+		httpd_reply(r, 200, "application/json", "{\"ok\":true}", 11, NULL);
 		return;
 	}
 

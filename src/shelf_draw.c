@@ -1024,7 +1024,7 @@ static const char *list_title(void *ctx, int i)
 	return i >= 0 && i < v->list.count ? sv_game(v, i)->title : "";
 }
 
-/* All Games' pill (DESIGN.md 11.84): entry i's system by its short name,
+/* All Games' pill (DESIGN.md 11.88): entry i's system by its short name,
  * as the home's Grid and Spotlight name it (home_label) */
 static const char *allgames_label(void *ctx, int i)
 {

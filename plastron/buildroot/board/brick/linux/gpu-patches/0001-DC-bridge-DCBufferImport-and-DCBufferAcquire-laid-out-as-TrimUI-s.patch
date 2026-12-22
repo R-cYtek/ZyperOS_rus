@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] DC bridge: DCBufferImport and DCBufferAcquire laid out as
+ TrimUI's userspace sends and reads them. The display class bridge here was
+ laid out by hand to match TrimUI's closed DDK 1.19 userspace, which has no
+ headers. TrimUI's own pvrsrvkm.ko of the same DDK (the Smart Pro's 1.1.1
+ firmware, and its Brick build as Knulli carries it) has its debug info,
+ which says how each bridge structure is laid out: two of them differ from
+ this tree's. DCBufferImport's input is hDisplayContext, phImport,
+ sSurfAttrib, then ui32NumPlanes (here ui32NumPlanes came second, so every
+ field after the first was read from the wrong bytes); DCBufferAcquire's
+ output is hExtMem and eError, 12 bytes, with no ui32Stride, which no
+ server code sets. Every other bridge structure, and every firmware
+ interface structure, is already the same as in TrimUI's module
+
+---
+diff --git a/generated/rogue/dc_bridge/common_dc_bridge.h b/generated/rogue/dc_bridge/common_dc_bridge.h
+index 275fa71..b67378c 100644
+--- a/generated/rogue/dc_bridge/common_dc_bridge.h
++++ b/generated/rogue/dc_bridge/common_dc_bridge.h
+@@ -499,9 +499,9 @@ typedef struct PVRSRV_BRIDGE_OUT_DCBUFFERALLOC_TAG
+ typedef struct PVRSRV_BRIDGE_IN_DCBUFFERIMPORT_TAG
+ {
+ 	IMG_HANDLE hDisplayContext;
+-	IMG_UINT32 ui32NumPlanes;
+ 	IMG_HANDLE *phImport;
+ 	DC_BUFFER_IMPORT_INFO sSurfAttrib;
++	IMG_UINT32 ui32NumPlanes;
+ } __attribute__ ((packed)) PVRSRV_BRIDGE_IN_DCBUFFERIMPORT;
+ 
+ /* Bridge out structure for DCBufferImport */
+@@ -586,15 +586,12 @@ typedef struct PVRSRV_BRIDGE_IN_DCBUFFERACQUIRE_TAG
+ 	IMG_HANDLE hBuffer;
+ } __attribute__ ((packed)) PVRSRV_BRIDGE_IN_DCBUFFERACQUIRE;
+ 
+-/* Bridge out structure for DCBufferAcquire.
+- * tsp-cv7.4.3: trailing ui32 added so OUT size = 12 to match the vendor UM ABI
+- * (libsrv_um.so DCBufferAcquire OUT_size=12: hExtMem@0, eError@8, 4 trailing
+- * bytes the UM does not read). Mirrors DCBufferAlloc OUT's ui32Stride slot. */
++/* Bridge out structure for DCBufferAcquire: 12 bytes, hExtMem then eError,
++ * as TrimUI's own DDK 1.19 pvrsrvkm.ko has it */
+ typedef struct PVRSRV_BRIDGE_OUT_DCBUFFERACQUIRE_TAG
+ {
+ 	IMG_HANDLE hExtMem;
+ 	PVRSRV_ERROR eError;
+-	IMG_UINT32 ui32Stride;
+ } __attribute__ ((packed)) PVRSRV_BRIDGE_OUT_DCBUFFERACQUIRE;
+ 
+ /*******************************************

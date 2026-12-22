@@ -10,4 +10,7 @@ CHECKS += check-cardslot
 #| release); an unreadable card still lent; a failed mount said; every write counted; each check read only
 #| (-n), a damaged card (a folder's cluster free in the bitmap) read; the asked repair: refused while a file
 #| is open or with no filesystem, unmounted first, then fsck -p/-a, a read-only check of what is left, the
-#| mount again and both statuses said, Eject refused meanwhile, stopped when the card is pulled
+#| mount again and both statuses said, Eject refused meanwhile, stopped when the card is pulled; a
+#| mount the kernel refuses with EIO (a stock card a Mac indexed): failed with its filesystem said,
+#| repaired from there with nothing to unmount, refused again after it with both statuses, mended,
+#| and a repair that cannot start leaving it failed

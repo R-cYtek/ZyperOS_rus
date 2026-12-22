@@ -202,6 +202,11 @@ fetch_core neocd             684caf31de3f1efe3c7fa583d0d5db61ce00097c6e8311fa34d
 # Makefile turns on for x86 alone. mk/build-small-cores.sh builds it from a
 # pinned commit with platform=arm64, its ARMv8 dynarec, and pins its sha256.
 
+# mednafen_supergrafx, the PC Engine shelf's second core (Beetle SuperGrafx,
+# beside Beetle PCE Fast above, which stays the default), IS NOT FETCHED
+# either: mk/build-small-cores.sh builds it from the commit ROCKNIX pins, and
+# pins its sha256, so it is a source and not the buildbot's last build.
+
 # ROGUE OS's other systems, pinned 2026-11-04 from the buildbot's latest that
 # day, each on the core ROGUE ran it with (the default in its es_systems.cfg):
 #

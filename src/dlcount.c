@@ -2,6 +2,7 @@
 /* What MENU > Downloads counts: src/dlcount.h */
 #include "dlcount.h"
 
+#include "card2_shelf.h"
 #include "cheatsdl.h"
 #include "db.h"
 #include "home.h"
@@ -30,6 +31,10 @@ static long long g_now;
 static unsigned long long g_cov_bytes, g_vid_bytes;
 static int g_cov_n, g_vid_n;
 static unsigned g_t0;
+/* The second card as the count began: its games are counted while its
+ * card is in and its games used (card2_shelf_dl), as a run begun now would
+ * be given them */
+static dl_card2 g_c2;
 
 void dl_count_again(app *a, const char *only)
 {
@@ -45,6 +50,7 @@ void dl_count_again(app *a, const char *only)
 	g_now = (long long)time(NULL);
 	g_next = 0;
 	g_t0 = plat_now_ms();
+	card2_shelf_dl(&g_c2);
 	/* A card with no system (no games yet) is counted too, at once: its
 	 * count is one of nothing. It was never counted, so the page said
 	 * Counting until it closed (my R36S, 1.1.1-rc.1, an empty card) */
@@ -74,6 +80,7 @@ static void count_one(app *a, int i)
 	snprintf(s->key, sizeof s->key, "%s", home_art_key(sc->tag));
 	s->games = c.games;
 	s->cov_miss = c.miss;
+	s->cov_look = c.look;
 	for (w = 0; w < SNAPS_FOR_COUNT; w++) {
 		s->vid_need[w] = c.vneed[w];
 		s->vid_both[w] = c.both[w];
@@ -90,7 +97,7 @@ static void count_one(app *a, int i)
 	{
 		cheats_count cc;
 
-		cheats_count_sys(sc->folder, sys_games(&a->view[i]), &cc);
+		cheats_count_sys(sc->folder, sys_games(&a->view[i]), dl_card2_folder(&g_c2, sc->tag) != NULL, &cc);
 		s->cht_sys = cc.mapped;
 		s->cht_have = cc.have;
 		s->cht_none = cc.none;
@@ -102,6 +109,14 @@ static void count_one(app *a, int i)
 		s->ach_ready = r.ready;
 		s->ach_todo = r.todo;
 		s->ach_none = r.none;
+	}
+	/* and its games on the second card, where their sets are */
+	if (radl_plan_card2(sc, &g_c2, &r)) {
+		s->ach_sys = true;
+		s->ach_games += r.games;
+		s->ach_ready += r.ready;
+		s->ach_todo += r.todo;
+		s->ach_none += r.none;
 	}
 }
 
@@ -262,7 +277,7 @@ int dl_sys_todo(const dl_counts *c, int i, dl_kind k, bool *on)
 
 	if (on) *on = o;
 	switch (k) {
-	case DLK_COVERS: return s->cov_miss;
+	case DLK_COVERS: return s->cov_look;
 	case DLK_VIDEOS: return s->vid_need[snaps_for()];
 	case DLK_NAMES:
 		if (!s->names_ok) return 0;
@@ -328,7 +343,7 @@ void dl_plan_of(const dl_counts *c, int only, dl_plan *o)
 		bool vid = in[DLK_VIDEOS] && dl_sys_on(DLK_VIDEOS, s->folder);
 		int nm = 0;
 
-		if (cov) o->covers += s->cov_miss;
+		if (cov) o->covers += s->cov_look;
 		if (vid) o->videos += s->vid_need[fw];
 		if (in[DLK_NAMES] && s->names_ok && dl_sys_on(DLK_NAMES, s->folder))
 			nm = s->names_todo + (cov ? 0 : s->cov_miss);

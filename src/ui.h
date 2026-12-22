@@ -93,7 +93,7 @@ typedef enum {
 	UI_F_COUNT
 } ui_font_role;
 
-/* MP4's tape labels' handwriting (Caveat SemiBold, res/fonts/hand.ttf) at
+/* MP4's tape labels' handwriting (Caveat SemiBold, design/fonts/hand.ttf) at
  * `pt`, NULL without its file. A line in it draws the characters Caveat
  * lacks run by run in Lexend (Regular, or SemiBold with `bold`), at the size
  * whose x-height meets Caveat's, or in Noto where Chinese or Japanese, on
@@ -624,6 +624,10 @@ void ui_button_pressed(SDL_Renderer *r, const char *label, int cx, int cy, int s
 enum { UI_DPAD_UP, UI_DPAD_DOWN, UI_DPAD_LEFT, UI_DPAD_RIGHT, UI_DPAD_ARMS };
 void ui_dpad(SDL_Renderer *r, int cx, int cy, int size, const float arm[UI_DPAD_ARMS],
              float scale, float op);
+/* The d-pad with no arm pressed and only `dir`'s arrow (UI_DPAD_*): one
+ * direction named the way a plain button's glyph names its key, with no
+ * accent (a log row's) */
+void ui_dpad_dir(SDL_Renderer *r, int cx, int cy, int size, int dir);
 /* VOL- and VOL+: one rocker pill `size` high, a half each, VOL- on the left,
  * with a 2-unit **edge** line between them. `down` and `up` are each half's
  * press. ui_rocker_width is its width at `size`. */

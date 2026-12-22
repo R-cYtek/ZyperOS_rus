@@ -18,7 +18,7 @@
 bin/busybox
 etc/inittab
 etc/init.d/splash
-usr/bin/splash
+usr/lib/zyperos/splash
 usr/share/splash/frames.bin
 usr/sbin/hwdog
 
@@ -78,7 +78,8 @@ etc/init.d/S40usbgadget
 usr/lib/zyperos/cableid
 usr/sbin/usbrole
 etc/default/usbrole
-usr/sbin/jackswitch
+# In no image of a handheld with no headphone jack switch (the RG35XX SP's)
+maybe usr/sbin/jackswitch
 # In no image of a handheld with no side lights (the G350's)
 maybe usr/sbin/gauge
 maybe etc/init.d/S50dropbear

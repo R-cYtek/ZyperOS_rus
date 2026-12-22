@@ -323,6 +323,12 @@ start_resident() {
 # below).
 PORT_REQUEST=/tmp/zyperos_port
 PORTMASTER=$ROMS_PATH/Ports/PortMaster
+# The port's own root (ZyperOS's tools/portroot.c, in the image): its / the
+# image's under a tmpfs, so a game that asks / for room before it saves is
+# told the tmpfs's and not the read-only squashfs's 0, the other mounts as
+# they are, in a mount namespace of the port's alone (src/portroot.h). An
+# image from before it has none, and its ports start on the image's root.
+PORT_ROOT=/usr/lib/zyperos/portroot
 # POWER over a port: the launcher, which reads the power key and the battery,
 # is stopped, so portkeys reads them there and sends USR1 here for a press or
 # a battery run flat (tools/portkeys.c). The port is asked to end with TERM,
@@ -398,7 +404,9 @@ port_end() {
 # not be let go of at the power-off and was checked at the next boot. Every
 # mount under the card's folder and every loop device a file on the card
 # backs, newest first; nothing of ZyperOS's own is mounted there. A mount
-# point's spaces are \040 in /proc/mounts, which printf %b turns back.
+# point's spaces are \040 in /proc/mounts, which printf %b turns back. A port
+# under PORT_ROOT mounts in a namespace of its own, whose mounts go with its
+# last process; the loop devices below are looked for all the same.
 port_unmount() {
 	local dev mnt rest left= m b l
 	while read -r dev mnt rest; do
@@ -484,14 +492,14 @@ port_still() {
 	[ -n "$still" ] && kill "$still" 2> /dev/null
 	still=
 	if [ "$HAS_PORT_STILL" = 1 ] && { [ -n "$turn" ] || [ "$HAS_PORT_TURN" != 1 ]; } &&
-	   [ -f /tmp/zyperos_loading.raw ] && [ -x /usr/bin/splash ]; then
+	   [ -f /tmp/zyperos_loading.raw ] && [ -x /usr/lib/zyperos/splash ]; then
 		rm -f /tmp/zyperos_menu_up
 		slater= sout=
 		[ -f /tmp/zyperos_loading_later.raw ] && slater=/tmp/zyperos_loading_later.raw
 		[ -f /tmp/zyperos_loading_out ] && sout=/tmp/zyperos_loading_out
 		SPLASH_LATER=$slater SPLASH_OUT=$sout SPLASH_OUT_LOG=${sout:+$LOG} \
 		SPLASH_OUT_PAUSE=${sout:+/tmp/zyperos_menu_up} \
-			/usr/bin/splash --still /tmp/zyperos_loading.raw &
+			/usr/lib/zyperos/splash --still /tmp/zyperos_loading.raw &
 		still=$!
 	fi
 }
@@ -559,7 +567,8 @@ run_port() {
 	# It steps ZyperOS's own levels, saved in its database, and shows the bar
 	# over the port, in the theme the Appearance setting there makes; the
 	# library database holds the time zone Auto's hour is read in
-	local keys= still= turn= m sout= slater= disp=$4
+	local keys= still= turn= m sout= slater= disp=$4 root=
+	[ -x "$PORT_ROOT" ] && root=$PORT_ROOT
 	# No start again asked for yet (port_quit): a file left from before is
 	# none
 	rm -f "$PORT_RESTART_FILE"
@@ -683,7 +692,7 @@ run_port() {
 		  if [ -n "$eqcfg" ]; then
 			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$eqcfg
 		  fi &&
-		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
+		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
 		# A USR1 (POWER) or USR2 (Quit) ends the wait early, with 128 and
 		# the signal, and its trap ends the port: waited for again, as the
@@ -793,6 +802,8 @@ device_radios &
 #     FAT card it mounts (installer/src-tauri/src/device.rs found one on
 #     PX2BOOT, 2026-11-05) and Windows writes System Volume Information; the
 #     sweep takes them away, so one that is there again is a new visit.
+#     .fseventsd holding card_marks' no_log alone is ZyperOS's own, not a
+#     visit; one with anything else in it, or without no_log, is a Mac's.
 # Not the clock: a handheld's and a computer's can differ by years, and a
 # folder's time on FAT says little. File Transfer is a web page over the
 # cable or Wi-Fi: it writes the files sent and nothing else.
@@ -805,21 +816,46 @@ device_radios &
 # ZyperOS/: that is where Finder leaves its ._ files.
 SWEPT=$SHARED_USERDATA_PATH/swept
 card_sweep() {
-	local why='' d t0
+	local why='' d f t0
 	[ -f "$SWEPT" ] || why="no mark"
-	for d in .fseventsd .Spotlight-V100 .Trashes .TemporaryItems "System Volume Information"; do
+	for d in .Spotlight-V100 .Trashes .TemporaryItems "System Volume Information"; do
 		[ -e "$SDCARD/$d" ] && why="$d"
 	done
-	[ -n "$why" ] || return 0
-	now_s; t0=$NOW
-	rm -rf "$SDCARD/.Trashes" "$SDCARD/.Spotlight-V100" "$SDCARD/.fseventsd" \
-	       "$SDCARD/.TemporaryItems" "$SDCARD/System Volume Information"
-	nice -n 19 find "$SDCARD" -type d \( -path "$SDCARD/.userdata" -o -name .cheevos \) -prune \
-	     -o \( -name '._*' -o -name '.DS_Store' -o -name 'Thumbs.db' -o -name 'desktop.ini' \) \
-	     -type f -exec rm -f {} +
-	: > "$SWEPT"
-	now_s
-	echo "launch: swept the card for a computer's files ($why), $((NOW - t0)) s" >> "$LOG"
+	if [ -d "$SDCARD/.fseventsd" ]; then
+		[ -e "$SDCARD/.fseventsd/no_log" ] || why=.fseventsd
+		for f in "$SDCARD"/.fseventsd/* "$SDCARD"/.fseventsd/.[!.]*; do
+			[ -e "$f" ] && [ "${f##*/}" != no_log ] && why=.fseventsd
+		done
+	fi
+	if [ -n "$why" ]; then
+		now_s; t0=$NOW
+		rm -rf "$SDCARD/.Trashes" "$SDCARD/.Spotlight-V100" "$SDCARD/.fseventsd" \
+		       "$SDCARD/.TemporaryItems" "$SDCARD/System Volume Information"
+		nice -n 19 find "$SDCARD" -type d \( -path "$SDCARD/.userdata" -o -name .cheevos \) -prune \
+		     -o \( -name '._*' -o -name '.DS_Store' -o -name 'Thumbs.db' -o -name 'desktop.ini' \) \
+		     -type f -exec rm -f {} +
+		: > "$SWEPT"
+		now_s
+		echo "launch: swept the card for a computer's files ($why), $((NOW - t0)) s" >> "$LOG"
+	fi
+	card_marks
+}
+
+# The marks that keep a Mac from writing on the card at all (src/macfiles.h
+# has the same two for a second card used for games): .metadata_never_index
+# at the top, which Spotlight takes as "never index this volume", and
+# .fseventsd/no_log, which turns fseventsd's log of the volume off (Apple's
+# File System Events Programming Guide; CircuitPython and Apple's own
+# kext_tools write the same two). A Mac's index and log are the large writes
+# it makes on a card it is only shown; on my R36S's damaged stock card its
+# index went onto clusters the card's records called free, and the kernel
+# then refused the card (2026-12-17). Made where they are not, at every
+# start, after the sweep (which takes a Mac's .fseventsd away whole); a card
+# mounted read-only takes neither, and nothing is said.
+card_marks() {
+	[ -e "$SDCARD/.metadata_never_index" ] || { : > "$SDCARD/.metadata_never_index"; } 2> /dev/null
+	[ -e "$SDCARD/.fseventsd/no_log" ] ||
+		{ mkdir -p "$SDCARD/.fseventsd" && : > "$SDCARD/.fseventsd/no_log"; } 2> /dev/null
 }
 ( sleep 8
   card_sweep

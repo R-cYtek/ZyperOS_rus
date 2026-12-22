@@ -132,3 +132,45 @@ int about_detail_rows(const about_info *i, menu_row rows[ABOUT_DETAIL_ROWS], abo
 	}
 	return ABOUT_DETAIL_ROWS;
 }
+
+bool about_panel_mark(const char *marks, char *out, size_t n)
+{
+	const char *line = marks, *found = NULL;
+	size_t len;
+
+	/* The last mark is the start's last word on it */
+	while (line && *line) {
+		const char *p = line, *end = strchr(line, '\n');
+
+		while (*p && *p != ' ' && *p != '\n') p++;   /* the seconds */
+		if (*p == ' ' && !strncmp(p + 1, "panel: ", 7)) found = p + 8;
+		line = end ? end + 1 : NULL;
+	}
+	if (!found || !n) return false;
+	len = strcspn(found, ",\r\n");
+	while (len && found[len - 1] == ' ') len--;
+	if (len >= n) len = n - 1;
+	memcpy(out, found, len);
+	out[len] = '\0';
+	/* The kernels' own words for a panel they could not tell */
+	if (!strcmp(out, "unknown") || !strcmp(out, "none")) out[0] = '\0';
+	return true;
+}
+
+bool about_panel_read(const char *path, char *out, size_t n)
+{
+	char line[256];
+	bool found = false;
+	FILE *f = fopen(path, "r");
+	int c;
+
+	if (!f) return false;
+	while (fgets(line, sizeof line, f)) {
+		/* a line read whole, however long: only its start can be a mark */
+		if (!strchr(line, '\n'))
+			while ((c = fgetc(f)) != EOF && c != '\n') {}
+		if (about_panel_mark(line, out, n)) found = true;
+	}
+	fclose(f);
+	return found;
+}

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "syncd.h"
 #include "xfer_screen.h"
+#include "reportsend.h"
 #include "radl.h"
 #include "hwreport.h"
 #include "ds/mark.h"   /* ds_bar_in */
@@ -540,18 +541,34 @@ static bool        g_xfer_sys_ok;
  * names. about.txt carries the first questions asked about any report. */
 app *g_logs_app;
 
-static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
+/* What a pack is made from, gathered on the screens' thread (the launcher's
+ * state: the names to hide, the shelves, the system log) and kept whole, so
+ * the pack itself can be made on any thread (xfer_screen.h) */
+struct xfer_logs_kit {
+	wifi_net     nets[WIFI_MAX_NETS];
+	bt_device    bt[BT_MAX];
+	syncd_device sd[SYNCD_DEVICES];
+	char         now_ssid[WIFI_SSID_MAX];
+	const char  *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES];
+	int          n;
+	char         logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2];
+	char         folder[64], name[96];
+	char         about[8192 + HWREPORT_KIT_ROOM];
+	char         slog[1 << 16];
+};
+
+xfer_logs_kit *xfer_logs_gather(void)
 {
-	wifi_net   nets[WIFI_MAX_NETS];
-	bt_device  bt[BT_MAX];
-	const char *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES];
+	xfer_logs_kit *k = calloc(1, sizeof *k);
+	wifi_net   *nets;
+	bt_device  *bt;
+	const char **secrets;
 	_Static_assert(WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES <= LOGPACK_SECRETS_MAX,
 	               "every name handed to the pack is masked (logpack.h)");
-	syncd_device sd[SYNCD_DEVICES];
+	syncd_device *sd;
 	int         nsd;
-	char       now_ssid[WIFI_SSID_MAX] = "", ip[64], logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2] = "";
-	char       folder[64], about[8192 + HWREPORT_KIT_ROOM], err[128], stamp[32], sysver[64] = "-",
-	           hw[3072 + HWREPORT_KIT_ROOM];
+	char       *now_ssid, ip[64], *logs, *update, *ports, *folder, *about;
+	char       stamp[32], sysver[64] = "-", hw[3072 + HWREPORT_KIT_ROOM];
 	hw_facts   facts;
 	int        n = 0, saved, nb, i;
 	size_t     at = 0;
@@ -561,9 +578,20 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	double     up = 0;
 	FILE      *f;
 
+	if (!k) return NULL;
+	nets = k->nets;
+	bt = k->bt;
+	sd = k->sd;
+	secrets = k->secrets;
+	now_ssid = k->now_ssid;
+	logs = k->logs;
+	update = k->update;
+	ports = k->ports;
+	folder = k->folder;
+	about = k->about;
 	saved = wifi_known(nets, WIFI_MAX_NETS);
 	for (i = 0; i < saved; i++) secrets[n++] = nets[i].ssid;
-	if (wifi_status(now_ssid, sizeof now_ssid, ip, sizeof ip) != WIFI_OFF && now_ssid[0])
+	if (wifi_status(now_ssid, sizeof k->now_ssid, ip, sizeof ip) != WIFI_OFF && now_ssid[0])
 		secrets[n++] = now_ssid;
 	nb = bt_bonded(bt, BT_MAX);
 	for (i = 0; i < nb; i++) secrets[n++] = bt[i].name;
@@ -582,12 +610,12 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 
 	localtime_r(&t, &tm);
 	strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", &tm);
-	strftime(folder, sizeof folder, "zyperos-logs-%Y-%m-%d-%H%M", &tm);
+	strftime(folder, sizeof k->folder, "zyperos-logs-%Y-%m-%d-%H%M", &tm);
 	if ((f = fopen("/proc/uptime", "r"))) { if (fscanf(f, "%lf", &up) != 1) up = 0; fclose(f); }
 
 #define ABOUT(...) do { \
-		int k_ = snprintf(about + at, sizeof about - at, __VA_ARGS__); \
-		if (k_ > 0 && (size_t)k_ < sizeof about - at) at += (size_t)k_; \
+		int k_ = snprintf(about + at, sizeof k->about - at, __VA_ARGS__); \
+		if (k_ > 0 && (size_t)k_ < sizeof k->about - at) at += (size_t)k_; \
 	} while (0)
 	/* The system image's own version (its slot's), beside the launcher's */
 	if ((f = fopen("/etc/zyperos/system", "r"))) {
@@ -624,9 +652,9 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	}
 #undef ABOUT
 
-	snprintf(logs, sizeof logs, "%s/logs", P_USERDATA);
+	snprintf(logs, sizeof k->logs, "%s/logs", P_USERDATA);
 	/* System Update's state folder (update/main.c's C.state), its log in it */
-	snprintf(update, sizeof update, "%s/update", P_USERDATA);
+	snprintf(update, sizeof k->update, "%s/update", P_USERDATA);
 	/* The kernel's log as it is now, into the pack too (masked as the rest):
 	 * the panel, the GPU's and the Wi-Fi chip's own lines in full */
 	{
@@ -646,35 +674,82 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	 * nothing says why (a tester's Brick, 2026-11-21, sent none). Read here
 	 * and handed to the pack, which keeps those lines alone, masked; none of
 	 * it is written to the card. None where no system logger runs */
-	static char slog[1 << 16];
 	{
 		char *argv[] = { (char *)"/sbin/logread", NULL };
 
-		if (spawn_capture(argv, slog, sizeof slog, 5) != 0) slog[0] = '\0';
+		if (spawn_capture(argv, k->slog, sizeof k->slog, 5) != 0) k->slog[0] = '\0';
 	}
 	/* The ports' own logs (logpack.h), from the Ports shelf's folder: the
 	 * system of the port core in systems.cfg, on every handheld that has
 	 * one, with or without a port in it */
+	if (!g_xfer_sys_ok) {
+		/* Not read yet: File Transfer has not opened (Report a Bug packs too) */
+		char cfgp[CFG_STR * 2];
+
+		snprintf(cfgp, sizeof cfgp, "%s/systems.cfg", P_ROOT);
+		if ((g_xfer_sys_ok = cfg_load_systems(cfgp, &g_xfer_sys))) shelf_folders_apply(&g_xfer_sys);
+	}
 	for (i = 0; g_xfer_sys_ok && i < g_xfer_sys.count && !ports[0]; i++)
 		if (!strcmp(g_xfer_sys.systems[i].core, PORT_CORE) && g_xfer_sys.systems[i].folder[0])
-			snprintf(ports, sizeof ports, "%s/%s", P_ROMS, g_xfer_sys.systems[i].folder);
-	snprintf(name, nn, "%s.tar.gz", folder);
-	snprintf(path, pn, "/tmp/%s", name);
-	/* tar, waited for as long as it takes (wdog.h) */
-	wdog_hold("Download logs");
-	if (!logpack_build(logs, update, ports, about, slog, secrets, n, folder, path, err, sizeof err)) {
-		wdog_release();
+			snprintf(ports, sizeof k->ports, "%s/%s", P_ROMS, g_xfer_sys.systems[i].folder);
+	snprintf(k->name, sizeof k->name, "%s.tar.gz", folder);
+	k->n = n;
+	return k;
+}
+
+const char *xfer_logs_name(const xfer_logs_kit *k)
+{
+	return k ? k->name : "";
+}
+
+bool xfer_logs_build(xfer_logs_kit *k, const char *out)
+{
+	char err[128];
+
+	if (!k) return false;
+	if (!logpack_build(k->logs, k->update, k->ports, k->about, k->slog, k->secrets, k->n, k->folder, out,
+	                   err, sizeof err)) {
 		fprintf(stderr, "logs: could not pack them: %s\n", err);
 		return false;
 	}
-	wdog_release();
-	fprintf(stderr, "logs: packed %s, %d names masked\n", name, n);
+	fprintf(stderr, "logs: packed %s, %d names masked\n", k->name, k->n);
 	return true;
 }
 
+void xfer_logs_free(xfer_logs_kit *k)
+{
+	if (!k) return;
+	/* the names it kept to hide go with it */
+	memset(k, 0, sizeof *k);
+	free(k);
+}
+
+/* Report a Bug's logs on the card, for the page (hare_set_report): the
+ * pack, its size and time, the code's link kept beside it, the Board's
+ * address */
+static bool xs_report_info(hare_report *o)
+{
+	if (!reportsend_card_info(o->link, sizeof o->link, &o->bytes, &o->when)) return false;
+	reportsend_card_path(o->path, sizeof o->path);
+	snprintf(o->board, sizeof o->board, "%s", report_board_base());
+	return true;
+}
+
+/* Gathered and packed at once, on the screens' thread: tar, waited for as
+ * long as it takes (wdog.h) */
 bool xfer_logs_pack(char *path, size_t pn, char *name, size_t nn)
 {
-	return pack_logs(path, pn, name, nn);
+	xfer_logs_kit *k = xfer_logs_gather();
+	bool ok;
+
+	if (!k) return false;
+	snprintf(name, nn, "%s", k->name);
+	snprintf(path, pn, "/tmp/%s", k->name);
+	wdog_hold("Download logs");
+	ok = xfer_logs_build(k, path);
+	wdog_release();
+	xfer_logs_free(k);
+	return ok;
 }
 
 /* A folder about to be deleted whole from Wi-Fi File Transfer, or a folder or file
@@ -1842,7 +1917,8 @@ static bool xs_open(app *a, int way)
 		plat_cable_reconnect();
 	}
 	t_link = plat_now_ms();
-	hare_set_logs(pack_logs);
+	hare_set_logs(xfer_logs_pack);
+	hare_set_report(xs_report_info, reportsend_card_remove);
 	hare_set_before_delete(mp4_before_delete);
 	hare_set_after_rename(mp4_after_rename);
 	/* Box art fetched by the page is USB File Transfer's alone (hareart.h);

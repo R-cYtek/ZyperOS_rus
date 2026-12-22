@@ -352,7 +352,7 @@ static void by_display_title(void)
 	   "a changed label keeps its launch identity and owner");
 }
 
-/* All Games (DESIGN.md 11.84): places, never copies. Its games stay where
+/* All Games (DESIGN.md 11.88): places, never copies. Its games stay where
  * their systems keep them; only the places and their owners move, each
  * game's time read under its own system's tag, System by the home's order,
  * and Favorites First by each game's own system */

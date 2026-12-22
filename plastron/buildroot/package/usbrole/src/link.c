@@ -302,3 +302,14 @@ void ul_line(const ul_state *s, char *out, size_t n)
 	         s->result == UL_RES_DONE ? "done" : s->result == UL_RES_FAILED ? "failed" : "none",
 	         s->dev);
 }
+
+int ul_start(int role_file, int host_pin, int scope, const char *fixed, int link)
+{
+	if (role_file && (host_pin || scope || fixed))
+		return UL_START_ROLE;
+	if (link && !role_file && fixed && !strcmp(fixed, "device"))
+		return UL_START_LINK;
+	if (link && !role_file && scope && !fixed)
+		return UL_START_LINK;
+	return UL_START_STOP;
+}

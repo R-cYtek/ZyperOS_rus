@@ -4,6 +4,6 @@ includedir=${prefix}/include
 
 Name: egl
 Description: Imagination's EGL for the PowerVR GE8300
-Version: 1.11.5516664
+Version: 1.19.6345021
 Libs: -L${libdir} -lEGL
 Cflags: -I${includedir}

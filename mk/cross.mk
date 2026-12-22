@@ -81,6 +81,13 @@ ifneq ($(findstring -kit,$(VERSION)),)
 CFLAGS += -DZYPEROS_KIT_BUILD
 SRC += $(wildcard src/device/$(ZYDEV_BACKEND)_kit.c)
 endif
+# Report a Bug's Board (src/reportlink.h): zyperos.com/board, or for a test
+# build the try-out's, `make BOARD_URL=https://.../board`. On the compile line,
+# so a build with another one compiles every object again ($(OBJ)/flags); a
+# release names none.
+ifneq ($(BOARD_URL),)
+CFLAGS += -DZYPEROS_BOARD_URL='"$(BOARD_URL)"'
+endif
 
 .PHONY: creds
 creds:
@@ -211,11 +218,13 @@ PORTKEYS_SRC := tools/portkeys.c tools/pkkeys.c tools/pkset.c src/audioout.c src
                 src/p8fx.c src/p8fx_step.c tools/pkover.c src/hud.c src/hudmenu.c src/status.c tools/pkshot.c \
                 tools/pkvpad.c tools/pkfeel.c tools/pkshutter.c src/uisound.c src/pcm_out.c src/menukeys.c src/menubutton.c src/ctl.c \
                 src/hotkeys.c src/thermal.c tools/pkdev.c tools/pkdev_$(ZYDEV_BACKEND).c tools/pkfb.c tools/pklayer.c \
-                tools/pklayer_sunxi.c $(PROFILE_SRC)
+                tools/pklayer_sunxi.c src/profile.c $(PROFILE_SRC)
 # The handheld it is for: its profile (its table of codes, its thermal
 # zones, its battery's empty voltage) and how its hardware is driven,
 # tools/pkdev_<backend>.c with its levels header (tools/pkdev.h); the R36S's
-# is the Pixel 2's file with its own levels (tools/pkdev_r36s.c)
+# is the Pixel 2's file with its own levels (tools/pkdev_r36s.c). And the
+# profiles its image carries, the one the boot names worn as the launcher
+# wears it (src/profile.c), for its glass: the launcher's canvas on it
 $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkkeys.h src/keyrepeat.h tools/pkset.h src/osdbar.h src/canvasfit.h src/theme.h src/themefile.h \
                    src/clock.h src/design.h src/look.h src/audioout.h $(wildcard src/device/$(ZYDEV_BACKEND)_levels.h) src/device/rk817_levels.h src/device/usbdac_levels.h \
                    tools/pkdev_pixel2.c \
@@ -225,10 +234,11 @@ $(BUILD)/portkeys: $(PORTKEYS_SRC) tools/pkkeys.h src/keyrepeat.h tools/pkset.h 
                    diatom/src/chord.h tools/pkkbd.h src/idle.h src/p8draw.h src/dmodefit.h src/p8fx.h \
                    tools/pkover.h src/hud.h src/hudglyphs.h src/hudmenu.h tools/pkshot.h tools/pkvpad.h \
                    src/ctl.h tools/zychord.h tools/pkfeel.h tools/pkshutter.h src/uisound.h src/pcm_out.h \
-                   src/fileio.h
+                   src/fileio.h src/device/handhelds.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 -Isrc -Idiatom/src -Idiatom/include -I$(SYSROOT)/usr/include \
-	      -DZYPEROS_PROFILE=device_profile_$(DEVICE) $(LDFLAGS) -o $@ $(PORTKEYS_SRC) -lsqlite3 -lz -lasound -lpthread -lm
+	      -DZYPEROS_PROFILE=device_profile_$(DEVICE) -DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$(DEVICE) $(LDFLAGS) \
+	      -o $@ $(PORTKEYS_SRC) -lsqlite3 -lz -lasound -lpthread -lm
 
 # Your PICO-8's Shader and Border (src/p8fx.h, DESIGN.md 11.55): a library
 # pico8_64 loads before the system's SDL2 (LD_PRELOAD, sd/zyperos/PICO-8.sh),
@@ -279,6 +289,16 @@ $(BUILD)/cableid: tools/cableid.c src/cableid.c src/cableid.h
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -D_GNU_SOURCE $(LDFLAGS) -o $@ tools/cableid.c src/cableid.c
 
+# A port's own root (tools/portroot.c, src/portroot.h): its / the image's
+# under a tmpfs, in a mount namespace of its own, which launch.sh's run_port
+# starts each port in. Part of the system where the device runs ports (its
+# helper "ports"), as the root and the kernel it needs are: plastron's
+# package/zyperos puts it in /usr/lib/zyperos, not in the card's payload
+$(BUILD)/portroot: tools/portroot.c src/portroot.c src/portroot.h
+	mkdir -p $(BUILD)
+	$(CC) -O2 $(MCPU) -Wall -Wextra -Werror -std=gnu11 -Isrc $(LDFLAGS) \
+	      -o $@ tools/portroot.c src/portroot.c
+
 $(BUILD)/btplayer: tools/btplayer.c
 	mkdir -p $(BUILD)
 	$(CC) -O2 $(MCPU) -Wall -Wextra -std=gnu11 \
@@ -300,8 +320,8 @@ $(BUILD)/zyperos-update: $(UPDATE_SRC) update/update.h
 	      $(LDFLAGS) -o $@ $(UPDATE_SRC) -lcurl -lcrypto -lz
 
 # The device's programs: the launcher, MP4, cableid, and its helpers'
-# (ZYDEV_HELPERS; ports and Bluetooth sound are files, no program; p8fx is a
-# library)
+# (ZYDEV_HELPERS; Bluetooth sound is files, no program; p8fx is a library;
+# ports' program, portroot, goes into the image, the rest of ports are files)
 HELPER_ELF_portkeys := $(BUILD)/portkeys
 HELPER_ELF_zyhome := $(BUILD)/zyhome
 HELPER_ELF_update := $(BUILD)/zyperos-update
@@ -309,5 +329,6 @@ HELPER_ELF_p2d := $(BUILD)/p2d
 HELPER_ELF_btplayer := $(BUILD)/btplayer
 HELPER_ELF_p8fx := $(BUILD)/p8fx.so
 HELPER_ELF_sppad := $(BUILD)/sppad
+HELPER_ELF_ports := $(BUILD)/portroot
 .PHONY: device-programs
 device-programs: $(BUILD)/zyperos.elf $(BUILD)/mp4d $(BUILD)/cableid $(foreach h,$(ZYDEV_HELPERS),$(HELPER_ELF_$(h)))

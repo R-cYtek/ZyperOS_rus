@@ -46,6 +46,16 @@ DHCP=${WIFI_DHCP:-/usr/lib/zyperos/wifi-dhcp}
 # <aic_fw_path>/<name> itself, not through request_firmware)
 FW=${WIFI_FW:-/lib/firmware/aic8800d80}
 
+# The Wi-Fi driver's own log: its errors alone (LOGERROR, 1), as TrimUI's
+# build of it has it (its aic8800_fdrv's aicwf_intf_dbg_level starts at 1).
+# The BSP's source turns every level on (rwnx_main.c's aicwf_dbg_level:
+# errors, info, debug and trace), and a joined Smart Pro S logged five lines
+# every two seconds, the station's rate as it was polled: 96% of a start's
+# kernel log, round the kernel's 128 KiB ring in about seven minutes, the
+# start's own lines gone with it, and the same lines in ZyperOS's log
+# (try.8, 2026-12-15)
+DBG=1
+
 # The chip on and wlan0 up, with no supplicant: ZyperOS's hotspot
 # (src/hotspot.c, plat_wifi_radio), whose hostapd makes wlan0 an access
 # point. stop takes it down again.
@@ -54,6 +64,7 @@ radio() {
 		grep -q "^$m " /proc/modules && continue
 		arg=
 		[ $m = aic8800_bsp ] && arg="aic_fw_path=$FW"
+		[ $m = aic8800_fdrv ] && arg="aicwf_dbg_level=$DBG"
 		insmod $M/$m.ko $arg || return 1
 	done
 	for i in $(seq 1 50); do

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""All Games (DESIGN.md 11.84) on the real host launcher.
+"""All Games (DESIGN.md 11.88) on the real host launcher.
 
     make check-allgames
 
@@ -81,14 +81,14 @@ def card(name, settings):
                 if when:
                     os.utime(p, (when, when))
     (base / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
-    (base / 'root/system-icons').symlink_to(ROOT / 'res/system-icons', target_is_directory=True)
+    (base / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
     (base / 'root/diatom').write_text(DIATOM)
     (base / 'root/diatom').chmod(0o755)
     env = os.environ | {'ZYPEROS_HEADLESS': '1', 'SDL_VIDEODRIVER': 'dummy', 'SDL_AUDIODRIVER': 'dummy',
                         'SDL_RENDER_DRIVER': 'software', 'ZYPEROS_ROOT': str(base / 'root'),
                         'ZYPEROS_CARD': str(base), 'ZYPEROS_ROMS': str(base / 'Roms'),
                         'ZYPEROS_USERDATA': str(base / 'userdata'), 'ZYPEROS_SHARED': str(base / 'shared'),
-                        'ZYPEROS_WEB': str(base), 'ZYPEROS_FONT': str(ROOT / 'res/fonts/menu.ttf')}
+                        'ZYPEROS_WEB': str(base), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf')}
     env.pop('ZYPEROS_AUTOLAUNCH', None)
     run(env, '--shot', str(base / 'first.png'), '--screen', 'systems', '--status', STATUS)
     with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as dev, dev:

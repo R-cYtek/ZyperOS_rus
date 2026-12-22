@@ -61,6 +61,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		if (u->no_bt && r == PM_BT) continue;
 		if (u->no_developer && r == PM_DEVELOPER) continue;
 		if (u->no_devtools && r == PM_DEVTOOLS) continue;
+		if (u->no_test_build && r == PM_TEST) continue;
 		if (!u->update && (r == PM_UPDATE || r == PM_CHANNEL)) continue;
 		if (u->no_lights && r == PM_LIGHTS) continue;
 		if (u->no_charge_limit && r == PM_CHARGE) continue;
@@ -103,7 +104,7 @@ pm_tab sys_menu_tab_of(pm_row r)
 	case PM_FNSWITCH: case PM_POWER: case PM_SLEEP:
 	case PM_CHARGE: case PM_LIGHTS: case PM_STORAGE: case PM_UPDATE: case PM_CHANNEL:
 		return PT_SYSTEM;
-	case PM_ABOUT: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
+	case PM_TEST: case PM_ABOUT: case PM_REPORT: case PM_IDEA: case PM_CONTROLS: case PM_TOUR: case PM_DEVTOOLS:
 		return PT_ABOUT;
 	case PM_ROWS:
 		break;
@@ -171,6 +172,25 @@ int sys_menu_ss_rows(bool have, const char *user, const char *status,
 	out[n++] = MENU_NOTE(T(S_SYSMENU_SS_NOTE_BRINGS));
 	ids[n] = SSP_NONE;
 	out[n++] = MENU_NOTE(have ? T(S_SYSMENU_SS_NOTE_FREE) : T(S_SYSMENU_SS_NOTE_KEY));
+	return n;
+}
+
+void sys_menu_ra_value(const char *name, bool again, char *out, size_t n)
+{
+	if (name && !again) snprintf(out, n, T(S_SYSMENU_SC_LINKED_AS), name);
+	else snprintf(out, n, "%s", again ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SIGN_IN));
+}
+
+int sys_menu_ra_rows(const char *account, bool popups, menu_row *out,
+                     rap_row *ids)
+{
+	int n = 0;
+
+	ids[n] = RAP_ACCOUNT;
+	out[n++] = (menu_row){ T(S_SYSMENU_SS_ACCOUNT), account, true };
+	ids[n] = RAP_PROGRESS;
+	out[n++] = (menu_row){ T(S_SYSMENU_PROGRESS_POPUPS),
+	                       popups ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
 	return n;
 }
 
@@ -255,6 +275,17 @@ int sys_menu_lights_rest_rows(side_lights on, const char *const *zone_names, int
 		out[n++] = (menu_row){ zone_names[k],
 		                       (r.unlit >> k) & 1u ? T(S_MENU_OFF_TITLE) : T(S_MENU_ON_TITLE), true };
 	}
+	return n;
+}
+
+int sys_menu_lights_one_rows(side_lights on, side_one colors, menu_row *out, int *ids)
+{
+	int n = 0;
+
+	ids[n] = LR_NONE;
+	out[n++] = MENU_RULE;
+	ids[n] = LR_ONE;
+	out[n++] = (menu_row){ T(S_LIGHTS_COLOR), side_one_name(colors, side_one_lit(on)), true };
 	return n;
 }
 
@@ -840,28 +871,26 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_DEVTOOLS]     = (menu_row){ T(S_SYSMENU_DEVTOOLS), NULL, true  };
 	full[PM_DEVELOPER]    = (menu_row){ T(S_SYSMENU_DEVELOPER),
 	                                   u->developer ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE), true };
-	/* The two accounts (DESIGN.md 11.53): the row is the account's page. Its
-	 * value says where the account is - Link (Sign in, RetroAchievements'
-	 * own word), Linked as and the name, Sign in again after a refusal - and
-	 * A does what that says (src/signin_screen.c). A build with no
-	 * ScreenScraper key says so, as Album Art's source does, and its A says
-	 * why no account can be linked: a kind that needs the account still has
-	 * a row to send the player to. */
+	/* The two accounts (DESIGN.md 11.53). The value says where the account
+	 * is - Link (Sign in, RetroAchievements' own word), Linked as and the
+	 * name, Sign in again after a refusal. A on ScreenScraper does what that
+	 * says; on RetroAchievements it opens its page, whose Account row does
+	 * (src/signin_screen.c). A build with no ScreenScraper key says so, as
+	 * Album Art's source does, and its A says why no account can be linked: a
+	 * kind that needs the account still has a row to send the player to. */
 	snprintf(b->ss, sizeof b->ss, "%s",
 	         u->ss_no_key ? T(S_SYSMENU_NOT_IN_BUILD) :
 	         u->ss_again  ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SC_LINK));
 	if (!u->ss_no_key && !u->ss_again && u->ss_in && u->ss_name)
 		snprintf(b->ss, sizeof b->ss, T(S_SYSMENU_SC_LINKED_AS), u->ss_name);
-	snprintf(b->ra, sizeof b->ra, "%s",
-	         u->ra_again ? T(S_SYSMENU_SIGN_IN_AGAIN) : T(S_SYSMENU_SIGN_IN));
-	if (!u->ra_again && u->ra_in && u->ra_name)
-		snprintf(b->ra, sizeof b->ra, T(S_SYSMENU_SC_LINKED_AS), u->ra_name);
+	sys_menu_ra_value(u->ra_in ? u->ra_name : NULL, u->ra_again, b->ra, sizeof b->ra);
 	full[PM_SS] = (menu_row){ "ScreenScraper", b->ss, true };
 	full[PM_RA] = (menu_row){ "RetroAchievements", b->ra, true };
-	/* Ask or Automatic, stepped round; Automatic says its one risk once,
-	 * as it is chosen (main.c) */
+	/* Ask or Automatic on ID/CC ports; Off or On on demand-host ports */
 	full[PM_USB]          = (menu_row){ T(S_SYSMENU_USB_ACCESSORIES),
-	                                   u->usb_auto ? T(S_SYSMENU_USB_AUTO) : T(S_SYSMENU_USB_ASK), true };
+	                                   u->usb_demand ? (u->usb_host ? T(S_MENU_ON_TITLE) : T(S_MENU_OFF_TITLE))
+	                                                 : (u->usb_auto ? T(S_SYSMENU_USB_AUTO) : T(S_SYSMENU_USB_ASK)),
+	                                   true };
 	/* A plug waiting: the question again for it */
 	full[PM_USB_WAIT]     = (menu_row){ T(S_SYSMENU_USB_DEVICE), T(S_SYSMENU_USB_CHOOSE), true };
 	/* How the card is used (src/storage.h): its value the room left */
@@ -871,6 +900,15 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	full[PM_CHANNEL]      = (menu_row){ T(S_UPDATE_CHANNEL),
 	                                   u->update_test ? T(S_UPDATE_CHANNEL_TEST) : T(S_UPDATE_CHANNEL_STABLE), true };
 	full[PM_ABOUT]        = (menu_row){ T(S_SYSMENU_ABOUT), NULL, true  };
+	/* A QR code that opens the Board's bug form filled in, the logs with it
+	 * while Wi-Fi is on (src/report_screen.h). Needs nothing to open: no
+	 * Wi-Fi is the code alone. */
+	full[PM_REPORT]       = (menu_row){ T(S_REPORT_ROW), NULL, true  };
+	/* On a test build, About's first: its tests on the Board and the logs
+	 * at the end (src/testbuild_screen.h), its value the build's name */
+	full[PM_TEST]         = (menu_row){ T(S_REPORT_TEST_ROW), u->test_build, true  };
+	/* The Board's form on an idea, every build (src/report_screen.h) */
+	full[PM_IDEA]         = (menu_row){ T(S_REPORT_IDEA_ROW), NULL, true  };
 	/* Any game by its name, typed (src/search.h) */
 	full[PM_SEARCH]       = (menu_row){ T(S_SYSMENU_SEARCH), NULL, true  };
 	/* Warmer colors for the night (src/panelgamma.h): its value the mode;
@@ -892,6 +930,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		for (k = 0; k < n; k++) {
 			out[k] = full[ids[k]];
 			b->sound[k] = PM_SOUND[ids[k]];
+			b->vcol[k] = ids[k] == PM_TEST ? SM_VCOL_INK : 0u;
 			if (u->pm_choice) b->choice[k] = u->pm_choice[ids[k]];
 		}
 		return n;

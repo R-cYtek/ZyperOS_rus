@@ -7,7 +7,7 @@ these files for each device in [`config/devices`](../../config/devices)
 | File | What |
 |---|---|
 | `ZyperOS-v<version>-<id>.img.xz` | The device's card image |
-| `ZyperOS-v<version>-<id>-sources.tar` | The licenses and sources of everything in it; for the libretro cores that `mk/fetch-vendor.sh` fetches, its `CORES-SOURCE.txt` points to the cores release |
+| `ZyperOS-v<version>-<id>-sources.tar` | The licenses and sources of everything in it; for the libretro cores that `mk/fetch-vendor.sh` fetches, its `CORES-SOURCE.txt` points to the cores release. GitHub takes no release file of 2 GiB or more, so a sources tar that big is on the release in parts, `ZyperOS-v<version>-<id>-sources-1.tar`, `-sources-2.tar` and on, each a tar of its own: they extract into the same `legal-info` folder, one by one or together, with a folder (legal-info's own, or else a package's) whole in one part (`tools/release.sh`'s `tar_parts`; since 1.1.2-rc.3, whose RK3326 devices' tars carry the 32-bit libraries' sources) |
 | `ZyperOS-v<version>-<id>-update.zpk` | System Update's pack: every file of the image's ZyperOS folder (docs/updates.md) |
 | `ZyperOS-<id>-update.txt` | System Update's list of those files, signed; no version in its name, so `releases/latest/download/` finds the newest |
 | `ZyperOS-v<version>-<id>-system.zpk` | System Update's pack of the system itself (root, kernel, device tree), for a card with two system slots |
@@ -26,7 +26,7 @@ and once for the release:
 | `latest.json` | What the installer's own update reads (`releases/latest/download/latest.json`): the version, and each update file with its signature |
 | `ZyperOS-v<version>-qemu.tar.xz` | The release in QEMU, for the [Simulator](../simulator.md) without plastron's build: `sdcard.img`, `Image` and `u-boot.bin`, with no SSH key in it (from 1.1.0; never in a test kit). `tools/qemu-run.sh fetch` downloads the latest release's, checked against `SHA256SUMS` ([qemu.md](../qemu.md)) |
 | `ZyperOS-v<version>-qemu-sources.tar` | The sources of what only the QEMU image has: px2sim, and the kernel's and U-Boot's configuration for QEMU. Its other packages' are the Pixel 2's sources tar's, at the same versions; `tools/qemu-sources-check.sh` makes sure of it before the release is written |
-| `SHA256SUMS` | The checksums of all of them |
+| `SHA256SUMS` | The checksums of all of them (of a sources tar in parts, its parts') |
 
 The installer has ZyperOS's version and downloads the newest published
 release's image, checked against its `SHA256SUMS`. A draft or a pre-release
@@ -81,9 +81,17 @@ Thanks.
    and the installer's `Cargo.toml` and `Cargo.lock`; `make check-installer`
    says when they disagree). Merge it to main.
 2. Write the release notes in `docs/releases/v<version>.md` and merge them.
-   Their Thanks section names the sources tar, and the cores release
+   Their Thanks section names the sources tars (as
+   `ZyperOS-v<version>-<id>-sources*.tar` for a device whose tar may come
+   in parts: the notes are written before the build, which tells the
+   sizes), and the cores release
    (`https://github.com/tarikbc/ZyperOS/releases/tag/<CORES_TAG>`, the tag in
    `mk/fetch-vendor.sh`) for the libretro cores' sources.
+   With them, bring the README up to the version: its "New in" section
+   becomes this release's few lines (the one before folded under it), and
+   `python3 tools/readme-art.py --version <version>` draws its banner and
+   Download button again with the new number (`res/readme/hero-*`,
+   `btn-download-*`). Merge them with the notes.
 3. On the Mac, in the main checkout on main, with plastron's checkout on its
    main: `make release` builds each listed device's image from this commit
    with plastron's release build (clean, so it takes a while, holding
@@ -107,7 +115,10 @@ Thanks.
    with the key in `~/.config/zyperos/update-signing-key.pem`
    (`ZYPEROS_UPDATE_KEY`; it refuses without it once `res/update/keys` has a
    key), makes a **draft** release `v<version>` with each device's image, its
-   sources, its update packs and lists, and `SHA256SUMS`, and pushes the
+   sources (a tar of 2 GiB or more in parts: the build's own tar and
+   `SHA256SUMS` stay in `out/release/v<version>/`, and the parts with the
+   `SHA256SUMS` that lists them in their tar's place go up from its
+   `upload/`), its update packs and lists, and `SHA256SUMS`, and pushes the
    tag. If a device's ZyperOS folder needs something new from its system
    image (a library, a driver), raise its `res/update/min-system-<id>` to
    this version first: devices with an older image are then told to use the

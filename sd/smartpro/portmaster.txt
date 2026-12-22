@@ -19,6 +19,10 @@ export SEATD_VTBOUND=0
 # The pad's name for PortMaster's helpers (get_controls' param_device)
 PM_PARAM_DEVICE="trimui-smart-pro"
 
+# PortMaster's own name for it, from its device list
+# (harbourmaster/hardware.py): trimui-smart-pro, 1280 x 720 with two sticks
+PM_BOARD="trimui-smart-pro"
+
 # Two sticks, which sppad (tools/sppad.c) gives its gamepad as ABS_X/ABS_Y and
 # ABS_RX/ABS_RY. device_info.txt counts a TrimUI's sticks by the serial ports
 # its own input daemon holds (trimui_inputd), and finds none on a pad made in
