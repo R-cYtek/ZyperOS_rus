@@ -756,7 +756,10 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 	int song = song_at(m, path);
 	const char *one;
 
-	if ((song < 0 && !now) || strlen(path) >= sizeof c.path) { uisound_play(DS_SOUND_DENY); return MP4_BACK; }
+	if (!path || !path[0] || (song < 0 && !now) || strlen(path) >= sizeof c.path) {
+		uisound_play(DS_SOUND_DENY);
+		return MP4_BACK;
+	}
 	snprintf(c.path, sizeof c.path, "%s", path);
 	if (song >= 0) {
 		snprintf(c.title, sizeof c.title, "%s", m->songs[song].title);
@@ -1473,6 +1476,8 @@ static bool lists_accept(app *a, mpage *p, mp4_exit *how)
 		if (!loaded() || strncmp(mp4c_path(), BGM_CARD_DIR "/", strlen(BGM_CARD_DIR) + 1))
 			mp4_play((const char **)paths, n, 0, 0, false, 1.0, NULL, NULL);
 		tunes_free(paths, n);
+		/* Nothing of it took: no song to show */
+		if (!mp4c_track(mp4c_now()->index)) { uisound_play(DS_SOUND_DENY); return false; }
 		got = mp4_now_screen(a);
 		return after(a, got, how);
 	}
@@ -2022,58 +2027,69 @@ typedef enum { LIB_NOW, LIB_LISTS, LIB_ARTISTS, LIB_ALBUMS, LIB_SONGS, LIB_BOOKS
 static mp4_exit lib_search(app *a)
 {
 	static char query[64];
-	const ms_lib *m = music();
+	const unsigned gen = g_mp4_gen;
 	album_ctx s = { .album = -1, .artist = -1 };
-	sr_item *items = NULL, *hits = NULL;
-	char (*words)[400] = NULL, heading[200];
+	char heading[200];
 	mp4_exit got = MP4_BACK;
-	int i, n;
 
-	if (!m || m->nsongs <= 0) return MP4_BACK;
-	n = m->nsongs;
-	items = malloc((size_t)n * sizeof *items);
-	hits = malloc((size_t)n * sizeof *hits);
-	words = malloc((size_t)n * sizeof *words);
-	s.songs = calloc((size_t)n + 1, sizeof *s.songs);
-	if (items && hits && words && s.songs) {
-		/* A song is found by its title, or by its artist, album and title
-		 * together: "low tide first" finds First Light by Low Tide */
-		for (i = 0; i < n; i++) {
-			const ms_song *g = &m->songs[m->az[i]];
+	snprintf(heading, sizeof heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_SEARCH));
+	while (got == MP4_BACK && a->running && !want_quit && !g_mp4_gone) {
+		kb_result kr = keyboard_prompt(a, T(S_MP4_SEARCH), query, (int)sizeof query);
+		const ms_lib *m;
+		sr_item *items, *hits;
+		char (*words)[400], (*titles)[160];
+		int *songs, found = 0, i, n;
 
-			snprintf(words[i], sizeof words[i], "%s %s %s", g->artist, g_mp4.albums[g->album].name, g->title);
-			items[i] = (sr_item){ g->title, words[i], 0, m->az[i] };
-		}
-		snprintf(heading, sizeof heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_SEARCH));
-		while (got == MP4_BACK && a->running && !want_quit && !g_mp4_gone) {
-			kb_result kr = keyboard_prompt(a, T(S_MP4_SEARCH), query, (int)sizeof query);
-			int found;
+		if (kr == KB_POWER) { power_off(a); got = MP4_CLOSE; break; }
+		if (kr != KB_ACCEPT || !query[0]) break;
+		/* The library read again under the keyboard: the Library builds
+		 * itself again */
+		if (g_mp4_gen != gen) { got = MP4_REBUILT; break; }
+		/* The songs as they are now, read after the keyboard and searched
+		 * before anything polls again: the keyboard's loop reads the card's
+		 * index (mp4_poll), which makes the songs anew, so nothing of them
+		 * is held across it. A song is found by its title, or by its
+		 * artist, album and title together: "low tide first" finds First
+		 * Light by Low Tide. */
+		if (!(m = music()) || (n = m->nsongs) <= 0) break;
+		items = malloc((size_t)n * sizeof *items);
+		hits = malloc((size_t)n * sizeof *hits);
+		words = malloc((size_t)n * sizeof *words);
+		titles = malloc((size_t)n * sizeof *titles);
+		songs = calloc((size_t)n + 1, sizeof *songs);
+		if (items && hits && words && titles && songs) {
+			for (i = 0; i < n; i++) {
+				const ms_song *g = &m->songs[m->az[i]];
 
-			if (kr == KB_POWER) { power_off(a); got = MP4_CLOSE; break; }
-			if (kr != KB_ACCEPT || !query[0]) break;
-			found = sr_search(query, items, n, hits, n);
-			if (!found) {
-				char msg[192];
-
-				uisound_play(DS_SOUND_DENY);
-				snprintf(msg, sizeof msg, T(S_MP4_SEARCH_NONE), query);
-				result_message(a, T(S_MP4_SEARCH), msg);
-				continue;
+				snprintf(titles[i], sizeof titles[i], "%s", g->title);
+				snprintf(words[i], sizeof words[i], "%s %s %s", g->artist, g_mp4.albums[g->album].name, g->title);
+				items[i] = (sr_item){ titles[i], words[i], 0, m->az[i] };
 			}
-			for (i = 0; i < found; i++) s.songs[i] = hits[i].game;
-			snprintf(s.name, sizeof s.name, "%s", query);
-			snprintf(s.by, sizeof s.by, "%s", T(S_MP4_SEARCH_KIND));
-			album_set(&s, found);
-			got = songs_page(a, &s, heading, 0);
-			/* The library read again under the list: its songs are other
-			 * songs now, and the Library builds itself again */
-			if (got == MP4_REBUILT) break;
+			found = sr_search(query, items, n, hits, n);
+			for (i = 0; i < found && i < n; i++) songs[i] = hits[i].game;
 		}
+		free(titles);
+		free(words);
+		free(hits);
+		free(items);
+		if (!songs) break;
+		if (!found) {
+			char msg[192];
+
+			free(songs);
+			uisound_play(DS_SOUND_DENY);
+			snprintf(msg, sizeof msg, T(S_MP4_SEARCH_NONE), query);
+			result_message(a, T(S_MP4_SEARCH), msg);
+			continue;
+		}
+		s.songs = songs;
+		snprintf(s.name, sizeof s.name, "%s", query);
+		snprintf(s.by, sizeof s.by, "%s", T(S_MP4_SEARCH_KIND));
+		album_set(&s, found < n ? found : n);
+		got = songs_page(a, &s, heading, 0);
+		s.songs = NULL;
+		free(songs);
 	}
-	free(s.songs);
-	free(words);
-	free(hits);
-	free(items);
 	return got;
 }
 
