@@ -233,7 +233,7 @@ Y3506 = dict(
     volume={115: P('gpio3 PC6'), 114: P('gpio3 PC5')},
     sticks={'amux-en-gpios': P('gpio0 PC1'), 'amux-a-gpios': P('gpio0 PB5'), 'amux-b-gpios': P('gpio0 PB4')},
     pmic_int=P('gpio0 PA7'), dc=P('gpio3 PC7'), sdio_cd=P('gpio0 PB2'), jack=P('gpio2 PC6'),
-    led=P('gpio0 PA5'), reset=P('gpio3 PC0'), enable=P('gpio1 PC2'), amp=P('gpio3 PC4'),
+    led=P('gpio0 PA5'), blue=P('gpio0 PA0'), reset=P('gpio3 PC0'), enable=P('gpio1 PC2'), amp=P('gpio3 PC4'),
 )
 Y3506_CARDS = ('rk817-sound', 'rk817-sound-classd-amp', 'rk817-sound-amplified')
 
@@ -652,10 +652,11 @@ def check_y3506_applied(oid, b, base, tool):
     else:
         check(not amp.on() and ('Speaker', 'SPKO') in route, 'the speaker on the class D (SPKO), no amplifier line')
     led = [n for n in label('leds').kids if n.on() and 'gpios' in n.props]
-    check(len(led) == 1 and gp(led[0], 'gpios') == Y['led'] + (0,) and led[0].u32s('color') == [1]
-          and led[0].text('function') == 'status', 'one light, red:status on %s' % name(Y['led']))
-    check(not light_names(label('leds')),
-          'its one red LED names no two colours: no LED Lights Color, dark at rest')
+    check(sorted((n.u32s('color'), gp(n, 'gpios'), n.text('function')) for n in led)
+          == [([1], Y['led'] + (0,), 'status'), ([3], Y['blue'] + (0,), 'status')],
+          'two lights, red:status on %s and blue:status on %s' % (name(Y['led']), name(Y['blue'])))
+    check(light_names(label('leds')) == [(None, 'blue', True)],
+          'the light names blue alone, and goes dark: Color has Blue and Off')
     regs = {n.name: n for n in pmic.at('regulators').kids}
     check('regulator-always-on' in regs['LDO_REG7'].props and regs['LDO_REG9'].u32s('regulator-min-microvolt')
           == [1100000] and 'regulator-always-on' in regs['LDO_REG9'].props
@@ -868,8 +869,9 @@ def check_wiring():
         'plastron/buildroot/board/r36s/rootfs-overlay/etc/default/gauge').splitlines(),
         'the gauge\'s board file names the blue light, blue:status')
     leds = block(code_of(read(dts + 'rk3326-gameconsole-r36s-y3506-zyperos.dts')), '&leds {')
-    check(leds is not None and '/delete-node/ led-1;' in leds and 'led-low-color' not in leds,
-          'the Y3506 tree deletes the genuine light (led-1) and its colours with it')
+    check(leds is not None and '/delete-node/ led-1;' in leds and 'led-high-color' not in leds
+          and leds.count('led-low-color = "blue";') == leds.count('led-low-color') == leds.count('led-goes-dark;') == 1,
+          'the Y3506 tree deletes the genuine light (led-1) and its colours with it, and names its own blue one, which goes dark')
 
 
 # ---- the sound: what plays with nothing in the jack, and with headphones ----

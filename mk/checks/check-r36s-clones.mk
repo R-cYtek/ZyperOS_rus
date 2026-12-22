@@ -9,7 +9,8 @@ CHECKS += check-r36s-clones
 #| amplifier's driver; the clone tree and its overlays name nothing for their one red LED, but the
 #| R36 Ultra's, the K36's and the EE clone's, which have a blue one too, on gpio0 PA0, name both and say the light goes dark (LED
 #| Lights' Off), and the V12 Variant 2's, which name red alone and say the same, which no tree or overlay of a genuine R36S says, and
-#| the Y3506 tree deletes the genuine light with its colours (no LED Lights Color there). Each
+#| the Y3506 tree deletes the genuine light with its colours and names its own blue one, on gpio0
+#| PA0, which goes dark (Color has Blue and Off there). Each
 #| board's sound, played from the files (the kernel's line boot-prelude.cmd
 #| gives a clone, etc/default/jackswitch, jackswitch's rule, the clone tree's jack, the card its
 #| overlay turns on): with nothing in the jack (its line low) the codec's Playback Mux is the
@@ -23,7 +24,7 @@ CHECKS += check-r36s-clones
 #| (post-image.sh) and `make r36s-kernel`: the clone tree's jack active high there; on the Y3506
 #| tree every button, the volume keys, the sticks, the RK817's interrupt, the DC port, the OTG
 #| port's 5 V on the RK817's switch, both slots' UHS modes, the board's sound card and jack, the
-#| light (one red LED, no two colours named) and the rails as the board's stock tree has them, and
+#| light (red and blue, blue alone named) and the rails as the board's stock tree has them, and
 #| no pin held twice. Host Python and
 #| dtc, no device
 

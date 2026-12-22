@@ -835,6 +835,7 @@ Y3506_TREE = {
     'amp': (3, 20, 0),         # the speaker's amplifier line, where a board has one
     'reset': (3, 16, 1),       # the panel's reset
     'enable': (1, 18, 1),      # the panel's enable line
+    'blue': (0, 0, 0),         # the blue light, where a tree names it
 }
 
 
@@ -901,6 +902,10 @@ def y3506_main(args):
         slot = next(iter(st.find(lambda n: n.name.endswith('@' + addr) and n.on())), None)
         if (slot and st.gpio(slot, 'cd-gpios')) != Y3506_TREE[k]:
             differs(k, slot and st.gpio(slot, 'cd-gpios'), Y3506_TREE[k])
+    for n in st.find(lambda n: any(k in n.props for k in ('led-blue1-gpios', 'led-blue'))):
+        blue = st.gpio(n, 'led-blue1-gpios') or st.gpio(n, 'led-blue')
+        if blue != Y3506_TREE['blue']:
+            differs('blue light', blue, Y3506_TREE['blue'])
     # The jack on its pin, either way round: the stock trees write it both
     # ways, and the overlay keeps the board's own
     # ways, and the overlay keeps the board's own. On the sound card, or on
