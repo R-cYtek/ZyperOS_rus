@@ -122,6 +122,11 @@ check-handhelds: check-prep
 HEADLESS_NOT := $(patsubst mk/checks/%.mk,%,$(shell grep -l '^\#@ *headless: *no' mk/checks/*.mk 2>/dev/null))
 $(filter-out $(HEADLESS_NOT),$(CHECKS)) check preflight check-handhelds: export SDL_VIDEODRIVER := dummy
 
+# Nor does a check flush the computer's disks: the handheld's scripts sync the
+# card, and here that is every disk, a slow network share among them, for
+# minutes. tools/checkbin's sync does nothing (check-checksync).
+$(CHECKS) check preflight check-handhelds: export PATH := $(CURDIR)/tools/checkbin:$(PATH)
+
 # make check's runner itself: the parts CI deals, and the heavy checks' slots
 check-checkrun:
 	@python3 tools/check-run-check.py
@@ -1334,11 +1339,11 @@ check-seed-version:
 	@sh tools/seed-version-check.sh
 
 UPDATE_SRC = update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
-build-native/zyperos-update: $(UPDATE_SRC) update/update.h FORCE
+build-native/zyperos-update: $(UPDATE_SRC) update/update.h tools/hostsync.c FORCE
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto libcurl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' \
-		      $$(pkg-config --cflags libcrypto libcurl zlib) -o $@ $(UPDATE_SRC) \
+		      $$(pkg-config --cflags libcrypto libcurl zlib) -o $@ $(UPDATE_SRC) tools/hostsync.c \
 		      $$(pkg-config --libs libcrypto libcurl zlib); \
 	else printf '#!/bin/sh\nexit 0\n' > $@; chmod +x $@; fi
 
