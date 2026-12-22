@@ -182,7 +182,7 @@ void hare_set_folder_color(unsigned (*color)(const char *folder));
 void hare_set_folder_icon(const char *(*icon)(const char *folder));
 
 /* Where those pictures are: <dir>/<KEY>-still.png, the shelf's own
- * (res/system-icons), served to a signed-in browser as /icons/<KEY>.png.
+ * (design/systems/system-icons), served to a signed-in browser as /icons/<KEY>.png.
  * NULL or unset serves none. */
 void hare_set_icons(const char *dir);
 
