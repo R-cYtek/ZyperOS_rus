@@ -1131,7 +1131,7 @@
  "The role is beside your name on Discord now. Thank you!": "O cargo já está ao lado do seu nome no Discord. Obrigado!",
  "You are a Treat Giver": "Você agora é Treat Giver",
  "Your tip is on its way from Stripe.": "Sua gorjeta está chegando da Stripe.",
- "Your tip of {amount} arrived. Only you can see this page.": "Sua gorjeta de {amount} chegou. Só você pode ver esta página.",
+ "Your tip of {amount} arrived.": "Sua gorjeta de {amount} chegou.",
  "Your tip shows on the page after a quick check.": "Sua gorjeta aparece na página depois de uma verificação rápida.",
  "Your tip stays private.": "Sua gorjeta continua privada.",
  "Zyper could not find you on our Discord. Join it, then try again.": "Zyper não encontrou você no nosso Discord. Entre e tente de novo.",

@@ -1109,7 +1109,7 @@
  "The role is beside your name on Discord now. Thank you!": "身份组已显示在你的 Discord 名字旁边。谢谢你！",
  "You are a Treat Giver": "你现在是 Treat Giver",
  "Your tip is on its way from Stripe.": "Stripe 正在确认你的打赏。",
- "Your tip of {amount} arrived. Only you can see this page.": "你的 {amount} 打赏已收到。只有你能看到此页面。",
+ "Your tip of {amount} arrived.": "你的 {amount} 打赏已收到。",
  "Your tip shows on the page after a quick check.": "快速检查后，你的打赏会显示在页面上。",
  "Your tip stays private.": "你的打赏不会公开。",
  "Zyper could not find you on our Discord. Join it, then try again.": "Zyper 在我们的 Discord 上没有找到你。请先加入，然后重试。",

@@ -1109,7 +1109,7 @@
  "The role is beside your name on Discord now. Thank you!": "Vai trò đã nằm cạnh tên bạn trên Discord. Cảm ơn bạn!",
  "You are a Treat Giver": "Bạn là Treat Giver",
  "Your tip is on its way from Stripe.": "Khoản ủng hộ của bạn đang đến từ Stripe.",
- "Your tip of {amount} arrived. Only you can see this page.": "Đã nhận khoản ủng hộ {amount} của bạn. Chỉ bạn xem được trang này.",
+ "Your tip of {amount} arrived.": "Đã nhận khoản ủng hộ {amount} của bạn.",
  "Your tip shows on the page after a quick check.": "Khoản ủng hộ của bạn sẽ hiện trên trang sau khi được kiểm tra nhanh.",
  "Your tip stays private.": "Khoản ủng hộ của bạn được giữ riêng tư.",
  "Zyper could not find you on our Discord. Join it, then try again.": "Zyper không tìm thấy bạn trên Discord của chúng tôi. Hãy tham gia rồi thử lại.",

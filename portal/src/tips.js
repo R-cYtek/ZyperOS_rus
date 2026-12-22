@@ -122,7 +122,7 @@ export async function thanksPage(req, env, url) {
 }
 
 // Asked to show with no name: the same form again, with what was typed
-const formPage = (tip, f = {}) => card(tr("Thank you"), html`${zyperSide("fly")}<h1>${tr("Thank you. Really.")}</h1><p class="sub">${tr("Your tip of {amount} arrived. Only you can see this page.", { amount: money(tip) })}</p>`, html`<form class="tipform" method="post" action="${PATH}/thanks">
+const formPage = (tip, f = {}) => card(tr("Thank you"), html`${zyperSide("fly")}<h1>${tr("Thank you. Really.")}</h1><p class="sub">${tr("Your tip of {amount} arrived.", { amount: money(tip) })}</p>`, html`<form class="tipform" method="post" action="${PATH}/thanks">
 ${f.role !== undefined ? html`<p class="err" role="alert">${tr("Write a name to show your tip.")}</p>` : ""}
 <div class="field"><label for="tn">${tr("Your name or nickname")} <span class="opt">${tr("Optional")}</span></label><input id="tn" name="name" maxlength="${NAME_MAX}" autocomplete="off"></div>
 <div class="field"><label for="tw">${tr("A few words")} <span class="opt">${tr("Optional")}</span></label><input id="tw" name="words" maxlength="${WORDS_MAX}" autocomplete="off" value="${f.words || ""}"></div>

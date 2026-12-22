@@ -1131,7 +1131,7 @@
  "The role is beside your name on Discord now. Thank you!": "El rol ya está junto a tu nombre en Discord. ¡Gracias!",
  "You are a Treat Giver": "Ya eres Treat Giver",
  "Your tip is on its way from Stripe.": "Tu propina está llegando desde Stripe.",
- "Your tip of {amount} arrived. Only you can see this page.": "Tu propina de {amount} llegó. Solo tú puedes ver esta página.",
+ "Your tip of {amount} arrived.": "Tu propina de {amount} llegó.",
  "Your tip shows on the page after a quick check.": "Tu propina aparecerá en la página tras una revisión rápida.",
  "Your tip stays private.": "Tu propina queda en privado.",
  "Zyper could not find you on our Discord. Join it, then try again.": "Zyper no te encontró en nuestro Discord. Únete y vuelve a intentarlo.",

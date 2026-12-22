@@ -1109,7 +1109,7 @@
  "The role is beside your name on Discord now. Thank you!": "Discord の名前の横にロールが付きました。ありがとうございます！",
  "You are a Treat Giver": "Treat Giver になりました",
  "Your tip is on its way from Stripe.": "Stripe からチップの確認が届くのを待っています。",
- "Your tip of {amount} arrived. Only you can see this page.": "{amount} のチップが届きました。このページはあなただけが見られます。",
+ "Your tip of {amount} arrived.": "{amount} のチップが届きました。",
  "Your tip shows on the page after a quick check.": "簡単な確認のあと、チップがページに表示されます。",
  "Your tip stays private.": "チップは非公開のままです。",
  "Zyper could not find you on our Discord. Join it, then try again.": "Discord で見つかりませんでした。参加してから、もう一度お試しください。",
