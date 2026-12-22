@@ -167,7 +167,7 @@ def main():
             if name == "frames-light.bin" and ch == "Z":
                 beard_z = c
             if max(abs(a - b) for a, b in zip(got[i], want[i])) > CLOSE:
-                fails.append("%s: the %s is #%s, not #%s (%s's, tools/zyperdef.word_colors);"
+                fails.append("%s: the %s is #%s, not #%s (%s's, design/tools/zyperdef.word_colors);"
                              " run design/tools/genboot.py%s and plastron/scripts/make-splash-frames.py again"
                              % (name, ch, hexof(got[i]), hexof(want[i]), theme,
                                 " --light" if theme == "light" else ""))
