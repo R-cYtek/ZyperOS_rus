@@ -10001,7 +10001,13 @@ running and its bars moving. Left and Right step it round. Kept as
   follow (tau **wind**): then the reels turn for the wind alone, as a
   deck's motor does, so a rewind turns both back (clockwise) the whole way,
   the right pack unwinding into the left, though the next song already
-  plays; after it the playing turn comes back over **spin-up**.
+  plays; after it the playing turn comes back over **spin-up**. A seek is
+  the deck's fast wind: while the tape is on its way to where Left or Right
+  put the song, the wind motor runs that way and the reels turn at its
+  speed, 4.3 turns a second at an empty hub (the most six teeth show as
+  turning the way they turn), however little of the song a step moved; so a
+  direction held is one long wind, forward or back, and a single step a
+  short whirr. The motor comes up and runs down on follow (tau **wind**).
 - **Vinyl**: a 12-inch record, 302 mm across, on its platter
   (**look-record**, the theme's **raised** in its **edge**), pressed in
   the cover's main color darkened to a fifth of its lightness and its
