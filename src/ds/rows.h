@@ -2,7 +2,7 @@
 /* A page's rows: a list on the ground, each row a picture or a number, a
  * name, and words at its end, the focus plate and the window gliding as the
  * List view's do (src/gamelist.c, DESIGN.md 11.39). MP4's Library, its
- * artists, its songs, an album's songs and Up Next (DESIGN.md 11.88).
+ * artists, its songs, an album's songs and Up Next (DESIGN.md 11.92).
  *
  * The List view is a shelf's: its rows are games, with a mark, a heart and a
  * folder's count, and its media stands beside them. These rows are any

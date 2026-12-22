@@ -4,7 +4,7 @@
 
 #include <stdbool.h>
 
-/* MP4's Sleep Timer (DESIGN.md 11.88, the Music Player lab): the music
+/* MP4's Sleep Timer (DESIGN.md 11.92, the Music Player lab): the music
  * pauses by itself after 15, 30 or 60 minutes, or where the song that plays
  * ends. Paused, not stopped: the song is where it was the next day, and
  * Auto Off turns the handheld off from there as it does with any paused

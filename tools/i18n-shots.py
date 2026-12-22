@@ -931,7 +931,7 @@ for _name, _files, _off in (("music-page-mine", _THREE, False), ("music-page-min
     if _off:
         SHOT_SETTINGS[_name] = {"bgm.builtin": "off"}
 EXTRA.setdefault("music-page-none", ("demo", "PS1", ["--music-page", "foot"]))
-# MP4's music pages (DESIGN.md 11.88, src/music_screen.c's music_shot): the
+# MP4's music pages (DESIGN.md 11.92, src/music_screen.c's music_shot): the
 # Library with its cursor on each row that says a fact of its own, and with a
 # song playing; the artists, an artist, an album, every song; the playlists
 # with one of the card's own and Menu Music's row; a list ZyperOS keeps, empty

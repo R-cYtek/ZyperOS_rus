@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* MP4's music pages (DESIGN.md 11.88, my picks in the Music Player lab,
+/* MP4's music pages (DESIGN.md 11.92, my picks in the Music Player lab,
  * 2026-12-22): the Library, the artists, an artist, the songs, and an
  * album's page.
  *
@@ -618,7 +618,7 @@ static int song_at(const ms_lib *m, const char *path)
 	return -1;
 }
 
-/* ---- a song's More (DESIGN.md 11.88): what can be done with it, on X ------------ */
+/* ---- a song's More (DESIGN.md 11.92): what can be done with it, on X ------------ */
 
 static mp4_exit artist_page(app *a, int artist);
 
@@ -1343,7 +1343,7 @@ static mp4_exit all_songs_page(app *a)
 	return page_run(a, &p);
 }
 
-/* ---- the playlists (DESIGN.md 11.88) ---------------------------------------------------- */
+/* ---- the playlists (DESIGN.md 11.92) ---------------------------------------------------- */
 
 /* The lists ZyperOS keeps by itself, before the card's own */
 typedef enum { KL_FAV, KL_ADDED, KL_PLAYED, KL_MOST, KL_KEPT } kept_id;
@@ -1554,7 +1554,7 @@ static mp4_exit playlists_page(app *a)
 	return page_run(a, &p);
 }
 
-/* ---- Up Next: the songs that will play (DESIGN.md 11.88) ------------------------------ */
+/* ---- Up Next: the songs that will play (DESIGN.md 11.92) ------------------------------ */
 
 static char g_q_name[160], g_q_end[200];
 
@@ -1645,7 +1645,7 @@ mp4_exit music_up_next(app *a)
 	return page_run(a, &p);
 }
 
-/* ---- Lyrics: the song's words (DESIGN.md 11.88) ---------------------------------------- */
+/* ---- Lyrics: the song's words (DESIGN.md 11.92) ---------------------------------------- */
 
 /* Where MP4 writes the words a song's tags carry, for this to read: off the
  * card, since they are read once and never kept */
@@ -1907,7 +1907,7 @@ mp4_exit music_lyrics(app *a)
 	return how;
 }
 
-/* ---- Get Lyrics: the words of the songs that have none (DESIGN.md 11.88) ---------------- */
+/* ---- Get Lyrics: the words of the songs that have none (DESIGN.md 11.92) ---------------- */
 
 /* A song LRCLIB had no words for is not asked about again for this long:
  * a card of thousands of songs with no lyrics anywhere would otherwise be

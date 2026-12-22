@@ -4,7 +4,7 @@
 
 #include "app.h"
 
-/* MP4's music pages (src/music_screen.c, DESIGN.md 11.88) */
+/* MP4's music pages (src/music_screen.c, DESIGN.md 11.92) */
 
 /* The Library, MP4's first page on a card with music: `now` opens straight
  * onto Now Playing when something plays or is paused. How MP4 was left. */

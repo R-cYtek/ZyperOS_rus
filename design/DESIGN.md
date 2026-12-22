@@ -7825,7 +7825,7 @@ the tiles' style is read off a name.
 | Primitives | `src/ui.c`, `src/ui.h` | text and its faces, the rounded rect, the panel's slab (`ui_panel`), lift, scrim, the rail, button glyphs (`ui_button`, 11.9), the generated cards |
 | Layout engine | `src/ds/flex.c`, `flex.h` | boxes laid out by rules (section 5, The system): `ds_flex_begin`, `ds_flex_add`, `ds_flex_solve`, `ds_flex_rect`; `check-flex` holds its rules |
 | Stroke marks | `src/ds/glyph.c`, `glyph.h` | the `ui_glyph` marks (39) and their cache; `check-glyphs` holds each to 32 strokes and 4 arrowheads |
-| A page's rows | `src/ds/rows.c`, `rows.h` | a list on the ground, each row a picture or a number, a name and words at its end, the plate and the window gliding as the List view's (`ds_rows_draw`, `ds_rows_reset`, `ds_rows_window`): MP4's music pages (11.88) |
+| A page's rows | `src/ds/rows.c`, `rows.h` | a list on the ground, each row a picture or a number, a name and words at its end, the plate and the window gliding as the List view's (`ds_rows_draw`, `ds_rows_reset`, `ds_rows_window`): MP4's music pages (11.92) |
 | A row of tabs | `src/ds/tabs.c`, `tabs.h` | 11.3's tab row: `ds_tabs_draw` (the L1 and R1 glyphs, the tab on in **label**, the others in **meta** **text-dim**, the move between two), `ds_tabs_bar` (the **accent-ink** bar under the name on), `ds_tabs_turn`, `ds_tabs_p`. A row that goes round (MENU's, the in-game menu's) or one that ends at its first and last tab (Storage's cards, 11.32) |
 | Page frame | `src/ds/page.c`, `page.h` | `ds_page_frame_of`, one column of boxes on the layout engine (the heading's band **page-body-y** tall, the body with two tiles and a line of words **page-news-drop** under them, the line of marks **page-line-over** over the keys, the keys on the foot inset); the heading (`ds_page_head`: `DS_HEAD_BALANCED`, `DS_HEAD_TWO`, `DS_HEAD_SUB`); the line of marks over the keys (`ds_page_line`, its tones `DS_TONE_*`); a line of words under the tiles (`ds_page_meta`); the foot (`ds_page_foot`). `page_top` (`src/usbdrive_screen.c`) draws the ground and Zyper and hands back the frame. |
 | A question with two answers | `src/ds/confirm.c`, `confirm.h`; the questions `src/confirmq.c`, `confirmq.h` | 11.3: `ds_confirm_layout`, `ds_confirm_draw` (the heading, the question wrapped, the two slabs, the fill, B's glyph, the press). In `src/main.c`, `confirm_ask` runs one (`PANEL_CONFIRM`, its press kept in the panel's copy) and `confirm_preview` draws one for a shot. `check-confirm` |
@@ -8311,7 +8311,7 @@ value the console's count), its name as the heading.
 **Music, the hub's last row** (a note), on a card with songs: no kind of the
 page, since its downloads are of songs and not of games, so it has no
 value, no switch (Left, Right and Y deny) and no system. A opens a list of
-MP4's own two runs, **Album Art** and **Get Lyrics** (11.88), each saying
+MP4's own two runs, **Album Art** and **Get Lyrics** (11.92), each saying
 "Needs Wi-Fi" with none; over the keys the row says what it gets ("Album
 covers and lyrics for your songs"), and its keys are A Open, START Settings,
 B Close. Under Download and its rule the page holds five rows (more on a
@@ -13313,7 +13313,7 @@ from `tools/designdef.py`; the pictures from `tools/board-art.py`.
 title that is markup, and nothing a mail program refuses) and
 `portal/test/email.test.js` (the sign-in letter).
 
-### 11.88 MP4's music pages
+### 11.92 MP4's music pages
 
 MP4 opened on its shelf of albums, and an album was the only way to a song.
 Music now has a first page, and pages behind it, picked in the Music Player

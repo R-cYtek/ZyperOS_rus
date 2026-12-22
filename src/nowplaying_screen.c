@@ -375,7 +375,7 @@ bool mp4_keys(app *a)
 }
 
 /* The same on a screen where X is the screen's own (MP4's music pages, where
- * X is a song's More, DESIGN.md 11.88): SELECT with START still locks, and
+ * X is a song's More, DESIGN.md 11.92): SELECT with START still locks, and
  * so does a short press on POWER */
 bool mp4_keys_chord(app *a)
 {
@@ -778,7 +778,7 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 
 	h[n].key = "A";  h[n++].label = playing ? T(S_MP4_HINT_PAUSE) : T(S_MP4_HINT_PLAY);
 	h[n].key = "B";  h[n++].label = T(S_CONTROLS_BACK);
-	/* X on a song is its More (DESIGN.md 11.88); a book and a video keep
+	/* X on a song is its More (DESIGN.md 11.92); a book and a video keep
 	 * the lock on it */
 	h[n].key = "X";  h[n++].label = T(!video && kind == 0 && !mp4c_is_book() && !mp4c_is_videos()
 	                                  ? S_MP4_HINT_MORE : S_MP4_HINT_LOCK);
@@ -1181,7 +1181,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 		 * mode says, its speed; on a video, Repeat: Off, One, All and round,
 		 * as MP4's MENU > Repeat turns it, kept, its mark beside the time as
 		 * the controls come up (2026-11-19: Y changes it) */
-		/* A song's Y is its favorite (DESIGN.md 11.88), heard as a game's
+		/* A song's Y is its favorite (DESIGN.md 11.92), heard as a game's
 		 * is; its mode is in More */
 		if (a->in.pressed[IN_Y] && music) {
 			music_fav_now();
@@ -1204,7 +1204,7 @@ static mp4_exit mp4_now_screen_run(app *a)
 				memset(&drawn, 0, sizeof drawn);
 			}
 		}
-		/* A song's pages (DESIGN.md 11.88, my picks in the Music Player lab,
+		/* A song's pages (DESIGN.md 11.92, my picks in the Music Player lab,
 		 * 2026-12-22): Lyrics are over the tape, Up from it, Up Next is
 		 * under it, Down from it, and X is the song's More. Up and Down stepped the tape's style here (the
 		 * Tape Styles lab, 2026-11-23); the style is MENU's Tape Style row

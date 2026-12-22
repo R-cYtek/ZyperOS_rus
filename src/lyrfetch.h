@@ -6,7 +6,7 @@
 #include <stddef.h>
 
 /* A song's words from LRCLIB (lrclib.net), for a song with none on the card
- * (DESIGN.md 11.88, my pick in the Music Player lab, 2026-12-22).
+ * (DESIGN.md 11.92, my pick in the Music Player lab, 2026-12-22).
  *
  * LRCLIB is a public database of lyrics that asks for no key and no
  * account. Its rules, as its documentation has them (read 2026-12-22): a

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """check-music-pages: MP4's music pages walked on the real launcher (DESIGN.md
-11.88): desk mode in SDL's dummy window, as check-mp4quit runs it, on the
+11.92): desk mode in SDL's dummy window, as check-mp4quit runs it, on the
 README's media card against check-pico8-mp4's stand-in daemon.
 
 SELECT opens MP4 on its Library; Artists opens the artists, an artist its

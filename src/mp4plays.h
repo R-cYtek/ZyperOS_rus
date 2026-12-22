@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 /* What was played, for the two playlists MP4 keeps by itself (DESIGN.md
- * 11.88): Recently Played and Most Played.
+ * 11.92): Recently Played and Most Played.
  *
  * MP4 kept no record of what was played (src/mp4lib.h says so of its
  * orders). This is that record and no more: for each song that was started,

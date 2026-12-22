@@ -4,7 +4,7 @@
 
 #include <stdbool.h>
 
-/* A song's words, as MP4's Lyrics page shows them (DESIGN.md 11.88).
+/* A song's words, as MP4's Lyrics page shows them (DESIGN.md 11.92).
  *
  * Two kinds of text. An .lrc file gives each line its time: "[01:23.45]
  * Here it comes", a line with several times once for each, tags such as

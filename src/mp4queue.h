@@ -68,7 +68,7 @@ void muq_set_mode(muq *q, muq_mode m);
  * there. */
 int muq_upcoming(const muq *q);
 
-/* Up Next (DESIGN.md 11.88): the queue changed under the track playing,
+/* Up Next (DESIGN.md 11.92): the queue changed under the track playing,
  * which none of these changes.
  *
  * A track put in: it is track `at` of the queue as handed over, the tracks

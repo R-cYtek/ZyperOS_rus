@@ -1287,7 +1287,7 @@ static void system_menu(void)
 		   "Shuffle All, live whether or not anything plays");
 		ck(!strcmp(mrows[4].label, "Sleep Timer") && mrows[4].live && !strcmp(val(&mrows[4]), "Off") &&
 		   menu_sound_at(mb.sound, mn, 4) == MENU_SND_RING,
-		   "Sleep Timer under Shuffle All, Off until it is set, turning over (DESIGN.md 11.88)");
+		   "Sleep Timer under Shuffle All, Off until it is set, turning over (DESIGN.md 11.92)");
 		ck(!strcmp(mrows[5].label, "Player Look") && mrows[5].live &&
 		   !strcmp(val(&mrows[5]), "Cover"),
 		   "Player Look, Cover when nothing says otherwise (DESIGN.md 11.64)");
@@ -1303,7 +1303,7 @@ static void system_menu(void)
 		ck(!strcmp(mrows[9].label, "Album Art") && mrows[9].live,
 		   "covers to fetch, on a network");
 		ck(!strcmp(mrows[10].label, "Get Lyrics") && mrows[10].live,
-		   "lyrics to get under it, on a network (DESIGN.md 11.88)");
+		   "lyrics to get under it, on a network (DESIGN.md 11.92)");
 		ck(!strcmp(mrows[11].label, "Rescan Folder") && mrows[11].live,
 		   "and a rescan that works");
 		m.grid = true;

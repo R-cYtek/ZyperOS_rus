@@ -1,6 +1,6 @@
 CHECKS += check-music-pages
 #@ slots: 1
-#| MP4's music pages walked on the real launcher (DESIGN.md 11.88): desk mode's dummy window on the
+#| MP4's music pages walked on the real launcher (DESIGN.md 11.92): desk mode's dummy window on the
 #| README's media card against check-pico8-mp4's stand-in daemon: SELECT opens the Library, Artists an
 #| artist and an album, A on a song plays the album from it, Up on Now Playing shows its words from
 #| the .lrc file beside it, X's Play Next puts a song after the one

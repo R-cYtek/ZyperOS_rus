@@ -435,7 +435,7 @@ vi = %d tìm thấy · %d không thấy · %d lỗi
 ko = 찾음 %d · 없음 %d · 실패 %d
 
 
-# MP4's music pages (src/music_screen.c, DESIGN.md 11.88): the Library, its
+# MP4's music pages (src/music_screen.c, DESIGN.md 11.92): the Library, its
 # lists and an album's page.
 
 [mp4.lib_now]
@@ -729,7 +729,7 @@ it = Libreria
 vi = Thư viện
 ko = 보관함
 
-# MP4's playlists, favorites and the play mode in More (src/music_screen.c, DESIGN.md 11.88)
+# MP4's playlists, favorites and the play mode in More (src/music_screen.c, DESIGN.md 11.92)
 
 [mp4.lib_playlists]
 note = A row of the Library, and the heading of the page it opens: the card's playlists. Title Case

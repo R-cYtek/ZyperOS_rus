@@ -214,7 +214,7 @@ void mp4c_on_before_heard(void (*fn)(void));
  * relative to the music root, or NULL past either end. */
 const char *mp4c_track(int i);
 
-/* Up Next (DESIGN.md 11.88). A song (relative to the music root) put into
+/* Up Next (DESIGN.md 11.92). A song (relative to the music root) put into
  * the queue that plays: right after the song playing (`next`), or last.
  * False with no queue of songs to put it in (nothing loaded, or a book or
  * videos playing): the caller plays it as a queue of its own. From then on

@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* MP4's playlists (DESIGN.md 11.88): lists of songs kept as files a computer
+/* MP4's playlists (DESIGN.md 11.92): lists of songs kept as files a computer
  * reads and writes too.
  *
  * A playlist is an .m3u8 file in Music/Playlists: UTF-8 text, a song a line,

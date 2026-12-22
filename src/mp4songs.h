@@ -7,7 +7,7 @@
 #include "mp4index.h"
 #include "mp4lib.h"
 
-/* MP4's music as its pages browse it (DESIGN.md 11.88): the songs, the
+/* MP4's music as its pages browse it (DESIGN.md 11.92): the songs, the
  * artists and each album's songs in the order they play, from the card's
  * folders (src/mp4lib.h) and what the tags say (src/mp4index.h).
  *

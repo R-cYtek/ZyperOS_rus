@@ -302,11 +302,11 @@ int sys_menu_coll_rows(bool inside, sm_coll_row *out);
  * (src/mp4look.h, Pinstripe by default), live only while the look is Cassette
  * (my pick in the Tape Styles lab, 2026-11-23).
  *
- * Sleep Timer, under Shuffle All and on the same shelves (DESIGN.md 11.88):
+ * Sleep Timer, under Shuffle All and on the same shelves (DESIGN.md 11.92):
  * Off, 15, 30 or 60 minutes or End of Song, round either way and with A; its
  * value the minutes it has left.
  *
- * Get Lyrics, under Album Art and on the same shelves (DESIGN.md 11.88): the
+ * Get Lyrics, under Album Art and on the same shelves (DESIGN.md 11.92): the
  * words of the songs that have none, over Wi-Fi; gone with no Wi-Fi at all,
  * as Album Art is.
  *
