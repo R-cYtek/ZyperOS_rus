@@ -55,7 +55,13 @@ reported. What each part reads:
            priority lane, ahead of every timed one. A slot or a ticket may
            also hold "host" and "who" (the session that started the job) and
            "cwd" (the folder it runs in); without them the job has no session
-           and its folder is asked of the system. Only a live pid counts: a
+           and its folder is asked of the system. What the job declared is
+           in "kind" (release, train, preflight, checks, build, kit or
+           study), "pr" and "item" (numbers), "class" (1, 2, 3 or 5, its
+           place among the kinds) and "kind_refused" (a kind that did not
+           fit its command). A ticket may start with its class,
+           <class>.<time>.<pid>. A file that is not there, is empty or holds
+           anything else is not reported. Only a live pid counts: a
            slot or a ticket left by a job that ended is not reported.
   trains   The jobs above whose command matches "match" are merge trains.
            Their pull requests are the numbers right after --merge in the
@@ -80,7 +86,8 @@ command line can carry a secret, so every other word (options and their
 values, addresses, a script's other arguments) stays on the machine. Nothing
 else about the machine is sent.
 
-The Board answers a report with its alarms, 5 minutes old at most. They are kept in
+The Board answers a report with its alarms and with the work that goes first,
+5 minutes old at most. The alarms are kept in
 alarms.json beside the cache (~/Library/Caches/ZyperOS/alarms.json), so a
 watcher on this machine reads a file and asks the Board nothing:
 
@@ -90,7 +97,17 @@ watcher on this machine reads a file and asks the Board nothing:
 Every alarm is in it, on or off; "since" (milliseconds) and "taken_client"
 (the tool that handles it) are null when there is none. The file is replaced
 whole each time a report is accepted; its own time says when that was.
---print leaves it alone.
+
+The work that goes first is kept beside it, in queue-first.tsv, for the build
+queue: one line for each pull request or item, with no header, its fields
+apart by a tab: the pull request, the item, why (contributor, urgent or
+release). A field with nothing in it is empty:
+
+    1101<tab>412<tab>release
+    <tab>398<tab>urgent
+
+It is replaced whole in the same way, and is empty when nothing goes first.
+--print leaves both alone.
 """
 import argparse
 import json
@@ -113,6 +130,11 @@ HOME_COPY = "~/Library/Application Support/ZyperOS/board-report.py"
 # The Board's limits for a report (portal/src/machines.js)
 MAX_ROWS, MAX_PRS, MAX_TEXT, MAX_GATES, MAX_FLAKY = 100, 30, 200, 20, 5
 SESSION = re.compile(r"[A-Za-z0-9_-]{1,80}$")
+KINDS = ("release", "train", "preflight", "checks", "build", "kit", "study")
+CLASSES = ("1", "2", "3", "5")
+# A pull request's or an item's number, inside the Board's limit
+NUMBER = re.compile(r"[1-9]\d{0,4}$")
+WHY = ("contributor", "urgent", "release")
 # A work folder's changes are read again after this long. Its status is a
 # read of its whole tree and there can be two hundred folders, so a run reads
 # only a few, the oldest first, for this many seconds: the report never waits
@@ -456,7 +478,25 @@ def owner_of(d):
     """What a slot or a ticket says of its job: the session that started it
     and the folder it runs in. Both empty in one made without those files."""
     session = next((v for v in (read(os.path.join(d, f)) for f in ("host", "who")) if SESSION.match(v)), "")
-    return {"session": session, "cwd": read(os.path.join(d, "cwd"))}
+    return {"session": session, "cwd": read(os.path.join(d, "cwd")), "said": said_of(d)}
+
+
+def said_of(d):
+    """What a slot or a ticket says its job is and serves. Only values the
+    Board knows: anything else in a file is as if the file was not there."""
+    said = {}
+    for f in ("kind", "kind_refused"):
+        v = read(os.path.join(d, f))
+        if v in KINDS:
+            said[f] = v
+    for f in ("pr", "item"):
+        v = read(os.path.join(d, f))
+        if NUMBER.match(v):
+            said[f] = int(v)
+    v = read(os.path.join(d, "class"))
+    if v in CLASSES:
+        said["class"] = int(v)
+    return said
 
 
 def collect_slots(conf, trains_conf, unnamed, now):
@@ -522,9 +562,9 @@ def collect_slots(conf, trains_conf, unnamed, now):
         into.append(r)
 
     for pid, j in held.items():
-        row(pid, j["what"] or cmds.get(pid, ""), j["slots"], j["since"], running, rails_run, {"lane": ""})
+        row(pid, j["what"] or cmds.get(pid, ""), j["slots"], j["since"], running, rails_run, {"lane": "", **j["said"]})
     for i, t in enumerate(tickets):
-        row(t["pid"], cmds.get(t["pid"], "") or t["what"], t["slots"], t["since"], waiting, rails_wait, {"lane": t["lane"], "place": i + 1})
+        row(t["pid"], cmds.get(t["pid"], "") or t["what"], t["slots"], t["since"], waiting, rails_wait, {"lane": t["lane"], "place": i + 1, **t["said"]})
     busy = sum(r["slots"] for r in running)
     lane = {"name": conf.get("name", "Build slots"), "kind": "build", "slots": len(locks), "free": max(0, len(locks) - busy), "running": running, "waiting": waiting}
     lanes = [cut(lane)]
@@ -683,23 +723,41 @@ def send(conf, body):
         sys.exit("board-report: not sent: %s" % e)
 
 
-def keep_alarms(conf, answer):
-    """The Board's alarms, from its answer to an accepted report, in a file
-    beside the cache. Written aside and renamed, so a reader never finds a
-    part of it."""
-    alarms = answer.get("alarms")
-    if not isinstance(alarms, list):
-        return
+def keep(conf, name, text):
+    """A file beside the cache. Written aside and renamed, so a reader never
+    finds a part of it."""
     d = os.path.dirname(path(conf.get("cache", CACHE)))
     os.makedirs(d, exist_ok=True)
-    fd, aside = tempfile.mkstemp(dir=d, prefix=".alarms-", suffix=".json")
+    fd, aside = tempfile.mkstemp(dir=d, prefix=".aside-", suffix="-" + name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as h:
-            json.dump(alarms, h, indent=1)
-        os.replace(aside, os.path.join(d, "alarms.json"))
+            h.write(text)
+        os.replace(aside, os.path.join(d, name))
     except OSError:
         os.unlink(aside)
         raise
+
+
+def keep_answer(conf, answer):
+    """What the Board's answer to an accepted report says: its alarms, and the
+    work that goes first in the build queue. A part the answer does not have
+    leaves its file as it was."""
+    if isinstance(answer.get("alarms"), list):
+        keep(conf, "alarms.json", json.dumps(answer["alarms"], indent=1))
+    first = answer["queue"].get("first") if isinstance(answer.get("queue"), dict) else None
+    if isinstance(first, list):
+        keep(conf, "queue-first.tsv", "".join(line for line in map(first_line, first) if line))
+
+
+def first_line(e):
+    """One entry as the line that the build queue's script reads, or None: a
+    line is only numbers and a word from the list, whatever came"""
+    if not isinstance(e, dict) or e.get("why") not in WHY:
+        return None
+    n = ["" if e.get(k) is None else str(e[k]) for k in ("pr", "item")]
+    if not any(n) or any(v and not re.match(r"[1-9]\d{0,8}$", v) for v in n):
+        return None
+    return "\t".join(n + [e["why"]]) + "\n"
 
 
 def agent(config_file):
@@ -810,6 +868,22 @@ def self_test():
         later = report(dict(conf, slots=dict(conf["slots"], queue=q2)))["lanes"]
         shutil.rmtree(os.path.join(q2, "2.1797900100." + pids[1]))
         alone = report(dict(conf, slots=dict(conf["slots"], queue=q2)))["lanes"]
+        # Tickets of the queue that knows classes: a release build, work that goes first, and one whose kind was refused
+        q3 = os.path.join(d, "class.queue")
+        for name, files in (("1797900000." + pids[2], {"what": "sh /x/train-g.sh", "kind": "", "pr": "", "item": "", "class": "", "kind_refused": "train"}),
+                            ("3.1797900200." + pids[1], {"what": "make new", "kind": "preflight", "pr": "1101", "item": "412", "class": "3"}),
+                            ("1.1797900300." + pids[0], {"what": "make old", "kind": "release", "pr": "", "item": "", "class": "1"})):
+            os.makedirs(os.path.join(q3, name))
+            for f, v in dict(files, n="1", who=own, cwd=work).items():
+                open(os.path.join(q3, name, f), "w").write(v + "\n")
+        for f, v in (("kind", "checks"), ("item", "7"), ("class", "5")):
+            open(os.path.join(locks[0], f), "w").write(v + "\n")
+        told = report(dict(conf, slots=dict(conf["slots"], queue=q3)))["lanes"]
+        for name, files in (("3.1797900200." + pids[1], {"kind": "rocket", "pr": "-4", "item": "12 $(x)", "class": "4", "kind_refused": "a\nb"}),
+                            ("1.1797900300." + pids[0], {"kind": "", "pr": "0", "item": "1234567", "class": "first", "kind_refused": ""})):
+            for f, v in files.items():
+                open(os.path.join(q3, name, f), "w").write(v)
+        wrong = report(dict(conf, slots=dict(conf["slots"], queue=q3)))["lanes"]
         for p in [holder] + more:
             p.kill()
             p.wait()
@@ -848,13 +922,31 @@ def self_test():
             ("a train at the head of the queue is held by no ticket", "held_by" not in alone[1]["waiting"][0] and alone[1]["waiting"][0]["place"] == 1),
             ("no path is in a job's new fields", "/Users/" not in json.dumps(line) and d not in json.dumps(line)),
         ]
+        said = lambda r: {k: r[k] for k in ("kind", "pr", "item", "class", "kind_refused") if k in r}
+        ok += [
+            ("a job says what it declared: its kind, pull request, item and class, from its ticket", [(w["what"], said(w)) for w in told[0]["waiting"]] == [("make old", {"kind": "release", "class": 1}), ("make new", {"kind": "preflight", "pr": 1101, "item": 412, "class": 3}), ("merge train g", {"kind_refused": "train"})]),
+            ("the class at the head of a ticket's name orders it, and only the train's is the priority lane", [w["lane"] for w in told[0]["waiting"]] == ["", "", ""]),
+            ("a train's own row says it too", said(told[1]["waiting"][0]) == {"kind_refused": "train"}),
+            ("a job that runs says it from its slot", said(told[0]["running"][0]) == {"kind": "checks", "item": 7, "class": 5}),
+            ("a value the Board does not know is dropped, and so is an empty one", said(wrong[0]["waiting"][0]) == {} and said(wrong[0]["waiting"][1]) == {}),
+            ("a ticket with none of the files says none of it", all(said(w) == {} for w in line[0]["waiting"] + build["running"])),
+        ]
         kept, alarms = os.path.join(d, "alarms.json"), [{"key": "held", "level": "bad", "on": True, "since": 1, "taken_client": None}]
-        ok.append(("reading the queues writes no alarms", not os.path.exists(kept)))
-        keep_alarms(conf, {"ok": True})
-        ok.append(("nor does an answer with none", not os.path.exists(kept)))
-        keep_alarms(conf, {"ok": True, "alarms": []})
-        keep_alarms(conf, {"ok": True, "alarms": alarms})
-        ok.append(("the answer's alarms are kept beside the cache, whole, with nothing left aside", json.load(open(kept)) == alarms and not [f for f in os.listdir(d) if f.startswith(".alarms-")]))
+        tsv = os.path.join(d, "queue-first.tsv")
+        ok.append(("reading the queues writes no alarms and no work that goes first", not os.path.exists(kept) and not os.path.exists(tsv)))
+        keep_answer(conf, {"ok": True})
+        ok.append(("nor does an answer with none", not os.path.exists(kept) and not os.path.exists(tsv)))
+        keep_answer(conf, {"ok": True, "alarms": []})
+        keep_answer(conf, {"ok": True, "alarms": alarms})
+        ok.append(("an answer with alarms only writes no work that goes first", not os.path.exists(tsv)))
+        keep_answer(conf, {"ok": True, "queue": {"first": [{"pr": 1089, "item": None, "why": "contributor"}, {"pr": None, "item": 398, "why": "urgent"}, {"pr": 1101, "item": 412, "why": "release"},
+                                                            {"pr": None, "item": None, "why": "urgent"}, {"pr": "1\t2", "item": 3, "why": "urgent"}, {"pr": True, "item": 3, "why": "urgent"}, {"pr": 5, "item": 6, "why": "x\ny"}, "no"]}})
+        ok.append(("the work that goes first is a line each, a tab between, empty for none, and only what is well formed", open(tsv).read() == "1089\t\tcontributor\n\t398\turgent\n1101\t412\trelease\n"))
+        keep_answer(conf, {"ok": True, "queue": {"first": "no"}})
+        ok.append(("a list that is none leaves the file", open(tsv).read().count("\n") == 3))
+        keep_answer(conf, {"ok": True, "queue": {"first": []}})
+        ok.append(("and an empty list empties it", open(tsv).read() == ""))
+        ok.append(("the answer's alarms are kept beside the cache, whole, with nothing left aside", json.load(open(kept)) == alarms and not [f for f in os.listdir(d) if f.startswith(".aside-")]))
         if sys.platform == "darwin":
             ok.append(("this process's folder is read from the system", os.path.realpath(cwd_of(os.getpid()) or "") == os.path.realpath(os.getcwd())))
             ok.append(("a process that is gone has no folder", cwd_of(gone) is None))
@@ -961,9 +1053,9 @@ def main():
     if not isinstance(answer, dict) or answer.get("ok") is not True:
         return 1
     try:
-        keep_alarms(conf, answer)
+        keep_answer(conf, answer)
     except OSError as e:
-        sys.exit("board-report: sent, but its alarms are not kept: %s" % e)
+        sys.exit("board-report: sent, but its answer is not kept: %s" % e)
     return 0
 
 
