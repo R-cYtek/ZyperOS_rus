@@ -54,15 +54,21 @@ def now():
 # tools/session-state.py and tools/board-report.py: each runs alone, from a
 # copy of its own, and the second does not trust what the first wrote
 GAP = "\u2026"
+# More of a text than this is cut away, at a space: far more than is ever kept
+REDACT_MAX = 4000
 PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|\Z)", re.S)
 USERINFO = re.compile(r"\b([A-Za-z][A-Za-z0-9+.-]{0,20}://)(?:[^\s/?#]*@|[^\s/:@]+:(?!\d+(?:[/?#]|\s|$))[^\s@]*@)")
-SCHEME = re.compile(r"\b((?i:bearer)|Basic|BASIC)\s+(?:\u2026(?!\w)|[^\s\"']+)")
-# A value after its label: between quotes, whole; else its first word, and
-# for a header the scheme before it or the other cookies after it. What was
-# left out before is matched as it is, so a second pass takes no more
-LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)(?:s|(?:[_-]\w+)+)?["'`*_\])]*\s*(?::=|=>|[:=\uff1a])\s*[*_]*\s*)"""
-                   r"""(\u2026(?!\w)|"[^"]*(?:"|\Z)|'[^']*(?:'|\Z)|`[^`]*(?:`|\Z)|[^\s;]+(?:;\s*[^\s;=]+=[^\s;]+)*)""")
-AUTH = re.compile(r"((?i:authorization)[\"'`*_]*\s*[:=]\s*[\"'`]?)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
+SCHEME = re.compile(r"\b((?i:bearer)|Basic|BASIC)\s+(?:\u2026(?!\w)|[\"'`]*[^\s\"'`]+)")
+# A value after its label: between its marks, whole, however many lines, the
+# marks of three before those of one; else its first word, and for a header
+# the scheme before it or the other cookies after it. What was left out before
+# is matched as it is, so a second pass takes no more. No two parts beside each
+# other take the same character, so a long hostile text costs no more than its
+# length
+SECRET_LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)s?(?:[_-][\w-]{0,60})?[\\"'`*\])]*\s*(?::=|=>|[:=\uff1a])\s*(?:[*_]+\s*)?)"""
+                          r"""(\u2026(?!\w)|```(?s:.*?)(?:```|\Z)|``(?s:.*?)(?:``|\Z)|\"{3}(?s:.*?)(?:\"{3}|\Z)|'{3}(?s:.*?)(?:'{3}|\Z)|\\"(?s:.*?)(?:\\"|\Z)"""
+                          r"""|"(?:[^"\\]|\\(?s:.))+(?:"|\Z)|'(?:[^'\\]|\\(?s:.))+(?:'|\Z)|`[^`]+(?:`|\Z)|[^\s;]+(?:;\s*[^\s;=]+=[^\s;]+)*)""")
+AUTH = re.compile(r"((?i:authorization)[\"'`*]*\s*[:=]\s*[\"'`]*)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
 UUID = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])")
 KNOWN_KEY = re.compile(r"(?<![A-Za-z0-9])(?:(?:sk-|[spr]k_(?:live|test)|gh[opsur]_|github_pat_|glpat-|xox[abpsr]-|ya29\.|zbm_)\S+|(?:AKIA|ASIA|AIza)[\w-]{8,}|eyJ[\w-]*\.[\w-]*\.[\w-]*)")
 
@@ -118,11 +124,15 @@ def redact(text):
     """A text with what may be a secret left out: known keys, what follows
     Bearer or a label such as "password:", a URL's user, a UUID, a private key,
     and any long token that reads as noise. Doing it twice changes nothing."""
+    if len(text) > REDACT_MAX:
+        # The last word can be a part of a secret, too short to be known as one
+        text = text[:REDACT_MAX]
+        text = text[:max(text.rfind(c) for c in " \n\t") + 1]
     text = PRIVATE_KEY.sub(GAP, text)
     text = USERINFO.sub(lambda m: m.group(1) + GAP + "@", text)
     text = AUTH.sub(lambda m: m.group(1) + GAP, text)
     text = SCHEME.sub(lambda m: m.group(1) + " " + GAP, text)
-    text = LABEL.sub(lambda m: m.group(1) + GAP, text)
+    text = SECRET_LABEL.sub(lambda m: m.group(1) + GAP, text)
     text = UUID.sub(GAP, text)
 
     def token(m):
@@ -248,7 +258,7 @@ def first_sentence(v):
     text of its own: the message itself can hold anything, and is not kept"""
     if not isinstance(v, str):
         return ""
-    v = re.sub(r"```.*?(?:```|\Z)", "\n", redact(v[:20000]), flags=re.S)
+    v = re.sub(r"```.*?(?:```|\Z)", "\n", redact(v), flags=re.S)
     for line in v.splitlines():
         line = line.strip().lstrip("#>*- ").strip()
         if re.search(r"\w", line):
@@ -514,7 +524,21 @@ def self_test():
         redact(redact(v)) == redact(v) == want for v, want in (
             ("pwd=x; Bearer y https://a:b@c.d/e", "pwd=\u2026; Bearer \u2026 https://\u2026@c.d/e"),
             ("0a1b2c3d-1111-4222-8333-444455556666 aB3.dE-5f/Gh+7jK=9LmN0pQ", "\u2026 \u2026"),
+            ("password: ```hunter2``` a", "password: \u2026 a"),
+            ("password:\n```sh\nhunter2 b\n``` a", "password:\n\u2026 a"),
+            ('token = """abc\n def""" a', "token = \u2026 a"),
+            ("token = \'\'\'abc def\'\'\' a", "token = \u2026 a"),
+            ('secret: "" a', "secret: \u2026 a"),
             ("PR #12 on fix/lamp-colors-r36s at 5f07115e in ~/src/x/board-report.py", "PR #12 on fix/lamp-colors-r36s at 5f07115e in ~/src/x/board-report.py"))))
+
+    slow = 0
+    # Past the limit, where the text is cut, and just under it, where all of it is read
+    for v in ("Password" + "_" * 5000, "Password" + "_" * 3900, "password-" * 430, "key_" * 990, "key: \"" + "\\" * 3900, "https://a:" * 390, "eyJ-" * 990, "a: " * 1300, "key:" + " " * 3900):
+        at = time.monotonic()
+        redact(v)
+        slow = max(slow, time.monotonic() - at)
+    check("a hostile text takes no time: %.3f s at most" % slow, slow < 0.5)
+    check("a text past its limit is cut, never passed on", "hunter" not in redact("a " * 3000 + "hunter") and redact("x" * 5000) == "")
 
     send("SessionStart", source="compact")
     check("a compaction keeps the state", state()["why"] == "turn_end")

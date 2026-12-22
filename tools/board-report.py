@@ -137,6 +137,7 @@ It is replaced whole in the same way, and is empty when nothing goes first.
 --print leaves both alone.
 """
 import argparse
+import ast
 import datetime
 import json
 import os
@@ -818,15 +819,21 @@ def collect_gates(conf, now, cache):
 # tools/session-state.py and tools/board-report.py: each runs alone, from a
 # copy of its own, and the second does not trust what the first wrote
 GAP = "\u2026"
+# More of a text than this is cut away, at a space: far more than is ever kept
+REDACT_MAX = 4000
 PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|\Z)", re.S)
 USERINFO = re.compile(r"\b([A-Za-z][A-Za-z0-9+.-]{0,20}://)(?:[^\s/?#]*@|[^\s/:@]+:(?!\d+(?:[/?#]|\s|$))[^\s@]*@)")
-SCHEME = re.compile(r"\b((?i:bearer)|Basic|BASIC)\s+(?:\u2026(?!\w)|[^\s\"']+)")
-# A value after its label: between quotes, whole; else its first word, and
-# for a header the scheme before it or the other cookies after it. What was
-# left out before is matched as it is, so a second pass takes no more
-LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)(?:s|(?:[_-]\w+)+)?["'`*_\])]*\s*(?::=|=>|[:=\uff1a])\s*[*_]*\s*)"""
-                   r"""(\u2026(?!\w)|"[^"]*(?:"|\Z)|'[^']*(?:'|\Z)|`[^`]*(?:`|\Z)|[^\s;]+(?:;\s*[^\s;=]+=[^\s;]+)*)""")
-AUTH = re.compile(r"((?i:authorization)[\"'`*_]*\s*[:=]\s*[\"'`]?)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
+SCHEME = re.compile(r"\b((?i:bearer)|Basic|BASIC)\s+(?:\u2026(?!\w)|[\"'`]*[^\s\"'`]+)")
+# A value after its label: between its marks, whole, however many lines, the
+# marks of three before those of one; else its first word, and for a header
+# the scheme before it or the other cookies after it. What was left out before
+# is matched as it is, so a second pass takes no more. No two parts beside each
+# other take the same character, so a long hostile text costs no more than its
+# length
+SECRET_LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)s?(?:[_-][\w-]{0,60})?[\\"'`*\])]*\s*(?::=|=>|[:=\uff1a])\s*(?:[*_]+\s*)?)"""
+                          r"""(\u2026(?!\w)|```(?s:.*?)(?:```|\Z)|``(?s:.*?)(?:``|\Z)|\"{3}(?s:.*?)(?:\"{3}|\Z)|'{3}(?s:.*?)(?:'{3}|\Z)|\\"(?s:.*?)(?:\\"|\Z)"""
+                          r"""|"(?:[^"\\]|\\(?s:.))+(?:"|\Z)|'(?:[^'\\]|\\(?s:.))+(?:'|\Z)|`[^`]+(?:`|\Z)|[^\s;]+(?:;\s*[^\s;=]+=[^\s;]+)*)""")
+AUTH = re.compile(r"((?i:authorization)[\"'`*]*\s*[:=]\s*[\"'`]*)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
 UUID = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])")
 KNOWN_KEY = re.compile(r"(?<![A-Za-z0-9])(?:(?:sk-|[spr]k_(?:live|test)|gh[opsur]_|github_pat_|glpat-|xox[abpsr]-|ya29\.|zbm_)\S+|(?:AKIA|ASIA|AIza)[\w-]{8,}|eyJ[\w-]*\.[\w-]*\.[\w-]*)")
 
@@ -882,11 +889,15 @@ def redact(text):
     """A text with what may be a secret left out: known keys, what follows
     Bearer or a label such as "password:", a URL's user, a UUID, a private key,
     and any long token that reads as noise. Doing it twice changes nothing."""
+    if len(text) > REDACT_MAX:
+        # The last word can be a part of a secret, too short to be known as one
+        text = text[:REDACT_MAX]
+        text = text[:max(text.rfind(c) for c in " \n\t") + 1]
     text = PRIVATE_KEY.sub(GAP, text)
     text = USERINFO.sub(lambda m: m.group(1) + GAP + "@", text)
     text = AUTH.sub(lambda m: m.group(1) + GAP, text)
     text = SCHEME.sub(lambda m: m.group(1) + " " + GAP, text)
-    text = LABEL.sub(lambda m: m.group(1) + GAP, text)
+    text = SECRET_LABEL.sub(lambda m: m.group(1) + GAP, text)
     text = UUID.sub(GAP, text)
 
     def token(m):
@@ -1126,14 +1137,23 @@ def install(config_file, show):
     print("Installed: it sends each minute. Its log: ~/Library/Logs/zyperos-board-report.log. Stop it with --uninstall.")
 
 
+def stopped(code, err):
+    """Whether launchd runs the agent no more, from bootout's answer, and what it said when it does"""
+    # 3: no such process, 113: no such service. It was not running
+    return (True, "") if code in (0, 3, 113) else (False, err.strip() or "launchctl ended with %d" % code)
+
+
 def uninstall():
     plist, copy, _ = agent("")
-    subprocess.run(["launchctl", "bootout", "gui/%d/%s" % (os.getuid(), LABEL)], capture_output=True)
+    r = subprocess.run(["launchctl", "bootout", "gui/%d/%s" % (os.getuid(), LABEL)], capture_output=True, text=True)
+    gone, why = stopped(r.returncode, r.stderr)
     for f in (plist, copy):
         try:
             os.remove(f)
         except OSError:
             pass
+    if not gone:
+        sys.exit("board-report: its files are removed, but launchd did not stop the agent: %s. It ends when you log out." % why)
     print("Removed. The machine sends nothing now; the Control Room shows it as silent until you remove it there.")
 
 
@@ -1147,6 +1167,13 @@ REDACTED = (
     ("Password: hunter2 and pwd=x and passwd = 'a b' end", "Password: \u2026 and pwd=\u2026 and passwd = \u2026 end"),
     ("DB_PASSWORD=x9 API key: q1 apiKey=q2 secret: q3 KEY=q4 z", "DB_PASSWORD=\u2026 API key: \u2026 apiKey=\u2026 secret: \u2026 KEY=\u2026 z"),
     ('{"token": "abc d"} **Token:** `a b` z', '{"token": \u2026} **Token:** \u2026 z'),
+    ("password: ```hunter2``` z", "password: \u2026 z"),
+    ("password:\n```sh\nhunter2 b\n``` z", "password:\n\u2026 z"),
+    ('token = """abc\n def""" z', "token = \u2026 z"),
+    ("token = \'\'\'abc def\'\'\' and pwd: ``a b`` z", "token = \u2026 and pwd: \u2026 z"),
+    ('secret: "" and key: "a\\" b" z', "secret: \u2026 and key: \u2026 z"),
+    ('{\\"token\\": \\"abc d\\"} z', '{\\"token\\": \u2026} z'),
+    ("Bearer 'abc' z", "Bearer \u2026' z"),
     ("Authorization: Basic abc x", "Authorization: \u2026 x"),
     ("Cookie: a=b; c=d x", "Cookie: \u2026 x"),
     ("https://me:p4ss@h.example/x and postgres://u:p/w@db:5432/x", "https://\u2026@h.example/x and postgres://\u2026@db:5432/x"),
@@ -1330,6 +1357,9 @@ def self_test():
         if sys.platform == "darwin":
             ok.append(("this process's folder is read from the system", os.path.realpath(cwd_of(os.getpid()) or "") == os.path.realpath(os.getcwd())))
             ok.append(("a process that is gone has no folder", cwd_of(gone) is None))
+        plist, _, body = agent("x")
+        ok.append(("the agent has its own name, and its file can be written", body["Label"] == "com.zyperos.board-report" and plist.endswith("/com.zyperos.board-report.plist") and plistlib.loads(plistlib.dumps(body)) == body))
+        ok.append(("a stop that failed is said, one that was not needed is not a failure", stopped(0, "") == (True, "") and stopped(3, "Boot-out failed: 3: No such process")[0] and stopped(5, "Input/output error") == (False, "Input/output error")))
         ok.append(("the agent is not put in the background band", not {"ProcessType", "LowPriorityIO"} & set(agent("x")[2])))
         mine = argv_of(os.getpid())
         ok.append(("this process's arguments are read whole from the system", mine is not None and mine[-1] == "--self-test" and os.path.basename(mine[-2]) == "board-report.py"))
@@ -1400,6 +1430,19 @@ def self_test():
         ok += [("left out of a text: " + repr(v), redact(v) == want and redact(want) == want) for v, want in REDACTED]
         beside = os.path.join(os.path.dirname(os.path.abspath(__file__)), "session-state.py")
         part = lambda f: re.search(r"(?ms)^# ---- what is left out.*?^# ---- end of what is left out$", open(f, encoding="utf-8").read()).group(0)
+        slow = 0
+        # Past the limit, where the text is cut, and just under it, where all of it is read
+        for v in ("Password" + "_" * 5000, "Password" + "_" * 3900, "password-" * 430, "key_" * 990, "key: \"" + "\\" * 3900, "https://a:" * 390, "eyJ-" * 990, "a: " * 1300, "key:" + " " * 3900):
+            at = time.monotonic()
+            redact(v)
+            slow = max(slow, time.monotonic() - at)
+        print("the slowest hostile text took %.3f s" % slow)
+        ok += [("a hostile text takes no time", slow < 0.5),
+               ("a text past its limit is cut, never passed on", "hunter" not in redact("a " * 3000 + "hunter") and redact("x" * 5000) == "")]
+        # The shared lines came from another script: none of their names may be one of this script's own
+        names = lambda code: {n.id for x in ast.parse(code).body if isinstance(x, ast.Assign) for t in x.targets for n in ast.walk(t) if isinstance(n, ast.Name)} | {x.name for x in ast.parse(code).body if isinstance(x, (ast.FunctionDef, ast.ClassDef))}
+        shared, whole_file = part(__file__), open(__file__, encoding="utf-8").read()
+        ok.append(("what is left out has no name that the rest of the script uses", "redact" in names(shared) and "LABEL" in names(whole_file.replace(shared, "")) and not names(shared) & names(whole_file.replace(shared, ""))))
         if os.path.exists(beside):
             ok.append(("the hook leaves out the same", part(beside) == part(__file__)))
         sent = report(dict(conf, sessions=where))["sessions"]
