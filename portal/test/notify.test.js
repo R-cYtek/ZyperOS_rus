@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, signedIn, request, person, mailbox } from "./helpers.js";
-import { notify } from "../src/notify.js";
+import { notify, mailUpdates } from "../src/notify.js";
 import { letter, split } from "../src/letter.js";
 
 let box, dms, dmFail;
@@ -32,7 +32,7 @@ describe("the letter", () => {
     expect(split("已在 1.1.2-rc.4 中可供测试。请安装后告诉我们。")).toEqual(["已在 1.1.2-rc.4 中可供测试", "请安装后告诉我们。"]);
   });
   it("keeps to what every mail program takes", () => {
-    const h = letter({ code: "en", title: "t", news: "n", body: "b", post: { id: 1, title: "x", status: "ready", ready_in: "1.1.2" }, button: { href: "https://zyperos.com", label: "Open #1" }, foot: "f" });
+    const h = letter({ code: "en", title: "t", news: "n", body: "b", posts: [{ id: 1, title: "x", status: "ready", ready_in: "1.1.2" }], button: { href: "https://zyperos.com", label: "Open #1" }, foot: "f" });
     expect(h).not.toMatch(/display:\s*(flex|grid)|position:|<svg|var\(--|rgba?\(|margin:[^;"]*-\d/);
     // Every picture has its size and an alt, and a fill has its bgcolor for Outlook
     for (const i of h.match(/<img[^>]*>/g)) expect(i).toMatch(/width="\d+" height="\d+" alt="/);
@@ -44,11 +44,68 @@ describe("the letter", () => {
   });
 });
 
+// The timer, a quarter of an hour after what was said
+const LATER = 15 * 60000, H = 3600000;
+const tick = (e = E(), after = LATER) => mailUpdates(e, Date.now() + after);
+const mailer = async (name, email) => { const p = await person(name, { email }); await ident(p, "email", email); return p; };
+
+describe("updates by email never flood", () => {
+  const say = (id, text, p) => run(ctx => notify(E(), ctx, id, text, { to: p }));
+  it("wait to be joined, then go as one email that lists each post with its news", async () => {
+    const p = await mailer("dario", "d@example.com");
+    const a = await request({ title: "Black screen after sleep", status: "ready", ready_in: "1.1.2-rc.4" }), b = await request({ title: "Volume resets", status: "progress" });
+    await say(b, "kai is working on it.", p); await say(a, "kai is working on it.", p); await say(a, "Ready to test in 1.1.2-rc.4. Install it, then tell us if it works.", p);
+    await tick(E(), 0);
+    expect(box.sent).toHaveLength(0);
+    await tick();
+    expect(box.sent).toHaveLength(1);
+    const m = box.sent[0];
+    expect(m.subject).toBe(`3 updates on the Board: #${a} Black screen after sleep, #${b} Volume resets`);
+    expect(m.html).toContain(">3 updates on the Board</h1>");
+    expect((m.html.match(/<td class="post"/g) || []).length).toBe(2);
+    expect(m.html.indexOf("Install it, then tell us")).toBeLessThan(m.html.indexOf("Volume resets"));
+    for (const id of [a, b]) for (const k of ["html", "text"]) expect(m[k]).toContain(`https://zyperos.com/board/${id}`);
+    expect(m.html).toContain('href="https://zyperos.com/board/updates"');
+    await tick();
+    expect(box.sent).toHaveLength(1);
+  });
+  it("one email in six hours at most; the next has all that came since", async () => {
+    const p = await mailer("dario", "d@example.com"), id = await request({ title: "Volume resets", status: "accepted" });
+    await say(id, "First.", p); await tick();
+    await say(id, "Second.", p); await say(id, "Third.", p);
+    await tick(E(), LATER + 5 * H);
+    expect(box.sent).toHaveLength(1);
+    await tick(E(), LATER + 6 * H);
+    expect(box.sent).toHaveLength(2);
+    expect(box.sent[1].text).toContain("Second.");
+    expect(box.sent[1].text).toContain("Third.");
+    expect(box.sent[1].text).not.toContain("First.");
+  });
+  it("what was seen on the bell, or turned off meanwhile, is not sent", async () => {
+    const p = await mailer("dario", "d@example.com"), q = await mailer("rui", "r@example.com"), id = await request({ status: "accepted" });
+    await say(id, "Released in 1.1.2.", [p, q]);
+    await env.DB.prepare("UPDATE updates SET seen = 1 WHERE person_id = ?").bind(p).run();
+    await env.DB.prepare("UPDATE people SET notify = 0 WHERE id = ?").bind(q).run();
+    await tick();
+    expect(box.sent).toHaveLength(0);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM updates WHERE sent = 0").first()).n).toBe(0);
+  });
+  it("lists eight posts and says how many more", async () => {
+    const p = await mailer("dario", "d@example.com");
+    for (let i = 0; i < 10; i++) await say(await request({ title: "Post " + i, status: "accepted" }), "Accepted.", p);
+    await tick();
+    expect((box.sent[0].html.match(/<td class="post"/g) || []).length).toBe(8);
+    expect(box.sent[0].html).toContain("More posts have news: 2.");
+    expect(box.sent[0].subject.length).toBeLessThanOrEqual(120);
+  });
+});
+
 describe("delivery", () => {
   it("email people get an email with the link and a way to stop", async () => {
     const p = await person("dario", { email: "d@example.com" }); await ident(p, "email", "d@example.com");
     const id = await request({ title: "Black screen after sleep", status: "accepted" });
     await run(ctx => notify(E(), ctx, id, "Ready to test in 1.1.2-rc.4. Install it, then tell us if it works.", { to: p }));
+    await tick();
     expect(box.sent).toHaveLength(1);
     expect(box.sent[0].to).toBe("d@example.com");
     expect(box.sent[0].subject).toBe(`#${id} Black screen after sleep: Ready to test in 1.1.2-rc.4`);
@@ -72,6 +129,7 @@ describe("delivery", () => {
     await env.DB.prepare("UPDATE people SET lang = 'pt-BR' WHERE id = ?").bind(p).run();
     const id = await request({ title: "<img src=x> & sleep", status: "closed" });
     await run(ctx => notify(E(), ctx, id, "Released in 1.1.2.", { to: p }));
+    await tick();
     const h = box.sent[0].html;
     expect(h).toContain('<html lang="pt-BR"');
     expect(h).toContain(`>Abrir #${id}</a>`);
@@ -94,6 +152,7 @@ describe("delivery", () => {
     const p = await person("dario", { email: "d@example.com" }); await ident(p, "google", "g1");
     const id = await request({ title: "Black screen after sleep", status: "accepted" });
     await run(ctx => notify({ ...E(), SEND_EMAIL: "", RESEND_KEY: "k" }, ctx, id, "Ready to test in 1.1.2-rc.4.", { to: p }));
+    await tick({ ...E(), SEND_EMAIL: "", RESEND_KEY: "k" });
     expect(box.sent).toHaveLength(0);
     expect(sent).toHaveLength(1);
     const [url, init] = sent[0], b = JSON.parse(init.body);
@@ -104,15 +163,21 @@ describe("delivery", () => {
     expect(b.text).toContain(`https://zyperos.com/board/${id}`);
     expect(b.html).toContain(`https://zyperos.com/board/${id}`);
   });
-  it("Resend refusing one email (the day's limit) stops nothing, and the log names no address", async () => {
-    let n = 0; const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    globalThis.fetch.mockImplementation(async () => ++n === 1 ? Response.json({ name: "daily_quota_exceeded", message: "d@example.com" }, { status: 429 }) : Response.json({ id: "e2" }));
-    const a = await person("dario", { email: "d@example.com" }), b = await person("rui", { email: "r@example.com" });
-    const id = await request({ status: "accepted" });
-    await run(ctx => notify({ ...E(), SEND_EMAIL: "", RESEND_KEY: "k" }, ctx, id, "Released in 1.1.2.", { to: [a, b] }));
-    expect(n).toBe(2);
+  it("Resend's day being full keeps the updates for a later tick, a day at most, and the log names no address", async () => {
+    let status = 429, n = 0; const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    globalThis.fetch.mockImplementation(async () => { n++; return Response.json({ name: "daily_quota_exceeded", message: "d@example.com" }, { status }); });
+    const e = { ...E(), SEND_EMAIL: "", RESEND_KEY: "k" }, a = await mailer("dario", "d@example.com"), b = await mailer("rui", "r@example.com");
+    const id = await request({ status: "accepted" }), left = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM updates WHERE sent = 0").first()).n;
+    await run(ctx => notify(e, ctx, id, "Released in 1.1.2.", { to: [a, b] }));
+    await tick(e);
+    expect([n, await left()]).toEqual([1, 2]);
     expect(log.mock.calls.flat().join(" ")).toContain("429 daily_quota_exceeded");
     expect(log.mock.calls.flat().join(" ")).not.toContain("@");
+    status = 200; await tick(e, 2 * LATER);
+    expect([n, await left()]).toEqual([3, 0]);
+    await run(ctx => notify(e, ctx, id, "Closed.", { to: a }));
+    await tick(e, 25 * H);
+    expect([n, await left()]).toEqual([3, 0]);
   });
   it("Discord people get a message from Zyper", async () => {
     const p = await person("sami"); await ident(p, "discord", "123");
@@ -176,6 +241,7 @@ describe("in the reader's language", () => {
     const id = await request({ title: "Black screen after sleep", status: "accepted" });
     const text = trIn("en", READY, { v: "1.1.2-rc.4" });
     await run(ctx => notify(E(), ctx, id, text, { to: [d, s] }));
+    await tick();
     const pt = trIn("pt-BR", READY, { v: "1.1.2-rc.4" }), de = trIn("de", READY, { v: "1.1.2-rc.4" });
     expect(pt).not.toBe(text);
     // Zyper's messages escape Discord's marks (the "-" in a version)

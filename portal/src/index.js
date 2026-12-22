@@ -25,7 +25,7 @@ import { postComment, toggleHelpful } from "./comments.js";
 import * as maint from "./maint.js";
 import * as claims from "./claims.js";
 import { webhook } from "./github.js";
-import { updatesPage } from "./notify.js";
+import { updatesPage, mailUpdates } from "./notify.js";
 import * as media from "./media.js";
 import { importDrafts, draftsPage, saveDraft } from "./imports.js";
 import { setPlan, versionPage } from "./plans.js";
@@ -296,6 +296,7 @@ const board = {
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
+    await mailUpdates(env).catch(e => console.error("updates by email", e.message));
     const at = new Date(event.scheduledTime || Date.now());
     await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
     if (at.getUTCHours() !== 9 || at.getUTCMinutes() >= 15) return;

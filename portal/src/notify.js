@@ -56,45 +56,91 @@ export async function heardBy(db, personId) {
 
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
-// Send each person's unsent updates once. A message that cannot go (no email,
-// Discord refuses, messages off) stays on the bell and is never tried again.
+// Send each person's unsent updates once, on Discord. A message that cannot go
+// (no email, Discord refuses, messages off) stays on the bell and is never
+// tried again; one for an email waits for mailUpdates() to join it with others.
+// updates.sent: 0 waits, 1 is done, a time is when an email took it.
 export async function deliver(env, personIds) {
   const db = env.DB;
   for (const pid of personIds) {
-    const rows = (await db.prepare(`SELECT u.id, u.text, u.request_id, r.title, r.status, r.ready_in, r.released_in FROM updates u LEFT JOIN requests r ON r.id = u.request_id
-      WHERE u.person_id = ? AND u.sent = 0 ORDER BY u.id`).bind(pid).all()).results;
+    const p = await personToTell(db, pid);
+    if (p && !p.discord && p.email && mailOn(env)) continue;
+    const rows = (await db.prepare("SELECT id, text, request_id FROM updates WHERE person_id = ? AND sent = 0 ORDER BY id").bind(pid).all()).results;
     if (!rows.length) continue;
     await db.prepare(`UPDATE updates SET sent = 1 WHERE person_id = ? AND id IN (${rows.map(() => "?").join(",")})`).bind(pid, ...rows.map(r => r.id)).run();
-    const p = await db.prepare(`SELECT p.email, p.notify, p.blocked, p.lang,
-        (SELECT provider_id FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
-      FROM people p WHERE p.id = ? AND p.deleted_at IS NULL`).bind(pid).first();
-    if (!p || !p.notify || p.blocked) continue;
-    const code = okLang(p.lang);
+    if (!p || !p.discord) continue;
     for (const u of rows) {
-      const link = `${env.ORIGIN}/board/${u.request_id}`, text = trStored(u.text, code);
-      try {
-        if (p.discord) await discordMessage(env, p.discord, `${plain(text)}\n${link}`);
-        // Email only when there is a way to send it (src/mail.js)
-        else if (p.email && mailOn(env)) await sendMail(env, {
-          to: p.email, from: { email: "board@zyperos.com", name: "ZyperOS Board" },
-          subject: `#${u.request_id} ${short(u.title || "", 60)}: ${short(text.replace(/[.。]\s.*$/, "").replace(/[.。]$/, ""), 70)}`,
-          text: `${text}
-
-${u.title || ""}
-${link}
-
-${trIn(code, "To stop these messages: {link}", { link: `${env.ORIGIN}/board/me` })}
-`,
-          html: letter({
-            code, origin: env.ORIGIN, title: text, news: split(text)[0], body: split(text)[1],
-            post: u.title ? { id: u.request_id, title: u.title, status: u.status, ready_in: u.ready_in, released_in: u.released_in } : null,
-            button: { href: link, label: trIn(code, "Open #{id}", { id: u.request_id }) },
-            foot: trIn(code, "To stop these messages: {link}", { link: html`<a href="${env.ORIGIN + "/board/me"}" style="color:inherit">${trIn(code, "your page on the board")}</a>` }),
-          }),
-        });
-      } catch (e) { console.error("update", u.id, "not sent:", e.message); }
+      try { await discordMessage(env, p.discord, `${plain(trStored(u.text, okLang(p.lang)))}\n${env.ORIGIN}/board/${u.request_id}`); }
+      catch (e) { console.error("update", u.id, "not sent:", e.message); }
     }
   }
+}
+
+// Who a message may go to: none for one who left, is blocked or turned them off
+const personToTell = (db, pid) => db.prepare(`SELECT p.email, p.lang,
+    (SELECT provider_id FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
+  FROM people p WHERE p.id = ? AND p.deleted_at IS NULL AND p.notify = 1 AND p.blocked = 0`).bind(pid).first();
+
+// The updates by email, on the timer (src/index.js): never a flood. One waits
+// GATHER for others to join it, a person gets one email in APART at most with
+// all that came since, and what they saw on the bell meanwhile is left out.
+// Resend's day being full keeps them waiting; past STALE they are old news.
+const MIN = 60000, GATHER = 10 * MIN, APART = 6 * 60 * MIN, STALE = 24 * 60 * MIN, A_TICK = 40;
+export async function mailUpdates(env, at = now()) {
+  const db = env.DB;
+  if (!mailOn(env)) return;
+  await db.prepare("UPDATE updates SET sent = 1 WHERE sent = 0 AND (seen = 1 OR created_at < ?)").bind(at - STALE).run();
+  const due = (await db.prepare(`SELECT person_id AS id FROM updates w WHERE sent = 0 GROUP BY person_id
+    HAVING MIN(created_at) <= ? AND (SELECT MAX(sent) FROM updates u WHERE u.person_id = w.person_id) <= ?
+    ORDER BY MIN(created_at) LIMIT ?`).bind(at - GATHER, at - APART, A_TICK).all()).results;
+  for (const { id: pid } of due) {
+    const p = await personToTell(db, pid), mine = p && !p.discord && p.email;
+    // Taken before it goes, so two ticks never send it twice
+    const taken = new Set((await db.prepare("UPDATE updates SET sent = ? WHERE person_id = ? AND sent = 0 RETURNING id").bind(mine ? at : 1, pid).all()).results.map(r => r.id));
+    if (!mine || !taken.size) continue;
+    const rows = (await db.prepare(`SELECT u.id, u.text, u.request_id, r.title, r.status, r.ready_in, r.released_in FROM updates u
+      JOIN requests r ON r.id = u.request_id WHERE u.person_id = ? AND u.sent = ? AND r.status != 'hidden' ORDER BY u.id DESC`).bind(pid, at).all()).results.filter(r => taken.has(r.id));
+    if (!rows.length) continue;
+    try { await sendMail(env, { to: p.email, from: { email: "board@zyperos.com", name: "ZyperOS Board" }, ...updateMail(env, okLang(p.lang), rows) }); }
+    catch (e) {
+      console.error("email of", rows.length, "updates not sent:", e.message);
+      if (e.status !== 429) continue;
+      await db.prepare("UPDATE updates SET sent = 0 WHERE person_id = ? AND sent = ?").bind(pid, at).run();
+      return;
+    }
+  }
+}
+
+// One update is its own letter; more are one letter that lists their posts,
+// the newest first, each with what happened to it
+export function updateMail(env, code, rows) {
+  const posts = new Map();
+  for (const u of rows) {
+    if (!posts.has(u.request_id)) posts.set(u.request_id, { id: u.request_id, title: u.title || "", status: u.status, ready_in: u.ready_in, released_in: u.released_in, link: `${env.ORIGIN}/board/${u.request_id}`, news: [] });
+    const said = trStored(u.text, code), { news } = posts.get(u.request_id);
+    if (!news.includes(said)) news.push(said);
+  }
+  const list = [...posts.values()], open = p => trIn(code, "Open #{id}", { id: p.id });
+  const stop = link => trIn(code, "To stop these messages: {link}", { link });
+  const foot = stop(html`<a href="${env.ORIGIN + "/board/me"}" style="color:inherit">${trIn(code, "your page on the board")}</a>`);
+  const end = `${stop(`${env.ORIGIN}/board/me`)}\n`;
+  const [p] = list, n = list.reduce((k, x) => k + x.news.length, 0);
+  if (n === 1) {
+    const [text] = p.news, [news, body] = split(text);
+    return {
+      subject: `#${p.id} ${short(p.title, 60)}: ${short(news, 70)}`,
+      text: `${text}\n\n${p.title}\n${p.link}\n\n${end}`,
+      html: letter({ code, origin: env.ORIGIN, title: text, news, body, posts: [{ ...p, news: [] }], button: { href: p.link, label: open(p) }, foot }),
+    };
+  }
+  const all = `${env.ORIGIN}/board/updates`, title = trIn(code, "{n} updates on the Board", { n });
+  const shown = list.slice(0, 8).map(x => ({ ...x, news: x.news.slice(0, 3), open: open(x) }));
+  const more = list.length > shown.length ? trIn(code, "More posts have news: {n}.", { n: list.length - shown.length }) : "";
+  return {
+    subject: short(`${title}: ${list.map(x => `#${x.id} ${short(x.title, 40)}`).join(", ")}`, 120),
+    text: `${title}\n\n${shown.map(x => `#${x.id} ${x.title}\n${x.news.map(t => `- ${t}`).join("\n")}\n${x.link}`).join("\n\n")}\n\n${more ? more + "\n" : ""}${all}\n\n${end}`,
+    html: letter({ code, origin: env.ORIGIN, title, news: title, art: "board", posts: shown, more, button: { href: all, label: trIn(code, "See all your updates") }, foot }),
+  };
 }
 
 // Names are people's own text: in Zyper's messages they stay plain, never a link

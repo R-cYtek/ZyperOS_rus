@@ -15,5 +15,5 @@ export async function sendMail(env, { to, from, subject, text, html }) {
   if (r.ok) return;
   // The error's name only (daily_quota_exceeded...): its message can hold the address
   const e = await r.json().catch(() => ({}));
-  throw new Error(`Resend ${r.status} ${String(e.name || "").replace(/[^a-z_]/g, "")}`);
+  throw Object.assign(new Error(`Resend ${r.status} ${String(e.name || "").replace(/[^a-z_]/g, "")}`), { status: r.status });
 }

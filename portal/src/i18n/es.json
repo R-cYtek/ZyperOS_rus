@@ -376,6 +376,7 @@
  "Messages off.": "Mensajes desactivados.",
  "Messages on.": "Mensajes activados.",
  "Moderator": "Moderador",
+ "More posts have news: {n}.": "Más publicaciones con novedades: {n}.",
  "Most helpful": "Más útil",
  "Most votes": "Más votadas",
  "Moved from {v} to {to}": "Se movió de {v} a {to}",
@@ -565,6 +566,7 @@
  "Screen black, or no Wi-Fi?": "¿Pantalla negra o sin Wi-Fi?",
  "Search": "Buscar",
  "Search bugs and ideas": "Buscar errores e ideas",
+ "See all your updates": "Ver todas tus novedades",
  "See the pack": "Ver la manada",
  "Send": "Enviar",
  "Send the report": "Enviar el informe",
@@ -1077,6 +1079,7 @@
   "one": "Hasta ahora probó 1 persona.",
   "other": "Hasta ahora probaron {n} personas."
  },
+ "{n} updates on the Board": "{n} novedades en el Board",
  "{n} votes": {
   "one": "1 voto",
   "other": "{n} votos"

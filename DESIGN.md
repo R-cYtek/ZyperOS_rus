@@ -13163,6 +13163,15 @@ an **edge** line and 14 px corners:
    of 5". A closed or merged post has its name and no marks.
 3. One **accent** button: **Open #229**, or **Sign in**.
 
+**Several updates are one letter**: the clipboard beside "4 updates on the
+Board", then a box for each post, the one with the newest news first: what
+happened to it under its title in **text-soft** (its last three), its marks,
+and **Open #229** in **accent-ink** at the right of its step. Eight posts at
+most, then how many more, and one button, **See all your updates**. An update
+waits 10 minutes for others, a person gets one email in 6 hours at most, and
+what they saw on the bell meanwhile is left out (`mailUpdates()`,
+portal/src/notify.js).
+
 Under the card, in **text-dim**, how to stop the messages. The sign-in
 letter has no post, and its code comes under the button at 30 px.
 

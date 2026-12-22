@@ -375,6 +375,7 @@
  "Messages off.": "消息已关闭。",
  "Messages on.": "消息已开启。",
  "Moderator": "版主",
+ "More posts have news: {n}.": "其他有动态的帖子：{n} 个。",
  "Most helpful": "最有帮助",
  "Most votes": "票数最多",
  "Moved from {v} to {to}": "从 {v} 移到 {to}",
@@ -563,6 +564,7 @@
  "Screen black, or no Wi-Fi?": "屏幕黑了，或者没有 Wi-Fi？",
  "Search": "搜索",
  "Search bugs and ideas": "搜索问题和建议",
+ "See all your updates": "查看全部动态",
  "See the pack": "查看狗群",
  "Send": "发送",
  "Send the report": "发送报告",
@@ -1057,6 +1059,7 @@
  "{n} testers so far.": {
   "other": "目前有 {n} 位测试者。"
  },
+ "{n} updates on the Board": "Board 上有 {n} 条动态",
  "{n} votes": {
   "other": "{n} 票"
  },

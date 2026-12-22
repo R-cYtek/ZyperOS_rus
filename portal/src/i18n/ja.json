@@ -375,6 +375,7 @@
  "Messages off.": "メッセージをオフにしました。",
  "Messages on.": "メッセージをオンにしました。",
  "Moderator": "モデレーター",
+ "More posts have news: {n}.": "ほかにお知らせのある投稿：{n} 件。",
  "Most helpful": "いちばん役に立った",
  "Most votes": "票が多い順",
  "Moved from {v} to {to}": "{v} から {to} に移動",
@@ -563,6 +564,7 @@
  "Screen black, or no Wi-Fi?": "画面が真っ暗、または Wi-Fi がない？",
  "Search": "検索",
  "Search bugs and ideas": "不具合とアイデアを検索",
+ "See all your updates": "お知らせをすべて見る",
  "See the pack": "群れを見る",
  "Send": "送信",
  "Send the report": "レポートを送信",
@@ -1057,6 +1059,7 @@
  "{n} testers so far.": {
   "other": "これまでのテスター：{n} 人。"
  },
+ "{n} updates on the Board": "Board のお知らせ {n} 件",
  "{n} votes": {
   "other": "{n} 票"
  },

@@ -55,11 +55,25 @@ describe("asking for a link", () => {
     expect(sent[1].html).toContain(">Sign in</a>");
     expect(box.sent).toHaveLength(0);
   });
-  it("leaves the updates their share of Resend's day", async () => {
-    for (let i = 0; i < 40; i++) await env.DB.prepare("INSERT INTO login_links (token_hash, code_hash, nonce_hash, email, expires_at, created_at) VALUES (?, 'c', 'n', ?, 0, ?)").bind("t" + i, `p${i}@example.com`, Date.now() - 3600000).run();
-    const r = await call("/board/signin/email", { method: "POST", form: { email: "dario@example.com", "cf-turnstile-response": "tok" }, envOver: { SEND_EMAIL: "", RESEND_KEY: "k" } });
-    expect(r.status).toBe(400);
-    expect(await r.text()).toContain("The email could not be sent.");
+  it("one place or one address asks for a few a day, whatever the time between", async () => {
+    const ask1 = (email, ip) => call("/board/signin/email", { method: "POST", form: { email, "cf-turnstile-response": "tok" }, headers: { "CF-Connecting-IP": ip }, envOver: { EMAIL: box } });
+    for (let i = 0; i < 8; i++) expect((await ask1(`p${i}@example.com`, "203.0.113.7")).status).toBe(200);
+    expect((await ask1("p9@example.com", "203.0.113.7")).status).toBe(400);
+    expect((await ask1("p9@example.com", "203.0.113.8")).status).toBe(200);
+    // Kept as a hash, never the address itself
+    expect(JSON.stringify((await env.DB.prepare("SELECT k FROM hits").all()).results)).not.toMatch(/203\.0|@/);
+  });
+  it("keeps the last links of the day for people already here, and leaves the updates their share", async () => {
+    const fill = async n => { for (let i = 0; i < n; i++) await env.DB.prepare("INSERT INTO login_links (token_hash, code_hash, nonce_hash, email, expires_at, created_at) VALUES (?, 'c', 'n', ?, 0, ?)").bind(crypto.randomUUID(), `p${i}@example.com`, Date.now() - 3600000).run(); };
+    globalThis.fetch.mockImplementation(async url => Response.json(String(url).includes("turnstile") ? { success: true } : { id: "e" }));
+    await env.DB.prepare("INSERT INTO people (name, email, created_at) VALUES ('rui', 'rui@example.com', 1)").run();
+    const go = email => call("/board/signin/email", { method: "POST", form: { email, "cf-turnstile-response": "tok" }, envOver: { SEND_EMAIL: "", RESEND_KEY: "k" } });
+    await fill(25);
+    expect((await go("new@example.com")).status).toBe(400);
+    expect((await go("rui@example.com")).status).toBe(200);
+    await fill(15);
+    await env.DB.prepare("UPDATE login_links SET created_at = created_at - 120000").run();
+    expect((await go("rui@example.com")).status).toBe(400);
   });
   it("sends nothing more within a minute, and says the same", async () => {
     await ask();

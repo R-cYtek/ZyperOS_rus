@@ -375,6 +375,7 @@
  "Messages off.": "메시지를 껐어요.",
  "Messages on.": "메시지를 켰어요.",
  "Moderator": "모더레이터",
+ "More posts have news: {n}.": "알림이 있는 다른 글: {n}개.",
  "Most helpful": "가장 도움이 됨",
  "Most votes": "득표순",
  "Moved from {v} to {to}": "{v} → {to} 이동",
@@ -563,6 +564,7 @@
  "Screen black, or no Wi-Fi?": "화면이 검거나 Wi-Fi가 안 되나요?",
  "Search": "검색",
  "Search bugs and ideas": "버그와 아이디어 검색",
+ "See all your updates": "알림 모두 보기",
  "See the pack": "무리 보기",
  "Send": "보내기",
  "Send the report": "보고서 보내기",
@@ -1057,6 +1059,7 @@
  "{n} testers so far.": {
   "other": "지금까지 테스터 {n}명."
  },
+ "{n} updates on the Board": "Board 알림 {n}개",
  "{n} votes": {
   "other": "{n}표"
  },

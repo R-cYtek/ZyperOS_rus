@@ -15,7 +15,7 @@ import { trIn } from "./i18n.js";
 const L = THEMES.light, D = THEMES.dark, INK = L["on-accent"], WIDTH = 560;
 const FONT = "Lexend,'Avenir Next',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const PHONE = raw("@media (max-width:480px){.pad{padding:24px 20px 28px!important}.band{padding-left:20px!important}.news{font-size:23px!important}}");
-const DARK = raw(`@media (prefers-color-scheme:dark){.ground{background:${D.ground}!important}.card{background:${D.surface}!important;border-color:${D.edge}!important}.top{background:${D.raised}!important}.post{background:${D.ground}!important;border-color:${D.edge}!important}.text{color:${D.text}!important}.soft{color:${D["text-soft"]}!important}.dim{color:${D["text-dim"]}!important}.off{background:${D.track}!important}.btn{border-color:${D["accent-ink"]}!important}}`);
+const DARK = raw(`@media (prefers-color-scheme:dark){.ground{background:${D.ground}!important}.card{background:${D.surface}!important;border-color:${D.edge}!important}.top{background:${D.raised}!important}.post{background:${D.ground}!important;border-color:${D.edge}!important}.text{color:${D.text}!important}.soft{color:${D["text-soft"]}!important}.dim{color:${D["text-dim"]}!important}.ink{color:${D["accent-ink"]}!important}.off{background:${D.track}!important}.btn{border-color:${D["accent-ink"]}!important}}`);
 // Outlook on Windows: its own font (it takes Times for a list it cannot
 // read), lines as high as written, and pictures at their size on any screen
 const MSO_HEAD = raw(`<!--[if mso]><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><style>td,p,h1,a,span,b{font-family:'Segoe UI',Arial,sans-serif!important;mso-line-height-rule:exactly}</style><![endif]-->`);
@@ -42,24 +42,28 @@ export function split(text) {
   return m ? [m[1], m[2]] : [String(text).replace(/[.。]$/, ""), ""];
 }
 
-// The post as the Board shows it: its number and title, and where it is
-function postBox(r, code) {
+// The post as the Board shows it: its number and title, what happened to it
+// (in a letter of several), and where it is
+function postBox(r, code, first) {
   const cur = STEPS.indexOf(r.status), v = versionOf(r);
   const mark = i => html`<td class="${i <= cur ? "on" : "off"}" width="19%" height="8" ${bg(i <= cur ? L.accent : L.track)} ${s(`height:8px;${i <= cur ? fill(L.accent) : `background:${L.track}`};border-radius:2px;font-size:1px;line-height:8px`)}>&nbsp;</td>`;
   const gap = html`<td width="1%" ${s("font-size:1px;line-height:8px")}>&nbsp;</td>`;
   const step = html`${trIn(code, STATUS[r.status] || STATUS.new)}${v ? " " + v : ""}`;
-  return html`<table ${TABLE} width="100%"><tr><td class="post" ${bg(L.ground)} ${s(`padding:16px;background:${L.ground};border:1px solid ${L.edge};border-radius:9px`)}>
+  return html`<table ${TABLE} width="100%"${first ? "" : raw(` style="margin:12px 0 0"`)}><tr><td class="post" ${bg(L.ground)} ${s(`padding:16px;background:${L.ground};border:1px solid ${L.edge};border-radius:9px`)}>
 <p class="text" ${s(`margin:0;${type(16, 23, 600, L.text)};word-wrap:break-word`)}><span class="dim" ${s(`font-weight:400;color:${L["text-dim"]}`)}>#${r.id}</span> ${r.title}</p>
-${cur < 0 ? "" : html`<table ${TABLE} width="100%" ${s("margin:14px 0 0")}><tr>${STEPS.map((k, i) => html`${i ? gap : ""}${mark(i)}`)}</tr></table>
-`}<table ${TABLE} width="100%"><tr><td class="text" ${s(`padding:10px 0 0;${type(14, 20, 600, L.text)}`)}>${step}</td>${cur < 0 ? "" : html`<td class="dim" align="right" ${s(`padding:10px 0 0 12px;${type(14, 20, 400, L["text-dim"])}`)}>${trIn(code, "step {n} of 5", { n: cur + 1 })}</td>`}</tr></table>
+${(r.news || []).map(t => html`<p class="soft" ${s(`margin:6px 0 0;${type(15, 22, 400, L["text-soft"])};word-wrap:break-word`)}>${t}</p>
+`)}${cur < 0 ? "" : html`<table ${TABLE} width="100%" ${s("margin:14px 0 0")}><tr>${STEPS.map((k, i) => html`${i ? gap : ""}${mark(i)}`)}</tr></table>
+`}<table ${TABLE} width="100%"><tr><td class="text" ${s(`padding:10px 0 0;${type(14, 20, 600, L.text)}`)}>${step}</td>${r.open ? html`<td align="right" ${s("padding:10px 0 0 12px")}><a class="ink" href="${r.link}" ${s(type(14, 20, 600, L["accent-ink"]))}>${r.open}</a></td>`
+    : cur < 0 ? "" : html`<td class="dim" align="right" ${s(`padding:10px 0 0 12px;${type(14, 20, 400, L["text-dim"])}`)}>${trIn(code, "step {n} of 5", { n: cur + 1 })}</td>`}</tr></table>
 </td></tr></table>
 `;
 }
 
-// news: the one thing it says, and body, the words after it. post: the
-// request it is about, or art, a step's picture. button: { href, label }.
+// news: the one thing it says, and body, the words after it. posts: the
+// requests it is about; art: the picture, else the one post's step's. more:
+// a line under the posts. button: { href, label }.
 // after: under the button. foot: the small line under the card.
-export function letter({ code, title, news, body = "", post = null, art = post && ART[post.status], button, after = "", foot = "", origin = "https://zyperos.com" }) {
+export function letter({ code, title, news, body = "", posts = [], art = posts.length === 1 && ART[posts[0].status], more = "", button, after = "", foot = "", origin = "https://zyperos.com" }) {
   const zy = ASSET_V.mail.zyper;
   return String(html`<!DOCTYPE html>
 <html lang="${code}" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -88,7 +92,8 @@ ${MSO_OPEN}
 <td valign="${art && !body ? "middle" : "top"}"><h1 class="text news" ${s(`margin:0;${type(26, 32, 600, L.text)};letter-spacing:-.4px;word-wrap:break-word`)}>${news}</h1>
 ${body ? html`<p class="soft" ${s(`margin:6px 0 0;${type(16, 25, 400, L["text-soft"])}`)}>${body}</p>` : ""}</td></tr></table>
 <table ${TABLE} width="100%"><tr><td ${s("padding:24px 0 0")}>
-${post ? postBox(post, code) : ""}<table ${TABLE} ${s(`margin:${post ? 20 : 0}px 0 0`)}><tr><td class="btn" align="center" ${bg(L.accent)} ${s(`background:${L.accent};border:1px solid ${L["accent-ink"]};border-radius:12px;mso-padding-alt:14px 26px`)}><a href="${button.href}" ${s(`display:inline-block;padding:14px 26px;${type(16, 20, 600, INK)};text-decoration:none`)}>${button.label}</a></td></tr></table>
+${posts.map((p, i) => postBox(p, code, !i))}${more ? html`<p class="soft" ${s(`margin:12px 0 0;${type(15, 22, 400, L["text-soft"])}`)}>${more}</p>
+` : ""}<table ${TABLE} ${s(`margin:${posts.length ? 20 : 0}px 0 0`)}><tr><td class="btn" align="center" ${bg(L.accent)} ${s(`background:${L.accent};border:1px solid ${L["accent-ink"]};border-radius:12px;mso-padding-alt:14px 26px`)}><a href="${button.href}" ${s(`display:inline-block;padding:14px 26px;${type(16, 20, 600, INK)};text-decoration:none`)}>${button.label}</a></td></tr></table>
 ${after ? html`<p class="soft" ${s(`margin:24px 0 0;${type(15, 24, 400, L["text-soft"])}`)}>${after}</p>` : ""}</td></tr></table>
 </td></tr>
 ${foot ? html`<tr><td class="dim" align="left" ${s(`padding:16px 4px 0;${type(13, 20, 400, L["text-dim"])}`)}>${foot}</td></tr>` : ""}

@@ -375,6 +375,7 @@
  "Messages off.": "Đã tắt tin nhắn.",
  "Messages on.": "Đã bật tin nhắn.",
  "Moderator": "Người kiểm duyệt",
+ "More posts have news: {n}.": "Bài khác có cập nhật: {n}.",
  "Most helpful": "Hữu ích nhất",
  "Most votes": "Nhiều bình chọn nhất",
  "Moved from {v} to {to}": "Đã chuyển từ {v} sang {to}",
@@ -563,6 +564,7 @@
  "Screen black, or no Wi-Fi?": "Màn hình đen, hoặc không có Wi-Fi?",
  "Search": "Tìm kiếm",
  "Search bugs and ideas": "Tìm lỗi và ý tưởng",
+ "See all your updates": "Xem tất cả cập nhật",
  "See the pack": "Xem bầy",
  "Send": "Gửi",
  "Send the report": "Gửi báo cáo",
@@ -1057,6 +1059,7 @@
  "{n} testers so far.": {
   "other": "Đến nay có {n} người thử."
  },
+ "{n} updates on the Board": "{n} cập nhật trên Board",
  "{n} votes": {
   "other": "{n} lượt bình chọn"
  },
