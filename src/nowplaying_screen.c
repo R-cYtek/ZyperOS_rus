@@ -131,7 +131,7 @@ unsigned np_draw(app *a, const mu_now *mn, const char *next)
 	 * under the cover (DESIGN.md 7, focus-small). */
 	ui_lift(r, &(SDL_Rect){ 0, ZYPEROS_SCREEN_H - 240, ZYPEROS_SCREEN_W, 480 },
 	        rgb, UI_LIFT_WASH);
-	ui_lift(r, &cov, rgb, UI_LIFT_FOCUS_SMALL);
+	npl_pix_frame(r, &cov);
 	if (g_np.tex) SDL_RenderCopy(r, g_np.tex, NULL, &cov);
 
 	/* Title, artist and album slide together when they are too long, on one
@@ -203,8 +203,7 @@ unsigned np_draw(app *a, const mu_now *mn, const char *next)
 	 * right, because the question is usually how long until the next one. */
 	bar = NP_Y + NP_SIDE - 132;
 	fill = (int)(NP_TW * (k < 0 ? 0 : k > 1 ? 1 : k) + 0.5);
-	ds_bar_in(r, &(SDL_Rect){ NP_TX, bar, NP_TW, UI_BAR_H }, fill, ui_col(theme()->track, 255),
-	          state ? ui_fade(acc, 0.45f) : acc);
+	npl_pix_bar(r, &(SDL_Rect){ NP_TX, bar, NP_TW, UI_BAR_H }, fill, state != NULL);
 	/* Tabular, so the clock ticking does not move what sits beside it. */
 	mmss(t0, sizeof t0, mn->at);
 	ty = ui_line_y(UI_F_META, bar + 16);

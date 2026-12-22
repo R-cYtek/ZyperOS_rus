@@ -10008,15 +10008,42 @@ running and its bars moving. Left and Right step it round. Kept as
   turning the way they turn), however little of the song a step moved; so a
   direction held is one long wind, forward or back, and a single step a
   short whirr. The motor comes up and runs down on follow (tau **wind**).
+- **Every look is pixel art, in the Cassette's hand** (2026-12-22): what a
+  look draws by itself is on the Cassette's grid of cells (a cell the
+  design's grid: 5 whole pixels on the Pixel 2, 8 on the Brick), by its
+  rules: one dark outline cell round each part (near black on Salt &
+  Pepper, the home's dark navy on Beard), its top row and left column a
+  tone lighter and its foot and right column a tone darker, flat tones, a
+  round corner one cell cut off, an ordered dither (4 x 4) where a smooth
+  drawing would fade, and a hard shadow a cell down and right in place of
+  a soft one. Words stay in the type roles, and a cover stays a picture.
+  **The bars**: each two cells wide and a whole number tall, so a bar
+  steps a cell at a time as a meter of lamps does, **accent-ink** with its
+  top row lit and its right column in shade; its cap a row of **text-dim**
+  a cell over where the bar last reached; Spectrum's reflection the bars
+  upside down in a dither that thins to nothing. **The song's bar**: a row
+  of cells, **track** with its fill in **accent-ink** (the ground's tone
+  mixed in while the song is paused), the fill's last cell lit. **A
+  panel** (Classic's two): **surface** in its outline, lit and shaded half
+  as much as a part, on its hard shadow; the list's row under the song
+  **accent** with its corners cut and its top row lit. **A cover**
+  (Spectrum's, Cover's): the picture in an outline a cell wide on its hard
+  shadow. **Vinyl's turntable** (src/pixvinyl.h): the platter in **raised**
+  and the record in their outlines, 56 and 53 cells across; the grooves
+  rings of two tones a cell wide, a gap between two songs the darkest; the
+  light on them two wedges of a lighter tone in the dither; the label the
+  cover a cell a texel, turning; the spindle four cells of steel; the
+  tonearm blocks of cells with no outline, turned on its pivot. A frame is
+  drawn into a stage of cells and the stage copied to the screen a cell a
+  block (nearest), so what turns lands on the grid as the rest does.
 - **Vinyl**: a 12-inch record, 302 mm across, on its platter
   (**look-record**, the theme's **raised** in its **edge**), pressed in
   the cover's main color darkened to a fifth of its lightness and its
   saturation held to 55%, so its grooves read (my pick; the accent's for
   an album with no cover), the cover itself its label. Its face is a
   drawing in millimetres (src/vinyl.h): the lead-in, the grooves from 146
-  to 60 mm out, satin with a fine ring every 5 units (under 4%, so it never
-  moires at 0.625), the album's songs shared evenly over them with a gap
-  of smooth dark vinyl between each two, the lead-out, the label 100 mm
+  to 60 mm out, the album's songs shared evenly over them with a gap
+  of dark vinyl between each two, the lead-out, the label 100 mm
   across with its edge's shadow, the spindle's steel. The light on it, a
   bow tie of two opposite wedges brightest four fifths out, stays where it
   is while the record turns under it. The tonearm has a Technics'
@@ -10030,7 +10057,7 @@ running and its bars moving. Left and Right step it round. Kept as
 - **The record's motion**: it turns clockwise at 33 1/3 a minute, 200
   degrees a second, up over **spin-up** and down over **spin-down** as the
   cassette's reels do; the label turns with it (the cover drawn as a disc
-  of 96 triangles whose picture turns, so it is round with no mask), the
+  of triangles whose picture turns, into the stage of cells), the
   grooves and the light do not need to. The needle is on the song's place:
   the song's own ring, moving in as it plays (about 15 units a song on an
   album of eight, 9 pixels on the Pixel 2), gliding to a new song's ring or

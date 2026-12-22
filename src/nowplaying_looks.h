@@ -47,6 +47,16 @@ unsigned npl_draw(app *a, mp4l_id look, const mu_now *mn);
  * daemon stops measuring, until it is let go */
 void npl_still(bool still);
 
+/* The looks' parts in pixel art, on the grid of cells the Cassette is drawn
+ * on (DESIGN.md 11.64), for Now Playing's Cover too: a panel, the surface
+ * in its outline with a hard shadow; the frame round a picture; a list's
+ * row under the cursor; and the song's bar, `fill` units of `track`, dim
+ * while the song is paused */
+void npl_pix_panel(SDL_Renderer *r, const SDL_Rect *q);
+void npl_pix_frame(SDL_Renderer *r, const SDL_Rect *pic);
+void npl_pix_row(SDL_Renderer *r, const SDL_Rect *q, SDL_Color c);
+void npl_pix_bar(SDL_Renderer *r, const SDL_Rect *track, int fill, bool dim);
+
 /* MENU > Player Look's picture of `look` in the box (x, y, w, h): Now
  * Playing in small, playing - the song that plays, or the shelf's album's
  * first played in show, with bars to match */
