@@ -35,7 +35,9 @@ size a page shows it at, in CSS pixels:
                      2 px a cell, about what the Board's rank lists show
   art/NAME.webp      whole pictures at their own size, every pixel kept, in a
                      third of a PNG's bytes: the shelf of handhelds
-                     (design/illustrations/lineup.png) and Favorites' heart
+                     (design/illustrations/lineup.png), Favorites' heart,
+                     and the README's lockups for the site's header: its
+                     head needs their 32 cells to look like Zyper
   things/NAME.png    design/pixel/things with the cell of outline round them,
                      3 px a cell: the blog's steps of an item (board-art.py)
 
@@ -90,7 +92,8 @@ WORD_H = 31
 # Pixels a cell at 1x, and whether the cell of outline goes round it
 SPRITES = {"glyphs": (1, False), "toys": (2, False), "ranks": (2, True), "things": (3, True)}
 MASK = "#000000"
-ART = {"lineup": "illustrations/lineup.png", "favorites": "systems/original/animations/FAVORITES-still.png"}
+ART = {"lockup": "brand/lockup.png", "lockup-light": "brand/lockup-light.png",
+       "lineup": "illustrations/lineup.png", "favorites": "systems/original/animations/FAVORITES-still.png"}
 
 # The Android app's lockup: 21 cells of 2 dp and a margin of 4 make it
 # 56 dp tall, the margin even so it stays whole at hdpi's 1.5

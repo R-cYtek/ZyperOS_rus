@@ -282,11 +282,9 @@ def words(fragment):
 # --- Pieces every page shares -----------------------------------------------
 
 def lockup(cls, href=None, eager=False, I=None):
-    # At the size it shows, 1x to 3x (design/export/web, copied by mk/site.sh)
-    sizes = lambda name: ", ".join("/img/%s@%dx.png %dx" % (name, s, s) for s in (1, 2, 3))
-    pic = ('<picture><source media="(prefers-color-scheme: dark)" srcset="%s">'
-           '<img src="/img/lockup-light@2x.png" srcset="%s" width="162" height="46" alt="ZyperOS"%s></picture>'
-           % (sizes("lockup"), sizes("lockup-light"), "" if eager else ' loading="lazy"'))
+    pic = ('<picture><source media="(prefers-color-scheme: dark)" srcset="/img/lockup.webp">'
+           '<img src="/img/lockup-light.webp" width="1405" height="400" alt="ZyperOS"%s></picture>'
+           % ("" if eager else ' loading="lazy"'))
     if href:
         return '<a class="%s" href="%s" aria-label="%s">%s</a>' % (cls, href, esc(I.tr("ZyperOS home")), pic.replace('alt="ZyperOS"', 'alt=""'))
     return '<span class="%s">%s</span>' % (cls, pic)
@@ -1368,10 +1366,7 @@ def check(out, posts):
                 problems.append("%s: its structured data is not JSON (%s)" % (rel, e))
         base = re.search(r'<base href="(/[^"]*)">', text)
         base = base.group(1) if base else None
-        # A srcset is a list, each address with the size it is for
-        links = re.findall(r'\b(?:href|src)="([^"]+)"', text)
-        links += [part.split()[0] for sizes in re.findall(r'\bsrcset="([^"]+)"', text) for part in sizes.split(", ")]
-        for href in links:
+        for href in re.findall(r'\b(?:href|src|srcset)="([^"]+)"', text):
             if re.match(r"(https?:|mailto:|data:)", href):
                 continue
             if href.partition("#")[0].partition("?")[0] in redirected:

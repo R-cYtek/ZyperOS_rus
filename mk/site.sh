@@ -49,11 +49,8 @@ done
 cp "$ROOT/design/handhelds/models/pixel2.glb" "$ROOT/design/handhelds/models/pixel2-poster.webp" "$OUT/models/"
 cp "$ROOT/res/web/icon.svg" "$ROOT/res/web/zyper.svg" "$OUT/img/"
 cp "$ROOT/design/brand/lockup.png" "$ROOT/design/brand/lockup-light.png" "$OUT/img/"
-# ...and at the size every page's header shows it, 1x to 3x
-for l in lockup lockup-light; do
-	cp "$ROOT/design/export/web/$l.png" "$OUT/img/$l@1x.png"
-	cp "$ROOT/design/export/web/$l@2x.png" "$ROOT/design/export/web/$l@3x.png" "$OUT/img/"
-done
+# ...and as the pages show them, every pixel kept in a third of the bytes
+cp "$ROOT/design/export/web/art/lockup.webp" "$ROOT/design/export/web/art/lockup-light.webp" "$OUT/img/"
 cp "$ROOT/design/export/web/art/lineup.webp" "$OUT/pixel/"
 cp "$ROOT/design/export/web/art/favorites.webp" "$OUT/art/"
 # Every screenshot in the light theme; dark/ only for the light-and-dark section
