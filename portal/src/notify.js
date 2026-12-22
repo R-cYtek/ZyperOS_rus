@@ -49,9 +49,9 @@ export async function notify(env, ctx, requestId, text, { to = "followers", acto
 
 // How a person hears about what they follow, in words
 export async function heardBy(db, personId) {
-  const p = await db.prepare(`SELECT p.email, p.notify, (SELECT 1 FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
+  const p = await db.prepare(`SELECT p.email, p.notify, (SELECT 1 FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord, ${MAINT} AS maint
     FROM people p WHERE p.id = ?`).bind(personId).first();
-  if (!p || !p.notify) return null;
+  if (!p || !p.notify || p.maint) return null;
   return p.discord ? tk("a Discord message from Zyper") : p.email ? tk("an email") : null;
 }
 
@@ -85,10 +85,13 @@ export async function deliver(env, personIds) {
   }
 }
 
-// Who a message may go to: none for one who left, is blocked or turned them off
+// Who a message may go to: none for one who left, is blocked or turned them
+// off. A maintainer has the bell only: Zyper tells the maintainers one thing,
+// what ZyperBot cannot decide, in the staff channel (discord.js tellPending)
+const MAINT = `EXISTS (SELECT 1 FROM identities m JOIN role_cache rc ON rc.github_id = m.provider_id WHERE m.person_id = p.id AND m.provider = 'github' AND rc.role = 'maint')`;
 const personToTell = (db, pid) => db.prepare(`SELECT p.email, p.lang,
     (SELECT provider_id FROM identities WHERE person_id = p.id AND provider = 'discord') AS discord
-  FROM people p WHERE p.id = ? AND p.deleted_at IS NULL AND p.notify = 1 AND p.blocked = 0`).bind(pid).first();
+  FROM people p WHERE p.id = ? AND p.deleted_at IS NULL AND p.notify = 1 AND p.blocked = 0 AND NOT ${MAINT}`).bind(pid).first();
 
 // The updates by email, on the timer (src/index.js): never a flood. One waits
 // GATHER for others to join it, a person gets one email in APART at most with

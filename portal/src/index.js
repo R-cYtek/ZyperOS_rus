@@ -288,14 +288,14 @@ const board = {
 
   // Daily: claims that ran out, and the 3-day warnings
   // One timer, every 15 minutes (the account's plan limits how many): each
-  // tick tells #mod-log what has waited for review an hour with no
-  // moderator, and asks for the README's numbers when they are an hour
-  // old; the 09:00 UTC tick also runs the daily jobs
+  // tick lets ZyperBot read what is new, tells #mod-log what it could not
+  // decide, and asks for the README's numbers when they are an hour old; the 09:00 UTC tick also runs the daily jobs
   async scheduled(event, env, ctx) {
-    await discord.tellPending(env).catch(e => console.error("review notice", e.message));
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
+    // What it could not decide, in the staff channel
+    await discord.tellPending(env).catch(e => console.error("review notice", e.message));
     await mailUpdates(env).catch(e => console.error("updates by email", e.message));
     const at = new Date(event.scheduledTime || Date.now());
     await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
