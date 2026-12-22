@@ -35,7 +35,9 @@ void musicdl_set(bool in)
 /* ---- the run: src/musicseq.h's order, with Album Art's and Get Lyrics' runs as
  * its parts ---- */
 
-static app *g_app;
+static app     *g_app;
+static unsigned g_gen;         /* the library the covers' albums are of (g_mp4_gen) */
+static int      g_covers_done, g_covers_found;
 
 static int covers_begin(void)
 {
@@ -46,6 +48,8 @@ static int covers_begin(void)
 	n = mp4_art_jobs(jobs, g_mp4.nalbums);
 	if (n > 0 && !mp4art_begin(jobs, n, "/tmp/zyperos-musicbrainz-lane.json")) n = 0;
 	free(jobs);
+	g_gen = g_mp4_gen;
+	g_covers_done = g_covers_found = 0;
 	if (n > 0) fprintf(stderr, "downloads: music: %d album%s to ask about\n", n, n == 1 ? "" : "s");
 	return n > 0 ? n : 0;
 }
@@ -54,11 +58,22 @@ static void covers_step(unsigned now_ms, musicseq_step_t *out)
 {
 	mp4art_status st;
 
+	/* The library was read again behind the run (Rescan Folder, files
+	 * copied on): its albums are named by their places in the library
+	 * that was, so the covers end here, as far as they got, and the
+	 * lyrics, which go by their songs' paths, carry on */
+	if (g_mp4_gen != g_gen) {
+		mp4art_cancel();
+		out->going = false;
+		out->done = g_covers_done;
+		out->found = g_covers_found;
+		return;
+	}
 	out->going = mp4art_step(now_ms) != 0;
 	mp4art_status_get(&st);
 	if (st.landed >= 0 && g_app) mp4_art_landed(g_app, st.landed, st.rg);
-	out->done = st.done;
-	out->found = st.found;
+	out->done = g_covers_done = st.done;
+	out->found = g_covers_found = st.found;
 	snprintf(out->now, sizeof out->now, "%s", st.now);
 	snprintf(out->problem, sizeof out->problem, "%s", st.problem);
 }
