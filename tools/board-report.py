@@ -98,7 +98,7 @@ reported. What each part reads:
            name, branch, title, model and state, its last status text, its
            open question with the answers, and which app runs it: the first
            of "apps" whose "match" fits the path of its program. In its
-           texts the home folder is ~ and what looks like a key is left out.
+           texts the home folder is ~ and what may be a secret is left out.
            Its transcript's place, its whole path and its process are not
            sent. A session whose process is gone without its end is said to
            be gone. One that ended or is gone is sent for a day; its file is
@@ -814,6 +814,93 @@ def collect_gates(conf, now, cache):
     return gates, flaky
 
 
+# ---- what is left out of a session's words. The same lines are in
+# tools/session-state.py and tools/board-report.py: each runs alone, from a
+# copy of its own, and the second does not trust what the first wrote
+GAP = "\u2026"
+PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|\Z)", re.S)
+USERINFO = re.compile(r"\b([A-Za-z][A-Za-z0-9+.-]{0,20}://)(?:[^\s/?#]*@|[^\s/:@]+:(?!\d+(?:[/?#]|\s|$))[^\s@]*@)")
+SCHEME = re.compile(r"\b((?i:bearer)|Basic|BASIC)\s+(?:\u2026(?!\w)|[^\s\"']+)")
+# A value after its label: between quotes, whole; else its first word, and
+# for a header the scheme before it or the other cookies after it. What was
+# left out before is matched as it is, so a second pass takes no more
+LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)(?:s|(?:[_-]\w+)+)?["'`*_\])]*\s*(?::=|=>|[:=\uff1a])\s*[*_]*\s*)"""
+                   r"""(\u2026(?!\w)|"[^"]*(?:"|\Z)|'[^']*(?:'|\Z)|`[^`]*(?:`|\Z)|[^\s;]+(?:;\s*[^\s;=]+=[^\s;]+)*)""")
+AUTH = re.compile(r"((?i:authorization)[\"'`*_]*\s*[:=]\s*[\"'`]?)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
+UUID = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])")
+KNOWN_KEY = re.compile(r"(?<![A-Za-z0-9])(?:(?:sk-|[spr]k_(?:live|test)|gh[opsur]_|github_pat_|glpat-|xox[abpsr]-|ya29\.|zbm_)\S+|(?:AKIA|ASIA|AIza)[\w-]{8,}|eyJ[\w-]*\.[\w-]*\.[\w-]*)")
+
+
+# Short words of a path that have no vowel, or hardly one
+SHORT = set("c h md py js mjs ts css html htm json sh txt png svg jpg gif mp4 wav src res mk cfg ini yml yaml toml sql img xz gz tar zip dtb dts so git gh ci pr rc ui sd usb hw tv bt gb gbc gba nes ps1 psp px2 www com org".split())
+
+
+def reads(word):
+    """Whether a run of letters could be a word: some vowels, not too many consonants in a row"""
+    w = word.lower()
+    vowels = sum(c in "aeiouy" for c in w)
+    return 3 <= len(w) <= 18 and vowels * 7 >= len(w) and not re.search(r"[^aeiouy]{6}", w)
+
+
+def random_like(token):
+    """Whether a token is more noise than words: too little of it can be read
+    as words and numbers, or one unbroken run in it is noise. Names, paths,
+    dates and a short commit hash are not"""
+    def noise(v):
+        size = clear = pieces = hashes = 0
+        for run in re.findall(r"[A-Za-z0-9]+", v):
+            size += len(run)
+            if run.isdigit() and len(run) <= 8:
+                clear += len(run)
+                continue
+            # One short commit hash, as a branch's name can end with
+            if not hashes and re.fullmatch(r"[0-9a-f]{6,12}", run):
+                clear, pieces, hashes = clear + len(run), pieces + 1, 1
+                continue
+            if run.lower() in SHORT:
+                clear, pieces = clear + len(run), pieces + 1
+                continue
+            parts = re.findall(r"[A-Z]?[a-z]+|[A-Z]+|\d+", run)
+            clear += sum(len(p) for p in parts if (2 <= len(p) <= 8 if p.isdigit() else reads(p)))
+            # A run cut into many small pieces by its digits and capitals is no word, whatever they spell
+            pieces += len(parts) + (len(parts) if len(run) >= 10 and len(run) < 3.2 * len(parts) else 0)
+        return size > 0 and (clear * 2 < size or size < 2.4 * pieces)
+    if re.fullmatch(r"\W*\d{4}-\d\d-\d\dT[\d:.]+Z?\W*", token):
+        return False
+    if len(token) >= 20 and noise(token):
+        return True
+    for run in re.findall(r"[A-Za-z0-9]+", token):
+        # Unbroken and long: letters with digits among them, or capitals in every few letters
+        if len(run) >= 16 and ((re.search(r"\d", run) and re.search(r"[A-Za-z]", run)) or len(run) < 4 * len(re.findall(r"[A-Z]?[a-z]+|[A-Z]+", run))):
+            return True
+        if len(run) >= 13 and noise(run):
+            return True
+    return False
+
+
+def redact(text):
+    """A text with what may be a secret left out: known keys, what follows
+    Bearer or a label such as "password:", a URL's user, a UUID, a private key,
+    and any long token that reads as noise. Doing it twice changes nothing."""
+    text = PRIVATE_KEY.sub(GAP, text)
+    text = USERINFO.sub(lambda m: m.group(1) + GAP + "@", text)
+    text = AUTH.sub(lambda m: m.group(1) + GAP, text)
+    text = SCHEME.sub(lambda m: m.group(1) + " " + GAP, text)
+    text = LABEL.sub(lambda m: m.group(1) + GAP, text)
+    text = UUID.sub(GAP, text)
+
+    def token(m):
+        t = m.group(0)
+        if KNOWN_KEY.search(t):
+            return GAP
+        # A path or an address keeps the parts that can be read
+        if re.match(r"~?/|[A-Za-z][A-Za-z0-9+.-]*://", t.lstrip("\"'`([<*")):
+            return "/".join(GAP if random_like(p) else p for p in t.split("/"))
+        return GAP if random_like(t) else t
+    return re.sub(r"\S+", token, text)
+# ---- end of what is left out
+
+
 def utc(v):
     """A time of a state file (ISO, UTC) in seconds, or None"""
     try:
@@ -824,10 +911,9 @@ def utc(v):
 
 def said_text(v, most):
     """A session's own words as one line, cut, with nothing of this machine:
-    its home folder is ~, and what looks like a key is left out"""
-    v = " ".join(v.split()) if isinstance(v, str) else ""
-    v = v.replace(os.path.expanduser("~"), "~")
-    v = re.sub(r"[A-Za-z0-9_]{16,}", lambda m: "\u2026" if keylike(m.group(0)) else m.group(0), v)
+    its home folder is ~, and what may be a secret is left out (redact)"""
+    v = redact(v.replace(os.path.expanduser("~"), "~")) if isinstance(v, str) else ""
+    v = " ".join(v.split())
     return v if len(v) <= most else v[:most - 1].rstrip() + "\u2026"
 
 
@@ -1049,6 +1135,29 @@ def uninstall():
         except OSError:
             pass
     print("Removed. The machine sends nothing now; the Control Room shows it as silent until you remove it there.")
+
+
+# For the self-test: a text, and what is left of it
+REDACTED = (
+    ("the key sk-abc1, sk_live_x1 or pk_live_x1", "the key \u2026 \u2026 or \u2026"),
+    ("ghp_a1 gho_a1 ghs_a1 ghu_a1 github_pat_a1 glpat-a1 xoxb-a1 ya29.a1 zbm_a1", " ".join(["\u2026"] * 9)),
+    ("AKIAABCDEFGHIJKLMNOP and ASIAABCDEFGHIJKLMNOP and AIzaSyA-1234567", "\u2026 and \u2026 and \u2026"),
+    ("a eyJhbGci.eyJzdWIi.abc-_1 b", "a \u2026 b"),
+    ("send Bearer abc.def now, or Basic dXNlcg== now", "send Bearer \u2026 now, or Basic \u2026 now"),
+    ("Password: hunter2 and pwd=x and passwd = 'a b' end", "Password: \u2026 and pwd=\u2026 and passwd = \u2026 end"),
+    ("DB_PASSWORD=x9 API key: q1 apiKey=q2 secret: q3 KEY=q4 z", "DB_PASSWORD=\u2026 API key: \u2026 apiKey=\u2026 secret: \u2026 KEY=\u2026 z"),
+    ('{"token": "abc d"} **Token:** `a b` z', '{"token": \u2026} **Token:** \u2026 z'),
+    ("Authorization: Basic abc x", "Authorization: \u2026 x"),
+    ("Cookie: a=b; c=d x", "Cookie: \u2026 x"),
+    ("https://me:p4ss@h.example/x and postgres://u:p/w@db:5432/x", "https://\u2026@h.example/x and postgres://\u2026@db:5432/x"),
+    ("the session 0a1b2c3d-1111-4222-8333-444455556666 ran", "the session \u2026 ran"),
+    ("-----BEGIN RSA PRIVATE KEY-----\nMIIE a\n-----END RSA PRIVATE KEY----- z", "\u2026 z"),
+    ("-----BEGIN PRIVATE KEY----- MIIE a", "\u2026"),
+    ("aB3.dE-5f/Gh+7jK=9LmN0pQ or 9f8a7b6c5d4e3f2a1b0c9d8e or kJhGfDsAqWeRtYuIoPlK", "\u2026 or \u2026 or \u2026"),
+) + tuple((v, v) for v in (
+    "PR #1134 and item #412 at 5f07115e and c435792eab12", "me/app-reader-17a8c8 and fix/lamp-colors-r36s and codex/board-91-r45hv22",
+    "~/src/ZyperOS/tools/board-report.py and portal/test/queue-first.test.js", "https://github.com/tarikbc/ZyperOS/pull/1134 at 2026-12-22T20:00:00Z",
+    "ZyperOS-v1.1.3-rc.1-gkd-pixel2.img.xz", "The key is ready, and the token too. A secret place.", "monkey: yes, keyboard: no"))
 
 
 def self_test():
@@ -1284,6 +1393,15 @@ def self_test():
             with open(os.path.join(states, f), "w") as h:
                 h.write(v)
         where = {"dir": states, "apps": [{"match": "/no/such/", "name": "Other"}, {"match": "sleep$", "name": "Desk"}]}
+        put("tells-key", title="Use sk-abc1 here", ask="Is password: hunter2 right?", answers=["Bearer abc.d", "No"], recap="It used aB3.dE-5f/Gh+7jK=9LmN0pQ on fix/lamp, 5f07115e.", state="idle")
+        told = {s["session"]: s for s in report(dict(conf, sessions=where))["sessions"]}["tells-key"]
+        ok.append(("a secret that a state file holds is left out of each of its texts", (told["title"], told["ask"], told["answers"], told["recap"]) == ("Use \u2026 here", "Is password: \u2026 right?", ["Bearer \u2026", "No"], "It used \u2026 on fix/lamp, 5f07115e.")))
+        os.unlink(os.path.join(states, "tells-key.json"))
+        ok += [("left out of a text: " + repr(v), redact(v) == want and redact(want) == want) for v, want in REDACTED]
+        beside = os.path.join(os.path.dirname(os.path.abspath(__file__)), "session-state.py")
+        part = lambda f: re.search(r"(?ms)^# ---- what is left out.*?^# ---- end of what is left out$", open(f, encoding="utf-8").read()).group(0)
+        if os.path.exists(beside):
+            ok.append(("the hook leaves out the same", part(beside) == part(__file__)))
         sent = report(dict(conf, sessions=where))["sessions"]
         got = {s["session"]: s for s in sent}
         ok += [("with no folder of state files a report has no sessions", "sessions" not in out),

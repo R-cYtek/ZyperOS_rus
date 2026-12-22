@@ -50,10 +50,98 @@ def now():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+# ---- what is left out of a session's words. The same lines are in
+# tools/session-state.py and tools/board-report.py: each runs alone, from a
+# copy of its own, and the second does not trust what the first wrote
+GAP = "\u2026"
+PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|\Z)", re.S)
+USERINFO = re.compile(r"\b([A-Za-z][A-Za-z0-9+.-]{0,20}://)(?:[^\s/?#]*@|[^\s/:@]+:(?!\d+(?:[/?#]|\s|$))[^\s@]*@)")
+SCHEME = re.compile(r"\b((?i:bearer)|Basic|BASIC)\s+(?:\u2026(?!\w)|[^\s\"']+)")
+# A value after its label: between quotes, whole; else its first word, and
+# for a header the scheme before it or the other cookies after it. What was
+# left out before is matched as it is, so a second pass takes no more
+LABEL = re.compile(r"""((?:(?i:password|passwd|passphrase|pwd|secret|token|api[ _-]?key|authorization|cookie)|(?<![A-Za-z0-9])(?i:key)|(?<=[a-z])Key)(?:s|(?:[_-]\w+)+)?["'`*_\])]*\s*(?::=|=>|[:=\uff1a])\s*[*_]*\s*)"""
+                   r"""(\u2026(?!\w)|"[^"]*(?:"|\Z)|'[^']*(?:'|\Z)|`[^`]*(?:`|\Z)|[^\s;]+(?:;\s*[^\s;=]+=[^\s;]+)*)""")
+AUTH = re.compile(r"((?i:authorization)[\"'`*_]*\s*[:=]\s*[\"'`]?)[A-Za-z][\w-]*\s+(?:\u2026(?!\w)|[^\s\"'`]+)")
+UUID = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f])")
+KNOWN_KEY = re.compile(r"(?<![A-Za-z0-9])(?:(?:sk-|[spr]k_(?:live|test)|gh[opsur]_|github_pat_|glpat-|xox[abpsr]-|ya29\.|zbm_)\S+|(?:AKIA|ASIA|AIza)[\w-]{8,}|eyJ[\w-]*\.[\w-]*\.[\w-]*)")
+
+
+# Short words of a path that have no vowel, or hardly one
+SHORT = set("c h md py js mjs ts css html htm json sh txt png svg jpg gif mp4 wav src res mk cfg ini yml yaml toml sql img xz gz tar zip dtb dts so git gh ci pr rc ui sd usb hw tv bt gb gbc gba nes ps1 psp px2 www com org".split())
+
+
+def reads(word):
+    """Whether a run of letters could be a word: some vowels, not too many consonants in a row"""
+    w = word.lower()
+    vowels = sum(c in "aeiouy" for c in w)
+    return 3 <= len(w) <= 18 and vowels * 7 >= len(w) and not re.search(r"[^aeiouy]{6}", w)
+
+
+def random_like(token):
+    """Whether a token is more noise than words: too little of it can be read
+    as words and numbers, or one unbroken run in it is noise. Names, paths,
+    dates and a short commit hash are not"""
+    def noise(v):
+        size = clear = pieces = hashes = 0
+        for run in re.findall(r"[A-Za-z0-9]+", v):
+            size += len(run)
+            if run.isdigit() and len(run) <= 8:
+                clear += len(run)
+                continue
+            # One short commit hash, as a branch's name can end with
+            if not hashes and re.fullmatch(r"[0-9a-f]{6,12}", run):
+                clear, pieces, hashes = clear + len(run), pieces + 1, 1
+                continue
+            if run.lower() in SHORT:
+                clear, pieces = clear + len(run), pieces + 1
+                continue
+            parts = re.findall(r"[A-Z]?[a-z]+|[A-Z]+|\d+", run)
+            clear += sum(len(p) for p in parts if (2 <= len(p) <= 8 if p.isdigit() else reads(p)))
+            # A run cut into many small pieces by its digits and capitals is no word, whatever they spell
+            pieces += len(parts) + (len(parts) if len(run) >= 10 and len(run) < 3.2 * len(parts) else 0)
+        return size > 0 and (clear * 2 < size or size < 2.4 * pieces)
+    if re.fullmatch(r"\W*\d{4}-\d\d-\d\dT[\d:.]+Z?\W*", token):
+        return False
+    if len(token) >= 20 and noise(token):
+        return True
+    for run in re.findall(r"[A-Za-z0-9]+", token):
+        # Unbroken and long: letters with digits among them, or capitals in every few letters
+        if len(run) >= 16 and ((re.search(r"\d", run) and re.search(r"[A-Za-z]", run)) or len(run) < 4 * len(re.findall(r"[A-Z]?[a-z]+|[A-Z]+", run))):
+            return True
+        if len(run) >= 13 and noise(run):
+            return True
+    return False
+
+
+def redact(text):
+    """A text with what may be a secret left out: known keys, what follows
+    Bearer or a label such as "password:", a URL's user, a UUID, a private key,
+    and any long token that reads as noise. Doing it twice changes nothing."""
+    text = PRIVATE_KEY.sub(GAP, text)
+    text = USERINFO.sub(lambda m: m.group(1) + GAP + "@", text)
+    text = AUTH.sub(lambda m: m.group(1) + GAP, text)
+    text = SCHEME.sub(lambda m: m.group(1) + " " + GAP, text)
+    text = LABEL.sub(lambda m: m.group(1) + GAP, text)
+    text = UUID.sub(GAP, text)
+
+    def token(m):
+        t = m.group(0)
+        if KNOWN_KEY.search(t):
+            return GAP
+        # A path or an address keeps the parts that can be read
+        if re.match(r"~?/|[A-Za-z][A-Za-z0-9+.-]*://", t.lstrip("\"'`([<*")):
+            return "/".join(GAP if random_like(p) else p for p in t.split("/"))
+        return GAP if random_like(t) else t
+    return re.sub(r"\S+", token, text)
+# ---- end of what is left out
+
+
 def clip(v, n):
+    """A text as one line of n characters at most, with no secret in it"""
     if not isinstance(v, str):
         return ""
-    v = " ".join(v.split())
+    v = " ".join(redact(v).split())
     return v if len(v) <= n else v[: n - 1].rstrip() + "\u2026"
 
 
@@ -155,6 +243,19 @@ def wrap_of(tool_input):
     }
 
 
+def first_sentence(v):
+    """The first sentence of a message, for a turn that ends with no status
+    text of its own: the message itself can hold anything, and is not kept"""
+    if not isinstance(v, str):
+        return ""
+    v = re.sub(r"```.*?(?:```|\Z)", "\n", redact(v[:20000]), flags=re.S)
+    for line in v.splitlines():
+        line = line.strip().lstrip("#>*- ").strip()
+        if re.search(r"\w", line):
+            return clip(re.split(r"(?<=[.!?\u3002\uff01\uff1f])\s", line)[0], 200)
+    return ""
+
+
 def set_state(st, state, why, t):
     if st.get("state") != state or st.get("why") != why:
         st["state"], st["why"], st["since"] = state, why, t
@@ -218,7 +319,7 @@ def apply(st, ev, t):
 
     if name == "Stop":
         wrap = st.pop("wrap", None) or {}
-        recap = wrap.get("recap") or clip(ev.get("last_assistant_message"), 400)
+        recap = wrap.get("recap") or first_sentence(ev.get("last_assistant_message"))
         if recap:
             st["recap"] = recap
         bg = ev.get("background_tasks")
@@ -391,9 +492,29 @@ def self_test():
     send("PreToolUse", tool_name="Bash", tool_input={"command": "true"})
     send("Stop", last_assistant_message="  Done.\n\nAll of it. ")
     s = state()
-    check("turn end with no question: idle, recap from the last message",
-          s["state"] == "idle" and s["ask"] == "" and s["recap"] == "Done. All of it."
+    check("turn end with no question: idle, recap from the last message's first sentence",
+          s["state"] == "idle" and s["ask"] == "" and s["recap"] == "Done."
           and s["turns"] == 2 and "wrap" not in s)
+
+    send("Stop", last_assistant_message="```\nTOKEN=x\n```\n")
+    check("a last message with no sentence keeps the status text", state()["recap"] == "Done.")
+    send("Stop", last_assistant_message="## It is on fix/lamp with password: hunter2 now. The rest is private.")
+    check("its secrets are left out", state()["recap"] == "It is on fix/lamp with password: \u2026 now.")
+    send("Stop", last_assistant_message="word " * 100)
+    check("a long sentence is cut at 200", 190 < len(state()["recap"]) <= 200)
+    send("PreToolUse", tool_name="AskUserQuestion", tool_input={"questions": [
+        {"question": "Is ghp_a1 " + "x" * 190 + " right?", "options": [{"label": "Bearer abc.d"}]}]})
+    s = state()
+    check("a question and its answers have no secret", "ghp_a1" not in s["ask"] and s["answers"] == ["Bearer \u2026"])
+    send("UserPromptSubmit", prompt="x")
+    send("PreToolUse", tool_name="mcp__ccd_turn__wrap_up", tool_input={"recap": "Set " + "a " * 190 + "key: abc123 here"})
+    send("Stop")
+    check("a status text is cleaned before it is cut", "abc1" not in state()["recap"])
+    check("what is left out changes nothing the second time, and names stay", all(
+        redact(redact(v)) == redact(v) == want for v, want in (
+            ("pwd=x; Bearer y https://a:b@c.d/e", "pwd=\u2026; Bearer \u2026 https://\u2026@c.d/e"),
+            ("0a1b2c3d-1111-4222-8333-444455556666 aB3.dE-5f/Gh+7jK=9LmN0pQ", "\u2026 \u2026"),
+            ("PR #12 on fix/lamp-colors-r36s at 5f07115e in ~/src/x/board-report.py", "PR #12 on fix/lamp-colors-r36s at 5f07115e in ~/src/x/board-report.py"))))
 
     send("SessionStart", source="compact")
     check("a compaction keeps the state", state()["why"] == "turn_end")

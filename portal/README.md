@@ -440,8 +440,13 @@ session itself.
    by the path of its program (`apps`, a list of `{ match, name }`).
 
 What a person types is never in a file. A session's own words are: its title,
-its last status text and its question go to the Board, for maintainers only,
-with the home folder as `~` and with what looks like a key left out. In a report,
+its status text (its first sentence only, when a turn ends with none of its own)
+and its question go to the Board, for maintainers only. What may be a secret is
+left out as "…", by the hook before it stores a text and by the report again
+before it sends one (`redact`, the same in both scripts): known keys, what
+follows `Bearer`, `Basic` or a label such as `password:`, a URL's user, UUIDs,
+private keys, and long tokens that read as noise. A secret in plain words, with
+no label, cannot be told from other words. The home folder is `~`. In a report,
 `sessions` is a list of at most 60:
 
 ```json
