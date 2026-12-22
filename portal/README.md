@@ -276,7 +276,8 @@ Then run `/mcp` in Claude Code and choose the server to sign in.
 
 Your Board page lists each connected tool, with Cancel. A block or a deleted
 account cancels every tool of that person. Limits: 60 calls a minute and
-30 changes an hour per tool, plus the website's own daily limits.
+30 changes an hour per tool, plus the website's own daily limits. A
+maintainer has none of these (`unlimited` in `src/limits.js`).
 
 Setup: the `OAUTH_KV` KV namespace (tokens and grants, hashed by the
 library), and a second route for the OAuth discovery documents at the site
