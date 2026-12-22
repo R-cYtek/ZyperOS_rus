@@ -1,3 +1,4 @@
+SPDX-License-Identifier: GPL-2.0-only
 Subject: drm/bridge: dw-mipi-dsi: allow panels to request LP clock for init
 
 Keep the clock lane in LP while preparing opted-in panels. Restore the
