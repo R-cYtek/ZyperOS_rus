@@ -366,10 +366,6 @@ textarea.short { min-height: 90px; }
 :lang(ja), :lang(zh-Hans) { line-break: strict; }
 :lang(ja) { word-break: auto-phrase; }
 :lang(ko) { word-break: keep-all; }
-/* The language switch: each language in its own words */
-.langsw { display: flex; align-items: center; gap: 8px; margin: 0; }
-.langsw label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--text-dim); }
-.langsw select { width: auto; height: 38px; font-size: 14px; padding: 0 36px 0 12px; border-radius: 10px; }
 .hint { margin: 2px 0 0; font-size: 14px; color: var(--text-dim); }
 .lead { font-size: 18px; color: var(--text); margin-bottom: 4px; }
 .sentnote { margin: 10px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--accent-ink); }

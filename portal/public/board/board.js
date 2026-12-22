@@ -364,13 +364,6 @@
   // The board's finder: a changed select shows its list at once
   const finder = document.querySelector("form.finder");
   if (finder) finder.querySelectorAll("select").forEach(x => x.addEventListener("change", () => finder.requestSubmit ? finder.requestSubmit() : finder.submit()));
-  // The language switch: a pick changes the page at once, no button needed
-  for (const x of document.querySelectorAll("select[data-autosubmit]")) {
-    const f = x.form, b = f.querySelector("[data-nojs]");
-    if (b) b.hidden = true;
-    x.addEventListener("change", () => f.submit());
-  }
-
   // Email sign-in: Cloudflare's human check runs when Send is pressed, out of
   // sight; only if it needs a click does it open, in a popup over the page
   const hf = document.querySelector("form[data-human]");

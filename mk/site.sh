@@ -117,6 +117,8 @@ PY
 day=$(git -C "$ROOT" log -1 --format=%cs -- site/index.html 2>/dev/null || true)
 [ -n "$day" ] || day=$(date -u +%Y-%m-%d)
 python3 "$ROOT/mk/blog.py" --out "$OUT" --home-lastmod "$day"
+# The 404 page in each language, before the header: each gets it in its words
+python3 "$ROOT/mk/site_i18n.py" --out "$OUT" --lost
 # One shared, static header on the landing page, standalone pages and blog.
 python3 "$ROOT/mk/site_header.py" --out "$OUT"
 # The home page in each of ZyperOS's languages, /<dir>/ (site/i18n/), from
