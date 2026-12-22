@@ -3986,11 +3986,11 @@ build-native/covercolor-check: tools/covercolor-check.c src/covercolor.c src/cov
 	      -o $@ tools/covercolor-check.c src/covercolor.c -lm
 
 # A secret cleared before a function returns (src/wipe.h), at the -O2 the
-# launcher is built with; and Player 2's PIN, whose bytes are cleared with it.
+# launcher is built with; and no plain memset where the compiler would drop it.
 check-wipe: build-native/wipe-check
 	@./build-native/wipe-check
-	@sed -n '/^static bool p2op_pin(/,/^}/p' src/player2_screen.c | grep -q 'wipe(b, sizeof b);' || \
-	  { echo "check-wipe: p2op_pin (src/player2_screen.c) does not clear its bytes with wipe()"; exit 1; }
+	@python3 tools/wipe-check.py --selftest
+	@python3 tools/wipe-check.py
 
 build-native/wipe-check: tools/wipe-check.c src/wipe.h FORCE
 	@mkdir -p build-native

@@ -9,6 +9,7 @@
 
 #include "sshlink.h"
 #include "rmtree.h"
+#include "wipe.h"
 
 #include "i18n.h"
 
@@ -427,8 +428,8 @@ static bool prepare(const char *pin, const char *keydir, char *key, size_t kn)
 	ok = write(fd, built, strlen(built)) == (ssize_t)strlen(built);
 	close(fd);
 out:
-	if (built) memset(built, 0, SHADOW_MAX + sizeof hash);
-	memset(hash, 0, sizeof hash);
+	if (built) wipe(built, SHADOW_MAX + sizeof hash);
+	wipe(hash, sizeof hash);
 	free(shadow);
 	free(built);
 	if (!ok) fprintf(stderr, "ssh: could not write %s\n", RUN_SHADOW);
@@ -655,7 +656,7 @@ static void lock_pin(void)
 		    write(fd, out, strlen(out)) < 0) { /* halt follows anyway */ }
 	}
 	if (fd >= 0) close(fd);
-	if (sh) memset(sh, 0, SHADOW_MAX);
+	if (sh) wipe(sh, SHADOW_MAX);
 	free(sh);
 	free(out);
 }
@@ -748,11 +749,11 @@ bool sshlink_repin(const char *addr, const char *pin)
 		     lseek(fd, 0, SEEK_SET) == 0 && write(fd, out, strlen(out)) == (ssize_t)strlen(out);
 	}
 	if (fd >= 0) close(fd);
-	if (sh) memset(sh, 0, SHADOW_MAX);
-	if (out) memset(out, 0, SHADOW_MAX + sizeof hash);
+	if (sh) wipe(sh, SHADOW_MAX);
+	if (out) wipe(out, SHADOW_MAX + sizeof hash);
 	free(sh);
 	free(out);
-	memset(hash, 0, sizeof hash);
+	wipe(hash, sizeof hash);
 	if (!ok) return false;
 	/* A fresh count of wrong PINs, as a start has */
 	g_c.bad = 0;
