@@ -10,6 +10,9 @@
 import { now } from "./db.js";
 
 export const ALARM_KEYS = ["queue", "held", "gates", "checks", "conflicts", "contributors", "review", "flaky", "bot", "reporter", "disk", "machine"];
+// An alarm that comes on again this soon is the same one: a queue that goes
+// between 19 and 20 jobs must not lose its holder each time
+export const AGAIN_MS = 15 * 60000;
 export const QUIET_MS = 30 * 60000, NOTE_MAX = 300, KEEP_DAYS = 90;
 const NOTES_SHOWN_MS = 7 * 86400000;
 const NEWEST = "SELECT id FROM alarms WHERE key = ? ORDER BY id DESC LIMIT 1";
@@ -31,7 +34,7 @@ export const alarmNotes = async (db, t = now()) => (await db.prepare(`SELECT n.s
 export async function writeAlarms(db, list, open, t) {
   const steps = [];
   for (const a of list) {
-    if (a.on && !open.has(a.key)) steps.push(db.prepare(`INSERT INTO alarms (key, machine_id, on_since) SELECT ?1, (SELECT id FROM machines WHERE id = ?2), ?3
+    if (a.on && !open.has(a.key)) steps.push(db.prepare(`UPDATE alarms SET off_at = NULL WHERE id = (${NEWEST}) AND off_at BETWEEN ? AND ?`).bind(a.key, t - AGAIN_MS, t), db.prepare(`INSERT INTO alarms (key, machine_id, on_since) SELECT ?1, (SELECT id FROM machines WHERE id = ?2), ?3
       WHERE NOT EXISTS (SELECT 1 FROM alarms WHERE key = ?1 AND (off_at IS NULL OR off_at > ?3))`).bind(a.key, a.machine ?? null, t));
     if (!a.on && open.has(a.key)) steps.push(db.prepare("UPDATE alarms SET off_at = ?1 WHERE key = ?2 AND off_at IS NULL AND on_since <= ?1").bind(t, a.key));
   }
