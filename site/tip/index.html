@@ -55,13 +55,8 @@
         <a class="tip-checkout" href="https://buy.stripe.com/cNi9AU3Lz8Vibo59jX9fW01">Leave a tip <span aria-hidden="true">↗</span></a>
         <p class="tip-monthly">Or each month: <a data-month="3" href="https://buy.stripe.com/TODO-eur-3">€3</a> <a data-month="5" href="https://buy.stripe.com/TODO-eur-5">€5</a> <a data-month="10" href="https://buy.stripe.com/TODO-eur-10">€10</a> <a data-month="20" href="https://buy.stripe.com/TODO-eur-20">€20</a></p>
       </div>
-      <div class="tip-pay tip-pix" data-currency="brl" data-sign="R$ ">
-        <div class="tip-pix-once">
-        <img class="tip-pix-qr" src="/tip/pix-qr.svg" width="61" height="61" alt="Pix QR code for a tip to me, any amount.">
-        <button class="tip-checkout tip-pix-copy" type="button" data-copy="00020101021126580014br.gov.bcb.pix0136b9de14ca-3b20-4e58-b725-3eb8eeae9a455204000053039865802BR5925TARIK BARQUETE CARAMANICO6009SAO PAULO622905251M9TT4BYZD5F7V5T2N5KQKQ2C630479EF" data-copied="Copied. Paste it in Pix copia e cola, in your bank's app." hidden>Copy Pix code <span aria-hidden="true">⧉</span></button>
-        <div class="tip-pix-key"><span>Pix key</span><button class="tip-pix-copy" type="button" data-copy="b9de14ca-3b20-4e58-b725-3eb8eeae9a45" data-copied="Copied. Paste the key in Pix, in your bank's app." hidden>Copy key</button><code>b9de14ca-3b20-4e58-b725-3eb8eeae9a45</code></div>
-        <p class="tip-pix-status" role="status" hidden></p>
-        </div>
+      <div class="tip-pay" data-currency="brl" data-sign="R$ " data-amounts="10 20 50" data-first="20">
+        <a class="tip-checkout" href="https://buy.stripe.com/TODO-brl">Leave a tip <span aria-hidden="true">↗</span></a>
         <p class="tip-monthly">Or each month: <a data-month="10" href="https://buy.stripe.com/TODO-brl-10">R$ 10</a> <a data-month="20" href="https://buy.stripe.com/TODO-brl-20">R$ 20</a> <a data-month="30" href="https://buy.stripe.com/TODO-brl-30">R$ 30</a> <a data-month="50" href="https://buy.stripe.com/TODO-brl-50">R$ 50</a></p>
       </div>
       <p class="tip-fine tip-often-note" hidden></p>
@@ -72,7 +67,7 @@
         <label><input type="radio" name="currency" value="brl"><span>BRL, Pix</span></label>
       </fieldset>
       <p class="tip-same">Everyone gets the same ZyperOS, with or without a tip.</p>
-      <p class="tip-fine">Tips help pay for what ZyperOS takes. The list is on this page. This is a tip, not a charitable donation. Stripe handles cards for Caramanico, my business in Italy.</p>
+      <p class="tip-fine">Tips help pay for what ZyperOS takes. The list is on this page. This is a tip, not a charitable donation. Stripe handles the payment for Caramanico, my business in Italy.</p>
       <p class="tip-fine">Already give each month? <a href="https://billing.stripe.com/p/login/TODO">Change or stop it</a>.</p>
     </aside>
   </section>

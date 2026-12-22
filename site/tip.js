@@ -1,6 +1,6 @@
 /* The tip page. The checkouts are plain links and the currency choice works by
    CSS alone; this picks a first currency, puts one button with amounts in the
-   links' place, makes the copy buttons work and shows the latest tips. */
+   links' place and shows the latest tips. */
 (() => {
   // The first currency, from the visitor's first language: Brazil pays with
   // Pix, Europe in euros, everyone else in US dollars. A region decides when
@@ -26,24 +26,6 @@
   const choice = document.querySelector(`.tip-currency input[value="${firstCurrency()}"]`);
   if (choice) choice.checked = true;
 
-  // Copy a text to the clipboard; where that fails, show it to copy by hand
-  const copy = async (text, status, done) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      status.textContent = done;
-    } catch {
-      status.textContent = `Copy this: ${text}`;
-    }
-    status.hidden = false;
-  };
-
-  const pixStatus = document.querySelector('.tip-pix-status');
-  for (const button of document.querySelectorAll('.tip-pix-copy')) {
-    if (!pixStatus) break;
-    button.hidden = false;
-    button.addEventListener('click', () => copy(button.dataset.copy, pixStatus, button.dataset.copied));
-  }
-
   // One button in place of each currency's links: how often, how much, pay
   const card = document.querySelector('.tip-card');
   const go = card.querySelector('.tip-go');
@@ -60,12 +42,10 @@
     const pay = pays.find(p => p.dataset.currency === currency), sign = pay.dataset.sign;
     const months = [...pay.querySelectorAll('[data-month]')];
     const list = monthly ? months.map(a => +a.dataset.month) : (pay.dataset.amounts || '').split(' ').filter(Boolean).map(Number);
-    const pix = !list.length; // one time in reais: the Pix code, no checkout
     if (!list.includes(amount) && !(amount === 0 && !monthly)) amount = monthly ? list[0] : +pay.dataset.first;
-    for (const p of pays) p.hidden = !(pix && p === pay);
-    for (const m of card.querySelectorAll('.tip-monthly')) m.hidden = true;
-    amounts.hidden = go.hidden = pix;
-    amounts.replaceChildren(...list.concat(monthly || pix ? [] : 0).map(n => {
+    for (const p of pays) p.hidden = true;
+    amounts.hidden = go.hidden = false;
+    amounts.replaceChildren(...list.concat(monthly ? [] : 0).map(n => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = n ? sign + n : 'Other';
@@ -75,10 +55,9 @@
     }));
     press(often, b => (b.dataset.often === 'month') === monthly);
     title.textContent = monthly ? 'A little each month.' : 'A little support.';
-    note.textContent = monthly ? 'Stop any time.' + (currency === 'brl' ? ' Monthly tips use a card. Pix is for one time.' : '') : 'One time. No account.';
+    note.textContent = monthly ? 'Stop any time.' + (currency === 'brl' ? ' Monthly tips use a card. Pix is for one time.' : '') : 'One time. No account.' + (currency === 'brl' ? ' Pix asks for your CPF and adds a small tax, the IOF.' : '');
     note.hidden = false;
     const link = () => {
-      if (pix) return;
       const url = new URL(monthly ? months.find(a => +a.dataset.month === amount).href : pay.querySelector('.tip-checkout').href);
       if (!monthly && amount) url.searchParams.set('prefilled_amount', amount * 100);
       go.href = url;
