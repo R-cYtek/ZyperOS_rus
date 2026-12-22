@@ -20,6 +20,12 @@ mp4_exit music_up_next(app *a);
  * Playing) */
 mp4_exit music_more_now(app *a, void (*under)(app *a, void *ctx), void *ctx);
 
+/* Y on Now Playing: the song that plays, a favorite or no longer one */
+void music_fav_now(void);
+/* Each poll (mp4_poll): a song that started is put in the record of what was
+ * played, for Recently Played and Most Played (src/mp4plays.h) */
+void music_heard(void);
+
 /* For --shot: one frame of the page `page` ("library", "artists", "songs",
  * "artist", "album"), `arg` its artist or album, the cursor on `row` */
 void music_shot(app *a, const char *page, int arg, int row);

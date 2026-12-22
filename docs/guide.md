@@ -2648,10 +2648,13 @@ the shelf opens MP4,
 the same as SELECT does: Now Playing when something is playing or paused, and
 otherwise the **Library**, MP4's first page on a card with music. The Library
 is a short list with a picture of what each row holds: **Now Playing** while a
-song plays or is paused, **Artists**, **Albums**, **Songs**, **Audiobooks**,
+song plays or is paused, **Playlists**, **Artists**, **Albums**, **Songs**, **Audiobooks**,
 **Videos** and **Shuffle All** (a card with no audiobooks or no videos has no
 row for them, and one with no music at all opens on their shelf as before).
 
+- **Playlists** has **Favorites**, three lists ZyperOS keeps by itself
+  (**Recently Added**, **Recently Played**, **Most Played**, fifty songs
+  each), your own playlists, and **New Playlist**, which asks for a name.
 - **Artists** lists who the card's albums are by. An artist opens **All
   Songs** and its albums, oldest first.
 - **Albums** is the shelf of album covers, the way a console's opens onto its
@@ -2665,8 +2668,17 @@ row for them, and one with no music at all opens on their shelf as before).
 
 In the lists by name (Artists, Songs) L1 and R1 jump to the next letter.
 **X on a song opens More**: **Play Next** puts it right after the song that
-plays, **Add to Up Next** puts it last, and **Go to Artist** and **Go to
-Album** open its artist's and its album's pages.
+plays, **Add to Up Next** puts it last, **Add to Playlist** adds it to one of
+your playlists or to a new one, **Favorite** marks it, and **Go to Artist**
+and **Go to Album** open its artist's and its album's pages. **Y on a song
+makes it a favorite**, or no longer one; a favorite has a heart at its row's
+end.
+
+A playlist is a file: `Music/Playlists/<name>.m3u8`, a song a line, the way
+music programs on a computer write them. Copy your own playlists there with
+File Transfer and they show under Playlists (an `.m3u` is read too); the
+ones made on the handheld open on a computer. The favorites are
+`Favorites.m3u8` in the same folder.
 
 The titles, numbers, lengths and years come from the songs' tags. MP4 reads
 them once, behind the music, the first time it opens after music was copied
@@ -2811,23 +2823,24 @@ sound.
 | **A** | pause, or play |
 | **L1/R1** | previous / next track, or chapter in a book that has them. More than three seconds in, L1 starts the track or chapter over |
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
-| **Y** | the play mode for music; the speed for a book, 1x to 2x and 0.75x, kept for each book |
+| **Y** | a favorite, for a song; the speed for a book, 1x to 2x and 0.75x, kept for each book |
 | **Down** | Up Next, for a song: the songs that will play. A plays one now, X takes one out, and Up on the first row, B or SELECT go back |
-| **X** | More, for a song: Go to Artist and Go to Album. On a book or a video, the lock |
+| **X** | More, for a song: Add to Playlist, Favorite, Go to Artist, Go to Album and Mode. On a book or a video, the lock |
 | **B** | the page it was opened from |
 | **MENU** | MP4's menu |
 | **SELECT + START** | lock the screen |
 | **SELECT** | close Now Playing |
 
 The foot of Now Playing shows the keys as the shelves do, a button and a word:
-A pause or play, B back, X More (the lock on a book or a video), Y the mode or
-the speed, L1/R1 the track, and the d-pad's sides seek. A video's two views
+A pause or play, B back, X More (the lock on a book or a video), Y a favorite
+or the speed, L1/R1 the track, and the d-pad's sides seek. A video's two views
 show the same row, with Y changing the view and L1/R1 the video. The row is
 one row in every language: where the words do not fit it, B's Back is left
 out.
 
-**Y changes the play mode on Now Playing**, and only there: in order, then
-repeat all, then repeat one, then shuffle, and round again. Its mark sits
+**More's Mode row changes the play mode** (X on Now Playing, then A on
+Mode): in order, then repeat all, then repeat one, then shuffle, and round
+again. Its mark sits
 beside the track count on that screen, which is the one place a mode is shown -
 so the mode is set where it can be read. Shuffle starts from the track you
 chose and plays the rest in a random order, and when

@@ -7819,7 +7819,7 @@ the tiles' style is read off a name.
 | Layout tokens | `design/tools/designdef.py` → `src/ds/layout.h` | where the launcher's own parts sit (section 5, Layout): `DS_PAGE_*`, `DS_TILE_*`, `DS_LIST_*`, `DS_BADGE*`, `DS_MARK_*`, `DS_HINT*` |
 | Primitives | `src/ui.c`, `src/ui.h` | text and its faces, the rounded rect, the panel's slab (`ui_panel`), lift, scrim, the rail, button glyphs (`ui_button`, 11.9), the generated cards |
 | Layout engine | `src/ds/flex.c`, `flex.h` | boxes laid out by rules (section 5, The system): `ds_flex_begin`, `ds_flex_add`, `ds_flex_solve`, `ds_flex_rect`; `check-flex` holds its rules |
-| Stroke marks | `src/ds/glyph.c`, `glyph.h` | the `ui_glyph` marks (38) and their cache; `check-glyphs` holds each to 32 strokes and 4 arrowheads |
+| Stroke marks | `src/ds/glyph.c`, `glyph.h` | the `ui_glyph` marks (39) and their cache; `check-glyphs` holds each to 32 strokes and 4 arrowheads |
 | A page's rows | `src/ds/rows.c`, `rows.h` | a list on the ground, each row a picture or a number, a name and words at its end, the plate and the window gliding as the List view's (`ds_rows_draw`, `ds_rows_reset`, `ds_rows_window`): MP4's music pages (11.88) |
 | A row of tabs | `src/ds/tabs.c`, `tabs.h` | 11.3's tab row: `ds_tabs_draw` (the L1 and R1 glyphs, the tab on in **label**, the others in **meta** **text-dim**, the move between two), `ds_tabs_bar` (the **accent-ink** bar under the name on), `ds_tabs_turn`, `ds_tabs_p`. A row that goes round (MENU's, the in-game menu's) or one that ends at its first and last tab (Storage's cards, 11.32) |
 | Page frame | `src/ds/page.c`, `page.h` | `ds_page_frame_of`, one column of boxes on the layout engine (the heading's band **page-body-y** tall, the body with two tiles and a line of words **page-news-drop** under them, the line of marks **page-line-over** over the keys, the keys on the foot inset); the heading (`ds_page_head`: `DS_HEAD_BALANCED`, `DS_HEAD_TWO`, `DS_HEAD_SUB`); the line of marks over the keys (`ds_page_line`, its tones `DS_TONE_*`); a line of words under the tiles (`ds_page_meta`); the foot (`ds_page_foot`). `page_top` (`src/usbdrive_screen.c`) draws the ground and Zyper and hands back the frame. |
@@ -13290,8 +13290,9 @@ it does not have yet is its file's name with no length.
 card of books or videos alone opens on their shelf as before. The List
 view's two columns (11.39, `gl_boxes_for`): at the left the rows, a mark and
 a word each with its count at the end, in this order and only those the card
-has: **Now Playing** while something plays or is paused, **Artists**,
-**Albums**, **Songs**, **Audiobooks**, **Videos**, **Shuffle All**. At the
+has: **Now Playing** while something plays or is paused, **Playlists**,
+**Artists**, **Albums**, **Songs**, **Audiobooks**, **Videos**, **Shuffle
+All**. At the
 right, in the media's box, what the focused row holds: the cover that plays,
 or four of the row's covers; over its foot, on the ground at 91%, A's hint
 lit with its word (Open; Play for Shuffle All) and one fact in **chrome**
@@ -13315,12 +13316,21 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   the left with the album, who it is by and its facts under it ("2021 · 9
   songs · 36 min"), and at the right its songs in the order they play, each
   with its number and its length. All Songs and a playlist are the same page.
+- **Playlists** (`Music / Playlists`): the four ZyperOS keeps by itself,
+  each a mark on a tile of **raised** (**Favorites** a heart, **Recently
+  Added** a record, **Recently Played** a clock, **Most Played** a cup),
+  then the card's own by name, then **New Playlist**; each with how many
+  songs it has. A playlist opens as an album's page does, "Playlist" where
+  the artist stands; one with no songs says "No songs yet" in its rows'
+  place.
 - **Up Next** (`Now Playing / Up Next`): the song that plays, then the songs
   that will, each with its cover and who it is by.
 
 **The keys**, on every page: A opens or plays; B goes back; Up and Down go
 round, and held stop at the end; L1 and R1 jump a letter in a list by name
 (Artists, Songs) and a page elsewhere; **X is the focused song's More**;
+**Y makes it a favorite**, or no longer one, heard as a game's favorite is
+(reward, back) and said in the pill;
 SELECT opens Now Playing while something plays or is paused, and on Now
 Playing closes it back to the page (opened straight onto Now Playing, MP4
 closes, one button in and the same button out); MENU is MP4's menu; SELECT
@@ -13328,13 +13338,19 @@ with START, and a short press on POWER, lock. A on the song that plays opens
 Now Playing and does not start it over.
 
 **More** is a panel over the page, headed with the song: **Play Next** and
-**Add to Up Next** (left out for the song that plays), **Go to Artist**,
-**Go to Album**. X closes what X opened. A song put in the queue is said in
+**Add to Up Next** (left out for the song that plays), **Add to Playlist**,
+**Favorite** (Remove Favorite on one), **Remove from Playlist** on a
+playlist's own page, **Go to Artist**, **Go to Album**, and for the song that
+plays **Mode**, whose value turns on A where it is read (In Order, Repeat
+All, Repeat One, Shuffle). Add to Playlist opens the card's playlists as a
+list of choices (11.3), New Playlist first; New Playlist asks its name with
+the keyboard (11.5), a capital first, and a name a file cannot have or a
+playlist has already is said and asked again. X closes what X opened. A song put in the queue is said in
 the pop-up pill (`src/ds/pop.h`): "Plays next", "Added to Up Next". With
 nothing playing to put it after, it plays.
 
-**Now Playing** keeps its looks (11.64). On a song, X is More, and **Down
-is Up Next**; from Up Next, Up on its first row, B or SELECT go back to the
+**Now Playing** keeps its looks (11.64). On a song, X is More, Y is its
+favorite (the mode Y turned is More's Mode row), and **Down is Up Next**; from Up Next, Up on its first row, B or SELECT go back to the
 tape. The tape's style, which Up and Down stepped, is MENU's Tape Style row
 alone. In Up Next A plays the focused song now, the list going on from it,
 and X takes it out ("Removed from Up Next"); on the song that plays A pauses
@@ -13345,10 +13361,23 @@ after the one playing or last, and the one playing never changes under it.
 In a shuffled queue it is the next to be heard all the same. From then on
 the queue names each song's own artist and album.
 
+**Playlists are files** (`src/playlist.h`): an .m3u8 in `Music/Playlists`,
+a song a line by its path from the file's folder, so a computer's player
+reads what the handheld writes and the handheld reads a computer's (an .m3u
+too, its notes passed over, its backslashes read). The favorites are one of
+them, `Favorites.m3u8`. A song that is no longer on the card is left out of
+the page and kept in the file. **Recently Added** is the fifty songs whose
+files are newest by the index; **Recently Played** and **Most Played** are
+the fifty last started and most started, from a record of what was played
+kept beside the index (`Music/.media/plays.tsv`, `src/mp4plays.h`), a song
+counted as it starts.
+
 **Covers** on these pages are decoded on a thread of their own and made
 small there (`src/mp4thumb.h`): a row's box is **track** until its cover is
 in, and a list never waits for one. An album with no picture has the cover
 ZyperOS draws.
 
 **Checks.** `check-mp4index` (the index's file), `check-mp4songs` (the
-model), `check-mp4queue` (the queue's order under Up Next).
+model), `check-mp4queue` (the queue's order under Up Next), `check-playlist`
+(a playlist's file), `check-mp4plays` (the record of what was played), and
+`check-music-pages`, the pages walked on the real launcher.

@@ -34,14 +34,18 @@
 #include "home.h"
 #include "i18n.h"
 #include "keyhints_draw.h"
+#include "keyboard.h"
 #include "listbox.h"        /* gl_boxes_for: the List view's column and its media's box */
+#include "menu_pick.h"
 #include "mp4_screen.h"
 #include "mp4c.h"
 #include "mp4idx.h"
+#include "mp4plays.h"
 #include "mp4songs.h"
 #include "mp4thumb.h"
 #include "nowplaying_screen.h"
 #include "panel.h"
+#include "playlist.h"
 #include "platform.h"
 #include "theme.h"
 #include "ui.h"
@@ -52,6 +56,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 
 /* A cover's pixels: a row's (DS_ROWS_THUMB units, on any panel), a quarter
  * of the Library's picture, and a page's whole cover */
@@ -123,6 +129,11 @@ struct mpage {
 	/* X on the focused row (a song's More, Up Next's Remove). True to
 	 * leave the page, `how` said. NULL: X does nothing here. */
 	bool (*x_key)(app *a, mpage *p, mp4_exit *how);
+	/* Y on the focused row (a song's favorite), heard by itself. NULL: Y
+	 * does nothing here. */
+	void (*y_key)(app *a, mpage *p);
+	/* What a list with no rows says in their place; NULL nothing */
+	const char *empty;
 	/* A page of Now Playing's (Up Next): Up on its first row goes back to
 	 * the tape it came down from, and SELECT goes back with it */
 	bool in_now;
@@ -179,6 +190,9 @@ static void page_draw(app *a, mpage *p, uint32_t now, uint32_t *wait)
 		.lead = p->lead, .lead_w = p->lead_w, .mark_of = p->mark_of,
 	}, p->ctx, now, mq_phase(MQ_ROWS, p->cursor, p->n));
 	if (w < *wait) *wait = w;
+	if (p->n == 0 && p->empty)
+		ui_text(r, meta, p->empty, p->col.x + p->col.w / 2, ui_cap_y(meta, p->col.y + p->rows * p->row_h / 2), 0,
+		        UI_TEXT_SOFT);
 	if (p->side) p->side(a, p, &sf, &b, wait);
 
 	nh = p->hints ? p->hints(p, h) : 0;
@@ -325,6 +339,12 @@ static mp4_exit page_run(app *a, mpage *p)
 			dirty = true;
 			continue;
 		}
+		if (a->in.pressed[IN_Y]) {
+			if (p->n == 0 || !p->y_key) uisound_play(DS_SOUND_DENY);
+			else p->y_key(a, p);
+			dirty = true;
+			continue;
+		}
 		if (mp4_select()) {
 			/* SELECT: Now Playing, while there is one */
 			if (!loaded()) { uisound_play(DS_SOUND_DENY); continue; }
@@ -430,9 +450,94 @@ static bool play_songs(app *a, const ms_lib *m, const int *songs, int n, int sta
 	return after(a, got, how);
 }
 
+static bool song_fav(const char *path);
+
+/* A song row's mark: the song that plays, else a favorite's heart */
 static int song_mark(const ms_lib *m, int song)
 {
-	return loaded() && !strcmp(mp4c_path(), g_mp4.tracks[m->songs[song].track].path) ? UI_GLYPH_PLAY : -1;
+	const char *path = g_mp4.tracks[m->songs[song].track].path;
+
+	if (loaded() && !strcmp(mp4c_path(), path)) return UI_GLYPH_PLAY;
+	return song_fav(path) ? UI_GLYPH_HEART : -1;
+}
+
+/* ---- the favorites, and what was played ------------------------------------------- */
+
+static pl_list  g_fav;
+static bool     g_fav_ok;
+static unsigned g_fav_lib;
+
+/* The favorites, a playlist of the card's (src/playlist.h), read again when
+ * the library is */
+static pl_list *favs(void)
+{
+	if (!g_fav_ok || g_fav_lib != g_mp4_gen) {
+		pl_free(&g_fav);
+		pl_read(g_mp4_root, PL_FAVORITES, &g_fav);
+		g_fav_ok = true;
+		g_fav_lib = g_mp4_gen;
+	}
+	return &g_fav;
+}
+
+static bool song_fav(const char *path)
+{
+	return path && pl_find(favs(), path) >= 0;
+}
+
+/* Y on a song: a favorite made is a reward, one taken away goes back, as a
+ * game's is (fav_toggle_heard) */
+static void song_fav_flip(const char *path)
+{
+	pl_list *f = favs();
+	int at;
+
+	if (!path || !path[0]) { uisound_play(DS_SOUND_DENY); return; }
+	at = pl_find(f, path);
+	if (at >= 0) pl_remove(f, at);
+	else if (!pl_add(f, path)) { uisound_play(DS_SOUND_DENY); return; }
+	pl_write(g_mp4_root, PL_FAVORITES, f);
+	uisound_play(at >= 0 ? DS_SOUND_BACK : DS_SOUND_REWARD);
+	say(UI_GLYPH_HEART, T(at >= 0 ? S_MP4_SAID_UNFAV : S_MP4_SAID_FAV));
+}
+
+void music_fav_now(void)
+{
+	song_fav_flip(mp4c_track(mp4c_now()->index));
+}
+
+static mp_plays g_plays;
+static bool     g_plays_ok;
+
+static mp_plays *plays(void)
+{
+	char file[LIB_PATH * 2];
+
+	if (!g_plays_ok) {
+		snprintf(file, sizeof file, "%s/Music/" MP_FILE, g_mp4_root);
+		mp_load(file, &g_plays);
+		g_plays_ok = true;
+	}
+	return &g_plays;
+}
+
+void music_heard(void)
+{
+	static char last[LIB_PATH];
+	const mu_now *mn = mp4c_now();
+	const char *path = mp4c_path();
+	char file[LIB_PATH * 2];
+	int al;
+
+	if (shot_path || mn->state != MU_PLAYING || !path[0] || !strcmp(path, last)) return;
+	snprintf(last, sizeof last, "%s", path);
+	al = ml_album_of(&g_mp4, path);
+	if (al < 0 || g_mp4.albums[al].kind != ML_MUSIC) return;
+	if (!mp_bump(plays(), path, (long long)time(NULL))) return;
+	snprintf(file, sizeof file, "%s/Music/.media", g_mp4_root);
+	mkdir(file, 0755);
+	snprintf(file, sizeof file, "%s/Music/" MP_FILE, g_mp4_root);
+	mp_save(file, plays());
 }
 
 /* The song of `m` that the file at `path` is, or -1: its album by its
@@ -452,7 +557,10 @@ static int song_at(const ms_lib *m, const char *path)
 
 static mp4_exit artist_page(app *a, int artist);
 
-typedef enum { MORE_NEXT, MORE_ADD, MORE_ARTIST, MORE_ALBUM, MORE_IDS } more_id;
+typedef enum { MORE_NEXT, MORE_ADD, MORE_ADDTO, MORE_FAV, MORE_UNLIST, MORE_ARTIST, MORE_ALBUM, MORE_MODE, MORE_IDS } more_id;
+
+/* The play modes' names, in muq_mode's order (More's Mode row) */
+static const str_id MODE_NAME[MUQ_MODES] = { S_MP4_MODE_ORDER, S_MP4_MODE_ALL, S_MP4_MODE_ONE, S_MP4_MODE_SHUFFLE };
 
 /* The song by its path and its title, the list's own copies: the library
  * and the index can be read again while the list is up (the index's run
@@ -461,6 +569,7 @@ typedef struct {
 	void     (*under)(app *a, void *ctx);
 	void      *under_ctx;
 	char       path[LIB_PATH], title[160];
+	const char *in_list;      /* the playlist whose page this is, or NULL */
 	more_id    id[MORE_IDS];
 	int        n, picked;
 	menu_style st;
@@ -468,12 +577,19 @@ typedef struct {
 
 static int more_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
-	static const str_id NAME[MORE_IDS] = { S_MP4_MORE_NEXT, S_MP4_MORE_ADD, S_MP4_MORE_ARTIST, S_MP4_MORE_ALBUM };
+	static const str_id NAME[MORE_IDS] = {
+		S_MP4_MORE_NEXT, S_MP4_MORE_ADD, S_MP4_MORE_ADDTO, S_MP4_MORE_FAV, S_MP4_MORE_UNLIST, S_MP4_MORE_ARTIST,
+		S_MP4_MORE_ALBUM, S_MP4_HINT_MODE,
+	};
 	more_ctx *c = ctx;
 	int i;
 
 	*heading = c->title;
-	for (i = 0; i < c->n && i < max; i++) rows[i] = (menu_row){ T(NAME[c->id[i]]), NULL, true };
+	for (i = 0; i < c->n && i < max; i++) {
+		rows[i] = (menu_row){ T(NAME[c->id[i]]), NULL, true };
+		if (c->id[i] == MORE_FAV && song_fav(c->path)) rows[i].label = T(S_MP4_MORE_UNFAV);
+		if (c->id[i] == MORE_MODE) rows[i].value = T(MODE_NAME[mp4c_mode()]);
+	}
 	return i;
 }
 
@@ -485,6 +601,8 @@ static menu_result more_key(app *a, void *ctx, in_button key, int sel)
 	/* X closes what X opened */
 	if (key == IN_X) return MENU_DONE;
 	if (key != IN_ACCEPT || sel < 0 || sel >= c->n) return MENU_STAY;
+	/* The mode turns where it is read, and the list stays */
+	if (c->id[sel] == MORE_MODE) { mp4_cycle_mode(); return MENU_CHANGED; }
 	c->picked = sel;
 	return MENU_DONE;
 }
@@ -511,9 +629,61 @@ static int artist_of_song(const ms_lib *m, int song)
 /* The More list of the song at `path`, over what `under` draws. `now`: the
  * song is the one playing, on Now Playing, so the rows that put it in the
  * queue are left out. How the page under it goes on. */
-static mp4_exit more_run(app *a, const char *path, bool now, void (*under)(app *, void *), void *under_ctx)
+/* A new playlist, its name asked: true with the name in `out` (PL_NAME),
+ * its file made with no songs */
+static bool new_playlist(app *a, char *out)
 {
-	more_ctx c = { .under = under, .under_ctx = under_ctx, .picked = -1 };
+	pl_list none = { 0 }, was;
+	char *end;
+
+	for (;;) {
+		out[0] = '\0';
+		kb_capital_next();
+		if (keyboard_prompt(a, T(S_MP4_PL_NAME), out, PL_NAME - (int)sizeof PL_EXT) != KB_ACCEPT) return false;
+		for (end = out + strlen(out); end > out && end[-1] == ' '; ) *--end = '\0';
+		/* A name a file cannot have, or one a playlist has: said, and asked again */
+		if (pl_name_ok(out) && !pl_read(g_mp4_root, out, &was)) break;
+		pl_free(&was);
+		if (!result_message(a, T(S_MP4_PL_NEW), T(S_MP4_PL_NAME_BAD)) && !a->running) return false;
+	}
+	return pl_write(g_mp4_root, out, &none);
+}
+
+#define PL_SHOWN 64      /* the playlists a page lists */
+
+/* Add to Playlist: the card's playlists to choose from, New Playlist first */
+static mp4_exit add_to_playlist(app *a, more_ctx *c)
+{
+	static char names[PL_SHOWN][PL_NAME];
+	const char *labels[PL_SHOWN + 1];
+	char made[PL_NAME], said[PL_NAME + 64];
+	const char *to;
+	pl_list l;
+	int n = pl_names(g_mp4_root, names, PL_SHOWN), i, pick;
+
+	labels[0] = T(S_MP4_PL_NEW);
+	for (i = 0; i < n; i++) labels[i + 1] = names[i];
+	pick = menu_pick(a, &c->st, c, T(S_MP4_MORE_ADDTO), labels, NULL, n + 1, -1, n > 0 ? 1 : 0);
+	if (pick == MENU_PICK_POWER || !a->running || g_mp4_gone) return MP4_CLOSE;
+	if (pick < 0) return MP4_BACK;
+	if (pick == 0) {
+		if (!new_playlist(a, made)) return a->running && !g_mp4_gone ? MP4_BACK : MP4_CLOSE;
+		to = made;
+	} else {
+		to = names[pick - 1];
+	}
+	pl_read(g_mp4_root, to, &l);
+	if (pl_add(&l, c->path) && pl_write(g_mp4_root, to, &l)) snprintf(said, sizeof said, T(S_MP4_SAID_LISTED), to);
+	else snprintf(said, sizeof said, T(S_MP4_SAID_ALREADY), to);
+	pl_free(&l);
+	say(UI_GLYPH_LIST, said);
+	return MP4_BACK;
+}
+
+static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list, void (*under)(app *, void *),
+                         void *under_ctx)
+{
+	more_ctx c = { .under = under, .under_ctx = under_ctx, .picked = -1, .in_list = in_list };
 	const ms_lib *m = music();
 	const unsigned gen = g_mp4_gen;
 	int song = song_at(m, path);
@@ -523,8 +693,13 @@ static mp4_exit more_run(app *a, const char *path, bool now, void (*under)(app *
 	snprintf(c.path, sizeof c.path, "%s", path);
 	snprintf(c.title, sizeof c.title, "%s", m->songs[song].title);
 	if (!now) { c.id[c.n++] = MORE_NEXT; c.id[c.n++] = MORE_ADD; }
+	c.id[c.n++] = MORE_ADDTO;
+	c.id[c.n++] = MORE_FAV;
+	/* On a playlist's own page; the favorites' is Remove Favorite, above */
+	if (in_list && strcmp(in_list, PL_FAVORITES)) c.id[c.n++] = MORE_UNLIST;
 	if (artist_of_song(m, song) >= 0) c.id[c.n++] = MORE_ARTIST;
 	c.id[c.n++] = MORE_ALBUM;
+	if (now) c.id[c.n++] = MORE_MODE;
 	c.st.accent = ZYPEROS_ACCENT;
 	c.st.fixed_w = menu_std_width(a);
 	c.st.backdrop = more_backdrop;
@@ -548,6 +723,21 @@ static mp4_exit more_run(app *a, const char *path, bool now, void (*under)(app *
 		say(UI_GLYPH_LIST, T(next ? S_MP4_SAID_NEXT : S_MP4_SAID_ADDED));
 		return MP4_BACK;
 	}
+	case MORE_ADDTO: return add_to_playlist(a, &c);
+	case MORE_FAV:
+		song_fav_flip(c.path);
+		return MP4_BACK;
+	case MORE_UNLIST: {
+		char said[PL_NAME + 64];
+		pl_list l;
+
+		if (pl_read(g_mp4_root, in_list, &l) && pl_remove(&l, pl_find(&l, c.path)) && pl_write(g_mp4_root, in_list, &l)) {
+			snprintf(said, sizeof said, T(S_MP4_SAID_UNLISTED), in_list);
+			say(UI_GLYPH_LIST, said);
+		}
+		pl_free(&l);
+		return MP4_BACK;
+	}
 	case MORE_ARTIST: return artist_page(a, artist_of_song(m, song));
 	case MORE_ALBUM:  return music_album_page(a, m->songs[song].album);
 	default: break;
@@ -556,16 +746,16 @@ static mp4_exit more_run(app *a, const char *path, bool now, void (*under)(app *
 }
 
 /* X on a page's song: its More, and how the page goes on */
-static bool more_on_page(app *a, mpage *p, const char *path, mp4_exit *how)
+static bool more_on_page(app *a, mpage *p, const char *path, const char *in_list, mp4_exit *how)
 {
-	mp4_exit got = more_run(a, path, false, page_under, p);
+	mp4_exit got = more_run(a, path, false, in_list, page_under, p);
 
 	return after(a, got, how);
 }
 
 mp4_exit music_more_now(app *a, void (*under)(app *a, void *ctx), void *ctx)
 {
-	return more_run(a, mp4c_track(mp4c_now()->index), true, under, ctx);
+	return more_run(a, mp4c_track(mp4c_now()->index), true, NULL, under, ctx);
 }
 
 /* ---- an album, or any list of songs --------------------------------------------- */
@@ -577,7 +767,48 @@ typedef struct {
 	int   n;
 	char  name[160], by[160], facts[160];
 	char  end[24], no[16];
+	/* A playlist's page: its name (the favorites' PL_FAVORITES), read again
+	 * after a song may have left it; "" for any other list */
+	char  list[PL_NAME];
 } album_ctx;
+
+static void album_facts(album_ctx *c, int year, int n, int ms);
+
+/* The songs of the playlist `name` that are on the card, into `out` */
+static int list_songs(const char *name, int *out, int max)
+{
+	const ms_lib *m = music();
+	pl_list l;
+	int n = 0, i, s;
+
+	if (!m || !pl_read(g_mp4_root, name, &l)) return 0;
+	for (i = 0; i < l.n && n < max; i++)
+		if ((s = song_at(m, l.songs[i])) >= 0) out[n++] = s;
+	pl_free(&l);
+	return n;
+}
+
+/* A page's own songs and the words under its cover, from its songs' lengths */
+static void album_set(album_ctx *c, int n)
+{
+	const ms_lib *m = music();
+	int ms = 0, i;
+
+	c->n = n;
+	for (i = 0; m && i < n; i++) {
+		if (m->songs[c->songs[i]].ms <= 0) { ms = 0; break; }
+		ms += m->songs[c->songs[i]].ms;
+	}
+	album_facts(c, 0, n, ms);
+}
+
+/* A playlist's page after a song may have left the playlist */
+static void album_relist(album_ctx *c)
+{
+	const ms_lib *m = music();
+
+	if (c->list[0] && m && c->songs) album_set(c, list_songs(c->list, c->songs, m->nsongs));
+}
 
 static const int *album_songs(album_ctx *c, int *n)
 {
@@ -686,17 +917,35 @@ static int album_hints(mpage *p, key_hint *h)
 	h[0] = (key_hint){ "A", T(S_MP4_HINT_PLAY) };
 	h[1] = (key_hint){ "B", T(S_CONTROLS_BACK) };
 	h[2] = (key_hint){ "X", T(S_MP4_HINT_MORE) };
-	return 3;
+	h[3] = (key_hint){ "Y", T(S_MP4_MORE_FAV) };
+	return 4;
 }
 
 static bool album_x(app *a, mpage *p, mp4_exit *how)
 {
+	album_ctx *c = p->ctx;
 	const ms_lib *m = music();
 	int n;
-	const int *s = album_songs(p->ctx, &n);
+	const int *s = album_songs(c, &n);
+	bool leave;
 
 	if (!m || !s || p->cursor >= n) return false;
-	return more_on_page(a, p, g_mp4.tracks[m->songs[s[p->cursor]].track].path, how);
+	leave = more_on_page(a, p, g_mp4.tracks[m->songs[s[p->cursor]].track].path, c->list[0] ? c->list : NULL, how);
+	if (!leave) album_relist(c);
+	return leave;
+}
+
+static void album_y(app *a, mpage *p)
+{
+	album_ctx *c = p->ctx;
+	const ms_lib *m = music();
+	int n;
+	const int *s = album_songs(c, &n);
+
+	(void)a;
+	if (!m || !s || p->cursor >= n) { uisound_play(DS_SOUND_DENY); return; }
+	song_fav_flip(g_mp4.tracks[m->songs[s[p->cursor]].track].path);
+	album_relist(c);
 }
 
 static bool album_accept(app *a, mpage *p, mp4_exit *how)
@@ -733,7 +982,8 @@ static mp4_exit songs_page(app *a, album_ctx *c, const char *heading, int at)
 	mpage p = {
 		.ctx = c, .count = album_count, .name_of = album_name_of, .end_of = album_end_of,
 		.lead = album_lead, .mark_of = album_mark_of, .layout = album_layout, .side = album_side,
-		.hints = album_hints, .accept = album_accept, .x_key = album_x,
+		.hints = album_hints, .accept = album_accept, .x_key = album_x, .y_key = album_y,
+		.empty = T(S_MP4_PL_EMPTY),
 		.row_h = DS_LOOK_LIST_ROW, .lead_w = DS_LOOK_LIST_NUM + DS_ROWS_LEAD_GAP, .cursor = at,
 	};
 
@@ -844,18 +1094,11 @@ static bool artist_accept(app *a, mpage *p, mp4_exit *how)
 	if (p->cursor == 0) {
 		album_ctx s = { .album = -1, .artist = c->artist };
 		char heading[300];
-		int ms = 0, i;
-
 		s.songs = calloc((size_t)m->nsongs + 1, sizeof *s.songs);
 		if (!s.songs) return false;
-		s.n = ms_songs_by(&g_mp4, m, c->artist, s.songs, m->nsongs);
-		for (i = 0; i < s.n; i++) {
-			if (m->songs[s.songs[i]].ms <= 0) { ms = 0; break; }
-			ms += m->songs[s.songs[i]].ms;
-		}
 		snprintf(s.name, sizeof s.name, "%s", T(S_MP4_ALL_SONGS));
 		snprintf(s.by, sizeof s.by, "%s", m->artists[c->artist].name);
-		album_facts(&s, 0, s.n, ms);
+		album_set(&s, ms_songs_by(&g_mp4, m, c->artist, s.songs, m->nsongs));
 		snprintf(heading, sizeof heading, "%s / %s", s.by, s.name);
 		got = songs_page(a, &s, heading, 0);
 		free(s.songs);
@@ -947,8 +1190,18 @@ static int play_hints(mpage *p, key_hint *h)
 	h[n++] = (key_hint){ "A", T(S_MP4_HINT_PLAY) };
 	h[n++] = (key_hint){ "B", T(S_CONTROLS_BACK) };
 	h[n++] = (key_hint){ "X", T(S_MP4_HINT_MORE) };
+	h[n++] = (key_hint){ "Y", T(S_MP4_MORE_FAV) };
 	if (p->letter_of) h[n++] = (key_hint){ "L1/R1", T(S_MP4_HINT_LETTER) };
 	return n;
+}
+
+static void all_y(app *a, mpage *p)
+{
+	const ms_lib *m = music();
+
+	(void)a;
+	if (!m || p->cursor >= m->nsongs) { uisound_play(DS_SOUND_DENY); return; }
+	song_fav_flip(g_mp4.tracks[m->songs[m->az[p->cursor]].track].path);
 }
 
 static bool all_x(app *a, mpage *p, mp4_exit *how)
@@ -956,7 +1209,7 @@ static bool all_x(app *a, mpage *p, mp4_exit *how)
 	const ms_lib *m = music();
 
 	if (!m || p->cursor >= m->nsongs) return false;
-	return more_on_page(a, p, g_mp4.tracks[m->songs[m->az[p->cursor]].track].path, how);
+	return more_on_page(a, p, g_mp4.tracks[m->songs[m->az[p->cursor]].track].path, NULL, how);
 }
 
 static bool all_accept(app *a, mpage *p, mp4_exit *how)
@@ -971,11 +1224,165 @@ static mp4_exit all_songs_page(app *a)
 	mpage p = {
 		.count = all_count, .name_of = all_name_of, .end_of = all_end_of, .mark_of = all_mark_of,
 		.layout = layout_wide, .hints = play_hints, .accept = all_accept, .letter_of = all_name_of,
-		.x_key = all_x,
+		.x_key = all_x, .y_key = all_y,
 		.row_h = DS_LOOK_LIST_ROW,
 	};
 
 	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_LIB_SONGS));
+	return page_run(a, &p);
+}
+
+/* ---- the playlists (DESIGN.md 11.88) ---------------------------------------------------- */
+
+/* The lists ZyperOS keeps by itself, before the card's own */
+typedef enum { KL_FAV, KL_ADDED, KL_PLAYED, KL_MOST, KL_KEPT } kept_id;
+#define KEPT_SONGS 50     /* the most a kept list holds, the favorites apart */
+
+static const str_id KEPT_NAME[KL_KEPT] = { S_MP4_PL_FAVORITES, S_MP4_PL_ADDED, S_MP4_PL_PLAYED, S_MP4_PL_MOST };
+
+/* qsort has no context: the songs' times stand here */
+static const long long *g_added_at;
+
+static int by_added(const void *a, const void *b)
+{
+	const long long x = g_added_at[*(const int *)a], y = g_added_at[*(const int *)b];
+
+	if (x != y) return x > y ? -1 : 1;
+	return *(const int *)a - *(const int *)b;
+}
+
+/* A kept list's songs into `out` (room for every song): how many */
+static int kept_songs(kept_id k, int *out)
+{
+	const ms_lib *m = music();
+	int n = 0, i, s;
+
+	if (!m) return 0;
+	if (k == KL_FAV) return list_songs(PL_FAVORITES, out, m->nsongs);
+	if (k == KL_ADDED) {
+		/* By the time each file has in the index, the newest first; a
+		 * song the index has not read yet has no time, and is last */
+		long long *at = calloc((size_t)m->nsongs + 1, sizeof *at);
+
+		if (!at) return 0;
+		for (i = 0; i < m->nsongs; i++) {
+			const mi_song *g = mp4idx_song(g_mp4.tracks[m->songs[i].track].path);
+
+			at[i] = g ? g->mtime : 0;
+			out[i] = i;
+		}
+		g_added_at = at;
+		qsort(out, (size_t)m->nsongs, sizeof *out, by_added);
+		for (n = 0; n < m->nsongs && n < KEPT_SONGS && at[out[n]] > 0; n++) { }
+		free(at);
+		return n;
+	}
+	{
+		const mp_plays *p = plays();
+		int top[KEPT_SONGS], got = k == KL_PLAYED ? mp_recent(p, top, KEPT_SONGS) : mp_most(p, top, KEPT_SONGS);
+
+		for (i = 0; i < got; i++)
+			if ((s = song_at(m, p->plays[top[i]].song)) >= 0) out[n++] = s;
+	}
+	return n;
+}
+
+typedef struct {
+	char names[PL_SHOWN][PL_NAME];
+	int  n;
+	int  songs[KL_KEPT + PL_SHOWN];     /* how many songs each has */
+	bool fresh;                         /* read since the card's playlists last changed */
+	char end[64];
+} lists_ctx;
+
+static int lists_count(mpage *p)
+{
+	lists_ctx *c = p->ctx;
+	const ms_lib *m = music();
+	int *tmp, i;
+
+	if (!c->fresh && m && (tmp = calloc((size_t)m->nsongs + 1, sizeof *tmp))) {
+		c->n = pl_names(g_mp4_root, c->names, PL_SHOWN);
+		for (i = 0; i < KL_KEPT; i++) c->songs[i] = kept_songs((kept_id)i, tmp);
+		for (i = 0; i < c->n; i++) c->songs[KL_KEPT + i] = list_songs(c->names[i], tmp, m->nsongs);
+		free(tmp);
+		c->fresh = true;
+	}
+	return KL_KEPT + c->n + 1;
+}
+
+static const char *lists_name_of(void *ctx, int i)
+{
+	lists_ctx *c = ctx;
+
+	if (i < KL_KEPT) return T(KEPT_NAME[i]);
+	return i < KL_KEPT + c->n ? c->names[i - KL_KEPT] : T(S_MP4_PL_NEW);
+}
+
+static const char *lists_end_of(void *ctx, int i)
+{
+	lists_ctx *c = ctx;
+
+	c->end[0] = '\0';
+	if (i < KL_KEPT + c->n) snprintf(c->end, sizeof c->end, TN(S_MP4_N_SONGS, c->songs[i]), c->songs[i]);
+	return c->end;
+}
+
+static void lists_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink)
+{
+	static const ui_glyph MARK[KL_KEPT] = { UI_GLYPH_HEART, UI_GLYPH_DISC, UI_GLYPH_CLOCK, UI_GLYPH_TROPHY };
+	lists_ctx *c = ctx;
+
+	(void)ink;
+	thumb_mark(r, box, i < KL_KEPT ? MARK[i] : i < KL_KEPT + c->n ? UI_GLYPH_LIST : UI_GLYPH_PLUS, focus);
+}
+
+static bool lists_accept(app *a, mpage *p, mp4_exit *how)
+{
+	lists_ctx *c = p->ctx;
+	const ms_lib *m = music();
+	album_ctx s = { .album = -1, .artist = -1 };
+	char heading[300], made[PL_NAME];
+	mp4_exit got;
+
+	/* Whatever is opened or made, the counts are read again after */
+	c->fresh = false;
+	if (p->cursor >= KL_KEPT + c->n) {
+		if (!new_playlist(a, made)) {
+			if (!a->running || g_mp4_gone) { *how = MP4_CLOSE; return true; }
+			return false;
+		}
+		say(UI_GLYPH_PLUS, made);
+		return false;
+	}
+	if (!m || !(s.songs = calloc((size_t)m->nsongs + 1, sizeof *s.songs))) return false;
+	if (p->cursor < KL_KEPT) {
+		snprintf(s.name, sizeof s.name, "%s", T(KEPT_NAME[p->cursor]));
+		if (p->cursor == KL_FAV) snprintf(s.list, sizeof s.list, "%s", PL_FAVORITES);
+		album_set(&s, kept_songs((kept_id)p->cursor, s.songs));
+	} else {
+		snprintf(s.name, sizeof s.name, "%s", c->names[p->cursor - KL_KEPT]);
+		snprintf(s.list, sizeof s.list, "%s", s.name);
+		album_set(&s, list_songs(s.list, s.songs, m->nsongs));
+	}
+	snprintf(s.by, sizeof s.by, "%s", T(S_MP4_PL_KIND));
+	snprintf(heading, sizeof heading, "%s / %s", T(S_MP4_LIB_PLAYLISTS), s.name);
+	got = songs_page(a, &s, heading, 0);
+	free(s.songs);
+	return after(a, got, how);
+}
+
+static mp4_exit playlists_page(app *a)
+{
+	static lists_ctx c;
+	mpage p = {
+		.ctx = &c, .count = lists_count, .name_of = lists_name_of, .end_of = lists_end_of, .lead = lists_lead,
+		.layout = layout_wide, .hints = open_hints, .accept = lists_accept,
+		.row_h = DS_LIST_ROW, .lead_w = DS_ROWS_THUMB + DS_ROWS_LEAD_GAP,
+	};
+
+	c.fresh = false;
+	snprintf(p.heading, sizeof p.heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_LIB_PLAYLISTS));
 	return page_run(a, &p);
 }
 
@@ -1072,7 +1479,7 @@ mp4_exit music_up_next(app *a)
 
 /* ---- the Library --------------------------------------------------------------------- */
 
-typedef enum { LIB_NOW, LIB_ARTISTS, LIB_ALBUMS, LIB_SONGS, LIB_BOOKS, LIB_VIDEOS, LIB_SHUFFLE, LIB_ROWS } lib_row;
+typedef enum { LIB_NOW, LIB_LISTS, LIB_ARTISTS, LIB_ALBUMS, LIB_SONGS, LIB_BOOKS, LIB_VIDEOS, LIB_SHUFFLE, LIB_ROWS } lib_row;
 
 typedef struct {
 	lib_row row[LIB_ROWS];
@@ -1084,12 +1491,13 @@ static int lib_count(mpage *p)
 {
 	lib_ctx *c = p->ctx;
 	const ms_lib *m = music();
-	lib_row at = c->n > 0 && p->cursor < c->n ? c->row[p->cursor] : LIB_ARTISTS;
+	lib_row at = c->n > 0 && p->cursor < c->n ? c->row[p->cursor] : LIB_LISTS;
 	int i;
 
 	c->n = 0;
 	if (loaded()) c->row[c->n++] = LIB_NOW;
 	if (m && m->nsongs > 0) {
+		c->row[c->n++] = LIB_LISTS;
 		c->row[c->n++] = LIB_ARTISTS;
 		c->row[c->n++] = LIB_ALBUMS;
 		c->row[c->n++] = LIB_SONGS;
@@ -1107,7 +1515,7 @@ static int lib_count(mpage *p)
 static const char *lib_name_of(void *ctx, int i)
 {
 	static const str_id NAME[LIB_ROWS] = {
-		S_MP4_LIB_NOW, S_MP4_LIB_ARTISTS, S_SYSMENU_MP4_ALBUMS, S_MP4_LIB_SONGS, S_SYSMENU_MP4_AUDIOBOOKS,
+		S_MP4_LIB_NOW, S_MP4_LIB_PLAYLISTS, S_MP4_LIB_ARTISTS, S_SYSMENU_MP4_ALBUMS, S_MP4_LIB_SONGS, S_SYSMENU_MP4_AUDIOBOOKS,
 		S_SYSMENU_MP4_VIDEOS, S_SYSMENU_MP4_SHUFFLE,
 	};
 
@@ -1136,7 +1544,7 @@ static const char *lib_end_of(void *ctx, int i)
 static void lib_lead(void *ctx, SDL_Renderer *r, int i, SDL_Rect box, bool focus, SDL_Color ink)
 {
 	static const ui_glyph MARK[LIB_ROWS] = {
-		UI_GLYPH_PLAY, UI_GLYPH_PERSON, UI_GLYPH_DISC, UI_GLYPH_NOTE, UI_GLYPH_BOOK, UI_GLYPH_FILM,
+		UI_GLYPH_PLAY, UI_GLYPH_LIST, UI_GLYPH_PERSON, UI_GLYPH_DISC, UI_GLYPH_NOTE, UI_GLYPH_BOOK, UI_GLYPH_FILM,
 		UI_GLYPH_SHUFFLE,
 	};
 
@@ -1239,6 +1647,7 @@ static bool lib_accept(app *a, mpage *p, mp4_exit *how)
 
 	switch (c->row[p->cursor]) {
 	case LIB_NOW:     got = mp4_now_screen(a); break;
+	case LIB_LISTS:   got = playlists_page(a); break;
 	case LIB_ARTISTS: got = artists_page(a); break;
 	case LIB_ALBUMS:  got = mp4_shelf_kind(a, ML_MUSIC); break;
 	case LIB_SONGS:   got = all_songs_page(a); break;
@@ -1288,6 +1697,7 @@ void music_shot(app *a, const char *page, int arg, int row)
 	if (!strcmp(page, "library")) music_library(a, false);
 	else if (!strcmp(page, "artists")) artists_page(a);
 	else if (!strcmp(page, "songs")) all_songs_page(a);
+	else if (!strcmp(page, "playlists")) playlists_page(a);
 	else if (!strcmp(page, "artist") && m && arg < m->nartists) artist_page(a, arg);
 	else if (!strcmp(page, "album")) music_album_page(a, arg);
 	g_shot_row = -1;

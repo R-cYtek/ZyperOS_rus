@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "nowplaying_screen.h"
 #include "music_screen.h"
+#include "ds/pop.h"
 #include "mp4_screen.h"
 #include "seekstep.h"
 #include "menukeys_screen.h"
@@ -786,7 +787,8 @@ int np_hint_list(key_hint *h, bool playing, int kind, int count, bool video)
 		h[n].key = "Y"; h[n++].label = T(S_SYSMENU_MP4_REPEAT);
 		if (count > 1) { h[n].key = "L1/R1"; h[n++].label = T(S_MP4_HINT_VIDEO); }
 	} else {
-		h[n].key = "Y";     h[n++].label = kind == 1 ? T(S_MP4_HINT_SPEED) : T(S_MP4_HINT_MODE);
+		h[n].key = "Y";     h[n++].label = kind == 1 ? T(S_MP4_HINT_SPEED)
+		                                  : mp4c_is_book() || mp4c_is_videos() ? T(S_MP4_HINT_MODE) : T(S_MP4_MORE_FAV);
 		h[n].key = "L1/R1"; h[n++].label = !mp4c_is_book() ? T(S_MP4_HINT_TRACK)
 		                                  : mp4c_chapters() > 1 ? T(S_MP4_HINT_CHAPTER)
 		                                                         : T(S_MP4_HINT_FILE);
@@ -1180,11 +1182,15 @@ static mp4_exit mp4_now_screen_run(app *a)
 		 * mode says, its speed; on a video, Repeat: Off, One, All and round,
 		 * as MP4's MENU > Repeat turns it, kept, its mark beside the time as
 		 * the controls come up (2026-11-19: Y changes it) */
-		if (a->in.pressed[IN_Y]) {
+		/* A song's Y is its favorite (DESIGN.md 11.88), heard as a game's
+		 * is; its mode is in More */
+		if (a->in.pressed[IN_Y] && music) {
+			music_fav_now();
+			memset(&drawn, 0, sizeof drawn);
+		} else if (a->in.pressed[IN_Y]) {
 			uisound_play(DS_SOUND_ACCEPT);
 			if (video)                 video_cycle_repeat();
 			else if (mp4c_is_book())  book_cycle_speed();
-			else if (!mp4c_is_videos()) mp4_cycle_mode();
 		}
 		/* START turns the Player Look, round as MENU's row does, kept at
 		 * once (DESIGN.md 11.67); as it is let go, since SELECT with START
@@ -1329,6 +1335,10 @@ static mp4_exit mp4_now_screen_run(app *a)
 		if (touched || memcmp(&shown, &drawn, sizeof shown) || (int)(now - due) >= 0) {
 			unsigned wait = np_draw_now(a, mn, next);
 			Uint32 osd;
+
+			/* What a press said ("Added to Favorites"), while it is up */
+			ds_pop_draw(a->r, now);
+			if (ds_pop_up(now)) wait = 0;
 
 			/* Asked after the draw, which is what retires a line whose
 			 * time is up - asked before, it names a moment already past. */

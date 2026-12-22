@@ -116,9 +116,11 @@ def run(desk, rs, tmp, device):
         settle(sock)
         # SELECT opens MP4 from the home, as from anywhere: the Library, a
         # page that draws when it changes (no frames to wait for), then its
-        # second row, Albums, the shelf
+        # third row (Playlists, Artists, Albums), the shelf
         tap(sock, 'select')
         time.sleep(0.5)
+        tap(sock, 'down')
+        time.sleep(0.3)
         tap(sock, 'down')
         time.sleep(0.3)
         tap(sock, 'a')

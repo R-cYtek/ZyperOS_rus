@@ -11,8 +11,10 @@ song opens its More, and Play Next puts it after the song playing: SELECT
 opens Now Playing from the page, R1 there plays the song put next, and R1
 again the song that was next before. Down on Now Playing opens Up Next;
 SELECT there, and on Now Playing, closes that screen alone
-(back to the album's page, not out of MP4); and B from page to page leaves
-MP4 to the home.
+(back to the album's page, not out of MP4). Y on a song makes it a favorite,
+written to Music/Playlists/Favorites.m3u8 as a line a computer's player
+reads, and Playlists lists the favorites with that song. B from page to page
+leaves MP4 to the home.
 
 Every wait is for an event, never a time: a string drawn (src/ui.c's "fit:
 drawn: "), a screen's foot the same in two shots or the same as its earlier
@@ -130,7 +132,8 @@ def run(desk, tmp, card):
                 ok = waited(lambda: drawn('MP4 / Library'), 'SELECT: MP4 opens on its Library')
             check(ok, 'SELECT from the home opens the Library')
             if ok:
-                # No song plays: the first row is Artists
+                # No song plays: the rows are Playlists, then Artists
+                key('down')
                 key('a')
                 ok = waited(lambda: drawn('Music / Artists'), 'A on Artists: the artists')
             if ok:
@@ -185,7 +188,28 @@ def run(desk, tmp, card):
                 ok = waited(foot_of('album'), 'SELECT twice: the album\'s page, MP4 still open')
             check(ok, 'SELECT on Up Next and on Now Playing closes that screen alone')
             if ok:
-                for _ in range(4):     # the album, the artist, the artists, the Library
+                # Y on the page's song (the third, where the cursor was left): a favorite,
+                # kept as a playlist a computer reads
+                key('y')
+                fav = card / 'Music/Playlists/Favorites.m3u8'
+                ok = (waited(lambda: drawn('Added to Favorites'), 'Y on a song: said in the pill') and
+                      waited(lambda: fav.is_file() and '../Demo Library/' in fav.read_text() and
+                             '03 Home Again.mp3' in fav.read_text(), 'the favorite written to Favorites.m3u8'))
+            check(ok, 'Y on a song makes it a favorite, a line of Music/Playlists/Favorites.m3u8')
+            if ok:
+                for _ in range(3):     # the album, the artist, the artists: the Library
+                    key('b')
+                # A song plays: Now Playing, Playlists, Artists (the cursor's row)
+                key('up')
+                key('a')
+                ok = waited(lambda: drawn('Music / Playlists'), 'A on Playlists: the playlists')
+            if ok:
+                key('a')               # its first row, the favorites
+                ok = (waited(lambda: drawn('Playlists / Favorites'), 'A on Favorites: its page') and
+                      waited(lambda: drawn('1 song'), 'the favorites: one song'))
+            check(ok, 'Playlists lists the favorites, and they hold the song')
+            if ok:
+                for _ in range(3):     # the favorites, the playlists, the Library
                     key('b')
                 ok = waited(foot_of('home'), 'B from page to page: the home')
             check(ok, 'B from page to page leaves MP4 to the home')

@@ -409,6 +409,12 @@ static void g_build(ui_glyph g, g_shape *s)
 		g_line(s, 0.50f, 0.50f, 0.50f, 0.50f, 0.13f);
 		return;
 	}
+	if (g == UI_GLYPH_PLUS) {
+		/* A plus: something new made (New Playlist) */
+		g_line(s, 0.50f, 0.18f, 0.50f, 0.82f, 0.07f);
+		g_line(s, 0.18f, 0.50f, 0.82f, 0.50f, 0.07f);
+		return;
+	}
 	if (g == UI_GLYPH_EJECT) {
 		/* Eject, as a computer marks it: a triangle pointing up over a bar,
 		 * from the second card's lab (MENU > System > Storage's Eject).

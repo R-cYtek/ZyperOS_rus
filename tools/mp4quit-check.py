@@ -205,7 +205,9 @@ def run(desk, tmp, card, name, paused, by):
             if ok:
                 ok = waited(on_screen('library'), 'MP4\'s Library on the screen')
             if ok:
-                # Its second row, Albums: the shelf (its START's word only it draws)
+                # Its third row (Playlists, Artists, Albums): the shelf (its
+                # START's word only it draws)
+                key('down')
                 key('down')
                 key('a')
                 ok = waited(lambda: drawn('Grid'), 'Albums: MP4\'s shelf drawn')

@@ -58,6 +58,8 @@ typedef enum {
 	 * and shoulders for the artists, three lines with their dots for a
 	 * list of songs, a record for the albums */
 	UI_GLYPH_NOTE, UI_GLYPH_PERSON, UI_GLYPH_LIST, UI_GLYPH_DISC,
+	/* ...and a plus, for New Playlist */
+	UI_GLYPH_PLUS,
 	UI_GLYPH_COUNT
 } ui_glyph;
 void ui_glyph_draw(SDL_Renderer *r, ui_glyph g, int cx, int cy, int size,
