@@ -23,19 +23,19 @@ export const STATION_IDS = ["reports", "triage", "backlog", "work", "prs", "slot
 // flows, or it is slow because a person picks what goes next).
 // mode is a first reading of who does the station's work today.
 export const SPEC = {
-  reports: { glyph: "bug", mode: "auto", limit: 80, hi: .6, pipe: "run" },
-  triage: { glyph: "find", mode: "assist", limit: 25, hi: .5, pipe: "run" },
-  backlog: { glyph: "stack", mode: "manual", limit: 250, hi: .6, pipe: "slow" },
-  work: { glyph: "wrench", mode: "assist", limit: 150, hi: .7, pipe: "run" },
-  prs: { glyph: "merge", mode: "manual", limit: 100, hi: .5, pipe: "run" },
-  slots: { glyph: "term", mode: "auto", limit: 20, hi: .4, pipe: "run" },
+  reports: { mode: "auto", limit: 80, hi: .6, pipe: "run" },
+  triage: { mode: "assist", limit: 25, hi: .5, pipe: "run" },
+  backlog: { mode: "manual", limit: 250, hi: .6, pipe: "slow" },
+  work: { mode: "assist", limit: 150, hi: .7, pipe: "run" },
+  prs: { mode: "manual", limit: 100, hi: .5, pipe: "run" },
+  slots: { mode: "auto", limit: 20, hi: .4, pipe: "run" },
   // The train's level is the minutes its oldest train has waited
-  train: { glyph: "train", mode: "assist", limit: 120, hi: .5, pipe: "run" },
-  main: { glyph: "trunk", mode: "auto", limit: 60, hi: .9, pipe: "run" },
-  tests: { glyph: "card", mode: "manual", limit: 20, hi: .8, pipe: "slow" },
-  testers: { glyph: "pad", mode: "assist", limit: 40, hi: .6, pipe: "slow" },
+  train: { mode: "assist", limit: 120, hi: .5, pipe: "run" },
+  main: { mode: "auto", limit: 60, hi: .9, pipe: "run" },
+  tests: { mode: "manual", limit: 20, hi: .8, pipe: "slow" },
+  testers: { mode: "assist", limit: 40, hi: .6, pipe: "slow" },
   // The release's level is its planned items merged; it has no mark
-  release: { glyph: "flag", mode: "manual", limit: null, hi: 2, pipe: "run" },
+  release: { mode: "manual", limit: null, hi: 2, pipe: "run" },
 };
 // Where each alarm's line is
 export const ALARM = { queue: 20, queueWarn: 8, trainMin: 120, gates: 3, conflicts: 5, contributors: 3, review: 8, flaky: 5, askDays: 7, diskGb: 80, triageWarn: 12 };
@@ -147,7 +147,7 @@ export function line(snap) {
   const stations = STATION_IDS.map(id => {
     const s = S[id], spec = SPEC[id];
     const lvl = s.lamp === "off" ? null : s.lvl !== undefined ? s.lvl : s.n / spec.limit;
-    return { id, glyph: spec.glyph, mode: spec.mode, hi: spec.hi, pipe: spec.pipe, hands: 0, ...s, lvl };
+    return { id, mode: spec.mode, hi: spec.hi, pipe: spec.pipe, hands: 0, ...s, lvl };
   });
   // A pipe beside a station whose lamp is red stands still
   stations.forEach((s, i) => { const next = stations[i + 1]; s.out = s.lamp === "bad" || (next && next.lamp === "bad") ? "held" : s.pipe; });

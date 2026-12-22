@@ -445,6 +445,10 @@ describe("the page", () => {
     expect(t).toContain("No version is planned after the newest release.");
     expect(t).not.toMatch(/NaN|undefined|Infinity|\[object/);
     expect(t).toContain('<a class="pill crp on" href="/board/control-room"');
+    // A station's mark on whole cells: 2 px a cell on its card, 3 in its sheet, with its shaded tone
+    expect(t).toMatch(/<span class="hd"><svg class="sx" width="30" height="22" viewBox="0 0 15 11"[^>]*><path fill="currentColor" d="[^"]+"\/><path fill="currentColor" fill-opacity=".55" d="[^"]+"\/><\/svg><span class="nm">Reports<\/span>/);
+    expect(t).toContain('<span class="xg ok"><svg class="sx" width="45" height="33" viewBox="0 0 15 11"');
+    expect(t.match(/<svg class="sx"/g)).toHaveLength(22);
     // Closed: no sheet shows
     expect(t.match(/<section class="xp side" data-sheet="\w+" hidden/g)).toHaveLength(11);
   });

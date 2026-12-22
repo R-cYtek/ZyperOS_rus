@@ -14,7 +14,7 @@ import { controlRoomData, STATION_IDS, STAGES } from "../control-room.js";
 import { LIMITS } from "../machines.js";
 import { votesLabel } from "../requests.js";
 import { page, notFound } from "./layout.js";
-import { px } from "./pixel.js";
+import { px, station as art } from "./pixel.js";
 import { KIND, hhName } from "./parts.js";
 import { tr, tk, fw, trStored } from "../i18n.js";
 
@@ -30,6 +30,10 @@ const NAME = { reports: tk("Reports"), triage: tk("Triage"), backlog: tk("Backlo
 // The words beside a station's number, by that number
 const UNIT = { reports: tk("posts today"), triage: tk("posts wait"), backlog: tk("accepted, nobody on them"), work: tk("items in progress"), prs: tk("open pull requests"),
   slots: tk("jobs wait"), train: tk("pull requests in trains"), main: tk("merges today"), tests: tk("test cards out"), testers: tk("answers awaited") };
+// Each station's mark (design/pixel/stations): one color with a shaded tone,
+// in the text's color. Color on this page is for state: the lamp, the level
+// and the card's edge. 2 px a cell on a card, 3 in the open station
+const ART = { reports: "reports", triage: "triage", backlog: "backlog", work: "work", prs: "pulls", slots: "slots", train: "train", main: "main", tests: "tests", testers: "testers", release: "release" };
 const MODE = { auto: tk("Auto"), assist: tk("Assist"), manual: tk("Manual") };
 const MODE_SAYS = { auto: tk("runs alone"), assist: tk("a tool does it, you say yes"), manual: tk("you do it") };
 const STAGE = { none: tk("Not started"), claimed: tk("Claimed, no pull request"), draft: tk("Draft pull request"), review: tk("Pull request open"), train: tk("In a train"), merged: tk("Merged"), ready: tk("Ready to test") };
@@ -207,7 +211,7 @@ const big = s => (s.n == null ? "–" : String(s.n));
 function station(s, room, open) {
   const on = open === s.id;
   return html`<a class="${`st ${s.lamp}${on ? " sel" : ""}`}" href="${on ? "/board/control-room" : `/board/control-room?open=${s.id}`}" data-st="${s.id}" aria-expanded="${on ? "true" : "false"}">
-<span class="hd">${px(s.glyph)}<span class="nm">${tr(NAME[s.id])}</span><i class="lamp"></i></span>
+<span class="hd">${art(ART[s.id], 2)}<span class="nm">${tr(NAME[s.id])}</span><i class="lamp"></i></span>
 <span class="num"><b>${big(s)}</b><span class="u">${s.lamp === "off" ? tr(NONE) : unitOf(s)}</span></span>
 ${cells({ ...s, room })}<span class="sb">${lineOf(s, room.now)}</span>
 <span class="ft">${modeChip(s)}${s.hands ? html`<span class="you">${tr("{n} for you", { n: s.hands })}</span>` : ""}</span></a>`;
@@ -236,7 +240,7 @@ function strip(room) {
 function sheet(s, room, open) {
   const name = tr(NAME[s.id]), outs = readouts(s, room), rows = rowsOf(s.id, room), acts = ACTS[s.id](s), steps = STEPS[s.id];
   return html`<section class="${`xp side`}" data-sheet="${s.id}"${open === s.id ? "" : raw(" hidden")} aria-label="${name}">
-<div class="xph"><span class="${"xg " + s.lamp}">${px(s.glyph)}</span><div><h2>${name} ${modeChip(s)}</h2><p>${sayOf(s, room)}</p></div>
+<div class="xph"><span class="${"xg " + s.lamp}">${art(ART[s.id], 3)}</span><div><h2>${name} ${modeChip(s)}</h2><p>${sayOf(s, room)}</p></div>
 <div class="xn"><b>${big(s)}</b><span>${s.lamp === "off" ? "" : unitOf(s)}</span></div><a class="xpx" href="/board/control-room" data-close aria-label="${tr("Close {name}", { name })}">${px("x")}</a></div>
 <div class="xpg"><div><h3>${tr("Readouts")}</h3>${outs.length ? html`<div class="ros">${outs.map(([label, value]) => html`<div class="${value == null ? "ro2 na" : "ro2"}"><b>${value == null ? tr(NONE) : value}</b><span>${label}</span></div>`)}</div>` : html`<p class="none">${tr(NONE)}</p>`}</div>
 <div><h3>${tr("In it now")}</h3><ul class="minis tight">${rows.length ? rows.map(r => html`<li>${r.href ? html`<a class="mini" href="${r.href}"><span class="ti">${r.title}</span><span class="minimeta">${r.meta}</span></a>`

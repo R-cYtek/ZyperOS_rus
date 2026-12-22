@@ -1302,7 +1302,8 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 /* The Control Room (src/pages/control-room.js), for maintainers: the line
    from a report to a release as stations in a loop, the open station beside
    them, alarms, machines and a log. Drawn on whole cells, as Zyper's glyphs
-   are: lamps, level cells, pipes and gate marks are small squares. A lamp is
+   are: lamps, level cells, pipes and gate marks are small squares. A
+   station's mark is in the text's color; color is for state. A lamp is
    lime when its station is inside its limits, amber on a warning, red and
    blinking when the station holds the line, and grey with no number. */
 .wrap.wide, .wrap0.wide { width: min(100% - 28px, 1400px); }
@@ -1315,7 +1316,7 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 }
 .cr { position: relative; }
 .cr [hidden] { display: none !important; }
-.cr .px { flex: none; width: 16px; height: 16px; vertical-align: 0; }
+.cr .sx { flex: none; display: block; }
 .cr code { display: block; font: 400 11.5px/1.4 "IBM Plex Mono", ui-monospace, monospace; color: var(--text-dim); overflow-wrap: anywhere; }
 .cr code.in { display: inline; font-size: .92em; }
 .cr .lamp { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--track); }
@@ -1381,8 +1382,8 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .cr .st:focus-visible, .cr .al:focus-visible, .cr .xpx:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 .cr .st.bad { border-color: var(--warning); }
 .cr .st.sel { border-color: var(--text); }
-.cr .hd { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cr .st .hd .px { color: var(--text-soft); }
+.cr .hd { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.cr .st .hd { min-height: 28px; }
 .cr .st .nm { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; line-height: 1.2; }
 .cr .num { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-top: 12px; }
 .cr .num b { font-size: 38px; font-weight: 600; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -1412,16 +1413,13 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .cr .xph > div:nth-child(2) { flex: 1; min-width: 0; }
 .cr .xph h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: 26px; letter-spacing: -.03em; }
 .cr .xph p { margin: 6px 0 0; max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--text-soft); }
-.cr .xg { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--ground); border: 1px solid var(--edge); color: var(--text-dim); }
-.cr .xg .px { width: 33px; height: 33px; }
-.cr .xg.ok { color: var(--accent-ink); }
-.cr .xg.warn { color: var(--light); }
-.cr .xg.bad { color: var(--warning); border-color: var(--warning); }
+.cr .xg { flex: none; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 14px; background: var(--ground); border: 1px solid var(--edge); color: var(--text); }
+.cr .xg.bad { border-color: var(--warning); }
 .cr .xn { flex: 0 1 auto; max-width: 30%; text-align: right; }
 .cr .xn b { display: block; font-size: 44px; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
 .cr .xn span { display: block; font-size: 13px; line-height: 1.3; color: var(--text-soft); }
 .cr .xpx { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--edge); background: var(--ground); color: var(--text); cursor: pointer; }
-.cr .xpx .px { width: 14px; height: 14px; }
+.cr .xpx .px { flex: none; width: 14px; height: 14px; vertical-align: 0; }
 .cr .xpx:hover { border-color: var(--text-dim); }
 .cr .xpg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .cr .xp h3 { margin: 0 0 9px; font-size: 14px; font-weight: 600; color: var(--text-soft); }
