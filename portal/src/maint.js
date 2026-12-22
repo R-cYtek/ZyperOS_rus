@@ -39,7 +39,7 @@ export async function closeReasons(env) {
 export async function inboxPage(req, env, url) {
   const p = await moderator(req, env);
   if (!p) return notFound();
-  await inboxSeen(env, p.roles.has("maint"));
+  await inboxSeen(env);
   // ZyperBot comes first (src/zyperbot-queue.js): a post shows once it is
   // ready, with ZyperBot's result; ?all=1 shows those still with it too
   const states = await reviewStates(env), all = url && url.searchParams.get("all") === "1";
