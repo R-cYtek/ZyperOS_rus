@@ -1272,3 +1272,9 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .tipchecks input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent-ink); }
 .tiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; }
 .tiprow > span { flex: 1 1 240px; }
+/* Zyper from the side: a strip of frames, a pixel for a cell, 4 a cell here */
+.zyside { display: block; width: 156px; image-rendering: pixelated; margin-bottom: 8px; }
+.zyside.stand { height: 112px; background: url(/board/zyper-side-stand.png) 0 0 / 1248px 112px no-repeat; animation: zyside-stand 720ms steps(8) infinite; }
+.zyside.fly { height: 136px; background: url(/board/zyper-side-fly.png) 0 0 / 936px 136px no-repeat; animation: zyside-fly 480ms steps(6) infinite; }
+@keyframes zyside-stand { to { background-position-x: -1248px; } }
+@keyframes zyside-fly { to { background-position-x: -936px; } }

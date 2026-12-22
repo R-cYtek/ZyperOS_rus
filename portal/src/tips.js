@@ -13,7 +13,7 @@ import { now } from "./db.js";
 import { randomToken, sha256, currentPerson } from "./auth/session.js";
 import { gate } from "./auth/email.js";
 import { page, notFound } from "./pages/layout.js";
-import { zyper } from "./pages/zyper.js";
+import { zyper, zyperSide } from "./pages/zyper.js";
 import { giveTreat } from "./discord.js";
 import { tr } from "./i18n.js";
 
@@ -122,7 +122,7 @@ export async function thanksPage(req, env, url) {
 }
 
 // Asked to show with no name: the same form again, with what was typed
-const formPage = (tip, f = {}) => card(tr("Thank you"), html`${zyper("hop")}<h1>${tr("Thank you. Really.")}</h1><p class="sub">${tr("Your tip of {amount} arrived. Only you can see this page.", { amount: money(tip) })}</p>`, html`<form class="tipform" method="post" action="${PATH}/thanks">
+const formPage = (tip, f = {}) => card(tr("Thank you"), html`${zyperSide("fly")}<h1>${tr("Thank you. Really.")}</h1><p class="sub">${tr("Your tip of {amount} arrived. Only you can see this page.", { amount: money(tip) })}</p>`, html`<form class="tipform" method="post" action="${PATH}/thanks">
 ${f.role !== undefined ? html`<p class="err" role="alert">${tr("Write a name to show your tip.")}</p>` : ""}
 <div class="field"><label for="tn">${tr("Your name or nickname")} <span class="opt">${tr("Optional")}</span></label><input id="tn" name="name" maxlength="${NAME_MAX}" autocomplete="off"></div>
 <div class="field"><label for="tw">${tr("A few words")} <span class="opt">${tr("Optional")}</span></label><input id="tw" name="words" maxlength="${WORDS_MAX}" autocomplete="off" value="${f.words || ""}"></div>
@@ -144,7 +144,7 @@ export async function sendThanks(req, env) {
   return redirect(role ? `${PATH}/role` : `${PATH}/thanks`);
 }
 
-const answeredPage = tip => card(tr("Thank you"), html`${zyper("hop")}<h1>${tr("Got it. Thank you!")}</h1><p class="sub">${tip.state === "private" ? tr("Your tip stays private.") : tr("Your tip shows on the page after a quick check.")}</p>`,
+const answeredPage = tip => card(tr("Thank you"), html`${zyperSide("stand")}<h1>${tr("Got it. Thank you!")}</h1><p class="sub">${tip.state === "private" ? tr("Your tip stays private.") : tr("Your tip shows on the page after a quick check.")}</p>`,
   html`${tip.want_role && !tip.granted_at ? html`<a class="btn pri full" href="${PATH}/role">${tr("Get the Discord role")}</a>` : ""}<a class="btn full" href="https://zyperos.com/tip/">${tr("Back to ZyperOS")}</a>`,
   200, tip.want_role && !tip.granted_at ? {} : { "set-cookie": DONE });
 
@@ -162,7 +162,7 @@ export async function rolePage(req, env) {
   const got = tip.granted_at ? "given" : await giveTreat(env, p.id);
   if (got === "given") {
     await env.DB.prepare("UPDATE tips SET granted_at = COALESCE(granted_at, ?) WHERE id = ?").bind(now(), tip.id).run();
-    return card(tr("Thank you"), html`${zyper("hop")}<h1>${tr("You are a Treat Giver")}</h1><p class="sub">${tr("The role is beside your name on Discord now. Thank you!")}</p>`, html`<a class="btn full" href="https://zyperos.com/tip/">${tr("Back to ZyperOS")}</a>`, 200, { "set-cookie": DONE });
+    return card(tr("Thank you"), html`${zyperSide("fly")}<h1>${tr("You are a Treat Giver")}</h1><p class="sub">${tr("The role is beside your name on Discord now. Thank you!")}</p>`, html`<a class="btn full" href="https://zyperos.com/tip/">${tr("Back to ZyperOS")}</a>`, 200, { "set-cookie": DONE });
   }
   // Given back only when Discord says this account is not in the server, so
   // another one can take it. No answer keeps it: the role may be there already
