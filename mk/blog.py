@@ -1368,7 +1368,10 @@ def check(out, posts):
                 problems.append("%s: its structured data is not JSON (%s)" % (rel, e))
         base = re.search(r'<base href="(/[^"]*)">', text)
         base = base.group(1) if base else None
-        for href in re.findall(r'\b(?:href|src|srcset)="([^"]+)"', text):
+        # A srcset is a list, each address with the size it is for
+        links = re.findall(r'\b(?:href|src)="([^"]+)"', text)
+        links += [part.split()[0] for sizes in re.findall(r'\bsrcset="([^"]+)"', text) for part in sizes.split(", ")]
+        for href in links:
             if re.match(r"(https?:|mailto:|data:)", href):
                 continue
             if href.partition("#")[0].partition("?")[0] in redirected:
