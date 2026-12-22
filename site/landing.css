@@ -27,12 +27,8 @@ p { text-wrap: pretty; }
 
 .hero { display: grid; grid-template-columns: .94fr 1.06fr; align-items: center; min-height: 705px; padding-block: 48px 38px; }
 .hero-copy { position: relative; z-index: 1; padding-bottom: 26px; }
-.compatibility { display: flex; align-items: center; gap: 10px; margin-bottom: 30px; font-size: 13px; color: var(--text-soft); }
-.compatibility > span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-ink); }
 /* The hero's h1 is its line of handhelds, in the small type above the big
  * words; the big words are a paragraph, in the type h1 had */
-h1.compatibility { align-items: flex-start; font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: normal; max-width: 60ch; }
-h1.compatibility > span { flex: none; margin-top: .55em; }
 .hero-title { --hero-size: clamp(72px, 7.6vw, 112px); font-size: min(var(--hero-size), var(--hero-fit, 999px)); line-height: .99; letter-spacing: -.075em; font-weight: 600; }
 .hero-description { margin-top: 28px; font-size: 18px; line-height: 1.7; color: var(--text-soft); letter-spacing: -.025em; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 28px; margin-top: 32px; }
@@ -207,7 +203,6 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 
   .hero { grid-template-columns: 1fr; padding-top: 50px; padding-bottom: 25px; }
   .hero-copy { padding-bottom: 0; }
-  .compatibility, h1.compatibility { margin-bottom: 26px; font-size: 12px; }
   h1 { font-size: clamp(76px, 16vw, 108px); }
   .hero-title { --hero-size: clamp(76px, 16vw, 108px); }
   .hero-description { margin-top: 24px; font-size: 15px; }
