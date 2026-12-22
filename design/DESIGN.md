@@ -1818,27 +1818,39 @@ panel staying up, and MENU cancels both. *(2026-12-09, the accounts lab: one
 credentials page; it was two keyboards, one closing and the next opening.)*
 
 Under the grid, an **action row** of keys that do the same as the buttons:
-shift, symbols, space, delete, done. Each shows its button's glyph beside its
-label (X shift, Y #+=, B delete, START done; space is drawn as the space
-mark), and X's and Y's labels follow the layer ("unshift", "abc"). One line
-under the row, in **meta** **text-dim**, names the two with no key: L1/R1
-cursor, MENU cancel. A has no caption: it is OK everywhere. *(
-2026-11-04, in the keyboard lab: the action row, with one quiet line instead
-of the two rows of seven captions it had.)*
+shift, symbols, space, delete, OK. Each shows its button's glyph
+(**hint-glyph**) beside what it does: X a hollow arrow up, filled while the
+capitals are on; Y the layer it goes to, "#+=" or "abc"; B a tag pointing
+left with a cross in it; START **OK**. Space, which has no button, is the
+space mark. A mark is the same in every language and never crowds its key.
+*(2026-12-22: "Shift", "Unshift", "Delete" and "Done" were words, with 3
+units to spare at each side.)* One line under the row, in **meta**
+**text-dim**, names the two with no key: L1/R1 cursor, MENU cancel. A has no
+caption: it is OK everywhere.
 
-The panel is a menu's around the keys: a menu's padding at each side (about
-940 wide in all), its heading band and **edge** rule, its top at a tall menu's,
-and the field as wide as the keys, so their edges line up. *(2026-11-11: it
-had a tighter band, no rule and a wider field than the keys, and sat higher
-than a menu.)* A button and its label fit in each action key at
-**meta** size. In Lexend the longest, "unshift", has 3 to 4 units to spare at
-each side of its key; a face that sets it wider gives up half the gap between
-button and label and then the end of the label, never the key's edge. Keys are
-**raised**, **radius.key**; the selected key is the **accent** fill with
-**on-accent** text, its glyph outlined in **on-accent**; the field is
-**ground** inside an **edge** line, with a 3-unit **accent-ink** caret (lime
-ink, since the fill's lime is 1.3:1 on Beard's ground). A press pops the key
-in **press** and plays **accept**; a delete plays **back**.
+The panel is a menu's around the keys: a menu's padding at each side (904
+wide in all), its heading band and **edge** rule, its top at a tall menu's,
+and the field as wide as the keys, so their edges line up. Every place in it
+is on the grid of 8 (5):
+
+| Part | Units |
+|---|---|
+| a key | 72 x 56, 8 between two (45 x 35 and 5 whole pixels on the Pixel 2) |
+| the grid | ten keys, 792 wide |
+| an action key | 152: two letters and their gap, its edges under theirs |
+| the last letters to the action row | 16 |
+| the rule, the field, the keys, the quiet line, the foot | a **section** (24) from each to the next |
+
+*(2026-12-22: the keys were 78 x 60 with 6 between everything, the field and
+the action row too, so the panel read as one block and the action keys stood
+under no letter.)* Keys are **raised**, **radius.key**, their characters in
+**meta** **text-soft**, so a tail (g, y, q) stays well inside its key; what is
+typed is in **menu**, the largest text under the title. The selected key is
+the **accent** fill with **on-accent** text, its glyph outlined in
+**on-accent**; the field is **ground** inside an **edge** line, with a 3-unit
+**accent-ink** caret (lime ink, since the fill's lime is 1.3:1 on Beard's
+ground). A press pops the key in **press** and plays **accept**; a delete
+plays **back**.
 
 **The number pad.** *(2026-12-11: the Link Cable's Join opened the whole
 keyboard for a code of four digits, and a code is typed on a phone's keys,
@@ -1846,13 +1858,12 @@ not on a QWERTY. My call: a number pad of its own, the keyboard's sibling,
 for every field that takes digits alone.)* A field of digits alone gets a
 phone's keys instead of the keyboard (`kb_prompt_digits`, called as
 `kb_prompt` is; its layout and moves in src/kbnav.c): **1 2 3**, **4 5 6**,
-**7 8 9**, and under them **delete**, **0** and **done**, the two keys of the
-action row a number has, each with its button's glyph beside its word as
-there (B delete, START done). It is the keyboard's panel to the unit: its
+**7 8 9**, and under them **delete**, **0** and **OK**, the two keys of the
+action row a number has, each with its button's glyph as there (B and
+delete's mark, START OK). It is the keyboard's panel to the unit: its
 title, rule, field and quiet line where they are over the letters, the
-three keys of a row across the keys' width (274 each, the keyboard's gaps
-between them) and the four rows in the room of the keyboard's five (76
-high), so it opens where the keyboard would and the title has the same
+three keys of a row across the keys' width (256 each, 12 between them)
+and the four rows in the room of the keyboard's five (71 high, the same 12), so it opens where the keyboard would and the title has the same
 room. The same keys (**raised**, **radius.key**, digits in **menu**
 **text-soft**), the same **accent** focus with **on-accent** ink, the same
 press pop and sounds: A types and plays **accept**, B deletes and plays

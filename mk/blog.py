@@ -955,7 +955,7 @@ def render_sitemap(posts, home_day, pages=()):
     languages: mk/site_i18n.py writes them; the blog's and the handhelds': here)"""
     langs = blog_i18n.languages()
     urls = [(L.url("/"), home_day) for L in langs]
-    urls += [(L.url("/%s/" % name), home_day) for name in ("tip", "download") for L in langs]
+    urls += [(L.url("/%s/" % name), home_day) for name in ("tip", "download", "fix") for L in langs]
     for L in langs:
         urls += [(L.url("/blog/"), max(p["updated"] for p in posts))]
         urls += [(L.url("/blog/%s/" % p["slug"]), p["updated"]) for p in posts]
