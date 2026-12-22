@@ -198,9 +198,12 @@ export function line(snap) {
 }
 
 const OPEN = "('new', 'accepted', 'progress', 'ready')";
-// What counts as a post of a day: not a draft waiting to be published, not
-// hidden, and not the tracker's own imports
-const POSTED = "r.status NOT IN ('draft', 'hidden') AND COALESCE(r.origin_provider, '') != 'tracker'";
+// What counts as a post of a day: what a person posted themself, on the
+// Board or with Zyper's forms on Discord (those carry no address of an
+// original). Not what a maintainer moved here from Discord, GitHub, the
+// release notes or the tracker, posted for someone, or made from a pull
+// request: on a day of such work those were ten times the players' posts
+const POSTED = "r.status NOT IN ('draft', 'hidden') AND (r.origin_provider IS NULL OR (r.origin_provider = 'discord' AND r.origin_url IS NULL))";
 
 // The three sources, read once
 export async function snapshot(env, person, t = now()) {
