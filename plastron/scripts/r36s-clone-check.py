@@ -98,6 +98,8 @@ BOTH = LEFT + ['invert-absrx', 'invert-absry']
 # card slot (slot False) has its sdio turned off, or set up for the Wi-Fi
 # chip soldered there: an RK915 (wifi, its host-wake line), as
 # board/r36s/dts/rk3326-rk915.dtsi sets the slot up.
+# A board whose stock tree names the red light alone (red: bat_low_gpio on
+# gpio0 PC1) names it on its light, with led-goes-dark: Color has Red and Off.
 BOARDS = {
     'v1p3a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 3 A', reset=P('gpio3 PD3'),
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
@@ -106,10 +108,10 @@ BOARDS = {
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
                   card=AMPLIFIED, mah=3124, init=24, mode=MODE_B),
     'v2p1': dict(stock='R36S-V12 2023-08-18 Variant 2 Panel 1', reset=P('gpio3 PD3'),
-                 switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=None,
+                 switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=None, red=True,
                  card=SIMPLE, mah=2808, init=24, mode=MODE_B),
     'v2p1a': dict(stock='R36S-V12 2023-08-18 Variant 2 Panel 1 A', reset=P('gpio3 PD3'),
-                  switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=P('gpio3 PA7'),
+                  switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=P('gpio3 PA7'), red=True,
                   card=AMPLIFIED, mah=2808, init=24, mode=MODE_B),
     'v3p3': dict(stock='R36S-V12 2023-08-18 Variant 3 Panel 3', reset=P('gpio3 PB7'),
                  switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
@@ -743,6 +745,8 @@ def check_applied(oid, b, base, tool):
         check(named == [('red', 'blue', True)], 'the light names red and blue, and goes dark: Color has Blue, Red and Off')
         pins = label('led_pins').u32s('rockchip,pins')
         check({tuple(pins[j:j + 2]) for j in range(0, len(pins), 4)} == {SHARED['led'], b['blue']}, 'both lights\' pins GPIOs')
+    elif b.get('red'):
+        check(len(led) == 1 and named == [('red', None, True)], 'the light names red alone, and goes dark: Color has Red and Off')
     else:
         check(len(led) == 1 and not named,
               'its one red LED names nothing: no LED Lights Color, dark at rest')
@@ -849,7 +853,8 @@ def check_wiring():
     # tree, which is laid on the genuine one, deletes that LED
     dts = 'plastron/buildroot/board/r36s/dts/'
     clone = [dts + 'rk3326-gameconsole-eeclone.dts', dts + 'rk3326-gameconsole-r36s-clone-zyperos.dts'] + \
-        ['plastron/buildroot/board/r36s/overlays/clone-%s.dts' % o for o, b in BOARDS.items() if not b.get('blue')]
+        ['plastron/buildroot/board/r36s/overlays/clone-%s.dts' % o for o, b in BOARDS.items()
+         if not b.get('blue') and not b.get('red')]
     check(not any(c in code_of(read(r)) for r in clone for c in LIGHT_PROPS),
           'the clone tree, and the overlays of the boards whose lights are not known, name nothing for the light')
     # The genuine R36S's light is one line, never dark: no tree or overlay of

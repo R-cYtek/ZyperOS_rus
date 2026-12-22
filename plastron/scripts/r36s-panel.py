@@ -82,13 +82,17 @@ SPEAKER_FROM_HP = {
 # V12's Variant 1 Panel 3 A and Variant 3 Panel 3 and the G80C-MB Panel 8 are
 # not here: their trees' two properties point at a UART's pins, not a GPIO
 # bank, so their kernel lights nothing by them.
+# One: the red one alone (bat_low_gpio), dark at rest.
 TWO_LIGHTS = 'charge_red_gpio', 'charge_blue_gpio'
+ONE_LIGHT = 'bat_low_gpio',
 CLONE_LIGHTS = {
     'R36 Ultra V1': TWO_LIGHTS,
     'R36 Ultra V2': TWO_LIGHTS,
     'K36 Panel 1': TWO_LIGHTS,
     'K36 Panel 4': TWO_LIGHTS,
     'R36S-V12 EE clone Panel 1': TWO_LIGHTS,
+    'R36S-V12 2023-08-18 Variant 2 Panel 1': ONE_LIGHT,
+    'R36S-V12 2023-08-18 Variant 2 Panel 1 A': ONE_LIGHT,
 }
 CLONE_RED_LED = (0, 17, 0)     # the clone tree's red:status
 
