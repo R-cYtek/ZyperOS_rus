@@ -73,6 +73,14 @@ SPEAKER_FROM_HP = {
     'Y3506_V04_20250529 2548': 'the speaker silent on SPKO, playing on HP (1.1.2 logs)',
 }
 
+# Clone boards with a blue LED beside the red one, each on a line of its own
+# (the BSP battery's charge_blue_gpio and charge_red_gpio): the R36 Ultra, whose
+# owners see a blue and a red light on their stock cards. Other vendors' trees
+# (the K36's, the R36S EE clone's) name the same two lines, but nobody has said
+# which lights their cases show, so those keep the clone tree's red one.
+BLUE_LIGHT = ('R36 Ultra V1', 'R36 Ultra V2')
+CLONE_RED_LED = (0, 17, 0)     # the clone tree's red:status
+
 # Panels whose stock trees give another panel's size, known by their init
 # sequence as above: (width, height) in mm, what the overlay's G line says
 # instead. The R36S Plus's ST7703, 720x720 (board R36S Plus-V20 2025-03-18):
@@ -625,6 +633,14 @@ def clone_main(args):
 
     battery = battery_of(st, charger, refuse)
 
+    # Its blue LED, beside the clone tree's red one
+    blue = None
+    if model in BLUE_LIGHT:
+        lit = next(iter(st.find(lambda n: 'charge_blue_gpio' in n.props)), None)
+        blue = lit and st.gpio(lit, 'charge_blue_gpio')
+        if blue is None or st.gpio(lit, 'charge_red_gpio') != CLONE_RED_LED:
+            refuse('its battery names no blue light, or its red one is not on %s' % pin_name(CLONE_RED_LED))
+
     name = os.path.basename(dst)[:-5] if dst.endswith('.dtbo') else os.path.basename(dst)
     dts = ['/dts-v1/;', '/plugin/;', '',
            '/*',
@@ -737,6 +753,21 @@ def clone_main(args):
     elif no_slot:
         dts += ['/* No second card slot: its sdio is a chip soldered on, with no card detect */',
                 '&sdio {', '\tstatus = "disabled";', '};', '']
+    if blue:
+        # The gauge lights it whenever the red one is not (the board's
+        # etc/default/gauge, ONE_LIGHT_LOW), and the two names are what LED
+        # Lights' Color offers
+        dts += ['/* Its blue light, on a line of its own beside the red one */',
+                '&red_status_led {', '\tled-high-color = "red";', '\tled-low-color = "blue";', '};', '',
+                '&leds {',
+                '\tblue_status_led: led-3 {',
+                '\t\tcolor = <3>;\t/* LED_COLOR_ID_BLUE */',
+                '\t\tfunction = "status";',
+                '\t\tgpios = ' + gpio_cells(blue),
+                '\t\tdefault-state = "on";',
+                '\t};', '};', '',
+                '&led_pins {', '\trockchip,pins = <%d %d 0 &pcfg_pull_none>, <%d %d 0 &pcfg_pull_none>;\t/* %s and %s, GPIOs */' % (
+                    CLONE_RED_LED[:2] + blue[:2] + (pin_name(CLONE_RED_LED), pin_name(blue))), '};', '']
     dts += battery
     dtc_overlay(dts, dst)
     print('r36s-panel: %s: %s: reset %s, power %s, sticks %s, %s, %d init commands, %dx%d' % (
