@@ -1285,7 +1285,7 @@ static void jump_pop(app *a, const sysview *v, int cx, int cy)
 	uint32_t wait;
 
 	if (!v->ref) return;
-	wait = jumppop_draw(a->r, cx, cy, plat_now_ms());
+	wait = jumppop_draw(a->r, cx, cy, anim_now());
 	if (wait != UINT32_MAX) redraw_at(plat_now_ms() + wait);
 }
 

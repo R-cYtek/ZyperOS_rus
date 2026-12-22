@@ -32,6 +32,11 @@ void jumppop_show(const char *text, bool name, uint32_t now)
 	g.t0 = now;
 }
 
+void jumppop_again(uint32_t now)
+{
+	if (g.on) g.t0 = now;
+}
+
 void jumppop_hide(void)
 {
 	g.on = false;

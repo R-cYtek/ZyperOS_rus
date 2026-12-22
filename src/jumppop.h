@@ -26,6 +26,9 @@
 
 /* `text` shown from `now`; a system's name with `name` */
 void jumppop_show(const char *text, bool name, uint32_t now);
+/* Shown from `now` instead, when it is on: a shot's clock starts after the
+ * presses it is given (src/shots.c) */
+void jumppop_again(uint32_t now);
 /* Gone at once: the shelf left, a menu over it */
 void jumppop_hide(void);
 /* Whether it is on the screen at `now` */

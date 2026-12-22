@@ -13,6 +13,7 @@
  */
 #include "hwreport.h"
 #include "crashrec.h"   /* the launcher's own crash, in the log and crashlog's report */
+#include "jumppop.h"
 #include "lastboot.h"
 #include "atomic.h"
 #include "autozone.h"
@@ -1555,6 +1556,8 @@ void sort_shelf(app *a, int sys)
 		                 v->list.count - v->nfold, v->sort, tags);
 		return;
 	}
+	/* Its games are about to move: the one All Games is on, read first */
+	if (!v->all) allgames_mark(a);
 	/* A shelf's folders stay first, A to Z (src/shelfdir.h): the order is
 	 * its games' */
 	sort_apply(v->list.items + v->nfold, v->list.count - v->nfold, v->sort,
@@ -1644,6 +1647,9 @@ void sort_all(app *a)
 		if (!a->view[i].ref) sort_shelf(a, i);
 	allgames_hold(false);
 	allgames_follow(a);
+	/* ...and it opens on its first game, as every shelf just built does: the
+	 * one its cursor was on was only the first of its places unsorted */
+	if ((i = shelf_all_at(a)) >= 0) allgames_land(a, i, 0);
 }
 
 /* ---------- textures ----------------------------------------------------- */
@@ -9740,7 +9746,7 @@ int main(int argc, char *argv[])
 		 * MENU opens in a game. It draws over the shelf and returns here.
 		 * Both handles its own, because there MENU and B mean two different
 		 * menus and the screen cannot say which. */
-		if (a.in.pressed[IN_MENU]) { zyperos_menu(&a); continue; }
+		if (a.in.pressed[IN_MENU]) { jumppop_hide(); zyperos_menu(&a); continue; }
 		/* L2/R2, the menu music's tracks, on either screen */
 		song_keys(&a);
 		if (a.screen == SCREEN_SYSTEMS) update_systems(&a);

@@ -13324,8 +13324,10 @@ card on the cover row and is as large as the card is there, grows with the
 Grid's cell, and is gone under the badge's smallest size (AB_MIN_D, 20), so
 the Video view's band has none. In the List it is the short name at the
 row's end, in **text-dim** (**on-accent** on the focused row's fill),
-before a favorite's heart, the name's room shortened by it. Under the
-focused game's name, as on Favorites, its system's whole name.
+before a favorite's heart, the name's room shortened by it, and the pill on
+the focused game's art, full size on a picture 384 wide and as large as the
+picture is under or over that, gone as its snap comes. Under the focused
+game's name, as on Favorites, its system's whole name.
 *(My pick in the lab: exact words at arm's length, on every card in
 sight; a name can be on four systems.)*
 

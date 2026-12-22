@@ -167,6 +167,9 @@ int shelf_all_at(const app *a);
  * cursor (by the game) kept: after any change that moves a system's games
  * (sort_shelf, a rename); held while sort_all runs, then once */
 void allgames_follow(app *a);
+/* Before a system's games move: the game its cursor is on, read while its
+ * place still names it, for the follow to find again */
+void allgames_mark(const app *a);
 void allgames_hold(bool hold);
 /* Its cursor on place `k` (its Search Games' pick) */
 void allgames_land(app *a, int at, int k);

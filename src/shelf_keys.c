@@ -289,11 +289,11 @@ static void shelf_jump_say(app *a, const sysview *v, int i)
 	if (v->sort == SORT_SYSTEM) {
 		const system_cfg *o = &a->sys.systems[v->owner[i]];
 
-		jumppop_show(home_label(o->tag, o->name), true, plat_now_ms());
+		jumppop_show(home_label(o->tag, o->name), true, anim_now());
 		return;
 	}
 	one[0] = shelf_initial(shelf_key(v, i));
-	jumppop_show(one[0] ? one : "#", false, plat_now_ms());
+	jumppop_show(one[0] ? one : "#", false, anim_now());
 }
 
 static int shelf_group_start(sysview *v, int idx)
@@ -516,6 +516,12 @@ void update_games(app *a)
 	 * move the cursor without a direction, and cf_set_cursor_dir works out the
 	 * rest itself. It returns immediately when the cursor has not moved. */
 	games_select(&v->row, v->cursor, n, dir, plat_now_ms());
+	/* All Games' letter goes with a press that leaves the shelf or turns its
+	 * View: what comes next is not where the jump landed (MENU's is in
+	 * main.c, which reads it) */
+	if (a->in.pressed[IN_ACCEPT] || a->in.pressed[IN_BACK] || a->in.pressed[IN_X] || a->in.pressed[IN_Y] ||
+	    a->in.pressed[IN_START])
+		jumppop_hide();
 	/* ...and its A, B, X, Y and START where they are its own: A opens a
 	 * shot on the whole screen, B closes it, X deletes it */
 	if (shots && shots_keys(a, v)) return;

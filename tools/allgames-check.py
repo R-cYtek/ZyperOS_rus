@@ -20,7 +20,8 @@ Neo Geo Pocket Color, and a game of one name on two systems. Then:
   cursor is still on that game, and A starts that game, not the one the
   SNES's order now puts where it was (allgames_follow: its places follow a
   system's games as they move);
-- Left in its List jumps a letter, and the letter is drawn as it lands.
+- Right in its List jumps a letter, and the letter is over the rows as it
+  lands and gone after letter-hold and fade-out.
 
 Shots go to build-native/allgames-shots/."""
 import os
@@ -36,6 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+from PIL import Image  # noqa: E402
 
 OUT = ROOT / 'build-native/allgames-shots'
 BIN = Path(os.environ.get('ZYPEROS_BIN', ROOT / 'build-native/zyperos'))
@@ -95,6 +97,8 @@ def card(name, settings):
         dev.execute('CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)')
         for k, v in settings.items():
             dev.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?, ?)', (k, v))
+    # The first start's tutorial is done: the walks begin on the home
+    run(env, '--set', 'tour.done=1')
     return base, env
 
 
@@ -232,9 +236,18 @@ finally:
         w.proc.kill()
     w.proc.wait()
 
-# The letter as a jump lands: Left in the List
+# The letter as a jump lands: Right in the List. Its slab is 176 square, its
+# middle at (252, 424) (src/shelf_draw.c's jump_pop), up at 400 ms, gone at 1400
 base, env = card('letter', {'home.all': 'on'})
 run(env, '--set', 'startup_system=All Games')
+slab = []
+for ms in (400, 1400):
+    png = OUT / f'letter-{ms}.png'
+    run(env, '--shot', str(png), '--screen', 'games', '--shelf-press', 'right', '--shot-at', str(ms), '--status', STATUS)
+    with Image.open(png) as im:
+        slab.append(im.convert('RGB').crop((252 - 60, 424 - 80, 252 + 60, 424 - 60)).getcolors(1 << 16))
+ck(len(slab[0]) == 1, f'the letter\'s slab is over the rows as the jump lands ({len(slab[0])} colors)')
+ck(slab[0] != slab[1], '...and gone after')
 w = walk(base, env, 'letter')
 try:
     ck(w.up('systems') and w.step('a', 'games'), 'All Games open in desk mode')

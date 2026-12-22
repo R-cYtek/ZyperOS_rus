@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "jumppop.h"
 #include "lastboot.h"
 #include "ds/hover.h"
 #include "shots.h"
@@ -3156,10 +3157,13 @@ void shot_motion(app *a)
 		sysview *v = &a->view[a->sys_cursor];
 
 		shot_compose(a);
-		if (v->list.count > 1) {
+		/* the step the shot's time runs over, but --shelf-press's own
+		 * presses are the motion when it has some */
+		if (v->list.count > 1 && !shot_shelf_press) {
 			v->cursor = (v->cursor + 1) % v->list.count;
 			cf_set_cursor_dir(&v->cf, v->cursor, v->list.count, +1);
 		}
+		jumppop_again(t0);
 	} else {
 		shot_compose(a);
 		if (a->sys.count > 1) {

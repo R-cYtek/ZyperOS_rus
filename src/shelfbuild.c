@@ -1420,6 +1420,29 @@ static void drop_allgames_shelf(app *a)
 /* While every shelf is sorted (sort_all): one follow at its end */
 static bool g_allgames_hold;
 
+/* The game All Games' cursor was on before a system's games moved: its
+ * place is a pointer into them, so once they have moved it names whichever
+ * game took that spot, and the game must be read first */
+static struct {
+	bool set;
+	int owner;
+	char file[LIB_PATH];
+} g_allgames_was;
+
+void allgames_mark(const app *a)
+{
+	int at = group_at(a, HOMESYS_ALL);
+	const sysview *v;
+
+	/* The first mark stands until the follow, over every move between */
+	if (at < 0 || g_allgames_was.set) return;
+	v = &a->view[at];
+	if (v->cursor < 0 || v->cursor >= v->list.count) return;
+	g_allgames_was.set = true;
+	g_allgames_was.owner = v->owner[v->cursor];
+	snprintf(g_allgames_was.file, sizeof g_allgames_was.file, "%s", v->ref[v->cursor]->file);
+}
+
 void allgames_hold(bool hold)
 {
 	g_allgames_hold = hold;
@@ -1438,12 +1461,16 @@ void allgames_follow(app *a)
 	char file[LIB_PATH] = "";
 	sysview *v;
 
-	if (at < 0 || g_allgames_hold) return;
-	v = &a->view[at];
-	if (v->cursor >= 0 && v->cursor < v->list.count) {
-		snprintf(file, sizeof file, "%s", v->ref[v->cursor]->file);
-		owner_was = v->owner[v->cursor];
+	if (g_allgames_hold) return;
+	/* Nothing moved since it was read: the place still names its game */
+	allgames_mark(a);
+	if (g_allgames_was.set) {
+		snprintf(file, sizeof file, "%s", g_allgames_was.file);
+		owner_was = g_allgames_was.owner;
+		g_allgames_was.set = false;
 	}
+	if (at < 0) return;
+	v = &a->view[at];
 	texload_bump();
 	if (!allgames_gather(a, &ref, &owner, &n)) {
 		/* No game is left to it: the shelf goes, as Favorites' does */
