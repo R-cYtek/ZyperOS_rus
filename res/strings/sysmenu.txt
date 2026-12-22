@@ -1360,7 +1360,7 @@ fr = Tout en aléatoire
 de = Alle zufällig
 ja = すべてシャッフル
 it = Riproduzione casuale
-vi = Phát ngẫu nhiên tất cả
+vi = Phát ngẫu nhiên
 ko = 전체 무작위 재생
 
 [sysmenu.mp4_look]

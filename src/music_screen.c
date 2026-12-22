@@ -56,6 +56,7 @@
 #include "playlist.h"
 #include "platform.h"
 #include "search.h"
+#include "shots.h"
 #include "taskhold.h"
 #include "theme.h"
 #include "ui.h"
@@ -674,6 +675,35 @@ static menu_result more_key(app *a, void *ctx, in_button key, int sel)
 	return MENU_DONE;
 }
 
+/* The list's rows for the song at `path`: false when it has none */
+static int song_at(const ms_lib *m, const char *path);
+static int artist_of_song(const ms_lib *m, int song);
+
+static bool more_fill(more_ctx *c, const ms_lib *m, const char *path, bool now)
+{
+	const int song = song_at(m, path);
+
+	if (!path || !path[0] || (song < 0 && !now) || strlen(path) >= sizeof c->path) return false;
+	snprintf(c->path, sizeof c->path, "%s", path);
+	if (song >= 0) {
+		snprintf(c->title, sizeof c->title, "%s", m->songs[song].title);
+		if (!now) { c->id[c->n++] = MORE_NEXT; c->id[c->n++] = MORE_ADD; }
+		c->id[c->n++] = MORE_ADDTO;
+		c->id[c->n++] = MORE_FAV;
+		/* On a playlist's own page; the favorites' is Remove Favorite, above */
+		if (c->in_list && strcmp(c->in_list, PL_FAVORITES)) c->id[c->n++] = MORE_UNLIST;
+		if (artist_of_song(m, song) >= 0) c->id[c->n++] = MORE_ARTIST;
+		c->id[c->n++] = MORE_ALBUM;
+	} else {
+		/* The song that plays is from outside the library (Menu Music's):
+		 * how it plays, and nothing of a library's song */
+		snprintf(c->title, sizeof c->title, "%s", mp4c_now()->title);
+	}
+	if (now) c->id[c->n++] = MORE_MODE;
+	if (now) c->id[c->n++] = MORE_SLEEP;
+	return true;
+}
+
 static void more_backdrop(app *a, void *ctx, float scrim)
 {
 	more_ctx *c = ctx;
@@ -753,30 +783,10 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 	more_ctx c = { .under = under, .under_ctx = under_ctx, .picked = -1, .in_list = in_list };
 	const ms_lib *m = music();
 	const unsigned gen = g_mp4_gen;
-	int song = song_at(m, path);
+	int song;
 	const char *one;
 
-	if (!path || !path[0] || (song < 0 && !now) || strlen(path) >= sizeof c.path) {
-		uisound_play(DS_SOUND_DENY);
-		return MP4_BACK;
-	}
-	snprintf(c.path, sizeof c.path, "%s", path);
-	if (song >= 0) {
-		snprintf(c.title, sizeof c.title, "%s", m->songs[song].title);
-		if (!now) { c.id[c.n++] = MORE_NEXT; c.id[c.n++] = MORE_ADD; }
-		c.id[c.n++] = MORE_ADDTO;
-		c.id[c.n++] = MORE_FAV;
-		/* On a playlist's own page; the favorites' is Remove Favorite, above */
-		if (in_list && strcmp(in_list, PL_FAVORITES)) c.id[c.n++] = MORE_UNLIST;
-		if (artist_of_song(m, song) >= 0) c.id[c.n++] = MORE_ARTIST;
-		c.id[c.n++] = MORE_ALBUM;
-	} else {
-		/* The song that plays is from outside the library (Menu Music's):
-		 * how it plays, and nothing of a library's song */
-		snprintf(c.title, sizeof c.title, "%s", mp4c_now()->title);
-	}
-	if (now) c.id[c.n++] = MORE_MODE;
-	if (now) c.id[c.n++] = MORE_SLEEP;
+	if (!more_fill(&c, m, path, now)) { uisound_play(DS_SOUND_DENY); return MP4_BACK; }
 	c.st.accent = ZYPEROS_ACCENT;
 	c.st.fixed_w = menu_std_width(a);
 	c.st.backdrop = more_backdrop;
@@ -968,7 +978,15 @@ static void album_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *
 
 	if (al < 0 && m && c->n > 0) al = m->songs[c->songs[0]].album;
 	ui_lift(r, &cov, ZYPEROS_ACCENT, UI_LIFT_FOCUS_SMALL);
-	if (al >= 0) cover_in(a, al, COVER_PX, cov);
+	if (al >= 0) {
+		cover_in(a, al, COVER_PX, cov);
+	} else {
+		/* A list with no song yet has no cover to take: its mark on the
+		 * tile the playlists' rows have */
+		ui_round_rect(r, &cov, DS_RELATED, ui_col(theme()->raised, 255));
+		ui_glyph_draw(r, !strcmp(c->list, PL_FAVORITES) ? UI_GLYPH_HEART : UI_GLYPH_LIST, cov.x + cov.w / 2,
+		              cov.y + cov.h / 2, DS_ROWS_THUMB, UI_TEXT_DIM);
+	}
 	if (ui_text_width(meta, c->name) > cov.w) {
 		unsigned phase = mq_phase(MQ_HEAD, c->album, c->artist), next;
 
@@ -2303,17 +2321,108 @@ mp4_exit music_library(app *a, bool now)
 	return how;
 }
 
+/* ---- shots (--music PAGE [N [ROW]], tools/i18n-shots.py) ----------------------------- */
+
+/* --nowplaying ALBUM [TRACK [SECONDS]] with --music: that album's song as
+ * the one that plays, with no daemon */
+static void shot_playing(muq_mode mode)
+{
+	const ml_album *al;
+	const char **paths;
+	mu_now mn = { 0 };
+	int i, ar, t;
+
+	if (shot_np < 0 || shot_np >= g_mp4.nalbums) return;
+	al = &g_mp4.albums[shot_np];
+	if (al->n <= 0 || !(paths = calloc((size_t)al->n, sizeof *paths))) return;
+	t = shot_np_track < al->n ? shot_np_track : al->n - 1;
+	for (i = 0; i < al->n; i++) paths[i] = g_mp4.tracks[al->first + i].path;
+	ar = mp4_artist_of(shot_np);
+	mn.state = shot_np_paused ? MU_PAUSED : MU_PLAYING;
+	snprintf(mn.title, sizeof mn.title, "%s", g_mp4.tracks[al->first + t].name);
+	snprintf(mn.artist, sizeof mn.artist, "%s", g_mp4.artists[ar].name);
+	snprintf(mn.album, sizeof mn.album, "%s", al->name);
+	mn.at = shot_np_at;
+	mn.len = 236.0;
+	mp4c_shot_now(paths, al->n, t, mode, &mn);
+	free(paths);
+}
+
+/* A song's More over the first album's page: `kind` 0 a page's (the song
+ * under the cursor), 1 Now Playing's (the song that plays, its Mode
+ * `turn` % 4 and its Sleep Timer `turn` / 4), 2 a playlist page's */
+static void more_shot(app *a, int kind, int turn)
+{
+	const ms_lib *m = music();
+	more_ctx c = { .picked = -1, .in_list = kind == 2 ? "Road Trip" : NULL };
+	menu_row rows[MORE_IDS];
+	const char *heading = "";
+	const char *path = kind == 1 ? mp4c_track(mp4c_now()->index) : m && m->nsongs ? g_mp4.tracks[m->songs[m->order[0]].track].path : NULL;
+	int n;
+
+	if (kind == 1) slp_set(&g_sleep, (slp_kind)(turn / MUQ_MODES % SLP_KINDS), plat_now_ms());
+	if (!m || !more_fill(&c, m, path, kind == 1)) return;
+	n = more_build(&c, rows, MORE_IDS, &heading);
+	g_shot_row = 0;
+	music_album_page(a, 0);
+	ui_scrim(a->r, 0);
+	menu_draw(a, heading, rows, n, kind == 1 ? n - 1 : 0, menu_std_width(a), ZYPEROS_ACCENT);
+}
+
 void music_shot(app *a, const char *page, int arg, int row)
 {
+	static const str_id SAID[] = {
+		S_MP4_SAID_NEXT, S_MP4_SAID_ADDED, S_MP4_SAID_REMOVED, S_MP4_SAID_FAV, S_MP4_SAID_UNFAV,
+		S_MP4_SAID_LISTED, S_MP4_SAID_ALREADY, S_MP4_SAID_UNLISTED,
+	};
 	const ms_lib *m = music();
 
 	g_shot_row = row;
+	shot_playing(!strcmp(page, "more") && arg == 1 ? (muq_mode)(row % MUQ_MODES) : MUQ_IN_ORDER);
 	if (!strcmp(page, "library")) music_library(a, false);
 	else if (!strcmp(page, "artists")) artists_page(a);
 	else if (!strcmp(page, "songs")) all_songs_page(a);
 	else if (!strcmp(page, "playlists")) playlists_page(a);
 	else if (!strcmp(page, "lyrics")) music_lyrics(a);
+	else if (!strcmp(page, "upnext")) music_up_next(a);
 	else if (!strcmp(page, "artist") && m && arg < m->nartists) artist_page(a, arg);
 	else if (!strcmp(page, "album")) music_album_page(a, arg);
+	else if (!strcmp(page, "more")) more_shot(a, arg, row);
+	else if (!strcmp(page, "playlist") && m) {
+		/* A list ZyperOS keeps (0 the favorites ... 3 the most played), or
+		 * from 4 the card's own, by name */
+		static lists_ctx c;
+		mpage p = { .ctx = &c, .cursor = arg };
+		mp4_exit how;
+
+		lists_count(&p);
+		g_shot_row = 0;
+		if (arg < KL_KEPT + c.n) lists_accept(a, &p, &how);
+	} else if (!strcmp(page, "said") && arg >= 0 && arg < (int)(sizeof SAID / sizeof SAID[0])) {
+		/* What a key said, in its pill over an album's page */
+		char text[PL_NAME + 64];
+
+		snprintf(text, sizeof text, T(SAID[arg]), "Road Trip");
+		/* ...risen, and held (src/ds/pop.h takes the clock it is given) */
+		ds_pop_say(arg >= 3 && arg <= 4 ? UI_GLYPH_HEART : UI_GLYPH_LIST, text, plat_now_ms() - DS_MS_FADE_OUT);
+		g_shot_row = 0;
+		music_album_page(a, 0);
+	} else if (!strcmp(page, "search") && m && m->nsongs > 0) {
+		/* What Search found for words typed: the first album's songs */
+		album_ctx s = { .album = -1, .artist = -1 };
+		char heading[200];
+		int i, n = m->albums[0].n;
+
+		if ((s.songs = calloc((size_t)n + 1, sizeof *s.songs))) {
+			for (i = 0; i < n; i++) s.songs[i] = m->order[m->albums[0].first + i];
+			snprintf(s.name, sizeof s.name, "%s", "light");
+			snprintf(s.by, sizeof s.by, "%s", T(S_MP4_SEARCH_KIND));
+			album_set(&s, n);
+			snprintf(heading, sizeof heading, "%s / %s", T(S_SYSMENU_MP4_MUSIC), T(S_MP4_SEARCH));
+			g_shot_row = 0;
+			songs_page(a, &s, heading, 0);
+			free(s.songs);
+		}
+	}
 	g_shot_row = -1;
 }

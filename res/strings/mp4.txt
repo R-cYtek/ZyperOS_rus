@@ -762,7 +762,7 @@ note = A playlist ZyperOS keeps by itself: the songs put on the card last. Title
 en = Recently Added
 zh-Hans = 最近添加
 es = Añadido recientemente
-pt-BR = Adicionadas Recentemente
+pt-BR = Recém-adicionadas
 fr = Ajouts récents
 de = Zuletzt hinzugefügt
 ja = 最近追加した曲
@@ -1104,7 +1104,7 @@ pt-BR = Timer de Repouso
 fr = Minuteur de veille
 de = Sleep-Timer
 ja = スリープタイマー
-it = Timer di spegnimento
+it = Timer sonno
 vi = Hẹn giờ tắt
 ko = 취침 타이머
 

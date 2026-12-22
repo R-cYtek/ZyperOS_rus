@@ -77,6 +77,10 @@ void mp4c_names_by(void (*fn)(const char *track, char *artist, size_t an,
  * leaves no queue. */
 bool mp4c_hand_out(mp4hand *h);
 void mp4c_hand_in(const mp4hand *h);
+/* A shot's song, with no daemon: `paths` the queue in order, `index` the
+ * one that plays, `mode` what the mode row says, `now` what the daemon
+ * would have said. For --shot alone. */
+void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, const mu_now *now);
 
 /* Whether the file playing has a picture: MP4's video. */
 bool mp4c_video(void);

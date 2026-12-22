@@ -1091,6 +1091,25 @@ bool mp4c_length_take(char *dir, size_t dn, double *s)
 	return true;
 }
 
+void mp4c_shot_now(const char *const *paths, int n, int index, muq_mode mode, const mu_now *now)
+{
+	int i;
+
+	for (i = 0; i < g_qn; i++) free(g_q[i]);
+	free(g_q);
+	g_qn = 0;
+	if (!(g_q = calloc((size_t)(n > 0 ? n : 1), sizeof *g_q))) return;
+	for (i = 0; i < n; i++)
+		if ((g_q[g_qn] = strdup(paths[i]))) g_qn++;
+	muq_free(&g_order);
+	/* In order whatever `mode` says, so a shot is the same every time */
+	muq_init(&g_order, g_qn, index >= 0 && index < g_qn ? index : 0, MUQ_IN_ORDER, 1);
+	g_mode = mode;
+	g_now = *now;
+	g_now.index = g_order.pos;
+	g_now.count = g_qn;
+}
+
 const char *mp4c_track(int i)
 {
 	return i >= 0 && i < g_qn ? g_q[g_order.order[i]] : NULL;
