@@ -14,7 +14,7 @@ import { randomToken, sha256, currentPerson } from "./auth/session.js";
 import { gate } from "./auth/email.js";
 import { page, notFound } from "./pages/layout.js";
 import { zyper, zyperSide } from "./pages/zyper.js";
-import { giveTreat } from "./discord.js";
+import { giveTreat, makeTreat, treatRole } from "./discord.js";
 import { tr } from "./i18n.js";
 
 const COOKIE = "zb_tip", PATH = "/board/tips";
@@ -118,16 +118,17 @@ export async function thanksPage(req, env, url) {
     if (n >= 8) return plainThanks();
     return card(tr("Thank you"), html`${zyper()}<h1>${tr("One moment")}</h1><p class="sub">${tr("Your tip is on its way from Stripe.")}</p>`, "", 200, { refresh: `2; url=${PATH}/thanks?n=${n + 1}` });
   }
-  return tip.answered_at ? answeredPage(tip) : formPage(tip);
+  return tip.answered_at ? answeredPage(tip) : formPage(tip, { offer: await treatRole(env) });
 }
 
-// Asked to show with no name: the same form again, with what was typed
+// Asked to show with no name: the same form again, with what was typed. The
+// role is offered once it is made (the owner's page)
 const formPage = (tip, f = {}) => card(tr("Thank you"), html`${zyperSide("fly")}<h1>${tr("Thank you. Really.")}</h1><p class="sub">${tr("Your tip of {amount} arrived.", { amount: money(tip) })}</p>`, html`<form class="tipform" method="post" action="${PATH}/thanks">
 ${f.role !== undefined ? html`<p class="err" role="alert">${tr("Write a name to show your tip.")}</p>` : ""}
 <div class="field"><label for="tn">${tr("Your name or nickname")} <span class="opt">${tr("Optional")}</span></label><input id="tn" name="name" maxlength="${NAME_MAX}" autocomplete="off"></div>
 <div class="field"><label for="tw">${tr("A few words")} <span class="opt">${tr("Optional")}</span></label><input id="tw" name="words" maxlength="${WORDS_MAX}" autocomplete="off" value="${f.words || ""}"></div>
 <ul class="checks tipchecks"><li><input type="checkbox" id="ts" name="show" value="1"${f.role !== undefined ? " checked" : ""}><label for="ts">${tr("Show my name, my words and {amount} on the tip page", { amount: money(tip) })}</label></li>
-<li><input type="checkbox" id="tr" name="role" value="1"${f.role ? " checked" : ""}><label for="tr">${tr("Give me the Treat Giver role on Discord")}</label></li></ul>
+${f.offer ? html`<li><input type="checkbox" id="tr" name="role" value="1"${f.role ? " checked" : ""}><label for="tr">${tr("Give me the Treat Giver role on Discord")}</label></li>` : ""}</ul>
 <button class="btn pri full">${tr("Send")}</button>
 <p class="small">${tr("Leave both unchecked and your tip stays private.")}</p></form>`);
 
@@ -138,7 +139,7 @@ export async function sendThanks(req, env) {
   const f = await req.formData().catch(() => null);
   if (!f) return redirect(`${PATH}/thanks`);
   const name = clean(f.get("name"), NAME_MAX), show = f.get("show") === "1", role = f.get("role") === "1";
-  if (show && !name && !tip.answered_at) return formPage(tip, { words: clean(f.get("words"), WORDS_MAX), role });
+  if (show && !name && !tip.answered_at) return formPage(tip, { words: clean(f.get("words"), WORDS_MAX), role, offer: await treatRole(env) });
   await env.DB.prepare("UPDATE tips SET answered_at = ?, name = ?, words = ?, state = ?, want_role = ? WHERE id = ? AND answered_at IS NULL")
     .bind(now(), show ? name : null, show ? clean(f.get("words"), WORDS_MAX) || null : null, show ? "asked" : "private", role ? 1 : 0, tip.id).run();
   return redirect(role ? `${PATH}/role` : `${PATH}/thanks`);
@@ -188,6 +189,9 @@ export async function ownerPage(req, env) {
 <p class="sub">${all.n} tips, ${all.m || 0} of them monthly. ${shown} can show${shown < SHOW_FROM ? `; the list appears on the site at ${SHOW_FROM}` : ""}. Only you see this page.</p>
 <ul class="minis">${rows.map(r => html`<li class="tiprow"><span><b>${r.name}</b> · ${money(r)}${r.monthly ? " a month" : ""}${r.day_known ? ` · ${new Date(r.paid_at).toISOString().slice(0, 10)}` : ""}${r.words ? html`<br>${r.words}` : ""}</span>
 ${r.state === "shown" ? act(r, "hidden", "Hide") : html`${act(r, "shown", "Show it", "pri")}${r.state === "asked" ? act(r, "hidden", "Do not show") : ""}`}</li>`)}</ul>
+<h2>Set up</h2><p class="small">Stripe: ${env.STRIPE_WEBHOOK_SECRET ? "its messages are checked with the secret set here." : "no secret is set yet (STRIPE_WEBHOOK_SECRET), so no tip arrives."}</p>
+<p class="small">Discord: ${await treatRole(env) ? "the Treat Giver role is made, and the thank-you page offers it." : "the Treat Giver role is not made yet, so the thank-you page does not offer it."}</p>
+<form method="post" action="/board/inbox/tips/role"><button class="btn small">${await treatRole(env) ? "Check the role" : "Make the role"}</button></form>
 <h2>Add an older tip</h2><p class="small">Only after the person agreed to show their name and the amount.</p>
 <form class="tipform" method="post" action="/board/inbox/tips"><div class="field"><label for="n">Name</label><input id="n" name="name" maxlength="${NAME_MAX}" required></div>
 <div class="field"><label for="a">Amount</label><input id="a" name="amount" type="number" min="1" max="10000" step="0.01" required></div>
@@ -203,6 +207,12 @@ export async function ownerAnswer(req, env, id) {
   const to = String((await req.formData()).get("to"));
   // A private tip stays private: only one whose person asked can move
   if (["shown", "hidden"].includes(to)) await env.DB.prepare("UPDATE tips SET state = ? WHERE id = ? AND state != 'private'").bind(to, id).run();
+  return redirect("/board/inbox/tips");
+}
+
+export async function ownerRole(req, env) {
+  if (!isOwner(await currentPerson(req, env), env)) return notFound();
+  await makeTreat(env);
   return redirect("/board/inbox/tips");
 }
 

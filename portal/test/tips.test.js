@@ -13,7 +13,7 @@ const T = "/board/tips/thanks", ROLE = "/board/tips/role";
 let given, taken, member;
 beforeEach(async () => {
   await wipe(); given = []; taken = []; member = true;
-  await putSetting(env.DB, "discord_roles", JSON.stringify({ treat: "TREAT" }));
+  await putSetting(env.DB, "discord_treat", JSON.stringify("TREAT"));
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
     if (init.method === "PUT") { if (member === "down") return new Response(null, { status: 500 });
       if (!member) return Response.json({ code: 10007 }, { status: 404 });
@@ -192,6 +192,27 @@ describe("the role", () => {
     member = true;
     await call(ROLE, { cookie: `${c}; ${b.cookie}` });
     expect(given).toHaveLength(1);
+  });
+});
+
+describe("the role is made by the owner, and offered from then on", () => {
+  it("makes that one role and no rank, once", async () => {
+    await env.DB.prepare("DELETE FROM settings WHERE key = 'discord_treat'").run();
+    const b = await browser(); await paid({ client_reference_id: b.ref });
+    expect(await (await call(T, { cookie: b.cookie })).text()).not.toContain('name="role"');
+    let made = [];
+    globalThis.fetch.mockImplementation(async (url, init = {}) => {
+      if (init.method === "POST") { const r = { id: "NEW", ...JSON.parse(init.body) }; made.push(r); return Response.json(r); }
+      return Response.json([{ id: "G", name: "@everyone" }, ...made]);
+    });
+    const [other] = await signedIn("dev", { github: "dev", maint: true }), [owner] = await signedIn("tarikbc", { github: "tarikbc", maint: true });
+    expect((await call("/board/inbox/tips/role", { method: "POST", cookie: other })).status).toBe(404);
+    expect(made).toEqual([]);
+    expect(await (await call("/board/inbox/tips", { cookie: owner })).text()).toContain("Make the role");
+    for (let i = 0; i < 2; i++) await call("/board/inbox/tips/role", { method: "POST", cookie: owner });
+    expect(made.map(r => [r.name, r.permissions])).toEqual([["Treat Giver", "0"]]);
+    expect(await env.DB.prepare("SELECT 1 FROM settings WHERE key = 'discord_roles'").first()).toBeNull();
+    expect(await (await call(T, { cookie: b.cookie })).text()).toContain('name="role"');
   });
 });
 

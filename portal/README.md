@@ -96,8 +96,9 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
    `project=zyperos-tip` (other payments are passed over) and goes to
    `https://zyperos.com/board/tips/thanks` after the payment, with nothing in
    the address: the thank-you page opens by a cookie of the browser that paid.
-   `/board/discord` makes the Treat Giver role. The repository's owner says
-   yes to each name at `/board/inbox/tips`.
+   The repository's owner says yes to each name at `/board/inbox/tips`, and
+   makes the Treat Giver role there: that role alone, no rank. The thank-you
+   page offers the role from then on.
 
 `sh tools/set-secrets.sh dev` (or `prod`) asks for each one in turn, makes the webhook secret and the import token by itself, and puts the webhook secret on the clipboard for GitHub's form. By hand, each secret, typed at the prompt (add `-c wrangler.dev.toml` for the try-out):
 

@@ -36,7 +36,7 @@ const discordId = async (db, personId) => { const r = await db.prepare("SELECT p
 // A person's name in Zyper's words: plain text, never a ping or a link
 export const safe = s => String(s).replace(/[\\*_~`|>[\]()#]/g, c => "\\" + c).replace(/@/g, "@​").replace(/:\/\//g, ":​//");
 
-// Once, by a maintainer: the four rank roles, the season role and the tips' role
+// Once, by a maintainer: the four rank roles and the season role
 export async function makeRoles(env) {
   if (!ready(env)) return null;
   const g = env.DISCORD_GUILD_ID;
@@ -49,24 +49,36 @@ export async function makeRoles(env) {
     map[name] = byName[name] || (await api(env, "POST", `/guilds/${g}/roles`, { name, color, hoist: true, mentionable: false, permissions: "0" }) || {}).id;
   }
   if (!(map.season && ids.has(map.season))) map.season = byName[SEASON[0]] || (await api(env, "POST", `/guilds/${g}/roles`, { name: SEASON[0], color: SEASON[1], hoist: false, mentionable: false, permissions: "0" }) || {}).id;
-  if (!(map.treat && ids.has(map.treat))) map.treat = byName[TREAT[0]] || (await api(env, "POST", `/guilds/${g}/roles`, { name: TREAT[0], color: TREAT[1], hoist: false, mentionable: false, permissions: "0" }) || {}).id;
   await putSetting(env.DB, "discord_roles", map);
   return map;
+}
+
+// The tips' role alone, from the owner's tips page: the ranks start on their own day
+export const treatRole = env => ready(env) ? getSetting(env.DB, "discord_treat") : null;
+export async function makeTreat(env) {
+  if (!ready(env)) return null;
+  const g = env.DISCORD_GUILD_ID, have = await api(env, "GET", `/guilds/${g}/roles`);
+  if (!have) return null;
+  const kept = await treatRole(env), named = have.find(r => r.name === TREAT[0]);
+  if (kept && have.some(r => r.id === kept)) return kept;
+  const id = named ? named.id : (await api(env, "POST", `/guilds/${g}/roles`, { name: TREAT[0], color: TREAT[1], hoist: false, mentionable: false, permissions: "0" }) || {}).id;
+  if (id) await putSetting(env.DB, "discord_treat", id);
+  return id || null;
 }
 
 // The person's rank role, and only it; none at all when blocked or deleted
 export async function syncRole(env, ctx, personId) {
   if (!ready(env)) return;
   const db = env.DB, g = env.DISCORD_GUILD_ID;
-  const map = await getSetting(db, "discord_roles");
+  const map = (await getSetting(db, "discord_roles")) || {}, treat = await treatRole(env);
   const did = await discordId(db, personId);
-  if (!map || !did) return;
+  if (!(Object.keys(map).length || treat) || !did) return;
   const p = await db.prepare("SELECT blocked, deleted_at, rank_role FROM people WHERE id = ?").bind(personId).first();
   const member = await api(env, "GET", `/guilds/${g}/members/${did}`);
   if (!member || !p) return;
   const gone = p.blocked || p.deleted_at;
   const want = !gone && map[p.rank_role] ? map[p.rank_role] : null;
-  const ours = ROLES.map(([n]) => map[n]).filter(Boolean).concat(gone ? [map.season, map.treat].filter(Boolean) : []);
+  const ours = ROLES.map(([n]) => map[n]).filter(Boolean).concat(gone ? [map.season, treat].filter(Boolean) : []);
   for (const id of ours) if (id !== want && member.roles.includes(id)) await api(env, "DELETE", `/guilds/${g}/members/${did}/roles/${id}`);
   if (want && !member.roles.includes(want)) await api(env, "PUT", `/guilds/${g}/members/${did}/roles/${want}`);
 }
@@ -75,10 +87,10 @@ export async function syncRole(env, ctx, personId) {
 // server), or "later" for everything else, which proves nothing either way
 export async function giveTreat(env, personId) {
   if (!ready(env)) return "later";
-  const map = await getSetting(env.DB, "discord_roles"), did = await discordId(env.DB, personId);
+  const role = await treatRole(env), did = await discordId(env.DB, personId);
   const p = await env.DB.prepare("SELECT blocked, deleted_at FROM people WHERE id = ?").bind(personId).first();
-  if (!map || !map.treat || !did || !p || p.blocked || p.deleted_at) return "later";
-  const r = await ask(env, "PUT", `/guilds/${env.DISCORD_GUILD_ID}/members/${did}/roles/${map.treat}`);
+  if (!role || !did || !p || p.blocked || p.deleted_at) return "later";
+  const r = await ask(env, "PUT", `/guilds/${env.DISCORD_GUILD_ID}/members/${did}/roles/${role}`);
   if (r && r.ok) return "given";
   // 10007 is Unknown Member; a 404 for a deleted role is not the person's
   const e = r && r.status === 404 ? await r.json().catch(() => null) : null;

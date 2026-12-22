@@ -64,6 +64,7 @@ const ROUTES = [
   ["GET", /^\/board\/tips\/role$/, (req, env) => tips.rolePage(req, env)],
   ["GET", /^\/board\/inbox\/tips$/, (req, env) => tips.ownerPage(req, env)],
   ["POST", /^\/board\/inbox\/tips$/, (req, env) => tips.ownerAdd(req, env)],
+  ["POST", /^\/board\/inbox\/tips\/role$/, (req, env) => tips.ownerRole(req, env)],
   ["POST", /^\/board\/inbox\/tips\/(\d+)$/, (req, env, ctx, m) => tips.ownerAnswer(req, env, Number(m[0]))],
   ["GET", /^\/board\/?$/, (req, env, ctx, m, url) => boardPage(req, env, url)],
   ["GET", /^\/board\/new$/, (req, env, ctx, m, url) => newPage(req, env, url)],
