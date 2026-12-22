@@ -3572,7 +3572,13 @@ boot:
 # folder and compared, a PNG by its pixels (design/tools/gendrift.py). Both draw the
 # same bytes run after run; the first start's line is text, and these pictures
 # are what a Pillow with Raqm draws, the one PYIMG picks first. Not in CHECKS.
-.PHONY: check-genloading check-genfirststart check-genhudglyphs check-genclosed
+.PHONY: check-genloading check-genfirststart check-genhudglyphs check-genclosed check-genzyperside
+# Zyper from the side for the web (design/illustrations/zyper-side/) as
+# src/zyperbody.c draws him, by design/tools/genzyperside.py
+check-genzyperside:
+	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genzyperside: needs Pillow; set PYIMG" >&2; exit 1; }; \
+	"$$py" -B design/tools/genzyperside.py --check
+
 # The FPS readout's glyphs (src/hudglyphs.h and Diatom's copy) as
 # design/tools/genhudglyphs.py draws them, with the Pillow they were drawn with
 check-genhudglyphs:
