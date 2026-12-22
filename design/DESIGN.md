@@ -2434,7 +2434,7 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Go Back | B | the game shrinks back to its card | B |
 | See the Details | X | the card turns into the details, the info screen in small: the game's name over a rule, Synopsis in focus, Year, and Favorite Off with Y's glyph | X |
 | Keep a Favorite | Y | in those details Favorite turns from Off to On, the row's own Y pressing with the glyph; the line says Y does it in the details | Y |
-| Settings | MENU | a menu panel opens over the shelf; "MENU+L1 takes a screenshot." under the line | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen |
+| Settings | MENU | a menu panel opens over the shelf; "MENU+L1 takes a screenshot." under the line | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen. After 5 s with neither, R3 or SELECT held, which the note then offers (below) |
 | Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; MENU or B closes it again (back), and so does 3 s with no X, the lesson starting over at MENU; X first is "That's X. Press MENU first." |
 | Lock the Screen | MENU, a plus and L2 (the lock's button as Hotkeys has it), both lit on the handheld | the shelf goes dark at the chord and the lock's panel shows in small (the padlock and its lines), then the shelf comes back; "On every screen, in a game too." under the line | the chord, which the tutorial takes in place of the lock: the stage goes dark with the lock's panel and stays so for the next lesson; the handheld is never locked. MENU alone is "Hold MENU, then press L2.", L2 alone "That's L2. Hold MENU too." |
 | Unlock the Screen | SELECT, a plus and START, both lit on the handheld | on the stage the lock left, SELECT and START held fill a stand-in of the unlock's pill at the stage's top (11.6, at 0.8, as Volume's stand-in bar), its padlock opening as it is full, and the shelf comes back; the line is "Hold SELECT and START 2 s to unlock." (Hold to Unlock's seconds, "0.5" or "0,5" as the language writes) | SELECT and START held together for Hold to Unlock's time, the pill filling as they are held and gone when one is let go; START skips nothing in this step, and "START: Skip" is not drawn |
@@ -2473,6 +2473,33 @@ Now the screenshot, taken while the tutorial runs, is counted for it
 (`mk_tour_shots`) and is Settings' press as MENU alone is; in any other step
 it is nothing, never a wrong press. `check-tour-chords` presses both chords
 through the tutorial on every handheld in desk mode.)*
+
+*(2026-12-22: an R36S clone may have no FN, though the R36S it runs as
+prints one, and nothing it sends says so. Its player stood at Settings with
+START the only way on, and no way to open MENU after it.)* So Settings, where
+the profile prints a MENU key and MENU is that key, offers another button
+once it has waited 5 s with no MENU pressed (`TOUR_OTHER_MS`):
+
+- its note becomes "No FN button? Press R3, or hold SELECT.", in **text**,
+  coming in in **move**; "No MENU button? Hold SELECT." where the handheld
+  has no stick to press. The choices are the MENU Button's (11.61), from the
+  profile, never a list of handhelds;
+- on the handheld the offered buttons and MENU's key are lit in turn, 2 s
+  each, changing in **quick**, and never together, as SELECT's ring lies over
+  FN's; the view stays MENU's;
+- R3 pressed lands it. SELECT held is MENU while the offer is up, the real
+  hold with its pill (11.6), and lands it as it is let go; let go too soon it
+  is no wrong press, as the pill showed how far it got. Before the offer both
+  are wrong presses, as in every lesson, so a player whose key is there is
+  not led off it;
+- the button that landed it is the unit's MENU Button from then on, and the
+  unit is one with no MENU key (11.61): the glyph, the line and the handheld
+  change to it in the reward, and the lessons after it name it ("In a game,
+  press R3, then X.");
+- MENU's own key pressed takes the offer down and lands the lesson as ever.
+
+`check-tour` holds the rule, `check-tour-chords` walks it in desk mode with
+R3 and with SELECT held.
 
 *(2026-11-28, the R36S test of 1.1.1-test.3: Move Around took UP, DOWN, L1
 and R1 as moves, where its little shelf goes left and right; LEFT and RIGHT
@@ -9740,6 +9767,15 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   a handheld with no MENU key and two sticks, R3 (first), L3 and Hold SELECT.
 - **The handheld's own key stays MENU** whatever the choice: it has no other
   use, and no choice leaves a player with no MENU.
+- **A unit without the key its profile prints** (an R36S clone with no FN)
+  is told by the tutorial, where its player answers Settings with another
+  button (11.10). Kept as `menubutton.nokey` in the device's database, it
+  makes every answer here that of a handheld that prints no MENU key: its own
+  key is no choice, and MENU is drawn and named as the button chosen, which
+  is always kept as its word, so portkeys and Diatom need not know. The key
+  pressed once, ever, says it is there after all: the fact goes, MENU is
+  drawn as the key again, and the button chosen stays the MENU Button beside
+  it.
 - **R3 or L3** is MENU's alone, on every screen, in a game and over a
   program: MENU held while it is, its press as it is let go, MENU's chords
   under it (R3+L1 the screenshot, R3+L2 the lock, R3+VOL the backlight where
@@ -9764,8 +9800,8 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   aside, which a hand holds to play. The capture screen of the hotkeys reads
   SELECT as their holder, however long.
 - **MENU is drawn as the handheld's own key** wherever the launcher names
-  MENU, as that key opens it whatever the choice; on a handheld with none,
-  as the MENU Button: hints, the tutorial's lessons and its drawing (the key
+  MENU, as that key opens it whatever the choice; on a handheld with none, or a
+  unit without it, as the MENU Button: hints, the tutorial's lessons and its drawing (the key
   lit), the chords' rows ("R3+L1"), the words ("Press R3 for settings",
   "Hold SELECT for settings, anywhere."). The row's value is always the
   button chosen.

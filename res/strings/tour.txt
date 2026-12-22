@@ -237,6 +237,32 @@ it = %s fa uno screenshot, anche in gioco.
 vi = %s để chụp màn hình, cả trong trò chơi.
 ko = %s로 스크린샷을 찍어요. 게임 중에도 돼요.
 
+[tour.menu.other]
+note = The MENU lesson's note after five seconds with no MENU pressed, in place of tour.menu.note, for a handheld that has no MENU key although others like it do. The first %s is that key as printed (FN), the second a stick's press (R3 or L3); SELECT is as printed. Keep it about as long as English's.
+en = No %s button? Press %s, or hold SELECT.
+zh-Hans = 没有 %s 键？按 %s，或长按 SELECT。
+es = ¿Sin botón %s? Presiona %s o mantén SELECT.
+pt-BR = Sem botão %s? Aperte %s ou segure SELECT.
+fr = Sans %s\u00a0? Appuyez sur %s ou maintenez SELECT.
+de = Keine %s-Taste? Drücke %s oder halte SELECT.
+ja = %s がない？ %s を押すか SELECT 長押し。
+it = Nessun tasto %s? Premi %s o tieni SELECT.
+vi = Không có nút %s? Nhấn %s hoặc giữ SELECT.
+ko = %s 버튼이 없나요? %s 누르기 또는 SELECT 길게.
+
+[tour.menu.other_hold]
+note = As tour.menu.other, on a handheld with no stick to press: SELECT held is the one other way. %s is the MENU key as printed (MENU).
+en = No %s button? Hold SELECT.
+zh-Hans = 没有 %s 键？长按 SELECT。
+es = ¿Sin botón %s? Mantén SELECT.
+pt-BR = Sem botão %s? Segure SELECT.
+fr = Sans %s\u00a0? Maintenez SELECT.
+de = Keine %s-Taste? Halte SELECT.
+ja = %s がない？ SELECT 長押し。
+it = Nessun tasto %s? Tieni SELECT.
+vi = Không có nút %s? Giữ SELECT.
+ko = %s 버튼이 없나요? SELECT 길게.
+
 [tour.quit.title]
 note = The lesson after Settings: leaving a game, MENU and then X (the in-game menu's Quit, whose X does it from anywhere on the menu). Short, as the other lessons' titles.
 en = Leave a Game

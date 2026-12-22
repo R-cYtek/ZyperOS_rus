@@ -1124,6 +1124,9 @@ static bool tour_has(const tour *t, float op)
 	return tourdev_shown(t) && op > 0.004f;
 }
 
+/* How long Settings' other buttons are lit, and then MENU's key */
+#define OTHER_LIT_MS 2000
+
 /* The tutorial's pose for `t` at `now`, at `op`: `t`'s model turned to the
  * view its lesson's keys ask for (lesson_view) */
 static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
@@ -1177,6 +1180,22 @@ static void tourdev_pose(const tour *t, uint32_t now, float op, td_pose *out)
 
 			if (mp > out->press[i]) out->press[i] = mp;
 		}
+	}
+	/* Settings' other buttons, once they are offered, take turns with
+	 * MENU's key: theirs lit, then its, each for OTHER_LIT_MS and changing
+	 * in quick, so a player with no such key sees where they are and one
+	 * who has it still sees where it is. Never lit together, as SELECT's
+	 * ring lies over MENU's where the two are neighbours. The view stays
+	 * MENU's */
+	if (tour_other_up(t, now)) {
+		const int ms = ((int32_t)(now - t->step_at) - TOUR_OTHER_MS) % (2 * OTHER_LIT_MS);
+		const float k = ds_out(clampf((float)(ms % OTHER_LIT_MS) / DS_MS_QUICK, 0.0f, 1.0f));
+		const float on = ms < OTHER_LIT_MS ? k : 1.0f - k;
+
+		out->on[TD_MENU] *= 1.0f - on;
+		out->on[TD_SELECT] = on;
+		if (t->other_stick == TK_R3 || t->other_stick == TK_L3)
+			out->on[t->other_stick == TK_R3 ? TD_R3 : TD_L3] = on;
 	}
 	/* An arm's press shows only on the lit d-pad (dpad) */
 	for (i = 0; i < 4 && out->on[TD_DPAD] > 0.0f; i++)

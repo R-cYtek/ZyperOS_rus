@@ -2318,6 +2318,10 @@ for _name, _flags in (("portload-later-hold", ["--portload-later", "--portload",
     EXTRA[_name] = ("portdocs", "PRT", _flags + ["--menu-button", "select"])
 EXTRA["tour-menu-hold"] = ("demo", "PS1", ["--tour", "menu", "2000", "--menu-button", "select"])
 EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-button", "select"])
+# Settings left waiting five seconds: another button, for a unit with no MENU
+# key, and the lesson after it on one
+EXTRA["tour-menu-other"] = ("demo", "PS1", ["--tour", "menu", "6000"])
+EXTRA["tour-quit-nokey"] = ("demo", "PS1", ["--tour", "quit", "1900", "--no-menu-key"])
 
 # A game's loading picture (src/loadstate.c, DESIGN.md 11.73): a start's, the
 # cover zoomed in, at each of its three lines (a zip unpacking, its bar part

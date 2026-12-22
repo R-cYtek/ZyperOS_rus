@@ -1552,7 +1552,6 @@ static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	const tour_info *st = tour_step_info(t->step);
 	const float fade_in = tour_ease(TC_OUT, now, t->step_at, DS_MS_MOVE);
 	const int in_step = since(now, t->step_at);
-	const char *note;
 	/* The handheld's column at the left, on the Pixel 2, and the lesson
 	 * block moved right for it: everything to Zyper's corner is drawn from
 	 * g_ox = lx (src/tourdevice.h). On a wider canvas the column takes the
@@ -1596,8 +1595,14 @@ static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	lesson_words(r, UI_F_TITLE, st->title, TITLE_Y, th->text);
 	lesson_words(r, UI_F_META, t->bright == DEV_BRIGHT_MENU_VOL && st->line_fn ? st->line_fn : st->line, LINE_Y,
 	             th->text_soft);
-	note = t->done && st->note_done ? st->note_done : st->note;
-	lesson_note(r, t, now, note, th->text_dim);
+	/* Settings' offer of another button comes in where the note was, in
+	 * text: it is the way on for a unit with no MENU key */
+	if (tour_other_up(t, now)) {
+		g_op = tour_ease(TC_OUT, now, t->step_at + TOUR_OTHER_MS, DS_MS_MOVE);
+		lesson_note(r, t, now, tour_note(t, now), th->text);
+	} else {
+		lesson_note(r, t, now, tour_note(t, now), th->text_dim);
+	}
 	g_op = 1.0f;
 	/* Zyper's corner, his bubble and "START: skip" stay where they are */
 	step_corner(r, t, now, hk);

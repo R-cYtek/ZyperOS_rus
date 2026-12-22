@@ -294,6 +294,18 @@ const tour_info *tour_step_info(tour_step s)
 	return &info[s];
 }
 
+const char *tour_note(const tour *t, uint32_t now)
+{
+	static char note[200];
+	const tour_info *st = tour_step_info(t->step);
+
+	if (t->done && st->note_done) return st->note_done;
+	if (!tour_other_up(t, now)) return st->note;
+	if (t->other_stick == TK_KEYS) snprintf(note, sizeof note, T(S_TOUR_MENU_OTHER_HOLD), g_menu_word);
+	else snprintf(note, sizeof note, T(S_TOUR_MENU_OTHER), g_menu_word, key_said(t->other_stick));
+	return note;
+}
+
 void tour_menu_keys(in_button shot, in_button lock, const char *shot_said, const char *lock_said)
 {
 	g_mk_key[0] = shot;
@@ -897,6 +909,27 @@ void tour_set_sticks(tour *t, bool has)
 	t->sticks = has;
 }
 
+void tour_set_other(tour *t, bool offers, in_button stick)
+{
+	t->other = offers;
+	t->other_stick = stick == IN_R3 || stick == IN_L3 ? tour_key_of(stick) : TK_KEYS;
+}
+
+void tour_own_menu(tour *t)
+{
+	t->other = false;
+}
+
+bool tour_other_up(const tour *t, uint32_t now)
+{
+	return t->other && t->step == TOUR_MENU && !t->done && !t->over && since(now, t->step_at) >= TOUR_OTHER_MS;
+}
+
+in_button tour_other(const tour *t)
+{
+	return t->other_took;
+}
+
 void tour_sticks_at(tour *t, int stage, int stick)
 {
 	t->sticks_stage = g_sticks_stage = stage;
@@ -923,6 +956,8 @@ void tour_start(tour *t, uint32_t now, const dev_chords *c, const td_model *mode
 	t->bright = c->bright;
 	t->menu_release = c->menu_on_release;
 	t->model = model;
+	t->other_stick = TK_KEYS;
+	t->other_took = IN_NONE;
 	zr_init(&t->zy, now, ZYPER_SEED);
 	t->rise = (tour_rise){ 1.0f, 1.0f, now, 0, TC_OUT };
 	enter(t, TOUR_LANG, now);
@@ -1046,6 +1081,19 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 	int in_step = since(now, t->step_at);
 
 	if (k < 0 || k >= TK_KEYS || t->over) return TOUR_QUIET;
+
+	/* Settings with its other buttons offered: the stick's press is one,
+	 * and MENU is the other, as SELECT held is MENU while they are (its own
+	 * key would have taken the offer down: tour_own_menu), a chord of it
+	 * too. SELECT let go too soon is no wrong press: it is what was asked,
+	 * and the pill showed how far it got. */
+	if (tour_other_up(t, now)) {
+		if (k == TK_SELECT) return TOUR_QUIET;
+		if (k == t->other_stick || k == TK_MENU || k == TK_SHOT) {
+			t->other_took = k != t->other_stick ? IN_SELECT : k == TK_L3 ? IN_L3 : IN_R3;
+			return landed(t, now);
+		}
+	}
 
 	/* The levels' keys keep working in every step, as on every screen; the
 	 * caller has turned the level already. */

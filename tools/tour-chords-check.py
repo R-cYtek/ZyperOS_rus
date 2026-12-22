@@ -10,11 +10,18 @@ saved on the card and the step lands, as MENU alone does (the Brick test of
 1.1.1-rc.3: the shot was taken and the tutorial stayed on Settings, as a
 chord leaves no MENU press of its own). MENU alone still lands it. Lock the
 Screen's MENU+L2 is its press and locks only the stage, and SELECT+START
-held opens it. build-native/zyperos must be built (make native)."""
+held opens it.
+
+And Settings on a unit without the MENU key its handheld prints (an R36S clone
+with no FN): left waiting five seconds it offers the stick's press, where the
+handheld has one, and SELECT held. Either lands it, is kept, and opens MENU in
+the lessons after it; the key itself pressed later takes the fact back and
+leaves the button chosen. build-native/zyperos must be built (make native)."""
 import json
 import os
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -78,21 +85,73 @@ def chord(sock, key):
     ask(sock, 'release menu')
 
 
-def run(device, tmp, menu_alone):
+def kept(base, key):
+    """`key` in the device's database, None for none"""
+    got = [v for f in (base / 'userdata').rglob('*.db') for v in settings(f, key)]
+    return got[0] if got else None
+
+
+def settings(path, key):
+    try:
+        with sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=5) as c:
+            return [str(v) for (v,) in c.execute('SELECT value FROM settings WHERE key=?', (key,))]
+    except sqlite3.Error:
+        return []
+
+
+def no_menu_key(check, sock, said, to, base, stick):
+    """Settings waiting, and answered with R3 (`stick`) or SELECT held"""
+    offer = 'tour: another button offered for MENU'
+    if not check(until(lambda: said(offer), bool, 12.0), 'left waiting, Settings offers another button'):
+        return
+    time.sleep(0.3)
+
+    def menu():
+        if stick:
+            ask(sock, 'tap r3 40')
+        else:
+            ask(sock, 'press select')
+            time.sleep(1.4)
+            ask(sock, 'release select')
+
+    if not stick:
+        ask(sock, 'tap select 40')
+        time.sleep(0.5)
+        check(to('menu', 0.1) == 'menu' and said('menu: SELECT held as MENU, its pill up'),
+              'SELECT let go too soon: its pill, and Settings still waiting')
+    menu()
+    how = 'R3' if stick else 'SELECT held'
+    word = 'r3' if stick else 'select'
+    check(to('quit') == 'quit', f'{how} lands Settings')
+    check(until(lambda: kept(base, 'menubutton'), lambda v: v == word) == word and
+          kept(base, 'menubutton.nokey') == '1', f'and is kept as the MENU Button of a unit with no MENU key '
+          f'({kept(base, "menubutton")}, {kept(base, "menubutton.nokey")})')
+    time.sleep(0.4)
+    menu()
+    time.sleep(0.4)
+    ask(sock, 'tap x 40')
+    check(to('lock') == 'lock', f'Leave a Game: {how}, then X')
+    ask(sock, 'tap menu 40')
+    check(until(lambda: kept(base, 'menubutton.nokey'), lambda v: v is None) is None and
+          kept(base, 'menubutton') == word, f'its MENU key pressed after all: the fact goes, {how} stays')
+
+
+def run(device, tmp, how):
     """The tutorial on `device` from its start to Select, its results as
-    (ok, what) pairs. `menu_alone`: Settings landed with MENU alone, not
-    with its screenshot's chord."""
+    (ok, what) pairs. `how` Settings is landed: 'chord', its screenshot's;
+    'menu', MENU alone; 'stick' or 'select', as on a unit with no MENU key."""
     res = []
 
     def check(ok, what):
         res.append((bool(ok), f'{device}: {what}'))
+        return bool(ok)
 
-    base = tmp / f'{device}-{"menu" if menu_alone else "chord"}'
+    base = tmp / f'{device}-{how}'
     env = card(base)
     subprocess.run([str(BINARY), '--set', 'tour.done=0'], env=env, check=True, stdout=subprocess.DEVNULL)
     # The whole id: two handhelds share a start (r36s, r36splus), and their
     # runs go at once
-    sock = Path(tempfile.gettempdir()) / f'zyperos-tchk-{os.getpid()}-{device}{int(menu_alone)}.sock'
+    sock = Path(tempfile.gettempdir()) / f'zyperos-tchk-{os.getpid()}-{device}{how[:2]}.sock'
     if sock.exists():
         sock.unlink()
     (tmp / f'{base.name}-flags').mkdir()
@@ -129,7 +188,10 @@ def run(device, tmp, menu_alone):
             time.sleep(0.35)
         check(step() == 'menu', f'pressed through to Settings ({step()})')
         time.sleep(0.4)
-        if menu_alone:
+        if how in ('stick', 'select'):
+            no_menu_key(check, sock, lambda w: w in logfile.read_text(), to, base, how == 'stick')
+            return res, logfile.read_text()
+        if how == 'menu':
             ask(sock, 'tap menu 40')
             check(to('quit') == 'quit', f'MENU alone lands Settings ({step()})')
             check(not shots.is_dir() or not list(shots.glob('*.png')), 'and takes no screenshot')
@@ -182,7 +244,10 @@ def main():
         print('check-tour-chords: build-native/zyperos missing (make native)')
         return 1
     tmp = Path(tempfile.mkdtemp(prefix='zyperos-tchk-'))
-    runs = [(d, False) for d in DEVICES] + [('brick', True)]
+    # A handheld with a stick to press and one with none, for a unit with no
+    # MENU key: the rule is src/menubutton.h's, on every one in its own check
+    runs = [(d, 'chord') for d in DEVICES] + [('brick', 'menu'), ('r36s', 'stick'), ('r36s', 'select'),
+                                              ('pixel2', 'select')]
     fails = 0
     try:
         with ThreadPoolExecutor(max_workers=len(runs)) as ex:

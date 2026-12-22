@@ -270,6 +270,18 @@ in_button tour_menu_key(int i);
  * the caller says */
 void tour_lock_hold(unsigned ms);
 
+/* Settings on a unit with no MENU key (2026-12-22). An R36S clone may have no
+ * FN though the R36S prints one, and nothing it sends says so: its player had
+ * no way on from this lesson but START, and no way to open MENU after it. So
+ * where the profile prints a MENU key and MENU is that key, the lesson offers
+ * another button once it has waited this long with no MENU pressed: its note
+ * asks for the stick's press, where the handheld has one, or SELECT held.
+ * Either lands the lesson, and is the unit's MENU Button from then on
+ * (src/menubutton.h's mb_no_key, the caller's to keep). Until the offer both
+ * are wrong presses, as in any lesson, so a player whose key is there is not
+ * led off it. */
+#define TOUR_OTHER_MS 5000
+
 /* The little shelf on the stage: five systems by their systems.cfg names
  * and accents, the third (SNES) the one in focus, which opens. Content, not
  * chrome, so each is that system's own color; tools/tour-check.c holds the
@@ -355,6 +367,12 @@ typedef struct {
 	 * the stick measured, 0 the left */
 	bool      sticks;
 	int       sticks_stage, sticks_stick;
+	/* Settings with no MENU key: whether another button is offered
+	 * (tour_set_other), the stick's press among them (TK_KEYS for none),
+	 * and the one the player answered with (IN_NONE until then) */
+	bool      other;
+	tour_key  other_stick;
+	in_button other_took;
 } tour;
 
 /* The language that was on when the tutorial started, which the cursor
@@ -375,6 +393,26 @@ void tour_menu_word(const char *w);
 /* MENU is opened by holding that key (the MENU Button's Hold SELECT,
  * src/menubutton.h): the lines that say to press it say to hold it */
 void tour_menu_held(bool held);
+
+/* Whether Settings offers another button than MENU's own key after
+ * TOUR_OTHER_MS, for a unit that may not have it: `stick`, the stick's press
+ * it offers with SELECT held, IN_NONE for a handheld with none. Said once as
+ * the tutorial starts; off until then */
+void tour_set_other(tour *t, bool offers, in_button stick);
+/* The handheld's own MENU key was pressed: it has one, and nothing else is
+ * offered from here on */
+void tour_own_menu(tour *t);
+/* Whether the offer is up: the caller makes SELECT held MENU while it is
+ * (plat_menu_as), so its hold, its pill and its press are the real ones, and
+ * a MENU that comes is SELECT's */
+bool tour_other_up(const tour *t, uint32_t now);
+/* The button the player answered it with, the stick's press or IN_SELECT:
+ * the unit's MENU Button from now on, the caller's to keep. IN_NONE until
+ * then */
+in_button tour_other(const tour *t);
+/* The step's note as it is now: the offer while it is up, else the step's
+ * own (tour_info), or the one it has once its press landed */
+const char *tour_note(const tour *t, uint32_t now);
 
 /* One press. Returns the sound it plays (a ds_sound, src/design.h), or
  * TOUR_QUIET for none. VOL and BRIGHT are the levels' keys, which the caller

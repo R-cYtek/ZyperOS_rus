@@ -28,6 +28,13 @@ mb_choice mk_menu_button(void);
 void mk_set_menu_button(mb_choice c);
 /* The same, worn and not kept: a shot's (--menu-button) */
 void mk_wear_menu_button(mb_choice c);
+/* This unit has no MENU key though its profile prints one (mb_no_key), and
+ * `c` is its MENU Button: the tutorial's answer, both kept. Taken back by
+ * itself the first time the key is pressed after all, the button kept. */
+void mk_no_menu_key(mb_choice c);
+/* How many times the handheld's own MENU key has gone down, its stand-in's
+ * not counted: a change says the key is there */
+unsigned mk_own_menus(void);
 /* The word MENU is named by, and whether it is held to open it: the
  * handheld's own key's where it has one (mb_shown), else the MENU Button's */
 const char *mk_menu_word(void);

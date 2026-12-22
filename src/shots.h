@@ -92,6 +92,9 @@ extern int shot_controls;
 extern int shot_hotkeys, shot_hk_scope, shot_hk_capture, shot_hk_key;
 /* --menu-button WORD: the MENU Button for the shot (src/menubutton.h) */
 extern const char *shot_menu_button;
+/* --no-menu-key: a unit without the MENU key its profile prints (mb_no_key),
+ * its MENU Button --menu-button's */
+extern bool shot_no_menu_key;
 /* --stickcal STAGE: the sticks' calibration (src/stickcal_screen.h, SCS_*),
  * over MENU, or over a game with --gamemenu and --gm-tab 2; --sticks-kept
  * 0|1 a calibration kept or not, for the Sticks row and X Reset */

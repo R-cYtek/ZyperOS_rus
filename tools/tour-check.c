@@ -1332,6 +1332,62 @@ static void sticks(void)
 	ck(tour_sticks_done(&t, T0) == TOUR_QUIET && !t.done, "the measure's end lands no other step");
 }
 
+/* Settings on a unit with no MENU key: after TOUR_OTHER_MS another button is
+ * offered, and lands it */
+static void other_way(void)
+{
+	static const struct { tour_key k; in_button took; } LANDS[] = {
+		{ TK_R3, IN_R3 }, { TK_MENU, IN_SELECT }, { TK_SHOT, IN_SELECT } };
+	const uint32_t up = T0 + TOUR_OTHER_MS;
+	tour t;
+	size_t i;
+	int s;
+
+	printf("Settings with no MENU key:\n");
+	tour_menu_word("FN");
+	tour_pose(&t, TOUR_MENU, T0, 0, -1, DEV(true));
+	ck(!tour_other_up(&t, up + 60000) && strstr(tour_note(&t, up), "FN+L1"), "nothing is offered unless the caller says so");
+
+	tour_set_other(&t, true, IN_R3);
+	ck(!tour_other_up(&t, up - 1) && strstr(tour_note(&t, up - 1), "FN+L1"), "its note is the screenshot's until then");
+	ck(tour_press(&t, TK_R3, up - 1000) == DS_SOUND_DENY && !strcmp(t.hint, "That's R3. Try FN.") &&
+	   tour_press(&t, TK_SELECT, up - 900) == DS_SOUND_DENY && tour_other(&t) == IN_NONE,
+	   "before it R3 and SELECT are wrong presses, as in every lesson");
+	ck(tour_other_up(&t, up) && !strcmp(tour_note(&t, up), "No FN button? Press R3, or hold SELECT."),
+	   "then it offers R3 or SELECT held, naming the key as it is printed");
+	ck(tour_press(&t, TK_SELECT, up + 10) == TOUR_QUIET && !t.done, "SELECT let go too soon is no wrong press");
+	ck(tour_press(&t, TK_A, up + 20) == DS_SOUND_DENY && tour_press(&t, TK_L3, up + 30) == DS_SOUND_DENY && !t.done,
+	   "another button still is, the other stick's too");
+	for (i = 0; i < sizeof LANDS / sizeof LANDS[0]; i++) {
+		tour_pose(&t, TOUR_MENU, T0, 0, -1, DEV(true));
+		tour_set_other(&t, true, IN_R3);
+		ck(tour_press(&t, LANDS[i].k, up + 10) == DS_SOUND_REWARD && t.done && tour_other(&t) == LANDS[i].took,
+		   LANDS[i].took == IN_R3 ? "R3 lands it, and is MENU from then on"
+		                               : "SELECT held, MENU while it is offered, lands it, and is MENU from then on");
+		ck(!tour_other_up(&t, up + 20) && strstr(tour_note(&t, up + 20), "+L1"), "and the offer is over");
+		tour_tick(&t, up + 10 + DS_MS_TOUR_REWARD);
+		ck(t.step == TOUR_QUIT, "and the next lesson comes on");
+	}
+	tour_pose(&t, TOUR_MENU, T0, 0, -1, DEV(true));
+	tour_set_other(&t, true, IN_NONE);
+	ck(!strcmp(tour_note(&t, up), "No FN button? Hold SELECT."), "with no stick to press it is SELECT held alone");
+	ck(tour_press(&t, TK_R3, up + 10) == DS_SOUND_DENY && tour_other(&t) == IN_NONE, "and R3 stays a wrong press");
+	/* The key is there: pressed, it lands the lesson and is no other button */
+	tour_set_other(&t, true, IN_R3);
+	tour_own_menu(&t);
+	ck(!tour_other_up(&t, up + 20), "the key pressed takes the offer down");
+	ck(tour_press(&t, TK_MENU, up + 20) == DS_SOUND_REWARD && tour_other(&t) == IN_NONE,
+	   "and lands it as ever, nothing else chosen");
+	for (s = 0; s < TOUR_STEPS; s++) {
+		if (s == TOUR_MENU) continue;
+		tour_pose(&t, (tour_step)s, T0, 0, -1, DEV(true));
+		tour_set_other(&t, true, IN_R3);
+		if (tour_other_up(&t, up + 60000)) break;
+	}
+	ck(s == TOUR_STEPS, "no other step offers it");
+	tour_menu_word("MENU");
+}
+
 int main(void)
 {
 	language();
@@ -1356,6 +1412,7 @@ int main(void)
 	little();
 	copy();
 	menu_jobs();
+	other_way();
 	saved();
 	if (fails) { printf("\n%d tour check(s) FAILED\n", fails); return 1; }
 	printf("ok: the tutorial's steps\n");
