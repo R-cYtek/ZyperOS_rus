@@ -68,9 +68,20 @@ export async function askReporter(env, ctx, by, r, ks, rawNote, { origin = false
 
 const voters = async (env, id) => (await env.DB.prepare("SELECT person_id AS id FROM votes WHERE request_id = ?").bind(id).all()).results.map(x => x.id);
 
-// The reporter's comment or log file answers what was asked
+// Who answers an ask: the ask goes to the reporter and to everyone who voted
+// for it, so any of them, with a comment, logs, a picture or a video. A post
+// with no reporter on the Board (moved from Discord or GitHub): anyone but
+// those on the asking side, the asker and the developers working on it.
+async function mayAnswer(env, r, p) {
+  if (!p || p.id === r.asked_by) return false;
+  if (r.person_id) return r.person_id === p.id
+    || !!(await env.DB.prepare("SELECT 1 FROM votes WHERE request_id = ? AND person_id = ?").bind(r.id, p.id).first());
+  return !(await env.DB.prepare("SELECT 1 FROM claim_people WHERE request_id = ? AND person_id = ?").bind(r.id, p.id).first());
+}
+
+// A comment or a file from someone the ask went to answers what was asked
 export async function answered(env, ctx, r, p) {
-  if (!r.asked || !p || r.person_id !== p.id) return;
+  if (!r.asked || !(await mayAnswer(env, r, p))) return;
   await env.DB.prepare("UPDATE requests SET asked = NULL, asked_note = NULL WHERE id = ?").bind(r.id).run();
   await addEvent(env.DB, r.id, en("{name} answered", { name: p.name }), p.id);
   if (r.asked_by) await notify(env, ctx, r.id, en("{name} answered on #{id}.", { name: p.name, id: r.id }), { to: r.asked_by, actor: p.id });

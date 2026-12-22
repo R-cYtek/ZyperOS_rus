@@ -52,9 +52,10 @@ export async function postComment(req, env, id, ctx = { waitUntil() {} }) {
   const isDev = p.roles.has("dev") || p.roles.has("maint") ? 1 : 0;
   const cid = (await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, is_dev, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id").bind(id, p.id, body, isDev, now()).first()).id;
   ctx.waitUntil(translateComment(env, cid).catch(() => {}));
-  if (pics.length && !(await storeCommentPictures(env, p, id, cid, pics))) return done(`/board/${id}#c-last`, "commented-no-pics");
   if (isDev) await touch(env.DB, id, p.id);
+  // The comment is kept, so it answers, even when its pictures did not save
   await answered(env, ctx, r, p);
+  if (pics.length && !(await storeCommentPictures(env, p, id, cid, pics))) return done(`/board/${id}#c-last`, "commented-no-pics");
   return done(`/board/${id}#c-last`, "commented");
 }
 
