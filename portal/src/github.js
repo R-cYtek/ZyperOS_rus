@@ -8,6 +8,7 @@ import { now, addEvent, putSetting } from "./db.js";
 import { touch } from "./claims.js";
 import { notify } from "./notify.js";
 import { en } from "./i18n.js";
+import { RELEASE_IMAGES } from "./gen/devices.js";
 
 const LINK = /^\s*(fixes|part of)\s+(?:https?:\/\/)?zyperos\.com\/board\/(\d+)\b/gim;
 export function parseLinks(body) {
@@ -36,17 +37,20 @@ async function verify(req, env, body) {
 const gh = (env, path, init = {}) => fetch(`https://api.github.com/repos/${env.REPO || "tarikbc/ZyperOS"}${path}`,
   { headers: { Authorization: "Bearer " + env.GITHUB_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "zyper-board" }, ...init });
 
+// A GET for the timer's numbers: its JSON, or null for no answer. A slow
+// GitHub must not hold the timer
+async function timedGet(env, path) {
+  try {
+    const r = await gh(env, path, { signal: AbortSignal.timeout(Number(env.GITHUB_TIMEOUT_MS) || 5000) });
+    return r.status === 204 ? [] : r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
 // The repository's stars and contributors (people, not bots), for the
 // README's numbers (src/readme.js); null for what GitHub did not answer
 export async function repoCounts(env) {
   if (!env.GITHUB_TOKEN) return { stars: null, contributors: null };
-  const get = async path => {
-    try {
-      // A slow GitHub must not hold the timer
-      const r = await gh(env, path, { signal: AbortSignal.timeout(Number(env.GITHUB_TIMEOUT_MS) || 5000) });
-      return r.status === 204 ? [] : r.ok ? await r.json() : null;
-    } catch { return null; }
-  };
+  const get = path => timedGet(env, path);
   const repo = await get("");
   const stars = repo && Number.isInteger(repo.stargazers_count) ? repo.stargazers_count : null;
   let contributors = 0;
@@ -58,6 +62,32 @@ export async function repoCounts(env) {
     if (list.length < 100) break;
   }
   return { stars, contributors };
+}
+
+// The cards written, for the README's and the site's numbers: the downloads
+// of every release's card images, ZyperOS-v<version>-<id>.img.xz for each
+// device a release carries (config/devices), a test card's release
+// (tools/test-card.sh, tagged test/v<version>) left out, since its few
+// testers download each card of a series again. GitHub's own total counts
+// every file (each handheld's System Update check, the installers, packs,
+// sources and sums), so it says far more. ZyperOS Installer downloads these
+// same images, so this counts every card written either way. null when
+// GitHub did not answer every page: a part of the count is no count.
+export async function cardImageDownloads(env, ids = RELEASE_IMAGES) {
+  if (!env.GITHUB_TOKEN || !ids.length) return null;
+  const image = new RegExp(`^ZyperOS-v.*-(?:${ids.join("|")})\\.img\\.xz$`);
+  let n = 0;
+  // 100 a page, 2,000 releases at most
+  for (let page = 1; page <= 20; page++) {
+    const list = await timedGet(env, `/releases?per_page=100&page=${page}`);
+    if (!Array.isArray(list)) return null;
+    for (const release of list) {
+      if (String(release.tag_name).startsWith("test/")) continue;
+      for (const a of release.assets || []) if (image.test(a.name) && Number.isInteger(a.download_count)) n += a.download_count;
+    }
+    if (list.length < 100) return n;
+  }
+  return null;
 }
 
 async function countedReleases(env) {

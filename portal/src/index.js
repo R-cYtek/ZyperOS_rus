@@ -4,7 +4,7 @@
 // database (migrations/). GitHub's webhook moves a request's status when its
 // PR merges and when a release has it. Setup, secrets and deploy: README.md.
 import { findSimilar, indexMissing } from "./meaning.js";
-import { over } from "./limits.js";
+import { over, unlimited } from "./limits.js";
 import { withBoardHeader, sameOrigin, redirect, cookies } from "./http.js";
 import { withContext } from "./ctx.js";
 import { getSetting, pagesChanged } from "./db.js";
@@ -25,7 +25,7 @@ import { postComment, toggleHelpful } from "./comments.js";
 import * as maint from "./maint.js";
 import * as claims from "./claims.js";
 import { webhook } from "./github.js";
-import { updatesPage } from "./notify.js";
+import { updatesPage, mailUpdates } from "./notify.js";
 import * as media from "./media.js";
 import { importDrafts, draftsPage, saveDraft } from "./imports.js";
 import { setPlan, versionPage } from "./plans.js";
@@ -61,7 +61,7 @@ const ROUTES = [
   ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url, ctx)],
   // New requests show only to signed-in people, here as on the board
-  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => await over(env.DB, `sim:${req.headers.get("cf-connecting-ip") || "?"}`, 20, 60000)
+  ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => await over(env.DB, `sim:${req.headers.get("cf-connecting-ip") || "?"}`, 20, 60000) && !unlimited(await currentPerson(req, env))
     ? json({ error: tr("Too many searches. Try again in a minute.") }, 429) : json(await findSimilar(env, (url.searchParams.get("q") || "").slice(0, 400),
     url.searchParams.get("handheld") || "", { includeNew: !!(await currentPerson(req, env)) }))],
   ["GET", /^\/board\/(\d+)$/, (req, env, ctx, m, url) => requestPage(req, env, Number(m[0]), {}, url)],
@@ -288,14 +288,15 @@ const board = {
 
   // Daily: claims that ran out, and the 3-day warnings
   // One timer, every 15 minutes (the account's plan limits how many): each
-  // tick tells #mod-log what has waited for review an hour with no
-  // moderator, and asks for the README's numbers when they are an hour
-  // old; the 09:00 UTC tick also runs the daily jobs
+  // tick lets ZyperBot read what is new, tells #mod-log what it could not
+  // decide, and asks for the README's numbers when they are an hour old; the 09:00 UTC tick also runs the daily jobs
   async scheduled(event, env, ctx) {
-    await discord.tellPending(env).catch(e => console.error("review notice", e.message));
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
+    // What it could not decide, in the staff channel
+    await discord.tellPending(env).catch(e => console.error("review notice", e.message));
+    await mailUpdates(env).catch(e => console.error("updates by email", e.message));
     const at = new Date(event.scheduledTime || Date.now());
     await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
     if (at.getUTCHours() !== 9 || at.getUTCMinutes() >= 15) return;

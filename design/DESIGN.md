@@ -13153,3 +13153,57 @@ It Sends: **B** Back alone in the hints. *(My pick in the Tests and Pack lab,
 2026-12-18: its own row.)* Checks: `check-reportlink` (k=i),
 `check-menus` (the row), the i18n shot `report-idea`; host shot `--report
 idea`.
+
+### 11.87 The Board's emails
+
+An update's email and the sign-in email are one letter (`letter()`,
+portal/src/letter.js), 560 px wide at most on the page's **ground**. On top a
+band of **ink**, in both the wordmark at the left and Zyper at the right (90
+px, his still), his chin on the card; in Salt & Pepper the band is
+**raised**, so it stands off the ground. Under it the card, **surface** with
+an **edge** line and 14 px corners:
+
+1. The picture of its step (res/pixel/things/step-*, as the blog's: the
+   letter, the clipboard, the bar, the flask, the gift) beside the news, 26 px
+   SemiBold (23 on a phone): the first sentence the bell shows, the rest
+   under it in **text-soft**. A closed or merged post has no picture.
+2. The post, on **ground** with a row's 9 px corners: its number in
+   **text-dim**, its title, the five marks across it (**accent** up to the
+   current one, **track** after), the step's name with its build, and "step 4
+   of 5". A closed or merged post has its name and no marks.
+3. One **accent** button: **Open #229**, or **Sign in**.
+
+**Several updates are one letter**: the clipboard beside "4 updates on the
+Board", then a box for each post, the one with the newest news first: what
+happened to it under its title in **text-soft** (its last three), its marks,
+and **Open #229** in **accent-ink** at the right of its step. Eight posts at
+most, then how many more, and one button, **See all your updates**. An update
+waits 10 minutes for others, a person gets one email in 6 hours at most, and
+what they saw on the bell meanwhile is left out (`mailUpdates()`,
+portal/src/notify.js).
+
+**The page that waits for the sign-in email** has Zyper with the same envelope
+as the letter's (things/step-new, `letter.svg`) in his mouth, on his own
+cells, so it hops with him.
+
+**A question is its own letter**: the clipboard beside "Can you help us with
+#212?" and who needs the answer, the post's title alone in its box, the note
+as a quote behind a 4 px **accent** bar, then an empty box in **text-dim** for
+each missing thing with where to find it, and **Answer on the Board**, which
+opens the page at the question. In a letter of several the questions come
+first, their things without the how, and one answered meanwhile is left out.
+
+Under the card, in **text-dim**, how to stop the messages. The sign-in
+letter has no post, and its code comes under the button at 30 px.
+
+**Every mail program.** Tables, colors on the cells, and padding on cells
+only: Outlook on Windows shows square corners and its own font, and all the
+rest as drawn. Beard is written on each element; Salt & Pepper is a style
+sheet for those that keep one. Gmail turns the colors itself, so the band and
+the lit marks are also a one-color gradient, which it leaves alone. Lexend
+shows where it is installed. No picture carries meaning. Both themes come
+from `tools/designdef.py`; the pictures from `tools/board-art.py`.
+
+**Checks.** `portal/test/notify.test.js` (the news, the marks, the language, a
+title that is markup, and nothing a mail program refuses) and
+`portal/test/email.test.js` (the sign-in letter).

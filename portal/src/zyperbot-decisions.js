@@ -1,4 +1,4 @@
-// My standing decisions, which ZyperBot follows when it reviews a new post
+// The maintainers' standing decisions, which ZyperBot follows when it reviews a new post
 // (src/zyperbot.js): one line each, with the Board item that holds it. Edit
 // this list when a decision changes; the next review reads it.
 export const DECISIONS = [

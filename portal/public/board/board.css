@@ -423,6 +423,9 @@ input.sr:focus-visible + .btn, .filebtn:focus-within { outline: 3px solid var(--
 /* ---- Zyper (DESIGN.md 10, the File Transfer page's rig): pixel stills on
  * cells of 3 px, breathing a cell, blinking, hopping by whole cells ---- */
 .zy { position: relative; width: 90px; height: 87px; flex: none; animation: breathe var(--t-zyper-breathe) step-end infinite; }
+/* What he brings, in his mouth, on his own cells (30 by 29): the envelope is 15 by 11 */
+.zy .carry { visibility: visible; inset: calc(100% * 21 / 29) auto auto calc(100% * 4 / 30); width: 50%; height: calc(100% * 11 / 29); }
+.zy img.carry { filter: none; }
 .zy.small { width: 60px; height: 58px; }
 .zy img { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; image-rendering: pixelated; }
 .zy .rest, .zy.shut .shut, .zy.tilt .wrong { visibility: visible; }
@@ -685,7 +688,7 @@ main a.mini { text-decoration: none; }
 .gatetop h1 { margin: 4px 0 0; }
 .gatetop .lead, .gatetop .sub { margin: 0; }
 .gatetop .lead { font-size: 16px; color: var(--text-dim); }
-.gatetop .zy + .gatemark { width: 22px; height: auto; margin-top: -8px; color: var(--accent-ink); }
+.gatetop .zy:has(.carry) { margin-bottom: 12px; }
 .center { text-align: center; }
 .sso { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; font: 600 16px/1 Lexend, "Avenir Next", system-ui, sans-serif; text-decoration: none;
   transition: transform var(--t-press) var(--ease-out), background var(--t-quick) var(--ease-out), box-shadow var(--t-quick) var(--ease-out); }

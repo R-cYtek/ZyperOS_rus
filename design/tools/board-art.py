@@ -6,9 +6,15 @@ beside him are design/pixel/things/, each with the one cell of outline round it
 that he has (DESIGN.md 10.1). Writes:
 
     portal/public/board/dev-art.svg     For developers: Zyper at his laptop
+    portal/public/board/letter.svg      the envelope Zyper brings on "Check your
+                                        email" (things/step-new)
     portal/public/board/rank-*.svg      each rank's mark (design/pixel/ranks/):
                                         pup, barker, fetcher, tracker, guard,
                                         leader
+    portal/public/board/mail-*.png      the Board's emails (portal/src/letter.js):
+                                        the five steps of an item at 12 px a cell,
+                                        shown at 4, and Zyper at 9, shown at 3:
+                                        whole pixels at 1x and 3x
 The blog's five steps of an item (new, board, progress, test, released) are
 design/tools/export.py's (design/export/web/things/step-*.png), with the rest
 of the pixel art at every size.
@@ -29,6 +35,8 @@ import pixelart as px  # noqa: E402
 ROOT = px.ROOT
 # The ranks in order, as RANKS in portal/src/bones.js
 RANK_ART = ("pup", "barker", "fetcher", "tracker", "guard", "leader")
+# The five steps of an item, in the emails
+STEPS = ("new", "board", "progress", "test", "released")
 
 
 def zyper():
@@ -49,8 +57,12 @@ def zyper():
 def outputs():
     dev = px.place(61, 29, [(zyper(), 0, 0), (px.outlined(px.load("things/laptop")), 29, 8)])
     yield ROOT / "portal/public/board/dev-art.svg", px.svg(dev).encode()
+    yield ROOT / "portal/public/board/letter.svg", px.svg(px.outlined(px.load("things/step-new"))).encode()
     for name in RANK_ART:
         yield ROOT / f"portal/public/board/rank-{name}.svg", px.svg(px.outlined(px.load(f"ranks/{name}"))).encode()
+    for name in STEPS:
+        yield ROOT / f"portal/public/board/mail-{name}.png", px.png(px.outlined(px.load(f"things/step-{name}")), 12)
+    yield ROOT / "portal/public/board/mail-zyper.png", px.png(zyper(), 9)
 
 
 def main():
@@ -64,7 +76,7 @@ def main():
             path.write_bytes(data)
     if stale:
         raise SystemExit("board-art: stale, run design/tools/board-art.py: " + ", ".join(stale))
-    print("board-art: " + ("up to date" if check else "dev-art.svg and the ranks' marks"))
+    print("board-art: " + ("up to date" if check else "dev-art.svg, the ranks' marks and the emails' mail-*.png"))
 
 
 if __name__ == "__main__":

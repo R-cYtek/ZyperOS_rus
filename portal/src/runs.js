@@ -15,6 +15,7 @@ import { handhelds, cutTitle, similar, TEST_VERSION, BOARD_HANDHELDS } from "./r
 import { award, release, giveToy, takeBack } from "./bones.js";
 import { zyper } from "./pages/zyper.js";
 import { tr, tk, en } from "./i18n.js";
+import { unlimited } from "./limits.js";
 
 const HOUR = 3600000;
 const NOTE_MAX = 1000;
@@ -264,9 +265,9 @@ export async function send(req, env, ctx, v) {
         AND NOT EXISTS (SELECT 1 FROM answers a2 JOIN reports r2 ON r2.id = a2.report_id WHERE a2.test_id = a.test_id AND r2.handheld = ?2 AND r2.id != ?3
           AND r2.sent_at IS NOT NULL AND r2.sent_at < ?4 AND a2.answer IN ('ok', 'bad'))) AS gap
     FROM answers a JOIN tests t ON t.id = a.test_id WHERE a.report_id = ?3 ORDER BY t.n`).bind(v, hh, rep.id, sentAt).all()).results;
-  // New bugs from one person's reports: 20 a day (5 for a young account); the rest join one
+  // New bugs from one person's reports: 20 a day (5 for a young account, no count for a maintainer); the rest join one
   const seasoned = p.seasoned_at !== null && p.seasoned_at <= sentAt;
-  let room = Math.max(0, (seasoned ? 20 : 5) - await countSince(db, "requests", p.id, sentAt - 86400000));
+  let room = unlimited(p) ? Infinity : Math.max(0, (seasoned ? 20 : 5) - await countSince(db, "requests", p.id, sentAt - 86400000));
   const extra = [];
   for (const a of rows) {
     if (a.answer === "skip") continue;

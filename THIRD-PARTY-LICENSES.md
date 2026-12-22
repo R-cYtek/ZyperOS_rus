@@ -270,7 +270,7 @@ any brand's art, under ZyperOS's own license.
 
 ## Menu music (`res/bgm/`, shipped as `ZyperOS/res/bgm/`)
 
-Ten free 8-bit tracks, played behind the shelf and the menus with the card's
+Ten free 8-bit tracks and one from a ZyperOS community member, played behind the shelf and the menus with the card's
 own in `Menu Music`, or alone while it has none (`src/bgm.h`). Each is its author's work
 under the license named, taken from the page linked, and is not relicensed
 by this repository's license. `res/bgm/tracks.json` records, for each, the
@@ -282,6 +282,9 @@ the highest peaks of a few held under -1 dBTP) and encoded as MP3 (LAME, VBR
 CC0 1.0 legal code is in `res/bgm/LICENSE-CC0-1.0.txt`, on the card as
 `Licenses/menu-music-CC0-1.0.txt`
 (https://creativecommons.org/publicdomain/zero/1.0/).
+The CC BY 4.0 legal code is in `res/bgm/LICENSE-CC-BY-4.0.txt`, on the card
+as `Licenses/menu-music-CC-BY-4.0.txt`
+(https://creativecommons.org/licenses/by/4.0/).
 
 - **Napping on a Cloud** by **congusbongus**, CC0 1.0,
   <https://opengameart.org/content/napping-on-a-cloud>. Rendered with
@@ -307,6 +310,11 @@ CC0 1.0 legal code is in `res/bgm/LICENSE-CC0-1.0.txt`, on the card as
   <https://opengameart.org/content/the-arplands>. From the WAV master.
 - **Bossa Nova** by **Joth**, CC0 1.0,
   <https://opengameart.org/content/bossa-nova>.
+- **Glyphans** by **Sean B. Moore**, CC BY 4.0,
+  <https://opengameart.org/content/glyphans>. Guitars by Stephen Rebl.
+  Attribution as the author asks: "Glyphans" by Sean B. Moore, licensed
+  CC-BY 4.0, https://opengameart.org/users/moroboshi69. From the MP3 on
+  that page; made in Logic Pro.
 
 ## Sync's engine
 
