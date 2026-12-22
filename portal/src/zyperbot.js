@@ -44,7 +44,7 @@ import { COMMENT_MAX } from "./comments.js";
 import { html, done } from "./http.js";
 import { currentPerson } from "./auth/session.js";
 import { notFound } from "./pages/layout.js";
-import { NAME, isOn, conf, used, reviewStates, REPORTER_DAYS } from "./zyperbot-queue.js";
+import { NAME, isOn, conf, used, reviewStates, ownCheck, ownToCheck, byMaint, REPORTER_DAYS } from "./zyperbot-queue.js";
 export { NAME, isOn };
 
 export const MODEL = "claude-opus-5-5";
@@ -82,9 +82,11 @@ Pick one action, and say in "confidence" how sure you are of it. Your step runs 
   Add a short "comment" when the reporter needs more than the reason (what to do instead, where it is already).
 - ask_reporter: a bug that cannot be worked on without more facts. Put what is missing in "needs" (only from: ${Object.keys(NEEDS).join(", ")}; "logs" for most crashes, freezes and things that do not start) and a "note" of at most 300 characters on what to send and how. Ask only for what the post does not give: logs_attached, version, board, installed and last_restart say what is there already. For logs, the note says: on the handheld, open MENU > Wi-Fi File Transfer (or USB File Transfer with the cable in), open the address it shows, click Download logs and add that file on this post's page; when the handheld does not start, a zip of the post's "logs_folder" from the card (when it is null: the logs folder in the card's .userdata folder). Never send them to Report a Bug: it starts a new post, and its logs do not reach this one. Write no link, web address or email in the note.
 - accept: a clear bug, or a clear idea, that nothing in the index or "nearest" covers, that no standing decision answers, and that needs nothing more from the reporter.
-- flag_for_maintainers: a post that may not fit ZyperOS, or that a standing decision says no to (you never close those: a maintainer does); a decision only a maintainer can make (a new handheld or hardware, a change of direction); spam, abuse or a test; the same thing waiting as a "new" item; or you are not sure.
+- flag_for_maintainers: a post that may not fit ZyperOS, or that a standing decision says no to (you never close those: a maintainer does); a decision only a maintainer can make (hardware that is not a handheld game console, a change of direction); spam, abuse or a test; the same thing waiting as a "new" item; or you are not sure.
 
 "related": the ids of the items a maintainer should look at for this post (the closest ones, a decision's item), at most ${RELATED_MAX}, from the index or "nearest". Empty when there are none.
+
+When the post has "by_maintainer" true, a maintainer wrote it and it is on the Board already. Look only for the same thing there: merge when an item has the same bug or goal (with "medium" or "low" when you doubt it), flag_for_maintainers when it is only in a "new" item, and accept in every other case. Do not close it, ask for anything, or judge if it fits ZyperOS.
 
 When the post has "answer", ZyperBot asked its reporter before ("asked") and "answer" is what the reporter wrote back since. Do not ask again: pick another action, and flag_for_maintainers when the answer still leaves it unclear.
 
@@ -130,14 +132,17 @@ export async function botPerson(env) {
   return kept || { id, name: NAME };
 }
 
+// A maintainer's own post, checked for the same thing on the Board only
+const isOwn = async (env, id) => !!(await env.DB.prepare(`SELECT 1 FROM requests r WHERE r.id = ? AND ${ownCheck(now())}`).bind(id).first());
 // What Claude reads: the post's public words and fields, never its logs,
-// pictures, videos or who posted it
+// pictures, videos or who posted it (only that a maintainer did, when so)
 export async function postInput(env, r) {
   const m = await env.DB.prepare("SELECT SUM(kind = 'log') AS logs, SUM(kind IN ('picture', 'video')) AS shots FROM media WHERE request_id = ?").bind(r.id).first();
   const vs = await versions(env);
   return {
     post: { id: r.id, kind: r.kind, title: r.title, text: r.body || "", handheld: r.handheld || "Every handheld", board: r.board || null, version: r.found_on || null,
       installed: r.installed || null, last_restart: r.restart || null, logs_attached: !!(m && m.logs), pictures_or_videos: (m && m.shots) || 0,
+      ...(await isOwn(env, r.id) ? { by_maintainer: true } : {}),
       logs_folder: LOG_DIR[r.handheld] ? `.userdata/${LOG_DIR[r.handheld]}/logs` : null },
     versions: { released: vs.filter(v => !v.includes("-")), test: vs.filter(v => v.includes("-")) },
     nearest: await searchBoard(env, `${r.title}\n${r.body || ""}`, r.id),
@@ -306,7 +311,7 @@ async function stopped(env, e) {
 }
 const newClient = env => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: TIMEOUT, maxRetries: TRIES });
 // Not read yet, or read once and answered since
-const toRead = id => `SELECT r.* FROM requests r LEFT JOIN bot_reviews b ON b.request_id = r.id WHERE r.id = ${Number(id)} AND r.status = 'new' AND r.lang IS NOT NULL AND (b.request_id IS NULL OR b.requeued_at IS NOT NULL)`;
+const toRead = id => `SELECT r.* FROM requests r LEFT JOIN bot_reviews b ON b.request_id = r.id WHERE r.id = ${Number(id)} AND (r.status = 'new' OR ${ownCheck(now())}) AND r.lang IS NOT NULL AND (b.request_id IS NULL OR b.requeued_at IS NOT NULL)`;
 
 // One post read alone, with the fallback model. { stop: true } when the key
 // or the model is refused
@@ -342,7 +347,10 @@ export async function reviewPost(env, ctx, id, { client } = {}) {
 // Its answer, kept and acted on (read alone, or from a batch)
 async function finish(env, ctx, r, msg, { input, index, model, batch = false }) {
   const second = !!(await env.DB.prepare("SELECT 1 FROM bot_reviews WHERE request_id = ? AND requeued_at IS NOT NULL").bind(r.id).first());
-  const d = decide(msg, seenOf(index, input), { second, bar: barOf(env) });
+  const own = !!input.post.by_maintainer;
+  let d = decide(msg, seenOf(index, input), { second, bar: barOf(env) });
+  // A maintainer's own post is accepted already: only a merge or a flag is kept as one
+  if (own && !["merge", "flag"].includes(d.action)) d = { action: "accept", why: d.why, related: d.related, confidence: d.confidence };
   const u = msg.usage || {};
   const row = { action: d.action, why: d.why, into_id: d.into ?? null, close_reason: d.close_reason ?? null, needs: d.needs ? d.needs.join(",") : null,
     related: d.related && d.related.length ? d.related.join(",") : null, confidence: d.confidence ?? null, model: msg.model || model,
@@ -352,8 +360,8 @@ async function finish(env, ctx, r, msg, { input, index, model, batch = false }) 
   await env.DB.prepare("DELETE FROM settings WHERE key = 'zyperbot_stopped'").run();
   if (!kept.kept) return kept;
   // Sorted while it waited: the review stays, the step is not needed
-  const still = await env.DB.prepare("SELECT * FROM requests WHERE id = ? AND status = 'new'").bind(r.id).first();
-  const err = still ? await act(env, ctx, still, d) : null;
+  const still = await env.DB.prepare("SELECT * FROM requests WHERE id = ? AND status = ?").bind(r.id, own ? "accepted" : "new").first();
+  const err = still && !(own && d.action === "accept") ? await act(env, ctx, still, d) : null;
   if (err) await env.DB.prepare("UPDATE bot_reviews SET error = ? WHERE request_id = ?").bind(line(err, WHY_MAX), r.id).run();
   return { ...kept, decision: d, error: err || undefined };
 }
@@ -405,7 +413,7 @@ async function sendBatch(env, c) {
   const left = Math.min(cf.daily - await used(env), BATCH_MAX);
   if (left <= 0) return;
   // While its key or model is refused, it still sends what waits: that is how it finds them taken again
-  const ready = [...(await reviewStates(env)).entries()].filter(([, s]) => s.todo && s.lang && !s.sent).sort((a, b) => a[1].since - b[1].since);
+  const ready = [...[...(await reviewStates(env)).entries()].filter(([, s]) => s.todo && s.lang && !s.sent), ...(await ownToCheck(env)).map(x => [x.id, x])].sort((a, b) => a[1].since - b[1].since);
   if (!ready.length || (ready.length < cf.size && ready[0][1].since > t - cf.wait)) return;
   const index = await boardIndex(env);
   const requests = [];
@@ -486,7 +494,7 @@ export async function didList(env, p) {
 export async function undoRoute(req, env, ctx, id) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
-  const b = await env.DB.prepare(`SELECT b.*, r.person_id AS reporter FROM bot_reviews b JOIN requests r ON r.id = b.request_id
+  const b = await env.DB.prepare(`SELECT b.*, r.person_id AS reporter, ${byMaint} AS own FROM bot_reviews b JOIN requests r ON r.id = b.request_id
     WHERE b.request_id = ? AND b.acted_at IS NOT NULL AND b.undone_at IS NULL AND ${AS_LEFT}`).bind(id).first();
   if (!b) return done("/board/inbox", "not-undone");
   const bot = Number(await getSetting(env.DB, "zyperbot_person")) || 0;
@@ -501,7 +509,8 @@ export async function undoRoute(req, env, ctx, id) {
     if (ids.length) await env.DB.batch(ids.map(x => env.DB.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(id, x)));
     const bones = (await env.DB.prepare("SELECT id FROM bones WHERE ref = ? AND kind = 'merged_second' AND status != 'revoked'").bind(`req:${id}`).all()).results;
     for (const x of bones) await takeBack(env, x.id, "undone", ctx);
-    await setStatus(env.DB, id, "new", back, { merged_into: null }, p.id);
+    // A maintainer's own post goes back on the board, not to To review
+    await setStatus(env.DB, id, b.own ? "accepted" : "new", back, { merged_into: null }, p.id);
   }
   if (b.action === "close") {
     await env.DB.prepare("UPDATE comments SET hidden = 1 WHERE request_id = ? AND person_id = ? AND created_at >= ?").bind(id, bot, b.acted_at - 60000).run();

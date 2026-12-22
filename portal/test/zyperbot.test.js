@@ -773,6 +773,56 @@ describe("ZyperBot comes first: the queue and its batches", () => {
   });
 });
 
+describe("a maintainer's own post", () => {
+  const read = async (t, id, a) => { const c = api(answer(a)); await reviewPost(t.env, ctx, id, { client: c }); return c; };
+  const status = id => one(`SELECT status, merged_into FROM requests WHERE id = ${id}`);
+  it("is accepted at once, and read once, only for the same thing on the Board", async () => {
+    const t = await tarik();
+    const res = await call("/board/new", { method: "POST", cookie: t.cookie, form: { kind: "idea", title: "Blog: a new guide", body: "", handheld: "Every handheld", confirm: "new" } });
+    const id = Number(res.headers.get("location").match(/\/board\/(\d+)/)[1]);
+    expect((await status(id)).status).toBe("accepted");
+    await env.DB.prepare("UPDATE requests SET lang = 'en' WHERE id = ?").bind(id).run();
+    const ben = await post({ title: "A person's", person_id: await person("ben") });
+    const b = bot(() => ok({ action: "accept" }));
+    await reviewPending({ ...t.env, ZYPERBOT_BATCH_SIZE: "2" }, ctx, { client: b });
+    expect(b.created[0].map(q => q.custom_id).sort()).toEqual([`post-${id}`, `post-${ben}`].sort());
+    await env.DB.prepare("DELETE FROM bot_sent").run();
+    // Whatever it says but a merge or a flag, nothing happens to it
+    const c = await read(t, id, { action: "close", close_reason: "not_enough" });
+    expect(JSON.parse(c.calls[0].messages[0].content).post.by_maintainer).toBe(true);
+    expect((await status(id)).status).toBe("accepted");
+    expect(await one("SELECT action, acted_at FROM bot_reviews")).toEqual({ action: "accept", acted_at: null });
+    expect((await read(t, id, { action: "accept" })).calls).toHaveLength(0);
+  });
+  it("merged when sure, and Undo puts it back on the board", async () => {
+    const t = await tarik(), into = await request({ status: "accepted", title: "The same" });
+    const id = await post({ person_id: t.id, status: "accepted" });
+    await read(t, id, { action: "merge", into });
+    expect(await status(id)).toEqual({ status: "merged", merged_into: into });
+    await call(`/board/inbox/${id}/zyperbot/undo`, { method: "POST", cookie: t.cookie, form: {} });
+    expect(await status(id)).toEqual({ status: "accepted", merged_into: null });
+  });
+  it("not sure: it stays, and the staff channel hears once, with its link", async () => {
+    const t = await tarik(), into = await request({ status: "accepted", title: "Maybe the same" });
+    const id = await post({ person_id: t.id, status: "accepted" });
+    await read(t, id, { action: "merge", into, confidence: "medium" });
+    expect((await status(id)).status).toBe("accepted");
+    const msgs = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => { if (String(url).startsWith("https://discord.com/")) msgs.push(JSON.parse(init.body)); return Response.json({ id: "m" }); });
+    const { tellPending } = await import("../src/discord.js"), E = { ...t.env, DISCORD_TOKEN: "b", DISCORD_REVIEW_ID: "MOD" };
+    await tellPending(E); await tellPending(E);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0].content).toContain(`merge it into \\#${into}`);
+    expect(msgs[0].content).toContain(`/board/${id}`);
+  });
+  it("not once it is a day old, nor a person's accepted post", async () => {
+    const t = await tarik();
+    const old = await post({ person_id: t.id, status: "accepted" }), theirs = await post({ person_id: await person("ben"), status: "accepted" });
+    await age(old, 25 * 60);
+    for (const id of [old, theirs]) expect((await read(t, id, { action: "accept" })).calls).toHaveLength(0);
+  });
+});
+
 describe("when the API does not answer", () => {
   const err = (Cls, status) => new Cls(status, { type: "error", error: { type: "x", message: "m" } }, "m", new Headers());
   it("busy or down: nothing kept, the next tick tries again", async () => {

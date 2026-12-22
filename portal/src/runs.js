@@ -5,7 +5,7 @@
 // the logs (or a maintainer) confirm the build ran on that handheld.
 import { findSimilar } from "./meaning.js";
 import { html, redirect, done } from "./http.js";
-import { now, createRequest, addEvent, countSince } from "./db.js";
+import { now, createRequest, firstStatus, addEvent, countSince } from "./db.js";
 import { currentPerson, randomToken } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
 import { HANDHELD_IDS } from "./gen/devices.js";
@@ -277,7 +277,7 @@ export async function send(req, env, ctx, v) {
       else if (room <= 0) { extra.push(a); continue; }
       else {
         room--;
-        bug = await createRequest(db, { kind: "bug", status: "new", title: cutTitle(`Test ${a.n} on the ${where}: ${a.title}`),
+        bug = await createRequest(db, { kind: "bug", status: firstStatus(p), title: cutTitle(`Test ${a.n} on the ${where}: ${a.title}`),
           body: `${a.note || "It did not work."}\n\nFound in the ${v} tests, test ${a.n}: ${a.title}.`, handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id });
         await addEvent(db, bug, en("From {name}'s {v} test report", { name: p.name, v }), p.id);
       }
@@ -289,7 +289,7 @@ export async function send(req, env, ctx, v) {
     await award(env, p.id, "answer", `report:${rep.id}:${a.test_id}`, a.gap ? 4 : 2, { held: !rep.logs_ok, ctx });
   }
   if (extra.length) {
-    const bug = await createRequest(db, { kind: "bug", status: "new", title: cutTitle(`More problems from the ${v} tests on the ${where}`),
+    const bug = await createRequest(db, { kind: "bug", status: firstStatus(p), title: cutTitle(`More problems from the ${v} tests on the ${where}`),
       body: extra.map(a => `Test ${a.n}, ${a.title}: ${a.note || "it did not work."}`).join("\n\n"), handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id });
     await db.batch([
       ...extra.map(a => db.prepare("UPDATE answers SET request_id = ?, gap = ? WHERE report_id = ? AND test_id = ?").bind(bug, a.gap, rep.id, a.test_id)),

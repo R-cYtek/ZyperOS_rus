@@ -4,7 +4,7 @@
 // best-effort, and with no DISCORD_GUILD_ID (the try-out) it does nothing.
 import { html, done } from "./http.js";
 import { now } from "./db.js";
-import { reviewStates } from "./zyperbot-queue.js";
+import { reviewStates, ownCheck } from "./zyperbot-queue.js";
 import { currentPerson } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
 import { tr } from "./i18n.js";
@@ -218,9 +218,12 @@ export async function tellPending(env) {
   const posts = (await db.prepare(`SELECT r.id, r.kind, r.title, r.handheld, b.why FROM requests r LEFT JOIN bot_reviews b ON b.request_id = r.id
     WHERE r.status = 'new' AND r.review_told_at IS NULL ORDER BY r.created_at LIMIT 200`).all()).results
     .filter(r => { const s = states.get(r.id); return s && s.undecided && s.at <= t && s.at > seen; }).slice(0, 10);
+  // A maintainer's own post that may be on the Board already
+  posts.push(...(await db.prepare(`SELECT r.id, r.kind, r.title, r.handheld, b.why FROM requests r JOIN bot_reviews b ON b.request_id = r.id
+    WHERE ${ownCheck(t)} AND b.action = 'flag' AND r.review_told_at IS NULL ORDER BY r.created_at LIMIT 5`).all()).results.map(r => ({ ...r, own: true })));
   if (!posts.length) return;
   const lines = [`ZyperBot needs a maintainer for ${posts.length === 1 ? "1 post" : `${posts.length} posts`}:`,
-    ...posts.map(r => `- ${KINDS[r.kind] || "post"} #${r.id}: **${safe(r.title).slice(0, 90)}** (${safe(r.handheld || "Every handheld")})${r.why ? `\n  ${safe(r.why).slice(0, 220)}` : ""}`),
+    ...posts.map(r => `- ${KINDS[r.kind] || "post"} #${r.id}: **${safe(r.title).slice(0, 90)}** (${safe(r.handheld || "Every handheld")})${r.why ? `\n  ${safe(r.why).slice(0, 220)}` : ""}${r.own ? `\n  ${env.ORIGIN || "https://zyperos.com"}/board/${r.id}` : ""}`),
     `${env.ORIGIN || "https://zyperos.com"}/board/inbox`];
   await api(env, "POST", `/channels/${env.DISCORD_REVIEW_ID}/messages`, { content: lines.join("\n").slice(0, 1990), allowed_mentions: { parse: [] }, flags: 4 });
   await db.batch(posts.map(r => db.prepare("UPDATE requests SET review_told_at = ? WHERE id = ?").bind(t, r.id)));

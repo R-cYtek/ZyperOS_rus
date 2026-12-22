@@ -111,6 +111,12 @@ follows the maintainers' standing decisions in `src/zyperbot-decisions.js`, one 
 with the item that holds it; edit that list when a decision changes. It is
 the Board's own, with its own account, and works for every maintainer alike.
 
+A maintainer's own post is Accepted at once and never in To review. ZyperBot
+reads it once in its first day, only for the same thing already on the Board:
+it merges the post when it is sure (Undo puts it back on the board), and asks
+in the staff channel when it is not. A post for a new handheld game console
+is accepted, one item a model, so people can vote.
+
 From a new post to To review:
 
 1. The post is translated (as before) and waits for ZyperBot. It is not in
@@ -157,7 +163,7 @@ can. One review a post, and one more after its reporter's answer: an edit
 does not review it again; Review again on To review does (and drops its
 drafts). It sends only the post's title, text and fields, the reporter's own
 comments after its ask, and the Board's index and nearest items: never logs,
-pictures, videos or who posted.
+pictures, videos or who posted (only that a maintainer did, when so).
 
 Use a key for the Board alone, in a Claude Console workspace of its own with
 a monthly spend limit, so a key that leaks costs no more than that limit and
