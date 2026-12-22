@@ -112,7 +112,7 @@ export async function storeCommentPictures(env, p, requestId, commentId, pics) {
   return true;
 }
 
-export async function upload(req, env, id) {
+export async function upload(req, env, ctx, id) {
   const p = await currentPerson(req, env);
   if (!p) return redirect("/board/signin?return=" + encodeURIComponent(`/board/${id}`));
   const r = await requestById(env.DB, id, p.id);
@@ -121,7 +121,7 @@ export async function upload(req, env, id) {
   let f;
   try { f = (await req.formData()).get("file"); } catch { return no(tr("That file did not arrive. Try again.")); }
   if (!f || typeof f === "string") return no(tr("Pick a picture first."));
-  if (f.size && await isVideo(f)) return uploadVideo(env, p, id, f, no);
+  if (f.size && await isVideo(f)) return uploadVideo(env, ctx, p, r, f, no);
   if (f.size > MAX) return no(tr("Pictures can be 5 MB at most."));
   const k = kindOf(new Uint8Array(await f.slice(0, 16).arrayBuffer()));
   if (!k) return no(tr("Pictures can be JPEG, PNG or WebP."));
@@ -140,11 +140,14 @@ export async function upload(req, env, id) {
   if (!took.meta.changes) return await dayFull(env, p, bytes.length) ? page({ title: tr("Pictures"), status: 429, body: html`<h1>${tr("That is a day's uploads")}</h1><p class="sub">${tr("You can add more tomorrow.")}</p><p><a href="${`/board/${id}`}">${tr("Back to the request")}</a></p>` }) : no(tr("A request can have 3 pictures."));
   try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: k[0] } }); }
   catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no(tr("That picture did not save. Try again.")); }
+  // A picture can be what was asked (asks.js)
+  await answered(env, ctx, r, p);
   return done(`/board/${id}`, "picture");
 }
 
 // One video on a request: its own place (slot), so a second cannot take it
-async function uploadVideo(env, p, id, f, no) {
+async function uploadVideo(env, ctx, p, r, f, no) {
+  const id = r.id;
   const v = await checkVideo(f);
   if (v.error) return no(v.error);
   const full = () => page({ title: tr("Videos"), status: 429, body: html`<h1>${tr("That is a day's uploads")}</h1><p class="sub">${tr("You can add more tomorrow.")}</p><p><a href="${`/board/${id}`}">${tr("Back to the request")}</a></p>` });
@@ -159,6 +162,7 @@ async function uploadVideo(env, p, id, f, no) {
   if (!took.meta.changes) return await dayFull(env, p, v.bytes.length) ? full() : no(tr("A request can have 1 video."));
   try { await env.MEDIA.put(key, v.bytes, { httpMetadata: { contentType: v.type } }); }
   catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no(tr("That video did not save. Try again.")); }
+  await answered(env, ctx, r, p);
   return done(`/board/${id}`, "video");
 }
 
