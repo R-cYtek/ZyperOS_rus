@@ -853,6 +853,7 @@ typedef struct {
 	int  *songs;            /* the list's songs, the page's own */
 	int   n;
 	char  name[160], by[160], facts[160];
+	char  length[48];       /* how long it plays, the facts' last words: "" not known */
 	char  end[24], no[16];
 	/* A playlist's page: its name (the favorites' PL_FAVORITES), read again
 	 * after a song may have left it; "" for any other list */
@@ -1002,8 +1003,24 @@ static void album_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *
 		ui_text(r, chrome, fit, cov.x, ui_cap_y(chrome, y + DS_LINE_CHROME / 2), -1, UI_TEXT_SOFT);
 		y += DS_LINE_CHROME;
 	}
+	/* The year and the songs, then how long they play: on one line where
+	 * it holds them, and the length on a line of its own where it does not
+	 * ("2010 · 16 músicas · 2 h 1 min" under a cover), never cut */
+	if (c->length[0]) {
+		char both[sizeof c->facts + sizeof c->length + 8];
+
+		snprintf(both, sizeof both, "%s \xc2\xb7 %s", c->facts, c->length);
+		if (ui_text_width(chrome, both) <= cov.w) {
+			ui_text(r, chrome, both, cov.x, ui_cap_y(chrome, y + DS_LINE_CHROME / 2), -1, UI_TEXT_DIM);
+			return;
+		}
+	}
 	ui_fit_text(chrome, c->facts, fit, sizeof fit, cov.w);
 	ui_text(r, chrome, fit, cov.x, ui_cap_y(chrome, y + DS_LINE_CHROME / 2), -1, UI_TEXT_DIM);
+	if (c->length[0]) {
+		y += DS_LINE_CHROME;
+		ui_text(r, chrome, c->length, cov.x, ui_cap_y(chrome, y + DS_LINE_CHROME / 2), -1, UI_TEXT_DIM);
+	}
 }
 
 static int album_hints(mpage *p, key_hint *h)
@@ -1061,15 +1078,14 @@ static bool album_accept(app *a, mpage *p, mp4_exit *how)
 /* The words under the cover: "2021 · 9 songs · 36 min" */
 static void album_facts(album_ctx *c, int year, int n, int ms)
 {
-	char len[48], songs[64];
+	char songs[64];
 	size_t k = 0;
 
-	length_words(ms, len, sizeof len);
+	length_words(ms, c->length, sizeof c->length);
 	snprintf(songs, sizeof songs, TN(S_MP4_N_SONGS, n), n);
 	c->facts[0] = '\0';
 	if (year > 0) k += (size_t)snprintf(c->facts + k, sizeof c->facts - k, "%d \xc2\xb7 ", year);
-	k += (size_t)snprintf(c->facts + k, sizeof c->facts - k, "%s", songs);
-	if (len[0] && k < sizeof c->facts) snprintf(c->facts + k, sizeof c->facts - k, " \xc2\xb7 %s", len);
+	snprintf(c->facts + k, sizeof c->facts - k, "%s", songs);
 }
 
 static mp4_exit songs_page(app *a, album_ctx *c, const char *heading, int at)
@@ -2271,10 +2287,12 @@ static void lib_side(app *a, mpage *p, const shelf_frame *sf, const gl_boxes *b,
 			snprintf(c->fact, sizeof c->fact, TN(S_MP4_N_ALBUMS, n), n);
 		}
 		if ((row == LIB_SONGS || row == LIB_SHUFFLE) && m) {
-			size_t k = (size_t)snprintf(c->fact, sizeof c->fact, TN(S_MP4_N_SONGS, m->nsongs), m->nsongs);
-
+			/* How long they all play, where the index knows: the row has
+			 * their count at its end already, and both do not fit beside
+			 * A's word in every language */
 			length_words(m->total_ms, len, sizeof len);
-			if (len[0] && k < sizeof c->fact) snprintf(c->fact + k, sizeof c->fact - k, " \xc2\xb7 %s", len);
+			if (len[0]) snprintf(c->fact, sizeof c->fact, "%s", len);
+			else snprintf(c->fact, sizeof c->fact, TN(S_MP4_N_SONGS, m->nsongs), m->nsongs);
 		}
 		if (row == LIB_SHUFFLE) word = T(S_MP4_HINT_PLAY);
 	}

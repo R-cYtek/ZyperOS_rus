@@ -13308,8 +13308,9 @@ has: **Now Playing** while something plays or is paused, **Playlists**,
 right, in the media's box, what the focused row holds: the cover that plays,
 or four of the row's covers; over its foot, on the ground at 91%, A's hint
 lit with its word (Open; Play for Shuffle All) and one fact in **chrome**
-**text-soft** ("8 artists", "92 songs · 5 h 12 min", the song and who it is
-by). The foot: B Back and MENU Settings.
+**text-soft** ("8 artists", the song and who it is by; for Songs and
+Shuffle All how long every song plays, "5 h 12 min", their count being at
+the row's end already, and the count in words where no length is known). The foot: B Back and MENU Settings.
 
 **A page of rows** (`src/ds/rows.h`): the heading and the place on the
 shelf's line (`games_frame`), then rows from margin to margin, the focus the
@@ -13326,7 +13327,9 @@ mark before them in **accent-ink** (the song that plays; a favorite).
   rows of 56 with no picture.
 - **An album** (`<artist> / <album>`): the cover, **music-cover** 320, at
   the left with the album, who it is by and its facts under it ("2021 · 9
-  songs · 36 min"), and at the right its songs in the order they play, each
+  songs · 36 min"; where one line does not hold the three, how long it
+  plays is on a line of its own under the others, never cut), and at the
+  right its songs in the order they play, each
   with its number and its length. All Songs and a playlist are the same page.
 - **Playlists** (`Music / Playlists`): the four ZyperOS keeps by itself,
   each a mark on a tile of **raised** (**Favorites** a heart, **Recently
