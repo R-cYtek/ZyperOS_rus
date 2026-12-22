@@ -50,7 +50,7 @@ async function turnstileOk(env, token, ip) {
 export const gate = (top, inner = "") => html`<div class="gate"><div class="gatecard"><div class="gatetop">${top}</div>${inner}</div></div>`;
 
 function waiting(email, ret, headers = {}) {
-  return page({ title: tr("Check your email"), body: gate(html`${zyper("hop")}${px("mail", "gatemark")}<h1>${tr("Check your email")}</h1>
+  return page({ title: tr("Check your email"), body: gate(html`${zyper("hop", "", "letter")}<h1>${tr("Check your email")}</h1>
 <p class="sub">${tr("We sent a sign-in link to {email}. It works once, for 15 minutes. Keep this page open: it signs you in here when you open the link.", { email: html`<b>${email}</b>` })}</p>`, html`
 <div data-wait="${ret}" hidden></div>
 <form method="post" action="/board/signin/code" class="stack">

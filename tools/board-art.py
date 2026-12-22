@@ -6,6 +6,8 @@ beside him are res/pixel/things/, each with the one cell of outline round it
 that he has (DESIGN.md 10.1). Writes:
 
     portal/public/board/dev-art.svg     For developers: Zyper at his laptop
+    portal/public/board/letter.svg      the envelope Zyper brings on "Check your
+                                        email" (things/step-new)
     portal/public/board/rank-*.svg      each rank's mark (res/pixel/ranks/):
                                         pup, barker, fetcher, tracker, guard,
                                         leader
@@ -56,6 +58,7 @@ def zyper():
 def outputs():
     dev = px.place(61, 29, [(zyper(), 0, 0), (px.outlined(px.load("things/laptop")), 29, 8)])
     yield ROOT / "portal/public/board/dev-art.svg", px.svg(dev).encode()
+    yield ROOT / "portal/public/board/letter.svg", px.svg(px.outlined(px.load("things/step-new"))).encode()
     for name in RANK_ART:
         yield ROOT / f"portal/public/board/rank-{name}.svg", px.svg(px.outlined(px.load(f"ranks/{name}"))).encode()
     for name in STEPS:

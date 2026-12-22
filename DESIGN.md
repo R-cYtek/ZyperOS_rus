@@ -13172,6 +13172,10 @@ waits 10 minutes for others, a person gets one email in 6 hours at most, and
 what they saw on the bell meanwhile is left out (`mailUpdates()`,
 portal/src/notify.js).
 
+**The page that waits for the sign-in email** has Zyper with the same envelope
+as the letter's (things/step-new, `letter.svg`) in his mouth, on his own
+cells, so it hops with him.
+
 **A question is its own letter**: the clipboard beside "Can you help us with
 #212?" and who needs the answer, the post's title alone in its box, the note
 as a quote behind a 4 px **accent** bar, then an empty box in **text-dim** for
