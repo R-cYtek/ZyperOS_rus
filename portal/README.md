@@ -282,7 +282,7 @@ to a release, as eleven stations (Reports, Triage, Backlog, Work, Pull
 requests, Build slots, Merge train, main, Test builds, Testers, Release). Each
 has a number against a limit, a lamp, and a mode: Auto (it runs alone), Assist
 (a tool does it and a person says yes) or Manual (a person does it). Under the
-line are fourteen alarms, the machines and a log. The page only reads; each
+line are sixteen alarms, the machines and a log. The page only reads; each
 action on it is a link to the page that does it today. It reads again each
 minute. The rules (limits, lamps, alarms, an item's stage) are
 `src/control-room.js`; the words and the page are `src/pages/control-room.js`.
@@ -350,7 +350,7 @@ with its longest wait, and the holds in force with their end. The script takes
 the places and the holds from the queue's own order script when its config names
 one (`slots.order`). Limits: 8 lanes, 100
 rows a lane (`waiting_total` says how many wait when the list is cut), 30 pull
-requests a row, 200 characters a text, 20 gates, 5 checks, 64 KB, 6 reports a
+requests a row, 200 characters a text, 20 gates, 5 checks, 60 sessions, 256 KB, 6 reports a
 minute. A report past a limit is refused whole, with the reason, and the kept
 one stays. Its texts are data: shown escaped. A person has 5 machines at most.
 Only a maintainer's machine is heard: its owner's role is asked of GitHub
@@ -397,7 +397,68 @@ version, so no release counts it and no version's page has it. The open Work
 station lists those items, and `control_room` gives them with the alarm
 (`items`: `{ id, title, kind }`), the lowest numbers first, 50 at most.
 
-The fourteen alarms are kept over time (`src/alarms.js`, tables `alarms` and
+**A session waits for you** is on when a session has waited for a person for 15
+minutes, and red after 2 hours. **A session is gone** is on for a day when a
+session's process stopped while it worked or waited, with no end said. Both name
+their sessions in `control_room` (`sessions`: `{ title, since }`).
+
+### Sessions
+
+The Sessions panel shows each Claude Code session that works on ZyperOS on a
+maintainer's machine: what it does, its branch and pull request, its last status
+text, its jobs in the build queue, and, for one that waits, its question. No
+model is asked anything: Claude Code's hooks write one small file for each
+session, and the machine's report carries them. A question is answered in the
+session itself.
+
+1. Copy `tools/session-state.py` to a place that a branch change does not move,
+   for example `~/Library/Application Support/ZyperOS/session-state.py`.
+2. Name the folders that count in `~/.config/zyperos/session-state.json`. A
+   session anywhere else is not reported, and with no file none is:
+
+   ```json
+   { "roots": ["~/src/ZyperOS"] }
+   ```
+3. Add its hooks to `~/.claude/settings.json`, with the copy's full path. Each is
+   `async`, so a session never waits for it, but the last, which must run before
+   the session closes:
+
+   ```json
+   { "hooks": {
+     "SessionStart": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
+     "UserPromptSubmit": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
+     "PreToolUse": [ { "matcher": "AskUserQuestion|mcp__ccd_turn__wrap_up", "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
+     "PostToolBatch": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
+     "Notification": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
+     "Stop": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
+     "StopFailure": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
+     "SessionEnd": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "timeout": 5 } ] } ]
+   } }
+   ```
+4. The report reads the files with no more setup. `sessions` in
+   `board-report.json` names another folder (`dir`), and which app runs a session
+   by the path of its program (`apps`, a list of `{ match, name }`).
+
+What a person types is never in a file. A session's own words are: its title,
+its last status text and its question go to the Board, for maintainers only,
+with the home folder as `~` and with what looks like a key left out. In a report,
+`sessions` is a list of at most 60:
+
+```json
+{ "session": "0123abcd-1", "host": "local_6d69abcd", "folder": "my-fix", "branch": "fix/lamp",
+  "title": "Mend the lamp", "model": "a-model", "app": "Claude",
+  "state": "waits", "why": "answer", "since": "2026-12-22T20:00:00Z", "seen": "2026-12-22T20:00:00Z",
+  "started": "2026-12-22T18:00:00Z", "turns": 3, "recap": "The fix is in. Nothing is pushed.",
+  "ask": "Push it?", "answers": ["Push it", "Not now"], "blocked": true, "background": 0 }
+```
+
+`state` is `working`, `waits`, `idle`, `ended` or `gone` (its process stopped with
+no end said; `why` is then the state it had). `host` is the app's id of the
+session, the same as a job's `session`. A title and a branch have 120 characters
+at most, a folder 200, `recap` 400, `ask` 200, a model 60, an app 40, and there
+are 4 answers of 40 at most.
+
+The sixteen alarms are kept over time (`src/alarms.js`, tables `alarms` and
 `alarm_notes`): when each went on and off, who handles it and what they wrote.
 Which alarm is on is only the line's rule in `src/control-room.js`;
 `recordAlarms` there writes the changes: on the Board's timer, before
@@ -416,7 +477,8 @@ first. It is the last answer kept in
 `~/Library/Caches/ZyperOS/alarms.json` (beside its cache), so a watcher on the
 machine reads a file and asks the Board nothing. The keys: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
-`reporter`, `disk`, `machine`, `label`, `unplanned`.
+`reporter`, `disk`, `machine`, `label`, `unplanned`,
+`asks`, `lost`.
 
 The same line is the MCP's `control_room` tool, for a maintainer's coding tool:
 each job with its `session`, `folder`, `lane`, `kind`, `pr`, `item` and `class`,

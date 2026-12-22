@@ -150,7 +150,7 @@ describe("the work that goes first", () => {
     clock.mockReturnValue(t0 + 5 * MIN);
     const r = await (await send(token, { lanes: [] })).json();
     expect(r.queue).toEqual({ first: [{ pr: 77, item: id, why: "urgent" }] });
-    expect(r.alarms).toHaveLength(14);
+    expect(r.alarms).toHaveLength(16);
     expect(lines()).toBe(2);
     // Never the reason: a machine needs the order only
     expect(JSON.stringify(r)).not.toContain(WHY);
@@ -268,7 +268,7 @@ describe("the alarm for work with no version", () => {
     const [c, me] = await maint(), { token } = await newMachine(env, me, "Mac");
     const id = await request({ status: "progress", kind: "bug", title: "No <version>" }), planned = await request({ status: "progress", title: "Has one" });
     await run("UPDATE requests SET planned_for = '1.1.3' WHERE id = ?", planned);
-    expect((await (await send(token, { lanes: [] })).json()).alarms.at(-1)).toMatchObject({ key: "unplanned", on: true, level: "warn" });
+    expect((await (await send(token, { lanes: [] })).json()).alarms.find(a => a.key === "unplanned")).toMatchObject({ key: "unplanned", on: true, level: "warn" });
     const t = await (await call("/board/control-room?open=work", { cookie: c })).text();
     expect(t).toMatch(/class="al on warn"[^>]*data-st="work"><b>Work has no version<\/b><span>1 item in progress<\/span>/);
     const list = t.split('data-sheet="work"')[1].split("</section>")[0].split("In progress with no version")[1];

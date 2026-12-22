@@ -40,8 +40,10 @@ export const SPEC = {
 };
 // Where each alarm's line is
 // (contributorHours, approveHours: the wait of a contributor, and of a run that
-// needs our approval, that turns their alarm red; labels: jobs of one session)
-export const ALARM = { queue: 20, queueWarn: 8, trainMin: 120, gates: 3, conflicts: 5, contributors: 1, contributorHours: 24, approveHours: 1, labels: 3, review: 8, flaky: 5, askDays: 7, diskGb: 80, triageWarn: 12 };
+// needs our approval, that turns their alarm red; labels: jobs of one session; askMin, askRedMin:
+// how long a session waits for a person; lostHours: how long one that is gone
+// is said)
+export const ALARM = { queue: 20, queueWarn: 8, trainMin: 120, gates: 3, conflicts: 5, contributors: 1, contributorHours: 24, approveHours: 1, labels: 3, askMin: 15, askRedMin: 120, lostHours: 24, review: 8, flaky: 5, askDays: 7, diskGb: 80, triageWarn: 12 };
 export const STAGES = ["none", "claimed", "draft", "review", "train", "merged", "ready"];
 
 // Where an item is on its way. The local train is the gate here, so an open
@@ -61,6 +63,23 @@ export function stageOf(it, trainPrs) {
 // The next release: the lowest planned version above the newest final
 export function nextVersion(planned, final) {
   return planned.filter(v => !final || cmpVersion(v, final) > 0).sort(cmpVersion)[0] || null;
+}
+// The jobs of the build queue that a session started on its machine. A job
+// says the app's id of its session, or the session's own when it has none
+export function jobsOf(m, s) {
+  const mine = list => list.filter(j => j.session && j.session === (s.host || s.session)).length;
+  const build = m.state.lanes.filter(l => l.kind === "build");
+  return { running: build.reduce((a, l) => a + mine(l.running), 0), waiting: build.reduce((a, l) => a + mine(l.waiting), 0) };
+}
+// The sessions on the page: those that wait for a person, the longest wait
+// first, then those that work, are idle, are gone, each the newest first. One
+// that ended is not shown. lamp: a wait is amber, then red as its alarm is
+const SESSION_ORDER = ["waits", "working", "idle", "gone"];
+function sessionRows(live, open, t) {
+  const pull = b => (b && b !== "main" ? open.find(p => p.branch === b && !p.outside) || open.find(p => p.branch === b) : null);
+  return live.flatMap(m => (m.state.sessions || []).filter(s => s.state !== "ended").map(s => ({ ...s, machine: m.id, since: Date.parse(s.since), seen: Date.parse(s.seen), jobs: jobsOf(m, s), pr: (pull(s.branch) || {}).n || null,
+    lamp: s.state === "waits" ? (t - Date.parse(s.since) >= ALARM.askRedMin * MIN ? "bad" : "warn") : s.state === "working" ? "ok" : s.state === "gone" ? "bad" : "off" })))
+    .sort((a, b) => SESSION_ORDER.indexOf(a.state) - SESSION_ORDER.indexOf(b.state) || (a.state === "waits" ? a.since - b.since : b.seen - a.seen));
 }
 // The build queue's classes, in its order; 0 is a job that declared nothing
 const CLASSES = [1, 2, 3, 5, 0];
@@ -188,7 +207,7 @@ export function line(snap) {
   stations.forEach((s, i) => { const next = stations[i + 1]; s.out = s.lamp === "bad" || (next && next.lamp === "bad") ? "held" : s.pipe; });
   const by = Object.fromEntries(stations.map(s => [s.id, s]));
 
-  // ---- the alarms: fourteen fixed tiles, each on at its own line. machine is
+  // ---- the alarms: sixteen fixed tiles, each on at its own line. machine is
   // the one whose report lights it; the Board's and GitHub's have none
   const from = f => (live.find(f) || {}).id ?? null;
   const waits = m => m.state.lanes.filter(l => l.kind === "build").reduce((a, l) => a + (l.waiting_total ?? l.waiting.length), 0), most1 = Math.max(0, ...live.map(waits));
@@ -198,6 +217,10 @@ export function line(snap) {
     return [...n].map(([session, n]) => ({ machine: m.id, session, n })); }).sort((a, b) => b.n - a.n)[0] || { n: 0 };
   // Work with no version is in no release's count and on no version's page
   const unplanned = work.filter(it => !it.plan).sort((a, b) => a.id - b.id);
+  // The sessions that wait for a person, and those that stopped at work with no end said
+  const sessions = sessionRows(live, prs, t), named = s => ({ title: s.title || s.folder || s.branch, since: s.since });
+  const asking = sessions.filter(s => s.state === "waits" && t - s.since >= ALARM.askMin * MIN);
+  const lost = sessions.filter(s => s.state === "gone" && s.why !== "idle" && t - s.seen < ALARM.lostHours * 3600000);
   const tiles = [
     { key: "queue", on: waitN >= ALARM.queue, level: "bad", st: "slots", f: { n: waitN }, machine: from(m => waits(m) === most1) },
     { key: "held", on: mins > ALARM.trainMin, level: "bad", st: "train", f: { since: oldTrain }, machine: from(m => m.state.lanes.some(l => l.kind === "train" && l.waiting.some(r => r.since === oldTrain))) },
@@ -213,6 +236,8 @@ export function line(snap) {
     { key: "machine", on: silent.length > 0, level: "bad", st: "slots", f: silent.length ? { name: silent[0].name, seen: silent[0].seen_at } : {}, machine: silent.length ? silent[0].id : null },
     { key: "label", on: wrong.n >= ALARM.labels, level: "warn", st: "slots", f: { n: wrong.n, session: wrong.session }, machine: wrong.machine },
     { key: "unplanned", on: unplanned.length > 0, level: "warn", st: "work", f: { n: unplanned.length, ids: unplanned.slice(0, 50).map(it => it.id) } },
+    { key: "asks", on: asking.length > 0, level: asking.length && t - asking[0].since >= ALARM.askRedMin * MIN ? "bad" : "warn", st: "work", f: { n: asking.length, since: asking.length ? asking[0].since : null, sessions: asking.map(named) }, machine: (asking[0] || {}).machine },
+    { key: "lost", on: lost.length > 0, level: "warn", st: "work", f: { n: lost.length, sessions: lost.map(named) }, machine: (lost[0] || {}).machine },
   ];
   // Since when each is on and who handles it (src/alarms.js)
   const kept = snap.alarms || new Map();
@@ -259,7 +284,7 @@ export function line(snap) {
   const log = [...snap.events.map(e => ({ t: e.t, id: e.id, text: e.text })), ...(gh ? gh.merged.slice(0, 8).map(p => ({ t: p.merged, pr: p.n })) : [])].sort((a, b) => b.t - a.t).slice(0, 10);
 
   return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"),
-    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
+    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
     machines: snap.machines, gates, log, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };
 }

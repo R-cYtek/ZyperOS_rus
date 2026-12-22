@@ -20,7 +20,7 @@ import { alarmsForReport } from "./control-room.js";
 // A machine that sent nothing for this long is silent: its numbers leave the
 // stations, and the page says when it was last seen
 export const SILENT_MS = 5 * 60000;
-export const LIMITS = { lanes: 8, rows: 100, prs: 30, text: 200, gates: 20, flaky: 5, session: 80, bytes: 65536, machines: 5, slots: 64, count: 100000 };
+export const LIMITS = { lanes: 8, rows: 100, prs: 30, text: 200, gates: 20, flaky: 5, session: 80, sessions: 60, title: 120, recap: 400, ask: 200, answers: 4, answer: 40, model: 60, app: 40, bytes: 262144, machines: 5, slots: 64, count: 100000 };
 const KINDS = ["build", "train", "device", "other"];
 // What a job says it is, and its class in the build queue: 1 a release build,
 // 2 a merge train, 3 work that goes first, 5 other declared work. A job that
@@ -49,13 +49,37 @@ function owner(r, name) {
 // What a job declared: its kind, the pull request and the item it serves, its
 // class, and a kind that failed the queue's own check of its command. Until
 // when a hold keeps it from its start is an ISO time in UTC
-const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/;
+const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/, isoTime = v => typeof v === "string" && ISO.test(v) && Number.isFinite(Date.parse(v));
 function declared(r) {
   for (const k of ["kind", "kind_refused"]) if (r[k] != null && r[k] !== "" && !JOB_KINDS.includes(r[k])) return { error: `a row's "${k}" is one of ${JOB_KINDS.join(", ")}, or empty` };
   for (const k of ["pr", "item"]) if (r[k] != null && !(whole(r[k]) && r[k] > 0)) return { error: `a row's "${k}" is a number, 1 to ${LIMITS.count}` };
   if (r.class != null && !JOB_CLASSES.includes(r.class)) return { error: `a row's "class" is one of ${JOB_CLASSES.join(", ")}` };
-  if (r.held_until != null && r.held_until !== "" && !(typeof r.held_until === "string" && ISO.test(r.held_until) && Number.isFinite(Date.parse(r.held_until)))) return { error: 'a row\'s "held_until" is an ISO time in UTC, or empty' };
+  if (r.held_until != null && r.held_until !== "" && !isoTime(r.held_until)) return { error: 'a row\'s "held_until" is an ISO time in UTC, or empty' };
   return { said: Object.fromEntries(["kind", "pr", "item", "class", "kind_refused", "held_until"].filter(k => r[k]).map(k => [k, r[k]])) };
+}
+// A session of a coding tool that works on ZyperOS on this machine: what it
+// does, and what it asks a person. "gone" is one whose process is no more
+// with no end said; its why is the state it had
+export const SESSION_STATES = ["working", "waits", "idle", "ended", "gone"];
+const LIVE_WHY = ["turn", "question", "permission", "form", "answer", "turn_end", "start", "error"];
+const END_WHY = ["clear", "resume", "logout", "prompt_input_exit", "bypass_permissions_disabled", "other", "end"];
+const WHYS = { working: LIVE_WHY, waits: LIVE_WHY, idle: LIVE_WHY, ended: END_WHY, gone: ["working", "waits", "idle"] };
+// A text's length as people count it, so a picture letter is one
+const upTo = (v, max) => typeof v === "string" && v.length <= max * 2 && [...v].length <= max;
+function sessionRow(s, t) {
+  if (!isObj(s)) return { error: "a session is an object" };
+  if (!session(s.session) || !s.session) return { error: `a session's "session" is 1 to ${LIMITS.session} letters, digits, _ and -` };
+  if (s.host != null && !session(s.host)) return { error: `a session's "host" is at most ${LIMITS.session} letters, digits, _ and -` };
+  if (!SESSION_STATES.includes(s.state)) return { error: `a session's "state" is one of ${SESSION_STATES.join(", ")}` };
+  if (!WHYS[s.state].includes(s.why)) return { error: `a session's "why" when it is ${s.state} is one of ${WHYS[s.state].join(", ")}` };
+  for (const [k, max] of [["folder", LIMITS.text], ["branch", LIMITS.title], ["title", LIMITS.title], ["model", LIMITS.model], ["app", LIMITS.app], ["recap", LIMITS.recap], ["ask", LIMITS.ask]])
+    if (s[k] != null && !upTo(s[k], max)) return { error: `a session's "${k}" is a text of at most ${max} characters` };
+  for (const k of ["since", "seen", "started"]) if (!isoTime(s[k]) || Date.parse(s[k]) > t + 60000) return { error: `a session's "${k}" is an ISO time in UTC, not in the future` };
+  for (const k of ["turns", "background"]) if (s[k] != null && !whole(s[k])) return { error: `a session's "${k}" is a whole number, ${LIMITS.count} at most` };
+  if (s.blocked != null && typeof s.blocked !== "boolean") return { error: 'a session\'s "blocked" is true or false' };
+  if (s.answers != null && !(Array.isArray(s.answers) && s.answers.length <= LIMITS.answers && s.answers.every(a => upTo(a, LIMITS.answer)))) return { error: `a session's "answers" is at most ${LIMITS.answers} texts of ${LIMITS.answer} characters` };
+  const texts = Object.fromEntries(["folder", "branch", "title", "model", "app", "recap", "ask"].map(k => [k, (s[k] || "").trim()]));
+  return { row: { session: s.session, host: s.host || "", ...texts, answers: s.answers || [], blocked: !!s.blocked, state: s.state, why: s.why, since: s.since, seen: s.seen, started: s.started, turns: s.turns || 0, background: s.background || 0 } };
 }
 // What holds a train that waits: the job at the head of the queue
 function holder(h, t) {
@@ -136,6 +160,11 @@ export function checkPayload(x, t = now()) {
       state.flaky.push({ check: f.check.trim(), n: f.n });
     }
     state.flaky.sort((a, b) => b.n - a.n);
+  }
+  if (x.sessions != null) {
+    if (!Array.isArray(x.sessions) || x.sessions.length > LIMITS.sessions) return { error: `"sessions" is a list of at most ${LIMITS.sessions}` };
+    state.sessions = [];
+    for (const s of x.sessions) { const c = sessionRow(s, t); if (c.error) return c; state.sessions.push(c.row); }
   }
   return { state };
 }

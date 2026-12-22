@@ -190,5 +190,13 @@
  "{n} items in progress": {
   "one": "{n} item in progress",
   "other": "{n} items in progress"
+ },
+ "{n} sessions, the longest {age}": {
+  "one": "{n} session, {age}",
+  "other": "{n} sessions, the longest {age}"
+ },
+ "{n} sessions stopped at work": {
+  "one": "{n} session stopped at work",
+  "other": "{n} sessions stopped at work"
  }
 }
