@@ -122,6 +122,11 @@ check-handhelds: check-prep
 HEADLESS_NOT := $(patsubst mk/checks/%.mk,%,$(shell grep -l '^\#@ *headless: *no' mk/checks/*.mk 2>/dev/null))
 $(filter-out $(HEADLESS_NOT),$(CHECKS)) check preflight check-handhelds: export SDL_VIDEODRIVER := dummy
 
+# Nor does a check flush the computer's disks: the handheld's scripts sync the
+# card, and here that is every disk, a slow network share among them, for
+# minutes. tools/checkbin's sync does nothing (check-checksync).
+$(CHECKS) check preflight check-handhelds: export PATH := $(CURDIR)/tools/checkbin:$(PATH)
+
 # make check's runner itself: the parts CI deals, and the heavy checks' slots
 check-checkrun:
 	@python3 tools/check-run-check.py
@@ -130,14 +135,16 @@ check-checkrun:
 # host launcher, which nine checks draw with, and the ScreenScraper header it
 # shares with check-ss (without SDL2, the header alone); and player 2's p2d,
 # its feed, the codec check and the theme writer's check, which check-p2d,
-# check-p2codec, check-webtheme and check-play run.
+# check-p2codec, check-webtheme and check-play run; and System Update's
+# program, which check-update and check-checksync read.
 check-prep: src/i18n_tables.c
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
 		$(MAKE) --no-print-directory native; \
 	else \
 		$(MAKE) --no-print-directory -f mk/native.mk VERSION=$(VERSION) creds; \
 	fi
-	@$(MAKE) --no-print-directory build-native/p2d build-native/p2d-feed build-native/p2codec-check build-native/webtheme-check
+	@$(MAKE) --no-print-directory build-native/p2d build-native/p2d-feed build-native/p2codec-check build-native/webtheme-check \
+		build-native/zyperos-update
 
 # Diatom's own suite (diatom/Makefile's check) on its desktop port: SDL2's
 # dummy drivers and the stub core, no device and no ROM. It was only ever run
@@ -1333,12 +1340,15 @@ check-bootbright:
 check-seed-version:
 	@sh tools/seed-version-check.sh
 
+# System Update's program on the host. check-update and check-checksync both
+# read it, so it is built by its sources rather than FORCE, and in check-prep,
+# as p2d is: two makes writing it at once broke one of them.
 UPDATE_SRC = update/main.c update/manifest.c update/status.c update/slots.c update/channel.c
-build-native/zyperos-update: $(UPDATE_SRC) update/update.h FORCE
+build-native/zyperos-update: $(UPDATE_SRC) update/update.h src/bootlock.h src/bootmount.h tools/hostsync.c
 	@mkdir -p build-native
 	@if pkg-config --exists libcrypto libcurl zlib 2>/dev/null; then \
 		$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O1 -g -D_GNU_SOURCE -DZYPEROS_VERSION='"check"' \
-		      $$(pkg-config --cflags libcrypto libcurl zlib) -o $@ $(UPDATE_SRC) \
+		      $$(pkg-config --cflags libcrypto libcurl zlib) -o $@ $(UPDATE_SRC) tools/hostsync.c \
 		      $$(pkg-config --libs libcrypto libcurl zlib); \
 	else printf '#!/bin/sh\nexit 0\n' > $@; chmod +x $@; fi
 
@@ -2393,7 +2403,9 @@ check-border-lists:
 # its defaults, the RG35XX SP's with the two defines package/
 # rg35xxsp-rootswitch/rg35xxsp-rootswitch.mk passes (asserted here, so a flag
 # changed or mistyped there fails). rootswitch.c is Linux (devtmpfs, mount(2),
-# /sys), so the two builds are skipped where its headers are not.
+# /sys), so the two builds are skipped where its headers are not. The Brick's
+# syncs its root update, so here it has the checks' own sync()
+# (tools/hostsync.c), as check-checksync asks of every program in build-native/.
 check-rootswitch:
 	@mkdir -p build-native
 	@$(CC) -std=gnu11 -Wall -Wextra -O1 -g -Iplastron/buildroot/package/brick-rootswitch/src \
@@ -2405,7 +2417,8 @@ check-rootswitch:
 	  { echo "check-rootswitch: rg35xxsp-rootswitch.mk passes '$$defines', not the SP's two defines" >&2; exit 1; }
 	@if [ "$$(uname -s)" != Linux ]; then echo "check-rootswitch: rootswitch.c is Linux; both builds skipped"; exit 0; fi; \
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -Iplastron/buildroot/package/brick-rootswitch/src \
-	    -o build-native/rootswitch-brick plastron/buildroot/package/brick-rootswitch/src/rootswitch.c && \
+	    -o build-native/rootswitch-brick plastron/buildroot/package/brick-rootswitch/src/rootswitch.c \
+	    tools/hostsync.c && \
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O2 -Iplastron/buildroot/package/brick-rootswitch/src \
 	    -DROOTSWITCH_NAMED_PARTS=0 -DROOTSWITCH_ROOT_UPDATE=0 \
 	    -o build-native/rootswitch-rg35xxsp plastron/buildroot/package/brick-rootswitch/src/rootswitch.c && \
@@ -3578,7 +3591,19 @@ boot:
 # folder and compared, a PNG by its pixels (design/tools/gendrift.py). Both draw the
 # same bytes run after run; the first start's line is text, and these pictures
 # are what a Pillow with Raqm draws, the one PYIMG picks first. Not in CHECKS.
-.PHONY: check-genloading check-genfirststart check-genhudglyphs check-genclosed
+.PHONY: check-genloading check-genfirststart check-genhudglyphs check-genclosed check-genzyperside check-genzyperthanks
+# Zyper from the side for the web (design/illustrations/zyper-side/) as
+# src/zyperbody.c draws him, by design/tools/genzyperside.py
+check-genzyperside:
+	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genzyperside: needs Pillow; set PYIMG" >&2; exit 1; }; \
+	"$$py" -B design/tools/genzyperside.py --check
+
+# Zyper saying thank you (design/illustrations/zyper-thanks.png), his head read
+# from zyper-side/stand.png, by design/tools/genzyperthanks.py
+check-genzyperthanks:
+	@py='$(PYIMG)'; [ -n "$$py" ] || { echo "check-genzyperthanks: needs Pillow; set PYIMG" >&2; exit 1; }; \
+	"$$py" -B design/tools/genzyperthanks.py --check
+
 # The FPS readout's glyphs (src/hudglyphs.h and Diatom's copy) as
 # design/tools/genhudglyphs.py draws them, with the Pillow they were drawn with
 check-genhudglyphs:
