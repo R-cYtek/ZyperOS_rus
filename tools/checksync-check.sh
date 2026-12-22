@@ -6,7 +6,7 @@
 #     nothing: the Makefile puts it first in every check's PATH.
 #   - The programs the checks run that sync, the launcher and the updater as
 #     a computer builds them, have their own sync() (tools/hostsync.c), and
-#     no other program in build-native/ calls the C library's.
+#     no other program built in build-native/ by then calls the C library's.
 #   - The handhelds' builds have neither.
 #
 # Two merge trains stopped on 2026-12-21 at a check whose `sync` waited more
