@@ -902,7 +902,14 @@ headset's A2DP stream is one program's at a time (bluealsa 3.1), so it is
 handed between them (`aout_headset_holder`, src/audioout.h): MP4 while it
 is heard, a game from its launch until the shelf, its in-game menu
 included, and the launcher on its own screens, which opens it once and
-mixes the two into it (src/pcm_share.h). Whoever has it lets go before the
+mixes the two into it (src/pcm_share.h). A port, PortMaster and a program
+of its own (OpenBOR) have it from their start to their end, their in-game
+menu included: the launcher names the headset as it hands over
+(`aout_port_headset`), launch.sh makes it that port's ALSA default
+(`bt_port_sound`, sd/zyperos/bt-alsa.sh), and portkeys sets the headset's
+volume with the keys. It is chosen as the port starts: a headset connected
+or lost while it runs is followed at the next start. Your PICO-8 is the one
+left out, as MP4 plays on over it (11.55). Whoever has it lets go before the
 next one opens it. Before a game or MP4, the launcher lets the press that
 starts it finish (60 ms; A's accept is 55), fades to silence over 10 ms,
 writes a buffer of that silence so the fade is heard whole, and closes, all
@@ -9305,7 +9312,8 @@ The device's own number, a CPU-heavy game and a port with it On and Off,
 is measured on the test card before it ships.
 
 **Ports.** No sound server runs: every program, ports included, opens
-ALSA's `default`. While the bands are not flat and the image has ZyperOS's
+ALSA's `default`. On a Bluetooth headset that default is the headset (9),
+without the equalizer. While the bands are not flat and the image has ZyperOS's
 plugin (plastron's `zyperos-eq`, `/usr/lib/ladspa/zyperos_eq.so`),
 launch.sh starts a port with an ALSA config of its own
 (`sd/zyperos/eq-port.sh`): `default` is plug, then alsa-lib's ladspa PCM

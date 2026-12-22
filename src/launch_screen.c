@@ -125,7 +125,7 @@ static void respawn_resident(app *a)
  * argument - OpenBOR, which has no libretro core, or the Dreamcast through
  * the standalone Flycast.
  *
- * The request is one line of four fields, a tab between each: the script,
+ * The request is one line of four fields or more, a tab between each: the script,
  * the game it is given (none for a port, whose script is the game), the tag
  * of the system whose in-game menu goes over it (src/portmenu.h), none for a
  * program that has no menu, and the system's Display row (its display.<TAG>
@@ -372,13 +372,23 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 	 * gets the game as its argument, the second field; a port's script is
 	 * the game, and its second field is empty (port_menu_for). The fifth,
 	 * "mp4", is for a program MP4 plays on over (port_keeps_mp4: your
-	 * PICO-8): launch.sh stops MP4 for every other */
-	if (!strncmp(core, RUN_PREFIX, strlen(RUN_PREFIX)))
-		ok = f && fprintf(f, "%s/%s\t%s\t%s\t%s%s%s\n", P_CARD, core + strlen(RUN_PREFIX), path,
-		                  port_menu_for(core) ? s->tag : "", dmode,
-		                  port_keeps_mp4(core) ? "\t" : "", port_keeps_mp4(core) ? PORT_KEEPS_MP4 : "") > 0;
-	else
-		ok = f && fprintf(f, "%s\t\t%s\t%s\n", path, port_menu_for(core) ? s->tag : "", dmode) > 0;
+	 * PICO-8): launch.sh stops MP4 for every other. The sixth, with an
+	 * empty fifth, is the Bluetooth headset the sound goes to
+	 * (aout_port_headset), which the system's default never is: launch.sh
+	 * makes it the port's */
+	{
+		const aout_state ao = aout_now();
+		const char *headset = aout_port_headset(&ao, port_keeps_mp4(core));
+		char more[160] = "";
+
+		if (port_keeps_mp4(core)) snprintf(more, sizeof more, "\t%s", PORT_KEEPS_MP4);
+		else if (headset[0])      snprintf(more, sizeof more, "\t\t%s", headset);
+		if (!strncmp(core, RUN_PREFIX, strlen(RUN_PREFIX)))
+			ok = f && fprintf(f, "%s/%s\t%s\t%s\t%s%s\n", P_CARD, core + strlen(RUN_PREFIX), path,
+			                  port_menu_for(core) ? s->tag : "", dmode, more) > 0;
+		else
+			ok = f && fprintf(f, "%s\t\t%s\t%s%s\n", path, port_menu_for(core) ? s->tag : "", dmode, more) > 0;
+	}
 	if (f && fclose(f) != 0) ok = false;
 	if (!ok || rename(plat_flag(PORT_REQUEST ".tmp"), plat_flag(PORT_REQUEST)) != 0) {
 		fprintf(stderr, "port: couldn't write %s\n", PORT_REQUEST);
