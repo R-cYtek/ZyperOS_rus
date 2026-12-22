@@ -59,7 +59,9 @@ reported. What each part reads:
            (train-1009-1005.sh).
   locks    A folder that exists while something is in use (a handheld).
   gauges   Free disk space, and the repository's work folders (git worktree
-           list) with how many hold changes not committed.
+           list) with how many hold changes not committed. A folder's
+           changes are read at most each half hour, a few folders a run, so
+           the count shows once every folder was read.
   gates    The merge train's records (<name>.json with "verdict" and
            "heads") and its failure register (check, time, train, ...).
 
@@ -92,8 +94,12 @@ LABEL = "com.zyperos.board-report"
 HOME_COPY = "~/Library/Application Support/ZyperOS/board-report.py"
 # The Board's limits for a report (portal/src/machines.js)
 MAX_ROWS, MAX_PRS, MAX_TEXT, MAX_GATES, MAX_FLAKY = 100, 30, 200, 20, 5
-# Work folders are counted for changes this often: it reads every folder
+# A work folder's changes are read again after this long. Its status is a
+# read of its whole tree and there can be two hundred folders, so a run reads
+# only a few, the oldest first, for this many seconds: the report never waits
+# for them
 FOLDERS_EVERY = 1800
+FOLDERS_BUDGET = 5
 PASSED = ("pass", "passed", "ok", "green", "true")
 
 path = lambda p: os.path.abspath(os.path.expanduser(p))
@@ -501,15 +507,27 @@ def collect_gauges(conf, cache, now):
     repo = path(conf["repo"]) if conf.get("repo") else ""
     if repo and os.path.isdir(repo):
         trees = [l[9:] for l in sh(["git", "-C", repo, "worktree", "list", "--porcelain"], 30).splitlines() if l.startswith("worktree ")]
-        trees = [t for t in trees if t != repo and os.path.isdir(t)]
+        # git names a folder by its real path: the repository's own, a link resolved, is not a work folder
+        trees = [t for t in trees if os.path.realpath(t) != os.path.realpath(repo) and os.path.isdir(t)]
         g["folders"] = len(trees)
-        # Each folder's status is a read of its whole tree: not each minute
-        old = cache.get("folders") or {}
-        if now - old.get("at", 0) < FOLDERS_EVERY and old.get("n") == len(trees):
-            g["folders_changed"] = old["changed"]
-        else:
-            g["folders_changed"] = sum(1 for t in trees if sh(["git", "-C", t, "status", "--porcelain", "-uno"], 20).strip())
-            cache["folders"] = {"at": now, "n": len(trees), "changed": g["folders_changed"]}
+        known = {t: v for t, v in (cache.get("trees") or {}).items() if t in trees}
+        due = sorted((t for t in trees if t not in known or now - known[t]["at"] >= FOLDERS_EVERY), key=lambda t: known.get(t, {}).get("at", 0))
+        budget, start = conf.get("folders_budget", FOLDERS_BUDGET), time.monotonic()
+        for t in due:
+            if time.monotonic() - start >= budget:
+                break
+            try:
+                r = subprocess.run(["git", "-C", t, "status", "--porcelain", "-uno"], capture_output=True, text=True, timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                continue
+            # A status that did not answer says nothing: the folder is asked again next time
+            if r.returncode == 0:
+                known[t] = {"changed": bool(r.stdout.strip()), "at": now}
+        cache["trees"] = known
+        cache.pop("folders", None)
+        # The count is said only when every folder was read: a part of it is no count
+        if all(t in known for t in trees):
+            g["folders_changed"] = sum(1 for t in trees if known[t]["changed"])
     return g
 
 
@@ -728,6 +746,30 @@ def self_test():
                 ("a setup step is not the job", "cd /x && git fetch -q origin && make check-board", "make check-board"),
                 ("a line that cannot be read gives no word of it", "weird 'unclosed \"quote", "weird")):
             ok.append((said, short_command(cmd) == want))
+        # Work folders: a few are read each run, and the count waits until all were read
+        repo = os.path.join(d, "repo")
+        git = lambda *a, cwd=repo: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=cwd, capture_output=True, text=True)
+        os.makedirs(repo)
+        if git("init", "-q").returncode == 0:
+            open(os.path.join(repo, "f"), "w").write("1\n")
+            git("add", "f")
+            git("commit", "-q", "-m", "one")
+            for n in ("a", "b", "c"):
+                git("worktree", "add", "-q", "--detach", os.path.join(d, "wt-" + n))
+            open(os.path.join(d, "wt-b", "f"), "w").write("2\n")
+            cache, t0 = {}, time.time()
+            none = collect_gauges({"repo": repo, "folders_budget": 0}, cache, t0)
+            some = collect_gauges({"repo": repo, "folders_budget": 60}, cache, t0)
+            open(os.path.join(d, "wt-c", "f"), "w").write("3\n")
+            kept = collect_gauges({"repo": repo, "folders_budget": 60}, cache, t0 + 60)
+            later = collect_gauges({"repo": repo, "folders_budget": 60}, cache, t0 + FOLDERS_EVERY + 1)
+            git("worktree", "remove", "--force", os.path.join(d, "wt-a"))
+            fewer = collect_gauges({"repo": repo, "folders_budget": 0}, cache, t0 + FOLDERS_EVERY + 2)
+            ok += [("with no time for them, the folders are counted but their changes are not said", none == {"folders": 3}),
+                   ("once every folder was read, the changed ones are counted", some == {"folders": 3, "folders_changed": 1}),
+                   ("a folder is not read again before its time", kept == {"folders": 3, "folders_changed": 1}),
+                   ("and is read again after it", later == {"folders": 3, "folders_changed": 2}),
+                   ("a folder that went away needs no new read of the others", fewer == {"folders": 2, "folders_changed": 2})]
         big = cut({"running": [{"what": "r"}], "waiting": [{"what": str(i)} for i in range(150)]})
         ok.append(("a long queue is cut to the oldest rows, with the count of all", len(big["waiting"]) == 99 and big["waiting_total"] == 150 and big["waiting"][0]["what"] == "0"))
         ok.append(("no path of this machine is in the report", "/Users/" not in json.dumps(out) and d not in json.dumps(out)))
