@@ -1410,5 +1410,15 @@
  "ZyperBot read {a} of {b} today": "Hôm nay ZyperBot đã đọc {a} trên {b}",
  "ZyperBot reads each new post first. Ready for you: {ready}. With ZyperBot: {bot}. Waiting for the reporter: {reporter}.": "ZyperBot đọc mỗi bài mới trước. Sẵn sàng cho bạn: {ready}. Đang ở ZyperBot: {bot}. Đang chờ người đăng: {reporter}.",
  "ZyperBot reads left today": "Lượt đọc còn lại của ZyperBot hôm nay",
- "ZyperBot's steps taken back this week": "Bước của ZyperBot bị hoàn tác tuần này"
+ "ZyperBot's steps taken back this week": "Bước của ZyperBot bị hoàn tác tuần này",
+ "Alarm notes": "Ghi chú cảnh báo",
+ "Alarm on for {age}": "Cảnh báo bật đã {age}",
+ "Behind {name}: it waits {age} and wants {n} slots.": {
+  "other": "Sau {name}: đã chờ {age} và cần {n} chỗ."
+ },
+ "Let go by {tool}": "{tool} đã thôi xử lý",
+ "Note by {tool}": "Ghi chú của {tool}",
+ "Priority": "Ưu tiên",
+ "Taken by {tool}": "{tool} nhận xử lý",
+ "session {id}": "phiên {id}"
 }
