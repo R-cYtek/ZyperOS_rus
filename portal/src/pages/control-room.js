@@ -250,20 +250,21 @@ function alarmsPanel(room) {
   return html`<section class="panel"><h2>${tr("Alarms")} <span class="${on ? "cnt warn" : "cnt"}">${on}</span></h2><div class="ann">${room.alarms.map(a =>
     html`<a class="${`al${a.on ? " on " + a.level : ""}`}" href="${`/board/control-room?open=${a.st}`}" data-st="${a.st}"><b>${tr(ALARM[a.key])}</b><span>${a.on ? alarmSays(a, room.now) : tr("Fine")}</span></a>`)}</div></section>`;
 }
-function machineBlock(m, room, me) {
+function machineBlock(m, room) {
   const t = room.now, st = m.state, lanes = st ? st.lanes : [], g = (st && st.gauges) || {};
   const seen = !m.seen_at ? tr("never reported") : m.silent ? tr("last seen {age} ago", { age: span(t - m.seen_at) }) : tr("sent {age} ago", { age: span(t - m.seen_at) });
   const build = lanes.filter(l => l.kind === "build"), units = [];
-  for (const l of build) { const u = []; for (const r of l.running) for (let i = 0; i < (r.slots || 1); i++) u.push(r); while (u.length < (l.slots || 0)) u.push(null); units.push(...u); }
+  // A lane's slots, each with the job that holds it; never more than a lane may have
+  for (const l of build) { const n = Math.min(l.slots || 0, LIMITS.slots), u = []; for (const r of l.running) for (let i = 0; i < (r.slots || 1) && u.length < LIMITS.slots; i++) u.push(r); while (u.length < n) u.push(null); units.push(...u); }
   const waits = build.reduce((a, l) => a + (l.waiting_total ?? l.waiting.length), 0);
   const others = lanes.filter(l => l.kind === "device" || l.kind === "other");
-  return html`<div class="${m.silent ? "mach silent" : "mach"}"><div class="mh"><h3>${m.name} <span class="src">${m.owner} · ${seen}</span></h3>${m.person_id === me ? html`<form method="post" action="${`/board/control-room/machines/${m.id}/remove`}"><button class="btn small quiet">${tr("Remove")}</button></form>` : ""}</div>
+  return html`<div class="${m.silent ? "mach silent" : "mach"}"><div class="mh"><h3>${m.name} <span class="src">${m.owner} · ${seen}</span></h3><form method="post" action="${`/board/control-room/machines/${m.id}/remove`}"><button class="btn small quiet">${tr("Remove")}</button></form></div>
 ${st ? html`${units.length ? html`<div class="units">${units.map((u, i) => html`<div class="${u ? "unit ok" : "unit idle"}"><span class="hd"><i class="lamp"></i><b>${tr("Slot {n}", { n: i + 1 })}</b></span><span class="w">${u ? u.who || tr("No name") : tr("Free")}</span><span class="t">${u ? span(t - u.since) : ""}</span></div>`)}</div>` : ""}
 <div class="gauges">${build.length ? html`<div><b class="${waits >= 20 ? "bad" : ""}">${waits}</b><span>${tr("jobs wait", { n: waits })}</span></div>` : ""}${g.disk_free_gb != null ? html`<div><b class="${g.disk_free_gb < 80 ? "bad" : ""}">${g.disk_free_gb}</b><span>${tr("GB free")}</span></div>` : ""}${g.folders != null ? html`<div><b>${g.folders}</b><span>${tr("work folders", { n: g.folders })}</span></div>` : ""}${others.map(l => html`<div><b>${l.running.length ? tr("In use") : tr("Free")}</b><span>${l.name}</span></div>`)}</div>` : ""}</div>`;
 }
 function machinesPanel(room, me) {
   const mine = room.machines.filter(m => m.person_id === me).length;
-  return html`<section class="panel"><h2>${tr("Machines")}</h2>${room.machines.length ? room.machines.map(m => machineBlock(m, room, me)) : html`<p class="none">${tr("No machine reports yet. A machine sends its build slots and trains with {script}.", { script: html`<code class="in">tools/board-report.py</code>` })}</p>`}
+  return html`<section class="panel"><h2>${tr("Machines")}</h2>${room.machines.length ? room.machines.map(m => machineBlock(m, room)) : html`<p class="none">${tr("No machine reports yet. A machine sends its build slots and trains with {script}.", { script: html`<code class="in">tools/board-report.py</code>` })}</p>`}
 ${room.gates.length ? html`<p class="k">${tr("The last {n} train gates", { n: room.gates.length })}</p><div class="gates" role="img" aria-label="${tr("Passed: {a}. Failed: {b}.", { a: room.gates.filter(g => g.ok).length, b: room.gates.filter(g => !g.ok).length })}">${room.gates.map(g => raw(`<i class="${g.ok ? "ok" : "bad"}"></i>`))}</div>` : ""}
 ${mine < LIMITS.machines ? html`<form method="post" action="/board/control-room/machines" class="addm"><label for="mname">${tr("Add a machine")}</label><input id="mname" name="name" maxlength="40" required placeholder="${tr("Its name")}" autocomplete="off"><button class="btn small">${tr("Make its token")}</button></form>` : ""}</section>`;
 }

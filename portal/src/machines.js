@@ -12,20 +12,24 @@ import { html, json, done } from "./http.js";
 import { now } from "./db.js";
 import { over } from "./limits.js";
 import { currentPerson } from "./auth/session.js";
+import { refreshRole } from "./auth/oauth.js";
 import { page, notFound } from "./pages/layout.js";
 import { tr } from "./i18n.js";
 
 // A machine that sent nothing for this long is silent: its numbers leave the
 // stations, and the page says when it was last seen
 export const SILENT_MS = 5 * 60000;
-export const LIMITS = { lanes: 8, rows: 100, prs: 30, text: 200, gates: 20, flaky: 5, bytes: 65536, machines: 5 };
+export const LIMITS = { lanes: 8, rows: 100, prs: 30, text: 200, gates: 20, flaky: 5, bytes: 65536, machines: 5, slots: 64, count: 100000 };
 const KINDS = ["build", "train", "device", "other"];
-// The machine's owner is a maintainer now: a lost role ends its reports too
-const OWNER_IS_MAINT = `EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id
-  WHERE i.person_id = m.person_id AND i.provider = 'github' AND rc.role = 'maint')`;
+// The machine's owner is a maintainer now, not blocked and not gone: a lost
+// role ends its reports too
+const OWNER_IS_MAINT = `EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id JOIN people o ON o.id = i.person_id
+  WHERE i.person_id = m.person_id AND i.provider = 'github' AND rc.role = 'maint' AND o.blocked = 0 AND o.deleted_at IS NULL)`;
 
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
-const whole = v => Number.isInteger(v) && v >= 0;
+// A count from another computer: whole, not negative, and not past a limit,
+// so no number of its can make the page draw without end
+const whole = (v, max = LIMITS.count) => Number.isInteger(v) && v >= 0 && v <= max;
 const text = v => typeof v === "string" && v.length <= LIMITS.text;
 
 // One job: what runs, who it is for, since when, and (a train) its pull requests
@@ -35,7 +39,7 @@ function row(r, t) {
   if (r.who != null && !text(r.who)) return { error: `a row's "who" is a text of at most ${LIMITS.text} characters` };
   // A minute of grace for a clock that runs ahead
   if (!Number.isInteger(r.since) || r.since <= 0 || r.since > t + 60000) return { error: 'a row\'s "since" is a time in milliseconds, not in the future' };
-  if (r.slots != null && !(whole(r.slots) && r.slots >= 1 && r.slots <= 64)) return { error: 'a row\'s "slots" is 1 to 64' };
+  if (r.slots != null && !(whole(r.slots, LIMITS.slots) && r.slots >= 1)) return { error: `a row's "slots" is 1 to ${LIMITS.slots}` };
   if (r.prs != null && !(Array.isArray(r.prs) && r.prs.length <= LIMITS.prs && r.prs.every(n => whole(n) && n > 0))) return { error: `a row's "prs" is at most ${LIMITS.prs} pull request numbers` };
   return { row: { what: r.what.trim(), who: (r.who || "").trim(), since: r.since, slots: r.slots || 1, ...(r.prs && r.prs.length ? { prs: [...new Set(r.prs)] } : {}) } };
 }
@@ -57,7 +61,8 @@ export function checkPayload(x, t = now()) {
     if (!isObj(l)) return { error: "a lane is an object" };
     if (!text(l.name) || !l.name.trim()) return { error: `a lane's "name" is a text of 1 to ${LIMITS.text} characters` };
     if (l.kind != null && !KINDS.includes(l.kind)) return { error: `a lane's "kind" is one of ${KINDS.join(", ")}` };
-    for (const k of ["slots", "free", "waiting_total"]) if (l[k] != null && !whole(l[k])) return { error: `a lane's "${k}" is a whole number` };
+    for (const k of ["slots", "free"]) if (l[k] != null && !whole(l[k], LIMITS.slots)) return { error: `a lane's "${k}" is a whole number, ${LIMITS.slots} at most` };
+    if (l.waiting_total != null && !whole(l.waiting_total)) return { error: `a lane's "waiting_total" is a whole number, ${LIMITS.count} at most` };
     const run = rows(l.running, t), wait = rows(l.waiting, t);
     if (run.error || wait.error) return { error: run.error || wait.error };
     if (run.rows.length + wait.rows.length > LIMITS.rows) return { error: `at most ${LIMITS.rows} rows a lane` };
@@ -69,7 +74,7 @@ export function checkPayload(x, t = now()) {
   if (x.gauges != null) {
     if (!isObj(x.gauges)) return { error: '"gauges" is an object' };
     const g = {};
-    if (x.gauges.disk_free_gb != null) { if (typeof x.gauges.disk_free_gb !== "number" || !(x.gauges.disk_free_gb >= 0) || !Number.isFinite(x.gauges.disk_free_gb)) return { error: '"disk_free_gb" is a number'}; g.disk_free_gb = Math.round(x.gauges.disk_free_gb); }
+    if (x.gauges.disk_free_gb != null) { if (typeof x.gauges.disk_free_gb !== "number" || !(x.gauges.disk_free_gb >= 0) || !(x.gauges.disk_free_gb <= 1e7)) return { error: '"disk_free_gb" is a number' }; g.disk_free_gb = Math.round(x.gauges.disk_free_gb); }
     for (const k of ["folders", "folders_changed"]) if (x.gauges[k] != null) { if (!whole(x.gauges[k])) return { error: `"${k}" is a whole number` }; g[k] = x.gauges[k]; }
     state.gauges = g;
   }
@@ -125,11 +130,12 @@ export async function addMachine(req, env) {
   return r;
 }
 
-// Only its owner removes a machine; its token stops at once
+// Any maintainer removes a machine (one that went silent for good lights an
+// alarm for all of them); its token stops at once
 export async function removeMachine(req, env, id) {
   const p = await maintainer(req, env);
   if (!p) return notFound();
-  const r = await env.DB.prepare("DELETE FROM machines WHERE id = ? AND person_id = ? RETURNING id").bind(id, p.id).first();
+  const r = await env.DB.prepare("DELETE FROM machines WHERE id = ? RETURNING id").bind(id).first();
   return r ? done("/board/control-room", "machine-removed") : notFound();
 }
 
@@ -137,8 +143,14 @@ export async function removeMachine(req, env, id) {
 export async function machineReport(req, env) {
   const got = (req.headers.get("Authorization") || "").match(/^Bearer (zbm_[\w-]{20,100})$/);
   if (!got) return json({ error: "no" }, 401);
-  const m = await env.DB.prepare(`SELECT m.id FROM machines m WHERE m.token_hash = ? AND ${OWNER_IS_MAINT}`).bind(await tokenHash(got[1])).first();
+  const m = await env.DB.prepare(`SELECT m.id, i.provider_id AS github_id, i.login, rc.checked_at FROM machines m
+      JOIN identities i ON i.person_id = m.person_id AND i.provider = 'github' JOIN role_cache rc ON rc.github_id = i.provider_id
+    WHERE m.token_hash = ? AND ${OWNER_IS_MAINT}`).bind(await tokenHash(got[1])).first();
   if (!m) return json({ error: "no" }, 401);
+  // A maintainer's role is asked again once a day, as on their own visits:
+  // a machine goes on reporting when its owner does not come by, and access
+  // that was taken away must end for it too
+  if ((!m.checked_at || m.checked_at < now() - 86400000) && await refreshRole(env, m.github_id, m.login) !== "maint") return json({ error: "no" }, 401);
   if (await over(env.DB, `machine:${m.id}`, 6, 60000)) return json({ error: "Too many reports. One a minute is enough." }, 429);
   if (Number(req.headers.get("content-length")) > LIMITS.bytes) return json({ error: `A report is at most ${LIMITS.bytes} bytes.` }, 413);
   const body = await req.text();

@@ -332,8 +332,15 @@ reports; a `device` lane shows in its machine's block. Limits: 8 lanes, 100
 rows a lane (`waiting_total` says how many wait when the list is cut), 30 pull
 requests a row, 200 characters a text, 20 gates, 5 checks, 64 KB, 6 reports a
 minute. A report past a limit is refused whole, with the reason, and the kept
-one stays. Its texts are data: shown escaped. A person has 5 machines at most,
-and only a maintainer's machine is heard.
+one stays. Its texts are data: shown escaped. A person has 5 machines at most.
+Only a maintainer's machine is heard: its owner's role is asked of GitHub
+again once a day, as on their own visits, and a blocked or deleted owner's
+machine stops at once. Any maintainer may remove a machine.
+
+Of a job's command the script sends only the safe words: the program, a
+script's name, make's targets and listed settings, the pull requests after
+`--merge`. A command line can carry a secret, so every other word stays on
+the machine.
 
 The same line is the MCP's `control_room` tool, for a maintainer's coding tool.
 

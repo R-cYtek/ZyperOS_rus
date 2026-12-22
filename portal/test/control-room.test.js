@@ -76,12 +76,33 @@ describe("a machine's report", () => {
     expect(gone.headers.get("set-cookie")).toContain("zb_ok=machine-removed");
     expect((await send(token, report())).status).toBe(401);
   });
-  it("only its owner removes a machine", async () => {
+  it("a maintainer removes a machine, their own or another's; nobody else does", async () => {
     const [, id] = await maint();
     const { id: mid } = await newMachine(env, id, "Mac");
-    const [other] = await maint("ana", "ana");
-    expect((await call(`/board/control-room/machines/${mid}/remove`, { method: "POST", cookie: other })).status).toBe(404);
+    const [dev] = await signedIn("dev", { github: "dev" });
+    for (const cookie of [dev, undefined]) expect((await call(`/board/control-room/machines/${mid}/remove`, { method: "POST", cookie })).status).toBe(404);
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM machines").first()).n).toBe(1);
+    const [other] = await maint("ana", "ana");
+    expect((await call(`/board/control-room/machines/${mid}/remove`, { method: "POST", cookie: other })).headers.get("set-cookie")).toContain("zb_ok=machine-removed");
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM machines").first()).n).toBe(0);
+    expect((await call(`/board/control-room/machines/${mid}/remove`, { method: "POST", cookie: other })).status).toBe(404);
+  });
+  it("stops with its owner's access: blocked, or a role GitHub no longer gives", async () => {
+    const [, id] = await maint();
+    const { token } = await newMachine(env, id, "Mac");
+    expect((await send(token, { lanes: [] })).status).toBe(200);
+    await run("UPDATE people SET blocked = 1 WHERE id = ?", id);
+    expect((await send(token, { lanes: [] })).status).toBe(401);
+    expect(await machinesNow(env)).toEqual([]);
+    await run("UPDATE people SET blocked = 0 WHERE id = ?", id);
+    // The role was last asked two days ago: it is asked again, and GitHub says read only
+    await run("UPDATE role_cache SET checked_at = ?", Date.now() - 2 * DAY);
+    const asked = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async url => { asked.push(String(url)); return Response.json({ permission: "read" }); });
+    const r = await call("/board/machine", { method: "POST", body: JSON.stringify({ lanes: [] }), headers: { Authorization: "Bearer " + token }, envOver: { GITHUB_TOKEN: "t" } });
+    expect(r.status).toBe(401);
+    expect(asked.some(u => u.includes("/collaborators/"))).toBe(true);
+    expect((await env.DB.prepare("SELECT role FROM role_cache").first()).role).not.toBe("maint");
   });
   it("past a limit, or of the wrong shape, is refused whole and the kept report stays", async () => {
     const [, id] = await maint();
@@ -98,6 +119,12 @@ describe("a machine's report", () => {
       [{ lanes: [{ name: "L", waiting: [{ what: "w", since: now + DAY }] }] }, /since/],
       [{ lanes: [{ name: "L", waiting: [{ what: "w", since: "yesterday" }] }] }, /since/],
       [{ lanes: [{ name: "L", slots: -1 }] }, /slots/],
+      [{ lanes: [{ name: "L", slots: 65 }] }, /64 at most/],
+      [{ lanes: [{ name: "L", free: 1e9 }] }, /64 at most/],
+      [{ lanes: [{ name: "L", waiting_total: 1e9 }] }, /waiting_total/],
+      [{ lanes: [], gates: [{ at: now, ok: true, prs: 1e9 }] }, /gate/],
+      [{ lanes: [], gauges: { folders: 1e9 } }, /folders/],
+      [{ lanes: [], gauges: { disk_free_gb: 1e12 } }, /disk_free_gb/],
       [{ lanes: [{ name: "L", running: [["what", "who"]] }] }, /a row is an object/],
       [{ lanes: [{ name: "L", kind: "rocket" }] }, /kind/],
       [{ lanes: [{ name: "L", waiting: [{ what: "w", since: now, prs: rows(31).map((_, i) => i + 1) }] }] }, /prs/],
