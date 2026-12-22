@@ -352,6 +352,8 @@ details[open] > summary > span[aria-hidden="true"]:last-child { transform: rotat
 .hero-name .hero-test { margin-top: 4px; font-size: 12px; color: var(--text-dim); }
 .hero-count { margin-top: 2px; font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .legend { display: inline-flex; align-items: center; gap: 2px; margin-top: 16px; padding: 4px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge); }
+/* hero.js shows it; its place is there before, so nothing moves when it does */
+@media (scripting: enabled) { .legend[hidden] { display: inline-flex !important; visibility: hidden; } }
 .legend-item { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 6px; border: 0; border-radius: 999px; background: none; color: var(--text-soft); font: 600 13px/1 var(--font); text-decoration: none; cursor: pointer; }
 .legend-item:first-child { padding-left: 4px; cursor: default; }
 .legend-item button { display: grid; place-items: center; min-width: 36px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
