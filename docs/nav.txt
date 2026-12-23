@@ -34,6 +34,7 @@ fact A handheld = Not needed
 group "A change"
 page find-work guide docs/contributing/find-work.md
 page pull-requests guide CONTRIBUTING.md
+page merge-to-release guide docs/contributing/merge-to-release.md
 group "Other ways to help"
 page translate guide docs/contributing/translate.md
 page test-a-build guide docs/contributing/test-a-build.md
