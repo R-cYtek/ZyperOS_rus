@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! mesh0, by Nord's own library (libtelio). It carries the player's devices
+//! only: the default route and the name server stay as they are.
+
+use crate::session::Net;
+use base64::prelude::{Engine, BASE64_STANDARD};
+use std::process::{Command, Stdio};
+use telio::{
+    crypto::SecretKey,
+    device::{Device, DeviceConfig},
+    telio_model::{config::Config, features::Features, mesh::NodeState},
+    telio_wg::AdapterType,
+};
+
+const NAME: &str = "mesh0";
+/// Every Meshnet address is in 100.64.0.0/10
+const PREFIX: u8 = 10;
+const MTU: &str = "1420";
+/// Straight from device to device where the networks allow it, and none of the
+/// library's statistics (nurse and lana)
+const FEATURES: &str = r#"{"direct":{},"nurse":null,"lana":null,"hide_user_data":true}"#;
+
+pub struct Tunnel {
+    device: Option<Device>,
+}
+
+impl Tunnel {
+    pub fn new(news: Box<dyn Fn() + Send>) -> Tunnel {
+        let device = serde_json::from_str::<Features>(FEATURES)
+            .ok()
+            .and_then(|features| Device::new(features, move |_| news(), None).ok());
+        Tunnel { device }
+    }
+}
+
+fn ip(args: &[&str]) -> bool {
+    Command::new("ip")
+        .args(args)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+impl Net for Tunnel {
+    fn new_key(&mut self) -> String {
+        BASE64_STANDARD.encode(SecretKey::gen().as_bytes())
+    }
+
+    fn public_of(&self, secret: &str) -> Option<String> {
+        Some(secret.parse::<SecretKey>().ok()?.public().to_string())
+    }
+
+    fn up(&mut self, secret: &str, addr: &str) -> bool {
+        let (Some(device), Ok(private_key)) = (self.device.as_mut(), secret.parse()) else {
+            return false;
+        };
+        let config = DeviceConfig {
+            private_key,
+            adapter: AdapterType::NepTUN,
+            name: Some(NAME.to_owned()),
+            ..Default::default()
+        };
+        if device.start(config).is_err() {
+            return false;
+        }
+        let up = ip(&["addr", "add", &format!("{addr}/{PREFIX}"), "dev", NAME])
+            && ip(&["link", "set", NAME, "mtu", MTU, "up"]);
+        if !up {
+            device.stop();
+        }
+        up
+    }
+
+    fn set_map(&mut self, map: &str) -> bool {
+        let (Some(device), Ok(config)) =
+            (self.device.as_ref(), serde_json::from_str::<Config>(map))
+        else {
+            return false;
+        };
+        device.set_config(&Some(config)).is_ok()
+    }
+
+    fn connected(&self) -> Vec<String> {
+        self.device
+            .as_ref()
+            .and_then(|d| d.external_nodes().ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|n| n.state == NodeState::Connected)
+            .map(|n| n.public_key.to_string())
+            .collect()
+    }
+
+    fn network_changed(&mut self) {
+        if let Some(device) = &self.device {
+            let _ = device.notify_network_change();
+        }
+    }
+
+    fn down(&mut self) {
+        if let Some(device) = &mut self.device {
+            device.stop();
+        }
+    }
+}

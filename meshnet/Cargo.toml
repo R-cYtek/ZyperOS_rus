@@ -1,0 +1,19 @@
+# The parts of zyper-meshnet that need no tunnel, for their tests alone
+# (meshnet/test.sh). The program itself is built inside libtelio's source
+# (plastron/buildroot/package/zyper-meshnet), with the crates of its lock file;
+# the versions here are that file's.
+[package]
+name = "zyper-meshnet-parts"
+version = "0.0.0"
+edition = "2018" # as tcli, the crate the program is built in
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+path = "parts.rs"
+
+[dependencies]
+base64 = "=0.22.1"
+reqwest = { version = "=0.12.23", default-features = false, features = ["json", "blocking", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
