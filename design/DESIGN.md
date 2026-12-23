@@ -7648,7 +7648,9 @@ Until the player signs in nothing runs and nothing is on the card.
 - **Sign In to Meshnet**: a QR code with three steps beside it, and under it
   the same page's address and its PIN for a computer. Y types the token
   here. The code's own link carries the PIN, so a phone that scans it types
-  nothing.
+  nothing. A token the service refused brings this page back, that in
+  **warning** in the place of "Waiting for your phone", and the phone's page
+  takes another. Zyper does not smile while a page says what went wrong.
 - **Joining Your Network**, B stops it; then **Your Handheld Is on Your
   Network**, with its name there, and that another device may list it only
   after its own app is opened.
@@ -7663,8 +7665,22 @@ Until the player signs in nothing runs and nothing is on the card.
   says to sign in again to see new ones, and Y does it.
 - **Could Not Connect** says why, with Try Again and Sign Out.
 
-A name too long for its tile is **meta**, then 28, then cut there and whole
-on the line under the tiles. A sentence wider than the page takes two lines.
+The names are **game-title**, all of them one size: where the longest is wider
+than a tile they are 32, then 28 together, and past that it is cut and whole
+on the line under the tiles. The words under a name are **support**. Fewer
+devices than the page has room for stand in its middle, over their line. A
+sentence wider than the page takes two lines.
+
+**The phone's page** (`res/web/mesh.html`, served by src/hare.c only while the
+code is on the screen, and then nothing of the card with it) is File
+Transfer's (11.15) to the part: its tokens, its PIN screen with Zyper's
+manners, and a **panel** with the update's three numbered steps (Nord's own
+page behind a quiet button, where the token is on it, and that it can be made
+for 30 days or with no end), a dialog's field, and one **accent** button,
+Join. What is no token, or one Nord refuses, is said under it in **warning**
+while Zyper cocks his head; once the handheld has joined the page says so and
+he hops. The token is not kept there, said back or logged, and Auto Off waits
+ten minutes for the player to make one (11.38).
 
 **Never in a game.** The program is stopped before a game starts and goes on
 after it, as it waits on a low battery, a hot handheld and no network. A
@@ -7679,7 +7695,8 @@ download, an achievement and the clock go out as before.
 **Never said.** No token, name or address of the network goes into a log, and
 a log pack masks them (`src/logpack.h`).
 
-**Checks.** `make check-mesh` (the lines, the rules, the engine with a stand-in
+**Checks.** `make check-mesh-page` (the phone's page in Chrome, in every
+language, light and dark), `check-hare` (its routes), `make check-mesh` (the lines, the rules, the engine with a stand-in
 for the program, the images' parts), `check-menus` (the row), and
 `check-i18n-shots` (every page and every value, `--mesh KIND`).
 

@@ -2439,6 +2439,23 @@ static int xs_stop_ask(app *a)
 	return xs_ask(a, T(S_XFER_STILL_MOVING), XS_STOP_L, XS_STOP_M, XS_STOP_W, 3, XS_STOP_LEGEND);
 }
 
+/* Another page wants the server (src/mesh_screen.c's sign-in): with nothing
+ * moving File Transfer closes for it; with files on their way the player
+ * says, as at B. True when the server is free. */
+bool xs_make_way(app *a)
+{
+	if (!g_xs.on) return true;
+	if (xs_moving()) {
+		int c = xs_stop_ask(a);
+
+		if (c == 1) hare_close_after();   /* and the sign-in once it is done */
+		if (c != 2 || !a->running) return false;
+		hare_drop_paused();
+	}
+	xs_stop(a, false);
+	return true;
+}
+
 /* A game asked for while File Transfer is on (My note: no game while it would get
  * in the way of the files; it does - the game takes the loop that
  * moves the files, and a port restarts the launcher). With nothing moving,

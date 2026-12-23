@@ -75,6 +75,7 @@
 #include "../src/card2.h"
 #include "../src/esmedia.h"
 #include "../src/hare.h"
+#include "../src/meshrule.h"
 #include "../src/i18n.h"
 #include "../src/library.h"
 #include "../src/look.h"
@@ -350,6 +351,21 @@ static void report_sent(void)
 	unlink(side);
 }
 
+/* A private network's sign-in (hare_only_mesh): the token as the launcher
+ * reads it, and how it goes, said on stdin */
+static char g_mesh_said[16] = "wait";
+
+static bool mesh_token(const char *text, char *why, size_t n)
+{
+	char token[MESH_TOKEN_LEN + 1];
+
+	if (!meshrule_token(text, token, sizeof token)) { snprintf(why, n, "%s", T(S_MESH_TOKEN_BAD)); return false; }
+	snprintf(g_mesh_said, sizeof g_mesh_said, "joining");
+	return true;
+}
+
+static const char *mesh_said(void) { return g_mesh_said; }
+
 int main(int argc, char **argv)
 {
 	bool away = false;
@@ -358,7 +374,7 @@ int main(int argc, char **argv)
 
 	if (argc < 3) {
 		fprintf(stderr, "usage: %s CARD WEB [usb] [update=off|on|test|ready|system] [space=FREE/TOTAL] [lang=CODE] "
-		        "[folders=WORD] [card2=SLOT] [space2=FREE/TOTAL]\n       %s CARD WEB games\n", argv[0], argv[0]);
+		        "[folders=WORD] [mesh] [card2=SLOT] [space2=FREE/TOTAL]\n       %s CARD WEB games\n", argv[0], argv[0]);
 		return 2;
 	}
 	snprintf(roms, sizeof roms, "%s/Roms", argv[1]);
@@ -371,7 +387,10 @@ int main(int argc, char **argv)
 	xfer_set_systems(g_nsys ? folder_known : NULL);
 	hare_set_icons(icons);
 	for (int i = 3; i < argc; i++) {
-		if (!strcmp(argv[i], "usb")) {
+		if (!strcmp(argv[i], "mesh")) {
+			hare_only_mesh(true);
+			hare_set_mesh(mesh_token, mesh_said);
+		} else if (!strcmp(argv[i], "usb")) {
 			hare_set_cable(true);
 			hare_set_ssh("root@10.42.99.45");
 		} else if (!strncmp(argv[i], "space=", 6) || !strncmp(argv[i], "space2=", 7)) {
@@ -413,7 +432,7 @@ int main(int argc, char **argv)
 	/* A line on stdin is the handheld's stop question, for tools/portal-check.py:
 	 * "after" closes after the files on their way, "now" cancels them; or the
 	 * link the page is named after, "usb" or "wifi"; or "away", "cut" and
-	 * "back", a Wi-Fi drop */
+	 * "back", a Wi-Fi drop; or "mesh up", how a private network's sign-in goes */
 	for (;;) {
 		if (!away) hare_poll();
 		if (poll(&in, 1, 4) > 0) {
@@ -422,6 +441,7 @@ int main(int argc, char **argv)
 
 			if (n <= 0) break;
 			b[n] = '\0';
+			if (!strncmp(b, "mesh ", 5)) sscanf(b + 5, "%15s", g_mesh_said);
 			if (strstr(b, "usb")) hare_set_cable(true);
 			if (strstr(b, "wifi")) hare_set_cable(false);
 			if (strstr(b, "after")) hare_close_after();
