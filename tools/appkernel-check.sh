@@ -11,7 +11,9 @@
 # tmpfs: BLK_DEV_LOOP, SQUASHFS, SQUASHFS_XZ, TMPFS. And an app the player
 # gave the internet makes its socket with no capability and no group, which
 # ANDROID_PARANOID_NETWORK refuses ("Permission denied"): said to be off, as
-# TrimUI's Linux 4.9 has it on where a config says nothing.
+# TrimUI's Linux 4.9 has it on where a config says nothing. Each app gets a
+# group with the most processes and threads it may have, cgroup v2's pids
+# controller: CGROUPS, CGROUP_PIDS.
 #
 # Every handheld in config/handhelds whose image's flavor says SOC=a133,
 # whether its system starts apps yet or not: a kernel is the part that cannot
@@ -19,8 +21,9 @@
 # began from, have the filter off. Each option set in so many words, as
 # check-portkernel reads them (tools/kernelcfg.sh). Then the same kernels as
 # they were before the filter (the Brick's patches before 0067, the Smart
-# Pro's own before 0014) fail on the filter, squashfs's xz and Android's
-# rule, and as they were before the last (0068, 0015) on that rule alone.
+# Pro's own before 0014) fail on all of these but loop devices, squashfs and
+# tmpfs; before 0068 and 0015 on Android's rule and the pids controller; and
+# before 0070 and 0016 on the pids controller alone.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 PLASTRON_BOARDS=plastron/buildroot/board
@@ -32,7 +35,7 @@ bad() { echo "  FAIL $1"; fails=$((fails + 1)); }
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 
-NEEDS="SECCOMP SECCOMP_FILTER BLK_DEV_LOOP SQUASHFS SQUASHFS_XZ TMPFS"
+NEEDS="SECCOMP SECCOMP_FILTER BLK_DEV_LOOP SQUASHFS SQUASHFS_XZ TMPFS CGROUPS CGROUP_PIDS"
 OFF=ANDROID_PARANOID_NETWORK
 
 # lacks CONFIGS...: what of NEEDS is not on, and OFF where it is not said to
@@ -57,7 +60,7 @@ for name in $(kernel_handhelds); do
 	# shellcheck disable=SC2086 # paths of plastron's, no spaces
 	miss=$(lacks $KCFG)
 	if [ -z "$miss" ]; then
-		ok "$name's kernel ($KWHAT) has the system call filter, loop devices, squashfs with xz and internet sockets for an app"
+		ok "$name's kernel ($KWHAT) has the system call filter, loop devices, squashfs with xz, internet sockets for an app and the pids controller"
 	else
 		bad "$name's kernel ($KWHAT) lacks:$miss"
 	fi
@@ -77,10 +80,12 @@ before() {
 		bad "$1's kernel patches before ${2%-} do not apply"
 	fi
 }
-before brick 0067- " SECCOMP SECCOMP_FILTER SQUASHFS_XZ $OFF=n"
-before brick 0068- " $OFF=n"
-before smartpro 0014- " SECCOMP SECCOMP_FILTER SQUASHFS_XZ $OFF=n"
-before smartpro 0015- " $OFF=n"
+before brick 0067- " SECCOMP SECCOMP_FILTER SQUASHFS_XZ CGROUPS CGROUP_PIDS $OFF=n"
+before brick 0068- " CGROUPS CGROUP_PIDS $OFF=n"
+before brick 0070- " CGROUPS CGROUP_PIDS"
+before smartpro 0014- " SECCOMP SECCOMP_FILTER SQUASHFS_XZ CGROUPS CGROUP_PIDS $OFF=n"
+before smartpro 0015- " CGROUPS CGROUP_PIDS $OFF=n"
+before smartpro 0016- " CGROUPS CGROUP_PIDS"
 
 echo "appkernel: $fails failed"
 [ "$fails" = 0 ]
