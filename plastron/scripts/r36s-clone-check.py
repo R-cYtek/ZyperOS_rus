@@ -80,7 +80,8 @@ MODE_B = '30000 640,150,40,135 480,20,6,12'
 # plays its speaker (the clone tree's dts says why): an amplifier fed from
 # the headphone output (its codec names use-ext-amplifier), the class D
 # behind an amplifier line (a line, no use-ext-amplifier), the class D alone
-# (no line)
+# (no line), but for a board proven otherwise (r36s-panel.py's
+# SPEAKER_FROM_SPKO)
 AMPLIFIED, CLASSD_AMP, SIMPLE = 'rk817-sound-amplified', 'rk817-sound-classd-amp', 'rk817-sound-simple'
 CARDS = (AMPLIFIED, CLASSD_AMP, SIMPLE)
 LEFT = ['invert-absx', 'invert-absy']
@@ -103,9 +104,12 @@ BOARDS = {
     'v1p3a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 3 A', reset=P('gpio3 PD3'),
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
                   card=AMPLIFIED, mah=3124, init=151, mode=MODE_A),
+    # Its stock tree names use-ext-amplifier, but its speaker is on the class
+    # D (r36s-panel.py's SPEAKER_FROM_SPKO): silent on the amplified card,
+    # playing on SPKO, on two units (1.1.2)
     'v1p8a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 8 A', reset=P('gpio3 PD3'),
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
-                  card=AMPLIFIED, mah=3124, init=24, mode=MODE_B),
+                  card=CLASSD_AMP, mah=3124, init=24, mode=MODE_B),
     'v2p1': dict(stock='R36S-V12 2023-08-18 Variant 2 Panel 1', reset=P('gpio3 PD3'),
                  switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=None,
                  card=SIMPLE, mah=2808, init=24, mode=MODE_B),
