@@ -386,29 +386,38 @@ comes from elsewhere is told, not waited for:
 and past that every read fails until midnight UTC. So what the line takes from the
 Board's own tables is kept as one value (`keptBoard` in `src/control-room.js`,
 `settings.control_room_board`): the tables are read again only after a write to one
-of them, which triggers count in `changes` (`migrations/0038_reads.sql`; a new table
-that the line reads needs its three triggers). What depends on the time now is not
-in it. `test/budget.test.js` has a budget of rows for each page and call on a Board
-of the real one's size (`test/rows.js` counts them as D1 does): a change that reads
-more than its budget fails there.
+of them, which triggers count in `changes` (`migrations/0038_reads.sql` and
+`0043_kept_counts.sql`; a new table that the line reads needs its three triggers).
+`changes` has two counts. Id 1 is for what visitors' pages show too, and id 2 for
+what only the line reads: the drafts of maintainers' tools, a post's language and
+Urgent. For `requests` the triggers name the columns, so a new column that a page
+shows goes in `changes_requests_update`. What depends on the time now is not in the
+kept value. `test/budget.test.js` has a budget of rows for each page and call on a
+Board of the real one's size (`test/rows.js` counts them as D1 does): a change that
+reads more than its budget fails there.
+
+Two facts are kept on the item itself, by triggers in `0043_kept_counts.sql`, so
+every path that writes keeps them right. `votes_n` is its votes that count (the view
+`vote_counts` has the rule), and `step_at` is when it came to its step: its last
+change of status, which words and edits in the step do not move. Time alone also
+brings votes in, when a young account is old enough: the Board's timer counts those
+(`countSeasoned` in `src/trust.js`), so such a vote can count up to 15 minutes late.
 
 A visitor's list, item and Pack are kept until something changes, 5 minutes at most
-(`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): the same count is in their key,
+(`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): count 1 is in their key,
 with the pages' version for what it does not count, such as a comment. A kept page
-costs 2 rows, a miss about 3,200 for the list and 70 for an item. The votes of all
-items are counted once each 15 minutes for the Control Room and the README's picture
-(`keptVotes` in `src/db.js`), and what that picture shows is found again when an item
-changed, or after 15 minutes (`boardNowKept` in `src/readme.js`). A write that would
-change nothing is not made, since it ends every kept page all the same. A day of 24
-busy hours is 2.8 million rows (`test/budget.test.js`); the aim is half of the plan's 5. What is left to
-save, with what it costs on that Board (216 open items, 13 new posts):
+costs 2 rows, a miss about 1,900 for the list and 35 for an item. The README's
+picture is 18. A write that would change nothing is not made, since it ends every
+kept page all the same. A day of 24 busy hours is 2.05 million rows
+(`test/budget.test.js`); the aim is 1.5. What is left to save, with what it costs on
+that Board:
 
-- **Kept counts for the list.** Its query reads 3,352 rows for 216 items, because
-  each item counts its votes with their people, its comments and who is interested.
-  With those counts kept on the item (by triggers, as `changes` is), it would read
-  300 to 500. It is the largest read left, for signed-in people above all, whose
-  pages are never kept. A vote that begins to count as an account grows old enough
-  needs the daily job to count it.
+- **The Control Room's page after a change**, 1,510 rows, 20 times an hour: 0.73
+  million a day. An open page that is hidden need not ask.
+- **The list**, 1,880 rows, 10 times an hour: 0.45 million a day. Its comments, its
+  pull requests and who is interested are still counted item by item.
+- **An item's page**, 35 rows, 233 times an hour: 0.2 million a day. Its kept page
+  ends with a change of any item, and could end with its own only.
 - **To review's word search.** Each new post there searches every item's words for
   one like it, about 1,760 rows a post: 15,867 of the page's 16,617. The search by
   meaning runs beside it. It could run for one post when somebody asks, or its

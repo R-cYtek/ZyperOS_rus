@@ -34,7 +34,7 @@ import * as runs from "./runs.js";
 import * as pack from "./pack.js";
 import * as discord from "./discord.js";
 import * as founding from "./founding.js";
-import { refreshJoined, backfillSeasoned } from "./trust.js";
+import { refreshJoined, backfillSeasoned, countSeasoned } from "./trust.js";
 import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { developersPage } from "./pages/developers.js";
@@ -226,10 +226,10 @@ const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 // message to show (zb_ok), always gets a live page.
 // The key carries what every change moves on, so a hidden item, a take-down or
 // a block is gone for visitors at once, in the list and on its page: the count
-// of writes to the items' own tables (changes, migrations/0038), from any path,
-// and the pages' version (settings.page_v, pagesChanged) for the rest, such as
-// a comment. The time is a limit for what no write tells: a vote that begins to
-// count as its person's account grows old enough. Nothing on these pages is of
+// of writes to what these pages show of the items' own tables (changes,
+// migrations/0038 and 0043), from any path, and the pages' version
+// (settings.page_v, pagesChanged) for the rest, such as a comment. The time is a limit for what no write tells: a "Helpful" that begins
+// to count as its person's account grows old enough. Nothing on these pages is of
 // the minute: an item says its last activity in days, and its times as a clock.
 const CACHED = /^\/board(\/(\d+|pack))?$/;
 const cacheSeconds = env => Math.min(Number(env.PAGE_CACHE_SECONDS) || 0, 300);
@@ -337,6 +337,8 @@ const board = {
     await mailUpdates(env).catch(e => console.error("updates by email", e.message));
     const at = new Date(event.scheduledTime || Date.now());
     await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
+    // The votes that begin to count with time (src/trust.js)
+    await countSeasoned(env.DB).catch(e => console.error("votes", e.message));
     // The Control Room's alarms that went on or off (src/alarms.js)
     // from tables read in the last 5 minutes when a page or a report did
     await recordAlarms(env, Date.now(), 5 * 60000).catch(e => console.error("alarms", e.message));

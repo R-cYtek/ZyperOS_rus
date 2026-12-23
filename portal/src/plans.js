@@ -2,7 +2,7 @@
 // it on the request, on the board's rows and on the version's own page, which
 // lists what is planned for that version and how much of it is done.
 import { html, done } from "./http.js";
-import { now, addEvent, VOTES } from "./db.js";
+import { now, addEvent } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { versions } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
@@ -76,7 +76,7 @@ export async function nextVersion(env, plans) {
 }
 
 const GROUPS = [["ready", tk("Ready to test")], ["progress", tk("In progress")], ["accepted", tk("Accepted")], ["new", tk("New")]];
-const COUNTS = `${VOTES} AS votes`;
+const COUNTS = "r.votes_n AS votes";
 const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged`;
 
 // One entry of the release notes, short: its first sentence, without its

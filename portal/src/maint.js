@@ -9,7 +9,7 @@ import { urgentField } from "./urgent.js";
 import { award, giveToy, revokeAll } from "./bones.js";
 import { problemAccepted, waitingReports } from "./runs.js";
 import { html, redirect, done } from "./http.js";
-import { now, requestById, setStatus, addEvent, identitiesOf, VOTES, createRequest } from "./db.js";
+import { now, requestById, setStatus, addEvent, identitiesOf, createRequest } from "./db.js";
 import { linkPr } from "./github.js";
 import { inboxSeen } from "./discord.js";
 import { currentPerson } from "./auth/session.js";
@@ -321,7 +321,7 @@ export async function mergeSearch(req, env, id, url) {
   const num = q.match(/^#?(\d+)$/);
   let rows = [];
   if (num) {
-    const hit = await env.DB.prepare(`SELECT r.id, r.title, r.status, r.handheld, ${VOTES} AS votes FROM requests r WHERE r.id = ? AND r.id != ? AND r.status IN ${BOARD}`).bind(Number(num[1]), id).first();
+    const hit = await env.DB.prepare(`SELECT r.id, r.title, r.status, r.handheld, r.votes_n AS votes FROM requests r WHERE r.id = ? AND r.id != ? AND r.status IN ${BOARD}`).bind(Number(num[1]), id).first();
     if (hit) rows.push(hit);
   }
   for (const s of await findSimilar(env, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);

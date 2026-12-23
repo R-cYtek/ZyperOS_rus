@@ -1,6 +1,6 @@
 // The Board's tools for coding tools. Reads see what the person sees on the
 // website; writes go through the website's own handlers (src/mcp/writes.js).
-import { listRequests, requestById, VOTES } from "../db.js";
+import { listRequests, requestById } from "../db.js";
 import { canSee, handhelds, TEST_VERSION } from "../requests.js";
 import { readsLogs, logLinks } from "../media.js";
 import { planVersion } from "../plans.js";
@@ -84,7 +84,7 @@ const READS = [
     description: "Your claims, the items you marked Interested (your picks), your own bugs and ideas, and what you follow.",
     input: { type: "object", properties: {}, additionalProperties: false },
     async run({ env, person }) {
-      const db = env.DB, cols = `r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.ready_in, r.released_in, ${VOTES} AS votes`;
+      const db = env.DB, cols = `r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.ready_in, r.released_in, r.votes_n AS votes`;
       const q = async (sql, ...b) => (await db.prepare(sql).bind(...b).all()).results.map(r => item(env, r));
       return {
         claims: await q(`SELECT ${cols} FROM claim_people c JOIN requests r ON r.id = c.request_id WHERE c.person_id = ? ORDER BY r.updated_at DESC LIMIT 50`, person.id),
@@ -133,7 +133,7 @@ const READS = [
       const v = planVersion(args.version);
       if (!v) return { error: "Not a version. Type it as 1.1.3." };
       const shown = person ? "('new', 'accepted', 'progress', 'ready', 'released')" : "('accepted', 'progress', 'ready', 'released')";
-      const rows = (await env.DB.prepare(`SELECT r.*, ${VOTES} AS votes FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC LIMIT 200`).bind(v, v).all()).results;
+      const rows = (await env.DB.prepare(`SELECT r.*, r.votes_n AS votes FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC LIMIT 200`).bind(v, v).all()).results;
       return { version: v, items: rows.map(r => item(env, r)), done: rows.filter(r => r.status === "released").length };
     } },
   { name: "test_run", title: "An rc's tests", scope: "read",
@@ -158,7 +158,7 @@ const READS = [
       // ready for review, with its result; the rest are with it or wait on
       // their reporter's answer to its ask
       const states = await reviewStates(env), st = id => (states.get(id) || { state: "review" }).state;
-      const posts = await rows(`SELECT r.*, ${VOTES} AS votes, b.action AS bot_action, b.why AS bot_why, b.error AS bot_error FROM requests r
+      const posts = await rows(`SELECT r.*, r.votes_n AS votes, b.action AS bot_action, b.why AS bot_why, b.error AS bot_error FROM requests r
           LEFT JOIN bot_reviews b ON b.request_id = r.id WHERE r.status = 'new' ORDER BY r.id LIMIT 200`);
       return {
         new: posts.filter(r => st(r.id) === "review").slice(0, 50).map(r => ({ ...item(env, r),
