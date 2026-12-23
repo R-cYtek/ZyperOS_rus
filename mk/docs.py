@@ -46,6 +46,7 @@ SITE = 'https://zyperos.com'
 SOURCE = 'https://github.com/tarikbc/ZyperOS/blob/main/'
 NAV = ROOT / 'docs/nav.txt'
 esc = html.escape
+NBHY = '\u2011'    # a hyphen a line does not break at: "power-on" stays whole in a title
 
 KINDS = {'tutorial': 'Tutorial', 'guide': 'Guide', 'reference': 'Reference', 'system': 'How it works', 'home': 'Docs'}
 ROUND = {'A', 'B', 'X', 'Y'}
@@ -232,7 +233,8 @@ class Page:
         for part in re.split(r'(`[^`]+`)', text):
             if len(part) > 2 and part.startswith('`') and part.endswith('`'):
                 self.named.append(part[1:-1])
-                out.append(f'<code>{esc(part[1:-1])}</code>')
+                keep = ' class="nb"' if len(part) <= 30 else ''
+                out.append(f'<code{keep}>{esc(part[1:-1])}</code>')
                 continue
             s = esc(part, quote=False)
             s = re.sub(r'&lt;(/?kbd)&gt;', r'<\1>', s)
@@ -540,7 +542,7 @@ def render(page, books, built, order, live, assets):
 <nav class="crumbs" aria-label="Where you are"><ol>{crumbs}</ol></nav>
 <header class="page-head">
 <p class="kinds"><span class="chip kind">{KINDS[e["kind"]]}</span></p>
-<h1>{esc(page.title)}</h1>
+<h1>{esc(page.title).replace('-', NBHY)}</h1>
 {lead}
 {facts}
 </header>
