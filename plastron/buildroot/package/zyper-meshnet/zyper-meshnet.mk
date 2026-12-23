@@ -4,33 +4,37 @@
 #
 ################################################################################
 
-# libtelio's version: the program is one more binary of its command line
-# client's crate (clis/tcli), so it is built with the crates of libtelio's own
-# lock file and with nothing else
+# libtelio's version. The program is a crate of its own (meshnet/program) and
+# its lock file, with libtelio and every crate it needs at one version each, is
+# what is vendored: a change there needs a new hash here.
 ZYPER_MESHNET_VERSION = 6.2.6
 ZYPER_MESHNET_SITE = $(call github,NordSecurity,libtelio,v$(ZYPER_MESHNET_VERSION))
 ZYPER_MESHNET_LICENSE = GPL-3.0-only
 ZYPER_MESHNET_LICENSE_FILES = LICENSE
-ZYPER_MESHNET_SUBDIR = clis/tcli
+ZYPER_MESHNET_SUBDIR = meshnet/program
 # protoc, for the messages Meshnet's devices send each other (telio-proto)
 ZYPER_MESHNET_DEPENDENCIES = host-protobuf
 
 ZYPER_MESHNET_SRC = /zyperos/meshnet
 define ZYPER_MESHNET_ADD_PROGRAM
-	mkdir -p $(@D)/clis/tcli/src/bin/zyper-meshnet
+	mkdir -p $(@D)/$(ZYPER_MESHNET_SUBDIR)
 	cp $(addprefix $(ZYPER_MESHNET_SRC)/,main.rs proto.rs run.rs session.rs store.rs api.rs tunnel.rs) \
-		$(@D)/clis/tcli/src/bin/zyper-meshnet/
+		$(@D)/meshnet/
+	cp $(addprefix $(ZYPER_MESHNET_SRC)/program/,Cargo.toml Cargo.lock) \
+		$(@D)/$(ZYPER_MESHNET_SUBDIR)/
 endef
 ZYPER_MESHNET_POST_PATCH_HOOKS += ZYPER_MESHNET_ADD_PROGRAM
 
 # libtelio's build.rs wants a list of secrets to look for in the source, or this
 ZYPER_MESHNET_CARGO_ENV = BYPASS_LLT_SECRETS=1
-ZYPER_MESHNET_CARGO_BUILD_OPTS = --bin zyper-meshnet
 
-# cargo install would put tcli beside it
 define ZYPER_MESHNET_INSTALL_TARGET_CMDS
-	$(INSTALL) -D -m 0755 $(@D)/target/$(RUSTC_TARGET_NAME)/release/zyper-meshnet \
+	$(INSTALL) -D -m 0755 $(@D)/$(ZYPER_MESHNET_SUBDIR)/target/$(RUSTC_TARGET_NAME)/release/zyper-meshnet \
 		$(TARGET_DIR)/usr/bin/zyper-meshnet
 endef
 
 $(eval $(cargo-package))
+
+# The sources are vendored before the program is beside them, so from its own
+# place: after the line above, which names the one in the subdirectory
+ZYPER_MESHNET_DOWNLOAD_POST_PROCESS_OPTS += -m$(ZYPER_MESHNET_SRC)/program/Cargo.toml

@@ -14,7 +14,8 @@ a game runs. It keeps no log.
 | `store.rs` | What stays on the card between two starts |
 | `api.rs` | The four things asked of Nord's service |
 | `tunnel.rs`, `main.rs` | libtelio, and the start |
+| `program/` | The crate of the whole: libtelio's version and the lock file |
 
-`./test.sh` runs the tests of everything but the last row, on any computer, against
-`tools/nord-fake.py`. The image builds the whole inside libtelio's source
+`./test.sh` runs the tests of everything but the last two rows, on any computer, against
+`tools/nord-fake.py`. The image builds the whole from `program/`
 (`plastron/buildroot/package/zyper-meshnet`).

@@ -1,11 +1,10 @@
 # The parts of zyper-meshnet that need no tunnel, for their tests alone
-# (meshnet/test.sh). The program itself is built inside libtelio's source
-# (plastron/buildroot/package/zyper-meshnet), with the crates of its lock file;
-# the versions here are that file's.
+# (meshnet/test.sh). The program itself is program/, with libtelio; the versions
+# here are its lock file's.
 [package]
 name = "zyper-meshnet-parts"
 version = "0.0.0"
-edition = "2018" # as tcli, the crate the program is built in
+edition = "2018" # as program/
 license = "GPL-3.0-only"
 publish = false
 
