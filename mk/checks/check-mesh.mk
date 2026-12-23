@@ -1,0 +1,23 @@
+CHECKS += check-mesh
+#@ quiet
+#@ handhelds
+#| Private Network's parts that need no handheld (`src/meshrule.c`, `src/meshline.c`): when its program
+#| may run (never in a game, never without a network or on a Wi-Fi that has the private network's own
+#| addresses, 100.64.0.0/10; under 5% off the charger and while Getting hot it waits: 4% waits, 5%
+#| runs) and the row's words for each; its status lines read (one cut anywhere, or of another shape,
+#| leaves the last one; more devices than the page keeps, a long name cut between letters); a token as
+#| a copy brings it (spaces, line ends, capitals) and what is none; which hosts the private network
+#| carries (a listed device's address or name while it is up, never a home's address); and the program
+#| and the kernel's tunnel (`CONFIG_TUN`) in every image a release builds whose handheld has a way to
+#| a network (`tools/mesh-image-check.py`)
+
+check-mesh: build-native/mesh-check
+	@./build-native/mesh-check
+	@python3 tools/mesh-image-check.py
+
+MESH_CHECK_SRC := src/meshrule.c src/meshline.c src/rajson.c
+
+build-native/mesh-check: tools/mesh-check.c $(MESH_CHECK_SRC) $(MESH_CHECK_SRC:.c=.h) $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
+	      -o $@ tools/mesh-check.c $(MESH_CHECK_SRC) $(I18N_SRC)

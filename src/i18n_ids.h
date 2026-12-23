@@ -1180,6 +1180,9 @@ typedef enum {
 	S_MENU_NOT_CONNECTED,
 	S_MENU_DECIMAL_POINT,
 	S_MENU_WIFI,
+	/* res/strings/mesh.txt */
+	S_MESH_VALUE_CLASH,
+	S_MESH_VALUE_FAILED,
 	/* res/strings/mp4.txt */
 	S_MP4_LOCKED,
 	S_MP4_HOLD_UNLOCK,

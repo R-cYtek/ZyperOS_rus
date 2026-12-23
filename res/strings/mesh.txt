@@ -1,0 +1,31 @@
+# Private Network (src/meshrule.c, src/mesh_screen.c): MENU > Connections > Private Network
+# joins the handheld to the private network the player already has, so their own devices reach
+# it from anywhere, and it reaches them. Meshnet (NordVPN's), Nord and Tailscale are names and
+# never translated; %s stands for one of them where it says so. "Handheld" in each language's
+# word, never a model. Wi-Fi is WLAN in German.
+
+[mesh.value_clash]
+note = Private Network's row value, while this Wi-Fi's own addresses are the ones the private network uses, so it cannot connect here. Starts with a capital. Short: the row's name is beside it.
+en = Needs another Wi-Fi
+zh-Hans = 需要其他 Wi-Fi
+es = Requiere otro Wi-Fi
+pt-BR = Requer outro Wi-Fi
+fr = Autre Wi-Fi requis
+de = Braucht anderes WLAN
+ja = 別の Wi-Fi が必要
+it = Richiede altro Wi-Fi
+vi = Cần Wi-Fi khác
+ko = 다른 Wi-Fi 필요
+
+[mesh.value_failed]
+note = Private Network's row value after it could not connect; its page says why. Starts with a capital. Short.
+en = Could not connect
+zh-Hans = 无法连接
+es = No se conectó
+pt-BR = Não conectou
+fr = Connexion impossible
+de = Nicht verbunden
+ja = 接続できません
+it = Non connesso
+vi = Không kết nối được
+ko = 연결 안 됨
