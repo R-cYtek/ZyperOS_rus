@@ -4587,7 +4587,16 @@ starts again onto it (plastron's last step of the power-off, as the charger
 itself starts an off handheld only for a cable that comes while it is off).
 POWER pressed from "Unplugged" to the end of those 5 s starts ZyperOS, as a
 press starts an off handheld, without the hold the charging screen asks
-for. src/charging.h has the words, the time to full (the current smoothed
+for. On an R36S charging from its DC port the dark screen also turns the
+handheld off by itself, once the charge has been over for ten minutes in a
+row (the battery at 100% and taking under 100 mA), with nothing drawn and
+nothing lit, and it stays off with the cable in: that port's charger cannot
+end a charge while the handheld draws through it, and an R36S Plus left on
+this screen stayed hot for as long as the cable was in (docs/devices/
+r36s.md, "Charging"). Any button before that lights the screen as ever and
+the handheld stays on while it is lit; after it, POWER starts it as from off
+(2026-12-23, Board #244).
+src/charging.h has the words, the time to full (the current smoothed
 over 30 s; the last 15% of the charge falling toward the end current, as a
 battery's CV phase does) and the rules; a host shot:
 `--charging MS [hold|unplugged|off|pending|kept|limit]`; a test from a
