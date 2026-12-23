@@ -30,6 +30,8 @@
 <li><a href="system/start.md"><b>From power-on to the home</b><span>Each stage of a start, and what it reads.</span><span class="n">How ZyperOS works</span></a></li>
 <li><a href="contributing/find-work.md"><b>Find something to do</b><span>How the Board works for a developer, from an item to a release.</span><span class="n">Contribute</span></a></li>
 <li><a href="contributing/ask.md"><b>Where to ask</b><span>The Discord's channels for development, and what to put in a question.</span><span class="n">Contribute</span></a></li>
+<li><a href="contributing/test-a-build.md"><b>Test a build</b><span>Get a test build, answer its tests from your handheld, and send your report.</span><span class="n">Contribute</span></a></li>
+<li><a href="contributing/translate.md"><b>Translate ZyperOS</b><span>Fix a translation, add a string, and see your words on a screen.</span><span class="n">Contribute</span></a></li>
 <li><a href="reference/checks.md"><b>The checks</b><span>What each check holds, and which files it reads.</span><span class="n">Made from the checks' own files</span></a></li>
 <li><a href="../CONTRIBUTING.md"><b>Contributing to ZyperOS</b><span>What a pull request needs, and the rule of the root cause.</span><span class="n">The repository's own file</span></a></li>
 </ul>
