@@ -1480,5 +1480,23 @@
  },
  "{n} sessions stopped at work": {
   "other": "{n} 个会话在工作中停止"
+ },
+ "Two sessions on one handheld": "两个会话共用一台掌机",
+ "a session": "一个会话",
+ "a session in {folder}": "{folder} 中的会话",
+ "a terminal": "一个终端",
+ "in use by {name}": "使用者：{name}",
+ "held by {name} for {age}": "被 {name} 占用 {age}",
+ "not connected": "未连接",
+ "connected, last used {age} ago by {name}": "已连接，{name} 在{age}前最后使用",
+ "connected, not used today": "已连接，今天未使用",
+ "Uses the processor now": "正在使用处理器",
+ "{name}: {list}": "{name}：{list}",
+ "{n} MB": "{n} MB",
+ "load, on {n} cores": {
+  "other": "负载，{n} 个核心"
+ },
+ "{n} calls, the last {age} ago": {
+  "other": "{n} 次调用，最近一次在{age}前"
  }
 }

@@ -20,7 +20,7 @@ import { alarmsForReport } from "./control-room.js";
 // A machine that sent nothing for this long is silent: its numbers leave the
 // stations, and the page says when it was last seen
 export const SILENT_MS = 5 * 60000;
-export const LIMITS = { lanes: 8, rows: 100, prs: 30, text: 200, gates: 20, flaky: 5, session: 80, sessions: 60, title: 120, recap: 400, ask: 200, answers: 4, answer: 40, model: 60, app: 40, bytes: 262144, machines: 5, slots: 64, count: 100000 };
+export const LIMITS = { lanes: 8, rows: 100, prs: 30, text: 200, gates: 20, flaky: 5, session: 80, sessions: 60, title: 120, recap: 400, ask: 200, answers: 4, answer: 40, model: 60, app: 40, uses: 8, usage: 6, program: 40, cores: 1024, memMb: 1e8, bytes: 262144, machines: 5, slots: 64, count: 100000 };
 const KINDS = ["build", "train", "device", "other"];
 // What a job says it is, and its class in the build queue: 1 a release build,
 // 2 a merge train, 3 work that goes first, 5 other declared work. A job that
@@ -81,6 +81,49 @@ function sessionRow(s, t) {
   const texts = Object.fromEntries(["folder", "branch", "title", "model", "app", "recap", "ask"].map(k => [k, (s[k] || "").trim()]));
   return { row: { session: s.session, host: s.host || "", ...texts, answers: s.answers || [], blocked: !!s.blocked, state: s.state, why: s.why, since: s.since, seen: s.seen, started: s.started, turns: s.turns || 0, background: s.background || 0 } };
 }
+// Whose something is: a session's ids and its folder, all empty for a person's
+// own terminal
+function whose(u, name) {
+  for (const k of ["session", "host"]) if (u[k] != null && !session(u[k])) return { error: `${name} "${k}" is at most ${LIMITS.session} letters, digits, _ and -` };
+  if (u.folder != null && !text(u.folder)) return { error: `${name} "folder" is a text of at most ${LIMITS.text} characters` };
+  return { ids: { session: u.session || "", host: u.host || "", folder: (u.folder || "").trim() } };
+}
+const past = (v, t) => isoTime(v) && Date.parse(v) <= t + 60000;
+// A handheld on the machine's cable: there or not, the sessions that used it
+// in the last 10 minutes, and its last use
+function deviceUse(l, t) {
+  if (l.connected == null) return { use: {} };
+  if (typeof l.connected !== "boolean") return { error: 'a lane\'s "connected" is true or false' };
+  if (l.uses != null && !(Array.isArray(l.uses) && l.uses.length <= LIMITS.uses)) return { error: `a lane's "uses" is a list of at most ${LIMITS.uses}` };
+  const uses = [];
+  for (const u of l.uses || []) {
+    if (!isObj(u)) return { error: "a use is an object" };
+    const w = whose(u, "a use's");
+    if (w.error) return w;
+    if (!whole(u.n) || u.n < 1) return { error: `a use's "n" is 1 to ${LIMITS.count}` };
+    if (!past(u.last, t)) return { error: 'a use\'s "last" is an ISO time in UTC, not in the future' };
+    uses.push({ ...w.ids, n: u.n, last: u.last });
+  }
+  let last_use = null;
+  if (l.last_use != null) {
+    if (!isObj(l.last_use)) return { error: 'a lane\'s "last_use" is an object' };
+    const w = whose(l.last_use, 'a "last_use"');
+    if (w.error) return w;
+    if (!past(l.last_use.at, t)) return { error: 'a "last_use" "at" is an ISO time in UTC, not in the future' };
+    last_use = { ...w.ids, at: l.last_use.at };
+  }
+  return { use: { connected: l.connected, uses, last_use } };
+}
+// Who uses the processor: a session with all that it started, or a program by its name
+function usageRow(u) {
+  if (!isObj(u)) return { error: 'a "usage" row is an object' };
+  const w = whose(u, 'a "usage" row\'s'), own = !!(u.session || u.host);
+  if (w.error) return w;
+  if (own ? u.name != null : !(upTo(u.name, LIMITS.program) && u.name.trim())) return { error: `a "usage" row has a session or a "name" of 1 to ${LIMITS.program} characters` };
+  if (!whole(u.cpu, LIMITS.cores * 100)) return { error: `a "usage" row's "cpu" is a whole number, ${LIMITS.cores * 100} at most` };
+  if (!whole(u.mem_mb, LIMITS.memMb)) return { error: `a "usage" row's "mem_mb" is a whole number, ${LIMITS.memMb} at most` };
+  return { row: { ...(own ? { session: w.ids.session, host: w.ids.host } : { name: u.name.trim() }), cpu: u.cpu, mem_mb: u.mem_mb } };
+}
 // What holds a train that waits: the job at the head of the queue
 function holder(h, t) {
   if (!isObj(h)) return { error: 'a row\'s "held_by" is an object' };
@@ -132,8 +175,10 @@ export function checkPayload(x, t = now()) {
     if (run.error || wait.error) return { error: run.error || wait.error };
     if (run.rows.length + wait.rows.length > LIMITS.rows) return { error: `at most ${LIMITS.rows} rows a lane` };
     if (l.waiting_total != null && l.waiting_total < wait.rows.length) return { error: 'a lane\'s "waiting_total" is not less than its waiting rows' };
+    const d = l.kind === "device" ? deviceUse(l, t) : { use: {} };
+    if (d.error) return d;
     lanes.push({ name: l.name.trim(), kind: l.kind || "other", ...(l.slots != null ? { slots: l.slots } : {}), ...(l.free != null ? { free: l.free } : {}),
-      running: run.rows, waiting: wait.rows, ...(l.waiting_total != null ? { waiting_total: l.waiting_total } : {}) });
+      running: run.rows, waiting: wait.rows, ...(l.waiting_total != null ? { waiting_total: l.waiting_total } : {}), ...d.use });
   }
   const state = { lanes };
   if (x.gauges != null) {
@@ -141,6 +186,8 @@ export function checkPayload(x, t = now()) {
     const g = {};
     if (x.gauges.disk_free_gb != null) { if (typeof x.gauges.disk_free_gb !== "number" || !(x.gauges.disk_free_gb >= 0) || !(x.gauges.disk_free_gb <= 1e7)) return { error: '"disk_free_gb" is a number' }; g.disk_free_gb = Math.round(x.gauges.disk_free_gb); }
     for (const k of ["folders", "folders_changed"]) if (x.gauges[k] != null) { if (!whole(x.gauges[k])) return { error: `"${k}" is a whole number` }; g[k] = x.gauges[k]; }
+    if (x.gauges.load1 != null) { if (typeof x.gauges.load1 !== "number" || !(x.gauges.load1 >= 0) || !(x.gauges.load1 <= LIMITS.count)) return { error: '"load1" is a number' }; g.load1 = Math.round(x.gauges.load1 * 10) / 10; }
+    if (x.gauges.cores != null) { if (!whole(x.gauges.cores, LIMITS.cores) || x.gauges.cores < 1) return { error: `"cores" is 1 to ${LIMITS.cores}` }; g.cores = x.gauges.cores; }
     state.gauges = g;
   }
   if (x.gates != null) {
@@ -160,6 +207,11 @@ export function checkPayload(x, t = now()) {
       state.flaky.push({ check: f.check.trim(), n: f.n });
     }
     state.flaky.sort((a, b) => b.n - a.n);
+  }
+  if (x.usage != null) {
+    if (!Array.isArray(x.usage) || x.usage.length > LIMITS.usage) return { error: `"usage" is a list of at most ${LIMITS.usage}` };
+    state.usage = [];
+    for (const u of x.usage) { const c = usageRow(u); if (c.error) return c; state.usage.push(c.row); }
   }
   if (x.sessions != null) {
     if (!Array.isArray(x.sessions) || x.sessions.length > LIMITS.sessions) return { error: `"sessions" is a list of at most ${LIMITS.sessions}` };

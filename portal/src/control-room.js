@@ -81,6 +81,15 @@ function sessionRows(live, open, t) {
     lamp: s.state === "waits" ? (t - Date.parse(s.since) >= ALARM.askRedMin * MIN ? "bad" : "warn") : s.state === "working" ? "ok" : s.state === "gone" ? "bad" : "off" })))
     .sort((a, b) => SESSION_ORDER.indexOf(a.state) - SESSION_ORDER.indexOf(b.state) || (a.state === "waits" ? a.since - b.since : b.seen - a.seen));
 }
+// Each session's title by its ids, of every machine that reported: a job, a
+// handheld's use and the processor's say ids only. Of two with one app's id
+// (one that ended, and the one after it) the one that did not end
+export function sessionNames(machines) {
+  const names = new Map(), all = machines.flatMap(m => (m.state && m.state.sessions) || []);
+  for (const s of [...all.filter(s => s.state === "ended"), ...all.filter(s => s.state !== "ended")]) for (const id of [s.session, s.host]) if (id && (s.title || s.folder)) names.set(id, s.title || s.folder);
+  return names;
+}
+export const nameOf = (names, w) => (w.host && names.get(w.host)) || (w.session && names.get(w.session)) || "";
 // The build queue's classes, in its order; 0 is a job that declared nothing
 const CLASSES = [1, 2, 3, 5, 0];
 // A report of the older script has no class; its priority lane was for trains
@@ -207,7 +216,7 @@ export function line(snap) {
   stations.forEach((s, i) => { const next = stations[i + 1]; s.out = s.lamp === "bad" || (next && next.lamp === "bad") ? "held" : s.pipe; });
   const by = Object.fromEntries(stations.map(s => [s.id, s]));
 
-  // ---- the alarms: sixteen fixed tiles, each on at its own line. machine is
+  // ---- the alarms: seventeen fixed tiles, each on at its own line. machine is
   // the one whose report lights it; the Board's and GitHub's have none
   const from = f => (live.find(f) || {}).id ?? null;
   const waits = m => m.state.lanes.filter(l => l.kind === "build").reduce((a, l) => a + (l.waiting_total ?? l.waiting.length), 0), most1 = Math.max(0, ...live.map(waits));
@@ -221,6 +230,10 @@ export function line(snap) {
   const sessions = sessionRows(live, prs, t), named = s => ({ title: s.title || s.folder || s.branch, since: s.since });
   const asking = sessions.filter(s => s.state === "waits" && t - s.since >= ALARM.askMin * MIN);
   const lost = sessions.filter(s => s.state === "gone" && s.why !== "idle" && t - s.seen < ALARM.lostHours * 3600000);
+  // A handheld that two sessions used in the last 10 minutes: each can undo
+  // what the other does. A use with no session is a person's own terminal
+  const names = sessionNames(snap.machines);
+  const shared = live.flatMap(m => m.state.lanes.filter(l => l.kind === "device").map(l => ({ machine: m.id, name: l.name, uses: (l.uses || []).filter(u => u.session || u.host) }))).filter(d => d.uses.length > 1);
   const tiles = [
     { key: "queue", on: waitN >= ALARM.queue, level: "bad", st: "slots", f: { n: waitN }, machine: from(m => waits(m) === most1) },
     { key: "held", on: mins > ALARM.trainMin, level: "bad", st: "train", f: { since: oldTrain }, machine: from(m => m.state.lanes.some(l => l.kind === "train" && l.waiting.some(r => r.since === oldTrain))) },
@@ -238,6 +251,7 @@ export function line(snap) {
     { key: "unplanned", on: unplanned.length > 0, level: "warn", st: "work", f: { n: unplanned.length, ids: unplanned.slice(0, 50).map(it => it.id) } },
     { key: "asks", on: asking.length > 0, level: asking.length && t - asking[0].since >= ALARM.askRedMin * MIN ? "bad" : "warn", st: "work", f: { n: asking.length, since: asking.length ? asking[0].since : null, sessions: asking.map(named) }, machine: (asking[0] || {}).machine },
     { key: "lost", on: lost.length > 0, level: "warn", st: "work", f: { n: lost.length, sessions: lost.map(named) }, machine: (lost[0] || {}).machine },
+    { key: "device", on: shared.length > 0, level: "warn", st: "slots", f: { n: shared.length, name: shared.length ? shared[0].name : null, sessions: shared.length ? shared[0].uses.map(u => ({ title: nameOf(names, u) || u.folder, since: Date.parse(u.last) })) : [] }, machine: (shared[0] || {}).machine },
   ];
   // Since when each is on and who handles it (src/alarms.js)
   const kept = snap.alarms || new Map();
@@ -284,7 +298,7 @@ export function line(snap) {
   const log = [...snap.events.map(e => ({ t: e.t, id: e.id, text: e.text })), ...(gh ? gh.merged.slice(0, 8).map(p => ({ t: p.merged, pr: p.n })) : [])].sort((a, b) => b.t - a.t).slice(0, 10);
 
   return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"),
-    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
+    autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, names, classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
     machines: snap.machines, gates, log, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };
 }

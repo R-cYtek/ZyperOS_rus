@@ -282,7 +282,7 @@ to a release, as eleven stations (Reports, Triage, Backlog, Work, Pull
 requests, Build slots, Merge train, main, Test builds, Testers, Release). Each
 has a number against a limit, a lamp, and a mode: Auto (it runs alone), Assist
 (a tool does it and a person says yes) or Manual (a person does it). Under the
-line are sixteen alarms, the machines and a log. The page only reads; each
+line are seventeen alarms, the machines and a log. The page only reads; each
 action on it is a link to the page that does it today. It reads again each
 minute. The rules (limits, lamps, alarms, an item's stage) are
 `src/control-room.js`; the words and the page are `src/pages/control-room.js`.
@@ -350,7 +350,8 @@ with its longest wait, and the holds in force with their end. The script takes
 the places and the holds from the queue's own order script when its config names
 one (`slots.order`). Limits: 8 lanes, 100
 rows a lane (`waiting_total` says how many wait when the list is cut), 30 pull
-requests a row, 200 characters a text, 20 gates, 5 checks, 60 sessions, 256 KB, 6 reports a
+requests a row, 200 characters a text, 20 gates, 5 checks, 60 sessions, 8 uses a handheld, 6 rows of
+`usage`, 256 KB, 6 reports a
 minute. A report past a limit is refused whole, with the reason, and the kept
 one stays. Its texts are data: shown escaped. A person has 5 machines at most.
 Only a maintainer's machine is heard: its owner's role is asked of GitHub
@@ -401,6 +402,45 @@ station lists those items, and `control_room` gives them with the alarm
 minutes, and red after 2 hours. **A session is gone** is on for a day when a
 session's process stopped while it worked or waited, with no end said. Both name
 their sessions in `control_room` (`sessions`: `{ title, since }`).
+
+**Two sessions on one handheld** is on when two sessions used one handheld in
+the last 10 minutes. It names the handheld and both.
+
+### Handhelds in use, and the processor
+
+The Machines panel says who uses each handheld on a maintainer's cables: a lock
+folder says so only when somebody takes the lock, and work goes over plain `ssh`
+and `scp`. So ssh itself writes a line for each call, and the report reads them.
+
+1. Copy `tools/device-use` to a path with no space in it, and make it runnable:
+   `install -m 755 tools/device-use ~/.config/zyperos/device-use`.
+2. At the end of `~/.ssh/config`:
+
+   ```
+   Match host 10.42.* exec "~/.config/zyperos/device-use %h"
+   ```
+
+   It starts no program but `date`, says nothing and always ends well, so a call
+   is not held up. A session that passes `-F none` to ssh is not seen.
+3. In `board-report.json`, the key that opens the handhelds, and what to call each
+   by its hostname:
+
+   ```json
+   "devices": { "key": "~/.ssh/handheld", "names": { "px2": "GKD Pixel 2", "r36s": "R36S" } }
+   ```
+
+A handheld is the other end of a USB cable's `/30` in `10.42.`. The script reads
+its hostname once with that key, and again only after its address went away. A
+lane of a handheld has `connected`, `uses` (the last 10 minutes, a session each:
+`{ session, host, folder, n, last }`) and `last_use` (the last day: `{ session,
+host, folder, at }`); a use with no session is a person's own terminal. No address
+is sent.
+
+`usage` is who uses the processor now, the 6 largest: `{ session, host, cpu,
+mem_mb }`, a session with all that it started, or `{ name, cpu, mem_mb }`, a
+program by its name. `cpu` is in percent of one core; `gauges.cores` and
+`gauges.load1` say how many there are and how long their queue is. These names go
+to the Board, for maintainers only.
 
 ### Sessions
 
@@ -463,7 +503,7 @@ session, the same as a job's `session`. A title and a branch have 120 characters
 at most, a folder 200, `recap` 400, `ask` 200, a model 60, an app 40, and there
 are 4 answers of 40 at most.
 
-The sixteen alarms are kept over time (`src/alarms.js`, tables `alarms` and
+The seventeen alarms are kept over time (`src/alarms.js`, tables `alarms` and
 `alarm_notes`): when each went on and off, who handles it and what they wrote.
 Which alarm is on is only the line's rule in `src/control-room.js`;
 `recordAlarms` there writes the changes: on the Board's timer, before
@@ -483,7 +523,7 @@ first. It is the last answer kept in
 machine reads a file and asks the Board nothing. The keys: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
 `reporter`, `disk`, `machine`, `label`, `unplanned`,
-`asks`, `lost`.
+`asks`, `lost`, `device`.
 
 The same line is the MCP's `control_room` tool, for a maintainer's coding tool:
 each job with its `session`, `folder`, `lane`, `kind`, `pr`, `item` and `class`,

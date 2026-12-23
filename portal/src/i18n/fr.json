@@ -1530,5 +1530,25 @@
  "{n} sessions stopped at work": {
   "one": "{n} session arrêtée en plein travail",
   "other": "{n} sessions arrêtées en plein travail"
+ },
+ "Two sessions on one handheld": "Deux sessions sur une console",
+ "a session": "une session",
+ "a session in {folder}": "une session dans {folder}",
+ "a terminal": "un terminal",
+ "in use by {name}": "utilisée par : {name}",
+ "held by {name} for {age}": "réservée par {name} depuis {age}",
+ "not connected": "non connectée",
+ "connected, last used {age} ago by {name}": "connectée, utilisée il y a {age} par {name}",
+ "connected, not used today": "connectée, pas utilisée aujourd'hui",
+ "Uses the processor now": "Utilise le processeur en ce moment",
+ "{name}: {list}": "{name} : {list}",
+ "{n} MB": "{n} MB",
+ "load, on {n} cores": {
+  "one": "de charge, sur {n} cœur",
+  "other": "de charge, sur {n} cœurs"
+ },
+ "{n} calls, the last {age} ago": {
+  "one": "{n} appel, il y a {age}",
+  "other": "{n} appels, le dernier il y a {age}"
  }
 }
