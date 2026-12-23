@@ -249,15 +249,15 @@ export async function ownerPage(req, env) {
   const act = (r, to, word, cls = "") => html`<form method="post" action="${`/board/inbox/tips/${r.id}`}"><button class="btn small ${cls}" name="to" value="${to}">${word}</button></form>`;
   return page({ title: "Tips", person: p, crumb: "Tips", headers: PRIVATE, body: html`<h1>Tips</h1>
 <p class="sub">${all.n} tips, ${all.m || 0} of them monthly. ${shown} can show${shown < SHOW_FROM ? `; the list appears on the site at ${SHOW_FROM}` : ""}. Only you see this page.</p>
-<h2>The thank-you page</h2><p>${opened.n ? html`Of the last <b>${opened.n}</b> tips from Stripe, <b>${opened.seen || 0}</b> had the page opened and <b>${opened.answered || 0}</b> answered it.` : "No new tip from Stripe since the openings are counted."}</p>
+<h2 class="tiph">The thank-you page</h2><p>${opened.n ? html`Of the last <b>${opened.n}</b> tips from Stripe, <b>${opened.seen || 0}</b> had the page opened and <b>${opened.answered || 0}</b> answered it.` : "No new tip from Stripe since the openings are counted."}</p>
 ${opened.none ? html`<p class="small">${opened.none} came without this site's cookie, so the page could not open for them.</p>` : ""}
-<h2>Names to show</h2>
+<h2 class="tiph">Names to show</h2>
 <ul class="minis">${rows.map(r => html`<li class="tiprow"><span><b>${r.anonymous ? "Anonymous" : r.name}</b> · ${money(r)}${r.monthly ? " a month" : ""}${r.day_known ? ` · ${new Date(r.paid_at).toISOString().slice(0, 10)}` : ""}${r.words ? html`<br>${r.words}` : ""}</span>
 ${r.state === "shown" ? act(r, "hidden", "Hide") : html`${act(r, "shown", "Show it", "pri")}${r.state === "asked" ? act(r, "hidden", "Do not show") : ""}`}</li>`)}</ul>
-<h2>Set up</h2><p class="small">Stripe: ${env.STRIPE_WEBHOOK_SECRET ? "its messages are checked with the secret set here." : "no secret is set yet (STRIPE_WEBHOOK_SECRET), so no tip arrives."}</p>
+<h2 class="tiph">Set up</h2><p class="small">Stripe: ${env.STRIPE_WEBHOOK_SECRET ? "its messages are checked with the secret set here." : "no secret is set yet (STRIPE_WEBHOOK_SECRET), so no tip arrives."}</p>
 <p class="small">Discord: ${await treatRole(env) ? "the Treat Giver role is made, and the thank-you page offers it." : "the Treat Giver role is not made yet, so the thank-you page does not offer it."}</p>
 <form method="post" action="/board/inbox/tips/role"><button class="btn small">${await treatRole(env) ? "Check the role" : "Make the role"}</button></form>
-<h2>Add an older tip</h2><p class="small">Only after the person agreed to show their name and the amount.</p>
+<h2 class="tiph">Add an older tip</h2><p class="small">Only after the person agreed to show their name and the amount.</p>
 <form class="tipform" method="post" action="/board/inbox/tips"><div class="field"><label for="n">Name</label><input id="n" name="name" maxlength="${NAME_MAX}" required></div>
 <div class="field"><label for="a">Amount</label><input id="a" name="amount" type="number" min="1" max="10000" step="0.01" required></div>
 <div class="field"><label for="c">Currency</label><select id="c" name="currency"><option>USD</option><option>EUR</option><option>BRL</option></select></div>
