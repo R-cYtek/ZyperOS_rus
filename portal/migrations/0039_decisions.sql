@@ -4,11 +4,13 @@
 -- [{ key, label }] and { to, text, exchange: [{ name, at, text, me }] }.
 -- version goes up with each change of what is asked. answer, answer_text and
 -- answer_version are the last answer given: it counts while state is not
--- open. session is the app's id of the session that asks.
+-- open. client is the tool's name, which it gives itself, for the page;
+-- client_id is its sign-in's, which says whose decision it is. session is the app's id of the session that asks.
 CREATE TABLE decisions (
   id INTEGER PRIMARY KEY,
   person_id INTEGER NOT NULL REFERENCES people(id),
   client TEXT NOT NULL,
+  client_id TEXT NOT NULL,
   session TEXT,
   kind TEXT NOT NULL CHECK (kind IN ('reply', 'approve', 'choice', 'board', 'session')),
   level INTEGER NOT NULL CHECK (level IN (1, 2, 3)),

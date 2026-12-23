@@ -65,7 +65,7 @@ describe("what a session asks", () => {
     expect((await data("ask", CHOICE)).id).not.toBe(a.id);
   });
   it("is at most 60 open ones", async () => {
-    for (let i = 0; i < 60; i++) await run("INSERT INTO decisions (person_id, client, kind, level, rank, who, since, question, facts, answers, created_at, changed_at) VALUES (?, 'x', 'choice', 1, 2, 'w', 1, ?, '{}', '[]', 1, 1)", me, "q" + i);
+    for (let i = 0; i < 60; i++) await run("INSERT INTO decisions (person_id, client, client_id, kind, level, rank, who, since, question, facts, answers, created_at, changed_at) VALUES (?, 'x', 'x', 'choice', 1, 2, 'w', 1, ?, '{}', '[]', 1, 1)", me, "q" + i);
     expect(await refused("ask", CHOICE)).toContain("60 decisions are open");
   });
 });
@@ -110,6 +110,14 @@ describe("rule 1: only the person's own browser answers", () => {
       expect((await tool(t, s, "my_decisions")).data.decisions).toEqual([]);
     }
     expect((await get(id)).state).toBe("answered");
+  });
+  it("a tool with the same name and another sign-in is another tool; it can only withdraw", async () => {
+    const { id } = await data("ask", CHOICE), same = await toolToken(c), s = (await session(same)).id, call2 = (n, a = {}) => tool(same, s, n, a);
+    await answer(id, { version: 1, answer: "train" });
+    for (const [n, a] of [["decision", { id }], ["decision_progress", { id, state: "in work" }], ["decision_progress", { id, state: "done" }], ["revise", { id, question: "y" }]]) expect((await call2(n, a)).content[0].text, n).toBe("No such decision of yours.");
+    expect((await call2("my_decisions")).data.decisions).toEqual([]);
+    expect((await call2("ask", CHOICE)).data.id).not.toBe(id);
+    expect((await call2("withdraw", { id, why: "Its sign-in ended" })).data).toMatchObject({ state: "withdrawn" });
   });
   it("the tools are a maintainer's only", async () => {
     const [dev] = await signedIn("dev", { github: "dev" }), t = await toolToken(dev), s = (await session(t)).id;
@@ -190,6 +198,17 @@ describe("rule 3: an answer is used once, and ages", () => {
     for (const state of ["in work", "done"]) expect(await refused("decision_progress", { id, state })).toBe("It is done already.");
     expect(await undo(id)).toBe("not-undone");
   });
+  it("is given to one caller: of two that take it at once, and of any later one, the others get none", async () => {
+    const { id } = await data("ask", REPLY);
+    await answer(id, { version: 1, answer: "send", text: "Once" });
+    const two = await Promise.all([1, 2].map(() => data("decision_progress", { id, state: "in work" })));
+    expect(two.filter(r => r.answer)).toHaveLength(1);
+    expect(two.find(r => !r.answer)).toMatchObject({ state: "in work", already: true, next: expect.stringContaining("It is taken") });
+    expect(await data("decision_progress", { id, state: "in work", note: "Half way" })).toEqual(expect.not.objectContaining({ answer: expect.anything() }));
+    expect((await get(id)).note).toBe("Half way");
+    // Read, it says that it is taken
+    expect(await data("decision", { id })).toMatchObject({ state: "in work", next: expect.stringContaining("It is taken") });
+  });
   it("one that nobody took in a day expires; asked again, it waits again", async () => {
     const { id } = await data("ask", CHOICE);
     await answer(id, { version: 1, answer: "train" });
@@ -197,7 +216,7 @@ describe("rule 3: an answer is used once, and ages", () => {
     const d = await data("decision", { id });
     expect([d.state, d.answer]).toEqual(["expired", undefined]);
     for (const state of ["in work", "done"]) expect(await refused("decision_progress", { id, state })).toContain("does not count any more");
-    expect(rowOf(await pageOf(), id)).toContain('<span class="res expired">Expired</span>');
+    expect(rowOf(await pageOf(), id)).toContain('<span class="res is-expired">Expired</span>');
     expect(await data("revise", { id })).toMatchObject({ state: "open", version: 2 });
   });
   it("an answer with nothing to do after it is done at once", async () => {
@@ -250,7 +269,7 @@ describe("the row", () => {
     const { id } = await data("ask", { ...CHOICE, since: "2026-12-01T00:00:00Z" });
     await data("ask", { ...CHOICE, question: "Another?" });
     const order = async () => (await pageOf()).match(/id="fy-decision-\d+"/g), before = await order();
-    const now = async () => { const t = await pageOf(), r = rowOf(t, id); expect(await order()).toEqual(before); expect(t).toContain('<span class="cnt some">1</span>'); return [r.match(/<b class="said">(.*?)<\/b><span class="res \w+">(.*?)<\/span>/).slice(1), /class="undo"/.test(r)]; };
+    const now = async () => { const t = await pageOf(), r = rowOf(t, id); expect(await order()).toEqual(before); expect(t).toContain('<span class="cnt some">1</span>'); return [r.match(/<b class="said">(.*?)<\/b><span class="res is-\w+">(.*?)<\/span>/).slice(1), /class="undo"/.test(r)]; };
     await answer(id, { version: 1, answer: "train" });
     expect(await now()).toEqual([["Train first", "Sent to its session"], true]);
     await data("decision_progress", { id, state: "in work", note: "Moves it up" });
@@ -334,8 +353,8 @@ describe("how it reaches the session, and what it costs", () => {
   });
   it("each call reads a few rows, with a year of closed ones there", async () => {
     const list = [], t = Date.now();
-    for (let i = 0; i < 2000; i++) list.push(env.DB.prepare("INSERT INTO decisions (person_id, client, kind, level, rank, who, since, question, facts, answers, state, answer, created_at, changed_at, closed_at) VALUES (?, 'Claude Code', 'choice', 1, 2, 'w', 1, 'q', '{}', '[]', 'done', 'a', 1, 1, ?)").bind(me, t - DAY - i * HOUR));
-    for (let i = 0; i < 5; i++) list.push(env.DB.prepare("INSERT INTO decisions (person_id, client, kind, level, rank, who, since, question, facts, answers, created_at, changed_at) VALUES (?, 'Claude Code', 'choice', 1, 2, 'w', 1, ?, '{}', '[]', 1, 1)").bind(me, "q" + i));
+    for (let i = 0; i < 2000; i++) list.push(env.DB.prepare("INSERT INTO decisions (person_id, client, client_id, kind, level, rank, who, since, question, facts, answers, state, answer, created_at, changed_at, closed_at) VALUES (?, 'Claude Code', 'x', 'choice', 1, 2, 'w', 1, 'q', '{}', '[]', 'done', 'a', 1, 1, ?)").bind(me, t - DAY - i * HOUR));
+    for (let i = 0; i < 5; i++) list.push(env.DB.prepare("INSERT INTO decisions (person_id, client, client_id, kind, level, rank, who, since, question, facts, answers, created_at, changed_at) VALUES (?, 'Claude Code', 'x', 'choice', 1, 2, 'w', 1, ?, '{}', '[]', 1, 1)").bind(me, "q" + i));
     await env.DB.batch(list);
     const m = meter(), envOver = { DB: m.DB };
     const { id } = await data("ask", CHOICE);

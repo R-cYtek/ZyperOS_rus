@@ -1379,7 +1379,7 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .fold { max-width: 92ch; margin: 0 0 12px; border-radius: 12px; border: 1px solid var(--edge); }
 .fold > summary { padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--text-soft); cursor: pointer; border-radius: 12px; }
 .fold > summary:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
-.fold > .exact, .fold > .log { margin: 0 12px 12px; }
+.fyb .fold > .exact, .foryou .fold > .log { margin: 0 12px 12px; }
 .foryou > .fold { max-width: none; margin: 10px 0 0; }
 .exch { display: grid; gap: 8px; margin: 0; padding: 0 12px 12px; list-style: none; max-height: 420px; overflow: auto; }
 .exch li { padding: 9px 12px; border-radius: 12px; border: 1px solid var(--edge); }
@@ -1402,8 +1402,8 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .fy .undo { min-height: 32px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13.5px; color: var(--text-soft); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .fy .undo:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 0; }
 .fy .res { padding: 2px 9px; border-radius: 999px; background: var(--accent); border: 1px solid var(--accent-ink); font-size: 12.5px; font-weight: 600; color: var(--on-accent); }
-.fy .res:is(.answered, .work, .withdrawn) { background: none; border-color: var(--edge); color: var(--text-soft); }
-.fy .res.expired { background: none; border-color: var(--warning); color: var(--warning); }
+.fy .res:is(.is-answered, .is-work, .is-withdrawn) { background: none; border-color: var(--edge); color: var(--text-soft); }
+.fy .res.is-expired { background: none; border-color: var(--warning); color: var(--warning); }
 /* The strip: the line's state, the next release, in and out today */
 .crtop { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, .8fr); gap: 10px; margin: 0 0 10px; }
 .crtop .cell { position: relative; min-width: 0; padding: 16px 18px; border-radius: var(--radius-panel); background: var(--surface); border: 1px solid var(--edge); }

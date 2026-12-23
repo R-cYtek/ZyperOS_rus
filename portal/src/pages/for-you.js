@@ -100,7 +100,7 @@ function quiet(r, t, asked, room) {
   const d = r.decision, w = say(r, t, room), undo = d.now === "answered", label = d.answer && d.now !== "withdrawn" ? labelOf(d, d.answer) : "";
   const facts = [...(label ? [[tr("Your answer"), label]] : []), ...(d.note ? [[tr("Note"), d.note]] : []), ...w.facts];
   return html`<details class="fy did k-decision" name="for-you" id="${`fy-${r.id}`}"${asked === r.id ? raw(" open") : ""}><summary><span class="who">${w.who}</span><span class="q">${w.q}${w.sub ? html`<small>${w.sub}</small>` : ""}</span>
-<span class="fyt">${label ? html`<b class="said">${label}</b>` : ""}<span class="${`res ${d.now}`}">${tr(STATE[d.now])}</span>${undo ? html`<button class="undo" form="${`undo-${d.id}`}">${tr("Undo")}</button>` : ""}</span></summary>
+<span class="fyt">${label ? html`<b class="said">${label}</b>` : ""}<span class="${`res is-${d.now}`}">${tr(STATE[d.now])}</span>${undo ? html`<button class="undo" form="${`undo-${d.id}`}">${tr("Undo")}</button>` : ""}</span></summary>
 <div class="fyb">${d.now === "expired" ? html`<p class="lv">${tr("No session took your answer within a day, so it does not count any more.")}</p>` : ""}${facts.length ? html`<dl class="facts">${facts.map(([a, b]) => html`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl>` : ""}${d.answer_text && label ? html`<p class="lbl">${tr("The exact text")}</p><blockquote class="exact">${d.answer_text}</blockquote>` : ""}${d.reply ? exchange(d, t) : ""}
 ${undo ? html`<form method="post" action="${`/board/control-room/decisions/${d.id}/undo`}" id="${`undo-${d.id}`}"></form>` : ""}${w.links.length ? html`<div class="fya">${w.links.map(link)}</div>` : ""}</div></details>`;
 }
