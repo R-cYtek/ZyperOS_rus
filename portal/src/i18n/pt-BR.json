@@ -1553,5 +1553,7 @@
   "other": "{n} chamadas, a última há {age}"
  },
  "a step was refused": "um passo foi recusado",
- "a step was refused: {what}": "um passo foi recusado: {what}"
+ "a step was refused: {what}": "um passo foi recusado: {what}",
+ "In main": "Na main",
+ "{built} of {total} built": "{built} de {total} implementados"
 }

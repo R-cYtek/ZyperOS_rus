@@ -1553,5 +1553,7 @@
   "other": "{n} llamadas, la última hace {age}"
  },
  "a step was refused": "se rechazó un paso",
- "a step was refused: {what}": "se rechazó un paso: {what}"
+ "a step was refused: {what}": "se rechazó un paso: {what}",
+ "In main": "En main",
+ "{built} of {total} built": "{built} de {total} implementados"
 }

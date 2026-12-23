@@ -1501,5 +1501,7 @@
   "other": "{n} 回、最後は{age}前"
  },
  "a step was refused": "手順が拒否されました",
- "a step was refused: {what}": "手順が拒否されました：{what}"
+ "a step was refused: {what}": "手順が拒否されました：{what}",
+ "In main": "main に取り込み済み",
+ "{built} of {total} built": "{total} 件中 {built} 件を実装済み"
 }

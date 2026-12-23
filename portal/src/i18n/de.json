@@ -1553,5 +1553,7 @@
   "other": "{n} Aufrufe, der letzte vor: {age}"
  },
  "a step was refused": "ein Schritt wurde abgelehnt",
- "a step was refused: {what}": "ein Schritt wurde abgelehnt: {what}"
+ "a step was refused: {what}": "ein Schritt wurde abgelehnt: {what}",
+ "In main": "In main",
+ "{built} of {total} built": "{built} von {total} umgesetzt"
 }

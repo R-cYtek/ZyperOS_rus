@@ -1553,5 +1553,7 @@
   "other": "{n} appels, le dernier il y a {age}"
  },
  "a step was refused": "une étape a été refusée",
- "a step was refused: {what}": "une étape a été refusée : {what}"
+ "a step was refused: {what}": "une étape a été refusée : {what}",
+ "In main": "Dans main",
+ "{built} of {total} built": "{built} sur {total} réalisés"
 }

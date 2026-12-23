@@ -1501,5 +1501,7 @@
   "other": "{n}회, 마지막은 {age} 전"
  },
  "a step was refused": "단계가 거부됨",
- "a step was refused: {what}": "단계가 거부됨: {what}"
+ "a step was refused: {what}": "단계가 거부됨: {what}",
+ "In main": "main에 반영됨",
+ "{built} of {total} built": "{total}개 중 {built}개 구현됨"
 }

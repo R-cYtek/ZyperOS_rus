@@ -77,7 +77,12 @@ export const VOTES = `((SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.p
     AND (${COUNTS_NOW} OR (v.imported = 1 AND p.blocked = 0 AND p.deleted_at IS NULL)))
   + (SELECT COUNT(*) FROM pending_interest w WHERE w.request_id = r.id AND w.vote = 1))`;
 const COUNTS = `${VOTES} AS votes`;
-const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged`;
+// An item's work is in main: a pull request that fixes it is merged, and none
+// that is linked to it, a part of it too, is still open or a draft. The one
+// rule for every page that says "merged" or counts what is built, in SQL (on
+// requests r) and over an item's own list of pull requests
+export const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state = 'merged') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND state IN ('open', 'draft'))) AS merged`;
+export const inMain = prs => prs.some(p => p.rel === "fixes" && p.state === "merged") && !prs.some(p => p.state === "open" || p.state === "draft");
 export const requestById = (db, id, viewerId = 0) =>
   db.prepare(`SELECT r.*, ${COUNTS}, ${MERGED},
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,

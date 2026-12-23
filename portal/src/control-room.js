@@ -10,7 +10,7 @@
 // snapshot into stations, alarms and rows. A source that gave nothing leaves
 // its stations with no number and a lamp that is off: no number is made up.
 // The words are the page's (src/pages/control-room.js).
-import { now, getSetting, putSetting, VOTES } from "./db.js";
+import { now, getSetting, putSetting, VOTES, inMain } from "./db.js";
 import { reviewRows, statesOf, conf, isOn } from "./zyperbot-queue.js";
 import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
 import { githubState, githubMark, CHANGED } from "./github.js";
@@ -52,8 +52,7 @@ export function stageOf(it, trainPrs) {
   if (it.status === "ready") return "ready";
   // Live already (a site or Discord item is, at its merge): done for its version
   if (it.status === "released") return "merged";
-  const fixes = it.prs.filter(p => p.rel === "fixes");
-  if (fixes.length && fixes.every(p => p.state === "merged")) return "merged";
+  if (inMain(it.prs)) return "merged";
   const open = it.prs.filter(p => p.state === "open");
   if (open.some(p => trainPrs.has(p.n))) return "train";
   if (open.length) return "review";
