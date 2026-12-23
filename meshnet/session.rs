@@ -27,13 +27,21 @@ const SEEN_SAVE_S: u64 = 300;
 const NICKNAME_MAX: usize = 25;
 
 /// The tunnel (tunnel.rs)
+/// A device connected now
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Peer {
+    /// Its public key
+    pub key: String,
+    /// Straight to it, and not through one of Nord's relays
+    pub direct: bool,
+}
+
 pub trait Net {
     fn new_key(&mut self) -> String;
     fn public_of(&self, secret: &str) -> Option<String>;
     fn up(&mut self, secret: &str, addr: &str) -> bool;
     fn set_map(&mut self, map: &str) -> bool;
-    /// The public keys of the devices connected now
-    fn connected(&self) -> Vec<String>;
+    fn connected(&self) -> Vec<Peer>;
     fn network_changed(&mut self);
     fn down(&mut self);
 }
@@ -108,6 +116,10 @@ pub struct Session<N: Net> {
     store: Store,
     map: Map,
     connected: Vec<String>,
+    /// How many are connected directly and through a relay, and whether
+    /// `ways` has said so
+    ways: (usize, usize),
+    ways_new: bool,
     state: State,
     why: Why,
     is_up: bool,
@@ -134,6 +146,8 @@ impl<N: Net> Session<N> {
             store: Store::load(path),
             map: Map::default(),
             connected: Vec::new(),
+            ways: (0, 0),
+            ways_new: false,
             state: State::NeedToken,
             why: Why::None,
             is_up: false,
@@ -368,6 +382,7 @@ impl<N: Net> Session<N> {
         }
         self.is_up = false;
         self.connected.clear();
+        self.ways = (0, 0);
     }
 
     fn failed(&mut self, e: ApiError, now: Now) {
@@ -449,12 +464,26 @@ impl<N: Net> Session<N> {
         Some(Ask::Leave { token, id })
     }
 
+    /// The way to the devices, for the log, when it changed: a page that is
+    /// slow through a relay is not slow because of this handheld. How many,
+    /// never which.
+    pub fn ways(&mut self) -> Option<String> {
+        let (direct, relay) = self.ways;
+        std::mem::take(&mut self.ways_new)
+            .then(|| format!("devices connected: {direct} direct, {relay} by relay"))
+    }
+
     /// Who is connected now, and since when each was last seen
     fn look(&mut self, now: Now) {
         if !self.is_up {
             return;
         }
-        let connected = self.net.connected();
+        let peers = self.net.connected();
+        let direct = peers.iter().filter(|p| p.direct).count();
+        let ways = (direct, peers.len() - direct);
+        self.ways_new |= ways != self.ways;
+        self.ways = ways;
+        let connected: Vec<String> = peers.into_iter().map(|p| p.key).collect();
         for key in &connected {
             self.store.seen.insert(key.clone(), now.unix);
         }
@@ -499,7 +528,14 @@ mod tests {
         moved: usize,
         downs: usize,
         broken: bool,
-        connected: Vec<String>,
+        connected: Vec<Peer>,
+    }
+
+    fn peer(key: &str, direct: bool) -> Peer {
+        Peer {
+            key: key.into(),
+            direct,
+        }
     }
 
     #[derive(Clone, Default)]
@@ -520,7 +556,7 @@ mod tests {
             self.0.borrow_mut().maps.push(map.into());
             true
         }
-        fn connected(&self) -> Vec<String> {
+        fn connected(&self) -> Vec<Peer> {
             self.0.borrow().connected.clone()
         }
         fn network_changed(&mut self) {
@@ -984,7 +1020,7 @@ mod tests {
             (b.s.status().devices[0].online, b.s.status().devices[0].seen),
             (false, 0)
         );
-        b.net.0.borrow_mut().connected = vec!["k1".into()];
+        b.net.0.borrow_mut().connected = vec![peer("k1", false)];
         b.s.tick(at(10));
         assert_eq!(
             (b.s.status().devices[0].online, b.s.status().devices[0].seen),
@@ -1001,6 +1037,28 @@ mod tests {
         assert!(b.s.ended());
         assert_eq!(b.net.0.borrow().downs, 1);
         assert_eq!(Store::load(&b.path).seen["k1"], at(50).unix);
+    }
+
+    #[test]
+    fn says_the_way_to_the_devices_when_it_changes() {
+        let mut b = joined("ways");
+        b.s.start(at(0));
+        assert_eq!(b.s.ways(), None, "nobody came");
+        b.net.0.borrow_mut().connected = vec![peer("k1", false)];
+        b.s.tick(at(1));
+        let said = b.s.ways().unwrap();
+        assert_eq!(said, "devices connected: 0 direct, 1 by relay");
+        b.s.tick(at(2));
+        assert_eq!(b.s.ways(), None, "the same way is not said again");
+        b.net.0.borrow_mut().connected = vec![peer("k1", true)];
+        b.s.tick(at(3));
+        let said = b.s.ways().unwrap();
+        assert_eq!(said, "devices connected: 1 direct, 0 by relay");
+        b.net.0.borrow_mut().connected.clear();
+        b.s.tick(at(4));
+        let said = b.s.ways().unwrap();
+        assert_eq!(said, "devices connected: 0 direct, 0 by relay");
+        assert!(!said.contains("k1"));
     }
 
     #[test]

@@ -4,7 +4,8 @@
 //!     zyper-meshnet --socket PATH --state FILE --name NAME [--api URL]
 //!
 //! ZyperOS listens on PATH before it starts this program; the lines on it are
-//! proto.rs's. It prints nothing: a log would hold the player's devices.
+//! proto.rs's. Its log has how many devices are connected and which way, never
+//! a name, an address or a key.
 //! libtelio prints its tasks' names, and ZyperOS sends them nowhere.
 //! --api is a stand-in for Nord's service (tools/nord-fake.py).
 

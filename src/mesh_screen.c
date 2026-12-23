@@ -17,6 +17,7 @@
 #include "meshseal.h"
 #include "taskhold.h"
 #include "hotpanel.h"
+#include "httpd.h"
 #include "i18n.h"
 #include "keyboard.h"
 #include "levels.h"
@@ -55,6 +56,7 @@ static void shot_network(const char *kind);
 void mesh_start(void)
 {
 	meshd_init(link_self_name(), plat_system_has);
+	httpd_on_close(meshd_note_closed);
 	if (g_shot_kind) shot_network(g_shot_kind);
 }
 

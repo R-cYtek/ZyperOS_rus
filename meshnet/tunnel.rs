@@ -2,13 +2,13 @@
 //! mesh0, by Nord's own library (libtelio). It carries the player's devices
 //! only: the default route and the name server stay as they are.
 
-use crate::session::Net;
+use crate::session::{Net, Peer};
 use base64::prelude::{Engine, BASE64_STANDARD};
 use std::process::{Command, Stdio};
 use telio::{
     crypto::SecretKey,
     device::{Device, DeviceConfig},
-    telio_model::{config::Config, features::Features, mesh::NodeState},
+    telio_model::{config::Config, features::{Features, PathType}, mesh::NodeState},
     telio_wg::AdapterType,
 };
 
@@ -81,14 +81,17 @@ impl Net for Tunnel {
         device.set_config(&Some(config)).is_ok()
     }
 
-    fn connected(&self) -> Vec<String> {
+    fn connected(&self) -> Vec<Peer> {
         self.device
             .as_ref()
             .and_then(|d| d.external_nodes().ok())
             .unwrap_or_default()
             .into_iter()
             .filter(|n| n.state == NodeState::Connected)
-            .map(|n| n.public_key.to_string())
+            .map(|n| Peer {
+                key: n.public_key.to_string(),
+                direct: n.path == PathType::Direct,
+            })
             .collect()
     }
 

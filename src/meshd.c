@@ -18,6 +18,7 @@
 
 #include "db.h"
 #include "meshd.h"
+#include "meshspeed.h"
 #include "platform.h"
 
 #ifdef MSG_NOSIGNAL
@@ -674,6 +675,17 @@ bool mesh_carries(const char *host)
 	yes = meshrule_carries(&g.st, g.run == MR_RUN && g.pid > 0 && !g.stopped && !g.ending, host);
 	UNLOCK();
 	return yes;
+}
+
+void meshd_note_closed(int fd, const char *peer, unsigned open_ms)
+{
+	meshspeed s;
+	char line[256];
+
+	if (meshd_run() != MR_RUN || !meshspeed_read(fd, &s)) return;
+	s.open_ms = open_ms;
+	meshspeed_line(&s, mesh_carries(peer), line, sizeof line);
+	if (line[0]) fprintf(stderr, "%s\n", line);
 }
 
 int meshd_private(const mesh_status *s, const char **out, int max)

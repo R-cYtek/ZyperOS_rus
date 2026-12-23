@@ -72,6 +72,9 @@ fn turn<N: Net>(
         if let Some(ask) = ask.take() {
             let _ = asks.send(ask);
         }
+        if let Some(ways) = session.ways() {
+            eprintln!("zyper-meshnet: {ways}");
+        }
         let line = status(&session.status());
         if line != said {
             let _ = out.write_all(format!("{line}\n").as_bytes());
@@ -162,7 +165,7 @@ mod tests {
         fn set_map(&mut self, _: &str) -> bool {
             true
         }
-        fn connected(&self) -> Vec<String> {
+        fn connected(&self) -> Vec<crate::session::Peer> {
             Vec::new()
         }
         fn network_changed(&mut self) {}
