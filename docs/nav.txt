@@ -14,15 +14,6 @@
 
 home docs/index.md
 
-book apps "Apps" "Make an app"
-group "Start"
-page on-a-handheld guide sdk/docs/handheld.md
-group "Test"
-page script guide sdk/docs/script.md
-group "Publish"
-page pack guide sdk/docs/pack.md
-page rules guide sdk/docs/rules.md
-
 book system "The system" "How ZyperOS works"
 group "The whole"
 page parts system docs/system/parts.md
@@ -43,7 +34,5 @@ group "A change"
 page pull-requests guide CONTRIBUTING.md
 
 book reference "Reference" "Reference"
-group "The app SDK"
-page zyper reference sdk/docs/commands.md
 group "The system"
 page checks reference docs/reference/checks.md
