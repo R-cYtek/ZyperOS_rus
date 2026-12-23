@@ -192,6 +192,8 @@ function rowsOf(id, room) {
 }
 // What holds a train that waits: the job at the head of the queue
 const heldSays = (h, t) => tr("Behind {name}: it waits {age} and wants {n} slots.", { name: h.folder || h.what || tr("No name"), age: span(t - h.since), n: h.slots });
+const WRONG = { votes: tk("#{id}, votes: {a}, counted {b}"), comments: tk("#{id}, comments: {a}, counted {b}"), looking: tk("#{id}, interested: {a}, counted {b}"), fixed: tk("#{id}, fix merged: {a}, by its pull requests {b}"),
+  step: tk("#{id}, step since {a}, by its events {b}") };
 const utc = at => (at == null ? "–" : new Date(at).toISOString().slice(0, 16).replace("T", " ") + " UTC");
 export function alarmSays(a, t) {
   const f = a.f;
@@ -211,7 +213,7 @@ export function alarmSays(a, t) {
     case "lost": return tr("{n} sessions stopped at work", { n: f.n });
     case "unplanned": return tr("{n} items in progress", { n: f.n });
     // The first three, with both values; the MCP's tool has them all
-    case "kept": return f.wrong.slice(0, 3).map(w => (w.what === "votes" ? tr("#{id}, votes: {a}, counted {b}", { id: w.id, a: w.kept, b: w.counted }) : tr("#{id}, step since {a}, by its events {b}", { id: w.id, a: utc(w.kept), b: utc(w.counted) }))).join("; ") + (f.wrong.length > 3 ? ` +${f.wrong.length - 3}` : "");
+    case "kept": return f.wrong.slice(0, 3).map(w => (w.what === "step" ? tr(WRONG.step, { id: w.id, a: utc(w.kept), b: utc(w.counted) }) : tr(WRONG[w.what], { id: w.id, a: w.kept, b: w.counted }))).join("; ") + (f.wrong.length > 3 ? ` +${f.wrong.length - 3}` : "");
     case "label": return tr("{n} jobs of session {id}", { n: f.n, id: shortId(f.session) });
   }
   return "";

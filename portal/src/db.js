@@ -80,9 +80,10 @@ export async function createRequest(db, fields) {
 const COUNTS = "r.votes_n AS votes";
 // An item's work is in main: a pull request that fixes it is merged, and none
 // that is linked to it, a part of it too, is still open or a draft. The one
-// rule for every page that says "merged" or counts what is built, in SQL (on
-// requests r) and over an item's own list of pull requests
-export const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state = 'merged') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND state IN ('open', 'draft'))) AS merged`;
+// rule for every page that says "merged" or counts what is built: kept on the
+// item (fixed; the view item_counts has the rule in SQL, migrations/0044), and
+// over an item's own list of pull requests
+export const MERGED = "r.fixed AS merged";
 export const inMain = prs => prs.some(p => p.rel === "fixes" && p.state === "merged") && !prs.some(p => p.state === "open" || p.state === "draft");
 export const requestById = (db, id, viewerId = 0) =>
   db.prepare(`SELECT r.*, ${COUNTS}, ${MERGED},
@@ -99,9 +100,13 @@ const TABS = {
 };
 // Top: what is in progress first, then what is merged and waits for a build
 // (its status is progress too), whatever their votes, then the most voted
-const SORTS = { top: "(r.status = 'progress' AND NOT merged) DESC, (r.status = 'progress') DESC, votes DESC, r.id DESC", newest: "r.id DESC" };
+// Sorted here: D1 counts each row that SQLite sorts once more
+const RANK = r => (r.status !== "progress" ? 0 : r.merged ? 1 : 2);
+const SORTS = { top: (a, b) => RANK(b) - RANK(a) || b.votes - a.votes || b.id - a.id, newest: (a, b) => b.id - a.id, last: (a, b) => b.updated_at - a.updated_at || b.id - a.id };
+export const mostVoted = (a, b) => b.votes - a.votes || b.id - a.id;
 // author: the person's Board name, or for an item moved here, the name it had
 // on Discord or GitHub (the tracker is never shown as a source)
+export const AUTHOR = "COALESCE(pe.name, CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author", BY = "LEFT JOIN people pe ON pe.id = r.person_id";
 export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", planned = "", viewerId = 0, limit = 200 } = {}) {
   const where = [TABS[tab] || TABS.open], binds = [];
   // A developer's picks: the open items they marked Interested
@@ -114,14 +119,15 @@ export async function listRequests(db, { tab = "open", sort = "top", q = "", hh 
   if (hh) { where.push("(r.handheld = ? OR r.handheld = 'Every handheld' OR r.handheld IS NULL)"); binds.push(hh); }
   if (kind === "bug" || kind === "idea") { where.push("r.kind = ?"); binds.push(kind); }
   if (planned) { where.push("r.planned_for = ?"); binds.push(planned); }
-  const order = tab === "released" && sort === "top" ? "r.updated_at DESC, r.id DESC" : SORTS[sort] || SORTS.top;
-  return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
-      COALESCE((SELECT name FROM people WHERE id = r.person_id), CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author,
-      EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
-      EXISTS (SELECT 1 FROM interest WHERE request_id = r.id AND person_id = ?) AS mine_look,
-      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments,
-      (SELECT COUNT(*) FROM interest i JOIN people pe ON pe.id = i.person_id WHERE i.request_id = r.id AND pe.blocked = 0 AND pe.deleted_at IS NULL) AS looking
-    FROM requests r WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(viewerId, viewerId, ...binds, limit).all()).results;
+  const order = tab === "released" && sort === "top" ? SORTS.last : sort === "newest" ? SORTS.newest : SORTS.top;
+  // A visitor has no vote and no interest of their own to look for
+  const mine = viewerId ? [viewerId, viewerId] : [];
+  const rows = (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, r.updated_at, ${COUNTS}, ${MERGED},
+      ${AUTHOR}, ${viewerId ? `EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
+      EXISTS (SELECT 1 FROM interest WHERE request_id = r.id AND person_id = ?) AS mine_look` : "0 AS voted, 0 AS mine_look"},
+      r.comments_n AS comments, r.looking_n AS looking
+    FROM requests r ${BY} WHERE ${where.join(" AND ")}`).bind(...mine, ...binds).all()).results;
+  return rows.sort(order).slice(0, limit).map(({ updated_at, ...r }) => r);
 }
 
 const STATUS_EXTRA = ["ready_in", "released_in", "merged_into", "close_reason", "needs_design", "area", "taken_down_from"];

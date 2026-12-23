@@ -2,7 +2,7 @@
 // it on the request, on the board's rows and on the version's own page, which
 // lists what is planned for that version and how much of it is done.
 import { html, done } from "./http.js";
-import { now, addEvent, MERGED } from "./db.js";
+import { now, addEvent, MERGED, AUTHOR, BY, mostVoted } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { versions } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
@@ -83,13 +83,12 @@ const COUNTS = "r.votes_n AS votes";
 
 // Everything of a version: planned for it, or in its release. As on the board:
 // New only to signed-in people; never closed, merged or hidden
+// (+status: found by the version, not by every item of those steps)
 export async function versionItems(env, v, p) {
   const shown = p ? "('new', 'accepted', 'progress', 'ready', 'released')" : "('accepted', 'progress', 'ready', 'released')";
   return (await env.DB.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
-      COALESCE((SELECT name FROM people WHERE id = r.person_id), CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author,
-      EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
-      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments
-    FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC, r.id DESC`).bind(p ? p.id : 0, v, v).all()).results;
+      ${AUTHOR}, ${p ? "EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?)" : "0"} AS voted, r.comments_n AS comments
+    FROM requests r ${BY} WHERE (r.planned_for = ? OR r.released_in = ?) AND +r.status IN ${shown}`).bind(...(p ? [p.id] : []), v, v).all()).results.sort(mostVoted);
 }
 // Where an item is on its way to a version: its step, or "main" when its work
 // is in main and no build has it yet. A New post is not on the board: it stays New

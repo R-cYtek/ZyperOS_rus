@@ -286,7 +286,8 @@ const board = {
     const key = await cacheKey(req, env, ctx, url, lang);
     if (key) {
       const hit = await caches.default.match(key);
-      if (hit) { const r = new Response(hit.body, hit); r.headers.set("cache-control", "no-cache"); r.headers.set("x-board-cache", "hit"); return r; }
+      // Its max-age is for the copy; the browser's answer says what a new page's does (said, below)
+      if (hit) { const r = new Response(hit.body, hit); r.headers.delete("cache-control"); r.headers.set("x-board-cache", "hit"); return r; }
     }
     let person = null, waiting = 0, tipsToCheck = null;
     try {
@@ -299,7 +300,7 @@ const board = {
           + (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE close_ask IS NOT NULL AND +status IN ('accepted', 'progress')").first()).n;
       }
       // and a maintainer's own session drafts
-      if (person && person.roles.has("maint")) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
+      if (person && person.roles.has("maint") && !STAMP.test(url.pathname)) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
       // and the owner's tips to check
       if (tips.isOwner(person, env)) waiting += tipsToCheck = await tips.tipsWaiting(env);
       // A signed-in person reads the Board in their own language on every
@@ -447,20 +448,33 @@ function provider(origin, env) {
   return providers.get(origin);
 }
 
+// Every answer says who may keep it. One that sets nothing is for this person
+// and this moment only: a page, a download or data with no word on it could be
+// kept by a cache on the way and given to somebody else.
+async function said(res) {
+  const r = await res;
+  if (r.headers.has("cache-control")) return r;
+  const out = new Response(r.body, r);
+  out.headers.set("cache-control", "private, no-store");
+  return out;
+}
+
+// Every request passes here, a tool's too: the one place that answers when
+// the database refuses. Any other error goes on as it is
+async function answer(req, env, ctx) {
+  try { return await provider(env.ORIGIN, env).fetch(req, env, ctx); } catch (e) {
+    if (!dbRefused(e)) throw e;
+    console.error("the database refuses", req.method, new URL(req.url).pathname);
+    return softAnswer(req, env).catch(e2 => {
+      // The answer itself failed: still no error page of Cloudflare's
+      console.error("the soft answer", e2 && e2.message);
+      return new Response("The Board cannot use its database until 00:00 UTC.\n", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-board": "1" } });
+    });
+  }
+}
+
 export default {
-  // Every request passes here, a tool's too: the one place that answers when
-  // the database refuses. Any other error goes on as it is
-  async fetch(req, env, ctx) {
-    try { return await provider(env.ORIGIN, env).fetch(req, env, ctx); } catch (e) {
-      if (!dbRefused(e)) throw e;
-      console.error("the database refuses", req.method, new URL(req.url).pathname);
-      return softAnswer(req, env).catch(e2 => {
-        // The answer itself failed: still no error page of Cloudflare's
-        console.error("the soft answer", e2 && e2.message);
-        return new Response("The Board cannot use its database until 00:00 UTC.\n", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-board": "1" } });
-      });
-    }
-  },
+  fetch: (req, env, ctx) => said(answer(req, env, ctx)),
   scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
 };
 
