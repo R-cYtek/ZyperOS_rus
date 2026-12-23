@@ -724,6 +724,16 @@ def check_applied(oid, b, base, tool):
           'its one red LED names no two colours: no LED Lights Color, dark at rest')
     check(label('wdt').on() and not label('emmc').on() and label('adc_keys').on(),
           'the watchdog on, no eMMC, the volume keys on the ADC')
+    # What adc-keys makes of a reading (0 to 1023 of 1.8 V): the nearest of the
+    # keys' voltages and the one with no key down (adc_keys_poll)
+    keys = label('adc_keys')
+    levels = [(keys.u32s('keyup-threshold-microvolt')[0], 0)] + [
+        (n.u32s('press-threshold-microvolt')[0], n.u32s('linux,code')[0]) for n in keys.kids]
+    reads = lambda raw: min(levels, key=lambda l: abs(l[0] - raw * 1800000 // 1024))[1]
+    check(len(levels) == 3 and [reads(r) for r in (9, 166)] == [115, 114],
+          'the volume keys: 9 is VOL+, 166 is VOL-')
+    check(not any(reads(r) for r in range(500, 1024)),
+          'no volume key from 500 up: a K36\'s line rests at 587 to 607, not at 1023')
     aliases = root.at('/aliases')
     check(aliases.text('mmc0') == label('sdmmc').path and aliases.text('mmc1') == label('sdio').path
           and 'mmc2' not in aliases.props, 'the boot card mmc0, the other slot mmc1')
