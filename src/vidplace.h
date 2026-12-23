@@ -11,6 +11,11 @@
  * this time, its row stays as it was found, so R1, L1 or the next episode
  * starting by itself loses no place.
  *
+ * Written as a book's place is (src/main.c's book_keep): as the file plays,
+ * each time it is VIDPLACE_EVERY from the second last written, so a handheld
+ * that loses its battery goes back half a minute at most; and at once when it
+ * pauses or plays, is left, or the launcher powers off.
+ *
  * The rules alone, with no database and no player, so tools/vidplace-check.c
  * can hold them to their word. */
 
@@ -20,14 +25,15 @@
 
 /* No place nearer than this to either end, in seconds */
 #define VIDPLACE_EDGE 60.0
-/* A jump this long is written at once: a seek */
-#define VIDPLACE_SEEK 30.0
+/* Seconds of the file from one write to the next, a seek that far included */
+#define VIDPLACE_EVERY 30.0
 
 typedef struct {
 	char   track[LIB_PATH];         /* the file on the player, "" none */
 	bool   past;                    /* past its first minute, this time */
 	bool   playing;                 /* as last seen */
 	double at, len;                 /* as last seen */
+	double wrote;                   /* the second last written, or arrived at */
 } vidplace;
 
 /* A file's row to write: the second, or "" for no place */

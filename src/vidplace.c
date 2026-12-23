@@ -31,11 +31,16 @@ void vidplace_see(vidplace *v, const char *track, bool heard, bool playing, doub
 	}
 	if (!heard) return;
 	fresh = strcmp(v->track, track) != 0;
-	if (fresh) v->past = false;
+	if (fresh) {
+		v->past = false;
+		v->wrote = at;
+	}
 	if (at >= VIDPLACE_EDGE) v->past = true;
 	/* Not written before the first minute is past: the row is from the time before */
-	if (v->past && (now || fresh || playing != v->playing || fabs(at - v->at) >= VIDPLACE_SEEK))
+	if (v->past && (now || fresh || playing != v->playing || fabs(at - v->wrote) >= VIDPLACE_EVERY)) {
 		write_place(track, at, len, put);
+		v->wrote = at;
+	}
 	snprintf(v->track, sizeof v->track, "%s", track);
 	v->playing = playing;
 	v->at = at;

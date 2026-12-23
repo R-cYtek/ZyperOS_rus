@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* A video's place (src/vidplace.h): sessions walked look by look against a
  * table of rows in memory - the queue moving on, a file played out, a
- * power-off, a restart from the beginning. */
+ * power-off, a restart from the beginning, and how often it writes. */
 #include <stdio.h>
 #include <string.h>
 
@@ -15,9 +15,11 @@ static int fails, checks;
 
 static struct { const char *track; char value[32]; } rows[] = { { A, "" }, { B, "" } };
 static vidplace v;
+static int writes;
 
 static void put(const char *track, const char *value)
 {
+	writes++;
 	for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++)
 		if (!strcmp(rows[i].track, track)) snprintf(rows[i].value, sizeof rows[i].value, "%s", value);
 }
@@ -28,6 +30,7 @@ static void begin(const char *what, const char *a, const char *b)
 	memset(&v, 0, sizeof v);
 	put(A, a);
 	put(B, b);
+	writes = 0;
 }
 
 static void rows_say(const char *a, const char *b, const char *what)
@@ -47,6 +50,14 @@ static void playing(const char *track, double at)
 static void power_off(const char *track, double at)
 {
 	vidplace_see(&v, track, true, true, at, LEN, true, put);
+}
+
+static void writes_say(int want, const char *what)
+{
+	checks++;
+	if (writes == want) return;
+	printf("  FAIL %s: %d writes, want %d\n", what, writes, want);
+	fails++;
 }
 
 /* The file on the player second by second, from `from` to `to` */
@@ -70,6 +81,27 @@ int main(void)
 	watch(B, 0, 75);
 	playing(A, 0);
 	rows_say("", "75.0", "written as it is left, over the old one");
+
+	/* A battery that dies says nothing more: the row is what there is */
+	begin("played on with no pause", "", "900.0");
+	watch(A, 0, 200);
+	rows_say("180.0", "900.0", "written as it plays, half a minute behind at most");
+	writes_say(5, "no more often than a book: at 60, 90, 120, 150 and 180");
+	watch(B, 0, 59);
+	rows_say("200.0", "900.0", "nothing in the first minute of the next");
+	writes_say(6, "but the one left, once");
+
+	begin("a file picked at its place, played on", "600.0", "");
+	watch(A, 600, 700);
+	rows_say("690.0", "", "written as it plays from there");
+	writes_say(4, "at the start, then every 30 s");
+
+	begin("small seeks add up", "", "");
+	playing(A, 100);
+	playing(A, 120);
+	rows_say("100.0", "", "not before half a minute from the last write");
+	playing(A, 140);
+	rows_say("140.0", "", "written once it is that far");
 
 	begin("left in its last minute", "", "");
 	playing(A, 1200);

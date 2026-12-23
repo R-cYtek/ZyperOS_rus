@@ -3280,7 +3280,8 @@ keyed by the file, not the tag, and keep their names.
   start (L1, the d-pad) and left there. A file the queue moves on to (L1,
   R1, the next by itself) starts from the top, and the place it had stays
   until it is past its first minute; only the file picked starts at its
-  place.
+  place. While it plays it is written every thirty seconds, as a book's is,
+  so a battery that dies loses half a minute at most.
 - **Lock screen.** X on any MP4 screen while something plays, **SELECT** and
   **START** pressed together there (2026-11-09: one gesture locks and
   unlocks), or MENU > Lock Screen; and MENU+L2 (11.61) on any MP4 screen
