@@ -22,7 +22,6 @@ import { tr, tk, en, trStored } from "./i18n.js";
 import { mergeInterest } from "./imports.js";
 import { botPart, didList, dropDrafts, stoppedLine } from "./zyperbot.js";
 import { reviewStates } from "./zyperbot-queue.js";
-import { isOwner, tipsWaiting } from "./tips.js";
 
 const NAMES = { discord: "Discord", github: "GitHub", email: tk("Email link") };
 async function maint(req, env) { const p = await currentPerson(req, env); return p && p.roles.has("maint") ? p : null; }
@@ -61,16 +60,13 @@ ${onReporter.length ? html`<section class="mesec"><h2>${tr("Waiting on the repor
   const sess = p.roles.has("maint") ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(p.id).first()).n : -1;
   const sessLink = html`${p.roles.has("maint") ? html`<p class="crway"><a class="small" href="/board/control-room">${tr("Control Room")}</a></p>` : ""}${sess > 0 ? html`<p><a class="btn pri" href="/board/inbox/sessions">${tr("From your sessions · {n}", { n: sess })}</a></p>`
     : sess === 0 ? html`<p><a class="small" href="/board/inbox/sessions">${tr("From your sessions")}</a></p>` : ""}${await stoppedLine(env, p)}`;
-  // The owner's way to the tips (src/tips.js), with the names that wait for a check
-  const tips = isOwner(p, env) ? await tipsWaiting(env) : -1;
-  const tipsLink = tips > 0 ? html`<p><a class="btn pri" href="/board/inbox/tips">Tips · ${tips}</a></p>` : tips === 0 ? html`<p><a class="small" href="/board/inbox/tips">Tips</a></p>` : "";
   // What ZyperBot did itself, each with an Undo (src/zyperbot.js)
   const did = await didList(env, p);
-  if (!ready.length) return page({ title: tr("To review"), person: p, crumb: tr("To review"), body: html`<h1>${tr("To review")}</h1>${sessLink}${tipsLink}${draftLink}${botList}${did}${askList}${asks.length || reps.length || sess > 0 || tips > 0 || prList || withBot.length || onReporter.length ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">${tr("Nothing to review. Every request is sorted.")}</p></div>`}` });
+  if (!ready.length) return page({ title: tr("To review"), person: p, crumb: tr("To review"), body: html`<h1>${tr("To review")}</h1>${sessLink}${draftLink}${botList}${did}${askList}${asks.length || reps.length || sess > 0 || prList || withBot.length || onReporter.length ? "" : html`<div class="lone">${zyper("hop")}<p class="sub">${tr("Nothing to review. Every request is sorted.")}</p></div>`}` });
   // Every waiting post at once, oldest first, each with its own buttons
   const cards = await Promise.all(ready.slice(0, REVIEW_MAX).map(x => reviewCard(env, p, x.id)));
   return page({ title: tr("To review"), person: p, crumb: tr("To review"), body: html`<h1>${tr("To review")}</h1>
-<p class="sub">${tr("{n} waiting. Accept puts a request on the board; the reporter hears each step.", { n: ready.length })}</p>${sessLink}${tipsLink}${draftLink}${botList}${did}${askList}
+<p class="sub">${tr("{n} waiting. Accept puts a request on the board; the reporter hears each step.", { n: ready.length })}</p>${sessLink}${draftLink}${botList}${did}${askList}
 <div class="stack">${cards}</div>${ready.length > REVIEW_MAX ? html`<p class="count">${tr("The oldest {max} of {total}. The rest show as these are sorted.", { max: REVIEW_MAX, total: ready.length })}</p>` : ""}` });
 }
 

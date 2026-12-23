@@ -1446,6 +1446,7 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .cr .acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .cr .acts .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 10px; text-decoration: none; }
 /* What the Board does on an item's own page: named here, not a button */
+.cr .crtips { margin: 0 0 10px; justify-content: flex-end; }
 .cr .btn.ghost { cursor: default; border-style: dashed; color: var(--text-soft); }
 .cr .btn.ghost:hover { background: var(--surface); border-color: var(--edge); }
 .cr .steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; color: var(--text-soft); }

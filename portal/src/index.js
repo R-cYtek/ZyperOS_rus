@@ -266,7 +266,7 @@ const board = {
       const hit = await caches.default.match(key);
       if (hit) { const r = new Response(hit.body, hit); r.headers.set("cache-control", "no-cache"); r.headers.set("x-board-cache", "hit"); return r; }
     }
-    let person = null, waiting = 0;
+    let person = null, waiting = 0, tipsToCheck = null;
     try {
       person = await currentPerson(req, env);
       // New posts ready for review (ZyperBot's first: src/zyperbot-queue.js), and asks to close
@@ -278,7 +278,7 @@ const board = {
       // and a maintainer's own session drafts
       if (person && person.roles.has("maint")) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
       // and the owner's tips to check
-      if (tips.isOwner(person, env)) waiting += await tips.tipsWaiting(env);
+      if (tips.isOwner(person, env)) waiting += tipsToCheck = await tips.tipsWaiting(env);
       // A signed-in person reads the Board in their own language on every
       // browser: the switch's pick here changes it, and one with none yet
       // keeps the language this browser asked for
@@ -289,7 +289,7 @@ const board = {
         } else lang = person.lang;
       }
     } catch {}
-    const res = await withContext({ person, waiting, lang, path: url.pathname + url.search, req }, () => {
+    const res = await withContext({ person, waiting, tipsToCheck, lang, path: url.pathname + url.search, req }, () => {
       for (const [method, re, handler] of ROUTES) {
         const m = req.method === method && url.pathname.match(re);
         if (m) return handler(req, env, ctx, m.slice(1), url);

@@ -14,6 +14,7 @@ import { controlRoomData, STATION_IDS, STAGES } from "../control-room.js";
 import { LIMITS } from "../machines.js";
 import { votesLabel } from "../requests.js";
 import { page, notFound } from "./layout.js";
+import { context } from "../ctx.js";
 import { px, station as art } from "./pixel.js";
 import { KIND, hhName } from "./parts.js";
 import { tr, tk, fw, trStored } from "../i18n.js";
@@ -235,9 +236,14 @@ ${lower.map((id, i) => html`<div class="c" style="${`grid-area:3/${11 - i * 2};o
 <div class="c" style="grid-area:3/1/4/4;order:20">${st("release")}</div>
 <div class="c pv back" style="grid-area:2/1;order:21">${pipe(S.release.out, "v rev")}<span class="ret">${tr("Players use it, and report")}</span></div></div></section>`;
 }
+// The owner's way to the tips (src/tips.js), with the names that wait for a check
+function tipsWay() {
+  const n = context().tipsToCheck;
+  return n == null ? "" : html`<p class="acts crtips"><a class="btn small" href="/board/inbox/tips">Tips${n ? html` <b class="cnt">${n}</b>` : ""}</a></p>`;
+}
 function strip(room) {
   const h = room.held, rel = room.top.rel, posts = room.top.posts, merges = room.top.merges;
-  return html`<section class="crtop">
+  return html`${tipsWay()}<section class="crtop">
 <div class="${`cell state ${h ? "bad" : room.warned ? "warn" : "ok"}`}"><i class="lamp"></i><div><b>${h ? tr("The line is held at {station}", { station: tr(NAME[h.id]) }) : room.warned ? tr("The line runs, with warnings") : tr("The line runs")}</b>
 <span>${h ? sayOf(h, room) : room.warned ? tr("A lamp is amber. No station holds the line.") : tr("Every station is inside its limits.")}</span></div></div>
 <div class="cell relc"><span class="k">${tr("Next release")}</span>${room.version ? html`<div class="relrow"><b>${room.version}</b><span>${tr("{a} of {b} items merged", { a: room.top.done, b: rel.length })}</span></div>${relCells(room)}` : html`<div class="relrow"><span>${tr(OFF.release)}</span></div>`}</div>
