@@ -7,6 +7,7 @@ import { planVersion } from "../plans.js";
 import { STATUS } from "../pages/parts.js";
 import { WRITES } from "./writes.js";
 import { ALARM_TOOLS } from "./alarms.js";
+import { DECISION_TOOLS } from "./decisions.js";
 import { COUNTS_NOW } from "../trust.js";
 import { stream } from "../history.js";
 const VIA = { import: "import", "Workers AI": "ai" };
@@ -190,4 +191,4 @@ const READS = [
     } },
 ];
 
-export const TOOLS = [...READS, ...WRITES, ...ALARM_TOOLS, approveTool];
+export const TOOLS = [...READS, ...WRITES, ...ALARM_TOOLS, ...DECISION_TOOLS, approveTool];

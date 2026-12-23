@@ -2,12 +2,16 @@
 // for the maintainer who looks. This file gathers the rows and puts them in
 // order; the words and the buttons are src/pages/for-you.js.
 //
-// Nothing here is a record of its own: a row is there while its source has
-// it, and goes when the source does not. The sources:
+// A row is there while its source has it, and goes when the source does not.
+// Only a decision is a record made for this lane (src/decisions.js). The
+// sources:
+// - decision: what a session of theirs asked them, with its answers. It stays,
+//   quiet, once it is answered, until the day after it is done.
 // - pull: a contributor's pull request that waits for us (waitsOf in
 //   src/github.js), one row for each pull request.
 // - session: an open question of a coding session on this maintainer's own
-//   machine (src/machines.js). Level 3: only its session takes the answer.
+//   machine (src/machines.js), when it did not post it as a decision. Level
+//   3: only its session takes the answer.
 // - draft: the Board changes of this maintainer's tools that wait for an OK,
 //   one row for each item, the boxes of /board/inbox/sessions.
 // - posts: the new posts that ZyperBot left for a maintainer, one row with
@@ -15,6 +19,7 @@
 // - close: a reporter's ask to close an item that others share.
 // - alarm: an alarm that is on, whose last note asks this maintainer by name.
 import { waitingDrafts, boxesOf } from "./mcp/drafts.js";
+import { decisionsOf } from "./decisions.js";
 
 // Who waits, the first thing the order goes by: a contributor, then what
 // holds the line, then the rest. Inside each the oldest is first.
@@ -29,13 +34,14 @@ const HOLDS = ["queue", "held", "gates"];
 const DECIDES = ["accept", "merge", "close", "ask_reporter"];
 
 // +r.status: found by the few asks (requests_close_ask), not by every open item
-export async function forYouSources(env, person) {
-  const [drafts, closes] = await Promise.all([
+export async function forYouSources(env, person, t) {
+  const [drafts, closes, decisions] = await Promise.all([
     waitingDrafts(env.DB, person.id),
     env.DB.prepare(`SELECT r.id, r.kind, r.title, r.close_ask, r.close_ask_note, r.close_ask_at, COALESCE(p.name, r.origin_name) AS name FROM requests r LEFT JOIN people p ON p.id = r.person_id
       WHERE r.close_ask IS NOT NULL AND +r.status IN ('new', 'accepted', 'progress')`).all(),
+    decisionsOf(env, person, t),
   ]);
-  return { drafts, closes: closes.results };
+  return { drafts, closes: closes.results, decisions };
 }
 
 // What a note asks of this person: "needs <their first name>: the decision",
@@ -69,8 +75,18 @@ export function forYou({ me, sources, posts, theirs, alarms, notes, sessions, tr
   // as the build queue says it (held_by); else the rest
   const mine = new Set(machines.filter(m => m.person_id === me.id).map(m => m.id)), outside = new Set(prs.filter(p => p.outside).map(p => p.n));
   const behind = new Set(trains.filter(r => r.state === "waiting" && r.held_by && r.held_by.session).map(r => r.held_by.session));
-  for (const s of sessions) if (s.state === "waits" && mine.has(s.machine))
-    rows.push({ id: `session-${s.session}`, kind: "session", rank: outside.has(s.pr) ? RANK.contributor : behind.has(s.host || s.session) ? RANK.line : RANK.rest, since: s.since, session: s });
+  const rankOf = s => (outside.has(s.pr) ? RANK.contributor : behind.has(s.host || s.session) ? RANK.line : RANK.rest);
+  // What a session posted as a decision is that row, and the session's own
+  // wait for it is no second one. Its wait for something else still is: a
+  // permission, or a question that came after the answer
+  const asks = new Set();
+  for (const d of sources.decisions) {
+    const s = d.session && sessions.find(s => mine.has(s.machine) && (s.host === d.session || s.session === d.session));
+    if (s && s.state === "waits" && s.why === "answer" && (d.now === "open" || (d.now === "answered" && s.since <= d.answered_at))) asks.add(s);
+    rows.push({ id: `decision-${d.id}`, kind: "decision", rank: s && !d.closed_at ? Math.min(d.rank, rankOf(s)) : d.rank, since: d.since, decision: d, session: s || null, quiet: d.now !== "open" });
+  }
+  for (const s of sessions) if (s.state === "waits" && mine.has(s.machine) && !asks.has(s))
+    rows.push({ id: `session-${s.session}`, kind: "session", rank: rankOf(s), since: s.since, session: s });
   // Rank: the rest. A draft, a post and a close ask are about an item, and
   // the Board does not know that a contributor or a train waits for one
   const boxes = boxesOf(sources.drafts);

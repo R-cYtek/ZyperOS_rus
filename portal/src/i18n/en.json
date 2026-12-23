@@ -210,5 +210,9 @@
  "{n} calls, the last {age} ago": {
   "one": "{n} call, {age} ago",
   "other": "{n} calls, the last {age} ago"
+ },
+ "The exchange, {n} messages": {
+  "one": "The exchange, {n} message",
+  "other": "The exchange, {n} messages"
  }
 }

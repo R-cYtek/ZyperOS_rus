@@ -382,7 +382,7 @@ export async function snapshot(env, person, t = now()) {
     machinesNow(env, t),
     openAlarms(db),
     alarmNotes(db, t),
-    person ? forYouSources(env, person) : null,
+    person ? forYouSources(env, person, t) : null,
   ]);
   const set = Object.fromEntries(sets.results.map(x => [x.key, x.value])), { daily, max } = conf(env), key = await isOn(env);
   const after = (list, ms) => list.filter(x => (x.at ?? x) > t - ms), week = after(board.reviews, 7 * DAY);
@@ -401,13 +401,14 @@ export async function snapshot(env, person, t = now()) {
 // A short string that changes when what the page shows can have changed. An
 // open page asks for it each 15 seconds, so it is a few rows: the count of
 // changes in the Board's own tables, the newest alarm and note, this viewer's
-// drafts, each machine's last report and which are silent now
+// drafts and the last step of their decisions, each machine's last report and which are silent now
 export async function stamp(env, person, t = now()) {
   const [r, machines] = await Promise.all([
     env.DB.prepare(`SELECT (SELECT n FROM changes WHERE id = 1) AS c, (SELECT MAX(id) FROM alarms) AS a,
-      (SELECT COUNT(*) FROM alarms WHERE off_at IS NULL) AS o, (SELECT MAX(id) FROM alarm_notes) AS n, (SELECT COUNT(*) FROM mcp_drafts WHERE person_id = ? AND status = 'waiting') AS d`).bind(person.id).first(),
+      (SELECT COUNT(*) FROM alarms WHERE off_at IS NULL) AS o, (SELECT MAX(id) FROM alarm_notes) AS n, (SELECT COUNT(*) FROM mcp_drafts WHERE person_id = ?1 AND status = 'waiting') AS d,
+      (SELECT MAX(id) FROM decision_steps WHERE person_id = ?1) AS s`).bind(person.id).first(),
     env.DB.prepare("SELECT id, seen_at FROM machines ORDER BY id").all()]);
-  return [r.c, r.a, r.o, r.n, r.d, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
+  return [r.c, r.a, r.o, r.n, r.d, r.s, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
 }
 // The whole one: the Board's part and GitHub's. The page takes the first
 // before it reads and the second after, since its own read can be the new one

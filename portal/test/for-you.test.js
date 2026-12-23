@@ -29,7 +29,7 @@ const github = (open, t = Date.now()) => run("INSERT OR REPLACE INTO settings (k
 // ---- the rows and their order, from one snapshot
 const ME = { id: 7, name: "Tarik C", login: "tarikbc" };
 const machine = (sessions, o = {}) => ({ id: 1, person_id: 7, name: "Mac", silent: false, state: { lanes: [], sessions }, ...o });
-const snap = (o = {}) => ({ now: T, viewer: ME, forYou: { drafts: [], closes: [] }, items: [], states: new Map(), linked: new Set(), bot: { day: 0, cap: 40 }, drafts: 0, reports: 0, posts: [{ n: 0 }], today: {}, planned: [], final: "1.1.2", gh: null, machines: [], events: [], ...o });
+const snap = (o = {}) => ({ now: T, viewer: ME, forYou: { drafts: [], closes: [], decisions: [] }, items: [], states: new Map(), linked: new Set(), bot: { day: 0, cap: 40 }, drafts: 0, reports: 0, posts: [{ n: 0 }], today: {}, planned: [], final: "1.1.2", gh: null, machines: [], events: [], ...o });
 const gh = open => ({ at: T, open, merged: [], days: [], releases: [] });
 const rows = o => line(snap(o)).forYou;
 const draft = (id, item, ago, o = {}) => ({ id, request_id: item, client: "Claude Code", tool: "comment", args: "{}", created_at: T - ago, ...o });
@@ -56,18 +56,18 @@ describe("the lane's rows", () => {
     expect(rank({}, { what: "make", since: T - HOUR, session: "other", slots: 3 })).toBe(2);
   });
   it("drafts are a row for each item, as the drafts page boxes them; a new post is a row of its own", () => {
-    const r = rows({ forYou: { drafts: [draft(1, 40, HOUR), draft(2, null, MIN), draft(3, 40, 5 * MIN), draft(4, null, 2 * MIN)], closes: [] } });
+    const r = rows({ forYou: { drafts: [draft(1, 40, HOUR), draft(2, null, MIN), draft(3, 40, 5 * MIN), draft(4, null, 2 * MIN)], closes: [], decisions: [] } });
     expect(r.map(x => [x.id, x.rank, x.since, x.box.drafts.map(d => d.id)])).toEqual([["item-40", 2, T - HOUR, [1, 3]], ["draft-4", 2, T - 2 * MIN, [4]], ["draft-2", 2, T - MIN, [2]]]);
   });
   it("the posts that wait in To review are one row with their count, less those with a step that waits as a draft", () => {
     const states = new Map([[1, { state: "review", at: T - 2 * HOUR }], [2, { state: "review", at: T - 3 * HOUR }], [3, { state: "bot" }], [4, { state: "reporter" }], [5, { state: "review", at: T - 9 * HOUR }], [6, { state: "review", at: T - HOUR }]]);
-    const o = { items: [1, 2, 3, 4, 5, 6].map(id => item(id)), states, forYou: { drafts: [draft(1, 5, MIN, { tool: "accept" }), draft(2, 6, MIN)], closes: [] } };
+    const o = { items: [1, 2, 3, 4, 5, 6].map(id => item(id)), states, forYou: { drafts: [draft(1, 5, MIN, { tool: "accept" }), draft(2, 6, MIN)], closes: [], decisions: [] } };
     expect(rows(o).find(r => r.kind === "posts")).toEqual({ id: "posts", kind: "posts", rank: 2, since: T - 3 * HOUR, n: 3 });
     expect(rows({ ...o, items: [item(3), item(4), item(5)] }).some(r => r.kind === "posts")).toBe(false);
   });
   it("a reporter's ask to close is a row", () => {
     const c = { id: 261, kind: "bug", title: "Lamp", close_ask: "works", close_ask_note: null, close_ask_at: T - HOUR, name: "sami" };
-    expect(rows({ forYou: { drafts: [], closes: [c] } })).toEqual([{ id: "close-261", kind: "close", rank: 2, since: T - HOUR, ask: c }]);
+    expect(rows({ forYou: { drafts: [], closes: [c], decisions: [] } })).toEqual([{ id: "close-261", kind: "close", rank: 2, since: T - HOUR, ask: c }]);
   });
   it("an alarm is a row while it is on and its last note asks this maintainer by name", () => {
     const conflicts = Array.from({ length: 5 }, (_, i) => pull(i + 1, [], { outside: false, mergeable: "CONFLICTING" }));
@@ -93,7 +93,7 @@ describe("the lane's rows", () => {
     const m = machine([ses({ session: "old", host: "x", since: iso(T - 5 * DAY) }), ses({ session: "holds" })]);
     m.state.lanes = [{ ...train({ what: "make", since: T - HOUR, session: "local_1", slots: 3 }), waiting: [{ what: "Train e", since: T - 3 * HOUR, prs: [5], held_by: { what: "make", since: T - HOUR, session: "local_1", slots: 3 } }] }];
     const r = rows({ gh: gh([pull(1, [{ what: "review", since: T - HOUR }]), pull(2, [{ what: "review", since: T - 2 * HOUR }])]), machines: [m], ...alarmsWith("held", "needs Tarik: stop it?", T - 2 * MIN),
-      forYou: { drafts: [draft(1, 40, 6 * DAY)], closes: [{ id: 3, kind: "bug", title: "x", close_ask: "works", close_ask_at: T - DAY, name: "a" }] } });
+      forYou: { drafts: [draft(1, 40, 6 * DAY)], closes: [{ id: 3, kind: "bug", title: "x", close_ask: "works", close_ask_at: T - DAY, name: "a" }], decisions: [] } });
     expect(r.map(x => x.id)).toEqual(["pr-2", "pr-1", "session-holds", "alarm-held", "item-40", "session-old", "close-3"]);
   });
   it("with no viewer (the timer, a machine's report) there is no lane", () => {
