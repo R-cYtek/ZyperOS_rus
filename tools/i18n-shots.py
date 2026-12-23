@@ -10,7 +10,7 @@
     python3 tools/i18n-shots.py --device brick --keep DIR
                                                 every screen as that handheld
                                                 alone (src/device/profile.h)
-    python3 tools/i18n-shots.py --part 2/8      the second of eight parts of the
+    python3 tools/i18n-shots.py --part 2/10     the second of ten parts of the
                                                 screens, each in every language
                                                 on every handheld (CI's Linux
                                                 job, one part a runner)

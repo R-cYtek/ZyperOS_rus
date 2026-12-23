@@ -142,12 +142,12 @@ recipe, what it builds and its own files (`tools/handheld-checks.py scan`
 says what it found in each) and fails on one that goes over the handhelds and
 does not say `#@ handhelds`.
 
-On CI the suite is eight jobs on Ubuntu 24.04, `check 1/8` to `check 8/8`, one
-runner each (`make check` with `CHECK_SHARD=I/8`), beside `check-macos`
+On CI the suite is ten jobs on Ubuntu 24.04, `check 1/10` to `check 10/10`, one
+runner each (`make check` with `CHECK_SHARD=I/10`), beside `check-macos`
 (`make check-simulator check-qemu-image check-libco`: the simulator's Swift
 tests draw with CoreGraphics, `tools/qemu-run.sh start` is a Mac's, and
 `check-libco` runs aarch64 code on its Apple silicon), and `check` is
-green when all nine are. Until 2026-12-03 the parts ran on macOS, whose
+green when all eleven are. Until 2026-12-03 the parts ran on macOS, whose
 runners often waited longer in GitHub's queue than the suite takes.
 `tools/check-run.py --shard` deals the checks out by CI's own times
 (`tools/check-times.tsv`, longest first, each to the part with the least), and
@@ -157,9 +157,11 @@ read against, and the first part with English of every screen for the strings
 no shot draws, and so fewer screens of its own). Its launches are the screens
 times the languages times the handhelds: 43,000 when there were four parts
 that took 25 minutes (2026-12-03), 193,000 when all four ran past the 45
-minutes a job has (2026-12-22). When a part nears its limit again, add one:
-the `matrix` and the `/8` in `check.yml`. One macOS runner took 32 to 39
-minutes, 26 of them `check-i18n-shots`.
+minutes a job has (2026-12-22). In eight parts the same launches took 22
+minutes on GitHub's fast runners and 35 on its slow ones (2026-12-23). When a
+part nears its limit again, add one: the `matrix` and the `/10` in
+`check.yml`. One macOS runner took 32 to 39 minutes, 26 of them
+`check-i18n-shots`.
 After a check is added or gets much slower, write the table again from a
 green run: `gh run view RUN --log | python3 tools/check-run.py --times-from -`.
 

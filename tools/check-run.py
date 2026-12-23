@@ -19,7 +19,7 @@ last one to be reached; one no run has timed starts before them (a new one
 may be slow).
 
 --shard I/N (make check CHECK_SHARD=I/N) runs the I-th of N parts of the list,
-as CI's Linux job does on eight runners at once: the checks dealt out by their
+as CI's Linux job does on ten runners at once: the checks dealt out by their
 times in tools/check-times.tsv, the longest first, each to the part with the
 least so far, so every part's own copy of this script deals the same hand
 whatever its runner's last run took. A check in SPLIT runs in every part and
