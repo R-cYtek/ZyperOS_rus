@@ -374,7 +374,14 @@ describe("how it reaches the session, and what it costs", () => {
     await run("UPDATE decisions SET answered_at = ? WHERE id = ?", Date.now() - 3 * DAY, a.id);
     await data("withdraw", { id: b.id, why: "x" });
     await run("UPDATE decisions SET closed_at = ? WHERE id = ?", Date.now() - 91 * DAY, b.id);
+    const w = await data("ask", { ...CHOICE, question: "Left?" });
+    await answer(w.id, { version: 1, answer: "train" }); await data("decision_progress", { id: w.id, state: "in work" });
+    await run("UPDATE decisions SET answered_at = ? WHERE id = ?", Date.now() - 6 * DAY, w.id);
     await dropOldDecisions(env.DB);
+    expect((await get(w.id)).closed_at).toBeNull();
+    await run("UPDATE decisions SET answered_at = ? WHERE id = ?", Date.now() - 8 * DAY, w.id);
+    await dropOldDecisions(env.DB);
+    expect((await get(w.id)).closed_at).toBeTruthy();
     expect((await get(a.id)).closed_at).toBeTruthy();
     expect((await data("decision", { id: a.id })).state).toBe("expired");
     expect(await get(b.id)).toBeNull();

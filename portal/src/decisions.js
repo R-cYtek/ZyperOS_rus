@@ -42,7 +42,7 @@ export const LIMITS = { who: 80, question: 200, fact: 600, more: 6, label: 40, a
 // An answer counts for a day. Its row says that it expired for one more, then
 // it leaves the page
 export const EXPIRES_MS = DAY;
-const SHOWN_MS = DAY, KEEP_MS = 90 * DAY;
+const SHOWN_MS = DAY, LEFT_MS = 7 * DAY, KEEP_MS = 90 * DAY;
 // A reply's answers when its session names none
 export const SENDS = [{ key: "send", label: tk("Send it") }, { key: "ignore", label: tk("Do not send") }];
 
@@ -135,7 +135,8 @@ export const stateOf = (d, t) => (d.state === "answered" && t - d.answered_at > 
 // Level 2 as it is shown: as level 3 until the maintainer turned it on
 export const shownLevel = (env, d) => (d.level === 2 && env.DECISIONS_LEVEL_2 !== "1" ? 3 : d.level);
 
-const step = (db, d, name, via, t, { answer = null, note = null } = {}) => db.prepare("INSERT INTO decision_steps (decision_id, person_id, step, via, version, answer, note, created_at) SELECT id, person_id, ?, ?, version, ?, ?, ? FROM decisions WHERE id = ? AND changes() = 1").bind(name, via, answer, note, t, d);
+const step = (db, d, name, via, t, { note = null } = {}) => db.prepare(`INSERT INTO decision_steps (decision_id, person_id, step, via, version, answer, note, created_at)
+  SELECT id, person_id, ?, ?, version, ${["answer", "work", "done"].includes(name) ? "answer" : "NULL"}, ?, ? FROM decisions WHERE id = ? AND changes() = 1`).bind(name, via, note, t, d);
 // One change and its step. The step is written only when the change was made
 async function change(db, statement, id, name, via, t, more) {
   const [r] = await db.batch([statement, step(db, id, name, via, t, more)]);
@@ -210,7 +211,7 @@ export const progress = (env, person, tool, args, t = now()) => caught(async () 
   const work = args.state === "in work";
   const r = await change(db, work ? db.prepare(`UPDATE decisions SET state = 'work', note = ? WHERE id = ? AND ${TAKES} RETURNING *`).bind(note, d.id, t - EXPIRES_MS)
     // An answer with nothing to do after it ("not now") is taken and done at once
-    : db.prepare(`UPDATE decisions SET state = 'done', note = ?, closed_at = ? WHERE id = ? AND ((${TAKES}) OR state = 'work') RETURNING *`).bind(note, t, d.id, t - EXPIRES_MS), d.id, work ? "work" : "done", tool.name, t, { answer: d.answer, note });
+    : db.prepare(`UPDATE decisions SET state = 'done', note = ?, closed_at = ? WHERE id = ? AND ((${TAKES}) OR state = 'work') RETURNING *`).bind(note, t, d.id, t - EXPIRES_MS), d.id, work ? "work" : "done", tool.name, t, { note });
   if (r) return { ...seen(env, r, t), ...(work ? { next: "The answer is yours. Act on exactly this one, once, then say done." } : {}) };
   // Taken before: the note is kept, and the answer is given to nobody again
   const noted = work && await change(db, db.prepare("UPDATE decisions SET note = COALESCE(?, note) WHERE id = ? AND state = 'work' RETURNING *").bind(note, d.id), d.id, "work", tool.name, t, { note });
@@ -252,7 +253,7 @@ export async function answerPage(req, env, id) {
     // The first answer is the one that sends
     if (!words && key === d.answers[0].key) return back(id, "not-empty");
   }
-  const r = await change(db, db.prepare("UPDATE decisions SET state = 'answered', answer = ?, answer_text = ?, answer_version = version, answered_at = ?, note = NULL WHERE id = ? AND person_id = ? AND state = 'open' AND version = ? RETURNING *").bind(key, words, t, id, p.id, version), id, "answer", "browser", t, { answer: key });
+  const r = await change(db, db.prepare("UPDATE decisions SET state = 'answered', answer = ?, answer_text = ?, answer_version = version, answered_at = ?, note = NULL WHERE id = ? AND person_id = ? AND state = 'open' AND version = ? RETURNING *").bind(key, words, t, id, p.id, version), id, "answer", "browser", t);
   return back(id, r ? "answered" : "not-same");
 }
 // Taken back, until its session took it
@@ -278,9 +279,11 @@ export async function answersWaiting(env, personId, t = now()) {
   return (await env.DB.prepare("SELECT id, session, client, answered_at FROM decisions WHERE person_id = ? AND closed_at IS NULL AND state = 'answered' AND answered_at >= ? ORDER BY answered_at").bind(personId, t - EXPIRES_MS).all()).results
     .map(d => ({ id: d.id, session: d.session || "", client: d.client, answered: iso(d.answered_at) }));
 }
-// Once a day: an answer that nobody took is closed, and what closed long ago goes
+// Once a day: an answer that nobody took is closed, and so is one in work for a
+// week, whose session is gone; what closed long ago goes
 export const dropOldDecisions = (db, t = now()) => db.batch([
   db.prepare("UPDATE decisions SET closed_at = answered_at + ? WHERE closed_at IS NULL AND state = 'answered' AND answered_at < ?").bind(EXPIRES_MS, t - EXPIRES_MS - SHOWN_MS),
+  db.prepare("UPDATE decisions SET closed_at = ?1 WHERE closed_at IS NULL AND state = 'work' AND answered_at < ?2").bind(t, t - LEFT_MS),
   db.prepare("DELETE FROM decision_steps WHERE decision_id IN (SELECT id FROM decisions WHERE closed_at < ?)").bind(t - KEEP_MS),
   db.prepare("DELETE FROM decisions WHERE closed_at < ?").bind(t - KEEP_MS),
 ]);
