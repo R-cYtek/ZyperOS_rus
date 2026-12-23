@@ -2394,13 +2394,16 @@ for _name, _shot in (("controls-2-hold", ("demo", "PS1", ["--controls", "2"])),
     SHOT_SETTINGS[_name] = {"power.button": "hold"}
 
 # MENU > System > Power Button's page (src/pwron.h, DESIGN.md 11.47): as it
-# opens on a new card, Turn On and Turn Off both Press, and with the longest
-# hold the handheld's power chip has (Hold 2 s on a TrimUI handheld, Hold
-# 0.5 s on the Pixel 2 and the R36S) and Turn Off on Hold. ZYPEROS_PWRON_REG
-# stands for the chip's register (0: every bit of it clear).
-PWRON_REGS = {"power-page": "0", "power-page-hold": "0"}
+# opens on a new card, Turn On and Turn Off both Press, with a TrimUI
+# handheld's Hold 1 s, and with the longest hold the handheld's power chip has
+# (Hold 2 s on a TrimUI handheld, Hold 0.5 s on the Pixel 2 and the R36S) and
+# Turn Off on Hold. ZYPEROS_PWRON_REG stands for the chip's register (0: every
+# bit of it clear).
+PWRON_REGS = {"power-page": "0", "power-page-1s": "0", "power-page-hold": "0"}
 EXTRA.setdefault("power-page", ("demo", "PS1", ["--look-page", "power", "0"]))
+EXTRA.setdefault("power-page-1s", ("demo", "PS1", ["--look-page", "power", "0"]))
 EXTRA.setdefault("power-page-hold", ("demo", "PS1", ["--look-page", "power", "1"]))
+SHOT_SETTINGS["power-page-1s"] = {"power.on_ms": "1000"}
 SHOT_SETTINGS["power-page-hold"] = {"power.on_ms": "2000", "power.button": "hold"}
 PORT_FOCUS["port-plain-0-hold"] = "Plain.sh"
 
