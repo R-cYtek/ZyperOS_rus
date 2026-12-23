@@ -102,7 +102,7 @@ ja = 保持中
 it = In pausa
 vi = Đang giữ
 ko = 충전 대기
-ru = На удержании
+ru = На паузе
 
 [corner.full]
 note = The corner's battery, Time Left or Both, on the cable and full: replaces the time
