@@ -7,6 +7,8 @@ CHECKS += check-kmsdrm-master
 #| stand-in for the kernel's rule, is refused while the splash holds the display and works once it
 #| is gone, and as SDL had it stays refused for good ("Could not set videomode on CRTC.", Devolver
 #| Bootleg and Shovel Knight Pocket Dungeon on the Pixel 2's 1.1.2); a refused first frame's buffer
-#| goes back, so the next swap sets the mode; every image with SDL2's KMSDRM takes the patch
+#| goes back, so the next swap sets the mode; a window that goes fullscreen keeps the frame just
+#| drawn (`0006-kmsdrm-keep-the-drawn-frame-when-the-mode-stays.patch`), which new, empty surfaces
+#| replaced: FreeCiv draws its menu once, and was black; every image with SDL2's KMSDRM takes both
 check-kmsdrm-master:
 	@python3 tools/kmsdrm-master-check.py

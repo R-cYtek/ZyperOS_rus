@@ -21,6 +21,10 @@ frame's mode is set. From the patch alone, no SDL source and no build of it:
     rule (one master at a time, and only it sets a mode), fails while the
     splash holds the display and works at the first frame after it; without
     its drmSetMaster, as SDL had it, it never does;
+  - 0006 keeps the frame a program drew after it went fullscreen or set its
+    size: KMSDRM_UpdateSurfaces, run the same way, makes new surfaces for
+    another display mode only, and made anew each time, as SDL had it, they
+    lose the frame (FreeCiv draws its menu once, and was black);
   - every handheld's image with SDL2's KMSDRM (its flavor's defconfig and
     fragments), and the 32-bit libraries' build, takes board/zyperos/patches.
 """
@@ -35,6 +39,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BR = os.path.join(ROOT, "plastron", "buildroot")
 PATCH = os.path.join(BR, "board", "zyperos", "patches", "sdl2",
                      "0005-kmsdrm-ask-for-the-display-as-the-first-frame-goes-up.patch")
+PATCH_KEEP = os.path.join(BR, "board", "zyperos", "patches", "sdl2",
+                          "0006-kmsdrm-keep-the-drawn-frame-when-the-mode-stays.patch")
 KMS = "src/video/kmsdrm/"
 
 HARNESS = r"""
@@ -90,6 +96,56 @@ int main(void)
 }
 """
 
+# A window that goes fullscreen draws one frame and swaps: with the panel's one
+# mode the frame stays, with another mode the surfaces are made anew
+KEEP = r"""
+#include <stdio.h>
+#include <string.h>
+#define _THIS void *_this
+#define SDL_memcmp memcmp
+#define SDL_FALSE 0
+#define SDL_TRUE 1
+typedef struct { int w, h; } drmModeModeInfo;
+typedef struct { void *gs; int egl_surface_dirty; int drawn; } SDL_WindowData;
+typedef struct { drmModeModeInfo mode; } SDL_DisplayData;
+typedef struct { void *driverdata; } SDL_VideoDisplay;
+typedef struct { void *driverdata; SDL_VideoDisplay *display; drmModeModeInfo want; } SDL_Window;
+static SDL_VideoDisplay *SDL_GetDisplayForWindow(SDL_Window *w) { return w->display; }
+static void KMSDRM_GetModeToSet(SDL_Window *w, drmModeModeInfo *m) { *m = w->want; }
+static int KMSDRM_CreateSurfaces(_THIS, SDL_Window *w)
+{
+    SDL_WindowData *d = w->driverdata;
+    (void)_this;
+    ((SDL_DisplayData *)w->display->driverdata)->mode = w->want;
+    d->gs = d;
+    d->drawn = 0;               /* a new surface is an empty one */
+    d->egl_surface_dirty = SDL_FALSE;
+    return 0;
+}
+%s
+int main(void)
+{
+    SDL_DisplayData disp = { { 640, 480 } };
+    SDL_VideoDisplay display = { &disp };
+    SDL_WindowData d = { &d, SDL_TRUE, 1 };
+    SDL_Window w = { &d, &display, { 640, 480 } };
+
+    KMSDRM_UpdateSurfaces(NULL, &w);
+    if (!d.drawn || d.egl_surface_dirty) {
+        puts("the frame drawn after going fullscreen is lost");
+        return 2;
+    }
+    w.want.w = 320;
+    d.egl_surface_dirty = SDL_TRUE;
+    KMSDRM_UpdateSurfaces(NULL, &w);
+    if (d.drawn || disp.mode.w != 320 || d.egl_surface_dirty) {
+        puts("another mode, and the surfaces are still the old mode's");
+        return 1;
+    }
+    return 0;
+}
+"""
+
 failures = []
 
 
@@ -138,11 +194,11 @@ def images():
     return out
 
 
-def run(code):
+def run(code, harness=HARNESS):
     with tempfile.TemporaryDirectory() as d:
         src, exe = os.path.join(d, "t.c"), os.path.join(d, "t")
         with open(src, "w") as f:
-            f.write(HARNESS % code)
+            f.write(harness % code)
         cc = subprocess.run(["cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-o", exe, src],
                             capture_output=True, text=True)
         if cc.returncode:
@@ -182,6 +238,26 @@ def main():
             fail("without its drmSetMaster, as SDL had it, the stand-in does not show the fault")
         else:
             print("  ok: as SDL had it, refused for good (1.1.2)")
+    with open(PATCH_KEEP) as f:
+        changed = files(f.read())
+    added, removed = ("\n".join(x) for x in changed.get(KMS + "SDL_kmsdrmopengles.c", ([], [])))
+    if "KMSDRM_UpdateSurfaces(" not in added or "KMSDRM_CreateSurfaces(" not in removed:
+        fail("the swap still makes new surfaces whatever the mode")
+    added = "\n".join(changed.get(KMS + "SDL_kmsdrmvideo.c", ([], []))[0]) + "\n"
+    m = re.search(r"^void KMSDRM_UpdateSurfaces\(.*?^\}\n", added, re.M | re.S)
+    if not m:
+        fail("no KMSDRM_UpdateSurfaces in SDL_kmsdrmvideo.c")
+    else:
+        status, said = run(m.group(0), KEEP)
+        if status:
+            fail("KMSDRM_UpdateSurfaces: " + (said or "exit %d" % status))
+        else:
+            print("  ok: going fullscreen in the panel's mode keeps the frame just drawn; another mode gets new surfaces")
+        before = re.sub(r"    if \(windata->gs &&.*?\n    \}\n", "    (void)windata; (void)dispdata;\n", m.group(0), flags=re.S)
+        if before == m.group(0) or run(before, KEEP)[0] != 2:
+            fail("making them anew each time, as SDL had it, the stand-in does not show the fault")
+        else:
+            print("  ok: as SDL had it, that frame is lost (FreeCiv's menu, drawn once)")
     n = 0
     for name, parts in images():
         conf = ""
