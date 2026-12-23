@@ -3228,7 +3228,7 @@ The GKD Pixel 2 has several operating systems to choose from. This is ZyperOS be
 | **System updates** | Over Wi-Fi or the USB cable, A/B with roll back | — | Copy the new files | TortOS Installer, on a computer | Over the air, or a file | A file you copy, A/B with roll back |
 | **First-start tutorial** | Yes | — | — | — | — | — |
 | **Themes** | Light and dark, and Night Mode by the clock on the Pixel 2; ten accents, three backgrounds each, a folder color, square or rounded corners | EmulationStation themes | 13 launcher skins | 2 card art styles | Yes, with a downloader | Your own themes |
-| **Languages** | 10: English, 简体中文, Español, Português (Brasil), Français, Deutsch, 日本語, Italiano, Tiếng Việt, 한국어 | — | 21, in its launcher | English | 36 | 6 |
+| **Languages** | 11: English, 简体中文, Español, Português (Brasil), Français, Deutsch, 日本語, Italiano, Tiếng Việt, 한국어, Русский | — | 21, in its launcher | English | 36 | 6 |
 | **Menu music** | 10 free tracks and yours, from a folder of its own | — | — | — | Yes | — |
 | **Media player** | Music, audiobooks, video | — | Music, video | Music, audiobooks | Music, video | Music |
 | **PortMaster** | Yes, installed from the Ports shelf with one press, with the in-game menu over every port | Yes | Yes | — | Yes | Yes |
