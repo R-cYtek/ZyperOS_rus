@@ -451,8 +451,11 @@ of its steps waits too, though it asks nothing (`kind` is `refused`, else `asks`
 session's process stopped while it worked or waited, with no end said. Both name
 their sessions in `control_room` (`sessions`: `{ title, since }`).
 
-**Two sessions on one handheld** is on when two sessions used one handheld in
-the last 10 minutes. It names the handheld and both.
+**Two sessions on one handheld** is on when two sessions used one handheld at once
+in the last 10 minutes: the time from one's first call to its last overlaps the
+other's, or one called while the other held the handheld's lock (`atOnce` in
+`src/control-room.js`). Sessions that take turns do not light it. It names the
+handheld and both.
 
 ### Handhelds in use, and the processor
 
@@ -480,7 +483,7 @@ and `scp`. So ssh itself writes a line for each call, and the report reads them.
 A handheld is the other end of a USB cable's `/30` in `10.42.`. The script reads
 its hostname once with that key, and again only after its address went away. A
 lane of a handheld has `connected`, `uses` (the last 10 minutes, a session each:
-`{ session, host, folder, n, last }`) and `last_use` (the last day: `{ session,
+`{ session, host, folder, n, first, last }`) and `last_use` (the last day: `{ session,
 host, folder, at }`); a use with no session is a person's own terminal. No address
 is sent.
 

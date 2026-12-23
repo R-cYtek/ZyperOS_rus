@@ -93,6 +93,26 @@ export function sessionNames(machines) {
   return names;
 }
 export const nameOf = (names, w) => (w.host && names.get(w.host)) || (w.session && names.get(w.session)) || "";
+// The sessions that used a handheld at once, in the last 10 minutes: each can
+// undo what the other does. Sessions that took turns are none: a use is a time,
+// from its first call to its last, and two are at once when those times
+// overlap. A session that holds the handheld's lock has it from then to now,
+// between its calls too, so another's call in that time is at once with it. A
+// lock says who in its own words: the holder is known by a session's id, or by
+// the folder that its words begin with. A report that says no first call is an
+// older one: there two sessions are enough. A use with no session is a person's
+// own terminal
+export function atOnce(l, t) {
+  const uses = (l.uses || []).filter(u => u.session || u.host);
+  if (uses.length < 2 || uses.some(u => !u.first)) return uses.length > 1 ? uses : [];
+  const holds = r => {
+    const id = r.session || r.who, word = String(r.who || "").split(" ")[0], by = uses.filter(u => id && (u.session === id || u.host === id)), near = by.length ? by : uses.filter(u => word && u.folder === word);
+    return near.length === 1 ? near[0] : null;
+  };
+  const times = uses.map(u => ({ u, from: Date.parse(u.first), to: Date.parse(u.last) }));
+  for (const r of l.running || []) { const h = times.find(x => x.u === holds(r)); if (h) { h.from = Math.min(h.from, r.since); h.to = t; } }
+  return times.filter(a => times.some(b => a !== b && a.from < b.to && b.from < a.to)).map(x => x.u);
+}
 // The build queue's classes, in its order; 0 is a job that declared nothing
 const CLASSES = [1, 2, 3, 5, 0];
 // A report of the older script has no class; its priority lane was for trains
@@ -233,10 +253,9 @@ export function line(snap) {
   const sessions = sessionRows(live, prs, t), named = s => ({ title: s.title || s.folder || s.branch, since: s.since });
   const asking = sessions.filter(s => forPerson(s) && t - s.since >= ALARM.askMin * MIN);
   const lost = sessions.filter(s => s.state === "gone" && s.why !== "idle" && t - s.seen < ALARM.lostHours * 3600000);
-  // A handheld that two sessions used in the last 10 minutes: each can undo
-  // what the other does. A use with no session is a person's own terminal
+  // The handhelds that two sessions used at once
   const names = sessionNames(snap.machines);
-  const shared = live.flatMap(m => m.state.lanes.filter(l => l.kind === "device").map(l => ({ machine: m.id, name: l.name, uses: (l.uses || []).filter(u => u.session || u.host) }))).filter(d => d.uses.length > 1);
+  const shared = live.flatMap(m => m.state.lanes.filter(l => l.kind === "device").map(l => ({ machine: m.id, name: l.name, uses: atOnce(l, t) }))).filter(d => d.uses.length > 1);
   const tiles = [
     { key: "queue", on: waitN >= ALARM.queue, level: "bad", st: "slots", f: { n: waitN }, machine: from(m => waits(m) === most1) },
     { key: "held", on: mins > ALARM.trainMin, level: "bad", st: "train", f: { since: oldTrain }, machine: from(m => m.state.lanes.some(l => l.kind === "train" && l.waiting.some(r => r.since === oldTrain))) },

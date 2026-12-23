@@ -10,7 +10,7 @@
 import { html, raw } from "../http.js";
 import { now } from "../db.js";
 import { currentPerson } from "../auth/session.js";
-import { controlRoomData, stamp, wholeStamp, jobsOf, nameOf, forPerson, STATION_IDS, STAGES } from "../control-room.js";
+import { controlRoomData, stamp, wholeStamp, jobsOf, nameOf, forPerson, atOnce, STATION_IDS, STAGES } from "../control-room.js";
 import { LIMITS } from "../machines.js";
 import { votesLabel } from "../requests.js";
 import { timeTag } from "../when.js";
@@ -323,7 +323,7 @@ function alarmsPanel(room) {
 const userName = (u, room) => nameOf(room.names, u) || (!u.session && !u.host ? tr("a terminal") : u.folder ? tr("a session in {folder}", { folder: u.folder }) : tr("a session"));
 // A handheld with its lamp: used now, used by two at once, or not used
 function deviceUnit(l, room) {
-  const t = room.now, ago = at => span(t - Date.parse(at)), shared = l.uses.filter(u => u.session || u.host).length > 1, busy = l.uses.length || l.running.length;
+  const t = room.now, ago = at => span(t - Date.parse(at)), shared = atOnce(l, t).length > 1, busy = l.uses.length || l.running.length;
   const lock = l.running.map(r => html`<span class="w">${tr("held by {name} for {age}", { name: r.who || r.what, age: span(t - r.since) })}</span>`);
   const says = !l.connected ? tr("not connected") : l.last_use ? tr("connected, last used {age} ago by {name}", { age: ago(l.last_use.at), name: userName(l.last_use, room) }) : tr("connected, not used today");
   return html`<div class="${`unit ${shared ? "warn" : busy ? "ok" : "idle"}`}"><span class="hd"><i class="lamp"></i><b>${l.name}</b></span>${l.uses.map(u => html`<span class="w">${tr("in use by {name}", { name: userName(u, room) })}</span><span class="t">${tr("{n} calls, the last {age} ago", { n: u.n, age: ago(u.last) })}</span>`)}${lock}${busy ? "" : html`<span class="t">${says}</span>`}</div>`;
