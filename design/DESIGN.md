@@ -2851,7 +2851,8 @@ lines of ZyperOS's own programs (`portkeys:`, `zyhome:`, `ssh:` and `mdns:`,
 which portkeys runs over a port, also where one lands in the middle of a
 progress line the port has not ended yet; `port:` and `kernel:` at a line's
 start) and all the log gets while the in-game menu is over the screen are
-passed over. The launcher writes the letters at the panel's size (18 px), the box and
+passed over. The launcher writes the letters at the panel's size (18 px on a 640x480
+panel; the screen's own scale on every other, `plat_still_size`), the box and
 the ink (src/portload.c, `port_out_write`), the letters drawn once and kept on
 the card, so a start does not wait for them; plastron's splash draws them into
 its own buffer only, a few times a second while that buffer is on the panel
