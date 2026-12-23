@@ -76,6 +76,29 @@ export async function createRequest(db, fields) {
 export const VOTES = `((SELECT COUNT(*) FROM votes v JOIN people p ON p.id = v.person_id WHERE v.request_id = r.id
     AND (${COUNTS_NOW} OR (v.imported = 1 AND p.blocked = 0 AND p.deleted_at IS NULL)))
   + (SELECT COUNT(*) FROM pending_interest w WHERE w.request_id = r.id AND w.vote = 1))`;
+// The same count for every item at once, [{ request_id, n }], for what shows
+// them all: VOTES asks for a person at each vote, and this reads each table
+// once. Kept for 15 minutes, since votes come all day: an item's own page and
+// the list count them as they are
+const VOTES_KEY = "board_votes", VOTES_MS = 15 * 60000;
+export async function allVotes(db) {
+  const all = async sql => (await db.prepare(sql).all()).results;
+  const [votes, out, waits] = await Promise.all([all("SELECT request_id, person_id, imported FROM votes"),
+    all(`SELECT p.id, p.blocked = 1 OR p.deleted_at IS NOT NULL AS gone FROM people p WHERE NOT COALESCE(${COUNTS_NOW}, 0)`),
+    all("SELECT request_id FROM pending_interest WHERE vote = 1")]);
+  const not = new Map(out.map(p => [p.id, p.gone])), n = {};
+  for (const v of votes) if (!not.has(v.person_id) || (v.imported === 1 && !not.get(v.person_id))) n[v.request_id] = (n[v.request_id] || 0) + 1;
+  for (const w of waits) n[w.request_id] = (n[w.request_id] || 0) + 1;
+  return n;
+}
+export async function keptVotes(env, t = now()) {
+  let kept = null;
+  try { kept = JSON.parse(await getSetting(env.DB, VOTES_KEY)); } catch {}
+  if (kept && t >= kept.at && t - kept.at < VOTES_MS) return kept.n;
+  const n = await allVotes(env.DB);
+  await putSetting(env.DB, VOTES_KEY, JSON.stringify({ at: t, n }));
+  return n;
+}
 const COUNTS = `${VOTES} AS votes`;
 // An item's work is in main: a pull request that fixes it is merged, and none
 // that is linked to it, a part of it too, is still open or a draft. The one

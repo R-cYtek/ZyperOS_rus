@@ -395,7 +395,12 @@ more than its budget fails there.
 A visitor's list, item and Pack are kept until something changes, 5 minutes at most
 (`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): the same count is in their key,
 with the pages' version for what it does not count, such as a comment. A kept page
-costs 2 rows, a miss about 3,500 for the list and 60 for an item. What is left to
+costs 2 rows, a miss about 3,200 for the list and 70 for an item. The votes of all
+items are counted once each 15 minutes for the Control Room and the README's picture
+(`keptVotes` in `src/db.js`), and what that picture shows is found again when an item
+changed, or after 15 minutes (`boardNowKept` in `src/readme.js`). A write that would
+change nothing is not made, since it ends every kept page all the same. A day of 24
+busy hours is 2.8 million rows (`test/budget.test.js`); the aim is half of the plan's 5. What is left to
 save, with what it costs on that Board (216 open items, 13 new posts):
 
 - **Kept counts for the list.** Its query reads 3,352 rows for 216 items, because

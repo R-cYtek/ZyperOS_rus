@@ -29,7 +29,6 @@
  "A problem you found became bug #{id}": "Un problema que encontraste se convirtió en el error #{id}",
  "A program on this computer. After Allow, you go back there.": "Un programa en esta computadora. Después de Permitir, vuelves ahí.",
  "A request can have 1 video.": "Una solicitud puede tener 1 video.",
- "A request can have 10 log files. Ask a developer if more are needed.": "Una solicitud puede tener 10 archivos de registro. Pregunta a un desarrollador si hacen falta más.",
  "A request can have 3 pictures.": "Una solicitud puede tener 3 imágenes.",
  "A restart or freeze": "Un reinicio o congelamiento",
  "A secret toy": "Un juguete secreto",
@@ -1555,5 +1554,17 @@
  "a step was refused": "se rechazó un paso",
  "a step was refused: {what}": "se rechazó un paso: {what}",
  "In main": "En main",
- "{built} of {total} built": "{built} de {total} implementados"
+ "{built} of {total} built": "{built} de {total} implementados",
+ "This file is empty: it holds only zero bytes. Save the log again and send that.": "Este archivo está vacío: solo contiene bytes cero. Guarda el registro otra vez y envía ese.",
+ "This file is not plain text: it has zero bytes in it. Save it as text (UTF-8), or put it in a .zip.": "Este archivo no es texto sin formato: contiene bytes cero. Guárdalo como texto (UTF-8) o ponlo en un .zip.",
+ "There is room for {n} more log files here. A .zip counts as one.": {
+  "one": "Aquí cabe {n} archivo de registro más. Un .zip cuenta como uno.",
+  "other": "Aquí caben {n} archivos de registro más. Un .zip cuenta como uno."
+ },
+ "This item has no room for more log files. Write a comment, and ask a maintainer to ask you for your logs again: that makes room for {n} more.": "Este elemento no tiene lugar para más archivos de registro. Escribe un comentario y pide a un mantenedor que te vuelva a pedir tus registros: eso hace lugar para {n} más.",
+ "This item has {max} log files, the most it can have. Write a comment, and a maintainer says where to send more.": "Este elemento tiene {max} archivos de registro, el máximo posible. Escribe un comentario y un mantenedor te dirá dónde enviar más.",
+ "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
+  "one": "Aquí cabe {n} archivo de registro más, y elegiste {picked}. Ponlos en un .zip: cuenta como un archivo.",
+  "other": "Aquí caben {n} archivos de registro más, y elegiste {picked}. Ponlos en un .zip: cuenta como un archivo."
+ }
 }
