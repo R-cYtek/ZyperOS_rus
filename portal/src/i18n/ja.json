@@ -1498,5 +1498,7 @@
  },
  "{n} calls, the last {age} ago": {
   "other": "{n} 回、最後は{age}前"
- }
+ },
+ "a step was refused": "手順が拒否されました",
+ "a step was refused: {what}": "手順が拒否されました：{what}"
 }

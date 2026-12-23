@@ -73,13 +73,16 @@ export function jobsOf(m, s) {
 }
 // The sessions on the page: those that wait for a person, the longest wait
 // first, then those that work, are idle, are gone, each the newest first. One
-// that ended is not shown. lamp: a wait is amber, then red as its alarm is
-const SESSION_ORDER = ["waits", "working", "idle", "gone"];
+// that ended is not shown. One that stopped after auto mode refused a step
+// waits for a person too, though it asks nothing. lamp: a wait is amber, then
+// red as its alarm is
+export const forPerson = s => s.state === "waits" || (s.state === "idle" && s.refused > 0);
+const SESSION_ORDER = ["working", "idle", "gone"];
 function sessionRows(live, open, t) {
   const pull = b => (b && b !== "main" ? open.find(p => p.branch === b && !p.outside) || open.find(p => p.branch === b) : null);
   return live.flatMap(m => (m.state.sessions || []).filter(s => s.state !== "ended").map(s => ({ ...s, machine: m.id, since: Date.parse(s.since), seen: Date.parse(s.seen), jobs: jobsOf(m, s), pr: (pull(s.branch) || {}).n || null,
-    lamp: s.state === "waits" ? (t - Date.parse(s.since) >= ALARM.askRedMin * MIN ? "bad" : "warn") : s.state === "working" ? "ok" : s.state === "gone" ? "bad" : "off" })))
-    .sort((a, b) => SESSION_ORDER.indexOf(a.state) - SESSION_ORDER.indexOf(b.state) || (a.state === "waits" ? a.since - b.since : b.seen - a.seen));
+    lamp: forPerson(s) ? (t - Date.parse(s.since) >= ALARM.askRedMin * MIN ? "bad" : "warn") : s.state === "working" ? "ok" : s.state === "gone" ? "bad" : "off" })))
+    .sort((a, b) => !forPerson(a) - !forPerson(b) || (forPerson(a) ? 0 : SESSION_ORDER.indexOf(a.state) - SESSION_ORDER.indexOf(b.state)) || (forPerson(a) ? a.since - b.since : b.seen - a.seen));
 }
 // Each session's title by its ids, of every machine that reported: a job, a
 // handheld's use and the processor's say ids only. Of two with one app's id
@@ -228,7 +231,7 @@ export function line(snap) {
   const unplanned = work.filter(it => !it.plan).sort((a, b) => a.id - b.id);
   // The sessions that wait for a person, and those that stopped at work with no end said
   const sessions = sessionRows(live, prs, t), named = s => ({ title: s.title || s.folder || s.branch, since: s.since });
-  const asking = sessions.filter(s => s.state === "waits" && t - s.since >= ALARM.askMin * MIN);
+  const asking = sessions.filter(s => forPerson(s) && t - s.since >= ALARM.askMin * MIN);
   const lost = sessions.filter(s => s.state === "gone" && s.why !== "idle" && t - s.seen < ALARM.lostHours * 3600000);
   // A handheld that two sessions used in the last 10 minutes: each can undo
   // what the other does. A use with no session is a person's own terminal
@@ -249,7 +252,7 @@ export function line(snap) {
     { key: "machine", on: silent.length > 0, level: "bad", st: "slots", f: silent.length ? { name: silent[0].name, seen: silent[0].seen_at } : {}, machine: silent.length ? silent[0].id : null },
     { key: "label", on: wrong.n >= ALARM.labels, level: "warn", st: "slots", f: { n: wrong.n, session: wrong.session }, machine: wrong.machine },
     { key: "unplanned", on: unplanned.length > 0, level: "warn", st: "work", f: { n: unplanned.length, ids: unplanned.slice(0, 50).map(it => it.id) } },
-    { key: "asks", on: asking.length > 0, level: asking.length && t - asking[0].since >= ALARM.askRedMin * MIN ? "bad" : "warn", st: "work", f: { n: asking.length, since: asking.length ? asking[0].since : null, sessions: asking.map(named) }, machine: (asking[0] || {}).machine },
+    { key: "asks", on: asking.length > 0, level: asking.length && t - asking[0].since >= ALARM.askRedMin * MIN ? "bad" : "warn", st: "work", f: { n: asking.length, since: asking.length ? asking[0].since : null, sessions: asking.map(s => ({ ...named(s), kind: s.state === "waits" ? "asks" : "refused" })) }, machine: (asking[0] || {}).machine },
     { key: "lost", on: lost.length > 0, level: "warn", st: "work", f: { n: lost.length, sessions: lost.map(named) }, machine: (lost[0] || {}).machine },
     { key: "device", on: shared.length > 0, level: "warn", st: "slots", f: { n: shared.length, name: shared.length ? shared[0].name : null, sessions: shared.length ? shared[0].uses.map(u => ({ title: nameOf(names, u) || u.folder, since: Date.parse(u.last) })) : [] }, machine: (shared[0] || {}).machine },
   ];

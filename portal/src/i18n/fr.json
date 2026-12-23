@@ -1550,5 +1550,7 @@
  "{n} calls, the last {age} ago": {
   "one": "{n} appel, il y a {age}",
   "other": "{n} appels, le dernier il y a {age}"
- }
+ },
+ "a step was refused": "une étape a été refusée",
+ "a step was refused: {what}": "une étape a été refusée : {what}"
 }

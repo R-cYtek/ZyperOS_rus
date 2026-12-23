@@ -1498,5 +1498,7 @@
  },
  "{n} calls, the last {age} ago": {
   "other": "{n} 次调用，最近一次在{age}前"
- }
+ },
+ "a step was refused": "有一步被拒绝",
+ "a step was refused: {what}": "有一步被拒绝：{what}"
 }

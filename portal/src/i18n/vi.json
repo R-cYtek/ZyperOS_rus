@@ -1498,5 +1498,7 @@
  },
  "{n} calls, the last {age} ago": {
   "other": "{n} lượt gọi, lượt cuối {age} trước"
- }
+ },
+ "a step was refused": "một bước bị từ chối",
+ "a step was refused: {what}": "một bước bị từ chối: {what}"
 }

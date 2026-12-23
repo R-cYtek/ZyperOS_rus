@@ -445,7 +445,9 @@ station lists those items, and `control_room` gives them with the alarm
 (`items`: `{ id, title, kind }`), the lowest numbers first, 50 at most.
 
 **A session waits for you** is on when a session has waited for a person for 15
-minutes, and red after 2 hours. **A session is gone** is on for a day when a
+minutes, and red after 2 hours. A session that stopped after auto mode refused one
+of its steps waits too, though it asks nothing (`kind` is `refused`, else `asks`).
+**A session is gone** is on for a day when a
 session's process stopped while it worked or waited, with no end said. Both name
 their sessions in `control_room` (`sessions`: `{ title, since }`).
 
@@ -515,6 +517,7 @@ session itself.
      "UserPromptSubmit": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "PreToolUse": [ { "matcher": "AskUserQuestion|mcp__ccd_turn__wrap_up", "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "PostToolBatch": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
+     "PermissionDenied": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "Notification": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "Stop": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "StopFailure": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
@@ -540,13 +543,16 @@ no label, cannot be told from other words. The home folder is `~`. In a report,
   "title": "Mend the lamp", "model": "a-model", "app": "Claude",
   "state": "waits", "why": "answer", "since": "2026-12-22T20:00:00Z", "seen": "2026-12-22T20:00:00Z",
   "started": "2026-12-22T18:00:00Z", "turns": 3, "recap": "The fix is in. Nothing is pushed.",
-  "ask": "Push it?", "answers": ["Push it", "Not now"], "blocked": true, "background": 0 }
+  "ask": "Push it?", "answers": ["Push it", "Not now"], "blocked": true, "background": 0,
+  "refused": 1, "refused_what": "Bash: [Irreversible Local Destruction]" }
 ```
 
 `state` is `working`, `waits`, `idle`, `ended` or `gone` (its process stopped with
 no end said; `why` is then the state it had). `host` is the app's id of the
-session, the same as a job's `session`. A title and a branch have 120 characters
-at most, a folder 200, `recap` 400, `ask` 200, a model 60, an app 40, and there
+session, the same as a job's `session`. `refused` is how many steps auto mode
+refused in the turn, until the next prompt, and `refused_what` the last one: the
+tool and the reason, never what the tool was given. A title and a branch have 120 characters
+at most, a folder 200, `refused_what` 120, `recap` 400, `ask` 200, a model 60, an app 40, and there
 are 4 answers of 40 at most.
 
 The seventeen alarms are kept over time (`src/alarms.js`, tables `alarms` and
