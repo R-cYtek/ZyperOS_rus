@@ -554,16 +554,6 @@ static void song_fav_flip(const char *path)
 
 static int song_at(const ms_lib *m, const char *path);
 
-void music_fav_now(void)
-{
-	const char *path = mp4c_track(mp4c_now()->index);
-
-	/* A song from outside the library (Menu Music's) is no favorite: the
-	 * lists hold the library's songs */
-	if (song_at(music(), path) < 0) { uisound_play(DS_SOUND_DENY); return; }
-	song_fav_flip(path);
-}
-
 static mp_plays g_plays;
 static bool     g_plays_ok;
 
@@ -1106,8 +1096,7 @@ static int album_hints(mpage *p, key_hint *h)
 	h[0] = (key_hint){ "A", T(S_MP4_HINT_PLAY) };
 	h[1] = (key_hint){ "B", T(S_CONTROLS_BACK) };
 	h[2] = (key_hint){ "X", T(S_MP4_HINT_MORE) };
-	h[3] = (key_hint){ "Y", T(S_MP4_MORE_FAV) };
-	return 4;
+	return 3;
 }
 
 static bool album_x(app *a, mpage *p, mp4_exit *how)
@@ -1124,18 +1113,6 @@ static bool album_x(app *a, mpage *p, mp4_exit *how)
 	return leave;
 }
 
-static void album_y(app *a, mpage *p)
-{
-	album_ctx *c = p->ctx;
-	const ms_lib *m = music();
-	int n;
-	const int *s = album_songs(c, &n);
-
-	(void)a;
-	if (!m || !s || p->cursor >= n) { uisound_play(DS_SOUND_DENY); return; }
-	song_fav_flip(g_mp4.tracks[m->songs[s[p->cursor]].track].path);
-	album_relist(c);
-}
 
 static bool album_accept(app *a, mpage *p, mp4_exit *how)
 {
@@ -1170,7 +1147,7 @@ static mp4_exit songs_page(app *a, album_ctx *c, const char *heading, int at)
 	mpage p = {
 		.ctx = c, .count = album_count, .name_of = album_name_of, .end_of = album_end_of,
 		.lead = album_lead, .mark_of = album_mark_of, .layout = album_layout, .side = album_side,
-		.hints = album_hints, .accept = album_accept, .x_key = album_x, .y_key = album_y,
+		.hints = album_hints, .accept = album_accept, .x_key = album_x,
 		.empty = T(S_MP4_PL_EMPTY),
 		.row_h = DS_LOOK_LIST_ROW, .lead_w = DS_LOOK_LIST_NUM + DS_ROWS_LEAD_GAP, .cursor = at,
 	};
@@ -1403,19 +1380,10 @@ static int play_hints(mpage *p, key_hint *h)
 	h[n++] = (key_hint){ "A", T(S_MP4_HINT_PLAY) };
 	h[n++] = (key_hint){ "B", T(S_CONTROLS_BACK) };
 	h[n++] = (key_hint){ "X", T(S_MP4_HINT_MORE) };
-	h[n++] = (key_hint){ "Y", T(S_MP4_MORE_FAV) };
 	if (p->letter_of) h[n++] = (key_hint){ "L1/R1", T(S_MP4_HINT_LETTER) };
 	return n;
 }
 
-static void all_y(app *a, mpage *p)
-{
-	const ms_lib *m = music();
-
-	(void)a;
-	if (!m || p->cursor >= m->nsongs) { uisound_play(DS_SOUND_DENY); return; }
-	song_fav_flip(g_mp4.tracks[m->songs[m->az[p->cursor]].track].path);
-}
 
 static bool all_x(app *a, mpage *p, mp4_exit *how)
 {
@@ -1437,7 +1405,7 @@ static mp4_exit all_songs_page(app *a)
 	mpage p = {
 		.count = all_count, .name_of = all_name_of, .end_of = all_end_of, .mark_of = all_mark_of,
 		.layout = layout_wide, .hints = play_hints, .accept = all_accept, .letter_of = all_name_of,
-		.x_key = all_x, .y_key = all_y,
+		.x_key = all_x,
 		.row_h = DS_LOOK_LIST_ROW,
 	};
 

@@ -652,7 +652,7 @@ vi = Đến album
 ko = 앨범으로 이동
 
 [mp4.hint_more]
-note = The word by X on the foot of a list of songs, of Now Playing, of Up Next and of Downloads > Systems: opens More, the list of what can be done with the row. One short word
+note = The word by X on the foot of a list of songs, of Now Playing (a song's and a book's) and of Up Next: opens More, the list of what can be done with the row. One short word
 en = More
 zh-Hans = 更多
 es = Más
