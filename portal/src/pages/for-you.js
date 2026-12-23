@@ -16,7 +16,7 @@ import { RANKS, UP_MS } from "../for-you.js";
 import { draftBox, draftAct, draftWords, toolName } from "../mcp/drafts.js";
 import { closeWords } from "../takedown.js";
 import { FACTS, SENDS, LIMITS, visible } from "../decisions.js";
-import { span, GH, OFF, WAITS, ALARM, alarmSays } from "./control-room.js";
+import { span, GH, OFF, WAITS, ALARM, alarmSays, go } from "./control-room.js";
 
 const TAG = { contributor: tk("Contributor"), line: tk("Holds the line") };
 // What the page answers itself is level 1, what only its session may hear is
@@ -78,12 +78,12 @@ function say(r, t, room) {
 // main button when nothing answers here
 function answers(r, w) {
   if (r.kind === "decision") return decide(r.decision, w);
-  if (r.kind === "draft") return html`${draftBox(r.box, { lane: true })}<div class="fya">${w.links.map(([l, href]) => html`<a class="fyl" href="${href}">${l}</a>`)}</div>`;
+  if (r.kind === "draft") return html`${draftBox(r.box, { lane: true })}<div class="fya">${w.links.map(([l, href]) => go(href, l, "fyl"))}</div>`;
   const close = (decide, words, pri) => html`<form method="post" action="${`/board/${r.ask.id}/close-ask`}"><input type="hidden" name="back" value="control-room"><input type="hidden" name="decide" value="${decide}"><button class="${pri ? "btn pri" : "btn"}">${words}</button></form>`;
   const here = r.kind === "close", main = !here && r.kind !== "session";
-  return html`<div class="fya">${here ? html`${close("close", tr("Close it"), true)}${close("keep", tr("Keep it open"))}` : ""}${w.links.map(([l, href]) => html`<a class="${main ? "btn pri" : "fyl"}" href="${href}">${l}</a>`)}</div>`;
+  return html`<div class="fya">${here ? html`${close("close", tr("Close it"), true)}${close("keep", tr("Keep it open"))}` : ""}${w.links.map(([l, href]) => go(href, l, main ? "btn pri" : "fyl"))}</div>`;
 }
-const link = ([l, href]) => html`<a class="fyl" href="${href}">${l}</a>`;
+const link = ([l, href]) => go(href, l, "fyl");
 // The messages a reply answers, folded; and its text, which is what goes out
 const exchange = (d, t) => (d.reply.exchange.length ? html`<details class="fold" id="${`ex-${d.id}`}"><summary>${tr("The exchange, {n} messages", { n: d.reply.exchange.length })}</summary><ol class="exch">${d.reply.exchange.map(m => html`<li${m.me ? raw(' class="me"') : ""}><b>${visible(m.name)}</b>${m.at ? html` <time datetime="${new Date(m.at).toISOString()}">${tr("{age} ago", { age: span(t - m.at) })}</time>` : ""}<p>${visible(m.text)}</p></li>`)}</ol></details>` : "");
 const rowsFor = s => Math.min(16, Math.max(4, s.split("\n").reduce((n, l) => n + 1 + Math.floor(l.length / 90), 0)));

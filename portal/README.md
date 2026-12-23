@@ -342,6 +342,10 @@ only read; For you answers what the Board itself can answer. An open page follow
 the Board within seconds (Live, below). The rules (limits, lamps, alarms, an item's stage) are
 `src/control-room.js`; the words and the page are `src/pages/control-room.js`.
 
+A link that leaves the room (an item, a pull request, To review) opens in a tab of
+its own, so the room stays as it was left; a station, a panel and an anchor stay in
+this one. Every such link is made by `go` in `src/pages/control-room.js`.
+
 Three sources, each with its age on the page:
 
 - **The Board's own rows**, read as the page is drawn.

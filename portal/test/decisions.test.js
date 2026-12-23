@@ -265,7 +265,7 @@ describe("the row", () => {
     expect(r).toContain('<span class="q">Answer their review?<small>To helper on #955</small></span>');
     expect(r).toContain('<span class="tg contributor">Contributor</span><span class="tg">Reply</span><span class="by">from Claude Code</span>');
     expect(r).toContain('<summary>The exchange, 1 message</summary><ol class="exch"><li><b>heU+202Elper</b><p>HiU+200B &lt;there&gt;</p></li></ol>');
-    expect(r).toContain('<button class="btn pri">Confirm</button><button class="btn quiet" name="only" value="thoughts">Send only my thoughts</button><a class="fyl" href="https://github.com/tarikbc/ZyperOS/pull/955">Open on GitHub</a>');
+    expect(r).toContain('<button class="btn pri">Confirm</button><button class="btn quiet" name="only" value="thoughts">Send only my thoughts</button><a class="fyl" href="https://github.com/tarikbc/ZyperOS/pull/955" target="_blank" rel="noopener">Open on GitHub<span class="sr"> Opens in a new tab</span></a>');
     expect(r.match(/name="(answer|text|thoughts|only)"/g)).toEqual(['name="answer"', 'name="answer"', 'name="text"', 'name="thoughts"', 'name="only"']);
     expect(r.split("It is in rc.3.")).toHaveLength(2);
   });

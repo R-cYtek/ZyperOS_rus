@@ -193,10 +193,10 @@ describe("the jobs by class", () => {
     await send(token, { lanes: [{ name: "Build slots", kind: "build", slots: 3, running: [j({ who: "runner", kind: "kit", item: 7 })], waiting: [j({ who: "shelf", kind: "preflight", pr: 1101, item: 412, class: 3, since: now - 2 * HOUR }), j({ who: "shelf", kind: "preflight", pr: 1102, class: 3 }), j({ who: "other" })], waiting_total: 5 }] });
     const t = await (await call("/board/control-room?open=slots", { cookie: c })).text(), sheet = t.split('data-sheet="slots"')[1].split("</section>")[0];
     const [now1, byClass] = sheet.split("Waiting, by class");
-    expect(now1).toContain('<span class="tags"><span>Test kit</span><a href="/board/7">Item #7</a></span>');
+    expect(now1).toContain('<span class="tags"><span>Test kit</span><a href="/board/7" target="_blank" rel="noopener">Item #7<span class="sr"> Opens in a new tab</span></a></span>');
     expect(now1.split("In it now")[1]).not.toContain("shelf");
     expect(byClass).toMatch(/<b>Work that goes first<\/b> 2 jobs wait · the longest 2 hours.*<b>Everything else<\/b> 1 job waits · the longest 5 minutes/s);
-    expect(byClass).toContain('<span class="tags"><span>Preflight</span><a href="https://github.com/tarikbc/ZyperOS/pull/1101">Pull request #1101</a><a href="/board/412">Item #412</a></span>');
+    expect(byClass).toContain('<span class="tags"><span>Preflight</span><a href="https://github.com/tarikbc/ZyperOS/pull/1101" target="_blank" rel="noopener">Pull request #1101<span class="sr"> Opens in a new tab</span></a><a href="/board/412" target="_blank" rel="noopener">Item #412<span class="sr"> Opens in a new tab</span></a></span>');
     expect(byClass).toContain("2 more jobs wait that the report does not list");
   });
   it("the holds in force are listed with their end, the first to end first", async () => {
@@ -272,7 +272,7 @@ describe("the alarm for work with no version", () => {
     const t = await (await call("/board/control-room?open=work", { cookie: c })).text();
     expect(t).toMatch(/class="al on warn"[^>]*data-st="work"><b>Work has no version<\/b><span>1 item in progress<\/span>/);
     const list = t.split('data-sheet="work"')[1].split("</section>")[0].split("In progress with no version")[1];
-    expect(list).toContain(`href="/board/${id}"><span class="ti">No &lt;version&gt;</span>`);
+    expect(list).toContain(`href="/board/${id}" target="_blank" rel="noopener"><span class="ti">No &lt;version&gt;</span>`);
     expect(list).not.toContain("Has one");
     const tok = await toolToken(c), s = await session(tok);
     expect((await tool(tok, s.id, "take_alarm", { key: "unplanned", note: "Planning them" })).data).toMatchObject({ key: "unplanned", on: true });

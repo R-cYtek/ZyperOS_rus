@@ -209,7 +209,7 @@ describe("the lane on the page", () => {
     const r = rowOf(await pageOf((await everyKind()).c), "pr-955");
     expect(r).toContain('<span class="who">helper<small>waits 3 days</small></span><span class="q">Pull request #955 waits for: an answer, a run to approve<small>Cable &lt;serial&gt;</small></span>');
     expect(r).toContain('<span class="tg contributor">Contributor</span><span class="tg">GitHub</span>');
-    expect(r).toContain('<a class="btn pri" href="https://github.com/tarikbc/ZyperOS/pull/955">Open on GitHub</a>');
+    expect(r).toContain('<a class="btn pri" href="https://github.com/tarikbc/ZyperOS/pull/955" target="_blank" rel="noopener">Open on GitHub<span class="sr"> Opens in a new tab</span></a>');
     expect(r).not.toMatch(/<form|<button/);
   });
   it("a session's question shows its facts and is answered in its session: nothing to press", async () => {
@@ -265,7 +265,7 @@ describe("the lane on the page", () => {
     const r = rowOf(await pageOf((await everyKind()).c), "posts");
     expect(r).toContain('<span class="who">1 new post<small>');
     expect(r).toContain("Review the posts that ZyperBot could not decide");
-    expect(r).toContain('<a class="btn pri" href="/board/inbox">Open To review</a>');
+    expect(r).toContain('<a class="btn pri" href="/board/inbox" target="_blank" rel="noopener">Open To review<span class="sr"> Opens in a new tab</span></a>');
   });
   it("a close ask says who and why, and is decided on the row", async () => {
     const { c, shared } = await everyKind(), r = rowOf(await pageOf(c), `close-${shared}`);
@@ -410,5 +410,24 @@ describe("control_room", () => {
   it("its description says to read it before a question", async () => {
     const { TOOLS } = await import("../src/mcp/tools.js");
     expect(TOOLS.find(t => t.name === "control_room").description).toContain("Read for_you before you ask this maintainer anything");
+  });
+});
+
+describe("a link of the Control Room", () => {
+  it("opens in a new tab when it leaves the room, and in this one when it stays", async () => {
+    const { c } = await everyKind(), stays = /^(#|\/board\/control-room([?#]|$))/, NEW = ' target="_blank" rel="noopener"';
+    for (const q of ["", "?open=prs", "?open=triage"]) {
+      const t = await pageOf(c, q), room = t.slice(t.indexOf("<main"), t.indexOf("</main>")), links = [...room.matchAll(/<a\b[^>]*>/g)].map(m => m[0]);
+      const href = a => a.match(/ href="([^"]*)"/)[1].replace(/&amp;/g, "&"), out = links.filter(a => !stays.test(href(a))), here = links.filter(a => stays.test(href(a)));
+      expect(out.filter(a => !a.includes(NEW))).toEqual([]);
+      expect(here.filter(a => a.includes("target="))).toEqual([]);
+      // The stations and the alarms stay; the lane's rows and the log lead out
+      expect(here.length).toBeGreaterThan(11);
+      expect(out.some(a => href(a).startsWith("https://github.com/"))).toBe(true);
+      expect(out.some(a => /^\/board\/\d+$/.test(href(a)))).toBe(true);
+      // What a screen reader hears, with nothing new to see
+      expect(room.split('<span class="sr"> Opens in a new tab</span></a>')).toHaveLength(out.length + 1);
+    }
+    expect(await pageOf(c, "?open=prs")).toContain(`<a class="mini" href="https://github.com/tarikbc/ZyperOS/pull/955"${NEW}>`);
   });
 });
