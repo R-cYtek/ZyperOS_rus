@@ -334,6 +334,7 @@ something once broke in a way nothing noticed:
 | `check-focusfx` | the cover row stopping on a game's card with no art (src/focusfx.h): the sheen once across on its curve and never again while the focus stays, a played card turning sharp from when it is in hand, both stopped at once by a press, the redraw clock told when they end, nothing for a cover with art |
 | `check-focusgeo` | Highlight's marks on whole panel pixels (src/focusgeo.h, DESIGN.md 11.47): every pixel edge drawn at the unit that lands cleanest through the Pixel 2's linear scaling of the 1024 x 768 picture (edges 0, 2 and 3 of each 5 pixels exact, the others a tenth out at most), the focused cover, its ring's gap and the ring, and Bar's bar on whole pixels, a cell of any shape moved two pixels at most, a unit a pixel (the Brick) changed by none of it, and the step back of the tiles out of focus |
 | `check-from-rogue` | tools/from-rogue.sh's table against systems.cfg and against the folders on a ROGUE OS card |
+| `check-fuzz` | the parsers that read what a network, a card or a download holds (File Transfer's server and paths, the RetroAchievements JSON reader, System Update's release list, Diatom's zip) take any bytes: seeds and thousands of fixed changes to each, the same every run, under the address and undefined behavior sanitizers where the compiler has them, and what each one's header promises held (a path inside its root, a string ended in its buffer, a request's end said once). `make fuzz` looks for new inputs (the release list's part skips without libcrypto, the zip's without liblzma) |
 | `check-g2d-pan` | where the A133's kernel turns fb0 onto its panel with the G2D (the Smart Pro's 1280x720 framebuffer on its 720x1280 panel), each pan turns the page it goes to, not the one before (the Smart Pro's kernel patch 0008), so a program that draws only on a change, as PortMaster's menu does, is no longer one press behind: read from the patches as `scripts/build-brick-kernel.sh` applies them, `fb_g2d_rot_apply()` and its apply pointer take the page, the G2D's source is that page where it was the framebuffer's `var.yoffset` (which `fb_pan_display()` sets only after the driver's pan), `sunxi_fb_pan_display()` passes its `var->yoffset` and `display_fb_request()` its `y_offset`; and each A133 board whose defconfig turns the framebuffer, the Smart Pro's among them, has those patches with none after them that touches the driver |
 | `check-gamedel` | Delete Game on a scratch card holding a cartridge, a multi-disc set in its folder, a `.cue` with its tracks and an arcade set beside `neogeo.zip`, each with saves, states, a cover, a video and a set: exactly the game's files go, never a neighbour's, never `neogeo.zip`, never a file another game shares; its rows in the library database go and the neighbours' stay; a sheet or a folder that leads out of its folders is refused with nothing touched. Then the real launcher, headless (`--delete-now`): the shelf after, in place, on the next game or the one before, from Favorites, down to the empty home (builds the host launcher; that part skips without SDL2) |
 | `check-gamefile` | a game's own file before its core: a 0-byte file of any kind is refused as empty (a 0-byte PSP .iso crashed PPSSPP), a zip, 7z, CHD, CSO, PBP or iso under its kind's least size as incomplete, while a ROM, cue or m3u is judged by being empty alone; what the shelf says, in two languages |
@@ -815,6 +816,27 @@ with an isolated demonstration library; `--art` gives its games their real box
 art from libretro-thumbnails, cached outside the repository. See
 [`res/readme/README.md`](../res/readme/README.md) for capture provenance and
 the refresh steps.
+
+## Fuzzing the parsers
+
+The code that reads what a network, a card or a download holds has a fuzz
+target each in `tools/fuzz/`: File Transfer's server (`src/httpd.c`) and
+paths (`src/xfer.c`), the JSON reader (`src/rajson.c`), System Update's
+release list (`update/manifest.c`, parsed before its signature is checked)
+and Diatom's zip (`diatom/src/zip.c`). A target takes any bytes, under the
+address and undefined behavior sanitizers, and also holds the parser to what
+its header promises.
+
+    make check-fuzz                    the seeds and fixed changes to them
+    make fuzz                          libFuzzer, 60 seconds a target
+    make fuzz FUZZ=httpd FUZZ_TIME=600
+
+`make check-fuzz` runs the same inputs every time, so it is part of
+`make check`. `make fuzz` looks for new ones and needs a clang with
+libFuzzer: Homebrew's `llvm` on a Mac (Apple's has none), `clang` on Linux.
+When it finds one, fix the parser and add the input to `tools/fuzz/seeds.py`
+with a name that says what it is. A new parser of outside data is a new
+`tools/fuzz/NAME.c`, its seeds, and its sources in `mk/checks/check-fuzz.mk`.
 
 ## Merging several pull requests
 
