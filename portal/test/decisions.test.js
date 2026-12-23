@@ -269,11 +269,13 @@ describe("the row", () => {
     expect(r.match(/name="(answer|text|thoughts|only)"/g)).toEqual(['name="answer"', 'name="answer"', 'name="text"', 'name="thoughts"', 'name="only"']);
     expect(r.split("It is in rc.3.")).toHaveLength(2);
   });
-  it("stays in its place, quiet, with how far it is; the count is of those that wait", async () => {
+  it("once answered is in the fold Answered, quiet, with how far it is; the count is of those that wait", async () => {
     const { id } = await data("ask", { ...CHOICE, since: "2026-12-01T00:00:00Z" });
     await data("ask", { ...CHOICE, question: "Another?" });
-    const order = async () => (await pageOf()).match(/id="fy-decision-\d+"/g), before = await order();
-    const now = async () => { const t = await pageOf(), r = rowOf(t, id); expect(await order()).toEqual(before); expect(t).toContain('<span class="cnt some">1</span>'); return [r.match(/<b class="said">(.*?)<\/b><span class="res is-\w+">(.*?)<\/span>/).slice(1), /class="undo"/.test(r)]; };
+    const other = id + 1;
+    expect(await pageOf()).not.toContain("fy-answered");
+    const now = async () => { const t = await pageOf(), l = laneOf(t), r = rowOf(t, id), at = l.indexOf('<details class="fold aside" id="fy-answered"><summary>Answered, 1</summary>');
+      expect(l.indexOf(`id="fy-decision-${other}"`)).toBeLessThan(at); expect(l.indexOf(`id="fy-decision-${id}"`)).toBeGreaterThan(at); expect(t).toContain('<span class="cnt some">1</span>'); return [r.match(/<b class="said">(.*?)<\/b><span class="res is-\w+">(.*?)<\/span>/).slice(1), /class="undo"/.test(r)]; };
     await answer(id, { version: 1, answer: "train" });
     expect(await now()).toEqual([["Train first", "Sent to its session"], true]);
     await data("decision_progress", { id, state: "in work", note: "Moves it up" });
@@ -281,12 +283,27 @@ describe("the row", () => {
     expect(rowOf(await pageOf(), id)).toContain("<dt>Note</dt><dd>Moves it up</dd>");
     await data("decision_progress", { id, state: "done" });
     expect(await now()).toEqual([["Train first", "Done"], false]);
+    // A link to it opens the fold and the row
+    expect(laneOf(await pageOf(`?row=decision-${id}`))).toMatch(new RegExp(`id="fy-answered" open>[^]*id="fy-decision-${id}" open>`));
+    expect(laneOf(await pageOf(`?row=decision-${other}`))).toContain('id="fy-answered"><summary>');
     // An hour after, one line under the rows; the day after, gone
     await run("UPDATE decisions SET closed_at = ? WHERE id = ?", Date.now() - 2 * HOUR, id);
     expect(rowOf(await pageOf(), id)).toBe("");
     expect(laneOf(await pageOf())).toContain("<summary>Closed in the last day, 1</summary>");
     await run("UPDATE decisions SET closed_at = ? WHERE id = ?", Date.now() - DAY - MIN, id);
     expect(laneOf(await pageOf())).not.toContain("Closed in the last day");
+  });
+  it("answered with thoughts alone, expired or withdrawn after an answer is in the fold too, and then nothing waits", async () => {
+    const ids = [];
+    for (const q of ["One?", "Two?", "Three?"]) { const { id } = await data("ask", { ...CHOICE, question: q }); ids.push(id); await answer(id, { version: 1, answer: "train", thoughts: "Hm", ...(q === "One?" ? { only: "thoughts" } : {}) }); }
+    await run("UPDATE decisions SET answered_at = ? WHERE id = ?", Date.now() - DAY - MIN, ids[1]);
+    await data("withdraw", { id: ids[2], why: "Late" });
+    await run("INSERT INTO settings (key, value) VALUES ('control_room_github', ?)", JSON.stringify({ at: Date.now(), merged: [], releases: [], days: Array.from({ length: 7 }, () => ({ n: 0 })), open: [] }));
+    const l = laneOf(await pageOf()), fold = l.slice(l.indexOf('id="fy-answered"'));
+    expect(l).toContain('For you <span class="cnt">0</span></h2><p>Nothing waits for you.</p>');
+    expect(fold).toContain("<summary>Answered, 3</summary>");
+    expect([...fold.matchAll(/class="res is-(\w+)"/g)].map(m => m[1]).sort()).toEqual(["expired", "noted", "withdrawn"]);
+    expect((await data("control_room")).for_you.filter(r => r.kind === "decision")).toEqual([]);
   });
   it("one withdrawn before an answer leaves the rows at once, with why", async () => {
     const { id } = await data("ask", CHOICE);
@@ -313,6 +330,9 @@ describe("the row", () => {
     expect(laneOf(await pageOf())).not.toContain('id="fy-session-s1"');
     await run("UPDATE decisions SET answered_at = ? WHERE id = ?", t - 2 * MIN, id);
     expect(laneOf(await pageOf())).toContain('id="fy-session-s1"');
+    // Thoughts alone are an answer to the same wait
+    await undo(id); await answer(id, { version: 1, only: "thoughts", thoughts: "Hm" });
+    expect(laneOf(await pageOf())).not.toContain('id="fy-session-s1"');
   });
   it("control_room lists it while it waits, and only then", async () => {
     const { id } = await data("ask", { ...DEPLOY, session: "local_1" }), rows = async () => (await data("control_room")).for_you.filter(r => r.kind === "decision");

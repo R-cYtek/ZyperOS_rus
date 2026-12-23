@@ -18,7 +18,7 @@ import { timeTag } from "../when.js";
 import { page, notFound } from "./layout.js";
 import { context } from "../ctx.js";
 import { px, station as art } from "./pixel.js";
-import { lane, laneWords } from "./for-you.js";
+import { lane, laneWords, notYet } from "./for-you.js";
 import { KIND, hhName } from "./parts.js";
 import { tr, tk, fw, trStored } from "../i18n.js";
 
@@ -96,6 +96,8 @@ export const WAITS = { run: tk("a run to approve"), review: tk("a review"), answ
 
 // ---- the words of a station: its line when closed, its sentence and readouts when open
 const top = x => (x ? `${hhName(x.name)}, ${x.n}` : null);
+// How many a maintainer said Not yet to, when there are any
+const withHeld = (said, f) => (f.held ? `${said} ${tr("Not yet: {n}.", { n: f.held })}` : said);
 function lineOf(s, t) {
   const f = s.f;
   if (s.lamp === "off") return tr(OFF[s.id]);
@@ -104,7 +106,7 @@ function lineOf(s, t) {
     case "triage": return tr("ZyperBot read {a} of {b} today", { a: f.day, b: f.cap });
     case "backlog": return tr("Bugs: {bugs}. Ideas: {ideas}.", f);
     case "work": return tr("{n} have no pull request", { n: f.nopr });
-    case "prs": return tr("Drafts: {drafts}. Conflicts: {conflicts}.", f);
+    case "prs": return withHeld(tr("Drafts: {drafts}. Conflicts: {conflicts}.", f), f);
     case "slots": return f.oldJob ? tr("{a} of {b} busy. The oldest waits {age}.", { a: f.busy, b: f.total, age: span(t - f.oldJob) }) : tr("{a} of {b} busy", { a: f.busy, b: f.total });
     case "train": return f.held ? tr("The oldest waits {age}. Gates failed in a row: {n}.", { age: span(t - f.held), n: f.failRun }) : tr("No train waits. Gates failed in a row: {n}.", { n: f.failRun });
     case "tests": return !f.version ? "" : f.rc ? tr("{version} has the test build rc.{n}", { version: f.version, n: f.rc }) : tr("No test build of {version} yet", { version: f.version });
@@ -121,7 +123,7 @@ function sayOf(s, room) {
     case "triage": return tr("ZyperBot reads each new post first. Ready for you: {ready}. With ZyperBot: {bot}. Waiting for the reporter: {reporter}.", { ready: f.ready, bot: f.withBot, reporter: f.onReporter });
     case "backlog": return tr("Accepted items that nobody started. A person picks what starts next.");
     case "work": return tr("Claimed items. A tool does the work and a person steers it. With no pull request yet: {a} of {b}.", { a: f.nopr, b: s.n });
-    case "prs": return tr("From contributors, waiting for us: {outside}. In conflict with main: {conflicts}.", f);
+    case "prs": return withHeld(tr("From contributors, waiting for us: {outside}. In conflict with main: {conflicts}.", f), f);
     case "slots": return tr("Heavy jobs take a build slot: image builds, full checks, a train's gate. Busy: {a} of {b}. Waiting: {n}.", { a: f.busy, b: f.total, n: s.n });
     case "train": return tr("A train takes ready pull requests through the gate together, then merges them. Gates failed in a row: {n}.", { n: f.failRun });
     case "main": return f.red * 2 > f.open ? tr("GitHub's checks are red on {a} of {b} pull requests. With most of them red, the fault is in the checks, not in each pull request.", { a: f.red, b: f.open })
@@ -378,10 +380,12 @@ export async function stampPage(req, env) {
   if (!p || !p.roles.has("maint")) return notFound();
   return new Response(await wholeStamp(env, p), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 }
+// ?kept: with GitHub as it was read last, for an open page whose own answer went
+// through just now (public/board/board.js), so it does not wait for GitHub
 export async function controlRoomPage(req, env, url) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
-  const board = await stamp(env, p), room = await controlRoomData(env, p, now()), mark = await wholeStamp(env, p, now(), board);
+  const board = await stamp(env, p), room = await controlRoomData(env, p, now(), url.searchParams.has("kept")), mark = await wholeStamp(env, p, now(), board);
   const asked = url.searchParams.get("open"), open = STATION_IDS.includes(asked) ? asked : "";
   const r = page({ title: tr("Control Room"), person: p, crumb: tr("Control Room"), wide: true, body: html`<div class="cr" id="cr" data-stamp="${mark}"><h1 class="sr">${tr("Control Room")}</h1>
 ${lane(room, p.id, url.searchParams.get("row"))}
@@ -399,11 +403,12 @@ const titled = (l, names) => { const t = w => (w ? { ...w, title: nameOf(names, 
 // The words in English whatever the request's language: the MCP's tool
 export const controlRoomWords = async (env, person) => {
   const room = await controlRoomData(env, person, now());
-  return { ...words(room), for_you: laneWords(room), contributors_waiting: room.contributors.map(w => ({ pr: w.pr, author: w.author, waits_for: tr(WAITS[w.waits_for]), since: new Date(w.since).toISOString() })), machines: room.machines.map(m => ({ name: m.name, owner: m.owner, last_report: m.seen_at ? new Date(m.seen_at).toISOString() : null, silent: m.silent, ...(m.state ? { ...m.state, lanes: m.state.lanes.map(l => titled(owned(l), room.names)), usage: (m.state.usage || []).map(u => (u.name ? u : { ...u, title: nameOf(room.names, u) || null })), sessions: (m.state.sessions || []).map(s => ({ ...s, jobs: jobsOf(m, s) })) } : {}) })),
+  return { ...words(room), for_you: laneWords(room), not_yet: notYet(room), contributors_waiting: room.contributors.map(w => ({ pr: w.pr, author: w.author, waits_for: tr(WAITS[w.waits_for]), since: new Date(w.since).toISOString(), ...(w.held ? { not_yet: true } : {}) })), machines: room.machines.map(m => ({ name: m.name, owner: m.owner, last_report: m.seen_at ? new Date(m.seen_at).toISOString() : null, silent: m.silent, ...(m.state ? { ...m.state, lanes: m.state.lanes.map(l => titled(owned(l), room.names)), usage: (m.state.usage || []).map(u => (u.name ? u : { ...u, title: nameOf(room.names, u) || null })), sessions: (m.state.sessions || []).map(s => ({ ...s, jobs: jobsOf(m, s) })) } : {}) })),
     sources: { board: new Date(room.now).toISOString(), github: room.sources.github ? { read: new Date(room.sources.github.at).toISOString(), answered: !room.sources.github.failed } : null } };
 };
-// The lane's rows that wait with this maintainer's coordinator
+// The lane's rows that wait with this maintainer's coordinator, and the pull
+// requests that the maintainer said Not yet to
 export const coordinatorWords = async (env, person) => {
   const room = await controlRoomData(env, person, now());
-  return { on_duty: !!room.duty, on_duty_until: room.duty ? new Date(room.duty.until).toISOString() : null, rows: laneWords(room).filter(r => r.with === "coordinator") };
+  return { on_duty: !!room.duty, on_duty_until: room.duty ? new Date(room.duty.until).toISOString() : null, rows: laneWords(room).filter(r => r.with === "coordinator"), not_yet: notYet(room) };
 };

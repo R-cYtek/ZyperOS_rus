@@ -436,7 +436,7 @@ comes from elsewhere is told, not waited for:
 - **A machine** sends its report each minute, and at once with
   `board-report.py --kick`, which does nothing within 10 seconds of the last
   report or while one is sent. `tools/session-state.py` calls it when a session
-  begins to wait for a person; a build queue's script can call it when a job
+  begins to wait for a person and when that wait ends; a build queue's script can call it when a job
   starts or ends, in the background, so the job does not wait for it.
 
 **Rows read.** D1's free plan gives 5 million rows read a day for the whole Board,
@@ -457,7 +457,7 @@ items are counted once each 15 minutes for the Control Room and the README's pic
 (`keptVotes` in `src/db.js`), and what that picture shows is found again when an item
 changed, or after 15 minutes (`boardNowKept` in `src/readme.js`). A write that would
 change nothing is not made, since it ends every kept page all the same. A day of 24
-busy hours is 2.8 million rows (`test/budget.test.js`); the aim is half of the plan's 5. What is left to
+busy hours is 2.9 million rows (`test/budget.test.js`); the aim is half of the plan's 5. What is left to
 save, with what it costs on that Board (216 open items, 13 new posts):
 
 - **Kept counts for the list.** Its query reads 3,352 rows for 216 items, because
@@ -567,7 +567,7 @@ for the lane:
 | Row | Its source | Answered |
 | --- | --- | --- |
 | `decision-<id>` | what a session of theirs asked with the MCP's `ask` (below) | on the row, or in the session at level 3 |
-| `pr-<number>` | a contributor's pull request that waits for us | on GitHub |
+| `pr-<number>` | a contributor's pull request that waits for us | on GitHub, or "Not yet" on the row |
 | `session-<id>` | a session on one of their machines that waits for a person, with its `ask`, `answers` and `blocked`, or that stopped after a refused step; not while a decision it posted says the same | in the session |
 | `item-<id>`, `draft-<id>` | their tools' drafts, one row an item, a new post's by itself | on the row, as on `/board/inbox/sessions` |
 | `posts` | the posts ZyperBot could not decide, with their count, less those a draft of theirs decides | in To review |
@@ -583,6 +583,21 @@ the alarms with a red lamp's limits: `queue`, `held` and `gates`.
 An alarm asks a person when its last note starts with "needs", then their first
 name or their GitHub login: `needs <name>: <the decision>`. The rest of the note
 is the row's question.
+
+**Not yet.** A contributor's pull request is answered on GitHub. "Not yet", with the
+maintainer's thoughts or none, changes nothing there: it takes the row out of that
+maintainer's lists (`src/pull-holds.js`, `migrations/0047_pull_holds.sql`) until the
+contributor does something new (a push, a comment or a review reply, a review request,
+"ready for review", or a run that waits for approval), and for 14 days at most. New is
+what came after the read of GitHub that the page showed, so a push that came just
+before the answer counts too. The row then waits again and says why, with the old
+words. While any maintainer's "Not yet" counts, the alarm `contributors` leaves that pull
+request out, the Pull requests station says how many there are, and `control_room` marks
+it in `contributors_waiting` (`not_yet: true`); another maintainer's lane still has the
+row. As with a decision, only the person's own browser says it or takes it back;
+`control_room` and `coordinator_rows` have those that count as `not_yet`
+(`{ pr, author, title, said_at, note, until }`). A hold goes when its pull request is
+open no more, or after 90 days.
 
 **With the coordinator.** A maintainer may run one long session that coordinates
 their others. Its machine names it in each report (`coordinator: { session, host,
@@ -603,8 +618,11 @@ A new post whose reporter was asked something and did not answer waits for the
 reporter: it is in neither list until the answer, or until 7 days passed
 (`REPORTER_DAYS`). A draft on it is a step that waits for an OK now, so it stays a row.
 
-A row that was answered stays, quiet, with what happened, until the page reads
-again and its source has it no more. When GitHub gave nothing yet, or one of
+A row that was answered leaves the rows that wait at once: the page's script reads the
+lane again right after the answer, with GitHub as it was read last (`?kept`). A
+decision, and a pull request with "Not yet", is then in the fold "Answered" under them,
+with what was answered, how far it is and Undo while it can be undone; any other row is
+gone with its source. When GitHub gave nothing yet, or one of
 their machines is silent, the lane says so in place of "Nothing waits for you."
 `control_room` gives the rows that wait, in the same order, as `for_you`.
 
@@ -652,7 +670,7 @@ What an answer may do, each rule in the statement that writes it:
 4. A session takes the answer before it acts, and acts on what that call returned.
    Its own decisions are those of its sign-in, not of a tool with the same name.
 
-An answered row stays in its place, quiet, with how far it is; an hour after it is
+An answered row is quiet in the fold Answered, with how far it is; an hour after it is
 done it is a line under the rows, for a day. Each step is kept in `decision_steps`,
 whose newest one is part of the page's stamp. Rows go 90 days after they closed.
 
@@ -751,7 +769,7 @@ The same line is the MCP's `control_room` tool, for a maintainer's coding tool:
 what waits for this maintainer (`for_you`: `{ id, kind, rank, since, who,
 question, about, from, level, answered_in, facts, url }` and the numbers of what
 it is about), each job with its `session`, `folder`, `lane`, `kind`, `pr`, `item` and `class`,
-who waits for us (`contributors_waiting`: `{ pr, author, waits_for, since }`),
+who waits for us (`contributors_waiting`: `{ pr, author, waits_for, since, not_yet? }`),
 each alarm with its `key`,
 `since`, `taken_by`, `taken_client` and `note`. Three more tools handle an
 alarm, each with `{ key, note }` (a note is 300 characters at most):

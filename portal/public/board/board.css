@@ -1405,7 +1405,7 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .fold > summary:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 .fyb .fold > .exact, .foryou .fold > .log { margin: 0 12px 12px; }
 .foryou > .fold { max-width: none; margin: 10px 0 0; }
-/* What waits with the coordinator first: the same rows, folded */
+/* What was answered, and what waits with the coordinator first: the same rows, folded */
 .aside > p { margin: 0 12px; font-size: 14px; color: var(--text-soft); }
 .aside > .fy { margin: 6px 8px 0; }
 .aside > p + .fy { margin-top: 10px; }

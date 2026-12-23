@@ -58,7 +58,7 @@ export const SENDS = [{ key: "send", label: tk("Send it") }, { key: "ignore", la
 const UNSEEN = /(?![\n\t\u200d\ufe0f])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u034f\u115f\u1160\u3164\uffa0\ufe00-\ufe0e\u{e0000}-\u{e007f}\u{e0100}-\u{e01ef}]/u;
 const code = c => "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
 // A browser sends a text field's lines with CR LF; they are kept as LF
-const lines = s => String(s).replace(/\r\n?/g, "\n").trim();
+export const lines = s => String(s).replace(/\r\n?/g, "\n").trim();
 const isUrl = s => { try { return new URL(s).protocol === "https:"; } catch { return false; } };
 
 // Another person's words, with what does not show as its code
@@ -242,7 +242,7 @@ export const withdraw = (env, person, tool, args, t = now()) => caught(async () 
 });
 
 // ---- what the person's own page may do. Never a tool: a grant has no page
-async function asker(req, env) {
+export async function asker(req, env) {
   if (context().actAs) return null;
   const p = await currentPerson(req, env);
   return p && p.roles.has("maint") ? p : null;

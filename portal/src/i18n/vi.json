@@ -1619,5 +1619,12 @@
  "Write your thoughts first.": "Hãy viết ý kiến của bạn trước.",
  "With the coordinator, {n}": "Điều phối viên đang giữ, {n}",
  "Your coordinator takes these first. One that waits more than a day moves up to you.": "Điều phối viên của bạn xử lý các mục này trước. Mục nào chờ quá một ngày sẽ chuyển lên cho bạn.",
- "It waited more than a day with the coordinator.": "Mục này đã chờ điều phối viên hơn một ngày."
+ "It waited more than a day with the coordinator.": "Mục này đã chờ điều phối viên hơn một ngày.",
+ "Answered, {n}": "Đã trả lời, {n}",
+ "You said Not yet {age} ago. Something new came since.": "Bạn đã nói “Chưa” {age} trước. Từ đó đã có điều mới.",
+ "You said Not yet more than two weeks ago.": "Bạn đã nói “Chưa” hơn hai tuần trước.",
+ "It comes back when {name} does something new, or after two weeks.": "Mục này quay lại khi {name} có điều mới, hoặc sau hai tuần.",
+ "Out of your lists until something new comes.": "Không còn trong danh sách của bạn cho đến khi có điều mới.",
+ "It does not wait for you now.": "Mục này hiện không chờ bạn.",
+ "Not yet: {n}.": "Chưa: {n}."
 }

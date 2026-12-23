@@ -6,9 +6,12 @@
 // Only a decision is a record made for this lane (src/decisions.js). The
 // sources:
 // - decision: what a session of theirs asked them, with its answers. It stays,
-//   quiet, once it is answered, until the day after it is done.
+//   quiet, once it is answered, until the day after it is done. Quiet rows
+//   wait for nobody, so the page has them in a fold of their own.
 // - pull: a contributor's pull request that waits for us (waitsOf in
-//   src/github.js), one row for each pull request.
+//   src/github.js), one row for each pull request. One that this maintainer
+//   said "Not yet" to (src/pull-holds.js) is quiet while that counts, and
+//   after it the row says why it is back: "new", "old", or "undone".
 // - session: an open question of a coding session on this maintainer's own
 //   machine, or one that stopped after a step was refused (src/machines.js), when it did not post it as a decision. Level
 //   3: only its session takes the answer.
@@ -35,6 +38,7 @@
 // reporter. A draft on it is a step that waits for an OK now, so it is a row.
 import { waitingDrafts, boxesOf } from "./mcp/drafts.js";
 import { decisionsOf } from "./decisions.js";
+import { lapsed } from "./pull-holds.js";
 import { forPerson } from "./control-room.js";
 import { REPORTER_DAYS } from "./zyperbot-queue.js";
 
@@ -96,14 +100,19 @@ export function asksFor(note, person) {
 // src/control-room.js has already: theirs (what contributors wait for), the
 // alarms with their notes, the sessions, the trains that wait, the open pull
 // requests, the posts that are ready for review ({ id, at }), the open items,
-// and the coordinator on duty (dutyOf)
-export function forYou({ now: t, me, duty, sources, items, posts, theirs, alarms, notes, sessions, trains, prs, machines }) {
+// the coordinator on duty (dutyOf), and everyone's holds (src/pull-holds.js)
+export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs, alarms, notes, sessions, trains, prs, machines }) {
   const rows = [];
   // Rank: a contributor waits, by what the source is
   for (const w of theirs) {
-    const row = rows.find(r => r.pr === w.pr) || rows[rows.push({ id: `pr-${w.pr}`, kind: "pull", rank: RANK.contributor, since: w.since, pr: w.pr, title: w.title, author: w.author, waits: [] }) - 1];
+    const row = rows.find(r => r.pr === w.pr) || rows[rows.push({ id: `pr-${w.pr}`, kind: "pull", rank: RANK.contributor, since: w.since, last: w.last, pr: w.pr, title: w.title, author: w.author, waits: [] }) - 1];
     row.waits.push({ what: w.waits_for, since: w.since });
     row.since = Math.min(row.since, w.since);
+    row.last = Math.max(row.last, w.last);
+  }
+  for (const r of rows) {
+    const hold = holds.find(h => h.person_id === me.id && h.pr === r.pr), back = hold && lapsed(hold, r.last, t);
+    if (hold) Object.assign(r, { hold, ...(back ? { back } : { quiet: true }) });
   }
   // Rank: a contributor's when the session's branch is their pull request;
   // the line's when a train that waits is behind one of the session's jobs,
@@ -117,7 +126,7 @@ export function forYou({ now: t, me, duty, sources, items, posts, theirs, alarms
   const asks = new Set();
   for (const d of sources.decisions) {
     const s = d.session && sessions.find(s => mine.has(s.machine) && (s.host === d.session || s.session === d.session));
-    if (s && s.state === "waits" && s.why === "answer" && (d.now === "open" || (d.now === "answered" && s.since <= d.answered_at))) asks.add(s);
+    if (s && s.state === "waits" && s.why === "answer" && (d.now === "open" || (["answered", "noted"].includes(d.now) && s.since <= d.answered_at))) asks.add(s);
     rows.push({ id: `decision-${d.id}`, kind: "decision", rank: s && !d.closed_at ? Math.min(d.rank, rankOf(s)) : d.rank, since: d.since, decision: d, session: s || null, quiet: d.now !== "open" });
   }
   for (const s of sessions) if (forPerson(s) && mine.has(s.machine) && !asks.has(s))
@@ -137,6 +146,6 @@ export function forYou({ now: t, me, duty, sources, items, posts, theirs, alarms
     if (says) rows.push({ id: `alarm-${a.key}`, kind: "alarm", rank: a.key === "contributors" ? RANK.contributor : HOLDS.includes(a.key) ? RANK.line : RANK.rest, since: a.note_at, alarm: a, says, by: (notes.find(n => n.key === a.key && n.at === a.note_at) || {}).via || "" });
   }
   const own = s => (duty.host && s.host === duty.host) || s.session === duty.session;
-  const routine = r => !!duty && ROUTINE.includes(r.kind) && !(r.kind === "session" && (IN_PERSON.includes(r.session.why) || own(r.session)));
+  const routine = r => !!duty && !r.quiet && ROUTINE.includes(r.kind) && !(r.kind === "session" && (IN_PERSON.includes(r.session.why) || own(r.session)));
   return rows.map(r => (!routine(r) ? { ...r, with: "you" } : t - r.since > UP_MS ? { ...r, with: "you", up: true } : { ...r, with: "coordinator" })).sort((a, b) => a.rank - b.rank || a.since - b.since);
 }

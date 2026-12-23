@@ -40,7 +40,7 @@ const train = held_by => ({ name: "Merge trains", kind: "train", running: [], wa
 describe("the lane's rows", () => {
   it("a contributor's pull request is one row, with all it waits for, from the oldest", () => {
     const r = rows({ gh: gh([pull(955, [{ what: "run", since: T - HOUR }, { what: "answer", since: T - 3 * DAY }]), pull(8), pull(9, [], { outside: false })]) });
-    expect(r).toEqual([{ id: "pr-955", kind: "pull", rank: 0, since: T - 3 * DAY, pr: 955, title: "PR 955", author: "helper", waits: [{ what: "answer", since: T - 3 * DAY }, { what: "run", since: T - HOUR }], with: "you" }]);
+    expect(r).toEqual([{ id: "pr-955", kind: "pull", rank: 0, since: T - 3 * DAY, last: T - HOUR, pr: 955, title: "PR 955", author: "helper", waits: [{ what: "answer", since: T - 3 * DAY }, { what: "run", since: T - HOUR }], with: "you" }]);
   });
   it("a session that waits is a row on its owner's lane only, and only while it waits", () => {
     const others = machine([ses({ session: "s2" })], { id: 2, person_id: 8 });
@@ -210,7 +210,9 @@ describe("the lane on the page", () => {
     expect(r).toContain('<span class="who">helper<small>waits 3 days</small></span><span class="q">Pull request #955 waits for: an answer, a run to approve<small>Cable &lt;serial&gt;</small></span>');
     expect(r).toContain('<span class="tg contributor">Contributor</span><span class="tg">GitHub</span>');
     expect(r).toContain('<a class="btn pri" href="https://github.com/tarikbc/ZyperOS/pull/955" target="_blank" rel="noopener">Open on GitHub<span class="sr"> Opens in a new tab</span></a>');
-    expect(r).not.toMatch(/<form|<button/);
+    // Not yet is beside it, a plain button, and the only form
+    expect(r.match(/<form[^>]*>|<button[^>]*>[^<]*/g)).toEqual(['<form method="post" action="/board/control-room/pulls/955/hold" class="dec">', '<button class="btn">Not yet']);
+    expect(r).toMatch(/name="thoughts" rows="2" maxlength="1000">\n<\/textarea>\s*<div class="fya"><a class="btn pri"/);
   });
   it("a session's question shows its facts and is answered in its session: nothing to press", async () => {
     const r = rowOf(await pageOf((await everyKind()).c), "session-s1");

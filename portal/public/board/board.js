@@ -224,19 +224,6 @@
   // result, and several can run at once. The forms still work on their own;
   // index.js answers these as JSON
   const IBX = ".ibx, .zbrow, .fy";
-  // A row of For you with nothing left to answer closes and stays, quiet,
-  // with what happened. It goes when the page reads again and its source has
-  // it no more
-  function answered(row) {
-    const said = [...new Set([...row.querySelectorAll(".ibres:not(.warn)")].map(x => x.textContent))].join(" ");
-    row.querySelectorAll(":scope > .ibres").forEach(x => x.remove());
-    const res = document.createElement("span"), head = row.querySelector("summary"), cnt = row.parentNode.querySelector(".fyh .cnt");
-    res.className = "res"; res.setAttribute("role", "status"); res.textContent = said;
-    head.querySelector(".fyt").prepend(res);
-    row.classList.add("did"); row.open = false;
-    head.focus({ preventScroll: true });
-    if (cnt) cnt.textContent = String(row.parentNode.querySelectorAll(":scope > .fy:not(.did)").length);
-  }
   document.addEventListener("submit", async e => {
     const f = e.target, sub = e.submitter;
     const drafts = f.matches(".drafts");
@@ -260,12 +247,13 @@
     } catch {}
     // In For you a draft says which it was: approved or dropped
     const ran = row && drafts ? (/^drop:/.test(sub && sub.value || "") ? T("Dropped.") : T("Approved. It ran.")) : SAY[code];
-    // A decision's row comes from the Board again: with its state and Undo, or
-    // with what it asks now, when the answer was refused
-    const own = row && /\/decisions\//.test(f.getAttribute("action"));
-    if (own && code) {
-      row.classList.remove("busy"); row.removeAttribute("aria-busy");
-      if (ok) hop();
+    // A row of For you with nothing left to answer goes at once: the lane comes
+    // from the Board again, with the row among the answered ones or gone. So
+    // does one whose answer was refused, with what it asks now
+    const own = row && /\/(decisions|pulls)\//.test(f.getAttribute("action"));
+    if (row && (own ? code : ok && ![...row.querySelectorAll(".draft:not(.did)")].some(x => !cards.includes(x)))) {
+      row.classList.add("busy");
+      if (ok) tell(ran || T("Done."));
       document.dispatchEvent(new CustomEvent("zb-reread", { detail: { row: row.id, open: !ok, warn: ok ? "" : SAY[code] || T("It did not go through. Try again.") } }));
       return;
     }
@@ -277,7 +265,6 @@
       c.append(res);
       if (ok) { c.classList.add("did"); c.querySelectorAll("details[open]").forEach(d => d.open = false); }
     }
-    if (ok && row && !row.querySelector(".draft:not(.did)")) answered(row);
     if (ok) hop();
   });
 
@@ -519,7 +506,7 @@
     "machine-name": T("Give the machine a name."), "machine-max": T("That is the most machines for one person. Remove one first."), "machine-removed": T("Removed. Its token stopped."),
     "urgent-why": T("Say why, in 1 to 300 characters."), "messages-on": T("Messages on."), "messages-off": T("Messages off."),
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
-    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), copied: T("Copied."),
+    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."),
   };
   const headZy = document.querySelector(".bbar .zy");
   function hop() {
@@ -528,8 +515,8 @@
     setTimeout(() => headZy.classList.remove("hop"), (ms("zyper-hop") || 280) + (ms("hold-zyper-open") || 80) + 40);
   }
   let toastT = 0;
-  function say(code) {
-    const text = SAY[code]; if (!text) return;
+  const say = code => { if (SAY[code]) tell(SAY[code]); };
+  function tell(text) {
     let t = document.querySelector(".toast");
     if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
     t.innerHTML = '<svg class="px" viewBox="0 0 7 7" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M6 0h1v1h-1zM5 1h2v1h-2zM0 2h1v1h-1zM4 2h2v1h-2zM0 3h2v1h-2zM3 3h2v1h-2zM1 4h3v1h-3zM2 5h1v1h-1z"/></svg><span></span>';
@@ -699,14 +686,19 @@
     document.addEventListener("keydown", e => { if (e.key === "Escape" && current()) { const was = current(); show(""); const c = cardOf(was); if (c) c.focus({ preventScroll: true }); } });
     narrow.addEventListener("change", place);
     place();
-    // told: a row whose answer was sent just now, with what the Board said
+    // told: a row whose answer was sent just now, with what the Board said. It
+    // is busy until its lane is here again, and quiet if that did not come
+    const folded = x => !!x.parentElement.closest("details:not([open])");
     const swap = async told => {
       const stale = () => { const s = cr.querySelector(".crsrc .stale"); if (s) s.hidden = false; };
       try {
-        const r = await fetch(location.href, { credentials: "same-origin", headers: { accept: "text/html" } });
+        // Not location.href: a ?row= in it would open that row's fold each time
+        const r = await fetch(location.pathname + (told ? "?kept" : ""), { credentials: "same-origin", headers: { accept: "text/html" } });
         const next = r.ok && new DOMParser().parseFromString(await r.text(), "text/html").getElementById("cr");
         // An answer can start while the page is read
-        if (!next || cr.querySelector(told ? ".busy" : "form:focus-within, .busy")) return next ? undefined : stale();
+        if (!next || [...cr.querySelectorAll(told ? ".busy" : "form:focus-within, .busy")].some(x => !told || !x.closest(`#${CSS.escape(told.row)}`))) return next ? undefined : stale();
+        // After an answer the focus goes to the next row that waits
+        const waiting = told ? [...cr.querySelectorAll(".fy:not(.did)")].map(x => x.id) : [], at = told ? waiting.indexOf(told.row) : 0, nextRows = [...waiting.slice(at + 1), ...waiting.slice(0, Math.max(0, at)).reverse()];
         const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close], .xpg, .fy > summary") : null;
         // For you keeps its open row, a draft's words that were edited and not
         // sent, and the answer picked in place of the suggested one
@@ -734,11 +726,16 @@
         }
         if (told && told.warn) {
           const x = document.getElementById(told.row), p = document.createElement("p");
-          if (x) { p.className = "ibres warn"; p.setAttribute("role", "status"); p.textContent = told.warn; x.append(p); }
+          if (x) { p.className = "ibres warn"; p.setAttribute("role", "status"); p.textContent = told.warn; x.append(p); const f = x.closest(".fold"); if (f) f.open = true; }
         }
-        const again = hadRow ? cr.querySelector(`#${CSS.escape(hadRow)} > summary`) : had && (had.matches(".xpg") ? content() : had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
+        const waits = x => x && !x.classList.contains("did") && !folded(x), target = told && [told.row, ...nextRows].map(id => document.getElementById(id)).find(waits);
+        const again = told && !told.warn ? (target || cr.querySelector("#fy-answered") || cr).querySelector(":scope > summary") : hadRow ? cr.querySelector(`#${CSS.escape(hadRow)} > summary`) : had && (had.matches(".xpg") ? content() : had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
         if (again) again.focus({ preventScroll: true });
       } catch { stale(); }
+      finally {
+        const x = told && document.getElementById(told.row);
+        if (x) for (const b of [x, ...x.querySelectorAll(".busy")]) if (b.classList.contains("busy")) { b.classList.remove("busy"); b.removeAttribute("aria-busy"); if (b === x && !told.warn) { x.classList.add("did"); x.open = false; } }
+      }
     };
     const tick = ZB.watcher({
       hidden: () => document.hidden,
