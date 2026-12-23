@@ -234,12 +234,14 @@ const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 // count as its person's account grows old enough. Nothing on these pages is of
 // the minute: an item says its last activity in days, and its times as a clock.
 // The last one shown is kept a day more, for when the database refuses (src/soft.js).
-async function cacheKey(req, env, url, lang) {
+async function cacheKey(req, env, ctx, url, lang) {
   if (!(cacheSeconds(env) > 0) || req.method !== "GET" || !CACHED.test(url.pathname)) return null;
   const c = cookies(req);
   if (c.zb_s || c.zb_ok) return null;
-  const r = await env.DB.prepare("SELECT (SELECT n FROM changes WHERE id = 1) AS n, (SELECT value FROM settings WHERE key = 'page_v') AS v").first().catch(() => null);
+  const r = await env.DB.prepare("SELECT (SELECT n FROM changes WHERE id = 1) AS n, (SELECT value FROM settings WHERE key = 'page_v') AS v, (SELECT value FROM settings WHERE key = 'removed_pending') AS waits").first().catch(() => null);
   if (!r) return null;
+  // A mark of a removal that R2 did not take: this request writes it (src/removed.js)
+  if (r.waits) ctx.waitUntil(putPending(env, r.waits).catch(e => console.error("mark that waits", e.message)));
   // One copy for each language
   const k = new URL(url); k.searchParams.set("__pv", `${r.v || 0}.${r.n}`); k.searchParams.set("__l", lang);
   return new Request(k.toString(), { method: "GET" });
@@ -271,7 +273,7 @@ const board = {
     // GitHub's and Stripe's webhooks, the import and a machine's report carry their own proof (a signature, a token)
     if (!/^\/board\/(hooks\/(?:github|stripe)|admin\/import|admin\/founding|admin\/past|tickets|machine)$/.test(url.pathname) && !sameOrigin(req, env)) return withContext({ lang }, () => page({ title: tr("Not from the Board"), status: 403, person: null, body: html`<h1>${tr("That did not come from the Board")}</h1><p class="sub">${tr("Go back to the Board's page and try again from there.")}</p><p><a href="/board">${tr("Back to the Board")}</a></p>` }));
     // A signed-out visitor's page, kept for a moment (PAGE_CACHE_SECONDS)
-    const key = await cacheKey(req, env, url, lang);
+    const key = await cacheKey(req, env, ctx, url, lang);
     if (key) {
       const hit = await caches.default.match(key);
       if (hit) { const r = new Response(hit.body, hit); r.headers.set("cache-control", "no-cache"); r.headers.set("x-board-cache", "hit"); return r; }

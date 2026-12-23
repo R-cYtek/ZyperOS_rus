@@ -246,10 +246,14 @@ any other error shows as one), and `src/soft.js` answers with no query:
   before something was removed: each step that may take something from what visitors
   see (an item hidden, closed, merged or taken down, a block, a hidden comment, an
   edit, a deleted account) writes a mark in R2 (`src/removed.js`; one
-  that R2 does not take waits in `settings.removed_pending` for the timer), and a copy that
+  that R2 does not take, tried twice, waits in `settings.removed_pending` for the next
+  visitor's page, removal or tick), and a copy that
   began before the newest mark is not shown, nor any when the marks cannot be read.
   Every step on the website or by a tool marks, except the ones `onlyAdds` names. A
-  change made by hand in D1 does not: open the item and save an edit after it.
+  change made by hand in D1 does not: open the item and save an edit after it. One
+  case is left: R2 refuses a mark, goes on refusing it at every request until the
+  database's limit is reached, and answers again during that outage. Then a copy from
+  before that one removal can show.
 - **Anything else:** a page with status 503 and `Retry-After`. A form's says that the
   step was not saved. Programs get JSON (`/board/mcp`, `/board/machine`, the stamp,
   the webhooks, `*.json`), and the README's pictures stay the last ones drawn (the one with

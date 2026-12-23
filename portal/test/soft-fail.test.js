@@ -12,7 +12,7 @@ import { takeHeld, dropHeld } from "../src/tickets.js";
 import { expireClaims } from "../src/claims.js";
 import { act } from "../src/mcp/act.js";
 import * as maint from "../src/maint.js";
-import { dropMarks, lastRemoved } from "../src/removed.js";
+import { dropMarks, lastRemoved, putPending } from "../src/removed.js";
 import { midnight } from "../src/soft.js";
 
 const said = kind => new Error(`D1_ERROR: Your account has exceeded D1's free tier daily row ${kind} limit. Upgrade to a paid plan or wait.`);
@@ -552,6 +552,49 @@ describe("with the database there, none of this stops a request", () => {
     expect((await keys("removed/")).length).toBe(1);
     // With the time of the removal, not of the tick
     expect(await lastRemoved(env)).toBe(at + 60000);
+  });
+});
+
+describe("a mark that R2 did not take", () => {
+  // R2 that refuses the first so many writes of a mark, or all of them
+  const refuses = (times, tried = []) => new Proxy(env.MEDIA, { get: (b, k) => (k === "put" ? async (key, ...a) => { if (key.startsWith("removed/") && tried.push(key) <= times) throw new Error("R2"); return b.put(key, ...a); } : b[k].bind(b)) });
+  const waits = () => one("SELECT value FROM settings WHERE key = 'removed_pending'");
+  let m, id, at;
+  beforeEach(async () => { at = Date.now(); [m] = await signedIn("tarik", { github: "tarikbc", maint: true }); id = await request({ status: "accepted", title: "Secret" }); vi.spyOn(Date, "now").mockReturnValue(at); });
+  const edit = MEDIA => call(`/board/${id}/edit`, { method: "POST", cookie: m, form: { title: "Clean" }, envOver: { ...UP, MEDIA } });
+
+  it("is tried once more at once", async () => {
+    const tried = [];
+    expect((await edit(refuses(1, tried))).status).toBe(303);
+    expect([tried.length, (await keys("removed/")).length, await waits()]).toEqual([2, 1, null]);
+  });
+  it("is written by the next page, with the removal's time", async () => {
+    const tried = [];
+    expect((await edit(refuses(99, tried))).status).toBe(303);
+    expect([tried.length, await keys("removed/"), await waits()]).toEqual([2, [], { value: String(at) }]);
+    Date.now.mockReturnValue(at + 90000);
+    // R2 still down: the page is drawn, and it waits on
+    expect((await call(`/board/${id}`, { envOver: { ...UP, MEDIA: NO_R2 } })).status).toBe(200);
+    expect(await waits()).toEqual({ value: String(at) });
+    // A kept page does it too
+    const r = await call(`/board/${id}`, { envOver: UP });
+    expect([r.status, r.headers.get("x-board-cache")]).toEqual([200, "hit"]);
+    expect([(await keys("removed/")).length, await waits(), await lastRemoved(env)]).toEqual([1, null, at]);
+  });
+  it("two pages at once write one mark, and a newer one that waits is not cleared", async () => {
+    await edit(refuses(99));
+    const newer = String(at + 5);
+    expect((await Promise.all([1, 2, 3].map(() => call("/board" + fresh(), { envOver: UP })))).map(r => r.status)).toEqual([200, 200, 200]);
+    expect([(await keys("removed/")).length, await waits()]).toEqual([1, null]);
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('removed_pending', ?)").bind(newer).run();
+    await putPending(env, String(at));
+    expect(await waits()).toEqual({ value: newer });
+  });
+  it("is written by the next removal, before its own", async () => {
+    await edit(refuses(99));
+    Date.now.mockReturnValue(at + 60000);
+    expect((await call(`/board/inbox/${id}/hide`, { method: "POST", cookie: m, form: {}, envOver: UP })).status).toBe(303);
+    expect([(await keys("removed/")).length, await waits(), await lastRemoved(env)]).toEqual([2, null, at + 60000]);
   });
 });
 
