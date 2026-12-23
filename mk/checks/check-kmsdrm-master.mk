@@ -9,6 +9,9 @@ CHECKS += check-kmsdrm-master
 #| Bootleg and Shovel Knight Pocket Dungeon on the Pixel 2's 1.1.2); a refused first frame's buffer
 #| goes back, so the next swap sets the mode; a window that goes fullscreen keeps the frame just
 #| drawn (`0006-kmsdrm-keep-the-drawn-frame-when-the-mode-stays.patch`), which new, empty surfaces
-#| replaced: FreeCiv draws its menu once, and was black; every image with SDL2's KMSDRM takes both
+#| replaced: FreeCiv draws its menu once, and was black; a turned panel's
+#| last frame, held while a flip is under way, goes out at the next look at the events
+#| (`0007-kmsdrm-a-turned-panel-shows-the-last-frame.patch`), where it waited for a swap that never
+#| came; every image with SDL2's KMSDRM takes all three
 check-kmsdrm-master:
 	@python3 tools/kmsdrm-master-check.py

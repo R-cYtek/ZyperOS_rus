@@ -25,6 +25,10 @@ frame's mode is set. From the patch alone, no SDL source and no build of it:
     size: KMSDRM_UpdateSurfaces, run the same way, makes new surfaces for
     another display mode only, and made anew each time, as SDL had it, they
     lose the frame (FreeCiv draws its menu once, and was black);
+  - 0007 shows a turned panel's last frame: that swap never waits, and holds a
+    frame that comes while a flip is under way. The look at the events gives
+    it to the display (KMSDRM_RotatorPump, run the same way), never while the
+    drawing thread has the lock, and never in SDL's own waiting swap;
   - every handheld's image with SDL2's KMSDRM (its flavor's defconfig and
     fragments), and the 32-bit libraries' build, takes board/zyperos/patches.
 """
@@ -41,6 +45,8 @@ PATCH = os.path.join(BR, "board", "zyperos", "patches", "sdl2",
                      "0005-kmsdrm-ask-for-the-display-as-the-first-frame-goes-up.patch")
 PATCH_KEEP = os.path.join(BR, "board", "zyperos", "patches", "sdl2",
                           "0006-kmsdrm-keep-the-drawn-frame-when-the-mode-stays.patch")
+PATCH_LAST = os.path.join(BR, "board", "zyperos", "patches", "sdl2",
+                          "0007-kmsdrm-a-turned-panel-shows-the-last-frame.patch")
 KMS = "src/video/kmsdrm/"
 
 HARNESS = r"""
@@ -142,6 +148,50 @@ int main(void)
         puts("another mode, and the surfaces are still the old mode's");
         return 1;
     }
+    return 0;
+}
+"""
+
+# A turned panel's program has drawn its last frame, held for a flip under way,
+# and now only asks for its events
+LAST = r"""
+#include <stdio.h>
+#define _THIS SDL_VideoDevice *_this
+typedef struct { void *driverdata; } SDL_VideoDevice;
+typedef struct { int held; } SDL_mutex;
+typedef struct { SDL_mutex *lock; int started, ready; } KMSDRM_Rotator;
+typedef struct { KMSDRM_Rotator *rotator; } SDL_WindowData;
+typedef struct { void *driverdata; } SDL_Window;
+typedef struct { SDL_Window **windows; int num_windows; } SDL_VideoData;
+static int shown = -1;
+static int SDL_TryLockMutex(SDL_mutex *m) { if (m->held) return 1; m->held = 1; return 0; }
+static void SDL_UnlockMutex(SDL_mutex *m) { m->held = 0; }
+static int rot_flip(_THIS, SDL_Window *w)
+{
+    KMSDRM_Rotator *r = ((SDL_WindowData *)w->driverdata)->rotator;
+    (void)_this;
+    shown = r->ready;
+    r->ready = -1;
+    return 1;
+}
+%s
+int main(void)
+{
+    SDL_mutex lock = { 1 };
+    KMSDRM_Rotator r = { &lock, 1, 2 };
+    SDL_WindowData flat = { NULL }, turned = { &r };
+    SDL_Window a = { &flat }, b = { &turned }, *all[2] = { &a, &b };
+    SDL_VideoData vid = { all, 2 };
+    SDL_VideoDevice dev = { &vid };
+
+    KMSDRM_RotatorPump(&dev);
+    if (shown != -1) { puts("a frame taken while another thread draws it"); return 1; }
+    lock.held = r.started = 0;
+    KMSDRM_RotatorPump(&dev);
+    if (shown != -1 || lock.held) { puts("a flip in SDL's own waiting swap"); return 1; }
+    r.started = 1;
+    KMSDRM_RotatorPump(&dev);
+    if (shown != 2 || lock.held) { puts("the last frame is never shown"); return 2; }
     return 0;
 }
 """
@@ -258,6 +308,20 @@ def main():
             fail("making them anew each time, as SDL had it, the stand-in does not show the fault")
         else:
             print("  ok: as SDL had it, that frame is lost (FreeCiv's menu, drawn once)")
+    with open(PATCH_LAST) as f:
+        changed = files(f.read())
+    if "    KMSDRM_RotatorPump(_this);" not in changed.get(KMS + "SDL_kmsdrmevents.c", ([], []))[0]:
+        fail("the look at the events does not show a turned panel's held frame")
+    added = "\n".join(changed.get(KMS + "SDL_kmsdrmrotate.c", ([], []))[0]) + "\n"
+    m = re.search(r"^void KMSDRM_RotatorPump\(.*?^\}\n", added, re.M | re.S)
+    if not m:
+        fail("no KMSDRM_RotatorPump in SDL_kmsdrmrotate.c")
+    else:
+        status, said = run(m.group(0), LAST)
+        if status:
+            fail("KMSDRM_RotatorPump: " + (said or "exit %d" % status))
+        else:
+            print("  ok: a turned panel's last frame goes out at the next look at the events")
     n = 0
     for name, parts in images():
         conf = ""
