@@ -165,16 +165,16 @@ static void carries(void)
 
 	OK(meshline_read(UP PC "]}", &s), "a status");
 	OK(meshrule_carries(&s, true, "100.88.14.3"), "a device's address");
-	OK(meshrule_carries(&s, true, "den-pc") && meshrule_carries(&s, true, "DEN-PC") && meshrule_carries(&s, true, "den-pc.nord"),
-	   "a device's name");
+	/* The system's name server knows none of these names: another machine
+	 * could answer to one */
+	OK(!meshrule_carries(&s, true, "den-pc") && !meshrule_carries(&s, true, "den-pc.nord"), "a device's name");
 	OK(!meshrule_carries(&s, true, "192.168.1.4"), "a home's address");
 	OK(!meshrule_carries(&s, true, "100.99.0.1"), "an address of no device");
-	OK(!meshrule_carries(&s, true, "100.88.14.30") && !meshrule_carries(&s, true, "den-pc.example.com") &&
-	   !meshrule_carries(&s, true, "den"), "one that only begins as a device's");
+	OK(!meshrule_carries(&s, true, "100.88.14.30") && !meshrule_carries(&s, true, "100.88.14"), "one that only begins as a device's");
 	OK(!meshrule_carries(&s, true, "") && !meshrule_carries(&s, true, NULL), "nothing");
 	OK(!meshrule_carries(&s, false, "100.88.14.3"), "carried while down");
 	s.dev[0].name[0] = s.dev[0].addr[0] = '\0';
-	OK(!meshrule_carries(&s, true, "") && !meshrule_carries(&s, true, ".nord"), "a device with no name");
+	OK(!meshrule_carries(&s, true, ""), "a device with no address");
 	s.state = MS_KNOWN_ONLY;
 	snprintf(s.dev[0].addr, sizeof s.dev[0].addr, "100.88.14.3");
 	OK(meshrule_carries(&s, true, "100.88.14.3"), "a known device after the sign-in ended");

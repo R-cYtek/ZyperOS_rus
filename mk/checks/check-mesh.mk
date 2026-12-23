@@ -7,7 +7,7 @@ CHECKS += check-mesh
 #| runs) and the row's words for each; its status lines read (one cut anywhere, or of another shape,
 #| leaves the last one; more devices than the page keeps, a long name cut between letters); a token as
 #| a copy brings it (spaces, line ends, capitals) and what is none; which hosts the private network
-#| carries (a listed device's address or name while it is up, never a home's address); and the program
+#| carries (a listed device's address while it is up, never a name or a home's address); and the program
 #| and the kernel's tunnel (`CONFIG_TUN`) in every image a release builds whose handheld has a way to
 #| a network (`tools/mesh-image-check.py`)
 

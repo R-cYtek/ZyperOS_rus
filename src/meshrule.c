@@ -2,7 +2,6 @@
 /* When Private Network's program runs, and what its row says (src/meshrule.h) */
 #include <stdio.h>
 #include <string.h>
-#include <strings.h>
 
 #include "i18n.h"
 #include "meshrule.h"
@@ -96,15 +95,8 @@ bool meshrule_token(const char *text, char *out, size_t n)
 
 bool meshrule_carries(const mesh_status *s, bool up, const char *host)
 {
-	size_t len;
-
 	if (!up || !host || !*host || (s->state != MS_UP && s->state != MS_KNOWN_ONLY)) return false;
-	for (int i = 0; i < s->ndev; i++) {
-		const mesh_device *d = &s->dev[i];
-
-		if (d->addr[0] && !strcmp(host, d->addr)) return true;
-		len = strlen(d->name);
-		if (len && !strncasecmp(host, d->name, len) && (!host[len] || !strcasecmp(host + len, ".nord"))) return true;
-	}
+	for (int i = 0; i < s->ndev; i++)
+		if (!strcmp(host, s->dev[i].addr)) return true;
 	return false;
 }

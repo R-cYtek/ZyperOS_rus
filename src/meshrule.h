@@ -56,10 +56,11 @@ void meshrule_value(mesh_run r, const mesh_status *s, char *out, size_t n);
 bool meshrule_token(const char *text, char *out, size_t n);
 
 /* Whether what is sent to host goes over the private network, and so
- * encrypted to that device alone: host is the address or the name of one of
- * the player's devices, and the network is up. Another address of the range
- * is not enough, and a home's own address (192.168.1.4) can be another
- * house's, so neither is ever carried. */
+ * encrypted to that device alone: host is the address of one of the player's
+ * devices, and the network is up. Another address of the range is not
+ * enough, a home's own address (192.168.1.4) can be another house's, and a
+ * device's name goes to the system's name server, which knows none of them
+ * and may answer with another machine: none of those is ever carried. */
 bool meshrule_carries(const mesh_status *s, bool up, const char *host);
 
 #endif
