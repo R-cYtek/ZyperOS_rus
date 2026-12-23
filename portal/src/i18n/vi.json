@@ -1501,5 +1501,7 @@
   "other": "{n} lượt gọi, lượt cuối {age} trước"
  },
  "a step was refused": "một bước bị từ chối",
- "a step was refused: {what}": "một bước bị từ chối: {what}"
+ "a step was refused: {what}": "một bước bị từ chối: {what}",
+ "In main": "Đã vào main",
+ "{built} of {total} built": "Đã làm xong {built} trên {total}"
 }

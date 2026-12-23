@@ -1501,5 +1501,7 @@
   "other": "{n} 次调用，最近一次在{age}前"
  },
  "a step was refused": "有一步被拒绝",
- "a step was refused: {what}": "有一步被拒绝：{what}"
+ "a step was refused: {what}": "有一步被拒绝：{what}",
+ "In main": "已进入 main",
+ "{built} of {total} built": "{total} 项中已完成 {built} 项"
 }

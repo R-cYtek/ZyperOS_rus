@@ -3,7 +3,7 @@
 import { listRequests, requestById, VOTES } from "../db.js";
 import { canSee, handhelds, TEST_VERSION } from "../requests.js";
 import { readsLogs, logLinks } from "../media.js";
-import { planVersion } from "../plans.js";
+import { planVersion, versionItems, builtOf, newestFinal, cmpVersion } from "../plans.js";
 import { STATUS } from "../pages/parts.js";
 import { WRITES } from "./writes.js";
 import { ALARM_TOOLS } from "./alarms.js";
@@ -127,14 +127,14 @@ const READS = [
       return { since: new Date(since).toISOString(), items, note: items.length ? NOTE : "Nothing new." };
     } },
   { name: "version", title: "What is planned for a version", scope: "read",
-    description: "Everything planned for one version (for example 1.1.3), by status, and what came in it once it is out.",
+    description: "Everything planned for one version (for example 1.1.3), and what came in it once it is out. Before that: built, of total, as the version's page counts them (an item whose fix is merged with no linked pull request still open, or that is ready to test or released), and in_main, the items whose work is in main and in no build yet. New posts are listed and not counted.",
     input: { type: "object", properties: { version: { type: "string" } }, required: ["version"], additionalProperties: false },
     async run({ env, person, args }) {
       const v = planVersion(args.version);
       if (!v) return { error: "Not a version. Type it as 1.1.3." };
-      const shown = person ? "('new', 'accepted', 'progress', 'ready', 'released')" : "('accepted', 'progress', 'ready', 'released')";
-      const rows = (await env.DB.prepare(`SELECT r.*, ${VOTES} AS votes FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC LIMIT 200`).bind(v, v).all()).results;
-      return { version: v, items: rows.map(r => item(env, r)), done: rows.filter(r => r.status === "released").length };
+      const rows = await versionItems(env, v, person), fin = await newestFinal(env), out = !!fin && cmpVersion(fin, v) >= 0, { built, total, main } = builtOf(rows);
+      return { version: v, out, items: rows.slice(0, 200).map(r => item(env, r)), done: rows.filter(r => r.status === "released").length,
+        ...(out ? {} : { built, total, in_main: main.map(r => ({ id: r.id, title: r.title, url: link(env, r.id) })) }) };
     } },
   { name: "test_run", title: "An rc's tests", scope: "read",
     description: "An rc's tests (number, title, text, handhelds) and how many answers each has on each handheld.",
