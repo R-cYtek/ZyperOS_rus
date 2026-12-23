@@ -8,7 +8,10 @@
 # Without SECCOMP and SECCOMP_FILTER the kernel refuses the filter ("Invalid
 # argument") and the app does not start. Its pack is one squashfs file on
 # the card, compressed with xz, mounted through a loop device on a small
-# tmpfs: BLK_DEV_LOOP, SQUASHFS, SQUASHFS_XZ, TMPFS.
+# tmpfs: BLK_DEV_LOOP, SQUASHFS, SQUASHFS_XZ, TMPFS. And an app the player
+# gave the internet makes its socket with no capability and no group, which
+# ANDROID_PARANOID_NETWORK refuses ("Permission denied"): said to be off, as
+# TrimUI's Linux 4.9 has it on where a config says nothing.
 #
 # Every handheld in config/handhelds whose image's flavor says SOC=a133,
 # whether its system starts apps yet or not: a kernel is the part that cannot
@@ -16,8 +19,8 @@
 # began from, have the filter off. Each option set in so many words, as
 # check-portkernel reads them (tools/kernelcfg.sh). Then the same kernels as
 # they were before the filter (the Brick's patches before 0067, the Smart
-# Pro's own before 0014) fail on the filter and squashfs's xz, and on nothing
-# else.
+# Pro's own before 0014) fail on the filter, squashfs's xz and Android's
+# rule, and as they were before the last (0068, 0015) on that rule alone.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 PLASTRON_BOARDS=plastron/buildroot/board
@@ -30,8 +33,18 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 
 NEEDS="SECCOMP SECCOMP_FILTER BLK_DEV_LOOP SQUASHFS SQUASHFS_XZ TMPFS"
+OFF=ANDROID_PARANOID_NETWORK
 
-echo "each A133 handheld's kernel holds an app's box and mounts its pack ($NEEDS)"
+# lacks CONFIGS...: what of NEEDS is not on, and OFF where it is not said to
+# be off, each after a space
+lacks() {
+	# shellcheck disable=SC2086 # NEEDS one option a word
+	kernel_unset $NEEDS -- "$@"
+	[ "$(cat "$@" | grep -E "^(CONFIG_$OFF=|# CONFIG_$OFF is not set)" | tail -n 1)" = "# CONFIG_$OFF is not set" ] ||
+		printf ' %s' "$OFF=n"
+}
+
+echo "each A133 handheld's kernel holds an app's box and mounts its pack ($NEEDS, no $OFF)"
 seen=0
 for name in $(kernel_handhelds); do
 	fl=$(flavor_of_device "$(handheld_image "$name")")
@@ -41,32 +54,33 @@ for name in $(kernel_handhelds); do
 		bad "$name: $KWHY"
 		continue
 	fi
-	# shellcheck disable=SC2086 # NEEDS one option a word; paths of plastron's, no spaces
-	miss=$(kernel_unset $NEEDS -- $KCFG)
+	# shellcheck disable=SC2086 # paths of plastron's, no spaces
+	miss=$(lacks $KCFG)
 	if [ -z "$miss" ]; then
-		ok "$name's kernel ($KWHAT) has the system call filter, loop devices and squashfs with xz"
+		ok "$name's kernel ($KWHAT) has the system call filter, loop devices, squashfs with xz and internet sockets for an app"
 	else
 		bad "$name's kernel ($KWHAT) lacks:$miss"
 	fi
 done
 [ "$seen" -gt 0 ] || bad "no handheld in config/handhelds has an image with SOC=a133: this check read no kernel"
 
-# before BOARD PATCH: that board's A133 kernel as it was before PATCH
+# before BOARD PATCH LACKS: that board's A133 kernel as it was before PATCH
 before() {
-	if f=$(kernel_a133 "$1" "$T/before-$1" "$2"); then
-		# shellcheck disable=SC2086
-		miss=$(kernel_unset $NEEDS -- "$f")
-		if [ "$miss" = " SECCOMP SECCOMP_FILTER SQUASHFS_XZ" ]; then
-			ok "$1's kernel before its patch ${2%-} fails on the filter and squashfs's xz"
+	if f=$(kernel_a133 "$1" "$T/before-$1-$2" "$2"); then
+		miss=$(lacks "$f")
+		if [ "$miss" = "$3" ]; then
+			ok "$1's kernel before its patch ${2%-} fails on$3"
 		else
-			bad "$1's kernel before its patch ${2%-} lacks '$miss', not ' SECCOMP SECCOMP_FILTER SQUASHFS_XZ'"
+			bad "$1's kernel before its patch ${2%-} lacks '$miss', not '$3'"
 		fi
 	else
 		bad "$1's kernel patches before ${2%-} do not apply"
 	fi
 }
-before brick 0067-
-before smartpro 0014-
+before brick 0067- " SECCOMP SECCOMP_FILTER SQUASHFS_XZ $OFF=n"
+before brick 0068- " $OFF=n"
+before smartpro 0014- " SECCOMP SECCOMP_FILTER SQUASHFS_XZ $OFF=n"
+before smartpro 0015- " $OFF=n"
 
 echo "appkernel: $fails failed"
 [ "$fails" = 0 ]
