@@ -10,6 +10,8 @@ this script reads it and sends it, once a minute.
 
     python3 tools/board-report.py --print       show the report, send nothing
     python3 tools/board-report.py               send it once
+    python3 tools/board-report.py --kick        send it now, for something that
+                                                just changed (see below)
     python3 tools/board-report.py --install     run it each minute (launchd)
     python3 tools/board-report.py --uninstall   stop that
     python3 tools/board-report.py --self-test   check the script itself
@@ -122,6 +124,13 @@ state files with all that it started, or, for what no session started, a
 program by its name alone, with its memory. The load and the number of cores
 are sent with the gauges.
 
+--kick is for what changes between two minutes: the build queue's script calls
+it when a job starts or ends, and tools/session-state.py when a session begins
+to wait for a person. It does nothing when a report was sent in the last 10
+seconds, so a burst of changes is one report. No two reports are sent at once,
+of either kind: the one that comes second does nothing. When and by whom is in
+the lock file beside the cache.
+
 A job's name is the work folder it runs in (a folder listed in "unnamed", the
 main checkout, gives none). Of its command only the safe words are sent: the
 program, a script's name, make's targets and the settings named in
@@ -157,6 +166,7 @@ It is replaced whole in the same way, and is empty when nothing goes first.
 import argparse
 import ast
 import datetime
+import fcntl
 import json
 import os
 import plistlib
@@ -197,6 +207,7 @@ SESSION_FILE = re.compile(r"[A-Za-z0-9_-]{8,80}\.json$")
 DEVICE_USE = "~/Library/Caches/ZyperOS/devices/use.tsv"
 USE_NOW, USE_SAID, USE_LINES, USE_KEPT, MAX_USES = 600, 86400, 5000, 4000, 8
 HOST_EVERY, HOST_AGAIN = 60, 300
+KICK_EVERY = 10
 MAX_LANES, MAX_USAGE, USAGE_FROM = 8, 6, 5
 LIVE_STATES = ("working", "waits", "idle")
 LIVE_WHY = ("turn", "question", "permission", "form", "answer", "turn_end", "start", "error")
@@ -1289,6 +1300,31 @@ def first_line(e):
     return "\t".join(n + [e["why"]]) + "\n"
 
 
+def turn(conf, kick, now=None):
+    """The lock file, held, when a report may be sent now, else None. It holds
+    when the last one began, so one that fails is not tried at each change"""
+    file = os.path.splitext(path(conf.get("cache", CACHE)))[0] + ".lock"
+    os.makedirs(os.path.dirname(file), exist_ok=True)
+    h = open(file, "a+", encoding="utf-8")
+    try:
+        fcntl.flock(h, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        h.close()
+        return None
+    now = now or time.time()
+    h.seek(0)
+    last = h.read().strip()
+    # A time ahead of the clock (it was set back) holds nothing up
+    if kick and re.match(r"\d{1,12}$", last) and 0 <= now - int(last) < KICK_EVERY:
+        h.close()
+        return None
+    h.seek(0)
+    h.truncate()
+    h.write("%d\n" % now)
+    h.flush()
+    return h
+
+
 def agent(config_file):
     copy = path(HOME_COPY)
     return os.path.expanduser("~/Library/LaunchAgents/%s.plist" % LABEL), copy, {
@@ -1527,6 +1563,21 @@ def self_test():
             ("a train on hold says its hold, and nothing else holds it", held[1]["waiting"][0].get("held_until") == "2026-12-23T02:00:00Z" and "held_by" not in held[1]["waiting"][0]),
             ("an order that is late, failed, empty, not whole or not there leaves the places of the names", all(o == plain for o in broken) and [w["place"] for w in plain[0]["waiting"]] == [1, 2, 3]),
         ]
+        # One report at a time, and a kick only 10 seconds after the last one
+        first = turn(conf, False, 1000)
+        ok.append(("while a report is sent, no other is, of either kind", first is not None and turn(conf, False, 1100) is None and turn(conf, True, 1100) is None))
+        first.close()
+        soon, later = turn(conf, True, 1000 + KICK_EVERY - 1), turn(conf, True, 1000 + KICK_EVERY)
+        ok.append(("a kick does nothing for 10 seconds after a report began, then sends", soon is None and later is not None))
+        later.close()
+        minute, back = turn(conf, False, 1012), None
+        if minute:
+            minute.close()
+            back = turn(conf, True, 500)
+        ok.append(("each minute's own report does not wait for a kick, and a clock set back holds nothing up", minute is not None and back is not None))
+        if back:
+            back.close()
+        ok.append(("the lock file is beside the cache", os.path.exists(os.path.join(d, "cache.lock"))))
         kept, alarms = os.path.join(d, "alarms.json"), [{"key": "held", "level": "bad", "on": True, "since": 1, "taken_client": None}]
         tsv = os.path.join(d, "queue-first.tsv")
         ok.append(("reading the queues writes no alarms and no work that goes first", not os.path.exists(kept) and not os.path.exists(tsv)))
@@ -1805,6 +1856,7 @@ def main():
     ap = argparse.ArgumentParser(description="This machine's queues, for the ZyperOS Board's Control Room.")
     ap.add_argument("--config", default=CONFIG, help="the config file (default %s)" % CONFIG)
     ap.add_argument("--print", action="store_true", dest="show", help="show the report and send nothing")
+    ap.add_argument("--kick", action="store_true", help="send it now, unless one was sent in the last %d seconds or is being sent" % KICK_EVERY)
     ap.add_argument("--install", action="store_true", help="run it each minute with launchd (with --print: show the agent, change nothing)")
     ap.add_argument("--uninstall", action="store_true", help="remove the launchd agent")
     ap.add_argument("--self-test", action="store_true", help="check the script itself, on folders of its own")
@@ -1823,10 +1875,14 @@ def main():
         sys.exit("board-report: no config at %s. This file's first lines say what goes in it." % config_file)
     except ValueError as e:
         sys.exit("board-report: %s is not JSON: %s" % (config_file, e))
-    body = report(conf)
     if a.show:
-        print(json.dumps(body, indent=1))
+        print(json.dumps(report(conf), indent=1))
         return 0
+    held = turn(conf, a.kick)
+    if not held:
+        return 0
+    # Held until this ends: the system lets go of the lock with the process
+    body = report(conf)
     answer = send(conf, body)
     if not isinstance(answer, dict) or answer.get("ok") is not True:
         return 1
