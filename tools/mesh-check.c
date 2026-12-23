@@ -9,6 +9,8 @@
  *   - a status line read, and one that is cut, of another shape or too long;
  *   - a token as a copy brings it, and what is none;
  *   - which hosts the private network carries;
+ *   - its interface, up through a lost Wi-Fi and a game, is no way to the
+ *     internet, and is the one its program makes;
  *   - the log line of a File Transfer connection, and on Linux its numbers.
  *
  *   build-native/mesh-check */
@@ -16,6 +18,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 
@@ -24,6 +28,7 @@
 #include "../src/meshrule.h"
 #include "../src/meshseal.h"
 #include "../src/meshspeed.h"
+#include "../src/net.h"
 
 static int fails;
 
@@ -52,6 +57,37 @@ static void runs(void)
 	f = GOOD; f.battery = 5;                     OK(meshrule_run(&f) == MR_RUN, "5%% runs");
 	f = GOOD; f.battery = 4; f.charging = true;  OK(meshrule_run(&f) == MR_RUN, "4%% on the charger runs");
 	f = GOOD; f.battery = -1;                    OK(meshrule_run(&f) == MR_RUN, "an unknown battery runs");
+}
+
+/* The private network's interface stays up while its program is stopped */
+static void online(void)
+{
+	struct sockaddr_in v4 = { .sin_family = AF_INET };
+	struct sockaddr_in6 v6 = { .sin6_family = AF_INET6 };
+	struct ifaddrs wlan = { .ifa_name = (char *)"wlan0", .ifa_flags = IFF_UP, .ifa_addr = (struct sockaddr *)&v4 };
+	struct ifaddrs mesh = { .ifa_name = (char *)MESH_IF, .ifa_flags = IFF_UP, .ifa_addr = (struct sockaddr *)&v4 };
+	struct ifaddrs lo = { .ifa_next = &mesh, .ifa_name = (char *)"lo", .ifa_flags = IFF_UP | IFF_LOOPBACK,
+	                      .ifa_addr = (struct sockaddr *)&v4 };
+	char text[8192] = "";
+	FILE *f = fopen("meshnet/tunnel.rs", "r");
+
+	OK(!net_way_up(NULL), "no interface");
+	OK(!net_way_up(&lo), "the private network alone is no way out");
+	mesh.ifa_next = &wlan;
+	OK(net_way_up(&lo), "Wi-Fi beside the private network");
+	wlan.ifa_addr = (struct sockaddr *)&v6;
+	OK(!net_way_up(&lo), "Wi-Fi with no address yet");
+	wlan.ifa_addr = NULL;
+	OK(!net_way_up(&lo), "Wi-Fi with none at all");
+	wlan.ifa_addr = (struct sockaddr *)&v4;
+	wlan.ifa_flags = 0;
+	OK(!net_way_up(&lo), "Wi-Fi that is down");
+
+	if (f) {
+		text[fread(text, 1, sizeof text - 1, f)] = '\0';
+		fclose(f);
+	}
+	OK(strstr(text, "const NAME: &str = \"" MESH_IF "\";"), "meshnet/tunnel.rs makes another interface than " MESH_IF);
 }
 
 static void clashes(void)
@@ -333,6 +369,7 @@ int main(void)
 	seals();
 	runs();
 	clashes();
+	online();
 	words();
 	marks();
 	lines();

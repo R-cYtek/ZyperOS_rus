@@ -11,7 +11,7 @@
  * charger under MESHRULE_MIN_BATTERY, while Getting hot shows and with no
  * network, and never runs on a Wi-Fi whose own addresses are the ones every
  * such network uses (100.64.0.0/10: some phones' tethering and some hotels):
- * two networks with one range, and the handheld could reach neither.
+ * two networks with one range, and an address could be a device of either.
  *
  * No SDL and no system calls: tools/mesh-check.c holds it. */
 
@@ -22,6 +22,11 @@
 #include "meshline.h"
 
 #define MESHRULE_MIN_BATTERY 5
+
+/* The interface both programs make (tools/mesh-check.c). It is up from a
+ * sign-in until the program ends, stopped ones too: that it is there says
+ * nothing about a network. */
+#define MESH_IF "mesh0"
 
 typedef enum {
 	MR_NO_ENGINE,    /* this image has no such program: no row at all */
