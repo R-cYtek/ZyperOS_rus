@@ -24,6 +24,42 @@ describe("the page script's helpers", () => {
   });
 });
 
+describe("clock times", () => {
+  const at = "2026-01-05T01:07:00.000Z", today = new Date("2026-12-22T12:00:00Z");
+  const tag = (o = {}) => ({ textContent: "5 Jan, 01:07 UTC", title: "", getAttribute: () => at, ...o });
+  it("are the reader's own, in the page's language, with the zone's short name", () => {
+    expect(ZB.localTime(at, "en", "America/Sao_Paulo", today)).toBe("4 Jan, 22:07 GMT-3");
+    expect(ZB.localTime(at, "de", "America/Sao_Paulo", today)).toMatch(/^4\. Jan.*22:07 GMT-3$/);
+    expect(ZB.localTime(at, "ja", "Asia/Tokyo", today)).toMatch(/1月5日 10:07/);
+    // Another year is said, by the reader's own calendar
+    expect(ZB.localTime(at, "en", "UTC", new Date("2027-01-01T00:00:00Z"))).toBe("5 Jan 2026, 01:07 UTC");
+    expect(ZB.localTime("2026-01-01T01:00:00Z", "en", "America/Sao_Paulo", new Date("2026-06-01T00:00:00Z"))).toMatch(/^31 Dec 2025, 22:00/);
+    expect(ZB.localTime("soon")).toBe("");
+    expect(ZB.localTime(at, "en", "Nowhere/Here")).toBe("");
+  });
+  it("are written over the server's, which stays on the title, once, and only where a clock time is", () => {
+    const a = tag(), asked = [], root = { querySelectorAll: q => { asked.push(q); return [a]; } };
+    ZB.clocks(root, "en", "America/Sao_Paulo");
+    expect(a.title).toBe("5 Jan, 01:07 UTC");
+    expect(a.textContent).toMatch(/^4 Jan.*22:07 GMT-3$/);
+    ZB.clocks(root, "en", "Asia/Tokyo");
+    expect(a.title).toBe("5 Jan, 01:07 UTC");
+    expect(a.textContent).toMatch(/GMT-3$/);
+    // An age has no mark, so it is never asked for
+    expect(asked[0]).toBe("time[data-clock]");
+    const bad = tag({ getAttribute: () => "?" });
+    ZB.clocks({ querySelectorAll: () => [bad] });
+    expect(bad).toMatchObject({ textContent: "5 Jan, 01:07 UTC", title: "" });
+  });
+  it("carry the mark on a page, and an age does not", async () => {
+    const [c] = await signedIn("tarik", { github: "tarikbc", maint: true }), id = await request({ status: "accepted" });
+    expect(await (await call(`/board/${id}`)).text()).toMatch(/<time datetime="[^"]+Z" data-clock>[^<]+ UTC<\/time>/);
+    const log = (await (await call("/board/control-room", { cookie: c })).text()).split('<ol class="log">')[1].split("</ol>")[0];
+    expect(log).toMatch(/<time datetime="[^"]+">/);
+    expect(log).not.toContain("data-clock");
+  });
+});
+
 beforeEach(wipe);
 const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
 

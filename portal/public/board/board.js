@@ -54,6 +54,25 @@
     // browser cannot make them smaller, and only an MP4 or MOV the Board takes
     isVideoFile(f) { return !!f && typeof f === "object" && (/^video\//.test(f.type || "") || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name || "")); },
     asIs(f) { return f.size <= 25 * 1024 * 1024 && (/^video\/(mp4|quicktime)$/.test(f.type || "") || /\.(mp4|m4v|mov)$/i.test(f.name || "")); },
+    // A clock time in the reader's own time zone, as src/when.js writes it in
+    // UTC, with the zone's short name; "" when the browser cannot
+    localTime(iso, lang = LANG, zone, today = new Date()) {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      const say = o => new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang, { timeZone: zone, ...o });
+      try {
+        const year = say({ year: "numeric" }), other = year.format(d) !== year.format(today);
+        return say({ day: "numeric", month: "short", ...(other ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(d);
+      } catch { return ""; }
+    },
+    // Each clock time of a page, or of a part put in it later: the reader's
+    // time in the text, the UTC one on its title
+    clocks(root, lang, zone) {
+      for (const el of root.querySelectorAll("time[data-clock]")) {
+        const own = !el.title && ZB.localTime(el.getAttribute("datetime"), lang, zone);
+        if (own) { el.title = el.textContent; el.textContent = own; }
+      }
+    },
     videoSize(w, h) {
       const s = Math.min(1, 1280 / Math.max(w, h)), even = n => Math.max(2, Math.floor(n * s / 2) * 2);
       return [even(w), even(h)];
@@ -62,6 +81,7 @@
   ZB.T = T;
   globalThis.ZB = ZB;
   if (typeof document === "undefined") return;
+  ZB.clocks(document);
 
   const store = (() => { try { return window.localStorage; } catch { return null; } })();
   const flags = (() => { try { return window.sessionStorage; } catch { return null; } })();
@@ -588,6 +608,7 @@
         if (!next) return stale();
         const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close]") : null;
         cr.innerHTML = next.innerHTML;
+        ZB.clocks(cr);
         show(open);
         const again = had && (had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
         if (again) again.focus({ preventScroll: true });
