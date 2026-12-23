@@ -75,4 +75,5 @@ The Board is also an MCP server. A coding tool that speaks MCP can search the it
 
 - [Contributing to ZyperOS](../../CONTRIBUTING.md): the rule of the root cause, and what a pull request needs.
 - [The checks](../reference/checks.md): which checks read what you changed.
+- [From merge to release](merge-to-release.md): what happens after your pull request is ready.
 - [Where to ask](ask.md): when you are stuck.
