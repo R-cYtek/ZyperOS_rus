@@ -621,8 +621,9 @@ Game take a game's buttons with them.
 
 **The d-pad as the stick.** The Pixel 2 has no analog stick, and some games
 need one. **D-pad as Stick**, On or Off for each game, makes the d-pad the
-left stick in Nintendo 64 games (On to start with), Dreamcast, PlayStation and
-PSP games. In a Nintendo 64 or Dreamcast game, SELECT then the d-pad is the
+left stick in Nintendo 64 games (On to start with, but Off in the three that are
+played with the d-pad alone: Kirby 64, Mischief Makers and Tetrisphere),
+Dreamcast, PlayStation and PSP games. In a Nintendo 64 or Dreamcast game, SELECT then the d-pad is the
 system's own d-pad (the tab's SELECT row says "C buttons" or "Held: D-pad"). On
 the PSP, R2 in the game turns it on and off, and the row agrees. A
 PlayStation game moves with the stick only in the pad's analog mode, which many
