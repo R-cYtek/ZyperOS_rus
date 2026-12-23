@@ -546,6 +546,38 @@ kbd {
  * that play again by themselves */
 .game:not([data-state="playing"]) .pad { opacity: 0.4; }
 
+/* ---- a state that takes the whole page -------------------------------- */
+
+/* The game is full, the host stopped Player 2, the game ended: nothing on
+ * the pad would do anything, so it goes, and Zyper says what is so */
+.game.whole > :not(.full) { visibility: hidden; }
+.full {
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding: 24px var(--gut);
+	text-align: center;
+	z-index: 4;
+}
+.full .in {
+	display: grid;
+	justify-items: center;
+	gap: 6px;
+	max-width: 420px;
+}
+/* Zyper at rest breathes (DESIGN.md 10) */
+.full .zy {
+	width: 90px;
+	height: 87px;
+	margin-bottom: 10px;
+	image-rendering: pixelated;
+	transform-origin: 50% 100%;
+	animation: breathe var(--t-zyper-breathe) var(--ease-turn) infinite;
+}
+@keyframes breathe { 50% { transform: scale(1.03, 0.97); } }
+.full h1 { margin: 0; font-size: var(--fs-title); font-weight: 600; }
+.full p { margin: 0; color: var(--text-soft); }
+
 /* ---- Picture off ------------------------------------------------------ */
 
 /* The pad alone (pad.js's layout gives it the room) */

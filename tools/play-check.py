@@ -1385,6 +1385,8 @@ def page_root(root):
         shutil.copytree(play, root / 'play')
     else:
         (root / 'play').mkdir(parents=True)
+    # Zyper, which mk/payload.sh puts beside the page for its whole-page states
+    shutil.copyfile(ROOT / 'res/web/zyper.svg', root / 'play' / 'zyper.svg')
     shutil.copytree(ROOT / 'res/web/i18n', root / 'i18n')
 
 

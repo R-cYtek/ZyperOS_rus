@@ -96,6 +96,14 @@ function show(s, player) {
 		: s === 'ended' ? t('play.state.ended')
 		: t('play.state.connecting');
 	$('state').textContent = text;
+	/* A state the friend can do nothing in takes the whole page */
+	const line = s === 'full' ? t('play.state.full_sub')
+		: s === 'stopped' ? t('play.state.stopped_sub')
+		: s === 'ended' ? t('play.state.ended_sub') : '';
+	game.classList.toggle('whole', line !== '');
+	$('full').hidden = line === '';
+	if (line && $('fulltitle').textContent !== text) $('fulltitle').textContent = text;
+	if (line && $('fullline').textContent !== line) $('fullline').textContent = line;
 	document.title = s === 'playing' ? text : t('play.name');
 }
 

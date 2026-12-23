@@ -48,6 +48,16 @@
       <i data-dir="up"></i><i data-dir="left"></i><i class="hub"></i><i data-dir="right"></i><i data-dir="down"></i>
     </div>
   </div>
+  <!-- A state in which the friend can do nothing takes the whole page: the
+       game is full, the host stopped Player 2, the game ended. Zyper, the
+       state's words and one line under them, read out when they change. -->
+  <section id="full" class="full" hidden>
+    <div class="in" role="status">
+      <img class="zy" src="zyper.svg" alt="" width="90" height="87">
+      <h1 id="fulltitle"></h1>
+      <p id="fullline"></p>
+    </div>
+  </section>
   <!-- The screen's safe area, read by play.js from this one's padding -->
   <i id="safe" class="safe" aria-hidden="true"></i>
 </main>
