@@ -234,8 +234,20 @@ int sshlink_keys(const char *keydir)
 #define RUN_HOME     RUN_DIR "/home"
 #define RUN_SSH      RUN_HOME "/.ssh"
 #define HOST_KEY     "dropbear_ed25519_host_key"
-#define RUN_NS       "/tmp/zyperos-ssh.ns"   /* outside RUN_DIR: see learn_ns */
+#define RUN_NS       run_ns()               /* outside RUN_DIR: see learn_ns */
 #define SHADOW_MAX   8192
+
+/* A check's launchers have a file of their own (tools/cli-check.py), as every
+ * launcher on a computer shares its /tmp */
+static const char *run_ns(void)
+{
+#ifdef ZYPEROS_DESK
+	const char *at = getenv("ZYPEROS_DESK_SSH_NS");
+
+	if (at && at[0]) return at;
+#endif
+	return "/tmp/zyperos-ssh.ns";
+}
 
 typedef enum { ST_OFF, ST_ON, ST_DEV, ST_LOCKED, ST_FAILED, ST_RADIO, ST_NOKEY } ssh_state;
 

@@ -4515,6 +4515,11 @@ check-homesys-groups: native
 check-homesys-setup: native
 	@python3 tools/homesys-setup-check.py
 
+# What a command line typed over SSH does, and ends (tools/cli-check.py)
+.PHONY: check-cli
+check-cli: native
+	@python3 tools/cli-check.py build-native/zyperos
+
 # A program of its own (your PICO-8 and Splore, OpenBOR, a port) reaches
 # Recents and Played (src/stats.h): the session the launcher hands over with
 # it, closed by launch.sh's --port-played as it ends, POWER too; and Recents
