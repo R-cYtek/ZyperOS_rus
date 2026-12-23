@@ -115,8 +115,9 @@ reported. What each part reads:
            most. Who uses it comes from "use", the lines that
            tools/device-use writes for each ssh or scp
            (~/Library/Caches/ZyperOS/devices/use.tsv when it is not there):
-           the sessions of the last 10 minutes, how often each, and the last
-           use of the last day. A name with no handheld is said to be not
+           the sessions of the last 10 minutes, how often each with its first
+           and its last call in them (so that two that took turns are told from
+           two at once), and the last use of the last day. A name with no handheld is said to be not
            connected. No address is sent. A handheld that has a lock too is
            one lane, by its name.
 
@@ -1134,7 +1135,7 @@ def collect_devices(conf, now):
         said = sorted(f["uses"], key=lambda u: u["at"])
         for u in said:
             if now - u["at"] <= USE_NOW:
-                one = by.setdefault(u["host"] or u["session"], {"n": 0})
+                one = by.setdefault(u["host"] or u["session"], {"n": 0, "first": iso_utc(u["at"])})
                 one.update(session=u["session"], host=u["host"], folder=u["folder"], n=one["n"] + 1, last=iso_utc(u["at"]))
         now_by = sorted(by.values(), key=lambda u: u["last"], reverse=True)[:MAX_USES] if f["up"] else []
         last = {k: said[-1][k] for k in ("session", "host", "folder")} if said else None
@@ -1744,10 +1745,15 @@ def self_test():
             ok += [("a handheld whose name is not read yet is one on a cable", [(l["name"], l["connected"]) for l in first] == [("GKD Pixel 2", True), ("R36S", False), ("TrimUI Brick", False), ("Handheld", True)]),
                    ("one name is asked a minute, once for each handheld, and never again while it is there", len(calls()) == 2 and n == 2 and [l["connected"] for l in second] == [True, False, False, True] and [l["connected"] for l in third] == [True, True, False] == [l["connected"] for l in again]),
                    ("the call says it is the reporter's own", all(c.startswith("reporter ") and "BatchMode=yes" in c and "/keys/one" in c for c in calls())),
-                   ("who used it in the last 10 minutes: each session with how often and when, the last first", px["uses"] == [{"n": 1, "session": "two-session", "host": "", "folder": "ab x", "last": iso(30)}, {"n": 2, "session": "one-again", "host": "local_1", "folder": "my-fix", "last": iso(60)}] and px["free"] == 0),
+                   ("who used it in the last 10 minutes: each session with how often and when, the last first", px["uses"] == [{"n": 1, "session": "two-session", "host": "", "folder": "ab x", "first": iso(30), "last": iso(30)}, {"n": 2, "session": "one-again", "host": "local_1", "folder": "my-fix", "first": iso(500), "last": iso(60)}] and px["free"] == 0),
                    ("its last use is of the last day, with no use now it is free", px["last_use"] == {"session": "two-session", "host": "", "folder": "ab x", "at": iso(30)} and by["R36S"]["uses"] == [] and by["R36S"]["free"] == 1 and by["R36S"]["last_use"] == {"session": "", "host": "", "folder": "home", "at": iso(7200)}),
                    ("a name with no handheld is not connected, and not free", by["TrimUI Brick"]["connected"] is False and by["TrimUI Brick"]["free"] == 0 and by["TrimUI Brick"]["last_use"] is None),
                    ("no address leaves the machine", "10.42" not in json.dumps(first + third))]
+            # A session's first call is its first in the 10 minutes, not one from before; others between its calls change nothing of it
+            used((900, "10.42.8.5", "one-session", "", "a"), (400, "10.42.8.5", "one-session", "", "a"), (300, "10.42.8.5", "two-session", "", "b"), (200, "10.42.8.5", "one-session", "", "a"), (100, "10.42.8.5", "two-session", "", "b"))
+            both = {u["session"]: (u["first"], u["last"], u["n"]) for u in collect_devices(dev, T + 120)[0]["uses"]}
+            ok.append(("each session's first and last call in the 10 minutes are its own", both == {"one-session": (iso(400), iso(200), 2), "two-session": (iso(300), iso(100), 2)}))
+            used((30, "10.42.8.5", "two-session", "", "a/b; $(x)"))
             # The first handheld starts again with another address, that does not answer at first
             said(cable("10.42.50.2", "10.42.9.2"))
             moved = collect_devices(dev, T + 180)
