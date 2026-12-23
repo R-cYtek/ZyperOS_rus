@@ -451,7 +451,7 @@ def launcher(tmp):
         return p.read_text().rstrip('\n').split('\t') if p.exists() else []
 
     req = asked('PRT', 'PortMaster.sh')
-    check(len(req) == 6 and req[4:] == ['', headset], f'PortMaster\'s request names it, sixth ({req[4:]})')
+    check(len(req) == 7 and req[4:] == ['', '', headset], f'PortMaster\'s request names it, seventh ({req[4:]})')
     req = asked('PICO8', 'celeste.p8')
     check(req[4:] == ['mp4'], f'your PICO-8\'s does not: it is MP4\'s there ({req[4:]})')
     run(env, '--set', 'audioout=speaker')

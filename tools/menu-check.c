@@ -2387,6 +2387,18 @@ static void info_rows(void)
 	ck(n == INFO_FULL - 3, "no art action either");
 	for (i = 0; i < n; i++)
 		ck(strcmp(lbl(&rows[i]), "Cover and Video"), "no Cover and Video row");
+	/* ...and PortMaster on the card: which card it installs ports on, where
+	 * there are two, then its reinstall */
+	gi.can_reinstall = true;
+	gi.pm_cards = true;
+	n = gi_rows(rows, &gi, true);
+	ck(!strcmp(rows[n - 2].label, "Install Ports On") && rows[n - 2].live &&
+	   !strcmp(val(&rows[n - 2]), "System Card"), "Install Ports On, the system card");
+	gi.pm_second = true;
+	n = gi_rows(rows, &gi, true);
+	ck(!strcmp(val(&rows[n - 2]), "Second Card"), "or the second");
+	ck(!strcmp(rows[n - 1].label, "Reinstall PortMaster"), "then Reinstall PortMaster");
+	gi.can_reinstall = gi.pm_cards = gi.pm_second = false;
 	gi.own_art = false;
 	gi.can_delete = true;
 

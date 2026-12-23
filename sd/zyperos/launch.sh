@@ -548,7 +548,14 @@ run_port() {
 	# The folder's copy is put back over the shelf's before each start. And
 	# the start is timed, for the launcher to tell a PortMaster that closed
 	# as it started from one the player closed (pm_failure, src/pminstall.h)
-	local pm_start=
+	#
+	# Its ports on the second card (the request's sixth field, src/card2.h's
+	# card2_pm_dir): PortMaster takes its ports' and their scripts' folder
+	# from HM_PORTS_DIR and HM_SCRIPTS_DIR, in its stable release and since
+	# (its pylibs/harbourmaster/config.py), and keeps itself, its settings
+	# and its runtimes where they are. Only on a card mounted now: a folder
+	# made under the mount with no card in it would be the system's.
+	local pm_start= pm_ports=
 	[ "$HAS_PORTMASTER" = 1 ] &&
 	case $1 in "$ROMS_PATH"/Ports/[Pp][Oo][Rr][Tt][Mm][Aa][Ss][Tt][Ee][Rr].[Ss][Hh])
 		if [ -f "$PORTMASTER/PortMaster.sh" ]; then
@@ -557,6 +564,15 @@ run_port() {
 		fi
 		rm -f /tmp/zyperos_pm_ran
 		pm_start=$(date +%s)
+		case $6 in /mnt/SDCARD2/*)
+			if grep -q ' /mnt/SDCARD2 ' /proc/mounts && mkdir -p "$6"; then
+				pm_ports=$6
+				echo "port: PortMaster's ports in $6" >> "$LOG"
+			else
+				echo "port: no $6 for PortMaster; its ports on the system card" >> "$LOG"
+			fi
+			;;
+		esac
 		;;
 	esac
 	# A standalone emulator's script gets the game as its argument ("run:"
@@ -611,7 +627,7 @@ run_port() {
 		"$ZYPEROS_DIR/zyperos.elf" --mp4-follow >> "$LOG" 2>&1 &
 		follow=$!
 	fi
-	# The Bluetooth headset the sound goes to (the request's sixth field),
+	# The Bluetooth headset the sound goes to (the request's seventh field),
 	# made this port's ALSA default (bt-alsa.sh's bt_port_sound): the
 	# system's is the codec's mix, so a port played on the speaker with a
 	# headset connected. The launcher and Diatom have let the headset go by
@@ -619,13 +635,13 @@ run_port() {
 	# own path past the equalizer's chain below, which ends in the mix.
 	# portkeys is told, to set the headset's volume and not the codec's alone
 	local eqcfg= headset=
-	if [ -n "$6" ] && command -v bt_port_sound > /dev/null; then
-		if bt_port_sound "$6" /tmp/zyperos_port_bt.hook; then
-			headset=$6
+	if [ -n "$7" ] && command -v bt_port_sound > /dev/null; then
+		if bt_port_sound "$7" /tmp/zyperos_port_bt.hook; then
+			headset=$7
 			eqcfg=/tmp/zyperos_port_bt.hook
 			echo "port: its sound on the headset ($headset)" >> "$LOG"
 		else
-			echo "port: $6 has no stream now; its sound on the system's default" >> "$LOG"
+			echo "port: $7 has no stream now; its sound on the system's default" >> "$LOG"
 		fi
 	fi
 	# A program of its own (OpenBOR, the standalone Flycast, a port,
@@ -706,6 +722,9 @@ run_port() {
 	while :; do
 		( cd "${1%/*}" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
+		  if [ -n "$pm_ports" ]; then
+			export HM_PORTS_DIR=$pm_ports HM_SCRIPTS_DIR=$pm_ports
+		  fi &&
 		  if [ -n "$eqcfg" ]; then
 			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$eqcfg
 		  fi &&
@@ -945,14 +964,15 @@ while : ; do
 	fi
 	if [ "$HAS_PORTS" = 1 ] && [ -f "$PORT_REQUEST" ]; then
 		# The script, the game, the menu's tag, the system's Display row and
-		# whether MP4 plays on ("mp4", your PICO-8's), and the Bluetooth
-		# headset the sound goes to, a tab between each
-		# (launch_port). Split by hand: read would run the two tabs around a
-		# port's empty game together, as it does any whitespace in IFS
+		# whether MP4 plays on ("mp4", your PICO-8's), the second card's folder
+		# PortMaster installs ports in, and the Bluetooth headset the sound
+		# goes to, a tab between each (launch_port). Split by hand: read would
+		# run the two tabs around a port's empty game together, as it does any
+		# whitespace in IFS
 		TAB=$(printf '\t')
 		IFS= read -r REQ < "$PORT_REQUEST"
 		rm -f "$PORT_REQUEST"
-		PORT=${REQ%%"$TAB"*}; GAME=; TAG=; DISP=; KEEP=; HEADSET=
+		PORT=${REQ%%"$TAB"*}; GAME=; TAG=; DISP=; KEEP=; PMPORTS=; HEADSET=
 		case $REQ in *"$TAB"*)
 			REQ=${REQ#*"$TAB"}
 			GAME=${REQ%%"$TAB"*}
@@ -965,7 +985,12 @@ while : ; do
 					case $REQ in *"$TAB"*)
 						REQ=${REQ#*"$TAB"}
 						KEEP=${REQ%%"$TAB"*}
-						case $REQ in *"$TAB"*) HEADSET=${REQ#*"$TAB"} ;; esac
+						case $REQ in *"$TAB"*)
+							REQ=${REQ#*"$TAB"}
+							PMPORTS=${REQ%%"$TAB"*}
+							case $REQ in *"$TAB"*) HEADSET=${REQ#*"$TAB"} ;; esac
+							;;
+						esac
 						;;
 					esac
 					;;
@@ -974,7 +999,7 @@ while : ; do
 			esac
 			;;
 		esac
-		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP" "$HEADSET"
+		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP" "$PMPORTS" "$HEADSET"
 		# Its play time, closed now that it has ended (src/stats.h, "a
 		# program of its own"): the launcher handed the session over as it
 		# handed the program over, and this ends it, before a power-off

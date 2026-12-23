@@ -255,8 +255,8 @@ exit 0
     check(keys.startswith(f'portkeys --menu {zy}/zyperos.elf OPENBOR '), f'portkeys as before ({keys!r})')
     check(chain() == rc3_chain('mixed'), 'its chain as before')
 
-    print('launch.sh, a port with the sound on a Bluetooth headset (the sixth field):')
-    port = (f'{zy}/openbor/OpenBOR.sh', f'{card}/Roms/OPENBOR/x.pak', 'OPENBOR', 'stretch', '', HEADSET)
+    print('launch.sh, a port with the sound on a Bluetooth headset (the seventh field):')
+    port = (f'{zy}/openbor/OpenBOR.sh', f'{card}/Roms/OPENBOR/x.pak', 'OPENBOR', 'stretch', '', '', HEADSET)
     conf, hook = d / 'tmp/zyperos_port_bt.conf', d / 'tmp/zyperos_port_bt.hook'
 
     def alsa(lines):
@@ -271,6 +271,9 @@ exit 0
     check(f'headset {HEADSET}' in lines, 'and portkeys is told whose volume the keys set')
     check('killall -TERM mp4d' in lines and lines.index('killall -TERM mp4d') < lines.index(alsa(lines)),
           'MP4, which may hold the headset, stopped before it')
+    both = port[:5] + ('/mnt/SDCARD2/Roms/PORTS', HEADSET)
+    lines = run(tab.join(both), headset='up')
+    check(f'headset {HEADSET}' in lines, 'with the second card\'s folder in the request too, the headset is still its own field')
     lines = run(tab.join(port), headset='gone')
     check(any(l.startswith('program ') for l in lines) and not conf.exists() and 'bt.hook' not in alsa(lines) and
           not any(l.startswith('headset ') for l in lines),

@@ -2214,6 +2214,10 @@ for _name, _flags in {
     "storage-tabs": ["main"],
     "storage-card2": ["card2"],
     "storage-card2-off": ["card2-off"],
+    "storage-card2-pm": ["card2", "pm"],
+    "storage-card2-pm-on": ["card2-pm-on", "pm"],
+    "storage-card2-pop-pm": ["card2-pop-pm", "pm"],
+    "storage-card2-pop-pm-off": ["card2-pop-pm-off", "pm"],
     "storage-card2-eject": ["card2", "eject"],
     "storage-card2-both-row": ["card2", "both"],
     "storage-card2-system": ["card2", "system"],
@@ -2309,6 +2313,8 @@ EXTRA.update({name: ("demo", "PS1", ["--portmaster", view]) for name, (_, view) 
 # PortMaster's details page (X on its entry) with PortMaster on the card:
 # its Reinstall PortMaster row, on a card of its own that has PortMaster
 EXTRA["portmaster-details"] = ("pmcard", "PRT", ["--screen", "games", "--info"])
+# ...and with a second card in, the row that says which card its ports go on
+EXTRA["portmaster-details-cards"] = ("pmcard", "PRT", ["--screen", "games", "--info-pm-cards"])
 # (The Ports shelf with PortMaster's Install, and the page downloading, are
 # the README's, tools/readme-shots.py's ports and portmaster.)
 
