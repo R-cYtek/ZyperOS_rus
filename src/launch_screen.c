@@ -1023,7 +1023,7 @@ static void launch_on(app *a)
 	 * --pace (1.0.6), then two per core option. Sized off the loader's own cap so the two cannot drift apart:
 	 * the previous 20 was already 18 full, and a silent bound check would
 	 * have dropped every option rather than failing loudly. */
-	char *argv[35 + 2 * 32];
+	char *argv[37 + 2 * 32];
 	bool resident = false, want_menu, link_open = false;
 	/* The game ended before its first frame, not by the player's hand: its
 	 * resident Diatom refused it or died with it before RUNNING, and the
@@ -1221,6 +1221,11 @@ static void launch_on(app *a)
 		    strlen(keys) + 12 <= sizeof keys)
 			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssgb=%s",
 			         keys[0] ? "\t" : "", sgbm_id(sgbm_load(s)));
+		/* The kinds of file the shelf lists: what a zip's .bin is, which
+		 * the core alone takes for a Mega Drive game (Diatom's core.c) */
+		if (s->exts[0] && strlen(keys) + strlen(s->exts) + 8 <= sizeof keys)
+			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%skinds=%s",
+			         keys[0] ? "\t" : "", s->exts);
 		/* The player's hotkeys for this game (src/hkstore.h), sent only
 		 * when they are not ZyperOS's own, so a player who never set one
 		 * sends what was always sent; and where a screenshot goes,
@@ -1878,6 +1883,11 @@ static void launch_on(app *a)
 		if (sgbm_shelf(s->tag, s->core) && sgbm_load(s) != SGBM_OFF) {
 			argv[n++] = (char *)"--sgb";
 			argv[n++] = (char *)sgbm_id(sgbm_load(s));
+		}
+		/* And the shelf's kinds of file, as RUN's kinds= */
+		if (s->exts[0]) {
+			argv[n++] = (char *)"--kinds";
+			argv[n++] = (char *)s->exts;
 		}
 		/* The Auto card's own path here, not the scratch the resident mode
 		 * uses. Standalone has no in-game menu - the launcher is torn down -
