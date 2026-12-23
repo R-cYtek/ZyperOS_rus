@@ -871,7 +871,8 @@ static void drain(int fd)
 {
 	struct input_event ev;
 
-	while (fd >= 0 && read(fd, &ev, sizeof ev) == (ssize_t)sizeof ev) { }
+	while (fd >= 0 && read(fd, &ev, sizeof ev) == (ssize_t)sizeof ev)
+		if (ev.type == EV_KEY && ev.value == 0) plat_flushed_up(ie_code(plat_profile(), ev.code));
 }
 
 /* Throw away everything that queued up while a game owned the screen. */

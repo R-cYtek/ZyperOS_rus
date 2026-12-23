@@ -275,6 +275,16 @@ bool plat_lights_power(bool on);   /* optional: true, nothing to power */
 void plat_input_quit(void);   /* required */
 void plat_input_poll(in_state *st);   /* required */
 void plat_input_flush(void);   /* required */
+/* A let-go of `b` that a flush threw away, told by each device's flush: POWER
+ * is up then in the state every loop shares (g_power, platform.c), or its
+ * next press would be nothing and a hold under way would go on to the
+ * turn-off with no finger on the key. */
+void plat_flushed_up(in_button b);   /* shared: platform.c */
+/* POWER's hold on a clock that desk mode can stop and start again (tools/desk
+ * power-clock 0|1), so that a check lets POWER go before its second however
+ * long a busy computer takes over what comes between. Nothing else calls it:
+ * the clock always runs on a handheld. */
+void plat_power_clock(bool runs);   /* shared: platform.c */
 /* The shelf's rest when it has nothing to draw: until a button goes down or
  * up, or `ms` have passed, whichever is first. It slept a fixed 16 ms, so a
  * press waited up to that long to be seen, and on the Pixel 2 every press on
