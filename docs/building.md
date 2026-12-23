@@ -142,19 +142,26 @@ recipe, what it builds and its own files (`tools/handheld-checks.py scan`
 says what it found in each) and fails on one that goes over the handhelds and
 does not say `#@ handhelds`.
 
-On CI the suite is four jobs on Ubuntu 24.04, `check 1/4` to `check 4/4`, one
-runner each (`make check` with `CHECK_SHARD=I/4`), beside `check-macos`
+On CI the suite is ten jobs on Ubuntu 24.04, `check 1/10` to `check 10/10`, one
+runner each (`make check` with `CHECK_SHARD=I/10`), beside `check-macos`
 (`make check-simulator check-qemu-image check-libco`: the simulator's Swift
 tests draw with CoreGraphics, `tools/qemu-run.sh start` is a Mac's, and
 `check-libco` runs aarch64 code on its Apple silicon), and `check` is
-green when all five are. Until 2026-12-03 the four parts ran on macOS, whose
+green when all eleven are. Until 2026-12-03 the parts ran on macOS, whose
 runners often waited longer in GitHub's queue than the suite takes.
 `tools/check-run.py --shard` deals the checks out by CI's own times
 (`tools/check-times.tsv`, longest first, each to the part with the least), and
-`check-i18n-shots` shoots its own part of the languages and handhelds in each
-(`--part`: dealt by cost, a Brick run counting as two and a half Pixel 2
-runs, each part with English on the handhelds it has, and the first with
-English on both for the strings no shot draws). One macOS runner took 32 to 39 minutes, 26 of them `check-i18n-shots`.
+`check-i18n-shots` shoots its own part of the screens in each (`--part`:
+every language on every handheld, English among them for the others to be
+read against, and the first part with English of every screen for the strings
+no shot draws, and so fewer screens of its own). Its launches are the screens
+times the languages times the handhelds: 43,000 when there were four parts
+that took 25 minutes (2026-12-03), 193,000 when all four ran past the 45
+minutes a job has (2026-12-22). In eight parts the same launches took 22
+minutes on GitHub's fast runners and 35 on its slow ones (2026-12-23). When a
+part nears its limit again, add one: the `matrix` and the `/10` in
+`check.yml`. One macOS runner took 32 to 39 minutes, 26 of them
+`check-i18n-shots`.
 After a check is added or gets much slower, write the table again from a
 green run: `gh run view RUN --log | python3 tools/check-run.py --times-from -`.
 
