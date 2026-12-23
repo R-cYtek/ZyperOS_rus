@@ -16,25 +16,33 @@ docs/building.md, Devices). A card without them all, most often one written
 from the image by another tool, can't start the launcher, and the start says
 so instead: plastron's init.d/brick (the Brick, the Smart Pro) and
 init.d/smartpros find one missing, and the splash shows this until POWER turns
-the handheld off. The words are res/strings' boot.closed_*: the heading and
-what the card lacks, centered; a QR code to the help page (zyperos.com/fix/,
-in the boot screen's language) with its address under it, beside the three
-steps of ZyperOS Installer's Update card; what POWER does at the foot. The
-code is src/qr.c's, as build-native/qrtext prints it ($QRTEXT), so it is the
-launcher's own encoder.
+the handheld off. It is the launcher's page (DESIGN.md 5): Zyper beside the
+heading; two raised tiles, the steps of ZyperOS Installer's Update card with
+what it keeps in one, a QR code to the help page (zyperos.com/fix/, in the
+boot screen's language) over its address in the other; what POWER does at the
+foot. The words are res/strings' boot.closed_*, the sizes, colors and places
+designdef.py's. The code is src/qr.c's, as build-native/qrtext prints it
+($QRTEXT), so it is the launcher's own encoder.
+
+It is laid out in the launcher's units and drawn at the panel's own pixels, so
+a module of the code and a cell of Zyper are whole pixels and the letters are
+sharp: a picture scaled to the framebuffer blurs the code's edges.
 
 Each handheld's picture, one a language, in "TSPZ" (one frame, every row,
 each byte less the same byte of the pixel to its left, zlib'd, as plastron's
 scripts/make-splash-frames.py writes the Brick's frames):
 
-- brick: the Brick's 1024x768 panel, on Salt & Pepper's ground, into
+- brick: its 1024x768 panel, a unit a pixel, into
   plastron/buildroot/package/splash
-- smartpro: drawn on the launcher's 16:9 canvas, 1368x768 (src/canvas.h),
-  scaled to its 1280x720 framebuffer as the launcher's are, into smartpro/
-- smartpros: the same canvas on Beard's ground (a card that never started
-  has Beard's boot animation, the default), scaled to 1280x720 and turned to
-  its panel's 720x1280 as make-splash-frames.py --smartpros turns its frames
-  (ffmpeg's transpose=2, a quarter turn counter-clockwise), into smartpros/
+- smartpro: its 1280x720 framebuffer, 1368x768 units (src/canvas.h), into
+  smartpro/
+- smartpros: the same, turned to its panel's 720x1280 as
+  make-splash-frames.py --smartpros turns its frames (ffmpeg's transpose=2, a
+  quarter turn counter-clockwise), into smartpros/
+
+Each is in the theme of the boot animation before it on a card that never
+started: Beard, the default, on the Brick and the Smart Pro S; Salt & Pepper
+on the Smart Pro, whose animation has that one only.
 
 English's is closed-missing.bin, every other language's
 closed-missing-CODE.bin. Chinese, Japanese and Korean in their own faces
@@ -48,6 +56,7 @@ splash lays over its frames: "TSPG", u16 height, u16 baseline, u16 first
 letter, u16 count, then each letter's u8 advance and its advance x height
 bytes.
 """
+import functools
 import json
 import os
 import re
@@ -58,13 +67,13 @@ import sys
 import tempfile
 import zlib
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))
 import designdef as D   # noqa: E402
 import i18n             # noqa: E402
-import zyperdef as Z    # noqa: E402
+import genzyper         # noqa: E402
 import drawnwith        # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -74,25 +83,37 @@ OUT = os.path.join(ROOT, "plastron", "buildroot", "package", "splash")
 # refuses to write them or compare them, and says which it needs; make
 # genclosed runs this with PYIMG
 DRAWN_WITH = "Pillow 9.0.1, Raqm 0.7.2, HarfBuzz 3.2.0, FreeType 2.11.1"
-# Each handheld: its canvas, its framebuffer or panel, its theme, and its
-# picture folder in the package (smartpros' turned to its portrait panel)
+# Each handheld: its canvas in the launcher's units, its framebuffer or panel,
+# its theme, and its picture folder in the package (smartpros' turned to its
+# portrait panel)
 DEVICES = {
-    "brick": {"canvas": (1024, 768), "out": (1024, 768), "light": False, "turn": False, "dir": ""},
+    "brick": {"canvas": (1024, 768), "out": (1024, 768), "light": True, "turn": False, "dir": ""},
     "smartpro": {"canvas": (1368, 768), "out": (1280, 720), "light": False, "turn": False, "dir": "smartpro"},
     "smartpros": {"canvas": (1368, 768), "out": (1280, 720), "light": True, "turn": True, "dir": "smartpros"},
 }
-WIDTH = 900                      # the widest the heading and the lacks line may be
-HEADING, BODY = 40, 30           # DESIGN.md 5's title and body, at the Brick's 1:1
-# The layout, in canvas units (the design lab's): the heading's and the lacks
-# line's tops, the QR box and the steps' column on a 4:3 and a 16:9 canvas,
-# and the foot's distance from the bottom
-HEADING_TOP, LACKS_TOP = 104, 164
-QR_BOX = 264
-QR_AT = {1024: (92, 292), 1368: (250, 262)}
-STEPS_AT = {1024: (400, 312), 1368: (590, 282)}
-STEP_EDGE = 60                   # the steps' column ends this far from the edge
-MARK, MARK_GAP, STEP_GAP = 40, 12, 18
-FOOT = 64
+# designdef's tokens by name (DESIGN.md 4 to 7)
+TYPE = {name: px for name, px, *_ in D.TYPE}
+LAYOUT = {name: v for name, v, *_ in D.LAYOUT}
+SHAPE = {name: v for name, v, *_ in D.SHAPE}
+INSET = {name: v for name, v, *_ in D.SPACE}["inset"]
+SHADOW = {name: (drop, blur, alpha) for name, drop, blur, alpha in D.SHADOWS}["focus-small"]
+# The layout, in units: how far over a page's places the heading and Zyper sit
+# (this page has more under them), the tiles' top and foot, the code's tile on
+# a 4:3 and a 16:9 canvas, the code's board from the tile's sides, and the
+# steps' lines apart in menu and in meta
+HEAD_UP = 40
+TILE_TOP, TILE_FOOT = 224, 664
+CODE_W = {1024: 352, 1368: 440}
+BOARD_PAD = 16
+MARK_GAP = 16                    # a step's mark to its words
+STEP_LINE = {"menu": 56, "meta": 46}
+ADDRESS_LINE = 40
+POWER_UP, POWER_PAD, POWER_GAP = 4, 16, 12   # the foot's line over foot-y; its key's sides; the key to the words
+ZYPER_CELL = 4.8                 # DESIGN.md 10.1: three of the Pixel 2's pixels at his size on a page
+CHECK = ((0.30, 0.52), (0.44, 0.66), (0.71, 0.36))   # src/ds/glyph.c's check, in its box
+CHECK_PEN = 0.055
+SMOOTH = 4                       # shapes are drawn this many times over and smoothed down
+NAMES = ("ZyperOS Installer", "Update card")         # SemiBold in the steps, and kept on one line
 QRTEXT = os.environ.get("QRTEXT") or os.path.join(ROOT, "build-native", "qrtext")
 LANGUAGES = os.path.join(ROOT, "site", "i18n", "languages.json")
 
@@ -104,21 +125,27 @@ def _rgb(h):
 # DESIGN.md 3.1's roles in Salt & Pepper (dark) and Beard (light)
 DARK = {name: _rgb(dark) for name, _, dark in D.COLORS}
 LIGHT = {name: _rgb(light) for name, light, _ in D.COLORS}
-COLORS = DARK
+
+
+@functools.lru_cache(maxsize=None)
+def strings():
+    return {x.id: x for x in i18n.parse([])}
+
+
+@functools.lru_cache(maxsize=None)
+def zyper_cells(n):
+    """Zyper's head on n cells, as he ships: genzyper's frame"""
+    return genzyper.frame(n)
 
 
 def words(code, device="brick"):
     """The missing-files screen's words in a language, for a handheld
-    (brick, smartpro, smartpros): the heading, what the card lacks, the
-    three steps and what POWER does (res/strings, boot.closed_*)"""
-    errors = []
-    by_id = {x.id: x for x in i18n.parse(errors)}
-
+    (brick, smartpro, smartpros): the heading, the two steps, what Update
+    card keeps and what POWER does (res/strings, boot.closed_*)"""
     def say(key):
-        return i18n.get(by_id[key], code)
+        return i18n.get(strings()[key], code)
     return {
         "heading": say("boot.closed_needs"),
-        "lacks": say("boot.closed_lacks_" + device),
         "steps": [say("boot.closed_step%d" % n) for n in (1, 2, 3)],
         "power": say("boot.closed_power_" + device),
     }
@@ -133,6 +160,7 @@ def qr_url(code):
     return "https://zyperos.com/" + (d + "/" if d else "") + "fix/"
 
 
+@functools.lru_cache(maxsize=None)
 def qr_modules(text):
     """text's QR code from src/qr.c (build-native/qrtext): rows of 0 and 1"""
     if not os.access(QRTEXT, os.X_OK):
@@ -144,6 +172,7 @@ def qr_modules(text):
     return rows
 
 
+@functools.lru_cache(maxsize=None)
 def font_for(code, size, title=False):
     name = i18n.FONTS.get(code, i18n.LATIN_FONTS)[1 if title else 0]
     return ImageFont.truetype(os.path.join(ROOT, "design", "fonts", name), size)
@@ -151,122 +180,301 @@ def font_for(code, size, title=False):
 
 # Chinese and Japanese break between any two characters, but never before a
 # closing mark or after an opening one (kinsoku), and never inside a run of
-# Latin letters (ZyperOS, Installer)
+# Latin letters (ZyperOS, Installer) or of katakana. Japanese hiragana stays
+# with the word before it: its ending or its particle (選びます, カードを)
 NO_START = set("、。，．：；！？」』）】〕》〉”’ーぁぃぅぇぉっゃゅょァィゥェォッャュョ")
 NO_END = set("「『（【〔《〈“‘")
+HIRAGANA = "[\u3041-\u3096]"
 
 
 def _pieces(text):
     """Chinese and Japanese text in the pieces a line may break between"""
-    return re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-./]*\s?|.", text)
+    return re.findall(r"[A-Za-z0-9][A-Za-z0-9'\-./]*\s?|[\u30a1-\u30ff]+|.", text)
 
 
-def wrap(text, font, cjk, width):
-    """text in lines no wider than width: at spaces, or between the pieces of
-    Chinese and Japanese (_pieces), keeping NO_START off a line's start and
-    NO_END off its end"""
-    pieces = _pieces(text) if cjk else text.split(" ")
-    glue = "" if cjk else " "
-    lines, line = [], ""
-    for p in pieces:
-        trial = (line + glue + p) if line else p
-        if font.getlength(trial.rstrip()) <= width or not line:
-            line = trial
-            continue
-        carry = ""
-        if cjk:
-            # A closing mark takes the line's last piece down with it; an
-            # opening mark at the line's end goes down too
-            while line and (p[0] in NO_START or line[-1] in NO_END):
-                carry = line[-1] + carry
-                line = line[:-1]
-                if not (carry[0] in NO_START or line[-1:] in NO_END):
-                    break
-        lines.append(line.rstrip())
-        line = (carry + p).lstrip() if cjk else p
-    if line:
-        lines.append(line.rstrip())
-    if len(lines) == 2 and not cjk:
-        # Two lines as even as the words allow, so no word sits alone
-        words = text.split(" ")
-        best = min((max(font.getlength(" ".join(words[:i])), font.getlength(" ".join(words[i:]))), i)
-                   for i in range(1, len(words)))
-        lines = [" ".join(words[:best[1]]), " ".join(words[best[1]:])]
-    return lines
+def _stays(before, word, space):
+    """Whether word stays on before's line, in Chinese and Japanese"""
+    if word[0] in NO_START or before[-1] in NO_END:
+        return True
+    if not re.match(HIRAGANA, word):
+        return False
+    # A line may start with hiragana after a comma or a stop, and after more
+    # hiragana; a particle after a space, a name or 」 stays with it
+    return space or not re.match(HIRAGANA, before[-1]) and (before[-1] not in NO_START or before[-1] in "」”ー")
 
 
-def _lines(d, code, text, font, width, x, y, color, center=None):
-    """text wrapped to width, from y down, 1.4 lines; each line centered on
-    center or started at x. Stops the run on a line past width (a word too
-    long for it). Returns the y under the last line"""
-    lh = int(font.size * 1.4)
-    for line in wrap(text, font, code in ("zh-Hans", "ja"), width):
-        if font.getlength(line) > width:
-            sys.exit("genclosed: %s's line is %d wide, past %d: %s" % (code, font.getlength(line), width, line))
-        d.text((center if center is not None else x, y + lh * 0.75), line, font=font, fill=color + (255,),
-               anchor="ms" if center is not None else "ls")
-        y += lh
-    return y
+def _words(text, cjk, whole=True):
+    """text as [(piece, SemiBold, a space before it)], a line may break before
+    each: NAMES in SemiBold, whole or a word at a time, the rest at spaces or
+    between Chinese and Japanese characters (_pieces)"""
+    out, space = [], False
+    for part in re.split("(%s)" % "|".join(NAMES), text):
+        name = part in NAMES
+        for p in ([part] if name and whole else _pieces(part) if cjk and not name else re.findall(r"\s*\S+\s*|\s+", part)):
+            word = p.strip()
+            if word:
+                out.append((word, name, space or p[0] == " "))
+            space = p[-1] == " " or (not word and space)
+    return out
 
 
-def draw_canvas(code, device="brick"):
-    """The screen in a language on a handheld's canvas, before it is scaled
-    to the framebuffer or turned to the panel"""
-    spec = DEVICES[device]
-    w, h = spec["canvas"]
-    c = LIGHT if spec["light"] else DARK
-    say = words(code, device)
-    im = Image.new("RGBA", (w, h), c["ground"] + (255,))
-    d = ImageDraw.Draw(im)
-    head = font_for(code, HEADING, True)
-    if len(wrap(say["heading"], head, code in ("zh-Hans", "ja"), WIDTH)) > 1:
-        sys.exit("genclosed: %s's heading takes more than one line of %d: %s" % (code, WIDTH, say["heading"]))
-    if len(wrap(say["lacks"], font_for(code, BODY), code in ("zh-Hans", "ja"), WIDTH)) > 2:
-        sys.exit("genclosed: %s's lacks line takes more than two lines of %d: %s" % (code, WIDTH, say["lacks"]))
-    _lines(d, code, say["heading"], head, WIDTH, 0, HEADING_TOP, c["text"], center=w / 2)
-    _lines(d, code, say["lacks"], font_for(code, BODY), WIDTH, 0, LACKS_TOP, c["text-soft"], center=w / 2)
-    # The QR code on a light box with its quiet zone of four modules (on
-    # Beard the box is its ground), whole units a module, and its address
-    rows = qr_modules(qr_url(code))
-    n = len(rows) + 8
-    unit = QR_BOX // n
-    qx, qy = QR_AT[w]
-    box = unit * n
-    d.rounded_rectangle((qx, qy, qx + box - 1, qy + box - 1), 14, fill=LIGHT["ground"] + (255,))
-    for y, row in enumerate(rows):
-        for x, m in enumerate(row):
-            if m == "1":
-                d.rectangle((qx + (x + 4) * unit, qy + (y + 4) * unit,
-                             qx + (x + 5) * unit - 1, qy + (y + 5) * unit - 1), fill=DARK["ground"] + (255,))
-    link = qr_url(code).replace("https://", "").rstrip("/")
-    body = font_for(code, BODY)
-    d.text((qx + box / 2, qy + box + 14 + BODY * 1.05), link, font=body, fill=c["text"] + (255,), anchor="ms")
-    # The three steps, each with its number in a disc of the accent
-    sx, sy = STEPS_AT[w]
-    col = w - sx - STEP_EDGE - MARK - MARK_GAP
-    mark = font_for(code, 24, True)
-    ink, on = (c["accent-ink"], c["ground"]) if spec["light"] else (c["accent"], c["on-accent"])
-    for i, step in enumerate(say["steps"]):
-        d.ellipse((sx, sy, sx + MARK - 1, sy + MARK - 1), fill=ink + (255,))
-        d.text((sx + MARK / 2, sy + MARK / 2), str(i + 1), font=mark, fill=on + (255,), anchor="mm")
-        lines = wrap(step, body, code in ("zh-Hans", "ja"), col)
-        if len(lines) > 2:
-            sys.exit("genclosed: %s's step %d takes %d lines of %d: %s" % (code, i + 1, len(lines), col, step))
-        sy = _lines(d, code, step, body, col, sx + MARK + MARK_GAP, sy - 4, c["text-soft"]) + STEP_GAP
-    _lines(d, code, say["power"], body, WIDTH, 0, h - FOOT - int(BODY * 1.4), c["text-dim"], center=w / 2)
-    return im
+class Screen:
+    """A handheld's screen: laid out in the launcher's units, drawn at its
+    framebuffer's pixels (k a unit). Stops the run on words that do not fit,
+    and on two parts that touch"""
+
+    def __init__(self, code, device):
+        spec = DEVICES[device]
+        self.what = "%s on %s" % (code, device)
+        self.say = words(code, device)
+        self.code, self.cjk = code, code in ("zh-Hans", "ja")
+        self.w, self.h = spec["canvas"]
+        self.k = spec["out"][0] / self.w
+        self.light = spec["light"]
+        self.c = LIGHT if self.light else DARK
+        self.im = Image.new("RGBA", spec["out"], self.c["ground"] + (255,))
+        self.parts = []
+
+    def stop(self, why):
+        sys.exit("genclosed: %s: %s" % (self.what, why))
+
+    def px(self, v):
+        return int(round(v * self.k))
+
+    def part(self, name, x, y, w, h):
+        """A part's box: inside the inset, and clear of every other's"""
+        if x < INSET - 1 or y < INSET - 1 or x + w > self.w - INSET + 1 or y + h > self.h - INSET + 1:
+            self.stop("the %s is past the inset: %d %d %d %d" % (name, x, y, w, h))
+        for other, ox, oy, ow, oh in self.parts:
+            if x < ox + ow + 4 and ox < x + w + 4 and y < oy + oh + 4 and oy < y + h + 4:
+                self.stop("the %s meets the %s" % (name, other))
+        self.parts.append((name, x, y, w, h))
+
+    # Shapes, their edges smoothed
+
+    def _mask(self, x, y, w, h, color, paint):
+        """paint(draw, scale) in a box of whole pixels, in color"""
+        size = (self.px(w), self.px(h))
+        m = Image.new("L", (size[0] * SMOOTH, size[1] * SMOOTH), 0)
+        paint(ImageDraw.Draw(m), m.size)
+        self.im.paste(Image.new("RGBA", size, color + (255,)), (self.px(x), self.px(y)), m.resize(size, Image.LANCZOS))
+
+    def slab(self, x, y, w, h, radius, color):
+        self._mask(x, y, w, h, color, lambda d, s: d.rounded_rectangle(
+            (0, 0, s[0] - 1, s[1] - 1), radius * self.k * SMOOTH, fill=255))
+
+    # Words
+
+    def font(self, role, bold=False):
+        return font_for(self.code, self.px(TYPE[role]), bold)
+
+    def _fill(self, words, role, bold, limit):
+        """words in lines no wider than limit pixels: [(width, [(x, word, font)])]"""
+        plain, semi = self.font(role, bold), self.font(role, True)
+        space = plain.getlength(" ")
+        # A mark right after a word stays with it, and so does what an opening
+        # mark opens
+        groups = []
+        for word, name, sp in words:
+            if groups and (_stays(groups[-1][-1][0], word, sp) if self.cjk else not sp):
+                groups[-1].append((word, name, sp))
+            else:
+                groups.append([(word, name, sp)])
+        lines, line, x = [], [], 0.0
+        for g in groups:
+            wide = sum((semi if name else plain).getlength(word) + (space if sp and i else 0)
+                       for i, (word, name, sp) in enumerate(g))
+            lead = space if line and g[0][2] else 0.0
+            if line and x + lead + wide > limit:
+                lines.append((x, line))
+                line, x, lead = [], 0.0, 0.0
+            x += lead
+            for i, (word, name, sp) in enumerate(g):
+                f = semi if name else plain
+                x += space if sp and i else 0
+                line.append((x, word, f))
+                x += f.getlength(word)
+        return lines + [(x, line)]
+
+    def lines(self, text, role, width, bold=False):
+        """text in the fewest lines of width, those as even as they go; None
+        for one that does not fit. A name breaks only where that saves a line"""
+        limit = width * self.k
+
+        def fits(lines):
+            return max(w for w, _ in lines) <= limit
+        words = _words(text, self.cjk)
+        best = self._fill(words, role, bold, limit)
+        if len(best) > 2 or not fits(best):
+            apart = _words(text, self.cjk, False)
+            other = self._fill(apart, role, bold, limit)
+            if fits(other) and (not fits(best) or len(other) < len(best)):
+                words, best = apart, other
+        if not fits(best):
+            return None
+        for tighter in range(int(limit) - 6, 0, -6):
+            even = self._fill(words, role, bold, tighter)
+            if len(even) != len(best) or max(w for w, _ in even) > tighter:
+                break
+            best = even
+        return best
+
+    def text(self, name, lines, role, x, middle, step, color):
+        """lines from x, step apart about middle"""
+        d = ImageDraw.Draw(self.im)
+        cap = 0.7 * TYPE[role]
+        top = middle - (len(lines) - 1) * step / 2
+        self.part(name, x, top - cap / 2, max(w for w, _ in lines) / self.k, (len(lines) - 1) * step + cap)
+        for i, (_, line) in enumerate(lines):
+            base = self.px(top + i * step + cap / 2)
+            for at, word, f in line:
+                d.text((round(x * self.k + at), base), word, font=f, fill=color + (255,), anchor="ls")
+
+    # The parts
+
+    def heading(self):
+        text, x, y = self.say["heading"], LAYOUT["page-head-x"], LAYOUT["page-head-y"] - HEAD_UP
+        lines = self.lines(text, "title", self.w - x - LAYOUT["margin"], True)
+        if not lines or len(lines) > 2:
+            self.stop("the heading takes more than two lines: %s" % text)
+        self.text("heading", lines, "title", x, y, 2 * LAYOUT["page-head-step"], self.c["text"])
+
+    def zyper(self):
+        """Zyper beside the heading, glad (nothing is lost), lifted in Beard"""
+        cell = max(2, self.px(ZYPER_CELL))
+        tall = LAYOUT["page-zyper-h"] * self.k / cell
+        rows = min((zyper_cells(n) for n in range(int(tall * 0.7), int(tall * 1.4))),
+                   key=lambda f: abs(len(f[2]) - tall))
+        box = genzyper.union([rows])
+        x = round(LAYOUT["page-zyper-x"] * self.k - box[2] * cell / 2)
+        y = round((LAYOUT["page-zyper-y"] - HEAD_UP) * self.k - box[3] * cell / 2)
+        layer = Image.new("RGBA", self.im.size, (0, 0, 0, 0))
+        genzyper.draw_cells(layer, rows, box, x, y, cell)
+        if self.light:
+            drop, blur, alpha = SHADOW
+            shade = Image.new("L", self.im.size, 0)
+            shade.paste(layer.getchannel("A"), (0, self.px(drop)))
+            shade = shade.filter(ImageFilter.GaussianBlur(blur * self.k / 2)).point(lambda v: int(v * alpha))
+            self.im.paste(Image.new("RGBA", self.im.size, self.c["ink"] + (255,)), (0, 0), shade)
+        self.im.alpha_composite(layer)
+        self.part("Zyper", x / self.k, y / self.k, box[2] * cell / self.k, box[3] * cell / self.k)
+
+    def mark(self, x, middle, what):
+        """A step's number, or the check of what stays, in the accent's disc"""
+        size = LAYOUT["badge"]
+        ink, on = (self.c["accent-ink"], self.c["ground"]) if self.light else (self.c["accent"], self.c["on-accent"])
+        self.slab(x, middle - size / 2, size, size, size / 2, ink)
+        if what == "check":
+            def tick(d, s):
+                pen = CHECK_PEN * s[0]
+                pts = [(a * s[0], b * s[1]) for a, b in CHECK]
+                d.line(pts, fill=255, width=int(2 * pen))
+                for a, b in pts:
+                    d.ellipse((a - pen, b - pen, a + pen, b + pen), fill=255)
+            self._mask(x, middle - size / 2, size, size, on, tick)
+        else:
+            ImageDraw.Draw(self.im).text(
+                ((x + size / 2) * self.k, (middle + 0.35 * TYPE["chrome"]) * self.k), what,
+                font=font_for("en", self.px(TYPE["chrome"]), True), fill=on + (255,), anchor="ms")
+
+    def steps(self, x, y, w, h):
+        """The two steps and what stays, about the middle of their box: in
+        menu's size where the language has them in two lines each, else in
+        meta's"""
+        at = x + LAYOUT["badge"] + MARK_GAP
+        gap = LAYOUT["tile-gap"]
+        for role, most in (("menu", 2), ("meta", 3)):
+            step = STEP_LINE[role]
+            said = [self.lines(s, role, x + w - at) for s in self.say["steps"]]
+            if all(s and len(s) <= most for s in said) and sum(map(len, said)) * step + 2 * gap <= h:
+                break
+        else:
+            self.stop("the steps do not fit %d by %d" % (w, h))
+        tall = sum(map(len, said)) * step
+        gap += min(BOARD_PAD, (h - tall - 2 * gap) / 3)
+        y += (h - tall - 2 * gap) / 2
+        for what, lines in zip(("1", "2", "check"), said):
+            self.mark(x, y + step / 2, what)
+            self.text("step " + what, lines, role, at, y + len(lines) * step / 2, step, self.c["text"])
+            y += len(lines) * step + gap
+
+    def code_tile(self, x, y, w, h):
+        """The QR code on its light board, four modules quiet round it and
+        whole pixels a module, over its address"""
+        url = qr_url(self.code)
+        rows = qr_modules(url)
+        address = url.replace("https://", "").rstrip("/")
+        font = font_for("en", self.px(TYPE["meta"]), True)
+        room = (w - 2 * BOARD_PAD) * self.k
+        said = [address] if font.getlength(address) <= room else re.findall("^[^/]+|/.*$", address)
+        if max(map(font.getlength, said)) > room:
+            self.stop("the address does not fit %d: %s" % (w, address))
+        under = LAYOUT["related"] + ADDRESS_LINE * len(said)
+        across = len(rows) + 8
+        module = int(min(w - 2 * BOARD_PAD, h - 2 * BOARD_PAD - under) * self.k) // across
+        side = module * across
+        left, top = self.px(x + w / 2) - side // 2, self.px(y + (h - side / self.k - under) / 2)
+        board = (left / self.k, top / self.k, side / self.k, side / self.k)
+        self.slab(*board, SHAPE["radius-key"], LIGHT["surface"])
+        self.part("code", *board)
+        d = ImageDraw.Draw(self.im)
+        for j, row in enumerate(rows):
+            for i, on in enumerate(row):
+                if on == "1":
+                    a, b = left + (i + 4) * module, top + (j + 4) * module
+                    d.rectangle((a, b, a + module - 1, b + module - 1), fill=DARK["ground"] + (255,))
+        y = board[1] + board[3] + LAYOUT["related"] + ADDRESS_LINE / 2
+        for i, line in enumerate(said):
+            wide = font.getlength(line) / self.k
+            self.part("address", x + (w - wide) / 2, y - 0.35 * TYPE["meta"], wide, 0.6 * TYPE["meta"])
+            d.text(((x + w / 2) * self.k, (y + 0.35 * TYPE["meta"]) * self.k), line, font=font,
+                   fill=self.c["text"] + (255,), anchor="ms")
+            y += ADDRESS_LINE
+
+    def power(self):
+        """What POWER does, centered at the foot, POWER as its key (11.9)"""
+        before, after = (s.strip() for s in self.say["power"].split("POWER"))
+        font, legend = self.font("meta"), font_for("en", self.px(TYPE["chrome"]))
+        tall, middle = LAYOUT["hints-row"], LAYOUT["foot-y"] - POWER_UP
+        key = legend.getlength("POWER") / self.k + 2 * POWER_PAD
+        lead = font.getlength(before) / self.k + POWER_GAP if before else 0
+        wide = lead + key + POWER_GAP + font.getlength(after) / self.k
+        x = (self.w - wide) / 2
+        self.part("POWER line", x, middle - tall / 2, wide, tall)
+        ring = SHAPE["frame"]
+        self.slab(x + lead, middle - tall / 2, key, tall, tall / 2, self.c["edge"])
+        self.slab(x + lead + ring, middle - tall / 2 + ring, key - 2 * ring, tall - 2 * ring, tall / 2 - ring, self.c["raised"])
+        d = ImageDraw.Draw(self.im)
+        base = (middle + 0.35 * TYPE["meta"]) * self.k
+        d.text((x * self.k, base), before, font=font, fill=self.c["text-dim"] + (255,), anchor="ls")
+        d.text(((x + lead + key + POWER_GAP) * self.k, base), after, font=font, fill=self.c["text-dim"] + (255,), anchor="ls")
+        d.text(((x + lead + key / 2) * self.k, (middle + 0.35 * TYPE["chrome"]) * self.k), "POWER", font=legend,
+               fill=self.c["text"] + (255,), anchor="ms")
 
 
+def draw_screen(code, device="brick"):
+    """The screen in a language as a person sees it on a handheld"""
+    s = Screen(code, device)
+    s.zyper()
+    s.heading()
+    tall = TILE_FOOT - TILE_TOP
+    code_w = CODE_W[s.w]
+    code_x = s.w - INSET - code_w
+    steps_w = code_x - LAYOUT["tile-gap"] - INSET
+    pad = LAYOUT["page-tile-pad"]
+    s.slab(INSET, TILE_TOP, steps_w, tall, SHAPE["radius-card"], s.c["raised"])
+    s.steps(INSET + pad, TILE_TOP + INSET, steps_w - 2 * pad, tall - 2 * INSET)
+    s.slab(code_x, TILE_TOP, code_w, tall, SHAPE["radius-card"], s.c["raised"])
+    s.code_tile(code_x, TILE_TOP, code_w, tall)
+    s.power()
+    return s.im
+
+
+@functools.lru_cache(maxsize=None)
 def draw(code, device="brick"):
-    """The picture as the handheld's splash shows it: its framebuffer's size,
-    or its panel's, turned"""
-    spec = DEVICES[device]
-    im = draw_canvas(code, device)
-    if spec["out"] != spec["canvas"]:
-        im = im.resize(spec["out"], Image.LANCZOS)
-    if spec["turn"]:
-        im = im.transpose(Image.ROTATE_90)
-    return im
+    """The picture as the handheld's splash shows it: turned, on the Smart Pro S"""
+    im = draw_screen(code, device)
+    return im.transpose(Image.ROTATE_90) if DEVICES[device]["turn"] else im
 
 
 def sub_filter(band, stride):

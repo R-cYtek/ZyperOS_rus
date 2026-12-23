@@ -34,13 +34,13 @@ ko = 카드의 ZyperOS 업데이트 중
 # library: the player's own copy, which ZyperOS Installer puts in the boot
 # partition's closed/), most often a card written from the image by another
 # tool: drawn into pictures by design/tools/genclosed.py, which the splash
-# shows instead of starting ZyperOS. The heading and what the card lacks,
-# centered; a QR code to the help page beside three steps; what POWER does at
-# the foot. "ZyperOS Installer" is the app's own name and stays as it is,
+# shows instead of starting ZyperOS. The heading beside Zyper; the steps in one
+# tile, a QR code to the help page in the other; what POWER does at the foot.
+# "ZyperOS Installer" is the app's own name and stays as it is,
 # and Update card, its button, as its desktop window prints it (in English).
 
 [boot.closed_needs]
-note = The heading. At most 900 of the canvas's units (1024 on the Brick, 1368 on the Smart Pro and Smart Pro S).
+note = The heading, SemiBold at title size (60) beside Zyper. At most two lines of 752 units on the Brick.
 en = This card needs ZyperOS Installer
 zh-Hans = 此存储卡需要 ZyperOS Installer
 es = Esta tarjeta necesita ZyperOS Installer
@@ -52,47 +52,8 @@ it = Questa scheda richiede ZyperOS Installer
 vi = Thẻ nhớ này cần ZyperOS Installer
 ko = 이 카드에는 ZyperOS Installer가 필요해요
 
-[boot.closed_lacks_brick]
-note = Under the heading on the Brick: what the card lacks. Up to two lines of 900 units.
-en = It lacks the Brick's graphics and Wi-Fi files, which only the Installer adds.
-zh-Hans = 它缺少 Brick 的图形和 Wi-Fi 文件，只有 Installer 会添加。
-es = Le faltan los archivos de gráficos y Wi-Fi del Brick, que solo agrega el Installer.
-pt-BR = Faltam nele os arquivos de gráficos e Wi-Fi do Brick, que só o Installer adiciona.
-fr = Il lui manque les fichiers graphiques et Wi-Fi du Brick, que seul l'Installer ajoute.
-de = Ihr fehlen die Grafik- und WLAN-Dateien des Brick, die nur der Installer hinzufügt.
-ja = Brick のグラフィックと Wi-Fi のファイルがなく、これを入れられるのは Installer だけです。
-it = Le mancano i file grafici e Wi-Fi del Brick, che solo l'Installer aggiunge.
-vi = Thẻ thiếu tệp đồ họa và Wi-Fi của Brick, chỉ Installer mới thêm được.
-ko = Brick의 그래픽·Wi-Fi 파일이 없어요. 이 파일은 Installer만 넣을 수 있어요.
-
-[boot.closed_lacks_smartpro]
-note = As boot.closed_lacks_brick, on the Smart Pro, which needs the Brick's files.
-en = It lacks the Smart Pro's graphics and Wi-Fi files, which only the Installer adds.
-zh-Hans = 它缺少 Smart Pro 的图形和 Wi-Fi 文件，只有 Installer 会添加。
-es = Le faltan los archivos de gráficos y Wi-Fi del Smart Pro, que solo agrega el Installer.
-pt-BR = Faltam nele os arquivos de gráficos e Wi-Fi do Smart Pro, que só o Installer adiciona.
-fr = Il lui manque les fichiers graphiques et Wi-Fi du Smart Pro, que seul l'Installer ajoute.
-de = Ihr fehlen die Grafik- und WLAN-Dateien des Smart Pro, die nur der Installer hinzufügt.
-ja = Smart Pro のグラフィックと Wi-Fi のファイルがなく、これを入れられるのは Installer だけです。
-it = Le mancano i file grafici e Wi-Fi dello Smart Pro, che solo l'Installer aggiunge.
-vi = Thẻ thiếu tệp đồ họa và Wi-Fi của Smart Pro, chỉ Installer mới thêm được.
-ko = Smart Pro의 그래픽·Wi-Fi 파일이 없어요. 이 파일은 Installer만 넣을 수 있어요.
-
-[boot.closed_lacks_smartpros]
-note = As boot.closed_lacks_brick, on the Smart Pro S, whose one closed file is ARM's Mali graphics library.
-en = It lacks ARM's graphics library, which only the Installer adds.
-zh-Hans = 它缺少 ARM 的图形库，只有 Installer 会添加。
-es = Le falta la biblioteca gráfica de ARM, que solo agrega el Installer.
-pt-BR = Falta nele a biblioteca gráfica da ARM, que só o Installer adiciona.
-fr = Il lui manque la bibliothèque graphique d'ARM, que seul l'Installer ajoute.
-de = Ihr fehlt die Grafikbibliothek von ARM, die nur der Installer hinzufügt.
-ja = ARM のグラフィックライブラリがなく、これを入れられるのは Installer だけです。
-it = Le manca la libreria grafica di ARM, che solo l'Installer aggiunge.
-vi = Thẻ thiếu thư viện đồ họa của ARM, chỉ Installer mới thêm được.
-ko = ARM의 그래픽 라이브러리가 없어요. 이 파일은 Installer만 넣을 수 있어요.
-
 [boot.closed_step1]
-note = The first of three steps beside the QR code. At most two lines of the steps' column (472 units on the Brick, 666 on the Smart Pro and Smart Pro S).
+note = The first of two steps beside the QR code. The app's name is drawn in SemiBold. Two lines of 480 units at meta size (37) on the Brick; short enough for two of 736 at menu size (49) on the Smart Pro and Smart Pro S.
 en = On a computer, open ZyperOS Installer.
 zh-Hans = 在电脑上打开 ZyperOS Installer。
 es = En una computadora, abre ZyperOS Installer.
@@ -105,7 +66,7 @@ vi = Mở ZyperOS Installer trên máy tính.
 ko = 컴퓨터에서 ZyperOS Installer를 열어요.
 
 [boot.closed_step2]
-note = The second step: Update card is ZyperOS Installer's button, left in English as its desktop window prints it (as POWER is). As boot.closed_step1.
+note = The second step: Update card is ZyperOS Installer's button, left in English as its desktop window prints it (as POWER is), drawn in SemiBold. As boot.closed_step1; three lines fit on the Brick where the other two texts take two.
 en = Choose this card, then Update card.
 zh-Hans = 选这张存储卡，再选“Update card”。
 es = Elige esta tarjeta y luego Update card.
@@ -118,7 +79,7 @@ vi = Chọn thẻ này, rồi chọn Update card.
 ko = 이 카드를 고른 다음 Update card를 눌러요.
 
 [boot.closed_step3]
-note = The third step: what Update card keeps. As boot.closed_step1.
+note = Under the two steps, with a check, not a number: what Update card keeps. As boot.closed_step2.
 en = Your games and saves stay on it.
 zh-Hans = 你的游戏和游戏存档都会保留。
 es = Tus juegos y partidas guardadas se quedan en ella.
@@ -131,7 +92,7 @@ vi = Trò chơi và bản lưu của bạn vẫn còn nguyên.
 ko = 게임과 저장 데이터는 그대로 남아요.
 
 [boot.closed_power_brick]
-note = The foot on the Brick: POWER is the button, which turns it off from this screen.
+note = The foot on the Brick: POWER is the button, which turns it off from this screen, drawn as its key where the words name it. One line.
 en = POWER turns the Brick off.
 zh-Hans = 按 POWER 关闭 Brick。
 es = POWER apaga el Brick.

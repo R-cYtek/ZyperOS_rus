@@ -45,8 +45,8 @@ static uint8_t *slurp(const char *path, size_t *n)
 
 /* The Smart Pro S's step marks, Beard's accent-ink, turned back: a quarter
  * turn clockwise undoes genclosed's counter-clockwise one. genclosed draws
- * them at x 590 to 630 and y 282 on of its 1368x768 canvas, scaled to
- * 1280x720 */
+ * them at x 56 to 96 of 1368 units, in the tile from y 224 to 664 of 768, at
+ * the panel's 1280x720 */
 static void marks_in_place(const uint32_t *px, const char *name)
 {
 	unsigned w = 720, h = 1280, found = 0, in = 0;
@@ -57,7 +57,7 @@ static void marks_in_place(const uint32_t *px, const char *name)
 			unsigned x = h - 1 - py, y = pxx;   /* on the 1280x720 screen */
 
 			found++;
-			in += x >= 520 && x < 620 && y >= 240 && y < 560;
+			in += x >= 51 && x < 91 && y >= 210 && y < 622;
 		}
 	CHECK(found > 300 && in == found, "%s: its step marks where the screen draws them (%u of %u pixels there)",
 	      name, in, found);
@@ -145,7 +145,7 @@ static void drm_splash(void)
 int main(void)
 {
 	puts("closedpic");
-	folder(PKG, 1024, 768, 0xff111310, 0);
+	folder(PKG, 1024, 768, 0xffe6e4da, 0);
 	folder(PKG "/smartpro", 1280, 720, 0xff111310, 0);
 	folder(PKG "/smartpros", 720, 1280, 0xffe6e4da, 1);
 	languages();
