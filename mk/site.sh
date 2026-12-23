@@ -56,6 +56,9 @@ cp "$ROOT/design/brand/lockup.png" "$ROOT/design/brand/lockup-light.png" "$OUT/i
 # ...and as the pages show them, every pixel kept in a third of the bytes
 cp "$ROOT/design/export/web/art/lockup.webp" "$ROOT/design/export/web/art/lockup-light.webp" "$OUT/img/"
 cp "$ROOT/design/export/web/art/lineup.webp" "$OUT/pixel/"
+# The systems' logos on the download page
+mkdir -p "$OUT/img/platforms"
+cp "$ROOT"/design/platforms/*.svg "$OUT/img/platforms/"
 cp "$ROOT/design/export/web/art/favorites.webp" "$OUT/art/"
 # Every screenshot in the light theme; dark/ only for the light-and-dark section
 for f in systems gallery shelf shelf-n64 shelf-snes favorites info cheevos cheevo-notice menu scraper \
