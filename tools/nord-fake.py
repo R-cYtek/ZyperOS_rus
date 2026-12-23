@@ -7,18 +7,19 @@ use it (meshnet/api.rs, --api).
 The token decides the answer: 64 times "a" works, "b" is refused (401), "c"
 finds the account full (400, 101120), "d" gets a broken service (500). Any
 other header than Basic base64("token:<token>") is refused as Nord does (400,
-100106). GET /asked lists the requests so far and GET /peers/N gives every
-later list N more devices.
+100106). GET /asked lists the requests so far, GET /peers/N gives every
+later list N devices and GET /slow/S makes each later list take S seconds.
 
     python3 tools/nord-fake.py [PORT]       (0, the default: a free one, printed)"""
 import base64
 import json
 import sys
+import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KEY = base64.b64encode(bytes(range(32))).decode()
-MACHINES, ASKED, MORE = {}, [], [2]
+MACHINES, ASKED, MORE, SLOW = {}, [], [2], [0]
 
 
 def machine(ident, key, name, last, **more):
@@ -61,6 +62,9 @@ class Nord(BaseHTTPRequestHandler):
         if self.path.startswith("/peers/"):
             MORE[0] = int(self.path[7:])
             return self.answer(200, {})
+        if self.path.startswith("/slow/"):
+            SLOW[0] = int(self.path[6:])
+            return self.answer(200, {})
         auth = self.headers.get("Authorization") or ""
         ASKED.append({"method": self.command, "path": self.path, "auth": auth,
                       "body": json.loads(body) if body else None})
@@ -85,6 +89,7 @@ class Nord(BaseHTTPRequestHandler):
             return self.answer(201, MACHINES[ident])
         if part[:2] == ["meshnet", "machines"] and len(part) >= 3 and part[2] in MACHINES:
             if self.command == "GET" and part[3:] == ["map"]:
+                time.sleep(SLOW[0])
                 return self.answer(200, dict(MACHINES[part[2]], peers=peers(), derp_servers=[],
                                              dns={"domains": ["nord"], "hosts": {}}))
             if self.command == "PATCH" and len(part) == 3:

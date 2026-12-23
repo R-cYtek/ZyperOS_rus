@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! mesh0, by Nord's own library (libtelio). It carries the player's devices
-//! only: the default route and the name server stay as they are.
+//! only: each has a route of its own, and the default route and the name
+//! server stay as they are.
 
 use crate::session::{Net, Peer};
 use base64::prelude::{Engine, BASE64_STANDARD};
@@ -8,14 +9,20 @@ use std::process::{Command, Stdio};
 use telio::{
     crypto::SecretKey,
     device::{Device, DeviceConfig},
-    telio_model::{config::Config, features::{Features, PathType}, mesh::NodeState},
+    telio_model::{
+        config::Config,
+        features::{Features, PathType},
+        mesh::NodeState,
+    },
     telio_wg::AdapterType,
 };
 
 const NAME: &str = "mesh0";
-/// Every Meshnet address is in 100.64.0.0/10
-const PREFIX: u8 = 10;
 const MTU: &str = "1420";
+/// Where the library asks, through a relay's end of the tunnel, how the other
+/// devices see this one (telio-wg, uapi.rs). It asks as any program does, so
+/// with no way there no device is ever connected directly.
+const STUN: &str = "100.64.0.4";
 /// Straight from device to device where the networks allow it, and none of the
 /// library's statistics (nurse and lana)
 const FEATURES: &str = r#"{"direct":{},"nurse":null,"lana":null,"hide_user_data":true}"#;
@@ -42,6 +49,12 @@ fn ip(args: &[&str]) -> bool {
         .is_ok_and(|s| s.success())
 }
 
+/// This one address into the tunnel, or no more
+fn way(addr: &str, on: bool) -> bool {
+    let what = if on { "replace" } else { "del" };
+    ip(&["route", what, &format!("{addr}/32"), "dev", NAME])
+}
+
 impl Net for Tunnel {
     fn new_key(&mut self) -> String {
         BASE64_STANDARD.encode(SecretKey::gen().as_bytes())
@@ -64,8 +77,9 @@ impl Net for Tunnel {
         if device.start(config).is_err() {
             return false;
         }
-        let up = ip(&["addr", "add", &format!("{addr}/{PREFIX}"), "dev", NAME])
-            && ip(&["link", "set", NAME, "mtu", MTU, "up"]);
+        let up = ip(&["addr", "add", &format!("{addr}/32"), "dev", NAME])
+            && ip(&["link", "set", NAME, "mtu", MTU, "up"])
+            && way(STUN, true);
         if !up {
             device.stop();
         }
@@ -79,6 +93,10 @@ impl Net for Tunnel {
             return false;
         };
         device.set_config(&Some(config)).is_ok()
+    }
+
+    fn route(&mut self, addr: &str, on: bool) -> bool {
+        way(addr, on)
     }
 
     fn connected(&self) -> Vec<Peer> {

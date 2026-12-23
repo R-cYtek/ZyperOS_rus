@@ -26,7 +26,6 @@ const SEEN_SAVE_S: u64 = 300;
 /// The longest name Nord takes
 const NICKNAME_MAX: usize = 25;
 
-/// The tunnel (tunnel.rs)
 /// A device connected now
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Peer {
@@ -36,11 +35,14 @@ pub struct Peer {
     pub direct: bool,
 }
 
+/// The tunnel (tunnel.rs)
 pub trait Net {
     fn new_key(&mut self) -> String;
     fn public_of(&self, secret: &str) -> Option<String>;
     fn up(&mut self, secret: &str, addr: &str) -> bool;
     fn set_map(&mut self, map: &str) -> bool;
+    /// A device's address goes into the tunnel, or no more
+    fn route(&mut self, addr: &str, on: bool) -> bool;
     fn connected(&self) -> Vec<Peer>;
     fn network_changed(&mut self);
     fn down(&mut self);
@@ -116,6 +118,8 @@ pub struct Session<N: Net> {
     store: Store,
     map: Map,
     connected: Vec<String>,
+    /// The devices' addresses that go into the tunnel
+    routes: Vec<String>,
     /// How many are connected directly and through a relay, and whether
     /// `ways` has said so
     ways: (usize, usize),
@@ -146,6 +150,7 @@ impl<N: Net> Session<N> {
             store: Store::load(path),
             map: Map::default(),
             connected: Vec::new(),
+            routes: Vec::new(),
             ways: (0, 0),
             ways_new: false,
             state: State::NeedToken,
@@ -212,6 +217,12 @@ impl<N: Net> Session<N> {
                     return None;
                 }
                 self.tries = 0;
+                if !self.is_up && self.store.token.is_empty() {
+                    // Nord is not asked without one, and the last list will do
+                    if let Some(map) = read_map(&self.store.map) {
+                        self.use_map(map);
+                    }
+                }
                 let ask = self.ask();
                 if self.state == State::Failed && self.asking {
                     self.set(State::Joining, Why::None);
@@ -365,7 +376,7 @@ impl<N: Net> Session<N> {
         if !self.is_up {
             self.is_up = self.net.up(&self.store.secret_key, &addr);
         }
-        if self.is_up && self.net.set_map(&self.store.map) {
+        if self.is_up && self.net.set_map(&self.store.map) && self.route() {
             match self.store.token.is_empty() {
                 true => self.set(State::KnownOnly, Why::Token),
                 false => self.set(State::Up, Why::None),
@@ -376,12 +387,39 @@ impl<N: Net> Session<N> {
         }
     }
 
+    /// Only the devices' own addresses go into the tunnel, and not the whole
+    /// range Meshnet takes them from: a network's name server or gateway may
+    /// be in it too
+    fn route(&mut self) -> bool {
+        let devices: Vec<String> = self
+            .map
+            .peers
+            .iter()
+            .map(Machine::addr)
+            .filter(|a| !a.is_empty())
+            .collect();
+        for gone in self.routes.iter().filter(|a| !devices.contains(a)) {
+            self.net.route(gone, false);
+        }
+        self.routes.retain(|a| devices.contains(a));
+        for addr in devices {
+            if !self.routes.contains(&addr) {
+                if !self.net.route(&addr, true) {
+                    return false;
+                }
+                self.routes.push(addr);
+            }
+        }
+        true
+    }
+
     fn down(&mut self) {
         if self.is_up {
             self.net.down();
         }
         self.is_up = false;
         self.connected.clear();
+        self.routes.clear();
         self.ways = (0, 0);
     }
 
@@ -529,6 +567,9 @@ mod tests {
         downs: usize,
         broken: bool,
         connected: Vec<Peer>,
+        /// What goes into the tunnel: "+address", "-address"
+        routes: Vec<String>,
+        no_route: bool,
     }
 
     fn peer(key: &str, direct: bool) -> Peer {
@@ -555,6 +596,11 @@ mod tests {
         fn set_map(&mut self, map: &str) -> bool {
             self.0.borrow_mut().maps.push(map.into());
             true
+        }
+        fn route(&mut self, addr: &str, on: bool) -> bool {
+            let sign = if on { '+' } else { '-' };
+            self.0.borrow_mut().routes.push(format!("{sign}{addr}"));
+            !self.0.borrow().no_route
         }
         fn connected(&self) -> Vec<Peer> {
             self.0.borrow().connected.clone()
@@ -915,6 +961,84 @@ mod tests {
         b.s.command(Cmd::Refresh, at(40));
         b.s.answer(Answer::Map(Ok(map(&[]))), at(41));
         assert_eq!(b.s.status().state, State::Up);
+    }
+
+    #[test]
+    fn no_tunnel_with_an_ended_token_is_tried_again_by_the_player() {
+        let mut b = joined("tunnelended");
+        b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
+        b.s.answer(Answer::Map(Err(ApiError::Token)), at(1));
+        let net = FakeNet::default();
+        net.0.borrow_mut().broken = true;
+        let mut again = Session::new(net.clone(), &b.path);
+        again.start(at(0));
+        assert_eq!(
+            (again.status().state, again.status().why),
+            (State::Failed, Why::Tunnel)
+        );
+        net.0.borrow_mut().broken = false;
+        assert_eq!(again.command(Cmd::Refresh, at(1)), None);
+        assert_eq!(
+            (again.status().state, again.status().why),
+            (State::KnownOnly, Why::Token)
+        );
+        assert_eq!(net.0.borrow().up.len(), 2);
+    }
+
+    /// The network's own name server or gateway may be in the range Meshnet
+    /// takes its addresses from
+    #[test]
+    fn only_the_devices_go_through_the_tunnel() {
+        let mut b = joined("routes");
+        b.s.start(at(0));
+        assert_eq!(b.net.0.borrow().routes, ["+100.64.0.100"]);
+        b.s.command(Cmd::Refresh, at(0));
+        let two = map(&[
+            ("k1", "den-pc", "100.64.0.100"),
+            ("k2", "nas", "100.64.0.101"),
+        ]);
+        b.s.answer(Answer::Map(Ok(two)), at(1));
+        assert_eq!(
+            b.net.0.borrow().routes,
+            ["+100.64.0.100", "+100.64.0.101"],
+            "one that is there is not asked for again"
+        );
+        b.s.command(Cmd::Refresh, at(40));
+        let other = map(&[
+            ("k2", "nas", "100.64.0.101"),
+            ("k3", "no-address", "fd74::1"),
+        ]);
+        b.s.answer(Answer::Map(Ok(other)), at(41));
+        assert_eq!(
+            b.net.0.borrow().routes[2..],
+            ["-100.64.0.100"],
+            "a removed device's address is the network's again"
+        );
+    }
+
+    #[test]
+    fn a_new_tunnel_has_every_way_again() {
+        let mut b = joined("routesagain");
+        b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
+        let moved =
+            map(&[("k1", "den-pc", "100.64.0.100")]).replace("100.64.0.10\"", "100.64.0.11\"");
+        b.s.answer(Answer::Map(Ok(moved)), at(1));
+        assert_eq!(b.net.0.borrow().up.len(), 2);
+        assert_eq!(b.net.0.borrow().routes, ["+100.64.0.100", "+100.64.0.100"]);
+    }
+
+    #[test]
+    fn no_way_to_a_device_is_no_tunnel() {
+        let mut b = joined("noroute");
+        b.net.0.borrow_mut().no_route = true;
+        b.s.start(at(0));
+        assert_eq!(
+            (b.s.status().state, b.s.status().why),
+            (State::Failed, Why::Tunnel)
+        );
+        assert_eq!(b.net.0.borrow().downs, 1);
     }
 
     #[test]

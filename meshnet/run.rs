@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The loop: ZyperOS's lines, Nord's answers, the tunnel's news and the clock,
 //! one after another into the session, and its status out at each change.
-//! Asking Nord can take 20 seconds, so a thread of its own does it.
+//! Asking Nord can take 20 seconds, so threads of their own do it.
 
 use crate::{
     api::Api,
@@ -11,7 +11,10 @@ use crate::{
 use std::{
     io::{BufRead, BufReader, Write},
     os::unix::net::UnixStream,
-    sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender},
+    sync::{
+        mpsc::{channel, Receiver, RecvTimeoutError, Sender},
+        Arc,
+    },
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -84,7 +87,13 @@ fn turn<N: Net>(
             return;
         }
         ask = match inbox.recv_timeout(TICK) {
-            Ok(Event::Cmd(cmd)) => session.command(cmd, now()),
+            Ok(Event::Cmd(cmd)) => {
+                if matches!(cmd, Cmd::Refresh) {
+                    // ZyperOS shows it joining since; the same as before is news
+                    said.clear();
+                }
+                session.command(cmd, now())
+            }
             Ok(Event::Answer(answer)) => session.answer(answer, now()),
             Ok(Event::News) | Err(RecvTimeoutError::Timeout) => session.tick(now()),
             Err(RecvTimeoutError::Disconnected) => session.command(Cmd::Quit, now()),
@@ -105,29 +114,36 @@ fn read(stream: UnixStream, events: Sender<Event>) {
     let _ = events.send(Event::Cmd(Cmd::Quit));
 }
 
+/// The session asks one thing at a time, but a sign-out: it does not wait for
+/// the list a slow Nord still owes, or ZyperOS would end the program first
 fn ask_nord(api: Api, name: &str, asked: Receiver<Ask>, answers: Sender<Event>) {
+    let api = Arc::new(api);
     for ask in asked {
-        let answer = match ask {
-            Ask::Register { token, public_key } => {
-                let id = api.register(
-                    &token,
-                    if name.is_empty() { "zyperos" } else { name },
-                    &public_key,
-                );
-                if let (Ok(id), false) = (&id, name.is_empty()) {
-                    // Another device may have the name already: Nord's own name for this one stays
-                    let _ = api.rename(&token, id, name);
-                }
-                Answer::Registered(id)
+        let (api, name, answers) = (api.clone(), name.to_owned(), answers.clone());
+        thread::spawn(move || {
+            let _ = answers.send(Event::Answer(ask_one(&api, &name, ask)));
+        });
+    }
+}
+
+fn ask_one(api: &Api, name: &str, ask: Ask) -> Answer {
+    match ask {
+        Ask::Register { token, public_key } => {
+            let id = api.register(
+                &token,
+                if name.is_empty() { "zyperos" } else { name },
+                &public_key,
+            );
+            if let (Ok(id), false) = (&id, name.is_empty()) {
+                // Another device may have the name already: Nord's own name for this one stays
+                let _ = api.rename(&token, id, name);
             }
-            Ask::Map { token, id } => Answer::Map(api.map(&token, &id)),
-            Ask::Leave { token, id } => {
-                let _ = api.unregister(&token, &id);
-                Answer::Left
-            }
-        };
-        if answers.send(Event::Answer(answer)).is_err() {
-            return;
+            Answer::Registered(id)
+        }
+        Ask::Map { token, id } => Answer::Map(api.map(&token, &id)),
+        Ask::Leave { token, id } => {
+            let _ = api.unregister(&token, &id);
+            Answer::Left
         }
     }
 }
@@ -147,10 +163,11 @@ mod tests {
         path::PathBuf,
         process::{Child, Command, Stdio},
         thread::{self, JoinHandle},
-        time::Duration,
+        time::{Duration, Instant},
     };
 
-    struct FakeNet;
+    /// With `true` it has no tunnel
+    struct FakeNet(bool);
 
     impl Net for FakeNet {
         fn new_key(&mut self) -> String {
@@ -160,9 +177,12 @@ mod tests {
             Some("PUBLICKEY".into())
         }
         fn up(&mut self, _: &str, _: &str) -> bool {
-            true
+            !self.0
         }
         fn set_map(&mut self, _: &str) -> bool {
+            true
+        }
+        fn route(&mut self, _: &str, _: bool) -> bool {
             true
         }
         fn connected(&self) -> Vec<crate::session::Peer> {
@@ -174,6 +194,7 @@ mod tests {
 
     struct Rig {
         nord: Child,
+        port: String,
         to: UnixStream,
         from: BufReader<UnixStream>,
         path: PathBuf,
@@ -190,6 +211,11 @@ mod tests {
 
     impl Rig {
         fn new(name: &str) -> Rig {
+            Rig::with(name, None)
+        }
+
+        /// With what is on the card already, and then no tunnel
+        fn with(name: &str, store: Option<Store>) -> Rig {
             let mut nord = Command::new("python3")
                 .arg(concat!(
                     env!("CARGO_MANIFEST_DIR"),
@@ -206,15 +232,22 @@ mod tests {
             let path =
                 std::env::temp_dir().join(format!("zyper-run-{}-{name}.json", std::process::id()));
             Store::forget(&path).unwrap();
+            let no_tunnel = store.is_some();
+            if let Some(store) = store {
+                store.save(&path).unwrap();
+            }
             let (ours, theirs) = UnixStream::pair().unwrap();
             ours.set_read_timeout(Some(Duration::from_secs(10)))
                 .unwrap();
             let state = path.clone();
             let end = thread::spawn(move || {
-                run(theirs, api, "Pixel 2", |_| Session::new(FakeNet, &state))
+                run(theirs, api, "Pixel 2", |_| {
+                    Session::new(FakeNet(no_tunnel), &state)
+                })
             });
             Rig {
                 nord,
+                port: port.trim().to_owned(),
                 to: ours.try_clone().unwrap(),
                 from: BufReader::new(ours),
                 path,
@@ -225,6 +258,12 @@ mod tests {
 
         fn say(&mut self, line: &str) {
             self.to.write_all(format!("{line}\n").as_bytes()).unwrap();
+        }
+
+        /// What the stand-in for Nord is asked beside its service
+        fn nord(&self, path: &str) -> String {
+            let url = format!("http://127.0.0.1:{}{path}", self.port);
+            reqwest::blocking::get(url).unwrap().text().unwrap()
         }
 
         /// The first status in this state
@@ -266,6 +305,42 @@ mod tests {
         for secret in ["a".repeat(64).as_str(), "SECRETKEY", "PUBLICKEY", &id] {
             assert!(!r.lines.contains(secret));
         }
+    }
+
+    #[test]
+    fn a_sign_out_does_not_wait_for_a_slow_list() {
+        let mut r = Rig::new("slow");
+        r.nord("/slow/8");
+        r.wait("need_token");
+        r.say(&format!(r#"{{"do":"token","token":"{}"}}"#, "a".repeat(64)));
+        while !r.nord("/asked").contains("/map") {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let begun = Instant::now();
+        r.say(r#"{"do":"signout"}"#);
+        r.end.take().unwrap().join().unwrap();
+        assert!(begun.elapsed() < Duration::from_secs(4), "it waited");
+        assert!(r.nord("/asked").contains("DELETE"), "Nord was not told");
+    }
+
+    /// ZyperOS shows it joining since it asked: the same as before is news
+    #[test]
+    fn try_again_is_answered_with_the_same_state_too() {
+        let mut r = Rig::with(
+            "again",
+            Some(Store {
+                secret_key: "SECRETKEY".into(),
+                id: "ID".into(),
+                map: r#"{"public_key":"me","ip_addresses":["100.64.0.10"],"peers":[]}"#.into(),
+                ..Default::default()
+            }),
+        );
+        r.wait("failed");
+        r.say(r#"{"do":"refresh"}"#);
+        assert_eq!(r.wait("failed")["why"], "tunnel");
+        r.say(r#"{"do":"quit"}"#);
+        r.end.take().unwrap().join().unwrap();
+        Store::forget(&r.path).unwrap();
     }
 
     #[test]
