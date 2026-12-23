@@ -211,7 +211,7 @@ typedef enum { PT_GAMES, PT_DISPLAY, PT_SOUND, PT_CONNECTIONS, PT_SYSTEM,
 #define SM_NOTE_W 760
 
 typedef enum {
-	SM_GAMES, SM_RANDOM, SM_CORE, SM_DSLANG, SM_SGB, SM_PACE, SM_SORT, SM_FAVFIRST, SM_VIEW,
+	SM_GAMES, SM_RANDOM, SM_CORE, SM_DSLANG, SM_SGB, SM_PACE, SM_COREOPTS_RESET, SM_SORT, SM_FAVFIRST, SM_VIEW,
 	SM_DISPLAY, SM_BORDER, SM_BORDER_COLOR, SM_SHADER, SM_STRENGTH, /* SM_BUTTONS, */ SM_BOXART,
 	SM_RESCAN, SM_ROWS
 } sm_row;
@@ -611,6 +611,10 @@ typedef struct {
 	 * pace line in systems.cfg (src/pacing.h): "Smooth" or "Exact". NULL:
 	 * no such row. */
 	const char *pace;
+	/* Reset Core Settings, under them (DESIGN.md 11.65): live while the
+	 * core the system's games run on has picks of the player's for it
+	 * (coreopts_shelf_picks), quiet and passed by the cursor otherwise */
+	bool        coreopts_own;
 	int         game_count;
 	const char *dmode;
 	/* Border's value under Display (src/border.h) while the display mode

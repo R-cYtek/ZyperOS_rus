@@ -19,6 +19,7 @@
 #include "dslang.h"
 #include "pacing.h"
 #include "sgbmode.h"
+#include "coreopts_page.h"
 #include "border_pic.h"
 #include "handframe.h"
 #include "app.h"
@@ -1198,6 +1199,26 @@ static void menu_choices(app *a, int sys, bool games)
 
 static sys_ui menu_dev(void);
 
+/* Reset Core Settings' row live (DESIGN.md 11.65): the system's core has
+ * picks of the player's (coreopts_shelf_picks). Read again only when the
+ * library, the shelf or its core has changed since: the menu is built every
+ * frame, and the answer is a walk of the library's rows */
+static bool coreopts_row_live(const system_cfg *sc)
+{
+	static char tag[8], core[CFG_STR], picks[COREOPTS_PICKS][COREOPTS_KEY];
+	static long changes = -1;
+	static bool live;
+	long now = db_changes(db_lib());
+
+	if (now != changes || strcmp(tag, sc->tag) || strcmp(core, sc->core)) {
+		live = coreopts_shelf_picks(sc, picks, COREOPTS_PICKS) > 0;
+		changes = now;
+		snprintf(tag, sizeof tag, "%s", sc->tag);
+		snprintf(core, sizeof core, "%s", sc->core);
+	}
+	return live;
+}
+
 int menu_build(app *a, screen_id screen, int sys,
                menu_row *out, menu_bufs *b, const char **heading)
 {
@@ -1238,6 +1259,7 @@ int menu_build(app *a, screen_id screen, int sys,
 		u.sys_name   = sc->name;
 		u.sys_core   = core_label(sc->core, corebuf, sizeof corebuf);
 		u.core_choice = core_offered_count(sc) > 1;
+		u.coreopts_own = coreopts_row_live(sc);
 		{
 			static char dslbuf[64];
 
@@ -2799,6 +2821,14 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 		if ((d || key == IN_ACCEPT) && sel == SM_CORE &&
 		    core_offered_count(&a->sys.systems[a->sys_cursor]) > 1) {
 			core_step(a, a->sys_cursor, d ? d : 1);
+			return MENU_STAY;
+		}
+		/* Reset Core Settings with no game running (DESIGN.md 11.65): A asks
+		 * first, Cancel first, and forgets the picks of the core the
+		 * system's games run on now; quiet with none, so never under the
+		 * cursor then */
+		if (key == IN_ACCEPT && sel == SM_COREOPTS_RESET) {
+			coreopts_shelf_reset(a, &a->sys.systems[a->sys_cursor]);
 			return MENU_STAY;
 		}
 		/* The Nintendo DS's game language, stepped round the eight the same
