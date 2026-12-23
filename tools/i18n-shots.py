@@ -847,11 +847,11 @@ EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu
 # (and signed out from elsewhere, and refused), with no network, the code, a
 # token that is none, the wait (and the service not answering), joined, what
 # went wrong, the devices (off, joining, more than fit), the Wi-Fi with the
-# same addresses, the sign-in ended, one device's details, signed out; and
+# same addresses, the sign-in ended, one device's details and this one's, what X has where it failed, signed out; and
 # MENU's row in each of its states
 for _k in ("intro", "intro-removed", "intro-refused", "nonet", "qr", "qr-refused", "bad", "wait", "wait-trying", "wait-network", "wait-battery", "home-first", "done",
            "failed", "failed-full", "failed-tunnel", "failed-service", "home", "home-off", "home-joining",
-           "home-many", "clash", "again", "card", "signed-out"):
+           "home-many", "clash", "again", "card", "card-own", "card-failed", "signed-out"):
     EXTRA.setdefault("mesh-" + _k, ("demo", "PS1", ["--mesh", _k]))
 for _v in ("sign-in", "off", "needs-wifi", "clash", "battery", "hot", "connecting", "connected", "again", "failed"):
     EXTRA.setdefault("mesh-row-" + _v, ("demo", "PS1", ["--mesh", "value-" + _v, "--menu", "Private Network"]))

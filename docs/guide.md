@@ -2549,8 +2549,9 @@ handheld's other traffic.
 speed there. It also waits while the battery is under 5%, while the handheld
 is hot, and with no Wi-Fi.
 
-**Turning it off.** **Y** turns it off and keeps the sign-in. **X** signs out,
-takes the token off the card and the handheld off your Nord account. Signed
+**Turning it off.** Press **A** on this handheld, the first in the row. **Turn
+Off** keeps the sign-in. **Sign Out** takes the token off the card and the
+handheld off your Nord account. Signed
 out with no network, or after the token ended, the handheld stays listed
 there: remove it in the Meshnet page of any of your other devices.
 

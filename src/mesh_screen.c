@@ -102,6 +102,7 @@ typedef struct {
 	bool fresh;              /* this sign-in began signed out: Stop ends it */
 	mesh_why refused;        /* why the last sign-in came to nothing */
 	int sel, first;          /* the device in focus, the first one in view */
+	int chosen;              /* the row of the details, -1 for none */
 	float from;              /* the focus's glide, from this place */
 	unsigned glide_at;
 	char url[96], typed[64], pin[8];
@@ -119,6 +120,9 @@ static bool live(const mesh_view *v)
 {
 	return v->run == MR_RUN && (v->st.state == MS_UP || v->st.state == MS_KNOWN_ONLY);
 }
+
+/* The token ended, and a new sign-in brings the new devices */
+static bool again(const mesh_view *v) { return v->run == MR_RUN && v->st.state == MS_KNOWN_ONLY; }
 
 /* When a device was last met, as a value */
 static const char *seen_words(const mesh_device *d, char *out, size_t n)
@@ -445,7 +449,7 @@ static void view_draw(mesh_view *v, unsigned now)
 	}
 	case MP_FAILED: {
 		const char *K[3] = { "A", "X", "B" };
-		const char *W[3] = { T(S_UPDATE_TRY_AGAIN), T(S_DOWNLOADS_SIGN_OUT), T(S_DOWNLOADS_KEY_BACK) };
+		const char *W[3] = { T(S_UPDATE_TRY_AGAIN), T(S_KEYHINT_MORE), T(S_DOWNLOADS_KEY_BACK) };
 
 		head(v, &pf, T(S_MESH_FAILED_HEADING), "", false, now);
 		failed_words(v, s, sizeof s);
@@ -454,17 +458,14 @@ static void view_draw(mesh_view *v, unsigned now)
 		break;
 	}
 	case MP_HOME: {
-		const bool again = v->run == MR_RUN && v->st.state == MS_KNOWN_ONLY;
-		const char *K[4] = { "A", "X", "Y", "B" };
-		const char *W[4] = { T(S_GAMES_DETAILS), T(S_DOWNLOADS_SIGN_OUT),
-		                     again ? T(S_RADL_KEY_SIGN_IN) : meshd_on() ? T(S_KEYHINT_TURN_OFF) : T(S_KEYHINT_TURN_ON),
-		                     T(S_DOWNLOADS_KEY_BACK) };
+		/* X opens the same details, and the foot names them once */
+		const char *K[2] = { "A", "B" }, *W[2] = { T(S_GAMES_DETAILS), T(S_DOWNLOADS_KEY_BACK) };
 
 		head(v, &pf, name, home_words(v), false, now);
 		devices_draw(v, &pf, now);
 		if (v->run == MR_CLASH) line_at(v, &pf, T(S_MESH_CLASH), pf.line_y, ui_col(theme()->warning, 255));
-		else if (again) line_at(v, &pf, T(S_MESH_AGAIN), pf.line_y, ui_col(theme()->warning, 255));
-		foot(v, &pf, K, W, 4);
+		else if (again(v)) line_at(v, &pf, T(S_MESH_AGAIN), pf.line_y, ui_col(theme()->warning, 255));
+		foot(v, &pf, K, W, 2);
 		break;
 	}
 	}
@@ -476,7 +477,8 @@ static void view_base(app *a, void *ctx)
 	view_draw(ctx, anim_now());
 }
 
-/* ---- a device's details */
+/* ---- a device's details, and this handheld's own with what ends its
+ * sign-in. Where the page shows no devices X opens that alone. */
 
 static int card_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
@@ -486,19 +488,32 @@ static int card_build(void *ctx, menu_row *rows, int max, const char **heading)
 	int n = 0;
 
 	(void)max;
-	*heading = d ? d->name : own_name(v);
-	rows[n++] = (menu_row){ T(S_ABOUT_ADDRESS), d ? d->addr : v->st.addr, true };
+	*heading = v->at != MP_HOME ? v->svc->name : d ? d->name : own_name(v);
+	if (v->at == MP_HOME) rows[n++] = (menu_row){ T(S_ABOUT_ADDRESS), d ? d->addr : v->st.addr, true };
 	if (d) {
 		rows[n++] = (menu_row){ T(S_MESH_LAST_SEEN),
 		                        live(v) && d->online ? T(S_MEDIA_NOW) : seen_words(d, seen, sizeof seen), true };
+		return n;
 	}
+	if (v->at == MP_HOME) {
+		rows[n] = again(v) ? (menu_row){ T(S_RADL_KEY_SIGN_IN), NULL, true }
+		                   : (menu_row){ meshd_on() ? T(S_KEYHINT_TURN_OFF) : T(S_KEYHINT_TURN_ON), NULL, true };
+		n++;
+	}
+	rows[n++] = (menu_row){ T(S_DOWNLOADS_SIGN_OUT), NULL, true };
 	return n;
 }
 
 static menu_result card_key(app *a, void *ctx, in_button key, int sel)
 {
-	(void)a; (void)ctx; (void)sel;
-	return key == IN_ACCEPT ? MENU_DONE : MENU_STAY;
+	mesh_view *v = ctx;
+
+	(void)a;
+	/* X closes it, the same button that opened it */
+	if (key == IN_X) { uisound_play(DS_SOUND_BACK); return MENU_DONE; }
+	if (key != IN_ACCEPT) return MENU_STAY;
+	v->chosen = sel;
+	return MENU_DONE;
 }
 
 /* ---- the sign-in */
@@ -627,6 +642,22 @@ static void sign_out(mesh_view *v)
 	result_message(v->a, v->svc->name, T(S_MESH_SIGNED_OUT));
 }
 
+/* The details open, and what was chosen in them */
+static void card_open(mesh_view *v)
+{
+	const bool home = v->at == MP_HOME;
+
+	uisound_play(DS_SOUND_ACCEPT);
+	v->chosen = -1;
+	menu_run(v->a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(v->a) }, card_build, card_key, v);
+	if (!v->a->running || (home && v->sel) || v->chosen < 0) return;
+	if (v->chosen == (home ? 2 : 0)) sign_out(v);
+	else if (home && v->chosen == 1) {
+		if (again(v)) sign_in_start(v);
+		else meshd_set_on(!meshd_on());
+	}
+}
+
 /* ---- the loop */
 
 /* Signed out by the service: a phone with the page still open tries another
@@ -752,23 +783,13 @@ static bool pressed(mesh_view *v, unsigned now)
 	case MP_FAILED:
 		if (p[IN_BACK]) return false;
 		if (p[IN_ACCEPT]) { uisound_play(DS_SOUND_ACCEPT); meshd_retry(); }
-		else if (p[IN_X]) sign_out(v);
+		else if (p[IN_X]) card_open(v);
 		break;
 	case MP_HOME:
 		if (p[IN_BACK]) return false;
 		if (p[IN_LEFT]) move(v, -1, now);
 		else if (p[IN_RIGHT]) move(v, 1, now);
-		else if (p[IN_ACCEPT]) {
-			uisound_play(DS_SOUND_ACCEPT);
-			menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS, .fixed_w = menu_std_width(a) }, card_build, card_key, v);
-		} else if (p[IN_X]) sign_out(v);
-		else if (p[IN_Y]) {
-			if (v->run == MR_RUN && v->st.state == MS_KNOWN_ONLY) sign_in_start(v);
-			else {
-				uisound_play(DS_SOUND_ACCEPT);
-				meshd_set_on(!meshd_on());
-			}
-		}
+		else if (p[IN_ACCEPT] || p[IN_X]) card_open(v);
 		break;
 	}
 	return true;
@@ -895,7 +916,7 @@ static void shot_network(const char *k)
 	else if (!strcmp(k, "home-joining") || !strcmp(k, "value-connecting") || !strcmp(k, "wait")) st.state = MS_JOINING;
 	else if (!strcmp(k, "home-first")) memset(&st, 0, sizeof st), st.state = MS_JOINING;
 	else if (!strcmp(k, "wait-trying")) { st.state = MS_JOINING; st.why = MW_OFFLINE; }
-	else if (!strncmp(k, "failed", 6) || !strcmp(k, "value-failed")) {
+	else if (!strncmp(k, "failed", 6) || !strcmp(k, "value-failed") || !strcmp(k, "card-failed")) {
 		st.state = MS_FAILED;
 		st.why = !strcmp(k, "failed-full") ? MW_FULL : !strcmp(k, "failed-tunnel") ? MW_TUNNEL
 		       : !strcmp(k, "failed-service") ? MW_SERVICE : MW_NONE;
@@ -917,7 +938,7 @@ bool mesh_shot(app *a, const char *k)
 		{ "qr", MP_CODE }, { "qr-refused", MP_CODE }, { "wait", MP_WAIT }, { "wait-trying", MP_WAIT },
 		{ "wait-network", MP_WAIT }, { "wait-battery", MP_WAIT }, { "done", MP_DONE },
 		{ "failed", MP_FAILED }, { "failed-full", MP_FAILED }, { "failed-tunnel", MP_FAILED },
-		{ "failed-service", MP_FAILED }, { "signed-out", MP_INTRO }, { "bad", MP_CODE },
+		{ "failed-service", MP_FAILED }, { "card-failed", MP_FAILED }, { "signed-out", MP_INTRO }, { "bad", MP_CODE },
 	};
 	size_t i;
 
@@ -936,7 +957,7 @@ bool mesh_shot(app *a, const char *k)
 	if (!strcmp(k, "home-many")) { v->sel = 5; v->first = 3; }
 	if (!strcmp(k, "card")) v->sel = 3;
 	view_draw(v, 0);
-	if (!strcmp(k, "card")) {
+	if (!strcmp(k, "card") || !strcmp(k, "card-own") || !strcmp(k, "card-failed")) {
 		menu_row rows[4];
 		const char *heading = "";
 		int n = card_build(v, rows, 4, &heading);

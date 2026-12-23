@@ -7670,15 +7670,16 @@ sentence under a picture, and the keys, are in the middle.
   when it was last connected here, or Not seen. One away is drawn at 40%.
   The **accent** glides from tile to tile in quick; the address of the one in
   focus is under them, with its place among them when they are more than the
-  page shows. A its details, X Sign Out (asked, 11.3), Y Turn Off or On,
-  which keeps the sign-in.
+  page shows. A and X open its details (11.4), and this handheld's have
+  Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
 - The service is asked only for what the player does: a sign-in, a sign-out,
   this page opened, the network turned on. Nothing asks on a clock, at a start
   or at another Wi-Fi; the last list and the key are all the network needs. A
   sign-in with no answer is tried four times more, over 15 minutes.
 - Once the token has ended, the devices known by then still connect: the page
-  says to sign in again to see new ones, and Y does it.
-- **Could Not Connect** says why, with Try Again and Sign Out.
+  says to sign in again to see new ones, and Sign In is a row of this
+  handheld's details, in Turn Off's place.
+- **Could Not Connect** says why, with Try Again; X is More, with Sign Out.
 
 The names are **game-title**, all of them one size: where the longest is wider
 than a tile they are **support**'s together, and past that it is cut and whole
