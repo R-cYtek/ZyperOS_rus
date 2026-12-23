@@ -199,9 +199,14 @@ The Pixel 2's PortMaster installer (`res/portmaster/pm-install.py`, ZyperOS's
 own) runs on the system's Python 3. It downloads **PortMaster**
 (https://portmaster.games, MIT, by the PortMaster team) from PortMaster's own
 GitHub releases onto the card when the player asks, and PortMaster updates
-itself from then on. ZyperOS carries no part of PortMaster: the other files
-in `res/portmaster/` are ZyperOS's own settings for it, which launch.sh puts
-in PortMaster's folder before each port. The Ports shelf's art for its entry
+itself from then on. ZyperOS carries one file of PortMaster's,
+`res/portmaster/harbourmaster-info.py`: `harbourmaster/info.py` of its release
+2026.12.16-1557, unchanged, MIT, Copyright (c) 2023-2025 Jacob (full text in
+`LICENSES/MIT-PortMaster.txt`, on the card's `Licenses/` too), which
+`pm-fix.py` puts into PortMaster 2026.06.23-0015 so an incomplete port.json
+does not keep it from starting. The other files in `res/portmaster/` are
+ZyperOS's own settings for it, which launch.sh puts in PortMaster's folder
+before each port. The Ports shelf's art for its entry
 (`cover-light.png`, `cover-dark.png` and `icon.png` in the card's
 `portmaster` folder) is ZyperOS's own system art
 (`design/systems/original/utility`), with no part of PortMaster's logo or

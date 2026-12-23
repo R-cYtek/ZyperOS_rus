@@ -509,6 +509,20 @@ port_chain() {
 	sh "$ZYPEROS_DIR/eq-port.sh" "$1" > /tmp/zyperos_port_eq.conf &&
 		sh "$ZYPEROS_DIR/eq-port.sh" --after /tmp/zyperos_port_eq.conf > "$2"
 }
+# PortMaster's stable release ends as it starts over a port.json that leaves
+# out what it expects, one bad port keeping it shut. Its team's own fix, in
+# their beta releases, goes into that one release (pm-fix.py says how), once:
+# with the fixed file in place and no pylibs.zip waiting there is nothing to
+# start Python for.
+pm_fix() {
+	local v=
+	[ -f "$PORTMASTER/version" ] && read -r v < "$PORTMASTER/version"
+	[ "$v" = 2026.06.23-0015 ] || return 0
+	[ ! -f "$PORTMASTER/pylibs.zip" ] &&
+		cmp -s "$ZYPEROS_DIR/portmaster/harbourmaster-info.py" \
+		       "$PORTMASTER/pylibs/harbourmaster/info.py" && return 0
+	python3 -I "$ZYPEROS_DIR/portmaster/pm-fix.py" "$PORTMASTER" >> "$LOG" 2>&1
+}
 run_port() {
 	local pid i rc
 	# Only a pid that is still a Diatom's: the file names the one that
@@ -562,6 +576,7 @@ run_port() {
 			cmp -s "$PORTMASTER/PortMaster.sh" "$1" 2> /dev/null ||
 				cp -f "$PORTMASTER/PortMaster.sh" "$1"
 		fi
+		pm_fix
 		rm -f /tmp/zyperos_pm_ran
 		pm_start=$(date +%s)
 		case $6 in /mnt/SDCARD2/*)
