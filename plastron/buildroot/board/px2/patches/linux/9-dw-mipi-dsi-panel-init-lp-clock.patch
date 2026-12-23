@@ -2,29 +2,36 @@ SPDX-License-Identifier: GPL-2.0-only
 Subject: drm/bridge: dw-mipi-dsi: allow panels to request LP clock for init
 
 Keep the clock lane in LP while preparing opted-in panels. Restore the
-normal clock policy when the bridge starts video. Preserve the legacy
-Arch R path for panels that still use it.
+normal clock policy when the bridge starts video.
 
 --- a/drivers/gpu/drm/bridge/synopsys/dw-mipi-dsi.c
 +++ b/drivers/gpu/drm/bridge/synopsys/dw-mipi-dsi.c
-@@ -257,6 +257,7 @@
+@@ -16,6 +16,7 @@
+ #include <linux/math64.h>
+ #include <linux/media-bus-format.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/reset.h>
+@@ -255,6 +256,7 @@
+ 	u32 lanes;
  	u32 format;
  	unsigned long mode_flags;
- 	bool init_keep_mode;
 +	bool init_lp_clock;
  
  #ifdef CONFIG_DEBUG_FS
  	struct dentry *debugfs;
-@@ -336,6 +337,8 @@
+@@ -332,6 +334,8 @@
+ 	dsi->channel = device->channel;
+ 	dsi->format = device->format;
  	dsi->mode_flags = device->mode_flags;
- 	dsi->init_keep_mode = of_property_read_bool(device->dev.of_node,
- 						    "archr,init-in-video-mode");
 +	dsi->init_lp_clock = of_property_read_bool(device->dev.of_node,
 +						   "zyperos,init-lp-clock");
  
  	bridge = devm_drm_of_get_bridge(dsi->dev, dsi->dev->of_node, 1, 0);
  	if (IS_ERR(bridge))
-@@ -634,9 +637,9 @@
+@@ -630,9 +634,9 @@
  }
  
  static void dw_mipi_dsi_set_mode(struct dw_mipi_dsi *dsi,
@@ -37,7 +44,7 @@ Arch R path for panels that still use it.
  
  	dsi_write(dsi, DSI_PWR_UP, RESET);
  
-@@ -647,9 +650,11 @@
+@@ -643,9 +647,11 @@
  		dsi_write(dsi, DSI_MODE_CFG, ENABLE_CMD_MODE);
  	}
  
@@ -52,7 +59,7 @@ Arch R path for panels that still use it.
  	dsi_write(dsi, DSI_LPCLK_CTRL, val);
  
  	dsi_write(dsi, DSI_PWR_UP, POWERUP);
-@@ -954,7 +959,7 @@
+@@ -950,7 +956,7 @@
  	 * Note: panel-bridge disable & panel disable has been called
  	 * before by the drm framework.
  	 */
@@ -61,7 +68,7 @@ Arch R path for panels that still use it.
  
  	if (phy_ops->power_off)
  		phy_ops->power_off(dsi->plat_data->priv_data);
-@@ -985,7 +990,8 @@
+@@ -981,7 +987,8 @@
  }
  
  static void dw_mipi_dsi_mode_set(struct dw_mipi_dsi *dsi,
@@ -71,7 +78,7 @@ Arch R path for panels that still use it.
  {
  	const struct dw_mipi_dsi_phy_ops *phy_ops = dsi->plat_data->phy_ops;
  	void *priv_data = dsi->plat_data->priv_data;
-@@ -1001,6 +1007,9 @@
+@@ -997,6 +1004,9 @@
  
  	pm_runtime_get_sync(dsi->dev);
  	dw_mipi_dsi_init(dsi);
@@ -81,25 +88,17 @@ Arch R path for panels that still use it.
  	dw_mipi_dsi_dpi_config(dsi, adjusted_mode);
  	dw_mipi_dsi_packet_handler_config(dsi);
  	dw_mipi_dsi_video_mode_config(dsi);
-@@ -1023,12 +1032,14 @@
+@@ -1019,8 +1029,7 @@
  
  	dw_mipi_dsi_wait_for_two_frames(adjusted_mode);
  
--	/* Some panels need their init sequence without a command-mode reset. */
--	if (dsi->init_keep_mode) {
-+	if (init_lp_clock) {
-+		dw_mipi_dsi_set_mode(dsi, 0, true);
-+	} else if (dsi->init_keep_mode) {
-+		/* Some panels need init without a command-mode reset. */
- 		dsi_write(dsi, DSI_PWR_UP, POWERUP);
- 		dev_info_once(dsi->dev, "Preserving DSI mode before panel initialization\n");
- 	} else {
--		dw_mipi_dsi_set_mode(dsi, 0);
-+		dw_mipi_dsi_set_mode(dsi, 0, false);
- 	}
+-	/* Switch to cmd mode for panel-bridge pre_enable & panel prepare */
+-	dw_mipi_dsi_set_mode(dsi, 0);
++	dw_mipi_dsi_set_mode(dsi, 0, init_lp_clock);
  
  	if (phy_ops->power_on)
-@@ -1040,10 +1051,12 @@
+ 		phy_ops->power_on(dsi->plat_data->priv_data);
+@@ -1031,10 +1040,12 @@
  {
  	struct dw_mipi_dsi *dsi = bridge_to_dsi(bridge);
  
@@ -115,7 +114,7 @@ Arch R path for panels that still use it.
  }
  
  static void dw_mipi_dsi_bridge_mode_set(struct drm_bridge *bridge,
-@@ -1062,9 +1075,9 @@
+@@ -1053,9 +1064,9 @@
  	struct dw_mipi_dsi *dsi = bridge_to_dsi(bridge);
  
  	/* Switch to video mode for panel-bridge enable & panel enable */

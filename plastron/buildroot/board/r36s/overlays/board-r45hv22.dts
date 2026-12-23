@@ -35,7 +35,7 @@
 };
 
 &{/} {
-	model = "HL-R45H-V22 experimental";
+	model = "HL-R45H-V22";
 };
 
 /* LDO9 settings from the Arch R HL-R45H-V22 overlay in issue #70. */

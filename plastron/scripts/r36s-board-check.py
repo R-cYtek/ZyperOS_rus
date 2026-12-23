@@ -106,7 +106,7 @@ JOYPAD, BATTERY = 'joypad', 'battery'
 # and its battery's capacity and curve (battery).
 BOARDS = {
     'r36xx': dict(kind='rail', model='GameConsole R36XX', rail=LDO9, name='vcc_wifi', uv=3300000),
-    'r45hv22': dict(kind='lines', model='HL-R45H-V22 experimental', rail=LDO9, name='vcc_cam', uv=3300000,
+    'r45hv22': dict(kind='lines', model='HL-R45H-V22', rail=LDO9, name='vcc_cam', uv=3300000,
                     rail_boot_on=True, rumble=(2, 21, 0), backlight_pwm=(0, 40000, 0),
                     disabled_opp='/opp-table-0/opp-1416000000', fn=True),
     'rgb20s': dict(kind='motor', model='Powkiddy RGB20S', vbus='/regulator-vbus-otg', name='vbus_otg', uv=5000000),

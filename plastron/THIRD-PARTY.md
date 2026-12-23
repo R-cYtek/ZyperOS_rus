@@ -306,11 +306,8 @@ Diatom's.
   them (https://github.com/ROCKNIX/distribution, `projects/ROCKNIX/devices/
   RK3326/linux/dts/rockchip/`), unchanged, on the Pixel 2's `rk3326.dtsi`.
 - **Linux** as the Pixel 2's, above, with `board/r36s/linux-r36s.fragment`.
-- **Arch R's DesignWare DSI patch** (GPL-2.0-only), by Douglas Teles at
-  [9ebdd5c](https://github.com/archr-linux/Arch-R/commit/9ebdd5c3f45a40995fa7eb502d9ccb76768aeeab),
-  adapted to Linux 7.1.2 for panels that opt in to video-mode initialization.
-  The HL-R45H-V22 panel timing and LDO9 configuration come from the board
-  reference in [Arch R issue #70](https://github.com/archr-linux/Arch-R/issues/70).
+- **HL-R45H-V22 panel timing and LDO9 configuration** come from the
+  board reference in [Arch R issue #70](https://github.com/archr-linux/Arch-R/issues/70).
 - **The panels' overlays**, `board/r36s/overlays/panel-*.dts` and their
   `.dtbo` builds: facts (each panel's init sequence, mode, size and DSI
   settings) read by `scripts/r36s-panel.py` out of the stock R36S device
