@@ -77,12 +77,4 @@ plastron is the name of the Linux system. It is built with Buildroot. For each s
 
 ## Words you will meet
 
-| Word | What it means |
-|---|---|
-| Shelf | A row of games or of systems on the screen. |
-| Slot | One of the two partitions that can hold the system. One runs, and the other waits for the next system update. |
-| Port | A game made for Linux itself, which runs as its own program and not in a core. |
-| Profile | The file of facts about one handheld. |
-| Core | An emulator built as a library, which Diatom loads. |
-| Desk mode | The launcher in a window on your computer, drawn as a handheld. |
-| The Board | zyperos.com/board. Every change starts with an item there. |
+Shelf, slot, port, profile, core: [Words we use](words.md) says what each name means here, and where it lives.
