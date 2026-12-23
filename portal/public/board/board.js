@@ -73,6 +73,20 @@
         if (own) { el.title = el.textContent; el.textContent = own; }
       }
     },
+    // A part that scrolls, kept where it was while it is moved or put in place
+    // again: find gives it before and after
+    keepScroll(find, change) {
+      const was = find(), top = was ? was.scrollTop : 0;
+      change();
+      const now = find();
+      if (now && top) now.scrollTop = top;
+    },
+    // A part that overflows takes the keyboard's focus, so its keys can scroll
+    // it in every browser; one that does not is no stop on the way
+    scrollStop(el, name) {
+      if (el.scrollHeight > el.clientHeight + 1) { el.setAttribute("tabindex", "0"); el.setAttribute("role", "region"); el.setAttribute("aria-label", name); }
+      else for (const a of ["tabindex", "role", "aria-label"]) el.removeAttribute(a);
+    },
     videoSize(w, h) {
       const s = Math.min(1, 1280 / Math.max(w, h)), even = n => Math.max(2, Math.floor(n * s / 2) * 2);
       return [even(w), even(h)];
@@ -569,13 +583,25 @@
     const narrow = matchMedia("(max-width: 760px)");
     const sheetOf = id => cr.querySelector(`.xp[data-sheet="${id}"]`), cardOf = id => cr.querySelector(`.st[data-st="${id}"]`);
     const current = () => { const x = cr.querySelector(".xp:not([hidden])"); return x ? x.dataset.sheet : ""; };
+    // The open sheet's content: it scrolls, under the sheet's head
+    const content = () => { const id = current(); return id ? sheetOf(id).querySelector(".xpg") : null; };
     // On a phone the open sheet sits in the line, after its station's cell
     function place() {
       const id = current(), el = id && sheetOf(id), cell = id && cardOf(id) && cardOf(id).closest(".c"), home = cr.querySelector(".sheets");
       if (!el || !home) return;
-      if (narrow.matches && cell) { el.style.order = cell.style.order; if (cell.nextElementSibling !== el) cell.after(el); }
-      else if (el.parentNode !== home) { el.style.order = ""; home.append(el); }
+      ZB.keepScroll(content, () => {
+        if (narrow.matches && cell) { el.style.order = cell.style.order; if (cell.nextElementSibling !== el) cell.after(el); }
+        else if (el.parentNode !== home) { el.style.order = ""; home.append(el); }
+      });
+      fit();
     }
+    // How far down the page the sheets start, for their greatest height
+    function fit() {
+      cr.style.setProperty("--cr-top", Math.round(cr.getBoundingClientRect().top + scrollY) + "px");
+      const x = content();
+      if (x) ZB.scrollStop(x, x.closest(".xp").getAttribute("aria-label"));
+    }
+    addEventListener("resize", fit);
     function show(id, moved) {
       const home = cr.querySelector(".sheets");
       cr.querySelectorAll(".xp").forEach(x => { x.hidden = x.dataset.sheet !== id; x.classList.toggle("in", !!moved && x.dataset.sheet === id); if (x.hidden && home && x.parentNode !== home) { x.style.order = ""; home.append(x); } });
@@ -606,11 +632,13 @@
         const r = await fetch(location.href, { credentials: "same-origin", headers: { accept: "text/html" } });
         const next = r.ok && new DOMParser().parseFromString(await r.text(), "text/html").getElementById("cr");
         if (!next) return stale();
-        const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close]") : null;
-        cr.innerHTML = next.innerHTML;
-        ZB.clocks(cr);
-        show(open);
-        const again = had && (had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
+        const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close], .xpg") : null;
+        ZB.keepScroll(content, () => {
+          cr.innerHTML = next.innerHTML;
+          ZB.clocks(cr);
+          show(open);
+        });
+        const again = had && (had.matches(".xpg") ? content() : had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
         if (again) again.focus({ preventScroll: true });
       } catch { stale(); }
     }, 60000);

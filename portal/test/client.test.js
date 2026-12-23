@@ -24,6 +24,39 @@ describe("the page script's helpers", () => {
   });
 });
 
+describe("a sheet that scrolls", () => {
+  it("is where it was after its content was put in place again", () => {
+    let el = { scrollTop: 420 };
+    ZB.keepScroll(() => el, () => { el = { scrollTop: 0 }; });
+    expect(el.scrollTop).toBe(420);
+    // The same one moved in the page, which puts it at its top
+    ZB.keepScroll(() => el, () => { el.scrollTop = 0; });
+    expect(el.scrollTop).toBe(420);
+    // None open before or after
+    let none = null;
+    ZB.keepScroll(() => none, () => { none = { scrollTop: 7 }; });
+    expect(none.scrollTop).toBe(7);
+    ZB.keepScroll(() => el, () => { el = null; });
+    expect(el).toBeNull();
+  });
+  it("takes the keyboard's focus only when it overflows", () => {
+    const has = {}, el = { scrollHeight: 900, clientHeight: 400, setAttribute: (k, v) => { has[k] = v; }, removeAttribute: k => { delete has[k]; } };
+    ZB.scrollStop(el, "Work");
+    expect(has).toEqual({ tabindex: "0", role: "region", "aria-label": "Work" });
+    el.scrollHeight = 400;
+    ZB.scrollStop(el, "Work");
+    expect(has).toEqual({});
+  });
+  it("has its head beside what scrolls, not in it", async () => {
+    const [c] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    const t = (await (await call("/board/control-room?open=work", { cookie: c })).text()).split('data-sheet="work"')[1].split("</section>")[0];
+    const [head, body] = t.split('<div class="xpg">');
+    expect(head).toContain('<div class="xph">');
+    expect(head).toContain("data-close");
+    expect(body).not.toContain("data-close");
+  });
+});
+
 describe("clock times", () => {
   const at = "2026-01-05T01:07:00.000Z", today = new Date("2026-12-22T12:00:00Z");
   const tag = (o = {}) => ({ textContent: "5 Jan, 01:07 UTC", title: "", getAttribute: () => at, ...o });
