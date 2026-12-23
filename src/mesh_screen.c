@@ -852,7 +852,8 @@ void mesh_row_open(app *a)
 		if (!dirty && !moves(v, now)) { plat_input_wait(80); continue; }
 		dirty = false;
 		view_draw(v, anim_now());
-		panel_leave_draw(a, 0);
+		/* a panel closed onto the page is going: the next frame too */
+		if (panel_leave_draw(a, 0)) dirty = true;
 #ifdef ZYPEROS_DESK
 		desk_note_focus(v->svc->name, -1, "");
 #endif
