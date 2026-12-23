@@ -14,7 +14,7 @@ Only sessions inside the folders named in ~/.config/zyperos/session-state.json
 written. The prompt a person types is never stored. "transcript" and "_seen_s"
 are for this machine only: the reporter does not send them.
 
-When a session begins to wait, it starts the installed reporter (--kick), so the
+When a session begins to wait for a person, it starts the installed reporter (--kick), so the
 Control Room shows it at once, and does not wait for it.
 
     python3 tools/session-state.py --self-test   check the script itself
@@ -25,6 +25,11 @@ States:
            the question at the end of a turn)
   idle     the turn ended and nothing is asked
   ended    the session closed
+
+"refused" counts the steps that auto mode refused in this turn, and
+"refused_what" is the last one: the tool and the reason, never what it was given.
+They change no state, since a session can go on another way; an idle session
+that has them stopped after a refusal.
 """
 import fcntl
 import json
@@ -169,6 +174,11 @@ def sessions_dir():
     )
 
 
+def for_a_person(st):
+    """The session waits for a person: it asks, or it stopped after a refusal"""
+    return st.get("state") == "waits" or (st.get("state") == "idle" and bool(st.get("refused")))
+
+
 def kick():
     """Have the machine's report sent now, by a process that outlives this one"""
     reporter = os.environ.get("ZYPEROS_REPORTER") or home_path(
@@ -309,6 +319,8 @@ def apply(st, ev, t):
     if name == "UserPromptSubmit":
         st["turns"] = int(st.get("turns") or 0) + 1
         st.pop("wrap", None)
+        st.pop("refused", None)
+        st.pop("refused_what", None)
         clear_ask(st)
         set_state(st, "working", "turn", t)
         return True
@@ -334,6 +346,13 @@ def apply(st, ev, t):
         if st.get("state") != "working":
             clear_ask(st)
         set_state(st, "working", "turn", t)
+        return True
+
+    if name == "PermissionDenied":
+        # The tool's input stays out: it can hold anything
+        tool, reason = ev.get("tool_name"), ev.get("reason")
+        st["refused"] = int(st.get("refused") or 0) + 1
+        st["refused_what"] = clip(": ".join(v for v in (tool, reason) if isinstance(v, str) and v), 120)
         return True
 
     if name == "Notification":
@@ -400,7 +419,7 @@ def run(ev):
             st = {}
 
         t = now()
-        waited = st.get("state") == "waits"
+        waited = for_a_person(st)
         if not apply(st, ev, t):
             return
         st.update({
@@ -424,7 +443,7 @@ def run(ev):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(st, f, ensure_ascii=False, sort_keys=True)
         os.replace(tmp, path)
-    if st["state"] == "waits" and not waited:
+    if for_a_person(st) and not waited:
         kick()
 
 
@@ -597,11 +616,31 @@ def self_test():
     check("ids and times are there",
           s["session"] == sid and s["v"] == 1 and s["started"] <= s["seen"] and s["pid"] > 0)
 
+    send("UserPromptSubmit", prompt="x")
+    denied = {"tool_name": "Bash", "tool_input": {"command": "a private line"}, "tool_use_id": "t1", "reason": "[Irreversible Local Destruction] token=abc1"}
     n = len(kicks(4))
+    send("PermissionDenied", **denied)
+    send("PermissionDenied", **dict(denied, tool_name="Edit", reason="[Protected " + "word " * 60))
+    s = state()
+    check("a refused step is counted, the last one is said, and the session still works",
+          s["state"] == "working" and s["refused"] == 2 and s["refused_what"].startswith("Edit: [Protected word") and len(s["refused_what"]) <= 120)
+    send("PermissionDenied", **denied)
+    check("what the tool was given is not kept, nor a secret", state()["refused_what"] == "Bash: [Irreversible Local Destruction] token=\u2026"
+          and "a private line" not in json.dumps(state()))
+    send("PermissionDenied", agent_id="sub-1", **denied)
+    check("a helper's refusal is not the session's", state()["refused"] == 3 and len(kicks(n)) == n)
+    send("Stop", last_assistant_message="I stopped here.")
+    s = state()
+    check("at the turn's end it stays, and the report is sent", s["state"] == "idle" and s["refused"] == 3 and len(kicks(n + 1)) == n + 1)
+    send("PermissionDenied")
+    check("with no fields given it is counted all the same", state()["refused"] == 4 and state()["refused_what"] == "")
+    send("UserPromptSubmit", prompt="x")
+    check("a new prompt clears it", "refused" not in state() and "refused_what" not in state())
+    n = len(kicks(5))
     os.environ["ZYPEROS_REPORTER"] = os.path.join(base, "none.py")
     send("UserPromptSubmit", prompt="x")
     send("PreToolUse", tool_name="AskUserQuestion", tool_input={"questions": [{"question": "Now?"}]})
-    check("with no reporter installed it still waits; only a new wait kicks", state()["state"] == "waits" and n == 4 and len(kicks(4)) == 4)
+    check("with no reporter installed it still waits; only a new wait kicks", state()["state"] == "waits" and n == 5 and len(kicks(5)) == 5)
     send("SessionEnd", reason="other")
     bad = sid
     sid = "../../x"
