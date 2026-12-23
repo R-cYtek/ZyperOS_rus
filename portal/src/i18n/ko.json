@@ -1519,5 +1519,23 @@
  "The alarm now": "현재 알람",
  "The reporter": "작성자",
  "Why it is high": "위에 있는 이유",
- "Yes, the session says so.": "네, 세션이 그렇다고 해요."
+ "Yes, the session says so.": "네, 세션이 그렇다고 해요.",
+ "Two sessions on one handheld": "한 기기에 세션 두 개",
+ "a session": "세션",
+ "a session in {folder}": "{folder}의 세션",
+ "a terminal": "터미널",
+ "in use by {name}": "사용 중: {name}",
+ "held by {name} for {age}": "{name}이(가) {age}째 점유 중",
+ "not connected": "연결되지 않음",
+ "connected, last used {age} ago by {name}": "연결됨, {age} 전 {name}이(가) 마지막 사용",
+ "connected, not used today": "연결됨, 오늘 사용 안 함",
+ "Uses the processor now": "지금 프로세서를 쓰는 작업",
+ "{name}: {list}": "{name}: {list}",
+ "{n} MB": "{n} MB",
+ "load, on {n} cores": {
+  "other": "부하, 코어 {n}개"
+ },
+ "{n} calls, the last {age} ago": {
+  "other": "{n}회, 마지막은 {age} 전"
+ }
 }

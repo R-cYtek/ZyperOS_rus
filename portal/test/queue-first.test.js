@@ -150,7 +150,7 @@ describe("the work that goes first", () => {
     clock.mockReturnValue(t0 + 5 * MIN);
     const r = await (await send(token, { lanes: [] })).json();
     expect(r.queue).toEqual({ first: [{ pr: 77, item: id, why: "urgent" }] });
-    expect(r.alarms).toHaveLength(16);
+    expect(r.alarms).toHaveLength(17);
     expect(lines()).toBe(2);
     // Never the reason: a machine needs the order only
     expect(JSON.stringify(r)).not.toContain(WHY);
@@ -211,7 +211,7 @@ describe("the jobs by class", () => {
     await send(token, lanes({}));
     expect(await page()).not.toContain("On hold");
     await send(token, lanes({ held_until: iso(end).replace(".000Z", "Z"), item: 7 }));
-    expect(await page()).toMatch(new RegExp(`On hold <span class="cnt">1</span>.*&lt;gate&gt;<code>make release</code>.*/board/7.*until <time datetime="${iso(end)}">`, "s"));
+    expect(await page()).toMatch(new RegExp(`On hold <span class="cnt">1</span>.*&lt;gate&gt;<code>make release</code>.*/board/7.*until <time datetime="${iso(end)}" data-clock>`, "s"));
     expect((await controlRoomWords(env, { id: me, github: "tarikbc" })).machines[0].lanes[0].waiting[0].held_until).toBe(iso(end).replace(".000Z", "Z"));
   });
   it("control_room gives each job's kind, pull request, item and class, empty when it said none", async () => {

@@ -144,12 +144,12 @@ describe("a machine's report", () => {
     expect((await send(token, JSON.stringify({ lanes: [], pad: "x".repeat(LIMITS.bytes) }))).status).toBe(413);
     expect(await env.DB.prepare("SELECT state, seen_at FROM machines").first()).toEqual(kept);
   });
-  it("comes once a minute: the seventh in a minute is refused", async () => {
+  it("comes once a minute, or in 10 seconds when a job starts or ends: the eleventh in a minute is refused", async () => {
     const [, id] = await maint();
     const { token } = await newMachine(env, id, "Mac");
     vi.spyOn(Date, "now").mockReturnValue(Math.floor(Date.now() / MIN) * MIN + 1000);
     const body = { lanes: [] };
-    for (let i = 0; i < 6; i++) expect((await send(token, body)).status).toBe(200);
+    for (let i = 0; i < 10; i++) expect((await send(token, body)).status).toBe(200);
     expect((await send(token, body)).status).toBe(429);
   });
   it("moves no kept page: a visitor's cached Board is not made old each minute", async () => {
@@ -265,7 +265,7 @@ describe("the line", () => {
     expect(r.stations.map(s => s.id)).toEqual(STATION_IDS);
     expect(r.autoN).toBe(3);
     expect(r.stations.filter(s => s.mode === "auto").map(s => s.id)).toEqual(["reports", "slots", "main"]);
-    expect(r.alarms).toHaveLength(16);
+    expect(r.alarms).toHaveLength(17);
   });
   it("Triage: amber at 12 posts, red at 25, its level against 25", () => {
     const at = n => st(snap({ items: many(n, { status: "new" }) }), "triage");
@@ -446,7 +446,7 @@ describe("the page", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
     const t = await r.text();
     for (const name of ["Reports", "Triage", "Backlog", "Work", "Pull requests", "Build slots", "Merge train", "main", "Test builds", "Testers", "Release"]) expect(t, name).toContain(`<span class="nm">${name}</span>`);
-    expect(t.match(/class="al[ "]/g)).toHaveLength(16);
+    expect(t.match(/class="al[ "]/g)).toHaveLength(17);
     expect(t).toContain("3 of 11 stations run alone.");
     expect(t).toContain("GitHub did not answer yet.");
     expect(t).toContain("No machine reports its build slots.");
@@ -533,7 +533,7 @@ describe("the MCP's control_room", () => {
     expect(r.data.stations[1]).toMatchObject({ id: "triage", name: "Triage", mode: "Assist", lamp: "ok", value: 1, unit: "post waits" });
     expect(r.data.stations[1].readouts[0]).toEqual({ label: "Wait for you", value: 1 });
     expect(r.data.stations.find(x => x.id === "slots")).toMatchObject({ lamp: "off", value: null, line: "No machine reports its build slots." });
-    expect(r.data.alarms).toHaveLength(16);
+    expect(r.data.alarms).toHaveLength(17);
     expect(r.data).toMatchObject({ line: "The line runs", runs_alone: 3, machines: [], sources: { github: null } });
     const [dev] = await signedIn("dev", { github: "dev" });
     const dtok = await toolToken(dev), ds = await session(dtok);

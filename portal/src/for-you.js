@@ -28,11 +28,12 @@ const HOLDS = ["queue", "held", "gates"];
 // second question about it
 const DECIDES = ["accept", "merge", "close", "ask_reporter"];
 
+// +r.status: found by the few asks (requests_close_ask), not by every open item
 export async function forYouSources(env, person) {
   const [drafts, closes] = await Promise.all([
     waitingDrafts(env.DB, person.id),
     env.DB.prepare(`SELECT r.id, r.kind, r.title, r.close_ask, r.close_ask_note, r.close_ask_at, COALESCE(p.name, r.origin_name) AS name FROM requests r LEFT JOIN people p ON p.id = r.person_id
-      WHERE r.close_ask IS NOT NULL AND r.status IN ('new', 'accepted', 'progress')`).all(),
+      WHERE r.close_ask IS NOT NULL AND +r.status IN ('new', 'accepted', 'progress')`).all(),
   ]);
   return { drafts, closes: closes.results };
 }

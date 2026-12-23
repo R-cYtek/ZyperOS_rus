@@ -14,6 +14,9 @@ Only sessions inside the folders named in ~/.config/zyperos/session-state.json
 written. The prompt a person types is never stored. "transcript" and "_seen_s"
 are for this machine only: the reporter does not send them.
 
+When a session begins to wait, it starts the installed reporter (--kick), so the
+Control Room shows it at once, and does not wait for it.
+
     python3 tools/session-state.py --self-test   check the script itself
 
 States:
@@ -27,6 +30,7 @@ import fcntl
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -163,6 +167,19 @@ def sessions_dir():
     return os.environ.get("ZYPEROS_SESSIONS_DIR") or home_path(
         "Library", "Caches", "ZyperOS", "sessions"
     )
+
+
+def kick():
+    """Have the machine's report sent now, by a process that outlives this one"""
+    reporter = os.environ.get("ZYPEROS_REPORTER") or home_path(
+        "Library", "Application Support", "ZyperOS", "board-report.py"
+    )
+    if os.path.isfile(reporter):
+        subprocess.Popen(
+            ["/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable, "-I", reporter, "--kick"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True, close_fds=True,
+        )
 
 
 def load_roots():
@@ -383,6 +400,7 @@ def run(ev):
             st = {}
 
         t = now()
+        waited = st.get("state") == "waits"
         if not apply(st, ev, t):
             return
         st.update({
@@ -406,6 +424,8 @@ def run(ev):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(st, f, ensure_ascii=False, sort_keys=True)
         os.replace(tmp, path)
+    if st["state"] == "waits" and not waited:
+        kick()
 
 
 def self_test():
@@ -427,6 +447,24 @@ def self_test():
     os.environ["ZYPEROS_SESSION_STATE_CONFIG"] = cfg
     os.environ["ZYPEROS_SESSIONS_DIR"] = os.path.join(base, "sessions")
     sid = "0123abcd-test"
+    # A stand-in for the reporter: it writes a line for each kick
+    kicked = os.path.join(base, "kicked")
+    os.environ["ZYPEROS_REPORTER"] = os.path.join(base, "reporter.py")
+    with open(os.environ["ZYPEROS_REPORTER"], "w") as f:
+        f.write("import sys\nopen(%r, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n" % kicked)
+
+    def kicks(n):
+        """The kicks so far, once there are n or 10 seconds went by"""
+        for _ in range(100):
+            try:
+                with open(kicked) as f:
+                    lines = f.read().splitlines()
+            except OSError:
+                lines = []
+            if len(lines) >= n:
+                break
+            time.sleep(0.1)
+        return lines
     fails = []
 
     def send(event, cwd=None, **more):
@@ -468,6 +506,7 @@ def self_test():
     check("a question: waits, with its text and answers",
           s["state"] == "waits" and s["why"] == "question" and s["ask"] == "Which way?"
           and s["answers"] == ["Left", "Right"] and s["blocked"] is True)
+    check("a session that begins to wait sends the report", kicks(1) == ["--kick"])
     send("PostToolBatch")
     s = state()
     check("tools ran after the answer: working, question gone",
@@ -558,6 +597,12 @@ def self_test():
     check("ids and times are there",
           s["session"] == sid and s["v"] == 1 and s["started"] <= s["seen"] and s["pid"] > 0)
 
+    n = len(kicks(4))
+    os.environ["ZYPEROS_REPORTER"] = os.path.join(base, "none.py")
+    send("UserPromptSubmit", prompt="x")
+    send("PreToolUse", tool_name="AskUserQuestion", tool_input={"questions": [{"question": "Now?"}]})
+    check("with no reporter installed it still waits; only a new wait kicks", state()["state"] == "waits" and n == 4 and len(kicks(4)) == 4)
+    send("SessionEnd", reason="other")
     bad = sid
     sid = "../../x"
     send("SessionStart", source="startup")

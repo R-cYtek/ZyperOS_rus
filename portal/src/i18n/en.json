@@ -202,5 +202,13 @@
  "{n} new posts": {
   "one": "{n} new post",
   "other": "{n} new posts"
+ },
+ "load, on {n} cores": {
+  "one": "load, on {n} core",
+  "other": "load, on {n} cores"
+ },
+ "{n} calls, the last {age} ago": {
+  "one": "{n} call, {age} ago",
+  "other": "{n} calls, the last {age} ago"
  }
 }

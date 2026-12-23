@@ -1519,5 +1519,23 @@
  "The alarm now": "現在のアラーム",
  "The reporter": "投稿者",
  "Why it is high": "上にある理由",
- "Yes, the session says so.": "はい、セッションによると待てます。"
+ "Yes, the session says so.": "はい、セッションによると待てます。",
+ "Two sessions on one handheld": "1 台の本体に 2 つのセッション",
+ "a session": "セッション",
+ "a session in {folder}": "{folder} のセッション",
+ "a terminal": "ターミナル",
+ "in use by {name}": "使用中：{name}",
+ "held by {name} for {age}": "{name} が{age}確保中",
+ "not connected": "未接続",
+ "connected, last used {age} ago by {name}": "接続済み、最後の使用は{age}前（{name}）",
+ "connected, not used today": "接続済み、今日は未使用",
+ "Uses the processor now": "現在プロセッサを使用中",
+ "{name}: {list}": "{name}：{list}",
+ "{n} MB": "{n} MB",
+ "load, on {n} cores": {
+  "other": "負荷（{n} コア）"
+ },
+ "{n} calls, the last {age} ago": {
+  "other": "{n} 回、最後は{age}前"
+ }
 }

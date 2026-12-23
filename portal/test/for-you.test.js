@@ -226,7 +226,7 @@ describe("the lane on the page", () => {
   it("on a phone a row is one column, before anything else on the page", async () => {
     const css = await (await call("/board/board.css")).text(), phone = css.slice(css.indexOf("@media (max-width: 760px) {\n  .foryou"));
     expect(phone).toMatch(/^@media \(max-width: 760px\) \{\n  \.foryou \{[^}]+\}\n  \.fy > summary \{ grid-template-columns: minmax\(0, 1fr\); \}/);
-    expect(await pageOf((await everyKind()).c)).toMatch(/<div class="cr" id="cr"><h1 class="sr">[^<]+<\/h1>\s*<section class="foryou"/);
+    expect(await pageOf((await everyKind()).c)).toMatch(/<div class="cr" id="cr" data-stamp="[^"]*"><h1 class="sr">[^<]+<\/h1>\s*<section class="foryou"/);
   });
 });
 

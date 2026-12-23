@@ -1570,5 +1570,25 @@
  "The alarm now": "La alarma ahora",
  "The reporter": "El autor",
  "Why it is high": "Por qué va antes",
- "Yes, the session says so.": "Sí, según la sesión."
+ "Yes, the session says so.": "Sí, según la sesión.",
+ "Two sessions on one handheld": "Dos sesiones en una consola",
+ "a session": "una sesión",
+ "a session in {folder}": "una sesión en {folder}",
+ "a terminal": "una terminal",
+ "in use by {name}": "en uso por: {name}",
+ "held by {name} for {age}": "reservada por {name} desde hace {age}",
+ "not connected": "no conectada",
+ "connected, last used {age} ago by {name}": "conectada, usada por última vez hace {age} por {name}",
+ "connected, not used today": "conectada, sin uso hoy",
+ "Uses the processor now": "Usa el procesador ahora",
+ "{name}: {list}": "{name}: {list}",
+ "{n} MB": "{n} MB",
+ "load, on {n} cores": {
+  "one": "de carga, en {n} núcleo",
+  "other": "de carga, en {n} núcleos"
+ },
+ "{n} calls, the last {age} ago": {
+  "one": "{n} llamada, hace {age}",
+  "other": "{n} llamadas, la última hace {age}"
+ }
 }

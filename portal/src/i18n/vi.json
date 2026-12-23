@@ -1519,5 +1519,23 @@
  "The alarm now": "Cảnh báo hiện tại",
  "The reporter": "Người đăng",
  "Why it is high": "Vì sao ở trên cao",
- "Yes, the session says so.": "Có, theo lời của phiên."
+ "Yes, the session says so.": "Có, theo lời của phiên.",
+ "Two sessions on one handheld": "Hai phiên trên một máy",
+ "a session": "một phiên",
+ "a session in {folder}": "một phiên trong {folder}",
+ "a terminal": "một cửa sổ dòng lệnh",
+ "in use by {name}": "đang được dùng bởi: {name}",
+ "held by {name} for {age}": "{name} giữ đã {age}",
+ "not connected": "chưa kết nối",
+ "connected, last used {age} ago by {name}": "đã kết nối, {name} dùng lần cuối {age} trước",
+ "connected, not used today": "đã kết nối, hôm nay chưa dùng",
+ "Uses the processor now": "Đang dùng bộ xử lý",
+ "{name}: {list}": "{name}: {list}",
+ "{n} MB": "{n} MB",
+ "load, on {n} cores": {
+  "other": "tải, trên {n} nhân"
+ },
+ "{n} calls, the last {age} ago": {
+  "other": "{n} lượt gọi, lượt cuối {age} trước"
+ }
 }
