@@ -392,6 +392,23 @@ in it. `test/budget.test.js` has a budget of rows for each page and call on a Bo
 of the real one's size (`test/rows.js` counts them as D1 does): a change that reads
 more than its budget fails there.
 
+A visitor's list, item and Pack are kept until something changes, 5 minutes at most
+(`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): the same count is in their key,
+with the pages' version for what it does not count, such as a comment. A kept page
+costs 2 rows, a miss about 3,500 for the list and 60 for an item. What is left to
+save, with what it costs on that Board (216 open items, 13 new posts):
+
+- **Kept counts for the list.** Its query reads 3,352 rows for 216 items, because
+  each item counts its votes with their people, its comments and who is interested.
+  With those counts kept on the item (by triggers, as `changes` is), it would read
+  300 to 500. It is the largest read left, for signed-in people above all, whose
+  pages are never kept. A vote that begins to count as an account grows old enough
+  needs the daily job to count it.
+- **To review's word search.** Each new post there searches every item's words for
+  one like it, about 1,760 rows a post: 15,867 of the page's 16,617. The search by
+  meaning runs beside it. It could run for one post when somebody asks, or its
+  result be kept with the post.
+
 **What goes first.** The answer to a report has the work that goes first in the
 build queue, `queue.first`, a list of `{ pr, item, why }`: every open pull
 request of a contributor (`why` is `contributor`; anyone who is not the owner, a

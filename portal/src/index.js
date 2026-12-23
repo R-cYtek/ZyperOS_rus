@@ -7,7 +7,7 @@ import { findSimilar, indexMissing } from "./meaning.js";
 import { over, unlimited } from "./limits.js";
 import { withBoardHeader, sameOrigin, redirect, cookies } from "./http.js";
 import { withContext } from "./ctx.js";
-import { getSetting, pagesChanged } from "./db.js";
+import { pagesChanged } from "./db.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
 import { shortReport } from "./pages/new.js";
@@ -224,18 +224,23 @@ const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 // kept for PAGE_CACHE_SECONDS, so a visitor after another reads no database.
 // Only with no Board cookie at all: a signed-in person, and one with a
 // message to show (zb_ok), always gets a live page.
-// The key carries the pages' version (settings.page_v), which every change
-// moves on (pagesChanged): a hidden item, a take-down or a block is gone for
-// visitors at once, in the list and on its page, not a minute later.
+// The key carries what every change moves on, so a hidden item, a take-down or
+// a block is gone for visitors at once, in the list and on its page: the count
+// of writes to the items' own tables (changes, migrations/0038), from any path,
+// and the pages' version (settings.page_v, pagesChanged) for the rest, such as
+// a comment. The time is a limit for what no write tells: a vote that begins to
+// count as its person's account grows old enough. Nothing on these pages is of
+// the minute: an item says its last activity in days, and its times as a clock.
 const CACHED = /^\/board(\/(\d+|pack))?$/;
 const cacheSeconds = env => Math.min(Number(env.PAGE_CACHE_SECONDS) || 0, 300);
 async function cacheKey(req, env, url, lang) {
   if (!(cacheSeconds(env) > 0) || req.method !== "GET" || !CACHED.test(url.pathname)) return null;
   const c = cookies(req);
   if (c.zb_s || c.zb_ok) return null;
-  const v = (await getSetting(env.DB, "page_v").catch(() => null)) || "0";
+  const r = await env.DB.prepare("SELECT (SELECT n FROM changes WHERE id = 1) AS n, (SELECT value FROM settings WHERE key = 'page_v') AS v").first().catch(() => null);
+  if (!r) return null;
   // One copy for each language
-  const k = new URL(url); k.searchParams.set("__pv", v); k.searchParams.set("__l", lang);
+  const k = new URL(url); k.searchParams.set("__pv", `${r.v || 0}.${r.n}`); k.searchParams.set("__l", lang);
   return new Request(k.toString(), { method: "GET" });
 }
 
@@ -342,6 +347,8 @@ const board = {
     // ZyperBot's steps past their Undo window keep their points (src/zyperbot.js)
     await zyperbot.releaseSteps(env, ctx);
     await discord.deliverShouts(env);
+    // Bones that count now, and badges: on the Pack and items, with no page's change
+    await pagesChanged(env);
     // The MCP's old counters, sessions and finished drafts
     const t = Date.now();
     await env.DB.batch([

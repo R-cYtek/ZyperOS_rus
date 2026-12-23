@@ -36,6 +36,13 @@ describe("rows read, on a Board of the real one's size", () => {
     await costs("the stamp", 60, page("/board/control-room/stamp", c));
     await costs("the list, for a visitor", 3700, page("/board"));
     await costs("an item, for a visitor", 100, page("/board/50"));
+    // The next visitor's, kept: the two rows that say if anything changed
+    const kept = path => () => call(path, { envOver: { ...envOver, PAGE_CACHE_SECONDS: "300" } });
+    for (const path of ["/board", "/board/50"]) {
+      await call(path, { envOver: { PAGE_CACHE_SECONDS: "300" } });
+      await costs(`${path}, for a visitor, kept`, 2, kept(path));
+      expect(m.top()).toMatch(/^2 in 1: SELECT \(SELECT n FROM changes[^\n]*$|^1 in 1: SELECT \(SELECT n FROM changes[^\n]*$/);
+    }
     await costs("an item, for a maintainer", 350, page("/board/50", c));
     await costs("a version, for a visitor", 1200, page("/board/v/1.1.3"));
   });
