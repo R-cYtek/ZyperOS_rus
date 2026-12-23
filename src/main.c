@@ -7349,12 +7349,27 @@ static int port_menu_main(int argc, char **argv)
  * and its caption) */
 static const char *shot_dmode;
 
+/* The options that ask one thing over SSH or adb, answer it and exit, each
+ * the first argument. Whatever else is on their line, no launcher starts. */
+static bool cli_asks(const char *arg)
+{
+	static const char *const ask[] = {
+		"--wifi", "--set", "--meta", "--titles", "--scrape", "--dump",
+		"--game-rows", "--game-rows-put", "--coreopts",
+	};
+
+	for (int i = 0; arg && i < (int)(sizeof ask / sizeof ask[0]); i++)
+		if (!strcmp(arg, ask[i])) return true;
+	return false;
+}
+
 int main(int argc, char *argv[])
 {
 	app a = { 0 };
 	char path[CFG_STR * 2];
 	char startup[CFG_STR];
 	bool hand_back = false;
+	const bool asks = argc > 1 && cli_asks(argv[1]);
 
 	/* A crash says where it was, in the log and in a record the next start
 	 * makes a report of (src/crashrec.h), in every one of this binary's
@@ -8454,6 +8469,13 @@ int main(int argc, char *argv[])
 				shot_slot_mon = 0;
 		}
 		else if (!strcmp(argv[i], "--slot-save")) shot_slot_save = 1;
+		/* An option this build does not have, or one whose value is
+		 * missing, starts nothing: a newer one typed over SSH on an older
+		 * card started a second launcher over the one running */
+		else if (!asks && !strncmp(argv[i], "--", 2)) {
+			fprintf(stderr, "zyperos.elf: no option %s here, or its value is missing\n", argv[i]);
+			return 2;
+		}
 	}
 	/* --status is for a shot, as --theme is: a launcher started
 	 * with it and no --shot draws the device's own corner. And a shot draws
@@ -8489,9 +8511,6 @@ int main(int argc, char *argv[])
 
 	signal(SIGTERM, on_sigterm);
 	signal(SIGINT, on_sigterm);
-	/* SSH sessions a launcher before this one left open, if it died with USB
-	 * File Transfer's SSH running: nothing must outlive that screen. */
-	if (!shot_path) sshlink_stop();
 
 	/* Nothing on the device can read a database - there is no sqlite3 binary -
 	 * so losing the ability to SEE a setting would be a real loss where losing
@@ -8848,6 +8867,17 @@ int main(int argc, char *argv[])
 		return 0;
 	}
 
+	if (asks) {
+		fprintf(stderr, "zyperos.elf: %s needs more than that\n", argv[1]);
+		return 2;
+	}
+
+	/* The launcher starts from here on. SSH sessions a launcher before this
+	 * one left open, if it died with USB File Transfer's SSH running: nothing
+	 * must outlive that screen. Never for the options above, which are typed
+	 * over that very SSH while a launcher runs: --dump ended its own session
+	 * and every other one. */
+	if (!shot_path) sshlink_stop();
 	t_boot0 = plat_now_ms();
 	paths_init();
 
