@@ -34,6 +34,10 @@
     writers = {};
   }
   const writer = id => writers[id] || { installer: true, closed: false, names: [] };
+  // On an Android phone, the card for it is the first one
+  const grid = panel.querySelector('.platform-grid');
+  const phone = grid?.querySelector('[data-download="android"]');
+  if (phone && /Android/.test(navigator.userAgent)) grid.prepend(phone);
   let pending = false;
 
   function releaseFiles(release) {
@@ -139,7 +143,7 @@
     versionLabel.textContent = release.tag_name;
     status.textContent = missing
       ? t('Some files are not available in this release yet. Check again shortly.')
-      : t('Latest release checked. Choose your computer above.');
+      : t('Latest release checked. Choose your computer or phone above.');
     retry.hidden = !missing;
   }
   async function checkRelease() {
