@@ -102,7 +102,9 @@ function deviceUse(l, t) {
     if (w.error) return w;
     if (!whole(u.n) || u.n < 1) return { error: `a use's "n" is 1 to ${LIMITS.count}` };
     if (!past(u.last, t)) return { error: 'a use\'s "last" is an ISO time in UTC, not in the future' };
-    uses.push({ ...w.ids, n: u.n, last: u.last });
+    // Its first call too, from a reporter that says it
+    if (u.first != null && !(past(u.first, t) && Date.parse(u.first) <= Date.parse(u.last))) return { error: 'a use\'s "first" is an ISO time in UTC, not after its "last"' };
+    uses.push({ ...w.ids, n: u.n, ...(u.first != null ? { first: u.first } : {}), last: u.last });
   }
   let last_use = null;
   if (l.last_use != null) {

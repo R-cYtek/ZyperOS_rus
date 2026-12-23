@@ -29,7 +29,6 @@
  "A problem you found became bug #{id}": "Um problema que você encontrou virou o bug #{id}",
  "A program on this computer. After Allow, you go back there.": "Um programa neste computador. Depois de Permitir, você volta para lá.",
  "A request can have 1 video.": "Um pedido pode ter 1 vídeo.",
- "A request can have 10 log files. Ask a developer if more are needed.": "Um pedido pode ter 10 arquivos de log. Fale com um desenvolvedor se precisar de mais.",
  "A request can have 3 pictures.": "Um pedido pode ter 3 imagens.",
  "A restart or freeze": "Um reinício ou travamento",
  "A secret toy": "Um brinquedo secreto",
@@ -1559,5 +1558,19 @@
   "other": "{n} chamadas, a última há {age}"
  },
  "a step was refused": "um passo foi recusado",
- "a step was refused: {what}": "um passo foi recusado: {what}"
+ "a step was refused: {what}": "um passo foi recusado: {what}",
+ "In main": "Na main",
+ "{built} of {total} built": "{built} de {total} implementados",
+ "This file is empty: it holds only zero bytes. Save the log again and send that.": "Este arquivo está vazio: só tem bytes zero. Salve o log de novo e envie esse.",
+ "This file is not plain text: it has zero bytes in it. Save it as text (UTF-8), or put it in a .zip.": "Este arquivo não é texto puro: tem bytes zero. Salve como texto (UTF-8) ou coloque em um .zip.",
+ "There is room for {n} more log files here. A .zip counts as one.": {
+  "one": "Aqui cabe mais {n} arquivo de log. Um .zip conta como um.",
+  "other": "Aqui cabem mais {n} arquivos de log. Um .zip conta como um."
+ },
+ "This item has no room for more log files. Write a comment, and ask a maintainer to ask you for your logs again: that makes room for {n} more.": "Este item não tem espaço para mais arquivos de log. Escreva um comentário e peça a um mantenedor que peça seus logs de novo: isso abre espaço para mais {n}.",
+ "This item has {max} log files, the most it can have. Write a comment, and a maintainer says where to send more.": "Este item tem {max} arquivos de log, o máximo possível. Escreva um comentário e um mantenedor diz para onde enviar mais.",
+ "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
+  "one": "Aqui cabe mais {n} arquivo de log, e você escolheu {picked}. Coloque-os em um só .zip: conta como um arquivo.",
+  "other": "Aqui cabem mais {n} arquivos de log, e você escolheu {picked}. Coloque-os em um só .zip: conta como um arquivo."
+ }
 }

@@ -433,7 +433,12 @@ more than its budget fails there.
 A visitor's list, item and Pack are kept until something changes, 5 minutes at most
 (`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): the same count is in their key,
 with the pages' version for what it does not count, such as a comment. A kept page
-costs 2 rows, a miss about 3,500 for the list and 60 for an item. What is left to
+costs 2 rows, a miss about 3,200 for the list and 70 for an item. The votes of all
+items are counted once each 15 minutes for the Control Room and the README's picture
+(`keptVotes` in `src/db.js`), and what that picture shows is found again when an item
+changed, or after 15 minutes (`boardNowKept` in `src/readme.js`). A write that would
+change nothing is not made, since it ends every kept page all the same. A day of 24
+busy hours is 2.8 million rows (`test/budget.test.js`); the aim is half of the plan's 5. What is left to
 save, with what it costs on that Board (216 open items, 13 new posts):
 
 - **Kept counts for the list.** Its query reads 3,352 rows for 216 items, because
@@ -489,8 +494,11 @@ of its steps waits too, though it asks nothing (`kind` is `refused`, else `asks`
 session's process stopped while it worked or waited, with no end said. Both name
 their sessions in `control_room` (`sessions`: `{ title, since }`).
 
-**Two sessions on one handheld** is on when two sessions used one handheld in
-the last 10 minutes. It names the handheld and both.
+**Two sessions on one handheld** is on when two sessions used one handheld at once
+in the last 10 minutes: the time from one's first call to its last overlaps the
+other's, or one called while the other held the handheld's lock (`atOnce` in
+`src/control-room.js`). Sessions that take turns do not light it. It names the
+handheld and both.
 
 ### Handhelds in use, and the processor
 
@@ -518,7 +526,7 @@ and `scp`. So ssh itself writes a line for each call, and the report reads them.
 A handheld is the other end of a USB cable's `/30` in `10.42.`. The script reads
 its hostname once with that key, and again only after its address went away. A
 lane of a handheld has `connected`, `uses` (the last 10 minutes, a session each:
-`{ session, host, folder, n, last }`) and `last_use` (the last day: `{ session,
+`{ session, host, folder, n, first, last }`) and `last_use` (the last day: `{ session,
 host, folder, at }`); a use with no session is a person's own terminal. No address
 is sent.
 
