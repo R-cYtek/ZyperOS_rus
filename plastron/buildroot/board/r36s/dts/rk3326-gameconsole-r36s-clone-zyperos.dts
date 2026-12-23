@@ -150,7 +150,8 @@
  * Ultra trees (MIT, at de38c910be11d9de9e287db0e80eecab5523ca24,
  * boot/dArkOS/consoles/k36/rk3326-k36-linux.dtb and r36ultra/
  * rk3326-r36ultra-linux.dtb) play their speaker on the class D too: no
- * use-ext-amplifier there.
+ * use-ext-amplifier there. Variant 1 Panel 8 A names it, but its speaker
+ * plays on the class D (r36s-panel.py's SPEAKER_FROM_SPKO).
  */
 &spk_amp {
 	status = "disabled";

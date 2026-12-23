@@ -142,10 +142,12 @@ alone, and the owner picks the one whose right stick runs right.
 
 Each board's sound card is where its stock kernel plays the speaker (the
 clone tree's dts says why): the card with the amplifier fed from the
-headphone output where the codec names use-ext-amplifier (Variant 1,
-Variant 2 Panel 1 A), the class D behind the amplifier line where it names
-the line alone (Variant 3, the K36, the R36 Ultra), the class D alone where
-it names no line (Variant 2 Panel 1, the G80 boards).
+headphone output where the codec names use-ext-amplifier (Variant 1
+Panel 3 A, Variant 2 Panel 1 A), the class D behind the amplifier line where
+it names the line alone (Variant 3, the K36, the R36 Ultra), the class D
+alone where it names no line (Variant 2 Panel 1, the G80 boards). Variant 1
+Panel 8 A names use-ext-amplifier, but its speaker plays on the class D
+(r36s-panel.py's SPEAKER_FROM_SPKO).
 
 A board with no second card slot has its sdio off, unless its stock tree
 names an RK915 Wi-Fi chip there (wireless-wlan, wifi_chip_type "rk915"):
