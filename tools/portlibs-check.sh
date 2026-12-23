@@ -428,6 +428,13 @@ grep -v '^[[:space:]]*#' "$PY" | awk 'NF { print $1 }' > "$D/pynames"
 while read -r mod; do
 	: > "$D/full/$PYD/$mod.cpython-314-aarch64-linux-gnu.so"
 done < "$D/pynames"
+# fontconfig's settings, and the menu's font in the image's ZyperOS folder,
+# which the ports' post-build links into /usr/share/fonts
+mkdir -p "$D/full/etc/fonts" "$D/full/usr/share/zyperos/card/ZyperOS"
+: > "$D/full/etc/fonts/fonts.conf"
+: > "$D/full/usr/share/zyperos/card/ZyperOS/menu.ttf"
+cp -R "$D/full" "$D/no-font"
+sh "$P/board/zyperos/ports-post-build.sh" "$D/full" || fail "ports-post-build.sh over a made-up root"
 # Where a made-up root keeps CMD (one folder only)
 cmdpath() {
 	for d in usr/bin bin usr/sbin sbin; do
@@ -438,6 +445,25 @@ if out=$(sh "$LIBS" "$D/full" 2>&1); then
 	ok "all there: passes ($out)"
 else
 	fail "all there, and it failed: $out"
+fi
+
+# fontconfig with no font (UniCiv: "No fonts found"), and with no settings
+out=$(sh "$LIBS" "$D/no-font" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ] &&
+	printf '%s\n' "$out" | grep -q 'no font in /usr/share/fonts: UniCiv'; then
+	ok "an image with fontconfig and no font: fails on it alone, and the ports' post-build puts one there"
+else
+	fail "an image with fontconfig and no font: exit $s, $out"
+fi
+cp -R "$D/full" "$D/no-conf"
+rm -f "$D/no-conf/etc/fonts/fonts.conf"
+out=$(sh "$LIBS" "$D/no-conf" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && printf '%s\n' "$out" | grep -q 'no /etc/fonts/fonts.conf'; then
+	ok "an image with fontconfig and no fonts.conf: fails and says so"
+else
+	fail "an image with fontconfig and no fonts.conf: exit $s, $out"
 fi
 
 first=$(awk 'NR == 1 { print $1 }' "$D/names")

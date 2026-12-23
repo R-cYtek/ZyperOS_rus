@@ -40,4 +40,6 @@ CHECKS += check-portlibs
 #| box86 and the armhf-only ports ask for), each option set in `configs/lib32_defconfig`, taken by the RK3326
 #| handhelds' flavors (`board/zyperos/ports-lib32.config`) and by no A133 or A523 one, and a root with the armhf
 #| loader without the 32-bit SDL2 in /usr/lib32 fails on it; and bash that loads the system's libreadline, which
-#| a port's older one takes the place of (1.1.2), fails, and the one with its own inside passes (no image built)
+#| a port's older one takes the place of (1.1.2), fails, and the one with its own inside passes;
+#| and an image with fontconfig and no font or no fonts.conf (UniCiv: "No fonts found") fails, where the
+#| ports' post-build links the menu's font into /usr/share/fonts (no image built)
