@@ -89,7 +89,7 @@ SPEAKER_FROM_SPKO = {
 # row. Two lights: a blue LED beside the red one, each on a line of its own
 # (the BSP battery's charge_blue_gpio and charge_red_gpio), blue at rest. The
 # R36 Ultra's owners see a blue and a red light on their stock cards; the
-# K36's and the R36S-V12 EE clone's trees name the same two lines. The
+# K36's and both EE clones' trees name the same two lines. The
 # V12's Variant 1 Panel 3 A and Variant 3 Panel 3 and the G80C-MB Panel 8 are
 # not here: their trees' two properties point at a UART's pins, not a GPIO
 # bank, so their kernel lights nothing by them.
@@ -102,6 +102,7 @@ CLONE_LIGHTS = {
     'K36 Panel 1': TWO_LIGHTS,
     'K36 Panel 4': TWO_LIGHTS,
     'R36S-V12 EE clone Panel 1': TWO_LIGHTS,
+    'R36S EE clone Panel 4': TWO_LIGHTS,
     'R36S-V12 2023-08-18 Variant 2 Panel 1': ONE_LIGHT,
     'R36S-V12 2023-08-18 Variant 2 Panel 1 A': ONE_LIGHT,
 }

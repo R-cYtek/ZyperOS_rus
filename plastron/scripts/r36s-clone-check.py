@@ -174,11 +174,12 @@ BOARDS = {
     # stick alone. A unit printed R36S-V20 2025-05-18 ran k36p4 on 1.1.2 with
     # its right stick the wrong way on both axes; the stock tree it came with
     # gives this overlay, as does Stock (P4) [E93995-2020]. Stock (P4) (2024)
-    # and (from handhelds.wiki) name other batteries (2675 and 2353 mAh)
+    # and (from handhelds.wiki) name other batteries (2675 and 2353 mAh). Its
+    # lights are the K36's two
     'eep4': dict(stock='R36S EE-Clone/Stock (P4) [E93995-2022] (2025)', name='R36S EE clone Panel 4',
                  also=['R36S EE-Clone/Stock (P4) [E93995-2020] (shared by Celestia Yohane)'], vendor=True,
                  file='rf3536k3ka.dtb', sticks_tree='clone type1 panel2/rk3326-r36s-type1-panel2-linux.dtb',
-                 inverts=LEFT, reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                 inverts=LEFT, blue=P('gpio0 PA0'), reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                  amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2808, init=151,
                  mode='30000 640,46,2,44 480,16,2,14'),
     'k36p4': dict(stock='K36/Stock (Panel4)', name='K36 Panel 4', vendor=True,
@@ -896,6 +897,16 @@ def check_wiring():
          if not b.get('blue') and not b.get('red')]
     check(not any(c in code_of(read(r)) for r in clone for c in LIGHT_PROPS),
           'the clone tree, and the overlays of the boards whose lights are not known, name nothing for the light')
+    # and an overlay of a board whose lights are known names them, before
+    # any tree is built: high red, low blue where it has a blue one, dark
+    for o, b in BOARDS.items():
+        if not b.get('blue') and not b.get('red'):
+            continue
+        over = code_of(read('plastron/buildroot/board/r36s/overlays/clone-%s.dts' % o))
+        light = block(over, '&red_status_led {') or ''
+        check('led-high-color = "red";' in light and 'led-goes-dark;' in light
+              and ('led-low-color = "blue";' in light) == ('blue_status_led:' in over) == bool(b.get('blue')),
+              'clone-%s names its %s, and that the light goes dark' % (o, 'red and blue lights' if b.get('blue') else 'red light alone'))
     # The genuine R36S's light is one line, never dark: no tree or overlay of
     # its may say it is, or LED Lights would offer an Off that shows a colour
     own = [dts + 'rk3326-gameconsole-r36s-zyperos.dts'] + ['plastron/buildroot/board/r36s/overlays/' + f for f in
