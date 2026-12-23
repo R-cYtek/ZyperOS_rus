@@ -147,6 +147,13 @@ GL and brings no gl4es does not start there. A new Mesa board sets the same
 option, and `make check-portlibs` holds its config to
 `board/px2/ports-libs.txt`.
 
+A port that brings gl4es keeps it, Mesa or not, unless
+`res/portmaster/libgl_ZyperOS.txt` names its folder: those use Mesa's own
+desktop OpenGL, which costs the GPU less. A handheld says it has desktop
+OpenGL with `PM_DESKTOP_GL=1` in its `sd/<id>/portmaster.txt`. A port goes
+on the list once it was played both ways on a handheld; `make check-pmlibgl`
+runs the file for each handheld.
+
 **Ports' other needs.** `board/zyperos/ports-libs.txt` lists the libraries
 ports load from the system, and a board adds its GPU's in its own
 `ports-libs.txt` (the Pixel 2's and the Smart Pro S's). In `device.sh`,
