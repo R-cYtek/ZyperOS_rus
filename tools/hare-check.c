@@ -1397,6 +1397,14 @@ int main(void)
 		CHECK(!strstr(resp, "0123456789abcdef"), "the reply carried the token: %s", resp);
 		CHECK(req("GET", "/api/mesh", g_cookie, NULL, 0, resp, sizeof resp) == 200 && strstr(resp, "joining"),
 		      "how the sign-in goes: %s", resp);
+		{
+			unsigned quiet;
+
+			usleep(120000);
+			CHECK(get("/api/mesh", g_cookie) == 200, "the state");
+			quiet = hare_quiet_ms();
+			CHECK(quiet >= 100, "the page asking how it goes counts as someone using it (%u ms)", quiet);
+		}
 		CHECK(req("POST", "/api/mesh/token", g_cookie, "not one", 7, resp, sizeof resp) == 400 &&
 		      strstr(resp, "no token"), "one that is none, and why: %s", resp);
 		memset(big, 'a', sizeof big);

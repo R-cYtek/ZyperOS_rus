@@ -399,6 +399,7 @@ const char *shot_hare_move;                         /* --hare-move: the tiles' s
  * state, its hint shown where the state has one: unplugged, nocomputer,
  * noanswer, nodriver, address, noaddress, browser, nobrowser, nonetwork */
 const char *shot_steps_way, *shot_steps_state, *shot_steps_addr;
+const char *shot_steps_away; /* --hare-away ADDRESS: Private Network is up */
 bool shot_steps_noname;      /* ... noname: as when mDNS could not start */
 bool shot_steps_cable_note;  /* --hare-cable-note: the line about which cable */
 const char *shot_wait, *shot_wait_msg;   /* NULL: library.scanning's */
@@ -2548,7 +2549,7 @@ static void shot_compose_once(app *a)
 			                 xs_way_legend());
 			xs_view_draw(a, XS_VIEW_STEPS, head, rows, n, 0.0f);
 		} else {
-			xs_way_set(cable, phone, name, shot_steps_addr ? shot_steps_addr : addr, "4071");
+			xs_way_set(cable, phone, name, shot_steps_addr ? shot_steps_addr : addr, shot_steps_away, "4071");
 			n = xs_way_rows(rows, &st, cable || phone,
 			                cable && shot_steps_cable_note ? T(S_XFER_CABLE_A_TO_C) : NULL,
 			                xs_way_legend());

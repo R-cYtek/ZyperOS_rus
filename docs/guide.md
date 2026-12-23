@@ -2534,8 +2534,9 @@ the devices it already knows still connect, and the row says
 `Sign in again`.
 
 **What it reaches.** Only what you open: File Transfer while its page is up,
-SSH while it is on, and the devices you paired in Sync. Type the handheld's
-Meshnet address, shown under its picture, in the other device's browser.
+SSH while it is on, and the devices you paired in Sync. File
+Transfer then shows two addresses: the one for this Wi-Fi, and **From away**,
+which your other devices open from anywhere.
 Downloads and everything else use your Wi-Fi as before. It is no VPN for the
 handheld's other traffic.
 
@@ -2545,8 +2546,13 @@ is hot, and with no Wi-Fi.
 
 **Turning it off.** **Y** turns it off and keeps the sign-in. **X** signs out,
 takes the token off the card and the handheld off your Nord account. Signed
-out with no network, the handheld stays listed there: remove it in the
-Meshnet page of any of your other devices.
+out with no network, or after the token ended, the handheld stays listed
+there: remove it in the Meshnet page of any of your other devices.
+
+**Who can read it.** The card has no lock, so anybody who holds it can read the
+token and the handheld's key, as they can your Wi-Fi's password. If you lose
+the card, sign in to your Nord account on the web, open **NordVPN** and revoke
+the token there, and remove the handheld from Meshnet.
 
 ZyperOS is not made, checked or supported by Nord Security.
 

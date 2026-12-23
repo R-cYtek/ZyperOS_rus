@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "cableid.h"
+#include "meshrule.h"
 
 #define NONCE_HEX 32
 #define TAG_HEX   64
@@ -101,4 +102,19 @@ bool meshseal_key(char out[MESHSEAL_KEY + 1])
 	out[MESHSEAL_KEY] = '\0';
 	wipe(b, 0, sizeof b);
 	return true;
+}
+
+mesh_taken meshseal_take(const char *key, bool *only, const char *body, char *out, size_t n)
+{
+	const bool sealed = meshseal_is(body);
+	char open[128];
+	mesh_taken is = MT_BAD;
+
+	if (n) out[0] = '\0';
+	if (sealed ? !meshseal_open(key, body, open, sizeof open) : *only) return MT_OLD;
+	if (sealed) *only = true;
+	if (sealed && !strcmp(open, "hello")) is = MT_HELLO;
+	else if (meshrule_token(sealed ? open : body, out, n)) is = MT_TOKEN;
+	wipe(open, 0, sizeof open);
+	return is;
 }

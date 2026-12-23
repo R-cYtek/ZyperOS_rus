@@ -194,14 +194,18 @@ static void xs_way_header(app *a, const SDL_Rect *q)
 
 /* What the way in shows: the address first and the name under it, over the
  * cable as over Wi-Fi and a phone's tethering, as the heading orders them
- * (hare_head); over the cable the name with http:// */
-void xs_way_set(bool cable, bool phone, const char *name, const char *addr, const char *pin)
+ * (hare_head); over the cable the name with http://. `away`, over Wi-Fi
+ * while Private Network is up, is the address the player's own devices reach
+ * from any other network: it takes the name's line, which says no more than
+ * the address over it. */
+void xs_way_set(bool cable, bool phone, const char *name, const char *addr, const char *away, const char *pin)
 {
 	if (name && name[0] && !strncmp(addr, "http://", 7)) addr += 7;
 	g_way.title = cable || phone ? XFER_NAME_CABLE : XFER_NAME_WIFI;
 	snprintf(g_way.first, sizeof g_way.first, "%s", addr);
 	/* a phone's: where to type it, as no name is shown there */
-	if (name && name[0])
+	if (away && away[0]) snprintf(g_way.second, sizeof g_way.second, T(S_XFER_AWAY), away);
+	else if (name && name[0])
 		snprintf(g_way.second, sizeof g_way.second, "%s%s", cable ? "http://" : "", name);
 	else
 		snprintf(g_way.second, sizeof g_way.second, "%s", phone ? T(S_XFER_PHONE_WHERE) : "");
@@ -2657,7 +2661,11 @@ void xfer_screen_way(app *a, int way)
 				nrows = xs_step_rows(a, rows, lines, hint, sizeof hint, &g_xs.steps, h,
 				                     g_xs.cable, XS_LEGEND);
 			} else {
-				xs_way_set(g_xs.cable, g_xs.phone, name, g_xs.addr, g_xs.pin);
+				char away[64] = "", at[48];
+
+				if (!g_xs.cable && !g_xs.phone && meshd_address(at, sizeof at))
+					snprintf(away, sizeof away, hare_port() == 80 ? "%s" : "%s:%d", at, hare_port());
+				xs_way_set(g_xs.cable, g_xs.phone, name, g_xs.addr, away, g_xs.pin);
 				nrows = xs_way_rows(rows, &g_xs.steps, g_xs.cable || g_xs.phone,
 				                    g_xs.cable && plat_usb_port()->cable_hint
 				                    ? T(plat_usb_port()->cable_hint) : NULL, XS_LEGEND);

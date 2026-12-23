@@ -91,6 +91,8 @@ def main():
             check(page.until("!document.getElementById('mesh').hidden"), 'it signs in by itself')
             check(page.js('location.href') == f'{server.origin}/mesh', 'and its PIN and key are out of the address')
             check(page.js("document.getElementById('plain').hidden"), 'nothing is said of an open way')
+            check(page.until(f"""(async () => (await (await fetch('/api/mesh/token', {{ method: 'POST', body: '{TOKEN}' }})).text())
+                .includes({json.dumps(pc.string('mesh.token_old', 'en'))}))()"""), 'from then on a token in the open is not taken')
             page.js(SENT)
             give(page, f'{TOKEN[:32]} {TOKEN[:20]}é')   # a space, and a letter no token has
             check(page.until(f"document.getElementById('msg').textContent === {json.dumps(pc.string('mesh.token_bad', 'en'))}"),

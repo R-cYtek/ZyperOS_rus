@@ -208,8 +208,48 @@ static void seals(void)
 	OK(!meshseal_open("", SEALED, out, sizeof out) && !meshseal_open(KEY, TOKEN, out, sizeof out), "no key, or no seal");
 }
 
+/* What a page posts, and what the handheld does with it */
+static void pastes(void)
+{
+	static const char KEY[] = "Ab3_-xyzAb3_-xyzAb3_-0", OTHER[] = "Ab3_-xyzAb3_-xyzAb3_-1";
+	static const char TOKEN[] = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+	static const char SEALED[] = "1.00112233445566778899aabbccddeeff.29a8268189de04f6316f482c1c27911561fd157832e56a7a193370c01d36e4fb2ca48f41f5acb9796bda335ad10732e0e4ce8064ac6c726900939e5bd3bbd28c.2ef557c8ebefc76e46542fe3491829f80aa7d32bf1cd5039ff2fa9e4edf09774";
+	static const char HELLO[] = "1.ffeeddccbbaa99887766554433221100.9cddd8ebce.19811f50a92333d2e8640b6ce48cb70d7dc461be696202c4631f48d7022ffa3c";
+	char out[MESH_TOKEN_LEN + 1];
+	bool only = false;
+
+	OK(meshseal_take(KEY, &only, TOKEN, out, sizeof out) == MT_TOKEN && !strcmp(out, TOKEN) && !only, "a typed address's token");
+	OK(meshseal_take(KEY, &only, "hello", out, sizeof out) == MT_BAD && !out[0], "what is no token");
+	OK(meshseal_take(OTHER, &only, SEALED, out, sizeof out) == MT_OLD && !out[0] && !only, "another code's page");
+	OK(meshseal_take(KEY, &only, SEALED, out, sizeof out) == MT_TOKEN && !strcmp(out, TOKEN) && only, "a sealed one");
+	only = false;
+	OK(meshseal_take(KEY, &only, HELLO, out, sizeof out) == MT_HELLO && !out[0] && only, "the scanned page's hello");
+	OK(meshseal_take(KEY, &only, TOKEN, out, sizeof out) == MT_OLD && !out[0], "an open one after the code was scanned");
+	OK(meshseal_take(KEY, &only, SEALED, out, sizeof out) == MT_TOKEN, "the scanned page's own after it");
+}
+
+/* Where a sign-in goes from its wait */
+static void turns(void)
+{
+	mesh_status s = { .state = MS_JOINING };
+
+	OK(meshrule_turn(true, MR_RUN, &s) == MN_WAIT, "joining");
+	s.state = MS_UP;
+	OK(meshrule_turn(true, MR_RUN, &s) == MN_UP, "up");
+	OK(meshrule_turn(true, MR_NO_NETWORK, &s) == MN_WAIT, "up by the last word of a network that is gone");
+	/* The token ended before, and the new one is refused: the devices known
+	 * stay, and the page says it */
+	s.state = MS_KNOWN_ONLY; s.why = MW_TOKEN;
+	OK(meshrule_turn(true, MR_RUN, &s) == MN_REFUSED, "a new token refused while known devices connect");
+	s.state = MS_FAILED; s.why = MW_FULL;
+	OK(meshrule_turn(true, MR_RUN, &s) == MN_FAILED, "failed");
+	OK(meshrule_turn(false, MR_SIGNED_OUT, &s) == MN_ENDED, "signed out by it");
+}
+
 int main(void)
 {
+	pastes();
+	turns();
 	seals();
 	runs();
 	clashes();

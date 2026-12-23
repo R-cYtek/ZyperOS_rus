@@ -100,3 +100,15 @@ bool meshrule_carries(const mesh_status *s, bool up, const char *host)
 		if (!strcmp(host, s->dev[i].addr)) return true;
 	return false;
 }
+
+mesh_turn meshrule_turn(bool signed_in, mesh_run run, const mesh_status *s)
+{
+	if (!signed_in) return MN_ENDED;
+	if (run != MR_RUN) return MN_WAIT;
+	switch (s->state) {
+	case MS_UP:         return MN_UP;
+	case MS_KNOWN_ONLY: return MN_REFUSED;
+	case MS_FAILED:     return MN_FAILED;
+	default:            return MN_WAIT;
+	}
+}

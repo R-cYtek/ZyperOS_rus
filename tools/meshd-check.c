@@ -212,6 +212,7 @@ static void game(void)
 	meshd_game_end();
 	pass();
 	OK(state_of(pid) != 'T', "stopped after the game");
+	UNTIL(logged("refresh") >= 1);
 	UNTIL(now_status().state == MS_UP);
 	OK(meshd_pid() == pid, "another process");
 	leave();
@@ -219,12 +220,15 @@ static void game(void)
 
 static void waits(void)
 {
+	char at[48];
 	long pid;
 	int starts;
 
 	join('a');
 	pid = meshd_pid();
+	OK(meshd_address(at, sizeof at) && !strcmp(at, "100.101.7.42"), "its address from away: %s", at);
 	facts.battery = 4;       pass(); OK(state_of(pid) == 'T' && meshd_run() == MR_WAIT_BATTERY, "4%%");
+	OK(!meshd_address(at, sizeof at) && !at[0], "an address nobody can reach now: %s", at);
 	facts.charging = true;   pass(); OK(state_of(pid) != 'T', "4%% on the charger");
 	good(); facts.hot = true; pass(); OK(state_of(pid) == 'T' && meshd_run() == MR_WAIT_HEAT, "hot");
 	good();                  pass(); OK(state_of(pid) != 'T', "cool again");

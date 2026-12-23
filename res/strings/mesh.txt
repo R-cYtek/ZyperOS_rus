@@ -212,6 +212,19 @@ it = Questo non è un token. Un token ha 64 lettere e numeri.
 vi = Đây không phải là token. Token có 64 chữ cái và chữ số.
 ko = 토큰이 아닙니다. 토큰은 영문자와 숫자 64자입니다.
 
+[mesh.token_old]
+note = The phone's page sends a token that belongs to another code: the page was left open from an earlier time, or this code was already scanned by another phone. Two short sentences at most.
+en = This page is out of date. Scan the code on the handheld again.
+zh-Hans = 此页面已过期。请重新扫描掌机上的二维码。
+es = Esta página ya no es válida. Escanea de nuevo el código de la consola.
+pt-BR = Esta página não vale mais. Escaneie de novo o código do portátil.
+fr = Cette page n'est plus valable. Scannez à nouveau le code de la console.
+de = Diese Seite gilt nicht mehr. Scanne den Code auf dem Handheld noch einmal.
+ja = このページは無効になりました。本体のコードをもう一度読み取ってください。
+it = Questa pagina non è più valida. Scansiona di nuovo il codice della console.
+vi = Trang này đã hết hạn. Hãy quét lại mã trên máy.
+ko = 이 페이지는 더 이상 쓸 수 없습니다. 기기의 코드를 다시 스캔하세요.
+
 [mesh.token_refused]
 note = After the service said no to the token. %s is Nord.
 en = %s did not accept this token.

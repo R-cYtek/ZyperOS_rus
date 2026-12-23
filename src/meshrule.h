@@ -55,6 +55,12 @@ void meshrule_value(mesh_run r, const mesh_status *s, char *out, size_t n);
 #define MESH_TOKEN_LEN 64
 bool meshrule_token(const char *text, char *out, size_t n);
 
+/* Where a sign-in that waits goes on: the engine's own facts, never the
+ * page's. known_only is a wait's end too: the token before had ended, the
+ * devices known by then connect, and the service refused the new one. */
+typedef enum { MN_WAIT, MN_UP, MN_REFUSED, MN_FAILED, MN_ENDED } mesh_turn;
+mesh_turn meshrule_turn(bool signed_in, mesh_run run, const mesh_status *s);
+
 /* Whether what is sent to host goes over the private network, and so
  * encrypted to that device alone: host is the address of one of the player's
  * devices, and the network is up. Another address of the range is not

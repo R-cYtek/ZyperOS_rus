@@ -339,6 +339,10 @@ LAYOUT = [
     ("scale-knob",      32,  "the value's knob, across"),
     ("scale-mark",      8,   "a mark under the track at an end or a half"),
     ("scale-zero",      12,  "zero's mark, through the track and this much past it"),
+    # Private Network's devices (src/mesh_screen.c)
+    ("mesh-tile-w",     208, "a device's tile: four and their gaps between a page's two edges, or the more a wider page gives"),
+    ("mesh-tile-h",     296, "its height"),
+    ("mesh-art-h",      176, "its picture's part of it, from its top"),
     ("scale-min-w",     192, "the least a bar is, so the words beside it stay at most about 313 units"),
     # a panel of tiles, or a list (src/ds/tiles.h)
     ("tile-w",          272, "a tile, three in a row"),

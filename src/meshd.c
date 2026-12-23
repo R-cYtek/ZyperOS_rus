@@ -513,6 +513,17 @@ void meshd_status(mesh_status *out)
 	UNLOCK();
 }
 
+bool meshd_address(char *out, size_t n)
+{
+	bool up;
+
+	LOCK();
+	up = g.run == MR_RUN && (g.st.state == MS_UP || g.st.state == MS_KNOWN_ONLY) && g.st.addr[0];
+	snprintf(out, n, "%s", up ? g.st.addr : "");
+	UNLOCK();
+	return up;
+}
+
 void meshd_value(char *out, size_t n)
 {
 	LOCK();
@@ -611,6 +622,9 @@ void meshd_game_end(void)
 		g.in_game = false;
 		g.may_start = true;
 		if (g.ending) cont();
+		/* A join the game stopped is asked for again at once: its own
+		 * next try can be minutes away */
+		if (g.st.state == MS_JOINING) g.refresh = g.pid > 0;
 	}
 	UNLOCK();
 }

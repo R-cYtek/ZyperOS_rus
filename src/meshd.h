@@ -51,6 +51,9 @@ bool meshd_signed_in(void);
 bool meshd_on(void);
 mesh_run meshd_run(void);
 void meshd_status(mesh_status *out);
+/* This handheld's own address on the network, which its devices reach from
+ * anywhere; false, and empty, while it is not up */
+bool meshd_address(char *out, size_t n);
 void meshd_value(char *out, size_t n);
 /* The program's pid while there is one, 0 for none */
 long meshd_pid(void);

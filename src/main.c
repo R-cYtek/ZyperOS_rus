@@ -8262,6 +8262,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--hotspot-in")) shot_hot_in = 1;
 		/* --hare-addr ADDR: the way in's address (a long one, for the fit) */
 		else if (!strcmp(argv[i], "--hare-addr") && i + 1 < argc) shot_steps_addr = argv[++i];
+		else if (!strcmp(argv[i], "--hare-away") && i + 1 < argc) shot_steps_away = argv[++i];
 		/* --hare-cable-note: the way in over the cable with the line about
 		 * which cable, as on a port that is a host until File Transfer
 		 * (usbport.h, cable_hint) */

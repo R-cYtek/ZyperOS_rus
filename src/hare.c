@@ -2325,7 +2325,6 @@ static bool route_mesh(httpd_req *r, bool done)
 		httpd_reply_status(r, 401, "sign in first");
 		return true;
 	}
-	if (!done) g_last_req = now_ms32();   /* hare_quiet_ms, as below */
 	if (get && !strcmp(path, "/api/mesh") && g_mesh_state) {
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		snprintf(out, sizeof out, "{\"state\":\"%s\"}", g_mesh_state());
@@ -2340,6 +2339,9 @@ static bool route_mesh(httpd_req *r, bool done)
 	if (!done) {
 		const long len = httpd_content_len(r);
 
+		/* hare_quiet_ms, as below: a token is the player's, and the page
+		 * asking each second how it goes is nobody at it */
+		g_last_req = now_ms32();
 		httpd_want_body(r, len > 0 && len <= MESH_BODY_MAX ? HTTPD_BODY_MEM : HTTPD_BODY_NONE, NULL);
 		if (len <= 0 || len > MESH_BODY_MAX) httpd_reply_status(r, 413, T(S_MESH_TOKEN_BAD));
 		return true;

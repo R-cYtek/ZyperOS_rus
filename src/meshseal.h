@@ -27,6 +27,20 @@ bool meshseal_is(const char *body);
 /* The token in it. False, and `out` empty, when it is not this key's, was
  * changed, or does not fit. */
 bool meshseal_open(const char *key, const char *body, char *out, size_t n);
+
+/* What came from a phone, sealed or not, with the code's key. `only` is the
+ * code's own mark, false when it is new: once the page that scanned it has
+ * been heard, what is not sealed is not taken, so a PIN read off the air lets
+ * nobody sign this handheld in to a network of their own. The scanned page
+ * says "hello" as it opens. */
+typedef enum {
+	MT_BAD,     /* no token: `out` is empty in all but MT_TOKEN */
+	MT_OLD,     /* another code's page, or an open token after a scan */
+	MT_HELLO,
+	MT_TOKEN
+} mesh_taken;
+mesh_taken meshseal_take(const char *key, bool *only, const char *body, char *out, size_t n);
+
 /* A new key, from the kernel's random bytes. False when there are none. */
 bool meshseal_key(char out[MESHSEAL_KEY + 1]);
 

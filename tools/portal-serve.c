@@ -358,15 +358,14 @@ static char g_mesh_said[16] = "wait";
 
 static bool mesh_token(const char *text, char *why, size_t n)
 {
-	char token[MESH_TOKEN_LEN + 1], open[128];
+	static bool scanned;
+	char token[MESH_TOKEN_LEN + 1];
+	const mesh_taken is = meshseal_take("Ab3_-xyzAb3_-xyzAb3_-0", &scanned, text, token, sizeof token);
 
-	if (meshseal_is(text)) {
-		if (!meshseal_open("Ab3_-xyzAb3_-xyzAb3_-0", text, open, sizeof open)) { snprintf(why, n, "sealed with another key"); return false; }
-		text = open;
-	}
-	if (!meshrule_token(text, token, sizeof token)) { snprintf(why, n, "%s", T(S_MESH_TOKEN_BAD)); return false; }
-	snprintf(g_mesh_said, sizeof g_mesh_said, "joining");
-	return true;
+	if (is == MT_TOKEN) snprintf(g_mesh_said, sizeof g_mesh_said, "joining");
+	if (is == MT_TOKEN || is == MT_HELLO) return true;
+	snprintf(why, n, "%s", is == MT_OLD ? T(S_MESH_TOKEN_OLD) : T(S_MESH_TOKEN_BAD));
+	return false;
 }
 
 static const char *mesh_said(void) { return g_mesh_said; }

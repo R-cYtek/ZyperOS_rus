@@ -582,6 +582,9 @@ its own says why beside it.
 | **scale-knob** | 32 | the value's knob, across |
 | **scale-mark** | 8 | a mark under the track at an end or a half |
 | **scale-zero** | 12 | zero's mark, through the track and this much past it |
+| **mesh-tile-w** | 208 | a device's tile: four and their gaps between a page's two edges, or the more a wider page gives |
+| **mesh-tile-h** | 296 | its height |
+| **mesh-art-h** | 176 | its picture's part of it, from its top |
 | **scale-min-w** | 192 | the least a bar is, so the words beside it stay at most about 313 units |
 | **tile-w** | 272 | a tile, three in a row |
 | **tile-w-wide** | 408 | a tile, two in a row or the grid's |
@@ -7653,10 +7656,12 @@ sentence under a picture, and the keys, are in the middle.
   between each two, a step's number level with its first line. Under the code,
   from the same edge, the page's address and its PIN for a computer. Y types the token
   here. The code's own link carries the PIN, so a phone that scans it types
-  nothing, and a key that hides the token on its way (`src/meshseal.h`). A token the service refused brings this page back, that in
+  nothing, and a key that hides the token on its way (`src/meshseal.h`); once
+  that page has opened, no token that comes without the key is taken. A token the service refused brings this page back, that in
   **warning** in the place of "Waiting for your phone", and the phone's page
   takes another. Zyper does not smile while a page says what went wrong.
-- **Joining Your Network**, B stops it; then **Your Handheld Is on Your
+- **Joining Your Network**, B stops it, and what it waits for (Needs Wi-Fi,
+  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **Your Handheld Is on Your
   Network**, with its name there, and that another device may list it only
   after its own app is opened.
 - **Meshnet**, the network's devices as tiles, this one first: its picture by
@@ -7671,7 +7676,7 @@ sentence under a picture, and the keys, are in the middle.
 - **Could Not Connect** says why, with Try Again and Sign Out.
 
 The names are **game-title**, all of them one size: where the longest is wider
-than a tile they are 32, then 28 together, and past that it is cut and whole
+than a tile they are **support**'s together, and past that it is cut and whole
 on the line under the tiles. The words under a name are **support**. Fewer
 devices than the page has room for stand in its middle, over their line. A
 sentence wider than the page takes two lines.
@@ -7694,7 +7699,8 @@ Wi-Fi whose own addresses are the private network's own ends it: it would
 take the way to the router.
 
 **What it opens.** Only what the player opened is reached through it: File
-Transfer while its page is up, SSH when it is on, Sync's paired devices.
+Transfer while its page is up (its way in, 11.35, then has "From away" and
+this handheld's address there in the place of zyperos.local), SSH when it is on, Sync's paired devices.
 Nothing is sent through it that was not going to one of its devices, so a
 download, an achievement and the clock go out as before.
 

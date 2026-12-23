@@ -106,10 +106,14 @@ typedef struct {
 	unsigned glide_at;
 	char url[96], typed[64], pin[8];
 	char seal[MESHSEAL_KEY + 1];   /* the code's own key (src/meshseal.h) */
+	bool scanned;                  /* its page was heard: only sealed tokens now */
 } mesh_view;
 
 /* This handheld is the first of the devices drawn */
 static int devices(const mesh_view *v) { return v->st.ndev + 1; }
+
+/* This one's name on the network, or its own until the first join gives it */
+static const char *own_name(const mesh_view *v) { return v->st.name[0] ? v->st.name : link_self_name(); }
 
 static bool live(const mesh_view *v)
 {
@@ -151,15 +155,11 @@ static void failed_words(const mesh_view *v, char *out, size_t n)
 /* ---- drawing it */
 
 #define TILE_LIFT  (2 * DS_GRID)                  /* between two devices */
-#define TILE_WIDE  212                            /* or the more a wider page gives */
-#define TILE_TALL  292
-#define TILE_ART   172                            /* a device's picture's part of it */
-#define TILE_SMALL_PT 28                          /* a long name, a long time */
+#define AWAY_ALPHA 102                            /* a device away: 40% */
 #define STEP_DISC  (ui_font_line(UI_F_META) + DS_GRID)
-#define STEP_NUM_PT 30
 #define CODE_CELL  8
 #define DOT_BETWEEN "   \xc2\xb7   "
-#define DOT        (2 * DS_GRID - 4)
+#define DOT        (3 * DS_GRID / 2)
 
 /* A thing's cell in a tile: each as large as the others look */
 static const int TILE_CELL[] = { [MA_HANDHELD] = 7, [MA_LAPTOP] = 6, [MA_PHONE] = 8, [MA_SERVER] = 8 };
@@ -223,7 +223,7 @@ static void picture(const mesh_view *v, const ds_page_frame *pf, bool moves, con
 static void code_draw(const mesh_view *v, const ds_page_frame *pf)
 {
 	SDL_Renderer *r = v->a->r;
-	TTF_Font *fm = ui_font(UI_F_META), *fn = ui_face_at(STEP_NUM_PT, true);
+	TTF_Font *fm = ui_font(UI_F_META), *fn = ui_face_at(DS_TYPE_SUPPORT, true);
 	const int side = hotpanel_code_side(v->url, CODE_CELL), top = pf->body.y, line_h = STEP_DISC;
 	const int x = pf->x0 + side + 5 * DS_GRID, tx = x + STEP_DISC + 2 * DS_GRID;
 	char text[3][160], lines[3][2][LB_LINE], line[192];
@@ -258,14 +258,14 @@ static void code_draw(const mesh_view *v, const ds_page_frame *pf)
 /* How many devices the page shows at once */
 static int in_view(const ds_page_frame *pf)
 {
-	return (pf->body.w + TILE_LIFT) / (TILE_WIDE + TILE_LIFT);
+	return (pf->body.w + TILE_LIFT) / (DS_MESH_TILE_W + TILE_LIFT);
 }
 
 /* The names' face, one for every device: **game-title**, or the smaller one
  * that has the longest of them in a tile `w` wide */
 static TTF_Font *names_face(const mesh_view *v, int w)
 {
-	static const int PT[] = { DS_TYPE_GAME_TITLE, 32, TILE_SMALL_PT };
+	static const int PT[] = { DS_TYPE_GAME_TITLE, DS_TYPE_SUPPORT };
 	TTF_Font *f = NULL;
 	unsigned k;
 
@@ -275,7 +275,7 @@ static TTF_Font *names_face(const mesh_view *v, int w)
 
 		if (!next) continue;
 		f = next;
-		most = ui_text_width(f, v->st.name);
+		most = ui_text_width(f, own_name(v));
 		for (i = 0; i < v->st.ndev; i++) {
 			const int one = ui_text_width(f, v->st.dev[i].name);
 
@@ -298,12 +298,12 @@ static void devices_draw(const mesh_view *v, const ds_page_frame *pf, unsigned n
 	const int first = v->first > n - shown ? n - shown : v->first;
 	float at = (float)v->sel;
 	char fit[96], line[192];
-	const char *cut = NULL;
+	const char *cut = NULL, *addr;
 
 	if (e < 1.0f) at = v->from + (at - v->from) * ds_out(e < 0.0f ? 0.0f : e);
 	root = body(&F, pf, DS_ROW, TILE_LIFT);
 	for (i = 0; i < room && i < 16; i++)
-		id[i] = ds_flex_add(&F, root, &(ds_box){ .grow = 1, .h = TILE_TALL, .self = DS_A_START });
+		id[i] = ds_flex_add(&F, root, &(ds_box){ .grow = 1, .h = DS_MESH_TILE_H, .self = DS_A_START });
 	ds_flex_solve(&F);
 	/* fewer than the page has room for stand in its middle, over their line */
 	q = ds_flex_rect(&F, id[0]);
@@ -311,7 +311,7 @@ static void devices_draw(const mesh_view *v, const ds_page_frame *pf, unsigned n
 	for (i = 0; i < shown; i++) {
 		place[i] = ds_flex_rect(&F, id[i]);
 		place[i].x += dx;
-		place[i].h = TILE_TALL;
+		place[i].h = DS_MESH_TILE_H;
 	}
 	for (i = 0; i < shown; i++)
 		ui_round_rect(r, &place[i], DS_RADIUS_CARD, ui_col(theme()->surface, 255));
@@ -329,15 +329,15 @@ static void devices_draw(const mesh_view *v, const ds_page_frame *pf, unsigned n
 		const bool on = d == v->sel, away = d && (!live(v) || !v->st.dev[d - 1].online);
 		const SDL_Color ink = on ? ui_col(theme()->on_accent, 255) : UI_TEXT;
 		const meshart_thing t = d ? meshart_of(v->st.dev[d - 1].os) : MA_HANDHELD;
-		const char *name = d ? v->st.dev[d - 1].name : v->st.name, *words;
+		const char *name = d ? v->st.dev[d - 1].name : own_name(v), *words;
 		TTF_Font *f = fn;
 		SDL_Rect art;
 		int y;
 
 		q = place[i];
-		art = (SDL_Rect){ q.x, q.y + DS_GRID, q.w, TILE_ART };
-		meshart_draw(r, t, &art, TILE_CELL[t], away ? 102 : 255);
-		y = q.y + TILE_ART + 2 * DS_GRID + ui_font_line(UI_F_META) / 2;
+		art = (SDL_Rect){ q.x, q.y + DS_GRID, q.w, DS_MESH_ART_H };
+		meshart_draw(r, t, &art, TILE_CELL[t], away ? AWAY_ALPHA : 255);
+		y = q.y + DS_MESH_ART_H + 2 * DS_GRID + ui_font_line(UI_F_META) / 2;
 		/* a name too long for the smallest is whole on the line below */
 		ui_fit_text(f, name, fit, sizeof fit, q.w - 2 * DS_GRID);
 		if (on && strcmp(fit, name)) cut = name;
@@ -351,9 +351,10 @@ static void devices_draw(const mesh_view *v, const ds_page_frame *pf, unsigned n
 	}
 	/* the address of the one in focus, and where it is among more than the
 	 * page shows */
-	snprintf(line, sizeof line, "%s%s%s", cut ? cut : "", cut ? DOT_BETWEEN : "", v->sel ? v->st.dev[v->sel - 1].addr : v->st.addr);
+	addr = v->sel ? v->st.dev[v->sel - 1].addr : v->st.addr;
+	snprintf(line, sizeof line, "%s%s%s", cut ? cut : "", cut && addr[0] ? DOT_BETWEEN : "", addr);
 	if (n > room) snprintf(line + strlen(line), sizeof line - strlen(line), "%s%d/%d", DOT_BETWEEN, v->sel + 1, n);
-	line_at(v, pf, line, q.y + TILE_TALL + ui_font_line(UI_F_META), UI_TEXT_SOFT);
+	line_at(v, pf, line, q.y + DS_MESH_TILE_H + ui_font_line(UI_F_META), UI_TEXT_SOFT);
 }
 
 /* The line under Meshnet's heading */
@@ -422,12 +423,13 @@ static void view_draw(mesh_view *v, unsigned now)
 	}
 	case MP_WAIT: {
 		const char *K[1] = { "B" }, *W[1] = { T(S_KEYHINT_STOP) };
-		bool trying = v->st.why == MW_OFFLINE || v->st.why == MW_SERVICE;
+		const bool trying = v->st.why == MW_OFFLINE || v->st.why == MW_SERVICE, runs = v->run == MR_RUN;
 
 		head(v, &pf, T(S_MESH_JOINING), "", false, now);
 		snprintf(s, sizeof s, T(S_MESH_TRYING), ACCOUNT);
-		if (v->run == MR_CLASH) snprintf(s, sizeof s, "%s", T(S_MESH_CLASH));
-		picture(v, &pf, true, trying || v->run == MR_CLASH ? s : NULL, true, NULL, now);
+		/* what it waits for, in the row's words, and the ways still */
+		if (!runs) snprintf(s, sizeof s, "%s", v->run == MR_CLASH ? T(S_MESH_CLASH) : home_words(v));
+		picture(v, &pf, runs, trying || !runs ? s : NULL, true, NULL, now);
 		foot(v, &pf, K, W, 1);
 		break;
 	}
@@ -484,7 +486,7 @@ static int card_build(void *ctx, menu_row *rows, int max, const char **heading)
 	int n = 0;
 
 	(void)max;
-	*heading = d ? d->name : v->st.name;
+	*heading = d ? d->name : own_name(v);
 	rows[n++] = (menu_row){ T(S_ABOUT_ADDRESS), d ? d->addr : v->st.addr, true };
 	if (d) {
 		rows[n++] = (menu_row){ T(S_MESH_LAST_SEEN),
@@ -538,6 +540,7 @@ static bool code_start(mesh_view *v)
 	char port[8] = "";
 
 	if (!ip || !meshseal_key(v->seal)) return false;
+	v->scanned = false;
 	hare_only_mesh(true);
 	hare_set_mesh(phone_token, code_state);
 	g_code = v;
@@ -556,6 +559,7 @@ static bool code_start(mesh_view *v)
 static void sign_in_start(mesh_view *v)
 {
 	v->fresh = !meshd_signed_in();
+	v->refused = MW_NONE;   /* of an older token: this one is not given yet */
 	if (!online()) {
 		uisound_play(DS_SOUND_DENY);
 		v->at = MP_NONET;
@@ -583,22 +587,17 @@ static void token_given(mesh_view *v, const char *token)
 /* A phone's, on this thread (hare_poll) */
 static bool phone_token(const char *text, char *why, size_t n)
 {
-	char open[128], token[MESH_TOKEN_LEN + 1];
-	bool ok = g_code && g_code->at == MP_CODE;
-
+	char token[MESH_TOKEN_LEN + 1] = "";
 	/* from the scanned page it comes sealed; from an address typed by hand
 	 * there is no key to seal it with, and that page says so */
-	if (ok && meshseal_is(text)) {
-		ok = meshseal_open(g_code->seal, text, open, sizeof open);
-		text = open;
-	}
-	ok = ok && meshrule_token(text, token, sizeof token);
+	mesh_taken is = g_code ? meshseal_take(g_code->seal, &g_code->scanned, text, token, sizeof token) : MT_OLD;
 
-	if (ok) token_given(g_code, token);
-	else snprintf(why, n, "%s", T(S_MESH_TOKEN_BAD));
-	wipe(open, 0, sizeof open);
+	if (is == MT_TOKEN && g_code->at != MP_CODE) is = MT_OLD;
+	if (is == MT_TOKEN) token_given(g_code, token);
 	wipe(token, 0, sizeof token);
-	return ok;
+	if (is == MT_TOKEN || is == MT_HELLO) return true;
+	snprintf(why, n, "%s", is == MT_OLD ? T(S_MESH_TOKEN_OLD) : T(S_MESH_TOKEN_BAD));
+	return false;
 }
 
 /* Y on the code's page: the token on the keyboard. False when POWER closed it. */
@@ -630,6 +629,15 @@ static void sign_out(mesh_view *v)
 
 /* ---- the loop */
 
+/* Signed out by the service: a phone with the page still open tries another
+ * token */
+static void ended(mesh_view *v, mesh_why why)
+{
+	v->at = g_code && why == MW_TOKEN ? MP_CODE : MP_INTRO;
+	v->refused = why;
+	uisound_play(DS_SOUND_DENY);
+}
+
 /* The engine's news, and the page that goes with it. True when it changed. */
 static bool follow(mesh_view *v)
 {
@@ -647,22 +655,35 @@ static bool follow(mesh_view *v)
 	switch (v->at) {
 	case MP_CODE:
 		if (!online()) v->at = MP_NONET;
+		/* a token refused by an older word, and good after all */
+		else if (v->refused == MW_TOKEN && live(v) && st.state == MS_UP) v->at = MP_DONE;
 		break;
 	case MP_WAIT:
-		if (run == MR_NO_NETWORK) break;
-		if (live(v) && st.state == MS_UP) {
+		switch (meshrule_turn(meshd_signed_in(), run, &st)) {
+		case MN_WAIT:
+			break;
+		case MN_UP:
 			v->at = MP_DONE;
 			uisound_play(DS_SOUND_ACCEPT);
+			break;
+		case MN_REFUSED:
+			/* the token before had ended, and this one is no better: the
+			 * devices known by then stay */
+			v->at = g_code ? MP_CODE : MP_HOME;
+			v->refused = MW_TOKEN;
+			uisound_play(DS_SOUND_DENY);
+			break;
+		case MN_FAILED:
+			v->at = MP_FAILED;
+			break;
+		case MN_ENDED:
+			ended(v, st.why);
+			break;
 		}
-		/* fallthrough */
+		break;
 	case MP_HOME:
 	case MP_FAILED:
-		if (!meshd_signed_in()) {
-			/* a phone with the page still open tries another token */
-			v->at = g_code && st.why == MW_TOKEN ? MP_CODE : MP_INTRO;
-			v->refused = st.why;
-			uisound_play(DS_SOUND_DENY);
-		}
+		if (!meshd_signed_in()) ended(v, st.why);
 		else if (run == MR_RUN && st.state == MS_FAILED) v->at = MP_FAILED;
 		else if (v->at == MP_FAILED) v->at = v->st.name[0] ? MP_HOME : MP_WAIT;
 		break;
@@ -755,6 +776,7 @@ static bool pressed(mesh_view *v, unsigned now)
 
 static bool moves(const mesh_view *v, unsigned now)
 {
+	if (v->at == MP_WAIT) return v->run == MR_RUN;
 	if (v->at != MP_HOME) return v->at != MP_NONET && v->at != MP_FAILED;
 	return v->glide_at && now - v->glide_at < DS_MS_QUICK + 40;
 }
@@ -866,11 +888,12 @@ static void shot_network(const char *k)
 	}
 	if (!strcmp(k, "home-off") || !strcmp(k, "value-off")) run = MR_OFF;
 	else if (!strcmp(k, "clash") || !strcmp(k, "value-clash")) run = MR_CLASH;
-	else if (!strcmp(k, "value-needs-wifi")) run = MR_NO_NETWORK;
-	else if (!strcmp(k, "value-battery")) run = MR_WAIT_BATTERY;
+	else if (!strcmp(k, "value-needs-wifi") || !strcmp(k, "wait-network")) run = MR_NO_NETWORK;
+	else if (!strcmp(k, "value-battery") || !strcmp(k, "wait-battery")) run = MR_WAIT_BATTERY;
 	else if (!strcmp(k, "value-hot")) run = MR_WAIT_HEAT;
 	else if (!strcmp(k, "again") || !strcmp(k, "value-again")) st.state = MS_KNOWN_ONLY;
 	else if (!strcmp(k, "home-joining") || !strcmp(k, "value-connecting") || !strcmp(k, "wait")) st.state = MS_JOINING;
+	else if (!strcmp(k, "home-first")) memset(&st, 0, sizeof st), st.state = MS_JOINING;
 	else if (!strcmp(k, "wait-trying")) { st.state = MS_JOINING; st.why = MW_OFFLINE; }
 	else if (!strncmp(k, "failed", 6) || !strcmp(k, "value-failed")) {
 		st.state = MS_FAILED;
@@ -891,7 +914,8 @@ bool mesh_shot(app *a, const char *k)
 	mesh_view *v = &view;
 	static const struct { const char *k; mesh_page_at at; } AT[] = {
 		{ "intro", MP_INTRO }, { "intro-removed", MP_INTRO }, { "intro-refused", MP_INTRO }, { "nonet", MP_NONET },
-		{ "qr", MP_CODE }, { "qr-refused", MP_CODE }, { "wait", MP_WAIT }, { "wait-trying", MP_WAIT }, { "done", MP_DONE },
+		{ "qr", MP_CODE }, { "qr-refused", MP_CODE }, { "wait", MP_WAIT }, { "wait-trying", MP_WAIT },
+		{ "wait-network", MP_WAIT }, { "wait-battery", MP_WAIT }, { "done", MP_DONE },
 		{ "failed", MP_FAILED }, { "failed-full", MP_FAILED }, { "failed-tunnel", MP_FAILED },
 		{ "failed-service", MP_FAILED }, { "signed-out", MP_INTRO }, { "bad", MP_CODE },
 	};
