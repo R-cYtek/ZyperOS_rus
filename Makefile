@@ -1334,6 +1334,12 @@ build-native/splashbright-check: tools/splashbright-check.c plastron/buildroot/p
 check-bootbright:
 	@sh tools/bootbright-check.sh
 
+# A card with no room for the image's newer ZyperOS keeps its own and starts it
+# (plastron's zyperos.init, room_for and seed_over)
+.PHONY: check-full-card
+check-full-card:
+	@sh tools/full-card-check.sh
+
 # The boot's ZyperOS version compare (plastron's zyperos.init, version_of and
 # newer_seed): a version with a suffix (1.1.0-rc.1, -kit.N, -test.N) is a
 # version, below its release, so an RC or kit pushed over an older card puts

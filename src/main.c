@@ -5313,7 +5313,9 @@ const su_view *up_view(bool now)
 	g_up.test = g_up_test;
 	/* The card's free room beside what the update needs, while it says
 	 * so: the page shows it as it changes */
-	if (g_up.st.state == SU_SPACE) {
+	up_read(plat_flag(SU_ROOM_FILE), text, sizeof text);
+	su_room_parse(text, &g_up);
+	if (g_up.st.state == SU_SPACE || su_no_room(&g_up)) {
 		struct statvfs vfs;
 
 		if (!statvfs(P_CARD, &vfs)) g_up.card_free = (unsigned long long)vfs.f_bavail * vfs.f_frsize;
@@ -5526,6 +5528,8 @@ void tick_update_daily(bool in_game)
 	last = t ? t : 1;
 	if (t - t_boot0 < 30000 || !up_have()) return;
 	v = up_view(true);
+	/* The system's newer ZyperOS found no room on the card at this start */
+	if (su_no_room(v)) up_news("update.room_told", T(S_UPDATE_NEWS_ROOM), v->room_version, in_game);
 	if (v->st.state == SU_UNSUPPORTED) return;
 	/* The news: a release found, and one ready */
 	if (!v->running && v->st.state == SU_AVAILABLE)
