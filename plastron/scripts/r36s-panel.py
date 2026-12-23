@@ -88,6 +88,22 @@ PANEL_SIZE = {
     '118338bb43f6d5b64fbc2b67417091491ebe9a90764314019ba85462fa673bab': (81, 61, 'the R46H\'s 4.0 in at 4:3 (V22)'),
 }
 
+# Panels that light only as the vendor's kernel drives them, known by their
+# init sequence as above: (mode, what the panel is). Their overlay keeps the
+# stock tree's DSI flags (a continuous clock), asks the DSI host to leave the
+# clock lane in LP-11 while the sequence goes out (zyperos,init-lp-clock,
+# plastron's kernel patch 9-dw-mipi-dsi-panel-init-lp-clock.patch), and takes
+# this mode. The 1024x768 panel of the R46H and R45H boards: its stock trees
+# say 60 MHz with a back porch of 86 (60.0 Hz) or 60 (61.3 Hz), and mainline
+# gives that clock a 450 Mbit/s lane where the vendor's kernel gives 400. A
+# unit with an HL-R45H-V22, the same sequence, lit with this mode and that
+# order: 60.0 Hz, 392 Mbit/s a lane. With this mode alone it showed stripes;
+# the order with the stock mode was not tried.
+VENDOR_LINK = {
+    '7d3c3e91cd836c9e457053fcfd65d347723fd205705d569052e1994413d53b2d': (
+        {'clock': 52272, 'h': (1024, 24, 8, 33), 'v': (768, 16, 8, 8)}, 'the R46H\'s 1024x768 panel'),
+}
+
 
 def dts_of(path):
     """The device tree as text: a .dts as it is, a .dtb through dtc"""
@@ -225,9 +241,10 @@ def panel_description(text, src, use_native=False):
     if no_enable:
         delays = (20, 150, 20, 0, 20)
     fmt = {0: 'rgb888', 1: 'rgb666', 2: 'rgb666_packed', 3: 'rgb565'}.get(one(props, 'dsi,format', 0), 'rgb888')
+    link = VENDOR_LINK.get(known)
     lines = ['G size=%d,%d delays=%s format=%s lanes=%d flags=0x%x' % (
         width, height, ','.join(str(d) for d in delays), fmt, one(props, 'dsi,lanes', 4),
-        one(props, 'dsi,flags', 0x3) | 0x400)]
+        one(props, 'dsi,flags', 0x3) | (0 if link else 0x400))]
     # One mode, the one nearest 60 Hz: several stock trees make the native
     # one 68 to 78 Hz ("original") and keep a 60 Hz one beside it
     # ("adjust"), which games want; the others' extra modes keep the clock
@@ -239,6 +256,8 @@ def panel_description(text, src, use_native=False):
         t = next((t for _, ph, t in modes if ph == native), None) if native else None
         if t is None:
             sys.exit('r36s-panel: %s: display-timings names no native mode' % src)
+    if link:
+        t = link[0]
     lines.append('M clock=%d horizontal=%s vertical=%s default=1' % (
         t['clock'], ','.join(map(str, t['h'])), ','.join(map(str, t['v']))))
     lines += init
@@ -944,11 +963,16 @@ def main():
            '/* A panel, from %s, by plastron/scripts/r36s-panel.py */' % os.path.basename(src)]
     if no_enable:
         dts.append('/* %s: no enable wait (NO_ENABLE_WAIT in r36s-panel.py says why) */' % no_enable)
-    size = PANEL_SIZE.get(hashlib.sha256('\n'.join(l for l in lines if l.startswith('I ')).encode()).hexdigest())
+    known = hashlib.sha256('\n'.join(l for l in lines if l.startswith('I ')).encode()).hexdigest()
+    size, link = PANEL_SIZE.get(known), VENDOR_LINK.get(known)
     if size:
         dts.append('/* %s: %d x %d mm, not the stock tree\'s size (PANEL_SIZE in r36s-panel.py says why) */'
                    % (size[2], size[0], size[1]))
+    if link:
+        dts.append('/* %s: its mode, flags and clock lane as VENDOR_LINK in r36s-panel.py says */' % link[1])
     dts += ['&internal_display {', '\tcompatible = "rocknix,generic-dsi";']
+    if link:
+        dts.append('\tzyperos,init-lp-clock;')
     dts += described(lines)
     dts += ['};', '']
     period = backlight_period(text)
