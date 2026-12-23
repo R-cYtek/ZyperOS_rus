@@ -1499,7 +1499,11 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
    --cr-top is how far down the page the sheet starts (board.js says it) */
 .cr .xp { z-index: 5; box-sizing: border-box; padding: 20px 22px 22px; border-radius: 22px; background: var(--surface); border: 1px solid var(--text-dim); box-shadow: var(--panel-lift); }
 .cr .xp { display: flex; flex-direction: column; --most: calc(100vh - var(--cr-top, 178px) - 14px); max-height: max(320px, var(--most)); }
-.cr .xp.side { position: absolute; right: 0; top: 0; width: min(560px, 100%); min-height: min(100%, max(320px, var(--most))); }
+/* It starts beside the top of the page's content, and stays in the window while
+   the page scrolls behind it: the sheets' own box is as tall as the content and
+   takes no press, and the open one sticks inside it */
+.cr .sheets { position: absolute; inset: 0; pointer-events: none; }
+.cr .xp.side { position: sticky; top: 14px; margin-left: auto; pointer-events: auto; width: min(560px, 100%); min-height: min(100%, max(320px, var(--most))); }
 .cr .xph { flex: none; }
 .cr .xpg { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -14px; padding-right: 14px; scrollbar-width: thin; scrollbar-color: var(--text-dim) transparent; align-content: start; }
 .cr .xpg:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; border-radius: 12px; }
@@ -1628,6 +1632,8 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
   .cr .line.loop .pipe.held { animation: none; background-image: linear-gradient(180deg, var(--warning) 0 6px, transparent 6px 10px); }
   .cr .line.loop .num { margin-top: 8px; }
   .cr .line.loop .num b { font-size: 30px; }
+  /* In the line, under its card: over the page it would hide the card and the line */
+  .cr .sheets { position: static; }
   .cr .xp, .cr .xp.side { position: static; width: auto; min-height: 0; max-height: calc(100vh - 24px); max-height: calc(100svh - 24px); margin: 8px 0; padding: 16px; box-shadow: none; }
   .cr .xph { flex-wrap: wrap; }
   .cr .xph h2 { font-size: 22px; }
