@@ -76,6 +76,7 @@
 #include "../src/esmedia.h"
 #include "../src/hare.h"
 #include "../src/meshrule.h"
+#include "../src/meshseal.h"
 #include "../src/i18n.h"
 #include "../src/library.h"
 #include "../src/look.h"
@@ -357,8 +358,12 @@ static char g_mesh_said[16] = "wait";
 
 static bool mesh_token(const char *text, char *why, size_t n)
 {
-	char token[MESH_TOKEN_LEN + 1];
+	char token[MESH_TOKEN_LEN + 1], open[128];
 
+	if (meshseal_is(text)) {
+		if (!meshseal_open("Ab3_-xyzAb3_-xyzAb3_-0", text, open, sizeof open)) { snprintf(why, n, "sealed with another key"); return false; }
+		text = open;
+	}
 	if (!meshrule_token(text, token, sizeof token)) { snprintf(why, n, "%s", T(S_MESH_TOKEN_BAD)); return false; }
 	snprintf(g_mesh_said, sizeof g_mesh_said, "joining");
 	return true;

@@ -262,4 +262,5 @@ window.ZYPEROS_STRINGS = {
   "mesh.joined_next": "Vous pouvez fermer cette page.",
   "mesh.refused": "Nord n'a pas accepté ce jeton. Créez-en un nouveau et collez-le ici.",
   "mesh.look": "Regardez votre console : elle vous dit quoi faire.",
+  "mesh.plain": "Cette page n'est pas chiffrée. Collez le jeton seulement sur un Wi-Fi de confiance, ou scannez le code.",
 };

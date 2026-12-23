@@ -262,4 +262,5 @@ window.ZYPEROS_STRINGS = {
   "mesh.joined_next": "你可以关闭此页面。",
   "mesh.refused": "Nord 未接受此令牌。请生成新令牌并粘贴到这里。",
   "mesh.look": "请查看你的掌机，上面有下一步提示。",
+  "mesh.plain": "此页面未加密。请仅在你信任的 Wi-Fi 上粘贴令牌，或改为扫描二维码。",
 };

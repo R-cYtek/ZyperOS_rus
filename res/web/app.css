@@ -452,6 +452,7 @@ button {
 .mesh .steps { list-style: none; padding: 0; text-align: start; }
 .mesh .steps .btn { min-height: 44px; }
 .mesh form { display: grid; gap: 12px; margin-top: 20px; }
+.mesh #plain { margin: 20px 0 0; text-align: left; }
 .mesh form .btn { min-height: 46px; font-size: var(--fs-menu); }
 .mesh #how { transition: opacity var(--t-quick) var(--ease-out); }
 .mesh #how.busy { opacity: .45; pointer-events: none; }

@@ -262,4 +262,5 @@ window.ZYPEROS_STRINGS = {
   "mesh.joined_next": "You can close this page.",
   "mesh.refused": "Nord did not accept this token. Make a new one and paste it here.",
   "mesh.look": "Look at your handheld: it says what to do.",
+  "mesh.plain": "This page is not encrypted. Paste the token only on a Wi-Fi you trust, or scan the code instead.",
 };

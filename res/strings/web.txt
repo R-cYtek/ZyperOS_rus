@@ -3276,3 +3276,16 @@ ja = 本体の画面をご覧ください。次の操作が表示されていま
 it = Guarda la tua console: ti dice cosa fare.
 vi = Hãy xem máy chơi game: máy sẽ cho biết phải làm gì.
 ko = 기기 화면을 확인하세요. 다음에 할 일이 나와 있습니다.
+
+[web.mesh.plain]
+note = Over the field when the address was typed by hand: the code on the handheld carries a key that hides the token on its way, and this page has none.
+en = This page is not encrypted. Paste the token only on a Wi-Fi you trust, or scan the code instead.
+zh-Hans = 此页面未加密。请仅在你信任的 Wi-Fi 上粘贴令牌，或改为扫描二维码。
+es = Esta página no está cifrada. Pega el token solo en una Wi-Fi de confianza, o escanea el código.
+pt-BR = Esta página não é criptografada. Cole o token só em um Wi-Fi de confiança, ou escaneie o código.
+fr = Cette page n'est pas chiffrée. Collez le jeton seulement sur un Wi-Fi de confiance, ou scannez le code.
+de = Diese Seite ist nicht verschlüsselt. Füge den Token nur in einem WLAN ein, dem du vertraust, oder scanne den Code.
+ja = このページは暗号化されていません。信頼できる Wi-Fi でだけトークンを貼り付けるか、コードを読み取ってください。
+it = Questa pagina non è cifrata. Incolla il token solo su una Wi-Fi fidata, oppure scansiona il codice.
+vi = Trang này không được mã hóa. Chỉ dán token khi dùng Wi-Fi bạn tin cậy, hoặc quét mã.
+ko = 이 페이지는 암호화되지 않습니다. 신뢰하는 Wi-Fi에서만 토큰을 붙여넣거나 코드를 스캔하세요.

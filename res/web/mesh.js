@@ -40,6 +40,8 @@ let checking = false;
 function show(id) {
 	$('gate').hidden = id !== 'gate';
 	$('mesh').hidden = id !== 'mesh';
+	/* with no key from the code the page says that the Wi-Fi carries it open */
+	$('plain').hidden = !!sealKey();
 }
 
 /* ---- Zyper, as on File Transfer's PIN screen (DESIGN.md 11.15): the one on
@@ -81,6 +83,7 @@ function typing() {
 }
 
 function gate() {
+	sessionStorage.removeItem(KEY);   /* an older code's: this one's PIN is not known */
 	show('gate');
 	$('gatemsg').textContent = '';
 	for (const b of boxes) b.value = '';
@@ -161,6 +164,82 @@ boxes.forEach((b, i) => {
 });
 $('pinform').addEventListener('submit', (e) => e.preventDefault());
 
+/* ---- the seal: src/meshseal.h's, with the key the code carries after its
+ * #. A page over plain HTTP has no crypto.subtle, so SHA-256 is here. The key
+ * stays with the tab, since a phone may load the page again after a visit to
+ * Nord's. */
+
+const KEY = 'zyperos-mesh-key';
+const bytes = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+const hex = (a) => [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/* The first 32 bits of the fractions of the first primes' roots, FIPS 180-4 */
+const primes = (n) => {
+	const p = [];
+
+	for (let i = 2; p.length < n; i++) if (p.every((q) => i % q)) p.push(i);
+	return p;
+};
+const frac = (x) => ((x - Math.floor(x)) * 2 ** 32) | 0;
+const K = primes(64).map((p) => frac(Math.cbrt(p)));
+const H = primes(8).map((p) => frac(Math.sqrt(p)));
+
+function sha256(msg) {
+	const len = msg.length, all = new Uint8Array(((len + 72) >> 6) << 6), at = new DataView(all.buffer);
+	const h = H.slice(), w = new Int32Array(64), r = (x, n) => (x >>> n) | (x << (32 - n));
+
+	all.set(msg);
+	all[len] = 0x80;
+	at.setUint32(all.length - 4, len * 8);
+	for (let o = 0; o < all.length; o += 64) {
+		let [a, b, c, d, e, f, g, x] = h;
+
+		for (let i = 0; i < 64; i++) {
+			if (i < 16) w[i] = at.getInt32(o + 4 * i);
+			else {
+				const p = w[i - 15], q = w[i - 2];
+
+				w[i] = w[i - 16] + (r(p, 7) ^ r(p, 18) ^ (p >>> 3)) + w[i - 7] + (r(q, 17) ^ r(q, 19) ^ (q >>> 10));
+			}
+			const t1 = (x + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+			const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+
+			[x, g, f, e, d, c, b, a] = [g, f, e, (d + t1) | 0, c, b, a, (t1 + t2) | 0];
+		}
+		[a, b, c, d, e, f, g, x].forEach((v, i) => { h[i] = (h[i] + v) | 0; });
+	}
+	const out = new DataView(new ArrayBuffer(32));
+
+	h.forEach((v, i) => out.setInt32(4 * i, v));
+	return new Uint8Array(out.buffer);
+}
+
+function hmac(key, text) {
+	const pad = (x, rest) => {
+		const b = new Uint8Array(64 + rest.length).fill(x, 0, 64);
+
+		key.forEach((k, i) => { b[i] ^= k; });
+		b.set(rest, 64);
+		return b;
+	};
+
+	return sha256(pad(0x5c, sha256(pad(0x36, bytes(text)))));
+}
+
+function seal(key, token) {
+	const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
+	const hide = hmac(bytes(key), 'mesh token: hide'), lock = hmac(bytes(key), 'mesh token: seal');
+	let block;
+	const hidden = hex(bytes(token).map((b, i) => {
+		if (i % 32 === 0) block = hmac(hide, `${nonce}:${i / 32}`);
+		return b ^ block[i % 32];
+	}));
+
+	return `1.${nonce}.${hidden}.${hex(hmac(lock, `${nonce}:${hidden}`))}`;
+}
+
+const sealKey = () => sessionStorage.getItem(KEY) || '';
+
 /* ---- the token */
 
 function say(words, bad) {
@@ -205,13 +284,13 @@ async function follow() {
 
 $('tokenform').addEventListener('submit', async (e) => {
 	e.preventDefault();
-	const text = $('token').value.trim();
+	const text = $('token').value.trim(), key = sealKey();
 
 	if (!text || $('join').disabled) return;
 	$('join').disabled = true;
 	say(t('mesh.joining'));
 	try {
-		const r = await fetch('/api/mesh/token', { method: 'POST', body: text });
+		const r = await fetch('/api/mesh/token', { method: 'POST', body: key && /^[\x21-\x7e]{1,100}$/.test(text) ? seal(key, text) : text });
 
 		if (r.ok) {
 			$('token').value = '';
@@ -233,9 +312,11 @@ $('tokenform').addEventListener('submit', async (e) => {
 /* ---- the start: the code's link has the PIN after its #, which no server
  * is sent and which leaves the address at once */
 {
-	const pin = location.hash.slice(1);
+	const [, pin, key] = /^#(\d{4})([\w-]{22})?$/.exec(location.hash) || [];
 
+	/* a page asked for with an address of its own has no key of an older code */
+	if (pin) sessionStorage.setItem(KEY, key || '');
 	history.replaceState(null, '', location.pathname);
-	if (/^\d{4}$/.test(pin)) sendPin(pin);
+	if (pin) sendPin(pin);
 	else fetch('/api/mesh', { cache: 'no-store' }).then((r) => (r.ok ? show('mesh') : gate()), gate);
 }

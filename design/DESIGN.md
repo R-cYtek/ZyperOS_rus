@@ -7636,7 +7636,10 @@ is the state: Sign in, Off, Needs Wi-Fi, Needs another Wi-Fi, Battery low,
 Cooling down, Connecting..., Connected, Sign in again, Could not connect.
 Until the player signs in nothing runs and nothing is on the card.
 
-**The pages** are whole pages (11.19's frame), never a list of settings:
+**The pages** are whole pages (11.19's frame), never a list of settings. All
+of a page stands between two edges, the left one Zyper's own and the right one
+as far in: the code, the picture and the tiles begin where he does. Only a
+sentence under a picture, and the keys, are in the middle.
 
 - **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
   this handheld, a phone and a server in pixels with the two ways between
@@ -7645,10 +7648,12 @@ Until the player signs in nothing runs and nothing is on the card.
   another device, the line under the picture says so, in **warning**.
 - **Connect to Wi-Fi First**, the same picture with the ways still and
   **track**: A opens Wi-Fi, and the sign-in goes on from there.
-- **Sign In to Meshnet**: a QR code with three steps beside it, and under it
-  the same page's address and its PIN for a computer. Y types the token
+- **Sign In to Meshnet**: a QR code from the left edge, and beside it three
+  steps, the first at its top and the last at its foot with the same air
+  between each two, a step's number level with its first line. Under the code,
+  from the same edge, the page's address and its PIN for a computer. Y types the token
   here. The code's own link carries the PIN, so a phone that scans it types
-  nothing. A token the service refused brings this page back, that in
+  nothing, and a key that hides the token on its way (`src/meshseal.h`). A token the service refused brings this page back, that in
   **warning** in the place of "Waiting for your phone", and the phone's page
   takes another. Zyper does not smile while a page says what went wrong.
 - **Joining Your Network**, B stops it; then **Your Handheld Is on Your
@@ -7679,7 +7684,8 @@ page behind a quiet button, where the token is on it, and that it can be made
 for 30 days or with no end), a dialog's field, and one **accent** button,
 Join. What is no token, or one Nord refuses, is said under it in **warning**
 while Zyper cocks his head; once the handheld has joined the page says so and
-he hops. The token is not kept there, said back or logged, and Auto Off waits
+he hops. A page whose address was typed has no key, and says over the field
+that it is not encrypted. The token is not kept there, said back or logged, and Auto Off waits
 ten minutes for the player to make one (11.38).
 
 **Never in a game.** The program is stopped before a game starts and goes on

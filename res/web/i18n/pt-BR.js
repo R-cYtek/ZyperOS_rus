@@ -262,4 +262,5 @@ window.ZYPEROS_STRINGS = {
   "mesh.joined_next": "Você pode fechar esta página.",
   "mesh.refused": "A Nord não aceitou este token. Crie um novo e cole aqui.",
   "mesh.look": "Olhe o seu console: ele diz o que fazer.",
+  "mesh.plain": "Esta página não é criptografada. Cole o token só em um Wi-Fi de confiança, ou escaneie o código.",
 };

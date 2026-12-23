@@ -14,6 +14,7 @@
 #include "ds/layout.h"
 #include "ds/page.h"
 #include "hare.h"
+#include "meshseal.h"
 #include "taskhold.h"
 #include "hotpanel.h"
 #include "i18n.h"
@@ -104,6 +105,7 @@ typedef struct {
 	float from;              /* the focus's glide, from this place */
 	unsigned glide_at;
 	char url[96], typed[64], pin[8];
+	char seal[MESHSEAL_KEY + 1];   /* the code's own key (src/meshseal.h) */
 } mesh_view;
 
 /* This handheld is the first of the devices drawn */
@@ -149,12 +151,13 @@ static void failed_words(const mesh_view *v, char *out, size_t n)
 /* ---- drawing it */
 
 #define TILE_LIFT  (2 * DS_GRID)                  /* between two devices */
-#define TILE_WIDE  232                            /* or the more a wider page gives */
+#define TILE_WIDE  212                            /* or the more a wider page gives */
 #define TILE_TALL  292
 #define TILE_ART   172                            /* a device's picture's part of it */
 #define TILE_SMALL_PT 28                          /* a long name, a long time */
 #define STEP_DISC  (ui_font_line(UI_F_META) + DS_GRID)
-#define CODE_CELL  9
+#define STEP_NUM_PT 30
+#define CODE_CELL  8
 #define DOT_BETWEEN "   \xc2\xb7   "
 #define DOT        (2 * DS_GRID - 4)
 
@@ -219,43 +222,37 @@ static void picture(const mesh_view *v, const ds_page_frame *pf, bool moves, con
 
 static void code_draw(const mesh_view *v, const ds_page_frame *pf)
 {
-	static ds_flex F;
 	SDL_Renderer *r = v->a->r;
-	TTF_Font *fm = ui_font(UI_F_META);
-	const int side = hotpanel_code_side(v->url, CODE_CELL), meta = ui_font_line(UI_F_META), d = STEP_DISC;
-	char text[3][160], lines[2][LB_LINE], line[192];
-	int root, code, col, id[3], i, k, n;
-	SDL_Rect q;
+	TTF_Font *fm = ui_font(UI_F_META), *fn = ui_face_at(STEP_NUM_PT, true);
+	const int side = hotpanel_code_side(v->url, CODE_CELL), top = pf->body.y, line_h = STEP_DISC;
+	const int x = pf->x0 + side + 5 * DS_GRID, tx = x + STEP_DISC + 2 * DS_GRID;
+	char text[3][160], lines[3][2][LB_LINE], line[192];
+	int n[3], i, k, y, gap = side;
 
 	snprintf(text[0], sizeof text[0], "%s", T(S_MESH_STEP_SCAN));
 	snprintf(text[1], sizeof text[1], T(S_MESH_STEP_PASTE), ACCOUNT);
 	snprintf(text[2], sizeof text[2], "%s", T(S_MESH_STEP_ON));
-	root = body(&F, pf, DS_ROW, 6 * DS_GRID);
-	code = ds_flex_add(&F, root, &(ds_box){ .w = side, .h = side, .self = DS_A_START });
-	col = ds_flex_add(&F, root, &(ds_box){ .dir = DS_COL, .grow = 1, .h = side, .justify = DS_J_BETWEEN,
-	                                       .self = DS_A_START });
-	for (i = 0; i < 3; i++) id[i] = ds_flex_add(&F, col, &(ds_box){ .h = 2 * meta });
-	ds_flex_solve(&F);
-	q = ds_flex_rect(&F, code);
-	hotpanel_code(r, q.x, q.y, CODE_CELL, v->url);
+	hotpanel_code(r, pf->x0, top, CODE_CELL, v->url);
+	/* The steps from the code's top to its foot, the same air between each
+	 * two; a line is as tall as its number's disc, so the words' first line
+	 * is always level with the number */
 	for (i = 0; i < 3; i++) {
-		TTF_Font *fn = ui_face_at(30, true);
-		char num[12];
-		int x, cy;
-
-		q = ds_flex_rect(&F, id[i]);
-		x = q.x + d + 2 * DS_GRID;
-		n = ui_fill_lines(fm, text[i], q.x + q.w - x, 2, lines);
-		if (n < 1) n = 1;
-		cy = q.y + (n > 1 ? meta / 2 : q.h / 2);
-		ui_round_rect(r, &(SDL_Rect){ q.x, cy - d / 2, d, d }, d / 2, ui_col(theme()->raised, 255));
-		snprintf(num, sizeof num, "%d", i + 1);
-		if (fn) ui_text(r, fn, num, q.x + d / 2, ui_cap_y(fn, cy), 0, UI_TEXT);
-		for (k = 0; k < n; k++) ui_text(r, fm, lines[k], x, ui_cap_y(fm, cy + k * meta), -1, UI_TEXT_SOFT);
-		if (n > 1) ui_fit_drawn(text[i]);
+		n[i] = ui_balance_lines(fm, text[i], pf->x1 - tx, 2, lines[i]);
+		if (n[i] < 1) n[i] = 1;
+		if (n[i] > 1) ui_fit_drawn(text[i]);
+		gap -= n[i] * line_h;
 	}
+	gap /= 2;
+	for (i = 0, y = top; i < 3; y += n[i] * line_h + gap, i++) {
+		snprintf(line, sizeof line, "%d", i + 1);
+		ui_round_rect(r, &(SDL_Rect){ x, y, STEP_DISC, STEP_DISC }, STEP_DISC / 2, ui_col(theme()->raised, 255));
+		if (fn) ui_text(r, fn, line, x + STEP_DISC / 2, ui_cap_y(fn, y + STEP_DISC / 2), 0, UI_TEXT);
+		for (k = 0; k < n[i]; k++)
+			ui_text(r, fm, lines[i][k], tx, ui_cap_y(fm, y + k * line_h + STEP_DISC / 2), -1, UI_TEXT_SOFT);
+	}
+	/* the other way in, from the same left edge */
 	snprintf(line, sizeof line, T(S_MESH_COMPUTER), v->typed, v->pin);
-	line_at(v, pf, line, pf->line_y, UI_TEXT_DIM);
+	ui_text(r, fm, line, pf->x0, ui_cap_y(fm, top + side + 5 * DS_GRID), -1, UI_TEXT_DIM);
 }
 
 /* How many devices the page shows at once */
@@ -381,8 +378,17 @@ static void view_draw(mesh_view *v, unsigned now)
 	/* Zyper stops smiling at what went wrong, as on Flash Drive's page */
 	const bool bad = v->at == MP_FAILED || (v->refused != MW_NONE && (v->at == MP_INTRO || v->at == MP_CODE));
 	ds_page_frame pf = page_top(a, bad ? 0.0f : 1.0f);
+	/* One left edge for the page, Zyper's own, and the same at the right:
+	 * what stands under him begins where he does */
+	const int edge = DS_PAGE_ZYPER_X - DS_PAGE_ZYPER_H / 2;
 	char t[128], s[256], s2[256];
 
+	pf.x0 = edge;
+	pf.x1 = ZYPEROS_SCREEN_W - edge;
+	pf.body.x = pf.x0;
+	pf.body.w = pf.x1 - pf.x0;
+	pf.body.y += 2 * DS_GRID;
+	pf.body.h -= 2 * DS_GRID;
 	switch (v->at) {
 	case MP_INTRO: {
 		const char *K[2] = { "A", "B" }, *W[2] = { T(S_RADL_KEY_SIGN_IN), T(S_DOWNLOADS_KEY_BACK) };
@@ -508,6 +514,8 @@ static void code_stop(void)
 	hare_stop();
 	hare_only_mesh(false);
 	hare_set_mesh(NULL, NULL);
+	wipe(g_code->seal, 0, sizeof g_code->seal);
+	wipe(g_code->url, 0, sizeof g_code->url);
 	g_code = NULL;
 }
 
@@ -529,7 +537,7 @@ static bool code_start(mesh_view *v)
 	const uint32_t ip = meshd_lan_ip();
 	char port[8] = "";
 
-	if (!ip) return false;
+	if (!ip || !meshseal_key(v->seal)) return false;
 	hare_only_mesh(true);
 	hare_set_mesh(phone_token, code_state);
 	g_code = v;
@@ -541,7 +549,7 @@ static bool code_start(mesh_view *v)
 	if (hare_port() != 80) snprintf(port, sizeof port, ":%d", hare_port());
 	snprintf(v->pin, sizeof v->pin, "%s", hare_pin());
 	snprintf(v->typed, sizeof v->typed, "%u.%u.%u.%u%s/mesh", ip >> 24, ip >> 16 & 255, ip >> 8 & 255, ip & 255, port);
-	snprintf(v->url, sizeof v->url, "http://%s#%s", v->typed, v->pin);
+	snprintf(v->url, sizeof v->url, "http://%s#%s%s", v->typed, v->pin, v->seal);
 	return true;
 }
 
@@ -575,11 +583,20 @@ static void token_given(mesh_view *v, const char *token)
 /* A phone's, on this thread (hare_poll) */
 static bool phone_token(const char *text, char *why, size_t n)
 {
-	char token[MESH_TOKEN_LEN + 1];
-	bool ok = g_code && g_code->at == MP_CODE && meshrule_token(text, token, sizeof token);
+	char open[128], token[MESH_TOKEN_LEN + 1];
+	bool ok = g_code && g_code->at == MP_CODE;
+
+	/* from the scanned page it comes sealed; from an address typed by hand
+	 * there is no key to seal it with, and that page says so */
+	if (ok && meshseal_is(text)) {
+		ok = meshseal_open(g_code->seal, text, open, sizeof open);
+		text = open;
+	}
+	ok = ok && meshrule_token(text, token, sizeof token);
 
 	if (ok) token_given(g_code, token);
 	else snprintf(why, n, "%s", T(S_MESH_TOKEN_BAD));
+	wipe(open, 0, sizeof open);
 	wipe(token, 0, sizeof token);
 	return ok;
 }
@@ -891,7 +908,7 @@ bool mesh_shot(app *a, const char *k)
 	for (i = 0; i < sizeof AT / sizeof *AT; i++) if (!strcmp(AT[i].k, k)) v->at = AT[i].at;
 	snprintf(v->pin, sizeof v->pin, "4821");
 	snprintf(v->typed, sizeof v->typed, "192.168.1.42/mesh");
-	snprintf(v->url, sizeof v->url, "http://192.168.1.42/mesh#4821");
+	snprintf(v->url, sizeof v->url, "http://192.168.1.42/mesh#4821Ab3_-xyzAb3_-xyzAb3_-0");
 	if (!strcmp(k, "home-many")) { v->sel = 5; v->first = 3; }
 	if (!strcmp(k, "card")) v->sel = 3;
 	view_draw(v, 0);

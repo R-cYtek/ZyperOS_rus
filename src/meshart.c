@@ -79,13 +79,14 @@ void meshart_draw(SDL_Renderer *r, meshart_thing t, const SDL_Rect *box, int cel
 		}
 }
 
-/* The picture on a page 976 wide: where each thing's middle is, and a way's
- * ends; the picture keeps its size on a wider one, in the middle */
-#define ART_ACROSS 976
+/* The picture on a page 902 wide, from its left edge to its right one: where
+ * each thing's middle is, and a way's ends, each 20 off the thing beside it.
+ * The picture keeps its size on a wider page, in the middle. */
+#define ART_ACROSS 902
 static const struct { meshart_thing t; int cx, cy, cell; } PLACE[] = {
-	{ MA_LAPTOP, 156, 150, 6 }, { MA_HANDHELD, 488, 147, 9 }, { MA_PHONE, 740, 150, 9 }, { MA_SERVER, 892, 150, 6 },
+	{ MA_LAPTOP, 96, 150, 6 }, { MA_HANDHELD, 451, 150, 9 }, { MA_PHONE, 692, 150, 9 }, { MA_SERVER, 836, 150, 6 },
 };
-static const struct { int from, to, cy; } WAY[] = { { 264, 396, 150 }, { 580, 676, 150 } };
+static const struct { int from, to, cy; } WAY[] = { { 212, 350, 150 }, { 552, 618, 150 } };
 #define DASH_LEN   12
 #define DASH_EVERY 22
 #define DASH_THICK 6

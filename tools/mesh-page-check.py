@@ -31,6 +31,9 @@ spec.loader.exec_module(pc)
 check = pc.check
 
 TOKEN = '0123456789abcdef' * 4
+KEY = 'Ab3_-xyzAb3_-xyzAb3_-0'   # the code's, which portal-serve opens the seal with
+SENT = """(() => { window.__sent = []; const f = window.fetch;
+    window.fetch = (u, o) => { if (o && o.body) __sent.push(o.body); return f(u, o); }; })()"""
 SHOWN = """(() => { const id = (x) => document.getElementById(x);
     return { gate: !id('gate').hidden, mesh: !id('mesh').hidden, how: !id('how').hidden,
              title: id('title').textContent, msg: id('msg').textContent, gatemsg: id('gatemsg').textContent,
@@ -79,19 +82,24 @@ def main():
             check(page.until('!checking') and page.js("digits()") == '', 'and clears the boxes for the next')
             page.js(f"sendPin('{server.pin}')")
             check(page.until("!document.getElementById('mesh').hidden"), 'the right one opens the page')
+            check(not page.js("document.getElementById('plain').hidden"), 'and says that the token goes unencrypted')
             server.stop()
 
             print('the code\'s link:')
             server = pc.Server(card, web, 'mesh')
-            pc.fresh(page, f'{server.origin}/mesh#{server.pin}')
+            pc.fresh(page, f'{server.origin}/mesh#{server.pin}{KEY}')
             check(page.until("!document.getElementById('mesh').hidden"), 'it signs in by itself')
-            check(page.js('location.href') == f'{server.origin}/mesh', 'and its PIN is out of the address')
+            check(page.js('location.href') == f'{server.origin}/mesh', 'and its PIN and key are out of the address')
+            check(page.js("document.getElementById('plain').hidden"), 'nothing is said of an open way')
+            page.js(SENT)
             give(page, 'hello')
             check(page.until(f"document.getElementById('msg').textContent === {json.dumps(pc.string('mesh.token_bad', 'en'))}"),
                   f"what is no token is said in words: {page.js(SHOWN)['msg']}")
             give(page, f'  {TOKEN}\n')
             check(page.until("document.getElementById('how').classList.contains('busy')"), 'a token is taken')
             check(page.js(SHOWN)['field'] == '', 'and leaves the field')
+            sent = page.js('__sent')
+            check(len(sent) == 2 and sent[1].startswith('1.') and TOKEN[:16] not in sent[1], f'it goes sealed: {sent[1][:40]}...')
             server.say('mesh refused')
             check(page.until("!document.getElementById('join').disabled") and
                   page.js(SHOWN)['msg'] == pc.string('web.mesh.refused', 'en'), 'refused, another can be pasted')

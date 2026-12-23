@@ -262,4 +262,5 @@ window.ZYPEROS_STRINGS = {
   "mesh.joined_next": "Bạn có thể đóng trang này.",
   "mesh.refused": "Nord không chấp nhận token này. Hãy tạo token mới và dán vào đây.",
   "mesh.look": "Hãy xem máy chơi game: máy sẽ cho biết phải làm gì.",
+  "mesh.plain": "Trang này không được mã hóa. Chỉ dán token khi dùng Wi-Fi bạn tin cậy, hoặc quét mã.",
 };

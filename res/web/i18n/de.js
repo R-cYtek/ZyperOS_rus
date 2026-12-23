@@ -262,4 +262,5 @@ window.ZYPEROS_STRINGS = {
   "mesh.joined_next": "Du kannst diese Seite schließen.",
   "mesh.refused": "Nord hat diesen Token nicht angenommen. Erstelle einen neuen und füge ihn hier ein.",
   "mesh.look": "Schau auf deine Konsole: Sie sagt dir, was zu tun ist.",
+  "mesh.plain": "Diese Seite ist nicht verschlüsselt. Füge den Token nur in einem WLAN ein, dem du vertraust, oder scanne den Code.",
 };

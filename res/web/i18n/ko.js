@@ -262,4 +262,5 @@ window.ZYPEROS_STRINGS = {
   "mesh.joined_next": "이 페이지를 닫아도 됩니다.",
   "mesh.refused": "Nord에서 이 토큰을 받지 않았습니다. 새 토큰을 만들어 붙여넣으세요.",
   "mesh.look": "기기 화면을 확인하세요. 다음에 할 일이 나와 있습니다.",
+  "mesh.plain": "이 페이지는 암호화되지 않습니다. 신뢰하는 Wi-Fi에서만 토큰을 붙여넣거나 코드를 스캔하세요.",
 };

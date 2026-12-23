@@ -18,6 +18,7 @@
 #include "../src/i18n.h"
 #include "../src/meshline.h"
 #include "../src/meshrule.h"
+#include "../src/meshseal.h"
 
 static int fails;
 
@@ -182,8 +183,34 @@ static void carries(void)
 	OK(!meshrule_carries(&s, true, "100.88.14.3"), "carried while joining");
 }
 
+/* A token from the code's own page, sealed with the code's key (src/meshseal.h):
+ * the line below is Python's hmac's, so both ends are held to one other */
+static void seals(void)
+{
+	static const char KEY[] = "Ab3_-xyzAb3_-xyzAb3_-0", TOKEN[] = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+	static const char SEALED[] = "1.00112233445566778899aabbccddeeff.29a8268189de04f6316f482c1c27911561fd157832e56a7a193370c01d36e4fb2ca48f41f5acb9796bda335ad10732e0e4ce8064ac6c726900939e5bd3bbd28c.2ef557c8ebefc76e46542fe3491829f80aa7d32bf1cd5039ff2fa9e4edf09774";
+	char out[128], bad[sizeof SEALED];
+	size_t i, opened = 0;
+
+	OK(meshseal_is(SEALED) && !meshseal_is(TOKEN) && !meshseal_is(""), "what is sealed");
+	OK(meshseal_open(KEY, SEALED, out, sizeof out) && !strcmp(out, TOKEN), "a sealed token: %s", out);
+	OK(!meshseal_open("Ab3_-xyzAb3_-xyzAb3_-1", SEALED, out, sizeof out) && !out[0], "another code's key opened it");
+	for (i = 0; i < strlen(SEALED); i++) {
+		memcpy(bad, SEALED, sizeof bad);
+		bad[i] = bad[i] == '4' ? '5' : '4';
+		opened += meshseal_open(KEY, bad, out, sizeof out);
+		memcpy(bad, SEALED, sizeof bad);
+		bad[i] = '\0';
+		opened += meshseal_open(KEY, bad, out, sizeof out);
+	}
+	OK(opened == 0, "%zu changed or cut ones opened", opened);
+	OK(!meshseal_open(KEY, SEALED, out, 16), "one longer than its room");
+	OK(!meshseal_open("", SEALED, out, sizeof out) && !meshseal_open(KEY, TOKEN, out, sizeof out), "no key, or no seal");
+}
+
 int main(void)
 {
+	seals();
 	runs();
 	clashes();
 	words();
@@ -194,6 +221,6 @@ int main(void)
 		printf("mesh-check: %d failed\n", fails);
 		return 1;
 	}
-	puts("ok: when Private Network runs, its words, its status lines, tokens, and what it carries");
+	puts("ok: when Private Network runs, its words, its status lines, tokens, sealed ones, and what it carries");
 	return 0;
 }
