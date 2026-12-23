@@ -7,7 +7,6 @@
 
 #include "hotspot.h"
 #include "link.h"
-#include "wipe.h"
 
 /* A hello again while the host has not answered, and how long it has */
 #define HELLO_MS   500
@@ -608,17 +607,17 @@ bool link_join_pick(const char *typed)
 		return false;
 	}
 	link_passphrase(code, pass, sizeof pass);
-	wipe(code, sizeof code);
+	memset(code, 0, sizeof code);
 	snprintf(g.joining, sizeof g.joining, "%s", g.pick.name);
 	snprintf(g.peer, sizeof g.peer, "%s", g.pick.name);
 	g.scanning = false;
 	g.joined = true;
 	if (!g_ops->join_start(g.pick.net.ssid, g.pick.net.bssid, pass)) {
-		wipe(pass, sizeof pass);
+		memset(pass, 0, sizeof pass);
 		fail(LINK_FAIL_JOIN, "the host's network would not join");
 		return false;
 	}
-	wipe(pass, sizeof pass);
+	memset(pass, 0, sizeof pass);
 	if (g.pick.net.bssid[0])
 		fprintf(stderr, "link: joining %s on its radio %s\n", g.pick.net.ssid, g.pick.net.bssid);
 	else

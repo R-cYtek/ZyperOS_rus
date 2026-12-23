@@ -18,7 +18,6 @@
 #include "usblink.h"
 #include "usbport.h"
 #include "webtheme.h"
-#include "wipe.h"
 #include "zyperdraw.h"
 #include "levels.h"
 #include "linebreak.h"
@@ -617,7 +616,7 @@ static bool p2op_pin(char *out, unsigned n)
 	if (got != sizeof b) return false;
 	for (i = 0; i < P2_PIN_LEN; i++) out[i] = (char)('0' + b[i] % 10);
 	out[P2_PIN_LEN] = '\0';
-	wipe(b, sizeof b);
+	memset(b, 0, sizeof b);
 	return true;
 }
 

@@ -12,7 +12,6 @@
 #include "brightseed.h"
 #include "db.h"
 #include "titletext.h"
-#include "wipe.h"
 #include "fnswitch.h"   /* FNS_KEY, for the boot env */
 
 struct db { sqlite3 *h; };
@@ -379,6 +378,10 @@ void db_close(db *d)
 	free(d);
 }
 
+/* memset through a volatile pointer, which the compiler cannot see through,
+ * so a wipe of a buffer nothing reads again is not dropped as a dead store. */
+static void *(*const volatile wipe)(void *, int, size_t) = memset;
+
 bool db_get_account(db *d, const char *user_key, char *user, size_t un,
                     const char *secret_key, char *secret, size_t sn)
 {
@@ -390,14 +393,14 @@ bool db_get_account(db *d, const char *user_key, char *user, size_t un,
 	db_get_str(d, user_key, u, sizeof u, "");
 	db_get_str(d, secret_key, s, sizeof s, "");
 	ok = un < sizeof u && sn < sizeof s && strlen(u) < un && strlen(s) < sn;
-	wipe(user, un);
-	wipe(secret, sn);
+	wipe(user, 0, un);
+	wipe(secret, 0, sn);
 	if (ok) {
 		memcpy(user, u, strlen(u) + 1);
 		memcpy(secret, s, strlen(s) + 1);
 	}
-	wipe(u, sizeof u);
-	wipe(s, sizeof s);
+	wipe(u, 0, sizeof u);
+	wipe(s, 0, sizeof s);
 	return ok;
 }
 
