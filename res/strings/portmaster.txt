@@ -386,7 +386,7 @@ ko = 더 새로운 ZyperOS 시스템이 필요합니다. MENU > 시스템 업데
 # PortMaster closed with an error. A fresh copy of the newest stable release;
 # the ports, their saves, PortMaster's runtimes and themes stay; its settings
 # start over.
-ru = PortMaster нужна более новая система ZyperOS. Обновите её в MENU > Обновление системы, затем вернитесь.
+ru = PortMaster нужна более новая система ZyperOS. Обновите её в MENU > Обновление, затем вернитесь.
 
 [portmaster.ports_on]
 note = The row on PortMaster's details page, on a handheld with a second card: which card PortMaster installs ports on. Its value is System Card or Second Card (card2.system_card, card2.second_card).
