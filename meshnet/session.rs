@@ -9,7 +9,10 @@ use crate::{
     store::Store,
 };
 use serde::Deserialize;
-use std::path::{Path, PathBuf};
+use std::{
+    net::Ipv4Addr,
+    path::{Path, PathBuf},
+};
 
 /// Nord is asked only for what the player does: a sign-in, a sign-out, the
 /// network's page opened, the network turned on. The last list and the key are
@@ -100,10 +103,17 @@ impl Machine {
     fn addr(&self) -> String {
         self.ip_addresses
             .iter()
-            .find(|a| a.contains('.'))
+            .find(|a| meshnets(a))
             .cloned()
             .unwrap_or_default()
     }
+}
+
+/// Meshnet's addresses are all in 100.64.0.0/10. An address becomes a route,
+/// so an answer with any other must not take what is the network's.
+fn meshnets(addr: &str) -> bool {
+    addr.parse::<Ipv4Addr>()
+        .is_ok_and(|a| a.octets()[0] == 100 && a.octets()[1] & 0xc0 == 64)
 }
 
 fn read_map(text: &str) -> Option<Map> {
@@ -1015,6 +1025,33 @@ mod tests {
             ["-100.64.0.100"],
             "a removed device's address is the network's again"
         );
+    }
+
+    /// Nord's answer names what goes into the tunnel: nothing but Meshnet's own
+    #[test]
+    fn an_address_that_is_not_meshnets_goes_nowhere() {
+        let mut b = joined("range");
+        b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
+        let list = map(&[
+            ("k1", "den-pc", "100.64.0.100"),
+            ("k2", "router", "192.168.1.1"),
+            ("k3", "dns", "1.1.1.1"),
+            ("k4", "below", "100.63.255.255"),
+            ("k5", "above", "100.128.0.0"),
+            ("k6", "words", "100.64.0.9 dev wlan0"),
+            ("k7", "last", "100.127.255.254"),
+        ]);
+        b.s.answer(Answer::Map(Ok(list)), at(1));
+        assert_eq!(
+            b.net.0.borrow().routes,
+            ["+100.64.0.100", "+100.127.255.254"]
+        );
+        assert_eq!(b.s.status().devices[1].addr, "");
+        b.s.command(Cmd::Refresh, at(40));
+        let own = map(&[]).replace("100.64.0.10", "192.168.1.1");
+        b.s.answer(Answer::Map(Ok(own)), at(41));
+        assert_eq!(b.net.0.borrow().up.len(), 1, "nor is it this handheld's");
     }
 
     #[test]
