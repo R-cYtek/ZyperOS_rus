@@ -177,7 +177,7 @@ const char *shot_lastboot;
 int shot_ranews;
 /* --cheevos-waiting N: the list's heading with N of its unlocks waiting */
 int shot_cheevos_waiting;
-/* --upnews available|ready|drive: his bubble with System Update's news
+/* --upnews available|ready|drive|room: his bubble with System Update's news
  * instead (drive: a release ZyperOS Installer put on the card over Flash
  * Drive) */
 const char *shot_upnews;
@@ -1974,7 +1974,7 @@ static void shot_compose_once(app *a)
 			su_view v = *up_view(true);
 
 			/* The card too full: a stand-in free room, not this computer's */
-			if (v.st.state == SU_SPACE) v.card_free = 230000000ull;
+			if (v.st.state == SU_SPACE || su_no_room(&v)) v.card_free = 230000000ull;
 			su_page_build(&v, &p);
 		}
 		update_page_draw(a, T(S_UPDATEPAGE_TITLE), &p, np, nn, NULL);
@@ -2947,7 +2947,8 @@ static void shot_compose_once(app *a)
 			/* As tick_update_daily picks it: a release found (over
 			 * Flash Drive, the one on the card), or one ready */
 			str_id news = !strcmp(shot_upnews, "ready") ? S_UPDATE_NEWS_READY :
-			              !strcmp(shot_upnews, "drive") ? S_UPDATE_NEWS_DRIVE : S_UPDATE_NEWS_AVAILABLE;
+			              !strcmp(shot_upnews, "drive") ? S_UPDATE_NEWS_DRIVE :
+			              !strcmp(shot_upnews, "room") ? S_UPDATE_NEWS_ROOM : S_UPDATE_NEWS_AVAILABLE;
 
 			snprintf(g_heatpop.line1, sizeof g_heatpop.line1, T(news), "1.0.4");
 			snprintf(g_heatpop.line2, sizeof g_heatpop.line2, "%s", T(S_UPDATE_NEWS_WHERE));

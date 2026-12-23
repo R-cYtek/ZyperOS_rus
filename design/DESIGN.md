@@ -3699,7 +3699,11 @@ versions stays short ("Back on 0.1.0"). *(2026-11-05: the error was
 hard to read as a cut **meta** line in **warning**.)* A card too full says what the update needs free and what the card has ("The card needs 410 MB free for the
 update and has 230 MB."), and A is **Check Again**, which runs the download again: the program measures
 again, and goes on if the update fits now *(2026-11-22: say how much it needs, and offer
-Check Again)*. The buttons at the foot, centered on y 714: 11.9's glyph at 48
+Check Again)*. When it is the system that holds a newer ZyperOS and its start found no
+room for it, the page says the same between the two versions, and A is **Restart Now**,
+as the start is what looks again; once there is room the line under is "goes in at the
+next start". Zyper's bubble on the shelf says it once a version: "No room on the card for
+ZyperOS 1.1.3", over the row to open *(2026-12-23)*. The buttons at the foot, centered on y 714: 11.9's glyph at 48
 and its word in **meta** **text-soft**, 40 between pairs. A is the page's
 action (Download, Continue, Restart Now, Look Again, Try Again), B is Back
 ("Continue in background" while it works; "Later" when it is ready), Y is "Roll

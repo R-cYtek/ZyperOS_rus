@@ -865,7 +865,7 @@ EXTRA.setdefault("card2-corner", ("demo", "PS1", ["--status", "10:08 24h wifi=3 
 # (drive: a release ZyperOS Installer put on the card over Flash Drive)
 EXTRA.setdefault("update-notes-end", ("demo", "PS1", ["--update", "--update-scroll", "99"]))
 EXTRA.setdefault("update-mark", ("demo", "PS1", ["--status", "10:08 24h wifi=3 batt=82 update=42"]))
-for _k in ("available", "ready", "drive"):
+for _k in ("available", "ready", "drive", "room"):
     EXTRA.setdefault("update-news-" + _k, ("demo", "PS1", ["--upnews", _k]))
 # The last start's restart (DESIGN.md 11.70): Zyper's bubble with the
 # longest code of a start that did not finish and of a freeze while playing,
@@ -2103,6 +2103,11 @@ UPDATE_STATES = {
     "update-drive-refused": ("state idle\nmessage the folder ZyperOS Installer put on the card was refused, "
                              "and removed\ntime {now}\n", False),
 }
+# The system's own newer ZyperOS, no room for it on the card at this start
+# (what plastron's zyperos.init leaves in the shot's ZYPEROS_FLAG_DIR,
+# src/sysupdate.h's SU_ROOM_FILE): its version, and the room it needs in KB
+UPDATE_STATES["update-no-room"] = UPDATE_STATES["update-uptodate"]
+NO_ROOM = {"update-no-room": "0.2.0 400000 1024\n"}
 EXTRA.update({name: ("demo", "PS1", ["--update"]) for name in UPDATE_STATES})
 # What the update program and ZyperOS Installer leave in the state folder
 # for those (src/main.c, up_view): the installer's folder with this device's
@@ -2794,13 +2799,15 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                     (tree / _f).parent.mkdir(parents=True, exist_ok=True)
                     (tree / _f).write_text(_text)
                 env["ZYPEROS_DEVTOOLS_ROOT"] = str(tree)
-            if name in BOOT_MARKS or name in CMDLINES:
+            if name in BOOT_MARKS or name in CMDLINES or name in NO_ROOM:
                 flags = Path(tmp) / ("flags-" + name)
                 flags.mkdir(exist_ok=True)
                 if name in BOOT_MARKS:
                     (flags / "boot-times").write_text(BOOT_MARKS[name])
                 if name in CMDLINES:
                     (flags / "cmdline").write_text(CMDLINES[name])
+                if name in NO_ROOM:
+                    (flags / "zyperos-no-room").write_text(NO_ROOM[name])
                 env["ZYPEROS_FLAG_DIR"] = str(flags)
 
             def shoot():
