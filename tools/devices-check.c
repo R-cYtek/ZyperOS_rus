@@ -372,7 +372,8 @@ static void r36s(void)
 	   "the MENU key's word: FN on the R36S, MENU on the others and with no profile");
 	/* A clone board's 720x720 (the R36 Ultra's): its panel_twin, worn when
 	 * the panel comes up at that mode (plat_profile_panel), the R36S in all
-	 * but the screen and the Wi-Fi (its RK915 inside), and the screen the
+	 * but the screen, the Wi-Fi (its RK915 inside) and Slow Down At's
+	 * default (85 C: nobody measured its board's heat), and the screen the
 	 * R36S Plus's glass; the launcher
 	 * makes its canvas again on it (src/device/pixel2.c) */
 	{
@@ -392,7 +393,10 @@ static void r36s(void)
 			memset(&b.screen, 0, sizeof b.screen);
 			a.panel_twin = b.panel_twin = NULL;
 			a.wifi = b.wifi = DEV_WIFI_NONE;
-			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen and the Wi-Fi");
+			a.throttle.def_c = b.throttle.def_c = 0;
+			ck(!memcmp(&a, &b, sizeof a), "r36s: its panel_twin the R36S in all but the screen, the Wi-Fi and Slow Down At's default");
+			ck(p->throttle.def_c == 90 && t->throttle.def_c == 85,
+			   "r36s: Slow Down At's default 90 C, measured on an R36S; its panel_twin's the tree's 85 C");
 			ck(t->wifi == DEV_WIFI_BUILTIN,
 			   "r36s: its panel_twin, the R36 Ultra's board, Wi-Fi inside (its RK915), not an adapter");
 			canvas_init(t);
