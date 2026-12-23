@@ -1626,5 +1626,9 @@
  "It comes back when {name} does something new, or after two weeks.": "Mục này quay lại khi {name} có điều mới, hoặc sau hai tuần.",
  "Out of your lists until something new comes.": "Không còn trong danh sách của bạn cho đến khi có điều mới.",
  "It does not wait for you now.": "Mục này hiện không chờ bạn.",
- "Not yet: {n}.": "Chưa: {n}."
+ "Not yet: {n}.": "Chưa: {n}.",
+ "Design is agreed. {name} works on it": "Đã thống nhất thiết kế. {name} đang làm",
+ "Asks to work on an item": "Đề nghị nhận làm",
+ "Your request from {date} waits for a maintainer's approval.": "Yêu cầu ngày {date} của bạn đang chờ người bảo trì duyệt.",
+ "Asked to work on it. It waits for a maintainer's OK.": "Đã xin nhận làm. Đang chờ người bảo trì đồng ý."
 }

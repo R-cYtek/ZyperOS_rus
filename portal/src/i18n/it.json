@@ -1682,5 +1682,9 @@
  "It comes back when {name} does something new, or after two weeks.": "Torna quando {name} fa qualcosa di nuovo, o dopo due settimane.",
  "Out of your lists until something new comes.": "Fuori dalle tue liste finché non c'è qualcosa di nuovo.",
  "It does not wait for you now.": "Ora non ti aspetta.",
- "Not yet: {n}.": "Non ancora: {n}."
+ "Not yet: {n}.": "Non ancora: {n}.",
+ "Design is agreed. {name} works on it": "Design concordato. {name} ci lavora",
+ "Asks to work on an item": "Richieste di lavorarci",
+ "Your request from {date} waits for a maintainer's approval.": "La tua richiesta del {date} attende l'approvazione di un manutentore.",
+ "Asked to work on it. It waits for a maintainer's OK.": "Hai chiesto di lavorarci. Attende l'OK di un manutentore."
 }
