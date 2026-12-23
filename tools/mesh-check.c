@@ -5,7 +5,7 @@
  *   - when its program runs: no program, signed out, off, a game, no
  *     network, a Wi-Fi with the private network's own addresses, under 5%
  *     off the charger (4% waits, 5% runs), Getting hot, in that order;
- *   - the row's words for each;
+ *   - the row's words for each, and the status bar's mark;
  *   - a status line read, and one that is cut, of another shape or too long;
  *   - a token as a copy brings it, and what is none;
  *   - which hosts the private network carries;
@@ -65,6 +65,29 @@ static void clashes(void)
 	for (size_t i = 0; i < sizeof T / sizeof T[0]; i++) {
 		f.lan_ip = T[i].ip;
 		OK((meshrule_run(&f) == MR_CLASH) == T[i].clash, "%08x", T[i].ip);
+	}
+}
+
+/* The status bar's mark: connected, on but not connected, and what waits for
+ * the player; nothing where the bar says it already (no network), in a game,
+ * off and signed out */
+static void marks(void)
+{
+	static const struct { mesh_run r; mesh_state s; mesh_mark want; } M[] = {
+		{ MR_NO_ENGINE, MS_UP, MM_NONE },    { MR_SIGNED_OUT, MS_NEED_TOKEN, MM_NONE },
+		{ MR_OFF, MS_UP, MM_NONE },          { MR_NO_NETWORK, MS_UP, MM_NONE },
+		{ MR_GAME, MS_UP, MM_NONE },         { MR_CLASH, MS_UP, MM_LOST },
+		{ MR_WAIT_BATTERY, MS_UP, MM_WAIT }, { MR_WAIT_HEAT, MS_UP, MM_WAIT },
+		{ MR_RUN, MS_JOINING, MM_WAIT },     { MR_RUN, MS_UP, MM_UP },
+		{ MR_RUN, MS_NEED_TOKEN, MM_LOST },  { MR_RUN, MS_KNOWN_ONLY, MM_LOST },
+		{ MR_RUN, MS_FAILED, MM_LOST },
+	};
+	mesh_status s = { 0 };
+	size_t i;
+
+	for (i = 0; i < sizeof M / sizeof M[0]; i++) {
+		s.state = M[i].s;
+		OK(meshrule_mark(M[i].r, &s) == M[i].want, "run %d state %d: mark %d", M[i].r, M[i].s, meshrule_mark(M[i].r, &s));
 	}
 }
 
@@ -311,6 +334,7 @@ int main(void)
 	runs();
 	clashes();
 	words();
+	marks();
 	lines();
 	tokens();
 	carries();

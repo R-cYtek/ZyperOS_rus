@@ -527,6 +527,16 @@ bool meshd_address(char *out, size_t n)
 	return up;
 }
 
+mesh_mark meshd_mark(void)
+{
+	mesh_mark m;
+
+	LOCK();
+	m = meshrule_mark(g.run, &g.st);
+	UNLOCK();
+	return m;
+}
+
 void meshd_value(char *out, size_t n)
 {
 	LOCK();

@@ -601,6 +601,10 @@ bool shot_status_parse(const char *spec)
 		else if (!strcmp(w, "muted")) shot_st.m.muted = true;
 		/* online through a phone's USB tethering: the link mark */
 		else if (!strcmp(w, "tether=on")) shot_st.m.tether = true;
+		/* Private Network: connected, connecting, or lost */
+		else if (!strcmp(w, "mesh=on")) shot_st.m.mesh = STATUS_MESH_UP;
+		else if (!strcmp(w, "mesh=wait")) shot_st.m.mesh = STATUS_MESH_WAIT;
+		else if (!strcmp(w, "mesh=lost")) shot_st.m.mesh = STATUS_MESH_LOST;
 		/* the second card being read: its mark, card2=STEP of its pulse */
 		else if (!strncmp(w, "card2=", 6) && w[6] >= '0' && w[6] <= '9') {
 			shot_st.m.card2 = true;

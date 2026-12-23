@@ -67,6 +67,22 @@ void meshrule_value(mesh_run r, const mesh_status *s, char *out, size_t n)
 	snprintf(out, n, "%s", t);
 }
 
+mesh_mark meshrule_mark(mesh_run r, const mesh_status *s)
+{
+	switch (r) {
+	case MR_NO_ENGINE:
+	case MR_SIGNED_OUT:
+	case MR_OFF:
+	case MR_GAME:
+	case MR_NO_NETWORK:   return MM_NONE;
+	case MR_WAIT_BATTERY:
+	case MR_WAIT_HEAT:    return MM_WAIT;
+	case MR_CLASH:        return MM_LOST;
+	case MR_RUN:          break;
+	}
+	return s->state == MS_UP ? MM_UP : s->state == MS_JOINING ? MM_WAIT : MM_LOST;
+}
+
 bool meshrule_token(const char *text, char *out, size_t n)
 {
 	size_t len = 0;

@@ -4377,6 +4377,12 @@ static void status_gather(status_marks *m, bool moving)
 	}
 	m->usb = g_usb_wait != 0;
 	m->tether = net_via_phone();
+	switch (meshd_mark()) {
+	case MM_NONE: m->mesh = STATUS_MESH_NONE; break;
+	case MM_WAIT: m->mesh = STATUS_MESH_WAIT; break;
+	case MM_LOST: m->mesh = STATUS_MESH_LOST; break;
+	case MM_UP:   m->mesh = STATUS_MESH_UP; break;
+	}
 	/* System Update at work behind the screen, and how far its download is:
 	 * not on its own page, which shows it whole */
 	if (!g_up_shown && up_working()) {

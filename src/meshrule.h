@@ -49,6 +49,12 @@ const char *meshrule_run_name(mesh_run r);
 /* The row's value: the state, never "On" */
 void meshrule_value(mesh_run r, const mesh_status *s, char *out, size_t n);
 
+/* The status bar's mark beside the Wi-Fi's (DESIGN.md 11.12). Nothing where
+ * the Wi-Fi's own says it, in a game, off and signed out; lost is what the
+ * player has to do something about. */
+typedef enum { MM_NONE, MM_WAIT, MM_LOST, MM_UP } mesh_mark;
+mesh_mark meshrule_mark(mesh_run r, const mesh_status *s);
+
 /* A Nord access token as the player pasted or typed it, with the spaces and
  * line ends a copy brings: 64 of 0-9 and a-f, in small letters, into out.
  * Anything else is false, and out is empty. */

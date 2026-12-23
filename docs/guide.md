@@ -2544,6 +2544,10 @@ the handheld instead. A token can last 30 days or have no end. When one ends,
 the devices it already knows still connect, and the row says
 `Sign in again`.
 
+**The mark in the top bar,** three joined dots left of the Wi-Fi's, shows it
+is connected. It is faint while it connects or waits, and red when it could
+not connect or needs you to sign in again; the row in MENU says which.
+
 **What it reaches.** Only what you open: File Transfer while its page is up,
 SSH while it is on, and the devices you paired in Sync. File
 Transfer then shows two addresses: the one for this Wi-Fi, and **From away**,
