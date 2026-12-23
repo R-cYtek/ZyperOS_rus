@@ -64,5 +64,6 @@
  "Checking the latest release…": "Comprobando la última versión…",
  "Could not check for a newer release. These buttons still download {version}.": "No se pudo buscar una versión más nueva. Estos botones siguen descargando {version}.",
  "Close": "Cerrar",
- "Menu": "Menú"
+ "Menu": "Menú",
+ "Your tip arrived. Show your name?": "Tu aporte llegó. ¿Mostramos tu nombre?"
 }
