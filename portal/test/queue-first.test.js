@@ -334,6 +334,13 @@ describe("what a contributor waits for", () => {
     // No checks at all: the commit's own date
     expect(await waits({ comments, commits: commit(9) })).toEqual([["review", 9]]);
   });
+  it("each wait says its newest word too: a push, a comment, a review request, ready for review, or the newest held run", async () => {
+    const last = async o => { const r = await read(pull(o)); return r.gh.open[0].waits.map(w => [w.what, (T - w.last) / HOUR]); };
+    expect(await last({ commits: commit(40, [suite(8)]) })).toEqual([["review", 8]]);
+    expect(await last({ comments: { nodes: [by("tarikbc", "OWNER", 30), by("ana", "CONTRIBUTOR", 20), by("ana", "CONTRIBUTOR", 5)] } })).toEqual([["answer", 5]]);
+    expect(await last({ isDraft: true, commits: commit(9, [suite(8, "ACTION_REQUIRED"), suite(3, "ACTION_REQUIRED")]) })).toEqual([["run", 3]]);
+    for (const __typename of ["ReviewRequestedEvent", "ReadyForReviewEvent"]) expect(await last({ timelineItems: { nodes: [{ __typename, createdAt: at(2), actor: { login: "ana" } }] } })).toEqual([["review", 2]]);
+  });
   it("a draft asks for nothing, and the wait starts when it leaves draft", async () => {
     expect(await waits({ isDraft: true })).toEqual([]);
     expect(await waits({ timelineItems: { nodes: [{ __typename: "ReadyForReviewEvent", createdAt: at(5), actor: { login: "ana" } }] } })).toEqual([["review", 5]]);
