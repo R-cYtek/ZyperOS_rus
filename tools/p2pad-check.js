@@ -10,6 +10,8 @@
  * 932x430), each with and without a notch's safe area (the 568 wide
  * phone on its side has none):
  *
+ *   - the picture is whole device pixels on the common phones and a
+ *     laptop, and the pad has the room the picture leaves
  *   - the pad's parts are on the screen, inside the safe area, clear of
  *     the picture and of each other, and no smaller than a thumb's 48 px
  *   - 5 px beside A, under B and beside the d-pad is that button, where
@@ -30,7 +32,7 @@
  */
 'use strict';
 const path = require('path');
-const { BIT, DPAD, AB, layout, between, pad: makePad } = require(path.join(__dirname, '..', 'res', 'web', 'play', 'pad.js'));
+const { BIT, DPAD, AB, fit, layout, between, pad: makePad } = require(path.join(__dirname, '..', 'res', 'web', 'play', 'pad.js'));
 
 const NES = 0x01fd;
 const SIZES = [[320, 568], [375, 667], [430, 932], [568, 320], [667, 375], [932, 430]];
@@ -69,6 +71,8 @@ function run(W, H, inset) {
 		? d.cx + d.d / 2 <= L.pic.x && b.cx - b.r >= L.pic.x + L.pic.w - 1
 		: d.cy - d.d / 2 >= L.pic.y + L.pic.h && L.select.y >= L.pic.y + L.pic.h);
 	expect(tag + ' the picture is 256 by 240', L.pic.w / L.pic.h, (r) => Math.abs(r - 256 / 240) < 0.01);
+	expect(tag + ' the picture is in its room', 0, () =>
+		L.pic.x >= L.view.x - 0.01 && L.pic.x + L.pic.w <= L.view.x + L.view.w + 0.01 && L.pic.h <= Math.max(L.view.h, L.pic.h));
 
 	const off = (r) => r + 5;
 	for (const [vx, vy, where] of [[1, 0, 'right of'], [0, -1, 'over'], [0.71, -0.71, 'up and right of']]) {
@@ -234,6 +238,16 @@ for (const [W, H] of SIZES) {
 	if (W > H && W < 667) continue;
 	run(W, H, W > H ? { top: 0, right: 47, bottom: 21, left: 47 } : { top: 47, right: 0, bottom: 34, left: 0 });
 }
+/* The picture's size: whole device pixels on the common phones on their
+ * side and on a laptop, the room itself where those would leave it small */
+for (const [w, h, dpr, each] of [[667, 375, 2, 2], [731, 411, 2.625, 3], [844, 390, 2, 3], [844, 390, 3, 4], [1280, 800, 1, 3], [1280, 800, 2, 6]]) {
+	const L = layout(w, h, { dpr });
+	expect(`${w}x${h} at ${dpr}x: device pixels to one of the game's`, L.pic.w * dpr / 256, (n) => Math.abs(n - each) < 0.01);
+	expect(`${w}x${h} at ${dpr}x: the pad has what the picture leaves`, L.room, (n) => Math.abs(n - ((w - L.pic.w) / 2 - L.gut)) < 0.01 && L.dpad.d / 3 >= 48);
+}
+expect('a picture under 85% of its room at whole pixels takes the room', fit(486.4, 999, 256, 240, 1), (n) => Math.abs(n - 1.9) < 1e-9);
+expect('and whole pixels where they are 85% or more', fit(280, 999, 256, 240, 1), (n) => n === 1);
+expect('a picture of another size', layout(844, 390, { dpr: 2, picture: { w: 320, h: 224 } }).pic.h, (n) => n > 0 && n <= 374);
 if (DPAD !== 0xf0 || AB !== 0x101) { fails++; console.log('FAIL the bits are not the RetroPad\'s'); }
 console.log(`check-p2pad: ${cases} cases, ${fails} failed`);
 process.exit(fails ? 1 : 0);

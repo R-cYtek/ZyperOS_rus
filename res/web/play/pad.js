@@ -38,9 +38,12 @@
 	/* The d-pad at its widest, and a round button, in CSS px: past these a
 	 * larger phone gives room, not a larger pad */
 	const DPAD_MAX = 236, ROUND_MAX = 112;
-	/* A phone on its side keeps this much each side of the picture for the
-	 * pad, or 28% of its width if that is less; the picture gives way */
-	const SIDE_MIN = 170;
+	/* On its side, each side of the picture keeps 3.6 thumbs for the pad (a
+	 * thumb: 13% of the height, 48 to 76 px), no less than 170 px and no
+	 * more than 240, or 28% of the width if that is less; the picture has
+	 * the rest. With these the picture is whole device pixels on the common
+	 * phones and fills a laptop's height (tools/p2pad-check.js has the list). */
+	const SIDE_MIN = 170, SIDE_MAX = 240, SIDE_THUMBS = 3.6;
 	/* The least a d-pad is on its side: three arrows of a thumb's 48 */
 	const DPAD_MIN = 144;
 	/* The bar's and the SELECT and START row's heights, upright and on its side */
@@ -59,9 +62,23 @@
 
 	const clamp = (lo, v, hi) => Math.max(lo, Math.min(v, hi));
 
+	/* The picture as large as its room takes it: whole device pixels, so
+	 * every pixel of the game is the same square, unless that leaves it
+	 * under 85% of the room; then the room itself, still drawn as pixels.
+	 * Gives the scale of one of the game's pixels in CSS px. */
+	function fit(roomW, roomH, pw, ph, dpr) {
+		if (roomW <= 0 || roomH <= 0) return 0;
+		const exact = Math.min(roomW / pw, roomH / ph);
+		const whole = Math.floor(exact * dpr) / dpr;
+		return whole >= exact * 0.85 ? whole : exact;
+	}
+
 	/* Where everything is on a page of w by h CSS px. o.padonly: Picture
 	 * off. o.inset: the screen's safe area, { top, right, bottom, left }.
-	 * Gives the boxes play.js draws (bar, pic, dpad, a, b, select, start),
+	 * o.picture: the game's picture in its own pixels, { w, h } (an NES's
+	 * 256 by 240 if not given), and o.dpr the screen's device pixels to a
+	 * CSS px. Gives the boxes play.js draws (bar, view, the picture's room,
+	 * and pic, the picture in it; dpad, a, b, select, start),
 	 * and what a touch is read by: `top`, above which nothing is the pad,
 	 * and `mid`, the line between the halves. */
 	function layout(w, h, o) {
@@ -73,6 +90,7 @@
 		const side = W > H && (W >= 560 || H < 400);
 		const gut = W <= 340 ? 8 : 16;
 		const L = { w, h, side, gut };
+		const px = o.picture || { w: 256, h: 240 }, dpr = o.dpr || 1;
 		let D, R, cy, lx, rx, room;
 
 		if (!side) {
@@ -81,14 +99,11 @@
 			R = Math.min(half * 0.58, ROUND_MAX) / 2;
 			/* What the pad needs under the picture; the picture gives way */
 			const need = Math.max(D, R * 3.8) + 20;
-			let pw = W - 2 * gut, ph = pw * 240 / 256;
-			const most = H - bar - 8 - pill - need - 12;
-			if (ph > most) {
-				ph = Math.max(0, most);
-				pw = ph * 256 / 240;
-			}
-			if (o.padonly) ph = pw = 0;
+			const most = Math.max(0, H - bar - 8 - pill - need - 12);
+			const s = o.padonly ? 0 : fit(W - 2 * gut, most, px.w, px.h, dpr);
+			const pw = px.w * s, ph = px.h * s;
 			L.bar = { x: 0, y: 0, w: W, h: bar };
+			L.view = { x: gut, y: bar, w: W - 2 * gut, h: ph };
 			L.pic = { x: (W - pw) / 2, y: bar, w: pw, h: ph };
 			const py = bar + (ph ? ph + 8 : 0);
 			L.select = { x: W / 2 - 8 - PILL_W, y: py, w: PILL_W, h: pill };
@@ -102,18 +117,14 @@
 			L.top = top;
 		} else {
 			const bar = BAR[1], pill = PILL[1];
-			let ph = H - 16, pw = ph * 256 / 240;
-			const least = Math.min(SIDE_MIN, (W - 2 * gut) * 0.28);
-			if ((W - pw) / 2 - gut < least) {
-				pw = W - 2 * gut - 2 * least;
-				ph = pw * 240 / 256;
-			}
-			room = (W - pw) / 2 - gut;
-			if (o.padonly) {
-				ph = pw = 0;
-				room = Math.min(room, 300);
-			}
+			const least = Math.min(clamp(SIDE_MIN, SIDE_THUMBS * clamp(48, H * 0.13, 76), SIDE_MAX), (W - 2 * gut) * 0.28);
+			const vw = W - 2 * gut - 2 * least, vh = H - 16;
+			const s = o.padonly ? 0 : fit(vw, vh, px.w, px.h, dpr);
+			const pw = px.w * s, ph = px.h * s;
+			/* What the picture leaves is the pad's */
+			room = o.padonly ? Math.min((W - 2 * gut) / 2, 300) : (W - pw) / 2 - gut;
 			L.bar = { x: 0, y: 0, w: W, h: bar };
+			L.view = { x: gut + least, y: 8, w: vw, h: vh };
 			L.pic = { x: (W - pw) / 2, y: (H - ph) / 2, w: pw, h: ph };
 			D = Math.max(Math.min(room - 6, DPAD_MIN), Math.min(room - 12, H * 0.52, DPAD_MAX));
 			R = Math.min(room * 0.56, H * 0.3, ROUND_MAX) / 2;
@@ -133,7 +144,7 @@
 		L.room = room;
 
 		/* Into the screen's safe area */
-		for (const k of ['bar', 'pic', 'select', 'start']) {
+		for (const k of ['bar', 'view', 'pic', 'select', 'start']) {
 			L[k].x += ins.left;
 			L[k].y += ins.top;
 		}
@@ -238,7 +249,7 @@
 		};
 	}
 
-	const api = { BIT, DPAD, AB, layout, land, track, between, pad };
+	const api = { BIT, DPAD, AB, fit, layout, land, track, between, pad };
 	if (typeof module === 'object' && module.exports) module.exports = api;
 	else root.P2PAD = api;
 })(typeof self !== 'undefined' ? self : this);
