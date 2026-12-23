@@ -1404,6 +1404,9 @@ def check(out, posts):
         base = re.search(r'<base href="(/[^"]*)">', text)
         base = base.group(1) if base else None
         for href in re.findall(r'\b(?:href|src|srcset)="([^"]+)"', text):
+            # A link to this site by its whole address is followed as any other
+            if href.startswith(SITE + "/"):
+                href = href[len(SITE):]
             if re.match(r"(https?:|mailto:|data:)", href):
                 continue
             if href.partition("#")[0].partition("?")[0] in redirected:
