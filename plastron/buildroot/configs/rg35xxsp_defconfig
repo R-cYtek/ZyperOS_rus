@@ -49,6 +49,7 @@ BR2_LINUX_KERNEL_NEEDS_HOST_LIBELF=y
 
 # Access over the USB cable
 BR2_PACKAGE_DROPBEAR=y
+BR2_PACKAGE_DROPBEAR_LOCALOPTIONS_FILE="$(BR2_EXTERNAL_PX2_PATH)/board/zyperos/dropbear-localoptions.h"
 
 # The initramfs's one program, rootswitch: boot.scr boots it as /rdinit with
 # the kernel, and it mounts the slot's squashfs root and hands over to its init
