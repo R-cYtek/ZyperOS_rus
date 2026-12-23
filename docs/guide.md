@@ -2931,7 +2931,9 @@ on the whole screen with its sound, **Download** or **Replace** fetches it
 from ScreenScraper, and **Delete** removes it after a question. Download and
 Replace show only when ScreenScraper has a video to fetch; when there is none,
 a line beside the empty picture says why: no Wi-Fi, ScreenScraper not linked,
-or no video of that game. With no
+no video of that game, or nothing for that system. Ports are such a system:
+libretro and ScreenScraper have none of them, so their covers come from
+SteamGridDB, and with no key the page says where to link it. With no
 network the page still shows the cover, plays the video and puts Before back,
 and says to connect, or to add covers from a computer with File Transfer.
 ScreenScraper counts each of its pictures as a request on your account, so
