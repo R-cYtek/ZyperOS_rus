@@ -2307,12 +2307,15 @@ void lastboot_bubble(const lastboot *lb)
  * up when it has passed the trip. Put away when another screen had the
  * display meanwhile, as the song pop-up is; the charger's dark shelf skips
  * the pass, so a warning due then waits for the light, as one due over a
- * menu waits for the shelf. */
+ * menu waits for the shelf. Not the one that waits for a press (the last
+ * start's restart, 11.70): he is said once, so a pass that came late, as
+ * the first ones of a start can, must not take him before he was seen. A
+ * press on the home is what puts him away. */
 void heat_watch(void)
 {
 	unsigned now = plat_now_ms();
 
-	if (g_heatpop.on && now - g_heatpop.drawn > SONG_GAP_MS) g_heatpop.on = false;
+	if (g_heatpop.on && !g_heatpop.wait && now - g_heatpop.drawn > SONG_GAP_MS) g_heatpop.on = false;
 	heat_tick();
 	if (g_heatpop.on || !heat_take(&g_heat, now)) return;
 	heat_said("on the shelf");

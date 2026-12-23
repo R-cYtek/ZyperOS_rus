@@ -6,7 +6,8 @@ waits for a press. This walks the real launcher (build-native/zyperos, make
 native) in desk mode's dummy window on the README's demonstration card, as
 the Pixel 2, with a summary of crashlog's in $ZYPEROS_LASTBOOT_RUN:
 
-  - a freeze is said, and X opens Report a Bug; B comes back to the home;
+  - a freeze is said, and X opens Report a Bug, also after a pass of the
+    home that came half a second late; B comes back to the home;
   - the same report is not said by the launcher that starts next;
   - a crash of ZyperOS itself is said in its own words; another press than
     X puts him away and still does its job: Right moves the home; the menu
@@ -15,11 +16,12 @@ the Pixel 2, with a summary of crashlog's in $ZYPEROS_LASTBOOT_RUN:
   - a launcher that dies of a signal leaves its record ($ZYPEROS_CRASHREC,
     src/crashrec.h), and the launcher that starts next says it, "HC"; the
     record still there, the one after does not say it again;
-  - MENU > About > About ZyperOS, with the Last Restart row: A opens Report
+  - MENU's About ZyperOS, with the Last Restart row: A opens Report
     a Bug, and B comes back to About ZyperOS, where A opens it again.
 
 Every wait is for an event, never a time or a count of frames
-(tools/deskwalk.py).
+(tools/deskwalk.py). The one time here is not a wait: how long the launcher
+is held still for the late pass.
 
     python3 tools/restartkey-check.py          (make check-restart-key, after make native)
     python3 tools/restartkey-check.py --binary PATH    another launcher's walk
@@ -32,6 +34,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -141,8 +144,15 @@ def main():
         check(w.up('systems') and r.said('lastboot: said HP') and r.drew('I had to restart!') and
               r.drew('Report a Bug'), 'Zyper says it, with his key row')
         check(SCAN not in w.drawn(), 'Report a Bug is not open yet')
+        # The launcher held still for half a second: the home's next pass
+        # comes that late, as one can on a handheld that is busy. He waits
+        # for a press, so he is still there for X (src/shelf_draw.c's
+        # heat_watch puts away only a bubble that goes by itself).
+        os.kill(r.proc.pid, signal.SIGSTOP)
+        time.sleep(0.5)
+        os.kill(r.proc.pid, signal.SIGCONT)
         w.press('x')
-        check(r.said('lastboot: X opened Report a Bug'), 'X opens Report a Bug')
+        check(r.said('lastboot: X opened Report a Bug'), 'X opens Report a Bug, after a pass that came late')
         check(leave_report(r), 'its question, then its code')
         check(dw.until(lambda: w.at('systems')), 'B: back on the home')
 
@@ -188,15 +198,23 @@ def main():
         check(record.is_file() and r.w.up('systems') and r.said('lastboot: HC said before'),
               'the record still there, the one after does not say it again')
 
-    print('MENU > About > About ZyperOS, with the Last Restart row:')
+    print("MENU's About ZyperOS, with the Last Restart row:")
     with Run(binary, env, tmp, 'about', None) as r:
         w = r.w
         ok = w.up('systems') and w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') != '')
+        # The row by its name, in whichever of MENU's tabs has it: each tab
+        # walked down once round, then R1 to the next
+        found = False
         for _ in range(8):
-            if not ok or w.at('About'):
+            if not ok or found:
                 break
-            w.step('r1', None)
-        ok = ok and w.at('About') and w.to('down', 'About ZyperOS', 'About', most=12)
+            found = w.to('down', 'About ZyperOS', None, most=24)
+            if not found:
+                was = w.state().get('screen')
+                w.press('r1')
+                ok = dw.until(lambda: r.proc.poll() is not None or w.state().get('screen') != was) and \
+                    r.proc.poll() is None
+        ok = ok and found
         w.press('a')
         check(ok and r.drew('Last Restart'), 'About ZyperOS opens, with the Last Restart row')
         w.press('a')

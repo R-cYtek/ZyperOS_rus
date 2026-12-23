@@ -10825,8 +10825,10 @@ it once (src/lastboot.h):
   press. Any other press puts him away from the hold's end (the bubble out
   over **fade-out**, Zyper down in **exit**) and still does its own job, so
   he never holds the home up, and X is the home's own again once he is
-  gone. Another screen taking the display puts him away as it does his
-  other words. Never over a game or a menu (it waits for the home), and
+  gone. A screen that takes the display by itself does not put him away,
+  nor does a pass of the home that comes late, as his other words go: he is
+  said once, so he is there, still waiting, when the home is back. Never
+  over a game or a menu (it waits for the home), and
   never twice for one report: the card keeps a copy
   (`.userdata/<device>/lastboot.txt`) with the day it was said.
 - **The code**: the stage, the reason and the kernel's time at its last
