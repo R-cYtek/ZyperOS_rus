@@ -92,7 +92,7 @@ def main():
             check(page.js('location.href') == f'{server.origin}/mesh', 'and its PIN and key are out of the address')
             check(page.js("document.getElementById('plain').hidden"), 'nothing is said of an open way')
             page.js(SENT)
-            give(page, 'hello')
+            give(page, f'{TOKEN[:32]} {TOKEN[:20]}é')   # a space, and a letter no token has
             check(page.until(f"document.getElementById('msg').textContent === {json.dumps(pc.string('mesh.token_bad', 'en'))}"),
                   f"what is no token is said in words: {page.js(SHOWN)['msg']}")
             give(page, f'  {TOKEN}\n')
