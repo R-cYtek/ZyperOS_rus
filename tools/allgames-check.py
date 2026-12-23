@@ -27,12 +27,14 @@ Neo Geo Pocket Color, and a game of one name on two systems. Then:
   lands and gone after letter-hold and fade-out.
 
 Shots go to build-native/allgames-shots/."""
+import atexit
 import os
 import re
 import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import closing
 from pathlib import Path
@@ -144,6 +146,11 @@ def given(base):
 
 
 OUT.mkdir(parents=True, exist_ok=True)
+# The desk sockets lie in a short folder of their own: a socket's whole path
+# has 104 characters at most on a Mac (108 on Linux), and a checkout's own
+# path can be longer than that
+SOCKS = Path(tempfile.mkdtemp(prefix='zyag-', dir='/tmp'))
+atexit.register(shutil.rmtree, SOCKS, ignore_errors=True)
 snes_core = next(l.split('|')[3] for l in (ROOT / 'config/systems.cfg').read_text().splitlines()
                  if l.startswith('sys|') and l.split('|')[4] == 'SFC').split(',')[0]
 
@@ -191,7 +198,7 @@ ck(got is not None and got[0] == ALL - 1, f'...and off All Games ({got})')
 
 # In desk mode: the places follow the SNES's games as its shelf is sorted
 def walk(base, env, name):
-    sock = OUT / f'{name}.sock'
+    sock = SOCKS / f'{name}.sock'
     sock.unlink(missing_ok=True)
     log = OUT / f'{name}.log'
     e = dict(env, ZYPEROS_DESK_SOCK=str(sock), ZYPEROS_DESK_FORCE='1')
