@@ -1634,11 +1634,10 @@
  "Asked to work on it. It waits for a maintainer's OK.": "担当を申し出ました。メンテナーの OK を待っています。",
  "Message {n} of {all}": "メッセージ {n}/{all}",
  "Add a message": "メッセージを追加",
- "Move up": "上へ移動",
- "Move down": "下へ移動",
- "Add a message after message {n}": "メッセージ {n} の後にメッセージを追加",
- "Move up message {n}": "メッセージ {n} を上へ移動",
- "Move down message {n}": "メッセージ {n} を下へ移動",
- "Remove message {n}": "メッセージ {n} を削除",
- "At most 10 messages.": "メッセージは10件までです。"
+ "At most 10 messages.": "メッセージは10件までです。",
+ "Up": "上へ",
+ "Down": "下へ",
+ "Move message {n} up": "メッセージ {n} を上へ移動",
+ "Move message {n} down": "メッセージ {n} を下へ移動",
+ "Remove message {n}": "メッセージ {n} を削除"
 }

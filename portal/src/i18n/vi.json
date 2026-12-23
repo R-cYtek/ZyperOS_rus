@@ -1634,11 +1634,10 @@
  "Asked to work on it. It waits for a maintainer's OK.": "Đã xin nhận làm. Đang chờ người bảo trì đồng ý.",
  "Message {n} of {all}": "Tin nhắn {n}/{all}",
  "Add a message": "Thêm tin nhắn",
- "Move up": "Chuyển lên",
- "Move down": "Chuyển xuống",
- "Add a message after message {n}": "Thêm tin nhắn sau tin nhắn {n}",
- "Move up message {n}": "Chuyển lên: tin nhắn {n}",
- "Move down message {n}": "Chuyển xuống: tin nhắn {n}",
- "Remove message {n}": "Gỡ tin nhắn {n}",
- "At most 10 messages.": "Tối đa 10 tin nhắn."
+ "At most 10 messages.": "Tối đa 10 tin nhắn.",
+ "Up": "Lên",
+ "Down": "Xuống",
+ "Move message {n} up": "Chuyển tin nhắn {n} lên",
+ "Move message {n} down": "Chuyển tin nhắn {n} xuống",
+ "Remove message {n}": "Gỡ tin nhắn {n}"
 }

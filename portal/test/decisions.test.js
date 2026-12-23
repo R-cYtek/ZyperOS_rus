@@ -263,7 +263,7 @@ describe("a reply of several messages", () => {
   // A form with a field more than once
   const send = async (id, pairs, o = {}) => { const r = await call(`/board/control-room/decisions/${id}`, { method: "POST", cookie: c, body: new URLSearchParams(pairs), headers: { "x-zb-async": "1", "content-type": "application/x-www-form-urlencoded" }, ...o }); expect(r.status).toBe(200); return (await r.json()).ok; };
   const say = (id, list, { version = 1, answer: key = "send" } = {}) => send(id, [["version", version], ["answer", key], ...list.map(m => ["message", m])]);
-  const boxes = r => [...r.matchAll(/<div class="msg"><label for="([\w-]+)">([^<]*)<\/label><textarea id="([\w-]+)" name="message"[^>]*>\n([^<]*)<\/textarea><\/div>/g)].map(m => [m[2], m[4], m[1] === m[3]]);
+  const boxes = r => [...r.matchAll(/<div class="msg">(?:<div class="msgh"><label for="([\w-]+)">([^<]*)<\/label><\/div>)?<textarea id="([\w-]+)"(?: aria-labelledby="[\w-]+")? name="message"[^>]*>\n([^<]*)<\/textarea><\/div>/g)].map(m => (m[1] ? [m[2], m[4], m[1] === m[3]] : ["alone", m[4]]));
   const blocks = r => [...r.matchAll(/<blockquote class="exact" aria-label="([^"]*)">([^<]*)<\/blockquote>/g)].map(m => [m[1], m[2]]);
   it("is asked with a list in place of the text, and refused with both, with none, or past a limit", async () => {
     const { id } = await data("ask", MANY);
@@ -295,6 +295,14 @@ describe("a reply of several messages", () => {
     expect(r).not.toContain('name="text"');
     // The buttons are the script's: without it there is nothing that does nothing
     expect(r).not.toContain("data-msg");
+  });
+  it("of one message says no place, and the box has the group's name", async () => {
+    const { id } = await data("ask", { ...MANY, reply: { ...TO, messages: ["Just one"] } }), r = rowOf(await pageOf(), id);
+    expect(boxes(r)).toEqual([["alone", "Just one"]]);
+    expect(r).not.toContain("Message 1");
+    expect(r).toContain(`<p class="lbl" id="say-${id}-1-l">Your reply, as it will be sent</p><div class="msg"><textarea id="say-${id}-1-1" aria-labelledby="say-${id}-1-l" name="message"`);
+    await say(id, ["Just one", "And one added at the end"]);
+    expect((await data("decision", { id })).answer).toMatchObject({ messages: ["Just one", "And one added at the end"], count: 2, edited: true });
   });
   it("is answered with the list as it stands: the order, the lines inside, less the empty ones; and read as one text too", async () => {
     const { id } = await data("ask", MANY), sent = ["See you", "  First.\r\n\r\nSecond. ", " \r\n ", "New one"], list = ["See you", "First.\n\nSecond.", "New one"];
@@ -343,7 +351,7 @@ describe("a reply of several messages", () => {
     await data("revise", { id, reply: { messages: ["New"] } });
     const r = rowOf(await pageOf(), id);
     expect(blocks(r)).toEqual([["Message 1 of 2", "Old one"], ["Message 2 of 2", "Old two"]]);
-    expect(boxes(r)).toEqual([["Message 1 of 1", "New", true]]);
+    expect(boxes(r)).toEqual([["alone", "New"]]);
   });
   it("thoughts alone send none, and no tool can write them", async () => {
     const { id } = await data("ask", { ...MANY, answer_messages: ["x"] });

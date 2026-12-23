@@ -95,9 +95,10 @@ const thoughts = note => (note ? html`<p class="lbl">${tr("Your thoughts")}</p><
 // The words of a reply that was answered: one text, or a block for each message
 const sentWords = d => (d.answer_messages || [d.answer_text]).map((m, i, all) => html`<blockquote class="exact"${d.answer_messages ? html` aria-label="${tr("Message {n} of {all}", { n: i + 1, all: all.length })}"` : ""}>${m}</blockquote>`);
 // A reply of several messages: a box for each, which is one message as it goes
-// out. public/board/board.js adds the buttons that add, remove and move them;
-// without it a box left empty is a message that is not sent
-const messageBoxes = (list, field) => html`<div class="msgs" id="${field}" role="group" aria-labelledby="${`${field}-l`}" data-max="${LIMITS.messages}" data-long="${LIMITS.text}"><p class="lbl" id="${`${field}-l`}">${tr("Your reply, as it will be sent")}</p>${list.map((m, i) => html`<div class="msg"><label for="${`${field}-${i + 1}`}">${tr("Message {n} of {all}", { n: i + 1, all: list.length })}</label><textarea id="${`${field}-${i + 1}`}" name="message" rows="${rowsFor(m, 2)}" maxlength="${LIMITS.text}">
+// out, under its place among them. One alone has the group's own name.
+// public/board/board.js adds the buttons that add, remove and move them; without
+// it a box left empty is a message that is not sent
+const messageBoxes = (list, field) => html`<div class="msgs" id="${field}" role="group" aria-labelledby="${`${field}-l`}" data-max="${LIMITS.messages}" data-long="${LIMITS.text}"><p class="lbl" id="${`${field}-l`}">${tr("Your reply, as it will be sent")}</p>${list.map((m, i) => html`<div class="msg">${list.length > 1 ? html`<div class="msgh"><label for="${`${field}-${i + 1}`}">${tr("Message {n} of {all}", { n: i + 1, all: list.length })}</label></div>` : ""}<textarea id="${`${field}-${i + 1}`}"${list.length > 1 ? "" : html` aria-labelledby="${`${field}-l`}"`} name="message" rows="${rowsFor(m, 2)}" maxlength="${LIMITS.text}">
 ${m}</textarea></div>`)}</div>`;
 // A decision's own form: the version it shows goes with the answer. The first
 // answer is the suggested one, and picked. One of level 2 is confirmed with a

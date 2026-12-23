@@ -290,29 +290,40 @@
   document.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target.matches("[data-hold]")) { e.preventDefault(); if (!e.repeat) hold(e.target); } });
   document.addEventListener("keyup", letGo);
 
-  // A reply of several messages (src/pages/for-you.js): under each box the
-  // buttons that remove it, move it and add one after it. The form sends the
-  // boxes in the order they stand in
+  // A reply of several messages (src/pages/for-you.js): over each box its place
+  // among them and the buttons that move and remove it, and one button under
+  // the last that adds one there. The form sends the boxes in their order
   const boxesIn = g => [...g.querySelectorAll("textarea")], valuesOf = g => boxesIn(g).map(x => x.value);
   // The height of its text, where the styles cannot say so (field-sizing)
   const grow = x => { if (CSS.supports("field-sizing", "content")) return; x.style.height = "auto"; x.style.height = x.scrollHeight + x.offsetHeight - x.clientHeight + "px"; };
   let boxN = 0;
   function newBox(g, value = "") {
-    const m = document.createElement("div"), l = document.createElement("label"), x = document.createElement("textarea");
-    m.className = "msg"; x.name = "message"; x.id = l.htmlFor = `${g.id}-n${++boxN}`; x.rows = 2; x.maxLength = Number(g.dataset.long); x.value = value;
-    m.append(l, x);
+    const m = document.createElement("div"), x = document.createElement("textarea");
+    m.className = "msg"; x.name = "message"; x.id = `${g.id}-n${++boxN}`; x.rows = 2; x.maxLength = Number(g.dataset.long); x.value = value;
+    m.append(x);
     return m;
   }
-  // The names and the buttons, after each change
+  function msgButton(act, words, name = "") {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.msg = act; b.textContent = words;
+    if (name) b.setAttribute("aria-label", name);
+    return b;
+  }
+  // The names and the buttons, after each change. One message alone has no
+  // place to say and nothing to press, and is named as the group is
   function named(g) {
-    const all = [...g.querySelectorAll(".msg")], max = Number(g.dataset.max);
+    const all = [...g.querySelectorAll(".msg")], alone = all.length === 1;
     all.forEach((m, i) => {
-      const n = i + 1, bar = m.querySelector(".msgb") || m.appendChild(Object.assign(document.createElement("div"), { className: "msgb" }));
-      m.querySelector("label").textContent = T("Message {n} of {all}", { n, all: all.length });
-      bar.replaceChildren(...[["add", T("Add a message"), T("Add a message after message {n}", { n }), all.length < max], ["up", T("Move up"), T("Move up message {n}", { n }), i > 0],
-        ["down", T("Move down"), T("Move down message {n}", { n }), n < all.length], ["remove", T("Remove"), T("Remove message {n}", { n }), all.length > 1]].filter(b => b[3])
-        .map(([act, words, name]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.msg = act; b.textContent = words; b.setAttribute("aria-label", name); return b; }));
+      const n = i + 1, x = m.querySelector("textarea"), head = document.createElement("div"), l = document.createElement("label");
+      m.querySelectorAll(".msgh").forEach(h => h.remove());
+      if (alone) { x.setAttribute("aria-labelledby", `${g.id}-l`); return; }
+      x.removeAttribute("aria-labelledby");
+      head.className = "msgh"; l.htmlFor = x.id; l.textContent = T("Message {n} of {all}", { n, all: all.length });
+      head.append(l, ...[i > 0 && msgButton("up", T("Up"), T("Move message {n} up", { n })), n < all.length && msgButton("down", T("Down"), T("Move message {n} down", { n })), msgButton("remove", T("Remove"), T("Remove message {n}", { n }))].filter(Boolean));
+      m.prepend(head);
     });
+    g.querySelectorAll("[data-msg=add]").forEach(b => b.remove());
+    if (all.length < Number(g.dataset.max)) g.append(msgButton("add", T("Add a message")));
   }
   const messageGroups = root => root.querySelectorAll(".msgs").forEach(g => { g.asked = JSON.stringify(valuesOf(g)); named(g); boxesIn(g).forEach(grow); });
   // The boxes as they were left, in place of the ones the Board sent
@@ -328,9 +339,9 @@
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-msg]");
     if (!b) return;
-    const m = b.closest(".msg"), g = m.parentNode, act = b.dataset.msg;
+    const g = b.closest(".msgs"), m = b.closest(".msg"), act = b.dataset.msg;
     let to = m;
-    if (act === "add") m.after(to = newBox(g));
+    if (act === "add") g.append(to = newBox(g));
     else if (act === "up") m.previousElementSibling.before(m);
     else if (act === "down") m.nextElementSibling.after(m);
     else { const all = [...g.querySelectorAll(".msg")], i = all.indexOf(m); to = all[i + 1] || all[i - 1]; m.remove(); }

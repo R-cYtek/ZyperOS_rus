@@ -646,8 +646,8 @@ its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
   it, once; `done` closes the row. An answer with nothing to do goes to `done` at once.
 - `revise { id, ... }`: new values for the fields given. `withdraw { id, why }`.
 
-A reply with `messages` has a box for each on the row, with buttons to add, remove and
-move them (`public/board/board.js`); without the script a box left empty is a message
+A reply with `messages` has a box for each on the row, with buttons to move and
+remove it, and one to add a message at the end (`public/board/board.js`); without the script a box left empty is a message
 that is not sent. The answer is the list (`answer.messages`, kept in `answer_messages`,
 `migrations/0049_answer_messages.sql`), with how many there are (`answer.count`) and the
 same words as one text (`answer.text`): the session sends each entry as its own message,

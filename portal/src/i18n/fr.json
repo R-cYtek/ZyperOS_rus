@@ -1690,11 +1690,10 @@
  "Asked to work on it. It waits for a maintainer's OK.": "Prise en charge demandée. Cela attend l'accord d'un mainteneur.",
  "Message {n} of {all}": "Message {n} sur {all}",
  "Add a message": "Ajouter un message",
- "Move up": "Monter",
- "Move down": "Descendre",
- "Add a message after message {n}": "Ajouter un message après le message {n}",
- "Move up message {n}": "Monter le message {n}",
- "Move down message {n}": "Descendre le message {n}",
- "Remove message {n}": "Retirer le message {n}",
- "At most 10 messages.": "10 messages au maximum."
+ "At most 10 messages.": "10 messages au maximum.",
+ "Up": "Haut",
+ "Down": "Bas",
+ "Move message {n} up": "Déplacer le message {n} vers le haut",
+ "Move message {n} down": "Déplacer le message {n} vers le bas",
+ "Remove message {n}": "Retirer le message {n}"
 }
