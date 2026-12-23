@@ -1631,5 +1631,14 @@
  "Design is agreed. {name} works on it": "디자인이 확정되어 {name}님이 작업을 시작했어요",
  "Asks to work on an item": "작업을 맡겠다는 요청",
  "Your request from {date} waits for a maintainer's approval.": "{date}에 보낸 요청이 메인테이너의 승인을 기다려요.",
- "Asked to work on it. It waits for a maintainer's OK.": "맡겠다고 요청했어요. 메인테이너의 승인을 기다려요."
+ "Asked to work on it. It waits for a maintainer's OK.": "맡겠다고 요청했어요. 메인테이너의 승인을 기다려요.",
+ "Message {n} of {all}": "메시지 {n}/{all}",
+ "Add a message": "메시지 추가",
+ "Move up": "위로 이동",
+ "Move down": "아래로 이동",
+ "Add a message after message {n}": "메시지 {n} 뒤에 메시지 추가",
+ "Move up message {n}": "메시지 {n} 위로 이동",
+ "Move down message {n}": "메시지 {n} 아래로 이동",
+ "Remove message {n}": "메시지 {n} 제거",
+ "At most 10 messages.": "메시지는 최대 10개예요."
 }

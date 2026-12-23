@@ -290,6 +290,54 @@
   document.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target.matches("[data-hold]")) { e.preventDefault(); if (!e.repeat) hold(e.target); } });
   document.addEventListener("keyup", letGo);
 
+  // A reply of several messages (src/pages/for-you.js): under each box the
+  // buttons that remove it, move it and add one after it. The form sends the
+  // boxes in the order they stand in
+  const boxesIn = g => [...g.querySelectorAll("textarea")], valuesOf = g => boxesIn(g).map(x => x.value);
+  // The height of its text, where the styles cannot say so (field-sizing)
+  const grow = x => { if (CSS.supports("field-sizing", "content")) return; x.style.height = "auto"; x.style.height = x.scrollHeight + x.offsetHeight - x.clientHeight + "px"; };
+  let boxN = 0;
+  function newBox(g, value = "") {
+    const m = document.createElement("div"), l = document.createElement("label"), x = document.createElement("textarea");
+    m.className = "msg"; x.name = "message"; x.id = l.htmlFor = `${g.id}-n${++boxN}`; x.rows = 2; x.maxLength = Number(g.dataset.long); x.value = value;
+    m.append(l, x);
+    return m;
+  }
+  // The names and the buttons, after each change
+  function named(g) {
+    const all = [...g.querySelectorAll(".msg")], max = Number(g.dataset.max);
+    all.forEach((m, i) => {
+      const n = i + 1, bar = m.querySelector(".msgb") || m.appendChild(Object.assign(document.createElement("div"), { className: "msgb" }));
+      m.querySelector("label").textContent = T("Message {n} of {all}", { n, all: all.length });
+      bar.replaceChildren(...[["add", T("Add a message"), T("Add a message after message {n}", { n }), all.length < max], ["up", T("Move up"), T("Move up message {n}", { n }), i > 0],
+        ["down", T("Move down"), T("Move down message {n}", { n }), n < all.length], ["remove", T("Remove"), T("Remove message {n}", { n }), all.length > 1]].filter(b => b[3])
+        .map(([act, words, name]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.msg = act; b.textContent = words; b.setAttribute("aria-label", name); return b; }));
+    });
+  }
+  const messageGroups = root => root.querySelectorAll(".msgs").forEach(g => { g.asked = JSON.stringify(valuesOf(g)); named(g); boxesIn(g).forEach(grow); });
+  // The boxes as they were left, in place of the ones the Board sent
+  function putMessages(g, list) {
+    g.querySelectorAll(".msg").forEach(m => m.remove());
+    g.append(...list.map(v => newBox(g, v)));
+    named(g); boxesIn(g).forEach(grow);
+  }
+  messageGroups(document);
+  document.addEventListener("input", e => { if (e.target.matches(".msg textarea")) grow(e.target); });
+  // A row that was closed had no height to measure
+  document.addEventListener("toggle", e => { if (e.target.matches(".fy") && e.target.open) e.target.querySelectorAll(".msg textarea").forEach(grow); }, true);
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-msg]");
+    if (!b) return;
+    const m = b.closest(".msg"), g = m.parentNode, act = b.dataset.msg;
+    let to = m;
+    if (act === "add") m.after(to = newBox(g));
+    else if (act === "up") m.previousElementSibling.before(m);
+    else if (act === "down") m.nextElementSibling.after(m);
+    else { const all = [...g.querySelectorAll(".msg")], i = all.indexOf(m); to = all[i + 1] || all[i - 1]; m.remove(); }
+    named(g);
+    to.querySelector("textarea").focus();
+  });
+
   // Pictures and videos in a viewer on the page: a picture of the request
   // or of a comment opens there, and the counter, Previous and Next, the
   // arrow keys or a swipe step through all of the page's pictures and videos
@@ -506,7 +554,7 @@
     "machine-name": T("Give the machine a name."), "machine-max": T("That is the most machines for one person. Remove one first."), "machine-removed": T("Removed. Its token stopped."),
     "urgent-why": T("Say why, in 1 to 300 characters."), "messages-on": T("Messages on."), "messages-off": T("Messages off."),
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
-    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."),
+    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."),
   };
   const headZy = document.querySelector(".bbar .zy");
   function hop() {
@@ -701,13 +749,16 @@
         const waiting = told ? [...cr.querySelectorAll(".fy:not(.did)")].map(x => x.id) : [], at = told ? waiting.indexOf(told.row) : 0, nextRows = [...waiting.slice(at + 1), ...waiting.slice(0, Math.max(0, at)).reverse()];
         const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close], .xpg, .fy > summary") : null;
         // For you keeps its open row, a draft's words that were edited and not
-        // sent, and the answer picked in place of the suggested one
-        const row = told ? told.open && told.row : (cr.querySelector(".fy[open]") || {}).id, folds = [...cr.querySelectorAll(".fold[open]")].map(x => x.id), words = [...cr.querySelectorAll(".fy textarea")].filter(x => x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id]), picked = [...cr.querySelectorAll(".opt :checked")].map(x => x.id);
+        // sent, the answer picked in place of the suggested one, and a reply's
+        // messages as they were left
+        const row = told ? told.open && told.row : (cr.querySelector(".fy[open]") || {}).id, folds = [...cr.querySelectorAll(".fold[open]")].map(x => x.id), words = [...cr.querySelectorAll(".fy textarea")].filter(x => x.name !== "message" && x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id])
+          .concat([...cr.querySelectorAll(".msgs")].filter(g => JSON.stringify(valuesOf(g)) !== g.asked).map(g => [g.id, valuesOf(g), g.closest(".fy").id])), picked = [...cr.querySelectorAll(".opt :checked")].map(x => x.id);
         const hadRow = told ? told.row : had && had.matches("summary") ? had.parentNode.id : "";
         ZB.keepScroll(content, () => {
           cr.innerHTML = next.innerHTML;
           cr.dataset.stamp = next.dataset.stamp || "";
           ZB.clocks(cr);
+          messageGroups(cr);
           show(open);
         });
         cr.querySelectorAll(".fy").forEach(x => { x.open = x.id === row; });
@@ -716,11 +767,12 @@
         holdSays();
         for (const [id, value, from] of words) {
           const x = document.getElementById(id), now = x ? null : document.getElementById(from), form = now && now.querySelector("form.dec");
-          if (x) x.value = value;
+          if (x && Array.isArray(value)) putMessages(x, value);
+          else if (x) x.value = value;
           // The session changed the text meanwhile: what was typed is not lost
           else if (form) {
             const was = document.createElement("details"), head = document.createElement("summary"), text = document.createElement("blockquote");
-            was.className = "fold"; head.textContent = T("What you had typed"); text.className = "exact"; text.textContent = value;
+            was.className = "fold"; head.textContent = T("What you had typed"); text.className = "exact"; text.textContent = [].concat(value).join("\n\n");
             was.append(head, text); form.before(was);
           }
         }

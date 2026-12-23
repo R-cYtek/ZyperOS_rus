@@ -634,7 +634,8 @@ its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
 - `ask { kind, level, who, since, rank, question, facts, answers, why, reply?, url?, session? }`:
   the kinds are `reply`, `approve`, `choice`, `board`, `session`; `facts` are
   `changes`, `breaks`, `touches`, `undo` and `more` (a list of `{ label, value }`); a
-  reply is `{ to, url, text, exchange }`. With its `session` (`local_...`), the row
+  reply is `{ to, url, text, exchange }`, or `{ to, url, messages, exchange }` for a place
+  where it goes out as several messages (Discord), 1 to 10 of them. With its `session` (`local_...`), the row
   names the session and takes the place of its own row. 60 are open at most.
   Level 1 and 2 need two to four `answers`, the suggested one first, and `why`, one
   line of 200 characters at most that says why it is suggested.
@@ -644,6 +645,13 @@ its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
 - `decision_progress { id, state, note? }`: `in work` takes the answer and returns
   it, once; `done` closes the row. An answer with nothing to do goes to `done` at once.
 - `revise { id, ... }`: new values for the fields given. `withdraw { id, why }`.
+
+A reply with `messages` has a box for each on the row, with buttons to add, remove and
+move them (`public/board/board.js`); without the script a box left empty is a message
+that is not sent. The answer is the list (`answer.messages`, kept in `answer_messages`,
+`migrations/0049_answer_messages.sql`), with how many there are (`answer.count`) and the
+same words as one text (`answer.text`): the session sends each entry as its own message,
+in order.
 
 On the row the answers are options, the first one marked Suggested and picked, with
 its `why` under it; nothing is written until Confirm. "Add your thoughts" (1,000

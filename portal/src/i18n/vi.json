@@ -1631,5 +1631,14 @@
  "Design is agreed. {name} works on it": "Đã thống nhất thiết kế. {name} đang làm",
  "Asks to work on an item": "Đề nghị nhận làm",
  "Your request from {date} waits for a maintainer's approval.": "Yêu cầu ngày {date} của bạn đang chờ người bảo trì duyệt.",
- "Asked to work on it. It waits for a maintainer's OK.": "Đã xin nhận làm. Đang chờ người bảo trì đồng ý."
+ "Asked to work on it. It waits for a maintainer's OK.": "Đã xin nhận làm. Đang chờ người bảo trì đồng ý.",
+ "Message {n} of {all}": "Tin nhắn {n}/{all}",
+ "Add a message": "Thêm tin nhắn",
+ "Move up": "Chuyển lên",
+ "Move down": "Chuyển xuống",
+ "Add a message after message {n}": "Thêm tin nhắn sau tin nhắn {n}",
+ "Move up message {n}": "Chuyển lên: tin nhắn {n}",
+ "Move down message {n}": "Chuyển xuống: tin nhắn {n}",
+ "Remove message {n}": "Gỡ tin nhắn {n}",
+ "At most 10 messages.": "Tối đa 10 tin nhắn."
 }

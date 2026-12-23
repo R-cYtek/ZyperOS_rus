@@ -1687,5 +1687,14 @@
  "Design is agreed. {name} works on it": "Design definido. {name} trabalha nisso",
  "Asks to work on an item": "Pedidos para trabalhar em um item",
  "Your request from {date} waits for a maintainer's approval.": "Seu pedido de {date} aguarda a aprovação de um mantenedor.",
- "Asked to work on it. It waits for a maintainer's OK.": "Você pediu para trabalhar nisso. Aguarda o OK de um mantenedor."
+ "Asked to work on it. It waits for a maintainer's OK.": "Você pediu para trabalhar nisso. Aguarda o OK de um mantenedor.",
+ "Message {n} of {all}": "Mensagem {n} de {all}",
+ "Add a message": "Adicionar uma mensagem",
+ "Move up": "Mover para cima",
+ "Move down": "Mover para baixo",
+ "Add a message after message {n}": "Adicionar uma mensagem depois da mensagem {n}",
+ "Move up message {n}": "Mover para cima a mensagem {n}",
+ "Move down message {n}": "Mover para baixo a mensagem {n}",
+ "Remove message {n}": "Remover a mensagem {n}",
+ "At most 10 messages.": "No máximo 10 mensagens."
 }

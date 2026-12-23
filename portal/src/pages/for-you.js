@@ -89,9 +89,16 @@ function answers(r, w, room) {
 const link = ([l, href]) => go(href, l, "fyl");
 // The messages a reply answers, folded; and its text, which is what goes out
 const exchange = (d, t) => (d.reply.exchange.length ? html`<details class="fold" id="${`ex-${d.id}`}"><summary>${tr("The exchange, {n} messages", { n: d.reply.exchange.length })}</summary><ol class="exch">${d.reply.exchange.map(m => html`<li${m.me ? raw(' class="me"') : ""}><b>${visible(m.name)}</b>${m.at ? html` <time datetime="${new Date(m.at).toISOString()}">${tr("{age} ago", { age: span(t - m.at) })}</time>` : ""}<p>${visible(m.text)}</p></li>`)}</ol></details>` : "");
-const rowsFor = s => Math.min(16, Math.max(4, s.split("\n").reduce((n, l) => n + 1 + Math.floor(l.length / 90), 0)));
+const rowsFor = (s, least = 4) => Math.min(16, Math.max(least, s.split("\n").reduce((n, l) => n + 1 + Math.floor(l.length / 90), 0)));
 // What the person wrote beside their answer
 const thoughts = note => (note ? html`<p class="lbl">${tr("Your thoughts")}</p><blockquote class="exact">${note}</blockquote>` : "");
+// The words of a reply that was answered: one text, or a block for each message
+const sentWords = d => (d.answer_messages || [d.answer_text]).map((m, i, all) => html`<blockquote class="exact"${d.answer_messages ? html` aria-label="${tr("Message {n} of {all}", { n: i + 1, all: all.length })}"` : ""}>${m}</blockquote>`);
+// A reply of several messages: a box for each, which is one message as it goes
+// out. public/board/board.js adds the buttons that add, remove and move them;
+// without it a box left empty is a message that is not sent
+const messageBoxes = (list, field) => html`<div class="msgs" id="${field}" role="group" aria-labelledby="${`${field}-l`}" data-max="${LIMITS.messages}" data-long="${LIMITS.text}"><p class="lbl" id="${`${field}-l`}">${tr("Your reply, as it will be sent")}</p>${list.map((m, i) => html`<div class="msg"><label for="${`${field}-${i + 1}`}">${tr("Message {n} of {all}", { n: i + 1, all: list.length })}</label><textarea id="${`${field}-${i + 1}`}" name="message" rows="${rowsFor(m, 2)}" maxlength="${LIMITS.text}">
+${m}</textarea></div>`)}</div>`;
 // A decision's own form: the version it shows goes with the answer. The first
 // answer is the suggested one, and picked. One of level 2 is confirmed with a
 // held button, under what it changes (public/board/board.js), and without that
@@ -101,13 +108,13 @@ function decide(d, w) {
   if (d.shown === 3) return w.links.length ? html`<div class="fya">${w.links.map(link)}</div>` : "";
   const held = d.shown === 2, before = d.answer_version, old = before && before < d.version;
   // Taken back: the words are there as they were sent
-  const words = d.reply && (before === d.version && d.answer_text ? d.answer_text : d.reply.text), field = `say-${d.id}-${d.version}`;
-  return html`${old ? html`<div class="chg"><p>${tr("It changed since your answer, so that answer does not count. Read it again.")}</p><p class="small">${tr("Your answer was: {answer}", { answer: saidOf(d) })}</p>${thoughts(d.answer_note)}${d.answer_text ? html`<details class="fold" id="${`was-${d.id}`}"><summary>${tr("The text of that answer")}</summary><blockquote class="exact">${d.answer_text}</blockquote></details>` : ""}</div>` : ""}
+  const taken = before === d.version, words = d.reply && !d.reply.messages && (taken && d.answer_text ? d.answer_text : d.reply.text), field = `say-${d.id}-${d.version}`;
+  return html`${old ? html`<div class="chg"><p>${tr("It changed since your answer, so that answer does not count. Read it again.")}</p><p class="small">${tr("Your answer was: {answer}", { answer: saidOf(d) })}</p>${thoughts(d.answer_note)}${d.answer_text ? html`<details class="fold" id="${`was-${d.id}`}"><summary>${tr("The text of that answer")}</summary>${sentWords(d)}</details>` : ""}</div>` : ""}
 <form method="post" action="${`/board/control-room/decisions/${d.id}`}" class="dec"><input type="hidden" name="version" value="${d.version}">${held ? html`<button disabled hidden></button><input type="hidden" name="held" value="">` : ""}
 <fieldset class="opts"><legend class="sr">${tr("Your answer")}</legend>${d.answers.map((a, i) => html`<label class="${i ? "opt" : "opt sug"}"><input type="radio" id="${`opt-${d.id}-${d.version}-${a.key}`}" name="answer" value="${a.key}"${i ? "" : raw(" checked")}><span><b>${labelOf(d, a.key)}</b>${i ? "" : html` <span class="tg">${tr("Suggested")}</span>${d.why ? html`<small>${tr("Why: {why}", { why: d.why })}</small>` : ""}`}</span></label>`)}</fieldset>
-${d.reply ? html`<label for="${field}">${tr("Your reply, as it will be sent")}</label><textarea id="${field}" name="text" rows="${rowsFor(words)}" maxlength="${LIMITS.text}">
+${d.reply && d.reply.messages ? messageBoxes(taken && d.answer_messages && d.answer_messages.length ? d.answer_messages : d.reply.messages, field) : d.reply ? html`<label for="${field}">${tr("Your reply, as it will be sent")}</label><textarea id="${field}" name="text" rows="${rowsFor(words)}" maxlength="${LIMITS.text}">
 ${words}</textarea>` : ""}<label for="${`own-${field}`}">${tr("Add your thoughts")}</label><textarea id="${`own-${field}`}" name="thoughts" rows="2" maxlength="${LIMITS.thoughts}">
-${before === d.version && d.answer_note ? d.answer_note : ""}</textarea>
+${taken && d.answer_note ? d.answer_note : ""}</textarea>
 ${held ? html`<div class="gate">${factList(FOUR(d))}<p>${tr("Hold the button for one and a half seconds. A short press does nothing.")}</p><button type="button" class="btn pri hold" data-hold><i></i><span>${tr("Hold: {answer}", { answer: labelOf(d, d.answers[0].key) })}</span></button></div>` : ""}
 <div class="fya">${held ? "" : html`<button class="btn pri">${tr("Confirm")}</button>`}<button class="btn quiet" name="only" value="thoughts">${tr("Send only my thoughts")}</button>${w.links.map(link)}</div></form>`;
 }
@@ -133,7 +140,7 @@ function quiet(r, t, asked, room) {
   const facts = [...(label && d.answer ? [[tr("Your answer"), label]] : []), ...(d.note ? [[tr("Note"), d.note]] : []), ...w.facts];
   return html`<details class="fy did k-decision" name="for-you" id="${`fy-${r.id}`}"${asked === r.id ? raw(" open") : ""}><summary><span class="who">${w.who}</span><span class="q">${w.q}${w.sub ? html`<small>${w.sub}</small>` : ""}</span>
 <span class="fyt">${label ? html`<b class="said">${label}</b>` : ""}<span class="${`res is-${d.now}`}">${tr(STATE[d.now])}</span>${undo ? html`<button class="undo" form="${`undo-${d.id}`}">${tr("Undo")}</button>` : ""}</span></summary>
-<div class="fyb">${d.now === "expired" ? html`<p class="lv">${tr("No session took your answer within a day, so it does not count any more.")}</p>` : ""}${factList(facts)}${d.answer_text && label ? html`<p class="lbl">${tr("The exact text")}</p><blockquote class="exact">${d.answer_text}</blockquote>` : ""}${d.answer_version === d.version ? thoughts(d.answer_note) : ""}${d.reply ? exchange(d, t) : ""}
+<div class="fyb">${d.now === "expired" ? html`<p class="lv">${tr("No session took your answer within a day, so it does not count any more.")}</p>` : ""}${factList(facts)}${d.answer_text && label ? html`<p class="lbl">${tr("The exact text")}</p>${sentWords(d)}` : ""}${d.answer_version === d.version ? thoughts(d.answer_note) : ""}${d.reply ? exchange(d, t) : ""}
 ${undo ? html`<form method="post" action="${`/board/control-room/decisions/${d.id}/undo`}" id="${`undo-${d.id}`}"></form>` : ""}${w.links.length ? html`<div class="fya">${w.links.map(link)}</div>` : ""}</div></details>`;
 }
 function row(r, t, asked, room) {

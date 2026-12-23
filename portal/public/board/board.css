@@ -1396,6 +1396,13 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .dec { margin: 0; }
 .dec > label { display: block; margin: 0 0 6px; font-size: 13.5px; font-weight: 600; color: var(--text-soft); }
 .dec textarea { margin: 0 0 10px; max-width: 92ch; min-height: 0; }
+/* A reply of several messages: each box is one, with its buttons under it */
+.msgs { display: grid; gap: 8px; min-width: 0; max-width: 92ch; margin: 0 0 12px; }
+.msgs > .lbl { margin: 0; }
+.msg { min-width: 0; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--edge); background: var(--surface); }
+.msg label { display: block; margin: 0 0 6px; font-size: 12.5px; color: var(--text-dim); }
+.dec .msg textarea { display: block; margin: 0; background: var(--ground); }
+.msgb { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 4px -8px -4px; }
 /* Its answers: the suggested one is outlined, the picked one has the dot */
 .opts { display: grid; gap: 6px; min-width: 0; max-width: 92ch; margin: 0 0 12px; padding: 0; border: 0; }
 .opt { display: flex; align-items: flex-start; gap: 10px; color: var(--text); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); cursor: pointer; }
@@ -1432,8 +1439,8 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .fyb .lbl { margin: 0 0 6px; font-size: 13.5px; font-weight: 600; color: var(--text-soft); }
 .fyb .exact { max-width: 92ch; margin: 0 0 12px; }
 .fy .said { font-size: 14px; overflow-wrap: anywhere; }
-.fy .undo { min-height: 32px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13.5px; color: var(--text-soft); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.fy .undo:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 0; }
+.fy .undo, .msgb button { min-height: 32px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13.5px; color: var(--text-soft); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.fy .undo:focus-visible, .msgb button:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 0; }
 .fy .res { padding: 2px 9px; border-radius: 999px; background: var(--accent); border: 1px solid var(--accent-ink); font-size: 12.5px; font-weight: 600; color: var(--on-accent); }
 .fy .res:is(.is-answered, .is-noted, .is-work, .is-withdrawn) { background: none; border-color: var(--edge); color: var(--text-soft); }
 .fy .res.is-expired { background: none; border-color: var(--warning); color: var(--warning); }

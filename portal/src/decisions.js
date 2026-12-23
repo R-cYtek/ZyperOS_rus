@@ -9,7 +9,9 @@
 //    a grant, and answerPage and undoPage refuse a grant.
 // 2. An answer is for one exact thing: the form sends the version it showed,
 //    and a change of what is asked is a new version, so an older answer counts
-//    no more. A reply's answer keeps the exact text that was in the form.
+//    no more. A reply's answer keeps the exact text that was in the form. One
+//    that goes out as several messages has one box for each, and its answer is
+//    the list of them, in order, less the boxes left empty.
 //    The person may add their thoughts to an answer, or send only those: then
 //    there is no answer, nothing is approved, and no session can take it. The
 //    session reads them and asks again (a new version, always) or withdraws.
@@ -44,7 +46,7 @@ const HOUR = 3600000, DAY = 24 * HOUR;
 export const KINDS = ["reply", "approve", "choice", "board", "session"];
 export const RANK_WORDS = ["contributor", "line", "rest"];
 export const FACTS = ["changes", "breaks", "touches", "undo"];
-export const LIMITS = { who: 80, question: 200, fact: 600, more: 6, label: 40, answers: 4, answer: 40, to: 120, text: 10000, exchange: 20, message: 4000, name: 80, note: 300, why: 200, thoughts: 1000, url: 500, session: 80, open: 60, bytes: 60000 };
+export const LIMITS = { who: 80, question: 200, fact: 600, more: 6, label: 40, answers: 4, answer: 40, to: 120, text: 10000, messages: 10, exchange: 20, message: 4000, name: 80, note: 300, why: 200, thoughts: 1000, url: 500, session: 80, open: 60, bytes: 60000 };
 // An answer counts for a day. Its row says that it expired for one more, then
 // it leaves the page
 export const EXPIRES_MS = DAY;
@@ -59,6 +61,7 @@ const UNSEEN = /(?![\n\t\u200d\ufe0f])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u034f\u115f\u116
 const code = c => "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
 // A browser sends a text field's lines with CR LF; they are kept as LF
 export const lines = s => String(s).replace(/\r\n?/g, "\n").trim();
+const length = list => list.reduce((n, m) => n + m.length, 0);
 const isUrl = s => { try { return new URL(s).protocol === "https:"; } catch { return false; } };
 
 // Another person's words, with what does not show as its code
@@ -111,11 +114,16 @@ function checked(a, t) {
   if (a.level !== 3 && !why) no("Give why: one line that says why you suggest the first answer.");
   let reply = null;
   if (a.kind === "reply") {
-    const r = known(object(a.reply == null ? no("Give reply: to, url and text.") : a.reply, "reply"), ["to", "url", "text", "exchange"], "reply");
+    const r = known(object(a.reply == null ? no("Give reply: to, url and text.") : a.reply, "reply"), ["to", "url", "text", "messages", "exchange"], "reply");
     if (a.level !== 1) no("A reply is level 1.");
+    if (r.text != null && r.messages != null) no("Give reply.text or reply.messages, not both: messages for a place where each is sent alone, text for one text.");
+    const many = r.messages;
+    if (many != null && (!Array.isArray(many) || !many.length || many.length > LIMITS.messages)) no(`reply.messages is a list of 1 to ${LIMITS.messages} texts.`);
+    const said = many == null ? { text: text(r.text, "reply.text", LIMITS.text, { need: true, many: true }) } : { messages: many.map((m, i) => text(m, `reply.messages ${i + 1}`, LIMITS.text, { need: true, many: true })) };
+    if (said.messages && length(said.messages) > LIMITS.text) no(`reply.messages are at most ${LIMITS.text} characters together.`);
     const x = r.exchange == null ? [] : r.exchange;
     if (!Array.isArray(x) || x.length > LIMITS.exchange) no(`reply.exchange is a list of at most ${LIMITS.exchange} messages.`);
-    reply = { to: text(r.to, "reply.to", LIMITS.to, { need: true }), text: text(r.text, "reply.text", LIMITS.text, { need: true, many: true }),
+    reply = { to: text(r.to, "reply.to", LIMITS.to, { need: true }), ...said,
       // Others' words: kept as they are, and the page shows what does not show
       exchange: x.map((m, i) => {
         known(object(m, `Message ${i + 1}`), ["name", "at", "text", "me"], "A message");
@@ -134,10 +142,10 @@ function checked(a, t) {
   return d;
 }
 // What an answer is an answer to. The order of the lane is no part of it
-const asked = d => JSON.stringify([d.kind, d.level, d.who, d.question, FACTS.map(k => d.facts[k] || ""), (d.facts.more || []).map(m => [m.label, m.value]), d.answers.map(x => [x.key, x.label]), d.why, d.reply && [d.reply.to, d.reply.text, d.reply.exchange.map(m => [m.name, m.at, m.text, m.me])], d.url]);
+const asked = d => JSON.stringify([d.kind, d.level, d.who, d.question, FACTS.map(k => d.facts[k] || ""), (d.facts.more || []).map(m => [m.label, m.value]), d.answers.map(x => [x.key, x.label]), d.why, d.reply && [d.reply.to, d.reply.messages || d.reply.text, d.reply.exchange.map(m => [m.name, m.at, m.text, m.me])], d.url]);
 const caught = async f => { try { return await f(); } catch (e) { if (e instanceof Refused) return { error: e.message }; throw e; } };
 
-const read = r => (r ? { ...r, facts: JSON.parse(r.facts), answers: JSON.parse(r.answers), reply: r.reply ? JSON.parse(r.reply) : null } : null);
+const read = r => (r ? { ...r, facts: JSON.parse(r.facts), answers: JSON.parse(r.answers), reply: r.reply ? JSON.parse(r.reply) : null, answer_messages: r.answer_messages ? JSON.parse(r.answer_messages) : null } : null);
 // The state now: an answer that no session took within a day has expired, and
 // one that is only the person's thoughts is "noted"
 export const stateOf = (d, t) => (d.state !== "answered" ? d.state : t - d.answered_at > EXPIRES_MS ? "expired" : d.answer ? "answered" : "noted");
@@ -164,7 +172,7 @@ const live = (db, personId) => db.prepare("SELECT * FROM decisions WHERE person_
 // The answer as its session sees it, when one counts, and the person's
 // thoughts. note is the session's own word on its progress, so these have
 // another name
-const answerOf = (d, t) => (!["answered", "noted", "work", "done"].includes(stateOf(d, t)) ? {} : { ...(d.answer_note ? { maintainer_note: d.answer_note } : {}), ...(d.answer ? { answer: { key: d.answer, label: (d.answers.find(x => x.key === d.answer) || {}).label || d.answer, ...(d.reply ? { text: d.answer_text, edited: d.answer_text !== d.reply.text } : {}), version: d.answer_version, at: iso(d.answered_at) } } : {}) });
+const answerOf = (d, t) => (!["answered", "noted", "work", "done"].includes(stateOf(d, t)) ? {} : { ...(d.answer_note ? { maintainer_note: d.answer_note } : {}), ...(d.answer ? { answer: { key: d.answer, label: (d.answers.find(x => x.key === d.answer) || {}).label || d.answer, ...(!d.reply ? {} : d.reply.messages ? { messages: d.answer_messages, count: d.answer_messages.length, text: d.answer_text, edited: JSON.stringify(d.answer_messages) !== JSON.stringify(d.reply.messages) } : { text: d.answer_text, edited: d.answer_text !== d.reply.text }), version: d.answer_version, at: iso(d.answered_at) } } : {}) });
 const NEXT = {
   work: "It is taken. Go on only if you are the one that took it: another session may be acting on it now.",
   answered: 'Call decision_progress with state "in work" before you act, and act only on the answer that it returns: this one can still be taken back.',
@@ -205,7 +213,11 @@ export const revise = (env, person, tool, args, t = now()) => caught(async () =>
   if (!d) no(NONE);
   if (!["open", "answered"].includes(d.state)) no(d.state === "work" ? "Its answer is in work. Ask a new one." : "It is closed. Ask a new one.");
   const { id, ...given } = args, before = { session: d.session, kind: d.kind, level: d.level, rank: RANK_WORDS[d.rank], who: d.who, since: iso(d.since), question: d.question, facts: d.facts, answers: d.answers, why: d.why, ...(d.reply ? { reply: { ...d.reply, url: d.url || undefined, exchange: d.reply.exchange.map(m => ({ ...m, at: m.at === null ? undefined : iso(m.at) })) } } : { url: d.url || undefined }) };
-  if (given.reply && d.reply) given.reply = { ...before.reply, ...object(given.reply, "reply") };
+  if (given.reply && d.reply) {
+    // One text or several messages are one field: the one given takes the other's place
+    const { text: one, messages: many, ...rest } = before.reply, now = object(given.reply, "reply");
+    given.reply = { ...rest, ...(now.text == null && now.messages == null ? many ? { messages: many } : { text: one } : {}), ...now };
+  }
   const n = checked({ ...before, ...given }, t), fresh = asked(n) !== asked(d) || ["expired", "noted"].includes(stateOf(d, t));
   const got = await change(db, db.prepare(`UPDATE decisions SET session = ?, kind = ?, level = ?, rank = ?, who = ?, since = ?, question = ?, facts = ?, answers = ?, why = ?, reply = ?, url = ?${fresh ? ", version = version + 1, state = 'open', changed_at = ?, closed_at = NULL" : ""}
     WHERE id = ? AND version = ? AND state IN ('open', 'answered') RETURNING *`).bind(n.session, n.kind, n.level, n.rank, n.who, n.since, n.question, JSON.stringify(n.facts), JSON.stringify(n.answers), n.why, n.reply && JSON.stringify(n.reply), n.url, ...(fresh ? [t] : []), d.id, d.version), d.id, "revise", tool.name, t);
@@ -265,14 +277,20 @@ export async function answerPage(req, env, id) {
   const thoughts = lines(f.get("thoughts") ?? "") || null;
   if (thoughts && thoughts.length > LIMITS.thoughts) return back(id, "not-long");
   if (only && !thoughts) return back(id, "not-thoughts");
-  let words = null;
+  let words = null, messages = null;
   if (d.reply && !only) {
-    words = lines(f.get("text") ?? "");
-    if (words.length > LIMITS.text) return back(id, "not-long");
+    if (d.reply.messages) {
+      // Its form always has a box: a post with none is not of what is asked
+      if (!f.has("message")) return back(id, "not-same");
+      messages = f.getAll("message").map(lines).filter(Boolean);
+      if (messages.length > LIMITS.messages) return back(id, "not-many");
+    }
+    words = messages ? messages.join("\n\n") : lines(f.get("text") ?? "");
+    if ((messages ? length(messages) : words.length) > LIMITS.text) return back(id, "not-long");
     // The first answer is the one that sends
     if (!words && key === d.answers[0].key) return back(id, "not-empty");
   }
-  const r = await change(db, db.prepare("UPDATE decisions SET state = 'answered', answer = ?, answer_text = ?, answer_note = ?, answer_version = version, answered_at = ?, note = NULL WHERE id = ? AND person_id = ? AND state = 'open' AND version = ? RETURNING *").bind(key, words, thoughts, t, id, p.id, version), id, "answer", "browser", t);
+  const r = await change(db, db.prepare("UPDATE decisions SET state = 'answered', answer = ?, answer_text = ?, answer_messages = ?, answer_note = ?, answer_version = version, answered_at = ?, note = NULL WHERE id = ? AND person_id = ? AND state = 'open' AND version = ? RETURNING *").bind(key, words, messages && JSON.stringify(messages), thoughts, t, id, p.id, version), id, "answer", "browser", t);
   return back(id, r ? "answered" : "not-same");
 }
 // Taken back, until its session took it

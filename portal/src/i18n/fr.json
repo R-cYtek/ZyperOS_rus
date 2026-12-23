@@ -1687,5 +1687,14 @@
  "Design is agreed. {name} works on it": "Conception validée. {name} s'en occupe",
  "Asks to work on an item": "Demandes de prise en charge",
  "Your request from {date} waits for a maintainer's approval.": "Votre demande du {date} attend l'accord d'un mainteneur.",
- "Asked to work on it. It waits for a maintainer's OK.": "Prise en charge demandée. Cela attend l'accord d'un mainteneur."
+ "Asked to work on it. It waits for a maintainer's OK.": "Prise en charge demandée. Cela attend l'accord d'un mainteneur.",
+ "Message {n} of {all}": "Message {n} sur {all}",
+ "Add a message": "Ajouter un message",
+ "Move up": "Monter",
+ "Move down": "Descendre",
+ "Add a message after message {n}": "Ajouter un message après le message {n}",
+ "Move up message {n}": "Monter le message {n}",
+ "Move down message {n}": "Descendre le message {n}",
+ "Remove message {n}": "Retirer le message {n}",
+ "At most 10 messages.": "10 messages au maximum."
 }

@@ -1631,5 +1631,14 @@
  "Design is agreed. {name} works on it": "设计已确定。{name} 开始处理",
  "Asks to work on an item": "申请认领",
  "Your request from {date} waits for a maintainer's approval.": "你 {date} 的申请正在等维护者批准。",
- "Asked to work on it. It waits for a maintainer's OK.": "已申请认领。正在等维护者同意。"
+ "Asked to work on it. It waits for a maintainer's OK.": "已申请认领。正在等维护者同意。",
+ "Message {n} of {all}": "第 {n} 条消息，共 {all} 条",
+ "Add a message": "添加消息",
+ "Move up": "上移",
+ "Move down": "下移",
+ "Add a message after message {n}": "在第 {n} 条消息后添加消息",
+ "Move up message {n}": "上移第 {n} 条消息",
+ "Move down message {n}": "下移第 {n} 条消息",
+ "Remove message {n}": "移除第 {n} 条消息",
+ "At most 10 messages.": "最多 10 条消息。"
 }

@@ -1631,5 +1631,14 @@
  "Design is agreed. {name} works on it": "デザインが決まり、{name} が対応を始めました",
  "Asks to work on an item": "担当の申し出",
  "Your request from {date} waits for a maintainer's approval.": "{date} の申し出は、メンテナーの承認を待っています。",
- "Asked to work on it. It waits for a maintainer's OK.": "担当を申し出ました。メンテナーの OK を待っています。"
+ "Asked to work on it. It waits for a maintainer's OK.": "担当を申し出ました。メンテナーの OK を待っています。",
+ "Message {n} of {all}": "メッセージ {n}/{all}",
+ "Add a message": "メッセージを追加",
+ "Move up": "上へ移動",
+ "Move down": "下へ移動",
+ "Add a message after message {n}": "メッセージ {n} の後にメッセージを追加",
+ "Move up message {n}": "メッセージ {n} を上へ移動",
+ "Move down message {n}": "メッセージ {n} を下へ移動",
+ "Remove message {n}": "メッセージ {n} を削除",
+ "At most 10 messages.": "メッセージは10件までです。"
 }
