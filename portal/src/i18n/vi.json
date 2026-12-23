@@ -380,7 +380,7 @@
  "Thank you": "Cảm ơn bạn",
  "Thank you. Really.": "Thật lòng cảm ơn bạn.",
  "The Board cannot use its database until {time}: it reached its limit for today.": "Board không dùng được cơ sở dữ liệu cho đến {time}: đã đạt giới hạn của hôm nay.",
- "The logs from your handheld are kept. The link you opened works again after {time}, for one hour.": "Nhật ký từ máy của bạn đã được giữ lại. Liên kết bạn vừa mở sẽ dùng lại được sau {time}, trong một giờ.",
+ "The logs from your handheld are kept for 2 days. The link you opened works again after {time}.": "Nhật ký từ máy của bạn được giữ lại trong 2 ngày. Liên kết bạn vừa mở sẽ dùng lại được sau {time}.",
  "The logs from your handheld wait one hour at most. After {time}, send them again with {report} on the handheld.": "Nhật ký từ máy của bạn chỉ được giữ tối đa một giờ. Sau {time}, hãy gửi lại bằng {report} trên máy.",
  "The role is beside your name on Discord now. Thank you!": "Vai trò đã nằm cạnh tên bạn trên Discord. Cảm ơn bạn!",
  "This page is not current: it is from {from}. The Board shows changes again after {time}.": "Trang này không phải bản mới nhất: đây là bản lúc {from}. Board sẽ hiện lại các thay đổi sau {time}.",

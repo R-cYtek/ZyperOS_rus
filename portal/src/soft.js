@@ -92,11 +92,11 @@ export async function softAnswer(req, env, t = Date.now()) {
       const line = html`<div class="notice last" role="status">${px("warn")}<div>${tr("This page is not current: it is from {from}. The Board shows changes again after {time}.", { from: timeTag(last.at), time })}</div></div>`;
       return new Response(last.text.replace(/<main class="[^"]*">/, m => m + line), { headers: { "content-type": "text/html; charset=utf-8", "content-language": lang, "cache-control": "no-store", "x-board": "1", "x-board-cache": "last" } });
     }
-    const ticket = ticketOf(req, url), held = ticket && await isHeld(env, ticket);
+    const ticket = ticketOf(req, url), held = ticket && await isHeld(env, ticket, until);
     return page({ title: tr("Not now"), status: 503, headers: head, board: false, body: html`<div class="lone">${zyper("tilt")}<h1>${tr("Not now")}</h1>
 <p class="sub">${tr("The Board cannot use its database until {time}: it reached its limit for today.", { time })}</p>
 <p>${req.method === "GET" ? tr("Nothing was lost. Open this page again after that.") : tr("What you just did was not saved: do it again after that. Nothing else was lost.")}</p>
-${!ticket ? "" : held ? html`<p><b>${tr("The logs from your handheld are kept. The link you opened works again after {time}, for one hour.", { time })}</b></p>`
+${!ticket ? "" : held ? html`<p><b>${tr("The logs from your handheld are kept for 2 days. The link you opened works again after {time}.", { time })}</b></p>`
       : html`<p><b>${tr("The logs from your handheld wait one hour at most. After {time}, send them again with {report} on the handheld.", { time, report: fw("report.row") })}</b></p>`}</div>` });
   });
 }

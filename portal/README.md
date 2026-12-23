@@ -249,11 +249,12 @@ any other error shows as one), and `src/soft.js` answers with no query:
   the webhooks, `*.json`), and the README's pictures stay the last ones drawn. What
   needs no database, such as the form for a new post, works.
 - **A handheld's logs** (`POST /board/tickets`): checked as always, kept in R2 under
-  their usual key with a marker, `held/<address, hashed>/<ticket>`, and answered with
-  a ticket. Five from one address and 100 in all; past that the answers are the usual
-  429 and 503. The timer puts them in the table once the database answers (`putHeld`
-  in `src/tickets.js`), and so does the first use of the code, so its hour starts
-  then. The marker goes only when the row is there.
+  their usual key with two markers, `held/<ticket>` and `heldby/<address, hashed>/<ticket>`,
+  and answered with a ticket. Five from one address and 100 in all; past that the
+  answers are the usual 429 and 503. The ticket gets its row when its link is opened
+  with the database back, or the report is sent with it (`takeHeld` in
+  `src/tickets.js`), so its usual hour starts then. What nobody came for in 48 hours
+  is removed by the timer, logs and markers (`dropHeld`).
 - **The timer** writes one row first (`settings.timer_at`) and ends when that is
   refused: a step that sends and then cannot write that it sent would send again each
   15 minutes.

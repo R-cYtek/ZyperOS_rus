@@ -67,52 +67,64 @@ export async function postTicket(req, env) {
 }
 
 // While the database refuses, a ticket is a small JSON object in R2,
-// held/<address, hashed>/<ticket>, beside its logs under their usual key. The
-// limits need no database then: one list of the prefix counts them.
-const HELD = "held/", HELD_IP = 5, HELD_MAX = 100;
-const heldKeys = async env => (await env.MEDIA.list({ prefix: HELD })).objects.map(o => o.key);
-const heldFor = (keys, ticket) => keys.filter(k => k.endsWith("/" + ticket));
-export const isHeld = async (env, ticket) => heldFor(await heldKeys(env), ticket).length > 0;
-// mine: 1 when this one's own marker is among them already
+// held/<ticket>, beside its logs under their usual key; heldby/<address,
+// hashed>/<ticket> counts an address's. So the limits need no database.
+// It gets its row when somebody opens its link (askTicket) or sends the report
+// with it, so its hour starts then, up to HELD_MS later: a player who comes
+// back the next morning is not too late.
+const HELD = "held/", BY = "heldby/", HELD_IP = 5, HELD_MAX = 100;
+export const HELD_MS = 48 * HOUR;
+const markersOf = m => [HELD + m.id, `${BY}${m.ip}/${m.id}`];
+const listed = async (env, prefix) => (await env.MEDIA.list({ prefix })).objects;
+const heldOf = async (env, ticket) => { const o = await env.MEDIA.get(HELD + ticket); return o ? o.json() : null; };
+// Kept now, and still at the time t
+export const isHeld = async (env, ticket, t) => { const m = await heldOf(env, ticket); return !!m && m.at + HELD_MS > t; };
+// mine: 1 when this one's own markers are among them already
 async function heldFull(env, ip, mine = 0) {
-  const keys = await heldKeys(env);
-  return keys.filter(k => k.startsWith(`${HELD}${ip}/`)).length >= HELD_IP + mine ? tooMany() : keys.length >= HELD_MAX + mine ? busy() : null;
+  if ((await listed(env, `${BY}${ip}/`)).length >= HELD_IP + mine) return tooMany();
+  return (await listed(env, HELD)).length >= HELD_MAX + mine ? busy() : null;
 }
-// The marker first, then the count: of logs sent at once, none passes a limit
+// The markers first, then the count: of logs sent at once, none passes a limit
 async function hold(env, m, bytes) {
-  const marker = `${HELD}${m.ip}/${m.id}`;
+  const [marker, by] = markersOf(m);
   await env.MEDIA.put(marker, JSON.stringify(m), { httpMetadata: { contentType: "application/json" } });
+  await env.MEDIA.put(by, "");
   const full = await heldFull(env, m.ip, 1);
-  if (full) { await env.MEDIA.delete(marker); return full; }
+  if (full) { await env.MEDIA.delete([marker, by]); return full; }
   try { await env.MEDIA.put(m.key, bytes, { httpMetadata: { contentType: "application/octet-stream" } }); }
-  catch { await env.MEDIA.delete(marker); return text(500, "The logs did not save. Try again."); }
+  catch { await env.MEDIA.delete([marker, by]); return text(500, "The logs did not save. Try again."); }
   return text(201, m.id);
 }
-// A link with a ticket asks the database first: when it refuses, the page that
-// says so comes now (src/soft.js), not after the report is written
-export const askTicket = async (env, ticket) => { if (TICKET.test(ticket || "")) await env.DB.prepare("SELECT 1 FROM tickets WHERE id = ?").bind(ticket).first(); };
-// The kept tickets into the table, on the timer; or one, when its code is used
-// before the timer came. The hour to use the code starts now, when it can be
-// used. A marker goes only once its row is there, so a run that failed is done
-// again by the next, and one done twice adds nothing. Logs are never removed
-// here. True when a row was there for one of them.
-export async function putHeld(env, ticket = null) {
-  const all = await heldKeys(env), keys = ticket ? heldFor(all, ticket) : all;
-  if (!keys.length) return false;
-  const read = async marker => {
-    const o = await env.MEDIA.get(marker), m = o && await o.json().catch(() => null);
-    if (m && TICKET.test(m.id) && typeof m.key === "string" && Number.isInteger(m.size) && typeof m.ip === "string") return { ...m, marker };
-    if (o) console.error("not a kept ticket:", marker);
-    return null;
-  };
-  const list = (await Promise.all(keys.map(read))).filter(Boolean);
-  // One statement for all of them: a run of the Worker may ask D1 only so many
-  await env.DB.prepare(`INSERT OR IGNORE INTO tickets (id, key, size, ip_hash, created_at)
-    SELECT value ->> 'id', value ->> 'key', value ->> 'size', value ->> 'ip', ?2 FROM json_each(?1)`).bind(JSON.stringify(list), now()).run();
-  const there = new Set((await env.DB.prepare("SELECT id FROM tickets WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(list.map(m => m.id))).all()).results.map(r => r.id));
-  const put = list.filter(m => there.has(m.id)).map(m => m.marker);
-  if (put.length) await env.MEDIA.delete(put);
-  return put.length > 0;
+const hasRow = async (env, ticket) => !!(await env.DB.prepare("SELECT 1 FROM tickets WHERE id = ?").bind(ticket).first());
+// A kept ticket's row, made now. Two at once make one, and the markers go only
+// when it is there. False when none is kept
+export async function takeHeld(env, ticket) {
+  const m = await heldOf(env, ticket);
+  if (!m || m.at + HELD_MS <= now()) return false;
+  await env.DB.prepare("INSERT OR IGNORE INTO tickets (id, key, size, ip_hash, created_at) VALUES (?, ?, ?, ?, ?)").bind(m.id, m.key, m.size, m.ip, now()).run();
+  if (!(await hasRow(env, ticket))) return false;
+  await env.MEDIA.delete(markersOf(m));
+  return true;
+}
+// A link with a ticket asks for its row first, and makes a kept one's. When the
+// database refuses, the page that says so (src/soft.js) comes now, not after
+// the report is written
+export async function askTicket(env, ticket) {
+  if (TICKET.test(ticket || "") && !(await hasRow(env, ticket))) await takeHeld(env, ticket);
+}
+// The timer: what nobody came for in HELD_MS goes, its logs before its markers,
+// so a run that failed is done again. With a row, the logs are the row's
+export async function dropHeld(env, t = now()) {
+  const old = async prefix => (await listed(env, prefix)).filter(o => o.uploaded.getTime() < t - HELD_MS).map(o => o.key);
+  for (const marker of await old(HELD)) {
+    const m = await heldOf(env, marker.slice(HELD.length));
+    if (!m) continue;
+    if (!(await hasRow(env, m.id))) await env.MEDIA.delete(m.key);
+    await env.MEDIA.delete(markersOf(m));
+  }
+  // An address's marker with no ticket's (a step that ended halfway)
+  const alone = await old(BY);
+  if (alone.length) await env.MEDIA.delete(alone);
 }
 
 async function readCapped(req) {
@@ -140,7 +152,7 @@ export async function claimTicket(env, ticket, requestId, person) {
   const personId = person.id;
   const take = () => env.DB.prepare("UPDATE tickets SET request_id = ? WHERE id = ? AND request_id IS NULL AND report_id IS NULL AND created_at > ? RETURNING key, size")
     .bind(requestId, ticket, now() - HOUR).first();
-  const row = await take() || (await putHeld(env, ticket) ? await take() : null);
+  const row = await take() || (await takeHeld(env, ticket) ? await take() : null);
   if (!row) return false;
   const undo = () => env.DB.prepare("UPDATE tickets SET request_id = NULL WHERE id = ?").bind(ticket).run();
   const o = await env.MEDIA.get(row.key);

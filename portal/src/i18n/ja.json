@@ -380,7 +380,7 @@
  "Thank you": "ありがとうございます",
  "Thank you. Really.": "本当にありがとうございます。",
  "The Board cannot use its database until {time}: it reached its limit for today.": "今日の上限に達したため、Board は {time} までデータベースを使えません。",
- "The logs from your handheld are kept. The link you opened works again after {time}, for one hour.": "本体のログは保管されています。開いたリンクは {time} を過ぎると、1時間だけまた使えます。",
+ "The logs from your handheld are kept for 2 days. The link you opened works again after {time}.": "本体のログは2日間保管されます。開いたリンクは {time} を過ぎるとまた使えます。",
  "The logs from your handheld wait one hour at most. After {time}, send them again with {report} on the handheld.": "本体のログが保管されるのは最長1時間です。{time} を過ぎたら、本体の「{report}」でもう一度送ってください。",
  "The role is beside your name on Discord now. Thank you!": "Discord の名前の横にロールが付きました。ありがとうございます！",
  "This page is not current: it is from {from}. The Board shows changes again after {time}.": "このページは最新ではありません。{from} 時点の内容です。{time} を過ぎると、Board に変更がまた表示されます。",

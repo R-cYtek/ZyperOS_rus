@@ -12,7 +12,7 @@ import { softAnswer, keepLast, CACHED, cacheSeconds, SAYS } from "./soft.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
 import { shortReport } from "./pages/new.js";
-import { postTicket, ticketsPreflight, putHeld, askTicket } from "./tickets.js";
+import { postTicket, ticketsPreflight, dropHeld, askTicket } from "./tickets.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage, emailOn } from "./auth/email.js";
 import { endSession, currentPerson, safeReturn } from "./auth/session.js";
 import { pickLang, langCookie, CODES, LANG_COOKIE, tr } from "./i18n.js";
@@ -338,8 +338,8 @@ const board = {
     // sent would send the same again at each tick
     try { await putSetting(env.DB, "timer_at", String(Date.now())); }
     catch (e) { console.error("timer", e.message); if (dbRefused(e)) return; }
-    // Handhelds' logs kept while the database refused (src/tickets.js)
-    await putHeld(env).catch(e => console.error("kept logs", e.message));
+    // Handhelds' logs kept while the database refused, that nobody came for (src/tickets.js)
+    await dropHeld(env).catch(e => console.error("kept logs", e.message));
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));

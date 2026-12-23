@@ -380,7 +380,7 @@
  "Thank you": "谢谢你",
  "Thank you. Really.": "真的谢谢你。",
  "The Board cannot use its database until {time}: it reached its limit for today.": "Board 在 {time} 之前无法使用数据库：今天的用量已达上限。",
- "The logs from your handheld are kept. The link you opened works again after {time}, for one hour.": "你掌机的日志已保留。你打开的链接在 {time} 之后可再次使用，有效一小时。",
+ "The logs from your handheld are kept for 2 days. The link you opened works again after {time}.": "你掌机的日志会保留 2 天。你打开的链接在 {time} 之后可再次使用。",
  "The logs from your handheld wait one hour at most. After {time}, send them again with {report} on the handheld.": "你掌机的日志最多保留一小时。{time} 之后，请在掌机上用“{report}”重新发送。",
  "The role is beside your name on Discord now. Thank you!": "身份组已显示在你的 Discord 名字旁边。谢谢你！",
  "This page is not current: it is from {from}. The Board shows changes again after {time}.": "此页面不是最新的：内容截至 {from}。{time} 之后，Board 会重新显示更新。",

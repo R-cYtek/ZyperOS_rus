@@ -8,7 +8,7 @@ import { wipe, call, signedIn, request } from "./helpers.js";
 import { toolToken, rpc } from "./oauth-helpers.js";
 import { tarGz } from "./fixtures.js";
 import { newMachine } from "../src/machines.js";
-import { putHeld } from "../src/tickets.js";
+import { takeHeld, dropHeld } from "../src/tickets.js";
 import { expireClaims } from "../src/claims.js";
 import { midnight } from "../src/soft.js";
 
@@ -26,7 +26,7 @@ const fresh = () => `?f=open&t=${Date.now()}${++n}`;
 const keys = async prefix => (await env.MEDIA.list({ prefix })).objects.map(o => o.key);
 beforeEach(async () => {
   await wipe();
-  for (const p of ["held/", "pages/", "t/", "readme/"]) { const k = await keys(p); if (k.length) await env.MEDIA.delete(k); }
+  for (const p of ["held/", "heldby/", "pages/", "t/", "readme/"]) { const k = await keys(p); if (k.length) await env.MEDIA.delete(k); }
 });
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
@@ -226,25 +226,58 @@ describe("a handheld's logs", () => {
   const tick = (e = {}) => worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 20, 0, 15) }, { ...env, ORIGIN: "https://zyperos.com", ...e }, { waitUntil() {} });
   const id = async r => (await r.text()).trim();
 
-  it("are kept, with the same answer, and reach the table once", async () => {
+  const rows = async () => (await env.DB.prepare("SELECT * FROM tickets").all()).results;
+  const HOUR = 3600000, link = t => `/board/r?h=pixel2&v=1.1.1&t=${t}`;
+
+  it("are kept, with the same answer, and get their row when the link is opened, a day later too", async () => {
     const r = await send(), t = await id(r);
     expect([r.status, r.headers.get("access-control-allow-origin")]).toEqual([201, "*"]);
     expect(t).toMatch(/^[a-z2-9]{10}$/);
-    const [marker] = await keys("held/"), m = await (await env.MEDIA.get(marker)).json();
-    expect(marker).toBe(`held/${m.ip}/${t}`);
-    expect([m.id, m.size > 0, Math.abs(m.at - Date.now()) < 5000]).toEqual([t, true, true]);
+    const m = await (await env.MEDIA.get(`held/${t}`)).json(), at = Date.now();
+    expect([await keys("held/"), await keys("heldby/")]).toEqual([[`held/${t}`], [`heldby/${m.ip}/${t}`]]);
+    expect([m.id, m.size > 0, Math.abs(m.at - at) < 5000]).toEqual([t, true, true]);
     expect(m.key).toMatch(new RegExp(`^t/${t}-`));
     expect((await env.MEDIA.head(m.key)).size).toBe(m.size);
-    expect(await one("SELECT 1 FROM tickets")).toBe(null);
-    // Still refused: the tick changes nothing
+    // The timer makes no row, refused or not
+    await tick({ DB: DOWN.DB }); await tick();
+    expect(await rows()).toEqual([]);
+    const [c, p] = await signedIn("sami");
+    vi.spyOn(Date, "now").mockReturnValue(at + 40 * HOUR);
+    const go = await call(link(t), { envOver: UP });
+    expect([go.status, go.headers.get("location")]).toEqual([302, expect.stringContaining(`t=${t}`)]);
+    expect(await rows()).toEqual([expect.objectContaining({ id: t, key: m.key, size: m.size, ip_hash: m.ip, created_at: at + 40 * HOUR, request_id: null })]);
+    expect([await keys("held/"), await keys("heldby/")]).toEqual([[], []]);
+    expect(await (await call(go.headers.get("location"), { cookie: c, envOver: UP })).text()).toContain("Your logs come with it");
+    // Opened again, nothing more; and the report takes them 50 minutes later
+    await call(link(t), { envOver: UP });
+    expect((await rows())[0].created_at).toBe(at + 40 * HOUR);
+    Date.now.mockReturnValue(at + 40 * HOUR + 50 * 60000);
+    expect((await call("/board/new", { method: "POST", cookie: c, envOver: UP, form: { kind: "bug", title: "Froze after sleep", handheld: "GKD Pixel 2", found_on: "1.1.1", t, confirm: "new" } })).status).toBe(303);
+    expect(await one("SELECT kind, name, person_id FROM media")).toEqual({ kind: "log", name: "zyperos-logs.tar.gz", person_id: p });
+  });
+  it("opened twice at once, the link makes one row", async () => {
+    const t = await id(await send());
+    expect((await Promise.all([1, 2, 3].map(() => call(link(t), { envOver: UP })))).map(r => r.status)).toEqual([302, 302, 302]);
+    expect((await rows()).map(r => r.id)).toEqual([t]);
+    expect([await keys("held/"), await keys("heldby/"), (await keys("t/")).length]).toEqual([[], [], 1]);
+  });
+  it("a ticket that was never kept makes nothing, and its link goes on", async () => {
+    expect((await call(link("abcdefghjk"), { envOver: UP })).status).toBe(302);
+    expect(await takeHeld(env, "abcdefghjk")).toBe(false);
+    expect(await rows()).toEqual([]);
+  });
+  it("nobody came for are removed after 48 hours, never before", async () => {
+    const t = await id(await send()), at = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(at + 47 * HOUR);
+    await tick();
+    expect([await keys("held/"), (await keys("heldby/")).length, (await keys("t/")).length]).toEqual([[`held/${t}`], 1, 1]);
+    Date.now.mockReturnValue(at + 49 * HOUR);
     await tick({ DB: DOWN.DB });
-    expect(await keys("held/")).toEqual([marker]);
-    const later = Date.now() + 5 * 3600000;
-    vi.spyOn(Date, "now").mockReturnValue(later);
+    expect((await keys("t/")).length).toBe(1);
+    await call(link(t), { envOver: UP });
+    expect(await rows()).toEqual([]);
     await tick(); await tick();
-    expect((await env.DB.prepare("SELECT * FROM tickets").all()).results).toEqual([expect.objectContaining({ id: t, key: m.key, size: m.size, ip_hash: m.ip, created_at: later, request_id: null })]);
-    expect(await keys("held/")).toEqual([]);
-    expect(await env.MEDIA.head(m.key)).not.toBe(null);
+    expect([await keys("held/"), await keys("heldby/"), await keys("t/")]).toEqual([[], [], []]);
   });
   it("are kept too when only the write is refused", async () => {
     expect((await send({ env: { ...UP, DB: refusing({ reads: false }) } })).status).toBe(201);
@@ -263,51 +296,52 @@ describe("a handheld's logs", () => {
     expect((await send({ ip: "198.51.100.9" })).status).toBe(201);
     const at = await Promise.all(Array.from({ length: 9 }, () => send({ ip: "192.0.2.44" })));
     expect(at.filter(x => x.status === 201).length).toBeLessThanOrEqual(5);
-    expect((await keys("held/")).length).toBe((await keys("t/")).length);
+    expect([(await keys("held/")).length, (await keys("heldby/")).length]).toEqual(Array(2).fill((await keys("t/")).length));
   });
   it("stop at 100 in all", async () => {
-    for (let i = 0; i < 100; i++) await env.MEDIA.put(`held/ip${i}/aaaaaaaa${String(i).padStart(2, "2")}`, "{}");
+    for (let i = 0; i < 100; i++) await env.MEDIA.put(`held/${i}`, "{}");
     const r = await send();
     expect([r.status, await r.text()]).toEqual([503, "The Board is busy. Try again later.\n"]);
     expect([(await keys("held/")).length, (await keys("t/")).length]).toEqual([100, 0]);
   });
-  it("a run that could not write, or could not remove the marker, is done again and adds nothing", async () => {
-    const t = await id(await send()), [marker] = await keys("held/");
-    await expect(putHeld({ ...env, DB: refusing({ reads: false }) })).rejects.toThrow("daily row write limit");
-    expect(await keys("held/")).toEqual([marker]);
+  it("a try that could not write, or could not remove the markers, is done again and adds nothing", async () => {
+    const t = await id(await send());
+    await expect(takeHeld({ ...env, DB: refusing({ reads: false }) }, t)).rejects.toThrow("daily row write limit");
+    expect([await keys("held/"), await rows()]).toEqual([[`held/${t}`], []]);
     const stuck = { ...env, MEDIA: new Proxy(env.MEDIA, { get: (b, k) => (k === "delete" ? async () => { throw new Error("R2"); } : b[k].bind(b)) }) };
-    await expect(putHeld(stuck)).rejects.toThrow("R2");
-    const row = await one("SELECT * FROM tickets");
-    expect(row.id).toBe(t);
-    const used = await request({ status: "accepted" });
-    await env.DB.prepare("UPDATE tickets SET request_id = ?").bind(used).run();
-    await putHeld(env);
-    expect((await env.DB.prepare("SELECT * FROM tickets").all()).results).toEqual([{ ...row, request_id: used }]);
-    expect(await keys("held/")).toEqual([]);
+    await expect(takeHeld(stuck, t)).rejects.toThrow("R2");
+    const [row] = await rows();
+    await takeHeld(env, t);
+    expect([await rows(), await keys("held/"), await keys("heldby/")]).toEqual([[row], [], []]);
     expect(await env.MEDIA.head(row.key)).not.toBe(null);
   });
+  it("with a row are the row's: a marker left behind goes alone", async () => {
+    const t = await id(await send()), marker = await (await env.MEDIA.get(`held/${t}`)).text();
+    await takeHeld(env, t);
+    await env.MEDIA.put(`held/${t}`, marker);
+    await dropHeld(env, Date.now() + 49 * HOUR);
+    expect([await keys("held/"), (await keys("t/")).length, (await rows()).length]).toEqual([[], 1, 1]);
+  });
   it("are not removed by the daily clean-up while they wait, and have their hour after", async () => {
-    await send();
-    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 9 * 3600000);
+    const t = await id(await send());
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 9 * HOUR);
     await expireClaims(env, { waitUntil() {} });
-    expect([(await keys("held/")).length, (await keys("t/")).length]).toEqual([1, 1]);
-    await putHeld(env);
+    await takeHeld(env, t);
     await expireClaims(env, { waitUntil() {} });
     expect((await keys("t/")).length).toBe(1);
   });
-  it("the code's link says they are kept, and works again after, even before the timer came", async () => {
-    const t = await id(await send()), [c] = await signedIn("sami"), link = `/board/r?h=pixel2&v=1.1.1&t=${t}`;
-    for (const [path, cookie] of [[link], [link, c], [`/board/t?h=pixel2&v=1.1.2-rc.3&t=${t}`], [`/board/new?kind=bug&from=hh&t=${t}`, c], [`/board/signin/name?return=${encodeURIComponent(`/board/new?kind=bug&t=${t}`)}`, c]]) {
+  it("the code's link says they are kept, and works again after", async () => {
+    const t = await id(await send()), [c] = await signedIn("sami");
+    for (const [path, cookie] of [[link(t)], [link(t), c], [`/board/t?h=pixel2&v=1.1.2-rc.3&t=${t}`], [`/board/new?kind=bug&from=hh&t=${t}`, c], [`/board/signin/name?return=${encodeURIComponent(`/board/new?kind=bug&t=${t}`)}`, c]]) {
       const r = await call(path, { cookie, envOver: DOWN }), text = await r.text();
       expect(r.status, path).toBe(503);
-      expect(text, path).toMatch(/The logs from your handheld are kept\. The link you opened works again after <time [^>]+>\d+ \w+, 00:00 UTC/);
+      expect(text, path).toMatch(/The logs from your handheld are kept for 2 days\. The link you opened works again after <time [^>]+>\d+ \w+, 00:00 UTC/);
     }
     const sent = await call("/board/new", { method: "POST", cookie: c, form: { kind: "bug" }, headers: { Referer: `https://zyperos.com/board/new?kind=bug&t=${t}` }, envOver: DOWN });
-    expect(await sent.text()).toMatch(/was not saved.*are kept/s);
+    expect(await sent.text()).toMatch(/was not saved.*are kept for 2 days/s);
     // Sent before the database refused: its hour will have run out
     expect(await (await call("/board/r?h=pixel2&v=1.1.1&t=abcdefghjk", { envOver: DOWN })).text()).toContain("send them again with Report a Bug on the handheld");
-    // The next day, with no tick yet
-    expect((await call(link, { envOver: UP })).status).toBe(302);
+    // A form that was open already: the report takes them itself
     const r = await call("/board/new", { method: "POST", cookie: c, envOver: UP, form: { kind: "bug", title: "Froze after sleep", handheld: "GKD Pixel 2", found_on: "1.1.1", t, confirm: "new" } });
     expect(r.status).toBe(303);
     expect(await one("SELECT kind, name FROM media")).toEqual({ kind: "log", name: "zyperos-logs.tar.gz" });

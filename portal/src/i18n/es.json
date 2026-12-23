@@ -388,7 +388,7 @@
  "Thank you": "Gracias",
  "Thank you. Really.": "Gracias. De verdad.",
  "The Board cannot use its database until {time}: it reached its limit for today.": "El Board no puede usar su base de datos hasta el {time}: llegó a su límite de hoy.",
- "The logs from your handheld are kept. The link you opened works again after {time}, for one hour.": "Los registros de tu consola están guardados. El enlace que abriste volverá a funcionar después del {time}, durante una hora.",
+ "The logs from your handheld are kept for 2 days. The link you opened works again after {time}.": "Los registros de tu consola se guardan 2 días. El enlace que abriste volverá a funcionar después del {time}.",
  "The logs from your handheld wait one hour at most. After {time}, send them again with {report} on the handheld.": "Los registros de tu consola esperan una hora como máximo. Después del {time}, envíalos de nuevo con {report} en la consola.",
  "The role is beside your name on Discord now. Thank you!": "El rol ya está junto a tu nombre en Discord. ¡Gracias!",
  "This page is not current: it is from {from}. The Board shows changes again after {time}.": "Esta página no está al día: es del {from}. El Board volverá a mostrar los cambios después del {time}.",

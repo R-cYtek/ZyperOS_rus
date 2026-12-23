@@ -10,7 +10,7 @@ import { currentPerson, randomToken } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
 import { HANDHELD_IDS } from "./gen/devices.js";
 import { BOARD_IDS } from "./gen/boards.js";
-import { TICKET, putHeld, askTicket } from "./tickets.js";
+import { TICKET, takeHeld, askTicket } from "./tickets.js";
 import { handhelds, cutTitle, similar, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
 import { award, release, giveToy, takeBack } from "./bones.js";
 import { zyper } from "./pages/zyper.js";
@@ -113,7 +113,7 @@ async function claimForReport(env, ctx, ticket, rep) {
   const take = () => env.DB.prepare(`UPDATE tickets SET report_id = ? WHERE id = ? AND request_id IS NULL AND report_id IS NULL AND created_at > ?
       AND (SELECT COUNT(*) FROM reports WHERE person_id = ? AND logs_at > ?) < ? RETURNING key, size`)
     .bind(rep.id, ticket, now() - HOUR, rep.person_id, now() - 24 * HOUR, LOGS_A_DAY).first();
-  const row = await take() || (await putHeld(env, ticket) ? await take() : null);
+  const row = await take() || (await takeHeld(env, ticket) ? await take() : null);
   if (!row) return false;
   const o = await env.MEDIA.get(row.key);
   if (!o) { await env.DB.prepare("UPDATE tickets SET report_id = NULL WHERE id = ?").bind(ticket).run(); return false; }
