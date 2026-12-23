@@ -1,4 +1,5 @@
 {
+ "ZyperOS. Custom firmware for retro handhelds. Free and open source.": "ZyperOS. Firmware personalizado para consolas portátiles retro. Gratis y de código abierto.",
   "Support ZyperOS | Leave a tip": "Apoya ZyperOS | Aporta lo que quieras",
   "ZyperOS is free. If it made your handheld more fun, you can leave a tip, once or each month. See what it takes, and meet Zyper, the dog behind the name.": "ZyperOS es gratis. Si hizo tu consola más divertida, puedes apoyarlo, una vez o cada mes. Conoce también a Zyper, el perro detrás del nombre.",
   "ZyperOS is free. Enjoy it.": "ZyperOS es gratis. Disfrútalo.",
@@ -32,9 +33,10 @@
   "R$ 30": "R$ 30",
   "R$ 50": "R$ 50",
   "Pay in": "Pagar en",
-  "USD": "USD",
-  "EUR": "EUR",
-  "BRL, Pix": "BRL, Pix",
+  "$ USD": "$ USD",
+  "€ EUR": "€ EUR",
+  "R$ BRL": "R$ BRL",
+  "Pix": "Pix",
   "Everyone gets the same ZyperOS, with or without a tip.": "ZyperOS es el mismo para todos, aportes o no.",
   "Tips help pay for what ZyperOS takes. The list is on this page. This is a tip, not a charitable donation. Stripe handles the payment for Caramanico, my business in Italy.": "Tu aporte ayuda a pagar lo que cuesta ZyperOS. La lista está en esta página. Es un apoyo a mi trabajo, no una donación benéfica. Stripe procesa el pago para Caramanico, mi empresa en Italia.",
   "Already give each month?": "¿Ya aportas cada mes?",
@@ -99,5 +101,8 @@
   "yesterday": "ayer",
   "each month": "cada mes",
   "Close": "Cerrar",
-  "Menu": "Menú"
+  "Menu": "Menú",
+  "Your tip arrived. Show your name?": "Tu aporte llegó. ¿Mostramos tu nombre?",
+  "Anonymous": "Anónimo",
+  "{count} tips so far.": "{count} aportes hasta ahora."
 }
