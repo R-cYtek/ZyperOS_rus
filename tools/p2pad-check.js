@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The play page's pad with no browser: make check-p2pad.
+ *
+ *     node tools/p2pad-check.js
+ *
+ * res/web/play/pad.js is plain functions, points in and buttons out, so
+ * every rule of where a thumb may land is held here, on a phone held
+ * upright (320x568, 375x667, 430x932) and on its side (568x320, 667x375,
+ * 932x430), each with and without a notch's safe area (the 568 wide
+ * phone on its side has none):
+ *
+ *   - the pad's parts are on the screen, inside the safe area, clear of
+ *     the picture and of each other, and no smaller than a thumb's 48 px
+ *   - 5 px beside A, under B and beside the d-pad is that button, where
+ *     the page before held a touch only inside a button's drawn box
+ *   - each arrow and two corners of the d-pad are their directions
+ *   - between B and A is both; a thumb rolls from B to A and back with a
+ *     button held all the way
+ *   - two thumbs, a third finger, one lifted; a finger the system takes
+ *     away holds nothing after
+ *   - SELECT and START take a touch that starts on them, keep it wherever
+ *     it slides, and never take a finger that started on the pad
+ *   - a thumb far out to the left is Left, a little back is still Left,
+ *     and back by the d-pad's own way is Right: the middle came along
+ *   - a thumb that rests on the edge of two directions does not flicker
+ *   - no point of the two halves does nothing, but the d-pad's own middle
+ *   - a game with fewer buttons: no bit it has not got is ever held, and a
+ *     part it has not got takes no finger
+ */
+'use strict';
+const path = require('path');
+const { BIT, DPAD, AB, layout, between, pad: makePad } = require(path.join(__dirname, '..', 'res', 'web', 'play', 'pad.js'));
+
+const NES = 0x01fd;
+const SIZES = [[320, 568], [375, 667], [430, 932], [568, 320], [667, 375], [932, 430]];
+const name = (m) => !m ? 'nothing' : Object.keys(BIT).filter((k) => m & BIT[k]).join('+');
+
+let fails = 0, cases = 0;
+function expect(what, got, want) {
+	cases++;
+	if (typeof want === 'function' ? want(got) : got === want) return;
+	fails++;
+	console.log('FAIL ' + what + ': ' + (typeof got === 'number' && typeof want !== 'function' ? name(got) + ', not ' + name(want) : String(got)));
+}
+
+function run(W, H, inset) {
+	const L = layout(W, H, { inset });
+	const tag = `${W}x${H}${inset ? ' notched' : ''}`;
+	const ins = Object.assign({ top: 0, right: 0, bottom: 0, left: 0 }, inset);
+	const pad = (has) => makePad(() => L, () => (has === undefined ? NES : has));
+	const d = L.dpad, a = L.a, b = L.b;
+	const arm = (vx, vy) => ({ x: d.cx + vx * d.d / 3, y: d.cy + vy * d.d / 3 });
+	const at = (c) => ({ x: c.cx, y: c.cy });
+	const middle = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+	const mid = { x: (a.cx + b.cx) / 2, y: (a.cy + b.cy) / 2 };
+	const right = W - ins.right, bottom = H - ins.bottom;
+
+	expect(tag + ' the d-pad is on the screen, under SELECT', 0, () =>
+		d.cx - d.d / 2 >= ins.left && d.cy + d.d / 2 <= bottom && d.cy - d.d / 2 >= L.top);
+	expect(tag + ' B and A are on the screen, under START', 0, () =>
+		a.cx + a.r <= right && a.cy - a.r >= L.top && b.cy + b.r <= bottom && b.cx - b.r >= L.mid);
+	expect(tag + ' the bar, SELECT and START are in the safe area', 0, () =>
+		L.bar.y >= ins.top && L.select.x >= ins.left && L.start.x + L.start.w <= right && L.select.y >= L.bar.y + L.bar.h);
+	expect(tag + ' B and A do not touch', 0, () => Math.hypot(a.cx - b.cx, a.cy - b.cy) >= 2 * a.r + 4);
+	expect(tag + ' a button is a thumb wide', 0, () => 2 * a.r >= 48 && d.d / 3 >= 48 && L.select.h >= 40);
+	expect(tag + ' the place for both is a thumb\'s tip wide', between(L), (n) => n >= 20 && n <= 2 * a.r);
+	expect(tag + ' the pad is clear of the picture', 0, () => L.side
+		? d.cx + d.d / 2 <= L.pic.x && b.cx - b.r >= L.pic.x + L.pic.w - 1
+		: d.cy - d.d / 2 >= L.pic.y + L.pic.h && L.select.y >= L.pic.y + L.pic.h);
+	expect(tag + ' the picture is 256 by 240', L.pic.w / L.pic.h, (r) => Math.abs(r - 256 / 240) < 0.01);
+
+	const off = (r) => r + 5;
+	for (const [vx, vy, where] of [[1, 0, 'right of'], [0, -1, 'over'], [0.71, -0.71, 'up and right of']]) {
+		const p = pad();
+		p.down(1, { x: Math.min(right - 1, a.cx + vx * off(a.r)), y: a.cy + vy * off(a.r) });
+		expect(`${tag} 5 px ${where} A`, p.mask(), BIT.a);
+	}
+	{ const p = pad(); p.down(1, { x: b.cx, y: Math.min(bottom - 1, b.cy + off(b.r)) }); expect(tag + ' 5 px under B', p.mask(), BIT.b); }
+	{ const p = pad(); p.down(1, { x: Math.max(ins.left, d.cx - off(d.d / 2)), y: d.cy }); expect(tag + ' 5 px left of the d-pad', p.mask(), BIT.left); }
+	{ const p = pad(); p.down(1, { x: d.cx, y: Math.min(bottom - 1, d.cy + off(d.d / 2)) }); expect(tag + ' 5 px under the d-pad', p.mask(), BIT.down); }
+
+	for (const [vx, vy, want] of [[0, -1, BIT.up], [0, 1, BIT.down], [-1, 0, BIT.left], [1, 0, BIT.right],
+		[1, -1, BIT.up | BIT.right], [-1, 1, BIT.down | BIT.left]]) {
+		const p = pad();
+		p.down(1, arm(vx, vy));
+		expect(`${tag} the d-pad's ${name(want)}`, p.mask(), want);
+	}
+	{ const p = pad(); p.down(1, at(d)); expect(tag + ' the d-pad\'s own middle', p.mask(), 0); }
+
+	{ const p = pad(); p.down(1, mid); expect(tag + ' between B and A', p.mask(), AB); }
+	{
+		const p = pad();
+		p.down(1, at(b));
+		expect(tag + ' a roll starts on B', p.mask(), BIT.b);
+		let gap = 0, both = 0;
+		for (let i = 1; i <= 20; i++) {
+			p.move(1, { x: b.cx + (a.cx - b.cx) * i / 20, y: b.cy + (a.cy - b.cy) * i / 20 });
+			if (!p.mask()) gap++;
+			if (p.mask() === AB) both++;
+		}
+		expect(tag + ' a roll ends on A', p.mask(), BIT.a);
+		expect(tag + ' a roll holds a button all the way', gap, 0);
+		expect(tag + ' a roll passes both', both, (n) => n >= 1);
+		p.move(1, at(b));
+		expect(tag + ' a roll back ends on B', p.mask(), BIT.b);
+	}
+
+	{
+		const p = pad();
+		p.down(1, arm(1, 0));
+		p.down(2, at(a));
+		expect(tag + ' two thumbs', p.mask(), BIT.right | BIT.a);
+		p.down(3, at(b));
+		expect(tag + ' a third finger', p.mask(), BIT.right | AB);
+		p.up(2);
+		expect(tag + ' one lifted', p.mask(), BIT.right | BIT.b);
+		p.up(1);
+		p.up(3);
+		expect(tag + ' a lost touch holds nothing', p.mask(), 0);
+		expect(tag + ' a lift of a finger that is not there', p.up(9), false);
+		expect(tag + ' a move of a finger that is not there', p.move(9, mid), null);
+		p.down(1, at(a));
+		p.down(2, arm(0, 1));
+		p.clear();
+		expect(tag + ' the page let go', p.mask(), 0);
+	}
+
+	{
+		const p = pad();
+		p.down(1, middle(L.select));
+		expect(tag + ' SELECT', p.mask(), BIT.select);
+		p.move(1, arm(0, -1));
+		expect(tag + ' SELECT, slid onto the d-pad', p.mask(), BIT.select);
+		const q = pad();
+		q.down(1, arm(0, -1));
+		q.move(1, middle(L.select));
+		expect(tag + ' the d-pad\'s thumb slid onto SELECT', q.mask() & (BIT.select | BIT.start), 0);
+		const r = pad();
+		r.down(1, at(a));
+		r.move(1, middle(L.start));
+		expect(tag + ' A\'s thumb slid onto START', r.mask() & (BIT.select | BIT.start), 0);
+		const s = pad();
+		s.down(1, middle(L.start));
+		expect(tag + ' START', s.mask(), BIT.start);
+		const t = pad();
+		t.down(1, { x: L.mid, y: L.bar.y + L.bar.h / 2 });
+		expect(tag + ' a touch on the bar', t.mask(), 0);
+	}
+
+	{
+		const p = pad(), x0 = Math.max(ins.left + 2, d.cx - d.d * 0.5 - 30);
+		p.down(1, { x: x0, y: d.cy + 3 });
+		expect(tag + ' far left of the d-pad', p.mask(), BIT.left);
+		p.move(1, { x: x0 + d.d * 0.2, y: d.cy + 3 });
+		expect(tag + ' a little back is still Left', p.mask(), BIT.left);
+		p.move(1, { x: x0 + d.d * 0.62, y: d.cy + 3 });
+		expect(tag + ' back by the d-pad\'s own way is Right', p.mask(), BIT.right);
+		const far = Math.hypot(p.fingers.get(1).c.x - d.cx, p.fingers.get(1).c.y - d.cy);
+		expect(tag + ' the middle came along', far, (n) => n > 10);
+		const fresh = pad();
+		fresh.down(2, arm(1, 0));
+		expect(tag + ' the next finger starts from the drawn middle', fresh.fingers.get(2).c.x, d.cx);
+
+		const q = pad();
+		q.down(1, arm(1, 0));
+		let turns = 0, was = q.mask();
+		for (let i = 0; i < 40; i++) {
+			const t = (22.5 + (i % 2 ? 3 : -3)) * Math.PI / 180;
+			q.move(1, { x: d.cx + Math.cos(t) * d.d / 3, y: d.cy + Math.sin(t) * d.d / 3 });
+			if (q.mask() !== was) { turns++; was = q.mask(); }
+		}
+		expect(tag + ' turns on the edge of two directions', turns, (n) => n <= 1);
+		const r = pad();
+		r.down(1, at(a));
+		turns = 0;
+		was = r.mask();
+		for (let i = 0; i < 40; i++) {
+			const k = 0.5 + (between(L) / Math.hypot(a.cx - b.cx, a.cy - b.cy)) / 2 + (i % 2 ? 0.02 : -0.02);
+			r.move(1, { x: b.cx + (a.cx - b.cx) * k, y: b.cy + (a.cy - b.cy) * k });
+			if (r.mask() !== was) { turns++; was = r.mask(); }
+		}
+		expect(tag + ' turns on the edge of A and both', turns, (n) => n <= 1);
+	}
+
+	{
+		let dead = 0, n = 0;
+		const still = Math.max(12, d.d * 0.09) + 1;
+		for (let y = L.top + 1; y < H; y += 6) for (let x = 1; x < W; x += 6) {
+			const pill = (r) => x >= r.x - 4 && x < r.x + r.w + 4 && y >= r.y - 4 && y < r.y + r.h + 4;
+			if (pill(L.select) || pill(L.start)) continue;
+			if (Math.hypot(x - d.cx, y - d.cy) < still) continue;
+			const p = pad();
+			p.down(1, { x, y });
+			n++;
+			if (!p.mask()) dead++;
+		}
+		expect(`${tag} points of the halves that do nothing, of ${n}`, dead, 0);
+	}
+
+	/* A game with fewer buttons */
+	{
+		const noB = NES & ~BIT.b, p = pad(noB);
+		p.down(1, at(b));
+		expect(tag + ' B\'s place in a game with no B is A', p.mask(), BIT.a);
+		p.move(1, mid);
+		expect(tag + ' between them in a game with no B', p.mask(), BIT.a);
+		const noPad = AB | BIT.start, q = pad(noPad);
+		q.down(1, arm(1, 0));
+		expect(tag + ' the d-pad\'s place in a game with no d-pad', q.mask(), 0);
+		expect(tag + ' and it took no finger', q.fingers.get(1).place, null);
+		q.down(2, middle(L.select));
+		expect(tag + ' SELECT in a game with no SELECT', q.mask(), 0);
+		const lr = NES & ~(BIT.up | BIT.down), r = pad(lr);
+		r.down(1, arm(1, -1));
+		expect(tag + ' a corner in a game with no Up', r.mask(), BIT.right);
+	}
+
+	/* Picture off: the same pad, and no picture */
+	{
+		const P = layout(W, H, { inset, padonly: true });
+		expect(tag + ' Picture off has no picture', P.pic.w + P.pic.h, 0);
+		const p = makePad(() => P, () => NES);
+		p.down(1, { x: P.a.cx + P.a.r + 5 < right ? P.a.cx + P.a.r + 5 : right - 1, y: P.a.cy });
+		p.down(2, { x: P.dpad.cx, y: P.dpad.cy - P.dpad.d / 3 });
+		expect(tag + ' Picture off, beside A and Up', p.mask(), BIT.a | BIT.up);
+		expect(tag + ' Picture off keeps a thumb\'s buttons', 0, () => 2 * P.a.r >= 48 && P.dpad.d / 3 >= 48);
+	}
+}
+
+for (const [W, H] of SIZES) {
+	run(W, H);
+	/* A notch and a home bar, on the phones that have them (not the 568 wide one) */
+	if (W > H && W < 667) continue;
+	run(W, H, W > H ? { top: 0, right: 47, bottom: 21, left: 47 } : { top: 47, right: 0, bottom: 34, left: 0 });
+}
+if (DPAD !== 0xf0 || AB !== 0x101) { fails++; console.log('FAIL the bits are not the RetroPad\'s'); }
+console.log(`check-p2pad: ${cases} cases, ${fails} failed`);
+process.exit(fails ? 1 : 0);
