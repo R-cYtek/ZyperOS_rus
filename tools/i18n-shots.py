@@ -2348,14 +2348,23 @@ for _script, _pages in (("Star Farm.sh", 5), ("Lone Key.sh", 3), ("Odd Keys.sh",
 # MENU > Power Button on Hold (src/powerhold.h, DESIGN.md 11.47): its row,
 # the Controls pages that then say a hold (In a game, Anywhere, a port's In a
 # game) and the tutorial's POWER step, the setting on for each shot alone
-for _name, _shot in (("menu-power-hold", ("demo", "PS1", ["--menu-tab", "4", "--menu", "Power Button"])),
-                     ("controls-2-hold", ("demo", "PS1", ["--controls", "2"])),
+for _name, _shot in (("controls-2-hold", ("demo", "PS1", ["--controls", "2"])),
                      ("controls-5-hold", ("demo", "PS1", ["--controls", "5"])),
                      ("tour-power-hold", ("demo", "PS1", ["--tour", "power", "1800"])),
                      ("port-plain-0-hold", ("portdocs", "PRT", ["--screen", "games", "--gamecontrols", "0",
                                                                 "PRT"]))):
     EXTRA.setdefault(_name, _shot)
     SHOT_SETTINGS[_name] = {"power.button": "hold"}
+
+# MENU > System > Power Button's page (src/pwron.h, DESIGN.md 11.47): as it
+# opens on a new card, Turn On and Turn Off both Press, and with the longest
+# hold the handheld's power chip has (Hold 2 s on a TrimUI handheld, Hold
+# 0.5 s on the Pixel 2 and the R36S) and Turn Off on Hold. ZYPEROS_PWRON_REG
+# stands for the chip's register (0: every bit of it clear).
+PWRON_REGS = {"power-page": "0", "power-page-hold": "0"}
+EXTRA.setdefault("power-page", ("demo", "PS1", ["--look-page", "power", "0"]))
+EXTRA.setdefault("power-page-hold", ("demo", "PS1", ["--look-page", "power", "1"]))
+SHOT_SETTINGS["power-page-hold"] = {"power.on_ms": "2000", "power.button": "hold"}
 PORT_FOCUS["port-plain-0-hold"] = "Plain.sh"
 
 # Your PICO-8 (src/pico8.h, DESIGN.md 11.55), on a card of its own with the
@@ -2774,6 +2783,8 @@ def run_language(code, shots, binary, keep, theme="light", device="pixel2", firs
                 system = Path(tmp) / "system-cardslot"
                 system.write_text("has cardslot\n")
                 env["ZYPEROS_SYSTEM_FILE"] = str(system)
+            if name in PWRON_REGS:
+                env["ZYPEROS_PWRON_REG"] = PWRON_REGS[name]
             if name in BATTERY_DIRS:
                 bat = Path(tmp) / ("battery-" + name)
                 bat.mkdir(exist_ok=True)

@@ -23,6 +23,7 @@
  * board's screen it wears (plat_profile_panel). Both are 4:3, so the
  * canvas is the same on both. */
 #include "profile.h"
+#include "pwron_chips.h"
 #include "r46h_buttons.h"
 #include "r46h_input.h"
 #include "r46h_gpio.h"
@@ -93,6 +94,7 @@ extern const dev_default dev_coreopts_r36s[];
 	 * of others; the trees name no radio, so a USB adapter, as the R36S \
 	 * takes one (docs/devices/r36s.md, "The R46H") */ \
 	.wifi = DEV_WIFI_ADAPTER, \
+	.pwron = &PWRON_RK817, \
 	.thermal_zones = r46h_zones, \
 	.batt_empty_mv = 0, \
 	/* The port's 5 V: the R36S tree's vcc_host, its controller's \

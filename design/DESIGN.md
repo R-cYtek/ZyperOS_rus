@@ -7887,11 +7887,28 @@ shows the frames it changes in the before and after sheets it writes.
 should be required to shut down. My Pixel shuts down after a momentary press,
 which is too easy to do accidentally." My pick: a MENU setting.)*
 **Power Button** in MENU's System tab, over Auto Off, the first of the rows
-about the handheld going off: **Press**, the default on every card, POWER
-pressed saves the game and turns the handheld off, as it always has; **Hold**,
-POWER held for **hold-power**, one second (my pick, 2026-11-17; the
-charging screen's Hold (POWER) to start is the same second,
-11.25), with the pill of 11.6 filling while it is held. Two choices, so A switches it, as Left and Right do, heard as a ring.
+about the handheld going off. *(My pick, 2026-12-22, with Turn On below:
+the row opens a page of its own and says no value, as the page has two.)*
+A opens the page, headed Power Button, with two rows; Left and Right, or A,
+step each round, heard as a ring:
+
+- **Turn On**, how long POWER is held to start a handheld that is off. The
+  handheld's power chip waits for it and keeps the time, so the choices are
+  the chip's own, said as **Press** for its shortest (100 ms on the RK817,
+  128 ms on the AXP717) and **Hold 0.5 s**, **Hold 1 s**, **Hold 2 s** for
+  the others it has (the RK817: 500 ms alone). Press is the default on every
+  card: ZyperOS sets it at every start, for the next one, where the chips
+  came with 500 ms (the Pixel 2, the R36S) or one second (the Brick as TrimUI
+  left it). The longer ones are for a handheld that starts in a bag. A time
+  is in the chip as it is chosen; a battery run flat puts the chip's own
+  back for one start. Only where the handheld's chip has a time ZyperOS
+  reaches (src/pwron.h, the profile's `pwron`): elsewhere the page is Turn
+  Off alone.
+- **Turn Off**: **Press**, the default on every card, POWER pressed saves
+  the game and turns the handheld off, as it always has; **Hold**, POWER
+  held for **hold-power**, one second (my pick, 2026-11-17; the charging
+  screen's Hold (POWER) to start is the same second, 11.25), with the pill
+  of 11.6 filling while it is held.
 
 One rule wherever POWER is read (src/powerhold.h): every screen of the
 launcher, its watch over a game and over a program it waits for, and

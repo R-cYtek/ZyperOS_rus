@@ -1741,6 +1741,16 @@ static void shot_draw_look(app *a)
 		               menu_most_w(), MENU_ZYPEROS);
 		return;
 	}
+	/* --look-page power ROW: MENU > System > Power Button's page */
+	if (!strcmp(shot_look_page, "power")) {
+		menu_row pr[4];
+		const char *ph;
+		const int pn = power_page_rows(pr, 4, &ph);
+
+		menu_draw(a, ph, pr, pn, shot_look_row >= 0 && shot_look_row < pn ? shot_look_row : 0,
+		          menu_std_width(a), MENU_ZYPEROS);
+		return;
+	}
 	if (!strcmp(shot_look_page, "eq")) {
 		menu_row er[16];
 		const char *eh;
