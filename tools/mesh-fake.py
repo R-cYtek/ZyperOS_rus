@@ -10,7 +10,8 @@ What it does is in the token's first letter:
   x  joins, and at a refresh ends by itself.
 
 MESH_FAKE_LOG is a file it writes what it was given to: its arguments, then
-each line, with the token's letters after the first left out."""
+each line, with the token's letters after the first left out, and "heard" when
+what it prints goes anywhere."""
 import json
 import os
 import socket
@@ -43,6 +44,8 @@ def keep(token):
 
 
 log("args " + " ".join(sys.argv[1:]))
+if not os.path.samestat(os.fstat(1), os.stat(os.devnull)):
+    log("heard")
 s = socket.socket(socket.AF_UNIX)
 s.connect(args["--socket"])
 token = open(state).read() if os.path.exists(state) else ""

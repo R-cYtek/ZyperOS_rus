@@ -419,6 +419,7 @@ static void secrets(const char *said)
 
 	snprintf(cmd, sizeof cmd, "grep -Eq 'aaaaaaaa|bbbbbbbb|dddddddd|eeeeeeee|rrrrrrrr|xxxxxxxx|den-pc|100[.](88|101)' '%s' '%s'", log_path, said);
 	OK(system(cmd) != 0, "a token, a name or an address in a log");
+	OK(!logged("heard"), "what the program prints goes to the log");
 }
 
 int main(int argc, char **argv)

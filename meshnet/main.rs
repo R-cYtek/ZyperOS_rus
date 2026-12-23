@@ -5,6 +5,7 @@
 //!
 //! ZyperOS listens on PATH before it starts this program; the lines on it are
 //! proto.rs's. It prints nothing: a log would hold the player's devices.
+//! libtelio prints its tasks' names, and ZyperOS sends them nowhere.
 //! --api is a stand-in for Nord's service (tools/nord-fake.py).
 
 mod api;

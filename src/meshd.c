@@ -181,8 +181,10 @@ static void set_state(mesh_state s, mesh_why w)
 
 static void start(void)
 {
-	/* The tunnel's driver is a module on some kernels */
-	static const char SH[] = "[ -c /dev/net/tun ] || modprobe tun 2>/dev/null; exec \"$@\"";
+	/* The tunnel's driver is a module on some kernels. A service's library may
+	 * print each of its parts' names as they start: that is not for the log,
+	 * and its errors are. */
+	static const char SH[] = "[ -c /dev/net/tun ] || modprobe tun 2>/dev/null; exec \"$@\" >/dev/null";
 	const char *argv[5 + 16];
 	char dir[512], buf[700], path[128];
 	FILE *f;
