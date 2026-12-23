@@ -1363,7 +1363,7 @@ static void systems_draw(dl_view *v, dl_frame *f, unsigned now)
 		bool del = cur && (f->col == DLK_VIDEOS ? cur->vid_have > 0 : f->col == DLK_ACH ? cur->ach_ready > 0
 		                   : f->col == DLK_CHEATS ? cur->cht_have + cur->cht_none > 0 : false);
 		const char *K[4] = { "A", "X", "Y", "B" };
-		const char *W[4] = { T(S_DOWNLOADS_KEY_ON_OFF), T(S_MP4_HINT_MORE), T(S_DOWNLOADS_KEY_GAMES),
+		const char *W[4] = { T(S_DOWNLOADS_KEY_ON_OFF), T(S_GAMES_DETAILS), T(S_DOWNLOADS_KEY_GAMES),
 		                     T(S_DOWNLOADS_KEY_BACK) };
 
 		if (del) foot(v, &pf, K, W, 4);
