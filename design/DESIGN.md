@@ -8480,8 +8480,10 @@ the album or the song it asks about, a record or a note where a system's
 tile stands. Six counts and the time left are more than the line holds
 once the numbers are large: they go in **meta** a section apart then, and
 without the time where that is still too wide. Y stops it with the others.
-While it runs, MP4's own Album Art and Get Lyrics deny: the lane has their
-run. What arrives is MP4's - a cover on its shelf, a song's words on its
+While it runs, MP4's own Album Art and Get Lyrics deny, on its covers and on
+its lyrics alike: the lane has their run. A lane whose turn comes while one
+of the two is open starts no run of that kind under it: there is one run of
+each, and the one on the screen has it. What arrives is MP4's - a cover on its shelf, a song's words on its
 Lyrics page - and the run's wall stays the games'.
 
 **The hub.** A list in rows DS_LINE_MENU tall on the ground, the focus fill

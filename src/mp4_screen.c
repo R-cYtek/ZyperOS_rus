@@ -1219,7 +1219,23 @@ void xfer_after_write(const char *abs)
 int mp4_art_jobs(mp4art_job *jobs, int max) { return mp4art_jobs(jobs, max); }
 void mp4_art_landed(app *a, int al, const char *rg) { album_art_landed(a, al, rg); }
 
+static bool g_art_panel;
+
+bool mp4_art_panel(void)
+{
+	return g_art_panel;
+}
+
+static void album_art(app *a);
+
 void album_art_screen(app *a)
+{
+	g_art_panel = true;
+	album_art(a);
+	g_art_panel = false;
+}
+
+static void album_art(app *a)
 {
 	mp4art_job *jobs;
 	mp4art_status st;
