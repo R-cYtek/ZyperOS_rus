@@ -63,6 +63,7 @@ const ROUTES = [
   ["POST", /^\/board\/hooks\/stripe$/, (req, env) => tips.hook(req, env)],
   ["POST", /^\/board\/tips\/start$/, req => tips.start(req)],
   ["GET", /^\/board\/tips\/latest\.json$/, (req, env) => tips.latest(env)],
+  ["GET", /^\/board\/tips\/ask\.json$/, (req, env) => tips.waitingForAnswer(req, env)],
   ["GET", /^\/tips\/thanks$/, (req, env, ctx, m, url) => tips.thanksPage(req, env, url)],
   ["POST", /^\/tips\/thanks$/, (req, env) => tips.sendThanks(req, env)],
   ["GET", /^\/board\/tips\/role$/, (req, env) => tips.rolePage(req, env)],

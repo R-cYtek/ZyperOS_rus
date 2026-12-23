@@ -1257,6 +1257,19 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .tipform { display: grid; gap: 16px; }
 .tipchecks label { font-weight: 400; cursor: pointer; }
 .tipchecks input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent-ink); }
+/* One of three answers; the name's fields come with the first. A browser that knows no :has() shows them always */
+.tiphow { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tiphow legend { padding: 0; margin-bottom: 12px; font-size: 17px; font-weight: 600; color: var(--text); }
+.tiphow ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tiphow li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 12px; padding: 0 14px; border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--ground); }
+.tiphow li > input { margin-top: 15px; }
+.tiphow li > div { padding: 12px 0; }
+.tiphow li > div > label { display: block; font-size: 16px; font-weight: 600; color: var(--text); cursor: pointer; margin: -12px 0 -12px -46px; padding: 12px 0 12px 46px; }
+.tiphow li > input { position: relative; z-index: 1; }
+.tiphow li > div > .small { margin: 2px 0 0; }
+.tiphow li:has(> input:checked) { border-color: var(--accent-ink); }
+.tipname { display: grid; gap: 14px; margin-top: 14px; }
+.tiphow li:has(> input:not(:checked)) .tipname { display: none; }
 .tiprow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; }
 .tiprow > span { flex: 1 1 240px; }
 /* Zyper from the side: a strip of frames, a pixel for a cell, 4 a cell here */

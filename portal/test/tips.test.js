@@ -38,7 +38,8 @@ const rows = async () => (await env.DB.prepare("SELECT * FROM tips ORDER BY id")
 // A browser that opened Stripe from the tip page: its cookie and what went with the payment
 async function browser() {
   const r = await call("/board/tips/start", { method: "POST" });
-  return { set: r.headers.get("set-cookie"), cookie: r.headers.get("set-cookie").split(";")[0], ref: (await r.json()).ref };
+  const [set, ask] = r.headers.getSetCookie();
+  return { set, ask, cookie: set.split(";")[0], ref: (await r.json()).ref };
 }
 const discordPerson = async (name = "sami") => { const [c, id] = await signedIn(name); await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id) VALUES ('discord', ?, ?)").bind("D" + id, id).run(); return [c, id]; };
 const show = (n, o = {}) => env.DB.prepare("INSERT INTO tips (amount, currency, paid_at, name, words, state, day_known) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(o.amount || 500, o.currency || "usd", Date.UTC(2026, 11, n), o.name || "P" + n, o.words || null, o.state || "shown", o.day ?? 1).run();
@@ -125,7 +126,7 @@ describe("the thank-you page is the payer's alone", () => {
     const b = await browser(), other = await browser(), [c] = await discordPerson();
     await paid({ client_reference_id: b.ref });
     for (const cookie of [c, `${c}; ${other.cookie}`]) {
-      await call(T, { method: "POST", form: { name: "Thief", show: "1", role: "1" }, cookie });
+      await call(T, { method: "POST", form: { how: "name", name: "Thief", role: "1" }, cookie });
       expect((await call(ROLE, { cookie })).headers.get("location")).toBe(T);
     }
     expect((await rows())[0]).toMatchObject({ answered_at: null, name: null, person_id: null });
@@ -134,8 +135,8 @@ describe("the thank-you page is the payer's alone", () => {
   it("is answered once, and closes after two days and at a refund", async () => {
     const b = await browser();
     await paid({ client_reference_id: b.ref });
-    await call(T, { method: "POST", form: { name: "Ana", show: "1" }, cookie: b.cookie });
-    await call(T, { method: "POST", form: { name: "Bob", show: "1", role: "1" }, cookie: b.cookie });
+    await call(T, { method: "POST", form: { how: "name", name: "Ana" }, cookie: b.cookie });
+    await call(T, { method: "POST", form: { how: "name", name: "Bob", role: "1" }, cookie: b.cookie });
     expect((await rows())[0]).toMatchObject({ name: "Ana", state: "asked", want_role: 0 });
     const r = await call(T, { cookie: b.cookie });
     expect(r.headers.get("set-cookie")).toContain("zb_tip=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
@@ -160,28 +161,63 @@ describe("the thank-you page is the payer's alone", () => {
     expect((await call(T, { cookie: b.cookie })).headers.get("refresh")).toBe(`2; url=${T}?n=1`);
     expect((await call(T + "?n=8", { cookie: b.cookie })).headers.get("refresh")).toBeNull();
   });
-  it("stays private unless the person asks, with a name", async () => {
-    for (const [i, form] of [{ name: "Ana", words: "Hi" }, {}].entries()) {
-      const b = await browser();
-      await paid({ id: "cs_p" + i, client_reference_id: b.ref });
-      await call(T, { method: "POST", form, cookie: b.cookie });
+  it("asks how to show it: none picked before, and nothing is kept without a pick", async () => {
+    const b = await browser();
+    await paid({ client_reference_id: b.ref });
+    const first = await (await call(T, { cookie: b.cookie })).text();
+    expect([...first.matchAll(/<input type="radio"[^>]*name="how" value="(\w+)" required(>| checked>)/g)].map(m => [m[1], m[2]])).toEqual([["name", ">"], ["anonymous", ">"], ["private", ">"]]);
+    // The old form's answer, from a page opened before this one, is no pick
+    for (const form of [{}, { name: "Ana", show: "1" }, { how: "other" }]) {
+      const t = await (await call(T, { method: "POST", form, cookie: b.cookie })).text();
+      expect(t).toContain("Choose one of the three.");
+      if (form.name) expect(t).toContain('value="Ana"');
     }
-    for (const r of await rows()) expect(r).toMatchObject({ state: "private", name: null, words: null });
+    expect((await rows())[0]).toMatchObject({ answered_at: null, state: "private", name: null });
+  });
+  it("never drops a typed name without a word: the same answer twice is meant", async () => {
+    for (const how of ["private", "anonymous"]) {
+      const b = await browser(), id = "cs_" + how;
+      await paid({ id, client_reference_id: b.ref });
+      const row = async () => (await rows()).find(r => r.session_id === id);
+      const t = await (await call(T, { method: "POST", form: { how, name: "Ana <b>", role: "1" }, cookie: b.cookie })).text();
+      expect(t).toContain("You wrote &quot;Ana &lt;b&gt;&quot;.");
+      expect(t).toContain(`name="sure" value="${how}"`);
+      expect(t).toMatch(new RegExp(`value="${how}" required checked>`));
+      expect((await row()).answered_at).toBeNull();
+      // Another answer than the one asked about is asked about again
+      await call(T, { method: "POST", form: { how, name: "Ana", sure: how === "private" ? "anonymous" : "private" }, cookie: b.cookie });
+      expect((await row()).answered_at).toBeNull();
+      await call(T, { method: "POST", form: { how, name: "Ana", words: "Hi", sure: how }, cookie: b.cookie });
+      expect(await row()).toMatchObject({ name: null, words: null, state: how === "private" ? "private" : "shown", anonymous: how === "private" ? 0 : 1 });
+    }
+  });
+  it("keeps when the form first opened in the browser that paid, once", async () => {
+    const b = await browser(), other = await browser(), seen = async () => (await rows())[0].seen_at;
+    await paid({ client_reference_id: b.ref });
+    await call(T); await call(T, { cookie: other.cookie });
+    await call("/board/tips/ask.json", { cookie: b.cookie });
+    expect(await seen()).toBeNull();
+    await call(T, { cookie: b.cookie });
+    const at = await seen();
+    expect(at).toBeGreaterThan(0);
+    await env.DB.prepare("UPDATE tips SET seen_at = 5").run();
+    await call(T, { cookie: b.cookie });
+    expect(await seen()).toBe(5);
   });
 });
 
 it("asks for a name when there is none to show, and keeps what was typed", async () => {
   const b = await browser();
   await paid({ client_reference_id: b.ref });
-  const t = await (await call(T, { method: "POST", form: { name: " ", words: 'Hi "you" <b>', show: "1", role: "1" }, cookie: b.cookie })).text();
-  expect(t).toContain("Write a name to show your tip.");
+  const t = await (await call(T, { method: "POST", form: { how: "name", name: " ", words: 'Hi "you" <b>', role: "1" }, cookie: b.cookie })).text();
+  expect(t).toContain("Write a name, or choose Anonymous.");
   expect(t).toContain('value="Hi &quot;you&quot; &lt;b&gt;"');
-  expect(t).toMatch(/id="ts"[^>]* checked>[^]*id="tr"[^>]* checked>/);
+  expect(t).toMatch(/value="name" required checked>[^]*id="tr"[^>]* checked>/);
   expect((await rows())[0].answered_at).toBeNull();
 });
 
 describe("the role", () => {
-  const ask = async () => { const b = await browser(); await paid({ client_reference_id: b.ref }); await call(T, { method: "POST", form: { role: "1" }, cookie: b.cookie }); return b; };
+  const ask = async () => { const b = await browser(); await paid({ client_reference_id: b.ref }); await call(T, { method: "POST", form: { how: "private", role: "1" }, cookie: b.cookie }); return b; };
   it("asks for Discord first, then gives the role to one account only", async () => {
     const b = await ask();
     expect((await call(ROLE, { cookie: b.cookie })).headers.get("location")).toBe("/board/signin/discord?return=%2Fboard%2Ftips%2Frole");
@@ -228,7 +264,7 @@ describe("the role is made by the owner, and offered from then on", () => {
 });
 
 describe("the role's edges", () => {
-  const ask = async () => { const b = await browser(); await paid({ client_reference_id: b.ref }); await call(T, { method: "POST", form: { role: "1" }, cookie: b.cookie }); return b; };
+  const ask = async () => { const b = await browser(); await paid({ client_reference_id: b.ref }); await call(T, { method: "POST", form: { how: "private", role: "1" }, cookie: b.cookie }); return b; };
   it("keeps the claim when Discord does not answer, so no second account takes it", async () => {
     const b = await ask(), [c, id] = await discordPerson(), [c2] = await discordPerson("second");
     member = "down";
@@ -261,11 +297,69 @@ describe("the site's list", () => {
     await show(21, { state: "private", name: "Never" });
     expect(await get()).toEqual([]);
     await show(5, { currency: "brl", amount: 5000, words: "Valeu!", day: 0 });
-    expect((await get())[0]).toEqual({ name: "P5", words: "Valeu!", amount: 50, currency: "BRL", monthly: false, day: null });
+    expect((await get())[0]).toEqual({ name: "P5", anonymous: false, words: "Valeu!", amount: 50, currency: "BRL", monthly: false, day: null });
     for (let n = 6; n <= 14; n++) await show(n);
     const l = await get();
     expect(l).toHaveLength(10);
     expect(l[0]).toMatchObject({ name: "P14", day: "2026-12-14" });
+  });
+});
+
+describe("anonymous tips and the count", () => {
+  const get = async () => (await call("/board/tips/latest.json")).json();
+  const anon = async (id, how = "anonymous") => { const b = await browser(); await paid({ id, client_reference_id: b.ref }); await call(T, { method: "POST", form: { how }, cookie: b.cookie }); return b; };
+  it("shows an anonymous tip at once, the names first and three of the others at most", async () => {
+    for (let n = 1; n <= 3; n++) await show(n);
+    const b = await anon("cs_a");
+    expect(await (await call(T, { cookie: b.cookie })).text()).toContain("Your tip shows on the page as Anonymous.");
+    const l = (await get()).tips;
+    expect(l.map(t => t.name)).toEqual(["P3", "P2", "P1", null]);
+    expect(l[3]).toMatchObject({ anonymous: true, words: "", amount: 10, currency: "USD" });
+    for (let i = 0; i < 4; i++) await anon("cs_b" + i);
+    expect((await get()).tips.map(t => t.anonymous)).toEqual([false, false, false, true, true, true]);
+  });
+  it("never calls a private tip Anonymous", async () => {
+    for (let n = 1; n <= 4; n++) await show(n);
+    await anon("cs_p", "private");
+    await paid({ id: "cs_never" });
+    expect((await get()).tips.some(t => t.anonymous)).toBe(false);
+  });
+  it("counts every tip but the refunded, private ones too, and says it from ten on", async () => {
+    for (let n = 1; n <= 5; n++) await show(n);
+    for (let n = 1; n <= 4; n++) await show(n, { state: "private", name: null });
+    expect((await get()).count).toBeNull();
+    await paid({ id: "cs_10", payment_intent: "pi_10" });
+    expect((await get()).count).toBe(10);
+    await stripe("charge.refunded", { payment_intent: "pi_10", refunded: true });
+    expect((await get()).count).toBeNull();
+  });
+});
+
+describe("the note on the site", () => {
+  const ask = b => call("/board/tips/ask.json", { cookie: b.cookie }), gone = "zb_tip_ask=; Path=/; Secure; SameSite=Lax; Max-Age=0";
+  it("goes by a cookie that says nothing else, and only a paid tip with no answer asks", async () => {
+    const b = await browser(), other = await browser();
+    expect(b.ask).toBe("zb_tip_ask=1; Path=/; Secure; SameSite=Lax; Max-Age=172800");
+    let r = await ask(b);
+    expect(await r.json()).toEqual({ ask: false });
+    expect(r.headers.getSetCookie()).toEqual([]);
+    await paid({ client_reference_id: b.ref });
+    r = await ask(b);
+    expect(await r.json()).toEqual({ ask: true });
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(await (await ask(other)).json()).toEqual({ ask: false });
+    r = await call("/board/tips/ask.json");
+    expect(await r.json()).toEqual({ ask: false });
+    expect(r.headers.getSetCookie()).toEqual([gone]);
+  });
+  it("ends with the answer, and keeps the secret for the role", async () => {
+    const b = await browser();
+    await paid({ client_reference_id: b.ref });
+    await call(T, { method: "POST", form: { how: "private", role: "1" }, cookie: b.cookie });
+    let r = await ask(b);
+    expect(await r.json()).toEqual({ ask: false });
+    expect(r.headers.getSetCookie()).toEqual([gone]);
+    expect((await call(T, { cookie: b.cookie })).headers.getSetCookie()).toEqual([gone]);
   });
 });
 
@@ -301,6 +395,21 @@ describe("the site's list, kept for a minute", () => {
 });
 
 describe("the owner's page", () => {
+  it("counts the tips whose page opened and was answered, from when that is kept", async () => {
+    const [me] = await signedIn("tarik", { github: "tarikbc", maint: true }), read = async () => (await call("/board/inbox/tips", { cookie: me })).text();
+    await paid({ id: "cs_old" });
+    await env.DB.prepare("UPDATE tips SET seen_at = 0").run();
+    await show(1);
+    expect(await read()).toContain("No new tip from Stripe since the openings are counted.");
+    const a = await browser(), b = await browser();
+    await paid({ id: "cs_a", client_reference_id: a.ref }); await paid({ id: "cs_b", client_reference_id: b.ref }); await paid({ id: "cs_c" });
+    await call(T, { cookie: a.cookie }); await call(T, { cookie: b.cookie });
+    await call(T, { method: "POST", form: { how: "anonymous" }, cookie: a.cookie });
+    const t = await read();
+    expect(t).toContain("Of the last <b>3</b> tips from Stripe, <b>2</b> had the page opened and <b>1</b> answered it.");
+    expect(t).toContain("1 came without this site's cookie");
+    expect(t).toContain("<b>Anonymous</b> · $10");
+  });
   it("is his alone: not another maintainer's, not a visitor's", async () => {
     await show(1, { state: "asked", name: "Ana" });
     const [me] = await signedIn("tarik", { github: "tarikbc", maint: true }), [maint] = await signedIn("m", { github: "other", maint: true }), [fake] = await signedIn("x", { github: "tarikbc2" });

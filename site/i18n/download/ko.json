@@ -64,5 +64,6 @@
  "Checking the latest release…": "최신 릴리스를 확인하는 중…",
  "Could not check for a newer release. These buttons still download {version}.": "새 릴리스를 확인하지 못했어요. 이 버튼은 계속 {version}을 내려받아요.",
  "Close": "닫기",
- "Menu": "메뉴"
+ "Menu": "메뉴",
+ "Your tip arrived. Show your name?": "후원이 도착했습니다. 이름을 표시할까요?"
 }
