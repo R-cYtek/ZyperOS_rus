@@ -34,10 +34,21 @@
     writers = {};
   }
   const writer = id => writers[id] || { installer: true, closed: false, names: [] };
-  // On an Android phone, the card for it is the first one
+  // The visitor's own system comes first and stands out. A browser on Linux
+  // names the distribution only at times: with no name, both Linux cards come
+  // first and neither stands out. An iPhone, an iPad (which says it is a Mac,
+  // with a touch screen) or anything else has no card, so nothing moves
   const grid = panel.querySelector('.platform-grid');
-  const phone = grid?.querySelector('[data-download="android"]');
-  if (phone && /Android/.test(navigator.userAgent)) grid.prepend(phone);
+  const agent = navigator.userAgent;
+  const own = /Android/.test(agent) ? ['android']
+    : /Windows NT/.test(agent) ? ['windows']
+    : /Macintosh/.test(agent) && !(navigator.maxTouchPoints > 1) ? ['macos']
+    : /Fedora/.test(agent) ? ['rpm']
+    : /Ubuntu|Debian|Linux Mint/.test(agent) ? ['deb']
+    : /X11; .*Linux/.test(agent) ? ['deb', 'rpm'] : [];
+  const cards = own.map(key => grid?.querySelector(`[data-download="${key}"]`)).filter(Boolean);
+  if (cards.length) grid.prepend(...cards);
+  if (cards.length === 1) cards[0].classList.add('platform-own');
   let pending = false;
 
   function releaseFiles(release) {
