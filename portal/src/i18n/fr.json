@@ -29,7 +29,6 @@
  "A problem you found became bug #{id}": "Un problème que vous avez trouvé est devenu le bug #{id}",
  "A program on this computer. After Allow, you go back there.": "Un programme sur cet ordinateur. Après Autoriser, vous y retournez.",
  "A request can have 1 video.": "Une demande peut avoir 1 vidéo.",
- "A request can have 10 log files. Ask a developer if more are needed.": "Une demande peut avoir 10 fichiers journaux. Demandez à un développeur s'il en faut plus.",
  "A request can have 3 pictures.": "Une demande peut avoir 3 images.",
  "A restart or freeze": "Un redémarrage ou un blocage",
  "A secret toy": "Un jouet secret",
@@ -1555,5 +1554,17 @@
  "a step was refused": "une étape a été refusée",
  "a step was refused: {what}": "une étape a été refusée : {what}",
  "In main": "Dans main",
- "{built} of {total} built": "{built} sur {total} réalisés"
+ "{built} of {total} built": "{built} sur {total} réalisés",
+ "This file is empty: it holds only zero bytes. Save the log again and send that.": "Ce fichier est vide : il ne contient que des octets nuls. Enregistrez à nouveau le journal et envoyez-le.",
+ "This file is not plain text: it has zero bytes in it. Save it as text (UTF-8), or put it in a .zip.": "Ce fichier n'est pas du texte brut : il contient des octets nuls. Enregistrez-le en texte (UTF-8) ou mettez-le dans un .zip.",
+ "There is room for {n} more log files here. A .zip counts as one.": {
+  "one": "Il reste de la place pour {n} fichier journal ici. Un .zip compte pour un.",
+  "other": "Il reste de la place pour {n} fichiers journaux ici. Un .zip compte pour un."
+ },
+ "This item has no room for more log files. Write a comment, and ask a maintainer to ask you for your logs again: that makes room for {n} more.": "Cet élément n'a plus de place pour des fichiers journaux. Écrivez un commentaire et demandez à un mainteneur de vous redemander vos journaux : cela fait de la place pour {n} de plus.",
+ "This item has {max} log files, the most it can have. Write a comment, and a maintainer says where to send more.": "Cet élément a {max} fichiers journaux, le maximum possible. Écrivez un commentaire et un mainteneur vous dira où envoyer les autres.",
+ "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
+  "one": "Il reste de la place pour {n} fichier journal ici, et vous en avez choisi {picked}. Mettez-les dans un seul .zip : il compte pour un fichier.",
+  "other": "Il reste de la place pour {n} fichiers journaux ici, et vous en avez choisi {picked}. Mettez-les dans un seul .zip : il compte pour un fichier."
+ }
 }
