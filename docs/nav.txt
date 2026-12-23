@@ -27,6 +27,8 @@ fact Loader = U-Boot 2025.10
 book contributing "Contributing" "Contribute"
 group "Your first hour"
 page start-here tutorial docs/contributing/start-here.md
+fact The download = About 1 GB
+fact The first build = About a minute on a recent Mac
 fact You need = A Mac or a Linux computer
 fact A handheld = Not needed
 group "A change"

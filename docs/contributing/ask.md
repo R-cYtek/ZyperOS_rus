@@ -34,7 +34,7 @@ When you join, the Discord asks what brings you to ZyperOS. Answer "I write code
 
 ## What to put in a question
 
-A question with these in it gets an answer on the first reply:
+A question with these in it is easier to answer:
 
 - **What you want to do,** in one line, before the detail.
 - **The handheld,** and its board if that handheld has more than one.

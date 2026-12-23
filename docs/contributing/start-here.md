@@ -25,7 +25,7 @@ cd ZyperOS
 make desk
 ```
 
-The first run builds the launcher, Diatom and one NES core, and makes a sample card with a game on each system. Then a window opens: a GKD Pixel 2, drawn to its measures, with ZyperOS on its screen.
+The clone is about 1 GB. The first run builds the launcher, Diatom and one NES core, which takes about a minute on a recent Mac. It also makes a sample card: the names of a few games on each system, and one small game that runs. Then a window opens: a GKD Pixel 2, drawn to its measures, with ZyperOS on its screen.
 
 This is desk mode. It is the same code that runs on a handheld, built for your computer.
 
@@ -44,7 +44,9 @@ Your keyboard is the handheld's buttons. The keys go by their place on a US keyb
 | <kbd>Right Shift</kbd> | **SELECT** |
 | <kbd>Esc</kbd> or <kbd>M</kbd> | **MENU** |
 
-Open a system, start a game, and press **MENU** over it. The in-game menu is the handheld's own.
+Open the NES with **A**, go to ZyperOS Test, and press **A** again: the game starts. Press **MENU** over it. The in-game menu is the handheld's own.
+
+ZyperOS Test is the one game on the sample card that runs. The other games are names with nothing in their files, so that the lists look as they do on a full card. They do not start.
 
 ## 4. See it as another handheld
 
@@ -57,9 +59,11 @@ tools/desk --fresh             # a new sample card
 
 `--lang xx` is a language that does not exist: every string is longer and has marks around it. Use it to find a text that does not fit its place.
 
+A language stays on the sample card until you change it. `tools/desk --lang en` gives English back.
+
 ## 5. Change something
 
-Every word on a screen is in `res/strings/`, one time, in every language. Change the English line of one string there. Then run `make desk` again. Only what changed is built, so this build is short. The window opens with your word in it.
+Every word on a screen is in `res/strings/`, one time, in every language. Change the English line of one string there. Then run `make desk` again. Only what changed is built, so this build takes a few seconds. The window opens with your word in it.
 
 Put the line back when you have seen it. A real change of a string needs all of its languages.
 
