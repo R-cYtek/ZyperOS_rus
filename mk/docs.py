@@ -113,6 +113,13 @@ def address(page):
     return f'/docs/{page["book"]}/{page["slug"]}/'
 
 
+def text_copy(page):
+    """The address of a page's own text: the page's address with .md at its
+    end, /docs.md for the first page. build() writes the file there, and a
+    page's links to it are made from this too."""
+    return address(page).rstrip('/') + '.md'
+
+
 # --------------------------------------------------------------- highlighting
 
 C_WORDS = set('''if else while for return switch case break default const static struct enum typedef sizeof void int
@@ -466,7 +473,7 @@ def head(page, title, lead, live, assets):
 <title>{esc(title)} | ZyperOS Docs</title>
 <meta name="description" content="{esc(desc)}">
 {robots}<link rel="canonical" href="{url}">
-<link rel="alternate" type="text/markdown" href="{url.rstrip("/")}.md">
+<link rel="alternate" type="text/markdown" href="{SITE}{text_copy(page.entry)}">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:url" content="{url}">
@@ -564,7 +571,7 @@ def render(page, books, built, order, live, assets):
     b = (f'<a class="legend-next" href="{address(nxt)}" rel="next" data-next><span><small>Next</small>{esc(built[nxt["file"]].title)}</span><kbd class="key round">&rarr;</kbd></a>'
          if nxt else '<span></span>')
     lead = f'<p class="lead">{page.lead}</p>' if page.lead else ''
-    twin = address(e).rstrip('/') + '.md'
+    twin = text_copy(e)
     return top + f'''<div id="content">
 <div class="shell kind-{e["kind"]}">
 {side_nav(book, built, e)}
@@ -640,8 +647,7 @@ def build(out, live):
         where = docs if e['kind'] == 'home' else docs / e['book'] / e['slug']
         where.mkdir(parents=True, exist_ok=True)
         (where / 'index.html').write_text(render(page, books, built, order, live, assets), encoding='utf-8')
-        twin = docs / 'index.md' if e['kind'] == 'home' else docs / e['book'] / (e['slug'] + '.md')
-        twin.write_text(page.source, encoding='utf-8')
+        (out / text_copy(e).lstrip('/')).write_text(page.source, encoding='utf-8')
         for rel in getattr(page, 'pictures', []):
             shutil.copyfile(ROOT / rel, docs / 'img' / Path(rel).name)
         if e['kind'] != 'home':
@@ -720,12 +726,37 @@ def check():
     loose = sorted(set(re.findall(r'#[0-9a-fA-F]{3,8}\b', rest)))
     if loose:
         problems.append('site/docs.css: a color outside the two token blocks: ' + ' '.join(loose))
-    # and every page builds
+    # and every page builds, with a file behind each link to the docs' own
+    # addresses: a page, a page's text, the style and the script. A link to
+    # the rest of the site is followed where the whole site is built
+    # (`make check-blog`, mk/blog.py)
     with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
         try:
-            build(Path(tmp), False)
+            build(out, False)
         except Fault as e:
             problems.append(str(e))
+        else:
+            problems += dead_links(out)
+    return problems
+
+
+def dead_links(out):
+    """Each link of a built page to an address of the docs that no file of
+    the build answers"""
+    problems = []
+    for page in sorted(out.rglob('*.html')):
+        rel = page.relative_to(out).as_posix()
+        for href in sorted(set(re.findall(r'\b(?:href|src)="([^"]+)"', page.read_text(encoding='utf-8')))):
+            path = href[len(SITE):] if href.startswith(SITE + '/') else href
+            path = path.partition('#')[0].partition('?')[0]
+            if not re.match(r'/docs(?:[/.]|$)', path):
+                continue
+            file = out / path.lstrip('/')
+            if path.endswith('/') or file.is_dir():
+                file = file / 'index.html'
+            if not file.is_file():
+                problems.append(f'{rel}: it links to {href}, and the build has no such file')
     return problems
 
 
