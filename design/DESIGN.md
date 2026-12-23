@@ -13445,8 +13445,6 @@ from `tools/designdef.py`; the pictures from `tools/board-art.py`.
 title that is markup, and nothing a mail program refuses) and
 `portal/test/email.test.js` (the sign-in letter).
 
-shots `sync-*`, `sync-row-*` and the two questions in every language.
-
 ### 11.88 All Games
 *(Asked on the Discord, 2026-12-12: "Does the new rc have the all games
 feature?". My ask, the same night: "A menu option like

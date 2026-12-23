@@ -683,23 +683,47 @@ bool search_page_show(search_page *p, const char *query, const sr_item *hit, int
 	return true;
 }
 
-/* X: the game's details over the page. The page holds its rows meanwhile, and
- * the caller searches again after: a rename or a delete moved the games. */
-static void details_open(search_page *p)
+/* What is about to open over the page can move the shelves' games: its rows
+ * read now and drawn from there meanwhile, and the game under the cursor
+ * kept by its file, to find again */
+static void page_hold(search_page *p)
 {
 	const int first = (int)p->top_to - 1;
-	const system_cfg *s = system_of(p, p->cursor);
-	const game_entry *g = entry_of(p, p->cursor);
 
-	if (!facts_of(p, p->cursor)) facts_read(p, p->cursor);
-	p->shown = true;
+	p->on_tag[0] = p->on_file[0] = '\0';
 	p->held_from = first > 0 ? first : 0;
 	for (p->held_n = 0; p->held_n < SP_HELD && p->held_from + p->held_n < p->n &&
 	                    p->held_n < boxes()->rows + 2; p->held_n++)
 		row_read(p, p->held_from + p->held_n, &p->held_row[p->held_n]);
 	p->held = true;
-	snprintf(p->on_tag, sizeof p->on_tag, "%s", s->tag);
-	snprintf(p->on_file, sizeof p->on_file, "%s", g->file);
+	if (!p->n) return;
+	snprintf(p->on_tag, sizeof p->on_tag, "%s", system_of(p, p->cursor)->tag);
+	snprintf(p->on_file, sizeof p->on_file, "%s", entry_of(p, p->cursor)->file);
+}
+
+/* SELECT: MP4 over the page. True when its MENU's Rescan Folder read every
+ * shelf again: the hits are places on shelves that are gone, so the page
+ * stays held, and the caller searches again. */
+static bool mp4_over(search_page *p)
+{
+	const unsigned lib = g_mp4_gen;
+
+	page_hold(p);
+	mp4_open(p->a, NULL, NULL);
+	if (g_mp4_gen != lib) return true;
+	p->held = false;
+	return false;
+}
+
+/* X: the game's details over the page. The page holds its rows meanwhile, and
+ * the caller searches again after: a rename or a delete moved the games. */
+static void details_open(search_page *p)
+{
+	const game_entry *g = entry_of(p, p->cursor);
+
+	if (!facts_of(p, p->cursor)) facts_read(p, p->cursor);
+	p->shown = true;
+	page_hold(p);
 	game_info_of(p->a, p->hit[p->cursor].shelf, g, p->on_file, sizeof p->on_file);
 	plat_input_flush();
 	memset(&p->a->in, 0, sizeof p->a->in);
@@ -733,7 +757,7 @@ spg_end search_page_run(search_page *p, int *at)
 		aout_apply(false);
 		if (a->in.quit_requested) { a->running = false; break; }
 		if (a->in.pressed[IN_POWER] || idle_due(a)) { power_off(a); break; }
-		if (a->in.pressed[IN_SELECT]) mp4_open(a, NULL, NULL);
+		if (a->in.pressed[IN_SELECT] && mp4_over(p)) return SPG_CHANGED;
 		levels_keys(&a->in, BOOST_HIDE);
 
 		if (a->in.pressed[IN_MENU]) { menu_leaving(a); break; }
