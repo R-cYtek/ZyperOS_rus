@@ -152,9 +152,10 @@ async function advance(env, ctx, id, rels, cache) {
   }
 }
 
-// After a Fixes PR merges or closes: a site or Discord request is live at
-// once; a firmware one waits for the release that has it
-async function settle(env, ctx, id, state) {
+// After a Fixes PR merges or closes, or a request's area changes: a site or
+// Discord request is live at once; a firmware one waits for the release that
+// has it
+export async function settle(env, ctx, id, state = { rels: null, cache: {} }) {
   const db = env.DB;
   if (!(await fixes(db, id))) return;
   const r = await db.prepare("SELECT area FROM requests WHERE id = ?").bind(id).first();
@@ -198,12 +199,15 @@ async function onPull(env, ctx, p, action) {
   const before = (await db.prepare("SELECT request_id FROM prs WHERE number = ?").bind(n).all()).results.map(x => x.request_id);
   const mergedAt = p.merged ? (Date.parse(p.merged_at || "") || now()) : null;
   const sha = p.merged ? p.merge_commit_sha : null;
+  // GitHub tells of each push, label and word: a row that says the same already
+  // is not written, since a write makes every kept page and the line old
   await db.batch([
     db.prepare(`DELETE FROM prs WHERE number = ? AND manual = 0${said.length ? ` AND request_id NOT IN (${said.map(() => "?").join(",")})` : ""}`).bind(n, ...said.map(l => l.n)),
     ...said.map(l => db.prepare(`INSERT INTO prs (number, request_id, rel, state, merge_sha, merged_at) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(number, request_id) DO UPDATE SET rel = excluded.rel, state = excluded.state, merge_sha = excluded.merge_sha, merged_at = excluded.merged_at`)
+      ON CONFLICT(number, request_id) DO UPDATE SET rel = excluded.rel, state = excluded.state, merge_sha = excluded.merge_sha, merged_at = excluded.merged_at
+      WHERE rel IS NOT excluded.rel OR state IS NOT excluded.state OR merge_sha IS NOT excluded.merge_sha OR merged_at IS NOT excluded.merged_at`)
       .bind(n, l.n, l.rel, pstate, sha, mergedAt)),
-    db.prepare("UPDATE prs SET state = ?, merge_sha = ?, merged_at = ? WHERE number = ? AND manual = 1").bind(pstate, sha, mergedAt, n),
+    db.prepare("UPDATE prs SET state = ?, merge_sha = ?, merged_at = ? WHERE number = ? AND manual = 1 AND (state IS NOT ? OR merge_sha IS NOT ? OR merged_at IS NOT ?)").bind(pstate, sha, mergedAt, n, pstate, sha, mergedAt),
   ]);
   // A new link is a line in the item's history
   for (const l of said) if (!before.includes(l.n)) await addEvent(db, l.n, l.rel === "fixes" ? en("Pull request #{n} fixes it", { n }) : en("Pull request #{n} is part of it", { n }));
@@ -269,6 +273,23 @@ async function onRelease(env, ctx, rel) {
   else await createRun(env, label(me.tag), rel.body || "");
 }
 
+// What GitHub tells changes the Control Room: null when it does not, "read"
+// for what only its read of GitHub shows (a check began or ended, and they
+// come by the hundred), and "alarms" for what can light or end an alarm of
+// its own: a pull request, a word on one, a release, main, a run to approve
+const TALK = ["pull_request", "pull_request_review", "pull_request_review_comment", "release"];
+function changes(ev, p) {
+  if (TALK.includes(ev) || (ev === "issue_comment" && p.issue && p.issue.pull_request)) return "alarms";
+  if (ev === "push") return p.repository && p.ref === `refs/heads/${p.repository.default_branch}` ? "alarms" : null;
+  if (ev === "workflow_run") return p.workflow_run && p.workflow_run.conclusion === "action_required" ? "alarms" : "read";
+  return ev === "check_suite" || ev === "check_run" ? "read" : null;
+}
+// When GitHub last told of a change, for the two answers that are kept: its
+// own read (below) and the alarms (alarmsForReport in src/control-room.js)
+export const CHANGED = "control_room_changed";
+const markChanged = (env, alarms, t = now()) => env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, json_object('read', ?2, 'alarms', ?3))
+  ON CONFLICT(key) DO UPDATE SET value = json_object('read', ?2, 'alarms', MAX(?3, COALESCE(json_extract(value, '$.alarms'), 0)))`).bind(CHANGED, t, alarms ? t : 0).run();
+
 export async function webhook(req, env, ctx) {
   const body = await req.text();
   if (!(await verify(req, env, body))) return json({ error: "bad signature" }, 401);
@@ -279,6 +300,8 @@ export async function webhook(req, env, ctx) {
     const ev = req.headers.get("X-GitHub-Event"), p = JSON.parse(body || "{}");
     if (ev === "pull_request" && p.pull_request) await onPull(env, ctx, p.pull_request, p.action);
     if (ev === "release" && p.action === "published") await onRelease(env, ctx, p.release);
+    const says = changes(ev, p);
+    if (says) await markChanged(env, says === "alarms");
   } catch (e) {
     // Not done: free the delivery so GitHub's Redeliver can bring it back.
     // The reason goes to the Worker's log, not into the answer.
@@ -380,6 +403,13 @@ async function readGithub(env, t) {
     days: days.map((d, i) => ({ d, n: first[`d${i}`].issueCount })),
     releases: first.repository.releases.nodes.filter(x => !x.isDraft && x.publishedAt).map(x => ({ tag: x.tagName, pre: !!x.isPrerelease, at: Date.parse(x.publishedAt) || 0 })),
     runs: count(running) == null || count(queued) == null ? null : { running: count(running), queued: count(queued) } };
+}
+// The kept read for the page's stamp: its time, and whether a new one would
+// say more, because GitHub told of a change since and the minute between two
+// reads is over. So a page asks for it when it can get it, not at each event
+export async function githubMark(env, t = now()) {
+  const r = await env.DB.prepare(`SELECT json_extract(value, '$.at') AS at, (SELECT json_extract(value, '$.read') FROM settings WHERE key = ?) AS changed FROM settings WHERE key = ?`).bind(CHANGED, STATE_KEY).first();
+  return r ? `${r.at}${r.changed > r.at && t - r.at >= STATE_MS ? "+" : ""}` : "";
 }
 export async function githubState(env, t = now()) {
   let kept = null;

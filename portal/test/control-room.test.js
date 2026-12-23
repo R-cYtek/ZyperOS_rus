@@ -144,12 +144,12 @@ describe("a machine's report", () => {
     expect((await send(token, JSON.stringify({ lanes: [], pad: "x".repeat(LIMITS.bytes) }))).status).toBe(413);
     expect(await env.DB.prepare("SELECT state, seen_at FROM machines").first()).toEqual(kept);
   });
-  it("comes once a minute: the seventh in a minute is refused", async () => {
+  it("comes once a minute, or in 10 seconds when a job starts or ends: the eleventh in a minute is refused", async () => {
     const [, id] = await maint();
     const { token } = await newMachine(env, id, "Mac");
     vi.spyOn(Date, "now").mockReturnValue(Math.floor(Date.now() / MIN) * MIN + 1000);
     const body = { lanes: [] };
-    for (let i = 0; i < 6; i++) expect((await send(token, body)).status).toBe(200);
+    for (let i = 0; i < 10; i++) expect((await send(token, body)).status).toBe(200);
     expect((await send(token, body)).status).toBe(429);
   });
   it("moves no kept page: a visitor's cached Board is not made old each minute", async () => {
@@ -250,7 +250,11 @@ describe("the line", () => {
     expect(stageOf(item(1, { who: [2], prs: [{ n: 5, rel: "fixes", state: "draft" }] }), tr)).toBe("draft");
     expect(stageOf(item(1, { prs: [{ n: 5, rel: "fixes", state: "open" }] }), tr)).toBe("review");
     expect(stageOf(item(1, { prs: [{ n: 7, rel: "part", state: "open" }] }), tr)).toBe("train");
-    expect(stageOf(item(1, { prs: [{ n: 5, rel: "fixes", state: "merged" }, { n: 6, rel: "part", state: "open" }] }), tr)).toBe("merged");
+    // A part of it still open, or a draft: not merged yet. A merged part alone is no fix
+    expect(stageOf(item(1, { prs: [{ n: 5, rel: "fixes", state: "merged" }, { n: 6, rel: "part", state: "open" }] }), tr)).toBe("review");
+    expect(stageOf(item(1, { prs: [{ n: 5, rel: "fixes", state: "merged" }, { n: 6, rel: "part", state: "draft" }] }), tr)).toBe("draft");
+    expect(stageOf(item(1, { prs: [{ n: 5, rel: "part", state: "merged" }] }), tr)).toBe("none");
+    expect(stageOf(item(1, { prs: [{ n: 5, rel: "fixes", state: "merged" }, { n: 6, rel: "part", state: "merged" }] }), tr)).toBe("merged");
     // One Fixes pull request still open: not merged yet
     expect(stageOf(item(1, { prs: [{ n: 5, rel: "fixes", state: "merged" }, { n: 6, rel: "fixes", state: "open" }] }), tr)).toBe("review");
     expect(stageOf(item(1, { status: "ready" }), tr)).toBe("ready");
@@ -265,7 +269,7 @@ describe("the line", () => {
     expect(r.stations.map(s => s.id)).toEqual(STATION_IDS);
     expect(r.autoN).toBe(3);
     expect(r.stations.filter(s => s.mode === "auto").map(s => s.id)).toEqual(["reports", "slots", "main"]);
-    expect(r.alarms).toHaveLength(14);
+    expect(r.alarms).toHaveLength(17);
   });
   it("Triage: amber at 12 posts, red at 25, its level against 25", () => {
     const at = n => st(snap({ items: many(n, { status: "new" }) }), "triage");
@@ -433,9 +437,10 @@ describe("the page", () => {
     // The bar's pill too
     expect(await (await call("/board", { cookie: mod })).text()).not.toContain("/board/control-room");
     const [c] = await maint();
-    expect(await (await call("/board", { cookie: c })).text()).toContain('<a class="pill crp" href="/board/control-room">Control Room</a>');
-    // A phone's bar hides the pill: To review has the way in
-    expect(await (await call("/board/inbox", { cookie: c })).text()).toContain('<p class="crway"><a class="small" href="/board/control-room">Control Room</a></p>');
+    // The team's links are one group, so that a phone can give them a row of their own
+    expect(await (await call("/board", { cookie: c })).text()).toMatch(/<span class="mtools"><a class="pill crp" href="\/board\/control-room">Control Room<\/a><a class="pill" href="\/board\/inbox">To review[^<]*(<b>\d+<\/b>)?<\/a><\/span>/);
+    expect(await (await call("/board/inbox", { cookie: c })).text()).toContain('<a class="pill crp" href="/board/control-room">Control Room</a>');
+    expect(await (await call("/board", { cookie: mod })).text()).toMatch(/<span class="mtools"><a class="pill" href="\/board\/inbox">/);
     expect(await (await call("/board/inbox", { cookie: mod })).text()).not.toContain("/board/control-room");
   });
   it("draws on an empty Board: every station, every alarm, and no number made up", async () => {
@@ -445,7 +450,7 @@ describe("the page", () => {
     expect(r.headers.get("cache-control")).toBe("no-store");
     const t = await r.text();
     for (const name of ["Reports", "Triage", "Backlog", "Work", "Pull requests", "Build slots", "Merge train", "main", "Test builds", "Testers", "Release"]) expect(t, name).toContain(`<span class="nm">${name}</span>`);
-    expect(t.match(/class="al[ "]/g)).toHaveLength(14);
+    expect(t.match(/class="al[ "]/g)).toHaveLength(17);
     expect(t).toContain("3 of 11 stations run alone.");
     expect(t).toContain("GitHub did not answer yet.");
     expect(t).toContain("No machine reports its build slots.");
@@ -456,6 +461,9 @@ describe("the page", () => {
     expect(t).toMatch(/<span class="hd"><svg class="sx" width="30" height="22" viewBox="0 0 15 11"[^>]*><path fill="currentColor" d="[^"]+"\/><path fill="currentColor" fill-opacity=".55" d="[^"]+"\/><\/svg><span class="nm">Reports<\/span>/);
     expect(t).toContain('<span class="xg ok"><svg class="sx" width="45" height="33" viewBox="0 0 15 11"');
     expect(t.match(/<svg class="sx"/g)).toHaveLength(22);
+    // The line, what is on it, then who works: the sessions are the longest list, so they are last
+    const at = ['class="crtop"', 'class="deck"', 'class="sheets"', 'class="crgrid"', "<h2>Alarms", 'id="machines"', "<h2>Log", 'id="sessions"', 'class="crsrc"'].map(x => t.indexOf(x));
+    expect(at.every((x, i) => x > (i ? at[i - 1] : 0)), at.join(" ")).toBe(true);
     // Closed: no sheet shows
     expect(t.match(/<section class="xp side" data-sheet="\w+" hidden/g)).toHaveLength(11);
   });
@@ -532,7 +540,7 @@ describe("the MCP's control_room", () => {
     expect(r.data.stations[1]).toMatchObject({ id: "triage", name: "Triage", mode: "Assist", lamp: "ok", value: 1, unit: "post waits" });
     expect(r.data.stations[1].readouts[0]).toEqual({ label: "Wait for you", value: 1 });
     expect(r.data.stations.find(x => x.id === "slots")).toMatchObject({ lamp: "off", value: null, line: "No machine reports its build slots." });
-    expect(r.data.alarms).toHaveLength(14);
+    expect(r.data.alarms).toHaveLength(17);
     expect(r.data).toMatchObject({ line: "The line runs", runs_alone: 3, machines: [], sources: { github: null } });
     const [dev] = await signedIn("dev", { github: "dev" });
     const dtok = await toolToken(dev), ds = await session(dtok);

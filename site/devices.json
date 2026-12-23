@@ -228,9 +228,7 @@
         "controls-tab": "The in-game Controls tab with button remapping and a BatleXP G350 drawing that highlights the selected buttons."
       },
       "hidden_systems": [],
-      "missing": {
-        "player2": "not tried on one yet"
-      },
+      "missing": {},
       "lines": {
         "p2-adapter": "Phone play needs a USB Wi-Fi adapter on its USB-C port, turned on in MENU > Connections > USB Accessories.",
         "wifi-faq": "For Wi-Fi, yes: the BatleXP G350 has none built in, and takes a USB Wi-Fi adapter on its USB-C port (MENU > Connections > USB Accessories). File Transfer also works over a USB-A to USB-C cable from your computer."
