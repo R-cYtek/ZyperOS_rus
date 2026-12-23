@@ -173,6 +173,19 @@ static void go_home(void)
 	signal_named("diatom", SIGKILL);
 }
 
+/* The MENU Button the launcher left (ctl_menu_read): its stand-in, IN_NONE
+ * for MENU's own key alone or for none left */
+static in_button menu_as(void)
+{
+	char w[16];
+
+	if (!ctl_menu_read(ctl_dir(), w, sizeof w)) return IN_NONE;
+	if (!strcmp(w, "r3")) return IN_R3;
+	if (!strcmp(w, "l3")) return IN_L3;
+	if (!strcmp(w, "select")) return IN_SELECT;
+	return IN_NONE;
+}
+
 /* SELECT held is the MENU Button from here on: said to the launcher, which
  * keeps it, says so on screen and tells the game (CTL_MENU_SELECT). With no
  * launcher to hear it (a port runs, or it is stuck) it is left for the next
@@ -197,22 +210,10 @@ static void menu_select(void)
 		fprintf(stderr, "zyhome: START+SELECT held: SELECT held is MENU\n");
 		return;
 	}
+	if (menu_as() == IN_SELECT) return;   /* and the next launcher has it already */
 	fprintf(stderr, "zyhome: START+SELECT held: SELECT held is MENU, for the next launcher\n");
 	if ((f = fopen(CTL_MENU_FLAG, "w"))) fclose(f);
 	ctl_menu_write(ctl_dir(), "select");
-}
-
-/* The MENU Button the launcher left (ctl_menu_read): its stand-in, IN_NONE
- * for MENU's own key alone or for none left */
-static in_button menu_as(void)
-{
-	char w[16];
-
-	if (!ctl_menu_read(ctl_dir(), w, sizeof w)) return IN_NONE;
-	if (!strcmp(w, "r3")) return IN_R3;
-	if (!strcmp(w, "l3")) return IN_L3;
-	if (!strcmp(w, "select")) return IN_SELECT;
-	return IN_NONE;
 }
 
 int main(void)
@@ -296,7 +297,8 @@ int main(void)
 				}
 		}
 		if (zychord_due(&c, now_ms())) go_home();
-		/* Already so: nothing to change, and nothing to say */
-		if (zyrescue_due(&r, now_ms()) && menu_as() != IN_SELECT) menu_select();
+		/* SELECT held already MENU too: the launcher says so, or a player
+		 * who holds the two learns nothing */
+		if (zyrescue_due(&r, now_ms())) menu_select();
 	}
 }

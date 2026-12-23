@@ -354,10 +354,14 @@ void mk_rescue(bool game)
 	if (!mb_offered(plat_profile(), MB_SELECT)) return;
 	unlink(plat_flag(CTL_MENU_FLAG));   /* heard late: not again at the next start */
 	fprintf(stderr, "menubutton: START+SELECT held\n");
-	mk_no_menu_key(MB_SELECT);
-	/* The game's MENU too, with no wait for its next start: paused under
-	 * the launcher's menu or not, and nothing to a Diatom with no game */
-	plat_resident_line("SETMENU\tmenu=%s", mb_word(MB_SELECT));
+	/* Already so (the tutorial's answer, or Hotkeys'): only said, and a unit
+	 * with a MENU key is not marked as one with none */
+	if (g_mb != MB_SELECT) {
+		mk_no_menu_key(MB_SELECT);
+		/* The game's MENU too, with no wait for its next start: paused under
+		 * the launcher's menu or not, and nothing to a Diatom with no game */
+		plat_resident_line("SETMENU\tmenu=%s", mb_word(MB_SELECT));
+	}
 	uisound_play(DS_SOUND_REWARD);
 	if (game) {
 		popup_say(T(S_HOTKEYS_MENU_BUTTON), said);
