@@ -16,6 +16,7 @@ import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
 import { githubState } from "./github.js";
 import { machinesNow } from "./machines.js";
 import { openAlarms, alarmNotes, writeAlarms } from "./alarms.js";
+import { forYou, forYouSources } from "./for-you.js";
 
 const MIN = 60000, DAY = 86400000;
 export const STATION_IDS = ["reports", "triage", "backlog", "work", "prs", "slots", "train", "main", "tests", "testers", "release"];
@@ -242,7 +243,12 @@ export function line(snap) {
   // Since when each is on and who handles it (src/alarms.js)
   const kept = snap.alarms || new Map();
   const alarms = tiles.map(a => { const k = a.on && kept.get(a.key);
-    return { ...a, machine: a.on ? a.machine ?? null : null, since: k ? k.on_since : null, taken_by: (k && k.taken_name) || null, taken_client: (k && k.taken_client) || null, note: (k && k.note) || null }; });
+    return { ...a, machine: a.on ? a.machine ?? null : null, since: k ? k.on_since : null, taken_by: (k && k.taken_name) || null, taken_client: (k && k.taken_client) || null, note: (k && k.note) || null, note_at: (k && k.note_at) || null }; });
+
+  // ---- what waits for the viewer (src/for-you.js); with none (the timer, a
+  // machine's report) there is no lane. A post waits since it was ready
+  const posted = fresh.filter(it => state(it) === "review").map(it => ({ id: it.id, at: Math.min(t, (snap.states.get(it.id) || {}).at || it.created) }));
+  const lane = me.id && snap.forYou ? forYou({ me, sources: snap.forYou, posts: posted, theirs, alarms, notes: snap.notes || [], sessions, trains, prs, machines: snap.machines }) : [];
 
   // ---- what is in each station now, five rows at most, and every
   // contributor who waits (20 at most)
@@ -283,7 +289,7 @@ export function line(snap) {
   // ---- the log: the Board's last steps and the last merges, newest first
   const log = [...snap.events.map(e => ({ t: e.t, id: e.id, text: e.text })), ...(gh ? gh.merged.slice(0, 8).map(p => ({ t: p.merged, pr: p.n })) : [])].sort((a, b) => b.t - a.t).slice(0, 10);
 
-  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"),
+  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane,
     autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
     machines: snap.machines, gates, log, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };
@@ -301,7 +307,7 @@ const POSTED = "r.status NOT IN ('draft', 'hidden') AND (r.origin_provider IS NU
 export async function snapshot(env, person, t = now()) {
   const db = env.DB, all = async (sql, ...b) => (await db.prepare(sql).bind(...b).all()).results;
   const day0 = Math.floor(t / DAY) - 6;
-  const [reqs, claims, links, linked, perDay, today, week, stopped, day, states, drafts, reports, events, planned, final, gh, machines, alarms, notes] = await Promise.all([
+  const [reqs, claims, links, linked, perDay, today, week, stopped, day, states, drafts, reports, events, planned, final, gh, machines, alarms, notes, waiting] = await Promise.all([
     all(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.asked, r.asked_at, r.needs_design, r.urgent, r.created_at, r.updated_at, ${VOTES} AS votes
       FROM requests r WHERE r.status IN ${OPEN} OR (r.status = 'released' AND r.planned_for IS NOT NULL AND r.released_in IS NULL)`),
     all("SELECT cp.request_id, cp.person_id, c.last_activity, c.warned FROM claim_people cp JOIN claims c ON c.request_id = cp.request_id"),
@@ -315,8 +321,7 @@ export async function snapshot(env, person, t = now()) {
     reviewStates(env),
     // With no viewer (the timer, a machine's report): the most that wait for
     // one maintainer, so an alarm that any of them sees is on
-    person ? db.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()
-      : db.prepare(`SELECT COALESCE(MAX(n), 0) AS n FROM (SELECT COUNT(*) AS n FROM mcp_drafts d WHERE d.status = 'waiting' AND EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id
+    person ? null : db.prepare(`SELECT COALESCE(MAX(n), 0) AS n FROM (SELECT COUNT(*) AS n FROM mcp_drafts d WHERE d.status = 'waiting' AND EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id
           WHERE i.person_id = d.person_id AND i.provider = 'github' AND rc.role = 'maint') GROUP BY d.person_id)`).first(),
     db.prepare("SELECT COUNT(*) AS n FROM reports WHERE sent_at IS NOT NULL AND logs_ok = 0 AND checked = 0").first(),
     all("SELECT e.created_at AS t, e.request_id AS id, e.text FROM events e JOIN requests r ON r.id = e.request_id WHERE r.status NOT IN ('hidden', 'draft', 'new') ORDER BY e.created_at DESC, e.id DESC LIMIT 10"),
@@ -326,6 +331,7 @@ export async function snapshot(env, person, t = now()) {
     machinesNow(env, t),
     openAlarms(db),
     alarmNotes(db, t),
+    person ? forYouSources(env, person) : null,
   ]);
   const who = new Map(), prs = new Map();
   for (const c of claims) { const x = who.get(c.request_id) || { who: [], act: c.last_activity, warned: !!c.warned }; x.who.push(c.person_id); who.set(c.request_id, x); }
@@ -336,9 +342,9 @@ export async function snapshot(env, person, t = now()) {
   const byDay = new Map(perDay.map(x => [x.d, x.n]));
   const posts = Array.from({ length: 7 }, (_, i) => ({ d: new Date((day0 + i) * DAY).toISOString().slice(0, 10), n: byDay.get(day0 + i) || 0 }));
   const top = most(today.map(x => x.handheld || "Every handheld"));
-  return { now: t, viewer: person ? { id: person.id, login: person.github || null } : {}, items, states, linked: new Set(linked.map(x => x.number)),
+  return { now: t, viewer: person ? { id: person.id, name: person.name, login: person.github || null } : {}, items, states, linked: new Set(linked.map(x => x.number)),
     bot: { day, cap: conf(env).daily, stopped: !!stopped || !(await isOn(env)), week: week.n, acted: week.acted, undone: week.undone },
-    drafts: drafts.n, reports: reports.n, posts, today: { bugs: today.filter(x => x.kind === "bug").length, ideas: today.filter(x => x.kind === "idea").length, top, tickets: today.filter(x => x.ticket).length },
+    drafts: waiting ? waiting.drafts.length : drafts.n, forYou: waiting, reports: reports.n, posts, today: { bugs: today.filter(x => x.kind === "bug").length, ideas: today.filter(x => x.kind === "idea").length, top, tickets: today.filter(x => x.ticket).length },
     planned, final, gh, machines, events, alarms, notes };
 }
 

@@ -164,13 +164,28 @@
     } catch { f.submit(); }
   });
 
-  // To review and the drafts page act in the background: each card (or
-  // draft, or ZyperBot's step) shows its own result, and several can run at
-  // once. The forms still work on their own; index.js answers these as JSON
-  const IBX = ".ibx, .zbrow";
+  // To review, the drafts page and the Control Room's For you act in the
+  // background: each card (or draft, or ZyperBot's step) shows its own
+  // result, and several can run at once. The forms still work on their own;
+  // index.js answers these as JSON
+  const IBX = ".ibx, .zbrow, .fy";
+  // A row of For you with nothing left to answer closes and stays, quiet,
+  // with what happened. It goes when the page reads again and its source has
+  // it no more
+  function answered(row) {
+    const said = [...new Set([...row.querySelectorAll(".ibres:not(.warn)")].map(x => x.textContent))].join(" ");
+    row.querySelectorAll(":scope > .ibres").forEach(x => x.remove());
+    const res = document.createElement("span"), head = row.querySelector("summary"), cnt = row.parentNode.querySelector(".fyh .cnt");
+    res.className = "res"; res.setAttribute("role", "status"); res.textContent = said;
+    head.querySelector(".fyt").prepend(res);
+    row.classList.add("did"); row.open = false;
+    head.focus({ preventScroll: true });
+    if (cnt) cnt.textContent = String(row.parentNode.querySelectorAll(".fy:not(.did)").length);
+  }
   document.addEventListener("submit", async e => {
     const f = e.target, sub = e.submitter;
     const drafts = f.matches(".drafts");
+    const row = f.closest(".fy");
     const cards = drafts ? String(sub && sub.value || "").replace(/^\w+:/, "").split(",").map(id => document.getElementById("draft" + id)).filter(Boolean)
       : [f.closest(IBX)].filter(Boolean);
     if (!cards.length) return;
@@ -188,14 +203,17 @@
       if (j && /^\/board\/signin/.test(j.to || "")) { location.href = j.to; return; }
       code = j && j.ok; ok = !!j && !/^not-/.test(code || "");
     } catch {}
+    // In For you a draft says which it was: approved or dropped
+    const ran = row && drafts ? (/^drop:/.test(sub && sub.value || "") ? T("Dropped.") : T("Approved. It ran.")) : SAY[code];
     for (const c of cards) {
       c.classList.remove("busy"); c.removeAttribute("aria-busy");
       const res = document.createElement("p");
       res.className = ok ? "ibres" : "ibres warn"; res.setAttribute("role", "status");
-      res.textContent = ok ? SAY[code] || T("Done.") : SAY[code] || T("It did not go through. Try again.");
+      res.textContent = ok ? ran || T("Done.") : SAY[code] || T("It did not go through. Try again.");
       c.append(res);
       if (ok) { c.classList.add("did"); c.querySelectorAll("details[open]").forEach(d => d.open = false); }
     }
+    if (ok && row && !row.querySelector(".draft:not(.did)")) answered(row);
     if (ok) hop();
   });
 
@@ -581,17 +599,23 @@
     narrow.addEventListener("change", place);
     place();
     setInterval(async () => {
-      // Not while the tab is away, and not under a name being typed
-      if (document.hidden || cr.querySelector("form:focus-within")) return;
+      // Not while the tab is away, not under a name being typed, and not under an answer on its way
+      if (document.hidden || cr.querySelector("form:focus-within, .busy")) return;
       const stale = () => { const s = cr.querySelector(".crsrc .stale"); if (s) s.hidden = false; };
       try {
         const r = await fetch(location.href, { credentials: "same-origin", headers: { accept: "text/html" } });
         const next = r.ok && new DOMParser().parseFromString(await r.text(), "text/html").getElementById("cr");
-        if (!next) return stale();
-        const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close]") : null;
+        // An answer can start while the page is read
+        if (!next || cr.querySelector("form:focus-within, .busy")) return next ? undefined : stale();
+        const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close], .fy > summary") : null;
+        // For you keeps its open row, and a draft's words that were edited and not sent
+        const row = (cr.querySelector(".fy[open]") || {}).id, words = [...cr.querySelectorAll(".fy textarea")].filter(x => x.value !== x.defaultValue).map(x => [x.id, x.value]);
+        const hadRow = had && had.matches("summary") ? had.parentNode.id : "";
         cr.innerHTML = next.innerHTML;
         show(open);
-        const again = had && (had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
+        cr.querySelectorAll(".fy").forEach(x => { x.open = x.id === row; });
+        for (const [id, value] of words) { const x = document.getElementById(id); if (x) x.value = value; }
+        const again = hadRow ? cr.querySelector(`#${CSS.escape(hadRow)} > summary`) : had && (had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
         if (again) again.focus({ preventScroll: true });
       } catch { stale(); }
     }, 60000);

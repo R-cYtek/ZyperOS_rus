@@ -198,5 +198,9 @@
  "{n} sessions stopped at work": {
   "one": "{n} session stopped at work",
   "other": "{n} sessions stopped at work"
+ },
+ "{n} new posts": {
+  "one": "{n} new post",
+  "other": "{n} new posts"
  }
 }
