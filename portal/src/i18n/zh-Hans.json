@@ -29,7 +29,6 @@
  "A problem you found became bug #{id}": "你发现的问题已记为问题 #{id}",
  "A program on this computer. After Allow, you go back there.": "这台电脑上的程序。点击允许后，你会回到那里。",
  "A request can have 1 video.": "一条反馈最多可附 1 个视频。",
- "A request can have 10 log files. Ask a developer if more are needed.": "一条反馈最多可附 10 个日志文件。如需更多，请询问开发者。",
  "A request can have 3 pictures.": "一条反馈最多可附 3 张图片。",
  "A restart or freeze": "重启或卡死",
  "A secret toy": "隐藏玩具",
@@ -1501,5 +1500,15 @@
   "other": "{n} 次调用，最近一次在{age}前"
  },
  "a step was refused": "有一步被拒绝",
- "a step was refused: {what}": "有一步被拒绝：{what}"
+ "a step was refused: {what}": "有一步被拒绝：{what}",
+ "This file is empty: it holds only zero bytes. Save the log again and send that.": "这个文件是空的：里面只有零字节。请重新保存日志后再发送。",
+ "This file is not plain text: it has zero bytes in it. Save it as text (UTF-8), or put it in a .zip.": "这个文件不是纯文本：里面有零字节。请存为文本（UTF-8），或放进 .zip。",
+ "There is room for {n} more log files here. A .zip counts as one.": {
+  "other": "这里还能添加 {n} 个日志文件。一个 .zip 算一个。"
+ },
+ "This item has no room for more log files. Write a comment, and ask a maintainer to ask you for your logs again: that makes room for {n} more.": "这个条目已没有位置放更多日志文件。请写评论，请维护者再次向你要日志：这样会多出 {n} 个位置。",
+ "This item has {max} log files, the most it can have. Write a comment, and a maintainer says where to send more.": "这个条目已有 {max} 个日志文件，达到上限。请写评论，维护者会告诉你其余的发到哪里。",
+ "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
+  "other": "这里还能添加 {n} 个日志文件，而你选了 {picked} 个。请把它们放进一个 .zip：算一个文件。"
+ }
 }

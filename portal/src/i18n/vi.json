@@ -29,7 +29,6 @@
  "A problem you found became bug #{id}": "Một vấn đề bạn tìm ra đã thành lỗi #{id}",
  "A program on this computer. After Allow, you go back there.": "Một chương trình trên máy tính này. Sau khi Cho phép, bạn sẽ quay lại đó.",
  "A request can have 1 video.": "Mỗi yêu cầu có thể có 1 video.",
- "A request can have 10 log files. Ask a developer if more are needed.": "Mỗi yêu cầu có thể có 10 tệp nhật ký. Hãy hỏi nhà phát triển nếu cần thêm.",
  "A request can have 3 pictures.": "Mỗi yêu cầu có thể có 3 ảnh.",
  "A restart or freeze": "Tự khởi động lại hoặc bị treo",
  "A secret toy": "Một món đồ chơi bí mật",
@@ -1501,5 +1500,15 @@
   "other": "{n} lượt gọi, lượt cuối {age} trước"
  },
  "a step was refused": "một bước bị từ chối",
- "a step was refused: {what}": "một bước bị từ chối: {what}"
+ "a step was refused: {what}": "một bước bị từ chối: {what}",
+ "This file is empty: it holds only zero bytes. Save the log again and send that.": "Tệp này trống: chỉ có byte 0. Hãy lưu lại nhật ký rồi gửi tệp đó.",
+ "This file is not plain text: it has zero bytes in it. Save it as text (UTF-8), or put it in a .zip.": "Tệp này không phải văn bản thuần: có byte 0 bên trong. Hãy lưu dạng văn bản (UTF-8), hoặc cho vào tệp .zip.",
+ "There is room for {n} more log files here. A .zip counts as one.": {
+  "other": "Ở đây còn chỗ cho {n} tệp nhật ký nữa. Một tệp .zip tính là một."
+ },
+ "This item has no room for more log files. Write a comment, and ask a maintainer to ask you for your logs again: that makes room for {n} more.": "Mục này không còn chỗ cho tệp nhật ký. Hãy viết bình luận và nhờ người bảo trì hỏi lại nhật ký của bạn: khi đó có thêm chỗ cho {n} tệp.",
+ "This item has {max} log files, the most it can have. Write a comment, and a maintainer says where to send more.": "Mục này đã có {max} tệp nhật ký, mức tối đa. Hãy viết bình luận, người bảo trì sẽ cho biết gửi thêm ở đâu.",
+ "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
+  "other": "Ở đây còn chỗ cho {n} tệp nhật ký, và bạn đã chọn {picked}. Hãy cho chúng vào một tệp .zip: tính là một tệp."
+ }
 }
