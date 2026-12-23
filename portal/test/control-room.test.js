@@ -433,9 +433,10 @@ describe("the page", () => {
     // The bar's pill too
     expect(await (await call("/board", { cookie: mod })).text()).not.toContain("/board/control-room");
     const [c] = await maint();
-    expect(await (await call("/board", { cookie: c })).text()).toContain('<a class="pill crp" href="/board/control-room">Control Room</a>');
-    // A phone's bar hides the pill: To review has the way in
-    expect(await (await call("/board/inbox", { cookie: c })).text()).toContain('<p class="crway"><a class="small" href="/board/control-room">Control Room</a></p>');
+    // The team's links are one group, so that a phone can give them a row of their own
+    expect(await (await call("/board", { cookie: c })).text()).toMatch(/<span class="mtools"><a class="pill crp" href="\/board\/control-room">Control Room<\/a><a class="pill" href="\/board\/inbox">To review[^<]*(<b>\d+<\/b>)?<\/a><\/span>/);
+    expect(await (await call("/board/inbox", { cookie: c })).text()).toContain('<a class="pill crp" href="/board/control-room">Control Room</a>');
+    expect(await (await call("/board", { cookie: mod })).text()).toMatch(/<span class="mtools"><a class="pill" href="\/board\/inbox">/);
     expect(await (await call("/board/inbox", { cookie: mod })).text()).not.toContain("/board/control-room");
   });
   it("draws on an empty Board: every station, every alarm, and no number made up", async () => {

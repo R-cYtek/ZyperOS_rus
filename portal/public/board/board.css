@@ -1308,11 +1308,12 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
    blinking when the station holds the line, and grey with no number. */
 .wrap.wide, .wrap0.wide { width: min(100% - 28px, 1400px); }
 .bbar .pill.on { background: var(--text); color: var(--ground); border-color: var(--text); }
-/* A phone's bar has no room for a second pill: there the way in is To review's link */
-.crway { display: none; }
+/* The team's links sit in the bar. A phone's bar has no room for two pills
+   beside the rest, so there they take a row of their own under it. */
+.bbar .mtools { display: contents; }
 @media (max-width: 560px) {
-  .bbar .crp { display: none; }
-  .crway { display: block; }
+  .bbar { flex-wrap: wrap; }
+  .bbar .mtools { display: flex; order: 9; flex-basis: 100%; gap: 8px; padding-bottom: 10px; }
 }
 .cr { position: relative; }
 .cr [hidden] { display: none !important; }
