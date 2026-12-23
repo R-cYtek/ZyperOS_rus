@@ -58,7 +58,6 @@
  "Add it": "Agregar",
  "Add files": "Agregar archivos",
  "Add logs": "Agregar registros",
- "Add pictures or a video": "Agregar imágenes o un video",
  "Add that file here.": "Agrega ese archivo aquí.",
  "Add the {file} file from the boot drive of the card it came with, as it is, or in a .zip with your logs.": "Agrega el archivo {file} de la unidad de arranque de la tarjeta con la que vino, tal como está, o en un .zip con tus registros.",
  "Added.": "Agregado.",
@@ -791,8 +790,6 @@
  "Videos can be MP4 or MOV.": "Los videos pueden ser MP4 o MOV.",
  "Vote": "Votar",
  "Vote for it or follow it first, then try the test build.": "Primero vota por ella o síguela, y luego instala la versión de prueba.",
- "Vote for it or follow it first: then you can add your files.": "Primero vota por ella o síguela: luego puedes agregar tus archivos.",
- "Vote for it or follow it first: then you can add your logs.": "Primero vota por ella o síguela: luego puedes agregar tus registros.",
  "Vote for or follow a request to hear when it moves.": "Vota por una solicitud o síguela para recibir aviso cuando avance.",
  "Vote instead": "Mejor vota",
  "Vote instead: it counts, and you follow it": "Mejor vota: cuenta, y la sigues",
@@ -1695,5 +1692,19 @@
  "Down": "Bajar",
  "Move message {n} up": "Subir el mensaje {n}",
  "Move message {n} down": "Bajar el mensaje {n}",
- "Remove message {n}": "Quitar el mensaje {n}"
+ "Remove message {n}": "Quitar el mensaje {n}",
+ "Files here can be pictures (JPEG, PNG, WebP), a video (MP4, MOV) or logs (.zip, .tar.gz, .txt, .log, .dtb, .dtbo).": "Aquí puedes añadir imágenes (JPEG, PNG, WebP), un video (MP4, MOV) o registros (.zip, .tar.gz, .txt, .log, .dtb, .dtbo).",
+ "Up to 3 pictures, 1 video, and logs": "Hasta 3 imágenes, 1 video y registros",
+ "Logs are private: only you, the developers working on it and maintainers can open them.": "Los registros son privados: solo tú, los desarrolladores que trabajan en esto y los mantenedores pueden abrirlos.",
+ "Take {file} off": "Quitar {file}",
+ "Your comment was not saved, nor any file picked with it. This is what you wrote:": "Tu comentario no se guardó, ni ningún archivo elegido con él. Esto es lo que escribiste:",
+ "Your comment was saved.": "Tu comentario se guardó.",
+ "Your comment was saved. Not all of its files may be: look after that, and add what is missing.": "Tu comentario se guardó, pero quizá no todos sus archivos. Míralo después y añade lo que falte.",
+ "Commented. A log file did not save. Add it again under Logs.": "Comentario publicado. Un archivo de registro no se guardó. Añádelo otra vez en Registros.",
+ "You cannot add logs here.": "No puedes añadir registros aquí.",
+ "Write a few words too: a comment needs text.": "Escribe también unas palabras: un comentario necesita texto.",
+ "{n} log files added. Only the developers working on it and maintainers can open them.": {
+  "one": "{n} archivo de registro añadido. Solo los desarrolladores que trabajan en esto y los mantenedores pueden abrirlo.",
+  "other": "{n} archivos de registro añadidos. Solo los desarrolladores que trabajan en esto y los mantenedores pueden abrirlos."
+ }
 }

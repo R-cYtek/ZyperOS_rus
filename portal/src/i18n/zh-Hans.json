@@ -58,7 +58,6 @@
  "Add it": "添加",
  "Add files": "添加文件",
  "Add logs": "添加日志",
- "Add pictures or a video": "添加图片或视频",
  "Add that file here.": "把那个文件添加到这里。",
  "Add the {file} file from the boot drive of the card it came with, as it is, or in a .zip with your logs.": "添加掌机原装存储卡启动分区中的 {file} 文件，原样添加，或和日志一起打包成 .zip。",
  "Added.": "已添加。",
@@ -789,8 +788,6 @@
  "Videos can be MP4 or MOV.": "视频可以是 MP4 或 MOV。",
  "Vote": "投票",
  "Vote for it or follow it first, then try the test build.": "请先投票或关注，然后试用测试版本。",
- "Vote for it or follow it first: then you can add your files.": "请先投票或关注：然后就可以添加文件。",
- "Vote for it or follow it first: then you can add your logs.": "请先投票或关注：然后就可以添加日志。",
  "Vote for or follow a request to hear when it moves.": "为反馈投票或关注它，有进展时就会通知你。",
  "Vote instead": "改为投票",
  "Vote instead: it counts, and you follow it": "改为投票：投票会计数，你也会关注它",
@@ -1639,5 +1636,18 @@
  "Down": "下移",
  "Move message {n} up": "上移第 {n} 条消息",
  "Move message {n} down": "下移第 {n} 条消息",
- "Remove message {n}": "移除第 {n} 条消息"
+ "Remove message {n}": "移除第 {n} 条消息",
+ "Files here can be pictures (JPEG, PNG, WebP), a video (MP4, MOV) or logs (.zip, .tar.gz, .txt, .log, .dtb, .dtbo).": "这里可以添加图片（JPEG、PNG、WebP）、一个视频（MP4、MOV）或日志（.zip、.tar.gz、.txt、.log、.dtb、.dtbo）。",
+ "Up to 3 pictures, 1 video, and logs": "最多 3 张图片、1 个视频，以及日志",
+ "Logs are private: only you, the developers working on it and maintainers can open them.": "日志是私密的：只有你、处理此项的开发者和维护者可以打开。",
+ "Take {file} off": "移除 {file}",
+ "Your comment was not saved, nor any file picked with it. This is what you wrote:": "你的评论没有保存，一起选择的文件也没有。这是你写的内容：",
+ "Your comment was saved.": "你的评论已保存。",
+ "Your comment was saved. Not all of its files may be: look after that, and add what is missing.": "你的评论已保存，但文件可能没有全部保存。请稍后查看，并补上缺少的文件。",
+ "Commented. A log file did not save. Add it again under Logs.": "已评论。有一个日志文件没有保存。请在“日志”中重新添加。",
+ "You cannot add logs here.": "你不能在这里添加日志。",
+ "Write a few words too: a comment needs text.": "也请写几句话：评论需要有文字。",
+ "{n} log files added. Only the developers working on it and maintainers can open them.": {
+  "other": "已添加 {n} 个日志文件。只有处理此项的开发者和维护者可以打开。"
+ }
 }

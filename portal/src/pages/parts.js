@@ -59,6 +59,11 @@ export function row(r, { dev = false } = {}) {
 <span class="meta">${rowTags(r)}${px(r.kind)}${tr(KIND[r.kind])} · ${hhName(r.handheld)}${r.author ? html` · ${tr("by {name}", { name: r.author })}` : ""}${r.planned_for && ["new", "accepted", "progress", "ready"].includes(r.status) ? html` · ${tr("for {v}", { v: r.planned_for })}` : ""}${r.comments ? html` · ${tr("{n} comments", { n: r.comments })}` : ""} · #${r.id}</span>${phoneMeta(r)}</a>${rib}</li>`;
 }
 
+// A comment that did not save, given back: the page it was written on may not
+// have it any more
+export const unsaved = words => (words ? html`<p class="sub"><b>${tr("Your comment was not saved, nor any file picked with it. This is what you wrote:")}</b></p>
+<blockquote class="exact unsaved">${words}</blockquote><p><button type="button" class="btn" data-copy="${words}">${tr("Copy")}</button></p>` : "");
+
 // A handheld's name as the list shows it: the stored "Every handheld" and
 // "Another handheld" in the page's language, a model's own name as it is
 export const hhName = h => (!h || h === "Every handheld" ? tr("Every handheld") : h === "Another handheld" ? tr("Another handheld") : h);

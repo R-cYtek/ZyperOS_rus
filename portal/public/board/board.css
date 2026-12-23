@@ -1068,12 +1068,26 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .thumb .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:2px solid var(--surface);background:var(--text);color:var(--ground);display:grid;place-items:center;cursor:pointer;padding:0}
 .thumb .x .px{width:8px;height:8px}
 .ctools{display:flex;align-items:center;gap:6px;padding:6px 8px 8px;border-top:1px solid var(--edge)}
+.composer .addf{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 10px;border-radius:10px;color:var(--text-soft);cursor:pointer}
+.addf .px{width:20px;height:20px}
+.addf:hover{background:var(--raised);color:var(--text)}
+input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offset:2px}
+.cnote{margin:0;padding:0 14px 10px;font-size:13px;line-height:1.45;color:var(--text-dim)}
+.cnote.bad{color:var(--warning)}
+/* A log picked with a comment: its name and size, on a line of its own */
+.logf{flex:1 0 100%;display:flex;align-items:center;gap:8px;min-width:0;font-size:13.5px;color:var(--text-soft)}
+.logf span{min-width:0;overflow-wrap:anywhere}
+.logf .x{flex:none;width:32px;height:32px;margin:-4px 0;border:0;border-radius:10px;background:none;color:var(--text-dim);font-size:16px;cursor:pointer}
+.logf .x:hover{color:var(--text)}
+.clogs a{color:inherit;text-underline-offset:4px}
+.unsaved{margin:0 0 12px;text-align:left}
 .iconbtn{width:42px;height:42px;border-radius:10px;border:1px solid transparent;background:none;color:var(--text-soft);display:grid;place-items:center;cursor:pointer}
 .iconbtn .px{width:20px;height:20px}
 .iconbtn:hover{background:var(--raised);color:var(--text)}
 .iconbtn[disabled]{opacity:.4;cursor:default;background:none}
-.ctools .pcount{font-size:13px;color:var(--text-dim)}
-.ctools .btn{margin-left:auto;min-height:40px}
+.ctools .pcount{min-width:0;font-size:13px;color:var(--text-dim)}
+.ctools .btn{flex:none;margin-left:auto;min-height:40px}
+@media (max-width: 519px) { .ctools { flex-wrap: wrap; } .ctools .pcount { order: 1; flex: 1 0 100%; padding: 0 6px; } }
 .thumb .x{font-size:14px;line-height:1}
 .iconbtn{cursor:pointer}
 .cm .who .hpf + .rm { margin-left: 0; }

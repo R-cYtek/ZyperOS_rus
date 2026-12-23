@@ -258,7 +258,9 @@ any other error shows as one), and `src/soft.js` answers with no query:
   database's limit is reached, and answers again during that outage. Then a copy from
   before that one removal can show.
 - **Anything else:** a page with status 503 and `Retry-After`. A form's says that the
-  step was not saved. Programs get JSON (`/board/mcp`, `/board/machine`, the stamp,
+  step was not saved. A comment's shows its words again, to copy: going back may draw
+  the item's page again, which is refused too. Its files are not kept. When the limit came
+  after the comment was written, the page says that it was saved. Programs get JSON (`/board/mcp`, `/board/machine`, the stamp,
   the webhooks, `*.json`), and the README's pictures stay the last ones drawn (the one with
   items' titles only when nothing was removed since). What
   needs no database, such as the form for a new post, works.
@@ -280,6 +282,21 @@ and the timer looks at what is kept once an hour.
 
 GitHub does not send a webhook again by itself: after such a day, redeliver the failed
 ones (the repository's Settings > Webhooks > Recent Deliveries). Stripe does.
+
+## Files with a comment, and logs
+
+The comment box takes up to 3 pictures, 1 video and log files with one button (`fileKind`
+in `src/media.js` tells them apart). Logs go through the Logs block's own checks
+(`checkLogs`, `keepLogs`): 10 MB each, the item's room (10, and 10 more after each ask for
+logs, 50 in all), the person's day, and what is in an archive. A log is kept as the item's
+(`media.kind = 'log'`, with its `comment_id`), stands under Logs, and opens only for who
+sent it, the developers on the item's approved claim and maintainers. The comment says
+only how many came with it, and a hidden comment leaves its log under Logs.
+
+Anyone signed in may add a log, with a comment or under Logs, and follows the item from
+then on. A comment is whole or not there: a file that is refused refuses the comment, and
+the page gives the words back. The page's script says which files are taken when they are
+picked, in the server's words.
 
 ## The README's live pictures
 

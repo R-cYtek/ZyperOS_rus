@@ -42,16 +42,26 @@
       return { pressed: !pressed, count: c, text: ` ${T("Helpful")} · ${c}`, label: T("Helpful, {n}", { n: c }) };
     },
     // The comment box's pictures and video: how many, and the ones kept (3 and 1)
-    picCount(pics, vids = 0) {
-      if (!pics && !vids) return T("Up to 3 pictures and 1 video");
-      return [pics ? T("{n} of 3 pictures", { n: pics }) : "", vids ? T("1 video") : ""].filter(Boolean).join(", ");
+    picCount(pics, vids = 0, logs = 0) {
+      if (!pics && !vids && !logs) return T("Up to 3 pictures, 1 video, and logs");
+      return [logs ? T("{n} log files", { n: logs }) : "", pics ? T("{n} of 3 pictures", { n: pics }) : "", vids ? T("1 video") : ""].filter(Boolean).join(", ");
     },
     keepPics(list, drop) {
       let p = 0, v = 0;
-      return Array.from(list).filter((x, i) => i !== drop && (ZB.isVideoFile(x) ? ++v <= 1 : ++p <= 3));
+      return Array.from(list).filter((x, i) => i !== drop && (ZB.isLogFile(x) || (ZB.isVideoFile(x) ? ++v <= 1 : ++p <= 3)));
     },
     // Videos: told by their type or name; sent as they are only when the
     // browser cannot make them smaller, and only an MP4 or MOV the Board takes
+    // By the name, as the Board tells them (fileKind in src/media.js)
+    isLogFile(f) { return !!f && /\.(zip|t?gz|txt|log|dtbo?)$/i.test(f.name || ""); },
+    // Why a file picked for a comment is not taken, or "": before it is sent,
+    // in the Board's own words
+    whyNot(f) {
+      if (ZB.isLogFile(f)) return f.size > 10 * 1024 * 1024 ? T("A log file can be 10 MB at most.") : "";
+      if (ZB.isVideoFile(f)) return "";
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type || "") && !/\.(jpe?g|png|webp)$/i.test(f.name || "")) return T("Files here can be pictures (JPEG, PNG, WebP), a video (MP4, MOV) or logs (.zip, .tar.gz, .txt, .log, .dtb, .dtbo).");
+      return f.size > 5 * 1024 * 1024 ? T("Pictures can be 5 MB at most.") : "";
+    },
     isVideoFile(f) { return !!f && typeof f === "object" && (/^video\//.test(f.type || "") || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name || "")); },
     asIs(f) { return f.size <= 25 * 1024 * 1024 && (/^video\/(mp4|quicktime)$/.test(f.type || "") || /\.(mp4|m4v|mov)$/i.test(f.name || "")); },
     // A clock time in the reader's own time zone, as src/when.js writes it in
@@ -558,7 +568,7 @@
     voted: T("Voted. You follow it now."), unvoted: T("Vote taken back."), followed: T("Following. You hear when it moves."), unfollowed: T("Not following now."),
     commented: T("Comment posted."), claimed: T("It's yours. Put the PR line in your PR."), asked: T("Asked. A maintainer OKs it once the design is agreed."),
     approved: T("Approved. The work can start."), joined: T("You joined the work."), interested: T("Saved to Picked. Others see you are interested."), uninterested: T("Unmarked."), still: T("Thanks. The 14 days start again."), letgo: T("It's open for others again."),
-    ended: T("The claim ended."), declined: T("Not yet: the design comes first."), edited: T("Saved."), saved: T("Saved."), "not-version": T("Not a version. Type it as 1.1.3."), "commented-no-pics": T("Commented. Its pictures or video did not save: that is a day's uploads."), "not-done": T("It could not run now. The draft still waits; see why on it."), accepted: T("Accepted. It's on the board."), linked: T("Linked. The item shows the pull request now."), noitem: T("No item with that number on the board."), dismissed: T("Set aside."),
+    ended: T("The claim ended."), declined: T("Not yet: the design comes first."), edited: T("Saved."), saved: T("Saved."), "not-version": T("Not a version. Type it as 1.1.3."), "commented-no-logs": T("Commented. A log file did not save. Add it again under Logs."), "commented-no-pics": T("Commented. Its pictures or video did not save: that is a day's uploads."), "not-done": T("It could not run now. The draft still waits; see why on it."), accepted: T("Accepted. It's on the board."), linked: T("Linked. The item shows the pull request now."), noitem: T("No item with that number on the board."), dismissed: T("Set aside."),
     closed: T("Closed. The reporter sees why."), merged: T("Merged. Votes and followers moved."), hidden: T("Hidden."), "hidden-comment": T("Comment hidden."),
     blocked: T("Hidden and blocked."), picture: T("Picture added."), video: T("Video added."), logs: T("Logs added. Thank you."), "asked-reporter": T("Asked. You hear when they answer."), "review-again": T("ZyperBot reviews it again in the next 15 minutes."), undone: T("Undone. It is back in To review."), "not-undone": T("Not undone: it changed since ZyperBot's step."), "taken-down": T("Taken down. You can open it again for 30 days."), "close-asked": T("Asked. A maintainer decides."), reopened: T("Open again."), kept: T("Kept open."),
     works: T("Thanks for testing it."), broken: T("Sent to the developers."), sent: T("Sent."), name: T("Name saved."), "not-name": T("That name is the Board's own. Pick another."),
@@ -663,21 +673,25 @@
   const pics = document.getElementById("cpics");
   const thumbs = document.querySelector("[data-thumbs]"), pcount = document.querySelector("[data-pcount]");
   if (pics && thumbs && pcount && typeof DataTransfer === "function") {
-    const form = pics.form, cancelBtn = form.querySelector("[data-vcancel]");
+    const form = pics.form, cancelBtn = form.querySelector("[data-vcancel]"), fnote = form.querySelector("[data-fnote]");
+    const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
     let urls = [], kept = [], note = "", busy = false;
     const set = list => { kept = list; const dt = new DataTransfer(); list.forEach(f => dt.items.add(f)); pics.files = dt.files; draw(); };
     const draw = () => {
-      urls.forEach(u => URL.revokeObjectURL(u));
-      urls = kept.map(f => URL.createObjectURL(f));
+      urls.forEach(u => u && URL.revokeObjectURL(u));
+      urls = kept.map(f => ZB.isLogFile(f) ? "" : URL.createObjectURL(f));
       thumbs.hidden = !kept.length;
-      thumbs.innerHTML = kept.map((f, i) => ZB.isVideoFile(f)
+      thumbs.innerHTML = kept.map((f, i) => ZB.isLogFile(f)
+        ? `<span class="logf"><span>${esc(f.name)} · ${kb(f.size)}</span><button type="button" class="x" aria-label="${esc(T("Take {file} off", { file: f.name }))}" data-drop="${i}">×</button></span>`
+        : ZB.isVideoFile(f)
         ? `<span class="thumb vid"><video src="${urls[i]}" muted preload="metadata" aria-label="${esc(T("Your video"))}"></video><button type="button" class="x" aria-label="${esc(T("Take the video off"))}" data-drop="${i}">×</button></span>`
         : `<span class="thumb"><img src="${urls[i]}" alt="${esc(T("Picture {n}", { n: i + 1 }))}"><button type="button" class="x" aria-label="${esc(T("Take picture {n} off", { n: i + 1 }))}" data-drop="${i}">×</button></span>`).join("");
-      const v = kept.filter(ZB.isVideoFile).length;
-      pcount.textContent = [ZB.picCount(kept.length - v, v), note].filter(Boolean).join(". ");
+      const v = kept.filter(ZB.isVideoFile).length, l = kept.filter(ZB.isLogFile).length;
+      pcount.textContent = [ZB.picCount(kept.length - v - l, v, l), note].filter(Boolean).join(". ");
     };
     pics.addEventListener("change", async () => {
-      const chosen = [...pics.files];
+      const all = [...pics.files], bad = all.find(ZB.whyNot), chosen = all.filter(f => !ZB.whyNot(f));
+      if (fnote) { fnote.hidden = !bad; fnote.textContent = bad ? T("{file}: {why}", { file: bad.name, why: ZB.whyNot(bad) }) : ""; }
       const vids = chosen.filter(ZB.isVideoFile), shots = chosen.filter(f => !ZB.isVideoFile(f));
       // One video a comment, and one being made smaller at a time
       const hasVideo = busy || kept.some(ZB.isVideoFile);
@@ -691,7 +705,7 @@
       note = r.note;
       set(ZB.keepPics(r.file ? [...kept, r.file] : kept, -1));
     });
-    thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) { note = ""; set(ZB.keepPics(kept, Number(b.dataset.drop))); } });
+    thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) { note = ""; if (fnote) fnote.hidden = true; set(ZB.keepPics(kept, Number(b.dataset.drop))); } });
   }
 
   // The Control Room (src/pages/control-room.js): a station opens beside the

@@ -108,7 +108,7 @@ const READS = [
           SELECT c.request_id AS rid, c.created_at AS at, 'comment' AS kind, pe.name AS who, c.body AS text FROM comments c JOIN people pe ON pe.id = c.person_id
             WHERE c.request_id IN (${MINE}) AND c.created_at > ?2 AND c.person_id != ?1 AND c.hidden = 0 AND pe.blocked = 0
           UNION ALL SELECT m.request_id, m.created_at, CASE m.kind WHEN 'log' THEN 'logs' ELSE 'picture' END, pe.name, CASE m.kind WHEN 'log' THEN 'Added logs' ELSE 'Added a picture or video' END
-            FROM media m JOIN people pe ON pe.id = m.person_id WHERE m.request_id IN (${MINE}) AND m.created_at > ?2 AND m.person_id != ?1 AND m.comment_id IS NULL AND pe.blocked = 0
+            FROM media m JOIN people pe ON pe.id = m.person_id WHERE m.request_id IN (${MINE}) AND m.created_at > ?2 AND m.person_id != ?1 AND (m.comment_id IS NULL OR m.kind = 'log') AND pe.blocked = 0
           UNION ALL SELECT e.request_id, e.created_at, 'step', NULL, e.text FROM events e
             WHERE e.request_id IN (${MINE}) AND e.created_at > ?2 AND (e.person_id IS NULL OR e.person_id != ?1)
           UNION ALL SELECT i.request_id, i.created_at, 'interested', pe.name, 'Marked Interested' FROM interest i JOIN people pe ON pe.id = i.person_id

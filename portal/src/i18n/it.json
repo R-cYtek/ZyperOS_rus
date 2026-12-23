@@ -58,7 +58,6 @@
  "Add it": "Aggiungi",
  "Add files": "Aggiungi i file",
  "Add logs": "Aggiungi i log",
- "Add pictures or a video": "Aggiungi immagini o un video",
  "Add that file here.": "Aggiungi quel file qui.",
  "Add the {file} file from the boot drive of the card it came with, as it is, or in a .zip with your logs.": "Aggiungi il file {file} dall'unità di avvio della scheda arrivata con la console, così com'è, o in uno .zip con i tuoi log.",
  "Added.": "Aggiunto.",
@@ -791,8 +790,6 @@
  "Videos can be MP4 or MOV.": "I video possono essere MP4 o MOV.",
  "Vote": "Vota",
  "Vote for it or follow it first, then try the test build.": "Prima votala o seguila, poi installa la versione di prova.",
- "Vote for it or follow it first: then you can add your files.": "Prima votala o seguila: poi puoi aggiungere i tuoi file.",
- "Vote for it or follow it first: then you can add your logs.": "Prima votala o seguila: poi puoi aggiungere i tuoi log.",
  "Vote for or follow a request to hear when it moves.": "Vota o segui una richiesta per ricevere un avviso quando si muove.",
  "Vote instead": "Vota invece",
  "Vote instead: it counts, and you follow it": "Vota invece: conta, e la segui",
@@ -1695,5 +1692,19 @@
  "Down": "Giù",
  "Move message {n} up": "Sposta su il messaggio {n}",
  "Move message {n} down": "Sposta giù il messaggio {n}",
- "Remove message {n}": "Rimuovi il messaggio {n}"
+ "Remove message {n}": "Rimuovi il messaggio {n}",
+ "Files here can be pictures (JPEG, PNG, WebP), a video (MP4, MOV) or logs (.zip, .tar.gz, .txt, .log, .dtb, .dtbo).": "Qui puoi aggiungere immagini (JPEG, PNG, WebP), un video (MP4, MOV) o log (.zip, .tar.gz, .txt, .log, .dtb, .dtbo).",
+ "Up to 3 pictures, 1 video, and logs": "Fino a 3 immagini, 1 video e log",
+ "Logs are private: only you, the developers working on it and maintainers can open them.": "I log sono privati: solo tu, gli sviluppatori che ci lavorano e i manutentori possono aprirli.",
+ "Take {file} off": "Togli {file}",
+ "Your comment was not saved, nor any file picked with it. This is what you wrote:": "Il tuo commento non è stato salvato, né alcun file scelto con esso. Ecco cosa avevi scritto:",
+ "Your comment was saved.": "Il tuo commento è stato salvato.",
+ "Your comment was saved. Not all of its files may be: look after that, and add what is missing.": "Il tuo commento è stato salvato, ma forse non tutti i suoi file. Controlla dopo e aggiungi ciò che manca.",
+ "Commented. A log file did not save. Add it again under Logs.": "Commento pubblicato. Un file di log non è stato salvato. Aggiungilo di nuovo sotto Log.",
+ "You cannot add logs here.": "Non puoi aggiungere log qui.",
+ "Write a few words too: a comment needs text.": "Scrivi anche qualche parola: un commento ha bisogno di testo.",
+ "{n} log files added. Only the developers working on it and maintainers can open them.": {
+  "one": "{n} file di log aggiunto. Solo gli sviluppatori che ci lavorano e i manutentori possono aprirlo.",
+  "other": "{n} file di log aggiunti. Solo gli sviluppatori che ci lavorano e i manutentori possono aprirli."
+ }
 }

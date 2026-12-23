@@ -451,7 +451,7 @@ export default {
     try { return await provider(env.ORIGIN, env).fetch(req, env, ctx); } catch (e) {
       if (!dbRefused(e)) throw e;
       console.error("the database refuses", req.method, new URL(req.url).pathname);
-      return softAnswer(req, env).catch(e2 => {
+      return softAnswer(req, env, e).catch(e2 => {
         // The answer itself failed: still no error page of Cloudflare's
         console.error("the soft answer", e2 && e2.message);
         return new Response("The Board cannot use its database until 00:00 UTC.\n", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-board": "1" } });

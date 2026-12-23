@@ -58,7 +58,6 @@
  "Add it": "Hinzufügen",
  "Add files": "Dateien hinzufügen",
  "Add logs": "Protokolle hinzufügen",
- "Add pictures or a video": "Bilder oder ein Video hinzufügen",
  "Add that file here.": "Füge diese Datei hier hinzu.",
  "Add the {file} file from the boot drive of the card it came with, as it is, or in a .zip with your logs.": "Füge die Datei {file} vom Boot-Laufwerk der mitgelieferten Karte hinzu, unverändert oder in einem .zip mit deinen Protokollen.",
  "Added.": "Hinzugefügt.",
@@ -791,8 +790,6 @@
  "Videos can be MP4 or MOV.": "Videos können MP4 oder MOV sein.",
  "Vote": "Abstimmen",
  "Vote for it or follow it first, then try the test build.": "Stimme zuerst dafür ab oder folge ihm, dann probier die Testversion aus.",
- "Vote for it or follow it first: then you can add your files.": "Stimme zuerst dafür ab oder folge ihm: Dann kannst du deine Dateien hinzufügen.",
- "Vote for it or follow it first: then you can add your logs.": "Stimme zuerst dafür ab oder folge ihm: Dann kannst du deine Protokolle hinzufügen.",
  "Vote for or follow a request to hear when it moves.": "Stimme für einen Eintrag ab oder folge ihm, um zu erfahren, wenn sich etwas tut.",
  "Vote instead": "Stimm lieber ab",
  "Vote instead: it counts, and you follow it": "Stimm lieber ab: Das zählt, und du folgst ihm",
@@ -1695,5 +1692,19 @@
  "Down": "Runter",
  "Move message {n} up": "Nachricht {n} hoch verschieben",
  "Move message {n} down": "Nachricht {n} runter verschieben",
- "Remove message {n}": "Nachricht {n} entfernen"
+ "Remove message {n}": "Nachricht {n} entfernen",
+ "Files here can be pictures (JPEG, PNG, WebP), a video (MP4, MOV) or logs (.zip, .tar.gz, .txt, .log, .dtb, .dtbo).": "Hier gehen Bilder (JPEG, PNG, WebP), ein Video (MP4, MOV) oder Protokolle (.zip, .tar.gz, .txt, .log, .dtb, .dtbo).",
+ "Up to 3 pictures, 1 video, and logs": "Bis zu 3 Bilder, 1 Video und Protokolle",
+ "Logs are private: only you, the developers working on it and maintainers can open them.": "Protokolle sind privat: Nur du, die Entwickler, die daran arbeiten, und Maintainer können sie öffnen.",
+ "Take {file} off": "{file} entfernen",
+ "Your comment was not saved, nor any file picked with it. This is what you wrote:": "Dein Kommentar wurde nicht gespeichert, und auch keine dazu ausgewählte Datei. Das hast du geschrieben:",
+ "Your comment was saved.": "Dein Kommentar wurde gespeichert.",
+ "Your comment was saved. Not all of its files may be: look after that, and add what is missing.": "Dein Kommentar wurde gespeichert, vielleicht aber nicht alle Dateien. Sieh danach nach und füge hinzu, was fehlt.",
+ "Commented. A log file did not save. Add it again under Logs.": "Kommentar veröffentlicht. Eine Protokolldatei wurde nicht gespeichert. Füge sie unter Protokolle noch einmal hinzu.",
+ "You cannot add logs here.": "Du kannst hier keine Protokolle hinzufügen.",
+ "Write a few words too: a comment needs text.": "Schreib auch ein paar Worte: Ein Kommentar braucht Text.",
+ "{n} log files added. Only the developers working on it and maintainers can open them.": {
+  "one": "{n} Protokolldatei hinzugefügt. Nur die Entwickler, die daran arbeiten, und Maintainer können sie öffnen.",
+  "other": "{n} Protokolldateien hinzugefügt. Nur die Entwickler, die daran arbeiten, und Maintainer können sie öffnen."
+ }
 }
