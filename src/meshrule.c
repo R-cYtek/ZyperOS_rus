@@ -59,7 +59,7 @@ void meshrule_value(mesh_run r, const mesh_status *s, char *out, size_t n)
 		case MS_NEED_TOKEN: t = T(S_SYSMENU_SIGN_IN); break;
 		case MS_JOINING:    t = T(S_WIFI_CONNECTING); break;
 		case MS_UP:         t = T(S_SYNC_CONNECTED); break;
-		case MS_KNOWN_ONLY: t = T(S_SYSMENU_SIGN_IN_AGAIN); break;
+		case MS_KNOWN_ONLY: t = T(S_MESH_VALUE_AGAIN); break;
 		case MS_FAILED:     t = T(S_MESH_VALUE_FAILED); break;
 		}
 		break;

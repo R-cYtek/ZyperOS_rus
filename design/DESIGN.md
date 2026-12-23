@@ -7621,6 +7621,68 @@ decoding; then the covers in sight come first. Before a game starts the grid
 lets go of all but the rows in sight, so the game has that memory; the rows
 ahead are asked for again when the grid is back. The row keeps eight.
 
+### 11.88 Private Network
+
+*(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
+handheld joins the private network the player already has, so their computer,
+phone and server reach it from any Wi-Fi, and it reaches them. NordVPN's
+Meshnet is the first service; each is one line of `src/meshsvc.c`, and an
+image without a service's program shows nothing of it. The engine is
+`src/meshd.c`, the pages `src/mesh_screen.c`, the pictures
+`src/meshart.c`.
+
+**Where.** MENU > Connections > Private Network, right under Sync. Its value
+is the state: Sign in, Off, Needs Wi-Fi, Needs another Wi-Fi, Battery low,
+Cooling down, Connecting..., Connected, Sign in again, Could not connect.
+Until the player signs in nothing runs and nothing is on the card.
+
+**The pages** are whole pages (11.19's frame), never a list of settings:
+
+- **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
+  this handheld, a phone and a server in pixels with the two ways between
+  them moving, and whose account it uses. A signs in. After the service
+  refused a token, or the player took this handheld off the network on
+  another device, the line under the picture says so, in **warning**.
+- **Connect to Wi-Fi First**, the same picture with the ways still and
+  **track**: A opens Wi-Fi, and the sign-in goes on from there.
+- **Sign In to Meshnet**: a QR code with three steps beside it, and under it
+  the same page's address and its PIN for a computer. Y types the token
+  here. The code's own link carries the PIN, so a phone that scans it types
+  nothing.
+- **Joining Your Network**, B stops it; then **Your Handheld Is on Your
+  Network**, with its name there, and that another device may list it only
+  after its own app is opened.
+- **Meshnet**, the network's devices as tiles, this one first: its picture by
+  the system it runs (a phone, a laptop, a server), its name, and Online,
+  when it was last connected here, or Not seen. One away is drawn at 40%.
+  The **accent** glides from tile to tile in quick; the address of the one in
+  focus is under them, with its place among them when they are more than the
+  page shows. A its details, X Sign Out (asked, 11.3), Y Turn Off or On,
+  which keeps the sign-in.
+- Once the token has ended, the devices known by then still connect: the page
+  says to sign in again to see new ones, and Y does it.
+- **Could Not Connect** says why, with Try Again and Sign Out.
+
+A name too long for its tile is **meta**, then 28, then cut there and whole
+on the line under the tiles. A sentence wider than the page takes two lines.
+
+**Never in a game.** The program is stopped before a game starts and goes on
+after it, as it waits on a low battery, a hot handheld and no network. A
+Wi-Fi whose own addresses are the private network's own ends it: it would
+take the way to the router.
+
+**What it opens.** Only what the player opened is reached through it: File
+Transfer while its page is up, SSH when it is on, Sync's paired devices.
+Nothing is sent through it that was not going to one of its devices, so a
+download, an achievement and the clock go out as before.
+
+**Never said.** No token, name or address of the network goes into a log, and
+a log pack masks them (`src/logpack.h`).
+
+**Checks.** `make check-mesh` (the lines, the rules, the engine with a stand-in
+for the program, the images' parts), `check-menus` (the row), and
+`check-i18n-shots` (every page and every value, `--mesh KIND`).
+
 ## 12. Copy
 
 - Headings and rows in Title Case; status values begun with a capital, as

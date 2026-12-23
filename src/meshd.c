@@ -62,6 +62,7 @@ static struct {
 	bool gave_token, refresh, network, leave;
 	/* what the launcher last drew */
 	bool changed;
+	bool shot;       /* a made-up network (meshd_shot): a pass does nothing */
 	char drawn[96];
 } g = { .listener = -1, .conn = -1 };
 
@@ -420,7 +421,7 @@ bool meshd_tick(const mesh_facts *f, unsigned now_ms)
 	char value[96];
 
 	LOCK();
-	if (!g.nhave) { UNLOCK(); return false; }
+	if (!g.nhave || g.shot) { UNLOCK(); return false; }
 	if (g.pid && !alive()) {
 		/* its last words first: why it went */
 		listen_to_it();
@@ -534,6 +535,19 @@ void meshd_sign_in(const mesh_service *svc, const char *token)
 		/* What the row says until the next pass */
 		if (g.run == MR_SIGNED_OUT || g.run == MR_OFF) g.run = MR_RUN;
 	}
+	UNLOCK();
+}
+
+void meshd_shot(const mesh_service *svc, mesh_run run, const mesh_status *st)
+{
+	LOCK();
+	g.shot = true;
+	g.svc = g.have[0] = svc;
+	g.nhave = 1;
+	g.run = run;
+	g.st = *st;
+	g.signed_in = run != MR_SIGNED_OUT;
+	g.on = run != MR_OFF;
 	UNLOCK();
 }
 

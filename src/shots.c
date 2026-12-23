@@ -2,6 +2,7 @@
 #include "lastboot.h"
 #include "ds/hover.h"
 #include "shots.h"
+#include "mesh_screen.h"
 #include "sync_screen.h"
 #include "usb_mode_screen.h"
 #include "cheats_screen.h"
@@ -132,6 +133,7 @@ int shot_homesys = -1;     /* --homesys-page ROW: MENU > Home Systems' page */
 int shot_ra = -1;          /* --ra-page ROW: MENU > RetroAchievements' page */
 int shot_lights = -1;      /* --lights-page ROW: MENU > LED Lights' page */
 int shot_lights_pick = -1; /* --lights-pick ROW: that row's list over it (--pick-at for its cursor) */
+const char *shot_mesh;     /* --mesh KIND: a page of Private Network's (src/mesh_screen.h) */
 const char *shot_sync;     /* --sync KIND: a page of Sync's (src/sync_screen.h) */
 int shot_coreopts = -1;    /* --coreopts-page ROW: Core Settings host shot */
 int shot_look_row;
@@ -1272,6 +1274,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 	case CQ_STORE_ORPHAN_PORT: cq_text(q, out, n, item ? item : "Stardew Valley", gb); break;
 	case CQ_GAME_DELETE: case CQ_GAME_DELETE_SYNC: case CQ_SHOT_DELETE: cq_text(q, out, n, game); break;
 	case CQ_SYNC_STOP: cq_text(q, out, n, "Brick 0C11"); break;
+	case CQ_MESH_SIGN_OUT: cq_text(q, out, n, "Meshnet"); break;
 	case CQ_PORT_DELETE: cq_text(q, out, n, item ? item : "Stardew Valley"); break;
 	case CQ_ROLLBACK: cq_text(q, out, n, "1.0.6"); break;
 	/* a test build's first start: its version */
@@ -2093,6 +2096,7 @@ static void shot_compose_once(app *a)
 	if (shot_ra >= 0) ra_shot_draw(a, shot_ra);
 	if (shot_lights >= 0) lights_shot_draw(a, shot_lights);
 	if (shot_sync) sync_shot(a, shot_sync);
+	if (shot_mesh) mesh_shot(a, shot_mesh);
 	if (shot_lights_pick >= 0) {
 		const char *label = NULL;
 		const menu_choice *ch = lights_shot_choice(shot_lights_pick, &label);

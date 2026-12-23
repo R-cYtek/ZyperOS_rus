@@ -76,6 +76,9 @@ void meshd_quit(void);
  * (meshrule_carries) */
 bool mesh_carries(const char *host);
 
+/* A shot's or a check's made-up network, nothing run and nothing asked */
+void meshd_shot(const mesh_service *svc, mesh_run run, const mesh_status *st);
+
 /* What a log pack must never say: every name and address in s, up to max.
  * They point into s. */
 int meshd_private(const mesh_status *s, const char **out, int max);
