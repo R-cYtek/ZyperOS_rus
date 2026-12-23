@@ -271,6 +271,16 @@ def described(lines, indent='\t'):
     return out
 
 
+def backlight_period(text):
+    """The PWM period in ns the stock tree runs the backlight at. ZyperOS's
+    tree has ROCKNIX's 25 us for every panel, and a Panel 4 started black with
+    it at the lowest levels, most likely as the pulses were too short for the
+    light's driver to start on"""
+    m = re.search(r'^\t(?:\w+: )*backlight \{', text, re.M)
+    pwms = m and cells(node_around(text, m.end()), 'pwms')
+    return pwms[2] if pwms and len(pwms) == 4 else None
+
+
 def dtc_overlay(dts, dst):
     """The overlay's text beside it (NAME.dts) and dtc's build of it (dst)"""
     os.makedirs(os.path.dirname(dst) or '.', exist_ok=True)
@@ -987,6 +997,10 @@ def main():
     dts += ['&internal_display {', '\tcompatible = "rocknix,generic-dsi";']
     dts += described(lines)
     dts += ['};', '']
+    period = backlight_period(text)
+    if period:
+        dts += ['/* The backlight\'s PWM period, as the stock tree has it */',
+                '&backlight {', '\tpwms = <&pwm1 0 %d 0>;' % period, '};', '']
     dtc_overlay(dts, dst)
     print('r36s-panel: %s: %d init commands, %d mode(s), %dx%d %s' % (
         dst, n_init, 1, t['h'][0], t['v'][0], fmt))
