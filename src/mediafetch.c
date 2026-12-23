@@ -3,6 +3,7 @@
  * src/mediafetch.h. */
 #include "mediafetch.h"
 #include "card2io.h"
+#include "wipe.h"
 
 #include <dirent.h>
 #include <stdint.h>
@@ -195,7 +196,7 @@ static bool get_sg(const char *url, const char *path)
 	snprintf(G.pending, sizeof G.pending, "%s", path);
 	unlink(path);
 	ok = net_get_async_hdr(url, path, MF_API_S, hdr);
-	memset(hdr, 0, sizeof hdr);
+	wipe(hdr, sizeof hdr);
 	if (ok) g_fly = F_SRC;
 	return ok;
 }
