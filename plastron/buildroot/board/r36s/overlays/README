@@ -257,7 +257,8 @@ of it (dtc -@ -I dts -O dtb):
   board-r46h   the R46H on board HL-R46H-V20 2025-09-09: its motor on GPIO2_C5
                as the joypad's force feedback (rumble-gpios, plastron's
                kernel patch 9-px2-joypad-gpio-rumble.patch), from its stock
-               tree's gpio-motor node
+               tree's gpio-motor node, and LDO9 on for its Wi-Fi chip
+               (vcc_cam, its stock U-Boot tree's)
   board-r46hv22  the R46H on board HL-R46H-V22 2026-03-12: its motor on
                GPIO0_A0 (its stock joypad's rumble line), and its battery's
                capacity and curve, 3140 mAh, as its stock tree has them

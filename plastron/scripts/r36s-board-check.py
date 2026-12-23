@@ -19,7 +19,9 @@ The genuine tree itself stays as it is for every other board.
   r46h   the R46H on board HL-R46H-V20 2025-09-09: its vibration motor, on
          GPIO2_C5, active high (its stock tree's gpio-motor), as the
          joypad's force feedback (rumble-gpios, plastron's kernel patch
-         9-px2-joypad-gpio-rumble.patch), and its name.
+         9-px2-joypad-gpio-rumble.patch), its Wi-Fi chip's power, the RK817's
+         LDO9 at 3.3 V, on for good (vcc_cam, its stock U-Boot tree's), and
+         its name.
 
   r46hv22  the R46H on board HL-R46H-V22 2026-03-12: its motor on GPIO0_A0
          (its stock joypad's rumble line), its battery's capacity and curve
@@ -111,7 +113,8 @@ BOARDS = {
                     disabled_opp='/opp-table-0/opp-1416000000', fn=True),
     'rgb20s': dict(kind='motor', model='Powkiddy RGB20S', vbus='/regulator-vbus-otg', name='vbus_otg', uv=5000000),
     'motor': dict(kind='motor', model=None, vbus='/regulator-vbus-otg', name='vbus_otg', uv=5000000),
-    'r46h': dict(kind='lines', model='HL-R46H-V20 2025-09-09', rumble=(2, 21, 0)),
+    'r46h': dict(kind='lines', model='HL-R46H-V20 2025-09-09', rail=LDO9, name='vcc_cam', uv=3300000,
+                 rumble=(2, 21, 0)),
     'r46hv22': dict(kind='lines', model='HL-R46H-V22 2026-03-12', rumble=(0, 0, 0), battery=dict(uah=3140000, ocv=[
         (4177000, 100), (4105000, 95), (4036000, 90), (3990000, 85), (3955000, 80), (3928000, 75),
         (3886000, 70), (3842000, 65), (3812000, 60), (3790000, 55), (3760000, 50), (3726000, 45),
