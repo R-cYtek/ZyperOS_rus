@@ -42,4 +42,5 @@ CHECKS += check-portlibs
 #| loader without the 32-bit SDL2 in /usr/lib32 fails on it; and bash that loads the system's libreadline, which
 #| a port's older one takes the place of (1.1.2), fails, and the one with its own inside passes;
 #| and an image with fontconfig and no font or no fonts.conf (UniCiv: "No fonts found") fails, where the
-#| ports' post-build links the menu's font into /usr/share/fonts (no image built)
+#| ports' post-build links the menu's font into /usr/share/fonts; and on aarch64 that post-build tries the
+#| image's ash (`check-ashwait`) and stops when it fails (no image built)

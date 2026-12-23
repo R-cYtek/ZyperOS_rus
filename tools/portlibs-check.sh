@@ -434,7 +434,28 @@ mkdir -p "$D/full/etc/fonts" "$D/full/usr/share/zyperos/card/ZyperOS"
 : > "$D/full/etc/fonts/fonts.conf"
 : > "$D/full/usr/share/zyperos/card/ZyperOS/menu.ttf"
 cp -R "$D/full" "$D/no-font"
-sh "$P/board/zyperos/ports-post-build.sh" "$D/full" || fail "ports-post-build.sh over a made-up root"
+# On an aarch64 computer the post-build runs the ash it was given (make
+# check-ashwait), and this root's busybox and loader are only stand-ins. So
+# its uname here names no machine that exists, and that step is left out.
+mkdir -p "$D/nomachine"
+printf '#!/bin/sh\necho none\n' > "$D/nomachine/uname"
+chmod 755 "$D/nomachine/uname"
+PATH="$PWD/$D/nomachine:$PATH" sh "$P/board/zyperos/ports-post-build.sh" "$D/full" ||
+	fail "ports-post-build.sh over a made-up root"
+# On aarch64 the step is reached, with this root's busybox, and an ash that
+# fails it stops the build: python3 here only says what it was asked, and fails
+mkdir -p "$D/aarch64"
+printf '#!/bin/sh\necho aarch64\n' > "$D/aarch64/uname"
+printf '#!/bin/sh\necho "$*" > "%s"\nexit 1\n' "$PWD/$D/asked" > "$D/aarch64/python3"
+chmod 755 "$D/aarch64/uname" "$D/aarch64/python3"
+cp -R "$D/no-font" "$D/ash"
+if PATH="$PWD/$D/aarch64:$PATH" sh "$P/board/zyperos/ports-post-build.sh" "$D/ash"; then
+	fail "the ports' post-build on aarch64 went on after its ash failed"
+elif grep -q "ash-wait-check.py .*$D/ash/bin/busybox sh\$" "$D/asked" 2>/dev/null; then
+	ok "the ports' post-build on aarch64 tries the image's ash, and stops when it fails"
+else
+	fail "the ports' post-build on aarch64 did not try the image's ash: $(cat "$D/asked" 2>&1)"
+fi
 # Where a made-up root keeps CMD (one folder only)
 cmdpath() {
 	for d in usr/bin bin usr/sbin sbin; do
