@@ -338,7 +338,8 @@ const board = {
     const at = new Date(event.scheduledTime || Date.now());
     await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
     // The Control Room's alarms that went on or off (src/alarms.js)
-    await recordAlarms(env).catch(e => console.error("alarms", e.message));
+    // from tables read in the last 5 minutes when a page or a report did
+    await recordAlarms(env, Date.now(), 5 * 60000).catch(e => console.error("alarms", e.message));
     if (at.getUTCHours() !== 9 || at.getUTCMinutes() >= 15) return;
     await claims.expireClaims(env, ctx);
     await backfillSeasoned(env.DB);
