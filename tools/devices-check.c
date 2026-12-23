@@ -1240,6 +1240,8 @@ static void throttle_trips(void)
 	   "and neither is written: the boot's value stays as it was");
 	ck(thermal_trip_set(px, 1, 95000, root, &w) == 2 && w == 2, "95 C: both zones written");
 	ck(trip_read(root, 0, 1) == 95000 && trip_read(root, 1, 1) == 95000, "both trip 1s read 95000");
+	ck(thermal_trip_c(px, 1, root) == 95 && thermal_trip_c(px, 0, root) == 70 && thermal_trip_c(px, 3, root) == -1 &&
+	   thermal_trip_c(NULL, 1, root) == -1, "read back in degrees; none where there is no such trip, or no types");
 	ck(trip_read(root, 0, 0) == 70000 && trip_read(root, 1, 0) == 70000, "trip 0 left at 70 C");
 	ck(trip_read(root, 0, 2) == 115000 && trip_read(root, 1, 2) == 115000, "the critical trip left at 115 C");
 	ck(trip_read(root, 2, 1) == 63000, "a zone of another type left as it is");

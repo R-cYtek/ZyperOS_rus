@@ -1031,6 +1031,24 @@ static bool chip_temp(int *mc)
 	return true;
 }
 
+/* The degrees "Getting hot" is said at: the trip the kernel has now, which the
+ * launcher gave it at its start (MENU > System > Slow Down At). Not worked out
+ * again here: the default is the panel_twin's own on an R36 Ultra, and its
+ * panel is not known yet as portkeys starts (find_crtc). Where no trip can be
+ * read, or it is none of the row's choices, the `saved` degrees or the
+ * profile's default; 0 on a handheld without the row. `sysroot` as
+ * thermal_max_c's (src/thermal.h) */
+static int heat_trip_c(int saved, const char *sysroot)
+{
+	const device_profile *p = plat_profile();
+	int c;
+
+	if (p->throttle.tree_c <= 0) return 0;
+	c = thermal_trip_c(p->thermal_zones, p->throttle.trip, sysroot);
+	if (throttle_index(p->throttle.tree_c, c) >= 0) return c;
+	return throttle_valid(p->throttle.tree_c, p->throttle.def_c, saved);
+}
+
 /* A notice from the launcher's file, in its units, premultiplied; malloc'd,
  * NULL when there is none. With `slot`, the empty square a "SLOT" trailer
  * names (notice.h's NOTICE_SLOT: x, y, side, corner), or all 0 for none. */
@@ -4295,14 +4313,14 @@ int main(int argc, char **argv)
 	lift_start();
 	/* The heat notice the launcher left, in both themes (heat_check), said at
 	 * the degrees MENU > System > Slow Down At gave the kernel, as the
-	 * launcher says it (src/throttle.h): the profile's default with none saved */
+	 * launcher says it (heat_trip_c) */
 	heat_init(&H);
-	if (plat_profile()->throttle.tree_c > 0) {
+	{
 		char tc[8] = "";
+		int c;
 
 		pkset_text(db, THROTTLE_KEY, tc, sizeof tc);
-		heat_set_trip(&H, (unsigned)throttle_valid(plat_profile()->throttle.tree_c,
-		                                           plat_profile()->throttle.def_c, atoi(tc)) * 1000u);
+		if ((c = heat_trip_c(atoi(tc), NULL)) > 0) heat_set_trip(&H, (unsigned)c * 1000u);
 	}
 	notice_load(DS_LIGHT, PORT_HEAT_LIGHT);
 	notice_load(DS_DARK, PORT_HEAT_DARK);
