@@ -19,6 +19,7 @@ import { unlimited } from "../limits.js";
 import { STATUS } from "../pages/parts.js";
 import { saveDraft } from "../imports.js";
 import { markUrgent, WHY_MAX } from "../urgent.js";
+import { recount } from "../kept.js";
 
 const MAX_WAITING = 200;
 const OPEN = ["new", "accepted", "progress", "ready"];
@@ -193,6 +194,14 @@ export const WRITES = [
       if (!n(args.id)) return { error: "Give the item's number (id)." };
       if (typeof args.on !== "boolean") return { error: "on is true or false." };
       return markUrgent(env, person, client, n(args.id), args.on, args.why);
+    } },
+  // Nothing that people read as words, and nobody is told: at once too
+  { name: "recount", title: "Count an item again", scope: "write", maint: true,
+    description: "Maintainers: count an item's votes and its step's date again from its votes and events, and keep the right numbers; for every item with no id. For the alarm kept. Note first what was wrong: the answer names each number that was mended (kept, counted), and a wrong one means a way to write that the triggers miss.",
+    input: obj({ ...ID }, []),
+    async run({ env, args }) {
+      if (args.id !== undefined && !n(args.id)) return { error: "Give the item's number (id), or none for every item." };
+      return recount(env.DB, n(args.id) || null);
     } },
   { name: "drop_draft", title: "Drop a draft", scope: "write", maint: true,
     description: "Maintainers: drop one of your tools' drafts that still waits for your OK (the id from drafts), so it never runs.",

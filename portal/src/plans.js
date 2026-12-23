@@ -2,7 +2,7 @@
 // it on the request, on the board's rows and on the version's own page, which
 // lists what is planned for that version and how much of it is done.
 import { html, done } from "./http.js";
-import { now, addEvent, VOTES, MERGED } from "./db.js";
+import { now, addEvent, MERGED } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { versions } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
@@ -21,6 +21,12 @@ export async function newestFinal(env) {
   return (await versions(env)).filter(v => !v.includes("-")).sort(cmpVersion).at(-1) || null;
 }
 
+// Every version with something planned. Each step finds the next one in the
+// index, so it reads a few rows a version, where DISTINCT read every planned item
+const plansOf = async (db, where = "1") => (await db.prepare(`WITH RECURSIVE plans(v) AS (SELECT MIN(planned_for) FROM requests WHERE planned_for IS NOT NULL
+    UNION ALL SELECT (SELECT MIN(planned_for) FROM requests WHERE planned_for > v) FROM plans WHERE v IS NOT NULL)
+  SELECT v FROM plans WHERE v IS NOT NULL AND ${where}`).all()).results.map(r => r.v);
+
 // What the maintainer's field offers: the next two patches and the next minor
 // after the newest release, then every version already planned
 export async function planChoices(env) {
@@ -28,7 +34,7 @@ export async function planChoices(env) {
   const out = [];
   if (fin) { const [a, b, c] = parts(fin); out.push(`${a}.${b}.${c + 1}`, `${a}.${b}.${c + 2}`, `${a}.${b + 1}.0`); }
   else { const rc = vs.find(v => v.includes("-")); if (rc) { const [a, b, c] = parts(rc); out.push(`${a}.${b}.${c}`, `${a}.${b}.${c + 1}`, `${a}.${b + 1}.0`); } }
-  const used = (await env.DB.prepare("SELECT DISTINCT planned_for AS v FROM requests WHERE planned_for IS NOT NULL").all()).results.map(r => r.v);
+  const used = await plansOf(env.DB);
   for (const v of used) if (!out.includes(v)) out.push(v);
   return out.sort(cmpVersion);
 }
@@ -61,11 +67,8 @@ export function planField(r, choices) {
 }
 
 // The versions the board's filter offers: those with something planned
-// (+status: found by their plan, not by every item of those steps)
-export async function plannedVersions(db) {
-  return (await db.prepare("SELECT DISTINCT planned_for AS v FROM requests WHERE planned_for IS NOT NULL AND +status IN ('accepted', 'progress', 'ready', 'released')").all())
-    .results.map(r => r.v).sort(cmpVersion);
-}
+export const plannedVersions = async db =>
+  (await plansOf(db, "EXISTS (SELECT 1 FROM requests r WHERE r.planned_for = v AND r.status IN ('accepted', 'progress', 'ready', 'released'))")).sort(cmpVersion);
 
 // The version that comes next: the first one with something planned that is
 // not out yet. None between a release and the next plan
@@ -76,7 +79,7 @@ export async function nextVersion(env, plans) {
 }
 
 const GROUPS = [["ready", tk("Ready to test")], ["main", tk("In main")], ["progress", tk("In progress")], ["accepted", tk("Accepted")], ["new", tk("New")]];
-const COUNTS = `${VOTES} AS votes`;
+const COUNTS = "r.votes_n AS votes";
 
 // Everything of a version: planned for it, or in its release. As on the board:
 // New only to signed-in people; never closed, merged or hidden

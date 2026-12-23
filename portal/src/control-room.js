@@ -10,7 +10,8 @@
 // snapshot into stations, alarms and rows. A source that gave nothing leaves
 // its stations with no number and a lamp that is off: no number is made up.
 // The words are the page's (src/pages/control-room.js).
-import { now, getSetting, putSetting, keptVotes, inMain } from "./db.js";
+import { wrongIn } from "./kept.js";
+import { now, getSetting, putSetting, inMain } from "./db.js";
 import { reviewRows, statesOf, conf, isOn } from "./zyperbot-queue.js";
 import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
 import { githubState, githubMark, CHANGED } from "./github.js";
@@ -242,7 +243,7 @@ export function line(snap) {
   stations.forEach((s, i) => { const next = stations[i + 1]; s.out = s.lamp === "bad" || (next && next.lamp === "bad") ? "held" : s.pipe; });
   const by = Object.fromEntries(stations.map(s => [s.id, s]));
 
-  // ---- the alarms: seventeen fixed tiles, each on at its own line. machine is
+  // ---- the alarms: eighteen fixed tiles, each on at its own line. machine is
   // the one whose report lights it; the Board's and GitHub's have none
   const from = f => (live.find(f) || {}).id ?? null;
   const waits = m => m.state.lanes.filter(l => l.kind === "build").reduce((a, l) => a + (l.waiting_total ?? l.waiting.length), 0), most1 = Math.max(0, ...live.map(waits));
@@ -277,6 +278,8 @@ export function line(snap) {
     { key: "asks", on: asking.length > 0, level: asking.length && t - asking[0].since >= ALARM.askRedMin * MIN ? "bad" : "warn", st: "work", f: { n: asking.length, since: asking.length ? asking[0].since : null, sessions: asking.map(s => ({ ...named(s), kind: s.state === "waits" ? "asks" : "refused" })) }, machine: (asking[0] || {}).machine },
     { key: "lost", on: lost.length > 0, level: "warn", st: "work", f: { n: lost.length, sessions: lost.map(named) }, machine: (lost[0] || {}).machine },
     { key: "device", on: shared.length > 0, level: "warn", st: "slots", f: { n: shared.length, name: shared.length ? shared[0].name : null, sessions: shared.length ? shared[0].uses.map(u => ({ title: nameOf(names, u) || u.folder, since: Date.parse(u.last) })) : [] }, machine: (shared[0] || {}).machine },
+    // A number kept on an item is not what its tables say (src/kept.js)
+    { key: "kept", on: !!(snap.wrong || []).length, level: "warn", st: "backlog", f: { wrong: snap.wrong || [] } },
   ];
   // Since when each is on and who handles it (src/alarms.js)
   const kept = snap.alarms || new Map();
@@ -344,8 +347,9 @@ const POSTED = "r.status NOT IN ('draft', 'hidden') AND (r.origin_provider IS NU
 
 // ---- the Board's own tables, kept as one value. Reading them is thousands of
 // rows, for a page that is read each minute and more, and D1 counts each row.
-// changes.n goes up with every write to them (triggers, migrations/0038), so a
-// reader compares one number and reads the tables only when it is another.
+// changes has two counts that go up with every write to them (triggers,
+// migrations/0038 and 0043): what visitors' pages show too, and what only the
+// line reads. A reader compares their sum and reads the tables only when it is another.
 //
 // The value has only what the database holds, with its times: whatever
 // depends on the time now (a day's posts, ZyperBot's day, where a new post is,
@@ -354,13 +358,12 @@ const POSTED = "r.status NOT IN ('draft', 'hidden') AND (r.origin_provider IS NU
 // see (New posts, Urgent), so this file is the only one that reads it, and
 // each way in is a maintainer's: the page and its stamp, the MCP's tool, and
 // the timer's and a report's own answer.
-const BOARD = "control_room_board", BOARD_FORM = 2;
+const BOARD = "control_room_board", BOARD_FORM = 3;
 async function readBoard(env, t) {
   const db = env.DB, all = async (sql, ...b) => (await db.prepare(sql).bind(...b).all()).results, from = t - 8 * DAY;
-  const [reqs, votes, claims, links, posts, reviews, tries, sent, fresh, reports, events, planned] = await Promise.all([
-    all(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.asked, r.asked_at, r.needs_design, r.urgent, r.created_at, r.updated_at
+  const [reqs, claims, links, posts, reviews, tries, sent, fresh, reports, events, planned] = await Promise.all([
+    all(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.asked, r.asked_at, r.needs_design, r.urgent, r.created_at, r.updated_at, r.votes_n
       FROM requests r WHERE r.status IN ${OPEN} OR (r.status = 'released' AND r.planned_for IS NOT NULL AND r.released_in IS NULL)`),
-    keptVotes(env, t),
     all("SELECT cp.request_id, cp.person_id, c.last_activity, c.warned FROM claim_people cp JOIN claims c ON c.request_id = cp.request_id"),
     // All of them, once: fewer rows than the open items' own, found item by item
     all("SELECT number, request_id, rel, state FROM prs ORDER BY number, request_id"),
@@ -378,13 +381,13 @@ async function readBoard(env, t) {
   for (const p of links) { const x = prs.get(p.request_id) || []; x.push({ n: p.number, rel: p.rel, state: p.state }); prs.set(p.request_id, x); }
   const items = reqs.map(r => { const c = who.get(r.id) || { who: [], act: null, warned: false };
     return { id: r.id, kind: r.kind, title: r.title, status: r.status, hh: r.handheld || "Every handheld", plan: r.planned_for || null, asked: !!r.asked, askedAt: r.asked_at || null,
-      design: !!r.needs_design, urgent: !!r.urgent, created: r.created_at, updated: r.updated_at, votes: votes[r.id] || 0, who: c.who, act: c.act, warned: c.warned, prs: prs.get(r.id) || [] }; });
+      design: !!r.needs_design, urgent: !!r.urgent, created: r.created_at, updated: r.updated_at, votes: r.votes_n, who: c.who, act: c.act, warned: c.warned, prs: prs.get(r.id) || [] }; });
   return { items, linked: [...new Set(links.filter(p => p.state === "open" || p.state === "draft").map(p => p.number))], posts, reviews, tries: tries.map(x => x.at), sent: sent.n, fresh, reports: reports.n, events, planned };
 }
 // old: how old it may be when a table changed since, for a caller that looks
 // each few minutes anyway
 async function keptBoard(env, t, old = 0) {
-  const r = await env.DB.prepare("SELECT (SELECT n FROM changes WHERE id = 1) AS n, (SELECT value FROM settings WHERE key = ?) AS value").bind(BOARD).first();
+  const r = await env.DB.prepare("SELECT (SELECT SUM(n) FROM changes) AS n, (SELECT value FROM settings WHERE key = ?) AS value").bind(BOARD).first();
   let kept = null;
   try { kept = JSON.parse(r.value); } catch {}
   if (kept && kept.form === BOARD_FORM && (kept.n === r.n || (t >= kept.at && t - kept.at < old))) return kept.board;
@@ -399,7 +402,7 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
   const db = env.DB, day0 = Math.floor(t / DAY) - 6;
   const [board, sets, drafts, final, gh, machines, alarms, notes, waiting, holds] = await Promise.all([
     keptBoard(env, t, old),
-    db.prepare("SELECT key, value FROM settings WHERE key IN ('zyperbot_stopped', 'zyperbot_person')").all(),
+    db.prepare("SELECT key, value FROM settings WHERE key IN ('zyperbot_stopped', 'zyperbot_person', 'kept_checked')").all(),
     // With no viewer (the timer, a machine's report): the most that wait for
     // one maintainer, so an alarm that any of them sees is on
     person ? null
@@ -426,7 +429,7 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
   return { now: t, viewer: person ? { id: person.id, name: person.name, login: person.github || null } : {}, items: board.items, states, linked: new Set(board.linked),
     bot: { day: used, cap: daily, stopped, week: week.length, acted: sum("acted"), undone: sum("undone") },
     drafts: waiting ? waiting.drafts.length : drafts.n, forYou: waiting, reports: board.reports, posts, today: { bugs: today.filter(x => x.kind === "bug").length, ideas: today.filter(x => x.kind === "idea").length, top, tickets: today.filter(x => x.ticket).length },
-    planned: board.planned, final, gh, machines, events: board.events, alarms, notes, holds };
+    planned: board.planned, final, gh, machines, events: board.events, alarms, notes, holds, wrong: wrongIn(set.kept_checked) };
 }
 
 // A short string that changes when what the page shows can have changed. An
@@ -435,7 +438,7 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
 // drafts, the last step of their decisions, what anyone said Not yet to, each machine's last report and which are silent now
 export async function stamp(env, person, t = now()) {
   const [r, machines] = await Promise.all([
-    env.DB.prepare(`SELECT (SELECT n FROM changes WHERE id = 1) AS c, (SELECT MAX(id) FROM alarms) AS a,
+    env.DB.prepare(`SELECT (SELECT SUM(n) FROM changes) AS c, (SELECT MAX(id) FROM alarms) AS a,
       (SELECT COUNT(*) FROM alarms WHERE off_at IS NULL) AS o, (SELECT MAX(id) FROM alarm_notes) AS n, (SELECT COUNT(*) FROM mcp_drafts WHERE person_id = ?1 AND status = 'waiting') AS d,
       (SELECT MAX(id) FROM decision_steps WHERE person_id = ?1) AS s,
       (SELECT MAX(id) FROM pull_holds) AS h`).bind(person.id).first(),
