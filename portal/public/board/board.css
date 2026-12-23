@@ -1562,7 +1562,7 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .cr .mach + .mach { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--edge); }
 .cr .mh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
 .cr .mh h3 { margin: 0; font-size: 15px; }
-.cr .mh form { margin: 0; }
+.cr .mh form { flex-shrink: 0; margin: 0; }
 .cr .mh .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .cr .mach.silent .units, .cr .mach.silent .gauges { opacity: .45; }
 .cr .units { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
