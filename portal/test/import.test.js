@@ -35,7 +35,8 @@ describe("the import", () => {
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
     const t = await (await call("/board/inbox?drafts=1", { cookie: m })).text();
     expect(t).toContain("Cover art: box, screenshot or title");
-    expect(t).toContain(`<p class="meta"><span class="itemno">#${id}</span> Idea`);
+    expect(t).toContain(`<p class="meta">Idea`);
+    expect(t).toContain(` · #${id}</p>`);
   });
   it("Tarik edits, then publishes: on the board, with where it came from", async () => {
     await send([DRAFT]);
@@ -129,7 +130,7 @@ describe("items from a release's notes", () => {
     const notes = t.match(/<section class="vnotes"[\s\S]*?<\/section>/)[0];
     expect(notes).not.toContain("Same Buttons");
     expect(notes).toContain("ZyperOS Installer for Android");
-    expect(t).toMatch(/<b>Same Buttons<\/b>|<\/span> Same Buttons</);
+    expect(t).toMatch(/<b>Same Buttons<\/b>|>Same Buttons</);
   });
 });
 

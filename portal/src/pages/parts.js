@@ -19,11 +19,6 @@ export function chip(r, { noAccepted = false } = {}) {
   return html`${noAccepted && r.status === "accepted" ? "" : html`<span class="chip ${r.status}">${tr(STATUS[r.status])}</span>`}${r.needs_design ? html` <span class="chip design">${tr("Needs design")}</span>` : ""}${r.asked ? html` <span class="chip asked">${tr("Waiting for an answer")}</span>` : ""}`;
 }
 
-// An item's number, small and quiet, before its title: on the list's rows, on
-// its own page and in every other list. It is part of the title's link, so it is
-// heard once, and it stays whole where the title wraps (board.css)
-export const itemNo = id => html`<span class="itemno">#${id}</span>`;
-
 const UP = px("up");
 export function voteButton(r, { from = "" } = {}) {
   return html`<form method="post" action="${`/board/${r.id}/vote`}" class="voteform">${from ? html`<input type="hidden" name="return" value="${from}">` : ""}
@@ -54,14 +49,14 @@ export function rowTags(r) {
 // comments' count with a speech bubble
 const TALK = px("talk");
 function phoneMeta(r) {
-  return html`<span class="pmeta">${rowTags(r)}${r.handheld && r.handheld !== "Every handheld" ? html`<span class="hh">${hhName(r.handheld)}</span>` : ""}${r.comments ? html`<span class="cm" aria-label="${tr("{n} comments", { n: r.comments })}">${TALK}${r.comments}</span>` : ""}</span>`;
+  return html`<span class="pmeta">${rowTags(r)}<span class="tail">${r.handheld && r.handheld !== "Every handheld" ? html`<span class="hh">${hhName(r.handheld)}</span>` : ""}${r.comments ? html`<span class="cm" aria-label="${tr("{n} comments", { n: r.comments })}">${TALK}${r.comments}</span>` : ""}<span class="no">#${r.id}</span></span></span>`;
 }
 
 export function row(r, { dev = false } = {}) {
   const rib = ribbon(r, dev);
   return html`<li class="${rib ? "row rib" : "row"}">${voteButton(r, { from: "board" })}
-<a class="rt" href="${`/board/${r.id}`}"><span class="ti"><span class="kd">${px(r.kind)}</span>${itemNo(r.id)} ${r.title}</span>
-<span class="meta">${rowTags(r)}${px(r.kind)}${tr(KIND[r.kind])} · ${hhName(r.handheld)}${r.author ? html` · ${tr("by {name}", { name: r.author })}` : ""}${r.planned_for && ["new", "accepted", "progress", "ready"].includes(r.status) ? html` · ${tr("for {v}", { v: r.planned_for })}` : ""}${r.comments ? html` · ${tr("{n} comments", { n: r.comments })}` : ""}</span>${phoneMeta(r)}</a>${rib}</li>`;
+<a class="rt" href="${`/board/${r.id}`}"><span class="ti"><span class="kd">${px(r.kind)}</span>${r.title}</span>
+<span class="meta">${rowTags(r)}${px(r.kind)}${tr(KIND[r.kind])} · ${hhName(r.handheld)}${r.author ? html` · ${tr("by {name}", { name: r.author })}` : ""}${r.planned_for && ["new", "accepted", "progress", "ready"].includes(r.status) ? html` · ${tr("for {v}", { v: r.planned_for })}` : ""}${r.comments ? html` · ${tr("{n} comments", { n: r.comments })}` : ""} · #${r.id}</span>${phoneMeta(r)}</a>${rib}</li>`;
 }
 
 // A handheld's name as the list shows it: the stored "Every handheld" and
