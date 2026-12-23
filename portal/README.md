@@ -229,6 +229,38 @@ site on Cloudflare Pages. Check that the Worker answers there:
 The try-out Board: `npx wrangler deploy -c wrangler.dev.toml`, on workers.dev
 with its own database; set its `ORIGIN` to the address wrangler prints.
 
+## When the database refuses
+
+D1's free plan has a limit of rows for a UTC day. Past it every query, reads and
+writes, throws until 00:00 UTC. The default export's `fetch` (`src/index.js`) is the
+one place that catches this (`dbRefused` in `src/db.js`: the two daily limits only;
+any other error shows as one), and `src/soft.js` answers with no query:
+
+- **The list, an item, the Pack:** the last copy a visitor was shown, with a line at
+  its top that says from when it is. Each page drawn for a visitor with no Board
+  cookie is kept for a day in the edge cache under a key with no version, and the
+  list also in R2 (`pages/board-<language>.html`), once in 10 minutes for each
+  language, for the data centres with no copy. A signed-in person gets the visitors'
+  copy; a page of theirs is never kept. An item hidden since then goes from that
+  cache when the next visitor asks for it, so another data centre may still show it
+  on such a day, for a day at most.
+- **Anything else:** a page with status 503 and `Retry-After`. A form's says that the
+  step was not saved. Programs get JSON (`/board/mcp`, `/board/machine`, the stamp,
+  the webhooks, `*.json`), and the README's pictures stay the last ones drawn. What
+  needs no database, such as the form for a new post, works.
+- **A handheld's logs** (`POST /board/tickets`): checked as always, kept in R2 under
+  their usual key with a marker, `held/<address, hashed>/<ticket>`, and answered with
+  a ticket. Five from one address and 100 in all; past that the answers are the usual
+  429 and 503. The timer puts them in the table once the database answers (`putHeld`
+  in `src/tickets.js`), and so does the first use of the code, so its hour starts
+  then. The marker goes only when the row is there.
+- **The timer** writes one row first (`settings.timer_at`) and ends when that is
+  refused: a step that sends and then cannot write that it sent would send again each
+  15 minutes.
+
+GitHub does not send a webhook again by itself: after such a day, redeliver the failed
+ones (the repository's Settings > Webhooks > Recent Deliveries). Stripe does.
+
 ## The README's live pictures
 
 The project's README shows two pictures the Board draws (`src/readme.js`),
