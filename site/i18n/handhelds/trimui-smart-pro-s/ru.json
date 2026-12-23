@@ -48,6 +48,6 @@
  "Does it erase TrimUI's system?": "Стирает ли он систему TrimUI?",
  "No. ZyperOS runs from its own microSD card and never writes to the handheld's storage.": "Нет. ZyperOS работает со своей собственной карты microSD и никогда не записывает данные в память консоли.",
  "Card didn’t start? <a href=\"/fix/\">See what to do</a>.": "Карта не запустилась? <a href=\"/fix/\">См. что делать</a>.",
- "Can I write the Smart Pro S's card image with Raspberry Pi Imager or balenaEtcher?": "Можно ли записать образ карты Smart Pro Sс помощью Raspberry Pi Imager или balenaEtcher?",
+ "Can I write the Smart Pro S's card image with Raspberry Pi Imager or balenaEtcher?": "Можно ли записать образ карты Smart Pro S с помощью Raspberry Pi Imager или balenaEtcher?",
  "Not on its own: the image lacks ARM's graphics library, which the Smart Pro S needs to start. Use ZyperOS Installer, which adds it.": "Само по себе это невозможно: в образе отсутствует графическая библиотека ARM, которая необходима для запуска Smart Pro S. Используйте установщик ZyperOS, который добавит её."
 }

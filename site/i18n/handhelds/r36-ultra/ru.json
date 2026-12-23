@@ -20,7 +20,7 @@
  "Start, screen and keys": "Запуск, экран и клавиши",
  "[yes] A tester's R36 Ultra runs it": "[yes] Тестируемый R36 Ultra работает",
  "Square screen": "Квадратный экран",
- "[no] ZyperOS draws the R36S's 4:3 layout on it": "[no] ZyperOS отображает на нем раскладку R36S4:3",
+ "[no] ZyperOS draws the R36S's 4:3 layout on it": "[no] ZyperOS отображает на нем раскладку R36S 4:3",
  "Wi-Fi of its own": "Wi-Fi свой собственный",
  "[yes] The RK915 (2.4 GHz) is on, with Rockchip's driver built for ZyperOS's kernel, and Wi-Fi File Transfer works over it": "[yes] RK915 (2,4 ГГц) включен, драйвер Rockchip собран для ядра ZyperOS, и Wi-Fi File Transfer работает через него",
  "Second card slot": "Второй слот для карты",

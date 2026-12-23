@@ -30,7 +30,7 @@
  "USB cable": "USB кабель",
  "[yes] File Transfer and Flash Drive over a USB-A to USB-C cable from a computer": "[yes] Передача файлов и флеш-накопитель через кабель USB-A – USB-C от компьютера",
  "Wi-Fi": "Wi-Fi",
- "[yes] A USB Wi-Fi adapter on its USB-C port, with MENU &gt; Connections &gt; USB Accessories set to On: Wi-Fi, Wi-Fi File Transfer, Sync, NES Player 2 and the Link Cable": "[yes] USB Wi-Fi адаптер на порту USB-C с меню &gt; Подключения &gt;USB Аксессуары, установленные в положение «Вкл.»:Wi-Fi,Wi-Fi Передача файлов, Синхронизация,NES Игрок 2 и соединительный кабель",
+ "[yes] A USB Wi-Fi adapter on its USB-C port, with MENU &gt; Connections &gt; USB Accessories set to On: Wi-Fi, Wi-Fi File Transfer, Sync, NES Player 2 and the Link Cable": "[yes] USB Wi-Fi адаптер на порту USB-C с меню &gt; Связи &gt; USB-аксессуары, установленные в положение «Вкл.»: Wi-Fi, Wi-Fi Передача файлов, Синхронизация, NES Игрок 2 и соединительный кабель",
  "Second card": "Вторая карта",
  "[yes] A card of games in its second slot joins your shelves": "[yes] Карта с играми во втором слоте пополнит ваши полки",
  "32-bit ports": "32-битные порты",
@@ -51,6 +51,6 @@
  "Questions": "Вопросы",
  "Does ZyperOS run on the BatleXP G350?": "Работает ли ZyperOS на BatleXP G350?",
  "Yes, from ZyperOS 1.1.2, on an image of its own. Its screen, keys, sticks, rumble, sound, charging, USB Wi-Fi adapters and USB File Transfer work.": "Да, начиная с ZyperOS 1.1.2, на собственном образе. Его экран, клавиши, джойстики, вибрация, звук, зарядка, адаптеры USB Wi-Fi и USB передача файлов работают.",
- "My G350's screen stays black. What do I do?": "Экран моего G350остается черным. Что мне делать?",
+ "My G350's screen stays black. What do I do?": "Экран моего G350 остается черным. Что мне делать?",
  "It has the other panel. Install again with ZyperOS Installer, and pick the other one on the Panel step.": "У него другая панель. Установите заново с помощью ZyperOS Installer и выберите другую на шаге «Панель»."
 }

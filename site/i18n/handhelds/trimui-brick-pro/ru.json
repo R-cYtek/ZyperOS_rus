@@ -15,7 +15,7 @@
  "Closed files": "Закрытые файлы",
  "The Brick's, for its graphics and Wi-Fi: the installer downloads them from where they are published and puts them only on your card": "Графическая память Brick и Wi-Fi: установщик загружает их оттуда, где они опубликованы, и помещает их только на вашу карту.",
  "What the Brick Pro has": "Что есть у Brick Pro",
- "The Brick Pro runs the Brick's system, so it has what the <a href=\"/handhelds/trimui-brick/\">TrimUI Brick</a> has: the graphics chip's systems (Dreamcast, Nintendo 64, PSP, Saturn), ports, rumble, LED Lights and the FN Switch. Its own device tree gives it its panel, both sticks with L3 and R3, and HOME.": "Brick Pro работает под управлением системы Brick, поэтому у него есть то же, что и у <a href=\"/handhelds/trimui-brick/\">TrimUI Brick</a>: системы графического чипа (Dreamcast,Nintendo 64, PSP,Saturn), порты, вибрация, светодиодная подсветка и переключатель FN. Собственное дерево устройств обеспечивает ему панель, оба джойстика с кнопками L3 и R3, а также кнопку HOME.",
+ "The Brick Pro runs the Brick's system, so it has what the <a href=\"/handhelds/trimui-brick/\">TrimUI Brick</a> has: the graphics chip's systems (Dreamcast, Nintendo 64, PSP, Saturn), ports, rumble, LED Lights and the FN Switch. Its own device tree gives it its panel, both sticks with L3 and R3, and HOME.": "Brick Pro работает под управлением системы Brick, поэтому у него есть то же, что и у <a href=\"/handhelds/trimui-brick/\">TrimUI Brick</a>: системы графического чипа (Dreamcast, Nintendo 64, PSP, Saturn), порты, вибрация, светодиодная подсветка и переключатель FN. Собственное дерево устройств обеспечивает ему панель, оба джойстика с кнопками L3 и R3, а также кнопку HOME.",
  "Part": "Часть",
  "In ZyperOS 1.1.2": "В ZyperOS 1.1.2",
  "Panel, keys, sticks, HOME": "Панель, клавиши, джойстики, ДОМОЙ",
@@ -43,6 +43,6 @@
  "Does it change the Brick Pro's own system?": "Изменяет ли он собственную систему Brick Pro?",
  "No. ZyperOS runs from its own microSD card. Take it out, and the Brick Pro starts its own system.": "Нет. ZyperOS работает со своей собственной карты microSD. Выньте её, и Brick Pro запустит свою собственную систему.",
  "Card didn’t start? <a href=\"/fix/\">See what to do</a>.": "Карта не запустилась? <a href=\"/fix/\">См. что делать</a>.",
- "Can I write the Brick Pro's card with Raspberry Pi Imager or balenaEtcher?": "Можно ли записать карту Brick Proс помощью Raspberry Pi Imager или balenaEtcher?",
- "Not on its own: the Brick's image has neither the closed files nor the line that starts a Brick Pro. Use ZyperOS Installer and pick TrimUI Brick Pro, which adds both.": "Само по себе это невозможно: образ Brickне содержит ни закрытых файлов, ни строки, с которой начинается Brick Pro. Используйте установщик ZyperOS и выберите TrimUI Brick Pro, который добавит и то, и другое."
+ "Can I write the Brick Pro's card with Raspberry Pi Imager or balenaEtcher?": "Можно ли записать карту Brick Pro с помощью Raspberry Pi Imager или balenaEtcher?",
+ "Not on its own: the Brick's image has neither the closed files nor the line that starts a Brick Pro. Use ZyperOS Installer and pick TrimUI Brick Pro, which adds both.": "Само по себе это невозможно: образ Brick не содержит ни закрытых файлов, ни строки, с которой начинается Brick Pro. Используйте установщик ZyperOS и выберите TrimUI Brick Pro, который добавит и то, и другое."
 }

@@ -10,8 +10,8 @@
  "HL-R36H-V20 2024-05-18 (panel 4) and HL-R36H-V21 2024-11-18 (panel 4v22), with the R36S's Rockchip RK3326": "HL-R36H-V20 2024-05-18 (панель 4) и HL-R36H-V21 2024-11-18 (панель 4v22), с R36S's Rockchip RK3326",
  "Install": "Установка",
  "ZyperOS Installer: R36S, then Board &gt; HL-R36H-V20 or HL-R36H-V21": "ZyperOS Installer: R36S, затем Board &gt; HL-R36H-V20 или HL-R36H-V21",
- "MENU": "МЕНЮ",
- "R3 from the start; or L3, or SELECT held a second, in <strong>MENU &gt; System &gt; Hotkeys &gt; MENU Button</strong>": "R3 с самого начала; или L3, или SELECT, удерживаемый секунду, в <strong>МЕНЮ &gt; Система &gt; Горячие клавиши &gt; Кнопка МЕНЮ</strong>",
+ "MENU": "MENU",
+ "R3 from the start; or L3, or SELECT held a second, in <strong>MENU &gt; System &gt; Hotkeys &gt; MENU Button</strong>": "R3 с самого начала; или L3, или SELECT, удерживаемый секунду, в <strong>MENU &gt; Система &gt; Комбо &gt; Кнопка MENU</strong>",
  "Closed files": "Закрытые файлы",
  "None": "Нет",
  "What works on the R36H": "Что работает на R36H",
@@ -36,9 +36,9 @@
  "A card written for 1.1.1 has no MENU on an R36H, so no System Update: write it again with ZyperOS Installer, or choose <strong>Update card</strong> there.": "Карта, записанная для версии 1.1.1, не имеет MENU на R36H, поэтому обновление системы невозможно: запишите её снова с помощью ZyperOS Installer или выберите <strong>Update card</strong>.",
  "Questions": "Вопросы",
  "How do I open MENU on the R36H?": "Как открыть MENU на R36H?",
- "Press R3, the right stick's click. MENU &gt; System &gt; Hotkeys &gt; MENU Button can move it to L3, or to SELECT held a second.": "Нажмите R3, щелчок правого стика. MENU &gt; Система &gt; Горячие клавиши &gt; Кнопка MENU позволяет переместиться на L3 или на SELECT, удерживая её секунду.",
+ "Press R3, the right stick's click. MENU &gt; System &gt; Hotkeys &gt; MENU Button can move it to L3, or to SELECT held a second.": "Нажмите R3, щелчок правого стика. MENU &gt; Система &gt; Комбо &gt; Кнопка MENU позволяет переместиться на L3 или на SELECT, удерживая её секунду.",
  "Does ZyperOS 1.1.1 run on the R36H?": "Работает ли ZyperOS 1.1.1 на R36H?",
- "It starts on it, but its menus do not open: MENU is FN on the R36S, and the R36H has no FN key. ZyperOS 1.1.2 gives the R36H its own MENU key.": "Она запускается на ней, но меню не открывается: MENU на R36S– это клавиша FN, а на R36H нет клавиши FN. ZyperOS 1.1.2 добавляет R36H собственную клавишу MENU.",
+ "It starts on it, but its menus do not open: MENU is FN on the R36S, and the R36H has no FN key. ZyperOS 1.1.2 gives the R36H its own MENU key.": "Она запускается на ней, но меню не открывается: MENU на R36S – это клавиша FN, а на R36H нет клавиши FN. ZyperOS 1.1.2 добавляет R36H собственную клавишу MENU.",
  "Does the R36H have Wi-Fi?": "Есть ли у R36H Wi-Fi?",
  "Not of its own. A USB Wi-Fi adapter in its OTG port gives it Wi-Fi, as on the R36S.": "Собственная. Адаптер USB Wi-Fi в его OTG-порту добавляет ему Wi-Fi, как на R36S."
 }
