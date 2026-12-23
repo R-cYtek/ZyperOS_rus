@@ -2641,6 +2641,10 @@ program at a time, so it goes to a game from its start until you are back on
 the shelf, and to MP4 while it plays: the button sounds are quiet on the
 headset then, the in-game menu's included.
 
+**PortMaster and its ports play on the headset too**, from their start: connect
+it before you open one, as a headset that connects while a port runs is used from
+the next start. Your own PICO-8 stays on the speaker, as MP4 can play over it.
+
 **The volume keys set the headset's own volume**, through its absolute volume
 control, so there is still one volume and not two in series. The headset's
 volume buttons move the Brick's level the other way. On a few headsets, the
