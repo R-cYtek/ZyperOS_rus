@@ -7,7 +7,8 @@
 In desk mode's dummy window, over its control socket, with freed memory
 scribbled over (MallocScribble on a Mac, MALLOC_PERTURB_ on Linux), since a
 rename and a delete in a game's details, and a Rescan Folder in MP4 over the
-page or over the details, move the games the page is drawn from. Every wait is for the screen it leads to (tools/deskwalk.py)."""
+page or over the details, move the games the page is drawn from. Every wait is
+for the screen it leads to (tools/deskwalk.py)."""
 import os
 import shutil
 import sqlite3
