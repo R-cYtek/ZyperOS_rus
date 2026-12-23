@@ -1965,6 +1965,15 @@ check-storage-walk: native
 check-fnswitch-walk: native
 	@python3 tools/fnswitch-walk-check.py
 
+# The last start's restart, its keys (DESIGN.md 11.70; tools/restartkey-check.py):
+# desk mode's dummy window as the Pixel 2 with a summary of crashlog's. X on
+# Zyper's bubble opens Report a Bug and B comes back; the same report is not
+# said twice; a crash of ZyperOS is said in its own words, and another press
+# puts him away and still moves the home; A on About ZyperOS's first page
+# opens Report a Bug while Last Restart shows.
+check-restart-key: native
+	@python3 tools/restartkey-check.py
+
 # Left Stick as D-pad in the real launcher (tools/lstick-tab-check.py): desk
 # mode's dummy window as the R36S, the Smart Pro, the Pixel 2 and the Brick,
 # started back into a game against a Diatom of the check's own: the row in a
