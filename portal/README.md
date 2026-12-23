@@ -604,22 +604,34 @@ again and its source has it no more. When GitHub gave nothing yet, or one of
 their machines is silent, the lane says so in place of "Nothing waits for you."
 `control_room` gives the rows that wait, in the same order, as `for_you`.
 
-**Decisions** (`src/decisions.js`, `migrations/0039_decisions.sql`). A session asks
+**Decisions** (`src/decisions.js`, `migrations/0039_decisions.sql`,
+`migrations/0046_decision_why.sql`). A session asks
 its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
 
-- `ask { kind, level, who, since, rank, question, facts, answers, reply?, url?, session? }`:
+- `ask { kind, level, who, since, rank, question, facts, answers, why, reply?, url?, session? }`:
   the kinds are `reply`, `approve`, `choice`, `board`, `session`; `facts` are
   `changes`, `breaks`, `touches`, `undo` and `more` (a list of `{ label, value }`); a
   reply is `{ to, url, text, exchange }`. With its `session` (`local_...`), the row
   names the session and takes the place of its own row. 60 are open at most.
+  Level 1 and 2 need two to four `answers`, the suggested one first, and `why`, one
+  line of 200 characters at most that says why it is suggested.
 - `decision { id }` and `my_decisions { session? }`: the state (`open`, `answered`,
-  `in work`, `done`, `withdrawn`, `expired`) and the answer.
+  `answered with a note`, `in work`, `done`, `withdrawn`, `expired`), the answer, and
+  `maintainer_note`, what the maintainer wrote beside it.
 - `decision_progress { id, state, note? }`: `in work` takes the answer and returns
   it, once; `done` closes the row. An answer with nothing to do goes to `done` at once.
 - `revise { id, ... }`: new values for the fields given. `withdraw { id, why }`.
 
+On the row the answers are options, the first one marked Suggested and picked, with
+its `why` under it; nothing is written until Confirm. "Add your thoughts" (1,000
+characters) goes with the answer, or alone with "Send only my thoughts". Alone it is no
+answer: it approves nothing and needs no held button, `decision_progress` refuses it, and
+the session reads `maintainer_note`, then asks again with `revise` (always a new
+version) or withdraws.
+
 The levels: 1 is one press. 2 changes production or cannot be undone: it needs all
-four facts, and its button is held for one and a half seconds. 3 is answered in its
+four facts, shown right above its button, which is held for one and a half seconds and
+says the picked answer. 3 is answered in its
 session. **Level 2 is answered on the page only with `DECISIONS_LEVEL_2 = "1"` in
 `wrangler.toml`; without it, such a row shows its facts and leads to its session.**
 

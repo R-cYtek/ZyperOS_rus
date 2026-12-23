@@ -1666,6 +1666,13 @@
   "one": "Aquí cabe {n} archivo de registro más, y elegiste {picked}. Ponlos en un .zip: cuenta como un archivo.",
   "other": "Aquí caben {n} archivos de registro más, y elegiste {picked}. Ponlos en un .zip: cuenta como un archivo."
  },
+ "Suggested": "Sugerida",
+ "Confirm": "Confirmar",
+ "Add your thoughts": "Añade un comentario",
+ "Your thoughts": "Tu comentario",
+ "Only your thoughts": "Solo un comentario",
+ "Send only my thoughts": "Enviar solo mi comentario",
+ "Write your thoughts first.": "Escribe primero el comentario.",
  "With the coordinator, {n}": "Con el coordinador, {n}",
  "Your coordinator takes these first. One that waits more than a day moves up to you.": "Tu coordinador atiende estas primero. La que espera más de un día pasa a ti.",
  "It waited more than a day with the coordinator.": "Esperó más de un día con el coordinador."

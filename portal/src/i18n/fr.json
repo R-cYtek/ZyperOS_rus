@@ -1666,6 +1666,13 @@
   "one": "Il reste de la place pour {n} fichier journal ici, et vous en avez choisi {picked}. Mettez-les dans un seul .zip : il compte pour un fichier.",
   "other": "Il reste de la place pour {n} fichiers journaux ici, et vous en avez choisi {picked}. Mettez-les dans un seul .zip : il compte pour un fichier."
  },
+ "Suggested": "Suggérée",
+ "Confirm": "Confirmer",
+ "Add your thoughts": "Ajoutez vos remarques",
+ "Your thoughts": "Vos remarques",
+ "Only your thoughts": "Vos remarques seulement",
+ "Send only my thoughts": "Envoyer seulement mes remarques",
+ "Write your thoughts first.": "Écrivez d'abord vos remarques.",
  "With the coordinator, {n}": "Chez le coordinateur, {n}",
  "Your coordinator takes these first. One that waits more than a day moves up to you.": "Votre coordinateur les traite en premier. Ce qui attend plus d'un jour remonte jusqu'à vous.",
  "It waited more than a day with the coordinator.": "En attente depuis plus d'un jour chez le coordinateur."

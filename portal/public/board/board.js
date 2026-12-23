@@ -281,8 +281,8 @@
     if (ok) hop();
   });
 
-  // A decision that changes production: its answer opens the button that is
-  // held for one and a half seconds, and only that sends the form
+  // A decision that changes production: its button says the answer that is
+  // picked, and only holding it for one and a half seconds sends the form
   const HOLD_MS = 1500;
   let holding = null;
   const letGo = () => { if (!holding) return; clearTimeout(holding.timer); holding.b.classList.remove("go"); holding = null; };
@@ -291,14 +291,10 @@
     b.classList.add("go");
     holding = { b, timer: setTimeout(() => { const f = b.form; letGo(); f.elements.held.value = "1"; f.requestSubmit(); f.elements.held.value = ""; }, HOLD_MS) };
   }
-  document.addEventListener("click", e => {
-    const open = e.target.closest("[data-gate]"), back = e.target.closest("[data-back]"), b = open || back;
-    if (!b) return;
-    const f = b.form, gate = f.querySelector(".gate"), h = gate.querySelector("[data-hold]");
-    gate.hidden = !open; f.querySelector(".ans").hidden = !!open;
-    if (open) { f.elements.answer.value = open.dataset.gate; h.querySelector("span").textContent = T("Hold: {answer}", { answer: open.textContent }); h.focus(); }
-    else { const was = f.elements.answer.value; f.elements.answer.value = ""; f.querySelector(`[data-gate="${was}"]`).focus(); }
-  });
+  const holdSays = () => document.querySelectorAll("[data-hold]").forEach(b => { b.querySelector("span").textContent = T("Hold: {answer}", { answer: b.form.querySelector(".opt :checked + span > b").textContent }); });
+  document.addEventListener("change", e => { if (e.target.closest(".opt")) holdSays(); });
+  // A browser can bring back what was picked before a reload
+  addEventListener("pageshow", holdSays);
   document.addEventListener("pointerdown", e => { const b = e.target.closest("[data-hold]"); if (b && !e.button) hold(b); });
   for (const t of ["pointerup", "pointercancel", "blur"]) addEventListener(t, letGo);
   document.addEventListener("pointerout", e => { if (holding && holding.b === e.target.closest("[data-hold]") && !holding.b.contains(e.relatedTarget)) letGo(); });
@@ -523,7 +519,7 @@
     "machine-name": T("Give the machine a name."), "machine-max": T("That is the most machines for one person. Remove one first."), "machine-removed": T("Removed. Its token stopped."),
     "urgent-why": T("Say why, in 1 to 300 characters."), "messages-on": T("Messages on."), "messages-off": T("Messages off."),
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
-    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), copied: T("Copied."),
+    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), copied: T("Copied."),
   };
   const headZy = document.querySelector(".bbar .zy");
   function hop() {
@@ -712,8 +708,9 @@
         // An answer can start while the page is read
         if (!next || cr.querySelector(told ? ".busy" : "form:focus-within, .busy")) return next ? undefined : stale();
         const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close], .xpg, .fy > summary") : null;
-        // For you keeps its open row, and a draft's words that were edited and not sent
-        const row = told ? told.open && told.row : (cr.querySelector(".fy[open]") || {}).id, folds = [...cr.querySelectorAll(".fold[open]")].map(x => x.id), words = [...cr.querySelectorAll(".fy textarea")].filter(x => x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id]);
+        // For you keeps its open row, a draft's words that were edited and not
+        // sent, and the answer picked in place of the suggested one
+        const row = told ? told.open && told.row : (cr.querySelector(".fy[open]") || {}).id, folds = [...cr.querySelectorAll(".fold[open]")].map(x => x.id), words = [...cr.querySelectorAll(".fy textarea")].filter(x => x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id]), picked = [...cr.querySelectorAll(".opt :checked")].map(x => x.id);
         const hadRow = told ? told.row : had && had.matches("summary") ? had.parentNode.id : "";
         ZB.keepScroll(content, () => {
           cr.innerHTML = next.innerHTML;
@@ -723,6 +720,8 @@
         });
         cr.querySelectorAll(".fy").forEach(x => { x.open = x.id === row; });
         for (const id of folds) { const x = document.getElementById(id); if (x) x.open = true; }
+        for (const id of picked) { const x = document.getElementById(id); if (x) x.checked = true; }
+        holdSays();
         for (const [id, value, from] of words) {
           const x = document.getElementById(id), now = x ? null : document.getElementById(from), form = now && now.querySelector("form.dec");
           if (x) x.value = value;

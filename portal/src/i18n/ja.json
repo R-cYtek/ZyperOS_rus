@@ -1610,6 +1610,13 @@
  "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
   "other": "ここに追加できるログファイルはあと {n} 件ですが、{picked} 件選ばれています。1 つの .zip にまとめてください：1 件と数えます。"
  },
+ "Suggested": "おすすめ",
+ "Confirm": "確定する",
+ "Add your thoughts": "コメントを添える",
+ "Your thoughts": "あなたのコメント",
+ "Only your thoughts": "コメントのみ",
+ "Send only my thoughts": "コメントだけ送る",
+ "Write your thoughts first.": "先にコメントを書いてください。",
  "With the coordinator, {n}": "コーディネーターが対応中、{n} 件",
  "Your coordinator takes these first. One that waits more than a day moves up to you.": "まずコーディネーターが対応します。1日を超えて待っているものは、あなたに回ります。",
  "It waited more than a day with the coordinator.": "コーディネーターのところで1日以上待っていました。"

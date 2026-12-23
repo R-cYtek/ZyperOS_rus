@@ -1610,6 +1610,13 @@
  "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
   "other": "여기에 로그 파일을 {n}개 더 추가할 수 있는데 {picked}개를 골랐어요. .zip 하나에 넣어 주세요: 한 개로 세요."
  },
+ "Suggested": "추천",
+ "Confirm": "확인",
+ "Add your thoughts": "의견 덧붙이기",
+ "Your thoughts": "내 의견",
+ "Only your thoughts": "의견만 보냄",
+ "Send only my thoughts": "의견만 보내기",
+ "Write your thoughts first.": "먼저 의견을 써 주세요.",
  "With the coordinator, {n}": "코디네이터가 맡음, {n}",
  "Your coordinator takes these first. One that waits more than a day moves up to you.": "코디네이터가 먼저 처리해요. 하루 넘게 기다린 것은 내 차례로 올라와요.",
  "It waited more than a day with the coordinator.": "코디네이터에게서 하루 넘게 기다렸어요."
