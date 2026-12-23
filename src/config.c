@@ -316,7 +316,8 @@ bool cfg_load_systems(const char *path, systems_cfg *out)
 	/* and every line by its name, sizes only */
 	for (int k = 0; k < nfw && out->nfirmware < CFG_FIRMWARE; k++) {
 		if (!fw[k].bytes[0]) continue;
-		snprintf(out->firmware[out->nfirmware].name, sizeof out->firmware[0].name, "%s", fw[k].name);
+		snprintf(out->firmware[out->nfirmware].name, sizeof out->firmware[0].name, "%.*s",
+		         (int)sizeof out->firmware[0].name - 1, fw[k].name);
 		memcpy(out->firmware[out->nfirmware].bytes, fw[k].bytes, sizeof fw[k].bytes);
 		out->nfirmware++;
 	}
