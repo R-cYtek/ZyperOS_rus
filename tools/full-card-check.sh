@@ -131,6 +131,14 @@ card 1.1.2; size 900; echo 5700 > "$D/says"; start
 rm -f "$D/says"; size 5700; start
 started "the start after it" 1.1.3; as_image "the start after it"
 
+# The power cut while a file was being written: its half is not in the way of
+# the next start, nor kept in what Roll Back goes to
+card 1.1.2; size 5700
+dd if=/dev/zero of="$CARD/ZyperOS/.seed-new" bs=1024 count=4000 2> /dev/null; start
+started "the start after a power cut" 1.1.3; as_image "the start after a power cut"
+card 1.1.2; size 20000; echo half > "$CARD/ZyperOS/.seed-new"; start
+[ ! -e "$CARD/ZyperOS.prev/.seed-new" ] || fail "half a file went into the version kept for Roll Back"
+
 for f in systems.cfg zyperos.elf; do
 	card 1.1.2; rm -rf "$CARD/ZyperOS"; cp -R "$SEED/ZyperOS" "$CARD/ZyperOS"
 	rm "$CARD/ZyperOS/$f"; size 800; start

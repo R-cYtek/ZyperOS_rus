@@ -168,6 +168,9 @@ kb_of() { [ -e "$1" ] && du -sk "$1" 2> /dev/null | awk '{ print $1 }' || echo 0
 room_for() {
 	local mode=$1 clus same=0 f d
 	shift
+	# Half a file of a copy the power was cut in (put_file), never the
+	# player's: it would count as taken for good
+	rm -f "$CARD/ZyperOS/.seed-new"
 	clus=$(kb_of "$CARD/ZyperOS/VERSION")
 	[ "$clus" -gt 0 ] && [ "$clus" -le 1024 ] || clus=32
 	ROOM_HAS=$(df -k "$CARD" | awk 'END { print $(NF - 2) }')
