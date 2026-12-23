@@ -1,19 +1,20 @@
 // What a page or a call may read (test/rows.js counts rows as D1 does), on a
 // Board of the real one's size, and that the part the Control Room keeps
 // (src/control-room.js, keptBoard) is never older than the tables it is from.
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { wipe, call, request, signedIn, vote } from "./helpers.js";
 import { toolToken, session, tool } from "./oauth-helpers.js";
 import { meter, bigBoard } from "./rows.js";
+import worker from "../src/index.js";
 import { startSession } from "../src/auth/session.js";
 import { newMachine } from "../src/machines.js";
 import { controlRoomData, recordAlarms } from "../src/control-room.js";
-import { keptVotes } from "../src/db.js";
 
 const HOUR = 3600000, DAY = 24 * HOUR, KEPT = "control_room_board";
 const run = (sql, ...b) => env.DB.prepare(sql).bind(...b).run();
 beforeEach(wipe);
+afterEach(() => vi.restoreAllMocks());
 
 describe("rows read, on a Board of the real one's size", () => {
   it("each page and call stays under its budget", async () => {
@@ -29,14 +30,14 @@ describe("rows read, on a Board of the real one's size", () => {
     const page = (path, cookie) => () => call(path, { cookie, envOver });
     const report = () => call("/board/machine", { method: "POST", body: '{"lanes":[]}', headers: { Authorization: "Bearer " + token }, envOver });
     // The first after a change reads the tables; until the next one, nobody does
-    await costs("the Control Room after a change", 2500, page("/board/control-room", c));
+    await costs("the Control Room after a change", 1800, page("/board/control-room", c));
     await costs("the Control Room", 330, page("/board/control-room", c));
     await costs("a report whose answer is made again", 300, report);
     await costs("a report", 30, report);
-    await costs("the timer's alarms", 250, () => recordAlarms({ ...env, DB: m.DB }));
-    await costs("the stamp", 60, page("/board/control-room/stamp", c));
-    await costs("the list, for a visitor", 3700, page("/board"));
-    await costs("an item, for a visitor", 100, page("/board/50"));
+    await costs("the timer's alarms", 200, () => recordAlarms({ ...env, DB: m.DB }));
+    await costs("the stamp", 50, page("/board/control-room/stamp", c));
+    await costs("the list, for a visitor", 2150, page("/board"));
+    await costs("an item, for a visitor", 50, page("/board/50"));
     // The next visitor's, kept: the two rows that say if anything changed
     const kept = path => () => call(path, { envOver: { ...envOver, PAGE_CACHE_SECONDS: "300" } });
     for (const path of ["/board", "/board/50"]) {
@@ -44,10 +45,9 @@ describe("rows read, on a Board of the real one's size", () => {
       await costs(`${path}, for a visitor, kept`, 2, kept(path));
       expect(m.top()).toMatch(/^2 in 1: SELECT \(SELECT n FROM changes[^\n]*$|^1 in 1: SELECT \(SELECT n FROM changes[^\n]*$/);
     }
-    await costs("an item, for a maintainer", 350, page("/board/50", c));
-    await costs("a version, for a visitor", 1200, page("/board/v/1.1.3"));
-    await costs("the README's picture, found again", 1100, page("/board/readme.png"));
-    await costs("the README's picture", 5, page("/board/readme-dark.png"));
+    await costs("an item, for a maintainer", 200, page("/board/50", c));
+    await costs("a version, for a visitor", 750, page("/board/v/1.1.3"));
+    await costs("the README's picture", 25, page("/board/readme.png"));
   });
 });
 
@@ -56,13 +56,13 @@ describe("a day of the Board", () => {
   // fails until the next one. A busy hour, as measured on the live Board on 23
   // December 2026, 24 times: the tables change more than once a minute then,
   // so each look at the line reads them again, and no visitor's page is found
-  // kept. The aim is half of the plan's rows, 2.5 million; this is where it is,
-  // and README.md says what is left to cut
-  const LIMIT = 2900000;
+  // kept. The aim is 1.5 million; this is where it is, and README.md says what is
+  // left to cut
+  const LIMIT = 2100000;
   it("24 busy hours are well under the free plan's rows", async () => {
     await bigBoard();
     const c = "zb_s=" + (await startSession(env, 1)).match(/zb_s=([^;]+)/)[1], { token } = await newMachine(env, 1, "Mac"), m = meter(), envOver = { DB: m.DB };
-    const tok = await toolToken(c), s = await session(tok), move = () => run("UPDATE changes SET n = n + 1");
+    const tok = await toolToken(c), s = await session(tok), move = () => run("UPDATE changes SET n = n + 1 WHERE id = 1");
     const rows = async f => { m.reset(); const r = await f(); if (r instanceof Response) expect(r.status).toBe(200); return m.rows(); };
     const page = (path, cookie) => () => call(path, { cookie, envOver }), report = () => call("/board/machine", { method: "POST", body: '{"lanes":[]}', headers: { Authorization: "Bearer " + token }, envOver });
     const mcp = (name, args = {}) => () => tool(tok, s.id, name, args, { envOver });
@@ -71,23 +71,32 @@ describe("a day of the Board", () => {
     // a change of the tables before each of them. The answer to a report is
     // made again each 5 minutes
     const t0 = Date.now(), clock = vi.spyOn(Date, "now");
-    let reports = 0, pages = 0;
+    let reports = 0, pages = 0, timer = 0;
+    // The Board's timer each 15 minutes: all it asks of the database, with
+    // every service on, the new posts with ZyperBot and nobody's email due
+    await run("INSERT INTO bot_sent (request_id, at) SELECT id, ? FROM requests WHERE status = 'new'", t0);
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no network"));
+    const tick = () => worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 23, 12, 15) }, { ...env, ORIGIN: "https://zyperos.com", ...envOver, AI: { run: async () => ({}) }, ANTHROPIC_API_KEY: "k", SEND_EMAIL: "on", EMAIL: { send: async () => { throw new Error("nobody's is due"); } }, DISCORD_REVIEW_ID: "1", DISCORD_TOKEN: "t" }, { waitUntil() {} });
     for (let min = 0; min < 60; min++) {
       clock.mockReturnValue(t0 + min * 60000);
       await move(); reports += await rows(report);
       if (min % 3 === 1) { await move(); pages += await rows(page("/board/control-room", c)); }
+      if (min % 15 === 14) { await move(); timer += await rows(tick); }
     }
     clock.mockRestore();
-    said.push(["a machine's report", 60, reports / 60], ["the Control Room", 20, pages / 20]);
+    said.push(["the timer", 4, timer / 4], ["a machine's report", 60, reports / 60], ["the Control Room", 20, pages / 20]);
     await hour("the stamp", 240, page("/board/control-room/stamp", c));
     await hour("an item", 233, page("/board/50"));
     await hour("the list", 10, page("/board"));
-    // 7 items change in an hour, and the picture's data is 15 minutes old at most
-    // The votes are counted each 15 minutes for the line and the picture both: they are in the line's rows above
-    await keptVotes(env);
-    await hour("the README's picture, after a change", 11, page("/board/readme.png"), () => run("UPDATE requests SET updated_at = updated_at + 1 WHERE id = 353"));
-    await hour("the README's picture", 8, page("/board/readme-dark.png"));
+    await hour("the README's picture", 19, page("/board/readme.png"));
     for (const [name, n, args] of [["my_work", 8], ["inbox", 8], ["get_item", 8, { id: 50 }], ["version", 6, { version: "1.1.3" }]]) await hour(`the tool's ${name}`, n, mcp(name, args));
+    // GitHub tells of a pull request, the dearest of what it tells: one that fixes an item, again
+    const told = async () => {
+      const body = JSON.stringify({ action: "synchronize", pull_request: { number: 1060, body: "Fixes zyperos.com/board/190", state: "open", user: { id: 7, login: "someone" } } }), enc = new TextEncoder();
+      const k = await crypto.subtle.importKey("raw", enc.encode("s"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), sig = [...new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(body)))].map(b => b.toString(16).padStart(2, "0")).join("");
+      return call("/board/hooks/github", { method: "POST", body, headers: { "X-GitHub-Event": "pull_request", "X-GitHub-Delivery": "d1", "X-Hub-Signature-256": "sha256=" + sig }, envOver: { ...envOver, GITHUB_WEBHOOK_SECRET: "s" } });
+    };
+    await hour("GitHub's webhook", 40, told);
     const day = Math.round(24 * said.reduce((a, [, n, one]) => a + n * one, 0)), table = said.map(([what, n, one]) => `${what}: ${Math.round(one)} rows, ${n} an hour`).join("\n");
     expect(day, `${day} rows a day\n${table}`).toBeLessThanOrEqual(LIMIT);
   });
