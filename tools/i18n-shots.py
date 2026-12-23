@@ -813,7 +813,8 @@ CONFIRM_QUESTIONS = (
     "reset-buttons-game", "reset-buttons-all", "usb-offer", "dl-sign-out", "dl-delete-videos",
     "dl-delete-cheats", "dl-delete-sets", "dl-sys-videos", "dl-sys-sets", "dl-sys-cheats", "bt-forget",
     "link-gambatte", "update-test", "phone-net", "card2-ask", "game-delete-sync", "sync-stop",
-    "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off", "drive-ssh")
+    "coreopts-reset", "report-metered", "report-wifi", "test-start", "test-done", "test-done-off",
+    "coreopts-reset-shelf", "coreopts-start", "drive-ssh")
 for _q in CONFIRM_QUESTIONS:
     EXTRA.setdefault("ask-" + _q, ("demo", "PS1", ["--ask", _q]))
 # Sync (DESIGN.md 11.83, src/sync_screen.h): its page, Devices (one paired
@@ -1210,6 +1211,15 @@ for _job in ("mute", "ffwd", "night", "lightsoff", "wifioff", "nothing"):
     EXTRA.setdefault("menu-fnswitch-list-" + _job, ("demo", "PS1", ["--menu", "FN Switch", "--press", "a"]))
     SHOT_SETTINGS["menu-fnswitch-list-" + _job] = {"fnswitch": _job}
     SOME_HANDHELDS.add("menu-fnswitch-list-" + _job)
+# MENU > System > Slow Down At (src/throttle.h), on the handhelds whose kernel
+# has a slow-down trip it moves alone: its row at 90°C, and its list opened
+# there, the note under it
+EXTRA.setdefault("menu-throttle", ("demo", "PS1", ["--menu", "Slow Down At"]))
+SHOT_SETTINGS["menu-throttle"] = {"throttle": "90"}
+SOME_HANDHELDS.add("menu-throttle")
+EXTRA.setdefault("menu-throttle-list", ("demo", "PS1", ["--menu", "Slow Down At", "--press", "a"]))
+SHOT_SETTINGS["menu-throttle-list"] = {"throttle": "90"}
+SOME_HANDHELDS.add("menu-throttle-list")
 # MENU > About on its last row while Developer Mode is on: Developer Tools
 # (src/devtools.h), the row in the language on, its pages in English
 EXTRA.setdefault("menu-devtools", ("demo", "PS1", ["--menu", "Developer Tools"]))
@@ -1248,6 +1258,11 @@ for _name, _pick in (("coreopts-page-arrows", "GBC Gray \u2190B"), ("coreopts-pa
     SHOT_LIB[_name] = {"coreopt.GB.mgba_gb_colors": _pick}
 # Reset Core Settings live: a palette the player picked for the NES
 SHOT_LIB["coreopts-page-reset"] = {"coreopt.NES.fceumm_palette": "asqrealc"}
+# A system's menu's Reset Core Settings (DESIGN.md 11.65), live with a pick
+# of the player's for the PlayStation's core, the cursor on it
+EXTRA.setdefault("system-menu-coreopts-reset", ("demo", "PS1", ["--screen", "games", "--menu",
+                                                                "Reset Core Settings"]))
+SHOT_LIB["system-menu-coreopts-reset"] = {"coreopt.PS1.pcsx_rearmed_frameskip_type": "disabled"}
 
 
 # MENU > Display > Home Systems (src/homesys.h, DESIGN.md 11.48): its row with

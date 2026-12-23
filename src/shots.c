@@ -1262,6 +1262,7 @@ static void shot_ask_text(cq_id q, const char *item, char *out, size_t n)
 		cq_text(q, out, n, "Nintendo 64", item ? item : "Tobu Tobu Girl");
 		break;
 	case CQ_HOTKEYS_RESET_SYSTEM: case CQ_BUTTONS_RESET_ALL: case CQ_COREOPTS_RESET:
+	case CQ_COREOPTS_RESET_SHELF: case CQ_COREOPTS_START:
 		cq_text(q, out, n, "Nintendo 64");
 		break;
 	case CQ_STORE_UNUSED_ART: case CQ_STORE_DS_COPIES: case CQ_SNAPS_DELETE_ALL: cq_text(q, out, n, gb); break;
@@ -1637,7 +1638,7 @@ static void np_shot(app *a)
 				                  ? COV_FOLDER : COV_NONE;
 		}
 	}
-	np_cover(a, shot_np);
+	np_cover(a, shot_np, NULL);
 	if (shot_video >= 0) {
 		if (shot_video_trouble == MPF_TOO_BIG)    mp4v_test_trouble(MPF_TOO_BIG, "av1", 60000);
 		if (shot_video_trouble == MPF_NO_PICTURE) mp4v_test_trouble(MPF_NO_PICTURE, "prores", 23976);
