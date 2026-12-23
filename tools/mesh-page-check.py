@@ -32,6 +32,8 @@ check = pc.check
 
 TOKEN = '0123456789abcdef' * 4
 KEY = 'Ab3_-xyzAb3_-xyzAb3_-0'   # the code's, which portal-serve opens the seal with
+# every request of the page's, from its first
+ASKED = "window.__asked = []; { const f = fetch; window.fetch = (u, o) => { __asked.push(u); return f(u, o); }; }"
 SENT = """(() => { window.__sent = []; const f = window.fetch;
     window.fetch = (u, o) => { if (o && o.body) __sent.push(o.body); return f(u, o); }; })()"""
 SHOWN = """(() => { const id = (x) => document.getElementById(x);
@@ -70,6 +72,8 @@ def main():
         pc.rs.web_dir(web)
         page = pc.Page(args.chrome, base)
         page.dt.call('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=2, mobile=True)
+        page.dt.call('Page.enable')
+        page.dt.call('Page.addScriptToEvaluateOnNewDocument', source=ASKED)
         try:
             print('the address typed by hand:')
             server = pc.Server(card, web, 'mesh')
@@ -89,6 +93,8 @@ def main():
             server = pc.Server(card, web, 'mesh')
             pc.fresh(page, f'{server.origin}/mesh#{server.pin}{KEY}')
             check(page.until("!document.getElementById('mesh').hidden"), 'it signs in by itself')
+            asked = page.js('__asked')
+            check(asked[:2] == ['/api/mesh/token', '/api/auth'], f'the handheld hears of the scan before the PIN is sent: {asked}')
             check(page.js('location.href') == f'{server.origin}/mesh', 'and its PIN and key are out of the address')
             check(page.js("document.getElementById('plain').hidden"), 'nothing is said of an open way')
             check(page.until(f"""(async () => (await (await fetch('/api/mesh/token', {{ method: 'POST', body: '{TOKEN}' }})).text())

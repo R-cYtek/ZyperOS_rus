@@ -293,8 +293,15 @@ static void off(void)
 	OK(!meshd_pid() && on_card() && meshd_signed_in(), "off is not signed out");
 	meshd_init("Pixel 2", NULL);
 	OK(!meshd_on() && meshd_signed_in(), "off at the next start");
-	meshd_set_on(true);
-	UNTIL(meshd_pid() && now_status().state == MS_UP);
+	{
+		int asked = logged("refresh");
+
+		meshd_set_on(true);
+		UNTIL(meshd_pid() && now_status().state == MS_UP);
+		UNTIL(logged("refresh") == asked + 1);
+		PASSES(20);
+		OK(logged("refresh") == asked + 1, "a new list asked %d times at one press", logged("refresh") - asked);
+	}
 
 	/* off, then signed out while it ends: Nord is told all the same */
 	pid = logged("left");

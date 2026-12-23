@@ -252,7 +252,7 @@ static void gone(void)
 	unlink(path);
 	g.pid = 0;
 	g.stopped = false;
-	g.refresh = g.network = false;
+	g.network = false;
 	if (g.ending) {
 		if (g.forget) forget_files(g.svc);
 		g.ending = g.forget = false;
@@ -570,6 +570,7 @@ void meshd_set_on(bool on)
 		g.may_start = true;
 		db_set_int(db_dev(), KEY_ON, on);
 		if (!on) g.run = MR_OFF;
+		g.refresh = on;   /* its first word, once it runs: a new list */
 		g.changed = true;
 	}
 	UNLOCK();

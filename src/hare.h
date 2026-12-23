@@ -151,7 +151,8 @@ void hare_set_sgdb(hare_sgdb_fn fn);
  * pasted on a phone instead of typed on the handheld.
  *
  *   GET  /mesh             the page, and at / too
- *   POST /api/mesh/token   the body the token as pasted: 200, or 400 with the
+ *   POST /api/mesh/token   with no PIN only when it is sealed (meshseal.h);
+ *                          the body the token as pasted: 200, or 400 with the
  *                          reason in words
  *   GET  /api/mesh         {"state":"..."}: how the sign-in goes, the hook's word
  *

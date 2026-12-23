@@ -111,6 +111,13 @@ async function sendPin(pin) {
 	let r;
 
 	try {
+		/* First, under the code's key: this code was scanned. From then on the
+		 * handheld takes no token that is not sealed, so the PIN, which goes in
+		 * the open, is worth nothing to who reads it off the air. */
+		if (sealKey()) {
+			r = await fetch('/api/mesh/token', { method: 'POST', body: seal(sealKey(), 'hello') });
+			if (!r.ok) return wrongPin((await r.text()).split('\n')[1] || t('gate.unreachable'));
+		}
 		r = await fetch('/api/auth', { method: 'POST', body: pin });
 	} catch (err) {
 		return wrongPin(t('gate.unreachable'));
@@ -125,7 +132,6 @@ async function sendPin(pin) {
 		checking = false;
 		$('boxes').classList.remove('busy');
 		show('mesh');
-		hello();
 	});
 }
 
@@ -240,10 +246,6 @@ function seal(key, token) {
 	return `1.${nonce}.${hidden}.${hex(hmac(lock, `${nonce}:${hidden}`))}`;
 }
 
-/* The handheld hears that its code was scanned, and from then on takes no
- * token that is not sealed */
-const hello = () => { if (sealKey()) fetch('/api/mesh/token', { method: 'POST', body: seal(sealKey(), 'hello') }).catch(() => {}); };
-
 const sealKey = () => sessionStorage.getItem(KEY) || '';
 
 /* ---- the token */
@@ -324,5 +326,5 @@ $('tokenform').addEventListener('submit', async (e) => {
 	if (pin) sessionStorage.setItem(KEY, key || '');
 	history.replaceState(null, '', location.pathname);
 	if (pin) sendPin(pin);
-	else fetch('/api/mesh', { cache: 'no-store' }).then((r) => (r.ok ? (show('mesh'), hello()) : gate()), gate);
+	else fetch('/api/mesh', { cache: 'no-store' }).then((r) => (r.ok ? show('mesh') : gate()), gate);
 }

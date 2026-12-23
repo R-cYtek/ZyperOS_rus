@@ -1391,6 +1391,15 @@ int main(void)
 		      "the page's files");
 		CHECK(req("POST", "/api/mesh/token", NULL, token, sizeof token - 1, resp, sizeof resp) == 401 &&
 		      !g_mesh_token[0], "a token was taken without the PIN");
+		{
+			/* one under the code's key is more than a PIN: it comes first, so
+			 * a PIN read off the air finds the code scanned already */
+			static const char sealed[] = "1.00.00.00";
+
+			CHECK(req("POST", "/api/mesh/token", NULL, sealed, sizeof sealed - 1, resp, sizeof resp) == 200 &&
+			      !strcmp(g_mesh_token, sealed), "a sealed one waits for the PIN");
+			g_mesh_token[0] = '\0';
+		}
 		CHECK(get("/api/mesh", NULL) == 401, "the state was told without the PIN");
 		CHECK(req("POST", "/api/mesh/token", g_cookie, token, sizeof token - 1, resp, sizeof resp) == 200 &&
 		      !strcmp(g_mesh_token, token), "the token did not reach the hook as pasted");

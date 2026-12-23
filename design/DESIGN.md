@@ -7657,7 +7657,8 @@ sentence under a picture, and the keys, are in the middle.
   from the same edge, the page's address and its PIN for a computer. Y types the token
   here. The code's own link carries the PIN, so a phone that scans it types
   nothing, and a key that hides the token on its way (`src/meshseal.h`); once
-  that page has opened, no token that comes without the key is taken. A token the service refused brings this page back, that in
+  that page has opened, and before it sends the PIN, no token that comes
+  without the key is taken. A token the service refused brings this page back, that in
   **warning** in the place of "Waiting for your phone", and the phone's page
   takes another. Zyper does not smile while a page says what went wrong.
 - **Joining Your Network**, B stops it, and what it waits for (Needs Wi-Fi,
@@ -7671,6 +7672,10 @@ sentence under a picture, and the keys, are in the middle.
   focus is under them, with its place among them when they are more than the
   page shows. A its details, X Sign Out (asked, 11.3), Y Turn Off or On,
   which keeps the sign-in.
+- The service is asked only for what the player does: a sign-in, a sign-out,
+  this page opened, the network turned on. Nothing asks on a clock, at a start
+  or at another Wi-Fi; the last list and the key are all the network needs. A
+  sign-in with no answer is tried four times more, over 15 minutes.
 - Once the token has ended, the devices known by then still connect: the page
   says to sign in again to see new ones, and Y does it.
 - **Could Not Connect** says why, with Try Again and Sign Out.

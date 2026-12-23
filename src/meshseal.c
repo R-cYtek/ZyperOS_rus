@@ -49,8 +49,6 @@ static size_t hexes(const char *s)
 	return n;
 }
 
-bool meshseal_is(const char *body) { return body && !strncmp(body, "1.", 2); }
-
 bool meshseal_open(const char *key, const char *body, char *out, size_t n)
 {
 	const char *nonce, *hid, *tag;

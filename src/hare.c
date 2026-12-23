@@ -23,6 +23,7 @@
 #include "esmedia.h"
 #include "fileio.h"
 #include "hare.h"
+#include "meshseal.h"
 #include "i18n.h"
 #include "macfiles.h"
 #include "monoclock.h"
@@ -2305,7 +2306,8 @@ static void on_end(httpd_req *r, bool whole, void *ctx)
 static bool route_mesh(httpd_req *r, bool done)
 {
 	const char *m = httpd_method(r), *path = httpd_path(r);
-	const bool get = !strcmp(m, "GET");
+	const bool get = !strcmp(m, "GET"), known = session_valid(r);
+	const bool token = !strcmp(m, "POST") && !strcmp(path, "/api/mesh/token") && g_mesh_token;
 	char out[64], why[192] = "";
 	size_t n = 0;
 	const char *body;
@@ -2320,7 +2322,10 @@ static bool route_mesh(httpd_req *r, bool done)
 		else httpd_reply_static(r, file, mime_for(file));
 		return true;
 	}
-	if (!session_valid(r)) {
+	/* a sealed body needs no PIN: the code's key, which only a phone that
+	 * scanned it has, says more than four digits, and it comes before the PIN
+	 * goes over the air */
+	if (!known && !token) {
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		httpd_reply_status(r, 401, "sign in first");
 		return true;
@@ -2331,7 +2336,7 @@ static bool route_mesh(httpd_req *r, bool done)
 		httpd_reply(r, 200, "application/json", out, strlen(out), NULL);
 		return true;
 	}
-	if (strcmp(m, "POST") || strcmp(path, "/api/mesh/token") || !g_mesh_token) {
+	if (!token) {
 		if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
 		httpd_reply_status(r, 404, "no such thing");
 		return true;
@@ -2341,7 +2346,7 @@ static bool route_mesh(httpd_req *r, bool done)
 
 		/* hare_quiet_ms, as below: a token is the player's, and the page
 		 * asking each second how it goes is nobody at it */
-		g_last_req = now_ms32();
+		if (known) g_last_req = now_ms32();
 		httpd_want_body(r, len > 0 && len <= MESH_BODY_MAX ? HTTPD_BODY_MEM : HTTPD_BODY_NONE, NULL);
 		if (len <= 0 || len > MESH_BODY_MAX) httpd_reply_status(r, 413, T(S_MESH_TOKEN_BAD));
 		return true;
@@ -2349,15 +2354,17 @@ static bool route_mesh(httpd_req *r, bool done)
 	body = httpd_body(r, &n);
 	{
 		char text[MESH_BODY_MAX + 1];
-		bool ok;
+		bool ok, allowed;
 
 		snprintf(text, sizeof text, "%.*s", (int)n, body ? body : "");
-		ok = g_mesh_token(text, why, sizeof why);
+		allowed = known || meshseal_is(text);
+		ok = allowed && g_mesh_token(text, why, sizeof why);
 		/* gone from both before anything else can be given the memory */
 		memset(text, 0, sizeof text);
 		__asm__ volatile("" : : "r"(text) : "memory");
 		if (body && n) memset((char *)body, 0, n);
 		if (ok) httpd_reply(r, 200, "text/plain", "ok", 2, NULL);
+		else if (!allowed) httpd_reply_status(r, 401, "sign in first");
 		else httpd_reply_status(r, 400, why);
 	}
 	return true;

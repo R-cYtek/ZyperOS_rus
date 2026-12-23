@@ -2527,6 +2527,11 @@ until you sign in, in **MENU > Connections > Private Network**.
    has there. If another device does not list it yet, open Meshnet on that
    device.
 
+**The list of devices** comes from Nord when you open the page or turn the
+network on, and at no other time. So open the page once after you add a device
+to your Meshnet, or take one off it: until then the handheld goes by the list
+it has.
+
 On a computer, open the address under the code and type the PIN; that page is
 not encrypted, so use it only on a Wi-Fi you trust. **Y** types the token on
 the handheld instead. A token can last 30 days or have no end. When one ends,

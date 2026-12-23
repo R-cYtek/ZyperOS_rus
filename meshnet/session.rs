@@ -11,10 +11,13 @@ use crate::{
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
-/// How often Nord's own client asks for the list (nordvpn-linux,
-/// meshnet/jobs.go)
-pub const REFRESH_S: u64 = 2 * 60 * 60;
-/// The first wait after no answer; each next one is twice as long
+/// Nord is asked only for what the player does: a sign-in, a sign-out, the
+/// network's page opened, the network turned on. The last list and the key are
+/// all the tunnel needs, so nothing is asked on a clock, at a start or at
+/// another network. A sign-in without an answer is tried again this many
+/// times, after a minute and then twice as long each time, and at another
+/// network; then it waits for the player.
+const TRIES: u32 = 4;
 const RETRY_S: u64 = 60;
 /// A list this young is shown as it is
 const FRESH_S: u64 = 30;
@@ -151,7 +154,8 @@ impl<N: Net> Session<N> {
         self.ended
     }
 
-    /// With the last list it is up at once, before Nord answers
+    /// With the last list it is up at once and Nord is not asked; a sign-in cut
+    /// short goes on
     pub fn start(&mut self, now: Now) -> Option<Ask> {
         if !self.store.token.is_empty() {
             self.state = State::Joining;
@@ -162,7 +166,16 @@ impl<N: Net> Session<N> {
             }
         }
         self.look(now);
-        self.ask()
+        self.signing_in().then(|| self.ask()).flatten()
+    }
+
+    /// The player's sign-in has no list yet
+    fn signing_in(&self) -> bool {
+        match self.state {
+            State::Joining => true,
+            State::Failed => self.why == Why::Offline || self.why == Why::Service,
+            _ => false,
+        }
     }
 
     pub fn command(&mut self, cmd: Cmd, now: Now) -> Option<Ask> {
@@ -184,6 +197,7 @@ impl<N: Net> Session<N> {
                 if self.is_up && fresh {
                     return None;
                 }
+                self.tries = 0;
                 let ask = self.ask();
                 if self.state == State::Failed && self.asking {
                     self.set(State::Joining, Why::None);
@@ -195,7 +209,7 @@ impl<N: Net> Session<N> {
                     self.net.network_changed();
                 }
                 self.tries = 0;
-                self.ask()
+                self.signing_in().then(|| self.ask()).flatten()
             }
             Cmd::SignOut => self.sign_out(),
             Cmd::Quit => {
@@ -251,7 +265,6 @@ impl<N: Net> Session<N> {
                         self.tries = 0;
                         self.renewing = false;
                         self.listed = Some(now.mono);
-                        self.next = Some(now.mono + REFRESH_S);
                         self.use_map(map);
                         self.look(now);
                     }
@@ -358,16 +371,11 @@ impl<N: Net> Session<N> {
     }
 
     fn failed(&mut self, e: ApiError, now: Now) {
-        let wait = RETRY_S
-            .saturating_mul(1 << self.tries.min(16))
-            .min(REFRESH_S);
-        self.next = Some(now.mono + wait);
-        self.tries += 1;
+        self.next = None;
         match e {
             ApiError::Token => {
                 self.store.token.clear();
                 self.save();
-                self.next = None;
                 let state = if self.is_up {
                     State::KnownOnly
                 } else {
@@ -377,12 +385,19 @@ impl<N: Net> Session<N> {
             }
             _ if self.why == Why::Tunnel => {}
             _ if self.is_up && self.state != State::Joining => {}
-            ApiError::Offline => self.set(State::Joining, Why::Offline),
-            ApiError::Full => {
-                self.next = None;
-                self.set(State::Failed, Why::Full);
+            ApiError::Full => self.set(State::Failed, Why::Full),
+            ApiError::Offline | ApiError::Service | ApiError::Gone => {
+                let again = self.tries < TRIES;
+                if again {
+                    self.next = Some(now.mono + (RETRY_S << self.tries));
+                    self.tries += 1;
+                }
+                match e {
+                    ApiError::Offline if again => self.set(State::Joining, Why::Offline),
+                    ApiError::Offline => self.set(State::Failed, Why::Offline),
+                    _ => self.set(State::Failed, Why::Service),
+                }
             }
-            ApiError::Service | ApiError::Gone => self.set(State::Failed, Why::Service),
         }
     }
 
@@ -674,32 +689,52 @@ mod tests {
     }
 
     #[test]
-    fn no_answer_while_joining_is_tried_again_ever_less_often() {
+    fn a_sign_in_without_an_answer_is_tried_a_few_times_then_waits_for_the_player() {
         let mut b = bench("offline", None);
         b.s.start(at(0));
         b.s.command(Cmd::Token("tok".into()), at(0));
-        b.s.answer(Answer::Registered(Err(ApiError::Offline)), at(0));
+        let mut now = 0;
+        for wait in [60, 120, 240, 480] {
+            b.s.answer(Answer::Registered(Err(ApiError::Offline)), at(now));
+            assert_eq!(
+                (b.s.status().state, b.s.status().why),
+                (State::Joining, Why::Offline)
+            );
+            assert_eq!(b.s.tick(at(now + wait - 1)), None);
+            now += wait;
+            assert!(b.s.tick(at(now)).is_some());
+            assert_eq!(b.s.tick(at(now + 1)), None, "one at a time");
+        }
+        b.s.answer(Answer::Registered(Err(ApiError::Offline)), at(now));
         assert_eq!(
             (b.s.status().state, b.s.status().why),
-            (State::Joining, Why::Offline)
+            (State::Failed, Why::Offline)
         );
-        assert_eq!(b.s.tick(at(59)), None);
-        assert!(b.s.tick(at(60)).is_some());
-        assert_eq!(b.s.tick(at(61)), None, "one at a time");
-        b.s.answer(Answer::Registered(Err(ApiError::Offline)), at(60));
-        assert_eq!(b.s.tick(at(179)), None);
-        assert!(b.s.tick(at(180)).is_some());
-        for _ in 0..20 {
-            b.s.answer(Answer::Registered(Err(ApiError::Offline)), at(1000));
-            assert!(b.s.tick(at(1000 + REFRESH_S)).is_some());
-        }
+        assert_eq!(b.s.tick(at(now + 1_000_000)), None);
+        assert!(b.s.command(Cmd::Refresh, at(now + 1_000_001)).is_some());
+        assert_eq!(b.s.status().state, State::Joining);
     }
 
     #[test]
-    fn a_saved_network_is_up_before_nord_answers_and_without_it() {
+    fn a_new_network_goes_on_with_a_sign_in() {
+        let mut b = bench("moved", None);
+        b.s.start(at(0));
+        b.s.command(Cmd::Token("tok".into()), at(0));
+        b.s.answer(Answer::Registered(Err(ApiError::Offline)), at(0));
+        assert!(b.s.command(Cmd::Network, at(5)).is_some());
+    }
+
+    #[test]
+    fn a_saved_network_is_up_and_nord_is_not_asked() {
         let mut b = joined("saved");
-        assert_eq!(b.s.start(at(0)), ask_map());
+        assert_eq!(b.s.start(at(0)), None);
         assert_eq!(b.s.status().state, State::Up);
+        for hour in 1..200 {
+            assert_eq!(b.s.tick(at(hour * 3600)), None, "hour {hour}");
+        }
+        assert_eq!(b.s.command(Cmd::Network, at(720_000)), None);
+        assert_eq!(b.net.0.borrow().moved, 1);
+        assert_eq!(b.s.command(Cmd::Refresh, at(720_001)), ask_map());
         b.s.answer(Answer::Map(Err(ApiError::Offline)), at(20));
         assert_eq!(
             (b.s.status().state, b.s.status().why),
@@ -709,16 +744,17 @@ mod tests {
     }
 
     #[test]
-    fn the_list_is_asked_every_two_hours_and_at_a_new_network() {
-        let mut b = joined("hours");
+    fn a_list_the_player_asked_for_is_asked_once() {
+        let mut b = joined("once");
         b.s.start(at(0));
-        let m = map(&[]);
-        b.s.answer(Answer::Map(Ok(m.clone())), at(0));
-        assert_eq!(b.s.tick(at(REFRESH_S - 1)), None);
-        assert_eq!(b.s.tick(at(REFRESH_S)), ask_map());
-        b.s.answer(Answer::Map(Ok(m)), at(REFRESH_S));
-        assert_eq!(b.s.command(Cmd::Network, at(REFRESH_S + 5)), ask_map());
-        assert_eq!(b.net.0.borrow().moved, 1);
+        for answer in [Ok(map(&[])), Err(ApiError::Offline), Err(ApiError::Service)] {
+            assert_eq!(b.s.command(Cmd::Refresh, at(100_000)), ask_map());
+            assert_eq!(b.s.answer(Answer::Map(answer), at(100_000)), None);
+            assert_eq!(b.s.tick(at(200_000)), None);
+            assert_eq!(b.s.command(Cmd::Network, at(200_000)), None);
+            assert_eq!(b.s.status().state, State::Up);
+            b.s.listed = None;
+        }
         assert_eq!(b.net.0.borrow().up.len(), 1, "the tunnel stays");
     }
 
@@ -726,6 +762,7 @@ mod tests {
     fn a_page_opened_twice_asks_once() {
         let mut b = joined("twice");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         b.s.answer(Answer::Map(Ok(map(&[]))), at(1));
         assert_eq!(b.s.command(Cmd::Refresh, at(20)), None);
         assert_eq!(b.s.command(Cmd::Refresh, at(31)), ask_map());
@@ -735,6 +772,7 @@ mod tests {
     fn an_ended_token_keeps_the_known_devices_and_asks_no_more() {
         let mut b = joined("ended");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         assert_eq!(b.s.answer(Answer::Map(Err(ApiError::Token)), at(1)), None);
         let st = b.s.status();
         assert_eq!(
@@ -754,6 +792,7 @@ mod tests {
     fn a_new_token_is_answered_each_time() {
         let mut b = joined("again");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         b.s.answer(Answer::Map(Err(ApiError::Token)), at(1));
         for _ in 0..2 {
             assert_eq!(b.s.status().state, State::KnownOnly);
@@ -774,6 +813,7 @@ mod tests {
     fn a_new_token_goes_on_with_the_same_machine() {
         let mut b = joined("renew");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         b.s.answer(Answer::Map(Err(ApiError::Token)), at(1));
         assert_eq!(
             b.s.command(Cmd::Token("new".into()), at(2)),
@@ -791,6 +831,7 @@ mod tests {
     fn a_token_of_another_account_joins_that_one() {
         let mut b = joined("other");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         b.s.answer(Answer::Map(Err(ApiError::Token)), at(1));
         b.s.command(Cmd::Token("new".into()), at(2));
         assert_eq!(
@@ -808,6 +849,7 @@ mod tests {
     fn removed_in_nords_app_is_signed_out_here() {
         let mut b = joined("removed");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         assert_eq!(b.s.answer(Answer::Map(Err(ApiError::Gone)), at(1)), None);
         let st = b.s.status();
         assert_eq!(
@@ -827,6 +869,7 @@ mod tests {
             (b.s.status().state, b.s.status().why),
             (State::Failed, Why::Tunnel)
         );
+        b.s.command(Cmd::Refresh, at(0));
         b.s.answer(Answer::Map(Ok(map(&[]))), at(1));
         assert_eq!(
             (b.s.status().state, b.s.status().why),
@@ -842,6 +885,7 @@ mod tests {
     fn a_list_that_is_no_list_keeps_the_old_one() {
         let mut b = joined("nolist");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         b.s.answer(Answer::Map(Ok("<html>".into())), at(1));
         assert_eq!(
             (b.s.status().state, b.s.status().devices.len()),
@@ -854,6 +898,7 @@ mod tests {
     fn sign_out_tells_nord_and_leaves_nothing() {
         let mut b = joined("out");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         b.s.answer(Answer::Map(Ok(map(&[]))), at(1));
         assert_eq!(
             b.s.command(Cmd::SignOut, at(2)),
@@ -894,6 +939,7 @@ mod tests {
     fn sign_out_waits_for_its_own_answer() {
         let mut b = joined("outmap");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         assert!(matches!(
             b.s.command(Cmd::SignOut, at(1)),
             Some(Ask::Leave { .. })
@@ -910,6 +956,7 @@ mod tests {
         let mut b = joined("othertunnel");
         b.net.0.borrow_mut().broken = true;
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         b.s.answer(Answer::Map(Err(ApiError::Token)), at(1));
         b.s.command(Cmd::Token("new".into()), at(2));
         assert!(matches!(
@@ -922,6 +969,7 @@ mod tests {
     fn sign_out_with_no_token_ends_at_once() {
         let mut b = joined("outended");
         b.s.start(at(0));
+        b.s.command(Cmd::Refresh, at(0));
         b.s.answer(Answer::Map(Err(ApiError::Token)), at(1));
         assert_eq!(b.s.command(Cmd::SignOut, at(2)), None);
         assert!(b.s.ended());
