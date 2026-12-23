@@ -16,7 +16,7 @@ import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
 import { githubState, githubMark, CHANGED } from "./github.js";
 import { machinesNow, SILENT_MS } from "./machines.js";
 import { openAlarms, alarmNotes, writeAlarms } from "./alarms.js";
-import { forYou, forYouSources } from "./for-you.js";
+import { forYou, forYouSources, dutyOf } from "./for-you.js";
 
 const MIN = 60000, DAY = 86400000;
 export const STATION_IDS = ["reports", "triage", "backlog", "work", "prs", "slots", "train", "main", "tests", "testers", "release"];
@@ -283,7 +283,8 @@ export function line(snap) {
   // ---- what waits for the viewer (src/for-you.js); with none (the timer, a
   // machine's report) there is no lane. A post waits since it was ready
   const posted = fresh.filter(it => state(it) === "review").map(it => ({ id: it.id, at: Math.min(t, (snap.states.get(it.id) || {}).at || it.created) }));
-  const lane = me.id && snap.forYou ? forYou({ me, sources: snap.forYou, posts: posted, theirs, alarms, notes: snap.notes || [], sessions, trains, prs, machines: snap.machines }) : [];
+  const duty = me.id ? dutyOf(me, snap.machines, t) : null;
+  const lane = me.id && snap.forYou ? forYou({ now: t, me, duty, sources: snap.forYou, items: open, posts: posted, theirs, alarms, notes: snap.notes || [], sessions, trains, prs, machines: snap.machines }) : [];
 
   // ---- what is in each station now, five rows at most, and every
   // contributor who waits (20 at most)
@@ -324,7 +325,7 @@ export function line(snap) {
   // ---- the log: the Board's last steps and the last merges, newest first
   const log = [...snap.events.map(e => ({ t: e.t, id: e.id, text: e.text })), ...(gh ? gh.merged.slice(0, 8).map(p => ({ t: p.merged, pr: p.n })) : [])].sort((a, b) => b.t - a.t).slice(0, 10);
 
-  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane,
+  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane, duty,
     autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, names, classes, holds, unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
     machines: snap.machines, gates, log, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };

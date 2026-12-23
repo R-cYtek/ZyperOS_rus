@@ -18,9 +18,25 @@
 //   their count. A post with a step that waits as a draft is that draft's row.
 // - close: a reporter's ask to close an item that others share.
 // - alarm: an alarm that is on, whose last note asks this maintainer by name.
+//
+// A maintainer can have a coordinator: one long-running session that runs
+// their other sessions. Their machine says which, and when it last had that
+// duty (src/machines.js). While it is on duty the routine rows wait with it
+// first (with: "coordinator"), and the rest with the maintainer (with: "you"):
+// - a decision and an alarm's note, which are how a row is put to them;
+// - a session that asks for a permission or shows a form, which only a person
+//   at the machine can answer;
+// - the coordinator's own session;
+// - a row that waited longer than UP_MS, with up: true.
+// With no coordinator on duty every row is the maintainer's.
+//
+// An item whose reporter was asked something waits for the reporter, so its
+// draft and its post are in neither list until the answer, or for the days that
+// ZyperBot gives a reporter.
 import { waitingDrafts, boxesOf } from "./mcp/drafts.js";
 import { decisionsOf } from "./decisions.js";
 import { forPerson } from "./control-room.js";
+import { REPORTER_DAYS } from "./zyperbot-queue.js";
 
 // Who waits, the first thing the order goes by: a contributor, then what
 // holds the line, then the rest. Inside each the oldest is first.
@@ -33,6 +49,23 @@ const HOLDS = ["queue", "held", "gates"];
 // A waiting draft of one of these decides a new post, so To review has no
 // second question about it
 const DECIDES = ["accept", "merge", "close", "ask_reporter"];
+// A coordinator is on duty for this long after its last beat, so a restart of
+// the machine or of its watch moves no row
+export const DUTY_MS = 90 * 60000;
+// A row waits with the coordinator for this long at most
+export const UP_MS = 24 * 3600000;
+const ROUTINE = ["draft", "posts", "close", "pull", "session"];
+// What a session waits for that nobody can answer from another session
+const IN_PERSON = ["permission", "form"];
+
+// This maintainer's coordinator on duty now, or null: the newest beat that one
+// of their own machines told, silent or not
+export function dutyOf(me, machines, t) {
+  const c = machines.filter(m => m.person_id === me.id && m.state && m.state.coordinator).map(m => m.state.coordinator).sort((a, b) => Date.parse(b.beat) - Date.parse(a.beat))[0];
+  const until = c ? Date.parse(c.beat) + DUTY_MS : 0;
+  return until >= t ? { session: c.session, host: c.host, until } : null;
+}
+const asksReporter = (it, t) => !!it.asked && it.askedAt + REPORTER_DAYS * 24 * 3600000 > t;
 
 // +r.status: found by the few asks (requests_close_ask), not by every open item
 export async function forYouSources(env, person, t) {
@@ -62,8 +95,9 @@ export function asksFor(note, person) {
 // The rows of one snapshot, in the lane's order. All of it is what line() in
 // src/control-room.js has already: theirs (what contributors wait for), the
 // alarms with their notes, the sessions, the trains that wait, the open pull
-// requests, and the posts that are ready for review ({ id, at })
-export function forYou({ me, sources, posts, theirs, alarms, notes, sessions, trains, prs, machines }) {
+// requests, the posts that are ready for review ({ id, at }), the open items,
+// and the coordinator on duty (dutyOf)
+export function forYou({ now: t, me, duty, sources, items, posts, theirs, alarms, notes, sessions, trains, prs, machines }) {
   const rows = [];
   // Rank: a contributor waits, by what the source is
   for (const w of theirs) {
@@ -90,9 +124,10 @@ export function forYou({ me, sources, posts, theirs, alarms, notes, sessions, tr
     rows.push({ id: `session-${s.session}`, kind: "session", rank: rankOf(s), since: s.since, session: s });
   // Rank: the rest. A draft, a post and a close ask are about an item, and
   // the Board does not know that a contributor or a train waits for one
-  const boxes = boxesOf(sources.drafts);
+  const withReporter = new Set(items.filter(it => asksReporter(it, t)).map(it => it.id));
+  const boxes = boxesOf(sources.drafts.filter(d => !withReporter.has(d.request_id)));
   for (const b of boxes) rows.push({ id: b.id ? `item-${b.id}` : `draft-${b.drafts[0].id}`, kind: "draft", rank: RANK.rest, since: Math.min(...b.drafts.map(d => d.created_at)), box: b });
-  const decided = new Set(sources.drafts.filter(d => DECIDES.includes(d.tool)).map(d => d.request_id)), left = posts.filter(p => !decided.has(p.id));
+  const decided = new Set(sources.drafts.filter(d => DECIDES.includes(d.tool)).map(d => d.request_id)), left = posts.filter(p => !decided.has(p.id) && !withReporter.has(p.id));
   if (left.length) rows.push({ id: "posts", kind: "posts", rank: RANK.rest, since: Math.min(...left.map(p => p.at)), n: left.length });
   for (const c of sources.closes) rows.push({ id: `close-${c.id}`, kind: "close", rank: RANK.rest, since: c.close_ask_at, ask: c });
   // Rank: by the alarm. "contributors" is a contributor who waits, one with
@@ -101,5 +136,7 @@ export function forYou({ me, sources, posts, theirs, alarms, notes, sessions, tr
     const says = a.on && asksFor(a.note, me);
     if (says) rows.push({ id: `alarm-${a.key}`, kind: "alarm", rank: a.key === "contributors" ? RANK.contributor : HOLDS.includes(a.key) ? RANK.line : RANK.rest, since: a.note_at, alarm: a, says, by: (notes.find(n => n.key === a.key && n.at === a.note_at) || {}).via || "" });
   }
-  return rows.sort((a, b) => a.rank - b.rank || a.since - b.since);
+  const own = s => (duty.host && s.host === duty.host) || s.session === duty.session;
+  const routine = r => !!duty && ROUTINE.includes(r.kind) && !(r.kind === "session" && (IN_PERSON.includes(r.session.why) || own(r.session)));
+  return rows.map(r => (!routine(r) ? { ...r, with: "you" } : t - r.since > UP_MS ? { ...r, with: "you", up: true } : { ...r, with: "coordinator" })).sort((a, b) => a.rank - b.rank || a.since - b.since);
 }

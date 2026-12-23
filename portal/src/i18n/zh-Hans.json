@@ -1609,5 +1609,8 @@
  "This item has {max} log files, the most it can have. Write a comment, and a maintainer says where to send more.": "这个条目已有 {max} 个日志文件，达到上限。请写评论，维护者会告诉你其余的发到哪里。",
  "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
   "other": "这里还能添加 {n} 个日志文件，而你选了 {picked} 个。请把它们放进一个 .zip：算一个文件。"
- }
+ },
+ "With the coordinator, {n}": "由协调者处理，{n}",
+ "Your coordinator takes these first. One that waits more than a day moves up to you.": "这些先由你的协调者处理。等待超过一天的会转给你。",
+ "It waited more than a day with the coordinator.": "它在协调者那里等了一天多。"
 }

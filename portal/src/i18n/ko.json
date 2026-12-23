@@ -1609,5 +1609,8 @@
  "This item has {max} log files, the most it can have. Write a comment, and a maintainer says where to send more.": "이 항목에는 최대치인 로그 파일 {max}개가 있어요. 댓글을 쓰면 메인테이너가 더 보낼 곳을 알려 드려요.",
  "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
   "other": "여기에 로그 파일을 {n}개 더 추가할 수 있는데 {picked}개를 골랐어요. .zip 하나에 넣어 주세요: 한 개로 세요."
- }
+ },
+ "With the coordinator, {n}": "코디네이터가 맡음, {n}",
+ "Your coordinator takes these first. One that waits more than a day moves up to you.": "코디네이터가 먼저 처리해요. 하루 넘게 기다린 것은 내 차례로 올라와요.",
+ "It waited more than a day with the coordinator.": "코디네이터에게서 하루 넘게 기다렸어요."
 }

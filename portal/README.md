@@ -580,6 +580,25 @@ An alarm asks a person when its last note starts with "needs", then their first
 name or their GitHub login: `needs <name>: <the decision>`. The rest of the note
 is the row's question.
 
+**With the coordinator.** A maintainer may run one long session that coordinates
+their others. Its machine names it in each report (`coordinator: { session, host,
+beat }`, the part of the same name in the script's config), and the Board remembers
+the last one a machine named. While the newest beat from the maintainer's own machines
+is at most 90 minutes old, the coordinator is on duty, and the routine rows wait with
+it first, in a fold under the others that the count leaves out: `draft`, `posts`,
+`close`, `pull`, and a session that waits for an answer or stopped after a refused
+step. The maintainer may still answer one there. These are always the maintainer's own: a
+decision, an alarm that asks them, a session that asks for a permission or shows a
+form, and the coordinator's own session. A row that waited more than a day moves up,
+and says so. With no coordinator on duty there is one list, with everything.
+`control_room` says with whom each row is (`with`: `you` or `coordinator`) and when one
+moves up (`up_at`); the read tool `coordinator_rows` gives the coordinator's rows alone,
+with `on_duty` and `on_duty_until`.
+
+An item whose reporter was asked something and did not answer waits for the reporter:
+its drafts and its new post are in neither list until the answer, or until 7 days
+passed (`REPORTER_DAYS`). The drafts are still on `/board/inbox/sessions`.
+
 A row that was answered stays, quiet, with what happened, until the page reads
 again and its source has it no more. When GitHub gave nothing yet, or one of
 their machines is silent, the lane says so in place of "Nothing waits for you."

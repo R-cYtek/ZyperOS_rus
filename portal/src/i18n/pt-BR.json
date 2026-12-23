@@ -1665,5 +1665,8 @@
  "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
   "one": "Aqui cabe mais {n} arquivo de log, e você escolheu {picked}. Coloque-os em um só .zip: conta como um arquivo.",
   "other": "Aqui cabem mais {n} arquivos de log, e você escolheu {picked}. Coloque-os em um só .zip: conta como um arquivo."
- }
+ },
+ "With the coordinator, {n}": "Com o coordenador, {n}",
+ "Your coordinator takes these first. One that waits more than a day moves up to you.": "Seu coordenador cuida destes primeiro. O que espera mais de um dia passa para você.",
+ "It waited more than a day with the coordinator.": "Esperou mais de um dia com o coordenador."
 }

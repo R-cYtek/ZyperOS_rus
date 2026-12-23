@@ -2,7 +2,9 @@
 // rows and their order): a row says who waits and since when, the question,
 // where it is from and who asks; a press opens it to its facts and buttons.
 // A row is a <details>, so it opens with no script, and one is open at a
-// time (they share a name). ?row=<id> opens one from a link.
+// time (they share a name). ?row=<id> opens one from a link. The rows that
+// wait with the maintainer's coordinator first are the same ones in a fold
+// under these, out of the count.
 //
 // What the Board itself decides is answered here, with the forms that do it on
 // their own pages, and so is a decision that a session posted
@@ -10,7 +12,7 @@
 // to its session, a pull request to GitHub.
 import { html, raw } from "../http.js";
 import { tr, tk } from "../i18n.js";
-import { RANKS } from "../for-you.js";
+import { RANKS, UP_MS } from "../for-you.js";
 import { draftBox, draftAct, draftWords, toolName } from "../mcp/drafts.js";
 import { closeWords } from "../takedown.js";
 import { FACTS, SENDS, visible } from "../decisions.js";
@@ -110,7 +112,7 @@ function row(r, t, asked, room) {
   const w = say(r, t, room), rank = RANKS[r.rank], k = kindOf(r), d = r.decision, changed = d && d.answer_version && d.answer_version < d.version;
   // A draft's own form shows its words, once, in their edit box
   const facts = r.kind === "draft" ? [] : w.facts;
-  return html`<details class="${`fy k-${r.kind}`}" name="for-you" id="${`fy-${r.id}`}"${asked === r.id ? raw(" open") : ""}><summary><span class="who">${w.who}<small>${tr("waits {age}", { age: span(t - r.since) })}</small></span><span class="q">${w.q}${w.sub ? html`<small>${w.sub}</small>` : ""}</span>
+  return html`<details class="${`fy k-${r.kind}`}" name="for-you" id="${`fy-${r.id}`}"${asked === r.id ? raw(" open") : ""}><summary><span class="who">${w.who}<small>${tr("waits {age}", { age: span(t - r.since) })}</small></span><span class="q">${w.q}${w.sub ? html`<small>${w.sub}</small>` : ""}${r.up ? html`<small>${tr("It waited more than a day with the coordinator.")}</small>` : ""}</span>
 <span class="fyt">${TAG[rank] ? html`<span class="${`tg ${rank}`}">${tr(TAG[rank])}</span>` : ""}${changed ? html`<span class="tg line">${tr("Changed since your answer")}</span>` : ""}<span class="tg">${d ? (ASKED[d.kind] ? tr(ASKED[d.kind]) : "Board") : from(r.kind)}</span>${w.by ? html`<span class="by">${tr("from {name}", { name: w.by })}</span>` : ""}</span></summary>
 <div class="fyb">${facts.length ? html`<dl class="facts">${facts.map(([a, b]) => html`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl>` : ""}${w.note ? html`<p class="${k.answer === "session" ? "lv" : "fyn"}">${w.note}</p>` : ""}${d && d.reply ? exchange(d, t) : ""}${answers(r, w)}</div></details>`;
 }
@@ -121,15 +123,16 @@ function gaps(room, me) {
 }
 export function lane(room, me, asked) {
   const t = room.now, closed = r => r.quiet && r.decision.closed_at && (t - r.decision.closed_at > IN_PLACE || !r.decision.answer);
-  const rows = room.forYou.filter(r => !closed(r)), past = room.forYou.filter(closed).sort((a, b) => b.decision.closed_at - a.decision.closed_at), n = rows.filter(r => !r.quiet).length, missing = gaps(room, me);
+  const rows = room.forYou.filter(r => r.with === "you" && !closed(r)), aside = room.forYou.filter(r => r.with === "coordinator"), past = room.forYou.filter(closed).sort((a, b) => b.decision.closed_at - a.decision.closed_at), n = rows.filter(r => !r.quiet).length, missing = gaps(room, me);
   return html`<section class="foryou" id="for-you"><div class="fyh"><h2>${tr("For you")} <span class="${n ? "cnt some" : "cnt"}">${n}</span></h2><p>${n ? tr("Each one waits for your answer. Contributors come first.") : missing.length ? "" : tr("Nothing waits for you.")}${missing.map(x => html` <span class="gap">${x}</span>`)}</p></div>
-${rows.map(r => row(r, t, asked, room))}${past.length ? html`<details class="fold past" id="fy-past"${past.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Closed in the last day, {n}", { n: past.length })}</summary><ol class="log">${past.map(({ decision: d }) => html`<li><time datetime="${new Date(d.closed_at).toISOString()}">${span(t - d.closed_at)}</time><span>${d.who}: ${d.question} <b>${d.now === "withdrawn" ? tr(STATE.withdrawn) : labelOf(d, d.answer)}</b>${d.note ? html` · ${d.note}` : ""}</span></li>`)}</ol></details>` : ""}</section>`;
+${rows.map(r => row(r, t, asked, room))}${aside.length ? html`<details class="fold aside" id="fy-aside"${aside.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("With the coordinator, {n}", { n: aside.length })}</summary><p>${tr("Your coordinator takes these first. One that waits more than a day moves up to you.")}</p>${aside.map(r => row(r, t, asked, room))}</details>` : ""}${past.length ? html`<details class="fold past" id="fy-past"${past.some(r => r.id === asked) ? raw(" open") : ""}><summary>${tr("Closed in the last day, {n}", { n: past.length })}</summary><ol class="log">${past.map(({ decision: d }) => html`<li><time datetime="${new Date(d.closed_at).toISOString()}">${span(t - d.closed_at)}</time><span>${d.who}: ${d.question} <b>${d.now === "withdrawn" ? tr(STATE.withdrawn) : labelOf(d, d.answer)}</b>${d.note ? html` · ${d.note}` : ""}</span></li>`)}</ol></details>` : ""}</section>`;
 }
 
-// The rows that wait as data, for the MCP's control_room
+// The rows that wait as data, for the MCP's control_room and coordinator_rows:
+// with whom each waits, and when one of the coordinator's moves up
 export const laneWords = room => room.forYou.filter(r => !r.quiet).map(r => {
   const w = say(r, room.now, room), k = kindOf(r), s = r.kind === "session" && r.session, d = r.decision;
-  return { id: r.id, kind: r.kind, rank: RANKS[r.rank], since: new Date(r.since).toISOString(), who: w.who, question: w.q, ...(w.sub ? { about: w.sub } : {}), from: w.by || null, level: k.level, answered_in: k.answer,
+  return { id: r.id, kind: r.kind, rank: RANKS[r.rank], since: new Date(r.since).toISOString(), who: w.who, question: w.q, ...(w.sub ? { about: w.sub } : {}), from: w.by || null, with: r.with, ...(r.with === "coordinator" ? { up_at: new Date(r.since + UP_MS).toISOString() } : {}), level: k.level, answered_in: k.answer,
     facts: w.facts.map(([label, value]) => ({ label, value })), url: `/board/control-room?row=${r.id}`,
     ...(r.pr ? { pr: r.pr } : {}), ...(d ? { decision: d.id, version: d.version, asks: d.kind, answers: d.answers.map(a => a.label), ...(d.session ? { session: d.session } : {}) } : {}), ...(r.box ? { item: r.box.id || null, drafts: r.box.drafts.map(d => d.id) } : {}), ...(r.ask ? { item: r.ask.id } : {}), ...(r.n ? { posts: r.n } : {}), ...(r.alarm ? { alarm: r.alarm.key } : {}),
     ...(s ? { session: s.host || s.session, answers: s.answers, blocked: s.blocked } : {}) };

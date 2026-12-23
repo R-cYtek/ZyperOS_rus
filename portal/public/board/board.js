@@ -235,7 +235,7 @@
     head.querySelector(".fyt").prepend(res);
     row.classList.add("did"); row.open = false;
     head.focus({ preventScroll: true });
-    if (cnt) cnt.textContent = String(row.parentNode.querySelectorAll(".fy:not(.did)").length);
+    if (cnt) cnt.textContent = String(row.parentNode.querySelectorAll(":scope > .fy:not(.did)").length);
   }
   document.addEventListener("submit", async e => {
     const f = e.target, sub = e.submitter;
