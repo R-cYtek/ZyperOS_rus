@@ -410,6 +410,16 @@ describe("the owner's page", () => {
     expect(t).toContain("1 came without this site's cookie");
     expect(t).toContain("<b>Anonymous</b> · $10");
   });
+  it("has a link on To review, for the owner alone, with the names that wait", async () => {
+    const [me] = await signedIn("tarik", { github: "tarikbc", maint: true }), [maint] = await signedIn("m", { github: "other", maint: true });
+    const read = async cookie => (await call("/board/inbox", { cookie })).text();
+    expect(await read(me)).toContain('<a class="small" href="/board/inbox/tips">Tips</a>');
+    await show(1, { state: "asked", name: "Ana" });
+    const t = await read(me);
+    expect(t).toContain('<a class="btn pri" href="/board/inbox/tips">Tips · 1</a>');
+    expect(t).not.toContain("Nothing to review");
+    expect(await read(maint)).not.toContain("/board/inbox/tips");
+  });
   it("is his alone: not another maintainer's, not a visitor's", async () => {
     await show(1, { state: "asked", name: "Ana" });
     const [me] = await signedIn("tarik", { github: "tarikbc", maint: true }), [maint] = await signedIn("m", { github: "other", maint: true }), [fake] = await signedIn("x", { github: "tarikbc2" });
