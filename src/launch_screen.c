@@ -1749,7 +1749,7 @@ static void launch_on(app *a)
 			died = plat_resident_crashed() || (r == RES_DEAD && (plat_resident_started() ||
 			       !plat_resident_error()[0] || !strcmp(plat_resident_error(), "crash")));
 			start_failed = (died || r == RES_DEAD) && !plat_resident_started() &&
-			               !plat_run_power_pressed() && !plat_terminating();
+			               !plat_resident_stop_asked() && !plat_run_power_pressed() && !plat_terminating();
 			by_itself = died && plat_resident_started() && !plat_resident_stop_asked();
 			/* A game that stopped by itself with cheats on asks at its next
 			 * start whether to start without them */
