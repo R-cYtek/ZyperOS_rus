@@ -44,7 +44,7 @@ ja = 強
 it = Forte
 vi = Tối đa
 ko = 최대로
-ru = Полно
+ru = Сильно
 
 [rumble.note_off]
 note = Under Rumble's list of levels, for Off: the motor never runs in a game. A sentence.
