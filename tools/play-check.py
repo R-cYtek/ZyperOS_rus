@@ -25,6 +25,11 @@ own: keydown, and Pointer Events of pointerType "touch". What it holds:
   - touch_to_pad: a finger on A sets bit 8; a second on Left makes 0x0140;
     the first rolled onto B, B and Left; a finger on the d-pad's corner,
     the diagonal; and 0 once they lift
+  - touch_areas: 5 px beside A, under B and beside the d-pad is that
+    button; between B and A is both, and a thumb rolls from it onto each;
+    a thumb far left of the d-pad that comes back by the d-pad's own way
+    is Right; two thumbs; SELECT only from a touch that starts on it; and
+    touches the system takes away hold nothing
   - haptics: a press ticks once (navigator.vibrate, 15 ms), a roll onto
     another button and a d-pad corner once each; a lift, a held finger and
     a key do not
@@ -429,7 +434,12 @@ def apart(tab):
         for (let i = 0; i < parts.length; i++)
             for (let j = i + 1; j < parts.length; j++) {
                 const [s, r] = parts[i], [z, q] = parts[j];
-                if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) bad.push(s + ' meets ' + z);
+                if (!(r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom)) continue;
+                // B and A are round: their boxes may meet where they do not
+                const round = (x) => document.querySelector(x).classList.contains('round');
+                if (round(s) && round(z) && Math.hypot(r.left + r.width / 2 - q.left - q.width / 2,
+                        r.top + r.height / 2 - q.top - q.height / 2) >= (r.width + q.width) / 2) continue;
+                bad.push(s + ' meets ' + z);
             }
         return bad; })()""" % json.dumps(list(PARTS)))
 
@@ -534,13 +544,14 @@ def touch_to_pad(tab, rig, fixture, say):
         return out
 
     def onto_start():
-        # A thumb rolls within its group: from A onto START is A let go
+        # START takes only a touch that starts on it: a thumb that slides
+        # from A onto it holds A still, never START
         start = tab.center('#start')
         tab.touch('touchStart', {0: a[:2]})
         out = [(wait_for(lambda: rig.pad == A, PAD_WAIT), f'A again: {rig.pad:#06x}')]
         tab.touch('touchMove', {0: start[:2]})
         time.sleep(0.5)
-        out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'slid from A onto START, nothing held: {rig.pad:#06x}'))
+        out.append((rig.pad == A, f'slid from A onto START, still A and no START: {rig.pad:#06x}'))
         tab.touch('touchEnd', {})
         return out
 
@@ -554,6 +565,80 @@ def touch_to_pad(tab, rig, fixture, say):
         return out
 
     for block in (two_fingers, onto_start, corner):
+        on_one_link(tab, block, rig, lift)
+
+
+def touch_areas(tab, rig, fixture, say):
+    """A thumb that does not look where it lands: real touch points beside a
+    button, between two, a slide, two thumbs and a touch the system takes"""
+    a, b = tab.center('#a'), tab.center('#b')
+    dpad, select = tab.center('#dpad'), tab.center('#select')
+    w, h = tab.js('[innerWidth, innerHeight]')
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+
+    def lift():
+        lifted(tab)
+        wait_for(lambda: rig.pad == 0, PAD_WAIT)
+
+    def held(points, want, what, kind='touchStart'):
+        tab.touch(kind, points)
+        return (wait_for(lambda: rig.pad == want, PAD_WAIT), f'{what}: {rig.pad:#06x}')
+
+    def beside():
+        out = []
+        for at, want, what in (
+                ((min(w - 2, a[0] + a[2] / 2 + 5), a[1]), A, '5 px right of A is A'),
+                ((a[0], a[1] - a[3] / 2 - 5), A, '5 px over A is A'),
+                ((b[0], min(h - 2, b[1] + b[3] / 2 + 5)), B, '5 px under B is B'),
+                ((max(2, dpad[0] - dpad[2] / 2 - 5), dpad[1]), LEFT, "5 px left of the d-pad is Left"),
+                ((dpad[0], min(h - 2, dpad[1] + dpad[3] / 2 + 5)), DOWN, '5 px under the d-pad is Down')):
+            out.append(held({0: at}, want, what))
+            tab.touch('touchEnd', {})
+            out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'lifted, 0: {rig.pad:#06x}'))
+        return out
+
+    def between():
+        out = [held({0: mid}, A | B, 'between B and A is both, with one thumb')]
+        out.append(held({0: a[:2]}, A, 'rolled onto A, A', 'touchMove'))
+        out.append(held({0: mid}, A | B, 'and back between, both', 'touchMove'))
+        out.append(held({0: b[:2]}, B, 'and onto B, B', 'touchMove'))
+        tab.touch('touchEnd', {})
+        out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'lifted, 0: {rig.pad:#06x}'))
+        return out
+
+    def slide():
+        # Far out to the left, and back by the d-pad's own way: its middle
+        # came along with the thumb, so that is Right
+        x0 = max(4, dpad[0] - dpad[2] / 2 - 30)
+        out = [held({0: (x0, dpad[1] + 3)}, LEFT, 'far left of the d-pad is Left')]
+        out.append(held({0: (x0 + dpad[2] * 0.2, dpad[1] + 3)}, LEFT, 'a little back is still Left', 'touchMove'))
+        out.append(held({0: (x0 + dpad[2] * 0.62, dpad[1] + 3)}, RIGHT, "back by the d-pad's own way is Right", 'touchMove'))
+        tab.touch('touchEnd', {})
+        out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'lifted, 0: {rig.pad:#06x}'))
+        return out
+
+    def thumbs():
+        right = (dpad[0] + dpad[2] / 3, dpad[1])
+        out = [held({0: right}, RIGHT, 'a thumb on Right')]
+        out.append(held({0: right, 1: mid}, RIGHT | A | B, 'and the other between B and A: Right, B and A'))
+        # SELECT takes only a touch that starts on it
+        out.append(held({0: select[:2], 1: mid}, RIGHT | A | B, "the d-pad's thumb slid onto SELECT is no SELECT", 'touchMove'))
+        tab.touch('touchEnd', {})
+        out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'lifted, 0: {rig.pad:#06x}'))
+        out.append(held({0: select[:2]}, SELECT, 'a touch that starts on SELECT is SELECT'))
+        out.append(held({0: dpad[:2]}, SELECT, 'and stays it wherever it slides', 'touchMove'))
+        tab.touch('touchEnd', {})
+        out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'lifted, 0: {rig.pad:#06x}'))
+        return out
+
+    def taken():
+        # A call, a swipe from the screen's edge: the system takes the touch
+        out = [held({0: a[:2], 1: (dpad[0], dpad[1] - dpad[3] / 3)}, A | UP, 'A and Up held')]
+        tab.touch('touchCancel', {})
+        out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'the touches taken away, nothing held: {rig.pad:#06x}'))
+        return out
+
+    for block in (beside, between, slide, thumbs, taken):
         on_one_link(tab, block, rig, lift)
 
 
@@ -1370,6 +1455,7 @@ def main():
             run('no_pin_asked', no_pin_asked, tab, rig, fixture, say)
             run('keyboard_to_pad', keyboard_to_pad, tab, rig, fixture, say)
             run('touch_to_pad', touch_to_pad, tab, rig, fixture, say)
+            run('touch_areas', touch_areas, tab, rig, fixture, say)
             run('haptics', haptics, tab, rig, fixture, say)
             run('status_and_buttons', status_and_buttons, tab, rig, fixture, say)
             run('picture_size', picture_size, tab, rig, fixture, say)

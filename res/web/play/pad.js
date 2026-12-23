@@ -38,6 +38,10 @@
 	/* The d-pad at its widest, and a round button, in CSS px: past these a
 	 * larger phone gives room, not a larger pad */
 	const DPAD_MAX = 236, ROUND_MAX = 112;
+	/* With Picture off the round buttons may be this much larger */
+	const ROUND_OFF = 1.2;
+	/* The least between B's and A's edges */
+	const ROUND_GAP = 12;
 	/* On its side, each side of the picture keeps 3.6 thumbs for the pad (a
 	 * thumb: 13% of the height, 48 to 76 px), no less than 170 px and no
 	 * more than 240, or 28% of the width if that is less; the picture has
@@ -99,7 +103,14 @@
 		const px = o.picture || { w: 256, h: 240 }, dpr = o.dpr || 1;
 		const has = o.has === undefined ? NES : o.has;
 		const more = MORE.filter((id) => has & BIT[id]);
-		let D, R, cy, lx, rx, room;
+		let D, R, cy, lx, rx, room, dx, dy;
+		const grow = o.padonly ? ROUND_OFF : 1;
+		/* B and A on the thumb's arc: A up and out, B down and in, as far
+		 * apart sideways as their half lets them and never touching */
+		const arc = () => {
+			dx = Math.max(0, Math.min(room / 2 - R, R * 0.9));
+			dy = Math.max(R * 0.88, Math.sqrt(Math.max(0, (2 * R + ROUND_GAP) * (2 * R + ROUND_GAP) - 4 * dx * dx)) / 2);
+		};
 		/* The row of a game's other buttons, its right end at x, at y: its height */
 		const row = (x, y) => {
 			L.more = more.map((id, i) => ({ id, bit: BIT[id], x: x - (more.length - i) * (MORE_D + MORE_GAP) + MORE_GAP,
@@ -110,9 +121,12 @@
 		if (!side) {
 			const bar = BAR[0] + (o.under || 0), pill = PILL[0], half = (W - 2 * gut) / 2;
 			D = Math.min(half - 4, DPAD_MAX);
-			R = Math.min(half * 0.58, ROUND_MAX) / 2;
+			R = Math.min(half * 0.58, ROUND_MAX) * grow / 2;
+			room = half;
+			arc();
 			/* What the pad needs under the picture; the picture gives way */
-			const need = Math.max(D, R * 3.8) + 20 + (more.length ? MORE_D + MORE_GAP : 0);
+			const own = Math.max(D, 2 * (dy + R)) + 20;
+			const need = own + (more.length ? MORE_D + MORE_GAP : 0);
 			const most = Math.max(0, H - bar - 8 - pill - need - 12);
 			const s = o.padonly ? 0 : fit(W - 2 * gut, most, px.w, px.h, dpr);
 			const pw = px.w * s, ph = px.h * s;
@@ -124,11 +138,9 @@
 			L.start = { x: W / 2 + 8, y: py, w: PILL_W, h: pill };
 			const top = py + pill + row(W - gut, py + pill), bottom = H - 12;
 			/* Low, where the thumbs rest: its middle 42% up its room */
-			const own = Math.max(D, R * 3.8) + 20;
 			cy = Math.max(bottom - Math.max(own / 2, (bottom - top) * 0.42), top + own / 2 - 10);
 			lx = gut + half / 2;
 			rx = W - gut - half / 2;
-			room = half;
 			L.top = top;
 		} else {
 			const bar = BAR[1], pill = PILL[1];
@@ -142,18 +154,17 @@
 			L.view = { x: gut + least, y: 8, w: vw, h: vh };
 			L.pic = { x: (W - pw) / 2, y: (H - ph) / 2, w: pw, h: ph };
 			D = Math.max(Math.min(room - 6, DPAD_MIN), Math.min(room - 12, H * 0.52, DPAD_MAX));
-			R = Math.min(room * 0.56, H * 0.3, ROUND_MAX) / 2;
+			R = Math.min(room * 0.56, H * 0.3, ROUND_MAX) * grow / 2;
+			arc();
 			lx = gut + room / 2;
 			rx = W - gut - room / 2;
-			cy = Math.min(H * 0.6, H - 10 - Math.max(D / 2, R * 1.9));
+			cy = Math.min(H * 0.6, H - 10 - Math.max(D / 2, dy + R));
 			L.select = { x: lx - PILL_W / 2, y: bar + 2, w: PILL_W, h: pill };
 			L.start = { x: rx - PILL_W / 2, y: bar + 2, w: PILL_W, h: pill };
 			L.top = bar + pill + 4;
 			L.top += row(W - gut, L.top);
-			cy = Math.max(cy, Math.min(L.top + Math.max(D / 2, R * 1.9), H - 10 - Math.max(D / 2, R * 1.9)));
+			cy = Math.max(cy, Math.min(L.top + Math.max(D / 2, dy + R), H - 10 - Math.max(D / 2, dy + R)));
 		}
-		/* B and A on the thumb's arc: A up and out, B down and in */
-		const dx = Math.min(room / 2 - R, R * 0.9), dy = R * 0.88;
 		L.dpad = { cx: lx, cy, d: D };
 		L.a = { cx: rx + dx, cy: cy - dy, r: R };
 		L.b = { cx: rx - dx, cy: cy + dy, r: R };

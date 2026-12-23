@@ -4,7 +4,9 @@
  * src/p2d/main.c). Player 2 on the NES; the handheld says which player.
  *
  * No framework and no build step, as the File Transfer page (res/web/app.js):
- * the handheld serves this file exactly as it is written.
+ * the handheld serves this file exactly as it is written. pad.js, loaded
+ * before it, has where the pad's parts are and which buttons a finger holds,
+ * as plain functions; this file draws what they say and sends the mask.
  *
  * One WebSocket, /p2ws. From the handheld, a frame as a binary message
  * (src/p2d/codec.h: 'F', the flags, the size, the frame's number, a palette
@@ -111,35 +113,6 @@ let pictureOn = true;
 
 const drawing = () => pictureOn && !document.hidden;
 
-/* The room the picture may take. On its side (the pad's group then laid out
- * in the game's own grid: display: contents), the view's box, which the grid
- * gives the whole height. Upright, the view's width, and the height from its
- * top down to what the pad's rows need: the picture right under the bar, the
- * pad in the rest. */
-function room() {
-	const v = view.getBoundingClientRect();
-	if (getComputedStyle(pad).display === 'contents') return [v.width, v.height];
-	const ps = getComputedStyle(pad), gs = getComputedStyle(game);
-	const rows = ps.gridTemplateRows.split(' ').map(parseFloat).filter((n) => n > 0);
-	const need = rows.reduce((a, n) => a + n, 0) + (parseFloat(ps.rowGap) || 0) * Math.max(0, rows.length - 1);
-	const bottom = game.getBoundingClientRect().bottom - (parseFloat(gs.paddingBottom) || 0);
-	return [v.width, bottom - (parseFloat(gs.rowGap) || 0) - need - v.top];
-}
-
-/* The picture as large as its room takes it: whole device pixels, so every
- * NES pixel is the same square, unless that leaves it under 85% of the room;
- * then the room itself, still drawn as pixels (play.css) */
-function fit() {
-	const [w, h] = room();
-	if (w <= 0 || h <= 0) return;
-	const dpr = window.devicePixelRatio || 1;
-	const exact = Math.min(w / canvas.width, h / canvas.height);
-	const whole = Math.floor(exact * dpr) / dpr;
-	const s = whole >= exact * 0.85 ? whole : exact;
-	canvas.style.width = canvas.width * s + 'px';
-	canvas.style.height = canvas.height * s + 'px';
-}
-
 /* Raw deflate, as the codec writes it */
 async function inflate(bytes) {
 	const out = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
@@ -152,7 +125,7 @@ function paint() {
 		canvas.height = ih;
 		image = ctx.createImageData(iw, ih);
 		words32 = new Uint32Array(image.data.buffer);
-		fit();
+		place();
 	}
 	for (let i = 0; i < idx.length; i++) words32[i] = pal[idx[i]];
 	ctx.putImageData(image, 0, 0);
@@ -230,30 +203,27 @@ async function take(sock, b, n) {
 /* ---- the pad ------------------------------------------------------------ */
 
 /* Every RetroPad button the page can draw: its libretro bit (the mask's, the
- * one p2d puts in the share), where it sits, its label, and its keys by
- * KeyboardEvent.key, so Z is the key printed Z on any layout. `dpad` is an
- * arm of the d-pad; `face` the round buttons right of the picture, left to
- * right in this order, the shoulders among them for now; `mid` the pills
- * after them, each in the grid area play.css gives its id. A game draws,
- * reads and sends only the buttons in its mask (`has`): the NES's until the
- * status names others. A new system's buttons are its mask from p2d, and a
- * row here for any button not in the table yet (with a place in play.css
- * when it needs one). */
+ * one p2d puts in the share), its label, and its keys by KeyboardEvent.key,
+ * so Z is the key printed Z on any layout. `dpad` is an arm of the d-pad;
+ * `face` B and A, the right half's; `more` a game's other round buttons, in
+ * a row over them; `mid` the pills. A game draws, reads and sends only the
+ * buttons in its mask (`has`): the NES's until the status names others.
+ * Where each is, and which a finger holds, is pad.js's. */
 const PAD = [
 	{ bit: 4, dir: 'up', place: 'dpad', keys: ['arrowup'] },
 	{ bit: 5, dir: 'down', place: 'dpad', keys: ['arrowdown'] },
 	{ bit: 6, dir: 'left', place: 'dpad', keys: ['arrowleft'] },
 	{ bit: 7, dir: 'right', place: 'dpad', keys: ['arrowright'] },
-	{ bit: 10, id: 'l', label: 'L', place: 'face', keys: ['q'] },
-	{ bit: 1, id: 'y', label: 'Y', place: 'face', keys: ['a'] },
+	{ bit: 10, id: 'l', label: 'L', place: 'more', keys: ['q'] },
+	{ bit: 1, id: 'y', label: 'Y', place: 'more', keys: ['a'] },
 	{ bit: 0, id: 'b', label: 'B', place: 'face', keys: ['z'] },
-	{ bit: 9, id: 'x', label: 'X', place: 'face', keys: ['s'] },
+	{ bit: 9, id: 'x', label: 'X', place: 'more', keys: ['s'] },
 	{ bit: 8, id: 'a', label: 'A', place: 'face', keys: ['x'] },
-	{ bit: 11, id: 'r', label: 'R', place: 'face', keys: ['w'] },
+	{ bit: 11, id: 'r', label: 'R', place: 'more', keys: ['w'] },
 	{ bit: 2, id: 'select', label: 'SELECT', place: 'mid', keys: ['shift'], cap: t('play.key.shift') },
 	{ bit: 3, id: 'start', label: 'START', place: 'mid', keys: ['enter'], cap: t('play.key.enter') },
 ];
-const NES = 0x01fd;             /* B SELECT START UP DOWN LEFT RIGHT A */
+const NES = P2PAD.NES;          /* B SELECT START UP DOWN LEFT RIGHT A */
 const ALL = PAD.reduce((m, b) => m | 1 << b.bit, 0);
 const ARM = {};                 /* a d-pad direction: its bit */
 const BY_KEY = {};              /* a key's name: its button's bit */
@@ -261,55 +231,160 @@ for (const b of PAD) {
 	if (b.dir) ARM[b.dir] = 1 << b.bit;
 	for (const k of b.keys) BY_KEY[k] = 1 << b.bit;
 }
-const DPAD = ARM.up | ARM.down | ARM.left | ARM.right;
-/* The d-pad's eight directions by where the finger is from its middle, an
- * eighth of the circle each, from the right going clockwise */
-const DIRS = [ARM.right, ARM.right | ARM.down, ARM.down, ARM.down | ARM.left,
-	ARM.left, ARM.left | ARM.up, ARM.up, ARM.up | ARM.right];
+const DPAD = P2PAD.DPAD, AB = P2PAD.AB;
 
+/* How the d-pad's drawing goes with a thumb that drags it; the buttons are
+ * the same in each, at the touch (pad.js), and only the drawing differs:
+ *   well    the well stays; the cross leans to the held arm and slides a
+ *           little way toward the thumb
+ *   travel  the well and the cross glide after the thumb, and lean
+ *   rigid   the well and the cross sit under the thumb at once
+ * Reduce Motion: none of them moves, and the held arm and its light say it. */
+const DRAG = 'well';
+/* The cross leans this far to a held arm, slides this part of its width in
+ * its well, and in `travel` its drawing stays this part of its width from
+ * the screen's edges, the picture and the other half */
+const LEAN_DEG = 10, SLIDE = 0.07, NUDGE = 0.02, KEEP = 0.58;
+const still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+let L = null;                   /* where everything is now (pad.js's layout) */
 let arms = [];                  /* the d-pad's arms (play) */
 let buttons = [];               /* the buttons that are not the d-pad (play) */
-const fingers = new Map();      /* pointerId: { place, bits } */
 const keys = new Map();         /* KeyboardEvent.code: bit */
 let has = 0;                    /* the buttons this game has */
 let mask = 0;                   /* the ones held, always within has */
 let ws = null;
 let retry = 0;                  /* the next try's timer */
+/* Every finger down and what it holds (pad.js) */
+const fingers = P2PAD.pad(() => L, () => has);
 
 function sendPad() {
 	if (ws && ws.readyState === WebSocket.OPEN) ws.send(Uint8Array.of(0x50, mask & 255, mask >> 8));
 }
 
-/* The mask from every finger and key; sent at once when it changes. What
- * it lights on the pad is the same for a key as for a finger. */
-function update() {
-	let m = 0;
-	for (const f of fingers.values()) m |= f.bits;
-	for (const bit of keys.values()) m |= bit;
-	m &= has;
-	if (m === mask) return;
-	mask = m;
+/* The screen's safe area, from the padding play.css gives #safe */
+function safeArea() {
+	const s = getComputedStyle($('safe'));
+	return { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0,
+		bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 };
+}
+
+function box(e, x, y, w, h) {
+	e.style.left = x + 'px';
+	e.style.top = y + 'px';
+	e.style.width = w + 'px';
+	e.style.height = h + 'px';
+}
+
+/* Every part where pad.js's layout has it, for the screen as it is now: at
+ * the start, and when the screen turns or changes size, the game's buttons
+ * or its picture's size change, or Picture off is switched */
+function place() {
+	const g = game.getBoundingClientRect();
+	if (g.width <= 0 || g.height <= 0) return;
+	const o = { padonly: !pictureOn, inset: safeArea(), dpr: window.devicePixelRatio || 1,
+		picture: { w: canvas.width, h: canvas.height }, has };
+	const line = $('keys'), shown = getComputedStyle(line).display !== 'none';
+	L = P2PAD.layout(g.width, g.height, o);
+	game.classList.toggle('side', L.side);
+	if (shown && !L.side) {
+		/* A computer's keys in a line under the bar: its height first, then
+		 * everything under it */
+		box(line, L.bar.x + L.gut, L.bar.y + L.bar.h, L.bar.w - 2 * L.gut, 0);
+		line.style.height = '';
+		o.under = line.offsetHeight;
+		L = P2PAD.layout(g.width, g.height, o);
+		line.style.top = L.bar.y + L.bar.h - o.under + 'px';
+	} else if (shown) {
+		box(line, L.select.x, L.select.y + L.select.h + 8, L.room, 0);
+		line.style.height = '';
+	}
+	document.documentElement.style.setProperty('--gut', L.gut + 'px');
+	box(document.querySelector('.bar'), L.bar.x, L.bar.y, L.bar.w, L.bar.h);
+	box(view, L.view.x, L.view.y, L.view.w, Math.max(L.view.h, L.pic.h));
+	canvas.style.width = L.pic.w + 'px';
+	canvas.style.height = L.pic.h + 'px';
+	const d = L.dpad, wide = d.d * 1.16, glow = Math.min(d.d * 1.62, L.room * 2);
+	box(dpad, d.cx - d.d / 2, d.cy - d.d / 2, d.d, d.d);
+	box($('well'), d.cx - wide / 2, d.cy - wide / 2, wide, wide);
+	box($('beam'), d.cx - glow / 2, d.cy - glow / 2, glow, glow);
+	const len = Math.hypot(L.a.cx - L.b.cx, L.a.cy - L.b.cy), thick = L.a.r * 2 + 14;
+	box($('bridge'), (L.a.cx + L.b.cx) / 2 - (len + thick) / 2, (L.a.cy + L.b.cy) / 2 - thick / 2, len + thick, thick);
+	$('bridge').style.transform = 'rotate(' + Math.atan2(L.a.cy - L.b.cy, L.a.cx - L.b.cx) + 'rad)';
+	pad.style.setProperty('--halo', Math.round(L.a.r * 0.42) + 'px');
+	pad.dataset.drag = DRAG;
+	for (const e of buttons) {
+		const id = e.id;
+		if (id === 'a' || id === 'b') {
+			box(e, L[id].cx - L[id].r, L[id].cy - L[id].r, 2 * L[id].r, 2 * L[id].r);
+			e.style.fontSize = Math.round(L[id].r * 0.66) + 'px';
+		} else if (id === 'select' || id === 'start') {
+			box(e, L[id].x, L[id].y, L[id].w, L[id].h);
+		} else {
+			const m = L.more.find((x) => x.id === id);
+			if (m) {
+				box(e, m.x, m.y, m.w, m.h);
+				e.style.fontSize = Math.round(m.w * 0.4) + 'px';
+			}
+		}
+	}
+	light();
+}
+
+/* What is held, on the pad: the same for a key as for a finger. A held
+ * direction lights its arm and a wide beam behind the d-pad, B and A a ring
+ * around them and, together, the bar that joins them; and the d-pad's
+ * drawing goes with the thumb on it (DRAG). */
+function light() {
 	for (const k of buttons) k.classList.toggle('on', (mask & 1 << k.dataset.bit) !== 0);
 	for (const g of arms) g.classList.toggle('on', (mask & ARM[g.dataset.dir]) !== 0);
-	sendPad();
-}
-
-function direction(x, y) {
-	const r = dpad.getBoundingClientRect();
-	const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
-	if (Math.hypot(dx, dy) < r.width * 0.12) return 0;
-	return DIRS[Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) & 7];
-}
-
-/* The button of `place` under a finger: a thumb rolls from B to A, never
- * from A onto START */
-function under(x, y, place) {
-	for (const k of buttons) {
-		if (k.hidden || k.dataset.place !== place) continue;
-		const r = k.getBoundingClientRect();
-		if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return 1 << k.dataset.bit;
+	$('bridge').classList.toggle('on', (mask & AB) === AB);
+	const well = $('well'), beam = $('beam'), dir = mask & DPAD;
+	const vx = (dir & ARM.right ? 1 : 0) - (dir & ARM.left ? 1 : 0), vy = (dir & ARM.down ? 1 : 0) - (dir & ARM.up ? 1 : 0);
+	beam.classList.toggle('on', dir !== 0);
+	if (dir) {
+		const from = Math.atan2(vy, vx) * 180 / Math.PI + 90 - 32;
+		beam.style.background = 'conic-gradient(from ' + from + 'deg, rgba(var(--accent-rgb), 0.5) 0 64deg, transparent 64deg)';
 	}
-	return 0;
+	/* The d-pad's middle for the thumb on it, from where it is drawn */
+	let c = null;
+	for (const f of fingers.fingers.values()) if (f.place === 'dpad') c = f.c;
+	for (const e of [dpad, well, beam]) e.classList.toggle('held', c !== null);
+	if (!L) return;
+	const D = L.dpad.d;
+	let ox = c ? c.x - L.dpad.cx : 0, oy = c ? c.y - L.dpad.cy : 0;
+	const lean = still.matches ? '' : ' perspective(' + Math.round(D * 3) + 'px) rotateX(' + -vy * LEAN_DEG + 'deg) rotateY(' + vx * LEAN_DEG + 'deg)';
+	let body = '', cross = '';
+	if (DRAG === 'rigid') {
+		body = cross = c ? 'translate(' + ox + 'px, ' + oy + 'px)' : '';
+	} else if (still.matches) {
+		body = cross = '';
+	} else if (DRAG === 'well') {
+		const far = Math.hypot(ox, oy), k = far ? D * SLIDE * Math.tanh(far / (D * 0.5)) / far : 0;
+		cross = 'translate(' + (ox * k + vx * D * NUDGE) + 'px, ' + (oy * k + vy * D * NUDGE) + 'px)' + lean;
+	} else {
+		const r = D * KEEP;
+		const x0 = r - L.dpad.cx, x1 = (L.side && L.pic.w ? L.pic.x : L.mid) - r - L.dpad.cx;
+		const y0 = L.top + r - L.dpad.cy, y1 = L.h - r - L.dpad.cy;
+		ox = x0 < x1 ? Math.max(x0, Math.min(ox, x1)) : 0;
+		oy = y0 < y1 ? Math.max(y0, Math.min(oy, y1)) : 0;
+		body = 'translate(' + ox + 'px, ' + oy + 'px)';
+		cross = body + lean;
+	}
+	dpad.style.transform = cross;
+	well.style.transform = beam.style.transform = body;
+}
+
+/* The mask from every finger and key; sent at once when it changes */
+function update() {
+	let m = fingers.mask();
+	for (const bit of keys.values()) m |= bit;
+	m &= has;
+	if (m !== mask) {
+		mask = m;
+		sendPad();
+	}
+	light();
 }
 
 /* A tick under the finger as a button goes down, a direction on the d-pad
@@ -327,17 +402,28 @@ function buzz() {
 	if (navigator.vibrate) navigator.vibrate(BUZZ_MS);
 }
 
-/* A finger is the d-pad's from where it lands to where it lifts, wherever it
- * slides; one that lands on a button holds whichever button of its group it
- * is on */
-function move(e) {
-	const f = fingers.get(e.pointerId);
-	const bits = f.place === 'dpad' ? direction(e.clientX, e.clientY) : under(e.clientX, e.clientY, f.place);
-	if (bits === f.bits) return;
-	const pressed = bits & ~f.bits;
-	f.bits = bits;
+/* A point of the screen in the page's own pixels, which pad.js reads */
+function point(e) {
+	const g = game.getBoundingClientRect();
+	return { x: e.clientX - g.left, y: e.clientY - g.top };
+}
+
+/* A finger lands: what it holds is pad.js's, from here to its lift */
+function down(e) {
+	const f = fingers.down(e.pointerId, point(e));
 	update();
-	if ((pressed & has) && e.pointerType !== 'mouse') buzz();
+	if ((f.bits & has) && e.pointerType !== 'mouse') buzz();
+}
+
+/* And slides: a tick for each button that goes down under it */
+function move(e) {
+	const f = fingers.fingers.get(e.pointerId);
+	if (!f) return;
+	const was = f.bits;
+	fingers.move(e.pointerId, point(e));
+	if (f.bits === was && f.place !== 'dpad') return;
+	update();
+	if ((f.bits & ~was & has) && e.pointerType !== 'mouse') buzz();
 }
 
 /* The game's buttons: drawn, in the keys line, and the only ones read or
@@ -345,6 +431,8 @@ function move(e) {
 function setButtons(m) {
 	has = m & ALL;
 	dpad.hidden = !(has & DPAD);
+	$('well').hidden = $('beam').hidden = dpad.hidden;
+	$('bridge').hidden = (has & AB) !== AB;
 	for (const g of arms) g.toggleAttribute('hidden', !(has & ARM[g.dataset.dir]));
 	for (const e of buttons) e.hidden = !(has & 1 << e.dataset.bit);
 	const line = [];
@@ -357,8 +445,8 @@ function setButtons(m) {
 		item.append(kbd, ' ' + what);
 		return item;
 	}));
+	place();
 	update();
-	fit();
 }
 
 /* A page that is not looked at holds nothing: the keys' lifts go to
@@ -443,7 +531,7 @@ function gateDown() {
 	if (gate.hidden) return;
 	gate.hidden = true;
 	game.hidden = false;
-	fit();
+	place();
 }
 
 /* Digits from a key, a paste or a phone's one-time code, laid into the boxes
@@ -616,43 +704,46 @@ function back(e) {
 function play() {
 	arms = [...dpad.querySelectorAll('[data-dir]')];
 	/* The buttons that are not the d-pad, each made once and shown while the
-	 * game has it: the face group's in #face, SELECT and START after it */
+	 * game has it. Only what is drawn: a touch is read from where it is on
+	 * the page (pad.js), never from which of these it is on. */
 	buttons = PAD.filter((b) => b.place !== 'dpad').map((b) => {
-		const e = document.createElement('button');
-		e.type = 'button';
-		e.tabIndex = -1;
+		const e = document.createElement('div');
 		e.id = b.id;
 		e.dataset.bit = b.bit;
 		e.dataset.place = b.place;
-		e.className = 'key ctl ' + (b.place === 'face' ? 'round' : 'pill');
-		if (b.place === 'face') {
-			e.textContent = b.label;
-			$('face').append(e);
-		} else {
+		e.setAttribute('role', 'img');
+		e.setAttribute('aria-label', b.label);
+		e.className = 'key ctl ' + (b.place === 'mid' ? 'pill' : 'round');
+		if (b.place === 'mid') {
 			const label = document.createElement('span');
 			label.textContent = b.label;
 			e.append(label);
-			pad.append(e);
+		} else {
+			e.textContent = b.label;
 		}
+		pad.append(e);
 		return e;
 	});
 
-	const ro = new ResizeObserver(fit);
-	for (const e of [game, view, document.querySelector('.bar')]) ro.observe(e);
+	new ResizeObserver(place).observe(game);
+	window.addEventListener('resize', place);
+	if (still.addEventListener) still.addEventListener('change', light);
 
-	for (const c of document.querySelectorAll('.ctl')) {
-		c.addEventListener('pointerdown', (e) => {
-			e.preventDefault();
-			/* Its moves and its lift come here even off the page */
-			try { c.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ }
-			fingers.set(e.pointerId, { place: c === dpad ? 'dpad' : c.dataset.place, bits: 0 });
-			move(e);
-		});
-	}
-	document.addEventListener('pointermove', (e) => { if (fingers.has(e.pointerId)) move(e); });
-	const lift = (e) => { if (fingers.delete(e.pointerId)) update(); };
+	/* Every touch on the page is the pad's, but one on Picture off. Its
+	 * moves and its lift come here even off the page, and a finger the
+	 * system takes away (a call, a swipe from the screen's edge) is let go
+	 * as a lift is. */
+	game.addEventListener('pointerdown', (e) => {
+		if (e.target.closest && e.target.closest('label, input')) return;
+		e.preventDefault();
+		try { game.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ }
+		down(e);
+	});
+	document.addEventListener('pointermove', move);
+	const lift = (e) => { if (fingers.up(e.pointerId)) update(); };
 	document.addEventListener('pointerup', lift);
 	document.addEventListener('pointercancel', lift);
+	game.addEventListener('lostpointercapture', lift);
 	game.addEventListener('contextmenu', (e) => e.preventDefault());
 
 	document.addEventListener('keydown', (e) => {
@@ -690,6 +781,7 @@ function play() {
 	$('picoff').addEventListener('change', (e) => {
 		pictureOn = !e.target.checked;
 		game.classList.toggle('padonly', !pictureOn);
+		place();
 		resume();
 	});
 
@@ -709,7 +801,7 @@ function play() {
  * touch-action: none on every element (play.css), which Safari keeps for a
  * double tap and a pinch both; and here, cancelled: Safari's own gesture
  * events, a second tap within a double tap's time, and two fingers that
- * move outside the pad. A tap on Picture off is never cancelled, or a quick
+ * move with one of them over the pad (on the bar or the picture). A tap on Picture off is never cancelled, or a quick
  * second one would not switch it. And a zoom that comes anyway is undone
  * where the limits hold (the sign-in sheet; Chrome): they are put again,
  * which brings the page back to 1. Before the browser check below, so the
@@ -730,7 +822,7 @@ function noZoom() {
 		tapped = e.timeStamp;
 	}, opts);
 	document.addEventListener('touchmove', (e) => {
-		if (e.touches.length > 1 && !(e.target.closest && e.target.closest('.ctl'))) stop(e);
+		if (e.touches.length > 1 && ![...e.touches].every((f) => L && f.clientY >= L.top)) stop(e);
 	}, opts);
 	const meta = document.querySelector('meta[name="viewport"]');
 	const vv = window.visualViewport;

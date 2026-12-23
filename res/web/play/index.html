@@ -19,30 +19,37 @@
 </head>
 <body>
 
-<!-- The game: the status and Picture off, the picture, and the pad, laid
-     out by play.css for a phone held upright (the picture under the bar,
-     the pad in the rest) or on its side (the picture the whole height, the
-     pad's halves either side). -->
+<!-- The game: the status and Picture off, the picture, and the pad. Where
+     each part is comes from pad.js's layout, which play.js puts on them: a
+     phone held upright has the picture under the bar and the pad low in the
+     rest; on its side the picture has the height and the pad's halves are
+     either side. -->
 <main id="game" class="game" data-state="connecting">
   <header class="bar">
     <p class="state"><i aria-hidden="true"></i><span id="state" role="status"></span></p>
-    <!-- A computer's keys for the game's buttons (play.js), where there is
-         a mouse to say there is a keyboard -->
-    <p id="keys" class="keys"></p>
     <label class="switch"><input id="picoff" type="checkbox"><i aria-hidden="true"></i><span data-t="play.picture_off"></span></label>
   </header>
+  <!-- A computer's keys for the game's buttons (play.js), where there is a
+       mouse to say there is a keyboard -->
+  <p id="keys" class="keys"></p>
   <div id="view" class="view"><canvas id="screen" width="256" height="240"></canvas></div>
-  <!-- The pad: the d-pad here, and the game's other buttons, which play.js
-       draws from its table of them (B and A in the face group, SELECT and
-       START after it). Fingers are followed by Pointer Events, so a thumb
-       can roll from B to A, and the d-pad reads its direction from where on
-       it the finger is, the diagonals too. -->
+  <!-- The pad. A touch is not asked to hit a drawing (pad.js): the left
+       half steers, the right half is B and A, the nearest one, and between
+       the two is both; the d-pad's middle comes along with a thumb that
+       drifts. So these are only what is drawn: the d-pad in its well with
+       the light of its direction behind it, B and A on the bar that joins
+       them, and the game's other buttons, which play.js makes from its
+       table (SELECT and START; Y, X, L and R for a game that has them). -->
   <div id="pad" class="pad">
+    <i id="well" class="well" aria-hidden="true"></i>
+    <i id="beam" class="beam" aria-hidden="true"></i>
+    <i id="bridge" class="bridge" aria-hidden="true"></i>
     <div id="dpad" class="dpad ctl" role="img" data-t-aria="play.dpad">
       <i data-dir="up"></i><i data-dir="left"></i><i class="hub"></i><i data-dir="right"></i><i data-dir="down"></i>
     </div>
-    <div id="face" class="ab"></div>
   </div>
+  <!-- The screen's safe area, read by play.js from this one's padding -->
+  <i id="safe" class="safe" aria-hidden="true"></i>
 </main>
 
 <!-- The PIN, on the Wi-Fi network the handheld has joined, where anyone on
@@ -77,6 +84,7 @@
 </section>
 
 <script src="/i18n.js"></script>
+<script src="pad.js"></script>
 <script src="play.js"></script>
 </body>
 </html>

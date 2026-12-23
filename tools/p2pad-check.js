@@ -253,6 +253,8 @@ function run(W, H, inset) {
 		p.down(2, { x: P.dpad.cx, y: P.dpad.cy - P.dpad.d / 3 });
 		expect(tag + ' Picture off, beside A and Up', p.mask(), BIT.a | BIT.up);
 		expect(tag + ' Picture off keeps a thumb\'s buttons', 0, () => 2 * P.a.r >= 48 && P.dpad.d / 3 >= 48);
+		expect(tag + ' Picture off: B and A are larger, and apart', 0, () => P.a.r > L.a.r && Math.hypot(P.a.cx - P.b.cx, P.a.cy - P.b.cy) >= 2 * P.a.r + 4
+			&& P.a.cy - P.a.r >= P.top && P.b.cy + P.b.r <= bottom && P.a.cx + P.a.r <= right && P.b.cx - P.b.r >= P.mid);
 	}
 }
 

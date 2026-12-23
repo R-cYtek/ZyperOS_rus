@@ -28,12 +28,13 @@
  * takes it (play.js's fit) and drawn as pixels. Every control is 48 CSS px
  * or more each way, a thumb's.
  *
- * Two layouts: a phone held upright has the picture right under the bar and
- * the pad in the rest, the d-pad left and B and A right, SELECT and START
- * under them; on its side, and on a computer, the picture takes the whole
- * height between the pad's halves: the status, a computer's keys, the d-pad
- * and SELECT left of it, Picture off, B, A and START right. Picture off drops
- * the picture and the pad grows into the room.
+ * Where each part is comes from pad.js's layout, which play.js puts on it
+ * as left, top, width and height: a phone held upright has the picture right
+ * under the bar, SELECT and START under it and the pad low in the rest; on
+ * its side, and on a computer, the picture has the height between the pad's
+ * halves. This file is what the parts look like: raised keys in wells
+ * (DESIGN.md 11.43), and a held button's light larger than the thumb over
+ * it, so the eye sees it at its edge while it looks at the game.
  */
 @font-face {
 	font-family: "ZyperOS";
@@ -225,22 +226,11 @@
 /* /generated:tokens */
 
 :root {
-	--gut: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
-	/* The pad's unit, the side of each of the d-pad's nine squares: a touch
-	 * target's 48 at the least, more as the screen allows. Held upright, the
-	 * d-pad (3 units) and B and A (3.05) are halves of the width either side
-	 * of the grid's gap, so the unit is no more than the width fits. */
-	--fit: calc((100vw - 2 * var(--gut) - 12px) / 6.1);
-	--k: clamp(48px, min(13vmin, var(--fit)), 76px);
+	--gut: 16px;
 	/* Corners: every radius under a pill's is DESIGN.md 6's times this, so
 	 * theme.css's 0 squares them (Square, DESIGN.md 3.5); a pill stays a
 	 * pill and a circle a circle */
 	--corner: 1;
-}
-/* The narrowest phones (320): a little less round the edges, so the halves
- * still fit at 48 */
-@media (max-width: 340px) {
-	:root { --gut: 8px; }
 }
 
 * { box-sizing: border-box; }
@@ -282,39 +272,48 @@ button {
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 
-/* ---- the game, held upright --------------------------------------------- */
+/* ---- the game ------------------------------------------------------------ */
 
+/* The whole screen, and every part in it where play.js puts it */
 .game {
-	height: 100vh;
-	height: 100dvh;
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	grid-template-rows: auto auto minmax(0, 1fr);
-	grid-template-areas: "bar" "view" "pad";
-	row-gap: 12px;
-	padding: env(safe-area-inset-top) var(--gut) max(16px, env(safe-area-inset-bottom));
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
 	touch-action: none;
 }
+/* On its side the picture keeps 8 px over and under it (pad.js's layout) */
+.game.side { padding: 8px 0; }
+.game > *, .pad > * { position: absolute; }
+.pad { inset: 0; }
 
-/* The status, and Picture off. On a computer the keys go between them, or
- * under them where the bar is too narrow for all three. */
+/* The screen's safe area, for play.js to read: never seen */
+.safe {
+	position: fixed;
+	left: 0;
+	top: 0;
+	visibility: hidden;
+	pointer-events: none;
+	padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* The status, and Picture off, over the pad's halves */
 .bar {
-	grid-area: bar;
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	column-gap: 16px;
-	min-height: 48px;
+	padding: 0 var(--gut);
+	z-index: 3;
+	pointer-events: none;
 }
 .state {
-	grid-area: st;
 	margin: 0;
 	display: flex;
 	align-items: center;
 	gap: 10px;
 	color: var(--text-soft);
 	font-size: 15px;
+	white-space: nowrap;
 }
 .state i {
 	width: 10px;
@@ -335,15 +334,16 @@ button {
 /* A switch: a track of **track**, lime when on, its knob **surface**, as
  * File Transfer's Settings has it; a thumb tall */
 .switch {
-	grid-area: sw;
 	position: relative;
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	min-height: 48px;
+	min-height: 40px;
 	color: var(--text-soft);
 	font-size: 15px;
+	white-space: nowrap;
 	cursor: pointer;
+	pointer-events: auto;
 }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .switch i {
@@ -371,22 +371,24 @@ button {
 .switch input:checked + i::after { transform: translateX(18px); }
 .switch input:focus-visible + i { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 
-/* The keys, only where there is a mouse to say there is a keyboard */
+/* The keys, only where there is a mouse to say there is a keyboard: a line
+ * under the bar on a page held upright, a column under SELECT on its side */
 .keys {
-	grid-area: keys;
 	display: none;
-	order: 3;
-	flex-basis: 100%;
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: 4px 18px;
-	margin: 0 0 4px;
+	margin: 0;
+	padding: 0 0 4px;
 	color: var(--text-dim);
 	font-size: var(--fs-meta);
+	z-index: 3;
+	pointer-events: none;
 }
 @media (hover: hover) and (pointer: fine) {
 	.keys { display: flex; }
 }
+.game.side .keys { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; }
 .keys > span { white-space: nowrap; }
 kbd {
 	font: inherit;
@@ -398,22 +400,23 @@ kbd {
 	margin-right: 3px;
 }
 
-/* The picture, right under the bar: play.js sizes the canvas to its room */
+/* The picture in its room, in a dark frame with the panel's lift: play.js
+ * sizes the canvas (pad.js's whole-pixel rule) */
 .view {
-	grid-area: view;
-	min-width: 0;
-	min-height: 0;
 	display: grid;
 	justify-items: center;
 	align-items: start;
-	overflow: hidden;
+	z-index: 2;
+	pointer-events: none;
 }
+.game.side .view { align-items: center; }
 #screen {
 	display: block;
 	width: 256px;
 	height: 240px;
 	background: var(--ink);
 	border-radius: calc(var(--radius-chip) * var(--corner));
+	box-shadow: 0 0 0 4px var(--ink), var(--panel-lift);
 	image-rendering: crisp-edges;
 	image-rendering: pixelated;
 	transition: opacity var(--t-move) var(--ease-out);
@@ -421,44 +424,58 @@ kbd {
 /* Not a player (yet, or any more): the last picture, dimmed */
 .game:not([data-state="playing"]) #screen { opacity: 0.4; }
 
-/* The pad in the rest, its rows in the middle of it: the d-pad left, B and
- * A right, SELECT and START under them */
-.pad {
-	grid-area: pad;
-	min-height: 0;
-	display: grid;
-	grid-template-columns: 1fr auto auto 1fr;
-	grid-template-areas:
-		"dpad dpad ab    ab"
-		".    sel  start .";
-	gap: 16px 12px;
-	align-content: center;
-}
-
 /* ---- the pad's parts --------------------------------------------------- */
 
-/* The d-pad: one target, its direction from where on it the finger is.
- * Five squares of a cross, each arm edged on its three outer sides, so the
- * edges meet in the cross's inner corners. */
+/* The d-pad's well, the machine's body under it: it never moves */
+.well, .beam, .bridge { pointer-events: none; }
+.well {
+	border-radius: 50%;
+	background: var(--raised);
+	box-shadow: inset 0 2px 7px rgba(var(--ink-rgb), 0.13);
+}
+/* The light of the direction that is held, behind the d-pad and wider than
+ * the thumb on it: play.js turns it */
+.beam {
+	border-radius: 50%;
+	opacity: 0;
+	-webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+	mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
+	transition: opacity var(--t-press) var(--ease-out);
+}
+.beam.on { opacity: 1; }
+/* What joins B and A; lit while both are held */
+.bridge {
+	border-radius: 999px;
+	background: var(--raised);
+	transition: background-color var(--t-press) var(--ease-out);
+}
+.bridge.on { background: rgba(var(--accent-rgb), 0.45); }
+
+/* The d-pad: five squares of a cross, raised, each arm edged on its three
+ * outer sides, so the edges meet in the cross's inner corners. It leans to
+ * the arm that is held and slides a little in its well (play.js). */
 .dpad {
-	grid-area: dpad;
-	justify-self: start;
-	align-self: center;
-	width: calc(var(--k) * 3);
-	height: calc(var(--k) * 3);
 	display: grid;
 	grid-template: repeat(3, 1fr) / repeat(3, 1fr);
 	grid-template-areas:
 		".    up   ."
 		"left hub  right"
 		".    down .";
-	cursor: pointer;
+	z-index: 1;
+	pointer-events: none;
+	filter: drop-shadow(0 6px 10px rgba(var(--ink-rgb), 0.16));
+	transition: transform var(--t-move) var(--ease-out);
 	--r: calc(var(--radius-key) * var(--corner));
 }
+.dpad.held { transition: transform var(--t-quick) var(--ease-out); }
+.pad[data-drag="rigid"] .dpad.held, .pad[data-drag="rigid"] .well.held, .pad[data-drag="rigid"] .beam.held { transition: none; }
+.pad[data-drag="travel"] .dpad:not(.held), .pad[data-drag="travel"] .well:not(.held) { transition: transform var(--t-turn) var(--ease-turn); }
+.well { transition: transform var(--t-move) var(--ease-out); }
+.well.held, .beam.held { transition: transform var(--t-quick) var(--ease-out), opacity var(--t-press) var(--ease-out); }
 .dpad i {
 	display: grid;
 	place-items: center;
-	background: var(--raised);
+	background: var(--surface);
 	color: var(--text-soft);
 	border: 1px solid var(--edge);
 	transition: background-color var(--t-press) var(--ease-out), border-color var(--t-press) var(--ease-out);
@@ -480,36 +497,28 @@ kbd {
 .dpad [data-dir="left"]::before { transform: rotate(-90deg); }
 .dpad [data-dir="right"]::before { transform: rotate(90deg); }
 
-/* B and A, round, B a little lower for the thumb's arc */
-.ab {
-	grid-area: ab;
-	justify-self: end;
-	align-self: center;
-	display: flex;
-	align-items: flex-start;
-	gap: calc(var(--k) * 0.25);
-}
+/* B and A, and a game's other round buttons: raised keys */
 .round {
-	width: calc(var(--k) * 1.4);
-	height: calc(var(--k) * 1.4);
 	display: grid;
 	place-items: center;
 	border-radius: 50%;
-	background: var(--raised);
+	background: var(--surface);
 	border: 1px solid var(--edge);
+	box-shadow: var(--small-lift);
 	color: var(--text);
-	font-size: calc(var(--k) * 0.46);
 	font-weight: 600;
-	transition: background-color var(--t-press) var(--ease-out), border-color var(--t-press) var(--ease-out);
+	z-index: 1;
+	pointer-events: none;
+	transition: background-color var(--t-press) var(--ease-out), border-color var(--t-press) var(--ease-out),
+		box-shadow var(--t-press) var(--ease-out), transform var(--t-press) var(--ease-out);
 }
-#b { margin-top: calc(var(--k) * 0.45); }
 
 /* SELECT and START: small pills on a thumb-tall target */
 .pill {
-	min-width: 88px;
-	min-height: 48px;
 	display: grid;
 	place-items: center;
+	z-index: 1;
+	pointer-events: none;
 }
 .pill span {
 	height: 30px;
@@ -523,79 +532,24 @@ kbd {
 	font-size: 12px;
 	font-weight: 600;
 	letter-spacing: 0.06em;
-	transition: background-color var(--t-press) var(--ease-out), border-color var(--t-press) var(--ease-out);
+	transition: background-color var(--t-press) var(--ease-out), border-color var(--t-press) var(--ease-out),
+		box-shadow var(--t-press) var(--ease-out);
 }
-#select { grid-area: sel; justify-self: end; }
-#start { grid-area: start; justify-self: start; }
 
-/* Held: the accent fill, as the focused row is on the handheld */
+/* Held: the accent fill, as the focused row is on the handheld, and a ring
+ * of it around a round button, wider than the thumb (--halo: play.js) */
 .dpad .on, .round.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.pill.on span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pill.on span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 10px rgba(var(--accent-rgb), 0.38); }
+.round.on { box-shadow: 0 0 0 var(--halo, 20px) rgba(var(--accent-rgb), 0.38); transform: scale(0.96); }
 
-/* ---- on its side, and on a computer -------------------------------------- */
-
-/* The bar and the pad's group step aside (display: contents) and their parts
- * take the columns either side of the picture, which has the whole height */
-@media (orientation: landscape) and (min-width: 560px) {
-	/* The pad's unit as upright, 13vmin, but no larger than leaves the
-	 * picture the whole height (--fill: the width less the gutters, the
-	 * grid's two 24 px gaps and the picture at the height's 256:240, over
-	 * the halves' 3 and 3.05 units), and 48 at the least. On a laptop the
-	 * pad gives way so the picture fills the height: 1280x800 at 2x is
-	 * 768x720, three CSS pixels a pixel of the NES's, where the pad at its
-	 * largest (76) left it 640x600. 100vh, not dvh, which is newer than the
-	 * page's oldest browser: on a laptop the two are the same. */
-	:root {
-		--fill: calc((100vw - 2 * var(--gut) - 48px - (100vh - 16px) * 256 / 240) / 6.05);
-		--k: clamp(48px, min(13vmin, var(--fill)), 76px);
-	}
-	.game {
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		grid-template-rows: auto auto minmax(0, 1fr) auto;
-		grid-template-areas:
-			"st   view sw"
-			"keys view ."
-			"dpad view ab"
-			"sel  view start";
-		gap: 8px 24px;
-		padding-top: max(8px, env(safe-area-inset-top));
-		padding-bottom: max(8px, env(safe-area-inset-bottom));
-	}
-	.bar, .pad { display: contents; }
-	.state, .switch { max-width: calc(var(--k) * 3); }
-	.switch { justify-self: end; }
-	.view { align-items: center; }
-	.keys { order: 0; flex-direction: column; align-items: flex-start; margin: 0; }
-	.dpad, .ab, #select, #start { justify-self: center; }
-}
-/* A phone on its side: even a pad of 48 leaves the picture short of the
- * height (667x375 would need a unit of 34), so it is held by the width
- * whatever the pad, and the pad keeps its 13vmin. A smaller one would only
- * widen the picture by a part of a device pixel a pixel of the NES's:
- * 731x411 at 2.625x has 3 whole at 13vmin, 3.7 (some 3, some 4) at 48. */
-@media (orientation: landscape) and (min-width: 560px) and (max-height: 480px) {
-	:root { --k: clamp(48px, 13vmin, 76px); }
-}
+/* Not a player (yet, or any more): the pad stays, dimmed, for the states
+ * that play again by themselves */
+.game:not([data-state="playing"]) .pad { opacity: 0.4; }
 
 /* ---- Picture off ------------------------------------------------------ */
 
-/* The pad alone, grown into the room the picture leaves */
-.game.padonly { --k: clamp(48px, min(18vmin, var(--fit)), 132px); }
+/* The pad alone (pad.js's layout gives it the room) */
 .game.padonly .view { display: none; }
-.game.padonly {
-	grid-template-rows: auto minmax(0, 1fr);
-	grid-template-areas: "bar" "pad";
-}
-@media (orientation: landscape) and (min-width: 560px) {
-	.game.padonly {
-		grid-template-rows: auto auto minmax(0, 1fr) auto;
-		grid-template-areas:
-			"st   .    sw"
-			"keys .    ."
-			"dpad .    ab"
-			"sel  .    start";
-	}
-}
 
 /* ---- a browser too old -------------------------------------------- */
 
