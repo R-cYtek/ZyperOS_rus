@@ -181,7 +181,9 @@
     for (const c of cards) { c.classList.add("busy"); c.setAttribute("aria-busy", "true"); c.querySelectorAll(":scope > .ibres").forEach(x => x.remove()); }
     let code = null, ok = false;
     try {
-      const r = await fetch(f.action, { method: "POST", body, headers: { "x-zb-async": "1" } });
+      // Not f.action: the drafts' buttons are named "action", and a form's
+      // control hides the form's own property of that name
+      const r = await fetch(f.getAttribute("action"), { method: "POST", body, headers: { "x-zb-async": "1" } });
       const j = r.ok && /json/.test(r.headers.get("content-type") || "") ? await r.json() : null;
       if (j && /^\/board\/signin/.test(j.to || "")) { location.href = j.to; return; }
       code = j && j.ok; ok = !!j && !/^not-/.test(code || "");
