@@ -1,7 +1,7 @@
 // The Control Room's page (src/control-room.js has the line and its rules):
 // what waits for the maintainer who looks (src/pages/for-you.js), a strip that
 // says if the line runs, the eleven stations in a loop, the open station
-// beside them, then the alarms, the machines and the log.
+// beside them, then the alarms, the machines and the log, and the sessions last.
 // Only maintainers see it. The line only reads: every action on it is a link
 // to the page that does it today. For you has the Board's own answers.
 //
@@ -379,8 +379,8 @@ export async function controlRoomPage(req, env, url) {
   const r = page({ title: tr("Control Room"), person: p, crumb: tr("Control Room"), wide: true, body: html`<div class="cr" id="cr" data-stamp="${mark}"><h1 class="sr">${tr("Control Room")}</h1>
 ${lane(room, p.id, url.searchParams.get("row"))}
 ${strip(room)}${deck(room, open)}<div class="sheets">${room.stations.map(s => sheet(s, room, open))}</div>
-${sessionsPanel(room)}
-<div class="crgrid">${alarmsPanel(room)}${machinesPanel(room, p.id)}${logPanel(room)}</div>${sources(room)}</div>` });
+<div class="crgrid">${alarmsPanel(room)}${machinesPanel(room, p.id)}${logPanel(room)}</div>
+${sessionsPanel(room)}${sources(room)}</div>` });
   r.headers.set("cache-control", "no-store");
   return r;
 }
