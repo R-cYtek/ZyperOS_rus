@@ -71,6 +71,7 @@ static const float font_mul[UI_F_COUNT] = {
  * in (ui_fonts_for); the button letters and the cards the launcher draws are
  * marks and stay Lexend's. */
 enum { SET_LATIN, SET_SC, SET_JP, SET_KR, SET_RU, SETS };
+_Static_assert(SETS == UI_FONT_SETS, "ui.h's count of the font sets");
 static TTF_Font *font_sets[SETS][UI_F_COUNT];
 static TTF_Font *const *const fonts_latin = font_sets[SET_LATIN];
 static TTF_Font **fonts = font_sets[SET_LATIN];
