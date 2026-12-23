@@ -53,7 +53,7 @@ struct httpd_req {
 	/* --- request ---------------------------------------------------- */
 	char  method[8];
 	char  path[512];
-	char  query[512];
+	char  query[HEAD_MAX];      /* never cut: it is a part of the request line */
 	char  head[HEAD_MAX];       /* headers, NUL-separated lines, after parsing */
 	long  content_len;
 
