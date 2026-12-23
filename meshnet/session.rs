@@ -175,9 +175,8 @@ impl<N: Net> Session<N> {
                 self.renewing = !self.store.id.is_empty();
                 self.tries = 0;
                 self.save();
-                if !self.is_up {
-                    self.set(State::Joining, Why::None);
-                }
+                // Said with the tunnel up too: a second refusal is then a change
+                self.set(State::Joining, Why::None);
                 self.ask()
             }
             Cmd::Refresh => {
@@ -185,7 +184,11 @@ impl<N: Net> Session<N> {
                 if self.is_up && fresh {
                     return None;
                 }
-                self.ask()
+                let ask = self.ask();
+                if self.state == State::Failed && self.asking {
+                    self.set(State::Joining, Why::None);
+                }
+                ask
             }
             Cmd::Network => {
                 if self.is_up {
@@ -372,7 +375,8 @@ impl<N: Net> Session<N> {
                 };
                 self.set(state, Why::Token);
             }
-            _ if self.is_up || self.why == Why::Tunnel => {}
+            _ if self.why == Why::Tunnel => {}
+            _ if self.is_up && self.state != State::Joining => {}
             ApiError::Offline => self.set(State::Joining, Why::Offline),
             ApiError::Full => {
                 self.next = None;
@@ -664,6 +668,9 @@ mod tests {
             b.s.command(Cmd::Refresh, at(100_001)),
             Some(Ask::Register { .. })
         ));
+        assert_eq!(b.s.status().state, State::Joining, "the page waits");
+        b.s.answer(Answer::Registered(Err(ApiError::Full)), at(100_002));
+        assert_eq!(b.s.status().state, State::Failed);
     }
 
     #[test]
@@ -741,6 +748,26 @@ mod tests {
         let mut again = Session::new(FakeNet::default(), &b.path);
         assert_eq!(again.start(at(0)), None);
         assert_eq!(again.status().state, State::KnownOnly);
+    }
+
+    #[test]
+    fn a_new_token_is_answered_each_time() {
+        let mut b = joined("again");
+        b.s.start(at(0));
+        b.s.answer(Answer::Map(Err(ApiError::Token)), at(1));
+        for _ in 0..2 {
+            assert_eq!(b.s.status().state, State::KnownOnly);
+            b.s.command(Cmd::Token("tok".into()), at(2));
+            assert_eq!(b.s.status().state, State::Joining, "the page waits");
+            b.s.answer(Answer::Map(Err(ApiError::Token)), at(3));
+        }
+        b.s.command(Cmd::Token("tok".into()), at(4));
+        b.s.answer(Answer::Map(Err(ApiError::Offline)), at(5));
+        assert_eq!(
+            (b.s.status().state, b.s.status().why),
+            (State::Joining, Why::Offline)
+        );
+        assert_eq!(b.net.0.borrow().downs, 0, "its devices stay connected");
     }
 
     #[test]

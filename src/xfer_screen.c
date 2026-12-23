@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "meshd.h"
 #include "syncd.h"
 #include "xfer_screen.h"
 #include "reportsend.h"
@@ -548,8 +549,9 @@ struct xfer_logs_kit {
 	wifi_net     nets[WIFI_MAX_NETS];
 	bt_device    bt[BT_MAX];
 	syncd_device sd[SYNCD_DEVICES];
+	mesh_status  mesh;
 	char         now_ssid[WIFI_SSID_MAX];
-	const char  *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES];
+	const char  *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES + 2 + 2 * MESH_DEVICES];
 	int          n;
 	char         logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2];
 	char         folder[64], name[96];
@@ -563,7 +565,7 @@ xfer_logs_kit *xfer_logs_gather(void)
 	wifi_net   *nets;
 	bt_device  *bt;
 	const char **secrets;
-	_Static_assert(WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES <= LOGPACK_SECRETS_MAX,
+	_Static_assert(sizeof k->secrets / sizeof *k->secrets <= LOGPACK_SECRETS_MAX,
 	               "every name handed to the pack is masked (logpack.h)");
 	syncd_device *sd;
 	int         nsd;
@@ -607,6 +609,9 @@ xfer_logs_kit *xfer_logs_gather(void)
 		if (sd[i].name[0]) secrets[n++] = sd[i].name;
 		if (sd[i].id[0]) secrets[n++] = sd[i].id;
 	}
+	/* The private network's devices, by name and address (src/meshd.h) */
+	meshd_status(&k->mesh);
+	n += meshd_private(&k->mesh, secrets + n, 2 + 2 * MESH_DEVICES);
 
 	localtime_r(&t, &tm);
 	strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", &tm);

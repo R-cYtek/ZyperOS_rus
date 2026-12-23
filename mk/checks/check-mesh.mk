@@ -7,12 +7,17 @@ CHECKS += check-mesh
 #| runs) and the row's words for each; its status lines read (one cut anywhere, or of another shape,
 #| leaves the last one; more devices than the page keeps, a long name cut between letters); a token as
 #| a copy brings it (spaces, line ends, capitals) and what is none; which hosts the private network
-#| carries (a listed device's address while it is up, never a name or a home's address); and the program
-#| and the kernel's tunnel (`CONFIG_TUN`) in every image a release builds whose handheld has a way to
-#| a network (`tools/mesh-image-check.py`)
+#| carries (a listed device's address while it is up, never a name or a home's address). Its engine
+#| (`src/meshd.c`) with a stand-in for the program (`tools/mesh-fake.py`): nothing runs before a
+#| sign-in; stopped at every pass of a game and gone on after it; ended on such a Wi-Fi, turned off,
+#| signed out (told first, killed when it answers nothing, its folder gone) and at the launcher's end;
+#| not started again pass after pass when it ends by itself; no pass waits for it; no token, name or
+#| address on a command line or in the log. And the program and the kernel's tunnel (`CONFIG_TUN`) in
+#| every image a release builds whose handheld has a way to a network (`tools/mesh-image-check.py`)
 
-check-mesh: build-native/mesh-check
+check-mesh: build-native/mesh-check build-native/meshd-check
 	@./build-native/mesh-check
+	@./build-native/meshd-check tools/mesh-fake.py
 	@python3 tools/mesh-image-check.py
 
 MESH_CHECK_SRC := src/meshrule.c src/meshline.c src/rajson.c
@@ -21,3 +26,10 @@ build-native/mesh-check: tools/mesh-check.c $(MESH_CHECK_SRC) $(MESH_CHECK_SRC:.
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) \
 	      -o $@ tools/mesh-check.c $(MESH_CHECK_SRC) $(I18N_SRC)
+
+MESHD_CHECK_SRC := $(MESH_CHECK_SRC) src/meshd.c src/meshsvc.c src/meshsvc_meshnet.c src/db.c src/spawn.c
+
+build-native/meshd-check: tools/meshd-check.c $(MESHD_CHECK_SRC) src/meshd.h src/meshsvc.h $(I18N_SRC) FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g $(MEDIA_SAN) $(shell sdl2-config --cflags 2>/dev/null) \
+	      -o $@ tools/meshd-check.c $(MESHD_CHECK_SRC) $(I18N_SRC) -lsqlite3 -lpthread

@@ -32,6 +32,8 @@
 #include "config.h"
 #include "ctl.h"
 #include "ctl_channel.h"
+#include "mesh_screen.h"
+#include "meshd.h"
 #include "update_screen.h"
 #include "search_screen.h"
 #include "clock_screen.h"
@@ -9202,6 +9204,7 @@ int main(int argc, char *argv[])
 	/* Sync's engine told this handheld's name and the card's systems; it
 	 * starts on the home only if Sync is on (src/syncd.h) */
 	sync_start(&a);
+	mesh_start();
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
@@ -9807,6 +9810,7 @@ done:
 	/* Sync's Syncthing stops with the launcher, its database whole: a port
 	 * runs next, or the handheld goes off, and it never runs in a game */
 	syncd_quit();
+	meshd_quit();
 	/* The downloads' requests with the launcher: the next run starts from
 	 * what is missing */
 	dlq_stop_all();
