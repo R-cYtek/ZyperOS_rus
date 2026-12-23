@@ -29,7 +29,6 @@
  "A problem you found became bug #{id}": "내가 찾은 문제가 버그로 등록됨: #{id}",
  "A program on this computer. After Allow, you go back there.": "이 컴퓨터의 프로그램이에요. 허용하면 그곳으로 돌아가요.",
  "A request can have 1 video.": "요청에는 영상을 1개 첨부할 수 있어요.",
- "A request can have 10 log files. Ask a developer if more are needed.": "요청에는 로그 파일을 10개까지 첨부할 수 있어요. 더 필요하면 개발자에게 물어보세요.",
  "A request can have 3 pictures.": "요청에는 사진을 3장까지 첨부할 수 있어요.",
  "A restart or freeze": "재시작 또는 멈춤",
  "A secret toy": "비밀 장난감",
@@ -1589,5 +1588,23 @@
   "other": "주고받은 메시지 {n}개"
  },
  "a step was refused": "단계가 거부됨",
- "a step was refused: {what}": "단계가 거부됨: {what}"
+ "a step was refused: {what}": "단계가 거부됨: {what}",
+ "Nothing was lost. Open this page again after that.": "사라진 것은 없습니다. 그 이후에 이 페이지를 다시 열어 주세요.",
+ "The Board cannot use its database until {time}: it reached its limit for today.": "오늘 한도에 도달하여 Board가 {time}까지 데이터베이스를 사용할 수 없습니다.",
+ "The logs from your handheld are kept for 2 days. The link you opened works again after {time}.": "기기의 로그는 2일 동안 보관됩니다. 여신 링크는 {time} 이후 다시 사용할 수 있습니다.",
+ "The logs from your handheld wait one hour at most. After {time}, send them again with {report} on the handheld.": "기기의 로그는 최대 한 시간만 보관됩니다. {time} 이후 기기의 {report}에서 다시 보내 주세요.",
+ "This page is not current: it is from {from}. The Board shows changes again after {time}.": "이 페이지는 최신이 아닙니다. {from} 기준입니다. {time} 이후 Board에 변경 사항이 다시 표시됩니다.",
+ "What you just did was not saved: do it again after that. Nothing else was lost.": "방금 한 작업은 저장되지 않았습니다. 그 이후에 다시 해 주세요. 그 밖에 사라진 것은 없습니다.",
+ "In main": "main에 반영됨",
+ "{built} of {total} built": "{total}개 중 {built}개 구현됨",
+ "This file is empty: it holds only zero bytes. Save the log again and send that.": "이 파일은 비어 있어요: 0바이트 값만 들어 있어요. 로그를 다시 저장해서 보내 주세요.",
+ "This file is not plain text: it has zero bytes in it. Save it as text (UTF-8), or put it in a .zip.": "이 파일은 일반 텍스트가 아니에요: 0바이트 값이 들어 있어요. 텍스트(UTF-8)로 저장하거나 .zip에 넣어 주세요.",
+ "There is room for {n} more log files here. A .zip counts as one.": {
+  "other": "여기에 로그 파일을 {n}개 더 추가할 수 있어요. .zip은 한 개로 세요."
+ },
+ "This item has no room for more log files. Write a comment, and ask a maintainer to ask you for your logs again: that makes room for {n} more.": "이 항목에는 로그 파일을 더 넣을 자리가 없어요. 댓글을 써서 메인테이너에게 로그를 다시 요청해 달라고 하세요: 그러면 {n}개를 더 넣을 수 있어요.",
+ "This item has {max} log files, the most it can have. Write a comment, and a maintainer says where to send more.": "이 항목에는 최대치인 로그 파일 {max}개가 있어요. 댓글을 쓰면 메인테이너가 더 보낼 곳을 알려 드려요.",
+ "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
+  "other": "여기에 로그 파일을 {n}개 더 추가할 수 있는데 {picked}개를 골랐어요. .zip 하나에 넣어 주세요: 한 개로 세요."
+ }
 }

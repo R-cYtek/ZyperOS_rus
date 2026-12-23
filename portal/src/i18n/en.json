@@ -214,5 +214,13 @@
  "The exchange, {n} messages": {
   "one": "The exchange, {n} message",
   "other": "The exchange, {n} messages"
+ },
+ "There is room for {n} more log files here. A .zip counts as one.": {
+  "one": "There is room for {n} more log file here. A .zip counts as one.",
+  "other": "There is room for {n} more log files here. A .zip counts as one."
+ },
+ "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
+  "one": "There is room for {n} more log file here, and you picked {picked}. Put them in one .zip: it counts as one file.",
+  "other": "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file."
  }
 }

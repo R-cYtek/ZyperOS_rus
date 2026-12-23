@@ -1,5 +1,6 @@
 // The maintainer's tools: the New list (accept, merge, close, hide, block)
 // and, on a request, needs design, the area and the "Done means" list.
+import { markRemoved } from "./removed.js";
 import { revokeAllGrants } from "./oauth/consent.js";
 import { editRow } from "./history.js";
 import { context } from "./ctx.js";
@@ -244,6 +245,7 @@ export async function acceptItem(env, ctx, by, r, { signed = false, held = false
 export async function closeItem(env, ctx, by, id, reason, { signed = false } = {}) {
   await dropClaim(env.DB, id);
   await setStatus(env.DB, id, "closed", en("Closed: {reason}", { reason }), { close_reason: reason }, signed ? by.id : null);
+  await markRemoved(env);
   await dropDrafts(env, id);
   await notify(env, ctx, id, en("Closed: {reason}", { reason }), { to: "reporter", actor: by.id, origin: true });
 }
@@ -261,6 +263,7 @@ export async function mergeItem(env, ctx, by, id, t, { signed = false, held = fa
   await mergeInterest(db, id, t.id);
   await dropClaim(db, id);
   await setStatus(db, id, "merged", en("Merged into #{id}", { id: t.id }), { merged_into: t.id }, signed ? by.id : null);
+  await markRemoved(env);
   await dropDrafts(env, id);
   await addEvent(db, t.id, en("#{id} merged into this", { id }), signed ? by.id : null);
   // The first reporter keeps the credit; the second gets a little for helping

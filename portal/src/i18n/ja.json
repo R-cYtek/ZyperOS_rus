@@ -29,7 +29,6 @@
  "A problem you found became bug #{id}": "あなたが見つけた問題が不具合 #{id} になりました",
  "A program on this computer. After Allow, you go back there.": "このパソコン上のプログラムです。許可すると、そちらに戻ります。",
  "A request can have 1 video.": "投稿に添付できる動画は 1 本です。",
- "A request can have 10 log files. Ask a developer if more are needed.": "投稿に添付できるログファイルは 10 件までです。もっと必要な場合は開発者に相談してください。",
  "A request can have 3 pictures.": "投稿に添付できる画像は 3 枚までです。",
  "A restart or freeze": "再起動またはフリーズ",
  "A secret toy": "ひみつのおもちゃ",
@@ -1589,5 +1588,23 @@
   "other": "これまでのやり取り、{n} 件"
  },
  "a step was refused": "手順が拒否されました",
- "a step was refused: {what}": "手順が拒否されました：{what}"
+ "a step was refused: {what}": "手順が拒否されました：{what}",
+ "Nothing was lost. Open this page again after that.": "失われたものはありません。その後でこのページをもう一度開いてください。",
+ "The Board cannot use its database until {time}: it reached its limit for today.": "今日の上限に達したため、Board は {time} までデータベースを使えません。",
+ "The logs from your handheld are kept for 2 days. The link you opened works again after {time}.": "本体のログは2日間保管されます。開いたリンクは {time} を過ぎるとまた使えます。",
+ "The logs from your handheld wait one hour at most. After {time}, send them again with {report} on the handheld.": "本体のログが保管されるのは最長1時間です。{time} を過ぎたら、本体の「{report}」でもう一度送ってください。",
+ "This page is not current: it is from {from}. The Board shows changes again after {time}.": "このページは最新ではありません。{from} 時点の内容です。{time} を過ぎると、Board に変更がまた表示されます。",
+ "What you just did was not saved: do it again after that. Nothing else was lost.": "今の操作は保存されていません。その後でもう一度行ってください。ほかに失われたものはありません。",
+ "In main": "main に取り込み済み",
+ "{built} of {total} built": "{total} 件中 {built} 件を実装済み",
+ "This file is empty: it holds only zero bytes. Save the log again and send that.": "このファイルは空です：ゼロバイトしか入っていません。ログをもう一度保存して送ってください。",
+ "This file is not plain text: it has zero bytes in it. Save it as text (UTF-8), or put it in a .zip.": "このファイルはプレーンテキストではありません：ゼロバイトが含まれています。テキスト（UTF-8）で保存するか、.zip に入れてください。",
+ "There is room for {n} more log files here. A .zip counts as one.": {
+  "other": "ここにはログファイルをあと {n} 件追加できます。.zip は 1 件と数えます。"
+ },
+ "This item has no room for more log files. Write a comment, and ask a maintainer to ask you for your logs again: that makes room for {n} more.": "この項目にはもうログファイルを追加できません。コメントを書いて、もう一度ログを求めるようメンテナーに頼んでください：あと {n} 件追加できるようになります。",
+ "This item has {max} log files, the most it can have. Write a comment, and a maintainer says where to send more.": "この項目には上限の {max} 件のログファイルがあります。コメントを書いてください。続きの送り先をメンテナーがお知らせします。",
+ "There is room for {n} more log files here, and you picked {picked}. Put them in one .zip: it counts as one file.": {
+  "other": "ここに追加できるログファイルはあと {n} 件ですが、{picked} 件選ばれています。1 つの .zip にまとめてください：1 件と数えます。"
+ }
 }

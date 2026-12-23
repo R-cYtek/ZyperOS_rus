@@ -231,6 +231,55 @@ site on Cloudflare Pages. Check that the Worker answers there:
 The try-out Board: `npx wrangler deploy -c wrangler.dev.toml`, on workers.dev
 with its own database; set its `ORIGIN` to the address wrangler prints.
 
+## When the database refuses
+
+D1's free plan has a limit of rows for a UTC day. Past it every query, reads and
+writes, throws until 00:00 UTC. The default export's `fetch` (`src/index.js`) is the
+one place that catches this (`dbRefused` in `src/db.js`: the two daily limits only;
+any other error shows as one), and `src/soft.js` answers with no query:
+
+- **The list, an item, the Pack:** the last copy a visitor was shown, with a line at
+  its top that says from when it is. Each page drawn for a visitor with no Board
+  cookie is kept for a day in the edge cache under a key with no version, and the
+  list also in R2 (`pages/board-<language>.html`), once in 10 minutes for each
+  language, for the data centres with no copy (`settings.page_copy_<language>` says
+  when, so R2 is asked nothing). A signed-in person gets the visitors'
+  copy; a page of theirs is never kept. A copy is a day old at most, and never from
+  before something was removed: each step that may take something from what visitors
+  see (an item hidden, closed, merged or taken down, a block, a hidden comment, an
+  edit, a deleted account) writes a mark in R2 (`src/removed.js`; one
+  that R2 does not take, tried twice, waits in `settings.removed_pending` for the next
+  visitor's page, removal or tick), and a copy that
+  began before the newest mark is not shown, nor any when the marks cannot be read.
+  Every step on the website or by a tool marks, except the ones `onlyAdds` names. A
+  change made by hand in D1 does not: open the item and save an edit after it. One
+  case is left: R2 refuses a mark, goes on refusing it at every request until the
+  database's limit is reached, and answers again during that outage. Then a copy from
+  before that one removal can show.
+- **Anything else:** a page with status 503 and `Retry-After`. A form's says that the
+  step was not saved. Programs get JSON (`/board/mcp`, `/board/machine`, the stamp,
+  the webhooks, `*.json`), and the README's pictures stay the last ones drawn (the one with
+  items' titles only when nothing was removed since). What
+  needs no database, such as the form for a new post, works.
+- **A handheld's logs** (`POST /board/tickets`): checked as always, kept in R2 under
+  their usual key with two markers, `held/<ticket>` and `heldby/<address, hashed>/<ticket>`,
+  and answered with a ticket. Five from one address and 100 in all; past that the
+  answers are the usual 429 and 503. The ticket gets its row when its link is opened
+  with the database back, or the report is sent with it (`takeHeld` in
+  `src/tickets.js`), so its usual hour starts then. What nobody came for in 48 hours
+  is removed by the timer, logs and markers (`dropHeld`).
+- **The timer** writes one row first (`settings.timer_at`) and ends when that is
+  refused: a step that sends and then cannot write that it sent would send again each
+  15 minutes.
+
+None of this may stop a request that works: with R2 down, pages are drawn and steps
+save as before. R2's free plan has 1 million writes and lists a month (Class A) and 10
+million reads (Class B), so no page asks R2 anything except to write the list's copy,
+and the timer looks at what is kept once an hour.
+
+GitHub does not send a webhook again by itself: after such a day, redeliver the failed
+ones (the repository's Settings > Webhooks > Recent Deliveries). Stripe does.
+
 ## The README's live pictures
 
 The project's README shows two pictures the Board draws (`src/readme.js`),
@@ -398,7 +447,12 @@ more than its budget fails there.
 A visitor's list, item and Pack are kept until something changes, 5 minutes at most
 (`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): the same count is in their key,
 with the pages' version for what it does not count, such as a comment. A kept page
-costs 2 rows, a miss about 3,500 for the list and 60 for an item. What is left to
+costs 2 rows, a miss about 3,200 for the list and 70 for an item. The votes of all
+items are counted once each 15 minutes for the Control Room and the README's picture
+(`keptVotes` in `src/db.js`), and what that picture shows is found again when an item
+changed, or after 15 minutes (`boardNowKept` in `src/readme.js`). A write that would
+change nothing is not made, since it ends every kept page all the same. A day of 24
+busy hours is 2.8 million rows (`test/budget.test.js`); the aim is half of the plan's 5. What is left to
 save, with what it costs on that Board (216 open items, 13 new posts):
 
 - **Kept counts for the list.** Its query reads 3,352 rows for 216 items, because
@@ -454,8 +508,11 @@ of its steps waits too, though it asks nothing (`kind` is `refused`, else `asks`
 session's process stopped while it worked or waited, with no end said. Both name
 their sessions in `control_room` (`sessions`: `{ title, since }`).
 
-**Two sessions on one handheld** is on when two sessions used one handheld in
-the last 10 minutes. It names the handheld and both.
+**Two sessions on one handheld** is on when two sessions used one handheld at once
+in the last 10 minutes: the time from one's first call to its last overlaps the
+other's, or one called while the other held the handheld's lock (`atOnce` in
+`src/control-room.js`). Sessions that take turns do not light it. It names the
+handheld and both.
 
 ### Handhelds in use, and the processor
 
@@ -483,7 +540,7 @@ and `scp`. So ssh itself writes a line for each call, and the report reads them.
 A handheld is the other end of a USB cable's `/30` in `10.42.`. The script reads
 its hostname once with that key, and again only after its address went away. A
 lane of a handheld has `connected`, `uses` (the last 10 minutes, a session each:
-`{ session, host, folder, n, last }`) and `last_use` (the last day: `{ session,
+`{ session, host, folder, n, first, last }`) and `last_use` (the last day: `{ session,
 host, folder, at }`); a use with no session is a person's own terminal. No address
 is sent.
 
