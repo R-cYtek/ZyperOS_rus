@@ -196,7 +196,7 @@ ja = バッテリーの状態
 it = Stato della batteria
 vi = Tình trạng pin
 ko = 배터리 상태
-ru = Состояние батареи
+ru = Износ батареи
 
 [about.health_estimate]
 note = The Battery health row's value; %u%% is a percentage ("92%"). An estimate, not a measurement.
@@ -238,7 +238,7 @@ ja = 満充電容量
 it = Carica completa
 vi = Dung lượng khi đầy
 ko = 완충 용량
-ru = Заряд при полном
+ru = Полный заряд
 
 [about.design_charge]
 note = About, page 2: what the battery held when new, as made, "1,730 mAh".

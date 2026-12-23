@@ -105,7 +105,7 @@ ja = %s と START を長押しで戻ります。
 it = Tieni %s e START per tornare.
 vi = Giữ %s và START để quay lại.
 ko = %s와 START를 길게 누르면 돌아갑니다.
-ru = Удерживайте %s и START, чтобы вернуться.
+ru = Удерживайте %s+START для возврата.
 
 [portload.go_back_hold]
 note = As portload.go_back, where MENU is opened by holding a button (MENU Button: Hold SELECT): that button held first, then START held with it. %s is the button as printed (SELECT); START never translated.

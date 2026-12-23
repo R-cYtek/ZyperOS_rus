@@ -184,7 +184,7 @@ ja = 彩度
 it = Saturazione
 vi = Độ bão hòa
 ko = 채도
-ru = Насыщенность
+ru = Сочность
 
 [screen.gamma]
 note = A row of the Screen Colors page, -10 to +10: the mid-tones darker below 0 and lighter above, black and white kept (for a dark game on a dim screen). The word game settings use for it

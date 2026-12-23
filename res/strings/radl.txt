@@ -15,7 +15,7 @@ ja = オフライン可
 it = Pronti offline
 vi = Dùng offline
 ko = 오프라인 가능
-ru = Готово офлайн
+ru = Офлайн
 
 [radl.to_download]
 note = The second tile's name, over how many games were never asked about: a download would ask RetroAchievements for them
@@ -43,7 +43,7 @@ ja = 未確認
 it = mai verificati
 vi = chưa từng kiểm tra
 ko = 아직 확인 안 함
-ru = никогда не проверялось
+ru = не проверялось
 
 [radl.all_checked]
 note = The same line when there is nothing to download: every game was asked about. Lowercase.
@@ -273,8 +273,8 @@ it.one = %d gioco pronto offline
 it.other = %d giochi pronti offline
 vi = %d trò chơi dùng offline
 ko = 게임 %d개 오프라인 준비됨
-ru.one = Готово офлайн: %d игр
-ru.other = Готово офлайн: %d игр
+ru.one = Готово офлайн · игр: %d
+ru.other = Готово офлайн · игр: %d
 
 [radl.unlocks_n]
 note = The same line's second fact: how many achievements already earned on the RetroAchievements account came to the card, so they show as earned offline too

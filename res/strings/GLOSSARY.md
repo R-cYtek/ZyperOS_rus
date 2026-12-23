@@ -108,7 +108,7 @@ then everywhere it is used.
   lists it (that list may only shrink): add a shot of the screen it is on.
   `xx` (every string 40% longer) only warns, as a longer word to expect.
 - **Counts** use the plural forms (`en.one`, `en.other`); Chinese,
-  Japanese, Vietnamese and Korean have one form. French's one form is for 0 and 1; Russian's follows English's, with one form for 1.
+  Japanese, Vietnamese and Korean have one form. French's one form is for 0 and 1; Russian's follows English's, with one form for 1. A Russian count that would need three forms (1 игра, 2 игры, 5 игр) is written without the noun's case after the number, as a label and a number ("Игр: %d"), so its two forms serve every number.
 - **Unsure?** Add `note = review: ...` to the block saying what to check.
 
 ## Terms
@@ -142,7 +142,7 @@ then everywhere it is used.
 | save state(s) | 即时存档 | estado guardado | save state | sauvegarde d'état | Speicherstand | ステートセーブ | stato salvato | điểm lưu | 상태 저장 | сохранение состояния |
 | saves (in-game save files) | 游戏存档 | partidas guardadas | saves | sauvegardes | Spielstände | セーブデータ | salvataggi | bản lưu | 저장 데이터 | сохранения |
 | Reset / Quit | 重置 / 退出 | Reiniciar / Salir | Reiniciar / Sair | Réinitialiser / Quitter | Neustart / Beenden | リセット / 終了 | Riavvia / Esci | Chơi lại / Thoát | 다시 시작 / 종료 | Сброс / Выход |
-| Play / Resume | 开始 / 继续 | Jugar / Continuar | Jogar / Continuar | Jouer / Reprendre | Spielen / Fortsetzen | プレイ / 再開 | Gioca / Riprendi | Chơi / Chơi tiếp | 실행 / 이어하기 | Играть / Продолжить |
+| Play / Resume | 开始 / 继续 | Jugar / Continuar | Jogar / Continuar | Jouer / Reprendre | Spielen / Fortsetzen | プレイ / 再開 | Gioca / Riprendi | Chơi / Chơi tiếp | 실행 / 이어하기 | Играть / Дальше |
 | Display (in-game) | 画面 | Pantalla | Tela | Affichage | Anzeige | 画面 | Schermo | Hiển thị | 화면 | Экран |
 | Shader (in-game, a system's menu, MENU) | 着色器 | Shader | Shader | Shader | Shader | シェーダー | Shader | Shader | 셰이더 | Шейдер |
 | CRT / CRT Curved / Scanlines / LCD Grid (Shader's values) | CRT / CRT 曲面 / 扫描线 / LCD 网格 | CRT / CRT curva / Líneas de escaneo / Rejilla LCD | CRT / CRT curva / Linhas de varredura / Grade LCD | CRT / CRT incurvé / Lignes de balayage / Grille LCD | CRT / CRT gewölbt / Scanlines / LCD-Raster | CRT / CRT 曲面 / 走査線 / LCD グリッド | CRT / CRT curvo / Scanline / Griglia LCD | CRT / CRT cong / Đường quét / Lưới LCD | CRT / CRT Curved / Scanlines / LCD Grid | CRT / CRT изогнутый / Строки развёртки / Сетка LCD |
@@ -154,8 +154,8 @@ then everywhere it is used.
 | Video Snaps | 视频预览 | Avances en video | Prévias em vídeo | Aperçus vidéo | Videovorschau | 動画プレビュー | Anteprime video | Video xem trước | 미리보기 영상 | Видеоролики |
 | Scraper | 资料抓取 | Scraper | Capas e vídeos | Scraper | Cover und Videos | 画像と動画 | Copertine e video | Tải ảnh bìa | 스크레이퍼 | Скрейпер |
 | Downloads (MENU's row and its page: every download of game data) | 下载 | Descargas | Downloads | Téléchargements | Downloads | ダウンロード | Download | Tải xuống | 다운로드 | Загрузки |
-| Wi-Fi File Transfer (the page; MENU and the empty home use the short form) | Wi-Fi 文件传输 | Transferir archivos por Wi-Fi; short: Transferir Wi-Fi | Transferir arquivos por Wi-Fi; short: Transferir Wi-Fi | Transfert de fichiers Wi-Fi; short: Transfert Wi-Fi | WLAN-Dateiübertragung; short: WLAN-Transfer | Wi-Fi ファイル転送 | Trasferimento file via Wi-Fi; short: Trasferisci Wi-Fi | Truyền tệp qua Wi-Fi | Wi-Fi 파일 전송; short: Wi-Fi 파일 전송 | Передача файлов по Wi-Fi |
-| USB File Transfer (the same) | USB 文件传输 | Transferir archivos por USB; short: Transferir USB | Transferir arquivos por USB; short: Transferir USB | Transfert de fichiers USB; short: Transfert USB | USB-Dateiübertragung; short: USB-Transfer | USB ファイル転送 | Trasferimento file via USB; short: Trasferisci USB | Truyền tệp qua USB | USB 파일 전송; short: USB 파일 전송 | Передача файлов по USB |
+| Wi-Fi File Transfer (the page; MENU and the empty home use the short form) | Wi-Fi 文件传输 | Transferir archivos por Wi-Fi; short: Transferir Wi-Fi | Transferir arquivos por Wi-Fi; short: Transferir Wi-Fi | Transfert de fichiers Wi-Fi; short: Transfert Wi-Fi | WLAN-Dateiübertragung; short: WLAN-Transfer | Wi-Fi ファイル転送 | Trasferimento file via Wi-Fi; short: Trasferisci Wi-Fi | Truyền tệp qua Wi-Fi | Wi-Fi 파일 전송; short: Wi-Fi 파일 전송 | Передача файлов по Wi-Fi; short: Передача по Wi-Fi |
+| USB File Transfer (the same) | USB 文件传输 | Transferir archivos por USB; short: Transferir USB | Transferir arquivos por USB; short: Transferir USB | Transfert de fichiers USB; short: Transfert USB | USB-Dateiübertragung; short: USB-Transfer | USB ファイル転送 | Trasferimento file via USB; short: Trasferisci USB | Truyền tệp qua USB | USB 파일 전송; short: USB 파일 전송 | Передача файлов по USB; short: Передача по USB |
 | file / files | 文件 | archivo / archivos | arquivo / arquivos | fichier / fichiers | Datei / Dateien | ファイル | file / file | tệp | 파일 | файл / файлы |
 | folder | 文件夹 | carpeta | pasta | dossier | Ordner | フォルダ | cartella | thư mục | 폴더 | папка |
 | phone / computer | 手机 / 电脑 | celular / computadora | celular / computador | téléphone / ordinateur | Handy / Computer | スマホ / パソコン | telefono / computer | điện thoại / máy tính | 휴대폰 / 컴퓨터 | телефон / компьютер |
@@ -170,6 +170,7 @@ then everywhere it is used.
 | Auto Off | 自动关机 | Apagado automático | Desligamento automático | Arrêt auto | Automatisch aus | 自動電源オフ | Spegnimento automatico | Tự động tắt | 자동 전원 끄기 | Автовыключение |
 | Charge Limit | 充电上限 | Límite de carga | Limite de carga | Limite de charge | Ladelimit | 充電上限 | Limite di carica | Giới hạn sạc | 충전 한도 | Ограничение заряда |
 | LED Lights | LED 灯 | Luces LED | Luzes LED | Lumières LED | LED-Lichter | LEDライト | Luci LED | Đèn LED | LED 조명 | Светодиоды |
+| Slow Down At (the temperature where the chip starts to slow down) | 降速温度 | Ralentizar a | Desacelerar a | Ralentir à | Drosseln ab | 減速する温度 | Rallenta a | Nhiệt độ giảm tốc | 감속 온도 | Замедление при |
 | Home Screen | 主屏幕样式 | Pantalla de inicio | Tela inicial | Écran d'accueil | Startbildschirm | ホーム画面 | Schermata Home | Màn hình chính | 홈 화면 | Главный экран |
 | Spotlight / Gallery (layouts) | 聚焦 / 画廊 | Destacado / Galería | Destaque / Galeria | À la une / Galerie | Spotlight / Galerie | スポットライト / ギャラリー | In evidenza / Galleria | Tiêu điểm / Trưng bày | 스포트라이트 / 갤러리 | Витрина / Галерея |
 | System Order | 系统顺序 | Orden de sistemas | Ordem dos sistemas | Ordre des systèmes | Systemreihenfolge | システムの並び順 | Ordine dei sistemi | Thứ tự hệ máy | 시스템 순서 | Порядок систем |
@@ -184,7 +185,7 @@ then everywhere it is used.
 | Show Tutorial / tutorial | 查看教程 / 教程 | Ver tutorial / tutorial | Ver tutorial / tutorial | Voir le tutoriel / tutoriel | Tutorial ansehen / Tutorial | チュートリアルを見る / チュートリアル | Mostra tutorial / tutorial | Xem hướng dẫn / hướng dẫn | 사용 안내 | Показать обучение / обучение |
 | Developer Mode | 开发者模式 | Modo desarrollador | Modo desenvolvedor | Mode développeur | Entwicklermodus | 開発者モード | Modalità sviluppatore | Chế độ nhà phát triển | 개발자 모드 | Режим разработчика |
 | Developer Tools | 开发者工具 | Herramientas de desarrollador | Ferramentas do desenvolvedor | Outils développeur | Entwicklertools | 開発者ツール | Strumenti sviluppatore | Công cụ nhà phát triển | 개발자 도구 | Инструменты разработчика |
-| System Update (the page; MENU's row and where a line names it use the short form) | 系统更新 | Actualización del sistema; short: Actualización | Atualização do sistema; short: Atualização | Mise à jour du système; short: Mise à jour | Systemupdate; short: Update | システムアップデート; short: アップデート | Aggiornamento di sistema; short: Aggiornamento | Cập nhật hệ thống; short: Cập nhật | 시스템 업데이트; short: 시스템 업데이트 | Обновление системы |
+| System Update (the page; MENU's row and where a line names it use the short form) | 系统更新 | Actualización del sistema; short: Actualización | Atualização do sistema; short: Atualização | Mise à jour du système; short: Mise à jour | Systemupdate; short: Update | システムアップデート; short: アップデート | Aggiornamento di sistema; short: Aggiornamento | Cập nhật hệ thống; short: Cập nhật | 시스템 업데이트; short: 시스템 업데이트 | Обновление системы; short: Обновление |
 | About ZyperOS | 关于 ZyperOS | Acerca de ZyperOS | Sobre o ZyperOS | À propos de ZyperOS | Über ZyperOS | ZyperOS について | Informazioni su ZyperOS | Giới thiệu ZyperOS | ZyperOS 정보 | О ZyperOS |
 | battery | 电池 | batería | bateria | batterie | Akku | バッテリー | batteria | pin | 배터리 | батарея |
 | Battery too low | 电量过低 | Batería muy baja | Bateria muito fraca | Batterie trop faible | Akku zu schwach | バッテリー残量不足 | Batteria troppo scarica | Pin quá yếu | 배터리가 부족합니다 | Батарея разряжена |

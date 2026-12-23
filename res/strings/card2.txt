@@ -82,8 +82,8 @@ it.one = %d gioco in %s/
 it.other = %d giochi in %s/
 vi = %d trò chơi trong %s/
 ko = %d개 게임 (%s/ 폴더)
-ru.one = %d игр в %s/
-ru.other = %d игр в %s/
+ru.one = Игр в %2$s/: %1$d
+ru.other = Игр в %2$s/: %1$d
 
 [card2.ask_games_top]
 note = The same count when the games are in system folders at the card's top, with no folder of games around them.
@@ -189,8 +189,8 @@ it.one = %d cartella della scheda non si può leggere: %s
 it.other = %d cartelle della scheda non si possono leggere: %s
 vi = Không đọc được %d thư mục trong thẻ: %s
 ko = 읽을 수 없는 폴더 %d개: %s
-ru.one = %d папок на ней не читается: %s
-ru.other = %d папок на ней не читается: %s
+ru.one = Папок на ней не читается: %d — %s
+ru.other = Папок на ней не читается: %d — %s
 
 [card2.pop_unread_some]
 note = card2.pop_unread when more than three folders cannot be read: %d is how many, always more than three (so the plural in each language), %s the first three's names joined by ", ".
@@ -204,7 +204,7 @@ ja = 読み込めないフォルダが %d 個あります（%s など）
 it = %d cartelle della scheda non si possono leggere, tra cui %s
 vi = Không đọc được %d thư mục trong thẻ, có cả %s
 ko = 읽을 수 없는 폴더 %d개 (예: %s)
-ru = %d папок на ней не читается, среди них %s
+ru = Папок на ней не читается: %d, среди них %s
 
 [card2.pop_put_in]
 note = The last line of the pop-up for a second card put in while the handheld runs ("9 games joined from the second card", "Second card back", "Not now"), or the pop-up's one line for a card whose games are not used: the slots share their power, and the system card resets when a card touches the second slot. Never said for a card in at the start. "it" is the second card (feminine in es, fr, de, it; masculine cartão in pt-BR); the handheld is "console" in es, pt-BR, fr, it, "Konsole" in de, "本体" in ja, "掌机" in zh-Hans, as hare.txt has them.

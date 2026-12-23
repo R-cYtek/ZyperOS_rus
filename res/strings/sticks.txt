@@ -33,7 +33,7 @@ ja = スティックで十字
 it = Croce
 vi = Cần trái làm D-pad
 ko = 왼쪽 스틱 방향키
-ru = Левый стик как крестовина
+ru = Стик: крест
 
 [sticks.calibrated]
 note = The Sticks row's value once the sticks are calibrated (else controls.default, Default); and Try It's Y hint back to the calibration from sticks.key_before. Begins with a capital, as every value does; the plural where the language agrees it with the sticks.

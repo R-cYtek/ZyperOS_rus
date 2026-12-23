@@ -816,6 +816,14 @@ static bool covers(TTF_Font *f, const char *s)
 	for (; *u; u++) {
 		unsigned c;
 
+		/* Cyrillic is two bytes (U+0400..U+04FF); Lexend has none */
+		if (*u >= 0xC0 && *u <= 0xDF && u[1] && (u[1] & 0xC0) == 0x80) {
+			c = (*u & 0x1Fu) << 6 | (u[1] & 0x3Fu);
+			if (c >= 0x0400 && c <= 0x052F && !TTF_GlyphIsProvided32(f, c))
+				return false;
+			u += 1;
+			continue;
+		}
 		if (*u < 0xE1 || *u > 0xEF || !u[1] || !u[2] || (u[1] & 0xC0) != 0x80 || (u[2] & 0xC0) != 0x80) continue;
 		c = (*u & 0x0Fu) << 12 | (u[1] & 0x3Fu) << 6 | (u[2] & 0x3F);
 		/* A shape (padglyph.h) is drawn, and no face is asked for it */

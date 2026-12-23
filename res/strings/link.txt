@@ -411,7 +411,7 @@ ja = もう一台なしで続けます。止まったりおかしくなったり
 it = Senza l'altra console. Alcuni giochi si fermano o vanno in errore.
 vi = Không có máy kia. Một số trò chơi sẽ dừng hoặc bị lỗi.
 ko = 상대 없이 진행합니다. 일부 게임은 멈추거나 오류가 날 수 있습니다.
-ru = Без второго игрока. Некоторые игры остановятся или пойдут неправильно.
+ru = Без второго игрока. Некоторые игры встанут или сломаются.
 
 [link.quit_line]
 note = The small line under Quit (gamemenu.quit) in link.lost_heading's question: the game ends, as from the in-game menu's Quit.
@@ -453,7 +453,7 @@ ja = その本体に参加できませんでした。コードを確認して、
 it = Impossibile unirsi a quella console. Controlla il codice e riprova.
 vi = Không vào được máy đó. Hãy kiểm tra mã và thử lại.
 ko = 참여하지 못했습니다. 코드를 확인하고 다시 시도하세요.
-ru = Не удалось подключиться к этому устройству. Проверьте код и попробуйте снова.
+ru = Не удалось войти. Проверьте код и попробуйте снова.
 
 [link.fail_answer]
 note = Under the tiles when this handheld joined the host's network and the host did not answer (its Link Cable page closed, or its game is not on Gambatte). Two lines at most under the tiles.
@@ -551,7 +551,7 @@ ja = USB-C ケーブルで接続：コード不要。先にこちらで参加し
 it = Con il cavo USB-C: nessun codice. Prima Unisciti qui, poi Ospita sull'altro.
 vi = Trên cáp USB-C: không cần mã. Chọn Vào phòng ở đây trước, rồi Tạo phòng ở máy kia.
 ko = USB-C 연결은 코드가 필요 없습니다. 여기서 참여를 먼저, 상대에서 방 만들기를 선택하세요.
-ru = По кабелю USB-C: код не нужен. Сначала «Присоединиться» здесь, затем «Хост» на втором.
+ru = USB-C: без кода. Здесь «Присоединиться», на втором — «Хост».
 
 [link.cable_line_host]
 note = Under the Host and Join tiles on the end of the USB-C cable that the other one powers (it chose Join): the link goes over the cable, with no code, and this one hosts. Host is link.host as it reads in this language.
@@ -621,7 +621,7 @@ ja = ケーブルで通信できません。もう一台の Pixel 2 で参加�
 it = Nessun collegamento sul cavo. Scegli Unisciti sull'altro Pixel 2, poi Ospita qui.
 vi = Cáp chưa nối được. Chọn Vào phòng trên Pixel 2 kia, rồi Tạo phòng ở đây.
 ko = 케이블 연결이 없습니다. 상대 Pixel 2에서 참여한 뒤 여기서 방을 만드세요.
-ru = Связи по кабелю нет. Выберите «Присоединиться» на втором Pixel 2, затем «Хост» здесь.
+ru = Нет связи по кабелю. На втором Pixel 2 — «Присоединиться», здесь — «Хост».
 
 [link.fail_cable_join]
 note = Under the tiles when the link over the USB-C cable did not come, on the end that gives the power: this one must choose Join first, then the other one Host. Join and Host are link.join and link.host as they read in this language. Two lines at most.
@@ -635,7 +635,7 @@ ja = ケーブルで通信できません。こちらで参加を選び、もう
 it = Nessun collegamento sul cavo. Scegli Unisciti qui, poi Ospita sull'altro Pixel 2.
 vi = Cáp chưa nối được. Chọn Vào phòng ở đây, rồi Tạo phòng trên Pixel 2 kia.
 ko = 케이블 연결이 없습니다. 여기서 참여한 뒤 상대 Pixel 2에서 방을 만드세요.
-ru = Связи по кабелю нет. Выберите «Присоединиться» здесь, затем «Хост» на втором Pixel 2.
+ru = Нет связи. Здесь — «Присоединиться», на втором Pixel 2 — «Хост».
 
 [link.gambatte_heading]
 note = The heading of the question the Link Cable row asks on a Game Boy or Game Boy Color game running on mGBA (my decision, 2026-11-27): the link runs on Gambatte, so the game starts again on it. A heading in Title Case, the action, never a question. Gambatte is a core's name, never translated.

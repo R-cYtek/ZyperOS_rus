@@ -15,7 +15,7 @@ ja = 再起動で更新
 it = Riavvia e installa
 vi = Cần khởi động lại
 ko = 재시작하여 업데이트
-ru = Перезапуск для обновления
+ru = Нужен перезапуск
 
 [update.value_restart_back]
 note = MENU's System Update row, its value: going back to the version before waits for a restart. tight: beside sysmenu.update in the panel's 864 units, as update.value_restart_update
@@ -29,7 +29,7 @@ ja = 再起動で戻す
 it = Riavvia e torna
 vi = Khởi động lại để quay về
 ko = 재시작하여 복원
-ru = Перезапуск для возврата
+ru = Перезапуск: откат
 
 [update.value_downloading]
 note = MENU's System Update row, its value while an update downloads. tight: beside sysmenu.update in the panel's 864 units

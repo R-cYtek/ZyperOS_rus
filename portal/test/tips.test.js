@@ -9,7 +9,7 @@ import { putSetting } from "../src/db.js";
 const SECRET = "whsec_test";
 const E = { STRIPE_WEBHOOK_SECRET: SECRET, REPO: "tarikbc/ZyperOS", DISCORD_GUILD_ID: "G", DISCORD_TOKEN: "b" };
 const call = (path, o = {}) => raw(path, { ...o, envOver: { ...E, ...o.envOver } });
-const T = "/board/tips/thanks", ROLE = "/board/tips/role";
+const T = "/tips/thanks", ROLE = "/board/tips/role";
 let given, taken, member;
 beforeEach(async () => {
   await wipe(); given = []; taken = []; member = true;
@@ -72,13 +72,13 @@ describe("Stripe's webhook", () => {
   it("knows a monthly tip, and takes a refunded or disputed one off the list", async () => {
     await paid({ mode: "subscription", payment_intent: null });
     expect((await rows())[0].monthly).toBe(1);
-    for (let n = 1; n <= 6; n++) await show(n);
+    for (let n = 1; n <= 5; n++) await show(n);
     await env.DB.prepare("UPDATE tips SET payment_id = 'pi_' || name WHERE name IS NOT NULL").run();
-    await stripe("charge.refunded", { payment_intent: "pi_P6", refunded: false });
-    expect((await (await call("/board/tips/latest.json")).json()).tips).toHaveLength(6);
-    await stripe("charge.refunded", { payment_intent: "pi_P6", refunded: true });
-    expect((await (await call("/board/tips/latest.json")).json()).tips.map(t => t.name)).toEqual(["P5", "P4", "P3", "P2", "P1"]);
-    await stripe("charge.dispute.created", { payment_intent: "pi_P5" });
+    await stripe("charge.refunded", { payment_intent: "pi_P5", refunded: false });
+    expect((await (await call("/board/tips/latest.json")).json()).tips).toHaveLength(5);
+    await stripe("charge.refunded", { payment_intent: "pi_P5", refunded: true });
+    expect((await (await call("/board/tips/latest.json")).json()).tips.map(t => t.name)).toEqual(["P4", "P3", "P2", "P1"]);
+    await stripe("charge.dispute.created", { payment_intent: "pi_P4" });
     expect((await (await call("/board/tips/latest.json")).json()).tips).toEqual([]);
   });
 });
@@ -96,7 +96,7 @@ it("a refunded monthly tip is known by its customer, and no one-time tip goes wi
 describe("the thank-you page is the payer's alone", () => {
   it("puts the secret in a cookie no script reads, and sends out only its fingerprint", async () => {
     const b = await browser();
-    expect(b.set).toMatch(/^zb_tip=[\w-]{43}; Path=\/board\/tips; HttpOnly; Secure; SameSite=Lax; Max-Age=172800$/);
+    expect(b.set).toMatch(/^zb_tip=[\w-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=172800$/);
     expect(b.ref).toBe(await sha256(b.cookie.slice(7)));
     expect((await call("/board/tips/start", { method: "POST", headers: { Origin: "https://evil.example" } })).status).toBe(403);
   });
@@ -138,11 +138,22 @@ describe("the thank-you page is the payer's alone", () => {
     await call(T, { method: "POST", form: { name: "Bob", show: "1", role: "1" }, cookie: b.cookie });
     expect((await rows())[0]).toMatchObject({ name: "Ana", state: "asked", want_role: 0 });
     const r = await call(T, { cookie: b.cookie });
-    expect(r.headers.get("set-cookie")).toContain("zb_tip=; Path=/board/tips; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+    expect(r.headers.get("set-cookie")).toContain("zb_tip=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
     await env.DB.prepare("UPDATE tips SET answered_at = NULL, paid_at = paid_at - 172800001").run();
     expect(await (await call(T, { cookie: b.cookie })).text()).not.toContain("<form class=\"tipform\"");
     await env.DB.prepare("UPDATE tips SET paid_at = paid_at + 172800001, refunded_at = 1").run();
     expect(await (await call(T, { cookie: b.cookie })).text()).not.toContain("<form class=\"tipform\"");
+  });
+  it("has an address of its own, without the Board's bar, and comes back to it after a language pick", async () => {
+    const x = await (await call(T)).text();
+    expect(x).not.toContain('class="bbar"');
+    expect(x).not.toContain('data-site-link="Board" aria-current');
+    expect(await (await call("/board")).text()).toContain('data-site-link="Board" aria-current');
+    expect(x).toContain(`name="return" value="${T}"`);
+    const l = await call("/board/lang", { method: "POST", form: { l: "fr", return: T } });
+    expect(l.headers.get("location")).toBe(T);
+    for (const bad of ["/tips/thanks/../../x", "/tips/thanksx", "/tips//evil.example", "//evil.example"])
+      expect((await call("/board/lang", { method: "POST", form: { l: "fr", return: bad } })).headers.get("location")).toBe("/board");
   });
   it("waits for Stripe's message, then stops asking", async () => {
     const b = await browser();
@@ -243,9 +254,9 @@ describe("the role's edges", () => {
 });
 
 describe("the site's list", () => {
-  it("appears at five, newest first, ten at most, and never with a private one", async () => {
+  it("appears at four, newest first, ten at most, and never with a private one", async () => {
     const get = async () => (await (await call("/board/tips/latest.json")).json()).tips;
-    for (let n = 1; n <= 4; n++) await show(n);
+    for (let n = 1; n <= 3; n++) await show(n);
     await show(20, { state: "asked", name: "Not yet" });
     await show(21, { state: "private", name: "Never" });
     expect(await get()).toEqual([]);
@@ -255,6 +266,37 @@ describe("the site's list", () => {
     const l = await get();
     expect(l).toHaveLength(10);
     expect(l[0]).toMatchObject({ name: "P14", day: "2026-12-14" });
+  });
+});
+
+describe("the site's list, kept for a minute", () => {
+  const envOver = { PAGE_CACHE_SECONDS: "60" }, get = () => call("/board/tips/latest.json", { envOver });
+  it("answers the next visitor with no database, and drops the copy when I hide or add one", async () => {
+    await caches.default.delete(new Request(`${env.ORIGIN || "https://zyperos.com"}/board/tips/latest.json`));
+    for (let n = 1; n <= 5; n++) await show(n);
+    const a = await get();
+    expect(a.headers.get("x-board-cache")).toBe(null);
+    expect((await a.json()).tips).toHaveLength(5);
+    await show(6);
+    const b = await get();
+    expect(b.headers.get("x-board-cache")).toBe("hit");
+    expect(b.headers.get("cache-control")).toBe("public, max-age=60");
+    expect((await b.json()).tips).toHaveLength(5);
+    const [me] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    await call(`/board/inbox/tips/${(await rows())[0].id}`, { method: "POST", form: { to: "hidden" }, cookie: me, envOver });
+    expect((await (await get()).json()).tips.map(t => t.name)).toEqual(["P6", "P5", "P4", "P3", "P2"]);
+    await call("/board/inbox/tips", { method: "POST", form: { name: "New", amount: "5", currency: "USD", day: "2026-12-20", agreed: "1" }, cookie: me, envOver });
+    expect((await (await get()).json()).tips[0].name).toBe("New");
+  });
+  it("a deleted account's name leaves the kept list at once", async () => {
+    await caches.default.delete(new Request(`${env.ORIGIN || "https://zyperos.com"}/board/tips/latest.json`));
+    for (let n = 1; n <= 5; n++) await show(n);
+    const [c, id] = await signedIn("sami");
+    await env.DB.prepare("UPDATE tips SET person_id = ? WHERE name = 'P5'").bind(id?.id ?? id).run();
+    expect((await (await get()).json()).tips.map(t => t.name)).toContain("P5");
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM tips WHERE person_id IS NOT NULL").first()).n).toBe(1);
+    await call("/board/me/delete", { method: "POST", cookie: c, envOver });
+    expect((await (await get()).json()).tips.map(t => t.name)).toEqual(["P4", "P3", "P2", "P1"]);
   });
 });
 

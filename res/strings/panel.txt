@@ -69,7 +69,7 @@ ja = 残り時間
 it = Tempo
 vi = Thời gian còn lại
 ko = 남은 시간
-ru = Осталось времени
+ru = Осталось
 
 [panel.battery_both]
 note = MENU > Battery Icon's value: the battery's charge inside the battery mark ("82") and the time left beside it ("2h 15m"), both at once. A named choice: both of the two values before it. review: zh-Hans 两者 (the two of them).

@@ -375,8 +375,8 @@ it.one = su %d sistema
 it.other = su %d sistemi
 vi = trên %d hệ máy
 ko = 시스템 %d개
-ru.one = на %d системе
-ru.other = на %d системах
+ru.one = систем: %d
+ru.other = систем: %d
 
 [scraper.names_details]
 note = A row of the Scraper's Settings list: whether a run looks up the names, years and synopses of games that have a cover but no name; its value On or Off, and A switches it. Short.
@@ -390,7 +390,7 @@ ja = 名前と詳細
 it = Nomi e dettagli
 vi = Tên và thông tin
 ko = 이름·상세 정보
-ru = Названия и описание
+ru = Названия и детали
 
 [scraper.names_n]
 note = On the Scraper's plan, beside "656 MB to fetch": how many games a run looks up names and details for. Short: it shares the line.
@@ -572,7 +572,7 @@ ja = 取得予定 %s
 it = %s da scaricare
 vi = %s cần tải
 ko = 다운로드 %s
-ru = К загрузке: %s
+ru = %s скачать
 
 [scraper.videos_for_systems]
 note = Under the Videos for question's heading: the choice is for every system with videos on, and its sizes add them up. Short
@@ -592,8 +592,8 @@ it.one = Per %d sistema con i video attivi
 it.other = Per %d sistemi con i video attivi
 vi = Cho %d hệ máy đang bật video
 ko = 영상이 켜진 시스템 %d개
-ru.one = Для %d систем с включённым видео
-ru.other = Для %d систем с включённым видео
+ru.one = Для систем с видео: %d
+ru.other = Для систем с видео: %d
 
 [scraper.no_room]
 note = A run would not fit on the card, or the card filled up during one: said when A is pressed, and under "All done" when a run stopped for it

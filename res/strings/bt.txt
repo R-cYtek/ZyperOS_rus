@@ -210,7 +210,7 @@ ja = 登録解除
 it = Dissocia
 vi = Hủy ghép nối
 ko = 등록 해제
-ru = Удалить
+ru = Забыть
 
 [bt.forgotten]
 note = The note under the list after a headset is forgotten (unpaired)

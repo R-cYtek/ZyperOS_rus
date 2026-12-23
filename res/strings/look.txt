@@ -224,7 +224,7 @@ ja = 選択中の項目がやわらかい影の上に浮き上がります。
 it = L'elemento selezionato si solleva su un'ombra morbida.
 vi = Mục đang chọn nổi lên trên bóng mờ nhẹ.
 ko = 선택 항목이 부드러운 그림자 위로 떠오릅니다.
-ru = Элемент в фокусе приподнимается на мягкой тени.
+ru = Элемент в фокусе встаёт на мягкой тени.
 
 [look.focus_none_note]
 note = Under Highlight's list, beside its picture, for None: what it does, one sentence

@@ -31,20 +31,6 @@ vi = Chỉ\nsạc
 ko = 충전만
 ru = Только\nзарядка
 
-[xfer.tile_file_transfer]
-note = A tile, two lines: USB File Transfer, files to and from the computer. tight.
-en = File\nTransfer
-zh-Hans = 文件\n传输
-es = Transferir\narchivos
-pt-BR = Transferir\narquivos
-fr = Transfert de\nfichiers
-de = Datei-\nübertragung
-ja = ファイル\n転送
-it = Trasferisci\nfile
-vi = Truyền\ntệp
-ko = 파일\n전송
-ru = Передача\nфайлов
-
 [xfer.tile_developer]
 note = A tile, two lines, on a development image or with Developer Mode unlocked (src/devmode.h): a developer's SSH link over the cable. tight. review: pt-BR "Desenvolvedor" is 265 units at meta size, inside the 272 tile but past its margin.
 en = Developer\n(SSH)
@@ -295,7 +281,7 @@ ja = ケーブルを挿し直すか、USB-A - USB-C ケーブルを使って�
 it = Ricollega il cavo, oppure usa un cavo da USB-A a USB-C: si collega sempre.
 vi = Hãy rút cáp ra rồi cắm lại, hoặc dùng cáp USB-A sang USB-C: lần nào cũng kết nối được.
 ko = 케이블을 뺐다 꽂거나 USB-A–USB-C 케이블을 사용하세요.
-ru = Отсоедините кабель и вставьте снова или используйте кабель USB-A — USB-C: он подключается всегда.
+ru = Отсоедините кабель и вставьте снова или возьмите USB-A — USB-C: он подключается всегда.
 
 [xfer.phone_said]
 note = After the player answers Phone: the handheld now powers the phone and is its USB host (a phone takes the side of a USB-C to USB-C cable that waits for power, so the handheld gives it, 2026-11-13), and what the phone must do: turn on its USB tethering, which shares the phone's network over the cable. Then the handheld goes online through the phone (the top bar's link mark shows it); USB File Transfer no longer opens by itself (#481, 2026-11-30). Android's own names: Settings > Network & internet > Hotspot & tethering > USB tethering (Samsung: Connections > Mobile Hotspot and Tethering); use each language's Android word for tethering. Over any screen but a game, under the heading xfer.tile_phone, until the cable comes out or the phone's network has its address. Never say "power" here. Up to four balanced lines at the menu's size, else six at the smaller.
@@ -435,7 +421,7 @@ ja = 起動できませんでした
 it = Impossibile avviare
 vi = Không khởi động được
 ko = 시작하지 못했습니다
-ru = Не удалось запустить
+ru = Не запустилось
 
 [xfer.browsers]
 note = File Transfer's screen: a row label; its value is how many browsers are signed in, xfer.connected. review: zh-Hans says 客户端 (clients) because the font cut lacks 浏 of 浏览器; cut the font again (make cjk-font) to say 浏览器.
@@ -483,8 +469,8 @@ it.one = %d connesso
 it.other = %d connessi
 vi = %d đã kết nối
 ko = %d개 연결됨
-ru.one = Подключились: %d
-ru.other = Подключились: %d
+ru.one = Подключено: %d
+ru.other = Подключено: %d
 
 [xfer.now]
 note = File Transfer's screens (and the hotspot's): a row label; its value is the transfer's last news ("receiving Game.zip").
@@ -694,7 +680,7 @@ ja = アドレスがありません。Windows ではデバイス マネージャ
 it = Il computer non ha un indirizzo. Su Windows: Gestione dispositivi, Schede di rete.
 vi = Máy tính không nhận địa chỉ. Trên Windows, hãy kiểm tra Network adapters trong Device Manager.
 ko = PC가 주소를 받지 못했습니다. Windows 장치 관리자의 네트워크 어댑터를 확인하세요.
-ru = Компьютер не получил адрес. В Windows проверьте «Сетевые адаптеры» в «Диспетчере устройств».
+ru = ПК без адреса. В Windows проверьте «Сетевые адаптеры» в Диспетчере устройств.
 
 [xfer.row_on]
 note = MENU's File Transfer row's value while it runs behind the shelf with nothing moving. A value, begun with a capital.
@@ -1115,6 +1101,20 @@ it = Chiavetta USB
 vi = Ổ USB
 ko = USB 저장 장치
 ru = Флешка
+
+[xfer.ssh_on]
+note = A line under the tiles of Computer Connected while Developer Mode's SSH runs on the cable: what to type on the computer. %s is the handheld's address on the cable, as 10.42.77.229
+en = SSH on: ssh root@%s
+zh-Hans = SSH 已开启：ssh root@%s
+es = SSH activado: ssh root@%s
+pt-BR = SSH ligado: ssh root@%s
+fr = SSH activé : ssh root@%s
+de = SSH an: ssh root@%s
+ja = SSH オン：ssh root@%s
+it = SSH attivo: ssh root@%s
+vi = SSH bật: ssh root@%s
+ko = SSH 켜짐: ssh root@%s
+ru = SSH включён: ssh root@%s
 
 [xfer.mode_portal]
 note = MENU > USB File Transfer's question with a computer on the cable (DESIGN.md 11.18), a list as What did you plug in? is: the first row's name, the File Transfer page in the computer's browser, which the row opened before the question. Its mark is a globe. The other row's name is xfer.tile_usb_drive's (Flash Drive). Title Case in English, as the tiles' names.

@@ -55,7 +55,7 @@ ja = 再開
 it = Riprendi
 vi = Chơi tiếp
 ko = 이어하기
-ru = Продолжить
+ru = Дальше
 
 [games.play]
 note = The hint by A: it starts the game

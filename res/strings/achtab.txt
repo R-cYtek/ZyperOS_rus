@@ -34,8 +34,8 @@ it.one = %d / %d · %d da inviare
 it.other = %d / %d · %d da inviare
 vi = %d / %d · %d chờ gửi
 ko = %d / %d · 전송 대기 %d개
-ru.one = %d / %d · %d ждут отправки
-ru.other = %d / %d · %d ждут отправки
+ru.one = %d / %d · ждут отправки: %d
+ru.other = %d / %d · ждут отправки: %d
 
 [achtab.not_system]
 note = Where the list would be, for a game of a system whose games ZyperOS cannot identify for RetroAchievements (the Sega CD, the Saturn, ...). One or two sentences, balanced onto up to four lines.

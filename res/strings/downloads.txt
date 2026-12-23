@@ -79,7 +79,7 @@ ja = オフライン可
 it = Pronti offline
 vi = Dùng offline
 ko = 오프라인 가능
-ru = Готово офлайн
+ru = Офлайн
 
 [downloads.missing_n]
 note = The Covers row's value: how many games have no cover yet. %d is the count. A value, begun with a capital (the Scraper's own, scraper.missing_n, is a fact inside a line).
@@ -274,8 +274,8 @@ it.one = %s su %d sistema
 it.other = %s su %d sistemi
 vi = %s trên %d hệ máy
 ko = %s · 시스템 %d개
-ru.one = %s на %d системе
-ru.other = %s на %d системах
+ru.one = %s · систем: %d
+ru.other = %s · систем: %d
 
 [downloads.one_request]
 note = The line over the keys on Names and Details: each game's names cost one ScreenScraper request, of the account's requests for the day.
@@ -457,7 +457,7 @@ ja = 名前あり
 it = Con nome
 vi = Đã có tên
 ko = 이름 있음
-ru = С названиями
+ru = С именами
 
 [downloads.tile_to_look_up]
 note = The Names and Details page's right tile, over how many games a download would look up.
@@ -534,7 +534,7 @@ it.other = %d nomi · una richiesta a ScreenScraper ciascuno
 vi = %d tên · mỗi tên một yêu cầu ScreenScraper
 ko = 이름 %d개 · ScreenScraper 요청 1회
 ru.one = Названий: %d · один запрос ScreenScraper
-ru.other = Названий: %d · по одному запросу ScreenScraper на каждое
+ru.other = Названий: %d · запрос ScreenScraper на каждое
 
 [downloads.n_games]
 note = A system's games page's second line: how many games it has. %d is the count.

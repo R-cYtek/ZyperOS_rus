@@ -41,7 +41,7 @@ ja = 追加日
 it = Aggiunti di recente
 vi = Mới thêm
 ko = 최근 추가
-ru = Недавно добавленные
+ru = Новые
 
 
 [sort.added]

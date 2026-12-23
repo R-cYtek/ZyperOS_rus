@@ -32,7 +32,7 @@ ja = 同期中 %d%%
 it = Sincronizzo %d%%
 vi = Đang đồng bộ %d%%
 ko = 동기화 중 %d%%
-ru = Синхронизация %d%%
+ru = Синхр. %d%%
 
 [sync.value_not_finished]
 note = Sync's row value after a sync was cut short (Wi-Fi lost, the other device gone) and has not finished since: the other device may not have the newest save yet.
@@ -60,7 +60,7 @@ ja = 未同期
 it = Non ancora
 vi = Chưa đồng bộ
 ko = 아직 동기화 안 됨
-ru = Ещё не синхронизировано
+ru = Пока нет
 
 [sync.value_now]
 note = Sync's row value: the last sync finished under a minute ago. Short: it shares the row with the row's name.
@@ -74,7 +74,7 @@ ja = たった今
 it = Proprio ora
 vi = Vừa đồng bộ
 ko = 방금 동기화됨
-ru = Синхронизировано только что
+ru = Только что
 
 [sync.value_min]
 note = Sync's row value: the last sync finished %d minutes ago (1 to 59). A short unit, no plural. Short: the row's name says what it is.
@@ -88,7 +88,7 @@ ja = %d 分前
 it = %d min fa
 vi = %d phút trước
 ko = %d분 전 동기화됨
-ru = Синхронизировано %d мин назад
+ru = %d мин назад
 
 [sync.value_hours]
 note = Sync's row value: the last sync finished %d hours ago (1 to 23). A short unit, no plural.
@@ -102,7 +102,7 @@ ja = %d 時間前
 it = %d h fa
 vi = %d giờ trước
 ko = %d시간 전 동기화됨
-ru = Синхронизировано %d ч назад
+ru = %d ч назад
 
 [sync.value_days]
 note = Sync's row value: the last sync finished %d days ago. A short unit, no plural.
@@ -116,7 +116,7 @@ ja = %d 日前
 it = %d g fa
 vi = %d ngày trước
 ko = %d일 전 동기화됨
-ru = Синхронизировано %d дн. назад
+ru = %d дн. назад
 
 [sync.value_away]
 note = Sync's row value when one of the devices it syncs with has not been reached for 6 minutes or more: %s is that device's own name ("Den PC", "Brick 0C11"). The name comes first in every language. Short: it shares MENU's row with the row's name, and Devices says when it was last seen.
@@ -130,7 +130,7 @@ ja = %s：未接続
 it = %s: assente
 vi = %s: vắng mặt
 ko = %s: 연결 안 됨
-ru = %s: не на связи
+ru = %s: нет связи
 
 [sync.value_battery]
 note = Sync's row value while it waits: off the charger with the battery under 5%, about to run out. Starts with a capital.
@@ -144,7 +144,7 @@ ja = バッテリー残量低下
 it = Batteria scarica
 vi = Pin yếu
 ko = 배터리 부족
-ru = Батарея разряжена
+ru = Заряд на нуле
 
 [sync.value_hot]
 note = Sync's row value while it waits: the handheld is getting hot (glossary: Getting hot), so it does nothing until it cools.
@@ -291,7 +291,7 @@ ja = ゲーム終了時に送ります。
 it = Partono a fine partita.
 vi = Bản lưu gửi khi chơi xong.
 ko = 게임이 끝나면 세이브를 보내요.
-ru = Сохранения отправляются по окончании игры.
+ru = Сохранения уходят в конце игры.
 
 [sync.note_start]
 note = The note under it: a newer save arrives before a game starts. A sentence, short: a note is one line of about 28 characters.
@@ -459,7 +459,7 @@ ja = 画面と操作は同期しません。
 it = Schermo e comandi: mai.
 vi = Hiển thị và nút: không đồng bộ.
 ko = 화면과 조작법은 동기화하지 않아요.
-ru = Экран и управление не синхронизируются.
+ru = Экран и кнопки не перенести.
 
 [sync.connected]
 note = The value of a device's row on the Devices page while this handheld reaches it now. Starts with a capital.
@@ -501,7 +501,7 @@ ja = スマホやパソコンを追加
 it = Aggiungi telefono o computer
 vi = Thêm điện thoại, máy tính
 ko = 휴대폰 또는 PC 추가
-ru = Добавить телефон или компьютер
+ru = Добавить телефон или ПК
 
 [sync.stop_heading]
 note = The heading of the question A on a device on the Devices page asks.
@@ -795,7 +795,7 @@ ja = 不明なデバイス
 it = Dispositivo sconosciuto
 vi = Thiết bị không rõ
 ko = 알 수 없는 기기
-ru = Неизвестное устройство
+ru = Неизвестное
 
 [sync.conflict_saved_now]
 note = A row's value on Two Saves: this version was left under a minute ago. Short: it shares the row with a handheld's name.
@@ -907,7 +907,7 @@ ja = %s から新しいセーブを取得中
 it = Prendo il salvataggio nuovo da %s
 vi = Đang lấy bản lưu mới hơn từ %s
 ko = %s에서 새 세이브 받는 중
-ru = Получение более нового сохранения с %s
+ru = Новое сохранение с %s
 
 [sync.loading_bios]
 note = The loading picture's line before a game starts, while a BIOS file the game's system reads (a DS's bios7.bin) comes from another device first: %s is that device's name. B under it plays without waiting. Keep the words around the name short, about 30 characters.
@@ -1117,7 +1117,7 @@ ja = 起動できません
 it = Non si avvia
 vi = Không khởi động được
 ko = 시작하지 못함
-ru = Не удалось запустить
+ru = Не запустилось
 
 [sync.did_not_answer]
 note = A one-line message when Syncthing did not take a change the player asked for (a device added or taken out).
@@ -1270,8 +1270,8 @@ it.one = %d file da ricevere
 it.other = %d file da ricevere
 vi = Còn %d tệp cần nhận
 ko = 받을 파일 %d개
-ru.one = Файлов к получению: %d
-ru.other = Файлов к получению: %d
+ru.one = Получить файлов: %d
+ru.other = Получить файлов: %d
 
 [sync.server_add]
 note = The large line after the player picked a computer or a phone on Add a Phone or Computer: accept this handheld on that device's Syncthing page. %s is this handheld's name ("Pixel 2 A3F6"), which that page shows.
@@ -1382,7 +1382,7 @@ ja = カードの空きが不足
 it = Scheda piena
 vi = Thẻ nhớ gần đầy
 ko = 카드 공간 부족
-ru = Карта почти полна
+ru = Мало места
 
 [sync.value_folder_error]
 note = Sync's row value, and its Status, when Syncthing will not sync one of the folders for another reason (its log says which). Short.
@@ -1452,7 +1452,7 @@ ja = %s の新しいセーブを確認中
 it = Cerco un salvataggio nuovo su %s
 vi = Đang hỏi %s có bản lưu mới hơn không
 ko = %s에 새 세이브가 있는지 확인 중
-ru = Проверка %s на более новое сохранение
+ru = Ищем сохранение новее на %s
 
 [sync.what_model_note]
 note = A note under What Syncs, under sync.what_note, kept in view under the switches: the cores' options and the core a game plays on sync only between handhelds of the same model (two Pixel 2s, not a Pixel 2 and a Brick); cheats sync everywhere. One line, short.
@@ -1466,4 +1466,4 @@ ja = ゲーム設定は同じ機種だけ。
 it = Opzioni di gioco per modello.
 vi = Tùy chọn: chỉ cùng dòng máy.
 ko = 게임 옵션: 같은 모델끼리만.
-ru = Параметры игр: только одинаковые модели.
+ru = Параметры игр: та же модель.

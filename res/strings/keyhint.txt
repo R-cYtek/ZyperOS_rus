@@ -185,7 +185,7 @@ ja = 登録解除
 it = Dissocia
 vi = Hủy ghép nối
 ko = 등록 해제
-ru = Удалить
+ru = Забыть
 
 [keyhint.connect]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Bluetooth: A connects the headset. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).
@@ -241,7 +241,7 @@ ja = 削除
 it = Dimentica
 vi = Xóa mạng
 ko = 등록 해제
-ru = Удалить
+ru = Забыть
 
 [keyhint.go]
 note = A button hint's word, beside its button's glyph (src/keyhints.h): Play Time: A goes to the game or the system. Short, as each language writes a hint's word (a capital first, Title Case in English: DESIGN.md 11.4).

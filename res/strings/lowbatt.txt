@@ -13,7 +13,7 @@ ja = バッテリー残量不足
 it = Batteria troppo scarica
 vi = Pin quá yếu
 ko = 배터리가 부족합니다
-ru = Батарея разряжена
+ru = Низкий заряд
 
 [lowbatt.line]
 note = The line under the title: what to do

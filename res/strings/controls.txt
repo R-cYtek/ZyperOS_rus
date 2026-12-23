@@ -74,7 +74,7 @@ ja = ホットキー
 it = Scorciatoie
 vi = Phím tắt
 ko = 단축키
-ru = Горячие клавиши
+ru = Комбо
 
 [controls.page.mp4]
 note = A page's name, in "Controls: In MP4": MP4 is the media player's name, never translated.
@@ -190,7 +190,7 @@ vi = Bài trước/sau
 ko = 이전/다음 곡
 
 # On the shelf
-ru = Предыдущая/следующая песня
+ru = Сменить песню
 
 [controls.open_play]
 note = What A does on the home and a shelf: open a system, play a game.
@@ -360,7 +360,7 @@ ja = 長押し：セーブ・電源オフ
 it = Tieni: salva e spegni
 vi = Giữ: lưu và tắt máy
 ko = 길게: 저장 후 전원 끄기
-ru = Удерживать: сохранить и выключить
+ru = Удерж.: сохранить и выкл.
 
 [controls.note_some]
 note = The footnote under the turbo row, the width of the panel: cut after about 30 characters.
@@ -490,7 +490,7 @@ ja = 巻き戻し/早送り
 it = Avanti o indietro
 vi = Tua, giữ để nhanh hơn
 ko = 탐색·길게 누르면 빠르게
-ru = Перемотка, удерживать — быстрее
+ru = Перемотка
 
 [controls.mode]
 note = What Y does in MP4: the play mode (repeat, shuffle) on music, a book's speed, or a video's Repeat (Off, One, All; the word of MP4's menu row sysmenu.mp4_repeat).
@@ -846,7 +846,7 @@ ja = 左難易度
 it = Difficoltà sin.
 vi = Độ khó trái
 ko = 왼쪽 난이도
-ru = Левый переключатель сложности
+ru = Левая сложность
 
 [controls.right_difficulty]
 note = Atari 7800: the right difficulty switch.
@@ -860,7 +860,7 @@ ja = 右難易度
 it = Difficoltà des.
 vi = Độ khó phải
 ko = 오른쪽 난이도
-ru = Правый переключатель сложности
+ru = Правая сложность
 
 [controls.turn_screen]
 note = Lynx and WonderSwan: turn the picture for a game played on its side.
@@ -1196,7 +1196,7 @@ ja = 長押し：強制終了
 it = Tieni: uscita forzata
 vi = Giữ: buộc thoát
 ko = 길게: 강제 종료
-ru = Удерживать: принудительный выход
+ru = Удерж.: выход силой
 
 [controls.power]
 note = Pokémon mini: its power button.
@@ -1366,7 +1366,7 @@ ja = 長押し：終了して電源オフ
 it = Tieni: esci e spegni
 vi = Giữ: thoát và tắt máy
 ko = 길게: 종료 후 전원 끄기
-ru = Удерживать: выйти и выключить
+ru = Удерж.: выйти и выключить
 
 [controls.c_buttons]
 note = Nintendo 64: the page of its C buttons, in "Controls: C buttons". tight: French's heading has room for "C" only
@@ -2000,7 +2000,7 @@ ko = 방향 패드를 스틱으로
 # ---- the in-game menu's Controls tab (src/ctltab.c, src/ctltab_screen.c) ------
 # Its rows sit beside the handheld, in a column 580 units wide: a row's label
 # and its value share that, so keep each short.
-ru = Крестовина как стик
+ru = Крестовина: стик
 
 [controls.stick_toggle]
 note = A choice for a button on the Controls tab, on the four systems with D-pad as Stick (the N64, the Dreamcast, the PlayStation, the PSP): each press of the button turns the d-pad into the game's left stick, and the next press turns it back. The PSP's R2 has it from the start. A value beside the button (181 units of the 575, so 358 at most) and a row of the button's list of choices. The stick as controls.dpad_stick_title says it.
@@ -2028,7 +2028,7 @@ ja = 押す間スティック
 it = Levetta se tenuto
 vi = Cần khi giữ
 ko = 누르는 동안 스틱
-ru = Стик при удержании
+ru = Удерж.: стик
 
 [controls.pick_gives]
 note = The foot of a button's list of choices on the Controls tab, under a rule, for the choice under the cursor: the first %s the handheld's button as printed (Y), the second the choice (Cross, Turbo B, Nothing). One line, the panel's width (about 760 units).
@@ -2126,7 +2126,7 @@ ja = 十字でスティック
 it = Levetta
 vi = D-pad thành cần
 ko = 방향 패드를 스틱으로
-ru = Крестовина как стик
+ru = Крестовина: стик
 
 [controls.face_buttons]
 note = The Controls tab's row on a system whose face buttons carry letters (the Dreamcast, the Saturn, the Neo Geo Pocket): sets the handheld's four face buttons, A, B, X and Y, at once, By Letter or By Place; the handheld beside it lights the four. A row's label in the 580-unit column beside its value: where the language's words for face buttons do not fit beside By Place (es "Botones frontales" 416 units beside "Por posición" 291, of 539), the four as printed on the handheld, never translated, joined by the slash pairs are (L1/R1): A/B/X/Y.
@@ -2140,7 +2140,7 @@ ja = ABXY ボタン
 it = A/B/X/Y
 vi = Nút chính
 ko = 전면 버튼
-ru = Лицевые кнопки
+ru = A/B/X/Y
 
 [controls.by_letter]
 note = Face Buttons' value: each button of the handheld gives the game's button with its letter (A gives A). The value column beside Face Buttons.
@@ -2238,7 +2238,7 @@ ja = 長押し：十字
 it = Tieni: croce
 vi = Giữ: D-pad
 ko = 누른 동안 방향키
-ru = Удерживать: крестовина
+ru = Удерж.: крест
 
 [controls.pick_heading]
 note = The heading of a button's list of choices, opened with A on its row of the Controls tab: the button as printed (Y), then the system's name (PlayStation). Title size, over a 860-unit panel.

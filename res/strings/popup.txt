@@ -200,7 +200,7 @@ ko = 처음부터 시작했습니다
 ru = Игра запущена с начала
 
 [popup.bios_head]
-note = Over a Nintendo DS game as it starts, first line, when its resume point was made with other BIOS files than this handheld's Bios folder has (DS BIOS dumps, or none): the DS core cannot go on from it, so the game starts from its own in-game save (src/dsbios.h). Under it popup.bios_body. When the device that made it is known, popup.bios_head_from says it instead.
+note = Over a Nintendo DS or Game Boy Advance game as it starts, first line, when its resume point was made with other BIOS files than this handheld's Bios folder has (DS BIOS dumps or none; the GBA's official BIOS, gba_bios.bin, taken out since): the core cannot go on from it, so the game starts from its own in-game save (src/dsbios.h, src/gbabios.h). Under it popup.bios_body. When the device that made it is known, popup.bios_head_from says it instead.
 en = Resume made with other BIOS files
 zh-Hans = 进度是用其他 BIOS 文件存的
 es = Se guardó con otra BIOS
@@ -211,7 +211,7 @@ ja = 別の BIOS で作った続きです
 it = Ripresa fatta con un altro BIOS
 vi = Điểm tiếp tục từ BIOS khác
 ko = 다른 BIOS로 만든 이어하기
-ru = Продолжение создано с другими файлами BIOS
+ru = Продолжение с другими файлами BIOS
 
 [popup.bios_head_from]
 note = As popup.bios_head, when the resume point came from another device through Sync: %s is that device's name ("R36S 1A2B"), which can be long. Keep the words around it short.
@@ -225,7 +225,7 @@ ja = %s で別の BIOS で作成
 it = Fatto su %s con altro BIOS
 vi = Làm trên %s với BIOS khác
 ko = %s에서 다른 BIOS로 만듦
-ru = Создано на %s с другими файлами BIOS
+ru = Создано на %s с другим BIOS
 
 [popup.bios_body]
 note = Under popup.bios_head or popup.bios_head_from: the game started from its own in-game save (its battery save), not from where it was left on the other device. Short: the large line.
@@ -239,7 +239,7 @@ ja = ゲームのセーブから始めました
 it = Partito dal salvataggio
 vi = Bắt đầu từ bản lưu game
 ko = 게임 저장 데이터로 시작했어요
-ru = Игра запущена из сохранения игры
+ru = Запуск из сохранения игры
 
 [popup.savechanged_head]
 note = Over a game as it starts, first line, when its in-game save (its battery save, the .srm file) is not the one its resume point was made with: a save put in over File Transfer or from a computer, or one from another emulator. The resume point would bring back the old save, so the game starts from the save on the card instead (src/resumesave.h). Under it popup.savechanged_body. Short.
@@ -267,7 +267,7 @@ ja = ゲームのセーブから始めました
 it = Partito dal salvataggio
 vi = Bắt đầu từ bản lưu game
 ko = 게임 저장 데이터로 시작했어요
-ru = Игра запущена из сохранения игры
+ru = Запуск из сохранения игры
 
 [popup.stick]
 note = The pop-up as R2 turns a PSP game's d-pad into its analog stick or back, first line: the PSP's analog stick. Under it popup.stick_on or popup.stick_off.
@@ -309,7 +309,7 @@ ja = オフ、十字キーに戻る
 it = No, croce normale
 vi = Tắt, D-pad là D-pad
 ko = 꺼짐·방향 패드 원래대로
-ru = Выкл, крестовина — это крестовина
+ru = Выкл: обычная крестовина
 
 [popup.disk_side]
 note = The pop-up as L1 turns a Famicom Disk System game's disk to its next side (the disk out of the drive), first line: what L1 does, as the Controls page's controls.disk_side names it. Under it popup.disk_which, or popup.disk_eject_first when the disk is in.
@@ -379,4 +379,4 @@ ja = 先に R1 で取り出してください
 it = Prima espellilo con R1
 vi = Hãy lấy đĩa ra trước bằng R1
 ko = 먼저 R1으로 꺼내세요
-ru = Сначала извлеките диск кнопкой R1
+ru = Сначала извлеките диск (R1).

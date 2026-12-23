@@ -171,7 +171,7 @@ ja = 押す間、DS ゲームに息が届く。
 it = Tenuto: il DS sente un soffio.
 vi = Giữ: DS nghe thấy tiếng thổi.
 ko = 누르고 있으면 DS 마이크에 바람을 불어요.
-ru = Удерживать: игра для DS слышит дуновение.
+ru = Удерж.: DS ловит дуновение.
 
 [hotkeys.reset_all]
 note = The last row of the Hotkeys list: puts back the hotkeys of the scope shown, after a question. As gamemenu.reset_buttons.
@@ -297,7 +297,7 @@ ja = SELECT を押したまま、ボタンを押す。
 it = Tieni SELECT e premi un tasto.
 vi = Giữ SELECT, rồi nhấn một nút.
 ko = SELECT를 누른 채 버튼을 누르세요.
-ru = Удерживайте SELECT и нажмите кнопку.
+ru = Держите SELECT, затем кнопку.
 
 [hotkeys.capture_keep]
 note = The capture screen's second line once SELECT and a button are down: letting go keeps them as the hotkey's keys.
@@ -479,7 +479,7 @@ ja = SELECT+START を押す長さ。
 it = Quanto tenere SELECT+START.
 vi = Thời gian giữ SELECT+START.
 ko = SELECT+START를 누를 시간입니다.
-ru = Сколько удерживать SELECT+START.
+ru = Время удержания SELECT+START.
 
 [hotkeys.unlock_secs]
 note = Hold to Unlock's value: %s is a number of seconds as the page writes it, with the language's decimal mark ("0.5", "0,5", "2"). tight: 15 bytes at most
@@ -507,7 +507,7 @@ ja = ロック解除の長押し
 it = Tieni per sbloccare
 vi = Giữ để mở khóa
 ko = 잠금 해제 시간
-ru = Удерживать для разблокировки
+ru = Удерж.: разблокировка
 
 [hotkeys.menu_button]
 note = A row of MENU > System > Hotkeys, first under MENU's chords: which button opens MENU. Its value is the button, as printed (MENU, FN, R3, L3), or hotkeys.menu_button_hold; Left and Right step through the ones this handheld has. A row's name, in Title Case where English writes one; MENU is the button's printed name, never translated.
@@ -535,7 +535,7 @@ ja = SELECT 長押し
 it = Tieni SELECT
 vi = Giữ SELECT
 ko = SELECT 길게 누르기
-ru = Удерживать SELECT
+ru = Держать SELECT
 
 [hotkeys.menu_button_note]
 note = The footer of MENU > System > Hotkeys while the cursor is on MENU Button: the button chosen opens MENU on every screen and in a game, and a game never sees it. One line at the menu's size in the widest panel, about 750 units: about as long as English's.
@@ -549,7 +549,7 @@ ja = MENU を開く。ゲームには届かない。
 it = Apre MENU. I giochi non la vedono.
 vi = Mở MENU. Trò chơi không thấy nút.
 ko = MENU를 열어요. 게임은 못 받아요.
-ru = Открывает MENU. Игры его не видят.
+ru = Открывает MENU. Играм не виден.
 
 [hotkeys.menu_capture_hint]
 note = The capture screen's first line under the keys for Screenshot or Lock Screen, MENU's chords: hold MENU, then press one more button. %s is the MENU key as it is printed: MENU, or FN on the R36S. Keep it as it is, in Latin letters. One line, about 760 units, as hotkeys.capture_hint.
@@ -563,5 +563,5 @@ ja = %s を押したまま、ボタンを押す。
 it = Tieni %s e premi un tasto.
 vi = Giữ %s, rồi nhấn một nút.
 ko = %s와 함께 버튼을 누르세요.
-ru = Удерживайте %s и нажмите кнопку.
+ru = Удерживайте %s, затем кнопку.
 

@@ -182,4 +182,4 @@ ja = MP3 か OGG を %s へ
 it = Metti MP3 o OGG in %s
 vi = Thêm MP3/OGG vào %s
 ko = %s에 MP3·OGG 추가
-ru = Добавьте MP3 или OGG в %s
+ru = MP3 или OGG — в %s

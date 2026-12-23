@@ -55,7 +55,7 @@ ja = ファイル転送を選択
 it = Scegli Trasferisci file
 vi = Chọn Truyền tệp
 ko = 파일 전송 선택
-ru = Выберите «Передача файлов»
+ru = Выберите передачу файлов
 
 [emptyhome.press_a]
 note = Step 2 elsewhere: press the A button. tight.
@@ -83,7 +83,7 @@ ja = %s にアクセス
 it = Vai su %s
 vi = Mở %s
 ko = %s 접속
-ru = Откройте в браузере %s
+ru = В браузере: %s
 
 [emptyhome.open_address]
 note = Step 3 when the address is not known yet: the screen that opens shows it. tight.
@@ -97,7 +97,7 @@ ja = 表示されたアドレスを開く
 it = Apri l'indirizzo mostrato
 vi = Mở địa chỉ hiện ra
 ko = 표시된 주소 열기
-ru = Откройте адрес, который она покажет
+ru = Откройте адрес с экрана
 
 [emptyhome.unplug_adapter]
 note = Under USB's steps when it cannot start: the Pixel 2's one USB port has the Wi-Fi adapter in it. tight: a reason has about 420 units.
@@ -125,7 +125,7 @@ ja = パソコンが未接続です。
 it = Prima collega un computer.
 vi = Hãy cắm vào máy tính trước.
 ko = 먼저 컴퓨터에 연결하세요.
-ru = Сначала подключите к компьютеру.
+ru = Подключите к компьютеру.
 
 [emptyhome.connect_wifi]
 note = Wi-Fi File Transfer's card, step 1, on a handheld with Wi-Fi built in. tight.
@@ -181,7 +181,7 @@ ja = 先に MENU で Wi-Fi に接続
 it = Connettiti al Wi-Fi in MENU.
 vi = Hãy kết nối Wi-Fi trong MENU.
 ko = MENU에서 Wi-Fi에 연결하세요.
-ru = Подключитесь к Wi-Fi в MENU.
+ru = Подключите Wi-Fi в MENU.
 
 [emptyhome.plug_adapter_first]
 note = Under Wi-Fi's steps on the Pixel 2 with no adapter in: say what is missing. tight: about 420 units.
@@ -195,7 +195,7 @@ ja = アダプター未接続です。
 it = Manca l'adattatore Wi-Fi.
 vi = Hãy cắm bộ thu Wi-Fi trước.
 ko = Wi-Fi 어댑터를 먼저 연결하세요.
-ru = Сначала вставьте Wi-Fi-адаптер.
+ru = Вставьте Wi-Fi-адаптер.
 
 [emptyhome.bios]
 note = Under the two cards: where the files some emulators need go. Bios/ is the card's folder, kept as it is.
@@ -257,8 +257,8 @@ it.one = %d gioco!
 it.other = %d giochi!
 vi = %d trò chơi!
 ko = 게임 %d개!
-ru.one = %d игра!
-ru.other = %d игр!
+ru.one = Игр: %d!
+ru.other = Игр: %d!
 
 [emptyhome.card_usb]
 note = The empty home's first card's title, the USB way to add games. tight: 420 units at 38 SemiBold, so a short form of USB File Transfer where the screen's name is longer (My note: "Transferir USB")
@@ -272,7 +272,7 @@ ja = USB ファイル転送
 it = Trasferisci USB
 vi = Truyền USB
 ko = USB 파일 전송
-ru = Передача файлов по USB
+ru = Передача по USB
 
 [emptyhome.card_wifi]
 note = The empty home's second card's title, the Wi-Fi way. tight: 420 units, as card_usb
@@ -286,4 +286,4 @@ ja = Wi-Fi ファイル転送
 it = Trasferisci Wi-Fi
 vi = Truyền Wi-Fi
 ko = Wi-Fi 파일 전송
-ru = Передача файлов по Wi-Fi
+ru = Передача по Wi-Fi

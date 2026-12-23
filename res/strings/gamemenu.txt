@@ -338,7 +338,7 @@ ja = 表示名を変更
 it = Rinomina nome mostrato
 vi = Đổi tên hiển thị
 ko = 표시 이름 변경
-ru = Переименовать отображаемое имя
+ru = Новое отображаемое имя
 
 [gamemenu.rename_shown_note]
 note = On that keyboard, the words that lead its bottom line, before the cursor and cancel hints and in their style (lower case where the hints are): the game's file is not renamed. The way back (an empty field gives the original name) is shown by the original name dimmed in the empty field, so it needs no words here. tight: beside the two hints on one line, about 220 units in Japanese and 270 in German
@@ -354,7 +354,7 @@ vi = tệp giữ nguyên tên
 ko = 파일 이름은 유지됨
 
 # ---- the in-game menu -------------------------------------------------------
-ru = файл сохраняет своё имя
+ru = файл как был
 
 [gamemenu.continue]
 note = The in-game menu's first row: back to the game
@@ -568,7 +568,7 @@ ja = 適用先
 it = Vale per
 vi = Phạm vi
 ko = 적용 대상
-ru = Применяется к
+ru = Применять к
 
 [gamemenu.this_game]
 note = Applies To's value: the game being played alone. Its value column, beside the label in the 580-unit column; also the shelf's Buttons row on a game's details.
@@ -794,7 +794,7 @@ ja = 画面を埋めます。形は変わります。
 it = Riempie lo schermo. La forma cambia.
 vi = Lấp đầy màn hình. Hình bị đổi tỉ lệ.
 ko = 화면을 꽉 채웁니다. 원래 비율이 바뀝니다.
-ru = Заполняет экран. Форма картинки меняется.
+ru = Экран целиком. Форма картинки меняется.
 
 [gamemenu.dmode_aspect]
 note = a display mode: as big as fits, the game's own shape kept. Was Aspect until 1.0.6.
@@ -822,7 +822,7 @@ ja = 収まる最大サイズで、ゲーム本来の形。
 it = Il più grande possibile, nella forma del gioco.
 vi = To nhất có thể, giữ tỉ lệ của trò chơi.
 ko = 원래 비율을 유지하며 최대한 크게 표시합니다.
-ru = Максимально крупно, в форме игры.
+ru = Крупно, в форме игры.
 
 [gamemenu.dmode_square]
 note = a display mode: every pixel square, whatever shape the game asks for, the picture as big as fits (RetroArch's 1:1 PAR). New in 1.1.0.
@@ -850,7 +850,7 @@ ja = 正方形のピクセルで、収まる最大サイズ。
 it = Pixel quadrati, il più grande possibile.
 vi = Pixel vuông, to nhất có thể.
 ko = 픽셀을 정사각형으로 최대한 크게 표시합니다.
-ru = Квадратные пиксели, максимально крупно.
+ru = Квадраты, как можно крупнее.
 
 [gamemenu.dmode_integer]
 note = a display mode: scaled by whole numbers only, so every pixel is the same size. Was Integer until 1.0.6.
@@ -878,7 +878,7 @@ ja = ピクセルがすべて同じ大きさ。枠が残ることがあります
 it = Pixel della stessa misura. Può lasciare bordi.
 vi = Mọi pixel cùng kích thước. Có thể còn viền.
 ko = 모든 픽셀 크기를 맞춥니다. 여백이 생길 수 있습니다.
-ru = Все пиксели одного размера. Могут быть поля.
+ru = Пиксели одного размера. Могут быть поля.
 
 [gamemenu.dmode_integer_tall]
 note = a display mode: whole numbers up and down only, the game's shape across. Was Integer tall until 1.0.6.
@@ -920,7 +920,7 @@ ja = くっきりピクセル（拡大）
 it = Pixel nitidi, zoom
 vi = Pixel sắc nét, phóng to
 ko = 정수 배율·확대
-ru = Чёткие пиксели, увеличенные
+ru = Чёткие пиксели крупнее
 
 [gamemenu.dmode_overscale_note]
 note = Under the Display row: what Sharp Pixels, Zoomed does. One short line.
@@ -934,7 +934,7 @@ ja = 一段大きく。端は切れます。
 it = Una misura più grande. I bordi sono tagliati.
 vi = To hơn một cỡ. Mép hình bị cắt.
 ko = 한 단계 더 확대합니다. 가장자리가 잘립니다.
-ru = На один размер больше. Края обрезаны.
+ru = На размер больше. Края обрезаны.
 
 [gamemenu.dmode_fill]
 note = a display mode: fills the screen, its shape kept, the edges cut. Was Fill until 1.0.6.
@@ -962,7 +962,7 @@ ja = 形を保って画面を埋めます。端は切れます。
 it = Riempie lo schermo nella forma del gioco. Bordi tagliati.
 vi = Lấp đầy màn hình, giữ tỉ lệ trò chơi. Mép hình bị cắt.
 ko = 비율을 유지해 꽉 채웁니다. 가장자리가 잘립니다.
-ru = Заполняет экран в форме игры. Края обрезаны.
+ru = Экран в форме игры. Края обрезаны.
 
 [gamemenu.dmode_native]
 note = a display mode: one pixel of the game to one of the screen. Was Native 1:1 until 1.0.6.
@@ -1121,7 +1121,7 @@ ja = 本体の表面をゲームの周りに原寸どおり表示し、画面の
 it = Il frontale della console intorno al gioco, in scala, tagliato al bordo. Attiva Pixel nitidi.
 vi = Mặt máy quanh trò chơi theo tỉ lệ, bị cắt ở mép. Bật Pixel sắc nét.
 ko = 게임 주변에 게임기 외형을 표시합니다. 가장자리가 잘리며 정수 배율이 켜집니다.
-ru = Лицевая панель консоли вокруг игры в её масштабе, обрезанная по краю. Включает «Чёткие пиксели».
+ru = Панель консоли вокруг игры 1:1, срез по краю. Включает «Чёткие пиксели».
 
 [gamemenu.border_whole_note]
 note = What Handheld, Whole does, under the picture beside Border's list: the whole face of the handheld, the whole screen glass and some body, with the game smaller (by as many steps as that takes); and that choosing it turns the system's Display to Sharp Pixels (gamemenu.dmode_integer's words). Six short lines at most in a narrow column, about 90 letters
@@ -1135,7 +1135,7 @@ ja = 本体の表面全体を表示し、収まるようにゲームを小さく
 it = L'intero frontale della console; il gioco più piccolo perché ci stia. Attiva Pixel nitidi.
 vi = Toàn bộ mặt máy; trò chơi nhỏ lại cho vừa. Bật Pixel sắc nét.
 ko = 게임기 외형 전체가 보이도록 게임을 줄입니다. 정수 배율이 켜집니다.
-ru = Вся лицевая панель консоли; игра меньше, чтобы поместиться. Включает «Чёткие пиксели».
+ru = Вся панель консоли, игра меньше под неё. Включает «Чёткие пиксели».
 
 [gamemenu.border_color]
 note = A row under Border on the Game Boy Color, while Border is a Handheld frame: the color of the handheld's body drawn around the game; its value is a color's plain name (gamemenu.color_*)
@@ -1359,7 +1359,7 @@ ja = くっきりした同じ大きさの画素。ちらつきません。
 it = Pixel nitidi tutti uguali, senza sfarfallio.
 vi = Pixel sắc nét, cùng một cỡ, nên không bị nhấp nháy.
 ko = 픽셀 크기를 균일하게 하여 흔들림을 줄입니다.
-ru = Чёткие пиксели одного размера, поэтому ничего не мерцает.
+ru = Чёткие пиксели одного размера, без мерцания.
 
 [gamemenu.shader_crt_note]
 note = Under the Shader list's picture: what CRT looks like, an old tube TV. One short line.

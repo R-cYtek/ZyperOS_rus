@@ -172,7 +172,7 @@ ja = 詳細の Y でお気に入りに追加します。
 it = Nei dettagli, premi Y per i Preferiti.
 vi = Trong phần chi tiết, nhấn Y để thêm vào yêu thích.
 ko = 게임 정보에서 Y를 누르면 즐겨찾기에 추가해요.
-ru = В подробностях нажмите Y, чтобы добавить в избранное.
+ru = В подробностях Y — в избранное.
 
 [tour.x.title]
 en = See the Details
@@ -225,7 +225,7 @@ ja = %s でどこでも設定を開けます。
 it = Premi %s per le impostazioni, ovunque.
 vi = Nhấn %s để mở cài đặt, ở bất cứ đâu.
 ko = 어디서든 %s를 누르면 설정이 열려요.
-ru = Нажмите %s, чтобы открыть настройки, на любом экране.
+ru = Нажмите %s — настройки на любом экране.
 
 [tour.menu.line_hold]
 note = As tour.menu.line, where MENU is opened by holding a button (MENU > System > Hotkeys > MENU Button: Hold SELECT). %s is the button as it is printed (SELECT). Keep it as it is, in Latin letters.
@@ -337,7 +337,7 @@ ja = %s を押しながら %s でロック。
 it = Tieni %s, poi premi %s per bloccare.
 vi = Giữ %s, rồi nhấn %s để khóa.
 ko = %s를 누른 채 %s를 누르면 잠겨요.
-ru = Удерживайте %s, затем нажмите %s, чтобы заблокировать.
+ru = Удерживайте %s, затем %s: блокировка.
 
 [tour.lock.note]
 note = The lock lesson's second line: MENU held with its button locks on every screen of the launcher, and in a game too. Keep it about as long as English's.
@@ -379,7 +379,7 @@ ja = SELECT と START を %s 秒押して解除。
 it = Tieni SELECT e START %s s per sbloccare.
 vi = Giữ SELECT và START %s giây để mở khóa.
 ko = SELECT와 START를 %s초 누르면 풀려요.
-ru = Удерживайте SELECT и START %s с, чтобы разблокировать.
+ru = Удерживайте SELECT+START %s с — разблокировка.
 
 [tour.select.title]
 en = Music
@@ -420,7 +420,7 @@ ja = L2/R2 で前/次の曲を再生します。
 it = L2/R2 cambiano brano.
 vi = L2/R2 phát bài trước hoặc bài sau.
 ko = L2/R2로 이전·다음 곡을 재생해요.
-ru = L2/R2 включают предыдущую или следующую песню.
+ru = L2/R2 — предыдущая или следующая песня.
 
 [tour.vol.title]
 en = Volume
@@ -590,7 +590,7 @@ vi = Đã lưu. Giờ mỗi lần đẩy đều tới tận cùng.
 ko = 저장했어요. 이제 끝까지 정확히 움직여요.
 
 # The choices: each a MENU setting, its choices side by side
-ru = Сохранено. Теперь каждое нажатие доходит до конца.
+ru = Сохранено. Теперь стик доходит до края.
 
 [tour.theme.title]
 en = Light or dark?
@@ -617,7 +617,7 @@ ja = 左か右で見比べて、A で決定しましょう。
 it = SINISTRA o DESTRA per vedere, A per scegliere.
 vi = Nhấn TRÁI hoặc PHẢI để xem, A để chọn.
 ko = 좌우로 살펴보고 A로 선택하세요.
-ru = Нажимайте ВЛЕВО или ВПРАВО, чтобы посмотреть, A — чтобы оставить.
+ru = ВЛЕВО или ВПРАВО — смотреть, A — оставить.
 
 [tour.theme.note]
 note = Appearance is MENU's row name.
@@ -685,7 +685,7 @@ ja = 左か右で聴き比べて、A で決定しましょう。
 it = SINISTRA o DESTRA per ascoltare, A per scegliere.
 vi = Nhấn TRÁI hoặc PHẢI để nghe, A để chọn.
 ko = 좌우로 들어 보고 A로 선택하세요.
-ru = Нажимайте ВЛЕВО или ВПРАВО, чтобы послушать, A — чтобы оставить.
+ru = ВЛЕВО или ВПРАВО — слушать, A — оставить.
 
 [tour.sounds.note]
 note = UI Sounds is MENU's row name.
@@ -699,7 +699,7 @@ ja = あとで MENU > 操作音 で変更できます。
 it = Puoi cambiarli in MENU > Suoni dell'interfaccia.
 vi = Có thể đổi sau trong MENU > Âm thanh giao diện.
 ko = 나중에 MENU > 조작 효과음에서 바꿀 수 있어요.
-ru = Позже это можно изменить в MENU > Звуки интерфейса.
+ru = Изменить можно в MENU > Звуки интерфейса.
 
 [tour.music.title]
 en = Menu music

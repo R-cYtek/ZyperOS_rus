@@ -206,8 +206,8 @@ it.one = %d nome sistemato in %s
 it.other = %d nomi sistemati in %s
 vi = Đã sắp gọn %d tên trong %s
 ko = 이름 %d개 정리됨: %s
-ru.one = %d название исправлено в %s
-ru.other = %d названий исправлено в %s
+ru.one = Исправлено названий в %2$s: %1$d
+ru.other = Исправлено названий в %2$s: %1$d
 
 [hare.deleted]
 en = Deleted %s

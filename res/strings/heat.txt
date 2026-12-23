@@ -42,4 +42,4 @@ ja = 速度を落として冷却します。
 it = Rallenta per raffreddarsi.
 vi = Đang chạy chậm lại cho mát.
 ko = 온도를 낮추려고 속도를 줄입니다.
-ru = Снижаю скорость, чтобы остыть.
+ru = Замедляюсь, чтобы остыть.

@@ -68,7 +68,7 @@ ja = チートがオンの間、実績は止まります。
 it = Gli obiettivi aspettano finché un trucco è attivo.
 vi = Thành tích tạm dừng khi bật mã gian lận.
 ko = 치트 사용 중에는 도전 과제가 중지됩니다.
-ru = Пока включён чит, достижения не засчитываются.
+ru = Пока включён чит, достижения не идут.
 
 [cheats.libretro]
 note = The seam over the cheats from libretro's own file for the game, when its name gives no code type. libretro is a name: unchanged in every language.
@@ -326,7 +326,7 @@ it.one = %d trucco attivo
 it.other = %d trucchi attivi
 vi = Đang bật %d mã gian lận
 ko = 치트 %d개 켜짐
-ru.one = Включён чит: %d
+ru.one = Включено читов: %d
 ru.other = Включено читов: %d
 
 [cheats.shelf_crashed]

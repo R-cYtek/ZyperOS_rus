@@ -156,7 +156,7 @@ ja = Wi-Fi ファイル転送
 it = Trasferisci Wi-Fi
 vi = Truyền tệp qua Wi-Fi
 ko = Wi-Fi 파일 전송
-ru = Передача файлов по Wi-Fi
+ru = Передача по Wi-Fi
 
 [sysmenu.xfer_cable]
 note = The same, where the files go over the USB cable; the empty home's short forms too (emptyhome.card_usb)
@@ -170,7 +170,7 @@ ja = USB ファイル転送
 it = Trasferisci USB
 vi = Truyền tệp qua USB
 ko = USB 파일 전송
-ru = Передача файлов по USB
+ru = Передача по USB
 
 [sysmenu.sign_in_again]
 note = The value of MENU > Connections' ScreenScraper and RetroAchievements rows after the last sign-in there failed, or RetroAchievements refused the account during a download: what A does. Sentence case, as the other values.
@@ -396,6 +396,34 @@ vi = Đèn LED
 ko = LED 조명
 ru = Светодиоды
 
+[sysmenu.slow_down_at]
+note = A MENU row in System, on the handhelds whose kernel slows the chip down when it gets hot: the temperature at which that starts, its value "85°C", "90°C" or "95°C". Read with its value: "Slow Down At 90°C". Short: a row's label and its value share the panel
+en = Slow Down At
+zh-Hans = 降速温度
+es = Ralentizar a
+pt-BR = Desacelerar a
+fr = Ralentir à
+de = Drosseln ab
+ja = 減速する温度
+it = Rallenta a
+vi = Nhiệt độ giảm tốc
+ko = 감속 온도
+ru = Замедление при
+
+[sysmenu.slow_down_note]
+note = Under Slow Down At's list of temperatures (sysmenu.slow_down_at), the same under each: a higher temperature keeps the chip at full speed for longer, and the handheld gets hotter. Two lines at most, no more: the list's note has two, and a third is not drawn. Keep it as short as English's
+en = Higher keeps games fast longer, but runs hotter.
+zh-Hans = 越高，游戏全速越久，但设备更热。
+es = Más alto mantiene la velocidad, pero calienta más.
+pt-BR = Mais alto mantém a velocidade, mas esquenta mais.
+fr = Plus haut garde la vitesse, mais chauffe plus.
+de = Höher hält das Tempo länger, wird aber wärmer.
+ja = 高いほど速さが長く続き、本体は熱くなります。
+it = Più alto mantiene la velocità, ma scalda di più.
+vi = Cao hơn giữ tốc độ lâu hơn, nhưng máy nóng hơn.
+ko = 높을수록 빠른 속도가 오래가지만 기기가 더 뜨거워집니다.
+ru = Выше: игры дольше на полной скорости, но сильнее нагрев.
+
 [sysmenu.home_screen]
 note = A MENU row: the home's layout, Spotlight or Gallery
 en = Home Screen
@@ -590,7 +618,7 @@ ja = システムは 1 つ残ります。
 it = Un sistema resta sulla Home.
 vi = Cần giữ lại một hệ máy.
 ko = 시스템을 하나 이상 남겨 주세요.
-ru = Одна система остаётся на главном экране.
+ru = Одна система всегда на главном.
 
 [sysmenu.battery_icon]
 note = A MENU row: how the status corner shows the battery
@@ -646,7 +674,7 @@ ja = 残り時間
 it = Tempo
 vi = Thời gian còn lại
 ko = 남은 시간
-ru = Осталось времени
+ru = Осталось
 
 [sysmenu.appearance]
 note = A MENU row: Light, Dark or Auto
@@ -758,7 +786,7 @@ ja = アップデート
 it = Aggiornamento
 vi = Cập nhật
 ko = 시스템 업데이트
-ru = Обновление системы
+ru = Обновление
 
 [sysmenu.about]
 note = A MENU row
@@ -1030,6 +1058,20 @@ vi = Đặt lại
 ko = 초기화
 ru = Сбросить
 
+[sysmenu.core_settings_start]
+note = Said first in the question the shelf asks when a game ended before its first frame while its core had settings the player changed, joined before sysmenu.core_settings_reset_q. Only what happened: a missing BIOS or a damaged game stops a start too, so it must not say the settings did it.
+en = The game stopped before it started.
+zh-Hans = 游戏在启动前就停止了。
+es = El juego se detuvo antes de empezar.
+pt-BR = O jogo parou antes de começar.
+fr = Le jeu s'est arrêté avant de démarrer.
+de = Das Spiel hat sich vor dem Start beendet.
+ja = ゲームが始まる前に止まりました。
+it = Il gioco si è fermato prima di partire.
+vi = Trò chơi đã dừng trước khi bắt đầu.
+ko = 게임이 시작되기 전에 멈췄어요.
+ru = Игра остановилась ещё до запуска.
+
 [sysmenu.dslang]
 note = A system menu row, on the Nintendo DS shelf: the language its games speak, whatever the firmware.bin on the card was dumped from
 en = Game Language
@@ -1182,7 +1224,7 @@ ja = ゲームの画像
 it = Immagine
 vi = Hình trên thẻ
 ko = 카드 이미지
-ru = Картинка карточки
+ru = Вид карточки
 
 [sysmenu.card_picture_cover]
 note = Card Picture's first value: each Recents card is the game's cover (box art), as before
@@ -1252,7 +1294,7 @@ ja = 実機の速さ。リズムやタイマー向け：ときどき1フレー�
 it = La velocità della console, per ritmo e tempi: a volte un fotogramma si ripete.
 vi = Đúng tốc độ của máy gốc, cho đồng hồ và nhịp điệu: thỉnh thoảng một khung bị lặp.
 ko = 타이머·리듬을 위해 원래 속도를 유지합니다. 가끔 프레임이 반복됩니다.
-ru = Собственная скорость консоли, для таймеров и ритма: иногда кадр повторяется.
+ru = Скорость консоли, для таймеров и ритма: иногда кадр повторяется.
 
 [sysmenu.sort_by]
 note = A system menu row: the shelf's order
@@ -1535,7 +1577,7 @@ ja = 曲に合わせてリールが回るカセット。曲が変わると巻き
 it = Una cassetta con le bobine che girano; si riavvolge a ogni brano.
 vi = Một cuộn băng, trục quay theo bài hát. Bài mới sẽ tua lại băng.
 ko = 곡에 맞춰 릴이 돌아갑니다. 다음 곡에서는 되감습니다.
-ru = Кассета, катушки крутятся вместе с песней. Новая песня перематывает её.
+ru = Кассета: катушки крутятся с песней. Новая песня мотает назад.
 
 [sysmenu.look_vinyl]
 note = A Player Look: a vinyl record turning on a turntable, the cover as its label, the tonearm on the song. Begun with a capital
@@ -1717,7 +1759,7 @@ ja = クリーム色のシェルにセージ色の線と茶色の帯。ドット
 it = Guscio crema, una linea verde salvia e una fascia marrone, in pixel art.
 vi = Vỏ kem, một đường xanh xám và dải nâu, kiểu pixel art.
 ko = 크림색 본체·연녹색 선·갈색 띠의 픽셀 아트입니다.
-ru = Кремовый корпус, шалфейная линия и коричневая полоса, в пиксель-арте.
+ru = Кремовый корпус, шалфей и бурая полоса, пиксель-арт.
 
 [sysmenu.tape_metal]
 note = A Tape Style: a black shell and a black label printed in gold, as a metal (type IV) tape, drawn as pixel art. Begun with a capital
@@ -1829,7 +1871,7 @@ ja = 何年も聴いたテープ。黄ばみ、しみ、はがれ。ドット絵
 it = Una cassetta ascoltata per anni: ingiallita, macchiata e scollata, in pixel art.
 vi = Cuộn băng đã nghe nhiều năm: nhãn ngả vàng, ố và bong tróc, kiểu pixel art.
 ko = 오래 사용해 누렇게 변하고 벗겨진 테이프의 픽셀 아트입니다.
-ru = Кассета, игранная годами: пожелтевшая, в пятнах и облупившаяся, в пиксель-арте.
+ru = Заигранная кассета: пожелтела, в пятнах и облупилась, пиксель-арт.
 
 [sysmenu.mp4_lock]
 note = MP4's menu row: turn the screen off and keep the music playing
@@ -1913,7 +1955,7 @@ ja = 再生中のみ
 it = Solo con musica
 vi = Khi đang phát
 ko = 재생 중
-ru = Во время воспроизведения
+ru = Пока играет
 
 [sysmenu.mp4_art]
 note = MP4's menu row: fetch album covers. tight: its value may be "needs Wi-Fi"
@@ -2392,7 +2434,7 @@ ja = アクセサリーにはすぐ給電します。まだ接続していない
 it = Gli accessori ricevono subito corrente. Un computer non collegato riceve circa 2 secondi di corrente prima di essere rilevato.
 vi = Phụ kiện được cấp điện ngay. Máy tính chưa kết nối sẽ được cấp điện khoảng 2 giây cho đến khi được nhận ra.
 ko = 주변기기에 즉시 전원을 공급합니다. PC도 인식되기 전 약 2초간 전원을 받을 수 있습니다.
-ru = Аксессуары получают питание сразу. Ещё не подключённый компьютер получает около 2 секунд питания, пока его не увидят.
+ru = Аксессуары получают питание сразу. Ещё не подключённый компьютер получает около 2 секунд, пока его не увидят.
 
 [sysmenu.usb_device]
 note = A MENU row at the top while something on the USB port waits for an answer: A asks "What did you plug in?" again for it, so an answer given wrong, or a plug made during a game, can be answered. Title Case in English.

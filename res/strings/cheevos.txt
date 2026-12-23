@@ -27,7 +27,7 @@ ja = %d 個すべて解除済み
 it = tutti i %d già ottenuti
 vi = đã đạt đủ cả %d
 ko = %d개 모두 달성
-ru = все %d уже получены
+ru = уже получено: %d
 
 [cheevos.unlocked_points]
 note = The pop-up as an achievement unlocks, first line; its name is under it. %d is what it was worth.
@@ -47,8 +47,8 @@ it.one = Sbloccato · %d punto
 it.other = Sbloccato · %d punti
 vi = Đã mở khóa · %d điểm
 ko = 달성 · %d점
-ru.one = Открыто · %d очко
-ru.other = Открыто · %d очков
+ru.one = Открыто · очков: %d
+ru.other = Открыто · очков: %d
 
 [cheevos.unlocked]
 note = The same pop-up's first line for an achievement worth no points, and its second line when the achievement has no name.
@@ -76,7 +76,7 @@ ja = マスター · %d ポイント
 it = Padroneggiato · %d punti
 vi = Đã chinh phục · %d điểm
 ko = 모두 달성 · %d점
-ru = Мастерство · %d очков
+ru = Мастерство · очков: %d
 
 [cheevos.progress]
 note = A progress pop-up's first line when the achievement has no name; a count like "74 / 100" is under it.

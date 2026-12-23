@@ -33,8 +33,8 @@ it.one = %d connesso
 it.other = %d connessi
 vi = %d đã đăng nhập
 ko = %d명 로그인
-ru.one = Вошли: %d
-ru.other = Вошли: %d
+ru.one = Вошло: %d
+ru.other = Вошло: %d
 
 [ssh.dev_image]
 note = A development image runs its own SSH, so this one does not start

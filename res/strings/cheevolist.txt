@@ -117,8 +117,8 @@ it.one = %s\n%d / %d · %d da inviare
 it.other = %s\n%d / %d · %d da inviare
 vi = %s\n%d / %d · %d chờ gửi
 ko = %s\n%d / %d · 전송 대기 %d개
-ru.one = %s\n%d / %d · %d ждут отправки
-ru.other = %s\n%d / %d · %d ждут отправки
+ru.one = %s\n%d / %d · к отправке: %d
+ru.other = %s\n%d / %d · к отправке: %d
 
 [cheevolist.earned_waiting]
 note = The Status row's value: earned, offline, and not on the RetroAchievements account yet (pt-BR: a conquista, feminine)
@@ -132,4 +132,4 @@ ja = 解除済み・送信待ち
 it = Ottenuto, da inviare
 vi = Đã đạt, chưa gửi
 ko = 달성·전송 대기
-ru = Получено, ещё не отправлено
+ru = Получено, не отправлено

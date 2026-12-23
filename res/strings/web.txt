@@ -109,8 +109,8 @@ it.one = PIN errato. Ti resta %d tentativo.
 it.other = PIN errato. Ti restano %d tentativi.
 vi = Sai PIN. Còn %d lần thử.
 ko = PIN 오류. %d회 남음.
-ru.one = Неверный PIN. Осталась %d попытка.
-ru.other = Неверный PIN. Осталось %d попыток.
+ru.one = Неверный PIN. Осталось попыток: %d.
+ru.other = Неверный PIN. Осталось попыток: %d.
 
 [web.gate.locked]
 en = Too many wrong PINs. Wait 30 seconds, then try again.
@@ -670,8 +670,8 @@ it.one = %s in %d cartella
 it.other = %s in %d cartelle
 vi = %s trong %d thư mục
 ko = %s · 폴더 %d개
-ru.one = %s в папках: %d
-ru.other = %s в папках: %d
+ru.one = %s — папок: %d
+ru.other = %s — папок: %d
 
 [web.del.everything]
 note = The delete question for a folder with things in it; %s is web.del.files or web.del.files_in
@@ -1003,7 +1003,7 @@ ja = 収まる %d 個を送る
 it = Invia i %d che ci stanno
 vi = Gửi %d tệp vừa đủ chỗ
 ko = 공간에 맞는 파일 %d개 보내기
-ru = Отправить %d, что помещаются
+ru = Отправить те, что помещаются: %d
 
 [web.card.room]
 note = Settings, The card: free, the whole card, and what the handheld keeps
@@ -1552,8 +1552,8 @@ it.one = %d giochi su %d console non hanno la copertina.
 it.other = %d giochi su %d console non hanno la copertina.
 vi = %d trò chơi trên %d hệ máy chưa có ảnh bìa.
 ko = 게임 %d개·시스템 %d개에 표지가 없습니다.
-ru.one = Без обложки: %1$d игр на %2$d консоли.
-ru.other = Без обложки: %1$d игр на %2$d консолях.
+ru.one = Без обложки: игр — %1$d, консолей — %2$d.
+ru.other = Без обложки: игр — %1$d, консолей — %2$d.
 
 [web.art.albums_done]
 en = Every album has a cover.
@@ -1656,8 +1656,8 @@ it.one = %d gioco attende l'elenco di libretro: %s
 it.other = %d giochi attendono l'elenco di libretro: %s
 vi = %d trò chơi đang chờ danh sách của libretro: %s
 ko = 게임 %d개가 libretro 목록 대기 중: %s
-ru.one = Игр ждут списка libretro: %d — %s
-ru.other = Игр ждут списка libretro: %d — %s
+ru.one = Ждут списка libretro: игр — %d, %s
+ru.other = Ждут списка libretro: игр — %d, %s
 
 [web.art.last_stopped]
 note = When the last run stopped; %s is why
@@ -1794,7 +1794,7 @@ ja = %s：libretro の一覧から残り %d 本を検索中
 it = %s: ricerca di altri %d nell'elenco di libretro
 vi = %s: đang tìm trong danh sách của libretro cho %d trò chơi nữa
 ko = %s: libretro 목록에서 %d개 더 검색 중
-ru = %s: поиск в списке libretro ещё %d
+ru = %s: ищем в списке libretro ещё %d
 
 [web.art.from_list]
 en = %s: from the list, %d of %d, %s
