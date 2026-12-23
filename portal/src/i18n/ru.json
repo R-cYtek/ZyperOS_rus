@@ -537,7 +537,7 @@
  "Pick one of the reasons.": "Выберите одну из причин.",
  "Pick the handheld you test on. Each handheld gets its own report.": "Выберите консоль, на котором вы проводите тестирование. Для каждой консоли создается свой отчет.",
  "Pick the version": "Выберите версию",
- "Pick the version (MENU > About ZyperOS shows it), or I don't know.": "Выберите версию (MENU > О программе ZyperOS показывает ее), или я не знаю.",
+ "Pick the version (MENU > About ZyperOS shows it), or I don't know.": "Выберите версию (MENU > О ZyperOS показывает ее), или я не знаю.",
  "Pick your handheld": "Выберите ваша консоль",
  "Pick your handheld.": "Выберите ваша консоль.",
  "Pick your log file first.": "Сначала выберите файл лога.",
@@ -1261,7 +1261,7 @@
  "A train is held": "Поезд задерживается",
  "A train starts when 2 to 4 pull requests are ready and no image build runs": "Поезд запускается, когда от 2 до 4 запросов на слияние готовы и ни одна сборка образа не выполняется",
  "A train takes ready pull requests through the gate together, then merges them. Gates failed in a row: {n}.": "Поезд пропускает готовые запросы на слияние через проход вместе, а затем объединяет их. Проходы подряд не удались: {n}.",
- "A train's gate decides a merge. GitHub's checks are red on {a} of {b} pull requests.": "Решение о слиянии принимается на железнодорожном переезде. GitHub проверки отмечены красным цветом для {a} из {b} запросов на слияние.",
+ "A train's gate decides a merge. GitHub's checks are red on {a} of {b} pull requests.": "Слияние решают ворота поезда. Проверки GitHub отмечены красным для {a} из {b} запросов на слияние.",
  "About {n} a day": "Примерно {n} в день",
  "about {n} days": {
   "one": "примерно {n} день",
