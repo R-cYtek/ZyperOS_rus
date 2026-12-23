@@ -488,6 +488,7 @@
  "Not undone: it changed since ZyperBot's step.": "Non annullato: è cambiata dopo il passo di ZyperBot.",
  "Not yet": "Non ancora",
  "Not yet: #{id} needs its design agreed before work starts.": "Non ancora: #{id} deve avere il design concordato prima che inizi il lavoro.",
+ "Not yet: a maintainer did not approve the ask to work on #{id}.": "Non ancora: un manutentore non ha approvato la richiesta di lavorare a #{id}.",
  "Not yet: the design comes first.": "Non ancora: prima viene il design.",
  "Note": "Nota",
  "Nothing found. Try other words or a number.": "Nessun risultato. Prova altre parole o un numero.",

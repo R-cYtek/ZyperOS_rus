@@ -144,6 +144,16 @@ describe("claims stay honest", () => {
     await act(y, "claim/decline", m);
     expect(await one("SELECT COUNT(*) AS n FROM claims")).toEqual({ n: 0 });
   });
+  it("a declined ask hears why: the design while it is needed, the maintainer once it is agreed", async () => {
+    const [a, aid] = await signedIn("kai", { github: "kai-dev" }), [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    const x = await request({ status: "accepted" }), y = await request({ status: "accepted" });
+    await env.DB.prepare("UPDATE requests SET needs_design = 1").run();
+    await act(x, "claim", a); await act(y, "claim", a);
+    await act(x, "claim/decline", m);
+    await act(y, "needs-design", m);
+    await act(y, "claim/decline", m);
+    expect(await told(aid)).toEqual([`Not yet: #${x} needs its design agreed before work starts.`, `Not yet: a maintainer did not approve the ask to work on #${y}.`]);
+  });
 });
 
 describe("when the design is agreed", () => {

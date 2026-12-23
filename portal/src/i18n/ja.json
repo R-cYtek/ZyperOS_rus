@@ -486,6 +486,7 @@
  "Not undone: it changed since ZyperBot's step.": "取り消していません：ZyperBot の操作のあとに変更されています。",
  "Not yet": "まだです",
  "Not yet: #{id} needs its design agreed before work starts.": "まだです：#{id} は作業を始める前にデザインを決める必要があります。",
+ "Not yet: a maintainer did not approve the ask to work on #{id}.": "まだです：メンテナーは #{id} に取り組む申し出を承認しませんでした。",
  "Not yet: the design comes first.": "まだです：先にデザインを決めます。",
  "Note": "メモ",
  "Nothing found. Try other words or a number.": "見つかりませんでした。別のキーワードや番号で試してください。",

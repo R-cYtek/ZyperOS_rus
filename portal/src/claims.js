@@ -153,9 +153,10 @@ export async function endByMaintainer(req, env, ctx, id) {
 export async function decline(req, env, ctx, id) {
   const [p] = await dev(req, env, id);
   if (!p || !p.roles.has("maint")) return notFound();
-  const c = await env.DB.prepare("SELECT approved FROM claims WHERE request_id = ?").bind(id).first();
+  const c = await env.DB.prepare("SELECT c.approved, r.needs_design FROM claims c JOIN requests r ON r.id = c.request_id WHERE c.request_id = ?").bind(id).first();
   if (c && !c.approved) {
-    await notify(env, ctx, id, en("Not yet: #{id} needs its design agreed before work starts.", { id }), { to: "claimers", actor: p.id });
+    // With the design agreed, the design is not what the ask waits for
+    await notify(env, ctx, id, c.needs_design ? en("Not yet: #{id} needs its design agreed before work starts.", { id }) : en("Not yet: a maintainer did not approve the ask to work on #{id}.", { id }), { to: "claimers", actor: p.id });
     await dropClaim(env.DB, id);
     await addEvent(env.DB, id, en("The ask to work on it ended"));
   }
