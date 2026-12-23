@@ -3105,7 +3105,8 @@ the corner and for Date & Time's own row and Hour.
 ### 11.13 About ZyperOS
 Six read-only pages, Left/Right to change them, round from the last to the
 first. The first keeps Version, Address, Battery and Awake for, and Last
-Restart for 30 days after ZyperOS restarted a start (11.70). The second
+Restart for 30 days after ZyperOS restarted a start (11.70), with the one
+key About has while that row shows: A, Report a Bug, hinted after the rows. The second
 shows Storage used, Storage free, Storage total, Battery health, Full charge
 and Design charge, then **Panel** on a handheld built with more than one
 panel, whose kernel tells them apart and whose start marks which it found
@@ -4381,7 +4382,12 @@ with the new song's name whenever the menu music changes)*: whenever a new song 
 at the last one's end, by the shuffle, or by **L2**/**R2** - and never over a
 menu, a game, a port or MP4, nor when the music is off or quiet, nor for a
 song that changed while a menu was open. One track starting over by itself
-is not new. **MENU > Menu Music > Song Pop-up** turns it off.
+is not new. **MENU > Menu Music > Song Pop-up** turns it off. *(2026-12-22,
+with the restart's bubble that waits for a press, 11.70: one Zyper at a
+time.)* A new song while a bubble of his is up on the home (the last
+start's restart, Getting hot, news) is not said over it: it waits, and is
+said as he goes, if it still plays and the home kept the display meanwhile;
+after a menu or Report a Bug it is not said late.
 
 The notice's slab (11.7) with Zyper where an achievement's badge is:
 **surface** at 85%, **radius.panel**, its padding the notice's (a third of
@@ -10672,7 +10678,11 @@ ways); `check-gamenames-shots` the List view's rows under each, as the Pixel
 *(2026-11-23, with the slow start of 11.20: something that helps debug it
 if players ever see it; my picks in the boot notice lab, 2026-11-24:
 Zyper's bubble on the home, the report and the Discord, the code "K1W ·
-0.6 s", also a freeze while playing, a row in About.)*
+0.6 s", also a freeze while playing, a row in About. 2026-12-22, my picks in
+the restart report lab, now that the Board takes reports: the bubble has one
+key, X, which opens Report a Bug, in place of the Discord's sentence; he
+waits for a press; A on About's first page opens it too; a crash of ZyperOS
+itself is said the same way; no logs sent without a press.)*
 
 A start that stops in the kernel (a GKD Pixel 2 that stays black after a
 cold start, 1.1.0) or a handheld that freezes while playing is restarted by
@@ -10687,11 +10697,21 @@ it once (src/lastboot.h):
 
 - **Zyper's bubble on the home** (11.23's, as System Update's news): "I had
   to restart!" in **label**, and in **meta**, balanced on up to three lines,
-  "The last start did not finish. Code K1W · 0.6 s. Sending your logs on the
-  Discord helps." A freeze after the home says "The handheld froze." first.
-  Held **hold-heat**, then gone, as his other words; never over a game or a
-  menu (it waits for the home), and never twice for one report: the card
-  keeps a copy (`.userdata/<device>/lastboot.txt`) with the day it was said.
+  "The last start did not finish. Code K1W · 0.6 s." A freeze after the home
+  says "The handheld froze." first. Under the lines, 12 below them, **the
+  key row**: X's glyph, 40 units, plain (11.9: **raised** in an **edge**
+  ring, which reads on the bubble's **text** in both themes), then **Report
+  a Bug** in **meta** **ground**, the row a hint's 44 high; the bubble grows
+  upward by it, its tail where it was. **X** opens Report a Bug (11.84) at
+  once, **accept**, and its link has the code; B there comes back to the
+  home, the bubble gone. He takes no **hold-heat** here: he waits for a
+  press. Any other press puts him away from the hold's end (the bubble out
+  over **fade-out**, Zyper down in **exit**) and still does its own job, so
+  he never holds the home up, and X is the home's own again once he is
+  gone. Another screen taking the display puts him away as it does his
+  other words. Never over a game or a menu (it waits for the home), and
+  never twice for one report: the card keeps a copy
+  (`.userdata/<device>/lastboot.txt`) with the day it was said.
 - **The code**: the stage, the reason and the kernel's time at its last
   line, the same in every language and easy to read from a photo, its spaces
   no-break so it never breaks across lines. Stage: K1 the kernel before the
@@ -10700,7 +10720,8 @@ it once (src/lastboot.h):
   the home. Reason: W a watchdog (the launcher's, or a reset with no panic
   before the home, which is the chip's), P a panic (a lockup and an RCU stall
   panic too), T a task stuck (hung_task), R the card not found (rootwait), X a
-  reset after the home with nothing of its own to say. One decimal under 10 s, whole seconds above. K1W against
+  reset after the home with nothing of its own to say, C a crash of ZyperOS
+  itself (below). One decimal under 10 s, whole seconds above. K1W against
   K2W tells the card's probe from what comes after it.
 - **A reset that takes the RAM with it** (the PMIC's power cut, POWER held
   over a frozen start) leaves pstore empty. So crashlog keeps a marker on the
@@ -10712,16 +10733,36 @@ it once (src/lastboot.h):
   the chip's own reset (`zyreset=chip` on the kernel's line, from the Pixel
   2's RK817), else X, and no time ("L1X"). Its cost: one small
   write at every start, synced in the background.
+- **A crash of ZyperOS itself** (a signal in the launcher, src/crashrec.h):
+  the handheld does not restart, the boot screen shows for a moment and the
+  home comes back. The launcher that starts next finds the record and says
+  it in the same bubble, with the same key: "I had to start again!" over
+  "ZyperOS stopped by itself. Code HC." HC is H, after the home, and C, with
+  no time. Only when the handheld itself did not restart this start, and
+  once for one record: the summary takes the record's own time, so a record
+  that stays in /run (a handheld without crashlog) is the same report at
+  the launcher's next start. The Board takes HC as it takes the other
+  codes.
 - **About ZyperOS, page 1**: a **Last Restart** row after Awake for, its
-  value the code, for 30 days after it was said, so the code a helper asks
-  for is still there once the bubble has gone. Read-only, as the rest of
-  About.
+  value the code, for 30 days after it was said, so the code is still there
+  once the bubble has gone. While the row shows, the page has one hint
+  as a note after its last row: **A** Report a Bug. No rule over it on the
+  page that fits, the five rows: a rule pins what follows as the panel's
+  foot, and the five rows no longer fit over one on a 4:3 canvas. With more
+  rows (the Test channel's, Developer Mode's) the page walks, and the hint
+  is then its foot, under a rule, on the screen wherever the rows are. A
+  opens Report a Bug (**accept**), and B there comes back to the page. The
+  rest of About stays read-only.
 
 Host shots: `--lastboot "stage=L1;reason=W;kernel_time=118.4"` (the bubble;
-`;` for the summary's line ends), `--about 0` on a card whose
+`;` for the summary's line ends; `stage=H;reason=C` a crash of ZyperOS),
+`--about 0` on a card whose
 `.userdata/<device>/lastboot.txt` was said within 30 days.
-`check-lastboot` holds the summary in letters and in words, the code, said
-once, the card's copy and the 30 days; check-i18n-shots the bubble with the
+`check-lastboot` holds the summary in letters and in words, the code, a
+crash of ZyperOS, said once, the card's copy and the 30 days;
+`check-restart-key` the keys in the real launcher (X on the bubble, another
+press, About's A) and a launcher that dies of a signal, its record at
+`$ZYPEROS_CRASHREC` on a computer; check-i18n-shots the bubble with the
 longest code and the row, in every language.
 
 ### 11.72 The Link Cable
@@ -12158,7 +12199,9 @@ in place, as before.
 
 **One Zyper at a time.** The song's pop-up has the place while it is up;
 Zyper's bubbles with news (11.70, System Update's, Downloads') wait while
-the library's is up, as they wait for the song's. The thread that reads the
+the library's is up, as they wait for the song's. And the song's waits for
+a bubble of his (11.22): the restart's holds until a press, so without it
+each new song came up over him. The thread that reads the
 card hands the count to the frame through one atomic number; the shelves
 are built on the frame's own thread, as before.
 
