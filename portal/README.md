@@ -283,10 +283,11 @@ with that Discord or GitHub account, their requests become theirs.
 to a release, as eleven stations (Reports, Triage, Backlog, Work, Pull
 requests, Build slots, Merge train, main, Test builds, Testers, Release). Each
 has a number against a limit, a lamp, and a mode: Auto (it runs alone), Assist
-(a tool does it and a person says yes) or Manual (a person does it). Under the
-line are seventeen alarms, the machines and a log. The page only reads; each
-action on it is a link to the page that does it today. An open page follows the
-Board within seconds (Live, below). The rules (limits, lamps, alarms, an item's stage) are
+(a tool does it and a person says yes) or Manual (a person does it). Over the
+line is what waits for the maintainer who looks ("For you", below), under it are
+seventeen alarms, the machines and a log. The stations, the alarms and the log
+only read; For you answers what the Board itself can answer. An open page follows
+the Board within seconds (Live, below). The rules (limits, lamps, alarms, an item's stage) are
 `src/control-room.js`; the words and the page are `src/pages/control-room.js`.
 
 Three sources, each with its age on the page:
@@ -490,6 +491,76 @@ program by its name. `cpu` is in percent of one core; `gauges.cores` and
 `gauges.load1` say how many there are and how long their queue is. These names go
 to the Board, for maintainers only.
 
+### For you
+
+The first thing on the page: one row for each thing that waits for this
+maintainer. A press opens a row to its facts and its buttons, one row at a time
+and with no script; `/board/control-room?row=<id>` opens one from a link. The
+rows and their order are `src/for-you.js`, their words `src/pages/for-you.js`.
+Each row is read from a source that is there already, and only a decision is kept
+for the lane:
+
+| Row | Its source | Answered |
+| --- | --- | --- |
+| `decision-<id>` | what a session of theirs asked with the MCP's `ask` (below) | on the row, or in the session at level 3 |
+| `pr-<number>` | a contributor's pull request that waits for us | on GitHub |
+| `session-<id>` | a session on one of their machines that waits for a person, with its `ask`, `answers` and `blocked`, or that stopped after a refused step; not while a decision it posted says the same | in the session |
+| `item-<id>`, `draft-<id>` | their tools' drafts, one row an item, a new post's by itself | on the row, as on `/board/inbox/sessions` |
+| `posts` | the posts ZyperBot could not decide, with their count, less those a draft of theirs decides | in To review |
+| `close-<id>` | a reporter who asks to close what others share | on the row, as on the item's page |
+| `alarm-<key>` | an alarm that is on and whose last note asks them by name | by its alarm |
+
+A contributor comes first, then what holds the line, then the rest, and the
+oldest first in each. A contributor's is a contributor's pull request, a session
+that works on its branch, and the alarm Contributors wait. The line is held by a
+session whose job a merge train waits for (the queue's own `held_by`), and by
+the alarms with a red lamp's limits: `queue`, `held` and `gates`.
+
+An alarm asks a person when its last note starts with "needs", then their first
+name or their GitHub login: `needs <name>: <the decision>`. The rest of the note
+is the row's question.
+
+A row that was answered stays, quiet, with what happened, until the page reads
+again and its source has it no more. When GitHub gave nothing yet, or one of
+their machines is silent, the lane says so in place of "Nothing waits for you."
+`control_room` gives the rows that wait, in the same order, as `for_you`.
+
+**Decisions** (`src/decisions.js`, `migrations/0039_decisions.sql`). A session asks
+its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
+
+- `ask { kind, level, who, since, rank, question, facts, answers, reply?, url?, session? }`:
+  the kinds are `reply`, `approve`, `choice`, `board`, `session`; `facts` are
+  `changes`, `breaks`, `touches`, `undo` and `more` (a list of `{ label, value }`); a
+  reply is `{ to, url, text, exchange }`. With its `session` (`local_...`), the row
+  names the session and takes the place of its own row. 60 are open at most.
+- `decision { id }` and `my_decisions { session? }`: the state (`open`, `answered`,
+  `in work`, `done`, `withdrawn`, `expired`) and the answer.
+- `decision_progress { id, state, note? }`: `in work` takes the answer and returns
+  it, once; `done` closes the row. An answer with nothing to do goes to `done` at once.
+- `revise { id, ... }`: new values for the fields given. `withdraw { id, why }`.
+
+The levels: 1 is one press. 2 changes production or cannot be undone: it needs all
+four facts, and its button is held for one and a half seconds. 3 is answered in its
+session. **Level 2 is answered on the page only with `DECISIONS_LEVEL_2 = "1"` in
+`wrangler.toml`; without it, such a row shows its facts and leads to its session.**
+
+What an answer may do, each rule in the statement that writes it:
+
+1. Only the person's own browser answers or takes an answer back: the session cookie
+   and the Board's own form. No tool, token or report can, and nobody can for another
+   maintainer.
+2. An answer is for one version of what was asked, and a reply's is the exact text of
+   its form. A change of the question, the facts, the answers or the draft is a new
+   version: an answer before it counts no more, and the row says so.
+3. An answer is taken once. Until then the row has Undo. One that no session took in
+   a day has expired.
+4. A session takes the answer before it acts, and acts on what that call returned.
+   Its own decisions are those of its sign-in, not of a tool with the same name.
+
+An answered row stays in its place, quiet, with how far it is; an hour after it is
+done it is a line under the rows, for a day. Each step is kept in `decision_steps`,
+whose newest one is part of the page's stamp. Rows go 90 days after they closed.
+
 ### Sessions
 
 The Sessions panel shows each Claude Code session that works on ZyperOS on a
@@ -568,18 +639,23 @@ when it is on for any maintainer. A lit tile says since when, who took it and
 the last note; the open station lists the notes of the last week. Rows go 90
 days after their alarm went off.
 
-The answer to a report is `{ "ok": true, "alarms": [...], "queue": { "first": [...] } }`:
+The answer to a report is `{ "ok": true, "alarms": [...], "queue": { "first": [...] }, "decisions": [...] }`:
 every alarm as `{ key, level, on, since, taken_client }`, and the work that goes
 first. It is the last answer kept in
 `settings.control_room_alarms`, 5 minutes old at most. The script keeps the alarms in
 `~/Library/Caches/ZyperOS/alarms.json` (beside its cache), so a watcher on the
-machine reads a file and asks the Board nothing. The keys: `queue`, `held`,
+machine reads a file and asks the Board nothing. `decisions` are the answers that
+wait for a session of that machine's owner, as of now (`{ id, session, client,
+answered }`, never the words): the script keeps them in `decisions.json`, so a
+watcher can tell the session. The keys of the alarms: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
 `reporter`, `disk`, `machine`, `label`, `unplanned`,
 `asks`, `lost`, `device`.
 
 The same line is the MCP's `control_room` tool, for a maintainer's coding tool:
-each job with its `session`, `folder`, `lane`, `kind`, `pr`, `item` and `class`,
+what waits for this maintainer (`for_you`: `{ id, kind, rank, since, who,
+question, about, from, level, answered_in, facts, url }` and the numbers of what
+it is about), each job with its `session`, `folder`, `lane`, `kind`, `pr`, `item` and `class`,
 who waits for us (`contributors_waiting`: `{ pr, author, waits_for, since }`),
 each alarm with its `key`,
 `since`, `taken_by`, `taken_client` and `note`. Three more tools handle an
@@ -589,7 +665,8 @@ alarm, each with `{ key, note }` (a note is 300 characters at most):
   person, or another tool of the same person) and its last note is under 30
   minutes old.
 - `alarm_note`: its holder adds a note.
-- `release_alarm`: its holder lets it go, with a last note.
+- `release_alarm`: its holder lets it go, with a last note. A note that starts
+  with `needs <name>:` puts the decision in that maintainer's For you.
 
 They are no public change: they run at once, with no draft, and each is kept
 with the tool's name. The holder may still write after the alarm went off.

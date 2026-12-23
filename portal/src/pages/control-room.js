@@ -1,8 +1,9 @@
 // The Control Room's page (src/control-room.js has the line and its rules):
-// a strip that says if the line runs, the eleven stations in a loop, the
-// open station beside them, then the alarms, the machines and the log.
-// Only maintainers see it. It only reads: every action here is a link to
-// the page that does it today.
+// what waits for the maintainer who looks (src/pages/for-you.js), a strip that
+// says if the line runs, the eleven stations in a loop, the open station
+// beside them, then the alarms, the machines and the log.
+// Only maintainers see it. The line only reads: every action on it is a link
+// to the page that does it today. For you has the Board's own answers.
 //
 // A station is a plain link (?open=<station>), so it opens with no script;
 // public/board/board.js opens it in place and reads the page again each
@@ -16,13 +17,14 @@ import { votesLabel } from "../requests.js";
 import { timeTag } from "../when.js";
 import { page, notFound } from "./layout.js";
 import { px, station as art } from "./pixel.js";
+import { lane, laneWords } from "./for-you.js";
 import { KIND, hhName } from "./parts.js";
 import { tr, tk, fw, trStored } from "../i18n.js";
 
 const MIN = 60000;
-const GH = "https://github.com/tarikbc/ZyperOS/";
+export const GH = "https://github.com/tarikbc/ZyperOS/";
 // How long, in the Board's own words: "now", "12 minutes", "9 hours", "3 days"
-const span = (ms) => { const m = Math.max(0, Math.round(ms / MIN)); return m < 1 ? tr("under a minute") : m < 60 ? tr("{n} minutes", { n: m }) : m < 2880 ? tr("{n} hours", { n: Math.round(m / 60) }) : tr("{n} days", { n: Math.round(m / 1440) }); };
+export const span = (ms) => { const m = Math.max(0, Math.round(ms / MIN)); return m < 1 ? tr("under a minute") : m < 60 ? tr("{n} minutes", { n: m }) : m < 2880 ? tr("{n} hours", { n: Math.round(m / 60) }) : tr("{n} days", { n: Math.round(m / 1440) }); };
 const NONE = tk("No number yet");
 // A session's id in short: the app's own prefix off, its first eight characters
 const shortId = id => id.replace(/^local_/, "").slice(0, 8);
@@ -41,7 +43,7 @@ const MODE = { auto: tk("Auto"), assist: tk("Assist"), manual: tk("Manual") };
 const MODE_SAYS = { auto: tk("runs alone"), assist: tk("a tool does it, you say yes"), manual: tk("you do it") };
 const STAGE = { none: tk("Not started"), claimed: tk("Claimed, no pull request"), draft: tk("Draft pull request"), review: tk("Pull request open"), train: tk("In a train"), merged: tk("Merged"), ready: tk("Ready to test") };
 // Why a station has no number: which source gave nothing
-const OFF = { prs: tk("GitHub did not answer yet."), main: tk("GitHub did not answer yet."), tests: tk("GitHub did not answer yet."),
+export const OFF = { prs: tk("GitHub did not answer yet."), main: tk("GitHub did not answer yet."), tests: tk("GitHub did not answer yet."),
   slots: tk("No machine reports its build slots."), train: tk("No machine reports its trains."), release: tk("No version is planned after the newest release.") };
 
 // What the Board does today on another page: [words, where] with no address
@@ -73,7 +75,7 @@ const STEPS = {
   testers: [[tk("The Board reminds after 7 days"), true], [tk("Works from 3 testers marks the item as checked"), false]],
   release: [[tk("The release notes write themselves from the merged items"), false], [tk("The steps of release day run as one line, with one OK at the end"), false]],
 };
-const ALARM = { queue: tk("Build queue is high"), held: tk("A train is held"), gates: tk("Gates fail"), checks: tk("GitHub's checks are red"), conflicts: tk("Conflicts"),
+export const ALARM = { queue: tk("Build queue is high"), held: tk("A train is held"), gates: tk("Gates fail"), checks: tk("GitHub's checks are red"), conflicts: tk("Conflicts"),
   contributors: tk("Contributors wait"), review: tk("Review waits"), flaky: tk("A check is not steady"), bot: tk("ZyperBot is stopped"), reporter: tk("A reporter is silent"),
   disk: tk("The disk is low"), machine: tk("A machine is silent"), label: tk("A job's label is wrong"), unplanned: tk("Work has no version"), asks: tk("A session waits for you"), lost: tk("A session is gone"), device: tk("Two sessions on one handheld") };
 // The alarms that a panel of the page shows, not a station
@@ -82,7 +84,7 @@ const PANEL = { asks: "sessions", lost: "sessions", device: "machines" };
 const JOB = { release: tk("Release build"), train: tk("Merge train"), preflight: tk("Preflight"), checks: tk("Checks"), build: tk("Build"), kit: tk("Test kit"), study: tk("Study") };
 const CLASS = { 1: tk("Release builds"), 2: tk("Merge trains"), 3: tk("Work that goes first"), 5: tk("Other declared work"), 0: tk("Everything else") };
 // What a contributor waits for from us (src/github.js)
-const WAITS = { run: tk("a run to approve"), review: tk("a review"), answer: tk("an answer") };
+export const WAITS = { run: tk("a run to approve"), review: tk("a review"), answer: tk("an answer") };
 
 // ---- the words of a station: its line when closed, its sentence and readouts when open
 const top = x => (x ? `${hhName(x.name)}, ${x.n}` : null);
@@ -180,7 +182,7 @@ function rowsOf(id, room) {
 }
 // What holds a train that waits: the job at the head of the queue
 const heldSays = (h, t) => tr("Behind {name}: it waits {age} and wants {n} slots.", { name: h.folder || h.what || tr("No name"), age: span(t - h.since), n: h.slots });
-function alarmSays(a, t) {
+export function alarmSays(a, t) {
   const f = a.f;
   switch (a.key) {
     case "queue": return tr("{n} jobs wait", { n: f.n });
@@ -317,7 +319,7 @@ function sessionsPanel(room) {
 function alarmsPanel(room) {
   const on = room.alarms.filter(a => a.on).length;
   return html`<section class="panel"><h2>${tr("Alarms")} <span class="${on ? "cnt warn" : "cnt"}">${on}</span></h2><div class="ann">${room.alarms.map(a =>
-    html`<a class="${`al${a.on ? " on " + a.level : ""}`}" href="${PANEL[a.key] ? "#" + PANEL[a.key] : `/board/control-room?open=${a.st}`}"${PANEL[a.key] ? "" : html` data-st="${a.st}"`}><b>${tr(ALARM[a.key])}</b><span>${a.on ? alarmSays(a, room.now) : tr("Fine")}</span>${a.on ? alarmState(a, room.now) : ""}</a>`)}</div></section>`;
+    html`<a id="${`al-${a.key}`}" class="${`al${a.on ? " on " + a.level : ""}`}" href="${PANEL[a.key] ? "#" + PANEL[a.key] : `/board/control-room?open=${a.st}`}"${PANEL[a.key] ? "" : html` data-st="${a.st}"`}><b>${tr(ALARM[a.key])}</b><span>${a.on ? alarmSays(a, room.now) : tr("Fine")}</span>${a.on ? alarmState(a, room.now) : ""}</a>`)}</div></section>`;
 }
 // Who used a handheld, in words: a session by its title, or by its folder
 const userName = (u, room) => nameOf(room.names, u) || (!u.session && !u.host ? tr("a terminal") : u.folder ? tr("a session in {folder}", { folder: u.folder }) : tr("a session"));
@@ -369,6 +371,7 @@ export async function controlRoomPage(req, env, url) {
   const board = await stamp(env, p), room = await controlRoomData(env, p, now()), mark = await wholeStamp(env, p, now(), board);
   const asked = url.searchParams.get("open"), open = STATION_IDS.includes(asked) ? asked : "";
   const r = page({ title: tr("Control Room"), person: p, crumb: tr("Control Room"), wide: true, body: html`<div class="cr" id="cr" data-stamp="${mark}"><h1 class="sr">${tr("Control Room")}</h1>
+${lane(room, p.id, url.searchParams.get("row"))}
 ${strip(room)}${deck(room, open)}<div class="sheets">${room.stations.map(s => sheet(s, room, open))}</div>
 ${sessionsPanel(room)}
 <div class="crgrid">${alarmsPanel(room)}${machinesPanel(room, p.id)}${logPanel(room)}</div>${sources(room)}</div>` });
@@ -383,6 +386,6 @@ const titled = (l, names) => { const t = w => (w ? { ...w, title: nameOf(names, 
 // The words in English whatever the request's language: the MCP's tool
 export const controlRoomWords = async (env, person) => {
   const room = await controlRoomData(env, person, now());
-  return { ...words(room), contributors_waiting: room.contributors.map(w => ({ pr: w.pr, author: w.author, waits_for: tr(WAITS[w.waits_for]), since: new Date(w.since).toISOString() })), machines: room.machines.map(m => ({ name: m.name, owner: m.owner, last_report: m.seen_at ? new Date(m.seen_at).toISOString() : null, silent: m.silent, ...(m.state ? { ...m.state, lanes: m.state.lanes.map(l => titled(owned(l), room.names)), usage: (m.state.usage || []).map(u => (u.name ? u : { ...u, title: nameOf(room.names, u) || null })), sessions: (m.state.sessions || []).map(s => ({ ...s, jobs: jobsOf(m, s) })) } : {}) })),
+  return { ...words(room), for_you: laneWords(room), contributors_waiting: room.contributors.map(w => ({ pr: w.pr, author: w.author, waits_for: tr(WAITS[w.waits_for]), since: new Date(w.since).toISOString() })), machines: room.machines.map(m => ({ name: m.name, owner: m.owner, last_report: m.seen_at ? new Date(m.seen_at).toISOString() : null, silent: m.silent, ...(m.state ? { ...m.state, lanes: m.state.lanes.map(l => titled(owned(l), room.names)), usage: (m.state.usage || []).map(u => (u.name ? u : { ...u, title: nameOf(room.names, u) || null })), sessions: (m.state.sessions || []).map(s => ({ ...s, jobs: jobsOf(m, s) })) } : {}) })),
     sources: { board: new Date(room.now).toISOString(), github: room.sources.github ? { read: new Date(room.sources.github.at).toISOString(), answered: !room.sources.github.failed } : null } };
 };

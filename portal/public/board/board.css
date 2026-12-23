@@ -1013,6 +1013,8 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .drafts .draft + .draft{border-top:1px solid var(--edge);padding-top:14px}
 .drafts .draft .btns{margin:4px 0 0}
 .box .btns.all{grid-template-columns:1fr;margin:0}
+/* With one of them answered, the rest have their own buttons */
+.drafts:has(.draft.did) .btns.all{display:none}
 .twoitems{display:grid;gap:6px}
 .twoitems p{margin:0;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:10px 12px;background:var(--ground);border-radius:10px;font-size:15px}
 .twoitems p.arrow{justify-content:center;align-items:center;background:none;color:var(--text-dim);font-size:13px;padding:0}
@@ -1331,6 +1333,77 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 @keyframes crflowu { to { background-position: 0 -10px; } }
 @keyframes crin { from { opacity: 0; translate: 0 6px; } }
 .cr .k { display: block; margin: 0 0 6px; font-size: 13px; color: var(--text-dim); }
+/* For you: a row for each thing that waits for the maintainer; a press opens it */
+.foryou { margin: 0 0 10px; padding: 16px; border-radius: 22px; background: var(--surface); border: 1px solid var(--edge); }
+.foryou .fyh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 2px; }
+.foryou .fyh h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; }
+.foryou .fyh p { margin: 0; font-size: 14px; color: var(--text-soft); }
+.foryou .fyh .gap { color: var(--text-dim); }
+.foryou .cnt.some { background: var(--text); color: var(--ground); }
+.fy { margin-top: 6px; border-radius: 16px; background: var(--ground); border: 1px solid var(--edge); transition: border-color var(--t-quick) var(--ease-out); }
+.fyh + .fy { margin-top: 12px; }
+.fy:hover, .fy[open] { border-color: var(--text-dim); }
+.fy > summary { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 12px 14px; border-radius: 16px; list-style: none; cursor: pointer; }
+.fy > summary::-webkit-details-marker { display: none; }
+.fy > summary:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.fy .who { font-weight: 600; font-size: 14.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.fy .who small, .fy .q small { display: block; font-weight: 400; font-size: 12.5px; line-height: 1.35; color: var(--text-dim); }
+.fy .q { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.fy .fyt { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.fy .tg { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--edge); font-size: 12px; font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+.fy .tg.contributor { background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
+.fy .tg.line { border-color: var(--warning); color: var(--warning); }
+.fy .by { font-size: 12.5px; color: var(--text-dim); overflow-wrap: anywhere; }
+.fyb { padding: 2px 14px 14px; }
+.fyb .facts { display: grid; gap: 8px; margin: 0 0 12px; max-width: 92ch; }
+.fyb .facts div { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 12px; }
+.fyb .facts dt { font-size: 13.5px; font-weight: 600; color: var(--text-soft); }
+.fyb .facts dd { margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.fyb .fyn, .fyb .lv { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: var(--text-soft); }
+.fyb .lv { color: var(--warning); }
+.fya { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fya form { margin: 0; }
+.fyb .btn { min-height: 40px; padding: 0 16px; font-size: 15px; text-decoration: none; }
+.fyb .fyl { padding: 8px 4px; font-size: 13.5px; color: var(--text-soft); text-underline-offset: 4px; }
+.fyb .drafts { max-width: 92ch; }
+.fy > .ibres { margin: 0; padding: 0 14px 14px; }
+/* Answered here: the row stays, quiet, with what happened, until the page reads again */
+.fy.busy { opacity: .6; pointer-events: none; }
+.fy.did { opacity: .8; }
+.fy.did .fya form, .fy.did .btns { display: none; }
+/* A decision of a session (src/decisions.js): its form, the held button of one
+   that changes production, and the quiet row of an answered one */
+.dec { margin: 0; }
+.dec label { display: block; margin: 0 0 6px; font-size: 13.5px; font-weight: 600; color: var(--text-soft); }
+.dec textarea { margin: 0 0 10px; max-width: 92ch; min-height: 0; }
+.fold { max-width: 92ch; margin: 0 0 12px; border-radius: 12px; border: 1px solid var(--edge); }
+.fold > summary { padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--text-soft); cursor: pointer; border-radius: 12px; }
+.fold > summary:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.fyb .fold > .exact, .foryou .fold > .log { margin: 0 12px 12px; }
+.foryou > .fold { max-width: none; margin: 10px 0 0; }
+.exch { display: grid; gap: 8px; margin: 0; padding: 0 12px 12px; list-style: none; max-height: 420px; overflow: auto; }
+.exch li { padding: 9px 12px; border-radius: 12px; border: 1px solid var(--edge); }
+.exch .me { background: var(--surface); }
+.exch b { font-size: 13.5px; overflow-wrap: anywhere; }
+.exch time { margin-left: 8px; font-size: 12.5px; color: var(--text-dim); }
+.exch p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fyb .chg, .gate { max-width: 92ch; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--warning); }
+.gate { margin: 0; }
+.fyb .chg p, .gate p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.45; }
+.fyb .chg p.small { font-size: 13.5px; color: var(--text-soft); }
+.fyb .chg > :last-child { margin-bottom: 0; }
+.gate .hold { position: relative; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.gate .hold i { position: absolute; inset: 0 auto 0 0; width: 0; background: color-mix(in srgb, var(--on-accent) 22%, transparent); }
+.gate .hold.go i { width: 100%; transition: width 1.5s linear; }
+.gate .hold span { position: relative; }
+.fyb .lbl { margin: 0 0 6px; font-size: 13.5px; font-weight: 600; color: var(--text-soft); }
+.fyb .exact { max-width: 92ch; margin: 0 0 12px; }
+.fy .said { font-size: 14px; overflow-wrap: anywhere; }
+.fy .undo { min-height: 32px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 13.5px; color: var(--text-soft); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.fy .undo:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 0; }
+.fy .res { padding: 2px 9px; border-radius: 999px; background: var(--accent); border: 1px solid var(--accent-ink); font-size: 12.5px; font-weight: 600; color: var(--on-accent); }
+.fy .res:is(.is-answered, .is-work, .is-withdrawn) { background: none; border-color: var(--edge); color: var(--text-soft); }
+.fy .res.is-expired { background: none; border-color: var(--warning); color: var(--warning); }
 /* The strip: the line's state, the next release, in and out today */
 .crtop { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, .8fr); gap: 10px; margin: 0 0 10px; }
 .crtop .cell { position: relative; min-width: 0; padding: 16px 18px; border-radius: var(--radius-panel); background: var(--surface); border: 1px solid var(--edge); }
@@ -1489,7 +1562,7 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .cr .mach + .mach { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--edge); }
 .cr .mh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
 .cr .mh h3 { margin: 0; font-size: 15px; }
-.cr .mh form { margin: 0; }
+.cr .mh form { flex-shrink: 0; margin: 0; }
 .cr .mh .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .cr .mach.silent .units, .cr .mach.silent .gauges { opacity: .45; }
 .cr .units { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -1521,6 +1594,11 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .crsrc .stale { color: var(--warning); }
 /* A phone: the loop is one column that the work goes down, and a station opens under its own card */
 @media (max-width: 760px) {
+  .foryou { padding: 12px; border-radius: 18px; }
+  .fy > summary { grid-template-columns: minmax(0, 1fr); }
+  .fy .who small { display: inline; margin-left: 8px; }
+  .fy .fyt { justify-content: flex-start; }
+  .fyb .facts div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .crtop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crtop .state, .crtop .relc { grid-column: 1 / -1; }
   .cr .cols { display: none; }
