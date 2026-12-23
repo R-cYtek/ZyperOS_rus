@@ -321,7 +321,7 @@ describe("every route", () => {
     expect([...new Set(Object.values(await ask(m, DOWN.DB, did)))]).toEqual([503]);
     // A visitor: what needs no database answers as ever; no step says it is done
     const v = await ask(undefined, DOWN.DB, did);
-    expect(Object.entries(v).filter(([k, s]) => s === 200).map(([k]) => k)).toEqual(["POST /board/tips/start", "GET /tips/thanks", "GET /board/new", "GET /board/api/me", "GET /board/signin", "GET /board/privacy", "GET /board/developers"]);
+    expect(Object.entries(v).filter(([k, s]) => s === 200).map(([k]) => k)).toEqual(["POST /board/tips/start", "GET /board/tips/ask.json", "GET /tips/thanks", "GET /board/new", "GET /board/api/me", "GET /board/signin", "GET /board/privacy", "GET /board/developers"]);
     expect(Object.entries(v).filter(([k, s]) => s === 503 && k.startsWith("GET")).length).toBeGreaterThan(15);
     for (const s of Object.values(v)) expect([200, 204, 302, 303, 400, 401, 403, 404, 503]).toContain(s);
     expect(did.filter(x => !x.startsWith("fetch https://api.stripe.com"))).toEqual([]);
