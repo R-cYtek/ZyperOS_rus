@@ -279,7 +279,7 @@ ko = 네트워크에서의 이름: %s
 
 [mesh.joined_late]
 note = Under it: another device lists a new one only after its own app looks again. %s is Meshnet.
-en = Not there yet? Open %s on the other one.
+en = Not listed yet? Open %s on the other device.
 zh-Hans = 还没出现？在另一台设备上打开 %s。
 es = ¿Aún no aparece? Abre %s en tu otro dispositivo.
 pt-BR = Ainda não apareceu? Abra o %s no outro aparelho.
