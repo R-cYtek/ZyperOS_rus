@@ -41,4 +41,5 @@ CHECKS += check-portlibs
 #| handhelds' flavors (`board/zyperos/ports-lib32.config`) and by no A133 or A523 one, and a root with the armhf
 #| loader without the 32-bit SDL2 in /usr/lib32 fails on it (no image built);
 #| and an image with fontconfig and no font or no fonts.conf (UniCiv: "No fonts found") fails, where the
-#| ports' post-build links the menu's font into /usr/share/fonts
+#| ports' post-build links the menu's font into /usr/share/fonts; and on aarch64 that post-build tries the
+#| image's ash (`check-ashwait`) and stops when it fails
