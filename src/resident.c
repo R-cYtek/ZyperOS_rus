@@ -108,6 +108,11 @@ static bool d_stylus, d_swap;
  * the in-game Controls tab's Rumble row. Off at every RUN. */
 static bool d_rumble_asked;
 
+/* The launcher has asked the game to stop: every way it does so is this line */
+static bool d_stop_asked;
+
+bool plat_resident_stop_asked(void) { return d_stop_asked; }
+
 static bool dsend(const char *fmt, ...)
 {
 	char line[4096];
@@ -121,6 +126,7 @@ static bool dsend(const char *fmt, ...)
 	if (n < 0) return false;
 	if (n >= (int)sizeof line - 1) n = (int)sizeof line - 2;
 	if (n == 0 || line[n - 1] != '\n') line[n++] = '\n';
+	if (n == 5 && !memcmp(line, "STOP", 4)) d_stop_asked = true;
 	/* send and MSG_NOSIGNAL, not write. Nothing in this process ignores
 	 * SIGPIPE, so a write into a connection Diatom had closed - it restarted,
 	 * or a newer client displaced this one - killed the launcher outright,
@@ -695,7 +701,7 @@ bool plat_resident_send(const plat_game_run *run)
 	d_got_running = 0;
 	d_start_err_set = 0;
 	d_errcode[0] = '\0';
-	d_lock_asked = false;
+	d_lock_asked = d_stop_asked = false;
 
 	{
 		char *l;

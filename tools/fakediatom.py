@@ -14,7 +14,10 @@ the root it is installed in:
 - diatom-args.txt: each RUN's keys as arguments, one a line ("--rom" and its
   value), and a line "--" after them;
 - diatom-dies: a number, how many games it dies with as they load, before
-  RUNNING; each takes one away.
+  RUNNING; each takes one away;
+- diatom-ends: how the games end instead of EXIT reason=user: "crash" (EXIT
+  reason=crash, then gone, as a signal in a core), "gone" (no word at all, as
+  a kill), or "quit" (played until STOP comes, then as "crash").
 
 It ends by itself when nothing has asked anything of it for 20 s, so a check
 that is stopped leaves none behind."""
@@ -95,6 +98,14 @@ def main():
                     playing = True
                     c.sendall(b'RUNNING\n')
                 elif verb == 'SETIDLE' and playing or verb == 'STOP':
+                    how = root / 'diatom-ends'
+                    how = how.read_text() if how.exists() else ''
+                    if how == 'quit' and verb == 'SETIDLE':
+                        continue
+                    if how:
+                        if how != 'gone':
+                            c.sendall(b'EXIT\treason=crash\tsignal=SIGSEGV\n')
+                        os._exit(139)
                     playing = False
                     c.sendall(b'EXIT\treason=user\n')
         c.close()

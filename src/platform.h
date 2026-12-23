@@ -580,6 +580,9 @@ bool plat_resident_source_surface(int *w, int *h);   /* shared: resident.c */
 /* Whether the game that just ended took the resident emulator with it (its
  * EXIT said reason=crash): then there is no resident until one is started */
 bool plat_resident_crashed(void);   /* shared: resident.c */
+/* Whether the launcher asked the last game to stop (Quit, POWER, px2-open...):
+ * one that then died on its way out did not stop by itself */
+bool plat_resident_stop_asked(void);   /* shared: resident.c */
 /* Waits up to `max_ms` for no Diatom to be running (a crashed one still on
  * its way out); false when one still is */
 bool plat_resident_wait_gone(unsigned max_ms);   /* shared: resident.c */

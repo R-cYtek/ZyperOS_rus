@@ -1137,6 +1137,13 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 		plat_resident_opt(NULL, NULL);
 }
 
+/* What a game's end has to say, over the shelf and in the log */
+static void game_said(app *a, const char *title, const char *text)
+{
+	fprintf(stderr, "launch: said of %s: %s\n", title, text);
+	result_message(a, title, text);
+}
+
 /* A Diatom to hand the game to: the one that is up, or a new one */
 static bool game_resident(void)
 {
@@ -1181,6 +1188,9 @@ static void launch_on(app *a)
 	/* Diatom died with the game, however far it had come: a new one is
 	 * started at the shelf */
 	bool died = false;
+	/* It died as it was played, with nobody asking it to stop; and there was
+	 * no Diatom to give it to */
+	bool by_itself = false, no_diatom = false;
 	/* Diatom said its core would not load (src/startfail.h): the shelf says
 	 * so, and it is not tried again in a Diatom that would fail the same way */
 	bool core_said = false;
@@ -1556,6 +1566,7 @@ static void launch_on(app *a)
 	for (tries = 0; tries < 2 && !resident; tries++) {
 		if (!(tries ? plat_resident_start() : game_resident())) {
 			fprintf(stderr, "launch: %s not started: no emulator to run it\n", s->name);
+			no_diatom = true;
 			break;
 		}
 		/* The emulator is already up, holding its context and the home's
@@ -1739,6 +1750,7 @@ static void launch_on(app *a)
 			       !plat_resident_error()[0] || !strcmp(plat_resident_error(), "crash")));
 			start_failed = (died || r == RES_DEAD) && !plat_resident_started() &&
 			               !plat_run_power_pressed() && !plat_terminating();
+			by_itself = died && plat_resident_started() && !plat_resident_stop_asked();
 			/* A game that stopped by itself with cheats on asks at its next
 			 * start whether to start without them */
 			cheats_game_end(died);
@@ -1939,7 +1951,17 @@ static void launch_on(app *a)
 	if (start_failed) {
 		tick_theme(a);
 		render(a);
-		coreopts_start_failed(a, s);
+		if (!coreopts_start_failed(a, s))
+			game_said(a, v->list.items[v->cursor].title,
+			          T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
+	} else if (by_itself || no_diatom) {
+		/* Back at the shelf with no press of the player's: said, so it does
+		 * not look as if the game closed for no reason. Its auto state is
+		 * untouched, and the next start goes on from it. */
+		tick_theme(a);
+		render(a);
+		game_said(a, v->list.items[v->cursor].title,
+		          T(no_diatom ? S_LAUNCH_COULDNT_START : S_LAUNCH_STOPPED));
 	}
 	/* The shelf's first frame, not a screen over it: px2-open's commands
 	 * wait for the shelf's own turn (ctl_shelf_turn) a moment later, as on

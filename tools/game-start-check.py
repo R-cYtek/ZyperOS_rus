@@ -24,7 +24,10 @@ buttons, hotkeys and a display mode of the player's own, and a stand-in Diatom
 
 and every line the game is given, RUN's keys and the lines before and after
 it, is the same each way. Then: a game that dies at every start is tried
-twice and not again; a launcher with no Diatom to start comes back to the
+twice and not again, and the shelf says it stopped; one that dies as it is
+played ends at the shelf, which says so, and its next start goes on from the
+state it had, while one asked to stop that dies on its way out is not spoken
+of; a launcher with no Diatom to start comes back to the
 shelf; and what the games' own lines were checked for before:
 
 - the PSP game gets frameskip=late, and not screens=;
@@ -55,6 +58,7 @@ GAMES = {'PSP': ('PSP', 'Tekken 6 (USA).iso'),
          'GB': ('Game Boy', 'Tetris (World).gb')}
 # The player's own, none of them what ZyperOS ships
 PLAYER = {'map.PSP': '1;a:b,b:a,x:y,y:x', 'map.N64': '1;a:b,b:y', 'map.NDS': '1;a:b,b:a', 'map.GB': '1;a:b,b:a,x:a~3'}
+ITSELF, BEFORE = 'The game stopped by itself.', 'The game stopped before it started.'
 fails = []
 
 
@@ -67,7 +71,7 @@ def check(name, ok, got=None):
 def card(tag, sock):
     """A card for `tag`'s starts alone: the four systems run at once"""
     out = ALL / tag
-    if OUT.exists():
+    if out.exists():
         shutil.rmtree(out)
     for d in ('root', 'Roms', 'userdata', 'shared/.zyperos', 'flags'):
         (out / d).mkdir(parents=True)
@@ -110,21 +114,23 @@ def ended(root):
             pass
 
 
-def start(env, tag, up=False, dies=0):
+def start(env, tag, up=False, dies=0, ends='', more=None):
     """ZYPEROS_AUTOLAUNCH on `tag`'s game: the lines the last Diatom was given
     for it, how many Diatoms were sent one, and the launcher's log"""
     root, sock = Path(env['ZYPEROS_ROOT']), Path(env['ZYPEROS_DIATOM_SOCKET'])
     ended(root)
-    for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-dies', sock):
+    for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-dies', root / 'diatom-ends', sock):
         f.unlink(missing_ok=True)
     if dies:
         (root / 'diatom-dies').write_text(str(dies))
+    if ends:
+        (root / 'diatom-ends').write_text(ends)
     p = None
     if up:
         p = subprocess.Popen([str(root / 'diatom'), '--socket', str(sock)])
         while not sock.exists():
             time.sleep(0.02)
-    r = subprocess.run([str(BIN)], env=env | {'ZYPEROS_AUTOLAUNCH': f'{tag}\t{GAMES[tag][1]}'},
+    r = subprocess.run([str(BIN)], env=env | {'ZYPEROS_AUTOLAUNCH': f'{tag}\t{GAMES[tag][1]}'} | (more or {}),
                        cwd=ROOT, capture_output=True, text=True, timeout=60)
     ended(root)
     if p:
@@ -145,6 +151,11 @@ def start(env, tag, up=False, dies=0):
 def run_keys(lines):
     line = next((ln for ln in lines if ln.startswith('RUN\t')), '')
     return dict(kv.partition('=')[::2] for kv in line.split('\t')[1:])
+
+
+def usual_state(lines):
+    """The game's auto state, where Diatom is told to write it"""
+    return run_keys(lines)['exit_state']
 
 
 def differs(a, b):
@@ -178,11 +189,30 @@ def each_way(tag):
     if tag != 'PSP':
         return
     got, n, log = start(env, tag, up=True, dies=9)
-    check('a game that dies at every start: tried twice, then the shelf', n == 2 and 'exit: back' in log,
+    check('a game that dies at every start: tried twice, then the shelf, which says so',
+          n == 2 and 'exit: back' in log and BEFORE in log and ITSELF not in log,
           (n, log[-600:]))
+    # A game that dies as it is played: the shelf, once, with a word, and the
+    # state it had last still there and given to the next start
+    state = Path(usual_state(usual[tag]))
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_bytes(b'the last auto state')
+    for ends in ('crash', 'gone'):
+        got, n, log = start(env, tag, up=True, ends=ends)
+        check(f'a game that dies as it is played ({ends}): the shelf, which says so',
+              n == 1 and 'exit: back' in log and ITSELF in log, (n, log[-600:]))
+        check('  its state is untouched', state.read_bytes() == b'the last auto state')
+        got, n, log = start(env, tag)
+        check('  and the next start is given it, and says nothing',
+              n == 1 and run_keys(got).get('resume') == str(state) and 'launch: said' not in log,
+              (n, run_keys(got).get('resume'), log[-600:]))
+    got, n, log = start(env, tag, up=True, ends='quit', more={'ZYPEROS_AUTOSTOP_S': '1'})
+    check('one asked to stop that dies on its way out: nothing said',
+          n == 1 and 'exit: back' in log and 'reason=crash' in log and 'launch: said' not in log, (n, log[-600:]))
     (ALL / tag / 'root/diatom').unlink()
     got, n, log = start(env, tag)
-    check('no Diatom to start: the shelf', n == 0 and 'exit: back' in log, (n, log[-600:]))
+    check('no Diatom to start: the shelf, which says so',
+          n == 0 and 'exit: back' in log and "couldn't start it" in log, (n, log[-600:]))
 
 
 try:
