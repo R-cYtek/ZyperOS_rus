@@ -99,7 +99,7 @@ def main():
             check(page.until("document.getElementById('how').classList.contains('busy')"), 'a token is taken')
             check(page.js(SHOWN)['field'] == '', 'and leaves the field')
             sent = page.js('__sent')
-            check(len(sent) == 2 and sent[1].startswith('1.') and TOKEN[:16] not in sent[1], f'it goes sealed: {sent[1][:40]}...')
+            check(len(sent) == 2 and all(s.startswith('1.') and TOKEN[:16] not in s for s in sent), f'all that is pasted goes sealed, a token or not: {[s[:24] for s in sent]}')
             server.say('mesh refused')
             check(page.until("!document.getElementById('join').disabled") and
                   page.js(SHOWN)['msg'] == pc.string('web.mesh.refused', 'en'), 'refused, another can be pasted')

@@ -230,7 +230,8 @@ function seal(key, token) {
 	const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
 	const hide = hmac(bytes(key), 'mesh token: hide'), lock = hmac(bytes(key), 'mesh token: seal');
 	let block;
-	const hidden = hex(bytes(token).map((b, i) => {
+	/* what is longer than any token is cut, and no token either way */
+	const hidden = hex(new TextEncoder().encode(token).slice(0, 100).map((b, i) => {
 		if (i % 32 === 0) block = hmac(hide, `${nonce}:${i / 32}`);
 		return b ^ block[i % 32];
 	}));
@@ -290,7 +291,7 @@ $('tokenform').addEventListener('submit', async (e) => {
 	$('join').disabled = true;
 	say(t('mesh.joining'));
 	try {
-		const r = await fetch('/api/mesh/token', { method: 'POST', body: key && /^[\x21-\x7e]{1,100}$/.test(text) ? seal(key, text) : text });
+		const r = await fetch('/api/mesh/token', { method: 'POST', body: key ? seal(key, text) : text });
 
 		if (r.ok) {
 			$('token').value = '';
