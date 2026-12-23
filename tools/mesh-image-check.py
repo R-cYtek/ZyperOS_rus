@@ -12,6 +12,10 @@ Buildroot, the board's defconfig or the last of its patches to name it. A
 module will do only where Buildroot builds the kernel and installs its
 modules: the launcher loads it (src/meshd.c).
 
+The program's files are this repository's, copied into a downloaded source,
+so its package names them as <PKG>_PLASTRON_INPUTS: plastron/scripts/build.sh
+builds it again when one changed, and an image never carries the old program.
+
 And each program's source has its sum in the package's .hash file, which
 Buildroot only warns about when there is none; the file the package takes
 from llt-proto is of the commit meshnet/program/Cargo.lock builds with.
@@ -63,6 +67,10 @@ def sums():
                 [re.escape(u.rsplit("/", 1)[1]) for u in re.findall(r"_EXTRA_DOWNLOADS = (\S+)$", text, re.M)]:
             if not re.search(rf"^sha256  [0-9a-f]{{64}}  {name}$", have, re.M):
                 bad.append(f"{hashes.relative_to(BR)} has no sum for {name}: the source is taken as it comes")
+        own = re.search(r"^ZYPER_\w+_SRC = (/zyperos/\S+)$", text, re.M)
+        if own and not re.search(r"^ZYPER_\w+_PLASTRON_INPUTS = ", text, re.M):
+            bad.append(f"{mk.relative_to(BR)} does not name what it takes from {own.group(1)} in _PLASTRON_INPUTS: "
+                       f"an output that is kept keeps the old program")
         pin = re.search(r"^ZYPER_MESHNET_LLT_PROTO = (\S+)$", text, re.M)
         lock = BR.parent.parent / "meshnet/program/Cargo.lock"
         if pin and f"llt-proto.git?tag=v1.0.0#{pin.group(1)}\"" not in lock.read_text(encoding="utf-8"):

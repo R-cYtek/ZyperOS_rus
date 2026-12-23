@@ -21,13 +21,15 @@ ZYPER_MESHNET_EXTRA_DOWNLOADS = https://raw.githubusercontent.com/NordSecurity/l
 ZYPER_MESHNET_DEPENDENCIES = host-protobuf
 
 ZYPER_MESHNET_SRC = /zyperos/meshnet
+ZYPER_MESHNET_RS = $(addprefix $(ZYPER_MESHNET_SRC)/,main.rs proto.rs run.rs session.rs store.rs api.rs tunnel.rs)
+ZYPER_MESHNET_CARGO = $(addprefix $(ZYPER_MESHNET_SRC)/program/,Cargo.toml Cargo.lock)
+# What of this repository it is built from (plastron/scripts/build.sh)
+ZYPER_MESHNET_PLASTRON_INPUTS = $(ZYPER_MESHNET_RS) $(ZYPER_MESHNET_CARGO)
 define ZYPER_MESHNET_ADD_PROGRAM
 	mkdir -p $(@D)/$(ZYPER_MESHNET_SUBDIR)
-	cp $(addprefix $(ZYPER_MESHNET_SRC)/,main.rs proto.rs run.rs session.rs store.rs api.rs tunnel.rs) \
-		$(@D)/meshnet/
+	cp $(ZYPER_MESHNET_RS) $(@D)/meshnet/
 	$(INSTALL) -D -m 0644 $(ZYPER_MESHNET_DL_DIR)/ens.proto $(@D)/ens/ens.proto
-	cp $(addprefix $(ZYPER_MESHNET_SRC)/program/,Cargo.toml Cargo.lock) \
-		$(@D)/$(ZYPER_MESHNET_SUBDIR)/
+	cp $(ZYPER_MESHNET_CARGO) $(@D)/$(ZYPER_MESHNET_SUBDIR)/
 endef
 ZYPER_MESHNET_POST_PATCH_HOOKS += ZYPER_MESHNET_ADD_PROGRAM
 
