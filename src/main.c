@@ -126,6 +126,7 @@
 #include "menukeys_screen.h"
 #include "mp4resume.h"   /* MP4 back after a power-off (DESIGN.md 11.67) */
 #include "mp4hand.h"     /* MP4 handed over a program of its own (DESIGN.md 11.55) */
+#include "vidplace.h"    /* when a video's place is written (DESIGN.md 11.14) */
 #include "alsatry.h"     /* --alsa-try: a port's ALSA chain opened as PICO-8 opens it */
 #include "topbar.h"
 #include "mp4frame.h"  /* MPF_TOO_BIG, for --video-trouble */
@@ -1813,10 +1814,9 @@ static struct { int al, index; mu_state st; double at; } g_bk = { -1, -1, MU_OFF
 
 /* A VIDEO'S PLACE, kept the same way for each file: a film runs two hours and
  * is watched in pieces, as a book is listened to. Its own key per file, since
- * a folder of films or episodes is many places, and none kept for the first
- * and last minute - starting a film near its start is starting it, and a
- * place near the end would only replay the credits. my MP4, 2026-11-05. */
-static struct { char track[LIB_PATH]; int index; mu_state st; double at, len; } g_vk = { "", -1, MU_OFF, 0, 0 };
+ * a folder of films or episodes is many places. When it is written and when
+ * a file has none is src/vidplace.h's rule. my MP4, 2026-11-05. */
+static vidplace g_vk;
 
 static void video_key(const char *track, char *out, size_t n)
 {
@@ -1832,40 +1832,24 @@ static double video_place(const char *track)
 	return atof(val) > 0 ? atof(val) : 0;
 }
 
-static void video_write(const char *track, double at, double len)
+static void video_write(const char *track, const char *value)
 {
-	char key[LIB_PATH + 8], val[32] = "";
+	char key[LIB_PATH + 8];
 
 	video_key(track, key, sizeof key);
-	if (at >= 60 && (len <= 0 || at < len - 60)) snprintf(val, sizeof val, "%.1f", at);
-	db_set_str(db_dev(), key, val);
+	db_set_str(db_dev(), key, value);
 }
 
-static void video_keep(bool now, bool ran_out)
+static void video_keep(bool now)
 {
 	const mu_now *mn = mp4c_now();
-	const char *track = mp4c_track(mn->index);
+	const char *track = mp4c_is_videos() ? mp4c_track(mn->index) : NULL;
+	char ended[LIB_PATH];
 
-	if (!mp4c_is_videos() || !track) {
-		g_vk.track[0] = '\0';
-		return;
-	}
-	/* The file before this one, as it was left: a file that played out, or
-	 * that was left in its last minute, starts from the top next time. */
-	if (g_vk.track[0] && strcmp(g_vk.track, track)) {
-		video_write(g_vk.track, ran_out || mn->index != g_vk.index ? g_vk.len : g_vk.at, g_vk.len);
-		g_vk.track[0] = '\0';
-	}
-	if (ran_out) { video_write(track, mn->len, mn->len); g_vk.track[0] = '\0'; return; }
-	if (mn->state != MU_PLAYING && mn->state != MU_PAUSED) return;
-	if (now || strcmp(g_vk.track, track) || mn->state != g_vk.st || fabs(mn->at - g_vk.at) >= 30) {
-		video_write(track, mn->at, mn->len);
-		snprintf(g_vk.track, sizeof g_vk.track, "%s", track);
-		g_vk.index = mn->index;
-		g_vk.st = mn->state;
-	}
-	g_vk.at = mn->at;
-	g_vk.len = mn->len;
+	if (mp4c_take_ended(ended, sizeof ended) && mp4c_is_videos())
+		vidplace_ended(&g_vk, ended, video_write);
+	vidplace_see(&g_vk, track, mn->state == MU_PLAYING || mn->state == MU_PAUSED,
+	             mn->state == MU_PLAYING, mn->at, mn->len, now, video_write);
 }
 
 /* MP4 BACK AFTER A POWER-OFF (src/mp4resume.h, DESIGN.md 11.67): what plays,
@@ -1906,7 +1890,7 @@ void book_keep(bool now)
 	bool ran_out = mp4c_take_ran_out();
 	int al;
 
-	video_keep(now, ran_out);
+	video_keep(now);
 	resume_keep(now, ran_out);
 	if (!mp4c_is_book() || !g_book_done) { g_bk.al = -1; return; }
 	track = mp4c_track(mn->index);
