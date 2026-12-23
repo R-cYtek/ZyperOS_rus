@@ -1,0 +1,54 @@
+# Every path of the repository that the website's build reads: mk/site.sh
+# and the programs it runs. One path a line; a line that ends in /* is a
+# folder with everything under it.
+#
+# Cloudflare Pages builds zyperos.com from main only when a change touches
+# one of its project's build watch paths (the project's Settings > Build >
+# Build watch paths, include paths). That list must hold every line here: a
+# path that is here and not there is a change that never reaches the site.
+# The setting is in the Cloudflare account, so nothing here can read it:
+# when this file changes, change the setting too.
+#
+# `make check-site-paths` builds the site from a copy that holds only these
+# paths and fails if the result differs from the whole tree's, so a program
+# that starts to read a new file fails there until its path is a line here.
+
+# The page, its pictures and its texts
+site/*
+
+# The programs
+mk/site.sh
+mk/site_devices.py
+mk/site_header.py
+mk/site_i18n.py
+mk/blog.py
+mk/blog_i18n.py
+mk/docs.py
+mk/site-paths.txt
+
+# The developer docs' pages (docs/nav.txt lists them), and the table of
+# checks in docs/building.md that /docs/reference/checks/ is made from
+docs/*
+CONTRIBUTING.md
+
+# /legal/
+LICENSE
+NOTICE
+TRADEMARK.md
+THIRD-PARTY-LICENSES.md
+
+# Pictures and fonts that stay where the README and the design keep them
+design/fonts/web/*
+design/fonts/OFL.txt
+design/brand/*
+design/platforms/*
+design/export/web/*
+design/handhelds/*
+design/illustrations/zyper-side/*
+design/systems/original/animations/*
+res/readme/*
+res/web/icon.svg
+res/web/zyper.svg
+
+# The handhelds' boards, as the installer lists them (mk/site_devices.py)
+android/app/src/main/assets/installer-data.json
