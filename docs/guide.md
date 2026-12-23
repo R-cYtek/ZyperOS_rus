@@ -628,6 +628,15 @@ the PSP, R2 in the game turns it on and off, and the row agrees. A
 PlayStation game moves with the stick only in the pad's analog mode, which many
 games turn on themselves.
 
+**The sticks in a PlayStation game.** On a handheld with sticks, a game starts
+with the pad digital, as a real DualShock does, so the sticks do nothing until
+the pad is in its analog mode. Many games turn it on themselves. In the others,
+press **L3** and **R3** together (both sticks in), with no other button held; the
+same press turns it off again. A game made before the DualShock may have no use
+for the sticks at all. **D-pad as Stick** is not this switch: it makes the d-pad
+push the left stick. With **R3** or **L3** as the **MENU Button**, that button
+never reaches the game, so choose another one to press the two together.
+
 On those four systems any button but SELECT can turn the d-pad too: give it
 **Stick On/Off**, and each press turns the d-pad into the stick and back (a
 pop-up says which, and the game keeps it), or **Stick While Held**, and the
