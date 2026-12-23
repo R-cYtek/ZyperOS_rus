@@ -6,12 +6,22 @@
 #   group "NAME"              a heading in the book's list of pages
 #   page SLUG KIND FILE       a page: /docs/<book>/<slug>/, made from FILE
 #   fact NAME = TEXT          a row of small facts under the page's title
+#   outside PATH ...          files of another repository that a page names
 #
 # KIND is tutorial, guide, reference or system. A page's title is its
 # file's first heading, and its lead the paragraph under it, so the file
 # reads the same on GitHub.
 
 home docs/index.md
+
+book apps "Apps" "Make an app"
+group "Start"
+page on-a-handheld guide sdk/docs/handheld.md
+group "Test"
+page script guide sdk/docs/script.md
+group "Publish"
+page pack guide sdk/docs/pack.md
+page rules guide sdk/docs/rules.md
 
 book system "The system" "How ZyperOS works"
 group "The whole"
@@ -33,5 +43,7 @@ group "A change"
 page pull-requests guide CONTRIBUTING.md
 
 book reference "Reference" "Reference"
+group "The app SDK"
+page zyper reference sdk/docs/commands.md
 group "The system"
 page checks reference docs/reference/checks.md

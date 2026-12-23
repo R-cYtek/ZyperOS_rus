@@ -53,6 +53,9 @@ ROUND = {'A', 'B', 'X', 'Y'}
 PILL = {'L1', 'R1', 'L2', 'R2', 'L3', 'R3', 'MENU', 'START', 'SELECT', 'POWER', 'FN', 'HOME'}
 
 
+OUTSIDE = set()     # docs/nav.txt's `outside` names: files of another repository that a page names
+
+
 class Fault(Exception):
     """Something a page's writer has to see: the build stops on it."""
 
@@ -64,6 +67,7 @@ def read_nav():
     file (a path in the repository), facts, and its book's id."""
     books, book, group, page = [], None, None, None
     home = None
+    OUTSIDE.clear()
     for n, raw in enumerate(NAV.read_text(encoding='utf-8').split('\n'), 1):
         line = raw.split('#', 1)[0].strip() if raw.lstrip().startswith('#') else raw.strip()
         if not line:
@@ -86,6 +90,8 @@ def read_nav():
                 raise Fault(f'docs/nav.txt:{n}: "{rest[1]}" is no kind of page: ' + ', '.join(k for k in KINDS if k != 'home'))
             page = {'slug': rest[0], 'kind': rest[1], 'file': rest[2], 'facts': [], 'book': book['id']}
             group[1].append(page)
+        elif word == 'outside' and rest:
+            OUTSIDE.update(rest)
         elif word == 'fact' and page is not None and '=' in line:
             key, _, value = line[len('fact'):].partition('=')
             page['facts'].append((key.strip(), value.strip()))
@@ -175,7 +181,11 @@ def code_block(lang, title, src):
 # ------------------------------------------------------------------- Markdown
 
 def slug(text):
-    return re.sub(r'[^a-z0-9]+', '-', re.sub(r'<[^>]+>', '', text).lower()).strip('-')
+    """A heading's anchor, made as GitHub makes it, so a link to a part of a
+    file leads to the same part here: letters, digits, hyphens and
+    underscores stay, a space is a hyphen, the rest goes."""
+    text = html.unescape(re.sub(r'<[^>]+>', '', text)).lower()
+    return re.sub(r'[^\w\- ]', '', text).replace(' ', '-')
 
 
 class Page:
@@ -290,7 +300,7 @@ class Page:
                 level, text = len(m.group(1)), m.group(2).strip()
                 step = re.match(r'^(\d+)\. (.+)$', text) if level == 2 and self.entry['kind'] == 'tutorial' else None
                 body = self.inline(step.group(2) if step else text)
-                ident = slug(text)
+                ident = slug(re.sub(r'[`*]', '', text))
                 if level == 2:
                     self.toc.append((ident, re.sub(r'<[^>]+>', '', body)))
                 if step:
@@ -656,13 +666,14 @@ def check():
                 problems.append(f'{file}: it links to {rel}#{frag}, and that page has no such part')
         for name in page.named:
             m = re.fullmatch(r'make ((?:[A-Za-z0-9_.-]+ ?)+)', name)
-            if m:
+            if m and ' -' not in name:
                 for t in m.group(1).split():
                     if t not in targets and '=' not in t:
                         problems.append(f'{file}: it names `make {t}`, and the Makefile has no such target')
             elif re.fullmatch(r'(?:[\w.-]+/)+[\w.-]+', name) and not re.search(r'[<>*$]', name):
                 top = name.split('/')[0]
-                if (ROOT / top).is_dir() and not (ROOT / name).exists():
+                made = any(part.startswith('build') for part in name.split('/'))    # what a build writes
+                if (ROOT / top).is_dir() and not (ROOT / name).exists() and not made and name not in OUTSIDE:
                     problems.append(f'{file}: it names `{name}`, and the repository has no such file')
     # the look's colors are the site's and the design's, value for value
     css = (ROOT / 'site/docs.css').read_text(encoding='utf-8')
