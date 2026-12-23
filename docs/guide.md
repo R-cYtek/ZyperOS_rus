@@ -11,7 +11,7 @@ the reasons behind them.
 - [Supported systems](#supported-systems), [BIOS files](#bios-files) and a note for [each system](#nintendo-ds)
 - [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
 - [Languages](#languages), [Light and dark](#light-and-dark), [Screen Colors and Night Mode](#screen-colors-and-night-mode), [Battery and power](#battery-and-power) and [Rumble](#rumble)
-- [File transfer](#file-transfer), [System Update](#system-update) and [PortMaster](#portmaster)
+- [File transfer](#file-transfer), [Private Network](#private-network), [System Update](#system-update) and [PortMaster](#portmaster)
 - [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
 - [The shelf](#the-shelf), [Delete Game](#delete-game), [Storage](#storage), [Ports](#ports) and [Coming from EmulationStation](#coming-from-emulationstation)
 - [Questions](#questions), [How it compares](#how-it-compares) and [Screens](#screens)
@@ -2509,6 +2509,46 @@ that one from then on; the one in `Saves/` stays as it was.
 
 **Delete Game** with Sync on deletes only the game, its cover and its video:
 its saves and states stay, here and on your other devices.
+
+## Private Network
+
+Private Network puts the handheld on the network your own devices already
+share, so your computer, phone and home server reach it from any Wi-Fi, and
+it reaches them. It works with NordVPN's **Meshnet**, which runs on your own
+Nord account; ZyperOS adds no server and no account of its own. It is off
+until you sign in, in **MENU > Connections > Private Network**.
+
+**Signing in.** Have the handheld and your phone on the same Wi-Fi.
+
+1. Press **A**, and scan the code with your phone.
+2. On the page that opens, follow its steps to make an access token in your
+   Nord account, paste it and press **Join**.
+3. The handheld says **Your Handheld Is on Your Network**, and the name it
+   has there. If another device does not list it yet, open Meshnet on that
+   device.
+
+On a computer, open the address under the code and type the PIN; that page is
+not encrypted, so use it only on a Wi-Fi you trust. **Y** types the token on
+the handheld instead. A token can last 30 days or have no end. When one ends,
+the devices it already knows still connect, and the row says
+`Sign in again`.
+
+**What it reaches.** Only what you open: File Transfer while its page is up,
+SSH while it is on, and the devices you paired in Sync. Type the handheld's
+Meshnet address, shown under its picture, in the other device's browser.
+Downloads and everything else use your Wi-Fi as before. It is no VPN for the
+handheld's other traffic.
+
+**In a game it stops**, and goes on when you leave the game, so it costs no
+speed there. It also waits while the battery is under 5%, while the handheld
+is hot, and with no Wi-Fi.
+
+**Turning it off.** **Y** turns it off and keeps the sign-in. **X** signs out,
+takes the token off the card and the handheld off your Nord account. Signed
+out with no network, the handheld stays listed there: remove it in the
+Meshnet page of any of your other devices.
+
+ZyperOS is not made, checked or supported by Nord Security.
 
 ## Audio
 
