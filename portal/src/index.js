@@ -55,6 +55,7 @@ import * as tips from "./tips.js";
 import { reviewStates } from "./zyperbot-queue.js";
 import * as machines from "./machines.js";
 import { recordAlarms } from "./control-room.js";
+import { checkKept } from "./kept.js";
 import { dropOldAlarms } from "./alarms.js";
 import { controlRoomPage, stampPage } from "./pages/control-room.js";
 
@@ -339,10 +340,13 @@ const board = {
     await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
     // The votes that begin to count with time (src/trust.js)
     await countSeasoned(env.DB).catch(e => console.error("votes", e.message));
+    // Once a day, whether the numbers kept on some of the items are right (src/kept.js)
+    const daily = at.getUTCHours() === 9 && at.getUTCMinutes() < 15;
+    if (daily) await checkKept(env.DB).catch(e => console.error("kept numbers", e.message));
     // The Control Room's alarms that went on or off (src/alarms.js)
     // from tables read in the last 5 minutes when a page or a report did
     await recordAlarms(env, Date.now(), 5 * 60000).catch(e => console.error("alarms", e.message));
-    if (at.getUTCHours() !== 9 || at.getUTCMinutes() >= 15) return;
+    if (!daily) return;
     await claims.expireClaims(env, ctx);
     await backfillSeasoned(env.DB);
     await refreshJoined(env);

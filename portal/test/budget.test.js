@@ -7,6 +7,7 @@ import { wipe, call, request, signedIn, vote } from "./helpers.js";
 import { toolToken, session, tool } from "./oauth-helpers.js";
 import { meter, bigBoard } from "./rows.js";
 import worker from "../src/index.js";
+import { checkKept } from "../src/kept.js";
 import { startSession } from "../src/auth/session.js";
 import { newMachine } from "../src/machines.js";
 import { controlRoomData, recordAlarms } from "../src/control-room.js";
@@ -97,7 +98,9 @@ describe("a day of the Board", () => {
       return call("/board/hooks/github", { method: "POST", body, headers: { "X-GitHub-Event": "pull_request", "X-GitHub-Delivery": "d1", "X-Hub-Signature-256": "sha256=" + sig }, envOver: { ...envOver, GITHUB_WEBHOOK_SECRET: "s" } });
     };
     await hour("GitHub's webhook", 40, told);
-    const day = Math.round(24 * said.reduce((a, [, n, one]) => a + n * one, 0)), table = said.map(([what, n, one]) => `${what}: ${Math.round(one)} rows, ${n} an hour`).join("\n");
+    // Once a day: the numbers kept on some of the items, held against their tables
+    const once = await rows(() => checkKept(m.DB));
+    const day = Math.round(once + 24 * said.reduce((a, [, n, one]) => a + n * one, 0)), table = said.map(([what, n, one]) => `${what}: ${Math.round(one)} rows, ${n} an hour`).join("\n") + `\nthe kept numbers: ${once} rows, once a day`;
     expect(day, `${day} rows a day\n${table}`).toBeLessThanOrEqual(LIMIT);
   });
 });

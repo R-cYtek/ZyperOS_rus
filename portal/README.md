@@ -402,6 +402,11 @@ every path that writes keeps them right. `votes_n` is its votes that count (the 
 change of status, which words and edits in the step do not move. Time alone also
 brings votes in, when a young account is old enough: the Board's timer counts those
 (`countSeasoned` in `src/trust.js`), so such a vote can count up to 15 minutes late.
+Once a day the timer holds 60 items' numbers against their votes and events
+(`checkKept` in `src/kept.js`), so every item is looked at in 6 days. A wrong one
+is not mended: it lights the alarm **A kept number is wrong**, with the item and
+both values, since it means a way to write that the triggers miss. Find that, then
+use the MCP's `recount`.
 
 A visitor's list, item and Pack are kept until something changes, 5 minutes at most
 (`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): count 1 is in their key,
@@ -569,7 +574,7 @@ tool and the reason, never what the tool was given. A title and a branch have 12
 at most, a folder 200, `refused_what` 120, `recap` 400, `ask` 200, a model 60, an app 40, and there
 are 4 answers of 40 at most.
 
-The seventeen alarms are kept over time (`src/alarms.js`, tables `alarms` and
+The eighteen alarms are kept over time (`src/alarms.js`, tables `alarms` and
 `alarm_notes`): when each went on and off, who handles it and what they wrote.
 Which alarm is on is only the line's rule in `src/control-room.js`;
 `recordAlarms` there writes the changes: on the Board's timer, before
@@ -590,7 +595,7 @@ first. It is the last answer kept in
 machine reads a file and asks the Board nothing. The keys: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
 `reporter`, `disk`, `machine`, `label`, `unplanned`,
-`asks`, `lost`, `device`.
+`asks`, `lost`, `device`, `kept`.
 
 The same line is the MCP's `control_room` tool, for a maintainer's coding tool:
 each job with its `session`, `folder`, `lane`, `kind`, `pr`, `item` and `class`,
@@ -610,7 +615,9 @@ with the tool's name. The holder may still write after the alarm went off.
 
 `set_urgent` with `{ id, on, why }` sets or takes off an item's Urgent mark, in
 the same way: maintainers only, at once, with no draft, kept with the tool's
-name. `why` (1 to 300 characters) is needed when `on` is true.
+name. `why` (1 to 300 characters) is needed when `on` is true. `recount` with `{ id }`
+counts an item's kept numbers again, or every item's with no `id`, and says which
+were wrong.
 
 ## Connecting a coding tool (MCP)
 

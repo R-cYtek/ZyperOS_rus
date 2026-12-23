@@ -97,7 +97,7 @@ describe("an alarm goes on and off", () => {
     const lines = () => prepared.mock.calls.filter(([q]) => q.includes("SELECT SUM(n) FROM changes")).length;
     const both = await Promise.all([alarmsForReport(env, t + 5 * MIN), alarmsForReport(env, t + 5 * MIN)]);
     expect(lines()).toBe(1);
-    expect(both.map(a => a.alarms.length)).toEqual([17, 17]);
+    expect(both.map(a => a.alarms.length)).toEqual([18, 18]);
     await alarmsForReport(env, t + 6 * MIN);
     expect(lines()).toBe(1);
   });
