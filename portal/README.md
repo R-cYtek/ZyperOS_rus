@@ -100,7 +100,9 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
    address: the thank-you page opens by a cookie of the browser that paid.
    The repository's owner says yes to each name at `/board/inbox/tips`, and
    makes the Treat Giver role there: that role alone, no rank. The thank-you
-   page offers the role from then on.
+   page offers the role from then on. An anonymous tip shows without a check:
+   it has no text. The page there says how many tips had the thank-you page
+   opened and answered.
 
 `sh tools/set-secrets.sh dev` (or `prod`) asks for each one in turn, makes the webhook secret and the import token by itself, and puts the webhook secret on the clipboard for GitHub's form. By hand, each secret, typed at the prompt (add `-c wrangler.dev.toml` for the try-out):
 
