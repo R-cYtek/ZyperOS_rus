@@ -468,10 +468,6 @@ kbd {
 	--r: calc(var(--radius-key) * var(--corner));
 }
 .dpad.held { transition: transform var(--t-quick) var(--ease-out); }
-.pad[data-drag="rigid"] .dpad.held, .pad[data-drag="rigid"] .well.held, .pad[data-drag="rigid"] .beam.held { transition: none; }
-.pad[data-drag="travel"] .dpad:not(.held), .pad[data-drag="travel"] .well:not(.held) { transition: transform var(--t-turn) var(--ease-turn); }
-.well { transition: transform var(--t-move) var(--ease-out); }
-.well.held, .beam.held { transition: transform var(--t-quick) var(--ease-out), opacity var(--t-press) var(--ease-out); }
 .dpad i {
 	display: grid;
 	place-items: center;

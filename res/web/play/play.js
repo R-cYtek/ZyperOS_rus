@@ -241,18 +241,13 @@ for (const b of PAD) {
 }
 const DPAD = P2PAD.DPAD, AB = P2PAD.AB;
 
-/* How the d-pad's drawing goes with a thumb that drags it; the buttons are
- * the same in each, at the touch (pad.js), and only the drawing differs:
- *   well    the well stays; the cross leans to the held arm and slides a
- *           little way toward the thumb
- *   travel  the well and the cross glide after the thumb, and lean
- *   rigid   the well and the cross sit under the thumb at once
- * Reduce Motion: none of them moves, and the held arm and its light say it. */
-const DRAG = 'well';
-/* The cross leans this far to a held arm, slides this part of its width in
- * its well, and in `travel` its drawing stays this part of its width from
- * the screen's edges, the picture and the other half */
-const LEAN_DEG = 10, SLIDE = 0.07, NUDGE = 0.02, KEEP = 0.58;
+/* The d-pad's drawing under a thumb that drags it. The buttons answer at
+ * the touch (pad.js); only the drawing glides. The well is the machine's
+ * body and never moves: the cross leans this far to the held arm (to the
+ * corner on a diagonal) and slides this part of its width toward the thumb,
+ * with a nudge to the held arm, out in quick and back in move (play.css).
+ * Reduce Motion: it does not move, and the held arm and its light say it. */
+const LEAN_DEG = 10, SLIDE = 0.07, NUDGE = 0.02;
 const still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 let L = null;                   /* where everything is now (pad.js's layout) */
@@ -320,7 +315,6 @@ function place() {
 	box($('bridge'), (L.a.cx + L.b.cx) / 2 - (len + thick) / 2, (L.a.cy + L.b.cy) / 2 - thick / 2, len + thick, thick);
 	$('bridge').style.transform = 'rotate(' + Math.atan2(L.a.cy - L.b.cy, L.a.cx - L.b.cx) + 'rad)';
 	pad.style.setProperty('--halo', Math.round(L.a.r * 0.42) + 'px');
-	pad.dataset.drag = DRAG;
 	for (const e of buttons) {
 		const id = e.id;
 		if (id === 'a' || id === 'b') {
@@ -341,13 +335,13 @@ function place() {
 
 /* What is held, on the pad: the same for a key as for a finger. A held
  * direction lights its arm and a wide beam behind the d-pad, B and A a ring
- * around them and, together, the bar that joins them; and the d-pad's
- * drawing goes with the thumb on it (DRAG). */
+ * around them and, together, the bar that joins them; and the cross leans
+ * and slides in its well with the thumb on it. */
 function light() {
 	for (const k of buttons) k.classList.toggle('on', (mask & 1 << k.dataset.bit) !== 0);
 	for (const g of arms) g.classList.toggle('on', (mask & ARM[g.dataset.dir]) !== 0);
 	$('bridge').classList.toggle('on', (mask & AB) === AB);
-	const well = $('well'), beam = $('beam'), dir = mask & DPAD;
+	const beam = $('beam'), dir = mask & DPAD;
 	const vx = (dir & ARM.right ? 1 : 0) - (dir & ARM.left ? 1 : 0), vy = (dir & ARM.down ? 1 : 0) - (dir & ARM.up ? 1 : 0);
 	beam.classList.toggle('on', dir !== 0);
 	if (dir) {
@@ -357,30 +351,15 @@ function light() {
 	/* The d-pad's middle for the thumb on it, from where it is drawn */
 	let c = null;
 	for (const f of fingers.fingers.values()) if (f.place === 'dpad') c = f.c;
-	for (const e of [dpad, well, beam]) e.classList.toggle('held', c !== null);
-	if (!L) return;
-	const D = L.dpad.d;
-	let ox = c ? c.x - L.dpad.cx : 0, oy = c ? c.y - L.dpad.cy : 0;
-	const lean = still.matches ? '' : ' perspective(' + Math.round(D * 3) + 'px) rotateX(' + -vy * LEAN_DEG + 'deg) rotateY(' + vx * LEAN_DEG + 'deg)';
-	let body = '', cross = '';
-	if (DRAG === 'rigid') {
-		body = cross = c ? 'translate(' + ox + 'px, ' + oy + 'px)' : '';
-	} else if (still.matches) {
-		body = cross = '';
-	} else if (DRAG === 'well') {
-		const far = Math.hypot(ox, oy), k = far ? D * SLIDE * Math.tanh(far / (D * 0.5)) / far : 0;
-		cross = 'translate(' + (ox * k + vx * D * NUDGE) + 'px, ' + (oy * k + vy * D * NUDGE) + 'px)' + lean;
-	} else {
-		const r = D * KEEP;
-		const x0 = r - L.dpad.cx, x1 = (L.side && L.pic.w ? L.pic.x : L.mid) - r - L.dpad.cx;
-		const y0 = L.top + r - L.dpad.cy, y1 = L.h - r - L.dpad.cy;
-		ox = x0 < x1 ? Math.max(x0, Math.min(ox, x1)) : 0;
-		oy = y0 < y1 ? Math.max(y0, Math.min(oy, y1)) : 0;
-		body = 'translate(' + ox + 'px, ' + oy + 'px)';
-		cross = body + lean;
+	dpad.classList.toggle('held', c !== null);
+	if (!L || still.matches) {
+		dpad.style.transform = '';
+		return;
 	}
-	dpad.style.transform = cross;
-	well.style.transform = beam.style.transform = body;
+	const D = L.dpad.d, ox = c ? c.x - L.dpad.cx : 0, oy = c ? c.y - L.dpad.cy : 0;
+	const far = Math.hypot(ox, oy), k = far ? D * SLIDE * Math.tanh(far / (D * 0.5)) / far : 0;
+	dpad.style.transform = 'translate(' + (ox * k + vx * D * NUDGE) + 'px, ' + (oy * k + vy * D * NUDGE) + 'px)'
+		+ ' perspective(' + Math.round(D * 3) + 'px) rotateX(' + -vy * LEAN_DEG + 'deg) rotateY(' + vx * LEAN_DEG + 'deg)';
 }
 
 /* The mask from every finger and key; sent at once when it changes */

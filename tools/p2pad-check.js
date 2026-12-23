@@ -25,6 +25,9 @@
  *     it slides, and never take a finger that started on the pad
  *   - a thumb far out to the left is Left, a little back is still Left,
  *     and back by the d-pad's own way is Right: the middle came along
+ *   - a thumb that leaves the d-pad's well (off the screen, across the
+ *     other half, over the bar) holds the one direction it went, and its
+ *     lift out there lets go of every direction
  *   - a thumb that rests on the edge of two directions does not flicker
  *   - no point of the two halves does nothing, but the d-pad's own middle
  *   - a game with more buttons has a row of them over B and A, each its
@@ -202,6 +205,45 @@ function run(W, H, inset) {
 			if (!p.mask()) dead++;
 		}
 		expect(`${tag} points of the halves that do nothing, of ${n}`, dead, 0);
+	}
+
+	/* A thumb that leaves the d-pad's well, and one that lifts outside it:
+	 * every direction goes with the lift, wherever the thumb was, and while
+	 * it is out there it holds one direction, the one it went, never two
+	 * sides at once and never one that stays after it comes back */
+	{
+		const out = [[-400, d.cy, BIT.left, 'off the screen to the left'], [d.cx, H + 300, BIT.down, 'off the screen under it'],
+			[W - 2, d.cy, BIT.right, 'across the other half'], [d.cx, 2, BIT.up, 'up over the bar'],
+			[W + 250, -250, BIT.up | BIT.right, 'off the screen\'s corner']];
+		for (const [x, y, want, where] of out) {
+			const p = pad();
+			p.down(1, arm(0, 1));
+			p.move(1, { x, y });
+			expect(`${tag} a thumb slid ${where}`, p.mask(), want);
+			expect(`${tag} ${where}: no button but the d-pad's`, p.mask() & ~DPAD, 0);
+			expect(`${tag} ${where}: never two sides at once`, 0, () =>
+				!((p.mask() & BIT.left) && (p.mask() & BIT.right)) && !((p.mask() & BIT.up) && (p.mask() & BIT.down)));
+			expect(`${tag} ${where}: lifted out there`, p.up(1), true);
+			expect(`${tag} ${where}: every direction let go`, p.mask(), 0);
+			expect(`${tag} ${where}: no finger is left`, p.fingers.size, 0);
+			p.down(2, arm(-1, 0));
+			expect(`${tag} ${where}: the next touch is its own direction`, p.mask(), BIT.left);
+			expect(`${tag} ${where}: from the drawn middle`, p.fingers.get(2).c.x, d.cx);
+		}
+		/* Out and back into the well's middle: nothing held, still down */
+		const p = pad();
+		p.down(1, arm(1, 0));
+		p.move(1, { x: W - 2, y: d.cy });
+		const c = p.fingers.get(1).c;
+		p.move(1, { x: c.x, y: c.y });
+		expect(tag + ' back on the middle that came along: nothing held', p.mask(), 0);
+		/* A lift the page never hears of (the system took the touch): the
+		 * page lets go of everything */
+		p.move(1, { x: -400, y: -400 });
+		p.down(2, at(a));
+		p.clear();
+		expect(tag + ' the touches taken while out there: nothing held', p.mask(), 0);
+		expect(tag + ' and no finger is left', p.fingers.size, 0);
 	}
 
 	/* A game with fewer buttons */

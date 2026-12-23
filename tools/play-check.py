@@ -29,7 +29,8 @@ own: keydown, and Pointer Events of pointerType "touch". What it holds:
     button; between B and A is both, and a thumb rolls from it onto each;
     a thumb far left of the d-pad that comes back by the d-pad's own way
     is Right; two thumbs; SELECT only from a touch that starts on it; and
-    touches the system takes away hold nothing
+    touches the system takes away hold nothing; a thumb that leaves the
+    d-pad's well holds one direction, and its lift out there lets go of all
   - haptics: a press ticks once (navigator.vibrate, 15 ms), a roll onto
     another button and a d-pad corner once each; a lift, a held finger and
     a key do not
@@ -638,7 +639,23 @@ def touch_areas(tab, rig, fixture, say):
         out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'the touches taken away, nothing held: {rig.pad:#06x}'))
         return out
 
-    for block in (beside, between, slide, thumbs, taken):
+    def out_of_the_well():
+        # A thumb that leaves the d-pad's well holds the one direction it
+        # went, and its lift out there lets go of every direction
+        down = (dpad[0], dpad[1] + dpad[3] / 3)
+        out = []
+        for at, want, what in (((w - 3, dpad[1]), RIGHT, 'across the other half'),
+                               ((dpad[0], 3), UP, 'up over the bar'),
+                               ((2, h - 2), DOWN | LEFT, "to the screen's corner")):
+            out.append(held({0: down}, DOWN, 'a thumb on Down'))
+            out.append(held({0: at}, want, f'slid {what}', 'touchMove'))
+            tab.touch('touchEnd', {})
+            out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'lifted out there, every direction let go: {rig.pad:#06x}'))
+            time.sleep(0.3)
+            out.append((rig.pad == 0, f'and it stays so: {rig.pad:#06x}'))
+        return out
+
+    for block in (beside, between, slide, thumbs, taken, out_of_the_well):
         on_one_link(tab, block, rig, lift)
 
 
