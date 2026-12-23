@@ -34,12 +34,14 @@ export async function postTicket(req, env) {
   const t0 = now();
   // The database refuses for the rest of the day (src/soft.js): the logs are kept beside it
   let refuses = false;
+  // Neither the database nor R2: not kept, and the handheld says "not sent"
+  const noR2 = e => { console.error("kept logs", e.message); return busy(); };
   const orRefuses = e => { if (!dbRefused(e)) throw e; refuses = true; };
   // A cheap count first, so an address over its limits costs no reading (the INSERT below is the real check)
   const c = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?1 AND created_at > ?2) AS hour,
     (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?1 AND created_at > ?3) AS day, (SELECT COUNT(*) FROM tickets WHERE request_id IS NULL AND report_id IS NULL) AS waiting`)
     .bind(ip, t0 - HOUR, t0 - 24 * HOUR).first().catch(orRefuses);
-  if (refuses) { const full = await heldFull(env, ip); if (full) return full; }
+  if (refuses) { const full = await heldFull(env, ip).catch(noR2); if (full) return full; }
   else if (c.hour >= PER_HOUR || c.day >= PER_DAY) return tooMany();
   else if (c.waiting >= WAITING) return busy();
   // The bytes as they come, stopping past 10 MB whatever the request says its length is
@@ -51,12 +53,12 @@ export async function postTicket(req, env) {
   const id = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => ALPHABET[b % ALPHABET.length]).join("");
   const key = `t/${id}-${randomToken(8)}.tar.gz`;
   const t = now();
-  if (refuses) return hold(env, { id, key, size: bytes.length, ip, at: t }, bytes);
+  if (refuses) return hold(env, { id, key, size: bytes.length, ip, at: t }, bytes).catch(noR2);
   // The limits and the ticket in one statement, so logs sent at once cannot pass them
   const took = await env.DB.prepare(`INSERT INTO tickets (id, key, size, ip_hash, created_at) SELECT ?1, ?2, ?3, ?4, ?5
     WHERE (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?4 AND created_at > ?6) < ?7 AND (SELECT COUNT(*) FROM tickets WHERE ip_hash = ?4 AND created_at > ?8) < ?9
     AND (SELECT COUNT(*) FROM tickets WHERE request_id IS NULL AND report_id IS NULL) < ?10`).bind(id, key, bytes.length, ip, t, t - HOUR, PER_HOUR, t - 24 * HOUR, PER_DAY, WAITING).run().catch(orRefuses);
-  if (refuses) return hold(env, { id, key, size: bytes.length, ip, at: t }, bytes);
+  if (refuses) return hold(env, { id, key, size: bytes.length, ip, at: t }, bytes).catch(noR2);
   if (!took.meta.changes) {
     const w = await env.DB.prepare("SELECT COUNT(*) AS n FROM tickets WHERE request_id IS NULL AND report_id IS NULL").first();
     return w.n >= WAITING ? busy() : tooMany();
@@ -99,11 +101,12 @@ const hasRow = async (env, ticket) => !!(await env.DB.prepare("SELECT 1 FROM tic
 // A kept ticket's row, made now. Two at once make one, and the markers go only
 // when it is there. False when none is kept
 export async function takeHeld(env, ticket) {
-  const m = await heldOf(env, ticket);
+  const m = await heldOf(env, ticket).catch(e => { console.error("kept logs", e.message); return null; });
   if (!m || m.at + HELD_MS <= now()) return false;
   await env.DB.prepare("INSERT OR IGNORE INTO tickets (id, key, size, ip_hash, created_at) VALUES (?, ?, ?, ?, ?)").bind(m.id, m.key, m.size, m.ip, now()).run();
   if (!(await hasRow(env, ticket))) return false;
-  await env.MEDIA.delete(markersOf(m));
+  // Left behind, they go in two days (dropHeld)
+  await env.MEDIA.delete(markersOf(m)).catch(e => console.error("kept logs", e.message));
   return true;
 }
 // A link with a ticket asks for its row first, and makes a kept one's. When the

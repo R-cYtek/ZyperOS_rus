@@ -4,22 +4,48 @@
 // must be readable when the database refuses, so it is in R2: an object for
 // each time, removed/<time, counted down>-<random>, so the first one listed is
 // the newest, and two at once never write one key.
-const PREFIX = "removed/", END = 1e13, KEEP_MS = 2 * 86400000;
+const PREFIX = "removed/", END = 1e13, KEEP_MS = 2 * 86400000, KNOWN_MS = 60000;
+const keyOf = t => PREFIX + String(END - t).padStart(13, "0");
 const timeOf = key => END - Number(key.slice(PREFIX.length).split("-")[0]);
+const put = (env, t) => env.MEDIA.put(`${keyOf(t)}-${crypto.randomUUID()}`, "");
 
+let known = null;
+
+// What removes has removed already: a fault here never makes it fail. The time
+// is in settings too, removed_at, where the list's copy is compared with it
+// (keepHome in src/soft.js); a mark R2 did not take waits there as
+// removed_pending, for the timer
 export async function markRemoved(env) {
   // No page is kept, so none is old
   if (!(Number(env.PAGE_CACHE_SECONDS) > 0)) return;
-  await env.MEDIA.put(`${PREFIX}${String(END - Date.now()).padStart(13, "0")}-${crypto.randomUUID()}`, "");
+  const t = Date.now(), names = ["removed_at"];
+  known = null;
+  try { await put(env, t); } catch (e) { names.push("removed_pending"); console.error("mark of a removal", e.message); }
+  try {
+    await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ${names.map(k => `('${k}', ?1)`).join(", ")}
+      ON CONFLICT(key) DO UPDATE SET value = MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))`).bind(String(t)).run();
+  } catch (e) { console.error("time of a removal", e.message); }
 }
-// 0 when nothing was. Throws when R2 does not answer: then no copy is shown
+export async function putPending(env) {
+  const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'removed_pending'").first();
+  if (!r) return;
+  await put(env, Number(r.value));
+  // Only this one: a newer one waits for the next tick
+  await env.DB.prepare("DELETE FROM settings WHERE key = 'removed_pending' AND value = ?").bind(r.value).run();
+}
+// 0 when nothing was. Throws when R2 does not answer: then no copy is shown.
+// Asked only while the database refuses, when nothing is removed, so an answer
+// is good for a minute: a list costs as much as a write
 export async function lastRemoved(env) {
+  const now = Date.now();
+  if (known && Math.abs(now - known.asked) < KNOWN_MS) return known.t;
   const [o] = (await env.MEDIA.list({ prefix: PREFIX, limit: 1 })).objects;
-  return o ? timeOf(o.key) : 0;
+  known = { asked: now, t: o ? timeOf(o.key) : 0 };
+  return known.t;
 }
 // The timer: a copy lives a day at most, so its marks go after two
 export async function dropMarks(env, t = Date.now()) {
-  const old = (await env.MEDIA.list({ prefix: PREFIX })).objects.map(o => o.key).filter(k => timeOf(k) < t - KEEP_MS);
+  const old = (await env.MEDIA.list({ prefix: PREFIX, startAfter: keyOf(t - KEEP_MS) })).objects.map(o => o.key);
   if (old.length) await env.MEDIA.delete(old);
 }
 

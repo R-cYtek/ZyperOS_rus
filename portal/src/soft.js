@@ -36,22 +36,32 @@ function lastKey(url, lang) {
 // Only a page drawn for someone with no Board cookie at all: nothing of a
 // person, their role, their drafts or their links can be in it
 const visitor = req => !Object.keys(cookies(req)).some(k => k.startsWith("zb_"));
-// at: when its request began, so what is removed while it is drawn is newer
+// at: when its request began, so what is removed while it is drawn is newer.
+// The page goes out whatever happens to its copy
 export function keepLast(req, env, ctx, url, lang, res, at) {
-  if (!visitor(req)) return;
-  // Gone for visitors (hidden, taken down): its copy goes too
-  if (res.status === 404) return ctx.waitUntil(caches.default.delete(lastKey(url, lang)));
-  if (res.status !== 200) return;
-  const type = "text/html; charset=utf-8";
-  ctx.waitUntil(caches.default.put(lastKey(url, lang), new Response(res.clone().body, { headers: { "content-type": type, "cache-control": `max-age=${DAY / 1000}`, "x-board-at": String(at) } })));
-  if (isHome(url)) {
-    const copy = res.clone();
-    ctx.waitUntil((async () => {
-      const text = await copy.text(), had = await env.MEDIA.head(homeKey(lang)), was = had ? Number(had.customMetadata.at) : 0;
-      // At once when something was removed since the one that is there
-      if (at - was < HOME_EVERY && was > await lastRemoved(env)) return;
-      await env.MEDIA.put(homeKey(lang), text, { httpMetadata: { contentType: type }, customMetadata: { at: String(at) } });
-    })().catch(e => console.error("the list's copy", e.message)));
+  const quiet = p => ctx.waitUntil(p.catch(e => console.error("a page's copy", e.message)));
+  try {
+    if (!visitor(req)) return;
+    // Gone for visitors (hidden, taken down): its copy goes too
+    if (res.status === 404) return quiet(caches.default.delete(lastKey(url, lang)));
+    if (res.status !== 200) return;
+    quiet(caches.default.put(lastKey(url, lang), new Response(res.clone().body, { headers: { "content-type": HTML, "cache-control": `max-age=${DAY / 1000}`, "x-board-at": String(at) } })));
+    if (isHome(url)) quiet(keepHome(env, lang, res.clone(), at));
+  } catch (e) { console.error("a page's copy", e.message); }
+}
+const HTML = "text/html; charset=utf-8";
+// The list's copy in R2: when the last one is 10 minutes old, or from before
+// something was removed. The database says so, in one statement that also takes
+// the turn, so R2 is asked nothing and of several draws at once one writes
+async function keepHome(env, lang, res, at) {
+  const text = await res.text(), key = `page_copy_${lang}`, gone = "COALESCE((SELECT CAST(x.value AS INTEGER) FROM settings x WHERE x.key = 'removed_at'), 0)";
+  const mine = await env.DB.prepare(`INSERT INTO settings (key, value) SELECT ?1, ?2 WHERE CAST(?2 AS INTEGER) > ${gone}
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE CAST(settings.value AS INTEGER) <= CAST(?2 AS INTEGER) - ${HOME_EVERY} OR CAST(settings.value AS INTEGER) <= ${gone} RETURNING key`).bind(key, String(at)).first();
+  if (!mine) return;
+  try { await env.MEDIA.put(homeKey(lang), text, { httpMetadata: { contentType: HTML }, customMetadata: { at: String(at) } }); } catch (e) {
+    // The next draw tries again
+    await env.DB.prepare("DELETE FROM settings WHERE key = ? AND value = ?").bind(key, String(at)).run();
+    throw e;
   }
 }
 async function lastCopy(req, env, url, lang) {
@@ -61,7 +71,7 @@ async function lastCopy(req, env, url, lang) {
   const b = far ? { at: Number(far.customMetadata.at), text: () => far.text() } : null;
   const last = a && b ? (b.at > a.at ? b : a) : a || b;
   // Never one from before something was removed, nor when that cannot be read
-  if (!last || last.at <= Date.now() - DAY || last.at <= await lastRemoved(env).catch(() => Infinity)) return null;
+  if (!last || last.at <= Date.now() - DAY || last.at <= await lastRemoved(env)) return null;
   return { at: last.at, text: await last.text() };
 }
 
@@ -92,16 +102,16 @@ export async function softAnswer(req, env, t = Date.now()) {
   if (PICTURE.test(url.pathname)) return new Response("Not now\n", { status: 503, headers: { ...head, "content-type": "text/plain; charset=utf-8", "x-board": "1" } });
   // The page's frame draws no person and no count: the database knows them
   return withContext({ person: null, lang, path: req.method === "GET" ? url.pathname + url.search : "/board" }, async () => {
-    const time = timeTag(until), last = await lastCopy(req, env, url, lang);
+    const time = timeTag(until), last = await lastCopy(req, env, url, lang).catch(() => null);
     if (last) {
       const line = html`<div class="notice last" role="status">${px("warn")}<div>${tr("This page is not current: it is from {from}. The Board shows changes again after {time}.", { from: timeTag(last.at), time })}</div></div>`;
-      return new Response(last.text.replace(/<main class="[^"]*">/, m => m + line), { headers: { "content-type": "text/html; charset=utf-8", "content-language": lang, "cache-control": "no-store", "x-board": "1", "x-board-cache": "last" } });
+      return new Response(last.text.replace(/<main class="[^"]*">/, m => m + line), { headers: { "content-type": HTML, "content-language": lang, "cache-control": "no-store", "x-board": "1", "x-board-cache": "last" } });
     }
-    const ticket = ticketOf(req, url), held = ticket && await isHeld(env, ticket, until);
+    const ticket = ticketOf(req, url), held = ticket ? await isHeld(env, ticket, until).catch(() => null) : null;
     return page({ title: tr("Not now"), status: 503, headers: head, board: false, body: html`<div class="lone">${zyper("tilt")}<h1>${tr("Not now")}</h1>
 <p class="sub">${tr("The Board cannot use its database until {time}: it reached its limit for today.", { time })}</p>
 <p>${req.method === "GET" ? tr("Nothing was lost. Open this page again after that.") : tr("What you just did was not saved: do it again after that. Nothing else was lost.")}</p>
-${!ticket ? "" : held ? html`<p><b>${tr("The logs from your handheld are kept for 2 days. The link you opened works again after {time}.", { time })}</b></p>`
-      : html`<p><b>${tr("The logs from your handheld wait one hour at most. After {time}, send them again with {report} on the handheld.", { time, report: fw("report.row") })}</b></p>`}</div>` });
+${held === null ? "" : held ? html`<p class="sub"><b>${tr("The logs from your handheld are kept for 2 days. The link you opened works again after {time}.", { time })}</b></p>`
+      : html`<p class="sub"><b>${tr("The logs from your handheld wait one hour at most. After {time}, send them again with {report} on the handheld.", { time, report: fw("report.row") })}</b></p>`}</div>` });
   });
 }

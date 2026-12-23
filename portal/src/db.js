@@ -201,11 +201,8 @@ export async function getSetting(db, key) {
 // (src/removed.js), unless the caller knows that it only added
 export async function pagesChanged(env, { adds = false } = {}) {
   if (!(Number(env.PAGE_CACHE_SECONDS) > 0)) return;
-  // The mark is written whatever the database says to the count
-  const did = await Promise.allSettled([adds ? null : markRemoved(env),
-    env.DB.prepare("INSERT INTO settings (key, value) VALUES ('page_v', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)").run()]);
-  const bad = did.find(x => x.status === "rejected");
-  if (bad) throw bad.reason;
+  if (!adds) await markRemoved(env);
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('page_v', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)").run();
 }
 export async function putSetting(db, key, value) {
   await db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value).run();

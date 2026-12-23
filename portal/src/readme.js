@@ -133,7 +133,7 @@ async function hash(s) {
 async function pictureOf(env, ctx, name, svg, titles = false) {
   let s;
   try { s = await svg(); } catch (e) {
-    const kept = dbRefused(e) && await env.MEDIA.get(`readme/${name}.png`);
+    const kept = dbRefused(e) && await env.MEDIA.get(`readme/${name}.png`).catch(() => null);
     if (!kept || (titles && kept.uploaded.getTime() <= await lastRemoved(env).catch(() => Infinity))) throw e;
     return new Response(kept.body, { headers: PNG_HEAD });
   }

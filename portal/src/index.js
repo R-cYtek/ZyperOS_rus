@@ -8,7 +8,7 @@ import { over, unlimited } from "./limits.js";
 import { withBoardHeader, sameOrigin, redirect, cookies } from "./http.js";
 import { withContext } from "./ctx.js";
 import { pagesChanged, putSetting, dbRefused } from "./db.js";
-import { markRemoved, dropMarks, onlyAdds } from "./removed.js";
+import { markRemoved, dropMarks, putPending, onlyAdds } from "./removed.js";
 import { softAnswer, keepLast, CACHED, cacheSeconds, SAYS } from "./soft.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
@@ -345,8 +345,13 @@ const board = {
     try { await putSetting(env.DB, "timer_at", String(Date.now())); }
     catch (e) { console.error("timer", e.message); if (dbRefused(e)) return; }
     // Handhelds' logs kept while the database refused, that nobody came for (src/tickets.js)
-    await dropHeld(env).catch(e => console.error("kept logs", e.message));
-    await dropMarks(env).catch(e => console.error("marks of removals", e.message));
+    // once an hour: each look is a list, which R2 counts as a write
+    if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() < 15) {
+      await dropHeld(env).catch(e => console.error("kept logs", e.message));
+      await dropMarks(env).catch(e => console.error("marks of removals", e.message));
+    }
+    // A mark that R2 did not take when something was removed (src/removed.js)
+    await putPending(env).catch(e => console.error("mark that waits", e.message));
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
@@ -430,7 +435,11 @@ export default {
     try { return await provider(env.ORIGIN, env).fetch(req, env, ctx); } catch (e) {
       if (!dbRefused(e)) throw e;
       console.error("the database refuses", req.method, new URL(req.url).pathname);
-      return softAnswer(req, env);
+      return softAnswer(req, env).catch(e2 => {
+        // The answer itself failed: still no error page of Cloudflare's
+        console.error("the soft answer", e2 && e2.message);
+        return new Response("The Board cannot use its database until 00:00 UTC.\n", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-board": "1" } });
+      });
     }
   },
   scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),

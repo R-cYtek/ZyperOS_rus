@@ -240,11 +240,13 @@ any other error shows as one), and `src/soft.js` answers with no query:
   its top that says from when it is. Each page drawn for a visitor with no Board
   cookie is kept for a day in the edge cache under a key with no version, and the
   list also in R2 (`pages/board-<language>.html`), once in 10 minutes for each
-  language, for the data centres with no copy. A signed-in person gets the visitors'
+  language, for the data centres with no copy (`settings.page_copy_<language>` says
+  when, so R2 is asked nothing). A signed-in person gets the visitors'
   copy; a page of theirs is never kept. A copy is a day old at most, and never from
   before something was removed: each step that may take something from what visitors
   see (an item hidden, closed, merged or taken down, a block, a hidden comment, an
-  edit, a deleted account) writes a mark in R2 (`src/removed.js`), and a copy that
+  edit, a deleted account) writes a mark in R2 (`src/removed.js`; one
+  that R2 does not take waits in `settings.removed_pending` for the timer), and a copy that
   began before the newest mark is not shown, nor any when the marks cannot be read.
   Every step on the website or by a tool marks, except the ones `onlyAdds` names. A
   change made by hand in D1 does not: open the item and save an edit after it.
@@ -263,6 +265,11 @@ any other error shows as one), and `src/soft.js` answers with no query:
 - **The timer** writes one row first (`settings.timer_at`) and ends when that is
   refused: a step that sends and then cannot write that it sent would send again each
   15 minutes.
+
+None of this may stop a request that works: with R2 down, pages are drawn and steps
+save as before. R2's free plan has 1 million writes and lists a month (Class A) and 10
+million reads (Class B), so no page asks R2 anything except to write the list's copy,
+and the timer looks at what is kept once an hour.
 
 GitHub does not send a webhook again by itself: after such a day, redeliver the failed
 ones (the repository's Settings > Webhooks > Recent Deliveries). Stripe does.

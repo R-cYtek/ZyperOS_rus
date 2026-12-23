@@ -23,6 +23,8 @@ function refusing({ reads = true, error = said(reads ? "read" : "write") } = {})
   return { prepare: sql => wrap(env.DB.prepare(sql), sql), batch: l => (l.some(s => bad(s.sql)) ? no() : env.DB.batch(l.map(s => s[raw]))) };
 }
 const DOWN = { DB: refusing(), PAGE_CACHE_SECONDS: "300" }, UP = { PAGE_CACHE_SECONDS: "300" };
+// R2 that answers nothing
+const NO_R2 = Object.fromEntries(["put", "get", "head", "list", "delete"].map(k => [k, async () => { throw new Error("R2 " + k); }]));
 const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
 let n = 0;
 const fresh = () => `?f=open&t=${Date.now()}${++n}`;
@@ -299,14 +301,15 @@ describe("every route", () => {
     .replace("(-dark)?", "").replace(/\((\w+)\|[\w|]+\)/, "$1").replace(/\(\\d\+\)/g, "1").replace("([\\w.]+)", "1.1.3").replace("([\\w-]+)", "abc").replace("([\\w.-]+)", "1.1.2-rc.3").replace(/\\\./g, ".");
   const form = { kind: "bug", title: "x y z", body: "b", l: "de", email: "a@b.co", name: "x" };
   // Each route's status, and what it did outside the database
-  async function ask(cookie, DB, did) {
-    const out = {}, MEDIA = new Proxy(env.MEDIA, { get: (t, k) => (["put", "delete"].includes(k) ? async x => { did.push(`${k} ${x}`); } : typeof t[k] === "function" ? t[k].bind(t) : t[k]) });
+  async function ask(cookie, DB, did, MEDIA) {
+    const out = {};
+    MEDIA ||= new Proxy(env.MEDIA, { get: (t, k) => (["put", "delete"].includes(k) ? async x => { did.push(`${k} ${x}`); } : typeof t[k] === "function" ? t[k].bind(t) : t[k]) });
     for (const [method, re] of ROUTES) {
       const path = paths(re);
       expect(path).toMatch(re);
       const r = await call(path, { method, cookie, envOver: { DB, MEDIA }, form: method === "POST" ? form : undefined }).catch(e => { throw new Error(`${method} ${path}: ${e.message}`); });
       out[`${method} ${path}`] = r.status;
-      if (r.status === 503) expect(r.headers.get("retry-after"), path).toBeTruthy();
+      if (r.status === 503 && path !== "/board/tickets") expect(r.headers.get("retry-after"), path).toBeTruthy();
     }
     return out;
   }
@@ -324,6 +327,23 @@ describe("every route", () => {
     expect(did.filter(x => !x.startsWith("fetch https://api.stripe.com"))).toEqual([]);
     expect(web).toBeDefined();
   });
+  it("answers 503, never an error, when R2 does not answer either", async () => {
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}", { status: 500 }));
+    expect([...new Set(Object.values(await ask(m, DOWN.DB, [], NO_R2)))]).toEqual([503]);
+    await ask(undefined, DOWN.DB, [], NO_R2);
+    // The last copy too: its marks cannot be read
+    const q = fresh();
+    await call("/board" + q, { envOver: UP });
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 5 * 60000);
+    for (const path of ["/board", "/board" + q, "/board/r?h=pixel2&t=abcdefghjk"]) expect((await call(path, { envOver: { ...DOWN, MEDIA: NO_R2 } })).status, path).toBe(503);
+    const logs = await call("/board/tickets", { method: "POST", body: await tarGz(["a/about.txt"]), envOver: { ...DOWN, MEDIA: NO_R2 } });
+    expect([logs.status, await logs.text()]).toEqual([503, "The Board is busy. Try again later.\n"]);
+    // And when the soft answer itself has a fault
+    vi.spyOn(Intl, "PluralRules").mockImplementation(() => { throw new Error("x"); });
+    vi.spyOn(Date.prototype, "toLocaleString").mockImplementation(() => { throw new Error("x"); });
+    expect((await call("/board/u/5", { envOver: DOWN })).status).toBe(503);
+  });
   it("answers softly when only the writes are refused", async () => {
     const [m] = await signedIn("tarik", { github: "tarikbc", maint: true }), did = [];
     await request({ status: "accepted" });
@@ -339,7 +359,7 @@ describe("every route", () => {
 describe("a handheld's logs", () => {
   const logs = () => tarGz(["zyperos-logs/about.txt", "zyperos-logs/zyperos.log"]);
   const send = async (o = {}) => call("/board/tickets", { method: "POST", body: o.body || await logs(), headers: { "CF-Connecting-IP": o.ip || "203.0.113.7" }, envOver: o.up ? UP : o.env || DOWN });
-  const tick = (e = {}) => worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 20, 0, 15) }, { ...env, ORIGIN: "https://zyperos.com", ...e }, { waitUntil() {} });
+  const tick = (e = {}) => worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 20, 0, 0) }, { ...env, ORIGIN: "https://zyperos.com", ...e }, { waitUntil() {} });
   const id = async r => (await r.text()).trim();
 
   const rows = async () => (await env.DB.prepare("SELECT * FROM tickets").all()).results;
@@ -425,7 +445,8 @@ describe("a handheld's logs", () => {
     await expect(takeHeld({ ...env, DB: refusing({ reads: false }) }, t)).rejects.toThrow("daily row write limit");
     expect([await keys("held/"), await rows()]).toEqual([[`held/${t}`], []]);
     const stuck = { ...env, MEDIA: new Proxy(env.MEDIA, { get: (b, k) => (k === "delete" ? async () => { throw new Error("R2"); } : b[k].bind(b)) }) };
-    await expect(takeHeld(stuck, t)).rejects.toThrow("R2");
+    expect(await takeHeld(stuck, t)).toBe(true);
+    expect(await keys("held/")).toEqual([`held/${t}`]);
     const [row] = await rows();
     await takeHeld(env, t);
     expect([await rows(), await keys("held/"), await keys("heldby/")]).toEqual([[row], [], []]);
@@ -473,5 +494,87 @@ describe("the timer", () => {
     for (const DB of [DOWN.DB, refusing({ reads: false })]) for (const h of [9, 12])
       await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 20, h) }, { ...env, DB, AI, ORIGIN: "https://zyperos.com", DISCORD_TOKEN: "x", ANTHROPIC_API_KEY: "x", GITHUB_TOKEN: "x" }, { waitUntil() {} });
     expect([web.mock.calls.length, AI.run.mock.calls.length, put.mock.calls.length]).toEqual([0, 0, 0]);
+  });
+});
+
+describe("with the database there, none of this stops a request", () => {
+  const logs = () => tarGz(["zyperos-logs/about.txt"]), waitUntil = () => {};
+  const works = async (envOver, title) => {
+    const [m] = await signedIn("tarik" + title, { github: "tarikbc", maint: true }), [c, p] = await signedIn("sami" + title), id = await request({ status: "accepted", title }), q = fresh();
+    for (const path of ["/board" + q, "/board", `/board/${id}`, "/board/pack" + q]) { const r = await call(path, { envOver }); expect([r.status, (await r.text()).includes("</html>")], path).toEqual([200, true]); }
+    for (const [path, cookie, form] of [[`/board/${id}/vote`, c], [`/board/${id}/comment`, c, { body: "Words" }], [`/board/${id}/edit`, m, { title: "Edited " + title }], [`/board/inbox/${id}/close`, m, { other: "Why" }], [`/board/inbox/${id}/hide`, m]])
+      expect((await call(path, { method: "POST", cookie, form: form || {}, envOver })).status, path).toBe(303);
+    expect(await one("SELECT r.title, r.status, (SELECT COUNT(*) FROM votes WHERE request_id = r.id) AS votes FROM requests r WHERE id = ?", id)).toEqual({ title: "Edited " + title, status: "hidden", votes: 1 });
+    expect((await call("/board/r?h=pixel2&v=1.1.1&t=abcdefghjk", { envOver })).status).toBe(302);
+    expect((await call("/board/new", { method: "POST", cookie: c, envOver, form: { kind: "bug", title: "Froze " + title, handheld: "GKD Pixel 2", found_on: "1.1.1", t: "abcdefghjk", confirm: "new" } })).status).toBe(303);
+    expect(p).toBeGreaterThan(0);
+  };
+  it("R2 failing on every call", () => works({ ...UP, MEDIA: NO_R2 }, "one"));
+  it("R2 that throws at once, or is not there", async () => {
+    await works({ ...UP, MEDIA: Object.fromEntries(Object.keys(NO_R2).map(k => [k, () => { throw new Error("now"); }])) }, "two");
+    await wipe();
+    await works({ ...UP, MEDIA: undefined }, "three");
+  });
+  it("a fault in the copy's own steps", async () => {
+    const real = caches.default.put.bind(caches.default), last = k => String(k.url || k).includes("__last");
+    vi.spyOn(caches.default, "put").mockImplementation((k, r) => { if (last(k)) throw new Error("copy"); return real(k, r); });
+    vi.spyOn(caches.default, "delete").mockImplementation(() => { throw new Error("copy"); });
+    await works(UP, "four");
+    expect((await call("/board/999", { envOver: UP })).status).toBe(404);
+    // The statement that takes the turn, and the one that keeps a removal's time
+    const DB = { prepare: sql => { if (/page_copy|removed_at|\?1, \?2 WHERE/.test(sql)) throw new Error("settings"); return env.DB.prepare(sql); }, batch: l => env.DB.batch(l) };
+    await wipe();
+    await works({ ...UP, DB }, "five");
+  });
+  it("logs from a handheld as today, with the kept ones' part failing", async () => {
+    const MEDIA = new Proxy(env.MEDIA, { get: (b, k) => (["list", "get", "head", "delete"].includes(k) ? NO_R2[k] : b[k].bind(b)) });
+    const send = envOver => logs().then(body => call("/board/tickets", { method: "POST", body, envOver }));
+    const r = await send({ ...UP, MEDIA });
+    expect(r.status).toBe(201);
+    expect((await one("SELECT id FROM tickets")).id).toBe((await r.text()).trim());
+    // With R2 down there is no place for logs: as before
+    expect((await send({ ...UP, MEDIA: NO_R2 })).status).toBe(500);
+    expect((await one("SELECT COUNT(*) AS n FROM tickets")).n).toBe(1);
+  });
+  it("the timer's other steps run, and a mark R2 did not take is written by a later tick", async () => {
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true }), id = await request({ status: "accepted", title: "Secret" }), at = Date.now();
+    const tick = (e, h = 12) => worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 20, h) }, { ...env, ...UP, ORIGIN: "https://zyperos.com", ...e }, { waitUntil });
+    vi.spyOn(Date, "now").mockReturnValue(at + 60000);
+    expect((await call(`/board/inbox/${id}/hide`, { method: "POST", cookie: m, form: {}, envOver: { ...UP, MEDIA: NO_R2 } })).status).toBe(303);
+    expect(await one("SELECT value FROM settings WHERE key = 'removed_pending'")).toEqual({ value: String(at + 60000) });
+    Date.now.mockReturnValue(at + 20 * 60000);
+    // R2 still down: it waits, and the tick goes on to its end
+    await env.DB.prepare("INSERT INTO hits (k, n, until) VALUES ('old', 1, 1)").run();
+    await tick({ MEDIA: NO_R2 }, 9);
+    expect([await one("SELECT 1 AS x FROM hits WHERE k = 'old'"), (await one("SELECT value FROM settings WHERE key = 'removed_pending'")).value]).toEqual([null, String(at + 60000)]);
+    await tick(); await tick();
+    expect(await one("SELECT 1 AS x FROM settings WHERE key = 'removed_pending'")).toBe(null);
+    expect((await keys("removed/")).length).toBe(1);
+    // With the time of the removal, not of the tick
+    expect(await lastRemoved(env)).toBe(at + 60000);
+  });
+});
+
+describe("what R2 is asked on a normal day", () => {
+  it("nothing by a page, except the list's copy; one write a removal; three looks an hour", async () => {
+    const did = [], MEDIA = new Proxy(env.MEDIA, { get: (b, k) => (typeof b[k] === "function" ? (...a) => { did.push(k + " " + (typeof a[0] === "string" ? a[0] : a[0].prefix || "")); return b[k](...a); } : b[k]) });
+    const took = () => did.splice(0).map(x => x.replace(/removed\/.+/, "removed/")), envOver = { ...UP, MEDIA }, [m] = await signedIn("tarik", { github: "tarikbc", maint: true }), id = await request({ status: "accepted" });
+    for (let i = 0; i < 4; i++) { await request({ status: "accepted" }); await call("/board", { envOver }); await call(`/board/${id}`, { envOver }); await call("/board" + fresh(), { envOver }); await call("/board/pack", { envOver }); await call("/board", { envOver, cookie: m }); }
+    expect(took()).toEqual(["put pages/board-en.html"]);
+    await call(`/board/${id}/edit`, { method: "POST", cookie: m, form: { title: "New words" }, envOver });
+    expect(took()).toEqual(["put removed/"]);
+    await call(`/board/${id}/vote`, { method: "POST", cookie: m, form: {}, envOver });
+    expect(took()).toEqual([]);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+    await call("/board", { envOver }); await request({ status: "accepted" }); await call("/board", { envOver });
+    expect(took()).toEqual(["put pages/board-en.html"]);
+    const tick = min => worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 20, 12, min) }, { ...env, ...envOver, ORIGIN: "https://zyperos.com" }, { waitUntil() {} });
+    await tick(0);
+    expect(took()).toEqual(["list held/", "list heldby/", "list removed/"]);
+    for (const min of [15, 30, 45]) await tick(min);
+    expect(took()).toEqual([]);
+    // While the database refuses: the marks once a minute, whatever is asked
+    for (let i = 0; i < 5; i++) await call(`/board/${id}`, { envOver: { ...envOver, DB: DOWN.DB } });
+    expect(took().length).toBeLessThanOrEqual(1);
   });
 });
