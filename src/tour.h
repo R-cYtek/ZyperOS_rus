@@ -74,7 +74,7 @@ typedef enum {
 	TOUR_LANG,
 	TOUR_WELCOME,
 	TOUR_MOVE, TOUR_A, TOUR_B, TOUR_X, TOUR_Y,
-	TOUR_MENU, TOUR_QUIT, TOUR_LOCK, TOUR_UNLOCK,
+	TOUR_MENU, TOUR_QUIT, TOUR_SHOT, TOUR_LOCK, TOUR_UNLOCK,
 	TOUR_SELECT, TOUR_VOL, TOUR_BRIGHT, TOUR_POWER,
 	TOUR_STICKS,
 	TOUR_THEME, TOUR_HOME, TOUR_SOUNDS, TOUR_MUSIC,
@@ -94,14 +94,14 @@ typedef enum {
  * reaches it (tour_lang_focus) and saves tour_lang_kept. */
 #define TOUR_LANGS LANG_COUNT
 
-/* The thirteen steps that teach a button, or two pressed one after the
- * other (Leave a Game, MENU then X), together (Lock the Screen, MENU and
- * L2) or held together (Unlock the Screen, SELECT and START). */
+/* The fourteen steps that teach a button, or two pressed one after the
+ * other (Leave a Game, MENU then X), together (Take a Screenshot, MENU and
+ * L1; Lock the Screen, MENU and L2) or held together (Unlock the Screen, SELECT and START). */
 #define TOUR_FIRST_LESSON TOUR_MOVE
 #define TOUR_LESSONS      (TOUR_POWER - TOUR_MOVE + 1)
 
 /* The four that ask, after them, and the sticks step between where the
- * handheld has it. The progress strip counts them all: 17, or 16 on a card
+ * handheld has it. The progress strip counts them all: 18, or 17 on a card
  * with no menu music, and one more with the sticks step. */
 #define TOUR_FIRST_CHOICE TOUR_THEME
 #define TOUR_CHOICES      (TOUR_MUSIC - TOUR_THEME + 1)
@@ -236,6 +236,13 @@ const tour_info *tour_step_info(tour_step s);
  * closes and the lesson starts over, MENU first (the Pixel 2 test of
  * 1.1.1-test.3) */
 #define TOUR_QUIT_WAIT_MS  3000
+/* Take a Screenshot's: a game plays, MENU down at TOUR_SHOT_MENU_AT, its
+ * button at TOUR_SHOT_KEY_AT and the pop-up of a saved picture at the
+ * stage's foot, gone at TOUR_SHOT_GONE_AT. */
+#define TOUR_SHOT_LOOP_MS  3400
+#define TOUR_SHOT_MENU_AT   450
+#define TOUR_SHOT_KEY_AT    700
+#define TOUR_SHOT_GONE_AT  2600
 /* Lock the Screen's: MENU down at TOUR_LOCK_MENU_AT, its button at
  * TOUR_LOCK_KEY_AT and the stage goes dark; the lock's panel shows at
  * TOUR_LOCK_SHOW_AT, and the stage comes back at TOUR_LOCK_BACK_AT. */
@@ -260,10 +267,9 @@ tour_part tour_part_of(in_button b);
 
 /* MENU's chords on every screen (src/menukeys.h): the screenshot's and the
  * lock's buttons with MENU, IN_L1 and IN_L2 until the caller says others
- * (MENU > System > Hotkeys), and their names as printed ("MENU+L1"). The
- * lock's is its lesson's; the screenshot's lands the MENU lesson as MENU
- * alone does. The handheld lights MENU alone there: lit with the shoulders
- * it turned to show them and hid MENU's dots. */
+ * (MENU > System > Hotkeys), and their names as printed ("MENU+L1"). Each
+ * is its own lesson's; the screenshot's lands the MENU lesson too, as MENU
+ * alone does. */
 void tour_menu_keys(in_button shot, in_button lock, const char *shot_said, const char *lock_said);
 in_button tour_menu_key(int i);
 /* How long SELECT and START are held to unlock (MENU > System > Hotkeys'

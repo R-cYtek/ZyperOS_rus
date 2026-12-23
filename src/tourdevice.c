@@ -118,12 +118,12 @@ static const td_key SHOULDER[4] = { TD_L1, TD_R1, TD_L2, TD_R2 };
 #define HALO_IN      10.0f
 #define HALO_OUT     22.0f
 
-/* The model's key the lock's button is, whichever Hotkeys gives it (L2
- * from the start), as the input model has it (src/inmodel.h): no guess for
+/* The model's key a chord's button is (tour_menu_key: 0 the screenshot's,
+ * 1 the lock's), whichever Hotkeys gives it (L1 and L2 from the start), as the input model has it (src/inmodel.h): no guess for
  * a button it does not know */
-static unsigned lock_key_bit(void)
+static unsigned chord_key_bit(int i)
 {
-	const in_info *in = in_info_of(tour_menu_key(1));
+	const in_info *in = in_info_of(tour_menu_key(i));
 
 	return in && in->key < TD_KEYS ? 1u << in->key : 0u;
 }
@@ -166,7 +166,8 @@ static unsigned lit_raw(const tour *t, tour_step s)
 	case TOUR_Y:      return 1u << TD_Y;
 	case TOUR_MENU:   return 1u << TD_MENU;
 	case TOUR_QUIT:   return 1u << TD_MENU | 1u << TD_X;
-	case TOUR_LOCK:   return 1u << TD_MENU | lock_key_bit();
+	case TOUR_SHOT:   return 1u << TD_MENU | chord_key_bit(0);
+	case TOUR_LOCK:   return 1u << TD_MENU | chord_key_bit(1);
 	case TOUR_UNLOCK: return 1u << TD_SELECT | 1u << TD_START;
 	case TOUR_SELECT: return 1u << TD_SELECT | 1u << TD_L2 | 1u << TD_R2;
 	case TOUR_VOL:    return 1u << TD_VOLUP | 1u << TD_VOLDN;
