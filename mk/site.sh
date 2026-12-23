@@ -132,6 +132,11 @@ PY
 day=$(git -C "$ROOT" log -1 --format=%cs -- site/index.html 2>/dev/null || true)
 [ -n "$day" ] || day=$(date -u +%Y-%m-%d)
 python3 "$ROOT/mk/blog.py" --out "$OUT" --home-lastmod "$day"
+# The developer docs (mk/docs.py, python3's standard library): the pages
+# docs/nav.txt lists, under /docs/. They are not announced yet, so the site
+# is built without them; SITE_DOCS=1 builds them in, to look at them. They
+# take the shared header below, and stay out of the sitemap and llms.txt.
+if [ "${SITE_DOCS:-0}" = 1 ]; then python3 "$ROOT/mk/docs.py" --out "$OUT"; fi
 # The 404 page in each language, before the header: each gets it in its words
 python3 "$ROOT/mk/site_i18n.py" --out "$OUT" --lost
 # One shared, static header on the landing page, standalone pages and blog.
