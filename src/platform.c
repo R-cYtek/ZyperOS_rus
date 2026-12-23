@@ -463,6 +463,13 @@ void plat_menu_forget(void)
 	ie_forget(engine());
 }
 
+void plat_flushed_up(in_button b)
+{
+	if (b != IN_POWER) return;
+	powerhold_let_go(&g_power);
+	power_pill();
+}
+
 static bool g_menu_again;
 
 void plat_menu_again(void) { g_menu_again = true; }

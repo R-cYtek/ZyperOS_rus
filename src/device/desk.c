@@ -1475,10 +1475,12 @@ void desk_flush(void)
 			if (!(e.key.keysym.mod & (KMOD_GUI | KMOD_CTRL))) {
 				in_button b = keymap_button(e.key.keysym.scancode);
 				if (b != IN_NONE) g_held &= ~(1u << b);
+				plat_flushed_up(b);
 			}
 			break;
 		case SDL_MOUSEBUTTONUP:
 			if (g_mouse != IN_NONE) g_held &= ~(1u << g_mouse);
+			plat_flushed_up(g_mouse);
 			g_mouse = IN_NONE;
 			break;
 		case SDL_CONTROLLERBUTTONUP: {
