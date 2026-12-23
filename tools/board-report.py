@@ -44,7 +44,8 @@ Setup, once:
                 "failures": "~/Library/Caches/ZyperOS/merge-train/failures.tsv",
                 "days": 7},
       "sessions": {"dir": "~/Library/Caches/ZyperOS/sessions",
-                   "apps": [{"match": "/Application Support/Claude/", "name": "Claude"}]}
+                   "apps": [{"match": "/Application Support/Claude/", "name": "Claude"}]},
+      "devices": {"key": "~/.ssh/handheld", "names": {"px2": "GKD Pixel 2", "r36s": "R36S"}}
     }
 
 Every part is optional: a part left out, or whose folder is not there, is not
@@ -103,6 +104,23 @@ reported. What each part reads:
            sent. A session whose process is gone without its end is said to
            be gone. One that ended or is gone is sent for a day; its file is
            deleted after a week. At most 60 are sent, those that wait first.
+  devices  The handhelds on this machine's USB cables. Each gives the machine
+           an address in "match" (10.42. when it is not there) with a /30
+           mask, and is the first address of it. Its hostname is read once
+           with ssh and "key", and "names" says what to call it; it is asked
+           again only after its address went away, one handheld a minute at
+           most. Who uses it comes from "use", the lines that
+           tools/device-use writes for each ssh or scp
+           (~/Library/Caches/ZyperOS/devices/use.tsv when it is not there):
+           the sessions of the last 10 minutes, how often each, and the last
+           use of the last day. A name with no handheld is said to be not
+           connected. No address is sent. A handheld that has a lock too is
+           one lane, by its name.
+
+Who uses the processor is always sent: the 6 largest, each a session of the
+state files with all that it started, or, for what no session started, a
+program by its name alone, with its memory. The load and the number of cores
+are sent with the gauges.
 
 A job's name is the work folder it runs in (a folder listed in "unnamed", the
 main checkout, gives none). Of its command only the safe words are sent: the
@@ -175,6 +193,11 @@ ORDER_TIMEOUT = 5
 SESSIONS = "~/Library/Caches/ZyperOS/sessions"
 MAX_SESSIONS, SESSION_SENT, SESSION_KEPT = 60, 86400, 7 * 86400
 SESSION_FILE = re.compile(r"[A-Za-z0-9_-]{8,80}\.json$")
+# The handhelds on the USB cables, and who uses them (tools/device-use)
+DEVICE_USE = "~/Library/Caches/ZyperOS/devices/use.tsv"
+USE_NOW, USE_SAID, USE_LINES, USE_KEPT, MAX_USES = 600, 86400, 5000, 4000, 8
+HOST_EVERY, HOST_AGAIN = 60, 300
+MAX_LANES, MAX_USAGE, USAGE_FROM = 8, 6, 5
 LIVE_STATES = ("working", "waits", "idle")
 LIVE_WHY = ("turn", "question", "permission", "form", "answer", "turn_end", "start", "error")
 END_WHY = ("clear", "resume", "logout", "prompt_input_exit", "bypass_permissions_disabled", "other", "end")
@@ -1014,6 +1037,156 @@ def drop_old_sessions(conf, now):
                 pass
 
 
+def cables(match):
+    """The addresses of the handhelds on this machine's USB cables, or None
+    when the system does not say its interfaces. A handheld is the first of a
+    /30, this machine the second (tools/cable-host reads them the same way)"""
+    said = sh(["ip", "-4", "-o", "addr", "show"] if sys.platform.startswith("linux") else ["ifconfig"])
+    if not said:
+        return None
+    out = []
+    for m in re.finditer(r"\binet (\d+\.\d+\.\d+)\.(\d+)(?:/30\b| netmask (?:0xfffffffc|255\.255\.255\.252)\b)", said):
+        if (m.group(1) + ".").startswith(match) and int(m.group(2)) % 4 == 2:
+            out.append("%s.%d" % (m.group(1), int(m.group(2)) - 1))
+    return out
+
+
+def hostname_of(address, key):
+    """A handheld's own name. It is on this machine's cable and only its name
+    is read, so its host key, new after each install, is not asked about"""
+    try:
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
+                            "-i", path(key), "root@" + address, "cat /etc/hostname"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, env=dict(os.environ, ZYPEROS_ROLE="reporter"))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ""
+    return plain_name(r.stdout.strip()) if r.returncode == 0 else ""
+
+
+def device_uses(tsv, now):
+    """{address: its uses of the last day, the oldest first}, from the lines of tools/device-use"""
+    out = {}
+    for line in read(tsv).splitlines():
+        f = line.split("\t")
+        if len(f) != 5 or not re.match(r"\d{9,11}$", f[0]) or not 0 <= now - int(f[0]) + 60 <= USE_SAID + 60:
+            continue
+        ids = [v if SESSION.match(v) else "" for v in f[2:4]]
+        out.setdefault(f[1], []).append({"at": min(int(f[0]), int(now)), "session": ids[0], "host": ids[1], "folder": plain_name(f[4])})
+    return out
+
+
+def collect_devices(conf, now):
+    """A lane for each handheld: connected or not, who used it in the last 10 minutes, and its last use"""
+    tsv = path(conf.get("use") or DEVICE_USE)
+    here, names, kept = cables(conf.get("match", "10.42.")), conf.get("names") or {}, os.path.join(os.path.dirname(tsv), "hosts.json")
+    if here is None:
+        return []
+    try:
+        with open(kept, encoding="utf-8") as h:
+            known = json.load(h)
+        hosts, asked = {a: dict(v) for a, v in known["hosts"].items()}, float(known["asked"])
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        hosts, asked = {}, 0
+    for a, v in list(hosts.items()):
+        if a in here and v.get("up"):
+            v["seen"] = now
+        elif a in here:
+            # It went away and came back: another handheld can have the address now
+            del hosts[a]
+        elif now - v.get("seen", 0) > USE_SAID:
+            del hosts[a]
+        else:
+            # Gone, with its name kept for a day: its uses under this address are still its own
+            v["up"] = False
+    for a in here:
+        hosts.setdefault(a, {"name": "", "up": True, "seen": now, "tried": 0})
+    due = [a for a in here if not hosts[a]["name"] and now - hosts[a].get("tried", 0) >= HOST_AGAIN]
+    if due and conf.get("key") and now - asked >= HOST_EVERY:
+        a = min(due, key=lambda a: hosts[a].get("tried", 0))
+        asked = hosts[a]["tried"] = now
+        hosts[a]["name"] = hostname_of(a, conf["key"])
+    try:
+        os.makedirs(os.path.dirname(kept), mode=0o700, exist_ok=True)
+        put_whole(kept, json.dumps({"asked": asked, "hosts": hosts}))
+    except OSError:
+        pass
+    uses, found = device_uses(tsv, now), {}
+    for a, v in hosts.items():
+        if v["name"] or v["up"]:
+            f = found.setdefault(names.get(v["name"], v["name"]) or "Handheld", {"up": False, "uses": []})
+            f["up"] = f["up"] or v["up"]
+            f["uses"] += uses.get(a, [])
+    lanes = []
+    for name in list(dict.fromkeys(list(names.values()) + list(found))):
+        f, by = found.get(name, {"up": False, "uses": []}), {}
+        said = sorted(f["uses"], key=lambda u: u["at"])
+        for u in said:
+            if now - u["at"] <= USE_NOW:
+                one = by.setdefault(u["host"] or u["session"], {"n": 0})
+                one.update(session=u["session"], host=u["host"], folder=u["folder"], n=one["n"] + 1, last=iso_utc(u["at"]))
+        now_by = sorted(by.values(), key=lambda u: u["last"], reverse=True)[:MAX_USES] if f["up"] else []
+        last = {k: said[-1][k] for k in ("session", "host", "folder")} if said else None
+        lanes.append({"name": str(name)[:MAX_TEXT], "kind": "device", "free": 0 if now_by or not f["up"] else 1, "running": [], "waiting": [], "connected": f["up"], "uses": now_by,
+                      "last_use": dict(last, at=iso_utc(said[-1]["at"])) if last else None})
+    return lanes
+
+
+def iso_utc(at):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))
+
+
+def with_locks(devices, locks):
+    """One lane for a handheld that is on a cable and has a lock, by its name"""
+    held = {l["name"]: l for l in locks}
+    out = []
+    for d in devices:
+        l = held.pop(d["name"], None)
+        if l and l["running"]:
+            d["running"], d["free"] = l["running"], 0
+        out.append(d)
+    return out + [l for l in locks if l["name"] in held]
+
+
+def trim_uses(conf):
+    """Keep the lines of tools/device-use under their limit: the newest stay"""
+    tsv = path(conf.get("use") or DEVICE_USE)
+    try:
+        with open(tsv, encoding="utf-8", errors="replace") as h:
+            lines = h.readlines()
+            if len(lines) > USE_LINES:
+                # The second read takes what was written since the first
+                put_whole(tsv, "".join(lines[-USE_KEPT:]), lambda: h.read())
+    except OSError:
+        pass
+
+
+def processes():
+    """Every process: {pid: (its parent, its part of a core in percent, its memory in KB, its program's name)}"""
+    out = {}
+    for line in sh(["ps", "-axo", "pid=,ppid=,%cpu=,rss=,comm="]).splitlines():
+        m = re.match(r"\s*(\d+)\s+(\d+)\s+(\d+(?:[.,]\d+)?)\s+(\d+)\s+(.+)$", line)
+        if m:
+            out[int(m.group(1))] = (int(m.group(2)), float(m.group(3).replace(",", ".")), int(m.group(4)), m.group(5).strip())
+    return out
+
+
+def collect_usage(procs, owners):
+    """Who uses the processor now: each session of owners ({pid: its ids}) with
+    all that it started, and each other program by its name, the largest first"""
+    total = {}
+    for pid, (parent, cpu, rss, program) in procs.items():
+        at, seen = pid, set()
+        while at in procs and at not in owners and at not in seen:
+            seen.add(at)
+            at = procs[at][0]
+        # One that ended and is not collected yet has its name in parentheses
+        who = owners.get(at) or {"name": plain_name(program.strip("()").rstrip("/").rsplit("/", 1)[-1])[:40].strip() or "?"}
+        t = total.setdefault(json.dumps(who, sort_keys=True), {"who": who, "cpu": 0, "rss": 0})
+        t["cpu"] += cpu
+        t["rss"] += rss
+    out = sorted((t for t in total.values() if t["cpu"] >= USAGE_FROM), key=lambda t: -t["cpu"])[:MAX_USAGE]
+    return [dict(t["who"], cpu=round(t["cpu"]), mem_mb=round(t["rss"] / 1024)) for t in out]
+
+
 def report(conf, now=None):
     now = now or time.time()
     unnamed = {path(p) for p in conf.get("unnamed", [])}
@@ -1027,7 +1200,8 @@ def report(conf, now=None):
     out = {"lanes": []}
     if conf.get("slots"):
         out["lanes"] += collect_slots(conf["slots"], conf.get("trains"), unnamed, now)
-    out["lanes"] += collect_locks(conf.get("locks", []), now)
+    out["lanes"] += with_locks(collect_devices(conf["devices"], now) if conf.get("devices") else [], collect_locks(conf.get("locks", []), now))
+    out["lanes"] = out["lanes"][:MAX_LANES]
     if conf.get("gauges"):
         out["gauges"] = collect_gauges(conf["gauges"], cache, now)
     if conf.get("gates"):
@@ -1035,6 +1209,12 @@ def report(conf, now=None):
     sessions = collect_sessions(conf.get("sessions") or {}, unnamed, now)
     if sessions is not None:
         out["sessions"] = sessions
+    procs = processes()
+    if procs:
+        files = session_files(path((conf.get("sessions") or {}).get("dir") or SESSIONS))
+        up = running(files)
+        out["usage"] = collect_usage(procs, {s["pid"]: {"session": s["session"], "host": s["host"] if isinstance(s.get("host"), str) and SESSION.match(s["host"]) else ""} for _, s in files if s["session"] in up})
+        out["gauges"] = dict(out.get("gauges") or {}, load1=round(os.getloadavg()[0], 1), cores=os.cpu_count() or 1)
     if json.dumps(cache, sort_keys=True) != before:
         try:
             os.makedirs(os.path.dirname(cache_file), exist_ok=True)
@@ -1067,15 +1247,21 @@ def send(conf, body):
 
 
 def keep(conf, name, text):
-    """A file beside the cache. Written aside and renamed, so a reader never
-    finds a part of it."""
+    """A file beside the cache, whole: a reader never finds a part of it"""
     d = os.path.dirname(path(conf.get("cache", CACHE)))
     os.makedirs(d, exist_ok=True)
-    fd, aside = tempfile.mkstemp(dir=d, prefix=".aside-", suffix="-" + name)
+    put_whole(os.path.join(d, name), text)
+
+
+def put_whole(file, text, more=lambda: ""):
+    """Write a file aside and rename it into its place. more() is asked last,
+    for what came while the text was written"""
+    fd, aside = tempfile.mkstemp(dir=os.path.dirname(file), prefix=".aside-", suffix="-" + os.path.basename(file))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as h:
             h.write(text)
-        os.replace(aside, os.path.join(d, name))
+            h.write(more())
+        os.replace(aside, file)
     except OSError:
         os.unlink(aside)
         raise
@@ -1468,6 +1654,88 @@ def self_test():
         ok.append(("a week after its end a session's file is deleted, and no other file", not {"gone-old1.json", "ended-wk1.json"} & left and {"ended-old.json", "gone-one1.json", "broken-one.json", "x.json", ".idle-one-1.lock", "odd-state.json", "idle-one-1.json"} <= left))
         runs.kill()
         runs.wait()
+        # Handhelds: stand-ins for ifconfig and ssh, and the lines of tools/device-use
+        stand, uses = os.path.join(d, "stand-ins"), os.path.join(d, "devices")
+        os.makedirs(stand)
+        os.makedirs(uses)
+        cable = lambda *a: "".join("en%d: flags\n\tinet %s netmask 0xfffffffc broadcast x\n" % (i, x) if not sys.platform.startswith("linux") else "%d: en%d    inet %s/30 scope global\n" % (i, i, x) for i, x in enumerate(a))
+        for prog in ("ifconfig", "ip"):
+            with open(os.path.join(stand, prog), "w") as h:
+                h.write("#!/bin/sh\ncat %s\n" % shlex.quote(os.path.join(stand, "said")))
+        with open(os.path.join(stand, "ssh"), "w") as h:
+            h.write("#!/bin/sh\necho \"$ZYPEROS_ROLE $*\" >> %s\ncase \"$*\" in *10.42.8.5*) echo px2 ;; *10.42.9.1*) echo r36s ;; *) exit 255 ;; esac\n" % shlex.quote(os.path.join(stand, "calls")))
+        for prog in ("ifconfig", "ip", "ssh"):
+            os.chmod(os.path.join(stand, prog), 0o755)
+        said = lambda t: open(os.path.join(stand, "said"), "w").write(t)
+        calls = lambda: read(os.path.join(stand, "calls")).splitlines()
+        tsv = os.path.join(uses, "use.tsv")
+        dev = {"use": tsv, "key": "/keys/one", "names": {"px2": "GKD Pixel 2", "r36s": "R36S", "brick": "TrimUI Brick"}}
+        where, os.environ["PATH"] = os.environ["PATH"], stand + os.pathsep + os.environ["PATH"]
+        try:
+            def used(*rows):
+                with open(tsv, "w") as h:
+                    h.write("".join("%d\t%s\t%s\t%s\t%s\n" % (T - ago, a, s, o, f) for ago, a, s, o, f in rows))
+            used((90000, "10.42.8.5", "old-session", "", "x"), (7200, "10.42.8.5", "one-session", "local_1", "my-fix"), (500, "10.42.8.5", "one-session", "local_1", "my-fix"), (60, "10.42.8.5", "one-again", "local_1", "my-fix"),
+                 (30, "10.42.8.5", "two-session", "", "a/b; $(x)"), (7200, "10.42.9.1", "", "", "home"), (5, "10.42.77.1", "s", "h", "no cable"))
+            with open(tsv, "a") as h:
+                h.write("junk\nnot a time\ta\tb\tc\td\n%d\t10.42.8.5\tfuture\t\tx\n" % (T + 9000))
+            said(cable("10.42.8.6", "10.42.9.2", "10.42.9.9", "192.168.1.2") + "\tinet 10.42.3.2 netmask 0xffffff00\n")
+            first = collect_devices(dev, T)
+            second = collect_devices(dev, T + 30)
+            third = collect_devices(dev, T + 60)
+            again = collect_devices(dev, T + 120)
+            n = len(calls())
+            by = {l["name"]: l for l in third}
+            px = by["GKD Pixel 2"]
+            ok += [("a handheld whose name is not read yet is one on a cable", [(l["name"], l["connected"]) for l in first] == [("GKD Pixel 2", True), ("R36S", False), ("TrimUI Brick", False), ("Handheld", True)]),
+                   ("one name is asked a minute, once for each handheld, and never again while it is there", len(calls()) == 2 and n == 2 and [l["connected"] for l in second] == [True, False, False, True] and [l["connected"] for l in third] == [True, True, False] == [l["connected"] for l in again]),
+                   ("the call says it is the reporter's own", all(c.startswith("reporter ") and "BatchMode=yes" in c and "/keys/one" in c for c in calls())),
+                   ("who used it in the last 10 minutes: each session with how often and when, the last first", px["uses"] == [{"n": 1, "session": "two-session", "host": "", "folder": "ab x", "last": iso(30)}, {"n": 2, "session": "one-again", "host": "local_1", "folder": "my-fix", "last": iso(60)}] and px["free"] == 0),
+                   ("its last use is of the last day, with no use now it is free", px["last_use"] == {"session": "two-session", "host": "", "folder": "ab x", "at": iso(30)} and by["R36S"]["uses"] == [] and by["R36S"]["free"] == 1 and by["R36S"]["last_use"] == {"session": "", "host": "", "folder": "home", "at": iso(7200)}),
+                   ("a name with no handheld is not connected, and not free", by["TrimUI Brick"]["connected"] is False and by["TrimUI Brick"]["free"] == 0 and by["TrimUI Brick"]["last_use"] is None),
+                   ("no address leaves the machine", "10.42" not in json.dumps(first + third))]
+            # The first handheld starts again with another address, that does not answer at first
+            said(cable("10.42.50.2", "10.42.9.2"))
+            moved = collect_devices(dev, T + 180)
+            early = collect_devices(dev, T + 300)
+            n2 = len(calls())
+            late = collect_devices(dev, T + 180 + HOST_AGAIN)
+            said(cable("10.42.8.6", "10.42.9.2"))
+            back = collect_devices(dev, T + 600)
+            ok += [("a handheld that went away keeps its last use, and the new address is asked", moved[0]["connected"] is False and moved[0]["last_use"]["at"] == iso(30) and moved[-1]["name"] == "Handheld" and n2 == 3),
+                   ("a call that failed is made again after 5 minutes, not before", early[-1]["name"] == "Handheld" and len(calls()) == 5 and late[-1]["name"] == "Handheld"),
+                   ("an address that came back is asked again", back[0]["connected"] is True and calls()[-1].count("10.42.8.5") == 1)]
+            said("")
+            ok.append(("with no answer about the cables nothing is said of the handhelds", collect_devices(dev, T + 700) == []))
+            said(cable("10.42.8.6"))
+            one = report(dict(conf, devices=dev, locks=[{"name": "GKD Pixel 2", "path": os.path.join(d, "dev.lock")}, {"name": "Other", "path": os.path.join(d, "none.lock")}]), T + 760)["lanes"]
+            ok.append(("a handheld with a lock is one lane, with its holder", [l["name"] for l in one if l["kind"] == "device"] == ["GKD Pixel 2", "R36S", "TrimUI Brick", "Other"] and [len(l["running"]) for l in one if l["name"] == "GKD Pixel 2"] == [1]))
+            # Its lines are kept under their limit, and a line that comes meanwhile stays
+            with open(tsv, "w") as h:
+                h.writelines("%d\n" % i for i in range(USE_LINES + 1))
+            trim_uses(dev)
+            kept = read(tsv).splitlines()
+            ok.append(("the lines are cut to the newest", len(kept) == USE_KEPT and kept[-1] == str(USE_LINES)))
+            trim_uses(dev)
+            ok.append(("and not again under the limit", len(read(tsv).splitlines()) == USE_KEPT))
+            mark = os.path.join(os.path.dirname(os.path.abspath(__file__)), "device-use")
+            if os.path.exists(mark):
+                into = os.path.join(d, "marks", "deep")
+                env = dict({k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_CODE")}, ZYPEROS_DEVICES_DIR=into, CLAUDE_CODE_SESSION_ID="s\t1", CLAUDE_CODE_HOST_SESSION_ID="local_\n2")
+                go = lambda **e: subprocess.run(["/bin/sh", mark, "10.42.8.5"], cwd=work, env=dict(env, **e), capture_output=True)
+                ran = [go(), go(), go(ZYPEROS_ROLE="reporter"), go(ZYPEROS_DEVICES_DIR="/dev/null/no"), go(HOME="", ZYPEROS_DEVICES_DIR=""), go(HOME=os.path.join(d, "a-home"), ZYPEROS_DEVICES_DIR="")]
+                lines = [l.split("\t") for l in read(os.path.join(into, "use.tsv")).splitlines()]
+                ok += [("device-use writes one line a call, its values on one line, and none for the reporter's own", len(lines) == 2 and lines[0][1:] == ["10.42.8.5", "s1", "local_2", "my-fix"] and abs(int(lines[0][0]) - time.time()) < 60),
+                       ("it says nothing and ends well, whatever happens", all(r.returncode == 0 and not r.stdout and not r.stderr for r in ran)),
+                       ("with no folder named it writes beside the reporter's cache", len(read(os.path.join(d, "a-home", "Library", "Caches", "ZyperOS", "devices", "use.tsv")).splitlines()) == 1)]
+        finally:
+            os.environ["PATH"] = where
+        owners = {10: {"session": "one", "host": "h"}, 30: {"session": "two", "host": ""}}
+        table = {1: (0, 0.0, 10, "/sbin/launchd"), 10: (1, 4.0, 1024, "/x/claude"), 11: (10, 90.6, 2048, "/bin/sh"), 12: (11, 200.0, 1024, "/usr/bin/cc"), 30: (11, 6.0, 512, "/x/claude"), 31: (30, 1.0, 512, "/bin/sh"),
+                 40: (1, 50.0, 4096, "/Apps/My Editor.app/Contents/My Editor"), 41: (40, 10.0, 1024, "(My Editor)"), 50: (1, 4.9, 1, "small"), 60: (61, 7.0, 1, "loop"), 61: (60, 7.0, 1, "loop"), **{70 + i: (1, 5.0 + i / 10, 1, "p%d" % i) for i in range(9)}}
+        use = collect_usage(table, owners)
+        ok += [("the processor's use is by the nearest session above a process, else by program, 6 at most", use[:4] == [{"session": "one", "host": "h", "cpu": 295, "mem_mb": 4}, {"name": "My Editor", "cpu": 60, "mem_mb": 5}, {"name": "loop", "cpu": 14, "mem_mb": 0}, {"session": "two", "host": "", "cpu": 7, "mem_mb": 1}] and len(use) == 6 and "small" not in json.dumps(use)),
+               ("a report says it, with the load and the cores", isinstance(out["usage"], list) and out["gauges"]["cores"] >= 1 and out["gauges"]["load1"] >= 0 and all("/" not in u.get("name", "") for u in out["usage"]))]
         # Work folders: a few are read each run, and the count waits until all were read
         repo = os.path.join(d, "repo")
         git = lambda *a, cwd=repo: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=cwd, capture_output=True, text=True)
@@ -1567,6 +1835,8 @@ def main():
     except OSError as e:
         sys.exit("board-report: sent, but its answer is not kept: %s" % e)
     drop_old_sessions(conf.get("sessions") or {}, time.time())
+    if conf.get("devices"):
+        trim_uses(conf["devices"])
     return 0
 
 
