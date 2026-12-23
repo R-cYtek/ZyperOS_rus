@@ -5,6 +5,7 @@
 #include "app.h"
 #include "hareart.h"
 #include "home.h"
+#include "jumppop.h"
 #include "i18n.h"
 #include "covercolor.h"
 #include "mp4art.h"
@@ -953,6 +954,7 @@ static mp4_exit mp4_shelf_run(app *a, bool now, int kind)
 	}
 
 	panel_base_close(base);
+	jumppop_hide();                      /* B and SELECT leave before shelf_move sees them */
 	evict_far(v, TEX_KEEP_FAR);
 	g_base_page = base_page;
 	g_base_ctx = base_ctx;
