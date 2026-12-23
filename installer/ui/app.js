@@ -76,7 +76,7 @@ const CARRIED = /* carried-devices */["pixel2", "brick", "r36s", "smartpro", "g3
 const BOARD_GROUPS = { common: "Most common", other: "Other boards", clone: "Clone boards", panel: "By panel" };
 // Under the clone boards' heading: how to tell one, and what has run on them
 const CLONE_HINT = "A board with one RAM chip at the top left, beside the Rockchip chip, is a clone, even one printed "
-	+ "R36S-V12 (a genuine V12 has two). The names are dArkOS's. None has run ZyperOS yet.";
+	+ "R36S-V12 (a genuine V12 has two). The names are dArkOS's.";
 // The card's own panel, when no board is picked (r36s.rs's DEFAULT_PANEL)
 const DEFAULT_PANEL = "4";
 // A card this big is likely a drive, not a card: said on its row
@@ -1000,11 +1000,6 @@ function renderBoards() {
 				line.textContent = b.what;
 				text.append(line);
 			}
-			if (b.clone) {
-				const line = document.createElement("span");
-				line.textContent = b.tested ? "dArkOS runs on it. Not tried with ZyperOS yet." : "Not tried with ZyperOS or dArkOS yet.";
-				text.append(line);
-			}
 			const value = document.createElement("span");
 			value.className = "value";
 			value.textContent = /panel/i.test(b.name) || b.id === "not-sure" ? "" : "panel " + (b.panel || DEFAULT_PANEL);
@@ -1715,6 +1710,7 @@ function finish(f) {
 			$("finished-what").textContent = "Put it in " + where + " and turn it on."
 				+ (job.action === "fresh"
 					? " Its first start makes the ZYPEROS partition for your games, so it takes a little longer."
+						+ " Then it shows you how to add games. Or put the card back here after that start, and copy them into Roms."
 						+ (job.pico8 ? " It moves your PICO-8 there too." : "")
 					: " The games, music and saves are as they were."
 						+ (!job.pico8 ? "" : job.rides ? " Its first start moves " + yours + " to Bios/PICO-8."
