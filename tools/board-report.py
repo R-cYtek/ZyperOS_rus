@@ -82,7 +82,11 @@ reported. What each part reads:
            "scripts" folder), else the numbers in the train's name
            (train-1009-1005.sh). A train that waits also says what holds it:
            the ticket at the head of the queue.
-  locks    A folder that exists while something is in use (a handheld).
+  locks    A folder that exists while something is in use (a handheld). It
+           may hold "pid", "what" and "who" (the holder's own words), and
+           "session": the id of the coding session that holds it, one line
+           (CLAUDE_CODE_SESSION_ID), so that the Board knows which of the
+           handheld's users has the lock.
   gauges   Free disk space, and the repository's work folders (git worktree
            list) with how many hold changes not committed. A folder's
            changes are read at most each half hour, a few folders a run, so
@@ -718,7 +722,11 @@ def collect_locks(conf, now):
         used = os.path.isdir(d) and (not pid.isdigit() or alive(pid))
         lane = {"name": str(l.get("name", os.path.basename(d)))[:MAX_TEXT], "kind": "device", "free": 0 if used else 1, "running": [], "waiting": []}
         if used:
-            lane["running"].append({"what": short_command(read(os.path.join(d, "what")) or "in use"), "who": plain_name(read(os.path.join(d, "who"))), "since": int(os.path.getmtime(d) * 1000)})
+            # "session", when the holder wrote it: its coding session's id, so
+            # the Board knows which of the handheld's users has the lock
+            session = read(os.path.join(d, "session"))
+            lane["running"].append({"what": short_command(read(os.path.join(d, "what")) or "in use"), "who": plain_name(read(os.path.join(d, "who"))), "since": int(os.path.getmtime(d) * 1000),
+                                    **({"session": session} if SESSION.match(session) else {})})
         lanes.append(lane)
     return lanes
 
@@ -1770,6 +1778,13 @@ def self_test():
             said(cable("10.42.8.6"))
             one = report(dict(conf, devices=dev, locks=[{"name": "GKD Pixel 2", "path": os.path.join(d, "dev.lock")}, {"name": "Other", "path": os.path.join(d, "none.lock")}]), T + 760)["lanes"]
             ok.append(("a handheld with a lock is one lane, with its holder", [l["name"] for l in one if l["kind"] == "device"] == ["GKD Pixel 2", "R36S", "TrimUI Brick", "Other"] and [len(l["running"]) for l in one if l["name"] == "GKD Pixel 2"] == [1]))
+            holder = lambda: [l["running"][0].get("session") for l in report(dict(conf, devices=dev, locks=[{"name": "GKD Pixel 2", "path": os.path.join(d, "dev.lock")}]), T + 770)["lanes"] if l["name"] == "GKD Pixel 2"]
+            none = holder()
+            open(os.path.join(d, "dev.lock", "session"), "w").write("two-session\n")
+            said = holder()
+            open(os.path.join(d, "dev.lock", "session"), "w").write("not a session; $(x)")
+            ok.append(("a lock says its holder's session when it wrote it in \"session\", and nothing for words that are not an id", (none, said, holder()) == ([None], ["two-session"], [None])))
+            os.remove(os.path.join(d, "dev.lock", "session"))
             # Its lines are kept under their limit, and a line that comes meanwhile stays
             with open(tsv, "w") as h:
                 h.writelines("%d\n" % i for i in range(USE_LINES + 1))
