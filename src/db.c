@@ -143,6 +143,21 @@ static const char GAMES_SCHEMA[] =
 	"  PRIMARY KEY(folder, file)"
 	");";
 
+/* The titles alone, for db_titles_load (DB_TITLES_SQL), which every start
+ * runs once a folder. A row holds its game's synopsis, so the rows of a
+ * library with details are nearly the whole file, and SQLite went through
+ * each one for its title: 2049 pages, 8.4 MB, for the 38 folders of a Pixel
+ * 2's library of 8589 games, which is every page that database has, read off
+ * the card in pieces before the first frame. From this index alone the same
+ * titles are 81 pages, 0.3 MB (2026-12-22, a copy of that card's file).
+ * Only the rows with a title, as the query asks. After the title column
+ * (games_schema): a card from before the column has none to index. A card
+ * from before the index gets it at its next open, which reads the table
+ * once, as every start did; an older ZyperOS on that card keeps it current
+ * without knowing it, as SQLite does for any index. */
+static const char GAMES_TITLES_INDEX[] =
+	"CREATE INDEX IF NOT EXISTS games_titles ON games(folder, file, title) WHERE title<>'';";
+
 /* The names the player gave games whose file keeps its name (Rename on an
  * arcade set or a port, db.h's db_user_title). A table of its own and not a
  * column of games: a row there is a game the library has details on, which
@@ -209,7 +224,8 @@ static bool games_schema(db *d)
 	return rc == SQLITE_DONE &&
 	       (has_title || run(d, "ALTER TABLE games ADD COLUMN title TEXT NOT NULL DEFAULT '';")) &&
 	       (has_renamed || run(d, "ALTER TABLE games ADD COLUMN renamed INTEGER;")) &&
-	       (has_es || run(d, "ALTER TABLE games ADD COLUMN es TEXT;"));
+	       (has_es || run(d, "ALTER TABLE games ADD COLUMN es TEXT;")) &&
+	       run(d, GAMES_TITLES_INDEX);
 }
 
 /* A database SQLite cannot read where it starts - not a database at all, or
@@ -598,7 +614,7 @@ static bool titles_load(db *d, const char *sql, const char *folder, db_titles *o
 bool db_titles_load(db *d, const char *folder, db_titles *out)
 {
 	/* An empty title is no title (db_game_title's false), so it is not kept */
-	return titles_load(d, "SELECT file, title FROM games WHERE folder=? AND title<>'';", folder, out);
+	return titles_load(d, DB_TITLES_SQL, folder, out);
 }
 
 bool db_es_titles_load(db *d, const char *folder, db_titles *out)
