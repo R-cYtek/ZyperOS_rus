@@ -23,7 +23,9 @@ The genuine tree itself stays as it is for every other board.
   r46h   the R46H on board HL-R46H-V20 2025-09-09: its vibration motor, on
          GPIO2_C5, active high (its stock tree's gpio-motor), as the
          joypad's force feedback (rumble-gpios, plastron's kernel patch
-         9-px2-joypad-gpio-rumble.patch), and its name.
+         9-px2-joypad-gpio-rumble.patch), its Wi-Fi chip's power, the RK817's
+         LDO9 at 3.3 V, on for good (vcc_cam, its stock U-Boot tree's), and
+         its name.
 
   r46hv22  the R46H on board HL-R46H-V22 2026-03-12: its motor on GPIO0_A0
          (its stock joypad's rumble line), its battery's capacity and curve
@@ -116,7 +118,8 @@ BOARDS = {
                     disabled_opp='/opp-table-0/opp-1416000000', fn=True),
     'rgb20s': dict(kind='motor', model='Powkiddy RGB20S', vbus='/regulator-vbus-otg', name='vbus_otg', uv=5000000),
     'motor': dict(kind='motor', model=None, vbus='/regulator-vbus-otg', name='vbus_otg', uv=5000000),
-    'r46h': dict(kind='lines', model='HL-R46H-V20 2025-09-09', rumble=(2, 21, 0)),
+    'r46h': dict(kind='lines', model='HL-R46H-V20 2025-09-09', rail=LDO9, name='vcc_cam', uv=3300000,
+                 rumble=(2, 21, 0)),
     'r46hv22': dict(kind='lines', model='HL-R46H-V22 2026-03-12', rumble=(0, 0, 0), battery=dict(uah=3140000, ocv=[
         (4177000, 100), (4105000, 95), (4036000, 90), (3990000, 85), (3955000, 80), (3928000, 75),
         (3886000, 70), (3842000, 65), (3812000, 60), (3790000, 55), (3760000, 50), (3726000, 45),
@@ -131,6 +134,14 @@ PANEL_PERIOD = {'0': 40000, '1': 40000, '2': 62745, '3': 62745, '4': 62745, '4v2
                 'plus': 40000, 'rgb20s': 62745, 'r46h': 40000, 'r46hv22': 40000}
 # A panel whose period its board's own overlay gives (board-NAME's backlight_pwm)
 BOARD_PERIOD = {'r45hv22'}
+
+# The panel that needs the DSI clock lane in LP-11 while its init sequence goes
+# out (r36s-panel.py's VENDOR_LINK), by hand: the property the kernel patch
+# reads, the stock flags and the mode it lit with
+LP_CLOCK = 'zyperos,init-lp-clock'
+LP_PANELS = {'r46h': ['G size=81,61 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xa03',
+                      'M clock=52272 horizontal=1024,24,8,33 vertical=768,16,8,8 default=1']}
+LP_PATCH = 'plastron/buildroot/board/px2/patches/linux/9-dw-mipi-dsi-panel-init-lp-clock.patch'
 
 # The battery's properties a board's overlay gives it
 BATTERY_PROPS = ['charge-full-design-microamp-hours', 'ocv-capacity-table-0']
@@ -203,6 +214,13 @@ def check_panels():
             m = re.findall(r'^&backlight \{\n\tpwms = <&pwm1 0 (\d+) 0>;\n\};', f.read(), re.M)
         check(m == [str(PANEL_PERIOD[name])], 'panel-%s: %d ns' % (name, PANEL_PERIOD[name]))
         built(path)
+        panel = Overlay(path).by.get('internal_display')
+        lp = panel is not None and LP_CLOCK in panel.props
+        check(lp == (name in LP_PANELS), 'panel-%s: the clock lane %s' % (
+            name, 'in LP-11 for its init sequence' if name in LP_PANELS else 'as every other panel\'s'))
+        if name in LP_PANELS:
+            check((panel.texts('panel_description') or [])[:2] == LP_PANELS[name], 'panel-%s: its flags and mode' % name)
+    check('"%s"' % LP_CLOCK in read(LP_PATCH), 'the kernel patch reads %s' % LP_CLOCK)
 
 
 def check_overlay(bid, b):

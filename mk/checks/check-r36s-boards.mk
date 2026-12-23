@@ -15,7 +15,8 @@ CHECKS += check-r36s-boards
 #| `zy_board=`'s after the panel's and `zy_light=`'s after the board's (cards run through the boot
 #| scripts), a clone board never gets either, r36s-boot.txt names each commented out, and usbrole's
 #| facts name each rail; each panel's overlay runs
-#| the backlight at its stock tree's PWM period. Each overlay laid on the built genuine tree after each panel's is checked
+#| the backlight at its stock tree's PWM period, and the 1024x768 panel
+#| (the R46H's, the R45H's) alone asks for the DSI clock lane in LP-11 during its init sequence. Each overlay laid on the built genuine tree after each panel's is checked
 #| by the image build (post-image.sh) and `make r36s-kernel`. Host Python and dtc, no device
 
 # The genuine boards' own overlays and their wiring (plastron/scripts/r36s-board-check.py)

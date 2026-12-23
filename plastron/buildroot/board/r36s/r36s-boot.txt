@@ -78,7 +78,8 @@
 #zy_board=motor
 #
 # AN R46H? A landscape case with a 4.0 in screen and no FN key; its board
-# says HL-R46H-V20 (its screen 1024x768) or HL-R46H-V22 (640x480). It takes
+# says HL-R46H-V20 (its screen 1024x768) or HL-R46H-V22 (640x480, or the
+# V20's 1024x768: black with the V22's lines, take the V20's). It takes
 # three lines: on a V20 zy_panel=r46h and zy_board=r46h, on a V22
 # zy_panel=r46hv22 and zy_board=r46hv22, and on both zy_handheld=r46h (the
 # lines below, their # taken off). Its MENU is R3 (MENU > System > Hotkeys
