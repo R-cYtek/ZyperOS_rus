@@ -167,6 +167,7 @@
 #include "dslang.h"
 #include "corestate.h"
 #include "dsbios.h"
+#include "gbabios.h"
 #include "dsresume.h"
 #include "ui.h"
 #include "ds/mark.h"    /* badges, switch marks, the progress bar */
@@ -1085,6 +1086,61 @@ bool ds_bios_fresh(const system_cfg *s, const char *romfile, const char *st)
 	fprintf(stderr, "dsbios: %s: its auto state was made with %s, DSperate has %s here: "
 	        "starting it from its save\n", romfile, made == DSB_FREEBIOS ? "the free BIOS" : "other BIOS dumps",
 	        dumps ? "this card's dumps" : "the free BIOS");
+	return true;
+}
+
+/* mGBA's Use BIOS (mgba_use_bios) as the player has it for system `s`: its
+ * core options' value, or the core's own default, ON */
+const char *gba_use_bios(const system_cfg *s)
+{
+	int i, k = plat_coreopt_count(s->tag);
+
+	for (i = 0; i < k; i++) {
+		const char *kv = plat_coreopt(s->tag, i);
+
+		if (!strncmp(kv, GBB_USE_BIOS_KEY "=", sizeof GBB_USE_BIOS_KEY))
+			return kv + sizeof GBB_USE_BIOS_KEY;
+	}
+	return "ON";
+}
+
+/* A Game Boy Advance game's resume on mGBA, by the BIOS it was made with
+ * (src/gbabios.h): the Use BIOS the run needs for its auto state `st` in
+ * `use` ("ON" or "OFF"; "" when the player's own takes it), and true when
+ * no run on this card takes it, made with the official BIOS that Bios/ has
+ * not, so the game starts from its own save with the reason said */
+bool gba_bios_fresh(const system_cfg *s, const char *romfile, const char *st,
+                    char *use, size_t use_n)
+{
+	char dir[CFG_STR * 2];
+	uint32_t made, pc, file_sum = 0;
+	bool use_bios, file;
+
+	use[0] = '\0';
+	if (strcmp(s->core, "mgba") || !gbb_state_bios(st, &made, &pc)) return false;
+	snprintf(dir, sizeof dir, "%s/Bios", P_CARD);
+	use_bios = strcmp(gba_use_bios(s), "OFF") != 0;
+	file = gbb_card_bios(dir, &file_sum);
+	switch (gbb_resume(made, pc, use_bios, file, file_sum)) {
+	case GBB_AS_IS:
+		return false;
+	case GBB_FILE:
+		snprintf(use, use_n, "ON");
+		fprintf(stderr, "gbabios: %s: its auto state was made with Bios/" GBB_FILE_NAME
+		        " (%08X), Use BIOS is off: on for this resume\n", romfile, (unsigned)made);
+		return false;
+	case GBB_BUILTIN:
+		snprintf(use, use_n, "OFF");
+		fprintf(stderr, "gbabios: %s: its auto state was made without Bios/" GBB_FILE_NAME
+		        " (%08X, the CPU at %08X), this card's is %08X: mGBA's own BIOS for this resume\n",
+		        romfile, (unsigned)made, (unsigned)pc, (unsigned)file_sum);
+		return false;
+	case GBB_REFUSED:
+		break;
+	}
+	fprintf(stderr, "gbabios: %s: its auto state was made with the official BIOS (the CPU at %08X), "
+	        "%s: starting it from its save\n", romfile, (unsigned)pc,
+	        file ? "this card's Bios/" GBB_FILE_NAME " is another" : "Bios/ has none");
 	return true;
 }
 
@@ -3387,6 +3443,13 @@ static void on_game_tick(void)
 	tick_update_daily(true);
 	/* px2-open's status and quit, and an open that ends this game first */
 	if (g_ctl_app) ctl_poll(g_ctl_app, CTL_AT_GAME);
+	/* The resume its core refused (Diatom's REFUSED): kept now, before the
+	 * auto state this game writes as it ends goes over it */
+	{
+		char refused[1024];
+
+		if (plat_resident_refused(refused, sizeof refused)) keep_refused_resume(refused);
+	}
 	int rc;
 
 	/* MP4, bounded: read what has arrived, and send at most one PLAY when a

@@ -14,6 +14,7 @@
 #include "bgm.h"
 #include "biosfile.h"
 #include "gamefile.h"
+#include "gbabios.h"
 #include "ctl.h"
 #include "hkstore.h"
 #include "ctl_channel.h"
@@ -966,7 +967,7 @@ void launch(app *a)
  * Into the older copies of the states' folder, where Two Saves keeps the
  * one not picked (src/syncconfl.h): its root .stversions, which Syncthing
  * does not sync and keeps 30 days. */
-static void keep_refused_resume(const char *st)
+void keep_refused_resume(const char *st)
 {
 	char dir[1024], vdir[1200], bmp[600];
 	const char *slash = strrchr(st, '/'), *z = strstr(st, "/.zyperos/");
@@ -1025,6 +1026,10 @@ static void launch_on(app *a)
 	 * state was made with (ds_bios_fresh), with the device that made it */
 	bool core_fresh = false, bios_fresh = false;
 	char bios_from[64] = "";
+	/* A Game Boy Advance resume's Use BIOS (gba_bios_fresh): the BIOS mGBA
+	 * runs for it when that is not the player's own, as key=value for the
+	 * command line ("" for none) */
+	char gba_use[4] = "", gba_kv[sizeof GBB_USE_BIOS_KEY + 8] = "";
 	/* And by its battery save (save_fresh, src/resumesave.h): the folder
 	 * that save is in, as RUN's saves= names it */
 	bool save_fresh = false;
@@ -1343,6 +1348,11 @@ static void launch_on(app *a)
 	/* Nor one made with another BIOS than DSperate has here (src/dsbios.h):
 	 * the game from its own save, and where the resume was made said */
 	bios_fresh = !ds_fresh && !core_fresh && ds_bios_fresh(s, romfile, st);
+	/* Nor, for a Game Boy Advance game on mGBA, one made with the official
+	 * BIOS this card has not (src/gbabios.h); one made with another BIOS it
+	 * has goes on with that one */
+	if (!ds_fresh && !core_fresh && !bios_fresh)
+		bios_fresh = gba_bios_fresh(s, romfile, st, gba_use, sizeof gba_use);
 	if (bios_fresh) sync_state_from(a, a->sys_cursor, v->cursor, bios_from, sizeof bios_from);
 	/* Nor one made with another battery save than the card has now
 	 * (src/resumesave.h): one put in after it, the game from that save */
@@ -1358,6 +1368,16 @@ static void launch_on(app *a)
 			        "was made with: starting it from the save\n", romfile);
 	}
 	if (ds_fresh || core_fresh || bios_fresh || save_fresh) keep_refused_resume(st);
+	/* mGBA's Use BIOS on every start on it, after the system's options: the
+	 * one this resume was made with where it is not the player's, the
+	 * player's own otherwise. Diatom keeps an option from one game to the
+	 * next, so a resume's would stay on for the next start from the
+	 * beginning. Not for a start without the resume. */
+	if (save_fresh || g_ctl_fresh) gba_use[0] = '\0';
+	if (!strcmp(s->core, "mgba")) {
+		plat_resident_opt(GBB_USE_BIOS_KEY, gba_use[0] ? gba_use : gba_use_bios(s));
+		if (gba_use[0]) snprintf(gba_kv, sizeof gba_kv, "%s=%s", GBB_USE_BIOS_KEY, gba_use);
+	}
 	ds_had = ds_lang[0] && stat(st, &ds_before) == 0;
 	quick_bind(a, o, &v->list.items[v->cursor]);
 	/* The scratch, not the Auto card - see pause_preview_path. The card is
@@ -1849,6 +1869,11 @@ static void launch_on(app *a)
 			for (ci = 0; ci < plat_coreopt_count(s->tag) && n < (int)(sizeof argv / sizeof argv[0]) - 3; ci++) {
 				argv[n++] = (char *)"--core-option";
 				argv[n++] = (char *)plat_coreopt(s->tag, ci);
+			}
+			/* and a Game Boy Advance resume's BIOS, after them (gba_kv) */
+			if (gba_kv[0] && n < (int)(sizeof argv / sizeof argv[0]) - 3) {
+				argv[n++] = (char *)"--core-option";
+				argv[n++] = gba_kv;
 			}
 		}
 		argv[n] = NULL;

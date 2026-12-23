@@ -80,6 +80,9 @@ static void dclose(void)
 static char d_run_keys[1536];
 static char d_map[256];          /* plat_resident_map, for the next RUN */
 static char d_opt[128];         /* plat_resident_opt, "key\tvalue=..." */
+/* The state a game was to go on from that its core refused (Diatom's
+ * REFUSED, plat_resident_refused): taken by dline from wherever it comes */
+static char d_refused[1024];
 static bool d_stylus, d_swap;
 /* The game's core asked for the motor, as its last PAUSED said (rumble=1):
  * the in-game Controls tab's Rumble row. Off at every RUN. */
@@ -107,16 +110,36 @@ static bool dsend(const char *fmt, ...)
 	return true;
 }
 
+/* Diatom's REFUSED, first in the buffer: kept in d_refused and taken out.
+ * Said once, as a game starts, before or after its RUNNING by the core, so
+ * no wait that reads lines has to know it: dline and dpeek never give it. */
+static bool d_refused_take(void)
+{
+	char *nl = memchr(dbuf, '\n', dused);
+	size_t len;
+
+	if (!nl || dused < 13 || strncmp(dbuf, "REFUSED\tpath=", 13)) return false;
+	len = (size_t)(nl - dbuf) - 13;
+	if (len >= sizeof d_refused) len = sizeof d_refused - 1;
+	memcpy(d_refused, dbuf + 13, len);
+	d_refused[len] = '\0';
+	memmove(dbuf, nl + 1, dused - (size_t)(nl - dbuf) - 1);
+	dused -= (size_t)(nl - dbuf) + 1;
+	return true;
+}
+
 /* One line, or NULL after timeout_ms with nothing complete. -1 blocks. */
 static char *dline(int timeout_ms)
 {
 	static char out[2048];
 
 	for (;;) {
-		char *nl = memchr(dbuf, '\n', dused);
 		struct pollfd p = { dsock, POLLIN, 0 };
 		ssize_t n;
+		char *nl;
 
+		while (d_refused_take()) { }
+		nl = memchr(dbuf, '\n', dused);
 		if (nl) {
 			size_t len = (size_t)(nl - dbuf);
 			if (len >= sizeof out) len = sizeof out - 1;
@@ -142,6 +165,7 @@ static const char *dpeek(int timeout_ms)
 		struct pollfd p = { dsock, POLLIN, 0 };
 		ssize_t n;
 
+		while (d_refused_take()) { }
 		if (memchr(dbuf, '\n', dused)) return dbuf;
 		if (dsock < 0) return NULL;
 		if (poll(&p, 1, timeout_ms) <= 0) return NULL;
@@ -1046,6 +1070,14 @@ void plat_resident_opt(const char *key, const char *value)
 		snprintf(d_opt, sizeof d_opt, "%s\tvalue=%s", key, value);
 	else
 		d_opt[0] = '\0';
+}
+
+bool plat_resident_refused(char *out, size_t n)
+{
+	if (!d_refused[0]) return false;
+	snprintf(out, n, "%s", d_refused);
+	d_refused[0] = '\0';
+	return true;
 }
 
 bool plat_resident_rumble_asked(void) { return d_rumble_asked; }

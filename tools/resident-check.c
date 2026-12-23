@@ -148,8 +148,10 @@ static void heard_hotkey(const char *key, const char *path)
 
 /* What it says to the Nth command line it reads, after READY */
 static const char *const ANSWERS[] = {
-	/* SETPLAYER2 on=1: a picture first, then the answer */
-	"PREVIEW\tpath=/tmp/resident-check.png\nPLAYER2\ton=1\tbuttons=0x01FD\tplayers=2\n",
+	/* SETPLAYER2 on=1: a picture first, a state the core refused (REFUSED,
+	 * as a game starts), then the answer */
+	"PREVIEW\tpath=/tmp/resident-check.png\nREFUSED\tpath=/tmp/Game One.auto.state\n"
+	"PLAYER2\ton=1\tbuttons=0x01FD\tplayers=2\n",
 	/* SETPLAYER2 on=1 again: the game ended first */
 	"EXIT\treason=user\n",
 	/* the third: nothing at all */
@@ -157,7 +159,7 @@ static const char *const ANSWERS[] = {
 	/* SETSTICK from the Controls tab: its answer; then RESUME, and R2 turns
 	 * the d-pad back in the game before MENU pauses it again */
 	"STICK\ton=1\n",
-	"STICK\ton=0\nPAUSED\n",
+	"STICK\ton=0\nREFUSED\tpath=/tmp/Game Two.auto.state\nPAUSED\n",
 	/* SETSTICK again, its answer taken by a paused reader on its way to the
 	 * line it waits for, said after it; then RESUME and R2's turn */
 	"STICK\ton=0\nNOPE\tthere\n",
@@ -420,6 +422,9 @@ int main(void)
 	      !strcmp(out, "PLAYER2\ton=1\tbuttons=0x01FD\tplayers=2"), "the answer is the line asked for");
 	CHECK(!strcmp(plat_resident_last_preview(), "/tmp/resident-check.png"),
 	      "and the picture on the way is noted, as the other readers note it");
+	CHECK(plat_resident_refused(out, sizeof out) && !strcmp(out, "/tmp/Game One.auto.state"),
+	      "and a resume the core refused, on the way, is kept for the launcher");
+	CHECK(!plat_resident_refused(out, sizeof out), "  ...given once");
 
 	printf("a game that ended before the answer:\n");
 	CHECK(plat_resident_line("SETPLAYER2\ton=1\tbuttons=0x01FD\tplayers=2"), "the line goes");
@@ -445,6 +450,8 @@ int main(void)
 	CHECK(plat_resident_wait() == RES_PAUSED, "the game is paused again");
 	CHECK(stick_calls == 1 && !stick_last,
 	      "the answer reached no callback (no pop-up); R2's turn back did");
+	CHECK(plat_resident_refused(out, sizeof out) && !strcmp(out, "/tmp/Game Two.auto.state"),
+	      "a REFUSED in the game is kept by the wait loop too, never taken as a line");
 	CHECK(plat_resident_set_stick("toggle"), "SETSTICK again");
 	/* Its answer before the line waited for, so the reader has read past it
 	 * when it returns: a wait of 200 ms for a line never sent left it
