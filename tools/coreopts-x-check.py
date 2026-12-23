@@ -567,9 +567,10 @@ def run(desk, tmp, device):
                 os.kill(int(pid), signal.SIGTERM)
         llog.close()
         dlog.close()
+        # Each program removes its own socket as it ends, and the Diatom just
+        # told to end may do it at any moment here
         for f in (sock, dsock):
-            if f.exists():
-                f.unlink()
+            f.unlink(missing_ok=True)
         shutil.rmtree(ctl, ignore_errors=True)
 
 
