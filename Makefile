@@ -3972,6 +3972,18 @@ build-native/seekstep-check: tools/seekstep-check.c src/seekstep.c src/seekstep.
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/seekstep-check.c src/seekstep.c
 
+# A video's place as the queue moves (src/vidplace.h, DESIGN.md 11.14): the
+# rules against rows in memory, then the real launcher in desk mode's dummy
+# window against a stand-in daemon.
+check-vidplace: build-native/vidplace-check native
+	@./build-native/vidplace-check
+	@python3 tools/vidplace-walk.py
+
+build-native/vidplace-check: tools/vidplace-check.c src/vidplace.c src/vidplace.h src/library.h FORCE
+	@mkdir -p build-native
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
+	      -o $@ tools/vidplace-check.c src/vidplace.c -lm
+
 # MP4's Player Looks' motion (src/mp4look.h): bars up at once and down on
 # follow's tau at any frame rate, caps held for peak-hold and down with
 # gravity, every bar at rest after, the bands over a look's bars.
