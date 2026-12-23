@@ -878,7 +878,7 @@ behind it.
 | **Download** | first, so **A**, **A** from MENU gets everything: every kind that is in it, the servers at the same time. Its value says how much and how long (`186 MB · about 12 min`), `Nothing to fetch`, `Needs Wi-Fi`, or how far a download has got (`Downloading · 41%`); over the keys, what it adds and what the card has (`186 MB to fetch · 11.2 GB free`), in red when the card would keep less than 200 MB, and then **A** says `Not enough room on the card` |
 | **Covers**, **Videos**, **Names and Details**, **Achievements**, **Cheats** | each kind with its mark and what is still missing (`41 missing`, `63 to fetch`, `199 to look up`, `150 to download`, `640 to check`), `Complete`, `Ready offline`, `Off` or `Link your account`. **LEFT** and **RIGHT** take a kind in or out of **Download**, and its size and time change at once. Over the keys, where it comes from and its room on the card. **A** opens the kind's own page, below |
 | **Music** | on a card with music, the last row, one down from Cheats (the rows scroll): album covers and lyrics for the songs in MP4. **Download** gets them with everything else; **Left/Right** turns that off. Its value says how many albums and songs there are to look up. **A** opens **Album Art** and **Get Lyrics** to run one by itself (see MP4) |
-| **Y** Systems | a table: a row per system, a column per kind. A cell says what is missing, a tick when nothing is, or a dash when it is off for that system. **A** switches the cell, **X** deletes its videos or achievement sets (after a question), **Y** opens the system's games |
+| **Y** Systems | a table: a row per system, a column per kind. A cell says what is missing, a tick when nothing is, or a dash when it is off for that system. **A** switches the cell, **X** opens More, where **Delete** deletes its videos or achievement sets (after a question), **Y** opens the system's games |
 | **START** Settings | **SteamGridDB**'s key; **Video Snaps**; **Names and Details** (`On` or `Off`, the same as its row); and **On the Card**, each kind's room, where **A** deletes every video snap or every achievement set, after a question. The ScreenScraper and RetroAchievements accounts are rows of **MENU > Connections** |
 
 Every kind is in **Download** to start, but each system's videos stay off
@@ -2846,7 +2846,7 @@ sound.
 | **Left/Right** | back or ahead ten seconds; held, a minute a step after a second and five minutes after three |
 | **Y** | a favorite, for a song; the speed for a book, 1x to 2x and 0.75x, kept for each book |
 | **Up** | Lyrics, for a song: its words, the line that is sung in the middle when they have times. Down, B or SELECT go back |
-| **Down** | Up Next, for a song: the songs that will play. A plays one now, X takes one out, and Up on the first row, B or SELECT go back |
+| **Down** | Up Next, for a song: the songs that will play. A plays one now, X opens its More, where **Remove from Up Next** takes it out, and Up on the first row, B or SELECT go back |
 | **X** | More, for a song: Add to Playlist, Favorite, Go to Artist, Go to Album and Mode. On a book or a video, the lock |
 | **B** | the page it was opened from |
 | **MENU** | MP4's menu |

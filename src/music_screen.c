@@ -645,7 +645,7 @@ static int song_at(const ms_lib *m, const char *path)
 
 static mp4_exit artist_page(app *a, int artist);
 
-typedef enum { MORE_NEXT, MORE_ADD, MORE_ADDTO, MORE_FAV, MORE_UNLIST, MORE_UP, MORE_DOWN, MORE_ARTIST, MORE_ALBUM,
+typedef enum { MORE_UNQUEUE, MORE_NEXT, MORE_ADD, MORE_ADDTO, MORE_FAV, MORE_UNLIST, MORE_UP, MORE_DOWN, MORE_ARTIST, MORE_ALBUM,
                MORE_MODE, MORE_SLEEP, MORE_IDS } more_id;
 
 /* A song moved in its playlist by its More (Move Up, Move Down): how many
@@ -663,6 +663,7 @@ typedef struct {
 	void      *under_ctx;
 	char       path[LIB_PATH], title[160];
 	const char *in_list;      /* the playlist whose page this is, or NULL */
+	int        queue_at;      /* on Up Next: the song's place in what plays; else under 0 */
 	more_id    id[MORE_IDS];
 	int        n, picked;
 	menu_style st;
@@ -671,6 +672,7 @@ typedef struct {
 static int more_build(void *ctx, menu_row *rows, int max, const char **heading)
 {
 	static const str_id NAME[MORE_IDS] = {
+		S_MP4_MORE_UNQUEUE,
 		S_MP4_MORE_NEXT, S_MP4_MORE_ADD, S_MP4_MORE_ADDTO, S_MP4_MORE_FAV, S_MP4_MORE_UNLIST, S_MP4_MORE_UP,
 		S_MP4_MORE_DOWN, S_MP4_MORE_ARTIST, S_MP4_MORE_ALBUM, S_MP4_HINT_MODE, S_MP4_SLEEP,
 	};
@@ -710,11 +712,14 @@ static bool more_fill(more_ctx *c, const ms_lib *m, const char *path, bool now)
 {
 	const int song = song_at(m, path);
 
-	if (!path || !path[0] || (song < 0 && !now) || strlen(path) >= sizeof c->path) return false;
+	if (!path || !path[0] || (song < 0 && !now && c->queue_at < 0) || strlen(path) >= sizeof c->path) return false;
 	snprintf(c->path, sizeof c->path, "%s", path);
+	/* On Up Next, a song that waits: out of the list first, the row the
+	 * page is for. It is in the list already, so no Add to Up Next */
+	if (c->queue_at >= 0) c->id[c->n++] = MORE_UNQUEUE;
 	if (song >= 0) {
 		snprintf(c->title, sizeof c->title, "%s", m->songs[song].title);
-		if (!now) { c->id[c->n++] = MORE_NEXT; c->id[c->n++] = MORE_ADD; }
+		if (!now) { c->id[c->n++] = MORE_NEXT; if (c->queue_at < 0) c->id[c->n++] = MORE_ADD; }
 		c->id[c->n++] = MORE_ADDTO;
 		c->id[c->n++] = MORE_FAV;
 		/* On a playlist's own page; the favorites' is Remove Favorite, above */
@@ -732,9 +737,11 @@ static bool more_fill(more_ctx *c, const ms_lib *m, const char *path, bool now)
 		if (artist_of_song(m, song) >= 0) c->id[c->n++] = MORE_ARTIST;
 		c->id[c->n++] = MORE_ALBUM;
 	} else {
-		/* The song that plays is from outside the library (Menu Music's):
-		 * how it plays, and nothing of a library's song */
-		snprintf(c->title, sizeof c->title, "%s", mp4c_now()->title);
+		/* The song is from outside the library (Menu Music's): how it
+		 * plays, and nothing of a library's song. One that waits has
+		 * its file's name, as Up Next's row has */
+		if (now) snprintf(c->title, sizeof c->title, "%s", mp4c_now()->title);
+		else ml_track_name(path, c->title, sizeof c->title);
 	}
 	if (now) c->id[c->n++] = MORE_MODE;
 	if (now) c->id[c->n++] = MORE_SLEEP;
@@ -814,10 +821,10 @@ static mp4_exit add_to_playlist(app *a, more_ctx *c)
 	return MP4_BACK;
 }
 
-static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list, void (*under)(app *, void *),
-                         void *under_ctx)
+static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list, int queue_at,
+                         void (*under)(app *, void *), void *under_ctx)
 {
-	more_ctx c = { .under = under, .under_ctx = under_ctx, .picked = -1, .in_list = in_list };
+	more_ctx c = { .under = under, .under_ctx = under_ctx, .picked = -1, .in_list = in_list, .queue_at = queue_at };
 	const ms_lib *m = music();
 	const unsigned gen = g_mp4_gen;
 	int song;
@@ -833,6 +840,17 @@ static mp4_exit more_run(app *a, const char *path, bool now, const char *in_list
 	 * gone; the pages under it are told */
 	if (gen != g_mp4_gen) return MP4_REBUILT;
 	if (c.picked < 0) return MP4_BACK;
+	if (c.id[c.picked] == MORE_UNQUEUE) {
+		/* Still the same song at that place: the list moved on by itself
+		 * while the panel was up, and its places with it */
+		const char *at = mp4c_track(c.queue_at);
+
+		if (at && !strcmp(at, c.path) && c.queue_at > mp4c_now()->index && mp4c_queue_remove(c.queue_at)) {
+			mp4_queue_edited();
+			say(UI_GLYPH_LIST, T(S_MP4_SAID_REMOVED));
+		}
+		return MP4_BACK;
+	}
 	/* The song found again by its path: the index may have been read again */
 	m = music();
 	if ((song = song_at(m, c.path)) < 0) return MP4_BACK;
@@ -892,7 +910,7 @@ static bool more_on_page(app *a, mpage *p, const char *path, const char *in_list
 	mp4_exit got;
 
 	g_more_moved = 0;
-	got = more_run(a, path, false, in_list, page_under, p);
+	got = more_run(a, path, false, in_list, -1, page_under, p);
 	/* The cursor with the song that moved */
 	if (g_more_moved && p->cursor + g_more_moved >= 0) p->cursor += g_more_moved;
 	g_more_moved = 0;
@@ -901,7 +919,7 @@ static bool more_on_page(app *a, mpage *p, const char *path, const char *in_list
 
 mp4_exit music_more_now(app *a, void (*under)(app *a, void *ctx), void *ctx)
 {
-	return more_run(a, mp4c_track(mp4c_now()->index), true, NULL, under, ctx);
+	return more_run(a, mp4c_track(mp4c_now()->index), true, NULL, -1, under, ctx);
 }
 
 /* ---- an album, or any list of songs --------------------------------------------- */
@@ -1769,7 +1787,7 @@ static int queue_hints(mpage *p, key_hint *h)
 
 	h[n++] = (key_hint){ "A", T(p->cursor == 0 && mp4c_now()->state == MU_PLAYING ? S_MP4_HINT_PAUSE : S_MP4_HINT_PLAY) };
 	h[n++] = (key_hint){ "B", T(S_CONTROLS_BACK) };
-	if (p->cursor > 0) h[n++] = (key_hint){ "X", T(S_MP4_HINT_REMOVE) };
+	h[n++] = (key_hint){ "X", T(S_MP4_HINT_MORE) };
 	return n;
 }
 
@@ -1783,14 +1801,13 @@ static bool queue_accept(app *a, mpage *p, mp4_exit *how)
 	return false;
 }
 
+/* X on Up Next: the song's More, as on every list of songs. The song that
+ * plays has Now Playing's; one that waits has Remove from Up Next first. */
 static bool queue_x(app *a, mpage *p, mp4_exit *how)
 {
-	(void)a; (void)how;
-	if (p->cursor > 0 && mp4c_queue_remove(mp4c_now()->index + p->cursor)) {
-		mp4_queue_edited();
-		say(UI_GLYPH_LIST, T(S_MP4_SAID_REMOVED));
-	}
-	return false;
+	const int at = mp4c_now()->index + p->cursor;
+
+	return after(a, more_run(a, mp4c_track(at), p->cursor == 0, NULL, p->cursor > 0 ? at : -1, page_under, p), how);
 }
 
 mp4_exit music_up_next(app *a)
@@ -2604,7 +2621,7 @@ static void shot_playing(muq_mode mode)
 static void more_shot(app *a, int kind, int turn)
 {
 	const ms_lib *m = music();
-	more_ctx c = { .picked = -1, .in_list = kind == 2 ? "Road Trip" : NULL };
+	more_ctx c = { .picked = -1, .in_list = kind == 2 ? "Road Trip" : NULL, .queue_at = kind == 3 ? 1 : -1 };
 	menu_row rows[MORE_IDS];
 	const char *heading = "";
 	const char *path = kind == 1 ? mp4c_track(mp4c_now()->index) : m && m->nsongs ? g_mp4.tracks[m->songs[m->order[0]].track].path : NULL;

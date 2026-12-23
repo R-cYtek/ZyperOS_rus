@@ -8475,8 +8475,9 @@ under the kind's mark: the count missing in **text**, a tick in
 Details · 30 to look up`). Up and Down go round, Left and Right stop at the
 ends. A switches the cell (covers `scraper.covers.<folder>`, videos
 `snaps.get.<folder>`, names `dl.names.<folder>` - the covers switch until
-set apart -, achievements `dl.off.ach.<folder>`); X deletes the system's
-videos or achievement sets after a question; Y opens its games.
+set apart -, achievements `dl.off.ach.<folder>`); X on a cell whose files
+can go opens its More, the system's name over one row, Delete with what it
+frees, and the question comes after it; Y opens its games.
 
 **A system's games** (Y on a row): the system's name, `96 games`, a list of
 its games with a mark per kind at its right - lit (on the card), dim
@@ -13481,7 +13482,9 @@ and down lit and "Lyrics · Up Next". From Lyrics, Down, B or SELECT go back
 to the tape; from Up Next, Up on its first row, B or SELECT go back to the
 tape. The tape's style, which Up and Down stepped, is MENU's Tape Style row
 alone. In Up Next A plays the focused song now, the list going on from it,
-and X takes it out ("Removed from Up Next"); on the song that plays A pauses
+and X opens the song's More, as on every list of songs: on a song that waits
+its first row is Remove from Up Next ("Removed from Up Next"), and it has no
+Add to Up Next; on the song that plays it is Now Playing's More, and A pauses
 and plays. A book and a video have neither page, and keep X as the lock.
 
 **Lyrics** (`music_lyrics`, `src/lyrics.h`): the song and who it is by on

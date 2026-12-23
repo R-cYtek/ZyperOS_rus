@@ -222,6 +222,15 @@ def run(desk, tmp, card):
             check(ok, 'Down on Now Playing opens Up Next')
             keep('up-next')
             if ok:
+                # X on a song that waits: its More, Remove from Up Next its first row
+                key('down')
+                key('x')
+                ok = waited(lambda: drawn('Remove from Up Next'), 'X on Up Next: the song\'s More')
+            if ok:
+                key('a')
+                ok = waited(lambda: drawn('Removed from Up Next'), 'A on its first row: said so')
+            check(ok, 'X on Up Next opens the song\'s More, and Remove from Up Next takes it out')
+            if ok:
                 key('select')      # Up Next closes, back to the tape
                 key('select')      # Now Playing closes, back to the album's page
                 ok = waited(foot_of('album'), 'SELECT twice: the album\'s page, MP4 still open')
