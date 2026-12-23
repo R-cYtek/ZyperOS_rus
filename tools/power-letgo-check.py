@@ -12,7 +12,9 @@ game and is not forgotten, so its let-go has to reach it all the same.
   off. On an R36S that press did nothing, and the one after it worked.
 - Hold: POWER goes down, MENU opens under it, and POWER is let go before its
   second: nothing turns the handheld off (it did, a second after the press),
-  and POWER held after that does.
+  and POWER held after that does. The hold's clock stands still from the press
+  to the let-go (tools/desk power-clock), so the let-go is before its second
+  on a busy computer too, and then goes on: a hold still under way would end.
 
 Every wait is for an event (a log line, a string drawn, the desk's state),
 never a time. --binary runs another launcher, to show this check fails on one
@@ -73,12 +75,16 @@ def let_go_under_menu(binary, desk, tmp):
     try:
         if not pl.home(L):
             return
+        L.ask('power-clock 0')
         L.ask('press power')
         L.key('menu')
         if not L.waited(lambda: PILL in L.log() and L.state().get('screen') not in (None, 'systems'),
                         'POWER down, then MENU: its menu open'):
             return
         L.ask('release power')
+        if not L.waited(lambda: L.state() and not L.held('power'), 'POWER let go under the menu'):
+            return
+        L.ask('power-clock 1')
         # The one or the other: let go in time, or taken for held to its end
         short = L.waited(lambda: SHORT in L.log() or OFF in L.log(), 'the hold over') and SHORT in L.log()
         check(short and OFF not in L.log(), 'let go before its second: the pill goes and nothing turns off')
