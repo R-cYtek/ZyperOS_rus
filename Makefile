@@ -339,6 +339,15 @@ check-simulator:
 check-qemu-image:
 	@sh tools/qemu-image-check.sh
 
+# A QEMU image's home on its screen (tools/qemu-screen-check.sh): IMAGE's
+# VM started with no window, the display on, no frame of the launcher's
+# refused, a picture of the home. Not one of make check's: it needs an image
+# (tools/qemu-run.sh fetch's, or one built) and boots it; tools/release.sh
+# runs it on the image it built.
+.PHONY: check-qemu-screen
+check-qemu-screen:
+	@sh tools/qemu-screen-check.sh $(or $(IMAGE),$(error IMAGE=<folder with Image, sdcard.img and u-boot.bin>))
+
 # px2sim's choice of the keyboard it takes (plastron/.../px2sim/src/kbdsel.h):
 # QEMU's, never a program's uinput one (gptokeyb's Fake Keyboard). Host
 # compiler only, no VM.
