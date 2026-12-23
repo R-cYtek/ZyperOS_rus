@@ -12,6 +12,11 @@ ZYPER_MESHNET_SITE = $(call github,NordSecurity,libtelio,v$(ZYPER_MESHNET_VERSIO
 ZYPER_MESHNET_LICENSE = GPL-3.0-only
 ZYPER_MESHNET_LICENSE_FILES = LICENSE
 ZYPER_MESHNET_SUBDIR = meshnet/program
+# llt-proto, one of libtelio's crates, builds from a file two folders above its
+# own, and what is vendored of a crate is its own folder only. At the commit
+# meshnet/program/Cargo.lock names.
+ZYPER_MESHNET_LLT_PROTO = 4a9e79beebee837a7873636a164c88cf0971a4df
+ZYPER_MESHNET_EXTRA_DOWNLOADS = https://raw.githubusercontent.com/NordSecurity/llt-proto/$(ZYPER_MESHNET_LLT_PROTO)/ens/ens.proto
 # protoc, for the messages Meshnet's devices send each other (telio-proto)
 ZYPER_MESHNET_DEPENDENCIES = host-protobuf
 
@@ -20,6 +25,7 @@ define ZYPER_MESHNET_ADD_PROGRAM
 	mkdir -p $(@D)/$(ZYPER_MESHNET_SUBDIR)
 	cp $(addprefix $(ZYPER_MESHNET_SRC)/,main.rs proto.rs run.rs session.rs store.rs api.rs tunnel.rs) \
 		$(@D)/meshnet/
+	$(INSTALL) -D -m 0644 $(ZYPER_MESHNET_DL_DIR)/ens.proto $(@D)/ens/ens.proto
 	cp $(addprefix $(ZYPER_MESHNET_SRC)/program/,Cargo.toml Cargo.lock) \
 		$(@D)/$(ZYPER_MESHNET_SUBDIR)/
 endef

@@ -12,6 +12,10 @@ Buildroot, the board's defconfig or the last of its patches to name it. A
 module will do only where Buildroot builds the kernel and installs its
 modules: the launcher loads it (src/meshd.c).
 
+And each program's source has its sum in the package's .hash file, which
+Buildroot only warns about when there is none; the file the package takes
+from llt-proto is of the commit meshnet/program/Cargo.lock builds with.
+
     python3 tools/mesh-image-check.py       (make check-mesh)"""
 import re
 import sys
@@ -47,8 +51,27 @@ def tun(image, text):
     return ("n" if word == "m" else word), own[0] if own else linux / "patches"
 
 
+def sums():
+    """What is wrong with the programs' own sources"""
+    bad = []
+    for mk in sorted(BR.glob("package/zyper-*/zyper-*.mk")):
+        text = mk.read_text(encoding="utf-8")
+        version = re.search(r"^ZYPER_\w+_VERSION = (\S+)$", text, re.M).group(1)
+        hashes = mk.with_suffix(".hash")
+        have = hashes.read_text(encoding="utf-8") if hashes.is_file() else ""
+        for name in [rf"{mk.stem}-{re.escape(version)}-\w+\.tar\.gz"] + \
+                [re.escape(u.rsplit("/", 1)[1]) for u in re.findall(r"_EXTRA_DOWNLOADS = (\S+)$", text, re.M)]:
+            if not re.search(rf"^sha256  [0-9a-f]{{64}}  {name}$", have, re.M):
+                bad.append(f"{hashes.relative_to(BR)} has no sum for {name}: the source is taken as it comes")
+        pin = re.search(r"^ZYPER_MESHNET_LLT_PROTO = (\S+)$", text, re.M)
+        lock = BR.parent.parent / "meshnet/program/Cargo.lock"
+        if pin and f"llt-proto.git?tag=v1.0.0#{pin.group(1)}\"" not in lock.read_text(encoding="utf-8"):
+            bad.append(f"{mk.relative_to(BR)} takes ens.proto of another llt-proto than {lock.name} names")
+    return bad
+
+
 def main():
-    bad, held = [], []
+    bad, held = sums(), []
     for image, dev, files in released_images():
         if not has_network(dev):
             continue
