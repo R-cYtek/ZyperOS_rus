@@ -287,7 +287,7 @@ const board = {
           + (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE close_ask IS NOT NULL AND +status IN ('accepted', 'progress')").first()).n;
       }
       // and a maintainer's own session drafts
-      if (person && person.roles.has("maint")) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
+      if (person && person.roles.has("maint") && !STAMP.test(url.pathname)) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
       // and the owner's tips to check
       if (tips.isOwner(person, env)) waiting += await tips.tipsWaiting(env);
       // A signed-in person reads the Board in their own language on every

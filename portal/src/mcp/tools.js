@@ -1,6 +1,6 @@
 // The Board's tools for coding tools. Reads see what the person sees on the
 // website; writes go through the website's own handlers (src/mcp/writes.js).
-import { listRequests, requestById } from "../db.js";
+import { listRequests, requestById, mostVoted } from "../db.js";
 import { canSee, handhelds, TEST_VERSION } from "../requests.js";
 import { readsLogs, logLinks } from "../media.js";
 import { planVersion } from "../plans.js";
@@ -133,7 +133,7 @@ const READS = [
       const v = planVersion(args.version);
       if (!v) return { error: "Not a version. Type it as 1.1.3." };
       const shown = person ? "('new', 'accepted', 'progress', 'ready', 'released')" : "('accepted', 'progress', 'ready', 'released')";
-      const rows = (await env.DB.prepare(`SELECT r.*, r.votes_n AS votes FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC LIMIT 200`).bind(v, v).all()).results;
+      const rows = (await env.DB.prepare(`SELECT r.*, r.votes_n AS votes FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND +r.status IN ${shown}`).bind(v, v).all()).results.sort(mostVoted).slice(0, 200);
       return { version: v, items: rows.map(r => item(env, r)), done: rows.filter(r => r.status === "released").length };
     } },
   { name: "test_run", title: "An rc's tests", scope: "read",

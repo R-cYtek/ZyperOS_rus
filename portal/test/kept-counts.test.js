@@ -158,7 +158,7 @@ describe("the two counts of changes", () => {
     expect(await moved(() => run("UPDATE mcp_drafts SET status = 'done'"))).toEqual([0, 1]);
     expect(await moved(() => run("DELETE FROM mcp_drafts"))).toEqual([0, 1]);
     // Every other column of an item is on some page
-    const cols = (await all("SELECT name FROM pragma_table_info('requests')")).map(c => c.name), quiet = ["id", "vector_at", "review_told_at", "asked_reminded", "crash", "taken_down_from", "area", "lang", "urgent", "votes_n", "step_at"];
+    const cols = (await all("SELECT name FROM pragma_table_info('requests')")).map(c => c.name), quiet = ["id", "vector_at", "review_told_at", "asked_reminded", "crash", "taken_down_from", "area", "lang", "urgent", "votes_n", "step_at", "comments_n", "looking_n", "fixed"];
     for (const col of cols.filter(c => !quiet.includes(c))) expect(await moved(() => run(`UPDATE requests SET ${col} = ${col} WHERE id = ?`, id)), `${col}: say in migrations who reads it (changes_requests_update)`).toEqual([1, 0]);
   });
   it("a visitor's page stays kept while a session writes drafts", async () => {
@@ -182,6 +182,69 @@ describe("the versions with something planned", () => {
     expect(a, m.top()).toBeLessThanOrEqual(35); expect(b).toBeLessThanOrEqual(35);
     await run("UPDATE requests SET planned_for = NULL");
     expect(await plannedVersions(env.DB)).toEqual([]);
+  });
+});
+
+describe("what the list shows beside an item", () => {
+  // Each number against the same thing counted from the tables, for every item
+  const agree = async (what, id, want) => {
+    const rows = await all(`SELECT r.id, r.comments_n, r.looking_n, r.fixed, (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS c,
+      (SELECT COUNT(*) FROM interest i JOIN people pe ON pe.id = i.person_id WHERE i.request_id = r.id AND pe.blocked = 0 AND pe.deleted_at IS NULL) AS l,
+      (EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS f FROM requests r`);
+    for (const r of rows) expect([r.comments_n, r.looking_n, r.fixed], `${what}: #${r.id}`).toEqual([r.c, r.l, r.f]);
+    const r = rows.find(x => x.id === id); expect([r.comments_n, r.looking_n, r.fixed], what).toEqual(want);
+  };
+  it("is right after each write that can change it", async () => {
+    const [maint] = await signedIn("tarik", { github: "tarikbc", maint: true }), [ana, a] = await signedIn("ana", { github: "ana" }), id = await request({ status: "accepted", title: "One" }), two = await request({ status: "accepted", title: "Two" });
+    const post = (path, cookie, form = {}) => call(path, { method: "POST", cookie, form });
+    await agree("none", id, [0, 0, 0]);
+    await post(`/board/${id}/comment`, ana, { body: "I have this too" }); await agree("a comment", id, [1, 0, 0]);
+    const cid = (await all("SELECT id FROM comments"))[0].id;
+    await run("UPDATE comments SET hidden = 1 WHERE id = ?", cid); await agree("hidden", id, [0, 0, 0]);
+    await run("UPDATE comments SET hidden = 0 WHERE id = ?", cid); await agree("shown again", id, [1, 0, 0]);
+    await run("UPDATE comments SET request_id = ? WHERE id = ?", two, cid); await agree("moved, from", id, [0, 0, 0]); await agree("moved, to", two, [1, 0, 0]);
+    await run("DELETE FROM comments"); await agree("gone", two, [0, 0, 0]);
+    await post(`/board/${id}/interest`, ana); await agree("interested", id, [0, 1, 0]);
+    await run("UPDATE people SET blocked = 1 WHERE id = ?", a); await agree("blocked", id, [0, 0, 0]);
+    await run("UPDATE people SET blocked = 0 WHERE id = ?", a); await agree("and back", id, [0, 1, 0]);
+    const twin = await person("ana again"); await run("INSERT INTO interest (request_id, person_id, created_at) VALUES (?, ?, 1), (?, ?, 1)", id, twin, two, twin); await agree("another account", id, [0, 2, 0]);
+    await mergePeople(env.DB, a, twin); await agree("is ana's", id, [0, 1, 0]); await agree("the other item too", two, [0, 1, 0]);
+    await post(`/board/${id}/interest`, ana); await agree("not any more", id, [0, 0, 0]);
+    await run("INSERT INTO prs (number, request_id, rel, state) VALUES (1, ?, 'part', 'merged')", id); await agree("a part, merged", id, [0, 0, 0]);
+    await run("INSERT INTO prs (number, request_id, rel, state) VALUES (2, ?, 'fixes', 'open'), (3, ?, 'fixes', 'merged')", id, id); await agree("one of two fixes", id, [0, 0, 0]);
+    await run("UPDATE prs SET state = 'merged' WHERE number = 2"); await agree("both", id, [0, 0, 1]);
+    await run("UPDATE prs SET rel = 'part' WHERE number = 2"); await run("DELETE FROM prs WHERE number = 3"); await agree("no fix left", id, [0, 0, 0]);
+    expect((await call(`/board/${id}`, { cookie: maint })).status).toBe(200);
+  });
+  it("the list and a version give what they gave, in the same order", async () => {
+    await bigBoard();
+    await run("UPDATE requests SET person_id = NULL, origin_provider = 'discord', origin_name = 'someone' WHERE id % 10 = 0"); await run("UPDATE requests SET person_id = NULL, origin_provider = 'tracker', origin_name = 'x' WHERE id % 10 = 1");
+    const viewer = 2, sql = (where, order) => all(`SELECT r.id, ${VOTES} AS votes, (EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged,
+      COALESCE((SELECT name FROM people WHERE id = r.person_id), CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author, EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ${viewer}) AS voted,
+      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments FROM requests r WHERE ${where} ORDER BY ${order} LIMIT 200`);
+    const cut = rows => rows.map(({ id, votes, merged, author, voted, comments }) => ({ id, votes, merged, author, voted, comments }));
+    const open = "r.status IN ('accepted', 'progress', 'ready')", top = "(r.status = 'progress' AND NOT merged) DESC, (r.status = 'progress') DESC, votes DESC, r.id DESC";
+    expect(cut(await listRequests(env.DB, { viewerId: viewer }))).toEqual(await sql(open, top));
+    expect(cut(await listRequests(env.DB, { viewerId: viewer, sort: "newest" }))).toEqual(await sql(open, "r.id DESC"));
+    expect(cut(await listRequests(env.DB, { viewerId: viewer, tab: "released" }))).toEqual(await sql("r.status = 'released'", "r.updated_at DESC, r.id DESC"));
+    expect((await listRequests(env.DB)).every(r => r.voted === 0 && r.mine_look === 0)).toBe(true);
+    const page = await (await call("/board/v/1.1.3")).text(), ids = [...page.matchAll(/href="\/board\/(\d+)"/g)].map(x => Number(x[1])), want = await sql("r.planned_for = '1.1.3' AND r.status IN ('accepted', 'progress', 'ready', 'released')", "votes DESC, r.id DESC");
+    expect([...new Set(ids)].sort((a, b) => a - b)).toEqual(want.map(r => r.id).sort((a, b) => a - b));
+  });
+  it("a wrong one is found and counted again, as the votes are", async () => {
+    const id = await request({ status: "accepted" });
+    await run("UPDATE requests SET comments_n = 3, looking_n = 4, fixed = 1 WHERE id = ?", id);
+    const wrong = [["comments", 3], ["looking", 4], ["fixed", 1]].map(([what, kept]) => ({ id, what, kept, counted: 0 }));
+    expect(await checkKept(env.DB)).toEqual(wrong);
+    const [c] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    expect(await (await call("/board/control-room", { cookie: c })).text()).toContain(`#${id}, comments: 3, counted 0; #${id}, interested: 4, counted 0; #${id}, fix merged: 1, by its pull requests 0`);
+    expect((await recount(env.DB, id)).mended).toEqual(wrong); expect(await checkKept(env.DB)).toEqual([]);
+  });
+  it("0044 fills them for the items of before it", async () => {
+    await bigBoard(); await run("UPDATE comments SET hidden = 1 WHERE id % 7 = 0"); await run("UPDATE people SET blocked = 1 WHERE id % 9 = 0");
+    const was = await all("SELECT id, comments_n, looking_n, fixed FROM requests"); await run("UPDATE requests SET comments_n = 0, looking_n = 0, fixed = 0");
+    const fill = env.TEST_MIGRATIONS.find(m => m.name.startsWith("0044")).queries.filter(q => /UPDATE requests SET \(comments_n/.test(q) && !q.includes("TRIGGER")); expect(fill).toHaveLength(1);
+    await run(fill[0]); expect(await all("SELECT id, comments_n, looking_n, fixed FROM requests")).toEqual(was); expect(was.some(r => r.comments_n) && was.some(r => r.looking_n) && was.some(r => r.fixed)).toBe(true);
   });
 });
 
@@ -225,11 +288,11 @@ describe("the watch on the kept numbers", () => {
     for (const id of [3, 60, 130, 200, 235]) for (const status of ["accepted", "progress", "ready", "progress", "released"]) await setStatus(env.DB, id, status, "Now " + status);
     await run("UPDATE requests SET votes_n = 99 WHERE id = 353");
     const m = meter(), found = [];
-    for (let day = 0; day < 6; day++) { m.reset(); found.push(await checkKept(m.DB)); expect(m.rows(), m.top()).toBeLessThanOrEqual(900); }
-    expect(found.slice(0, 5)).toEqual([[], [], [], [], []]);
-    expect(found[5]).toEqual([{ id: 353, what: "votes", kept: 99, counted: 0 }]);
+    for (let day = 0; day < 8; day++) { m.reset(); found.push(await checkKept(m.DB)); expect(m.rows(), m.top()).toBeLessThanOrEqual(1000); }
+    expect(found.slice(0, 7).flat()).toEqual([]);
+    expect(found[7]).toEqual([{ id: 353, what: "votes", kept: 99, counted: 0 }]);
     // The next round starts at the first item, and looks at the wrong one too
-    expect(await checkKept(env.DB)).toEqual(found[5]);
+    expect(await checkKept(env.DB)).toEqual(found[7]);
     await recount(env.DB, 353); expect(await checkKept(env.DB)).toEqual([]);
   });
 });

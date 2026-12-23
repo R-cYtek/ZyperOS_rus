@@ -2,7 +2,7 @@
 // it on the request, on the board's rows and on the version's own page, which
 // lists what is planned for that version and how much of it is done.
 import { html, done } from "./http.js";
-import { now, addEvent } from "./db.js";
+import { now, addEvent, AUTHOR, BY, mostVoted } from "./db.js";
 import { currentPerson } from "./auth/session.js";
 import { versions } from "./requests.js";
 import { page, notFound } from "./pages/layout.js";
@@ -80,7 +80,7 @@ export async function nextVersion(env, plans) {
 
 const GROUPS = [["ready", tk("Ready to test")], ["progress", tk("In progress")], ["accepted", tk("Accepted")], ["new", tk("New")]];
 const COUNTS = "r.votes_n AS votes";
-const MERGED = `(EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes') AND NOT EXISTS (SELECT 1 FROM prs WHERE request_id = r.id AND rel = 'fixes' AND state != 'merged')) AS merged`;
+const MERGED = "r.fixed AS merged";
 
 // One entry of the release notes, short: its first sentence, without its
 // "Asked for by" and "(above)"
@@ -119,11 +119,10 @@ export async function versionPage(req, env, ver) {
   const p = await currentPerson(req, env);
   // As on the board: New only to signed-in people; never closed, merged or hidden
   const shown = p ? "('new', 'accepted', 'progress', 'ready', 'released')" : "('accepted', 'progress', 'ready', 'released')";
+  // (+status: found by the version, not by every item of those steps)
   const rows = (await env.DB.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
-      COALESCE((SELECT name FROM people WHERE id = r.person_id), CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author,
-      EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
-      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments
-    FROM requests r WHERE (r.planned_for = ? OR r.released_in = ?) AND r.status IN ${shown} ORDER BY votes DESC, r.id DESC`).bind(p ? p.id : 0, v, v).all()).results;
+      ${AUTHOR}, ${p ? "EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?)" : "0"} AS voted, r.comments_n AS comments
+    FROM requests r ${BY} WHERE (r.planned_for = ? OR r.released_in = ?) AND +r.status IN ${shown}`).bind(...(p ? [p.id] : []), v, v).all()).results.sort(mostVoted);
   const fin = await newestFinal(env);
   const out = !!fin && cmpVersion(fin, v) >= 0;
   // A notes line that has its own item shows once, as the item

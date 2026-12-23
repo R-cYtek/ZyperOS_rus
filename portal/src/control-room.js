@@ -330,16 +330,20 @@ const POSTED = "r.status NOT IN ('draft', 'hidden') AND (r.origin_provider IS NU
 // see (New posts, Urgent), so this file is the only one that reads it, and
 // each way in is a maintainer's: the page and its stamp, the MCP's tool, and
 // the timer's and a report's own answer.
-const BOARD = "control_room_board", BOARD_FORM = 3;
+const BOARD = "control_room_board", BOARD_FORM = 4;
+const ITEM = "r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.asked, r.asked_at, r.needs_design, r.urgent, r.created_at, r.updated_at, r.votes_n";
 async function readBoard(env, t) {
   const db = env.DB, all = async (sql, ...b) => (await db.prepare(sql).bind(...b).all()).results, from = t - 8 * DAY;
-  const [reqs, claims, links, posts, reviews, tries, sent, fresh, reports, events, planned] = await Promise.all([
-    all(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.asked, r.asked_at, r.needs_design, r.urgent, r.created_at, r.updated_at, r.votes_n
-      FROM requests r WHERE r.status IN ${OPEN} OR (r.status = 'released' AND r.planned_for IS NOT NULL AND r.released_in IS NULL)`),
-    all("SELECT cp.request_id, cp.person_id, c.last_activity, c.warned FROM claim_people cp JOIN claims c ON c.request_id = cp.request_id"),
+  const [reqs, claims, links, made, tickets, reviews, tries, sent, fresh, reports, events, planned] = await Promise.all([
+    // The released ones by their own index, which is empty but for a release's day
+    all(`SELECT ${ITEM} FROM requests r WHERE r.status IN ${OPEN} UNION ALL SELECT ${ITEM} FROM requests r INDEXED BY requests_out
+      WHERE r.status = 'released' AND r.planned_for IS NOT NULL AND r.released_in IS NULL`),
+    all("SELECT cp.request_id, cp.person_id, c.last_activity FROM claim_people cp JOIN claims c ON c.request_id = cp.request_id"),
     // All of them, once: fewer rows than the open items' own, found item by item
     all("SELECT number, request_id, rel, state FROM prs ORDER BY number, request_id"),
-    all(`SELECT r.created_at AS at, r.kind, r.handheld, r.id IN (SELECT request_id FROM tickets WHERE request_id IS NOT NULL) AS ticket FROM requests r WHERE r.created_at >= ? AND ${POSTED}`, from),
+    all(`SELECT r.id, r.created_at AS at, r.kind, r.handheld FROM requests r WHERE r.created_at >= ? AND ${POSTED}`, from),
+    // Which of them came from a handheld: the tickets once, not one for each post
+    all("SELECT request_id AS id FROM tickets WHERE request_id IS NOT NULL"),
     all("SELECT created_at AS at, acted_at IS NOT NULL AND undone_at IS NULL AS acted, undone_at IS NOT NULL AS undone FROM bot_reviews WHERE created_at > ?", from),
     all("SELECT created_at AS at FROM bot_tries WHERE created_at > ?", from),
     db.prepare("SELECT COUNT(*) AS n FROM bot_sent").first(),
@@ -348,12 +352,12 @@ async function readBoard(env, t) {
     all("SELECT e.created_at AS t, e.request_id AS id, e.text FROM events e JOIN requests r ON r.id = e.request_id WHERE r.status NOT IN ('hidden', 'draft', 'new') ORDER BY e.created_at DESC, e.id DESC LIMIT 10"),
     plannedVersions(db),
   ]);
-  const who = new Map(), prs = new Map();
-  for (const c of claims) { const x = who.get(c.request_id) || { who: [], act: c.last_activity, warned: !!c.warned }; x.who.push(c.person_id); who.set(c.request_id, x); }
+  const who = new Map(), prs = new Map(), asked = new Set(tickets.map(x => x.id)), posts = made.map(({ id, ...p }) => ({ ...p, ticket: asked.has(id) }));
+  for (const c of claims) { const x = who.get(c.request_id) || { who: [], act: c.last_activity }; x.who.push(c.person_id); who.set(c.request_id, x); }
   for (const p of links) { const x = prs.get(p.request_id) || []; x.push({ n: p.number, rel: p.rel, state: p.state }); prs.set(p.request_id, x); }
-  const items = reqs.map(r => { const c = who.get(r.id) || { who: [], act: null, warned: false };
+  const items = reqs.map(r => { const c = who.get(r.id) || { who: [], act: null };
     return { id: r.id, kind: r.kind, title: r.title, status: r.status, hh: r.handheld || "Every handheld", plan: r.planned_for || null, asked: !!r.asked, askedAt: r.asked_at || null,
-      design: !!r.needs_design, urgent: !!r.urgent, created: r.created_at, updated: r.updated_at, votes: r.votes_n, who: c.who, act: c.act, warned: c.warned, prs: prs.get(r.id) || [] }; });
+      design: !!r.needs_design, urgent: !!r.urgent, created: r.created_at, updated: r.updated_at, votes: r.votes_n, who: c.who, act: c.act, prs: prs.get(r.id) || [] }; });
   return { items, linked: [...new Set(links.filter(p => p.state === "open" || p.state === "draft").map(p => p.number))], posts, reviews, tries: tries.map(x => x.at), sent: sent.n, fresh, reports: reports.n, events, planned };
 }
 // old: how old it may be when a table changed since, for a caller that looks
@@ -403,18 +407,18 @@ export async function snapshot(env, person, t = now(), old = 0) {
 
 // A short string that changes when what the page shows can have changed. An
 // open page asks for it each 15 seconds, so it is a few rows: the count of
-// changes in the Board's own tables, the newest alarm and note, this viewer's
-// drafts, each machine's last report and which are silent now
-export async function stamp(env, person, t = now()) {
+// changes in the Board's own tables (the drafts are in it), the newest
+// alarm and note and how many alarms are on, each machine's last report and which are silent now
+export async function stamp(env, t = now()) {
   const [r, machines] = await Promise.all([
     env.DB.prepare(`SELECT (SELECT SUM(n) FROM changes) AS c, (SELECT MAX(id) FROM alarms) AS a,
-      (SELECT COUNT(*) FROM alarms WHERE off_at IS NULL) AS o, (SELECT MAX(id) FROM alarm_notes) AS n, (SELECT COUNT(*) FROM mcp_drafts WHERE person_id = ? AND status = 'waiting') AS d`).bind(person.id).first(),
+      (SELECT COUNT(*) FROM alarms WHERE off_at IS NULL) AS o, (SELECT MAX(id) FROM alarm_notes) AS n`).first(),
     env.DB.prepare("SELECT id, seen_at FROM machines ORDER BY id").all()]);
-  return [r.c, r.a, r.o, r.n, r.d, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
+  return [r.c, r.a, r.o, r.n, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
 }
 // The whole one: the Board's part and GitHub's. The page takes the first
 // before it reads and the second after, since its own read can be the new one
-export const wholeStamp = async (env, person, t = now(), board = stamp(env, person, t)) => `${await board}|${await githubMark(env, t)}`;
+export const wholeStamp = async (env, t = now(), board = stamp(env, t)) => `${await board}|${await githubMark(env, t)}`;
 
 export const controlRoomData = async (env, person, t = now()) => line(await snapshot(env, person, t));
 

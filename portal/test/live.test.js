@@ -128,8 +128,8 @@ describe("the stamp", () => {
     await moves("a machine removed", () => run("DELETE FROM machines WHERE id = ?", mid));
   });
   it("draws no page and asks GitHub nothing", async () => {
-    const [c, me] = await maint(), asked = vi.spyOn(globalThis, "fetch"), prepared = vi.spyOn(env.DB, "prepare");
-    await stamp(env, { id: me });
+    const [c] = await maint(), asked = vi.spyOn(globalThis, "fetch"), prepared = vi.spyOn(env.DB, "prepare");
+    await stamp(env);
     expect(prepared.mock.calls).toHaveLength(2);
     expect((await call("/board/control-room/stamp", { cookie: c, envOver: { GITHUB_TOKEN: "t" } })).status).toBe(200);
     expect(asked).not.toHaveBeenCalled();
