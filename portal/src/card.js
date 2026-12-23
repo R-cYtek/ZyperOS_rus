@@ -10,12 +10,11 @@ import lexend from "./gen/fonts/lexend.ttf";
 import lexendSemi from "./gen/fonts/lexend-semibold.ttf";
 import { ZYPER } from "./gen/zyper.js";
 import { glyphPath } from "./pages/pixel.js";
-import { STATUS } from "./pages/parts.js";
+import { STATUS, STEPS } from "./pages/parts.js";
 import { requestById } from "./db.js";
 import { notFound } from "./pages/layout.js";
 
 export const PUBLIC = ["accepted", "progress", "ready", "released"];
-const STEPS = ["new", "accepted", "progress", "ready", "released"];
 const KIND = { bug: "Bug", idea: "Idea" };
 
 // The state the picture shows, as ten hex digits (two FNV-1a hashes)
@@ -82,13 +81,15 @@ ${segs}
 </svg>`;
 }
 
+// An SVG drawn in Lexend, as a PNG (the README's pictures too: src/readme.js)
 let ready;
-export async function cardPng(r) {
+export async function svgPng(svg) {
   ready = ready || initWasm(wasm);
   await ready;
-  const resvg = new Resvg(cardSvg(r), { font: { fontBuffers: [new Uint8Array(lexend), new Uint8Array(lexendSemi)], loadSystemFonts: false, defaultFontFamily: "Lexend" } });
+  const resvg = new Resvg(svg, { font: { fontBuffers: [new Uint8Array(lexend), new Uint8Array(lexendSemi)], loadSystemFonts: false, defaultFontFamily: "Lexend" } });
   try { return resvg.render().asPng(); } finally { resvg.free(); }
 }
+export const cardPng = r => svgPng(cardSvg(r));
 
 export async function cardImage(req, env, ctx, id) {
   const r = await requestById(env.DB, id), key = `cards/${id}.png`;

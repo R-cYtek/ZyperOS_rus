@@ -153,3 +153,16 @@ describe("the webhook holds", () => {
     expect(await one("SELECT status FROM requests WHERE id = ?", id)).toEqual({ status: "released" });
   });
 });
+
+describe("pull request history", () => {
+  it("a PR linked by its description, and closed without a merge, writes history lines", async () => {
+    const id = await request({ status: "accepted" });
+    await hook("pull_request", pr(982, `Fixes zyperos.com/board/${id}`));
+    await hook("pull_request", pr(982, `Fixes zyperos.com/board/${id}`, { action: "edited" }));
+    await hook("pull_request", pr(983, `Part of zyperos.com/board/${id}`));
+    await hook("pull_request", pr(982, `Fixes zyperos.com/board/${id}`, { action: "closed", closed: true }));
+    const ev = (await env.DB.prepare("SELECT text FROM events WHERE request_id = ? ORDER BY id").bind(id).all()).results.map(e => e.text).filter(t => t.startsWith("Pull request"));
+    expect(ev).toEqual(["Pull request #982 fixes it", "Pull request #983 is part of it", "Pull request #982 was closed"]);
+  });
+});
+

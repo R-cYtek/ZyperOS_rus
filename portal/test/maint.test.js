@@ -32,11 +32,13 @@ describe("the New list", () => {
     await request({ title: "Second in line", person_id: reporter });
     const t = await (await call("/board/inbox", { cookie: m })).text();
     expect(t).toContain("Swap buttons system wide please");
-    expect(t).not.toContain("Second in line");
+    expect(t).toContain("Second in line");
+    expect(t.indexOf("Swap buttons system wide please")).toBeLessThan(t.indexOf("Second in line"));
     expect(t).toContain("dario");
     expect(t).toContain("Discord");
     expect(t).toContain(`Looks like <b>#${dup}`);
-    expect(t).toContain("1 of 2");
+    expect(t).toContain("2 waiting");
+    expect(t).not.toContain("1 of 2");
   });
   it("flags 3 posts in 10 minutes and offers hide all and block", async () => {
     for (let i = 0; i < 3; i++) await request({ title: "FREE ROMS " + i, person_id: reporter });
@@ -61,6 +63,18 @@ describe("acting", () => {
     await act(`/board/inbox/${id}/close`, { reason: "Not planned: it does not fit ZyperOS" });
     expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "closed", close_reason: "Not planned: it does not fit ZyperOS" });
     expect(await told(reporter)).toEqual(["Closed: Not planned: it does not fit ZyperOS"]);
+  });
+  it("close takes a reason of the maintainer's own words too", async () => {
+    const id = await request({ person_id: reporter });
+    const page = await (await call(`/board/inbox/${id}/close`, { cookie: m })).text();
+    expect(page).toContain('name="other"');
+    expect((await act(`/board/inbox/${id}/close`, { other: "   " })).status).toBe(400);
+    await act(`/board/inbox/${id}/close`, { other: "  Not for this one:\n the RG353 needs a port first  " });
+    expect(await one("SELECT status, close_reason FROM requests WHERE id = ?", id)).toEqual({ status: "closed", close_reason: "Not for this one: the RG353 needs a port first" });
+    expect(await told(reporter)).toEqual(["Closed: Not for this one: the RG353 needs a port first"]);
+    const id2 = await request({ person_id: reporter });
+    await act(`/board/inbox/${id2}/close`, { other: "x".repeat(400) });
+    expect((await one("SELECT close_reason FROM requests WHERE id = ?", id2)).close_reason).toHaveLength(200);
   });
   it("merge moves votes and followers once, and tells where it went", async () => {
     const into = await request({ title: "Swap A/B buttons", status: "accepted" });

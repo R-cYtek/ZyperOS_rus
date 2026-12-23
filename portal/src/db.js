@@ -7,7 +7,39 @@ export const now = () => Date.now();
 // The tool that made a change, kept beside the history line (src/mcp/act.js)
 const viaTool = () => { const v = context().via; return v ? String(v).slice(0, 40) : null; };
 
-export async function createPerson(db, { name, email = null, discordCreatedAt = null }) {
+// Names only the Board's own accounts carry (ZyperBot, src/zyperbot.js), so
+// nobody passes for it. Read without case, width or accents, with the letters
+// and digits that look like Latin ones read as those; then the Latin letters
+// may not come within 2 edits of a reserved name, where each other letter in
+// a name that mixes Latin with another script counts as one edit (a
+// look-alike the table misses still costs no more than a typo)
+const LOOKS = { 0: "o", 1: "l", 2: "z", 3: "e", 5: "s", 7: "t", 8: "b",
+  "а": "a", "в": "b", "е": "e", "ё": "e", "з": "z", "і": "i", "ј": "j", "к": "k", "м": "m", "н": "h", "о": "o", "р": "p", "с": "c", "ѕ": "s", "т": "t", "у": "y", "х": "x", "ь": "b", "ԛ": "q", "ԝ": "w",
+  "α": "a", "β": "b", "γ": "y", "ε": "e", "ζ": "z", "η": "n", "ι": "i", "κ": "k", "ν": "v", "ο": "o", "ρ": "p", "τ": "t", "υ": "y", "χ": "x",
+  "օ": "o", "ս": "u", "ց": "g", "հ": "h", "ո": "n", "ყ": "y",
+  "ʙ": "b", "ʏ": "y", "ᴘ": "p", "ᴇ": "e", "ʀ": "r", "ᴛ": "t", "ᴏ": "o", "ᴢ": "z", "ɡ": "g", "ı": "i" };
+// Cherokee and Lisu capitals that look like Latin ones, in both cases
+for (const [c, l] of Object.entries({ "Ꭺ": "a", "Ᏼ": "b", "Ꮯ": "c", "Ꭼ": "e", "Ꮐ": "g", "Ꮋ": "h", "Ꭻ": "j", "Ꮶ": "k", "Ꮮ": "l", "Ꮇ": "m", "Ꮻ": "o", "Ꮲ": "p", "Ꭱ": "r", "Ꮪ": "s", "Ꭲ": "t", "Ꮩ": "v", "Ꮃ": "w", "Ꭹ": "y", "Ꮓ": "z",
+  "ꓮ": "a", "ꓐ": "b", "ꓚ": "c", "ꓓ": "d", "ꓰ": "e", "ꓝ": "f", "ꓖ": "g", "ꓧ": "h", "ꓲ": "i", "ꓙ": "j", "ꓗ": "k", "ꓡ": "l", "ꓟ": "m", "ꓠ": "n", "ꓳ": "o", "ꓑ": "p", "ꓣ": "r", "ꓢ": "s", "ꓔ": "t", "ꓴ": "u", "ꓦ": "v", "ꓪ": "w", "ꓫ": "x", "ꓬ": "y", "ꓜ": "z" }))
+  LOOKS[c] = LOOKS[c.toLowerCase()] = l;
+function plain(s) {
+  const letters = [...String(s || "").normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFKC").toLowerCase()].map(c => LOOKS[c] || c).filter(c => /\p{L}/u.test(c));
+  const latin = letters.filter(c => c >= "a" && c <= "z").join("");
+  return { latin, other: latin ? letters.length - latin.length : 0 };
+}
+function edits(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+export const reservedName = name => { const { latin, other } = plain(name); return ["zyperbot"].some(r => edits(latin, r) - other <= 2); };
+// own: the Board's own account, the one place a reserved name is given
+export async function createPerson(db, { name, email = null, discordCreatedAt = null, own = false }) {
+  if (!own && reservedName(name)) name = "New member";
   const r = await db.prepare("INSERT INTO people (name, email, created_at, discord_created_at) VALUES (?, ?, ?, ?) RETURNING id")
     .bind(name, email, now(), discordCreatedAt).first();
   await refreshSeasoned(db, r.id);
@@ -27,6 +59,9 @@ export async function identitiesOf(db, personId) {
 
 const REQUEST_FIELDS = ["kind", "title", "body", "status", "area", "handheld", "board", "found_on", "installed", "restart", "person_id",
   "origin_provider", "origin_id", "origin_name", "origin_url", "needs_design"];
+// A maintainer's own post is on the board at once; ZyperBot still looks for
+// the same thing there (zyperbot-queue.js ownToCheck). Any other is New
+export const firstStatus = p => p && p.roles && p.roles.has("maint") && !p.blocked ? "accepted" : "new";
 export async function createRequest(db, fields) {
   const cols = REQUEST_FIELDS.filter(k => fields[k] !== undefined);
   const t = now();
@@ -56,11 +91,15 @@ const TABS = {
   released: "r.status = 'released'",
   new: "r.status = 'new'",
 };
-const SORTS = { top: "votes DESC, r.id DESC", newest: "r.id DESC" };
+// Top: what is in progress first, then what is merged and waits for a build
+// (its status is progress too), whatever their votes, then the most voted
+const SORTS = { top: "(r.status = 'progress' AND NOT merged) DESC, (r.status = 'progress') DESC, votes DESC, r.id DESC", newest: "r.id DESC" };
 // author: the person's Board name, or for an item moved here, the name it had
 // on Discord or GitHub (the tracker is never shown as a source)
 export async function listRequests(db, { tab = "open", sort = "top", q = "", hh = "", kind = "", planned = "", viewerId = 0, limit = 200 } = {}) {
   const where = [TABS[tab] || TABS.open], binds = [];
+  // A developer's picks: the open items they marked Interested
+  if (tab === "picked") { where[0] = TABS.open; where.push("EXISTS (SELECT 1 FROM interest i WHERE i.request_id = r.id AND i.person_id = ?)"); binds.push(viewerId); }
   // Every word in the title or the text, as typed (at most 6 words)
   for (const w of String(q).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6)) {
     where.push("(lower(r.title) LIKE ? ESCAPE '\\' OR lower(r.body) LIKE ? ESCAPE '\\')");
@@ -73,8 +112,10 @@ export async function listRequests(db, { tab = "open", sort = "top", q = "", hh 
   return (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, ${COUNTS}, ${MERGED},
       COALESCE((SELECT name FROM people WHERE id = r.person_id), CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author,
       EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
-      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments
-    FROM requests r WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(viewerId, ...binds, limit).all()).results;
+      EXISTS (SELECT 1 FROM interest WHERE request_id = r.id AND person_id = ?) AS mine_look,
+      (SELECT COUNT(*) FROM comments c WHERE c.request_id = r.id AND c.hidden = 0) AS comments,
+      (SELECT COUNT(*) FROM interest i JOIN people pe ON pe.id = i.person_id WHERE i.request_id = r.id AND pe.blocked = 0 AND pe.deleted_at IS NULL) AS looking
+    FROM requests r WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`).bind(viewerId, viewerId, ...binds, limit).all()).results;
 }
 
 const STATUS_EXTRA = ["ready_in", "released_in", "merged_into", "close_reason", "needs_design", "area", "taken_down_from"];
@@ -106,9 +147,24 @@ export async function countSince(db, table, personId, sinceMs) {
   return r.n;
 }
 
+// When the lim-th newest row since sinceMs leaves a window of windowMs:
+// the moment a person under a limit of lim may write again
+export async function freesAt(db, table, personId, lim, windowMs) {
+  const t = COUNTABLE[table];
+  if (!t) throw new Error("cannot count " + table);
+  const r = await db.prepare(`SELECT created_at FROM ${t} WHERE person_id = ? ORDER BY created_at DESC LIMIT 1 OFFSET ?`).bind(personId, lim - 1).first();
+  return r ? r.created_at + windowMs : now();
+}
+
 export async function getSetting(db, key) {
   const r = await db.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first();
   return r ? r.value : null;
+}
+// The pages' version: a visitor's kept page (src/index.js) is for one
+// version only, so a change makes every kept page stale at once
+export async function pagesChanged(env) {
+  if (!(Number(env.PAGE_CACHE_SECONDS) > 0)) return;
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('page_v', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)").run();
 }
 export async function putSetting(db, key, value) {
   await db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value).run();

@@ -60,21 +60,9 @@ describe("the webhook keeps outside PRs with no Board item", () => {
   });
 });
 
-describe("#mod-log hears of a new one", () => {
-  const MOD = { DISCORD_TOKEN: "b", DISCORD_REVIEW_ID: "MOD" };
-  it("once, when it first arrives without an item", async () => {
-    await hook(pr(520, "", { title: "Faster *scraper*", login: "cocaodev" }), MOD);
-    expect(posted).toHaveLength(1);
-    expect(posted[0].url).toBe("https://discord.com/api/v10/channels/MOD/messages");
-    expect(posted[0].body.content).toBe("New pull request without a Board item: **#520 Faster \\*scraper\\*** by cocaodev\nhttps://zyperos.com/board/inbox");
-    expect(posted[0].body.allowed_mentions).toEqual({ parse: [] });
-    await hook(pr(520, "Better text", { action: "edited", login: "cocaodev" }), MOD);
-    expect(posted).toHaveLength(1);
-  });
-  it("not for one that links an item, nor for the maintainers' own", async () => {
-    const id = await request({ status: "accepted" });
-    await hook(pr(521, `Fixes zyperos.com/board/${id}`), MOD);
-    await hook(pr(522, "", { assoc: "OWNER" }), MOD);
+describe("#mod-log hears of a new one only after an hour (review-wait.test.js)", () => {
+  it("nothing on arrival", async () => {
+    await hook(pr(520, "", { title: "Faster scraper", login: "cocaodev" }), { DISCORD_TOKEN: "b", DISCORD_REVIEW_ID: "MOD" });
     expect(posted).toHaveLength(0);
   });
 });

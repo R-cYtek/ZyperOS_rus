@@ -95,6 +95,26 @@ describe("where people see it", () => {
   });
 });
 
+describe("the board's link to the next version", () => {
+  const links = async (versions, o = {}) => ((await text(await call("/board", { envOver: { VERSIONS: versions }, ...o }))).match(/<p class="boardlinks">.*?<\/p>/) || [""])[0];
+  it("goes to the first planned version that is not out yet", async () => {
+    for (const v of ["1.1.2", "1.1.10", "1.1.3"]) await plan(await request({ status: "accepted" }), v);
+    expect(await links("1.1.2,1.1.3-rc.1")).toContain('<a href="/board/v/1.1.3">Coming in 1.1.3</a>');
+    // The release moves it on by itself, in number order
+    expect(await links("1.1.3")).toContain('<a href="/board/v/1.1.10">Coming in 1.1.10</a>');
+    expect(await links("1.1.10")).toBe("");
+  });
+  it("needs something people can see on the version's page", async () => {
+    await plan(await request({ title: "Still new" }), "1.1.3");
+    expect(await links("1.1.2")).toBe("");
+  });
+  it("shows before the first release too, and in the visitor's language", async () => {
+    await plan(await request({ status: "accepted" }), "1.1.3");
+    expect(await links("")).toContain("Coming in 1.1.3");
+    expect(await links("1.1.2", { cookie: "zy_lang=pt-BR" })).toContain("O que vem na 1.1.3");
+  });
+});
+
 describe("the version's page", () => {
   it("lists what is planned, by step, with how much is done", async () => {
     const a = await request({ status: "accepted", title: "Waiting one" });
@@ -132,3 +152,52 @@ describe("the version's page", () => {
     expect((await call("/board/v/soon")).status).toBe(404);
   });
 });
+
+describe("a released version's page", () => {
+  it("lists what came in it, planned or not", async () => {
+    const a = await request({ status: "released", title: "Came without a plan" });
+    await env.DB.prepare("UPDATE requests SET released_in = '1.1.2' WHERE id = ?").bind(a).run();
+    const t = await (await call("/board/v/1.1.2")).text();
+    expect(t).toContain("Came without a plan");
+    expect(t).not.toContain("Nothing is planned for 1.1.2 yet.");
+  });
+});
+
+describe("a released version's credits from the release notes", () => {
+  const credit = (name, kind, item, pid) => env.DB.prepare("INSERT INTO past_credits (name, provider, provider_id, release, kind, item) VALUES (?, 'discord', ?, '1.1.2', ?, ?)").bind(name, pid, kind, item).run();
+  it("lists each entry once, with a short title and who asked", async () => {
+    await credit("Joshua", "idea", "LED Lights and the FN Switch", "1");
+    await credit("Ben-Igel", "idea", "LED Lights and the FN Switch (above). Asked for by Joshua on Discord.", "2");
+    await credit("Ben-Igel", "bug", "PortMaster's own menu moves at each press. Reported by Ben-Igel on Discord.", "2");
+    await credit("JustPoweredOn", "code", "Korean", "3");
+    await credit("Old", "idea", "Something from 1.1.1", "4");
+    await env.DB.prepare("UPDATE past_credits SET release = '1.1.1' WHERE name = 'Old'").run();
+    const t = await (await call("/board/v/1.1.2", { envOver: { VERSIONS: "1.1.2" } })).text();
+    const notes = t.match(/<section class="vnotes"[\s\S]*?<\/section>/)[0];
+    expect((notes.match(/LED Lights and the FN Switch/g) || []).length).toBe(1);
+    expect(notes).toContain("Asked for by Joshua and Ben-Igel");
+    expect(notes).toContain("own menu moves at each press</b>");
+    expect(notes).not.toContain("Reported by Ben-Igel on Discord.");
+    expect(notes).toContain("Reported by Ben-Igel");
+    expect(notes).toContain("By JustPoweredOn");
+    expect(notes).not.toContain("Something from 1.1.1");
+    expect(notes).toContain('href="https://github.com/tarikbc/ZyperOS/releases/tag/v1.1.2"');
+    expect(t).not.toContain("Nothing is planned for 1.1.2 yet.");
+  });
+  it("a version with no credits has no notes part", async () => {
+    expect(await (await call("/board/v/1.1.3", { envOver: { VERSIONS: "1.1.3" } })).text()).not.toContain('class="vnotes"');
+  });
+});
+
+describe("a notes line linked to its item", () => {
+  it("shows once, as the item, even with another title", async () => {
+    const id = await request({ status: "released", title: "A short press on POWER locks the screen while music plays" });
+    await env.DB.prepare("UPDATE requests SET released_in = '1.1.2' WHERE id = ?").bind(id).run();
+    await env.DB.prepare("INSERT INTO past_credits (name, provider, provider_id, release, kind, item, request_id) VALUES ('r00zxx', 'discord', '9', '1.1.2', 'idea', 'POWER while music or a video plays', ?), ('Jason3x', 'github', '7', '1.1.2', 'code', 'ZyperOS Installer for Android', NULL)").bind(id).run();
+    const t = await (await call("/board/v/1.1.2", { envOver: { VERSIONS: "1.1.2" } })).text();
+    const notes = t.match(/<section class="vnotes"[\s\S]*?<\/section>/)[0];
+    expect(notes).not.toContain("POWER while music or a video plays");
+    expect(notes).toContain("ZyperOS Installer for Android");
+  });
+});
+

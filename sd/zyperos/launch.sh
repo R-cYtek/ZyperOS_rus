@@ -323,6 +323,12 @@ start_resident() {
 # below).
 PORT_REQUEST=/tmp/zyperos_port
 PORTMASTER=$ROMS_PATH/Ports/PortMaster
+# The port's own root (ZyperOS's tools/portroot.c, in the image): its / the
+# image's under a tmpfs, so a game that asks / for room before it saves is
+# told the tmpfs's and not the read-only squashfs's 0, the other mounts as
+# they are, in a mount namespace of the port's alone (src/portroot.h). An
+# image from before it has none, and its ports start on the image's root.
+PORT_ROOT=/usr/lib/zyperos/portroot
 # POWER over a port: the launcher, which reads the power key and the battery,
 # is stopped, so portkeys reads them there and sends USR1 here for a press or
 # a battery run flat (tools/portkeys.c). The port is asked to end with TERM,
@@ -398,7 +404,9 @@ port_end() {
 # not be let go of at the power-off and was checked at the next boot. Every
 # mount under the card's folder and every loop device a file on the card
 # backs, newest first; nothing of ZyperOS's own is mounted there. A mount
-# point's spaces are \040 in /proc/mounts, which printf %b turns back.
+# point's spaces are \040 in /proc/mounts, which printf %b turns back. A port
+# under PORT_ROOT mounts in a namespace of its own, whose mounts go with its
+# last process; the loop devices below are looked for all the same.
 port_unmount() {
 	local dev mnt rest left= m b l
 	while read -r dev mnt rest; do
@@ -540,7 +548,14 @@ run_port() {
 	# The folder's copy is put back over the shelf's before each start. And
 	# the start is timed, for the launcher to tell a PortMaster that closed
 	# as it started from one the player closed (pm_failure, src/pminstall.h)
-	local pm_start=
+	#
+	# Its ports on the second card (the request's sixth field, src/card2.h's
+	# card2_pm_dir): PortMaster takes its ports' and their scripts' folder
+	# from HM_PORTS_DIR and HM_SCRIPTS_DIR, in its stable release and since
+	# (its pylibs/harbourmaster/config.py), and keeps itself, its settings
+	# and its runtimes where they are. Only on a card mounted now: a folder
+	# made under the mount with no card in it would be the system's.
+	local pm_start= pm_ports=
 	[ "$HAS_PORTMASTER" = 1 ] &&
 	case $1 in "$ROMS_PATH"/Ports/[Pp][Oo][Rr][Tt][Mm][Aa][Ss][Tt][Ee][Rr].[Ss][Hh])
 		if [ -f "$PORTMASTER/PortMaster.sh" ]; then
@@ -549,6 +564,15 @@ run_port() {
 		fi
 		rm -f /tmp/zyperos_pm_ran
 		pm_start=$(date +%s)
+		case $6 in /mnt/SDCARD2/*)
+			if grep -q ' /mnt/SDCARD2 ' /proc/mounts && mkdir -p "$6"; then
+				pm_ports=$6
+				echo "port: PortMaster's ports in $6" >> "$LOG"
+			else
+				echo "port: no $6 for PortMaster; its ports on the system card" >> "$LOG"
+			fi
+			;;
+		esac
 		;;
 	esac
 	# A standalone emulator's script gets the game as its argument ("run:"
@@ -559,7 +583,8 @@ run_port() {
 	# It steps ZyperOS's own levels, saved in its database, and shows the bar
 	# over the port, in the theme the Appearance setting there makes; the
 	# library database holds the time zone Auto's hour is read in
-	local keys= still= turn= m sout= slater= disp=$4
+	local keys= still= turn= m sout= slater= disp=$4 root=
+	[ -x "$PORT_ROOT" ] && root=$PORT_ROOT
 	# No start again asked for yet (port_quit): a file left from before is
 	# none
 	rm -f "$PORT_RESTART_FILE"
@@ -680,10 +705,13 @@ run_port() {
 	while :; do
 		( cd "${1%/*}" &&
 		  if [ -n "$turn" ]; then export SDL_KMSDRM_ROTATION=$turn; fi &&
+		  if [ -n "$pm_ports" ]; then
+			export HM_PORTS_DIR=$pm_ports HM_SCRIPTS_DIR=$pm_ports
+		  fi &&
 		  if [ -n "$eqcfg" ]; then
 			export ALSA_CONFIG_PATH=${ALSA_CONFIG_PATH:-/usr/share/alsa/alsa.conf}:$eqcfg
 		  fi &&
-		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
+		  ZYPEROS_DISPLAY=$disp SDL_RENDER_DRIVER=opengles2 exec setsid $root /bin/bash "$1" ${2:+"$2"} ) >> "$LOG" 2>&1 &
 		PORT_PID=$!
 		# A USR1 (POWER) or USR2 (Quit) ends the wait early, with 128 and
 		# the signal, and its trap ends the port: waited for again, as the
@@ -919,13 +947,14 @@ while : ; do
 	fi
 	if [ "$HAS_PORTS" = 1 ] && [ -f "$PORT_REQUEST" ]; then
 		# The script, the game, the menu's tag, the system's Display row and
-		# whether MP4 plays on ("mp4", your PICO-8's), a tab between each
+		# whether MP4 plays on ("mp4", your PICO-8's), and the second card's
+		# folder PortMaster installs ports in, a tab between each
 		# (launch_port). Split by hand: read would run the two tabs around a
 		# port's empty game together, as it does any whitespace in IFS
 		TAB=$(printf '\t')
 		IFS= read -r REQ < "$PORT_REQUEST"
 		rm -f "$PORT_REQUEST"
-		PORT=${REQ%%"$TAB"*}; GAME=; TAG=; DISP=; KEEP=
+		PORT=${REQ%%"$TAB"*}; GAME=; TAG=; DISP=; KEEP=; PMPORTS=
 		case $REQ in *"$TAB"*)
 			REQ=${REQ#*"$TAB"}
 			GAME=${REQ%%"$TAB"*}
@@ -935,14 +964,19 @@ while : ; do
 				case $REQ in *"$TAB"*)
 					REQ=${REQ#*"$TAB"}
 					DISP=${REQ%%"$TAB"*}
-					case $REQ in *"$TAB"*) KEEP=${REQ#*"$TAB"} ;; esac
+					case $REQ in *"$TAB"*)
+						REQ=${REQ#*"$TAB"}
+						KEEP=${REQ%%"$TAB"*}
+						case $REQ in *"$TAB"*) PMPORTS=${REQ#*"$TAB"} ;; esac
+						;;
+					esac
 					;;
 				esac
 				;;
 			esac
 			;;
 		esac
-		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP"
+		run_port "$PORT" "$GAME" "$TAG" "$DISP" "$KEEP" "$PMPORTS"
 		# Its play time, closed now that it has ended (src/stats.h, "a
 		# program of its own"): the launcher handed the session over as it
 		# handed the program over, and this ends it, before a power-off
