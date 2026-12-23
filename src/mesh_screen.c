@@ -449,7 +449,7 @@ static void view_draw(mesh_view *v, unsigned now)
 	}
 	case MP_FAILED: {
 		const char *K[3] = { "A", "X", "B" };
-		const char *W[3] = { T(S_UPDATE_TRY_AGAIN), T(S_KEYHINT_MORE), T(S_DOWNLOADS_KEY_BACK) };
+		const char *W[3] = { T(S_UPDATE_TRY_AGAIN), T(S_GAMES_DETAILS), T(S_DOWNLOADS_KEY_BACK) };
 
 		head(v, &pf, T(S_MESH_FAILED_HEADING), "", false, now);
 		failed_words(v, s, sizeof s);
