@@ -142,7 +142,7 @@ are sent with the gauges.
 
 --kick is for what changes between two minutes: the build queue's script calls
 it when a job starts or ends, and tools/session-state.py when a session begins
-to wait for a person. It does nothing when a report was sent in the last 10
+to wait for a person, and when that wait ends. It does nothing when a report was sent in the last 10
 seconds, so a burst of changes is one report. No two reports are sent at once,
 of either kind: the one that comes second does nothing. When and by whom is in
 the lock file beside the cache.
