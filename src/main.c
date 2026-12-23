@@ -8983,7 +8983,7 @@ int main(int argc, char *argv[])
 		/* --look's, for a shot: ACCENT,LIGHT,DARK,CORNERS,ZYPER as the
 		 * database keeps them ("blue,cool,deepblue,square,off"), and
 		 * FOLDERS and HIGHLIGHT after them if given (",teal,border";
-		 * System Colors and Bar without) */
+		 * System Colors and Lift without) */
 		if (shot_path && shot_look) {
 			char w[7][16] = { "", "", "", "", "", "", "" };
 			look l;

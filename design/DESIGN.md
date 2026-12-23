@@ -285,7 +285,7 @@ system, or one custom color for all.)*
     gap of focus-gap of ground, its corners the item's own plus the gap and
     the ring, so the curves are parallel; on the home Grid round a
     **surface** card under the system and its name; on a row, inside it.
-  - **Lift**, as it ships *(2026-12-19; Bar until 1.1.2)*: it grows more
+  - **Lift**, as it ships *(2026-12-19; Bar up to 1.1.2)*: it grows more
     and rises on a deeper lift; a cover gets one
     light across it as it lands (the **sheen** token, once).
   - **None**: no mark; it grows, and on a row its name stands in a little.
