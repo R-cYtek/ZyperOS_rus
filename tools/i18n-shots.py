@@ -515,6 +515,8 @@ EXTRA = {
     "tour-sticks-wrong": ("demo", "PS1", ["--tour", "sticks", "3000", "--stickcal", "1",
                                           "--tour-wrong", "a", "420"]),
     "tour-finish": ("demo", "PS1", ["--tour", "finish", "500"]),
+    # On a card with no games A says Add your games
+    "tour-finish-empty": ("empty", "", ["--tour", "finish", "3000"]),
     # Every step's wrong press, Zyper's answer in his bubble beside him: clear
     # of the step's title, line and note in every language (the note yields
     # where the answer's bubble would meet it), the longest names chosen
