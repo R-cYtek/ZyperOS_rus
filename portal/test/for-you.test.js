@@ -47,6 +47,12 @@ describe("the lane's rows", () => {
     expect(rows({ machines: [machine([ses(), ses({ session: "s3", state: "idle" }), ses({ session: "s4", state: "working" }), ses({ session: "s5", state: "gone", why: "waits" })]), others] }).map(r => [r.id, r.kind, r.rank, r.since])).toEqual([["session-s1", "session", 2, T - 20 * MIN]]);
     expect(rows({ machines: [machine([ses()], { silent: true })] })).toEqual([]);
   });
+  it("a session that stopped after a refused step is a row too, and says which step", async () => {
+    expect(rows({ machines: [machine([ses({ session: "s6", state: "idle", why: "turn_end", ask: "", answers: [], refused: 2, refused_what: "Deploy it" }), ses({ session: "s7", state: "idle", why: "turn_end", refused: 0 }), ses({ session: "s8", state: "working", why: "turn", refused: 1 })])] }).map(r => r.id)).toEqual(["session-s6"]);
+    const [c, me] = await maint(), { token } = await newMachine(env, me, "Mac"), t = Date.now();
+    expect((await send(token, { lanes: [], sessions: [ses({ state: "idle", why: "turn_end", ask: "", answers: [], refused: 1, refused_what: "Deploy <it>" }, t)] })).status).toBe(200);
+    expect(rowOf(await pageOf(c), "session-s1")).toContain('<span class="q">A step was refused: Deploy &lt;it&gt;</span>');
+  });
   it("a session's rank: a contributor's when its branch is theirs, the line's when a train waits behind its job", () => {
     const rank = (o, held) => rows({ gh: gh([pull(5, [], { branch: "theirs" })]), machines: [{ ...machine([ses(o)]), state: { lanes: held ? [train(held)] : [], sessions: [ses(o)] } }] })[0].rank;
     expect(rank({})).toBe(2);

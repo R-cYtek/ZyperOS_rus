@@ -35,6 +35,7 @@ const place = url => { const h = new URL(url).hostname; return h === "github.com
 const from = kind => (kind === "pull" ? "GitHub" : kind === "session" ? tr("In a session") : kind === "alarm" ? tr("Alarm") : "Board");
 // A session that waits with no question of its own: what the app shows there
 const ASKS = { permission: tk("It asks for a permission."), form: tk("It waits for a form."), answer: tk("It waits for your answer.") };
+const upper = s => s[0].toUpperCase() + s.slice(1);
 const sessionName = s => s.title || s.folder || tr("No name");
 
 // A row in words: who, question and its second line, who asks, facts as
@@ -49,7 +50,7 @@ function say(r, t, room) {
     case "pull": return { who: r.author, q: tr("Pull request #{n} waits for: {list}", { n: r.pr, list: r.waits.map(w => tr(WAITS[w.what])).join(", ") }), sub: r.title,
       facts: r.waits.map(w => [tr(WAITS[w.what]), tr("waits {age}", { age: span(t - w.since) })]), links: [[tr("Open on GitHub"), `${GH}pull/${r.pr}`]] };
     case "session": { const s = r.session, title = sessionName(s);
-      return { who: title, q: s.ask || tr(ASKS[s.why] || ASKS.answer), by: s.app,
+      return { who: title, q: s.ask || (s.state !== "waits" ? upper(s.refused_what ? tr("a step was refused: {what}", { what: s.refused_what }) : tr("a step was refused")) : tr(ASKS[s.why] || ASKS.answer)), by: s.app,
         facts: [...(s.recap ? [[tr("Its last words"), s.recap]] : []), ...(s.answers.length ? [[tr("Answers it offers"), s.answers.join(" · ")]] : []),
           [tr("Can it wait?"), s.blocked ? tr("No, its work stops until you answer.") : tr("Yes, the session says so.")],
           ...(r.rank === 0 ? [[tr("Why it is high"), tr("Its branch is a contributor's pull request.")]] : r.rank === 1 ? [[tr("Why it is high"), tr("A merge train waits behind its job in the build queue.")]] : []),
@@ -63,7 +64,7 @@ function say(r, t, room) {
     case "close": { const c = r.ask;
       return { who: c.name || tr("The reporter"), q: tr("Asks to close #{id}", { id: c.id }), sub: c.title, facts: [[tr("Why"), tr(closeWords(c, c.close_ask))], ...(c.close_ask_note ? [[tr("Note"), c.close_ask_note]] : [])],
         note: tr("Others share it, so a maintainer decides."), links: [[tr("Open the item"), `/board/${c.id}`]] }; }
-    case "alarm": return { who: tr(ALARM[r.alarm.key]), q: r.says[0].toUpperCase() + r.says.slice(1), by: r.by, facts: [[tr("The alarm now"), alarmSays(r.alarm, t) || tr("It is on.")]], links: [[tr("Open the alarm"), `#al-${r.alarm.key}`]] };
+    case "alarm": return { who: tr(ALARM[r.alarm.key]), q: upper(r.says), by: r.by, facts: [[tr("The alarm now"), alarmSays(r.alarm, t) || tr("It is on.")]], links: [[tr("Open the alarm"), `#al-${r.alarm.key}`]] };
   }
 }
 

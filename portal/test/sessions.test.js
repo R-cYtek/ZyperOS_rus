@@ -16,7 +16,7 @@ const maint = (name = "tarik", login = "tarikbc") => signedIn(name, { github: lo
 const send = (token, body) => call("/board/machine", { method: "POST", body: JSON.stringify(body), headers: { Authorization: "Bearer " + token } });
 const iso = ms => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 const ses = (o = {}, t = T) => ({ session: "0123abcd-1", host: "local_6d69abcd-1", folder: "my-fix", branch: "fix/lamp", title: "Mend the lamp", model: "a-model", app: "Desk", state: "working", why: "turn",
-  since: iso(t - 5 * MIN), seen: iso(t), started: iso(t - HOUR), turns: 3, recap: "The lamp is mended.", ask: "", answers: [], blocked: false, background: 0, ...o });
+  since: iso(t - 5 * MIN), seen: iso(t), started: iso(t - HOUR), turns: 3, recap: "The lamp is mended.", ask: "", answers: [], blocked: false, background: 0, refused: 0, refused_what: "", ...o });
 const one = (o, t = T) => checkPayload({ lanes: [], sessions: [ses(o)] }, t);
 
 describe("a report's sessions", () => {
@@ -30,7 +30,7 @@ describe("a report's sessions", () => {
   it("a value past its limit refuses the report, and names it", () => {
     for (const [o, why] of [[{ session: "" }, /"session"/], [{ session: "a b" }, /"session"/], [{ host: "<b>" }, /"host"/], [{ state: "dreams" }, /"state"/], [{ why: "because" }, /"why"/], [{ state: "ended", why: "turn" }, /"why"/], [{ state: "gone", why: "ended" }, /"why"/], [{ why: null }, /"why"/],
       [{ title: "x".repeat(121) }, /"title"/], [{ branch: "x".repeat(121) }, /"branch"/], [{ folder: "x".repeat(201) }, /"folder"/], [{ recap: "x".repeat(401) }, /"recap"/], [{ ask: "x".repeat(201) }, /"ask"/], [{ model: "x".repeat(61) }, /"model"/], [{ app: "x".repeat(41) }, /"app"/], [{ title: 7 }, /"title"/],
-      [{ since: "now" }, /"since"/], [{ seen: iso(T + HOUR) }, /"seen"/], [{ started: T }, /"started"/], [{ since: "2026-12-22T09:00:00-03:00" }, /"since"/], [{ turns: -1 }, /"turns"/], [{ background: 1.5 }, /"background"/], [{ blocked: "yes" }, /"blocked"/],
+      [{ since: "now" }, /"since"/], [{ seen: iso(T + HOUR) }, /"seen"/], [{ started: T }, /"started"/], [{ since: "2026-12-22T09:00:00-03:00" }, /"since"/], [{ turns: -1 }, /"turns"/], [{ background: 1.5 }, /"background"/], [{ refused: -1 }, /"refused"/], [{ refused: "two" }, /"refused"/], [{ refused: 1e9 }, /"refused"/], [{ refused: 1, refused_what: "x".repeat(121) }, /"refused_what"/], [{ refused_what: 5 }, /"refused_what"/], [{ blocked: "yes" }, /"blocked"/],
       [{ answers: "Yes" }, /"answers"/], [{ answers: ["a", "b", "c", "d", "e"] }, /"answers"/], [{ answers: ["x".repeat(41)] }, /"answers"/], [{ answers: [1] }, /"answers"/]])
       expect(one(o).error, JSON.stringify(o).slice(0, 60)).toMatch(why);
     expect(checkPayload({ lanes: [], sessions: Array.from({ length: LIMITS.sessions + 1 }, () => ses()) }, T).error).toMatch(/at most 60/);
@@ -57,6 +57,14 @@ describe("the line's sessions", () => {
       machine([waits(130, { title: "long" })], { id: 2, name: "Second" }), machine([waits(500, { title: "silent" })], { id: 3, silent: true })));
     expect(r.sessions.map(s => [s.title, s.lamp, s.machine])).toEqual([["long", "bad", 2], ["short", "warn", 1], ["works", "ok", 1], ["older", "ok", 1], ["idle", "off", 1], ["gone", "bad", 1]]);
   });
+  it("one that stopped after a refused step is with those that wait; one that works on, or is gone, is not", () => {
+    const no = (o = {}) => ses({ refused: 2, refused_what: "Bash: [A rule]", since: iso(T - 20 * MIN), ...o });
+    const r = line(snap(machine([ses({ title: "works", refused: 1, refused_what: "Edit: [A rule]" }), ses({ title: "idle", state: "idle", why: "turn_end" }), no({ title: "stopped", state: "idle", why: "turn_end" }), waits(5, { title: "asks" }), waits(90, { title: "asks long" }), no({ title: "gone", state: "gone", why: "idle" })])));
+    expect(r.sessions.map(s => [s.title, s.lamp])).toEqual([["asks long", "warn"], ["stopped", "warn"], ["asks", "warn"], ["works", "ok"], ["idle", "off"], ["gone", "bad"]]);
+    expect(line(snap(machine([no({ state: "idle", why: "turn_end", since: iso(T - 120 * MIN) })]))).sessions[0].lamp).toBe("bad");
+    // A last step with no refusal counted is nothing
+    expect(checkPayload({ lanes: [], sessions: [ses({ refused_what: "Bash" })] }, T).state.sessions[0].refused_what).toBe("");
+  });
   it("a wait is amber, and red from 2 hours", () => {
     const lamp = min => line(snap(machine([waits(min)]))).sessions[0].lamp;
     expect([lamp(0), lamp(119), lamp(120)]).toEqual(["warn", "warn", "bad"]);
@@ -80,6 +88,11 @@ describe("the alarms", () => {
     expect(alarm("asks", waits(15))).toMatchObject({ on: true, level: "warn", machine: 1, st: "work" });
     expect(alarm("asks", waits(119)).level).toBe("warn");
     expect(alarm("asks", waits(16, { title: "" }), waits(120), waits(3))).toMatchObject({ on: true, level: "bad", f: { n: 2, since: T - 120 * MIN, sessions: [{ title: "Mend the lamp", since: T - 120 * MIN }, { title: "my-fix", since: T - 16 * MIN }] } });
+    // One that stopped after a refused step waits too, and its kind says so
+    const stopped = min => ses({ state: "idle", why: "turn_end", refused: 1, refused_what: "Bash: [A rule]", since: iso(T - min * MIN) });
+    expect(alarm("asks", stopped(14)).on).toBe(false);
+    expect(alarm("asks", stopped(30), waits(20))).toMatchObject({ on: true, level: "warn", f: { n: 2, since: T - 30 * MIN, sessions: [{ kind: "refused" }, { kind: "asks" }] } });
+    expect(alarm("asks", stopped(120)).level).toBe("bad");
     // One that is gone waits for nobody
     expect(alarm("asks", ses({ state: "gone", why: "waits", since: iso(T - 3 * HOUR) })).on).toBe(false);
   });
@@ -139,6 +152,19 @@ describe("the Sessions panel", () => {
     expect(all).toContain('class="al on warn" href="#sessions"><b>A session waits for you</b><span>1 session, 20 minutes</span>');
     await newMachine(env, me, "Second");
     expect(panel(await (await call("/board/control-room", { cookie: c })).text())).toContain("<span>Desk · Mac</span>");
+  });
+  it("says which step was refused, as data, in the row and in control_room", async () => {
+    const [c, me] = await maint(), { token } = await newMachine(env, me, "Mac"), t = Date.now(), at = { since: iso(t - 20 * MIN) };
+    await send(token, { lanes: [], sessions: [ses({ state: "idle", why: "turn_end", refused: 2, refused_what: "Bash: [<Rule>]", ...at }, t), ses({ session: "0123abcd-2", host: "", title: "Goes on", refused: 1, refused_what: "Edit: [Other]" }, t), ses({ session: "0123abcd-3", host: "", state: "waits", why: "answer", ask: "Why?", refused: 1 }, t)] });
+    const all = await (await call("/board/control-room", { cookie: c })).text(), p = panel(all);
+    expect(p).toContain('<span class="cnt warn">3</span>');
+    expect(p).toMatch(/<span class="mini warn">.*<b>a step was refused: Bash: \[&lt;Rule&gt;\]<\/b>.*idle for 20 minutes/s);
+    expect(p).toMatch(/<b>a step was refused<\/b><\/span><span class="heldby"><b>Why\?<\/b>/);
+    expect(p).not.toContain("[Other]");
+    expect(all).toContain("<b>A session waits for you</b><span>1 session, 20 minutes</span>");
+    const tok = await toolToken(c), s = await session(tok), room = (await tool(tok, s.id, "control_room")).data;
+    expect(room.machines[0].sessions[0]).toMatchObject({ state: "idle", refused: 2, refused_what: "Bash: [<Rule>]" });
+    expect(room.alarms.find(a => a.key === "asks").sessions).toEqual([{ title: "Mend the lamp", since: new Date(Date.parse(at.since)).toISOString(), kind: "refused" }]);
   });
   it("is for maintainers: a developer and a visitor get none of it", async () => {
     const [, me] = await maint(), { token } = await newMachine(env, me, "Mac"), [dev] = await signedIn("dev", { github: "dev" });

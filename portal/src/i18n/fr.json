@@ -1630,5 +1630,7 @@
  "The exchange, {n} messages": {
   "one": "L'échange, {n} message",
   "other": "L'échange, {n} messages"
- }
+ },
+ "a step was refused": "une étape a été refusée",
+ "a step was refused: {what}": "une étape a été refusée : {what}"
 }

@@ -1576,5 +1576,7 @@
  "Your reply, as it will be sent": "你的回复，将按此发送",
  "The exchange, {n} messages": {
   "other": "对话，{n} 条消息"
- }
+ },
+ "a step was refused": "有一步被拒绝",
+ "a step was refused: {what}": "有一步被拒绝：{what}"
 }

@@ -446,7 +446,9 @@ station lists those items, and `control_room` gives them with the alarm
 (`items`: `{ id, title, kind }`), the lowest numbers first, 50 at most.
 
 **A session waits for you** is on when a session has waited for a person for 15
-minutes, and red after 2 hours. **A session is gone** is on for a day when a
+minutes, and red after 2 hours. A session that stopped after auto mode refused one
+of its steps waits too, though it asks nothing (`kind` is `refused`, else `asks`).
+**A session is gone** is on for a day when a
 session's process stopped while it worked or waited, with no end said. Both name
 their sessions in `control_room` (`sessions`: `{ title, since }`).
 
@@ -495,12 +497,14 @@ The first thing on the page: one row for each thing that waits for this
 maintainer. A press opens a row to its facts and its buttons, one row at a time
 and with no script; `/board/control-room?row=<id>` opens one from a link. The
 rows and their order are `src/for-you.js`, their words `src/pages/for-you.js`.
-Each row is read from a source that is there already, and nothing is kept for it:
+Each row is read from a source that is there already, and only a decision is kept
+for the lane:
 
 | Row | Its source | Answered |
 | --- | --- | --- |
+| `decision-<id>` | what a session of theirs asked with the MCP's `ask` (below) | on the row, or in the session at level 3 |
 | `pr-<number>` | a contributor's pull request that waits for us | on GitHub |
-| `session-<id>` | a session on one of their machines that waits for a person, with its `ask`, `answers` and `blocked` | in the session |
+| `session-<id>` | a session on one of their machines that waits for a person, with its `ask`, `answers` and `blocked`, or that stopped after a refused step; not while a decision it posted says the same | in the session |
 | `item-<id>`, `draft-<id>` | their tools' drafts, one row an item, a new post's by itself | on the row, as on `/board/inbox/sessions` |
 | `posts` | the posts ZyperBot could not decide, with their count, less those a draft of theirs decides | in To review |
 | `close-<id>` | a reporter who asks to close what others share | on the row, as on the item's page |
@@ -519,7 +523,43 @@ is the row's question.
 A row that was answered stays, quiet, with what happened, until the page reads
 again and its source has it no more. When GitHub gave nothing yet, or one of
 their machines is silent, the lane says so in place of "Nothing waits for you."
-`control_room` gives the same rows in the same order as `for_you`.
+`control_room` gives the rows that wait, in the same order, as `for_you`.
+
+**Decisions** (`src/decisions.js`, `migrations/0039_decisions.sql`). A session asks
+its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
+
+- `ask { kind, level, who, since, rank, question, facts, answers, reply?, url?, session? }`:
+  the kinds are `reply`, `approve`, `choice`, `board`, `session`; `facts` are
+  `changes`, `breaks`, `touches`, `undo` and `more` (a list of `{ label, value }`); a
+  reply is `{ to, url, text, exchange }`. With its `session` (`local_...`), the row
+  names the session and takes the place of its own row. 60 are open at most.
+- `decision { id }` and `my_decisions { session? }`: the state (`open`, `answered`,
+  `in work`, `done`, `withdrawn`, `expired`) and the answer.
+- `decision_progress { id, state, note? }`: `in work` takes the answer and returns
+  it, once; `done` closes the row. An answer with nothing to do goes to `done` at once.
+- `revise { id, ... }`: new values for the fields given. `withdraw { id, why }`.
+
+The levels: 1 is one press. 2 changes production or cannot be undone: it needs all
+four facts, and its button is held for one and a half seconds. 3 is answered in its
+session. **Level 2 is answered on the page only with `DECISIONS_LEVEL_2 = "1"` in
+`wrangler.toml`; without it, such a row shows its facts and leads to its session.**
+
+What an answer may do, each rule in the statement that writes it:
+
+1. Only the person's own browser answers or takes an answer back: the session cookie
+   and the Board's own form. No tool, token or report can, and nobody can for another
+   maintainer.
+2. An answer is for one version of what was asked, and a reply's is the exact text of
+   its form. A change of the question, the facts, the answers or the draft is a new
+   version: an answer before it counts no more, and the row says so.
+3. An answer is taken once. Until then the row has Undo. One that no session took in
+   a day has expired.
+4. A session takes the answer before it acts, and acts on what that call returned.
+   Its own decisions are those of its sign-in, not of a tool with the same name.
+
+An answered row stays in its place, quiet, with how far it is; an hour after it is
+done it is a line under the rows, for a day. Each step is kept in `decision_steps`,
+whose newest one is part of the page's stamp. Rows go 90 days after they closed.
 
 ### Sessions
 
@@ -548,6 +588,7 @@ session itself.
      "UserPromptSubmit": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "PreToolUse": [ { "matcher": "AskUserQuestion|mcp__ccd_turn__wrap_up", "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "PostToolBatch": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
+     "PermissionDenied": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "Notification": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "Stop": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
      "StopFailure": [ { "hooks": [ { "type": "command", "command": "/usr/bin/python3", "args": ["/path/to/session-state.py"], "async": true, "timeout": 10 } ] } ],
@@ -573,13 +614,16 @@ no label, cannot be told from other words. The home folder is `~`. In a report,
   "title": "Mend the lamp", "model": "a-model", "app": "Claude",
   "state": "waits", "why": "answer", "since": "2026-12-22T20:00:00Z", "seen": "2026-12-22T20:00:00Z",
   "started": "2026-12-22T18:00:00Z", "turns": 3, "recap": "The fix is in. Nothing is pushed.",
-  "ask": "Push it?", "answers": ["Push it", "Not now"], "blocked": true, "background": 0 }
+  "ask": "Push it?", "answers": ["Push it", "Not now"], "blocked": true, "background": 0,
+  "refused": 1, "refused_what": "Bash: [Irreversible Local Destruction]" }
 ```
 
 `state` is `working`, `waits`, `idle`, `ended` or `gone` (its process stopped with
 no end said; `why` is then the state it had). `host` is the app's id of the
-session, the same as a job's `session`. A title and a branch have 120 characters
-at most, a folder 200, `recap` 400, `ask` 200, a model 60, an app 40, and there
+session, the same as a job's `session`. `refused` is how many steps auto mode
+refused in the turn, until the next prompt, and `refused_what` the last one: the
+tool and the reason, never what the tool was given. A title and a branch have 120 characters
+at most, a folder 200, `refused_what` 120, `recap` 400, `ask` 200, a model 60, an app 40, and there
 are 4 answers of 40 at most.
 
 The seventeen alarms are kept over time (`src/alarms.js`, tables `alarms` and
@@ -595,12 +639,15 @@ when it is on for any maintainer. A lit tile says since when, who took it and
 the last note; the open station lists the notes of the last week. Rows go 90
 days after their alarm went off.
 
-The answer to a report is `{ "ok": true, "alarms": [...], "queue": { "first": [...] } }`:
+The answer to a report is `{ "ok": true, "alarms": [...], "queue": { "first": [...] }, "decisions": [...] }`:
 every alarm as `{ key, level, on, since, taken_client }`, and the work that goes
 first. It is the last answer kept in
 `settings.control_room_alarms`, 5 minutes old at most. The script keeps the alarms in
 `~/Library/Caches/ZyperOS/alarms.json` (beside its cache), so a watcher on the
-machine reads a file and asks the Board nothing. The keys: `queue`, `held`,
+machine reads a file and asks the Board nothing. `decisions` are the answers that
+wait for a session of that machine's owner, as of now (`{ id, session, client,
+answered }`, never the words): the script keeps them in `decisions.json`, so a
+watcher can tell the session. The keys of the alarms: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
 `reporter`, `disk`, `machine`, `label`, `unplanned`,
 `asks`, `lost`, `device`.

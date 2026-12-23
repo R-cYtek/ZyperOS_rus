@@ -1630,5 +1630,7 @@
  "The exchange, {n} messages": {
   "one": "A conversa, {n} mensagem",
   "other": "A conversa, {n} mensagens"
- }
+ },
+ "a step was refused": "um passo foi recusado",
+ "a step was refused: {what}": "um passo foi recusado: {what}"
 }

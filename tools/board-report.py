@@ -99,7 +99,8 @@ reported. What each part reads:
            Claude Code session that works on ZyperOS, in "dir" (the folder
            above when it is not there). Sent of each: its ids, its folder's
            name, branch, title, model and state, its last status text, its
-           open question with the answers, and which app runs it: the first
+           open question with the answers, how many steps auto mode refused
+           in its turn with the last one, and which app runs it: the first
            of "apps" whose "match" fits the path of its program. In its
            texts the home folder is ~ and what may be a secret is left out.
            Its transcript's place, its whole path and its process are not
@@ -152,6 +153,14 @@ Every alarm is in it, on or off; "since" (milliseconds) and "taken_client"
 (the tool that handles it) are null when there is none. The file is replaced
 whole each time a report is accepted; its own time says when that was.
 
+The answers that wait for a session are kept beside it, in decisions.json: a
+maintainer answered in the Control Room what a session asked with the Board's
+ask, and no session took the answer yet. A watcher tells that session, which
+reads the answer with its own tool. The file never has the answer itself:
+
+    [{"id": 12, "session": "local_1", "client": "a tool",
+      "answered": "2026-12-23T04:10:00.000Z"}, ...]
+
 The work that goes first is kept beside it, in queue-first.tsv, for the build
 queue: one line for each pull request or item, with no header, its fields
 apart by a tab: the pull request, the item, why (contributor, urgent or
@@ -161,7 +170,7 @@ release). A field with nothing in it is empty:
     <tab>398<tab>urgent
 
 It is replaced whole in the same way, and is empty when nothing goes first.
---print leaves both alone.
+--print leaves all of them alone.
 """
 import argparse
 import ast
@@ -1030,7 +1039,8 @@ def collect_sessions(conf, unnamed, now):
                     "branch": text(s.get("branch"))[:120], "title": said_text(s.get("title"), 120), "model": said_text(s.get("model"), 60), "app": app[:40],
                     "state": state, "why": why, "since": s["since"], "seen": s["seen"], "started": s["started"], "turns": whole(s.get("turns")), "recap": said_text(s.get("recap"), 400),
                     "ask": said_text(s.get("ask"), 200), "answers": [a for a in (said_text(a, 40) for a in answers) if a][:4],
-                    "blocked": s.get("blocked") is True, "background": whole(s.get("background"))})
+                    "blocked": s.get("blocked") is True, "background": whole(s.get("background")),
+                    "refused": whole(s.get("refused")), "refused_what": said_text(s.get("refused_what"), 120) if whole(s.get("refused")) else ""})
     out.sort(key=lambda s: s["seen"], reverse=True)
     out.sort(key=lambda s: s["state"] != "waits")
     return out[:MAX_SESSIONS]
@@ -1279,11 +1289,14 @@ def put_whole(file, text, more=lambda: ""):
 
 
 def keep_answer(conf, answer):
-    """What the Board's answer to an accepted report says: its alarms, and the
-    work that goes first in the build queue. A part the answer does not have
+    """What the Board's answer to an accepted report says: its alarms, the
+    decisions whose answer waits for its session, and the work that goes first
+    in the build queue. A part the answer does not have
     leaves its file as it was."""
     if isinstance(answer.get("alarms"), list):
         keep(conf, "alarms.json", json.dumps(answer["alarms"], indent=1))
+    if isinstance(answer.get("decisions"), list):
+        keep(conf, "decisions.json", json.dumps(answer["decisions"], indent=1))
     first = answer["queue"].get("first") if isinstance(answer.get("queue"), dict) else None
     if isinstance(first, list):
         keep(conf, "queue-first.tsv", "".join(line for line in map(first_line, first) if line))
@@ -1594,6 +1607,12 @@ def self_test():
         keep_answer(conf, {"ok": True, "queue": {"first": []}})
         ok.append(("and an empty list empties it", open(tsv).read() == ""))
         ok.append(("the answer's alarms are kept beside the cache, whole, with nothing left aside", json.load(open(kept)) == alarms and not [f for f in os.listdir(d) if f.startswith(".aside-")]))
+        waiting, answered = os.path.join(d, "decisions.json"), [{"id": 12, "session": "local_1", "client": "a tool", "answered": "2026-12-23T04:10:00.000Z"}]
+        ok.append(("an answer with no decisions writes none", not os.path.exists(waiting)))
+        keep_answer(conf, {"ok": True, "decisions": answered})
+        ok.append(("the answers that wait for a session are kept, and leave the alarms as they were", json.load(open(waiting)) == answered and json.load(open(kept)) == alarms))
+        keep_answer(conf, {"ok": True, "decisions": []})
+        ok.append(("and none empties the list", json.load(open(waiting)) == []))
         if sys.platform == "darwin":
             ok.append(("this process's folder is read from the system", os.path.realpath(cwd_of(os.getpid()) or "") == os.path.realpath(os.getcwd())))
             ok.append(("a process that is gone has no folder", cwd_of(gone) is None))
@@ -1663,9 +1682,10 @@ def self_test():
             with open(os.path.join(states, f), "w") as h:
                 h.write(v)
         where = {"dir": states, "apps": [{"match": "/no/such/", "name": "Other"}, {"match": "sleep$", "name": "Desk"}]}
-        put("tells-key", title="Use sk-abc1 here", ask="Is password: hunter2 right?", answers=["Bearer abc.d", "No"], recap="It used aB3.dE-5f/Gh+7jK=9LmN0pQ on fix/lamp, 5f07115e.", state="idle")
+        put("tells-key", refused=2, refused_what="Bash: password: hunter2 " + "word " * 50, title="Use sk-abc1 here", ask="Is password: hunter2 right?", answers=["Bearer abc.d", "No"], recap="It used aB3.dE-5f/Gh+7jK=9LmN0pQ on fix/lamp, 5f07115e.", state="idle")
         told = {s["session"]: s for s in report(dict(conf, sessions=where))["sessions"]}["tells-key"]
         ok.append(("a secret that a state file holds is left out of each of its texts", (told["title"], told["ask"], told["answers"], told["recap"]) == ("Use \u2026 here", "Is password: \u2026 right?", ["Bearer \u2026", "No"], "It used \u2026 on fix/lamp, 5f07115e.")))
+        ok.append(("the steps that were refused are sent, with the last one cleaned and cut", told["refused"] == 2 and told["refused_what"].startswith("Bash: password: \u2026 word") and len(told["refused_what"]) <= 120))
         os.unlink(os.path.join(states, "tells-key.json"))
         ok += [("left out of a text: " + repr(v), redact(v) == want and redact(want) == want) for v, want in REDACTED]
         beside = os.path.join(os.path.dirname(os.path.abspath(__file__)), "session-state.py")
@@ -1690,7 +1710,7 @@ def self_test():
         ok += [("with no folder of state files a report has no sessions", "sessions" not in out),
                ("those that wait are first, then the newest, and old, broken and unknown ones are left out", sent[0]["session"] == "waits-one" and [s["session"] for s in sent[3:]] == ["gone-one1", "ended-one", "reused-one"] and set(got) == {"waits-one", "idle-one-1", "works-one", "gone-one1", "ended-one", "reused-one"}),
                ("a session is sent with only what the Board shows", got["idle-one-1"] == {"session": "idle-one-1", "host": host, "folder": "my-fix", "branch": "my-fix", "title": "Mend the lamp", "model": "a-model", "app": "Desk", "state": "idle", "why": "turn_end",
-                "since": iso(0), "seen": iso(0), "started": iso(7200), "turns": 3, "recap": "Done.", "ask": "", "answers": [], "blocked": False, "background": 1}),
+                "since": iso(0), "seen": iso(0), "started": iso(7200), "turns": 3, "recap": "Done.", "ask": "", "answers": [], "blocked": False, "background": 1, "refused": 0, "refused_what": ""}),
                ("nothing of the machine is in it: no path, no process, no key", not any(x in json.dumps(sent) for x in (d, "/secret", "transcript", "_seen_s", '"pid"', os.path.expanduser("~"), "Ab3dEf6hIj9kLmNoPq2s"))),
                ("its question says ~, its answers are 4 of 40 at most, its last text 400", got["waits-one"]["ask"] == "Push ~/x?" and got["waits-one"]["answers"] == ["Yes", "No " * 12 + "No\u2026", "a", "b"] and 390 < len(got["waits-one"]["recap"]) <= 400 and got["waits-one"]["recap"].endswith("\u2026")),
                ("a value of the wrong kind is as if it was not there, and an unnamed folder has no name", (got["works-one"]["turns"], got["works-one"]["host"], got["works-one"]["folder"]) == (0, "", "")),

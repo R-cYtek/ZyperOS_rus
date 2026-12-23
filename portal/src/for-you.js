@@ -10,7 +10,7 @@
 // - pull: a contributor's pull request that waits for us (waitsOf in
 //   src/github.js), one row for each pull request.
 // - session: an open question of a coding session on this maintainer's own
-//   machine (src/machines.js), when it did not post it as a decision. Level
+//   machine, or one that stopped after a step was refused (src/machines.js), when it did not post it as a decision. Level
 //   3: only its session takes the answer.
 // - draft: the Board changes of this maintainer's tools that wait for an OK,
 //   one row for each item, the boxes of /board/inbox/sessions.
@@ -20,6 +20,7 @@
 // - alarm: an alarm that is on, whose last note asks this maintainer by name.
 import { waitingDrafts, boxesOf } from "./mcp/drafts.js";
 import { decisionsOf } from "./decisions.js";
+import { forPerson } from "./control-room.js";
 
 // Who waits, the first thing the order goes by: a contributor, then what
 // holds the line, then the rest. Inside each the oldest is first.
@@ -85,7 +86,7 @@ export function forYou({ me, sources, posts, theirs, alarms, notes, sessions, tr
     if (s && s.state === "waits" && s.why === "answer" && (d.now === "open" || (d.now === "answered" && s.since <= d.answered_at))) asks.add(s);
     rows.push({ id: `decision-${d.id}`, kind: "decision", rank: s && !d.closed_at ? Math.min(d.rank, rankOf(s)) : d.rank, since: d.since, decision: d, session: s || null, quiet: d.now !== "open" });
   }
-  for (const s of sessions) if (s.state === "waits" && mine.has(s.machine) && !asks.has(s))
+  for (const s of sessions) if (forPerson(s) && mine.has(s.machine) && !asks.has(s))
     rows.push({ id: `session-${s.session}`, kind: "session", rank: rankOf(s), since: s.since, session: s });
   // Rank: the rest. A draft, a post and a close ask are about an item, and
   // the Board does not know that a contributor or a train waits for one

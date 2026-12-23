@@ -1576,5 +1576,7 @@
  "Your reply, as it will be sent": "Câu trả lời của bạn, đúng như sẽ được gửi",
  "The exchange, {n} messages": {
   "other": "Cuộc trao đổi, {n} tin nhắn"
- }
+ },
+ "a step was refused": "một bước bị từ chối",
+ "a step was refused: {what}": "một bước bị từ chối: {what}"
 }

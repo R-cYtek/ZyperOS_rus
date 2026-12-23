@@ -1576,5 +1576,7 @@
  "Your reply, as it will be sent": "送信される返信の文面",
  "The exchange, {n} messages": {
   "other": "これまでのやり取り、{n} 件"
- }
+ },
+ "a step was refused": "手順が拒否されました",
+ "a step was refused: {what}": "手順が拒否されました：{what}"
 }

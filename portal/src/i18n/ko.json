@@ -1576,5 +1576,7 @@
  "Your reply, as it will be sent": "보낼 그대로의 답장",
  "The exchange, {n} messages": {
   "other": "주고받은 메시지 {n}개"
- }
+ },
+ "a step was refused": "단계가 거부됨",
+ "a step was refused: {what}": "단계가 거부됨: {what}"
 }

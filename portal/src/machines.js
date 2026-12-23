@@ -73,14 +73,14 @@ function sessionRow(s, t) {
   if (s.host != null && !session(s.host)) return { error: `a session's "host" is at most ${LIMITS.session} letters, digits, _ and -` };
   if (!SESSION_STATES.includes(s.state)) return { error: `a session's "state" is one of ${SESSION_STATES.join(", ")}` };
   if (!WHYS[s.state].includes(s.why)) return { error: `a session's "why" when it is ${s.state} is one of ${WHYS[s.state].join(", ")}` };
-  for (const [k, max] of [["folder", LIMITS.text], ["branch", LIMITS.title], ["title", LIMITS.title], ["model", LIMITS.model], ["app", LIMITS.app], ["recap", LIMITS.recap], ["ask", LIMITS.ask]])
+  for (const [k, max] of [["folder", LIMITS.text], ["branch", LIMITS.title], ["title", LIMITS.title], ["model", LIMITS.model], ["app", LIMITS.app], ["recap", LIMITS.recap], ["ask", LIMITS.ask], ["refused_what", LIMITS.title]])
     if (s[k] != null && !upTo(s[k], max)) return { error: `a session's "${k}" is a text of at most ${max} characters` };
   for (const k of ["since", "seen", "started"]) if (!isoTime(s[k]) || Date.parse(s[k]) > t + 60000) return { error: `a session's "${k}" is an ISO time in UTC, not in the future` };
-  for (const k of ["turns", "background"]) if (s[k] != null && !whole(s[k])) return { error: `a session's "${k}" is a whole number, ${LIMITS.count} at most` };
+  for (const k of ["turns", "background", "refused"]) if (s[k] != null && !whole(s[k])) return { error: `a session's "${k}" is a whole number, ${LIMITS.count} at most` };
   if (s.blocked != null && typeof s.blocked !== "boolean") return { error: 'a session\'s "blocked" is true or false' };
   if (s.answers != null && !(Array.isArray(s.answers) && s.answers.length <= LIMITS.answers && s.answers.every(a => upTo(a, LIMITS.answer)))) return { error: `a session's "answers" is at most ${LIMITS.answers} texts of ${LIMITS.answer} characters` };
   const texts = Object.fromEntries(["folder", "branch", "title", "model", "app", "recap", "ask"].map(k => [k, (s[k] || "").trim()]));
-  return { row: { session: s.session, host: s.host || "", ...texts, answers: s.answers || [], blocked: !!s.blocked, state: s.state, why: s.why, since: s.since, seen: s.seen, started: s.started, turns: s.turns || 0, background: s.background || 0 } };
+  return { row: { session: s.session, host: s.host || "", ...texts, answers: s.answers || [], blocked: !!s.blocked, state: s.state, why: s.why, since: s.since, seen: s.seen, started: s.started, turns: s.turns || 0, background: s.background || 0, refused: s.refused || 0, refused_what: s.refused ? (s.refused_what || "").trim() : "" } };
 }
 // Whose something is: a session's ids and its folder, all empty for a person's
 // own terminal
