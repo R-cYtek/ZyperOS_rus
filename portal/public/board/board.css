@@ -1499,6 +1499,8 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .cr .unit .t { font-size: 12.5px; color: var(--text-dim); }
 /* The handhelds under the slots, and a session's title where its id would be */
 .cr .units + .units { margin-top: 6px; }
+/* A handheld says who uses it, in a sentence: a row each, not a third of the panel */
+.cr .units.hands { grid-template-columns: minmax(0, 1fr); }
 .cr .sname { display: inline-block; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .cr .unit .sname { max-width: 100%; }
 .cr .gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
@@ -1541,8 +1543,9 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
   .cr .ann { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cr .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 6px; }
   .cr .mini { flex-direction: column; align-items: flex-start; gap: 3px; }
-  .cr .sess .mini { position: relative; padding-left: 34px; }
-  .cr .sess .mini .lamp { position: absolute; left: 12px; top: 9px; }
+  /* .minis.tight sets the padding with four classes: this must be as strong, or the title sits under the lamp */
+  .cr .sess .minis.tight .mini { position: relative; padding-left: 34px; }
+  .cr .sess .minis.tight .mini .lamp { position: absolute; left: 12px; top: 12px; }
   .cr .sess .mini .minimeta { justify-content: flex-start; max-width: none; text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { .cr .pipe, .cr .lamp, .cr .xp.in { animation: none !important; } }
