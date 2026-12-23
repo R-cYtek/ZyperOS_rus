@@ -136,6 +136,9 @@ extern const dev_default dev_coreopts_r36s[];
 	/* ...on one LED of two colours: LED Lights' Color where its tree names them */ \
 	.one_light = true, \
 	.thermal_zones = r36s_zones, \
+	/* 90 C, not the tree's 85: at full load it passes 85 C in about two and \
+	 * a half minutes, and its CPU then runs slower about half of the time */ \
+	.throttle = DEV_THROTTLE_PX30(90), \
 	/* None until a real R36S's cutoff is measured: ROCKNIX's battery table \
 	 * for it (rk3326-gameconsole-r3xs.dtsi, the BSP's curve) puts 3.38 V at \
 	 * 20%, under the design minimum its trees give (3.50 V in its 20260901 \

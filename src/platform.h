@@ -878,6 +878,14 @@ const char *plat_battery_info_path(void);   /* optional: NULL */
  * seconds. */
 bool plat_chip_temp(int *mc);   /* optional: false, no reading */
 
+/* MENU > System > Slow Down At (src/throttle.h): the kernel's slow-down trip,
+ * the profile's throttle.trip of each of its thermal_zones, set to `c`
+ * degrees C, written only where it holds another (so the tree's own, at a
+ * start, is left as the boot left it), and a line in the log for each write.
+ * True when every one of those zones holds it after; false where there are
+ * none or one refused. Never the critical trip. */
+bool plat_throttle_set(int c);   /* optional: false, nothing written */
+
 /* What the charging screen shows (src/charging.h): the charge, the current and
  * voltage, the charge in mAh, the cable and what it is plugged into, and
  * whether the charge limit holds it. False with no battery to read. A line
