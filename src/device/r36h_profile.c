@@ -97,6 +97,7 @@ const device_profile device_profile_r36h = {
 	.wifi = DEV_WIFI_ADAPTER,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = r36h_zones,
+	.throttle = DEV_THROTTLE_PX30(85),
 	.batt_empty_mv = 0,
 	/* Its GPIO lines: the R36S's tree's, which it boots, the BTN_FN pin
 	 * with no key on this case (r36s_gpio.h) */

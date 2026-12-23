@@ -82,6 +82,7 @@ const device_profile device_profile_pixel2 = {
 	.wifi = DEV_WIFI_ADAPTER,
 	.pwron = &PWRON_RK817,
 	.thermal_zones = pixel2_zones,
+	.throttle = DEV_THROTTLE_PX30(85),
 	/* 3.45 V: 50 mV over its battery's 3.40 V design minimum (pixel2_levels.h) */
 	.batt_empty_mv = PX2_BATT_EMPTY_MV,
 	.gpio = PIXEL2_GPIO,
