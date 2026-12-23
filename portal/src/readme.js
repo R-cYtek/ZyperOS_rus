@@ -27,7 +27,7 @@ import { THEMES, STEP_ART, COMMUNITY_ART } from "./gen/readme-art.js";
 import { svgPng } from "./card.js";
 import { glyphPath } from "./pages/pixel.js";
 import { KIND } from "./pages/parts.js";
-import { VOTES, getSetting, putSetting } from "./db.js";
+import { VOTES, getSetting, putSetting, dbRefused } from "./db.js";
 import { memberCount } from "./discord.js";
 import { repoCounts, cardImageDownloads } from "./github.js";
 
@@ -127,12 +127,23 @@ async function hash(s) {
   return [...new Uint8Array(d).slice(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
+// The last one drawn, when the database refuses: never a broken picture
+async function pictureOf(env, ctx, name, svg) {
+  let s;
+  try { s = await svg(); } catch (e) {
+    const kept = dbRefused(e) && await env.MEDIA.get(`readme/${name}.png`);
+    if (!kept) throw e;
+    return new Response(kept.body, { headers: PNG_HEAD });
+  }
+  return picture(env, ctx, name, s);
+}
+const PNG_HEAD = { "content-type": "image/png", "cache-control": "public, max-age=3600" };
+
 // Served from storage while it shows the same; drawn again when it does not.
 // An hour in GitHub's image proxy (and a browser) at most.
 async function picture(env, ctx, name, svg) {
   const key = `readme/${name}.png`, v = await hash(`${DESIGN}\u0001${svg}`);
-  const head = { "content-type": "image/png", "cache-control": "public, max-age=3600" };
-  const kept = await env.MEDIA.get(key);
+  const head = PNG_HEAD, kept = await env.MEDIA.get(key);
   if (kept && kept.customMetadata && kept.customMetadata.v === v) return new Response(kept.body, { headers: head });
   let png;
   try { png = await svgPng(svg); } catch (e) {
@@ -257,14 +268,18 @@ ${right.length ? rt : empty(RIGHT, "Nothing on its way yet", c)}
 }
 
 export async function boardNowImage(env, ctx, theme) {
-  return picture(env, ctx, `board-${theme}`, boardNowSvg(await boardNow(env.DB), theme));
+  return pictureOf(env, ctx, `board-${theme}`, async () => boardNowSvg(await boardNow(env.DB), theme));
 }
 
 // ---- The community's numbers ----
 
 // What the timer kept: { cards, discord, stars, contributors, at }
 export async function communityNumbers(db) {
-  try { const v = JSON.parse(await getSetting(db, "community")); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+  try { const v = JSON.parse(await getSetting(db, "community")); return v && typeof v === "object" ? v : {}; } catch (e) {
+    // No answer is not no numbers: they would be drawn, and kept, as dashes
+    if (dbRefused(e)) throw e;
+    return {};
+  }
 }
 
 // The card images written (src/github.js counts them from GitHub's releases
@@ -337,6 +352,6 @@ export async function communityJson(env) {
 }
 
 export async function communityImage(env, ctx, theme, only = null) {
-  return picture(env, ctx, only ? `community-${only}-${theme}` : `community-${theme}`,
-    communitySvg(await communityNumbers(env.DB), theme, only));
+  return pictureOf(env, ctx, only ? `community-${only}-${theme}` : `community-${theme}`,
+    async () => communitySvg(await communityNumbers(env.DB), theme, only));
 }

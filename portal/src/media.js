@@ -6,7 +6,7 @@ import { award } from "./bones.js";
 import { answered } from "./asks.js";
 import { cleanJpeg, cleanPng, cleanWebp, archiveProblem, deviceTreeProblem } from "./scrub.js";
 import { html, redirect, done } from "./http.js";
-import { now, requestById, addEvent } from "./db.js";
+import { now, requestById, addEvent, dbRefused } from "./db.js";
 import { notify } from "./notify.js";
 import { currentPerson, randomToken, sha256 } from "./auth/session.js";
 import { withContext } from "./ctx.js";
@@ -106,7 +106,7 @@ export async function storeCommentPictures(env, p, requestId, commentId, pics) {
       took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, kind, comment_id, created_at)
         SELECT ?, ?, ?, ?, ?, 1000 + (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'comment'), 'comment', ?, ? WHERE 1${DAY_SQL}`)
         .bind(key, requestId, p.id, x.type, x.bytes.length, requestId, commentId, now(), ...dayBinds(p, x.bytes.length)).run();
-    } catch { took = { meta: { changes: 0 } }; }
+    } catch (e) { if (dbRefused(e)) throw e; took = { meta: { changes: 0 } }; }
     if (!took.meta.changes) return false;
     try { await env.MEDIA.put(key, x.bytes, { httpMetadata: { contentType: x.type } }); }
     catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return false; }
@@ -138,7 +138,7 @@ export async function upload(req, env, ctx, id) {
     took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, created_at)
       SELECT ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'picture'), ? WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'picture') < ?${DAY_SQL}`)
       .bind(key, id, p.id, k[0], bytes.length, id, now(), id, PER, ...dayBinds(p, bytes.length)).run();
-  } catch { took = { meta: { changes: 0 } }; }
+  } catch (e) { if (dbRefused(e)) throw e; took = { meta: { changes: 0 } }; }
   if (!took.meta.changes) return await dayFull(env, p, bytes.length) ? page({ title: tr("Pictures"), status: 429, body: html`<h1>${tr("That is a day's uploads")}</h1><p class="sub">${tr("You can add more tomorrow.")}</p><p><a href="${`/board/${id}`}">${tr("Back to the request")}</a></p>` }) : no(tr("A request can have 3 pictures."));
   try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: k[0] } }); }
   catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no(tr("That picture did not save. Try again.")); }
@@ -160,7 +160,7 @@ async function uploadVideo(env, ctx, p, r, f, no) {
     took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, kind, created_at)
       SELECT ?, ?, ?, ?, ?, ?, 'video', ? WHERE NOT EXISTS (SELECT 1 FROM media WHERE request_id = ? AND kind = 'video')${DAY_SQL}`)
       .bind(key, id, p.id, v.type, v.bytes.length, VIDEO_SLOT, now(), id, ...dayBinds(p, v.bytes.length)).run();
-  } catch { took = { meta: { changes: 0 } }; }
+  } catch (e) { if (dbRefused(e)) throw e; took = { meta: { changes: 0 } }; }
   if (!took.meta.changes) return await dayFull(env, p, v.bytes.length) ? full() : no(tr("A request can have 1 video."));
   try { await env.MEDIA.put(key, v.bytes, { httpMetadata: { contentType: v.type } }); }
   catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); return no(tr("That video did not save. Try again.")); }
@@ -349,7 +349,7 @@ export async function addLog(req, env, ctx, id) {
       took = await env.DB.prepare(`INSERT INTO media (key, request_id, person_id, type, size, slot, kind, name, created_at)
         SELECT ?, ?, ?, 'application/octet-stream', ?, ? + (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log'), 'log', ?, ?
         WHERE (SELECT COUNT(*) FROM media WHERE request_id = ? AND kind = 'log') < ?${DAY_SQL}`).bind(key, id, p.id, bytes.length, LOG_SLOT, id, name, now(), id, LOGS, ...dayBinds(p, bytes.length)).run();
-    } catch { took = { meta: { changes: 0 } }; }
+    } catch (e) { if (dbRefused(e)) throw e; took = { meta: { changes: 0 } }; }
     if (!took.meta.changes) { stop = await dayFull(env, p, bytes.length) ? [429, tr("That is a day's uploads. You can add more tomorrow.")] : [400, tr("A request can have 10 log files. Ask a developer if more are needed.")]; break; }
     try { await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: "application/octet-stream" } }); }
     catch { await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run(); stop = [400, tr("That file did not save. Try again.")]; break; }

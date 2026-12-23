@@ -1,0 +1,327 @@
+// When the database refuses (D1's rows of the day are used): every page and
+// call answers softly, visitors see the last copy, a handheld's logs are kept
+// and reach the table once, and no other error is hidden by it.
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { env } from "cloudflare:workers";
+import worker, { ROUTES } from "../src/index.js";
+import { wipe, call, signedIn, request } from "./helpers.js";
+import { toolToken, rpc } from "./oauth-helpers.js";
+import { tarGz } from "./fixtures.js";
+import { newMachine } from "../src/machines.js";
+import { putHeld } from "../src/tickets.js";
+import { expireClaims } from "../src/claims.js";
+import { midnight } from "../src/soft.js";
+
+const said = kind => new Error(`D1_ERROR: Your account has exceeded D1's free tier daily row ${kind} limit. Upgrade to a paid plan or wait.`);
+// A database that refuses: every query, or the writes only
+function refusing({ reads = true, error = said(reads ? "read" : "write") } = {}) {
+  const raw = Symbol("raw"), bad = s => reads || !/^\s*(SELECT|WITH)/i.test(s), no = async () => { throw error; };
+  const wrap = (st, sql) => ({ [raw]: st, sql, bind: (...b) => wrap(st.bind(...b), sql), ...Object.fromEntries(["first", "all", "run", "raw"].map(k => [k, bad(sql) ? no : (...a) => st[k](...a)])) });
+  return { prepare: sql => wrap(env.DB.prepare(sql), sql), batch: l => (l.some(s => bad(s.sql)) ? no() : env.DB.batch(l.map(s => s[raw]))) };
+}
+const DOWN = { DB: refusing(), PAGE_CACHE_SECONDS: "300" }, UP = { PAGE_CACHE_SECONDS: "300" };
+const one = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
+let n = 0;
+const fresh = () => `?f=open&t=${Date.now()}${++n}`;
+const keys = async prefix => (await env.MEDIA.list({ prefix })).objects.map(o => o.key);
+beforeEach(async () => {
+  await wipe();
+  for (const p of ["held/", "pages/", "t/", "readme/"]) { const k = await keys(p); if (k.length) await env.MEDIA.delete(k); }
+});
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+
+describe("a page", () => {
+  it("comes back as it was last shown to a visitor, and says from when it is and until when", async () => {
+    const id = await request({ status: "accepted", title: "First one" }), q = fresh();
+    for (const path of ["/board" + q, `/board/${id}${q}`, "/board/pack" + q]) {
+      const live = await (await call(path, { envOver: UP })).text();
+      const r = await call(path, { envOver: DOWN }), t = await r.text();
+      expect([r.status, r.headers.get("x-board-cache"), r.headers.get("cache-control")], path).toEqual([200, "last", "no-store"]);
+      expect(t).toMatch(/<main class="[^"]*"><div class="notice last" role="status">.*This page is not current: it is from <time datetime="[^"]+" data-clock>\d+ \w+, \d\d:\d\d UTC<\/time>\. The Board shows changes again after <time [^>]+>\d+ \w+, 00:00 UTC<\/time>/s);
+      expect(t.replace(/<div class="notice last".*?<\/div><\/div>/s, "")).toBe(live);
+    }
+  });
+  it("is in the visitor's language, and one language's copy is not another's", async () => {
+    const q = fresh(), de = { headers: { "Accept-Language": "de" } };
+    await call("/board" + q, { envOver: UP, ...de });
+    const r = await call("/board" + q, { envOver: DOWN, ...de });
+    expect(await r.text()).toContain("Diese Seite ist nicht aktuell");
+    const none = await call("/board" + q, { envOver: DOWN });
+    expect([none.status, await none.text().then(t => t.includes('<html lang="en">'))]).toEqual([503, true]);
+  });
+  it("with no copy is a small page: 503, how long, and that nothing was lost", async () => {
+    for (const path of ["/board" + fresh(), "/board/999", "/board/u/5", "/board/pack" + fresh()]) {
+      const r = await call(path, { envOver: DOWN }), t = await r.text(), wait = Number(r.headers.get("retry-after"));
+      expect(r.status, path).toBe(503);
+      expect(Math.abs(wait - (midnight(Date.now()) - Date.now()) / 1000)).toBeLessThan(5);
+      expect(t).toMatch(/cannot use its database until <time [^>]+>\d+ \w+, 00:00 UTC<\/time>/);
+      expect(t).toContain("Nothing was lost.");
+      expect(t).not.toContain("handheld are kept");
+    }
+    expect(await (await call("/board/999", { envOver: DOWN, headers: { "Accept-Language": "ja" } })).text()).toContain("データベース");
+  });
+  it("the list is in the file store too, once in 10 minutes for each language, for a data centre with no copy", async () => {
+    await request({ status: "accepted", title: "First one" });
+    const put = vi.spyOn(env.MEDIA, "put"), at = async () => Number((await env.MEDIA.head("pages/board-en.html")).customMetadata.at);
+    await call("/board", { envOver: UP });
+    const first = await at();
+    await request({ status: "accepted", title: "Second one" });
+    await call("/board", { envOver: UP });
+    expect(await at()).toBe(first);
+    await call("/board", { envOver: UP, headers: { "Accept-Language": "it" } });
+    expect(await keys("pages/")).toEqual(["pages/board-en.html", "pages/board-it.html"]);
+    vi.spyOn(Date, "now").mockReturnValue(first + 11 * 60000);
+    await request({ status: "accepted", title: "Third one" });
+    await call("/board", { envOver: UP });
+    expect(await at()).toBe(first + 11 * 60000);
+    expect(put.mock.calls.filter(c => c[0] === "pages/board-en.html").length).toBeLessThanOrEqual(2);
+    vi.spyOn(caches.default, "match").mockResolvedValue(undefined);
+    const r = await call("/board", { envOver: DOWN });
+    expect([r.status, r.headers.get("x-board-cache")]).toEqual([200, "last"]);
+    expect(await r.text()).toContain("Third one");
+  });
+  it("only a visitor's is ever kept: a maintainer's never comes back, to anybody", async () => {
+    const [m] = await signedIn("Moe Maintainer", { github: "tarikbc", maint: true });
+    const id = await request({ status: "accepted", title: "Shared one" });
+    const mine = /Moe Maintainer|Control Room|\/board\/inbox|needs-design|\/urgent/;
+    for (const path of ["/board", `/board/${id}`]) {
+      const put = vi.spyOn(caches.default, "put"), q = fresh();
+      // The maintainer first: nothing is kept
+      expect(await (await call(path + q, { envOver: UP, cookie: m })).text(), path).toMatch(mine);
+      expect(put).not.toHaveBeenCalled();
+      expect((await call(path + q, { envOver: DOWN })).status).toBe(503);
+      // Then a visitor, and the maintainer again
+      await call(path + q, { envOver: UP });
+      await call(path + q, { envOver: UP, cookie: m });
+      for (const cookie of [undefined, m, "zb_s=somebody"]) {
+        const r = await call(path + q, { envOver: DOWN, cookie }), t = await r.text();
+        expect([r.status, r.headers.get("x-board-cache")]).toEqual([200, "last"]);
+        expect(t).toContain("Shared one");
+        expect(t).not.toMatch(mine);
+      }
+      put.mockRestore();
+    }
+    // Any cookie of the Board's is somebody
+    const q = fresh();
+    for (const cookie of ["zb_o=x", "zb_tip=x", "zb_ok=saved"]) await call("/board" + q, { envOver: UP, cookie });
+    expect((await call("/board" + q, { envOver: DOWN })).status).toBe(503);
+    // The list's copy in the file store the same
+    await call("/board", { envOver: UP, cookie: m });
+    expect(await keys("pages/")).toEqual([]);
+  });
+  it("of an item that is gone for visitors goes when the next one asks for it", async () => {
+    const id = await request({ status: "accepted", title: "Spam" });
+    await call(`/board/${id}`, { envOver: UP });
+    await env.DB.prepare("UPDATE requests SET status = 'hidden' WHERE id = ?").bind(id).run();
+    expect((await call(`/board/${id}`, { envOver: UP })).status).toBe(404);
+    expect((await call(`/board/${id}`, { envOver: DOWN })).status).toBe(503);
+  });
+});
+
+describe("what is not the database's refusal", () => {
+  it("shows as it did: another fault of D1, and a fault of the code", async () => {
+    await call("/board", { envOver: UP });
+    for (const m of ["D1_ERROR: no such column: nope: SQLITE_ERROR", "D1_ERROR: Network connection lost.", "x is not a function"])
+      for (const [path, o] of [["/board", {}], ["/board/tickets", { method: "POST", body: await tarGz(["a/about.txt"]) }]])
+        await expect(call(path, { ...o, envOver: { ...DOWN, DB: refusing({ error: new Error(m) }) } }), m).rejects.toThrow(m);
+    expect(await keys("held/")).toEqual([]);
+  });
+});
+
+describe("a step or a program's call", () => {
+  it("a form's step says it was not saved, signed in or not", async () => {
+    const [c] = await signedIn("sami"), id = await request({ status: "accepted" });
+    for (const path of [`/board/${id}/vote`, `/board/${id}/comment`, "/board/new", "/board/me/name", "/board/lang"]) {
+      const r = await call(path, { method: "POST", cookie: c, form: { body: "Words", l: "de" }, envOver: DOWN }), t = await r.text();
+      expect([r.status, r.headers.get("location")], path).toEqual([503, null]);
+      expect(t).toContain("was not saved: do it again");
+      expect(Number(r.headers.get("retry-after"))).toBeGreaterThan(0);
+    }
+    expect((await one("SELECT (SELECT COUNT(*) FROM votes) + (SELECT COUNT(*) FROM comments) AS n")).n).toBe(0);
+  });
+  it("programs get JSON with 503: a tool, a machine, the stamp, the webhooks, a form in the background", async () => {
+    const [m, p] = await signedIn("tarik", { github: "tarikbc", maint: true }), tok = await toolToken(m), { token } = await newMachine(env, p, "Mac");
+    const body = '{"action":"opened"}', key = await crypto.subtle.importKey("raw", new TextEncoder().encode("gh"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = "sha256=" + [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)))].map(b => b.toString(16).padStart(2, "0")).join("");
+    const all = { tool: await rpc(tok, "tools/list", {}, { envOver: DOWN }),
+      machine: await call("/board/machine", { method: "POST", body: '{"lanes":[]}', headers: { Authorization: "Bearer " + token }, envOver: DOWN }),
+      stamp: await call("/board/control-room/stamp", { cookie: m, envOver: DOWN }),
+      github: await call("/board/hooks/github", { method: "POST", body, headers: { "X-Hub-Signature-256": sig, "X-GitHub-Event": "pull_request", "X-GitHub-Delivery": "d1" }, envOver: { ...DOWN, GITHUB_WEBHOOK_SECRET: "gh" } }),
+      similar: await call("/board/api/similar?q=sleep", { envOver: DOWN }), numbers: await call("/board/community.json", { envOver: DOWN }),
+      register:
+        // An address of its own: the sign-in for tools is made once for each, with the database it had then
+        await worker.fetch(new Request("https://down.example/board/oauth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ client_name: "x", redirect_uris: ["http://localhost:1/cb"], token_endpoint_auth_method: "none" }) }), { ...env, ...DOWN, ORIGIN: "https://down.example" }, { waitUntil() {} }),
+      background: await call("/board/inbox/1/accept", { method: "POST", cookie: m, form: {}, headers: { "x-zb-async": "1" }, envOver: DOWN }) };
+    for (const [name, r] of Object.entries(all)) {
+      expect([r.status, r.headers.get("content-type")], name).toEqual([503, "application/json"]);
+      expect(JSON.stringify(await r.json()), name).toContain("until 00:00 UTC");
+      // The sign-in library's answer has no such header
+      if (name !== "register") expect(Number(r.headers.get("retry-after")), name).toBeGreaterThan(0);
+    }
+    const j = await (await rpc(tok, "tools/call", { name: "search", arguments: { query: "x" } }, { envOver: DOWN })).json();
+    expect(j).toMatchObject({ jsonrpc: "2.0", id: null, error: { code: -32003 } });
+  });
+  it("the README's pictures stay the last ones drawn, never dashes", async () => {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('community', ?)").bind(JSON.stringify({ cards: "3.5k", stars: 9, at: 1 })).run();
+    for (const path of ["/board/readme.png", "/board/readme-community.png", "/board/readme-community-cards-dark.png"]) {
+      const none = await call(path, { envOver: DOWN });
+      expect([none.status, none.headers.get("content-type")], path).toEqual([503, "text/plain; charset=utf-8"]);
+      const was = new Uint8Array(await (await call(path, { envOver: UP })).arrayBuffer()), put = vi.spyOn(env.MEDIA, "put");
+      const r = await call(path, { envOver: DOWN });
+      expect([r.status, r.headers.get("content-type")], path).toEqual([200, "image/png"]);
+      expect(new Uint8Array(await r.arrayBuffer())).toEqual(was);
+      expect(put).not.toHaveBeenCalled();
+      put.mockRestore();
+    }
+  });
+});
+
+describe("every route", () => {
+  // An address for each pattern of the route table
+  const paths = re => re.source.replace(/^\^|\$$/g, "").replace(/\\\//g, "/").replace("/?", "").replace("(l/\\d+/[\\w.-]+)", "l/1/a.txt").replace("(r/\\d+/[\\w-]+\\.(?:jpg|png|webp|mp4))", "r/1/a.png")
+    .replace("(-dark)?", "").replace(/\((\w+)\|[\w|]+\)/, "$1").replace(/\(\\d\+\)/g, "1").replace("([\\w.]+)", "1.1.3").replace("([\\w-]+)", "abc").replace("([\\w.-]+)", "1.1.2-rc.3").replace(/\\\./g, ".");
+  const form = { kind: "bug", title: "x y z", body: "b", l: "de", email: "a@b.co", name: "x" };
+  // Each route's status, and what it did outside the database
+  async function ask(cookie, DB, did) {
+    const out = {}, MEDIA = new Proxy(env.MEDIA, { get: (t, k) => (["put", "delete"].includes(k) ? async x => { did.push(`${k} ${x}`); } : typeof t[k] === "function" ? t[k].bind(t) : t[k]) });
+    for (const [method, re] of ROUTES) {
+      const path = paths(re);
+      expect(path).toMatch(re);
+      const r = await call(path, { method, cookie, envOver: { DB, MEDIA }, form: method === "POST" ? form : undefined }).catch(e => { throw new Error(`${method} ${path}: ${e.message}`); });
+      out[`${method} ${path}`] = r.status;
+      if (r.status === 503) expect(r.headers.get("retry-after"), path).toBeTruthy();
+    }
+    return out;
+  }
+  it("answers softly and writes nothing, when every query is refused", async () => {
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true }), did = [];
+    await request({ status: "accepted" });
+    const web = vi.spyOn(globalThis, "fetch").mockImplementation(async u => { did.push("fetch " + (u.url || u)); return new Response("{}", { status: 500 }); });
+    // Somebody signed in is never taken for somebody signed out
+    expect([...new Set(Object.values(await ask(m, DOWN.DB, did)))]).toEqual([503]);
+    // A visitor: what needs no database answers as ever; no step says it is done
+    const v = await ask(undefined, DOWN.DB, did);
+    expect(Object.entries(v).filter(([k, s]) => s === 200).map(([k]) => k)).toEqual(["POST /board/tips/start", "GET /tips/thanks", "GET /board/new", "GET /board/api/me", "GET /board/signin", "GET /board/privacy", "GET /board/developers"]);
+    expect(Object.entries(v).filter(([k, s]) => s === 503 && k.startsWith("GET")).length).toBeGreaterThan(15);
+    for (const s of Object.values(v)) expect([200, 204, 302, 303, 400, 401, 403, 404, 503]).toContain(s);
+    expect(did.filter(x => !x.startsWith("fetch https://api.stripe.com"))).toEqual([]);
+    expect(web).toBeDefined();
+  });
+  it("answers softly when only the writes are refused", async () => {
+    const [m] = await signedIn("tarik", { github: "tarikbc", maint: true }), did = [];
+    await request({ status: "accepted" });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}", { status: 500 }));
+    for (const c of [undefined, m]) {
+      const a = await ask(c, refusing({ reads: false }), did);
+      expect([a["GET /board"], a["GET /board/1"], a["POST /board/1/vote"]]).toEqual([200, 200, c ? 503 : 303]);
+    }
+    expect(did.filter(x => !/^put (cards|readme)\//.test(x))).toEqual([]);
+  });
+});
+
+describe("a handheld's logs", () => {
+  const logs = () => tarGz(["zyperos-logs/about.txt", "zyperos-logs/zyperos.log"]);
+  const send = async (o = {}) => call("/board/tickets", { method: "POST", body: o.body || await logs(), headers: { "CF-Connecting-IP": o.ip || "203.0.113.7" }, envOver: o.up ? UP : o.env || DOWN });
+  const tick = (e = {}) => worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 20, 0, 15) }, { ...env, ORIGIN: "https://zyperos.com", ...e }, { waitUntil() {} });
+  const id = async r => (await r.text()).trim();
+
+  it("are kept, with the same answer, and reach the table once", async () => {
+    const r = await send(), t = await id(r);
+    expect([r.status, r.headers.get("access-control-allow-origin")]).toEqual([201, "*"]);
+    expect(t).toMatch(/^[a-z2-9]{10}$/);
+    const [marker] = await keys("held/"), m = await (await env.MEDIA.get(marker)).json();
+    expect(marker).toBe(`held/${m.ip}/${t}`);
+    expect([m.id, m.size > 0, Math.abs(m.at - Date.now()) < 5000]).toEqual([t, true, true]);
+    expect(m.key).toMatch(new RegExp(`^t/${t}-`));
+    expect((await env.MEDIA.head(m.key)).size).toBe(m.size);
+    expect(await one("SELECT 1 FROM tickets")).toBe(null);
+    // Still refused: the tick changes nothing
+    await tick({ DB: DOWN.DB });
+    expect(await keys("held/")).toEqual([marker]);
+    const later = Date.now() + 5 * 3600000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    await tick(); await tick();
+    expect((await env.DB.prepare("SELECT * FROM tickets").all()).results).toEqual([expect.objectContaining({ id: t, key: m.key, size: m.size, ip_hash: m.ip, created_at: later, request_id: null })]);
+    expect(await keys("held/")).toEqual([]);
+    expect(await env.MEDIA.head(m.key)).not.toBe(null);
+  });
+  it("are kept too when only the write is refused", async () => {
+    expect((await send({ env: { ...UP, DB: refusing({ reads: false }) } })).status).toBe(201);
+    expect((await keys("held/")).length).toBe(1);
+  });
+  it("pass every check that needs no database", async () => {
+    expect((await send({ body: new TextEncoder().encode("hello") })).status).toBe(400);
+    expect((await send({ body: await tarGz(["logs/run.sh"]) })).status).toBe(400);
+    expect((await send({ body: new Uint8Array(11 * 1048576) })).status).toBe(413);
+    expect([...await keys("held/"), ...await keys("t/")]).toEqual([]);
+  });
+  it("stop at 5 from one address, also when sent at once", async () => {
+    for (let i = 0; i < 5; i++) expect((await send()).status).toBe(201);
+    const r = await send();
+    expect([r.status, await r.text()]).toEqual([429, "Too many logs from here. Try again later.\n"]);
+    expect((await send({ ip: "198.51.100.9" })).status).toBe(201);
+    const at = await Promise.all(Array.from({ length: 9 }, () => send({ ip: "192.0.2.44" })));
+    expect(at.filter(x => x.status === 201).length).toBeLessThanOrEqual(5);
+    expect((await keys("held/")).length).toBe((await keys("t/")).length);
+  });
+  it("stop at 100 in all", async () => {
+    for (let i = 0; i < 100; i++) await env.MEDIA.put(`held/ip${i}/aaaaaaaa${String(i).padStart(2, "2")}`, "{}");
+    const r = await send();
+    expect([r.status, await r.text()]).toEqual([503, "The Board is busy. Try again later.\n"]);
+    expect([(await keys("held/")).length, (await keys("t/")).length]).toEqual([100, 0]);
+  });
+  it("a run that could not write, or could not remove the marker, is done again and adds nothing", async () => {
+    const t = await id(await send()), [marker] = await keys("held/");
+    await expect(putHeld({ ...env, DB: refusing({ reads: false }) })).rejects.toThrow("daily row write limit");
+    expect(await keys("held/")).toEqual([marker]);
+    const stuck = { ...env, MEDIA: new Proxy(env.MEDIA, { get: (b, k) => (k === "delete" ? async () => { throw new Error("R2"); } : b[k].bind(b)) }) };
+    await expect(putHeld(stuck)).rejects.toThrow("R2");
+    const row = await one("SELECT * FROM tickets");
+    expect(row.id).toBe(t);
+    const used = await request({ status: "accepted" });
+    await env.DB.prepare("UPDATE tickets SET request_id = ?").bind(used).run();
+    await putHeld(env);
+    expect((await env.DB.prepare("SELECT * FROM tickets").all()).results).toEqual([{ ...row, request_id: used }]);
+    expect(await keys("held/")).toEqual([]);
+    expect(await env.MEDIA.head(row.key)).not.toBe(null);
+  });
+  it("are not removed by the daily clean-up while they wait, and have their hour after", async () => {
+    await send();
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 9 * 3600000);
+    await expireClaims(env, { waitUntil() {} });
+    expect([(await keys("held/")).length, (await keys("t/")).length]).toEqual([1, 1]);
+    await putHeld(env);
+    await expireClaims(env, { waitUntil() {} });
+    expect((await keys("t/")).length).toBe(1);
+  });
+  it("the code's link says they are kept, and works again after, even before the timer came", async () => {
+    const t = await id(await send()), [c] = await signedIn("sami"), link = `/board/r?h=pixel2&v=1.1.1&t=${t}`;
+    for (const [path, cookie] of [[link], [link, c], [`/board/t?h=pixel2&v=1.1.2-rc.3&t=${t}`], [`/board/new?kind=bug&from=hh&t=${t}`, c], [`/board/signin/name?return=${encodeURIComponent(`/board/new?kind=bug&t=${t}`)}`, c]]) {
+      const r = await call(path, { cookie, envOver: DOWN }), text = await r.text();
+      expect(r.status, path).toBe(503);
+      expect(text, path).toMatch(/The logs from your handheld are kept\. The link you opened works again after <time [^>]+>\d+ \w+, 00:00 UTC/);
+    }
+    const sent = await call("/board/new", { method: "POST", cookie: c, form: { kind: "bug" }, headers: { Referer: `https://zyperos.com/board/new?kind=bug&t=${t}` }, envOver: DOWN });
+    expect(await sent.text()).toMatch(/was not saved.*are kept/s);
+    // Sent before the database refused: its hour will have run out
+    expect(await (await call("/board/r?h=pixel2&v=1.1.1&t=abcdefghjk", { envOver: DOWN })).text()).toContain("send them again with Report a Bug on the handheld");
+    // The next day, with no tick yet
+    expect((await call(link, { envOver: UP })).status).toBe(302);
+    const r = await call("/board/new", { method: "POST", cookie: c, envOver: UP, form: { kind: "bug", title: "Froze after sleep", handheld: "GKD Pixel 2", found_on: "1.1.1", t, confirm: "new" } });
+    expect(r.status).toBe(303);
+    expect(await one("SELECT kind, name FROM media")).toEqual({ kind: "log", name: "zyperos-logs.tar.gz" });
+    expect(await keys("held/")).toEqual([]);
+  });
+});
+
+describe("the timer", () => {
+  it("sends nothing and writes nothing while the database refuses, reads or only writes", async () => {
+    const id = await request({ title: "Waits", kind: "bug" });
+    await env.DB.prepare("UPDATE requests SET lang = 'en', created_at = 1 WHERE id = ?").bind(id).run();
+    const web = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}", { status: 200 })), AI = { run: vi.fn(async () => ({})) }, put = vi.spyOn(env.MEDIA, "put");
+    for (const DB of [DOWN.DB, refusing({ reads: false })]) for (const h of [9, 12])
+      await worker.scheduled({ scheduledTime: Date.UTC(2026, 11, 20, h) }, { ...env, DB, AI, ORIGIN: "https://zyperos.com", DISCORD_TOKEN: "x", ANTHROPIC_API_KEY: "x", GITHUB_TOKEN: "x" }, { waitUntil() {} });
+    expect([web.mock.calls.length, AI.run.mock.calls.length, put.mock.calls.length]).toEqual([0, 0, 0]);
+  });
+});

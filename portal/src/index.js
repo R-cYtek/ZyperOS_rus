@@ -7,11 +7,12 @@ import { findSimilar, indexMissing } from "./meaning.js";
 import { over, unlimited } from "./limits.js";
 import { withBoardHeader, sameOrigin, redirect, cookies } from "./http.js";
 import { withContext } from "./ctx.js";
-import { pagesChanged } from "./db.js";
+import { pagesChanged, putSetting, dbRefused } from "./db.js";
+import { softAnswer, keepLast, CACHED, cacheSeconds, SAYS } from "./soft.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
 import { shortReport } from "./pages/new.js";
-import { postTicket, ticketsPreflight } from "./tickets.js";
+import { postTicket, ticketsPreflight, putHeld, askTicket } from "./tickets.js";
 import { askLink, openLink, confirmLink, useCode, namePage, saveName, signinPage, emailOn } from "./auth/email.js";
 import { endSession, currentPerson, safeReturn } from "./auth/session.js";
 import { pickLang, langCookie, CODES, LANG_COOKIE, tr } from "./i18n.js";
@@ -60,7 +61,7 @@ import { controlRoomPage, stampPage } from "./pages/control-room.js";
 
 // Asked each 15 seconds by an open Control Room: no page is drawn for it
 const STAMP = /^\/board\/control-room\/stamp$/;
-const ROUTES = [
+export const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
   // Tips: Stripe's webhook, the thank-you page, the site's list, the owner's page (src/tips.js)
   ["POST", /^\/board\/hooks\/stripe$/, (req, env) => tips.hook(req, env)],
@@ -78,7 +79,7 @@ const ROUTES = [
   // The short link a handheld's QR code carries (fewer, larger squares on a small screen)
   ["POST", /^\/board\/tickets$/, (req, env) => postTicket(req, env)],
   ["OPTIONS", /^\/board\/tickets$/, () => ticketsPreflight()],
-  ["GET", /^\/board\/r$/, (req, env, ctx, m, url) => shortReport(url)],
+  ["GET", /^\/board\/r$/, async (req, env, ctx, m, url) => { await askTicket(env, url.searchParams.get("t")); return shortReport(url); }],
   ["POST", /^\/board\/new$/, (req, env, ctx, m, url) => sendNew(req, env, url, ctx)],
   // New requests show only to signed-in people, here as on the board
   ["GET", /^\/board\/api\/similar$/, async (req, env, ctx, m, url) => await over(env.DB, `sim:${req.headers.get("cf-connecting-ip") || "?"}`, 20, 60000) && !unlimited(await currentPerson(req, env))
@@ -231,8 +232,7 @@ const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 // a comment. The time is a limit for what no write tells: a vote that begins to
 // count as its person's account grows old enough. Nothing on these pages is of
 // the minute: an item says its last activity in days, and its times as a clock.
-const CACHED = /^\/board(\/(\d+|pack))?$/;
-const cacheSeconds = env => Math.min(Number(env.PAGE_CACHE_SECONDS) || 0, 300);
+// The last one shown is kept a day more, for when the database refuses (src/soft.js).
 async function cacheKey(req, env, url, lang) {
   if (!(cacheSeconds(env) > 0) || req.method !== "GET" || !CACHED.test(url.pathname)) return null;
   const c = cookies(req);
@@ -298,7 +298,10 @@ const board = {
           if (person.lang !== lang) await env.DB.prepare("UPDATE people SET lang = ? WHERE id = ?").bind(lang, person.id).run();
         } else lang = person.lang;
       }
-    } catch {}
+    } catch (e) {
+      // Nobody known because the database refuses is not somebody signed out
+      if (!person && dbRefused(e)) throw e;
+    }
     const res = await withContext({ person, waiting, lang, path: url.pathname + url.search, req }, () => {
       for (const [method, re, handler] of ROUTES) {
         const m = req.method === method && url.pathname.match(re);
@@ -316,6 +319,7 @@ const board = {
     if (req.method !== "GET" && req.method !== "HEAD" && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine"
       && !(url.pathname === "/board/hooks/github" && !["pull_request", "release"].includes(req.headers.get("X-GitHub-Event")))
       && (person || /^\/board\/(hooks\/github|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env);
+    if (key) keepLast(req, env, ctx, url, lang, res);
     if (key && res.status === 200 && !res.headers.has("set-cookie") && /^text\/html/.test(res.headers.get("content-type") || "")) {
       const copy = new Response(res.clone().body, res);
       copy.headers.set("cache-control", `max-age=${cacheSeconds(env)}`);
@@ -329,6 +333,13 @@ const board = {
   // tick lets ZyperBot read what is new, tells #mod-log what it could not
   // decide, and asks for the README's numbers when they are an hour old; the 09:00 UTC tick also runs the daily jobs
   async scheduled(event, env, ctx) {
+    // One small write first. When the database refuses it, the tick ends here:
+    // a step that sends (to Discord, to Claude) and then cannot write that it
+    // sent would send the same again at each tick
+    try { await putSetting(env.DB, "timer_at", String(Date.now())); }
+    catch (e) { console.error("timer", e.message); if (dbRefused(e)) return; }
+    // Handhelds' logs kept while the database refused (src/tickets.js)
+    await putHeld(env).catch(e => console.error("kept logs", e.message));
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
@@ -392,7 +403,10 @@ function provider(origin, env) {
     clientRegistrationCallback: async ({ clientMetadata, request }) => {
       // 20 tools an hour from one address
       const ip = request.headers.get("cf-connecting-ip") || "unknown", hour = Math.floor(Date.now() / 3600000);
-      const r = await env.DB.prepare("INSERT INTO mcp_rate (k, n, until) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n").bind(`reg:${ip}:${hour}`, (hour + 1) * 3600000).first();
+      const r = await env.DB.prepare("INSERT INTO mcp_rate (k, n, until) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n").bind(`reg:${ip}:${hour}`, (hour + 1) * 3600000).first()
+        .catch(e => { if (dbRefused(e)) return null; throw e; });
+      // The library answers for a fault here itself, so this one is said here
+      if (!r) return { code: "temporarily_unavailable", description: SAYS, status: 503 };
       if (r.n > 20) return { code: "access_denied", description: "Too many tools registered from here. Try again later." };
       const uris = Array.isArray(clientMetadata.redirect_uris) ? clientMetadata.redirect_uris : [];
       if (!uris.length || uris.some(u => typeof u !== "string" || !(u.startsWith("https://") || LOCAL.test(u)))) return { code: "invalid_redirect_uri", description: "Use an https address or localhost." };
@@ -402,7 +416,15 @@ function provider(origin, env) {
 }
 
 export default {
-  fetch: (req, env, ctx) => provider(env.ORIGIN, env).fetch(req, env, ctx),
+  // Every request passes here, a tool's too: the one place that answers when
+  // the database refuses. Any other error goes on as it is
+  async fetch(req, env, ctx) {
+    try { return await provider(env.ORIGIN, env).fetch(req, env, ctx); } catch (e) {
+      if (!dbRefused(e)) throw e;
+      console.error("the database refuses", req.method, new URL(req.url).pathname);
+      return softAnswer(req, env);
+    }
+  },
   scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
 };
 

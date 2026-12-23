@@ -156,6 +156,12 @@ export async function freesAt(db, table, personId, lim, windowMs) {
   return r ? r.created_at + windowMs : now();
 }
 
+// D1 refuses every query, reads and writes, once the free plan's rows of the
+// UTC day are used ("Your account has exceeded D1's free tier daily row read
+// limit", and the same with "row write limit"). Only that: another fault of
+// D1 ends sooner than midnight, or is a bug, and must show as one.
+export const dbRefused = e => /D1.*daily row (?:read|write) limit/i.test(`${(e && e.message) || e} ${(e && e.cause && e.cause.message) || ""}`);
+
 export async function getSetting(db, key) {
   const r = await db.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first();
   return r ? r.value : null;
