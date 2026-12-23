@@ -76,15 +76,13 @@
     <string name="zy_board_group_other">Другие платы</string>
     <string name="zy_board_group_clone">Платы-клоны</string>
     <string name="zy_board_group_panel">По экрану</string>
-    <string name="zy_board_clone_hint">Плата с одной микросхемой RAM вверху слева, рядом с чипом Rockchip, — клон, даже с надписью R36S-V12 (у настоящей V12 их две). Названия взяты из dArkOS. Пока ни на одной не запускали ZyperOS.</string>
+    <string name="zy_board_clone_hint">Плата с одной микросхемой RAM вверху слева, рядом с чипом Rockchip, — клон, даже с надписью R36S-V12 (у настоящей V12 их две). Названия взяты из dArkOS.</string>
     <string name="zy_board_group_motor">Мотор вибрации</string>
     <string name="zy_motor_title">Мотор вибрации, добавленный в этот R36S</string>
     <string name="zy_motor_off">Только если вы или мастер установили его внутрь. Без этого он работает всё время.</string>
     <string name="zy_motor_on">Он работает, когда игра вибрирует, а остальное время неподвижен.</string>
     <string name="zy_board_not_sure">Не уверен</string>
     <string name="zy_board_not_sure_desc">Ничего не записывает: карта ведёт экран %1$s, свой вариант по умолчанию.</string>
-    <string name="zy_board_clone_tested">На ней работает dArkOS. С ZyperOS пока не проверяли.</string>
-    <string name="zy_board_clone_untested">Пока не проверяли ни с ZyperOS, ни с dArkOS.</string>
     <string name="zy_board_hint_black">Если экран остаётся чёрным, выберите другую плату и установите снова.</string>
     <string name="zy_panel_title">Какой экран у вашей консоли %1$s?</string>
     <string name="zy_panel_sub">Консоли идут с одним из двух экранов, и карта не может определить, какой у вас. Если экран остаётся чёрным, установите снова с другим.</string>
@@ -189,7 +187,7 @@
     <string name="zy_finished_update">Карта обновлена</string>
     <string name="zy_finished_written">Карта записана</string>
     <string name="zy_finished_held">Приложение удерживает кардридер, чтобы телефон не трогал карту. Можно отключить его и достать карту.</string>
-    <string name="zy_finished_fresh_what">Вставьте её в консоль %1$s и включите. При первом запуске она создаст раздел ZYPEROS для ваших игр, поэтому это займёт чуть больше времени.</string>
+    <string name="zy_finished_fresh_what">Вставьте её в консоль %1$s и включите. При первом запуске она создаст раздел ZYPEROS для ваших игр, поэтому это займёт чуть больше времени. Потом она покажет, как добавить игры.</string>
     <string name="zy_finished_update_what">Вставьте её в консоль %1$s и включите. Игры, музыка и сохранения остались как были.</string>
     <string name="zy_finished_put_in">Вставьте её в консоль и включите.</string>
     <string name="zy_finished_board">Если экран остаётся чёрным, выберите другую плату и установите снова.</string>
