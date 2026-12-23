@@ -202,16 +202,25 @@ def main():
     with Run(binary, env, tmp, 'about', None) as r:
         w = r.w
         ok = w.up('systems') and w.step('menu', None) and dw.until(lambda: w.state().get('screen', '') != '')
-        # The row by its name, in whichever of MENU's tabs has it: each tab
-        # walked down once round, then R1 to the next
+        # The row by its name, in whichever of MENU's tabs has it: a tab's
+        # rows read once round (rows() stops as the cursor is back where it
+        # began), then L1 to the tab before. MENU opens on its first tab and
+        # the tabs go round, so the last ones, where the row is, come first
+        # that way. Every press here is a pass of MENU that paints, so the
+        # walk is as many presses as the tabs have rows, and no more: 24
+        # down each of five tabs took it past the check's time on a busy Mac.
+        # A line a tab, so a run that is slow says where it is.
         found = False
         for _ in range(8):
             if not ok or found:
                 break
-            found = w.to('down', 'About ZyperOS', None, most=24)
+            tab = w.state().get('screen', '')
+            names = w.rows(most=24)
+            print(f'  tab {tab}: {len(names)} rows', flush=True)
+            found ='About ZyperOS' in names and w.to('down', 'About ZyperOS', None, most=len(names))
             if not found:
                 was = w.state().get('screen')
-                w.press('r1')
+                w.press('l1')
                 ok = dw.until(lambda: r.proc.poll() is not None or w.state().get('screen') != was) and \
                     r.proc.poll() is None
         ok = ok and found
