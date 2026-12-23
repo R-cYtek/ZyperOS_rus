@@ -80,6 +80,11 @@
  * and the handheld turned off (reboot, RB_POWER_OFF), the SysRq keys' own
  * S, U and O, ahead of the chip's cut. A press of any shorter length is the
  * launcher's, as ever. The note says so at the next start ("hwdP").
+ * The key's events start the count, and its state in the kernel
+ * (EVIOCGKEY), looked at four times a second while it counts, ends it: the
+ * launcher takes the key for itself over a stopped port (EVIOCGRAB,
+ * src/device/brick.c's plat_input_alone), and a release then never comes
+ * here as an event. The state is the device's own, whoever holds it.
  *
  * A shutdown's TERM stops the watchdog (the magic close: no NOWAYOUT), as a
  * shutdown waits on the card for as long as it takes. No /dev/watchdog (an
@@ -135,6 +140,10 @@ static unsigned g_pet_s, g_beat_s = BEAT_S;   /* g_pet_s 0: from the timeout */
  * or the check's file; the mounts from /proc/mounts, or the check's file */
 static unsigned g_hold_ms;
 static const char *g_input, *g_mounts = "/proc/mounts";
+#define HOLD_LOOK_MS 250     /* between two looks at the key's state while it is held */
+#ifdef HWDOG_CHECK
+static const char *g_keystate;   /* the check's file for the key's state: "1" down */
+#endif
 
 /* The note across a reset (-n): its file, open from the start on, and where
  * in it */
@@ -329,6 +338,27 @@ static int power_key_open(void)
 	return -1;
 }
 
+/* Whether POWER is down now, as the kernel has it: the device's state, which
+ * another program's grab does not hide. Unreadable, it is not down: the
+ * handheld is never turned off on a guess */
+static bool power_key_down(int fd)
+{
+	unsigned long bits[KEY_MAX / (8 * sizeof(unsigned long)) + 1];
+
+#ifdef HWDOG_CHECK
+	if (g_keystate) {
+		FILE *f = fopen(g_keystate, "re");
+		int c = f ? fgetc(f) : EOF;
+
+		if (f) fclose(f);
+		return c == '1';
+	}
+#endif
+	memset(bits, 0, sizeof bits);
+	return ioctl(fd, EVIOCGKEY(sizeof bits), bits) >= 0 &&
+	       ((bits[KEY_POWER / (8 * sizeof(unsigned long))] >> (KEY_POWER % (8 * sizeof(unsigned long)))) & 1);
+}
+
 /* Every mount of a block device read-only in the mounts' list */
 static bool all_read_only(void)
 {
@@ -387,16 +417,19 @@ static int pet_wait(int key, unsigned *held)
 
 		if ((int)(end - now) <= 0) break;
 		left = end - now;
+		if (*held && !power_key_down(key)) *held = 0;
 		if (*held) {
 			if ((int)(*held + g_hold_ms - now) <= 0) power_held();
 			if (*held + g_hold_ms - now < left) left = *held + g_hold_ms - now;
+			if (left > HOLD_LOOK_MS) left = HOLD_LOOK_MS;
 		}
 		if (poll(&p, 1, (int)left) <= 0) continue;
 		if (p.revents & (POLLERR | POLLHUP | POLLNVAL)) {
 			unsigned at = mono_ms();
 
 			close(key);
-			say("the power key's device went: POWER's hold no longer watched");
+			*held = 0;
+			say("the power key's device went: looked for again at each pet");
 			nap((int)(end - at) > 0 ? (end - at) / 1000u : 0);
 			return -1;
 		}
@@ -416,7 +449,7 @@ int main(int argc, char **argv)
 	struct sched_param sp = { .sched_priority = RT_PRIO };
 	int fd, opt, timeout = WATCHDOG_S, key = -1;
 	unsigned held = 0;
-	bool waited = false;
+	bool waited = false, key_missed = false;
 
 	while ((opt = getopt(argc, argv, "bn:p:")) != -1) {
 		if (opt == 'b') background = true;
@@ -433,6 +466,7 @@ int main(int argc, char **argv)
 	if (getenv("HWDOG_BEAT_S")) g_beat_s = (unsigned)atoi(getenv("HWDOG_BEAT_S"));
 	if (getenv("HWDOG_INPUT")) g_input = getenv("HWDOG_INPUT");
 	if (getenv("HWDOG_MOUNTS")) g_mounts = getenv("HWDOG_MOUNTS");
+	g_keystate = getenv("HWDOG_KEYSTATE");
 #endif
 
 	/* The session before's note, read in init's own line, before anything
@@ -487,14 +521,6 @@ int main(int argc, char **argv)
 		say("zytest=stall: never petted from here: the chip resets in %d s (a test)", timeout);
 		forever();
 	}
-	if (g_hold_ms) {
-		key = power_key_open();
-		if (key >= 0)
-			say("POWER held %u s: the card made safe and the handheld off, ahead of the power chip's cut",
-			    g_hold_ms / 1000u);
-		else
-			say("no power key found: POWER's hold not watched");
-	}
 	while (!g_stop) {
 		if (beat_stopped()) {
 			say("the launcher's heartbeat has not changed for %u s: its blocked tasks below (sysrq w), "
@@ -507,6 +533,17 @@ int main(int argc, char **argv)
 			forever();
 		}
 		ioctl(fd, WDIOC_KEEPALIVE, 0);
+		/* The power key, and again at each pet while there is none: its
+		 * driver may come after this, which starts right after the mounts */
+		if (g_hold_ms && key < 0) {
+			key = power_key_open();
+			if (key >= 0)
+				say("POWER held %u s: the card made safe and the handheld off, ahead of the power chip's cut",
+				    g_hold_ms / 1000u);
+			else if (!key_missed)
+				say("no power key yet: looked for again at each pet");
+			key_missed = key < 0;
+		}
 		if (key >= 0)
 			key = pet_wait(key, &held);
 		else
