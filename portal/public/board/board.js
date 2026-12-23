@@ -168,6 +168,8 @@
     say(on ? "voted" : "unvoted");
     try {
       const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
+      // The database refuses: the page the form gets says it was not saved
+      if (r.status === 503 && !r.redirected) { f.submit(); return; }
       if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
       document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax";
     } catch { f.submit(); }
@@ -191,6 +193,8 @@
     say(on ? "interested" : "uninterested");
     try {
       const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
+      // The database refuses: the page the form gets says it was not saved
+      if (r.status === 503 && !r.redirected) { f.submit(); return; }
       if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
       document.cookie = "zb_ok=; Path=/board; Max-Age=0; Secure; SameSite=Lax";
     } catch { f.submit(); }
@@ -209,6 +213,8 @@
     b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
     try {
       const r = await fetch(f.action, { method: "POST", body: new FormData(f), redirect: "follow" });
+      // The database refuses: the page the form gets says it was not saved
+      if (r.status === 503 && !r.redirected) { f.submit(); return; }
       if (new URL(r.url).pathname === "/board/signin") location.href = r.url;
     } catch { f.submit(); }
   });
