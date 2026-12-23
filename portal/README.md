@@ -92,8 +92,9 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
 11. **Tips (`src/tips.js`):** in Stripe, a webhook to
    `https://zyperos.com/board/hooks/stripe` with the events
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
-   `charge.refunded` and `charge.dispute.created`; its signing secret goes in
-   `STRIPE_WEBHOOK_SECRET`. No Stripe API key: the Worker never acts on the
+   `charge.refunded`, `charge.dispute.created` and `invoice.paid` (the later
+   months of a monthly tip; without it the Board counts only the first); its
+   signing secret goes in `STRIPE_WEBHOOK_SECRET`. No Stripe API key: the Worker never acts on the
    account. Every Payment Link on the tip page has the metadata
    `project=zyperos-tip` (other payments are passed over) and goes to
    `https://zyperos.com/tips/thanks` after the payment, with nothing in the
@@ -101,8 +102,8 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
    The repository's owner says yes to each name at `/board/inbox/tips`, and
    makes the Treat Giver role there: that role alone, no rank. The thank-you
    page offers the role from then on. An anonymous tip shows without a check:
-   it has no text. The page there says how many tips had the thank-you page
-   opened and answered.
+   it has no text. The page there, which nobody else can open, shows the money
+   that came in, each currency by itself, and every tip, private ones too.
 
 `sh tools/set-secrets.sh dev` (or `prod`) asks for each one in turn, makes the webhook secret and the import token by itself, and puts the webhook secret on the clipboard for GitHub's form. By hand, each secret, typed at the prompt (add `-c wrangler.dev.toml` for the try-out):
 

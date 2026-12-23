@@ -14,6 +14,7 @@ import { randomToken, sha256, currentPerson } from "./auth/session.js";
 import { gate } from "./auth/email.js";
 import { page, notFound } from "./pages/layout.js";
 import { zyper, zyperSide } from "./pages/zyper.js";
+import { cash, major, tipsBody } from "./pages/tips.js";
 import { giveTreat, makeTreat, treatRole } from "./discord.js";
 import { tr } from "./i18n.js";
 
@@ -87,23 +88,47 @@ export async function hook(req, env) {
     if (!o.metadata || o.metadata.project !== PROJECT || o.payment_status !== "paid" || !(o.amount_total > 0)) return json({ ok: true });
     const ref = /^[0-9a-f]{64}$/.test(o.client_reference_id || "") ? o.client_reference_id : null;
     // Stripe sends an event again when it is not sure: one row for a session
-    await env.DB.prepare("INSERT OR IGNORE INTO tips (session_id, payment_id, customer_id, ref, amount, currency, monthly, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(String(o.id), text(o.payment_intent), o.mode === "subscription" ? text(o.customer) : null, ref, o.amount_total, String(o.currency).toLowerCase(), o.mode === "subscription" ? 1 : 0, now()).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO tips (session_id, payment_id, customer_id, subscription_id, ref, amount, currency, monthly, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(String(o.id), text(o.payment_intent), o.mode === "subscription" ? text(o.customer) : null, o.mode === "subscription" ? text(o.subscription) : null, ref, o.amount_total, String(o.currency).toLowerCase(), o.mode === "subscription" ? 1 : 0, now()).run();
     await listChanged(env); // the count
+  } else if (e.type === "invoice.paid") {
+    await laterMonth(env, o);
   } else if ((e.type === "charge.refunded" && o.refunded === true) || e.type === "charge.dispute.created") {
-    // A monthly tip is known by its customer. A dispute names no customer, so
-    // the owner hides a disputed monthly one by hand
-    await env.DB.prepare("UPDATE tips SET refunded_at = COALESCE(refunded_at, ?) WHERE payment_id = ? OR (monthly = 1 AND customer_id = ?)").bind(now(), text(o.payment_intent), text(o.customer)).run();
+    await refunded(env, o);
     await listChanged(env);
   }
   return json({ ok: true });
 }
 
+// A monthly tip's payments after the first, which its checkout told of. A
+// subscription that is no tip here is another thing the account sells
+async function laterMonth(env, o) {
+  if (o.billing_reason === "subscription_create" || !(o.amount_paid > 0)) return;
+  const of = o.parent && o.parent.subscription_details, sub = text(of ? of.subscription : o.subscription);
+  const tip = await env.DB.prepare("SELECT id FROM tips WHERE monthly = 1 AND (subscription_id = ? OR (subscription_id IS NULL AND customer_id = ?)) ORDER BY id DESC LIMIT 1").bind(sub, text(o.customer)).first();
+  if (tip) await env.DB.prepare("INSERT OR IGNORE INTO tip_months (invoice_id, tip_id, payment_id, amount, currency, paid_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(String(o.id), tip.id, text(o.payment_intent), o.amount_paid, String(o.currency).toLowerCase(), now()).run();
+}
+
+// The one payment that went back. A monthly tip's checkout and invoices do not
+// name their payment (Stripe's API since 2025), so it is known by its customer,
+// its amount and when it was made: the month nearest to the charge, and none
+// when half a month lies between them (that one was never kept). A dispute
+// names no customer: such a monthly one is hidden by hand
+async function refunded(env, o) {
+  const at = now(), pay = text(o.payment_intent);
+  const [a, b] = await env.DB.batch(["tips", "tip_months"].map(t => env.DB.prepare(`UPDATE ${t} SET refunded_at = COALESCE(refunded_at, ?) WHERE payment_id = ?`).bind(at, pay)));
+  if (a.meta.changes || b.meta.changes || !text(o.customer) || o.object === "dispute") return;
+  const one = await env.DB.prepare(`SELECT * FROM (SELECT id, NULL AS invoice_id, paid_at FROM tips WHERE monthly = 1 AND customer_id = ?1 AND payment_id IS NULL AND amount = ?2 AND currency = ?3
+    UNION ALL SELECT t.id, m.invoice_id, m.paid_at FROM tip_months m JOIN tips t ON t.id = m.tip_id WHERE t.customer_id = ?1 AND m.payment_id IS NULL AND m.amount = ?2 AND m.currency = ?3)
+    WHERE ABS(paid_at - ?4) < ?5 ORDER BY ABS(paid_at - ?4) LIMIT 1`).bind(o.customer, Number(o.amount) || 0, String(o.currency).toLowerCase(), (Number(o.created) || 0) * 1000, 14 * DAY).first();
+  if (!one) return;
+  await (one.invoice_id ? env.DB.prepare("UPDATE tip_months SET refunded_at = COALESCE(refunded_at, ?) WHERE invoice_id = ?").bind(at, one.invoice_id)
+    : env.DB.prepare("UPDATE tips SET refunded_at = COALESCE(refunded_at, ?) WHERE id = ?").bind(at, one.id)).run();
+}
+
 // --- The site's list ---
 
-// Yen, won and dong have no smaller unit
-const WHOLE = new Set(["jpy", "krw", "vnd", "clp"]);
-export const major = (amount, currency) => WHOLE.has(currency) ? amount : amount / 100;
 // The names first, the newest ten, then the three newest anonymous ones; and
 // how many tips there are in all, private ones too
 const listed = async env => {
@@ -132,7 +157,7 @@ export async function latest(env) {
 
 // --- The thank-you page ---
 
-const money = r => new Intl.NumberFormat("en", { style: "currency", currency: r.currency.toUpperCase(), minimumFractionDigits: 0 }).format(major(r.amount, r.currency));
+const money = r => cash(r.amount, r.currency);
 // Letters as typed, without line breaks, controls or marks that turn text around
 const clean = (v, max) => [...String(v || "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim()].slice(0, max).join("");
 const card = (title, top, rest = "", status = 200, headers = {}) => page({ title, status, headers: { ...PRIVATE, ...headers }, body: gate(top, rest), board: false });
@@ -238,33 +263,17 @@ export async function rolePage(req, env) {
 export const isOwner = (p, env) => !!(p && p.roles.has("maint") && p.github && p.github.toLowerCase() === (env.REPO || "tarikbc/ZyperOS").split("/")[0].toLowerCase());
 export const tipsWaiting = async env => (await env.DB.prepare("SELECT COUNT(*) AS n FROM tips WHERE state = 'asked' AND refunded_at IS NULL").first()).n;
 
-export async function ownerPage(req, env) {
+// Every tip and every later month, read once: each number of the page is made
+// from them (src/pages/tips.js). A private tip is here and nowhere else
+export async function ownerPage(req, env, url) {
   const p = await currentPerson(req, env);
   if (!isOwner(p, env)) return notFound();
-  const rows = (await env.DB.prepare("SELECT * FROM tips WHERE state != 'private' AND refunded_at IS NULL ORDER BY state != 'asked', paid_at DESC, id DESC LIMIT 100").all()).results;
-  const all = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(monthly) AS m FROM tips WHERE refunded_at IS NULL").first();
-  // Stripe's tips since the opening is kept (seen_at 0: from before)
-  const opened = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(ref IS NULL) AS none, SUM(seen_at > 0) AS seen, SUM(answered_at IS NOT NULL) AS answered FROM tips WHERE session_id IS NOT NULL AND refunded_at IS NULL AND seen_at IS NOT 0").first();
-  const shown = rows.filter(r => r.state === "shown").length;
-  const act = (r, to, word, cls = "") => html`<form method="post" action="${`/board/inbox/tips/${r.id}`}"><button class="btn small ${cls}" name="to" value="${to}">${word}</button></form>`;
-  return page({ title: "Tips", person: p, crumb: "Tips", headers: PRIVATE, body: html`<h1>Tips</h1>
-<p class="sub">${all.n} tips, ${all.m || 0} of them monthly. ${shown} can show${shown < SHOW_FROM ? `; the list appears on the site at ${SHOW_FROM}` : ""}. Only you see this page.</p>
-<h2 class="tiph">The thank-you page</h2><p>${opened.n ? html`Of the last <b>${opened.n}</b> tips from Stripe, <b>${opened.seen || 0}</b> had the page opened and <b>${opened.answered || 0}</b> answered it.` : "No new tip from Stripe since the openings are counted."}</p>
-${opened.none ? html`<p class="small">${opened.none} came without this site's cookie, so the page could not open for them.</p>` : ""}
-<h2 class="tiph">Names to show</h2>
-<ul class="minis">${rows.map(r => html`<li class="tiprow"><span><b>${r.anonymous ? "Anonymous" : r.name}</b> · ${money(r)}${r.monthly ? " a month" : ""}${r.day_known ? ` · ${new Date(r.paid_at).toISOString().slice(0, 10)}` : ""}${r.words ? html`<br>${r.words}` : ""}</span>
-${r.state === "shown" ? act(r, "hidden", "Hide") : html`${act(r, "shown", "Show it", "pri")}${r.state === "asked" ? act(r, "hidden", "Do not show") : ""}`}</li>`)}</ul>
-<h2 class="tiph">Set up</h2><p class="small">Stripe: ${env.STRIPE_WEBHOOK_SECRET ? "its messages are checked with the secret set here." : "no secret is set yet (STRIPE_WEBHOOK_SECRET), so no tip arrives."}</p>
-<p class="small">Discord: ${await treatRole(env) ? "the Treat Giver role is made, and the thank-you page offers it." : "the Treat Giver role is not made yet, so the thank-you page does not offer it."}</p>
-<form method="post" action="/board/inbox/tips/role"><button class="btn small">${await treatRole(env) ? "Check the role" : "Make the role"}</button></form>
-<h2 class="tiph">Add an older tip</h2><p class="small">Only after the person agreed to show their name and the amount.</p>
-<form class="tipform" method="post" action="/board/inbox/tips"><div class="field"><label for="n">Name</label><input id="n" name="name" maxlength="${NAME_MAX}" required></div>
-<div class="field"><label for="a">Amount</label><input id="a" name="amount" type="number" min="1" max="10000" step="0.01" required></div>
-<div class="field"><label for="c">Currency</label><select id="c" name="currency"><option>USD</option><option>EUR</option><option>BRL</option></select></div>
-<div class="field"><label for="d">Day <span class="opt">Optional</span></label><input id="d" name="day" type="date"></div>
-<div class="field"><label for="w">Their words <span class="opt">Optional</span></label><input id="w" name="words" maxlength="${WORDS_MAX}"></div>
-<ul class="checks tipchecks"><li><input type="checkbox" id="ok" name="agreed" value="1" required><label for="ok">They agreed</label></li></ul>
-<button class="btn pri">Add</button></form>` });
+  const [tips, months] = await env.DB.batch([
+    env.DB.prepare("SELECT id, amount, currency, monthly, paid_at, day_known, state, anonymous, name, words, answered_at, seen_at, refunded_at, session_id IS NOT NULL AS stripe, ref IS NULL AS no_ref FROM tips"),
+    env.DB.prepare("SELECT tip_id, amount, currency, paid_at, refunded_at FROM tip_months")]);
+  return page({ title: "Tips", person: p, crumb: "Tips", wide: true, headers: PRIVATE, body: tipsBody(tips.results, months.results, {
+    now: now(), by: url.searchParams.get("by"), all: url.searchParams.get("all") === "1",
+    setup: { stripe: !!env.STRIPE_WEBHOOK_SECRET, role: !!(await treatRole(env)), nameMax: NAME_MAX, wordsMax: WORDS_MAX } }) });
 }
 
 export async function ownerAnswer(req, env, id) {
