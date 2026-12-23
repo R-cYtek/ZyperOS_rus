@@ -9,7 +9,7 @@ profile, as the R36H Pro Max does. The copy passes. Then each part is taken
 away from each of them in turn, and the check must fail, name that handheld
 and that part and nothing else, and name a file the guide's Where cell does.
 Last, the lists themselves: a board no handheld has, a gap a new handheld
-gives itself, a gap that is closed, a guide row with no look and a look with
+gives itself, a gap that is closed, a handheld that is coming and then comes, a guide row with no look and a look with
 no row, a longer name read as a shorter one, another's model under a new name.
 """
 import contextlib
@@ -29,7 +29,7 @@ spec.loader.exec_module(port)
 
 COPY = ['README.md', 'config/handhelds', 'config/devices', 'config/family-boards', 'config/port-gaps', 'docs/porting.md',
         'docs/guide.md', 'docs/devices/*.md', 'site/devices.json', 'site/llms.txt', 'site/handhelds/*.html',
-        'site/blog/**/*.html', 'site/og/*.png', 'src/device/*_profile.c', 'src/device/*_model.c', 'src/device/*_build.c',
+        'site/blog/**/*.html', 'site/og/*/*.jpg', 'src/device/*_profile.c', 'src/device/*_model.c', 'src/device/*_build.c',
         'sd/*/device.sh', 'res/readme/*.png', 'res/readme/*/systems.png', 'design/handhelds/models/*',
         'tools/build-*-model.py', 'design/tools/build-*-model.py', 'installer/ui/app.js', 'installer/src-tauri/src/*.rs',
         'android/app/src/main/assets/installer-data.json', 'plastron/buildroot/package/usbdrive/src/inquiry.h']
@@ -86,7 +86,8 @@ def make(root):
         put(root, f'tools/build-{id}-model.py', '# its model\n')
         page = name.lower().replace(' ', '-')
         put(root, f'site/handhelds/{page}.html', f'name: {name}\nshort: {name}\n---\n<p>It.</p>\n')
-        put(root, f'site/og/{page}.png', 'a picture')
+        for card in port.cards(page):
+            put(root, card, 'a picture')
         put(root, f'site/blog/drafts/{id}.html', f'<p>And the {name}.</p>\n')
         edit(root, 'README.md', lambda s: re.sub(r'(The handhelds\n.*?)(</table>)', rf'\1<td><b>{name}</b></td>\n\2', s,
                                                  count=1, flags=re.S))
@@ -128,6 +129,11 @@ def sites(root, change):
 def drop(*paths):
     return lambda root, id: [(root / p.format(id=id, page=MADE_UP[id][2].lower().replace(' ', '-'))).unlink()
                              for p in paths]
+
+
+def drop_cards(which):
+    """The pictures for links of some of the languages"""
+    return lambda root, id: [(root / p).unlink() for p in port.cards(MADE_UP[id][2].lower().replace(' ', '-'))[which]]
 
 
 def drop_name(path):
@@ -192,7 +198,7 @@ WITHOUT = {
     'build': [drop('src/device/{id}_build.c'), drop('sd/{id}/device.sh')],
     'model': [drop(p) for p in MODEL + ['tools/build-{id}-model.py']] + [drop(*MODEL)],
     'page': [drop('site/handhelds/{page}.html')],
-    'card': [drop('site/og/{page}.png')],
+    'card': [drop_cards(slice(None)), drop_cards(slice(0, 1)), drop_cards(slice(-1, None))],
     'row': [drop_row, drop('res/readme/{id}/systems.png')],
     'place': [drop_place],
     'readme': [drop_name('README.md')],
@@ -288,6 +294,7 @@ def parts_cases(root, kept):
                     continue
                 paths = [w.replace('<id>', id).replace('<profile>', profile).replace('<image>', 'r36s')
                          .replace('<page>', name.lower().replace(' ', '-')) for w in where[part]]
+                paths = [p.replace('<language>', lang['dir'] or 'en') for p in paths for lang in port.languages()]
                 if not any(p.rstrip('/') in out for p in paths):
                     fail(f'{name} with no {part}: the message names none of the guide\'s {paths}', out)
                 if way is WITHOUT['model'][-1] and not all(p in out for p in paths[:4]):
@@ -326,6 +333,33 @@ def list_cases(root, kept):
             rc, out = run(root)
         if rc != 1 or words not in out:
             fail(f'{what}: wanted a failure that says "{words}" (exit {rc})', out)
+    # A "coming" handheld: what it lacks is said and fails nothing, a new one
+    # needs the maintainer's word, and one that has come is asked for it all
+    coming = lambda s: s.replace('handheld testtwopro', 'coming testtwopro')
+    with kept.case():
+        (root / 'design/handhelds/models/testtwopro.glb').unlink()
+        edit(root, 'config/family-boards', coming)
+        rc, out = run(root)
+        if rc != 1 or 'testtwopro is a new "coming" line' not in out or missing(out):
+            fail(f'a "coming" line a new handheld gives itself: wanted that alone (exit {rc})', out)
+        port.COMING.add('testtwopro')
+        rc, out = run(root)
+        if rc or 'Test Two Pro (testtwopro) is coming, and its own pull request brings: model\n' not in out:
+            fail(f'a coming handheld with no model should pass and say so (exit {rc})', out)
+        edit(root, 'config/handhelds', lambda s: s + 'testtwopro r36s\n')
+        put(root, 'src/device/testtwopro_profile.c', '\t.name = "Test Two Pro",\n')
+        put(root, 'src/device/testtwopro_model.c', '/* its drawing */\n')
+        edit(root, 'installer/src-tauri/src/r36s.rs', lambda s: s.replace(
+            '"HL-TWO-PRO (Test Two Pro)", "r46h", "r46h"', '"HL-TWO-PRO (Test Two Pro)", "r46h", "testtwopro"'))
+        write_android(root)
+        rc, out = run(root)
+        if rc != 1 or missing(out) != {'testtwopro': {'model'}}:
+            fail(f'one that has come with no model: wanted its model alone (exit {rc})', out)
+        put(root, 'design/handhelds/models/testtwopro.glb', 'its model')
+        rc, out = run(root)
+        if rc or 'testtwopro has come' not in out:
+            fail(f'one that has come whole should pass, its line still there (exit {rc})', out)
+        port.COMING.discard('testtwopro')
     # A gap an older handheld had, closed with its line out, passes
     with kept.case():
         put(root, 'docs/devices/brick.md', '# The Brick\n')
@@ -333,7 +367,7 @@ def list_cases(root, kept):
         rc, out = run(root)
     if rc:
         fail('a closed gap with its line out should pass', out)
-    return len(cases) + 1
+    return len(cases) + 5
 
 
 def main():

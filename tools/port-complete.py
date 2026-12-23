@@ -21,7 +21,10 @@ The handhelds are:
     with that one's profile (the R36XX), which config/handhelds cannot know.
 config/family-boards also says which handheld each row of the installer's
 Board list is, and a row it does not name fails: that is how a handheld that
-comes as a panel and a board file alone is seen.
+comes as a panel and a board file alone is seen. A "coming" line there is one
+whose board is in and whose parts follow in a pull request of their own: what
+it lacks is said, and fails nothing, until config/handhelds has it. From then
+on it is asked for every part, as any other.
 
 config/port-gaps lists what the handhelds from before this check still lack.
 A part found that is listed there fails until its line is out, and a line that
@@ -57,6 +60,10 @@ BEFORE = {
     'k36': 'model place readme guide',
     'r36ultra': 'model place readme',
 }
+# The handhelds a "coming" line of config/family-boards may name, with the
+# maintainer's word as well. The R36H Pro Max's board and panel were merged
+# first; its profile, model, page and the rest follow together.
+COMING = {'r36hpromax'}
 
 FOR = {'every handheld': lambda h: True, 'its own image': lambda h: h.own, "another's image": lambda h: not h.own}
 HELP = f"""
@@ -74,6 +81,7 @@ class Handheld:
     def __init__(self, id, image, profile, name):
         self.id, self.image, self.profile, self.name = id, image, profile, name
         self.own = id == image
+        self.coming = False # its parts follow in a pull request of their own
         self.short = name
         self.page = None    # its page's name in site/handhelds/
         self.row = None     # its row in site/devices.json
@@ -91,6 +99,25 @@ def tool(root, name):
     spec.loader.exec_module(mod)
     mod.ROOT = root
     return mod
+
+
+def site_build():
+    """The site's build: where it looks for a page's files (mk/blog.py), and
+    its languages (mk/site_i18n.py)"""
+    if str(ROOT / 'mk') not in sys.path:
+        sys.path.insert(0, str(ROOT / 'mk'))
+    import blog
+    import site_i18n
+    return blog, site_i18n
+
+
+def languages():
+    return site_build()[1].LANGS
+
+
+def cards(page):
+    """The picture a link to a page shows, in every language"""
+    return ['site' + site_build()[0].og_file(page, lang['dir']) for lang in languages()]
 
 
 def words(path):
@@ -113,6 +140,7 @@ class Tree:
     def __init__(self, root):
         self.root = root
         self.problems = []
+        self.notes = []     # what is said and fails nothing
         self.seen = {}      # the handhelds each text names, looked for once
         self.models = [(p, p.suffix, p.stat().st_size) for p in sorted((root / MODELS).iterdir())]
         handhelds = tool(root, 'handhelds')
@@ -155,19 +183,28 @@ class Tree:
         owner = {}
         for n, got in words(self.root / FAMILY):
             where = f'{FAMILY}:{n}'
-            if got[0] == 'handheld':
+            if got[0] in ('handheld', 'coming'):
                 if len(got) < 4 or not re.fullmatch(r'[a-z][a-z0-9]*', got[1]):
-                    raise Bad(f'{where}: a handheld line is "handheld <id> <the profile it wears> <its name>"')
+                    raise Bad(f'{where}: a {got[0]} line is "{got[0]} <id> <the profile it wears> <its name>"')
                 id, profile = got[1:3]
+                coming = got[0] == 'coming'
+                if coming and id not in COMING:
+                    self.problems.append(f"{where}: {id} is a new \"coming\" line. A handheld joins main complete, so open "
+                                         "the pull request as a draft while parts have to wait. A line here needs the "
+                                         "maintainer's word.")
+                if coming and id in self.all:
+                    self.notes.append(f'{id} has come: its "coming" line in {FAMILY} can go')
+                    continue
                 if id in self.all:
                     raise Bad(f'{where}: {id} is a handheld already')
                 if profile not in self.all or self.all[profile].profile != profile:
                     raise Bad(f'{where}: {profile} is not a handheld of config/handhelds, whose profile {id} can wear')
                 self.all[id] = Handheld(id, self.all[profile].image, profile, ' '.join(got[3:]))
+                self.all[id].coming = coming
                 continue
             h = self.all.get(got[0])
             if not h:
-                raise Bad(f'{where}: {got[0]} is no handheld of config/handhelds, nor of a "handheld" line above it')
+                raise Bad(f'{where}: {got[0]} is no handheld of config/handhelds, nor of a line above it')
             for b in got[1:]:
                 if b not in boards:
                     raise Bad(f"{where}: {b} is not a row of the installer's Board list (r36s.rs, BOARDS)")
@@ -257,7 +294,7 @@ def part_page(t, h):
 
 
 def part_card(t, h):
-    return files(t, f'site/og/{h.page or h.slug()}.png')
+    return files(t, *cards(h.page or h.slug()))
 
 
 def part_row(t, h):
@@ -392,7 +429,11 @@ def check(root=ROOT, show=False):
                 lacking.setdefault(h.id, []).append((part, what, missing))
         if show:
             kind = 'its own image' if h.own else f"{h.image}'s image" + ('' if h.profile == h.id else f", {h.profile}'s profile")
-            print(f'{h.id} ({h.name}; {kind}): {" ".join(have)}')
+            print(f'{h.id} ({h.name}; {kind}{", coming" * h.coming}): {" ".join(have)}')
+        if h.coming:
+            later = [part for part, _, _ in lacking.pop(h.id, [])]
+            t.notes.append(f'{h.name} ({h.id}) is coming, and its own pull request brings: {" ".join(later)}' if later else
+                           f'{h.id} lacks nothing now: its line in {FAMILY} can say "handheld"')
     for p in t.problems:
         print(f'FAIL {p}')
     for id, part in closed:
@@ -409,8 +450,10 @@ def check(root=ROOT, show=False):
         print(HELP)
     if lacking or t.problems or closed:
         return 1
-    print(f'ok: {len(t.all)} handhelds, each with the {len(parts)} parts of a complete port that are for it, but for '
+    print(f'ok: {sum(not h.coming for h in t.all.values())} handhelds, each with the {len(parts)} parts of a complete port that are for it, but for '
           f'{len(known)} known gaps ({GAPS})')
+    for note in t.notes:
+        print(f'note: {note}')
     return 0
 
 

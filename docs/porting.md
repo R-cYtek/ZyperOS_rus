@@ -46,7 +46,7 @@ says what is missing, part by part. It takes a second:
 | `build` | its build and its card's script (step 1) | `src/device/<id>_build.c`, `sd/<id>/device.sh` | its own image |
 | `model` | the 3D model with its poster, thumbnail and music picture, and the script that makes them (step 5) | `design/handhelds/models/<id>.glb`, `<id>-poster.webp`, `<id>-thumb.png`, `<id>-music.png`, `tools/build-<id>-model.py` | every handheld |
 | `page` | its page on zyperos.com: what works, how to install it, questions (step 9) | `site/handhelds/<page>.html` | every handheld |
-| `card` | the picture a link to its page shows (`tools/site-og-handhelds.sh` draws it) | `site/og/<page>.png` | every handheld |
+| `card` | the picture a link to its page shows in each of the site's languages (`tools/site-og.py` draws them) | `site/og/<language>/<page>.jpg` | every handheld |
 | `row` | its row on the site's list, with its screenshots (step 9) | `site/devices.json`, `res/readme/<id>/` | its own image |
 | `place` | its place on the site's list: a row of its own, or its name in the `home` line of the handheld it sits with | `site/devices.json` | another's image |
 | `readme` | its name under "The handhelds" | `README.md` | every handheld |
@@ -72,7 +72,9 @@ and the size in millimetres are a fine start for the model.
 
 What the handhelds from before this table still lack is in
 `config/port-gaps`, each with its reason. That list only gets shorter: a new
-handheld joins it only with the maintainer's word.
+handheld joins it only with the maintainer's word. So does a `coming` line in
+`config/family-boards`, for a handheld whose board was merged first: the check
+says what it lacks, and asks for all of it once `config/handhelds` has it.
 
 ## The pieces, and where each one lives
 
@@ -899,8 +901,8 @@ file is stale), and the Rust tests (`cargo test --locked` in
   "One page for each handheld"). Copy the one of the handheld closest to
   yours. `make check-blog` builds it and asks for its texts in every language
   (`site/i18n/`): we can help with those too.
-- `site/og/<page>.png`: the picture a link to the page shows, which
-  `tools/site-og-handhelds.sh` draws from the page and its poster.
+- `site/og/<language>/<page>.jpg`: the picture a link to the page shows, in
+  each language, which `tools/site-og.py` draws from the page and its poster.
 - `site/devices.json`: one entry a handheld, with `"test": true` until a
   release carries it. Copy the R36S's: its name, size, color, model and
   pictures, captures, facts, what it is missing and why, and its own lines.

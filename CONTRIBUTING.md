@@ -74,11 +74,13 @@ the pull request, and add it to [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.m
 
 A new handheld follows [docs/porting.md](docs/porting.md): the steps in the
 order a port is done, which handheld to copy for each part, the files and
-checks of each step, and what makes a port mergeable. Its table ["What a
-complete port has"](docs/porting.md#what-a-complete-port-has) lists every part
-a new handheld comes with, the 3D model, the page and the README line among
-them, and `make check-port-complete` says which are missing; a draft with some
-missing is welcome, and we help with them. Post it on the
+checks of each step, and what makes a port mergeable. Post it on the
 [ZyperOS Board](https://zyperos.com/board) first, with its chip, its boards
 and its stock firmware, and say what already works on a real unit. Every hardware fact in a port says where it
 comes from, and its device code stays in its own files.
+
+The guide's table ["What a complete port
+has"](docs/porting.md#what-a-complete-port-has) lists every part a new
+handheld comes with, the 3D model, the page and the README line among them,
+and `make check-port-complete` says which are missing. A draft with some
+missing is welcome, and we help with them.
