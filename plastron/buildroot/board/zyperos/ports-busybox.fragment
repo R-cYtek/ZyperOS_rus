@@ -29,7 +29,8 @@ CONFIG_FEATURE_STAT_FILESYSTEM=y
 
 # What the applets that were there could not do, and ports' scripts ask of
 # them as of GNU's: "find ... -delete" (7 ports; Super Hexagon removes the
-# SDL2 that came with the game, so that it takes the system's), "tar -xf" of
+# SDL2 that came with the game, so that it takes the system's; a Portal port's
+# script got "find: unrecognized: -delete" on 1.1.2), "tar -xf" of
 # a compressed file with no letter for its kind ("tar: short read"; Enigma
 # unpacks its data.tar.bz2 so, and the port stores their packages), "tar -xj"
 # (Morrowind), and tac (a port store puts back the clocks it raised, in
