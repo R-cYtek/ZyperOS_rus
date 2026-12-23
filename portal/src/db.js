@@ -1,5 +1,6 @@
 // The Board's queries, one function each. `db` is env.DB (D1).
 
+import { markRemoved } from "./removed.js";
 import { context } from "./ctx.js";
 import { refreshSeasoned, COUNTS_NOW } from "./trust.js";
 
@@ -167,10 +168,16 @@ export async function getSetting(db, key) {
   return r ? r.value : null;
 }
 // The pages' version: a visitor's kept page (src/index.js) is for one
-// version only, so a change makes every kept page stale at once
-export async function pagesChanged(env) {
+// version only, so a change makes every kept page stale at once. A change may
+// have removed something, so the last copies before it are not shown again
+// (src/removed.js), unless the caller knows that it only added
+export async function pagesChanged(env, { adds = false } = {}) {
   if (!(Number(env.PAGE_CACHE_SECONDS) > 0)) return;
-  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('page_v', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)").run();
+  // The mark is written whatever the database says to the count
+  const did = await Promise.allSettled([adds ? null : markRemoved(env),
+    env.DB.prepare("INSERT INTO settings (key, value) VALUES ('page_v', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)").run()]);
+  const bad = did.find(x => x.status === "rejected");
+  if (bad) throw bad.reason;
 }
 export async function putSetting(db, key, value) {
   await db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value).run();

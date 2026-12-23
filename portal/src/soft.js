@@ -14,6 +14,7 @@ import { page } from "./pages/layout.js";
 import { zyper } from "./pages/zyper.js";
 import { px } from "./pages/pixel.js";
 import { TICKET, isHeld } from "./tickets.js";
+import { lastRemoved } from "./removed.js";
 
 const DAY = 86400000, HOME_EVERY = 10 * 60000;
 export const midnight = t => t - t % DAY + DAY;
@@ -35,29 +36,33 @@ function lastKey(url, lang) {
 // Only a page drawn for someone with no Board cookie at all: nothing of a
 // person, their role, their drafts or their links can be in it
 const visitor = req => !Object.keys(cookies(req)).some(k => k.startsWith("zb_"));
-export function keepLast(req, env, ctx, url, lang, res) {
+// at: when its request began, so what is removed while it is drawn is newer
+export function keepLast(req, env, ctx, url, lang, res, at) {
   if (!visitor(req)) return;
   // Gone for visitors (hidden, taken down): its copy goes too
   if (res.status === 404) return ctx.waitUntil(caches.default.delete(lastKey(url, lang)));
   if (res.status !== 200) return;
-  const at = Date.now(), type = "text/html; charset=utf-8";
+  const type = "text/html; charset=utf-8";
   ctx.waitUntil(caches.default.put(lastKey(url, lang), new Response(res.clone().body, { headers: { "content-type": type, "cache-control": `max-age=${DAY / 1000}`, "x-board-at": String(at) } })));
   if (isHome(url)) {
     const copy = res.clone();
     ctx.waitUntil((async () => {
-      const text = await copy.text(), had = await env.MEDIA.head(homeKey(lang));
-      if (had && at - Number(had.customMetadata && had.customMetadata.at) < HOME_EVERY) return;
+      const text = await copy.text(), had = await env.MEDIA.head(homeKey(lang)), was = had ? Number(had.customMetadata.at) : 0;
+      // At once when something was removed since the one that is there
+      if (at - was < HOME_EVERY && was > await lastRemoved(env)) return;
       await env.MEDIA.put(homeKey(lang), text, { httpMetadata: { contentType: type }, customMetadata: { at: String(at) } });
     })().catch(e => console.error("the list's copy", e.message)));
   }
 }
 async function lastCopy(req, env, url, lang) {
   if (!(cacheSeconds(env) > 0) || req.method !== "GET" || !CACHED.test(url.pathname)) return null;
-  const near = await caches.default.match(lastKey(url, lang)), far = isHome(url) ? await env.MEDIA.get(homeKey(lang)) : null;
+  const near = await caches.default.match(lastKey(url, lang)), far = isHome(url) ? await env.MEDIA.get(homeKey(lang)).catch(() => null) : null;
   const a = near ? { at: Number(near.headers.get("x-board-at")), text: () => near.text() } : null;
   const b = far ? { at: Number(far.customMetadata.at), text: () => far.text() } : null;
   const last = a && b ? (b.at > a.at ? b : a) : a || b;
-  return last && { at: last.at, text: await last.text() };
+  // Never one from before something was removed, nor when that cannot be read
+  if (!last || last.at <= Date.now() - DAY || last.at <= await lastRemoved(env).catch(() => Infinity)) return null;
+  return { at: last.at, text: await last.text() };
 }
 
 // A handheld's code in the address: the ticket of the logs it sent, also in

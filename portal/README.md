@@ -241,12 +241,17 @@ any other error shows as one), and `src/soft.js` answers with no query:
   cookie is kept for a day in the edge cache under a key with no version, and the
   list also in R2 (`pages/board-<language>.html`), once in 10 minutes for each
   language, for the data centres with no copy. A signed-in person gets the visitors'
-  copy; a page of theirs is never kept. An item hidden since then goes from that
-  cache when the next visitor asks for it, so another data centre may still show it
-  on such a day, for a day at most.
+  copy; a page of theirs is never kept. A copy is a day old at most, and never from
+  before something was removed: each step that may take something from what visitors
+  see (an item hidden, closed, merged or taken down, a block, a hidden comment, an
+  edit, a deleted account) writes a mark in R2 (`src/removed.js`), and a copy that
+  began before the newest mark is not shown, nor any when the marks cannot be read.
+  Every step on the website or by a tool marks, except the ones `onlyAdds` names. A
+  change made by hand in D1 does not: open the item and save an edit after it.
 - **Anything else:** a page with status 503 and `Retry-After`. A form's says that the
   step was not saved. Programs get JSON (`/board/mcp`, `/board/machine`, the stamp,
-  the webhooks, `*.json`), and the README's pictures stay the last ones drawn. What
+  the webhooks, `*.json`), and the README's pictures stay the last ones drawn (the one with
+  items' titles only when nothing was removed since). What
   needs no database, such as the form for a new post, works.
 - **A handheld's logs** (`POST /board/tickets`): checked as always, kept in R2 under
   their usual key with two markers, `held/<ticket>` and `heldby/<address, hashed>/<ticket>`,

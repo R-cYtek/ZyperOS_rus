@@ -10,6 +10,9 @@ import { tarGz } from "./fixtures.js";
 import { newMachine } from "../src/machines.js";
 import { takeHeld, dropHeld } from "../src/tickets.js";
 import { expireClaims } from "../src/claims.js";
+import { act } from "../src/mcp/act.js";
+import * as maint from "../src/maint.js";
+import { dropMarks, lastRemoved } from "../src/removed.js";
 import { midnight } from "../src/soft.js";
 
 const said = kind => new Error(`D1_ERROR: Your account has exceeded D1's free tier daily row ${kind} limit. Upgrade to a paid plan or wait.`);
@@ -26,7 +29,7 @@ const fresh = () => `?f=open&t=${Date.now()}${++n}`;
 const keys = async prefix => (await env.MEDIA.list({ prefix })).objects.map(o => o.key);
 beforeEach(async () => {
   await wipe();
-  for (const p of ["held/", "heldby/", "pages/", "t/", "readme/"]) { const k = await keys(p); if (k.length) await env.MEDIA.delete(k); }
+  for (const p of ["removed/", "held/", "heldby/", "pages/", "t/", "readme/"]) { const k = await keys(p); if (k.length) await env.MEDIA.delete(k); }
 });
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
@@ -116,6 +119,119 @@ describe("a page", () => {
     await env.DB.prepare("UPDATE requests SET status = 'hidden' WHERE id = ?").bind(id).run();
     expect((await call(`/board/${id}`, { envOver: UP })).status).toBe(404);
     expect((await call(`/board/${id}`, { envOver: DOWN })).status).toBe(503);
+  });
+});
+
+describe("what was removed never comes back from a copy", () => {
+  const it2 = { headers: { "Accept-Language": "it" } }, MIN = 60000;
+  let t0, m, mid, c, who, id, other, cid;
+  // The time goes on a minute with each step, so no two are the same moment
+  const later = (ms = MIN) => { t0 += ms; Date.now.mockReturnValue(t0); };
+  const PAGES = () => ["/board", "/board?f=open", `/board/${id}`];
+  const all = async envOver => { const out = []; for (const path of PAGES()) for (const o of [{}, it2]) { const r = await call(path, { envOver, ...o }); out.push([r.status, await r.text()]); } return out; };
+  const shown = async () => (await all(DOWN)).map(x => x[0]);
+  const KEPT = Array(6).fill(200), GONE = Array(6).fill(503);
+  beforeEach(async () => {
+    t0 = Date.now() + (n += 1) * 3600000 * 30;
+    vi.spyOn(Date, "now").mockReturnValue(t0);
+    [m, mid] = await signedIn("tarik", { github: "tarikbc", maint: true }); [c, who] = await signedIn("sami");
+    id = await request({ status: "accepted", title: "Secret title", body: "Secret words", person_id: who }); other = await request({ status: "accepted", title: "Other one" });
+    cid = (await env.DB.prepare("INSERT INTO comments (request_id, person_id, body, lang, created_at) VALUES (?, ?, 'Secret comment', 'en', 1) RETURNING id").bind(id, mid).first()).id;
+    // Copies are looked for at their addresses again in each test
+    for (const path of PAGES()) for (const l of ["en", "it"]) { const k = new URL("https://zyperos.com" + path); k.searchParams.set("__last", "1"); k.searchParams.set("__l", l); await caches.default.delete(k.toString()); }
+    later(); await all(UP); later();
+  });
+  const post = (path, cookie, form = {}) => call(path, { method: "POST", cookie, form, envOver: UP });
+  const STEPS = {
+    "an item hidden": () => post(`/board/inbox/${id}/hide`, m),
+    "closed with a reason": () => post(`/board/inbox/${id}/close`, m, { other: "It says too much" }),
+    "merged": () => post(`/board/inbox/${id}/merge/${other}`, m),
+    "a person blocked": () => post(`/board/inbox/${id}/block`, m),
+    "a comment hidden": () => post(`/board/comment/${cid}/hide`, m),
+    "an item edited": () => post(`/board/${id}/edit`, m, { title: "Clean title", body: "Clean" }),
+    "a Done means line removed": async () => { const d = await env.DB.prepare("INSERT INTO done_items (request_id, text, pos) VALUES (?, 'Secret', 1) RETURNING id").bind(id).first(); return post(`/board/${id}/done`, m, { remove: String(d.id) }); },
+    "a take-down": async () => { await env.DB.prepare("DELETE FROM comments").run(); return post(`/board/${id}/take-down`, c, { why: "mistake" }); },
+    "a take-down decided": async () => { await env.DB.prepare("UPDATE requests SET close_ask = 'mistake', close_ask_at = 1 WHERE id = ?").bind(id).run(); return post(`/board/${id}/close-ask`, m, { decide: "close" }); },
+    "a name changed": () => post("/board/me/name", c, { name: "Another" }),
+    "an account deleted": () => post("/board/me/delete", c),
+    "a claim let go": async () => { await post(`/board/${id}/claim`, m); return post(`/board/${id}/letgo`, m); },
+    "a draft discarded": async () => { await env.DB.prepare("UPDATE requests SET status = 'draft' WHERE id = ?").bind(id).run(); return post(`/board/inbox/${id}/draft`, m, { action: "discard" }); },
+    "closed by ZyperBot, on the timer": () => maint.closeItem({ ...env, ...UP }, { waitUntil() {} }, { id: mid }, id, "Not planned"),
+    "merged by ZyperBot": () => maint.mergeItem({ ...env, ...UP }, { waitUntil() {} }, { id: mid }, id, { id: other, title: "Other one" }),
+    "hidden by a tool": () => act({ ...env, ...UP, ORIGIN: "https://zyperos.com" }, { waitUntil() {} }, mid, "a tool", (r, e, x) => maint.hide(r, e, x, id), `/board/inbox/${id}/hide`),
+  };
+  for (const [what, step] of Object.entries(STEPS)) it(`${what}: the older copies are refused, in each language, and a newer one is shown`, async () => {
+    expect(await shown()).toEqual(KEPT);
+    later();
+    const r = await step();
+    if (r instanceof Response) expect([r.status, r.headers.get("location")], what).toEqual([303, expect.not.stringContaining("/signin")]);
+    later();
+    expect(await shown()).toEqual(GONE);
+    // Drawn again within the 10 minutes: the list's copy in the file store too
+    const now = await all(UP);
+    later();
+    vi.spyOn(caches.default, "match").mockResolvedValue(undefined);
+    expect((await call("/board", { envOver: DOWN })).status).toBe(200);
+    caches.default.match.mockRestore();
+    expect(await shown()).toEqual(now.map(x => (x[0] === 200 ? 200 : 503)));
+  });
+  it("two accounts made one at a sign-in, which is a GET", async () => {
+    // sami's GitHub joins the account of the Discord sign-in, and sami's name goes
+    await env.DB.prepare("INSERT INTO identities (provider, provider_id, person_id, login) VALUES ('github', '42', ?, 'kai')").bind(who).run();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async u => {
+      u = String(u);
+      return Response.json(u.endsWith("/access_token") ? { access_token: "g" } : u.endsWith("/user") ? { id: 42, login: "kai", name: "Kai" } : u.endsWith("/emails") ? [] : { permission: "read" });
+    });
+    const [d] = await signedIn("ana"), envOver = { ...UP, GITHUB_CLIENT_ID: "gc", GITHUB_CLIENT_SECRET: "gs", GITHUB_TOKEN: "t" };
+    const start = await call("/board/signin/github?return=%2Fboard&link=1", { cookie: d, envOver }), state = new URL(start.headers.get("location")).searchParams.get("state");
+    const r = await call(`/board/signin/github/callback?code=c&state=${state}`, { cookie: `${start.headers.get("set-cookie").match(/zb_o=[^;]+/)[0]}; ${d}`, envOver });
+    expect([r.status, (await one("SELECT name FROM people WHERE id = ?", who)).name]).toEqual([303, "deleted user"]);
+    later();
+    expect(await shown()).toEqual(GONE);
+  });
+  it("the README's picture with items' titles is not the older one either; the numbers' is", async () => {
+    Date.now.mockRestore();
+    const status = async () => [(await call("/board/readme.png", { envOver: DOWN })).status, (await call("/board/readme-community.png", { envOver: DOWN })).status];
+    await call("/board/readme.png", { envOver: UP }); await call("/board/readme-community.png", { envOver: UP });
+    expect(await status()).toEqual([200, 200]);
+    await STEPS["an item edited"]();
+    expect(await status()).toEqual([503, 200]);
+  });
+  it("a step that fails halfway marks too", async () => {
+    // The hide is written; the step after it is refused
+    const DB = { prepare: sql => (/mcp_drafts/.test(sql) && /UPDATE/.test(sql) ? { bind: () => ({ run: async () => { throw said("write"); } }) } : env.DB.prepare(sql)), batch: l => env.DB.batch(l) };
+    const r = await call(`/board/inbox/${id}/hide`, { method: "POST", cookie: m, form: {}, envOver: { ...UP, DB } });
+    expect([r.status, (await one("SELECT status FROM requests WHERE id = ?", id)).status]).toEqual([503, "hidden"]);
+    later();
+    expect(await shown()).toEqual(GONE);
+  });
+  it("a page that was being drawn while it was removed is as old as its beginning", async () => {
+    await env.DB.prepare("UPDATE requests SET title = 'Drawn late' WHERE id = ?").bind(id).run();
+    // The mark comes while the page's reads run
+    const DB = { prepare: sql => { if (/FROM comments/.test(sql) && t0 > 0) Date.now.mockReturnValue(t0 + 2 * MIN); return env.DB.prepare(sql); }, batch: l => env.DB.batch(l) };
+    const put = vi.spyOn(caches.default, "put"), start = t0;
+    await call(`/board/${id}`, { envOver: { ...UP, DB } });
+    expect(put.mock.calls.map(x => x[1].headers.get("x-board-at")).filter(Boolean)).toEqual([String(start)]);
+  });
+  it("what only adds leaves the copies: a vote, a comment", async () => {
+    await post(`/board/${other}/vote`, c); await post(`/board/${other}/comment`, c, { body: "Hello" });
+    expect(await keys("removed/")).toEqual([]);
+    expect(await shown()).toEqual(KEPT);
+  });
+  it("no copy is shown when the marks cannot be read, or when it is older than a day", async () => {
+    const MEDIA = new Proxy(env.MEDIA, { get: (b, k) => (k === "list" ? async () => { throw new Error("R2"); } : b[k].bind(b)) });
+    expect((await all({ ...DOWN, MEDIA })).map(x => x[0])).toEqual(GONE);
+    expect(await shown()).toEqual(KEPT);
+    later(25 * 3600000);
+    expect(await shown()).toEqual(GONE);
+  });
+  it("the newest mark counts, and the timer keeps two days of them", async () => {
+    await STEPS["an item edited"](); const first = t0; later(); await STEPS["a comment hidden"]();
+    expect(await lastRemoved(env)).toBe(first + MIN);
+    await dropMarks(env, first + 47 * 3600000);
+    expect((await keys("removed/")).length).toBe(2);
+    await dropMarks(env, first + 49 * 3600000);
+    expect(await keys("removed/")).toEqual([]);
   });
 });
 

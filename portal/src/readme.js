@@ -28,6 +28,7 @@ import { svgPng } from "./card.js";
 import { glyphPath } from "./pages/pixel.js";
 import { KIND } from "./pages/parts.js";
 import { VOTES, getSetting, putSetting, dbRefused } from "./db.js";
+import { lastRemoved } from "./removed.js";
 import { memberCount } from "./discord.js";
 import { repoCounts, cardImageDownloads } from "./github.js";
 
@@ -127,12 +128,13 @@ async function hash(s) {
   return [...new Uint8Array(d).slice(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-// The last one drawn, when the database refuses: never a broken picture
-async function pictureOf(env, ctx, name, svg) {
+// The last one drawn, when the database refuses. titles: it has items' titles,
+// so not one from before something was removed (src/removed.js)
+async function pictureOf(env, ctx, name, svg, titles = false) {
   let s;
   try { s = await svg(); } catch (e) {
     const kept = dbRefused(e) && await env.MEDIA.get(`readme/${name}.png`);
-    if (!kept) throw e;
+    if (!kept || (titles && kept.uploaded.getTime() <= await lastRemoved(env).catch(() => Infinity))) throw e;
     return new Response(kept.body, { headers: PNG_HEAD });
   }
   return picture(env, ctx, name, s);
@@ -268,7 +270,7 @@ ${right.length ? rt : empty(RIGHT, "Nothing on its way yet", c)}
 }
 
 export async function boardNowImage(env, ctx, theme) {
-  return pictureOf(env, ctx, `board-${theme}`, async () => boardNowSvg(await boardNow(env.DB), theme));
+  return pictureOf(env, ctx, `board-${theme}`, async () => boardNowSvg(await boardNow(env.DB), theme), true);
 }
 
 // ---- The community's numbers ----

@@ -8,6 +8,7 @@ import { over, unlimited } from "./limits.js";
 import { withBoardHeader, sameOrigin, redirect, cookies } from "./http.js";
 import { withContext } from "./ctx.js";
 import { pagesChanged, putSetting, dbRefused } from "./db.js";
+import { markRemoved, dropMarks, onlyAdds } from "./removed.js";
 import { softAnswer, keepLast, CACHED, cacheSeconds, SAYS } from "./soft.js";
 import * as asks from "./asks.js";
 import * as takedown from "./takedown.js";
@@ -260,7 +261,7 @@ function asyncAnswer(res) {
 
 const board = {
   async fetch(req, env, ctx) {
-    const url = new URL(req.url);
+    const url = new URL(req.url), began = Date.now();
     if ((req.method === "GET" || req.method === "HEAD") && ASSET.test(url.pathname)) {
       const r = await env.ASSETS.fetch(req);
       if (r.status !== 404) return withBoardHeader(r);
@@ -302,12 +303,17 @@ const board = {
       // Nobody known because the database refuses is not somebody signed out
       if (!person && dbRefused(e)) throw e;
     }
-    const res = await withContext({ person, waiting, lang, path: url.pathname + url.search, req }, () => {
+    const change = req.method !== "GET" && req.method !== "HEAD", adds = onlyAdds(url.pathname);
+    const res = await withContext({ person, waiting, lang, path: url.pathname + url.search, req }, async () => {
       for (const [method, re, handler] of ROUTES) {
         const m = req.method === method && url.pathname.match(re);
         if (m) return handler(req, env, ctx, m.slice(1), url);
       }
       return notFound();
+    }).catch(async e => {
+      // A step that ended halfway may have removed something already
+      if (change && person && !adds) await markRemoved(env);
+      throw e;
     });
     // A change that went through makes the kept pages old: a signed-in
     // person's, or GitHub's and an import's with their proof checked (a bad
@@ -316,10 +322,10 @@ const board = {
     // A language picked changes no page for anyone else, and neither does a
     // machine's report, which comes once a minute, or what GitHub tells for
     // the Control Room only (its checks come by the hundred).
-    if (req.method !== "GET" && req.method !== "HEAD" && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine"
+    if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine"
       && !(url.pathname === "/board/hooks/github" && !["pull_request", "release"].includes(req.headers.get("X-GitHub-Event")))
-      && (person || /^\/board\/(hooks\/github|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env);
-    if (key) keepLast(req, env, ctx, url, lang, res);
+      && (person || /^\/board\/(hooks\/github|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env, { adds });
+    if (key) keepLast(req, env, ctx, url, lang, res, began);
     if (key && res.status === 200 && !res.headers.has("set-cookie") && /^text\/html/.test(res.headers.get("content-type") || "")) {
       const copy = new Response(res.clone().body, res);
       copy.headers.set("cache-control", `max-age=${cacheSeconds(env)}`);
@@ -340,6 +346,7 @@ const board = {
     catch (e) { console.error("timer", e.message); if (dbRefused(e)) return; }
     // Handhelds' logs kept while the database refused, that nobody came for (src/tickets.js)
     await dropHeld(env).catch(e => console.error("kept logs", e.message));
+    await dropMarks(env).catch(e => console.error("marks of removals", e.message));
     await translatePending(env).catch(e => console.error("translate", e.message));
     // ZyperBot reads what is in English now (src/zyperbot.js)
     await zyperbot.reviewPending(env, ctx).catch(e => console.error("zyperbot", e.message));
@@ -359,7 +366,7 @@ const board = {
     await zyperbot.releaseSteps(env, ctx);
     await discord.deliverShouts(env);
     // Bones that count now, and badges: on the Pack and items, with no page's change
-    await pagesChanged(env);
+    await pagesChanged(env, { adds: true });
     // The MCP's old counters, sessions and finished drafts
     const t = Date.now();
     await env.DB.batch([
