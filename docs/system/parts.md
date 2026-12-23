@@ -72,7 +72,7 @@ plastron is the name of the Linux system. It is built with Buildroot. For each s
 | [`android/`](../../android) | ZyperOS Installer for an Android phone or handheld. |
 | [`simulator/`](../../simulator) | The Simulator: a handheld on a Mac's screen, with ZyperOS in a virtual machine. |
 | [`portal/`](../../portal) | The Board, zyperos.com/board, where every bug and idea is tracked. |
-| [`site/`](../../site) | zyperos.com. Cloudflare Pages builds it from main when a change touches a path of `mk/site-paths.txt`, and that list must equal the project's build watch paths there. |
+| [`site/`](../../site) | zyperos.com. Cloudflare Pages builds it from main when a change touches one of the project's build watch paths, and `mk/site-paths.txt` is that list. |
 | [`docs/`](..) | These pages, the player's guide, and the notes of each port. |
 
 ## Words you will meet

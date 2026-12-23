@@ -25,18 +25,19 @@ LIST = ROOT / 'mk/site-paths.txt'
 
 
 def listed():
+    """The list's paths: the watch paths, and after them the ones that are
+    read and not watched (a line that starts with "unwatched")"""
     lines = [l.strip() for l in LIST.read_text(encoding='utf-8').splitlines()]
-    return [l for l in lines if l and not l.startswith('#')]
+    return [l.removeprefix('unwatched').strip() for l in lines if l and not l.startswith('#')]
 
 
 def files_of(path):
-    """The files a line names: a file, or all that git knows or would add
-    under a folder (so no build output and nothing git ignores)"""
-    if path.endswith('/*'):
-        out = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-co', '--exclude-standard', '-z', '--', path[:-1]],
-                             capture_output=True, check=True).stdout
-        return [f for f in out.decode().split('\0') if f and (ROOT / f).is_file()]
-    return [path] if (ROOT / path).is_file() else []
+    """The files a line names, a * standing for anything as in a build
+    watch path: the ones git knows or would add (so no build output and
+    nothing git ignores)"""
+    out = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-co', '--exclude-standard', '-z', '--', path],
+                         capture_output=True, check=True).stdout
+    return [f for f in out.decode().split('\0') if f and (ROOT / f).is_file()]
 
 
 def build(script, out, env=None):
@@ -60,6 +61,8 @@ def main():
     for p in paths:
         if not files_of(p):
             problems.append(f'mk/site-paths.txt: {p} names no file; take the line out if the build no longer reads it')
+        if p.rstrip('*').rstrip('/') in ('docs', '', 'mk', 'design', 'res'):
+            problems.append(f'mk/site-paths.txt: {p} is a whole folder that most changes touch; name what the build reads in it')
     if len(set(paths)) != len(paths):
         problems.append('mk/site-paths.txt: a path is there twice')
     if problems:
