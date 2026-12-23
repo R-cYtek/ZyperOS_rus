@@ -273,11 +273,12 @@ const board = {
     let person = null, waiting = 0;
     try {
       person = await currentPerson(req, env);
-      // New posts ready for review (ZyperBot's first: src/zyperbot-queue.js), and asks to close
+      // New posts ready for review (ZyperBot's first: src/zyperbot-queue.js),
+      // and asks to close (+status: found by the few asks, not by every open item)
       if (person && person.roles.has("mod") && !STAMP.test(url.pathname)) {
         const states = await reviewStates(env);
         waiting = [...states.values()].filter(s => s.state === "review").length
-          + (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE close_ask IS NOT NULL AND status IN ('accepted', 'progress')").first()).n;
+          + (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE close_ask IS NOT NULL AND +status IN ('accepted', 'progress')").first()).n;
       }
       // and a maintainer's own session drafts
       if (person && person.roles.has("maint")) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
