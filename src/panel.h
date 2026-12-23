@@ -682,6 +682,11 @@ bool core_resume_fresh(const system_cfg *s, const char *romfile, const char *st)
 /* A DS game's resume made with another BIOS than this card gives DSperate
  * (src/dsbios.h): it starts from its own save instead, said */
 bool ds_bios_fresh(const system_cfg *s, const char *romfile, const char *st);
+/* A Game Boy Advance game's resume by the BIOS it was made with (src/gbabios.h):
+ * the Use BIOS its run needs, and whether it starts from its save instead */
+const char *gba_use_bios(const system_cfg *s);
+bool gba_bios_fresh(const system_cfg *s, const char *romfile, const char *st,
+                    char *use, size_t use_n);
 void ds_resume_record(const char *st, const char *lang, const struct stat *before,
                       bool had);
 bool two_screens(const system_cfg *s);

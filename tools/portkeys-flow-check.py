@@ -25,6 +25,9 @@ wait_end = source.index("/* A process's state letter", wait)
 # And the degrees "Getting hot" is said at over a port, whole: heat_trip_c
 heat = source.index('static int heat_trip_c(int saved, const char *sysroot)\n{')
 heat_end = source.index("/* A notice from the launcher's file", heat)
+# And the Bluetooth headset's volume, whole: headset_volume
+hs = source.index('static const char *headset;')
+hs_end = source.index('static void apply_volume(void)', hs)
 with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
     generated = Path(tmp) / 'portkeys-flow.inc'
     generated.write_text(
@@ -39,6 +42,8 @@ with tempfile.TemporaryDirectory(prefix='portkeys-flow-') as tmp:
         f'#line {source[:wait].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[wait:wait_end])
     (Path(tmp) / 'portkeys-heat.inc').write_text(
         f'#line {source[:heat].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[heat:heat_end])
+    (Path(tmp) / 'portkeys-headset.inc').write_text(
+        f'#line {source[:hs].count(chr(10)) + 1} "tools/portkeys.c"\n' + source[hs:hs_end])
     binary = str(Path(tmp) / 'check')
     command = shlex.split(os.environ.get('CC', 'cc'))
     command += shlex.split(os.environ.get('PK_FLOW_CFLAGS', '-O2 -Wall -Wextra -Werror'))

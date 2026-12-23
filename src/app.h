@@ -614,6 +614,7 @@ extern const mp4_mode_name MP4_MODES[MUQ_MODES];
 void mp4_power(app *a);
 typedef struct {
 	int          album;
+	char         song[LIB_PATH];   /* a song of Singles, whose own cover it is; "" */
 	bool         done;
 	SDL_Texture *tex;
 	/* The cover's main color (src/covercolor.h), CFG_NO_COLOR for an album
@@ -621,7 +622,7 @@ typedef struct {
 	unsigned     rgb;
 } np_cover_state;
 extern np_cover_state g_np;
-void np_cover(app *a, int al);
+void np_cover(app *a, int al, const char *track);
 void zyperos_menu_for(app *a, int screen);
 /* MP4's covers: whether the card has answered every album's ask */
 bool cover_answers(void);

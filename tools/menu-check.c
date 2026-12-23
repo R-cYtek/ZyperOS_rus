@@ -2387,6 +2387,18 @@ static void info_rows(void)
 	ck(n == INFO_FULL - 3, "no art action either");
 	for (i = 0; i < n; i++)
 		ck(strcmp(lbl(&rows[i]), "Cover and Video"), "no Cover and Video row");
+	/* ...and PortMaster on the card: which card it installs ports on, where
+	 * there are two, then its reinstall */
+	gi.can_reinstall = true;
+	gi.pm_cards = true;
+	n = gi_rows(rows, &gi, true);
+	ck(!strcmp(rows[n - 2].label, "Install Ports On") && rows[n - 2].live &&
+	   !strcmp(val(&rows[n - 2]), "System Card"), "Install Ports On, the system card");
+	gi.pm_second = true;
+	n = gi_rows(rows, &gi, true);
+	ck(!strcmp(val(&rows[n - 2]), "Second Card"), "or the second");
+	ck(!strcmp(rows[n - 1].label, "Reinstall PortMaster"), "then Reinstall PortMaster");
+	gi.can_reinstall = gi.pm_cards = gi.pm_second = false;
 	gi.own_art = false;
 	gi.can_delete = true;
 
@@ -3969,11 +3981,8 @@ static void power_row(void)
 	sys_menu_build(&u, rows, &b, &heading);
 	ck(!strcmp(rows[PM_POWER].label, "Power Button") && rows[PM_POWER].live,
 	   "it is there and live on every device");
-	ck(!strcmp(val(&rows[PM_POWER]), "Press"), "Press when nothing is set, as it ships");
-	ck(b.sound[PM_POWER] == MENU_SND_RING, "switched on A too, heard as a ring");
-	u.power_hold = true;
-	sys_menu_build(&u, rows, &b, &heading);
-	ck(!strcmp(val(&rows[PM_POWER]), "Hold"), "Hold when it is set");
+	ck(!rows[PM_POWER].value && b.sound[PM_POWER] == 0,
+	   "a row that opens its page (Turn On and Turn Off): no value, and nothing to step in place");
 	u.tab = PT_SYSTEM;
 	n = sys_menu_tab_rows(&u, PT_SYSTEM, tab);
 	for (k = 0; k < n && tab[k] != PM_POWER; k++) ;

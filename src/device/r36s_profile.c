@@ -18,6 +18,7 @@
  * R3, which the launcher names and draws; in a game Diatom gives the core
  * both sticks and both clicks. */
 #include "profile.h"
+#include "pwron_chips.h"
 #include "r36s_buttons.h"   /* its keys and sensors, the R36S Plus's too */
 #include "../i18n_ids.h"   /* S_XFER_CABLE_A_TO_C */
 #include "r36s_input.h"
@@ -135,6 +136,7 @@ extern const dev_default dev_coreopts_r36s[];
 	.side_lights = (1u << LP_BAR) | (1u << LP_LOW) | (1u << LP_DONE) | (1u << LP_CHEER), \
 	/* ...on one LED of two colours: LED Lights' Color where its tree names them */ \
 	.one_light = true, \
+	.pwron = &PWRON_RK817, \
 	.thermal_zones = r36s_zones, \
 	/* None until a real R36S's cutoff is measured: ROCKNIX's battery table \
 	 * for it (rk3326-gameconsole-r3xs.dtsi, the BSP's curve) puts 3.38 V at \
