@@ -27,10 +27,10 @@ Writes, from the tables in this file alone:
   android/app/src/main/res/values/design.xml, values-night/design.xml
                                ZyperOS Installer for Android's colors, Beard
                                and Salt & Pepper by the phone's dark theme
-  installer/ui/style.css       ZyperOS Installer's own sizes and motion
-                               (INSTALLER), between its generated:installer
-                               marks; its colors are res/web/app.css's block,
-                               copied (installer/tools/check-design.sh)
+  installer/ui/style.css       the same block as res/web/app.css's, and
+                               ZyperOS Installer's own sizes and motion
+                               (INSTALLER) between its generated:installer
+                               marks
   android/app/src/main/java/com/zyperos/installer/ui/Design.kt
                                the same colors for the Android app's Compose
                                screens, with the installer's sizes and motion,
@@ -1211,7 +1211,8 @@ def outputs():
     out[os.path.join(ROOT, ANDROID_RES, "values-night", "design.xml")] = android_colors("dark")
     out[os.path.join(ROOT, ANDROID_KT)] = android_kt()
     with open(os.path.join(ROOT, INSTALLER_CSS)) as f:
-        out[os.path.join(ROOT, INSTALLER_CSS)] = fill_installer_css(f.read())
+        out[os.path.join(ROOT, INSTALLER_CSS)] = fill_installer_css(
+            fill_css(f.read(), css[PAGE_CSS[0]], INSTALLER_CSS))
     return out
 
 
