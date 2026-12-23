@@ -61,7 +61,7 @@ import { controlRoomPage, stampPage } from "./pages/control-room.js";
 
 // Asked each 15 seconds by an open Control Room: no page is drawn for it
 const STAMP = /^\/board\/control-room\/stamp$/;
-const ROUTES = [
+export const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
   // Tips: Stripe's webhook, the thank-you page, the site's list, the owner's page (src/tips.js)
   ["POST", /^\/board\/hooks\/stripe$/, (req, env) => tips.hook(req, env)],
@@ -274,7 +274,8 @@ const board = {
     const key = await cacheKey(req, env, url, lang);
     if (key) {
       const hit = await caches.default.match(key);
-      if (hit) { const r = new Response(hit.body, hit); r.headers.set("cache-control", "no-cache"); r.headers.set("x-board-cache", "hit"); return r; }
+      // Its max-age is for the copy; the browser's answer says what a new page's does (said, below)
+      if (hit) { const r = new Response(hit.body, hit); r.headers.delete("cache-control"); r.headers.set("x-board-cache", "hit"); return r; }
     }
     let person = null, waiting = 0;
     try {
@@ -408,8 +409,19 @@ function provider(origin, env) {
   return providers.get(origin);
 }
 
+// Every answer says who may keep it. One that sets nothing is for this person
+// and this moment only: a page, a download or data with no word on it could be
+// kept by a cache on the way and given to somebody else.
+async function said(res) {
+  const r = await res;
+  if (r.headers.has("cache-control")) return r;
+  const out = new Response(r.body, r);
+  out.headers.set("cache-control", "private, no-store");
+  return out;
+}
+
 export default {
-  fetch: (req, env, ctx) => provider(env.ORIGIN, env).fetch(req, env, ctx),
+  fetch: (req, env, ctx) => said(provider(env.ORIGIN, env).fetch(req, env, ctx)),
   scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
 };
 
