@@ -1929,6 +1929,12 @@ check-lstick:
 check-card2-walk: native
 	@python3 tools/card2-walk-check.py
 
+# PortMaster's ports on the second card (tools/pmcard-check.py): launch.sh's
+# run_port with stand-ins gives PortMaster that card's folder, and in the
+# real launcher Storage and PortMaster's details page turn the one answer
+check-pmcard: native
+	@python3 tools/pmcard-check.py
+
 # MENU > System > Storage with a tab for each card, in the real launcher
 # (tools/storage-walk-check.py): desk mode's dummy window as the R36S,
 # cardslot a state file and a FIFO of the walk's own; the tabs, Use for Games
