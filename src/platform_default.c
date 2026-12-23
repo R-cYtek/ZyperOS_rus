@@ -92,6 +92,8 @@ PLAT_DEFAULT bool plat_chip_temp(int *mc) { (void)mc; return false; }
 PLAT_DEFAULT bool plat_throttle_set(int c) { (void)c; return false; }
 /* No gauge for the charging screen to read */
 PLAT_DEFAULT bool plat_charge_read(struct ch_reading *r) { (void)r; return false; }
+/* Its charger ends a charge by itself, the handheld on or off */
+PLAT_DEFAULT bool plat_charge_over(const struct ch_reading *r) { (void)r; return false; }
 PLAT_DEFAULT bool plat_charge_limit_supported(void) { return false; }
 PLAT_DEFAULT void plat_charge_limit_set(int pct) { (void)pct; }
 
