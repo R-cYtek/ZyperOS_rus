@@ -1533,6 +1533,9 @@
   "other": "{n} sessions arrêtées en plein travail"
  },
  "Two sessions on one handheld": "Deux sessions sur une console",
+ "A kept number is wrong": "Un nombre enregistré est faux",
+ "#{id}, votes: {a}, counted {b}": "#{id}, votes : {a}, comptés {b}",
+ "#{id}, step since {a}, by its events {b}": "#{id}, étape depuis {a}, selon ses événements {b}",
  "a session": "une session",
  "a session in {folder}": "une session dans {folder}",
  "a terminal": "un terminal",

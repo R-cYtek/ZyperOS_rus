@@ -1533,6 +1533,9 @@
   "other": "{n} sessões pararam no meio do trabalho"
  },
  "Two sessions on one handheld": "Duas sessões em um console",
+ "A kept number is wrong": "Um número guardado está errado",
+ "#{id}, votes: {a}, counted {b}": "#{id}, votos: {a}, contados {b}",
+ "#{id}, step since {a}, by its events {b}": "#{id}, etapa desde {a}, pelos eventos {b}",
  "a session": "uma sessão",
  "a session in {folder}": "uma sessão em {folder}",
  "a terminal": "um terminal",

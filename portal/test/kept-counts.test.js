@@ -12,6 +12,9 @@ import { mergeItem } from "../src/maint.js";
 import { mergePeople } from "../src/auth/oauth.js";
 import { planChoices, plannedVersions } from "../src/plans.js";
 import { boardNow } from "../src/readme.js";
+import { checkKept, recount } from "../src/kept.js";
+import { toolToken, session, tool } from "./oauth-helpers.js";
+import worker from "../src/index.js";
 
 const run = (sql, ...b) => env.DB.prepare(sql).bind(...b).run();
 const all = async (sql, ...b) => (await env.DB.prepare(sql).bind(...b).all()).results;
@@ -179,5 +182,54 @@ describe("the versions with something planned", () => {
     expect(a, m.top()).toBeLessThanOrEqual(35); expect(b).toBeLessThanOrEqual(35);
     await run("UPDATE requests SET planned_for = NULL");
     expect(await plannedVersions(env.DB)).toEqual([]);
+  });
+});
+
+describe("the watch on the kept numbers", () => {
+  const nine = h => ({ cron: "*/15 * * * *", scheduledTime: Date.UTC(2026, 11, 22, h) }), tick = h => worker.scheduled(nine(h), { ...env, ORIGIN: "https://zyperos.com" }, { waitUntil() {} });
+  const alarm = async () => (await all("SELECT key FROM alarms WHERE key = 'kept' AND off_at IS NULL")).length;
+  it("finds a number that is wrong and names it, once a day; a right one lights nothing", async () => {
+    const [c, p] = await signedIn("tarik", { github: "tarikbc", maint: true }), ids = [];
+    for (let i = 0; i < 3; i++) ids.push(await request({ status: "accepted", title: "Item " + i }));
+    await vote(ids[0], p); await setStatus(env.DB, ids[1], "progress", "Now in progress");
+    await tick(9); expect(await alarm()).toBe(0);
+    await run("UPDATE requests SET votes_n = 5 WHERE id = ?", ids[0]);
+    // The date of the step before it, as when a change of status is missed
+    const right = (await all("SELECT step_at FROM requests WHERE id = ?", ids[1]))[0].step_at;
+    await run("UPDATE requests SET step_at = 1000 WHERE id = ?", ids[1]);
+    await tick(10); expect(await alarm()).toBe(0);
+    await tick(9); expect(await alarm()).toBe(1);
+    // It is not mended, and is found again the next day
+    expect((await all("SELECT votes_n FROM requests WHERE id = ?", ids[0]))[0].votes_n).toBe(5);
+    const tok = await toolToken(c), s = await session(tok), utc = t => new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+    const seen = async () => (await tool(tok, s.id, "control_room")).data.alarms.find(a => a.key === "kept");
+    expect(await seen()).toMatchObject({ on: true, level: "warn", station: "backlog", title: "A kept number is wrong", wrong: [{ id: ids[0], what: "votes", kept: 5, counted: 1 }, { id: ids[1], what: "step", kept: "1970-01-01 00:00 UTC", counted: utc(right) }] });
+    expect((await seen()).detail).toBe(`#${ids[0]}, votes: 5, counted 1; #${ids[1]}, step since 1970-01-01 00:00 UTC, by its events ${utc(right)}`);
+    expect(await (await call("/board/control-room", { cookie: c })).text()).toContain(`#${ids[0]}, votes: 5, counted 1`);
+    // One item counted again, then all
+    expect((await tool(tok, s.id, "recount", { id: ids[0] })).data).toMatchObject({ items: 1, mended: [{ id: ids[0], what: "votes", kept: 5, counted: 1 }] });
+    expect((await seen()).wrong).toHaveLength(1);
+    expect((await tool(tok, s.id, "recount")).data).toMatchObject({ items: 3, mended: [{ id: ids[1], what: "step" }] });
+    expect(await seen()).toMatchObject({ on: false });
+    expect((await all("SELECT votes_n, step_at FROM requests WHERE id IN (?, ?) ORDER BY id", ids[0], ids[1])).map(r => [r.votes_n, r.step_at])).toEqual([[1, expect.any(Number)], [0, right]]);
+    expect((await tool(tok, s.id, "recount")).data.mended).toEqual([]);
+    expect((await tool(tok, s.id, "recount", { id: 9999 })).content[0].text).toMatch(/No item #9999/);
+    await tick(9); expect(await alarm()).toBe(0);
+    const [d] = await signedIn("dev", { github: "dev" }), dt = await toolToken(d), ds = await session(dt);
+    expect((await tool(dt, ds.id, "recount")).error).toBeTruthy();
+  });
+  it("goes over every item in a few days, for a few hundred rows a day, and none is wrong after a day of changes", async () => {
+    await bigBoard();
+    // The fixture writes its events by hand, each in one step only
+    await run("UPDATE requests SET step_at = COALESCE((SELECT MIN(created_at) FROM events e WHERE e.request_id = requests.id AND e.step = requests.status), updated_at)");
+    for (const id of [3, 60, 130, 200, 235]) for (const status of ["accepted", "progress", "ready", "progress", "released"]) await setStatus(env.DB, id, status, "Now " + status);
+    await run("UPDATE requests SET votes_n = 99 WHERE id = 353");
+    const m = meter(), found = [];
+    for (let day = 0; day < 6; day++) { m.reset(); found.push(await checkKept(m.DB)); expect(m.rows(), m.top()).toBeLessThanOrEqual(900); }
+    expect(found.slice(0, 5)).toEqual([[], [], [], [], []]);
+    expect(found[5]).toEqual([{ id: 353, what: "votes", kept: 99, counted: 0 }]);
+    // The next round starts at the first item, and looks at the wrong one too
+    expect(await checkKept(env.DB)).toEqual(found[5]);
+    await recount(env.DB, 353); expect(await checkKept(env.DB)).toEqual([]);
   });
 });
