@@ -905,6 +905,7 @@ ja = プレイ開始
 it = Giochiamo
 vi = Bắt đầu chơi
 ko = 게임 시작
+ru = Начать играть
 
 [tour.finish.go_empty]
 note = Beside the A glyph on the finish, on a card with no games: A goes on to the empty home, which shows how to add them. tight
@@ -918,9 +919,9 @@ ja = ゲームを追加
 it = Aggiungi giochi
 vi = Thêm trò chơi
 ko = 게임 추가
+ru = Добавить игры
 
 # Zyper's bubble: his cheers, and his answer to the wrong button
-ru = Начать играть
 
 [tour.cheer.nice]
 note = Zyper's cheers, one after each lesson's press, in turn.

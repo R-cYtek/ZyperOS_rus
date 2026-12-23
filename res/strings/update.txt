@@ -910,6 +910,7 @@ ja = ZyperOS %s を入れる空きがありません
 it = Manca spazio per ZyperOS %s
 vi = Thẻ nhớ không đủ chỗ cho ZyperOS %s
 ko = ZyperOS %s 설치 공간 부족
+ru = Для ZyperOS %s на карте нет места
 
 [update.news_where]
 note = The second line of Zyper's bubble (and of the notice over a game) under update.news_available, update.news_ready or update.news_room: where to go, the MENU row by its name there (sysmenu.update, the short form).

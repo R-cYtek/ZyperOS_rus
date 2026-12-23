@@ -352,6 +352,7 @@ ja = 電源を入れる
 it = Accensione
 vi = Bật máy
 ko = 켜기
+ru = Включение
 
 [sysmenu.power_turn_off]
 note = A row of Power Button's page: what turns the handheld off, Press or Hold
@@ -365,6 +366,7 @@ ja = 電源を切る
 it = Spegnimento
 vi = Tắt máy
 ko = 끄기
+ru = Выключение
 
 [sysmenu.power_on_half]
 note = Turn On's value: POWER held for half a second turns the handheld on. Short, as Hold is; s is seconds
@@ -378,6 +380,7 @@ ja = 0.5 秒長押し
 it = Tieni premuto 0,5 s
 vi = Giữ 0,5 giây
 ko = 0.5초 누르기
+ru = Удержание 0,5 с
 
 [sysmenu.power_on_1]
 note = Turn On's value: POWER held for 1 second turns the handheld on. Short, as Hold is; s is seconds
@@ -391,6 +394,7 @@ ja = 1 秒長押し
 it = Tieni premuto 1 s
 vi = Giữ 1 giây
 ko = 1초 누르기
+ru = Удержание 1 с
 
 [sysmenu.power_on_2]
 note = Turn On's value: POWER held for 2 seconds turns the handheld on. Short, as Hold is; s is seconds
@@ -404,6 +408,7 @@ ja = 2 秒長押し
 it = Tieni premuto 2 s
 vi = Giữ 2 giây
 ko = 2초 누르기
+ru = Удержание 2 с
 
 [sysmenu.auto_off_mins]
 note = Auto Off's value in minutes (2 min). tight: 15 bytes at most
