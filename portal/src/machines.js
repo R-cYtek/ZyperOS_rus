@@ -273,7 +273,7 @@ export async function machineReport(req, env) {
   // a machine goes on reporting when its owner does not come by, and access
   // that was taken away must end for it too
   if ((!m.checked_at || m.checked_at < now() - 86400000) && await refreshRole(env, m.github_id, m.login) !== "maint") return json({ error: "no" }, 401);
-  if (await over(env.DB, `machine:${m.id}`, 6, 60000)) return json({ error: "Too many reports. One a minute is enough." }, 429);
+  if (await over(env.DB, `machine:${m.id}`, 10, 60000)) return json({ error: "Too many reports. One in 10 seconds is enough." }, 429);
   if (Number(req.headers.get("content-length")) > LIMITS.bytes) return json({ error: `A report is at most ${LIMITS.bytes} bytes.` }, 413);
   const body = await req.text();
   if (new TextEncoder().encode(body).length > LIMITS.bytes) return json({ error: `A report is at most ${LIMITS.bytes} bytes.` }, 413);

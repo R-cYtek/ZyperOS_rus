@@ -65,7 +65,9 @@ npx wrangler dev -c wrangler.dev.toml --var ORIGIN:http://127.0.0.1:8787
 7. **Webhook:** this repository's Settings > Webhooks: payload URL
    `https://zyperos.com/board/hooks/github`, content type JSON, a secret, and
    the events Pull requests and Releases. The secret goes in
-   `GITHUB_WEBHOOK_SECRET`.
+   `GITHUB_WEBHOOK_SECRET`. For a live Control Room, these too: Pull request
+   reviews, Pull request review comments, Issue comments, Pushes, Check suites,
+   Check runs and Workflow runs. With them off it still works, a minute behind.
 8. **Import token:** a long random string in `IMPORT_TOKEN`, for
    `tools/import.mjs` at the launch.
 9. **Google sign-in:** Google Cloud Console, a project, APIs & Services >
@@ -283,8 +285,8 @@ requests, Build slots, Merge train, main, Test builds, Testers, Release). Each
 has a number against a limit, a lamp, and a mode: Auto (it runs alone), Assist
 (a tool does it and a person says yes) or Manual (a person does it). Under the
 line are seventeen alarms, the machines and a log. The page only reads; each
-action on it is a link to the page that does it today. It reads again each
-minute. The rules (limits, lamps, alarms, an item's stage) are
+action on it is a link to the page that does it today. An open page follows the
+Board within seconds (Live, below). The rules (limits, lamps, alarms, an item's stage) are
 `src/control-room.js`; the words and the page are `src/pages/control-room.js`.
 
 Three sources, each with its age on the page:
@@ -350,9 +352,8 @@ with its longest wait, and the holds in force with their end. The script takes
 the places and the holds from the queue's own order script when its config names
 one (`slots.order`). Limits: 8 lanes, 100
 rows a lane (`waiting_total` says how many wait when the list is cut), 30 pull
-requests a row, 200 characters a text, 20 gates, 5 checks, 60 sessions, 8 uses a handheld, 6 rows of
-`usage`, 256 KB, 6 reports a
-minute. A report past a limit is refused whole, with the reason, and the kept
+requests a row, 200 characters a text, 20 gates, 5 checks, 60 sessions, 8 uses a
+handheld, 6 rows of `usage`, 256 KB, 10 reports a minute. A report past a limit is refused whole, with the reason, and the kept
 one stays. Its texts are data: shown escaped. A person has 5 machines at most.
 Only a maintainer's machine is heard: its owner's role is asked of GitHub
 again once a day, as on their own visits, and a blocked or deleted owner's
@@ -362,6 +363,23 @@ Of a job's command the script sends only the safe words: the program, a
 script's name, make's targets and listed settings, the pull requests after
 `--merge`. A command line can carry a secret, so every other word stays on
 the machine.
+
+**Live.** An open page asks `GET /board/control-room/stamp` each 15 seconds while
+its tab shows: a short string that changes when what the page shows can have
+changed (`stamp` in `src/control-room.js`: the newest rows of a few tables, by
+their indexes; no page is drawn and GitHub is not asked). When it is not the
+page's own, the page is read again at once; each minute it is read anyway. What
+comes from elsewhere is told, not waited for:
+
+- **GitHub** tells the webhook of a change (Setup, step 7, has the events). The kept
+  read of GitHub is still a minute old at least before a new one, so a burst of
+  checks is one read. For a change that can move an alarm, the alarms' kept answer
+  is read again after a minute, not 5.
+- **A machine** sends its report each minute, and at once with
+  `board-report.py --kick`, which does nothing within 10 seconds of the last
+  report or while one is sent. `tools/session-state.py` calls it when a session
+  begins to wait for a person; a build queue's script can call it when a job
+  starts or ends, in the background, so the job does not wait for it.
 
 **What goes first.** The answer to a report has the work that goes first in the
 build queue, `queue.first`, a list of `{ pr, item, why }`: every open pull
@@ -508,7 +526,8 @@ The seventeen alarms are kept over time (`src/alarms.js`, tables `alarms` and
 Which alarm is on is only the line's rule in `src/control-room.js`;
 `recordAlarms` there writes the changes: on the Board's timer, before
 `take_alarm`, and from the machines' reports at most once in 5 minutes for the
-whole Board, because it reads the whole line (`alarmsForReport`). An alarm has
+whole Board, because it reads the whole line (`alarmsForReport`), or after a
+minute when GitHub told of a change that can move one. An alarm has
 one open row at most. One that comes on again within 15 minutes goes on in its
 row, with its start, holder and notes; later it is a new row. "Review waits" counts the viewer's own drafts, so its row is open
 when it is on for any maintainer. A lit tile says since when, who took it and

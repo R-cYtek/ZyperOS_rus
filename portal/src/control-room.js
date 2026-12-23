@@ -13,8 +13,8 @@
 import { now, getSetting, putSetting, VOTES } from "./db.js";
 import { reviewStates, conf, used, isOn } from "./zyperbot-queue.js";
 import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
-import { githubState } from "./github.js";
-import { machinesNow } from "./machines.js";
+import { githubState, githubMark, CHANGED } from "./github.js";
+import { machinesNow, SILENT_MS } from "./machines.js";
 import { openAlarms, alarmNotes, writeAlarms } from "./alarms.js";
 
 const MIN = 60000, DAY = 86400000;
@@ -356,9 +356,24 @@ export async function snapshot(env, person, t = now()) {
     planned, final, gh, machines, events, alarms, notes };
 }
 
+// A short string that changes when what the page shows can have changed. An
+// open page asks for it each 15 seconds, so it is a few rows of indexes: the
+// newest event, change of an item, Urgent mark, alarm and note, this viewer's
+// drafts, each machine's last report and which are silent now
+export async function stamp(env, person, t = now()) {
+  const [r, machines] = await Promise.all([
+    env.DB.prepare(`SELECT (SELECT MAX(id) FROM events) AS e, (SELECT MAX(updated_at) FROM requests) AS u, (SELECT MAX(id) FROM requests) AS q, (SELECT MAX(id) FROM urgent_marks) AS m, (SELECT MAX(id) FROM alarms) AS a,
+      (SELECT COUNT(*) FROM alarms WHERE off_at IS NULL) AS o, (SELECT MAX(id) FROM alarm_notes) AS n, (SELECT COUNT(*) FROM mcp_drafts WHERE person_id = ? AND status = 'waiting') AS d`).bind(person.id).first(),
+    env.DB.prepare("SELECT id, seen_at FROM machines ORDER BY id").all()]);
+  return [r.e, r.u, r.q, r.m, r.a, r.o, r.n, r.d, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
+}
+// The whole one: the Board's part and GitHub's. The page takes the first
+// before it reads and the second after, since its own read can be the new one
+export const wholeStamp = async (env, person, t = now(), board = stamp(env, person, t)) => `${await board}|${await githubMark(env, t)}`;
+
 export const controlRoomData = async (env, person, t = now()) => line(await snapshot(env, person, t));
 
-const KEPT = "control_room_alarms", KEPT_MS = 5 * MIN;
+const KEPT = "control_room_alarms", KEPT_MS = 5 * MIN, KEPT_LEAST_MS = MIN;
 // The alarms as they are now, with no viewer, and what changed written down;
 // and the work that goes first, from the same read of the line. The answer,
 // { alarms, queue }, is kept with its time, for the reports that come soon
@@ -378,9 +393,12 @@ export async function recordAlarms(env, t = now()) {
 // database that reads 3.9 million now. So reports read the line once in 5
 // minutes for the whole Board, and get the kept answer in between. The first
 // report after that moves the time in one statement, so of two that come
-// together one reads. With no answer kept yet, its alarms are null.
+// together one reads. When GitHub told of a change that can move an alarm
+// since then (CHANGED in src/github.js), the next report after a minute reads.
+// With no answer kept yet, its alarms are null.
 export async function alarmsForReport(env, t = now()) {
   const mine = await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, json_object('at', ?2, 'alarms', NULL))
-    ON CONFLICT(key) DO UPDATE SET value = json_set(value, '$.at', ?2) WHERE json_extract(value, '$.at') <= ?3 RETURNING key`).bind(KEPT, t, t - KEPT_MS).first();
+    ON CONFLICT(key) DO UPDATE SET value = json_set(value, '$.at', ?2) WHERE json_extract(value, '$.at') <= ?3
+      OR (json_extract(value, '$.at') <= ?4 AND json_extract(value, '$.at') < (SELECT json_extract(value, '$.alarms') FROM settings WHERE key = ?5)) RETURNING key`).bind(KEPT, t, t - KEPT_MS, t - KEPT_LEAST_MS, CHANGED).first();
   return mine ? recordAlarms(env, t) : JSON.parse(await getSetting(env.DB, KEPT));
 }

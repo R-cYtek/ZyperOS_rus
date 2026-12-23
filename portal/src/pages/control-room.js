@@ -10,7 +10,7 @@
 import { html, raw } from "../http.js";
 import { now } from "../db.js";
 import { currentPerson } from "../auth/session.js";
-import { controlRoomData, jobsOf, nameOf, STATION_IDS, STAGES } from "../control-room.js";
+import { controlRoomData, stamp, wholeStamp, jobsOf, nameOf, STATION_IDS, STAGES } from "../control-room.js";
 import { LIMITS } from "../machines.js";
 import { votesLabel } from "../requests.js";
 import { timeTag } from "../when.js";
@@ -356,12 +356,19 @@ function sources(room) {
   return html`<p class="crsrc">${tr("The Board: read now.")} ${!g ? tr(OFF.prs) : g.failed ? tr("GitHub did not answer. This is its read of {age} ago.", { age: span(t - g.at) }) : tr("GitHub: read {age} ago.", { age: span(t - g.at) })} ${tr("The page reads again each minute.")} <span class="stale" hidden>${tr("It could not read again. This is the last page it got.")}</span></p>`;
 }
 
+// GET /board/control-room/stamp: whether an open page is still what the Board
+// has (public/board/board.js asks). Who may not see the page gets the same here
+export async function stampPage(req, env) {
+  const p = await currentPerson(req, env);
+  if (!p || !p.roles.has("maint")) return notFound();
+  return new Response(await wholeStamp(env, p), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+}
 export async function controlRoomPage(req, env, url) {
   const p = await currentPerson(req, env);
   if (!p || !p.roles.has("maint")) return notFound();
-  const room = await controlRoomData(env, p, now());
+  const board = await stamp(env, p), room = await controlRoomData(env, p, now()), mark = await wholeStamp(env, p, now(), board);
   const asked = url.searchParams.get("open"), open = STATION_IDS.includes(asked) ? asked : "";
-  const r = page({ title: tr("Control Room"), person: p, crumb: tr("Control Room"), wide: true, body: html`<div class="cr" id="cr"><h1 class="sr">${tr("Control Room")}</h1>
+  const r = page({ title: tr("Control Room"), person: p, crumb: tr("Control Room"), wide: true, body: html`<div class="cr" id="cr" data-stamp="${mark}"><h1 class="sr">${tr("Control Room")}</h1>
 ${strip(room)}${deck(room, open)}<div class="sheets">${room.stations.map(s => sheet(s, room, open))}</div>
 ${sessionsPanel(room)}
 <div class="crgrid">${alarmsPanel(room)}${machinesPanel(room, p.id)}${logPanel(room)}</div>${sources(room)}</div>` });

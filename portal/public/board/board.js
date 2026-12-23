@@ -87,6 +87,21 @@
       if (el.scrollHeight > el.clientHeight + 1) { el.setAttribute("tabindex", "0"); el.setAttribute("role", "region"); el.setAttribute("aria-label", name); }
       else for (const a of ["tabindex", "role", "aria-label"]) el.removeAttribute(a);
     },
+    // An open page kept live. Each tick, while the page shows: ask for the
+    // Board's stamp, and swap when it is not the page's; with none, or the
+    // same for a minute, swap once a minute as before. Never two at once
+    watcher({ hidden, busy, stamp, ask, swap, now = Date.now, every = 60000 }) {
+      let last = now(), at = false;
+      return async () => {
+        if (at || hidden() || busy()) return;
+        at = true;
+        try {
+          const s = await ask().catch(() => null);
+          if (hidden() || busy()) return;
+          if ((s && s !== stamp()) || now() - last >= every) { last = now(); await swap(); }
+        } finally { at = false; }
+      };
+    },
     videoSize(w, h) {
       const s = Math.min(1, 1280 / Math.max(w, h)), even = n => Math.max(2, Math.floor(n * s / 2) * 2);
       return [even(w), even(h)];
@@ -576,8 +591,9 @@
 
   // The Control Room (src/pages/control-room.js): a station opens beside the
   // line, or under its own card on a phone, with no reload; the address keeps
-  // which one is open. Each minute, while the tab shows, the page is read
-  // again and its content put in place, the open station kept open.
+  // which one is open. While the tab shows, the page asks each 15 seconds if
+  // the Board has something new (its stamp), and then, or each minute, it is
+  // read again and its content put in place, the open station kept open.
   const cr = document.getElementById("cr");
   if (cr) {
     const narrow = matchMedia("(max-width: 760px)");
@@ -624,9 +640,7 @@
     document.addEventListener("keydown", e => { if (e.key === "Escape" && current()) { const was = current(); show(""); const c = cardOf(was); if (c) c.focus({ preventScroll: true }); } });
     narrow.addEventListener("change", place);
     place();
-    setInterval(async () => {
-      // Not while the tab is away, and not under a name being typed
-      if (document.hidden || cr.querySelector("form:focus-within")) return;
+    const swap = async () => {
       const stale = () => { const s = cr.querySelector(".crsrc .stale"); if (s) s.hidden = false; };
       try {
         const r = await fetch(location.href, { credentials: "same-origin", headers: { accept: "text/html" } });
@@ -635,13 +649,25 @@
         const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close], .xpg") : null;
         ZB.keepScroll(content, () => {
           cr.innerHTML = next.innerHTML;
+          cr.dataset.stamp = next.dataset.stamp || "";
           ZB.clocks(cr);
           show(open);
         });
         const again = had && (had.matches(".xpg") ? content() : had.hasAttribute("data-close") ? open && sheetOf(open).querySelector("[data-close]") : cardOf(had.dataset.st));
         if (again) again.focus({ preventScroll: true });
       } catch { stale(); }
-    }, 60000);
+    };
+    const tick = ZB.watcher({
+      hidden: () => document.hidden,
+      // Not under a name being typed
+      busy: () => !!cr.querySelector("form:focus-within"),
+      stamp: () => cr.dataset.stamp,
+      ask: async () => { const r = await fetch("/board/control-room/stamp", { credentials: "same-origin", cache: "no-store" }); return r.ok ? r.text() : null; },
+      swap,
+    });
+    setInterval(tick, 15000);
+    // The tab shows again: at once
+    document.addEventListener("visibilitychange", tick);
   }
 
   // The item's upload: a video is made smaller before Upload sends it

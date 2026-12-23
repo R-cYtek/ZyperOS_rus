@@ -56,8 +56,10 @@ import { reviewStates } from "./zyperbot-queue.js";
 import * as machines from "./machines.js";
 import { recordAlarms } from "./control-room.js";
 import { dropOldAlarms } from "./alarms.js";
-import { controlRoomPage } from "./pages/control-room.js";
+import { controlRoomPage, stampPage } from "./pages/control-room.js";
 
+// Asked each 15 seconds by an open Control Room: no page is drawn for it
+const STAMP = /^\/board\/control-room\/stamp$/;
 const ROUTES = [
   ["POST", /^\/board\/hooks\/github$/, (req, env, ctx) => webhook(req, env, ctx)],
   // Tips: Stripe's webhook, the thank-you page, the site's list, the owner's page (src/tips.js)
@@ -97,6 +99,7 @@ const ROUTES = [
   ["POST", /^\/board\/admin\/import$/, (req, env) => importDrafts(req, env)],
   // The Control Room (src/control-room.js): the page, a machine's token, and a machine's report
   ["GET", /^\/board\/control-room$/, (req, env, ctx, m, url) => controlRoomPage(req, env, url)],
+  ["GET", STAMP, (req, env) => stampPage(req, env)],
   ["POST", /^\/board\/control-room\/machines$/, (req, env) => machines.addMachine(req, env)],
   ["POST", /^\/board\/control-room\/machines\/(\d+)\/remove$/, (req, env, ctx, m) => machines.removeMachine(req, env, Number(m[0]))],
   ["POST", /^\/board\/machine$/, (req, env) => machines.machineReport(req, env)],
@@ -271,7 +274,7 @@ const board = {
     try {
       person = await currentPerson(req, env);
       // New posts ready for review (ZyperBot's first: src/zyperbot-queue.js), and asks to close
-      if (person && person.roles.has("mod")) {
+      if (person && person.roles.has("mod") && !STAMP.test(url.pathname)) {
         const states = await reviewStates(env);
         waiting = [...states.values()].filter(s => s.state === "review").length
           + (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE close_ask IS NOT NULL AND status IN ('accepted', 'progress')").first()).n;
@@ -302,8 +305,10 @@ const board = {
     // one is a 401). A signed-out visitor's post, or one sent to sign in
     // first, changes nothing and moves nothing.
     // A language picked changes no page for anyone else, and neither does a
-    // machine's report, which comes once a minute.
+    // machine's report, which comes once a minute, or what GitHub tells for
+    // the Control Room only (its checks come by the hundred).
     if (req.method !== "GET" && req.method !== "HEAD" && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine"
+      && !(url.pathname === "/board/hooks/github" && !["pull_request", "release"].includes(req.headers.get("X-GitHub-Event")))
       && (person || /^\/board\/(hooks\/github|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env);
     if (key && res.status === 200 && !res.headers.has("set-cookie") && /^text\/html/.test(res.headers.get("content-type") || "")) {
       const copy = new Response(res.clone().body, res);

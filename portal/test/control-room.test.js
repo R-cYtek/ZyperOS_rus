@@ -144,12 +144,12 @@ describe("a machine's report", () => {
     expect((await send(token, JSON.stringify({ lanes: [], pad: "x".repeat(LIMITS.bytes) }))).status).toBe(413);
     expect(await env.DB.prepare("SELECT state, seen_at FROM machines").first()).toEqual(kept);
   });
-  it("comes once a minute: the seventh in a minute is refused", async () => {
+  it("comes once a minute, or in 10 seconds when a job starts or ends: the eleventh in a minute is refused", async () => {
     const [, id] = await maint();
     const { token } = await newMachine(env, id, "Mac");
     vi.spyOn(Date, "now").mockReturnValue(Math.floor(Date.now() / MIN) * MIN + 1000);
     const body = { lanes: [] };
-    for (let i = 0; i < 6; i++) expect((await send(token, body)).status).toBe(200);
+    for (let i = 0; i < 10; i++) expect((await send(token, body)).status).toBe(200);
     expect((await send(token, body)).status).toBe(429);
   });
   it("moves no kept page: a visitor's cached Board is not made old each minute", async () => {
