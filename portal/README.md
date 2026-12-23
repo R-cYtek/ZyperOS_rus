@@ -595,9 +595,9 @@ and says so. With no coordinator on duty there is one list, with everything.
 moves up (`up_at`); the read tool `coordinator_rows` gives the coordinator's rows alone,
 with `on_duty` and `on_duty_until`.
 
-An item whose reporter was asked something and did not answer waits for the reporter:
-its drafts and its new post are in neither list until the answer, or until 7 days
-passed (`REPORTER_DAYS`). The drafts are still on `/board/inbox/sessions`.
+A new post whose reporter was asked something and did not answer waits for the
+reporter: it is in neither list until the answer, or until 7 days passed
+(`REPORTER_DAYS`). A draft on it is a step that waits for an OK now, so it stays a row.
 
 A row that was answered stays, quiet, with what happened, until the page reads
 again and its source has it no more. When GitHub gave nothing yet, or one of

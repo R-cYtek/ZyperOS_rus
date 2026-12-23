@@ -30,9 +30,9 @@
 // - a row that waited longer than UP_MS, with up: true.
 // With no coordinator on duty every row is the maintainer's.
 //
-// An item whose reporter was asked something waits for the reporter, so its
-// draft and its post are in neither list until the answer, or for the days that
-// ZyperBot gives a reporter.
+// A new post whose reporter was asked something waits for the reporter, so it
+// is in neither list until the answer, or for the days that ZyperBot gives a
+// reporter. A draft on it is a step that waits for an OK now, so it is a row.
 import { waitingDrafts, boxesOf } from "./mcp/drafts.js";
 import { decisionsOf } from "./decisions.js";
 import { forPerson } from "./control-room.js";
@@ -124,9 +124,9 @@ export function forYou({ now: t, me, duty, sources, items, posts, theirs, alarms
     rows.push({ id: `session-${s.session}`, kind: "session", rank: rankOf(s), since: s.since, session: s });
   // Rank: the rest. A draft, a post and a close ask are about an item, and
   // the Board does not know that a contributor or a train waits for one
-  const withReporter = new Set(items.filter(it => asksReporter(it, t)).map(it => it.id));
-  const boxes = boxesOf(sources.drafts.filter(d => !withReporter.has(d.request_id)));
+  const boxes = boxesOf(sources.drafts);
   for (const b of boxes) rows.push({ id: b.id ? `item-${b.id}` : `draft-${b.drafts[0].id}`, kind: "draft", rank: RANK.rest, since: Math.min(...b.drafts.map(d => d.created_at)), box: b });
+  const withReporter = new Set(items.filter(it => asksReporter(it, t)).map(it => it.id));
   const decided = new Set(sources.drafts.filter(d => DECIDES.includes(d.tool)).map(d => d.request_id)), left = posts.filter(p => !decided.has(p.id) && !withReporter.has(p.id));
   if (left.length) rows.push({ id: "posts", kind: "posts", rank: RANK.rest, since: Math.min(...left.map(p => p.at)), n: left.length });
   for (const c of sources.closes) rows.push({ id: `close-${c.id}`, kind: "close", rank: RANK.rest, since: c.close_ask_at, ask: c });

@@ -153,10 +153,10 @@ describe("with a coordinator on duty", () => {
 
 describe("an item that waits for its reporter", () => {
   const asked = (ago, o = {}) => ({ items: [item(1, { asked: "logs", askedAt: T - ago }), item(2)], states: new Map([1, 2].map(id => [id, { state: "review", at: T - 9 * DAY }])), forYou: { drafts: [draft(1, 1, HOUR, { tool: "comment" }), draft(2, 2, HOUR, { tool: "comment" })], closes: [], decisions: [] }, ...o });
-  it("is in no list, as a post or as a draft, until 7 days passed", () => {
+  it("is in no list as a post until 7 days passed, and a draft on it is still a row", () => {
     for (const machines of [[], [withDuty(duty(MIN))]]) {
       const r = rows(asked(6 * DAY, { machines }));
-      expect(r.map(x => x.id).sort()).toEqual(["item-2", "posts"]);
+      expect(r.map(x => x.id).sort()).toEqual(["item-1", "item-2", "posts"]);
       expect(r.find(x => x.id === "posts").n).toBe(1);
     }
     const late = rows(asked(7 * DAY));
