@@ -27,6 +27,8 @@
  *     and back by the d-pad's own way is Right: the middle came along
  *   - a thumb that rests on the edge of two directions does not flicker
  *   - no point of the two halves does nothing, but the d-pad's own middle
+ *   - a game with more buttons has a row of them over B and A, each its
+ *     own touch; a line under the bar moves the picture, not the pad off
  *   - a game with fewer buttons: no bit it has not got is ever held, and a
  *     part it has not got takes no finger
  */
@@ -220,6 +222,28 @@ function run(W, H, inset) {
 		expect(tag + ' a corner in a game with no Up', r.mask(), BIT.right);
 	}
 
+	/* A game with more buttons: a row of their own over B and A */
+	{
+		const all = 0x0fff, M = layout(W, H, { inset, has: all }), p = makePad(() => M, () => all);
+		expect(tag + ' four more buttons are drawn', M.more.map((m) => m.id).join(' '), (g) => g === 'l y x r');
+		expect(tag + ' they are on the screen, over B and A and under START', 0, () => M.more.every((m) =>
+			m.x >= (M.side ? M.mid : ins.left) && m.x + m.w <= right && m.y >= M.start.y + M.start.h && m.y + m.h <= M.top && M.a.cy - M.a.r >= M.top));
+		p.down(1, { x: M.more[1].x + 22, y: M.more[1].y + 22 });
+		expect(tag + ' a touch on Y', p.mask(), BIT.y);
+		p.move(1, { x: M.a.cx, y: M.a.cy });
+		expect(tag + ' Y, slid onto A, is still Y', p.mask(), BIT.y);
+		p.down(2, { x: M.a.cx, y: M.a.cy });
+		expect(tag + ' Y and A', p.mask(), BIT.y | BIT.a);
+		expect(tag + ' the pad keeps a thumb\'s buttons', 0, () => 2 * M.a.r >= 48 && M.dpad.d / 3 >= 46);
+		expect(tag + ' an NES has no such row', L.more.length, 0);
+	}
+	/* A computer's keys in a line under the bar, upright */
+	if (!L.side) {
+		const K = layout(W, H, { inset, under: 52 });
+		expect(tag + ' a line under the bar moves the picture down', K.pic.y - L.pic.y, 52);
+		expect(tag + ' and the pad stays on the screen', 0, () => K.dpad.cy + K.dpad.d / 2 <= bottom && K.dpad.cy - K.dpad.d / 2 >= K.top);
+	}
+
 	/* Picture off: the same pad, and no picture */
 	{
 		const P = layout(W, H, { inset, padonly: true });
@@ -248,6 +272,6 @@ for (const [w, h, dpr, each] of [[667, 375, 2, 2], [731, 411, 2.625, 3], [844, 3
 expect('a picture under 85% of its room at whole pixels takes the room', fit(486.4, 999, 256, 240, 1), (n) => Math.abs(n - 1.9) < 1e-9);
 expect('and whole pixels where they are 85% or more', fit(280, 999, 256, 240, 1), (n) => n === 1);
 expect('a picture of another size', layout(844, 390, { dpr: 2, picture: { w: 320, h: 224 } }).pic.h, (n) => n > 0 && n <= 374);
-if (DPAD !== 0xf0 || AB !== 0x101) { fails++; console.log('FAIL the bits are not the RetroPad\'s'); }
+if (DPAD !== 0xf0 || AB !== 0x101 || BIT.select !== 4 || BIT.start !== 8 || BIT.l !== 1 << 10 || BIT.r !== 1 << 11 || BIT.x !== 1 << 9 || BIT.y !== 2) { fails++; console.log('FAIL the bits are not the RetroPad\'s'); }
 console.log(`check-p2pad: ${cases} cases, ${fails} failed`);
 process.exit(fails ? 1 : 0);

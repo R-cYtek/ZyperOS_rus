@@ -27,7 +27,7 @@
 (function (root) {
 	'use strict';
 
-	const BIT = { b: 1, select: 4, start: 8, up: 16, down: 32, left: 64, right: 128, a: 256 };
+	const BIT = { b: 1, y: 2, select: 4, start: 8, up: 16, down: 32, left: 64, right: 128, a: 256, x: 512, l: 1024, r: 2048 };
 	const DPAD = BIT.up | BIT.down | BIT.left | BIT.right;
 	const AB = BIT.a | BIT.b;
 	/* The d-pad's eight directions, an eighth of the circle each, from the
@@ -48,6 +48,11 @@
 	const DPAD_MIN = 144;
 	/* The bar's and the SELECT and START row's heights, upright and on its side */
 	const BAR = [44, 40], PILL = [44, 40], PILL_W = 92;
+	/* A game's buttons past the NES's (Y, X, L, R), for the systems to come:
+	 * small round ones in a row over B and A, each its own touch as SELECT
+	 * and START are, this wide and this far apart */
+	const MORE = ['l', 'y', 'x', 'r'], MORE_D = 44, MORE_GAP = 8;
+	const NES = 0x01fd;
 	/* How far past a pill's own box a touch still starts on it */
 	const PILL_SLOP = 4;
 	/* Past this part of the d-pad's width from its middle, the middle
@@ -77,7 +82,8 @@
 	 * off. o.inset: the screen's safe area, { top, right, bottom, left }.
 	 * o.picture: the game's picture in its own pixels, { w, h } (an NES's
 	 * 256 by 240 if not given), and o.dpr the screen's device pixels to a
-	 * CSS px. Gives the boxes play.js draws (bar, view, the picture's room,
+	 * CSS px. o.has: the game's buttons (an NES's if not given). o.under:
+	 * the height of a line under the bar, a computer's keys, upright. Gives the boxes play.js draws (bar, view, the picture's room,
 	 * and pic, the picture in it; dpad, a, b, select, start),
 	 * and what a touch is read by: `top`, above which nothing is the pad,
 	 * and `mid`, the line between the halves. */
@@ -91,14 +97,22 @@
 		const gut = W <= 340 ? 8 : 16;
 		const L = { w, h, side, gut };
 		const px = o.picture || { w: 256, h: 240 }, dpr = o.dpr || 1;
+		const has = o.has === undefined ? NES : o.has;
+		const more = MORE.filter((id) => has & BIT[id]);
 		let D, R, cy, lx, rx, room;
+		/* The row of a game's other buttons, its right end at x, at y: its height */
+		const row = (x, y) => {
+			L.more = more.map((id, i) => ({ id, bit: BIT[id], x: x - (more.length - i) * (MORE_D + MORE_GAP) + MORE_GAP,
+				y: y + MORE_GAP / 2, w: MORE_D, h: MORE_D }));
+			return more.length ? MORE_D + MORE_GAP : 0;
+		};
 
 		if (!side) {
-			const bar = BAR[0], pill = PILL[0], half = (W - 2 * gut) / 2;
+			const bar = BAR[0] + (o.under || 0), pill = PILL[0], half = (W - 2 * gut) / 2;
 			D = Math.min(half - 4, DPAD_MAX);
 			R = Math.min(half * 0.58, ROUND_MAX) / 2;
 			/* What the pad needs under the picture; the picture gives way */
-			const need = Math.max(D, R * 3.8) + 20;
+			const need = Math.max(D, R * 3.8) + 20 + (more.length ? MORE_D + MORE_GAP : 0);
 			const most = Math.max(0, H - bar - 8 - pill - need - 12);
 			const s = o.padonly ? 0 : fit(W - 2 * gut, most, px.w, px.h, dpr);
 			const pw = px.w * s, ph = px.h * s;
@@ -108,9 +122,10 @@
 			const py = bar + (ph ? ph + 8 : 0);
 			L.select = { x: W / 2 - 8 - PILL_W, y: py, w: PILL_W, h: pill };
 			L.start = { x: W / 2 + 8, y: py, w: PILL_W, h: pill };
-			const top = py + pill, bottom = H - 12;
+			const top = py + pill + row(W - gut, py + pill), bottom = H - 12;
 			/* Low, where the thumbs rest: its middle 42% up its room */
-			cy = Math.max(bottom - Math.max(need / 2, (bottom - top) * 0.42), top + need / 2 - 10);
+			const own = Math.max(D, R * 3.8) + 20;
+			cy = Math.max(bottom - Math.max(own / 2, (bottom - top) * 0.42), top + own / 2 - 10);
 			lx = gut + half / 2;
 			rx = W - gut - half / 2;
 			room = half;
@@ -134,6 +149,8 @@
 			L.select = { x: lx - PILL_W / 2, y: bar + 2, w: PILL_W, h: pill };
 			L.start = { x: rx - PILL_W / 2, y: bar + 2, w: PILL_W, h: pill };
 			L.top = bar + pill + 4;
+			L.top += row(W - gut, L.top);
+			cy = Math.max(cy, Math.min(L.top + Math.max(D / 2, R * 1.9), H - 10 - Math.max(D / 2, R * 1.9)));
 		}
 		/* B and A on the thumb's arc: A up and out, B down and in */
 		const dx = Math.min(room / 2 - R, R * 0.9), dy = R * 0.88;
@@ -144,9 +161,9 @@
 		L.room = room;
 
 		/* Into the screen's safe area */
-		for (const k of ['bar', 'view', 'pic', 'select', 'start']) {
-			L[k].x += ins.left;
-			L[k].y += ins.top;
+		for (const r of [L.bar, L.view, L.pic, L.select, L.start].concat(L.more)) {
+			r.x += ins.left;
+			r.y += ins.top;
 		}
 		for (const k of ['dpad', 'a', 'b']) {
 			L[k].cx += ins.left;
@@ -174,6 +191,7 @@
 	function land(L, p, has) {
 		if ((has & BIT.select) && inside(L.select, p, PILL_SLOP)) return { place: 'mid', bits: BIT.select };
 		if ((has & BIT.start) && inside(L.start, p, PILL_SLOP)) return { place: 'mid', bits: BIT.start };
+		for (const m of L.more) if ((has & m.bit) && inside(m, p, PILL_SLOP)) return { place: 'mid', bits: m.bit };
 		if (p.y < L.top) return { place: null, bits: 0 };
 		if (p.x < L.mid) return (has & DPAD) ? { place: 'dpad', c: { x: L.dpad.cx, y: L.dpad.cy }, bits: 0 } : { place: null, bits: 0 };
 		return (has & AB) ? { place: 'face', bits: 0 } : { place: null, bits: 0 };
@@ -249,7 +267,7 @@
 		};
 	}
 
-	const api = { BIT, DPAD, AB, fit, layout, land, track, between, pad };
+	const api = { BIT, DPAD, AB, NES, fit, layout, land, track, between, pad };
 	if (typeof module === 'object' && module.exports) module.exports = api;
 	else root.P2PAD = api;
 })(typeof self !== 'undefined' ? self : this);
