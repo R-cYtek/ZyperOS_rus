@@ -7,7 +7,7 @@ import { wipe, call, request, signedIn, vote, person } from "./helpers.js";
 beforeEach(wipe);
 const text = async r => (await r).text();
 // A row's title, after the kind's mark a phone shows before it
-const titles = t => [...t.matchAll(/<span class="ti">(?:<span class="kd">[\s\S]*?<\/span><span class="itemno">#\d+<\/span> )?([^<]*)<\/span>/g)].map(m => m[1]);
+const titles = t => [...t.matchAll(/<span class="ti">(?:<span class="kd">[\s\S]*?<\/span>)?([^<]*)<\/span>/g)].map(m => m[1]);
 
 describe("finding a request", () => {
   beforeEach(async () => {
@@ -119,7 +119,7 @@ describe("the profile", () => {
     await env.DB.prepare("UPDATE requests SET status = 'merged', merged_into = ? WHERE id = ?").bind(into, id).run();
     const t = await text(call("/board/me", { cookie: c }));
     expect(t).toContain(`Joined #${into}`);
-    expect(t).toContain(`<span class="minimeta"><span class="itemno">#${id}</span> <span class="chip merged">`);
+    expect(t).toContain(`<span class="minimeta">#${id} <span class="chip merged">`);
     expect(t).toMatch(/<p class="danger"><a href="\/board\/me\/delete">Delete my account<\/a><\/p>/);
   });
 });
