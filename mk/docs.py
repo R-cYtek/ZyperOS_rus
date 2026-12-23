@@ -6,9 +6,9 @@ from the Markdown files it names, with python3's standard library alone.
     python3 mk/docs.py --check               what `make check-docs` holds
 
 mk/site.sh runs it before the shared header is put in (mk/site_header.py),
-so a page here has the site's own header. Until the docs are announced the
-pages are not built into the site at all (mk/site.sh, SITE_DOCS), and a page
-built without --live asks search engines not to list it.
+so a page here has the site's own header. Until the docs are announced a
+page opens by its address alone: it is in no menu, sitemap or llms.txt, and a
+page built without --live asks search engines not to list it.
 
 One text, one place. A page is a Markdown file of the repository, the same
 file GitHub shows: its first heading is its title and its first paragraph
@@ -432,11 +432,30 @@ def checks_table(page):
 
 # --------------------------------------------------------------------- layout
 
+DESC_MAX = 155  # as mk/blog.py holds every page of the site to
+
+
+def describe(lead):
+    """A page's description for a search engine and a shared link: the whole
+    sentences of its lead that fit in DESC_MAX characters"""
+    text = html.unescape(lead).strip()
+    if len(text) <= DESC_MAX:
+        return text
+    kept = ''
+    for sentence in re.split(r'(?<=[.!?])\s+', text):
+        if len(kept) + len(sentence) + (1 if kept else 0) > DESC_MAX:
+            break
+        kept += (' ' if kept else '') + sentence
+    if not kept:
+        kept = text[:DESC_MAX - 3].rsplit(' ', 1)[0] + '...'
+    return kept
+
+
 def head(page, title, lead, live, assets):
     url = SITE + address(page.entry)
     robots = '' if live else '<meta name="robots" content="noindex">\n'
-    desc = re.sub(r'<[^>]+>', '', lead) or 'The developer documentation of ZyperOS: apps, porting, how the system works, contributing, and the reference.'
-    ld = {"@context": "https://schema.org", "@type": "TechArticle", "headline": title, "description": html.unescape(desc),
+    desc = describe(re.sub(r'<[^>]+>', '', lead)) or 'The developer documentation of ZyperOS: how the system works, contributing, porting, and the reference.'
+    ld = {"@context": "https://schema.org", "@type": "TechArticle", "headline": title, "description": desc,
           "url": url, "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "ZyperOS", "url": SITE + "/"}}
     return f'''<!doctype html>
 <!-- Written by mk/docs.py from {page.file}: change that file, docs/nav.txt, or the script. -->
@@ -453,7 +472,9 @@ def head(page, title, lead, live, assets):
 <meta property="og:url" content="{url}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="ZyperOS">
-<meta property="og:image" content="{SITE}/og.png">
+<meta property="og:image" content="{SITE}/og/en/home.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e6e4da" media="(prefers-color-scheme: light)">
