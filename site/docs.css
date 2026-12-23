@@ -258,7 +258,7 @@ figcaption { font-size: 14.5px; color: var(--text-dim); line-height: 1.45; max-w
 .home .sub { max-width: 62ch; margin-bottom: 22px; color: var(--text-soft); }
 .paths { margin: 0; padding: 0; list-style: none; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--edge); overflow: hidden; }
 .paths li + li { border-top: 2px solid var(--edge); }
-.paths a { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 230px); gap: 6px 22px; align-items: center; padding: 18px 24px; text-decoration: none; }
+.paths a, .paths .soon { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 230px); gap: 6px 22px; align-items: center; padding: 18px 24px; text-decoration: none; }
 .paths a:hover { background: var(--ground); box-shadow: inset 4px 0 var(--accent-ink); }
 .paths img { width: 40px; height: 40px; image-rendering: pixelated; }
 .paths b { display: block; font: 600 19px/1.3 var(--font); }
@@ -267,8 +267,8 @@ figcaption { font-size: 14.5px; color: var(--text-dim); line-height: 1.45; max-w
 .paths .first em { display: block; font-style: normal; font-weight: 600; color: var(--text); font-size: 15.5px; }
 .home section + section { margin-top: 64px; }
 .refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; border-radius: 22px; box-shadow: inset 0 0 0 2px var(--edge); overflow: hidden; }
-.refs li { box-shadow: -2px 0 0 var(--edge), 0 -2px 0 var(--edge); }
-.refs a { display: grid; gap: 2px; height: 100%; padding: 16px 22px; text-decoration: none; }
+.refs li { box-shadow: 0 0 0 1px var(--edge); }
+.refs a { display: grid; gap: 2px; align-content: start; height: 100%; padding: 16px 22px; text-decoration: none; }
 .refs a:hover { background: var(--surface); }
 .refs b { font-weight: 600; }
 .refs span { font-size: 15px; color: var(--text-soft); line-height: 1.45; }
@@ -408,7 +408,7 @@ dialog.search::backdrop { background: var(--scrim); }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 34px; padding: 34px 0 44px; }
   .hero h1 { font-size: 36px; }
   .home h2 { font-size: 24px; }
-  .paths a { grid-template-columns: 36px minmax(0, 1fr); padding: 16px 18px; gap: 4px 16px; }
+  .paths a, .paths .soon { grid-template-columns: 36px minmax(0, 1fr); padding: 16px 18px; gap: 4px 16px; }
   .paths img { width: 36px; height: 36px; align-self: start; margin-top: 3px; }
   .paths .first { grid-column: 2; }
   .paths .first em { display: inline; margin-left: 6px; }

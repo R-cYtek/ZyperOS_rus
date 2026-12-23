@@ -27,11 +27,13 @@ fact Loader = U-Boot 2025.10
 book contributing "Contributing" "Contribute"
 group "Your first hour"
 page start-here tutorial docs/contributing/start-here.md
-fact Time = About 15 minutes
 fact You need = A Mac or a Linux computer
 fact A handheld = Not needed
 group "A change"
+page find-work guide docs/contributing/find-work.md
 page pull-requests guide CONTRIBUTING.md
+group "Help"
+page ask guide docs/contributing/ask.md
 
 book reference "Reference" "Reference"
 group "The system"
