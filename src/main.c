@@ -6232,10 +6232,13 @@ void tiles_panel(app *a, int kind, const char *heading, const menu_row *tiles,
 void refresh_game_titles(app *a)
 {
 	int si, i;
+	bool named = false;
 
 	/* The systems off the home too, whose games Favorites copies again: the
 	 * systems' own shelves first (pass 0), then the shelves of games from
-	 * many (pass 1), which take each game's title from its system's */
+	 * many (pass 1), which take each game's title from its system's. All
+	 * Games' places follow once, at the end. */
+	allgames_hold(true);
 	for (int pass = 0; pass < 2; pass++)
 	for (si = 0; si < sys_kept(a); si++) {
 		sysview *v = &a->view[si];
@@ -6245,7 +6248,7 @@ void refresh_game_titles(app *a)
 
 		if ((v->owner != NULL) != (pass == 1)) continue;
 		/* Not All Games: its games are its systems' own, named in pass 0,
-		 * and its order followed each one's sort (allgames_follow) */
+		 * and its order follows them at the end (allgames_follow) */
 		if (v->ref) continue;
 		/* Not Screenshots: an entry's file is its picture's, and its title
 		 * is its game's as the shelf was read (DESIGN.md 11.68) */
@@ -6287,12 +6290,17 @@ void refresh_game_titles(app *a)
 			}
 		}
 		if (!changed) continue;
+		if (!v->owner) named = true;
 		free_view_textures(v);
 		sort_shelf(a, si);
 		selected = lib_find_entry(&v->list, v->owner, owner, file);
 		if (selected >= 0) v->cursor = selected;
 		cf_reset(&v->cf, v->cursor);
 	}
+	allgames_hold(false);
+	/* A system with folders too, whose own games did not move: All Games
+	 * goes by their names */
+	if (named) allgames_follow(a);
 }
 
 /* The approved Details layout: system information, then storage and the
