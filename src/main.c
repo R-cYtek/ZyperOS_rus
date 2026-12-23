@@ -280,6 +280,28 @@ static void t_mark(const char *what)
 	fprintf(stderr, "boot: %-14s %5u ms\n", what, plat_now_ms() - t_boot0);
 }
 
+/* The start's RCU grace periods, expedited (the kernel's rcu_expedited, its
+ * own switch for a boot: Documentation/admin-guide/kernel-parameters, "for
+ * example for boot speed"), from the launcher's first line to its first
+ * frame. Linux waits out a grace period at every close of an input device
+ * (evdev_release's synchronize_rcu), and SDL's video start opens and closes
+ * each one to see what it is: on a Pixel 2 the main thread stood in close()
+ * for 74 to 104 ms of every start, about 10 ms a device (sampled at each
+ * 0.2 ms, 2026-12-22). Expedited, a grace period is over in well under a
+ * millisecond, at the cost of waking the other cores, which is why it goes
+ * back to the kernel's normal at the first frame and never stays on under a
+ * game. No file (a computer, a kernel without it) or no right to write it:
+ * nothing happens, and the start is as it was. */
+static void start_rcu(bool hurry)
+{
+	int fd = open("/sys/kernel/rcu_expedited", O_WRONLY | O_CLOEXEC);
+
+	if (fd < 0) return;
+	if (write(fd, hurry ? "1" : "0", 1) != 1)
+		fprintf(stderr, "start: the kernel's rcu_expedited not set to %d\n", hurry);
+	close(fd);
+}
+
 /* One number for the way back, because this path keeps being asked how fast it
  * is and a number is how the answer stays true. The five phase marks that took
  * it from 213ms to here are in the history if it ever needs breaking down
@@ -8769,6 +8791,7 @@ int main(int argc, char *argv[])
 	}
 
 	t_boot0 = plat_now_ms();
+	if (!shot_path) start_rcu(true);
 	paths_init();
 
 	/* Before anything reads a setting. Two databases, because the files this
@@ -9748,6 +9771,7 @@ int main(int argc, char *argv[])
 				 * all, and this does nothing. */
 				if (!last_render) {
 					t_mark("first frame");
+					if (!shot_path) start_rcu(false);
 					premap_home_say(&a);
 					start_reached_home();
 				}
