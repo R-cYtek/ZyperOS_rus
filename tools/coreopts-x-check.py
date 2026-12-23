@@ -72,6 +72,11 @@ def check(ok, what):
 
 
 def ask(sock, line, timeout=30):
+    if line.startswith('tap '):
+        # A press of a button the last tap still holds is no new press: on a
+        # busy computer the release comes later than its 80 ms
+        button = line.split()[1]
+        wait_state(sock, lambda st: button not in st.get('held', []))
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(timeout)
     s.connect(str(sock))
