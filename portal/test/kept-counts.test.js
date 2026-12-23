@@ -10,6 +10,7 @@ import { COUNTS_NOW, countSeasoned, refreshSeasoned } from "../src/trust.js";
 import { applyInterest } from "../src/imports.js";
 import { mergeItem } from "../src/maint.js";
 import { mergePeople } from "../src/auth/oauth.js";
+import { planChoices, plannedVersions } from "../src/plans.js";
 import { boardNow } from "../src/readme.js";
 
 const run = (sql, ...b) => env.DB.prepare(sql).bind(...b).run();
@@ -164,5 +165,19 @@ describe("the two counts of changes", () => {
     await run("INSERT INTO mcp_drafts (person_id, client, tool, args, summary, request_id, created_at) VALUES (?, 'x', 'comment', '{}', 's', ?, 1)", p, id);
     expect(await cost()).toBeLessThanOrEqual(2);
     await vote(id, p); expect(await cost()).toBeGreaterThan(2);
+  });
+});
+
+describe("the versions with something planned", () => {
+  it("are the same as before, in a few rows", async () => {
+    await bigBoard();
+    for (const [v, status] of [["1.1.4", "accepted"], ["1.10.0", "progress"], ["1.2.0", "closed"], ["1.0.9", "new"]]) await request({ planned_for: v, status }).then(id => run("UPDATE requests SET planned_for = ? WHERE id = ?", v, id));
+    const m = meter(), rows = async f => { m.reset(); return [await f({ ...env, DB: m.DB }), m.rows()]; };
+    const [planned, a] = await rows(e => plannedVersions(e.DB)), [choices, b] = await rows(e => planChoices(e));
+    expect(planned).toEqual(["1.1.3", "1.1.4", "1.10.0"]);
+    expect(choices).toEqual(expect.arrayContaining(["1.0.9", "1.1.3", "1.1.4", "1.2.0", "1.10.0"]));
+    expect(a, m.top()).toBeLessThanOrEqual(35); expect(b).toBeLessThanOrEqual(35);
+    await run("UPDATE requests SET planned_for = NULL");
+    expect(await plannedVersions(env.DB)).toEqual([]);
   });
 });
