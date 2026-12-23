@@ -94,7 +94,7 @@ describe("an alarm goes on and off", () => {
     const t = Date.now();
     await recordAlarms(env, t);
     const prepared = vi.spyOn(env.DB, "prepare");
-    const lines = () => prepared.mock.calls.filter(([q]) => q.includes("FROM requests r WHERE r.status IN")).length;
+    const lines = () => prepared.mock.calls.filter(([q]) => q.includes("SELECT n FROM changes")).length;
     const both = await Promise.all([alarmsForReport(env, t + 5 * MIN), alarmsForReport(env, t + 5 * MIN)]);
     expect(lines()).toBe(1);
     expect(both.map(a => a.alarms.length)).toEqual([17, 17]);

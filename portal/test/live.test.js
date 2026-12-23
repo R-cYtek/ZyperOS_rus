@@ -118,7 +118,7 @@ describe("the stamp", () => {
     await moves("an event", () => run("INSERT INTO events (request_id, text, created_at) VALUES (?, 'x', 1)", id));
     await moves("a change of an item", () => run("UPDATE requests SET updated_at = ? WHERE id = ?", t0 + 5, id));
     await moves("a new item", () => request({ status: "new" }));
-    await moves("an Urgent mark", () => run("INSERT INTO urgent_marks (request_id, is_on, created_at) VALUES (?, 1, 1)", id));
+    await moves("an Urgent mark", () => run("UPDATE requests SET urgent = 1 WHERE id = ?", id));
     await moves("a machine's report", async () => { clock.mockReturnValue(t0 + 1000); await call("/board/machine", { method: "POST", body: '{"lanes":[]}', headers: { Authorization: "Bearer " + token } }); });
     await moves("an alarm", () => run("INSERT INTO alarms (key, on_since) VALUES ('disk', 1)"));
     await moves("its note", () => run("INSERT INTO alarm_notes (alarm_id, step, via, note, created_at) VALUES ((SELECT MAX(id) FROM alarms), 'note', 'x', 'y', 1)"));

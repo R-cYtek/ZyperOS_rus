@@ -11,7 +11,7 @@
 // its stations with no number and a lamp that is off: no number is made up.
 // The words are the page's (src/pages/control-room.js).
 import { now, getSetting, putSetting, VOTES } from "./db.js";
-import { reviewStates, conf, used, isOn } from "./zyperbot-queue.js";
+import { reviewRows, statesOf, conf, isOn } from "./zyperbot-queue.js";
 import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
 import { githubState, githubMark, CHANGED } from "./github.js";
 import { machinesNow, SILENT_MS } from "./machines.js";
@@ -311,35 +311,35 @@ const OPEN = "('new', 'accepted', 'progress', 'ready')";
 // request: on a day of such work those were ten times the players' posts
 const POSTED = "r.status NOT IN ('draft', 'hidden') AND (r.origin_provider IS NULL OR (r.origin_provider = 'discord' AND r.origin_url IS NULL))";
 
-// The three sources, read once
-export async function snapshot(env, person, t = now()) {
-  const db = env.DB, all = async (sql, ...b) => (await db.prepare(sql).bind(...b).all()).results;
-  const day0 = Math.floor(t / DAY) - 6;
-  const [reqs, claims, links, linked, perDay, today, week, stopped, day, states, drafts, reports, events, planned, final, gh, machines, alarms, notes] = await Promise.all([
+// ---- the Board's own tables, kept as one value. Reading them is thousands of
+// rows, for a page that is read each minute and more, and D1 counts each row.
+// changes.n goes up with every write to them (triggers, migrations/0038), so a
+// reader compares one number and reads the tables only when it is another.
+//
+// The value has only what the database holds, with its times: whatever
+// depends on the time now (a day's posts, ZyperBot's day, where a new post is,
+// every age) is worked out as it is shown. It has nothing of one viewer: their
+// drafts and name are added by snapshot(). It does have what only maintainers
+// see (New posts, Urgent), so this file is the only one that reads it, and
+// each way in is a maintainer's: the page and its stamp, the MCP's tool, and
+// the timer's and a report's own answer.
+const BOARD = "control_room_board", BOARD_FORM = 1;
+async function readBoard(env, t) {
+  const db = env.DB, all = async (sql, ...b) => (await db.prepare(sql).bind(...b).all()).results, from = t - 8 * DAY;
+  const [reqs, claims, links, linked, posts, reviews, tries, sent, fresh, reports, events, planned] = await Promise.all([
     all(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.planned_for, r.asked, r.asked_at, r.needs_design, r.urgent, r.created_at, r.updated_at, ${VOTES} AS votes
       FROM requests r WHERE r.status IN ${OPEN} OR (r.status = 'released' AND r.planned_for IS NOT NULL AND r.released_in IS NULL)`),
     all("SELECT cp.request_id, cp.person_id, c.last_activity, c.warned FROM claim_people cp JOIN claims c ON c.request_id = cp.request_id"),
     all(`SELECT number, request_id, rel, state FROM prs WHERE request_id IN (SELECT id FROM requests WHERE status IN ${OPEN})`),
     all("SELECT DISTINCT number FROM prs WHERE state IN ('open', 'draft')"),
-    all(`SELECT CAST(r.created_at / ${DAY} AS INTEGER) AS d, COUNT(*) AS n FROM requests r WHERE r.created_at >= ? AND ${POSTED} GROUP BY d`, day0 * DAY),
-    all(`SELECT r.kind, r.handheld, EXISTS (SELECT 1 FROM tickets k WHERE k.request_id = r.id) AS ticket FROM requests r WHERE r.created_at > ? AND ${POSTED}`, t - DAY),
-    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(acted_at IS NOT NULL AND undone_at IS NULL), 0) AS acted, COALESCE(SUM(undone_at IS NOT NULL), 0) AS undone FROM bot_reviews WHERE created_at > ?").bind(t - 7 * DAY).first(),
-    getSetting(db, "zyperbot_stopped"),
-    used(env),
-    reviewStates(env),
-    // With no viewer (the timer, a machine's report): the most that wait for
-    // one maintainer, so an alarm that any of them sees is on
-    person ? db.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()
-      : db.prepare(`SELECT COALESCE(MAX(n), 0) AS n FROM (SELECT COUNT(*) AS n FROM mcp_drafts d WHERE d.status = 'waiting' AND EXISTS (SELECT 1 FROM identities i JOIN role_cache rc ON rc.github_id = i.provider_id
-          WHERE i.person_id = d.person_id AND i.provider = 'github' AND rc.role = 'maint') GROUP BY d.person_id)`).first(),
+    all(`SELECT r.created_at AS at, r.kind, r.handheld, EXISTS (SELECT 1 FROM tickets k WHERE k.request_id = r.id) AS ticket FROM requests r WHERE r.created_at >= ? AND ${POSTED}`, from),
+    all("SELECT created_at AS at, acted_at IS NOT NULL AND undone_at IS NULL AS acted, undone_at IS NOT NULL AS undone FROM bot_reviews WHERE created_at > ?", from),
+    all("SELECT created_at AS at FROM bot_tries WHERE created_at > ?", from),
+    db.prepare("SELECT COUNT(*) AS n FROM bot_sent").first(),
+    reviewRows(env),
     db.prepare("SELECT COUNT(*) AS n FROM reports WHERE sent_at IS NOT NULL AND logs_ok = 0 AND checked = 0").first(),
     all("SELECT e.created_at AS t, e.request_id AS id, e.text FROM events e JOIN requests r ON r.id = e.request_id WHERE r.status NOT IN ('hidden', 'draft', 'new') ORDER BY e.created_at DESC, e.id DESC LIMIT 10"),
     plannedVersions(db),
-    newestFinal(env),
-    githubState(env, t),
-    machinesNow(env, t),
-    openAlarms(db),
-    alarmNotes(db, t),
   ]);
   const who = new Map(), prs = new Map();
   for (const c of claims) { const x = who.get(c.request_id) || { who: [], act: c.last_activity, warned: !!c.warned }; x.who.push(c.person_id); who.set(c.request_id, x); }
@@ -347,25 +347,60 @@ export async function snapshot(env, person, t = now()) {
   const items = reqs.map(r => { const c = who.get(r.id) || { who: [], act: null, warned: false };
     return { id: r.id, kind: r.kind, title: r.title, status: r.status, hh: r.handheld || "Every handheld", plan: r.planned_for || null, asked: !!r.asked, askedAt: r.asked_at || null,
       design: !!r.needs_design, urgent: !!r.urgent, created: r.created_at, updated: r.updated_at, votes: r.votes, who: c.who, act: c.act, warned: c.warned, prs: prs.get(r.id) || [] }; });
-  const byDay = new Map(perDay.map(x => [x.d, x.n]));
+  return { items, linked: linked.map(x => x.number), posts, reviews, tries: tries.map(x => x.at), sent: sent.n, fresh, reports: reports.n, events, planned };
+}
+async function keptBoard(env, t) {
+  const r = await env.DB.prepare("SELECT (SELECT n FROM changes WHERE id = 1) AS n, (SELECT value FROM settings WHERE key = ?) AS value").bind(BOARD).first();
+  let kept = null;
+  try { kept = JSON.parse(r.value); } catch {}
+  if (kept && kept.form === BOARD_FORM && kept.n === r.n) return kept.board;
+  // The count is from before the read: a write that comes meanwhile makes the next reader read again
+  const board = await readBoard(env, t);
+  await putSetting(env.DB, BOARD, JSON.stringify({ form: BOARD_FORM, n: r.n, board }));
+  return board;
+}
+
+// The three sources, read once
+export async function snapshot(env, person, t = now()) {
+  const db = env.DB, day0 = Math.floor(t / DAY) - 6;
+  const [board, sets, drafts, final, gh, machines, alarms, notes] = await Promise.all([
+    keptBoard(env, t),
+    db.prepare("SELECT key, value FROM settings WHERE key IN ('zyperbot_stopped', 'zyperbot_person')").all(),
+    // With no viewer (the timer, a machine's report): the most that wait for
+    // one maintainer, so an alarm that any of them sees is on
+    person ? db.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()
+      : db.prepare(`SELECT COALESCE(MAX(n), 0) AS n FROM (SELECT (SELECT COUNT(*) FROM mcp_drafts d WHERE d.person_id = i.person_id AND d.status = 'waiting') AS n
+          FROM role_cache rc JOIN identities i ON i.provider = 'github' AND i.provider_id = rc.github_id WHERE rc.role = 'maint')`).first(),
+    newestFinal(env),
+    githubState(env, t),
+    machinesNow(env, t),
+    openAlarms(db),
+    alarmNotes(db, t),
+  ]);
+  const set = Object.fromEntries(sets.results.map(x => [x.key, x.value])), { daily, max } = conf(env), key = await isOn(env);
+  const after = (list, ms) => list.filter(x => (x.at ?? x) > t - ms), week = after(board.reviews, 7 * DAY);
+  const used = after(board.reviews, DAY).length + after(board.tries, DAY).length + board.sent, stopped = !!set.zyperbot_stopped || !key;
+  const states = statesOf(board.fresh, { on: !stopped && used < daily, bot: Number(set.zyperbot_person) || 0, max, t });
+  const today = after(board.posts, DAY), byDay = new Map();
+  for (const p of board.posts) { const d = Math.floor(p.at / DAY); byDay.set(d, (byDay.get(d) || 0) + 1); }
   const posts = Array.from({ length: 7 }, (_, i) => ({ d: new Date((day0 + i) * DAY).toISOString().slice(0, 10), n: byDay.get(day0 + i) || 0 }));
-  const top = most(today.map(x => x.handheld || "Every handheld"));
-  return { now: t, viewer: person ? { id: person.id, login: person.github || null } : {}, items, states, linked: new Set(linked.map(x => x.number)),
-    bot: { day, cap: conf(env).daily, stopped: !!stopped || !(await isOn(env)), week: week.n, acted: week.acted, undone: week.undone },
-    drafts: drafts.n, reports: reports.n, posts, today: { bugs: today.filter(x => x.kind === "bug").length, ideas: today.filter(x => x.kind === "idea").length, top, tickets: today.filter(x => x.ticket).length },
-    planned, final, gh, machines, events, alarms, notes };
+  const top = most(today.map(x => x.handheld || "Every handheld")), sum = k => week.reduce((a, x) => a + (x[k] ? 1 : 0), 0);
+  return { now: t, viewer: person ? { id: person.id, login: person.github || null } : {}, items: board.items, states, linked: new Set(board.linked),
+    bot: { day: used, cap: daily, stopped, week: week.length, acted: sum("acted"), undone: sum("undone") },
+    drafts: drafts.n, reports: board.reports, posts, today: { bugs: today.filter(x => x.kind === "bug").length, ideas: today.filter(x => x.kind === "idea").length, top, tickets: today.filter(x => x.ticket).length },
+    planned: board.planned, final, gh, machines, events: board.events, alarms, notes };
 }
 
 // A short string that changes when what the page shows can have changed. An
-// open page asks for it each 15 seconds, so it is a few rows of indexes: the
-// newest event, change of an item, Urgent mark, alarm and note, this viewer's
+// open page asks for it each 15 seconds, so it is a few rows: the count of
+// changes in the Board's own tables, the newest alarm and note, this viewer's
 // drafts, each machine's last report and which are silent now
 export async function stamp(env, person, t = now()) {
   const [r, machines] = await Promise.all([
-    env.DB.prepare(`SELECT (SELECT MAX(id) FROM events) AS e, (SELECT MAX(updated_at) FROM requests) AS u, (SELECT MAX(id) FROM requests) AS q, (SELECT MAX(id) FROM urgent_marks) AS m, (SELECT MAX(id) FROM alarms) AS a,
+    env.DB.prepare(`SELECT (SELECT n FROM changes WHERE id = 1) AS c, (SELECT MAX(id) FROM alarms) AS a,
       (SELECT COUNT(*) FROM alarms WHERE off_at IS NULL) AS o, (SELECT MAX(id) FROM alarm_notes) AS n, (SELECT COUNT(*) FROM mcp_drafts WHERE person_id = ? AND status = 'waiting') AS d`).bind(person.id).first(),
     env.DB.prepare("SELECT id, seen_at FROM machines ORDER BY id").all()]);
-  return [r.e, r.u, r.q, r.m, r.a, r.o, r.n, r.d, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
+  return [r.c, r.a, r.o, r.n, r.d, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
 }
 // The whole one: the Board's part and GitHub's. The page takes the first
 // before it reads and the second after, since its own read can be the new one
@@ -387,12 +422,10 @@ export async function recordAlarms(env, t = now()) {
   await putSetting(env.DB, KEPT, JSON.stringify(answer));
   return answer;
 }
-// The alarms and the work that goes first, for a machine's report. A report comes each minute from each
-// machine, and the line is a read of every open item with its votes, claims
-// and pull requests: at each report it would add millions of rows a day to a
-// database that reads 3.9 million now. So reports read the line once in 5
-// minutes for the whole Board, and get the kept answer in between. The first
-// report after that moves the time in one statement, so of two that come
+// The alarms and the work that goes first, for a machine's report. A report
+// comes each minute from each machine, day and night, and the line asks
+// GitHub when its read is old. So reports read it once in 5 minutes for the
+// whole Board, and get the kept answer in between. The first report after that moves the time in one statement, so of two that come
 // together one reads. When GitHub told of a change that can move an alarm
 // since then (CHANGED in src/github.js), the next report after a minute reads.
 // With no answer kept yet, its alarms are null.

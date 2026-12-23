@@ -366,8 +366,9 @@ the machine.
 
 **Live.** An open page asks `GET /board/control-room/stamp` each 15 seconds while
 its tab shows: a short string that changes when what the page shows can have
-changed (`stamp` in `src/control-room.js`: the newest rows of a few tables, by
-their indexes; no page is drawn and GitHub is not asked). When it is not the
+changed (`stamp` in `src/control-room.js`: the count of changes in the Board's
+tables, the newest alarm, each machine's last report; no page is drawn and GitHub
+is not asked). When it is not the
 page's own, the page is read again at once; each minute it is read anyway. What
 comes from elsewhere is told, not waited for:
 
@@ -380,6 +381,16 @@ comes from elsewhere is told, not waited for:
   report or while one is sent. `tools/session-state.py` calls it when a session
   begins to wait for a person; a build queue's script can call it when a job
   starts or ends, in the background, so the job does not wait for it.
+
+**Rows read.** D1's free plan gives 5 million rows read a day for the whole Board,
+and past that every read fails until midnight UTC. So what the line takes from the
+Board's own tables is kept as one value (`keptBoard` in `src/control-room.js`,
+`settings.control_room_board`): the tables are read again only after a write to one
+of them, which triggers count in `changes` (`migrations/0038_reads.sql`; a new table
+that the line reads needs its three triggers). What depends on the time now is not
+in it. `test/budget.test.js` has a budget of rows for each page and call on a Board
+of the real one's size (`test/rows.js` counts them as D1 does): a change that reads
+more than its budget fails there.
 
 **What goes first.** The answer to a report has the work that goes first in the
 build queue, `queue.first`, a list of `{ pr, item, why }`: every open pull
