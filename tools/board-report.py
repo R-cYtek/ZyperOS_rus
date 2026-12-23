@@ -1381,11 +1381,12 @@ def uninstall():
     print("Removed. The machine sends nothing now; the Control Room shows it as silent until you remove it there.")
 
 
-# For the self-test: a text, and what is left of it
+# For the self-test: a text, and what is left of it. The two AWS words are in
+# parts, so that a scan of this file for keys does not take them for real ones
 REDACTED = (
     ("the key sk-abc1, sk_live_x1 or pk_live_x1", "the key \u2026 \u2026 or \u2026"),
     ("ghp_a1 gho_a1 ghs_a1 ghu_a1 github_pat_a1 glpat-a1 xoxb-a1 ya29.a1 zbm_a1", " ".join(["\u2026"] * 9)),
-    ("AKIAABCDEFGHIJKLMNOP and ASIAABCDEFGHIJKLMNOP and AIzaSyA-1234567", "\u2026 and \u2026 and \u2026"),
+    ("AKIA" "ABCDEFGHIJKLMNOP and ASIA" "ABCDEFGHIJKLMNOP and AIzaSyA-1234567", "\u2026 and \u2026 and \u2026"),
     ("a eyJhbGci.eyJzdWIi.abc-_1 b", "a \u2026 b"),
     ("send Bearer abc.def now, or Basic dXNlcg== now", "send Bearer \u2026 now, or Basic \u2026 now"),
     ("Password: hunter2 and pwd=x and passwd = 'a b' end", "Password: \u2026 and pwd=\u2026 and passwd = \u2026 end"),
