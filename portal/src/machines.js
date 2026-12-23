@@ -16,6 +16,7 @@ import { refreshRole } from "./auth/oauth.js";
 import { page, notFound } from "./pages/layout.js";
 import { tr } from "./i18n.js";
 import { alarmsForReport } from "./control-room.js";
+import { answersWaiting } from "./decisions.js";
 
 // A machine that sent nothing for this long is silent: its numbers leave the
 // stations, and the page says when it was last seen
@@ -265,7 +266,7 @@ export async function removeMachine(req, env, id) {
 export async function machineReport(req, env) {
   const got = (req.headers.get("Authorization") || "").match(/^Bearer (zbm_[\w-]{20,100})$/);
   if (!got) return json({ error: "no" }, 401);
-  const m = await env.DB.prepare(`SELECT m.id, i.provider_id AS github_id, i.login, rc.checked_at FROM machines m
+  const m = await env.DB.prepare(`SELECT m.id, m.person_id, i.provider_id AS github_id, i.login, rc.checked_at FROM machines m
       JOIN identities i ON i.person_id = m.person_id AND i.provider = 'github' JOIN role_cache rc ON rc.github_id = i.provider_id
     WHERE m.token_hash = ? AND ${OWNER_IS_MAINT}`).bind(await tokenHash(got[1])).first();
   if (!m) return json({ error: "no" }, 401);
@@ -287,7 +288,10 @@ export async function machineReport(req, env) {
   // for nothing more. The report is kept already: a fault here is the Board's,
   // and does not refuse it
   const { alarms, queue } = await alarmsForReport(env).catch(e => { console.error("alarms", e && e.message || e); return {}; });
-  return json({ ok: true, ...(alarms ? { alarms } : {}), ...(queue ? { queue } : {}) });
+  // and which decisions have an answer that waits for its session, so the
+  // watcher can tell that session. Not the answer: its own tool reads it
+  const answered = await answersWaiting(env, m.person_id).catch(e => { console.error("decisions", e && e.message || e); return null; });
+  return json({ ok: true, ...(alarms ? { alarms } : {}), ...(queue ? { queue } : {}), ...(answered ? { decisions: answered } : {}) });
 }
 
 // Every maintainer's machine with its last report, oldest machine first

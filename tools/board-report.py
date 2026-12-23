@@ -153,6 +153,14 @@ Every alarm is in it, on or off; "since" (milliseconds) and "taken_client"
 (the tool that handles it) are null when there is none. The file is replaced
 whole each time a report is accepted; its own time says when that was.
 
+The answers that wait for a session are kept beside it, in decisions.json: a
+maintainer answered in the Control Room what a session asked with the Board's
+ask, and no session took the answer yet. A watcher tells that session, which
+reads the answer with its own tool. The file never has the answer itself:
+
+    [{"id": 12, "session": "local_1", "client": "a tool",
+      "answered": "2026-12-23T04:10:00.000Z"}, ...]
+
 The work that goes first is kept beside it, in queue-first.tsv, for the build
 queue: one line for each pull request or item, with no header, its fields
 apart by a tab: the pull request, the item, why (contributor, urgent or
@@ -162,7 +170,7 @@ release). A field with nothing in it is empty:
     <tab>398<tab>urgent
 
 It is replaced whole in the same way, and is empty when nothing goes first.
---print leaves both alone.
+--print leaves all of them alone.
 """
 import argparse
 import ast
@@ -1281,11 +1289,14 @@ def put_whole(file, text, more=lambda: ""):
 
 
 def keep_answer(conf, answer):
-    """What the Board's answer to an accepted report says: its alarms, and the
-    work that goes first in the build queue. A part the answer does not have
+    """What the Board's answer to an accepted report says: its alarms, the
+    decisions whose answer waits for its session, and the work that goes first
+    in the build queue. A part the answer does not have
     leaves its file as it was."""
     if isinstance(answer.get("alarms"), list):
         keep(conf, "alarms.json", json.dumps(answer["alarms"], indent=1))
+    if isinstance(answer.get("decisions"), list):
+        keep(conf, "decisions.json", json.dumps(answer["decisions"], indent=1))
     first = answer["queue"].get("first") if isinstance(answer.get("queue"), dict) else None
     if isinstance(first, list):
         keep(conf, "queue-first.tsv", "".join(line for line in map(first_line, first) if line))
@@ -1596,6 +1607,12 @@ def self_test():
         keep_answer(conf, {"ok": True, "queue": {"first": []}})
         ok.append(("and an empty list empties it", open(tsv).read() == ""))
         ok.append(("the answer's alarms are kept beside the cache, whole, with nothing left aside", json.load(open(kept)) == alarms and not [f for f in os.listdir(d) if f.startswith(".aside-")]))
+        waiting, answered = os.path.join(d, "decisions.json"), [{"id": 12, "session": "local_1", "client": "a tool", "answered": "2026-12-23T04:10:00.000Z"}]
+        ok.append(("an answer with no decisions writes none", not os.path.exists(waiting)))
+        keep_answer(conf, {"ok": True, "decisions": answered})
+        ok.append(("the answers that wait for a session are kept, and leave the alarms as they were", json.load(open(waiting)) == answered and json.load(open(kept)) == alarms))
+        keep_answer(conf, {"ok": True, "decisions": []})
+        ok.append(("and none empties the list", json.load(open(waiting)) == []))
         if sys.platform == "darwin":
             ok.append(("this process's folder is read from the system", os.path.realpath(cwd_of(os.getpid()) or "") == os.path.realpath(os.getcwd())))
             ok.append(("a process that is gone has no folder", cwd_of(gone) is None))
