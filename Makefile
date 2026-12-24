@@ -1538,6 +1538,9 @@ build-native/tween-check: tools/tween-check.c src/tween.c src/tween.h src/design
 # fill and the give keep up at every pace, and the game lists keep the one
 # pace. A hold walked a frame at a time through the launcher's own step,
 # sound and glide. No SDL.
+check-shelf-game:
+	@python3 tools/shelf-game-check.py
+
 check-listhold: build-native/listhold-check
 	@./build-native/listhold-check
 
