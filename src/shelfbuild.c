@@ -955,12 +955,10 @@ static bool shots_read_dir(const char *dir, bool openbor, int si, shot_found **f
 			*f = g;
 			*cap = *cap ? *cap * 2 : 64;
 		}
+		/* Whole, the fields not named here 0: `folder` is the caller's */
+		(*f)[*n] = (shot_found){ .glen = (unsigned short)strlen(game), .openbor = openbor,
+		                         .when = when, .owner = si, .at = -1 };
 		memcpy((*f)[*n].file, e->d_name, len + 1);
-		(*f)[*n].glen = (unsigned short)strlen(game);
-		(*f)[*n].openbor = openbor;
-		(*f)[*n].when = when;
-		(*f)[*n].owner = si;
-		(*f)[*n].at = -1;
 		(*n)++;
 		if (any) break;
 	}

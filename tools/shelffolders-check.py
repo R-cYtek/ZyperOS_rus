@@ -73,8 +73,11 @@ desk = module('desk', ROOT / 'tools/desk')
 
 
 def env_of(card):
+    # Memory comes filled, not as it happens to be: a field nobody set is a
+    # wrong answer every time (macOS's malloc, which wants both, and glibc's)
     return dict(desk.card_env(card, None), ZYPEROS_HEADLESS='1', SDL_VIDEODRIVER='dummy',
-                SDL_AUDIODRIVER='dummy', SDL_RENDER_DRIVER='software')
+                SDL_AUDIODRIVER='dummy', SDL_RENDER_DRIVER='software',
+                MallocScribble='1', MallocPreScribble='1', MALLOC_PERTURB_='85')
 
 
 def until(ok):
@@ -269,6 +272,31 @@ def twice(binary, card, tmp):
     walk(binary, card, tmp, '8-twice', back)
 
 
+def shots(binary, card, tmp):
+    print('Screenshots: two of the folders\', one of a game that is gone, OpenBOR\'s own and the launcher\'s')
+    card_of(binary, card, {'cps1': ['sf2.zip', 'ffight.zip', 'pang.zip'], 'cps2': ['ssf2t.zip'],
+                           'OpenBOR': ['Streets Demo.pak']})
+    newest = ['Screenshots/cps1/sf2 2026-11-20 09.12.45.png', 'Screenshots/cps2/ssf2t 2026-11-20 09.12.44.png',
+              'Screenshots/cps2/xmcota 2026-11-20 09.12.43.png', 'Screenshots/ZyperOS/ZyperOS 2026-11-20 09.12.42.png',
+              'Saves/openbor/ScreenShots/Streets Demo - 0000.png', 'Saves/openbor/ScreenShots/Gone Mod - 0000.png']
+    for k, f in enumerate(newest):
+        (card / f).parent.mkdir(parents=True, exist_ok=True)
+        (card / f).write_bytes(b'x')
+        if 'openbor' in f:      # its time is its file's
+            t = time.mktime((2026, 11, 20, 9, 12, 45 - k, 0, 0, -1))
+            os.utime(card / f, (t, t))
+    subprocess.run([str(binary), '--set', 'startup_system=Screenshots'], env=env_of(card), cwd=ROOT, check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    r = subprocess.run([str(binary), '--shot', str(tmp / 'shots.png'), '--screen', 'games', '--shelf-press',
+                        ','.join(['a'] + ['right'] * (len(newest) - 1))],
+                       env=env_of(card), cwd=ROOT, capture_output=True, text=True)
+    (tmp / '10-shots.log').write_text(r.stderr)
+    seen = re.findall(r'^shelf-press: \w+ -> top \[(.*?)\] \d+/(\d+)', r.stderr, re.M)
+    check(r.returncode == 0, f'the shelf is built ({r.returncode})')
+    check([f for f, _ in seen] == newest and {n for _, n in seen} == {str(len(newest))},
+          f'each by its own folder, the newest first ({seen})')
+
+
 def one_folder(binary, card, tmp):
     print('a card with one folder a system')
     card_of(binary, card, {'NES': ['Contra.nes', 'Kirby.nes'], 'cps2': ['ssf2t.zip', 'xmcota.zip']})
@@ -302,6 +330,7 @@ def main():
         three_folders(binary, card, tmp)
         one_game(binary, card, tmp)
         twice(binary, card, tmp)
+        shots(binary, card, tmp)
         one_folder(binary, card, tmp)
     finally:
         if not args.keep and not fails:
