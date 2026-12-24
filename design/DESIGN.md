@@ -1851,8 +1851,10 @@ caption: it is OK everywhere.
 
 The panel is a menu's around the keys: a menu's padding at each side (904
 wide in all), its heading band and **edge** rule, its top at a tall menu's,
-and the field as wide as the keys, so their edges line up. Every place in it
-is on the grid of 8 (5):
+and the field as wide as the keys, so their edges line up. A heading that
+would come nearer than half that padding to the panel's edge (a network's
+name, the Link Cable's code for a long name) takes the next text size down:
+**menu**, then **meta**. Every place in it is on the grid of 8 (5):
 
 | Part | Units |
 |---|---|

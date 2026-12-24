@@ -664,6 +664,17 @@ static void pad_keys_draw(SDL_Renderer *r, kb_state *k, const ds_theme *t, TTF_F
 	SDL_RenderSetClipRect(r, NULL);
 }
 
+/* The heading's font for a title of `room` at the most: **label**, or the
+ * first size under it that fits, down to **meta** */
+static TTF_Font *title_font(const char *title, int room)
+{
+	static const ui_font_role down[] = { UI_F_LABEL, UI_F_MENU, UI_F_META };
+	int i = 0;
+
+	while (i < 2 && ui_text_width(ui_font(down[i]), title) > room) i++;
+	return ui_font(down[i]);
+}
+
 /* Every color is a role of the theme that is on, asked for here, on every
  * frame: the loop that draws this ticks the theme (the caller's backdrop),
  * and Auto can turn Beard into Salt & Pepper under an open keyboard. */
@@ -676,10 +687,11 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	int gx = panel.x + g.pad;
 	int gy = g.grid_y;
 	TTF_Font *fk = ui_font(UI_F_MENU);
-	TTF_Font *fl = ui_font(UI_F_LABEL);
+	const int title_w = panel.w - g.pad;   /* half a pad at each side, at the least */
+	TTF_Font *fl = title_font(title, title_w);
 	TTF_Font *fm = ui_font(UI_F_META);
 	int i, c;
-	char shown[sizeof k->buf];
+	char shown[sizeof k->buf], cut[128];
 
 	/* DESIGN.md 11.3's panel, as every menu over the shelf is: **surface** in
 	 * an **edge** frame, lifted by a shadow on Beard and a neutral light in
@@ -688,7 +700,14 @@ static void kb_draw(SDL_Renderer *r, kb_state *k, const char *title, unsigned no
 	ui_panel(r, &panel, DS_RADIUS_PANEL);
 
 	/* The title, centered by its capitals in the band between the panel's
-	 * inner edge and the rule, over a rule in **edge**: a menu's heading */
+	 * inner edge and the rule, over a rule in **edge**: a menu's heading.
+	 * One that would come nearer than half a pad to the panel's edges (a
+	 * network's name, the Link Cable's with a long handheld's) takes the
+	 * next text size down, and is cut only past the smallest */
+	if (ui_text_width(fl, title) > title_w) {
+		ui_fit_text(fl, title, cut, sizeof cut, title_w);
+		title = cut;
+	}
 	ui_text(r, fl, title, panel.x + panel.w / 2,
 	        ui_cap_y(fl, panel.y + (UI_PANEL_BORDER + g.head) / 2), 0,
 	        ui_col(t->text_soft, 255));
