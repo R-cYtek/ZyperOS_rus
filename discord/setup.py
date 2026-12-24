@@ -142,10 +142,10 @@ RULES = """**Rules**
 
 1. **Be kind.** Everyone here was new once. No harassment, slurs or personal attacks.
 2. **No piracy.** ZyperOS ships no games and no BIOS. Don't post or ask for links to ROMs, BIOS files or anything you don't own.
-3. **Post bugs and ideas on the ZyperOS Board** (https://zyperos.com/board), one each, so answers stay findable. It shows similar ones as you type: vote for yours if it is there.
+3. **Bugs and ideas go on the ZyperOS Board** (https://zyperos.com/board), one per post, so answers stay findable. Search and vote first, someone may have posted it already.
 4. **Say your handheld and ZyperOS version** (MENU > About ZyperOS) when you ask for help or report a bug.
 5. **No spam or self-promotion.** Sharing your own ZyperOS mods, themes or ports is welcome.
-6. **English is the common language,** and every language is welcome. ZyperOS speaks eight of them.
+6. **Please write in English** in the channels, so everyone can follow along and help. Not your first language? No problem at all, a translator works great and nobody minds a typo. ZyperOS itself speaks many languages, so the handheld can stay in yours.
 7. **Keep it safe for work.**
 
 Breaking these can get your messages removed or you removed from the server. Questions about the rules go to the moderators.
