@@ -1453,6 +1453,11 @@ void tour_pose_held(tour *t, uint32_t now, int ms)
 	}
 }
 
+void tour_pose_other(tour *t, bool stick)
+{
+	t->other_took = !stick || t->other_stick == TK_KEYS ? IN_SELECT : t->other_stick == TK_L3 ? IN_L3 : IN_R3;
+}
+
 void tour_pose_pick(tour *t, int pick, uint32_t now, int ms)
 {
 	const int c = tour_choice_of(t->step);

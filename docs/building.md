@@ -766,6 +766,8 @@ shelf; MS into it (2000), its press landed DONE ms ago (none), at a fixed
 clock, so the same arguments draw the same picture. The finish includes the
 power reward: `--tour finish 0` shows the corner Zyper at entry, `70` shows
 him leaving, and `500` shows the large hello after his exit.
+`--tour-other stick|select` has `menu` landed by the stick's press or SELECT
+held in place of MENU (SELECT where the handheld has no stick).
 `--tour-wrong KEY [MS]`
 adds a press of the wrong button KEY MS ago (300), KEY one of `tour_key_name`'s
 names in any case: `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `l1`,
