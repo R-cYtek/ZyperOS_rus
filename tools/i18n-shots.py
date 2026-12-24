@@ -607,6 +607,9 @@ EXTRA = {
     "dev-off": ("demo", "PS1", ["--dev-page", "11"]),
     "empty-ways": ("empty", "", ["--ways", "none,brick"]),
     "empty-demand": ("empty", "", ["--ways", "usb,demand"]),
+    # SSH over USB in a Wi-Fi adapter's way: the home's line and MENU's row
+    "empty-ssh-usb": ("empty", "", ["--ways", "none,kept"]),
+    "wifi-ssh-usb": ("demo", "PS1", ["--menu", "Wi-Fi", "--port-kept"]),
     # MENU > Scraper's page (DESIGN.md 11.19): the plan with videos off, on
     # for three systems and for one (the plurals' one), Systems with a long
     # name in focus too, Videos for, Settings, the run, done (and with one

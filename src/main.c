@@ -7901,6 +7901,8 @@ int main(int argc, char *argv[])
 			if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
 				shot_libpop_ms = atoi(argv[++i]);
 		}
+		/* MENU as SSH over USB keeps the port and no adapter is seen */
+		else if (!strcmp(argv[i], "--port-kept")) g_dev_port_kept_shot = true;
 		else if (!strcmp(argv[i], "--ways") && i + 1 < argc) {
 			const char *w = argv[++i];
 
@@ -7909,6 +7911,7 @@ int main(int argc, char *argv[])
 			if (strstr(w, ",brick")) g_eh_shot |= 4;
 			if (strstr(w, ",demand")) g_eh_shot |= 8;
 			if (strstr(w, ",host")) g_eh_shot |= 16;
+			if (strstr(w, ",kept")) g_eh_shot |= 32;
 		}
 		else if (!strcmp(argv[i], "--lang") && i + 1 < argc) shot_lang = argv[++i];
 		else if (!strcmp(argv[i], "--theme") && i + 1 < argc) {

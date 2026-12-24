@@ -2021,6 +2021,20 @@ static void radio_less(void)
 	k = sys_menu_mp4_rows(false, false, false, mu);
 	for (i = 0, ok = false; i + 1 < k; i++) if (mu[i] == SMM_ART && mu[i + 1] == SMM_LYRICS) ok = true;
 	ck(ok, "with Wi-Fi, Get Lyrics is under Album Art");
+
+	/* SSH over USB keeps the port, so no adapter is seen: the Wi-Fi row says
+	 * which switch is in the way, and A works on it */
+	memset(&u, 0, sizeof u);
+	u.no_wifi = u.no_bt = u.wifi_port_kept = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	k = sys_menu_zyperos_rows(&u, pm);
+	printf("ZyperOS menu, no radio while SSH over USB keeps the port:\n");
+	for (i = 0; i < k && pm[i] != PM_WIFI; i++) { }
+	ck(n == k && i < k && !strcmp(rows[i].label, "Wi-Fi") && rows[i].live &&
+	   !strcmp(val(&rows[i]), "Turn off SSH over USB first"), "the Wi-Fi row stays, live, and says why");
+	u.no_wifi = false;
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(!strcmp(val(&rows[i]), "Off"), "with a radio it is Wi-Fi's own value again");
 }
 
 /* The bound is the point. An all-dead menu must terminate, not spin. */

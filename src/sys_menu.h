@@ -456,6 +456,10 @@ typedef struct {
 	 * is. False means present, so a caller or a check that says nothing about
 	 * it gets the Brick. */
 	bool        no_wifi;
+	/* No radio seen because SSH over USB keeps the port a computer's
+	 * (dev_usb_keeps_wifi_off): the Wi-Fi row stays, saying that switch comes
+	 * first, and opens its page. Only read with no_wifi. */
+	bool        wifi_port_kept;
 	bool        no_bt;
 	/* Files move over the USB cable rather than Wi-Fi (plat_cable_way), so
 	 * the transfer row stays without a radio, under its cable name. */

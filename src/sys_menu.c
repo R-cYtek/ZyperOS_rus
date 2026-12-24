@@ -51,7 +51,7 @@ int sys_menu_zyperos_rows(const sys_ui *u, pm_row *out)
 		 * USB tethering is the way out (u->online), as what fetches from the
 		 * internet does. Audio Output stays, since a cable and the speaker
 		 * are still two places. */
-		if (u->no_wifi && r == PM_WIFI) continue;
+		if (u->no_wifi && !u->wifi_port_kept && r == PM_WIFI) continue;
 		if (u->no_wifi && !u->online && (r == PM_SS || r == PM_RA)) continue;
 		/* Unless the files go over a cable, which needs no radio. */
 		if (u->no_wifi && !u->cable_xfer && r == PM_XFER) continue;
@@ -751,6 +751,9 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 		         u->wifi == WIFI_CONNECTING ? T(S_SYSMENU_WIFI_CONNECTING) :
 		         u->wifi == WIFI_IDLE       ? T(S_MENU_NOT_CONNECTED) : T(S_MENU_OFF_TITLE));
 	full[PM_WIFI]         = (menu_row){ T(S_MENU_WIFI), b->b, true };
+	/* No radio, and why: the row opens SSH over USB's page */
+	if (u->no_wifi && u->wifi_port_kept)
+		full[PM_WIFI].value = T(S_SYSMENU_WIFI_SSH_USB_FIRST);
 	full[PM_BT]           = (menu_row){ "Bluetooth",
 	                                   u->bt_name ? u->bt_name : T(S_MENU_NOT_CONNECTED),
 	                                   true  };

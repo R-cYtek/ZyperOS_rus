@@ -2086,8 +2086,10 @@ long as the handheld is on, through games, restarts and a power-off, so SSH
 over the cable is there with no File Transfer open, and a computer plugged
 in gets the same question as on the Pixel 2. While it is on the port powers
 nothing: no Wi-Fi adapter, DAC or Link Cable on it (it says so as you turn
-it on). Use a USB-A to USB-C cable from the computer. Developer Mode turned
-off turns it off too.
+it on). Use a USB-A to USB-C cable from the computer. With no Wi-Fi seen
+while it is on, **MENU > Connections > Wi-Fi** and the home of a card with
+no games say **Turn off SSH over USB first**; A on that row opens the switch,
+and B brings you back to Wi-Fi. Developer Mode turned off turns it off too.
 
 On a development image (one built with the developer's key, whose SSH
 starts at boot), **Developer Mode** (MENU, under Show Tutorial) keeps the
