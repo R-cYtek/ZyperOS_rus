@@ -10384,7 +10384,7 @@ game)*. The same Reset two more ways, neither one asking a core:
   and those picks, values and all, are not the ones the player kept after
   this question last time. The question says what happened and never why,
   as a missing BIOS or a damaged game stops a start too: heading **Reset
-  Core Settings**, "The game stopped before it started. Put back the default
+  Core Settings**, "The game closed before it could start. Put back the default
   core settings for every Dreamcast game?", **Cancel** first (the cursor on
   it, B gives it), **Reset** in **warning**. Reset forgets the picks as the
   menu's row does. Cancel keeps them and a print of them
