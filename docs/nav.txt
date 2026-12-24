@@ -23,6 +23,7 @@ page start system docs/system/start.md
 fact Handheld = GKD Pixel 2, with the others at the end
 fact Kernel = Linux 7.1
 fact Loader = U-Boot 2025.10
+page words reference docs/system/words.md
 
 book contributing "Contributing" "Contribute"
 group "Your first hour"
