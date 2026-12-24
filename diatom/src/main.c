@@ -124,6 +124,7 @@ typedef struct diatom_session {
 
 static bool game_msg(const diatom_msg *m);
 static void hotkeys_set(const char *spec, bool say);
+static void menu_button_live(const char *word, const char *mark);
 static void bg_report(bool wait, bool apply);
 static void levels_forget(void);
 static void apply_display(int mode, diatom_filter filter);
@@ -2606,6 +2607,7 @@ static bool state_plane_msg(const diatom_msg *m)
 			diatom_proto_send("ERROR\tcode=bad_stick\tmsg=%s", m->dmode);
 		return true;
 	case DIATOM_MSG_SETLSTICK:  diatom_input_set_lstick(!strcmp(m->lstick, "dpad")); return true;
+	case DIATOM_MSG_SETMENU:    menu_button_live(m->menu, m->menumark); return true;
 	case DIATOM_MSG_SETHOTKEYS: ffspeed_set(m->ffspeed); hotkeys_set(m->hotkeys, true); return true;
 	case DIATOM_MSG_SETFFWD:    g_ffwd_set = m->on != 0; return true;
 	case DIATOM_MSG_SETSCREEN:  diatom_port_screen_again(); return true;
@@ -3030,6 +3032,15 @@ static void menu_button_set(const char *word, const char *mark)
 		printf("diatom: MENU is %s too\n", word);
 		fflush(stdout);
 	}
+}
+
+/* SETMENU, the game running: SELECT begins again from the pad as it is, so
+ * the SELECT and START still held from asking for it are not the new MENU's
+ * hold, nor MENU+START's way Home */
+static void menu_button_live(const char *word, const char *mark)
+{
+	menu_button_set(word, mark);
+	sel_reset(g_sel_pad);
 }
 
 /* The launcher's MENU chords (RUN menukeys=): "" none, MENU's buttons the

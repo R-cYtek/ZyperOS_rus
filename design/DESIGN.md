@@ -796,6 +796,7 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **hold-away** | 600 | - | Zyper away after he flew off, before he may come back |
 | **zyper-return** | 1000 | out | Zyper flying back in from the other side; his cape then folds away in exit |
 | **tour-reward** | 1100 | - | a tutorial step's reward, before the next |
+| **tour-told** | 2600 | - | the tutorial's Settings, landed with another button than MENU's key: what that button does from now on, before the next step |
 | **tour-pulse** | 440 | - | the right glyph's two pulses after a press of the wrong button |
 | **hold-unlock** | 2000 | - | MP4's lock: SELECT and START held together this long unlock it |
 | **hold-power** | 1000 | - | POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld |
@@ -2460,8 +2461,9 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Go Back | B | the game shrinks back to its card | B |
 | See the Details | X | the card turns into the details, the info screen in small: the game's name over a rule, Synopsis in focus, Year, and Favorite Off with Y's glyph | X |
 | Keep a Favorite | Y | in those details Favorite turns from Off to On, the row's own Y pressing with the glyph; the line says Y does it in the details | Y |
-| Settings | MENU | a menu panel opens over the shelf; "MENU+L1 takes a screenshot." under the line | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen |
+| Settings | MENU | a menu panel opens over the shelf | MENU, which opens nothing here; or the screenshot's chord, MENU+L1, whose shot is taken as on any screen. After 5 s with neither, or a wrong press, R3 or SELECT held, which a note then offers (below) |
 | Leave a Game | MENU, a comma and X (11.9's "one after the other"), MENU and X lit on the handheld | the stand-in game plays, MENU opens the in-game menu over it (its last row Quit, X's glyph at its right), X closes it as the game goes back into its card; "It picks up there next time." under the line | MENU, then X: MENU opens the menu on the stage (accept), puts the reward's check in small on the MENU glyph's top-left corner, and holds the menu for X, which lands the lesson and puts the same check on the X glyph's top-left corner, both glyphs checked through the reward; MENU or B closes it again (back), and so does 3 s with no X, the lesson starting over at MENU; X first is "That's X. Press MENU first." |
+| Take a Screenshot | MENU, a plus and L1 (the screenshot's button as Hotkeys has it), both lit on the handheld | the stand-in game plays, and at the chord the pop-up of a saved picture comes up small at the stage's foot, the picture beside its two lines, and goes; "On every screen, in a game too." under the line | the chord, which takes the screenshot as on any screen: it is saved and its real pop-up comes up. MENU alone is "Hold MENU, then press L1.", L1 alone "That's L1. Hold MENU too." |
 | Lock the Screen | MENU, a plus and L2 (the lock's button as Hotkeys has it), both lit on the handheld | the shelf goes dark at the chord and the lock's panel shows in small (the padlock and its lines), then the shelf comes back; "On every screen, in a game too." under the line | the chord, which the tutorial takes in place of the lock: the stage goes dark with the lock's panel and stays so for the next lesson; the handheld is never locked. MENU alone is "Hold MENU, then press L2.", L2 alone "That's L2. Hold MENU too." |
 | Unlock the Screen | SELECT, a plus and START, both lit on the handheld | on the stage the lock left, SELECT and START held fill a stand-in of the unlock's pill at the stage's top (11.6, at 0.8, as Volume's stand-in bar), its padlock opening as it is full, and the shelf comes back; the line is "Hold SELECT and START 2 s to unlock." (Hold to Unlock's seconds, "0.5" or "0,5" as the language writes) | SELECT and START held together for Hold to Unlock's time, the pill filling as they are held and gone when one is let go; START skips nothing in this step, and "START: Skip" is not drawn |
 | Music | SELECT, and L2/R2 lit on the handheld | MP4's Now Playing fades in; "L2/R2 play the previous or next song." under the line | SELECT, which opens nothing here |
@@ -2482,6 +2484,10 @@ opened with SELECT and START held. Settings' note keeps the screenshot. The
 Smart Pro and the R36S have the same keys and the same lessons, the R36S's
 MENU said FN.)*
 
+*(2026-12-22, my call: the screenshot is a lesson of its own, after Leave a
+Game and before the lock. It was a note under Settings, which is about MENU
+alone; Settings still lands with the chord, as MENU is pressed for it.)*
+
 *(2026-11-26, the Pixel 2 test of 1.1.1-test.3: the lock lesson took the
 launcher's own lock, which really locked the tutorial and taught no unlock of
 its own. Now the tutorial takes the lock's chord itself while it runs
@@ -2499,6 +2505,40 @@ Now the screenshot, taken while the tutorial runs, is counted for it
 (`mk_tour_shots`) and is Settings' press as MENU alone is; in any other step
 it is nothing, never a wrong press. `check-tour-chords` presses both chords
 through the tutorial on every handheld in desk mode.)*
+
+*(2026-12-22: an R36S clone may have no FN, though the R36S it runs as
+prints one, and nothing it sends says so. Its player stood at Settings with
+START the only way on, and no way to open MENU after it.)* So Settings, where
+the profile prints a MENU key and MENU is that key, offers another button
+once it has waited 5 s with no MENU pressed (`TOUR_OTHER_MS`), or at the
+first wrong press before that, beside Zyper's answer to it ("That's A. Try
+FN."):
+
+- a note says "No FN button? Press R3, or hold SELECT.", in **text**, coming
+  in in **move**; the lesson has none before it (the screenshot's, "MENU+L1
+  takes a screenshot.", went, so the lesson says one thing); "No MENU button? Hold SELECT." where the handheld
+  has no stick to press. The choices are the MENU Button's (11.61), from the
+  profile, never a list of handhelds;
+- on the handheld the offered buttons and MENU's key are lit in turn, 2 s
+  each, changing in **quick**, and never together, as SELECT's ring lies over
+  FN's; the view stays MENU's;
+- R3 pressed lands it. SELECT held is MENU while the offer is up, the real
+  hold with its pill (11.6), and lands it as it is let go; let go too soon it
+  is no wrong press, as the pill showed how far it got. Before the offer both
+  are wrong presses, as in every lesson, so a player whose key is there is
+  not led off it;
+- the button that landed it is the unit's MENU Button from then on, and the
+  unit is one with no MENU key (11.61): the glyph and the handheld change to
+  it in the reward, and the lessons after it name it ("In a game, press R3,
+  then X.");
+- its reward says so, held **tour-told** (2600 ms) and not **tour-reward**,
+  as it is the one place that does: "R3 opens settings now." or "Holding
+  SELECT opens settings now.", and "MENU > System > Hotkeys changes it."
+  under it;
+- MENU's own key pressed takes the offer down and lands the lesson as ever.
+
+`check-tour` holds the rule, `check-tour-chords` walks it in desk mode with
+R3 and with SELECT held.
 
 *(2026-11-28, the R36S test of 1.1.1-test.3: Move Around took UP, DOWN, L1
 and R1 as moves, where its little shelf goes left and right; LEFT and RIGHT
@@ -2552,7 +2592,7 @@ of the player's own goes on from wherever the loop was.
   40 bits of confetti falling and turning, in **accent** and **accent-ink**
   only: lime is success (3.3). Its A is heard from 600 ms, so the A that ends
   the last reward does not skip it.
-- **Progress**: a 40 x 6 segment for each lesson and each choice (17, or 16 without menu music), at the top center, y 32: done
+- **Progress**: a segment for each lesson and each choice (18, or 17 without menu music, and one more with the sticks step), at the top center, y 32, 40 x 6 and 8 apart, narrower where that many would pass the **inset**: done
   **accent-ink**, current **text**, to come **track**. In the volume and
   brightness steps the real bar covers it while it shows.
 - **Stage**: 680 x 340 at (172, 84), **ground** mixed a third toward
@@ -2763,7 +2803,7 @@ of the player's own goes on from wherever the loop was.
     **surface** tile with a 3-unit **edge** (Off crossed through), the
     speaker's waves pinging as its voice plays.
   - **Progress**: the strip has a segment for each choice after the
-    lessons' thirteen, 17 (16 without tracks), filled as theirs are. On the
+    lessons' fourteen, 18 (17 without tracks), filled as theirs are. On the
     Pixel 2 the choices are centered, as on the Brick: the handheld is for
     buttons, and these steps teach none.
   - Each step is a few texture copies and the words, at the panel's 60 fps:
@@ -7169,11 +7209,86 @@ one, and a friend's page cannot follow it to a new one.
 game's own, drawn as pixels, as large as its room takes it: whole device
 pixels unless that leaves it under 85% of the room, then the room itself.
 Held upright, the status and **Picture off** in a bar at the top, the
-picture right under it, and the pad in the rest: the d-pad left, B and A
-right, SELECT and START under them, each control 48 CSS px or more, a
-thumb's, **raised** on **ground** and filled with **accent** while it is
-held, with a 15 ms tick under the finger as it goes down where the browser
-can: Chrome on Android, not on silent. Android's sign-in sheet is a
+picture right under it in an **ink** frame with the panel's lift, SELECT
+and START under the picture, out of the thumbs' way, and the pad low in
+the rest, where the thumbs rest: the d-pad left, B and A right on the
+thumb's arc, A up and out. *(My picks in the Player 2 Page lab,
+2026-12-23: wide areas with a d-pad that follows, one size; and in the
+Player 2 Pixel Pad lab, 2026-12-24, after a try on a real phone: the pad in
+pixel art, Beard on a light page and Ink on a dark one.)*
+
+**A thumb does not look where it lands**, so a touch is not asked to hit a
+drawing (res/web/play/pad.js, plain functions that `check-p2pad` runs with
+no browser). Everything under SELECT and START is the pad: the left half
+steers and the right half is B and A, the nearest one, so no touch there
+does nothing. The d-pad's middle is where it is drawn until the thumb goes
+past its arrows (36% of its width); then the middle comes along, so the
+way back to the other side stays as short as on a real d-pad wherever the
+thumb drifted; its dead middle is 9% of its width, and a direction holds
+15% of an eighth past its edge, so it never flickers. The place between B
+and A is both, a run and a jump with one thumb, and a thumb rolls from one
+to the other with a button held all the way. SELECT and START take only a
+touch that starts on them, and a finger that started elsewhere never
+becomes one. A thumb that leaves the pad holds the one direction it went,
+and its lift, or the system taking the touch (a call, a swipe from the
+screen's edge), lets go of everything.
+
+**The pad is pixel art** (10.1), drawn by the page on a canvas that is the
+screen's own pixels, so a cell is whole device pixels on every phone and
+nothing is blurred: the d-pad 48 cells with the cell of outline round it, B
+and A 28, SELECT and START pills of 34 by 12 with their words on cells, the
+d-pad and each round key in a round well (three cells of well round the
+d-pad, two round a key), the light from the top left (a cell of highlight
+on the upper and left edges, two of shade on the lower and right). One
+grid for all of it, its cell the largest whole number of device pixels
+that fits, 4 CSS px at the most (3 on a 375 or 390 wide phone).
+
+**Its spacings count what is drawn**, every outline and the wells too
+*(my note on the first pictures, 2026-12-24: "check the controller
+spacings")*: nothing drawn meets another thing or the picture; the space
+between the d-pad's well and B's is the space between B's and A's, 8 px or
+more; the d-pad's well stands at the page's margin on the left and A's at
+the same margin on the right; SELECT and START are in the middle of the
+page with the same space over them and under them; and on its side
+SELECT is over the d-pad, START over B and A, B's and A's wells together
+are as wide as the d-pad's, and the picture is in the middle with the same
+space to the pad at each side. Where a phone is small the cell goes down,
+never the space. Two sets of the same
+shapes in Zyper's palette: **Beard**, off-white keys in a cap-grey well, on
+a light page, and **Ink**, ink keys in a grey well with white legends, on a
+dark one. Held, a key is the **accent**, sunk (no highlight, its shade all
+round, its legend in **on-accent**). The d-pad leans to the held side, as a
+real one tips on its pivot *(my note, 2026-12-24: "keep that cool
+inclination animation")*: the held side goes away from the eye and is
+drawn smaller, the other comes nearer and larger, by 26 degrees with the
+eye near, and it slides three cells to the held side, so the lean is plain
+at a phone's size; the d-pad is drawn again on the cells for it, each of the eight directions
+half way and all the way (a diagonal is the lean to one side and then the
+other, so no edge is torn), never a picture turned. It is flat with its arm
+lit at the touch itself, half way 55 ms on and all the way 55 ms after
+that, and it springs back the same way at the lift *(approved as it is,
+its amount, its speed and its corner, 2026-12-24: "player 2 d pad is
+perfect")*. B and A have the same press, straight down *(my question the
+same day: "does the a/b button have the same dynamic vertically?")*: a
+held key is a cell smaller all round and a cell lower, two and two all the
+way, its letter going down with it and the well showing over it. It goes
+down as a real key does *(my word on the first press: "the button should
+go down faster, as in real life, and move a little as you drag your
+finger")*: down a step at the touch itself and all the way 24 ms after,
+quicker than it comes up (45 ms a step); and a key that is down moves with
+the finger that drags on it, by whole cells, 12% of the finger's distance
+from the key's middle and two cells at the most, so it stays in its well.
+B and A under one thumb go down together, each toward the thumb. Each direction lights
+its arm or its two arms, and that side of the well fills with a dithered
+light of the accent, wider than the thumb over it, so the eye sees it at its edge while
+it looks at the game. The bar's switch and the status dot are that art
+too, on cells of 2 CSS px; the bar's words stay Lexend. The art is written
+once, by `design/tools/genpad.py` into `design/pixel/pad`, and the page's
+`art.js` is its export; the accent's two colors are letters there, which
+the page fills. The buttons answer at the touch; only the drawing follows,
+and with Reduce Motion the d-pad stays flat. A 15 ms tick under the
+finger as a button goes down where the browser can: Chrome on Android, not
+on silent. Android's sign-in sheet is a
 WebView in an app without the right to vibrate, so there the call does
 nothing; Safari has no Vibration API, and its one haptic, a switch
 control's, comes on a finished tap, so on the lift. Nothing zooms the page
@@ -7181,12 +7296,21 @@ control's, comes on a finished tap, so on the lift. Nothing zooms the page
 viewport's limits, which the sign-in sheet keeps and Safari drops;
 `touch-action: none` on every element; and play.js's noZoom, which cancels
 Safari's gesture events, a double tap's second tap (never on Picture off)
-and two fingers moving off the pad, and where the limits hold undoes a
-zoom that came anyway by putting them again. On its side, and on a
-computer, the picture takes the whole height
-between the pad's halves. Picture off drops the picture and the pad grows
-into the room, for a friend who watches the handheld. A computer with a
-mouse shows its keys in the bar: the arrows, Z for B, X for A, Shift for
+and two fingers moving with one of them over the pad, and where the limits
+hold undoes a zoom that came anyway by putting them again. On its side,
+and on a computer, the picture takes the whole height between the pad's
+halves, each half 3.6 thumbs wide (170 to 240 px), SELECT and START at the
+top of the halves. Everything stays inside the screen's safe area. Picture
+off drops the picture and B and A grow, for a friend who watches the
+handheld. A state the friend can do nothing in takes the whole page: "The
+game is full", "The host stopped Player 2" and "The game ended" stand
+under Zyper at rest with one line of what happens next ("This page joins
+by itself when a place is free.", "The game plays here again when the host
+starts Player 2.", "You can close this page."), read out as they change;
+connecting, and a link that dropped, keep the pad, dimmed, since they play
+again by themselves. A computer with a mouse shows its keys, in a line
+under the bar or, on its side, a column over the d-pad: the arrows, Z for
+B, X for A, Shift for
 SELECT, Enter for START, by the key printed on them on any layout. The
 status says "Connecting", "Player 2", "The game is full", "The host stopped
 Player 2" or "The game ended". "The host stopped Player 2" is the handheld
@@ -7195,13 +7319,26 @@ and keeps trying every 2 seconds, so on the cable and on the network it
 plays again by itself when Player 2 is turned on again (on the network with
 the PIN the tab kept; on the hotspot, once the phone is on the new network:
 its password is new each time). "The game ended" is final.
+
+**Picture off** moves nothing: the picture's ink frame stays where it is,
+and Zyper falls asleep in it, as in Try It and on the clock: he lies down
+(**move**), his head goes down onto his paws over **zyper-doze** (out), his
+eyes shut at 60% of it, and at its end he curls up (10.1's curled sleep: a
+breath over **zyper-sleep**, his three z's over **zyper-z**, where the
+launcher has them). He is drawn in the picture's own pixels, so he is pixel
+art at the game's size, with the switch's name under him. With Reduce
+Motion he is curled up at once and lies still, a z in each lane. *(2026-12-24: the picture's place is never empty, and the pad never
+jumps under a thumb.)*
+
 Picture off switched off, or the tab shown again, the picture is back at
 once: the page asks for a KEY (`'K'`, below) rather than wait for the next.
 A page left for another (Back, a link) closes its socket as it goes, so its
 place is free at once, and one that Back brings back from the browser's
 cache connects again. A browser that cannot unpack a frame (Safari before
 16.4) says it is too old, and opens no connection. The words are the
-handheld's language, and the page wears the handheld's theme (below).
+handheld's language. The page is light or dark by the friend's own phone
+(its dark mode, and it changes with it at once), on Beard's ground or Salt
+& Pepper's, and it wears the handheld's accent (below).
 
 **The parts.**
 
@@ -7245,7 +7382,14 @@ handheld's language, and the page wears the handheld's theme (below).
   beat or look at the share, some 20 wakeups a second for a game nobody
   joins, not a 2 ms loop: a handheld's battery. With a guest, the 2 ms loop.
 - **The page** (res/web/play): plain JavaScript, no framework and no build
-  step, as File Transfer's page.
+  step, as File Transfer's page. pad.js is where the pad's parts are and
+  which buttons a finger holds, points in and buttons out; play.js draws
+  what it says and sends the mask. The page's frame is two files of
+  its own, frame.css and frame.js (the tokens and faces, the bar with the
+  status and a switch, the PIN's gate, a state that takes the whole page, a
+  plain button, the words and the guards against a zoom), which name no
+  folder and need no inline style or script, so another page the handheld
+  serves to a friend's browser links the same two and looks like this one.
 - **The launcher** (src/p2.c, no SDL, every process and protocol action
   through `p2_ops` so tools/p2-check.c drives it on fakes): the row and the
   page, the start in order (any PLAYER2 answer still waiting read away
@@ -7386,13 +7530,19 @@ handheld's language, and the page wears the handheld's theme (below).
   bit and the pixels as they are, behind the same `p2c_*` functions. Not
   built yet.
 
-**The theme file.** The page wears the handheld's look, not the phone's:
-the launcher writes the theme it shows now (light or dark by the handheld,
-the accent, the background tones and the corners, 3.5) as one `:root` rule
-of play.css's custom properties into /tmp/zyperos-webtheme.css
-(src/webtheme.c), at the start and again on a change, and p2d serves it as
-`/play/theme.css`, read afresh at each request. With no file, the page
-keeps play.css's own tokens, light or dark by the browser.
+**The theme file.** The page is light or dark by the friend's own phone,
+and from the handheld it takes the accent and the corners (3.5), so a held
+key, a switch that is on and the status light are the color the handheld's
+own focus is *(my answer after the Pixel Pad lab, 2026-12-24: "the phone's
+own dark mode; the accent the same as the theme")*. The launcher writes the
+accent it shows now into /tmp/zyperos-webtheme.css (src/webtheme.c), at
+the start and again on a change: the accent, the text on it and the
+accent's ink for Beard's ground, the same three for Salt & Pepper's inside
+a `prefers-color-scheme: dark` block, each worked out by the launcher's own
+rule for an accent on a ground (src/look.c), and `--corner`. p2d serves it
+as `/play/theme.css`, read afresh at each request. With no file, the page
+keeps frame.css's own accent. The grounds and the text are the page's own
+tokens, never the handheld's tones.
 
 **Later** (the design's Plans 2 and 3): HTTPS, with a certificate of each
 Pixel's own under `play.zyperos.com`, asked for once and only when the owner
@@ -10064,9 +10214,7 @@ yet: their keys are portkeys'.
   a decimal comma; 2 s, MP4's hold-unlock, until changed), for this lock and
   MP4's, its footer "How long to hold SELECT+START.". A game's Controls tab
   does not show them. *(The test of 1.1.1-test.3: a 0.5 s choice added.)*
-- **The tutorial**'s MENU lesson says the screenshot as its note, "MENU+L1
-  takes a screenshot.", with the keys as Hotkeys has them, and the lock is
-  the lesson after Leave a Game, Lock the Screen (11.10), then Unlock the
+- **The tutorial** has the lock as the lesson after Leave a Game, Lock the Screen (11.10), then Unlock the
   Screen. While the tutorial runs the lock's chord is its own and locks a
   stand-in on the stage, never the handheld. Settings lights MENU alone: with the
   shoulders lit too it turned to show them and MENU's dots went out of
@@ -10092,6 +10240,29 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   a handheld with no MENU key and two sticks, R3 (first), L3 and Hold SELECT.
 - **The handheld's own key stays MENU** whatever the choice: it has no other
   use, and no choice leaves a player with no MENU.
+- **A unit without the key its profile prints** (an R36S clone with no FN)
+  is told by the tutorial, where its player answers Settings with another
+  button (11.10). Kept as `menubutton.nokey` in the device's database, it
+  makes every answer here that of a handheld that prints no MENU key: its own
+  key is no choice, and MENU is drawn and named as the button chosen, which
+  is always kept as its word, so portkeys and Diatom need not know. The key
+  pressed once, ever, says it is there after all: the fact goes, MENU is
+  drawn as the key again, and the button chosen stays the MENU Button beside
+  it.
+- **START and SELECT held ten seconds** make SELECT held the MENU Button, on
+  every screen, in a game and over a port (zyperos.com/board/298): the way
+  back to MENU where the key is not there or does nothing and the tutorial
+  is past. The two alone: another button with them, a game's soft reset,
+  starts the wait again. zyhome judges it, as it reads the pad through all
+  three (`tools/zychord.h`'s `zyrescue`), and tells the launcher over its
+  command socket (`menu-select`), which keeps it as a unit with no MENU key
+  (above), says "MENU Button", "Hold SELECT", as the row in Hotkeys does
+  (for **hold-long** on a screen, as the other pop-ups in a game) with the
+  **reward** sound, and tells the game (Diatom's `SETMENU`). Where SELECT
+  held is MENU already it changes nothing and says the same, so the hold
+  never ends in silence. Over a port,
+  with no launcher to hear it, the next one has it. The key pressed after
+  all is MENU again, and SELECT held stays beside it.
 - **R3 or L3** is MENU's alone, on every screen, in a game and over a
   program: MENU held while it is, its press as it is let go, MENU's chords
   under it (R3+L1 the screenshot, R3+L2 the lock, R3+VOL the backlight where
@@ -10116,8 +10287,8 @@ everywhere. Games never see it." (src/menubutton.h, `make check-menubutton`).
   aside, which a hand holds to play. The capture screen of the hotkeys reads
   SELECT as their holder, however long.
 - **MENU is drawn as the handheld's own key** wherever the launcher names
-  MENU, as that key opens it whatever the choice; on a handheld with none,
-  as the MENU Button: hints, the tutorial's lessons and its drawing (the key
+  MENU, as that key opens it whatever the choice; on a handheld with none, or a
+  unit without it, as the MENU Button: hints, the tutorial's lessons and its drawing (the key
   lit), the chords' rows ("R3+L1"), the words ("Press R3 for settings",
   "Hold SELECT for settings, anywhere."). The row's value is always the
   button chosen.

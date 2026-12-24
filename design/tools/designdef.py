@@ -20,7 +20,7 @@ Writes, from the tables in this file alone:
                                its generated:tokens marks, Beard and Salt &
                                Pepper by the browser's prefers-color-scheme;
                                --check also holds the page's text pairs
-  res/web/play/play.css        the same block, for NES player 2's play page,
+  res/web/play/frame.css       the same block, for NES player 2's play page,
                                held to the same pairs
   portal/public/board/board.css  the same block, for the ZyperOS Board on
                                zyperos.com
@@ -496,6 +496,7 @@ MOTION = [
     ("hold-away",   600,  "-",     "Zyper away after he flew off, before he may come back"),
     ("zyper-return", 1000, "out",  "Zyper flying back in from the other side; his cape then folds away in exit"),
     ("tour-reward", 1100, "-",     "a tutorial step's reward, before the next"),
+    ("tour-told",   2600, "-",     "the tutorial's Settings, landed with another button than MENU's key: what that button does from now on, before the next step"),
     ("tour-pulse",  440,  "-",     "the right glyph's two pulses after a press of the wrong button"),
     ("hold-unlock", 2000, "-",     "MP4's lock: SELECT and START held together this long unlock it"),
     ("hold-power",  1000, "-",     "POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld"),
@@ -686,7 +687,7 @@ def contrast_failures():
 # The pages that wear the tokens: Wi-Fi File Transfer's, and NES player 2's
 # play page in its clothes. The panel lift is for the File Transfer page's
 # panel (fill_css), the play page's too-old panel being as wide.
-PAGE_CSS = ("res/web/app.css", "res/web/play/play.css")
+PAGE_CSS = ("res/web/app.css", "res/web/play/frame.css")
 # The ZyperOS Board's page (portal/): the same block, its own colour pairs
 BOARD_CSS = "portal/public/board/board.css"
 
