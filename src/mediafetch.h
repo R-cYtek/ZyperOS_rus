@@ -128,7 +128,9 @@ bool mf_before_path(const char *roms, const char *folder, const char *stem,
 /* Use as Cover and Put Back on the card, which mf_use and mf_put_back are
  * for the page's game: `from` copied in as <stem>.png, the cover there was
  * to .before, the records with them (src/mediafile.c). A cover in .before that
- * may be nowhere else stays there while the one replaced can be had again. */
+ * may be nowhere else stays there while the one replaced can be had again; one
+ * that has no place left and may be the player's own is kept as
+ * <stem>.png.kept. False with nothing lost, on a full card too. */
 bool mf_file_use(const char *roms, const char *folder, const char *stem, const char *from,
                  const art_source *as, char *dest, int destn);
 bool mf_file_put_back(const char *roms, const char *folder, const char *stem);

@@ -942,10 +942,10 @@ bool db_begin_kept(db *d)
 	return false;
 }
 
-bool db_commit_kept(db *d)
+bool db_commit_kept(db *d, bool ok)
 {
-	const bool ok = db_commit(d);
-
+	ok = ok && db_commit(d);
+	if (d && !ok) run(d, "ROLLBACK;");
 	if (d) run(d, "PRAGMA synchronous=NORMAL;");
 	return ok;
 }

@@ -8,6 +8,7 @@
 #include "card2io.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -95,6 +96,22 @@ static void keep_folder_of(const char *path)
 static const char *const BETWEEN[] = { ".png.swap", ".png.swap2" };
 #define BETWEENS (int)(sizeof BETWEEN / sizeof BETWEEN[0])
 
+/* And the names of one that would go for good and may be the player's own */
+static const char *const KEPT[] = { ".png.kept", ".png.kept2" };
+#define KEPTS (int)(sizeof KEPT / sizeof KEPT[0])
+
+/* The first of `names` that no file has */
+static bool free_name(const char *roms, const char *folder, const char *stem, const char *const *names, int n,
+                      char *out, int outn)
+{
+	struct stat st;
+
+	for (int i = 0; i < n; i++)
+		if (mf_media_path(roms, folder, stem, names[i], out, outn) && card2io_stat(out, &st) != 0 && errno == ENOENT)
+			return true;
+	return false;
+}
+
 /* A record that says a size, and not this one's */
 static bool astray(const art_source *as, long long size)
 {
@@ -167,14 +184,21 @@ void mf_file_settle(const char *roms, const char *folder, const char *stem)
  * does the new one get its name. Between them the record is of a size that the
  * cover on the shelf has not, which makes that one the player's own. Where the
  * cover on the shelf goes for good, as one that can be had again, the record
- * has its size too, so it is not taken for the player's either. */
+ * has its size too, so it is not taken for the player's either.
+ *
+ * ONE OF THREE HAS NO PLACE: the cover on the shelf, or Before's. It goes for
+ * good where its record is of that very file, as its source has it still. One
+ * with no record is the player's own, and one whose record is from before they
+ * had sizes may be, put there by hand over the source's: that is kept beside
+ * the two, and with no name left for it nothing changes. */
 bool mf_file_use(const char *roms, const char *folder, const char *stem, const char *from,
                  const art_source *as, char *dest, int destn)
 {
-	char pick[MF_FILE_PATH], before[MF_FILE_PATH];
+	char pick[MF_FILE_PATH], before[MF_FILE_PATH], kept[MF_FILE_PATH];
 	art_source rec = { .src = AS_NONE }, now, was;
-	long long there;
-	bool moved;
+	long long there, old;
+	const char *gone;
+	bool moved, sure;
 
 	if (!from || !mf_media_path(roms, folder, stem, ".png", dest, destn) ||
 	    !mf_media_path(roms, folder, stem, ".png.pick", pick, sizeof pick) ||
@@ -187,30 +211,40 @@ bool mf_file_use(const char *roms, const char *folder, const char *stem, const c
 	artsrc_get(folder, stem, &now);
 	artsrc_get_before(folder, stem, &was);
 	there = size_of(dest);
-	moved = there > 0;
-	/* One of the two goes for good when .before has one: the shelf's, where it
-	 * is the surer one to be had again. The player's own is in .before after
-	 * the first pick, and the second would put the first over it. */
-	if (moved && size_of(before) > 0 && again(&now, there) > again(&was, size_of(before))) moved = false;
+	old = size_of(before);
+	/* The one that is the surer to be had again goes. The player's own is in
+	 * .before after the first pick, and the second would put the first over
+	 * it. */
+	moved = there > 0 && (!old || again(&now, there) <= again(&was, old));
+	gone = moved ? (old ? before : NULL) : there ? dest : NULL;
+	sure = !gone || (moved ? again(&was, old) : again(&now, there)) == 2;
+	if (!sure && !free_name(roms, folder, stem, KEPT, KEPTS, kept, sizeof kept)) goto no;
 	if (as) {
 		rec = *as;
 		rec.size = size_of(pick);
-		rec.small = moved ? 0 : there;
+		rec.small = moved || !sure ? 0 : there;
 	}
 	/* The records go as the files will: the shelf's to Before's */
 	if (!artsrc_records(folder, stem, &rec, moved ? &now : &was)) goto no;
+	if (!sure) {
+		if (card2io_rename(gone, kept) != 0) goto no;
+		keep_folder_of(kept);
+	}
 	if (moved) {
-		if (card2io_rename(dest, before) != 0) goto no;
+		if (card2io_rename(dest, before) != 0) goto unkeep;
 		keep_folder_of(before);
 	}
 	if (card2io_rename(pick, dest) != 0) {
-		if (moved) card2io_rename(before, dest);
-		goto no;
+		if (moved && card2io_rename(before, dest) != 0) goto as_is;
+		goto unkeep;
 	}
 	pthread_mutex_unlock(&g_files);
 	return true;
+unkeep:
+	if (!sure) card2io_rename(kept, gone);
 no:
 	artsrc_records(folder, stem, &now, &was);
+as_is:                                 /* a card that takes nothing back: the records are of what is there */
 	pthread_mutex_unlock(&g_files);
 	card2io_unlink(pick);
 	return false;
@@ -263,37 +297,42 @@ bool mf_file_shrunk(const char *path, const char *tmp, const struct stat *was)
 	return ok;
 }
 
+/* The two change places, by the name `swap`; false as they were, but for a
+ * card that takes nothing back, which settle() puts right */
+static bool turn(const char *dest, const char *before, const char *swap)
+{
+	if (card2io_rename(dest, swap) != 0) return false;
+	if (card2io_rename(before, dest) == 0) {
+		if (card2io_rename(swap, before) == 0) return true;
+		if (card2io_rename(dest, before) != 0) return false;
+	}
+	card2io_rename(swap, dest);
+	return false;
+}
+
 static bool put_back(const char *roms, const char *folder, const char *stem)
 {
 	char dest[MF_FILE_PATH], before[MF_FILE_PATH], swap[MF_FILE_PATH];
 	art_source now, was;
-	struct stat st;
-	int i;
+	bool two;
 
 	settle(roms, folder, stem);
 	artsrc_get(folder, stem, &now);
 	artsrc_get_before(folder, stem, &was);
 	if (!mf_media_path(roms, folder, stem, ".png", dest, sizeof dest) ||
-	    !mf_before_path(roms, folder, stem, before, sizeof before))
+	    !mf_before_path(roms, folder, stem, before, sizeof before) || !size_of(before))
 		return false;
-	if (card2io_stat(before, &st) != 0) return false;
-	if (card2io_stat(dest, &st) == 0) {
-		/* Never over a cover that has a name between already */
-		for (i = 0; i < BETWEENS; i++)
-			if (mf_media_path(roms, folder, stem, BETWEEN[i], swap, sizeof swap) && !size_of(swap)) break;
-		if (i == BETWEENS) return false;
-		if (card2io_rename(dest, swap) != 0) return false;
-		if (card2io_rename(before, dest) != 0) { card2io_rename(swap, dest); return false; }
-		/* It has the name between then, and settle() ends it */
-		if (card2io_rename(swap, before) != 0) return true;
-	} else if (card2io_rename(before, dest) != 0) {
-		return false;
-	}
+	two = size_of(dest) > 0;
+	/* Never over a cover that has a name between already */
+	if (two && !free_name(roms, folder, stem, BETWEEN, BETWEENS, swap, sizeof swap)) return false;
+	if (two ? !turn(dest, before, swap) : card2io_rename(before, dest) != 0) return false;
 	keep_folder_of(before);
 	keep_folder_of(dest);
 	/* After a power cut before this one, settle() puts them right */
-	artsrc_records(folder, stem, &was, &now);
-	return true;
+	if (artsrc_records(folder, stem, &was, &now)) return true;
+	if (two) turn(dest, before, swap);
+	else card2io_rename(dest, before);
+	return false;
 }
 
 bool mf_file_put_back(const char *roms, const char *folder, const char *stem)

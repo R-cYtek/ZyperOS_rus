@@ -25,7 +25,8 @@
  * And a cover of the player's own, which no source has: Before still after a
  * second and a third pick; with the power gone at each step of a change; and
  * where a version before this one left it, with the name Put Back gives a
- * cover between the two. A change beside another thread's transaction on the
+ * cover between the two. On a card that takes no more at any of those steps
+ * the change is said not to have worked, and none is lost. A change beside another thread's transaction on the
  * library works, and leaves that one open.
  *
  * Links src/mediafile.c (by tools/media-cut.c), src/artsrc.c and src/db.c, and not SDL or the
@@ -153,7 +154,7 @@ static void use_and_put_back(void)
 #define REAL "the real cover, nowhere else"
 
 /* The covers of one game, as files: NULL for one that is not there */
-typedef struct { char roms[600], dest[1600], before[1600], swap[1600], swap2[1600]; } covers;
+typedef struct { char roms[600], dest[1600], before[1600], swap[1600], swap2[1600], kept[1600], kept2[1600]; } covers;
 
 static void lay(covers *c, const char *stem, const char *dest, const char *before, const char *swap)
 {
@@ -169,7 +170,11 @@ static void lay(covers *c, const char *stem, const char *dest, const char *befor
 	if (dest) put(c->dest, dest); else unlink(c->dest);
 	if (before) put(c->before, before); else unlink(c->before);
 	if (swap) put(c->swap, swap); else unlink(c->swap);
+	mf_media_path(c->roms, "SNES", stem, ".png.kept", c->kept, sizeof c->kept);
+	mf_media_path(c->roms, "SNES", stem, ".png.kept2", c->kept2, sizeof c->kept2);
 	unlink(c->swap2);
+	unlink(c->kept);
+	unlink(c->kept2);
 	artsrc_forget("SNES", stem);
 }
 
@@ -219,13 +224,33 @@ static void players_own(void)
 	CHECK(pick(&c, "Own", "us-box", &us) && holds(c.before, REAL), "one put there by hand goes to Before, over the source's");
 	CHECK(pick(&c, "Own", "a fan's cover", &fan) && holds(c.before, REAL), "and stays there");
 
-	/* Records of a version before this one say no size */
+	CHECK(stat(c.kept, &was) != 0, "and what a source has is not kept twice");
+
+	/* Records of a version before this one say no size: the source's, or the
+	 * player's own put there by hand over it. None of the three is lost. */
 	lay(&c, "Own", "us-box", REAL, NULL);
 	artsrc_set("SNES", "Own", &us);
-	CHECK(pick(&c, "Own", "the jp-box", &jp) && holds(c.before, REAL), "tried in the version before: Before still");
+	CHECK(pick(&c, "Own", "the jp-box", &jp) && holds(c.before, REAL) && holds(c.kept, "us-box"),
+	      "tried in the version before: Before still, the one on the shelf kept");
+	CHECK(pick(&c, "Own", "a fan's cover", &fan) && holds(c.before, REAL) && stat(c.kept2, &was) != 0, "and the next as ever");
+	lay(&c, "Own", "put by hand over the us-box", REAL, NULL);
+	artsrc_set("SNES", "Own", &us);
+	CHECK(pick(&c, "Own", "the jp-box", &jp) && holds(c.before, REAL) && holds(c.kept, "put by hand over the us-box"),
+	      "one put there by hand in the version before: both kept");
 	lay(&c, "Own", "us-box", "the jp-box", NULL);
 	artsrc_records("SNES", "Own", &us, &jp);
-	CHECK(pick(&c, "Own", "a fan's cover", &fan) && holds(c.before, "us-box"), "two of the sources': the one it takes the place of is Before");
+	CHECK(pick(&c, "Own", "a fan's cover", &fan) && holds(c.before, "us-box") && holds(c.kept, "the jp-box"),
+	      "two of the sources': the one it takes the place of is Before");
+
+	/* Two of the player's own have one Before to share, and four have no place */
+	lay(&c, "Own", "a second of the player's own", REAL, NULL);
+	CHECK(pick(&c, "Own", "us-box", &us) && holds(c.before, "a second of the player's own") && holds(c.kept, REAL), "two of the player's own: both kept");
+	put(c.dest, "a third of them");
+	CHECK(pick(&c, "Own", "us-box", &us) && holds(c.before, "a third of them") && holds(c.kept2, "a second of the player's own") && holds(c.kept, REAL),
+	      "and three");
+	put(c.dest, "a fourth");
+	CHECK(!pick(&c, "Own", "us-box", &us) && holds(c.dest, "a fourth") && holds(c.before, "a third of them") && holds(c.kept, REAL),
+	      "with no name left nothing changes");
 }
 
 /* What a version before this one left when the power went as Put Back turned
@@ -281,7 +306,8 @@ static void left_between(void)
 
 /* ---- the power ----------------------------------------------------------- */
 
-extern int media_cut;                 /* tools/media-cut.c */
+extern int media_cut, media_full, media_refused;      /* tools/media-cut.c */
+extern bool media_full_once;
 static const char *g_me;
 static const art_source ONE = { .src = AS_SS, .kind = AK_BOX, .region = "us" }, TWO = { .src = AS_LR, .kind = AK_BOX, .by = "Game (Japan)" };
 
@@ -386,6 +412,53 @@ static void records_first(void)
 	artsrc_records("SNES", "Cut", &was, &now);
 	CHECK(change("two", 0) == 0 && holds(before, REAL), "Put Back's records with no file moved: the real cover stays Before");
 	CHECK(change("back", 0) == 0 && holds(dest, REAL), "and Put Back gives it");
+}
+
+/* A card that takes no more, from each step of each change on or for that step
+ * alone: said, nothing lost, and all as it should be when it takes more */
+static void full_card(void)
+{
+	static const char *const WHAT[] = { "a first pick", "a second", "Put Back", "a pick over one kept", "Put Back with none on the shelf" };
+	const art_source us = { .src = AS_SS, .kind = AK_BOX, .region = "us" }, bad = { .src = AS_LR, .kind = AK_BOX, .by = "a|b" };
+	art_source got;
+	covers c;
+	char from[700], dest[1600];
+
+	printf("a card that takes no more:\n");
+	snprintf(from, sizeof from, "%s/offer.img", root);
+	for (int w = 0; w < 5; w++) {
+		for (int once = 0; once < 2; once++) {
+			for (int at = 1; ; at++) {
+				bool ok;
+
+				lay(&c, "Full", w == 3 ? "from the version before" : w == 4 ? NULL : REAL, w == 3 || w == 4 ? REAL : NULL, NULL);
+				if (w == 1 || w == 2) CHECK(pick(&c, "Full", "tried first", &ONE), "%s: one tried before it", WHAT[w]);
+				if (w == 3) artsrc_set("SNES", "Full", &ONE);
+				put(from, "the new one");
+				media_refused = 0;
+				media_full_once = once;
+				media_full = at;
+				ok = w == 2 || w == 4 ? mf_file_put_back(c.roms, "SNES", "Full") : mf_file_use(c.roms, "SNES", "Full", from, &TWO, dest, sizeof dest);
+				media_full = 0;
+				CHECK(ok == !media_refused, "%s, full at %d%s: %s", WHAT[w], at, once ? " alone" : "", ok ? "it says it worked" : "it says it did not");
+				mf_file_settle(c.roms, "SNES", "Full");
+				CHECK(holds(c.dest, REAL) || holds(c.before, REAL), "%s, full at %d%s: the real cover is there", WHAT[w], at, once ? " alone" : "");
+				CHECK(w != 3 || holds(c.dest, "from the version before") || holds(c.kept, "from the version before"), "%s, full at %d: the other too", WHAT[w], at);
+				CHECK(pick(&c, "Full", "and one more", &us) && (holds(c.before, REAL) || holds(c.kept, REAL)), "%s, full at %d: then one is picked", WHAT[w], at);
+				if (!media_refused) {
+					CHECK(at > 2, "%s: it was full in it", WHAT[w]);
+					break;
+				}
+			}
+		}
+	}
+
+	/* Of two records, both or none */
+	lay(&c, "Full", REAL, NULL, NULL);
+	artsrc_records("SNES", "Full", &ONE, &TWO);
+	CHECK(!artsrc_records("SNES", "Full", &us, &bad) && !artsrc_records("SNES", "Full", &TWO, &bad), "a record that cannot be written");
+	CHECK(artsrc_get("SNES", "Full", &got) && artsrc_same(&got, &ONE) && artsrc_get_before("SNES", "Full", &got) && artsrc_same(&got, &TWO),
+	      "leaves both as they were");
 }
 
 /* Another thread's transaction on the library, as a gamelist's import has */
@@ -669,6 +742,7 @@ int main(int argc, char **argv)
 	left_between();
 	power_cuts();
 	records_first();
+	full_card();
 	beside_another();
 	lengths();
 	crafted_files();

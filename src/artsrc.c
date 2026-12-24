@@ -62,7 +62,10 @@ bool artsrc_parse(const char *v, art_source *out)
 	if (!v || !out) return false;
 	memset(out, 0, sizeof *out);
 	out->src = AS_NONE;
-	/* Four parts, or five with the file's size: anything else is not a record */
+	/* Four parts, or five with the file's size: anything else is not a record.
+	 * 1.1.2 and before read four alone, so after a Roll Back to one a record
+	 * with a size is none there: the page then names no source, and names it
+	 * again when this version is back. */
 	{
 		const char *q;
 		int bars = 0;
@@ -147,7 +150,7 @@ bool artsrc_records(const char *folder, const char *name, const art_source *shel
 	one = db_begin_kept(db_lib());
 	ok = put("artsrc", folder, name, shelf);
 	ok = put("artbefore", folder, name, before) && ok;
-	if (one) ok = db_commit_kept(db_lib()) && ok;
+	if (one) ok = db_commit_kept(db_lib(), ok);
 	return ok;
 }
 

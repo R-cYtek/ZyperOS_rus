@@ -588,6 +588,14 @@ static void media_snap(media_view *v)
 	snapv_update(v->a->r);
 }
 
+/* The card did not take it: said, and the page is what is on the card */
+static void media_unchanged(media_view *v)
+{
+	uisound_play(DS_SOUND_DENY);
+	media_read_card(v);
+	result_message(v->a, T(S_MEDIA_ROW), T(S_MEDIA_UNCHANGED));
+}
+
 /* A on a tile: look closer; on Before, put it back; in the big look, use */
 static void media_pick(media_view *v)
 {
@@ -599,7 +607,7 @@ static void media_pick(media_view *v)
 	c = media_cand(v, v->focus);
 	if (c < 0) {
 		/* Put Back: the cover there was, and the one there is to Before */
-		if (!mf_put_back()) { uisound_play(DS_SOUND_DENY); return; }
+		if (!mf_put_back()) { media_unchanged(v); return; }
 		uisound_play(DS_SOUND_ACCEPT);
 		v->changed = true;
 		v->big = false;
@@ -616,10 +624,8 @@ static void media_pick(media_view *v)
 		result_message(v->a, T(S_MEDIA_ROW), T(S_MEDIA_FAILED));
 		return;
 	}
-	if (st->c[c].full_st != MFT_HAVE || !mf_use(c, dest, sizeof dest)) {
-		uisound_play(DS_SOUND_DENY);
-		return;
-	}
+	if (st->c[c].full_st != MFT_HAVE) { uisound_play(DS_SOUND_DENY); return; }
+	if (!mf_use(c, dest, sizeof dest)) { media_unchanged(v); return; }
 	uisound_play(DS_SOUND_ACCEPT);
 	art_shrink(dest);
 	v->changed = true;
