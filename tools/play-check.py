@@ -692,13 +692,19 @@ def dpad_leans(tab, rig, fixture, say):
 
     def one(name, at, want):
         def block():
+            # Each step's picture is taken in the page, in the same turn
+            # that sees the step: a step lasts 55 ms, less than a question
+            # from here and its answer
+            tab.js("window.__lean = {}; window.__leanw = setInterval(() => { const s = lean.step; "
+                   "if (s && !window.__lean[s]) window.__lean[s] = " + DPAD_SUM + "; }, 4); true")
             tab.touch('touchStart', {0: at})
             out = [(wait_for(lambda: rig.pad == want, PAD_WAIT), f'{name} held: {rig.pad:#06x}')]
-            seen = {}
+            ok = tab.until('window.__lean[1] && window.__lean[2]', 5)
+            tab.js('clearInterval(window.__leanw); true')
+            got = tab.js('window.__lean')
+            seen = {1: got.get('1', 0), 2: got.get('2', 0)}
             for step in (1, 2):
-                ok = tab.until(f'lean.step === {step}', 5)
-                seen[step] = tab.js(f'lean.step === {step} ? {DPAD_SUM} : 0')
-                out.append((ok and seen[step] != 0, f'{name}: the lean reached step {step}'))
+                out.append((bool(ok) and seen[step] != 0, f'{name}: the lean reached step {step}'))
             # all the way and still held: it stays there
             time.sleep(0.3)
             full = tab.js(DPAD_SUM)
