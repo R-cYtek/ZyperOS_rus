@@ -43,7 +43,7 @@ Nothing of the player's is anywhere else. A card that is formatted has lost all 
 2. **The first start makes the games drive,** copies the `ZyperOS` folder onto it and makes the empty folders. It takes about a minute, and the screen shows the progress.
 3. **The player adds games:** with the card in a computer, over File Transfer, or over Flash Drive.
 4. **Playing writes** `Saves/` and `.userdata/`.
-5. **An update of the folder replaces `ZyperOS/`** and leaves every other folder alone. `.userdata/` holds the settings, so they stay.
+5. **An update of the folder** replaces `ZyperOS/` and leaves every other folder alone. `.userdata/` holds the settings, so they stay.
 6. **A system update writes the slot that is not running,** then changes `bootstate.txt` so that the next start tries it.
 
 [From power-on to the home](start.md) follows the card through a start. [The parts](parts.md) says which folder of the repository each part is made from.
