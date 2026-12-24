@@ -1315,6 +1315,15 @@
   "other": "fusiones"
  },
  "Merges on each of the last 5 days": "Fusiones en cada uno de los últimos 5 días",
+ "trains run": {
+  "one": "tren en marcha",
+  "other": "trenes en marcha"
+ },
+ "trains wait": {
+  "one": "tren espera",
+  "other": "trenes esperan"
+ },
+ "Pull requests not known, {age}": "Pull requests desconocidos, {age}",
  "merges today": {
   "one": "fusión hoy",
   "other": "fusiones hoy"

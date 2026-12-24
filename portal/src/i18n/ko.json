@@ -1281,6 +1281,13 @@
   "other": "건 병합"
  },
  "Merges on each of the last 5 days": "최근 5일의 일별 병합 수",
+ "trains run": {
+  "other": "개 트레인 실행 중"
+ },
+ "trains wait": {
+  "other": "개 트레인 대기"
+ },
+ "Pull requests not known, {age}": "풀 리퀘스트를 알 수 없음, {age}",
  "merges today": {
   "other": "건 오늘 병합"
  },

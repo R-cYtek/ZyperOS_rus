@@ -151,6 +151,14 @@
   "one": "pull request in a train",
   "other": "pull requests in trains"
  },
+ "trains run": {
+  "one": "train runs",
+  "other": "trains run"
+ },
+ "trains wait": {
+  "one": "train waits",
+  "other": "trains wait"
+ },
  "merges today": {
   "one": "merge today",
   "other": "merges today"

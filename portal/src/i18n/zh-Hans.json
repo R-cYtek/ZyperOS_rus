@@ -1281,6 +1281,13 @@
   "other": "次合并"
  },
  "Merges on each of the last 5 days": "最近 5 天每天的合并数",
+ "trains run": {
+  "other": "趟列车在运行"
+ },
+ "trains wait": {
+  "other": "趟列车在等"
+ },
+ "Pull requests not known, {age}": "拉取请求未知，{age}",
  "merges today": {
   "other": "次今日合并"
  },

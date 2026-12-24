@@ -1315,6 +1315,15 @@
   "other": "mesclagens"
  },
  "Merges on each of the last 5 days": "Mesclagens em cada um dos últimos 5 dias",
+ "trains run": {
+  "one": "trem em andamento",
+  "other": "trens em andamento"
+ },
+ "trains wait": {
+  "one": "trem espera",
+  "other": "trens esperam"
+ },
+ "Pull requests not known, {age}": "Pull requests desconhecidos, {age}",
  "merges today": {
   "one": "mesclagem hoje",
   "other": "mesclagens hoje"

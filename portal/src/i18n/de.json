@@ -1315,6 +1315,15 @@
   "other": "Merges"
  },
  "Merges on each of the last 5 days": "Merges der letzten 5 Tage",
+ "trains run": {
+  "one": "Zug fährt",
+  "other": "Züge fahren"
+ },
+ "trains wait": {
+  "one": "Zug wartet",
+  "other": "Züge warten"
+ },
+ "Pull requests not known, {age}": "Pull Requests nicht bekannt, {age}",
  "merges today": {
   "one": "Merge heute",
   "other": "Merges heute"

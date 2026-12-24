@@ -342,6 +342,15 @@ describe("the line", () => {
     expect(st(running, "train")).toMatchObject({ n: 1, lamp: "ok", lvl: 0 });
     expect(st(running, "work").f.train).toBe(1);
   });
+  it("Merge train: counts the trains when none says its pull requests, never 0 while one runs", () => {
+    const rail = (running, waiting) => st(snap({ machines: [machine({ lanes: [{ name: "Merge trains", kind: "train",
+      running: running.map(prs => job({ what: "Train a", since: T - 5 * MIN, prs })), waiting: waiting.map(prs => job({ what: "Train b", since: T - 5 * MIN, prs })) }] })] }), "train");
+    expect(rail([[]], [[]])).toMatchObject({ n: 1, f: { byTrain: "run", trains: 2 } });
+    expect(rail([], [[], []])).toMatchObject({ n: 2, f: { byTrain: "wait" } });
+    // One that says them is enough for their count, and no train at all is 0
+    expect(rail([[]], [[1009, 1005]])).toMatchObject({ n: 2, f: { byTrain: "" } });
+    expect(rail([], [])).toMatchObject({ n: 0, f: { byTrain: "" } });
+  });
   it("main: amber once, when more than half of the open pull requests have red checks", () => {
     const red = n => snap({ gh: ghRead({ open: Array.from({ length: 10 }, (_, i) => openPr(i + 1, { ci: i < n ? "red" : "green" })) }) });
     expect(st(red(5), "main").lamp).toBe("ok");
@@ -523,6 +532,15 @@ describe("the page", () => {
     expect(t).toContain("Pull request #900 merged");
     // Its owner may remove it
     expect(t).toMatch(/action="\/board\/control-room\/machines\/\d+\/remove"/);
+  });
+  it("says that a train runs when nobody knows its pull requests", async () => {
+    const [c, id] = await maint();
+    const { token } = await newMachine(env, id, "Mac");
+    await send(token, { lanes: [{ name: "Merge trains", kind: "train", running: [{ what: "Train a", who: "gate", since: Date.now() - 9 * MIN, prs: [] }], waiting: [] }] });
+    const t = await (await call("/board/control-room?open=train", { cookie: c })).text();
+    expect(t).toMatch(/<span class="nm">Merge train<\/span>.*?<b>1<\/b><span class="u">train runs<\/span>/s);
+    expect(t).toContain("Pull requests not known, 9 min");
+    expect(t).not.toContain("0 pull requests");
   });
   it("still shows when GitHub does not answer, and says how old its read is", async () => {
     const [c] = await maint();

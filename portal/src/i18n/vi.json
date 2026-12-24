@@ -1281,6 +1281,13 @@
   "other": "lượt gộp"
  },
  "Merges on each of the last 5 days": "Lượt gộp trong 5 ngày qua",
+ "trains run": {
+  "other": "chuyến tàu đang chạy"
+ },
+ "trains wait": {
+  "other": "chuyến tàu đang chờ"
+ },
+ "Pull requests not known, {age}": "Không rõ pull request nào, {age}",
  "merges today": {
   "other": "lượt gộp hôm nay"
  },

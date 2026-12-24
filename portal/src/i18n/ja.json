@@ -1281,6 +1281,13 @@
   "other": "件のマージ"
  },
  "Merges on each of the last 5 days": "直近 5 日の日ごとのマージ数",
+ "trains run": {
+  "other": "件のトレインが走行中"
+ },
+ "trains wait": {
+  "other": "件のトレインが待機"
+ },
+ "Pull requests not known, {age}": "プルリクエスト不明、{age}",
  "merges today": {
   "other": "件のマージ（今日）"
  },

@@ -166,6 +166,9 @@ export function line(snap, zone = "UTC") {
   const busy = running.reduce((a, r) => a + (r.slots || 1), 0), slotsTotal = build.reduce((a, l) => a + (l.slots || 0), 0);
   const trains = rails.flatMap(l => [...l.running.map(r => ({ ...r, state: "running" })), ...l.waiting.map(r => ({ ...r, state: "waiting" }))]);
   const trainPrs = new Set(trains.flatMap(r => r.prs || []));
+  // With no pull request known in any train, the station counts the trains: those that run, else those that wait
+  const railsRun = trains.filter(r => r.state === "running").length;
+  const byTrain = trains.length && !trainPrs.size ? (railsRun ? "run" : "wait") : "";
   const oldJob = oldest(waiting, "since"), oldTrain = oldest(trains.filter(r => r.state === "waiting"), "since");
   const gates = live.flatMap(m => m.state.gates || []).sort((a, b) => a.at - b.at).slice(-14);
   let failRun = 0;
@@ -234,8 +237,8 @@ export function line(snap, zone = "UTC") {
         noItem: prs.filter(p => !snap.linked.has(p.n)).length, oldest: oldest(prs, "created") } } : { n: null, lamp: "off", f: {} },
     slots: build.length ? { n: waitN, lamp: waitN >= ALARM.queue ? "bad" : waitN >= ALARM.queueWarn ? "warn" : "ok",
       f: { busy, total: slotsTotal, oldJob, all: waiting.filter(j => j.slots > 1).length, late: waiting.filter(j => (t - j.since) / MIN >= 120).length, noname: waiting.filter(j => !j.who && !j.folder).length, disk } } : { n: null, lamp: "off", f: {} },
-    train: rails.length ? { n: trainPrs.size, lamp: mins > ALARM.trainMin || failRun >= ALARM.gates ? "bad" : "ok", lvl: mins / SPEC.train.limit,
-      f: { trains: trains.length, held: oldTrain, failRun, pass: gates.filter(g => g.ok).length, gates: gates.length, flaky: flaky[0] || null,
+    train: rails.length ? { n: byTrain ? railsRun || trains.length : trainPrs.size, lamp: mins > ALARM.trainMin || failRun >= ALARM.gates ? "bad" : "ok", lvl: mins / SPEC.train.limit,
+      f: { trains: trains.length, byTrain, held: oldTrain, failRun, pass: gates.filter(g => g.ok).length, gates: gates.length, flaky: flaky[0] || null,
         list: trains.map(r => ({ what: r.what, prs: (r.prs || []).length, since: r.since, state: r.state })) } } : { n: null, lamp: "off", f: {} },
     main: gh ? { n: mergesNow, lamp: red * 2 > prs.length ? "warn" : "ok",
       f: { avg: avg3(merges), trend: merges.slice(-5).map(d => d.n), red, open: prs.length, cycleH, running: gh.runs ? gh.runs.running : null } } : { n: null, lamp: "off", f: {} },

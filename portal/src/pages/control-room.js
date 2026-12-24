@@ -44,6 +44,8 @@ const NAME = { reports: tk("Reports"), triage: tk("Triage"), backlog: tk("Backlo
 // The words beside a station's number, by that number
 const UNIT = { reports: tk("posts today"), triage: tk("posts wait"), backlog: tk("accepted, nobody on them"), work: tk("items in progress"), prs: tk("open pull requests"),
   slots: tk("jobs wait"), train: tk("pull requests in trains"), main: tk("merges today"), tests: tk("test cards out"), testers: tk("answers awaited") };
+// The Merge train's when no train says its pull requests: its number is then of trains
+const TRAINS = { run: tk("trains run"), wait: tk("trains wait") };
 // Each station's mark (design/pixel/stations): one color with a shaded tone,
 // in the text's color. Color on this page is for state: the lamp, the level
 // and the card's edge. 2 px a cell on a card, 3 in the open station
@@ -135,7 +137,7 @@ function sayOf(s, room) {
   }
   return "";
 }
-const unitOf = s => (s.id === "release" ? (s.n ? tr("{a} of {b} merged", { a: s.f.done, b: s.f.total }) : "") : tr(UNIT[s.id], { n: s.n ?? 0 }));
+const unitOf = s => (s.id === "release" ? (s.n ? tr("{a} of {b} merged", { a: s.f.done, b: s.f.total }) : "") : tr((s.id === "train" && TRAINS[s.f.byTrain]) || UNIT[s.id], { n: s.n ?? 0 }));
 const ageOr = (at, t) => (at ? span(t - at) : null);
 // [label, value]: a value of null shows as "No number yet"
 function readouts(s, room) {
@@ -154,7 +156,7 @@ function readouts(s, room) {
       [tr("The oldest is open for"), ageOr(f.oldest, t) || tr("None")]];
     case "slots": return [[tr("Busy slots"), pair(f.busy, f.total)], [tr("The oldest job waits"), ageOr(f.oldJob, t) || tr("None")], [tr("Jobs that want more than one slot"), f.all], [tr("Jobs that wait more than 2 hours"), f.late],
       [tr("Jobs with no name"), f.noname], [tr("Free disk"), f.disk == null ? null : tr("{n} GB", { n: f.disk })]];
-    case "train": return [...f.list.slice(0, 4).map(x => [x.what, tr("{n} pull requests, {age}", { n: x.prs, age: span(t - x.since) })]),
+    case "train": return [...f.list.slice(0, 4).map(x => [x.what, x.prs ? tr("{n} pull requests, {age}", { n: x.prs, age: span(t - x.since) }) : tr("Pull requests not known, {age}", { age: span(t - x.since) })]),
       [tr("Gates passed, of the last {n}", { n: f.gates }), f.gates ? f.pass : null], [tr("Gates failed in a row"), f.gates ? f.failRun : null],
       [tr("The check that fails most"), f.flaky ? tr("{check}, {n} times", { check: f.flaky.check.replace(/^check-/, ""), n: f.flaky.n }) : tr("None")]];
     case "main": return [[tr("Merges on each of the last 5 days"), f.trend.join(", ")], [tr("Pull requests with red checks"), pair(f.red, f.open)],
