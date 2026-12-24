@@ -31,7 +31,8 @@ gives them the player's own accent.
 The d-pad's held arms are sprites of their own, laid over the d-pad at rest,
 so a diagonal is two of them; and the d-pad leaning to a held side is drawn
 again on the cells for each of the eight directions, half way and all the
-way. Nothing is ever a picture turned. Python's
+way. B and A go down into their wells the same way, in the same two steps.
+Nothing is ever a picture turned. Python's
 standard library only.
 """
 import importlib.util
@@ -261,6 +262,17 @@ def round_key(c, ch, held=False):
     return g
 
 
+def pressed_key(ch, step):
+    """B or A going down into its well, as the d-pad leans: the key is the
+    accent, sunk, a cell smaller all round and a cell lower half way, two
+    and two all the way, its letter going down with it"""
+    g = grid(ROUND, ROUND)
+    mid, r = ROUND / 2 - 0.5, ROUND / 2 + 0.1 - step
+    lit(g, lambda x, y: 0 <= x < ROUND and 0 <= y < ROUND and math.hypot(x - mid, y - (mid + step)) <= r, HELD)
+    letter(g, BIG[ch], (ROUND - 10) // 2, (ROUND - 14) // 2 + 1 + step, HELD["ink"], 2)
+    return g
+
+
 def pill(c, word, held=False):
     r = PILL_H / 2
     def inside(x, y):
@@ -342,6 +354,9 @@ def files():
     for name, v in DIRS.items():
         out[f"glow-{name}"] = glow(v)
     out["a-held"], out["b-held"] = round_key(SETS["beard"], "A", True), round_key(SETS["beard"], "B", True)
+    for ch in "ab":
+        for step in (1, 2):
+            out[f"{ch}-press-{step}"] = pressed_key(ch.upper(), step)
     out["select-held"], out["start-held"] = pill(SETS["beard"], "SELECT", True), pill(SETS["beard"], "START", True)
     out["switch-off"], out["switch-on"], out["dot-off"], out["dot-on"] = switch(False), switch(True), dot(False), dot(True)
     for s, c in SETS.items():

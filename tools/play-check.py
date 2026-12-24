@@ -35,6 +35,10 @@ own: keydown, and Pointer Events of pointerType "touch". What it holds:
     rest, half way and all the way are three pictures on the pad's canvas,
     it stays leaned while held and is flat again after the lift; with
     Reduce Motion it stays flat with its arm lit
+  - keys_press: B and A go down into their wells in the same two steps:
+    at rest, half way and all the way are three pictures, a held key stays
+    down and comes up after the lift, and both go down under one thumb
+    between them
   - haptics: a press ticks once (navigator.vibrate, 15 ms), a roll onto
     another button and a d-pad corner once each; a lift, a held finger and
     a key do not
@@ -736,6 +740,50 @@ def dpad_leans(tab, rig, fixture, say):
     finally:
         tab.dt.call('Emulation.setEmulatedMedia', features=[{'name': 'prefers-reduced-motion', 'value': 'no-preference'}])
         tab.until(f'{DPAD_SUM} === {rest}', 5)
+
+
+def keys_press(tab, rig, fixture, say):
+    """B and A go down into their wells as the d-pad leans: lit at the
+    touch, then half way, then all the way, three pictures, and up again
+    after the lift; the two together when one thumb is between them"""
+    a, b = tab.center('#a'), tab.center('#b')
+    area = """(() => { const c = document.getElementById('art'), k = window.devicePixelRatio || 1;
+        const r = document.getElementById('%s').getBoundingClientRect();
+        const d = c.getContext('2d').getImageData(Math.round((r.left - 12) * k), Math.round((r.top - 12) * k),
+                                                  Math.round((r.width + 24) * k), Math.round((r.height + 24) * k)).data;
+        let s = 0; for (let i = 0; i < d.length; i += 4) s = (s * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7 + d[i + 3]) >>> 0;
+        return s; })()"""
+    rest = {k: tab.js(area % k) for k in ('a', 'b')}
+
+    def lift():
+        lifted(tab)
+        wait_for(lambda: rig.pad == 0, PAD_WAIT)
+
+    def one(name, at, want, keys):
+        def block():
+            watch = ' '.join(f"if (press.{k}.step && !window.__press['{k}' + press.{k}.step]) window.__press['{k}' + press.{k}.step] = {area % k};"
+                             for k in keys)
+            tab.js("window.__press = {}; window.__pressw = setInterval(() => { " + watch + " }, 4); true")
+            tab.touch('touchStart', {0: at})
+            out = [(wait_for(lambda: rig.pad == want, PAD_WAIT), f'{name} held: {rig.pad:#06x}')]
+            ok = tab.until(' && '.join(f"window.__press.{k}1 && window.__press.{k}2" for k in keys), 5)
+            tab.js('clearInterval(window.__pressw); true')
+            got = tab.js('window.__press')
+            for k in keys:
+                out.append((bool(ok) and len({rest[k], got.get(k + '1'), got.get(k + '2')}) == 3,
+                            f'{name}: {k.upper()} at rest, half way down and all the way down are three pictures'))
+            time.sleep(0.3)
+            out.append((all(tab.js(f'press.{k}.step') == 2 for k in keys), f'{name}: held, it stays down'))
+            tab.touch('touchEnd', {})
+            wait_for(lambda: rig.pad == 0, PAD_WAIT)
+            out.append((tab.until(' && '.join(f"press.{k}.step === 0 && {area % k} === {rest[k]}" for k in keys), 5),
+                        f'{name}: up again after the lift'))
+            return out
+        on_one_link(tab, block, rig, lift)
+
+    one('A', a[:2], A, ('a',))
+    one('B', b[:2], B, ('b',))
+    one('B and A with one thumb', ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), A | B, ('a', 'b'))
 
 
 def haptics(tab, rig, fixture, say):
@@ -1569,6 +1617,7 @@ def main():
             run('touch_to_pad', touch_to_pad, tab, rig, fixture, say)
             run('touch_areas', touch_areas, tab, rig, fixture, say)
             run('dpad_leans', dpad_leans, tab, rig, fixture, say)
+            run('keys_press', keys_press, tab, rig, fixture, say)
             run('haptics', haptics, tab, rig, fixture, say)
             run('status_and_buttons', status_and_buttons, tab, rig, fixture, say)
             run('picture_size', picture_size, tab, rig, fixture, say)

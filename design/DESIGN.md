@@ -7156,7 +7156,14 @@ at a phone's size; the d-pad is drawn again on the cells for it, each of the eig
 half way and all the way (a diagonal is the lean to one side and then the
 other, so no edge is torn), never a picture turned. It is flat with its arm
 lit at the touch itself, half way 55 ms on and all the way 55 ms after
-that, and it springs back the same way at the lift. Each direction lights
+that, and it springs back the same way at the lift *(approved as it is,
+its amount, its speed and its corner, 2026-12-24: "player 2 d pad is
+perfect")*. B and A have the same press, straight down *(my question the
+same day: "does the a/b button have the same dynamic vertically?")*: a
+held key is lit at the touch, a cell smaller all round and a cell lower
+55 ms on, two and two 55 ms after that, its letter going down with it and
+the well showing over it, and it comes up the same way; B and A under one
+thumb go down together. Each direction lights
 its arm or its two arms, and that side of the well fills with a dithered
 light of the accent, wider than the thumb over it, so the eye sees it at its edge while
 it looks at the game. The bar's switch and the status dot are that art

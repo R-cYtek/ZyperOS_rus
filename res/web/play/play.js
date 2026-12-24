@@ -220,7 +220,8 @@ const DPAD = P2PAD.DPAD, AB = P2PAD.AB;
  * the held side, as a real one tips on its pivot: the art has the leaned
  * d-pad for each of the eight directions, half way and all the way, and
  * the page plays them, out as the thumb comes down and back at the lift;
- * with Reduce Motion it stays flat. The buttons answer at the touch
+ * B and A go down into their wells in the same two steps. With Reduce
+ * Motion nothing moves. The buttons answer at the touch
  * (pad.js); this only draws. */
 const ART = window.P2ART || { pal: {}, s: {} };
 /* The bar's switch and dot are on a grid of their own: 2 CSS px a cell */
@@ -230,6 +231,9 @@ const BAR_CELL = 2;
  * 160 ms) */
 const LEAN_STEP_MS = 55;
 const lean = { dir: '', step: 0, timer: 0 };
+/* B and A go down into their wells in the same two steps, and come up the
+ * same way: each its own, so the two held together go down together */
+const press = { a: { step: 0, timer: 0 }, b: { step: 0, timer: 0 } };
 const still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 let L = null;                   /* where everything is now (pad.js's layout) */
@@ -410,8 +414,20 @@ function light() {
 		if (e.hidden) continue;
 		const id = e.id, held = (mask & 1 << e.dataset.bit) !== 0;
 		if (id === 'a' || id === 'b') {
+			/* Down a step at a time while it is held, up the same way after
+			 * the lift; lit and flat at the touch itself */
+			const p = press[id], bit = 1 << e.dataset.bit;
+			if (still.matches) p.step = 0;
+			if (p.step !== (held && !still.matches ? 2 : 0) && !p.timer) {
+				p.timer = setTimeout(() => {
+					p.timer = 0;
+					p.step += p.step < (mask & bit && !still.matches ? 2 : 0) ? 1 : -1;
+					p.step = Math.max(0, Math.min(2, p.step));
+					light();
+				}, LEAN_STEP_MS);
+			}
 			blit(set + '-well-round', L[id].cx, L[id].cy, c);
-			blit(held ? id + '-held' : set + '-' + id, L[id].cx, L[id].cy, c);
+			blit(p.step > 0 ? id + '-press-' + p.step : held ? id + '-held' : set + '-' + id, L[id].cx, L[id].cy, c);
 		} else if (id === 'select' || id === 'start') {
 			blit(held ? id + '-held' : set + '-' + id, L[id].x + L[id].w / 2, L[id].y + L[id].h / 2, c);
 		}
