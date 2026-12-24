@@ -82,12 +82,14 @@ def main():
     new = [x for x in now if x not in old]
     gone = [x for x in old if x not in now]
     for x in new:
-        print("  FAIL main() calls %s before the first frame, and the list does not have it" % x)
+        print("  FAIL main() calls %s before the first frame, and tools/firstframe-calls.txt does not have it. Do one: "
+              "move the call behind late_work_may() (src/panel.h), or add the line \"%s <why it must run there>\" to the list"
+              % (x, x))
     for x in gone:
-        print("  FAIL the list has %s, and main() does not call it before the first frame any more" % x)
+        print("  FAIL tools/firstframe-calls.txt has %s, and main() does not call it before the first frame any more. "
+              "Take its line out of the list" % x)
     if new or gone:
-        print("FAIL: tools/firstframe-calls.txt is not what main() calls before the first frame (%d new, %d gone).\n"
-              "A new one: behind late_work_may() (src/latework.h) if it can wait; else add it to the list and say why."
+        print("FAIL: %d new and %d gone in what main() calls before the first frame; each line above says what to do"
               % (len(new), len(gone)))
         return 1
     print("ok: the %d names main() calls before the first frame (%d lines) are the kept list" % (len(now), n))
