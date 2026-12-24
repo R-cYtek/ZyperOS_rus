@@ -72,5 +72,11 @@
  "The search did not load": "La recherche n'a pas chargé",
  "Check the connection, then open the search again.": "Vérifiez la connexion, puis rouvrez la recherche.",
  "This page is in English for now.": "Cette page est en anglais pour le moment.",
- "Help translate it": "Aidez à la traduire"
+ "Help translate it": "Aidez à la traduire",
+ "{n} checks": "{n} vérifications",
+ "1 check": "1 vérification",
+ "start": "démarrage",
+ "slot": "slot",
+ "pull request": "pull request",
+ "card": "carte"
 }
