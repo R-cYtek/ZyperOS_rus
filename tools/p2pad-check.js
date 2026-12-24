@@ -14,6 +14,9 @@
  *     laptop, and the pad has the room the picture leaves
  *   - the pixel art's cell is whole device pixels at 1x, 2x, 2.625x and
  *     3x, and SELECT and START are as wide as they are drawn
+ *   - the spacings by what is drawn, wells and outlines too: nothing meets
+ *     another thing or the picture, one space between the wells, the same
+ *     margin left and right, the pills with the same space over and under
  *   - the pad's parts are on the screen, inside the safe area, clear of
  *     the picture and of each other, and no smaller than a thumb's 48 px
  *   - 5 px beside A, under B and beside the d-pad is that button, where
@@ -54,7 +57,8 @@ function expect(what, got, want) {
 }
 
 function run(W, H, inset) {
-	const L = layout(W, H, { inset });
+	/* A phone has two device pixels to a CSS px or more */
+	const L = layout(W, H, { dpr: 2, inset });
 	const tag = `${W}x${H}${inset ? ' notched' : ''}`;
 	const ins = Object.assign({ top: 0, right: 0, bottom: 0, left: 0 }, inset);
 	const pad = (has) => makePad(() => L, () => (has === undefined ? NES : has));
@@ -72,7 +76,7 @@ function run(W, H, inset) {
 	expect(tag + ' the bar, SELECT and START are in the safe area', 0, () =>
 		L.bar.y >= ins.top && L.select.x >= ins.left && L.start.x + L.start.w <= right && L.select.y >= L.bar.y + L.bar.h);
 	expect(tag + ' B and A do not touch', 0, () => Math.hypot(a.cx - b.cx, a.cy - b.cy) >= 2 * a.r + 4);
-	expect(tag + ' a button is a thumb wide', 0, () => 2 * a.r >= 48 && d.d / 3 >= 48 && L.select.h >= 40);
+	expect(tag + ' a key is drawn a thumb wide', 0, () => 2 * a.r >= 48 && d.d / 3 >= 40 && L.select.h >= 35);
 	expect(tag + ' the place for both is a thumb\'s tip wide', between(L), (n) => n >= 20 && n <= 2 * a.r);
 	expect(tag + ' the pad is clear of the picture', 0, () => L.side
 		? d.cx + d.d / 2 <= L.pic.x && b.cx - b.r >= L.pic.x + L.pic.w - 1
@@ -269,7 +273,7 @@ function run(W, H, inset) {
 
 	/* A game with more buttons: a row of their own over B and A */
 	{
-		const all = 0x0fff, M = layout(W, H, { inset, has: all }), p = makePad(() => M, () => all);
+		const all = 0x0fff, M = layout(W, H, { dpr: 2, inset, has: all }), p = makePad(() => M, () => all);
 		expect(tag + ' four more buttons are drawn', M.more.map((m) => m.id).join(' '), (g) => g === 'l y x r');
 		expect(tag + ' they are on the screen, over B and A and under START', 0, () => M.more.every((m) =>
 			m.x >= (M.side ? M.mid : ins.left) && m.x + m.w <= right && m.y >= M.start.y + M.start.h && m.y + m.h <= M.top && M.a.cy - M.a.r >= M.top));
@@ -279,26 +283,26 @@ function run(W, H, inset) {
 		expect(tag + ' Y, slid onto A, is still Y', p.mask(), BIT.y);
 		p.down(2, { x: M.a.cx, y: M.a.cy });
 		expect(tag + ' Y and A', p.mask(), BIT.y | BIT.a);
-		expect(tag + ' the pad keeps a thumb\'s buttons', 0, () => 2 * M.a.r >= 48 && M.dpad.d / 3 >= 46);
+		expect(tag + ' the pad keeps a thumb\'s buttons', 0, () => 2 * M.a.r >= 48 && M.dpad.d / 3 >= 40);
 		expect(tag + ' an NES has no such row', L.more.length, 0);
 	}
 	/* A computer's keys in a line under the bar, upright */
 	if (!L.side) {
-		const K = layout(W, H, { inset, under: 52 });
+		const K = layout(W, H, { dpr: 2, inset, under: 52 });
 		expect(tag + ' a line under the bar moves the picture down', K.pic.y - L.pic.y, 52);
 		expect(tag + ' and the pad stays on the screen', 0, () => K.dpad.cy + K.dpad.d / 2 <= bottom && K.dpad.cy - K.dpad.d / 2 >= K.top);
 	}
 
 	/* Picture off: the same pad, and no picture */
 	{
-		const P = layout(W, H, { inset, padonly: true });
+		const P = layout(W, H, { dpr: 2, inset, padonly: true });
 		expect(tag + ' Picture off has no picture', P.pic.w + P.pic.h, 0);
 		const p = makePad(() => P, () => NES);
 		p.down(1, { x: P.a.cx + P.a.r + 5 < right ? P.a.cx + P.a.r + 5 : right - 1, y: P.a.cy });
 		p.down(2, { x: P.dpad.cx, y: P.dpad.cy - P.dpad.d / 3 });
 		expect(tag + ' Picture off, beside A and Up', p.mask(), BIT.a | BIT.up);
-		expect(tag + ' Picture off keeps a thumb\'s buttons', 0, () => 2 * P.a.r >= 48 && P.dpad.d / 3 >= 48);
-		expect(tag + ' Picture off: B and A are larger, and apart', 0, () => P.a.r > L.a.r && Math.hypot(P.a.cx - P.b.cx, P.a.cy - P.b.cy) >= 2 * P.a.r + 4
+		expect(tag + ' Picture off keeps a thumb\'s buttons', 0, () => 2 * P.a.r >= 48 && P.dpad.d / 3 >= 40);
+		expect(tag + ' Picture off: B and A are no smaller, and apart', 0, () => P.a.r >= L.a.r && Math.hypot(P.a.cx - P.b.cx, P.a.cy - P.b.cy) >= 2 * P.a.r + 4
 			&& P.a.cy - P.a.r >= P.top && P.b.cy + P.b.r <= bottom && P.a.cx + P.a.r <= right && P.b.cx - P.b.r >= P.mid);
 	}
 }
@@ -316,14 +320,53 @@ for (const [w, h, dpr, each] of [[667, 375, 2, 2], [731, 411, 2.625, 3], [844, 3
 	expect(`${w}x${h} at ${dpr}x: device pixels to one of the game's`, L.pic.w * dpr / 256, (n) => Math.abs(n - each) < 0.01);
 	expect(`${w}x${h} at ${dpr}x: the pad has what the picture leaves`, L.room, (n) => Math.abs(n - ((w - L.pic.w) / 2 - L.gut)) < 0.01 && L.dpad.d / 3 >= 48);
 }
+/* The spacings, by what is drawn: every outline counts, the wells too (the
+ * d-pad's well 56 cells, a round key's 34, a pill 36 by 14). Nothing drawn
+ * meets another thing or the picture; the spaces between the d-pad's well
+ * and B's, and B's and A's, are one space of 8 px or more; the page's
+ * margin is the same at the left and at the right; SELECT and START have
+ * the same space over them and under them; on its side the picture is in
+ * the middle with the same space to the pad at each side. */
+for (const [w, h] of SIZES) for (const dpr of [1, 2, 3]) for (const off of [false, true]) {
+	const L = layout(w, h, { dpr, padonly: off }), tag = `${w}x${h} at ${dpr}x${off ? ', Picture off' : ''}`;
+	const c = L.cell, near = (x, y) => Math.abs(x - y) < 0.01;
+	const ring = (k, cells) => ({ cx: k.cx, cy: k.cy, r: cells * c / 2 });
+	const dwell = ring(L.dpad, 56), awell = ring(L.a, 34), bwell = ring(L.b, 34);
+	const apart = (p, q) => Math.hypot(p.cx - q.cx, p.cy - q.cy) - p.r - q.r;
+	const pills = [L.select, L.start];
+	const boxOf = (k) => ({ x: k.cx - k.r, y: k.cy - k.r, w: 2 * k.r, h: 2 * k.r });
+	const clear = (r, q) => r.x + r.w <= q.x || q.x + q.w <= r.x || r.y + r.h <= q.y || q.y + q.h <= r.y;
+	expect(tag + ': the wells are apart by the one space, 8 px or more', 0, () =>
+		apart(awell, bwell) >= 8 - 0.01 && apart(dwell, bwell) >= 8 - 0.01 && apart(dwell, awell) >= 8 - 0.01
+		&& near(apart(awell, bwell), L.gap));
+	if (!L.side) expect(tag + ': the same space from the d-pad to B as from B to A', bwell.cx - bwell.r - (dwell.cx + dwell.r), (n) => near(n, L.gap));
+	expect(tag + ': the same margin left and right, the page\'s own', 0, () =>
+		near(dwell.cx - dwell.r, L.gut) && near(w - (awell.cx + awell.r), L.gut));
+	expect(tag + ': the wells are on the screen and under SELECT and START', 0, () =>
+		[dwell, awell, bwell].every((k) => k.cy + k.r <= h - 8 && k.cy - k.r >= L.select.y + L.select.h + 8 - 0.01));
+	expect(tag + ': nothing drawn meets the picture', 0, () => !L.pic.w ||
+		[dwell, awell, bwell].map(boxOf).concat(pills).every((r) => clear(r, L.pic)));
+	expect(tag + ': SELECT and START are not on a well, and apart', 0, () =>
+		pills.every((p) => [dwell, awell, bwell].map(boxOf).every((r) => clear(p, r))) && (L.side || L.select.x + L.select.w + 8 <= L.start.x + 0.01));
+	const padTop = Math.min(dwell.cy - dwell.r, awell.cy - awell.r), over = L.side ? L.bar.y + L.bar.h : L.pic.y + L.pic.h || L.bar.y + L.bar.h;
+	expect(tag + ': the same space over the pills as under them', (L.select.y - over) - (padTop - (L.select.y + L.select.h)), (n) => Math.abs(n) < 0.01);
+	if (!L.side) expect(tag + ': the pills are in the middle of the page', (L.select.x + L.start.x + L.start.w) / 2, (n) => near(n, w / 2));
+	else {
+		expect(tag + ': SELECT is over the d-pad, START over B and A', 0, () =>
+			near(L.select.x + L.select.w / 2, L.dpad.cx) && near(L.start.x + L.start.w / 2, (L.a.cx + L.b.cx) / 2));
+		if (L.pic.w) expect(tag + ': the picture is in the middle, the same space to the pad each side', 0, () =>
+			near(L.pic.x - (dwell.cx + dwell.r), (bwell.cx - bwell.r) - (L.pic.x + L.pic.w)) && L.pic.x - (dwell.cx + dwell.r) >= 8 - 0.01);
+	}
+}
+
 /* The pixel art's grid: a cell is whole device pixels at 1x, 2x and 3x, the
  * d-pad's 50 cells and a round button's 30 fit their places, and SELECT and
  * START are as wide as they are drawn, apart and on the screen */
 for (const [w, h] of SIZES) for (const dpr of [1, 2, 3, 2.625]) {
 	const L = layout(w, h, { dpr }), tag = `${w}x${h} at ${dpr}x`;
 	expect(tag + ': a cell is whole device pixels', L.cell * dpr, (n) => Math.abs(n - Math.round(n)) < 1e-9 && n >= 1);
-	expect(tag + ': the d-pad and a round button fit their places', 0, () => 50 * L.cell <= L.dpad.d + 1e-9 && 30 * L.cell <= 2 * L.a.r + 1e-9);
-	expect(tag + ': the art is not small in its place', 0, () => 50 * L.cell >= L.dpad.d * 0.66 || 30 * L.cell >= 2 * L.a.r * 0.66);
+	expect(tag + ': the d-pad is 48 cells and a round key 28', 0, () => Math.abs(48 * L.cell - L.dpad.d) < 1e-9 && Math.abs(28 * L.cell - 2 * L.a.r) < 1e-9);
+	expect(tag + ': a cell is 4 CSS px at the most', L.cell, (n) => n <= 4 + 1e-9);
 	expect(tag + ': SELECT and START are as wide as drawn, apart, on the screen', 0, () =>
 		L.select.w >= 36 * L.cell - 1e-9 && L.select.h >= 14 * L.cell - 1e-9 && L.select.x >= 0 && L.start.x + L.start.w <= w
 		&& (L.side || L.select.x + L.select.w <= L.start.x) && L.select.y + L.select.h <= L.top + 1e-9

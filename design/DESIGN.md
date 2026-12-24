@@ -7091,24 +7091,44 @@ screen's edge), lets go of everything.
 **The pad is pixel art** (10.1), drawn by the page on a canvas that is the
 screen's own pixels, so a cell is whole device pixels on every phone and
 nothing is blurred: the d-pad 48 cells with the cell of outline round it, B
-and A 28, SELECT and START pills of 34 by 12 with their words on cells,
-each in a round well, the light from the top left (a cell of highlight on
-the upper and left edges, two of shade on the lower and right). One grid
-for all of it, its cell as many device pixels as the d-pad and the round
-buttons have room for (3 CSS px on a 375 wide phone). Two sets of the same
+and A 28, SELECT and START pills of 34 by 12 with their words on cells, the
+d-pad and each round key in a round well (three cells of well round the
+d-pad, two round a key), the light from the top left (a cell of highlight
+on the upper and left edges, two of shade on the lower and right). One
+grid for all of it, its cell the largest whole number of device pixels
+that fits, 4 CSS px at the most (3 on a 375 or 390 wide phone).
+
+**Its spacings count what is drawn**, every outline and the wells too
+*(my note on the first pictures, 2026-12-24: "check the controller
+spacings")*: nothing drawn meets another thing or the picture; the space
+between the d-pad's well and B's is the space between B's and A's, 8 px or
+more; the d-pad's well stands at the page's margin on the left and A's at
+the same margin on the right; SELECT and START are in the middle of the
+page with the same space over them and under them; and on its side
+SELECT is over the d-pad, START over B and A, B's and A's wells together
+are as wide as the d-pad's, and the picture is in the middle with the same
+space to the pad at each side. Where a phone is small the cell goes down,
+never the space. Two sets of the same
 shapes in Zyper's palette: **Beard**, off-white keys in a cap-grey well, on
 a light page, and **Ink**, ink keys in a grey well with white legends, on a
 dark one. Held, a key is the **accent**, sunk (no highlight, its shade all
-round, its legend in **on-accent**); the d-pad hops one cell to the held
-side, as a real one tips, each of the eight directions lights its arm or
-its two arms, and that side of the well fills with a dithered light of the
-accent, wider than the thumb over it, so the eye sees it at its edge while
+round, its legend in **on-accent**). The d-pad leans to the held side, as a
+real one tips on its pivot *(my note, 2026-12-24: "keep that cool
+inclination animation")*: the held side goes away from the eye and is
+drawn smaller, the other comes nearer and larger, by 16 degrees, and the
+d-pad is drawn again on the cells for it, each of the eight directions
+half way and all the way (a diagonal is the lean to one side and then the
+other, so no edge is torn), never a picture turned. It is flat with its arm
+lit at the touch itself, half way 55 ms on and all the way 55 ms after
+that, and it springs back the same way at the lift. Each direction lights
+its arm or its two arms, and that side of the well fills with a dithered
+light of the accent, wider than the thumb over it, so the eye sees it at its edge while
 it looks at the game. The bar's switch and the status dot are that art
 too, on cells of 2 CSS px; the bar's words stay Lexend. The art is written
 once, by `design/tools/genpad.py` into `design/pixel/pad`, and the page's
 `art.js` is its export; the accent's two colors are letters there, which
 the page fills. The buttons answer at the touch; only the drawing follows,
-and with Reduce Motion the d-pad does not hop. A 15 ms tick under the
+and with Reduce Motion the d-pad stays flat. A 15 ms tick under the
 finger as a button goes down where the browser can: Chrome on Android, not
 on silent. Android's sign-in sheet is a
 WebView in an app without the right to vibrate, so there the call does

@@ -45,6 +45,16 @@
 	 * button 30 and a pill 36 by 14. A cell is as many whole device pixels
 	 * as the d-pad and the round buttons have room for. */
 	const ART_DPAD = 50, ART_ROUND = 30, ART_PILL_W = 36, ART_PILL_H = 14;
+	/* and the d-pad's round well 56 and a round key's 34 */
+	const ART_WELL = 56, ART_ROUND_WELL = 34;
+	/* The least space, in CSS px, between two things that are drawn, and
+	 * between one and the picture */
+	const SPACE = 8;
+	/* A cell is 4 CSS px at the most (a d-pad of 192): past that a larger
+	 * phone gives room, not a larger pad */
+	const CELL_MAX = 4;
+	/* B to A: this much of their distance is sideways, the rest up */
+	const ARC = 0.55;
 	/* With Picture off the round buttons may be this much larger */
 	const ROUND_OFF = 1.2;
 	/* The least between B's and A's edges */
@@ -110,58 +120,83 @@
 		const px = o.picture || { w: 256, h: 240 }, dpr = o.dpr || 1;
 		const has = o.has === undefined ? NES : o.has;
 		const more = MORE.filter((id) => has & BIT[id]);
-		let D, R, cy, lx, rx, room, dx, dy;
-		const grow = o.padonly ? ROUND_OFF : 1;
-		/* B and A on the thumb's arc: A up and out, B down and in, as far
-		 * apart sideways as their half lets them and never touching */
-		const arc = () => {
-			dx = Math.max(0, Math.min(room / 2 - R, R * 0.9));
-			dy = Math.max(R * 0.88, Math.sqrt(Math.max(0, (2 * R + ROUND_GAP) * (2 * R + ROUND_GAP) - 4 * dx * dx)) / 2);
-		};
 		/* The row of a game's other buttons, its right end at x, at y: its height */
 		const row = (x, y) => {
 			L.more = more.map((id, i) => ({ id, bit: BIT[id], x: x - (more.length - i) * (MORE_D + MORE_GAP) + MORE_GAP,
 				y: y + MORE_GAP / 2, w: MORE_D, h: MORE_D }));
 			return more.length ? MORE_D + MORE_GAP : 0;
 		};
+		const rowH = more.length ? MORE_D + MORE_GAP : 0;
 
-		/* The art's cell, in CSS px: whole device pixels, as many as the
-		 * d-pad and the round buttons have room for. SELECT and START are as
-		 * large as they are drawn, a thumb's height at the least. */
-		let pw0, ph0;
-		const grid = () => {
-			L.cell = Math.max(1, Math.floor(Math.min(D * dpr / ART_DPAD, 2 * R * dpr / ART_ROUND))) / dpr;
-			pw0 = Math.max(PILL_W, ART_PILL_W * L.cell);
+		/* Everything is counted as it is drawn, in the art's cells, each
+		 * with its cell of outline: the d-pad's well, a round key's well, a
+		 * pill. Nothing drawn meets another thing, the picture or the
+		 * page's margin, and the spaces are one space: between the d-pad's
+		 * well and B's, between B's and A's, and on its side between the pad
+		 * and the picture. The cell is the largest whole number of device
+		 * pixels that leaves that space SPACE or more. */
+		let c = 0, gap = 0, ux = 0, uy = 0, dw = 0, rw = 0, cy = 0, room = 0;
+		const bar = side ? BAR[1] : BAR[0] + (o.under || 0);
+		const bottom = H - (side ? 10 : 12);
+		/* The pad for a cell of n device pixels, in a strip `wide` across
+		 * (upright: the page between its margins; on its side: one half's
+		 * room) and `tall` high: true when it fits */
+		const sized = (n, wide, tall) => {
+			c = n / dpr;
+			dw = ART_WELL * c;
+			rw = ART_ROUND_WELL * c;
+			if (side) {
+				/* Each half as wide as the other, so the picture is in the
+				 * middle with the same space either side: B and A's two
+				 * wells together are as wide as the d-pad's */
+				gap = SPACE;
+				ux = dw - rw;
+				uy = Math.sqrt(Math.max(0, (rw + gap) * (rw + gap) - ux * ux));
+				return dw + SPACE <= wide && Math.max(dw, rw + uy) <= tall;
+			}
+			/* Upright: the d-pad's well at the left margin, A's at the right
+			 * one, and what is left over shared between the two spaces */
+			gap = (wide - dw - rw * (1 + ARC)) / (1 + ARC);
+			ux = (rw + gap) * ARC;
+			uy = Math.sqrt((rw + gap) * (rw + gap) - ux * ux);
+			return gap >= SPACE && Math.max(dw, rw + uy) <= tall;
 		};
+		const pillH = (n) => Math.max(side ? PILL[1] : PILL[0], ART_PILL_H * n / dpr);
+		const most = Math.floor(CELL_MAX * dpr);
 
 		if (!side) {
-			const bar = BAR[0] + (o.under || 0), half = (W - 2 * gut) / 2;
-			D = Math.min(half - 4, DPAD_MAX);
-			R = Math.min(half * 0.58, ROUND_MAX) * grow / 2;
-			room = half;
-			arc();
-			grid();
-			const pill = Math.max(PILL[0], ART_PILL_H * L.cell + 4);
-			/* What the pad needs under the picture; the picture gives way */
-			const own = Math.max(D, 2 * (dy + R)) + 20;
-			const need = own + (more.length ? MORE_D + MORE_GAP : 0);
-			const most = Math.max(0, H - bar - 8 - pill - need - 12);
-			const s = o.padonly ? 0 : fit(W - 2 * gut, most, px.w, px.h, dpr);
+			/* The pad under the picture, SELECT and START between the two.
+			 * The picture gives way to the pad, but keeps a fifth of the
+			 * height: past that the cell gives way */
+			let n = most;
+			const under = (k) => SPACE + pillH(k) + rowH + SPACE + 12;
+			while (n > 1 && !(sized(n, W - 2 * gut, H - bar - under(n) - (o.padonly ? 0 : H * 0.2)))) n--;
+			sized(n, W - 2 * gut, H);
+			const pill = pillH(n), ph0 = Math.max(dw, rw + uy);
+			const s = o.padonly ? 0 : fit(W - 2 * gut, Math.max(0, H - bar - under(n) - ph0), px.w, px.h, dpr);
 			const pw = px.w * s, ph = px.h * s;
 			L.bar = { x: 0, y: 0, w: W, h: bar };
 			L.view = { x: gut, y: bar, w: W - 2 * gut, h: ph };
 			L.pic = { x: (W - pw) / 2, y: bar, w: pw, h: ph };
-			const py = bar + (ph ? ph + 8 : 0);
-			L.select = { x: W / 2 - 6 - pw0, y: py, w: pw0, h: pill };
-			L.start = { x: W / 2 + 6, y: py, w: pw0, h: pill };
-			const top = py + pill + row(W - gut, py + pill), bottom = H - 12;
+			const over = bar + ph;                  /* what the pills stand under */
+			const least = over + SPACE + pill + rowH + SPACE + ph0 / 2;
 			/* Low, where the thumbs rest: its middle 42% up its room */
-			cy = Math.max(bottom - Math.max(own / 2, (bottom - top) * 0.42), top + own / 2 - 10);
-			lx = gut + half / 2;
-			rx = W - gut - half / 2;
-			L.top = top;
+			cy = Math.max(least, bottom - Math.max(ph0 / 2, (bottom - (least - ph0 / 2)) * 0.42));
+			const top = cy - ph0 / 2;               /* the pad's own top */
+			/* SELECT and START in the middle of the page, with the same
+			 * space over them and under them */
+			const py = (over + top - rowH - pill) / 2, pw0 = ART_PILL_W * c;
+			L.select = { x: W / 2 - SPACE / 2 - pw0, y: py, w: pw0, h: pill };
+			L.start = { x: W / 2 + SPACE / 2, y: py, w: pw0, h: pill };
+			row(W - gut, top - rowH - MORE_GAP / 2);
+			/* Under the pills everything is the pad; with a row of other
+			 * buttons, under that row */
+			L.top = rowH ? top : py + pill;
+			L.dpad = { cx: gut + dw / 2, cy };
+			L.a = { cx: W - gut - rw / 2, cy: cy - uy / 2 };
+			L.b = { cx: L.a.cx - ux, cy: cy + uy / 2 };
+			room = (W - 2 * gut) / 2;
 		} else {
-			const bar = BAR[1];
 			const least = Math.min(clamp(SIDE_MIN, SIDE_THUMBS * clamp(48, H * 0.13, 76), SIDE_MAX), (W - 2 * gut) * 0.28);
 			const vw = W - 2 * gut - 2 * least, vh = H - 16;
 			const s = o.padonly ? 0 : fit(vw, vh, px.w, px.h, dpr);
@@ -171,24 +206,34 @@
 			L.bar = { x: 0, y: 0, w: W, h: bar };
 			L.view = { x: gut + least, y: 8, w: vw, h: vh };
 			L.pic = { x: (W - pw) / 2, y: (H - ph) / 2, w: pw, h: ph };
-			/* Its well stays clear of the picture where there is room for it */
-			D = Math.max(Math.min(room - 6, DPAD_MIN), Math.min((room - 4) / WELL, H * 0.52, DPAD_MAX));
-			R = Math.min(room * 0.56, H * 0.3, ROUND_MAX) * grow / 2;
-			arc();
-			grid();
-			const pill = Math.max(PILL[1], ART_PILL_H * L.cell + 2);
-			lx = gut + room / 2;
-			rx = W - gut - room / 2;
-			cy = Math.min(H * 0.6, H - 10 - Math.max(D / 2, dy + R));
-			L.select = { x: lx - pw0 / 2, y: bar + 2, w: pw0, h: pill };
-			L.start = { x: rx - pw0 / 2, y: bar + 2, w: pw0, h: pill };
-			L.top = bar + pill + 4;
-			L.top += row(W - gut, L.top);
-			cy = Math.max(cy, Math.min(L.top + Math.max(D / 2, dy + R), H - 10 - Math.max(D / 2, dy + R)));
+			let n = most;
+			while (n > 1 && !sized(n, room, bottom - bar - SPACE - pillH(n) - rowH - SPACE)) n--;
+			sized(n, room, H);
+			const pill = pillH(n), ph0 = Math.max(dw, rw + uy), pw0 = ART_PILL_W * c;
+			const least0 = bar + SPACE + pill + rowH + SPACE + ph0 / 2;
+			cy = Math.max(least0, Math.min(H * 0.6, bottom - ph0 / 2));
+			const top = cy - ph0 / 2;
+			L.dpad = { cx: gut + dw / 2, cy };
+			L.a = { cx: W - gut - rw / 2, cy: cy - uy / 2 };
+			L.b = { cx: L.a.cx - ux, cy: cy + uy / 2 };
+			/* SELECT over the d-pad and START over B and A, each in the
+			 * middle of its half's pad, the same space over and under it */
+			const py = (bar + top - rowH - pill) / 2;
+			L.select = { x: L.dpad.cx - pw0 / 2, y: py, w: pw0, h: pill };
+			L.start = { x: (L.a.cx + L.b.cx) / 2 - pw0 / 2, y: py, w: pw0, h: pill };
+			row(W - gut, top - rowH - MORE_GAP / 2);
+			/* Under the pills everything is the pad; with a row of other
+			 * buttons, under that row */
+			L.top = rowH ? top : py + pill;
 		}
-		L.dpad = { cx: lx, cy, d: D, well: D * WELL };
-		L.a = { cx: rx + dx, cy: cy - dy, r: R };
-		L.b = { cx: rx - dx, cy: cy + dy, r: R };
+		L.cell = c;
+		L.gap = gap;
+		/* What a touch is read by: the d-pad's own width and a round key's
+		 * radius, without their outline; and what is drawn round them */
+		L.dpad.d = (ART_DPAD - 2) * c;
+		L.dpad.well = dw;
+		L.a.r = L.b.r = (ART_ROUND - 2) * c / 2;
+		L.a.well = L.b.well = rw;
 		L.mid = W / 2;
 		L.room = room;
 

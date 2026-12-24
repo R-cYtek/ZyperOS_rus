@@ -890,7 +890,7 @@ def picture_off(tab, rig, fixture, say):
     tab.js("document.getElementById('picoff').click()")
     check(tab.until('!' + shown), 'Picture off hides the picture')
     big = tab.center('#a')
-    check(a and big and big[2] > a[2], f'and the pad takes the screen: A {a and a[2]} px wide, now {big and big[2]}')
+    check(a and big and big[2] >= a[2], f'and the pad keeps its keys: A {a and a[2]} px wide, now {big and big[2]}')
     bad = apart(tab)
     check(not bad, f'its parts on the screen and clear of each other{": " + str(bad) if bad else ""}')
     # A frame decoding as it was switched lands: the page takes its frames

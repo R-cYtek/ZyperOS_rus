@@ -216,12 +216,20 @@ const DPAD = P2PAD.DPAD, AB = P2PAD.AB;
  * design/pixel/pad): one grid for every part, a cell as many whole device
  * pixels as pad.js's layout says, a cell of outline round each part. Two
  * sets of the same shapes: beard, off-white keys, on a light page, and ink
- * on a dark one. A held part is the accent, sunk, and the d-pad hops one
- * cell to the held side, as a real one tips; with Reduce Motion it stays.
- * The buttons answer at the touch (pad.js); this only draws. */
+ * on a dark one. A held part is the accent, sunk, and the d-pad leans to
+ * the held side, as a real one tips on its pivot: the art has the leaned
+ * d-pad for each of the eight directions, half way and all the way, and
+ * the page plays them, out as the thumb comes down and back at the lift;
+ * with Reduce Motion it stays flat. The buttons answer at the touch
+ * (pad.js); this only draws. */
 const ART = window.P2ART || { pal: {}, s: {} };
 /* The bar's switch and dot are on a grid of their own: 2 CSS px a cell */
 const BAR_CELL = 2;
+/* A step of the lean: flat, half way, all the way, 55 ms apart, so the whole
+ * lean takes a little over a tenth of a second (DESIGN.md's zyper-tilt is
+ * 160 ms) */
+const LEAN_STEP_MS = 55;
+const lean = { dir: '', step: 0, timer: 0 };
 const still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 let L = null;                   /* where everything is now (pad.js's layout) */
@@ -315,19 +323,20 @@ function sprite(name) {
  * letters, which are the handheld's accent (theme.css) and its shade; and
  * the set for the page's ground, which is the phone's light or dark: ink on
  * a dark one */
-let colors = null, dark = false, onAccent = '';
+let colors = null, dark = false;
 function palette() {
 	const css = getComputedStyle(document.documentElement);
 	const rgb = (v) => (v.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
 	const g = rgb(css.backgroundColor);
 	dark = 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2] < 128;
 	const a = rgb(getComputedStyle($('a')).getPropertyValue('--accent-rgb') || '190, 242, 60');
+	/* What is written on a held key (X in the art, the text's own color
+	 * there) is the text that sits on the accent */
 	colors = Object.assign({}, ART.pal, {
 		l: 'rgb(' + a.join(',') + ')',
 		L: 'rgb(' + a.map((v) => Math.round(v * 0.67)).join(',') + ')',
+		X: getComputedStyle($('a')).getPropertyValue('--on-accent').trim() || ART.pal.s,
 	});
-	/* What is written on a held key is the text that sits on the accent */
-	onAccent = getComputedStyle($('a')).getPropertyValue('--on-accent').trim() || ART.pal.s;
 }
 
 /* What is held, on the pad: the same for a key as for a finger. The whole
@@ -355,7 +364,6 @@ function light() {
 	const blit = (name, cx, cy, cell, dx, dy) => {
 		const rs = sprite(name);
 		if (!rs) return;
-		const held = name.endsWith('-held') || name.startsWith('arm-');
 		const x0 = Math.round(cx * k - rs[0].length * cell / 2) + (dx || 0) * cell;
 		const y0 = Math.round(cy * k - rs.length * cell / 2) + (dy || 0) * cell;
 		for (let y = 0; y < rs.length; y++) {
@@ -365,7 +373,7 @@ function light() {
 				let n = 1;
 				while (x + n < row.length && row[x + n] === ch) n++;
 				if (ch !== '.') {
-					g.fillStyle = held && ch === 's' ? onAccent : colors[ch];
+					g.fillStyle = colors[ch];
 					g.fillRect(x0 + x * cell, y0 + y * cell, n * cell, cell);
 				}
 				x += n;
@@ -375,11 +383,28 @@ function light() {
 	const dir = mask & DPAD;
 	const vx = (dir & ARM.right ? 1 : 0) - (dir & ARM.left ? 1 : 0), vy = (dir & ARM.down ? 1 : 0) - (dir & ARM.up ? 1 : 0);
 	if (has & DPAD) {
-		const hx = still.matches ? 0 : vx, hy = still.matches ? 0 : vy;
+		const name = [vy < 0 ? 'up' : vy > 0 ? 'down' : '', vx < 0 ? 'left' : vx > 0 ? 'right' : ''].filter(Boolean).join('-');
 		blit(set + '-well', L.dpad.cx, L.dpad.cy, c);
-		if (dir) blit('glow-' + [vy < 0 ? 'up' : vy > 0 ? 'down' : '', vx < 0 ? 'left' : vx > 0 ? 'right' : ''].filter(Boolean).join('-'), L.dpad.cx, L.dpad.cy, c);
-		blit(set + '-dpad', L.dpad.cx, L.dpad.cy, c, hx, hy);
-		for (const name of ['up', 'down', 'left', 'right']) if (mask & ARM[name]) blit('arm-' + name, L.dpad.cx, L.dpad.cy, c, hx, hy);
+		if (dir) blit('glow-' + name, L.dpad.cx, L.dpad.cy, c);
+		/* The lean: toward the held side a step at a time, and back the same
+		 * way after the lift; flat at the touch itself, its arms lit */
+		if (name) lean.dir = name;
+		const want = name && !still.matches ? 2 : 0;
+		if (still.matches) lean.step = 0;
+		if (lean.step !== want && !lean.timer) {
+			lean.timer = setTimeout(() => {
+				lean.timer = 0;
+				lean.step += lean.step < (mask & DPAD && !still.matches ? 2 : 0) ? 1 : -1;
+				lean.step = Math.max(0, Math.min(2, lean.step));
+				light();
+			}, LEAN_STEP_MS);
+		}
+		if (lean.step > 0 && lean.dir) {
+			blit(set + '-lean-' + lean.dir + '-' + lean.step, L.dpad.cx, L.dpad.cy, c);
+		} else {
+			blit(set + '-dpad', L.dpad.cx, L.dpad.cy, c);
+			for (const arm of ['up', 'down', 'left', 'right']) if (mask & ARM[arm]) blit('arm-' + arm, L.dpad.cx, L.dpad.cy, c);
+		}
 	}
 	for (const e of buttons) {
 		if (e.hidden) continue;

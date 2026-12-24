@@ -29,7 +29,9 @@ rest. The accent's two letters (l and L) stay letters there, and the page
 gives them the player's own accent.
 
 The d-pad's held arms are sprites of their own, laid over the d-pad at rest,
-so a diagonal is two of them; nothing is ever a picture turned. Python's
+so a diagonal is two of them; and the d-pad leaning to a held side is drawn
+again on the cells for each of the eight directions, half way and all the
+way. Nothing is ever a picture turned. Python's
 standard library only.
 """
 import importlib.util
@@ -47,11 +49,19 @@ SETS = {
     "beard": dict(face="w", hi="W", shade="g", ink="d", well="d", rim="s", pill="g", pill_hi="w", pill_shade="d", word="s"),
     "ink":   dict(face="d", hi="g", shade="s", ink="W", well="g", rim="d", pill="d", pill_hi="g", pill_shade="s", word="W"),
 }
-HELD = dict(face="l", hi="L", shade="L", ink="s")       # the accent, sunk
+# The accent, sunk; what is written on it is X, the text's own color there
+HELD = dict(face="l", hi="L", shade="L", ink="X")
+
+# The d-pad leans to the held side, as a real one tips on its pivot: the held
+# side goes away from the eye and is drawn smaller, the other side comes
+# nearer and larger. Two frames a direction: half way and all the way.
+LEAN_DEG = (8, 16)
+LEAN_EYE = 2.2 * 48             # how far the eye is, in cells
+LEAN = 52                       # a leaned d-pad's side: a cell more room all round
 
 DPAD, ARM = 48, 16              # the d-pad's side and an arm's width, in cells
 ROUND = 28                      # B's and A's side
-WELL, ROUND_WELL = 58, 36       # the wells' sides
+WELL, ROUND_WELL = 54, 32       # the wells' sides: three cells of well round the d-pad, two round a key
 PILL_W, PILL_H = 34, 12
 
 # Letters on 5 by 7 cells, drawn at two cells a dot on B and A
@@ -151,6 +161,50 @@ def arm(name):
     g = grid(DPAD, DPAD)
     lit(g, in_arm(name), HELD)
     arrow(g, name, HELD["ink"])
+    return g
+
+
+def leaned(c, name, step):
+    """The d-pad with the arms of `name` held, leaned that way: each cell of
+    the picture is the cell of the flat d-pad that the eye sees there, so it
+    is drawn again on the same grid, never a picture turned or stretched"""
+    vx, vy = DIRS[name]
+    flat = dpad(c)
+    for a, (ax, ay) in ARMS.items():
+        if (ax and ax == vx) or (ay and ay == vy):
+            over = arm(a)
+            for y in range(DPAD):
+                for x in range(DPAD):
+                    if over[y][x] != ".":
+                        flat[y][x] = over[y][x]
+    # A diagonal is the lean to one side and then to the other, each a
+    # little less: every step is along the grid, so no edge is torn
+    t = math.radians(LEAN_DEG[step - 1]) * (0.75 if vx and vy else 1)
+    g = tip(flat, DPAD, vx, 0, t, step * 0.5) if vx else tip(flat, DPAD, 0, 0, 0, 0)
+    return tip(g, LEAN, 0, vy, t, step * 0.5) if vy else g
+
+
+def tip(src, side, ux, uy, t, sink):
+    """`src` (side cells square) leaned toward (ux, uy), one of the four
+    sides, by t, and moved `sink` cells that way, on LEAN cells"""
+    g = grid(LEAN, LEAN)
+    mid, half = LEAN / 2 - 0.5, side / 2 - 0.5
+    for y in range(LEAN):
+        for x in range(LEAN):
+            px, py = x - mid - ux * sink, y - mid - uy * sink
+            a1, b1 = px * ux + py * uy, -px * uy + py * ux
+            if not (ux or uy):
+                a0, b0 = px, py
+                sx, sy = round(half + a0), round(half + b0)
+            else:
+                den = LEAN_EYE * math.cos(t) - a1 * math.sin(t)
+                if den <= 0:
+                    continue
+                a0 = a1 * LEAN_EYE / den
+                b0 = b1 * (LEAN_EYE + a0 * math.sin(t)) / LEAN_EYE
+                sx, sy = round(half + a0 * ux - b0 * uy), round(half + a0 * uy + b0 * ux)
+            if 0 <= sx < side and 0 <= sy < side:
+                g[y][x] = src[sy][sx]
     return g
 
 
@@ -268,6 +322,9 @@ def files():
         out[f"{s}-a"], out[f"{s}-b"] = round_key(c, "A"), round_key(c, "B")
         out[f"{s}-select"], out[f"{s}-start"] = pill(c, "SELECT"), pill(c, "START")
         out[f"{s}-well"], out[f"{s}-well-round"] = well(c, WELL), well(c, ROUND_WELL)
+        for name in DIRS:
+            for step in (1, 2):
+                out[f"{s}-lean-{name}-{step}"] = leaned(c, name, step)
     return {k: text(v) for k, v in out.items()}
 
 
