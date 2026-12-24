@@ -2386,7 +2386,7 @@ check-strings:
 # and lists what the pseudo-locale's longer words do not fit. A row the Brick
 # has not (Strength, with no GPU shaders) is said, not failed.
 # CHECK_SHARD=I/N (CI's parts, tools/check-run.py) shoots the I-th of N
-# parts of the languages and handhelds
+# parts of the screens
 check-i18n-shots:
 	@python3 tools/i18n-shots.py $(if $(CHECK_SHARD),--part $(CHECK_SHARD))
 

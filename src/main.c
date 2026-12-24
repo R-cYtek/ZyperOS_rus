@@ -7609,6 +7609,7 @@ int main(int argc, char *argv[])
 		/* Delete Screenshot's question on the Screenshots shelf (DESIGN.md 11.68) */
 		else if (!strcmp(argv[i], "--shots-delete")) shot_shots_delete = 1;
 		else if (!strcmp(argv[i], "--shots-said")) shot_shots_said = 1;
+		else if (!strcmp(argv[i], "--shot-unread")) shot_unread = true;
 		else if (!strcmp(argv[i], "--shots-delete-now")) shot_shots_delete_now = 1;
 		else if (!strcmp(argv[i], "--zip-said")) shot_zip_said = 1;
 		else if (!strcmp(argv[i], "--info-art")) shot_info_art = true;
