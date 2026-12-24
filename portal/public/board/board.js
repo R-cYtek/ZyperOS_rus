@@ -76,12 +76,32 @@
       } catch { return ""; }
     },
     // Each clock time of a page, or of a part put in it later: the reader's
-    // time in the text, the UTC one on its title
+    // time in the text, the UTC one on its title. A day in words has its time there
     clocks(root, lang, zone) {
       for (const el of root.querySelectorAll("time[data-clock]")) {
         const own = !el.title && ZB.localTime(el.getAttribute("datetime"), lang, zone);
         if (own) { el.title = el.textContent; el.textContent = own; }
       }
+      for (const el of root.querySelectorAll("time[data-day]")) {
+        const iso = el.getAttribute("datetime"), own = ZB.dayWords(iso, zone);
+        if (own) { el.title = ZB.localTime(iso, lang, zone); el.textContent = own; }
+      }
+    },
+    // A day in words, by the reader's own days, as dayTag() in src/when.js
+    dayWords(iso, zone, now = new Date()) {
+      try {
+        const say = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" });
+        const at = d => { const p = Object.fromEntries(say.formatToParts(d).map(x => [x.type, Number(x.value)])); return Date.UTC(p.year, p.month - 1, p.day); };
+        const n = Math.round((at(now) - at(new Date(iso))) / 864e5);
+        return Number.isNaN(n) ? "" : n <= 0 ? T("today") : n === 1 ? T("yesterday") : T("{n} days ago", { n });
+      } catch { return ""; }
+    },
+    // The browser's zone, for the pages of a person who is signed in
+    // (src/zone.js): its cookie, when that does not say the zone yet. Only the
+    // name is in it. This page stays as it is: the next one has the days of
+    // the zone. A visitor's pages have no days of a zone, so they get no cookie
+    zoneCookie(signedIn, kept, zone) {
+      return !signedIn || !zone || !/^[\w+/-]+$/.test(zone) || `; ${kept}; `.includes(`; zy_zone=${zone}; `) ? "" : `zy_zone=${zone}; Path=/board; Max-Age=31536000; Secure; SameSite=Lax`;
     },
     // A part that scrolls, kept where it was while it is moved or put in place
     // again: find gives it before and after
@@ -122,6 +142,11 @@
   globalThis.ZB = ZB;
   if (typeof document === "undefined") return;
   ZB.clocks(document);
+  try {
+    // Only a signed-in person's page has the bell (src/pages/layout.js)
+    const own = ZB.zoneCookie(!!document.querySelector(".bbar .bell"), document.cookie, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (own) document.cookie = own;
+  } catch { /* the connection's zone stands */ }
 
   const store = (() => { try { return window.localStorage; } catch { return null; } })();
   const flags = (() => { try { return window.sessionStorage; } catch { return null; } })();
