@@ -221,6 +221,10 @@ bool mf_file_use(const char *roms, const char *folder, const char *stem, const c
 	if (!sure && !free_name(roms, folder, stem, KEPT, KEPTS, kept, sizeof kept)) goto no;
 	if (as) {
 		rec = *as;
+		/* An artist's name with a "|" is one all the same: a record that
+		 * cannot be written would refuse the cover */
+		for (char *c = rec.by; *c; c++)
+			if (*c == '|' || *c == '\n') *c = ' ';
 		rec.size = size_of(pick);
 		rec.small = moved || !sure ? 0 : there;
 	}

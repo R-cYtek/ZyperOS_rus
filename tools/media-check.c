@@ -225,6 +225,9 @@ static void players_own(void)
 	CHECK(pick(&c, "Own", "a fan's cover", &fan) && holds(c.before, REAL), "and stays there");
 
 	CHECK(stat(c.kept, &was) != 0, "and what a source has is not kept twice");
+	fan.by[4] = '|';
+	CHECK(pick(&c, "Own", "by an artist with a bar", &fan) && holds(c.before, REAL) && artsrc_get("SNES", "Own", &got) && !strcmp(got.by, "Midg rsormr"),
+	      "an artist's name with a bar in it is no reason to refuse one");
 
 	/* Records of a version before this one say no size: the source's, or the
 	 * player's own put there by hand over it. None of the three is lost. */
