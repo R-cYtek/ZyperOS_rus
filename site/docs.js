@@ -9,7 +9,8 @@
   var doc = document, root = doc.documentElement;
 
   /* The words this script writes, in the page's language: the builder puts
-     them in the page (mk/site_docs_i18n.py); with none, English */
+     them in the page (mk/site_docs_i18n.py); with none, English. A word is
+     text: where one goes into HTML it goes through esc() */
   var W = {};
   try { W = JSON.parse(doc.getElementById('docs-words').textContent); } catch (e) { W = {}; }
   function t(s) { return W[s] || s; }
@@ -106,8 +107,8 @@
     if (!words.length) {
       filters.innerHTML = '';
       count.textContent = '';
-      list.innerHTML = '<div class="search-empty"><b>' + t('Search every page') + '</b>' + t('Type a word, or the name of a check.') + '<ul>' +
-        TRY.map(function (t) { return '<li><button type="button" data-try="' + t + '">' + t + '</button></li>'; }).join('') + '</ul></div>';
+      list.innerHTML = '<div class="search-empty"><b>' + esc(t('Search every page')) + '</b>' + esc(t('Type a word, or the name of a check.')) + '<ul>' +
+        TRY.map(function (w) { return '<li><button type="button" data-try="' + esc(w) + '">' + esc(w) + '</button></li>'; }).join('') + '</ul></div>';
       shown = [];
       return;
     }
@@ -117,21 +118,21 @@
     var per = {};
     all.forEach(function (r) { per[r.e.k] = (per[r.e.k] || 0) + 1; });
     if (kind && !per[kind]) kind = '';
-    filters.innerHTML = '<button type="button" data-kind="" aria-pressed="' + (!kind) + '">' + t('All') + '<span>' + all.length + '</span></button>' +
+    filters.innerHTML = '<button type="button" data-kind="" aria-pressed="' + (!kind) + '">' + esc(t('All')) + '<span>' + all.length + '</span></button>' +
       KINDS.filter(function (k) { return per[k]; }).map(function (k) {
-        return '<button type="button" data-kind="' + k + '" aria-pressed="' + (kind === k) + '">' + k + '<span>' + per[k] + '</span></button>';
+        return '<button type="button" data-kind="' + esc(k) + '" aria-pressed="' + (kind === k) + '">' + esc(k) + '<span>' + per[k] + '</span></button>';
       }).join('');
     shown = all.filter(function (r) { return !kind || r.e.k === kind; }).slice(0, 30);
     if (at >= shown.length) at = 0;
     count.textContent = all.length + ' ' + (all.length === 1 ? t('result') : t('results'));
     if (!shown.length) {
-      list.innerHTML = '<div class="search-empty"><b>' + t('Nothing for') + ' "' + esc(input.value.trim()) + '"</b>' + t('Try one word, or fewer letters.') + '</div>';
+      list.innerHTML = '<div class="search-empty"><b>' + esc(t('Nothing for')) + ' "' + esc(input.value.trim()) + '"</b>' + esc(t('Try one word, or fewer letters.')) + '</div>';
       return;
     }
     list.innerHTML = shown.map(function (r, i) {
       var e = r.e, cls = (e.c ? 'is-code' : '') + (e.u === '#' && !e.c ? ' later' : '');
       var href = e.u;
-      return '<a href="' + href + '" class="' + cls + '" role="option" aria-selected="' + (i === at) + '">' +
+      return '<a href="' + esc(href) + '" class="' + cls + '" role="option" aria-selected="' + (i === at) + '">' +
         '<b>' + mark(e.t, words) + '</b><span class="where">' + esc(e.k + ' / ' + e.p) + '</span>' +
         (e.x ? '<span class="x">' + mark(excerpt(e.x, words), words) + '</span>' : '') + '</a>';
     }).join('');
@@ -154,7 +155,7 @@
     if (index) { run(); return; }
     index = [];
     fetch(dialog.getAttribute('data-search-index') || '/docs/search.json').then(function (r) { return r.json(); }).then(function (rows) { index = rows; run(); }, function () {
-      list.innerHTML = '<div class="search-empty"><b>' + t('The search did not load') + '</b>' + t('Check the connection, then open the search again.') + '</div>';
+      list.innerHTML = '<div class="search-empty"><b>' + esc(t('The search did not load')) + '</b>' + esc(t('Check the connection, then open the search again.')) + '</div>';
       index = null;
     });
   }

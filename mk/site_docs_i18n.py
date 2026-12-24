@@ -104,8 +104,9 @@ def table_file(name, code):
 
 
 def table(name, code):
-    """A table's rows. A file that is not a list of texts gives none here, so
-    its page shows English; `make check-docs` says what is wrong with it."""
+    """A table's rows that can be used. A file that is not a list of texts
+    gives none, so its page shows English; `make check-docs` says what is
+    wrong with it, and with each row left out here."""
     f = table_file(name, code)
     if not f.is_file():
         return {}
@@ -113,7 +114,11 @@ def table(name, code):
         rows = json.loads(f.read_text(encoding='utf-8'))
     except ValueError:
         return {}
-    return rows if isinstance(rows, dict) and all(isinstance(v, str) for v in rows.values()) else {}
+    if not isinstance(rows, dict) or not all(isinstance(v, str) for v in rows.values()):
+        return {}
+    # A row that is not sound is not used either: nothing but the tags its
+    # English text has can reach a page from a table
+    return {k: v for k, v in rows.items() if not unsound(k, v)}
 
 
 def needs(text):
@@ -370,7 +375,7 @@ def marks(text):
     place for a value"""
     return sorted(re.findall(r'<code\b[^>]*>(.*?)</code>', text, flags=re.S)
                   + ['kbd:' + k for k in re.findall(r'<kbd\b[^>]*>(.*?)</kbd>', text, flags=re.S)]
-                  + ['tag:' + t for t in re.findall(r'<[a-zA-Z][^>]*>', text)]
+                  + ['tag:' + t for t in re.findall(r'<[a-zA-Z][^<>]*>', text)]
                   + re.findall(r'\{[a-z_]+\}', text))
 
 
@@ -389,6 +394,25 @@ def closes(text):
     return not stack
 
 
+def unsound(english, said):
+    """What makes a translation unfit for a page, or None: its tags are not
+    exactly its English text's, one does not close, or a < or > stands
+    outside a whole tag (the start of a tag that the page's next > would
+    end). A word the script writes (no tag in English) has no quote either."""
+    if not said.strip():
+        return 'is empty; take the row out'
+    if marks(english) != marks(said):
+        return 'changes a code, a key, a link, a tag or a place for a value'
+    if not closes(said):
+        return 'has a tag that does not close'
+    bare = re.sub(r'</?[a-zA-Z][^<>]*>', '', said)
+    if '<' in bare or '>' in bare:
+        return 'has a < or a > outside a tag; write &lt; or &gt;'
+    if '<' not in english and '"' in said and '"' not in english:
+        return 'has a " that its English text has not; use the language\'s own quotes'
+    return None
+
+
 def table_faults(name, code, rows):
     rel = f'site/i18n/docs/{name}/{code}.json'
     if not isinstance(rows, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in rows.items()):
@@ -396,12 +420,9 @@ def table_faults(name, code, rows):
     out = []
     for k, v in rows.items():
         short = k if len(k) < 60 else k[:57] + '...'
-        if not v.strip():
-            out.append(f'{rel}: no translation for "{short}"; take the row out')
-        elif marks(k) != marks(v):
-            out.append(f'{rel}: the translation of "{short}" changes a code, a key, a link or a place for a value')
-        elif not closes(v):
-            out.append(f'{rel}: the translation of "{short}" has a tag that does not close')
+        why = unsound(k, v)
+        if why:
+            out.append(f'{rel}: the translation of "{short}" {why}')
         else:
             gone = [n for n in NAMES if n in k and n not in v]
             if gone:
