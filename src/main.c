@@ -9766,7 +9766,9 @@ int main(int argc, char *argv[])
 			                         on_charger(), mp4c_playing())) {
 			case CHARGE_GO_DARK:
 				saver_stop(&a, "the screen went dark on the cable");
-				snap_off(); plat_backlight(false, "charger dark"); continue;
+				snap_off(); plat_backlight(false, "charger dark");
+				charge_dark_began();
+				continue;
 			case CHARGE_DARK:
 				/* Dark on the cable, and still moving files behind it */
 				/* Developer Mode on a release image holds its link and its
@@ -9778,6 +9780,12 @@ int main(int argc, char *argv[])
 				if (!usblink_dev_image() && usblink_developer(db_dev()))
 					usblink_follow(db_dev(), plat_now_ms());
 				dev_ssh_tick();
+				/* A charge that is over on a charger that cannot end it
+				 * with the handheld on: off, as the charging screen does
+				 * in the dark. Not under a job, a File Transfer or
+				 * Developer Mode's link */
+				if (charge_dark_over(&a, long_task_busy() || g_xs.on || link_desk_holds_idle() ||
+				                         usblink_dev_image() || usblink_developer(db_dev()))) continue;
 				/* ...and the Downloads lanes go on: the dark is the
 				 * screen's, not the jobs'. A pass here draws nothing, so
 				 * tick_theme, which steps them as a screen draws, never
