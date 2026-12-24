@@ -13,6 +13,7 @@ CHECKS += check-mesh
 #| (`src/meshd.c`) with a stand-in for the program (`tools/mesh-fake.py`): nothing runs before a
 #| sign-in; stopped at every pass of a game and gone on after it; ended on such a Wi-Fi, turned off,
 #| signed out (told first, killed when it answers nothing, its folder gone) and at the launcher's end;
+#| a sign-out cut at any step is signed out at the next start, with nothing on the card, and a sign-in cut before it was one leaves nothing there either;
 #| not started again pass after pass when it ends by itself; no pass waits for it; no token, name or
 #| address on a command line or in the log; the word that names the network (`mesh_network`), the same
 #| after a restart and another after each sign-in. And the program and the kernel's tunnel (`CONFIG_TUN`) in

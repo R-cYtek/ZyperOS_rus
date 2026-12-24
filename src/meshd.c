@@ -76,13 +76,59 @@ static void dir_of(const mesh_service *svc, char *out, size_t n)
 	snprintf(out, n, "%s/mesh/%s", P_USERDATA, svc->id);
 }
 
+/* Beside the folder: the player signed out, and what is in it still goes */
+static void mark_of(const mesh_service *svc, char *out, size_t n)
+{
+	snprintf(out, n, "%s/mesh/%s.signed-out", P_USERDATA, svc->id);
+}
+
+/* Signed in to it, whatever a sign-out has not taken away yet */
 static bool kept(const mesh_service *svc)
 {
-	char dir[512], path[600];
+	char path[600], dir[512];
 
+	mark_of(svc, path, sizeof path);
+	if (!access(path, F_OK)) return false;
 	dir_of(svc, dir, sizeof dir);
 	snprintf(path, sizeof path, "%s/%s", dir, svc->state);
 	return access(path, F_OK) == 0;
+}
+
+/* The names in the engine's own folder, on the card and not in memory alone */
+static bool sync_names(void)
+{
+	char dir[512];
+	int fd;
+	bool ok;
+
+	snprintf(dir, sizeof dir, "%s/mesh", P_USERDATA);
+	if ((fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) < 0) return false;
+	ok = fsync(fd) == 0;
+	close(fd);
+	return ok;
+}
+
+/* A sign-out counts from here. Its program can take 30 seconds more, and a
+ * crash or a power cut in them would leave the sign-in whole. */
+static void mark_out(const mesh_service *svc)
+{
+	char dir[512], path[600];
+	int fd;
+	bool ok;
+
+	snprintf(dir, sizeof dir, "%s/mesh", P_USERDATA);
+	mkdir(dir, 0700);
+	mark_of(svc, path, sizeof path);
+	fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
+	ok = fd >= 0 && fsync(fd) == 0;
+	if (fd >= 0) close(fd);
+	if (ok && sync_names()) return;
+	/* A card with no room for it: the sign-in itself goes now, and a program
+	 * that does not run cannot tell its service */
+	dir_of(svc, dir, sizeof dir);
+	snprintf(path, sizeof path, "%s/%s", dir, svc->state);
+	unlink(path);
+	sync_names();
 }
 
 static void forget_files(const mesh_service *svc)
@@ -100,8 +146,26 @@ static void forget_files(const mesh_service *svc)
 		closedir(d);
 		rmdir(dir);
 	}
+	/* The mark is the last to go, and only from a folder that is gone on the
+	 * card too */
+	mark_of(svc, path, sizeof path);
+	if (access(path, F_OK) == 0 && access(dir, F_OK) && sync_names()) unlink(path);
 	snprintf(path, sizeof path, "%s/mesh", P_USERDATA);
 	rmdir(path);
+}
+
+/* At a start, before anything runs: the rest of a sign-out, and what a sign-in
+ * that was cut left, which is none and still has a key in it */
+static void clear_left(const mesh_service *svc)
+{
+	char dir[512], path[600];
+
+	dir_of(svc, dir, sizeof dir);
+	mark_of(svc, path, sizeof path);
+	if (kept(svc)) {
+		snprintf(path, sizeof path, "%s/%s.tmp", dir, svc->state);
+		unlink(path);
+	} else if (!access(path, F_OK) || !access(dir, F_OK)) forget_files(svc);
 }
 
 /* ---- which network --------------------------------------------------------- */
@@ -214,6 +278,12 @@ static void end_left_over(void)
 		if (!name) return;
 	}
 	kill((pid_t)pid, SIGKILL);
+	/* Until it is gone it can write to its folder */
+	for (i = 0; i < 100 && !kill((pid_t)pid, 0); i++) {
+		struct timespec ts = { 0, 10 * 1000000L };
+
+		nanosleep(&ts, NULL);
+	}
 	fprintf(stderr, "mesh: ended the program an earlier launcher left\n");
 }
 
@@ -248,7 +318,7 @@ static void start(void)
 	 * and its errors are. */
 	static const char SH[] = "[ -c /dev/net/tun ] || modprobe tun 2>/dev/null; exec \"$@\" >/dev/null";
 	const char *argv[5 + 16];
-	char dir[512], buf[700], path[128];
+	char dir[512], buf[700], path[600];
 	FILE *f;
 
 	g.may_start = false;
@@ -261,6 +331,12 @@ static void start(void)
 	argv[2] = SH;
 	argv[3] = "sh";
 	argv[4] = program(g.svc);
+	if (!g.leave) {
+		/* A new sign-in's: the one before is done with, even one whose files
+		 * did not go */
+		mark_of(g.svc, path, sizeof path);
+		unlink(path);
+	}
 	g.svc->args(argv + 5, 16, g.sock, dir, g.name, buf, sizeof buf);
 	g.listener = listen_here();
 	if (g.listener >= 0) g.pid = plat_spawn_detached_pid((char *const *)argv, NULL, "/");
@@ -370,6 +446,7 @@ static void refused(mesh_why why)
 	set_state(MS_NEED_TOKEN, why);
 	g.signed_in = false;
 	g.run = MR_SIGNED_OUT;
+	mark_out(g.svc);
 	quit_it(true);
 }
 
@@ -469,13 +546,14 @@ void meshd_init(const char *name, bool (*has)(const char *part))
 		other = getenv(mesh_services[i]->env);
 		if ((has && has(mesh_services[i]->id)) || (other && *other)) g.have[g.nhave++] = mesh_services[i];
 	}
+	end_left_over();
+	for (i = 0; mesh_services[i]; i++) clear_left(mesh_services[i]);
 	for (i = 0; i < g.nhave && !g.svc; i++)
 		if (kept(g.have[i])) g.svc = g.have[i];
 	g.signed_in = g.svc != NULL;
 	g.on = !g.signed_in || db_get_int(db_dev(), KEY_ON, 1) == 1;
 	g.may_start = true;
 	g.run = !g.nhave ? MR_NO_ENGINE : !g.signed_in ? MR_SIGNED_OUT : !g.on ? MR_OFF : MR_NO_NETWORK;
-	end_left_over();
 	UNLOCK();
 }
 
@@ -679,6 +757,7 @@ void meshd_sign_out(void)
 {
 	LOCK();
 	if (g.signed_in) {
+		mark_out(g.svc);
 		g.signed_in = false;
 		g.leave = true;
 		g.run = MR_SIGNED_OUT;

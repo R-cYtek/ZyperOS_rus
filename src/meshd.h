@@ -68,7 +68,9 @@ void meshd_set_on(bool on);
  * itself */
 void meshd_refresh(void);
 void meshd_retry(void);
-/* Signed out here at once; the program tells the service and goes */
+/* Signed out here at once, and on the card before this returns; the program
+ * tells the service and goes. Cut in the middle, by a crash or with the power,
+ * the next start takes the rest off the card, and nobody tells the service. */
 void meshd_sign_out(void);
 
 void meshd_game_begin(void);
