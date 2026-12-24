@@ -8,14 +8,20 @@
   'use strict';
   var doc = document, root = doc.documentElement;
 
+  /* The words this script writes, in the page's language: the builder puts
+     them in the page (mk/site_docs_i18n.py); with none, English */
+  var W = {};
+  try { W = JSON.parse(doc.getElementById('docs-words').textContent); } catch (e) { W = {}; }
+  function t(s) { return W[s] || s; }
+
   /* Copy */
   doc.querySelectorAll('[data-copy]').forEach(function (button) {
     button.addEventListener('click', function () {
       var text = button.closest('.code').querySelector('pre').innerText;
       var done = function () {
-        button.textContent = 'Copied';
+        button.textContent = t('Copied');
         button.classList.add('done');
-        setTimeout(function () { button.textContent = 'Copy'; button.classList.remove('done'); }, 1400);
+        setTimeout(function () { button.textContent = t('Copy'); button.classList.remove('done'); }, 1400);
       };
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done); else done();
     });
@@ -54,8 +60,8 @@
   var count = doc.querySelector('[data-search-count]');
   var index = null;
   var kind = '', at = 0, shown = [];
-  var KINDS = ['Tutorial', 'Guide', 'Reference', 'How it works'];
-  var TRY = ['start', 'slot', 'preflight', 'pull request', 'card'];
+  var KINDS = [t('Tutorial'), t('Guide'), t('Reference'), t('How it works')];
+  var TRY = [t('start'), t('slot'), 'preflight', t('pull request'), t('card')];
 
   function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -100,7 +106,7 @@
     if (!words.length) {
       filters.innerHTML = '';
       count.textContent = '';
-      list.innerHTML = '<div class="search-empty"><b>Search every page</b>Type a word, or the name of a check.<ul>' +
+      list.innerHTML = '<div class="search-empty"><b>' + t('Search every page') + '</b>' + t('Type a word, or the name of a check.') + '<ul>' +
         TRY.map(function (t) { return '<li><button type="button" data-try="' + t + '">' + t + '</button></li>'; }).join('') + '</ul></div>';
       shown = [];
       return;
@@ -111,15 +117,15 @@
     var per = {};
     all.forEach(function (r) { per[r.e.k] = (per[r.e.k] || 0) + 1; });
     if (kind && !per[kind]) kind = '';
-    filters.innerHTML = '<button type="button" data-kind="" aria-pressed="' + (!kind) + '">All<span>' + all.length + '</span></button>' +
+    filters.innerHTML = '<button type="button" data-kind="" aria-pressed="' + (!kind) + '">' + t('All') + '<span>' + all.length + '</span></button>' +
       KINDS.filter(function (k) { return per[k]; }).map(function (k) {
         return '<button type="button" data-kind="' + k + '" aria-pressed="' + (kind === k) + '">' + k + '<span>' + per[k] + '</span></button>';
       }).join('');
     shown = all.filter(function (r) { return !kind || r.e.k === kind; }).slice(0, 30);
     if (at >= shown.length) at = 0;
-    count.textContent = all.length + (all.length === 1 ? ' result' : ' results');
+    count.textContent = all.length + ' ' + (all.length === 1 ? t('result') : t('results'));
     if (!shown.length) {
-      list.innerHTML = '<div class="search-empty"><b>Nothing for "' + esc(input.value.trim()) + '"</b>Try one word, or fewer letters.</div>';
+      list.innerHTML = '<div class="search-empty"><b>' + t('Nothing for') + ' "' + esc(input.value.trim()) + '"</b>' + t('Try one word, or fewer letters.') + '</div>';
       return;
     }
     list.innerHTML = shown.map(function (r, i) {
@@ -147,8 +153,8 @@
     input.focus();
     if (index) { run(); return; }
     index = [];
-    fetch('/docs/search.json').then(function (r) { return r.json(); }).then(function (rows) { index = rows; run(); }, function () {
-      list.innerHTML = '<div class="search-empty"><b>The search did not load</b>Check the connection, then open the search again.</div>';
+    fetch(dialog.getAttribute('data-search-index') || '/docs/search.json').then(function (r) { return r.json(); }).then(function (rows) { index = rows; run(); }, function () {
+      list.innerHTML = '<div class="search-empty"><b>' + t('The search did not load') + '</b>' + t('Check the connection, then open the search again.') + '</div>';
       index = null;
     });
   }

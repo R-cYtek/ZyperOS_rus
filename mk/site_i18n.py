@@ -191,7 +191,7 @@ def device_texts(data):
 PAGES = {"download": ("downloads.js", "header.js"), "tip": ("tip.js", "header.js"), "fix": ("header.js",)}
 # The parts of the site with an address in every language: a page's links to
 # them, and its header's, stay in its language
-LOCAL = "|".join(["blog", "handhelds", *PAGES])
+LOCAL = "|".join(["blog", "handhelds", "docs", *PAGES])
 
 
 def script_words(names=SCRIPTS):
