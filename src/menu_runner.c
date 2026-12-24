@@ -262,6 +262,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 {
 	const char *heading = NULL;
 	int sel = st->start_sel, n = 0, b;
+	int held = -1;       /* the row under the cursor, by id (st->ids) */
 	float k;
 	/* A menu over the shelf draws when its picture changes (src/pace.h).
 	 * One over a game's paused frame or Now Playing (st->backdrop) draws
@@ -285,6 +286,10 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		if (n > cap) n = cap;
 		if (n <= 0) return MENU_LEFT_GONE;
 
+		/* A row that came or went above the cursor's: the cursor goes with
+		 * its row. Wi-Fi's comes to the top of Connections as an adapter
+		 * starts, and A opened the row above the one chosen */
+		sel = menu_sel_held(st->ids, n, sel, held);
 		/* The list is rebuilt every frame and can shrink under the cursor -
 		 * a rescan finding fewer networks, a row going away. Clamp first,
 		 * then land on something live. */
@@ -295,6 +300,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (!rows[sel].live) sel = menu_step_sel(rows, n, sel, -1);
 		}
 		if (st->sel_out) *st->sel_out = sel;
+		held = st->ids ? st->ids[sel] : -1;
 
 		plat_input_poll(&a->in);
 		/* The memory back at full before a press is acted on, whatever it
@@ -370,6 +376,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			                      : menu_step_heard(a, rows, n, sel, +1, IN_DOWN);
 			if (z) zr_press(z, plat_now_ms());
 		}
+		if (st->ids) held = st->ids[sel];
 
 		/* Volume and brightness keep working here, as they do everywhere.
 		 *
@@ -399,6 +406,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		if (g_menu_sel_to >= 0) {
 			sel = g_menu_sel_to < n ? g_menu_sel_to : n - 1;
 			g_menu_sel_to = -1;
+			held = -1;
 		}
 
 		/* Everything the runner did not consume goes to the screen, so a
@@ -437,6 +445,7 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 			if (g_menu_sel_to >= 0) {
 				sel = g_menu_sel_to;
 				g_menu_sel_to = -1;
+				held = -1;
 			}
 			if (!a->running || want_quit || g_message_stopped) return MENU_LEFT_GONE;
 			/* The screen it opened was left with MENU: out of this one too,

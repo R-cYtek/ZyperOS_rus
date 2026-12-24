@@ -1957,6 +1957,43 @@ static void step_terminates(void)
 	ck(menu_step_sel(dead, 0, 0, +1) == 0, "an empty menu is survivable");
 }
 
+/* A row that comes or goes above the cursor's takes the cursor with its row:
+ * Wi-Fi's on Connections, as an adapter starts with the menu open */
+static void cursor_keeps_its_row(void)
+{
+	static menu_bufs b;
+	menu_row rows[MENU_MAX_ROWS];
+	const char *heading;
+	sys_ui u;
+	pm_row ids[PM_ROWS];
+	bool same = true;
+	int n, k, m, at = 2, held;
+
+	printf("a row that comes above the cursor's:\n");
+	memset(&u, 0, sizeof u);
+	u.tab = PT_CONNECTIONS;
+	u.no_usb_wait = u.no_wifi = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	m = sys_menu_tab_rows(&u, PT_CONNECTIONS, ids);
+	for (k = 0; k < n && k < m; k++)
+		if (b.id[k] != ids[k]) same = false;
+	ck(same && n == m && b.n_ids == n && n > 3 && ids[0] != PM_WIFI, "the build says which row each is");
+	held = b.id[at];
+	u.no_wifi = false;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(b.id[0] == PM_WIFI && menu_sel_held(b.id, n, at, held) == at + 1, "Wi-Fi on top: the cursor stays on its row");
+	u.no_wifi = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(menu_sel_held(b.id, n, at + 1, held) == at, "and as it goes away again");
+	ck(menu_sel_held(b.id, n, 1, PM_WIFI) == 1, "its own row gone: the cursor keeps its place");
+	ck(menu_sel_held(b.id, n, 1, -1) == 1 && menu_sel_held(NULL, n, 1, 0) == 1,
+	   "and in a list not seen yet, or with no ids");
+	u.games = true;
+	u.sys_name = "Test";
+	sys_menu_build(&u, rows, &b, &heading);
+	ck(b.n_ids == 0, "a system's menu has none of the tabs' ids");
+}
+
 /* A menu does not wrap (2026-11-07: the end of a menu does not go back up
  * by itself): Down on the last live row and Up on the first stay
  * where they are, however long the direction is held, and the dead rows at an
@@ -4575,6 +4612,7 @@ int main(void)
 	slots();
 	save_slot();
 	step_terminates();
+	cursor_keeps_its_row();
 	step_does_not_wrap();
 	step_goes_round();
 	menu_tabs();

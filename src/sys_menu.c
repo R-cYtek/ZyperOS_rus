@@ -464,6 +464,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 
 	memset(b->sound, 0, sizeof b->sound);
 	memset(b->choice, 0, sizeof b->choice);
+	b->n_ids = 0;
 
 	if (u->games) {
 		snprintf(b->a, sizeof b->a, "%d", u->game_count);
@@ -923,10 +924,12 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 
 		for (k = 0; k < n; k++) {
 			out[k] = full[ids[k]];
+			b->id[k] = (unsigned char)ids[k];
 			b->sound[k] = PM_SOUND[ids[k]];
 			b->vcol[k] = ids[k] == PM_TEST ? SM_VCOL_INK : 0u;
 			if (u->pm_choice) b->choice[k] = u->pm_choice[ids[k]];
 		}
+		b->n_ids = n;
 		return n;
 	}
 }

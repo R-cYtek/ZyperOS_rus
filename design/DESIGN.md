@@ -1609,6 +1609,10 @@ letter at a time), and the keyboard's grid. *(2026-12-12; the game lists
 2026-12-13: any list held goes faster the same way, so Storage's held
 letter and five-row steps are gone.)*
 
+**The cursor stays on its row.** A row of MENU that comes or goes above it
+(Wi-Fi's, as an adapter starts) moves the cursor with its row, so A never
+opens another one; where its own row goes, it keeps its place.
+
 **A list's page goes by the same rule.** Where L1 and R1 page a list - the
 shelf's list (11.39) and grid (11.47), the home's Grid (11.1), the
 achievement list - they go a screenful on, or to the end where less is

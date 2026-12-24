@@ -51,6 +51,16 @@ int menu_step_sel(const menu_row *rows, int n, int sel, int dir)
 	return sel;
 }
 
+int menu_sel_held(const unsigned char *ids, int n, int sel, int held)
+{
+	int k;
+
+	if (!ids || held < 0) return sel;
+	for (k = 0; k < n; k++)
+		if (ids[k] == held) return k;
+	return sel;
+}
+
 int menu_step_round(const menu_row *rows, int n, int sel, int dir)
 {
 	int k, i;

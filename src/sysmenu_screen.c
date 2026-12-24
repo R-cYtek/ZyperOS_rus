@@ -2789,9 +2789,8 @@ static void look_screen(app *a)
 
 menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 {
+	const sysmenu_ctx *c = ctx;
 	int d = key == IN_RIGHT ? 1 : key == IN_LEFT ? -1 : 0;
-
-	(void)ctx;
 
 	if (a->screen == SCREEN_GAMES) {
 		/* MP4's menu is its own rows - see SM_MP4_ROWS - and which is
@@ -3083,18 +3082,20 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	}
 
 	/* The row's identity rather than its position: a device with no radio has
-	 * fewer of them, and the same list the build used says which is which. */
+	 * fewer of them, and the list the build made says which is which. The
+	 * device is not asked again: an adapter that came since the rows were
+	 * drawn would have A act on the row above. */
 	{
-		sys_ui dev = menu_dev();
-		pm_row ids[PM_ROWS];
-		int n = sys_menu_tab_rows(&dev, (pm_tab)g_tabs.at, ids);
+		const menu_bufs *m = &c->bufs;
 
 		/* L1 and R1 go round the tabs (DESIGN.md 11.3): the row each tab
 		 * is on is kept, and the cursor lands on the next tab's own */
 		if (key == IN_L1 || key == IN_R1) {
-			int dir = key == IN_R1 ? +1 : -1, k;
+			int dir = key == IN_R1 ? +1 : -1, k, n;
+			sys_ui dev = menu_dev();
+			pm_row ids[PM_ROWS];
 
-			if (sel >= 0 && sel < n) g_tab_row[g_tabs.at] = ids[sel];
+			if (sel >= 0 && sel < m->n_ids) g_tab_row[g_tabs.at] = (pm_row)m->id[sel];
 			tabs_turn(&g_tabs, dir);
 			n = sys_menu_tab_rows(&dev, (pm_tab)g_tabs.at, ids);
 			for (k = 0; k < n && ids[k] != g_tab_row[g_tabs.at]; k++) ;
@@ -3103,7 +3104,7 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			redraw_now();
 			return MENU_STAY;
 		}
-		sel = sel >= 0 && sel < n ? (int)ids[sel] : PM_ROWS;
+		sel = sel >= 0 && sel < m->n_ids ? (int)m->id[sel] : PM_ROWS;
 	}
 
 	/* Auto Off, on the left/right idiom Display mode uses. A step past either
@@ -3505,13 +3506,13 @@ void zyperos_menu_for(app *a, int screen)
 		st.start_sel = k < n ? k : 0;
 		c.seen = st.start_sel;
 		st.sel_out = &c.seen;
+		st.ids = c.bufs.id;
 		g_pick.shelf = -1;
 		menu_run(a, &st, sysmenu_build, sysmenu_key, &c);
-		/* where it was closed, for the next time it opens; Strength may
-		 * have come or gone with a Shader step */
-		dev.no_strength = !screen_strength_shown();
-		n = sys_menu_tab_rows(&dev, (pm_tab)g_tabs.at, ids);
-		if (c.seen >= 0 && c.seen < n) g_tab_row[g_tabs.at] = ids[c.seen];
+		/* where it was closed, for the next time it opens, in the rows as
+		 * they were then */
+		if (c.seen >= 0 && c.seen < c.bufs.n_ids)
+			g_tab_row[g_tabs.at] = (pm_row)c.bufs.id[c.seen];
 	} else {
 		g_pick.shelf = -1;
 		menu_run(a, &st, sysmenu_build, sysmenu_key, &c);
