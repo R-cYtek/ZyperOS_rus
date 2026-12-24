@@ -44,9 +44,9 @@ pub const PANELS: [&str; 11] = ["0", "1", "2", "3", "4", "4v22", "plus", "rgb20s
 /// board/r36s/overlays/README, and its scripts/r36s-clone-check.py's
 /// BOARDS): the only values zy_clone= is ever given here. None of them is
 /// one of PANELS, so a value says which line it goes on.
-pub const CLONES: [&str; 20] = [
+pub const CLONES: [&str; 21] = [
     "v1p3a", "v1p8a", "v2p1", "v2p1a", "v3p3", "v3pa", "g80p8", "g80p9", "eep1", "k36p1", "eep4", "k36p4", "ultrav1",
-    "ultrav2", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548",
+    "ultrav2", "ultrax", "ss2551", "ss2601", "ssp1", "ssp2", "ssp4", "ss2548",
 ];
 
 /// The handhelds a board's zy_handheld= line names (boot-prelude.cmd): each
@@ -220,11 +220,12 @@ pub const NOT_SURE: &str = "not-sure";
 /// out for now: its G80D-MB, GR36S-MB, R36 MAX and R36S-V20 2025-05-18
 /// clones.
 ///
-/// And two handhelds on the same clone board, from their own stock trees
+/// And three handhelds on the same clone tree, from their own stock trees
 /// (their vendors', rk3326-evb-lp3-v12-linux.dtb): the K36, one row for each
 /// of its two panels (its Panel 1 trees, plain, "V2" and "2TF", give the
 /// same overlay), and the R36 Ultra, one row for each of its two stock trees
-/// (the same 720x720 panel at 50 and 45 MHz). And the R36S EE clones on the
+/// (the same 720x720 panel at 50 and 45 MHz), and the R36 Ultra X, a
+/// 1024x768 one on a board of its own, GRC802-MB V1.1-20260305. And the R36S EE clones on the
 /// K36's board, a row for each of the same two panels, their right stick
 /// not turned round as the K36's is (the board comes both ways): the Panel 4
 /// one's stock tree came on a board printed R36S-V20 2025-05-18.
@@ -246,7 +247,7 @@ pub const NOT_SURE: &str = "not-sure";
 /// made for them, for a board whose screen stays black with its mark's; and
 /// board Y3506_V04_20250529 marked 2548, from its own tree: Panel 2's panel,
 /// its own sound and battery.
-pub const BOARDS: [Board; 48] = [
+pub const BOARDS: [Board; 49] = [
     Board { id: NOT_SURE, name: "Not sure", group: "common", panel: None, clone: None, tested: false, handheld: None, parts: None, light: None },
     // R36S-V12 2023-08-18 Panel 4: panel 4, as on Sylver's unit, the board
     // ZyperOS's R36S card was first started on (docs/devices/r36s.md)
@@ -321,6 +322,9 @@ pub const BOARDS: [Board; 48] = [
     clone("k36p4", "K36 · Panel 4", false),
     clone("ultrav1", "R36 Ultra · V1", false),
     clone("ultrav2", "R36 Ultra · V2", false),
+    // GRC802-MB V1.1-20260305: its 1024x768 panel, FN, L2 and R2 on lines of
+    // their own, the R36 Ultra's Wi-Fi
+    clone("ultrax", "R36 Ultra X", false),
     // Y3506_V05_20251215, its two marks: the same board, each its own panel;
     // then the Y3506's other panels
     clone("ss2551", "Y3506_V05_20251215 · 2551 (Panel 3)", false),

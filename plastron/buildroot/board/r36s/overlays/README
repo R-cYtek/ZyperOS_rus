@@ -133,6 +133,11 @@ stock cards' rf3536k3ka.dtb, the same way):
   clone-ultrav1  the R36 Ultra: R36 Ultra, Stock
   clone-ultrav2  the R36 Ultra: R36 Ultra, Stock V2 (the same 720x720
                  panel as Stock, at 45 MHz for 50)
+  clone-ultrax   the R36 Ultra X, board GRC802-MB V1.1-20260305: R36 Ultra
+                 X, Stock, its 1024x768 panel at the R46H's mode, flags and
+                 clock lane (panel-r46h, above) for its own 62 MHz, on a
+                 controller of the same kind; its battery charged to 4.2 V,
+                 its cell's, for its tree's 4.35 V. No unit has run it yet
 
 Their joypads are their vendors' drivers' (play_joystick, micro,gamepad):
 the trees name the sticks' lines and the buttons' lines, but not the
@@ -142,6 +147,10 @@ commit de38c910be11d9de9e287db0e80eecab5523ca24, boot/dArkOS/consoles/:
 
   k36/rk3326-k36-linux.dtb              channels 2 3 1 0, both sticks turned
   r36ultra/rk3326-r36ultra-linux.dtb    channels 2 3 1 0, the left turned
+  r36ultrax/rk3326-r36ultrax-linux.dtb  channels 2 3 1 0, the left turned,
+                                        and FN on gpio3 PD2, R2 on PA0, L2
+                                        on PA6, where the stock tree has
+                                        keys and the clone tree has none
   clone type1 panel1/rk3326-r36s-type1-panel1-linux.dtb
                                         channels 2 3 1 0, the left turned
   clone type1 panel2/rk3326-r36s-type1-panel2-linux.dtb

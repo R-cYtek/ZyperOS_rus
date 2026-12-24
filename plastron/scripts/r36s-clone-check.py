@@ -9,12 +9,12 @@ zy_clone= picks one, and U-Boot lays it on the clone tree with "fdt apply".
 
 Each board's lines are below as its stock tree has them (dArkOSen-R36S,
 djparentx/dArkOSen-R36S at 28f5427f7ae953ee6e813618705baf569fef0f27, MIT,
-boot/dtb/clone/*/rk3326-r36s-linux.dtb; the K36's and the R36 Ultra's own,
-rk3326-evb-lp3-v12-linux.dtb, and the R36S EE clone's, rf3536k3ka.dtb,
+boot/dtb/clone/*/rk3326-r36s-linux.dtb; the K36's, the R36 Ultra's and the
+R36 Ultra X's own, rk3326-evb-lp3-v12-linux.dtb, and the R36S EE clone's, rf3536k3ka.dtb,
 with their sticks' channels and orientation from lcdyk0517/arkos4clone at
 de38c910be11d9de9e287db0e80eecab5523ca24, MIT, boot/dArkOS/consoles/k36/,
-r36ultra/, "clone type1 panel1"/ and "clone type1 panel2"/), written out
-here by hand, apart
+r36ultra/, r36ultrax/, "clone type1 panel1"/ and "clone type1 panel2"/),
+written out here by hand, apart
 from the script that makes the overlays, so a change to either shows.
 
   r36s-clone-check.py
@@ -34,8 +34,8 @@ from the script that makes the overlays, so a change to either shows.
       dArkOSen-R36S's folders, below), the same bytes as the one here.
   r36s-clone-check.py --vendor DIR --sticks DIR
       The same for the boards whose stock trees are their vendors' own (the
-      K36's, the R36 Ultra's and the R36S EE clone's, in DIR as their
-      folders below), with
+      K36's, the R36 Ultra's, the R36 Ultra X's and the R36S EE clone's,
+      in DIR as their folders below), with
       arkos4clone's boot/dArkOS/consoles/ for their sticks.
   r36s-clone-check.py --y3506-stock DIR
       The same for the Y3506 boards, from DIR's stock trees (a folder each,
@@ -104,7 +104,11 @@ BOTH = LEFT + ['invert-absrx', 'invert-absry']
 # arkos4clone's consoles; one with no second
 # card slot (slot False) has its sdio turned off, or set up for the Wi-Fi
 # chip soldered there: an RK915 (wifi, its host-wake line), as
-# board/r36s/dts/rk3326-rk915.dtsi sets the slot up.
+# board/r36s/dts/rk3326-rk915.dtsi sets the slot up. One with buttons on
+# other lines than the clone tree's names them (keys, by their node there),
+# and one that charges below what its stock tree says, the voltage (volts,
+# r36s-panel.py's CHARGE_VOLTAGE); quiet: its panel's start sequence goes out
+# with the clock lane at rest (r36s-panel.py's VENDOR_LINK).
 BOARDS = {
     'v1p3a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 3 A', reset=P('gpio3 PD3'),
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
@@ -201,6 +205,19 @@ BOARDS = {
                     reset=P('gpio3 PD3'), switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'),
                     amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2832, init=24,
                     mode='45000 720,140,80,140 720,20,4,20'),
+    # The R36 Ultra X, board GRC802-MB V1.1-20260305: a 1024x768 panel on a
+    # power switch of its own, FN, R2 and L2 on other lines than the clone
+    # tree's, the R36 Ultra's RK915, and a 4.2 V cell its stock tree charges
+    # to 4.35 V. Its panel takes the R46H's mode, flags and clock lane, on a
+    # controller of the same kind (r36s-panel.py's VENDOR_LINK). Not run on
+    # one yet. Its stock tree names a second light's line (charge_blue_gpio,
+    # gpio0 PA0) too, but nobody has said which lights its case shows
+    'ultrax': dict(stock='R36 Ultra X/Stock', name='R36 Ultra X', vendor=True,
+                   sticks_tree='r36ultrax/rk3326-r36ultrax-linux.dtb', slot=False, wifi=P('gpio0 PA1'),
+                   reset=P('gpio3 PD3'), switch=P('gpio2 PA4'), rail=None, sticks=P('gpio2 PB3'),
+                   amp=P('gpio3 PA7'), card=AMPLIFIED, mah=3587, volts=4.2, init=160, steady=True, quiet=True,
+                   mode='52272 1024,24,8,33 768,16,8,8',
+                   keys=dict(sw13=P('gpio3 PD2'), sw20=P('gpio3 PA0'), sw21=P('gpio3 PA6'))),
     # The Y3506 boards, on the Y3506 tree (tree='y3506'): their overlays
     # hold the panel, in its stock tree's native mode, the sound card (the
     # R36S's for the class D alone, the class D's with its amplifier line,
@@ -262,6 +279,15 @@ Y3506_CARDS = ('rk817-sound', 'rk817-sound-classd-amp', 'rk817-sound-amplified')
 # line, GPIO0_A2, the slot's power sequence; the slot's switches
 RK915_ENABLE = P('gpio0 PA2')
 RK915_SLOT = ('non-removable', 'no-sd', 'no-mmc', 'supports-rk915', 'keep-power-in-suspend', 'mmc-pwrseq')
+
+# The clone tree's buttons, by their node: each one's line and its code
+CLONE_KEYS = dict(
+    sw1=(P('gpio3 PC6'), 0x220), sw2=(P('gpio3 PC7'), 0x221), sw3=(P('gpio3 PC4'), 0x222), sw4=(P('gpio3 PC5'), 0x223),
+    sw5=(P('gpio3 PC0'), 0x131), sw6=(P('gpio3 PC1'), 0x130), sw7=(P('gpio3 PC3'), 0x134), sw8=(P('gpio3 PC2'), 0x133),
+    sw11=(P('gpio2 PB5'), 0x13d), sw12=(P('gpio2 PB6'), 0x13e), sw13=(P('gpio3 PB2'), 0x13c),
+    sw15=(P('gpio3 PB5'), 0x136), sw16=(P('gpio3 PB3'), 0x137), sw19=(P('gpio3 PD0'), 0x13a),
+    sw20=(P('gpio3 PB4'), 0x139), sw21=(P('gpio3 PB6'), 0x138), sw22=(P('gpio3 PD1'), 0x13b),
+)
 
 # What the clone tree holds for every board (rk3326-gameconsole-r36s-clone-zyperos.dts)
 SHARED = dict(dc=P('gpio3 PA5'), host=P('gpio3 PA4'), led=P('gpio0 PC1'), jack=P('gpio2 PC6'))
@@ -455,6 +481,8 @@ def check_overlay(oid, b):
     check(flags and bool(int(flags.group(1), 16) & CLOCK_STOPS) != b.get('steady', False),
           'its DSI clock %s' % ('never stops' if b.get('steady') else 'stops between lines'))
     check(sum(1 for l in desc if l.startswith('I ')) == b['init'], 'its %d init commands' % b['init'])
+    check(('zyperos,init-lp-clock' in panel.props) == b.get('quiet', False),
+          'its start sequence with the clock lane %s' % ('at rest' if b.get('quiet') else 'running'))
     if b.get('tree') == 'y3506':
         # Its panel, its sound card and its battery alone: the Y3506 tree
         # holds the rest
@@ -489,6 +517,10 @@ def check_overlay(oid, b):
     pad = o.by.get('joypad')
     turned = sorted(k for k in BOTH if pad is not None and k in pad.props)
     check(turned == sorted(b.get('inverts', LEFT)), 'the sticks\' axes turned round: %s' % ' '.join(b.get('inverts', LEFT)))
+    own = {k.name: o.gpio_at(k, 'gpios') for k in (pad.kids if pad is not None else [])}
+    check(own == {k: v + (1,) for k, v in b.get('keys', {}).items()} and ('btn_pins' in o.by) == bool(own),
+          'its buttons %s' % (', '.join('%s on %s' % (k, name(v)) for k, v in sorted(b['keys'].items()))
+                              if b.get('keys') else 'on the clone tree\'s lines'))
     if b['amp']:
         check(o.gpio('spk_amp', 'enable-gpios') == b['amp'] + (0,), 'the amplifier line on %s' % name(b['amp']))
     else:
@@ -519,6 +551,9 @@ def check_overlay(oid, b):
     bat = o.by.get('battery')
     check(bat is not None and bat.u32s('charge-full-design-microamp-hours') == [b['mah'] * 1000],
           'a %d mAh battery' % b['mah'])
+    if b.get('volts'):
+        check(bat is not None and bat.u32s('constant-charge-voltage-max-microvolt') == [int(b['volts'] * 1000000)],
+              'charged to %.2f V' % b['volts'])
 
 
 # ---- an overlay on the built clone tree --------------------------------------
@@ -728,6 +763,16 @@ def check_applied(oid, b, base, tool):
     turned = sorted(k for k in BOTH if k in pad.props)
     check(turned == sorted(b.get('inverts', LEFT)) and pad.u32s('amux-channel-mapping') == [2, 3, 1, 0],
           'the sticks\' channels 2 3 1 0, their axes turned round: %s' % ' '.join(b.get('inverts', LEFT)))
+    keys = {n: (l, c) for n, (l, c) in CLONE_KEYS.items()}
+    keys.update({n: (l, CLONE_KEYS[n][1]) for n, l in b.get('keys', {}).items()})
+    check({k.name: (gp(k, 'gpios'), k.u32s('linux,code')) for k in pad.kids if 'gpios' in k.props} ==
+          {n: (l + (1,), [c]) for n, (l, c) in keys.items()}, 'its %d buttons on their pins, each active low' % len(keys))
+    pulled = set()
+    for h in pad.u32s('pinctrl-0') or []:
+        pins = ph[h].u32s('rockchip,pins') if h in ph else []
+        pulled |= {(pins[j], pins[j + 1]) for j in range(0, len(pins) - 3, 4) if pins[j + 2] == 0
+                   and pins[j + 3] == label('pcfg_pull_up').u32s('phandle')[0]}
+    check(pulled == {l for l, _ in keys.values()}, 'btn-pins: each button\'s pin a GPIO, pulled up, and no other')
     amp = label('spk_amp')
     cards = {c: root.at('/' + c) for c in CARDS}
     card = cards[b['card']]
