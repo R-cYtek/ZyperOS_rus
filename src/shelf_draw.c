@@ -579,8 +579,8 @@ void game_facts_read(app *a, int owner, const game_entry *g, game_page_state *p)
 	 * and its .cht files only for a game that has some on */
 	p->crashed = false;
 	p->cheats[0] = p->cheats_on[0] = '\0';
-	if (cheats_shelf_line(system, g->file, p->cheats_on, sizeof p->cheats_on,
-	                      &p->crashed) > 0) {
+	if (cheats_shelf_line(system, game_system_folder(system, g), g->file, p->cheats_on,
+	                      sizeof p->cheats_on, &p->crashed) > 0) {
 		if (p->crashed) {
 			snprintf(p->cheats, sizeof p->cheats, "%s · %s",
 			         p->cheats_on, T(S_CHEATS_SHELF_CRASHED));
