@@ -971,9 +971,10 @@ void media_shot(app *a)
 		/* Delete, the video row's question, over the page */
 		ui_scrim(a->r, 0);
 		confirm_preview(a, CQ_MEDIA_VIDEO_DELETE, T(S_MEDIA_DELETE_ASK));
-	} else if (!strcmp(name, "failed")) {
-		/* A picture or a video that did not come, as result_message says it */
-		const char *text = T(S_MEDIA_FAILED);
+	} else if (!strcmp(name, "failed") || !strcmp(name, "unchanged")) {
+		/* A picture or a video that did not come, or a cover that the card
+		 * did not take, as result_message says it */
+		const char *text = T(*name == 'f' ? S_MEDIA_FAILED : S_MEDIA_UNCHANGED);
 		int w = menu_std_width(a);
 		char lines[3][LB_LINE];
 		menu_row rows[3];
