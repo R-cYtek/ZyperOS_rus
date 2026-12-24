@@ -302,6 +302,8 @@ function place() {
 		box(line, L.dpad.cx - L.room / 2, L.select.y + L.select.h + 8, L.room - 8, 0);
 		line.style.height = '';
 	}
+	/* A window too short for the keys' column over the d-pad goes without it */
+	line.style.visibility = shown && L.side && L.select.y + L.select.h + 8 + line.offsetHeight > L.dpad.cy - L.dpad.d * 0.58 ? 'hidden' : '';
 	document.documentElement.style.setProperty('--gut', L.gut + 'px');
 	box(document.querySelector('.bar'), L.bar.x, L.bar.y, L.bar.w, L.bar.h);
 	box(view, L.view.x, L.view.y, L.view.w, Math.max(L.view.h, L.pic.h));
