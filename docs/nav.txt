@@ -31,6 +31,7 @@ group "The pieces"
 page card system docs/system/card.md
 page running system docs/system/running.md
 page game-start system docs/system/game-start.md
+page saves system docs/system/saves.md
 
 book porting "Porting" "Port to a handheld"
 group "The path"
