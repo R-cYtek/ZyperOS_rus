@@ -143,9 +143,12 @@ def start(env, tag, up=False, dies=0, ends='', more=None):
     # From the options before RUN to SETIDLE, the last line sent with a game
     first = max((i for i in range(runs[-1]) if lines[i].startswith(('START', 'RUN\t'))), default=-1) + 1
     last = next((i for i in range(runs[-1], len(lines)) if lines[i].startswith('SETIDLE')), len(lines) - 1)
+    # One that is up is told quiet and the low battery as they are read too,
+    # and again with the game's own lines, as a new one is: the last counts
+    given = [ln for i, ln in enumerate(lines[first:last + 1], first)
+             if ln.split('\t')[0] != 'PREMAP' and ln not in lines[i + 1:runs[-1]]]
     # The loading picture's file has the launcher's own pid in its name
-    return ([re.sub(r'(zyperos-loading-)\d+', r'\1PID', ln) for ln in lines[first:last + 1]
-             if ln.split('\t')[0] != 'PREMAP'], len(runs), r.stderr)
+    return [re.sub(r'(zyperos-loading-)\d+', r'\1PID', ln) for ln in given], len(runs), r.stderr
 
 
 def run_keys(lines):
@@ -162,8 +165,9 @@ def differs(a, b):
     """The first keys or lines that are not the same, for the report"""
     ka, kb = run_keys(a), run_keys(b)
     keys = [f'{k}: {ka.get(k)!r}, {kb.get(k)!r}' for k in sorted(ka.keys() | kb.keys()) if ka.get(k) != kb.get(k)]
-    other = [ln for ln in a if ln not in b and not ln.startswith('RUN\t')]
-    return (keys + [f'not given: {ln!r}' for ln in other])[:12] or 'the same lines in another order'
+    other = [f'{w}: {ln!r}' for w, x, y in (('not given', a, b), ('given too', b, a))
+             for ln in x if ln not in y and not ln.startswith('RUN\t')]
+    return (keys + other)[:12] or f'the same lines in another order or number: {a}, {b}'
 
 
 if not BIN.exists():
@@ -214,6 +218,18 @@ def each_way(tag):
     check('no Diatom to start: the shelf, which says so',
           n == 0 and 'exit: back' in log and "couldn't start it" in log, (n, log[-600:]))
 
+
+def stopped(sig, _):
+    """Stopped from outside: its launchers and stand-ins end with it, at
+    once, rather than after every game still to start"""
+    subprocess.run(['pkill', '-KILL', '-P', str(os.getpid())])
+    for tag in GAMES:
+        ended(ALL / tag / 'root')
+    shutil.rmtree(tmp, ignore_errors=True)
+    os._exit(128 + sig)
+
+
+signal.signal(signal.SIGTERM, stopped)
 
 try:
     with ThreadPoolExecutor(len(GAMES)) as pool:
