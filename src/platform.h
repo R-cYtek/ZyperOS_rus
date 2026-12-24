@@ -183,6 +183,11 @@ void plat_video_under(SDL_Texture *tex, const SDL_Rect *src, const SDL_Rect *dst
  * plastron's splash --still to hold while a port loads (launch_port). False
  * where there is nothing to hold it with. */
 bool plat_save_screen(const char *path);   /* optional: false */
+/* The size of that picture as it is seen: the panel's pixels, landscape
+ * whichever way the panel is mounted, the canvas on them where
+ * canvasfit_place puts it (src/canvasfit.h). For what goes over the picture
+ * later (src/portload.c's port_out_write). False where nothing is saved. */
+bool plat_still_size(SDL_Point *size);   /* optional: false */
 /* The texture the frame on the panel now was drawn in, which keeps it until
  * the next frame is drawn: the Pixel 2's screen texture, the host's desk
  * screen, a panel of another size's (the Smart Pro's); NULL where ZyperOS
