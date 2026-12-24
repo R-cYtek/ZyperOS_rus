@@ -289,7 +289,6 @@ static void t_mark(const char *what)
  * asks. `since` is put before `drawn` and read after it, so nobody sees the
  * first frame with the time before it. */
 static latework g_late;
-void late_work_tick(void);
 static latework late_get(void)
 {
 	latework l;
@@ -316,7 +315,6 @@ static void late_work_game(void)
 
 	latework_game(&l, plat_now_ms());
 	late_put(&l);
-	late_work_tick();
 }
 bool late_work_may(void)
 {
@@ -332,28 +330,20 @@ bool late_work_start_over(void)
 	g_late.over = latework_start_over(&l, plat_now_ms());
 	return g_late.over;
 }
-/* The same answer for the card's scripts, which cannot ask: LATE_WORK_FILE is
- * there exactly while late_work_may() is true. A job of launch.sh or
- * device.sh waits for the file before it begins, and one that goes on looks
- * again between its steps. In /run, so nothing is written to the card. The
- * launcher's thread, from every screen's loop and each pass of a game's; the
- * first call of a launcher takes away the file of the one before it (a
- * launcher that starts again after a port). */
-#define LATE_WORK_FILE "/run/zyperos-late-work"
+/* A device's own work that can wait (the card's launch.sh, device_late): a
+ * job of the script waits on LATE_HOOK, and this starts it, once, the first
+ * time such work may run (src/latework.h, latework_hook_start). So it begins
+ * by the launcher's word, which knows the first frame and a game, and not by
+ * a clock. From every screen's loop; the launcher's thread. */
+#define LATE_HOOK "/run/zyperos-late"
 void late_work_tick(void)
 {
-	static int said = -1;
-	int may = late_work_may();
+	static bool told;
 
-	if (may == said) return;
-	said = may;
-	if (may) {
-		int fd = open(LATE_WORK_FILE, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
-
-		if (fd >= 0) close(fd);
-	} else {
-		unlink(LATE_WORK_FILE);
-	}
+	if (told || !late_work_may()) return;
+	told = true;
+	if (latework_hook_start(LATE_HOOK) > 0)
+		fprintf(stderr, "start: the device's work that can wait begins\n");
 }
 
 /* The start's RCU grace periods, expedited (the kernel's rcu_expedited, its
@@ -9025,9 +9015,6 @@ int main(int argc, char *argv[])
 	 * and every other one. */
 	if (!shot_path) sshlink_stop();
 	t_boot0 = plat_now_ms();
-	/* A launcher before this one may have left its word for the card's
-	 * scripts: it goes, as nothing that can wait runs in a start */
-	if (!shot_path) late_work_tick();
 	if (!shot_path) start_rcu(true);
 	paths_init();
 

@@ -14,12 +14,18 @@
  * between its steps; late_work_start_over(), true once and for good, for what
  * begins once the start is over and then stays.
  *
- * The rule alone, no clock and no state of its own: the launcher keeps one
+ * A device's own late work is a hook (latework_hook_start, below): the
+ * card's launch.sh runs device_late, once a boot, when the launcher says so.
+ *
+ * The rule has no clock and no state of its own: the launcher keeps one
  * latework (src/main.c). tools/latework-check.c walks it. */
 #ifndef ZYPEROS_LATEWORK_H
 #define ZYPEROS_LATEWORK_H
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdbool.h>
+#include <unistd.h>
 
 #define LATEWORK_AFTER_MS 10000u
 
@@ -61,6 +67,23 @@ static inline bool latework_start_over(latework *l, unsigned now)
 {
 	if (!l->over && latework_may(l, now)) l->over = true;
 	return l->over;
+}
+
+/* A device's own work that can wait (the card's launch.sh, device_late):
+ * a job of the script waits on the FIFO `fifo` and runs device_late when a
+ * line comes. The launcher writes that line once, the first time
+ * latework_may is true, so the job starts by the launcher's word and not by a
+ * clock. 1 a job took the word; 0 none waits (no FIFO, or nobody reads it: a
+ * device with nothing to do, or a launcher that started again); -1 it failed.
+ * It never waits: with no reader the open comes back at once */
+static inline int latework_hook_start(const char *fifo)
+{
+	int fd = open(fifo, O_WRONLY | O_NONBLOCK | O_CLOEXEC), ok;
+
+	if (fd < 0) return errno == ENXIO || errno == ENOENT ? 0 : -1;
+	ok = write(fd, "1\n", 2) == 2;
+	close(fd);
+	return ok ? 1 : -1;
 }
 
 #endif

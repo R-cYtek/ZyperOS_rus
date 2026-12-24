@@ -555,9 +555,9 @@ bool late_work_may(void);
  * for as long as the launcher runs, also in a game: for what begins once the
  * start is over and then stays. The launcher's thread only. */
 bool late_work_start_over(void);
-/* The answer of late_work_may() kept as a file for the card's scripts,
- * /run/zyperos-late-work: there exactly while it is true. From every screen's
- * loop (tick_theme) and each pass of a game's; the launcher's thread. */
+/* A device's own work that can wait (launch.sh's device_late), started once,
+ * the first time late_work_may() is true. From every screen's loop
+ * (tick_theme); the launcher's thread. */
 void late_work_tick(void);
 extern home_song g_home_song;
 extern SDL_Texture *g_folder_icon;

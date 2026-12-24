@@ -45,6 +45,7 @@ SDCARD=/mnt/SDCARD
 # named below, each nothing where device.sh does not say otherwise.
 device_card() { :; }       # before the card's folders are made
 device_log() { :; }        # once this boot's log is open
+device_late() { :; }       # once a boot, when the launcher says the start is over
 device_boot_mount() { return 1; }  # the boot partition readable at BOOT_DIR
 device_boot_unmount() { :; }       # and let go of again
 device_resident() { :; }   # just before Diatom starts
@@ -197,6 +198,15 @@ LOG=$LOGS_PATH/zyperos.log
 	[ -f "$LOG.prev" ] && mv -f "$LOG.prev" "$LOG.1"
 ) &
 device_log
+# Work of the device's that can wait (device_late): once a boot, when the
+# launcher says that the start is over: ten seconds after the home's first
+# frame, with no game running (src/latework.h). The job waits on a FIFO, and
+# the launcher writes it one line (late_work_tick): no clock and no polling,
+# and nothing of it runs while the launcher starts. Where the system has no
+# mkfifo, device_late does not run.
+LATE=/run/zyperos-late
+rm -f "$LATE"
+mkfifo "$LATE" 2> /dev/null && { read -r _ < "$LATE"; rm -f "$LATE"; device_late; } >> "$LOG" 2>&1 &
 # The kernel's log into this one for the whole session, every handheld's
 # the same way (zyperos.elf --kernel-follow, src/kfollow.h): its lines but
 # the debug ones, with the kernel's time, and a word when a burst went

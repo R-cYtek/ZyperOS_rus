@@ -3,7 +3,12 @@
  * seconds after one. The rule alone, against a clock of its own. */
 #include "../src/latework.h"
 
+#include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 
 static int fails;
 
@@ -69,6 +74,42 @@ int main(void)
 		latework_first_frame(&w, near);
 		ck(!latework_may(&w, near + 9999u) && latework_may(&w, near + 10000u) && latework_may(&w, 20000u),
 		   "the clock's wrap changes nothing");
+	}
+
+	/* The device's hook: a job that waits on a FIFO takes the launcher's word;
+	 * with no FIFO or nobody reading it the launcher does not wait */
+	{
+		char dir[] = "/tmp/latework-check.XXXXXX", fifo[64], got[64];
+		pid_t pid;
+		int st = -1;
+
+		ck(mkdtemp(dir) != NULL, "a folder for the hook's FIFO");
+		snprintf(fifo, sizeof fifo, "%s/late", dir);
+		snprintf(got, sizeof got, "%s/got", dir);
+		ck(latework_hook_start(fifo) == 0, "no FIFO: nothing to start, and no wait");
+		ck(mkfifo(fifo, 0600) == 0, "the FIFO made");
+		ck(latework_hook_start(fifo) == 0, "a FIFO nobody reads: nothing to start, and no wait");
+		pid = fork();
+		if (pid == 0) {
+			/* The card's job, as launch.sh has it: one line read, then its work */
+			char line[8] = "";
+			int fd = open(fifo, O_RDONLY);
+
+			if (fd < 0 || read(fd, line, sizeof line - 1) != 2 || strcmp(line, "1\n")) _exit(1);
+			fd = open(got, O_WRONLY | O_CREAT, 0600);
+			_exit(fd < 0);
+		}
+		{
+			int r = 0, i;
+
+			/* The job is in its open by now, or a moment later */
+			for (i = 0; i < 200 && (r = latework_hook_start(fifo)) == 0; i++) usleep(5000);
+			ck(r == 1, "a job that waits takes the launcher's word");
+		}
+		ck(pid > 0 && waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0 && access(got, F_OK) == 0,
+		   "and the job ran, once it had the line");
+		ck(latework_hook_start(fifo) == 0, "a second word finds nobody: the job runs once");
+		unlink(got); unlink(fifo); rmdir(dir);
 	}
 
 	if (fails) { printf("FAIL: %d of work that can wait\n", fails); return 1; }

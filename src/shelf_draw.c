@@ -327,7 +327,7 @@ bool tick_theme(app *a)
 	 * the top bar; another handheld's ask opens on the shelf's own pass */
 	sync_tick(a, g_ctl_shelf_pass);
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
-	/* Work that can wait, said to the card's scripts as a file (src/latework.h) */
+	/* A device's own work that can wait, started once (src/latework.h) */
 	late_work_tick();
 	tick_update_trial();
 	/* A list's cursor showing a language, a zone, an accent or a theme that
