@@ -7251,11 +7251,13 @@ the PIN the tab kept; on the hotspot, once the phone is on the new network:
 its password is new each time). "The game ended" is final.
 
 **Picture off** moves nothing: the picture's ink frame stays where it is,
-and Zyper sleeps in it, as on the charging screen (10.1's curled sleep: a
-breath over **zyper-sleep**, his three z's over **zyper-z**), drawn in the
-picture's own pixels, so he is pixel art at the game's size, with the
-switch's name under him. With Reduce Motion he lies still, a z in each
-lane. *(2026-12-24: the picture's place is never empty, and the pad never
+and Zyper falls asleep in it, as in Try It and on the clock: he lies down
+(**move**), his head goes down onto his paws over **zyper-doze** (out), his
+eyes shut at 60% of it, and at its end he curls up (10.1's curled sleep: a
+breath over **zyper-sleep**, his three z's over **zyper-z**, where the
+launcher has them). He is drawn in the picture's own pixels, so he is pixel
+art at the game's size, with the switch's name under him. With Reduce
+Motion he is curled up at once and lies still, a z in each lane. *(2026-12-24: the picture's place is never empty, and the pad never
 jumps under a thumb.)*
 
 Picture off switched off, or the tab shown again, the picture is back at

@@ -345,12 +345,16 @@ function place() {
 
 /* ---- Picture off: Zyper asleep in the picture's frame --------------------- */
 
-/* He is the launcher's own sleeping Zyper (art.js's nap frames and z's, from
+/* He is the launcher's own Zyper (art.js's frames and z's, from
  * src/zyperbody.c), on the canvas over the picture and in the picture's own
- * pixels: curled up, a breath in and out over zyper-sleep, his three z's
- * each going up and fading in and out over zyper-z, a third of it after the
- * last (zy_zee_at's lanes and steps). With Reduce Motion he lies still, a z
- * in each lane. The picture's canvas under him is not drawn on meanwhile. */
+ * pixels, and he falls asleep as in Try It and on the clock: he lies down
+ * (move), his head goes down onto his paws over zyper-doze (out), his eyes
+ * shut at 60% of it, and at its end he curls up: a breath in and out over
+ * zyper-sleep, his three z's each going up and fading in and out over
+ * zyper-z, a third of it after the last, where the launcher has them
+ * (zy_zee_at's lanes and steps). With Reduce Motion he is curled up at
+ * once and lies still, a z in each lane. The picture's canvas under him is
+ * not drawn on meanwhile. */
 const nap = $('nap');
 const token = (name, ms) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || ms;
 let napFrom = 0, napAt = 0, napRaf = 0;
@@ -383,21 +387,31 @@ function drawNap(t) {
 	g.globalAlpha = 1;
 	g.fillStyle = ART.pal.s;
 	g.fillRect(0, 0, w, h);
-	const breath = moving ? 0.5 - 0.5 * Math.cos(2 * Math.PI * t / token('--t-zyper-sleep', 4000)) : 0;
-	const body = sprite('nap-' + Math.round(breath * (N.frames - 1)));
+	/* Lying down, then dozing off, then asleep since `slept` ms */
+	const lie = token('--t-move', 160), doze = token('--t-zyper-doze', 600);
+	const slept = moving ? t - lie - doze : 0;
+	let body;
+	if (slept >= 0) {
+		const breath = moving ? 0.5 - 0.5 * Math.cos(2 * Math.PI * slept / token('--t-zyper-sleep', 4000)) : 0;
+		body = sprite('nap-' + Math.round(breath * (N.frames - 1)));
+	} else if (t < lie) {
+		body = sprite('down-' + Math.min(N.down - 1, Math.floor(t / lie * N.down)));
+	} else {
+		const u = (t - lie) / doze;
+		body = sprite(u >= 0.6 ? 'doze-shut' : 'doze-' + Math.round((1 - (1 - u) ** 5) * (N.doze - 1)));
+	}
 	/* In the middle, a little low and to the left: his z's have the room
 	 * over him and to his right */
-	const x0 = Math.round((w / c - body[0].length) / 2 - 3) * c, y0 = Math.round((h / c - body.length) / 2 + 3) * c;
+	const x0 = Math.round((w / c - body[0].length) / 2 - 3) * c, y0 = Math.round((h / c - body.length) / 2 + 1) * c;
 	put(body, x0, y0);
 	const period = token('--t-zyper-z', 3000);
-	for (let z = 0; z < 3; z++) {
+	for (let z = 0; z < 3 && slept >= 0; z++) {
 		const rs = sprite('zee-' + z);
-		const ph = moving ? (t + z * period / 3) % period / period : 0.5;
+		const ph = moving ? (slept + z * period / 3) % period / period : 0.5;
 		const dx = Math.round(1 + z * 7 + ph), dy = Math.round(2 + z * 5 + ph * 3);
-		g.globalAlpha = Math.sin(Math.PI * ph) * (moving ? Math.min(1, t / 900) : 1);
-		/* its lower left cell, right of and up from the top of his head;
-		 * the sprite has the outline's cell round it */
-		put(rs, x0 + (N.zee[0] + dx - 1) * c, y0 + (N.zee[1] - dy - (rs.length - 2)) * c);
+		g.globalAlpha = Math.sin(Math.PI * ph) * (moving ? Math.min(1, slept / 900) : 1);
+		/* its lower left corner, right of and up from the top of his head */
+		put(rs, x0 + (N.zee[0] + dx) * c, y0 + (N.zee[1] - dy - rs.length) * c);
 	}
 	g.globalAlpha = 1;
 }

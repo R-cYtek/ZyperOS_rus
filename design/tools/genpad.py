@@ -34,12 +34,16 @@ again on the cells for each of the eight directions, half way and all the
 way. B and A go down into their wells the same way, in the same two steps.
 Nothing is ever a picture turned.
 
-With Picture off the page shows Zyper asleep where the game's picture was:
-his curled sleep and his three z's, the launcher's own cells
-(src/zyperbody.c, compiled here and asked for each breath), in the
-palette's letters, so the page and the charging screen show the same dog.
-`nap-N` is a breath's frame (the same frame is never written twice) and
-`zee-N` a z; art.js has, beside them, the cell his z's start from. Python's
+With Picture off the page shows Zyper fall asleep where the game's picture
+was, as in Try It and on the clock: he lies down, his head goes down onto
+his paws, his eyes shut, and he curls up and breathes under his three z's.
+They are the launcher's own cells (src/zyperbody.c, compiled here and asked
+for each pose), with the launcher's own cell round them, in the palette's
+letters, so the page and the handheld show the same dog. `down-N` is him
+lying down, `doze-N` his head going down (`doze-shut` the last of it, his
+eyes shut), `nap-N` a breath's frame (the same frame is never written
+twice) and `zee-N` a z; art.js has, beside them, the cell his z's start
+from. Python's
 standard library, and a C compiler for those.
 """
 import importlib.util
@@ -357,9 +361,12 @@ DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0),
         "up-left": (-1, -1), "up-right": (1, -1), "down-left": (-1, 1), "down-right": (1, 1)}
 
 
-# Zyper asleep, from the launcher's own cells: each breath's frame without the
-# cell round it (the tools add that), then his z's, then the cell they start from
+# Zyper falling asleep and asleep, from the launcher's own cells with its own
+# cell round them: lying down, his head going down, each breath's frame;
+# then his z's, and the cell they start from
 NAP_BREATHS = 9
+NAP_DOWN = 2                    # between standing and lying
+NAP_DOZE = 8                    # his head on its way down, 0 to 1
 NAP = r"""
 #include <stdio.h>
 #include "zyper.h"
@@ -371,9 +378,15 @@ int main(void)
 	zy_body_zee_cell(&col, &row);
 	for (z = 1; z <= ZY_SHINE; z++) printf("%06x ", (unsigned)zy_rgb[z]);
 	printf("%d %d %d %d %d %d\n", ZY_BODY_COLS, ZY_BODY_ROWS, col, row, ZY_ZEES, ZY_ZEE_MAX);
-	for (i = 0; i < BREATHS; i++) {
-		zy_body(&(zy_body_pose){ .gait = ZY_BODY_STAND, .squash = 1, .sleep = 1, .curled = true, .shut = true,
-		                         .breath = (float)i / (BREATHS - 1) }, 0, c);
+	for (i = 0; i < DOWN + DOZE + 1 + BREATHS; i++) {
+		zy_body_pose p = { .gait = ZY_BODY_STAND, .squash = 1 };
+
+		if (i < DOWN) p.duck = (float)(i + 1) / (DOWN + 1);
+		else if (i < DOWN + DOZE) p.duck = 1, p.sleep = (float)(i - DOWN) / (DOZE - 1);
+		else if (i == DOWN + DOZE) p.duck = 1, p.sleep = 1, p.shut = true;
+		else p.duck = 1, p.sleep = 1, p.curled = p.shut = true, p.breath = (float)(i - DOWN - DOZE - 1) / (BREATHS - 1);
+		zy_body(&p, 0, c);
+		zy_outline(&c[0][0], ZY_BODY_COLS, ZY_BODY_ROWS, ZY_BODY_COLS);
 		fwrite(c, 1, sizeof c, stdout);
 	}
 	for (z = 0; z < ZY_ZEES; z++) {
@@ -401,7 +414,7 @@ def nap():
     with tempfile.TemporaryDirectory() as tmp:
         main, exe = Path(tmp) / "nap.c", Path(tmp) / "nap"
         main.write_text(NAP)
-        subprocess.run([os.environ.get("CC", "cc"), "-std=gnu11", "-O1", "-ffp-contract=off", f"-DBREATHS={NAP_BREATHS}",
+        subprocess.run([os.environ.get("CC", "cc"), "-std=gnu11", "-O1", "-ffp-contract=off", f"-DBREATHS={NAP_BREATHS}", f"-DDOWN={NAP_DOWN}", f"-DDOZE={NAP_DOZE}",
                         "-I", str(ROOT / "src"), str(main), str(ROOT / "src/zyperbody.c"), str(ROOT / "src/zyperhead.c"),
                         "-lm", "-o", str(exe)], check=True)
         data = subprocess.run([str(exe)], check=True, stdout=subprocess.PIPE).stdout
@@ -412,7 +425,9 @@ def nap():
     by_color = {v.upper(): k for k, v in pa.palette().items() if v and v.startswith("#") and k in "ksdgwWpt"}
     letter = ["."] + [by_color.get("#" + c.upper()) for c in rgb]
     frames, at = [], 0
-    for _ in range(NAP_BREATHS):
+    names = ([f"down-{i}" for i in range(NAP_DOWN)] + [f"doze-{i}" for i in range(NAP_DOZE)] + ["doze-shut"]
+             + [None] * NAP_BREATHS)
+    for _ in names:
         frames.append([list(data[at + y * w:at + (y + 1) * w]) for y in range(h)])
         at += w * h
     zs = []
@@ -430,18 +445,17 @@ def nap():
     ys = [y for f in frames for y, r in enumerate(f) if any(r)]
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
     out, seen = {}, []
-    for f in frames:
+    for name, f in zip(names, frames):
         g = [[letter[v] for v in r[x0:x1 + 1]] for r in f[y0:y1 + 1]]
-        if g not in seen:
+        if name:
+            out[name] = g
+        elif g not in seen:
             seen.append(g)
     for i, g in enumerate(seen):
         out[f"nap-{i}"] = g
-    # A z is its white cells: the tools add the cell round it, as round him
+    # His z's, each on its own cells with the launcher's cell round it
     for i, z in enumerate(zs):
-        g = [[("w" if letter[v] == "w" else ".") for v in r] for r in z]
-        g = [r for r in g if any(c != "." for c in r)]
-        keep = [x for x in range(len(g[0])) if any(r[x] != "." for r in g)]
-        out[f"zee-{i}"] = [r[keep[0]:keep[-1] + 1] for r in g]
+        out[f"zee-{i}"] = [[letter[v] for v in r] for r in z]
     _nap = out, (col - x0, row - y0)
     return _nap
 
@@ -490,16 +504,18 @@ def page(made):
     sprites, used = {}, set()
     for name in sorted(made):
         rows = [r for r in made[name].splitlines()]
-        # what lies over a part at rest has no outline of its own
-        if not (name.startswith("arm-") or name.startswith("glow-")):
+        # what lies over a part at rest has no outline of its own, and Zyper
+        # and his z's come with the launcher's
+        if not name.startswith(("arm-", "glow-", "down-", "doze-", "nap-", "zee-")):
             rows = pa.outlined(rows)
         used.update("".join(rows))
         sprites[name] = [runs(r) for r in rows]
     pal = {k: v for k, v in pa.palette().items() if k in used and v and v.startswith("#")}
-    # Zyper asleep: how many breaths' frames, and the cell his z's start from,
-    # in a frame's own cells with the outline's one round it
+    # Zyper asleep: how many frames of each part, and the cell his z's start
+    # from, in a frame's own cells
     at = nap()[1]
-    asleep = {"frames": sum(1 for k in made if k.startswith("nap-")), "zee": [at[0] + 1, at[1] + 1]}
+    count = lambda part: sum(1 for k in made if k.startswith(part) and k[len(part):].isdigit())
+    asleep = {"down": count("down-"), "doze": count("doze-"), "frames": count("nap-"), "zee": list(at)}
     return ("/* SPDX-License-Identifier: GPL-3.0-only */\n"
             "/* The play page's pad in pixel art: the palette's colors by their letters and\n"
             " * every sprite's rows, each row as its runs (a letter, then how many when more\n"
@@ -531,7 +547,7 @@ def main():
     pa = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pa)
     for name, body in made.items():
-        if name.startswith("glow-") or name.startswith("arm-") or "-well" in name or name.startswith(("switch", "dot", "nap-", "zee-")):
+        if name.startswith("glow-") or name.startswith("arm-") or "-well" in name or name.startswith(("switch", "dot", "down-", "doze-", "nap-", "zee-")):
             continue
         rows = body.splitlines()
         c = SETS.get(name.split("-")[0])
