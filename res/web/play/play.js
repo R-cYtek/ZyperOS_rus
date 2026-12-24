@@ -299,7 +299,7 @@ function place() {
 		L = P2PAD.layout(g.width, g.height, o);
 		line.style.top = L.bar.y + L.bar.h - o.under + 'px';
 	} else if (shown) {
-		box(line, L.select.x, L.select.y + L.select.h + 8, L.room, 0);
+		box(line, L.dpad.cx - L.room / 2, L.select.y + L.select.h + 8, L.room - 8, 0);
 		line.style.height = '';
 	}
 	document.documentElement.style.setProperty('--gut', L.gut + 'px');

@@ -1135,6 +1135,11 @@ def no_zoom(browser, origin, say):
         check(t.js('window.__ends')[-1][1] is False, 'a tap well after is a tap')
         # Picture off: a tap always switches it, a quick second one (120 ms
         # on, by the events' times) and one right after a press of A too
+        # This tab is a link past the players' places: told the game is
+        # full, its page is the state alone, with no bar. The switch is
+        # tapped as in a game, so here the bar shows over the state.
+        t.js("document.head.appendChild(Object.assign(document.createElement('style'), "
+             "{ textContent: '.game.whole > .bar { visibility: visible; z-index: 5; }' })); true")
         sw, a = t.center('.switch'), t.center('#a')
         on = lambda: t.js("document.getElementById('picoff').checked")
         was = on()
