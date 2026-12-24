@@ -2,9 +2,10 @@
 // zone. A day on a page is the reader's: at 23:35 in Brasília it is still that
 // day, though it is the next one in UTC.
 //
-// The zone is the browser's: the page's script keeps its name, and nothing
-// else, in a cookie (public/board/board.js). With none yet, on the first page,
-// it is the one that Cloudflare finds for the connection. Else UTC.
+// The zone is the browser's: when a person is signed in, the page's script keeps
+// its name, and nothing else, in a cookie (public/board/board.js). With none, on
+// the first page or for a visitor, it is the one that Cloudflare finds for the
+// connection. Else UTC.
 //
 // A page that is kept for every visitor (cacheKey in src/index.js) is one for
 // all zones, so there zone() is UTC. Such a page has no "today" in it: what

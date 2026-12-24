@@ -12,7 +12,7 @@
  "A bug or idea that goes on the board earns your first ones.": "提交的问题或建议上了 Board，你就能获得第一批骨头。",
  "A comment can have 1 video.": "一条评论最多可附 1 个视频。",
  "A cookie that keeps you signed in for 90 days.": "一个 Cookie，让你保持登录 90 天。",
- "A cookie with the name of your browser's time zone, for example Europe/Rome, so the days on a page are yours. It is not kept with your account.": "一个 Cookie，只含你浏览器的时区名称，例如 Europe/Rome，让页面上的日期是你的日期。它不会随你的账号保存。",
+ "When you are signed in, a cookie with the name of your browser's time zone, for example Europe/Rome, so the days on a page are yours. It is not kept with your account.": "登录后，一个只含你浏览器时区名称（例如 Europe/Rome）的 Cookie，让页面上的日期是你的日期。它不会随你的账号保存。",
  "A developer asked for your handheld's device tree?": "开发者要你掌机的设备树？",
  "A device tree can be 1 MB at most.": "设备树最大 1 MB。",
  "A game or port": "游戏或移植作品",

@@ -350,13 +350,14 @@ A day on a page is the reader's: "In today", the bars of the last days, Tips' da
 months, "yesterday", a date with no clock. `src/zone.js` has the zone and the days.
 The zone is, in this order:
 
-1. The cookie `zy_zone`. The page's script writes the name of the browser's zone in it,
-   and nothing else. The server takes only a name that the runtime knows.
-2. The zone that Cloudflare finds for the connection (`request.cf.timezone`), for a
-   first page.
+1. The cookie `zy_zone`. On a page of a person who is signed in (it has the bell), the
+   script writes the name of the browser's zone in it, and nothing else. The server takes
+   only a name that the runtime knows. A visitor gets no such cookie.
+2. The zone that Cloudflare finds for the connection (`request.cf.timezone`): for a
+   person's first page, and for a visitor's page that is not kept.
 3. UTC.
 
-So a first page has the connection's days. Behind a VPN that can be the zone of another
+So a person's first page has the connection's days. Behind a VPN that can be the zone of another
 country, until the next page: the page is not read again for it, except the Control
 Room, whose stamp has the zone. Clock times are the browser's from the start, since the
 script writes them (`timeTag` in `src/when.js`).

@@ -202,12 +202,20 @@ describe("a page that is kept for every visitor", () => {
 });
 
 describe("the page's script", () => {
-  it("keeps the zone's name in a cookie when it is not there, and nothing else", () => {
+  it("keeps the zone's name in a signed-in person's cookie when it is not there, and nothing else", () => {
     const own = `zy_zone=${BRT}; Path=/board; Max-Age=31536000; Secure; SameSite=Lax`;
-    expect(ZB.zoneCookie("", BRT)).toBe(own);
-    expect(ZB.zoneCookie("zy_lang=en; zy_zone=Asia/Tokyo", BRT)).toBe(own);
-    expect(ZB.zoneCookie(`zy_lang=en; zy_zone=${BRT}`, BRT)).toBe("");
-    for (const none of [undefined, "", "x; Path=/"]) expect(ZB.zoneCookie("", none)).toBe("");
+    expect(ZB.zoneCookie(true, "", BRT)).toBe(own);
+    expect(ZB.zoneCookie(true, "zy_lang=en; zy_zone=Asia/Tokyo", BRT)).toBe(own);
+    expect(ZB.zoneCookie(true, `zy_lang=en; zy_zone=${BRT}`, BRT)).toBe("");
+    for (const none of [undefined, "", "x; Path=/"]) expect(ZB.zoneCookie(true, "", none)).toBe("");
+  });
+  it("gives a visitor no cookie: the bell, which says who is signed in, is on no page of theirs", async () => {
+    expect(ZB.zoneCookie(false, "", BRT)).toBe("");
+    const [c] = await signedIn("sami"), id = await request({ status: "accepted" });
+    for (const path of ["/board", `/board/${id}`, "/board/pack", "/board/v/1.1.3", "/board/privacy"]) {
+      expect(await (await call(path)).text(), path).not.toContain('class="bell"');
+      expect(await (await call(path, { cookie: c })).text(), path).toMatch(/<nav class="bbar"[^]*class="bell"[^]*<\/nav>/);
+    }
   });
   it("writes a day in words over the time, which goes on the title with the reader's clock", () => {
     const el = { textContent: "23 Dec, 01:00 UTC", title: "", getAttribute: () => new Date(Date.now() - MIN).toISOString() };

@@ -96,11 +96,12 @@
         return Number.isNaN(n) ? "" : n <= 0 ? T("today") : n === 1 ? T("yesterday") : T("{n} days ago", { n });
       } catch { return ""; }
     },
-    // The browser's zone for the Board's own pages (src/zone.js), and its
-    // cookie when it does not say that zone yet. Only the name is in it. This
-    // page stays as it is: the next one has the days of the zone
-    zoneCookie(kept, zone) {
-      return !zone || !/^[\w+/-]+$/.test(zone) || `; ${kept}; `.includes(`; zy_zone=${zone}; `) ? "" : `zy_zone=${zone}; Path=/board; Max-Age=31536000; Secure; SameSite=Lax`;
+    // The browser's zone, for the pages of a person who is signed in
+    // (src/zone.js): its cookie, when that does not say the zone yet. Only the
+    // name is in it. This page stays as it is: the next one has the days of
+    // the zone. A visitor's pages have no days of a zone, so they get no cookie
+    zoneCookie(signedIn, kept, zone) {
+      return !signedIn || !zone || !/^[\w+/-]+$/.test(zone) || `; ${kept}; `.includes(`; zy_zone=${zone}; `) ? "" : `zy_zone=${zone}; Path=/board; Max-Age=31536000; Secure; SameSite=Lax`;
     },
     // A part that scrolls, kept where it was while it is moved or put in place
     // again: find gives it before and after
@@ -142,7 +143,8 @@
   if (typeof document === "undefined") return;
   ZB.clocks(document);
   try {
-    const own = ZB.zoneCookie(document.cookie, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    // Only a signed-in person's page has the bell (src/pages/layout.js)
+    const own = ZB.zoneCookie(!!document.querySelector(".bbar .bell"), document.cookie, Intl.DateTimeFormat().resolvedOptions().timeZone);
     if (own) document.cookie = own;
   } catch { /* the connection's zone stands */ }
 
