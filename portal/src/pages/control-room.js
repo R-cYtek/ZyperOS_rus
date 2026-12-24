@@ -303,11 +303,13 @@ ${room.holds.length ? html`<h3>${tr("On hold")} <span class="cnt">${room.holds.l
 const STAGE_NOW = { preflight: tk("quick checks"), check: tk("all checks"), linux: tk("checks on Linux"), merge: tk("merges now"), cause: tk("looks for what failed") };
 const trainSays = (r, t) => (r.state === "running" ? [tr("runs for {age}", { age: span(t - r.since) }), r.stage ? tr(STAGE_NOW[r.stage]) : ""].filter(Boolean).join(", ") : tr("waits {age}", { age: span(t - r.since) }));
 const trainEnds = (r, time) => (r.eta ? (r.late ? tr("Later than usual. Ends about {time}", { time: time(r.eta) }) : tr("Ends about {time}", { time: time(r.eta) })) : r.late ? tr("Later than usual") : "");
+// The dot stays with the words before it where the line breaks
+const byline = (words, tag) => html`<p class="trs">${words}${tag ? html`\u00a0· ${tag}` : ""}</p>`;
 function trainList(room) {
   const t = room.now, list = room.rows.train.filter(r => !r.check);
   return html`<div class="trains"><h3>${tr("Trains")} <span class="cnt">${list.length}</span></h3>${list.length ? html`<ol>${list.map(r => { const ends = trainEnds(r, timeTag);
     return html`<li class="${r.state === "running" ? "tr run" : "tr"}"><div class="trh"><i class="lamp"></i><b>${r.what}</b>${laneTag(r)}${ends ? html`<span class="${r.late ? "eta late" : "eta"}">${ends}</span>` : ""}</div>
-<p class="trs">${trainSays(r, t)} ${sessionTag(r, room)}</p>${r.held ? html`<p class="trs">${heldSays(r.held, t)} ${sessionTag(r.held, room)}</p>` : ""}
+${byline(trainSays(r, t), sessionTag(r, room))}${r.held ? byline(heldSays(r.held, t), sessionTag(r.held, room)) : ""}
 ${r.pulls.length ? html`<ul>${r.pulls.map(p => html`<li>${go(`${GH}pull/${p.n}`, html`<span class="trn">#${p.n}</span><span>${p.title}</span>`)}</li>`)}</ul>` : html`<p class="trs">${tr("Its pull requests are not known.")}</p>`}</li>`; })}</ol>` : html`<p class="none">${tr("No train runs or waits.")}</p>`}</div>`;
 }
 const STEP = { take: tk("Taken by {tool}"), note: tk("Note by {tool}"), release: tk("Let go by {tool}") };
