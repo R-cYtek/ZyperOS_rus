@@ -146,6 +146,45 @@ static void scanned_state(void)
 	ck(!strcmp(rows[1].value, "Strong - saved"), "a saved network in range shows both");
 }
 
+/* A scan's results come sorted by signal over the saved networks, or over the
+ * last scan's: the cursor stays on its network */
+static void scan_under_the_cursor(void)
+{
+	static wifi_ui w;
+	wifi_net a[3], b[4];
+	menu_row rows[64];
+	const char *heading;
+	int n, held;
+
+	printf("a scan's results under the cursor:\n");
+	memset(&w, 0, sizeof w);
+	memset(a, 0, sizeof a);
+	memset(b, 0, sizeof b);
+	w.on = w.scanned = w.connected = true;
+	snprintf(a[0].ssid, sizeof a[0].ssid, "Attic");
+	snprintf(a[1].ssid, sizeof a[1].ssid, "Home");
+	snprintf(a[2].ssid, sizeof a[2].ssid, "Shop");
+	wifi_list(&w, a, 3);
+	n = wifi_build(&w, rows, 64, &heading);
+	held = w.row_id[2];
+	ck(!strcmp(rows[2].label, "Home") && held > 0 && w.row_id[0] == 0, "each network has an id, the switch its own");
+	snprintf(b[0].ssid, sizeof b[0].ssid, "Next Door");
+	b[1] = a[2];
+	b[2] = a[0];
+	b[3] = a[1];
+	wifi_list(&w, b, 4);
+	n = wifi_build(&w, rows, 64, &heading);
+	ck(menu_sel_held(w.row_id, n, 2, held) == 4 && !strcmp(rows[4].label, "Home"),
+	   "sorted again, one more on top: the cursor goes with its network");
+	wifi_list(&w, b, 3);
+	n = wifi_build(&w, rows, 64, &heading);
+	ck(menu_sel_held(w.row_id, n, 3, held) == 3, "its network not heard: the cursor keeps its place");
+	ck(menu_sel_held(w.row_id, n, 0, 0) == 0, "and the switch stays the switch");
+	b[0] = a[1];
+	wifi_list(&w, b, 3);
+	ck(w.id[0] != w.id[1] && w.id[0] != w.id[2] && w.id[1] != w.id[2], "no id twice");
+}
+
 /* The Wi-Fi screen's footer, in every state it has: where it names a button
  * it is a key legend in DESIGN.md 11.4's one form, like the Bluetooth
  * screen's and MENU > Controls'. "Scanning..." and the two that say there is
@@ -4594,6 +4633,7 @@ int main(void)
 	off_state();
 	scanning_state();
 	scanned_state();
+	scan_under_the_cursor();
 	wifi_footer_is_a_legend();
 	strength_words();
 	respects_max();

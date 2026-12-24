@@ -957,7 +957,9 @@ void wifi_screen(app *a)
 	w.on = wifi_status(NULL, 0, NULL, 0) != WIFI_OFF;
 	if (w.on) wifi_begin_scan(&w);
 
+	/* A scan's results sort by signal: the cursor stays on its network, so
+	 * A joins, and X forgets, the one the player chose */
 	menu_run(a, &(menu_style){ .accent = MENU_ZYPEROS,
-	                           .fixed_w = menu_std_width(a) },
+	                           .fixed_w = menu_std_width(a), .ids = w.row_id },
 	         wifi_build, wifi_key, &w);
 }

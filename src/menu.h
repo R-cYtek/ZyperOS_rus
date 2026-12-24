@@ -197,6 +197,14 @@ int menu_step_sel(const menu_row *rows, int n, int sel, int dir);
  * list has no ids. */
 int menu_sel_held(const unsigned char *ids, int n, int sel, int held);
 
+/* Ids for a list that is read again whole, a Wi-Fi scan's or Bluetooth's:
+ * `ids` for its `n` rows, each keeping the one it had in the list before
+ * (`was`, `nwas` rows) where `same(ctx, i, j)` says row i is the old row j,
+ * and one no row has where it is new. 1 to 255, none twice; 0 is left for
+ * a row of the screen's own. Pure. */
+void menu_ids_keep(unsigned char *ids, int n, const unsigned char *was, int nwas,
+                   bool (*same)(const void *ctx, int i, int j), const void *ctx);
+
 /* The same step, going round: Down on the last live row goes to the first,
  * Up on the first to the last. What a fresh PRESS does (DESIGN.md 11.3, my
  * pick 2026-11-12: lists go round, a held direction stops at the end and the
