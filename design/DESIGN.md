@@ -10882,7 +10882,10 @@ it once (src/lastboot.h):
 - **Zyper's bubble on the home** (11.23's, as System Update's news): "I had
   to restart!" in **label**, and in **meta**, balanced on up to three lines,
   "The last start did not finish. Code K1W · 0.6 s." A freeze after the home
-  says "The handheld froze." first. Under the lines, 12 below them, **the
+  says "The handheld froze." first. A restart over the reset line, after the
+  home or in a start, is no freeze and says so: "I was restarted!" over
+  "RESET was pressed, or the power dipped. Code HE · 50 s." (my words,
+  2026-12-24, after RESET on my R36S was said as a freeze). Under the lines, 12 below them, **the
   key row**: X's glyph, 40 units, plain (11.9: **raised** in an **edge**
   ring, which reads on the bubble's **text** in both themes), then **Report
   a Bug** in **meta** **ground**, the row a hint's 44 high; the bubble grows
@@ -10906,8 +10909,10 @@ it once (src/lastboot.h):
   the home. Reason: W a watchdog (the launcher's, or a reset with no panic
   before the home, which is the chip's), P a panic (a lockup and an RCU stall
   panic too), T a task stuck (hung_task), R the card not found (rootwait), X a
-  reset after the home with nothing of its own to say, C a crash of ZyperOS
-  itself (below). One decimal under 10 s, whole seconds above. K1W against
+  reset after the home with nothing of its own to say, E the reset line pulled
+  low, as the RK817 of an R36S says (RESET pressed, or a short dip of the
+  power; its `ON_SOURCE` reads 0x14, where the chip's own watchdog's is 0x04),
+  C a crash of ZyperOS itself (below). One decimal under 10 s, whole seconds above. K1W against
   K2W tells the card's probe from what comes after it.
 - **A reset that takes the RAM with it** (the PMIC's power cut, POWER held
   over a frozen start) leaves pstore empty. So crashlog keeps a marker on the
