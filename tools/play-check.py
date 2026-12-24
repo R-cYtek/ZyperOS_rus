@@ -52,11 +52,11 @@ own: keydown, and Pointer Events of pointerType "touch". What it holds:
     again from the frame it asked at, not the codec's next KEY
   - left_and_back: a page left for another lets its place go at once, well
     before p2d's 5 s rule, and Back plays again
-  - theme_from_handheld: the theme file p2d is given (--theme; the handheld's
-    look, once by hand and once as build-native/webtheme-check's writer makes
-    it) wins over the page's tokens and the browser's light or dark: its accent
-    on a held button, its ground, its color-scheme, its square corners;
-    without one, the page's own tokens by prefers-color-scheme
+  - theme_from_handheld: the page is light or dark by the phone
+    (prefers-color-scheme), on its own grounds; the theme file p2d is given
+    (--theme; once by hand and once as build-native/webtheme-check's writer
+    makes it) gives the handheld's accent on a held button, for each ground,
+    and its square corners; without one, the page's own accent
   - old_browser_message: with DecompressionStream deleted before the
     page's script runs, the page says the browser is too old and opens no
     socket; and so with ResizeObserver and replaceChildren gone too, so the
@@ -1032,12 +1032,15 @@ WebSocket.prototype.close = function (...args) {
 # The handheld's look as the launcher will write it: a dark theme with an
 # accent no theme has, and square corners
 THEME = """:root {
-    color-scheme: dark;
-    --ground: #000000;
-    --ground-rgb: 0, 0, 0;
     --accent: #ff00ff;
     --accent-rgb: 255, 0, 255;
     --corner: 0;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --accent: #00ffff;
+        --accent-rgb: 0, 255, 255;
+    }
 }
 """
 # The writer's own file, made by build-native/webtheme-check --emit
@@ -1051,17 +1054,23 @@ LOOK = """(() => { const html = getComputedStyle(document.documentElement);
 def theme_from_handheld(browser, origin, root, say):
     css = root.parent / 'theme.css'            # p2d's --theme
     for case, theme, scheme, want in (
-            ('the handheld\'s theme, the browser light', THEME, 'light',
-             {'scheme': 'dark', 'ground': 'rgb(0, 0, 0)', 'a': 'rgb(255, 0, 255)', 'corner': '0px'}),
-            ('the writer\'s file, the browser light', WRITER, 'light',
-             {'scheme': 'dark', 'ground': 'rgb(14, 21, 38)', 'a': 'rgb(255, 0, 255)', 'corner': '0px'}),
+            # Light or dark is the phone's; the handheld gives the accent, for
+            # each ground, and its corners
+            ('the handheld\'s accent, the phone light', THEME, 'light',
+             {'scheme': 'light dark', 'ground': 'rgb(230, 228, 218)', 'a': 'rgb(255, 0, 255)', 'corner': '0px'}),
+            ('the handheld\'s accent, the phone dark', THEME, 'dark',
+             {'scheme': 'light dark', 'ground': 'rgb(17, 19, 16)', 'a': 'rgb(0, 255, 255)', 'corner': '0px'}),
+            ('the writer\'s file, the phone light', WRITER, 'light',
+             {'scheme': 'light dark', 'ground': 'rgb(230, 228, 218)', 'a': 'rgb(255, 0, 255)', 'corner': '0px'}),
+            ('the writer\'s file, the phone dark', WRITER, 'dark',
+             {'scheme': 'light dark', 'ground': 'rgb(17, 19, 16)', 'a': 'rgb(255, 0, 255)', 'corner': '0px'}),
             ('no theme, the browser light', None, 'light',
              {'scheme': 'light dark', 'ground': 'rgb(230, 228, 218)', 'a': 'rgb(190, 242, 60)', 'corner': '5px'}),
             ('no theme, the browser dark', None, 'dark',
              {'scheme': 'light dark', 'ground': 'rgb(17, 19, 16)', 'a': 'rgb(190, 242, 60)', 'corner': '5px'})):
         if theme == WRITER:
-            # The launcher's own writer (src/webtheme.c): dark, square, a
-            # magenta accent, the deep blue tone
+            # The launcher's own writer (src/webtheme.c): square, a magenta
+            # accent
             subprocess.run([str(WEBTHEME), '--emit', str(css)], check=True)
         elif theme:
             css.write_text(theme)

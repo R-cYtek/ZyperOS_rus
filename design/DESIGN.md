@@ -7068,8 +7068,9 @@ picture right under it in an **ink** frame with the panel's lift, SELECT
 and START under the picture, out of the thumbs' way, and the pad low in
 the rest, where the thumbs rest: the d-pad left, B and A right on the
 thumb's arc, A up and out. *(My picks in the Player 2 Page lab,
-2026-12-23: wide areas with a d-pad that follows, raised keys in wells,
-one size, the cross leaning in its well.)*
+2026-12-23: wide areas with a d-pad that follows, one size; and in the
+Player 2 Pixel Pad lab, 2026-12-24, after a try on a real phone: the pad in
+pixel art, Beard on a light page and Ink on a dark one.)*
 
 **A thumb does not look where it lands**, so a touch is not asked to hit a
 drawing (res/web/play/pad.js, plain functions that `check-p2pad` runs with
@@ -7087,18 +7088,29 @@ becomes one. A thumb that leaves the pad holds the one direction it went,
 and its lift, or the system taking the touch (a call, a swipe from the
 screen's edge), lets go of everything.
 
-**What the eye sees at its edge.** The keys are **surface** on wells of
-**raised**: the d-pad's cross in a round well, B and A on a bar that joins
-them, each 48 CSS px or more, a thumb's (the d-pad up to 236 across, B and
-A up to 112). Held, a key fills with **accent**, and its light is wider
-than the thumb over it: a ring of accent around B or A, the bar between
-them when both are held, and behind the d-pad a beam of accent toward the
-held direction. The well is the machine's body and never moves; the cross
-leans 10 degrees to the held arm, to the corner on a diagonal, and slides
-up to 7% of its width toward the thumb, out in **quick** and back in
-**move**. The buttons answer at the touch; only the drawing glides, and
-with Reduce Motion nothing does. A 15 ms tick under the finger as a button
-goes down where the browser can: Chrome on Android, not on silent. Android's sign-in sheet is a
+**The pad is pixel art** (10.1), drawn by the page on a canvas that is the
+screen's own pixels, so a cell is whole device pixels on every phone and
+nothing is blurred: the d-pad 48 cells with the cell of outline round it, B
+and A 28, SELECT and START pills of 34 by 12 with their words on cells,
+each in a round well, the light from the top left (a cell of highlight on
+the upper and left edges, two of shade on the lower and right). One grid
+for all of it, its cell as many device pixels as the d-pad and the round
+buttons have room for (3 CSS px on a 375 wide phone). Two sets of the same
+shapes in Zyper's palette: **Beard**, off-white keys in a cap-grey well, on
+a light page, and **Ink**, ink keys in a grey well with white legends, on a
+dark one. Held, a key is the **accent**, sunk (no highlight, its shade all
+round, its legend in **on-accent**); the d-pad hops one cell to the held
+side, as a real one tips, each of the eight directions lights its arm or
+its two arms, and that side of the well fills with a dithered light of the
+accent, wider than the thumb over it, so the eye sees it at its edge while
+it looks at the game. The bar's switch and the status dot are that art
+too, on cells of 2 CSS px; the bar's words stay Lexend. The art is written
+once, by `design/tools/genpad.py` into `design/pixel/pad`, and the page's
+`art.js` is its export; the accent's two colors are letters there, which
+the page fills. The buttons answer at the touch; only the drawing follows,
+and with Reduce Motion the d-pad does not hop. A 15 ms tick under the
+finger as a button goes down where the browser can: Chrome on Android, not
+on silent. Android's sign-in sheet is a
 WebView in an app without the right to vibrate, so there the call does
 nothing; Safari has no Vibration API, and its one haptic, a switch
 control's, comes on a finished tap, so on the lift. Nothing zooms the page
@@ -7135,7 +7147,9 @@ A page left for another (Back, a link) closes its socket as it goes, so its
 place is free at once, and one that Back brings back from the browser's
 cache connects again. A browser that cannot unpack a frame (Safari before
 16.4) says it is too old, and opens no connection. The words are the
-handheld's language, and the page wears the handheld's theme (below).
+handheld's language. The page is light or dark by the friend's own phone
+(its dark mode, and it changes with it at once), on Beard's ground or Salt
+& Pepper's, and it wears the handheld's accent (below).
 
 **The parts.**
 
@@ -7327,13 +7341,19 @@ handheld's language, and the page wears the handheld's theme (below).
   bit and the pixels as they are, behind the same `p2c_*` functions. Not
   built yet.
 
-**The theme file.** The page wears the handheld's look, not the phone's:
-the launcher writes the theme it shows now (light or dark by the handheld,
-the accent, the background tones and the corners, 3.5) as one `:root` rule
-of play.css's custom properties into /tmp/zyperos-webtheme.css
-(src/webtheme.c), at the start and again on a change, and p2d serves it as
-`/play/theme.css`, read afresh at each request. With no file, the page
-keeps play.css's own tokens, light or dark by the browser.
+**The theme file.** The page is light or dark by the friend's own phone,
+and from the handheld it takes the accent and the corners (3.5), so a held
+key, a switch that is on and the status light are the color the handheld's
+own focus is *(my answer after the Pixel Pad lab, 2026-12-24: "the phone's
+own dark mode; the accent the same as the theme")*. The launcher writes the
+accent it shows now into /tmp/zyperos-webtheme.css (src/webtheme.c), at
+the start and again on a change: the accent, the text on it and the
+accent's ink for Beard's ground, the same three for Salt & Pepper's inside
+a `prefers-color-scheme: dark` block, each worked out by the launcher's own
+rule for an accent on a ground (src/look.c), and `--corner`. p2d serves it
+as `/play/theme.css`, read afresh at each request. With no file, the page
+keeps frame.css's own accent. The grounds and the text are the page's own
+tokens, never the handheld's tones.
 
 **Later** (the design's Plans 2 and 3): HTTPS, with a certificate of each
 Pixel's own under `play.zyperos.com`, asked for once and only when the owner

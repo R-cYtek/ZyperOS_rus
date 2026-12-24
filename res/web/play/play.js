@@ -312,9 +312,10 @@ function sprite(name) {
 }
 
 /* The page's colors for the art: the palette's own, but the accent's two
- * letters, which are the player's accent and its shade; and the set for the
- * page's ground, ink on a dark one */
-let colors = null, dark = false;
+ * letters, which are the handheld's accent (theme.css) and its shade; and
+ * the set for the page's ground, which is the phone's light or dark: ink on
+ * a dark one */
+let colors = null, dark = false, onAccent = '';
 function palette() {
 	const css = getComputedStyle(document.documentElement);
 	const rgb = (v) => (v.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
@@ -325,6 +326,8 @@ function palette() {
 		l: 'rgb(' + a.join(',') + ')',
 		L: 'rgb(' + a.map((v) => Math.round(v * 0.67)).join(',') + ')',
 	});
+	/* What is written on a held key is the text that sits on the accent */
+	onAccent = getComputedStyle($('a')).getPropertyValue('--on-accent').trim() || ART.pal.s;
 }
 
 /* What is held, on the pad: the same for a key as for a finger. The whole
@@ -352,6 +355,7 @@ function light() {
 	const blit = (name, cx, cy, cell, dx, dy) => {
 		const rs = sprite(name);
 		if (!rs) return;
+		const held = name.endsWith('-held') || name.startsWith('arm-');
 		const x0 = Math.round(cx * k - rs[0].length * cell / 2) + (dx || 0) * cell;
 		const y0 = Math.round(cy * k - rs.length * cell / 2) + (dy || 0) * cell;
 		for (let y = 0; y < rs.length; y++) {
@@ -361,7 +365,7 @@ function light() {
 				let n = 1;
 				while (x + n < row.length && row[x + n] === ch) n++;
 				if (ch !== '.') {
-					g.fillStyle = colors[ch];
+					g.fillStyle = held && ch === 's' ? onAccent : colors[ch];
 					g.fillRect(x0 + x * cell, y0 + y * cell, n * cell, cell);
 				}
 				x += n;

@@ -15,20 +15,19 @@
  * gate, a state that takes the whole page, and a plain button. The picture
  * and everything else on a page is that page's own.
  *
- * The handheld's own look comes after this file, in theme.css (index.html),
- * when p2d has one: the theme the handheld shows, light or dark whatever the
- * browser prefers, with the player's accent, tones and corners. Its :root
- * wins over both of this file's, so it may set exactly these, and nothing
- * else here reads anything it could set:
+ * The page is light or dark by the friend's own phone (prefers-color-scheme),
+ * and changes with it at once. The handheld's accent comes after this file,
+ * in theme.css (the page's HTML links it), when the server has one: a held
+ * key, a switch that is on and the status light then wear the color the
+ * handheld's own focus has. Its :root wins over both of this file's, so it
+ * may set exactly these, the first three again inside a
+ * prefers-color-scheme: dark block, and nothing else here reads anything it
+ * could set:
  *
- *   color-scheme                  light or dark
- *   --ground --surface --raised --edge --track --text --text-soft
- *   --text-dim --accent --on-accent --accent-ink --warning --ink
+ *   --accent --on-accent --accent-ink
  *                                 each a color, #rrggbb, and each again as
  *                                 --ROLE-rgb, "r, g, b", as the block has them
- *   --panel-lift --small-lift     the theme's lifts, as the block has them
  *   --corner                      1 for rounded corners, 0 for Square
- *
  */
 @font-face {
 	font-family: "ZyperOS";
