@@ -648,6 +648,17 @@ def born(p):
         return None
 
 
+def own_temp():
+    """This user's temporary folder. An agent of launchd may have no TMPDIR,
+    and Python then says /tmp: macOS itself is asked (_CS_DARWIN_USER_TEMP_DIR)"""
+    if sys.platform == "darwin" and not os.environ.get("TMPDIR"):
+        try:
+            return os.confstr(65537) or tempfile.gettempdir()
+        except (OSError, ValueError):
+            pass
+    return tempfile.gettempdir()
+
+
 def records_of(d):
     """The train records of a folder, the oldest first: (when written, record)"""
     out = []
@@ -734,7 +745,7 @@ def with_ends(running, waiting, conf, now):
         return
     free, known = now, True
     for row, below in running:
-        stage, began = stage_of(path(conf["temp"]) if conf.get("temp") else tempfile.gettempdir(), records, row["since"] / 1000)
+        stage, began = stage_of(path(conf["temp"]) if conf.get("temp") else own_temp(), records, row["since"] / 1000)
         if stage:
             row["stage"] = stage
         if stage == "cause":
