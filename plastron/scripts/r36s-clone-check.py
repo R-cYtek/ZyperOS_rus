@@ -218,7 +218,8 @@ BOARDS = {
                    reset=P('gpio3 PD3'), switch=P('gpio2 PA4'), rail=None, sticks=P('gpio2 PB3'),
                    amp=P('gpio3 PA7'), card=AMPLIFIED, mah=3587, volts=4.2, init=160,
                    mode='62000 1024,90,80,80 768,16,8,8',
-                   keys=dict(sw13=P('gpio3 PD2'), sw20=P('gpio3 PA0'), sw21=P('gpio3 PA6'))),
+                   keys=dict(sw13=P('gpio3 PD2'), sw20=P('gpio3 PA0'), sw21=P('gpio3 PA6')),
+                   jack_proof='its line low with nothing in it, high with a plug (a tester\'s log, 2026-12-24)'),
     # The Y3506 boards, on the Y3506 tree (tree='y3506'): their overlays
     # hold the panel, in its stock tree's native mode, the sound card (the
     # R36S's for the class D alone, the class D's with its amplifier line,

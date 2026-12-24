@@ -13,6 +13,7 @@
 
 &{/} {
 	model = "R36S clone: R36 Ultra X";
+	zyperos,jack-proven;
 
 	rk915_pwrseq: rk915-pwrseq {
 		compatible = "mmc-pwrseq-simple";
