@@ -84,9 +84,15 @@ reported. What each part reads:
            them out. Else the train's own list, beside its script or in a
            "scripts" folder: train-<name>.prs (every number in it) or
            train-<name>.list (the number each line starts with). Else the
-           numbers in the train's name (train-1009-1005.sh). A train that
-           waits also says what holds it: the ticket at the head of the
-           queue.
+           numbers in the train's name (train-1009-1005.sh). The agent of
+           --install may read less than a shell: macOS keeps launchd's
+           programs out of ~/Documents, ~/Desktop and ~/Downloads, so a
+           train that waits needs its list in a "scripts" folder elsewhere
+           (~/Library/Caches/...), and --print from a shell does not show
+           the difference. A file that may not be read, of a train whose
+           numbers are not known, is said in the reporter's log. A train
+           that waits also says what holds it: the ticket at the head of
+           the queue.
   locks    A folder that exists while something is in use (a handheld). It
            may hold "pid", "what" and "who" (the holder's own words), and
            "session": the id of the coding session that holds it, one line
@@ -194,8 +200,10 @@ It is replaced whole in the same way, and is empty when nothing goes first.
 """
 import argparse
 import ast
+import contextlib
 import datetime
 import fcntl
+import io
 import json
 import os
 import plistlib
@@ -270,12 +278,17 @@ def alive(pid):
         return False
 
 
-def read(p):
+def read(p, refused=None):
+    """A file's text, empty when there is none. A file that may not be read goes in refused"""
     try:
         with open(p, encoding="utf-8", errors="replace") as f:
             return f.read().strip()
+    except PermissionError:
+        if refused is not None:
+            refused.append(p)
     except OSError:
-        return ""
+        pass
+    return ""
 
 
 def commands(pids):
@@ -608,20 +621,22 @@ def train_of(cmd, conf, pid=None):
     m = re.search(r"train-([\w-]+?)(?:-run)?\.(?:sh|prs)\b", cmd)
     name = m.group(1) if m else ""
     script = re.search(r"[^\s'\"]*train-[\w-]+\.sh\b", cmd)
-    script = path(script.group(0)) if script else ""
+    script, refused = path(script.group(0)) if script else "", []
     prs = train_args(cmd.split()) or (train_below(pid) if pid else [])
     if not prs and os.path.isabs(script):
-        for line in read(script).replace("\\\n", " ").splitlines():
+        for line in read(script, refused).replace("\\\n", " ").splitlines():
             if "merge-train.py" in line and not line.lstrip().startswith("#"):
                 prs += [n for st in statements(line) for n in train_args(st)]
     if not prs and name:
         for d in ([os.path.dirname(script)] if os.path.isabs(script) else []) + [path(d) for d in conf.get("scripts", [])]:
-            prs = [int(x) for x in re.findall(r"\d+", read(os.path.join(d, "train-%s.prs" % name))) or
-                   re.findall(r"^\s*(\d{1,6})\b", read(os.path.join(d, "train-%s.list" % name)), re.M)]
+            prs = [int(x) for x in re.findall(r"\d+", read(os.path.join(d, "train-%s.prs" % name), refused)) or
+                   re.findall(r"^\s*(\d{1,6})\b", read(os.path.join(d, "train-%s.list" % name), refused), re.M)]
             if prs:
                 break
     if not prs and name:
         prs = [int(x) for x in name.split("-") if re.match(r"\d{2,6}$", x)]
+    if not prs and refused:
+        print("board-report: the pull requests of train %s are not known: %s may not be read" % (name, refused[0]), file=sys.stderr)
     seen = []
     for n in prs:
         if n not in seen:
@@ -1626,6 +1641,17 @@ def self_test():
                            ("train-s2.sh", "sh %s/merge-train.py --merge --small \"$N\" $PRS 9\n" % own_dir), ("train-s2.list", "# 12 of 13\n1304 2c04898a holds 1241\n1293 5ecbced2\n"),
                            ("merge-train.py", "sleep 60\n"), ("train-s2-now.sh", "sh %s/merge-train.py --merge --small 2 1201 1202\nexit 0\n" % own_dir), ("train-s2-now.list", "1304\n")):
             open(os.path.join(own_dir, name), "w").write(text)
+        locked = os.path.join(own_dir, "train-s3.sh")
+        logs = []
+        for mode in (None, 0):
+            if mode is not None:
+                open(locked, "w").close()
+                os.chmod(locked, mode)
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                train_of("sh " + locked, conf["trains"])
+            logs.append(err.getvalue().count("train s3 are not known"))
+        # Root reads a file of any mode, so the case is only for others
+        silent, said_once = logs if os.geteuid() else (0, 1)
         wrap = os.path.join(own_dir, "heavy-lock.sh")
         open(wrap, "w").write("#!/bin/sh\n\"$@\"\nexit 0\n")
         train = subprocess.Popen(["/bin/sh", wrap, "sh", os.path.join(own_dir, "train-s2-now.sh")], start_new_session=True)
@@ -1666,6 +1692,7 @@ def self_test():
             ("or, where it does not, from the list beside it: the number at the head of each line", train_of("bash %s/own/train-s2.sh" % d, conf["trains"]) == {"name": "s2", "prs": [1304, 1293]}),
             ("a train that runs says what its merge-train.py got, not what its list says now", runs[1]["running"][0]["prs"] == [1201, 1202]),
             ("every option of merge-train.py that takes a value is known here", valued is None or valued == set(TRAIN_VALUED)),
+            ("a train's file that may not be read is said in the log, once, and one that is not there is not", (silent, said_once) == (0, 1)),
             ("a job that is no train is none", train_of("make preflight", conf["trains"]) is None),
         ]
         wait = line[0]["waiting"]
