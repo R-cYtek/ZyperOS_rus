@@ -7652,6 +7652,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--zip-said")) shot_zip_said = 1;
 		else if (!strcmp(argv[i], "--zip-damaged")) shot_zip_said = 2;
 		else if (!strcmp(argv[i], "--game-stopped")) shot_zip_said = 3;
+		else if (!strcmp(argv[i], "--card-damaged")) shot_zip_said = 4;
 		else if (!strcmp(argv[i], "--info-art")) shot_info_art = true;
 		/* The Buttons page a game with its own buttons opens from its details */
 		else if (!strcmp(argv[i], "--info-buttons")) shot_info = 4;
