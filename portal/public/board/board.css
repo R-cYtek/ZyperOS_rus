@@ -1266,6 +1266,13 @@ input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offse
 .manage > summary::-webkit-details-marker { display: none; }
 .manage > summary::after { content: "▾"; margin-left: 2px; font-size: 12px; }
 .manage .pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(300px, 90vw); display: grid; gap: 2px; padding: 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--edge); box-shadow: var(--small-lift); }
+/* On a narrow screen the button can stand at the left of a second line, with no room for
+   its menu on that side: the menu opens from the right end of the whole row */
+@media (max-width: 719px) {
+  .rq1 .head { position: relative; }
+  .manage { position: static; }
+  .manage .pop { width: min(300px, 100%); }
+}
 .manage .pop form { margin: 0; }
 .manage .pop .mi { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; text-decoration: none; cursor: pointer; }
 .manage .pop .mi:hover, .manage .pop .mi:focus-visible { background: var(--raised); }
