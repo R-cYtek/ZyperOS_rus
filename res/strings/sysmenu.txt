@@ -1051,15 +1051,15 @@ ko = 초기화
 [sysmenu.core_settings_start]
 note = Said first in the question the shelf asks when a game ended before its first frame while its core had settings the player changed, joined before sysmenu.core_settings_reset_q. Only what happened: a missing BIOS or a damaged game stops a start too, so it must not say the settings did it.
 en = The game closed before it could start.
-zh-Hans = 游戏在启动前就停止了。
-es = El juego se detuvo antes de empezar.
-pt-BR = O jogo parou antes de começar.
+zh-Hans = 游戏还没启动就关闭了。
+es = El juego se cerró antes de poder empezar.
+pt-BR = O jogo fechou antes de começar.
 fr = Le jeu s'est arrêté avant de démarrer.
 de = Das Spiel hat sich vor dem Start beendet.
-ja = ゲームが始まる前に止まりました。
-it = Il gioco si è fermato prima di partire.
-vi = Trò chơi đã dừng trước khi bắt đầu.
-ko = 게임이 시작되기 전에 멈췄어요.
+ja = ゲームが始まる前に終了しました。
+it = Il gioco si è chiuso prima di partire.
+vi = Trò chơi đã đóng trước khi kịp bắt đầu.
+ko = 게임이 시작되기 전에 종료됐어요.
 
 [sysmenu.dslang]
 note = A system menu row, on the Nintendo DS shelf: the language its games speak, whatever the firmware.bin on the card was dumped from
