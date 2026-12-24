@@ -274,7 +274,7 @@ system, or one custom color for all.)*
   Gallery, the Grid) and the shelves (the Covers row, the Grid, the List)
   one of four ways. Menus, option lists, the keyboard and the in-game menu
   keep their fill whatever it says.
-  - **Bar**, as it ships: the item grows a little on a soft lift, and a
+  - **Bar**: the item grows a little on a soft lift, and a
     pill of **accent-ink**, focus-bar-w x focus-bar-h, sits focus-bar-under
     under it (a system's under its name); on a row, the fill as always. On
     the Covers row it gives way to the video snap's wait bar while that
@@ -285,7 +285,8 @@ system, or one custom color for all.)*
     gap of focus-gap of ground, its corners the item's own plus the gap and
     the ring, so the curves are parallel; on the home Grid round a
     **surface** card under the system and its name; on a row, inside it.
-  - **Lift**: it grows more and rises on a deeper lift; a cover gets one
+  - **Lift**, as it ships *(2026-12-19; Bar up to 1.1.2)*: it grows more
+    and rises on a deeper lift; a cover gets one
     light across it as it lands (the **sheen** token, once).
   - **None**: no mark; it grows, and on a row its name stands in a little.
   In every one the items out of focus step back, drawn a fifth of the way
@@ -4721,15 +4722,20 @@ starts again onto it (plastron's last step of the power-off, as the charger
 itself starts an off handheld only for a cable that comes while it is off).
 POWER pressed from "Unplugged" to the end of those 5 s starts ZyperOS, as a
 press starts an off handheld, without the hold the charging screen asks
-for. On an R36S charging from its DC port the dark screen also turns the
-handheld off by itself, once the charge has been over for ten minutes in a
+for. On an R36S charging from its DC port, and on a G350, the dark screen
+also turns the handheld off by itself, once the charge has been over for ten minutes in a
 row (the battery at 100% and taking under 100 mA), with nothing drawn and
 nothing lit, and it stays off with the cable in: that port's charger cannot
 end a charge while the handheld draws through it, and an R36S Plus left on
 this screen stayed hot for as long as the cable was in (docs/devices/
 r36s.md, "Charging"). Any button before that lights the screen as ever and
 the handheld stays on while it is lit; after it, POWER starts it as from off
-(2026-12-23, Board #244).
+(2026-12-23, Board #244). The home does the same: left on a charger, Auto
+Off's time turns only its screen off (src/chargedark.h), and from there the
+same ten minutes turn the handheld off, counted from the end of whatever
+still runs behind the dark (a download, an update, a File Transfer; never
+with Developer Mode on). Auto Off at Never keeps the home lit, and on
+(2026-12-24, Board #346 and #347).
 src/charging.h has the words, the time to full (the current smoothed
 over 30 s; the last 15% of the charge falling toward the end current, as a
 battery's CV phase does) and the rules; a host shot:
@@ -5655,7 +5661,9 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   while cardslot unmounts the card, runs the filesystem's own repair
   (fsck.exfat -p, fsck.fat -a, e2fsck -p), checks what is left and mounts it
   again, and until the page has read the card again (its walk ended,
-  `st2_walks`): the state followed, never a time. Then "Repaired. Every
+  `st2_walks`): the state followed, never a time. The card pulled out, or
+  put in again, before the page has read it ends the wait, and its tab says
+  what is so. Then "Repaired. Every
   folder can be read."; or, something still wrong, "Repaired, but some of
   it is still damaged.", with "3 folders still cannot be read." when some
   still cannot be read. Refused, a file still open on the card: "It is
@@ -6593,8 +6601,8 @@ turning View moves only the middle:
   from y 200 to 648, eight in sight; names in **meta** at x 120, 320 units
   of room, **text-soft**,
   the focused one on an **accent** plate in **on-accent** (radius.row) -
-  with Highlight's Bar, as it ships; with Border a ring of the row's corners
-  inside the plate's place, with Lift a plate of **surface** on a soft lift,
+  with Highlight's Bar; with Border a ring of the row's corners
+  inside the plate's place, with Lift (as it ships) a plate of **surface** on a soft lift,
   with None no plate and the name 12 in, each in **text** (3.5) - sliding
   when too long; the others fitted. The plate and the window glide
   in **ms.move** and **out**; a jump of more than a row lands with a short
@@ -11216,7 +11224,7 @@ a watchdog or a panic, and plastron's crashlog writes a report at the start
 after: zyperos-crash.txt on PX2BOOT, crash-*.txt in the logs File Transfer's
 Download logs packs, and a summary of it in `/run/zyperos-lastboot.txt` and
 PX2BOOT's zyperos-lastboot.txt (key=value: reason, stage, kernel_time, time,
-version, device, last, report), on
+version, device, last, report, and wifi, below), on
 the Pixel 2, whose kernel keeps its log across a reset (pstore); the Brick
 and the Smart Pro keep none yet, so there it never shows. The launcher says
 it once (src/lastboot.h):
@@ -11261,6 +11269,19 @@ it once (src/lastboot.h):
   the chip's own reset (`zyreset=chip` on the kernel's line, from the Pixel
   2's RK817), else X, and no time ("L1X"). Its cost: one small
   write at every start, synced in the background.
+- **A reset as a USB Wi-Fi adapter came up** (the Pixel 2, the R36S and the
+  G350, whose Wi-Fi is an adapter's). An adapter can pull the handheld's
+  supply down as it starts to send, and the power chip then resets the
+  handheld; with Wi-Fi left on it does so again at every start (an R36S,
+  2026-12-23, five in a row, no time to turn anything off). The start
+  script says in the kernel's log when an adapter's Wi-Fi comes up, once it
+  has been up for 30 s, and when it goes down; a reset with the first of
+  them as the last puts `wifi=usb` in the summary, and Wi-Fi stays off for
+  that one start. The setting is not changed: the switch in the menu turns
+  it on, and so does pulling the adapter and putting it back. Zyper's second
+  line is then "The Wi-Fi adapter was starting, so I left Wi-Fi off this
+  time. Code HW · 4.9 s.", with the same key. A reset later than that, a
+  panic and the launcher's own watchdog hold nothing back.
 - **A crash of ZyperOS itself** (a signal in the launcher, src/crashrec.h):
   the handheld does not restart, the boot screen shows for a moment and the
   home comes back. The launcher that starts next finds the record and says
@@ -11283,11 +11304,14 @@ it once (src/lastboot.h):
   rest of About stays read-only.
 
 Host shots: `--lastboot "stage=L1;reason=W;kernel_time=118.4"` (the bubble;
-`;` for the summary's line ends; `stage=H;reason=C` a crash of ZyperOS),
+`;` for the summary's line ends; `stage=H;reason=C` a crash of ZyperOS,
+`wifi=usb` a reset as the adapter came up),
 `--about 0` on a card whose
 `.userdata/<device>/lastboot.txt` was said within 30 days.
 `check-lastboot` holds the summary in letters and in words, the code, a
 crash of ZyperOS, said once, the card's copy and the 30 days;
+`check-crashlog`, `check-wifi-start` and `check-wifi-held` the adapter's
+lines, the summary's `wifi=usb` and Wi-Fi left off once;
 `check-restart-key` the keys in the real launcher (X on the bubble, another
 press, About's A) and a launcher that dies of a signal, its record at
 `$ZYPEROS_CRASHREC` on a computer; check-i18n-shots the bubble with the
