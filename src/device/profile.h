@@ -470,5 +470,11 @@ bool plat_screen_colors_here(void);
  * /etc/zyperos/system, which plastron writes at the image's build; on an
  * image from before that line, from the program's own file. */
 bool plat_system_has(const char *part);
+/* The system's file is read once and its answer kept: it does not change
+ * while a launcher runs. Whoever changes it under a running process (the
+ * checks) says so here, and the next ask reads it again. */
+void plat_system_forget(void);
+/* How many times the system's file was opened, for the check that counts them */
+unsigned plat_system_reads(void);
 
 #endif

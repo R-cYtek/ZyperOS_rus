@@ -1045,19 +1045,66 @@ static void system_has(void)
 	 * launcher (File Transfer's Web Portal or Flash Drive, usb_xfer_ask): only where
 	 * the image names it, never from usbdrive alone or from the files */
 	ck(!plat_system_has("usbdrive-hold"), "an image whose usbdrive has another handheld's facts: a hold read");
+	/* Read once and kept: the home asks in every pass, and the file does
+	 * not change while a launcher runs */
+	{
+		unsigned r0 = plat_system_reads();
+		int i, yes = 0;
+
+		for (i = 0; i < 1000; i++) yes += plat_system_has("usbdrive") + plat_system_has("teleporter");
+		ck(yes == 1000 && plat_system_reads() == r0, "a thousand asks of a file already read open it no more");
+	}
 	if ((f = fopen(path, "w"))) {
 		fputs("version 1.1.1\nupdate 1\ndevice r36s\nhas usbdrive usbdrive-hold\n", f);
 		fclose(f);
 	}
+	/* ...so a file changed under the process is not seen until it says so */
+	ck(!plat_system_has("usbdrive-hold"), "a file changed under the process: the kept answer, until forget");
+	{
+		unsigned r0 = plat_system_reads();
+
+		plat_system_forget();
+		ck(plat_system_has("usbdrive-hold") && plat_system_has("usbdrive") && plat_system_reads() == r0 + 1,
+		   "after forget: read again, once");
+	}
 	ck(plat_system_has("usbdrive") && plat_system_has("usbdrive-hold"), "usbdrive and its hold: not both read");
 	if ((f = fopen(path, "w"))) { fputs("version 1.0.6\ndevice brick\nhas\n", f); fclose(f); }
+	plat_system_forget();
 	ck(!plat_system_has("usbdrive") && !plat_system_has("hostapd"), "an empty has line: none");
 	if ((f = fopen(path, "w"))) { fputs("version 1.0.5\nupdate 1\ndevice pixel2\nhashes x\n", f); fclose(f); }
+	plat_system_forget();
 	ck(!plat_system_has("usbdrive"), "an image from before the line: the files, none here");
 	ck(!plat_system_has("usbdrive-hold"), "an image from before the line: a hold read");
+	{
+		unsigned r0 = plat_system_reads();
+
+		ck(!plat_system_has("usbdrive") && !plat_system_has("hostapd") && plat_system_reads() == r0,
+		   "a file with no has line is kept too: no second open");
+	}
 	unlink(path);
+	plat_system_forget();
 	ck(!plat_system_has("usbdrive"), "no system file: the files, none here");
+	{
+		unsigned r0 = plat_system_reads();
+
+		ck(!plat_system_has("usbdrive") && plat_system_reads() == r0, "no file is kept too: not looked for at every ask");
+	}
+	/* Another file's name in the environment: its own answer, with no forget */
+	{
+		char other[80];
+		unsigned r0 = plat_system_reads();
+
+		snprintf(other, sizeof other, "%s/other", dir);
+		if ((f = fopen(other, "w"))) { fputs("has hostapd\n", f); fclose(f); }
+		setenv("ZYPEROS_SYSTEM_FILE", other, 1);
+		ck(plat_system_has("hostapd") && !plat_system_has("usbdrive") && plat_system_reads() == r0 + 1,
+		   "another file named: read, once");
+		/* A word that only begins like the part asked for is not it */
+		ck(!plat_system_has("host") && !plat_system_has("hostapd2"), "a part's name is the whole word");
+		unlink(other);
+	}
 	unsetenv("ZYPEROS_SYSTEM_FILE");
+	plat_system_forget();
 	rmdir(dir);
 }
 
