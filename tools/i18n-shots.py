@@ -68,6 +68,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import i18n  # noqa: E402
+import scratch  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("readme_shots", ROOT / "tools" / "readme-shots.py")
 R = importlib.util.module_from_spec(_spec)
@@ -3196,7 +3197,7 @@ def check():
     if args.cards:
         template = args.cards.resolve()
     else:
-        template = Path(tempfile.mkdtemp(prefix="zyperos-i18n-cards-"))
+        template = Path(scratch.folder("zyperos-i18n-cards-"))
         SCRATCH.append(str(template))
         make_cards(template)
 
