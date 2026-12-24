@@ -16,7 +16,6 @@
  "Guide": "Руководство",
  "ZyperOS Blog": "Блог ZyperOS",
  "Blog": "Блог",
- "ZyperOS, custom firmware for retro handhelds: Pick up. Play on., beside five handhelds it runs on": "ZyperOS, пользовательская прошивка для ретро-консолей: Возьмите. Играйте. рядом с пятью консолями, на которых она работает",
  "{minutes} min read": "{minutes} мин чтения",
  "Breadcrumb": "Хлебные крошки",
  "By Tarik Caramanico": "Автор: Тарик Караманико",
@@ -79,5 +78,7 @@
  "ZyperOS {latest}, the latest release, runs on it already, as the page's install steps say.": "ZyperOS {latest}, последняя версия, уже работает на нем, как указано в инструкциях по установке на странице.",
  "<strong>ZyperOS {version} is in testing.</strong> {runs} Until {version} is out, its release candidate is on <a href=\"{releases}\">the releases page</a>: there, download ZyperOS Installer and the {image} card image, and choose that image at the installer's <strong>Which ZyperOS?</strong> step. A handheld on ZyperOS already gets it from <strong>MENU &gt; System Update</strong> with <strong>MENU &gt; System &gt; Update Channel</strong> on Test.": "<strong>ZyperOS {version} находится в стадии тестирования.</strong> {runs} Пока не выйдет {version}, его кандидат на релиз находится на <a href=\"{releases}\">странице релизов</a>: там загрузите ZyperOS установщик и {image} образ карты памяти и выберите этот образ на <strong>каком ZyperOS?</strong> шаге установщика. Консоль на ZyperOS уже получает его из <strong>MENU &gt; Обновление</strong> с <strong>MENU &gt; Система &gt; Канал обновлений</strong> в тестовом режиме.",
  "Free and open source, for your {short}.": "Бесплатное и открытое программное обеспечение для вашего {short}.",
- "Download": "Скачать"
+ "Download": "Скачать",
+ "ZyperOS. Custom firmware for retro handhelds. Free and open source.": "ZyperOS. Пользовательская прошивка для ретро-консолей. Бесплатно и с открытым исходным кодом.",
+ "Developers": "Разработчикам"
 }

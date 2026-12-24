@@ -1,9 +1,7 @@
 {
  "Download ZyperOS for Retro Handhelds": "Скачать ZyperOS для ретро-консолей",
  "Download ZyperOS Installer for macOS, Windows, Linux or Android, and write ZyperOS to a microSD card for your retro handheld.": "Скачайте ZyperOS Installer для macOS, Windows, Linux или Android и запишите ZyperOS на карту microSD для своей ретро-консоли.",
- "Download ZyperOS for TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 and Anbernic RG35XX SP": "Скачать ZyperOS для TrimUI Brick, TrimUI Brick Pro, TrimUI Smart Pro, TrimUI Smart Pro S, R36S, GKD Pixel 2, Powkiddy RGB20S, BatleXP G350 и Anbernic RG35XX SP",
  "Choose your computer or phone, download ZyperOS Installer and prepare your next microSD card.": "Выберите компьютер или телефон, скачайте ZyperOS Installer и подготовьте следующую карту microSD.",
- "ZyperOS, custom firmware for retro handhelds: Pick up. Play on., beside five handhelds it runs on": "ZyperOS, пользовательская прошивка для ретро-консолей: Возьмите. Играйте. рядом с пятью консолями, на которых она работает",
  "Skip to content": "Перейти к содержимому",
  "Site": "Сайт",
  "ZyperOS home": "Главная страница ZyperOS",
@@ -64,5 +62,7 @@
  "Could not check for a newer release. These buttons still download {version}.": "Не удалось проверить наличие более новой версии. Эти кнопки по-прежнему загружают {version}.",
  "Close": "Закрыть",
  "Menu": "Меню",
- "Your tip arrived. Show your name?": "Чаевые получены. Показать ваше имя?"
+ "Your tip arrived. Show your name?": "Чаевые получены. Показать ваше имя?",
+ "ZyperOS. Custom firmware for retro handhelds. Free and open source.": "ZyperOS. Пользовательская прошивка для ретро-консолей. Бесплатно и с открытым исходным кодом.",
+ "Developers": "Разработчикам"
 }
