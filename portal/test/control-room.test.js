@@ -177,14 +177,14 @@ const answer = (open, o = {}) => ({ data: { repository: { open: { pageInfo: { ha
   merged: { nodes: [{ number: 900, title: "Merged one", createdAt: "2026-12-22T01:00:00Z", mergedAt: "2026-12-22T07:00:00Z" }, { number: 899, title: "Older", createdAt: "2026-12-20T00:00:00Z", mergedAt: "2026-12-21T12:00:00Z" }] },
   releases: { nodes: [{ tagName: "v1.1.2", isPrerelease: false, isDraft: false, publishedAt: "2026-12-18T21:14:48Z" }, { tagName: "test/v1.1.2-clones.2", isPrerelease: true, isDraft: false, publishedAt: "2026-12-22T15:00:00Z" },
     { tagName: "test/v1.1.2-clones.1", isPrerelease: true, isDraft: false, publishedAt: "2026-12-21T15:00:00Z" }, { tagName: "v1.1.3-rc.1", isPrerelease: true, isDraft: true, publishedAt: null }] } },
-  // The merges of a day, and more than one page of them on one
-  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`d${i}`, { pageInfo: { hasNextPage: i === 6, endCursor: "c" }, nodes: [{ mergedAt: `2026-12-${15 + i}T02:35:00Z` }] }])), ...o } });
+  // The first page of the merges, of two
+  out: { pageInfo: { hasNextPage: true, endCursor: "c" }, nodes: ["2026-12-22T02:35:00Z", "2026-12-15T02:35:00Z"].map(mergedAt => ({ mergedAt })) }, ...o } });
 function github(open, { fail = false } = {}) {
   const calls = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
     calls.push(String(url));
     if (fail) throw new Error("GitHub is down");
-    if (String(url).endsWith("/graphql")) return Response.json(/ d6: search/.test(init.body) && !init.body.includes("d5:") ? { data: { repository: { id: "r" }, d6: { pageInfo: { hasNextPage: false }, nodes: [{ mergedAt: "2026-12-21T23:00:00Z" }] } } } : init.body.includes("timelineItems") ? { data: { repository: Object.fromEntries(open.map(p => ["p" + p.number, p])) } } : answer(open));
+    if (String(url).endsWith("/graphql")) return Response.json(init.body.includes("after: ") ? { data: { repository: { id: "r" }, out: { pageInfo: { hasNextPage: false }, nodes: [{ mergedAt: "2026-12-21T23:00:00Z" }] } } } : init.body.includes("timelineItems") ? { data: { repository: Object.fromEntries(open.map(p => ["p" + p.number, p])) } } : answer(open));
     if (String(url).includes("/actions/runs")) return Response.json({ total_count: String(url).includes("in_progress") ? 11 : 4 });
     return new Response("?", { status: 404 });
   });
@@ -201,15 +201,38 @@ describe("GitHub's read", () => {
     expect(g.open.map(p => [p.n, p.draft, p.mergeable, p.ci, p.outside, p.bot, p.author])).toEqual([[1, false, "MERGEABLE", "green", false, false, "tarikbc"], [2, true, "CONFLICTING", "red", true, false, "ana"],
       [3, false, "MERGEABLE", null, false, true, "dependabot"], [4, false, "MERGEABLE", "running", false, false, "tarikbc"]]);
     // Each merge's time, of eight days of UTC, so the seven of any zone are in it
-    expect(g.out.map(x => new Date(x).toISOString().slice(5, 16))).toEqual([...[15, 16, 17, 18, 19, 20, 21].map(d => `12-${d}T02:35`), "12-21T23:00", "12-22T02:35"]);
+    expect(g.out.map(x => new Date(x).toISOString().slice(5, 16))).toEqual(["12-22T02:35", "12-15T02:35", "12-21T23:00"]);
     expect(g.merged[0]).toEqual({ n: 900, title: "Merged one", created: Date.parse("2026-12-22T01:00:00Z"), merged: Date.parse("2026-12-22T07:00:00Z") });
     // A draft release is not out
     expect(g.releases.map(r => r.tag)).toEqual(["v1.1.2", "test/v1.1.2-clones.2", "test/v1.1.2-clones.1"]);
-    // One more for the second page of a day's merges, and one for what was said on the contributor's
+    // One more for the second page of the merges, and one for what was said on the contributor's
     expect(calls.filter(u => u.endsWith("/graphql"))).toHaveLength(3);
     const n = calls.length;
     expect((await githubState(E(), T + 59000)).at).toBe(T);
     expect(calls).toHaveLength(n);
+  });
+  it("asks for the merges of the days that the last read did not have whole, and keeps the others", async () => {
+    const asked = [], at = s => Date.parse(s), found = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
+      if (!String(url).endsWith("/graphql")) return Response.json({ total_count: 0 });
+      if (found[0] === "fail") throw new Error("GitHub is down");
+      asked.push(init.body.match(/merged:>=([\d-]+)/)[1]);
+      return Response.json({ data: { ...answer([]).data, out: { pageInfo: { hasNextPage: false }, nodes: found.map(mergedAt => ({ mergedAt })) } } });
+    });
+    const read = async (now, ...merges) => { found.splice(0, found.length, ...merges); return (await githubState(E(), at(now))).out.map(x => new Date(x).toISOString().slice(5, 16)); };
+    expect(await read("2026-12-22T12:00:00Z", "2026-12-15T09:00:00Z", "2026-12-21T10:00:00Z", "2026-12-22T11:00:00Z")).toEqual(["12-15T09:00", "12-21T10:00", "12-22T11:00"]);
+    // The same day: its own merges only, each once
+    expect(await read("2026-12-22T12:02:00Z", "2026-12-22T11:00:00Z", "2026-12-22T12:01:00Z")).toEqual(["12-15T09:00", "12-21T10:00", "12-22T11:00", "12-22T12:01"]);
+    // The first of the next day asks for both: the last read had the 22nd to 12:02 only. The 15th is no day of any zone's week now
+    expect(await read("2026-12-23T00:10:00Z", "2026-12-22T11:00:00Z", "2026-12-22T12:01:00Z", "2026-12-22T23:59:00Z")).toEqual(["12-21T10:00", "12-22T11:00", "12-22T12:01", "12-22T23:59"]);
+    // For an hour a day that is over is asked for still: the search can be late
+    await read("2026-12-23T01:05:00Z", "2026-12-22T11:00:00Z", "2026-12-22T12:01:00Z", "2026-12-22T23:59:00Z");
+    // No answer: what the last read had
+    expect(await read("2026-12-23T03:00:00Z", "fail")).toEqual(["12-21T10:00", "12-22T11:00", "12-22T12:01", "12-22T23:59"]);
+    await read("2026-12-23T03:02:00Z");
+    // After a long time with no read, all eight days
+    await read("2027-02-01T12:00:00Z");
+    expect(asked).toEqual(["2026-12-15", "2026-12-22", "2026-12-22", "2026-12-22", "2026-12-23", "2027-01-25"]);
   });
   it("when GitHub does not answer, the kept read stands, marked, with its own time", async () => {
     github([pull(1)]);

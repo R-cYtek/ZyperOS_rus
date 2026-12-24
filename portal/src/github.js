@@ -378,20 +378,24 @@ const openPull = p => {
     created: Date.parse(p.createdAt) || 0, updated: Date.parse(p.updatedAt) || 0, author: p.author ? String(p.author.login) : "", bot,
     outside, branch: String(p.headRefName || ""), waits: [] };
 };
-async function readGithub(env, t) {
+// The merges are asked for from the day of UTC (GitHub's search counts so) that
+// the last read, last, may not have had whole: an hour is left for the search to
+// learn of one. The days before it are finished, so they are taken from that
+// read. With none, or an old one, all eight days are asked for: they hold the
+// last seven of any zone
+async function readGithub(env, t, last) {
   const repo = env.REPO || "tarikbc/ZyperOS", [owner, name] = repo.split("/"), q = JSON.stringify;
-  // GitHub counts a day in UTC. These eight hold the last seven of any zone
-  const days = Array.from({ length: 8 }, (_, i) => utcDay(t - (7 - i) * 86400000));
-  const mergesOf = (d, i, after) => `d${i}: search(query: ${q(`repo:${repo} is:pr is:merged merged:${d}`)}, type: ISSUE, first: 100${after ? `, after: ${q(after)}` : ""}) { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { mergedAt } } }`;
+  const first8 = ms(utcDay(t - 7 * 86400000)), from = Math.max(first8, last ? ms(utcDay(last.at - 3600000)) : 0);
+  const merges = after => `out: search(query: ${q(`repo:${repo} is:pr is:merged merged:>=${utcDay(from)}`)}, type: ISSUE, first: 100${after ? `, after: ${q(after)}` : ""}) { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { mergedAt } } }`;
   const pulls = after => `open: pullRequests(states: OPEN, first: 100, orderBy: { field: CREATED_AT, direction: ASC }${after ? `, after: ${q(after)}` : ""}) { pageInfo { hasNextPage endCursor } nodes { ${PR_FIELDS} } }`;
   const first = await graphql(env, `query { repository(owner: ${q(owner)}, name: ${q(name)}) { ${pulls()}
     merged: pullRequests(states: MERGED, first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { number title createdAt mergedAt } }
     releases(first: 40, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { tagName isPrerelease isDraft publishedAt } } }
-    ${days.map((d, i) => mergesOf(d, i)).join(" ")} }`);
-  const out = [];
-  for (const [i, d] of days.entries()) for (let part = first[`d${i}`]; part;) {
+    ${merges()} }`);
+  const out = last ? last.out.filter(x => x >= first8 && x < from) : [];
+  for (let part = first.out; part;) {
     out.push(...part.nodes.map(p => ms(p.mergedAt)));
-    part = part.pageInfo.hasNextPage ? (await graphql(env, `query { repository(owner: ${q(owner)}, name: ${q(name)}) { id } ${mergesOf(d, i, part.pageInfo.endCursor)} }`))[`d${i}`] : null;
+    part = part.pageInfo.hasNextPage ? (await graphql(env, `query { repository(owner: ${q(owner)}, name: ${q(name)}) { id } ${merges(part.pageInfo.endCursor)} }`)).out : null;
   }
   const open = [...first.repository.open.nodes];
   // 100 a page, 300 open pull requests at most
@@ -428,7 +432,7 @@ export async function keptGithub(env) {
 export async function githubState(env, t = now(), asKept = false) {
   const last = await keptGithub(env), kept = last && last.form === STATE_FORM ? last : null;
   if (kept && (asKept || t - kept.at < STATE_MS)) return { ...kept, failed: false };
-  const read = env.GITHUB_TOKEN ? await readGithub(env, t).catch(e => { console.error("control room: GitHub", e && e.message || e); return null; }) : null;
+  const read = env.GITHUB_TOKEN ? await readGithub(env, t, kept).catch(e => { console.error("control room: GitHub", e && e.message || e); return null; }) : null;
   if (!read) return kept ? { ...kept, failed: true } : null;
   await putSetting(env.DB, STATE_KEY, JSON.stringify(read));
   return { ...read, failed: false };

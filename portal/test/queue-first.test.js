@@ -300,7 +300,7 @@ async function read(...list) {
     if (!String(url).endsWith("/graphql")) return Response.json({ total_count: 0 });
     asked.push(init.body);
     return Response.json({ data: { repository: init.body.includes("timelineItems") ? Object.fromEntries(list.map(p => ["p" + p.number, p])) : { open: { pageInfo: { hasNextPage: false }, nodes: list }, merged: { nodes: [] }, releases: { nodes: [] } },
-      ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ["d" + i, { pageInfo: { hasNextPage: false }, nodes: [] }])) } });
+      out: { pageInfo: { hasNextPage: false }, nodes: [] } } });
   });
   return { gh: await githubState({ ...env, GITHUB_TOKEN: "t", REPO: "tarikbc/ZyperOS" }, T), asked };
 }

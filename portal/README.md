@@ -363,7 +363,8 @@ script writes them (`timeTag` in `src/when.js`).
 
 - **What is kept has times, not days.** The Control Room's two kept values are one for
   every viewer. `line()` counts them by the days of the zone it is given, so a zone
-  reads no more rows.
+  reads no more rows. GitHub is asked for the merges of the days that the last read did
+  not have whole, one search of one day as a rule; the finished days are kept from it.
 - **A page kept for visitors has no zone in its key**, and nothing of one zone in it.
   There `zone()` is UTC, and a day in words is a `<time data-day>` (`dayTag`) that says
   the full time in UTC until the script writes "yesterday" over it.
