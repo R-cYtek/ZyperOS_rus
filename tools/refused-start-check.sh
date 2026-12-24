@@ -84,7 +84,14 @@ start() {
 		}
 		run() { eval "eval \"\$$1\""; }
 		poweroff() { echo "turned off"; exit 0; }
-		pmic() { case "$*" in "dev pmic@20") PMIC=1 ;; "write 0xf4 0x21") [ -z "${PMIC:-}" ] || poweroff ;; esac; }
+		md_l() { :; }
+		mw_l() { # the RK3326's I2C0: a start, then 0x20, 0xf4 and 0x21 sent is the RK817's power-off
+			case "$1 $2" in
+			"ff180000 9") I2C=start ;;
+			"ff180100 21f440" | "ff180000 1") I2C="$I2C $2" ;;
+			"ff180010 3") [ "$I2C" != "start 21f440 1" ] || poweroff ;;
+			esac
+		}
 		. "$T/boot.cmd"
 		echo "AT THE PROMPT"
 	) 2>&1
@@ -124,12 +131,8 @@ for BOARD; do
 	P=$B/$BOARD/boot-prelude.cmd TAIL=$B/$BOARD/boot-slots.cmd
 	[ -f "$TAIL" ] || TAIL=$B/zyperos/boot-slots.cmd
 	grep -q '^setenv zy_off ' "$P" || { echo "  FAIL $BOARD: its prelude does not say how it turns off"; fails=$((fails + 1)); continue; }
-	if grep -q "^setenv zy_off 'pmic" "$P"; then # the RK3326's committed loader has the command and the chip's name
-		for w in 'pmic write <reg> <byte>' 'pmic@20'; do
-			grep -aqF "$w" "$B/px2/bootloader/u-boot-px2.bin" || { echo "  FAIL $BOARD: no \"$w\" in the loader"; fails=$((fails + 1)); }
-		done
-	fi
-	cat "$P" "$B/zyperos/bootstate.cmd" "$B/zyperos/start-tries.cmd" "$TAIL" "$B/zyperos/start-refused.cmd" > "$T/boot.cmd"
+	cat "$P" "$B/zyperos/bootstate.cmd" "$B/zyperos/start-tries.cmd" "$TAIL" "$B/zyperos/start-refused.cmd" |
+		sed -e 's/mw\.l/mw_l/g' -e 's/md\.l/md_l/g' > "$T/boot.cmd" # a dot is no letter of a name in sh
 	DTB=$(sed -n 's/^setenv zy_dtb \(..*\)$/\1/p' "$P" | head -1)
 	ROOT=$(sed -n 's/^setenv zy_root //p' "$P")
 	C=$T/card
