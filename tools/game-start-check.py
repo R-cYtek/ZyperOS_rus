@@ -30,7 +30,8 @@ state it had, while one asked to stop that dies on its way out is not spoken
 of; a launcher with no Diatom to start comes back to the
 shelf; a Diatom, or a game's core, that the card damaged is written again
 from the system's copy (src/ownfile.h) and the game starts in the same press,
-once: damaged again, it is left, and the shelf says so; and what the games' own lines were checked for before:
+once: damaged again, it is left, and the shelf says so, and a game whose own
+zip is damaged has neither looked at; and what the games' own lines were checked for before:
 
 - the PSP game gets frameskip=late, and not screens=;
 - the DS game screens=2 and frameskip=late;
@@ -129,17 +130,20 @@ def ended(root):
             pass
 
 
-def start(env, tag, up=False, dies=0, ends='', more=None):
+def start(env, tag, up=False, dies=0, ends='', refuses='', more=None):
     """ZYPEROS_AUTOLAUNCH on `tag`'s game: the lines the last Diatom was given
     for it, how many Diatoms were sent one, and the launcher's log"""
     root, sock = Path(env['ZYPEROS_ROOT']), Path(env['ZYPEROS_DIATOM_SOCKET'])
     ended(root)
-    for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-dies', root / 'diatom-ends', sock):
+    for f in (root / 'diatom-lines.txt', root / 'diatom-args.txt', root / 'diatom-dies', root / 'diatom-ends',
+              root / 'diatom-refuses', sock):
         f.unlink(missing_ok=True)
     if dies:
         (root / 'diatom-dies').write_text(str(dies))
     if ends:
         (root / 'diatom-ends').write_text(ends)
+    if refuses:
+        (root / 'diatom-refuses').write_text(refuses)
     p = None
     if up:
         p = subprocess.Popen([str(root / 'diatom'), '--socket', str(sock)])
@@ -197,6 +201,20 @@ def damage(env, tag, usual_lines):
               and 'exit: back' in log and 'launch: said' not in log, (n, log[-900:]))
         f.write_bytes(whole)
         kept.unlink()
+    # The core would not load, Diatom says, and stays up: the same repair
+    f, whole = damaged(env, f'cores/{core}')
+    got, n, log = start(env, tag, up=True, refuses=f'ERROR\tcode=core_load\tmsg=x\twhy=other\tcore=/x/{core}')
+    check('  a damaged core that would not load: written again, and the game starts',
+          n == 2 and got == usual_lines and f.read_bytes() == whole and AGAIN in log, (n, log[-900:]))
+    f.with_name(f.name + '.damaged').unlink()
+    # The game's own zip is the damaged one: the card's files are not looked at
+    damaged(env, f'cores/{core}')
+    lost = f.read_bytes()
+    got, n, log = start(env, tag, up=True, refuses='ERROR\tcode=rom_unreadable\tmsg=the zip is damaged\twhy=damaged')
+    check('  a damaged zip: said once, and no file of ZyperOS\'s is looked at',
+          n == 1 and f'{GAMES[tag][1]} is damaged' in log and AGAIN not in log and CARD not in log
+          and 'ZyperOS/' not in log and f.read_bytes() == lost and not list(root.rglob('*.damaged')), (n, log[-900:]))
+    f.write_bytes(whole)
 
 
 def run_keys(lines):
