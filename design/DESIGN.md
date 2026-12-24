@@ -5555,7 +5555,9 @@ card's (its size sold, used and free, the bar, the legend), then its rows:
   while cardslot unmounts the card, runs the filesystem's own repair
   (fsck.exfat -p, fsck.fat -a, e2fsck -p), checks what is left and mounts it
   again, and until the page has read the card again (its walk ended,
-  `st2_walks`): the state followed, never a time. Then "Repaired. Every
+  `st2_walks`): the state followed, never a time. The card pulled out, or
+  put in again, before the page has read it ends the wait, and its tab says
+  what is so. Then "Repaired. Every
   folder can be read."; or, something still wrong, "Repaired, but some of
   it is still damaged.", with "3 folders still cannot be read." when some
   still cannot be read. Refused, a file still open on the card: "It is
