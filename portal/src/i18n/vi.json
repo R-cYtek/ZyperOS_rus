@@ -1031,6 +1031,8 @@
  "{name} added logs to #{id}.": "{name} đã thêm nhật ký vào #{id}.",
  "{name} answered": "{name} đã trả lời",
  "{name} answered on #{id}.": "{name} đã trả lời ở #{id}.",
+ "{name} commented on #{id}.": "{name} đã bình luận ở #{id}.",
+ "{name} wrote {n} comments on #{id}.": "{name} đã viết {n} bình luận ở #{id}.",
  "{name} asked for {list}": "{name} đã yêu cầu {list}",
  "{name} asked to work on it": "{name} đã xin nhận làm",
  "{name} asks the reporter": "{name} hỏi người đăng",

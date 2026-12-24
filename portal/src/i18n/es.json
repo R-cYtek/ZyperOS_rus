@@ -1037,6 +1037,8 @@
  "{name} added logs to #{id}.": "{name} agregó registros a #{id}.",
  "{name} answered": "{name} respondió",
  "{name} answered on #{id}.": "{name} respondió en #{id}.",
+ "{name} commented on #{id}.": "{name} comentó en #{id}.",
+ "{name} wrote {n} comments on #{id}.": "{name} escribió {n} comentarios en #{id}.",
  "{name} asked for {list}": "{name} pidió {list}",
  "{name} asked to work on it": "{name} pidió trabajar en esto",
  "{name} asks the reporter": "{name} pregunta al autor",

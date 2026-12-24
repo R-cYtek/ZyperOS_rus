@@ -1031,6 +1031,8 @@
  "{name} added logs to #{id}.": "{name}님이 #{id}에 로그를 추가했어요.",
  "{name} answered": "{name}님이 답변했어요",
  "{name} answered on #{id}.": "{name}님이 #{id}에 답변했어요.",
+ "{name} commented on #{id}.": "{name}님이 #{id}에 댓글을 남겼어요.",
+ "{name} wrote {n} comments on #{id}.": "{name}님이 #{id}에 댓글 {n}개를 남겼어요.",
  "{name} asked for {list}": "{name}님이 요청한 정보: {list}",
  "{name} asked to work on it": "{name}님이 맡겠다고 요청했어요",
  "{name} asks the reporter": "{name}님이 작성자에게 질문했어요",
