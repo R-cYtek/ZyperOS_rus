@@ -7181,7 +7181,12 @@ handheld's language, and the page wears the handheld's theme (below).
 - **The page** (res/web/play): plain JavaScript, no framework and no build
   step, as File Transfer's page. pad.js is where the pad's parts are and
   which buttons a finger holds, points in and buttons out; play.js draws
-  what it says and sends the mask.
+  what it says and sends the mask. The page's frame is two files of
+  its own, frame.css and frame.js (the tokens and faces, the bar with the
+  status and a switch, the PIN's gate, a state that takes the whole page, a
+  plain button, the words and the guards against a zoom), which name no
+  folder and need no inline style or script, so another page the handheld
+  serves to a friend's browser links the same two and looks like this one.
 - **The launcher** (src/p2.c, no SDL, every process and protocol action
   through `p2_ops` so tools/p2-check.c drives it on fakes): the row and the
   page, the start in order (any PLAYER2 answer still waiting read away

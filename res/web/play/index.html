@@ -11,6 +11,9 @@
 <!-- Beard, or Salt & Pepper where the browser asks for dark: play.css. -->
 <meta name="color-scheme" content="light dark">
 <title></title>
+<!-- The page's frame (the tokens, the bar, the PIN's gate, a state that takes
+     the whole page), then the page's own parts -->
+<link rel="stylesheet" href="frame.css">
 <link rel="stylesheet" href="play.css">
 <!-- The handheld's own look, when p2d has it (the launcher writes it): its
      theme, accent, tones and corners over play.css's, whatever the browser
@@ -24,7 +27,7 @@
      phone held upright has the picture under the bar and the pad low in the
      rest; on its side the picture has the height and the pad's halves are
      either side. -->
-<main id="game" class="game" data-state="connecting">
+<main id="game" class="page game" data-state="connecting" data-dot="wait">
   <header class="bar">
     <p class="state"><i aria-hidden="true"></i><span id="state" role="status"></span></p>
     <label class="switch"><input id="picoff" type="checkbox"><i aria-hidden="true"></i><span data-t="play.picture_off"></span></label>
@@ -94,6 +97,7 @@
 </section>
 
 <script src="/i18n.js"></script>
+<script src="frame.js"></script>
 <script src="pad.js"></script>
 <script src="play.js"></script>
 </body>

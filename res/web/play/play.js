@@ -37,39 +37,10 @@
 
 const $ = (id) => document.getElementById(id);
 
-/* ---- words --------------------------------------------------------------
- *
- * The handheld's language: /i18n.js, loaded before this file, is p2d's
- * res/web/i18n/<code>.js for the language that is on, which tools/i18n.py
- * writes from res/strings/play.txt. t(id, ...) is the string of that ID with
- * its %d and %s filled, as app.js's t; tn(id, n, ...) the form a count of n
- * takes, filled with n when nothing else is given. The PIN's words are File
- * Transfer's, in the same file without their web. (gate.sub). tools/i18n.py
- * counts a string as used only where its ID is written out in quotes, in a
- * call of t or tn or in a data-t attribute: an ID is never built from
- * pieces. */
-const WORDS = window.ZYPEROS_STRINGS || {};
-const PLURAL = window.ZYPEROS_PLURAL || ((n) => (n === 1 ? 0 : 1));
-
-function format(w, args) {
-	let at = 0;
-	return w.replace(/%(?:(\d+)\$)?([sd%])/g, (m, pos, c) =>
-		c === '%' ? '%' : !args.length ? m : String(args[pos ? pos - 1 : at++]));
-}
-
-function t(id, ...args) {
-	const w = WORDS[id];
-	return format(typeof w === 'string' ? w : id, args);
-}
-
-function tn(id, n, ...args) {
-	const w = WORDS[id];
-	return format(Array.isArray(w) ? w[PLURAL(n)] : typeof w === 'string' ? w : id, args.length ? args : [n]);
-}
-
-document.documentElement.lang = window.ZYPEROS_LANG || 'en';
-for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
-for (const e of document.querySelectorAll('[data-t-aria]')) e.setAttribute('aria-label', t(e.dataset.tAria));
+/* The words (t, tn) and the page's frame are frame.js's, loaded before this
+ * file: the handheld's language from /i18n.js, the PIN's gate, a state that
+ * takes the whole page, and the guards against a zoom. */
+const { t, tn } = FRAME;
 document.title = t('play.name');
 
 /* What tools/play-check.py reads: the number of the frame last drawn and the
@@ -100,10 +71,9 @@ function show(s, player) {
 	const line = s === 'full' ? t('play.state.full_sub')
 		: s === 'stopped' ? t('play.state.stopped_sub')
 		: s === 'ended' ? t('play.state.ended_sub') : '';
-	game.classList.toggle('whole', line !== '');
-	$('full').hidden = line === '';
-	if (line && $('fulltitle').textContent !== text) $('fulltitle').textContent = text;
-	if (line && $('fullline').textContent !== line) $('fullline').textContent = line;
+	game.dataset.dot = s === 'playing' ? 'on' : s === 'connecting' ? 'wait' : s === 'stopped' ? 'off' : 'warn';
+	if (line) FRAME.fullPage(text, line);
+	else FRAME.clearPage();
 	document.title = s === 'playing' ? text : t('play.name');
 }
 
@@ -462,9 +432,7 @@ function letGo() {
 const PIN_KEY = 'zyperos.p2.pin';
 const PIN_RE = /^[0-9]{1,8}$/;
 const gate = $('gate');
-const boxes = [...$('boxes').querySelectorAll('input')];
 let pin = '';
-let checking = false;           /* a typed PIN on its way: the gate waits */
 
 function pinLoad() {
 	const h = location.hash.slice(1);
@@ -495,95 +463,28 @@ function sendPin(sock) {
 	sock.send(b);
 }
 
-function focusFirstEmpty() {
-	const i = boxes.findIndex((b) => !b.value);
-	boxes[i < 0 ? boxes.length - 1 : i].focus();
-}
-
-/* The gate up in the game's place, saying `msg` (a wrong PIN's, a closed
- * door's) or nothing; no socket while it is up */
-function gateUp(msg) {
-	checking = false;
+/* The gate up in the game's place, saying a wrong PIN's or a closed door's
+ * words, or nothing; no socket while it is up. `say` is one of the frame's
+ * gate's own: up, wrong, locked, closed, unreachable. */
+function gateUp(say, arg) {
 	clearTimeout(retry);
 	letGo();
 	game.hidden = true;
-	gate.hidden = false;
-	$('gatemsg').textContent = msg || '';
-	boxes.forEach((b) => { b.value = ''; });
-	$('boxes').classList.remove('busy');
-	$('boxes').classList.toggle('bad', !!msg);
-	focusFirstEmpty();
+	FRAME.gate[say](arg);
 }
 
 function gateDown() {
-	checking = false;
 	if (gate.hidden) return;
-	gate.hidden = true;
+	FRAME.gate.down();
 	game.hidden = false;
 	place();
 }
 
-/* Digits from a key, a paste or a phone's one-time code, laid into the boxes
- * from `at`; the fourth sends them */
-function fillBoxes(at, text) {
-	const ds = text.replace(/\D/g, '');
-	for (let i = 0; i < ds.length && at + i < boxes.length; i++) boxes[at + i].value = ds[i];
-	boxes[Math.min(at + ds.length, boxes.length - 1)].focus();
-	typed();
-}
-
-function typed() {
-	const d = boxes.map((b) => b.value).join('');
-	if (d) {
-		$('boxes').classList.remove('bad');
-		$('gatemsg').textContent = '';
-	}
-	if (checking || d.length !== boxes.length) return;
-	pinKeep(d);
-	checking = true;
-	$('boxes').classList.add('busy');
+/* The fourth digit landed: the PIN kept, and on its way */
+function typed(digits) {
+	pinKeep(digits);
 	clearTimeout(retry);
 	if (!ws) connect();
-}
-
-function gateSetup() {
-	boxes.forEach((b, i) => {
-		b.setAttribute('aria-label', i ? t('gate.digit', i + 1) : t('gate.digit_first', 1));
-		b.addEventListener('input', () => {
-			const v = b.value;
-			b.value = '';
-			fillBoxes(i, v);
-		});
-		b.addEventListener('paste', (e) => {
-			e.preventDefault();
-			boxes.forEach((x) => { x.value = ''; });
-			fillBoxes(0, (e.clipboardData || window.clipboardData).getData('text'));
-		});
-		b.addEventListener('keydown', (e) => {
-			if (e.key === 'Backspace' && !b.value && i > 0) {
-				e.preventDefault();
-				boxes[i - 1].value = '';
-				boxes[i - 1].focus();
-				typed();
-			} else if (e.key === 'ArrowLeft' && i > 0) {
-				e.preventDefault();
-				boxes[i - 1].focus();
-			} else if (e.key === 'ArrowRight' && i < boxes.length - 1) {
-				e.preventDefault();
-				boxes[i + 1].focus();
-			}
-		});
-		b.addEventListener('focus', () => b.select());
-	});
-	$('pinform').addEventListener('submit', (e) => { e.preventDefault(); typed(); });
-	/* A digit typed with no box under the cursor goes into the first empty one */
-	document.addEventListener('keydown', (e) => {
-		if (gate.hidden || checking || boxes.includes(document.activeElement)) return;
-		if (e.ctrlKey || e.metaKey || e.altKey || !/^[0-9]$/.test(e.key)) return;
-		e.preventDefault();
-		const i = boxes.findIndex((b) => !b.value);
-		fillBoxes(i < 0 ? boxes.length - 1 : i, e.key);
-	});
 }
 
 /* ---- the link ----------------------------------------------------------- */
@@ -628,12 +529,13 @@ function connect() {
 			} else {
 				ws = null;
 				sock.close();
-				gateUp('');
+				gateUp('up', '');
 			}
 		} else if (s === 'wrong' || s === 'locked' || s === 'closed') {
 			pinForget();
-			gateUp(s === 'closed' ? t('play.pin_closed') : s === 'locked' ? t('gate.locked')
-				: Number.isInteger(msg.left) ? tn('gate.wrong_left', msg.left) : t('gate.wrong'));
+			if (s === 'closed') gateUp('closed', t('play.pin_closed'));
+			else if (s === 'locked') gateUp('locked');
+			else gateUp('wrong', msg.left);
 		} else if (s === 'playing') {
 			gateDown();
 			/* A new player's first frame is a KEY with its palette */
@@ -658,7 +560,7 @@ function connect() {
 		/* The gate waits for a PIN, not for a try: a typed one that got no
 		 * answer is said so, and typed again */
 		if (!gate.hidden) {
-			if (checking) gateUp(t('gate.unreachable'));
+			if (FRAME.gate.busy()) gateUp('unreachable');
 			return;
 		}
 		if (state === 'ended') return;
@@ -774,61 +676,17 @@ function play() {
 		resume();
 	});
 
-	gateSetup();
+	FRAME.gate({ onPin: typed });
 	pinLoad();
 	setButtons(NES);
 	show('connecting');
 	connect();
 }
 
-/* ---- no zoom ------------------------------------------------------------
- *
- * The page is a pad: a double tap or a pinch that zooms it leaves the game
- * half off the screen, and in iOS's sign-in sheet, which has no way out of
- * a zoom, it stayed so (2026-11-13). So nothing zooms it: the viewport's
- * limits (index.html), which iOS's sign-in sheet keeps and Safari drops;
- * touch-action: none on every element (play.css), which Safari keeps for a
- * double tap and a pinch both; and here, cancelled: Safari's own gesture
- * events, a second tap within a double tap's time, and two fingers that
- * move with one of them over the pad (on the bar or the picture). A tap on Picture off is never cancelled, or a quick
- * second one would not switch it. And a zoom that comes anyway is undone
- * where the limits hold (the sign-in sheet; Chrome): they are put again,
- * which brings the page back to 1. Before the browser check below, so the
- * too-old message cannot zoom either; nothing in it is newer than Safari 13. */
-const DOUBLE_TAP_MS = 350;
-
-function noZoom() {
-	const stop = (e) => { if (e.cancelable) e.preventDefault(); };
-	const opts = { passive: false };
-	for (const kind of ['gesturestart', 'gesturechange', 'gestureend'])
-		document.addEventListener(kind, stop, opts);
-	document.addEventListener('dblclick', stop, opts);
-	let tapped = -DOUBLE_TAP_MS;
-	document.addEventListener('touchend', (e) => {
-		if (e.touches.length) return;
-		if (e.target.closest && e.target.closest('label, input')) return;
-		if (e.timeStamp - tapped < DOUBLE_TAP_MS) stop(e);
-		tapped = e.timeStamp;
-	}, opts);
-	document.addEventListener('touchmove', (e) => {
-		if (e.touches.length > 1 && ![...e.touches].every((f) => L && f.clientY >= L.top)) stop(e);
-	}, opts);
-	const meta = document.querySelector('meta[name="viewport"]');
-	const vv = window.visualViewport;
-	if (!meta || !vv) return;
-	/* The limits as index.html has them, and the same a hair looser: put
-	 * one after the other, the second one takes even where the first was
-	 * already there */
-	const limits = meta.getAttribute('content');
-	const nudged = limits.replace(/maximum-scale=1\b/, 'maximum-scale=1.001');
-	vv.addEventListener('resize', () => {
-		if (vv.scale <= 1.01 || nudged === limits) return;
-		meta.setAttribute('content', nudged);
-		requestAnimationFrame(() => meta.setAttribute('content', limits));
-	});
-}
-
-noZoom();
+/* Nothing zooms the page (frame.js's noZoom): two fingers may move where
+ * every one of them is on the pad, and nowhere else. Before the browser
+ * check below, so the too-old message cannot zoom either. */
+FRAME.noZoom((touches) => [...touches].every((f) => L && f.clientY >= L.top));
 
 /* Safari before 16.4 has no raw deflate to unpack a frame with: it says so,
  * rather than a black picture, and opens no socket */

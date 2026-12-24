@@ -33,7 +33,7 @@ static bool put(char *out, size_t cap, size_t *at, const char *fmt, ...)
 
 size_t webtheme_css(const ds_theme *t, bool dark, bool square, char *out, size_t cap)
 {
-	/* The roles play.css lets this set, in its own order */
+	/* The roles frame.css lets this set, in its own order */
 	const struct { const char *name; ds_rgb c; } role[] = {
 		{ "ground", t->ground }, { "surface", t->surface }, { "raised", t->raised },
 		{ "edge", t->edge }, { "track", t->track }, { "text", t->text },
@@ -47,7 +47,7 @@ size_t webtheme_css(const ds_theme *t, bool dark, bool square, char *out, size_t
 	if (!put(out, cap, &at,
 	         "/* SPDX-License-Identifier: GPL-3.0-only */\n"
 	         "/* The handheld's theme (src/webtheme.c), written by the launcher whenever\n"
-	         " * it changes: the properties res/web/play/play.css says this may set. */\n"
+	         " * it changes: the properties res/web/play/frame.css says this may set. */\n"
 	         ":root {\n\tcolor-scheme: %s;\n", dark ? "dark" : "light"))
 		return 0;
 	for (i = 0; i < sizeof role / sizeof role[0]; i++) {
@@ -57,7 +57,7 @@ size_t webtheme_css(const ds_theme *t, bool dark, bool square, char *out, size_t
 		         role[i].name, c.r, c.g, c.b, role[i].name, c.r, c.g, c.b))
 			return 0;
 	}
-	/* The lifts are the page's own for the theme, which play.css makes from
+	/* The lifts are the page's own for the theme, which frame.css makes from
 	 * DESIGN.md 7 (design/tools/designdef.py); check-webtheme holds these to its
 	 * blocks. Light's lift is a shadow of the ink, dark's a glow of the dim
 	 * text, so both follow the colors set above. */

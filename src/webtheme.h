@@ -6,9 +6,9 @@
  * p2d's --theme): the theme the handheld shows now, light or dark by the
  * handheld and not by the phone's setting, with the player's accent, tones
  * and corners (src/look.h). One :root rule that sets exactly the custom
- * properties the comment at the top of res/web/play/play.css lists, so it
- * wins over play.css's own two blocks and nothing else in the page reads
- * anything it could set. With nothing customised the values are play.css's
+ * properties the comment at the top of res/web/play/frame.css lists, so it
+ * wins over frame.css's own two blocks and nothing else in the page reads
+ * anything it could set. With nothing customised the values are frame.css's
  * own, so the page looks the same with the file and without it.
  *
  * Plain C and no SDL, like src/themefile.c: the launcher hands in the

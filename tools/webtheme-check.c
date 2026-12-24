@@ -2,10 +2,10 @@
 /* src/webtheme.h: the handheld's theme as the play page's theme.css.
  *
  * The page looks the same with the file and without it when nothing is
- * customised, so the check reads res/web/play/play.css (the generated token
+ * customised, so the check reads res/web/play/frame.css (the generated token
  * blocks, which make check-design holds to DESIGN.md) and holds the file's
  * values to the ones the page already has, for every property the comment at
- * the top of play.css says theme.css may set, and for no other. Then a custom
+ * the top of frame.css says theme.css may set, and for no other. Then a custom
  * look moves the accent, Square makes --corner 0, dark says color-scheme
  * dark, a buffer too small is refused and webtheme_write leaves a whole file.
  *
@@ -27,7 +27,7 @@
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-/* Every property play.css lets theme.css set: the roles, each also as -rgb */
+/* Every property frame.css lets theme.css set: the roles, each also as -rgb */
 static const char *const ROLES[] = {
 	"ground", "surface", "raised", "edge", "track", "text", "text-soft", "text-dim",
 	"accent", "on-accent", "accent-ink", "warning", "ink",
@@ -94,12 +94,12 @@ static bool file_value(const char *file, const char *prop, char *out, size_t cap
 
 static void locate(void)
 {
-	g_css = slurp("res/web/play/play.css");
-	if (!g_css) { printf("FAIL: res/web/play/play.css is not here (run from the repository root)\n"); exit(1); }
+	g_css = slurp("res/web/play/frame.css");
+	if (!g_css) { printf("FAIL: res/web/play/frame.css is not here (run from the repository root)\n"); exit(1); }
 	g_light = strstr(g_css, "/* generated:tokens */");
 	g_dark = g_light ? strstr(g_light, "@media (prefers-color-scheme: dark)") : NULL;
 	g_end = g_dark ? strstr(g_dark, "/* /generated:tokens */") : NULL;
-	if (!g_end) { printf("FAIL: play.css has no token blocks\n"); exit(1); }
+	if (!g_end) { printf("FAIL: frame.css has no token blocks\n"); exit(1); }
 }
 
 /* Every property of the file is what the page's own block for `dark` has */
@@ -114,7 +114,7 @@ static void same_as_page(const ds_theme *t, bool dark, const char *what)
 		if (i < NROLES * 2) snprintf(name, sizeof name, i % 2 ? "--%s-rgb" : "--%s", ROLES[i / 2]);
 		else snprintf(name, sizeof name, "--%s", OTHER[i - NROLES * 2]);
 		if (!prop_in(from, to, name, want, sizeof want)) {
-			printf("FAIL %s: play.css has no %s\n", what, name);
+			printf("FAIL %s: frame.css has no %s\n", what, name);
 			fails++;
 			continue;
 		}
@@ -162,7 +162,7 @@ static void only_the_list(const char *css)
 			snprintf(want, sizeof want, i + 1 < NOTHER ? "--%s" : "%s", OTHER[i]);
 			known = !strcmp(name, want);
 		}
-		if (!known) { printf("FAIL: the file sets %s, which play.css does not list\n", name); fails++; }
+		if (!known) { printf("FAIL: the file sets %s, which frame.css does not list\n", name); fails++; }
 	}
 	CHECK(seen == NPROPS);
 	CHECK(strstr(css, ":root"));
