@@ -55,8 +55,6 @@
 	const CELL_MAX = 4;
 	/* B to A: this much of their distance is sideways, the rest up */
 	const ARC = 0.55;
-	/* With Picture off the round buttons may be this much larger */
-	const ROUND_OFF = 1.2;
 	/* The least between B's and A's edges */
 	const ROUND_GAP = 12;
 	/* On its side, each side of the picture keeps 3.6 thumbs for the pad (a
@@ -99,8 +97,8 @@
 		return whole >= exact * 0.85 ? whole : exact;
 	}
 
-	/* Where everything is on a page of w by h CSS px. o.padonly: Picture
-	 * off. o.inset: the screen's safe area, { top, right, bottom, left }.
+	/* Where everything is on a page of w by h CSS px. o.inset: the screen's
+	 * safe area, { top, right, bottom, left }.
 	 * o.picture: the game's picture in its own pixels, { w, h } (an NES's
 	 * 256 by 240 if not given), and o.dpr the screen's device pixels to a
 	 * CSS px. o.has: the game's buttons (an NES's if not given). o.under:
@@ -170,10 +168,10 @@
 			 * height: past that the cell gives way */
 			let n = most;
 			const under = (k) => SPACE + pillH(k) + rowH + SPACE + 12;
-			while (n > 1 && !(sized(n, W - 2 * gut, H - bar - under(n) - (o.padonly ? 0 : H * 0.2)))) n--;
+			while (n > 1 && !(sized(n, W - 2 * gut, H - bar - under(n) - H * 0.2))) n--;
 			sized(n, W - 2 * gut, H);
 			const pill = pillH(n), ph0 = Math.max(dw, rw + uy);
-			const s = o.padonly ? 0 : fit(W - 2 * gut, Math.max(0, H - bar - under(n) - ph0), px.w, px.h, dpr);
+			const s = fit(W - 2 * gut, Math.max(0, H - bar - under(n) - ph0), px.w, px.h, dpr);
 			const pw = px.w * s, ph = px.h * s;
 			L.bar = { x: 0, y: 0, w: W, h: bar };
 			L.view = { x: gut, y: bar, w: W - 2 * gut, h: ph };
@@ -199,10 +197,10 @@
 		} else {
 			const least = Math.min(clamp(SIDE_MIN, SIDE_THUMBS * clamp(48, H * 0.13, 76), SIDE_MAX), (W - 2 * gut) * 0.28);
 			const vw = W - 2 * gut - 2 * least, vh = H - 16;
-			const s = o.padonly ? 0 : fit(vw, vh, px.w, px.h, dpr);
+			const s = fit(vw, vh, px.w, px.h, dpr);
 			const pw = px.w * s, ph = px.h * s;
 			/* What the picture leaves is the pad's */
-			room = o.padonly ? Math.min((W - 2 * gut) / 2, 300) : (W - pw) / 2 - gut;
+			room = (W - pw) / 2 - gut;
 			L.bar = { x: 0, y: 0, w: W, h: bar };
 			L.view = { x: gut + least, y: 8, w: vw, h: vh };
 			L.pic = { x: (W - pw) / 2, y: (H - ph) / 2, w: pw, h: ph };

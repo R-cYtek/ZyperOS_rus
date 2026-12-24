@@ -295,11 +295,11 @@ function box(e, x, y, w, h) {
 
 /* Every part where pad.js's layout has it, for the screen as it is now: at
  * the start, and when the screen turns or changes size, the game's buttons
- * or its picture's size change, or Picture off is switched */
+ * or its picture's size change */
 function place() {
 	const g = game.getBoundingClientRect();
 	if (g.width <= 0 || g.height <= 0) return;
-	const o = { padonly: !pictureOn, inset: safeArea(), dpr: window.devicePixelRatio || 1,
+	const o = { inset: safeArea(), dpr: window.devicePixelRatio || 1,
 		picture: { w: canvas.width, h: canvas.height }, has };
 	const line = $('keys'), shown = getComputedStyle(line).display !== 'none';
 	L = P2PAD.layout(g.width, g.height, o);
@@ -341,6 +341,85 @@ function place() {
 		}
 	}
 	light();
+}
+
+/* ---- Picture off: Zyper asleep in the picture's frame --------------------- */
+
+/* He is the launcher's own sleeping Zyper (art.js's nap frames and z's, from
+ * src/zyperbody.c), on the canvas over the picture and in the picture's own
+ * pixels: curled up, a breath in and out over zyper-sleep, his three z's
+ * each going up and fading in and out over zyper-z, a third of it after the
+ * last (zy_zee_at's lanes and steps). With Reduce Motion he lies still, a z
+ * in each lane. The picture's canvas under him is not drawn on meanwhile. */
+const nap = $('nap');
+const token = (name, ms) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || ms;
+let napFrom = 0, napAt = 0, napRaf = 0;
+
+function drawNap(t) {
+	const N = ART.nap, w = canvas.width, h = canvas.height;
+	if (!N) return;
+	if (nap.width !== w || nap.height !== h) {
+		nap.width = w;
+		nap.height = h;
+	}
+	const g = nap.getContext('2d'), moving = !still.matches;
+	/* A cell of his in the picture's pixels: he is two fifths of its width */
+	const c = Math.max(1, Math.round(Math.min(w / 85, h / 72)));
+	const put = (rs, x0, y0) => {
+		for (let y = 0; y < rs.length; y++) {
+			const row = rs[y];
+			for (let x = 0; x < row.length;) {
+				const ch = row[x];
+				let n = 1;
+				while (x + n < row.length && row[x + n] === ch) n++;
+				if (ch !== '.') {
+					g.fillStyle = ART.pal[ch];
+					g.fillRect(x0 + x * c, y0 + y * c, n * c, c);
+				}
+				x += n;
+			}
+		}
+	};
+	g.globalAlpha = 1;
+	g.fillStyle = ART.pal.s;
+	g.fillRect(0, 0, w, h);
+	const breath = moving ? 0.5 - 0.5 * Math.cos(2 * Math.PI * t / token('--t-zyper-sleep', 4000)) : 0;
+	const body = sprite('nap-' + Math.round(breath * (N.frames - 1)));
+	/* In the middle, a little low and to the left: his z's have the room
+	 * over him and to his right */
+	const x0 = Math.round((w / c - body[0].length) / 2 - 3) * c, y0 = Math.round((h / c - body.length) / 2 + 3) * c;
+	put(body, x0, y0);
+	const period = token('--t-zyper-z', 3000);
+	for (let z = 0; z < 3; z++) {
+		const rs = sprite('zee-' + z);
+		const ph = moving ? (t + z * period / 3) % period / period : 0.5;
+		const dx = Math.round(1 + z * 7 + ph), dy = Math.round(2 + z * 5 + ph * 3);
+		g.globalAlpha = Math.sin(Math.PI * ph) * (moving ? Math.min(1, t / 900) : 1);
+		/* its lower left cell, right of and up from the top of his head;
+		 * the sprite has the outline's cell round it */
+		put(rs, x0 + (N.zee[0] + dx - 1) * c, y0 + (N.zee[1] - dy - (rs.length - 2)) * c);
+	}
+	g.globalAlpha = 1;
+}
+
+/* Asleep from now (Picture off switched on), or awake: ten pictures a second
+ * while the page shows, one when nothing may move */
+function sleep() {
+	if (napRaf) cancelAnimationFrame(napRaf);
+	napRaf = 0;
+	if (pictureOn) return;
+	napFrom = performance.now();
+	napAt = 0;
+	const step = (now) => {
+		napRaf = 0;
+		if (pictureOn) return;
+		if (!napAt || now - napAt >= 100) {
+			napAt = now;
+			drawNap(now - napFrom);
+		}
+		if (!still.matches) napRaf = requestAnimationFrame(step);
+	};
+	step(napFrom);
 }
 
 /* A sprite's rows from its runs ("w4.2k": w w w w . . k), made once */
@@ -817,13 +896,16 @@ function play() {
 	 * pad go after a second without one */
 	setInterval(() => { if (mask) sendPad(); }, 100);
 
-	/* Picture off: the friend watches the handheld, and the phone is the pad */
+	/* Picture off: the friend watches the handheld, and the phone is the
+	 * pad. Nothing on the page moves: Zyper sleeps where the picture was. */
 	$('picoff').addEventListener('change', (e) => {
 		pictureOn = !e.target.checked;
-		game.classList.toggle('padonly', !pictureOn);
+		game.classList.toggle('picoff', !pictureOn);
 		place();
+		sleep();
 		resume();
 	});
+	if (still.addEventListener) still.addEventListener('change', sleep);
 
 	FRAME.gate({ onPin: typed });
 	pinLoad();

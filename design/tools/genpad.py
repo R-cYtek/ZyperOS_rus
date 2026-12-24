@@ -32,13 +32,23 @@ The d-pad's held arms are sprites of their own, laid over the d-pad at rest,
 so a diagonal is two of them; and the d-pad leaning to a held side is drawn
 again on the cells for each of the eight directions, half way and all the
 way. B and A go down into their wells the same way, in the same two steps.
-Nothing is ever a picture turned. Python's
-standard library only.
+Nothing is ever a picture turned.
+
+With Picture off the page shows Zyper asleep where the game's picture was:
+his curled sleep and his three z's, the launcher's own cells
+(src/zyperbody.c, compiled here and asked for each breath), in the
+palette's letters, so the page and the charging screen show the same dog.
+`nap-N` is a breath's frame (the same frame is never written twice) and
+`zee-N` a z; art.js has, beside them, the cell his z's start from. Python's
+standard library, and a C compiler for those.
 """
 import importlib.util
 import json
 import math
+import os
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -347,8 +357,98 @@ DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0),
         "up-left": (-1, -1), "up-right": (1, -1), "down-left": (-1, 1), "down-right": (1, 1)}
 
 
+# Zyper asleep, from the launcher's own cells: each breath's frame without the
+# cell round it (the tools add that), then his z's, then the cell they start from
+NAP_BREATHS = 9
+NAP = r"""
+#include <stdio.h>
+#include "zyper.h"
+int main(void)
+{
+	static uint8_t c[ZY_BODY_ROWS][ZY_BODY_COLS];
+	int i, z, col, row;
+
+	zy_body_zee_cell(&col, &row);
+	for (z = 1; z <= ZY_SHINE; z++) printf("%06x ", (unsigned)zy_rgb[z]);
+	printf("%d %d %d %d %d %d\n", ZY_BODY_COLS, ZY_BODY_ROWS, col, row, ZY_ZEES, ZY_ZEE_MAX);
+	for (i = 0; i < BREATHS; i++) {
+		zy_body(&(zy_body_pose){ .gait = ZY_BODY_STAND, .squash = 1, .sleep = 1, .curled = true, .shut = true,
+		                         .breath = (float)i / (BREATHS - 1) }, 0, c);
+		fwrite(c, 1, sizeof c, stdout);
+	}
+	for (z = 0; z < ZY_ZEES; z++) {
+		static uint8_t e[ZY_ZEE_MAX][ZY_ZEE_MAX];
+		int w, h;
+		zy_zee(z, e, &w, &h);
+		fputc(w, stdout);
+		fputc(h, stdout);
+		fwrite(e, 1, sizeof e, stdout);
+	}
+	return 0;
+}
+"""
+_nap = None
+
+
+def nap():
+    """({name: grid}, the z's cell in the frames' own cells): Zyper asleep"""
+    global _nap
+    if _nap:
+        return _nap
+    spec = importlib.util.spec_from_file_location("pixelart", ROOT / "design/tools/pixelart.py")
+    pa = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pa)
+    with tempfile.TemporaryDirectory() as tmp:
+        main, exe = Path(tmp) / "nap.c", Path(tmp) / "nap"
+        main.write_text(NAP)
+        subprocess.run([os.environ.get("CC", "cc"), "-std=gnu11", "-O1", "-ffp-contract=off", f"-DBREATHS={NAP_BREATHS}",
+                        "-I", str(ROOT / "src"), str(main), str(ROOT / "src/zyperbody.c"), str(ROOT / "src/zyperhead.c"),
+                        "-lm", "-o", str(exe)], check=True)
+        data = subprocess.run([str(exe)], check=True, stdout=subprocess.PIPE).stdout
+    head, data = data.split(b"\n", 1)
+    *rgb, w, h, col, row, zees, zmax = head.decode().split()
+    w, h, col, row, zees, zmax = (int(v) for v in (w, h, col, row, zees, zmax))
+    # His colors are the palette's: each index's letter by its color
+    by_color = {v.upper(): k for k, v in pa.palette().items() if v and v.startswith("#") and k in "ksdgwWpt"}
+    letter = ["."] + [by_color.get("#" + c.upper()) for c in rgb]
+    frames, at = [], 0
+    for _ in range(NAP_BREATHS):
+        frames.append([list(data[at + y * w:at + (y + 1) * w]) for y in range(h)])
+        at += w * h
+    zs = []
+    for _ in range(zees):
+        zw, zh = data[at], data[at + 1]
+        zs.append([list(data[at + 2 + y * zmax:at + 2 + y * zmax + zw]) for y in range(zh)])
+        at += 2 + zmax * zmax
+    if at != len(data):
+        sys.exit("genpad: Zyper's sleep is not the frames this tool asked for")
+    used = {v for f in frames for r in f for v in r if v}
+    if any(letter[v] is None for v in used):
+        sys.exit("genpad: one of Zyper's colors is not a letter of design/pixel/palette.txt")
+    # One box for every breath, so he keeps his place from frame to frame
+    xs = [x for f in frames for r in f for x, v in enumerate(r) if v]
+    ys = [y for f in frames for y, r in enumerate(f) if any(r)]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    out, seen = {}, []
+    for f in frames:
+        g = [[letter[v] for v in r[x0:x1 + 1]] for r in f[y0:y1 + 1]]
+        if g not in seen:
+            seen.append(g)
+    for i, g in enumerate(seen):
+        out[f"nap-{i}"] = g
+    # A z is its white cells: the tools add the cell round it, as round him
+    for i, z in enumerate(zs):
+        g = [[("w" if letter[v] == "w" else ".") for v in r] for r in z]
+        g = [r for r in g if any(c != "." for c in r)]
+        keep = [x for x in range(len(g[0])) if any(r[x] != "." for r in g)]
+        out[f"zee-{i}"] = [r[keep[0]:keep[-1] + 1] for r in g]
+    _nap = out, (col - x0, row - y0)
+    return _nap
+
+
 def files():
     out = {}
+    out.update(nap()[0])
     for name in ARMS:
         out[f"arm-{name}"] = arm(name)
     for name, v in DIRS.items():
@@ -396,12 +496,16 @@ def page(made):
         used.update("".join(rows))
         sprites[name] = [runs(r) for r in rows]
     pal = {k: v for k, v in pa.palette().items() if k in used and v and v.startswith("#")}
+    # Zyper asleep: how many breaths' frames, and the cell his z's start from,
+    # in a frame's own cells with the outline's one round it
+    at = nap()[1]
+    asleep = {"frames": sum(1 for k in made if k.startswith("nap-")), "zee": [at[0] + 1, at[1] + 1]}
     return ("/* SPDX-License-Identifier: GPL-3.0-only */\n"
             "/* The play page's pad in pixel art: the palette's colors by their letters and\n"
             " * every sprite's rows, each row as its runs (a letter, then how many when more\n"
             " * than one). GENERATED by design/tools/genpad.py from design/pixel/pad:\n"
             " * edit there, never here. */\n"
-            "window.P2ART = " + json.dumps({"pal": pal, "s": sprites}, separators=(",", ":")) + ";\n")
+            "window.P2ART = " + json.dumps({"pal": pal, "s": sprites, "nap": asleep}, separators=(",", ":")) + ";\n")
 
 
 def main():
@@ -427,7 +531,7 @@ def main():
     pa = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pa)
     for name, body in made.items():
-        if name.startswith("glow-") or name.startswith("arm-") or "-well" in name or name.startswith(("switch", "dot")):
+        if name.startswith("glow-") or name.startswith("arm-") or "-well" in name or name.startswith(("switch", "dot", "nap-", "zee-")):
             continue
         rows = body.splitlines()
         c = SETS.get(name.split("-")[0])

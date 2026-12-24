@@ -91,10 +91,15 @@ kbd {
 	box-shadow: 0 0 0 4px var(--ink), var(--panel-lift);
 	image-rendering: crisp-edges;
 	image-rendering: pixelated;
+}
+/* The picture's own box: what lies over the picture is as large as it is */
+.screen {
+	position: relative;
+	display: block;
 	transition: opacity var(--t-move) var(--ease-out);
 }
 /* Not a player (yet, or any more): the last picture, dimmed */
-.game:not([data-state="playing"]) #screen { opacity: 0.4; }
+.game:not([data-state="playing"]) .screen { opacity: 0.4; }
 
 /* ---- the pad's parts --------------------------------------------------- */
 
@@ -137,6 +142,30 @@ kbd {
 
 /* ---- Picture off ------------------------------------------------------ */
 
-/* The pad alone (pad.js's layout gives it the room) */
-.game.padonly .view { display: none; }
+/* The picture stays where it is and nothing on the page moves: Zyper is
+ * asleep in its frame (play.js draws him in the picture's own pixels, so he
+ * is pixel art at the game's size), and the switch's name under him */
+.nap, .napname { display: none; }
+.nap {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border-radius: calc(var(--radius-chip) * var(--corner));
+	image-rendering: crisp-edges;
+	image-rendering: pixelated;
+}
+.napname {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 12%;
+	margin: 0;
+	text-align: center;
+	font-size: var(--fs-meta);
+	letter-spacing: 0.02em;
+	/* on the frame's ink in both of the page's schemes: the beard's off-white */
+	color: rgba(228, 226, 216, 0.62);
+}
+.game.picoff .nap, .game.picoff .napname { display: block; }
 

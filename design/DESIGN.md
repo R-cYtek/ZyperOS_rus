@@ -7249,6 +7249,15 @@ and keeps trying every 2 seconds, so on the cable and on the network it
 plays again by itself when Player 2 is turned on again (on the network with
 the PIN the tab kept; on the hotspot, once the phone is on the new network:
 its password is new each time). "The game ended" is final.
+
+**Picture off** moves nothing: the picture's ink frame stays where it is,
+and Zyper sleeps in it, as on the charging screen (10.1's curled sleep: a
+breath over **zyper-sleep**, his three z's over **zyper-z**), drawn in the
+picture's own pixels, so he is pixel art at the game's size, with the
+switch's name under him. With Reduce Motion he lies still, a z in each
+lane. *(2026-12-24: the picture's place is never empty, and the pad never
+jumps under a thumb.)*
+
 Picture off switched off, or the tab shown again, the picture is back at
 once: the page asks for a KEY (`'K'`, below) rather than wait for the next.
 A page left for another (Back, a link) closes its socket as it goes, so its

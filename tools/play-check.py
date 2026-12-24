@@ -1026,14 +1026,31 @@ def sized(tab, name, got, keys, px):
 
 
 def picture_off(tab, rig, fixture, say):
-    shown = "(() => { const r = document.getElementById('screen').getBoundingClientRect(); " \
-            "return r.width > 0 && r.height > 0; })()"
-    check(tab.js(shown), 'the picture shows')
-    a = tab.center('#a')
+    """Picture off: Zyper asleep in the picture's place, in its pixels, and
+    nothing on the page moves; the picture's own canvas is not drawn on"""
+    asleep = "(() => { const r = document.getElementById('nap').getBoundingClientRect(); " \
+             "return r.width > 0 && r.height > 0; })()"
+    check(not tab.js(asleep), 'the picture shows, with nothing over it')
+    parts = lambda: [tab.center(s) for s in ('#screen', '#a', '#b', '#dpad', '#select', '#start')]
+    was = parts()
     tab.js("document.getElementById('picoff').click()")
-    check(tab.until('!' + shown), 'Picture off hides the picture')
-    big = tab.center('#a')
-    check(a and big and big[2] >= a[2], f'and the pad keeps its keys: A {a and a[2]} px wide, now {big and big[2]}')
+    check(tab.until(asleep), 'Picture off puts Zyper asleep over the picture')
+    check(tab.center('#nap') == was[0], f"in the picture's own place: {tab.center('#nap')}, the picture {was[0]}")
+    now = parts()
+    check(now == was, f'and the picture and the pad stay where they were: {was}, now {now}')
+    # He is drawn: his coat, his beard, his cap and his ear on the frame's
+    # ink, in a canvas of the picture's own pixels; and he breathes
+    look = """(() => { const c = document.getElementById('nap'), s = document.getElementById('screen');
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, seen = {};
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) { seen[d[i] << 16 | d[i + 1] << 8 | d[i + 2]] = 1; sum = (sum * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) >>> 0; }
+        return [c.width === s.width && c.height === s.height, Object.keys(seen).length, sum]; })()"""
+    same, colors, first = tab.js(look)
+    check(same and colors >= 5, f"drawn in the picture's own pixels: the same size {same}, {colors} colors")
+    check(tab.until(f'{look}[2] !== {first}', 6), 'and he breathes: his picture changes')
+    name = tab.js("[document.querySelector('.napname').textContent, document.querySelector('.switch span').textContent, "
+                  "getComputedStyle(document.querySelector('.napname')).display]")
+    check(name[0] and name[0] == name[1] and name[2] != 'none', f"with the switch's name under him: {name}")
     bad = apart(tab)
     check(not bad, f'its parts on the screen and clear of each other{": " + str(bad) if bad else ""}')
     # A frame decoding as it was switched lands: the page takes its frames
@@ -1054,7 +1071,7 @@ def picture_off(tab, rig, fixture, say):
     asks, at = tab.js('window.__asks'), rig.frame
     got = tab.js('window.__got.length')
     tab.js("document.getElementById('picoff').click()")
-    check(tab.until(shown), 'Picture off switched off shows it again')
+    check(tab.until('!' + asleep), 'Picture off switched off shows the picture again')
     check(tab.until(f'window.p2.frame > {frame}'), 'and frames are drawn again')
     # Its deltas skipped, it had no frame to add the next to: it asked p2d
     # for a KEY once, and the KEY came among the next three frames (two may

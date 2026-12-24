@@ -10,7 +10,7 @@ CHECKS += check-play
 #| the status names others) and no bit sent outside them; the pad on the screen and clear of the
 #| picture, and the picture whole device pixels on common phones on their side (667x375 at 2x,
 #| 731x411 at 2.625x, 844x390 at 2x and 3x) and on a laptop (1280x800 at 1x and 2x, 768x720);
-#| Picture off holds the canvas still while the acks go on; a second tab is told the game is full
+#| Picture off puts Zyper asleep in the picture's place, moves nothing, and holds the canvas still while the acks go on; a second tab is told the game is full
 #| and keeps trying, and is player 2 once the first closes; a browser without `DecompressionStream`
 #| says it is too old and opens no socket; and the share removed, the page says the game ended and
 #| stays so, and a tab told the game is full says it is connecting once p2d has gone; a PIN in the

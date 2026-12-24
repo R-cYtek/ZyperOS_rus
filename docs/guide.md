@@ -2329,9 +2329,10 @@ On a computer the keyboard is the pad, and the bar names the keys:
 
 The keys are the letters printed on them, on any keyboard layout.
 
-**Picture off**, at the top right, hides the picture, and the pad takes the
-whole screen: for a friend who watches the handheld and uses the phone only
-as a pad. Switched off again, the picture is back at once.
+**Picture off**, at the top right, stops the picture: for a friend who
+watches the handheld and uses the phone only as a pad. Zyper sleeps where
+the picture was, and the pad stays where it is. Switched off again, the
+picture is back at once.
 
 The page needs a recent browser (Safari 16.4 or Chrome 103 and later): an
 older one says it is too old to show the game. A button left held never

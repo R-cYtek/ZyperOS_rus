@@ -292,19 +292,6 @@ function run(W, H, inset) {
 		expect(tag + ' a line under the bar moves the picture down', K.pic.y - L.pic.y, 52);
 		expect(tag + ' and the pad stays on the screen', 0, () => K.dpad.cy + K.dpad.d / 2 <= bottom && K.dpad.cy - K.dpad.d / 2 >= K.top);
 	}
-
-	/* Picture off: the same pad, and no picture */
-	{
-		const P = layout(W, H, { dpr: 2, inset, padonly: true });
-		expect(tag + ' Picture off has no picture', P.pic.w + P.pic.h, 0);
-		const p = makePad(() => P, () => NES);
-		p.down(1, { x: P.a.cx + P.a.r + 5 < right ? P.a.cx + P.a.r + 5 : right - 1, y: P.a.cy });
-		p.down(2, { x: P.dpad.cx, y: P.dpad.cy - P.dpad.d / 3 });
-		expect(tag + ' Picture off, beside A and Up', p.mask(), BIT.a | BIT.up);
-		expect(tag + ' Picture off keeps a thumb\'s buttons', 0, () => 2 * P.a.r >= 48 && P.dpad.d / 3 >= 40);
-		expect(tag + ' Picture off: B and A are no smaller, and apart', 0, () => P.a.r >= L.a.r && Math.hypot(P.a.cx - P.b.cx, P.a.cy - P.b.cy) >= 2 * P.a.r + 4
-			&& P.a.cy - P.a.r >= P.top && P.b.cy + P.b.r <= bottom && P.a.cx + P.a.r <= right && P.b.cx - P.b.r >= P.mid);
-	}
 }
 
 for (const [W, H] of SIZES) {
@@ -327,8 +314,8 @@ for (const [w, h, dpr, each] of [[667, 375, 2, 2], [731, 411, 2.625, 3], [844, 3
  * margin is the same at the left and at the right; SELECT and START have
  * the same space over them and under them; on its side the picture is in
  * the middle with the same space to the pad at each side. */
-for (const [w, h] of SIZES) for (const dpr of [1, 2, 3]) for (const off of [false, true]) {
-	const L = layout(w, h, { dpr, padonly: off }), tag = `${w}x${h} at ${dpr}x${off ? ', Picture off' : ''}`;
+for (const [w, h] of SIZES) for (const dpr of [1, 2, 3]) {
+	const L = layout(w, h, { dpr }), tag = `${w}x${h} at ${dpr}x`;
 	const c = L.cell, near = (x, y) => Math.abs(x - y) < 0.01;
 	const ring = (k, cells) => ({ cx: k.cx, cy: k.cy, r: cells * c / 2 });
 	const dwell = ring(L.dpad, 56), awell = ring(L.a, 34), bwell = ring(L.b, 34);
