@@ -1852,10 +1852,14 @@ static void launch_on(app *a)
 				/* A core that would not load: the fallback is the same Diatom
 				 * and the same core, and the game would go straight back to
 				 * the shelf with nothing said (Davistoa's bsnes and MAME,
-				 * Discord, 2026-11-18). The reason is on the shelf instead. */
+				 * Discord, 2026-11-18). The reason is on the shelf instead. A
+				 * damaged zip is the same. */
 				if (plat_resident_start_error(&se) && startfail_message(&se, core_msg, sizeof core_msg)) {
-					fprintf(stderr, "launch: %s refused: its core would not load: %s (%s%s%s)\n", s->name,
-					        se.core, se.why, se.name[0] ? " " : "", se.name);
+					if (!strcmp(se.code, "core_load"))
+						fprintf(stderr, "launch: %s refused: its core would not load: %s (%s%s%s)\n",
+						        s->name, se.core, se.why, se.name[0] ? " " : "", se.name);
+					else
+						fprintf(stderr, "launch: %s refused: %s is damaged\n", s->name, romfile);
 					core_said = true;
 				} else {
 					fprintf(stderr, "resident emulator stopped answering, falling back\n");

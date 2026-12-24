@@ -7731,6 +7731,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--shot-unread")) shot_unread = true;
 		else if (!strcmp(argv[i], "--shots-delete-now")) shot_shots_delete_now = 1;
 		else if (!strcmp(argv[i], "--zip-said")) shot_zip_said = 1;
+		else if (!strcmp(argv[i], "--zip-damaged")) shot_zip_said = 2;
 		else if (!strcmp(argv[i], "--info-art")) shot_info_art = true;
 		/* The Buttons page a game with its own buttons opens from its details */
 		else if (!strcmp(argv[i], "--info-buttons")) shot_info = 4;
