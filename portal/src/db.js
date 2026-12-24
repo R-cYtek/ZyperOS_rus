@@ -104,6 +104,12 @@ const TABS = {
 const RANK = r => (r.status !== "progress" ? 0 : r.merged ? 1 : 2);
 const SORTS = { top: (a, b) => RANK(b) - RANK(a) || b.votes - a.votes || b.id - a.id, newest: (a, b) => b.id - a.id, last: (a, b) => b.updated_at - a.updated_at || b.id - a.id };
 export const mostVoted = (a, b) => b.votes - a.votes || b.id - a.id;
+// Whatever a search for a number may show: the item itself, in any of the lists
+// this viewer has a tab for, New for the signed-in only
+const LISTED = viewerId => `(${[TABS.open, TABS.released, ...(viewerId ? [TABS.new] : [])].join(" OR ")})`;
+const NUMBER = /^#?(\d{1,9})$/;
+// A search for a number (364 or #364) has that item first, from any list and
+// past the handheld and the kind picked, then what has the words.
 // author: the person's Board name, or for an item moved here, the name it had
 // on Discord or GitHub (the tracker is never shown as a source)
 export const AUTHOR = "COALESCE(pe.name, CASE WHEN r.origin_provider IN ('discord', 'github') THEN NULLIF(r.origin_name, '') END) AS author", BY = "LEFT JOIN people pe ON pe.id = r.person_id";
@@ -122,12 +128,15 @@ export async function listRequests(db, { tab = "open", sort = "top", q = "", hh 
   const order = tab === "released" && sort === "top" ? SORTS.last : sort === "newest" ? SORTS.newest : SORTS.top;
   // A visitor has no vote and no interest of their own to look for
   const mine = viewerId ? [viewerId, viewerId] : [];
-  const rows = (await db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, r.updated_at, ${COUNTS}, ${MERGED},
+  const read = (where, binds) => db.prepare(`SELECT r.id, r.kind, r.title, r.status, r.handheld, r.asked, r.ready_in, r.released_in, r.needs_design, r.planned_for, r.updated_at, ${COUNTS}, ${MERGED},
       ${AUTHOR}, ${viewerId ? `EXISTS (SELECT 1 FROM votes WHERE request_id = r.id AND person_id = ?) AS voted,
       EXISTS (SELECT 1 FROM interest WHERE request_id = r.id AND person_id = ?) AS mine_look` : "0 AS voted, 0 AS mine_look"},
       r.comments_n AS comments, r.looking_n AS looking
-    FROM requests r ${BY} WHERE ${where.join(" AND ")}`).bind(...mine, ...binds).all()).results;
-  return rows.sort(order).slice(0, limit).map(({ updated_at, ...r }) => r);
+    FROM requests r ${BY} WHERE ${where.join(" AND ")}`).bind(...mine, ...binds);
+  const number = String(q).trim().match(NUMBER), list = read(where, binds);
+  const [rows, item = []] = (await db.batch(number ? [list, read(["r.id = ?", LISTED(viewerId)], [Number(number[1])])] : [list])).map(r => r.results);
+  const rest = rows.sort(order).filter(r => !item.some(x => x.id === r.id));
+  return [...item, ...rest].slice(0, limit).map(({ updated_at, ...r }) => r);
 }
 
 const STATUS_EXTRA = ["ready_in", "released_in", "merged_into", "close_reason", "needs_design", "area", "taken_down_from"];

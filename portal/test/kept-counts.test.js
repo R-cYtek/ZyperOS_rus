@@ -219,6 +219,13 @@ describe("what the list shows beside an item", () => {
     await run("UPDATE prs SET state = 'closed' WHERE number = 1"); await agree("the part closed", id, [0, 0, 1]);
     await run("UPDATE prs SET rel = 'part' WHERE number = 2"); await run("DELETE FROM prs WHERE number = 3"); await agree("no fix left", id, [0, 0, 0]);
     expect((await call(`/board/${id}`, { cookie: maint })).status).toBe(200);
+    // A log, with a comment or alone, makes its sender follow the item: that is no interest and no vote
+    const [kai, k] = await signedIn("kai"), sends = (field, words) => { const fd = new FormData(); if (words) fd.append("body", words); fd.append(field, new File(["boot\n"], "boot.txt")); return fd; };
+    expect((await call(`/board/${id}/comment`, { method: "POST", cookie: kai, body: sends("pics", "It stops here") })).status).toBe(303); await agree("a comment with a log", id, [1, 0, 0]);
+    expect((await call(`/board/${two}/logs`, { method: "POST", cookie: kai, body: sends("file") })).status).toBe(303); await agree("a log alone", two, [0, 1, 0]);
+    expect(await all("SELECT request_id AS id FROM follows WHERE person_id = ? ORDER BY request_id", k)).toEqual([{ id }, { id: two }]);
+    expect(await all("SELECT kind FROM media")).toEqual([{ kind: "log" }, { kind: "log" }]);
+    expect(await checkKept(env.DB)).toEqual([]);
   });
   it("the list and a version give what they gave, in the same order", async () => {
     await bigBoard();

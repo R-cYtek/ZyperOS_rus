@@ -258,7 +258,9 @@ any other error shows as one), and `src/soft.js` answers with no query:
   database's limit is reached, and answers again during that outage. Then a copy from
   before that one removal can show.
 - **Anything else:** a page with status 503 and `Retry-After`. A form's says that the
-  step was not saved. Programs get JSON (`/board/mcp`, `/board/machine`, the stamp,
+  step was not saved. A comment's shows its words again, to copy: going back may draw
+  the item's page again, which is refused too. Its files are not kept. When the limit came
+  after the comment was written, the page says that it was saved. Programs get JSON (`/board/mcp`, `/board/machine`, the stamp,
   the webhooks, `*.json`), and the README's pictures stay the last ones drawn (the one with
   items' titles only when nothing was removed since). What
   needs no database, such as the form for a new post, works.
@@ -280,6 +282,21 @@ and the timer looks at what is kept once an hour.
 
 GitHub does not send a webhook again by itself: after such a day, redeliver the failed
 ones (the repository's Settings > Webhooks > Recent Deliveries). Stripe does.
+
+## Files with a comment, and logs
+
+The comment box takes up to 3 pictures, 1 video and log files with one button (`fileKind`
+in `src/media.js` tells them apart). Logs go through the Logs block's own checks
+(`checkLogs`, `keepLogs`): 10 MB each, the item's room (10, and 10 more after each ask for
+logs, 50 in all), the person's day, and what is in an archive. A log is kept as the item's
+(`media.kind = 'log'`, with its `comment_id`), stands under Logs, and opens only for who
+sent it, the developers on the item's approved claim and maintainers. The comment says
+only how many came with it, and a hidden comment leaves its log under Logs.
+
+Anyone signed in may add a log, with a comment or under Logs, and follows the item from
+then on. A comment is whole or not there: a file that is refused refuses the comment, and
+the page gives the words back. The page's script says which files are taken when they are
+picked, in the server's words.
 
 ## The README's live pictures
 
@@ -470,7 +487,8 @@ use the MCP's `recount`.
 
 A visitor's list, item and Pack are kept until something changes, 5 minutes at most
 (`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): count 1 is in their key,
-with the pages' version for what it does not count, such as a comment. A kept page
+with the pages' version for what it does not count, such as a comment, and the versions
+of the styles and the script, so a deploy that changes one has its pages at once. A kept page
 costs 2 rows, a miss about 470 for the list and 38 for an item. The README's
 picture is 18. A write that would change nothing is not made, since it ends every
 kept page all the same. D1 counts a row once more when SQLite sorts it, so the
@@ -479,9 +497,9 @@ list and a version's page are sorted in the Worker.
 The Control Room's page asks for nothing while its tab is hidden, and once when it
 shows again. A machine's report alone makes no read of the tables: the page is made
 from the kept value, about 145 rows, and 1,130 after a change of a table. A day of 24 busy
-hours, with 10 of them watched, is 1.51 million rows (`VISIBLE` in
+hours, with 10 of them watched, is 1.68 million rows (`VISIBLE` in
 `test/budget.test.js`). It counts the page's most, one whole read a minute; with
-one in 3 minutes, as was measured, it is 1.06 million. What is left to save, with
+one in 3 minutes, as was measured, it is 1.23 million. What is left to save, with
 what it costs on that Board:
 
 - **The Control Room's page after a change**, 0.68 million a day at most: each open
@@ -491,7 +509,8 @@ what it costs on that Board:
 - **An item's page**, 0.2 million. Its kept page ends with a change of any item. A
   version of its own would help only a page that is opened twice in 5 minutes.
 - **To review's word search.** Each new post there searches every item's words for
-  one like it, about 1,760 rows a post: 15,867 of the page's 16,617. The search by
+  one like it, about 630 rows a post: 8,780 of the page's 9,520 with 14 posts. The
+  day above has the page 12 times, a guess: each time more is as many rows again. The search by
   meaning runs beside it. It could run for one post when somebody asks, or its
   result be kept with the post.
 
@@ -657,7 +676,8 @@ its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
 - `ask { kind, level, who, since, rank, question, facts, answers, why, reply?, url?, session? }`:
   the kinds are `reply`, `approve`, `choice`, `board`, `session`; `facts` are
   `changes`, `breaks`, `touches`, `undo` and `more` (a list of `{ label, value }`); a
-  reply is `{ to, url, text, exchange }`. With its `session` (`local_...`), the row
+  reply is `{ to, url, text, exchange }`, or `{ to, url, messages, exchange }` for a place
+  where it goes out as several messages (Discord), 1 to 10 of them. With its `session` (`local_...`), the row
   names the session and takes the place of its own row. 60 are open at most.
   Level 1 and 2 need two to four `answers`, the suggested one first, and `why`, one
   line of 200 characters at most that says why it is suggested.
@@ -667,6 +687,13 @@ its maintainer with six tools, for maintainers only (`src/mcp/decisions.js`):
 - `decision_progress { id, state, note? }`: `in work` takes the answer and returns
   it, once; `done` closes the row. An answer with nothing to do goes to `done` at once.
 - `revise { id, ... }`: new values for the fields given. `withdraw { id, why }`.
+
+A reply with `messages` has a box for each on the row, with buttons to move and
+remove it, and one to add a message at the end (`public/board/board.js`); without the script a box left empty is a message
+that is not sent. The answer is the list (`answer.messages`, kept in `answer_messages`,
+`migrations/0049_answer_messages.sql`), with how many there are (`answer.count`) and the
+same words as one text (`answer.text`): the session sends each entry as its own message,
+in order.
 
 On the row the answers are options, the first one marked Suggested and picked, with
 its `why` under it; nothing is written until Confirm. "Add your thoughts" (1,000
