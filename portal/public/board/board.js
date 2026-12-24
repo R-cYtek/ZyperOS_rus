@@ -34,7 +34,7 @@
     similarHtml(list) {
       if (!list || !list.length) return "";
       return `<p class="small">${esc(T("Is it one of these? Your vote counts more than a second post."))}</p><ul class="simlist">${list.map(s =>
-        `<li><span><a href="/board/${Number(s.id)}" target="_blank" rel="noopener"><b>${esc(s.title)}</b></a><small>${esc(T("{n} votes", { n: Number(s.votes) }))} · ${esc(STATUS[s.status] || "")}</small></span></li>`).join("")}</ul>`;
+        `<li><span><a href="/board/${Number(s.id)}" target="_blank" rel="noopener"><b>${esc(s.title)}</b></a><small>${esc(T("{n} votes", { n: Number(s.votes) }))} · ${esc(STATUS[s.status] || "")} · #${Number(s.id)}</small></span></li>`).join("")}</ul>`;
     },
     // A Helpful press: the pill's next state, shown at once
     helpfulNext(pressed, count) {
@@ -42,16 +42,26 @@
       return { pressed: !pressed, count: c, text: ` ${T("Helpful")} · ${c}`, label: T("Helpful, {n}", { n: c }) };
     },
     // The comment box's pictures and video: how many, and the ones kept (3 and 1)
-    picCount(pics, vids = 0) {
-      if (!pics && !vids) return T("Up to 3 pictures and 1 video");
-      return [pics ? T("{n} of 3 pictures", { n: pics }) : "", vids ? T("1 video") : ""].filter(Boolean).join(", ");
+    picCount(pics, vids = 0, logs = 0) {
+      if (!pics && !vids && !logs) return T("Up to 3 pictures, 1 video, and logs");
+      return [logs ? T("{n} log files", { n: logs }) : "", pics ? T("{n} of 3 pictures", { n: pics }) : "", vids ? T("1 video") : ""].filter(Boolean).join(", ");
     },
     keepPics(list, drop) {
       let p = 0, v = 0;
-      return Array.from(list).filter((x, i) => i !== drop && (ZB.isVideoFile(x) ? ++v <= 1 : ++p <= 3));
+      return Array.from(list).filter((x, i) => i !== drop && (ZB.isLogFile(x) || (ZB.isVideoFile(x) ? ++v <= 1 : ++p <= 3)));
     },
     // Videos: told by their type or name; sent as they are only when the
     // browser cannot make them smaller, and only an MP4 or MOV the Board takes
+    // By the name, as the Board tells them (fileKind in src/media.js)
+    isLogFile(f) { return !!f && /\.(zip|t?gz|txt|log|dtbo?)$/i.test(f.name || ""); },
+    // Why a file picked for a comment is not taken, or "": before it is sent,
+    // in the Board's own words
+    whyNot(f) {
+      if (ZB.isLogFile(f)) return f.size > 10 * 1024 * 1024 ? T("A log file can be 10 MB at most.") : "";
+      if (ZB.isVideoFile(f)) return "";
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type || "") && !/\.(jpe?g|png|webp)$/i.test(f.name || "")) return T("Files here can be pictures (JPEG, PNG, WebP), a video (MP4, MOV) or logs (.zip, .tar.gz, .txt, .log, .dtb, .dtbo).");
+      return f.size > 5 * 1024 * 1024 ? T("Pictures can be 5 MB at most.") : "";
+    },
     isVideoFile(f) { return !!f && typeof f === "object" && (/^video\//.test(f.type || "") || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name || "")); },
     asIs(f) { return f.size <= 25 * 1024 * 1024 && (/^video\/(mp4|quicktime)$/.test(f.type || "") || /\.(mp4|m4v|mov)$/i.test(f.name || "")); },
     // A clock time in the reader's own time zone, as src/when.js writes it in
@@ -290,6 +300,65 @@
   document.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target.matches("[data-hold]")) { e.preventDefault(); if (!e.repeat) hold(e.target); } });
   document.addEventListener("keyup", letGo);
 
+  // A reply of several messages (src/pages/for-you.js): over each box its place
+  // among them and the buttons that move and remove it, and one button under
+  // the last that adds one there. The form sends the boxes in their order
+  const boxesIn = g => [...g.querySelectorAll("textarea")], valuesOf = g => boxesIn(g).map(x => x.value);
+  // The height of its text, where the styles cannot say so (field-sizing)
+  const grow = x => { if (CSS.supports("field-sizing", "content")) return; x.style.height = "auto"; x.style.height = x.scrollHeight + x.offsetHeight - x.clientHeight + "px"; };
+  let boxN = 0;
+  function newBox(g, value = "") {
+    const m = document.createElement("div"), x = document.createElement("textarea");
+    m.className = "msg"; x.name = "message"; x.id = `${g.id}-n${++boxN}`; x.rows = 2; x.maxLength = Number(g.dataset.long); x.value = value;
+    m.append(x);
+    return m;
+  }
+  function msgButton(act, words, name = "") {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.msg = act; b.textContent = words;
+    if (name) b.setAttribute("aria-label", name);
+    return b;
+  }
+  // The names and the buttons, after each change. One message alone has no
+  // place to say and nothing to press, and is named as the group is
+  function named(g) {
+    const all = [...g.querySelectorAll(".msg")], alone = all.length === 1;
+    all.forEach((m, i) => {
+      const n = i + 1, x = m.querySelector("textarea"), head = document.createElement("div"), l = document.createElement("label");
+      m.querySelectorAll(".msgh").forEach(h => h.remove());
+      if (alone) { x.setAttribute("aria-labelledby", `${g.id}-l`); return; }
+      x.removeAttribute("aria-labelledby");
+      head.className = "msgh"; l.htmlFor = x.id; l.textContent = T("Message {n} of {all}", { n, all: all.length });
+      head.append(l, ...[i > 0 && msgButton("up", T("Up"), T("Move message {n} up", { n })), n < all.length && msgButton("down", T("Down"), T("Move message {n} down", { n })), msgButton("remove", T("Remove"), T("Remove message {n}", { n }))].filter(Boolean));
+      m.prepend(head);
+    });
+    g.querySelectorAll("[data-msg=add]").forEach(b => b.remove());
+    if (all.length < Number(g.dataset.max)) g.append(msgButton("add", T("Add a message")));
+  }
+  const messageGroups = root => root.querySelectorAll(".msgs").forEach(g => { g.asked = JSON.stringify(valuesOf(g)); named(g); boxesIn(g).forEach(grow); });
+  // The boxes as they were left, in place of the ones the Board sent
+  function putMessages(g, list) {
+    g.querySelectorAll(".msg").forEach(m => m.remove());
+    g.append(...list.map(v => newBox(g, v)));
+    named(g); boxesIn(g).forEach(grow);
+  }
+  messageGroups(document);
+  document.addEventListener("input", e => { if (e.target.matches(".msg textarea")) grow(e.target); });
+  // A row that was closed had no height to measure
+  document.addEventListener("toggle", e => { if (e.target.matches(".fy") && e.target.open) e.target.querySelectorAll(".msg textarea").forEach(grow); }, true);
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-msg]");
+    if (!b) return;
+    const g = b.closest(".msgs"), m = b.closest(".msg"), act = b.dataset.msg;
+    let to = m;
+    if (act === "add") g.append(to = newBox(g));
+    else if (act === "up") m.previousElementSibling.before(m);
+    else if (act === "down") m.nextElementSibling.after(m);
+    else { const all = [...g.querySelectorAll(".msg")], i = all.indexOf(m); to = all[i + 1] || all[i - 1]; m.remove(); }
+    named(g);
+    to.querySelector("textarea").focus();
+  });
+
   // Pictures and videos in a viewer on the page: a picture of the request
   // or of a comment opens there, and the counter, Previous and Next, the
   // arrow keys or a swipe step through all of the page's pictures and videos
@@ -499,14 +568,14 @@
     voted: T("Voted. You follow it now."), unvoted: T("Vote taken back."), followed: T("Following. You hear when it moves."), unfollowed: T("Not following now."),
     commented: T("Comment posted."), claimed: T("It's yours. Put the PR line in your PR."), asked: T("Asked. A maintainer OKs it once the design is agreed."),
     approved: T("Approved. The work can start."), joined: T("You joined the work."), interested: T("Saved to Picked. Others see you are interested."), uninterested: T("Unmarked."), still: T("Thanks. The 14 days start again."), letgo: T("It's open for others again."),
-    ended: T("The claim ended."), declined: T("Not yet: the design comes first."), edited: T("Saved."), saved: T("Saved."), "not-version": T("Not a version. Type it as 1.1.3."), "commented-no-pics": T("Commented. Its pictures or video did not save: that is a day's uploads."), "not-done": T("It could not run now. The draft still waits; see why on it."), accepted: T("Accepted. It's on the board."), linked: T("Linked. The item shows the pull request now."), noitem: T("No item with that number on the board."), dismissed: T("Set aside."),
+    ended: T("The claim ended."), declined: T("Not yet: the design comes first."), edited: T("Saved."), saved: T("Saved."), "not-version": T("Not a version. Type it as 1.1.3."), "commented-no-logs": T("Commented. A log file did not save. Add it again under Logs."), "commented-no-pics": T("Commented. Its pictures or video did not save: that is a day's uploads."), "not-done": T("It could not run now. The draft still waits; see why on it."), accepted: T("Accepted. It's on the board."), linked: T("Linked. The item shows the pull request now."), noitem: T("No item with that number on the board."), dismissed: T("Set aside."),
     closed: T("Closed. The reporter sees why."), merged: T("Merged. Votes and followers moved."), hidden: T("Hidden."), "hidden-comment": T("Comment hidden."),
     blocked: T("Hidden and blocked."), picture: T("Picture added."), video: T("Video added."), logs: T("Logs added. Thank you."), "asked-reporter": T("Asked. You hear when they answer."), "review-again": T("ZyperBot reviews it again in the next 15 minutes."), undone: T("Undone. It is back in To review."), "not-undone": T("Not undone: it changed since ZyperBot's step."), "taken-down": T("Taken down. You can open it again for 30 days."), "close-asked": T("Asked. A maintainer decides."), reopened: T("Open again."), kept: T("Kept open."),
     works: T("Thanks for testing it."), broken: T("Sent to the developers."), sent: T("Sent."), name: T("Name saved."), "not-name": T("That name is the Board's own. Pick another."),
     "machine-name": T("Give the machine a name."), "machine-max": T("That is the most machines for one person. Remove one first."), "machine-removed": T("Removed. Its token stopped."),
     "urgent-why": T("Say why, in 1 to 300 characters."), "messages-on": T("Messages on."), "messages-off": T("Messages off."),
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
-    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."),
+    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."),
   };
   const headZy = document.querySelector(".bbar .zy");
   function hop() {
@@ -604,21 +673,25 @@
   const pics = document.getElementById("cpics");
   const thumbs = document.querySelector("[data-thumbs]"), pcount = document.querySelector("[data-pcount]");
   if (pics && thumbs && pcount && typeof DataTransfer === "function") {
-    const form = pics.form, cancelBtn = form.querySelector("[data-vcancel]");
+    const form = pics.form, cancelBtn = form.querySelector("[data-vcancel]"), fnote = form.querySelector("[data-fnote]");
+    const kb = n => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`;
     let urls = [], kept = [], note = "", busy = false;
     const set = list => { kept = list; const dt = new DataTransfer(); list.forEach(f => dt.items.add(f)); pics.files = dt.files; draw(); };
     const draw = () => {
-      urls.forEach(u => URL.revokeObjectURL(u));
-      urls = kept.map(f => URL.createObjectURL(f));
+      urls.forEach(u => u && URL.revokeObjectURL(u));
+      urls = kept.map(f => ZB.isLogFile(f) ? "" : URL.createObjectURL(f));
       thumbs.hidden = !kept.length;
-      thumbs.innerHTML = kept.map((f, i) => ZB.isVideoFile(f)
+      thumbs.innerHTML = kept.map((f, i) => ZB.isLogFile(f)
+        ? `<span class="logf"><span>${esc(f.name)} · ${kb(f.size)}</span><button type="button" class="x" aria-label="${esc(T("Take {file} off", { file: f.name }))}" data-drop="${i}">×</button></span>`
+        : ZB.isVideoFile(f)
         ? `<span class="thumb vid"><video src="${urls[i]}" muted preload="metadata" aria-label="${esc(T("Your video"))}"></video><button type="button" class="x" aria-label="${esc(T("Take the video off"))}" data-drop="${i}">×</button></span>`
         : `<span class="thumb"><img src="${urls[i]}" alt="${esc(T("Picture {n}", { n: i + 1 }))}"><button type="button" class="x" aria-label="${esc(T("Take picture {n} off", { n: i + 1 }))}" data-drop="${i}">×</button></span>`).join("");
-      const v = kept.filter(ZB.isVideoFile).length;
-      pcount.textContent = [ZB.picCount(kept.length - v, v), note].filter(Boolean).join(". ");
+      const v = kept.filter(ZB.isVideoFile).length, l = kept.filter(ZB.isLogFile).length;
+      pcount.textContent = [ZB.picCount(kept.length - v - l, v, l), note].filter(Boolean).join(". ");
     };
     pics.addEventListener("change", async () => {
-      const chosen = [...pics.files];
+      const all = [...pics.files], bad = all.find(ZB.whyNot), chosen = all.filter(f => !ZB.whyNot(f));
+      if (fnote) { fnote.hidden = !bad; fnote.textContent = bad ? T("{file}: {why}", { file: bad.name, why: ZB.whyNot(bad) }) : ""; }
       const vids = chosen.filter(ZB.isVideoFile), shots = chosen.filter(f => !ZB.isVideoFile(f));
       // One video a comment, and one being made smaller at a time
       const hasVideo = busy || kept.some(ZB.isVideoFile);
@@ -632,7 +705,7 @@
       note = r.note;
       set(ZB.keepPics(r.file ? [...kept, r.file] : kept, -1));
     });
-    thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) { note = ""; set(ZB.keepPics(kept, Number(b.dataset.drop))); } });
+    thumbs.addEventListener("click", e => { const b = e.target.closest("[data-drop]"); if (b) { note = ""; if (fnote) fnote.hidden = true; set(ZB.keepPics(kept, Number(b.dataset.drop))); } });
   }
 
   // The Control Room (src/pages/control-room.js): a station opens beside the
@@ -701,13 +774,16 @@
         const waiting = told ? [...cr.querySelectorAll(".fy:not(.did)")].map(x => x.id) : [], at = told ? waiting.indexOf(told.row) : 0, nextRows = [...waiting.slice(at + 1), ...waiting.slice(0, Math.max(0, at)).reverse()];
         const open = current(), had = document.activeElement && cr.contains(document.activeElement) ? document.activeElement.closest("[data-st], [data-close], .xpg, .fy > summary") : null;
         // For you keeps its open row, a draft's words that were edited and not
-        // sent, and the answer picked in place of the suggested one
-        const row = told ? told.open && told.row : (cr.querySelector(".fy[open]") || {}).id, folds = [...cr.querySelectorAll(".fold[open]")].map(x => x.id), words = [...cr.querySelectorAll(".fy textarea")].filter(x => x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id]), picked = [...cr.querySelectorAll(".opt :checked")].map(x => x.id);
+        // sent, the answer picked in place of the suggested one, and a reply's
+        // messages as they were left
+        const row = told ? told.open && told.row : (cr.querySelector(".fy[open]") || {}).id, folds = [...cr.querySelectorAll(".fold[open]")].map(x => x.id), words = [...cr.querySelectorAll(".fy textarea")].filter(x => x.name !== "message" && x.value !== x.defaultValue).map(x => [x.id, x.value, x.closest(".fy").id])
+          .concat([...cr.querySelectorAll(".msgs")].filter(g => JSON.stringify(valuesOf(g)) !== g.asked).map(g => [g.id, valuesOf(g), g.closest(".fy").id])), picked = [...cr.querySelectorAll(".opt :checked")].map(x => x.id);
         const hadRow = told ? told.row : had && had.matches("summary") ? had.parentNode.id : "";
         ZB.keepScroll(content, () => {
           cr.innerHTML = next.innerHTML;
           cr.dataset.stamp = next.dataset.stamp || "";
           ZB.clocks(cr);
+          messageGroups(cr);
           show(open);
         });
         cr.querySelectorAll(".fy").forEach(x => { x.open = x.id === row; });
@@ -716,11 +792,12 @@
         holdSays();
         for (const [id, value, from] of words) {
           const x = document.getElementById(id), now = x ? null : document.getElementById(from), form = now && now.querySelector("form.dec");
-          if (x) x.value = value;
+          if (x && Array.isArray(value)) putMessages(x, value);
+          else if (x) x.value = value;
           // The session changed the text meanwhile: what was typed is not lost
           else if (form) {
             const was = document.createElement("details"), head = document.createElement("summary"), text = document.createElement("blockquote");
-            was.className = "fold"; head.textContent = T("What you had typed"); text.className = "exact"; text.textContent = value;
+            was.className = "fold"; head.textContent = T("What you had typed"); text.className = "exact"; text.textContent = [].concat(value).join("\n\n");
             was.append(head, text); form.before(was);
           }
         }

@@ -21,7 +21,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("rows read, on a Board of the real one's size", () => {
   it("each page and call stays under its budget", async () => {
     await bigBoard();
-    const c = "zb_s=" + (await startSession(env, 1)).match(/zb_s=([^;]+)/)[1], { token } = await newMachine(env, 1, "Mac"), m = meter(), envOver = { DB: m.DB }, said = [];
+    const c = "zb_s=" + (await startSession(env, 1)).match(/zb_s=([^;]+)/)[1], { token } = await newMachine(env, 1, "Mac"), m = meter(), envOver = { DB: m.DB }, said = [], tok = await toolToken(c), s = await session(tok);
     const costs = async (name, budget, f) => {
       m.reset();
       const r = await f();
@@ -42,6 +42,9 @@ describe("rows read, on a Board of the real one's size", () => {
     await costs("the timer's alarms", 200, () => recordAlarms({ ...env, DB: m.DB }));
     await costs("the stamp", 25, page("/board/control-room/stamp", c));
     await costs("the list, for a visitor", 550, page("/board"));
+    await costs("a search of the list for words", 550, page("/board?q=words"));
+    const words = m.rows();
+    await costs("a search for a number", words + 5, page("/board?q=%2350"));
     await costs("an item, for a visitor", 50, page("/board/50"));
     // The next visitor's, kept: the two rows that say if anything changed
     const kept = path => () => call(path, { envOver: { ...envOver, PAGE_CACHE_SECONDS: "300" } });
@@ -51,6 +54,13 @@ describe("rows read, on a Board of the real one's size", () => {
       expect(m.top()).toMatch(/^2 in 1: SELECT \(SELECT n FROM changes[^\n]*$|^1 in 1: SELECT \(SELECT n FROM changes[^\n]*$/);
     }
     await costs("an item, for a maintainer", 200, page("/board/50", c));
+    // 14 new posts that ZyperBot has not read: no search for each (one is 627 rows, the 14 were 8,778)
+    const fresh = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests r WHERE r.status = 'new' AND r.id NOT IN (SELECT request_id FROM bot_reviews)").first()).n;
+    expect(fresh).toBe(14);
+    await costs("To review, with 14 new posts", 850, page("/board/inbox", c));
+    expect(m.top(99)).not.toContain("SELECT r.id, r.title, r.body");
+    await costs("the page to merge one of them", 850, page("/board/inbox/230/merge", c));
+    await costs("the tool's inbox", 200, async () => tool(tok, s.id, "inbox", {}, { envOver }));
     await costs("a version, for a visitor", 250, page("/board/v/1.1.3"));
     await costs("the README's picture", 25, page("/board/readme.png"));
   });
@@ -70,12 +80,12 @@ describe("a day of the Board", () => {
   // the page asks for the stamp each 15 seconds, and reads itself again each
   // minute, which is the most it does.
   //
-  // 1.51 million: 1.47 before For you, its holds and an idea's logs on its page
-  const VISIBLE = 10, LIMIT = 1530000;
+  // 1.58 million. 1.51 is what was measured; the rest are the guesses at the end
+  const VISIBLE = 10, LIMIT = 1600000;
   it("24 busy hours are well under the free plan's rows", async () => {
     await bigBoard();
     const c = "zb_s=" + (await startSession(env, 1)).match(/zb_s=([^;]+)/)[1], { token } = await newMachine(env, 1, "Mac"), m = meter(), envOver = { DB: m.DB };
-    const tok = await toolToken(c), s = await session(tok), move = () => run("UPDATE changes SET n = n + 1 WHERE id = 1");
+    const c2 = "zb_s=" + (await startSession(env, 2)).match(/zb_s=([^;]+)/)[1], tok = await toolToken(c), s = await session(tok), move = () => run("UPDATE changes SET n = n + 1 WHERE id = 1");
     const rows = async f => { m.reset(); const r = await f(); if (r instanceof Response) expect(r.status).toBe(200); return m.rows(); };
     const page = (path, cookie) => () => call(path, { cookie, envOver }), report = () => call("/board/machine", { method: "POST", body: '{"lanes":[]}', headers: { Authorization: "Bearer " + token }, envOver });
     const mcp = (name, args = {}) => () => tool(tok, s.id, name, args, { envOver });
@@ -117,6 +127,13 @@ describe("a day of the Board", () => {
       return call("/board/hooks/github", { method: "POST", body, headers: { "X-GitHub-Event": "pull_request", "X-GitHub-Delivery": "d1", "X-Hub-Signature-256": "sha256=" + sig }, envOver: { ...envOver, GITHUB_WEBHOOK_SECRET: "s" } });
     };
     await hour("GitHub's webhook", 40, told);
+    // How often these come was not measured: they are guesses, on the high side
+    await hour("an item, signed in", 20, page("/board/50", c2));
+    await hour("a search for a number", 2, page("/board?q=%2350"));
+    await hour("To review, with 14 posts", 12, page("/board/inbox", c), 1);
+    await hour("the page to merge a post", 12, page("/board/inbox/230/merge", c), 1);
+    const logged = () => { const fd = new FormData(); fd.append("body", "It stops here"); fd.append("pics", new File(["boot\n"], "boot.txt")); return call("/board/50/comment", { method: "POST", cookie: c2, body: fd, envOver }).then(r => expect(r.status).toBe(303)); };
+    await hour("a comment with a log", 1, logged);
     // Once a day: the numbers kept on some of the items, held against their tables
     const once = await rows(() => checkKept(m.DB));
     said.push(["the kept numbers", 1, once]);
