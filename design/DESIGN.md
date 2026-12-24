@@ -5630,9 +5630,10 @@ its own, `ZYPEROS_SHARED/storage-<serial>.cache` by its filesystem's serial,
 so a card put back opens at once with its own numbers and never another
 card's. Its systems are where the library reads them (src/card2lib.h's
 listing: its `roms/` or `Roms/` folder in any case, else its top; a
-system's own folder while it has games, else its EmulationStation folder
-with the most), whether or not its games are in the library. Its first walk
-is the system card's first walk: Zyper over "Measuring the card".
+system's own folder and its EmulationStation ones, a row for each with
+games, its caption naming it), whether or not its games are in the library.
+Its first walk is the system card's first walk: Zyper over "Measuring the
+card".
 
 Host shots: `--storage main|system|art|states|delete|done|first|music|videos|books|media-delete|videos-delete [ROW]`
 and `--storage-sort size|az|last`, on a stand-in card of 128 GB nearly full;
@@ -6637,16 +6638,28 @@ library's rows, so the card still works in the other system.
 - **Folders.** Each system has ES's names for its folder beside ZyperOS's
   (config/systems.cfg, `es` lines: `nds` for Nintendo DS, `megadrive` and
   `md` for Genesis, `pcengine`, `tg16`, `pcenginecd` for TurboGrafx-16, ROGUE
-  OS's as tools/from-rogue.sh copies them). A shelf reads ONE folder: its
-  own while that has a game, else the ES folder with the most games, the
-  first listed on a tie. Every new card has ZyperOS's folders, empty
-  (mk/payload.sh), so a copied ES folder is read; a card set up for ZyperOS
-  reads as it always did. The log names the folder a shelf reads and any it
-  leaves, with its game count. The choice is made when the card is read (a
-  rescan, the check after a start) and kept by the saved library, so a
-  start reads nothing more. States, the library's rows and covers go with
-  the folder read, as they always went with a shelf's folder; the libretro
-  and ScreenScraper tables still know the system by ZyperOS's name.
+  OS's as tools/from-rogue.sh copies them). A shelf shows the games of ALL
+  of them in one list, in its Sort By *(from 1.1.3; before it a shelf read
+  one folder, and a card with games in `cps1`, `cps2` and `cps3` showed the
+  games of one of the three)*. One folder is the shelf's own: the system's
+  while that has a game, else the ES folder with the most games, the first
+  listed on a tie. The others with a game are its siblings, after it in the
+  `es` line's order (src/folderpick.h). The same file in two of them, in any
+  case, is one game: the shelf's own folder's, else the first sibling's.
+  Deleted or renamed, the other takes its place, the card read again behind
+  the shelf; a rename onto a name another of the folders has is refused as
+  one its own folder has is.
+  Every new card has ZyperOS's folders, empty (mk/payload.sh); a card with
+  one folder a system reads as it always did. The log names each folder a
+  shelf reads, with its game count and how many of its games another folder
+  has already. The choice is made when the card is read (a rescan, the check
+  after a start) and kept by the saved library, a row for each folder, so a
+  start reads nothing more. A game's states, cheats, screenshots, library
+  rows, cover and video go with the folder it is in (`game_folder`,
+  src/card2_shelf.h), as they went with a shelf's folder while it read one;
+  the libretro and ScreenScraper tables still know the system by ZyperOS's
+  name. MENU > Downloads and MENU > Storage have one row for the system, with
+  the games and the room of all its folders.
 - **Covers and video snaps.** ZyperOS's own come first (`.media/`). A game
   with none shows ES's: `gamelist.xml`'s `<thumbnail>` (the box, on
   Batocera), `<image>`, then the files ES's scrapers name after the game in
@@ -12031,9 +12044,9 @@ second card since the start nothing changes either: no Card row, no mark.
 the system card's, in each shelf's Sort By, with nothing to set
 (src/card2lib.h, src/card2_shelf.h). Its tree is read as it is: its `roms`
 or `Roms` folder in any case, else its top (ArkOS's second card); each
-system's folder there by the shelves' own rule (src/folderpick.h), ZyperOS's
-while it has games, else the EmulationStation folder with the most
-(ROCKNIX's `gba`). Nothing is moved or renamed. A system with games on the
+system's folders there by the shelves' own rule (src/folderpick.h), ZyperOS's
+and its EmulationStation ones (ROCKNIX's `gba`; Knulli's `cps1`, `cps2` and
+`cps3`) together. Nothing is moved or renamed. A system with games on the
 second card alone has its shelf on the home. MP4 stays the system card's;
 MENU > Downloads takes the second card's games as it takes the system
 card's (below).

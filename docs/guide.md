@@ -3089,12 +3089,13 @@ ROCKNIX's and AmberELEC's hacks folders are read too: `nesh`, `snesh`,
 `snes-hacks`. The rest are in `ZyperOS/systems.cfg` on the card, on its
 `es|` lines (Atari 2600 is `atari2600`, WonderSwan is `wswan`, and so on).
 Capitals do not count, so `playstation` is the `PlayStation` folder and
-`wonderswan` the `WonderSwan` one. A shelf reads one folder: its ZyperOS
-folder while that has a game, and otherwise the ES folder with the most
-games. A new ZyperOS card has every ZyperOS folder, empty, so a copied ES
-folder is read. When both have games, the ZyperOS folder is read: move the
-games into one of them. Two ES folders of one system count the same way:
-of `nes` and `nesh`, the one with more games is read.
+`wonderswan` the `WonderSwan` one. A shelf shows the games of all its
+system's folders together: the ZyperOS folder's and every ES folder's, so
+the games in `cps1`, `cps2` and `cps3` are all on the Arcade shelf, and
+`nesh`'s are with `nes`'s. Nothing needs to move. Each game keeps its save
+states, cover and video by the folder it is in. The same file in two of the
+folders is shown once: the ZyperOS folder's, else the one in the folder with
+the most games, else the first in the order above.
 
 **What ZyperOS reads, in order.** ZyperOS's own cover and video snap come
 first: `.media/<game>.png` and `.media/<game>.mp4`, from Box Art, the

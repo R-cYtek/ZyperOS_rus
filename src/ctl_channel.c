@@ -74,6 +74,9 @@ static void ctl_find(app *a, const char *folder, const char *file, int *si, int 
 	for (i = 0; i < n; i++)
 		folders[i] = a->view[i].owner || is_mp4(&a->sys.systems[i]) ? NULL
 		                                                             : a->sys.systems[i].folder;
+	/* Another of a shelf's folders (src/library.h) is that shelf */
+	for (i = 0; i < n; i++)
+		if (folders[i] && lib_shelf_has(a->sys.systems[i].home, folders[i], folder)) folder = folders[i];
 	if ((*si = ctl_find_system(folder, folders, n)) < 0) return;
 	l = sys_games(&a->view[*si]);
 	if (l->count <= 0 || !(files = malloc(sizeof *files * (size_t)l->count))) return;

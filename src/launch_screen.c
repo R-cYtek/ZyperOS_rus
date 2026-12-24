@@ -1085,7 +1085,8 @@ static void launch_on(app *a)
 	 * launch path the same way favorites are, and reading the cursor again
 	 * further down would be reading it at a different moment. */
 	const char *romfile = v->list.items[v->cursor].file;
-	fprintf(stderr, "launch: %s/%s on %s\n", s->folder, romfile, s->core);
+	fprintf(stderr, "launch: %s/%s on %s\n", game_system_folder(s, &v->list.items[v->cursor]), romfile,
+	        s->core);
 
 	/* A second card's game whose file, or a file its sheet names, is no
 	 * plain file there reached with no link (src/card2lib.h), before any
@@ -1264,7 +1265,8 @@ static void launch_on(app *a)
 				/* The game's part of the name as src/shotname.h has it,
 				 * which the Screenshots shelf reads back */
 				shot_game_part(v->list.items[v->cursor].name, name, sizeof name);
-				snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR, s->folder, name);
+				snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR,
+				         game_system_folder(s, &v->list.items[v->cursor]), name);
 				if (strlen(keys) + strlen(shots) + 8 <= sizeof keys)
 					snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sshots=%s",
 					         keys[0] ? "\t" : "", shots);
@@ -1291,7 +1293,8 @@ static void launch_on(app *a)
 			         keys[0] ? "\t" : "", mb_word(mk_menu_button()));
 		/* The cheats that are on for this game, handed over as it loads
 		 * (src/cheats_screen.h): cheats= on RUN, none for most games */
-		cheats_game_begin(s, romfile, cheats_without, keys, sizeof keys);
+		cheats_game_begin(s, game_system_folder(s, &v->list.items[v->cursor]), romfile, cheats_without,
+		                  keys, sizeof keys);
 		/* Its loading picture's file and times (src/loadstate.h): drawn
 		 * only if Diatom is still loading after hold-load and asks */
 		loadstate_start(a, keys, sizeof keys);
