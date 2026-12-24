@@ -1037,6 +1037,8 @@
  "{name} added logs to #{id}.": "{name} a ajouté des journaux à #{id}.",
  "{name} answered": "{name} a répondu",
  "{name} answered on #{id}.": "{name} a répondu sur #{id}.",
+ "{name} commented on #{id}.": "{name} a commenté #{id}.",
+ "{name} wrote {n} comments on #{id}.": "{name} a écrit {n} commentaires sur #{id}.",
  "{name} asked for {list}": "{name} a demandé {list}",
  "{name} asked to work on it": "{name} a demandé à s'en occuper",
  "{name} asks the reporter": "{name} demande à l'auteur",

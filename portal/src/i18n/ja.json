@@ -1031,6 +1031,8 @@
  "{name} added logs to #{id}.": "{name} が #{id} にログを追加しました。",
  "{name} answered": "{name} が回答しました",
  "{name} answered on #{id}.": "{name} が #{id} で回答しました。",
+ "{name} commented on #{id}.": "{name} が #{id} にコメントしました。",
+ "{name} wrote {n} comments on #{id}.": "{name} が #{id} にコメントを {n} 件書きました。",
  "{name} asked for {list}": "{name} が次の情報を求めました：{list}",
  "{name} asked to work on it": "{name} が担当を申し出ました",
  "{name} asks the reporter": "{name} が投稿者に質問しています",
