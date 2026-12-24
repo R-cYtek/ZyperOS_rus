@@ -1671,7 +1671,7 @@ static void launch_on(app *a)
 		bool up = tries ? plat_resident_start() : game_resident();
 
 		/* None that stays up: is the program itself still whole? */
-		if (!up && !looked && !plat_terminating()) {
+		if (!up && !looked && !plat_run_power_pressed() && !plat_terminating()) {
 			looked = true;
 			files = own_files(s);
 			up = files == FILES_REPAIRED && plat_resident_start();

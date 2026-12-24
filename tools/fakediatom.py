@@ -15,6 +15,8 @@ the root it is installed in:
   value), and a line "--" after them;
 - diatom-dies: a number, how many games it dies with as they load, before
   RUNNING; each takes one away;
+- diatom-refuses: a line, its answer to the next RUN in RUNNING's place, as
+  Diatom refuses a game or its core; it stays up, and the file is gone;
 - diatom-ends: how the games end instead of EXIT reason=user: "crash" (EXIT
   reason=crash, then gone, as a signal in a core), "gone" (no word at all, as
   a kill), or "quit" (played until STOP comes, then as "crash").
@@ -90,6 +92,11 @@ def main():
                         dies.write_text(str(left - 1))
                         c.sendall(b'ERROR\tcode=crash\tmsg=SIGSEGV\n')
                         os._exit(139)
+                    refuses = root / 'diatom-refuses'
+                    if refuses.exists():
+                        c.sendall(refuses.read_bytes() + b'\n')
+                        refuses.unlink()
+                        continue
                     with open(root / 'diatom-args.txt', 'a') as f:
                         for kv in line.split('\t')[1:]:
                             k, _, v = kv.partition('=')
