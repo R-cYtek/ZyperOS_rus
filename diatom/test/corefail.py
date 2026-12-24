@@ -105,9 +105,11 @@ with open(ROM, "wb") as f:
 
 sock = f"{TMP}/d.sock"
 log = open(f"{TMP}/d.err", "w")
+# STUBCORE_EXTRACT: Diatom unzips for the stub core, as for a console's. Without
+# it the stub takes the zip as it is, and a damaged one runs
 p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],
                      env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software",
-                              SDL_AUDIODRIVER="dummy"),
+                              SDL_AUDIODRIVER="dummy", STUBCORE_EXTRACT="1"),
                      stdout=subprocess.DEVNULL, stderr=log)
 # The waits are the wall clock's, and only waits: each ends as soon as what
 # it waits for is there (3 to 8 s until 2026-11-24)
