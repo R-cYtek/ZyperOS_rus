@@ -169,9 +169,17 @@ def main():
     with Run(binary, env, tmp, 'reset', reset) as r:
         w = r.w
         check(w.up('systems') and r.said('lastboot: said HE') and r.drew('I was restarted!') and
-              r.drew('Report a Bug') and 'froze' not in w.drawn(), 'said as what it is, not as a freeze')
+              r.drew('Report a Bug') and not any('froze' in d for d in w.drawn()),
+              'said as what it is, not as a freeze')
         w.press('x')
         check(r.said('lastboot: X opened Report a Bug'), 'X opens Report a Bug')
+
+    print('the same as a USB adapter\'s Wi-Fi came up, which this start leaves off:')
+    with Run(binary, env, tmp, 'wifi', reset.replace('09:50:14', '09:50:50').replace('H\n', 'H\nwifi=usb\n', 1)) as r:
+        w = r.w
+        check(w.up('systems') and r.said('lastboot: said HE') and r.drew('I had to restart!') and
+              any('I left Wi-Fi off' in d for d in w.drawn()) and not any('RESET' in d for d in w.drawn()),
+              'the adapter is what he says, and that Wi-Fi is off')
 
     # A handheld that restarts on a computer's cable: Computer Connected comes
     # over the home seconds after Zyper said it, and stays until it is

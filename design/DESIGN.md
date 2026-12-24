@@ -10874,7 +10874,7 @@ a watchdog or a panic, and plastron's crashlog writes a report at the start
 after: zyperos-crash.txt on PX2BOOT, crash-*.txt in the logs File Transfer's
 Download logs packs, and a summary of it in `/run/zyperos-lastboot.txt` and
 PX2BOOT's zyperos-lastboot.txt (key=value: reason, stage, kernel_time, time,
-version, device, last, report), on
+version, device, last, report, and wifi, below), on
 the Pixel 2, whose kernel keeps its log across a reset (pstore); the Brick
 and the Smart Pro keep none yet, so there it never shows. The launcher says
 it once (src/lastboot.h):
@@ -10924,6 +10924,20 @@ it once (src/lastboot.h):
   the chip's own reset (`zyreset=chip` on the kernel's line, from the Pixel
   2's RK817), else X, and no time ("L1X"). Its cost: one small
   write at every start, synced in the background.
+- **A reset as a USB Wi-Fi adapter came up** (the Pixel 2, the R36S and the
+  G350, whose Wi-Fi is an adapter's). An adapter can pull the handheld's
+  supply down as it starts to send, and the power chip then resets the
+  handheld; with Wi-Fi left on it does so again at every start (an R36S,
+  2026-12-23, five in a row, no time to turn anything off). The start
+  script says in the kernel's log when an adapter's Wi-Fi comes up, once it
+  has been up for 30 s, and when it goes down; a reset with the first of
+  them as the last puts `wifi=usb` in the summary, and Wi-Fi stays off for
+  that one start. The setting is not changed: the switch in the menu turns
+  it on, and so does pulling the adapter and putting it back. Zyper's second
+  line is then "The Wi-Fi adapter was starting, so I left Wi-Fi off this
+  time. Code HE · 4.9 s.", with the same key, and it goes before the reset
+  line's own words. A reset later than that, a
+  panic and the launcher's own watchdog hold nothing back.
 - **A crash of ZyperOS itself** (a signal in the launcher, src/crashrec.h):
   the handheld does not restart, the boot screen shows for a moment and the
   home comes back. The launcher that starts next finds the record and says
@@ -10946,11 +10960,14 @@ it once (src/lastboot.h):
   rest of About stays read-only.
 
 Host shots: `--lastboot "stage=L1;reason=W;kernel_time=118.4"` (the bubble;
-`;` for the summary's line ends; `stage=H;reason=C` a crash of ZyperOS),
+`;` for the summary's line ends; `stage=H;reason=C` a crash of ZyperOS,
+`wifi=usb` a reset as the adapter came up),
 `--about 0` on a card whose
 `.userdata/<device>/lastboot.txt` was said within 30 days.
 `check-lastboot` holds the summary in letters and in words, the code, a
 crash of ZyperOS, said once, the card's copy and the 30 days;
+`check-crashlog`, `check-wifi-start` and `check-wifi-held` the adapter's
+lines, the summary's `wifi=usb` and Wi-Fi left off once;
 `check-restart-key` the keys in the real launcher (X on the bubble, another
 press, About's A) and a launcher that dies of a signal, its record at
 `$ZYPEROS_CRASHREC` on a computer; check-i18n-shots the bubble with the

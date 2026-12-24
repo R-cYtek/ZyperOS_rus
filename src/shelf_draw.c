@@ -2299,10 +2299,11 @@ void lastboot_bubble(const lastboot *lb)
 	lastboot_code(lb, code, sizeof code);
 	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s",
 	         T(lastboot_crashed(lb) ? S_LASTBOOT_ZYPER_CRASH :
-	           lastboot_reset_line(lb) ? S_LASTBOOT_RESET_ZYPER : S_LASTBOOT_ZYPER));
+	           lastboot_reset_line(lb) && !lb->wifi ? S_LASTBOOT_RESET_ZYPER : S_LASTBOOT_ZYPER));
 	snprintf(g_heatpop.line2, sizeof g_heatpop.line2,
-	         T(lastboot_crashed(lb) ? S_LASTBOOT_CRASH : lastboot_reset_line(lb) ? S_LASTBOOT_RESET :
-	           lastboot_froze(lb) ? S_LASTBOOT_FROZE : S_LASTBOOT_START), code);
+	         T(lastboot_crashed(lb) ? S_LASTBOOT_CRASH : lb->wifi ? S_LASTBOOT_WIFI :
+	           lastboot_reset_line(lb) ? S_LASTBOOT_RESET : lastboot_froze(lb) ? S_LASTBOOT_FROZE :
+	           S_LASTBOOT_START), code);
 	g_heatpop.key = g_heatpop.wait = true;
 }
 
