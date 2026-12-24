@@ -82,20 +82,20 @@ async function reviewCard(env, p, id) {
   const via = who ? (await identitiesOf(env.DB, who.id)).map(x => tr(NAMES[x.provider])).join(", ") : r.origin_provider ? tr(NAMES[r.origin_provider]) : "";
   const day = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, now() - 86400000).first()).n : 0;
   const burst = who ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE person_id = ? AND created_at > ?").bind(who.id, r.created_at - 600000).first()).n : 0;
-  // A post that asked to join an item: that one; else the most similar
-  const wants = r.merged_into ? await env.DB.prepare("SELECT id, title, (SELECT COUNT(*) FROM votes WHERE request_id = requests.id) AS votes FROM requests WHERE id = ?").bind(r.merged_into).first() : null;
-  // ZyperBot read the nearest items and the whole Board: its step stands for "Looks like"
+  // A post that asked to join an item: that one. What any other looks like is
+  // on the page to merge it, where it is searched for: a search reads every
+  // item's words, too much to do for each card
+  const wants = r.merged_into ? await env.DB.prepare("SELECT id, title FROM requests WHERE id = ?").bind(r.merged_into).first() : null;
   const bot = await botPart(env, r.id, p);
-  const like = wants || (bot.reviewed ? null : (await findSimilar(env, r.title + " " + r.body, r.handheld, { exclude: r.id, includeNew: false }))[0]);
   const a = path => `/board/inbox/${r.id}/${path}`;
   return html`<article class="ibx"><p class="meta">${tr(KIND[r.kind])} · ${hhName(r.handheld)}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${r.found_on}` : ""} · <a href="${`/board/${r.id}`}">#${r.id}</a>${p.roles.has("maint") ? html` · <a href="${`/board/${r.id}/edit?from=inbox`}">${tr("Edit")}</a>` : ""}</p>
 <h2>${r.title}</h2>${r.body ? html`<p class="body">${r.body}</p>` : ""}
 <p class="from"><span><b>${who ? who.name : r.origin_name || tr("someone")}</b>${via ? html` ${tr("via {via}", { via })}` : ""}</span>
 ${who ? html`<span>${who.discord_created_at ? tr("Discord account {age} old", { age: ago(who.discord_created_at) }) : tr("on the board for {age}", { age: ago(who.created_at) })}</span><span class="${burst >= 3 ? "flag" : ""}">${burst >= 3 ? tr("{n} posts in 10 minutes", { n: burst }) : tr("{n} posts today", { n: day })}</span>` : ""}</p>
-${wants ? html`<p class="looks">${tr("Wants to join #{id}: {title}.", { id: wants.id, title: html`<b>${wants.title}</b>` })}</p>` : like ? html`<p class="looks">${tr("Looks like {item} ({votes}).", { item: html`<b>#${like.id} ${like.title}</b>`, votes: votes(like.votes) })}</p>` : ""}
+${wants ? html`<p class="looks">${tr("Wants to join #{id}: {title}.", { id: wants.id, title: html`<b>${wants.title}</b>` })}</p>` : ""}
 ${bot.line}
 <div class="ibtn">${bot.main}${p.roles.has("maint") && !(bot.main && bot.action === "accept") ? html`<form method="post" action="${a("accept")}"><button class="${bot.main ? "btn full" : "btn pri full"}">${tr("Accept")}</button></form>` : ""}
-${like ? html`<form method="post" action="${a("merge/" + like.id)}"><button class="btn full">${tr("Merge into #{id}", { id: like.id })}</button></form>`
+${wants ? html`<form method="post" action="${a("merge/" + wants.id)}"><button class="btn full">${tr("Merge into #{id}", { id: wants.id })}</button></form>`
   : html`<a class="btn" href="${a("merge")}">${bot.main && bot.action === "merge" ? tr("Merge elsewhere…") : tr("Merge into…")}</a>`}
 ${await closePick(env, r.id)}<form method="post" action="${a("hide")}"><button class="btn full">${tr("Hide")}</button></form></div>
 ${burst >= 3 && who && p.roles.has("maint") ? html`<form method="post" action="${a("block")}"><button class="btn quiet warn full">${tr("Hide all from {name} and block", { name: who.name })}</button></form>` : ""}
@@ -331,8 +331,12 @@ export async function mergeSearch(req, env, id, url) {
     if (hit) rows.push(hit);
   }
   for (const s of await findSimilar(env, q && !num ? q : r.title + " " + r.body, r.handheld, { exclude: id, includeNew: false })) if (!rows.some(x => x.id === s.id)) rows.push(s);
+  // The nearest to a new post is one press away; any other is compared first
+  const like = !q && r.status === "new" ? rows[0] : null;
   return page({ title: tr("Merge into"), body: html`<a class="back" href="/board/inbox">${tr("‹ To review")}</a><h1>${tr("Merge \"{title}\" into…", { title: r.title })}</h1>
 <p class="sub">${tr("Its votes and followers move. The reporter hears where it went.")}</p>
+${like ? html`<p class="looks">${tr("Looks like {item} ({votes}).", { item: html`<b>#${like.id} ${like.title}</b>`, votes: votes(like.votes) })}</p>
+<form method="post" action="${`/board/inbox/${id}/merge/${like.id}`}">${back ? html`<input type="hidden" name="back" value="1">` : ""}<button class="btn pri full">${tr("Merge into #{id}", { id: like.id })}</button></form>` : ""}
 <form method="get" class="stack" role="search">${back ? html`<input type="hidden" name="back" value="1">` : ""}<label for="q">${tr("Find by words or by number (#41)")}</label><input id="q" name="q" value="${q}" autocomplete="off" autofocus></form>
 <ul class="simlist">${rows.length ? rows.map(s => html`<li><span><b>#${s.id} ${s.title}</b><small>${tr(STATUS[s.status])} · ${votes(s.votes)} · ${hhName(s.handheld)}</small></span><a class="btn" href="${`/board/inbox/${id}/merge/${s.id}${back}`}">${tr("Pick")}</a></li>`) : html`<li class="small">${tr("Nothing found. Try other words or a number.")}</li>`}</ul>` });
 }
