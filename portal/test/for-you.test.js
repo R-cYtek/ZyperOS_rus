@@ -47,6 +47,28 @@ describe("the lane's rows", () => {
     expect(rows({ machines: [machine([ses(), ses({ session: "s3", state: "idle" }), ses({ session: "s4", state: "working" }), ses({ session: "s5", state: "gone", why: "waits" })]), others] }).map(r => [r.id, r.kind, r.rank, r.since])).toEqual([["session-s1", "session", 2, T - 20 * MIN]]);
     expect(rows({ machines: [machine([ses()], { silent: true })] })).toEqual([]);
   });
+  it("a session is a row after it waited one minute, whatever it waits for, and whoever has the row first; the Sessions panel has it at once", () => {
+    const at = (s, o) => line(snap({ machines: [{ ...machine([ses({ since: iso(T - s * 1000), ...o })]), state: { lanes: [], sessions: [ses({ since: iso(T - s * 1000), ...o })], ...(o.co ? { coordinator: { session: "co", host: "co", beat: iso(T - MIN) } } : {}) } }] }));
+    for (const co of [false, true]) for (const why of ["permission", "answer"]) {
+      expect(at(30, { why, co }).forYou, why).toEqual([]);
+      expect(at(61, { why, co }).forYou.map(r => [r.id, r.with]), why).toEqual([["session-s1", co && why === "answer" ? "coordinator" : "you"]]);
+      expect(at(30, { why, co }).sessions).toHaveLength(1);
+    }
+    expect(at(30, { state: "idle", why: "turn_end", refused: 1 }).forYou).toEqual([]);
+  });
+  it("a decision that a session posted is a row at once", () => {
+    const d = { id: 5, kind: "choice", level: 1, rank: 2, since: T, now: "open", session: "local_1", answers: [], facts: {} };
+    expect(rows({ machines: [machine([ses({ since: iso(T - 5000) })])], forYou: { drafts: [], closes: [], decisions: [d] } }).map(r => r.id)).toEqual(["decision-5"]);
+  });
+  it("an open page gets the row with the next report, and the count follows", async () => {
+    const [c, me] = await maint(), { token } = await newMachine(env, me, "Mac"), stamp = async () => (await call("/board/control-room/stamp", { cookie: c })).text(), t0 = Date.now(), clock = vi.spyOn(Date, "now");
+    const report = (ago, t) => { clock.mockReturnValue(t); return send(token, { lanes: [], sessions: [ses({ since: iso(t0 - ago), seen: iso(t0), started: iso(t0 - HOUR) })] }); };
+    await report(10000, t0); const first = await stamp();
+    expect(laneOf(await pageOf(c))).toContain('For you <span class="cnt">0</span>');
+    await report(10000, t0 + MIN);
+    expect(await stamp()).not.toBe(first);
+    expect(laneOf(await pageOf(c))).toContain('For you <span class="cnt some">1</span>');
+  });
   it("a session that stopped after a refused step is a row too, and says which step", async () => {
     expect(rows({ machines: [machine([ses({ session: "s6", state: "idle", why: "turn_end", ask: "", answers: [], refused: 2, refused_what: "Deploy it" }), ses({ session: "s7", state: "idle", why: "turn_end", refused: 0 }), ses({ session: "s8", state: "working", why: "turn", refused: 1 })])] }).map(r => r.id)).toEqual(["session-s6"]);
     const [c, me] = await maint(), { token } = await newMachine(env, me, "Mac"), t = Date.now();

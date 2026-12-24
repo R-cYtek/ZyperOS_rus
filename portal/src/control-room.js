@@ -46,7 +46,7 @@ export const SPEC = {
 // needs our approval, that turns their alarm red; labels: jobs of one session; askMin, askRedMin:
 // how long a session waits for a person; lostHours: how long one that is gone
 // is said)
-export const ALARM = { queue: 20, queueWarn: 8, trainMin: 120, gates: 3, conflicts: 5, contributors: 1, contributorHours: 24, approveHours: 1, labels: 3, askMin: 15, askRedMin: 120, lostHours: 24, review: 8, flaky: 5, askDays: 7, diskGb: 80, triageWarn: 12 };
+export const ALARM = { queue: 20, queueWarn: 8, trainMin: 120, gates: 3, conflicts: 5, contributors: 1, contributorHours: 24, approveHours: 1, labels: 3, rowMin: 1, askMin: 15, askRedMin: 120, lostHours: 24, review: 8, flaky: 5, askDays: 7, diskGb: 80, triageWarn: 12 };
 export const STAGES = ["none", "claimed", "draft", "review", "train", "merged", "ready"];
 
 // Where an item is on its way. The local train is the gate here, so an open
@@ -79,6 +79,9 @@ export function jobsOf(m, s) {
 // waits for a person too, though it asks nothing. lamp: a wait is amber, then
 // red as its alarm is
 export const forPerson = s => s.state === "waits" || (s.state === "idle" && s.refused > 0);
+// and has for this many minutes: one that is answered at once is nobody's work.
+// The lane's rows (src/for-you.js) after rowMin, the alarm after askMin
+export const waitsFor = (s, t, min) => forPerson(s) && t - s.since >= min * MIN;
 const SESSION_ORDER = ["working", "idle", "gone"];
 function sessionRows(live, open, t) {
   const pull = b => (b && b !== "main" ? open.find(p => p.branch === b && !p.outside) || open.find(p => p.branch === b) : null);
@@ -255,7 +258,7 @@ export function line(snap) {
   const unplanned = work.filter(it => !it.plan).sort((a, b) => a.id - b.id);
   // The sessions that wait for a person, and those that stopped at work with no end said
   const sessions = sessionRows(live, prs, t), named = s => ({ title: s.title || s.folder || s.branch, since: s.since });
-  const asking = sessions.filter(s => forPerson(s) && t - s.since >= ALARM.askMin * MIN);
+  const asking = sessions.filter(s => waitsFor(s, t, ALARM.askMin));
   const lost = sessions.filter(s => s.state === "gone" && s.why !== "idle" && t - s.seen < ALARM.lostHours * 3600000);
   // The handhelds that two sessions used at once
   const names = sessionNames(snap.machines);

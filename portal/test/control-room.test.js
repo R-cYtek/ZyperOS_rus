@@ -437,10 +437,10 @@ describe("the page", () => {
     // The bar's pill too
     expect(await (await call("/board", { cookie: mod })).text()).not.toContain("/board/control-room");
     const [c] = await maint();
-    // The team's links are one group, so that a phone can give them a row of their own
-    expect(await (await call("/board", { cookie: c })).text()).toMatch(/<span class="mtools"><a class="pill crp" href="\/board\/control-room">Control Room<\/a><a class="pill" href="\/board\/inbox">To review[^<]*(<b>\d+<\/b>)?<\/a><\/span>/);
-    expect(await (await call("/board/inbox", { cookie: c })).text()).toContain('<a class="pill crp" href="/board/control-room">Control Room</a>');
-    expect(await (await call("/board", { cookie: mod })).text()).toMatch(/<span class="mtools"><a class="pill" href="\/board\/inbox">/);
+    // The team's places are one group, so that a phone can give them a line of their own
+    expect(await (await call("/board", { cookie: c })).text()).toMatch(/<div class="places"><a class="pill" href="\/board\/control-room">Control Room<\/a><a class="pill" href="\/board\/inbox">To review[^<]*(<b>\d+<\/b>)?<\/a>/);
+    expect(await (await call("/board/inbox", { cookie: c })).text()).toContain('<a class="pill" href="/board/control-room">Control Room</a>');
+    expect(await (await call("/board", { cookie: mod })).text()).toMatch(/<div class="places"><a class="pill" href="\/board\/inbox">/);
     expect(await (await call("/board/inbox", { cookie: mod })).text()).not.toContain("/board/control-room");
   });
   it("draws on an empty Board: every station, every alarm, and no number made up", async () => {
@@ -456,7 +456,7 @@ describe("the page", () => {
     expect(t).toContain("No machine reports its build slots.");
     expect(t).toContain("No version is planned after the newest release.");
     expect(t).not.toMatch(/NaN|undefined|Infinity|\[object/);
-    expect(t).toContain('<a class="pill crp on" href="/board/control-room"');
+    expect(t).toContain('<a class="pill" href="/board/control-room" aria-current="page"');
     // A station's mark on whole cells: 2 px a cell on its card, 3 in its sheet, with its shaded tone
     expect(t).toMatch(/<span class="hd"><svg class="sx" width="30" height="22" viewBox="0 0 15 11"[^>]*><path fill="currentColor" d="[^"]+"\/><path fill="currentColor" fill-opacity=".55" d="[^"]+"\/><\/svg><span class="nm">Reports<\/span>/);
     expect(t).toContain('<span class="xg ok"><svg class="sx" width="45" height="33" viewBox="0 0 15 11"');
