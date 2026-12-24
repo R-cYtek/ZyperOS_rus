@@ -775,8 +775,10 @@ bool plat_video_init(void)
 	panel_w = mode.w;
 	panel_h = mode.h;
 	/* A handheld with boards of two panels (the profile's panel_twin) wears
-	 * the one this panel is */
-	plat_profile_panel(panel_w, panel_h);
+	 * the one this panel is, and lays out on its canvas: the R36S's 4:3
+	 * canvas went on an R36 Ultra's 720x720 at 720x540, a band above and
+	 * below, the charging screen and every other */
+	if (plat_profile_panel(panel_w, panel_h)) canvas_init(plat_profile());
 	panel_turn = panel_h > panel_w ? -90 : 0;
 	{
 		/* The panel as it is seen, landscape, and the canvas on it */

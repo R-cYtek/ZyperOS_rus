@@ -9047,8 +9047,6 @@ int main(int argc, char *argv[])
 		/* A full charge asked for ends with the cable out, here too */
 		if (!on_charger()) remove(CHG_FULL_ONCE);
 		charge_limit_apply();
-		g_throttle_c = throttle_load();
-		throttle_apply();
 		g_aout_policy = aout_load();
 		g_channels = channels_load();
 
@@ -9229,6 +9227,10 @@ int main(int argc, char *argv[])
 		return 1;
 	}
 	t_mark("video");
+	/* After the screen, which picks the profile's panel_twin
+	 * (plat_profile_panel) and so its default */
+	g_throttle_c = throttle_load();
+	throttle_apply();
 	a.r = plat_renderer();
 	tour_hint_draw_set(keyhints_width, tour_hint);
 	t_mark("renderer");
