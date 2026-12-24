@@ -1880,13 +1880,14 @@ static void launch_on(app *a)
 			if (!resident) {
 				plat_start_error se;
 				bool load_error = plat_resident_start_error(&se);
+				bool core_load = load_error && !strcmp(se.code, "core_load");
 
 				/* It died as it loaded the game, or its core would not
 				 * load: with a file the card lost, a new Diatom does the
 				 * same. One written again is worth one more try, whichever
-				 * this was. */
+				 * this was. A damaged zip is the game's own file, not these. */
 				files = FILES_FINE;
-				if (start_failed && (died || load_error) && !looked) {
+				if (start_failed && (died || core_load) && !looked) {
 					looked = true;
 					files = own_files(s);
 				}
@@ -1898,9 +1899,13 @@ static void launch_on(app *a)
 					/* A core that would not load: a new Diatom is the same one
 					 * with the same core, and the game would go straight back to
 					 * the shelf with nothing said (Davistoa's bsnes and MAME,
-					 * Discord, 2026-11-18). The reason is on the shelf instead. */
-					fprintf(stderr, "launch: %s refused: its core would not load: %s (%s%s%s)\n", s->name,
-					        se.core, se.why, se.name[0] ? " " : "", se.name);
+					 * Discord, 2026-11-18). The reason is on the shelf instead.
+					 * A damaged zip is the same. */
+					if (core_load)
+						fprintf(stderr, "launch: %s refused: its core would not load: %s (%s%s%s)\n",
+						        s->name, se.core, se.why, se.name[0] ? " " : "", se.name);
+					else
+						fprintf(stderr, "launch: %s refused: %s is damaged\n", s->name, romfile);
 					core_said = true;
 					start_failed = false;
 				} else {
