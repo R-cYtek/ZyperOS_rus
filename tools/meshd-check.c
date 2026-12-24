@@ -431,7 +431,7 @@ static void which(void)
 	join('a');
 	OK(mesh_network(a, sizeof a) && strlen(a) == 32 && strspn(a, "0123456789abcdef") == 32, "\"%s\"", a);
 	OK(!mesh_network(b, 32) && !b[0], "cut to fit");
-	snprintf(path, sizeof path, "%s/which", state_dir);
+	snprintf(path, sizeof path, "%s/meshnet/which", state_dir);
 	OK(!stat(path, &st) && (st.st_mode & 0777) == 0600, "not on the card, or others may read it");
 
 	facts.network = false;
