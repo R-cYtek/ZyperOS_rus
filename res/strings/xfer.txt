@@ -764,7 +764,7 @@ vi = Tiếp\ntục
 ko = 계속
 
 [xfer.keep_going_says]
-note = Under the tiles while Keep going is focused.
+note = Under the tiles while Keep Going is focused.
 en = Files keep moving behind the shelf.
 zh-Hans = 文件在后台继续传输。
 es = Los archivos siguen en segundo plano.
@@ -790,7 +790,7 @@ vi = Dừng sau\ntệp này
 ko = 이 파일 후\n중단
 
 [xfer.stop_after_says]
-note = Under the tiles while Stop after this file is focused: then File Transfer closes.
+note = Under the tiles while Stop After This File is focused: then File Transfer closes.
 en = This file finishes, then it closes.
 zh-Hans = 传完此文件后关闭。
 es = Termina este archivo y luego se cierra.
@@ -855,7 +855,7 @@ vi = Để\nsau
 ko = 나중에
 
 [xfer.not_now_says]
-note = Under the tiles while Not now is focused.
+note = Under the tiles while Not Now is focused.
 en = Back to the shelf. The files keep moving.
 zh-Hans = 回到游戏列表，文件继续传输。
 es = Vuelves a la lista. Los archivos siguen.
@@ -881,7 +881,7 @@ vi = Chơi sau\ntệp này
 ko = 이 파일 후\n게임 실행
 
 [xfer.play_after_says]
-note = Under the tiles while Play after this file is focused.
+note = Under the tiles while Play After This File is focused.
 en = This file finishes, then the game starts.
 zh-Hans = 传完此文件后开始游戏。
 es = Termina este archivo y luego empieza el juego.
