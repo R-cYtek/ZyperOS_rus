@@ -6854,8 +6854,10 @@ renames. The details page stays open on the game, under its new name.
   Discord: "Ports, Arcade, MAME and Neo Geo are unable to change the game's
   names")*. The same row and keyboard, opened on the name it shows, titled
   **Rename Shown Name**, its quiet line led by a few words in the hints'
-  ink, "file keeps its name", before L1/R1's and MENU's as on every
-  keyboard; once the field is empty, the name it would have back is in it,
+  ink, "file name stays", before L1/R1's and MENU's as on every
+  keyboard, the three a **hints-gap** apart, or as close as a
+  **hints-gap-spread** where the keys' width asks it; once the field is
+  empty, the name it would have back is in it,
   dimmed (a placeholder), so the way back needs no words. START keeps the name typed in
   the library (its own table, `user_titles`), and no file moves: its saves,
   states, cover and play time stay as they are. Any title's characters are
