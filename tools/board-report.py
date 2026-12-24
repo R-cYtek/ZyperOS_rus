@@ -1062,7 +1062,9 @@ def mends(message, check):
 
 
 def fixed_at(repo, main, checks, since, cache):
-    """{check: when its last fix reached main}. A fix counts from its merge, not from the day it was written"""
+    """{check: when its last fix reached main}, None when git gave no answer: a
+    busy Mac says nothing about the fixes. A fix counts from its merge, not from
+    the day it was written"""
     def git(*a):
         try:
             r = subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True, errors="replace", timeout=10)
@@ -1071,7 +1073,7 @@ def fixed_at(repo, main, checks, since, cache):
         return r.stdout if r.returncode == 0 else None
     log = git("log", "--no-merges", "--since-as-filter=%d" % (since - 86400 * FIX_AGE), "--format=%H%n%B%x00", main, "--")
     if log is None:
-        return {}
+        return None
     known, landed, fixed, line = cache.get("landed") or {}, {}, {}, None
     for entry in log.split("\0"):
         commit, _, message = entry.strip().partition("\n")
@@ -1081,11 +1083,14 @@ def fixed_at(repo, main, checks, since, cache):
         at = known.get(commit)
         if at is None:
             if line is None:
-                line = [x.split() for x in (git("log", "--first-parent", "--format=%H %ct", main, "--") or "").splitlines()]
+                line = git("log", "--first-parent", "--format=%H %ct", main, "--")
+                if line is None:
+                    return None
+                line = [x.split() for x in line.splitlines()]
             # It reached main with the oldest commit of main's own line that is it or comes after it
             after = git("rev-list", "--ancestry-path", commit + ".." + main, "--")
             if after is None:
-                continue
+                return None
             after = set(after.split()) | {commit}
             at = min((int(t) for h, t in line if h in after), default=None)
             if at is None:
@@ -1097,7 +1102,21 @@ def fixed_at(repo, main, checks, since, cache):
     return fixed
 
 
+def fixes_known(repo, main, checks, since, cache):
+    """The fixes, and the checks they are known for. With no answer from git,
+    those of the last time it answered; a check that failed since is not among
+    them, and whether it was fixed is not known"""
+    fixed = fixed_at(repo, main, checks, since, cache) if checks and os.path.isdir(repo) else {}
+    if fixed is not None:
+        cache["fixes"] = {"at": fixed, "checks": sorted(checks)}
+        return fixed, set(checks)
+    last = cache.get("fixes") or {}
+    return last.get("at") or {}, set(last.get("checks") or [])
+
+
 def collect_gates(conf, now, cache):
+    """The gates, and the checks that fail often: None for these when nobody
+    knows which of them were fixed since"""
     gates, flaky = [], []
     d = path(conf["records"]) if conf.get("records") else ""
     if d and os.path.isdir(d):
@@ -1124,8 +1143,12 @@ def collect_gates(conf, now, cache):
                         gate.add((p[0], p[1], p[2]))
                         failed.append((p[0], p[1]))
         repo = path(conf["repo"]) if conf.get("repo") else ""
-        fixed = fixed_at(repo, conf.get("main", "origin/main"), {c for c, _ in failed}, start, cache) if failed and os.path.isdir(repo) else {}
+        fixed, known = fixes_known(repo, conf.get("main", "origin/main"), {c for c, _ in failed}, start, cache)
+        if failed and not known:
+            return gates, None
         for c, when in failed:
+            if c not in known:
+                continue
             # The register's times are UTC, to the minute, as text: a fix's time is read the same way
             if c not in fixed or when > time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(fixed[c])):
                 count[c] = count.get(c, 0) + 1
@@ -1516,7 +1539,10 @@ def report(conf, now=None):
     if conf.get("gauges"):
         out["gauges"] = collect_gauges(conf["gauges"], cache, now)
     if conf.get("gates"):
-        out["gates"], out["flaky"] = collect_gates(dict({"repo": (conf.get("gauges") or {}).get("repo")}, **conf["gates"]), now, cache)
+        out["gates"], flaky = collect_gates(dict({"repo": (conf.get("gauges") or {}).get("repo")}, **conf["gates"]), now, cache)
+        # Not known is left out: an empty list would say that none fails
+        if flaky is not None:
+            out["flaky"] = flaky
     sessions = collect_sessions(conf.get("sessions") or {}, unnamed, now)
     if sessions is not None:
         out["sessions"] = sessions
@@ -2212,12 +2238,32 @@ def self_test():
             with open(reg, "w") as h:
                 for check, days in (("check-a", 5), ("check-a", 4), ("check-a", 1), ("check-b", 4), ("check-c", 4), ("check-c", 3.5), ("check-a-b", 4)):
                     h.write("%s\t%s\tt\tLinux\tx\n" % (check, time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(T - days * 86400))))
-            count = lambda repo, cache: {f["check"]: f["n"] for f in collect_gates({"failures": reg, "repo": repo, "main": "main"}, T, cache)[1]}
+            count = lambda repo, cache: {f["check"]: f["n"] for f in collect_gates({"failures": reg, "repo": repo, "main": "main"}, T, cache)[1] or []}
             every, notes = {"check-a": 3, "check-b": 1, "check-c": 2, "check-a-b": 1}, {}
             ok += [("a failure from before its check's fix reached main is not counted, one after it is", count(hist, notes) == {"check-a": 1, "check-c": 2, "check-a-b": 1}),
                    ("when a fix reached main is kept, so it is asked of git once", len(notes.get("landed", {})) == 2 and count(hist, notes) == {"check-a": 1, "check-c": 2, "check-a-b": 1}),
                    ("with no repository every failure counts", count("", {}) == every),
-                   ("and when git does not answer", count(os.path.join(d, "trains"), {}) == every)]
+                   ("when git does not answer, and never did, nothing is said of them, not every failure",
+                    collect_gates({"failures": reg, "repo": os.path.join(d, "trains"), "main": "main"}, T, {})[1] is None)]
+            # git too slow for one of its three questions, as on a busy Mac: the fixes as last known
+            real, quiet = subprocess.run, []
+            def slow(cmd, *a, **k):
+                if quiet and quiet[0] in cmd:
+                    raise subprocess.TimeoutExpired(cmd, 10)
+                return real(cmd, *a, **k)
+            with open(reg, "a") as h:
+                h.write("check-new\t%s\tt\tLinux\tx\n" % time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(T - 3600)))
+            subprocess.run, said = slow, []
+            try:
+                for q in ("--no-merges", "--first-parent", "rev-list"):
+                    quiet[:] = [q]
+                    fresh = collect_gates({"failures": reg, "repo": hist, "main": "main"}, T, {})[1]
+                    said.append((fresh, count(hist, dict(notes, landed={}))))
+            finally:
+                subprocess.run = real
+            ok += [("any of git's questions not answered: the fixes last known, a check that failed since left out, and nothing with none known",
+                    said == [(None, {"check-a": 1, "check-c": 2, "check-a-b": 1})] * 3),
+                   ("and all of them again as git answers", count(hist, notes) == {"check-a": 1, "check-c": 2, "check-a-b": 1, "check-new": 1})]
         # The trains' ends: three green trains on record, 10, 60 and 50 minutes a stage
         rec, tmp = os.path.join(d, "kept"), os.path.join(d, "tmp")
         os.makedirs(rec)
