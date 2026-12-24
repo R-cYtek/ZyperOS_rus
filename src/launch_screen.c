@@ -30,6 +30,7 @@
 #include "mp4c.h"
 #include "net.h"
 #include "notice.h"
+#include "ownfile.h"
 #include "pacing.h"
 #include "sgbmode.h"
 #include "border_pic.h"
@@ -944,6 +945,50 @@ void pm_after_run(app *a)
 	fprintf(stderr, "portmaster: closed with an error after %llds (status %d): %s\n",
 	        end - start, rc, why[0] ? why : "nothing in its log");
 	pm_install_screen(a, s, true, why, true);
+}
+
+/* A game run the slow way whose Diatom a signal ended (`sig`), or that the
+ * system would not start (0): which signal, and whether the card still has the
+ * program and the game's core as the system put them there (src/ownfile.h). A
+ * damaged one dies before its first line, resident or not: without this the
+ * log had "diatom exited -1" and nothing else, and no game would start ever
+ * again on that card (the Board's 377).
+ *
+ * A damaged one is written again from the system's copy, once, and only then
+ * is the game worth starting again (DIED_REPAIRED). One the card will not keep
+ * or not give is DIED_DAMAGED, and the shelf says so. */
+typedef enum { DIED_ITSELF, DIED_REPAIRED, DIED_DAMAGED } died_state;
+
+static died_state diatom_died(const system_cfg *s, int sig)
+{
+	/* One repair that did not work is the answer until the next start */
+	static bool refused;
+	char core[CFG_STR + 32], said[256];
+	const char *of[2] = { "diatom", core };
+	died_state r = DIED_ITSELF;
+
+	if (sig) fprintf(stderr, "diatom: ended by signal %d (%s)\n", sig, strsignal(sig));
+	snprintf(core, sizeof core, "cores/%s_libretro.so", s->core);
+	for (int i = 0; i < 2; i++) {
+		own_file f = ownfile_check(P_ROOT, ownfile_system(), of[i]);
+
+		ownfile_say(&f, of[i], said, sizeof said);
+		if (said[0]) fprintf(stderr, "diatom: %s\n", said);
+		/* Not there at all is no damage: somebody took it away */
+		if (f.state == OWN_UNREADABLE && f.err != ENOENT) r = DIED_DAMAGED;
+		if (f.state != OWN_DIFFERS) continue;
+		if (!refused && ownfile_repair(P_ROOT, ownfile_system(), of[i], said, sizeof said)) {
+			fprintf(stderr, "diatom: ZyperOS/%s written again from the system's copy, "
+			                "the damaged one kept as %s.damaged\n", of[i], of[i]);
+			if (r == DIED_ITSELF) r = DIED_REPAIRED;
+			continue;
+		}
+		fprintf(stderr, "diatom: ZyperOS/%s left as it is: %s\n", of[i],
+		        refused ? "one was refused before" : said);
+		refused = true;
+		r = DIED_DAMAGED;
+	}
+	return r;
 }
 
 static void launch_on(app *a);
@@ -1947,16 +1992,31 @@ static void launch_on(app *a)
 		syncd_game_begin();
 		plat_run_on_tick(fallback_tick);
 		{
-			int rc = plat_run(argv, NULL, P_ROOT);
+			int rc;
+			died_state died;
 
-			fprintf(stderr, "diatom exited %d\n", rc);
+			/* A second time only with a file that was damaged and is
+			 * whole again: never for a Diatom that died by itself */
+			for (int go = 0; ; go++) {
+				rc = plat_run(argv, NULL, P_ROOT);
+				fprintf(stderr, "diatom exited %d\n", rc);
+				died = DIED_ITSELF;
+				/* 127: the system would not start it (plat_run) */
+				if ((plat_run_signal() || rc == 127) && !plat_run_power_pressed())
+					died = diatom_died(s, plat_run_signal());
+				if (died != DIED_REPAIRED || go) break;
+			}
+			if (died == DIED_DAMAGED) {
+				core_said = true;
+				snprintf(core_msg, sizeof core_msg, "%s", T(S_LAUNCH_CARD_DAMAGED));
+			}
 			/* Diatom's own words for a start it refused: 3 a core that would
 			 * not load, 4 a game or its BIOS refused (diatom/src/main.c's
 			 * run_session). A signal after a resident that died as the game
 			 * loaded (its ERROR code=crash before RUNNING) is the same death
 			 * again; after any other refusal it is no answer, as the game
 			 * may have run. 0: it played */
-			if (refused)
+			if (refused && !core_said)
 				start_failed = rc == 3 || rc == 4 || (rc != 0 && !strcmp(refused_code, "crash"));
 		}
 		plat_run_on_tick(NULL);

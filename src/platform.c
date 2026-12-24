@@ -796,12 +796,18 @@ static volatile bool run_stop;
 void plat_run_on_tick(void (*fn)(void)) { run_tick = fn; }
 void plat_run_stop(void) { run_stop = true; }
 
+/* What ended the last child (plat_run_signal) */
+static int run_signal;
+
+int plat_run_signal(void) { return run_signal; }
+
 int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 {
 	pid_t pid;
 	char **env = child_environ(envkv);
 	size_t alen = strlen(argv[0]);
 
+	run_signal = 0;
 	if (!env) return -1;
 	run_power_pressed = false;
 	run_stop = false;
@@ -863,6 +869,7 @@ int plat_run(char *const argv[], const char *const envkv[], const char *workdir)
 #else
 	if (waitpid(pid, &status, 0) < 0) return -1;
 #endif
+	if (WIFSIGNALED(status)) run_signal = WTERMSIG(status);
 	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 

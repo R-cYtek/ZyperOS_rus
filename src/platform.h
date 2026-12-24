@@ -337,6 +337,9 @@ void plat_terminate(void);   /* shared: platform.c */
  * envkv is a NULL-terminated array of "KEY=value" strings added to this
  * process's own environment, or NULL for that environment alone. */
 int  plat_run(char *const argv[], const char *const envkv[], const char *workdir);   /* shared: platform.c */
+/* The signal that ended the last plat_run's child, 0 for one that left by
+ * itself or never started: plat_run says -1 for all of those */
+int  plat_run_signal(void);   /* shared: platform.c */
 bool plat_run_power_pressed(void);   /* shared: platform.c */
 /* While plat_run waits for its child: `fn` every 100 ms (NULL none), the
  * launcher's slice of a game run the slow way; and plat_run_stop ends the
