@@ -7,6 +7,8 @@
 # a test card").
 setenv kernel_addr_r 0x02200000
 setenv zy_root /dev/mmcblk0p
+# When neither slot starts (board/zyperos/start-refused.cmd): off
+setenv zy_off poweroff
 setenv zy_dtb rk3326-gameconsole-r36s-zyperos.dtb
 # ROCKNIX's way for the R36S's other panels: an overlay on the boot
 # partition, applied over the device tree when it is there

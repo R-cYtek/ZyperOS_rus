@@ -6,6 +6,8 @@
 # measured 245 ms. The device tree stays at U-Boot's fdt_addr_r, below it.
 setenv kernel_addr_r 0x02200000
 setenv zy_root /dev/mmcblk0p
+# When neither slot starts (board/zyperos/start-refused.cmd): off
+setenv zy_off poweroff
 setenv zy_dtb rk3326s-gkd-pixel2.dtb
 # No console=ttyS2: the serial port has no one on the other end, and every
 # kernel message was being written to it. The kernel has no framebuffer

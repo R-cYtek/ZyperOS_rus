@@ -2460,6 +2460,11 @@ check-rootswitch:
 check-rg35xxsp-boot:
 	@sh tools/rg35xxsp-boot-check.sh
 
+# A start U-Boot refuses, on the boards with start-tries.cmd's loop
+# (tools/refused-start-check.sh): the slot again, the other slot, then off
+check-refused-start:
+	@sh tools/refused-start-check.sh
+
 # Where the Brick's first start puts the games partition (its datapart): after
 # root B, partition 5, never over what a card of another layout holds
 check-datapart:

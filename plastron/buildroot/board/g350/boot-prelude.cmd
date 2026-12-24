@@ -2,6 +2,8 @@
 # The BatleXP G350's part of boot.scr; board/g350/boot-slots.cmd follows.
 setenv kernel_addr_r 0x02200000
 setenv zy_root /dev/mmcblk0p
+# When neither slot starts (board/zyperos/start-refused.cmd): off
+setenv zy_off poweroff
 setenv zy_dtb rk3326-batlexp-g350-zyperos.dtb
 # Custom panel overlay drop-in (overlays/mipi-panel.dtbo) or zy_panel=0|1
 setenv zy_overlay overlays/mipi-panel.dtbo
