@@ -463,7 +463,7 @@ check-mesh-page: build-native/portal-serve
 # Private Network's pages under the buttons in the real launcher, desk mode's
 # dummy window, with no network (tools/mesh-walk-check.py)
 check-mesh-walk: native
-	@python3 tools/mesh-walk-check.py
+	@'$(PYIMG)' tools/mesh-walk-check.py
 
 build-native/portal-serve: tools/portal-serve.c src/hare.c src/sheet.c $(CARD2IO_SRC) src/clients.c src/httpd.c src/xfer.c src/card2.c src/mp4lib.c src/captive.c src/atomic.c src/look.c src/meshrule.c src/meshseal.c src/cableid.c $(HARE_GAME_MEDIA) $(HARE_CARD2_LIB) $(I18N_SRC) FORCE
 	@mkdir -p build-native
