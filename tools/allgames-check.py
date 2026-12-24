@@ -42,6 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import deskwalk as dw  # noqa: E402
+import fakediatom  # noqa: E402
 from PIL import Image  # noqa: E402
 
 OUT = ROOT / 'build-native/allgames-shots'
@@ -59,7 +60,6 @@ GAMES = {'SFC': ('SNES', [('Chrono Trigger (USA).sfc', 1000000000), ('Super Metr
                                       ('RPGs/Golden Sun (USA).gba', 0)]),
          'NGPC': ('Neo Geo Pocket Color', [('Metal Slug - 2nd Mission (World) (En,Ja).ngc', 0)])}
 ALL = sum(len(g) for _, g in GAMES.values())
-DIATOM = '#!/bin/sh\nprintf "%s\\n" "$@" -- >> "$(dirname "$0")/diatom-args.txt"\nexit 0\n'
 fails = []
 
 
@@ -89,13 +89,14 @@ def card(name, settings):
                     os.utime(p, (when, when))
     (base / 'root/systems.cfg').write_text('\n'.join(rows) + '\n')
     (base / 'root/system-icons').symlink_to(ROOT / 'design/systems/system-icons', target_is_directory=True)
-    (base / 'root/diatom').write_text(DIATOM)
-    (base / 'root/diatom').chmod(0o755)
+    fakediatom.install(base / 'root')
     env = os.environ | {'ZYPEROS_HEADLESS': '1', 'SDL_VIDEODRIVER': 'dummy', 'SDL_AUDIODRIVER': 'dummy',
                         'SDL_RENDER_DRIVER': 'software', 'ZYPEROS_ROOT': str(base / 'root'),
                         'ZYPEROS_CARD': str(base), 'ZYPEROS_ROMS': str(base / 'Roms'),
                         'ZYPEROS_USERDATA': str(base / 'userdata'), 'ZYPEROS_SHARED': str(base / 'shared'),
-                        'ZYPEROS_WEB': str(base), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf')}
+                        'ZYPEROS_WEB': str(base), 'ZYPEROS_FONT': str(ROOT / 'design/fonts/menu.ttf'),
+                        'ZYPEROS_DIATOM_SOCKET': str(SOCKS / f'{name}-d.sock'),
+                        'ZYPEROS_DIATOM_PIDFILE': str(SOCKS / f'{name}-d.pid')}
     env.pop('ZYPEROS_AUTOLAUNCH', None)
     run(env, '--shot', str(base / 'first.png'), '--screen', 'systems', '--status', STATUS)
     with closing(sqlite3.connect(base / 'userdata/zyperos.db')) as dev, dev:

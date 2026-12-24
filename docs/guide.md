@@ -11,7 +11,7 @@ the reasons behind them.
 - [Supported systems](#supported-systems), [BIOS files](#bios-files) and a note for [each system](#nintendo-ds)
 - [Controls and menus](#controls-and-menus), [Scraper](#where-covers-names-and-videos-come-from), [Achievements](#achievements), [Screensaver](#screensaver), [Date & Time](#date--time), [Shaders](#shaders) and [in a game](#in-a-game)
 - [Languages](#languages), [Light and dark](#light-and-dark), [Screen Colors and Night Mode](#screen-colors-and-night-mode), [Battery and power](#battery-and-power) and [Rumble](#rumble)
-- [File transfer](#file-transfer), [System Update](#system-update) and [PortMaster](#portmaster)
+- [File transfer](#file-transfer), [Private Network](#private-network), [System Update](#system-update) and [PortMaster](#portmaster)
 - [Changing discs](#changing-discs), [Player 2](#player-2), [Link Cable](#link-cable), [Core Settings](#core-settings), [Audio](#audio), [Equalizer](#equalizer) and [MP4](#mp4)
 - [The shelf](#the-shelf), [Delete Game](#delete-game), [Storage](#storage), [Ports](#ports) and [Coming from EmulationStation](#coming-from-emulationstation)
 - [Questions](#questions), [How it compares](#how-it-compares) and [Screens](#screens)
@@ -365,7 +365,7 @@ Nintendo DS runs on DSperate, which ZyperOS ships, with ZyperOS's own in-game me
 
 ### Arcade and Neo Geo
 
-A cartridge game can be zipped, one game a zip, as No-Intro sets come: ZyperOS unpacks its largest file, the game, whether the zip stores it, or compresses it with Deflate (every zip tool's usual way) or LZMA (7-Zip's option). A zip compressed with bzip2 or Zstandard is not read; the shelf says so under the game, and zipping it again with Deflate fixes it. Its saves are named after the zip, as before.
+A cartridge game can be zipped, one game a zip, as No-Intro sets come: ZyperOS unpacks its largest file, the game, whether the zip stores it, or compresses it with Deflate (every zip tool's usual way) or LZMA (7-Zip's option). A zip compressed with bzip2 or Zstandard is not read; the shelf says so under the game, and zipping it again with Deflate fixes it. A zip whose game does not match its own checksum was damaged on the way to the card: it does not start, and the shelf asks for the file to be copied again. Its saves are named after the zip, as before.
 
 Arcade games are ROM sets, one `.zip` per game, named the way FinalBurn Neo names it (`ssf2.zip` is Super Street Fighter II). Keep the name and keep the zip whole: the name says which game it is, and the core checks every chip inside. Vertical games such as 1941 are turned upright on their own. **Neo Geo games** are FinalBurn Neo sets too (`mslug.zip` is Metal Slug), and every one needs `neogeo.zip`, the Neo Geo's own BIOS set, in `Bios/` or beside the game.
 
@@ -2177,7 +2177,7 @@ With no network and no browser at hand, **ZyperOS Installer** on the computer pu
 
 On the Ports shelf, PortMaster's entry has a cover of its own, drawn for ZyperOS in its pixel style for the light and dark themes: a dock crane lowering a game cartridge onto a stack of shipping containers. It is the same cover before and after the install, on Favorites too. The entry says **Install** until PortMaster is on the card. **A** opens its page, and **Install** downloads PortMaster's latest stable release from its GitHub over Wi-Fi (a USB Wi-Fi adapter on the Pixel 2), about 24 MB. ZyperOS checks it against the size and checksums PortMaster and GitHub publish, then unpacks it into `Roms/Ports`. Nothing goes in place until all of it checks out, so a cut-off download leaves no half-installed PortMaster. Then **A** opens it, from the page or the shelf, like any port, and PortMaster updates itself from then on. No Wi-Fi on the handheld: see [PortMaster without Wi-Fi](#portmaster-without-wi-fi).
 
-Its first start unpacks its own files and downloads its catalog of ports, which takes a few minutes. Pick the ports you want in PortMaster; they are on the Ports shelf when you leave it. Many ports of commercial games need the game's own files from a copy you own, and PortMaster says which and where they go: [the File Transfer page](#the-file-transfer-page) sends them from a computer to the port's folder, under **ROMs > Ports**, over Wi-Fi or the USB cable. Ports copied from another system's ports folder run too.
+Its first start unpacks its own files and downloads its catalog of ports, which takes a few minutes. Pick the ports you want in PortMaster; they are on the Ports shelf when you leave it. Many ports of commercial games need the game's own files from a copy you own, and PortMaster says which and where they go: [the File Transfer page](#the-file-transfer-page) sends them from a computer to the port's folder, under **ROMs > Ports**, over Wi-Fi or the USB cable. Ports copied from another system's ports folder run too. They need PortMaster on the card: **A** on a port without it opens PortMaster's page, which says so.
 
 **Ports on the second card.** On a handheld with a second card slot, PortMaster can keep its ports on the second card: turn on **Use for PortMaster** in **MENU > System > Storage**, on the second card's tab, or set **Install Ports On** to **Second Card** on PortMaster's details (**X** on its entry). They are the same setting, kept for each card. PortMaster then installs, updates and removes ports in the second card's `ports` folder, and lists the ports on that card. PortMaster itself, its settings and its runtimes stay on the system card, and so do the ports already there: they still play from the Ports shelf. With the second card out, PortMaster uses the system card.
 
@@ -2554,6 +2554,62 @@ that one from then on; the one in `Saves/` stays as it was.
 
 **Delete Game** with Sync on deletes only the game, its cover and its video:
 its saves and states stay, here and on your other devices.
+
+## Private Network
+
+Private Network puts the handheld on the network your own devices already
+share, so your computer, phone and home server reach it from any Wi-Fi, and
+it reaches them. It works with NordVPN's **Meshnet**, which runs on your own
+Nord account; ZyperOS adds no server and no account of its own. It is off
+until you sign in, in **MENU > Connections > Private Network**.
+
+**Signing in.** Have the handheld and your phone on the same Wi-Fi.
+
+1. Press **A**, and scan the code with your phone.
+2. On the page that opens, follow its steps to make an access token in your
+   Nord account, paste it and press **Join**.
+3. The handheld says **Your Handheld Is on Your Network**, and the name it
+   has there. If another device does not list it yet, open Meshnet on that
+   device.
+
+**The list of devices** comes from Nord when you open the page or turn the
+network on, and at no other time. So open the page once after you add a device
+to your Meshnet, or take one off it: until then the handheld goes by the list
+it has.
+
+On a computer, open the address under the code and type the PIN; that page is
+not encrypted, so use it only on a Wi-Fi you trust. **Y** types the token on
+the handheld instead. A token can last 30 days or have no end. When one ends,
+the devices it already knows still connect, and the row says
+`Sign in again`.
+
+**The mark in the top bar,** three joined dots left of the Wi-Fi's, shows it
+is connected. It is faint while it connects or waits, and red when it could
+not connect or needs you to sign in again; the row in MENU says which.
+
+**What it reaches.** Only what you open: File Transfer while its page is up,
+SSH while it is on, and the devices you paired in Sync. File
+Transfer then shows two addresses: the one for this Wi-Fi, and **From away**,
+which your other devices open from anywhere.
+Downloads and everything else use your Wi-Fi as before. It is no VPN for the
+handheld's other traffic.
+
+**In a game it stops**, and goes on when you leave the game, so it costs no
+speed there. It also waits while the battery is under 5%, while the handheld
+is hot, and with no Wi-Fi.
+
+**Turning it off.** Press **A** on this handheld, the first in the row. **Turn
+Off** keeps the sign-in. **Sign Out** takes the token off the card and the
+handheld off your Nord account. Signed
+out with no network, or after the token ended, the handheld stays listed
+there: remove it in the Meshnet page of any of your other devices.
+
+**Who can read it.** The card has no lock, so anybody who holds it can read the
+token and the handheld's key, as they can your Wi-Fi's password. If you lose
+the card, sign in to your Nord account on the web, open **NordVPN** and revoke
+the token there, and remove the handheld from Meshnet.
+
+ZyperOS is not made, checked or supported by Nord Security.
 
 ## Audio
 
@@ -3191,12 +3247,13 @@ ROCKNIX's and AmberELEC's hacks folders are read too: `nesh`, `snesh`,
 `snes-hacks`. The rest are in `ZyperOS/systems.cfg` on the card, on its
 `es|` lines (Atari 2600 is `atari2600`, WonderSwan is `wswan`, and so on).
 Capitals do not count, so `playstation` is the `PlayStation` folder and
-`wonderswan` the `WonderSwan` one. A shelf reads one folder: its ZyperOS
-folder while that has a game, and otherwise the ES folder with the most
-games. A new ZyperOS card has every ZyperOS folder, empty, so a copied ES
-folder is read. When both have games, the ZyperOS folder is read: move the
-games into one of them. Two ES folders of one system count the same way:
-of `nes` and `nesh`, the one with more games is read.
+`wonderswan` the `WonderSwan` one. A shelf shows the games of all its
+system's folders together: the ZyperOS folder's and every ES folder's, so
+the games in `cps1`, `cps2` and `cps3` are all on the Arcade shelf, and
+`nesh`'s are with `nes`'s. Nothing needs to move. Each game keeps its save
+states, cover and video by the folder it is in. The same file in two of the
+folders is shown once: the ZyperOS folder's, else the one in the folder with
+the most games, else the first in the order above.
 
 **What ZyperOS reads, in order.** ZyperOS's own cover and video snap come
 first: `.media/<game>.png` and `.media/<game>.mp4`, from Box Art, the

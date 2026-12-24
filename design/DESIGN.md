@@ -582,6 +582,9 @@ its own says why beside it.
 | **scale-knob** | 32 | the value's knob, across |
 | **scale-mark** | 8 | a mark under the track at an end or a half |
 | **scale-zero** | 12 | zero's mark, through the track and this much past it |
+| **mesh-tile-w** | 208 | a device's tile: four and their gaps between a page's two edges, or the more a wider page gives |
+| **mesh-tile-h** | 296 | its height |
+| **mesh-art-h** | 176 | its picture's part of it, from its top |
 | **scale-min-w** | 192 | the least a bar is, so the words beside it stay at most about 313 units |
 | **tile-w** | 272 | a tile, three in a row |
 | **tile-w-wide** | 408 | a tile, two in a row or the grid's |
@@ -2946,6 +2949,16 @@ it has priority for direct volume or brightness feedback.
   driver cannot say. On but not connected (no network, or one joined with no
   address yet), the whole fan in **text-dim**, crossed by a 5-unit slash cut
   4 units out of it. Off, or no radio (a Pixel 2 with no adapter): no mark.
+- **Private Network**, 30 wide, directly left of the fan and right of the
+  headphones, while it is on (11.88): three devices, discs of radius 4.75,
+  each joined to both others by a 3-unit line. In **text-soft** connected; in
+  **track**, as the fan's unlit arcs, while it connects and while it waits
+  for the battery or to cool down; in **warning** when it could not connect,
+  the sign-in ended or the Wi-Fi has its addresses, as Sync's arrows after a
+  cut. None when it is off or signed out, with no network (the fan says it)
+  and in a game, which stops it. The same mark for every service. Host shot:
+  `--status mesh=on`, `mesh=wait` or `mesh=lost`. *(My pick of three,
+  2026-12-23, over a key and a shield; left of the fan.)*
 - **Online through a phone**, 38 wide, right of the fan, on the Pixel 2
   while the route out to the internet with the lowest metric is a phone's
   USB tethering (11.36; `net_via_phone`, phonelink_way_out's own reading of
@@ -2958,7 +2971,7 @@ it has priority for direct volume or brightness feedback.
   tethering lab, 2026-11-30, for #481: an icon next to the battery.)*
 - **Bluetooth**, 20 wide: the rune, a 4-unit stroke in **text-soft**, on the
   Brick while a headset is connected.
-- **Headphones**, 30 wide, between the rune and the fan, while a cable is in
+- **Headphones**, 30 wide, after the rune, while a cable is in
   the jack (the codec's SW_HEADPHONE_INSERT): a headband of radius 11.25, a
   4-unit stroke as the rune's, its ends inside two cups 7.5 by 12.5, in
   **text-soft** (2026-11-09). Audio Channels' Auto plays stereo there.
@@ -5647,9 +5660,10 @@ its own, `ZYPEROS_SHARED/storage-<serial>.cache` by its filesystem's serial,
 so a card put back opens at once with its own numbers and never another
 card's. Its systems are where the library reads them (src/card2lib.h's
 listing: its `roms/` or `Roms/` folder in any case, else its top; a
-system's own folder while it has games, else its EmulationStation folder
-with the most), whether or not its games are in the library. Its first walk
-is the system card's first walk: Zyper over "Measuring the card".
+system's own folder and its EmulationStation ones, a row for each with
+games, its caption naming it), whether or not its games are in the library.
+Its first walk is the system card's first walk: Zyper over "Measuring the
+card".
 
 Host shots: `--storage main|system|art|states|delete|done|first|music|videos|books|media-delete|videos-delete [ROW]`
 and `--storage-sort size|az|last`, on a stand-in card of 128 GB nearly full;
@@ -5708,9 +5722,19 @@ Update's page (11.17) with its own words, and its own art.
   points where What's New goes, what PortMaster is and that some ports need
   a game you own, kept up while it looks, downloads and unpacks; where the
   bar goes, "It downloads from GitHub over Wi-Fi." or, with no way out,
-  "Connect to Wi-Fi to download." and no A. The keys are **Install**
+  "Connect to Wi-Fi to download it, or add it to the card with ZyperOS
+  Installer." and no A. The keys are **Install**
   (Try Again after a problem) and **Back**; while it works only **Back, it
   goes on**, as System Update's download goes on.
+- **A on a port** whose script runs on PortMaster (it names PortMaster's
+  `control.txt`) opens this page too while PortMaster is not on the card,
+  and starts nothing: "Stardew Valley needs PortMaster to run." where the
+  two points go, as a problem is said, and as the first point while it
+  installs. B is back on the port. From the Ports shelf, Favorites and
+  Recents, for a port on either card; PortMaster is the system card's, so a
+  PortMaster folder on the second card does not count. A script that never
+  names `control.txt` starts as it is. *(2026-12-23: with no PortMaster
+  every port ended at once, back on the shelf with nothing said.)*
 - **The bar** is System Update's: "Downloading" and "9.8 of 24 MB", then
   "Checking the download" full, then "Unpacking" by bytes.
 - **Done:** "Version 2026.06.23-0015 · installed", two points (it is on the
@@ -6671,16 +6695,28 @@ library's rows, so the card still works in the other system.
 - **Folders.** Each system has ES's names for its folder beside ZyperOS's
   (config/systems.cfg, `es` lines: `nds` for Nintendo DS, `megadrive` and
   `md` for Genesis, `pcengine`, `tg16`, `pcenginecd` for TurboGrafx-16, ROGUE
-  OS's as tools/from-rogue.sh copies them). A shelf reads ONE folder: its
-  own while that has a game, else the ES folder with the most games, the
-  first listed on a tie. Every new card has ZyperOS's folders, empty
-  (mk/payload.sh), so a copied ES folder is read; a card set up for ZyperOS
-  reads as it always did. The log names the folder a shelf reads and any it
-  leaves, with its game count. The choice is made when the card is read (a
-  rescan, the check after a start) and kept by the saved library, so a
-  start reads nothing more. States, the library's rows and covers go with
-  the folder read, as they always went with a shelf's folder; the libretro
-  and ScreenScraper tables still know the system by ZyperOS's name.
+  OS's as tools/from-rogue.sh copies them). A shelf shows the games of ALL
+  of them in one list, in its Sort By *(from 1.1.3; before it a shelf read
+  one folder, and a card with games in `cps1`, `cps2` and `cps3` showed the
+  games of one of the three)*. One folder is the shelf's own: the system's
+  while that has a game, else the ES folder with the most games, the first
+  listed on a tie. The others with a game are its siblings, after it in the
+  `es` line's order (src/folderpick.h). The same file in two of them, in any
+  case, is one game: the shelf's own folder's, else the first sibling's.
+  Deleted or renamed, the other takes its place, the card read again behind
+  the shelf; a rename onto a name another of the folders has is refused as
+  one its own folder has is.
+  Every new card has ZyperOS's folders, empty (mk/payload.sh); a card with
+  one folder a system reads as it always did. The log names each folder a
+  shelf reads, with its game count and how many of its games another folder
+  has already. The choice is made when the card is read (a rescan, the check
+  after a start) and kept by the saved library, a row for each folder, so a
+  start reads nothing more. A game's states, cheats, screenshots, library
+  rows, cover and video go with the folder it is in (`game_folder`,
+  src/card2_shelf.h), as they went with a shelf's folder while it read one;
+  the libretro and ScreenScraper tables still know the system by ZyperOS's
+  name. MENU > Downloads and MENU > Storage have one row for the system, with
+  the games and the room of all its folders.
 - **Covers and video snaps.** ZyperOS's own come first (`.media/`). A game
   with none shows ES's: `gamelist.xml`'s `<thumbnail>` (the box, on
   Batocera), `<image>`, then the files ES's scrapers name after the game in
@@ -7748,6 +7784,101 @@ a glide still shows stays until it ends. Held, the steps can outrun the
 decoding; then the covers in sight come first. Before a game starts the grid
 lets go of all but the rows in sight, so the game has that memory; the rows
 ahead are asked for again when the grid is back. The row keeps eight.
+
+### 11.88 Private Network
+
+*(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
+handheld joins the private network the player already has, so their computer,
+phone and server reach it from any Wi-Fi, and it reaches them. NordVPN's
+Meshnet is the first service; each is one line of `src/meshsvc.c`, and an
+image without a service's program shows nothing of it. The engine is
+`src/meshd.c`, the pages `src/mesh_screen.c`, the pictures
+`src/meshart.c`.
+
+**Where.** MENU > Connections > Private Network, right under Sync. Its value
+is the state: Sign in, Off, Needs Wi-Fi, Needs another Wi-Fi, Battery low,
+Cooling down, Connecting..., Connected, Sign in again, Could not connect. The
+top bar has its mark beside the Wi-Fi's (11.12).
+Until the player signs in nothing runs and nothing is on the card.
+
+**The pages** are whole pages (11.19's frame), never a list of settings. All
+of a page stands between two edges, the left one Zyper's own and the right one
+as far in: the code, the picture and the tiles begin where he does. Only a
+sentence under a picture, and the keys, are in the middle.
+
+- **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
+  this handheld, a phone and a server in pixels with the two ways between
+  them moving, and whose account it uses. A signs in. After the service
+  refused a token, or the player took this handheld off the network on
+  another device, the line under the picture says so, in **warning**.
+- **Connect to Wi-Fi First**, the same picture with the ways still and
+  **track**: A opens Wi-Fi, and the sign-in goes on from there.
+- **Sign In to Meshnet**: a QR code from the left edge, and beside it three
+  steps, the first at its top and the last at its foot with the same air
+  between each two, a step's number level with its first line. Under the code,
+  from the same edge, the page's address and its PIN for a computer. Y types the token
+  here. The code's own link carries the PIN, so a phone that scans it types
+  nothing, and a key that hides the token on its way (`src/meshseal.h`); once
+  that page has opened, and before it sends the PIN, no token that comes
+  without the key is taken. A token the service refused brings this page back, that in
+  **warning** in the place of "Waiting for your phone", and the phone's page
+  takes another. Zyper does not smile while a page says what went wrong.
+- **Joining Your Network**, B stops it, and what it waits for (Needs Wi-Fi,
+  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **Your Handheld Is on Your
+  Network**, with its name there, and that another device may list it only
+  after its own app is opened.
+- **Meshnet**, the network's devices as tiles, this one first: its picture by
+  the system it runs (a phone, a laptop, a server), its name, and Online,
+  when it was last connected here, or Not seen. One away is drawn at 40%.
+  The **accent** glides from tile to tile in quick; the address of the one in
+  focus is under them, with its place among them when they are more than the
+  page shows. A and X open its details (11.4), and this handheld's have
+  Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
+- The service is asked only for what the player does: a sign-in, a sign-out,
+  this page opened, the network turned on. Nothing asks on a clock, at a start
+  or at another Wi-Fi; the last list and the key are all the network needs. A
+  sign-in with no answer is tried four times more, over 15 minutes.
+- Once the token has ended, the devices known by then still connect: the page
+  says to sign in again to see new ones, and Sign In is a row of this
+  handheld's details, in Turn Off's place.
+- **Could Not Connect** says why, with Try Again; X is More, with Sign Out.
+
+The names are **game-title**, all of them one size: where the longest is wider
+than a tile they are **support**'s together, and past that it is cut and whole
+on the line under the tiles. The words under a name are **support**. Fewer
+devices than the page has room for stand in its middle, over their line. A
+sentence wider than the page takes two lines.
+
+**The phone's page** (`res/web/mesh.html`, served by src/hare.c only while the
+code is on the screen, and then nothing of the card with it) is File
+Transfer's (11.15) to the part: its tokens, its PIN screen with Zyper's
+manners, and a **panel** with the update's three numbered steps (Nord's own
+page behind a quiet button, where the token is on it, and that it can be made
+for 30 days or with no end), a dialog's field, and one **accent** button,
+Join. What is no token, or one Nord refuses, is said under it in **warning**
+while Zyper cocks his head; once the handheld has joined the page says so and
+he hops. A page whose address was typed has no key, and says over the field
+that it is not encrypted. The token is not kept there, said back or logged, and Auto Off waits
+ten minutes for the player to make one (11.38).
+
+**Never in a game.** The program is stopped before a game starts and goes on
+after it, as it waits on a low battery, a hot handheld and no network. A
+Wi-Fi whose own addresses are the private network's own ends it: it would
+take the way to the router.
+
+**What it opens.** Only what the player opened is reached through it: File
+Transfer while its page is up (its way in, 11.35, then has "From away" and
+this handheld's address there in the place of zyperos.local), SSH when it is on, Sync's paired devices.
+Nothing is sent through it that was not going to one of its devices, so a
+download, an achievement and the clock go out as before.
+
+**Never said.** No token, name or address of the network goes into a log, and
+a log pack masks them (`src/logpack.h`).
+
+**Checks.** `make check-mesh-page` (the phone's page in Chrome, in every
+language, light and dark), `check-hare` (its routes), `make check-mesh` (the lines, the rules, the engine with a stand-in
+for the program, the images' parts), `check-menus` (the row), and
+`check-i18n-shots` (every page and every value, `--mesh KIND`).
 
 ## 12. Copy
 
@@ -10128,6 +10259,14 @@ unpacked). Not on a shelf whose core reads its zips itself (the arcades',
 which list 7z, and MAME's). RetroAchievements' hash takes the same entry
 (src/rahash.c), so a game unpacked is the game hashed.
 
+A damaged zip starts nothing (#305). The unpacked game is held against the
+CRC-32 the zip keeps of it, so one byte turned is found, where the size and
+the end of the stream stay right in every stored game and in about half of
+the deflated ones; a zip cut short is found too. Diatom refuses it before the
+core hears of it and says so (`why=damaged`), and the shelf puts it under the
+game's name: "This game file is damaged. Copy it to the card again."
+(src/startfail.h). A core that opens zips itself checks its own.
+
 `.7z` stays on the shelves whose cores read it themselves (Arcade, Neo Geo,
 NAOMI, Atomiswave). A cartridge system's `.7z` would need a 7z reader in
 Diatom and in the launcher's hash, and is not done.
@@ -12153,9 +12292,9 @@ second card since the start nothing changes either: no Card row, no mark.
 the system card's, in each shelf's Sort By, with nothing to set
 (src/card2lib.h, src/card2_shelf.h). Its tree is read as it is: its `roms`
 or `Roms` folder in any case, else its top (ArkOS's second card); each
-system's folder there by the shelves' own rule (src/folderpick.h), ZyperOS's
-while it has games, else the EmulationStation folder with the most
-(ROCKNIX's `gba`). Nothing is moved or renamed. A system with games on the
+system's folders there by the shelves' own rule (src/folderpick.h), ZyperOS's
+and its EmulationStation ones (ROCKNIX's `gba`; Knulli's `cps1`, `cps2` and
+`cps3`) together. Nothing is moved or renamed. A system with games on the
 second card alone has its shelf on the home. MP4 stays the system card's;
 MENU > Downloads takes the second card's games as it takes the system
 card's (below).

@@ -26,6 +26,7 @@ extern const char *shot_look_page;
 extern int shot_homesys;        /* --homesys-page ROW: MENU > Home Systems' page, or -1 */
 extern int shot_ra;             /* --ra-page ROW: MENU > RetroAchievements' page, or -1 */
 extern int shot_lights;         /* --lights-page ROW: MENU > LED Lights' page, or -1 */
+extern const char *shot_mesh;   /* --mesh KIND: a page of Private Network's (src/mesh_screen.h), or NULL */
 extern const char *shot_sync;   /* --sync KIND: a page of Sync's (src/sync_screen.h), or NULL */
 extern int shot_lights_pick;    /* --lights-pick ROW: that row's list over it, or -1 */
 extern int shot_coreopts;       /* --coreopts-page ROW: in-game Core Settings host shot, or -1 */
@@ -84,7 +85,8 @@ extern int shot_shots_delete_now;
  * shots and the picture of few, and packing one into a PNG was a fifth of a
  * shot's CPU */
 extern bool shot_unread;
-/* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h) */
+/* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h);
+ * --zip-damaged, 2: for one that is damaged (src/startfail.h) */
 extern int shot_zip_said;
 extern int shot_gm_said;
 extern int shot_delete_now;
@@ -146,6 +148,7 @@ extern const char *shot_steps_way;
 extern const char *shot_steps_addr;
 extern const char *shot_steps_state;
 extern bool shot_steps_noname;
+extern const char *shot_steps_away;
 extern bool shot_steps_cable_note;
 extern const char *shot_wait;
 extern const char *shot_wait_msg;   /* NULL: library.scanning's */;
