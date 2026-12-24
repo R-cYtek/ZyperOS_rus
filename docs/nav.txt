@@ -27,6 +27,9 @@ fact Kernel = Linux 7.1
 fact Loader = U-Boot 2025.10
 page words reference docs/system/words.md
 
+group "The pieces"
+page card system docs/system/card.md
+
 book porting "Porting" "Port to a handheld"
 group "The path"
 page before-you-start guide docs/porting/before-you-start.md
