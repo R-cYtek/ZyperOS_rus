@@ -97,9 +97,10 @@ typedef enum { DEV_WIFI_NONE, DEV_WIFI_ADAPTER, DEV_WIFI_BUILTIN } dev_wifi;
  * tree as in TrimUI's own (63 on the Brick and the Brick Pro, 80 on the
  * Smart Pro); its gpu_thermal_zone has no trips, so `zones` names the CPU's
  * alone. Slow Down At goes 5 and 10 C under it, never over it (step_c
- * THROTTLE_DOWN_C, -5), and has the tree's own until the player picks. */
+ * THROTTLE_DOWN_C, -5), and has the tree's own until the player picks;
+ * "Getting hot" stays at 85 C whatever it is (warn_c). */
 #define DEV_THROTTLE_A133P(tree, zones_) \
-	{ .trip = 1, .tree_c = (tree), .def_c = (tree), .step_c = -5, .zones = (zones_) }
+	{ .trip = 1, .tree_c = (tree), .def_c = (tree), .step_c = -5, .warn_c = 85, .zones = (zones_) }
 
 typedef struct device_profile {
 	const char *id;          /* "pixel2": --device, the build's DEVICE */
@@ -262,6 +263,12 @@ typedef struct device_profile {
 		int tree_c;
 		int def_c;   /* Slow Down At's until the player picks: one of its choices */
 		int step_c;  /* between two choices from tree_c: 0 for THROTTLE_STEP_C up */
+		/* The degrees "Getting hot" is said at (src/heat.h), where they
+		 * do not follow the trip: 85 on the TrimUI handhelds, whose trips
+		 * (63 C on the Brick) are crossed in normal play, where the
+		 * notice would worry a player for nothing; 0 follows the trip
+		 * Slow Down At gives, as on the RK3326 handhelds */
+		int warn_c;
 		/* The zones that have that trip, where not every one of
 		 * thermal_zones does (the A133P's gpu_thermal_zone has no trips):
 		 * NULL for thermal_zones (dev_throttle_zones) */

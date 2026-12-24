@@ -4602,8 +4602,9 @@ on the Brick and Brick Pro (the A133P's trip 1 of cpu_thermal_zone; 58 C
 has no cooling map, 90 C is critical), 80, 75 and 70°C on the Smart Pro
 (70 C no map, 110 C critical), 70, 65 and 60°C on the Smart Pro S (its
 three zones' 70 C trip, 105 C critical), the tree's own until the player
-picks; the same note is true of them. Not on the RG35XX SP, a volunteers'
-port.
+picks; the same note is true of them. "Getting hot" stays at 85 C there
+whatever the row says (`warn_c`): at 63 C it would come up in normal play
+and worry a player for nothing. Not on the RG35XX SP, a volunteers' port.
 
 ### 11.24 A battery too low to start
 A start at 2% or less off the charger (BATT_EMPTY_PCT, where a game already

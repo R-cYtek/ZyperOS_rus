@@ -1218,8 +1218,9 @@ static void throttle_trips(void)
 			ck(p->throttle.trip == 1 && p->throttle.tree_c == 85, what);
 			snprintf(what, sizeof what, "%s: Slow Down At starts at %d C", p->id, p == &device_profile_r36s ? 90 : 85);
 			ck(p->throttle.def_c == (p == &device_profile_r36s ? 90 : 85), what);
-			snprintf(what, sizeof what, "%s: its choices go up from 85 C, in the zones it reads", p->id);
-			ck(p->throttle.step_c == 0 && !p->throttle.zones, what);
+			snprintf(what, sizeof what, "%s: its choices go up from 85 C, in the zones it reads, and Getting hot follows them",
+			         p->id);
+			ck(p->throttle.step_c == 0 && !p->throttle.zones && p->throttle.warn_c == 0, what);
 		} else if (zones_are(p->thermal_zones, "cpu_thermal_zone", "gpu_thermal_zone")) {
 			/* The A133P's trees, as TrimUI's: 58, 63 and 90 C on the
 			 * Brick and the Brick Pro, 70, 80 and 110 C on the Smart Pro;
@@ -1236,6 +1237,8 @@ static void throttle_trips(void)
 			snprintf(what, sizeof what, "%s: Slow Down At goes down from %d C, never over it, and starts there", p->id, tree);
 			ck(p->throttle.step_c == THROTTLE_DOWN_C && p->throttle.def_c == tree &&
 			   throttle_choice(tree, p->throttle.step_c, THROTTLE_CHOICES - 1) < tree, what);
+			snprintf(what, sizeof what, "%s: Getting hot stays at 85 C, not at the trip normal play crosses", p->id);
+			ck(p->throttle.warn_c == 85, what);
 		} else if (p->thermal_zones && p->thermal_zones[0] && !strcmp(p->thermal_zones[0], "cpub_thermal_zone")) {
 			/* The A523's: the 70 C passive trip of cpub, cpul and gpu,
 			 * each zone's trip 0 (critical 105 C, the fan's active trips
@@ -1244,6 +1247,8 @@ static void throttle_trips(void)
 			ck(p->throttle.trip == 0 && p->throttle.tree_c == 70 && !p->throttle.zones, what);
 			snprintf(what, sizeof what, "%s: Slow Down At goes down from 70 C, never over it, and starts there", p->id);
 			ck(p->throttle.step_c == THROTTLE_DOWN_C && p->throttle.def_c == 70, what);
+			snprintf(what, sizeof what, "%s: Getting hot stays at 85 C", p->id);
+			ck(p->throttle.warn_c == 85, what);
 		} else {
 			snprintf(what, sizeof what, "%s: no zones whose slow-down trip is known, so no Slow Down At row "
 			         "(throttle.tree_c 0)", p->id);

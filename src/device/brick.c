@@ -2501,7 +2501,8 @@ void plat_sound_clocks(bool playing) { (void)playing; }
  * tree's passive trips, where the kernel slows the CPU, are at 58 and 63 C
  * on the Brick and the Brick Pro and 70 and 80 C on the Smart Pro, and its
  * critical trip, a power-off, at 90 and 110 C; "Getting hot" (src/heat.h)
- * is said at the slow-down trip Slow Down At has (plat_throttle_set). A
+ * stays at 85 C whatever Slow Down At gives the kernel (the profile's
+ * throttle.warn_c), as the trips are crossed in normal play. A
  * number in the test file comes first, as on the Pixel 2
  * (src/device/pixel2.c), so a host shot or a check can ask for the
  * warning; the host has no zones. */

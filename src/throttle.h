@@ -24,6 +24,8 @@
  * Smart Pro S's A523 the 70 C passive trip of its cpub, cpul and gpu zones,
  * their trip 0 once its tree drops TrimUI's 60 C trip that has no map
  * (critical 105 C). So 63, 58 and 53 C; 80, 75 and 70 C; 70, 65 and 60 C.
+ * There "Getting hot" does not move with the row: it stays at 85 C (the
+ * profile's warn_c), as normal play crosses those trips.
  *
  * The kernel takes the trip in its zones' trip_point_<n>_temp (writable by
  * root on these kernels) and forgets it at a power-off, so the launcher

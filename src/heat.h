@@ -10,11 +10,12 @@
  * the home and a notice says so over a game.
  *
  * Where MENU > System > Slow Down At gives the kernel its trip, 85, 90 or
- * 95 C on the RK3326 handhelds and the tree's own or 5 or 10 C under it on
- * the TrimUI ones (63 C on the Brick, src/throttle.h), the warning moves
- * with it (heat_set_trip): said at the trip the kernel slows the chip at,
- * and again once it has cooled 5 C under it. Where the row is not, it
- * stays at 85 C.
+ * 95 C on the RK3326 handhelds (src/throttle.h), the warning moves with it
+ * (heat_set_trip): said at the trip the kernel slows the chip at, and again
+ * once it has cooled 5 C under it. On the TrimUI handhelds, whose trips
+ * (63 C on the Brick) are crossed in normal play, it stays at 85 C whatever
+ * the row says (the profile's throttle.warn_c), and where the row is not,
+ * at 85 C too.
  *
  * Read every HEAT_POLL_MS from the thermal zones (plat_chip_temp), the hotter
  * zone counting. Two readings in a row at or over the trip (HEAT_WARN_MC
