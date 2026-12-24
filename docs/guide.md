@@ -1590,7 +1590,7 @@ ZyperOS speaks English, 简体中文, Español, Português (Brasil), Français, 
 
 <table>
   <tr>
-    <td align="center"><img src="../res/readme/tour-language.png" width="240" alt="The first start: Zyper says 你好! beside the eight languages, each in its own words, 简体中文 chosen"><br><sub>Your language first</sub></td>
+    <td align="center"><img src="../res/readme/tour-language.png" width="240" alt="The first start: Zyper says 你好! beside the list of languages, each in its own words, 简体中文 chosen"><br><sub>Your language first</sub></td>
     <td align="center"><img src="../res/readme/menu-pt.png" width="240" alt="The ZyperOS menu in Portuguese, Idioma: Português (Brasil) chosen"><br><sub>MENU in Português</sub></td>
     <td align="center"><img src="../res/readme/menu-ja.png" width="240" alt="The ZyperOS menu in Japanese"><br><sub>MENU in 日本語</sub></td>
   </tr>
