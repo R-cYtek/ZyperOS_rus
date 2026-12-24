@@ -166,24 +166,49 @@ def arm(name):
 
 
 def leaned(c, name, step):
-    """The d-pad with the arms of `name` held, leaned that way: each cell of
-    the picture is the cell of the flat d-pad that the eye sees there, so it
-    is drawn again on the same grid, never a picture turned or stretched"""
+    """The d-pad with the arms of `name` held, leaned that way. Only its
+    shape is leaned: which cell is the cross, which a held arm, an arrow or
+    the hub's ring. Then it is lit and edged again on the cells as every
+    other part is, so each edge has its highlight or its shade and the
+    outline is whole, and nothing is a picture turned or stretched."""
     vx, vy = DIRS[name]
-    flat = dpad(c)
-    for a, (ax, ay) in ARMS.items():
-        if (ax and ax == vx) or (ay and ay == vy):
-            over = arm(a)
-            for y in range(DPAD):
-                for x in range(DPAD):
-                    if over[y][x] != ".":
-                        flat[y][x] = over[y][x]
-    # A diagonal is the lean to one side and then to the other, each
-    # less: every step is along the grid, so no edge is torn
+    held = [a for a, (ax, ay) in ARMS.items() if (ax and ax == vx) or (ay and ay == vy)]
+    # the flat d-pad as marks: N the cross, H a held arm, a and A their arrows, r and R the hub's ring
+    flat = grid(DPAD, DPAD)
+    for y in range(DPAD):
+        for x in range(DPAD):
+            if cross(x, y):
+                flat[y][x] = "H" if any(in_arm(a)(x, y) for a in held) else "N"
+    for a in ARMS:
+        arrow(flat, a, "A" if a in held else "a")
+    mid = DPAD / 2 - 0.5
+    for y in range(DPAD):
+        for x in range(DPAD):
+            d = math.hypot(x - mid, y - mid)
+            if 3.2 <= d < 4.4:
+                flat[y][x] = "r" if x + y < DPAD - 1 else "R"
+    # A corner is the lean to one side and then to the other, each less:
+    # every step is along the grid
     t = math.radians(LEAN_DEG[step - 1]) * (0.62 if vx and vy else 1)
     sink = LEAN_SINK[step - 1] * (0.67 if vx and vy else 1)
-    g = tip(flat, DPAD, vx, 0, t, sink) if vx else tip(flat, DPAD, 0, 0, 0, 0)
-    return tip(g, LEAN, 0, vy, t, sink) if vy else g
+    m = tip(flat, DPAD, vx, 0, t, sink) if vx else tip(flat, DPAD, 0, 0, 0, 0)
+    if vy:
+        m = tip(m, LEAN, 0, vy, t, sink)
+    at = lambda x, y: m[y][x] if 0 <= x < LEAN and 0 <= y < LEAN else "."
+    body = lambda x, y: at(x, y) != "."
+    sunk = lambda x, y: at(x, y) in "HA"
+    g = grid(LEAN, LEAN)
+    lit(g, body, c)
+    lit(g, sunk, HELD)
+    # where a held arm meets the rest, the rest keeps its own light: only the cross's own edge is lit
+    for y in range(LEAN):
+        for x in range(LEAN):
+            ch = at(x, y)
+            if ch == "a": g[y][x] = c["ink"]
+            elif ch == "A": g[y][x] = HELD["ink"]
+            elif ch == "r": g[y][x] = c["shade"]
+            elif ch == "R": g[y][x] = c["hi"]
+    return g
 
 
 def tip(src, side, ux, uy, t, sink):
@@ -379,14 +404,45 @@ def main():
     for p in OUT.glob("*.txt"):
         if p.stem not in made:
             stale.append(p.name + " (no shape makes it)") if check else p.unlink()
+    # Every edge of a leaned d-pad is lit or shaded, never bare: a cell that
+    # has the ground beside it is its highlight, its shade or, on a held
+    # arm, the accent's shade; and with the outline round it no cell of any
+    # part touches what is behind it
+    spec = importlib.util.spec_from_file_location("pixelart", ROOT / "design/tools/pixelart.py")
+    pa = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pa)
+    for name, body in made.items():
+        if name.startswith("glow-") or name.startswith("arm-") or "-well" in name or name.startswith(("switch", "dot")):
+            continue
+        rows = body.splitlines()
+        c = SETS.get(name.split("-")[0])
+        edge = {HELD["shade"], HELD["face"]} | ({c["hi"], c["shade"], c.get("pill_hi"), c.get("pill_shade")} if c else set())
+        for y, row in enumerate(rows):
+            for x, ch in enumerate(row):
+                if ch == ".":
+                    continue
+                out = lambda dx, dy: not (0 <= y + dy < len(rows) and 0 <= x + dx < len(row)) or rows[y + dy][x + dx] == "."
+                light, dark = out(-1, 0) or out(0, -1), out(1, 0) or out(0, 1)
+                # a cell with the ground on a lit side and on a shaded side too is a corner: the face
+                bare = (light or dark) and not (light and dark)
+                if bare and "lean" in name and ch not in edge:
+                    stale.append(f"{name}: the cell at {x},{y} is on the edge and is neither lit nor shaded ({ch})")
+        out = pa.outlined(rows)
+        for y, row in enumerate(out):
+            for x, ch in enumerate(row):
+                if ch in ".k":
+                    continue
+                if any(not (0 <= y + dy < len(out) and 0 <= x + dx < len(row)) or out[y + dy][x + dx] == "."
+                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    stale.append(f"{name}: the cell at {x},{y} has no outline between it and the ground")
     js = page(made)
     if check:
         if not PAGE.is_file() or PAGE.read_text() != js:
             stale.append("res/web/play/art.js")
     else:
         PAGE.write_text(js)
-    if check and stale:
-        sys.exit("genpad: stale: " + ", ".join(stale) + " (run design/tools/genpad.py)")
+    if stale:
+        sys.exit("genpad: " + "; ".join(stale[:12]) + (" ..." if len(stale) > 12 else "") + (" (run design/tools/genpad.py)" if check else ""))
     print(f"genpad: {len(made)} sprites in design/pixel/pad and res/web/play/art.js" + (" are current" if check else ""))
 
 
