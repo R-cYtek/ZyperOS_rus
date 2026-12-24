@@ -2,7 +2,10 @@ CHECKS += check-play
 #| NES player 2's play page (`res/web/play`) in headless Chrome over the host's p2d and a feed of
 #| the codec check's fixture frames, in French: the canvas is the frame it says it drew, past the
 #| fixture going round and a periodic KEY; every key and touch reaches the share's pad (X and Right
-#| 0x0180, A and Left 0x0140, a thumb rolled from A to B, the d-pad's diagonal), held past p2d's
+#| 0x0180, A and Left 0x0140, a thumb rolled from A to B, the d-pad's diagonal; real touch points
+#| 5 px beside A, B and the d-pad, between B and A for both, a thumb far left that comes back by the
+#| d-pad's own way, SELECT only from a touch that starts on it, a cancelled touch, and a thumb that
+#| leaves the d-pad's well and lifts out there), held past p2d's
 #| second of silence and 0 let go; the pad drawn from the game's buttons (the NES's 0x01FD until
 #| the status names others) and no bit sent outside them; the pad on the screen and clear of the
 #| picture, and the picture whole device pixels on common phones on their side (667x375 at 2x,
