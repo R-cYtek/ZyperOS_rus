@@ -98,12 +98,13 @@ const table = (have, live, cols) => html`<details class="td-table"><summary>As a
 
 const figures = l => html`<div class="td-fig">${l.map(x => html`<b>${x}</b>`)}</div>`;
 const nth = d => d + (d % 10 === 1 && d !== 11 ? "st" : d % 10 === 2 && d !== 12 ? "nd" : d % 10 === 3 && d !== 13 ? "rd" : "th");
-// This month beside the same days of the last one, and all of it
+// This month beside the same days of the last one, to its last day when it is
+// the shorter one, and all of it
 const month = c => html`${cash(c.month, c.code)}${c.month === c.same ? "" : html` <i class="${c.month > c.same ? "up" : "down"}" role="img" aria-label="${c.month > c.same ? "more than last month" : "less than last month"}"></i>`}`;
 const sums = (l, k) => l.map(c => cash(c[k], c.code)).join("\u00a0· ");
 const strip = (n, now, have, z) => html`<section class="td-top">
 <div class="cell"><h2>All money in</h2>${figures(have.map(c => cash(c.total, c.code)))}<p>${n.first ? `Since ${date(n.first, z, { day: "numeric", month: "long", year: "numeric" })}` : "No day is known"}${n.refunded ? `. ${many(n.refunded, "refund")} left out` : ""}.</p></div>
-<div class="cell"><h2>${monthName(now, z)} so far</h2>${figures(have.map(month))}<p>${monthName(monthStart(now, z, -1), z)} by the ${nth(dateOf(now, z))}: ${sums(have, "same")}</p><p>All of ${monthName(monthStart(now, z, -1), z)}: ${sums(have, "last")}</p></div>
+<div class="cell"><h2>${monthName(now, z)} so far</h2>${figures(have.map(month))}<p>${monthName(monthStart(now, z, -1), z)} by the ${nth(Math.min(dateOf(now, z), dateOf(monthStart(now, z) - 1, z)))}: ${sums(have, "same")}</p><p>All of ${monthName(monthStart(now, z, -1), z)}: ${sums(have, "last")}</p></div>
 <div class="cell"><h2>Tips</h2>${figures([n.n.toLocaleString("en")])}<p>${n.monthN ? `${n.monthN} in ${monthName(now, z)}. ` : ""}${have.some(c => c.usual) ? `The usual one: ${have.filter(c => c.usual).map(c => cash(c.usual, c.code)).join(", ")}.` : "Too few yet to say what is usual."}</p></div>
 <div class="cell"><h2>One-time and monthly</h2>${figures([html`${n.n - n.monthly} <small>one-time</small>`, html`${n.monthly} <small>monthly</small>`])}<span class="td-split" aria-hidden="true">${n.n - n.monthly ? html`<i style="flex:${n.n - n.monthly} 0 0"></i>` : ""}${n.monthly ? html`<i class="m" style="flex:${n.monthly} 0 0"></i>` : ""}</span><p>${!n.monthly ? "Nobody gives each month yet." : n.later ? `${many(n.later, "later month")} paid so far.` : "No later month is paid yet."}</p></div>
 </section>`;

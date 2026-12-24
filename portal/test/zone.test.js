@@ -7,7 +7,7 @@ import { meter } from "./rows.js";
 import { toolToken, session, tool } from "./oauth-helpers.js";
 import { okZone, pickZone, dayStart, daysAgo, byDay } from "../src/zone.js";
 import { line, snapshot } from "../src/control-room.js";
-import { tipNumbers } from "../src/pages/tips.js";
+import { tipNumbers, tipsBody } from "../src/pages/tips.js";
 import "../public/board/board.js";
 
 const HOUR = 3600000, MIN = 60000, BRT = "America/Sao_Paulo", at = s => Date.parse(s), iso = t => new Date(t).toISOString().slice(0, 16);
@@ -157,6 +157,15 @@ describe("Tips", () => {
     // The 31st against a month of 30 days: all of it, and nothing of this one
     expect(c("2026-12-31T12:00:00Z", "UTC", "2026-11-30T23:59:00Z", "2026-12-01T00:00:00Z")).toBe(500);
   });
+  it("says the last month's own last day when this one is longer", () => {
+    const setup = { stripe: true, role: true, nameMax: 24, wordsMax: 80 }, by = (now, zone) => String(tipsBody([tip("2026-11-02T12:00:00Z")], [], { now: at(now), zone, setup })).match(/<p>(\w+ by the \w+):/)[1];
+    for (const [day, says] of [["2027-03-28", "February by the 28th"], ["2027-03-29", "February by the 28th"], ["2027-03-30", "February by the 28th"], ["2027-03-31", "February by the 28th"], ["2028-03-29", "February by the 29th"], ["2028-03-31", "February by the 29th"],
+      ["2026-12-30", "November by the 30th"], ["2026-12-31", "November by the 30th"], ["2027-01-31", "December by the 31st"], ["2027-02-28", "January by the 28th"]]) expect(by(day + "T12:00:00Z", "UTC"), day).toBe(says);
+    // The 1st in UTC is still the 31st in Brasília
+    expect([by("2027-01-01T01:00:00Z", BRT), by("2027-01-01T01:00:00Z", "UTC")]).toEqual(["November by the 30th", "December by the 1st"]);
+    // All of February is held against the 29th to the 31st of March, and no day of March is
+    for (const day of ["2027-03-29", "2027-03-30", "2027-03-31"]) expect(tipNumbers([tip("2027-02-28T23:59:00Z"), tip("2027-03-01T00:00:00Z", 900)], at(day + "T00:01:00Z"), "UTC").currencies[0], day).toMatchObject({ same: 500, last: 500, month: 900 });
+  });
   it("shows the owner's day, month and dates on the page", async () => {
     clock(at("2027-01-01T01:30:00Z"));
     const [c] = await signedIn("tarik", { github: "tarikbc", maint: true });
@@ -164,7 +173,7 @@ describe("Tips", () => {
     const page = async z => (await call("/board/inbox/tips", { cookie: c, cf: { timezone: z } })).text();
     const here = await page(BRT);
     expect(here).toContain("<h2>December so far</h2>");
-    expect(here).toContain("November by the 31st");
+    expect(here).toContain("November by the 30th");
     expect(here).toContain('<span class="d">31 Dec</span>');
     expect(here).toContain("Thursday 31 December");
     expect(here).toMatch(/<h3><span>December 2026<\/span>/);
