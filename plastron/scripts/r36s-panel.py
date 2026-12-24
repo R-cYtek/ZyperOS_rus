@@ -68,9 +68,14 @@ NO_ENABLE_WAIT = {
 # hears. Y3506_V04_20250529 2548: on its overlay with the class D card the
 # speaker stayed silent with the mux on SPK and played once headphones put
 # it on HP (a tester's logs on 1.1.2, 2026-12-18), and a unit on clone-ssp2,
-# an amplifier fed from HP, played its speaker.
+# an amplifier fed from HP, played its speaker. Y3506_V05_20251215 2551: the
+# same codec and headset nodes as the 2548's in its stock tree, and on the
+# class D card its speaker is silent, with sound only while a plug holds the
+# mux on HP (a player's report on 1.1.2, zyperos.com/board/355).
 SPEAKER_FROM_HP = {
     'Y3506_V04_20250529 2548': 'the speaker silent on SPKO, playing on HP (1.1.2 logs)',
+    'Y3506_V05_20251215 2551': 'the speaker silent on SPKO, sound with a plug alone (a report on 1.1.2), its '
+                               'stock tree\'s sound the 2548\'s',
 }
 
 # Boards whose jack a log shows reading "out" with nothing in it, each with

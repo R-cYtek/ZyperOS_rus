@@ -216,9 +216,11 @@ on the headphone output turned off while headphones are in:
 
   clone-ss2551   Y3506_V05_20251215, marked 2551: the stock tree that unit
                  came with (rk3326-r35s-linux.dtb on its stock card); 51
-                 init commands, 101.3 Hz, the class D with its amplifier
-                 line, the jack active high (its rockchip_headset node);
-                 it names no order for the sticks' channels, so the Y3506
+                 init commands, 101.3 Hz, the amplifier from HP on its line
+                 (its tree reads as the class D with the line, but the
+                 speaker is silent there: SPEAKER_FROM_HP in r36s-panel.py),
+                 the jack active high (its rockchip_headset node); it names
+                 no order for the sticks' channels, so the Y3506
                  tree's 3 2 0 1 stays
   clone-ss2601   Y3506_V05_20251215, marked 2601: the stock tree that unit
                  came with, "GameConsole R36S Soy Sauce Panel 5", whose
