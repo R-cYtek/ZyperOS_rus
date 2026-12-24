@@ -2,9 +2,12 @@
 # Lay out ZyperOS's web page, site/index.html and its 3D Pixel 2 (pixel2.js),
 # and its blog (site/blog/, made into pages by mk/blog.py), beside the
 # pictures they show, ready to serve. Cloudflare Pages runs it on
-# every change to main that touches the page or its pictures (build command
-# `sh mk/site.sh _site`, output `_site`) and serves the result at
-# https://zyperos.com; run it by hand to look at the page first:
+# every change to main that touches one of its build watch paths (build
+# command `sh mk/site.sh _site`, output `_site`) and serves the result at
+# https://zyperos.com. mk/site-paths.txt lists every path this script and its
+# programs read: the watch paths must hold them all, and a new path read here
+# is a new line there (make check-site-paths). Run it by hand to look at the
+# page first:
 #
 #   sh mk/site.sh [OUT]        OUT defaults to build/site
 #   npx http-server build/site -a 127.0.0.1 -c-1
