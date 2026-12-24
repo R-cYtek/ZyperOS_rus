@@ -75,6 +75,7 @@ function run(W, H, inset) {
 	expect(tag + ' the pad is clear of the picture', 0, () => L.side
 		? d.cx + d.d / 2 <= L.pic.x && b.cx - b.r >= L.pic.x + L.pic.w - 1
 		: d.cy - d.d / 2 >= L.pic.y + L.pic.h && L.select.y >= L.pic.y + L.pic.h);
+	expect(tag + ' the d-pad\'s well is clear of the picture', 0, () => !L.side || d.d <= 150 || d.cx + d.well / 2 <= L.pic.x);
 	expect(tag + ' the picture is 256 by 240', L.pic.w / L.pic.h, (r) => Math.abs(r - 256 / 240) < 0.01);
 	expect(tag + ' the picture is in its room', 0, () =>
 		L.pic.x >= L.view.x - 0.01 && L.pic.x + L.pic.w <= L.view.x + L.view.w + 0.01 && L.pic.h <= Math.max(L.view.h, L.pic.h));

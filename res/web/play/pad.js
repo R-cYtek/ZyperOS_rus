@@ -38,6 +38,8 @@
 	/* The d-pad at its widest, and a round button, in CSS px: past these a
 	 * larger phone gives room, not a larger pad */
 	const DPAD_MAX = 236, ROUND_MAX = 112;
+	/* The d-pad's round well is this much wider than the d-pad */
+	const WELL = 1.16;
 	/* With Picture off the round buttons may be this much larger */
 	const ROUND_OFF = 1.2;
 	/* The least between B's and A's edges */
@@ -153,7 +155,8 @@
 			L.bar = { x: 0, y: 0, w: W, h: bar };
 			L.view = { x: gut + least, y: 8, w: vw, h: vh };
 			L.pic = { x: (W - pw) / 2, y: (H - ph) / 2, w: pw, h: ph };
-			D = Math.max(Math.min(room - 6, DPAD_MIN), Math.min(room - 12, H * 0.52, DPAD_MAX));
+			/* Its well stays clear of the picture where there is room for it */
+			D = Math.max(Math.min(room - 6, DPAD_MIN), Math.min((room - 4) / WELL, H * 0.52, DPAD_MAX));
 			R = Math.min(room * 0.56, H * 0.3, ROUND_MAX) * grow / 2;
 			arc();
 			lx = gut + room / 2;
@@ -165,7 +168,7 @@
 			L.top += row(W - gut, L.top);
 			cy = Math.max(cy, Math.min(L.top + Math.max(D / 2, dy + R), H - 10 - Math.max(D / 2, dy + R)));
 		}
-		L.dpad = { cx: lx, cy, d: D };
+		L.dpad = { cx: lx, cy, d: D, well: D * WELL };
 		L.a = { cx: rx + dx, cy: cy - dy, r: R };
 		L.b = { cx: rx - dx, cy: cy + dy, r: R };
 		L.mid = W / 2;

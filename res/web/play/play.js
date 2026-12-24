@@ -309,7 +309,7 @@ function place() {
 	box(view, L.view.x, L.view.y, L.view.w, Math.max(L.view.h, L.pic.h));
 	canvas.style.width = L.pic.w + 'px';
 	canvas.style.height = L.pic.h + 'px';
-	const d = L.dpad, wide = d.d * 1.16, glow = Math.min(d.d * 1.62, L.room * 2);
+	const d = L.dpad, wide = d.well, glow = Math.min(d.d * 1.62, L.room * 2);
 	box(dpad, d.cx - d.d / 2, d.cy - d.d / 2, d.d, d.d);
 	box($('well'), d.cx - wide / 2, d.cy - wide / 2, wide, wide);
 	box($('beam'), d.cx - glow / 2, d.cy - glow / 2, glow, glow);

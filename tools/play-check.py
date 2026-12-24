@@ -623,7 +623,11 @@ def touch_areas(tab, rig, fixture, say):
         out = [held({0: right}, RIGHT, 'a thumb on Right')]
         out.append(held({0: right, 1: mid}, RIGHT | A | B, 'and the other between B and A: Right, B and A'))
         # SELECT takes only a touch that starts on it
-        out.append(held({0: select[:2], 1: mid}, RIGHT | A | B, "the d-pad's thumb slid onto SELECT is no SELECT", 'touchMove'))
+        # It is still the d-pad's thumb there, with whichever direction that is
+        tab.touch('touchMove', {0: select[:2], 1: mid})
+        time.sleep(0.5)
+        out.append((rig.pad & (SELECT | START) == 0 and rig.pad & (A | B) == A | B and rig.pad & (UP | DOWN | LEFT | RIGHT) != 0,
+                    f"the d-pad's thumb slid onto SELECT is a direction still, and no SELECT: {rig.pad:#06x}"))
         tab.touch('touchEnd', {})
         out.append((wait_for(lambda: rig.pad == 0, PAD_WAIT), f'lifted, 0: {rig.pad:#06x}'))
         out.append(held({0: select[:2]}, SELECT, 'a touch that starts on SELECT is SELECT'))
