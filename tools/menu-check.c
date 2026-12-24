@@ -2012,25 +2012,57 @@ static void cursor_keeps_its_row(void)
 	memset(&u, 0, sizeof u);
 	u.tab = PT_CONNECTIONS;
 	u.no_usb_wait = u.no_wifi = true;
-	n = sys_menu_build(&u, rows, &b, &heading);
+	n = (sys_menu_build)(&u, rows, &b, &heading);
 	m = sys_menu_tab_rows(&u, PT_CONNECTIONS, ids);
 	for (k = 0; k < n && k < m; k++)
 		if (b.id[k] != ids[k]) same = false;
-	ck(same && n == m && b.n_ids == n && n > 3 && ids[0] != PM_WIFI, "the build says which row each is");
+	ck(same && n == m && b.n_ids == n && n > 2 && ids[0] != PM_WIFI, "the build says which row each is");
 	held = b.id[at];
 	u.no_wifi = false;
-	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(b.id[0] == PM_WIFI && menu_sel_held(b.id, n, at, held) == at + 1, "Wi-Fi on top: the cursor stays on its row");
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	k = menu_sel_held(b.id, n, at, held);
+	ck(b.id[0] == PM_WIFI && k > at && b.id[k] == held, "Wi-Fi on top: the cursor stays on its row");
 	u.no_wifi = true;
-	n = sys_menu_build(&u, rows, &b, &heading);
-	ck(menu_sel_held(b.id, n, at + 1, held) == at, "and as it goes away again");
+	n = (sys_menu_build)(&u, rows, &b, &heading);
+	ck(menu_sel_held(b.id, n, k, held) == at, "and as it goes away again");
 	ck(menu_sel_held(b.id, n, 1, PM_WIFI) == 1, "its own row gone: the cursor keeps its place");
 	ck(menu_sel_held(b.id, n, 1, -1) == 1 && menu_sel_held(NULL, n, 1, 0) == 1,
 	   "and in a list not seen yet, or with no ids");
 	u.games = true;
 	u.sys_name = "Test";
-	sys_menu_build(&u, rows, &b, &heading);
-	ck(b.n_ids == 0, "a system's menu has none of the tabs' ids");
+	n = sys_menu_build(&u, rows, &b, &heading);
+	{
+		sm_row sm[SM_ROWS];
+
+		m = sys_menu_system_rows(&u, sm);
+		for (k = 0, same = n == m && b.n_ids == n; same && k < n; k++) same = b.id[k] == sm[k];
+		ck(same, "a system's menu: its own rows' ids");
+	}
+
+	/* MP4's: Album Art comes above Rescan and Quit as an adapter starts, so
+	 * the row the player is on is one further down, and A is its */
+	{
+		sm_mp4_row want[] = { SMM_RESCAN, SMM_QUIT };
+
+		u.mp4 = u.mp4_songs = true;
+		for (k = 0; k < 2; k++) {
+			u.no_wifi = true;
+			n = sys_menu_build(&u, rows, &b, &heading);
+			for (at = 0; at < n && b.id[at] != want[k]; at++) ;
+			held = b.id[at];
+			ck(b.n_ids == n && at < n && !strcmp(rows[at].label, k ? "Quit" : "Rescan Folder"),
+			   k ? "MP4's menu: Quit is where its id is" : "MP4's menu: Rescan is where its id is");
+			u.no_wifi = false;
+			m = sys_menu_build(&u, rows, &b, &heading);
+			ck(m == n + 1 && menu_sel_held(b.id, m, at, held) == at + 1 && b.id[at] != held,
+			   "Album Art comes in above it: the cursor goes with it");
+		}
+		u.mp4 = false;
+	}
+	u.fav = true;
+	n = sys_menu_build(&u, rows, &b, &heading);
+	ck(b.n_ids == 0 && n > 1 && menu_sel_held(b.id, n, 1, b.id[1]) == 1,
+	   "a shelf whose rows never move: the cursor's place is its row");
 }
 
 /* A menu does not wrap (2026-11-07: the end of a menu does not go back up

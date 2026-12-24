@@ -465,6 +465,7 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 	memset(b->sound, 0, sizeof b->sound);
 	memset(b->choice, 0, sizeof b->choice);
 	b->n_ids = 0;
+	for (int k = 0; k < MENU_MAX_ROWS; k++) b->id[k] = (unsigned char)k;
 
 	if (u->games) {
 		snprintf(b->a, sizeof b->a, "%d", u->game_count);
@@ -554,6 +555,8 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 			                              u->mp4_both, u->no_wifi && !u->online, ids);
 
 			for (k = 0; k < n; k++) b->sound[k] = smm_sound(ids[k]);
+			for (k = 0; k < n; k++) b->id[k] = (unsigned char)ids[k];
+			b->n_ids = n;
 			if (u->smm_choice)
 				for (k = 0; k < n; k++) b->choice[k] = u->smm_choice[ids[k]];
 			for (k = 0; k < n; k++)
@@ -689,9 +692,11 @@ int sys_menu_build(const sys_ui *u, menu_row *out, menu_bufs *b,
 
 			for (k = 0; k < n; k++) {
 				out[k] = full[ids[k]];
+				b->id[k] = (unsigned char)ids[k];
 				b->sound[k] = SM_SOUND[ids[k]];
 				if (u->sm_choice) b->choice[k] = u->sm_choice[ids[k]];
 			}
+			b->n_ids = n;
 			return n;
 		}
 	}

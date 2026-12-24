@@ -2795,14 +2795,14 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	if (a->screen == SCREEN_GAMES) {
 		/* MP4's menu is its own rows - see SM_MP4_ROWS - and which is
 		 * where depends on what its shelf shows, so the enum's row numbers
-		 * below mean nothing on it: sys_menu_mp4_rows says. Sort By goes on
+		 * below mean nothing on it: the build says (menu_bufs's id), and
+		 * the device is not asked again. An adapter that came since the rows
+		 * were drawn put Album Art above Rescan, and A was on another row:
+		 * Rescan's was Album Art's, Quit's Rescan's. Sort By goes on
 		 * to the Sort By below like any shelf's. Album Art is a dead row off
 		 * the network, and the runner does not land on dead rows. */
 		if (is_mp4(&a->sys.systems[a->sys_cursor])) {
-			sm_mp4_row ids[SM_MP4_ROWS];
-			int n = sys_menu_mp4_rows(mp4_rows_kind(), mp4_kinds() > 1,
-			                           !plat_has_wifi() && !net_internet(NULL), ids);
-			sm_mp4_row id = sel >= 0 && sel < n ? ids[sel] : SMM_COUNT;
+			sm_mp4_row id = sel >= 0 && sel < c->bufs.n_ids ? (sm_mp4_row)c->bufs.id[sel] : SMM_COUNT;
 
 			/* Quit, or X from any row (DESIGN.md 11.14): closes the menu,
 			 * and MP4 after it, as the in-game menu's Quit and its X. A is
@@ -2921,22 +2921,10 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 			sel = sel == 0 ? SM_SORT : SM_VIEW;
 		else if (a->view[a->sys_cursor].owner)
 			sel = sel == 1 ? SM_RANDOM : sel == 2 ? SM_SORT : sel == 3 ? SM_VIEW : SM_GAMES;
-		/* And a console's rows lose Box Art on a device with no radio, which
-		 * moves Rescan Folder up one: which row is which comes from the same
-		 * list the build used. */
-		else if (!is_mp4(&a->sys.systems[a->sys_cursor])) {
-			sys_ui dev = { .no_wifi = !plat_has_wifi(), .online = net_internet(NULL),
-			               .dslang = dslang_row_shown(a, a->sys_cursor) ? "" : NULL,
-			               .pace = pacing_row_shown(a, a->sys_cursor) ? "" : NULL,
-			               .sgb = sgb_row_shown(a, a->sys_cursor) ? "" : NULL,
-			               .border = border_row_value(a, a->sys_cursor),
-			               .border_color = border_color_value(a, a->sys_cursor),
-			               .no_strength = !shader_has_strength(a->view[a->sys_cursor].shader) };
-			sm_row ids[SM_ROWS];
-			int n = sys_menu_system_rows(&dev, ids);
-
-			sel = sel >= 0 && sel < n ? (int)ids[sel] : SM_ROWS;
-		}
+		/* And a console's rows are the ones it has (its core's, its
+		 * screen's): which row is which, as the build made them. */
+		else if (!is_mp4(&a->sys.systems[a->sys_cursor]))
+			sel = sel >= 0 && sel < c->bufs.n_ids ? (int)c->bufs.id[sel] : SM_ROWS;
 		/* The core, on a shelf that lists more than one: left, right or A
 		 * steps to the next, saved at once like the display mode. The next
 		 * game launched from here runs on it. */
@@ -3487,6 +3475,8 @@ void zyperos_menu_for(app *a, int screen)
 	st.vcolors = c.bufs.vcol;
 	/* And its choices, so an option row's A opens its list (menu_choose) */
 	st.choices = c.bufs.choice;
+	/* And which row each is, so the cursor stays on its row */
+	st.ids = c.bufs.id;
 
 	if (st.tabs) {
 		sys_ui dev = menu_dev();
@@ -3506,7 +3496,6 @@ void zyperos_menu_for(app *a, int screen)
 		st.start_sel = k < n ? k : 0;
 		c.seen = st.start_sel;
 		st.sel_out = &c.seen;
-		st.ids = c.bufs.id;
 		g_pick.shelf = -1;
 		menu_run(a, &st, sysmenu_build, sysmenu_key, &c);
 		/* where it was closed, for the next time it opens, in the rows as

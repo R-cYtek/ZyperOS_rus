@@ -386,9 +386,11 @@ typedef struct {
 	/* the two accounts' values: Linked as and the name */
 	char ss[96], ra[96];
 	unsigned char sound[MENU_MAX_ROWS];
-	/* Which row each is (pm_row) and how many, for the ZyperOS menu's tabs:
-	 * what a key acts on is what was drawn, not the device asked again. No
-	 * rows (n_ids 0) for a system's menu. */
+	/* Which row each is and how many: a pm_row on the ZyperOS menu's tabs,
+	 * an sm_mp4_row on MP4's shelf, an sm_row on a system's. What a key acts
+	 * on is what was drawn, not the device asked again. A shelf whose rows
+	 * never move (Favorites, Recents, Screenshots, Collections) has its
+	 * places there, and n_ids 0. */
 	unsigned char id[MENU_MAX_ROWS];
 	int n_ids;
 	/* And each row's value color by place (menu_style's vcolors): SM_VCOL_INK
