@@ -5922,12 +5922,16 @@ are decoded off the frame (src/mediatex.h).
 
 **On the card**, the cover is `.media/<name>.png` as before; Use as Cover
 copies the picture in beside it and renames it over, the one there was
-renamed to `.media/.before/<name>.png` first; Put Back swaps the two. Where
-each came from is kept in the library database (src/artsrc.h), and a Box Art
-run records its covers' too. Delete Game takes Before with the game (11.31),
-Storage counts it as the game's art and as unused art once the game is gone
-(11.32). The video is `.media/<name>.mp4`, downloaded beside it and renamed
-over only once it starts as an MP4 does.
+renamed to `.media/.before/<name>.png` first; Put Back swaps the two. A cover
+of the player's own that is Before stays Before when a second source's is
+tried, as no source has it; what goes then is the source's on the shelf. A
+cover that a power cut left between the two (`.png.swap`) is put back as the
+page opens, never written over. Where each came from is kept in the library
+database (src/artsrc.h), and a Box Art run records its covers' too. Delete
+Game takes Before with the game (11.31), Storage counts it as the game's art
+and as unused art once the game is gone (11.32). The video is
+`.media/<name>.mp4`, downloaded beside it and renamed over only once it starts
+as an MP4 does.
 
 Host shots: `--media page|look|video|videoget|fetching|offline|nothing|after|novideo|delete|failed [TILE]`,
 `--media live` (the real sources for the game under the cursor, over the network, then the page; never in a check),
