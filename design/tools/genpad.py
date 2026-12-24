@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""The Player 2 page's controller in pixel art: design/pixel/pad/.
+
+    python3 design/tools/genpad.py            writes every sprite
+    python3 design/tools/genpad.py --check    fails when a file is stale
+
+The pad a friend's phone shows (res/web/play, DESIGN.md 11.43) is drawn on
+cells, as Zyper is (10.1): a d-pad of 48 cells, round buttons of 28, pills
+for SELECT and START, the wells they sit in and the bar's switch. Every part
+is a shape put on the grid here, in the palette's letters
+(design/pixel/palette.txt), with its light from the top left: a cell of
+highlight along its upper and left edges, two of shade along its lower and
+right ones. A held part is the accent, sunk: no highlight, the shade all
+round. The tools add the one cell of outline round a part
+(design/tools/pixelart.py), so it is not in the files.
+
+A set is the same shapes in other colors of the one palette:
+
+    beard   off-white keys in a cap-grey well, as Zyper's beard on his cap
+    ink     ink keys in a grey well, as the handheld's own
+    kraft   kraft keys in an off-white well, a toy of card
+
+The d-pad's held arms are sprites of their own, laid over the d-pad at rest,
+so a diagonal is two of them; nothing is ever a picture turned. Python's
+standard library only.
+"""
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "design/pixel/pad"
+
+# face, highlight, shade, legend; the well and its rim; a pill's face and its words
+SETS = {
+    "beard": dict(face="w", hi="W", shade="g", ink="d", well="d", rim="s", pill="g", pill_hi="w", pill_shade="d", word="s"),
+    "ink":   dict(face="d", hi="g", shade="s", ink="W", well="g", rim="d", pill="d", pill_hi="g", pill_shade="s", word="W"),
+    "kraft": dict(face="b", hi="W", shade="B", ink="s", well="w", rim="g", pill="b", pill_hi="W", pill_shade="B", word="s"),
+}
+HELD = dict(face="l", hi="L", shade="L", ink="s")       # the accent, sunk
+
+DPAD, ARM = 48, 16              # the d-pad's side and an arm's width, in cells
+ROUND = 28                      # B's and A's side
+WELL, ROUND_WELL = 58, 36       # the wells' sides
+PILL_W, PILL_H = 34, 12
+
+# Letters on 5 by 7 cells, drawn at two cells a dot on B and A
+BIG = {
+    "A": [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+    "B": ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
+}
+# And on 3 by 5, for the pills
+SMALL = {
+    "S": ["###", "#..", "###", "..#", "###"], "E": ["###", "#..", "##.", "#..", "###"],
+    "L": ["#..", "#..", "#..", "#..", "###"], "C": ["###", "#..", "#..", "#..", "###"],
+    "T": ["###", ".#.", ".#.", ".#.", ".#."], "A": ["###", "#.#", "###", "#.#", "#.#"],
+    "R": ["##.", "#.#", "##.", "#.#", "#.#"],
+}
+
+
+def grid(w, h):
+    return [["."] * w for _ in range(h)]
+
+
+def text(g):
+    return "\n".join("".join(r) for r in g) + "\n"
+
+
+def lit(g, inside, c):
+    """A shape's cells: the face, a cell of highlight where the light comes
+    from (up and left), two of shade where it does not"""
+    h, w = len(g), len(g[0])
+    for y in range(h):
+        for x in range(w):
+            if not inside(x, y):
+                continue
+            v = c["face"]
+            light = not inside(x - 1, y) or not inside(x, y - 1)
+            dark = not inside(x + 1, y) or not inside(x, y + 1)
+            if light and not dark:
+                v = c["hi"]
+            elif not light and (dark or not inside(x + 2, y) or not inside(x, y + 2)):
+                v = c["shade"]
+            if c is HELD or c.get("sunk"):
+                v = c["shade"] if not all(inside(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) else c["face"]
+            g[y][x] = v
+
+
+def cross(x, y):
+    lo, hi = (DPAD - ARM) // 2, (DPAD + ARM) // 2
+    if not (0 <= x < DPAD and 0 <= y < DPAD) or not (lo <= x < hi or lo <= y < hi):
+        return False
+    # an arm's two outer corners, a cell in, as a pixel artist rounds them
+    ends = {(lo, 0), (hi - 1, 0), (lo, DPAD - 1), (hi - 1, DPAD - 1), (0, lo), (0, hi - 1), (DPAD - 1, lo), (DPAD - 1, hi - 1)}
+    return (x, y) not in ends
+
+
+ARMS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+
+
+def in_arm(name):
+    lo, hi = (DPAD - ARM) // 2, (DPAD + ARM) // 2
+    vx, vy = ARMS[name]
+    def f(x, y):
+        if not cross(x, y):
+            return False
+        if vy < 0: return y < lo
+        if vy > 0: return y >= hi
+        if vx < 0: return x < lo
+        return x >= hi
+    return f
+
+
+def arrow(g, name, ink):
+    """An arm's arrow: six rows of a triangle, its point 5 cells from the arm's end"""
+    vx, vy = ARMS[name]
+    mid = DPAD // 2
+    for i in range(6):
+        for j in range(-i - 1, i + 1):
+            if vy: x, y = mid + j, (5 + i if vy < 0 else DPAD - 6 - i)
+            else: x, y = (5 + i if vx < 0 else DPAD - 6 - i), mid + j
+            g[y][x] = ink
+
+
+def dpad(c):
+    g = grid(DPAD, DPAD)
+    lit(g, cross, c)
+    for name in ARMS:
+        arrow(g, name, c["ink"])
+    # the hub's dimple: a ring of shade, lit from the other side as a hollow is
+    mid = DPAD / 2 - 0.5
+    for y in range(DPAD):
+        for x in range(DPAD):
+            d = math.hypot(x - mid, y - mid)
+            if 3.2 <= d < 4.4:
+                g[y][x] = c["shade"] if x + y < DPAD - 1 else c["hi"]
+    return g
+
+
+def arm(name):
+    g = grid(DPAD, DPAD)
+    lit(g, in_arm(name), HELD)
+    arrow(g, name, HELD["ink"])
+    return g
+
+
+def disk(side):
+    mid, r = side / 2 - 0.5, side / 2 + 0.1
+    return lambda x, y: 0 <= x < side and 0 <= y < side and math.hypot(x - mid, y - mid) <= r
+
+
+def letter(g, rows, x0, y0, ink, dot=1):
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch == "#":
+                for dy in range(dot):
+                    for dx in range(dot):
+                        g[y0 + j * dot + dy][x0 + i * dot + dx] = ink
+
+
+def round_key(c, ch, held=False):
+    g = grid(ROUND, ROUND)
+    k = HELD if held else c
+    lit(g, disk(ROUND), k)
+    if not held:
+        # a glint, where a real key catches the light
+        for x, y in ((8, 5), (9, 5), (7, 6), (8, 6), (6, 7), (7, 7), (6, 8)):
+            g[y][x] = c["hi"]
+    letter(g, BIG[ch], (ROUND - 10) // 2, (ROUND - 14) // 2 + (1 if held else 0), k["ink"], 2)
+    return g
+
+
+def pill(c, word, held=False):
+    r = PILL_H / 2
+    def inside(x, y):
+        if not (0 <= x < PILL_W and 0 <= y < PILL_H):
+            return False
+        cx = min(max(x, r - 0.5), PILL_W - r - 0.5)
+        return math.hypot(x - cx, y - (r - 0.5)) <= r + 0.1
+    g = grid(PILL_W, PILL_H)
+    k = HELD if held else dict(face=c["pill"], hi=c["pill_hi"], shade=c["pill_shade"])
+    lit(g, inside, k)
+    wide = len(word) * 4 - 1
+    x = (PILL_W - wide) // 2
+    for ch in word:
+        letter(g, SMALL[ch], x, (PILL_H - 5) // 2 + (1 if held else 0), HELD["ink"] if held else c["word"])
+        x += 4
+    return g
+
+
+def well(c, side):
+    g = grid(side, side)
+    lit(g, disk(side), dict(face=c["well"], hi=c["rim"], shade=c["well"], sunk=False))
+    # a hollow is lit the other way: its upper left edge in the rim's shade only
+    return g
+
+
+def glow(name):
+    """The light of a held direction in the d-pad's well: the well's cells
+    outside the cross, a sixth of the circle toward it, every second cell"""
+    vx, vy = name
+    g = grid(WELL, WELL)
+    inside, mid, off = disk(WELL), WELL / 2 - 0.5, (WELL - DPAD) // 2
+    want = math.atan2(vy, vx)
+    for y in range(WELL):
+        for x in range(WELL):
+            if not inside(x, y) or cross(x - off, y - off):
+                continue
+            d = math.hypot(x - mid, y - mid)
+            a = abs((math.atan2(y - mid, x - mid) - want + math.pi) % (2 * math.pi) - math.pi)
+            if a <= math.radians(32) and d > 6:
+                g[y][x] = "l" if d > WELL / 2 - 3 else ("L" if (x + y) % 2 == 0 else ".")
+    return g
+
+
+def switch(on):
+    w, h = 22, 12
+    r = h / 2
+    def track(x, y):
+        if not (0 <= x < w and 0 <= y < h):
+            return False
+        cx = min(max(x, r - 0.5), w - r - 0.5)
+        return math.hypot(x - cx, y - (r - 0.5)) <= r + 0.1
+    g = grid(w, h)
+    lit(g, track, dict(face="l", hi="L", shade="L", sunk=True) if on else dict(face="g", hi="d", shade="d", sunk=True))
+    kx = w - h + 1 if on else 1
+    knob = disk(h - 2)
+    k = grid(h - 2, h - 2)
+    lit(k, knob, dict(face="w", hi="W", shade="g"))
+    for y in range(h - 2):
+        for x in range(h - 2):
+            if k[y][x] != ".":
+                g[y + 1][x + kx] = k[y][x]
+    return g
+
+
+def dot(on):
+    g = grid(6, 6)
+    lit(g, disk(6), dict(face="l", hi="W", shade="L") if on else dict(face="g", hi="w", shade="d"))
+    return g
+
+
+DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0),
+        "up-left": (-1, -1), "up-right": (1, -1), "down-left": (-1, 1), "down-right": (1, 1)}
+
+
+def files():
+    out = {}
+    for name in ARMS:
+        out[f"arm-{name}"] = arm(name)
+    for name, v in DIRS.items():
+        out[f"glow-{name}"] = glow(v)
+    out["a-held"], out["b-held"] = round_key(SETS["beard"], "A", True), round_key(SETS["beard"], "B", True)
+    out["select-held"], out["start-held"] = pill(SETS["beard"], "SELECT", True), pill(SETS["beard"], "START", True)
+    out["switch-off"], out["switch-on"], out["dot-off"], out["dot-on"] = switch(False), switch(True), dot(False), dot(True)
+    for s, c in SETS.items():
+        out[f"{s}-dpad"] = dpad(c)
+        out[f"{s}-a"], out[f"{s}-b"] = round_key(c, "A"), round_key(c, "B")
+        out[f"{s}-select"], out[f"{s}-start"] = pill(c, "SELECT"), pill(c, "START")
+        out[f"{s}-well"], out[f"{s}-well-round"] = well(c, WELL), well(c, ROUND_WELL)
+    return {k: text(v) for k, v in out.items()}
+
+
+def main():
+    check = "--check" in sys.argv
+    stale = []
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, body in files().items():
+        p = OUT / f"{name}.txt"
+        if check:
+            if not p.is_file() or p.read_text() != body:
+                stale.append(p.name)
+        else:
+            p.write_text(body)
+    if check and stale:
+        sys.exit("genpad: stale: " + ", ".join(stale) + " (run design/tools/genpad.py)")
+    print(f"genpad: {len(files())} sprites in design/pixel/pad" + (" are current" if check else ""))
+
+
+if __name__ == "__main__":
+    main()
