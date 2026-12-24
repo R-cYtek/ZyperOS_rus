@@ -70,7 +70,7 @@ describe("a zone's days", () => {
 });
 
 describe("the Control Room", () => {
-  const cell = (html, name) => { const x = html.split(`<span class="k">${name}</span><b>`)[1].split("</div>")[0]; return [Number(x.split("</b>")[0]), [...x.matchAll(/height:(\d+)%/g)].map(m => Number(m[1]))]; };
+  const cell = (html, name) => { const x = html.split(`<span class="k">${name}</span><div class="nrow"><span class="n"><b>`)[1].split("</div>")[0]; return [Number(x.split("</b>")[0]), [...x.matchAll(/height:(\d+)%/g)].map(m => Number(m[1]))]; };
   // Posts and merges at 20:00 and 23:10 of the 22nd in Brasília, and one at 12:00 of the 21st
   async function days() {
     const [c, me] = await signedIn("tarik", { github: "tarikbc", maint: true });

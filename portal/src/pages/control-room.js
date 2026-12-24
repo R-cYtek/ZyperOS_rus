@@ -275,8 +275,8 @@ function strip(room) {
 <div class="${`cell state ${h ? "bad" : room.warned ? "warn" : "ok"}`}"><i class="lamp"></i><div><b>${h ? tr("The line is held at {station}", { station: tr(NAME[h.id]) }) : room.warned ? tr("The line runs, with warnings") : tr("The line runs")}</b>
 <span>${h ? sayOf(h, room) : room.warned ? tr("A lamp is amber. No station holds the line.") : tr("Every station is inside its limits.")}</span></div></div>
 <div class="cell relc"><span class="k">${tr("Next release")}</span>${room.version ? html`<div class="relrow"><b>${room.version}</b><span>${tr("{a} of {b} items merged", { a: room.top.done, b: rel.length })}</span></div>${relCells(room)}` : html`<div class="relrow"><span>${tr(OFF.release)}</span></div>`}</div>
-<div class="cell ro"><span class="k">${tr("In today")}</span><b>${posts.at(-1).n}</b><span class="u">${tr("posts", { n: posts.at(-1).n })}</span>${cols(posts)}</div>
-<div class="cell ro"><span class="k">${tr("Out today")}</span>${merges ? html`<b>${merges.at(-1).n}</b><span class="u">${tr("merges", { n: merges.at(-1).n })}</span>${cols(merges)}` : html`<b>–</b><span class="u">${tr(NONE)}</span>`}</div></section>`;
+<div class="cell ro"><span class="k">${tr("In today")}</span><div class="nrow"><span class="n"><b>${posts.at(-1).n}</b><span class="u">${tr("posts", { n: posts.at(-1).n })}</span></span>${cols(posts)}</div></div>
+<div class="cell ro"><span class="k">${tr("Out today")}</span>${merges ? html`<div class="nrow"><span class="n"><b>${merges.at(-1).n}</b><span class="u">${tr("merges", { n: merges.at(-1).n })}</span></span>${cols(merges)}</div>` : html`<div class="nrow"><span class="n"><b>–</b><span class="u">${tr(NONE)}</span></span></div>`}</div></section>`;
 }
 // A job's session, short, with the whole id on its title, and the priority lane's mark
 // Its title when the machine's sessions say it
