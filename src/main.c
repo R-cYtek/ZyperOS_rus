@@ -14,6 +14,7 @@
 #include "hwreport.h"
 #include "crashrec.h"   /* the launcher's own crash, in the log and crashlog's report */
 #include "lastboot.h"
+#include "latework.h"
 #include "atomic.h"
 #include "autozone.h"
 #include "coreopts.h"   /* coreopts_migrate: 1.0.6's defaults at run time */
@@ -281,6 +282,53 @@ unsigned t_boot0;
 static void t_mark(const char *what)
 {
 	fprintf(stderr, "boot: %-14s %5u ms\n", what, plat_now_ms() - t_boot0);
+}
+
+/* Work that can wait (src/latework.h): the one beat for it. The main thread
+ * moves it, at the first frame and in each pass of a game's loop; any thread
+ * asks. `since` is put before `drawn` and read after it, so nobody sees the
+ * first frame with the time before it. */
+static latework g_late;
+static latework late_get(void)
+{
+	latework l;
+
+	l.drawn = __atomic_load_n(&g_late.drawn, __ATOMIC_SEQ_CST);
+	l.since = __atomic_load_n(&g_late.since, __ATOMIC_SEQ_CST);
+	return l;
+}
+static void late_put(const latework *l)
+{
+	__atomic_store_n(&g_late.since, l->since, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&g_late.drawn, l->drawn, __ATOMIC_SEQ_CST);
+}
+static void late_work_first_frame(void)
+{
+	latework l = late_get();
+
+	latework_first_frame(&l, plat_now_ms());
+	late_put(&l);
+}
+static void late_work_game(void)
+{
+	latework l = late_get();
+
+	latework_game(&l, plat_now_ms());
+	late_put(&l);
+}
+bool late_work_may(void)
+{
+	latework l = late_get();
+
+	return latework_may(&l, plat_now_ms());
+}
+bool late_work_start_over(void)
+{
+	latework l = late_get();
+
+	l.over = g_late.over;
+	g_late.over = latework_start_over(&l, plat_now_ms());
+	return g_late.over;
 }
 
 /* The start's RCU grace periods, expedited (the kernel's rcu_expedited, its
@@ -3466,6 +3514,8 @@ static void on_game_tick(void)
 {
 	char msg[96];
 
+	/* Nothing that can wait runs behind a game (src/latework.h) */
+	late_work_game();
 	/* Developer Mode's SSH, which a game does not end (see dev_ssh_tick) */
 	dev_ssh_tick();
 	/* Night Mode's hour behind the game: Diatom loads its table, and this
@@ -9964,6 +10014,7 @@ int main(int argc, char *argv[])
 				 * all, and this does nothing. */
 				if (!last_render) {
 					t_mark("first frame");
+					late_work_first_frame();
 					if (!shot_path) start_rcu(false);
 					premap_home_say(&a);
 					start_reached_home();
