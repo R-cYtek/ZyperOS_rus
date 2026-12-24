@@ -752,7 +752,7 @@ ko = 파일 보내는 중
 
 [xfer.tile_keep_going]
 note = The question on B, a tile, two lines: hide the screen and let the files keep moving behind the shelf. tight: 248 units.
-en = Keep\ngoing
+en = Keep\nGoing
 zh-Hans = 继续\n传输
 es = Seguir\ntransfiriendo
 pt-BR = Continuar\ntransferindo
@@ -778,7 +778,7 @@ ko = 게임 목록으로 돌아가도 전송합니다.
 
 [xfer.tile_stop_after]
 note = A tile, two lines: stop File Transfer once the file on its way is in. tight.
-en = Stop after\nthis file
+en = Stop After\nThis File
 zh-Hans = 传完此文件\n后停止
 es = Parar tras\neste archivo
 pt-BR = Parar após\neste arquivo
@@ -804,7 +804,7 @@ ko = 이 파일 전송이 끝나면 닫습니다.
 
 [xfer.tile_cancel_now]
 note = A tile, two lines: stop at once. tight.
-en = Cancel\nnow
+en = Cancel\nNow
 zh-Hans = 立即\n取消
 es = Cancelar\nahora
 pt-BR = Cancelar\nagora
@@ -843,7 +843,7 @@ ko = 파일
 
 [xfer.tile_not_now]
 note = The question when a game is started while files move, a tile, two lines: no game now, back to the shelf. tight.
-en = Not\nnow
+en = Not\nNow
 zh-Hans = 暂不\n开始
 es = Ahora\nno
 pt-BR = Agora\nnão
@@ -869,7 +869,7 @@ ko = 게임 목록으로 돌아가며 전송은 계속됩니다.
 
 [xfer.tile_play_after]
 note = A tile, two lines: start the game once the file on its way is in. tight.
-en = Play after\nthis file
+en = Play After\nThis File
 zh-Hans = 传完此文件\n后开始
 es = Jugar tras\neste archivo
 pt-BR = Jogar após\neste arquivo
@@ -895,7 +895,7 @@ ko = 이 파일 전송이 끝나면 게임을 시작합니다.
 
 [xfer.tile_cancel_play]
 note = A tile, two lines: stop at once and start the game. tight.
-en = Cancel\nand play
+en = Cancel\nand Play
 zh-Hans = 取消\n并开始
 es = Cancelar\ny jugar
 pt-BR = Cancelar\ne jogar

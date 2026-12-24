@@ -2112,7 +2112,7 @@ ko = Board로 로그 보내는 중…
 
 [web.report.sent]
 note = Once the Board has them: its form is open in another tab, with them; the handheld removed its copy
-en = The Board has them. Its form is open in a new tab: say what happened there.
+en = The logs are sent. The report form is open in a new tab: say what happened there.
 zh-Hans = Board 已收到日志。表单已在新标签页中打开：请在那里说明发生了什么。
 es = El Board ya los tiene. Su formulario está abierto en una pestaña nueva: cuenta ahí qué pasó.
 pt-BR = O Board recebeu. O formulário está aberto em uma nova aba: conte lá o que aconteceu.
@@ -2138,7 +2138,7 @@ ko = 양식 열기
 
 [web.report.offline]
 note = When this computer could not reach the Board (no internet, or the Board did not answer)
-en = This computer could not reach the Board. Download the logs and add them to your report on the Board.
+en = This computer could not reach the ZyperOS Board. Download the logs and add them to your report there.
 zh-Hans = 这台电脑无法连接 Board。请下载日志，并在 Board 上把它添加到你的报告中。
 es = Esta computadora no pudo llegar al Board. Descarga los registros y agrégalos a tu reporte en el Board.
 pt-BR = Este computador não conseguiu acessar o Board. Baixe os logs e adicione ao seu relato no Board.
@@ -2151,7 +2151,7 @@ ko = 이 컴퓨터가 Board에 연결하지 못했어요. 로그를 다운로드
 
 [web.report.refused]
 note = When the Board answered but did not take them (anything but its limit)
-en = The Board did not take the logs. Download them and add them to your report on the Board.
+en = The logs were not taken. Download them and add them to your report on the ZyperOS Board.
 zh-Hans = Board 没有接收日志。请下载日志，并在 Board 上把它添加到你的报告中。
 es = El Board no aceptó los registros. Descárgalos y agrégalos a tu reporte en el Board.
 pt-BR = O Board não aceitou os logs. Baixe e adicione ao seu relato no Board.

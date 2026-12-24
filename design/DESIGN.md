@@ -6077,7 +6077,7 @@ name), the label **text-dim** and the value **text-soft** in **meta**; at
 them; and B's hint at the foot (720) as Flash Drive's: "close", "keep going
 or stop" while files move, "hide" while it closes after the file on its
 way. Either line slides where it is too long. The In / out row is gone: the
-tiles say it. Play after this file's wait (11.23) is the same page, its
+tiles say it. Play After This File's wait (11.23) is the same page, its
 heading the screen's name and "Finishing Tobu Tobu Girl.gb..." where the
 news is, B "back to the shelf". On the hotspot the code goes and the heading
 is the network and its password over the PIN, for another phone to join;
@@ -7942,10 +7942,10 @@ File Transfer 2 lab)*:
   "B: Close".
 - **B while files move** asks, in three tiles as Computer Connected (11.18),
   heading **Files are still moving**, "Receiving Tobu Tobu Girl.gb" under the
-  rule: **Keep going** (two arrows: the screen goes and the files keep moving
-  behind the shelf), **Stop after this file** (a page with a tick: nothing
+  rule: **Keep Going** (two arrows: the screen goes and the files keep moving
+  behind the shelf), **Stop After This File** (a page with a tick: nothing
   new starts, the browser is told, and File Transfer closes once the file on
-  its way is in) and **Cancel now** (a ring crossed: closed at once; the file
+  its way is in) and **Cancel Now** (a ring crossed: closed at once; the file
   that was half written is a `.part` file, deleted with its connection, and
   never shows on the shelf as a broken game). Under the tiles, what the
   focused one does; button hints (11.4) "< > Move   A Choose   B Keep Going".
@@ -7966,14 +7966,14 @@ File Transfer 2 lab)*:
   for the page to go on from (`GET /api/upload`, `src/hare.c`), the Now row
   says "paused: NAME" and the Download tile keeps its bar where the file
   stopped. For the 10 minutes the page waits for the handheld it counts as a
-  file still moving (B asks, Auto Off waits); Cancel now drops it, and a part
+  file still moving (B asks, Auto Off waits); Cancel Now drops it, and a part
   nobody goes on with goes after 30 minutes. The page says **Waiting for the
   handheld** with what is kept and **Stop sending**, then "Connection back.
   Going on from 58%.", or after 10 minutes with no answer **Try again**.
-- **A game** while files move asks first, in the same tiles: **Not now**
-  (back to the shelf), **Play after this file** (a wait on the news's page,
+- **A game** while files move asks first, in the same tiles: **Not Now**
+  (back to the shelf), **Play After This File** (a wait on the news's page,
   11.35, "Finishing Tobu Tobu Girl.gb...", then the game) or **Cancel and
-  play**. With nothing
+  Play**. With nothing
   moving, File Transfer closes for the game and a one-line message says so
   (11.8): "File Transfer closed for the game." A game takes the loop that
   moves the files, and a port restarts the launcher, so the two never run
