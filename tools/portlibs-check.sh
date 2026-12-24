@@ -896,6 +896,35 @@ done
 # of them in /usr/lib32 passes and counts them; one gone fails and names
 # it; a root without the loader is not asked for them
 cp -R "$D/full" "$D/armhf"
+# bash with the system's readline, as on 1.1.2: a port's older libreadline.so.8
+# took its place and stopped every bash script the port ran
+rm -rf "$D/bash"
+cp -R "$D/full" "$D/bash"
+for d in usr/bin bin usr/sbin sbin; do rm -f "$D/bash/$d/bash"; done
+for v in libreadline.so.8 libncurses.so.6; do
+	printf '\177ELF\000%s\000libc.so.6\000' "$v" > "$D/bash/bin/bash"
+	chmod 755 "$D/bash/bin/bash"
+	out=$(sh "$LIBS" "$D/bash" 2>&1)
+	s=$?
+	if [ "$v" = libncurses.so.6 ]; then
+		if [ "$s" -eq 0 ]; then
+			ok "bash with its own readline inside: passes"
+		else
+			fail "bash with its own readline inside: $out"
+		fi
+	elif [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c '^ports-libs')" -eq 1 ] &&
+		printf '%s\n' "$out" | grep -q '/bin/bash loads libreadline.so'; then
+		ok "bash that loads the system's libreadline.so.8, as on 1.1.2: fails and says so"
+	else
+		fail "bash that loads the system's libreadline.so.8: exit $s, $out"
+	fi
+done
+if grep -q -- '--without-installed-readline' "$P/package/bash/bash.mk" 2>/dev/null; then
+	ok "bash is built with the readline in its own source"
+else
+	fail "$P/package/bash/bash.mk does not build bash with its own readline"
+fi
+
 mkdir -p "$D/armhf/lib" "$D/armhf/usr/lib32/gbm" "$D/armhf/usr/lib32/ladspa"
 : > "$D/armhf/lib/ld-linux-armhf.so.3"
 grep -v '^[[:space:]]*#' "$L32" | awk 'NF { print $1 }' > "$D/names32"

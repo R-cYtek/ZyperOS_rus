@@ -33,6 +33,7 @@
 # ("No module named '_bz2'", 1.1.1). ZyperOS's make check-portlibs runs this
 # over roots of its own making.
 #
+# And bash must not load libreadline from the system: ports carry older ones.
 # A root with fontconfig must have its settings (/etc/fonts/fonts.conf) and a
 # font in /usr/share/fonts, or a program that draws with a system font, as
 # Java does, finds none.
@@ -122,6 +123,16 @@ if [ "$c" -eq 0 ]; then
 	echo "ports-libs: $CMDS lists no command" >&2
 	exit 2
 fi
+# bash takes no readline from outside: a port's older one, first in its
+# LD_LIBRARY_PATH, stopped every bash script the port ran
+# (buildroot/package/bash/bash.mk)
+for f in "$TARGET/bin/bash" "$TARGET/usr/bin/bash"; do
+	if [ -f "$f" ] && LC_ALL=C grep -q 'libreadline\.so' "$f"; then
+		echo "ports-libs: ${f#"$TARGET"} loads libreadline.so, and a port's own older one would stop it (buildroot/package/bash)" >&2
+		missing=$((missing + 1))
+		break
+	fi
+done
 
 m=0
 while read -r mod pkg opt who; do
