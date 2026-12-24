@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "launch_screen.h"
+#include "meshd.h"
 #include "sync_screen.h"
 #include "syncd.h"
 #include "loadstate.h"
@@ -1634,8 +1635,10 @@ static void launch_on(app *a)
 		 * the in-game menu, which is drawn HERE now, over the frame the
 		 * emulator hands us on the way into its pause. */
 		aout_before_launch();
-		/* Sync's engine stopped for the game: no CPU at all while it runs */
+		/* Sync's engine and Private Network's stopped for the game: no CPU at
+		 * all while it runs */
 		syncd_game_begin();
+		meshd_game_begin();
 		/* Beside the RUN they go with, so what is on now is what is sent */
 		game_hand_over(a, s, romfile, sv_game(v, v->cursor), save, saves_dir, gba_use,
 		               want_menu || link_open, cheats_without);
@@ -1924,6 +1927,7 @@ static void launch_on(app *a)
 	/* Sync's engine goes on, and the game's folders are scanned at once: its
 	 * save leaves as it ends (src/syncd.h) */
 	syncd_game_end(game_folder(s, sv_game(v, v->cursor)));
+	meshd_game_end();
 	/* The zipped DS games DSperate unpacked beside this one, kept under its
 	 * own frontend's cap, this game's copy kept (src/dscache.h) */
 	if (!strcmp(s->tag, "NDS") && !strcmp(s->core, "dsperate")) {

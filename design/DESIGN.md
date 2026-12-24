@@ -582,6 +582,9 @@ its own says why beside it.
 | **scale-knob** | 32 | the value's knob, across |
 | **scale-mark** | 8 | a mark under the track at an end or a half |
 | **scale-zero** | 12 | zero's mark, through the track and this much past it |
+| **mesh-tile-w** | 208 | a device's tile: four and their gaps between a page's two edges, or the more a wider page gives |
+| **mesh-tile-h** | 296 | its height |
+| **mesh-art-h** | 176 | its picture's part of it, from its top |
 | **scale-min-w** | 192 | the least a bar is, so the words beside it stay at most about 313 units |
 | **tile-w** | 272 | a tile, three in a row |
 | **tile-w-wide** | 408 | a tile, two in a row or the grid's |
@@ -2942,6 +2945,16 @@ it has priority for direct volume or brightness feedback.
   driver cannot say. On but not connected (no network, or one joined with no
   address yet), the whole fan in **text-dim**, crossed by a 5-unit slash cut
   4 units out of it. Off, or no radio (a Pixel 2 with no adapter): no mark.
+- **Private Network**, 30 wide, directly left of the fan and right of the
+  headphones, while it is on (11.88): three devices, discs of radius 4.75,
+  each joined to both others by a 3-unit line. In **text-soft** connected; in
+  **track**, as the fan's unlit arcs, while it connects and while it waits
+  for the battery or to cool down; in **warning** when it could not connect,
+  the sign-in ended or the Wi-Fi has its addresses, as Sync's arrows after a
+  cut. None when it is off or signed out, with no network (the fan says it)
+  and in a game, which stops it. The same mark for every service. Host shot:
+  `--status mesh=on`, `mesh=wait` or `mesh=lost`. *(My pick of three,
+  2026-12-23, over a key and a shield; left of the fan.)*
 - **Online through a phone**, 38 wide, right of the fan, on the Pixel 2
   while the route out to the internet with the lowest metric is a phone's
   USB tethering (11.36; `net_via_phone`, phonelink_way_out's own reading of
@@ -2954,7 +2967,7 @@ it has priority for direct volume or brightness feedback.
   tethering lab, 2026-11-30, for #481: an icon next to the battery.)*
 - **Bluetooth**, 20 wide: the rune, a 4-unit stroke in **text-soft**, on the
   Brick while a headset is connected.
-- **Headphones**, 30 wide, between the rune and the fan, while a cable is in
+- **Headphones**, 30 wide, after the rune, while a cable is in
   the jack (the codec's SW_HEADPHONE_INSERT): a headband of radius 11.25, a
   4-unit stroke as the rune's, its ends inside two cups 7.5 by 12.5, in
   **text-soft** (2026-11-09). Audio Channels' Auto plays stereo there.
@@ -7766,6 +7779,101 @@ a glide still shows stays until it ends. Held, the steps can outrun the
 decoding; then the covers in sight come first. Before a game starts the grid
 lets go of all but the rows in sight, so the game has that memory; the rows
 ahead are asked for again when the grid is back. The row keeps eight.
+
+### 11.88 Private Network
+
+*(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
+handheld joins the private network the player already has, so their computer,
+phone and server reach it from any Wi-Fi, and it reaches them. NordVPN's
+Meshnet is the first service; each is one line of `src/meshsvc.c`, and an
+image without a service's program shows nothing of it. The engine is
+`src/meshd.c`, the pages `src/mesh_screen.c`, the pictures
+`src/meshart.c`.
+
+**Where.** MENU > Connections > Private Network, right under Sync. Its value
+is the state: Sign in, Off, Needs Wi-Fi, Needs another Wi-Fi, Battery low,
+Cooling down, Connecting..., Connected, Sign in again, Could not connect. The
+top bar has its mark beside the Wi-Fi's (11.12).
+Until the player signs in nothing runs and nothing is on the card.
+
+**The pages** are whole pages (11.19's frame), never a list of settings. All
+of a page stands between two edges, the left one Zyper's own and the right one
+as far in: the code, the picture and the tiles begin where he does. Only a
+sentence under a picture, and the keys, are in the middle.
+
+- **Reach This Handheld From Anywhere**, signed out: the picture, a laptop,
+  this handheld, a phone and a server in pixels with the two ways between
+  them moving, and whose account it uses. A signs in. After the service
+  refused a token, or the player took this handheld off the network on
+  another device, the line under the picture says so, in **warning**.
+- **Connect to Wi-Fi First**, the same picture with the ways still and
+  **track**: A opens Wi-Fi, and the sign-in goes on from there.
+- **Sign In to Meshnet**: a QR code from the left edge, and beside it three
+  steps, the first at its top and the last at its foot with the same air
+  between each two, a step's number level with its first line. Under the code,
+  from the same edge, the page's address and its PIN for a computer. Y types the token
+  here. The code's own link carries the PIN, so a phone that scans it types
+  nothing, and a key that hides the token on its way (`src/meshseal.h`); once
+  that page has opened, and before it sends the PIN, no token that comes
+  without the key is taken. A token the service refused brings this page back, that in
+  **warning** in the place of "Waiting for your phone", and the phone's page
+  takes another. Zyper does not smile while a page says what went wrong.
+- **Joining Your Network**, B stops it, and what it waits for (Needs Wi-Fi,
+  Battery low, Cooling down) is under the picture in **warning**, the ways still; then **Your Handheld Is on Your
+  Network**, with its name there, and that another device may list it only
+  after its own app is opened.
+- **Meshnet**, the network's devices as tiles, this one first: its picture by
+  the system it runs (a phone, a laptop, a server), its name, and Online,
+  when it was last connected here, or Not seen. One away is drawn at 40%.
+  The **accent** glides from tile to tile in quick; the address of the one in
+  focus is under them, with its place among them when they are more than the
+  page shows. A and X open its details (11.4), and this handheld's have
+  Turn Off or On, which keeps the sign-in, and Sign Out (asked, 11.3).
+- The service is asked only for what the player does: a sign-in, a sign-out,
+  this page opened, the network turned on. Nothing asks on a clock, at a start
+  or at another Wi-Fi; the last list and the key are all the network needs. A
+  sign-in with no answer is tried four times more, over 15 minutes.
+- Once the token has ended, the devices known by then still connect: the page
+  says to sign in again to see new ones, and Sign In is a row of this
+  handheld's details, in Turn Off's place.
+- **Could Not Connect** says why, with Try Again; X is More, with Sign Out.
+
+The names are **game-title**, all of them one size: where the longest is wider
+than a tile they are **support**'s together, and past that it is cut and whole
+on the line under the tiles. The words under a name are **support**. Fewer
+devices than the page has room for stand in its middle, over their line. A
+sentence wider than the page takes two lines.
+
+**The phone's page** (`res/web/mesh.html`, served by src/hare.c only while the
+code is on the screen, and then nothing of the card with it) is File
+Transfer's (11.15) to the part: its tokens, its PIN screen with Zyper's
+manners, and a **panel** with the update's three numbered steps (Nord's own
+page behind a quiet button, where the token is on it, and that it can be made
+for 30 days or with no end), a dialog's field, and one **accent** button,
+Join. What is no token, or one Nord refuses, is said under it in **warning**
+while Zyper cocks his head; once the handheld has joined the page says so and
+he hops. A page whose address was typed has no key, and says over the field
+that it is not encrypted. The token is not kept there, said back or logged, and Auto Off waits
+ten minutes for the player to make one (11.38).
+
+**Never in a game.** The program is stopped before a game starts and goes on
+after it, as it waits on a low battery, a hot handheld and no network. A
+Wi-Fi whose own addresses are the private network's own ends it: it would
+take the way to the router.
+
+**What it opens.** Only what the player opened is reached through it: File
+Transfer while its page is up (its way in, 11.35, then has "From away" and
+this handheld's address there in the place of zyperos.local), SSH when it is on, Sync's paired devices.
+Nothing is sent through it that was not going to one of its devices, so a
+download, an achievement and the clock go out as before.
+
+**Never said.** No token, name or address of the network goes into a log, and
+a log pack masks them (`src/logpack.h`).
+
+**Checks.** `make check-mesh-page` (the phone's page in Chrome, in every
+language, light and dark), `check-hare` (its routes), `make check-mesh` (the lines, the rules, the engine with a stand-in
+for the program, the images' parts), `check-menus` (the row), and
+`check-i18n-shots` (every page and every value, `--mesh KIND`).
 
 ## 12. Copy
 
