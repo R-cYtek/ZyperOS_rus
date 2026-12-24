@@ -32,9 +32,10 @@
 /* Zyper from the side, a strip of frames with a pixel for a cell (design/tools/genzyperside.py),
    --k pixels a cell */
 .zyper-side { --k: 3; display: block; flex: none; --w: 39px; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); background: var(--strip) 0 0 / calc(var(--w) * var(--n) * var(--k)) 100% no-repeat; image-rendering: pixelated; animation: zyper-side var(--t) steps(var(--n)) infinite; }
-/* Walking on the row of tips: a frame for each cell the row goes by under his
-   paws (tip.js) */
+/* Walking and running on the row of tips: a frame for each cell the row goes by
+   under his paws (tip.js) */
 .zyper-side.walks { --strip: url(/pixel/zyper-side/walk.png); --n: 12; --w: 38px; --h: 27px; }
+.zyper-side.runs { --strip: url(/pixel/zyper-side/run.png); --n: 26; --w: 40px; --h: 29px; }
 .zyper-side.stands { --strip: url(/pixel/zyper-side/stand.png); --n: 8; --h: 28px; --t: 720ms; }
 .zyper-side.flies { --strip: url(/pixel/zyper-side/fly.png); --n: 6; --h: 34px; --t: 480ms; }
 @keyframes zyper-side { to { background-position-x: calc(-1 * var(--w) * var(--n) * var(--k)); } }
@@ -101,10 +102,12 @@
 .tip-belt.pulled { cursor: grabbing; -webkit-user-select: none; user-select: none; }
 .tip-belt > div { display: flex; width: max-content; will-change: transform; }
 /* His paws on the cards' edge: the row's margin and padding, less the edge. His
-   strip moves inside him, by tip.js as he walks. Standing, he is a cell wider at
-   the back, and turns round the same middle */
+   strip moves inside him, by tip.js as he goes. Standing and running, he is a
+   cell wider at the back, running at the front too, and turns round the same
+   middle */
 .tip-wall-head .zyper-side { align-self: flex-end; margin-bottom: -28px; overflow: hidden; background: none; animation: none; }
-.tip-wall-head .stands { margin-left: calc(-1px * var(--k)); transform-origin: calc(20px * var(--k)) 0; }
+.tip-wall-head .stands, .tip-wall-head .runs { margin-left: calc(-1px * var(--k)); transform-origin: calc(20px * var(--k)) 0; }
+.tip-wall-head .runs { margin-right: calc(-1px * var(--k)); }
 .tip-wall-head .zyper-side > i { display: block; width: calc(var(--w) * var(--n) * var(--k)); height: 100%; background: var(--strip) 0 0 / 100% 100% no-repeat; will-change: transform; }
 .tip-wall-head .stands > i { animation: zyper-stands var(--t) steps(var(--n)) infinite; }
 @keyframes zyper-stands { from { transform: none; } to { transform: translateX(-100%); } }

@@ -149,39 +149,52 @@
     const zyper = wall.querySelector('.tip-wall-head .zyper-side'), strip = add(zyper, 'i');
     const hold = wall.querySelector('.tip-hold');
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    new Image().src = '/pixel/zyper-side/stand.png'; // there before he first stands
-    const OWN = 48;    // px a second, the belt by itself
-    const STEPS = 12;  // cells of ground, and frames, in one whole step of his
-    const TOP = 96;    // cells a second, the fastest his legs go
+    const OWN = 48; // px a second, the belt by itself
+    // How he goes, slow to fast: his strip (tip.css) and its frames, one for
+    // each cell of ground in a whole step, and the cells a second where he
+    // changes up from it, and down to the one before. The last is his run when
+    // the belt is too fast for any legs: two frames of it, stretched and
+    // gathered, where no paw is seen to slide
+    const GAITS = [['stands', 8, 2], ['walks', 12, 60, 1], ['runs', 26, 208, 44], ['runs', 26, Infinity, 170]];
+    const TOP = 8;  // steps a second, the fastest his legs go
+    for (const name of ['stand', 'run']) new Image().src = `/pixel/zyper-side/${name}.png`; // there before he needs them
     let turn = 0, at = 0, cell = 3;     // one row's width, where the belt is in it, px in a cell
     let speed = OWN, pace = OWN;        // px a second: let go, and as it really moves
     let pull = 0, push = 0, soft = .08; // px still to go from a wheel or a key, how fast, over how long
     let grip = null, over = false, keyed = false, held = false;
-    let way = 1, since = 0, step = 0, shown = -1; // he walks right (1), left (-1) or stands (0)
+    let way = 1, since = 0, step = 0, shown = -1; // his place in GAITS, less than 0 to the left
     let going = 0, last = 0, seen = false;
 
     // How much of the way to go in dt seconds, to get there softly in about t
     const near = (dt, t) => 1 - Math.exp(-dt / t);
     const draw = () => { track.style.transform = `translate3d(${-at}px, 0, 0)`; };
     const face = to => {
-      if (!way) step = 3; // the frame most like him standing
+      const [was, frames] = GAITS[Math.abs(way)], [name, next] = GAITS[Math.abs(to)];
+      // On from the same part of the step, or the frame most like him standing
+      step = way ? step / frames * next : next / 4;
       way = to;
-      zyper.classList.toggle('walks', !!to);
-      zyper.classList.toggle('stands', !to);
+      shown = -1;
+      zyper.classList.replace(was, name);
       if (to) zyper.style.transform = to < 0 ? 'scaleX(-1)' : '';
     };
     const walk = (now, dt, move) => {
       pace += (move / dt - pace) * near(dt, .04);
-      // He sets off at once. He turns or stops only when the belt has gone
-      // that way for a moment, and until then he steps back with it
-      const to = Math.abs(pace) < (way ? 3 : 6) ? 0 : Math.sign(pace);
-      const change = to !== way && (!way || now - since > (to ? 120 : 200));
+      // He sets off at once. He changes, turns or stops only when the belt has
+      // gone so for a moment, and until then he steps back with it
+      const cells = Math.abs(pace) / cell;
+      let to = Math.abs(way);
+      while (cells > GAITS[to][2]) to++;
+      while (to && cells < GAITS[to][3]) to--;
+      to *= Math.sign(pace);
+      const change = to !== way && (!way || now - since > (!to ? 200 : to * way < 0 ? 120 : 80));
       if (change) face(to);
       if (change || to === way) since = now;
       if (!way) return;
-      step += Math.max(-TOP * dt, Math.min(TOP * dt, move * way / cell));
-      const frame = (Math.floor(step) % STEPS + STEPS) % STEPS;
-      if (frame !== shown) strip.style.transform = `translateX(${-100 * frame / STEPS}%)`;
+      const frames = GAITS[Math.abs(way)][1], most = TOP * frames * dt;
+      step += Math.max(-most, Math.min(most, move * Math.sign(way) / cell));
+      let frame = (Math.floor(step) % frames + frames) % frames;
+      if (Math.abs(way) === 3) frame = frame > 3 && frame < 17 ? 10 : 23;
+      if (frame !== shown) strip.style.transform = `translateX(${-100 * frame / frames}%)`;
       shown = frame;
     };
     const frame = now => {
@@ -228,7 +241,7 @@
     // Reduced motion: a plain row that scrolls (tip.css), and he stands
     const settle = () => {
       belt.scrollLeft = 0;
-      if (calm.matches) { grip = null; speed = pull = push = pace = 0; belt.classList.remove('pulled'); face(0); }
+      if (calm.matches) { grip = null; speed = pull = push = pace = 0; belt.classList.remove('pulled'); if (way) face(0); }
       run();
     };
     measure();
