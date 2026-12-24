@@ -16,6 +16,9 @@
  *   - turned off and on; signed out while it runs, while it is stopped,
  *     while it is off, and while it answers nothing: gone, its folder too;
  *   - taken off the network elsewhere: signed out here, and why;
+ *   - the word that names the network: the same after a lost Wi-Fi, off and
+ *     on and a restart; another after each sign-in, off the card from its
+ *     first moment; none while nothing is carried;
  *   - the launcher ends: so does it; one an older launcher left is ended;
  *   - no pass waits for a program that does not answer;
  *   - what a log pack masks: every name and address of the network.
@@ -412,6 +415,65 @@ static void launcher_ends(void)
 	meshd_quit();
 }
 
+/* The word that says which network this is (mesh_network) */
+static void which(void)
+{
+	char a[MESH_WORD], b[MESH_WORD], path[600], half[17];
+	struct stat st;
+	FILE *f;
+	int given;
+
+	good();
+	OK(!mesh_network(a, sizeof a) && !a[0], "one with no network");
+	join('a');
+	OK(mesh_network(a, sizeof a) && strlen(a) == 32 && strspn(a, "0123456789abcdef") == 32, "\"%s\"", a);
+	OK(!mesh_network(b, 32) && !b[0], "cut to fit");
+	snprintf(path, sizeof path, "%s/which", state_dir);
+	OK(!stat(path, &st) && (st.st_mode & 0777) == 0600, "not on the card, or others may read it");
+
+	facts.network = false;
+	pass();
+	OK(!mesh_network(b, sizeof b) && !b[0], "one while nothing is carried");
+	good();
+	UNTIL(mesh_network(b, sizeof b));
+	OK(!strcmp(a, b), "another after the Wi-Fi came back");
+	meshd_set_on(false);
+	UNTIL(!meshd_pid());
+	OK(!mesh_network(b, sizeof b), "one while it is off");
+	meshd_set_on(true);
+	UNTIL(mesh_network(b, sizeof b));
+	OK(!strcmp(a, b), "another after off and on");
+	meshd_quit();
+	meshd_init("Pixel 2", NULL);
+	OK(!mesh_network(b, sizeof b), "one before it is up");
+	UNTIL(mesh_network(b, sizeof b));
+	OK(!strcmp(a, b), "another after a restart");
+
+	/* a new sign-in over the one that is there: it can be another account's */
+	given = logged("token a");
+	meshd_sign_in(NULL, token('a'));
+	OK(access(path, F_OK), "the word before is on the card in the middle of a new sign-in");
+	UNTIL(logged("token a") == given + 1 && now_status().state == MS_UP && mesh_network(b, sizeof b) && strcmp(a, b));
+	OK(!access(path, F_OK), "the new one is not on the card");
+
+	/* the power went in the middle of the write */
+	meshd_quit();
+	snprintf(half, sizeof half, "%.16s", b);
+	if ((f = fopen(path, "w"))) { fputs(half, f); fclose(f); }
+	meshd_init("Pixel 2", NULL);
+	UNTIL(mesh_network(a, sizeof a));
+	OK(strlen(a) == 32 && strcmp(a, b), "half a word taken: %s", a);
+
+	/* signed out, and in to the same service again */
+	meshd_sign_out();
+	OK(!mesh_network(b, sizeof b) && !b[0], "one after the sign-out");
+	UNTIL(!meshd_pid());
+	OK(!on_card(), "its folder is left");
+	join('a');
+	OK(mesh_network(b, sizeof b) && strcmp(a, b), "the same one after a sign-out");
+	leave();
+}
+
 /* Everything it was given and everything printed, with no token in it */
 static void secrets(const char *said)
 {
@@ -454,6 +516,7 @@ int main(int argc, char **argv)
 	off();
 	deaf();
 	removed();
+	which();
 	launcher_ends();
 	secrets(said);
 	db_shutdown();

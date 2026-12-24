@@ -48,6 +48,8 @@ static struct {
 	mesh_run run;
 	uint32_t lan_ip;
 	mesh_status st;
+	char word[MESH_WORD];      /* which network this is (mesh_network) */
+	bool other;                /* a sign-in since: the next one that is up is another */
 	/* the program */
 	long pid;
 	bool stopped;
@@ -100,6 +102,65 @@ static void forget_files(const mesh_service *svc)
 	}
 	snprintf(path, sizeof path, "%s/mesh", P_USERDATA);
 	rmdir(path);
+}
+
+/* ---- which network --------------------------------------------------------- */
+
+static void word_path(const mesh_service *svc, char *out, size_t n)
+{
+	char dir[512];
+
+	dir_of(svc, dir, sizeof dir);
+	snprintf(out, n, "%s/which", dir);
+}
+
+static bool word_read(const char *path, char *out)
+{
+	char b[MESH_WORD + 1] = "";
+	FILE *f = fopen(path, "r");
+	size_t n;
+
+	if (!f) return false;
+	n = fread(b, 1, sizeof b - 1, f);
+	fclose(f);
+	/* One the power cut in the middle is none, and a new one is made */
+	if (n != MESH_WORD - 1 || strspn(b, "0123456789abcdef") != n) return false;
+	memcpy(out, b, MESH_WORD);
+	return true;
+}
+
+static void word_new(const char *path, char *out)
+{
+	unsigned char r[(MESH_WORD - 1) / 2];
+	int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+	bool got = fd >= 0 && read(fd, r, sizeof r) == (ssize_t)sizeof r;
+
+	if (fd >= 0) close(fd);
+	out[0] = '\0';
+	if (!got) return;
+	for (size_t i = 0; i < sizeof r; i++) snprintf(out + 2 * i, 3, "%02x", r[i]);
+	unlink(path);
+	/* A card that does not take it: good until the launcher ends */
+	fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+	if (fd < 0) return;
+	if (write(fd, out, MESH_WORD - 1) != MESH_WORD - 1) unlink(path);
+	close(fd);
+}
+
+/* Its devices can be reached: it has its word by now, a new one when the
+ * player signed in since */
+static void word_now(void)
+{
+	char path[600];
+
+	/* What the program said before it was given the new sign-in is of the
+	 * network before */
+	if (g.token[0] || (g.st.state != MS_UP && g.st.state != MS_KNOWN_ONLY)) return;
+	word_path(g.svc, path, sizeof path);
+	if (g.other && g.st.state == MS_UP) {
+		word_new(path, g.word);
+		g.other = false;
+	} else if (!g.word[0] && !word_read(path, g.word)) word_new(path, g.word);
 }
 
 /* ---- the process ------------------------------------------------------------ */
@@ -305,6 +366,7 @@ static void refused(mesh_why why)
 {
 	fprintf(stderr, "mesh: signed out by the service (%d)\n", (int)why);
 	memset(&g.st, 0, sizeof g.st);
+	g.word[0] = '\0';
 	set_state(MS_NEED_TOKEN, why);
 	g.signed_in = false;
 	g.run = MR_SIGNED_OUT;
@@ -324,6 +386,7 @@ static void heard(const char *line)
 	}
 	g.st = s;
 	g.changed = true;
+	word_now();
 }
 
 static void listen_to_it(void)
@@ -546,6 +609,8 @@ void meshd_value(char *out, size_t n)
 
 void meshd_sign_in(const mesh_service *svc, const char *token)
 {
+	char path[600];
+
 	LOCK();
 	if (!svc) svc = g.svc ? g.svc : g.nhave ? g.have[0] : NULL;
 	if (svc && strlen(token) == MESH_TOKEN_LEN) {
@@ -553,6 +618,11 @@ void meshd_sign_in(const mesh_service *svc, const char *token)
 		if (!g.pid) g.svc = svc;
 		snprintf(g.token, sizeof g.token, "%s", token);
 		if (!g.signed_in) memset(&g.st, 0, sizeof g.st);
+		/* Off the card first: the power gone from here on, it cannot
+		 * name a network it was not made for */
+		word_path(svc, path, sizeof path);
+		unlink(path);
+		g.other = true;
 		set_state(MS_JOINING, MW_NONE);
 		g.signed_in = g.on = g.may_start = true;
 		db_set_int(db_dev(), KEY_ON, 1);
@@ -614,6 +684,7 @@ void meshd_sign_out(void)
 		g.run = MR_SIGNED_OUT;
 		memset(g.token, 0, sizeof g.token);
 		memset(&g.st, 0, sizeof g.st);
+		g.word[0] = '\0';
 		g.changed = true;
 		db_del(db_dev(), KEY_ON);
 	}
@@ -677,12 +748,25 @@ void meshd_quit(void)
 	UNLOCK();
 }
 
+static bool up(void) { return g.run == MR_RUN && g.pid > 0 && !g.stopped && !g.ending; }
+
 bool mesh_carries(const char *host)
 {
 	bool yes;
 
 	LOCK();
-	yes = meshrule_carries(&g.st, g.run == MR_RUN && g.pid > 0 && !g.stopped && !g.ending, host);
+	yes = meshrule_carries(&g.st, up(), host);
+	UNLOCK();
+	return yes;
+}
+
+bool mesh_network(char *out, size_t n)
+{
+	bool yes;
+
+	LOCK();
+	yes = n >= sizeof g.word && g.word[0] && up() && (g.st.state == MS_UP || g.st.state == MS_KNOWN_ONLY);
+	if (n) snprintf(out, n, "%s", yes ? g.word : "");
 	UNLOCK();
 	return yes;
 }

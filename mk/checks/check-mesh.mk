@@ -14,7 +14,8 @@ CHECKS += check-mesh
 #| sign-in; stopped at every pass of a game and gone on after it; ended on such a Wi-Fi, turned off,
 #| signed out (told first, killed when it answers nothing, its folder gone) and at the launcher's end;
 #| not started again pass after pass when it ends by itself; no pass waits for it; no token, name or
-#| address on a command line or in the log. And the program and the kernel's tunnel (`CONFIG_TUN`) in
+#| address on a command line or in the log; the word that names the network (`mesh_network`), the same
+#| after a restart and another after each sign-in. And the program and the kernel's tunnel (`CONFIG_TUN`) in
 #| every image a release builds whose handheld has a way to a network and a sum for each source it is built from (`tools/mesh-image-check.py`)
 
 check-mesh: build-native/mesh-check build-native/meshd-check
