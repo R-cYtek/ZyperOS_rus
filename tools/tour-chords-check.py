@@ -25,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -92,7 +93,7 @@ def kept(base, key):
 
 def settings(path, key):
     try:
-        with sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=5) as c:
+        with closing(sqlite3.connect(f'file:{path}?mode=ro', uri=True, timeout=5)) as c:
             return [str(v) for (v,) in c.execute('SELECT value FROM settings WHERE key=?', (key,))]
     except sqlite3.Error:
         return []

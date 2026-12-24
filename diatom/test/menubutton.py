@@ -54,14 +54,21 @@ def session(name, script, polls, run_extra="", lines_out="", stub_env=None, out=
     """One Diatom and one game, the pad by `script`, until the core has read
     it `polls` times; the launcher's side as it is: each PAUSED (MENU let go)
     answered RESUME at once. The lines Diatom said, and port 0 of each frame
-    the core read; its stdout into the file `out`, if given."""
-    sock, log = f"{TMP}/{name}.sock", f"{TMP}/{name}.log"
+    the core read; its stdout into the file `out`, if given.
+
+    `at`, (poll, line, said): the script stands at that poll, its buttons
+    held, while the line is sent and until Diatom has said `said` on its
+    stdout, and goes on then; `polls` are the script's, those it stood for
+    not among them."""
+    sock, log, go = f"{TMP}/{name}.sock", f"{TMP}/{name}.log", f"{TMP}/{name}.go"
     stdout = open(out, "w") if out else subprocess.DEVNULL
     p = subprocess.Popen([BIN, "--socket", sock, "--save", TMP, "--system", TMP],
                          env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software",
                                   SDL_AUDIODRIVER="dummy", DIATOM_TEST_CLOCK="0",
                                   DIATOM_INPUT_SCRIPT=script,
-                                  STUBCORE_INPUT_LOG=log, **(stub_env or {})),
+                                  STUBCORE_INPUT_LOG=log,
+                                  **({"DIATOM_INPUT_SCRIPT_WAIT": f"{at[0]}:{go}"} if at else {}),
+                                  **(stub_env or {})),
                          stdout=stdout, stderr=subprocess.DEVNULL)
     for _ in range(600):
         if os.path.exists(sock): break
@@ -90,12 +97,15 @@ def session(name, script, polls, run_extra="", lines_out="", stub_env=None, out=
 
     pump(30, "READY")
     s.sendall(f"RUN\tcore={STUB}{run_extra}\n{lines_out}".encode())
-    # A line said once the core has read the pad that many times
     if at:
         end = time.time() + 120
         while frames_logged(log) < at[0] and time.time() < end:
             pump(0.05)
         s.sendall(f"{at[1]}\n".encode())
+        while at[2] not in open(out).read() and time.time() < end:
+            pump(0.05)
+        open(go, "w").close()
+        polls += frames_logged(log) - at[0]
     # However slowly this machine runs it: the script counts polls, one a
     # frame, and a fixed wait ended before the script did on a CI runner
     end = time.time() + 120
@@ -190,7 +200,7 @@ check("menu=r3: SELECT held shows no pill",
 
 # SETMENU as the game runs, the two buttons that asked for it still held
 got, pads = session("live", ";".join(["10:start", "12:start+select", "50:", "60:select", "76:"]), 95, "", "",
-                    dict(SLOW, DIATOM_HOLD_LOG="1"), f"{TMP}/live.out", at=(25, "SETMENU\tmenu=select"))
+                    dict(SLOW, DIATOM_HOLD_LOG="1"), f"{TMP}/live.out", at=(25, "SETMENU\tmenu=select", "diatom: MENU is select too"))
 holds = [l.split("diatom: menu hold ", 1)[1].strip() for l in open(f"{TMP}/live.out") if "diatom: menu hold " in l]
 check("SETMENU menu=select: SELECT held after it opens the menu, once, and the hold that asked opens none",
       paused(got) == 1, [l for l in got if l.startswith("PAUSED")])
