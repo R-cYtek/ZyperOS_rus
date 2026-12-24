@@ -43,6 +43,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import fakediatom
+
 ROOT = Path(__file__).resolve().parents[1]
 CPS = {'cps1': ['ffight', 'sf2', 'pang'],
        'cps2': ['ssf2t', 'PANG', 'xmcota'],
@@ -94,7 +96,8 @@ class Start:
         self.ctl = Path(tempfile.mkdtemp(prefix='zysf-'))
         flags = tmp / f'{name}-flags'
         flags.mkdir(exist_ok=True)
-        env = dict(env_of(card), ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_CTL_DIR=str(self.ctl))
+        env = dict(env_of(card), ZYPEROS_FLAG_DIR=str(flags), ZYPEROS_CTL_DIR=str(self.ctl),
+                   ZYPEROS_DIATOM_SOCKET=str(self.ctl / 'd.sock'), ZYPEROS_DIATOM_PIDFILE=str(self.ctl / 'd.pid'))
         self.logp = tmp / f'{name}.log'
         self.out = open(self.logp, 'w')
         self.proc = subprocess.Popen([str(binary), '--device', 'pixel2'], env=env, cwd=ROOT,
@@ -205,10 +208,8 @@ def three_folders(binary, card, tmp):
 
 def one_game(binary, card, tmp):
     print("a game of cps1, played: Diatom's own words")
-    argv = tmp / 'diatom.argv'
-    fake = card / 'ZyperOS/diatom'
-    fake.write_text(f'#!/bin/sh\nfor a in "$@"; do echo "$a"; done >> "{argv}"\nexit 0\n')
-    fake.chmod(0o755)
+    # A stand-in the launcher starts itself: RUN's keys and values, one a line
+    argv = fakediatom.install(card / 'ZyperOS').with_name('diatom-args.txt')
     (card / 'ZyperOS/cores').mkdir(exist_ok=True)
     for c in ('fbneo', 'fbalpha2012'):
         (card / f'ZyperOS/cores/{c}_libretro.so').write_bytes(b'')
