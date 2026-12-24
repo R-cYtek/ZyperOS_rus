@@ -766,6 +766,8 @@ def keys_press(tab, rig, fixture, say):
             tab.js("window.__press = {}; window.__pressw = setInterval(() => { " + watch + " }, 4); true")
             tab.touch('touchStart', {0: at})
             out = [(wait_for(lambda: rig.pad == want, PAD_WAIT), f'{name} held: {rig.pad:#06x}')]
+            # down at the touch itself: by the time the handheld has the button, the key is down a step or two
+            out.append((all(tab.js(f'press.{k}.step') >= 1 for k in keys), f'{name}: the key is down at the touch'))
             ok = tab.until(' && '.join(f"window.__press.{k}1 && window.__press.{k}2" for k in keys), 5)
             tab.js('clearInterval(window.__pressw); true')
             got = tab.js('window.__press')
@@ -774,6 +776,19 @@ def keys_press(tab, rig, fixture, say):
                             f'{name}: {k.upper()} at rest, half way down and all the way down are three pictures'))
             time.sleep(0.3)
             out.append((all(tab.js(f'press.{k}.step') == 2 for k in keys), f'{name}: held, it stays down'))
+            if len(keys) == 1:
+                # It moves a little with the finger that drags on it, by whole
+                # cells, and comes back with it; still that key and no other
+                k = keys[0]
+                down = tab.js(area % k)
+                tab.touch('touchMove', {0: (at[0] + 16, at[1] - 14)})
+                time.sleep(0.15)
+                out.append((rig.pad == want and tab.js(f'[press.{k}.ox, press.{k}.oy]') != [0, 0] and tab.js(area % k) != down,
+                            f'{name}: dragged, the key moved with the finger: {tab.js(f"[press.{k}.ox, press.{k}.oy]")} cells, {rig.pad:#06x}'))
+                out.append((all(abs(v) <= 2 for v in tab.js(f'[press.{k}.ox, press.{k}.oy]')), f'{name}: two cells at the most'))
+                tab.touch('touchMove', {0: at})
+                time.sleep(0.15)
+                out.append((tab.js(area % k) == down, f'{name}: back on its middle, the key is where it was'))
             tab.touch('touchEnd', {})
             wait_for(lambda: rig.pad == 0, PAD_WAIT)
             out.append((tab.until(' && '.join(f"press.{k}.step === 0 && {area % k} === {rest[k]}" for k in keys), 5),

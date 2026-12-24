@@ -231,9 +231,37 @@ const BAR_CELL = 2;
  * 160 ms) */
 const LEAN_STEP_MS = 55;
 const lean = { dir: '', step: 0, timer: 0 };
-/* B and A go down into their wells in the same two steps, and come up the
- * same way: each its own, so the two held together go down together */
-const press = { a: { step: 0, timer: 0 }, b: { step: 0, timer: 0 } };
+/* B and A go down into their wells as a real key does: down at the touch
+ * itself and all the way a moment after, quicker than they come up; each
+ * its own, so the two held together go down together. A key that is down
+ * moves a little with the finger that drags on it, by whole cells: this
+ * part of the finger's distance from the key's middle, two cells at the
+ * most, so it stays in its well. */
+const PRESS_DOWN_MS = 24, PRESS_UP_MS = 45;
+const KEY_SLIDE = 0.12, KEY_SLIDE_MAX = 2;
+const press = { a: { step: 0, timer: 0, ox: 0, oy: 0 }, b: { step: 0, timer: 0, ox: 0, oy: 0 } };
+
+/* How far each held key is moved by its finger, in cells; true when that
+ * changed */
+function keySlide() {
+	let changed = false;
+	for (const id of ['a', 'b']) {
+		const p = press[id], bit = id === 'a' ? P2PAD.BIT.a : P2PAD.BIT.b;
+		let ox = 0, oy = 0;
+		if (L && !still.matches) {
+			for (const f of fingers.fingers.values()) {
+				if (f.place !== 'face' || !(f.bits & bit) || !f.p) continue;
+				const cap = (v) => Math.max(-KEY_SLIDE_MAX, Math.min(KEY_SLIDE_MAX, Math.round(v * KEY_SLIDE / L.cell)));
+				ox = cap(f.p.x - L[id].cx);
+				oy = cap(f.p.y - L[id].cy);
+			}
+		}
+		if (ox !== p.ox || oy !== p.oy) changed = true;
+		p.ox = ox;
+		p.oy = oy;
+	}
+	return changed;
+}
 const still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 let L = null;                   /* where everything is now (pad.js's layout) */
@@ -420,20 +448,22 @@ function light() {
 		if (e.hidden) continue;
 		const id = e.id, held = (mask & 1 << e.dataset.bit) !== 0;
 		if (id === 'a' || id === 'b') {
-			/* Down a step at a time while it is held, up the same way after
-			 * the lift; lit and flat at the touch itself */
+			/* Down at the touch itself and all the way a moment after; up a
+			 * step at a time after the lift */
 			const p = press[id], bit = 1 << e.dataset.bit;
 			if (still.matches) p.step = 0;
+			else if (held && p.step === 0) p.step = 1;
 			if (p.step !== (held && !still.matches ? 2 : 0) && !p.timer) {
 				p.timer = setTimeout(() => {
 					p.timer = 0;
 					p.step += p.step < (mask & bit && !still.matches ? 2 : 0) ? 1 : -1;
 					p.step = Math.max(0, Math.min(2, p.step));
 					light();
-				}, LEAN_STEP_MS);
+				}, held ? PRESS_DOWN_MS : PRESS_UP_MS);
 			}
 			blit(set + '-well-round', L[id].cx, L[id].cy, c);
-			blit(p.step > 0 ? id + '-press-' + p.step : held ? id + '-held' : set + '-' + id, L[id].cx, L[id].cy, c);
+			blit(p.step > 0 ? id + '-press-' + p.step : held ? id + '-held' : set + '-' + id, L[id].cx, L[id].cy, c,
+				held ? p.ox : 0, held ? p.oy : 0);
 		} else if (id === 'select' || id === 'start') {
 			blit(held ? id + '-held' : set + '-' + id, L[id].x + L[id].w / 2, L[id].y + L[id].h / 2, c);
 		}
@@ -450,6 +480,7 @@ function light() {
 
 /* The mask from every finger and key; sent at once when it changes */
 function update() {
+	keySlide();
 	let m = fingers.mask();
 	for (const bit of keys.values()) m |= bit;
 	m &= has;
@@ -494,7 +525,10 @@ function move(e) {
 	if (!f) return;
 	const was = f.bits;
 	fingers.move(e.pointerId, point(e));
-	if (f.bits === was && f.place !== 'dpad') return;
+	/* Drawn again only when something to draw changed: a button, the
+	 * d-pad's thumb, or a held key moved a cell with its finger */
+	const slid = keySlide();
+	if (f.bits === was && f.place !== 'dpad' && !slid) return;
 	update();
 	if ((f.bits & ~was & has) && e.pointerType !== 'mouse') buzz();
 }

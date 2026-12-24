@@ -276,6 +276,8 @@
 
 	/* What that finger holds with itself at p now */
 	function track(L, f, p, has) {
+		/* Where the finger is now, for what is drawn under it */
+		f.p = { x: p.x, y: p.y };
 		if (f.place === 'dpad') {
 			const D = L.dpad.d;
 			let dx = p.x - f.c.x, dy = p.y - f.c.y, far = Math.hypot(dx, dy);

@@ -7160,10 +7160,15 @@ that, and it springs back the same way at the lift *(approved as it is,
 its amount, its speed and its corner, 2026-12-24: "player 2 d pad is
 perfect")*. B and A have the same press, straight down *(my question the
 same day: "does the a/b button have the same dynamic vertically?")*: a
-held key is lit at the touch, a cell smaller all round and a cell lower
-55 ms on, two and two 55 ms after that, its letter going down with it and
-the well showing over it, and it comes up the same way; B and A under one
-thumb go down together. Each direction lights
+held key is a cell smaller all round and a cell lower, two and two all the
+way, its letter going down with it and the well showing over it. It goes
+down as a real key does *(my word on the first press: "the button should
+go down faster, as in real life, and move a little as you drag your
+finger")*: down a step at the touch itself and all the way 24 ms after,
+quicker than it comes up (45 ms a step); and a key that is down moves with
+the finger that drags on it, by whole cells, 12% of the finger's distance
+from the key's middle and two cells at the most, so it stays in its well.
+B and A under one thumb go down together, each toward the thumb. Each direction lights
 its arm or its two arms, and that side of the well fills with a dithered
 light of the accent, wider than the thumb over it, so the eye sees it at its edge while
 it looks at the game. The bar's switch and the status dot are that art
