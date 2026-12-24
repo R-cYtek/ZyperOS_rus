@@ -74,7 +74,7 @@ describe("clock times", () => {
     expect(ZB.localTime(at, "en", "Nowhere/Here")).toBe("");
   });
   it("are written over the server's, which stays on the title, once, and only where a clock time is", () => {
-    const a = tag(), asked = [], root = { querySelectorAll: q => { asked.push(q); return [a]; } };
+    const a = tag(), asked = [], root = { querySelectorAll: q => { asked.push(q); return q === "time[data-clock]" ? [a] : []; } };
     ZB.clocks(root, "en", "America/Sao_Paulo");
     expect(a.title).toBe("5 Jan, 01:07 UTC");
     expect(a.textContent).toMatch(/^4 Jan.*22:07 GMT-3$/);
