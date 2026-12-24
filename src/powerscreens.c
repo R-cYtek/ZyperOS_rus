@@ -730,11 +730,11 @@ static bool charge_boot(void)
 	bool pending;
 	FILE *f;
 
-	if (access(CHG_TEST_BOOT, F_OK) == 0) {
-		remove(CHG_TEST_BOOT);
+	if (access(plat_flag(CHG_TEST_BOOT), F_OK) == 0) {
+		remove(plat_flag(CHG_TEST_BOOT));
 		return true;
 	}
-	if (access(CHG_TAKEN, F_OK) == 0) return false;
+	if (access(plat_flag(CHG_TAKEN), F_OK) == 0) return false;
 	{
 		/* A power-off a charger came into while it ran: plastron's last
 		 * step restarts the handheld for it, and launch.sh left this at
@@ -757,7 +757,7 @@ static bool charge_boot(void)
 		    !(pending && chg_cable_in()))
 			return false;
 	}
-	if ((f = fopen(CHG_TAKEN, "w"))) fclose(f);
+	if ((f = fopen(plat_flag(CHG_TAKEN), "w"))) fclose(f);
 	return true;
 }
 
@@ -802,7 +802,7 @@ bool charge_instead(app *a)
 	anim_poweroff(a);
 	st = charging_until(a);
 	if (st == CS_START) {
-		FILE *f = fopen(CHG_RESTART, "w");
+		FILE *f = fopen(plat_flag(CHG_RESTART), "w");
 
 		if (f) fclose(f);
 	} else if (st == CS_OFF || st == CS_OVER) {
