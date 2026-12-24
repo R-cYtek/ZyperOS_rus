@@ -23,6 +23,25 @@ The steps of a port in the order they are done, with what proves each one and wh
 
 [The start's time](../porting.md#the-starts-time) is not needed for a first card. A release starts as fast as its handheld can, and that is measured on a unit, one change at a time.
 
+## What needs a handheld in someone's hands
+
+No computer stands in for these. Each one waits until a person holds the handheld, presses, listens and looks:
+
+| What | Why only a unit says it |
+|---|---|
+| The first card: the screen lights, the keys answer, the log comes back | Nothing else starts the handheld's own kernel on its own board. |
+| The boot loader | It runs before anything that could tell you what went wrong. |
+| Wi-Fi and Bluetooth | The driver loads on a computer's word; the radio answers only on the board. |
+| Each step of the volume, by ear, from the speaker and from the headphones | The numbers are set so that it sounds right. |
+| The battery's level, charging, and the power button | A wrong value here can hurt a battery or lose a save. Each is tried on a unit before the profile names it. |
+| The time of a start | It is measured on a unit, one change at a time, over several restarts. |
+| The measures of the case, the glass and the buttons | They are taken with calipers and photos of a real one. |
+| A game at full speed | A computer's processor says nothing about the handheld's. |
+
+The person does not have to be you. A tester who has the handheld writes a test card, tries it, and sends back the log: [10. Release and test cards](../porting.md#10-release-and-test-cards) says where the log is on the card. So a port can go far on one person's code and another person's hands.
+
+A feature is on in the profile when it was tried on a unit, not before.
+
 ## What a computer can show
 
 Much of a port is done before its hardware answers.

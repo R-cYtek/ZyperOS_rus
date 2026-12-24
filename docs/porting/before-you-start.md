@@ -48,7 +48,7 @@ Collect these from the handheld as it is, on its stock firmware. Nothing here wr
 
 ## Every fact says where it comes from
 
-A key's code, a voltage, a panel's timing, a clock or a pin says where it comes from: the stock firmware's device tree or scripts, with its version, upstream Linux, another firmware for the handheld at a named commit, or a measurement on a unit. A fact that nobody has seen on a real unit is marked as untried.
+A key's code, a voltage, a panel's timing, a clock or a pin says where it comes from: the stock firmware's device tree or scripts, with its version, upstream Linux, or a measurement on a unit. A fact that nobody has seen on a real unit is marked as untried.
 
 A value that is only guessed is a workaround, and [the rule of the root cause](../../CONTRIBUTING.md#root-cause-not-workarounds) does not take those.
 
