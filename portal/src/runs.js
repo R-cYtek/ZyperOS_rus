@@ -5,12 +5,12 @@
 // the logs (or a maintainer) confirm the build ran on that handheld.
 import { findSimilar } from "./meaning.js";
 import { html, redirect, done } from "./http.js";
-import { now, createRequest, addEvent, countSince } from "./db.js";
+import { now, createRequest, firstStatus, addEvent, countSince } from "./db.js";
 import { currentPerson, randomToken } from "./auth/session.js";
 import { page, notFound } from "./pages/layout.js";
 import { HANDHELD_IDS } from "./gen/devices.js";
 import { BOARD_IDS } from "./gen/boards.js";
-import { TICKET } from "./tickets.js";
+import { TICKET, takeHeld, askTicket } from "./tickets.js";
 import { handhelds, cutTitle, similar, TEST_VERSION, BOARD_HANDHELDS } from "./requests.js";
 import { award, release, giveToy, takeBack } from "./bones.js";
 import { zyper } from "./pages/zyper.js";
@@ -110,9 +110,10 @@ const hhLink = (v, hh, board, path = "") => `/board/t/${v}${path}?` + new URLSea
 // The logs a handheld sent: claimed once, within the hour, into the report
 async function claimForReport(env, ctx, ticket, rep) {
   // At most LOGS_A_DAY reports a day get logs from one person, in the same statement
-  const row = await env.DB.prepare(`UPDATE tickets SET report_id = ? WHERE id = ? AND request_id IS NULL AND report_id IS NULL AND created_at > ?
+  const take = () => env.DB.prepare(`UPDATE tickets SET report_id = ? WHERE id = ? AND request_id IS NULL AND report_id IS NULL AND created_at > ?
       AND (SELECT COUNT(*) FROM reports WHERE person_id = ? AND logs_at > ?) < ? RETURNING key, size`)
     .bind(rep.id, ticket, now() - HOUR, rep.person_id, now() - 24 * HOUR, LOGS_A_DAY).first();
+  const row = await take() || (await takeHeld(env, ticket) ? await take() : null);
   if (!row) return false;
   const o = await env.MEDIA.get(row.key);
   if (!o) { await env.DB.prepare("UPDATE tickets SET report_id = NULL WHERE id = ?").bind(ticket).run(); return false; }
@@ -138,6 +139,7 @@ export async function link(req, env, ctx, url) {
   const t = String(q.get("t") || "");
   if (!hh || !TEST_VERSION.test(v)) return redirect("/board");
   if (t && TICKET.test(t)) {
+    await askTicket(env, t);
     const p = await currentPerson(req, env);
     if (!p) return redirect("/board/signin?return=" + encodeURIComponent(url.pathname + url.search));
     if (!p.blocked && await runOf(env.DB, v)) {
@@ -277,7 +279,7 @@ export async function send(req, env, ctx, v) {
       else if (room <= 0) { extra.push(a); continue; }
       else {
         room--;
-        bug = await createRequest(db, { kind: "bug", status: "new", title: cutTitle(`Test ${a.n} on the ${where}: ${a.title}`),
+        bug = await createRequest(db, { kind: "bug", status: firstStatus(p), title: cutTitle(`Test ${a.n} on the ${where}: ${a.title}`),
           body: `${a.note || "It did not work."}\n\nFound in the ${v} tests, test ${a.n}: ${a.title}.`, handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id });
         await addEvent(db, bug, en("From {name}'s {v} test report", { name: p.name, v }), p.id);
       }
@@ -289,7 +291,7 @@ export async function send(req, env, ctx, v) {
     await award(env, p.id, "answer", `report:${rep.id}:${a.test_id}`, a.gap ? 4 : 2, { held: !rep.logs_ok, ctx });
   }
   if (extra.length) {
-    const bug = await createRequest(db, { kind: "bug", status: "new", title: cutTitle(`More problems from the ${v} tests on the ${where}`),
+    const bug = await createRequest(db, { kind: "bug", status: firstStatus(p), title: cutTitle(`More problems from the ${v} tests on the ${where}`),
       body: extra.map(a => `Test ${a.n}, ${a.title}: ${a.note || "it did not work."}`).join("\n\n"), handheld: hh, board: rep.board || undefined, found_on: v, person_id: p.id });
     await db.batch([
       ...extra.map(a => db.prepare("UPDATE answers SET request_id = ?, gap = ? WHERE report_id = ? AND test_id = ?").bind(bug, a.gap, rep.id, a.test_id)),

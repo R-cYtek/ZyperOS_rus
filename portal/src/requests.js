@@ -1,7 +1,7 @@
 // Requests: posting, the similar ones, votes and follows, who may see what.
 import { award } from "./bones.js";
 import { html, redirect, done } from "./http.js";
-import { now, createRequest, requestById, countSince, freesAt, addEvent, getSetting, setStatus, VOTES } from "./db.js";
+import { now, createRequest, firstStatus, requestById, countSince, freesAt, addEvent, getSetting, setStatus } from "./db.js";
 import { notify } from "./notify.js";
 import { page } from "./pages/layout.js";
 import { zyper } from "./pages/zyper.js";
@@ -74,7 +74,7 @@ export async function similar(db, text, handheld, { exclude = 0, includeNew = tr
   const ws = words(text);
   if (!ws.length) return [];
   const rows = (await db.prepare(`SELECT r.id, r.title, r.body, r.status, r.handheld,
-      ${VOTES} AS votes
+      r.votes_n AS votes
     FROM requests r WHERE r.status IN ('new', 'accepted', 'progress', 'ready', 'released') AND (? OR r.status != 'new') AND r.id != ? ORDER BY r.id DESC LIMIT 1000`).bind(includeNew ? 1 : 0, exclude).all()).results;
   const flat = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, "");
   return rows.map(r => {
@@ -103,10 +103,12 @@ export async function dayFullWords(db, p, lim) {
   return tr("You posted {n} in the last 24 hours. Try again {when}.", { n: lim, when: waitWords(await freesAt(db, "requests", p.id, lim, DAY) - now()) });
 }
 
+// One row, also for someone who follows it already
+export const follow = (db, requestId, personId) => db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(requestId, personId);
 export async function addVote(db, requestId, personId) {
   await db.batch([
     db.prepare("INSERT OR IGNORE INTO votes (request_id, person_id) VALUES (?, ?)").bind(requestId, personId),
-    db.prepare("INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(requestId, personId),
+    follow(db, requestId, personId),
   ]);
 }
 
@@ -129,7 +131,7 @@ export async function toggleFollow(req, env, id) {
   if (!p) return redirect(back(id));
   const r = await requestById(env.DB, id, p.id);
   if (!canSee(r, p)) return redirect("/board");
-  await env.DB.prepare(r.followed ? "DELETE FROM follows WHERE request_id = ? AND person_id = ?" : "INSERT OR IGNORE INTO follows (request_id, person_id) VALUES (?, ?)").bind(id, p.id).run();
+  await (r.followed ? env.DB.prepare("DELETE FROM follows WHERE request_id = ? AND person_id = ?").bind(id, p.id) : follow(env.DB, id, p.id)).run();
   return done(`/board/${id}`, r.followed ? "unfollowed" : "followed");
 }
 
@@ -157,7 +159,7 @@ export async function postRequest(env, p, f) {
     const sim = await (await import("./meaning.js")).findSimilar(env, title + " " + body, hh);
     if (sim.length) return { similar: sim, draft: { kind, title, body, handheld: String(f.get("handheld") || ""), handheld_other: String(f.get("handheld_other") || ""), board: board || "", found_on: found || "", installed: installed || "", restart: restart || "", t: TICKET.test(String(f.get("t") || "")) ? String(f.get("t")) : "" } };
   }
-  const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: "new" });
+  const id = await createRequest(env.DB, { kind, title, body, handheld: hh, board, found_on: found, installed, restart, person_id: p.id, status: firstStatus(p) });
   // The logs the handheld sent, when the report came from its code
   if (kind === "bug" && f.get("t")) await claimTicket(env, String(f.get("t")), id, p);
   await addVote(env.DB, id, p.id);
@@ -204,7 +206,7 @@ export async function broken(req, env, ctx, id) {
   const lim = dayLimit(p);
   if (await countSince(env.DB, "requests", p.id, now() - DAY) >= lim) return page({ title: tr("Not now"), status: 429, body: html`<h1>${tr("Not now")}</h1><p class="sub">${await dayFullWords(env.DB, p, lim)}</p>` });
   const nid = await createRequest(env.DB, { kind: "bug", title: cutTitle(`Still broken in ${r.released_in}: ${r.title}`), body: `It came back after #${id} was released in ${r.released_in}.`,
-    handheld: r.handheld, found_on: r.released_in, person_id: p.id, status: "new" });
+    handheld: r.handheld, found_on: r.released_in, person_id: p.id, status: firstStatus(p) });
   await addVote(env.DB, nid, p.id);
   await addEvent(env.DB, nid, en("Posted by {name}, after #{id}", { name: p.name, id }), p.id);
   await addEvent(env.DB, id, en("Still broken in {v}: #{id}", { v: r.released_in, id: nid }));
