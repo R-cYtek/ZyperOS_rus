@@ -2171,6 +2171,8 @@ If PortMaster closes with an error, ZyperOS says so when it comes back, with the
 
 From 1.1.3, on the GKD Pixel 2, the R36S (and the handhelds on its card) and the BatleXP G350, Stardew Valley draws with the handheld's own OpenGL in place of the gl4es it brings, which takes less of the GPU for the same picture. Every other port keeps the one it brings.
 
+**A port that needs PortMaster says so.** Press **A** on one while PortMaster is not on the system card, and the page that installs PortMaster opens, with the port's name ("Stardew Valley needs PortMaster to run."). Install it there, then start the port again. With no network the page names the two ways to get PortMaster: connect to Wi-Fi, or add it to the card with ZyperOS Installer ([PortMaster without Wi-Fi](#portmaster-without-wi-fi)). A PortMaster folder that another system left on a second card does not count.
+
 A port that does not start usually says why in its own log, `log.txt` in its folder under **ROMs > Ports**: a library, a runtime or a screen size it lacks. [Download logs](#sending-the-logs) carries it for the ten ports that ran last, with PortMaster's own log, so you can send it without taking the card out. When a port's first start sets itself up (converting its textures or patching its game files), the setup's own log goes in beside it too, where the step that failed is told.
 
 <img align="right" width="320" src="../res/readme/ports-controls.png" alt="Controls over a port: the d-pad, A, B, X, L1/R1 and START+SELECT as its README says them">
