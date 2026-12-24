@@ -933,8 +933,8 @@ struct ch_reading;
 bool plat_charge_read(struct ch_reading *r);   /* optional: false */
 
 /* Whether `r`'s charge is over on a charger that cannot end one while the
- * handheld is on, so that the dark charging screen turns it off (CS_OVER,
- * src/charging.h). False, the default, where the charger ends its charge by
+ * handheld is on, so that the dark charging screen (CS_OVER, src/charging.h)
+ * and the home dark on the cable (charge_dark_over) turn it off. False, the default, where the charger ends its charge by
  * itself with the handheld on. */
 bool plat_charge_over(const struct ch_reading *r);   /* optional: false */
 
