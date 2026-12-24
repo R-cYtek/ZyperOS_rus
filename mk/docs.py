@@ -706,9 +706,10 @@ def check():
         home, books, built = load()
     except Fault as e:
         return [str(e)]
-    targets = set(re.findall(r'^([A-Za-z0-9_.-]+):', (ROOT / 'Makefile').read_text(encoding='utf-8'), re.M))
-    for mk in (ROOT / 'mk/checks').glob('*.mk'):
-        targets.add(mk.stem)
+    # the targets make knows: the Makefile's, and the ones its mk/ files define
+    targets = set()
+    for mk in [ROOT / 'Makefile', *sorted((ROOT / 'mk').glob('*.mk')), *sorted((ROOT / 'mk/checks').glob('*.mk'))]:
+        targets.update(re.findall(r'^([A-Za-z0-9_.-]+):', mk.read_text(encoding='utf-8'), re.M))
     for file, page in built.items():
         text = page.source
         if '\u2014' in text:
