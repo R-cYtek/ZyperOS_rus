@@ -31,6 +31,10 @@ own: keydown, and Pointer Events of pointerType "touch". What it holds:
     is Right; two thumbs; SELECT only from a touch that starts on it; and
     touches the system takes away hold nothing; a thumb that leaves the
     d-pad's well holds one direction, and its lift out there lets go of all
+  - dpad_leans: the d-pad leans to a held side and to a held corner: at
+    rest, half way and all the way are three pictures on the pad's canvas,
+    it stays leaned while held and is flat again after the lift; with
+    Reduce Motion it stays flat with its arm lit
   - haptics: a press ticks once (navigator.vibrate, 15 ms), a roll onto
     another button and a d-pad corner once each; a lift, a held finger and
     a key do not
@@ -661,6 +665,71 @@ def touch_areas(tab, rig, fixture, say):
 
     for block in (beside, between, slide, thumbs, taken, out_of_the_well):
         on_one_link(tab, block, rig, lift)
+
+
+# The d-pad's part of the pad's canvas as a number, for two frames to be told apart
+DPAD_SUM = """(() => { const c = document.getElementById('art'), k = window.devicePixelRatio || 1;
+    const r = document.getElementById('dpad').getBoundingClientRect();
+    const x = Math.round((r.left - r.width * 0.2) * k), y = Math.round((r.top - r.height * 0.2) * k);
+    const w = Math.round(r.width * 1.4 * k), h = Math.round(r.height * 1.4 * k);
+    const d = c.getContext('2d').getImageData(x, y, w, h).data;
+    let s = 0; for (let i = 0; i < d.length; i += 4) s = (s * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7 + d[i + 3]) >>> 0;
+    return s; })()"""
+
+
+def dpad_leans(tab, rig, fixture, say):
+    """The d-pad leans to a held side: flat with its arm lit at the touch,
+    then half way, then all the way, each another picture, and flat again
+    after the lift; for a side and for a corner. With Reduce Motion it stays
+    flat."""
+    dpad = tab.center('#dpad')
+    rest = tab.js(DPAD_SUM)
+    leaned = {}
+
+    def lift():
+        lifted(tab)
+        wait_for(lambda: rig.pad == 0, PAD_WAIT)
+
+    def one(name, at, want):
+        def block():
+            tab.touch('touchStart', {0: at})
+            out = [(wait_for(lambda: rig.pad == want, PAD_WAIT), f'{name} held: {rig.pad:#06x}')]
+            seen = {}
+            for step in (1, 2):
+                ok = tab.until(f'lean.step === {step}', 5)
+                seen[step] = tab.js(f'lean.step === {step} ? {DPAD_SUM} : 0')
+                out.append((ok and seen[step] != 0, f'{name}: the lean reached step {step}'))
+            # all the way and still held: it stays there
+            time.sleep(0.3)
+            full = tab.js(DPAD_SUM)
+            out.append((tab.js('lean.step') == 2 and full == seen[2], f'{name}: held, it stays leaned all the way'))
+            out.append((len({rest, seen[1], seen[2]}) == 3, f'{name}: at rest, half way and all the way are three pictures'))
+            leaned[name] = (seen[1], seen[2])
+            tab.touch('touchEnd', {})
+            wait_for(lambda: rig.pad == 0, PAD_WAIT)
+            out.append((tab.until(f'lean.step === 0 && {DPAD_SUM} === {rest}', 5), f'{name}: flat again after the lift'))
+            return out
+        on_one_link(tab, block, rig, lift)
+
+    one('Right', (dpad[0] + dpad[2] / 3, dpad[1]), RIGHT)
+    one('Up and Left', (dpad[0] - dpad[2] / 3, dpad[1] - dpad[3] / 3), UP | LEFT)
+    # Reduce Motion: the arm lights, and the d-pad stays flat
+    tab.dt.call('Emulation.setEmulatedMedia', features=[{'name': 'prefers-reduced-motion', 'value': 'reduce'}])
+    try:
+        def calm():
+            tab.touch('touchStart', {0: (dpad[0] + dpad[2] / 3, dpad[1])})
+            out = [(wait_for(lambda: rig.pad == RIGHT, PAD_WAIT), f'Right held with Reduce Motion: {rig.pad:#06x}')]
+            time.sleep(0.4)
+            flat = tab.js(DPAD_SUM)
+            out.append((tab.js('lean.step') == 0 and flat != rest, 'with Reduce Motion it stays flat, its arm lit'))
+            out.append((flat not in leaned.get('Right', (flat,)), 'and neither leaned picture is that flat one with its arm lit'))
+            tab.touch('touchEnd', {})
+            wait_for(lambda: rig.pad == 0, PAD_WAIT)
+            return out
+        on_one_link(tab, calm, rig, lift)
+    finally:
+        tab.dt.call('Emulation.setEmulatedMedia', features=[{'name': 'prefers-reduced-motion', 'value': 'no-preference'}])
+        tab.until(f'{DPAD_SUM} === {rest}', 5)
 
 
 def haptics(tab, rig, fixture, say):
@@ -1493,6 +1562,7 @@ def main():
             run('keyboard_to_pad', keyboard_to_pad, tab, rig, fixture, say)
             run('touch_to_pad', touch_to_pad, tab, rig, fixture, say)
             run('touch_areas', touch_areas, tab, rig, fixture, say)
+            run('dpad_leans', dpad_leans, tab, rig, fixture, say)
             run('haptics', haptics, tab, rig, fixture, say)
             run('status_and_buttons', status_and_buttons, tab, rig, fixture, say)
             run('picture_size', picture_size, tab, rig, fixture, say)

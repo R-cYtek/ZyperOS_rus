@@ -7150,8 +7150,9 @@ dark one. Held, a key is the **accent**, sunk (no highlight, its shade all
 round, its legend in **on-accent**). The d-pad leans to the held side, as a
 real one tips on its pivot *(my note, 2026-12-24: "keep that cool
 inclination animation")*: the held side goes away from the eye and is
-drawn smaller, the other comes nearer and larger, by 16 degrees, and the
-d-pad is drawn again on the cells for it, each of the eight directions
+drawn smaller, the other comes nearer and larger, by 26 degrees with the
+eye near, and it slides three cells to the held side, so the lean is plain
+at a phone's size; the d-pad is drawn again on the cells for it, each of the eight directions
 half way and all the way (a diagonal is the lean to one side and then the
 other, so no edge is torn), never a picture turned. It is flat with its arm
 lit at the touch itself, half way 55 ms on and all the way 55 ms after

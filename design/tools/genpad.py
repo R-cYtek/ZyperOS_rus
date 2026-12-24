@@ -55,9 +55,10 @@ HELD = dict(face="l", hi="L", shade="L", ink="X")
 # The d-pad leans to the held side, as a real one tips on its pivot: the held
 # side goes away from the eye and is drawn smaller, the other side comes
 # nearer and larger. Two frames a direction: half way and all the way.
-LEAN_DEG = (8, 16)
-LEAN_EYE = 2.2 * 48             # how far the eye is, in cells
-LEAN = 52                       # a leaned d-pad's side: a cell more room all round
+LEAN_DEG = (13, 26)
+LEAN_EYE = 1.5 * 48             # how far the eye is, in cells: near, so the lean is plain at a phone's size
+LEAN_SINK = (1, 3)              # and it slides this many cells to the held side, half way and all the way
+LEAN = 54                       # a leaned d-pad's side: three cells more room all round
 
 DPAD, ARM = 48, 16              # the d-pad's side and an arm's width, in cells
 ROUND = 28                      # B's and A's side
@@ -177,11 +178,12 @@ def leaned(c, name, step):
                 for x in range(DPAD):
                     if over[y][x] != ".":
                         flat[y][x] = over[y][x]
-    # A diagonal is the lean to one side and then to the other, each a
-    # little less: every step is along the grid, so no edge is torn
-    t = math.radians(LEAN_DEG[step - 1]) * (0.75 if vx and vy else 1)
-    g = tip(flat, DPAD, vx, 0, t, step * 0.5) if vx else tip(flat, DPAD, 0, 0, 0, 0)
-    return tip(g, LEAN, 0, vy, t, step * 0.5) if vy else g
+    # A diagonal is the lean to one side and then to the other, each
+    # less: every step is along the grid, so no edge is torn
+    t = math.radians(LEAN_DEG[step - 1]) * (0.62 if vx and vy else 1)
+    sink = LEAN_SINK[step - 1] * (0.67 if vx and vy else 1)
+    g = tip(flat, DPAD, vx, 0, t, sink) if vx else tip(flat, DPAD, 0, 0, 0, 0)
+    return tip(g, LEAN, 0, vy, t, sink) if vy else g
 
 
 def tip(src, side, ux, uy, t, sink):
