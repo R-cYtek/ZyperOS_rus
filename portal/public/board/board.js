@@ -577,6 +577,17 @@
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
     "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), copied: T("Copied."),
   };
+  // The bar's places on a phone: the one you are in is in view, and the line
+  // fades on each side that has more
+  const line = document.querySelector(".bbar .places");
+  if (line) {
+    const place = line.querySelector("[aria-current]");
+    const edges = () => { line.classList.toggle("more-l", line.scrollLeft > 1); line.classList.toggle("more-r", line.scrollLeft + line.clientWidth < line.scrollWidth - 1); };
+    if (place) line.scrollLeft = place.offsetLeft - (line.clientWidth - place.offsetWidth) / 2;
+    edges();
+    line.addEventListener("scroll", edges, { passive: true });
+    addEventListener("resize", edges);
+  }
   const headZy = document.querySelector(".bbar .zy");
   function hop() {
     if (!headZy || still) return;

@@ -305,8 +305,8 @@ const board = {
       }
       // and a maintainer's own session drafts
       if (person && person.roles.has("maint") && !STAMP.test(url.pathname)) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
-      // and the owner's tips to check
-      if (tips.isOwner(person, env)) waiting += tipsToCheck = await tips.tipsWaiting(env);
+      // The owner's tips to check, which have a place and a count of their own
+      if (tips.isOwner(person, env)) tipsToCheck = await tips.tipsWaiting(env);
       // A signed-in person reads the Board in their own language on every
       // browser: the switch's pick here changes it, and one with none yet
       // keeps the language this browser asked for
