@@ -118,6 +118,7 @@ klog_open
 lang_parse
 lastboot_crash_seen
 lastboot_watch
+late_work_tick takes away the word a launcher before this one left for the card's scripts (src/latework.h); no card write
 launch
 levels_init
 levels_keys
