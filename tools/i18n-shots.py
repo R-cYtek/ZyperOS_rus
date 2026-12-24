@@ -494,6 +494,9 @@ EXTRA = {
     "tour-quit-wrong": ("demo", "PS1", ["--tour", "quit", "3000", "--tour-wrong", "x", "420"]),
     # ...and the player's MENU counted: its check on, the menu waiting for X
     "tour-quit-held": ("demo", "PS1", ["--tour", "quit", "2000", "--tour-held", "400"]),
+    # Take a Screenshot: the saved picture's pop-up on the stage; L1 alone
+    "tour-shot": ("demo", "PS1", ["--tour", "shot", "2400"]),
+    "tour-shot-wrong": ("demo", "PS1", ["--tour", "shot", "3000", "--tour-wrong", "l1", "420"]),
     # Lock the Screen: the lock's panel on the dark stage; L2 alone (hold
     # MENU too) and MENU alone (how the chord goes)
     "tour-lock": ("demo", "PS1", ["--tour", "lock", "2600"]),
@@ -2360,6 +2363,15 @@ for _name, _flags in (("portload-later-hold", ["--portload-later", "--portload",
     EXTRA[_name] = ("portdocs", "PRT", _flags + ["--menu-button", "select"])
 EXTRA["tour-menu-hold"] = ("demo", "PS1", ["--tour", "menu", "2000", "--menu-button", "select"])
 EXTRA["tour-quit-hold"] = ("demo", "PS1", ["--tour", "quit", "1900", "--menu-button", "select"])
+# Settings left waiting five seconds: another button, for a unit with no MENU
+# key, and the lesson after it on one
+EXTRA["tour-menu-other"] = ("demo", "PS1", ["--tour", "menu", "6000"])
+# ...and its line once that button landed it: the stick's press where the
+# handheld has one, and SELECT held
+EXTRA["tour-menu-now"] = ("demo", "PS1", ["--tour", "menu", "6000", "900", "--tour-other", "stick"])
+EXTRA["tour-menu-now-hold"] = ("demo", "PS1", ["--tour", "menu", "6000", "900", "--tour-other", "select",
+                                                "--menu-button", "select", "--no-menu-key"])
+EXTRA["tour-quit-nokey"] = ("demo", "PS1", ["--tour", "quit", "1900", "--no-menu-key"])
 
 # A game's loading picture (src/loadstate.c, DESIGN.md 11.73): a start's, the
 # cover zoomed in, at each of its three lines (a zip unpacking, its bar part
