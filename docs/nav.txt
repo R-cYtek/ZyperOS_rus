@@ -29,6 +29,7 @@ page words reference docs/system/words.md
 
 group "The pieces"
 page card system docs/system/card.md
+page running system docs/system/running.md
 
 book porting "Porting" "Port to a handheld"
 group "The path"
