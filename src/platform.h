@@ -217,6 +217,9 @@ void plat_menu_again(void);   /* shared: platform.c */
  * the handheld's own key alone, IN_R3 or IN_L3, or IN_SELECT for SELECT
  * held. Kept across a profile change on the host (--device) */
 void plat_menu_as(in_button as);   /* shared: platform.c */
+/* Told each time the handheld's own MENU key goes down, from inside
+ * plat_input_poll: never for its stand-in. NULL for nobody */
+void plat_in_own_menu(void (*fn)(void));   /* shared: platform.c */
 /* The next frame presented, as it was drawn and before the volume bar over
  * it, given to `done` as an ARGB8888 surface at the drawing's size (the
  * caller's to free), on this thread; NULL to forget one asked for. A video
