@@ -4,8 +4,11 @@ Subject: [PATCH] mfd: rk8xx: RK817: the battery's current limit off, as its vend
 Not from upstream. The RK817 limits the current it takes from the battery:
 register 0xEC, on at 3 A after every power-up (it reads 0x0a: bit 3 the
 limit's enable, bits 2 to 0 the step, 2 for 3 A). Over it the chip holds the
-battery back, the system supply gives way, and under its low limit (2.7 V)
-the RK817 restarts the handheld: the start after it says ON_SOURCE 0x14.
+battery back and the system supply gives way. A short dip like that is most
+likely what resets some R36S as a USB Wi-Fi adapter starts; it is not proven.
+The start after such a reset says ON_SOURCE 0x14: the chip's reset line was
+pulled low (0x10) and its sleep pin restarted it (0x04). That value does not
+say why: an R36S with a full battery and nothing wrong had it too.
 
 Rockchip's own U-Boot turns that limit off at every start, for the RK817
 alone (its fuel gauge driver, rk817_fg_init() in
