@@ -124,6 +124,34 @@ int main(void)
 		ck(latework_start_over(&o, 70001), "and a later game does not take it back");
 	}
 
+	/* A check's shorter wait: only shorter, only on purpose, and the rest of
+	 * the rule holds */
+	{
+		latework c = { 0 };
+
+		ck(latework_after_env(NULL) == LATEWORK_AFTER_MS && latework_after_env("") == LATEWORK_AFTER_MS,
+		   "nothing said: the launcher's ten seconds");
+		ck(latework_after_env("0") == 0 && latework_after_env("250") == 250, "a check's wait in ms");
+		ck(latework_after_env("60000") == LATEWORK_AFTER_MS && latework_after_env("99999999999999999999") == LATEWORK_AFTER_MS,
+		   "never longer than the launcher's own");
+		ck(latework_after_env("-5") == LATEWORK_AFTER_MS && latework_after_env("2s") == LATEWORK_AFTER_MS &&
+		   latework_after_env(" 5") == LATEWORK_AFTER_MS, "not a number: the launcher's own");
+		ck(!latework_may_after(&c, 999999, 0), "with no wait at all: still none before the first frame");
+		latework_first_frame(&c, 1000);
+		ck(latework_may_after(&c, 1000, 0) && !latework_may_after(&c, 1249, 250) && latework_may_after(&c, 1250, 250),
+		   "after the first frame: the check's wait counts");
+		latework_game_open(&c);
+		ck(!latework_may_after(&c, 99999, 0), "and a game holds it back as ever");
+		latework_game_close(&c, 100000);
+		ck(latework_may_after(&c, 100000, 0) && !latework_may(&c, 100000), "the launcher's own question is not changed by it");
+		{
+			latework o = { 0 };
+
+			latework_first_frame(&o, 1000);
+			ck(latework_start_over_after(&o, 1000, 0) && latework_start_over(&o, 1001), "the start's end with a check's wait, and for good");
+		}
+	}
+
 	/* The home's mark for launch.sh: made at the first frame, nothing where
 	 * its folder is not there */
 	{

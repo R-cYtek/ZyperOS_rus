@@ -71,10 +71,37 @@ static inline void latework_game_close(latework *l, unsigned now)
 	if (l->drawn) l->since = now;
 }
 
-/* May work that can wait run at `now`? The clock may wrap */
+/* May work that can wait run at `now`, where the wait is `after` ms? The
+ * clock may wrap. The launcher's wait is LATEWORK_AFTER_MS; a check on the
+ * host may name a shorter one (latework_after_env), so that it need not stand
+ * ten real seconds, and everything else of the rule holds for it as well */
+static inline bool latework_may_after(const latework *l, unsigned now, unsigned after)
+{
+	return l->drawn && !l->game && now - l->since >= after;
+}
+
+/* May work that can wait run at `now`? */
 static inline bool latework_may(const latework *l, unsigned now)
 {
-	return l->drawn && !l->game && now - l->since >= LATEWORK_AFTER_MS;
+	return latework_may_after(l, now, LATEWORK_AFTER_MS);
+}
+
+/* The wait a check asked for in `said` (the environment's
+ * ZYPEROS_LATE_WORK_MS): a whole number of ms, never longer than the
+ * launcher's own. Nothing said, or not a number: the launcher's own. So the
+ * name can only shorten the wait, and only for whoever sets it on purpose */
+static inline unsigned latework_after_env(const char *said)
+{
+	unsigned v = 0;
+	const char *p = said;
+
+	if (!p || !*p) return LATEWORK_AFTER_MS;
+	for (; *p; p++) {
+		if (*p < '0' || *p > '9') return LATEWORK_AFTER_MS;
+		if (v > LATEWORK_AFTER_MS) continue;
+		v = v * 10 + (unsigned)(*p - '0');
+	}
+	return v < LATEWORK_AFTER_MS ? v : LATEWORK_AFTER_MS;
 }
 
 /* Is the start over? True once work that can wait may run for the first
@@ -83,10 +110,14 @@ static inline bool latework_may(const latework *l, unsigned now)
  * latework_may is for work that must stand back for every game. A player who
  * never lets the home rest gets it too: only time counts, not the buttons. A
  * launcher that starts again after a port is a start again */
+static inline bool latework_start_over_after(latework *l, unsigned now, unsigned after)
+{
+	if (!l->over && latework_may_after(l, now, after)) l->over = true;
+	return l->over;
+}
 static inline bool latework_start_over(latework *l, unsigned now)
 {
-	if (!l->over && latework_may(l, now)) l->over = true;
-	return l->over;
+	return latework_start_over_after(l, now, LATEWORK_AFTER_MS);
 }
 
 /* A device's own work that can wait (the card's launch.sh, device_late):

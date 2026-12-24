@@ -291,6 +291,10 @@ static void t_mark(const char *what)
  * the time before it. */
 #define LATE_HOOK "/run/zyperos-late"
 static latework g_late;
+/* The wait, ten seconds; a check on the host names a shorter one in
+ * ZYPEROS_LATE_WORK_MS, so that it need not stand ten real seconds. Read at
+ * the first frame, before `drawn` is put, so every asker sees it */
+static unsigned g_late_after = LATEWORK_AFTER_MS;
 static latework late_get(void)
 {
 	latework l;
@@ -311,7 +315,10 @@ static void late_work_first_frame(void)
 	latework l = late_get();
 
 	/* For launch.sh: this launcher drew its home (latework_home_mark) */
-	if (!l.drawn) latework_home_mark(LATE_HOOK ".home");
+	if (!l.drawn) {
+		latework_home_mark(LATE_HOOK ".home");
+		g_late_after = latework_after_env(getenv("ZYPEROS_LATE_WORK_MS"));
+	}
 	latework_first_frame(&l, plat_now_ms());
 	late_put(&l);
 }
@@ -343,14 +350,14 @@ bool late_work_may(void)
 {
 	latework l = late_get();
 
-	return latework_may(&l, plat_now_ms());
+	return latework_may_after(&l, plat_now_ms(), g_late_after);
 }
 bool late_work_start_over(void)
 {
 	latework l = late_get();
 
 	l.over = g_late.over;
-	g_late.over = latework_start_over(&l, plat_now_ms());
+	g_late.over = latework_start_over_after(&l, plat_now_ms(), g_late_after);
 	return g_late.over;
 }
 /* A device's own work that can wait (the card's launch.sh, device_late): a

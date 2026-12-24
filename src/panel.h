@@ -551,6 +551,10 @@ extern unsigned t_boot0;
  * until ten seconds after its last. Asked where such work begins, and again
  * between the steps of work that goes on; from any thread. */
 bool late_work_may(void);
+/* For a check on the host: ZYPEROS_LATE_WORK_MS in the environment names a
+ * shorter wait than the ten seconds (a whole number of ms, 0 for none), for
+ * both questions. It can only shorten, and the first frame and a game hold
+ * as ever. Never set on a handheld. */
 /* Is the start over? True from the first time late_work_may() is, and then
  * for as long as the launcher runs, also in a game: for what begins once the
  * start is over and then stays. The launcher's thread only. */
