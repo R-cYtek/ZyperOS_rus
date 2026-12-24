@@ -14,7 +14,8 @@
 //   after it the row says why it is back: "new", "old", or "undone".
 // - session: an open question of a coding session on this maintainer's own
 //   machine, or one that stopped after a step was refused (src/machines.js), when it did not post it as a decision. Level
-//   3: only its session takes the answer.
+//   3: only its session takes the answer. After a minute: a permission that
+//   is given at once is no row. What it posted as a decision does not wait.
 // - draft: the Board changes of this maintainer's tools that wait for an OK,
 //   one row for each item, the boxes of /board/inbox/sessions.
 // - posts: the new posts that ZyperBot left for a maintainer, one row with
@@ -39,7 +40,7 @@
 import { waitingDrafts, boxesOf } from "./mcp/drafts.js";
 import { decisionsOf } from "./decisions.js";
 import { lapsed } from "./pull-holds.js";
-import { forPerson } from "./control-room.js";
+import { waitsFor, ALARM } from "./control-room.js";
 import { REPORTER_DAYS } from "./zyperbot-queue.js";
 
 // Who waits, the first thing the order goes by: a contributor, then what
@@ -129,7 +130,7 @@ export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs,
     if (s && s.state === "waits" && s.why === "answer" && (d.now === "open" || (["answered", "noted"].includes(d.now) && s.since <= d.answered_at))) asks.add(s);
     rows.push({ id: `decision-${d.id}`, kind: "decision", rank: s && !d.closed_at ? Math.min(d.rank, rankOf(s)) : d.rank, since: d.since, decision: d, session: s || null, quiet: d.now !== "open" });
   }
-  for (const s of sessions) if (forPerson(s) && mine.has(s.machine) && !asks.has(s))
+  for (const s of sessions) if (waitsFor(s, t, ALARM.rowMin) && mine.has(s.machine) && !asks.has(s))
     rows.push({ id: `session-${s.session}`, kind: "session", rank: rankOf(s), since: s.since, session: s });
   // Rank: the rest. A draft, a post and a close ask are about an item, and
   // the Board does not know that a contributor or a train waits for one

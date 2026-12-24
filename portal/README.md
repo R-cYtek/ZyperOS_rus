@@ -611,7 +611,7 @@ for the lane:
 | --- | --- | --- |
 | `decision-<id>` | what a session of theirs asked with the MCP's `ask` (below) | on the row, or in the session at level 3 |
 | `pr-<number>` | a contributor's pull request that waits for us | on GitHub, or "Not yet" on the row |
-| `session-<id>` | a session on one of their machines that waits for a person, with its `ask`, `answers` and `blocked`, or that stopped after a refused step; not while a decision it posted says the same | in the session |
+| `session-<id>` | a session on one of their machines that waits for a person, with its `ask`, `answers` and `blocked`, or that stopped after a refused step; after one minute of waiting (`ALARM.rowMin`), so a permission given at once is no row; not while a decision it posted says the same | in the session |
 | `item-<id>`, `draft-<id>` | their tools' drafts, one row an item, a new post's by itself | on the row, as on `/board/inbox/sessions` |
 | `posts` | the posts ZyperBot could not decide, with their count, less those a draft of theirs decides | in To review |
 | `close-<id>` | a reporter who asks to close what others share | on the row, as on the item's page |
