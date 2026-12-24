@@ -5703,9 +5703,19 @@ Update's page (11.17) with its own words, and its own art.
   points where What's New goes, what PortMaster is and that some ports need
   a game you own, kept up while it looks, downloads and unpacks; where the
   bar goes, "It downloads from GitHub over Wi-Fi." or, with no way out,
-  "Connect to Wi-Fi to download." and no A. The keys are **Install**
+  "Connect to Wi-Fi to download it, or add it to the card with ZyperOS
+  Installer." and no A. The keys are **Install**
   (Try Again after a problem) and **Back**; while it works only **Back, it
   goes on**, as System Update's download goes on.
+- **A on a port** whose script runs on PortMaster (it names PortMaster's
+  `control.txt`) opens this page too while PortMaster is not on the card,
+  and starts nothing: "Stardew Valley needs PortMaster to run." where the
+  two points go, as a problem is said, and as the first point while it
+  installs. B is back on the port. From the Ports shelf, Favorites and
+  Recents, for a port on either card; PortMaster is the system card's, so a
+  PortMaster folder on the second card does not count. A script that never
+  names `control.txt` starts as it is. *(2026-12-23: with no PortMaster
+  every port ended at once, back on the shelf with nothing said.)*
 - **The bar** is System Update's: "Downloading" and "9.8 of 24 MB", then
   "Checking the download" full, then "Unpacking" by bytes.
 - **Done:** "Version 2026.06.23-0015 · installed", two points (it is on the

@@ -2338,6 +2338,12 @@ PM_STATES = {
     "portmaster-offer": ("", "none"),
     "portmaster-offline": ("", "nonet"),
     "portmaster-old-system": ("", "nopython"),
+    # Opened by A on a port that runs on PortMaster: which one, with a
+    # network and with none, and while it installs
+    "portmaster-needs": ("", "needs"),
+    "portmaster-needs-offline": ("", "nonet,needs"),
+    "portmaster-needs-downloading": ("state downloading\nversion 2026.06.23-0015\ntotal 24121702\ndone 6100000\n",
+                                     "running,needs"),
     "portmaster-looking": ("state checking\n", "running"),
     "portmaster-downloading": ("state downloading\nversion 2026.06.23-0015\ntotal 24121702\ndone 6100000\n", "running"),
     "portmaster-verifying": ("state verifying\nversion 2026.06.23-0015\n", "running"),
