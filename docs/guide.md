@@ -2565,8 +2565,8 @@ not connect or needs you to sign in again; the row in MENU says which.
 
 **What it reaches.** Only what you open: File Transfer while its page is up,
 SSH while it is on, and the devices you paired in Sync. File
-Transfer then shows two addresses: the one for this Wi-Fi, and **From away**,
-which your other devices open from anywhere.
+Transfer then shows two addresses: the one for this Wi-Fi, and **With Private
+Network**, which your other devices open from anywhere.
 Downloads and everything else use your Wi-Fi as before. It is no VPN for the
 handheld's other traffic.
 
