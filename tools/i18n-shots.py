@@ -880,6 +880,7 @@ for _k in ("available", "ready", "drive", "room"):
 # and About ZyperOS's Last Restart row, from the card's copy said yesterday
 EXTRA.setdefault("lastboot-start", ("demo", "PS1", ["--lastboot", "stage=L1;reason=W;kernel_time=118.4"]))
 EXTRA.setdefault("lastboot-froze", ("demo", "PS1", ["--lastboot", "stage=H;reason=P;kernel_time=18342.5"]))
+EXTRA.setdefault("lastboot-crash", ("demo", "PS1", ["--lastboot", "stage=H;reason=C"]))
 EXTRA.setdefault("about-0-restart", ("demo", "PS1", ["--about", "0"]))
 # Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
 # 11.79): the games found so far, and at its end what changed, each count in
