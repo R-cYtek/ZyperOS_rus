@@ -92,6 +92,15 @@ typedef enum { DEV_WIFI_NONE, DEV_WIFI_ADAPTER, DEV_WIFI_BUILTIN } dev_wifi;
  * At has until the player picks. */
 #define DEV_THROTTLE_PX30(def) { .trip = 1, .tree_c = 85, .def_c = (def) }
 
+/* The TrimUI A133P's slow-down trip (Brick, Brick Pro, Smart Pro): trip 1 of
+ * cpu_thermal_zone, the one its cooling map names, `tree` C in the device
+ * tree as in TrimUI's own (63 on the Brick and the Brick Pro, 80 on the
+ * Smart Pro); its gpu_thermal_zone has no trips, so `zones` names the CPU's
+ * alone. Slow Down At goes 5 and 10 C under it, never over it (step_c
+ * THROTTLE_DOWN_C, -5), and has the tree's own until the player picks. */
+#define DEV_THROTTLE_A133P(tree, zones_) \
+	{ .trip = 1, .tree_c = (tree), .def_c = (tree), .step_c = -5, .zones = (zones_) }
+
 typedef struct device_profile {
 	const char *id;          /* "pixel2": --device, the build's DEVICE */
 	const char *name;        /* "GKD Pixel 2", as people call it */
@@ -245,13 +254,18 @@ typedef struct device_profile {
 	 * every RK3326 handheld px30.dtsi's trip 1, 85 C (soc-thermal's on the
 	 * CPU's cpufreq, gpu-thermal's on the GPU's devfreq; trip 0, 70 C, has
 	 * no map). MENU > System > Slow Down At moves it 5 or 10 C up
-	 * (src/throttle.h, plat_throttle_set). tree_c 0: no row, the tree's
-	 * trips left as they are, where they are other (the Brick's slow its
-	 * chip at 58 and 63 C and power it off at 90 C) */
+	 * (src/throttle.h, plat_throttle_set); on the TrimUI handhelds 5 or
+	 * 10 C down, never over the tree's own (step_c THROTTLE_DOWN_C).
+	 * tree_c 0: no row, the tree's trips left as they are */
 	struct {
 		int trip;
 		int tree_c;
 		int def_c;   /* Slow Down At's until the player picks: one of its choices */
+		int step_c;  /* between two choices from tree_c: 0 for THROTTLE_STEP_C up */
+		/* The zones that have that trip, where not every one of
+		 * thermal_zones does (the A133P's gpu_thermal_zone has no trips):
+		 * NULL for thermal_zones (dev_throttle_zones) */
+		const char *const *zones;
 	} throttle;
 	/* The battery's voltage, in mV and under load, under which the launcher
 	 * saves the game and powers off whatever the level says, a little over
@@ -330,6 +344,12 @@ const dev_button *dev_button_of(const device_profile *p, in_button b);
  * name it ("Press %s for settings"): MENU on the Pixel 2 and the Brick, FN
  * on the R36S; MENU where `p` has none. Inline, as dev_role_keys, so the
  * tutorial's check needs no profile in force. */
+/* The zones whose throttle.trip Slow Down At moves */
+static inline const char *const *dev_throttle_zones(const device_profile *p)
+{
+	return p->throttle.zones ? p->throttle.zones : p->thermal_zones;
+}
+
 static inline const char *dev_menu_word(const device_profile *p)
 {
 	int i;

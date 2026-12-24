@@ -4596,9 +4596,14 @@ chip passes 85 C in about 2 min 20 s, and the kernel then holds its CPU at
 1008 MHz about half the time; the GPU has one step there, so only the CPU
 slows. The row trades heat for that speed. Only where the profile names
 such a trip (`throttle`, src/throttle.h): every RK3326 handheld, whose trees
-all take px30.dtsi's zones. Not on the TrimUI handhelds or the RG35XX SP,
-whose trees slow their chips at other trips (the Brick's at 58 and 63 C,
-its critical trip at 90 C).
+all take px30.dtsi's zones, and *(2026-12-24)* the TrimUI handhelds, where
+the three go down from the tree's own trip, never over it: 63, 58 and 53°C
+on the Brick and Brick Pro (the A133P's trip 1 of cpu_thermal_zone; 58 C
+has no cooling map, 90 C is critical), 80, 75 and 70°C on the Smart Pro
+(70 C no map, 110 C critical), 70, 65 and 60°C on the Smart Pro S (its
+three zones' 70 C trip, 105 C critical), the tree's own until the player
+picks; the same note is true of them. Not on the RG35XX SP, a volunteers'
+port.
 
 ### 11.24 A battery too low to start
 A start at 2% or less off the charger (BATT_EMPTY_PCT, where a game already

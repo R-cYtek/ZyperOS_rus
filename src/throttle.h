@@ -14,6 +14,17 @@
  * the critical trip, which is never touched. Until the player picks, it is
  * the profile's default: 90 C on the R36S, the tree's own on the others.
  *
+ * On the TrimUI handhelds the choices go the other way: the tree's own trip,
+ * then 5 and 10 C under it (the profile's step_c, THROTTLE_DOWN_C), never
+ * over it, so a player can trade speed for a cooler handheld. Their kernels
+ * run step_wise too, and only the trip with a cooling map slows the chip:
+ * on the A133P (Brick, Brick Pro: 58, 63 and a critical 90 C; Smart Pro: 70,
+ * 80 and 110 C, as TrimUI's own trees have them) trip 1, 63 or 80 C, on
+ * cpu_thermal_zone alone, its gpu_thermal_zone having no trips; on the
+ * Smart Pro S's A523 the 70 C passive trip of its cpub, cpul and gpu zones,
+ * their trip 0 once its tree drops TrimUI's 60 C trip that has no map
+ * (critical 105 C). So 63, 58 and 53 C; 80, 75 and 70 C; 70, 65 and 60 C.
+ *
  * The kernel takes the trip in its zones' trip_point_<n>_temp (writable by
  * root on these kernels) and forgets it at a power-off, so the launcher
  * gives it at every start and when the row changes (plat_throttle_set);
@@ -30,25 +41,32 @@
  * the profile's default */
 #define THROTTLE_KEY "throttle"
 
-/* The row's choices: the tree's own trip, then THROTTLE_STEP_C over it each */
+/* The row's choices: the tree's own trip, then a step from it each:
+ * THROTTLE_STEP_C over it (a profile's step_c 0, the RK3326's), or
+ * THROTTLE_DOWN_C under it (the TrimUI handhelds') */
 #define THROTTLE_CHOICES 3
 #define THROTTLE_STEP_C  5
+#define THROTTLE_DOWN_C  (-5)
+
+/* The step a profile's throttle.step_c gives: THROTTLE_STEP_C for 0 */
+int throttle_step_c(int step_c);
 
 /* Choice `i` (0 to THROTTLE_CHOICES - 1) on a tree whose trip is `tree_c`,
- * in degrees C; 0 for none (no tree, or `i` past the last) */
-int throttle_choice(int tree_c, int i);
+ * stepping by `step_c` (throttle_step_c), in degrees C; 0 for none (no
+ * tree, or `i` past the last) */
+int throttle_choice(int tree_c, int step_c, int i);
 
 /* Where `c` is among the choices, from 0; -1 when it is none of them */
-int throttle_index(int tree_c, int c);
+int throttle_index(int tree_c, int step_c, int c);
 
 /* A saved value as the degrees in force: `saved` when it is one of the
  * choices, else the handheld's default `def_c` (nothing saved, a value from
  * another tree, a number no choice has), or the tree's own where that is no
  * choice either. 0 where there is no tree trip (`tree_c` 0). */
-int throttle_valid(int tree_c, int def_c, int saved);
+int throttle_valid(int tree_c, int step_c, int def_c, int saved);
 
 /* The choice `d` steps away from `c` (-1 or +1), round past either end, as
  * Charge Limit's go; from the tree's own when `c` is none of them */
-int throttle_step(int tree_c, int c, int d);
+int throttle_step(int tree_c, int step_c, int c, int d);
 
 #endif

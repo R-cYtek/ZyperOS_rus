@@ -1064,14 +1064,14 @@ static void menu_choices(app *a, int sys, bool games)
 		 * step them (throttle_step), each with what the row is for under
 		 * it: the trade between the heat and the speed */
 		static const char *tnotes[THROTTLE_CHOICES];
-		int tree = plat_profile()->throttle.tree_c;
+		int tree = plat_profile()->throttle.tree_c, step = plat_profile()->throttle.step_c;
 
 		for (i = 0; i < THROTTLE_CHOICES; i++) {
-			snprintf(P[15].buf[i], sizeof P[15].buf[i], "%d\xc2\xb0" "C", throttle_choice(tree, i));
+			snprintf(P[15].buf[i], sizeof P[15].buf[i], "%d\xc2\xb0" "C", throttle_choice(tree, step, i));
 			P[15].lab[i] = P[15].buf[i];
 			tnotes[i] = T(S_SYSMENU_SLOW_DOWN_NOTE);
 		}
-		cur = throttle_index(tree, g_throttle_c);
+		cur = throttle_index(tree, step, g_throttle_c);
 		g_pm_choice[PM_THROTTLE] = ch_make(&P[15], THROTTLE_CHOICES, cur, false);
 		g_pm_choice[PM_THROTTLE].notes = tnotes;
 	}
@@ -3208,7 +3208,8 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	 * hot" told at once, so the chip slows at the new trip from the zones'
 	 * next reading */
 	if (sel == PM_THROTTLE && (d || key == IN_ACCEPT)) {
-		g_throttle_c = throttle_step(plat_profile()->throttle.tree_c, g_throttle_c, d ? d : 1);
+		g_throttle_c = throttle_step(plat_profile()->throttle.tree_c, plat_profile()->throttle.step_c,
+		                             g_throttle_c, d ? d : 1);
 		db_set_int(db_dev(), THROTTLE_KEY, g_throttle_c);
 		throttle_apply();
 		redraw_now();

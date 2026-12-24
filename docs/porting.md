@@ -479,8 +479,12 @@ never guesses, each with where it came from.
   handheld on (section 4), and `throttle`, the trip of those zones that the
   tree's cooling maps hang on, its degrees and Slow Down At's default
   (`DEV_THROTTLE_PX30(85)` on an RK3326, whose trees all take px30.dtsi's
-  zones), which MENU > System > Slow Down At moves 5 or 10 C up; leave it out
-  (no row) where the tree's trips are other.
+  zones), which MENU > System > Slow Down At moves 5 or 10 C up; on a
+  TrimUI handheld `step_c` -5 moves it 5 or 10 C down, never over the
+  tree's own (`DEV_THROTTLE_A133P(63, zones)`, with `zones` the ones that
+  have the trip where not all of `thermal_zones` do), and
+  `make check-throttle-trees` holds the numbers against the tree. Leave it
+  out (no row) where nobody has read the tree's trips yet.
 - **Card slots:** `card_slots`, 1, or 2 where a second microSD slot holds
   games beside the system card, and then `slot2_name`, the second slot's
   name as the case prints it ("TF2"). A second slot also needs its image's
