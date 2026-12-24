@@ -85,7 +85,7 @@ const STEPS = {
 };
 export const ALARM = { queue: tk("Build queue is high"), held: tk("A train is held"), gates: tk("Gates fail"), checks: tk("GitHub's checks are red"), conflicts: tk("Conflicts"),
   contributors: tk("Contributors wait"), review: tk("Review waits"), flaky: tk("A check is not steady"), bot: tk("ZyperBot is stopped"), reporter: tk("A reporter is silent"),
-  disk: tk("The disk is low"), machine: tk("A machine is silent"), label: tk("A job's label is wrong"), unplanned: tk("Work has no version"), asks: tk("A session waits for you"), lost: tk("A session is gone"), device: tk("Two sessions on one handheld") };
+  disk: tk("The disk is low"), machine: tk("A machine is silent"), label: tk("A job's label is wrong"), unplanned: tk("Work has no version"), asks: tk("A session waits for you"), lost: tk("A session is gone"), device: tk("Two sessions on one handheld"), kept: tk("A kept number is wrong") };
 // The alarms that a panel of the page shows, not a station
 const PANEL = { asks: "sessions", lost: "sessions", device: "machines" };
 // What a job says it is, and the build queue's classes (src/machines.js)
@@ -192,6 +192,9 @@ function rowsOf(id, room) {
 }
 // What holds a train that waits: the job at the head of the queue
 const heldSays = (h, t) => tr("Behind {name}: it waits {age} and wants {n} slots.", { name: h.folder || h.what || tr("No name"), age: span(t - h.since), n: h.slots });
+const WRONG = { votes: tk("#{id}, votes: {a}, counted {b}"), comments: tk("#{id}, comments: {a}, counted {b}"), looking: tk("#{id}, interested: {a}, counted {b}"), fixed: tk("#{id}, fix merged: {a}, by its pull requests {b}"),
+  step: tk("#{id}, step since {a}, by its events {b}") };
+const utc = at => (at == null ? "–" : new Date(at).toISOString().slice(0, 16).replace("T", " ") + " UTC");
 export function alarmSays(a, t) {
   const f = a.f;
   switch (a.key) {
@@ -209,6 +212,8 @@ export function alarmSays(a, t) {
     case "asks": return tr("{n} sessions, the longest {age}", { n: f.n, age: span(t - f.since) });
     case "lost": return tr("{n} sessions stopped at work", { n: f.n });
     case "unplanned": return tr("{n} items in progress", { n: f.n });
+    // The first three, with both values; the MCP's tool has them all
+    case "kept": return f.wrong.slice(0, 3).map(w => (w.what === "step" ? tr(WRONG.step, { id: w.id, a: utc(w.kept), b: utc(w.counted) }) : tr(WRONG[w.what], { id: w.id, a: w.kept, b: w.counted }))).join("; ") + (f.wrong.length > 3 ? ` +${f.wrong.length - 3}` : "");
     case "label": return tr("{n} jobs of session {id}", { n: f.n, id: shortId(f.session) });
   }
   return "";
@@ -222,7 +227,7 @@ export function words(room) {
       for_you: s.hands || 0, readouts: readouts(s, room).map(([label, value]) => ({ label, value: value == null ? tr(NONE) : value })), now: rowsOf(s.id, room).map(r => ({ title: r.title, ...(r.code ? { what: r.code } : {}), note: r.meta, ...(r.session ? { session: r.session } : {}), ...(r.lane ? { lane: r.lane } : {}), ...(r.held ? { held_by: heldSays(r.held, t) } : {}), ...(r.href ? { url: r.href } : {}) })) })),
     alarms: room.alarms.map(a => ({ key: a.key, title: tr(ALARM[a.key]), on: a.on, level: a.level, station: a.st, detail: a.on ? alarmSays(a, t) : "",
       machine: (room.machines.find(m => m.id === a.machine) || {}).name || null, since: a.since ? new Date(a.since).toISOString() : null, taken_by: a.taken_by, taken_client: a.taken_client, note: a.note, ...(a.key === "unplanned" ? { items: room.unplanned } : {}),
-      ...(a.key === "device" ? { device: a.f.name } : {}), ...(a.f.sessions ? { sessions: a.f.sessions.map(s => ({ title: s.title, since: new Date(s.since).toISOString(), ...(s.kind ? { kind: s.kind } : {}) })) } : {}) })),
+      ...(a.key === "device" ? { device: a.f.name } : {}), ...(a.key === "kept" && a.on ? { wrong: a.f.wrong.map(w => (w.what === "step" ? { ...w, kept: utc(w.kept), counted: utc(w.counted) } : w)) } : {}), ...(a.f.sessions ? { sessions: a.f.sessions.map(s => ({ title: s.title, since: new Date(s.since).toISOString(), ...(s.kind ? { kind: s.kind } : {}) })) } : {}) })),
     line: room.held ? tr("The line is held at {station}", { station: tr(NAME[room.held.id]) }) : room.warned ? tr("The line runs, with warnings") : tr("The line runs"),
     runs_alone: room.autoN, next_release: room.version,
   };

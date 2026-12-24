@@ -36,7 +36,7 @@ import * as runs from "./runs.js";
 import * as pack from "./pack.js";
 import * as discord from "./discord.js";
 import * as founding from "./founding.js";
-import { refreshJoined, backfillSeasoned } from "./trust.js";
+import { refreshJoined, backfillSeasoned, countSeasoned } from "./trust.js";
 import { confirmHeld } from "./bones.js";
 import { privacyPage, deletePage, deleteAccount } from "./pages/privacy.js";
 import { developersPage } from "./pages/developers.js";
@@ -57,6 +57,7 @@ import * as tips from "./tips.js";
 import { reviewStates } from "./zyperbot-queue.js";
 import * as machines from "./machines.js";
 import { recordAlarms } from "./control-room.js";
+import { checkKept } from "./kept.js";
 import { dropOldAlarms } from "./alarms.js";
 import { controlRoomPage, stampPage } from "./pages/control-room.js";
 import { answerPage, undoPage, dropOldDecisions } from "./decisions.js";
@@ -237,10 +238,10 @@ const ASSET = /^\/board\/(?:vendor\/)?[\w.-]+\.(css|js|mjs|svg|png|webp|txt)$/;
 // message to show (zb_ok), always gets a live page.
 // The key carries what every change moves on, so a hidden item, a take-down or
 // a block is gone for visitors at once, in the list and on its page: the count
-// of writes to the items' own tables (changes, migrations/0038), from any path,
-// and the pages' version (settings.page_v, pagesChanged) for the rest, such as
-// a comment. The time is a limit for what no write tells: a vote that begins to
-// count as its person's account grows old enough. Nothing on these pages is of
+// of writes to what these pages show of the items' own tables (changes,
+// migrations/0038 and 0043), from any path, and the pages' version
+// (settings.page_v, pagesChanged) for the rest, such as a comment. The time is a limit for what no write tells: a "Helpful" that begins
+// to count as its person's account grows old enough. Nothing on these pages is of
 // the minute: an item says its last activity in days, and its times as a clock.
 // The last one shown is kept a day more, for when the database refuses (src/soft.js).
 async function cacheKey(req, env, ctx, url, lang) {
@@ -285,7 +286,8 @@ const board = {
     const key = await cacheKey(req, env, ctx, url, lang);
     if (key) {
       const hit = await caches.default.match(key);
-      if (hit) { const r = new Response(hit.body, hit); r.headers.set("cache-control", "no-cache"); r.headers.set("x-board-cache", "hit"); return r; }
+      // Its max-age is for the copy; the browser's answer says what a new page's does (said, below)
+      if (hit) { const r = new Response(hit.body, hit); r.headers.delete("cache-control"); r.headers.set("x-board-cache", "hit"); return r; }
     }
     let person = null, waiting = 0, tipsToCheck = null;
     try {
@@ -298,7 +300,7 @@ const board = {
           + (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE close_ask IS NOT NULL AND +status IN ('accepted', 'progress')").first()).n;
       }
       // and a maintainer's own session drafts
-      if (person && person.roles.has("maint")) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
+      if (person && person.roles.has("maint") && !STAMP.test(url.pathname)) waiting += (await env.DB.prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE person_id = ? AND status = 'waiting'").bind(person.id).first()).n;
       // and the owner's tips to check
       if (tips.isOwner(person, env)) waiting += tipsToCheck = await tips.tipsWaiting(env);
       // A signed-in person reads the Board in their own language on every
@@ -371,10 +373,15 @@ const board = {
     await mailUpdates(env).catch(e => console.error("updates by email", e.message));
     const at = new Date(event.scheduledTime || Date.now());
     await readme.refreshCommunity(env, at.getTime()).catch(e => console.error("community numbers", e.message));
+    // The votes that begin to count with time (src/trust.js)
+    await countSeasoned(env.DB).catch(e => console.error("votes", e.message));
+    // Once a day, whether the numbers kept on some of the items are right (src/kept.js)
+    const daily = at.getUTCHours() === 9 && at.getUTCMinutes() < 15;
+    if (daily) await checkKept(env.DB).catch(e => console.error("kept numbers", e.message));
     // The Control Room's alarms that went on or off (src/alarms.js)
     // from tables read in the last 5 minutes when a page or a report did
     await recordAlarms(env, Date.now(), 5 * 60000).catch(e => console.error("alarms", e.message));
-    if (at.getUTCHours() !== 9 || at.getUTCMinutes() >= 15) return;
+    if (!daily) return;
     await claims.expireClaims(env, ctx);
     await backfillSeasoned(env.DB);
     await refreshJoined(env);
@@ -441,20 +448,33 @@ function provider(origin, env) {
   return providers.get(origin);
 }
 
+// Every answer says who may keep it. One that sets nothing is for this person
+// and this moment only: a page, a download or data with no word on it could be
+// kept by a cache on the way and given to somebody else.
+async function said(res) {
+  const r = await res;
+  if (r.headers.has("cache-control")) return r;
+  const out = new Response(r.body, r);
+  out.headers.set("cache-control", "private, no-store");
+  return out;
+}
+
+// Every request passes here, a tool's too: the one place that answers when
+// the database refuses. Any other error goes on as it is
+async function answer(req, env, ctx) {
+  try { return await provider(env.ORIGIN, env).fetch(req, env, ctx); } catch (e) {
+    if (!dbRefused(e)) throw e;
+    console.error("the database refuses", req.method, new URL(req.url).pathname);
+    return softAnswer(req, env).catch(e2 => {
+      // The answer itself failed: still no error page of Cloudflare's
+      console.error("the soft answer", e2 && e2.message);
+      return new Response("The Board cannot use its database until 00:00 UTC.\n", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-board": "1" } });
+    });
+  }
+}
+
 export default {
-  // Every request passes here, a tool's too: the one place that answers when
-  // the database refuses. Any other error goes on as it is
-  async fetch(req, env, ctx) {
-    try { return await provider(env.ORIGIN, env).fetch(req, env, ctx); } catch (e) {
-      if (!dbRefused(e)) throw e;
-      console.error("the database refuses", req.method, new URL(req.url).pathname);
-      return softAnswer(req, env).catch(e2 => {
-        // The answer itself failed: still no error page of Cloudflare's
-        console.error("the soft answer", e2 && e2.message);
-        return new Response("The Board cannot use its database until 00:00 UTC.\n", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-board": "1" } });
-      });
-    }
-  },
+  fetch: (req, env, ctx) => said(answer(req, env, ctx)),
   scheduled: (event, env, ctx) => board.scheduled(event, env, ctx),
 };
 

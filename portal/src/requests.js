@@ -1,7 +1,7 @@
 // Requests: posting, the similar ones, votes and follows, who may see what.
 import { award } from "./bones.js";
 import { html, redirect, done } from "./http.js";
-import { now, createRequest, firstStatus, requestById, countSince, freesAt, addEvent, getSetting, setStatus, VOTES } from "./db.js";
+import { now, createRequest, firstStatus, requestById, countSince, freesAt, addEvent, getSetting, setStatus } from "./db.js";
 import { notify } from "./notify.js";
 import { page } from "./pages/layout.js";
 import { zyper } from "./pages/zyper.js";
@@ -74,7 +74,7 @@ export async function similar(db, text, handheld, { exclude = 0, includeNew = tr
   const ws = words(text);
   if (!ws.length) return [];
   const rows = (await db.prepare(`SELECT r.id, r.title, r.body, r.status, r.handheld,
-      ${VOTES} AS votes
+      r.votes_n AS votes
     FROM requests r WHERE r.status IN ('new', 'accepted', 'progress', 'ready', 'released') AND (? OR r.status != 'new') AND r.id != ? ORDER BY r.id DESC LIMIT 1000`).bind(includeNew ? 1 : 0, exclude).all()).results;
   const flat = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, "");
   return rows.map(r => {

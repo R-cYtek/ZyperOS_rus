@@ -18,7 +18,7 @@ describe("the page cache", () => {
     expect(a.headers.get("x-board-cache")).toBe(null);
     const b = await call("/board" + q, ON);
     expect(b.headers.get("x-board-cache")).toBe("hit");
-    expect(b.headers.get("cache-control")).toBe("no-cache");
+    for (const r of [a, b]) expect(r.headers.get("cache-control")).toBe("private, no-store");
     expect(await b.text()).toContain("First one");
   });
   it("follows a write from any path, at once: a new item, a vote, a status, a claim, with no page asked to change it", async () => {

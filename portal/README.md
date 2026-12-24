@@ -337,7 +337,7 @@ requests, Build slots, Merge train, main, Test builds, Testers, Release). Each
 has a number against a limit, a lamp, and a mode: Auto (it runs alone), Assist
 (a tool does it and a person says yes) or Manual (a person does it). Over the
 line is what waits for the maintainer who looks ("For you", below), under it are
-seventeen alarms, the machines and a log. The stations, the alarms and the log
+eighteen alarms, the machines and a log. The stations, the alarms and the log
 only read; For you answers what the Board itself can answer. An open page follows
 the Board within seconds (Live, below). The rules (limits, lamps, alarms, an item's stage) are
 `src/control-room.js`; the words and the page are `src/pages/control-room.js`.
@@ -443,29 +443,53 @@ comes from elsewhere is told, not waited for:
 and past that every read fails until midnight UTC. So what the line takes from the
 Board's own tables is kept as one value (`keptBoard` in `src/control-room.js`,
 `settings.control_room_board`): the tables are read again only after a write to one
-of them, which triggers count in `changes` (`migrations/0038_reads.sql`; a new table
-that the line reads needs its three triggers). What depends on the time now is not
-in it. `test/budget.test.js` has a budget of rows for each page and call on a Board
-of the real one's size (`test/rows.js` counts them as D1 does): a change that reads
-more than its budget fails there.
+of them, which triggers count in `changes` (`migrations/0038_reads.sql` and
+`0043_kept_counts.sql`; a new table that the line reads needs its three triggers).
+`changes` has two counts. Id 1 is for what visitors' pages show too, and id 2 for
+what only the line reads: the drafts of maintainers' tools, a post's language and
+Urgent. For `requests` the triggers name the columns, so a new column that a page
+shows goes in `changes_requests_update`. What depends on the time now is not in the
+kept value. `test/budget.test.js` has a budget of rows for each page and call on a
+Board of the real one's size (`test/rows.js` counts them as D1 does): a change that
+reads more than its budget fails there.
+
+Some facts are kept on the item itself, by triggers in `0043_kept_counts.sql` and
+`0044_fewer_reads.sql`, so every path that writes keeps them right. `votes_n` is its votes that count (the view
+`vote_counts` has the rule), and `step_at` is when it came to its step: its last
+change of status, which words and edits in the step do not move. `comments_n`,
+`looking_n` (who is interested) and `fixed` (its work is
+in main: a pull request that fixes it is merged, and none linked to it is still open
+or a draft) are what the list shows beside an item (the view `item_counts`). Time alone also
+brings votes in, when a young account is old enough: the Board's timer counts those
+(`countSeasoned` in `src/trust.js`), so such a vote can count up to 15 minutes late.
+Once a day the timer holds 45 items' numbers against their own tables
+(`checkKept` in `src/kept.js`), so every item is looked at in 8 days. A wrong one
+is not mended: it lights the alarm **A kept number is wrong**, with the item and
+both values, since it means a way to write that the triggers miss. Find that, then
+use the MCP's `recount`.
 
 A visitor's list, item and Pack are kept until something changes, 5 minutes at most
-(`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): the same count is in their key,
+(`cacheKey` in `src/index.js`, `PAGE_CACHE_SECONDS`): count 1 is in their key,
 with the pages' version for what it does not count, such as a comment. A kept page
-costs 2 rows, a miss about 3,200 for the list and 70 for an item. The votes of all
-items are counted once each 15 minutes for the Control Room and the README's picture
-(`keptVotes` in `src/db.js`), and what that picture shows is found again when an item
-changed, or after 15 minutes (`boardNowKept` in `src/readme.js`). A write that would
-change nothing is not made, since it ends every kept page all the same. A day of 24
-busy hours is 2.9 million rows (`test/budget.test.js`); the aim is half of the plan's 5. What is left to
-save, with what it costs on that Board (216 open items, 13 new posts):
+costs 2 rows, a miss about 470 for the list and 38 for an item. The README's
+picture is 18. A write that would change nothing is not made, since it ends every
+kept page all the same. D1 counts a row once more when SQLite sorts it, so the
+list and a version's page are sorted in the Worker.
 
-- **Kept counts for the list.** Its query reads 3,352 rows for 216 items, because
-  each item counts its votes with their people, its comments and who is interested.
-  With those counts kept on the item (by triggers, as `changes` is), it would read
-  300 to 500. It is the largest read left, for signed-in people above all, whose
-  pages are never kept. A vote that begins to count as an account grows old enough
-  needs the daily job to count it.
+The Control Room's page asks for nothing while its tab is hidden, and once when it
+shows again. A machine's report alone makes no read of the tables: the page is made
+from the kept value, about 145 rows, and 1,130 after a change of a table. A day of 24 busy
+hours, with 10 of them watched, is 1.51 million rows (`VISIBLE` in
+`test/budget.test.js`). It counts the page's most, one whole read a minute; with
+one in 3 minutes, as was measured, it is 1.06 million. What is left to save, with
+what it costs on that Board:
+
+- **The Control Room's page after a change**, 0.68 million a day at most: each open
+  item, each claim, and the posts of 8 days.
+- **The reports while nobody looks**, 0.2 million: the line is read each 5 minutes
+  for the alarms.
+- **An item's page**, 0.2 million. Its kept page ends with a change of any item. A
+  version of its own would help only a page that is opened twice in 5 minutes.
 - **To review's word search.** Each new post there searches every item's words for
   one like it, about 1,760 rows a post: 15,867 of the page's 16,617. The search by
   meaning runs beside it. It could run for one post when somebody asks, or its
@@ -739,7 +763,7 @@ tool and the reason, never what the tool was given. A title and a branch have 12
 at most, a folder 200, `refused_what` 120, `recap` 400, `ask` 200, a model 60, an app 40, and there
 are 4 answers of 40 at most.
 
-The seventeen alarms are kept over time (`src/alarms.js`, tables `alarms` and
+The eighteen alarms are kept over time (`src/alarms.js`, tables `alarms` and
 `alarm_notes`): when each went on and off, who handles it and what they wrote.
 Which alarm is on is only the line's rule in `src/control-room.js`;
 `recordAlarms` there writes the changes: on the Board's timer, before
@@ -763,7 +787,7 @@ answered }`, never the words): the script keeps them in `decisions.json`, so a
 watcher can tell the session. The keys of the alarms: `queue`, `held`,
 `gates`, `checks`, `conflicts`, `contributors`, `review`, `flaky`, `bot`,
 `reporter`, `disk`, `machine`, `label`, `unplanned`,
-`asks`, `lost`, `device`.
+`asks`, `lost`, `device`, `kept`.
 
 The same line is the MCP's `control_room` tool, for a maintainer's coding tool:
 what waits for this maintainer (`for_you`: `{ id, kind, rank, since, who,
@@ -786,7 +810,9 @@ with the tool's name. The holder may still write after the alarm went off.
 
 `set_urgent` with `{ id, on, why }` sets or takes off an item's Urgent mark, in
 the same way: maintainers only, at once, with no draft, kept with the tool's
-name. `why` (1 to 300 characters) is needed when `on` is true.
+name. `why` (1 to 300 characters) is needed when `on` is true. `recount` with `{ id }`
+counts an item's kept numbers again, or every item's with no `id`, and says which
+were wrong.
 
 ## Connecting a coding tool (MCP)
 
