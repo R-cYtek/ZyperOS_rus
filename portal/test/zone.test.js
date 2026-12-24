@@ -7,6 +7,7 @@ import { meter } from "./rows.js";
 import { toolToken, session, tool } from "./oauth-helpers.js";
 import { okZone, pickZone, dayStart, daysAgo, byDay } from "../src/zone.js";
 import { line, snapshot } from "../src/control-room.js";
+import { tipNumbers } from "../src/pages/tips.js";
 import "../public/board/board.js";
 
 const HOUR = 3600000, MIN = 60000, BRT = "America/Sao_Paulo", at = s => Date.parse(s), iso = t => new Date(t).toISOString().slice(0, 16);
@@ -137,6 +138,37 @@ describe("the Control Room", () => {
     const said = (await tool(tok, s.id, "control_room", {}, {})).data;
     expect(said).toMatchObject({ days: "UTC", reads_today: { day: "UTC", says: expect.stringContaining("The count starts again at 2026-12-24 00:00 UTC.") } });
     expect(said.stations.find(x => x.id === "reports").value).toBe(1);
+  });
+});
+
+describe("Tips", () => {
+  const tip = (paid, amount = 500) => ({ id: paid, amount, currency: "usd", monthly: 0, paid_at: at(paid), day_known: 1, state: "private", refunded_at: null });
+  it("has a tip in the month that it was given in, where the owner is", () => {
+    // 22:00 on the 31st in Brasília: that month, at 23:00 and also when UTC has the next one
+    const rows = [tip("2026-12-31T01:00:00Z"), tip("2027-01-01T01:00:00Z", 700)];
+    for (const [now, zone, month, last] of [["2027-01-01T01:00:00Z", BRT, 1200, 0], ["2027-01-01T02:59:00Z", BRT, 1200, 0], ["2027-01-01T03:00:00Z", BRT, 0, 1200], ["2027-01-01T01:00:00Z", "UTC", 700, 500]])
+      expect(tipNumbers(rows, at(now), zone).currencies[0], `${now} ${zone}`).toMatchObject({ month, last });
+  });
+  it("holds this month against the same days of the last one, to this time of the same day", () => {
+    const c = (now, zone, ...rows) => tipNumbers(rows.map(r => tip(r)), at(now), zone).currencies[0].same;
+    expect(c("2026-12-23T02:35:00Z", BRT, "2026-11-23T02:30:00Z", "2026-11-23T02:40:00Z")).toBe(500);
+    // The clock changed on the 25th of October in Rome: 10:00 is 10:00
+    expect(c("2026-11-26T09:30:00Z", "Europe/Rome", "2026-10-26T09:29:00Z", "2026-10-26T09:31:00Z")).toBe(500);
+    // The 31st against a month of 30 days: all of it, and nothing of this one
+    expect(c("2026-12-31T12:00:00Z", "UTC", "2026-11-30T23:59:00Z", "2026-12-01T00:00:00Z")).toBe(500);
+  });
+  it("shows the owner's day, month and dates on the page", async () => {
+    clock(at("2027-01-01T01:30:00Z"));
+    const [c] = await signedIn("tarik", { github: "tarikbc", maint: true });
+    await run("INSERT INTO tips (amount, currency, paid_at, name, state, day_known) VALUES (500, 'usd', ?, 'Ana', 'shown', 1)", at("2027-01-01T01:00:00Z"));
+    const page = async z => (await call("/board/inbox/tips", { cookie: c, cf: { timezone: z } })).text();
+    const here = await page(BRT);
+    expect(here).toContain("<h2>December so far</h2>");
+    expect(here).toContain("November by the 31st");
+    expect(here).toContain('<span class="d">31 Dec</span>');
+    expect(here).toContain("Thursday 31 December");
+    expect(here).toMatch(/<h3><span>December 2026<\/span>/);
+    expect(await page("UTC")).toContain("<h2>January so far</h2>");
   });
 });
 
