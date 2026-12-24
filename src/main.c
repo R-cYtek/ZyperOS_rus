@@ -285,28 +285,51 @@ static void t_mark(const char *what)
 }
 
 /* Work that can wait (src/latework.h): the one beat for it. The main thread
- * moves it, at the first frame and in each pass of a game's loop; any thread
- * asks. `since` is put before `drawn` and read after it, so nobody sees the
- * first frame with the time before it. */
+ * moves it, at the first frame, at a game's start and end, and in each pass
+ * of a game's loop; any thread asks. `since` is put before `game` and `drawn`
+ * and read after them, so nobody sees the first frame or a game's end with
+ * the time before it. */
+#define LATE_HOOK "/run/zyperos-late"
 static latework g_late;
 static latework late_get(void)
 {
 	latework l;
 
 	l.drawn = __atomic_load_n(&g_late.drawn, __ATOMIC_SEQ_CST);
+	l.game = __atomic_load_n(&g_late.game, __ATOMIC_SEQ_CST);
 	l.since = __atomic_load_n(&g_late.since, __ATOMIC_SEQ_CST);
 	return l;
 }
 static void late_put(const latework *l)
 {
 	__atomic_store_n(&g_late.since, l->since, __ATOMIC_SEQ_CST);
+	__atomic_store_n(&g_late.game, l->game, __ATOMIC_SEQ_CST);
 	__atomic_store_n(&g_late.drawn, l->drawn, __ATOMIC_SEQ_CST);
 }
 static void late_work_first_frame(void)
 {
 	latework l = late_get();
 
+	/* For launch.sh: this launcher drew its home (latework_home_mark) */
+	if (!l.drawn) latework_home_mark(LATE_HOOK ".home");
 	latework_first_frame(&l, plat_now_ms());
+	late_put(&l);
+}
+/* A game from its start to its end (launch_on, both ways into Diatom): the
+ * span, as the passes stop under the in-game menu and a game run the slow way
+ * has a loop of its own. The launcher's thread. */
+void late_work_game_open(void)
+{
+	latework l = late_get();
+
+	latework_game_open(&l);
+	late_put(&l);
+}
+void late_work_game_close(void)
+{
+	latework l = late_get();
+
+	latework_game_close(&l, plat_now_ms());
 	late_put(&l);
 }
 static void late_work_game(void)
@@ -335,15 +358,16 @@ bool late_work_start_over(void)
  * time such work may run (src/latework.h, latework_hook_start). So it begins
  * by the launcher's word, which knows the first frame and a game, and not by
  * a clock. From every screen's loop; the launcher's thread. */
-#define LATE_HOOK "/run/zyperos-late"
 void late_work_tick(void)
 {
 	static bool told;
+	int r;
 
 	if (told || !late_work_may()) return;
 	told = true;
-	if (latework_hook_start(LATE_HOOK) > 0)
-		fprintf(stderr, "start: the device's work that can wait begins\n");
+	r = latework_hook_start(LATE_HOOK);
+	if (r > 0) fprintf(stderr, "start: the device's work that can wait begins\n");
+	else if (r < 0) fprintf(stderr, "start: the device's work that can wait was not started: %s\n", strerror(errno));
 }
 
 /* The start's RCU grace periods, expedited (the kernel's rcu_expedited, its

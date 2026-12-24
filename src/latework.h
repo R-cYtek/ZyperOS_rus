@@ -6,8 +6,10 @@
  * recording mended, a report written, a daemon started) runs only once the
  * home has drawn its first frame and ten seconds have passed with no game
  * running. A game that starts stops it at once: latework_may is false from
- * the game's first pass, and for ten seconds after its last, when the home
- * has the card again for its own pictures.
+ * the moment a game is opened until ten seconds after it is closed, when the
+ * home has the card again for its own pictures. The whole span counts, not
+ * the passes of the game's loop: the in-game menu over a paused game makes no
+ * pass, and a game run the slow way (Diatom not resident) has another loop.
  *
  * Two questions (src/panel.h has both for the launcher's files):
  * late_work_may(), for work that stands back for every game and asks again
@@ -15,7 +17,8 @@
  * begins once the start is over and then stays.
  *
  * A device's own late work is a hook (latework_hook_start, below): the
- * card's launch.sh runs device_late, once a boot, when the launcher says so.
+ * card's launch.sh runs device_late, once a boot, when the launcher says so,
+ * or when a launcher ends with no home ever drawn (latework_home_mark).
  *
  * The rule has no clock and no state of its own: the launcher keeps one
  * latework (src/main.c). tools/latework-check.c walks it. */
@@ -24,6 +27,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <unistd.h>
 
@@ -32,7 +36,8 @@
 typedef struct {
 	bool     drawn;   /* the home's first frame is up */
 	bool     over;    /* the start is over (latework_start_over), for good */
-	unsigned since;   /* when it came up, or a game's last pass, in ms */
+	bool     game;    /* a game is open, from its start to its end */
+	unsigned since;   /* when it came up, or a game's end or last pass, in ms */
 } latework;
 
 /* The home's first frame, at `now`: the ten seconds begin. Once */
@@ -51,10 +56,25 @@ static inline void latework_game(latework *l, unsigned now)
 	if (l->drawn) l->since = now;
 }
 
+/* A game is opened: nothing that can wait runs until latework_game_close,
+ * whatever its loop does meanwhile (the in-game menu, a loading screen, the
+ * launcher's own reads before the first pass) */
+static inline void latework_game_open(latework *l)
+{
+	l->game = true;
+}
+
+/* ...and closed, at `now`: the ten seconds begin again */
+static inline void latework_game_close(latework *l, unsigned now)
+{
+	l->game = false;
+	if (l->drawn) l->since = now;
+}
+
 /* May work that can wait run at `now`? The clock may wrap */
 static inline bool latework_may(const latework *l, unsigned now)
 {
-	return l->drawn && now - l->since >= LATEWORK_AFTER_MS;
+	return l->drawn && !l->game && now - l->since >= LATEWORK_AFTER_MS;
 }
 
 /* Is the start over? True once work that can wait may run for the first
@@ -75,15 +95,35 @@ static inline bool latework_start_over(latework *l, unsigned now)
  * latework_may is true, so the job starts by the launcher's word and not by a
  * clock. 1 a job took the word; 0 none waits (no FIFO, or nobody reads it: a
  * device with nothing to do, or a launcher that started again); -1 it failed.
- * It never waits: with no reader the open comes back at once */
+ * It never waits: with no reader the open comes back at once. A job that
+ * dies between the open and the write is a failed write and no SIGPIPE: the
+ * signal is ignored for the one write (the launcher's thread, which is the
+ * only one that sets it) */
 static inline int latework_hook_start(const char *fifo)
 {
+	struct sigaction ign, old;
 	int fd = open(fifo, O_WRONLY | O_NONBLOCK | O_CLOEXEC), ok;
 
 	if (fd < 0) return errno == ENXIO || errno == ENOENT ? 0 : -1;
+	sigemptyset(&ign.sa_mask);
+	ign.sa_flags = 0;
+	ign.sa_handler = SIG_IGN;
+	sigaction(SIGPIPE, &ign, &old);
 	ok = write(fd, "1\n", 2) == 2;
+	sigaction(SIGPIPE, &old, NULL);
 	close(fd);
 	return ok ? 1 : -1;
+}
+
+/* The home's first frame, said to launch.sh as a file (`mark`, in /run): a
+ * launcher that ends with the file not there drew no home, and the script
+ * then gives the hook its word itself, since no launcher may ever do it.
+ * Nothing where the folder is not there (a desk build) */
+static inline void latework_home_mark(const char *mark)
+{
+	int fd = open(mark, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+
+	if (fd >= 0) close(fd);
 }
 
 #endif

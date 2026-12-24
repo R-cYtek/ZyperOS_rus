@@ -555,6 +555,10 @@ bool late_work_may(void);
  * for as long as the launcher runs, also in a game: for what begins once the
  * start is over and then stays. The launcher's thread only. */
 bool late_work_start_over(void);
+/* A game's whole span, for late_work_may(): from its start to its end
+ * (launch_on). The launcher's thread. */
+void late_work_game_open(void);
+void late_work_game_close(void);
 /* A device's own work that can wait (launch.sh's device_late), started once,
  * the first time late_work_may() is true. From every screen's loop
  * (tick_theme); the launcher's thread. */
