@@ -138,7 +138,9 @@ const listed = async env => {
   return { rows: [...names.results, ...others.results], count: all.results[0].n };
 };
 
-// Its days are UTC's, for everybody: it is one list for all.
+// Its days are UTC's, for everybody: it is one list for all. The day is all it
+// says of when: that is what a person agreed to show, and a time beside the
+// amount could point to who paid.
 // Kept at Cloudflare for a minute, and a minute in a browser, so a crowd reads
 // the database once a minute; a change here drops the copy nearest to it, the
 // others end by themselves
