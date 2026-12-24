@@ -212,7 +212,8 @@ static const device_profile device_profile_r36s_720 = {
  * another panel's), so a canvas of 1344 x 1008. It scans as it is seen. FN is
  * MENU, as on the R36S: it has the key (its overlay has its line). Its
  * Wi-Fi is the R36 Ultra's RK915, inside, and nobody measured its heat, so
- * Slow Down At is the tree's. Not seen on one yet */
+ * Slow Down At is the tree's. One ran on 1.1.2 with the R36S's own layout
+ * (Board 272), none with this one yet */
 static const device_profile device_profile_r36s_1024 = {
 	R36S_PROFILE,
 	.screen = {

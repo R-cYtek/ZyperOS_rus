@@ -208,15 +208,16 @@ BOARDS = {
     # The R36 Ultra X, board GRC802-MB V1.1-20260305: a 1024x768 panel on a
     # power switch of its own, FN, R2 and L2 on other lines than the clone
     # tree's, the R36 Ultra's RK915, and a 4.2 V cell its stock tree charges
-    # to 4.35 V. Its panel takes the R46H's mode, flags and clock lane, on a
-    # controller of the same kind (r36s-panel.py's VENDOR_LINK). Not run on
-    # one yet. Its stock tree names a second light's line (charge_blue_gpio,
-    # gpio0 PA0) too, but nobody has said which lights its case shows
+    # to 4.35 V. Its panel lit with its stock tree's own mode and the clock
+    # lane running, on 1.1.2 (Board 272), where the R46H's, on a controller of
+    # the same kind, did not. Its stock tree names a second light's line
+    # (charge_blue_gpio, gpio0 PA0) too, but nobody has said which lights its
+    # case shows
     'ultrax': dict(stock='R36 Ultra X/Stock', name='R36 Ultra X', vendor=True,
                    sticks_tree='r36ultrax/rk3326-r36ultrax-linux.dtb', slot=False, wifi=P('gpio0 PA1'),
                    reset=P('gpio3 PD3'), switch=P('gpio2 PA4'), rail=None, sticks=P('gpio2 PB3'),
-                   amp=P('gpio3 PA7'), card=AMPLIFIED, mah=3587, volts=4.2, init=160, steady=True, quiet=True,
-                   mode='52272 1024,24,8,33 768,16,8,8',
+                   amp=P('gpio3 PA7'), card=AMPLIFIED, mah=3587, volts=4.2, init=160,
+                   mode='62000 1024,90,80,80 768,16,8,8',
                    keys=dict(sw13=P('gpio3 PD2'), sw20=P('gpio3 PA0'), sw21=P('gpio3 PA6'))),
     # The Y3506 boards, on the Y3506 tree (tree='y3506'): their overlays
     # hold the panel, in its stock tree's native mode, the sound card (the

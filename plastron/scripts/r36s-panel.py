@@ -120,16 +120,13 @@ PANEL_SIZE = {
 # gives that clock a 450 Mbit/s lane where the vendor's kernel gives 400. A
 # unit with an HL-R45H-V22, the same sequence, lit with this mode and that
 # order: 60.0 Hz, 392 Mbit/s a lane. With this mode alone it showed stripes;
-# the order with the stock mode was not tried. The R36 Ultra X's panel is
-# another 1024x768 on a controller whose pages are selected the same way (EE
-# 01 to EE 0F), its init sequence its own, and its stock tree says 62 MHz: 465
-# Mbit/s on mainline, 413 on the vendor's kernel. It takes the R46H's link
-# from the start (no unit has run it yet).
+# the order with the stock mode was not tried. The R36 Ultra X's 1024x768,
+# on a controller whose pages are selected the same way (EE 01 to EE 0F),
+# needs none of this: it lit on 1.1.2 with its stock tree's own numbers, 62
+# MHz and the clock lane running (Board 272, 2026-12-24).
 VENDOR_LINK = {
     '7d3c3e91cd836c9e457053fcfd65d347723fd205705d569052e1994413d53b2d': (
         {'clock': 52272, 'h': (1024, 24, 8, 33), 'v': (768, 16, 8, 8)}, 'the R46H\'s 1024x768 panel'),
-    '088c75b09269105fed383c0a1eb42786aabbde472c530e7904f4a6cc15e9017f': (
-        {'clock': 52272, 'h': (1024, 24, 8, 33), 'v': (768, 16, 8, 8)}, 'the R36 Ultra X\'s 1024x768 panel'),
 }
 
 # Clone boards whose panel wants the link its stock tree sets up, known by the

@@ -134,10 +134,10 @@ stock cards' rf3536k3ka.dtb, the same way):
   clone-ultrav2  the R36 Ultra: R36 Ultra, Stock V2 (the same 720x720
                  panel as Stock, at 45 MHz for 50)
   clone-ultrax   the R36 Ultra X, board GRC802-MB V1.1-20260305: R36 Ultra
-                 X, Stock, its 1024x768 panel at the R46H's mode, flags and
-                 clock lane (panel-r46h, above) for its own 62 MHz, on a
-                 controller of the same kind; its battery charged to 4.2 V,
-                 its cell's, for its tree's 4.35 V. No unit has run it yet
+                 X, Stock, its 1024x768 panel at its own 62 MHz; its
+                 battery charged to 4.2 V, its cell's, for its tree's 4.35
+                 V. One has run it, on 1.1.2 (Board 272): the screen, the
+                 sound and the buttons work
 
 Their joypads are their vendors' drivers' (play_joystick, micro,gamepad):
 the trees name the sticks' lines and the buttons' lines, but not the

@@ -10,7 +10,6 @@
  * Its eMMC, on in its stock tree, stays off: the clone tree runs from the card
  */
 /* the R36 Ultra X's 4.5 in at 4:3: 91 x 69 mm, not the stock tree's size (PANEL_SIZE in r36s-panel.py says why) */
-/* the R36 Ultra X's 1024x768 panel: its mode, flags and clock lane as VENDOR_LINK in r36s-panel.py says */
 
 &{/} {
 	model = "R36S clone: R36 Ultra X";
@@ -25,10 +24,9 @@
 /* Its panel, on its own reset and power */
 &internal_display {
 	compatible = "rocknix,generic-dsi";
-	zyperos,init-lp-clock;
 	panel_description =
-		"G size=91,69 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xa03",
-		"M clock=52272 horizontal=1024,24,8,33 vertical=768,16,8,8 default=1",
+		"G size=91,69 delays=20,150,20,120,20 format=rgb888 lanes=4 flags=0xe03",
+		"M clock=62000 horizontal=1024,90,80,80 vertical=768,16,8,8 default=1",
 		"I seq=ee01",
 		"I seq=ea07",
 		"I seq=eb12",
