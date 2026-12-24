@@ -10047,6 +10047,14 @@ unpacked). Not on a shelf whose core reads its zips itself (the arcades',
 which list 7z, and MAME's). RetroAchievements' hash takes the same entry
 (src/rahash.c), so a game unpacked is the game hashed.
 
+A damaged zip starts nothing (#305). The unpacked game is held against the
+CRC-32 the zip keeps of it, so one byte turned is found, where the size and
+the end of the stream stay right in every stored game and in about half of
+the deflated ones; a zip cut short is found too. Diatom refuses it before the
+core hears of it and says so (`why=damaged`), and the shelf puts it under the
+game's name: "This game file is damaged. Copy it to the card again."
+(src/startfail.h). A core that opens zips itself checks its own.
+
 `.7z` stays on the shelves whose cores read it themselves (Arcade, Neo Geo,
 NAOMI, Atomiswave). A cartridge system's `.7z` would need a 7z reader in
 Diatom and in the launcher's hash, and is not done.

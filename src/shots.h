@@ -84,7 +84,8 @@ extern int shot_shots_delete_now;
  * shots and the picture of few, and packing one into a PNG was a fifth of a
  * shot's CPU */
 extern bool shot_unread;
-/* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h) */
+/* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h);
+ * --zip-damaged, 2: for one that is damaged (src/startfail.h) */
 extern int shot_zip_said;
 extern int shot_gm_said;
 extern int shot_delete_now;
