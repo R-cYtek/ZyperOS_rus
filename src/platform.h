@@ -919,6 +919,12 @@ bool plat_throttle_set(int c);   /* optional: false, nothing written */
 struct ch_reading;
 bool plat_charge_read(struct ch_reading *r);   /* optional: false */
 
+/* Whether `r`'s charge is over on a charger that cannot end one while the
+ * handheld is on, so that the dark charging screen turns it off (CS_OVER,
+ * src/charging.h). False, the default, where the charger ends its charge by
+ * itself with the handheld on. */
+bool plat_charge_over(const struct ch_reading *r);   /* optional: false */
+
 /* MENU > Charge Limit (DESIGN.md 11.26): whether the battery's charger can
  * stop short of full (plastron's rk817 charge_control_end_threshold), and
  * that limit set, in percent, 100 for none; it charges again 2 under it
