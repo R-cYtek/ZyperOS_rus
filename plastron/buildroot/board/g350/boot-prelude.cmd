@@ -2,7 +2,9 @@
 # The BatleXP G350's part of boot.scr; board/g350/boot-slots.cmd follows.
 setenv kernel_addr_r 0x02200000
 setenv zy_root /dev/mmcblk0p
-# When neither slot starts (board/zyperos/start-refused.cmd): off
+# When neither slot starts (board/zyperos/start-refused.cmd): off, with a
+# U-Boot that has the command. The RK3326's does not yet (it is built without
+# CMD_POWEROFF): there the start still ends at its prompt.
 setenv zy_off poweroff
 setenv zy_dtb rk3326-batlexp-g350-zyperos.dtb
 # Custom panel overlay drop-in (overlays/mipi-panel.dtbo) or zy_panel=0|1

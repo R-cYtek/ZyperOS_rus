@@ -462,9 +462,10 @@ instead and records `fell=<slot>`. A normal start only
 reads. When a file of the slot does not load, or `booti` refuses the pair, the
 script is still there to act (`start-tries.cmd`, `start-refused.cmd`): it
 tries the slot once more, then boots the other slot and records
-`fell=<slot>`, on trial or not, and with no other system, or none that
-starts, it turns the handheld off (`zy_off`). Ending at U-Boot's prompt
-instead left it on and dark, as the prompt feeds the watchdog. The TrimUI
+`fell=<slot>`, on trial or not. With no other system, or none that starts,
+it asks for a power-off (`zy_off`), which the RK3326's U-Boot does not have
+yet: there the start ends at U-Boot's prompt, on and dark, as the prompt
+feeds the watchdog. The TrimUI
 handhelds and the RG35XX SP have load scripts of their own (`boot-slot.cmd`).
 The script boots `/<slot>/Image` with `root=<card>2` or `<card>4` and tells
 the kernel `zyperos.slot=` and `zyperos.trial=`. A card without
