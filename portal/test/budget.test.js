@@ -21,7 +21,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("rows read, on a Board of the real one's size", () => {
   it("each page and call stays under its budget", async () => {
     await bigBoard();
-    const c = "zb_s=" + (await startSession(env, 1)).match(/zb_s=([^;]+)/)[1], { token } = await newMachine(env, 1, "Mac"), m = meter(), envOver = { DB: m.DB }, said = [];
+    const c = "zb_s=" + (await startSession(env, 1)).match(/zb_s=([^;]+)/)[1], { token } = await newMachine(env, 1, "Mac"), m = meter(), envOver = { DB: m.DB }, said = [], tok = await toolToken(c), s = await session(tok);
     const costs = async (name, budget, f) => {
       m.reset();
       const r = await f();
@@ -54,6 +54,13 @@ describe("rows read, on a Board of the real one's size", () => {
       expect(m.top()).toMatch(/^2 in 1: SELECT \(SELECT n FROM changes[^\n]*$|^1 in 1: SELECT \(SELECT n FROM changes[^\n]*$/);
     }
     await costs("an item, for a maintainer", 200, page("/board/50", c));
+    // 14 new posts that ZyperBot has not read: no search for each (one is 627 rows, the 14 were 8,778)
+    const fresh = (await env.DB.prepare("SELECT COUNT(*) AS n FROM requests r WHERE r.status = 'new' AND r.id NOT IN (SELECT request_id FROM bot_reviews)").first()).n;
+    expect(fresh).toBe(14);
+    await costs("To review, with 14 new posts", 850, page("/board/inbox", c));
+    expect(m.top(99)).not.toContain("SELECT r.id, r.title, r.body");
+    await costs("the page to merge one of them", 850, page("/board/inbox/230/merge", c));
+    await costs("the tool's inbox", 200, async () => tool(tok, s.id, "inbox", {}, { envOver }));
     await costs("a version, for a visitor", 250, page("/board/v/1.1.3"));
     await costs("the README's picture", 25, page("/board/readme.png"));
   });
@@ -73,8 +80,8 @@ describe("a day of the Board", () => {
   // the page asks for the stamp each 15 seconds, and reads itself again each
   // minute, which is the most it does.
   //
-  // 1.68 million. 1.51 is what was measured; the rest are the guesses at the end
-  const VISIBLE = 10, LIMIT = 1700000;
+  // 1.58 million. 1.51 is what was measured; the rest are the guesses at the end
+  const VISIBLE = 10, LIMIT = 1600000;
   it("24 busy hours are well under the free plan's rows", async () => {
     await bigBoard();
     const c = "zb_s=" + (await startSession(env, 1)).match(/zb_s=([^;]+)/)[1], { token } = await newMachine(env, 1, "Mac"), m = meter(), envOver = { DB: m.DB };
@@ -124,6 +131,7 @@ describe("a day of the Board", () => {
     await hour("an item, signed in", 20, page("/board/50", c2));
     await hour("a search for a number", 2, page("/board?q=%2350"));
     await hour("To review, with 14 posts", 12, page("/board/inbox", c), 1);
+    await hour("the page to merge a post", 12, page("/board/inbox/230/merge", c), 1);
     const logged = () => { const fd = new FormData(); fd.append("body", "It stops here"); fd.append("pics", new File(["boot\n"], "boot.txt")); return call("/board/50/comment", { method: "POST", cookie: c2, body: fd, envOver }).then(r => expect(r.status).toBe(303)); };
     await hour("a comment with a log", 1, logged);
     // Once a day: the numbers kept on some of the items, held against their tables

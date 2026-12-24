@@ -174,6 +174,11 @@ From a new post to To review:
    post its batch did not answer, or that Claude declined in it (a batch
    takes no fallback model), is read alone, two a tick, with the fallback.
 
+On To review, a post that asked to join an item has "Merge into #N" on its card, and
+one that ZyperBot read has its step. Any other has "Merge into…": that page says what
+the post looks like, the nearest item first with its votes, and merges into it in one
+press.
+
 A post is never held back: with ZyperBot off (no key, the key or the model
 refused, the day's reviews spent) or after `ZYPERBOT_WAIT_MAX` minutes of
 waiting, it reaches To review as before, and ZyperBot still reads it when it
@@ -497,9 +502,9 @@ list and a version's page are sorted in the Worker.
 The Control Room's page asks for nothing while its tab is hidden, and once when it
 shows again. A machine's report alone makes no read of the tables: the page is made
 from the kept value, about 145 rows, and 1,130 after a change of a table. A day of 24 busy
-hours, with 10 of them watched, is 1.68 million rows (`VISIBLE` in
+hours, with 10 of them watched, is 1.58 million rows (`VISIBLE` in
 `test/budget.test.js`). It counts the page's most, one whole read a minute; with
-one in 3 minutes, as was measured, it is 1.23 million. What is left to save, with
+one in 3 minutes, as was measured, it is 1.13 million. What is left to save, with
 what it costs on that Board:
 
 - **The Control Room's page after a change**, 0.68 million a day at most: each open
@@ -508,11 +513,10 @@ what it costs on that Board:
   for the alarms.
 - **An item's page**, 0.2 million. Its kept page ends with a change of any item. A
   version of its own would help only a page that is opened twice in 5 minutes.
-- **To review's word search.** Each new post there searches every item's words for
-  one like it, about 630 rows a post: 8,780 of the page's 9,520 with 14 posts. The
-  day above has the page 12 times, a guess: each time more is as many rows again. The search by
-  meaning runs beside it. It could run for one post when somebody asks, or its
-  result be kept with the post.
+
+To review searches nothing for its cards: a search for what a post looks like reads
+every item's words, about 630 rows. The page to merge a post makes that search, for
+that post. To review itself is about 740 rows with 14 new posts, some 8 for each.
 
 **What goes first.** The answer to a report has the work that goes first in the
 build queue, `queue.first`, a list of `{ pr, item, why }`: every open pull
