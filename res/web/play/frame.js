@@ -10,6 +10,8 @@
  *     gate.up(msg) .down() .wrong(left) .locked() .closed(text)
  *     .unreachable() .busy()
  *   noZoom(inPad)                        nothing zooms the page
+ *   sound.on() .set(bool) .bind(input, words, onChange)
+ *                                        the Sound switch's remembered choice
  *
  * It builds no markup: the bar, the gate and the whole-page state are in the
  * page's own HTML, with the classes frame.css names, and this file finds
@@ -243,5 +245,40 @@ const FRAME = (() => {
 		});
 	}
 
-	return { t, tn, fullPage, clearPage, gate, noZoom };
+	/* ---- the Sound switch's choice ------------------------------------------
+	 *
+	 * Whether this browser wants the handheld's sound: off until the friend
+	 * says so, and kept for the next visit (localStorage; as long as the
+	 * page where there is none). How the sound comes and plays is the
+	 * page's own; this is only the choice, so every page keeps it one way.
+	 * bind() wires a .switch's checkbox to it: the box shows the choice, a
+	 * change keeps it, the label beside the box is words.on or words.off
+	 * when the page gives them, and onChange(on) is called at each change,
+	 * inside the tap a browser wants before it plays anything. */
+	const SOUND_KEY = 'zyperos.sound';
+	let wanted = false;
+	try { wanted = localStorage.getItem(SOUND_KEY) === '1'; } catch (e) { /* no storage */ }
+
+	const sound = {
+		on: () => wanted,
+		set(on) {
+			wanted = !!on;
+			try { localStorage.setItem(SOUND_KEY, wanted ? '1' : '0'); } catch (e) { /* as long as the page, then */ }
+		},
+		bind(input, words, onChange) {
+			const label = input.parentNode && input.parentNode.querySelector('span');
+			const show = () => {
+				input.checked = wanted;
+				if (label && words) label.textContent = wanted ? words.on : words.off;
+			};
+			show();
+			input.addEventListener('change', () => {
+				sound.set(input.checked);
+				show();
+				if (onChange) onChange(wanted);
+			});
+		},
+	};
+
+	return { t, tn, fullPage, clearPage, gate, noZoom, sound };
 })();
