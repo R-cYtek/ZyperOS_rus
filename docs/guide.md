@@ -2237,8 +2237,8 @@ the handheld.
 <table>
   <tr>
     <td align="center"><img src="../res/readme/player2-hotspot.png" width="320" alt="Player 2's page over a paused NES game: Off, Same Buttons and Phone at its top, Phone in force. Scan with your phone's camera; the game opens. A QR code, the network ZyperOS-7A2B and its password, Or open 10.42.1.1/play, and Player 2 waiting"><br><sub>On the handheld: scan to join</sub></td>
-    <td align="center"><img src="../res/readme/play-phone.png" width="150" alt="The play page on a phone held upright: Player 2 and Picture off at the top, the game's picture, then a d-pad, B and A, SELECT and START"><br><sub>On the phone</sub></td>
-    <td align="center"><img src="../res/readme/play-phone-side.png" width="330" alt="The play page on a phone on its side: the picture the whole height in the middle, the d-pad and SELECT at the left, B, A and START at the right"><br><sub>On its side</sub></td>
+    <td align="center"><img src="../res/readme/play-phone.png" width="150" alt="The play page on a phone held upright: Player 2 and Picture off at the top, the game's picture, SELECT and START under it, then a large d-pad and B and A in pixel art, low on the screen"><br><sub>On the phone</sub></td>
+    <td align="center"><img src="../res/readme/play-phone-side.png" width="330" alt="The play page on a phone on its side: the picture the whole height in the middle, SELECT and the d-pad at the left, START, B and A at the right"><br><sub>On its side</sub></td>
   </tr>
 </table>
 
@@ -2329,9 +2329,10 @@ On a computer the keyboard is the pad, and the bar names the keys:
 
 The keys are the letters printed on them, on any keyboard layout.
 
-**Picture off**, at the top right, hides the picture, and the pad takes the
-whole screen: for a friend who watches the handheld and uses the phone only
-as a pad. Switched off again, the picture is back at once.
+**Picture off**, at the top right, stops the picture: for a friend who
+watches the handheld and uses the phone only as a pad. Zyper sleeps where
+the picture was, and the pad stays where it is. Switched off again, the
+picture is back at once.
 
 The page needs a recent browser (Safari 16.4 or Chrome 103 and later): an
 older one says it is too old to show the game. A button left held never
