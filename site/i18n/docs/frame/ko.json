@@ -72,5 +72,11 @@
  "The search did not load": "검색을 불러오지 못했어요",
  "Check the connection, then open the search again.": "연결을 확인한 뒤 검색을 다시 여세요.",
  "This page is in English for now.": "이 페이지는 아직 영어로만 제공됩니다.",
- "Help translate it": "번역 돕기"
+ "Help translate it": "번역 돕기",
+ "{n} checks": "검사 {n}개",
+ "1 check": "검사 1개",
+ "start": "시작",
+ "slot": "슬롯",
+ "pull request": "pull request",
+ "card": "카드"
 }

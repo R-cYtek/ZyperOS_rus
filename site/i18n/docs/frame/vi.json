@@ -72,5 +72,11 @@
  "The search did not load": "Không tải được phần tìm kiếm",
  "Check the connection, then open the search again.": "Kiểm tra kết nối mạng, rồi mở lại phần tìm kiếm.",
  "This page is in English for now.": "Trang này hiện chỉ có bản tiếng Anh.",
- "Help translate it": "Giúp dịch trang này"
+ "Help translate it": "Giúp dịch trang này",
+ "{n} checks": "{n} bài kiểm tra",
+ "1 check": "1 bài kiểm tra",
+ "start": "khởi động",
+ "slot": "slot",
+ "pull request": "pull request",
+ "card": "thẻ nhớ"
 }
