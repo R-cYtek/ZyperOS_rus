@@ -96,11 +96,11 @@ typedef enum { DEV_WIFI_NONE, DEV_WIFI_ADAPTER, DEV_WIFI_BUILTIN } dev_wifi;
  * cpu_thermal_zone, the one its cooling map names, `tree` C in the device
  * tree as in TrimUI's own (63 on the Brick and the Brick Pro, 80 on the
  * Smart Pro); its gpu_thermal_zone has no trips, so `zones` names the CPU's
- * alone. Slow Down At goes 5 and 10 C under it, never over it (step_c
- * THROTTLE_DOWN_C, -5), and has the tree's own until the player picks;
- * "Getting hot" stays at 85 C whatever it is (warn_c). */
-#define DEV_THROTTLE_A133P(tree, zones_) \
-	{ .trip = 1, .tree_c = (tree), .def_c = (tree), .step_c = -5, .warn_c = 85, .zones = (zones_) }
+ * alone. Slow Down At's `n` choices are 5 C apart up to it, never over it
+ * (step_c THROTTLE_DOWN_C, -5), and it has the tree's own until the player
+ * picks; "Getting hot" stays at 85 C whatever it is (warn_c). */
+#define DEV_THROTTLE_A133P(tree, zones_, n) \
+	{ .trip = 1, .tree_c = (tree), .def_c = (tree), .step_c = -5, .choices = (n), .warn_c = 85, .zones = (zones_) }
 
 typedef struct device_profile {
 	const char *id;          /* "pixel2": --device, the build's DEVICE */
@@ -262,7 +262,8 @@ typedef struct device_profile {
 		int trip;
 		int tree_c;
 		int def_c;   /* Slow Down At's until the player picks: one of its choices */
-		int step_c;  /* between two choices from tree_c: 0 for THROTTLE_STEP_C up */
+		int step_c;  /* 0: the choices go up from tree_c; THROTTLE_DOWN_C: down to it */
+		int choices; /* how many (src/throttle.h, throttle_count): 0 for THROTTLE_CHOICES */
 		/* The degrees "Getting hot" is said at (src/heat.h), where they
 		 * do not follow the trip: 85 on the TrimUI handhelds, whose trips
 		 * (63 C on the Brick) are crossed in normal play, where the
@@ -351,12 +352,6 @@ const dev_button *dev_button_of(const device_profile *p, in_button b);
  * name it ("Press %s for settings"): MENU on the Pixel 2 and the Brick, FN
  * on the R36S; MENU where `p` has none. Inline, as dev_role_keys, so the
  * tutorial's check needs no profile in force. */
-/* The zones whose throttle.trip Slow Down At moves */
-static inline const char *const *dev_throttle_zones(const device_profile *p)
-{
-	return p->throttle.zones ? p->throttle.zones : p->thermal_zones;
-}
-
 static inline const char *dev_menu_word(const device_profile *p)
 {
 	int i;
@@ -366,6 +361,14 @@ static inline const char *dev_menu_word(const device_profile *p)
 			return p->buttons[i].label;
 	return "MENU";
 }
+
+/* The zones whose throttle.trip Slow Down At moves: its own list where not
+ * every one of thermal_zones has that trip, else thermal_zones */
+static inline const char *const *dev_throttle_zones(const device_profile *p)
+{
+	return p->throttle.zones ? p->throttle.zones : p->thermal_zones;
+}
+
 /* What a chord does, named rather than spelled: screens ask for the role and
  * get the buttons this handheld does it with */
 typedef enum {

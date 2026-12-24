@@ -3448,7 +3448,7 @@ static int throttle_load(void)
 {
 	const device_profile *p = plat_profile();
 
-	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.def_c,
+	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c,
 	                      db_get_int(db_dev(), THROTTLE_KEY, 0));
 }
 

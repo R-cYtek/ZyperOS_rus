@@ -93,21 +93,23 @@ def map_trip(zone):
 def profile_row(path):
     """(trip, tree_c, def_c, step_c, zones) from a profile's .throttle line"""
     text = read(path)
-    m = re.search(r"\.throttle\s*=\s*DEV_THROTTLE_A133P\(\s*(\d+)\s*,\s*(\w+)\s*\)", text)
+    m = re.search(r"\.throttle\s*=\s*DEV_THROTTLE_A133P\(\s*(\d+)\s*,\s*(\w+)\s*,\s*(\d+)\s*\)", text)
     if m:
         zones = re.search(r"%s\[\]\s*=\s*\{([^}]*)\}" % re.escape(m.group(2)), text)
         names = re.findall(r'"([^"]+)"', zones.group(1)) if zones else None
-        return 1, int(m.group(1)), int(m.group(1)), STEP_DOWN, names
+        return 1, int(m.group(1)), int(m.group(1)), STEP_DOWN, names, int(m.group(3))
     m = re.search(r"\.throttle\s*=\s*\{([^}]*)\}", text)
     if not m:
         return None
     f = dict(re.findall(r"\.(\w+)\s*=\s*(-?\w+)", m.group(1)))
     return (int(f.get("trip", 0)), int(f.get("tree_c", 0)), int(f.get("def_c", 0)),
-            int(f.get("step_c", 0)), None)
+            int(f.get("step_c", 0)), None, int(f.get("choices", 0)))
 
 
-def choices(tree, step):
-    return [tree + i * step for i in range(CHOICES)]
+def choices(tree, step, n):
+    """src/throttle.c's, from the lowest: down to the tree's own, or up from it"""
+    k = n if 0 < n <= CHOICES else CHOICES
+    return [tree - (k - 1 - i) * 5 if step < 0 else tree + i * 5 for i in range(k)]
 
 
 def a133p(pid, profile, tree_path):
@@ -116,7 +118,7 @@ def a133p(pid, profile, tree_path):
     ok(row is not None, "%s: a Slow Down At row in %s" % (pid, profile))
     if row is None:
         return
-    trip, tree_c, def_c, step, zones = row
+    trip, tree_c, def_c, step, zones, n = row
     text = read(tree_path)
     cpu = block(text, r"^\s*(?:\w+:\s*)?cpu_thermal_zone\s*\{")
     gpu = block(text, r"^\s*(?:\w+:\s*)?gpu_thermal_zone\s*\{")
@@ -137,9 +139,9 @@ def a133p(pid, profile, tree_path):
     ok(len(crit) == 1, "%s: one critical trip, %s mC" % (pid, crit[0] if crit else None))
     ok(not zone_trips(gpu), "%s: gpu_thermal_zone has no trips, so the row writes the CPU's zone alone" % pid)
     ok(zones == ["cpu_thermal_zone"], "%s: the profile's throttle zones: %s" % (pid, zones))
-    cs = choices(tree_c, step)
-    ok(step == STEP_DOWN and def_c == tree_c and max(cs) == tree_c,
-       "%s: the choices %s go down from the tree's own, never over it, and start there" % (pid, cs))
+    cs = choices(tree_c, step, n)
+    ok(step == STEP_DOWN and def_c == tree_c and cs[-1] == tree_c and cs == sorted(cs),
+       "%s: the choices %s, from the lowest, the tree's own last, never over it, and the start" % (pid, cs))
     ok(crit and all(c * 1000 <= crit[0] - CRIT_MARGIN * 1000 for c in cs),
        "%s: each choice %d C or more under the critical trip" % (pid, CRIT_MARGIN))
 
@@ -150,7 +152,7 @@ def a523(pid, profile, tree_path):
     ok(row is not None, "%s: a Slow Down At row in %s" % (pid, profile))
     if row is None:
         return
-    trip, tree_c, def_c, step, _ = row
+    trip, tree_c, def_c, step, _, n = row
     text = read(tree_path)
     ok('#include "sun55iw3p1.dtsi"' in text, "%s: the tree takes sun55iw3p1.dtsi's zones" % pid)
     for z in ("cpub", "cpul", "gpu"):
@@ -166,12 +168,12 @@ def a523(pid, profile, tree_path):
            "%s: %s's trip-point@1 is %s mC, the profile's %d C" % (pid, z, t1.group(1) if t1 else None, tree_c))
         cr = re.search(r"\w+_crit@0\s*\{\s*temperature\s*=\s*<\s*(\d+)\s*>", trips)
         crit = int(cr.group(1)) if cr else None
-        cs = choices(tree_c, step)
+        cs = choices(tree_c, step, n)
         ok(crit is not None and all(c * 1000 <= crit - CRIT_MARGIN * 1000 for c in cs),
            "%s: %s's critical trip %s mC, each choice %d C or more under it" % (pid, z, crit, CRIT_MARGIN))
-    cs = choices(tree_c, step)
-    ok(trip == 0 and step == STEP_DOWN and def_c == tree_c and max(cs) == tree_c,
-       "%s: trip 0, the choices %s go down from 70 C, never over it, and start there" % (pid, cs))
+    cs = choices(tree_c, step, n)
+    ok(trip == 0 and step == STEP_DOWN and def_c == tree_c and cs[-1] == tree_c and cs == sorted(cs),
+       "%s: trip 0, the choices %s, from the lowest, 70 C last, never over it, and the start" % (pid, cs))
 
 
 def main():

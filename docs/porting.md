@@ -480,9 +480,10 @@ never guesses, each with where it came from.
   tree's cooling maps hang on, its degrees and Slow Down At's default
   (`DEV_THROTTLE_PX30(85)` on an RK3326, whose trees all take px30.dtsi's
   zones), which MENU > System > Slow Down At moves 5 or 10 C up; on a
-  TrimUI handheld `step_c` -5 moves it 5 or 10 C down, never over the
-  tree's own (`DEV_THROTTLE_A133P(63, zones)`, with `zones` the ones that
-  have the trip where not all of `thermal_zones` do), and
+  TrimUI handheld `step_c` -5 puts the choices at or under the tree's own,
+  never over it, the tree's own the last (`DEV_THROTTLE_A133P(63, zones,
+  2)`, with `zones` the ones that have the trip where not all of
+  `thermal_zones` do and 2 the choices, 3 for 0), and
   `make check-throttle-trees` holds the numbers against the tree. Leave it
   out (no row) where nobody has read the tree's trips yet.
 - **Card slots:** `card_slots`, 1, or 2 where a second microSD slot holds

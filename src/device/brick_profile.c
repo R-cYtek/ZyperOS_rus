@@ -97,7 +97,7 @@ const device_profile device_profile_brick = {
 	.wifi = DEV_WIFI_BUILTIN,
 	.pwron = &PWRON_AXP717,
 	.thermal_zones = brick_zones,
-	.throttle = DEV_THROTTLE_A133P(63, brick_throttle_zones),
+	.throttle = DEV_THROTTLE_A133P(63, brick_throttle_zones, 2),
 	/* 3.40 V, a careful guess, nothing measured: no cutoff is set or named
 	 * for its battery (its kernel's axp2202_charger.c sets no power-off
 	 * voltage and its device tree gives none; Allwinner's other AXP drivers

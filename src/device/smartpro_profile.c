@@ -159,7 +159,7 @@ const device_profile device_profile_smartpro = {
 	.wifi = DEV_WIFI_BUILTIN,
 	.pwron = &PWRON_AXP717,
 	.thermal_zones = smartpro_zones,
-	.throttle = DEV_THROTTLE_A133P(80, smartpro_throttle_zones),
+	.throttle = DEV_THROTTLE_A133P(80, smartpro_throttle_zones, 3),
 	/* 3.40 V, the Brick's: the same AXP717 and a 4.2 V cell. The chip's own
 	 * power-off voltage is its reset value, 2.6 V (REG 24 bits 6:4 at 0, the
 	 * AXP717's datasheet), which plastron's kernel never writes, and

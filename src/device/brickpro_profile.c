@@ -127,7 +127,7 @@ const device_profile device_profile_brickpro = {
 	.wifi = DEV_WIFI_BUILTIN,
 	.pwron = &PWRON_AXP717,
 	.thermal_zones = brickpro_zones,
-	.throttle = DEV_THROTTLE_A133P(63, brickpro_throttle_zones),
+	.throttle = DEV_THROTTLE_A133P(63, brickpro_throttle_zones, 2),
 	/* The Brick's 3.40 V: the same AXP2202 and a 4.2 V cell; nothing
 	 * measured on a Brick Pro */
 	.batt_empty_mv = 3400,

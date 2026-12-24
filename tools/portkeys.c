@@ -1062,8 +1062,8 @@ static int heat_trip_c(int saved, const char *sysroot)
 	if (p->throttle.tree_c <= 0) return 0;
 	if (p->throttle.warn_c > 0) return p->throttle.warn_c;
 	c = thermal_trip_c(dev_throttle_zones(p), p->throttle.trip, sysroot);
-	if (throttle_index(p->throttle.tree_c, p->throttle.step_c, c) >= 0) return c;
-	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.def_c, saved);
+	if (throttle_index(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, c) >= 0) return c;
+	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c, saved);
 }
 
 /* A notice from the launcher's file, in its units, premultiplied; malloc'd,
