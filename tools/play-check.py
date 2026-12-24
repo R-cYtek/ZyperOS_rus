@@ -930,7 +930,9 @@ LAYOUT = """(() => {
     const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect();
         return { top: b.top, bottom: b.bottom, w: b.width, h: b.height, shown: e.getClientRects().length > 0 }; };
     const g = getComputedStyle(document.getElementById('game'));
+    const art = document.getElementById('art'), ab = art.getBoundingClientRect();
     return { pic: r('#screen'), view: r('#view'), bar: r('.bar'), keys: r('#keys'), dpr: devicePixelRatio,
+             art: [art.width, art.height, ab.width * devicePixelRatio, ab.height * devicePixelRatio],
              inner: innerHeight - parseFloat(g.paddingTop) - parseFloat(g.paddingBottom) }; })()"""
 
 
@@ -993,6 +995,9 @@ def sized(tab, name, got, keys, px):
     pic, view = got['pic'], got['view']
     want = scale_rule(view['w'], view['h'], got['dpr'])
     check(view['h'] >= got['inner'] - 1, f"{name}: the picture's room is the whole height: {view['h']:.0f} of {got['inner']:.0f}")
+    aw, ah, sw, sh = got['art']
+    check(aw > 300 and ah > 150 and abs(aw - sw) < 0.01 and abs(ah - sh) < 0.01,
+          f"{name}: the pad's canvas is the screen's own pixels, both ways: {aw}x{ah} shown as {sw:.2f}x{sh:.2f}")
     check(abs(pic['w'] - W * want) <= 1 and abs(pic['h'] - H * want) <= 1,
           f"{name}: the picture {pic['w']:.1f}x{pic['h']:.1f}, the rule's {W * want:.1f}x{H * want:.1f} "
           f"in {view['w']:.0f}x{view['h']:.0f} at {got['dpr']}x")

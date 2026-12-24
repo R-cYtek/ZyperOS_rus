@@ -359,6 +359,12 @@ function light() {
 		cv.width = w;
 		cv.height = h;
 	}
+	/* Shown at exactly its own pixels: on a phone whose pixels are 1.5,
+	 * 2.25 or 2.625 to a CSS px the page is not a whole number of them
+	 * wide, and a canvas stretched over it by a part of a pixel would draw
+	 * one column of cells wider than the rest */
+	cv.style.width = w / k + 'px';
+	cv.style.height = h / k + 'px';
 	if (!colors) palette();
 	const g = cv.getContext('2d');
 	g.clearRect(0, 0, w, h);
