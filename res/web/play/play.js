@@ -71,6 +71,7 @@ function show(s, player) {
 	const line = s === 'full' ? t('play.state.full_sub')
 		: s === 'stopped' ? t('play.state.stopped_sub')
 		: s === 'ended' ? t('play.state.ended_sub') : '';
+	if (L) light();
 	game.dataset.dot = s === 'playing' ? 'on' : s === 'connecting' ? 'wait' : s === 'stopped' ? 'off' : 'warn';
 	if (line) FRAME.fullPage(text, line);
 	else FRAME.clearPage();
@@ -211,13 +212,16 @@ for (const b of PAD) {
 }
 const DPAD = P2PAD.DPAD, AB = P2PAD.AB;
 
-/* The d-pad's drawing under a thumb that drags it. The buttons answer at
- * the touch (pad.js); only the drawing glides. The well is the machine's
- * body and never moves: the cross leans this far to the held arm (to the
- * corner on a diagonal) and slides this part of its width toward the thumb,
- * with a nudge to the held arm, out in quick and back in move (play.css).
- * Reduce Motion: it does not move, and the held arm and its light say it. */
-const LEAN_DEG = 10, SLIDE = 0.07, NUDGE = 0.02;
+/* The pad is pixel art (art.js, written by design/tools/genpad.py from
+ * design/pixel/pad): one grid for every part, a cell as many whole device
+ * pixels as pad.js's layout says, a cell of outline round each part. Two
+ * sets of the same shapes: beard, off-white keys, on a light page, and ink
+ * on a dark one. A held part is the accent, sunk, and the d-pad hops one
+ * cell to the held side, as a real one tips; with Reduce Motion it stays.
+ * The buttons answer at the touch (pad.js); this only draws. */
+const ART = window.P2ART || { pal: {}, s: {} };
+/* The bar's switch and dot are on a grid of their own: 2 CSS px a cell */
+const BAR_CELL = 2;
 const still = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 let L = null;                   /* where everything is now (pad.js's layout) */
@@ -279,14 +283,8 @@ function place() {
 	box(view, L.view.x, L.view.y, L.view.w, Math.max(L.view.h, L.pic.h));
 	canvas.style.width = L.pic.w + 'px';
 	canvas.style.height = L.pic.h + 'px';
-	const d = L.dpad, wide = d.well, glow = Math.min(d.d * 1.62, L.room * 2);
+	const d = L.dpad;
 	box(dpad, d.cx - d.d / 2, d.cy - d.d / 2, d.d, d.d);
-	box($('well'), d.cx - wide / 2, d.cy - wide / 2, wide, wide);
-	box($('beam'), d.cx - glow / 2, d.cy - glow / 2, glow, glow);
-	const len = Math.hypot(L.a.cx - L.b.cx, L.a.cy - L.b.cy), thick = L.a.r * 2 + 14;
-	box($('bridge'), (L.a.cx + L.b.cx) / 2 - (len + thick) / 2, (L.a.cy + L.b.cy) / 2 - thick / 2, len + thick, thick);
-	$('bridge').style.transform = 'rotate(' + Math.atan2(L.a.cy - L.b.cy, L.a.cx - L.b.cx) + 'rad)';
-	pad.style.setProperty('--halo', Math.round(L.a.r * 0.42) + 'px');
 	for (const e of buttons) {
 		const id = e.id;
 		if (id === 'a' || id === 'b') {
@@ -305,33 +303,98 @@ function place() {
 	light();
 }
 
-/* What is held, on the pad: the same for a key as for a finger. A held
- * direction lights its arm and a wide beam behind the d-pad, B and A a ring
- * around them and, together, the bar that joins them; and the cross leans
- * and slides in its well with the thumb on it. */
+/* A sprite's rows from its runs ("w4.2k": w w w w . . k), made once */
+const rows = {};
+function sprite(name) {
+	if (!rows[name] && ART.s[name])
+		rows[name] = ART.s[name].map((r) => r.replace(/(\D)(\d+)/g, (m, ch, n) => ch.repeat(+n)));
+	return rows[name];
+}
+
+/* The page's colors for the art: the palette's own, but the accent's two
+ * letters, which are the player's accent and its shade; and the set for the
+ * page's ground, ink on a dark one */
+let colors = null, dark = false;
+function palette() {
+	const css = getComputedStyle(document.documentElement);
+	const rgb = (v) => (v.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+	const g = rgb(css.backgroundColor);
+	dark = 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2] < 128;
+	const a = rgb(getComputedStyle($('a')).getPropertyValue('--accent-rgb') || '190, 242, 60');
+	colors = Object.assign({}, ART.pal, {
+		l: 'rgb(' + a.join(',') + ')',
+		L: 'rgb(' + a.map((v) => Math.round(v * 0.67)).join(',') + ')',
+	});
+}
+
+/* What is held, on the pad: the same for a key as for a finger. The whole
+ * pad drawn again on its canvas, which is the screen's own pixels: the
+ * wells, the d-pad with the light of its direction and its held arms, B and
+ * A, SELECT and START, a game's other buttons, and the bar's switch and
+ * dot. Only when something changed: a press, a lift, a new size. */
 function light() {
 	for (const k of buttons) k.classList.toggle('on', (mask & 1 << k.dataset.bit) !== 0);
 	for (const g of arms) g.classList.toggle('on', (mask & ARM[g.dataset.dir]) !== 0);
-	$('bridge').classList.toggle('on', (mask & AB) === AB);
-	const beam = $('beam'), dir = mask & DPAD;
+	if (!L) return;
+	const cv = $('art'), k = window.devicePixelRatio || 1;
+	const gr = game.getBoundingClientRect();
+	const w = Math.max(1, Math.round(gr.width * k)), h = Math.max(1, Math.round(gr.height * k));
+	if (cv.width !== w || cv.height !== h) {
+		cv.width = w;
+		cv.height = h;
+	}
+	if (!colors) palette();
+	const g = cv.getContext('2d');
+	g.clearRect(0, 0, w, h);
+	const set = dark ? 'ink' : 'beard';
+	const c = Math.max(1, Math.round(L.cell * k)), cb = Math.max(1, Math.round(BAR_CELL * k));
+	/* A sprite with its middle at (cx, cy) CSS px, moved by whole cells */
+	const blit = (name, cx, cy, cell, dx, dy) => {
+		const rs = sprite(name);
+		if (!rs) return;
+		const x0 = Math.round(cx * k - rs[0].length * cell / 2) + (dx || 0) * cell;
+		const y0 = Math.round(cy * k - rs.length * cell / 2) + (dy || 0) * cell;
+		for (let y = 0; y < rs.length; y++) {
+			const row = rs[y];
+			for (let x = 0; x < row.length;) {
+				const ch = row[x];
+				let n = 1;
+				while (x + n < row.length && row[x + n] === ch) n++;
+				if (ch !== '.') {
+					g.fillStyle = colors[ch];
+					g.fillRect(x0 + x * cell, y0 + y * cell, n * cell, cell);
+				}
+				x += n;
+			}
+		}
+	};
+	const dir = mask & DPAD;
 	const vx = (dir & ARM.right ? 1 : 0) - (dir & ARM.left ? 1 : 0), vy = (dir & ARM.down ? 1 : 0) - (dir & ARM.up ? 1 : 0);
-	beam.classList.toggle('on', dir !== 0);
-	if (dir) {
-		const from = Math.atan2(vy, vx) * 180 / Math.PI + 90 - 32;
-		beam.style.background = 'conic-gradient(from ' + from + 'deg, rgba(var(--accent-rgb), 0.5) 0 64deg, transparent 64deg)';
+	if (has & DPAD) {
+		const hx = still.matches ? 0 : vx, hy = still.matches ? 0 : vy;
+		blit(set + '-well', L.dpad.cx, L.dpad.cy, c);
+		if (dir) blit('glow-' + [vy < 0 ? 'up' : vy > 0 ? 'down' : '', vx < 0 ? 'left' : vx > 0 ? 'right' : ''].filter(Boolean).join('-'), L.dpad.cx, L.dpad.cy, c);
+		blit(set + '-dpad', L.dpad.cx, L.dpad.cy, c, hx, hy);
+		for (const name of ['up', 'down', 'left', 'right']) if (mask & ARM[name]) blit('arm-' + name, L.dpad.cx, L.dpad.cy, c, hx, hy);
 	}
-	/* The d-pad's middle for the thumb on it, from where it is drawn */
-	let c = null;
-	for (const f of fingers.fingers.values()) if (f.place === 'dpad') c = f.c;
-	dpad.classList.toggle('held', c !== null);
-	if (!L || still.matches) {
-		dpad.style.transform = '';
-		return;
+	for (const e of buttons) {
+		if (e.hidden) continue;
+		const id = e.id, held = (mask & 1 << e.dataset.bit) !== 0;
+		if (id === 'a' || id === 'b') {
+			blit(set + '-well-round', L[id].cx, L[id].cy, c);
+			blit(held ? id + '-held' : set + '-' + id, L[id].cx, L[id].cy, c);
+		} else if (id === 'select' || id === 'start') {
+			blit(held ? id + '-held' : set + '-' + id, L[id].x + L[id].w / 2, L[id].y + L[id].h / 2, c);
+		}
 	}
-	const D = L.dpad.d, ox = c ? c.x - L.dpad.cx : 0, oy = c ? c.y - L.dpad.cy : 0;
-	const far = Math.hypot(ox, oy), k = far ? D * SLIDE * Math.tanh(far / (D * 0.5)) / far : 0;
-	dpad.style.transform = 'translate(' + (ox * k + vx * D * NUDGE) + 'px, ' + (oy * k + vy * D * NUDGE) + 'px)'
-		+ ' perspective(' + Math.round(D * 3) + 'px) rotateX(' + -vy * LEAN_DEG + 'deg) rotateY(' + vx * LEAN_DEG + 'deg)';
+	const mid = (e) => {
+		const r = e.getBoundingClientRect();
+		return [r.left + r.width / 2 - gr.left, r.top + r.height / 2 - gr.top];
+	};
+	let at = mid(document.querySelector('.switch i'));
+	blit($('picoff').checked ? 'switch-on' : 'switch-off', at[0], at[1], cb);
+	at = mid(document.querySelector('.state i'));
+	blit(state === 'playing' ? 'dot-on' : 'dot-off', at[0], at[1], cb);
 }
 
 /* The mask from every finger and key; sent at once when it changes */
@@ -390,8 +453,6 @@ function move(e) {
 function setButtons(m) {
 	has = m & ALL;
 	dpad.hidden = !(has & DPAD);
-	$('well').hidden = $('beam').hidden = dpad.hidden;
-	$('bridge').hidden = (has & AB) !== AB;
 	for (const g of arms) g.toggleAttribute('hidden', !(has & ARM[g.dataset.dir]));
 	for (const e of buttons) e.hidden = !(has & 1 << e.dataset.bit);
 	const line = [];
@@ -619,6 +680,9 @@ function play() {
 	new ResizeObserver(place).observe(game);
 	window.addEventListener('resize', place);
 	if (still.addEventListener) still.addEventListener('change', light);
+	/* The page's light or dark changed: the other set, in the new colors */
+	const scheme = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+	if (scheme && scheme.addEventListener) scheme.addEventListener('change', () => { colors = null; light(); });
 
 	/* Every touch on the page is the pad's, but one on Picture off. Its
 	 * moves and its lift come here even off the page, and a finger the

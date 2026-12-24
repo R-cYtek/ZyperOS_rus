@@ -39,14 +39,14 @@
   <!-- The pad. A touch is not asked to hit a drawing (pad.js): the left
        half steers, the right half is B and A, the nearest one, and between
        the two is both; the d-pad's middle comes along with a thumb that
-       drifts. So these are only what is drawn: the d-pad in its well with
-       the light of its direction behind it, B and A on the bar that joins
-       them, and the game's other buttons, which play.js makes from its
+       drifts. What is seen is pixel art (design/pixel/pad, art.js), which
+       play.js draws on the canvas on whole device pixels: the d-pad and B
+       and A in their wells, SELECT and START, the bar's switch and dot. The
+       elements here are where each part is and what it is called, for a
+       screen reader and the checks; play.js makes the buttons from its
        table (SELECT and START; Y, X, L and R for a game that has them). -->
   <div id="pad" class="pad">
-    <i id="well" class="well" aria-hidden="true"></i>
-    <i id="beam" class="beam" aria-hidden="true"></i>
-    <i id="bridge" class="bridge" aria-hidden="true"></i>
+    <canvas id="art" class="art" aria-hidden="true"></canvas>
     <div id="dpad" class="dpad ctl" role="img" data-t-aria="play.dpad">
       <i data-dir="up"></i><i data-dir="left"></i><i class="hub"></i><i data-dir="right"></i><i data-dir="down"></i>
     </div>
@@ -98,6 +98,7 @@
 
 <script src="/i18n.js"></script>
 <script src="frame.js"></script>
+<script src="art.js"></script>
 <script src="pad.js"></script>
 <script src="play.js"></script>
 </body>

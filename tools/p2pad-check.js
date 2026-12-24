@@ -12,6 +12,8 @@
  *
  *   - the picture is whole device pixels on the common phones and a
  *     laptop, and the pad has the room the picture leaves
+ *   - the pixel art's cell is whole device pixels at 1x, 2x, 2.625x and
+ *     3x, and SELECT and START are as wide as they are drawn
  *   - the pad's parts are on the screen, inside the safe area, clear of
  *     the picture and of each other, and no smaller than a thumb's 48 px
  *   - 5 px beside A, under B and beside the d-pad is that button, where
@@ -313,6 +315,19 @@ for (const [w, h, dpr, each] of [[667, 375, 2, 2], [731, 411, 2.625, 3], [844, 3
 	const L = layout(w, h, { dpr });
 	expect(`${w}x${h} at ${dpr}x: device pixels to one of the game's`, L.pic.w * dpr / 256, (n) => Math.abs(n - each) < 0.01);
 	expect(`${w}x${h} at ${dpr}x: the pad has what the picture leaves`, L.room, (n) => Math.abs(n - ((w - L.pic.w) / 2 - L.gut)) < 0.01 && L.dpad.d / 3 >= 48);
+}
+/* The pixel art's grid: a cell is whole device pixels at 1x, 2x and 3x, the
+ * d-pad's 50 cells and a round button's 30 fit their places, and SELECT and
+ * START are as wide as they are drawn, apart and on the screen */
+for (const [w, h] of SIZES) for (const dpr of [1, 2, 3, 2.625]) {
+	const L = layout(w, h, { dpr }), tag = `${w}x${h} at ${dpr}x`;
+	expect(tag + ': a cell is whole device pixels', L.cell * dpr, (n) => Math.abs(n - Math.round(n)) < 1e-9 && n >= 1);
+	expect(tag + ': the d-pad and a round button fit their places', 0, () => 50 * L.cell <= L.dpad.d + 1e-9 && 30 * L.cell <= 2 * L.a.r + 1e-9);
+	expect(tag + ': the art is not small in its place', 0, () => 50 * L.cell >= L.dpad.d * 0.66 || 30 * L.cell >= 2 * L.a.r * 0.66);
+	expect(tag + ': SELECT and START are as wide as drawn, apart, on the screen', 0, () =>
+		L.select.w >= 36 * L.cell - 1e-9 && L.select.h >= 14 * L.cell - 1e-9 && L.select.x >= 0 && L.start.x + L.start.w <= w
+		&& (L.side || L.select.x + L.select.w <= L.start.x) && L.select.y + L.select.h <= L.top + 1e-9
+		&& (L.side || L.select.y >= L.pic.y + L.pic.h));
 }
 expect('a picture under 85% of its room at whole pixels takes the room', fit(486.4, 999, 256, 240, 1), (n) => Math.abs(n - 1.9) < 1e-9);
 expect('and whole pixels where they are 85% or more', fit(280, 999, 256, 240, 1), (n) => n === 1);

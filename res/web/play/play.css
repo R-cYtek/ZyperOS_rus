@@ -15,9 +15,9 @@
  * as left, top, width and height: a phone held upright has the picture right
  * under the bar, SELECT and START under it and the pad low in the rest; on
  * its side, and on a computer, the picture has the height between the pad's
- * halves. This file is what the parts look like: raised keys in wells
- * (DESIGN.md 11.43), and a held button's light larger than the thumb over
- * it, so the eye sees it at its edge while it looks at the game.
+ * halves. The pad itself is pixel art on a canvas (art.js, from
+ * design/pixel/pad; DESIGN.md 11.43): off-white keys on a light page, ink
+ * keys on a dark one, a held key the accent, sunk.
  */
 /* ---- the game ------------------------------------------------------------ */
 
@@ -98,117 +98,38 @@ kbd {
 
 /* ---- the pad's parts --------------------------------------------------- */
 
-/* The d-pad's well, the machine's body under it: it never moves */
-.well, .beam, .bridge { pointer-events: none; }
-.well {
-	border-radius: 50%;
-	background: var(--raised);
-	box-shadow: inset 0 2px 7px rgba(var(--ink-rgb), 0.13);
+/* The pad is pixel art, drawn by play.js on this canvas on whole device
+ * pixels (design/pixel/pad, DESIGN.md 11.43 and 10.1): its backing store is
+ * the screen's own pixels, so a cell is never blurred */
+.art {
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	image-rendering: crisp-edges;
+	image-rendering: pixelated;
+	z-index: 1;
 }
-/* The light of the direction that is held, behind the d-pad and wider than
- * the thumb on it: play.js turns it */
-.beam {
-	border-radius: 50%;
+/* The bar's switch and the status dot are that art too */
+.game .switch i, .game .state i { visibility: hidden; }
+.game .state i { width: 12px; height: 12px; }
+.game .switch i { width: 44px; }
+
+/* Each part's place and name, for a screen reader and the checks; what is
+ * seen is the canvas. A held part still wears the accent here, which the
+ * canvas reads its accent from. */
+.dpad, .round, .pill {
 	opacity: 0;
-	-webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
-	mask-image: radial-gradient(closest-side, #000 55%, transparent 100%);
-	transition: opacity var(--t-press) var(--ease-out);
-}
-.beam.on { opacity: 1; }
-/* What joins B and A; lit while both are held */
-.bridge {
-	border-radius: 999px;
-	background: var(--raised);
-	transition: background-color var(--t-press) var(--ease-out);
-}
-.bridge.on { background: rgba(var(--accent-rgb), 0.45); }
-
-/* The d-pad: five squares of a cross, raised, each arm edged on its three
- * outer sides, so the edges meet in the cross's inner corners. It leans to
- * the arm that is held and slides a little in its well (play.js). */
-.dpad {
-	display: grid;
-	grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-	grid-template-areas:
-		".    up   ."
-		"left hub  right"
-		".    down .";
-	z-index: 1;
-	pointer-events: none;
-	filter: drop-shadow(0 6px 10px rgba(var(--ink-rgb), 0.16));
-	transition: transform var(--t-move) var(--ease-out);
-	--r: calc(var(--radius-key) * var(--corner));
-}
-.dpad.held { transition: transform var(--t-quick) var(--ease-out); }
-.dpad i {
-	display: grid;
-	place-items: center;
-	background: var(--surface);
-	color: var(--text-soft);
-	border: 1px solid var(--edge);
-	transition: background-color var(--t-press) var(--ease-out), border-color var(--t-press) var(--ease-out);
-}
-.dpad .hub { grid-area: hub; border: 0; }
-.dpad [data-dir="up"] { grid-area: up; border-bottom: 0; border-radius: var(--r) var(--r) 0 0; }
-.dpad [data-dir="down"] { grid-area: down; border-top: 0; border-radius: 0 0 var(--r) var(--r); }
-.dpad [data-dir="left"] { grid-area: left; border-right: 0; border-radius: var(--r) 0 0 var(--r); }
-.dpad [data-dir="right"] { grid-area: right; border-left: 0; border-radius: 0 var(--r) var(--r) 0; }
-/* Each arm's arrow, in the arm's text color */
-.dpad [data-dir]::before {
-	content: "";
-	width: 36%;
-	height: 30%;
-	background: currentColor;
-	clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-.dpad [data-dir="down"]::before { transform: rotate(180deg); }
-.dpad [data-dir="left"]::before { transform: rotate(-90deg); }
-.dpad [data-dir="right"]::before { transform: rotate(90deg); }
-
-/* B and A, and a game's other round buttons: raised keys */
-.round {
-	display: grid;
-	place-items: center;
-	border-radius: 50%;
-	background: var(--surface);
-	border: 1px solid var(--edge);
-	box-shadow: var(--small-lift);
-	color: var(--text);
-	font-weight: 600;
-	z-index: 1;
-	pointer-events: none;
-	transition: background-color var(--t-press) var(--ease-out), border-color var(--t-press) var(--ease-out),
-		box-shadow var(--t-press) var(--ease-out), transform var(--t-press) var(--ease-out);
-}
-
-/* SELECT and START: small pills on a thumb-tall target */
-.pill {
-	display: grid;
-	place-items: center;
-	z-index: 1;
 	pointer-events: none;
 }
-.pill span {
-	height: 30px;
-	padding: 0 14px;
-	display: grid;
-	place-items: center;
-	border-radius: 15px;
-	background: var(--raised);
-	border: 1px solid var(--edge);
-	color: var(--text-soft);
-	font-size: 12px;
-	font-weight: 600;
-	letter-spacing: 0.06em;
-	transition: background-color var(--t-press) var(--ease-out), border-color var(--t-press) var(--ease-out),
-		box-shadow var(--t-press) var(--ease-out);
-}
-
-/* Held: the accent fill, as the focused row is on the handheld, and a ring
- * of it around a round button, wider than the thumb (--halo: play.js) */
-.dpad .on, .round.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.pill.on span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 10px rgba(var(--accent-rgb), 0.38); }
-.round.on { box-shadow: 0 0 0 var(--halo, 20px) rgba(var(--accent-rgb), 0.38); transform: scale(0.96); }
+.dpad { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); grid-template-areas: ". up ." "left hub right" ". down ."; }
+.dpad .hub { grid-area: hub; }
+.dpad [data-dir="up"] { grid-area: up; }
+.dpad [data-dir="down"] { grid-area: down; }
+.dpad [data-dir="left"] { grid-area: left; }
+.dpad [data-dir="right"] { grid-area: right; }
+.round { border-radius: 50%; }
+.dpad .on, .round.on, .pill.on { background: var(--accent); }
 
 /* Not a player (yet, or any more): the pad stays, dimmed, for the states
  * that play again by themselves */
