@@ -151,18 +151,18 @@
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const OWN = 48; // px a second, the belt by itself
     // How he goes, slow to fast: his strip (tip.css) and its frames, one for
-    // each cell of ground in a whole step, and the cells a second where he
-    // changes up from it, and down to the one before. The last is his run when
-    // the belt is too fast for any legs: two frames of it, stretched and
-    // gathered, where no paw is seen to slide
-    const GAITS = [['stands', 8, 2], ['walks', 12, 60, 1], ['runs', 26, 208, 44], ['runs', 26, Infinity, 170]];
-    const TOP = 8;  // steps a second, the fastest his legs go
+    // each cell of ground in a whole step; the cells a second where he changes
+    // up from it, and down to the one before; how fast his legs keep up with the
+    // belt, and the most they go on a faster one: no more than the 60 frames a
+    // second a screen shows, so every one of a step is seen, in order
+    const GAITS = [['stands', 8, 2], ['walks', 12, 45, 1, 45, 54], ['runs', 26, Infinity, 32, 50, 60]];
     for (const name of ['stand', 'run']) new Image().src = `/pixel/zyper-side/${name}.png`; // there before he needs them
     let turn = 0, at = 0, cell = 3;     // one row's width, where the belt is in it, px in a cell
     let speed = OWN, pace = OWN;        // px a second: let go, and as it really moves
     let pull = 0, push = 0, soft = .08; // px still to go from a wheel or a key, how fast, over how long
     let grip = null, over = false, keyed = false, held = false;
     let way = 1, since = 0, step = 0, shown = -1; // his place in GAITS, less than 0 to the left
+    let legs = OWN / 3, owed = 0;                 // cells a second they go, and still to go of his first whole step in a run
     let going = 0, last = 0, seen = false;
 
     // How much of the way to go in dt seconds, to get there softly in about t
@@ -172,6 +172,9 @@
       const [was, frames] = GAITS[Math.abs(way)], [name, next] = GAITS[Math.abs(to)];
       // On from the same part of the step, or the frame most like him standing
       step = way ? step / frames * next : next / 4;
+      legs *= Math.sign(to * way); // from a stand, from nothing; turned round, the other way
+      if (Math.abs(to) !== 2) owed = 0;
+      else if (Math.abs(way) !== 2) owed = next;
       way = to;
       shown = -1;
       zyper.classList.replace(was, name);
@@ -186,14 +189,26 @@
       while (cells > GAITS[to][2]) to++;
       while (to && cells < GAITS[to][3]) to--;
       to *= Math.sign(pace);
-      const change = to !== way && (!way || now - since > (!to ? 200 : to * way < 0 ? 120 : 80));
+      const early = owed > 0 && Math.abs(to) !== 2; // too soon to stop running
+      const change = to !== way && !early && (!way || now - since > (!to ? 200 : to * way < 0 ? 120 : 80));
       if (change) face(to);
       if (change || to === way) since = now;
       if (!way) return;
-      const frames = GAITS[Math.abs(way)][1], most = TOP * frames * dt;
-      step += Math.max(-most, Math.min(most, move * Math.sign(way) / cell));
-      let frame = (Math.floor(step) % frames + frames) % frames;
-      if (Math.abs(way) === 3) frame = frame > 3 && frame < 17 ? 10 : 23;
+      const [, frames, , , keep, most] = GAITS[Math.abs(way)], on = Math.sign(way);
+      let go;
+      if (cells <= keep && !early) {
+        go = move * on / cell;
+        legs = pace * on / cell;
+      } else {
+        // More than his legs can do, or his first step in a run to end: their
+        // own pace, up to it and down from it softly
+        const own = keep + (most - keep) * near(cells - keep, most - keep);
+        legs += ((early ? GAITS[1][2] : own * Math.sign(pace) * on) - legs) * near(dt, .1);
+        go = legs * dt;
+      }
+      step += go;
+      owed -= go;
+      const frame = (Math.floor(step) % frames + frames) % frames;
       if (frame !== shown) strip.style.transform = `translateX(${-100 * frame / frames}%)`;
       shown = frame;
     };
