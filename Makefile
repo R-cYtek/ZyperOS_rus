@@ -4418,6 +4418,13 @@ check-handface:
 		  ./build-native/handface-check; \
 	else echo "skipped: no SDL2 for the handwriting face check"; fi
 
+# The start's order: the language, the look and the theme are set before the
+# thread that builds the shelves starts, since the shelves copy the groups'
+# names and the accent (src/main.c, main; src/shelfbuild.c, group_fill).
+.PHONY: check-scan-order
+check-scan-order:
+	@python3 tools/scan-order-check.py
+
 # The design system's rules the compiler cannot hold (DESIGN.md section 15):
 # src/ds/ stands alone, and no page foot, page Zyper or tile mark is typed
 # again or read off a name outside it.
