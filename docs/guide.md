@@ -1720,7 +1720,11 @@ Whether a code works is up to the game's emulator core: a cheat in the list that
 
 In a game, **MENU > Core Settings** (on the Game tab, over Cheats) lists the options of the core that runs it, with the core's own names for them and their values. **LEFT** and **RIGHT** change one, and **A** opens the list when there are more than two. A value is kept for that system and goes to the core at once; the next game of the system starts with it too. Putting an option back to its default forgets it. **Reset Core Settings**, the last row, puts every option of the core back to its default for every game of the system, after it asks; it is dimmed while every option is at its default. Some options take effect only when the game starts again (the core's name for those often says "Restart"): **Reset** starts it again.
 
+**When a game stops.** A game that stops by itself while you play ends at the shelf with **The game stopped by itself.** under its name. Its last save is untouched, and the next start goes on from it. A game that does not reach its first picture is tried one more time by itself; if that fails too, the shelf says **The game stopped before it started.**
+
 **When a game does not start.** The same reset is in the system's menu, with no game running: **MENU** on the shelf, then **Reset Core Settings**. And when a game stops before its first picture while you have changed its core's settings, the shelf asks once whether to put them back: **Cancel** keeps them, **Reset** puts them back. A missing BIOS or a damaged game file stops a game early too, so keep them if you know the cause; the question comes back only after the settings change again.
+
+**A damaged emulator file.** If the emulator's own file on the card is damaged, ZyperOS writes it again from the copy in its system and starts the game in the same press of **A**. The damaged file stays beside the new one as `<name>.damaged`. If the card gives the new file back changed too, the shelf says **ZyperOS's files on this card are damaged. Try another card.**
 
 **Neo Geo mode.** On the Neo Geo shelf, **Neo-Geo mode** (FinalBurn Neo's option) picks the BIOS a game boots with, so the game plays as on an arcade cabinet (MVS) or on the home console (AES): **Use bios set in BIOS dipswitch** (as it starts, the game's own default), **MVS Europe/Asia (English)**, **MVS USA (English - Censored)**, **MVS Japan (Japanese)**, **AES Europe/Asia (English)**, **AES Japan (Japanese)** or **UNIBIOS** (the Universe BIOS). It takes effect at **Reset** or the next start. The BIOS comes from `neogeo.zip` in `Bios/`: AES Europe/Asia needs `neo-epo.bin` in it, AES Japan `neo-po.bin`, and UNIBIOS one of the `uni-bios_*.rom` files. When the file for a mode is not in `neogeo.zip`, FinalBurn Neo plays the game with its default BIOS instead, MVS Asia/Europe, and the menu does not say so. A game that needs a BIOS of its own does not show the option.
 
@@ -1815,6 +1819,8 @@ the cable and the Wi-Fi adapter use the same port, so the way that cannot
 start now is dimmed and says why, and lights up as you plug in or unplug.
 When the first games arrive, by either screen or any other way, the home
 shows them, and Zyper cheers.
+
+On the G350, whose port powers an accessory only when asked, the Wi-Fi way lists five steps: **Open Settings > Connections**, **Turn on USB Accessories**, **Plug in the Wi-Fi adapter**, **Press Y** and **Open the address it shows**. Under them it says **Turn USB Accessories on first.** while that row is off, and **Plug in the Wi-Fi adapter first.** once it is on.
 
 ### Adding games over Wi-Fi
 
@@ -2165,7 +2171,7 @@ its rows. A line too long for its place slides to show its end.
 
 **Update Channel**, the row right under System Update in **MENU > System**, says what it offers: **Stable**, the releases alone, as it ships, or **Test**, the release candidates too, the test builds that come before a release. **Test** asks first (**Switch to Test**), since a test build may have bugs, and your logs help fix them; **Stable** comes back at once. Stable never offers an older version, so after a test build, updates come again with the first stable release newer than it. While it is on Test, **About ZyperOS** shows the row too.
 
-A new version starts on trial: if it doesn't start, the handheld goes back to the one before by itself. **Y** rolls back one version by hand. A card installed with two 512 MB system slots, which new installs have, updates the system itself too, written to the slot that isn't running. A card from before the slots, or with smaller ones, gets updates of ZyperOS, and a new system for it comes with a fresh install from the ZyperOS Installer.
+A new version starts on trial: if it doesn't start, the handheld goes back to the one before by itself. On the Pixel 2, the G350, the R36S and the handhelds on its card, a system that cannot even be loaded is tried one more time, and then the other one starts in the same start; System Update says which version did not start. If no system on the card starts, the handheld turns itself off. That is in the card's boot files, so it needs a card written, or updated with **Update card**, by ZyperOS Installer from 1.1.3 on. **Y** rolls back one version by hand. A card installed with two 512 MB system slots, which new installs have, updates the system itself too, written to the slot that isn't running. A card from before the slots, or with smaller ones, gets updates of ZyperOS, and a new system for it comes with a fresh install from the ZyperOS Installer.
 
 System Update does not change the card's boot files: the boot loader, its scripts and the lines for each board. On the R36S and the handhelds that use its card, some fixes are in those files, such as 1.1.3's for a screen that stays dark at low brightness and for the sound, the picture or the light of some clone boards. **Update card** in ZyperOS Installer brings them, and keeps your games, your saves and the board you chose. The release's notes say when a version has such a fix.
 
@@ -2606,6 +2612,8 @@ handheld's other traffic.
 **In a game it stops**, and goes on when you leave the game, so it costs no
 speed there. It also waits while the battery is under 5%, while the handheld
 is hot, and with no Wi-Fi.
+
+**When it cannot connect on a Wi-Fi.** On a Wi-Fi whose own addresses are the ones your private network uses, the handheld cannot connect there. The row says **Needs another Wi-Fi**, and its page says **This Wi-Fi uses the same addresses. Try another one.**
 
 **Turning it off.** Press **A** on this handheld, the first in the row. **Turn
 Off** keeps the sign-in. **Sign Out** takes the token off the card and the
