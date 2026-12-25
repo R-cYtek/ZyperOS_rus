@@ -62,6 +62,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -410,6 +411,24 @@ def walk(h, nes, gb):
     start_fail_walk(h, nes, 'fceumm')
 
 
+def end_programs(folder):
+    """End every program this walk started, whoever its parent is by now: a
+    Diatom the launcher starts, again after a death or for one game when the
+    resident one does not answer, outlives a launcher that was killed. Each
+    has a path in the walk's own folder on its command line."""
+    def left():
+        out = subprocess.run(['ps', '-Ao', 'pid=,command='], capture_output=True, text=True).stdout
+        return [int(line.split(None, 1)[0]) for line in out.splitlines() if f'{folder}/' in line]
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for pid in left():
+            try:
+                os.kill(pid, sig)
+            except ProcessLookupError:
+                pass
+        if dw.until(lambda: not left(), 5):
+            return
+
+
 def run(desk, tmp, device):
     card = tmp / device / 'card'
     desk.make_card(card, device, False)
@@ -463,24 +482,15 @@ def run(desk, tmp, device):
     except Stopped:
         print(f'  {device}: the steps after it not walked', flush=True)
     finally:
-        if p.poll() is None:
-            try:
+        try:
+            if p.poll() is None:
                 dw.ask(sock, 'quit')
                 p.wait(timeout=30)
-            except (OSError, ValueError, subprocess.TimeoutExpired):
-                p.kill()
-                p.wait()
-        if dp.poll() is None:
-            dp.terminate()
-            try:
-                dp.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                dp.kill()
-        # The Diatoms the launcher started again after a death outlive it
-        for pid in re.findall(r'resident emulator: restarted \(pid (\d+)', llog_path.read_text(errors='replace')):
-            cmd = subprocess.run(['ps', '-o', 'command=', '-p', pid], capture_output=True, text=True).stdout
-            if str(dsock) in cmd:
-                os.kill(int(pid), signal.SIGTERM)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            p.kill()   # it does not answer: a game it waits for, or it hangs
+        p.wait()
+        end_programs(tmp)
+        dp.wait()
         llog.close()
         dlog.close()
         # Each program removes its own socket as it ends, and the Diatom just
@@ -508,18 +518,34 @@ def one(device):
 
 def beside(devices, jobs):
     """Each handheld's walk in a process of its own, `jobs` at once, what each
-    says printed whole in the order given: those that failed"""
+    says printed whole in the order given: those that failed. A stop from
+    outside is handed on to the walks, and each ends its own programs"""
+    walks, over = [], threading.Event()
+
     def walked(device):
-        return subprocess.run([sys.executable, __file__, '--one', device], stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True, errors='replace')
-    failed = []
+        with lock:
+            if over.is_set():
+                return '', 1
+            walks.append(subprocess.Popen([sys.executable, __file__, '--one', device], stdout=subprocess.PIPE,
+                                          stderr=subprocess.STDOUT, text=True, errors='replace'))
+            w = walks[-1]
+        return w.communicate()[0], w.returncode
+    lock, failed = threading.Lock(), []
     with ThreadPoolExecutor(jobs) as pool:
-        for device, p in zip(devices, pool.map(walked, devices)):
-            print(p.stdout, end='', flush=True)
-            if p.returncode:
-                failed.append(device)
-                if '  FAIL ' not in p.stdout:
-                    print(f'  FAIL {device}: its walk ended with {p.returncode}', flush=True)
+        try:
+            for device, (said, rc) in zip(devices, pool.map(walked, devices)):
+                print(said, end='', flush=True)
+                if rc:
+                    failed.append(device)
+                    if '  FAIL ' not in said:
+                        print(f'  FAIL {device}: its walk ended with {rc}', flush=True)
+        except BaseException:
+            with lock:
+                over.set()
+                for w in walks:
+                    if w.poll() is None:
+                        w.terminate()
+            raise
     return failed
 
 
@@ -532,6 +558,9 @@ def main():
     if not BINARY.is_file() or not DIATOM.is_file() or not STUB.is_file():
         print('check-coreopts-x: skipped, no build-native/zyperos or Diatom\'s desktop build and stub')
         return 0
+    # Stopped from outside (timeout, a closed terminal): each walk's end still runs
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda n, _: sys.exit(128 + n))
     if a.one:
         return one(a.one)
     failed = beside(a.device or ids(), max(1, a.jobs))
