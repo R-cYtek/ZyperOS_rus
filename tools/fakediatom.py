@@ -17,7 +17,8 @@ the root it is installed in:
   RUNNING; each takes one away;
 - diatom-ends: how the games end instead of EXIT reason=user: "crash" (EXIT
   reason=crash, then gone, as a signal in a core), "gone" (no word at all, as
-  a kill), or "quit" (played until STOP comes, then as "crash").
+  a kill), or "quit" (played until STOP comes, then as "crash");
+- diatom-err.txt: what it says itself, a fault of its own among it.
 
 It ends by itself when nothing has asked anything of it for 20 s, so a check
 that is stopped leaves none behind."""
@@ -53,6 +54,11 @@ def main():
         with open(root / 'diatom-lines.txt', 'a') as f:
             f.write('NO SOCKET\t' + '\t'.join(sys.argv[1:]) + '\n')
         return 0
+    # Not the launcher's own output: it stays up after the launcher, and a check
+    # that reads that output to its end would wait for this one's end too
+    with open(root / 'diatom-err.txt', 'a') as f:
+        os.dup2(f.fileno(), 1)
+        os.dup2(f.fileno(), 2)
     path = sys.argv[sys.argv.index('--socket') + 1]
     s = socket.socket(socket.AF_UNIX)
     s.bind(path + '.new')
