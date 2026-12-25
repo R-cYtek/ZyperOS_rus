@@ -251,6 +251,13 @@ on the headphone output turned off while headphones are in:
                  read its jack the wrong way round (a tester's logs on
                  1.1.2-rc.3)
 
+  clone-ssv06    Y3506_V06_20260120: the stock tree that unit came with
+                 (rk3326-r35s-linux.dtb on its stock card); the 2548's
+                 panel, amplifier line, jack and battery. The unit played
+                 its speaker on clone-ssp2 (its owner on 1.1.2), so its
+                 amplifier is fed from the headphone output too; its jack
+                 is not proven by a log
+
 The 2601's tree and the three for Panels 1, 2 and 4 are device trees made
 for the Y3506's panels (Panel 1 to 5, Panel 3 the 2551's), the same but for
 the panel, not stock cards' dumps: their sound card and jack are those

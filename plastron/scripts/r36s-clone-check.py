@@ -272,6 +272,13 @@ BOARDS = {
                    mah=3188, init=2, mode='40000 640,120,120,120 480,17,5,13', card='rk817-sound-amplified',
                    jack_low=False, jack_proof='"headphones out" at five starts of six, its speaker playing, and '
                                               '"in" with each plug (a tester\'s logs, 2026-12-23)'),
+    # Y3506_V06_20260120, from the stock tree its owner's unit came with (in
+    # a folder named as its board): the 2548's in all that its overlay holds,
+    # its speaker's amplifier fed from the headphone output too. No log shows
+    # its jack yet, so no jack_proof
+    'ssv06': dict(stock='Y3506_V06_20260120', name='Y3506_V06_20260120', file='rk3326-r35s-linux.dtb', tree='y3506',
+                  mah=3188, init=2, mode='40000 640,120,120,120 480,17,5,13', card='rk817-sound-amplified',
+                  jack_low=False),
 }
 VENDOR_FILE = 'rk3326-evb-lp3-v12-linux.dtb'
 
