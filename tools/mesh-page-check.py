@@ -24,6 +24,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('portal_check', ROOT / 'tools/portal-check.py')
@@ -65,7 +66,7 @@ def main():
         return 1
     if not (ROOT / 'build-native/portal-serve').is_file():
         subprocess.run(['make', '-s', 'build-native/portal-serve'], cwd=ROOT, check=True)
-    with pc.scratch('zyperos-mesh-page-') as temporary:
+    with tempfile.TemporaryDirectory(prefix='zyperos-mesh-page-') as temporary:
         base = Path(temporary)
         card, web = base / 'card', base / 'web'
         (card / 'Roms').mkdir(parents=True)

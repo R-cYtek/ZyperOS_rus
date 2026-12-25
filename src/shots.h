@@ -85,7 +85,10 @@ extern int shot_shots_delete_now;
  * shots and the picture of few, and packing one into a PNG was a fifth of a
  * shot's CPU */
 extern bool shot_unread;
-/* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h) */
+/* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h);
+ * --zip-damaged, 2: for one that is damaged (src/startfail.h);
+ * --game-stopped, 3: for a game that ended by itself (src/launch_screen.c);
+ * --card-damaged, 4: for ZyperOS's own files damaged (src/ownfile.h) */
 extern int shot_zip_said;
 extern int shot_gm_said;
 extern int shot_delete_now;
@@ -98,6 +101,9 @@ extern int shot_controls;
 extern int shot_hotkeys, shot_hk_scope, shot_hk_capture, shot_hk_key;
 /* --menu-button WORD: the MENU Button for the shot (src/menubutton.h) */
 extern const char *shot_menu_button;
+/* --no-menu-key: a unit without the MENU key its profile prints (mb_no_key),
+ * its MENU Button --menu-button's */
+extern bool shot_no_menu_key;
 /* --stickcal STAGE: the sticks' calibration (src/stickcal_screen.h, SCS_*),
  * over MENU, or over a game with --gamemenu and --gm-tab 2; --sticks-kept
  * 0|1 a calibration kept or not, for the Sticks row and X Reset */
@@ -161,6 +167,7 @@ extern int shot_tour_wrong_ms;
 extern int shot_tour_wrong;
 extern int shot_tour_pick_ms;
 extern int shot_tour_pick;
+extern int shot_tour_other;  /* --tour-other stick|select: Settings landed by that button, not MENU */
 extern int shot_tour_held;   /* --tour-held MS: Leave a Game's MENU, the unlock's hold */
 extern bool shot_tour_music;
 extern bool shot_tour_ids;   /* --tour-ids: each key in its own color (td_ids) */
@@ -202,6 +209,8 @@ extern int shot_slot_sel;
 extern int shot_slots;
 extern int shot_jump;
 extern int shot_np_paused;
+extern const char *shot_music;
+extern int shot_music_arg, shot_music_row;
 extern int shot_np;
 extern int shot_np_track;
 extern int shot_locked;
