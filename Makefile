@@ -1078,6 +1078,17 @@ check-pico8-keys: native
 check-pico8-quit:
 	@python3 tools/pico8-quit-check.py $(if $(PICO8_QUIT_DOCKER),--docker)
 
+# The kernel's log goes on past a port with the in-game menu: launch.sh's
+# run_port with stand-ins, the follower started at the session's start the
+# same process, never TERMed, when the launcher is back (it ended it by the
+# name zyperos.elf before); portkeys's own menu_spawn, whose menu gets a TERM
+# once its portkeys is gone; no card script ends zyperos.elf by its name.
+# Linux only (/proc, prctl); elsewhere the name check alone, and
+# PORT_FOLLOWER_DOCKER=1 runs it all in tools/p8fx-gl.Dockerfile's Linux
+# (tools/port-follower-check.py)
+check-port-follower:
+	@python3 tools/port-follower-check.py $(if $(PORT_FOLLOWER_DOCKER),--docker)
+
 # Your PICO-8's Shader and Border (src/p8fx.h), all but the drawing: the
 # look file, the shaders PICO-8 is offered (the launcher's SHADERS for its
 # shelf) and Next Shader on a scratch database, its picture out of PICO-8's
@@ -1946,6 +1957,11 @@ check-lstick:
 check-card2-walk: native
 	@python3 tools/card2-walk-check.py
 
+# A port that runs on PortMaster with no PortMaster on the card, in the real
+# launcher (tools/port-needs-check.py): its install page, saying why
+check-port-needs: native
+	@python3 tools/port-needs-check.py
+
 # PortMaster's ports on the second card (tools/pmcard-check.py): launch.sh's
 # run_port with stand-ins gives PortMaster that card's folder, and in the
 # real launcher Storage and PortMaster's details page turn the one answer
@@ -2459,6 +2475,11 @@ check-rootswitch:
 # a slot with its files boots, one without its Image.lz4 falls back to the other
 check-rg35xxsp-boot:
 	@sh tools/rg35xxsp-boot-check.sh
+
+# A start U-Boot refuses, on the boards with start-tries.cmd's loop
+# (tools/refused-start-check.sh): the slot again, the other slot, then off
+check-refused-start:
+	@sh tools/refused-start-check.sh
 
 # Where the Brick's first start puts the games partition (its datapart): after
 # root B, partition 5, never over what a card of another layout holds
@@ -4599,11 +4620,11 @@ check-recents-played: native
 check-playtime-frames: native
 	@python3 tools/playtime-frames-check.py
 
-# A late frame left undrawn reaches Diatom when the launcher starts a Diatom
-# of its own for the game (no resident one), as RUN's frameskip=late does
-.PHONY: check-lateskip-launch
-check-lateskip-launch: native
-	@python3 tools/lateskip-launch-check.py
+# A game gets the same lines from the launcher whether its Diatom was up, had to
+# be started, or died as it loaded the game
+.PHONY: check-game-start
+check-game-start: native
+	@python3 tools/game-start-check.py
 
 # A game starts on a core that opens it (config/systems.cfg's takes lines,
 # src/main.c core_game_get)
