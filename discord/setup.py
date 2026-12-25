@@ -137,7 +137,7 @@ On a handheld with wifi, MENU > About > Report a Bug sends your logs and opens t
 • <#{test-reports}> to tell how a test build went on your handheld
 • <#{what-are-you-playing}>, <#{show-your-setup}>, <#{share-your-pet}>, <#{music-and-media}> and <#{off-topic}> to hang out, plus the Hangout voice channel
 • Device Discussion: a channel for each family (GKD, TrimUI, R36S and its variants, Anbernic, others) to talk about the handhelds themselves
-• Development: <#{dev-general}> if you'd like to help build or translate ZyperOS, and a channel for each family's test builds (GKD Pixel, TrimUI Brick, TrimUI Smart Pro, R36 family, RK3326 clones, Anbernic RG)
+• Development: <#{dev-general}> if you'd like to help build or translate ZyperOS (start here: https://zyperos.com/docs/), and a channel for each family's test builds (GKD Pixel, TrimUI Brick, TrimUI Smart Pro, R36 family, RK3326 clones, Anbernic RG)
 
 Pick your handheld and your roles in **Channels & Roles** at the top of the channel list. Have fun, and thanks for being here.
 """
