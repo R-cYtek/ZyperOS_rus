@@ -2161,13 +2161,16 @@ build-native/qrtext: tools/qrtext.c src/qr.c src/qr.h
 # whose widest line is narrowest, held to a search of every break; never more
 # than the cap or a line over the box, and a word too wide for it cut as
 # ui_fit_text cuts one. And where a marquee's window ends at rest: between two
-# letters, never through one or through the bytes of one. No SDL.
+# letters, never through one or through the bytes of one. And the in-game
+# menu's own lines, its wrap_text taken out of its source and measured by the
+# check's table: they break in Chinese and Japanese where these do. No SDL.
 check-linebreak: build-native/linebreak-check
 	@./build-native/linebreak-check
 
-build-native/linebreak-check: tools/linebreak-check.c src/linebreak.c src/linebreak.h FORCE
+build-native/linebreak-check: tools/linebreak-check.c src/linebreak.c src/linebreak.h src/ingame_screen.c src/panel.h FORCE
 	@mkdir -p build-native
-	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
+	@{ sed -n '/^#define CHV_WRAP_COLS /p' src/panel.h; sed -n '/^int wrap_text(/,/^}/p' src/ingame_screen.c; } > build-native/menu-wrap.inc
+	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Ibuild-native \
 	      -o $@ tools/linebreak-check.c src/linebreak.c
 
 # The input model (src/inmodel.h, src/inengine.h, DESIGN.md 11.9 "One input
