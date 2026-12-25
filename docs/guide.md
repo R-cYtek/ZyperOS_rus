@@ -1181,7 +1181,9 @@ the reason the network or the adapter gave, goes in
 packs with the other logs. While joined, the signal goes there too: its
 strength, speed and channel every minute and when it changes a lot, and at
 each drop the last one seen, so a log says whether the adapter was on a weak
-signal when it lost the network.
+signal when it lost the network. Each line also counts the packets sent,
+received and failed since the one before: packets sent and none received, on a
+good signal, is an adapter that stopped working while it stayed on the network.
 
 A drop in the middle of joining used to count as a wrong password: the
 network then stayed off for 10 seconds, and longer each time it happened
