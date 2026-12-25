@@ -2366,7 +2366,7 @@ check-portkeys-flow:
 
 # The design tokens: DESIGN.md's tables, src/design.h, the mock kit's
 # tokens.js and Over The Hare's colors in res/web/app.css (and the play page's
-# in res/web/play/play.css) are all written by
+# in res/web/play/frame.css) are all written by
 # design/tools/designdef.py, and every color meets the contrast DESIGN.md owes it.
 # `make design` writes them; this only compares.
 check-design:
@@ -4177,8 +4177,8 @@ build-native/p2share-check: tools/p2share-check.c src/p2share.h FORCE
 	      -o $@ tools/p2share-check.c
 
 # The handheld's theme as the play page's theme.css (src/webtheme.c): with
-# nothing customised the file gives the very values of play.css's own token
-# blocks, for the properties play.css lets it set and no others; a custom
+# nothing customised the file gives the very values of frame.css's own token
+# blocks, for the properties frame.css lets it set and no others; a custom
 # look moves the accent, Square makes the corners 0, dark says so, a buffer
 # too small is refused and the write leaves a whole file. check-play serves
 # a file this binary makes (--emit), so it is built by its sources rather
@@ -4187,7 +4187,7 @@ check-webtheme: build-native/webtheme-check
 	@./build-native/webtheme-check
 
 build-native/webtheme-check: tools/webtheme-check.c src/webtheme.c src/webtheme.h src/look.c \
-                             src/look.h src/theme.h src/design.h res/web/play/play.css
+                             src/look.h src/theme.h src/design.h res/web/play/frame.css
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
 	      -o $@ tools/webtheme-check.c src/webtheme.c src/look.c -lm
