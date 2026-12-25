@@ -467,8 +467,8 @@ static void launch_port_core(app *a, const system_cfg *s, const char *file, cons
 		 * Diatom game's shot is; Splore and PICO-8's own start are
 		 * PICO-8's */
 		snprintf(name, sizeof name, "%s", p8 ? "PICO-8" : s->folder);
-		if (!splore_file(file) && v->list.count > 0 && !strcmp(v->list.items[v->cursor].file, file))
-			snprintf(name, sizeof name, "%s", v->list.items[v->cursor].name);
+		if (!splore_file(file) && v->list.count > 0 && !strcmp(sv_game(v, v->cursor)->file, file))
+			snprintf(name, sizeof name, "%s", sv_game(v, v->cursor)->name);
 		for (i = 0; name[i]; i++)
 			if (name[i] == '/' || name[i] == '\t' || name[i] == '\\') name[i] = '-';
 		snprintf(folder, sizeof folder, "Screenshots/%s", s->folder);
@@ -1006,15 +1006,15 @@ void launch(app *a)
 	}
 	/* A second card's game while its card is out: nothing starts, and the
 	 * pop-up says where the card goes (DESIGN.md "A second card") */
-	if (card2_shelf_deny(&v->list.items[v->cursor])) return;
+	if (card2_shelf_deny(sv_game(v, v->cursor))) return;
 	s = &a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)];
-	swap = !g_launch_core_named && core_game_get(s, v->list.items[v->cursor].file, own, sizeof own) &&
+	swap = !g_launch_core_named && core_game_get(s, sv_game(v, v->cursor)->file, own, sizeof own) &&
 	       strcmp(own, s->core);
 	if (swap) {
 		snprintf(was, sizeof was, "%s", s->core);
 		snprintf(s->core, sizeof s->core, "%s", own);
 		fprintf(stderr, "core: %s starts on its own %s (the shelf's %s)\n",
-		        v->list.items[v->cursor].file, own, was);
+		        sv_game(v, v->cursor)->file, own, was);
 	}
 	launch_on(a);
 	if (swap) snprintf(s->core, sizeof s->core, "%s", was);
@@ -1327,8 +1327,8 @@ static void launch_on(app *a)
 	/* Captured once, beside the path it goes into: play time is keyed on the
 	 * launch path the same way favorites are, and reading the cursor again
 	 * further down would be reading it at a different moment. */
-	const char *romfile = v->list.items[v->cursor].file;
-	fprintf(stderr, "launch: %s/%s on %s\n", game_system_folder(s, &v->list.items[v->cursor]), romfile,
+	const char *romfile = sv_game(v, v->cursor)->file;
+	fprintf(stderr, "launch: %s/%s on %s\n", game_system_folder(s, sv_game(v, v->cursor)), romfile,
 	        s->core);
 
 	/* A second card's game whose file, or a file its sheet names, is no
@@ -1340,13 +1340,13 @@ static void launch_on(app *a)
 		char dir[sizeof rom];
 		card2_game_check check;
 
-		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, &v->list.items[v->cursor]),
-		         game_folder(s, &v->list.items[v->cursor]));
+		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
+		         game_folder(s, sv_game(v, v->cursor)));
 		if (card2io_rel(dir) && (check = card2_game_plain(dir, romfile)) != CARD2_GAME_PLAIN) {
 			fprintf(stderr, "launch: %s refused: %s is no plain file on the second card\n",
 			        s->name, romfile);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, v->list.items[v->cursor].title, T(S_LAUNCH_COULDNT_START));
+			result_message(a, sv_game(v, v->cursor)->title, T(S_LAUNCH_COULDNT_START));
 			/* a game gone from the card since it was listed (or kept, src/card2lib.h):
 			 * the card read again, so its shelf says what is there */
 			if (check == CARD2_GAME_GONE) card2_shelf_reread();
@@ -1362,11 +1362,11 @@ static void launch_on(app *a)
 	if (is_port(s)) {
 		char dir[sizeof rom];
 
-		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, &v->list.items[v->cursor]),
-		         game_folder(s, &v->list.items[v->cursor]));
-		if (port_needs_pm(a, s, dir, &v->list.items[v->cursor])) return;
-		launch_port_core(a, s, romfile, s->core, game_roms_root(s, &v->list.items[v->cursor]),
-		                 game_folder(s, &v->list.items[v->cursor]));
+		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
+		         game_folder(s, sv_game(v, v->cursor)));
+		if (port_needs_pm(a, s, dir, sv_game(v, v->cursor))) return;
+		launch_port_core(a, s, romfile, s->core, game_roms_root(s, sv_game(v, v->cursor)),
+		                 game_folder(s, sv_game(v, v->cursor)));
 		return;
 	}
 
@@ -1374,8 +1374,8 @@ static void launch_on(app *a)
 	gm_mem_reset();
 	/* The game on its own card (src/card2_shelf.h); its saves on the
 	 * system card's, as every game's (DESIGN.md "A second card") */
-	snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, &v->list.items[v->cursor]),
-	         game_folder(s, &v->list.items[v->cursor]), romfile);
+	snprintf(rom, sizeof rom, "%s/%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
+	         game_folder(s, sv_game(v, v->cursor)), romfile);
 	snprintf(save, sizeof save, "%s/Saves", P_CARD);
 	snprintf(bios, sizeof bios, "%s/Bios", P_CARD);
 
@@ -1393,7 +1393,7 @@ static void launch_on(app *a)
 			gamefile_message(gs, have, msg, sizeof msg);
 			fprintf(stderr, "launch: %s refused: %s is %llu bytes\n", s->name, romfile, have);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, v->list.items[v->cursor].title, msg);
+			result_message(a, sv_game(v, v->cursor)->title, msg);
 			return;
 		}
 	}
@@ -1408,7 +1408,7 @@ static void launch_on(app *a)
 		if (m >= 0 && !gamefile_zip_reads(m)) {
 			fprintf(stderr, "launch: %s refused: %s is compressed by method %d\n", s->name, romfile, m);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, v->list.items[v->cursor].title, T(S_LAUNCH_ZIP_METHOD));
+			result_message(a, sv_game(v, v->cursor)->title, T(S_LAUNCH_ZIP_METHOD));
 			return;
 		}
 	}
@@ -1470,7 +1470,7 @@ static void launch_on(app *a)
 	 * the core's order, so a bad first name is said even beside a good later
 	 * one the core never reaches (src/biosfile.h). */
 	{
-		const char *gf = v->list.items[v->cursor].file;
+		const char *gf = sv_game(v, v->cursor)->file;
 		bios_result br;
 		bios_fixed fx;
 
@@ -1494,7 +1494,7 @@ static void launch_on(app *a)
 			else
 				fprintf(stderr, "launch: %s refused: Bios/%s is not on the card\n", s->name, br.name);
 			if (a->in.pressed[IN_ACCEPT]) uisound_play(DS_SOUND_DENY);
-			result_message(a, v->list.items[v->cursor].title, msg);
+			result_message(a, sv_game(v, v->cursor)->title, msg);
 			return;
 		}
 	}
@@ -1507,7 +1507,7 @@ static void launch_on(app *a)
 	/* The autosave story, by path rather than by convention: the state and the
 	 * preview live beside each other, the launch hands both over, and a game
 	 * always comes up where it was left. */
-	state_path(a, o, &v->list.items[v->cursor], st, sizeof st);
+	state_path(a, o, sv_game(v, v->cursor), st, sizeof st);
 	/* Not a resume a DS game would come back from in another language than
 	 * the one Game Language says now (src/dsresume.h) */
 	ds_fresh = ds_resume_fresh(s, romfile, st, ds_lang, sizeof ds_lang);
@@ -1539,21 +1539,21 @@ static void launch_on(app *a)
 	/* Not for a start without the resume */
 	if (save_fresh || g_ctl_fresh) gba_use[0] = '\0';
 	ds_had = ds_lang[0] && stat(st, &ds_before) == 0;
-	quick_bind(a, o, &v->list.items[v->cursor]);
+	quick_bind(a, o, sv_game(v, v->cursor));
 	/* The scratch, not the Auto card - see pause_preview_path. The card is
 	 * written from this only when the game actually ends, below. */
 	pause_preview_path(pv, sizeof pv);
 	/* and the frame its card will show once played (src/cardart.h) */
-	card_frame_path(a, o, &v->list.items[v->cursor], cf, sizeof cf);
-	persist_dir_ensure(a, o, &v->list.items[v->cursor]);
+	card_frame_path(a, o, sv_game(v, v->cursor), cf, sizeof cf);
+	persist_dir_ensure(a, o, sv_game(v, v->cursor));
 
 	/* Achievements, if this game has any. Most of a library does not, and that
 	 * is not a failure: chv_load says so by returning false and everything
 	 * below carries on with console 0 and no set, which is what Diatom reads
 	 * as "this game has none". */
 	{
-		chv_path(game_roms_root(s, &v->list.items[v->cursor]), game_folder(s, &v->list.items[v->cursor]),
-		         v->list.items[v->cursor].name,
+		chv_path(game_roms_root(s, sv_game(v, v->cursor)), game_folder(s, sv_game(v, v->cursor)),
+		         sv_game(v, v->cursor)->name,
 		         set, sizeof set);
 		/* Every launch, not just a first play: this is what a late fetch is
 		 * checked against, and it has to name the game on screen now rather
@@ -1696,7 +1696,7 @@ static void launch_on(app *a)
 		syncd_game_begin();
 		meshd_game_begin();
 		/* Beside the RUN they go with, so what is on now is what is sent */
-		game_hand_over(a, s, romfile, &v->list.items[v->cursor], save, saves_dir, gba_use,
+		game_hand_over(a, s, romfile, sv_game(v, v->cursor), save, saves_dir, gba_use,
 		               want_menu || link_open, cheats_without);
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
@@ -1889,7 +1889,7 @@ static void launch_on(app *a)
 			if (resident) {
 				char ap[LIB_PATH * 2];
 
-				preview_path(a, o, &v->list.items[v->cursor],
+				preview_path(a, o, sv_game(v, v->cursor),
 				             ap, sizeof ap);
 				copy_file(plat_resident_last_preview(), ap);
 			}
@@ -2002,7 +2002,7 @@ static void launch_on(app *a)
 	ds_resume_record(st, ds_lang, &ds_before, ds_had);
 	/* Sync's engine goes on, and the game's folders are scanned at once: its
 	 * save leaves as it ends (src/syncd.h) */
-	syncd_game_end(game_folder(s, &v->list.items[v->cursor]));
+	syncd_game_end(game_folder(s, sv_game(v, v->cursor)));
 	meshd_game_end();
 	/* The zipped DS games DSperate unpacked beside this one, kept under its
 	 * own frontend's cap, this game's copy kept (src/dscache.h) */
@@ -2011,8 +2011,8 @@ static void launch_on(app *a)
 		int went = 0;
 		unsigned long long freed;
 
-		if (snprintf(romdir, sizeof romdir, "%s/%s", game_roms_root(s, &v->list.items[v->cursor]),
-		             game_folder(s, &v->list.items[v->cursor])) < (int)sizeof romdir &&
+		if (snprintf(romdir, sizeof romdir, "%s/%s", game_roms_root(s, sv_game(v, v->cursor)),
+		             game_folder(s, sv_game(v, v->cursor))) < (int)sizeof romdir &&
 		    dsc_dir(romdir, romfile, dir, sizeof dir) &&
 		    dsc_image(romdir, romfile, keep, sizeof keep) &&
 		    (freed = dsc_trim(dir, DSC_CAP, keep, &went)) > 0)
@@ -2033,7 +2033,7 @@ static void launch_on(app *a)
 	 * while every card beside it was already there. The question was never
 	 * "did the preview change", it is "is this card showing the preview". */
 	{
-		game_entry *g = &v->list.items[v->cursor];
+		game_entry *g = sv_game(v, v->cursor);
 		int o = shelf_owner(a, a->sys_cursor, v->cursor);
 
 		if (v->tex[v->cursor] && !has_box_art(game_roms_root(&a->sys.systems[o], g),
@@ -2075,7 +2075,7 @@ static void launch_on(app *a)
 		/* It never ran: not first on Recents, and the reason on the screen */
 		tick_theme(a);
 		render(a);
-		result_message(a, v->list.items[v->cursor].title, core_msg);
+		result_message(a, sv_game(v, v->cursor)->title, core_msg);
 	} else {
 		/* The game just played first on Recents (src/homesys.h) */
 		refresh_recents_shelf(a);
@@ -2091,7 +2091,7 @@ static void launch_on(app *a)
 		tick_theme(a);
 		render(a);
 		if (!coreopts_start_failed(a, s))
-			game_said(a, v->list.items[v->cursor].title,
+			game_said(a, sv_game(v, v->cursor)->title,
 			          T(no_diatom ? S_LAUNCH_COULDNT_START : S_SYSMENU_CORE_SETTINGS_START));
 	} else if (by_itself || no_diatom) {
 		/* Back at the shelf with no press of the player's: said, so it does
@@ -2099,7 +2099,7 @@ static void launch_on(app *a)
 		 * untouched, and the next start goes on from it. */
 		tick_theme(a);
 		render(a);
-		game_said(a, v->list.items[v->cursor].title,
+		game_said(a, sv_game(v, v->cursor)->title,
 		          T(no_diatom ? S_LAUNCH_COULDNT_START : S_LAUNCH_STOPPED));
 	}
 	/* The shelf's first frame, not a screen over it: px2-open's commands

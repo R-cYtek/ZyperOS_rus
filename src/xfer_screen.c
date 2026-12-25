@@ -1761,13 +1761,13 @@ static void es_imported(const char *folder, const es_import_list *l, void *ctx)
 		if (v->owner || is_mp4(sc) || !lib_shelf_has(sc->home, sc->folder, folder) ||
 		    v->list.count <= 0)
 			continue;
-		snprintf(file, sizeof file, "%s", v->list.items[v->cursor].file);
+		snprintf(file, sizeof file, "%s", sv_game(v, v->cursor)->file);
 		for (int i = 0; i < l->n; i++) {
 			int k = lib_find_entry(&v->list, NULL, 0, l->got[i].file);
 			game_entry *e;
 
 			if (k < 0) continue;
-			e = &v->list.items[k];
+			e = sv_game(v, k);
 			/* its double in another of the shelf's folders has its own */
 			if (strcmp(game_folder(sc, e), folder)) continue;
 			if (l->got[i].title[0] && strcmp(e->title, l->got[i].title)) {

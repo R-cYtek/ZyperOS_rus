@@ -5,6 +5,7 @@
 #include "app.h"
 #include "hareart.h"
 #include "home.h"
+#include "jumppop.h"
 #include "i18n.h"
 #include "covercolor.h"
 #include "mp4art.h"
@@ -903,6 +904,7 @@ void mp4_shelf_screen(app *a, bool now)
 	}
 
 	panel_base_close(base);
+	jumppop_hide();                      /* B and SELECT leave before shelf_move sees them */
 	evict_far(v, TEX_KEEP_FAR);
 	a->screen = prev_screen;
 	a->sys_cursor = prev_sys;
