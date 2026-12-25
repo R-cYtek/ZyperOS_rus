@@ -113,6 +113,7 @@ hw_note_gl
 i18n_lang
 i18n_set
 idle_due
+jumppop_hide behind a MENU press on the home only: no work in a start
 kfollow_main
 klog_open
 lang_parse
@@ -139,6 +140,8 @@ mb_no_key
 mb_parse
 mdns_use_own
 memset
+mesh_shot_set a picture's argument (--mesh): not in a normal start
+mesh_start the network services' set-up: the handheld's name, and one look at the system's file and the card for each service; the program itself starts from mesh_tick, which must wait for late_work_start_over()
 mk_init
 mk_wear_menu_button
 mkdir
@@ -281,6 +284,7 @@ strncmp
 strrchr
 strstr
 strtol
+sv_game the game under the cursor, in the picture and auto-launch branches only
 sync_poll
 sync_shot_set
 sync_start
