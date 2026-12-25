@@ -589,8 +589,11 @@ static void out_and_cut(void)
 	OK(!meshd_pid(), "started with files that cannot go");
 	chmod(path, 0700);
 
-	/* and the next sign-in is one, and stays */
+	/* and the next sign-in is one, and stays. The program says it is up from
+	 * the old files first, so wait for the new one to be given */
+	step = logged("token a");
 	join('a');
+	UNTIL(logged("token a") > step);
 	cut(false);
 	OK(meshd_signed_in(), "a sign-in after it is not kept");
 	UNTIL(now_status().state == MS_UP);
