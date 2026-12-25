@@ -32,6 +32,8 @@
 #include "config.h"
 #include "ctl.h"
 #include "ctl_channel.h"
+#include "mesh_screen.h"
+#include "meshd.h"
 #include "update_screen.h"
 #include "search_screen.h"
 #include "clock_screen.h"
@@ -4378,6 +4380,12 @@ static void status_gather(status_marks *m, bool moving)
 	}
 	m->usb = g_usb_wait != 0;
 	m->tether = net_via_phone();
+	switch (meshd_mark()) {
+	case MM_NONE: m->mesh = STATUS_MESH_NONE; break;
+	case MM_WAIT: m->mesh = STATUS_MESH_WAIT; break;
+	case MM_LOST: m->mesh = STATUS_MESH_LOST; break;
+	case MM_UP:   m->mesh = STATUS_MESH_UP; break;
+	}
 	/* System Update at work behind the screen, and how far its download is:
 	 * not on its own page, which shows it whole */
 	if (!g_up_shown && up_working()) {
@@ -7517,6 +7525,10 @@ int main(int argc, char *argv[])
 		/* --sync KIND: Sync made up as KIND says (src/sync_screen.h), and
 		 * its page of that name over the shelf; value-* only the state,
 		 * for MENU's row */
+		else if (!strcmp(argv[i], "--mesh") && i + 1 < argc) {
+			mesh_shot_set(argv[++i]);
+			if (strncmp(argv[i], "value-", 6)) shot_mesh = argv[i];
+		}
 		else if (!strcmp(argv[i], "--sync") && i + 1 < argc) {
 			sync_shot_set(argv[++i]);
 			if (strncmp(argv[i], "value-", 6)) shot_sync = argv[i];
@@ -8426,6 +8438,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--hotspot-in")) shot_hot_in = 1;
 		/* --hare-addr ADDR: the way in's address (a long one, for the fit) */
 		else if (!strcmp(argv[i], "--hare-addr") && i + 1 < argc) shot_steps_addr = argv[++i];
+		else if (!strcmp(argv[i], "--hare-away") && i + 1 < argc) shot_steps_away = argv[++i];
 		/* --hare-cable-note: the way in over the cable with the line about
 		 * which cable, as on a port that is a host until File Transfer
 		 * (usbport.h, cable_hint) */
@@ -9393,6 +9406,7 @@ int main(int argc, char *argv[])
 	/* Sync's engine told this handheld's name and the card's systems; it
 	 * starts on the home only if Sync is on (src/syncd.h) */
 	sync_start(&a);
+	mesh_start();
 	home_reset(&a.home, a.sys_cursor, a.sys.count, plat_now_ms());
 	a.tint = a.sys.systems[a.sys_cursor].accent;
 	t_mark("restore place");
@@ -10027,6 +10041,7 @@ done:
 	/* Sync's Syncthing stops with the launcher, its database whole: a port
 	 * runs next, or the handheld goes off, and it never runs in a game */
 	syncd_quit();
+	meshd_quit();
 	/* The downloads' requests with the launcher: the next run starts from
 	 * what is missing */
 	dlq_stop_all();
