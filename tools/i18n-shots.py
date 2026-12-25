@@ -608,6 +608,9 @@ EXTRA = {
     "dev-off": ("demo", "PS1", ["--dev-page", "11"]),
     "empty-ways": ("empty", "", ["--ways", "none,brick"]),
     "empty-demand": ("empty", "", ["--ways", "usb,demand"]),
+    # SSH over USB in a Wi-Fi adapter's way: the home's line and MENU's row
+    "empty-ssh-usb": ("empty", "", ["--ways", "none,kept"]),
+    "wifi-ssh-usb": ("demo", "PS1", ["--menu", "Wi-Fi", "--port-kept"]),
     # MENU > Scraper's page (DESIGN.md 11.19): the plan with videos off, on
     # for three systems and for one (the plurals' one), Systems with a long
     # name in focus too, Videos for, Settings, the run, done (and with one
@@ -877,7 +880,7 @@ for _v in ("syncing", "cut", "never", "now", "hours", "days", "battery", "hot", 
            "card-full", "up-to-date", "away"):
     EXTRA.setdefault("sync-row-" + _v, ("demo", "PS1", ["--sync", "value-" + _v, "--menu", "Sync"]))
 EXTRA.setdefault("sync-row-min", ("demo", "PS1", ["--sync", "value-min", "--menu", "Sync"]))
-# Private Network (DESIGN.md 11.88, src/mesh_screen.h): before a sign-in
+# Private Network (DESIGN.md 11.98, src/mesh_screen.h): before a sign-in
 # (and signed out from elsewhere, and refused), with no network, the code, a
 # token that is none, the wait (and the service not answering), joined, what
 # went wrong, the devices (off, joining, more than fit), the Wi-Fi with the
