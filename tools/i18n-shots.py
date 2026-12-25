@@ -1561,6 +1561,8 @@ SHOT_SETTINGS["homesys-page-shots"] = {"home.hidden": "SHOT"}
 # A zip whose game Diatom cannot unpack (DESIGN.md 11.63): its message
 EXTRA.setdefault("launch-zip-method", ("demo", "SFC", ["--screen", "games", "--zip-said"]))
 EXTRA.setdefault("launch-game-damaged", ("demo", "SFC", ["--screen", "games", "--zip-damaged"]))
+# A game that ended by itself as it was played: its message on the shelf
+EXTRA.setdefault("launch-game-stopped", ("demo", "SFC", ["--screen", "games", "--game-stopped"]))
 # Two cores on the Game Boy shelves (DESIGN.md 11.62): the GB shelf's menu
 # on Core, and a game's details with its Core fact
 EXTRA.setdefault("system-menu-core-gb", ("demo", "GB", ["--screen", "games", "--menu", "Core"]))

@@ -2240,10 +2240,12 @@ static void shot_compose_once(app *a)
 	if (shot_gm_said >= 0) gm_said_preview(a, shot_gm_said);
 	if (shot_collect_said >= 0) collect_said_preview(a, shot_collect_said);
 	/* --zip-said: a zip whose game Diatom cannot unpack, or (--zip-damaged)
-	 * whose bytes are not the ones it was made of, said under its name */
+	 * whose bytes are not the ones it was made of, or (--game-stopped) a game
+	 * that ended by itself as it was played, said under its name */
 	if (shot_zip_said && a->view[a->sys_cursor].list.count > 0)
 		result_preview(a, a->view[a->sys_cursor].list.items[a->view[a->sys_cursor].cursor].title,
-		               T(shot_zip_said == 2 ? S_LAUNCH_GAME_DAMAGED : S_LAUNCH_ZIP_METHOD));
+		               T(shot_zip_said == 3 ? S_LAUNCH_STOPPED :
+		                 shot_zip_said == 2 ? S_LAUNCH_GAME_DAMAGED : S_LAUNCH_ZIP_METHOD));
 	if (g_p8_said_shot >= 0) p8_said_shot(a, g_p8_said_shot);
 	if (shot_controls >= 0 && (shot_press != SHOT_SWAP || shot_pressed)) {
 		menu_row rows[CTL_MAX_ROWS];
