@@ -82,6 +82,8 @@ There is one way into a game. With no Diatom running, the launcher starts one an
 
 A core that will not load is not tried again: a new Diatom would load the same core. The shelf says why.
 
+A damaged file is told apart from a bad game. When no Diatom stays up, when Diatom dies as it loads a game, or when it says that the core would not load, the launcher compares `ZyperOS/diatom` and the game's core on the card with the copies in the system image, one time for a start (`src/ownfile.c`). The log says what differs. A damaged one is written again from the image's copy: beside it first, read back from the card, then moved into its place. The damaged file stays as `<name>.damaged`, and the game starts in the same press of **A**. This is done one time for a file. If the card gives the new file back changed too, nothing is moved, and the shelf says "ZyperOS's files on this card are damaged. Try another card." Nothing is compared where the card's ZyperOS and the image's copy are not one version, and a build of somebody's own under the same name is left alone.
+
 After a crash or a power cut, the next start goes to the home, not back into the game: only a power off that was asked for leaves the mark to resume.
 
 ## Games that are not in a core
