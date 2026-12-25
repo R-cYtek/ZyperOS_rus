@@ -45,8 +45,11 @@ def script(top, body, sig=None):
     d = Path(p.stdout.readline().strip())
     if sig:
         p.send_signal(sig)
-    out = p.communicate(timeout=30)[0]
-    return p.returncode, out, d
+    # read() and not communicate(timeout=): that one reads past what readline
+    # took into its buffer, so a quick script's last words were lost
+    with p.stdout:
+        out = p.stdout.read()
+    return p.wait(timeout=30), out, d
 
 
 def helper(top):
