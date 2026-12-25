@@ -373,8 +373,9 @@ def said(text, *logs):
 
 def starts(llog_path, core):
     """Each start the launcher took on `core`, as its log has it: from its
-    line to the next one's, or to the log's end"""
-    return re.split(rf'^launch: .* on {re.escape(core)}$', llog_path.read_text(errors='replace'), flags=re.M)[1:]
+    line to the next one's, or to the log's end. ALSA writes its errors to
+    the same log in pieces, so the line may stand after one"""
+    return re.split(rf'launch: .* on {re.escape(core)}$', llog_path.read_text(errors='replace'), flags=re.M)[1:]
 
 
 def start_over(llog_path, core, begun, asks=False, timeout=30):
