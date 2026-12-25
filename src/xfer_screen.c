@@ -175,8 +175,13 @@ static void xs_way_header(app *a, const SDL_Rect *q)
 	else
 		ui_text_marquee(a->r, fb, g_way.first, q->x, ui_cap_y(fb, y + 84), q->w,
 		                plat_now_ms(), UI_TEXT);
-	if (g_way.second[0])
-		ui_text(a->r, fn, g_way.second, cx, ui_cap_y(fn, y + 146), 0, UI_TEXT_SOFT);
+	if (g_way.second[0]) {
+		/* a step down where it does not fit whole: a private network's
+		 * address can be its longest */
+		TTF_Font *fs = ui_text_width(fn, g_way.second) <= q->w ? fn : fm;
+
+		ui_text(a->r, fs, g_way.second, cx, ui_cap_y(fs, y + 146), 0, UI_TEXT_SOFT);
+	}
 	/* the PIN, a key a digit: **raised** in an **edge** frame, the digit in
 	 * **title** **text**, as the page's four boxes take it */
 	ui_text(a->r, fm, "PIN", cx, ui_cap_y(fm, y + 204), 0, UI_TEXT_DIM);

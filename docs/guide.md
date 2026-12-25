@@ -2563,10 +2563,10 @@ its saves and states stay, here and on your other devices.
 ## Private Network
 
 Private Network puts the handheld on the network your own devices already
-share, so your computer, phone and home server reach it from any Wi-Fi, and
-it reaches them. It works with NordVPN's **Meshnet**, which runs on your own
-Nord account; ZyperOS adds no server and no account of its own. It is off
-until you sign in, in **MENU > Connections > Private Network**.
+share, so your computer, phone and home server reach it from any Wi-Fi. It
+works with NordVPN's **Meshnet**, which runs on your own Nord account; ZyperOS
+adds no server and no account of its own. It is off until you sign in, in
+**MENU > Connections > Private Network**.
 
 **Signing in.** Have the handheld and your phone on the same Wi-Fi.
 
@@ -2594,8 +2594,8 @@ not connect or needs you to sign in again; the row in MENU says which.
 
 **What it reaches.** Only what you open: File Transfer while its page is up,
 SSH while it is on, and the devices you paired in Sync. File
-Transfer then shows two addresses: the one for this Wi-Fi, and **From away**,
-which your other devices open from anywhere.
+Transfer then shows two addresses: the one for this Wi-Fi, and **With Private
+Network**, which your other devices open from anywhere.
 Downloads and everything else use your Wi-Fi as before. It is no VPN for the
 handheld's other traffic.
 

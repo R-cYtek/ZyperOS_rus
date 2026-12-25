@@ -334,7 +334,7 @@ static void sync_row(void)
 	ck(sync < 0, "no row where the image has no Syncthing");
 }
 
-/* Private Network (DESIGN.md 11.88): in Connections right under Sync, its
+/* Private Network (DESIGN.md 11.98): in Connections right under Sync, its
  * value the engine's word, never dead (its page says what it needs); and no
  * row where the image has no service's program */
 static void mesh_row(void)

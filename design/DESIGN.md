@@ -2993,7 +2993,7 @@ it has priority for direct volume or brightness feedback.
   address yet), the whole fan in **text-dim**, crossed by a 5-unit slash cut
   4 units out of it. Off, or no radio (a Pixel 2 with no adapter): no mark.
 - **Private Network**, 30 wide, directly left of the fan and right of the
-  headphones, while it is on (11.88): three devices, discs of radius 4.75,
+  headphones, while it is on (11.98): three devices, discs of radius 4.75,
   each joined to both others by a 3-unit line. In **text-soft** connected; in
   **track**, as the fan's unlit arcs, while it connects and while it waits
   for the battery or to cool down; in **warning** when it could not connect,
@@ -7978,7 +7978,7 @@ decoding; then the covers in sight come first. Before a game starts the grid
 lets go of all but the rows in sight, so the game has that memory; the rows
 ahead are asked for again when the grid is back. The row keeps eight.
 
-### 11.88 Private Network
+### 11.98 Private Network
 
 *(My picks, 2026-12-20 to 2026-12-22, in the Private Network lab.)* The
 handheld joins the private network the player already has, so their computer,
