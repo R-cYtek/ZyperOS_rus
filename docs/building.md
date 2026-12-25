@@ -595,6 +595,7 @@ something once broke in a way nothing noticed:
 | `check-saver-place` | the screensaver's cover never under its two slabs and its snap over the whole screen (DESIGN.md 11.37, src/saver.h's saver_art_place and saver_fit), read off the real launcher's frames: tall, wide and square covers and 4:3, 16:9 and tall snaps on every handheld in `config/handhelds`, the tall cover and the 4:3 snap in every language and both themes, with a long name in the game's slab (needs Pillow) |
 | `check-scale` | a row's graded bar (src/ds/scale.h): its value reads back as written and keeps its range, a row's words or a bad kind or range is never a scale, and the knob is where the value is, with its ring round it and zero's mark away from it, in both themes, on a software renderer |
 | `check-scan-order` | the start's order: the language, the look and the theme are set before the thread that builds the shelves starts, so a group is never named in English in another language (reads main.c) |
+| `check-scratch` | the checks' scratch folders (`tools/scratch.py`): gone after a pass or a stop, kept after a failure with the path said, of each kind the newest three and none longer than two days, a killed run's too, and never a folder that is not the helper's; then every Python file read: a folder of `tempfile.mkdtemp` that its own function does not take away in a `finally` or at exit fails |
 | `check-screencard` | Recents' Last Screen card (src/screencard.h): the resume picture scaled up whole toward its height, the cover in its lower left corner over its shadow, a wide box held to its share, no picture no card |
 | `check-screenfx` | ZyperOS's own screens' shader (src/screenfx.h): each old screen's picture within one level of what tools/shaderdemo.c, Diatom's GLSL in C, makes of a white picture at a game's size, every pixel, at 100%, 50% and 10%; at sizes that are not a whole number of times the game's, each pixel of the LCD's grid its area's own color and the CRT's lines in no bands; on the Pixel 2's 640x480 Scanlines dims every other row, the LCD's grid a row and a column of two, the CRT shows its lines and its grille, CRT Curved is black in its corners; the masks kept (src/screenfx_draw.c): each made once however often it is asked for, six kept, the one used longest ago let go, none for Off; and the time a picture takes on this machine |
 | `check-search` | Search Games' matching: what a query finds and in what order |
@@ -792,6 +793,13 @@ left and nothing touched for a day: `$TMPDIR/zyperos-*` (the shots' scratch
 cards, about 250 MB a language, from a run stopped hard) and each worktree's
 pixel gate frames. A folder a running process holds a file in, or sits in,
 is kept (lsof); `SCRATCH=-n` only lists them.
+
+A check in Python takes its scratch folder from `scratch.folder`
+(`tools/scratch.py`), never from `tempfile.mkdtemp` alone: it goes when the
+check passes or is stopped, and stays, its path printed, when it fails. What
+stayed goes by itself, at the next check that asks for a folder: of each kind
+the newest three are kept, none longer than two days, and a killed run's
+counts as one that stayed. `make check-scratch` holds every script to it.
 
 `--tour STEP [MS [DONE]]` draws a frame of the tutorial in place of the shelf:
 STEP is `lang` (the language step: its cursor steps a language a second,
