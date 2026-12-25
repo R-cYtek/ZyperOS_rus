@@ -66,7 +66,8 @@
  * player picks). The launcher reads them (src/sidelights.h, side_one_read):
  * MENU > LED Lights' Color, the light's colour at rest, says "Green or Blue"
  * where the board's is not known, never a colour the light may not have.
- * The clone trees' one red LED names none: no Color there.
+ * One line, a colour at each level, so it is never dark: the clone boards'
+ * led-goes-dark, which gives Color its Off, is never on this node.
  */
 &leds {
 	red_green_led: led-1 {

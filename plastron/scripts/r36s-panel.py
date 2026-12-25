@@ -111,12 +111,28 @@ SPEAKER_FROM_SPKO = {
     'R36S-V12 2023-08-18 Variant 1 Panel 8 A': 'the speaker silent on HP, playing on SPKO (two units on 1.1.2)',
 }
 
-# Clone boards with a blue LED beside the red one, each on a line of its own
-# (the BSP battery's charge_blue_gpio and charge_red_gpio): the R36 Ultra, whose
-# owners see a blue and a red light on their stock cards. Other vendors' trees
-# (the K36's, the R36S EE clone's) name the same two lines, but nobody has said
-# which lights their cases show, so those keep the clone tree's red one.
-BLUE_LIGHT = ('R36 Ultra V1', 'R36 Ultra V2')
+# The lights of the clone boards whose stock trees name them, for LED Lights'
+# Color; a board not here keeps the clone tree's red light, with no Color
+# row. Two lights: a blue LED beside the red one, each on a line of its own
+# (the BSP battery's charge_blue_gpio and charge_red_gpio), blue at rest. The
+# R36 Ultra's owners see a blue and a red light on their stock cards; the
+# K36's and both EE clones' trees name the same two lines. The
+# V12's Variant 1 Panel 3 A and Variant 3 Panel 3 and the G80C-MB Panel 8 are
+# not here: their trees' two properties point at a UART's pins, not a GPIO
+# bank, so their kernel lights nothing by them.
+# One: the red one alone (bat_low_gpio), dark at rest.
+TWO_LIGHTS = 'charge_red_gpio', 'charge_blue_gpio'
+ONE_LIGHT = 'bat_low_gpio',
+CLONE_LIGHTS = {
+    'R36 Ultra V1': TWO_LIGHTS,
+    'R36 Ultra V2': TWO_LIGHTS,
+    'K36 Panel 1': TWO_LIGHTS,
+    'K36 Panel 4': TWO_LIGHTS,
+    'R36S-V12 EE clone Panel 1': TWO_LIGHTS,
+    'R36S EE clone Panel 4': TWO_LIGHTS,
+    'R36S-V12 2023-08-18 Variant 2 Panel 1': ONE_LIGHT,
+    'R36S-V12 2023-08-18 Variant 2 Panel 1 A': ONE_LIGHT,
+}
 CLONE_RED_LED = (0, 17, 0)     # the clone tree's red:status
 
 # Panels whose stock trees give another panel's size, known by their init
@@ -721,13 +737,14 @@ def clone_main(args):
 
     battery = battery_of(st, charger, refuse)
 
-    # Its blue LED, beside the clone tree's red one
-    blue = None
-    if model in BLUE_LIGHT:
-        lit = next(iter(st.find(lambda n: 'charge_blue_gpio' in n.props)), None)
-        blue = lit and st.gpio(lit, 'charge_blue_gpio')
-        if blue is None or st.gpio(lit, 'charge_red_gpio') != CLONE_RED_LED:
-            refuse('its battery names no blue light, or its red one is not on %s' % pin_name(CLONE_RED_LED))
+    # Its lights: the clone tree's red one, and its blue one if it has it
+    lights = [None] * len(CLONE_LIGHTS.get(model, ()))
+    for i, prop in enumerate(CLONE_LIGHTS.get(model, ())):
+        lit = next(iter(st.find(lambda n: prop in n.props)), None)
+        lights[i] = lit and st.gpio(lit, prop)
+        if lights[i] is None or (i == 0 and lights[i] != CLONE_RED_LED):
+            refuse('its battery names no light as %s%s' % (prop, '' if i else ' on ' + pin_name(CLONE_RED_LED)))
+    blue = lights[1] if len(lights) > 1 else None
 
     name = os.path.basename(dst)[:-5] if dst.endswith('.dtbo') else os.path.basename(dst)
     dts = ['/dts-v1/;', '/plugin/;', '',
@@ -841,13 +858,16 @@ def clone_main(args):
     elif no_slot:
         dts += ['/* No second card slot: its sdio is a chip soldered on, with no card detect */',
                 '&sdio {', '\tstatus = "disabled";', '};', '']
+    if lights:
+        # What LED Lights' Color offers: the colours, and Off, as each light
+        # has a line of its own
+        dts += ['/* Its blue light, on a line of its own beside the red one */' if blue else
+                '/* Its light is red alone, on a line of its own */',
+                '&red_status_led {', '\tled-high-color = "red";'] + ['\tled-low-color = "blue";'] * bool(blue) + [
+                '\tled-goes-dark;', '};', '']
     if blue:
-        # The gauge lights it whenever the red one is not (the board's
-        # etc/default/gauge, ONE_LIGHT_LOW), and the two names are what LED
-        # Lights' Color offers
-        dts += ['/* Its blue light, on a line of its own beside the red one */',
-                '&red_status_led {', '\tled-high-color = "red";', '\tled-low-color = "blue";', '};', '',
-                '&leds {',
+        # The gauge lights it (the board's etc/default/gauge, ONE_LIGHT_LOW)
+        dts += ['&leds {',
                 '\tblue_status_led: led-3 {',
                 '\t\tcolor = <3>;\t/* LED_COLOR_ID_BLUE */',
                 '\t\tfunction = "status";',
@@ -904,6 +924,7 @@ Y3506_TREE = {
     'amp': (3, 20, 0),         # the speaker's amplifier line, where a board has one
     'reset': (3, 16, 1),       # the panel's reset
     'enable': (1, 18, 1),      # the panel's enable line
+    'blue': (0, 0, 0),         # the blue light, where a tree names it
 }
 
 
@@ -970,6 +991,10 @@ def y3506_main(args):
         slot = next(iter(st.find(lambda n: n.name.endswith('@' + addr) and n.on())), None)
         if (slot and st.gpio(slot, 'cd-gpios')) != Y3506_TREE[k]:
             differs(k, slot and st.gpio(slot, 'cd-gpios'), Y3506_TREE[k])
+    for n in st.find(lambda n: any(k in n.props for k in ('led-blue1-gpios', 'led-blue'))):
+        blue = st.gpio(n, 'led-blue1-gpios') or st.gpio(n, 'led-blue')
+        if blue != Y3506_TREE['blue']:
+            differs('blue light', blue, Y3506_TREE['blue'])
     # The jack on its pin, either way round: the stock trees write it both
     # ways, and the overlay keeps the board's own
     # ways, and the overlay keeps the board's own. On the sound card, or on

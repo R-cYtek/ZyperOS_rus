@@ -105,6 +105,8 @@ BOTH = LEFT + ['invert-absrx', 'invert-absry']
 # card slot (slot False) has its sdio turned off, or set up for the Wi-Fi
 # chip soldered there: an RK915 (wifi, its host-wake line), as
 # board/r36s/dts/rk3326-rk915.dtsi sets the slot up.
+# A board whose stock tree names the red light alone (red: bat_low_gpio on
+# gpio0 PC1) names it on its light, with led-goes-dark: Color has Red and Off.
 BOARDS = {
     'v1p3a': dict(stock='R36S-V12 2023-08-18 Variant 1 Panel 3 A', reset=P('gpio3 PD3'),
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
@@ -116,10 +118,10 @@ BOARDS = {
                   switch=P('gpio3 PA3'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
                   card=CLASSD_AMP, mah=3124, init=24, mode=MODE_B585, steady=True),
     'v2p1': dict(stock='R36S-V12 2023-08-18 Variant 2 Panel 1', reset=P('gpio3 PD3'),
-                 switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=None,
+                 switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=None, red=True,
                  card=SIMPLE, mah=2808, init=24, mode=MODE_B),
     'v2p1a': dict(stock='R36S-V12 2023-08-18 Variant 2 Panel 1 A', reset=P('gpio3 PD3'),
-                  switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=P('gpio3 PA7'),
+                  switch=None, rail='vcc3v0_dvp', sticks=P('gpio2 PB4'), amp=P('gpio3 PA7'), red=True,
                   card=AMPLIFIED, mah=2808, init=24, mode=MODE_B),
     'v3p3': dict(stock='R36S-V12 2023-08-18 Variant 3 Panel 3', reset=P('gpio3 PB7'),
                  switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB3'), amp=P('gpio3 PA7'),
@@ -139,10 +141,11 @@ BOARDS = {
     # The K36: its stock trees' Panel 1 (and the same with "V2" and "2TF")
     # and Panel 4; its right stick turned round as well as its left
     # (arkos4clone's k36 tree, and a K36 on 1.1.2-rc.1, whose right stick
-    # ran the wrong way with the left alone turned)
+    # ran the wrong way with the left alone turned); a blue light beside the
+    # red one, all four trees' charge_blue_gpio, as the R36 Ultra's below
     'k36p1': dict(stock='K36/Stock (Panel1)', name='K36 Panel 1',
                   also=['K36/Stock (Panel1 V2)', 'K36/Stock (Panel1 2TF)'], vendor=True,
-                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH,
+                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH, blue=P('gpio0 PA0'),
                   reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                   amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2353, init=24,
                   mode='30000 640,150,50,150 480,20,6,12'),
@@ -156,11 +159,11 @@ BOARDS = {
     # (the same unit, with the left turned alone, on 1.1.2-rc.1: right).
     # Its stock tree's file is rf3536k3ka.dtb. The third EE clone Panel 1
     # tree, Stock (P1) (from handhelds.wiki), names another battery (1848
-    # mAh)
+    # mAh). Its lights are the K36's two
     'eep1': dict(stock='R36S EE-Clone/Stock (P1) [E93995] (2025)', name='R36S-V12 EE clone Panel 1',
                  also=['R36S EE-Clone/Stock (P1) [Indian] (shared by Nico Angelis)'], vendor=True,
                  file='rf3536k3ka.dtb', sticks_tree='clone type1 panel1/rk3326-r36s-type1-panel1-linux.dtb',
-                 inverts=LEFT, reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                 inverts=LEFT, blue=P('gpio0 PA0'), reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                  amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2808, init=24,
                  mode='30000 640,150,50,150 480,20,6,12'),
     # The R36S EE clone, Panel 4: the K36 Panel 4's lines and panel, its own
@@ -171,15 +174,16 @@ BOARDS = {
     # stick alone. A unit printed R36S-V20 2025-05-18 ran k36p4 on 1.1.2 with
     # its right stick the wrong way on both axes; the stock tree it came with
     # gives this overlay, as does Stock (P4) [E93995-2020]. Stock (P4) (2024)
-    # and (from handhelds.wiki) name other batteries (2675 and 2353 mAh)
+    # and (from handhelds.wiki) name other batteries (2675 and 2353 mAh). Its
+    # lights are the K36's two
     'eep4': dict(stock='R36S EE-Clone/Stock (P4) [E93995-2022] (2025)', name='R36S EE clone Panel 4',
                  also=['R36S EE-Clone/Stock (P4) [E93995-2020] (shared by Celestia Yohane)'], vendor=True,
                  file='rf3536k3ka.dtb', sticks_tree='clone type1 panel2/rk3326-r36s-type1-panel2-linux.dtb',
-                 inverts=LEFT, reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                 inverts=LEFT, blue=P('gpio0 PA0'), reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                  amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2808, init=151,
                  mode='30000 640,46,2,44 480,16,2,14'),
     'k36p4': dict(stock='K36/Stock (Panel4)', name='K36 Panel 4', vendor=True,
-                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH,
+                  sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH, blue=P('gpio0 PA0'),
                   reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                   amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2353, init=151,
                   mode='30000 640,46,2,44 480,16,2,14'),
@@ -188,7 +192,8 @@ BOARDS = {
     # wireless-wlan, wifi_chip_type "rk915", its enable on gpio0 PA2
     # (WIFI,poweren_gpio) and its host-wake on gpio0 PA1 (WIFI,host_wake_irq);
     # and a blue light (blue) beside the clones' red one, both trees'
-    # charge_blue_gpio
+    # charge_blue_gpio. A board with blue names both on its red light, with
+    # led-goes-dark: LED Lights' Color has Blue, Red and Off
     'ultrav1': dict(stock='R36 Ultra (emmc)/Stock', name='R36 Ultra V1', vendor=True,
                     sticks_tree='r36ultra/rk3326-r36ultra-linux.dtb', slot=False, wifi=P('gpio0 PA1'),
                     blue=P('gpio0 PA0'),
@@ -265,7 +270,7 @@ Y3506 = dict(
     volume={115: P('gpio3 PC6'), 114: P('gpio3 PC5')},
     sticks={'amux-en-gpios': P('gpio0 PC1'), 'amux-a-gpios': P('gpio0 PB5'), 'amux-b-gpios': P('gpio0 PB4')},
     pmic_int=P('gpio0 PA7'), dc=P('gpio3 PC7'), sdio_cd=P('gpio0 PB2'), jack=P('gpio2 PC6'),
-    led=P('gpio0 PA5'), reset=P('gpio3 PC0'), enable=P('gpio1 PC2'), amp=P('gpio3 PC4'),
+    led=P('gpio0 PA5'), blue=P('gpio0 PA0'), reset=P('gpio3 PC0'), enable=P('gpio1 PC2'), amp=P('gpio3 PC4'),
 )
 Y3506_CARDS = ('rk817-sound', 'rk817-sound-classd-amp', 'rk817-sound-amplified')
 
@@ -286,6 +291,14 @@ SHARED = dict(dc=P('gpio3 PA5'), host=P('gpio3 PA4'), led=P('gpio0 PC1'), jack=P
 JACK_LINE = dict(empty=0, plug=1)
 
 failed = []
+
+# What a tree says of the light, for LED Lights' Color (src/sidelights.h,
+# side_one_read): each light that says any of it, as (high, low, goes dark)
+LIGHT_PROPS = ('led-high-color', 'led-low-color', 'led-goes-dark')
+def light_names(leds):
+    return [(n.text('led-high-color') or None, n.text('led-low-color') or None, 'led-goes-dark' in n.props)
+            for n in leds.kids if any(c in n.props for c in LIGHT_PROPS)]
+
 
 
 def check(ok, what):
@@ -685,10 +698,11 @@ def check_y3506_applied(oid, b, base, tool):
     else:
         check(not amp.on() and ('Speaker', 'SPKO') in route, 'the speaker on the class D (SPKO), no amplifier line')
     led = [n for n in label('leds').kids if n.on() and 'gpios' in n.props]
-    check(len(led) == 1 and gp(led[0], 'gpios') == Y['led'] + (0,) and led[0].u32s('color') == [1]
-          and led[0].text('function') == 'status', 'one light, red:status on %s' % name(Y['led']))
-    check(not any(c in n.props for n in label('leds').kids for c in ('led-high-color', 'led-low-color')),
-          'its one red LED names no two colours: no LED Lights Color, dark at rest')
+    check(sorted((n.u32s('color'), gp(n, 'gpios'), n.text('function')) for n in led)
+          == [([1], Y['led'] + (0,), 'status'), ([3], Y['blue'] + (0,), 'status')],
+          'two lights, red:status on %s and blue:status on %s' % (name(Y['led']), name(Y['blue'])))
+    check(light_names(label('leds')) == [(None, 'blue', True)],
+          'the light names blue alone, and goes dark: Color has Blue and Off')
     regs = {n.name: n for n in pmic.at('regulators').kids}
     check('regulator-always-on' in regs['LDO_REG7'].props and regs['LDO_REG9'].u32s('regulator-min-microvolt')
           == [1100000] and 'regulator-always-on' in regs['LDO_REG9'].props
@@ -770,18 +784,19 @@ def check_applied(oid, b, base, tool):
     red = [n for n in led if n.u32s('color') == [1]]
     check(len(red) == 1 and gp(red[0], 'gpios') == SHARED['led'] + (0,) and red[0].text('function') == 'status',
           'its red light, red:status on gpio0 PC1')
-    named = [(n.text('led-high-color'), n.text('led-low-color')) for n in label('leds').kids
-             if 'led-high-color' in n.props or 'led-low-color' in n.props]
+    named = light_names(label('leds'))
     if b.get('blue'):
         blue = [n for n in led if n.u32s('color') == [3]]
         check(len(led) == 2 and len(blue) == 1 and gp(blue[0], 'gpios') == b['blue'] + (0,)
               and blue[0].text('function') == 'status', 'its blue light, blue:status on %s, and no other' % name(b['blue']))
-        check(named == [('red', 'blue')], 'the light names its two colours, red and blue: LED Lights\' Color')
+        check(named == [('red', 'blue', True)], 'the light names red and blue, and goes dark: Color has Blue, Red and Off')
         pins = label('led_pins').u32s('rockchip,pins')
         check({tuple(pins[j:j + 2]) for j in range(0, len(pins), 4)} == {SHARED['led'], b['blue']}, 'both lights\' pins GPIOs')
+    elif b.get('red'):
+        check(len(led) == 1 and named == [('red', None, True)], 'the light names red alone, and goes dark: Color has Red and Off')
     else:
         check(len(led) == 1 and not named,
-              'its one red LED names no two colours: no LED Lights Color, dark at rest')
+              'its one red LED names nothing: no LED Lights Color, dark at rest')
     check(label('wdt').on() and not label('emmc').on() and label('adc_keys').on(),
           'the watchdog on, no eMMC, the volume keys on the ADC')
     # What adc-keys makes of a reading (0 to 1023 of 1.8 V): the nearest of the
@@ -895,16 +910,34 @@ def check_wiring():
     # tree, which is laid on the genuine one, deletes that LED
     dts = 'plastron/buildroot/board/r36s/dts/'
     clone = [dts + 'rk3326-gameconsole-eeclone.dts', dts + 'rk3326-gameconsole-r36s-clone-zyperos.dts'] + \
-        ['plastron/buildroot/board/r36s/overlays/clone-%s.dts' % o for o, b in BOARDS.items() if not b.get('blue')]
-    check(not any(c in code_of(read(r)) for r in clone for c in ('led-high-color', 'led-low-color')),
-          'the clone tree, and the overlays of the boards with one red LED, name no colours for it')
+        ['plastron/buildroot/board/r36s/overlays/clone-%s.dts' % o for o, b in BOARDS.items()
+         if not b.get('blue') and not b.get('red')]
+    check(not any(c in code_of(read(r)) for r in clone for c in LIGHT_PROPS),
+          'the clone tree, and the overlays of the boards whose lights are not known, name nothing for the light')
+    # and an overlay of a board whose lights are known names them, before
+    # any tree is built: high red, low blue where it has a blue one, dark
+    for o, b in BOARDS.items():
+        if not b.get('blue') and not b.get('red'):
+            continue
+        over = code_of(read('plastron/buildroot/board/r36s/overlays/clone-%s.dts' % o))
+        light = block(over, '&red_status_led {') or ''
+        check('led-high-color = "red";' in light and 'led-goes-dark;' in light
+              and ('led-low-color = "blue";' in light) == ('blue_status_led:' in over) == bool(b.get('blue')),
+              'clone-%s names its %s, and that the light goes dark' % (o, 'red and blue lights' if b.get('blue') else 'red light alone'))
+    # The genuine R36S's light is one line, never dark: no tree or overlay of
+    # its may say it is, or LED Lights would offer an Off that shows a colour
+    own = [dts + 'rk3326-gameconsole-r36s-zyperos.dts'] + ['plastron/buildroot/board/r36s/overlays/' + f for f in
+           sorted(os.listdir(OVERLAYS)) if f.endswith('.dts') and not f.startswith('clone-')]
+    check(len(own) > 10 and not any('led-goes-dark' in code_of(read(r)) for r in own),
+          'the genuine R36S\'s tree and its boards\' overlays never say the light goes dark: no Off there')
     # and the gauge has that blue light's name
     check('ONE_LIGHT_LOW=/sys/class/leds/blue:status/brightness' in read(
         'plastron/buildroot/board/r36s/rootfs-overlay/etc/default/gauge').splitlines(),
         'the gauge\'s board file names the blue light, blue:status')
     leds = block(code_of(read(dts + 'rk3326-gameconsole-r36s-y3506-zyperos.dts')), '&leds {')
-    check(leds is not None and '/delete-node/ led-1;' in leds and 'led-low-color' not in leds,
-          'the Y3506 tree deletes the genuine light (led-1) and its colours with it')
+    check(leds is not None and '/delete-node/ led-1;' in leds and 'led-high-color' not in leds
+          and leds.count('led-low-color = "blue";') == leds.count('led-low-color') == leds.count('led-goes-dark;') == 1,
+          'the Y3506 tree deletes the genuine light (led-1) and its colours with it, and names its own blue one, which goes dark')
 
 
 # ---- the sound: what plays with nothing in the jack, and with headphones ----
