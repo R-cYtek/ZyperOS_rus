@@ -331,6 +331,8 @@ bool tick_theme(app *a)
 	sync_tick(a, g_ctl_shelf_pass);
 	mesh_tick(a, g_ctl_shelf_pass);  /* and Private Network's (src/meshd.h) */
 	if (!g_ctl_shelf_pass) ctl_poll(a, CTL_AT_SCREEN);
+	/* A device's own work that can wait, started once (src/latework.h) */
+	late_work_tick();
 	tick_update_trial();
 	/* A list's cursor showing a language, a zone, an accent or a theme that
 	 * is not kept (src/ds/hover.h): what keeps the boot screen's words, the

@@ -26,7 +26,8 @@ NATIVE_J = $(if $(filter -j%,$(MAKEFLAGS))$(findstring j,$(filter-out -%,$(first
 #
 # The tables are the build's, not the repository's (.gitignore): written by
 # tools/i18n.py from res/strings whenever one of those, or the script, is
-# newer. mk/native.mk and mk/cross.mk have the same rule, and
+# newer, or the folder is: its time says that a file has gone, as at a change
+# of branch, which no file left there does. mk/native.mk and mk/cross.mk have the same rule, and
 # tools/px2-payload.sh runs it before its read-only build. Committed, their
 # offsets moved with every string anyone added, and every open pull request
 # that touched a string conflicted with every other after each merge.
@@ -34,7 +35,7 @@ I18N_SRC := src/i18n.c src/i18n_tables.c
 # A game's files on either card, the second card's through src/pathat.h
 # (src/card2io.h): every check that links a file which opens them
 CARD2IO_SRC := src/card2io.c src/pathat.c
-src/i18n_tables.c: $(wildcard res/strings/*.txt) tools/i18n.py
+src/i18n_tables.c: res/strings $(wildcard res/strings/*.txt) tools/i18n.py
 	@python3 tools/i18n.py
 
 # Everything offline, in one command. There was no umbrella target: every check
@@ -1554,6 +1555,9 @@ build-native/tween-check: tools/tween-check.c src/tween.c src/tween.h src/design
 # fill and the give keep up at every pace, and the game lists keep the one
 # pace. A hold walked a frame at a time through the launcher's own step,
 # sound and glide. No SDL.
+check-shelf-game:
+	@python3 tools/shelf-game-check.py
+
 check-listhold: build-native/listhold-check
 	@./build-native/listhold-check
 
@@ -2441,6 +2445,7 @@ LZMA_LIBS := $(shell pkg-config --libs liblzma 2>/dev/null || echo -llzma)
 
 check-strings:
 	@python3 tools/i18n.py --check
+	@sh tools/i18n-rule-check.sh
 
 # The launcher's main screens in each language and the pseudo-locale, from the
 # host build, as the Pixel 2, the Brick and the Smart Pro (tools/i18n-shots.py,

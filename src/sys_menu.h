@@ -126,7 +126,7 @@
  * image has Syncthing (no_sync); with no radio and no other network it stays
  * and says Needs Wi-Fi, and A says what it needs. */
 /* PM_MESH is Private Network, under Sync: the network of the player's own
- * devices, reached from any Wi-Fi (DESIGN.md 11.88). Its value is the state;
+ * devices, reached from any Wi-Fi (DESIGN.md 11.98). Its value is the state;
  * A opens its page, which says what it needs. Only where the image has the
  * program of a service (no_mesh). */
 /* PM_FNSWITCH is FN Switch, under Sticks and over Power Button, with the
