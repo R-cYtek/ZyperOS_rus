@@ -455,7 +455,12 @@ def run(desk, tmp, device):
     ctl = Path(tempfile.gettempdir()) / f'zcx-{os.getpid()}-{device}-ctl'
     ctl.mkdir(mode=0o700)
     env = desk.card_env(card, None)
-    env.update(ZYPEROS_DIATOM_SOCKET=str(dsock), ZYPEROS_DESK_FB=str(fb), DIATOM_DESKFB=str(fb),
+    # Its Diatom's pid in a file of its own, as its socket is: the launcher
+    # ends the Diatom that file names before it starts another, and in the
+    # one file all share, /tmp/diatom.pid, that was another handheld's
+    pidfile = tmp / device / 'diatom.pid'
+    env.update(ZYPEROS_DIATOM_SOCKET=str(dsock), ZYPEROS_DIATOM_PIDFILE=str(pidfile),
+               ZYPEROS_DESK_FB=str(fb), DIATOM_DESKFB=str(fb),
                DIATOM_SURFACE=f'{w}x{h}', SDL_AUDIODRIVER='dummy')
     # The Pixel 2 as the USB-C cable's joiner: its Link Cable row is live
     if device == 'pixel2':
@@ -466,6 +471,7 @@ def run(desk, tmp, device):
                            '--save', str(card / 'Saves'), '--system', str(card / 'Bios')],
                           env=dict(env, SDL_VIDEODRIVER='dummy', STUBCORE_MGBA='1'), stdout=dlog,
                           stderr=subprocess.STDOUT)
+    pidfile.write_text(f'{dp.pid}\n')      # as launch.sh notes it
     flags = tmp / device / 'flags'
     flags.mkdir()
     # The Diatom the launcher starts again after a crash declares the same
