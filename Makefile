@@ -1078,6 +1078,17 @@ check-pico8-keys: native
 check-pico8-quit:
 	@python3 tools/pico8-quit-check.py $(if $(PICO8_QUIT_DOCKER),--docker)
 
+# The kernel's log goes on past a port with the in-game menu: launch.sh's
+# run_port with stand-ins, the follower started at the session's start the
+# same process, never TERMed, when the launcher is back (it ended it by the
+# name zyperos.elf before); portkeys's own menu_spawn, whose menu gets a TERM
+# once its portkeys is gone; no card script ends zyperos.elf by its name.
+# Linux only (/proc, prctl); elsewhere the name check alone, and
+# PORT_FOLLOWER_DOCKER=1 runs it all in tools/p8fx-gl.Dockerfile's Linux
+# (tools/port-follower-check.py)
+check-port-follower:
+	@python3 tools/port-follower-check.py $(if $(PORT_FOLLOWER_DOCKER),--docker)
+
 # Your PICO-8's Shader and Border (src/p8fx.h), all but the drawing: the
 # look file, the shaders PICO-8 is offered (the launcher's SHADERS for its
 # shelf) and Next Shader on a scratch database, its picture out of PICO-8's
@@ -2355,7 +2366,7 @@ check-portkeys-flow:
 
 # The design tokens: DESIGN.md's tables, src/design.h, the mock kit's
 # tokens.js and Over The Hare's colors in res/web/app.css (and the play page's
-# in res/web/play/play.css) are all written by
+# in res/web/play/frame.css) are all written by
 # design/tools/designdef.py, and every color meets the contrast DESIGN.md owes it.
 # `make design` writes them; this only compares.
 check-design:
@@ -2464,6 +2475,11 @@ check-rootswitch:
 # a slot with its files boots, one without its Image.lz4 falls back to the other
 check-rg35xxsp-boot:
 	@sh tools/rg35xxsp-boot-check.sh
+
+# A start U-Boot refuses, on the boards with start-tries.cmd's loop
+# (tools/refused-start-check.sh): the slot again, the other slot, then off
+check-refused-start:
+	@sh tools/refused-start-check.sh
 
 # Where the Brick's first start puts the games partition (its datapart): after
 # root B, partition 5, never over what a card of another layout holds
@@ -4161,8 +4177,8 @@ build-native/p2share-check: tools/p2share-check.c src/p2share.h FORCE
 	      -o $@ tools/p2share-check.c
 
 # The handheld's theme as the play page's theme.css (src/webtheme.c): with
-# nothing customised the file gives the very values of play.css's own token
-# blocks, for the properties play.css lets it set and no others; a custom
+# nothing customised the file gives the very values of frame.css's own token
+# blocks, for the properties frame.css lets it set and no others; a custom
 # look moves the accent, Square makes the corners 0, dark says so, a buffer
 # too small is refused and the write leaves a whole file. check-play serves
 # a file this binary makes (--emit), so it is built by its sources rather
@@ -4171,7 +4187,7 @@ check-webtheme: build-native/webtheme-check
 	@./build-native/webtheme-check
 
 build-native/webtheme-check: tools/webtheme-check.c src/webtheme.c src/webtheme.h src/look.c \
-                             src/look.h src/theme.h src/design.h res/web/play/play.css
+                             src/look.h src/theme.h src/design.h res/web/play/frame.css
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O2 -g \
 	      -o $@ tools/webtheme-check.c src/webtheme.c src/look.c -lm
@@ -4604,11 +4620,11 @@ check-recents-played: native
 check-playtime-frames: native
 	@python3 tools/playtime-frames-check.py
 
-# A late frame left undrawn reaches Diatom when the launcher starts a Diatom
-# of its own for the game (no resident one), as RUN's frameskip=late does
-.PHONY: check-lateskip-launch
-check-lateskip-launch: native
-	@python3 tools/lateskip-launch-check.py
+# A game gets the same lines from the launcher whether its Diatom was up, had to
+# be started, or died as it loaded the game
+.PHONY: check-game-start
+check-game-start: native
+	@python3 tools/game-start-check.py
 
 # A game starts on a core that opens it (config/systems.cfg's takes lines,
 # src/main.c core_game_get)
