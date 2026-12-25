@@ -434,7 +434,7 @@ vi = Đèn LED
 ko = LED 조명
 
 [sysmenu.slow_down_at]
-note = A MENU row in System, on the handhelds whose kernel slows the chip down when it gets hot: the temperature at which that starts, its value "85°C", "90°C" or "95°C". Read with its value: "Slow Down At 90°C". Short: a row's label and its value share the panel
+note = A MENU row in System, on the handhelds whose kernel slows the chip down when it gets hot: the temperature at which that starts, its value a temperature such as "85°C" (85, 90 or 95 on the RK3326 handhelds, 58 or 63 on the TrimUI Brick, up to 80 on the others). Read with its value: "Slow Down At 90°C". Short: a row's label and its value share the panel
 en = Slow Down At
 zh-Hans = 降速温度
 es = Ralentizar a

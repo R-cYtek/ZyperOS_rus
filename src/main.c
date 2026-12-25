@@ -3678,13 +3678,18 @@ static int throttle_load(void)
 {
 	const device_profile *p = plat_profile();
 
-	return throttle_valid(p->throttle.tree_c, p->throttle.def_c, db_get_int(db_dev(), THROTTLE_KEY, 0));
+	return throttle_valid(p->throttle.tree_c, p->throttle.step_c, p->throttle.choices, p->throttle.def_c,
+	                      db_get_int(db_dev(), THROTTLE_KEY, 0));
 }
 
 void throttle_apply(void)
 {
+	int warn = plat_profile()->throttle.warn_c;
+
 	if (!g_throttle_c) return;
-	heat_set_trip(&g_heat, (unsigned)g_throttle_c * 1000u);
+	/* "Getting hot" at the trip, or at the profile's own degrees where
+	 * they do not follow it (the TrimUI handhelds' 85 C) */
+	heat_set_trip(&g_heat, (unsigned)(warn > 0 ? warn : g_throttle_c) * 1000u);
 	if (plat_throttle_set(g_throttle_c)) fprintf(stderr, "heat: the chip slows down at %d C\n", g_throttle_c);
 }
 

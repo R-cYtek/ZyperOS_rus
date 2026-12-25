@@ -880,6 +880,11 @@ build-native/charging-check: tools/charging-check.c src/charging.c src/charging.
 check-heat: build-native/heat-check
 	@./build-native/heat-check
 
+# Slow Down At's rows on the TrimUI handhelds against their device trees
+# (tools/throttle-trees-check.py): text only, no compiler
+check-throttle-trees:
+	@python3 -I tools/throttle-trees-check.py
+
 build-native/heat-check: tools/heat-check.c src/heat.c src/heat.h src/throttle.c src/throttle.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -O1 -g \
@@ -3022,11 +3027,13 @@ check-devicegen: build-native/devicegen
 	[ $$bad = 0 ] && echo "ok: config/device holds each device's build as its _build.c says"
 
 build-native/devices-check: tools/devices-check.c src/profile.c src/canvas.c src/canvas.h src/device/profile.h src/device/build.h src/device/brick_buttons.h src/inbutton.h \
-                            src/thermal.c src/thermal.h src/ds/button.c src/ds/button.h $(DEVICE_PROFILES) $(DEVICE_BUILDS) FORCE
+                            src/thermal.c src/thermal.h src/throttle.c src/throttle.h src/ds/button.c src/ds/button.h \
+                            $(DEVICE_PROFILES) $(DEVICE_BUILDS) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
 	      -DZYPEROS_PROFILE=device_profile_desktop -DZYPEROS_PROFILES_ALL \
-	      -o $@ tools/devices-check.c src/profile.c src/thermal.c src/ds/button.c src/canvas.c $(DEVICE_PROFILES) $(DEVICE_BUILDS)
+	      -o $@ tools/devices-check.c src/profile.c src/thermal.c src/throttle.c src/ds/button.c src/canvas.c \
+	      $(DEVICE_PROFILES) $(DEVICE_BUILDS)
 
 # Every device file compiled, the Linux halves the Mac's build never sees (CI
 # job "devices", .github/workflows/check.yml), for every handheld in

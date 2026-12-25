@@ -2498,11 +2498,14 @@ void plat_sound_clocks(bool playing) { (void)playing; }
 /* ---- the chip's temperature ---- */
 
 /* The A133's CPU and GPU sensors, the zones its profile names. Its device
- * tree's passive trips, where the kernel slows the CPU, are at 58 and 63 C,
- * and its critical trip, a power-off, at 90 C, so "Getting hot" (src/heat.h)
- * at 85 C comes a little before that. A number in the test file comes
- * first, as on the Pixel 2 (src/device/pixel2.c), so a host shot or a check
- * can ask for the warning; the host has no zones. */
+ * tree's passive trips, where the kernel slows the CPU, are at 58 and 63 C
+ * on the Brick and the Brick Pro and 70 and 80 C on the Smart Pro, and its
+ * critical trip, a power-off, at 90 and 110 C; "Getting hot" (src/heat.h)
+ * stays at 85 C whatever Slow Down At gives the kernel (the profile's
+ * throttle.warn_c), as the trips are crossed in normal play. A
+ * number in the test file comes first, as on the Pixel 2
+ * (src/device/pixel2.c), so a host shot or a check can ask for the
+ * warning; the host has no zones. */
 bool plat_chip_temp(int *mc)
 {
 	FILE *f = fopen("/tmp/zyperos_fake_temp", "r");
@@ -2521,6 +2524,26 @@ bool plat_chip_temp(int *mc)
 	*mc = v * 1000;
 	return true;
 #else
+	return false;
+#endif
+}
+
+/* The slow-down trip (the profile's throttle: trip 1 of cpu_thermal_zone,
+ * the one its cooling map hangs on, 63 or 80 C in the tree), moved by MENU >
+ * System > Slow Down At (src/throttle.h), never over the tree's own: the
+ * kernel takes it in trip_point_1_temp and forgets it at a power-off. As
+ * the Pixel 2's (src/device/pixel2.c) */
+bool plat_throttle_set(int c)
+{
+#ifdef BRICK_HW
+	const device_profile *p = plat_profile();
+	int w, n = thermal_trip_set(dev_throttle_zones(p), p->throttle.trip, c * 1000, NULL, &w);
+
+	if (n < 0) fprintf(stderr, "heat: trip %d of the chip's zones not set to %d C\n", p->throttle.trip, c);
+	else if (w) fprintf(stderr, "heat: trip %d of %d of the chip's zones written: %d C\n", p->throttle.trip, w, c);
+	return n > 0;
+#else
+	(void)c;
 	return false;
 #endif
 }

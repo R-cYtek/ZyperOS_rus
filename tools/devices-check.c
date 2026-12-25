@@ -26,6 +26,7 @@
 #include "../src/fnswitch.h"
 #include "../src/ds/button.h"
 #include "../src/thermal.h"
+#include "../src/throttle.h"
 #include "device/build.h"
 
 static int fails, checks;
@@ -1292,9 +1293,45 @@ static void throttle_trips(void)
 			ck(p->throttle.trip == 1 && p->throttle.tree_c == 85, what);
 			snprintf(what, sizeof what, "%s: Slow Down At starts at %d C", p->id, p == &device_profile_r36s ? 90 : 85);
 			ck(p->throttle.def_c == (p == &device_profile_r36s ? 90 : 85), what);
-		} else {
-			snprintf(what, sizeof what, "%s: not px30.dtsi's zones, so no Slow Down At row (throttle.tree_c 0)",
+			snprintf(what, sizeof what, "%s: its choices go up from 85 C, in the zones it reads, and Getting hot follows them",
 			         p->id);
+			ck(p->throttle.step_c == 0 && !p->throttle.zones && p->throttle.warn_c == 0, what);
+		} else if (zones_are(p->thermal_zones, "cpu_thermal_zone", "gpu_thermal_zone")) {
+			/* The A133P's trees, as TrimUI's: 58, 63 and 90 C on the
+			 * Brick and the Brick Pro, 70, 80 and 110 C on the Smart Pro;
+			 * the cooling map on trip 1 of cpu_thermal_zone alone
+			 * (tools/throttle-trees-check.py holds the numbers against
+			 * the trees themselves) */
+			const char *const *z = p->throttle.zones;
+			int tree = p == &device_profile_smartpro ? 80 : 63;
+
+			snprintf(what, sizeof what, "%s: the A133P's slow-down trip is cpu_thermal_zone's trip 1, %d C", p->id, tree);
+			ck(p->throttle.trip == 1 && p->throttle.tree_c == tree, what);
+			snprintf(what, sizeof what, "%s: only cpu_thermal_zone has it (its gpu_thermal_zone has no trips)", p->id);
+			ck(z && z[0] && !strcmp(z[0], "cpu_thermal_zone") && !z[1], what);
+			snprintf(what, sizeof what, "%s: Slow Down At's %d choices end at %d C, from the lowest, never over it, and start there",
+			         p->id, p == &device_profile_smartpro ? 3 : 2, tree);
+			ck(p->throttle.step_c == THROTTLE_DOWN_C && p->throttle.def_c == tree &&
+			   p->throttle.choices == (p == &device_profile_smartpro ? 3 : 2) &&
+			   throttle_choice(tree, p->throttle.step_c, p->throttle.choices, 0) < tree &&
+			   throttle_choice(tree, p->throttle.step_c, p->throttle.choices, throttle_count(p->throttle.choices) - 1) == tree,
+			   what);
+			snprintf(what, sizeof what, "%s: Getting hot stays at 85 C, not at the trip normal play crosses", p->id);
+			ck(p->throttle.warn_c == 85, what);
+		} else if (p->thermal_zones && p->thermal_zones[0] && !strcmp(p->thermal_zones[0], "cpub_thermal_zone")) {
+			/* The A523's: the 70 C passive trip of cpub, cpul and gpu,
+			 * each zone's trip 0 (critical 105 C, the fan's active trips
+			 * after it) */
+			snprintf(what, sizeof what, "%s: the A523's slow-down trip is its zones' trip 0, 70 C, in all three", p->id);
+			ck(p->throttle.trip == 0 && p->throttle.tree_c == 70 && !p->throttle.zones, what);
+			snprintf(what, sizeof what, "%s: Slow Down At goes down from 70 C, never over it, and starts there", p->id);
+			ck(p->throttle.step_c == THROTTLE_DOWN_C && p->throttle.def_c == 70 && throttle_count(p->throttle.choices) == 3 &&
+			   throttle_choice(70, p->throttle.step_c, p->throttle.choices, 2) == 70, what);
+			snprintf(what, sizeof what, "%s: Getting hot stays at 85 C", p->id);
+			ck(p->throttle.warn_c == 85, what);
+		} else {
+			snprintf(what, sizeof what, "%s: no zones whose slow-down trip is known, so no Slow Down At row "
+			         "(throttle.tree_c 0)", p->id);
 			ck(p->throttle.tree_c == 0, what);
 		}
 	}
