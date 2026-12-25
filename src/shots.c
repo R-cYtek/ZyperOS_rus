@@ -1027,9 +1027,10 @@ static void shot_draw_gamemenu(app *a)
 	 * (src/cheats_screen.h): the Game tab's Cheats row, and its list */
 	if ((shot_cheats || shot_cheats_page >= 0) && a->view[a->sys_cursor].list.count > 0) {
 		const sysview *cv = &a->view[a->sys_cursor];
+		const system_cfg *cs = &a->sys.systems[shelf_owner(a, a->sys_cursor, cv->cursor)];
+		const game_entry *cg = &cv->list.items[cv->cursor];
 
-		cheats_shot_game(&a->sys.systems[shelf_owner(a, a->sys_cursor, cv->cursor)],
-		                 cv->list.items[cv->cursor].file, false);
+		cheats_shot_game(cs, game_system_folder(cs, cg), cg->file, false);
 	}
 	gm_gather(a, &u);
 	if (shot_cheats_page >= 0 && !u.port) {
@@ -2187,7 +2188,7 @@ static void shot_compose_once(app *a)
 		if (shot_kb_rename_shown && v->list.count > 0) {
 			const game_entry *e = &v->list.items[v->cursor];
 
-			gr_shown_plain(a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)].folder,
+			gr_shown_plain(game_folder(&a->sys.systems[shelf_owner(a, a->sys_cursor, v->cursor)], e),
 			               e->file, e->name, plain, sizeof plain);
 			kb_placeholder_next(plain);
 			if (shot_kb_rename_empty) shot_kb_text = "";

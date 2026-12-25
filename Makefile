@@ -778,13 +778,13 @@ check-dscache: build-native/dscache-check
 build-native/dscache-check: tools/dscache-check.c src/dscache.c src/dscache.h src/gamedel.c src/gamedel.h src/storage.c \
                             src/gamern.c src/gamern.h src/esmedia.c src/snaps.c \
                             src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c \
-                            src/card2.c src/card2lib.c src/folderpick.c src/config.c $(CARD2IO_SRC) \
+                            src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(CARD2IO_SRC) \
                             src/atomic.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -Werror -D_GNU_SOURCE -O1 -g -Isrc \
 	      -o $@ tools/dscache-check.c src/dscache.c $(CARD2IO_SRC) src/storage.c src/gamedel.c src/gamern.c src/esmedia.c src/snaps.c \
 	      src/sheet.c src/portinfo.c src/library.c src/db.c src/favorites.c src/stats.c src/atomic.c \
-	      src/card2.c src/card2lib.c src/folderpick.c src/config.c $(I18N_SRC) -lsqlite3 -lpthread
+	      src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c $(I18N_SRC) -lsqlite3 -lpthread
 
 # The patched cores' stamps (mk/core-stamp.sh): a stamp written for a core
 # passes, and a core built before a patch changed, a core changed after its
@@ -1462,7 +1462,7 @@ build-native/portkeys-check: tools/portkeys-check.c tools/pkset.c tools/pkset.h 
 check-config: build-native/config-check
 	@./build-native/config-check
 
-build-native/config-check: tools/config-check.c src/config.c src/config.h FORCE
+build-native/config-check: tools/config-check.c src/config.c src/config.h src/library.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/config-check.c src/config.c
@@ -3792,6 +3792,17 @@ check-savedlib: build-native/savedlib-check
 	fi
 	@sh tools/savedlib-e2e.sh
 
+# One shelf with the games of every folder its system has on the card
+# (src/library.h, "The folders of one shelf"), on the real launcher,
+# headless: seven starts on scratch cards (tools/shelffolders-check.py). The
+# choice of the folders itself is check-esmedia's, a second card's
+# check-card2-library's.
+check-shelffolders:
+	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
+		$(MAKE) --no-print-directory native || exit 1; \
+	fi
+	@python3 tools/shelffolders-check.py
+
 # Zyper's pop-up while a start reads the card again (src/libpop.h, DESIGN.md
 # 11.77): its life on the design's clocks, its words, and the count a read
 # says as it goes (lib_scan_listing_seen, a folder's games while its
@@ -3881,10 +3892,12 @@ check-esmedia: build-native/esmedia-check
 	@./build-native/esmedia-check
 
 build-native/esmedia-check: tools/esmedia-check.c src/esmedia.c src/esmedia.h src/library.c src/sheet.c src/library.h \
+                            src/folderpick.c src/folderpick.h src/savedlib.c src/savedlib.h src/config.c src/atomic.c \
                             src/db.c src/db.h src/snaps.c src/snaps.h FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g -Isrc \
-	      -o $@ tools/esmedia-check.c src/esmedia.c $(CARD2IO_SRC) src/library.c src/sheet.c src/db.c src/snaps.c -lsqlite3 -lpthread
+	      -o $@ tools/esmedia-check.c src/esmedia.c $(CARD2IO_SRC) src/library.c src/sheet.c src/folderpick.c src/savedlib.c \
+	      src/config.c src/atomic.c src/db.c src/snaps.c -lsqlite3 -lpthread
 	@if pkg-config --exists sdl2 SDL2_image SDL2_ttf 2>/dev/null; then \
 		$(MAKE) --no-print-directory native || exit 1; \
 	fi
@@ -3941,13 +3954,13 @@ check-storage: build-native/storage-check
 
 build-native/storage-check: tools/storage-check.c src/storage.c src/storage.h src/gamedel.c src/sheet.c src/portinfo.c \
                             src/gamedel.h src/library.c src/db.c src/favorites.c src/stats.c \
-                            src/card2.c src/card2.h src/card2lib.c src/card2lib.h src/folderpick.c src/config.c $(CARD2IO_SRC) src/pathat.h \
-                            tools/card2io-eio.c \
+                            src/card2.c src/card2.h src/card2lib.c src/card2lib.h src/folderpick.c src/savedlib.c src/config.c \
+                            $(CARD2IO_SRC) src/pathat.h tools/card2io-eio.c \
                             src/atomic.c $(I18N_SRC) FORCE
 	@mkdir -p build-native
 	$(CC) -std=gnu11 -Wall -Wextra -D_GNU_SOURCE -O1 -g \
 	      -o $@ tools/storage-check.c src/storage.c src/gamedel.c tools/card2io-eio.c src/pathat.c src/sheet.c src/portinfo.c src/library.c src/db.c \
-	      src/favorites.c src/stats.c src/card2.c src/card2lib.c src/folderpick.c src/config.c src/atomic.c \
+	      src/favorites.c src/stats.c src/card2.c src/card2lib.c src/folderpick.c src/savedlib.c src/config.c src/atomic.c \
 	      $(I18N_SRC) -lsqlite3 -lpthread
 
 # Play time. The assertion that earns this its place is that a LAUNCH writes

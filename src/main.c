@@ -814,8 +814,7 @@ static void core_game_key(const system_cfg *s, const char *file, char *key, size
  * directory, as a launch already takes (gamefile_zip_method). */
 static void core_game_kind(const system_cfg *s, const char *file, char *kind, size_t n)
 {
-	const char *base, *dot;
-	int card;
+	const char *base, *dot, *root, *folder;
 
 	kind[0] = '\0';
 	if (!file || !cfg_has_takes(s)) return;
@@ -826,14 +825,13 @@ static void core_game_kind(const system_cfg *s, const char *file, char *kind, si
 		snprintf(kind, n, "%s", dot + 1);
 		return;
 	}
-	/* On the system card, else the second (src/card2lib.h): the name
-	 * alone does not say which, and a shelf's two cards' games share it */
-	for (card = 0; card < 2; card++) {
-		const char *root = card2_game_root(P_ROMS, card);
+	/* In one of the system's folders on the system card, else on the
+	 * second (src/card2lib.h): the name alone does not say which, and it is
+	 * one game's in them all */
+	for (int f = 0; (folder = card2_system_folder(s, P_ROMS, f, &root)); f++) {
 		char path[LIB_PATH * 3], entry[LIB_PATH];
 
-		if (!root) continue;
-		snprintf(path, sizeof path, "%s/%s/%s", root, card2_game_folder(s->tag, s->folder, card), file);
+		snprintf(path, sizeof path, "%s/%s/%s", root, folder, file);
 		if (gamefile_zip_entry(path, entry, sizeof entry) < 0) continue;
 		base = strrchr(entry, '/');
 		dot = strrchr(base ? base + 1 : entry, '.');
@@ -1447,7 +1445,7 @@ static bool screen_card_paths(app *a, int s, int o, const game_entry *g, char *f
 		shots_png(g, frame, fn);
 		cover[0] = '\0';
 		if (SHOTS_CARD_COVER) {
-			box_art_path(P_ROMS, a->sys.systems[o].folder, g->name, cover, cn);
+			box_art_path(P_ROMS, game_folder(&a->sys.systems[o], g), g->name, cover, cn);
 			if (stat(cover, &sb) != 0 || sb.st_size <= 0) cover[0] = '\0';
 		}
 		return true;
@@ -4947,12 +4945,19 @@ static bool snap_wanted(const char *folder, const char *file)
 {
 	const char *tag = NULL, *key = folder;
 	const card2_listing *c2 = card2_lib_held();
+	char home[LIB_NAME];
 	int which, i;
 	long secs = 0, last = 0;
 
 	if (g_snap_run_off) return false;
-	for (i = 0; g_snap_sys && i < g_snap_sys->count; i++)
-		if (!strcmp(g_snap_sys->systems[i].folder, folder)) { tag = g_snap_sys->systems[i].tag; break; }
+	/* A game in another of its system's folders ("cps2", src/library.h) is
+	 * asked by that one: the switch is its system's folder's */
+	lib_folder_home(folder, home, sizeof home);
+	for (i = 0; g_snap_sys && i < g_snap_sys->count && !tag; i++)
+		if (!strcmp(g_snap_sys->systems[i].folder, folder) || !strcmp(g_snap_sys->systems[i].home, home)) {
+			tag = g_snap_sys->systems[i].tag;
+			key = g_snap_sys->systems[i].folder;
+		}
 	/* A second card's game is asked by the folder it is in there ("gb"):
 	 * its system's switch is the system card's folder's (src/dlcard2.h) */
 	for (i = 0; !tag && c2 && i < c2->count; i++)
@@ -6921,7 +6926,8 @@ void pick_launch(app *a)
 	/* The game by its file: the index is of every game of the system, and
 	 * the shelf may show one folder of them (src/shelfdir.h) */
 	snprintf(file, sizeof file, "%s", sys_games(&a->view[shelf])->items[game].file);
-	fprintf(stderr, "pick: %s/%s\n", a->sys.systems[shelf].folder, file);
+	fprintf(stderr, "pick: %s/%s\n",
+	        game_folder(&a->sys.systems[shelf], &sys_games(&a->view[shelf])->items[game]), file);
 	if (a->screen == SCREEN_GAMES && shelf != was)
 		evict_far(&a->view[was], TEX_KEEP_FAR);
 	a->sys_cursor = shelf;
@@ -7339,13 +7345,13 @@ static int port_menu_main(int argc, char **argv)
 	 * Splore's entry for Splore and for PICO-8's own start */
 	{
 		static char file[LIB_PATH], title[LIB_PATH];
-		char dir[CFG_STR * 2];
-		const char *base = strrchr(game, '/');
-		size_t dn;
+		const char *base = strrchr(game, '/'), *in = NULL;
+		size_t rn = strlen(P_ROMS);
 
-		snprintf(dir, sizeof dir, "%s/%s/", P_ROMS, s->folder);
-		dn = strlen(dir);
-		snprintf(file, sizeof file, "%s", !strncmp(game, dir, dn) ? game + dn : base ? base + 1 : game);
+		/* past Roms/ and the game's folder in it, the shelf's own or
+		 * another of its folders (src/library.h) */
+		if (!strncmp(game, P_ROMS, rn) && game[rn] == '/') in = strchr(game + rn + 1, '/');
+		snprintf(file, sizeof file, "%s", in ? in + 1 : base ? base + 1 : game);
 		if (!file[0]) snprintf(file, sizeof file, "%s", SPLORE_FILE);
 		snprintf(title, sizeof title, "%s", splore_file(file) ? SPLORE_NAME : base ? base + 1 : file);
 		if (!splore_file(file) && (base = strrchr(title, '.'))) title[base - title] = '\0';
