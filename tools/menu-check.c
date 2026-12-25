@@ -2093,8 +2093,8 @@ static void cursor_keeps_its_row(void)
 		ck(same, "a system's menu: its own rows' ids");
 	}
 
-	/* MP4's: Album Art comes above Rescan and Quit as an adapter starts, so
-	 * the row the player is on is one further down, and A is its */
+	/* MP4's: Album Art and Get Lyrics come above Rescan and Quit as an adapter
+	 * starts, so the row the player is on is two further down, and A is its */
 	{
 		sm_mp4_row want[] = { SMM_RESCAN, SMM_QUIT };
 
@@ -2108,8 +2108,8 @@ static void cursor_keeps_its_row(void)
 			   k ? "MP4's menu: Quit is where its id is" : "MP4's menu: Rescan is where its id is");
 			u.no_wifi = false;
 			m = sys_menu_build(&u, rows, &b, &heading);
-			ck(m == n + 1 && menu_sel_held(b.id, m, at, held) == at + 1 && b.id[at] != held,
-			   "Album Art comes in above it: the cursor goes with it");
+			ck(m == n + 2 && menu_sel_held(b.id, m, at, held) == at + 2 && b.id[at] != held,
+			   "Album Art and Get Lyrics come in above it: the cursor goes with it");
 		}
 		u.mp4 = false;
 	}
