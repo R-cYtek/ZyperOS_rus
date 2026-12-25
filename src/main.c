@@ -4091,7 +4091,6 @@ void usb_kept_save(void)
 	FILE *f;
 
 	remove(usb_kept_path());
-	if (plat_usb_port()->host_demand) return;
 	if (!plat_usb_power(&p) || !p.host || p.computer) return;
 	if ((f = fopen(usb_kept_path(), "w"))) {
 		fprintf(f, "accessory plug %u\n", p.plug);
@@ -7651,6 +7650,7 @@ int main(int argc, char *argv[])
 		else if (!strcmp(argv[i], "--shots-delete-now")) shot_shots_delete_now = 1;
 		else if (!strcmp(argv[i], "--zip-said")) shot_zip_said = 1;
 		else if (!strcmp(argv[i], "--zip-damaged")) shot_zip_said = 2;
+		else if (!strcmp(argv[i], "--game-stopped")) shot_zip_said = 3;
 		else if (!strcmp(argv[i], "--info-art")) shot_info_art = true;
 		/* The Buttons page a game with its own buttons opens from its details */
 		else if (!strcmp(argv[i], "--info-buttons")) shot_info = 4;
