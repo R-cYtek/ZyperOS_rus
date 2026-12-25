@@ -133,6 +133,10 @@ typedef struct {
 	/* Where the cursor is, written on every pass, for a screen that keeps
 	 * it when the menu closes (MENU, by tab); NULL for none */
 	int     *sel_out;
+	/* Which row each is, by place, as the build made them (menu_bufs's id):
+	 * the cursor stays on its row when one comes or goes above it
+	 * (menu_sel_held). NULL: a list whose cursor keeps its place. */
+	const unsigned char *ids;
 	/* A mark drawn before a row's value, at the value's left with its
 	 * right edge at `right` and centered on `cy`: Theme's accent dot and
 	 * the themes' chips (DESIGN.md 11.42). `on_fill` is how much of the
