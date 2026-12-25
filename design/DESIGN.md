@@ -4089,7 +4089,10 @@ meanwhile. Turned on it says so once, as SSH over Wi-Fi's message does:
 "While this is on, USB is only for the computer: no Wi-Fi adapter, DAC or
 Link Cable. Use a USB-A to USB-C cable." *(My picks in the USB SSH lab,
 2026-12-19: the Developer page, SSH over USB, a message once, kept until
-turned off.)*; a rule; then up to three
+turned off.)* While it is on and no Wi-Fi radio is seen, MENU > Connections
+keeps its Wi-Fi row, live, its value "Turn off SSH over USB first": A opens
+this page with the cursor on SSH over USB, and B comes back to the row, which
+is Wi-Fi's own again once an adapter is up, or gone with none in the port; a rule; then up to three
 full-width **text-dim** lines, left-aligned: what to type (`ssh root@<address>`,
 the address first as Wi-Fi File Transfer has it, then over Wi-Fi
 `ssh root@zyperos.local`, or on the cable "Password: x7k4mq2d"), the keys
@@ -4132,9 +4135,11 @@ demand (`usb_port.host_demand`), the Wi-Fi card sets its steps in **chrome** so
 five single-line steps fit cleanly (Open Settings > Connections, Turn on USB
 Accessories, Plug in the Wi-Fi adapter, Press Y, Open the address it shows), and
 its foot reads "Turn USB Accessories on first." while USB Accessories is off
-and "Plug in the Wi-Fi adapter first." once it is on. The Brick's words are its
-own (a cable that links when a computer is on it, Wi-Fi built in). Nothing on
-it moves by itself.
+and "Plug in the Wi-Fi adapter first." once it is on.While SSH over USB (11.36) keeps the port
+for a computer, an adapter in it has no power and is never seen, so Wi-Fi's
+line is "Turn off SSH over USB first." The Brick's words are its own (a cable
+that links when a computer is on it, Wi-Fi built in). Nothing on it moves by
+itself.
 
 When games arrive (the transfer screen closes and rescans, or Roms/ changes
 by any other way, which it looks at every two seconds), the home becomes

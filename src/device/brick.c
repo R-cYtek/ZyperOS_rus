@@ -2359,7 +2359,12 @@ void plat_brightness_set(int level)
  * takes the chip's driver out (plastron's init.d/wpa_supplicant stop), and
  * wlan0 goes with it, so here no wlan0 is only the radio off - and MENU >
  * Wi-Fi, where the player turns it on, shows only where there is Wi-Fi. */
+#ifdef ZYPEROS_DESK
+/* Desk mode's stand-in cable can be one with no adapter in it */
+bool plat_has_wifi(void)      { return !(deskcable_on() && deskcable_no_radio()); }
+#else
 bool plat_has_wifi(void)      { return true; }
+#endif
 
 /* The hotspot's radio: with the supplicant stopped (wifi_down) the chip is
  * off and wlan0 gone, so on is plastron's init.d/wpa_supplicant radio, the

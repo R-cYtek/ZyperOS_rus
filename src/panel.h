@@ -829,6 +829,7 @@ bool wifi_join_saved(app *a);
 menu_result ra_signin_screen(app *a);
 void usb_power_ask(app *a, unsigned plug);
 void dev_screen(app *a);
+void dev_screen_at(app *a, int row);
 bool xs_row_cable(void);
 const char *xs_row_value(void);
 void xfer_screen(app *a);

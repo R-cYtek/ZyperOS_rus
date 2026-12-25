@@ -56,6 +56,19 @@ it = Connessione…
 vi = Đang kết nối
 ko = 연결 중
 
+[sysmenu.wifi_ssh_usb_first]
+note = MENU > Wi-Fi's value on a handheld whose SSH over USB (devmode.usb) is on and no adapter seen: that switch keeps the USB port for a computer. A opens its page. The switch's name as devmode.usb has it. tight: beside "Wi-Fi" on one row
+en = Turn off SSH over USB first
+zh-Hans = 先关闭“通过 USB 使用 SSH”
+es = Desactiva SSH por USB
+pt-BR = Desligue o SSH pelo USB
+fr = Désactivez SSH en USB
+de = SSH über USB ausschalten
+ja = 先に「USB で SSH」をオフ
+it = Disattiva SSH via USB
+vi = Tắt SSH qua USB trước
+ko = 먼저 USB로 SSH 연결 끄기
+
 [sysmenu.audio_output]
 note = A MENU row: where the sound goes
 en = Audio Output

@@ -35,6 +35,7 @@
 #include "clock_screen.h"
 #include "collect_screen.h"
 #include "devmode.h"
+#include "devmode_screen.h"
 #include "devtools_screen.h"
 #include "report_screen.h"
 #include "testbuild_screen.h"
@@ -2636,7 +2637,10 @@ static menu_choice g_lk_choice[LK_ROWS];
  * a row's place is the same in all three */
 static sys_ui menu_dev(void)
 {
-	return (sys_ui){ .no_wifi = !plat_has_wifi(), .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
+	bool kept = dev_usb_keeps_wifi_off();
+
+	return (sys_ui){ .no_wifi = kept || !plat_has_wifi(), .wifi_port_kept = kept,
+	                 .no_bt = !plat_has_bluetooth(), .no_sync = !sync_row_here(),
 	                 .no_mesh = !mesh_row_here(),
 	                 .cable_xfer = xfer_link_up(), .online = net_internet(NULL),
 	                 .no_developer = !dev_offered(),
@@ -3423,7 +3427,12 @@ menu_result sysmenu_key(app *a, void *ctx, in_button key, int sel)
 	}
 	if (key != IN_ACCEPT) return MENU_STAY;
 	switch (sel) {
-	case PM_WIFI:         wifi_screen(a); break;
+	/* SSH over USB in the adapter's way: its switch, and B back here, where
+	 * the row is built from the port as it is then */
+	case PM_WIFI:
+		if (dev_usb_keeps_wifi_off()) dev_screen_at(a, DEV_ROW_USB);
+		else wifi_screen(a);
+		break;
 	/* A game from every system: the menu closes and it starts */
 	case PM_RANDOM:
 		if (!random_pick(a, true, &g_pick.shelf, &g_pick.game)) break;
