@@ -231,7 +231,9 @@ BOARDS = {
     # or the one with an amplifier fed from HP), the jack's polarity and the
     # battery, and nothing else (Y3506 below holds the rest). Each from the
     # stock tree its owner's unit came with: the 2551's, its own
-    # rk3326-r35s-linux.dtb (file), in a folder named as its board; the
+    # rk3326-r35s-linux.dtb (file), in a folder named as its board, its
+    # speaker's amplifier fed from the headphone output as the 2548's below
+    # (r36s-panel.py's SPEAKER_FROM_HP); the
     # 2601's "GameConsole R36S Soy Sauce Panel 5", in a folder of that name,
     # whose panel lit it on 1.1.2-rc.1. Its jack is active high though its
     # tree says low (r36s-panel.py's JACK_ACTIVE_HIGH): "headphones in" at ten
@@ -244,7 +246,7 @@ BOARDS = {
     # headphones are in (JACK_PROVEN there, the overlay's zyperos,jack-proven)
     'ss2551': dict(stock='Y3506_V05_20251215-2551', name='Y3506_V05_20251215 2551', file='rk3326-r35s-linux.dtb',
                    tree='y3506', mah=3188, init=51, mode='40000 640,60,2,60 480,20,4,14',
-                   card='rk817-sound-classd-amp', jack_low=False),
+                   card='rk817-sound-amplified', jack_low=False),
     'ss2601': dict(stock='R36S Soy Sauce Panel 5', name='Y3506_V05_20251215 2601', tree='y3506', mah=3156,
                    init=23, mode='40000 640,46,2,44 480,16,2,14', card='rk817-sound-amplified', jack_low=False,
                    jack_proof='its line low with nothing in it, high with a plug (a tester\'s logs, 2026-12-23)'),
