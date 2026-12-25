@@ -32,6 +32,7 @@
 #include "mp4c.h"
 #include "net.h"
 #include "notice.h"
+#include "ownfile.h"
 #include "pacing.h"
 #include "sgbmode.h"
 #include "border_pic.h"
@@ -1048,6 +1049,49 @@ void keep_refused_resume(const char *st)
 }
 
 
+/* The program that runs the games and the game's core, against the system's
+ * own copies of them (src/ownfile.h): asked once for a start, when no Diatom
+ * stays up or it died as it loaded the game, and never for one that goes
+ * well. A new Diatom puts everything right but this: a file the card lost
+ * dies the same way each time, and no game would start again on that card
+ * (the Board's 377).
+ *
+ * A damaged one is written again from the system's copy, once, and only then
+ * is the game worth starting again (FILES_REPAIRED). One the card will not
+ * keep or not give is FILES_DAMAGED, and the shelf says so. */
+typedef enum { FILES_FINE, FILES_REPAIRED, FILES_DAMAGED } files_state;
+
+static files_state own_files(const system_cfg *s)
+{
+	/* One repair that did not work is the answer until the next start */
+	static bool refused;
+	char core[CFG_STR + 32], said[256];
+	const char *of[2] = { "diatom", core };
+	files_state r = FILES_FINE;
+
+	snprintf(core, sizeof core, "cores/%s_libretro.so", s->core);
+	for (int i = 0; i < 2; i++) {
+		own_file f = ownfile_check(P_ROOT, ownfile_system(), of[i]);
+
+		ownfile_say(&f, of[i], said, sizeof said);
+		if (said[0]) fprintf(stderr, "launch: %s\n", said);
+		/* Not there at all is no damage: somebody took it away */
+		if (f.state == OWN_UNREADABLE && f.err != ENOENT) r = FILES_DAMAGED;
+		if (f.state != OWN_DIFFERS) continue;
+		if (!refused && ownfile_repair(P_ROOT, ownfile_system(), of[i], said, sizeof said)) {
+			fprintf(stderr, "launch: ZyperOS/%s written again from the system's copy, "
+			                "the damaged one kept as %s.damaged\n", of[i], of[i]);
+			if (r == FILES_FINE) r = FILES_REPAIRED;
+			continue;
+		}
+		fprintf(stderr, "launch: ZyperOS/%s left as it is: %s\n", of[i],
+		        refused ? "one was refused before" : said);
+		refused = true;
+		r = FILES_DAMAGED;
+	}
+	return r;
+}
+
 /* What a game's start hands Diatom of the player's, for the RUN that follows:
  * RUN's keys beyond the usual, the button map and the one option of the
  * game's own. The only place that says so: each start calls it, a second one
@@ -1241,9 +1285,13 @@ static void launch_on(app *a)
 	/* It died as it was played, with nobody asking it to stop; and there was
 	 * no Diatom to give it to */
 	bool by_itself = false, no_diatom = false;
-	/* Diatom said its core would not load (src/startfail.h): the shelf says
-	 * so, and it is not tried again in a Diatom that would fail the same way */
+	/* Diatom said its core would not load (src/startfail.h), or the card lost
+	 * a file of ZyperOS's own (own_files): the shelf says so, and it is not
+	 * tried again in a Diatom that would fail the same way */
 	bool core_said = false;
+	/* own_files was asked, and what it said */
+	bool looked = false;
+	files_state files = FILES_FINE;
 	char core_msg[320] = "";
 	/* A DS game's resume by its language (ds_resume_fresh): what it will
 	 * run in, whether it starts fresh, and its auto state as it was */
@@ -1620,9 +1668,17 @@ static void launch_on(app *a)
 	 * were missing, and nothing read its answers (Super Mario 64 with the
 	 * stick dead, 2026-12-23). */
 	for (tries = 0; tries < 2 && !resident; tries++) {
-		if (!(tries ? plat_resident_start() : game_resident())) {
+		bool up = tries ? plat_resident_start() : game_resident();
+
+		/* None that stays up: is the program itself still whole? */
+		if (!up && !looked && !plat_run_power_pressed() && !plat_terminating()) {
+			looked = true;
+			files = own_files(s);
+			up = files == FILES_REPAIRED && plat_resident_start();
+		}
+		if (!up) {
 			fprintf(stderr, "launch: %s not started: no emulator to run it\n", s->name);
-			no_diatom = true;
+			no_diatom = files != FILES_DAMAGED;
 			break;
 		}
 		/* The emulator is already up, holding its context and the home's
@@ -1881,14 +1937,29 @@ static void launch_on(app *a)
 			 * whose crash was said does, its last state to go on from. */
 			if (!resident) {
 				plat_start_error se;
+				bool load_error = plat_resident_start_error(&se);
+				bool core_load = load_error && !strcmp(se.code, "core_load");
 
-				/* A core that would not load: a new Diatom is the same one
-				 * with the same core, and the game would go straight back to
-				 * the shelf with nothing said (Davistoa's bsnes and MAME,
-				 * Discord, 2026-11-18). The reason is on the shelf instead. A
-				 * damaged zip is the same. */
-				if (plat_resident_start_error(&se) && startfail_message(&se, core_msg, sizeof core_msg)) {
-					if (!strcmp(se.code, "core_load"))
+				/* It died as it loaded the game, or its core would not
+				 * load: with a file the card lost, a new Diatom does the
+				 * same. One written again is worth one more try, whichever
+				 * this was. A damaged zip is the game's own file, not these. */
+				files = FILES_FINE;
+				if (start_failed && (died || core_load) && !looked) {
+					looked = true;
+					files = own_files(s);
+				}
+				if (files == FILES_REPAIRED) {
+					tries = 0;
+				} else if (files == FILES_DAMAGED) {
+					start_failed = false;
+				} else if (load_error && startfail_message(&se, core_msg, sizeof core_msg)) {
+					/* A core that would not load: a new Diatom is the same one
+					 * with the same core, and the game would go straight back to
+					 * the shelf with nothing said (Davistoa's bsnes and MAME,
+					 * Discord, 2026-11-18). The reason is on the shelf instead.
+					 * A damaged zip is the same. */
+					if (core_load)
 						fprintf(stderr, "launch: %s refused: its core would not load: %s (%s%s%s)\n",
 						        s->name, se.core, se.why, se.name[0] ? " " : "", se.name);
 					else
@@ -1905,6 +1976,11 @@ static void launch_on(app *a)
 		} else {
 			fprintf(stderr, "resident emulator did not take the game\n");
 		}
+	}
+	if (files == FILES_DAMAGED) {
+		fprintf(stderr, "launch: %s not started: ZyperOS's files on the card are damaged\n", s->name);
+		core_said = true;
+		snprintf(core_msg, sizeof core_msg, "%s", T(S_LAUNCH_CARD_DAMAGED));
 	}
 
 	/* The emulator died with the game or as it ended (EXIT reason=crash, a
