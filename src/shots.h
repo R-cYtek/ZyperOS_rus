@@ -86,7 +86,8 @@ extern int shot_shots_delete_now;
  * shot's CPU */
 extern bool shot_unread;
 /* --zip-said: the message for a zip Diatom cannot unpack (src/gamefile.h);
- * --zip-damaged, 2: for one that is damaged (src/startfail.h) */
+ * --zip-damaged, 2: for one that is damaged (src/startfail.h);
+ * --game-stopped, 3: for a game that ended by itself (src/launch_screen.c) */
 extern int shot_zip_said;
 extern int shot_gm_said;
 extern int shot_delete_now;

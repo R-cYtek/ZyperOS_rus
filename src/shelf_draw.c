@@ -596,8 +596,8 @@ static void game_page_facts(app *a, bool settled)
 	 * and its .cht files only for a game that has some on */
 	g_game_page.crashed = false;
 	g_game_page.cheats[0] = g_game_page.cheats_on[0] = '\0';
-	if (cheats_shelf_line(system, g->file, g_game_page.cheats_on, sizeof g_game_page.cheats_on,
-	                      &g_game_page.crashed) > 0) {
+	if (cheats_shelf_line(system, game_system_folder(system, g), g->file, g_game_page.cheats_on,
+	                      sizeof g_game_page.cheats_on, &g_game_page.crashed) > 0) {
 		if (g_game_page.crashed) {
 			snprintf(g_game_page.cheats, sizeof g_game_page.cheats, "%s · %s",
 			         g_game_page.cheats_on, T(S_CHEATS_SHELF_CRASHED));
@@ -2292,17 +2292,20 @@ void heatpop_draw(app *a, unsigned now)
 /* The bubble's two lines for the last start's restart (src/lastboot.h,
  * DESIGN.md 11.70): his "I had to restart!", then what stopped and its code,
  * and under them the key row, X and Report a Bug; he waits for a press. A
- * crash of ZyperOS itself has its own two lines. */
+ * crash of ZyperOS itself has its own two lines, and so has a restart that
+ * came over the reset line: RESET, or a dip of the power. */
 void lastboot_bubble(const lastboot *lb)
 {
 	char code[48];
 
 	lastboot_code(lb, code, sizeof code);
 	snprintf(g_heatpop.line1, sizeof g_heatpop.line1, "%s",
-	         T(lastboot_crashed(lb) ? S_LASTBOOT_ZYPER_CRASH : S_LASTBOOT_ZYPER));
+	         T(lastboot_crashed(lb) ? S_LASTBOOT_ZYPER_CRASH :
+	           lastboot_reset_line(lb) && !lb->wifi ? S_LASTBOOT_RESET_ZYPER : S_LASTBOOT_ZYPER));
 	snprintf(g_heatpop.line2, sizeof g_heatpop.line2,
-	         T(lastboot_crashed(lb) ? S_LASTBOOT_CRASH : lb->wifi ? S_LASTBOOT_WIFI
-	           : lastboot_froze(lb) ? S_LASTBOOT_FROZE : S_LASTBOOT_START), code);
+	         T(lastboot_crashed(lb) ? S_LASTBOOT_CRASH : lb->wifi ? S_LASTBOOT_WIFI :
+	           lastboot_reset_line(lb) ? S_LASTBOOT_RESET : lastboot_froze(lb) ? S_LASTBOOT_FROZE :
+	           S_LASTBOOT_START), code);
 	g_heatpop.key = g_heatpop.wait = true;
 }
 

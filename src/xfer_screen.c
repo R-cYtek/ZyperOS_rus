@@ -922,12 +922,15 @@ static bool xfer_wants_hotspot(void)
 	return wifi_status(NULL, 0, ip, sizeof ip) != WIFI_CONNECTED || !ip[0];
 }
 
+/* The system whose shelf shows this folder of Roms/, its own or another of
+ * its EmulationStation names (src/library.h) */
 static const system_cfg *xfer_sys_of(const char *folder)
 {
 	int i;
 
 	for (i = 0; g_xfer_sys_ok && i < g_xfer_sys.count; i++)
-		if (!strcmp(g_xfer_sys.systems[i].folder, folder)) return &g_xfer_sys.systems[i];
+		if (lib_shelf_has(g_xfer_sys.systems[i].home, g_xfer_sys.systems[i].folder, folder))
+			return &g_xfer_sys.systems[i];
 	return NULL;
 }
 
@@ -936,11 +939,7 @@ static const system_cfg *xfer_sys_of(const char *folder)
  * the card's folders are (vfat): "gba" is GBA's folder too. */
 static bool xfer_folder_known(const char *folder)
 {
-	int i;
-
-	for (i = 0; g_xfer_sys_ok && i < g_xfer_sys.count; i++)
-		if (!strcasecmp(g_xfer_sys.systems[i].folder, folder)) return true;
-	return false;
+	return xfer_sys_of(folder) != NULL;
 }
 
 /* A console's color for its folder, as hare_set_folder_color asks: its
@@ -1759,7 +1758,9 @@ static void es_imported(const char *folder, const es_import_list *l, void *ctx)
 		bool changed = false;
 		int at;
 
-		if (v->owner || is_mp4(sc) || strcmp(sc->folder, folder) || v->list.count <= 0) continue;
+		if (v->owner || is_mp4(sc) || !lib_shelf_has(sc->home, sc->folder, folder) ||
+		    v->list.count <= 0)
+			continue;
 		snprintf(file, sizeof file, "%s", v->list.items[v->cursor].file);
 		for (int i = 0; i < l->n; i++) {
 			int k = lib_find_entry(&v->list, NULL, 0, l->got[i].file);
@@ -1767,6 +1768,8 @@ static void es_imported(const char *folder, const es_import_list *l, void *ctx)
 
 			if (k < 0) continue;
 			e = &v->list.items[k];
+			/* its double in another of the shelf's folders has its own */
+			if (strcmp(game_folder(sc, e), folder)) continue;
 			if (l->got[i].title[0] && strcmp(e->title, l->got[i].title)) {
 				snprintf(e->title, sizeof e->title, "%s", l->got[i].title);
 				changed = true;

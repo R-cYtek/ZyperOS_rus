@@ -1052,9 +1052,9 @@ void keep_refused_resume(const char *st)
  * RUN's keys beyond the usual, the button map and the one option of the
  * game's own. The only place that says so: each start calls it, a second one
  * after an emulator that died too, since plat_resident_send uses them up.
- * `entry`: the shelf's name of the game; `paused`: held at its first frame;
+ * `g`: the game as its shelf has it, `romfile` its file; `paused`: held at its first frame;
  * `gba_use`: the BIOS a Game Boy Advance resume needs, "" for the player's. */
-static void game_hand_over(app *a, const system_cfg *s, const char *romfile, const char *entry,
+static void game_hand_over(app *a, const system_cfg *s, const char *romfile, const game_entry *g,
                            const char *save, const char *saves_dir, const char *gba_use,
                            bool paused, bool cheats_without)
 {
@@ -1126,8 +1126,9 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 		{
 			/* The game's part of the name as src/shotname.h has it,
 			 * which the Screenshots shelf reads back */
-			shot_game_part(entry, name, sizeof name);
-			snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR, s->folder, name);
+			shot_game_part(g->name, name, sizeof name);
+			snprintf(shots, sizeof shots, "%s/%s/%s/%s", P_CARD, SHOT_DIR,
+			         game_system_folder(s, g), name);
 			if (strlen(keys) + strlen(shots) + 8 <= sizeof keys)
 				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%sshots=%s",
 				         keys[0] ? "\t" : "", shots);
@@ -1154,7 +1155,7 @@ static void game_hand_over(app *a, const system_cfg *s, const char *romfile, con
 		         keys[0] ? "\t" : "", mb_word(mk_menu_button()));
 	/* The cheats that are on for this game, handed over as it loads
 	 * (src/cheats_screen.h): cheats= on RUN, none for most games */
-	cheats_game_begin(s, romfile, cheats_without, keys, sizeof keys);
+	cheats_game_begin(s, game_system_folder(s, g), romfile, cheats_without, keys, sizeof keys);
 	/* Its loading picture's file and times (src/loadstate.h): drawn
 	 * only if Diatom is still loading after hold-load and asks */
 	loadstate_start(a, keys, sizeof keys);
@@ -1279,7 +1280,8 @@ static void launch_on(app *a)
 	 * launch path the same way favorites are, and reading the cursor again
 	 * further down would be reading it at a different moment. */
 	const char *romfile = v->list.items[v->cursor].file;
-	fprintf(stderr, "launch: %s/%s on %s\n", s->folder, romfile, s->core);
+	fprintf(stderr, "launch: %s/%s on %s\n", game_system_folder(s, &v->list.items[v->cursor]), romfile,
+	        s->core);
 
 	/* A second card's game whose file, or a file its sheet names, is no
 	 * plain file there reached with no link (src/card2lib.h), before any
@@ -1638,7 +1640,7 @@ static void launch_on(app *a)
 		syncd_game_begin();
 		meshd_game_begin();
 		/* Beside the RUN they go with, so what is on now is what is sent */
-		game_hand_over(a, s, romfile, v->list.items[v->cursor].name, save, saves_dir, gba_use,
+		game_hand_over(a, s, romfile, &v->list.items[v->cursor], save, saves_dir, gba_use,
 		               want_menu || link_open, cheats_without);
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
