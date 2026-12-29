@@ -8,6 +8,7 @@
 #include "lyrrun.h"
 #include "mp4_screen.h"
 #include "mp4art.h"
+#include "mp4idx.h"
 #include "music_screen.h"
 #include "musicseq.h"
 #include "platform.h"
@@ -97,6 +98,8 @@ static int lyrics_begin(void)
 	 * covers' is (covers_begin), and its list of songs asked about stays
 	 * open for it */
 	if (music_lyrics_panel()) return 0;
+	/* Downloads may be the first use of the music index. */
+	mp4idx_open();
 	if (!music_lyrics_songs(&songs)) { music_lyrics_end(false); return 0; }
 	n = songs.n;
 	/* The list is the run's from here, begun or not */

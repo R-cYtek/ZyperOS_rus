@@ -37,15 +37,16 @@ let pc = null, sound = null, door = '', name = '', retry = 0, checking = false;
 
 document.title = F.t('watch.name');
 
-let state = '', gateShown = false;   /* connecting, live, full, ended, or gate (the PIN's boxes are up) */
+let state = '', gateShown = false;   /* connecting, live, full, ended, unsupported, or gate (the PIN's boxes are up) */
 
 function show(s) {
 	state = s;
 	F.dot(page, s === 'live' ? 'on' : s === 'connecting' ? 'wait' : s === 'full' ? 'warn' : 'off');
 	page.dataset.state = s;
-	$('state').textContent = s === 'live' ? (name || F.t('watch.name')) : s === 'gate' ? F.t('watch.name')
+	$('state').textContent = s === 'live' ? (name || F.t('watch.name')) : s === 'gate' || s === 'unsupported' ? F.t('watch.name')
 		: s === 'full' ? F.t('watch.state.full') : s === 'ended' ? F.t('watch.state.ended') : F.t('watch.state.connecting');
 	if (s === 'ended') F.fullPage(F.t('watch.state.ended'), F.t('watch.ended_line'));
+	else if (s === 'unsupported') F.fullPage(F.t('watch.name'), F.t('watch.old_browser'));
 	else F.clearPage();
 }
 
@@ -128,6 +129,14 @@ async function connect() {
 		};
 		await pc.setLocalDescription(await pc.createOffer());
 		res = await fetch('offer?' + door, { method: 'POST', body: needed(pc.localDescription.sdp), cache: 'no-store' });
+		if (res.status === 400 && await res.text() === 'offer') {
+			checking = false;
+			door = '';
+			hangUp();
+			gateDown();
+			show('unsupported');
+			return;
+		}
 	} catch (e) {
 		/* The handheld did not answer: off, asleep, or on another network now */
 		if (checking) { checking = false; F.gate.unreachable(); return; }
@@ -199,7 +208,7 @@ document.addEventListener('visibilitychange', () => {
 
 FR.noZoom(() => false);
 if (!window.RTCPeerConnection) {
-	F.fullPage(F.t('watch.name'), F.t('watch.old_browser'));
+	show('unsupported');
 } else {
 	door = location.hash.length > 1 ? 'k=' + encodeURIComponent(location.hash.slice(1)) : '';
 	show('connecting');

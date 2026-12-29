@@ -44,6 +44,18 @@ int main(void)
 		CHECK(!strcmp(q.plays[1].song, "Music/B/two words.mp3") && q.plays[0].count == 2 && q.plays[2].last == 250,
 		      "a line came back changed");
 	mp_free(&q);
+	/* A miss from before Get Lyrics knew which names it sent must not
+	 * suppress a corrected request. A new miss survives a reload. */
+	CHECK(mp_load_misses(file, &q) && !q.n, "old path-only misses still count");
+	CHECK(mp_miss(&q, "Music/A/one.mp3", 400, 18446744073709551614ULL) && mp_save(file, &q), "saving a miss");
+	mp_free(&q);
+	CHECK(mp_load_misses(file, &q) && q.n == 1 && q.plays[0].query == 18446744073709551614ULL &&
+	      q.plays[0].last == 400 && !strcmp(q.plays[0].song, "Music/A/one.mp3"), "a miss lost its request");
+	CHECK(mp_miss(&q, "Music/A/one.mp3", 500, 123) && q.n == 1 && q.plays[0].query == 123 &&
+	      q.plays[0].last == 500, "the same path kept an earlier miss");
+	mp_free(&q);
+	CHECK(mp_load(file, &q) && !q.n, "a lyrics miss counted as a play");
+	mp_free(&q);
 	/* Cut short: its whole lines stand, the cut one does not */
 	f = fopen(file, "wb");
 	if (f) { fputs("ZyperOS music plays 1\nplay\t3\t50\tMusic/A/one.mp3\nplay\t1\t60\tMusic/B/tw", f); fclose(f); }

@@ -143,6 +143,9 @@ $(BUILD)/home-check: tools/home-check.c $(CHECK_OBJS) FORCE
 $(BUILD)/games-check: tools/games-check.c $(CHECK_OBJS) FORCE
 	$(CC) $(CFLAGS) -o $@ tools/games-check.c $(CHECK_OBJS) $(LDLIBS)
 
+$(BUILD)/widerow-check: tools/widerow-check.c $(CHECK_OBJS) FORCE
+	$(CC) $(CFLAGS) -o $@ tools/widerow-check.c $(CHECK_OBJS) $(LDLIBS)
+
 $(BUILD)/shaderpic-check: tools/shaderpic-check.c $(CHECK_OBJS) FORCE
 	$(CC) $(CFLAGS) -o $@ tools/shaderpic-check.c $(CHECK_OBJS) $(LDLIBS)
 

@@ -2573,7 +2573,8 @@ static void shot_compose_once(app *a)
 		 * share of its span, which is the panel's to measure */
 		if (shot_about != 2 && shot_about < ABOUT_WALKED && shot_about_scroll >= 0)
 			g_menu_scroll_frac = shot_about_scroll;
-		about_draw(a, &v, shot_about);
+		v.tabs = about_tabs(shot_about);
+		about_draw(a, &v);
 		g_menu_scroll_frac = -1;
 		return;
 	}
@@ -3871,14 +3872,14 @@ static void shot_flip_theme(app *a)
 	g_loads_held = true;
 	shot_compose(a);
 	g_loads_held = false;
-	/* The games in view: the cursor's and CF_HALF_WINDOW either side,
+	/* The games in view: the cursor's and the row's seats either side,
 	 * wrapping as prime_around does. Every one was read before the turn, by
 	 * prime_window at the start and the frame drawn then, so an empty one is
 	 * one the turn emptied. */
 	if (a->screen != SCREEN_GAMES || shot_np >= 0 || v->list.count <= 0 ||
 	    is_mp4(&a->sys.systems[a->sys_cursor]))
 		return;
-	for (k = -CF_HALF_WINDOW; k <= CF_HALF_WINDOW; k++) {
+	for (k = -games_half(v->video); k <= games_half(v->video); k++) {
 		n = v->list.count;
 		i = n >= 2 ? ((v->cursor + k) % n + n) % n : 0;
 		if (!v->tex[i]) {

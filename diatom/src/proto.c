@@ -662,6 +662,10 @@ diatom_msg_kind diatom_proto_poll(diatom_msg *out, int timeout_ms, bool running)
 		 * code=rec_failed with an empty msg=. Nothing while one runs, and an
 		 * end=1 before RESUME takes it back. An old Diatom ignores it and
 		 * answers nothing, so READY says begins=1 where it is known. */
+		/* PAUSED recms= (later): how long the recording of the game that
+		 * rests with it has run, without its pauses, for the launcher to
+		 * show. Additive: an old launcher ignores it; an old Diatom sends
+		 * none, and the launcher says On. */
 		/* RUN recwhole= (later, with a recording of the whole screen, which
 		 * is the launcher's): a hold in a game that rec= does not make says
 		 * HOTKEY key=recwhole and takes no screenshot, and so does every

@@ -8,7 +8,7 @@
 
 #include "sdp.h"
 
-#define PTS 48   /* numbers a part can give H.264; Chrome gives it 6 to 10 */
+#define PTS 128   /* all RTP payload numbers, 0 to 127 (number below) */
 
 static bool starts(const char *l, size_t n, const char *with)
 {
@@ -39,8 +39,10 @@ static int number(const char *l, size_t n, size_t at, char end)
 
 bool sdp_read(const char *offer, size_t n, sdp_offer *o)
 {
-	int h264[PTS], nh = 0, cur = -1, videos = 0, sounds = 0;
-	bool skip = false;
+	int cur = -1, videos = 0, sounds = 0;
+	/* Firefox gives fmtp before rtpmap. Match both by payload number in
+	 * the one video part, whichever line comes first. */
+	bool h264[PTS] = {0}, format[PTS] = {0};
 
 	memset(o, 0, sizeof *o);
 	if (!n || n > SDP_OFFER_MAX) return false;
@@ -63,9 +65,9 @@ bool sdp_read(const char *offer, size_t n, sdp_offer *o)
 			cur = o->n++;
 			o->part[cur].video = v;
 			o->part[cur].pt = -1;
-			nh = 0;
-			if (v) videos++; else sounds++;
-			skip = false;
+			if (v) {
+				if (++videos > 1) return false;
+			} else sounds++;
 			continue;
 		}
 		if (starts(l, len, "a=fingerprint:sha-256 ")) {
@@ -79,7 +81,7 @@ bool sdp_read(const char *offer, size_t n, sdp_offer *o)
 			}
 			continue;
 		}
-		if (cur < 0 || skip) continue;
+		if (cur < 0) continue;
 		if (starts(l, len, "a=mid:")) {
 			const size_t ml = len - 6;
 
@@ -87,18 +89,22 @@ bool sdp_read(const char *offer, size_t n, sdp_offer *o)
 			for (size_t i = 0; i < ml; i++)
 				if (!isalnum((unsigned char)l[6 + i])) return false;
 			memcpy(o->part[cur].mid, l + 6, ml);
-		} else if (starts(l, len, "a=rtpmap:")) {
+		} else if (o->part[cur].pt < 0 && starts(l, len, "a=rtpmap:")) {
 			const int pt = number(l, len, 9, ' ');
 
 			if (pt < 0) continue;
-			if (o->part[cur].video && has(l, len, " H264/90000") && nh < PTS) h264[nh++] = pt;
-			if (!o->part[cur].video && has(l, len, " opus/48000/2") && o->part[cur].pt < 0) o->part[cur].pt = pt;
+			if (!o->part[cur].video) {
+				if (has(l, len, " opus/48000/2")) o->part[cur].pt = pt;
+			} else if (has(l, len, " H264/90000")) {
+				h264[pt] = true;
+				if (format[pt]) o->part[cur].pt = pt;
+			}
 		} else if (starts(l, len, "a=fmtp:") && o->part[cur].video && o->part[cur].pt < 0) {
 			const int pt = number(l, len, 7, ' ');
 
 			if (pt < 0 || !has(l, len, "packetization-mode=1") || !has(l, len, "profile-level-id=42e01f")) continue;
-			for (int i = 0; i < nh; i++)
-				if (h264[i] == pt) o->part[cur].pt = pt;
+			format[pt] = true;
+			if (h264[pt]) o->part[cur].pt = pt;
 		}
 	}
 	if (videos != 1 || sounds > 1 || !o->fp[0]) return false;

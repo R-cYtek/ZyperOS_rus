@@ -22,7 +22,7 @@
  * found no words for, each with when it was asked last (src/music_screen.c) */
 #define MP_LYR_ASKED ".media/lyrics-asked.tsv"
 
-typedef struct { char *song; int count; long long last; } mp_play;
+typedef struct { char *song; int count; long long last; unsigned long long query; } mp_play;
 /* `part`: the file is there and was not read whole (the card would not give
  * it, or there was no memory). Begin one with { 0 }. */
 typedef struct { mp_play *plays; int n, cap; bool part; } mp_plays;
@@ -30,6 +30,8 @@ typedef struct { mp_play *plays; int n, cap; bool part; } mp_plays;
 /* Read `file`; false leaves `out` with no plays. A file that is there and
  * could not be read whole sets `part`, with what was read. */
 bool mp_load(const char *file, mp_plays *out);
+/* Only misses with a known lookup. Older rows were recorded by path alone. */
+bool mp_load_misses(const char *file, mp_plays *out);
 /* Written whole or not at all. False too for a record with `part` set: the
  * file has more than the record, and stays as it is. */
 bool mp_save(const char *file, const mp_plays *p);
@@ -37,6 +39,9 @@ void mp_free(mp_plays *p);
 
 /* `song` was started at `now` (seconds): once more, and last then */
 bool mp_bump(mp_plays *p, const char *song, long long now);
+
+/* Record a lyrics miss for this request only. Old play rows have no query. */
+bool mp_miss(mp_plays *p, const char *song, long long now, unsigned long long query);
 
 /* The songs last started, newest first, into `out` (at most `max`): places
  * in p->plays. Returns how many. */

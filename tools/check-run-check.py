@@ -1607,11 +1607,15 @@ def i18n_parts():
     names = list(s.shot_list())
     english = len(s.DEVICES)
     runs = english * len(s.i18n.CODES + [s.i18n.PSEUDO])
-    for n in (1, 2, 3, 4, 6, 8, 18):
+    for n in (1, 2, 3, 4, 6, 8, 16, 18):
         parts = [s.part_of(names, i, n, runs, english) for i in range(1, n + 1)]
         check(sorted(x for own, _ in parts for x in own) == sorted(names), f'i18n, {n} parts: every shot in one part, once')
         check(all(set(own) <= set(en) for own, en in parts), f'i18n, {n} parts: each with its shots\' English')
         check(parts[0][1] == names, f'i18n, {n} parts: the first with every shot in English')
+        # room_check holds a ROOM_WHOLE picture to the foot band of another
+        # shot, which it reads from the same run
+        lone = [i for i, (_, en) in enumerate(parts, 1) if s.ROOM_WHOLE & set(en) and s.ROOM_WHOLE_FOOT not in en]
+        check(not lone, f'i18n, {n} parts: a part with a screen of ROOM_WHOLE has {s.ROOM_WHOLE_FOOT} too ({lone})')
         launches = [len(own) * (runs - english) + len(en) * english for own, en in parts]
         # The first part cannot be without its English, however many parts
         check(max(launches[1:] or launches) - min(launches) <= 2 * runs and

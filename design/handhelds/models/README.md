@@ -105,9 +105,10 @@ quarter-size thumbnail for its card in Made for yours (`<id>-thumb.png`) and the
 section's picture (`<id>-music.png`, the poster's pose with its own Now Playing,
 in the Cassette look, on the screen), all written by its `tools/build-<id>-model.py`.
 
-ZyperOS Installer shows the same handhelds, with the same files: its Handheld
-step's cards show each poster, the chosen card and the side after it the
-`.glb` through `site/pixel2.js`. `installer/tools/design-files.py` copies
+ZyperOS Installer shows the same handhelds: its Handheld step's cards show each
+poster, the chosen card and the side after it the `.glb` through
+`site/pixel2.js`, as `installer/tools/pack-models.py` packed it into
+`design/handhelds/packed`. `installer/tools/design-files.py` copies
 them, `site/pixel2.js` and `site/devices.json` into `installer/ui/3d` before
 every build of the installer; nothing there is kept in git.
 

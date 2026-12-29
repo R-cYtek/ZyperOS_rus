@@ -25,7 +25,10 @@ export function pickHandheld(f, kind) {
 }
 // A board only for a handheld that has boards, and only one of the Installer's names
 // How a bug's version got onto the card: the Installer's three ways, or System Update
-export const INSTALLS = [tk("Installer: Erase and install"), tk("Installer: Update card"), tk("Installer: Update over Flash Drive"), tk("System Update on the handheld")];
+// (stored as these say it; INSTALL_WORDS has the Installer's words now, which are shown)
+export const INSTALLS = ["Installer: Erase and install", "Installer: Update card", "Installer: Update over Flash Drive", "System Update on the handheld"];
+export const INSTALL_WORDS = { "Installer: Erase and install": tk("Installer: Install ZyperOS"), "Installer: Update card": tk("Installer: Update ZyperOS"),
+  "Installer: Update over Flash Drive": tk("Installer: Update over Flash Drive"), "System Update on the handheld": tk("System Update on the handheld") };
 // A test build's version as a handheld names it (1.1.2-r36sfeat.1), and the
 // Last Restart code ("K1W · 0.6 s"): checked, so a link cannot put anything else on a request
 export const TEST_VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}(-[0-9a-z]{1,16}(\.[0-9a-z]{1,8}){0,3})?$/i;

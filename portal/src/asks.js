@@ -16,7 +16,7 @@ export const NEEDS = {
   logs: { ask: tk("your logs"), label: tk("Your logs"), how: tk("The Logs part of this page says how to get them.") },
   board: { ask: tk("your board"), label: tk("Your board"), how: tk("Printed on the board under the back cover, as ZyperOS Installer's Board step lists it. A picture of it helps too.") },
   version: { ask: tk("your ZyperOS version"), label: tk("Your ZyperOS version"), how: tk("MENU > System > About ZyperOS shows it. 1.1.2: MENU > About ZyperOS.") },
-  install: { ask: tk("how you installed it"), label: tk("How you installed it"), how: tk("ZyperOS Installer's Erase and install, its Update card, its Update over Flash Drive, or System Update on the handheld.") },
+  install: { ask: tk("how you installed it"), label: tk("How you installed it"), how: tk("ZyperOS Installer's Install ZyperOS, its Update ZyperOS, its Update over Flash Drive, or System Update on the handheld.") },
   restart: { ask: tk("the Last Restart code"), label: tk("The Last Restart code"), how: tk("MENU > System > About ZyperOS > Last Restart, for example K1W · 0.6 s. 1.1.2: MENU > About ZyperOS.") },
   game: { ask: tk("the game or port"), label: tk("The game or port"), how: tk("Its system, and its file name with the file type, for example .gba or .zip.") },
   card: { ask: tk("your card"), label: tk("Your card"), how: tk("Its brand and size, and if other cards do the same.") },

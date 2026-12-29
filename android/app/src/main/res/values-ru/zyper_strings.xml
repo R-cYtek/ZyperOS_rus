@@ -61,9 +61,11 @@
 
     <!-- What to do -->
     <string name="zy_action_title">Что вы хотите сделать?</string>
+    <string name="zy_update_zyperos">Обновить ZyperOS</string>
     <string name="zy_update_card">Обновить карту</string>
     <string name="zy_update_what">Записывает новую систему. Игры, музыка и сохранения остаются.</string>
     <string name="zy_update_none">На этой карте нет ZyperOS для обновления.</string>
+    <string name="zy_install_zyperos">Установить ZyperOS</string>
     <string name="zy_erase_install">Стереть и установить</string>
     <string name="zy_erase_what">Стирает всё на карте, затем устанавливает на неё ZyperOS.</string>
     <string name="zy_action_add_note">Добавление PICO-8 или PortMaster на карту с ZyperOS и обновление через Flash Drive есть в ZyperOS Installer на компьютере. Они записывают раздел игр карты, чего это приложение не может.</string>

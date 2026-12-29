@@ -10,6 +10,13 @@
 #include "linebreak.h" /* LB_LINE: a line of a balanced break */
 #include "i18n.h"      /* lang: the faces follow the language */
 
+#ifdef ZYPEROS_DESK
+/* How many texts the font measured or rendered since the start, tools/desk's
+ * `state` "text_work": a screen that stands still asks for none, or it makes
+ * its words again in every frame (tools/about-frames-check.py) */
+unsigned ui_text_work(void);
+#endif
+
 /* The look: the theme's ground, one accent per system, and nothing on screen
  * that is not either a card, the name of what is under the cursor, or a rail
  * saying where you are in the list.

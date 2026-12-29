@@ -65,11 +65,13 @@
 
     <!-- What to do -->
     <string name="zy_action_title">O que você quer fazer?</string>
+    <string name="zy_update_zyperos">Atualizar o ZyperOS</string>
     <string name="zy_update_card">Atualizar cartão</string>
     <string name="zy_update_what">Grava o sistema novo. Mantém os jogos, a música e os saves.</string>
     <string name="zy_update_none">Este cartão não tem ZyperOS para atualizar.</string>
     <string name="zy_fix_dark">Corrigir uma tela preta</string>
     <string name="zy_fix_dark_what">Para um R36S que não mostra nada desde a atualização. Seus jogos e saves continuam.</string>
+    <string name="zy_install_zyperos">Instalar o ZyperOS</string>
     <string name="zy_erase_install">Apagar e instalar</string>
     <string name="zy_erase_what">Apaga tudo no cartão e depois coloca o ZyperOS nele.</string>
     <string name="zy_action_add_note">Adicionar PICO-8 ou PortMaster a um cartão que já tem ZyperOS, e Atualizar pelo Flash Drive, ficam no ZyperOS Installer em um computador. Eles gravam a partição de jogos do cartão, o que este app não pode fazer.</string>

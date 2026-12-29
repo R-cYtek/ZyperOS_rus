@@ -55,6 +55,10 @@ if not (os.path.exists(BIN) and os.path.exists(STUB) and os.path.exists(FAKE)):
 RATE_ROWS = "--rate" in sys.argv[1:]      # make check-recrate
 ONLY = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "-k" else ""
 TMP = scratch.folder("diatom-rec-")
+# Who shares the screen, for the desktop build (DIATOM_SHARE_STATE): the file
+# in /tmp is one for the whole computer, and a launcher of another check takes
+# it away as a share of its own ends
+STATE = f"{TMP}/share.state"
 
 FPS = 59.7275
 RATE = 32040.0
@@ -93,7 +97,7 @@ def run(tag, script, frames, rec=FAKE, keys="", env=None, fake="", resume=0.0, u
         if os.path.exists(old): os.remove(old)
     e = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software", SDL_AUDIODRIVER="dummy",
              DIATOM_INPUT_SCRIPT=script, STUBCORE_INPUT_LOG=inp, STUBCORE_SHOWN_LOG=f"{inp}.at",
-             DIATOM_HOLD_LOG="1", FAKE_REC=fake,
+             DIATOM_HOLD_LOG="1", FAKE_REC=fake, DIATOM_SHARE_STATE=STATE,
              # the buffer the port gives back is written over: a recording's
              # picture or a shot made of it is not the game's (test/frameswap.py)
              DIATOM_TEST_SWAP="1")
@@ -285,59 +289,42 @@ if r:
           not r.shots and not r.recs, r.got)
 
 # One at a time: the screen is shared, by a program called what the sender is
-# (port/sharesign.h). Its file is the system's own, so only where /tmp is the
-# test's alone.
-if sys.platform == "linux":
-    STATE = "/tmp/zyperos-share.state"
-    if not os.path.exists(f"{TMP}/zystream"): os.symlink(sys.executable, f"{TMP}/zystream")
-    def sender():
-        """One that lives longer than any run here, and its file"""
-        p = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(3600)"])
-        with open(STATE, "w") as f: f.write(f"pid {p.pid}\nviewers 1\n")
-        return p
-    def asked(p, within):
-        """It is asked to end, in that many seconds: not that it ended by itself"""
-        try: return p.wait(within) == -signal.SIGTERM
-        except subprocess.TimeoutExpired: return False
-    ours = lambda p: p.poll() is not None or os.path.exists(STATE) and open(STATE).read().startswith(f"pid {p.pid}\n")
-    def shared(p, *a, **k):
-        """run() with p's file there the whole time: the file is one for the
-        whole computer, and a launcher of another check takes it away as a
-        share of its own ends. Then the run says nothing, and is done again"""
-        for _ in range(5):
-            r = run(*a, **k)
-            if not r or ours(p): return r
-            print("  (another program took the share's file away: again)")
-            with open(STATE, "w") as f: f.write(f"pid {p.pid}\nviewers 1\n")
-            shutil.rmtree(f"{TMP}/{a[0]}", ignore_errors=True)      # what the run before recorded
-        return r
+# (port/sharesign.h), and its file is this test's own
+os.symlink(sys.executable, f"{TMP}/zystream")
+def sender():
+    """One that lives longer than any run here, and its file"""
+    p = subprocess.Popen([f"{TMP}/zystream", "-c", "import time; time.sleep(3600)"])
+    with open(STATE, "w") as f: f.write(f"pid {p.pid}\nviewers 1\n")
+    return p
+def asked(p, within):
+    """It is asked to end, in that many seconds: not that it ended by itself"""
+    try: return p.wait(within) == -signal.SIGTERM
+    except subprocess.TimeoutExpired: return False
+share = sender()
+r = run("the screen shared, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, until=said("SHOT\t"))
+if r: check("a screenshot: a shared screen is no recording", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and len(r.shots) == 1, r.got)
+r = run("the screen shared and recorded, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, keys="\trecwhole=2")
+if r: check("the recording's end, and no screenshot", lines(r, "HOTKEY") == ["HOTKEY\tkey=recstop"] and not r.shots, r.got)
+# The second hold has 8 s from the first, so the test clock here too
+r = run("the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60, env=PRESSED)
+if r:
+    check("the first hold says so and records nothing, the second ends the share and records",
+          lines(r, "HOTKEY") == ["HOTKEY\tkey=recshared", "HOTKEY\tkey=rec"] and len(r.recs) == 1 and not r.shots, r.got)
+    check("the sender was asked to end", asked(share, 5), share.poll())
+if share.poll() is None: share.kill(); share.wait()
+# The pill of a share: one the display refuses ends it, after five seconds with no two looks more than one apart,
+# and one it takes does not. 480 frames are eight on the test clock
+for refused in (False, True):
     share = sender()
-    r = shared(share, "the screen shared, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, until=said("SHOT\t"))
-    if r: check("a screenshot: a shared screen is no recording", lines(r, "HOTKEY") == ["HOTKEY\tkey=shot"] and len(r.shots) == 1, r.got)
-    r = shared(share, "the screen shared and recorded, a press", f"40:{M};43:{ML};46:{M};49:;", 90, env=PRESSED, keys="\trecwhole=2")
-    if r: check("the recording's end, and no screenshot", lines(r, "HOTKEY") == ["HOTKEY\tkey=recstop"] and not r.shots, r.got)
-    # The second hold has 8 s from the first, so the test clock here too
-    r = shared(share, "the screen shared", f"40:{M};43:{ML};{43+HELD}:;200:{M};203:{ML};{203+HELD}:;", 203 + HELD + 60, env=PRESSED)
+    r = run(f"the screen shared, and the display {'refuses' if refused else 'takes'} the pill", "", 480,
+            env=dict(PRESSED, DIATOM_PILL_REFUSED="1") if refused else PRESSED)
     if r:
-        check("the first hold says so and records nothing, the second ends the share and records",
-              lines(r, "HOTKEY") == ["HOTKEY\tkey=recshared", "HOTKEY\tkey=rec"] and len(r.recs) == 1 and not r.shots, r.got)
-        check("the sender was asked to end", asked(share, 5), share.poll())
-    if share.poll() is None: share.kill(); share.wait()
-    # The pill of a share: one the display refuses ends it, after five seconds with no two looks more than one apart,
-    # and one it takes does not. 480 frames are eight on the test clock
-    for refused in (False, True):
-        share = sender()
-        r = shared(share, f"the screen shared, and the display {'refuses' if refused else 'takes'} the pill", "", 480,
-                env=dict(PRESSED, DIATOM_PILL_REFUSED="1") if refused else PRESSED)
-        if r:
-            check("the share ends, and the log says why" if refused else "the share goes on",
-                  (asked(share, 5) if refused else not asked(share, 1) and share.poll() is None) and
-                  ("takes no sign" in r.log) == refused, (share.poll(), r.log[-400:]))
-        if share.poll() is None: share.kill()
-        share.wait()
-    os.unlink(STATE)
-else:
-    print("the screen shared: SKIPPED, its file is this computer's own")
+        check("the share ends, and the log says why" if refused else "the share goes on",
+              (asked(share, 5) if refused else not asked(share, 1) and share.poll() is None) and
+              ("takes no sign" in r.log) == refused, (share.poll(), r.log[-400:]))
+    if share.poll() is None: share.kill()
+    share.wait()
+os.unlink(STATE)
 
 r = run("no rec= at all, and the whole screen can be", f"40:{M};43:{ML};46:{M};49:;80:{M};83:{ML};{83+HELD}:;", 160, env=PRESSED,
         rec="", keys="\trecwhole=1", until=said("SHOT\t"))
@@ -493,7 +480,9 @@ if r: check("SETREC end=1 with none is answered", lines(r, "REC") == ["REC\tend=
 MS = "menu+select"
 r = run("the sheet over the game", f"40:{M};43:{ML};{43+HELD}:;150:{M};153:{MS};156:;", 260, keys="\tmenuquick=1", resume=2.0)
 if r:
-    check("it pauses for the sheet", lines(r, "PAUSED") == ["PAUSED\tfor=quick"], r.got)
+    said_ms = [re.fullmatch(r"PAUSED\tfor=quick\trecms=(\d+)", l) for l in lines(r, "PAUSED")]
+    check("it pauses for the sheet, and says how long the recording has run",
+          len(said_ms) == 1 and said_ms[0] and 500 < int(said_ms[0][1]) < 3000, r.got)
     if r.recs:
         g = whole(r)
         check("one recording, and the sheet's two seconds are not in it", len(r.recs) == 1 and g["end"] < 5.5 * RATE,

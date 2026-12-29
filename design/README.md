@@ -23,6 +23,7 @@ under another name from `export/`, which `make design` writes.
 | `systems/original/` | the system and folder art: sources, animations, the PortMaster art in `utility/` | by hand, as cells in `pixel/` (its README says the format); built by `tools/systemart-pixel.py`. The three Game Boys are packed by `tools/systemart-original-pack.py` |
 | `systems/system-icons/` | the launcher's atlases and stills | `tools/systemart.py` (`make system-art`) |
 | `handhelds/models/` | each handheld's 3D model, poster, thumbnail and music screen | `tools/build-*-model.py` (Blender) and the launcher's own shots |
+| `handhelds/packed/` | the models ZyperOS Installer shows, about 30% smaller, with each one's sum and its source's | `installer/tools/pack-models.py` (gltfpack), from `handhelds/models/` |
 | `illustrations/` | Zyper from the side, Zyper saying thank you (the picture on Stripe's payment page), the loading loop, the boot and first start, the tutorial's Home previews, the PICO-8 art, Singles' cover | `tools/genzyperside.py`, `genzyperthanks.py`, `genloading.py`, `genboot.py`, `genfirststart.py`, `genbootslow.py`, `genclosed.py`, `genpico8-art.py`, `gensingles.py`; the previews by `make tour-previews` |
 | `platforms/` | the logos of the systems ZyperOS Installer runs on, one color, on the download page | from Simple Icons (CC0 1.0); `windows.svg` by hand |
 | `mock/` | the browser kit design labs are built on | `tokens.js` by `tools/designdef.py`; the rest by hand |

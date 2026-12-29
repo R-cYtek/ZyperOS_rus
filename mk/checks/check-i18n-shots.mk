@@ -19,4 +19,6 @@ CHECKS += check-i18n-shots
 #| English shot as a handheld another's image carries (the R36S Plus, 1056 x 1056; the Brick Pro,
 #| 1184 x 888) against the same shot as that one (the R36S; the Brick), the plain band at the top
 #| and at the foot growing by at most
-#| half the added height and 16 units, where the 4:3 shot has something near that edge
+#| half the added height and 16 units, where the 4:3 shot has something near that edge (Album's
+#| viewer is held to the middle by the foot band of `album-viewer-bars-off`, whose English any part
+#| that has such a screen shoots too)

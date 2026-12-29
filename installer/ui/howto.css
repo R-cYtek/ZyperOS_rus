@@ -105,5 +105,9 @@
 #mig-list .bf-row .gt-title,#mig-list .bf-row .bf-note{flex:none}
 #mig-list .bf-row .gt-count{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:759px){#mig-list .bf-row:has(.bf-note:not(:empty)) .gt-count{display:none}}
+/* (a small window has no room for how many are missing beside the row's name and its button, which left it no name: its
+   ⚠, the box above and the file's own row say it) */
+#mig-list [data-duo-row="bios"] .gt-title{flex:none}
+@media (max-width:759px){#mig-list [data-duo-row="bios"] .bf-lost{display:none}}
 /* Review's buttons stay in sight where the window is lower than it is */
 .imp-rev .sa-acts{position:sticky;bottom:-18px;z-index:2;margin:0 -22px -18px;padding:12px 22px 18px;background:inherit}

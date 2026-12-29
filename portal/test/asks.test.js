@@ -28,6 +28,8 @@ describe("the bug form", () => {
     const form = await text(call("/board/new?kind=bug"));
     expect(form).toContain('name="installed"');
     for (const o of ["Installer: Erase and install", "Installer: Update card", "Installer: Update over Flash Drive", "System Update on the handheld"]) expect(form).toContain(o);
+    // The first two are kept as they always were, and shown by the Installer's buttons
+    for (const o of ["Install ZyperOS", "Update ZyperOS"]) expect(form).toContain(`>Installer: ${o}</option>`);
     const [c] = await signedIn("sami");
     const r = await call("/board/new", { method: "POST", cookie: c, form: { kind: "bug", title: "Sound stops after sleep", handheld: "R36S", found_on: "1.1.1", installed: "System Update on the handheld", confirm: "new" } });
     const id = Number(r.headers.get("location").match(/\/board\/(\d+)/)[1]);
@@ -44,7 +46,7 @@ describe("the bug form", () => {
     const [c] = await signedIn("sami");
     const back = await text(call("/board/new", { method: "POST", cookie: c, form: { kind: "bug", title: "Sound stops", handheld: "R36S", board: "R36S-V21", installed: "Installer: Update card" } }));
     expect(back).toMatch(/<option selected>R36S-V21<\/option>/);
-    expect(back).toMatch(/<option selected>Installer: Update card<\/option>/);
+    expect(back).toMatch(/<option value="Installer: Update card" selected>Installer: Update ZyperOS<\/option>/);
   });
   it("says what helps for a game, a restart, a card and Wi-Fi", async () => {
     const form = await text(call("/board/new?kind=bug"));

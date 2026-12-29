@@ -35,7 +35,8 @@ bool home_stills_only;
  * graphics' own renderer after it: decoded once */
 bool home_stills_keep;
 /* ...and of them no more than that picture shows (home_stills_first): each
- * pass asks for eight, so three passes made 24 for a row that shows seven */
+ * pass asks for eight, so three passes made 24 for a row that shows seven
+ * on a 4:3 canvas */
 static int stills_most = HOME_STILLS;
 static struct { int asset; SDL_Surface *s, *shade; } kept[HOME_STILLS];
 static TTF_Font *page_fonts[PAGE_FONTS];
@@ -133,6 +134,8 @@ const char *home_label(const char *key, const char *canonical)
     return key && key[0] ? key : T(S_HOME_SYSTEM);
 }
 
+static int home_row_half(void);
+
 float home_position(const home *h, uint32_t now)
 { return h->from + (h->target-h->from)*ds_out((float)(now-h->moved)/DS_MS_MOVE); }
 bool home_moving(const home *h, uint32_t now)
@@ -144,7 +147,7 @@ void home_reset(home *h, int cursor, int count, uint32_t now)
     h->input_at = now; h->skip = 0; h->rested = false;
     h->grid_cols = 0;              /* the grid placed again on its next frame */
     h->grid_ax = -1;
-    row_reset(&h->motion,cursor,count,now);
+    row_reset(&h->motion,cursor,count,home_row_half(),now);
 }
 void home_select(home *h, int cursor, int count, int direction, uint32_t now)
 {
@@ -1154,6 +1157,17 @@ static inline SDL_FRect home_focus(void)
 #define HOME_ROW_Y       ((int)(FOCUS.y+FOCUS.h)+HOME_ROW_UNDER)          /* 600 */
 #define HOME_GALLERY_Y   (HOME_PIECE_TOP+HOME_GALLERY_DOWN+HOME_GALLERY_STILL/2) /* 312 */
 
+/* The row's sprites either side of the focused one (canvas_row_half): three
+ * on a 4:3 canvas, five on the Smart Pro's 1624. The gallery has the same
+ * seats and draws those its canvas has room for: one either side on 4:3, two
+ * on 16:9, where they reach the edges. */
+#define HOME_ROW_SIDE 112         /* a neighbour's side in the row */
+static int home_row_half(void)
+{
+    int n=canvas_row_half(HOME_ROW_PITCH,HOME_ROW_PITCH,HOME_ROW_SIDE,ROW_HALF);
+    return n<ROW_HALF_MAX?n:ROW_HALF_MAX;
+}
+
 /* The row's sprites as home_draw draws them, in its order: the others, then
  * the cursor's over them */
 typedef struct { int item; SDL_FRect dst; bool active; float alpha; } row_draw;
@@ -1166,9 +1180,9 @@ static int row_draws(const home *h,bool gallery,int count,int cursor,uint32_t no
         int i=slots[k].item;
         if((i==cursor)!=(pass==1) || i<0 || i>=count) continue;
         float d=slots[k].offset;
-        if(fabsf(d)>4.5f) continue;
+        if(fabsf(d)>row_edge(&h->motion)) continue;
         float focus=fmaxf(0,1-fabsf(d));
-        float size=gallery ? 208+176*focus : 112+16*focus;
+        float size=gallery ? 208+176*focus : HOME_ROW_SIDE+16*focus;
         float x=HOME_MID_X+d*(gallery?HOME_GALLERY_PITCH:HOME_ROW_PITCH);
         /* Gallery's focused sprite is 384 (1.5x its 256 cell) at 120..504: its
          * underline sits 8 under it and the title 22 under that (review P2). */
@@ -1182,8 +1196,7 @@ static int row_draws(const home *h,bool gallery,int count,int cursor,uint32_t no
 
 void home_stills_first(home_layout layout)
 {
-    /* The row's: a tile (112, a neighbour's) still partly on the panel, on both sides */
-    stills_most = layout==HOME_GRID ? HOME_STILLS : 1+2*(int)((ZYPEROS_SCREEN_W/2+56)/HOME_ROW_PITCH);
+    stills_most = layout==HOME_GRID ? HOME_STILLS : 1+2*home_row_half();
 }
 
 static SDL_Rect content_rect(const home *h)

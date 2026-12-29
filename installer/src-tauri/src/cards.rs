@@ -281,6 +281,15 @@ fn board_on(root: &Path, d: Device) -> Option<String> {
     }
 }
 
+/// The boards a card with `d`'s system fits by its own boot file, on its
+/// boot partition mounted at `boot` (Card::fits)
+fn fits_on(boot: Option<&str>, d: Device) -> Option<(Vec<&'static str>, bool)> {
+    if d.spec().boards.is_empty() {
+        return Some((Vec::new(), false));
+    }
+    crate::cardfile::lines_on_volume(Path::new(boot?), crate::r36s::BOOT_TXT).map(|text| crate::r36s::fits(&text))
+}
+
 /// A card with `system`'s system whose boot partition, mounted at `boot`,
 /// names a handheld that image carries in its brick-boot.txt (carried.rs):
 /// the card is that one's. A Brick Pro's card is then picked as the Brick
@@ -451,6 +460,12 @@ pub struct Card {
     /// what the card has whether or not this is known (KEEP). None when the
     /// file names none, and while the boot partition isn't mounted
     pub board: Option<String>,
+    /// The boards its boot partition's r36s-boot.txt fits, and whether it
+    /// names one (r36s::fits), for Read That Card: none on a ZyperOS card of
+    /// a handheld with no boards. None while that file can't be read, and
+    /// for a card with no ZyperOS system
+    #[serde(skip)]
+    pub fits: Option<(Vec<&'static str>, bool)>,
     /// Where the volumes of a card with no ZyperOS system are mounted: where
     /// "Read my stock card" looks for the card the R36S came with
     /// (stocktree.rs). Empty on every other
@@ -683,7 +698,7 @@ mod system {
         let games = parts
             .iter()
             .find(|p| is_games(&text(p, "VolumeName")))
-            .ok_or("This computer cannot see the card's ZYPEROS partition. Remove the card, insert it again, and choose Add games and files.")?;
+            .ok_or("This computer cannot see the card's ZYPEROS partition. Remove the card, insert it again, and choose Add or manage games.")?;
         if !text(games, "MountPoint").is_empty() {
             return Ok(());
         }
@@ -790,6 +805,7 @@ mod system {
             handheld: None,
             volume_id: None,
             board: None,
+            fits: None,
             roots: Vec::new(),
         };
         // A handheld's Flash Drive: the whole disk is its ZYPEROS, with no
@@ -832,6 +848,7 @@ mod system {
                 .map(|p| text(p, "MountPoint"))
                 .filter(|m| !m.is_empty());
             card.board = boot.as_deref().and_then(|m| board_on(Path::new(m), d));
+            card.fits = fits_on(boot.as_deref(), d);
             named_on_boot(&mut card, boot.as_deref(), d);
         } else {
             card.roots = partitions.iter().map(|p| text(p, "MountPoint")).filter(|m| !m.is_empty()).collect();
@@ -1049,6 +1066,7 @@ mod system {
                 handheld: None,
                 volume_id: None,
                 board: None,
+                fits: None,
                 roots: Vec::new(),
             };
             // A handheld's Flash Drive, by its vendor (lsblk's VENDOR, the
@@ -1096,6 +1114,7 @@ mod system {
                     .map(|p| text(p, "mountpoint"))
                     .filter(|m| !m.is_empty());
                 card.board = boot.and_then(|m| board_on(Path::new(m), d));
+                card.fits = fits_on(boot, d);
                 named_on_boot(&mut card, boot, d);
             } else {
                 card.roots = parts.iter().map(|p| text(p, "mountpoint").to_string()).filter(|m| !m.is_empty()).collect();
@@ -1387,6 +1406,7 @@ mod system {
                 handheld: None,
                 volume_id: None,
                 board: None,
+                fits: None,
                 roots: Vec::new(),
             };
             if flash_drive {
@@ -1417,6 +1437,7 @@ mod system {
                     .find(|(_, l)| l == d.spec().boot_label)
                     .map(|(letter, _)| format!("{letter}:\\"));
                 card.board = boot.as_deref().and_then(|m| board_on(Path::new(m), d));
+                card.fits = fits_on(boot.as_deref(), d);
                 named_on_boot(&mut card, boot.as_deref(), d);
             } else {
                 card.roots = roots;
@@ -2195,6 +2216,28 @@ pub fn alone(cards: &[Card], card: &Card) -> Result<(), String> {
     Ok(())
 }
 
+/// Read That Card: the card the handheld came with, among the cards in this
+/// computer (stocktree::on_cards). With none, a ZyperOS card is what was
+/// read: what its own file says of its board (Card::fits), or "unread" where
+/// that file couldn't be read, so that it is never said to name none
+pub fn read_stock(cards: &[Card]) -> crate::stocktree::Stock {
+    use crate::stocktree::Stock;
+    let volumes: Vec<(String, String)> = cards.iter().flat_map(|c| c.roots.iter().map(move |r| (c.id.clone(), r.clone()))).collect();
+    let mut stock = crate::stocktree::on_cards(&volumes);
+    if stock.found == "no-card" {
+        let ours: Vec<&Card> = cards.iter().filter(|c| c.device.is_some() && !c.flash_drive && !c.fixed).collect();
+        stock = match ours[..] {
+            [] => stock,
+            [c] => match c.fits.clone() {
+                Some((boards, named)) => Stock { boards, named, card: Some(c.id.clone()), ..Stock::no("zyperos") },
+                None => Stock { card: Some(c.id.clone()), ..Stock::no("unread") },
+            },
+            _ => Stock::no("several-zyperos"),
+        };
+    }
+    stock_keyed(stock, cards)
+}
+
 /// The stock card found (stocktree::on_cards), with its ids as the list has
 /// them: the page knows it by them again once it was out, in any reader.
 /// Ids that couldn't be read yet: "unread", with no board taken from it,
@@ -2242,7 +2285,7 @@ mod tests {
     fn card() -> Card {
         Card { id: "t".into(), name: String::new(), size_bytes: 0, key: String::new(), reader: String::new(), locked: false,
                flash_drive: false, fixed: false, unread: false, device: None, os: None, version: None, games: 0, songs: 0, books: 0, volume: None, blocked: false, free_bytes: None, used_bytes: None, started: true,
-               pico8: None, portmaster: false, handheld: None, volume_id: None, labels: Vec::new(), board: None, roots: Vec::new() }
+               pico8: None, portmaster: false, handheld: None, volume_id: None, labels: Vec::new(), board: None, fits: None, roots: Vec::new() }
     }
 
     /// A check that udev hasn't settled for asks the system nothing, and
@@ -2512,6 +2555,24 @@ mod tests {
                    "a stock card whose ids couldn't be read");
         let file = crate::stocktree::Stock::no("read");
         assert_eq!(stock_keyed(file, &[card()]).key, None, "a tree from a file is on no card");
+    }
+
+    /// Read That Card with a ZyperOS card in the reader says what that card says of its board, not that no card is there
+    #[test]
+    fn a_zyperos_card_is_read_for_its_board() {
+        let ours = |fits| Card { id: "disk5".into(), key: "k".into(), device: Device::from_id("r36s"), fits, ..card() };
+        let named = read_stock(&[card(), ours(Some((vec!["v21"], true)))]);
+        assert_eq!((named.found, &named.boards[..], named.named, named.card.as_deref(), named.key.as_deref()),
+                   ("zyperos", &["v21"][..], true, Some("disk5"), Some("k")));
+        let none = read_stock(&[ours(Some((vec![], false)))]);
+        assert_eq!((none.found, none.boards.len(), none.named), ("zyperos", 0, false));
+        assert_eq!(read_stock(&[ours(None)]).found, "unread", "a boot file that couldn't be read names nothing");
+        let two = [ours(None), Card { id: "disk6".into(), ..ours(None) }];
+        assert_eq!(read_stock(&two).found, "several-zyperos");
+        assert_eq!(read_stock(&[card()]).found, "no-card");
+        assert_eq!(read_stock(&[Card { flash_drive: true, ..ours(None) }]).found, "no-card");
+        assert_eq!(fits_on(None, Device::from_id("brick").unwrap()), Some((vec![], false)));
+        assert_eq!(fits_on(None, Device::from_id("r36s").unwrap()), None);
     }
 
     /// Four cards made on macOS (newfs_msdos, newfs_exfat, hdiutil's GPT,
@@ -4146,6 +4207,29 @@ mod tests {
         let end = js.find("/* /carried-devices */").expect("its end");
         let page: Vec<String> = serde_json::from_str(&js[start..end]).unwrap();
         assert_eq!(page, carried, "app.js's CARRIED is not config/devices");
+    }
+
+    /// A function written twice in the same place of a page's script: the later one takes the earlier one's calls and
+    /// nothing says so (play.js's `leave`, which left the finished page's buttons dead)
+    #[test]
+    fn no_function_of_the_page_is_written_twice() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui");
+        let mut looked = 0;
+        for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()) {
+            if f.extension().is_none_or(|e| e != "js") { continue; }
+            looked += 1;
+            // (at the file's own level, or its one enclosing function's: deeper ones can share a name in two places)
+            let mut had = std::collections::HashSet::new();
+            for l in std::fs::read_to_string(&f).unwrap().lines() {
+                let deep = l.starts_with('\t');
+                let l = l.strip_prefix('\t').unwrap_or(l);
+                let l = l.strip_prefix("async ").unwrap_or(l);
+                let Some(l) = l.strip_prefix("function* ").or_else(|| l.strip_prefix("function ")) else { continue };
+                let name = l.split('(').next().unwrap().to_string();
+                assert!(had.insert((deep, name.clone())), "{} has two functions named {name}", f.display());
+            }
+        }
+        assert!(looked > 10, "only {looked} scripts looked at");
     }
 
     #[test]

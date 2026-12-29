@@ -456,6 +456,13 @@ static void words(viewer *v)
 	v->words_for = v->i;
 }
 
+/* The strip's pictures either side of the one on the screen: as far as the
+ * band goes, eight on a 4:3 canvas and thirteen on the Smart Pro's */
+#define STRIP_NEAR (DS_ALBUM_STRIP_ON / 2 + 6 + DS_ALBUM_STRIP / 2)   /* the first's middle from its middle */
+#define STRIP_STEP (DS_ALBUM_STRIP + 6)
+#define STRIP_HALF 8
+static int strip_half(void) { return canvas_row_half(STRIP_NEAR, STRIP_STEP, DS_ALBUM_STRIP, STRIP_HALF); }
+
 static void draw_bars(viewer *v)
 {
 	album_state *st = v->st;
@@ -518,9 +525,9 @@ static void draw_bars(viewer *v)
 		}
 		SDL_RenderSetClipRect(r, &(SDL_Rect){ l, band, e - l, DS_ALBUM_BAND_H });
 	}
-	for (int d = -8; d <= 8; d++) {
+	for (int d = -strip_half(); d <= strip_half(); d++) {
 		int j = v->i + d, s = d ? DS_ALBUM_STRIP : DS_ALBUM_STRIP_ON, cy = band + 12 + DS_ALBUM_STRIP_ON / 2;
-		int cx = W / 2 + (d ? (d > 0 ? 1 : -1) * (DS_ALBUM_STRIP_ON / 2 + 6 + DS_ALBUM_STRIP / 2 + (abs(d) - 1) * (DS_ALBUM_STRIP + 6)) : 0);
+		int cx = W / 2 + (d ? (d > 0 ? 1 : -1) * (STRIP_NEAR + (abs(d) - 1) * STRIP_STEP) : 0);
 		SDL_Rect q = { cx - s / 2, cy - s / 2, s, s };
 
 		if (j < 0 || j >= st->nlist || q.x + s < 0 || q.x > W) continue;
@@ -992,6 +999,7 @@ static void view_open(viewer *v, album_state *st, int at, SDL_Rect from)
 	v->step = 1;
 	v->z_step = 1;
 	v->press_at = anim_now();
+	st->strip = strip_half() > STRIP_HALF ? strip_half() : 0;
 }
 
 int album_view(album_state *st, int at, SDL_Rect from, bool more)
@@ -1081,6 +1089,7 @@ int album_view(album_state *st, int at, SDL_Rect from, bool more)
 		ui_frame_rest(16);
 	}
 	video_stop(&v);
+	st->strip = 0;
 	g_base_page = was_page;
 	g_base_ctx = was_ctx;
 	if (st->view.t) SDL_DestroyTexture(st->view.t);

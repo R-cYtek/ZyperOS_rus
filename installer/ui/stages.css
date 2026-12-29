@@ -609,7 +609,7 @@ body.su #cards .su-card.wide { grid-column: span 2; flex-direction: row; align-i
 .zv-ring circle { stroke-dasharray: 1 2; stroke-dashoffset: 1.08; transition: stroke-dashoffset .6s cubic-bezier(.4, 0, .2, 1); } .zv-on .zv-ring circle { stroke-dashoffset: 0; }
 .lockup { --zv-ease: cubic-bezier(.2, .9, .3, 1.15); } .lockup .logo:not(.blink) { transition: transform .5s var(--zv-ease); clip-path: inset(0 0 0 24.8%); } .zv-on .logo:not(.blink) { transform: translateX(6px); } .lockup .zv-face b { visibility: visible; }
 .zv-on .zv-face { cursor: pointer; border-radius: 50%; } .zv-on .zv-face:focus-visible { outline: 2px solid rgba(var(--accent-ink-rgb), .6); outline-offset: 7px; }
-.top .product, .where b { white-space: nowrap; } @media (max-width: 719px) { .where .where-wf, .where .where-dot { display: none; } } @media (prefers-reduced-motion: reduce) { .lockup .logo, .zv-ck, .zv-ring circle { transition: none !important; } }
+.top .product, .where b { white-space: nowrap; } @media (prefers-reduced-motion: reduce) { .lockup .logo, .zv-ck, .zv-ring circle { transition: none !important; } }
 .zv-bits { position: fixed; inset: 0; z-index: 44; pointer-events: none; } .zv-bits span { position: absolute; white-space: pre; display: block; }
 /* (its files counted: room for "250,000 files" from the start, so a growing count never moves the rings after it) */
 #status-line .st-job[data-key="mig-read"] .pct { width: 13ch; margin-left: 0; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -668,6 +668,21 @@ body.mig-pick #games-table .gt-z { display: block !important; text-align: right;
 body.mig-pick #games-table .gt-head > .gt-z.on, body.mig-pick #games-table .gt-row:not(.gt-head) > .gt-z:last-child { color: var(--text); }
 body.mig-pick #games-table .gt-group > .gt-name { grid-column: 2 / 4; }
 .z-off > :is(.gt-z, .gt-num) { opacity: .55; }
+/* Onto a card that has files: Name, On the ZyperOS card, Size. What the card has already keeps its row, a check mark for its box */
+.duo-say h2 { margin: 0 0 2px; font-size: var(--title); } .duo-say p { margin: 0 0 10px; text-wrap: balance; font-size: var(--meta); color: var(--text-soft); }
+@media (max-height: 719px) { .duo-say h2 { display: none; } .duo-say p { margin-bottom: 6px; } }
+body.mig-pick:not(.mig-to) #games-table .gt-zt { display: none !important; }
+body.mig-to #games-table .gt-row:not(.gt-head) > .gt-z:not(.gt-zt, :last-of-type), body.mig-to #games-table .gt-head > .gt-z:is([data-sort="size"], [data-sort="zart"]) { display: none !important; }
+body.mig-to #games-table .gt-row, body.mig-to #games-table .gt-row:not(.gt-group) { grid-template-columns: 26px 12px minmax(0, 1fr) 210px 76px !important; }
+body.mig-to.mig-flat #games-table .gt-row:not(.gt-group) { grid-template-columns: 26px 12px minmax(0, 1fr) 120px 210px 76px !important; }
+body.mig-to #games-table .gt-zt { text-align: left !important; }
+body.mig-to #av-table .gt-row { grid-template-columns: 26px minmax(0, 1fr) 210px 76px !important; }
+body.mig-to #av-table .gt-row > .gt-card, body.mig-to #av-table .gt-head > :nth-child(6) { display: block !important; grid-column: 3 !important; color: var(--text-soft); }
+body.mig-to #av-table .gt-row > .gt-size, body.mig-to #av-table .gt-head > :nth-child(4) { grid-column: 4 !important; }
+.mig-have { color: var(--text-dim); } .mig-have :is(.gt-title, .gt-zt, .gt-card, .gt-there) { color: var(--text-dim) !important; text-decoration: none !important; }
+.mig-have > .gt-tick > input { visibility: hidden; } .mig-have > .gt-tick { position: relative; align-self: stretch; pointer-events: none; }
+.mig-have > .gt-tick::before { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; line-height: 1; color: var(--text-dim); }
+body.mig-to #av-table .gt-head .ii { display: none !important; }
 /* Files' Box Art and BIOS: a row a system, or a kind */
 #mig-list { display: none !important; }
 body.mig-mine #mig-list { display: flex !important; }
@@ -675,6 +690,7 @@ body.mig-mine :is(#games-table, #av-table) { display: none !important; }
 body.mig-mine #gt-tools > * { visibility: hidden; }
 #mig-list .gt-row { grid-template-columns: 26px minmax(0, 1fr) 82px 82px 82px !important; }
 #mig-list.two .gt-row { grid-template-columns: 26px minmax(0, 1fr) 110px !important; }
+#mig-list.to .gt-row { grid-template-columns: 26px minmax(0, 1fr) 210px 76px !important; } #mig-list .gt-there { color: var(--text-soft); }
 #mig-list .gt-row > .gt-name { grid-column: 2; }
 #mig-list .gt-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #mig-list .gt-count { margin-left: 8px; }

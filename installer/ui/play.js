@@ -2617,7 +2617,7 @@
 	// While ZyperOS is installed or files are copied he comes 15 seconds after the page does (visits.js, settled), and five seconds after a hand on the page. (level 1's visits outside an install are visits.js's; the completed page has rest's own)
 	const WAIT = () => zVisits.long() ? handAt > stillAt - 1 ? 5 : 0 : eff() === 3 ? 15 : 30, PAUSE = () => rnd(...(J && !J.over || zVisits.long() ? [0, [10, 15], [5, 8], [12, 18]] : document.querySelector("#bkf:not([hidden])") ? [0, [10, 10], [5, 10], [12, 18]] : [0, [30, 60], [10, 20], [12, 18]])[eff() || 1]); let coolT = 0, handAt = -1e9;
 	// level 3: after each one he leaves the page, and the next, of any size, comes 12 to 18 s after the last one ended
-	function* leave() { settle(); yield* off1(); for (let left = PAUSE(); left > 0 && !wish && !(J && J.over); left--) yield [Math.min(1, left), () => {}]; }
+	function* goOff() { settle(); yield* off1(); for (let left = PAUSE(); left > 0 && !wish && !(J && J.over); left--) yield [Math.min(1, left), () => {}]; }
 	function* rest(secs = Math.round(rnd(3, 6))) { const y0 = Math.min(...T.map((t) => t.t)), t = pick(T.slice(1).filter((t) => t.t < y0 + 8)) || pick(T); yield* fly(t.cx, t.t, { stand: true }); kick(t, { y: 140 }); face(pick([-1, 1])); for (let left = secs; left > 0 && !todo && !petted && !wish; left--) yield* stay(Math.min(1, left) / opt.pace, (p, u) => { Z.y = t.t + t.s.y; return { sit: 1, wag: .5 + .5 * sin(u * 2), pitch: .4 + .3 * sin(u * 1.3), pant: sin(u * .9) > 0 ? .8 : 0, ear: sin(u * 3.1) > .9 ? .6 : 0 }; }); }
 	function* checks() {
 		// first each tile once, no two alike in a row; then one now and again
@@ -2629,8 +2629,10 @@
 		for (;;) { yield* asked(); yield* rest(); yield* asked(); idle = true; yield* ++nth % 2 === 0 ? act(nextBig(), pick(T)) : Math.random() < .5 ? act(pick([...FINDS, ...ALIVE])[0], pick(T)) : Math.random() < .2 ? swap(...T.slice(1).sort(() => Math.random() - .5).slice(0, 2)) : act(next(), pick(T)); idle = false; }
 	}
 	// ---- the card ejected: he takes it across to the handheld, puts it in, and it lights up
+	// a button clicked while the page is still coming in: all of it is there at once, and the button does what it says
+	function arrive() { if (mode !== "in") return; for (const t of pieces) { t.el.classList.remove("wait"); t.w = 17; t.z = .34; } set({ spin: 0 }); const top = T[2] || T.at(-1); score(END.points, top.cx, top.t - 40); mode = "check"; script = checks(); }
 	let ejected = false; async function eject(e) {
-		const b = e.currentTarget, x = END.eject, l = b.textContent, s0 = steps[0].querySelector("small"); if (ejected || !x || x.busy || mode === "in" || mode === "out") return; b.textContent = "Ejecting…"; b.disabled = true; await endEject(); if (!b.isConnected || !END || mode === "out") return;
+		const b = e.currentTarget, x = END.eject, l = b.textContent, s0 = steps[0].querySelector("small"); if (ejected || !x || x.busy || mode === "out") return; arrive(); b.textContent = "Ejecting…"; b.disabled = true; await endEject(); if (!b.isConnected || !END || mode === "out") return;
 		if (!x.done) { s0.textContent = x.error; s0.classList.add("bad"); b.textContent = l; b.disabled = false; whine(); kick(pieces.find((t) => t.el === steps[0]) || T[0], { x: -160 }); return; }
 		ejected = true; { const a = fin.querySelector("[data-add]"); if (a) { a.disabled = true; a.title = "The card is ejected"; } } if (over) return say1(); settle(); T.forEach((t) => pass(t));
 		function say1() { const s = steps[0]; s.classList.remove("now"); s.classList.add("done"); s.lastElementChild.querySelector("b").textContent = END.flash ? "Flash Drive ejected" : "Card ejected"; s0.textContent = END.flash ? "You can unplug the cable." : "It is safe to remove."; s0.classList.remove("bad"); b.hidden = true; steps[1].classList.add("now"); } if (still.matches || !Z || END.flash) { say1(); return; }
@@ -2668,7 +2670,7 @@
 		set({ spin: 0 }); const top = T[2] || T.at(-1); yield* fly(top.cx, top.t, { stand: true, face: -1, d: .5 }); if (END.bad) sad(); else { if (END.loud) fanfare(); confetti(innerWidth * .5, innerHeight * .42, 90); confetti(top.cx, top.t, 40); } score(END.points, top.cx, top.t - 40); yield* stay(.8, (p, u) => ({ wag: 1, pant: 1, pitch: .7, rock: -.08 })); for (const t of pieces) { t.w = 17; t.z = .34; }
 	}
 	// a scene that fails is over: said in the log, everything put back, and on from there. It covers the whole page, so it cannot be left standing
-	function frame(now) { try { frame1(now); } catch (e) { console.error(e); restart(); } }
+	function frame(now) { try { frame1(now); } catch (e) { console.error(e); const said = String(e.stack || e); if (said !== frame.said) logPage("scene: " + (frame.said = said)); restart(); } }
 	function frame1(now) {
 		if (late1 && mode !== "in" && mode !== "out") { late1 = false; restart(); }
 		if (logo1 && eff() !== seen1) facePaint();
@@ -2714,7 +2716,7 @@
 	// the page under the finished one: `next` goes there. Seen once, as he takes this one away
 	let next = null; function turnTo() { const n = next; next = null; root.classList.remove("fin-on", "fun-bad"); n(); cur = [...document.body.children].filter((e) => !mine1(e)); }
 	const shut = () => { fin.classList.remove("up"); flat(); END = null; bad1 = false; mode = ""; page1 = pageNow(); over = ""; stillAt = performance.now(); facePaint(); };
-	function leave(f, to) { if (!END || mode === "in" || mode === "out") return; settle(); next = to; beat = null; if (still.matches || !Z) return quit(to); mode = "out"; script = (function* () { yield* f(); shut(); yield* idler(); })(); }
+	function leave(f, to) { if (!END || mode === "out") return; const early = mode === "in"; settle(); next = to; beat = null; if (still.matches || !Z || early) return quit(to); mode = "out"; script = (function* () { yield* f(); shut(); yield* idler(); })(); }
 	// plain: going back, and anything with the fun off
 	function quit(to) { settle(); drop1(); next = to; turnTo(); shut(); beat = null; script = idler(); }
 	const drop1 = () => { pieces = []; T = []; I = []; if (Z) { Z = null; zc.style.display = "none"; } };
@@ -2751,7 +2753,7 @@
 	function* off1() { if (!Z) return; const f = Z.x < innerWidth / 2 ? -1 : 1; face(f); set({ spin: 0 }); const y0 = Z.y; yield [.18, (p) => { Z.y = mix(y0, floor(), p); }]; yield* run1(f < 0 ? -80 : innerWidth + 80, floor(), 1300); Z = null; zc.style.display = "none"; }
 	function* base() { if (END) { for (const t of finSet.T) t.el.classList.add("ok"); if (!still.matches) yield* again1(); return; } if (J && !J.over && !still.matches) { yield* off1(); yield* work1(); return; } if (Z) yield* off1(); yield* idler(); }
 	// the finished page again, after a window over it, or the fun switched back on
-	function* again1() { yield* off1(); pieces = finSet.pieces; T = finSet.T; I = insides([fin]); measure(); for (const t of T) t.el.classList.add("ok"); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); for (;;) { yield* asked(); if (eff() === 3 && !bad1) { yield* leave(); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); } else yield* rest(); yield* asked(); if (!bad1) { idle = true; yield* act(pick(Object.keys(ACT)), pick(T)); idle = false; } } }
+	function* again1() { yield* off1(); pieces = finSet.pieces; T = finSet.T; I = insides([fin]); measure(); for (const t of T) t.el.classList.add("ok"); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); for (;;) { yield* asked(); if (eff() === 3 && !bad1) { yield* goOff(); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); } else yield* rest(); yield* asked(); if (!bad1) { idle = true; yield* act(pick(Object.keys(ACT)), pick(T)); idle = false; } } }
 	function* after1(f) { while (visiting()) yield [.1, () => {}]; yield* f(); }
 	// ---- the installing page, all of it his: the bar he buries bones in, a paper that knocks the heading, a hydrant that floods
 	// the page, a washing line across the top. Counters where the boxed scene was
@@ -2811,7 +2813,7 @@
 	function* work1() {
 		const come = function* () { yield* scanWork(); born(-80, floor(), 1); set({ ...REST }); zc.style.display = "block"; yield* run1(innerWidth * .3, floor()); }; while (visiting() || pend || banner) yield [.1, () => {}]; yield [.4, () => {}]; yield* come();
 		// one of the job's own scenes, then a trick, or at level 1 a visit, in turn: a rest after each
-		const sat = function* () { if (eff() === 3) { yield* leave(); if (!J.over) yield* come(); return; } yield* run1(rnd(.2, .8) * innerWidth, floor()); for (let left = PAUSE(); left > 0 && !J.over && !petted && !wish; left--) yield* stay(Math.min(1, left), (p, u) => ({ sit: 1, wag: .5 + .5 * sin(u * 2), pitch: .4 + .3 * sin(u * 1.3), pant: sin(u * .9) > 0 ? .8 : 0 })); };
+		const sat = function* () { if (eff() === 3) { yield* goOff(); if (!J.over) yield* come(); return; } yield* run1(rnd(.2, .8) * innerWidth, floor()); for (let left = PAUSE(); left > 0 && !J.over && !petted && !wish; left--) yield* stay(Math.min(1, left), (p, u) => ({ sit: 1, wag: .5 + .5 * sin(u * 2), pitch: .4 + .3 * sin(u * 1.3), pant: sin(u * .9) > 0 ? .8 : 0 })); };
 		for (let n = 0; !J.over; n++) {
 			yield* scanWork(); const k = J.kind; if (k !== "sock") rope = null; if (wish !== "visit") yield* asked(); yield* LIVE[k](); if (J.over) break;
 			yield* sat(); if (J.over) break; if (n % 2 === 0) continue; if (wish !== "visit") yield* asked();
@@ -2835,11 +2837,16 @@
 	window.zPool = { fun: () => !quietM.matches && eff() > 1, cycle: () => { feat((f) => { f.pets++; }); cycle1(); }, paint: () => facePaint(), over: () => !!(over || banner || pend || END || J && !J.over), want() { wish = "visit"; stillAt = 0; } };
 	// kept outside: a move of the mouse starts him over, not the pile, so nothing in it waits forever
 	let bagI = [], nthI = 0;
+	// what he does next: every second one at level 3, every fourth at level 2, is a big one; the rest are from the bag
+	const nextIs = () => { for (;;) { if (!bagI.length) bagI = [...TRICKS, ...FINDS, ...FINDS].map((x) => x[0]).concat(zVisits.names.map(() => "visit")).sort(() => Math.random() - .5); const big1 = ++nthI % (eff() === 3 ? 2 : 4) === 0 && (eff() === 3 || !inBox("#working")) ? nextBig() : null; if (big1) return big1; let k = "visit"; if (wish === "visit") wish = ""; else k = bagI.pop(); if (k !== "visit" || zVisits.may()) return k; } };
 	function* idler() {
 		yield [.6, () => {}]; const scan1 = () => { cur = [...document.body.children].filter((e) => !mine1(e)); pieces = things1().map(thing); I = insides(cur); measure(); T = pieces.filter((t) => t.W > 60 && t.H > 26); if (T.length < 3) T = pieces.slice(); T = T.filter((t) => t.t > 100); }; yield* homeYet(); scan1();
 		for (;;) { idle = false; while (performance.now() - stillAt < WAIT() * 1000 || !wish && !zVisits.settled() || performance.now() < coolT && !wish || (quietM.matches || eff() < 2 && !wish || pend || banner || over || visiting() || Guide.busy() && !wish)) yield [.1, () => {}]; yield* homeYet(); scan1(); if (!T.length) { yield [1, () => {}]; continue; } idle = true;
 			// (where games go and there are none yet, and where handhelds are picked: theirs now and then, before he comes)
-			const own = wish ? null : document.querySelector("#main .pick") && state.step === "device" ? wave : [...document.querySelectorAll("#main *")].some((e) => getComputedStyle(e).borderTopStyle === "dashed" && e.offsetHeight > 80 && !e.closest(".sdp")) && state.step === "games" ? drops : null; if (own && Math.random() < .5) { solo = true; yield* own(); solo = false; settle(); yield* homeYet(); scan1(); } const f = pick([-1, 1]); born(f > 0 ? -70 : innerWidth + 70, floor(), f); set({ ...REST }); zc.style.display = "block"; bark("hello"); yield* run1(innerWidth * (f > 0 ? .22 : .78), floor()); yield* stay(.5, { wag: 1, pant: 1, pitch: .6, sit: 1 }); for (;;) { if (wish !== "visit") yield* asked(); if (!bagI.length) bagI = [...TRICKS, ...FINDS, ...FINDS].map((x) => x[0]).concat(zVisits.names.map(() => "visit")).sort(() => Math.random() - .5); if (eff() < 2 && !wish) { yield* rest(); continue; } const big1 = ++nthI % (eff() === 3 ? 2 : 4) === 0 && (eff() === 3 || !inBox("#working")) ? nextBig() : null; if (!big1 && (wish === "visit" || bagI.at(-1) === "visit")) { if (wish === "visit") wish = ""; else bagI.pop(); if (zVisits.may()) { yield* visit(); coolT = performance.now() + PAUSE() * 1000; break; } continue; } yield* act(big1 || bagI.pop(), pick(T)); if (Z) score(5, Z.x, Z.y - 80); if (Z && !wish && eff() === 3) { settle(); yield* off1(); coolT = performance.now() + PAUSE() * 1000; break; } if (Z && !wish) yield* rest(PAUSE()); } }
+			const own = wish ? null : document.querySelector("#main .pick") && state.step === "device" ? wave : [...document.querySelectorAll("#main *")].some((e) => getComputedStyle(e).borderTopStyle === "dashed" && e.offsetHeight > 80 && !e.closest(".sdp")) && state.step === "games" ? drops : null; if (own && Math.random() < .5) { solo = true; yield* own(); solo = false; settle(); yield* homeYet(); scan1(); } 
+			// (known before he comes: a visit is another Zyper's, and this one sat down only to run off again for it)
+			let does = !wish || wish === "visit" ? nextIs() : ""; if (does === "visit") { yield* visit(); coolT = performance.now() + PAUSE() * 1000; continue; }
+			const f = pick([-1, 1]); born(f > 0 ? -70 : innerWidth + 70, floor(), f); set({ ...REST }); zc.style.display = "block"; bark("hello"); yield* run1(innerWidth * (f > 0 ? .22 : .78), floor()); yield* stay(.5, { wag: 1, pant: 1, pitch: .6, sit: 1 }); for (;;) { if (wish !== "visit") yield* asked(); if (eff() < 2 && !wish) { does = ""; yield* rest(); continue; } const now1 = does || nextIs(); does = ""; if (now1 === "visit") { yield* visit(); coolT = performance.now() + PAUSE() * 1000; break; } yield* act(now1, pick(T)); if (Z) score(5, Z.x, Z.y - 80); if (Z && !wish && eff() === 3) { settle(); yield* off1(); coolT = performance.now() + PAUSE() * 1000; break; } if (Z && !wish) yield* rest(PAUSE()); } }
 	}
 	function* scoot() { yield* off1(); yield* idler(); }
 	const hint = el("div", { class: "fun-hint", role: "status" }, el("span", { text: "Move the mouse or press a key to reset the screen" }));

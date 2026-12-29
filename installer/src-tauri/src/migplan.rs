@@ -131,11 +131,13 @@ pub struct Skip {
     pub to: Option<String>,
 }
 
-/// The page looks for these (migration.js, notList)
-const NO_SYSTEM: &str = "ZyperOS has no system for these";
+/// The page looks for these, and says more under each (migration.js, notList and NOT_NOTE)
+const NO_SYSTEM: &str = "Systems ZyperOS does not support";
+const PORTS: &str = "Ports";
 const UNUSED: &str = "Folders ZyperOS does not use";
-const NO_GAME: &str = "Box art and videos of no game here, or second copies";
-const SAME_NAMES: &str = "The same names are already there";
+const NO_GAME: &str = "Extra box art and videos";
+const OLD_SAVES: &str = "Older copies of the same save";
+const SECOND: &str = "Second copies of the same file";
 /// (the page knows it too: with it and nothing that comes over, it says the card could not be read and not that it is
 /// empty, which would have the person erase it: migration.js, readSource)
 const UNREAD: &str = "Folders and files that could not be read";
@@ -207,7 +209,7 @@ const ES_MEDIA: [&str; 21] = [
 /// named for it
 const OWN_ART: [&str; 3] = ["imgs", ".media", ".res"];
 
-const STATES: &str = "Save states from another system do not load in ZyperOS";
+const STATES: &str = "Save states";
 
 /// Files a game's save may be: battery saves, and the standalone emulators'
 const SAVES: [&str; 9] = ["srm", "sav", "dsv", "eep", "sra", "fla", "mpk", "mcd", "mcr"];
@@ -377,7 +379,7 @@ const NOT_SYSTEMS: &[&str] = &[
 /// MAME cores whose saves are of no core ZyperOS has: their folders
 const OTHER_MAME: &[&str] = &["mame2000", "mame2003", "mame2003_midway", "mame2010", "mame2015", "mame2016", "mame"];
 /// (tools/from-rogue.sh leaves the same behind)
-const MAME_SAVES: &str = "High scores of a MAME version ZyperOS does not have";
+const MAME_SAVES: &str = "High scores from other versions of MAME";
 
 /// An arcade game's high scores and memory, `from` in the source, to where the same core keeps them on ZyperOS (as
 /// tools/from-rogue.sh and docs/system/saves.md have it): FinalBurn Neo's .hi .nv .fs .memcard, in its folder fbneo,
@@ -616,7 +618,7 @@ fn read_plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
         let low = e.name.to_lowercase();
         let dir = join(games, &e.name);
         if low == "ports" {
-            plan.skipped.push(Skip { path: dir, reason: "Ports: add them again with + PortMaster".into(), files: 0, to: None });
+            plan.skipped.push(Skip { path: dir, reason: PORTS.into(), files: 0, to: None });
             continue;
         }
         if NOT_SYSTEMS.contains(&low.as_str()) {
@@ -753,7 +755,7 @@ fn read_plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
         *at = i.modified.max(*at);
     }
     let mut seen = BTreeSet::new();
-    let mut doubles: BTreeMap<(String, String), u32> = BTreeMap::new();
+    let mut doubles: BTreeMap<(String, String, bool), u32> = BTreeMap::new();
     let parent = |p: &str| p.rsplit_once('/').map_or(String::new(), |(d, _)| d.to_string());
     plan.items.retain(|i| {
         // (the accounts are rows of the settings' database, not a file of their own)
@@ -762,13 +764,13 @@ fn read_plan(r: &Reader, os: Option<Os>, games: &str) -> Plan {
         let fresh = matches!(i.kind, Kind::Accounts | Kind::Vmu | Kind::PsCard | Kind::Gamelist)
             || (i.kind != Kind::Save || i.whole.is_some() || i.modified == newest[&i.to.to_lowercase()]) && seen.insert(i.to.to_lowercase());
         if !fresh {
-            *doubles.entry((parent(&i.from), parent(&i.to))).or_default() += 1;
+            *doubles.entry((parent(&i.from), parent(&i.to), i.kind == Kind::Save)).or_default() += 1;
         }
         fresh
     });
-    plan.skipped.extend(doubles.into_iter().map(|((from, to), files)| Skip {
+    plan.skipped.extend(doubles.into_iter().map(|((from, to, save), files)| Skip {
         path: from,
-        reason: SAME_NAMES.into(),
+        reason: if save { OLD_SAVES } else { SECOND }.into(),
         files,
         to: Some(to),
     }));
@@ -1196,8 +1198,8 @@ mod tests {
         assert!(to_of(&p, "gbah/Golden Sun (USA).gba").is_none());
         let why = |path: &str| p.skipped.iter().find(|s| s.path == path).map(|s| s.reason.clone());
         assert_eq!(why("gba").as_deref(), Some(STATES));
-        assert!(why("ports").unwrap().contains("PortMaster"));
-        assert!(why("odd").unwrap().contains("no system"));
+        assert_eq!(why("ports").as_deref(), Some(PORTS));
+        assert_eq!(why("odd").as_deref(), Some(NO_SYSTEM));
         assert!(why("Collections").is_some());
         assert!(!p.items.iter().any(|i| i.from.starts_with("themes")));
         let row = p.rows.iter().find(|r| r.from == "gba").unwrap();
@@ -1366,7 +1368,7 @@ mod tests {
     fn folders_at_the_top() {
         let files: &[(&str, &[u8])] = &[("Roms/Game Boy (GB)/Tetris.gb", b"g"), ("Music/A/song.mp3", b"m"), ("Videos/clip.mp4", b"v"), ("Audiobooks/Book/1.m4b", b"a"),
             ("Homework/essay.txt", b"e"), ("Empty/_info.txt", b"i"), ("System Volume Information/x", b"x"), (".system/x", b"x"), ("Saves/GB/none.txt", b"n")];
-        let d = tree("top", files);
+        let d = tree("folders-at-the-top", files);
         let p = plan(&Reader::open(&Source::Folder { path: d.clone() }).unwrap(), Some(Os::MinUI), "Roms");
         assert_eq!(to_of(&p, "Music/A/song.mp3").as_deref(), Some("Music/A/song.mp3"));
         assert_eq!(to_of(&p, "Videos/clip.mp4").as_deref(), Some("Videos/clip.mp4"));

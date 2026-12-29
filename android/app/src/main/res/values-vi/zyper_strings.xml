@@ -65,11 +65,13 @@
 
     <!-- What to do -->
     <string name="zy_action_title">Bạn muốn làm gì?</string>
+    <string name="zy_update_zyperos">Cập nhật ZyperOS</string>
     <string name="zy_update_card">Cập nhật thẻ</string>
     <string name="zy_update_what">Ghi hệ thống mới. Giữ lại trò chơi, nhạc và bản lưu.</string>
     <string name="zy_update_none">Thẻ này không có ZyperOS để cập nhật.</string>
     <string name="zy_fix_dark">Sửa màn hình tối</string>
     <string name="zy_fix_dark_what">Dành cho R36S không hiển thị gì kể từ khi cập nhật. Trò chơi và bản lưu của bạn vẫn còn.</string>
+    <string name="zy_install_zyperos">Cài đặt ZyperOS</string>
     <string name="zy_erase_install">Xóa và cài đặt</string>
     <string name="zy_erase_what">Xóa mọi thứ trên thẻ, rồi cài ZyperOS lên.</string>
     <string name="zy_action_add_note">Thêm PICO-8 hoặc PortMaster vào thẻ đã có ZyperOS, và Cập nhật qua Flash Drive, có trong ZyperOS Installer trên máy tính. Chúng ghi vào phân vùng trò chơi của thẻ, việc mà ứng dụng này không làm được.</string>

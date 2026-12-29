@@ -12,6 +12,7 @@
 .imp-not .sum-s { text-align: right; }
 .imp-not .sum-k { min-width: 0; } .imp-not .sum-k svg { flex: none; }
 .imp-not .sum-k > span { min-width: 0; overflow-wrap: anywhere; }
+.imp-not-why { display: block; font-size: 12px; font-weight: 400; line-height: 1.35; color: var(--text-dim); }
 .imp-not .imp-not-row .sum-v { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .imp-not-row[aria-expanded="true"] .imp-chev svg { transform: rotate(90deg); }
 .imp-nx { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .4s var(--spring, ease), visibility .4s; }
@@ -294,3 +295,18 @@ main { position: relative; }
 .imp-mig-box > .imp-mig-note { display: none !important; }
 /* the boards as a step: its tabs in the step's width (24 px less than a page's), on two rows where even so they don't fit */
 .wf-step .board-tabs { flex-wrap: wrap; } .wf-step .board-tabs > button { padding-inline: 13px; }
+
+/* Migration Settings onto a card that has files: what goes, and what is there */
+.imp-again { margin: 0 2px 8px; font-size: var(--meta); color: var(--text-soft); }
+.imp-cols .sum-row.imp-row.imp-row.imp-row { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1.1fr) 88px 74px; }
+.sum-row.imp-row.imp-row.imp-row.sl-line { grid-template-columns: 200px minmax(0, 1fr) auto; }
+.sl-line.no .sum-k, .sl-line.no .sum-v { color: var(--text-dim); } .sl-line .sw:disabled { opacity: .45; }
+#cz-panes.nothing [data-cz-tab] { display: none; } .step[data-step="compress"]:has(> #cz-panes.nothing) .cz-tools { visibility: hidden; }
+.imp-cols .imp-heads { min-height: 30px; }
+.imp-cols .sum-s { text-align: right; }
+.imp-cols .one-row { min-height: 0; height: 28px; margin: 0; padding: 0 12px; font-size: 13px; white-space: nowrap; justify-self: end; }
+.imp-cols .imp-go { display: flex; flex-direction: column; }
+.imp-cols .imp-go small { font-size: var(--meta); color: var(--text-dim); }
+.imp-same { flex: none; width: 32px; text-align: center; color: var(--text-dim); font-weight: 400; }
+.imp-cols .same .sum-k, .imp-cols .same .sum-v { color: var(--text-dim); }
+@media (max-width: 759px) { .imp-cols .sum-row.imp-row.imp-row.imp-row { grid-template-columns: 158px minmax(0, 1fr) minmax(0, 1.1fr) 82px 64px; gap: 8px; } .sum-row.imp-row.imp-row.imp-row.sl-line { grid-template-columns: 178px minmax(0, 1fr) auto; } }

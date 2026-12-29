@@ -125,11 +125,11 @@
 		const c = selected(), fresh = state.action === "fresh";
 		er.li.classList.toggle("su-erases", fresh);
 		if (!c) {
-			er.t.textContent = fresh ? "Erase and install" : "Review"; if (er.key === "out") return; er.key = "out";
+			er.t.textContent = trackName("review"); if (er.key === "out") return; er.key = "out";
 			return erPut();	// (the box says it)
 		}
-		const left = $("review-left"), warn = left && !left.hidden ? left.textContent.trim() : "", on = state.eraseFor === eraseKey(c), key = JSON.stringify([c, fresh, warn, on, state.verifyData, state.dark, darkOffered(c)]);
-		er.t.textContent = fresh ? "Erase and install" : "Review"; if (er.key === key) return; er.key = key;
+		const left = $("review-left"), warn = left && !left.hidden ? left.textContent.trim() : "", on = state.eraseFor === eraseKey(c), key = JSON.stringify([c, fresh, warn, on, state.verifyData, state.dark, darkOffered(c), saveName(), upToDate(c)]);
+		er.t.textContent = trackName("review"); if (er.key === key) return; er.key = key;
 		const has = contents(c), and = (l) => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0], f = document.activeElement && document.activeElement.id;
 		const os = c.device ? "ZyperOS" : Z.osOf(c), name = (os ? "the " + os + " card" : c.name || "the SD card") + " (" + Z.printedSize(c.size_bytes) + ")";
 		// (an empty card has the few files a computer puts on any)
@@ -138,6 +138,8 @@
 		erPut(...[fresh ? h("div", { class: "imp-rev-erase su-erase" }, h("img", { src: "zyper/head-worried.svg", alt: "", width: 48, height: 48 }), h("div", {}, h("p", { text: "Erases everything on " + name + (used ? ": " + size(used) + " of files" : "") + (has.length ? ", including " + and(has) : "") + "." }),
 				used || has.length ? h("p", { class: "su-keep", text: "To keep any of them, copy them to this computer first." }) : null,
 				box("su-erase", on, "Erase this card", (v) => { state.eraseFor = v ? eraseKey(selected()) : null; }))) : null,
+			// (an update: what its button does. The question it opens says the versions)
+			fresh ? null : h("p", {}, "Click ", h("span", { class: "btn-ref", text: saveName() }), " to update the ZyperOS card." + (upToDate(c) ? "" : " Games, music and saves are kept.")),
 			warn ? h("p", { class: "imp-rev-note", text: warn }) : null, fresh ? h("div", { class: "su-under" }, box("su-verify", !!state.verifyData, "Verify data after writing", (v) => { state.verifyData = v; }), h("p", { text: "Reads the card back to check that everything was written correctly. Takes longer." })) : null,
 			// Fix a dark screen (Tarik's; its place and words the user's, 2026-12-27): this update, with both start lines written (install.rs, Dark)
 			!fresh && darkOffered(c) ? h("div", { class: "su-under" }, box("su-dark", state.dark, "Fix a dark screen", (v) => { state.dark = v; }), h("p", { text: "For an R36S that shows nothing since an update. Turns its fast start off. Games and saves are kept." })) : null,

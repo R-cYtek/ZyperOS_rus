@@ -27,6 +27,8 @@
 /* The check has its own */
 #ifndef SHARESIGN_STREAM
 #define SHARESIGN_STREAM "/tmp/zyperos-share.state"
+#endif
+#ifndef SHARESIGN_TV
 #define SHARESIGN_TV     "/tmp/zyperos-sharetv.state"
 #endif
 

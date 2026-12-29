@@ -147,6 +147,13 @@ def main():
         check(page.js("document.querySelector('.full h1').textContent") == "The share ended" and page.js("getComputedStyle(document.querySelector('.bar')).visibility") == "visible", "with its words, under the bar")
         z = sender()
         page.until(STATE + " === 'live' && document.querySelector('.full').hidden", 12, "the sender back: the picture again, by itself")
+        # An offer without H.264 reaches the sender but cannot play here.
+        page.go(base + "?no-h264")
+        page.until(STATE + " === 'gate'", 8, "a fresh page for a browser without H.264")
+        page.js("const original = needed; needed = sdp => original(sdp).replaceAll('H264/', 'VP8/')")
+        type_pin(page, PIN)
+        page.until(STATE + " === 'unsupported' && !document.querySelector('.full').hidden && document.querySelector('.gate').hidden", 8, "an unsupported offer closes the PIN boxes and explains why")
+        check(page.js("document.querySelector('.full p').textContent") == page.js("FRAME.t('watch.old_browser')"), "the browser cannot show the screen")
         # an old share's key
         page.go("about:blank"); time.sleep(0.3)
         page.go(base + "#" + "A" * 16)

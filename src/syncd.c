@@ -167,7 +167,7 @@ static struct {
 	/* the start's facts to read from Syncthing once (it started, an event
 	 * was lost, the folders or the devices changed): Sync's thread's */
 	bool settle_dirty;
-	unsigned next_poll;
+	unsigned next_poll;     /* an actual tick even for "now" since zero can be days ahead */
 	sync_run run;
 	bool in_game;
 	syncd_device dev[SYNCD_DEVICES];
@@ -558,7 +558,7 @@ static void start_now(void)
 	g.pid = plat_spawn_own(argv, env, g.home);
 	g.ended = false;
 	g.stopped = false;
-	g.run_ms = plat_now_ms();
+	g.next_poll = g.run_ms = plat_now_ms();
 	g.ready = g.configured = g.failed = false;
 	g.ev_since = 0;
 	g.ev_gen++;
@@ -599,7 +599,7 @@ static void cont_process(void)
 {
 	if (!g.stopped || !engine_signal(SIGCONT)) return;
 	g.stopped = false;
-	g.run_ms = plat_now_ms();
+	g.next_poll = g.run_ms = plat_now_ms();
 	/* What was up to date is not known after a stop (syncstat_halt): the
 	 * devices checked again at once, so a short stop that changes nothing
 	 * (no event at all) still ends in a check */
@@ -4048,7 +4048,7 @@ void syncd_set_on(bool on)
 		g.folders_dirty = g.devices_dirty = g.lists_dirty = g.settings_dirty = true;
 		g.copy_asked = true;
 	}
-	g.next_poll = 0;
+	g.next_poll = plat_now_ms();
 	poke();
 	UNLOCK();
 }
@@ -4062,7 +4062,7 @@ void syncd_set_group(sync_group grp, bool on)
 	if (grp == SG_SAVES && on && g.on) g.copy_asked = true;
 	if (grp == SG_LISTS) g.lists_dirty = true;
 	else if (grp != SG_SAVES && grp != SG_STATES) g.settings_dirty = true;
-	g.next_poll = 0;
+	g.next_poll = plat_now_ms();
 	poke();
 	UNLOCK();
 }
@@ -4160,7 +4160,7 @@ syncd_job syncd_sync_now(void)
 	else if (!g.shot && g.on && g.engine && g.run == SR_RUN && !g.failed) {
 		worker_up();
 		j = g.now_job = job_put(JOB_NOW, NULL, NULL, NULL, false);
-		g.next_poll = 0;
+		g.next_poll = plat_now_ms();
 	}
 	UNLOCK();
 	return j;
@@ -5406,7 +5406,7 @@ void syncd_game_end(const char *folder)
 	/* A core may write in Bios/ (a Dreamcast's settings): looked at, then
 	 * scanned, by Sync's own look */
 	if (mask & (1u << SG_BIOS)) g.bios_dirty = true;
-	g.next_poll = 0;
+	g.next_poll = plat_now_ms();
 	UNLOCK();
 }
 

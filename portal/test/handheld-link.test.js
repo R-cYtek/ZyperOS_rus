@@ -76,6 +76,7 @@ describe("the link from ZyperOS Installer", () => {
   const open = async (link, o) => text(call((await call(link, o)).headers.get("location"), o));
 
   it("fills in the title, the description, the handheld, the version and the logs, and says where from", async () => {
+    await env.DB.prepare("INSERT INTO tickets (id, key, size, ip_hash, created_at) VALUES ('abcdefgh23', 't/x', 1, 'x', ?)").bind(Date.now()).run();
     const t = await open(LINK);
     expect(t).toMatch(/<input id="title"[^>]* value="Installer: "/);
     expect(t).toContain(">What happened:\n\n\nWhat I did just before:\n\n\n---\nHandheld: R36S &amp; co &lt;b&gt;\n</textarea>");
@@ -85,6 +86,7 @@ describe("the link from ZyperOS Installer", () => {
     expect(t).toContain("Filled in from the Installer.");
     expect(t).not.toContain("Filled in from your handheld.");
     expect(t).toContain("Your logs come with it.");
+    expect(t).toMatch(/<b>ZyperOS Installer logs<\/b><span>Attached\. Sent with your report\.<\/span>/);
   });
   it("says where the Installer's logs are when none came", async () => {
     const t = await open("/board/r?from=installer&v=1.1.3&title=Installer%3A%20");

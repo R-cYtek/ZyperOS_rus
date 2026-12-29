@@ -197,6 +197,11 @@ const NOT_GAMES: [&str; 25] = [
     "macosx", "ports", "portmaster", "themes", "theme", "easyrpg",
 ];
 
+/// Those of NOT_GAMES that are the player's own songs, videos and audiobooks
+/// where they are not a system's or a game's: looked in for these only, never
+/// for games
+const AV_FOLDERS: [&str; 3] = ["music", "videos", "books"];
+
 /// Disc sheets and images, whose own sectors are read (Beehive's readers)
 const DISCS: [&str; 4] = ["chd", "cue", "iso", "gdi"];
 /// Files a game's discs may be, for grouping "(Disc N)" names
@@ -719,8 +724,37 @@ impl What {
     }
 }
 
+/// Whether the videos in `dir` are those of the games beside it, as a system's
+/// folder of any name has them: one has a game's name
+fn games_videos(dir: &Path, beside: &HashSet<String>) -> bool {
+    let names: Vec<String> = match crate::shareindex::list(dir) {
+        Some(Ok((l, _))) => l.into_iter().map(|(e, _)| e.name).collect(),
+        Some(Err(_)) => Vec::new(),
+        None => std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect(),
+    };
+    names.iter().any(|n| {
+        let stem = stem_of(n);
+        beside.contains(stem.strip_suffix("-video").unwrap_or(&stem))
+    })
+}
+
+/// A file's name without its extension, in lower case
+fn stem_of(name: &str) -> String {
+    Path::new(name).file_stem().unwrap_or_default().to_string_lossy().to_lowercase()
+}
+
+/// How a folder is looked in
+#[derive(Clone, Copy, Default)]
+struct In {
+    /// It is a system's folder, or in one
+    shelf: bool,
+    /// It is one of AV_FOLDERS, or in one: its songs and videos only
+    av: bool,
+}
+
 /// Every file under the picked paths, none hidden, none a link, none in a
-/// folder of NOT_GAMES, none on the card itself
+/// folder of NOT_GAMES (the songs and videos in the player's own AV_FOLDERS
+/// are taken), none on the card itself
 fn walk(picked: &[PathBuf], volume: Option<&Path>, files: &mut Vec<PathBuf>, left: &mut Vec<LeftOut>,
         progress: &mut dyn FnMut(ScanProgress), cancelled: &dyn Fn() -> bool) -> bool {
     let card = volume.and_then(|v| v.canonicalize().ok());
@@ -728,8 +762,8 @@ fn walk(picked: &[PathBuf], volume: Option<&Path>, files: &mut Vec<PathBuf>, lef
     stack.reverse();
     // Each folder's files by the type its listing gives (no look at each
     // file, which on a network share is a trip to the server each)
-    let mut stack: Vec<(PathBuf, usize, Option<What>)> = stack.into_iter().map(|(p, d)| (p, d, None)).collect();
-    while let Some((p, depth, kind)) = stack.pop() {
+    let mut stack: Vec<(PathBuf, usize, Option<What>, In)> = stack.into_iter().map(|(p, d)| (p, d, None, In::default())).collect();
+    while let Some((p, depth, kind, mut inside)) = stack.pop() {
         if cancelled() || files.len() >= MAX_FILES {
             return files.len() >= MAX_FILES;
         }
@@ -749,12 +783,20 @@ fn walk(picked: &[PathBuf], volume: Option<&Path>, files: &mut Vec<PathBuf>, lef
             }
         }
         if m.file {
+            if inside.av && crate::audio::av_of(&ext(&p)).is_none() {
+                continue;
+            }
             files.push(p);
             progress(ScanProgress::Looking { files: files.len() });
         } else if m.dir && depth < MAX_DEPTH {
-            if depth > 0 && (NOT_GAMES.contains(&key(&file_name(&p)).as_str()) || bios_folder(&file_name(&p))) {
-                continue;
+            let name = key(&file_name(&p));
+            if depth > 0 && (NOT_GAMES.contains(&name.as_str()) || bios_folder(&file_name(&p))) {
+                if inside.shelf || !AV_FOLDERS.contains(&name.as_str()) {
+                    continue;
+                }
+                inside.av = true;
             }
+            inside.shelf |= folder_shelf(&file_name(&p)).is_some();
             // (on a network share, from what was kept of the folder: shareindex.rs)
             let mut kids: Vec<(PathBuf, Option<What>)> = match crate::shareindex::list(&p) {
                 Some(Ok((l, _))) => l.into_iter().filter(|(e, _)| !e.name.starts_with('.'))
@@ -769,7 +811,12 @@ fn walk(picked: &[PathBuf], volume: Option<&Path>, files: &mut Vec<PathBuf>, lef
                 }
             };
             kids.sort_by(|a, b| a.0.cmp(&b.0));
-            stack.extend(kids.into_iter().rev().map(|(k, t)| (k, depth + 1, t)));
+            let videos = |k: &Path| key(&file_name(k)) == "videos";
+            if kids.iter().any(|(k, _)| videos(k)) {
+                let games: HashSet<String> = kids.iter().filter(|(k, _)| !takers(k).is_empty()).map(|(k, _)| stem_of(&file_name(k))).collect();
+                kids.retain(|(k, _)| !videos(k) || games.is_empty() || !games_videos(k, &games));
+            }
+            stack.extend(kids.into_iter().rev().map(|(k, t)| (k, depth + 1, t, inside)));
         }
     }
     false
@@ -2929,6 +2976,38 @@ mod tests {
         assert_eq!(by_color(&d.join("none.zip"), "GB"), None);
         assert_eq!(by_color(Path::new("Mario.nes"), "NES"), None);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_players_own_music_and_videos_folders() {
+        // A folder of everything: Music, Videos and Books in it are looked in
+        // for songs and videos, and for nothing else
+        let d = temp("own-av");
+        file(&d, "Games/Mario.nes", b"NES\x1a");
+        file(&d, "Music/Album/1.flac", b"fLaC");
+        file(&d, "Music/loose.mp3", b"mp3");
+        file(&d, "Music/rip.bin", b"??");
+        file(&d, "Videos/Film.mp4", b"mp4");
+        file(&d, "Books/Emma/1.m4b", b"m4b");
+        // A system's own, and those of the games beside them, are not
+        file(&d, "SNES/Zelda.sfc", b"x");
+        file(&d, "SNES/videos/Zelda.mp4", b"mp4");
+        file(&d, "SNES/videos/Gone.mp4", b"mp4");
+        file(&d, "SNES/music/title.mp3", b"mp3");
+        file(&d, "Handheld/Metroid.gba", b"x");
+        file(&d, "Handheld/videos/Metroid-video.mp4", b"mp4");
+        file(&d, "Handheld/videos/Other.mp4", b"mp4");
+        let look = |at: PathBuf| {
+            let s = scan(&[at.clone()], None, &mut |_| {}, &|| false);
+            let mut av: Vec<String> = s.av.iter().map(|a| crate::audio::rel_of(Path::new(&a.path), &at)).collect();
+            av.sort();
+            (av, s.games.len())
+        };
+        assert_eq!(look(d.clone()), (["Books/Emma/1.m4b", "Music/Album/1.flac", "Music/loose.mp3", "Videos/Film.mp4"].map(String::from).to_vec(), 3));
+        // The system's folder picked itself
+        assert_eq!(look(d.join("SNES")), (vec![], 1));
+        assert_eq!(look(d.join("Handheld")), (vec![], 1));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

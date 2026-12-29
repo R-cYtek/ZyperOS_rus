@@ -141,7 +141,8 @@ static bool record_moved(const char *record, const pm_pair *p, int n)
 	int i, moved = 0, changed = 0;
 
 	snprintf(file, sizeof file, "%s/Music/%s", g_card, record);
-	mp_load(file, &r);
+	if (!strcmp(record, MP_LYR_ASKED)) mp_load_misses(file, &r);
+	else mp_load(file, &r);
 	/* A record that was not read whole is never written (mp_save says no):
 	 * passed over, as a playlist that was not read whole is. It is a
 	 * memory of habit, and the songs it could not follow count from none. */

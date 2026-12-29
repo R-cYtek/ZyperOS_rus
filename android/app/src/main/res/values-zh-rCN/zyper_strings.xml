@@ -65,11 +65,13 @@
 
     <!-- What to do -->
     <string name="zy_action_title">你想做什么？</string>
+    <string name="zy_update_zyperos">更新 ZyperOS</string>
     <string name="zy_update_card">更新存储卡</string>
     <string name="zy_update_what">写入新系统。保留游戏、音乐和存档。</string>
     <string name="zy_update_none">这张存储卡上没有可更新的 ZyperOS。</string>
     <string name="zy_fix_dark">修复黑屏</string>
     <string name="zy_fix_dark_what">适用于更新后什么都不显示的 R36S。你的游戏和存档会保留。</string>
+    <string name="zy_install_zyperos">安装 ZyperOS</string>
     <string name="zy_erase_install">擦除并安装</string>
     <string name="zy_erase_what">擦除存储卡上的所有内容，然后装入 ZyperOS。</string>
     <string name="zy_action_add_note">给已有 ZyperOS 的存储卡添加 PICO-8 或 PortMaster，以及通过 Flash Drive 更新，需要在电脑上的 ZyperOS Installer 中进行。它们要写入存储卡的游戏分区，这个应用做不到。</string>

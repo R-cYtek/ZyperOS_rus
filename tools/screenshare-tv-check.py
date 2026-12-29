@@ -87,6 +87,9 @@ SCRIPTS = {
                             r"ZYCAST_ELF=\$\{ZYCAST:\+\$B/zycast\}"),
     # The switch put on in a copy of the repository, where release.sh has to stop
     "tools/release-offline-check.sh": (r"^tv DEV_HELPER_ZYCAST$",),
+    # The list of the programs that are built for each handheld, whose bytes
+    # may differ when a candidate's parts are joined: it builds and sends nothing
+    "tools/release.sh": (r'^OWN = set\("""zyperos\.elf [a-z0-9 -]* zycast zystream$',),
     # What restarts for a file that a deploy sent: it sends what the payload has
     "tools/px2-deploy.sh": (r"^\s*eq-port\.sh \|.*\| zycast \|.*\) later=",),
     "plastron/buildroot/package/zyperos/zyperos.mk": (r"^ZYPEROS_DEPENDENCIES \+= \$\(if \$\(filter zystream zycast,\$\(ZYDEV_HELPERS\)\),opus\)$",
@@ -373,6 +376,8 @@ PLANTS = [
     ("config/device/smartpro.mk", " zycast", "", "gone from the written list of the Smart Pro"),
     ("mk/payload.sh", "has_helper zycast && cp ", "[ -n \"${ZYCAST_ELF:-}\" ] && cp ", "a payload that takes whatever zycast it is given"),
     ("mk/px2-sdk-build.sh", "zystream $ZYCAST diatom", "zystream zycast diatom", "a kit that names zycast outright"),
+    ("tools/release.sh", None, "\ncp build/zycast \"$1/zycast\"\n", "a release that copies it"),
+    ("tools/release.sh", "zyrec zycap zycast zystream\n", "zyrec zycap zystream\nzycast ", "the parts' list with it in another line"),
     ("mk/card-scripts.sh", None, "\ncp build/zycast \"$1/zycast\"\n", "a script that copies it"),
 ]
 

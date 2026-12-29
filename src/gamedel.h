@@ -64,9 +64,8 @@ typedef struct {
 	unsigned keep_saves;
 	/* The installer's backups of its saves and states too (gd_backups): one
 	 * look into Saves/, the console's folder of it and its states folder.
-	 * Rename asks for them. Delete Game will once an installer that writes them
-	 * is out: until then a .bak there is one the player made. Storage's walk of
-	 * every game leaves them out, as it would read Saves/ once a game. */
+	 * Delete Game and Rename ask for them. Storage's walk of every game leaves
+	 * them out, as it would read Saves/ once a game. */
 	bool backups;
 } gd_card;
 

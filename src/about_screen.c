@@ -81,7 +81,8 @@ static struct {
 	support_words page[2];   /* Thank You's, Support ZyperOS's */
 	int w, side, module, h;
 } g_sup;
-static int g_sup_page;     /* 0 Thank You, 1 Support ZyperOS (support_header) */
+static int g_sup_page;     /* 0 the Discord's, 1 the tip's (support_header) */
+static int g_sup_dx;       /* how far to the side it is as the tabs turn */
 
 /* The tile, the column beside it and the panel's height under its heading,
  * for a content width `w` and the `room` under the heading; once a width */
@@ -119,11 +120,11 @@ static void support_header(app *a, const SDL_Rect *r)
 {
 	TTF_Font *fs = ui_font(UI_F_META);
 	const support_words *p = &g_sup.page[g_sup_page];
-	int i, line = ui_font_line(UI_F_META), x = r->x + g_sup.side + SUPPORT_GAP;
+	int i, line = ui_font_line(UI_F_META), x = r->x + g_sup_dx + g_sup.side + SUPPORT_GAP;
 	int foot = r->y + (g_sup.side > r->h ? r->h : g_sup.side);
 	int ny = foot - 2 * line, y = r->y;
 
-	hotpanel_code_fill_open(a->r, r->x, r->y, g_sup.side, g_sup_page ? SUPPORT_TIP_QR : SUPPORT_DISCORD_QR);
+	hotpanel_code_fill_open(a->r, r->x + g_sup_dx, r->y, g_sup.side, g_sup_page ? SUPPORT_TIP_QR : SUPPORT_DISCORD_QR);
 	for (i = 0; i < p->nlines; i++, y += line)
 		ui_text(a->r, fs, p->lines[i], x, ui_line_y(UI_F_META, y), -1, UI_TEXT_SOFT);
 	/* the name and the address at the tile's foot, or under the words */
@@ -158,6 +159,9 @@ void about_pages(app *a, about_view *v)
 	snprintf(v->kernel, sizeof v->kernel, T(S_ABOUT_THANKS_KERNEL), d->short_name);
 	about_thanks_build(&v->thanks, d->kernel, v->kernel, menu_std_width(a), menu_most_w(), menu_row_h(),
 	                   thanks_width);
+	/* Once: its rows do not change, and every text of them is more than the
+	 * text memo holds (ui.c) */
+	v->thanks_w = menu_measure(v->thanks.rows, v->thanks.n, T(S_ABOUT_THANKS));
 }
 
 /* One width for every page, grown only if a value needs it */
@@ -167,8 +171,7 @@ int about_width(app *a, const about_view *v)
 
 	if ((m = menu_measure(v->details, v->ndetails, T(S_ABOUT_HEADING))) > w) w = m;
 	if ((m = menu_measure(v->system, v->nsystem, T(S_ABOUT_HEADING))) > w) w = m;
-	if ((m = menu_measure(v->thanks.rows, v->thanks.n, T(S_ABOUT_THANKS))) > w) w = m;
-	return w;
+	return v->thanks_w > w ? v->thanks_w : w;
 }
 
 /* The first page's fifth row, only when there is something to say: Developer
@@ -192,6 +195,10 @@ void about_refresh(about_view *v, unsigned now)
 		v->primed = true;
 		v->refreshed = now;
 		about_read(&v->info, P_CARD, plat_battery_info_path());
+		/* The card and the settings asked here, not in every frame */
+		v->report = lastboot_about(v->restart, sizeof v->restart);
+		v->test = g_up_test && up_have();
+		v->dev = devmode_unlocked(db_dev());
 		v->ndetails = about_detail_rows(&v->info, v->details, &v->values);
 		/* After the six, on a handheld built with more than one panel
 		 * (2026-12-07, the line its start shows, in About too) */
@@ -217,20 +224,19 @@ void about_refresh(about_view *v, unsigned now)
 	/* The last restart ZyperOS made, for LASTBOOT_KEEP_DAYS after it was
 	 * said, so its code is still here once Zyper's bubble has gone
 	 * (src/lastboot.h, DESIGN.md 11.70) */
-	v->report = lastboot_about(v->restart, sizeof v->restart);
 	v->hold_row = -1;
 	if (v->report)
 		v->system[v->nsystem++] = (menu_row){ T(S_LASTBOOT_ROW), v->restart, false };
 	/* On the Test channel, said where the version is (docs/updates.md,
 	 * "Channels"), as Developer Mode is below */
-	if (g_up_test && up_have())
+	if (v->test)
 		v->system[v->nsystem++] = (menu_row){ T(S_UPDATE_CHANNEL), T(S_UPDATE_CHANNEL_TEST), false };
 	if (devmode_hold_permille(&v->hold, now) > 0) {
 		/* The row comes with the hold (or stays, to turn it off), its bar
 		 * drawn over its value (about_draw) */
 		v->hold_row = v->nsystem;
 		v->system[v->nsystem++] = (menu_row){ T(S_SYSMENU_DEVELOPER), NULL, false };
-	} else if (devmode_unlocked(db_dev())) {
+	} else if (v->dev) {
 		v->system[v->nsystem++] = (menu_row){ T(S_SYSMENU_DEVELOPER), T(S_MENU_ON_TITLE), false };
 	}
 	/* While Last Restart shows, the page's one hint, a note after its rows:
@@ -247,11 +253,28 @@ void about_refresh(about_view *v, unsigned now)
 	}
 }
 
-void about_draw(app *a, const about_view *v, int page)
+/* The pages' names on the tab row (DESIGN.md 11.3) */
+static const char *about_tab_name(int page)
 {
+	switch (page) {
+	case 1:  return T(S_REPORT_HANDHELD);
+	case 2:  return T(S_ABOUT_THE_NAME);
+	case 3:  return T(S_ABOUT_THANKS);
+	case 4:  return "Discord";
+	case 5:  return T(S_ABOUT_SUPPORT_TIP);
+	default: return "ZyperOS";
+	}
+}
+
+ds_tabs about_tabs(int page)
+{
+	return (ds_tabs){ page, page, 0, 0, ABOUT_PAGES, about_tab_name, false };
+}
+
+void about_draw(app *a, const about_view *v)
+{
+	const int page = v->tabs.at;
 	const menu_row *rows = v->system;
-	const char *heading = T(S_ABOUT_HEADING);
-	char count[16];
 	int n = v->nsystem;
 
 	int loop_at = 0;
@@ -260,17 +283,19 @@ void about_draw(app *a, const about_view *v, int page)
 	case 1: rows = v->details; n = v->ndetails; break;
 	case 2:
 		rows = v->story; n = v->nstory; loop_at = v->story_loop;
-		heading = T(S_ABOUT_THE_NAME);
 		break;
-	case 3: rows = v->thanks.rows; n = v->thanks.n; heading = T(S_ABOUT_THANKS); break;
-	case 4: rows = NULL; n = 0; heading = T(S_ABOUT_SUPPORT); break;
-	case 5: rows = NULL; n = 0; heading = T(S_ABOUT_SUPPORT_TIP_HEADING); break;
+	case 3: rows = v->thanks.rows; n = v->thanks.n; break;
+	case 4:
+	case 5: rows = NULL; n = 0; break;
 	}
 	/* The panel draws posed into a pass of its own while it opens; the
 	 * photo comes once it is at rest, rather than unscaled over it */
 	bool rest = g_pframe.panel.scale == 1.0f && g_pframe.panel.alpha == 1.0f;
 
-	snprintf(count, sizeof count, "%d / %d", page + 1, ABOUT_PAGES);
+	/* A page's picture comes in with its rows as the tabs turn */
+	float turn = ds_tabs_p(&v->tabs, anim_now());
+	int turn_dx = (int)(v->tabs.dir * DS_TAB_MOVE_IN * (1.0f - turn));
+
 	/* Every page with rows holds still where Up and Down have put it. The
 	 * span is this page's: none unless it is taller than the panel, which
 	 * is when the draw measures it. */
@@ -282,12 +307,18 @@ void about_draw(app *a, const about_view *v, int page)
 		/* all the panel has under its heading (menu_notes_fit's room) */
 		int room = MENU_AVAIL_H - (ui_font_line(UI_F_LABEL) + pad + pad / 2) - pad;
 
+		/* as tall as the pages with rows, which are whole rows, so the
+		 * panel holds still as the tabs turn */
+		room = room / menu_row_h() * menu_row_h();
 		g_menu_header_h = support_layout(w, room);
+		if (g_menu_header_h < room) g_menu_header_h = room;
 		g_menu_header = support_header;
 		g_sup_page = page - 4;
+		g_sup_dx = turn_dx;
 	}
-	menu_draw_caption(a, heading, rows, n, -1, v->width, MENU_ZYPEROS, NULL, false, loop_at,
-	                  count);
+	g_menu_tabs = &v->tabs;
+	menu_draw_ex(a, about_tab_name(page), rows, n, -1, v->width, MENU_ZYPEROS, NULL, false, loop_at);
+	g_menu_tabs = NULL;
 	g_menu_header = NULL;
 	g_menu_header_h = 0;
 	g_menu_scroll_hold = -1;
@@ -317,9 +348,10 @@ void about_draw(app *a, const about_view *v, int page)
 		 * body is shorter than the photo */
 		int h = g_menu_body.h < ABOUT_PHOTO_H ? g_menu_body.h : ABOUT_PHOTO_H;
 		int w = h * ABOUT_PHOTO_W / ABOUT_PHOTO_H;
-		SDL_Rect r = { g_menu_body.x + g_menu_body.w - w,
+		SDL_Rect r = { g_menu_body.x + g_menu_body.w - w + turn_dx,
 		               g_menu_body.y + (g_menu_body.h - h) / 2, w, h };
 
+		SDL_SetTextureAlphaMod(v->photo, (Uint8)(255.0f * turn + 0.5f));
 		SDL_RenderCopy(a->r, v->photo, NULL, &r);
 	}
 }
@@ -327,13 +359,15 @@ void about_draw(app *a, const about_view *v, int page)
 void about_screen(app *a)
 {
 	about_view v = { 0 };
-	int page = 0, drawn = -1;   /* the page the scroll's span was last measured on */
+	int drawn = -1;             /* the page the scroll's span was last measured on */
 	bool done = false;
 	int lv = panel_open();
 	float k;
 
+	v.tabs = about_tabs(0);
 	while (!done && !want_quit && a->running) {
 		unsigned now = plat_now_ms();
+		int page = v.tabs.at, turn = -1;
 		bool refresh = !v.primed || now - v.refreshed >= 2000;
 		int rows_was = v.nsystem;
 		about_refresh(&v, now);
@@ -359,13 +393,16 @@ void about_screen(app *a)
 			fprintf(stderr, "about: back from Report a Bug\n");
 			continue;
 		}
-		if (in_repeat(&a->in, IN_LEFT)) {
-			moved_sound(a, IN_LEFT);
-			page = (page + ABOUT_PAGES - 1) % ABOUT_PAGES;
-		}
-		if (in_repeat(&a->in, IN_RIGHT)) {
-			moved_sound(a, IN_RIGHT);
-			page = (page + 1) % ABOUT_PAGES;
+		/* L1 and R1 go round the tabs as MENU's do (DESIGN.md 11.3), and
+		 * Left and Right too: no row here has a use for them */
+		if (a->in.pressed[IN_L1]) turn = IN_L1;
+		else if (a->in.pressed[IN_R1]) turn = IN_R1;
+		else if (in_repeat(&a->in, IN_LEFT)) turn = IN_LEFT;
+		else if (in_repeat(&a->in, IN_RIGHT)) turn = IN_RIGHT;
+		if (turn >= 0) {
+			tabs_turn(&v.tabs, turn == IN_R1 || turn == IN_RIGHT ? +1 : -1);
+			moved_sound(a, turn);
+			page = v.tabs.at;
 		}
 		/* Developer Mode's switch (devmode.h): L2 and R2 held together for
 		 * five seconds, on the first page, turns it on, and the same hold
@@ -425,7 +462,7 @@ void about_screen(app *a)
 		tick_theme(a);
 		draw_shelf(a);
 		ui_scrim_k(a->r, 0, k);
-		about_draw(a, &v, page);
+		about_draw(a, &v);
 		drawn = page;
 		plat_draw_osd(a->r);
 		plat_present();

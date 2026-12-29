@@ -1944,6 +1944,15 @@ bool music_lyrics_file(const char *song, char *out, size_t n)
 	return lyr_file_for(song, lrc, (int)sizeof lrc) && snprintf(out, n, "%s/%s", g_mp4_root, lrc) < (int)n;
 }
 
+/* A folder is a display name. Only an album tag can narrow a search. */
+static void lyrics_names(lyrrun_job *j, const ms_song *s, const mi_song *g)
+{
+	snprintf(j->title, sizeof j->title, "%s", s->title);
+	snprintf(j->artist, sizeof j->artist, "%s", s->artist);
+	snprintf(j->album, sizeof j->album, "%s", g ? g->album : "");
+	j->seconds = (s->ms + 500) / 1000;
+}
+
 bool music_lyrics_job(const char *song, lyrrun_job *j)
 {
 	const ms_lib *m = music();
@@ -1955,12 +1964,9 @@ bool music_lyrics_job(const char *song, lyrrun_job *j)
 	s = &m->songs[at];
 	g = mp4idx_song(song);
 	memset(j, 0, sizeof *j);
-	if (!s->artist[0] || !music_lyrics_file(song, j->lrc, sizeof j->lrc)) return false;
+	if ((g && g->lyrics == MI_LYRICS_TAG) || !s->artist[0] || !music_lyrics_file(song, j->lrc, sizeof j->lrc)) return false;
 	snprintf(j->song, sizeof j->song, "%s", song);
-	snprintf(j->title, sizeof j->title, "%s", s->title);
-	snprintf(j->artist, sizeof j->artist, "%s", s->artist);
-	snprintf(j->album, sizeof j->album, "%s", g && g->album[0] ? g->album : g_mp4.albums[s->album].name);
-	j->seconds = (s->ms + 500) / 1000;
+	lyrics_names(j, s, g);
 	return true;
 }
 
@@ -1990,9 +1996,19 @@ static bool lyrics_songs(const mp_plays *asked, lyrrun_list *out)
 		const ms_song *s = &m->songs[m->order[i]];
 		const char *path = g_mp4.tracks[s->track].path;
 		const mi_song *g = mp4idx_song(path);
+		const mp_play **hit;
 
 		if ((g && g->lyrics == MI_LYRICS_TAG) || !s->artist[0] || !lyr_file_for(path, lrc, (int)sizeof lrc)) continue;
-		if (bsearch(path, lately, (size_t)nl, sizeof *lately, asked_find)) continue;
+		hit = bsearch(path, lately, (size_t)nl, sizeof *lately, asked_find);
+
+		/* The index may have supplied tags since this song was asked
+		 * about. A miss for its old names says nothing about the new. */
+		if (hit) {
+			lyrrun_job j;
+
+			lyrics_names(&j, s, g);
+			if ((*hit)->query == lyrrun_key(&j)) continue;
+		}
 		if (!lyrrun_list_add(out, path)) {
 			lyrrun_list_free(out);
 			free(lately);
@@ -2020,7 +2036,7 @@ bool music_lyrics_songs(lyrrun_list *out)
 
 	if (!g_asked_open) {
 		asked_file(file, sizeof file);
-		mp_load(file, &g_asked);
+		mp_load_misses(file, &g_asked);
 		g_asked_open = true;
 		g_asked_unsaved = 0;
 	}
@@ -2033,7 +2049,8 @@ void music_lyrics_took(const lyrrun_status *st)
 
 	/* A song with no words there is remembered, so the next run does not
 	 * ask about it again; kept every so often and at the end */
-	if (g_asked_open && st->none[0] && mp_bump(&g_asked, st->none, (long long)time(NULL)) && ++g_asked_unsaved >= 25) {
+	if (g_asked_open && st->none[0] &&
+	    mp_miss(&g_asked, st->none, (long long)time(NULL), st->none_key) && ++g_asked_unsaved >= 25) {
 		asked_file(file, sizeof file);
 		mp_save(file, &g_asked);
 		g_asked_unsaved = 0;
@@ -2096,6 +2113,8 @@ static void lyrics_get(app *a)
 	 * beside it; on its covers the lane would start its lyrics under this
 	 * panel, and the two would step one run */
 	if (g_asked_open || musicdl_running()) { uisound_play(DS_SOUND_DENY); return; }
+	/* The system menu can open Get Lyrics before any MP4 page. */
+	mp4idx_open();
 	if (!music_lyrics_songs(&songs)) { music_lyrics_end(false); return; }
 	n = songs.n;
 	/* The one async slot, which another screen's request may still hold

@@ -350,6 +350,13 @@ def containers(rac):
         shutil.copy(os.path.join(fixdir, name), p)
         cases.append((info["system"], p, info["hash"], None))
     cases.append(("PS1", put("ps1-chd.m3u", "ps1-cd.chd\n"), H["ps1"], None))
+    # A multi-disc Dreamcast game as Beehive and ZyperOS Installer lay one
+    # out: the .m3u on the shelf, its discs in a hidden folder beside it,
+    # hashed as its first disc
+    os.makedirs(os.path.join(tmp, ".DC Game"), exist_ok=True)
+    shutil.copy(os.path.join(fixdir, "dc-gd.chd"), os.path.join(tmp, ".DC Game", "DC Game (Disc 1).chd"))
+    cases.append(("DC", put("DC Game.m3u", ".DC Game/DC Game (Disc 1).chd\n.DC Game/DC Game (Disc 2).chd\n"),
+                  man["chd"]["dc-gd.chd"]["hash"], None))
     # Broken: each must be refused, and must not read out of bounds
     v2 = bytearray(dfx.cso(iso))
     v2[20] = 2

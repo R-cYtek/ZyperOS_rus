@@ -776,7 +776,7 @@ pub(crate) mod tests {
         let full = px2boot(4, 3 << 20);
         let e = crate::closed::into_boot(full, &[(FOLDER, &p.files)]).unwrap_err();
         assert!(e.starts_with("Your PICO-8 does not fit in the card image's boot partition: it needs 1."), "{e}");
-        assert!(e.contains("Add games and files") && e.ends_with("Nothing was written."), "{e}");
+        assert!(e.contains("Add or manage games") && e.ends_with("Nothing was written."), "{e}");
         // With room for it, it goes
         let roomy = px2boot(4, 1 << 20);
         let boot = crate::closed::into_boot(roomy, &[(FOLDER, &p.files)]).unwrap();

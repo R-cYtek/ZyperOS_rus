@@ -3,23 +3,23 @@
 #include "design.h"
 #include <math.h>
 #include <stdlib.h>
-#define EDGE 4.5f
-static row_slot sample(const row_track *t,float u)
+float row_edge(const row_motion *r) { return r->half+1.5f; }
+static row_slot sample(const row_track *t,float out,float u)
 {
     float e=ds_out(u),pos=t->from+(t->to-t->from)*e;
     float alpha=t->alpha+(t->to_alpha-t->alpha)*e;
     if(t->wrap && u<1) {
-        float edge=t->from<0?-EDGE:EDGE;
+        float edge=t->from<0?-out:out;
         if(u<.5f) { e=ds_out(u*2); pos=t->from+(edge-t->from)*e; alpha=t->alpha*(1-e); }
         else { e=ds_out((u-.5f)*2); pos=-edge+(t->to+edge)*e; alpha=t->to_alpha*e; }
     }
     return (row_slot){t->item,pos,alpha};
 }
-static int targets(int cursor,int count,row_slot out[ROW_WINDOW])
+static int targets(int cursor,int count,int half,row_slot out[ROW_WINDOW])
 {
     int n=0;
     if(count<=0) return 0;
-    for(int d=-3;d<=3;d++) {
+    for(int d=-half;d<=half;d++) {
         int item=((cursor+d)%count+count)%count,j;
         float offset=d;
         /* Two visible items slide between their real seats. They do not
@@ -31,18 +31,20 @@ static int targets(int cursor,int count,row_slot out[ROW_WINDOW])
     }
     return n;
 }
-void row_reset(row_motion *r,int cursor,int count,uint32_t now)
+void row_reset(row_motion *r,int cursor,int count,int half,uint32_t now)
 {
-    *r=(row_motion){.initialized=true,.cursor=cursor,.count=count,.moved=now};
-    row_slot slots[ROW_WINDOW]; int n=targets(cursor,count,slots);
+    if(half<1) half=1;
+    if(half>ROW_HALF_MAX) half=ROW_HALF_MAX;
+    *r=(row_motion){.initialized=true,.cursor=cursor,.count=count,.half=half,.moved=now};
+    row_slot slots[ROW_WINDOW]; int n=targets(cursor,count,half,slots);
     for(int i=0;i<n;i++) r->tracks[r->n++]=(row_track){slots[i].item,slots[i].offset,slots[i].offset,1,1,false};
 }
 void row_select(row_motion *r,int cursor,int count,uint32_t now)
 {
-    if(!r->initialized || r->count!=count) { row_reset(r,cursor,count,now); return; }
+    if(!r->initialized || r->count!=count) { row_reset(r,cursor,count,r->half?r->half:ROW_HALF,now); return; }
     if(cursor==r->cursor) return;
     row_slot old[ROW_SLOTS],want[ROW_WINDOW];
-    int nold=row_sample(r,now,old),n=targets(cursor,count,want),previous=r->cursor;
+    int nold=row_sample(r,now,old),n=targets(cursor,count,r->half,want),previous=r->cursor;
     int delta=abs(cursor-previous); if(delta>count/2) delta=count-delta;
     r->n=0; r->cursor=cursor; r->moved=now;
     for(int i=0;i<n;i++) {
@@ -56,14 +58,14 @@ void row_select(row_motion *r,int cursor,int count,uint32_t now)
     for(int j=0;delta<=1 && j<nold && r->n<ROW_SLOTS;j++) {
         bool found=false; for(int i=0;i<n;i++) if(want[i].item==old[j].item) found=true;
         if(!found && old[j].alpha>0) r->tracks[r->n++]=(row_track){old[j].item,old[j].offset,
-            old[j].offset<0?-EDGE:EDGE,old[j].alpha,0,false};
+            old[j].offset<0?-row_edge(r):row_edge(r),old[j].alpha,0,false};
     }
 }
 int row_sample(const row_motion *r,uint32_t now,row_slot out[ROW_SLOTS])
 {
     int n=0; float u=(float)(now-r->moved)/DS_MS_MOVE;
     for(int i=0;i<r->n;i++) {
-        row_slot s=sample(&r->tracks[i],u);
+        row_slot s=sample(&r->tracks[i],row_edge(r),u);
         if(s.alpha>.00001f) out[n++]=s;
     }
     return n;

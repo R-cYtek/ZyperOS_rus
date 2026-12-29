@@ -347,6 +347,12 @@ def states_walk(dw, start, card, tmp, flags, env):
         """The whole sentence, in one line or in as many as it takes"""
         return text in ' '.join(w.drawn())
 
+    def question(w, reason, title, button):
+        """The reason can be logged before the buttons on the same frame."""
+        rows = w.drawn()
+        text = ' '.join(rows)
+        return title in text and reason in text and button in rows
+
     try:
         handed(False)
         still(flags / 'zyperos-port-still.raw', 480, 640)
@@ -483,7 +489,7 @@ def states_walk(dw, start, card, tmp, flags, env):
             game.write_text(line + '\n')
             w, ok = opened(name)
             w.press('x')
-            ok = ok and dw.until(lambda: shown(w, 'Could not save here')) and 'Keep Playing' in w.drawn()
+            ok = ok and dw.until(lambda: question(w, 'Could not save here', 'Quit Without Saving', 'Keep Playing'))
             rc = w.ends('a')
             check(ok and rc == CONTINUE and not f('auto.state').exists() and f(at).read_text() == 'hours of play' and
                   f('auto.state.used').exists(),
@@ -501,7 +507,8 @@ def states_walk(dw, start, card, tmp, flags, env):
             helper.says = {'save': f'no {code}'}
             w, ok = opened('st-quit-no')
             w.press('x')
-            ok = ok and dw.until(lambda: shown(w, SAVE_WHY[code].rstrip('.') + '.')) and 'Keep Playing' in w.drawn() and shown(w, 'Quit Without Saving')
+            ok = ok and dw.until(lambda: question(w, SAVE_WHY[code].rstrip('.') + '.',
+                                                'Quit Without Saving', 'Keep Playing'))
             if answer:
                 w.press(answer)
             rc = w.ends('a')
@@ -516,8 +523,8 @@ def states_walk(dw, start, card, tmp, flags, env):
         check(ok and rc == CONTINUE and not helper.asked,
               f'a load the port could not go on from: said over the game, which goes on ({rc})')
         for answer, want in ((None, CONTINUE), ('right', POWER)):
-            w = start('st-ends', port[:2] + ['--ends=video'] + port[2:])
-            ok = dw.until(lambda: shown(w, SAVE_WHY['video'] + '.')) and 'Turn Off' in w.drawn() and shown(w, 'Turn Off Without Saving')
+            w = start('st-ends-off' if answer else 'st-ends-keep', port[:2] + ['--ends=video'] + port[2:])
+            ok = dw.until(lambda: question(w, SAVE_WHY['video'] + '.', 'Turn Off Without Saving', 'Turn Off'))
             if answer:
                 w.press(answer)
             rc = w.ends('a')

@@ -13,7 +13,7 @@ each one has a single home elsewhere, and this copies it from there.
     ui/3d/                                  the site's 3D handhelds: site/pixel2.js (the
                                             renderer), site/devices.json (each handheld's
                                             model, poster, frame and light), each model's
-                                            .glb packed from installer/handhelds
+                                            .glb from design/handhelds/packed
                                             (tools/pack-models.py) and its poster from
                                             design/handhelds/models,
                                             and the ZyperOS screen the site puts on each
@@ -54,7 +54,7 @@ UI = INSTALLER / 'ui'
 SITE = REPO / 'site'
 MODELS = REPO / 'design' / 'handhelds'
 # The models packed for the installer, about 30% smaller (tools/pack-models.py)
-PACKED = INSTALLER / 'handhelds'
+PACKED = MODELS / 'packed'
 READMES = REPO / 'res' / 'readme'
 THREE = UI / 'vendor' / 'three'
 # The files the page takes as they are: its place in ui/, and its home

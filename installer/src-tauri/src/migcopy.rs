@@ -576,6 +576,59 @@ pub fn write(
     Ok(sent)
 }
 
+/// The items the card has already, by their places in `items`: so Migration Settings can say what is new. A
+/// save the card has as new or newer counts as there (write keeps an older one only as a backup), told by its time alone:
+/// reading hundreds from a slow place, a network share or files iCloud keeps, would hold the page up
+pub fn already(volume: &Path, source: &Source, items: &[Item]) -> Result<Vec<usize>, String> {
+    let r = Reader::open(source)?;
+    let mut whole: std::collections::HashMap<&str, i64> = std::collections::HashMap::new();
+    for it in items {
+        if let Some(w) = it.whole.as_deref() {
+            let t = whole.entry(w).or_insert(i64::MIN);
+            *t = it.modified.max(*t);
+        }
+    }
+    let whole: std::collections::HashMap<&str, bool> = whole.into_iter()
+        .map(|(w, ours)| (w, volume.join(w).exists() && ours <= newest(&volume.join(w))))
+        .collect();
+    let there = |it: &Item| -> Result<bool, String> {
+        if let Some(w) = it.whole.as_deref() {
+            return Ok(whole[w]);
+        }
+        let to = volume.join(&it.to);
+        if !to.exists() {
+            return Ok(false);
+        }
+        let theirs = || std::fs::read(&to).map_err(|e| format!("{}: {e}", to.display()));
+        Ok(match it.kind {
+            Kind::Art => true,
+            Kind::Bios => !crate::bios::replaces(&it.to, &to, it.bytes),
+            // (exFAT keeps a time to two seconds)
+            Kind::Save | Kind::State => it.modified <= changed(&to) + 2,
+            Kind::Vmu => {
+                let m = crate::vmu::merge(&mut crate::vmu::image(&theirs()?)?, &crate::vmu::image(&r.read(&it.from)?)?)?;
+                m.added + m.replaced == 0
+            }
+            Kind::PsCard => {
+                let newer = it.modified > changed(&to);
+                let m = crate::psmc::merge(&mut crate::psmc::image(&theirs()?)?, &crate::psmc::image(&r.read(&it.from)?)?, newer)?;
+                m.added + m.replaced == 0
+            }
+            _ => false,
+        })
+    };
+    let mut out = Vec::new();
+    for (i, it) in items.iter().enumerate() {
+        match there(it) {
+            Ok(true) => out.push(i),
+            Ok(false) => {}
+            // (one that can't be read counts as new: the copy tries it, and says so)
+            Err(e) => log_line!("Looking for {} on the card: {e}", it.to),
+        }
+    }
+    Ok(out)
+}
+
 /// The game lists' favorites onto the card, for every game it has by now, copied in this run or there before: a row
 /// each in its library (src/favorites.c), made if it has none yet. The handheld takes a list's own favorites only for
 /// a game it has not seen before (src/esmedia.c, es_import)
@@ -710,6 +763,12 @@ mod tests {
         assert_eq!(read("Roms/Game Boy Advance/.media/Golden Sun.png"), b"png");
         assert_eq!(read("Collections/RPGs.txt"), b"/Roms/SNES/Chrono Trigger.sfc\n/Roms/Game Boy Advance/Golden Sun.gba\n");
         assert_eq!(sent.backups, 2);
+        // what is on the card now is known, so only what is new is offered: a save it has newer is not
+        let has = already(&card, &m.source, &m.items).unwrap();
+        for (i, it) in m.items.iter().enumerate() {
+            let same = matches!(it.kind, Kind::Art | Kind::Save);
+            assert_eq!(has.contains(&i), same, "{}", it.to);
+        }
         // again: nothing new, nothing lost
         let again = write(&card, &m, &cache, false, &mut |_, _| {}, &|| false).unwrap();
         assert_eq!(read("Collections/RPGs.txt"), b"/Roms/SNES/Chrono Trigger.sfc\n/Roms/Game Boy Advance/Golden Sun.gba\n");

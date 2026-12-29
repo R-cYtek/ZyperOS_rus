@@ -26,7 +26,6 @@
 #define VV_FOCUS_W    DS_VIDEO_FOCUS_W
 #define VV_FOCUS_H    DS_VIDEO_FOCUS_H
 #define VV_COVER_FOOT 692
-#define VV_REACH        5     /* covers drawn either side of the focus */
 /* A badge on a cover of the band: of its size on the cover row's focused
  * card, a disc of 22 units on a cover about 100 wide (MP4's side cards') */
 #define VV_BADGE_K    0.55f
@@ -212,7 +211,9 @@ static void band(SDL_Renderer *r, const games_row *row, const vv_info *in, cf_te
 		SDL_Texture *t;
 		Uint8 was;
 
-		if (a > VV_REACH + 0.5f || box.y > ZYPEROS_SCREEN_H) continue;
+		/* A cover past the edge is not asked for: one that left the band is
+		 * no longer kept, and would be read again for nothing */
+		if (box.x >= ZYPEROS_SCREEN_W || box.x + bw <= 0 || a > ROW_HALF_MAX + 1 || box.y > ZYPEROS_SCREEN_H) continue;
 		if (!(t = texture(ctx, slots[i].item, &w, &h, &cb)) || w <= 0 || h <= 0) continue;
 		dst = fit((float)w, (float)h, box);
 		/* the feet of every cover on one line */

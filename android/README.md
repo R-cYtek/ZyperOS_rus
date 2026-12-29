@@ -39,16 +39,16 @@ page.
    and its name. Where the desktop lists the computer's cards, the phone sees
    a card only through its reader.
 3. **What to do:**
-   - **Update card**, the default where the card has ZyperOS for this
+   - **Update ZyperOS**, the default where the card has ZyperOS for this
      handheld (else it says why not): the image is written from its
      bootloader through its system partition only, after the card's own
      partition table and boot partition's name say it is this handheld's
      ZyperOS card (the desktop's `plan_update`). The games partition and the
      table are never written.
-   - **Fix a dark screen**, an R36S's card that Update card can take: Update
-     card, with `zy_start=plain` and `zy_quick=0` written in
+   - **Fix a dark screen**, an R36S's card that Update ZyperOS can take:
+     Update ZyperOS, with `zy_start=plain` and `zy_quick=0` written in
      `r36s-boot.txt` once each whatever the card had, as the desktop does.
-   - **Erase and install:** the whole card. Never chosen by itself.
+   - **Install ZyperOS:** the whole card, erased. Never chosen by itself.
 4. **Board** (the R36S): the name printed on its board (the R36S Plus's and
    the R36H's among them), a clone board, or a panel by its name; its lines
    go into the image's `r36s-boot.txt` (the R36H's boards also name it), and

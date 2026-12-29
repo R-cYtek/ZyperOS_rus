@@ -3385,7 +3385,8 @@ void evict_grid(sysview *v, int cols, bool in_sight)
 	}
 }
 
-#define PRIME_HALF_MAX (CF_HALF_WINDOW + 2)
+#define PRIME_HALF_MAX TEX_KEEP_NEAR
+_Static_assert(ROW_HALF_MAX <= PRIME_HALF_MAX, "a row shows covers the shelf does not keep");
 
 /* Ask for the cards on shelf `s` around `center`, out to `half` either side.
  *
@@ -3438,7 +3439,7 @@ static void prime_around(app *a, int s, int center, int half)
  * neighbors already there instead of sliding in blank. */
 void prime_window(app *a, int s)
 {
-	prime_around(a, s, a->view[s].cursor, PRIME_HALF_MAX);
+	prime_around(a, s, a->view[s].cursor, games_half(a->view[s].video) + 2);
 }
 
 /* Ask for the whole window around `center`.
@@ -3450,7 +3451,7 @@ void prime_window(app *a, int s)
  * nothing and dribbling it out a frame at a time only made it land later. */
 void prime_toward(app *a, int s, int center)
 {
-	prime_around(a, s, center, CF_HALF_WINDOW);
+	prime_around(a, s, center, games_half(a->view[s].video));
 }
 
 

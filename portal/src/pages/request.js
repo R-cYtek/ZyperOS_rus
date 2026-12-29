@@ -5,7 +5,7 @@ import { langName } from "../translate.js";
 import { requestById } from "../db.js";
 import { stream, viaLabel, wordDiff } from "../history.js";
 import { currentPerson } from "../auth/session.js";
-import { canSee, linkOpen, readyBlock } from "../requests.js";
+import { canSee, linkOpen, readyBlock, INSTALL_WORDS } from "../requests.js";
 import { commentCard, commentForm, topComment } from "../comments.js";
 import { doneBlock, manageItems } from "../maint.js";
 import { workParts } from "../claims.js";
@@ -98,7 +98,7 @@ export async function requestPage(req, env, id, extra = {}, url = null) {
 <article class="rq1">
 ${take}
 ${asked}
-<p class="meta">${tr(KIND[r.kind])} · ${hhName(r.handheld)}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${tr("found on {v}", { v: trStored(r.found_on) })}` : ""}${r.installed ? html` · ${trStored(r.installed)}` : ""}${r.restart ? html` · ${tr("Last Restart {code}", { code: r.restart })}` : ""} · #${r.id}</p>
+<p class="meta">${tr(KIND[r.kind])} · ${hhName(r.handheld)}${r.board ? html` · ${r.board}` : ""}${r.found_on ? html` · ${tr("found on {v}", { v: trStored(r.found_on) })}` : ""}${r.installed ? html` · ${tr(INSTALL_WORDS[r.installed] || r.installed)}` : ""}${r.restart ? html` · ${tr("Last Restart {code}", { code: r.restart })}` : ""} · #${r.id}</p>
 <h1 class="title">${r.title}</h1>
 ${originLine(r)}
 <div class="head">${statusPill(r)}<div class="acts">${voteButton(r)}<form method="post" action="${`/board/${r.id}/follow`}"><button class="btn${follows ? " pri" : ""}" type="submit">${follows ? tr("Following") : tr("Follow")}</button></form>${work.interest}${String(menu).trim() ? html`<details class="manage"><summary class="btn">${tr("Manage")}</summary><div class="pop">${menu}</div></details>` : ""}</div></div>

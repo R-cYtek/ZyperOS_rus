@@ -23,7 +23,7 @@ export const ANSWERS = {
     url: R + "install-in-three-steps",
     text:
       "1. **Download ZyperOS Installer** for macOS, Windows or Linux from https://github.com/tarikbc/ZyperOS/releases/latest\n" +
-      "2. **Write the card.** Put the microSD card in the computer. The installer asks one thing at a time: your handheld, the card, then **Erase and install**, then the board (R36S family) or the screen panel (BatleXP G350, Anbernic RG35XX SP). It deletes everything on the card, so use a spare one or copy your games and saves first.\n" +
+      "2. **Write the card.** Put the microSD card in the computer. The installer asks one thing at a time: choose **Install ZyperOS**, then your handheld, the card, then the board (R36S family) or the screen panel (BatleXP G350, Anbernic RG35XX SP). It deletes everything on the card, so use a spare one or copy your games and saves first.\n" +
       "3. **Play.** Put the card in the handheld and turn it on. With two card slots, it goes in **TF1-OS** or **TF1/INT**. The first start sets the card up in about a minute, then shows you each button. Add your games after that.\n\n" +
       "The TrimUI handhelds need the installer: it adds the closed files their graphics need. On the R36S, the board's name is printed under its back cover, and clone boards have a list of their own, **Clone boards**. If the screen stays black, pick another board or panel and install again.\n\n" +
       "Each handheld has its own page, with its steps: https://zyperos.com/handhelds/",

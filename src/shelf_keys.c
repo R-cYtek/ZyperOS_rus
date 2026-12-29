@@ -379,8 +379,8 @@ int shelf_move(app *a, sysview *v)
 	in_button jup = IN_UP, jdn = IN_DOWN;
 	in_button sb = IN_NONE;              /* the step's button, for its sound */
 	int dir = 0, was = v->cursor;
-	/* L1/R1's jump: a screenful of covers, or of the list's rows */
-	int page = v->listed ? gl_in_sight() : CF_WINDOW;
+	/* L1/R1's page: the list's rows in sight, or the grid's below */
+	int page = v->listed ? gl_in_sight() : 1;
 
 	/* The list (MENU > View) is the row turned: Up and Down step along it,
 	 * Left and Right jump a letter (DESIGN.md 11.39) */
@@ -455,23 +455,22 @@ int shelf_move(app *a, sysview *v)
 	if (v->ref && (v->listed || v->grid) && v->cursor != was && in_held_every(&a->in) > 0 &&
 	    in_held_every(&a->in) < REPEAT_RATE_MS)
 		shelf_jump_say(a, v, v->cursor);
-	/* L1/R1 jump a screenful, so a long shelf is crossable. On the list and
+	/* L1/R1 jump, so a long shelf is crossable. On the list and
 	 * the grid they page as every list does (gg_page, DESIGN.md 11.3): on
 	 * to the end, then a press round and a held one stopping there. The
-	 * cover row and the Video view's band go round, as the home's row does;
-	 * wrapped the long way round on purpose: C's % truncates toward zero,
-	 * so on a shelf of three games the obvious `(cursor - CF_WINDOW + n*2) %
-	 * n` lands on -1 and the draw walks off the front of the list. */
+	 * cover row and the Video view's band go round, as the home's row does
+	 * (games_jump). */
 	{
 		const bool pages = v->listed || v->grid;
 
 		if (in_repeat_even(&a->in, IN_L1)) {
 			v->cursor = pages ? gg_page(v->cursor, n, page, -1, a->in.pressed[IN_L1])
-			                  : ((v->cursor - page) % n + n) % n;
+			                  : games_jump(v->cursor, n, -1);
 			sb = IN_L1;
 		}
 		if (in_repeat_even(&a->in, IN_R1)) {
-			v->cursor = pages ? gg_page(v->cursor, n, page, +1, a->in.pressed[IN_R1]) : (v->cursor + page) % n;
+			v->cursor = pages ? gg_page(v->cursor, n, page, +1, a->in.pressed[IN_R1])
+			                  : games_jump(v->cursor, n, +1);
 			sb = IN_R1;
 		}
 	}

@@ -36,6 +36,10 @@ typedef struct {
 	char lrc[LIB_PATH * 2];           /* where its words go, whole */
 } lyrrun_job;
 
+/* A miss belongs to the names and duration sent to LRCLIB. Zero means an
+ * old record that did not say what was sent. */
+unsigned long long lyrrun_key(const lyrrun_job *j);
+
 typedef struct {
 	int  done, n;                     /* songs finished, of how many */
 	int  found, missing, failed, had; /* written; LRCLIB has none; no answer; had its file already */
@@ -43,6 +47,7 @@ typedef struct {
 	/* A song the last step settled with no words (LRCLIB has none, or it is
 	 * an instrumental), for the caller to remember: "" none. Seen once. */
 	char none[LIB_PATH];
+	unsigned long long none_key;       /* the request that got that answer */
 	bool landed;                      /* ...or one whose words were written on the last step */
 	char problem[96];                 /* why it stopped early, or "" */
 } lyrrun_status;

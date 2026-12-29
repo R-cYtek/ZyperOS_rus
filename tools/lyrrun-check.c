@@ -126,6 +126,7 @@ static void run(lyrrun_status *st, unsigned step, char *none, size_t nn)
 		int going = lyrrun_step(g_now);
 
 		lyrrun_status_get(st);
+		CHECK(!!st->none[0] == !!st->none_key, "a miss and its request must travel together");
 		if (st->none[0]) { strncat(none, st->none, nn - strlen(none) - 1); strncat(none, ",", nn - strlen(none) - 1); }
 		if (!going || ++guard > 100000) break;
 		g_now += step;
@@ -181,6 +182,28 @@ int main(void)
 	CHECK(g_when[1] - g_when[0] >= LR_GAP_MS && g_when[2] - g_when[1] >= LR_GAP_MS && g_when[3] - g_when[2] >= LR_GAP_MS,
 	      "requests closer than their gap: %u %u %u", g_when[1] - g_when[0], g_when[2] - g_when[1], g_when[3] - g_when[2]);
 	CHECK(access(reply, F_OK) != 0, "a reply was left behind");
+
+	/* The index can arrive after the request starts. The miss belongs to
+	 * the names sent, not to the tags that replaced them. */
+	job(&j[0], "Open Road");
+	j[0].album[0] = '\0';
+	j[0].seconds = 0;
+	script((answer[]){ { 404, NULL } }, 1);
+	CHECK(begin(j, 1, reply, "http://lrclib.test/api/get", "no network", "busy"), "begin");
+	CHECK(lyrrun_step(g_now) && g_nurls == 1 && !strstr(g_urls[0], "album_name=") && !strstr(g_urls[0], "duration="),
+	      "a song without tags sent an album or duration");
+	{
+		unsigned long long sent = lyrrun_key(&j[0]);
+
+		snprintf(j[0].album, sizeof j[0].album, "First Light");
+		CHECK(lyrrun_step(g_now), "the request did not finish");
+		lyrrun_status_get(&st);
+		CHECK(st.none_key == sent && sent && sent != lyrrun_key(&j[0]) && g_nurls == 1,
+		      "a 404 was remembered for a different album or asked twice");
+		j[0].album[0] = '\0';
+		j[0].seconds = 236;
+		CHECK(sent != lyrrun_key(&j[0]), "a new duration did not change the request");
+	}
 
 	/* Asked to slow down once: given its time, then the same song again */
 	job(&j[0], "First Light"); job(&j[1], "Open Road");

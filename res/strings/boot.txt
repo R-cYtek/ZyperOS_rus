@@ -39,7 +39,7 @@ ru = Обновление ZyperOS на этой карте
 # shows instead of starting ZyperOS. The heading beside Zyper; the steps in one
 # tile, a QR code to the help page in the other; what POWER does at the foot.
 # "ZyperOS Installer" is the app's own name and stays as it is,
-# and Update card, its button, as its desktop window prints it (in English).
+# and Update ZyperOS, its button, as its desktop window prints it (in English).
 
 [boot.closed_needs]
 note = The heading, SemiBold at title size (60) beside Zyper. At most two lines of 752 units on the Brick.
@@ -70,21 +70,21 @@ ko = 컴퓨터에서 ZyperOS Installer를 열어요.
 ru = На компьютере откройте ZyperOS Installer.
 
 [boot.closed_step2]
-note = The second step: Update card is ZyperOS Installer's button, left in English as its desktop window prints it (as POWER is), drawn in SemiBold. As boot.closed_step1; three lines fit on the Brick where the other two texts take two.
-en = Choose this card, then Update card.
-zh-Hans = 选这张存储卡，再选“Update card”。
-es = Elige esta tarjeta y luego Update card.
-pt-BR = Escolha este cartão e depois Update card.
-fr = Choisissez cette carte, puis Update card.
-de = Wähle diese Karte, dann Update card.
-ja = このカードを選んで、「Update card」を選びます。
-it = Scegli questa scheda, poi Update card.
-vi = Chọn thẻ này, rồi chọn Update card.
-ko = 이 카드를 고른 다음 Update card를 눌러요.
-ru = Выберите эту карту, затем Update card.
+note = The second step: Update ZyperOS is ZyperOS Installer's button, left in English as its desktop window prints it (as POWER is), drawn in SemiBold. As boot.closed_step1; three lines fit on the Brick where the other two texts take two.
+en = Choose Update ZyperOS, then this card.
+zh-Hans = 选择“Update ZyperOS”，再选这张存储卡。
+es = Elige Update ZyperOS y luego esta tarjeta.
+pt-BR = Escolha Update ZyperOS e depois este cartão.
+fr = Choisissez Update ZyperOS, puis cette carte.
+de = Wähle Update ZyperOS, dann diese Karte.
+ja = 「Update ZyperOS」を選んで、このカードを選びます。
+it = Scegli Update ZyperOS, poi questa scheda.
+vi = Chọn Update ZyperOS, rồi chọn thẻ này.
+ko = Update ZyperOS를 고른 다음 이 카드를 골라요.
+ru = Выберите Update ZyperOS, затем эту карту.
 
 [boot.closed_step3]
-note = Under the two steps, with a check, not a number: what Update card keeps. As boot.closed_step2.
+note = Under the two steps, with a check, not a number: what Update ZyperOS keeps. As boot.closed_step2.
 en = Your games and saves stay on it.
 zh-Hans = 你的游戏和游戏存档都会保留。
 es = Tus juegos y partidas guardadas se quedan en ella.

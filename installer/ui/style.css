@@ -334,12 +334,12 @@ picture { display: contents; }
 .tg:hover { opacity: 1; background: var(--surface); }
 .tg[aria-pressed="true"] { color: var(--accent-ink); opacity: 1; }
 .tg[aria-pressed="true"] .tg-off, .tg[aria-pressed="false"] .tg-on { display: none; }
-.where { margin-left: auto; text-align: right; font-size: var(--meta); color: var(--text-dim); padding-top: 4px; }
-.where b { display: block; color: var(--text); font-size: var(--menu); font-weight: 600; }
-/* the job, ahead of the page's name: "New Install · Games" */
-.where b > span { display: inline-block; white-space: pre; }
-.where .where-wf { color: var(--mark); }
-.where .where-dot { color: var(--text-dim); font-weight: 400; }
+.where { flex: none; margin-left: auto; text-align: right; font-size: var(--meta); color: var(--text-dim); }
+/* the job, small, above the page's name, at every window size; as tall with no job yet, so the header never moves */
+.where b { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-height: calc(var(--meta) * 1.3 + var(--menu) * 1.25); color: var(--text); font-size: var(--menu); line-height: 1.25; font-weight: 600; }
+.where b > span { display: block; white-space: pre; }
+.where .where-wf { color: var(--mark); font-size: var(--meta); line-height: 1.3; }
+.where .where-wf:empty { display: none; }
 .chip {
 	margin-left: auto;
 	padding: 4px 10px;

@@ -619,8 +619,12 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			head_gap = MENU_CLOSE_GAP;
 		}
 	}
-	if (content_off + rows_h + foot_pad + side_foot > MENU_AVAIL_H) {
-		int avail = MENU_AVAIL_H - content_off - foot_pad - side_foot;
+	int avail = MENU_AVAIL_H - content_off - foot_pad - side_foot;
+
+	/* A tab walked by hand is as tall as the tabs whose rows fit, a whole
+	 * number of rows (`tall` below), so the panel holds still between them */
+	if (g_menu_tabs && (g_menu_scroll_hold >= 0 || g_menu_scroll_frac >= 0)) avail = avail / row_h * row_h;
+	if (rows_h > avail) {
 
 		if (sel >= 0) {
 			/* A FOOTER STAYS, where the menu asks (pin_foot). What an
@@ -1178,6 +1182,18 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 			SDL_RenderFillRect(a->r, &(SDL_Rect){ content_x,
 			                                      y + (row_h - DS_RULE) / 2,
 			                                      content_w, DS_RULE });
+			continue;
+		}
+		/* A page walked by hand draws the rows its window shows and no
+		 * other: the clip hid the rest, whose every text was still
+		 * measured and rendered. About's Thanks has over a hundred texts,
+		 * more than ui.c keeps, so each frame made all of them again. A
+		 * note passed over still counts, or the next long one would take
+		 * another marquee's clock. */
+		if (scroll_h && fk < 0 && i < scroll_split &&
+		    (y + ROW_H(rows[i]) <= content_y || y >= content_y + scroll_h)) {
+			if (rows[i].label && ROW_IS_NOTE(rows[i]) && !keyhints_is(rows[i].label) && !ROW_IS_QUIET(rows[i]))
+				notes_drawn++;
 			continue;
 		}
 		/* Centered in ITS OWN row, not in row_h: a note is shorter. */

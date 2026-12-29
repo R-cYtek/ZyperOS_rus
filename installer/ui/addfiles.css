@@ -531,6 +531,8 @@ section[data-step="compress"] #verify-row { display: none !important; }
 .mk-px-out { font-size: var(--meta); color: var(--text-dim); white-space: nowrap; }
 .mk-px-out.ok { color: var(--accent-ink); }
 .mk-px-one { align-self: flex-start; margin: 10px 0 0; font-size: var(--meta); }
+.mk-px-all { display: flex; align-items: flex-start; gap: 10px; margin: 12px 2px 0; cursor: pointer; } .mk-px-all input { margin: 3px 0 0; width: 16px; height: 16px; flex: none; accent-color: var(--accent-ink); }
+.mk-px-all b { display: block; font-weight: 600; } .mk-px-all small { display: block; min-height: 2.7em; font-size: var(--meta); line-height: 1.35; color: var(--text-soft); }
 .mk-px-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 .mk-px-foot > span { flex: 1; }
 .mk-px-back, .mk-px-skip, .mk-px-alt { padding: 7px 14px; border-radius: var(--radius-row); border: var(--frame) solid var(--edge); background: transparent; color: var(--text-soft); font: inherit; font-size: var(--meta); cursor: pointer; }

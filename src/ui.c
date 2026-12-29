@@ -1428,6 +1428,16 @@ int ui_hand_runs(TTF_Font *f, const char *s, int *faces, int max)
 	return c.n;
 }
 
+#ifdef ZYPEROS_DESK
+/* Texts measured by the font and texts rendered, since the start, on the
+ * thread that draws: what the memo and the cache did not have */
+static unsigned text_work;
+unsigned ui_text_work(void) { return text_work; }
+static void text_worked(void) { if (memo_thread_set && SDL_ThreadID() == memo_thread) text_work++; }
+#else
+#define text_worked() ((void)0)
+#endif
+
 /* text_width in `f` when `f` is already the face `s` is drawn in (face_for's
  * answer for it): it reads nothing but the face, so a worker drawing a card
  * in faces of its own measures with it (card_face_for), and face_for, which
@@ -1439,6 +1449,7 @@ static int width_in(TTF_Font *f, const char *s)
 	int w = 0, pw, len, kind;
 
 	if (!f || !s) return 0;
+	text_worked();
 	if (!has_marks(s)) {
 		TTF_SizeUTF8(f, s, &w, NULL);
 		return w;
@@ -1998,6 +2009,7 @@ static struct text_entry *text_get(SDL_Renderer *r, TTF_Font *f, const char *s,
 		if (cache[i].used < cache[oldest].used) oldest = i;
 	}
 fill:
+	text_worked();
 	if (cache[oldest].tex) SDL_DestroyTexture(cache[oldest].tex);
 	memset(&cache[oldest], 0, sizeof cache[oldest]);
 	{

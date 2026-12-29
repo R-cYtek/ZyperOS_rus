@@ -96,6 +96,26 @@ describe("the report that carries the ticket", () => {
     expect(html).toContain("Your logs come with it");
     expect(html).not.toContain("zyperos-logs.tar.gz");
   });
+  it("lists the logs as an attached file, and says so once their hour is over", async () => {
+    const t = (await (await send(await logs())).text()).trim();
+    const open = async from => (await call(`/board/new?kind=bug&from=${from}&hh=pixel2&t=${t}`)).text();
+    expect(await open("installer")).toMatch(/<b>ZyperOS Installer logs<\/b><span>Attached\. Sent with your report\.<\/span>/);
+    expect(await open("hh")).toContain("<b>The handheld&#39;s logs</b>");
+    await env.DB.prepare("UPDATE tickets SET created_at = ? WHERE id = ?").bind(Date.now() - 3601000, t).run();
+    const late = await open("installer");
+    expect(late).toContain("The logs are no longer attached");
+    expect(late).toContain("Click Report a Bug in the Installer again");
+    expect(late).not.toContain("Attached. Sent with your report.");
+    expect(late).not.toContain("Your logs come with it");
+    expect(await open("hh")).toContain("on the handheld again, or add the logs below.");
+    // Another report has them: nothing is said of logs this one does not get
+    await env.DB.prepare("UPDATE tickets SET created_at = ? WHERE id = ?").bind(Date.now(), t).run();
+    const [c] = await signedIn("sami");
+    idOf(await report(c, t));
+    const used = await open("installer");
+    expect(used).not.toMatch(/class="tlog/);
+    expect(used).not.toContain("Your logs come with it");
+  });
   it("a code with no ticket says where the handheld keeps its logs", async () => {
     const page = await (await call("/board/r?h=pixel2&v=1.1.1", {})).headers.get("location");
     const html = await (await call(page)).text();

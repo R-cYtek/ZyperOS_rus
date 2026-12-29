@@ -3,11 +3,11 @@ import { findSimilar } from "../meaning.js";
 import { translateRequest } from "../translate.js";
 import { setStatus, addEvent } from "../db.js";
 import { html, redirect } from "../http.js";
-import { tr, tk, en } from "../i18n.js";
+import { tr, tk, en, fw } from "../i18n.js";
 import { currentPerson } from "../auth/session.js";
-import { postRequest, byInstaller, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, TEST_VERSION, cleanRestart } from "../requests.js";
+import { postRequest, byInstaller, versions, handhelds, TITLE_MAX, BODY_MAX, BOARD_HANDHELDS, BOARD_GROUPS, INSTALLS, INSTALL_WORDS, TEST_VERSION, cleanRestart } from "../requests.js";
 import { HANDHELD_IDS } from "../gen/devices.js";
-import { TICKET } from "../tickets.js";
+import { TICKET, ticketState } from "../tickets.js";
 import { BOARD_IDS, BOARD_BY_CLONE, BOARD_BY_PANEL } from "../gen/boards.js";
 import { appsOn, appById, reportApp, APP_ID } from "../apps.js";
 
@@ -73,9 +73,6 @@ const COPY = {
 };
 // An option keeps its English value when its label is in another language
 const val = (v, label) => label !== v ? html` value="${v}"` : "";
-// How an install is stored (English, requests.js INSTALLS), and its words where shown
-const INSTALL_WORDS = { "Installer: Erase and install": tk("Installer: Erase and install"), "Installer: Update card": tk("Installer: Update card"),
-  "Installer: Update over Flash Drive": tk("Installer: Update over Flash Drive"), "System Update on the handheld": tk("System Update on the handheld") };
 
 // Where the form is after a sign-in, with the handheld's or the Installer's link if it came from one
 function formUrl(kind, hhq, app) {
@@ -89,10 +86,15 @@ function formUrl(kind, hhq, app) {
 // addresses (src/media.js), so they have its limits, its checks and its private
 // logs. A file does not live through a sign-in, so that comes first; the words do
 // (board.js keeps them). With no script the note beside Send says where to add them.
-const filesField = (p, signin) => html`<div class="field" data-files hidden><p class="fl"><span>${tr("Pictures, video, logs or a .dtb file")}</span><span class="opt">${tr("optional")}</span></p>
-${p ? html`<div class="addbox"><div class="thumbs" data-thumbs hidden></div><div class="ctools"><input id="npics" class="sr" type="file" accept="${PICK_ACCEPT}" multiple><label class="addf" for="npics">${px("pic")}${tr("Add files")}</label><span class="pcount" data-pcount>${tr("Up to 3 pictures, 1 video, and logs")}</span><button type="button" class="btn quiet small" data-vcancel hidden>${tr("Cancel")}</button></div></div>
+// The logs a ticket brings, listed where files are (state: tickets.js, ticketState)
+const ticketLogs = (state, installer) => state === "here"
+  ? html`<p class="tlog">${px("check")}<span><b>${installer ? tr("ZyperOS Installer logs") : tr("The handheld's logs")}</b><span>${tr("Attached. Sent with your report.")}</span></span></p>`
+  : state === "gone" ? html`<p class="tlog gone">${px("warn")}<span><b>${tr("The logs are no longer attached")}</b><span>${installer
+    ? tr("They are kept for one hour. Click Report a Bug in the Installer again, or add the logs below.") : tr("They are kept for one hour. Open {report} on the handheld again, or add the logs below.", { report: fw("report.row") })}</span></span></p>` : "";
+const filesField = (p, signin, logs) => html`<div class="field" data-files hidden><p class="fl"><span>${tr("Pictures, video, logs or a .dtb file")}</span><span class="opt">${tr("optional")}</span></p>
+${p ? html`<div class="addbox">${logs}<div class="thumbs" data-thumbs hidden></div><div class="ctools"><input id="npics" class="sr" type="file" accept="${PICK_ACCEPT}" multiple><label class="addf" for="npics">${px("pic")}${tr("Add files")}</label><span class="pcount" data-pcount>${tr("Up to 3 pictures, 1 video, and logs")}</span><button type="button" class="btn quiet small" data-vcancel hidden>${tr("Cancel")}</button></div></div>
 <p class="hint bad" data-fnote role="status" hidden></p><p class="hint">${tr("Logs are private: only you, the developers working on it and maintainers can open them.")}</p>`
-  : html`<div class="addbox"><div class="ctools"><a class="addf" href="${"/board/signin?return=" + encodeURIComponent(signin)}">${px("pic")}${tr("Sign in to add your files")}</a></div></div><p class="hint">${tr("What you wrote stays in this browser.")}</p>`}</div>`;
+  : html`<div class="addbox">${logs}<div class="ctools"><a class="addf" href="${"/board/signin?return=" + encodeURIComponent(signin)}">${px("pic")}${tr("Sign in to add your files")}</a></div></div><p class="hint">${tr("What you wrote stays in this browser.")}</p>`}</div>`;
 
 // One item the post may be: a card with how close it is, its status, votes
 // and handheld, and This is mine too (the form) with what joining adds
@@ -117,6 +119,7 @@ export async function newPage(req, env, url, draft = {}, error = "") {
   }
   const vs = await versions(env);
   const installer = byInstaller(draft.hhq);
+  const logs = kind === "bug" && draft.t ? await ticketState(env, draft.t) : "";
   const c = COPY[kind];
   const other = kind === "bug" ? "idea" : "bug";
   const sel = (id, name, prompt, opts, value, required) => html`<select id="${id}" name="${name}"${required ? " required" : ""}>
@@ -128,14 +131,14 @@ export async function newPage(req, env, url, draft = {}, error = "") {
 <form method="post" action="/board/new" class="form" data-draft>
 <input type="hidden" name="kind" value="${kind}"><input type="hidden" name="told" value="1">
 ${about ? html`<input type="hidden" name="app" value="${about.id}">` : ""}${draft.restart ? html`<input type="hidden" name="restart" value="${draft.restart}">` : ""}${draft.t ? html`<input type="hidden" name="t" value="${draft.t}">` : ""}${draft.hhq ? html`<input type="hidden" name="hhq" value="${draft.hhq}">` : ""}
-${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>${installer ? tr("Filled in from the Installer.") : tr("Filled in from your handheld.")}</b> <span>${[draft.handheld ? hhName(draft.handheld) : "", draft.board, draft.found_on === "I don't know" ? tr("I don't know") : draft.found_on, draft.restart ? tr("Last Restart {code}", { code: draft.restart }) : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t ? tr("Your logs come with it.") + " " : kind === "bug" && installer ? tr("{menu} in the Installer makes a .zip of its logs. Add it below.", { menu: html`<b>Help &gt; Save Logs…</b>` }) : kind === "bug" ? html`${tr("If the handheld saved its logs on its card, add {file} below.", { file: html`<code>zyperos-logs.tar.gz</code>` })} ` : ""}${kind === "idea" && installer ? tr("Check it, then say what you want.") : tr("Check it, then say what happened.")}</span></p></div>` : ""}
+${draft.hhq ? html`<div class="fromhh">${zyper("hop", "small")}<p><b>${installer ? tr("Filled in from the Installer.") : tr("Filled in from your handheld.")}</b> <span>${[draft.handheld ? hhName(draft.handheld) : "", draft.board, draft.found_on === "I don't know" ? tr("I don't know") : draft.found_on, draft.restart ? tr("Last Restart {code}", { code: draft.restart }) : ""].filter(Boolean).join(" · ")}</span><br><span class="small">${draft.t && (logs === "here" || logs === null) ? tr("Your logs come with it.") + " " : logs === "gone" ? "" : kind === "bug" && installer ? tr("{menu} in the Installer makes a .zip of its logs. Add it below.", { menu: html`<b>Help &gt; Save Logs…</b>` }) : kind === "bug" ? html`${tr("If the handheld saved its logs on its card, add {file} below.", { file: html`<code>zyperos-logs.tar.gz</code>` })} ` : ""}${kind === "idea" && installer ? tr("Check it, then say what you want.") : tr("Check it, then say what happened.")}</span></p></div>` : ""}
 ${about ? html`<div class="fromhh">${zyper("", "small")}<p><b>${tr("A report about the app {name}.", { name: about.name || about.id })}</b> <span>${tr("A maintainer looks at it. A version on its way to the store waits until then.")}</span></p></div>` : ""}
 <div class="field"><label for="title"><span>${tr(c.title)}</span><span class="count" data-count aria-hidden="true">${(draft.title || "").length}/${TITLE_MAX}</span></label>
 <input id="title" name="title" maxlength="${TITLE_MAX}" required value="${draft.title || ""}" autocomplete="off" placeholder="${kind === "bug" ? tr("The screen stays black after sleep") : tr("Hide games I finished")}">
 <div class="similar" data-similar aria-live="polite"></div></div>
 <div class="field"><label for="body"><span>${kind === "bug" ? tr("What happened") : tr("Say more")}</span><span class="opt">${tr("optional")}</span></label>
 ${formatBar("body")}<textarea id="body" name="body" maxlength="${BODY_MAX}" placeholder="${tr(c.body)}">${draft.body || ""}</textarea>${previewBox("body")}</div>
-${filesField(p, formUrl(kind, draft.hhq, about ? about.id : ""))}
+${filesField(p, formUrl(kind, draft.hhq, about ? about.id : ""), ticketLogs(logs, installer))}
 <div class="pair"><div class="field cell-hh"><label for="handheld"><span>${tr("Handheld")}</span>${kind === "bug" ? "" : html`<span class="opt">${tr("optional")}</span>`}</label>
 <select id="handheld" name="handheld"${kind === "bug" ? " required" : ""}>
 <option value=""${draft.handheld ? "" : " selected"} disabled>${tr("Pick your handheld")}</option>${handhelds().map(h => html`<option${val(h, hhName(h))}${BOARD_HANDHELDS.includes(h) ? " data-boards" : ""}${h === "Another handheld" ? " data-other" : ""}${h === draft.handheld ? " selected" : ""}>${hhName(h)}</option>`)}</select></div>

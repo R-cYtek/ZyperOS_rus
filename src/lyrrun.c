@@ -105,6 +105,30 @@ static bool keep(const char *file, const char *words)
 	return atomic_commit(f, file);
 }
 
+unsigned long long lyrrun_key(const lyrrun_job *j)
+{
+	const char *fields[] = { j->title, j->artist, j->album };
+	unsigned long long h = 14695981039346656037ULL;
+	int i;
+
+	/* FNV-1a, including each field's end. Lengths outside LRCLIB's range
+	 * are left out of the request (lf_url). */
+	for (i = 0; i < 3; i++) {
+		const unsigned char *p = (const unsigned char *)fields[i];
+
+		do h = (h ^ *p) * 1099511628211ULL; while (*p++);
+	}
+	if (j->seconds >= 1 && j->seconds <= 3600) h ^= (unsigned)j->seconds;
+	return h ? h : 1;
+}
+
+static void missing(const lyrrun_job *j)
+{
+	snprintf(g_st.none, sizeof g_st.none, "%s", j->song);
+	g_st.none_key = lyrrun_key(j);
+	next(&g_st.missing);
+}
+
 int lyrrun_step(unsigned now)
 {
 	lyrrun_job *j;
@@ -115,6 +139,7 @@ int lyrrun_step(unsigned now)
 	int r, http;
 
 	g_st.none[0] = '\0';
+	g_st.none_key = 0;
 	g_st.landed = false;
 	if (g_state == S_DONE) return 0;
 	if (g_i >= g_list.n) { finish(); return 0; }
@@ -149,8 +174,7 @@ int lyrrun_step(unsigned now)
 			http = net_async_http();
 			if (http == 404) {
 				/* LRCLIB does not have the song: no failure, and remembered */
-				snprintf(g_st.none, sizeof g_st.none, "%s", j->song);
-				next(&g_st.missing);
+				missing(j);
 				return g_state != S_DONE;
 			}
 			if (http == 429) {
@@ -182,8 +206,7 @@ int lyrrun_step(unsigned now)
 			/* No answer about the song: asked about again at the next run */
 			next(&g_st.failed);
 		} else {
-			snprintf(g_st.none, sizeof g_st.none, "%s", j->song);
-			next(&g_st.missing);
+			missing(j);
 		}
 		return g_state != S_DONE;
 	}

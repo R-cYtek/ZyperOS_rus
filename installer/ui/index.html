@@ -395,6 +395,7 @@
 				<button type="button" class="gt-sort art-h" data-sort="video" title="Sort by video: missing first.">Video</button>
 				<button type="button" class="gt-sort gt-num gt-z" data-sort="size" title="Sort by the games' size">Games</button>
 				<button type="button" class="gt-sort gt-num gt-z" data-sort="zart" title="Sort by the size of box art and videos">Box art</button>
+				<button type="button" class="gt-sort gt-z gt-zt" data-sort="card" title="Sort by what is on the ZyperOS card already">On the ZyperOS card</button>
 				<button type="button" class="gt-sort gt-num gt-z" data-sort="zall" title="Sort by the whole size">Total</button>
 				<button type="button" class="gt-fold" id="gt-fold">›</button>
 			</div>
@@ -425,7 +426,7 @@
 		<!-- What the games selected come to, against the card's free room -->
 		<!-- Straight after a card set up here (Add games now): on to
 		     with no games, set up for the handheld all the same -->
-		<p class="skip-games" id="skip-games" hidden><button class="link" type="button" id="skip-games-b">Skip for now</button> · ZyperOS is installed. Copy games later with Add games and files.</p>
+		<p class="skip-games" id="skip-games" hidden><button class="link" type="button" id="skip-games-b">Skip for now</button> · ZyperOS is installed. Copy games later with Add or manage games.</p>
 		<!-- What can't be added, and why: no shelf known for it, a file
 		     missing, one refused; never in the way of Next -->
 		<details class="group games-left" id="games-none" hidden>
@@ -482,6 +483,7 @@
 			<div class="cpav" id="cz-av-table"></div>
 			<p class="sec-total" id="cz-av-total"></p>
 		</div>
+		<p class="mk-bt-none" id="cz-nothing" hidden></p>
 		<p class="mk-bt-none" id="cz-av-none" hidden>No audio or video files were added.</p>
 		</div></div>
 		<!-- For every file compressed: then, how each is checked -->

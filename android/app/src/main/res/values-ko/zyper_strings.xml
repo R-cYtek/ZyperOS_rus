@@ -65,11 +65,13 @@
 
     <!-- What to do -->
     <string name="zy_action_title">무엇을 할까요?</string>
+    <string name="zy_update_zyperos">ZyperOS 업데이트</string>
     <string name="zy_update_card">카드 업데이트</string>
     <string name="zy_update_what">새 시스템을 써요. 게임, 음악, 저장 데이터는 그대로 남아요.</string>
     <string name="zy_update_none">이 카드에는 업데이트할 ZyperOS가 없어요.</string>
     <string name="zy_fix_dark">검은 화면 고치기</string>
     <string name="zy_fix_dark_what">업데이트 후 아무것도 표시되지 않는 R36S용이에요. 게임과 저장 데이터는 그대로 남아요.</string>
+    <string name="zy_install_zyperos">ZyperOS 설치</string>
     <string name="zy_erase_install">지우고 설치</string>
     <string name="zy_erase_what">카드의 모든 것을 지운 다음 ZyperOS를 넣어요.</string>
     <string name="zy_action_add_note">ZyperOS가 있는 카드에 PICO-8이나 PortMaster를 추가하는 것과 Flash Drive로 업데이트하는 것은 컴퓨터의 ZyperOS Installer에서 해요. 둘 다 카드의 게임 파티션에 쓰는데, 이 앱은 그렇게 할 수 없어요.</string>

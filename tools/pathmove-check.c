@@ -280,14 +280,23 @@ static int album_move(const char *card, bool back)
 /* The move, whole */
 static void whole(void)
 {
-	char card[64];
+	char card[64], asked[1200];
+	mp_plays misses = { 0 };
+	const unsigned long long query = 0xfedcba9876543210ULL;
 
 	card_make(card, sizeof card);
+	snprintf(asked, sizeof asked, "%s/Music/" MP_LYR_ASKED, card);
+	CHECK(mp_miss(&misses, FROM "/" S1, 1700000000, query) && mp_save(asked, &misses), "the lyrics miss was not written");
+	mp_free(&misses);
 	CHECK(card_side(card, "a card made") == 0, "the card made here is not all before the move");
 	CHECK(pm_recover(), "a card with no move written down has one");
 	CHECK(album_move(card, false) == 2, "the album was not moved");
 	CHECK(card_side(card, "after the move") == 1, "the move left the card on two sides");
 	CHECK(there(card, TO "/" S2) && !there(card, FROM), "the album's folder is not whole in its new place");
+	CHECK(mp_load_misses(asked, &misses) && !misses.part && misses.n == 1 &&
+	      !strcmp(misses.plays[0].song, TO "/" S1) && misses.plays[0].last == 1700000000 &&
+	      misses.plays[0].query == query, "the lyrics miss did not keep its time and request at the new path");
+	mp_free(&misses);
 	/* Again: there is no such folder now, and nothing changes */
 	CHECK(album_move(card, false) == 0 && card_side(card, "asked again") == 1, "a second move changed something");
 	/* And back, which is the same call turned round */

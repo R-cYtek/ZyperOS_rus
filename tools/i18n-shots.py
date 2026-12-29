@@ -1808,6 +1808,8 @@ for _name, _flags in (("home-allgames", []),
                       ("shelf-allgames", ["--screen", "games"]),
                       ("shelf-allgames-covers", ["--screen", "games", "--view", "covers"]),
                       ("shelf-allgames-grid", ["--screen", "games", "--view", "grid"]),
+                      # its band full of covers, to both edges on a wide canvas
+                      ("shelf-allgames-video", ["--screen", "games", "--view", "video"]),
                       ("allgames-menu", ["--screen", "games", "--menu", "Search Games"]),
                       ("allgames-letter", ["--screen", "games", "--shelf-press", "right", "--shot-at", "400"])):
     EXTRA.setdefault(_name, ("demo", "ALL", _flags))
@@ -3999,6 +4001,13 @@ def part_arg(s):
     return int(m.group(1)), int(m.group(2))
 
 
+def with_foot(names):
+    """`names`, and with a screen of ROOM_WHOLE the one whose foot band
+    room_check holds it to, in the same run"""
+    more = ROOM_WHOLE & set(names) and ROOM_WHOLE_FOOT not in names
+    return list(names) + [ROOM_WHOLE_FOOT] * bool(more)
+
+
 def part_of(names, i, n, runs, english):
     """The I-th of N parts of the shots, for CI's runners: (its shots, the
     shots its English is shot in). A part has its shots in every run (a
@@ -4008,7 +4017,9 @@ def part_of(names, i, n, runs, english):
     first part shoots English in every shot, for the strings no shot draws
     (tools/i18n-unshot.txt), and has as many fewer shots of its own as make
     the parts even: `runs` launches a shot, `english` of them English's. The
-    shots are dealt out in turn, so a screen's many shots go to every part.
+    shots are dealt out in turn, so a screen's many shots go to every part,
+    and one that is measured beside another has that one's English too
+    (with_foot).
     The same shots give every part the same deal."""
     if n == 1:
         return list(names), list(names)
@@ -4018,7 +4029,7 @@ def part_of(names, i, n, runs, english):
     if i == 1:
         return [s for s in names if s in mine], list(names)
     rest = [s for s in names if s not in mine][i - 2::n - 1]
-    return rest, rest
+    return rest, with_foot(rest)
 
 
 def part_takes(names, i, n, runs):
@@ -4200,10 +4211,11 @@ def check():
         print("i18n-shots: English shot too, to read the others against")
     keep = args.keep.resolve() if args.keep else None
     runs = [(d, c) for d in devices for c in langs]
-    names, english = list(shots), shots
+    every_shot = shot_list()
+    names, english = list(shots), {s: every_shot[s] for s in with_foot(shots)}
     if args.part:
         mine, whole = part_of(names, *args.part, len(runs), len(devices))
-        shots, english = {s: shots[s] for s in mine}, {s: shots[s] for s in whole}
+        shots, english = {s: shots[s] for s in mine}, {s: every_shot[s] for s in with_foot(whole)}
 
     # A process a core, each shooting one language as one handheld at a time,
     # the longest first (the first part's English), so none is left to the end

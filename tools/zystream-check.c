@@ -131,6 +131,28 @@ static void sdp_known(void)
 
 static bool reads(const char *text) { sdp_offer o; return sdp_read(text, strlen(text), &o); }
 
+/* Firefox puts the format before the codec. Only the same payload in the
+ * same part can complete a pair, even when the picture is the last part. */
+static void sdp_firefox(void)
+{
+	static const char offer[] =
+		"a=fingerprint:sha-256 0a:1B:2C:3D:4E:5F:60:71:82:93:A4:B5:C6:D7:E8:F9:0A:1B:2C:3D:4E:5F:60:71:82:93:A4:B5:C6:D7:E8:F9\r\n"
+		"m=audio 9 UDP/TLS/RTP/SAVPF 109\r\na=mid:0\r\na=rtpmap:109 opus/48000/2\r\n"
+		"m=video 9 UDP/TLS/RTP/SAVPF 97 126\r\n"
+		"a=fmtp:97 profile-level-id=42e01f;packetization-mode=0\r\n"
+		"a=fmtp:126 profile-level-id=42e01f;packetization-mode=1\r\n"
+		"a=mid:1\r\na=rtpmap:97 H264/90000\r\na=rtpmap:126 H264/90000\r\n";
+	char other[sizeof offer];
+	sdp_offer o;
+
+	CHECK(sdp_read(offer, sizeof offer - 1, &o));
+	CHECK(o.part[0].pt == 109 && o.part[1].pt == 126);
+	/* A format on a different payload cannot complete the pair */
+	memcpy(other, offer, sizeof offer);
+	memcpy(strstr(other, "fmtp:126"), "fmtp:127", 8);
+	CHECK(!reads(other));
+}
+
 static void sdp_stranger(void)
 {
 	static char big[SDP_OFFER_MAX + 64], out[4096];
@@ -162,6 +184,9 @@ static void sdp_stranger(void)
 	CHECK(!reads(big));
 	/* H.264 only in a shape we do not send */
 	bad = strstr(strcpy(big, OFFER), "a=fmtp:104 level-asymmetry-allowed=1;packetization-mode=1"); bad[56] = '0';
+	CHECK(!reads(big));
+	/* The missing format appears only in the sound part */
+	strcat(big, "a=fmtp:104 packetization-mode=1;profile-level-id=42e01f\r\n");
 	CHECK(!reads(big));
 	/* Longer than a browser's */
 	memset(big, 'a', sizeof big - 1);
@@ -346,6 +371,7 @@ int main(void)
 	stun_known();
 	stun_stranger();
 	sdp_known();
+	sdp_firefox();
 	sdp_stranger();
 	rtp_known();
 	rtcp_stranger();

@@ -416,7 +416,11 @@ static void offer(httpd_req *r)
 			return;
 		}
 	} else { httpd_reply_status(r, 403, "no"); return; }
-	if (!body || !sdp_read(body, n, &o)) { httpd_reply_status(r, 400, "offer"); return; }
+	if (!body || !sdp_read(body, n, &o)) {
+		fprintf(stderr, "zystream: cannot answer the browser's offer (%zu bytes)\n", n);
+		httpd_reply(r, 400, "text/plain", "offer", 5, "Cache-Control: no-store\r\n");
+		return;
+	}
 	for (int i = 0; i < ZS_VIEWERS && !v; i++)
 		if (!g_v[i].used) v = &g_v[i];
 	if (!v) { httpd_reply_status(r, 503, "full"); return; }

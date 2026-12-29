@@ -376,7 +376,7 @@ fn no_room(folders: &[(&str, &Files)], need: &[u64], free: u64) -> String {
             let others: u64 = need.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, n)| n).sum();
             format!(
                 "Your PICO-8 does not fit in the card image's boot partition: it needs {} MB, and {} MB are free. \
-                 Install without it, and add it with Add games and files after the card's first start. Nothing was written.",
+                 Install without it, and add it with Add or manage games after the card's first start. Nothing was written.",
                 mb(need[i]),
                 mb(free.saturating_sub(others))
             )

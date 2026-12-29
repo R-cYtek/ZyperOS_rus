@@ -537,6 +537,9 @@ int main(int argc, char **argv)
 	long pid, t;
 	int i;
 
+	/* Start in the half of the tick range where zero is in the future.
+	 * The first pass must ask Syncthing on either side of the sign bit. */
+	clock_skip = 0x80000000u - plat_now_ms();
 	snprintf(scratch, sizeof scratch, "/tmp/zyperos-syncd-check-XXXXXX");
 	if (!mkdtemp(scratch)) return 2;
 	snprintf(card, sizeof card, "%s/card", scratch);

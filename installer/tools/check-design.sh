@@ -28,4 +28,6 @@ fi
 # renderer, the models, their posters and screens, and the list): each one
 # where design-files.py takes it from
 python3 tools/design-files.py --check || fail=1
+# and the check of the packed models, against itself
+python3 tools/pack-models.py --prove || fail=1
 exit $fail

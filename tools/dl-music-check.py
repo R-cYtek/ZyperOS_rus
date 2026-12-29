@@ -36,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -58,7 +59,7 @@ class Lyrics(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         title = q.get("track_name", [""])[0]
-        Lyrics.asked.append((title, q.get("artist_name", [""])[0], self.headers.get("User-Agent", "")))
+        Lyrics.asked.append((title, q.get("artist_name", [""])[0], self.headers.get("User-Agent", ""), q.get("album_name")))
         if title == "First Light":
             body, code = {"trackName": title, "instrumental": False, "plainLyrics": None, "syncedLyrics": WORDS}, 200
         else:
@@ -135,6 +136,10 @@ def main():
             other = card / ALBUM / "02 Open Road.lrc"
             asked = card / "Music/.media/lyrics-asked.tsv"
 
+            # A previous version remembered misses by path, even for a folder used as an album.
+            asked.parent.mkdir(exist_ok=True)
+            asked.write_text(f"ZyperOS music plays 1\nplay\t1\t{int(time.time())}\t{ALBUM}/{SONGS[0]}\n")
+
             # The count alone, before anything is pressed: no cover to ask about, or the run
             # below would ask MusicBrainz
             code, hubs, music, log = walk(binary, card, "counted,music-counted,music,hub", url)
@@ -172,6 +177,8 @@ def main():
             need(titles == ["First Light", "Open Road"], "LRCLIB was asked %s, not once about each song" % titles)
             need(all(a[1] == "Low Tide" for a in Lyrics.asked), "the artist asked by is not the album's folder's")
             need(all(a[2].startswith("ZyperOS/") for a in Lyrics.asked), "a request without the launcher's User-Agent")
+
+            need(all(a[3] is None for a in Lyrics.asked), "a folder name was sent as the album")
 
             # Music turned off: nothing counted, nothing got, nothing asked
             lrc.unlink(missing_ok=True)

@@ -142,6 +142,9 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
    before going on. Where the name printed on a board and its tree disagree
    about the panel, the tree is right, as it drives that screen. The stock
    card is never the card written unless its own checkbox is selected.
+   A ZyperOS card is read by its own `r36s-boot.txt`: the board it names is
+   selected, and one that names only its screen panel shows the boards that
+   have it. It can still be the card written.
 6. **Choose your ZyperOS.** **Latest release**, downloaded from GitHub and
    checked against the release's `SHA256SUMS`; or **Image file**, an
    `.img.xz` or `.img` on this computer. A file with a `SHA256SUMS` beside
@@ -150,7 +153,7 @@ Setup is one page of numbered steps. Choosing in one opens the next, and
 7. **Erase and install** (New Install). Says what will be erased, and waits
    for **Erase this card** to be selected. **Verify data after writing**, on
    to start with, reads back everything written. An Update is always read
-   back.
+   back. Its last page is **Ready to update**.
 
    An R36S card's update has **Fix a dark screen** here, for a handheld that
    shows nothing since an update: the same update, with `zy_start=plain` and
@@ -469,8 +472,10 @@ one is kept in one place: Lexend from `design/fonts` (`ui/fonts`), the
 lettering from `res/web` (`ui/mark*.svg`), and the
 handhelds' 3D models, the site's own files, so the page and zyperos.com show
 the same handhelds: the renderer `site/pixel2.js`, the list that frames and
-lights each one (`site/devices.json`), each one's model and poster (WebP) in
-`design/handhelds/models`, and the ZyperOS screen the site puts on it
+lights each one (`site/devices.json`), each one's poster (WebP) in
+`design/handhelds/models` and its model in `design/handhelds/packed` (packed
+from the same folder's by `tools/pack-models.py`, which a changed model needs
+run again), and the ZyperOS screen the site puts on it
 (`res/readme/<captures>/systems.png`), in `ui/3d` with the site's layout, for
 the handhelds `ui/app.js` knows. `tools/design-files.py` copies them into
 `ui/` before every build: Tauri runs it before `tauri dev` and `tauri build`

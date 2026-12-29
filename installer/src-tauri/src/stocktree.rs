@@ -385,10 +385,15 @@ pub fn boards_of(tree: &[u8]) -> Vec<&'static str> {
 pub struct Stock {
     /// "read", or why there is no tree to read: "no-card", "several" stock
     /// cards, "unclear" which of the card's trees is in use, "unreadable",
-    /// "unread" (cards::stock_keyed)
+    /// "unread" (cards::stock_keyed); or, with no stock card, "zyperos" for
+    /// a ZyperOS card and "several-zyperos" for more than one
+    /// (cards::read_stock)
     pub found: &'static str,
     /// The boards the tree is the tree of (boards_of)
     pub boards: Vec<&'static str>,
+    /// A ZyperOS card names one board (r36s::fits), not only a panel that
+    /// several share. False for a stock card
+    pub named: bool,
     /// The tree's file, by its name
     pub file: String,
     /// The card it was on (Card::id): with one reader the stock card takes
@@ -401,13 +406,13 @@ pub struct Stock {
 
 impl Stock {
     pub(crate) fn no(found: &'static str) -> Stock {
-        Stock { found, boards: Vec::new(), file: String::new(), card: None, key: None }
+        Stock { found, boards: Vec::new(), named: false, file: String::new(), card: None, key: None }
     }
 
     fn read(path: &Path) -> Stock {
         let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         match bytes(path) {
-            Some(tree) => Stock { found: "read", boards: boards_of(&tree), file, card: None, key: None },
+            Some(tree) => Stock { found: "read", boards: boards_of(&tree), named: false, file, card: None, key: None },
             None => Stock { file, ..Stock::no("unreadable") },
         }
     }
@@ -607,6 +612,7 @@ mod tests {
         let stock = |found, boards: &[&'static str], file: &str| Stock {
             found,
             boards: boards.to_vec(),
+            named: false,
             file: file.into(),
             card: (!matches!(found, "no-card" | "several")).then(|| "disk4".into()),
             key: None,

@@ -13,11 +13,17 @@ lights and lines are a tree of files in the case's folder.
 The cards are plain folders, and ZT_NO_JAIL=1 leaves out the mounts, but in
 the cases marked @case(MOUNTS): these mount cards of their own, on Linux as
 root, in a mount namespace made for the check (unshare). This file runs
-itself again for them, through sudo -n where it may, and says it skipped them
-elsewhere. @case(LINUX) is for the ones about processes, which need no root.
-In @case(TRACE), on Linux alone, and @case(KILLED) a run ends what a killed
-one left, which it waits for with ptrace: Yama lets only root do that to a
-process that is not its child, so there these go with the ones for root.
+itself again for them, and says it skipped them elsewhere. @case(LINUX) is for
+the ones about processes, which need no root. In @case(TRACE), on Linux alone,
+and @case(KILLED) a run ends what a killed one left, which it waits for with
+ptrace: Yama lets only root do that to a process that is not its child, so
+there these go with the ones for root.
+
+On Linux a user with sudo -n runs all of it as root, as the runner is on a
+handheld (whole_as_root). A run looks at every process for what an earlier one
+left, and starts nothing while there is one that it cannot tell. Root can read
+them all; a user may not read each of its own, and GitHub's computers have one
+like that, so every run was refused there.
 
 Needs OpenSSL 3 or newer, as signing does; skips without."""
 from concurrent.futures import ThreadPoolExecutor
@@ -1695,13 +1701,26 @@ def can_trace():
     return os.geteuid() == 0 or not f.exists() or f.read_text().strip() == '0'
 
 
+def has_sudo():
+    return bool(shutil.which('sudo')) and not subprocess.run(['sudo', '-n', 'true'], capture_output=True).returncode
+
+
+def whole_as_root():
+    """The command that runs this whole file as root, for a user of Linux who
+    may; None for root itself and where there is no such way"""
+    if not sys.platform.startswith('linux') or os.geteuid() == 0 or not has_sudo():
+        return None
+    keep = [f'{k}={os.environ[k]}' for k in ('PATH', 'CC', 'OPENSSL', 'PKG_CONFIG_PATH') if k in os.environ]
+    return ['sudo', '-n', 'env', *keep, 'PYTHONDONTWRITEBYTECODE=1', sys.executable, __file__]
+
+
 def as_root():
     """The command that runs this file's cases for root in mounts of their
     own; None and why when there is none"""
     if not sys.platform.startswith('linux'):
         return None, 'mount namespaces are Linux\'s'
     sudo = [] if os.geteuid() == 0 else ['sudo', '-n']
-    if sudo and (not shutil.which('sudo') or subprocess.run(['sudo', '-n', 'true'], capture_output=True).returncode):
+    if sudo and not has_sudo():
         return None, 'not root, and no sudo -n'
     unshare = [*sudo, 'unshare', '--mount', '--propagation', 'private']
     if subprocess.run([*unshare, 'mount', '-t', 'tmpfs', 'none', '/mnt'], capture_output=True).returncode:
@@ -1735,6 +1754,9 @@ if __name__ == '__main__':
     if not have_openssl():
         print('check-board-test: running a test skipped (needs OpenSSL 3)')
         sys.exit(0)
+    whole = None if sys.argv[1:] else whole_as_root()
+    if whole:
+        sys.exit(subprocess.run(whole).returncode)
     linux = sys.platform.startswith('linux')
     here, root = set(sys.argv[1:]), set()
     if not here:

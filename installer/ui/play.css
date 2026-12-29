@@ -100,9 +100,6 @@ html:is(.fun-alone, .zy-guest, .zv-guest) #main :is(img.zy, .say) { opacity: 0 !
 .fin-tile > b.long { font-size: 19px; overflow-wrap: anywhere; } .fin-key u { text-decoration: none; } .fin-key [hidden], .fin-bar[hidden] { display: none; } .fin-step small.bad, .fin-said { color: var(--warning); } .fin-said { font-size: 13px; }
 .fin-notes { padding: 0 2px; font-size: 13.5px; line-height: 1.45; color: var(--text-soft); text-align: left; } .fin-notes p { margin: 0 0 3px; }
 .fin-det p { margin: 0 0 6px; } .fin-det p:last-child { margin: 0; } .fin-det { max-height: 45vh; overflow: auto; }
-/* The header with the score in it: a page name that no longer fits beside its workflow's has the line to itself, the
-   workflow's name wrapped out of sight above it */
-.top > .where { flex: 0 1000 auto; min-width: min-content; } .where #where-name { display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: flex-end; height: 1.4em; line-height: 1.4; overflow: clip; }
 @media (max-width: 800px), (max-height: 720px) { .fin-step button { padding: 7px 11px; white-space: nowrap; } .fin-card h2 { font-size: 15.5px; } .fin-card { gap: 12px; } .fin-card > div { padding-right: 14px; } .fin-step b { font-size: 14px; } .fin-step small { font-size: 12px; } }
 @media (max-height: 680px) { #fin, .fin-in { gap: 8px; } #fin { padding: 2px 26px 8px; } .fin-bar { margin: 6px 0 4px; } .fin-foot button:not(.link) { padding: 8px 16px; min-height: 0; } .fin-prob { min-height: 96px; padding: 10px 14px; } }
 .fin-key[hidden], .fin-bar[hidden], .fin-key [hidden] { display: none; }

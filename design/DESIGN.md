@@ -1439,7 +1439,9 @@ would come nearer than 32 to it (Italian's "In evidenza" by the Grid's
 "12 / 21"), it stands 32 right of START's word instead.
 
 **Spotlight:** system name and count on the left, the console art on the
-right, five nearby sprites in an unframed dock below. The selected sprite
+right, the nearby sprites in an unframed dock below, three either side of
+the selected one on a 4:3 canvas and more on a wider one (Rows on a wider
+canvas, below). The selected sprite
 has Highlight's mark (3.5): Bar's bar where the underline always was, 16
 under it, Border's ring round its 128-unit place, holding still as the dock
 slides under it, Lift's rise on its own shadow, or None's others a step
@@ -1453,6 +1455,35 @@ its mark (Highlight's, 3.5; Bar's bar where its underline was) sits a grid
 step under the whole cell, never on the art, and
 the name a little lower again, so tall art such as the Game Boy keeps its
 lower body clear.
+**Rows on a wider canvas** *(2026-12-28: on the Smart Pro and the Smart
+Pro S every row across was as short as on 4:3, with ground at both ends)*:
+a row about the canvas's middle shows as many items as reach the canvas's
+edges. Each item keeps its size and its pitch, and the focused one its
+place; more come in at both ends, and the last may be cut by the edge. The
+count is from the canvas's width, by one rule for all of them
+(`canvas_row_half`, src/canvas.h), never from a handheld's name. A 4:3 or a
+square canvas has the count the row was made with, whatever its size. A
+shelf of fewer games than the row has places shows each of them once.
+
+| Row | Pitch | 4:3, 1:1 | 1368 | 1624 |
+|---|---|---|---|---|
+| Spotlight's dock | 152 | 7 | 9 | 11 |
+| The covers (below) | 168 from the far pair | 5 | 7 | 9 |
+| The Video view's band (11.57) | 108 | 7 | 13 | 15 |
+| Album's strip in the viewer | 62 | 17 | 23 | 27 |
+
+Gallery, at a pitch of 328, always drew what its canvas has room for: three
+on 4:3, five on 16:9, where they reach the edges. What a grid shows across is its own rule's
+(below, 11.47). A row has seven places a side at the most (`ROW_HALF_MAX`),
+inside the eight covers a side a shelf keeps, so a wider row keeps no more
+pictures in memory. The places are asked for ahead as the others are: the
+stills of the home's first picture, a shelf's covers, two past the row's
+end as it opens, and the pictures of the viewer's strip. Only the
+count follows the width: L1 and R1 on the covers and the Video view's band
+jump seven games on every canvas, round the ends, and six on a shelf of
+seven, where seven would come back to the same game (`games_jump`).
+`check-widerow`.
+
 **Grid** *(2026-11-15, the dense layout, with the shelves' Grid, 11.47)*: the
 systems in a grid, more of them at once, each its still with its concise name
 under it, **text-soft**; the focus as Highlight marks it (3.5): the focused
@@ -1530,7 +1561,8 @@ sheet always has something in it. A foot names no key that does nothing
 nothing to play named it and it did nothing.)*
 **L1**/**R1** jump three systems, coming round past either end as a step
 does, the row moving all three in the press's direction in **move** and
-**out**; on a games shelf they jump a screenful. **Up**/**Down** on the home
+**out**; on a games shelf's covers and Video view they jump seven games, on
+its List and Grid a screenful. **Up**/**Down** on the home
 jump the same way, by what MENU > System Order (11.29) says: with release
 date, three systems, as L1/R1 do; with A to Z, **Down** goes to the first
 system of the next letter and **Up** to the first of the cursor's own letter,
@@ -1587,8 +1619,9 @@ its side cards (its coverflow, until MP4's shelf became a games shelf's in
 11.67): 0.82 radians, the near edge outward, seen through the same weak
 perspective, the far edge shorter. The near pair is at 72% and 290 out, at
 side alpha 150, the far pair at 56% and 458 out, 48%, standing partly past
-the screen's edge for the widest boxes;
-a cover sliding in comes from 560 out, unseen, its picture decoded before it
+the screen's edge for the widest boxes; a wider canvas has more pairs past
+that one, 168 apart, at its size, its turn and its 48%;
+a cover sliding in comes from 102 past the last pair (560 out on 4:3), unseen, its picture decoded before it
 shows (src/games.c's seats). A turned cover is narrower, which is what lets
 five fit with the focused one at its size, and the near pair stays clear of
 the focused cover for every shape of box. *(2026-11-18: more covers than
@@ -3836,10 +3869,10 @@ under a rule, **Thank you for every tip** over the row **The list**,
 `zyperos.com/tip`, with no name of theirs here; and held at the foot,
 under the footer's rule, the note "All licenses are in Licenses/". The last
 two have a QR code each, one a page so a phone's scanner never picks the wrong one, since a handheld cannot
-open a link. The fifth, headed **Thank You**, says "Thank you for playing,
+open a link. The fifth, **Discord**, says "Thank you for playing,
 testing and sharing ZyperOS." beside the Discord's code, named **Join the
-Discord** over `discord.gg/Ust8sE22Tm`. The sixth, headed **Support
-ZyperOS**, says "If you'd like to help me keep it going, a one-time tip is
+Discord** over `discord.gg/Ust8sE22Tm`. The sixth, **Leave a
+Tip**, says "If you'd like to help me keep it going, a one-time tip is
 welcome. It's optional and unlocks nothing." (as zyperos.com/tip says)
 beside the tip page's code, named **Leave a Tip** over `zyperos.com/tip`.
 On both the code is on a tile at the panel's left, as large as the panel
@@ -3851,10 +3884,14 @@ code is drawn as Wi-Fi File Transfer's (11.16, `hotpanel_code_in`: ink on
 Beard's surface in both themes). No colon in their words, in any language.
 `check-about-shots` reads exactly one code a page with zbarimg on every
 handheld.
-Every page uses the standard menu panel and one measured width. The **meta**
-**text-dim** page count, "1 / 6" to "6 / 6",
-sits at the right of the panel's heading, with space reserved around the
-centered title. No page text floats over the shelf. No row changes a
+Every page uses the standard menu panel and one measured width. The pages are
+its tabs, in MENU's own tab row (11.3) in the heading's place: **ZyperOS**,
+**Handheld**, **The name**, **Thanks**, **Discord** and **Leave a Tip**, going
+round. L1 and R1 turn them, and Left and Right too, as no row here has a use
+for them. The panel is as tall as the screen allows whichever is on, a page
+that walks the same whole number of rows as one that fits, so it holds still
+as they turn; the photo and the codes come in from the side with their page.
+No page text floats over the shelf. No row changes a
 setting. Host shots: `--about 0` to `5`, and `--about-scroll F` (0 to 1) for any of the first four pages scrolled F of the way down; the Panel row comes from a `boot-times` in `ZYPEROS_FLAG_DIR`. *(I picked Details, then put its page information inside the panel,
 2026-11-04. On 2026-11-06 came the page on the name, a tribute to my dog,
 and a thank-you page to the open-source work ZyperOS is built on. On 2026-11-07 it stopped scrolling by itself, so I can scroll it. On 2026-11-16 the thanks became one page that scrolls, like the name's, so I can thank those who help me with other handhelds there. On 2026-11-28 a helper's handhelds went on to a second line rather than be cut or shortened, and a thank-you page with the Discord's QR code came, with a page of its own for an honest, optional tip: one code a page. On 2026-12-14 the first pages stopped scrolling by themselves too, for the Up and Down the others have, and the second page came to name the panel, as the Brick's start does under Zyper.)*
@@ -9905,7 +9942,7 @@ again once, as the page closes on a change, from the saved library, keeping
 the player's place (`shelves_reload`). The setting is one word in the device
 database, `home.hidden`: the tags that are off ("PRT,RECENT"; Collections' is COLL, Album's SHOT),
 so a new system is On without anyone saying so (src/homesys.h). Host shots:
-`--homesys-page ROW`. ZyperOS Installer's **Systems** step sets it for a card
+`--homesys-page ROW`. ZyperOS Installer for Android's **Systems** step sets it for a card
 it erases, before there is a database: the tags it turned off go in
 `zyperos-home.txt` on the boot partition, launch.sh copies the file beside the
 database at the first start, and the launcher puts its `hidden=` line in
@@ -10474,13 +10511,11 @@ the player brings the PICO-8 for Raspberry Pi zip they bought
 ARM program) and `pico8.dat` beside it, in `Bios/PICO-8` (src/pico8.h). Its
 words never call it ZyperOS's: **Your PICO-8**.
 
-**Adding it.** ZyperOS Installer's **Extras** step, after What to do: optional,
-the zip chosen or dropped on the window. **Update card** and **Erase and
-install** carry it, and **Add PICO-8** (**Add PICO-8 or PortMaster** for a
-device that runs ports), on What to do for a card that has started, puts the
-two files onto its ZYPEROS volume, no system written, no password asked. On a card
-that never started, the files ride in the image's boot partition and its first
-start moves them (installer/README.md). By hand, the zip as it comes or its two
+**Adding it.** ZyperOS Installer's **Add Files** page: **PICO-8**, the
+zip chosen or dropped on the window. **New Install** with games added
+now, and **Update**, copy it after ZyperOS is written; **Add games and
+files** copies it to a card that already has ZyperOS, onto its ZYPEROS
+volume, no system written, no password asked (installer/README.md). By hand, the zip as it comes or its two
 files into `Bios/PICO-8`: the launcher takes the files out of a zip at its next
 start or Rescan and says so in a one-line message (11.8): "Your PICO-8 0.2.7 is
 ready.", or "… is not the PICO-8 for Raspberry Pi zip." for any other zip.
@@ -10882,14 +10917,15 @@ read whole; a name or a line still wider than 640 slides (8 Principles).
 
 **The band** at the foot, from y 524, on **surface** at 92% so the snap
 shows through a little: the covers in a row, a step of 108 apart, the
-focused one's in a box of 108 x 144 and the others' 90 x 120, each whole at
+focused one's in a box of 108 x 144 and the others' 90 x 120 (three either
+side of it on a 4:3 canvas, to the edges on a wider one, 11.1), each whole at
 its own shape, their feet on one line at 692, the others at 80%; the
 focused cover ringed as the shelf grid's is (11.47: **accent-ink**, a focus
 gap of the band's ground). They glide as the cover row does, in **move**
 (the same motion, games_row). Under them, every shelf's foot (11.4): B
 Systems (Back in a folder), A Play, Resume, Open or Install, START Covers,
 Y From the Start when there is a resume point, X Details, spread from B to
-X. Left and Right step, Up and Down jump a letter, L1 and R1 a screenful,
+X. Left and Right step, Up and Down jump a letter, L1 and R1 seven games,
 as on the cover row.
 
 **At rest.** After **hold-band** (2 s) with no press on a game whose snap
@@ -12950,7 +12986,8 @@ picture whole on ink, as large as the screen holds it, a screenshot at a
 whole number of the panel's pixels and a photo fitted. At the top left, the
 name's card: where it is ("Library · 3 / 13"), the name, its system and
 time. At the foot, a strip of the pictures round it (`album-strip` 56, the
-one on the screen `album-strip-on` 78) over the keys. Until the whole
+one on the screen `album-strip-on` 78), to both edges of the canvas, over
+the keys. Until the whole
 picture is read, its tile's is shown in its place. A file that will not read
 as a picture says "This picture cannot be shown" in its place, and can
 still be deleted. So does a picture over 25 megapixels

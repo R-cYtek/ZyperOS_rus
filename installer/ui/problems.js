@@ -14,7 +14,8 @@
 
 	// ---- the problems, those that must be fixed first
 	const later = new Set(), keyOf = (s) => s.what + "\n" + s.items.map((x) => x.name).join("\n");
-	window.zProblemLater = (s, on) => { if (on) later.add(keyOf(s)); else later.delete(keyOf(s)); render(); };
+	// (`s`: one, or a list of them, the page drawn once)
+	window.zProblemLater = (s, on) => { for (const x of [].concat(s)) if (on) later.add(keyOf(x)); else later.delete(keyOf(x)); render(); };
 	// they don't fit: each way to make them fit
 	let full = 0;
 	const HOLD = " larger than what the ZyperOS card can hold", WONT = "The current selections will not fit on the ZyperOS SD card";
@@ -124,7 +125,8 @@
 	};
 	// under what is wrong: the file or game it is, or each problem's name; never that all is well
 	window.zProblemSub = (l) => {
-		if (l.length > 1) return l.map((s) => s.what).join(" · ");
+		// (each game with two copies is a problem of its own: its words once, with how many)
+		if (l.length > 1) return [...new Set(l.map((s) => s.what))].map((x) => { const n = l.filter((s) => s.what === x).length; return n > 1 ? x + " (" + n.toLocaleString() + ")" : x; }).join(" · ");
 		const s = l[0], n = s.items.length, on = s.where === "SD card" && !/on your SD card/.test(s.what);
 		if (!n && s.sum) return s.sum;
 		return (on ? "On your SD card: " : "") + (n === 1 ? s.items[0].name.replace(/\.(cue|gdi|ccd|mds|m3u)$/i, "") : s.sum || n.toLocaleString() + " " + s.unit[1]);

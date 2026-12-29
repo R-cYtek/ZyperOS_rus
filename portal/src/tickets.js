@@ -172,6 +172,16 @@ export async function claimTicket(env, ticket, requestId, person, installer = fa
   return true;
 }
 
+// What a report with this ticket gets now: "here" (its logs go with it), "gone" (the hour is over, or no such
+// ticket), "" (another report has them) or null (the database did not say)
+export async function ticketState(env, ticket, t = now()) {
+  if (!TICKET.test(String(ticket || ""))) return "";
+  const row = await env.DB.prepare("SELECT request_id, report_id, created_at FROM tickets WHERE id = ?").bind(ticket).first().catch(e => { console.error("ticket state", e.message); });
+  if (row === undefined) return null;
+  if (row) return row.request_id || row.report_id ? "" : row.created_at > t - HOUR ? "here" : "gone";
+  return await isHeld(env, ticket, t) ? "here" : "gone";
+}
+
 // Daily: tickets nobody claimed within the hour go, with their logs
 export async function expireTickets(env, t = now()) {
   const old = (await env.DB.prepare("SELECT id, key FROM tickets WHERE request_id IS NULL AND report_id IS NULL AND created_at < ?").bind(t - HOUR).all()).results;

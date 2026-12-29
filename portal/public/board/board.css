@@ -1136,6 +1136,11 @@ pre.welcome { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .addbox .thumbs{padding:12px 12px 4px}
 .addbox .logf .thumb{flex:none}
 .addbox .ctools{border-top:0;padding:6px 8px}
+/* The logs a handheld or the Installer sent ahead, as a file already there */
+.tlog{display:flex;align-items:flex-start;gap:10px;margin:0;padding:12px 14px 6px;font-size:15px}
+.tlog .px{flex:none;width:20px;height:20px;color:var(--accent-ink)}
+.tlog.gone .px{color:var(--warning)}
+.tlog span span{display:block;font-size:13.5px;line-height:1.45;color:var(--text-soft)}
 .hint.bad{color:var(--warning)}
 .notadded li{margin:0 0 8px}
 input.sr:focus-visible + .addf{outline:3px solid var(--accent-ink);outline-offset:2px}

@@ -17,7 +17,7 @@ from the image by another tool, can't start the launcher, and the start says
 so instead: plastron's init.d/brick (the Brick, the Smart Pro) and
 init.d/smartpros find one missing, and the splash shows this until POWER turns
 the handheld off. It is the launcher's page (DESIGN.md 5): Zyper beside the
-heading; two raised tiles, the steps of ZyperOS Installer's Update card with
+heading; two raised tiles, the steps of ZyperOS Installer's Update ZyperOS with
 what it keeps in one, a QR code to the help page (zyperos.com/fix/, in the
 boot screen's language) over its address in the other; what POWER does at the
 foot. The words are res/strings' boot.closed_*, the sizes, colors and places
@@ -113,7 +113,7 @@ ZYPER_CELL = 4.8                 # DESIGN.md 10.1: three of the Pixel 2's pixels
 CHECK = ((0.30, 0.52), (0.44, 0.66), (0.71, 0.36))   # src/ds/glyph.c's check, in its box
 CHECK_PEN = 0.055
 SMOOTH = 4                       # shapes are drawn this many times over and smoothed down
-NAMES = ("ZyperOS Installer", "Update card")         # SemiBold in the steps, and kept on one line
+NAMES = ("ZyperOS Installer", "Update ZyperOS")         # SemiBold in the steps, and kept on one line
 QRTEXT = os.environ.get("QRTEXT") or os.path.join(ROOT, "build-native", "qrtext")
 LANGUAGES = os.path.join(ROOT, "site", "i18n", "languages.json")
 
@@ -579,9 +579,9 @@ def main():
             return 1
         # ZyperOS Installer's button as its desktop window prints it, in
         # English, in every language (as POWER is)
-        unprinted = [c for c in i18n.CODES if "Update card" not in words(c)["steps"][1]]
+        unprinted = [c for c in i18n.CODES if "Update ZyperOS" not in words(c)["steps"][1]]
         if unprinted:
-            print("check-genclosed: boot.closed_step2 must say Update card as printed: %s" % ", ".join(unprinted))
+            print("check-genclosed: boot.closed_step2 must say Update ZyperOS as printed: %s" % ", ".join(unprinted))
             return 1
         # Each code says its language's help page, as a camera reads it
         unread = []

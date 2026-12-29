@@ -640,6 +640,24 @@ pub fn on_card(root: &std::path::Path) -> Option<String> {
     find(value_in(&text, "zy_board_id")?).map(|b| b.id.to_string())
 }
 
+/// The boards a card's r36s-boot.txt (`text`) fits, for Read That Card, and whether it names one of them: the one its
+/// zy_board_id= line names, or the only one its zy_clone= line is of. A card from before the first of those lines has
+/// only its panel's, which several boards share: all of them, none named. A board id whose panel or clone board is not
+/// the one the file starts was changed by hand since, and names nothing. Nothing for a card with none of the lines
+pub fn fits(text: &str) -> (Vec<&'static str>, bool) {
+    let has = |key: &str| value_in(text, key).filter(|v| !v.is_empty());
+    let (panel, clone) = (has("zy_panel"), has("zy_clone"));
+    if let Some(b) = has("zy_board_id").and_then(find).filter(|b| b.id != NOT_SURE && b.panel == panel && b.clone == clone) {
+        return (vec![b.id], true);
+    }
+    if panel.is_none() && clone.is_none() {
+        return (Vec::new(), false);
+    }
+    let all: Vec<_> = BOARDS.iter().filter(|b| if clone.is_some() { b.clone == clone } else { b.panel == panel }).map(|b| b.id).collect();
+    let named = clone.is_some() && all.len() == 1;
+    (all, named)
+}
+
 /// A boot partition's FAT (its whole bytes) with the board lines of the
 /// card's own r36s-boot.txt (`card`, read on the card: cardfile.rs) put in
 /// the image's, for an update with no board picked: each of KEPT, under its
@@ -765,6 +783,27 @@ pub(crate) mod tests {
 
     /// The card's own r36s-boot.txt, as plastron's build puts it on R36SBOOT
     const CARDS: &str = include_str!("../../../plastron/buildroot/board/r36s/r36s-boot.txt");
+
+    /// Read That Card with a ZyperOS card: every board's own lines name that board, a panel alone names none of the
+    /// boards that share it, and a commented-out line says nothing
+    #[test]
+    fn a_zyperos_card_fits_what_its_file_says() {
+        for b in BOARDS.iter().filter(|b| b.id != NOT_SURE) {
+            let line = |k: &str, v: Option<&str>| v.map(|v| format!("{k}={v}\n")).unwrap_or_default();
+            let lines = line("zy_panel", b.panel) + &line("zy_clone", b.clone);
+            assert_eq!(fits(&format!("{lines}zy_board_id={}\n", b.id)), (vec![b.id], true), "{}", b.id);
+            let (all, named) = fits(&lines);
+            assert!(all.contains(&b.id) && !named || all == [b.id] && b.clone.is_some(), "{}: {all:?} {named}", b.id);
+        }
+        let (panel, named) = fits("zy_panel=4v22\n#zy_board_id=v21\n");
+        assert!(panel.contains(&"v21") && panel.contains(&"v22") && panel.contains(&"v30") && !panel.contains(&"v12-panel4") && !named);
+        // The panel changed by hand since the board was picked
+        let (other, named) = fits("zy_panel=4\nzy_board_id=v21\n");
+        assert!(other.contains(&"v12-panel4") && !other.contains(&"v21") && !named);
+        assert_eq!(fits(CARDS), (vec![], false), "the file as a new card has it");
+        assert_eq!(fits("zy_board_id=not-sure\nzy_panel=\n"), (vec![], false));
+        assert_eq!(fits("zy_board_id=v99\n"), (vec![], false));
+    }
 
     /// The Android app's boards (installer-data.json) are these, in this
     /// order, with the same panels, clone boards and boot file

@@ -42,7 +42,7 @@ def http(port, method, path, body=None):
         with urllib.request.urlopen(req, timeout=3) as r:
             return r.status, r.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
-        return e.code, ""
+        return e.code, e.read().decode("utf-8", "replace")
 
 def attr(t, v):
     return struct.pack(">HH", t, len(v)) + v + b"\0" * (-len(v) % 4)
@@ -136,7 +136,7 @@ def main():
         check(http(port, "POST", "/w/offer", OFFER.encode())[0] == 403, "an offer with no code")
         check(http(port, "POST", "/w/offer?k=" + KEY[:-1] + "x", OFFER.encode())[0] == 403, "a wrong key")
         check(http(port, "POST", "/w/offer?k=" + KEY[:-1], OFFER.encode())[0] == 403, "a short key")
-        check(http(port, "POST", "/w/offer?k=" + KEY, b"m=application 9 X\r\n")[0] == 400, "a right key with no offer")
+        check(http(port, "POST", "/w/offer?k=" + KEY, b"m=application 9 X\r\n") == (400, "offer"), "a right key with no offer")
         u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         # nobody is let in yet: the UDP port is silent
         check(ask(u, port, b"\x00" * 20) is None, "silence to zeros")
@@ -265,6 +265,7 @@ def main():
         except subprocess.TimeoutExpired:
             p.kill(); out, err = p.communicate()
             check(False, "it ends on SIGTERM")
+    check("cannot answer the browser's offer" in err, "the sender reports an unsupported offer")
     check("PIN-CLOSED" in out, "the launcher is told that the PIN closed")
     check("VIEWERS" not in out, "nobody watches without a handshake: %r" % out)
     check(err.count("leaves: silent") >= 3, "three silent viewers left")

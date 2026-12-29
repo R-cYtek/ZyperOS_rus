@@ -952,6 +952,11 @@ static void textures(album_state *st, int top)
 	album_ask_again(st);
 	if (!st->ntex) return;
 	alb_window(&st->lay, top, &first, &last);
+	/* A wide canvas's strip reaches past the rows round the focus */
+	if (st->strip && st->cur >= first && st->cur <= last) {
+		if (first > st->cur - st->strip) first = st->cur > st->strip ? st->cur - st->strip : 0;
+		if (last < st->cur + st->strip) last = st->cur + st->strip < st->ntex ? st->cur + st->strip : st->ntex - 1;
+	}
 	for (int i = st->win_first; !hold && i <= st->win_last && i < st->ntex; i++) {
 		album_tex *x = &st->tex[i];
 

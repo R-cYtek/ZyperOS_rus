@@ -553,7 +553,7 @@ private fun ActionStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
     val blocked = pages.updateBlocked(s, r)
     Panel(z) {
         Choice(
-            z, stringResource(R.string.zy_update_card), blocked?.let { words(it) } ?: stringResource(R.string.zy_update_what),
+            z, stringResource(R.string.zy_update_zyperos), blocked?.let { words(it) } ?: stringResource(R.string.zy_update_what),
             glyph = Glyphs.UPDATE, on = s.action == Action.UPDATE && !s.dark, enabled = blocked == null,
         ) { act.action(Action.UPDATE) }
         // An R36S's card only: Update card that also writes both start lines
@@ -562,7 +562,7 @@ private fun ActionStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
             glyph = Glyphs.DARK, on = s.action == Action.UPDATE && s.dark,
         ) { act.dark() }
         Choice(
-            z, stringResource(R.string.zy_erase_install), stringResource(R.string.zy_erase_what),
+            z, stringResource(R.string.zy_install_zyperos), stringResource(R.string.zy_erase_what),
             glyph = Glyphs.ERASE, on = s.action == Action.FRESH, erases = true,
         ) { act.action(Action.FRESH) }
     }
@@ -826,7 +826,7 @@ private fun ReviewStep(s: UiState, pages: Pages, z: ZyColors, act: Actions) {
             + (plan.panel?.let { " · " + it.name } ?: "")
             + (if (plan.motor) " · " + stringResource(R.string.zy_review_motor_added) else "")))
         add(Triple(Step.ACTION, R.string.zy_track_action, stringResource(
-            if (fresh) R.string.zy_erase_install else if (plan.dark) R.string.zy_fix_dark else R.string.zy_update_card)))
+            if (fresh) R.string.zy_install_zyperos else if (plan.dark) R.string.zy_fix_dark else R.string.zy_update_zyperos)))
         add(Triple(Step.SOURCE, R.string.zy_track_source, zyperos))
         add(Triple(Step.EXTRAS, R.string.zy_track_extras, stringResource(R.string.zy_none_extras)))
         if (pages.applies(s, Step.SYSTEMS)) {

@@ -3,6 +3,7 @@
  *
  *   ZyperOS music plays 1
  *   play <TAB> count <TAB> last <TAB> path
+ *   miss <TAB> query <TAB> last <TAB> path  (Get Lyrics only)
  *
  * The path last and to the line's end, so it needs no escape but a line's
  * end, which no path on the card has (exFAT allows none). */
@@ -44,10 +45,11 @@ static mp_play *add(mp_plays *p, const char *song)
 	if (!(p->plays[p->n].song = strdup(song))) return NULL;
 	p->plays[p->n].count = 0;
 	p->plays[p->n].last = 0;
+	p->plays[p->n].query = 0;
 	return &p->plays[p->n++];
 }
 
-bool mp_bump(mp_plays *p, const char *song, long long now)
+static bool record(mp_plays *p, const char *song, long long now, unsigned long long query)
 {
 	mp_play *e = NULL;
 	int i;
@@ -58,7 +60,18 @@ bool mp_bump(mp_plays *p, const char *song, long long now)
 	if (!e && !(e = add(p, song))) return false;
 	if (e->count < INT_MAX) e->count++;
 	e->last = now;
+	e->query = query;
 	return true;
+}
+
+bool mp_bump(mp_plays *p, const char *song, long long now)
+{
+	return record(p, song, now, 0);
+}
+
+bool mp_miss(mp_plays *p, const char *song, long long now, unsigned long long query)
+{
+	return query && record(p, song, now, query);
 }
 
 /* qsort has no context: the record being ordered stands here */
@@ -92,7 +105,10 @@ static bool fold(mp_plays *p)
 			mp_play *again = &p->plays[ord[k]];
 
 			first->count = first->count > INT_MAX - again->count ? INT_MAX : first->count + again->count;
-			if (again->last > first->last) first->last = again->last;
+			if (again->last > first->last) {
+				first->last = again->last;
+				first->query = again->query;
+			}
 			free(again->song);
 			again->song = NULL;
 		}
@@ -112,7 +128,7 @@ static bool magic(const char *line)
 	return !strncmp(line, MP_MAGIC, n) && (!strcmp(line + n, "\n") || !strcmp(line + n, "\r\n"));
 }
 
-bool mp_load(const char *file, mp_plays *out)
+static bool load(const char *file, mp_plays *out, bool misses)
 {
 	FILE *f;
 	char *line = NULL;
@@ -142,7 +158,8 @@ bool mp_load(const char *file, mp_plays *out)
 	}
 	while ((len = getline(&line, &cap, f)) >= 0) {
 		long long last;
-		int count, at = 0;
+		unsigned long long query = 0;
+		int count = 1, at = 0;
 		mp_play *e;
 
 		/* A line with no end is a file cut short: what came before it stands */
@@ -153,9 +170,13 @@ bool mp_load(const char *file, mp_plays *out)
 		 * file's end before, and the next song saved the record without
 		 * every line after it. */
 		if (strlen(line) != (size_t)len) continue;
-		if (sscanf(line, "play\t%d\t%lld\t%n", &count, &last, &at) != 2 || at <= 0 || !line[at] || count <= 0) continue;
+		if (misses) {
+			if (sscanf(line, "miss\t%llu\t%lld\t%n", &query, &last, &at) != 2 || !query) continue;
+		} else if (sscanf(line, "play\t%d\t%lld\t%n", &count, &last, &at) != 2 || count <= 0) continue;
+		if (at <= 0 || !line[at]) continue;
 		if (!(e = add(out, line + at))) { out->part = true; break; }
 		e->count = count;
+		e->query = query;
 		e->last = last;
 	}
 	/* The card stopped giving the file: the rest of it is not here */
@@ -166,6 +187,9 @@ bool mp_load(const char *file, mp_plays *out)
 	return true;
 }
 
+bool mp_load(const char *file, mp_plays *out) { return load(file, out, false); }
+bool mp_load_misses(const char *file, mp_plays *out) { return load(file, out, true); }
+
 bool mp_save(const char *file, const mp_plays *p)
 {
 	FILE *f;
@@ -173,7 +197,12 @@ bool mp_save(const char *file, const mp_plays *p)
 
 	if (p->part || !(f = atomic_open(file, 0644))) return false;
 	fputs(MP_MAGIC "\n", f);
-	for (i = 0; i < p->n; i++) fprintf(f, "play\t%d\t%lld\t%s\n", p->plays[i].count, p->plays[i].last, p->plays[i].song);
+	for (i = 0; i < p->n; i++) {
+		const mp_play *e = &p->plays[i];
+
+		if (e->query) fprintf(f, "miss\t%llu\t%lld\t%s\n", e->query, e->last, e->song);
+		else fprintf(f, "play\t%d\t%lld\t%s\n", e->count, e->last, e->song);
+	}
 	if (ferror(f)) { atomic_abort(f, file); return false; }
 	return atomic_commit(f, file);
 }

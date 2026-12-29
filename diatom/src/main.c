@@ -47,6 +47,17 @@
 #include "thname.h"
 #include "../port/recpill.h"     /* RECPILL_TV */
 #define SHARESIGN_TV_HERE sharesign_tv_beside()
+#ifdef DIATOM_SHARE_STATE_ENV
+/* Another file in the desktop build only, so a test's share and another
+ * program's never meet; a device build has the one that zystream writes */
+static const char *share_state(void)
+{
+	const char *p = getenv("DIATOM_SHARE_STATE");
+
+	return p && *p ? p : "/tmp/zyperos-share.state";
+}
+#define SHARESIGN_STREAM share_state()
+#endif
 #include "../port/sharesign.h"
 #include "../../src/crashcode.h"   /* the code of a crash, kept for the launcher */
 
@@ -2098,8 +2109,14 @@ static bool menu_pause_inner(const diatom_session *sn, bool in_frame, int link_f
 	 * the launcher shows that, not its menu. And whether the core asked for
 	 * the motor, for the in-game menu's Rumble row (an old launcher reads
 	 * the verb alone). */
-	diatom_proto_send("PAUSED%s%s%s", g_pause_for[0] ? "\tfor=" : "", g_pause_for,
-	                  diatom_rumble_asked() ? "\trumble=1" : "");
+	{
+		char rec[32] = "";
+
+		/* And how long the recording that rests with it has run */
+		if (rec_on()) snprintf(rec, sizeof rec, "\trecms=%lu", (unsigned long)rec_ms());
+		diatom_proto_send("PAUSED%s%s%s%s", g_pause_for[0] ? "\tfor=" : "", g_pause_for,
+		                  diatom_rumble_asked() ? "\trumble=1" : "", rec);
+	}
 	g_pause_for[0] = '\0';
 	if (link_fd >= 0) diatom_proto_watch_fd(link_fd);
 

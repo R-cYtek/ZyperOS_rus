@@ -1,5 +1,5 @@
-# MENU > System > About ZyperOS (src/main.c about_*, src/about.c): six pages, Left and
-# Right between them. Names (people, projects, the card's folders) stay as
+# MENU > System > About ZyperOS (src/main.c about_*, src/about.c): six tabs, L1 and
+# R1 or Left and Right between them. Names (people, projects, the card's folders) stay as
 # they are in every language.
 
 [about.heading]
@@ -269,7 +269,7 @@ ko = 패널
 ru = Экран
 
 [about.the_name]
-note = The heading of About's third page: the story of the name, about.story.
+note = About's third tab: the story of the name, about.story.
 en = The name
 zh-Hans = 名字的由来
 es = El nombre
@@ -297,7 +297,7 @@ ko = ZyperOS는 세상을 떠난 제 반려견 Zyper의 이름을 따왔습니�
 ru = ZyperOS назван в честь Zyper, моего пса, который ушёл из жизни. Он был быстрым, лёгким на ногу и полным энергии, и именно такой эта система старается быть.\n\nВ имени также спрятаны два английских слова: zippy (шустрый) и hyper (энергичный). Игры запускаются в тот же миг, как вы нажимаете A, а меню никогда не заставляют ждать.\n\nTarik
 
 [about.thanks]
-note = The heading of About's last page, which scrolls: the projects ZyperOS is built on, a row each, the name and what of theirs it runs; then the people who wrote code for it, translated it and tested it, and the ones who left a tip.
+note = About's fourth tab, whose page scrolls: the projects ZyperOS is built on, a row each, the name and what of theirs it runs; then the people who wrote code for it, translated it and tested it, and the ones who left a tip.
 en = Thanks
 zh-Hans = 致谢
 es = Agradecimientos
@@ -562,20 +562,6 @@ vi = Mọi giấy phép nằm trong Licenses/
 ko = 모든 라이선스는 Licenses/에 있습니다
 ru = Все лицензии в папке Licenses/
 
-[about.support]
-note = The heading of About's fifth page: my thanks to everyone who plays, tests and shares ZyperOS, beside the Discord's QR code. Title Case in English. Not the same word as about.thanks (the credits page) where the language has two.
-en = Thank You
-zh-Hans = 谢谢你
-es = Gracias
-pt-BR = Obrigado
-fr = Merci
-de = Vielen Dank
-ja = ありがとう
-it = Grazie
-vi = Cảm ơn bạn
-ko = 감사합니다
-ru = Спасибо
-
 [about.support_thanks]
 note = About's fifth page, beside the Discord's QR code: my thank-you, warm and plain, one sentence, no colon.
 en = Thank you for playing, testing and sharing ZyperOS.
@@ -604,20 +590,6 @@ vi = Tham gia Discord
 ko = Discord 참여
 ru = Вступить в Discord
 
-[about.support_tip_heading]
-note = The heading of About's sixth and last page: a tip to help me keep ZyperOS going, beside the tip page's QR code. Title Case in English.
-en = Support ZyperOS
-zh-Hans = 支持 ZyperOS
-es = Apoya ZyperOS
-pt-BR = Apoie o ZyperOS
-fr = Soutenir ZyperOS
-de = ZyperOS unterstützen
-ja = ZyperOS を応援
-it = Sostieni ZyperOS
-vi = Ủng hộ ZyperOS
-ko = ZyperOS 후원
-ru = Поддержать ZyperOS
-
 [about.support_tip_note]
 note = About's last page, beside the tip page's QR code (zyperos.com/tip). My own words, warm and plain, never pushy, no colon: a tip is optional, paid once, and unlocks no features, as the site says.
 en = If you'd like to help me keep it going, a one-time tip is welcome. It's optional and unlocks nothing.
@@ -633,7 +605,7 @@ ko = 개발을 응원하고 싶다면 일회성 후원을 할 수 있습니다. 
 ru = Если хотите помочь мне продолжать проект, буду рад разовому донату. Это необязательно и ничего не открывает.
 
 [about.support_tip]
-note = About's last page: the name of the tip page's QR code, over its address (zyperos.com/tip, kept as it is). Short; Title Case in English.
+note = About's last page: the name of the tip page's QR code, over its address (zyperos.com/tip, kept as it is), and the last tab's name. Short; Title Case in English.
 en = Leave a Tip
 zh-Hans = 打赏一下
 es = Deja una propina

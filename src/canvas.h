@@ -94,4 +94,19 @@ static inline int canvas_fit_cols(int w, int cell, int min_gap, int max)
 	return n < 1 ? 1 : n > max ? max : n;
 }
 
+/* How many items a row about the canvas's middle shows either side of its
+ * middle one: the first at `first` from the middle, each next `pitch` on,
+ * `item` wide. On a canvas no wider than 4:3 (canvas_wide) that is `block`,
+ * the count the row was made with. A wider one brings more in at the same
+ * size and pitch, as many as are at least partly on the canvas, so the last
+ * may be cut by its edge; never fewer than `block`. The home's row, the
+ * covers, the Video view's band and Album's strip all count by it. */
+static inline int canvas_row_half(int first, int pitch, int item, int block)
+{
+	const int room = canvas_w / 2 + item / 2 - first;   /* to where an item is just out of sight */
+	const int n = room > 0 ? 1 + (room - 1) / pitch : 0;
+
+	return canvas_wide() && n > block ? n : block;
+}
+
 #endif

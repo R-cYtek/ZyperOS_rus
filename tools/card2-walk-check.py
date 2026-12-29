@@ -359,18 +359,23 @@ def main():
         s.stop()
         away.rename(c2 / 'roms/gba' / MINE[0])
         dw.write_whole(state, mounted(SERIAL).replace('seq 1', 'seq 8'))
+        two_games = keep.stat().st_ino
         s = start('r36s', 'keep-power')
         w = s.walk
         check(w.up() and dw.until(lambda: 'card2: 2 games kept from the last start' in log(), 10) and
               dw.until(lambda: 'card2: the kept listing checked, 3 games on the shelves' in log(), 10),
               'after a power-off, another count of cardslot\'s: the same card, its listing used, '
               'and a game put on it meanwhile joined')
+        # The shelves are ready before the writer replaces the file.
+        # stop() kills the launcher, so first observe the atomic rename.
+        check(dw.until(lambda: keep.stat().st_ino != two_games, 10), 'the three games kept for the next start')
         s.stop()
         print('the card out, back and mended, its games as they were: nothing written again:')
         dw.write_whole(state, mounted(SERIAL).replace('seq 1', 'seq 9'))
         s = start('r36s', 'keep-equal')
         w = s.walk
-        check(w.up() and dw.until(lambda: 'card2: the kept listing checked, 3 games' in log(), 10), 'the card ready')
+        check(w.up() and dw.until(lambda: 'card2: the kept listing checked, 3 games' in log(), 10) and
+              'card2: 3 games kept from the last start' in log(), 'the card ready with the three games kept')
         written = keep.stat().st_mtime_ns
         dw.write_whole(state, 'seq 10\nstate absent\nslot TF2\ndisk mmcblk1\n')
         check(drawn(w, 'Second card out') and keep.exists(), 'the card out: its listing stays for a start with it in')

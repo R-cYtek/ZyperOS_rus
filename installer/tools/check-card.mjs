@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 
 const page = readFileSync(new URL("../ui/app.js", import.meta.url), "utf8");
 const names = ["selected", "inPlace", "another", "isStock", "stockAgreed", "eraseKey", "choosable", "left", "looked",
-	"cardChanged", "endReview", "refresh", "readStock", "answerStock", "problem", "stockText", "holdCard", "wroteCard"];
+	"cardChanged", "endReview", "refresh", "readStock", "answerStock", "problem", "stockText", "holdCard", "wroteCard", "zyper", "stockNames"];
 const source = names.map((n) => {
 	const m = page.match(new RegExp(`^(?:async )?function ${n}\\(.*?^}`, "ms"));
 	assert(m, `ui/app.js has no function ${n}`);
@@ -103,6 +103,18 @@ assert.strictEqual(f.selected(), null, "the stock card, chosen with no answer to
 await look(); await look(card("stock", { id: "disk6" }));
 assert(f.isStock(state.cards[0]), "the stock card, back in another reader");
 assert.strictEqual(state.cardId, null);
+// A ZyperOS card read for its board is no card to keep: it may be the one to
+// write. Nor is one whose boot file couldn't be read
+for (const found of ["zyperos", "unread"]) {
+	const ours = card("ours", { device: "r36s" });
+	start(); await look(ours); toBoard();
+	f.answer({ found, named: false, boards: [], file: "", card: ours.id, key: ours.key });
+	await f.readStock("read_stock_card");
+	assert.strictEqual(state.stock.error, undefined, "read with no fault of the page's own");
+	assert(!f.isStock(ours) && f.selected() === ours, "a ZyperOS card read for its board stays the card chosen: " + found);
+}
+start(); await look(); await look(stock); toBoard(); await readStock(stock);
+await look(); await look(card("stock", { id: "disk6" }));
 // Its own question answered: then it is the card chosen
 state.stockOk = "stock";
 click(state.cards[0]);

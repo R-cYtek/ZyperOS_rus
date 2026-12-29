@@ -45,6 +45,7 @@ import hashlib
 import http.server
 import importlib.util
 import json
+import socket
 import subprocess
 import sys
 import tempfile
@@ -114,8 +115,14 @@ class Before(Quiet):
         self.wfile.write(body)
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # Chrome opens six connections together. On macOS a sixth waiting
+    # behind Python's default five is reset, as in check-site-devices.py.
+    request_queue_size = socket.SOMAXCONN
+
+
 def serve(folder, handler=Quiet):
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(handler, directory=str(folder)))
+    server = Server(('127.0.0.1', 0), functools.partial(handler, directory=str(folder)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 

@@ -147,9 +147,17 @@ def main():
         return pids
 
     def kill_helper(w):
-        # Its script's shell with it, as on Linux (PR_SET_PDEATHSIG, boardtest/run.c)
-        for p in [q for h in helper(w) for q in (h, *children(h))]:
-            os.kill(int(p), signal.SIGKILL)
+        for h in helper(w):
+            scripts = children(h)
+            os.kill(int(h), signal.SIGKILL)
+            if sys.platform == 'linux':
+                # script_process sets PR_SET_PDEATHSIG before asking a question.
+                # A second kill can race the kernel's and hit a vanished PID.
+                check(bool(scripts) and dw.until(lambda: all(not Path(f'/proc/{p}').exists() for p in scripts)),
+                      'the script ended with its helper')
+            else:
+                for p in scripts:
+                    os.kill(int(p), signal.SIGKILL)
 
     def crash(w):
         w.proc.kill()
