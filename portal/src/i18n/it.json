@@ -1981,7 +1981,7 @@
  "Answered, {n}": "Con risposta, {n}",
  "Only mine": "Solo le mie",
  "Not in this list, for any maintainer: {n}": "Non in questo elenco, per qualsiasi manutentore: {n}",
- "You are the only maintainer on Everything, so you cannot switch.": "Solo tu, tra i manutentori, hai Tutto, quindi non puoi cambiare.",
+ "No other maintainer who was here in the last day is on Everything, so you cannot switch.": "Nessun altro manutentore passato di qui nell'ultimo giorno ha Tutto, quindi non puoi cambiare.",
  "You said Not yet {age} ago. Something new came since.": "Hai detto «Non ancora» {age} fa. Da allora c'è qualcosa di nuovo.",
  "You said Not yet more than two weeks ago.": "Hai detto «Non ancora» più di due settimane fa.",
  "It comes back when {name} does something new, or after two weeks.": "Torna quando {name} fa qualcosa di nuovo, o dopo due settimane.",

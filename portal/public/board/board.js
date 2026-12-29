@@ -699,7 +699,7 @@
     "app-stopped-older": T("Stopped up to that build. The build in the store keeps running."), "not-merged": T("Approved. GitHub did not merge its pull request: it waits in the Control Room."),
     "urgent-why": T("Say why, in 1 to 300 characters."), "messages-on": T("Messages on."), "messages-off": T("Messages off."),
     answered: T("Sent."), undone: T("Taken back."), "not-same": T("It changed since you read it. Read it again."), "not-open": T("It is not open any more."), "not-undone": T("Its session took the answer already."),
-    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), "not-only-mine": T("You are the only maintainer on Everything, so you cannot switch."), copied: T("Copied."), "by-hand": T("Taken out of the alarm."),
+    "not-here": T("Answer it in its session."), "not-held": T("Hold the button until it is full."), "not-long": T("The text is too long."), "not-empty": T("Write the reply first."), "not-thoughts": T("Write your thoughts first."), "not-many": T("At most 10 messages."), held: T("Out of your lists until something new comes."), "not-waiting": T("It does not wait for you now."), "not-only-mine": T("No other maintainer who was here in the last day is on Everything, so you cannot switch."), copied: T("Copied."), "by-hand": T("Taken out of the alarm."),
   };
   // The bar's places on a phone: the one you are in is in view, and the line
   // fades on each side that has more

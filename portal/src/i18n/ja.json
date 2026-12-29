@@ -1922,7 +1922,7 @@
  "Answered, {n}": "回答済み、{n} 件",
  "Only mine": "自分の分だけ",
  "Not in this list, for any maintainer: {n}": "このリストにないもの（どのメンテナーでも対応可）：{n} 件",
- "You are the only maintainer on Everything, so you cannot switch.": "「すべて」を選んでいるメンテナーはあなただけなので、切り替えられません。",
+ "No other maintainer who was here in the last day is on Everything, so you cannot switch.": "この1日以内にここに来たほかのメンテナーで「すべて」を選んでいる人がいないので、切り替えられません。",
  "You said Not yet {age} ago. Something new came since.": "{age}前に「まだです」と答えました。その後、新しい動きがありました。",
  "You said Not yet more than two weeks ago.": "2週間以上前に「まだです」と答えました。",
  "It comes back when {name} does something new, or after two weeks.": "{name} さんに新しい動きがあるか、2週間たつと戻ります。",

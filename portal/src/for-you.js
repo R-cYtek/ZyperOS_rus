@@ -55,6 +55,7 @@ import { lapsed } from "./pull-holds.js";
 import { waitsFor, ALARM } from "./control-room.js";
 import { asker } from "./decisions.js";
 import { currentPerson } from "./auth/session.js";
+import { roleSince } from "./auth/oauth.js";
 import { done, redirect } from "./http.js";
 import { notFound } from "./pages/layout.js";
 
@@ -77,16 +78,35 @@ const IN_PERSON = ["permission", "form"];
 
 // What waits for any maintainer
 const SHARED = ["pull", "post", "close", "claim", "prlink", "report", "publish"];
-// Whether a shared row is this maintainer's: it is about an item they work on,
-// their own tool has a draft in it, or they said Not yet to it, which promises
-// that it comes back to them. items: the ones they work on
-const isMine = (r, items) => !!(r.hold || r.box) || (r.kind === "pull" ? items.some(it => it.prs.some(p => p.n === r.pr))
-  : r.kind === "close" ? items.some(it => it.id === r.ask.id) : r.kind === "claim" && items.some(it => it.id === r.claim.id));
+// Whether a shared row is this maintainer's: it is about an item they work on
+// or that a draft of theirs is on, or a pull request that such a draft names,
+// or they said Not yet to it, which promises that it comes back to them.
+// theirs: { ids, prs }, from theirsOf
+const isMine = (r, theirs) => !!(r.hold || r.box) || (r.kind === "pull" ? theirs.prs.has(r.pr) : r.kind === "prlink" ? theirs.prs.has(r.link.number)
+  : r.kind === "close" ? theirs.ids.has(r.ask.id) : r.kind === "claim" && theirs.ids.has(r.claim.id));
+// The items that are this maintainer's and the pull requests of those: the
+// ones they work on, and what a waiting draft of theirs would change
+function theirsOf(me, items, drafts) {
+  const ids = new Set(items.filter(it => it.who.includes(me.id)).map(it => it.id)), prs = new Set();
+  for (const d of drafts) {
+    if (d.request_id) ids.add(d.request_id);
+    if (["link_pr", "unlink_pr"].includes(d.tool)) prs.add(Number(JSON.parse(d.args).number));
+  }
+  for (const it of items) if (ids.has(it.id)) for (const p of it.prs) prs.add(p.n);
+  return { ids, prs };
+}
 
-// SQL: another maintainer than ?1 has everything. The roles first, so only a
+// SQL: another maintainer than ?1 has everything. A role that was not asked
+// again since ?2 (roleSince) is no proof that they still are one: they may have
+// lost it, and have not been here to find out. The roles first, so only a
 // maintainer's account is looked up, not everyone's
 const OTHER_HAS_ALL = `EXISTS (SELECT 1 FROM role_cache rc CROSS JOIN identities i ON i.provider = 'github' AND i.provider_id = rc.github_id CROSS JOIN people o ON o.id = i.person_id
-  WHERE rc.role = 'maint' AND o.id <> ?1 AND o.only_mine = 0 AND o.blocked = 0 AND o.deleted_at IS NULL)`;
+  WHERE rc.role = 'maint' AND rc.checked_at > ?2 AND o.id <> ?1 AND o.only_mine = 0 AND o.blocked = 0 AND o.deleted_at IS NULL)`;
+// SQL: 1 when ?1 has Only mine and it counts, by the roles as they are since
+// ?2. For the lane, and for the short string that an open page asks for
+// (stamp in src/control-room.js), so a pick that ends by itself, with no
+// change to any row, turns an open page too
+export const ONLY_MINE = `(SELECT 1 FROM people WHERE id = ?1 AND only_mine = 1 AND ${OTHER_HAS_ALL})`;
 // The pick, from the person's own page only. The rule is in the statement, so
 // of two maintainers who pick it at once one is refused
 export async function pickLane(req, env) {
@@ -94,7 +114,7 @@ export async function pickLane(req, env) {
   if (!p) return (await currentPerson(req, env)) ? notFound() : redirect("/board/signin?return=" + encodeURIComponent(to));
   const show = (await req.formData()).get("show");
   if (show === "all") await env.DB.prepare("UPDATE people SET only_mine = 0 WHERE id = ?").bind(p.id).run();
-  else if (show !== "mine" || !(await env.DB.prepare(`UPDATE people SET only_mine = 1 WHERE id = ?1 AND ${OTHER_HAS_ALL} RETURNING id`).bind(p.id).first())) return done(to, "not-only-mine");
+  else if (show !== "mine" || !(await env.DB.prepare(`UPDATE people SET only_mine = 1 WHERE id = ?1 AND ${OTHER_HAS_ALL} RETURNING id`).bind(p.id, roleSince()).first())) return done(to, "not-only-mine");
   return redirect(to);
 }
 
@@ -115,9 +135,9 @@ export async function forYouSources(env, person, t) {
     decisionsOf(env, person, t),
     // A few rows, and no count of changes tells of them (migrations/0043)
     env.DB.prepare("SELECT number, title, url, author_login, state, created_at FROM unlinked_prs WHERE dismissed = 0 ORDER BY created_at, number").all(),
-    env.DB.prepare(`SELECT 1 FROM people WHERE id = ?1 AND only_mine = 1 AND ${OTHER_HAS_ALL}`).bind(person.id).first(),
+    env.DB.prepare(`SELECT ${ONLY_MINE} AS m`).bind(person.id, roleSince(t)).first(),
   ]);
-  return { drafts, closes: closes.results, decisions, links: links.results, onlyMine: !!only };
+  return { drafts, closes: closes.results, decisions, links: links.results, onlyMine: !!only.m };
 }
 
 // What a note asks of this person: "needs <their first name>: the decision",
@@ -193,6 +213,6 @@ export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs,
   }
   const own = s => (duty.host && s.host === duty.host) || s.session === duty.session;
   const routine = r => !!duty && !r.quiet && ROUTINE.includes(r.kind) && !(r.kind === "session" && (IN_PERSON.includes(r.session.why) || own(r.session)));
-  const works = sources.onlyMine ? items.filter(it => it.who.includes(me.id)) : [], others = r => !!sources.onlyMine && SHARED.includes(r.kind) && !isMine(r, works);
+  const theirOwn = sources.onlyMine ? theirsOf(me, items, sources.drafts) : null, others = r => !!theirOwn && SHARED.includes(r.kind) && !isMine(r, theirOwn);
   return rows.map(r => (others(r) ? { ...r, with: "all" } : !routine(r) ? { ...r, with: "you" } : t - r.since > UP_MS ? { ...r, with: "you", up: true } : { ...r, with: "coordinator" })).sort((a, b) => a.rank - b.rank || a.since - b.since);
 }

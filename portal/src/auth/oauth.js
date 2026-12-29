@@ -108,11 +108,13 @@ export function start(req, env, provider, url) {
   return redirect(PROVIDERS[provider].authorize(env, state, cb), { "set-cookie": setCookie("zb_o", [state, provider, link, ret].join("|"), { maxAge: 600 }) });
 }
 
+// A role that was asked after this still stands; an older one is asked again
+export const roleSince = (t = now()) => t - 86400000;
 // Write access to the repository makes a maintainer; asked once a day. Kept
 // by the GitHub account's id: a login can change hands, an id cannot.
 export async function refreshRole(env, githubId, login) {
   const c = await env.DB.prepare("SELECT role, checked_at FROM role_cache WHERE github_id = ?").bind(String(githubId)).first();
-  if (c && c.checked_at > now() - 86400000) return c.role;
+  if (c && c.checked_at > roleSince()) return c.role;
   let role = "dev";
   try {
     const r = await fetch(`https://api.github.com/repos/${env.REPO || "tarikbc/ZyperOS"}/collaborators/${encodeURIComponent(login)}/permission`,

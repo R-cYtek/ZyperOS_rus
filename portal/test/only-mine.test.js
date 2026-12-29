@@ -50,6 +50,21 @@ describe("what Only mine leaves out", () => {
     const r = room({ ...shared, forYou: { drafts: [draft(1, 2), draft(2, 40)] }, machines: [{ id: 1, person_id: 7, name: "Mac", silent: false, state: { lanes: [], sessions: [ses] } }] });
     expect(ids(r)).toEqual(["item-40", "post-2", "session-s1"]);
   });
+  it("not the close ask, the claim and the pull requests of an item that a draft of theirs is on", () => {
+    const o = { ...shared, states: new Map(), items: [item(1, { prs: pr(5), who: [8] }), item(3, { status: "accepted", who: [9], ask })] };
+    const on = room({ ...o, forYou: { ...sources, drafts: [draft(1, 1)] } });
+    expect(ids(on)).toEqual(["close-1", "item-1", "pr-5"]);
+    expect(on.forAll).toBe(4);
+    expect(ids(room({ ...o, forYou: { ...sources, drafts: [draft(1, 3)] } }))).toEqual(["claim-3", "item-3"]);
+    // Everything has the same rows and more, so Only mine shows none that it has not
+    expect(ids(room({ ...o, forYou: { ...sources, drafts: [draft(1, 1)], onlyMine: false } }))).toEqual(expect.arrayContaining(ids(on)));
+  });
+  it("not the pull request that a draft of theirs would link, or take the link from", () => {
+    const link = (tool, number) => ({ ...draft(1, 3), tool, args: JSON.stringify({ id: 3, number, rel: "fixes" }) });
+    const o = { ...shared, states: new Map(), items: [item(1, { prs: pr(5), who: [8] }), item(3, { status: "accepted" })] };
+    expect(ids(room({ ...o, forYou: { ...sources, drafts: [link("link_pr", 6)] } }))).toEqual(["item-3", "prlink-6"]);
+    expect(ids(room({ ...o, forYou: { ...sources, drafts: [link("unlink_pr", 5)] } }))).toEqual(["item-3", "pr-5"]);
+  });
   it("not a pull request they said Not yet to, before and after it comes back", () => {
     const hold = o => ({ person_id: 7, pr: 5, note: null, seen: T - HOUR, at: T - HOUR, undone: 0, ...o });
     expect(room({ ...shared, holds: [hold()] }).forYou.find(x => x.id === "pr-5")).toMatchObject({ quiet: true, with: "you" });
@@ -111,6 +126,31 @@ describe("the pick", () => {
       expect(laneOf(await pageOf(ana))).toContain('value="all" aria-pressed="true"');
       await run(on, who);
     }
+  });
+  // The role of one who has not been here is not asked again, so it can be an
+  // old one: they may have lost it, and then nobody has the rows
+  const checked = at => run("UPDATE role_cache SET checked_at = ? WHERE github_id = ?", at, "gh" + tarikId);
+  it("is refused while the other's role was not asked again within its day", async () => {
+    await checked(Date.now() - DAY - 1000);
+    expect(await pick(ana)).toBe("not-only-mine");
+    expect(await picked()).toEqual([]);
+    await checked(Date.now() - DAY + HOUR);
+    expect(await pick(ana)).toBe("ok");
+    expect(await picked()).toEqual([anaId]);
+  });
+  it("counts no more when that day is over, and an open page hears of it with no change to any row", async () => {
+    const stamp = async () => (await call("/board/control-room/stamp", { cookie: ana })).text();
+    await pick(ana);
+    const before = await stamp();
+    expect([await has(ana), await stamp()]).toEqual([false, before]);
+    await checked(Date.now() - DAY - 1000);
+    expect(await stamp()).not.toBe(before);
+    expect(await has(ana)).toBe(true);
+    expect(laneOf(await pageOf(ana))).toContain('value="all" aria-pressed="true"');
+    // Here again, and still a maintainer: the pick was kept and counts again
+    await checked(Date.now());
+    expect(await has(ana)).toBe(false);
+    expect(await stamp()).toBe(before);
   });
   it("an open page hears of it", async () => {
     const stamp = async () => (await call("/board/control-room/stamp", { cookie: ana })).text(), first = await stamp();

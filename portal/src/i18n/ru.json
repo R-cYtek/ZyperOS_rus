@@ -2099,7 +2099,7 @@
  "Answered, {n}": "С ответом: {n}",
  "Only mine": "Только мои",
  "Not in this list, for any maintainer: {n}": "Нет в этом списке, для любого сопровождающего: {n}",
- "You are the only maintainer on Everything, so you cannot switch.": "Из сопровождающих «Всё» выбрано только у вас, поэтому переключить нельзя.",
+ "No other maintainer who was here in the last day is on Everything, so you cannot switch.": "Ни у кого из других сопровождающих, заходивших за последние сутки, не выбрано «Всё», поэтому переключить нельзя.",
  "You said Not yet {age} ago. Something new came since.": "Вы сказали «Ещё нет» {age} назад. С тех пор появилось новое.",
  "You said Not yet more than two weeks ago.": "Вы сказали «Ещё нет» больше двух недель назад.",
  "It comes back when {name} does something new, or after two weeks.": "Оно вернётся, когда {name} сделает что-то новое, или через две недели.",

@@ -19,7 +19,8 @@ import { plannedVersions, newestFinal, cmpVersion } from "./plans.js";
 import { githubState, githubMark, CHANGED, begunRows, unfinished, missingOf } from "./github.js";
 import { machinesNow, SILENT_MS } from "./machines.js";
 import { openAlarms, alarmNotes, writeAlarms } from "./alarms.js";
-import { forYou, forYouSources, dutyOf, waitsForYou } from "./for-you.js";
+import { forYou, forYouSources, dutyOf, waitsForYou, ONLY_MINE } from "./for-you.js";
+import { roleSince } from "./auth/oauth.js";
 import { zone, dayStart, byDay } from "./zone.js";
 import { maintainersOf } from "./claims.js";
 import { newestOf, lapsed, allHolds } from "./pull-holds.js";
@@ -527,13 +528,13 @@ export async function snapshot(env, person, t = now(), old = 0, asKept = false) 
 // A short string that changes when what the page shows can have changed. An
 // open page asks for it each 15 seconds, so it is a few rows: the count of
 // changes in the Board's own tables (the drafts are in it), the newest
-// alarm and note, how many alarms are on, the last step of this viewer's decisions, what anyone said Not yet to, whether the viewer has Only mine, each machine's last report and which are silent now
+// alarm and note, how many alarms are on, the last step of this viewer's decisions, what anyone said Not yet to, whether the viewer has Only mine and it counts, each machine's last report and which are silent now
 export async function stamp(env, person, t = now()) {
   const [r, machines] = await Promise.all([
     env.DB.prepare(`SELECT (SELECT SUM(n) FROM changes) AS c, (SELECT MAX(id) FROM alarms) AS a,
       (SELECT COUNT(*) FROM alarms WHERE off_at IS NULL) AS o, (SELECT MAX(id) FROM alarm_notes) AS n,
       (SELECT MAX(id) FROM decision_steps WHERE person_id = ?1) AS s,
-      (SELECT MAX(id) FROM pull_holds) AS h, (SELECT only_mine FROM people WHERE id = ?1) AS m`).bind(person.id).first(),
+      (SELECT MAX(id) FROM pull_holds) AS h, ${ONLY_MINE} AS m`).bind(person.id, roleSince(t)).first(),
     env.DB.prepare("SELECT id, seen_at FROM machines ORDER BY id").all()]);
   return [r.c, r.a, r.o, r.n, r.s, r.h, r.m, ...machines.results.map(m => `${m.id}:${m.seen_at || 0}${m.seen_at && t - m.seen_at > SILENT_MS ? "s" : ""}`)].map(v => v ?? 0).join(".");
 }
