@@ -398,7 +398,7 @@ export function line(snap, zone = "UTC") {
   // ---- the log: the Board's last steps and the last merges, newest first
   const log = [...snap.events.map(e => ({ t: e.t, id: e.id, text: e.text })), ...(gh ? gh.merged.slice(0, 8).map(p => ({ t: p.merged, pr: p.n })) : [])].sort((a, b) => b.t - a.t).slice(0, 10);
 
-  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane.filter(r => r.with !== "all"), onlyMine: !!(snap.forYou && snap.forYou.onlyMine), forAll: lane.filter(r => r.with === "all").length, duty, triage,
+  return { now: t, version, final: snap.final, stations, by, held: stations.find(s => s.lamp === "bad") || null, warned: stations.some(s => s.lamp === "warn"), forYou: lane.filter(r => !r.apart), lane, onlyMine: !!(snap.forYou && snap.forYou.onlyMine), forAll: lane.filter(r => r.apart).length, duty, triage,
     autoN: stations.filter(s => s.mode === "auto").length, alarms, rows, unplanned: unplanned.slice(0, 50).map(it => ({ id: it.id, title: it.title, kind: it.kind })), sessions, names, classes, holds, light: lightOf(live), unlisted: waitN - waiting.length, contributors: theirs, first: firstWork(items, version, prs), notes: (snap.notes || []).map(n => ({ ...n, st: (tiles.find(a => a.key === n.key) || {}).st })),
     top: { posts, merges: gh ? merges : null, rel: rel.map(it => ({ id: it.id, stage: it.stage })), done: relDone },
     machines: snap.machines, gates, log, reads, release: out, sources: { github: gh ? { at: gh.at, failed: !!gh.failed } : null } };

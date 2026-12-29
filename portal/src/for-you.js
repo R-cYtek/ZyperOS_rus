@@ -41,9 +41,12 @@
 //
 // Some rows wait for any maintainer, not for one (SHARED). A maintainer can
 // pick "Only mine": then such a row is in their lane only when it is about
-// them (isMine), and else it waits with: "all", which their lane leaves out. No
+// them (isMine), and else it is apart, which their lane leaves out. No
 // row may be in nobody's lane, so the pick is taken, and counts, only while
-// another maintainer has everything.
+// another maintainer has everything, and a pull request that another
+// maintainer said "Not yet" to, which is quiet for that one, is left out for
+// nobody. The pick is about the lane alone: a coordinator's list
+// (coordinator_rows) has the same rows with it and without it.
 //
 // A new post whose reporter was asked something waits for the reporter
 // (statesOf in src/zyperbot-queue.js), so it is in neither list until the
@@ -80,9 +83,11 @@ const IN_PERSON = ["permission", "form"];
 const SHARED = ["pull", "post", "close", "claim", "prlink", "report", "publish"];
 // Whether a shared row is this maintainer's: it is about an item they work on
 // or that a draft of theirs is on, or a pull request that such a draft names,
-// or they said Not yet to it, which promises that it comes back to them.
+// or they said Not yet to it, which promises that it comes back to them. Also
+// one that another maintainer's Not yet counts for (r.away): it waits in no
+// list of that one, who may be the only one with everything.
 // theirs: { ids, prs }, from theirsOf
-const isMine = (r, theirs) => !!(r.hold || r.box) || (r.kind === "pull" ? theirs.prs.has(r.pr) : r.kind === "prlink" ? theirs.prs.has(r.link.number)
+const isMine = (r, theirs) => !!(r.hold || r.box || r.away) || (r.kind === "pull" ? theirs.prs.has(r.pr) : r.kind === "prlink" ? theirs.prs.has(r.link.number)
   : r.kind === "close" ? theirs.ids.has(r.ask.id) : r.kind === "claim" && theirs.ids.has(r.claim.id));
 // The items that are this maintainer's and the pull requests of those: the
 // ones they work on, and what a waiting draft of theirs would change
@@ -176,6 +181,7 @@ export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs,
   for (const r of rows) {
     const hold = holds.find(h => h.person_id === me.id && h.pr === r.pr), back = hold && lapsed(hold, r.last, t);
     if (hold) Object.assign(r, { hold, ...(back ? { back } : { quiet: true }) });
+    if (holds.some(h => h.person_id !== me.id && h.pr === r.pr && !lapsed(h, r.last, t))) r.away = true;
   }
   // Rank: a contributor's when the session's branch is their pull request;
   // the line's when a train that waits is behind one of the session's jobs,
@@ -214,5 +220,5 @@ export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs,
   const own = s => (duty.host && s.host === duty.host) || s.session === duty.session;
   const routine = r => !!duty && !r.quiet && ROUTINE.includes(r.kind) && !(r.kind === "session" && (IN_PERSON.includes(r.session.why) || own(r.session)));
   const theirOwn = sources.onlyMine ? theirsOf(me, items, sources.drafts) : null, others = r => !!theirOwn && SHARED.includes(r.kind) && !isMine(r, theirOwn);
-  return rows.map(r => (others(r) ? { ...r, with: "all" } : !routine(r) ? { ...r, with: "you" } : t - r.since > UP_MS ? { ...r, with: "you", up: true } : { ...r, with: "coordinator" })).sort((a, b) => a.rank - b.rank || a.since - b.since);
+  return rows.map(r => (others(r) ? { ...r, apart: true } : r)).map(r => (!routine(r) ? { ...r, with: "you" } : t - r.since > UP_MS ? { ...r, with: "you", up: true } : { ...r, with: "coordinator" })).sort((a, b) => a.rank - b.rank || a.since - b.since);
 }

@@ -69,8 +69,13 @@ describe("what Only mine leaves out", () => {
     const hold = o => ({ person_id: 7, pr: 5, note: null, seen: T - HOUR, at: T - HOUR, undone: 0, ...o });
     expect(room({ ...shared, holds: [hold()] }).forYou.find(x => x.id === "pr-5")).toMatchObject({ quiet: true, with: "you" });
     expect(room({ ...shared, holds: [hold({ seen: T - 2 * DAY })] }).forYou.find(x => x.id === "pr-5")).toMatchObject({ back: "new", with: "you" });
-    // Another maintainer's is not theirs
-    expect(ids(room({ ...shared, holds: [hold({ person_id: 8 })] }))).toEqual([]);
+  });
+  it("not a pull request that another maintainer said Not yet to, while that counts: it waits in no list of that one", () => {
+    const hold = o => ({ person_id: 8, pr: 5, note: null, seen: T - HOUR, at: T - HOUR, undone: 0, ...o });
+    const r = room({ ...shared, holds: [hold()] }), row = r.forYou.find(x => x.id === "pr-5");
+    expect([ids(r), row.with, row.quiet, r.forAll]).toEqual([["pr-5"], "you", undefined, 2]);
+    // Taken back, something new came, or it is too old: it waits for the other one again
+    for (const o of [{ undone: 1 }, { seen: T - 2 * DAY }, { at: T - 15 * DAY }, { pr: 6 }]) expect(ids(room({ ...shared, holds: [hold(o)] })), JSON.stringify(o)).toEqual([]);
   });
 });
 
@@ -171,5 +176,47 @@ describe("the pick", () => {
     await pick(ana);
     const d = await read();
     expect([d.for_you, d.only_mine, d.contributors_waiting.map(w => w.pr)]).toEqual([[], { left_out: 1 }, [5]]);
+  });
+  it("coordinator_rows has the same rows with it and without it", async () => {
+    const post = await request({ title: "A post" }), shut = await request({ status: "accepted" }), { id: mac } = await newMachine(env, anaId, "Mac");
+    await run("UPDATE requests SET close_ask = 'fixed', close_ask_at = ? WHERE id = ?", Date.now() - HOUR, shut);
+    await run("UPDATE machines SET seen_at = ?, state = ? WHERE id = ?", Date.now(), JSON.stringify({ lanes: [], sessions: [], coordinator: { session: "s", host: "h", beat: new Date().toISOString() } }), mac);
+    const tok = await toolToken(ana), s = await session(tok), hears = async () => (await tool(tok, s.id, "coordinator_rows")).data, all = await hears();
+    expect(all.rows.map(r => r.id).sort()).toEqual([`close-${shut}`, `post-${post}`, "pr-5"]);
+    await pick(ana);
+    expect(await hears()).toEqual({ ...all, on_duty_until: expect.any(String) });
+    // The page and control_room still leave them out
+    const l = laneOf(await pageOf(ana)), { data } = await tool(tok, s.id, "control_room");
+    expect([l.includes("With the coordinator"), l.includes("for any maintainer: 3"), data.for_you, data.only_mine]).toEqual([false, true, [], { left_out: 3 }]);
+  });
+  it("a pull request is in somebody's list after the other one's Not yet, and leaves when that is taken back", async () => {
+    await pick(ana);
+    const say = (what, form) => call(`/board/control-room/pulls/5/${what}`, { method: "POST", cookie: tarik, form });
+    expect(await has(ana)).toBe(false);
+    await say("hold", { seen: String(Date.now() - 500) });
+    expect(laneOf(await pageOf(tarik))).toContain('For you <span class="cnt">0</span>');
+    expect(laneOf(await pageOf(ana))).toContain('For you <span class="cnt some">1</span>');
+    expect(await has(ana)).toBe(true);
+    await say("hold/undo", {});
+    expect([await has(ana), await has(tarik)]).toEqual([false, true]);
+  });
+});
+
+describe("the database step, on people who are there already", () => {
+  it("gives each of them Everything, changes nothing else, and counts as no change of the Board", async () => {
+    const [ana] = await signedIn("ana", { github: "ana", maint: true }), [, sami] = await signedIn("sami"), [, gone] = await signedIn("gone");
+    await run("UPDATE people SET blocked = 1 WHERE id = ?", sami);
+    await run("UPDATE people SET deleted_at = 5 WHERE id = ?", gone);
+    // As the table was before the step
+    await run("DROP INDEX role_cache_maint");
+    await run("ALTER TABLE people DROP COLUMN only_mine");
+    const people = async () => (await env.DB.prepare("SELECT * FROM people ORDER BY id").all()).results, roles = async () => (await env.DB.prepare("SELECT * FROM role_cache ORDER BY github_id").all()).results;
+    const changes = async () => (await env.DB.prepare("SELECT * FROM changes ORDER BY id").all()).results, was = [await people(), await roles(), await changes()];
+    expect(was[0]).toHaveLength(3);
+    expect(was[0][0]).not.toHaveProperty("only_mine");
+    for (const q of env.TEST_MIGRATIONS.find(m => m.name.startsWith("0051")).queries) await run(q);
+    expect([await people(), await roles(), await changes()]).toEqual([was[0].map(p => ({ ...p, only_mine: 0 })), was[1], was[2]]);
+    const page = await call("/board/control-room", { cookie: ana });
+    expect([page.status, (await page.text()).includes('value="all" aria-pressed="true"')]).toEqual([200, true]);
   });
 });

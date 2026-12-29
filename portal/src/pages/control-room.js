@@ -580,10 +580,11 @@ export const controlRoomWords = async (env, person) => {
     reads_today: { day: "UTC", rows: room.reads.rows, of: READS.plan, reads_less_from: READS.careful, stops_at: READS.stop, writes: room.reads.writes, says: readsSay(room, t => utc(t)).join(" ") },
     sources: { board: new Date(room.now).toISOString(), github: room.sources.github ? { read: new Date(room.sources.github.at).toISOString(), answered: !room.sources.github.failed } : null } };
 };
-// The lane's rows that wait with this maintainer's coordinator, and the pull
-// requests that the maintainer said Not yet to
+// The rows that wait with this maintainer's coordinator, and the pull requests
+// that the maintainer said Not yet to. Only mine is about what the page shows
+// the maintainer, so the coordinator has the rows that it leaves out too
 export const coordinatorWords = async (env, person) => {
-  const room = await controlRoomData(env, person, now());
+  const all = await controlRoomData(env, person, now()), room = { ...all, forYou: all.lane };
   await withPosts(env, room, newPosts(room));
   return { on_duty: !!room.duty, on_duty_until: room.duty ? new Date(room.duty.until).toISOString() : null, rows: laneWords(room).filter(r => r.with === "coordinator"), not_yet: notYet(room) };
 };
