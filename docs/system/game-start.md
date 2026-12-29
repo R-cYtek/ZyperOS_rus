@@ -9,7 +9,7 @@ A game in a core is the work of two programs. The launcher never stops for it, a
 - **The launcher** knows the card: the game's file, its system, its core, its settings, where its saves go.
 - **Diatom** loads the core and runs the game. [What runs beside the launcher](running.md) says who starts it.
 
-They talk over one Unix socket, `/tmp/diatom.sock`, with one connection that stays open from game to game. Each message is one line of text: a word, then pairs of a name and a value, with tabs between them.
+They talk over one Unix socket, `/tmp/diatom.sock`, with one connection that stays open from game to game. While the launcher that opened it runs, Diatom turns every other program away from it. Each message is one line of text: a word, then pairs of a name and a value, with tabs between them.
 
 | The launcher sends | Diatom answers |
 |---|---|
