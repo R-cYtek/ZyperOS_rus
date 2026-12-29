@@ -68,6 +68,7 @@ import * as appPages from "./pages/apps.js";
 import { appsHook } from "./apps-hook.js";
 import { reviewApps } from "./apps-bot.js";
 import { answerPage, undoPage, dropOldDecisions } from "./decisions.js";
+import { pickLane } from "./for-you.js";
 import { holdPage, unholdPage, dropOldHolds } from "./pull-holds.js";
 import { eventDonePage } from "./event-ends.js";
 
@@ -132,6 +133,8 @@ export const ROUTES = [
   // A maintainer's answer to a decision, and taking it back (src/decisions.js)
   ["POST", /^\/board\/control-room\/decisions\/(\d+)$/, (req, env, ctx, m) => answerPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/control-room\/decisions\/(\d+)\/undo$/, (req, env, ctx, m) => undoPage(req, env, Number(m[0]))],
+  // Everything, or Only mine, in For you (src/for-you.js)
+  ["POST", /^\/board\/control-room\/lane$/, (req, env) => pickLane(req, env)],
   // "Not yet" on a contributor's pull request, and taking it back (src/pull-holds.js)
   ["POST", /^\/board\/control-room\/pulls\/(\d+)\/hold$/, (req, env, ctx, m) => holdPage(req, env, Number(m[0]))],
   ["POST", /^\/board\/control-room\/pulls\/(\d+)\/hold\/undo$/, (req, env, ctx, m) => unholdPage(req, env, Number(m[0]))],
@@ -378,7 +381,7 @@ const board = {
     // A language picked changes no page for anyone else, and neither does an
     // answer in the Control Room's own lane, a machine's report, which comes once a minute, or what GitHub tells for
     // the Control Room only (its checks come by the hundred).
-    if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine" && !/^\/board\/control-room\/(decisions|pulls|events)\//.test(url.pathname)
+    if (change && res.status < 400 && !/^\/board\/signin/.test(res.headers.get("location") || "") && url.pathname !== "/board/lang" && url.pathname !== "/board/machine" && url.pathname !== "/board/control-room/lane" && !/^\/board\/control-room\/(decisions|pulls|events)\//.test(url.pathname)
       && !(url.pathname === "/board/hooks/github" && !["pull_request", "release"].includes(req.headers.get("X-GitHub-Event")))
       && (person || /^\/board\/(hooks\/(github|apps)|admin\/(import|founding|past))$/.test(url.pathname))) await pagesChanged(env, { adds });
     if (key) keepLast(req, env, ctx, url, lang, res, began);

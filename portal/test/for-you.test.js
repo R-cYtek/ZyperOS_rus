@@ -319,7 +319,7 @@ describe("the lane on the page", () => {
   });
   it("is one short row when nothing waits, and does not say so for a source that gave nothing", async () => {
     const [c, me] = await maint();
-    expect(laneOf(await pageOf(c))).toMatch(/For you <span class="cnt">0<\/span><\/h2><p> <span class="gap">GitHub did not answer yet\.<\/span><\/p><\/div>\s*$/);
+    expect(laneOf(await pageOf(c))).toMatch(/For you <span class="cnt">0<\/span><\/h2><p> <span class="gap">GitHub did not answer yet\.<\/span><\/p><form [^>]*class="showsw"[^>]*>(<button [^>]*>[^<]+<\/button>){2}<\/form><\/div>\s*$/);
     await github([]);
     expect(laneOf(await pageOf(c))).toContain("<p>Nothing waits for you.</p>");
     const { id } = await newMachine(env, me, "My <Mac>");

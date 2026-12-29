@@ -1297,6 +1297,19 @@ row. As with a decision, only the person's own browser says it or takes it back;
 (`{ pr, author, title, said_at, note, until }`). A hold goes when its pull request is
 open no more, or after 90 days.
 
+**Only mine.** The kinds `pull`, `post`, `close`, `claim`, `prlink`, `report` and
+`publish` wait for any maintainer, so each maintainer's lane has them. At the top of the
+lane a maintainer picks Everything, which is how it starts, or Only mine
+(`people.only_mine`, `migrations/0051_only_mine.sql`; `POST /board/control-room/lane`,
+from their own browser only). With Only mine such a row is in their lane only when it is
+about them: a pull request, a close ask or an ask to work on an item that they work on, a
+new post that a draft of theirs is on, and a pull request that they said "Not yet" to,
+which was promised to come back. The lane says how many it leaves out, and they
+count in no number of that maintainer's lane or bar. No row may be in nobody's lane: the
+pick is refused while no other maintainer has Everything, and one that was made counts no
+more when the last of those leaves, is blocked or loses the role. The stations and
+the alarms are the same for everyone. `control_room` then has `only_mine: { left_out }`.
+
 **With the coordinator.** A maintainer may run one long session that coordinates
 their others. Its machine names it in each report (`coordinator: { session, host,
 beat }`, the part of the same name in the script's config), and the Board remembers

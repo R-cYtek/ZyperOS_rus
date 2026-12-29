@@ -39,6 +39,12 @@
 // - a row that waited longer than UP_MS, with up: true.
 // With no coordinator on duty every row is the maintainer's.
 //
+// Some rows wait for any maintainer, not for one (SHARED). A maintainer can
+// pick "Only mine": then such a row is in their lane only when it is about
+// them (isMine), and else it waits with: "all", which their lane leaves out. No
+// row may be in nobody's lane, so the pick is taken, and counts, only while
+// another maintainer has everything.
+//
 // A new post whose reporter was asked something waits for the reporter
 // (statesOf in src/zyperbot-queue.js), so it is in neither list until the
 // answer, or for the days that a reporter has. A draft on it is a step that
@@ -47,6 +53,10 @@ import { waitingDrafts, boxesOf } from "./mcp/drafts.js";
 import { decisionsOf } from "./decisions.js";
 import { lapsed } from "./pull-holds.js";
 import { waitsFor, ALARM } from "./control-room.js";
+import { asker } from "./decisions.js";
+import { currentPerson } from "./auth/session.js";
+import { done, redirect } from "./http.js";
+import { notFound } from "./pages/layout.js";
 
 // Who waits, the first thing the order goes by: a contributor, then what
 // holds the line, then the rest. Inside each the oldest is first.
@@ -65,6 +75,29 @@ const ROUTINE = ["draft", "post", "close", "pull", "session", "claim", "prlink",
 // What a session waits for that nobody can answer from another session
 const IN_PERSON = ["permission", "form"];
 
+// What waits for any maintainer
+const SHARED = ["pull", "post", "close", "claim", "prlink", "report", "publish"];
+// Whether a shared row is this maintainer's: it is about an item they work on,
+// their own tool has a draft in it, or they said Not yet to it, which promises
+// that it comes back to them. items: the ones they work on
+const isMine = (r, items) => !!(r.hold || r.box) || (r.kind === "pull" ? items.some(it => it.prs.some(p => p.n === r.pr))
+  : r.kind === "close" ? items.some(it => it.id === r.ask.id) : r.kind === "claim" && items.some(it => it.id === r.claim.id));
+
+// SQL: another maintainer than ?1 has everything. The roles first, so only a
+// maintainer's account is looked up, not everyone's
+const OTHER_HAS_ALL = `EXISTS (SELECT 1 FROM role_cache rc CROSS JOIN identities i ON i.provider = 'github' AND i.provider_id = rc.github_id CROSS JOIN people o ON o.id = i.person_id
+  WHERE rc.role = 'maint' AND o.id <> ?1 AND o.only_mine = 0 AND o.blocked = 0 AND o.deleted_at IS NULL)`;
+// The pick, from the person's own page only. The rule is in the statement, so
+// of two maintainers who pick it at once one is refused
+export async function pickLane(req, env) {
+  const p = await asker(req, env), to = "/board/control-room";
+  if (!p) return (await currentPerson(req, env)) ? notFound() : redirect("/board/signin?return=" + encodeURIComponent(to));
+  const show = (await req.formData()).get("show");
+  if (show === "all") await env.DB.prepare("UPDATE people SET only_mine = 0 WHERE id = ?").bind(p.id).run();
+  else if (show !== "mine" || !(await env.DB.prepare(`UPDATE people SET only_mine = 1 WHERE id = ?1 AND ${OTHER_HAS_ALL} RETURNING id`).bind(p.id).first())) return done(to, "not-only-mine");
+  return redirect(to);
+}
+
 // This maintainer's coordinator on duty now, or null: the newest beat that one
 // of their own machines told, silent or not
 export function dutyOf(me, machines, t) {
@@ -75,15 +108,16 @@ export function dutyOf(me, machines, t) {
 
 // +r.status: found by the few asks (requests_close_ask), not by every open item
 export async function forYouSources(env, person, t) {
-  const [drafts, closes, decisions, links] = await Promise.all([
+  const [drafts, closes, decisions, links, only] = await Promise.all([
     waitingDrafts(env.DB, person.id),
     env.DB.prepare(`SELECT r.id, r.kind, r.title, r.close_ask, r.close_ask_note, r.close_ask_at, COALESCE(p.name, r.origin_name) AS name FROM requests r LEFT JOIN people p ON p.id = r.person_id
       WHERE r.close_ask IS NOT NULL AND +r.status IN ('new', 'accepted', 'progress')`).all(),
     decisionsOf(env, person, t),
     // A few rows, and no count of changes tells of them (migrations/0043)
     env.DB.prepare("SELECT number, title, url, author_login, state, created_at FROM unlinked_prs WHERE dismissed = 0 ORDER BY created_at, number").all(),
+    env.DB.prepare(`SELECT 1 FROM people WHERE id = ?1 AND only_mine = 1 AND ${OTHER_HAS_ALL}`).bind(person.id).first(),
   ]);
-  return { drafts, closes: closes.results, decisions, links: links.results };
+  return { drafts, closes: closes.results, decisions, links: links.results, onlyMine: !!only };
 }
 
 // What a note asks of this person: "needs <their first name>: the decision",
@@ -159,5 +193,6 @@ export function forYou({ now: t, me, duty, sources, holds, items, posts, theirs,
   }
   const own = s => (duty.host && s.host === duty.host) || s.session === duty.session;
   const routine = r => !!duty && !r.quiet && ROUTINE.includes(r.kind) && !(r.kind === "session" && (IN_PERSON.includes(r.session.why) || own(r.session)));
-  return rows.map(r => (!routine(r) ? { ...r, with: "you" } : t - r.since > UP_MS ? { ...r, with: "you", up: true } : { ...r, with: "coordinator" })).sort((a, b) => a.rank - b.rank || a.since - b.since);
+  const works = sources.onlyMine ? items.filter(it => it.who.includes(me.id)) : [], others = r => !!sources.onlyMine && SHARED.includes(r.kind) && !isMine(r, works);
+  return rows.map(r => (others(r) ? { ...r, with: "all" } : !routine(r) ? { ...r, with: "you" } : t - r.since > UP_MS ? { ...r, with: "you", up: true } : { ...r, with: "coordinator" })).sort((a, b) => a.rank - b.rank || a.since - b.since);
 }
