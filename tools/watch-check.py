@@ -295,6 +295,11 @@ def sign_in_sheet(page, root, url):
     check("Use Without Internet" in said and "127.0.0.1" in said and "Downloads" not in said, "with the way to Safari alone")
     boxes = "(() => { const n = %s.getBoundingClientRect(), b = document.querySelector('.gate .panel').getBoundingClientRect(); return n.top === 0 && n.width === innerWidth && b.top >= n.bottom && b.bottom <= innerHeight; })()" % NOTE
     check(page.js(boxes), "over the PIN's boxes, which all fit under it")
+    # A phone opens its keys for a finger's tap alone, so each box has to get it: nothing may lie over them
+    for i in range(1, 5):
+        page.js("document.activeElement.blur()")
+        tap(page, ".gate .boxes input:nth-child(%d)" % i)
+        page.until("document.activeElement === document.querySelector('.gate .boxes input:nth-child(%d)')" % i, 2, "a finger's tap is in box %d" % i)
     type_pin(page, PIN)
     page.until(STATE + " === 'live'", 10, "the PIN shows the picture there too")
     under = "(() => { const n = %s.getBoundingClientRect(), b = document.querySelector('.bar').getBoundingClientRect(), v = video.getBoundingClientRect(); return b.top >= n.bottom && v.top >= b.bottom - 1 && v.bottom <= innerHeight && v.width > 100; })()" % NOTE

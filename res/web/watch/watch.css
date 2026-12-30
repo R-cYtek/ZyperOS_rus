@@ -20,7 +20,8 @@
 }
 .watch:not([data-state="live"]) video { opacity: .25; }
 .watch:not([data-state="live"]) #full { display: none; }
-.watch[data-state="gate"] .view, .watch[data-state="gate"] .bar { visibility: hidden; }
+/* The whole page, not its parts: it lies over the PIN's boxes, and unseen it takes no tap from them */
+.watch[data-state="gate"] { visibility: hidden; }
 .gate { min-height: calc(100vh - var(--note, 0px)); min-height: calc(100dvh - var(--note, 0px)); }
 
 /* One group on the right, at the same height on either side of a turn. */
